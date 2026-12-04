@@ -1,7 +1,3 @@
-/**
- * A PRÉVIA da importação do histórico do WhatsApp (#999): antes de importar,
- * quantas conversas, mensagens, áudios e imagens a janela traz.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { lerGuardarHistorico } from "@/lib/channels/acervo-do-historico";
@@ -18,20 +14,16 @@ export interface PreviaDoHistorico {
   mensagens: number;
   audios: number;
   imagens: number;
-  /** ISO do início da janela. */
   desde: string;
-  /** `true` quando o teto de chamadas acabou antes do fim: os números são "pelo menos". */
   parcial: boolean;
 }
 
-/** Chamadas ao canal que uma prévia pode gastar. */
 export const TETO_DE_CHAMADAS_DA_PREVIA = 100;
 
-const PAGINA_DE_CONVERSAS = 50;
-const PAGINA_DE_MENSAGENS = 100;
-const SEGUNDOS_POR_DIA = 86_400;
+const PAGE_OF_CONVERSATIONS = 50;
+const PAGE_OF_MESSAGES = 100;
+const SECONDS_BY_DAY = 86_400;
 
-/** O pedaço do cliente do canal que a prévia usa (dublável no teste). */
 export interface CanalDaPrevia {
   paginaDeConversas(
     session: string,
@@ -42,143 +34,132 @@ export interface CanalDaPrevia {
     chatId: string,
     opts: { limit: number; offset: number; desde: number },
   ): Promise<{ mensagens: WahaPayload[]; lidas: number }>;
-  /** Só o escopo `so_crm` usa: o telefone que o canal conhece para um @lid. */
   resolvePhoneForLid?(session: string, lid: string): Promise<string | null>;
 }
 
 export interface SessaoDoHistorico {
   guardarHistorico: boolean;
-  /** Nome da sessão no servidor do canal; `null` quando a conexão ainda não tem sessão. */
   nomeNoCanal: string | null;
 }
 
-/** A conexão, só se é da organização e não está arquivada. `null` = não achei. */
 export async function lerSessaoDoHistorico(
   db: SupabaseClient,
   organizationId: string,
-  canalId: string,
+  channelId: string,
 ): Promise<SessaoDoHistorico | null> {
   const { data, error } = await db
     .from("channel_sessions")
     .select("metadata, waha_session_name")
     .eq("organization_id", organizationId)
-    .eq("id", canalId)
+    .eq("id", channelId)
     .is("archived_at", null)
     .maybeSingle();
   if (error) throw new Error(`sessao_leitura: ${error.message}`);
   if (!data) return null;
-  const linha = data as { metadata?: unknown; waha_session_name?: string | null };
-  return { guardarHistorico: lerGuardarHistorico(linha.metadata), nomeNoCanal: linha.waha_session_name ?? null };
+  const row = data as { metadata?: unknown; waha_session_name?: string | null };
+  return { guardarHistorico: lerGuardarHistorico(row.metadata), nomeNoCanal: row.waha_session_name ?? null };
 }
 
 export async function calcularPrevia(
   admin: SupabaseClient,
   organizationId: string,
-  escopo: EscopoDaImportacao,
-  nomeNoCanal: string,
-  dias: number,
+  scope: EscopoDaImportacao,
+  nameInChannel: string,
+  days: number,
   opts: { canal?: CanalDaPrevia; agora?: number; tetoDeChamadas?: number } = {},
 ): Promise<PreviaDoHistorico> {
-  const canal = opts.canal ?? getWahaClient();
-  if (!canal) throw new Error("canal_nao_configurado");
-  const teto = opts.tetoDeChamadas ?? TETO_DE_CHAMADAS_DA_PREVIA;
-  const desde = Math.floor((opts.agora ?? Date.now()) / 1000) - dias * SEGUNDOS_POR_DIA;
+  const channel = opts.canal ?? getWahaClient();
+  if (!channel) throw new Error("canal_nao_configurado");
+  const limitLocal = opts.tetoDeChamadas ?? TETO_DE_CHAMADAS_DA_PREVIA;
+  const since = Math.floor((opts.agora ?? Date.now()) / 1000) - days * SECONDS_BY_DAY;
   const r: PreviaDoHistorico = {
     conversas: 0,
     mensagens: 0,
     audios: 0,
     imagens: 0,
-    desde: new Date(desde * 1000).toISOString(),
+    desde: new Date(since * 1000).toISOString(),
     parcial: false,
   };
-  let chamadas = 0;
-  const cabe = () => {
-    if (chamadas < teto) return true;
+  let calls = 0;
+  const fits = () => {
+    if (calls < limitLocal) return true;
     r.parcial = true;
     return false;
   };
 
-  // Conta as mensagens de um chat a partir de `primeira` (já lida) ou da página 0.
-  // `false` = o teto acabou no meio.
-  const contarMensagens = async (
+  const countMessages = async (
     chatId: string,
-    primeira?: { mensagens: WahaPayload[]; lidas: number },
+    first?: { mensagens: WahaPayload[]; lidas: number },
   ): Promise<boolean> => {
-    let pagina = primeira;
+    let page = first;
     for (let offset = 0; ; ) {
-      if (!pagina) {
-        if (!cabe()) return false;
-        chamadas += 1;
-        pagina = await canal.paginaDeMensagens(nomeNoCanal, chatId, {
-          limit: PAGINA_DE_MENSAGENS,
+      if (!page) {
+        if (!fits()) return false;
+        calls += 1;
+        page = await channel.paginaDeMensagens(nameInChannel, chatId, {
+          limit: PAGE_OF_MESSAGES,
           offset,
-          desde,
+          desde: since,
         });
       }
-      if (pagina.lidas === 0) return true;
-      for (const p of pagina.mensagens) {
+      if (page.lidas === 0) return true;
+      for (const p of page.mensagens) {
         if (!p.id || ehReacao(p)) continue;
         r.mensagens += 1;
-        const tipo = resolveMessageType(p);
-        if (tipo === "audio") r.audios += 1;
-        else if (tipo === "image") r.imagens += 1;
+        const typeLocal = resolveMessageType(p);
+        if (typeLocal === "audio") r.audios += 1;
+        else if (typeLocal === "image") r.imagens += 1;
       }
-      offset += pagina.lidas;
-      pagina = undefined;
+      offset += page.lidas;
+      page = undefined;
     }
   };
 
-  // 1. A lista de conversas inteira (ou até o teto).
-  const naJanela: string[] = [];
+  const inWindow: string[] = [];
   for (let offset = 0; ; ) {
-    if (!cabe()) break;
-    chamadas += 1;
-    const pagina = await canal.paginaDeConversas(nomeNoCanal, { limit: PAGINA_DE_CONVERSAS, offset });
-    if (pagina.lidas === 0) break;
-    for (const c of pagina.conversas) {
-      if (c.ultimaEm === null || c.ultimaEm >= desde) naJanela.push(c.chatId);
+    if (!fits()) break;
+    calls += 1;
+    const pageLocal = await channel.paginaDeConversas(nameInChannel, { limit: PAGE_OF_CONVERSATIONS, offset });
+    if (pageLocal.lidas === 0) break;
+    for (const c of pageLocal.conversas) {
+      if (c.ultimaEm === null || c.ultimaEm >= since) inWindow.push(c.chatId);
     }
-    offset += pagina.lidas;
+    offset += pageLocal.lidas;
   }
-  // Conta ANTES de sair pelo teto: lista cortada ainda é "pelo menos N".
-  // No `so_crm` a conta vem só depois de conferir cada ficha (abaixo).
-  if (escopo === "todos") r.conversas = naJanela.length;
+  if (scope === "todos") r.conversas = inWindow.length;
   if (r.parcial) return r;
 
-  // 2a. Escopo `todos`: mensagens de cada chat da janela, com o que sobrou do teto.
-  if (escopo === "todos") {
-    for (const chatId of naJanela) {
-      if (!(await contarMensagens(chatId))) return r;
+  if (scope === "todos") {
+    for (const chatId of inWindow) {
+      if (!(await countMessages(chatId))) return r;
     }
     return r;
   }
 
-  // 2b. Escopo `so_crm`: só conta o chat que casa uma ficha viva.
-  for (const chatId of naJanela) {
-    if (!cabe()) return r;
+  for (const chatId of inWindow) {
+    if (!fits()) return r;
     const lid = parseChatId(chatId).lid;
-    let telefoneDoLid: string | null = null;
-    if (lid && canal.resolvePhoneForLid) {
-      if (!cabe()) return r;
-      chamadas += 1;
-      telefoneDoLid = await canal.resolvePhoneForLid(nomeNoCanal, lid);
+    let phoneOfLid: string | null = null;
+    if (lid && channel.resolvePhoneForLid) {
+      if (!fits()) return r;
+      calls += 1;
+      phoneOfLid = await channel.resolvePhoneForLid(nameInChannel, lid);
     }
-    if (!cabe()) return r;
-    chamadas += 1;
-    const primeira = await canal.paginaDeMensagens(nomeNoCanal, chatId, {
-      limit: PAGINA_DE_MENSAGENS,
+    if (!fits()) return r;
+    calls += 1;
+    const firstLocal = await channel.paginaDeMensagens(nameInChannel, chatId, {
+      limit: PAGE_OF_MESSAGES,
       offset: 0,
-      desde,
+      desde: since,
     });
-    // Erro na busca da ficha LANÇA: a rota mostra o erro, em vez de um número falso.
-    const ficha = await fichaDoCrmParaOChat(admin, {
+    const record = await fichaDoCrmParaOChat(admin, {
       organizationId,
-      telefones: telefonesDoChatParaFicha(chatId, telefoneDoLid, primeira.mensagens),
+      telefones: telefonesDoChatParaFicha(chatId, phoneOfLid, firstLocal.mensagens),
       lid,
     });
-    if (!ficha) continue;
+    if (!record) continue;
     r.conversas += 1;
-    if (!(await contarMensagens(chatId, primeira))) return r;
+    if (!(await countMessages(chatId, firstLocal))) return r;
   }
   return r;
 }

@@ -35,17 +35,17 @@ describe("form authorization adapter", () => {
   // O histórico guarda só os 60 primeiros campos. Recusa cortada = revogação
   // que não acontece; consentimento cortado = autorização que não acontece.
   it.each([true, false])("keeps ai_service_consent=%s through the 60-field cap", (consent) => {
-    const proprios = Object.fromEntries(Array.from({ length: 70 }, (_, i) => [`campo_${i}`, "x"]));
-    const guardado = limitarCampos(
+    const ownItems = Object.fromEntries(Array.from({ length: 70 }, (_, i) => [`campo_${i}`, "x"]));
+    const stored = limitarCampos(
       camposDaCaptacao(
-        proprios,
+        ownItems,
         { ai_service_consent: consent, submission_status: "completed", ai_service_consent_version: "v1" },
         true,
       ),
     );
-    expect(guardado.ai_service_consent).toBe(consent);
-    expect(guardado.submission_status).toBe("completed");
-    expect(guardado.ai_service_consent_version).toBe("v1");
+    expect(stored.ai_service_consent).toBe(consent);
+    expect(stored.submission_status).toBe("completed");
+    expect(stored.ai_service_consent_version).toBe("v1");
   });
   it("adds no authorization evidence when the source option is off", () => {
     expect(camposDaCaptacao({ a: 1 }, { ai_service_consent: true }, false)).toEqual({ a: 1 });
@@ -62,7 +62,7 @@ describe("form authorization adapter", () => {
       p_ttl_ms: Math.round(ttlDaAutorizacaoMs(process.env)),
     });
   });
-  // A renovação no banco usa a régua do gate, não um default próprio.
+
   it("sends the gate TTL knob to the database", async () => {
     const rpc = vi.fn().mockResolvedValue({ data: true, error: null });
     vi.stubEnv("AI_ALLOWLIST_TTL_DAYS", "3");
@@ -73,7 +73,7 @@ describe("form authorization adapter", () => {
     }
     expect(rpc).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ p_ttl_ms: 3 * 24 * 60 * 60 * 1000 }));
   });
-  // O parâmetro é `bigint`: 1.1 dia em ms (95040000.00000001) não entra e a recusa não revogaria.
+
   it("sends a whole-millisecond TTL when the knob has fractional days", async () => {
     const rpc = vi.fn().mockResolvedValue({ data: true, error: null });
     vi.stubEnv("AI_ALLOWLIST_TTL_DAYS", "1.1");

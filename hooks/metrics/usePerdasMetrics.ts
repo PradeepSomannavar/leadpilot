@@ -5,11 +5,9 @@ import type { RelatorioDePerdas } from "@/lib/metrics/perdas";
 
 export interface PerdasPayload extends RelatorioDePerdas {
   janela: { from: string; to: string };
-  /** A leitura bateu no teto: o relatório está cortado, não completo. */
   truncado: boolean;
 }
 
-/** Relatório "Perdas" (issue #1537) — manager+, janela de 30 dias. */
 export function usePerdasMetrics(enabled = true) {
   return useQuery({
     queryKey: ["metrics", "perdas"],

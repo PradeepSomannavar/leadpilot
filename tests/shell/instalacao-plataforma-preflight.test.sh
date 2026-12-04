@@ -43,8 +43,8 @@ unset TEST_STATUS
 ok 'AMD64 mantém suporte' preflight_instalacao 1.66.1 linux/amd64 devlikeapro/waha:latest-2026.7.2
 recusa 'canal mutável não é versão de preflight' numérica preflight_instalacao stable linux/arm64 devlikeapro/waha:noweb-arm-2026.7.2
 
-# Preflight de versão e WAHA deve anteceder provisionamento, escrita de .env,
-# schema e compose. As funções acima dublam o registry sem efeitos externos.
+# Version preflight and WAHA must precede provisioning, writing .env, schema and
+# compose. The above functions duplicate the registry without external effects.
 instalador="$(<"$ROOT/hostgator-setup-kit/install.sh")"
 pre="${instalador%%preflight_instalacao \"\$VERSAO_ALVO\"*}"
 test "$pre" != "$instalador" || { echo '✗ install não chama preflight_instalacao'; exit 1; }

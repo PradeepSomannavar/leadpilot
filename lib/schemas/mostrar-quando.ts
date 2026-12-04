@@ -1,53 +1,32 @@
-/**
- * MOSTRAR QUANDO — a condição que um campo personalizado declara sobre outro
- * (issue #2728): "mostrar o campo X só quando o campo Y = valor".
- */
 import { z } from "zod";
 
-/** Os operadores da issue #2728 — e o único vocabulário que o editor oferece. */
 export const OPERADORES_DE_MOSTRA = ["igual", "contem", "maior_que"] as const;
 export type OperadorDeMostra = (typeof OPERADORES_DE_MOSTRA)[number];
 
-/**
- * Os modos da lista de condições (#4041): "qualquer uma delas" (OU, o padrão) e
- * "todas elas" (E).
- */
 export const MODOS_DE_CONDICAO = ["qualquer", "todas"] as const;
 export type ModoDeCondicao = (typeof MODOS_DE_CONDICAO)[number];
 
-/** O teto da lista: acima disto a tela não é conferível a olho. */
 export const MAXIMO_DE_CONDICOES = 20;
 
-/** O valor que a condição espera: texto ("Outro"), número (`criancas > 2`) ou booleano. */
 export type ValorDaCondicao = string | number | boolean;
 
-/** UMA condição, nos dois formatos graváveis que ela pode chegar: */
 export interface CondicaoDeMostra {
-  /** A chave do OUTRO campo — o que manda na condição. */
   campo: string;
-  /** Forma par (a que o editor escreve). */
   operador?: OperadorDeMostra;
   valor?: ValorDaCondicao;
-  /** Forma da issue: o operador é a chave. */
   igual?: ValorDaCondicao;
   contem?: ValorDaCondicao;
   maior_que?: ValorDaCondicao;
 }
 
-/** A LISTA de condições (#4041) — o OU (e, quando o dono do funil escolher, o E). */
 export interface ListaDeCondicoes {
   modo?: ModoDeCondicao;
   condicoes: CondicaoDeMostra[];
 }
 
-/** O que `CustomFieldDef.mostrar_quando` carrega: uma condição OU uma lista. */
 export type MostrarQuando = CondicaoDeMostra | ListaDeCondicoes;
 
-/**
- * O valor que a condição espera — e em branco não é valor: é a metade de uma
- * condição que ainda não terminou de ser montada, e ela não grava.
- */
-const valorDaCondicao = z.union([
+const valueOfCondition = z.union([
   z
     .string()
     .max(200)
@@ -56,22 +35,18 @@ const valorDaCondicao = z.union([
   z.boolean(),
 ]);
 
-/**
- * A condição ÚNICA, no formato gravável — e exportada porque a tela precisa
- * conferir UMA condição de cada vez:
- */
 export const condicaoDeMostraSchema = z
   .object({
     campo: z.string().min(1).max(80),
     operador: z.enum(OPERADORES_DE_MOSTRA).optional(),
-    valor: valorDaCondicao.optional(),
-    igual: valorDaCondicao.optional(),
-    contem: valorDaCondicao.optional(),
-    maior_que: valorDaCondicao.optional(),
+    valor: valueOfCondition.optional(),
+    igual: valueOfCondition.optional(),
+    contem: valueOfCondition.optional(),
+    maior_que: valueOfCondition.optional(),
   })
-  .superRefine((condicao, ctx) => {
-    const emChave = OPERADORES_DE_MOSTRA.filter((op) => condicao[op] !== undefined);
-    if (condicao.operador !== undefined && condicao.valor === undefined) {
+  .superRefine((condition, ctx) => {
+    const inKey = OPERADORES_DE_MOSTRA.filter((op) => condition[op] !== undefined);
+    if (condition.operador !== undefined && condition.valor === undefined) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["valor"],
@@ -79,7 +54,7 @@ export const condicaoDeMostraSchema = z
       });
       return;
     }
-    if (emChave.length === 0 && condicao.operador === undefined) {
+    if (inKey.length === 0 && condition.operador === undefined) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["operador"],
@@ -88,255 +63,210 @@ export const condicaoDeMostraSchema = z
     }
   });
 
-/**
- * A LISTA de condições (#4041). Lista VAZIA é recusada: `[]` casaria com nada
- * no modo `qualquer` e com tudo no `todas` — os dois resultados escondem ou …
- */
 export const listaDeCondicoesSchema = z.object({
   modo: z.enum(MODOS_DE_CONDICAO).optional(),
   condicoes: z.array(condicaoDeMostraSchema).min(1).max(MAXIMO_DE_CONDICOES),
 });
 
-/**
- * O que se GRAVA em `mostrar_quando`: a condição única de sempre (o JSON de
- * todo funil que já existe) ou a lista (#4041).
- */
 export const mostrarQuandoSchema: z.ZodType<MostrarQuando> = z.union([
   condicaoDeMostraSchema,
   listaDeCondicoesSchema,
 ]);
 
-/** Os valores gravados do registro — `custom_fields` é jsonb livre. */
-type Valores = Record<string, unknown> | null | undefined;
+type Values = Record<string, unknown> | null | undefined;
 
-interface CondicaoLida {
+interface ConditionRead {
   campo: string;
   operador: OperadorDeMostra;
   valor: unknown;
 }
 
-interface ListaLida {
+interface ListRead {
   modo: ModoDeCondicao;
-  condicoes: CondicaoLida[];
+  condicoes: ConditionRead[];
 }
 
-/** `undefined`/`null`/branco/array vazio são ausência; `false` e `0` são resposta. */
-function presente(valor: unknown): boolean {
-  if (valor === undefined || valor === null) return false;
-  if (typeof valor === "string") return valor.trim().length > 0;
-  if (Array.isArray(valor)) return valor.length > 0;
+function present(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value === "string") return value.trim().length > 0;
+  if (Array.isArray(value)) return value.length > 0;
   return true;
 }
 
-/** Caixa e acento não decidem se a condição casa: "Outro" e "OUTRO" são o mesmo texto. */
-function normalizar(valor: unknown): string {
-  if (valor === null || valor === undefined) return "";
-  return String(valor)
+function normalizeLocal(valueLocal: unknown): string {
+  if (valueLocal === null || valueLocal === undefined) return "";
+  return String(valueLocal)
     .trim()
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 }
 
-/** O número que o valor representa, ou `null`. */
-function numeroSePossivel(valor: unknown): number | null {
-  if (typeof valor === "number") return Number.isFinite(valor) ? valor : null;
-  if (typeof valor === "string" && /^-?\d+([.,]\d+)?$/.test(valor.trim())) {
-    const n = Number(valor.trim().replace(",", "."));
+function numberIfPossible(valueLocal2: unknown): number | null {
+  if (typeof valueLocal2 === "number") return Number.isFinite(valueLocal2) ? valueLocal2 : null;
+  if (typeof valueLocal2 === "string" && /^-?\d+([.,]\d+)?$/.test(valueLocal2.trim())) {
+    const n = Number(valueLocal2.trim().replace(",", "."));
     return Number.isFinite(n) ? n : null;
   }
   return null;
 }
 
-/** Lê a condição em QUALQUER um dos dois formatos; ilegível devolve `null`. */
-function condicaoDe(bruta: unknown): CondicaoLida | null {
-  if (!bruta || typeof bruta !== "object" || Array.isArray(bruta)) return null;
-  const crua = bruta as Record<string, unknown>;
-  const campo = typeof crua.campo === "string" ? crua.campo.trim() : "";
-  if (campo.length === 0) return null;
+function conditionOf(raw: unknown): ConditionRead | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const rawLocal = raw as Record<string, unknown>;
+  const field = typeof rawLocal.campo === "string" ? rawLocal.campo.trim() : "";
+  if (field.length === 0) return null;
 
   if (
-    typeof crua.operador === "string" &&
-    (OPERADORES_DE_MOSTRA as readonly string[]).includes(crua.operador) &&
-    presente(crua.valor)
+    typeof rawLocal.operador === "string" &&
+    (OPERADORES_DE_MOSTRA as readonly string[]).includes(rawLocal.operador) &&
+    present(rawLocal.valor)
   ) {
-    return { campo, operador: crua.operador as OperadorDeMostra, valor: crua.valor };
+    return { campo: field, operador: rawLocal.operador as OperadorDeMostra, valor: rawLocal.valor };
   }
 
-  for (const operador of OPERADORES_DE_MOSTRA) {
-    const valor = crua[operador];
-    if (presente(valor)) return { campo, operador, valor };
+  for (const operator of OPERADORES_DE_MOSTRA) {
+    const valueLocal3 = rawLocal[operator];
+    if (present(valueLocal3)) return { campo: field, operador: operator, valor: valueLocal3 };
   }
   return null;
 }
 
-/**
- * A LEITURA da condição gravada, já como lista — a condição única vira uma
- * lista de um item, e é isso que faz o JSON antigo valer sem conversão.
- */
-function leituraDe(bruta: unknown): ListaLida | null {
-  if (!bruta || typeof bruta !== "object" || Array.isArray(bruta)) return null;
-  const crua = bruta as Record<string, unknown>;
+function readOf(rawLocal2: unknown): ListRead | null {
+  if (!rawLocal2 || typeof rawLocal2 !== "object" || Array.isArray(rawLocal2)) return null;
+  const rawLocal3 = rawLocal2 as Record<string, unknown>;
 
-  if (Array.isArray(crua.condicoes)) {
-    const condicoes: CondicaoLida[] = [];
-    for (const item of crua.condicoes) {
-      const lida = condicaoDe(item);
-      // Um item ilegível contamina a lista: sem ele não dá para saber se o OU
-      // estava satisfeito, e chutar "satisfeito" esconderia dado por lixo.
-      if (!lida) return null;
-      condicoes.push(lida);
+  if (Array.isArray(rawLocal3.condicoes)) {
+    const conditions: ConditionRead[] = [];
+    for (const item of rawLocal3.condicoes) {
+      const read = conditionOf(item);
+      if (!read) return null;
+      conditions.push(read);
     }
-    if (condicoes.length === 0) return null;
-    return { modo: crua.modo === "todas" ? "todas" : "qualquer", condicoes };
+    if (conditions.length === 0) return null;
+    return { modo: rawLocal3.modo === "todas" ? "todas" : "qualquer", condicoes: conditions };
   }
 
-  const unica = condicaoDe(bruta);
-  if (!unica) return null;
-  return { modo: "qualquer", condicoes: [unica] };
+  const single = conditionOf(rawLocal2);
+  if (!single) return null;
+  return { modo: "qualquer", condicoes: [single] };
 }
 
-function testa(condicao: CondicaoLida, gravado: unknown): boolean {
-  const { operador, valor } = condicao;
+function checks(conditionLocal: ConditionRead, stored: unknown): boolean {
+  const { operador: operatorLocal, valor: valueLocal4 } = conditionLocal;
 
-  if (operador === "maior_que") {
-    const a = numeroSePossivel(gravado);
-    const b = numeroSePossivel(valor);
+  if (operatorLocal === "maior_que") {
+    const a = numberIfPossible(stored);
+    const b = numberIfPossible(valueLocal4);
     if (a !== null && b !== null) return a > b;
-    // Data `AAAA-MM-DD` não é número, e se ordena pelo texto — a mesma
-    // leitura que um `<input type="date">` já entrega.
-    if (typeof gravado === "string" && typeof valor === "string") return gravado > valor;
+    if (typeof stored === "string" && typeof valueLocal4 === "string") return stored > valueLocal4;
     return false;
   }
 
-  if (Array.isArray(gravado)) {
-    // Multiselect: para os DOIS operadores a pergunta é "a lista tem este item?".
-    return gravado.some((item) => normalizar(item) === normalizar(valor));
+  if (Array.isArray(stored)) {
+    return stored.some((item) => normalizeLocal(item) === normalizeLocal(valueLocal4));
   }
 
-  if (operador === "igual") {
-    const a = numeroSePossivel(gravado);
-    const b = numeroSePossivel(valor);
+  if (operatorLocal === "igual") {
+    const a = numberIfPossible(stored);
+    const b = numberIfPossible(valueLocal4);
     if (a !== null && b !== null) return a === b;
-    return normalizar(gravado) === normalizar(valor);
+    return normalizeLocal(stored) === normalizeLocal(valueLocal4);
   }
 
-  // `contem`: o texto gravado contém o esperado.
-  return normalizar(gravado).includes(normalizar(valor));
+  return normalizeLocal(stored).includes(normalizeLocal(valueLocal4));
 }
 
-/** Uma condição já lida contra os valores gravados: valor ausente não casa. */
-function casa(condicao: CondicaoLida, valores: Valores): boolean {
-  const gravado = (valores ?? {})[condicao.campo];
-  if (!presente(gravado)) return false;
-  return testa(condicao, gravado);
+function matches(conditionLocal2: ConditionRead, values: Values): boolean {
+  const storedLocal = (values ?? {})[conditionLocal2.campo];
+  if (!present(storedLocal)) return false;
+  return checks(conditionLocal2, storedLocal);
 }
 
-/**
- * A CONDIÇÃO CASOU? — a metade de baixo de `campoVisivel` (#2728) e a pergunta
- * da OBRIGATORIEDADE condicional (#3036):
- */
-export function condicaoCasa(bruta: unknown, valores: Valores): boolean {
-  const lida = leituraDe(bruta);
-  if (!lida) return false;
-  return lida.modo === "todas"
-    ? lida.condicoes.every((condicao) => casa(condicao, valores))
-    : lida.condicoes.some((condicao) => casa(condicao, valores));
+export function condicaoCasa(rawLocal4: unknown, valuesLocal: Values): boolean {
+  const readLocal = readOf(rawLocal4);
+  if (!readLocal) return false;
+  return readLocal.modo === "todas"
+    ? readLocal.condicoes.every((conditionLocal3) => matches(conditionLocal3, valuesLocal))
+    : readLocal.condicoes.some((conditionLocal4) => matches(conditionLocal4, valuesLocal));
 }
 
-/** O campo aparece? — a pergunta única de quem renderiza. */
-export function campoVisivel(bruta: unknown, valores: Valores): boolean {
-  // Sem condição (ou condição ilegível) = mostrar: o funil de sempre, byte a byte.
-  if (!leituraDe(bruta)) return true;
-  return condicaoCasa(bruta, valores);
+export function campoVisivel(rawLocal5: unknown, valuesLocal2: Values): boolean {
+  if (!readOf(rawLocal5)) return true;
+  return condicaoCasa(rawLocal5, valuesLocal2);
 }
 
-/**
- * As condições DECLARADAS de um campo, na forma par e em lista — é o que o
- * editor precisa para desenhar uma linha por condição.
- */
-export function condicoesDeclaradas(bruta: unknown): CondicaoDeMostra[] {
-  if (!bruta || typeof bruta !== "object" || Array.isArray(bruta)) return [];
-  const crua = bruta as Record<string, unknown>;
-  const itens = Array.isArray(crua.condicoes) ? crua.condicoes : [bruta];
-  const deLista = Array.isArray(crua.condicoes);
-  const linhas: CondicaoDeMostra[] = [];
+export function condicoesDeclaradas(rawLocal6: unknown): CondicaoDeMostra[] {
+  if (!rawLocal6 || typeof rawLocal6 !== "object" || Array.isArray(rawLocal6)) return [];
+  const rawLocal7 = rawLocal6 as Record<string, unknown>;
+  const items = Array.isArray(rawLocal7.condicoes) ? rawLocal7.condicoes : [rawLocal6];
+  const ofList = Array.isArray(rawLocal7.condicoes);
+  const rows: CondicaoDeMostra[] = [];
 
-  for (const item of itens) {
+  for (const item of items) {
     if (!item || typeof item !== "object" || Array.isArray(item)) continue;
-    const declarada = item as Record<string, unknown>;
-    const campo = typeof declarada.campo === "string" ? declarada.campo.trim() : "";
-    const emChave = OPERADORES_DE_MOSTRA.find((op) => declarada[op] !== undefined);
-    // `{}` (ou um objeto sem campo e sem operador) não é condição nenhuma: é o
-    // resto de uma condição apagada, e não vira linha na tela.
-    if (!deLista && campo.length === 0 && !emChave && declarada.operador === undefined) continue;
-    const operador: OperadorDeMostra = (OPERADORES_DE_MOSTRA as readonly string[]).includes(
-      String(declarada.operador),
+    const declared = item as Record<string, unknown>;
+    const fieldLocal = typeof declared.campo === "string" ? declared.campo.trim() : "";
+    const inKeyLocal = OPERADORES_DE_MOSTRA.find((op) => declared[op] !== undefined);
+    if (!ofList && fieldLocal.length === 0 && !inKeyLocal && declared.operador === undefined) continue;
+    const operatorLocal2: OperadorDeMostra = (OPERADORES_DE_MOSTRA as readonly string[]).includes(
+      String(declared.operador),
     )
-      ? (declarada.operador as OperadorDeMostra)
-      : (emChave ?? "igual");
-    const bruto = declarada.operador !== undefined ? declarada.valor : declarada[operador];
-    const valor =
-      typeof bruto === "string" || typeof bruto === "number" || typeof bruto === "boolean"
-        ? bruto
+      ? (declared.operador as OperadorDeMostra)
+      : (inKeyLocal ?? "igual");
+    const rawLocal8 = declared.operador !== undefined ? declared.valor : declared[operatorLocal2];
+    const valueLocal5 =
+      typeof rawLocal8 === "string" || typeof rawLocal8 === "number" || typeof rawLocal8 === "boolean"
+        ? rawLocal8
         : undefined;
-    linhas.push({ campo, operador, ...(valor !== undefined ? { valor } : {}) });
+    rows.push({ campo: fieldLocal, operador: operatorLocal2, ...(valueLocal5 !== undefined ? { valor: valueLocal5 } : {}) });
   }
 
-  return linhas;
+  return rows;
 }
 
-/** O modo declarado — `todas` só quando está escrito; o resto é `qualquer`. */
-export function modoDeclarado(bruta: unknown): ModoDeCondicao {
-  if (!bruta || typeof bruta !== "object" || Array.isArray(bruta)) return "qualquer";
-  return (bruta as Record<string, unknown>).modo === "todas" ? "todas" : "qualquer";
+export function modoDeclarado(rawLocal9: unknown): ModoDeCondicao {
+  if (!rawLocal9 || typeof rawLocal9 !== "object" || Array.isArray(rawLocal9)) return "qualquer";
+  return (rawLocal9 as Record<string, unknown>).modo === "todas" ? "todas" : "qualquer";
 }
 
-/**
- * Os campos que a tela renderiza ESTA vez — e a ÚNICA régua de quem aparece,
- * para a tela (`CustomFieldsEditor`) e para o servidor (`validaCamposExigidos`).
- */
 export function camposVisiveis<T extends { key: string; mostrar_quando?: unknown }>(
-  campos: readonly T[],
-  valores: Valores,
+  fields: readonly T[],
+  valuesLocal3: Values,
 ): T[] {
-  const porChave = new Map(campos.map((campo) => [campo.key, campo]));
+  const byKey = new Map(fields.map((fieldLocal2) => [fieldLocal2.key, fieldLocal2]));
 
-  /** Seguindo QUAISQUER dos campos que mandam, a cadeia volta a este campo? */
-  const emLaco = (campo: T): boolean => {
-    const vistos = new Set<string>();
-    const pilha: T[] = [campo];
-    while (pilha.length > 0) {
-      const atual = pilha.pop();
-      if (!atual) break;
-      const lida = leituraDe(atual.mostrar_quando);
-      if (!lida) continue;
-      for (const condicao of lida.condicoes) {
-        if (condicao.campo === campo.key) return true;
-        if (vistos.has(condicao.campo)) continue;
-        vistos.add(condicao.campo);
-        const quemManda = porChave.get(condicao.campo);
-        if (quemManda) pilha.push(quemManda);
+  const inLoop = (fieldLocal3: T): boolean => {
+    const seenItems = new Set<string>();
+    const stack: T[] = [fieldLocal3];
+    while (stack.length > 0) {
+      const current = stack.pop();
+      if (!current) break;
+      const readLocal2 = readOf(current.mostrar_quando);
+      if (!readLocal2) continue;
+      for (const conditionLocal5 of readLocal2.condicoes) {
+        if (conditionLocal5.campo === fieldLocal3.key) return true;
+        if (seenItems.has(conditionLocal5.campo)) continue;
+        seenItems.add(conditionLocal5.campo);
+        const whoGoverns = byKey.get(conditionLocal5.campo);
+        if (whoGoverns) stack.push(whoGoverns);
       }
     }
     return false;
   };
 
-  const visivel = (campo: T): boolean => {
-    const lida = leituraDe(campo.mostrar_quando);
-    if (!lida) return true;
-    // Sem laço, a recursão termina: a cadeia acaba num campo sem condição, num
-    // campo que manda inexistente ou num membro de laço (que responde `true`).
-    if (emLaco(campo)) return true;
-    const respostas = lida.condicoes.map((condicao) => {
-      const quemManda = porChave.get(condicao.campo);
-      // Condição apontando para campo que não existe é ilegível:
-      if (!quemManda) return true;
-      return visivel(quemManda) && casa(condicao, valores);
+  const visible = (fieldLocal4: T): boolean => {
+    const readLocal3 = readOf(fieldLocal4.mostrar_quando);
+    if (!readLocal3) return true;
+    if (inLoop(fieldLocal4)) return true;
+    const responses = readLocal3.condicoes.map((conditionLocal6) => {
+      const whoGovernsLocal = byKey.get(conditionLocal6.campo);
+      if (!whoGovernsLocal) return true;
+      return visible(whoGovernsLocal) && matches(conditionLocal6, valuesLocal3);
     });
-    return lida.modo === "todas" ? respostas.every(Boolean) : respostas.some(Boolean);
+    return readLocal3.modo === "todas" ? responses.every(Boolean) : responses.some(Boolean);
   };
 
-  return campos.filter(visivel);
+  return fields.filter(visible);
 }
 

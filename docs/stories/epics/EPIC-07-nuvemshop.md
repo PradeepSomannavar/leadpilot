@@ -39,78 +39,78 @@ owner: Rafael Melgaço
 
 # EPIC-07 — Nuvemshop Integration
 
-> **Para o epic-executor**: leia este arquivo inteiro antes de qualquer wave. Stories em ordem estrita de dependência. As 3 webhooks LGPD (`customer/redact`, `customer/data_request`, `store/redact`) **NÃO** estão neste epic — ficam em EPIC-08. Aqui entregamos a infraestrutura OAuth + adapter + 5 webhooks operacionais + sync workers + UI de configuração. EPIC-08 reusa `processWebhook`, `NuvemshopAdapter`, `tenant_integrations` e `webhook_events_log`.
+> **For epic-executor**: read this entire file before any wave. Stories in strict order of dependency. The 3 webhooks LGPD (`customer/redact`, `customer/data_request`, `store/redact`) are **NOT** in this epic — they are in EPIC-08. Here we deliver the OAuth infrastructure + adapter + 5 operational webhooks + sync workers + configuration UI. EPIC-08 reuses `processWebhook`, `NuvemshopAdapter`, `tenant_integrations` and `webhook_events_log`.
 
-> **Registro de 2026-04-28.** Escrito quando o alvo de deploy era a Vercel; hoje o CRM é self-host em VPS (ver [`docs/runbooks/deploy.md`](../../runbooks/deploy.md)). O corpo não foi reescrito — mas `vercel.json` não existe neste repositório, e os crons são agendados pelo serviço `scheduler` do `docker-compose.prod.yml`.
+> **Record 2026-04-28.** Written when the deploy target was Vercel; Today CRM is self-hosted on VPS (see [`docs/runbooks/deploy.md`](../../runbooks/deploy.md)). The body has not been rewritten — but `vercel.json` does not exist in this repository, and crons are scheduled by `docker-compose.prod.yml`'s `scheduler` service.
 
 ## 1. Objetivo
 
-Conectar tenant DeskcommCRM a uma loja Nuvemshop via OAuth, ingerir pedidos/clientes/produtos via 5 webhooks operacionais + 3 sync workers iniciais, e materializar cada pedido como lead no pipeline "Pedidos" (criado por T-05). Resultado mensurável: ao final do epic, conectar uma loja real → ver pedidos abertos virando cards no Kanban em <30s do `order/created`.
+Connect tenant DeskcommCRM to a store Nuvemshop via OAuth, ingest orders/customers/products via 5 operational webhooks + 3 initial sync workers, and materialize each order as a lead in the "Orders" pipeline (created by T-05). Measurable result: at the end of the epic, connect a real store → see open orders turning into cards in Kanban in <30s from `order/created`.
 
 ## 2. Resultado esperado (Definition of Done do Epic)
 
-- [ ] Admin clica "Conectar Nuvemshop" em `/app/integrations/nuvemshop` → Server Action `connectNuvemshop` redireciona pra Nuvemshop authorize URL com state HMAC válido
+- [ ] Admin clicks "Connect Nuvemshop" on `/app/integrations/nuvemshop` → Server Action `connectNuvemshop` redirects to Nuvemshop authorize URL with valid HMAC state
 - [ ] Callback `/api/v1/integrations/nuvemshop/callback` troca code por tokens, persiste encrypted via `fn_encrypt_oauth`, registra 8 webhook subscriptions (5 operacionais + 3 LGPD placeholders consumidos por EPIC-08) na Nuvemshop API
 - [ ] Worker cron `nuvemshop-oauth-refresh` renova tokens com `expires_at < now() + 24h`
-- [ ] `EcommercePlatformAdapter` interface + `NuvemshopAdapter` impl com 8 métodos (fetchOrders/fetchCustomers/fetchProducts/subscribeWebhooks/unsubscribeWebhooks/redactCustomer/exportCustomerData/healthCheck/refreshAccessToken)
-- [ ] Middleware `processWebhook` valida HMAC + skew ±5min + log raw em `webhook_events_log` + idempotência via UNIQUE constraint, reusável pelos 8 receivers
-- [ ] `order/created` cria order + lead em pipeline "Pedidos" stage "Aguardando pagamento" via identity resolution (Sub-PRD 02)
-- [ ] `order/paid` move lead pra stage "Pago" + activity
+- [ ] `EcommercePlatformAdapter` interface + `NuvemshopAdapter` impl with 8 methods (fetchOrders/fetchCustomers/fetchProducts/subscribeWebhooks/unsubscribeWebhooks/redactCustomer/exportCustomerData/healthCheck/refreshAccessToken)
+- [ ] Middleware `processWebhook` validates HMAC + skew ±5min + log raw in `webhook_events_log` + idempotence via UNIQUE constraint, reusable by 8 receivers
+- [ ] `order/created` creates order + lead in pipeline "Orders" stage "Awaiting payment" via identity resolution (Sub-PRD 02)
+- [ ] `order/paid` moves lead to stage "Paid" + activity
 - [ ] `order/cancelled` marca lead como `status='lost'` com `lost_reason` mapeado (`cancelled_by_customer` | `cancelled_by_store`)
 - [ ] `order/fulfilled` move lead conforme `fulfillment_status` (packed/shipped/delivered)
-- [ ] `cart/abandoned` cria lead em stage "Carrinho abandonado" (sem row em `orders`)
+- [ ] `cart/abandoned` creates lead in "Abandoned cart" stage (no row in `orders`)
 - [ ] 3 sync workers (products/customers/orders 90d) rodam paginados com rate limit + backoff
-- [ ] UI `/app/integrations/nuvemshop`: status de conexão, re-sync manual em 4 modos, log dos últimos 50 webhooks, editor de stage_mapping
-- [ ] RLS isolation: tenant A não vê integration/orders/products de tenant B (smoke test obrigatório)
-- [ ] Regression suite cumulativo passa em todas as waves anteriores do epic
+- [ ] UI `/app/integrations/nuvemshop`: connection status, manual re-sync in 4 modes, log of last 50 webhooks, stage_mapping editor
+- [ ] RLS isolation: tenant A does not see integration/orders/products from tenant B (smoke test required)
+- [ ] Cumulative regression suite passes all previous waves of the epic
 
-## 3. Pré-requisitos
+## 3. Prerequisites
 
-- Epics anteriores completos: EPIC-00, EPIC-01, EPIC-02, EPIC-04 (pipeline "Pedidos" canônico via T-05), EPIC-05 (`contacts`, `contact_external_ids`, `resolveContact`, `merge_queue`)
-- Migrations Supabase 0001-0007 aplicadas + nova migration 0008 introduzida pela S-07.01 (tabelas `tenant_integrations`, `orders`, `nuvemshop_products`, `sync_progress` + funções `fn_encrypt_oauth`/`fn_decrypt_oauth`)
-- Variáveis de env configuradas: `NUVEMSHOP_CLIENT_ID`, `NUVEMSHOP_CLIENT_SECRET`, `NUVEMSHOP_APP_ID`, `OAUTH_STATE_SECRET`, `NUVEMSHOP_OAUTH_ENCRYPTION_KEY` (≥32 bytes), `PUBLIC_BASE_URL`, `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`
+- Complete previous Epics: EPIC-00, EPIC-01, EPIC-02, EPIC-04 (canonical "Orders" pipeline via T-05), EPIC-05 (`contacts`, `contact_external_ids`, `resolveContact`, `merge_queue`)
+- Migrations Supabase 0001-0007 applied + new migration 0008 introduced by S-07.01 (tables `tenant_integrations`, `orders`, `nuvemshop_products`, `sync_progress` + functions `fn_encrypt_oauth`/`fn_decrypt_oauth`)
+- Configured env variables: `NUVEMSHOP_CLIENT_ID`, `NUVEMSHOP_CLIENT_SECRET`, `NUVEMSHOP_APP_ID`, `OAUTH_STATE_SECRET`, `NUVEMSHOP_OAUTH_ENCRYPTION_KEY` (≥32 bytes), `PUBLIC_BASE_URL`, `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`
 - Chave `app.nuvemshop_oauth_key` injetada no Postgres via `ALTER DATABASE ... SET app.nuvemshop_oauth_key = '...'`
-- Dev server em `localhost:3001` com `ngrok`/proxy público pra receber webhooks Nuvemshop em dev (a Nuvemshop não bate em localhost)
-- Conta dev Nuvemshop (Partner Portal) com app de teste configurado e callback URL apontando pro env de dev
+- Dev server on `localhost:3001` with `ngrok`/public proxy to receive webhooks Nuvemshop on dev (Nuvemshop does not match localhost)
+- dev account Nuvemshop (Partner Portal) with configured test app and callback URL pointing to the dev env
 - Playwright MCP conectado pra QA
 
 ## 4. Architecture Contracts
 
 ### 4.1 Contracts consumidos (de epics anteriores)
 
-| Contract ID | Tipo | Origem | Como usar |
+| Contract ID | Type | Origin | How to use |
 |---|---|---|---|
-| `auth.user-session` | session | EPIC-01 | `requireOrgAdmin()` em Server Actions, `requireAuth()` no callback |
-| `lib.requireRole` | guard | EPIC-01 | Apenas `admin`/`manager` conectam/desconectam |
-| `db.organizations` | db_table | EPIC-00 | FK em `tenant_integrations.organization_id` |
-| `db.contacts` | db_table | EPIC-05 | FK em `orders.contact_id` |
+| `auth.user-session` | session | EPIC-01 | `requireOrgAdmin()` in Server Actions, `requireAuth()` in callback |
+| `lib.requireRole` | save | EPIC-01 | Only `admin`/`manager` connect/disconnect |
+| `db.organizations` | db_table | EPIC-00 | FK at `tenant_integrations.organization_id` |
+| `db.contacts` | db_table | EPIC-05 | FK at `orders.contact_id` |
 | `db.contact_external_ids` | db_table | EPIC-05 | Mapping `(provider='nuvemshop', external_id)` → `contact_id` |
-| `lib.resolveContact` | fn | EPIC-05 | Identity resolution determinística (email/phone/cpf) |
-| `lib.enqueueMergeReview` | fn | EPIC-05 | Em conflito de identity resolution |
-| `db.crm_leads` | db_table | EPIC-04 | Insert lead com pipeline "Pedidos" |
+| `lib.resolveContact` | fn | EPIC-05 | Deterministic identity resolution (email/phone/cpf) |
+| `lib.enqueueMergeReview` | fn | EPIC-05 | In identity resolution conflict |
+| `db.crm_leads` | db_table | EPIC-04 | Insert lead with "Orders" pipeline |
 | `db.crm_lead_links` | db_table | EPIC-04 | Link `target_kind='order'` |
 | `db.crm_lead_activities` | db_table | EPIC-04 | Activities `nuvemshop_*` |
-| `db.crm_pipelines` (seed T-05) | db_table | EPIC-02 | Pipeline "Pedidos" 7 stages canônicas já existe |
-| `db.webhook_events_log` | db_table | EPIC-03 | Reuso pra log raw + idempotência (`provider='nuvemshop'`) |
+| `db.crm_pipelines` (seed T-05) | db_table | EPIC-02 | Pipeline "Requests" 7 canonical stages already exists |
+| `db.webhook_events_log` | db_table | EPIC-03 | Reuse for raw log + idempotence (`provider='nuvemshop'`) |
 | `db.event_log` | db_table | EPIC-00 | Emit `nuvemshop.<event>` events |
 | `lib.emitEvent` | fn | EPIC-00 | Trigger downstream workers |
 | `lib.audit` | fn | EPIC-01 | `integration.connected`, `integration.token_refreshed` |
-| `infra.qstash` | infra | EPIC-00 | Worker queue pra sync jobs |
-| `infra.vercel-cron` | infra | EPIC-00 | OAuth refresh cron */15 |
-| `ui.<Button>`, `<Card>`, `<Table>` | components | EPIC-01 | UI de configuração |
+| `infra.qstash` | below | EPIC-00 | Worker queue for sync jobs |
+| `infra.vercel-cron` | below | EPIC-00 | OAuth refresh cron */15 |
+| `ui.<Button>`, `<Card>`, `<Table>` | components | EPIC-01 | Configuration UI |
 
-### 4.2 Contracts expostos (consumíveis por epics futuros)
+### 4.2 Exposed Contracts (consumable by future epics)
 
-| Contract ID | Tipo | Wave que expõe | Descrição pra consumidores |
+| Contract ID | Type | Wave exposing | Description for consumers |
 |---|---|---|---|
 | `db.tenant_integrations` | db_table | S-07.01 | OAuth state + webhook routing por tenant; consumido por EPIC-08 LGPD e EPIC-11 admin |
 | `db.orders` | db_table | S-07.01 | Pedidos materializados; EPIC-08 cascade redact, EPIC-05 timeline |
-| `db.nuvemshop_products` | db_table | S-07.01 | Cache de catálogo pro RAG (EPIC-06) |
+| `db.nuvemshop_products` | db_table | S-07.01 | Pro RAG Catalog Cache (EPIC-06) |
 | `db.sync_progress` | db_table | S-07.01 | UI de progresso |
-| `server_action.connectNuvemshop` | server_action | S-07.01 | Botão "Conectar" (R-05) |
+| `server_action.connectNuvemshop` | server_action | S-07.01 | "Connect" button (R-05) |
 | `api.GET /api/v1/integrations/nuvemshop/callback` | api_route | S-07.02 | OAuth redirect handler |
 | `api.POST /api/v1/integrations/nuvemshop/resync` | api_route | S-07.10 | `{ mode: 'all'\|'customers'\|'products'\|'last_7d_orders' }` |
-| `lib.EcommercePlatformAdapter` | ts_interface | S-07.04 | Plugável pra VTEX/Shopify futuros |
+| `lib.EcommercePlatformAdapter` | ts_interface | S-07.04 | Pluggable for future VTEX/Shopify |
 | `lib.NuvemshopAdapter` | ts_class | S-07.04 | Impl concreta; EPIC-08 reusa `redactCustomer`/`exportCustomerData` |
 | `lib.getAdapter`, `lib.loadContext` | factory | S-07.04 | Carrega ctx decryptado de `tenant_integrations` |
 | `lib.processWebhook` | middleware | S-07.05 | Reusado pelos 8 receivers (5 aqui + 3 LGPD em EPIC-08) |
@@ -123,11 +123,11 @@ Conectar tenant DeskcommCRM a uma loja Nuvemshop via OAuth, ingerir pedidos/clie
 | `worker.nuvemshop-sync-products` | qstash_job | S-07.10 | Job `nuvemshop.sync_products` |
 | `worker.nuvemshop-sync-customers` | qstash_job | S-07.10 | Job `nuvemshop.sync_customers` |
 | `worker.nuvemshop-sync-orders` | qstash_job | S-07.10 | Job `nuvemshop.sync_orders` |
-| `route./app/integrations/nuvemshop` | route | S-07.11 | Página de configuração |
+| `route./app/integrations/nuvemshop` | route | S-07.11 | Configuration page |
 
-## 5. Stories (em ordem de dependência)
+## 5. Stories (in order of dependence)
 
-> Cada story = 1 wave. Deps internos respeitados pela ordem.
+> Each story = 1 wave. Internal deps respected by order.
 
 ---
 
@@ -137,16 +137,16 @@ Conectar tenant DeskcommCRM a uma loja Nuvemshop via OAuth, ingerir pedidos/clie
 
 #### Contexto
 
-Wave fundadora. Cria todas as tabelas do epic e o ponto de entrada do OAuth como **Server Action** (R-05 sobrescreve a Spec 06 §4.2 antiga que era REST GET). A Server Action gera token `state` HMAC (10min TTL, amarrado a `org_id+user_id+nonce`) e dispara `redirect()` pra Nuvemshop authorize URL. Mantém rota REST `GET /connect` como fallback documentado pra clients server-to-server.
+Wave founder. Creates all epic tables and the OAuth entry point as **Server Action** (R-05 overwrites the old Spec 06 §4.2 which was REST GET). The Server Action generates `state` HMAC token (10min TTL, tied to `org_id+user_id+nonce`) and fires `redirect()` to Nuvemshop authorize URL. Maintains REST route `GET /connect` as a documented fallback for server-to-server clients.
 
-`tenant_integrations` traz `webhook_path_token` (UUID v4, único globalmente — R-W) e `webhook_secret_encrypted` rotacionáveis. Tokens OAuth ficam em `bytea` encrypted-at-rest via `fn_encrypt_oauth` que lê `current_setting('app.nuvemshop_oauth_key')` (chave de env, nunca em SQL versionado — L-09).
+`tenant_integrations` brings `webhook_path_token` (UUID v4, globally unique — R-W) and `webhook_secret_encrypted` rotatable. OAuth tokens are in `bytea` encrypted-at-rest via `fn_encrypt_oauth` which reads `current_setting('app.nuvemshop_oauth_key')` (env key, never in versioned SQL — L-09).
 
 #### Files to create
 
-- `supabase/migrations/0008_nuvemshop_integration.sql` — tabelas `tenant_integrations`, `orders`, `nuvemshop_products`, `sync_progress`; funções `fn_encrypt_oauth`/`fn_decrypt_oauth`; RLS policies; indexes
+- `supabase/migrations/0008_nuvemshop_integration.sql` — tables `tenant_integrations`, `orders`, `nuvemshop_products`, `sync_progress`; functions `fn_encrypt_oauth`/`fn_decrypt_oauth`; RLS policies; indexes
 - `lib/oauth/state.ts` — `signState({orgId,userId,nonce,issuedAt})` e `verifyState(token)` via JWT HS256 com `OAUTH_STATE_SECRET`, TTL 10min
 - `app/(app)/integrations/nuvemshop/_actions.ts` — Server Action `connectNuvemshop()` com `'use server'`
-- `lib/auth/guards.ts` — adicionar `requireOrgAdmin()` se ainda não existe (caso EPIC-01 tenha exposto só `requireAuth`)
+- `lib/auth/guards.ts` — add `requireOrgAdmin()` if it doesn't already exist (if EPIC-01 only exposed `requireAuth`)
 
 #### Files to modify
 
@@ -155,12 +155,12 @@ Wave fundadora. Cria todas as tabelas do epic e o ponto de entrada do OAuth como
 
 #### Implementation steps (sequential)
 
-1. Escrever migration 0008 com schema completo da Spec 06 §3.1–§3.3 + tabela `sync_progress` (§6.4) + funções de cripto (§3.1 final)
+1. Write migration 0008 with full schema from Spec 06 §3.1–§3.3 + table `sync_progress` (§6.4) + crypto functions (§3.1 final)
 2. Aplicar via `mcp__plugin_supabase_supabase__apply_migration`
 3. Setar `app.nuvemshop_oauth_key` via SQL `ALTER DATABASE postgres SET app.nuvemshop_oauth_key = '<32-byte-hex>'`
 4. Implementar `signState`/`verifyState` em `lib/oauth/state.ts` (JWT HS256, claims `{org_id, user_id, nonce, iat, exp}`, TTL 600s)
 5. Implementar Server Action `connectNuvemshop()`: `requireOrgAdmin()` → `signState({...})` → monta URL `https://www.nuvemshop.com.br/apps/${APP_ID}/authorize?client_id=${CID}&state=${state}` → `redirect(url)`
-6. Smoke test manual: chamar Server Action via botão temporário, verificar redirect 302 com state válido decodificável
+6. Smoke test manual: call Server Action via temporary button, check redirect 302 with valid decodable state
 
 #### Acceptance Criteria
 
@@ -199,17 +199,17 @@ Then só vê a row de A (RLS via fn_user_org_ids)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | db | Migration 0008 aplica sem erro | `mcp__plugin_supabase_supabase__apply_migration` retorna ok |
-| t2 | db | RLS habilitada nas 4 tabelas novas | `select tablename, rowsecurity from pg_tables where tablename in (...)` |
+| t1 | db | Migration 0008 applies without error | `mcp__plugin_supabase_supabase__apply_migration` returns ok |
+| t2 | db | RLS enabled on the 4 new tables | `select tablename, rowsecurity from pg_tables where tablename in (...)` |
 | t3 | db | Indexes criados | `\di tenant_integrations*` mostra 4 indexes |
-| t4 | db | webhook_path_token tem unique global | `insert` duplicado retorna 23505 |
-| t5 | unit | signState/verifyState round-trip | vitest: sign então verify retorna mesmo payload |
+| t4 | db | webhook_path_token has global uniqueness | duplicate `insert` returns 23505 |
+| t5 | unit | signState/verifyState round-trip | vitest: sign then verify returns same payload |
 | t6 | unit | verifyState rejeita expired | vitest com clock fake +11min |
-| t7 | api | Server Action redirect c/ state | Playwright: click botão temp, intercept response, decode state |
-| t8 | rls | Cross-tenant isolation tenant_integrations | DB query como user de B vê 0 rows quando A tem 1 |
-| t9 | crypto | Tokens não vazam em logs | grep nos logs de qa após inserção, não acha o plaintext |
+| t7 | api | Server Action redirect w/ state | Playwright: click button temp, intercept response, decode state |
+| t8 | rls | Cross-tenant isolation tenant_integrations | DB query as user of B sees 0 rows when A has 1 |
+| t9 | crypto | Tokens do not leak in logs | grep in the qa logs after insertion, does not find the plaintext |
 
 #### Architecture contracts emitted
 
@@ -236,17 +236,17 @@ exposes:
     api: "signState(payload), verifyState(token)"
 ```
 
-#### Decisões a registrar
+#### Decisions to record
 
-- Server Action é caminho default (R-05 confirmado nesta wave); rota REST fica como fallback em S-07.02 só pro callback (start REST não será implementado neste epic — entra como tech debt se demanda surgir)
-- Chave `app.nuvemshop_oauth_key` injetada via `ALTER DATABASE` em provisioning manual; documentado em README de deploy
+- Server Action is the default path (R-05 confirmed in this wave); REST route is as a fallback in S-07.02 only for the callback (start REST will not be implemented in this epic — it will be included as tech debt if demand arises)
+- Key `app.nuvemshop_oauth_key` injected via `ALTER DATABASE` in manual provisioning; documented in deploy README
 
 #### Definition of Done
 
-- [ ] Todos os ACs passam
-- [ ] Typecheck zero erros novos
-- [ ] Lint zero erros novos
-- [ ] Migration 0008 documentada em MANIFEST
+- [ ] All ACs pass
+- [ ] Typecheck zero new errors
+- [ ] Lint zero new errors
+- [ ] Migration 0008 documented in MANIFEST
 - [ ] Commit `feat(EPIC-07): migration 0008 + connectNuvemshop server action [wave 1]`
 - [ ] Architecture contracts registrados em state file
 
@@ -258,9 +258,9 @@ exposes:
 
 #### Contexto
 
-Receber `?code=...&state=...`, verificar HMAC do state (anti-CSRF), trocar code por tokens via `POST /apps/authorize/token` da Nuvemshop, persistir encrypted (UPSERT por `unique(org, provider)`), e enfileirar job `nuvemshop.post_connect` que registra os 8 webhook subscriptions e dispara health check + initial sync. Retorna redirect `/app/integrations/nuvemshop?ok=1` em sucesso ou `?error=...` em falha (audit log antes do redirect em qualquer caso).
+Receive `?code=...&state=...`, check HMAC from the state (anti-CSRF), exchange code for tokens via `POST /apps/authorize/token` from Nuvemshop, persist encrypted (UPSERT by `unique(org, provider)`), and queue job `nuvemshop.post_connect` that registers the 8 webhook subscriptions and triggers health check + initial sync. Returns redirect `/app/integrations/nuvemshop?ok=1` on success or `?error=...` on failure (audit log before redirect in either case).
 
-8 webhooks registrados (mesmo nesta wave): 5 operacionais + 3 LGPD. Os receivers LGPD ficam stubs de 200 nesta wave (EPIC-08 implementa a lógica). A Nuvemshop precisa que estejam registrados antes do go-live LGPD.
+8 registered webhooks (even in this wave): 5 operational + 3 LGPD. The LGPD receivers are 200 stubs in this wave (EPIC-08 implements the logic). Nuvemshop needs you to be registered before go-live LGPD.
 
 #### Files to create
 
@@ -276,12 +276,12 @@ Receber `?code=...&state=...`, verificar HMAC do state (anti-CSRF), trocar code 
 
 1. Implementar GET callback per Spec 06 §4.3: parse code+state, `verifyState`, `fetch` token endpoint, parse body
 2. UPSERT em `tenant_integrations` usando `fn_encrypt_oauth(body.access_token)` + refresh + scopes + `expires_at` calculado de `expires_in`
-3. Gerar `webhook_secret` random, encriptar e salvar
+3. Generate a random `webhook_secret`, encrypt and save it
 4. Audit log `integration.connected`
 5. Enqueue QStash job pra `postConnect` (passa `integrationId`)
-6. Implementar `postConnect`: load context, healthCheck (delegado pro adapter — implementado em S-07.04, mas neste wave podemos stub o adapter com call HTTP direta a `/store`), `subscribeWebhooks` pra 8 eventos
+6. Implement `postConnect`: load context, healthCheck (delegated to the adapter — implemented in S-07.04, but in this wave we can stub the adapter with a direct HTTP call to `/store`), `subscribeWebhooks` for 8 events
 7. Update `tenant_integrations.status='healthy'` + `webhook_subscriptions` jsonb + `store_metadata`
-8. Stubs: `app/api/v1/webhooks/nuvemshop/customer-redact/route.ts`, `customer-data-request`, `store-redact` retornando 200 com TODO comment apontando pra EPIC-08
+8. Stubs: `app/api/v1/webhooks/nuvemshop/customer-redact/route.ts`, `customer-data-request`, `store-redact` returning 200 with a TODO comment pointing to EPIC-08
 
 #### Acceptance Criteria
 
@@ -317,15 +317,15 @@ And status volta pra 'connecting' antes do post_connect rodar
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | Callback c/ state inválido | curl com state forjado → 400 |
-| t2 | api | Callback c/ code inválido | mock Nuvemshop retorna 401 → audit + redirect ?error=token_exchange |
-| t3 | db | Tokens encrypted at rest | `SELECT octet_length(oauth_access_token_encrypted)` > 0, `SELECT pg_typeof()` é bytea |
-| t4 | api | Reconexão idempotente | 2x callback → 1 row, tokens atualizados |
+| t1 | api | Callback with invalid state | curl with forged state → 400 |
+| t2 | api | Callback with invalid code | mock Nuvemshop returns 401 → audit + redirect ?error=token_exchange |
+| t3 | db | Tokens encrypted at rest | `SELECT octet_length(oauth_access_token_encrypted)` > 0, `SELECT pg_typeof()` is bytea |
+| t4 | api | Idempotent reconnection | 2x callback → 1 row, updated tokens |
 | t5 | worker | postConnect registra 8 webhooks | mock Nuvemshop API, verifica 8 chamadas POST /webhooks |
 | t6 | api | LGPD stubs respondem 200 | curl POST /webhooks/nuvemshop/customer-redact?t=x → 200 |
-| t7 | rls | tenant_integrations só visível pelo dono | cross-org SELECT retorna 0 |
+| t7 | rls | tenant_integrations only visible by the owner | cross-org SELECT returns 0 |
 
 #### Architecture contracts emitted
 
@@ -345,8 +345,8 @@ exposes:
 
 #### Definition of Done
 
-- [ ] Todos os ACs passam
-- [ ] OAuth flow E2E funciona em dev com app sandbox da Nuvemshop
+- [ ] All ACs pass
+- [ ] OAuth flow E2E works in dev with sandbox app from Nuvemshop
 - [ ] Commit `feat(EPIC-07): oauth callback + post-connect job [wave 2]`
 
 ---
@@ -357,12 +357,12 @@ exposes:
 
 #### Contexto
 
-Vercel Cron `*/15 * * * *` chama `/api/v1/cron/nuvemshop/oauth-refresh`. Varre `tenant_integrations where provider='nuvemshop' and status='healthy' and expires_at < now() + interval '24 hours'` (escopo desta story usa 24h, não 30min como na Spec — janela mais segura porque Nuvemshop OAuth refresh ainda é raro no MVP). Pra cada row: refresh via wrapper Nuvemshop, persist new tokens encrypted, audit. Falha marca `status='token_expired'` e dispara notificação ao admin.
+Vercel Cron `*/15 * * * *` calls `/api/v1/cron/nuvemshop/oauth-refresh`. Sweep `tenant_integrations where provider='nuvemshop' and status='healthy' and expires_at < now() + interval '24 hours'` (the scope of this story uses 24h, not 30min as in Spec — safer window because Nuvemshop OAuth refresh is still rare in MVP). For each row: refresh via Nuvemshop wrapper, persist new encrypted tokens, audit. Failure marks `status='token_expired'` and triggers notification to the admin.
 
 #### Files to create
 
 - `app/api/v1/cron/nuvemshop/oauth-refresh/route.ts` — endpoint cron
-- `lib/nuvemshop/refresh.ts` — função `refreshExpiringTokens()`
+- `lib/nuvemshop/refresh.ts` — function `refreshExpiringTokens()`
 - `vercel.json` (modify ou create) — adicionar cron entry
 
 #### Files to modify
@@ -373,9 +373,9 @@ Vercel Cron `*/15 * * * *` chama `/api/v1/cron/nuvemshop/oauth-refresh`. Varre `
 
 1. Implementar `refreshExpiringTokens()` per Spec 06 §4.7
 2. Endpoint cron valida `Authorization: Bearer ${CRON_SECRET}`
-3. Pra cada row expiring: chamar `POST /apps/authorize/token` com `grant_type=refresh_token` (wrapper direto; adapter completo vem em S-07.04)
-4. UPSERT tokens novos via `fn_encrypt_oauth`
-5. Em caso de erro: mark `status='token_expired'`, audit `integration.token_refresh_failed`, notify admin via `notifications` table
+3. For each expiring row: call `POST /apps/authorize/token` with `grant_type=refresh_token` (direct wrapper; the full adapter comes in S-07.04)
+4. UPSERT new tokens via `fn_encrypt_oauth`
+5. In case of error: mark `status='token_expired'`, audit `integration.token_refresh_failed`, notify admin via `notifications` table
 
 #### Acceptance Criteria
 
@@ -400,13 +400,13 @@ Then row não é tocada (fora da janela de 24h)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | cron | Endpoint requer Bearer secret | curl sem header → 401 |
-| t2 | worker | Refresh sucesso atualiza expires_at | seed row + mock Nuvemshop ok → row atualizada |
-| t3 | worker | Refresh falha marca expired | mock Nuvemshop 401 → status=token_expired |
-| t4 | worker | Janela de 24h respeitada | seed row +48h → não tocada |
-| t5 | rls | Cron usa service_role bypass | service_role SELECT vê todas as orgs |
+| t1 | cron | Endpoint requires a Bearer secret | curl without the header → 401 |
+| t2 | worker | Successful refresh updates expires_at | seed row + successful Nuvemshop mock → updated row |
+| t3 | worker | Failed refresh marks expired | mock Nuvemshop 401 → status=token_expired |
+| t4 | worker | 24-hour window respected | seed row +48h → not played |
+| t5 | rls | Cron uses service_role bypass | service_role SELECT sees all orgs |
 
 #### Architecture contracts emitted
 
@@ -421,7 +421,7 @@ exposes:
 #### Definition of Done
 
 - [ ] ACs passam
-- ~~Vercel cron configurado em vercel.json~~ — **superada**: `vercel.json` não existe neste repositório; o agendamento é do serviço `scheduler` do `docker-compose.prod.yml`
+- ~~Vercel cron configured in vercel.json~~ — **outclassed**: `vercel.json` does not exist in this repository; scheduling is from `scheduler` service `docker-compose.prod.yml`
 - [ ] Commit `feat(EPIC-07): oauth-refresh cron worker [wave 3]`
 
 ---
@@ -432,9 +432,9 @@ exposes:
 
 #### Contexto
 
-Refatora as chamadas HTTP ad-hoc das waves 2-3 pra usar a abstração canônica. Interface `EcommercePlatformAdapter` (Spec 06 §2.1) com 9 métodos. Impl `NuvemshopAdapter` (§2.3) com `request<T>()` privado que normaliza erros via `AdapterError` (`platform_token_expired` | `platform_scope_missing` | `platform_rate_limited` | `platform_not_found` | `platform_validation` | `platform_upstream_5xx` | `platform_network`). Mappers `mapOrder`/`mapCustomer`/`mapProduct` em arquivos separados.
+Refactor the ad-hoc HTTP calls from waves 2-3 to use the canonical abstraction. Interface `EcommercePlatformAdapter` (Spec 06 §2.1) with 9 methods. Impl `NuvemshopAdapter` (§2.3) with private `request<T>()` which normalizes errors via `AdapterError` (`platform_token_expired` | `platform_scope_missing` | `platform_rate_limited` | `platform_not_found` | `platform_validation` | `platform_upstream_5xx` | `platform_network`). Mappers `mapOrder`/`mapCustomer`/`mapProduct` in separate files.
 
-`redactCustomer` e `exportCustomerData` aqui só fazem o **callback à Nuvemshop**; o cascade interno (LGPD) é responsabilidade dos workers do EPIC-08. Adapter expõe primitives.
+`redactCustomer` and `exportCustomerData` here only make the **callback to Nuvemshop**; the internal cascade (LGPD) is the responsibility of the EPIC-08 workers. Adapter exposes primitives.
 
 #### Files to create
 
@@ -452,11 +452,11 @@ Refatora as chamadas HTTP ad-hoc das waves 2-3 pra usar a abstração canônica.
 
 1. Definir tipos em `lib/ecommerce/types.ts` (copy literal da Spec 06 §2.1)
 2. Implementar `AdapterError` class
-3. Implementar `NuvemshopAdapter` per §2.3 com todos os 9 métodos
+3. Implement `NuvemshopAdapter` per §2.3 with all 9 methods
 4. Implementar mappers
-5. Implementar `factory.ts` com `loadContext` que faz `SELECT` em `tenant_integrations` + `fn_decrypt_oauth`
+5. Implement `factory.ts` with `loadContext` which makes `SELECT` into `tenant_integrations` + `fn_decrypt_oauth`
 6. Refatorar S-07.02 e S-07.03 pra consumir adapter
-7. Verificar regressão: re-rodar testes das waves 2-3
+7. Check regression: re-run tests from waves 2-3
 
 #### Acceptance Criteria
 
@@ -493,9 +493,9 @@ And retorna 8 WebhookSubscriptionResult com externalSubscriptionId
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | unit | AdapterError mapping de status codes | vitest tabela parametrizada |
+| t1 | unit | AdapterError status code mapping | vitest parameterized table |
 | t2 | unit | mapOrder converte raw → normalized | fixture JSON Nuvemshop → assert shape |
 | t3 | unit | loadContext decrypta tokens | seed row + chamada → ctx.credentials.accessToken plaintext |
 | t4 | integ | healthCheck contra mock Nuvemshop | nock/msw simula /store → assert |
@@ -518,43 +518,43 @@ exposes:
     file: "lib/ecommerce/factory.ts"
 ```
 
-#### Decisões a registrar
+#### Decisions to record
 
-- Adapter é stateless; estado vive em `tenant_integrations` + `webhook_events_log` + `orders` + `event_log` (princípio §1.3.1 da Spec 06)
-- Caller decryptografa tokens via `loadContext` antes de chamar adapter; adapter nunca toca DB
+- Adapter is stateless; state lives at `tenant_integrations` + `webhook_events_log` + `orders` + `event_log` (principle §1.3.1 of Spec 06)
+- Caller decrypts tokens via `loadContext` before calling adapter; adapter never touches DB
 
 #### Definition of Done
 
 - [ ] ACs passam
-- [ ] Regression das waves 1-3 passa
+- [ ] Regression of waves 1-3 passes
 - [ ] Commit `feat(EPIC-07): EcommercePlatformAdapter + NuvemshopAdapter [wave 4]`
 
 ---
 
-### S-07.05 — Middleware canônico `processWebhook`
+### S-07.05 — Canonical middleware `processWebhook`
 
 **Points**: 4 | **Priority**: P0 | **Deps**: S-07.04 | **FR refs**: Spec 06 §5.0; Business rules: T-02, R-W
 
 #### Contexto
 
-Middleware reusável pelos 8 receivers. Cumpre pipeline canônico: (1) resolver tenant via `webhook_path_token` da query string `?t=`, (2) ler raw body **antes** de qualquer parse JSON, (3) HMAC SHA-256 base64 timing-safe equal contra `webhook_secret_encrypted` decryptado, (4) skew check ±5min via header `x-nuvemshop-event-ts`, (5) log raw em `webhook_events_log` (sempre, mesmo HMAC inválido — auditoria), (6) idempotência via `unique(organization_id, provider, external_event_id)` retorna 200 no-op em conflito, (7) `emitEvent('nuvemshop.<event>')` pro `event_log`, (8) retorna 200 em <300ms p95.
+Middleware reusable by 8 receivers. Complies with canonical pipeline: (1) resolve tenant via `webhook_path_token` of the query string `?t=`, (2) read raw body **before** any JSON parse, (3) HMAC SHA-256 base64 timing-safe equal against decrypted `webhook_secret_encrypted`, (4) skew check ±5min via header `x-nuvemshop-event-ts`, (5) log raw in `webhook_events_log` (always, even invalid HMAC — audit), (6) idempotence via `unique(organization_id, provider, external_event_id)` returns 200 no-op in conflict, (7) `emitEvent('nuvemshop.<event>')` pro `event_log`, (8) returns 200 in <300ms p95.
 
-Crítico: rejeitar 401 antes de processar payload se HMAC inválido, **mas** o log mínimo (com `valid_signature=false`) sempre é gravado.
+Critical: reject 401 before processing payload if invalid HMAC, **but** the minimum log (with `valid_signature=false`) is always written.
 
 #### Files to create
 
 - `lib/nuvemshop/webhook-handler.ts` — `processWebhook(req, expectedEvent)`
 - `lib/nuvemshop/sanitize.ts` — `sanitizeHeaders(h)`, `sanitizePayload(p)` (remove tokens/secrets)
-- `lib/crypto/timing-safe.ts` — wrapper `timingSafeEqual(a, b)` (se ainda não existe)
+- `lib/crypto/timing-safe.ts` — wrapper `timingSafeEqual(a, b)` (if it doesn't already exist)
 
 #### Implementation steps (sequential)
 
 1. Implementar `processWebhook` per Spec 06 §5.0
-2. Resolução de tenant: `SELECT id, organization_id, webhook_secret_encrypted FROM tenant_integrations WHERE webhook_path_token = $1`
+2. Tenant resolution: `SELECT id, organization_id, webhook_secret_encrypted FROM tenant_integrations WHERE webhook_path_token = $1`
 3. HMAC: `crypto.createHmac('sha256', secret).update(rawBody).digest('base64')` + `timingSafeEqual` contra header `x-linkedstore-hmac-sha256`
 4. Skew: parse `x-nuvemshop-event-ts` (epoch ms), reject se `|now - ts| > 5min`
 5. Log raw: insert em `webhook_events_log` com `payload_raw_hash = sha256(rawBody)`, `valid_signature`, `is_lgpd = event_type IN ('customer/redact','customer/data_request','store/redact')`
-6. Idempotência: `ON CONFLICT (organization_id, provider, external_event_id) DO NOTHING RETURNING id`. Se `null`, retornar 200 idempotent
+6. Idempotence: `ON CONFLICT (organization_id, provider, external_event_id) DO NOTHING RETURNING id`. If `null`, return 200 idempotent
 7. `emitEvent` em `event_log` pro worker downstream
 8. Return 200
 
@@ -598,15 +598,15 @@ Then response 401 'unknown_token' sem revelar nada do tenant
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | HMAC válido → 200 + log + event | curl com hmac correto, assert DB |
-| t2 | api | HMAC inválido → 401 + log com valid_signature=false | curl com hmac fake |
-| t3 | api | Idempotência | 2x mesma payload → 1 row |
-| t4 | api | Skew rejeita | header ts antigo → 401 |
+| t1 | api | Valid HMAC → 200 + log + event | curl with correct hmac, assert DB |
+| t2 | api | Invalid HMAC → 401 + log with valid_signature=false | curl with fake hmac |
+| t3 | api | Idempotence | 2x same payload → 1 row |
+| t4 | api | Reject skew | old ts header → 401 |
 | t5 | api | Token desconhecido | ?t=fake → 401 |
-| t6 | perf | p95 <300ms | autocannon 100 req em série |
-| t7 | security | Raw body lido antes de json | log do sha256 do raw matcha o body |
+| t6 | perf | p95 <300ms | autocannon 100 req in series |
+| t7 | security | Raw body read before json | sha256 log of raw matcha body |
 
 #### Architecture contracts emitted
 
@@ -633,14 +633,14 @@ exposes:
 
 #### Contexto
 
-Receiver `POST /api/v1/webhooks/nuvemshop/order-created` chama `processWebhook(req, 'order/created')`. Worker consumidor de `nuvemshop.order_created` (QStash): (1) `mapOrder` raw → normalized, (2) se tem `customer`, `resolveContact` por `email|phoneE164|cpf` — `matched`/`created`/`conflict` (conflict enfileira `merge_queue` mas attacha ao `bestCandidateId`), (3) UPSERT em `orders` (idempotente via unique constraint), (4) insert em `crm_leads` na pipeline "Pedidos" stage "Aguardando pagamento" via `resolveStage(orgId, 'pedidos', 'aguardando_pagamento')`, (5) insert em `crm_lead_links target_kind='order'`, (6) insert em `crm_lead_activities type='nuvemshop_order_created'`, (7) marca `webhook_events_log.status='processed'`.
+Receiver `POST /api/v1/webhooks/nuvemshop/order-created` calls `processWebhook(req, 'order/created')`. The worker consuming `nuvemshop.order_created` (QStash): (1) `mapOrder` raw → normalized, (2) if there is a `customer`, `resolveContact` by `email|phoneE164|cpf` — `matched`/`created`/`conflict` (conflict enqueues `merge_queue` but attaches to `bestCandidateId`), (3) UPSERT into `orders` (idempotent via unique constraint), (4) insert into `crm_leads` in pipeline "Pedidos", stage "Aguardando pagamento", via `resolveStage(orgId, 'pedidos', 'aguardando_pagamento')`, (5) insert into `crm_lead_links target_kind='order'`, (6) insert into `crm_lead_activities type='nuvemshop_order_created'`, (7) mark `webhook_events_log.status='processed'`.
 
 #### Files to create
 
 - `app/api/v1/webhooks/nuvemshop/order-created/route.ts` — receiver
 - `app/api/v1/workers/nuvemshop/order-created/route.ts` — QStash worker endpoint
-- `lib/nuvemshop/handlers/order-created.ts` — `handleOrderCreated(ev)` (lógica core, testável)
-- `lib/pipelines/resolve-stage.ts` — helper `resolveStage(orgId, pipelineSlug, stageSlug)` se ainda não existe (EPIC-04 deveria ter exposto; verificar)
+- `lib/nuvemshop/handlers/order-created.ts` — `handleOrderCreated(ev)` (core logic, testable)
+- `lib/pipelines/resolve-stage.ts` — helper `resolveStage(orgId, pipelineSlug, stageSlug)` if it doesn't already exist (EPIC-04 should have exposed it; check)
 
 #### Files to modify
 
@@ -648,13 +648,13 @@ Receiver `POST /api/v1/webhooks/nuvemshop/order-created` chama `processWebhook(r
 
 #### Implementation steps (sequential)
 
-1. Receiver chama `processWebhook(req, 'order/created')`
-2. Worker recebe job (assinatura QStash validada)
+1. Receiver calls `processWebhook(req, 'order/created')`
+2. Worker receives job (subscription QStash validated)
 3. `handleOrderCreated` per Spec 06 §5.1
-4. UPSERT `orders` com `ON CONFLICT (organization_id, external_provider, external_id) DO UPDATE` preservando `contact_id` se já existia
-5. Insert `crm_leads` (idempotência aqui é por checagem prévia: se já existe lead linkado a esse order, skip)
+4. UPSERT `orders` with `ON CONFLICT (organization_id, external_provider, external_id) DO UPDATE` preserving `contact_id` if it already existed
+5. Insert `crm_leads` (idempotence here is due to prior checking: if there is already a lead linked to this order, skip)
 6. Insert `crm_lead_links ON CONFLICT DO NOTHING`
-7. Insert activity (aqui idempotência via dedup pelo `external_event_id` no payload da activity)
+7. Insert activity (here idempotence via dedup via `external_event_id` in the activity payload)
 8. Update `webhook_events_log status='processed', processed_at=now()`
 
 #### Acceptance Criteria
@@ -693,13 +693,13 @@ Then order persistido com contact_id=null, lead criado com contact_id=null, sem 
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | e2e | Webhook real → card no Kanban | dispara webhook fake, abre /app/pipelines/pedidos, vê card |
-| t2 | db | Order UPSERT idempotente | rodar handler 2x → 1 row |
+| t1 | e2e | Real webhook → card in Kanban | trigger fake webhook, open /app/pipelines/orders, see card |
+| t2 | db | Idempotent order UPSERT | run handler 2x → 1 row |
 | t3 | db | Lead em stage correto | SELECT stage_id, comparar com seed T-05 |
-| t4 | unit | resolveContact conflict path | mock retorna conflict → assert merge_queue insert |
-| t5 | rls | Lead/order isolados por tenant | cross-org SELECT → 0 |
+| t4 | unit | resolveContact conflict path | mock returns conflict → assert merge_queue insert |
+| t5 | rls | Lead/order isolated by tenant | cross-org SELECT → 0 |
 | t6 | regression | processWebhook ainda funciona | rerun S-07.05 t1 |
 
 #### Architecture contracts emitted
@@ -718,7 +718,7 @@ exposes:
 
 #### Definition of Done
 
-- [ ] ACs passam, incluindo E2E Playwright ver card aparecer no Kanban
+- [ ] ACs pass, including E2E Playwright see card appear in Kanban
 - [ ] Commit `feat(EPIC-07): order-created webhook handler [wave 6]`
 
 ---
@@ -729,19 +729,19 @@ exposes:
 
 #### Contexto
 
-Move o lead pra stage "Pago" do pipeline "Pedidos". Atualiza `orders.status='paid'`. Se lead não existe ainda (race com `order/created` ou tenant conectou meio do dia), cria-o (mesmo código de S-07.06 mas com stage diferente). Idempotência pelo external_event_id.
+Moves the lead to the "Paid" stage of the "Orders" pipeline. Update `orders.status='paid'`. If lead does not exist yet (race with `order/created` or tenant connected in the middle of the day), create it (same code as S-07.06 but with different stage). Idempotence by external_event_id.
 
 #### Files to create
 
 - `app/api/v1/webhooks/nuvemshop/order-paid/route.ts`
 - `app/api/v1/workers/nuvemshop/order-paid/route.ts`
 - `lib/nuvemshop/handlers/order-paid.ts`
-- `lib/pipelines/move-lead.ts` — `moveLeadToStage(leadId, stageSlug)` se ainda não existe (EPIC-04 deveria expor)
+- `lib/pipelines/move-lead.ts` — `moveLeadToStage(leadId, stageSlug)` if it doesn't already exist (EPIC-04 should expose)
 
 #### Implementation steps (sequential)
 
-1. Receiver canônico
-2. Worker: tenta achar lead por `crm_lead_links` join `orders.external_id`. Se acha → move pra stage "Pago" via `moveLeadToStage` + activity. Se não → fallback chama `handleOrderCreated` com stage "Pago" diretamente
+1. Canonical Receiver
+2. Worker: tries to find lead by `crm_lead_links` join `orders.external_id`. If you think so → move to the "Paid" stage via `moveLeadToStage` + activity. If not → fallback calls `handleOrderCreated` with stage "Paid" directly
 3. Update `orders.status='paid'` + payload snapshot
 
 #### Acceptance Criteria
@@ -768,10 +768,10 @@ Then status final consistente, sem duplicate activities
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | e2e | order/created seguido de order/paid | sequência de webhooks → card move stage |
-| t2 | e2e | order/paid sozinho | backfill → card aparece direto em Pago |
+| t1 | e2e | order/created followed by order/paid | webhooks sequence → card move stage |
+| t2 | e2e | order/paid alone | backfill → card appears directly in Paid |
 | t3 | regression | order/created ainda funciona | rerun S-07.06 t1 |
 
 #### Architecture contracts emitted
@@ -797,7 +797,7 @@ exposes:
 
 #### Contexto
 
-Cancela lead: `crm_leads.status='lost'` + `lost_reason` mapeado a partir de `payload.cancel_reason`. Mapeamento (helper `mapCancellationReason`): `customer` → `cancelled_by_customer`, `fraud`/`inventory`/`other`/null → `cancelled_by_store`. Move pra stage "Cancelado" (mas a stage final é configurável; default cobre P-03 sem violação porque `lost_reason` está sempre presente). Activity `nuvemshop_order_cancelled` com `{ lost_reason }`.
+Cancels lead: `crm_leads.status='lost'` + `lost_reason` mapped from `payload.cancel_reason`. Mapping (helper `mapCancellationReason`): `customer` → `cancelled_by_customer`, `fraud`/`inventory`/`other`/null → `cancelled_by_store`. Moves to "Cancelled" stage (but the final stage is configurable; default covers P-03 without violation because `lost_reason` is always present). Activity `nuvemshop_order_cancelled` with `{ lost_reason }`.
 
 #### Files to create
 
@@ -808,7 +808,7 @@ Cancela lead: `crm_leads.status='lost'` + `lost_reason` mapeado a partir de `pay
 
 #### Implementation steps (sequential)
 
-1. Receiver + worker per padrão
+1. Receiver + worker by default
 2. `handleOrderCancelled` per Spec 06 §5.3
 3. Update `orders.status='cancelled'`
 4. Find lead, move pra stage "Cancelado", `update crm_leads set status='lost', lost_reason=$mapped`
@@ -842,11 +842,11 @@ Then nenhum lead criado, order persistido com status='cancelled', warning logado
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | unit | mapCancellationReason todas as variantes | tabela parametrizada |
-| t2 | e2e | Card desaparece do Kanban (status=lost) | webhook → assert UI |
-| t3 | db | lost_reason válido (P-03) | constraint check passa |
+| t1 | unit | mapCancellationReason all variants | parameterized table |
+| t2 | e2e | Card disappears from Kanban (status=lost) | webhook → assert UI |
+| t3 | db | lost_reason valid (P-03) | constraint check passes |
 
 #### Architecture contracts emitted
 
@@ -871,17 +871,17 @@ exposes:
 
 #### Contexto
 
-**`order/fulfilled`**: lê `payload.fulfillment_status` ou `shipping_status`. Mapeamento default → stage CRM:
+**`order/fulfilled`**: reads `payload.fulfillment_status` or `shipping_status`. Default mapping → stage CRM:
 
 | Nuvemshop | Stage |
 |---|---|
-| packed | "Em separação" |
-| shipped | "Enviado" |
-| delivered | "Entregue" |
+| packed | "In Separation" |
+| shipped | "Sent" |
+| delivered | "Delivered" |
 
-Atualiza `orders.fulfillment_status` + `orders.tracking_code`. Move lead. Activity `nuvemshop_order_fulfilled` com `fulfillment_status` no payload.
+Update `orders.fulfillment_status` + `orders.tracking_code`. Move the lead. Activity `nuvemshop_order_fulfilled` with `fulfillment_status` in the payload.
 
-**`cart/abandoned`**: cria lead em stage "Carrinho abandonado" (pipeline "Pedidos") **sem** criar row em `orders` (carrinho ≠ pedido). Activity `nuvemshop_cart_abandoned` com snapshot do carrinho (`{ items, estimated_value_cents }`). Identity resolution igual a `order/created`. Stage mapping configurável também (mas default vem do seed T-05).
+**`cart/abandoned`**: creates lead in stage "Abandoned cart" ("Orders" pipeline) **without** creating row in `orders` (cart ≠ order). Activity `nuvemshop_cart_abandoned` with cart snapshot (`{ items, estimated_value_cents }`). Identity resolution equal to `order/created`. Configurable stage mapping too (but default comes from seed T-05).
 
 #### Files to create
 
@@ -895,10 +895,10 @@ Atualiza `orders.fulfillment_status` + `orders.tracking_code`. Move lead. Activi
 
 #### Implementation steps (sequential)
 
-1. Receivers + workers + handlers per padrão
+1. Receivers + workers + handlers by default
 2. `order/fulfilled` lookup mapping em `tenant_integrations.store_metadata.stage_mapping` (override) com fallback no default
 3. `cart/abandoned` reusa `resolveContact` mas pula UPSERT em `orders`
-4. Activity payload pra cart inclui valor estimado (sum de items)
+4. Activity payload for cart includes estimated value (sum of items)
 
 #### Acceptance Criteria
 
@@ -932,10 +932,10 @@ Then contact reusado, lead novo
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | e2e | order/fulfilled move card | sequência de webhooks → assert UI |
-| t2 | e2e | cart/abandoned cria card sem order | webhook → SELECT orders WHERE customer = 0 |
+| t1 | e2e | order/fulfilled move card | webhooks sequence → assert UI |
+| t2 | e2e | cart/abandoned creates card without order | webhook → SELECT orders WHERE customer = 0 |
 | t3 | unit | stage_mapping override funciona | seed override + worker run |
 | t4 | db | tracking_code persiste | SELECT orders.tracking_code |
 
@@ -967,7 +967,7 @@ exposes:
 
 #### Contexto
 
-3 workers QStash + 1 API endpoint. Cada worker: paginação cursor, observa `X-Rate-Limit-Remaining` (sleep `Retry-After` quando <5 remaining), atualiza `sync_progress` por batch (UI lê pra ETA). `syncProducts` força `rag_indexed_at=null` em UPDATE pra forçar re-indexação no EPIC-06. `syncCustomers` chama `resolveContact` por item; conflict → `enqueueMergeReview` mas continua (não bloqueia). `syncOrders` filtra `since = now() - 90d` por default; cada item passa por `applyOrderUpsert` (mesma função de `handleOrderCreated` mas sem criar lead retroativo — checa se já existe lead linkado e skip pra não poluir o pipeline com pedidos antigos finalizados).
+3 workers QStash + 1 API endpoint. Each worker: paging cursor, watches `X-Rate-Limit-Remaining` (sleep `Retry-After` when <5 remaining), updates `sync_progress` by batch (UI reads for ETA). `syncProducts` forces `rag_indexed_at=null` in UPDATE to force re-indexing in EPIC-06. `syncCustomers` calls `resolveContact` per item; conflict → `enqueueMergeReview` but continues (does not block). `syncOrders` filters `since = now() - 90d` by default; each item goes through `applyOrderUpsert` (same function as `handleOrderCreated` but without creating a retroactive lead — checks if there is already a linked lead and skip it so as not to pollute the pipeline with old completed orders).
 
 `POST /api/v1/integrations/nuvemshop/resync` body `{ mode: 'all'|'customers'|'products'|'last_7d_orders' }`. Apenas role admin. Enqueua jobs.
 
@@ -976,7 +976,7 @@ exposes:
 - `lib/nuvemshop/sync/products.ts` — `syncProducts(integrationId)`
 - `lib/nuvemshop/sync/customers.ts` — `syncCustomers(integrationId)`
 - `lib/nuvemshop/sync/orders.ts` — `syncOrders(integrationId, sinceDays=90)`
-- `lib/nuvemshop/sync/apply-order-upsert.ts` — função compartilhada com S-07.06 (refatora extração)
+- `lib/nuvemshop/sync/apply-order-upsert.ts` — function shared with S-07.06 (extraction refactor)
 - `app/api/v1/workers/nuvemshop/sync-products/route.ts`
 - `app/api/v1/workers/nuvemshop/sync-customers/route.ts`
 - `app/api/v1/workers/nuvemshop/sync-orders/route.ts`
@@ -984,16 +984,16 @@ exposes:
 
 #### Files to modify
 
-- `lib/nuvemshop/post-connect.ts` — após registrar webhooks, enfileirar `nuvemshop.sync_initial` que dispara os 3 syncs sequencialmente
+- `lib/nuvemshop/post-connect.ts` — after registering webhooks, queue `nuvemshop.sync_initial` which triggers the 3 syncs sequentially
 
 #### Implementation steps (sequential)
 
 1. Implementar `syncProducts` per Spec 06 §6.1 (UPSERT em batches, rate limit handling)
 2. Implementar `syncCustomers` per §6.2 (identity resolution + merge_queue + `contact_external_ids` mapping)
-3. Implementar `syncOrders` per §6.3 (idempotente, sem activity retroativa)
+3. Implement `syncOrders` per §6.3 (idempotent, no retroactive activity)
 4. Implementar `sync_progress` updates a cada N items (default 25)
 5. API resync: validate role admin, switch case por mode, enqueue
-6. Wire post-connect → sync inicial automático
+6. Wire post-connect → automatic initial sync
 
 #### Acceptance Criteria
 
@@ -1037,15 +1037,15 @@ Then UPSERT funcionou, rag_indexed_at=null pra produtos atualizados
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | worker | syncProducts paginação | mock 250 items em 5 pages → 250 rows |
-| t2 | worker | rate limit respeitado | mock retorna remaining=2 + Retry-After=10 → assert sleep |
-| t3 | worker | syncCustomers conflict não aborta | seed 2 contacts mesmo email → run → merge_queue tem item, sync completa |
-| t4 | worker | syncOrders idempotente | run 2x → mesmo número de orders |
+| t1 | worker | syncProducts pagination | mock 250 items on 5 pages → 250 rows |
+| t2 | worker | Rate limit respected | mock returns remaining=2 + Retry-After=10 → assert sleep |
+| t3 | worker | syncCustomers conflict does not abort | seed 2 contacts same email → run → merge_queue has item, sync complete |
+| t4 | worker | syncOrders idempotent | run 2x → same number of orders |
 | t5 | api | /resync valida role | curl com agent → 403 |
-| t6 | api | /resync 4 modes | tabela parametrizada de modes |
-| t7 | db | sync_progress atualiza | SELECT items_synced cresce durante run |
+| t6 | api | /resync 4 modes | parameterized table of modes |
+| t7 | db | sync_progress updates | SELECT items_synced increases during the run |
 | t8 | regression | webhooks ainda funcionam | rerun S-07.06..09 |
 
 #### Architecture contracts emitted
@@ -1067,20 +1067,20 @@ exposes:
 #### Definition of Done
 
 - [ ] ACs passam
-- [ ] Sync inicial dispara automaticamente após connect
+- [ ] Initial sync triggers automatically after connect
 - [ ] Commit `feat(EPIC-07): sync workers + resync api [wave 10]`
 
 ---
 
-### S-07.11 — Página `/app/integrations/nuvemshop`
+### S-07.11 — Page `/app/integrations/nuvemshop`
 
 **Points**: 4 | **Priority**: P0 | **Deps**: S-07.10 | **FR refs**: Spec 06 §3.10 (PRD); todas as anteriores
 
 #### Contexto
 
-UI admin: status de conexão (badge `healthy`/`token_expired`/`error`/`disconnected`), botão "Conectar"/"Reconectar" (Server Action `connectNuvemshop`), botão "Desconectar" (Server Action que chama `unsubscribeWebhooks` + delete row), seção re-sync com 4 botões (`all`/`customers`/`products`/`last_7d_orders`), tabela dos 50 últimos webhooks (`webhook_events_log`) com filtro por event_type, editor de stage_mapping (form que persiste em `tenant_integrations.store_metadata.stage_mapping`).
+Admin UI: connection status (badge `healthy`/`token_expired`/`error`/`disconnected`), "Connect"/"Reconnect" button (Server Action `connectNuvemshop`), "Disconnect" button (Server Action that calls `unsubscribeWebhooks` + delete row), re-sync section with 4 buttons (`all`/`customers`/`products`/`last_7d_orders`), table of 50 latest webhooks (`webhook_events_log`) with filter by event_type, editor by stage_mapping (form that persists in `tenant_integrations.store_metadata.stage_mapping`).
 
-Realtime opcional: subscribe em `tenant-integrations-{org_id}` pra atualizar o badge ao vivo quando `status` muda (ex: cron refresh marca expired).
+Optional Realtime: subscribe to `tenant-integrations-{org_id}` to update the badge live when `status` changes (e.g. the refresh cron marks it expired).
 
 #### Files to create
 
@@ -1094,13 +1094,13 @@ Realtime opcional: subscribe em `tenant-integrations-{org_id}` pra atualizar o b
 
 #### Implementation steps (sequential)
 
-1. Page server-side carrega `tenant_integrations` row + últimos 50 webhook logs + stage mapping atual
-2. ConnectionStatus mostra badge + storeMetadata + botão conectar/desconectar
-3. ResyncPanel: 4 botões → Server Action `triggerResync(mode)` → toast de sucesso
-4. WebhookLog: tabela com `event_type`, `received_at`, `status`, `valid_signature`, `attempt_count`, ícone de sucesso/erro; filtro client-side
-5. StageMappingEditor: form com 7 dropdowns (uma por evento) populando stages do pipeline "Pedidos" + ações (`order/created`, `order/paid`, `order/cancelled`, `order/fulfilled+packed`, `+shipped`, `+delivered`, `cart/abandoned`)
+1. Page server-side loads `tenant_integrations` row + last 50 webhook logs + current stage mapping
+2. ConnectionStatus shows badge + storeMetadata + connect/disconnect button
+3. ResyncPanel: 4 buttons → Server Action `triggerResync(mode)` → success toast
+4. WebhookLog: table with `event_type`, `received_at`, `status`, `valid_signature`, `attempt_count`, success/error icon; client-side filter
+5. StageMappingEditor: form with 7 dropdowns (one per event) populating stages of the "Orders" pipeline + actions (`order/created`, `order/paid`, `order/cancelled`, `order/fulfilled+packed`, `+shipped`, `+delivered`, `cart/abandoned`)
 6. Realtime channel `tenant-integrations-{org_id}` re-fetch on update
-7. Empty state: se nenhuma row, mostra hero "Conectar Nuvemshop" centralizado
+7. Empty state: if no row, shows hero "Connect Nuvemshop" centered
 
 #### Acceptance Criteria
 
@@ -1144,17 +1144,17 @@ Then 403 forbidden (apenas admin/manager)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | Empty state | nova org → hero visible |
 | t2 | ui | Badge healthy | seed integration → badge green |
 | t3 | ui | Re-sync triggers | click → assert API call + toast |
-| t4 | ui | Stage mapping persiste | edit + save + reload → valor mantém |
-| t5 | ui | WebhookLog tabela | seed 50 logs → 50 rows visíveis |
+| t4 | ui | Stage mapping persists | edit + save + reload → value keeps |
+| t5 | ui | WebhookLog table | seed 50 logs → 50 rows visible |
 | t6 | rls | Admin only | agent → 403 |
-| t7 | realtime | Status update ao vivo | UPDATE tenant_integrations.status → badge muda sem refresh |
-| t8 | a11y | Keyboard nav | Tab através dos botões funciona |
-| t9 | regression | Todos os webhooks ainda funcionam | rerun S-07.05..10 |
+| t7 | realtime | Live status update | UPDATE tenant_integrations.status → badge changes without refresh |
+| t8 | a11y | Keyboard nav | Tab through buttons works |
+| t9 | regression | All webhooks still work | rerun S-07.05..10 |
 
 #### Architecture contracts emitted
 
@@ -1177,24 +1177,24 @@ exposes:
 
 #### Definition of Done
 
-- [ ] Todos os ACs passam em Playwright
-- [ ] Typecheck + lint zero erros novos
-- [ ] Sem warnings no console
-- [ ] E2E: connect real → ver pedido virar card no Kanban
-- [ ] Regression cumulativo passa
+- [ ] All ACs pass Playwright
+- [ ] Typecheck + lint zero new errors
+- [ ] No warnings in the console
+- [ ] E2E: connect real → see request become card in Kanban
+- [ ] Cumulative regression passes
 - [ ] Commit `feat(EPIC-07): integration UI + stage mapping editor [wave 11]`
 
 ---
 
-## 6. Regression Suite Cumulativo (esperado ao final)
+## 6. Regression Suite Cumulative (expected at the end)
 
-| Categoria | # de tests | Origem |
+| Category | # of tests | Origin |
 |---|---|---|
-| DB schema/RLS | 12 | S-07.01 (4 tabelas × isolation+rls+indexes) |
+| DB schema/RLS | 12 | S-07.01 (4 tables × isolation+rls+indexes) |
 | OAuth flow | 6 | S-07.01..03 |
 | Adapter unit | 8 | S-07.04 |
 | Webhook middleware | 7 | S-07.05 |
-| Webhook handlers | 12 | S-07.06..09 (3 por handler médio) |
+| Webhook handlers | 12 | S-07.06..09 (3 per average handler) |
 | Sync workers | 8 | S-07.10 |
 | API contracts | 5 | callback, resync, 5 webhooks |
 | UI rendering | 9 | S-07.11 |
@@ -1202,45 +1202,45 @@ exposes:
 | E2E golden path | 3 | connect → order/created → card; order/paid → move; cart/abandoned → card |
 | **Total** | **71** | |
 
-## 7. Riscos & Mitigações específicos do epic
+## 7. Epic-Specific Risks & Mitigations
 
-| Risco | Severidade | Mitigação |
+| Risk | Severity | Mitigation |
 |---|---|---|
-| Nuvemshop API muda contrato sem aviso | Alta | Adapter pattern isola; testes de smoke contra sandbox em CI |
-| Token leak em logs | Crítica | `sanitizeHeaders`/`sanitizePayload` em todos os logs; revoke de `fn_decrypt_oauth` pra anon; teste t9 da S-07.01 |
-| Webhook duplicado causa lead duplicado | Alta | Idempotência via `unique(org, provider, external_event_id)` em `webhook_events_log` (S-07.05) + UPSERT em `orders` |
-| Rate limit Nuvemshop bloqueia sync inicial | Média | Worker observa `X-Rate-Limit-Remaining`, sleep `Retry-After`; sync é resumível via `sync_progress.cursor` |
-| Race entre `order/created` e `order/paid` | Média | `order/paid` cria lead se não existe (S-07.07 fallback) |
-| Identity resolution em conflito bloqueia ingestão | Média | `merge_queue` recebe item mas processamento continua attachando ao bestCandidate (Spec 02) |
-| Chave de cripto perdida = todos os tokens inutilizáveis | Crítica | Documentar processo de rotação + backup da chave em vault (fora do scope deste epic; apontar pra deploy doc) |
-| Webhook secret comprometido | Alta | Rotação via UI (S-07.11 — feature opcional, default mantém); `webhook_secret_encrypted` é por integration |
-| Stage "Pedidos" não existe no tenant | Alta | T-05 trigger seed garante; smoke test em S-07.06 valida |
-| 8 webhooks registrados mas só 5 implementados | Média | Stubs LGPD (S-07.02) retornam 200 e logam pra evitar erro upstream; EPIC-08 substitui |
+| Nuvemshop API changes contract without warning | High | Adapter pattern isolates; smoke tests against sandbox in CI |
+| Token leak in logs | Review | `sanitizeHeaders`/`sanitizePayload` in all logs; revoke from `fn_decrypt_oauth` to anon; t9 test from S-07.01 |
+| Duplicate Webhook Causes Duplicate Lead | High | Idempotence via `unique(org, provider, external_event_id)` on `webhook_events_log` (S-07.05) + UPSERT on `orders` |
+| Rate limit Nuvemshop blocks initial sync | Average | Worker watches `X-Rate-Limit-Remaining`, sleep `Retry-After`; sync is summable via `sync_progress.cursor` |
+| Race between `order/created` and `order/paid` | Average | `order/paid` creates lead if does not exist (S-07.07 fallback) |
+| Identity resolution conflict blocks ingestion | Average | `merge_queue` receives item but processing continues attaching to bestCandidate (Spec 02) |
+| Lost crypto key = all tokens unusable | Review | Document rotation process + key backup in vault (outside the scope of this epic; point to deploy doc) |
+| Webhook secret compromised | High | Rotation via UI (S-07.11 — optional feature, default maintained); `webhook_secret_encrypted` is for integration |
+| Stage "Orders" does not exist in the tenant | High | T-05 trigger seed guarantees; smoke test in S-07.06 validates |
+| 8 webhooks registered but only 5 implemented | Average | Stubs LGPD (S-07.02) return 200 and log to avoid upstream error; EPIC-08 replaces |
 
-## 8. Decisões arquiteturais novas que este epic introduz
+## 8. New architectural decisions this epic introduces
 
-- **ADR-14**: Server Action é o caminho default de OAuth start (R-05 já registrado); REST `/connect` removido do escopo MVP
-- **ADR-15**: `processWebhook` é canônico — qualquer integração futura (VTEX/Shopify/etc.) reusa o mesmo middleware com path token + HMAC + log raw + idempotência
-- **ADR-16**: Adapter sempre stateless; estado vive em `tenant_integrations`/`webhook_events_log`/`orders`; `loadContext` é o único bridge entre DB e adapter
-- **ADR-17**: Sync workers usam `sync_progress` como source of truth de progresso pra UI (não in-memory, não eventbus); permite resume após crash
-- **ADR-18**: Stage mapping é jsonb override em `tenant_integrations.store_metadata.stage_mapping` com fallback no default canônico (T-05); evita tabela separada no MVP
+- **ADR-14**: Server Action is the default path of OAuth start (R-05 already registered); REST `/connect` removed from MVP scope
+- **ADR-15**: `processWebhook` is canonical — any future integration (VTEX/Shopify/etc.) reuses the same middleware with path token + HMAC + raw log + idempotence
+- **ADR-16**: Adapter always stateless; state lives in `tenant_integrations`/`webhook_events_log`/`orders`; `loadContext` is the only bridge between DB and adapter
+- **ADR-17**: Sync workers use `sync_progress` as source of truth for progress for the UI (not in-memory, not eventbus); allows resume after crash
+- **ADR-18**: Stage mapping is jsonb override in `tenant_integrations.store_metadata.stage_mapping` with fallback to canonical default (T-05); avoid separate table in MVP
 
-## 9. Anexos
+## 9. Attachments
 
-- Spec base: `docs/specs/06-spec-nuvemshop-lgpd.md` §1-§6 (LGPD §7-§9 fica em EPIC-08)
+- Spec base: `docs/specs/06-spec-nuvemshop-lgpd.md` §1-§6 (LGPD §7-§9 is in EPIC-08)
 - Reconciliation: R-05 (Server Action OAuth)
-- Business rules: T-01 (RLS), T-02 (org_id de fonte confiável), T-05 (pipeline Pedidos seed), T-08 (org_id em logs), R-W (webhook_path_token único global), B-05 (catálogo synced), L-09 (cripto separada)
-- Specs cruzadas: 02 (resolveContact), 04 (pipeline Pedidos + leads + activities), 09 §11 (Server Actions catalog inclui `connectNuvemshop`)
-- Screen flow: `/app/integrations/nuvemshop` (a inventariar em screen-inventory)
-- EPIC seguinte: EPIC-08 LGPD reusa `processWebhook`, `NuvemshopAdapter`, `tenant_integrations`, `webhook_events_log` pra implementar os 3 receivers LGPD
+- Business rules: T-01 (RLS), T-02 (org_id from trusted source), T-05 (seed Requests pipeline), T-08 (org_id in logs), R-W (webhook_path_token single global), B-05 (catalog synced), L-09 (separate crypto)
+- Cross Specs: 02 (resolveContact), 04 (Orders pipeline + leads + activities), 09 §11 (Server Actions catalog includes `connectNuvemshop`)
+- Screen flow: `/app/integrations/nuvemshop` (inventorying in screen-inventory)
+- EPIC next: EPIC-08 LGPD reuses `processWebhook`, `NuvemshopAdapter`, `tenant_integrations`, `webhook_events_log` to implement the 3 receivers LGPD
 
 ---
 
 ## ✅ Wave Completion Log (env-empty-ready)
 
-Concluído em 2026-04-28 (sessão 2). Construído via Web Fetch da doc oficial Nuvemshop.
+Completed on 2026-04-28 (session 2). Built via Web Fetch from the official doc Nuvemshop.
 
-**IMPORTANT**: `NUVEMSHOP_APP_ID`/`CLIENT_ID`/`CLIENT_SECRET` ficam vazios em `.env.local`. Código degrada gracioso com `{ ok: false, error: 'not_configured' }`. Quando você registrar app em https://partners.tiendanube.com/ e dropar as keys, OAuth + webhooks ativam direto.
+**IMPORTANT**: `NUVEMSHOP_APP_ID`/`CLIENT_ID`/`CLIENT_SECRET` are empty in `.env.local`. Code degrades gracefully with `{ ok: false, error: 'not_configured' }`. When you register the app at https://partners.tiendanube.com/ and drop the keys, OAuth + webhooks activate directly.
 
 | Story | Commit |
 |-------|--------|
@@ -1265,7 +1265,7 @@ LGPD redact webhooks (store/redact, customers/redact, customers/data_request) **
 - `lib/nuvemshop/{config,oauth,api-client,state}` exports
 - `tenant_integrations` row com `provider='nuvemshop'`, `oauth_access_token_encrypted` (via fn_encrypt_oauth)
 
-### Pendências
-- Backfill workers (sync de orders existentes pós-conexão) — vem em EPIC-12
-- LGPD redact webhooks — vem em EPIC-08
-- Pra dev local, webhook URL precisa de tunnel HTTPS público (Cloudflared/ngrok)
+### Pending
+- Backfill workers (sync of existing orders post-connection) — comes in EPIC-12
+- LGPD redact webhooks — comes in EPIC-08
+- For local dev, webhook URL needs public HTTPS tunnel (Cloudflared/ngrok)

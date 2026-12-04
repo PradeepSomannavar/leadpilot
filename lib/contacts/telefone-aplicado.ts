@@ -6,12 +6,7 @@ import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import { logger } from "@/lib/logger";
 import { telefoneDeFichaVaziaLigado } from "@/lib/schemas/settings";
 
-/** O INTERRUPTOR E O RASTRO do telefone aplicado sozinho (#2593). */
 
-/**
- * Esta organização liga a escrita automática do telefone? **Desligado por
- * padrão, e falha LÊ COMO DESLIGADO.**
- */
 export async function lerTelefoneDeFichaVazia(
   db: SupabaseClient,
   organizationId: string,
@@ -33,24 +28,19 @@ export async function lerTelefoneDeFichaVazia(
   return telefoneDeFichaVaziaLigado((data as { settings?: unknown }).settings);
 }
 
-/** O módulo de origem da linha, e o ator quando não há agente identificado. */
-const MODULO = "crm.contatos";
+const MODULE = "crm.contatos";
 
-/** A LINHA NA TIMELINE DO CONTATO (#2593, item 2 do CR). */
 export async function registrarTelefoneAplicadoNaTimeline(
   db: SupabaseClient,
   p: {
     organizationId: string;
     contactId: string;
     telefone: string;
-    /** Só quando conhecido: a coluna `actor_agent_id` tem FK para `ai_agents`. */
     agentId?: string | null;
     trecho?: string | null;
   },
 ): Promise<boolean> {
-  // O NÚMERO fica legível para quem opera: é ele que o item 2 do CR pede
-  // que apareça.
-  return registrarCampoAplicadoNaTimeline(db, {
+  return registerFieldAppliedInTimeline(db, {
     organizationId: p.organizationId,
     contactId: p.contactId,
     agentId: p.agentId,
@@ -59,15 +49,11 @@ export async function registrarTelefoneAplicadoNaTimeline(
   });
 }
 
-/**
- * O NOME que entrou sozinho na ficha vazia (#3784) — a mesma linha, pelo mesmo
- * motivo do telefone. O texto da mensagem NÃO entra:
- */
 export async function registrarNomeAplicadoNaTimeline(
   db: SupabaseClient,
   p: { organizationId: string; contactId: string; nome: string; agentId?: string | null },
 ): Promise<boolean> {
-  return registrarCampoAplicadoNaTimeline(db, {
+  return registerFieldAppliedInTimeline(db, {
     organizationId: p.organizationId,
     contactId: p.contactId,
     agentId: p.agentId,
@@ -76,7 +62,7 @@ export async function registrarNomeAplicadoNaTimeline(
   });
 }
 
-async function registrarCampoAplicadoNaTimeline(
+async function registerFieldAppliedInTimeline(
   db: SupabaseClient,
   p: {
     organizationId: string;
@@ -86,7 +72,7 @@ async function registrarCampoAplicadoNaTimeline(
     payload: Record<string, unknown>;
   },
 ): Promise<boolean> {
-  const campo = p.payload.campo;
+  const field = p.payload.campo;
   try {
     const [{ data: leads }, { data: defaultPipeline }] = await Promise.all([
       db
@@ -104,32 +90,30 @@ async function registrarCampoAplicadoNaTimeline(
         .maybeSingle(),
     ]);
 
-    const alvo = resolveActiveLeadForContact((leads ?? []) as LeadCandidate[], {
+    const target = resolveActiveLeadForContact((leads ?? []) as LeadCandidate[], {
       defaultPipelineId: (defaultPipeline as { id: string } | null)?.id ?? null,
     });
 
-    if (!alvo.routed) {
+    if (!target.routed) {
       logger.info("[campo-aplicado] campo aplicado sem negócio para pendurar", {
-        campo,
+        campo: field,
         organization_id: p.organizationId,
         contact_id: p.contactId,
-        motivo_sem_rota: alvo.reason,
+        motivo_sem_rota: target.reason,
       });
       return false;
     }
 
-    // Pessoa/agente antes de sistema, pela mesma ordem de
-    // `emitAgentActivityForContact`: quem tem nome assina.
     const actor: Actor = p.agentId
       ? { type: "ai_agent", id: p.agentId, agent_id: p.agentId, role: "agent" }
-      : { type: "webhook_source", id: MODULO };
+      : { type: "webhook_source", id: MODULE };
 
     const r = await emitLeadActivity(db, {
       organizationId: p.organizationId,
-      leadId: alvo.leadId,
+      leadId: target.leadId,
       contactId: p.contactId,
       type: "contact_field_auto_applied",
-      sourceModule: MODULO,
+      sourceModule: MODULE,
       actor,
       reason: p.reason,
       payload: p.payload,
@@ -137,7 +121,7 @@ async function registrarCampoAplicadoNaTimeline(
 
     if (!r.ok) {
       logger.warn("[campo-aplicado] atividade do campo aplicado não foi gravada", {
-        campo,
+        campo: field,
         organization_id: p.organizationId,
         contact_id: p.contactId,
         error: r.error,
@@ -147,7 +131,7 @@ async function registrarCampoAplicadoNaTimeline(
     return true;
   } catch (err) {
     logger.warn("[campo-aplicado] atividade do campo aplicado falhou", {
-      campo,
+      campo: field,
       organization_id: p.organizationId,
       contact_id: p.contactId,
       erro: err instanceof Error ? err.message : String(err),

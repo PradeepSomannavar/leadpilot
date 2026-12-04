@@ -1,4 +1,3 @@
-/** Quem APANHA a regra do `canal-pausado` no banco (issue #2389). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -11,7 +10,6 @@ import {
 import { logger } from "@/lib/logger";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-/** O que a sincronização fez — para a rota poder registrar no audit. */
 export type DesfechoDaSincronizacaoDePausa =
   | "aberto"
   | "atualizado"
@@ -19,87 +17,80 @@ export type DesfechoDaSincronizacaoDePausa =
   | "sem_mudanca"
   | "falhou";
 
-interface CanalAlvo {
+interface ChannelTarget {
   id: string;
   organization_id: string;
 }
 
-/** Lê, decide e escreve — um canal por chamada. */
 export async function sincronizarAvisoDePausa(
   db: SupabaseClient,
-  canal: CanalAlvo,
-  contexto: { autor: string; agora?: Date; idioma?: Idioma },
+  channel: ChannelTarget,
+  context: { autor: string; agora?: Date; idioma?: Idioma },
 ): Promise<DesfechoDaSincronizacaoDePausa> {
   try {
-    const agora = contexto.agora ?? new Date();
+    const now = context.agora ?? new Date();
 
-    // O item vem PRIMEIRO: ele existe mesmo quando a linha do canal já sumiu
-    // (exclusão), que é exatamente o caso em que precisa ser fechado.
-    const { data: itemBruto, error: erroItem } = await db
+    const { data: itemRaw, error: errorItem } = await db
       .from("agent_inbox_items")
       .select("id, body")
-      .eq("organization_id", canal.organization_id)
+      .eq("organization_id", channel.organization_id)
       .eq("kind", KIND_CANAL_PAUSADO)
       .eq("status", "open")
-      .eq("ref_id", canal.id)
+      .eq("ref_id", channel.id)
       .limit(1)
       .maybeSingle();
-    if (erroItem) {
+    if (errorItem) {
       logger.warn("[canal-pausado] leitura do aviso aberto falhou", {
-        detail: erroItem.message,
-        channel_session_id: canal.id,
+        detail: errorItem.message,
+        channel_session_id: channel.id,
       });
       return "falhou";
     }
-    const item = (itemBruto ?? null) as ItemDePausaAberto | null;
+    const item = (itemRaw ?? null) as ItemDePausaAberto | null;
 
-    const { data: linha, error: erroCanal } = await db
+    const { data: row, error: errorChannel } = await db
       .from("channel_sessions")
       .select("id, organization_id, display_name, phone_number, archived_at, metadata")
-      .eq("organization_id", canal.organization_id)
-      .eq("id", canal.id)
+      .eq("organization_id", channel.organization_id)
+      .eq("id", channel.id)
       .maybeSingle();
-    if (erroCanal) {
+    if (errorChannel) {
       logger.warn("[canal-pausado] leitura do canal falhou", {
-        detail: erroCanal.message,
-        channel_session_id: canal.id,
+        detail: errorChannel.message,
+        channel_session_id: channel.id,
       });
       return "falhou";
     }
 
-    // Linha ausente = excluída (hard delete). O item não pode ficar apontando
-    // para uma linha que a tela já não carrega.
-    if (!linha) {
+    if (!row) {
       if (!item) return "sem_mudanca";
-      return (await fechar(db, item, resolverCorpo(item, "the channel was archived")))
+      return (await close(db, item, resolveBody(item, "the channel was archived")))
         ? "resolvido"
         : "falhou";
     }
 
-    const decisao = avaliarAvisoDePausa(linha as CanalAvaliado, item, {
-      autor: contexto.autor,
-      agora,
-      idioma: contexto.idioma,
+    const decision = avaliarAvisoDePausa(row as CanalAvaliado, item, {
+      autor: context.autor,
+      agora: now,
+      idioma: context.idioma,
     });
 
-    if (decisao.acao === "nada") return "sem_mudanca";
+    if (decision.acao === "nada") return "sem_mudanca";
 
-    if (decisao.acao === "resolver") {
-      return (await fechar(db, decisao.item, decisao.corpo)) ? "resolvido" : "falhou";
+    if (decision.acao === "resolver") {
+      return (await close(db, decision.item, decision.corpo)) ? "resolvido" : "falhou";
     }
 
-    if (decisao.acao === "atualizar") {
+    if (decision.acao === "atualizar") {
       const { error } = await db
         .from("agent_inbox_items")
-        .update({ title: decisao.titulo, body: decisao.corpo })
-        .eq("id", decisao.item.id)
-        // A trava: duas rodadas simultâneas não fecham/reescrevem o mesmo item
-        // duas vezes. Mesmo desfecho do `status` no fechar do canal-mudo.
+        .update({ title: decision.titulo, body: decision.corpo })
+        .eq("id", decision.item.id)
         .eq("status", "open");
       if (error) {
         logger.warn("[canal-pausado] atualização do aviso falhou", {
           detail: error.message,
-          channel_session_id: canal.id,
+          channel_session_id: channel.id,
         });
         return "falhou";
       }
@@ -107,56 +98,47 @@ export async function sincronizarAvisoDePausa(
     }
 
     const { error } = await db.from("agent_inbox_items").insert({
-      organization_id: (linha as CanalAvaliado).organization_id,
+      organization_id: (row as CanalAvaliado).organization_id,
       kind: KIND_CANAL_PAUSADO,
-      // `warn`, não `critical`: nada quebrou — o canal foi desligado de
-      // propósito.
       severity: "warn",
-      title: decisao.titulo,
-      body: decisao.corpo,
+      title: decision.titulo,
+      body: decision.corpo,
       ref_kind: "channel_session",
-      ref_id: canal.id,
+      ref_id: channel.id,
     });
-    // 23505 = outra rodada simultânea (duplo clique, lote + unitária) abriu o
-    // aviso entre a nossa leitura e o nosso INSERT.
     if (error?.code === "23505") return "sem_mudanca";
     if (error) {
       logger.warn("[canal-pausado] abertura do aviso falhou", {
         detail: error.message,
-        channel_session_id: canal.id,
+        channel_session_id: channel.id,
       });
       return "falhou";
     }
     return "aberto";
   } catch (err) {
     logger.warn("[canal-pausado] sincronização interrompida", {
-      channel_session_id: canal.id,
-      organization_id: canal.organization_id,
+      channel_session_id: channel.id,
+      organization_id: channel.organization_id,
       erro: err instanceof Error ? err.message : String(err),
     });
     return "falhou";
   }
 }
 
-/** O corpo de resolução do caminho em que a linha do canal já não existe. */
-function resolverCorpo(item: ItemDePausaAberto, motivoLivel: string): string {
-  const anterior = (item.body ?? "").trim();
-  const linha = `Resolved by the system: ${motivoLivel}.`;
-  return anterior === "" ? linha : `${anterior}\n\n${linha}`;
+function resolveBody(item: ItemDePausaAberto, reasonReadable: string): string {
+  const previous = (item.body ?? "").trim();
+  const rowLocal = `Resolved by the system: ${reasonReadable}.`;
+  return previous === "" ? rowLocal : `${previous}\n\n${rowLocal}`;
 }
 
-/**
- * Fecha o item, com a trava de `status` no filtro: duas rodadas simultâneas
- * (duas abas, ou retoma em lote) não fecham o mesmo item duas vezes.
- */
-async function fechar(
+async function close(
   db: SupabaseClient,
   item: ItemDePausaAberto,
-  corpo: string,
+  bodyLocal: string,
 ): Promise<boolean> {
   const { data, error } = await db
     .from("agent_inbox_items")
-    .update({ status: "resolved", body: corpo })
+    .update({ status: "resolved", body: bodyLocal })
     .eq("id", item.id)
     .eq("status", "open")
     .select("id")
@@ -171,16 +153,11 @@ async function fechar(
   return data !== null;
 }
 
-/** Título do item — exportado para os testes de rota não repetirem a string. */
 export const TITULO = TITULO_DO_AVISO_DE_PAUSA;
 
-/**
- * Para quem ARQUIVA o canal fora das rotas de `channel-sessions` (Redes Sociais,
- * voz). Chame DEPOIS de gravar `archived_at`:
- */
 export function fecharAvisoDePausaDoCanalArquivado(
   db: SupabaseClient,
-  canal: CanalAlvo,
+  channelLocal: ChannelTarget,
 ): Promise<DesfechoDaSincronizacaoDePausa> {
-  return sincronizarAvisoDePausa(db, canal, { autor: "o sistema" });
+  return sincronizarAvisoDePausa(db, channelLocal, { autor: "o sistema" });
 }

@@ -3,125 +3,125 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
-const DIR_MIGRACOES = path.join(RAIZ, "supabase", "migrations");
-const BASELINE = fs.readFileSync(path.join(RAIZ, "supabase", "baseline.sql"), "utf8");
+const ROOT = process.cwd();
+const DIR_MIGRATIONS = path.join(ROOT, "supabase", "migrations");
+const BASELINE = fs.readFileSync(path.join(ROOT, "supabase", "baseline.sql"), "utf8");
 
-/** Ache a migration pelo NÚMERO (0480), nunca pelo timestamp — renumeração não quebra aqui. */
-function migracao(numero: string): string {
-  const arquivo = fs.readdirSync(DIR_MIGRACOES).find((f) => f.includes(`_${numero}_`));
-  expect(arquivo, `migration ${numero} não está em supabase/migrations/`).toBeTruthy();
-  return fs.readFileSync(path.join(DIR_MIGRACOES, arquivo!), "utf8");
+
+function migration(number: string): string {
+  const file = fs.readdirSync(DIR_MIGRATIONS).find((f) => f.includes(`_${number}_`));
+  expect(file, `migration ${number} não está em supabase/migrations/`).toBeTruthy();
+  return fs.readFileSync(path.join(DIR_MIGRATIONS, file!), "utf8");
 }
 
-const MIG_0480 = migracao("0480");
-const MIG_0485 = migracao("0485");
+const MIG_0480 = migration("0480");
+const MIG_0485 = migration("0485");
 
-/** Bloco de `create or replace function ...` até a próxima função — o que o Postgres executa. */
-function blocoDaFuncao(sql: string, nome: string): string {
-  const inicio = sql.indexOf(`create or replace function public.${nome}(`);
-  if (inicio < 0) return "";
-  const fim = sql.indexOf("create or replace function", inicio + 10);
-  return sql.slice(inicio, fim < 0 ? sql.length : fim);
+
+function blockOfFunction(sql: string, name: string): string {
+  const start = sql.indexOf(`create or replace function public.${name}(`);
+  if (start < 0) return "";
+  const end = sql.indexOf("create or replace function", start + 10);
+  return sql.slice(start, end < 0 ? sql.length : end);
 }
 
-/** Toda provisionadora `fn_<modulo>_provisionar()` declarada numa origem. */
+
 function provisionadoras(sql: string): string[] {
   return [...sql.matchAll(/^create or replace function public\.(fn_[a-z0-9_]+_provisionar)\(\)/gm)].map(
     (m) => m[1]!,
   );
 }
 
-describe("D2 — a função provisionadora é a casa do schema do módulo", () => {
-  it("a varredura acha a provisionadora (sem isto os casos abaixo passariam por vazio)", () => {
+describe("D2 — the provisioning function is home to the module schema", () => {
+  it("the scan finds the provisioner (without this the cases below would be empty)", () => {
     expect(provisionadoras(BASELINE).length).toBeGreaterThan(0);
     expect(provisionadoras(BASELINE)).toContain("fn_honorarios_provisionar");
     expect(provisionadoras(MIG_0480)).toContain("fn_honorarios_provisionar");
   });
 
-  it("as tabelas do módulo nascem DENTRO do corpo da função, e nunca no corpo do baseline", () => {
-    const corpo = blocoDaFuncao(BASELINE, "fn_honorarios_provisionar");
-    expect(corpo).toContain("create table if not exists public.honorarios_contratos");
-    expect(corpo).toContain("create table if not exists public.honorarios_parcelas");
-    // Fora do corpo (no corpo do dump do baseline) elas não podem aparecer: é a condição 2
-    // do dono — quem não instala o módulo não carrega as tabelas dele.
-    const foraDoCorpo = BASELINE.replace(corpo, "");
-    expect(foraDoCorpo).not.toContain("create table if not exists public.honorarios_contratos");
-    expect(foraDoCorpo).not.toContain("create table if not exists public.honorarios_parcelas");
+  it("module tables are born INSIDE the function body, and never in the baseline body", () => {
+    const body = blockOfFunction(BASELINE, "fn_honorarios_provisionar");
+    expect(body).toContain("create table if not exists public.honorarios_contratos");
+    expect(body).toContain("create table if not exists public.honorarios_parcelas");
+
+
+    const outOfBody = BASELINE.replace(body, "");
+    expect(outOfBody).not.toContain("create table if not exists public.honorarios_contratos");
+    expect(outOfBody).not.toContain("create table if not exists public.honorarios_parcelas");
   });
 
-  it("a tripla está completa: o mesmo corpo na migration e no apêndice do baseline", () => {
+  it("the triple is complete: the same body in the migration and in the baseline appendix", () => {
     expect(MIG_0480).toContain("create or replace function public.fn_honorarios_provisionar()");
     expect(BASELINE).toContain("create or replace function public.fn_honorarios_provisionar()");
-    const man = fs.readFileSync(path.join(DIR_MIGRACOES, "MANIFEST.md"), "utf8");
+    const man = fs.readFileSync(path.join(DIR_MIGRATIONS, "MANIFEST.md"), "utf8");
     expect(man).toMatch(/\|\s*`20260928150200`\s*\|\s*`0480_honorarios_modulo_oficial`/);
   });
 });
 
-describe("D4 — a provisionadora não recebe escolha de quem chama", () => {
-  it("nenhuma provisionadora tem PARÂMETRO (nenhuma tabela, SQL ou organização vem de fora)", () => {
+describe("D4 — provisioner does not receive choice of caller", () => {
+  it("no provisioner has PARAMETER (no table, SQL or organization comes from outside)", () => {
     expect(provisionadoras(BASELINE).length).toBeGreaterThan(0);
-    for (const nome of provisionadoras(BASELINE)) {
-      // `(...)` vazio na própria assinatura: não há de onde o chamador escolher o efeito.
-      expect(BASELINE, `${nome} tem parâmetro`).toContain(
-        `create or replace function public.${nome}()`,
+    for (const name of provisionadoras(BASELINE)) {
+
+      expect(BASELINE, `${name} tem parâmetro`).toContain(
+        `create or replace function public.${name}()`,
       );
-      expect(MIG_0480, `${nome} tem parâmetro na cadeia`).not.toContain(
-        `function public.${nome}(p_`,
+      expect(MIG_0480, `${name} tem parâmetro na cadeia`).not.toContain(
+        `function public.${name}(p_`,
       );
     }
   });
 
-  it("execute revogado das DUAS origens de grant e concedido só ao service_role", () => {
-    for (const nome of provisionadoras(BASELINE)) {
-      // O bloco vai do `create` até a PRÓXIMA função — e é justamente ali, antes dela,
-      // que a cadeia põe o revoke (0480, linhas 229–230).
-      const depois = blocoDaFuncao(BASELINE, nome);
-      expect(depois, `${nome} sem security definer`).toMatch(/security definer/i);
-      // A armadilha da 0108/0116: o grant DIRETO do `alter default privileges ... to anon`
-      // não sai com `revoke from public`, e o grant a PUBLIC não sai com `revoke from anon`.
-      expect(depois, `${nome} precisa revogar public E anon`).toContain(
-        `revoke execute on function public.${nome}() from public, anon, authenticated`,
+  it("execute revoked from BOTH grant sources and granted only to service_role", () => {
+    for (const name of provisionadoras(BASELINE)) {
+
+
+      const after = blockOfFunction(BASELINE, name);
+      expect(after, `${name} sem security definer`).toMatch(/security definer/i);
+
+
+      expect(after, `${name} precisa revogar public E anon`).toContain(
+        `revoke execute on function public.${name}() from public, anon, authenticated`,
       );
-      expect(depois, `${nome} precisa conceder só a service_role`).toContain(
-        `grant execute on function public.${nome}() to service_role`,
+      expect(after, `${name} precisa conceder só a service_role`).toContain(
+        `grant execute on function public.${name}() to service_role`,
       );
     }
   });
 });
 
-describe("D5 — a provisionadora termina na rotina de proteção", () => {
-  it("o corpo chama fn_proteger_modulo_provisionado() no fim", () => {
-    expect(blocoDaFuncao(BASELINE, "fn_honorarios_provisionar")).toContain(
+describe("D5 — provisioner ends in protection routine", () => {
+  it("the body calls fn_proteger_modulo_provisionado() at the end", () => {
+    expect(blockOfFunction(BASELINE, "fn_honorarios_provisionar")).toContain(
       "perform public.fn_proteger_modulo_provisionado();",
     );
     expect(MIG_0480).toContain("perform public.fn_proteger_modulo_provisionado();");
-    // A rotina em si é da onda 1 (#1178 / 0325) e continua sem parâmetro.
+
     expect(BASELINE).toContain("create or replace function public.fn_proteger_modulo_provisionado()");
   });
 });
 
-describe("D6 — reaplicar é explícito e falha alto", () => {
-  it("as duas rotinas da reaplicação existem no baseline", () => {
+describe("D6 — reapplying is explicit and fails high", () => {
+  it("the two reapplication routines exist in the baseline", () => {
     expect(BASELINE).toContain("create or replace function public.fn_reaplicar_modulos_instalados()");
     expect(BASELINE).toContain("create or replace function public.fn_conferir_modulos_instalados()");
   });
 
-  it("a conferência NÃO repete o motivo original — senão o kit engole o erro como benigno", () => {
-    const conferir = blocoDaFuncao(BASELINE, "fn_conferir_modulos_instalados");
-    expect(conferir).toContain("raise exception");
-    expect(conferir).toContain("modulos_instalados.motivo_suspensao");
-    // O motivo (que pode ser "already exists") só fica na coluna; na mensagem entra o NOME
-    // do módulo, nunca o texto do Postgres.
-    expect(conferir).not.toContain("sqlerrm");
+  it("the conference does NOT repeat the original reason — otherwise the kit swallows the error as benign", () => {
+    const check = blockOfFunction(BASELINE, "fn_conferir_modulos_instalados");
+    expect(check).toContain("raise exception");
+    expect(check).toContain("modulos_instalados.motivo_suspensao");
+
+
+    expect(check).not.toContain("sqlerrm");
   });
 
-  it("a cadeia chama as duas ao fim do baseline, como comandos separados", () => {
+  it("the chain calls both at the end of the baseline, as separate commands", () => {
     const REAPLICA = "do $f$ begin perform public.fn_reaplicar_modulos_instalados(); end $f$;";
-    const CONFERE = "do $f$ begin perform public.fn_conferir_modulos_instalados(); end $f$;";
+    const CHECKS = "do $f$ begin perform public.fn_conferir_modulos_instalados(); end $f$;";
     const i = BASELINE.lastIndexOf(REAPLICA);
-    const j = BASELINE.lastIndexOf(CONFERE);
-    // Depois da criação das próprias rotinas — nunca antes.
+    const j = BASELINE.lastIndexOf(CHECKS);
+
     expect(i, "o reaplicar não é chamado ao fim do baseline").toBeGreaterThan(
       BASELINE.indexOf("create or replace function public.fn_reaplicar_modulos_instalados()"),
     );
@@ -131,22 +131,22 @@ describe("D6 — reaplicar é explícito e falha alto", () => {
     expect(i).not.toBe(j);
     expect(j).toBeGreaterThan(i);
     expect(BASELINE.split(REAPLICA).length - 1, "reaplicar chamado mais de uma vez").toBe(1);
-    expect(BASELINE.split(CONFERE).length - 1, "conferência chamada mais de uma vez").toBe(1);
+    expect(BASELINE.split(CHECKS).length - 1, "conferência chamada mais de uma vez").toBe(1);
   });
 });
 
-describe("D7 — a cadeia de funções do módulo não depende das tabelas", () => {
-  it("a função de negócio existe nas DUAS origens (migration e baseline)", () => {
-    const nome = "fn_honorarios_parcela_pagar";
-    expect(MIG_0480).toContain(`create or replace function public.${nome}(`);
-    expect(BASELINE).toContain(`create or replace function public.${nome}(`);
+describe("D7 — the module's function chain does not depend on tables", () => {
+  it("the business function exists in BOTH sources (migration and baseline)", () => {
+    const name = "fn_honorarios_parcela_pagar";
+    expect(MIG_0480).toContain(`create or replace function public.${name}(`);
+    expect(BASELINE).toContain(`create or replace function public.${name}(`);
   });
 
-  it("nenhuma função do módulo declara `%rowtype` de tabela do módulo", () => {
+  it("no module function declares `%rowtype` from module table", () => {
     const nomos = ["fn_honorarios_parcela_pagar", "fn_honorarios_provisionar"];
-    for (const nome of nomos) {
-      for (const origem of [MIG_0480, blocoDaFuncao(BASELINE, nome)]) {
-        expect(origem, `${nome} usa %rowtype de tabela do módulo`).not.toMatch(
+    for (const name of nomos) {
+      for (const origin of [MIG_0480, blockOfFunction(BASELINE, name)]) {
+        expect(origin, `${name} usa %rowtype de tabela do módulo`).not.toMatch(
           /public\.honorarios_[a-z]+%rowtype/i,
         );
       }
@@ -154,75 +154,75 @@ describe("D7 — a cadeia de funções do módulo não depende das tabelas", () 
   });
 });
 
-describe("D8 — a anonimização alcança as seções de módulo declaradas", () => {
-  it("a tabela do registro e a função do gatilho existem nas DUAS origens (tripla)", () => {
-    for (const origem of [BASELINE, MIG_0485]) {
-      expect(origem).toContain("create table if not exists public.modulo_secoes_lgpd");
-      expect(origem).toContain("create or replace function public.fn_lgpd_redigir_secoes_de_modulo()");
-      expect(origem).toContain("create trigger trg_lgpd_secoes_de_modulo");
-      expect(origem).toContain(
+describe("D8 — anonymization reaches declared module sections", () => {
+  it("record table and trigger function exist in BOTH sources (triple)", () => {
+    for (const origin of [BASELINE, MIG_0485]) {
+      expect(origin).toContain("create table if not exists public.modulo_secoes_lgpd");
+      expect(origin).toContain("create or replace function public.fn_lgpd_redigir_secoes_de_modulo()");
+      expect(origin).toContain("create trigger trg_lgpd_secoes_de_modulo");
+      expect(origin).toContain(
         "revoke execute on function public.fn_lgpd_redigir_secoes_de_modulo() from public, anon, authenticated",
       );
     }
-    const man = fs.readFileSync(path.join(DIR_MIGRACOES, "MANIFEST.md"), "utf8");
+    const man = fs.readFileSync(path.join(DIR_MIGRATIONS, "MANIFEST.md"), "utf8");
     expect(man).toMatch(/\|\s*`20260928214705`\s*\|\s*`0485_lgpd_alcanca_secoes_de_modulo`/);
   });
 
-  it("cada seção passa por to_regclass ANTES de qualquer comando — módulo ausente pula", () => {
-    // É o coração da D8: uma cascata que citasse a tabela pelo nome abortaria a
-    // anonimização inteira em toda instalação sem o módulo.
-    for (const origem of [BASELINE, MIG_0485]) {
-      const corpo = blocoDaFuncao(origem, "fn_lgpd_redigir_secoes_de_modulo");
-      expect(corpo, "corpo da função não encontrado").not.toBe("");
-      expect(corpo).toContain("to_regclass(");
-      expect(corpo).toContain("continue;");
-      // E o SQL dinâmico é montado com `format` + `using` — nenhum valor de contato no texto.
-      expect(corpo).toContain("execute format(");
-      expect(corpo).toContain("using new.organization_id, new.id");
-      // Coluna declarada que não existe é ERRO ALTO, não redação pela metade.
-      expect(corpo).toContain("modulo_secao_invalida");
+  it("each section goes through to_regclass BEFORE any command — missing module skips", () => {
+
+
+    for (const origin of [BASELINE, MIG_0485]) {
+      const body = blockOfFunction(origin, "fn_lgpd_redigir_secoes_de_modulo");
+      expect(body, "corpo da função não encontrado").not.toBe("");
+      expect(body).toContain("to_regclass(");
+      expect(body).toContain("continue;");
+
+      expect(body).toContain("execute format(");
+      expect(body).toContain("using new.organization_id, new.id");
+
+      expect(body).toContain("modulo_secao_invalida");
     }
   });
 
-  it("o gatilho é a virada de is_anonymized em contacts, e sem parâmetro (D4)", () => {
-    for (const origem of [BASELINE, MIG_0485]) {
-      const gatilho = /create trigger trg_lgpd_secoes_de_modulo[\s\S]{0,400}?fn_lgpd_redigir_secoes_de_modulo/.exec(
-        origem,
+  it("the trigger is the turn of is_anonymized in contacts, and without parameter (D4)", () => {
+    for (const origin of [BASELINE, MIG_0485]) {
+      const trigger = /create trigger trg_lgpd_secoes_de_modulo[\s\S]{0,400}?fn_lgpd_redigir_secoes_de_modulo/.exec(
+        origin,
       )?.[0];
-      expect(gatilho, "trigger não encontrado").toBeTruthy();
-      expect(gatilho).toContain("after update of is_anonymized on public.contacts");
-      expect(gatilho).toContain("when (new.is_anonymized and not old.is_anonymized)");
-      expect(origem).toContain("create or replace function public.fn_lgpd_redigir_secoes_de_modulo()");
-      expect(origem).not.toContain("function public.fn_lgpd_redigir_secoes_de_modulo(p_");
+      expect(trigger, "trigger não encontrado").toBeTruthy();
+      expect(trigger).toContain("after update of is_anonymized on public.contacts");
+      expect(trigger).toContain("when (new.is_anonymized and not old.is_anonymized)");
+      expect(origin).toContain("create or replace function public.fn_lgpd_redigir_secoes_de_modulo()");
+      expect(origin).not.toContain("function public.fn_lgpd_redigir_secoes_de_modulo(p_");
     }
   });
 
-  it("a função entra ANTES do bloco da VARREDURA anon — depois dele, nenhuma função é criada", () => {
-    const posFuncao = BASELINE.indexOf(
+  it("the function enters BEFORE the anon SCAN block — after it, no function is created", () => {
+    const postFunction = BASELINE.indexOf(
       "create or replace function public.fn_lgpd_redigir_secoes_de_modulo()",
     );
-    const posVarredura = BASELINE.indexOf("-- ---- VARREDURA anon:");
-    expect(posFuncao).toBeGreaterThan(0);
-    expect(posVarredura).toBeGreaterThan(posFuncao);
+    const postScan = BASELINE.indexOf("-- ---- VARREDURA anon:");
+    expect(postFunction).toBeGreaterThan(0);
+    expect(postScan).toBeGreaterThan(postFunction);
   });
 });
 
-describe("#1906 — regra de módulo não fica visível à conferência antiga do update.sh", () => {
-  const REGRA_DA_CONFERENCIA_ANTIGA = /create policy "?[a-zA-Z0-9_]+"? on public\.[a-zA-Z0-9_]+/;
+describe("#1906 — module rule is not visible to the old update.sh conference", () => {
+  const RULE_OF_CHECK_OLD = /create policy "?[a-zA-Z0-9_]+"? on public\.[a-zA-Z0-9_]+/;
 
-  function corpoAteODelimitador(sql: string, nome: string): string {
-    const inicio = sql.indexOf(`create or replace function public.${nome}()`);
-    const fim = sql.indexOf("\n$f$;", inicio);
-    return inicio < 0 || fim < 0 ? "" : sql.slice(inicio, fim);
+  function bodyUntilDelimitador(sql: string, name: string): string {
+    const start = sql.indexOf(`create or replace function public.${name}()`);
+    const end = sql.indexOf("\n$f$;", start);
+    return start < 0 || end < 0 ? "" : sql.slice(start, end);
   }
 
-  it("nenhuma linha do corpo de provisionadora casa a regex da conferência antiga", () => {
+  it("no line in the provisioner body matches the old conference regex", () => {
     expect(provisionadoras(BASELINE).length).toBeGreaterThan(0);
-    for (const nome of provisionadoras(BASELINE)) {
-      const corpo = corpoAteODelimitador(BASELINE, nome);
-      expect(corpo, `corpo de ${nome} não encontrado`).toContain("create policy");
-      const visiveis = corpo.split("\n").filter((l) => REGRA_DA_CONFERENCIA_ANTIGA.test(l));
-      expect(visiveis, `${nome}: parta em duas linhas (create policy X / on public.Y)`).toEqual([]);
+    for (const name of provisionadoras(BASELINE)) {
+      const body = bodyUntilDelimitador(BASELINE, name);
+      expect(body, `corpo de ${name} não encontrado`).toContain("create policy");
+      const visible = body.split("\n").filter((l) => RULE_OF_CHECK_OLD.test(l));
+      expect(visible, `${name}: parta em duas linhas (create policy X / on public.Y)`).toEqual([]);
     }
   });
 });

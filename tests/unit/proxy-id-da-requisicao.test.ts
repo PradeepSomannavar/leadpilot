@@ -12,59 +12,59 @@ vi.mock("@/lib/env", () => ({
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function passarPeloProxy(caminho: string, cabecalhos?: Record<string, string>) {
+async function passByProxy(path: string, headers?: Record<string, string>) {
   const { proxy } = await import("@/proxy");
   const { NextRequest } = await import("next/server");
-  const resposta = await proxy(new NextRequest(`https://crm.exemplo${caminho}`, { headers: cabecalhos }));
+  const answer = await proxy(new NextRequest(`https://crm.exemplo${path}`, { headers: headers }));
   return {
-    // o que a rota lê em `req.headers.get("x-request-id")`
-    idNaRequisicao: resposta.headers.get("x-middleware-request-x-request-id"),
-    idNaResposta: resposta.headers.get("x-request-id"),
+
+    idNaRequisicao: answer.headers.get("x-middleware-request-x-request-id"),
+    idNaResposta: answer.headers.get("x-request-id"),
   };
 }
 
-/** A rota responde 500 por `fail()`; devolve o cabeçalho FINAL e os ids logados. */
-async function rotaQueFalha(idDoProxyNaResposta: string | null, idDaRota: string) {
+
+async function routeThatFailure(idProxyInAnswer: string | null, idOfRoute: string) {
   const { fail } = await import("@/lib/api/wrappers");
-  const linhas: string[] = [];
-  vi.spyOn(console, "error").mockImplementation((linha: unknown) => {
-    linhas.push(String(linha));
+  const rows: string[] = [];
+  vi.spyOn(console, "error").mockImplementation((row: unknown) => {
+    rows.push(String(row));
   });
-  const resposta = fail("internal_error", "falhou", 500, { requestId: idDaRota });
-  const idsNoLog = linhas.map((l) => (JSON.parse(l) as { requestId?: string }).requestId);
-  // Regra do Next: o cabeçalho do middleware vence; o da rota só entra se faltar.
-  const final = idDoProxyNaResposta ?? resposta.headers.get("X-Request-Id");
-  return { final, idsNoLog };
+  const answer = fail("internal_error", "falhou", 500, { requestId: idOfRoute });
+  const idsInLog = rows.map((l) => (JSON.parse(l) as { requestId?: string }).requestId);
+
+  const end = idProxyInAnswer ?? answer.headers.get("X-Request-Id");
+  return { final: end, idsNoLog: idsInLog };
 }
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("o X-Request-Id que a tela vê é o que está no log (#3971)", () => {
-  it("rota que gera o próprio id: a resposta final carrega o id que o fail() logou", async () => {
-    const { idNaResposta } = await passarPeloProxy("/api/v1/health", { "x-request-id": randomUUID() });
-    const { final, idsNoLog } = await rotaQueFalha(idNaResposta, randomUUID());
-    expect(idsNoLog).toHaveLength(1);
-    expect(final).toBe(idsNoLog[0]);
+describe("the X-Request-Id that the screen sees is what is in the log (#3971)", () => {
+  it("route that generates its own id: the final response carries the id that fail() logged", async () => {
+    const { idNaResposta: idInAnswer } = await passByProxy("/api/v1/health", { "x-request-id": randomUUID() });
+    const { final: end, idsNoLog: idsInLog } = await routeThatFailure(idInAnswer, randomUUID());
+    expect(idsInLog).toHaveLength(1);
+    expect(end).toBe(idsInLog[0]);
   });
 
-  it("rota que lê o id da requisição: recebe o do proxy, e a resposta final é ele", async () => {
-    const { idNaRequisicao, idNaResposta } = await passarPeloProxy("/api/v1/health");
-    expect(idNaRequisicao).toMatch(UUID);
-    const { final, idsNoLog } = await rotaQueFalha(idNaResposta, idNaRequisicao!);
-    expect(final).toBe(idNaRequisicao);
-    expect(idsNoLog).toEqual([idNaRequisicao]);
+  it("route that reads the request id: receives that from the proxy, and the final response is it", async () => {
+    const { idNaRequisicao: idInRequest, idNaResposta: idInAnswer } = await passByProxy("/api/v1/health");
+    expect(idInRequest).toMatch(UUID);
+    const { final: end, idsNoLog: idsInLog } = await routeThatFailure(idInAnswer, idInRequest!);
+    expect(end).toBe(idInRequest);
+    expect(idsInLog).toEqual([idInRequest]);
   });
 
-  it("fora de /api/ a resposta ainda leva o X-Request-Id, igual ao da requisição", async () => {
-    const { idNaRequisicao, idNaResposta } = await passarPeloProxy("/login");
-    expect(idNaResposta).toMatch(UUID);
-    expect(idNaResposta).toBe(idNaRequisicao);
+  it("Outside /api/ the response still takes the X-Request-Id, the same as the request", async () => {
+    const { idNaRequisicao: idInRequest, idNaResposta: idInAnswer } = await passByProxy("/login");
+    expect(idInAnswer).toMatch(UUID);
+    expect(idInAnswer).toBe(idInRequest);
   });
 
-  it("aceita o UUID que o navegador mandou e troca o que não é UUID", async () => {
-    const doNavegador = randomUUID();
-    expect((await passarPeloProxy("/login", { "x-request-id": doNavegador })).idNaRequisicao).toBe(doNavegador);
-    const forjado = (await passarPeloProxy("/login", { "x-request-id": "nao-e-uuid" })).idNaRequisicao;
-    expect(forjado).toMatch(UUID);
+  it("accepts the UUID that the browser sent and changes what is not a UUID", async () => {
+    const doBrowser = randomUUID();
+    expect((await passByProxy("/login", { "x-request-id": doBrowser })).idNaRequisicao).toBe(doBrowser);
+    const forged = (await passByProxy("/login", { "x-request-id": "nao-e-uuid" })).idNaRequisicao;
+    expect(forged).toMatch(UUID);
   });
 });

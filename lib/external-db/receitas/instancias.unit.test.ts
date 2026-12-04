@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { ErroDeFixosInvalidos, validarFixosDaReceita } from "./instancias";
 
-/** Os "fixos" que passam, para o teste mexer só no que quer testar. */
-const FIXOS_OK = {
+
+const FIXED_OK = {
   prefixo: "wp_",
   post_type: "imovel",
   campos: [
@@ -12,10 +12,10 @@ const FIXOS_OK = {
   categorias: [],
 };
 
-/** Valida e devolve os motivos por caminho (ou falha o teste se não lançar). */
-function motivosDe(fixos: unknown): Record<string, string[]> {
+
+function reasonsOf(fixed: unknown): Record<string, string[]> {
   try {
-    validarFixosDaReceita("wordpress-conteudo", fixos);
+    validarFixosDaReceita("wordpress-conteudo", fixed);
   } catch (err) {
     expect(err, "validarFixosDaReceita não lançou").toBeInstanceOf(ErroDeFixosInvalidos);
     return (err as ErroDeFixosInvalidos).fieldErrors;
@@ -23,10 +23,10 @@ function motivosDe(fixos: unknown): Record<string, string[]> {
   throw new Error("validarFixosDaReceita devia ter lançado (o Zod recusou)");
 }
 
-describe("validarFixosDaReceita — o motivo vem pelo caminho inteiro", () => {
-  it("o slug inválido da categoria vem em categorias.0.taxonomia", () => {
-    const motivos = motivosDe({
-      ...FIXOS_OK,
+describe("validarFixosDaReceita — reasons include full paths", () => {
+  it("invalid category slugs use categorias.0.taxonomia", () => {
+    const reasons = reasonsOf({
+      ...FIXED_OK,
       categorias: [
         {
           chave: "bairro",
@@ -38,78 +38,78 @@ describe("validarFixosDaReceita — o motivo vem pelo caminho inteiro", () => {
       ],
     });
 
-    expect(Object.keys(motivos)).toContain("categorias.0.taxonomia");
-    expect(motivos["categorias.0.taxonomia"]?.[0]).toContain("category name");
-    // E o pedaço sozinho NÃO aparece: ele não diz onde falhou.
-    expect(motivos["taxonomia"]).toBeUndefined();
+    expect(Object.keys(reasons)).toContain("categorias.0.taxonomia");
+    expect(reasons["categorias.0.taxonomia"]?.[0]).toContain("category name");
+
+    expect(reasons["taxonomia"]).toBeUndefined();
   });
 
-  it("o campo escondido vem em esconder.meta_key, e os valores em esconder.valores", () => {
-    const campo = motivosDe({
-      ...FIXOS_OK,
+  it("hidden fields use esconder.meta_key and esconder.valores", () => {
+    const field = reasonsOf({
+      ...FIXED_OK,
       esconder: { meta_key: "situação do imóvel", valores: ["vendido"] },
     });
-    expect(Object.keys(campo)).toContain("esconder.meta_key");
-    expect(campo["esconder.meta_key"]?.[0]).toContain("field name");
+    expect(Object.keys(field)).toContain("esconder.meta_key");
+    expect(field["esconder.meta_key"]?.[0]).toContain("field name");
 
-    const ocultar = motivosDe({
-      ...FIXOS_OK,
+    const hide = reasonsOf({
+      ...FIXED_OK,
       esconder: { meta_key: "status_imovel", valores: [] },
     });
-    expect(Object.keys(ocultar)).toContain("esconder.valores");
-    expect(ocultar["esconder.valores"]?.[0]).toContain("Write at least one value to hide.");
+    expect(Object.keys(hide)).toContain("esconder.valores");
+    expect(hide["esconder.valores"]?.[0]).toContain("Write at least one value to hide.");
   });
 
-  it("a chave repetida vem em campos.0.chave (e o caminho diz qual linha)", () => {
-    const motivos = motivosDe({
-      ...FIXOS_OK,
+  it("duplicate keys identify campos.0.chave and row", () => {
+    const reasonsLocal = reasonsOf({
+      ...FIXED_OK,
       campos: [
-        ...FIXOS_OK.campos,
+        ...FIXED_OK.campos,
         { chave: "preco", rotulo: "Other", meta_key: "preco2", tipo: "texto", filtro: "nenhum" },
       ],
     });
 
-    expect(Object.keys(motivos)).toContain("campos.1.chave");
-    expect(motivos["campos.1.chave"]?.[0]).toContain("Each piece of data has only one key.");
+    expect(Object.keys(reasonsLocal)).toContain("campos.1.chave");
+    expect(reasonsLocal["campos.1.chave"]?.[0]).toContain("Each piece of data has only one key.");
   });
 
-  it("a chave reservada vem em campos.0.chave", () => {
-    const motivos = motivosDe({
-      ...FIXOS_OK,
+  it("reserved keys use campos.0.chave", () => {
+    const reasonsLocal2 = reasonsOf({
+      ...FIXED_OK,
       campos: [
         { chave: "id", rotulo: "Identifier", meta_key: "identificador", tipo: "texto", filtro: "nenhum" },
       ],
     });
 
-    expect(Object.keys(motivos)).toContain("campos.0.chave");
-    expect(motivos["campos.0.chave"]?.[0]).toContain("This key is reserved:");
+    expect(Object.keys(reasonsLocal2)).toContain("campos.0.chave");
+    expect(reasonsLocal2["campos.0.chave"]?.[0]).toContain("This key is reserved:");
   });
 
-  it("o filtro que não cabe no tipo vem em campos.0.filtro", () => {
-    const motivos = motivosDe({
-      ...FIXOS_OK,
+  it("incompatible filters use campos.0.filtro", () => {
+    const reasonsLocal3 = reasonsOf({
+      ...FIXED_OK,
       campos: [
         { chave: "ano", rotulo: "Ano", meta_key: "ano", tipo: "numero", filtro: "contem" },
       ],
     });
 
-    expect(Object.keys(motivos)).toContain("campos.0.filtro");
-    expect(motivos["campos.0.filtro"]?.[0]).toContain("The content filter only applies to a text field.");
+    expect(Object.keys(reasonsLocal3)).toContain("campos.0.filtro");
+    expect(reasonsLocal3["campos.0.filtro"]?.[0]).toContain("The content filter only applies to a text field.");
   });
 
-  it("sem campos vem em campos, e o tipo de post vazio vem em post_type", () => {
-    const semCampos = motivosDe({ ...FIXOS_OK, campos: [] });
-    expect(Object.keys(semCampos)).toContain("campos");
-    expect(semCampos["campos"]?.[0]).toContain("Map at least one site field.");
+  it("missing fields use campos; empty post types use post_type", () => {
+    const withoutFields = reasonsOf({ ...FIXED_OK, campos: [] });
+    expect(Object.keys(withoutFields)).toContain("campos");
+    expect(withoutFields["campos"]?.[0]).toContain("Map at least one site field.");
 
-    const semTipo = motivosDe({ ...FIXOS_OK, post_type: "" });
-    expect(Object.keys(semTipo)).toContain("post_type");
+    const withoutType = reasonsOf({ ...FIXED_OK, post_type: "" });
+    expect(Object.keys(withoutType)).toContain("post_type");
   });
 
-  it("a mensagem de erro crua leva o caminho (para o log de quem lê o erro)", () => {
+  it("raw errors include paths for logging", () => {
     try {
       validarFixosDaReceita("wordpress-conteudo", {
-        ...FIXOS_OK,
+        ...FIXED_OK,
         esconder: { meta_key: "situação do imóvel", valores: ["vendido"] },
       });
       throw new Error("devia ter lançado");

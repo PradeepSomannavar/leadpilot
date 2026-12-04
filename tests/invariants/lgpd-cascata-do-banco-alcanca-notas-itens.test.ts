@@ -5,31 +5,31 @@ import { redigirToolCalls } from "@/lib/lgpd/cascata";
 import { sql } from "./gov-helpers";
 
 const ORG = "1964a000-0000-4000-8000-00000000000a";
-/** Contato que vamos ANONIMIZAR pela virada direta (sem a app). */
-const ALVO = "1964a000-1111-4000-8000-000000000001";
-/** Vizinho na MESMA org que NÃO é anonimizado — prova de que o filtro é por contato. */
-const VIZINHO = "1964a000-1111-4000-8000-000000000002";
-/** Contato de OUTRA organização — prova de que o filtro é por org também. */
-const OUTRA_ORG = "1964a000-2222-4000-8000-00000000000a";
-const OUTRA_ORG_CONTATO = "1964a000-1111-4000-8000-000000000003";
 
-const AGENTE = "1964a000-3333-4000-8000-000000000001";
-const AGENTE_VERSAO = "1964a000-4444-4000-8000-000000000001";
+const TARGET = "1964a000-1111-4000-8000-000000000001";
+
+const NEIGHBOR = "1964a000-1111-4000-8000-000000000002";
+
+const OTHER_ORG = "1964a000-2222-4000-8000-00000000000a";
+const OTHERORGCONTACT = "1964a000-1111-4000-8000-000000000003";
+
+const AGENT = "1964a000-3333-4000-8000-000000000001";
+const AGENTEVERSION = "1964a000-4444-4000-8000-000000000001";
 const SESS = "1964a000-5555-4000-8000-000000000001";
 
-/** SDK de acesso SQL no container de teste (mesma forma do 0391). */
+
 beforeAll(() => {
   sql(`
     insert into public.organizations (id, slug, legal_name, display_name)
     values ('${ORG}', 'lgpd-cascata-banco-1964', 'LGPD Cascata Banco', 'LGPD Cascata Banco'),
-           ('${OUTRA_ORG}', 'lgpd-cascata-banco-outra-1964', 'Outra Org', 'Outra Org')
+           ('${OTHER_ORG}', 'lgpd-cascata-banco-outra-1964', 'Outra Org', 'Outra Org')
     on conflict (id) do nothing;
 
     insert into public.contacts (id, organization_id, name, display_name, social_identity)
     values
-      ('${ALVO}',   '${ORG}',        'Bruno Silva Alvo',  'Bruno Silva Alvo',  'wa:5511999990000'),
-      ('${VIZINHO}', '${ORG}',        'Carlos Vizinho',    'Carlos Vizinho',    'wa:5511888880000'),
-      ('${OUTRA_ORG_CONTATO}', '${OUTRA_ORG}', 'Diana Outra', 'Diana Outra', 'wa:557777000')
+      ('${TARGET}',   '${ORG}',        'Bruno Silva Alvo',  'Bruno Silva Alvo',  'wa:5511999990000'),
+      ('${NEIGHBOR}', '${ORG}',        'Carlos Vizinho',    'Carlos Vizinho',    'wa:5511888880000'),
+      ('${OTHERORGCONTACT}', '${OTHER_ORG}', 'Diana Outra', 'Diana Outra', 'wa:557777000')
     on conflict (id) do nothing;
 
     -- Sessão de canal, agente e versão que as runs do experimento referenciam
@@ -39,12 +39,12 @@ beforeAll(() => {
     on conflict (id) do nothing;
 
     insert into public.ai_agents (id, organization_id, name, model, system_prompt)
-    values ('${AGENTE}', '${ORG}', 'Agente LGPD 1964', 'anthropic/claude-sonnet-4-6', 'agente de teste')
+    values ('${AGENT}', '${ORG}', 'Agente LGPD 1964', 'anthropic/claude-sonnet-4-6', 'agente de teste')
     on conflict (id) do nothing;
 
     insert into public.ai_agent_versions
       (id, organization_id, agent_id, version_number, system_prompt, provider, model, channel_session_id, status)
-    values ('${AGENTE_VERSAO}', '${ORG}', '${AGENTE}', 1, 'agente de teste', 'anthropic',
+    values ('${AGENTEVERSION}', '${ORG}', '${AGENT}', 1, 'agente de teste', 'anthropic',
             'anthropic/claude-sonnet-4-6', '${SESS}', 'published')
     on conflict (id) do nothing;
 
@@ -52,18 +52,18 @@ beforeAll(() => {
     -- linhas do ALVO podem sair redigidas.
     insert into public.lead_notes (organization_id, contact_id, headline, body)
     select c.organization_id, c.id, 'memória sobre Bruno', 'nome do contato: Bruno, fetch via crm_get_lead'
-      from public.contacts c where c.id in ('${ALVO}', '${VIZINHO}', '${OUTRA_ORG_CONTATO}');
+      from public.contacts c where c.id in ('${TARGET}', '${NEIGHBOR}', '${OTHERORGCONTACT}');
 
     insert into public.lead_state (organization_id, contact_id, stage, next_action, qualification)
     select c.organization_id, c.id, 'qualifying',
            'ligar para Bruno confirmar orçamento',
            '{"orçamento":"telhado","contato":"Bruno"}'::jsonb
-      from public.contacts c where c.id in ('${ALVO}', '${VIZINHO}', '${OUTRA_ORG_CONTATO}')
+      from public.contacts c where c.id in ('${TARGET}', '${NEIGHBOR}', '${OTHERORGCONTACT}')
     on conflict (organization_id, contact_id) do nothing;
 
     insert into public.ai_agent_runs
       (id, organization_id, agent_id, agent_version_id, contact_id, status, tool_calls)
-    select gen_random_uuid(), c.organization_id, '${AGENTE}', '${AGENTE_VERSAO}', c.id, 'completed',
+    select gen_random_uuid(), c.organization_id, '${AGENT}', '${AGENTEVERSION}', c.id, 'completed',
            jsonb_build_array(jsonb_build_object(
              'step', 1,
              'text', 'buscando lead de Bruno',
@@ -72,48 +72,48 @@ beforeAll(() => {
                jsonb_build_object('tool_name', 'crm_create_activity', 'args', jsonb_build_object('note', 'cliente Bruno quer orçamento'))
              )
            ))
-      from public.contacts c where c.id in ('${ALVO}', '${VIZINHO}', '${OUTRA_ORG_CONTATO}');
+      from public.contacts c where c.id in ('${TARGET}', '${NEIGHBOR}', '${OTHERORGCONTACT}');
   `);
 });
 
-/** head, body, embedding do lead_notes do contato — um campo por linha. */
-function notaDo(contato: string): string {
+
+function noteOf(contact: string): string {
   return sql(`
     select coalesce(headline,'<null>') || '|'
         || coalesce(body,'<null>') || '|'
         || coalesce(embedding::text,'<null>')
-      from public.lead_notes where contact_id = '${contato}';
+      from public.lead_notes where contact_id = '${contact}';
   `);
 }
 
-/** next_action e stage do lead_state do contato. */
-function estadoDo(contato: string): string {
+
+function stateOf(contact: string): string {
   return sql(`
     select coalesce(next_action::text,'<null>') || '|' || qualification::text
-      from public.lead_state where contact_id = '${contato}';
+      from public.lead_state where contact_id = '${contact}';
   `);
 }
 
-/** tool_calls do contato (todos os runs). */
-function toolCallsDo(contato: string): string {
+
+function toolCallsOf(contact: string): string {
   return sql(`
     select coalesce(string_agg(tool_calls::text, ';' order by id), '<vazio>')
-      from public.ai_agent_runs where contact_id = '${contato}';
+      from public.ai_agent_runs where contact_id = '${contact}';
   `);
 }
 
-function socialDo(contato: string): string {
-  return sql(`select coalesce(social_identity::text,'<null>') from public.contacts where id = '${contato}';`);
+function socialOf(contact: string): string {
+  return sql(`select coalesce(social_identity::text,'<null>') from public.contacts where id = '${contact}';`);
 }
 
-/** Vira is_anonymized no banco, no caminho que a app NÃO cobre: update direto. */
-function virarAnonymized(contato: string): void {
+
+function becomeAnonymized(contact: string): void {
   sql(`update public.contacts set is_anonymized = true, anonymized_at = now()
-        where id = '${contato}' and organization_id = '${ORG}';`);
+        where id = '${contact}' and organization_id = '${ORG}';`);
 }
 
-describe("LGPD: a cascata do banco alcança as quatro fontes na virada de is_anonymized", () => {
-  it("o gatilho da virada (0391) está instalado e ativo, e alcança as 4 tabelas", () => {
+describe("LGPD: the bank's cascade reaches the four sources at the turn of is_anonymized", () => {
+  it("the turn trigger (0391) is installed and active, and reaches the 4 tables", () => {
     expect(sql(`
       select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid
        where c.relname = 'contacts'
@@ -128,53 +128,53 @@ describe("LGPD: a cascata do banco alcança as quatro fontes na virada de is_ano
     `)).toBe("1");
   });
 
-  it("antes da virada os três contatos guardam o MESMO texto — o experimento tem massa", () => {
-    expect(notaDo(ALVO)).toBe("memória sobre Bruno|nome do contato: Bruno, fetch via crm_get_lead|<null>");
-    expect(notaDo(VIZINHO)).toBe(notaDo(ALVO));
-    expect(notaDo(OUTRA_ORG_CONTATO)).toBe(notaDo(ALVO));
-    expect(estadoDo(ALVO)).toContain("ligar para Bruno confirmar orçamento");
-    expect(toolCallsDo(ALVO)).toContain("crm_get_lead");
-    expect(socialDo(ALVO)).toBe("wa:5511999990000");
+  it("before the turn, the three contacts keep the SAME text — the experiment has mass", () => {
+    expect(noteOf(TARGET)).toBe("memória sobre Bruno|nome do contato: Bruno, fetch via crm_get_lead|<null>");
+    expect(noteOf(NEIGHBOR)).toBe(noteOf(TARGET));
+    expect(noteOf(OTHERORGCONTACT)).toBe(noteOf(TARGET));
+    expect(stateOf(TARGET)).toContain("ligar para Bruno confirmar orçamento");
+    expect(toolCallsOf(TARGET)).toContain("crm_get_lead");
+    expect(socialOf(TARGET)).toBe("wa:5511999990000");
   });
 
-  it("virar is_anonymized (update direto, sem a app) redige as quatro fontes do ALVO", () => {
-    virarAnonymized(ALVO);
+  it("turning is_anonymized (direct update, without the app) redacts the four TARGET sources", () => {
+    becomeAnonymized(TARGET);
 
-    expect(notaDo(ALVO)).toBe("(anonimizado)|(anonimizado)|<null>");
-    // tool_calls: preserva o NOME das ferramentas, apaga args/results, redacted = true.
-    const tc = toolCallsDo(ALVO);
+    expect(noteOf(TARGET)).toBe("(anonimizado)|(anonimizado)|<null>");
+
+    const tc = toolCallsOf(TARGET);
     expect(tc).toContain('"tool_name": "crm_get_lead"');
     expect(tc).toContain('"redacted": true');
     expect(tc).not.toContain("Bruno");
     expect(tc).not.toContain("telhado");
     expect(tc).not.toContain('"args"');
 
-    expect(estadoDo(ALVO)).toContain("<null>|{}");
-    expect(socialDo(ALVO)).toBe("<null>");
+    expect(stateOf(TARGET)).toContain("<null>|{}");
+    expect(socialOf(TARGET)).toBe("<null>");
   });
 
-  it("o vizinho na MESMA org e o de OUTRA org ficam INTACTOS — filtro org×contato", () => {
-    expect(notaDo(VIZINHO)).toBe("memória sobre Bruno|nome do contato: Bruno, fetch via crm_get_lead|<null>");
-    expect(notaDo(OUTRA_ORG_CONTATO)).toBe("memória sobre Bruno|nome do contato: Bruno, fetch via crm_get_lead|<null>");
-    expect(estadoDo(VIZINHO)).toContain("ligar para Bruno confirmar orçamento");
-    expect(estadoDo(OUTRA_ORG_CONTATO)).toContain("ligar para Bruno confirmar orçamento");
-    expect(toolCallsDo(VIZINHO)).toContain("crm_get_lead");
-    expect(toolCallsDo(VIZINHO)).toContain("Bruno");
-    expect(toolCallsDo(OUTRA_ORG_CONTATO)).toContain("crm_get_lead");
-    expect(socialDo(VIZINHO)).toBe("wa:5511888880000");
-    expect(socialDo(OUTRA_ORG_CONTATO)).toBe("wa:557777000");
+  it("the neighbor in the SAME org and that of ANOTHER org remain INTACT — org×contact filter", () => {
+    expect(noteOf(NEIGHBOR)).toBe("memória sobre Bruno|nome do contato: Bruno, fetch via crm_get_lead|<null>");
+    expect(noteOf(OTHERORGCONTACT)).toBe("memória sobre Bruno|nome do contato: Bruno, fetch via crm_get_lead|<null>");
+    expect(stateOf(NEIGHBOR)).toContain("ligar para Bruno confirmar orçamento");
+    expect(stateOf(OTHERORGCONTACT)).toContain("ligar para Bruno confirmar orçamento");
+    expect(toolCallsOf(NEIGHBOR)).toContain("crm_get_lead");
+    expect(toolCallsOf(NEIGHBOR)).toContain("Bruno");
+    expect(toolCallsOf(OTHERORGCONTACT)).toContain("crm_get_lead");
+    expect(socialOf(NEIGHBOR)).toBe("wa:5511888880000");
+    expect(socialOf(OTHERORGCONTACT)).toBe("wa:557777000");
   });
 
-  it("idempotente: a segunda virada não toca nada (guard do WHERE não reescreve)", () => {
-    // Alvo já redigido; atravessar de novo o gatilho (UPDATE em contacts) não muda nada.
-    virarAnonymized(ALVO);
-    expect(notaDo(ALVO)).toBe("(anonimizado)|(anonimizado)|<null>");
-    expect(toolCallsDo(ALVO)).not.toContain("Bruno");
-    expect(socialDo(ALVO)).toBe("<null>");
+  it("idempotent: the second flip doesn't touch anything (WHERE guard doesn't rewrite)", () => {
+
+    becomeAnonymized(TARGET);
+    expect(noteOf(TARGET)).toBe("(anonimizado)|(anonimizado)|<null>");
+    expect(toolCallsOf(TARGET)).not.toContain("Bruno");
+    expect(socialOf(TARGET)).toBe("<null>");
   });
 
-  it("o espelho SQL de redigirToolCalls devolve o MESMO jsonb que a app", () => {
-    const entradas: unknown[] = [
+  it("composeToolCalls SQL mirror returns the SAME jsonb as the app", () => {
+    const entries: unknown[] = [
       [],
       [{ step: 1, text: "buscando Bruno", tool_calls: [{ tool_name: "crm_get_lead", args: { name: "Bruno" } }] }],
       [
@@ -183,12 +183,12 @@ describe("LGPD: a cascata do banco alcança as quatro fontes na virada de is_ano
         { step: 3 },
       ],
     ];
-    for (const entrada of entradas) {
-      const literal = JSON.stringify(entrada).replace(/'/g, "''");
-      const doBanco: unknown = JSON.parse(
+    for (const entry of entries) {
+      const literal = JSON.stringify(entry).replace(/'/g, "''");
+      const ofDatabase: unknown = JSON.parse(
         sql(`select public.fn_lgpd_redigir_tool_calls('${literal}'::jsonb)::text;`).trim(),
       );
-      expect(doBanco).toEqual(redigirToolCalls(entrada));
+      expect(ofDatabase).toEqual(redigirToolCalls(entry));
     }
   });
 });

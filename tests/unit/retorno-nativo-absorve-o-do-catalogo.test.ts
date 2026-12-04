@@ -7,36 +7,36 @@ import {
 } from "@/lib/agent-engine/agent/inbound-turn";
 import { esquemaParaOProvedor } from "@/lib/agent-engine/edge/llm/stable-prefix";
 
-type Propriedades = { properties: Record<string, Record<string, unknown>> };
+type Properties = { properties: Record<string, Record<string, unknown>> };
 
-describe("o retorno nativo de quem tinha a do catálogo", () => {
-  it("⭐ com crm_schedule_followup ligada, a nativa leva a frase de compromisso e o lead_id", async () => {
+describe("the native return of those who had the catalog", () => {
+  it("⭐ with crm_schedule_followup turned on, the native one takes the appointment phrase and the lead_id", async () => {
     const def = defDoRetornoNativo(["crm_list_tags", "crm_schedule_followup"]);
     expect(def).toBe(SCHEDULE_FOLLOWUP_COM_NEGOCIO);
     expect(def.description).toContain("This is NOT an appointment at a set time:");
     expect(def.description).toContain("If the person CHOSE a time to be served, use the booking tool, if you have one; if you don't, say someone from the team will confirm the time and DON'T record it as a follow-up.");
     expect(def.description).toContain("alguém da equipe confirma");
     expect(def.description).toContain("NÃO registre");
-    const esquema = (await esquemaParaOProvedor(def.inputSchema, {
+    const schema = (await esquemaParaOProvedor(def.inputSchema, {
       semPadrao: false,
-    })) as Propriedades;
-    expect(esquema.properties).toHaveProperty("lead_id");
-    // `z.string()` sem `.uuid()`: o campo novo não traz regex nenhum ao fio.
-    expect(esquema.properties.lead_id).not.toHaveProperty("pattern");
+    })) as Properties;
+    expect(schema.properties).toHaveProperty("lead_id");
+
+    expect(schema.properties.lead_id).not.toHaveProperty("pattern");
   });
 
-  it("a variante começa pela base: nada do que a nativa dizia se perde", () => {
+  it("the variant starts at the base: nothing the native said is lost", () => {
     expect(SCHEDULE_FOLLOWUP_COM_NEGOCIO.description.startsWith(AGENT_TOOL_DEFS.schedule_followup.description)).toBe(
       true,
     );
   });
 
-  it.each([[[]], [["crm_list_tags"]]])("sem a do catálogo (%j), a base, sem lead_id", async (ids) => {
+  it.each([[[]], [["crm_list_tags"]]])("without the one in the catalog (%j), the base, without lead_id", async (ids) => {
     const def = defDoRetornoNativo(ids);
     expect(def).toBe(AGENT_TOOL_DEFS.schedule_followup);
-    const esquema = (await esquemaParaOProvedor(def.inputSchema, {
+    const schema = (await esquemaParaOProvedor(def.inputSchema, {
       semPadrao: false,
-    })) as Propriedades;
-    expect(esquema.properties).not.toHaveProperty("lead_id");
+    })) as Properties;
+    expect(schema.properties).not.toHaveProperty("lead_id");
   });
 });

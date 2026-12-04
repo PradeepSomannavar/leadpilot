@@ -7,7 +7,7 @@ import { isSensitiveHeader, scrubMessage, scrubUrl, sentryScrubHooks } from "./s
 const TOKEN = "wht_9f3a1c8b2e4d6a0f";
 
 describe("scrubUrl", () => {
-  it("redige o token das rotas em que ele é credencial, inclusive canal novo", () => {
+  it("Redacts tokens in credential-bearing routes, including new channels", () => {
     for (const path of [
       `/api/v1/webhooks/in/${TOKEN}`,
       `/api/v1/webhooks/canal-qualquer/${TOKEN}`,
@@ -19,33 +19,30 @@ describe("scrubUrl", () => {
     }
   });
 
-  it("NÃO redige os segmentos [id], que são UUID e servem pra depurar", () => {
+  it("Does NOT redact UUID [id] segments needed for debugging", () => {
     const uuid = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
     const out = scrubUrl(`https://crm.exemplo.com/api/v1/ai/agents/${uuid}/runs`);
-    // Redigir tudo cegamente tornaria o Sentry inútil — o oposto do objetivo.
     expect(out).toContain(uuid);
   });
 
-  it("apaga o VALOR da query preservando a CHAVE", () => {
+  it("Removes query VALUES while preserving KEYS", () => {
     const out = scrubUrl("https://crm.exemplo.com/api/v1/leads?cursor=abc123&limit=50");
     expect(out).toContain("cursor=[REDACTED]");
     expect(out).toContain("limit=[REDACTED]");
     expect(out).not.toContain("abc123");
   });
 
-  it("redige query CRUA, sem `?` na frente — é assim que vem em request.query_string", () => {
-    // Regressão: a primeira versão exigia `?` ou `&` antes da chave, e a assinatura
-    // sobrevivia neste campo. Só apareceu ao rodar o envelope inteiro.
+  it("Redacts RAW query without leading question mark as received in request.query_string", () => {
     expect(scrubUrl("sig=ASSINATURA123&t=9")).toBe("sig=[REDACTED]&t=[REDACTED]");
   });
 
-  it("não estraga texto que não é query", () => {
+  it("Preserves nonquery text", () => {
     expect(scrubUrl("GET https://crm.exemplo.com/api/v1/leads")).toBe(
       "GET https://crm.exemplo.com/api/v1/leads",
     );
   });
 
-  it("pega o token mesmo com query junto", () => {
+  it("Finds tokens even with attached queries", () => {
     const out = scrubUrl(`https://crm.exemplo.com/api/v1/webhooks/in/${TOKEN}?sig=deadbeef`);
     expect(out).not.toContain(TOKEN);
     expect(out).not.toContain("deadbeef");
@@ -53,7 +50,7 @@ describe("scrubUrl", () => {
 });
 
 describe("scrubMessage", () => {
-  it("substitui CPF, telefone e e-mail", () => {
+  it("Replaces CPF, phone and email", () => {
     const out = scrubMessage("falha para 123.456.789-01, +55 11 98765-4321, joao@exemplo.com");
     expect(out).toContain("[CPF]");
     expect(out).toContain("[PHONE]");
@@ -62,26 +59,25 @@ describe("scrubMessage", () => {
     expect(out).not.toContain("joao@exemplo.com");
   });
 
-  it("número internacional com +DDI sai inteiro — e não vira `+[CPF]8` (#2345)", () => {
-    // O padrão de CPF comia 11 dos 12 dígitos do `+351…` e sobrava o último.
+  it("International +country-code phones are fully removed, never partial CPF remnants (#2345)", () => {
     expect(scrubMessage("zap +351912345678 ok")).toBe("zap [PHONE] ok");
     expect(scrubMessage("zap +351 912 345 678 ok")).toBe("zap [PHONE] ok");
     expect(scrubMessage("zap +34 612 345 678 ok")).toBe("zap [PHONE] ok");
   });
 
-  it("a passada internacional não sobra dígito: o +55 fica com o padrão brasileiro e o estrangeiro sai inteiro", () => {
+  it("International pass leaves no digits; +55 uses Brazilian rules and foreign phones are fully removed", () => {
     expect(scrubMessage("zap +55 11 987654321 ok")).toBe("zap [PHONE] ok");
     expect(scrubMessage("zap +55 11 34567890 ok")).toBe("zap [PHONE] ok");
     expect(scrubMessage("zap +49 30 12345678 ok")).toBe("zap [PHONE] ok");
     expect(scrubMessage("zap +91 98765 43210 ok")).toBe("zap [PHONE] ok");
   });
 
-  it("os nove dígitos em três blocos (NIF/telemóvel) saem apagados (#2345)", () => {
+  it("Nine digits in three NIF/mobile blocks are removed (#2345)", () => {
     expect(scrubMessage("nif 123 456 789 ok")).toBe("nif [PHONE] ok");
     expect(scrubMessage("doc 123.456.789 ok")).toBe("doc [PHONE] ok");
   });
 
-  it("apaga telefone nos jeitos em que se escreve no Brasil", () => {
+  it("Removes phones in Brazilian written formats", () => {
     for (const tel of [
       "(11) 98765-4321",
       "(11)98765-4321",
@@ -108,8 +104,7 @@ describe("scrubMessage", () => {
     }
   });
 
-  // A tela do Jev promete apagar o CPF. Quem digita rápido não segue a máscara.
-  it("apaga CPF com qualquer separador entre os blocos", () => {
+  it("Removes CPF with any block separators", () => {
     for (const cpf of [
       "123.456.789-09",
       "123 456 789 09",
@@ -124,17 +119,16 @@ describe("scrubMessage", () => {
     }
   });
 
-  it("dois telefones na mesma frase saem os dois", () => {
+  it("Removes both phones from the same sentence", () => {
     expect(scrubMessage("98765-4321 ou (21) 3456-7890")).toBe("[PHONE] ou [PHONE]");
   });
 
-  it("o número colado em texto também sai", () => {
-    // 11 dígitos seguidos o CPF pega antes; o critério é o número sumir.
+  it("Removes numbers attached to text", () => {
     expect(scrubMessage("zap11987654321 ok")).toMatch(/^zap\[(PHONE|CPF)\] ok$/);
   });
 
-  it("apaga CPF e telefone grudados no rótulo, inclusive por hífen", () => {
-    for (const [texto, rotulo] of [
+  it("Removes CPF and phones attached to labels, including with hyphens", () => {
+    for (const [text, label] of [
       ["cpf12345678909", "cpf"],
       ["CPF123.456.789-09", "CPF"],
       ["doc12345678909", "doc"],
@@ -143,44 +137,44 @@ describe("scrubMessage", () => {
       ["tel-11987654321", "tel-"],
       ["lead-123.456.789-09", "lead-"],
     ] as const) {
-      const out = scrubMessage(texto);
-      expect(out, texto).not.toMatch(/\d{3}/);
-      expect(out, texto).toMatch(new RegExp(`^${rotulo}\\[(PHONE|CPF)\\]$`));
+      const out = scrubMessage(text);
+      expect(out, text).not.toMatch(/\d{3}/);
+      expect(out, text).toMatch(new RegExp(`^${label}\\[(PHONE|CPF)\\]$`));
     }
     expect(scrubMessage("12345678909-joao")).toMatch(/^\[(PHONE|CPF)\]-joao$/);
   });
 
-  it("apaga o CPF e poupa o UUID na mesma frase", () => {
+  it("Removes CPF while preserving UUID in the same sentence", () => {
     const uuid = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
     const out = scrubMessage(`cpf12345678909 no agente ${uuid}`);
     expect(out).toMatch(/^cpf\[(PHONE|CPF)\] no agente /);
     expect(out).toContain(uuid);
   });
 
-  it("não come pedaço de UUID — em milhares deles", () => {
-    const alterados: string[] = [];
+  it("Does not consume UUID fragments across thousands of examples", () => {
+    const changedItems: string[] = [];
     for (let i = 0; i < 5000; i++) {
       const h = createHash("sha256").update(`uuid-${i}`).digest("hex");
-      const variante = "89ab"[parseInt(h[16]!, 16) % 4];
-      const uuid = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${variante}${h.slice(17, 20)}-${h.slice(20, 32)}`;
-      const texto = `agente ${uuid} falhou`;
-      if (scrubMessage(texto) !== texto) alterados.push(`${i}: ${uuid} -> ${scrubMessage(texto)}`);
+      const variant = "89ab"[parseInt(h[16]!, 16) % 4];
+      const uuid = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+      const textLocal = `agente ${uuid} falhou`;
+      if (scrubMessage(textLocal) !== textLocal) changedItems.push(`${i}: ${uuid} -> ${scrubMessage(textLocal)}`);
     }
-    expect(alterados.slice(0, 5)).toEqual([]);
+    expect(changedItems.slice(0, 5)).toEqual([]);
   });
 
-  it("não come pedaço de hora nem de data", () => {
+  it("Does not consume time or date fragments", () => {
     expect(scrubMessage("em 2026-09-23T18:46:39Z")).toBe("em 2026-09-23T18:46:39Z");
   });
 });
 
 describe("sentryScrubHooks", () => {
-  const urlComToken = `https://crm.exemplo.com/api/v1/webhooks/in/${TOKEN}?sig=deadbeef`;
+  const urlWithToken = `https://crm.exemplo.com/api/v1/webhooks/in/${TOKEN}?sig=deadbeef`;
 
-  it("limpa header sensível por padrão, inclusive de integração que ainda não existe", () => {
+  it("Cleans sensitive headers by default, including future integrations", () => {
     const event = sentryScrubHooks.beforeSend({
       request: {
-        url: urlComToken,
+        url: urlWithToken,
         headers: {
           authorization: "Bearer segredo",
           "x-canal-novo-api-key": "chave-de-integracao-futura",
@@ -191,24 +185,21 @@ describe("sentryScrubHooks", () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any);
     expect(event.request?.headers).not.toHaveProperty("authorization");
-    // O ponto do padrão: header de integração nova já nasce coberto.
     expect(event.request?.headers).not.toHaveProperty("x-canal-novo-api-key");
     expect(event.request?.headers).not.toHaveProperty("x-algum-token");
     expect(event.request?.headers).toHaveProperty("content-type");
     expect(JSON.stringify(event)).not.toContain(TOKEN);
   });
 
-  // No Sentry 11 não há mais evento de transação (o hook é no-op), mas o evento
-  // de ERRO ainda carrega `transaction` e `contexts.trace.data`.
-  it("beforeSend limpa o nome da transação e os atributos de trace do evento de erro", () => {
+  it("beforeSend cleans transaction name and error-event trace attributes", () => {
     const event = sentryScrubHooks.beforeSend({
       transaction: `GET /api/v1/webhooks/in/${TOKEN}`,
-      request: { url: urlComToken },
+      request: { url: urlWithToken },
       contexts: {
         trace: {
           data: {
-            "url.full": urlComToken,
-            "http.url": urlComToken,
+            "url.full": urlWithToken,
+            "http.url": urlWithToken,
             "url.path": `/api/v1/webhooks/in/${TOKEN}`,
             "http.target": `/api/v1/webhooks/in/${TOKEN}?sig=deadbeef`,
           },
@@ -216,17 +207,16 @@ describe("sentryScrubHooks", () => {
       },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any);
-    // O teste que importa: o token não sobrevive em NENHUM campo do envelope.
     expect(JSON.stringify(event)).not.toContain(TOKEN);
     expect(JSON.stringify(event)).not.toContain("deadbeef");
   });
 
-  it("beforeSendSpan limpa name e attributes — o formato do span no Sentry 11", () => {
+  it("beforeSendSpan cleans name and attributes in Sentry 11 span format", () => {
     const span = sentryScrubHooks.beforeSendSpan({
-      name: `GET ${urlComToken}`,
+      name: `GET ${urlWithToken}`,
       is_segment: true,
       attributes: {
-        "url.full": urlComToken,
+        "url.full": urlWithToken,
         "http.request.header.x-canal-novo-api-key": ["chave-de-integracao-futura"],
         "http.request.header.user-agent": ["Mozilla/5.0"],
       },
@@ -237,7 +227,7 @@ describe("sentryScrubHooks", () => {
     expect(span.attributes).toHaveProperty("http.request.header.user-agent");
   });
 
-  it("beforeSend apaga corpo, cookies e usuário do evento", () => {
+  it("beforeSend removes event body, cookies and user", () => {
     const event = sentryScrubHooks.beforeSend({
       request: { url: "https://crm.exemplo.com/x", data: { cpf: "123" }, cookies: { a: "b" } },
       user: { ip_address: "203.0.113.9" },
@@ -247,19 +237,17 @@ describe("sentryScrubHooks", () => {
     expect(event).not.toHaveProperty("user");
   });
 
-  it("beforeBreadcrumb limpa a URL — o README prometia isso sem mecanismo", () => {
+  it("beforeBreadcrumb cleans URLs as previously promised without a mechanism", () => {
     const crumb = sentryScrubHooks.beforeBreadcrumb({
-      message: `fetch ${urlComToken}`,
-      data: { url: urlComToken },
+      message: `fetch ${urlWithToken}`,
+      data: { url: urlWithToken },
     });
     expect(JSON.stringify(crumb)).not.toContain(TOKEN);
   });
 });
 
-describe("scrubMessage — chaves dos provedores de cobrança (spec cobrança §6)", () => {
-  // Montadas por partes: um literal com a forma exata de chave real dispara o
-  // secret scanning do GitHub no push, mesmo sendo falso.
-  const VETORES = [
+describe("scrubMessage — billing provider keys (billing spec §6)", () => {
+  const VECTORS = [
     ["sk", "live", "Fak3Ch4v3Stripe"].join("_"),
     ["rk", "test", "Fak3Restrita99"].join("_"),
     ["pk", "test", "Fak3Publica00"].join("_"),
@@ -268,24 +256,24 @@ describe("scrubMessage — chaves dos provedores de cobrança (spec cobrança §
     "$" + ["aact", "hmlg", "000MzkwODA2MWY2OGM3MWRlMDU2NWM3MzJlNzZmNGZhZGY6OjAwMDAw"].join("_"),
   ];
 
-  it.each(VETORES)("apaga %s inteira", (chave) => {
-    expect(scrubMessage(`o provedor recusou a chamada com ${chave} às 10h`)).toBe(
+  it.each(VECTORS)("Removes entire %s", (key) => {
+    expect(scrubMessage(`o provedor recusou a chamada com ${key} às 10h`)).toBe(
       "o provedor recusou a chamada com [CHAVE] às 10h",
     );
   });
 
-  it("⭐ chave com dígitos sai inteira, e não vira meio telefone", () => {
-    const chave = ["sk", "test", "11987654321abcdef"].join("_");
-    expect(scrubMessage(`chave ${chave}`)).toBe("chave [CHAVE]");
+  it("⭐ Keys containing digits are removed whole rather than becoming partial phones", () => {
+    const keyLocal = ["sk", "test", "11987654321abcdef"].join("_");
+    expect(scrubMessage(`chave ${keyLocal}`)).toBe("chave [CHAVE]");
   });
 
-  it("controle: o prefixo sozinho não é chave", () => {
+  it("Control: a prefix alone is not a key", () => {
     expect(scrubMessage("use uma chave sk_live_ ou rk_live_")).toBe("use uma chave sk_live_ ou rk_live_");
   });
 });
 
-describe("o token do aviso do Asaas (spec da cobrança §2.4)", () => {
-  it("o cabeçalho asaas-access-token é sensível: o Sentry nunca o leva", () => {
+describe("Asaas notice token (billing spec §2.4)", () => {
+  it("asaas-access-token is sensitive and never leaves through Sentry", () => {
     expect(isSensitiveHeader("asaas-access-token")).toBe(true);
     const event = sentryScrubHooks.beforeSend({
       request: { headers: { "asaas-access-token": "valor-que-nao-pode-sair-0123", "content-type": "application/json" } },

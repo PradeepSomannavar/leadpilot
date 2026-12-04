@@ -4,19 +4,19 @@ import { logger } from "@/lib/logger";
 
 import { fail } from "./wrappers";
 
-type Linha = { level: string; msg: string; requestId?: string; code?: string; status?: number };
+type Row = { level: string; msg: string; requestId?: string; code?: string; status?: number };
 
 let errorSpy: ReturnType<typeof vi.spyOn>;
 let warnSpy: ReturnType<typeof vi.spyOn>;
 
-/** Todas as linhas JSON que o logger escreveu nesta janela. */
-function linhas(): Linha[] {
-  return [...errorSpy.mock.calls, ...warnSpy.mock.calls].map((c) => JSON.parse(String(c[0])) as Linha);
+
+function rows(): Row[] {
+  return [...errorSpy.mock.calls, ...warnSpy.mock.calls].map((c) => JSON.parse(String(c[0])) as Row);
 }
 
-/** As linhas cujo `requestId` é LITERALMENTE este id. */
-function linhasDoId(id: string): Linha[] {
-  return linhas().filter((l) => l.requestId === id);
+
+function idRows(id: string): Row[] {
+  return rows().filter((l) => l.requestId === id);
 }
 
 beforeEach(() => {
@@ -29,79 +29,79 @@ afterEach(() => {
   warnSpy.mockRestore();
 });
 
-describe("fail() e o X-Request-Id", () => {
-  it("⭐ 500 sem requestId: o UUID do header aparece no log, uma vez, com código e status", () => {
+describe("fail() and X-Request-Id", () => {
+  it("⭐ 500 without requestId: header UUID appears once in the log with code and status", () => {
     const res = fail("internal_error", "Não foi possível carregar.", 500);
     const id = res.headers.get("X-Request-Id");
 
     expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
 
-    const doId = linhasDoId(id!);
-    expect(doId).toHaveLength(1);
-    expect(doId[0]).toMatchObject({ level: "error", code: "internal_error", status: 500 });
-    expect(String(id)).toBe(doId[0]?.requestId); // literal, não "parece"
+    const fromId = idRows(id!);
+    expect(fromId).toHaveLength(1);
+    expect(fromId[0]).toMatchObject({ level: "error", code: "internal_error", status: 500 });
+    expect(String(id)).toBe(fromId[0]?.requestId); // literal, não "parece"
   });
 
-  it("⭐ 500 com requestId do chamador: loga exatamente esse ID, uma vez", () => {
+  it("⭐ 500 with caller requestId: logs exactly that ID once", () => {
     const id = "req-do-chamador-3971";
     const res = fail("internal_error", "Falhou.", 500, { requestId: id });
 
     expect(res.headers.get("X-Request-Id")).toBe(id);
-    const doId = linhasDoId(id);
-    expect(doId).toHaveLength(1);
-    expect(doId[0]).toMatchObject({ level: "error", code: "internal_error", status: 500 });
+    const fromId = idRows(id);
+    expect(fromId).toHaveLength(1);
+    expect(fromId[0]).toMatchObject({ level: "error", code: "internal_error", status: 500 });
   });
 
-  it("4xx não grava linha: recusa esperada não enche o log", () => {
+  it("4xx writes no row: expected refusal does not fill the log", () => {
     const res = fail("validation_error", "Invalid data.", 400, { requestId: "req-400" });
 
     expect(res.headers.get("X-Request-Id")).toBe("req-400");
-    expect(linhas()).toHaveLength(0);
+    expect(rows()).toHaveLength(0);
   });
 
-  it("rota que já logou o requestId não ganha segunda linha do fail()", () => {
+  it("a route already logging requestId gets no second fail() row", () => {
     const id = "req-ja-logado-3971";
-    // O que as rotas da lista fazem antes de responder: gravam a causa com o id.
+
     logger.error("contact-tags: leitura das tags do contato falhou", { requestId: id, cause: "boom" });
 
     const res = fail("internal_error", "We couldn't load the tags.", 500, { requestId: id });
 
     expect(res.headers.get("X-Request-Id")).toBe(id);
-    const doId = linhasDoId(id);
-    expect(doId).toHaveLength(1);
-    expect(doId[0]?.msg).toBe("contact-tags: leitura das tags do contato falhou");
+    const fromId = idRows(id);
+    expect(fromId).toHaveLength(1);
+    expect(fromId[0]?.msg).toBe("contact-tags: leitura das tags do contato falhou");
   });
 
-  it("sucesso não ganha log de erro", async () => {
+  it("success does not receive an error log", async () => {
     const { ok } = await import("./wrappers");
     const res = ok({ a: 1 }, { requestId: "req-ok-3971" });
 
     expect(res.status).toBe(200);
-    expect(linhas()).toHaveLength(0);
+    expect(rows()).toHaveLength(0);
   });
 
-  it("envelope, status e corpo continuam iguais (a mudança é no log)", async () => {
-    const antes = fail("internal_error", "Erro interno.", 500, { requestId: "req-corpo" });
+  it("envelope, status and body remain unchanged: only logging changes", async () => {
+    const before = fail("internal_error", "Erro interno.", 500, { requestId: "req-corpo" });
 
-    expect(antes.status).toBe(500);
-    expect(antes.headers.get("content-type")).toContain("application/json");
-    expect(await antes.text()).toBe(
+    expect(before.status).toBe(500);
+    expect(before.headers.get("content-type")).toContain("application/json");
+    expect(await before.text()).toBe(
       JSON.stringify({ error: { code: "internal_error", message: "Erro interno." } }),
     );
 
-    const comDetalhes = fail("validation_error", "Confira.", 422, {
+    const withDetails = fail("validation_error", "Confira.", 422, {
       requestId: "req-corpo-2",
       details: { campo: "nome" },
       headers: { "Retry-After": "5" },
     });
-    expect(comDetalhes.status).toBe(422);
-    expect(comDetalhes.headers.get("Retry-After")).toBe("5");
-    expect(await comDetalhes.text()).toBe(
+    expect(withDetails.status).toBe(422);
+    expect(withDetails.headers.get("Retry-After")).toBe("5");
+    expect(await withDetails.text()).toBe(
       JSON.stringify({ error: { code: "validation_error", message: "Confira.", details: { campo: "nome" } } }),
     );
   });
 
-  it("5xx vindo de dentro de um catch continua 5xx, com o mesmo corpo", () => {
+  it("5xx from inside a catch remains 5xx with the same body", () => {
     let res!: ReturnType<typeof fail>;
     try {
       throw new Error("estourou");
@@ -111,6 +111,6 @@ describe("fail() e o X-Request-Id", () => {
 
     expect(res.status).toBe(503);
     expect(res.headers.get("X-Request-Id")).toBeTruthy();
-    expect(linhasDoId(res.headers.get("X-Request-Id")!)).toHaveLength(1);
+    expect(idRows(res.headers.get("X-Request-Id")!)).toHaveLength(1);
   });
 });

@@ -1,5 +1,5 @@
 ---
-title: Spec Técnica 01 — Plataforma Base
+title: Technical Spec 01 — Base Platform
 parent: 01-prd-platform-base.md
 version: 0.1
 status: v0.1
@@ -9,65 +9,65 @@ referencia_arquitetural: docs/research/reference-synthesis.md
 regras_aplicadas: [T-01, T-02, T-03, T-04, T-05, T-06, T-07, T-08, L-04, L-06, L-07, L-08, L-10, B-04]
 ---
 
-# Spec Técnica 01 — Plataforma Base
+# Technical Spec 01 — Base Platform
 
-> Spec foundational do DeskcommCRM. Define schema SQL completo, RLS policies, fluxos de auth, contratos de API REST `/api/v1/`, endpoints LGPD e onboarding de tenant. Toda spec posterior (Customer 360, WhatsApp, Pipeline, IA, Nuvemshop) **depende** desta. Divergências exigem ADR explícito.
+> Foundational Spec of DeskcommCRM. Defines complete SQL schema, RLS policies, auth flows, REST API contracts `/api/v1/`, endpoints LGPD and tenant onboarding. Every subsequent spec (Customer 360, WhatsApp, Pipeline, IA, Nuvemshop) **depends** on this one. Disagreements require explicit ADR.
 
 ---
 
-## 1. Visão Geral & Objetivos
+## 1. Overview & Objectives
 
-### 1.1 O que esta spec entrega
+### 1.1 What this spec delivers
 
-A Plataforma Base é a camada onde **identidade, tenancy, autorização, auditoria e LGPD** vivem. É invisível ao cliente final, mas governa todas as garantias do produto. Esta spec materializa o Sub-PRD 01 em:
+The Base Platform is the layer where **identity, tenancy, authorization, auditing and LGPD** live. It is invisible to the end customer, but governs all product warranties. This spec materializes Sub-PRD 01 into:
 
-1. **Schema SQL completo** (Postgres 15+ via Supabase) com todas as tabelas foundational, índices, constraints e triggers
-2. **Templates de RLS policy canônicos** que serão reusados em todo subsistema
+1. **Complete SQL Schema** (Postgres 15+ via Supabase) with all foundational tables, indexes, constraints and triggers
+2. **Canonical RLS policy templates** that will be reused throughout the subsystem
 3. **Fluxos de auth detalhados** (login email+senha, MFA TOTP, Bearer token server-to-server, recovery codes)
-4. **Matriz RBAC densa** com permissões por role × resource × ação
-5. **Lista canônica de ~50 actions auditadas** com naming convention `{entity}.{action}`
-6. **Contratos da API REST `/api/v1/`** — wrappers, paginação cursor HMAC-protected, idempotência, rate limit, error codes
-7. **Endpoints LGPD** (`data-request`, `redact`) com cascade SQL e layout de export
-8. **Criação administrativa de organização** com vínculo, convite e idempotência
+4. **Dense RBAC matrix** with permissions by role × resource × action
+5. **Canonical list of ~50 audited actions** with naming convention `{entity}.{action}`
+6. **REST API contracts `/api/v1/`** — wrappers, HMAC-protected cursor pagination, idempotency, rate limit, error codes
+7. **Endpoints LGPD** (`data-request`, `redact`) with SQL cascade and export layout
+8. **Administrative creation of organization** with link, invitation and idempotence
 9. **Health check + observability hooks**
-10. **Plano de validação** (testes E2E mínimos)
-11. **Sequência de migrations**
+10. **Validation plan** (minimum E2E testing)
+11. **Migration sequence**
 
-### 1.2 Não-objetivos
+### 1.2 Non-objectives
 
-- Modelagem de domínio (contacts, leads, pipelines) — vai pra Specs 02/04
+- Domain modeling (contacts, leads, pipelines) — go to Specs 02/04
 - Webhooks externos (Nuvemshop, WAHA) — vai pras Specs 03/06
-- UI completa do super-admin — esta spec define apenas as APIs e o contrato de auditoria
-- Self-service signup público — fora do MVP
+- Full super-admin UI — this spec only defines APIs and the audit contract
+- Public self-service signup — outside of MVP
 
-### 1.3 Restrições de stack (herdadas)
+### 1.3 Stack restrictions (legacy)
 
-- **DB**: Supabase Postgres 15+, com extensions `pgcrypto`, `pgjwt`, `uuid-ossp`, `citext`
+- **DB**: Supabase Postgres 15+, with extensions `pgcrypto`, `pgjwt`, `uuid-ossp`, `citext`
 - **Auth**: Supabase Auth via `@supabase/ssr` (cookie SameSite=Strict, HttpOnly, Secure)
 - **Backend**: Next.js 14+ App Router (Route Handlers + Server Actions)
-- **Rate limit**: Upstash Redis sliding window com fallback in-memory
-- **Observability**: Sentry com `beforeSend` sanitizer
+- **Rate limit**: Upstash Redis sliding window with in-memory fallback
+- **Observability**: Sentry with a `beforeSend` sanitizer
 - **Storage**: Supabase Storage (bucket privado, URLs assinadas)
 
 ### 1.4 Trade-offs estruturantes
 
-| Decisão | Alternativa rejeitada | Justificativa |
+| Decision | Alternative rejected | Justification |
 |---|---|---|
-| `platform_admins` como **tabela separada** | Coluna `is_platform_admin` em `auth.users` | Auth.users é gerenciada pelo Supabase; adicionar colunas é frágil entre upgrades. Tabela separada permite metadata rica (granted_by, granted_at, scope), audit trail próprio e revogação atômica. |
-| RLS via helper `fn_user_org_ids()` retornando set | Subquery inline em cada policy | Helper centraliza a lógica; mudar tenancy (ex: roles por pipeline em fase futura) exige editar 1 função em vez de 50 policies. `STABLE` permite cache do plano. |
-| Cursor opaco **HMAC-protected** | Cursor base64 cru (sem assinatura) | Cursor cru é mutável pelo cliente — vira vetor de IDOR. HMAC com `CURSOR_SIGNING_KEY` garante integridade; servidor rejeita cursors forjados em <1ms. |
-| `api_audit_log` **append-only** (REVOKE UPDATE/DELETE) | Soft delete com flag `deleted_at` | Auditoria que pode ser editada não tem valor jurídico. Compliance LGPD/ANPD exige imutabilidade real. DBA com double-confirmation é a única exceção (raro: purga de PII coletada por bug). |
-| API key **NUNCA** em query string | Aceitar como fallback | Query strings vazam em logs de Vercel/CloudFlare/proxies. Rejeitar com 400 explícito é mais seguro que aceitar silenciosamente. |
-| Idempotency-Key com **TTL de 24h** | TTL infinito | Storage cresce indefinidamente; 24h cobre 99% dos retries de cliente; conflito após 24h é semanticamente uma operação nova. |
-| `tenant_id` no JWT como **array de orgs do user** | Único `tenant_id` (último selecionado) | Operador BPO atende N tenants; carregar array no JWT evita roundtrip pra resolver permissões. RLS usa `IN` clause naturalmente. |
+| `platform_admins` as **separate table** | Column `is_platform_admin` in `auth.users` | Auth.users is managed by Supabase; adding columns is fragile between upgrades. Separate table allows rich metadata (granted_by, granted_at, scope), own audit trail and atomic revocation. |
+| RLS via helper `fn_user_org_ids()` returning set | Inline subquery in each policy | Helper centralizes the logic; changing tenancy (e.g. roles per pipeline in a future phase) requires editing 1 role instead of 50 policies. `STABLE` enables plan caching. |
+| Opaque cursor **HMAC-protected** | Raw base64 cursor (no signature) | Raw cursor is changeable by the client — becomes IDOR vector. HMAC with `CURSOR_SIGNING_KEY` guarantees integrity; server rejects forged cursors in <1ms. |
+| `api_audit_log` **append-only** (REVOKE UPDATE/DELETE) | Soft delete with flag `deleted_at` | An audit that can be edited has no legal value. Compliance LGPD/ANPD requires real immutability. DBA with double-confirmation is the only exception (rare: purging of PII collected by bug). |
+| API key **NEVER** in query string | Accept as fallback | Query strings leak in logs of Vercel/CloudFlare/proxies. Rejecting with an explicit 400 is safer than accepting silently. |
+| Idempotency-Key with **TTL of 24h** | Infinite TTL | Storage grows indefinitely; 24h covers 99% of customer retries; conflict after 24h is semantically a new operation. |
+| `tenant_id` in JWT as **user org array** | Single `tenant_id` (last selected) | BPO operator serves N tenants; loading array in JWT avoids roundtrip to resolve permissions. RLS uses `IN` clause naturally. |
 
 ---
 
-## 2. Schema SQL Completo (Postgres)
+## 2. Complete SQL Schema (Postgres)
 
-> Todas as tabelas vivem no schema `public` salvo indicação contrária. Extensions pré-requeridas: `pgcrypto`, `uuid-ossp`, `citext`. Convenção: nomes em `snake_case`, PKs `id uuid default gen_random_uuid()`, timestamps `created_at` / `updated_at` com default `now()` e trigger de touch.
+> All tables live in schema `public` unless otherwise noted. Prerequisite extensions: `pgcrypto`, `uuid-ossp`, `citext`. Convention: names in `snake_case`, PKs `id uuid default gen_random_uuid()`, timestamps `created_at` / `updated_at` with default `now()` and touch trigger.
 
-### 2.0 Extensions e helpers utilitários
+### 2.0 Extensions and utility helpers
 
 ```sql
 create extension if not exists "pgcrypto";
@@ -85,7 +85,7 @@ end $$;
 
 ### 2.1 `organizations`
 
-Tenant raiz. **Não** tem `organization_id` próprio (é a entidade que define o tenant).
+Root Tenant. **No** has its own `organization_id` (it is the entity that defines the tenant).
 
 ```sql
 create table public.organizations (
@@ -125,9 +125,9 @@ comment on column public.organizations.cnpj is 'CNPJ formatado XX.XXX.XXX/XXXX-X
 comment on column public.organizations.status is 'active=operando | suspended=pausado por admin | redacted=LGPD store/redact aplicado | archived=cancelado.';
 ```
 
-### 2.2 `user_organizations` (junção user × org × role)
+### 2.2 `user_organizations` (user × org × role junction)
 
-Materializa a relação N:N entre usuários e tenants, carregando o role.
+Materializes the N:N relationship between users and tenants, loading the role.
 
 ```sql
 create table public.user_organizations (
@@ -157,11 +157,11 @@ create index idx_user_orgs_org_role  on public.user_organizations(organization_i
 comment on column public.user_organizations.role is '4 roles canônicos: viewer (1) < agent (2) < manager (3) < admin (4). Hierarquia.';
 ```
 
-`interface_settings` aceita preset `completa` ou `simplificada` e pode carregar uma lista não vazia de `destinos` do catálogo canônico. O default `completa` preserva vínculos legados. Esse campo controla apresentação; todo destino continua intersectado com RBAC e não se torna autorização de URL ou API.
+`interface_settings` accepts preset `completa` or `simplificada` and can load a non-empty list of `destinos` from the canonical catalog. The default `completa` preserves legacy links. This field controls presentation; every destination remains intersected with RBAC and does not become URL or API authorization.
 
-### 2.3 `platform_admins` (tabela separada — decisão registrada)
+### 2.3 `platform_admins` (separate table — recorded decision)
 
-> **Trade-off**: optei por **tabela separada** em vez de coluna `is_platform_admin` em `auth.users` por três razões: (1) `auth.users` é gerenciada pelo Supabase e mexer no schema dela é frágil entre upgrades; (2) tabela separada permite metadata rica (granted_by, granted_at, scope, mfa_required); (3) revogação fica atômica e auditada via `revoked_at`, sem alterar a row do user.
+> **Trade-off**: I chose **separate table** instead of column `is_platform_admin` in `auth.users` for three reasons: (1) `auth.users` is managed by Supabase and changing its schema is fragile between upgrades; (2) separate table allows rich metadata (granted_by, granted_at, scope, mfa_required); (3) revocation is atomic and audited via `revoked_at`, without changing the user's row.
 
 ```sql
 create table public.platform_admins (
@@ -180,11 +180,11 @@ create table public.platform_admins (
 comment on table public.platform_admins is 'Administração transversal da instalação. Acompanhamento de dados tenant usa sessão temporária; modificação da autoridade não é exposta pela API.';
 ```
 
-> **Contrato vigente (2026-09):** `platform_admins` define autoridade e escopo máximos; não materializa acesso operacional permanente a toda organização. `platform_support_sessions` liga alvo, ator real e `auth.session_id`, escolhe `full` ou `support_readonly`, limita o prazo a uma hora e preserva saída explícita. Não cria membership nem confina globalmente o JWT. A política de cadastro de MFA tem default desligado; quem já possui fator verificado continua obrigado a provar `aal2` nas rotas protegidas. Detalhes e limites de auditoria/OAuth: [`docs/support-sessions.md`](../support-sessions.md).
+> **Existing contract (2026-09):** `platform_admins` defines maximum authority and scope; does not provide permanent operational access to the entire organization. `platform_support_sessions` links target, real actor and `auth.session_id`, chooses `full` or `support_readonly`, limits the time limit to one hour and preserves explicit output. It does not create membership or globally confine the JWT. The MFA registration policy has the default turned off; Those who already have a verified factor continue to be required to prove `aal2` on protected routes. Audit details and limits/OAuth: [`docs/support-sessions.md`](../support-sessions.md).
 
 ### 2.4 `api_tokens` (Bearer server-to-server)
 
-Tokens API com hash SHA256, prefixo visível e escopos jsonb.
+API tokens with hash SHA256, visible prefix and jsonb scopes.
 
 ```sql
 create table public.api_tokens (
@@ -216,9 +216,9 @@ create index idx_api_tokens_org  on public.api_tokens(organization_id) where rev
 comment on table public.api_tokens is 'Bearer tokens. Plaintext mostrado UMA vez na criação; depois apenas hash. Prefix visível na UI.';
 ```
 
-**Formato do plaintext**: `dsk_<8 hex aleatórios>_<segredo base64url de 32 bytes>`. Ex: `dsk_a3f9b2c4_<43 chars>`. Os primeiros 12 chars (`dsk_a3f9b2c4`) viram o `prefix`, que é o que a UI mostra.
+**Formato do plaintext**: `dsk_<8 hex aleatórios>_<segredo base64url de 32 bytes>`. Ex: `dsk_a3f9b2c4_<43 chars>`. The primeiros 12 chars (`dsk_a3f9b2c4`) become `prefix`, which is what the UI shows.
 
-**Por que o prefixo NÃO carrega ambiente**: o esquema com `live`/`test` dentro do prefixo nunca chegou ao código — quem emite e quem valida são `app/api/v1/settings/api-tokens/route.ts` e `lib/mcp/auth.ts`, e o prefixo lá é `dsk_` (o `CLAUDE.md` registra, desde 17/09/2026 / PR #1128, que o prefixo antigo nunca existiu no código). O produto também não tem ambiente por token: o que separa uma credencial da outra é a organização (`organization_id`) e o estado vive em `revoked_at`/`expires_at`. O prefixo identifica o TIPO de credencial, e os 12 primeiros chars continuam sendo o que a tela exibe (issue #1129).
+**Por que o prefixo NÃO carrega ambiente**: the scheme with `live`/`test` inside the prefix never reached the code — the issuer and validator are `app/api/v1/settings/api-tokens/route.ts` and `lib/mcp/auth.ts`, and the prefix there is `dsk_` (`CLAUDE.md` records, since 09/17/2026 / PR #1128, that the old prefix never existed in the code). The product also has no token environment: what separates one credential from another is the organization (`organization_id`), and its state lives at `revoked_at`/`expires_at`. The prefix identifies the TYPE of credential, and the first 12 characters remain what the screen displays (issue #1129).
 
 ### 2.5 `api_audit_log` (append-only)
 
@@ -279,7 +279,7 @@ create index idx_idem_lookup on public.idempotency_keys(organization_id, key, en
 create index idx_idem_expiry on public.idempotency_keys(expires_at);
 ```
 
-### 2.7 Habilitar RLS + helpers canônicos
+### 2.7 Enable RLS + canonical helpers
 
 ```sql
 -- ============================================================
@@ -379,13 +379,13 @@ alter table public.platform_admins       enable row level security;
 
 ---
 
-## 3. Templates de RLS Policy (canônicos pra reuso)
+## 3. RLS Policy templates (canonical for reuse)
 
-> Esses 4 templates cobrem 95% dos casos. Toda spec posterior **deve referenciá-los** ao invés de reinventar. T-01 é hard constraint: nenhuma tabela tenant-aware merge sem 1 desses templates.
+> These 4 templates cover 95% of cases. Every subsequent spec **must reference them** instead of reinventing them. T-01 is hard constraint: no tenant-aware table merges without 1 of these templates.
 
-### 3.1 Template A — Isolamento simples por tenant (CRUD)
+### 3.1 Template A — Simple Tenant Isolation (CRUD)
 
-Aplicado a tabelas onde qualquer membro do tenant pode operar (sujeito a RBAC na API).
+Applied to tables where any member of the tenant can operate (subject to RBAC in the API).
 
 ```sql
 -- Template A: tenant_isolation_<tabela>_all
@@ -403,7 +403,7 @@ create policy "tenant_isolation_<tabela>_all" on public.<tabela>
 
 ### 3.2 Template B — Read-write split (admin-only writes)
 
-Pra tabelas onde leitura é geral mas escrita exige `manager+`.
+For tables where reading is general but writing requires `manager+`.
 
 ```sql
 -- SELECT: qualquer membro do tenant
@@ -427,9 +427,9 @@ create policy "<tabela>_write" on public.<tabela>
   );
 ```
 
-### 3.3 Template C — Owner-scoped (agent só vê o que é seu)
+### 3.3 Template C — Owner-scoped (agent only sees what is its own)
 
-Pra tabelas onde `agent` deve ver apenas linhas atribuídas a si (ex: leads). Combina com Template A pra `manager+`.
+For tables where `agent` should only see rows assigned to you (e.g. leads). Combines with Template A for `manager+`.
 
 ```sql
 create policy "<tabela>_select_owner_or_manager" on public.<tabela>
@@ -448,7 +448,7 @@ create policy "<tabela>_select_owner_or_manager" on public.<tabela>
 
 ### 3.4 Template D — Append-only audit
 
-Pra `api_audit_log` e similares.
+For `api_audit_log` and similar tables.
 
 ```sql
 -- SELECT: admin do tenant ou platform admin
@@ -470,7 +470,7 @@ create policy "audit_log_insert_service" on public.api_audit_log
 -- UPDATE/DELETE: nenhuma policy. Permissão revogada explicitamente (§2.5).
 ```
 
-### 3.5 Policies aplicadas nas tabelas desta spec
+### 3.5 Policies applied in the tables of this spec
 
 ```sql
 -- organizations: usuário lê suas orgs; só platform admin cria/edita/deleta
@@ -531,9 +531,9 @@ create policy "platform_admins_self" on public.platform_admins
 
 ---
 
-## 4. Auth Flow Detalhado
+## 4. Detailed Auth Flow
 
-### 4.1 Login com email + senha
+### 4.1 Login with email + password
 
 ```
 ┌──────────┐                ┌──────────────┐               ┌─────────────┐
@@ -561,7 +561,7 @@ create policy "platform_admins_self" on public.platform_admins
      │     Set-Cookie: sb-access   │                              │
 ```
 
-**Pseudocódigo do handler (TypeScript)**:
+**Handler pseudocode (TypeScript)**:
 
 ```ts
 // app/api/v1/auth/login/route.ts
@@ -661,11 +661,11 @@ POST /api/v1/auth/mfa/verify { factor_id, code }
   5. Retorna { recovery_codes: [...10] } — UMA ÚNICA VEZ
 ```
 
-**Verify em login subsequente**: já mostrado em §4.1.
+**Verify on subsequent login**: already shown in §4.1.
 
 ### 4.3 JWT claims structure
 
-Supabase emite JWT default; estendemos com custom claims via Auth Hook (`auth.users.raw_app_meta_data`).
+Supabase issues a default JWT; we extend it with custom claims via an Auth Hook (`auth.users.raw_app_meta_data`).
 
 ```json
 {
@@ -693,7 +693,7 @@ Supabase emite JWT default; estendemos com custom claims via Auth Hook (`auth.us
 }
 ```
 
-**Auth Hook que injeta claims** (Supabase Edge Function ou trigger):
+**Auth Hook that injects claims** (Supabase Edge Function or trigger):
 
 ```sql
 create or replace function public.fn_jwt_custom_claims(uid uuid)
@@ -732,7 +732,7 @@ Body: { name, scopes: ["leads:read","leads:write"], expires_at: "2026-12-31T00:0
   7. UI mostra plaintext UMA VEZ com botão copy + warning
 ```
 
-**Validação de Bearer em request entrante**:
+**Bearer validation on incoming request**:
 
 ```ts
 // middleware.ts
@@ -776,7 +776,7 @@ async function authenticateBearer(req: Request) {
 
 ### 4.5 Recovery codes
 
-Gerados na ativação de MFA. 10 códigos de 8 chars alfanuméricos. Cada um uso único.
+Generated upon MFA activation. 10 codes of 8 alphanumeric characters. Each single use.
 
 ```sql
 create table public.user_recovery_codes (
@@ -791,13 +791,13 @@ create table public.user_recovery_codes (
 create unique index idx_recovery_unique on public.user_recovery_codes(user_id, code_hash);
 ```
 
-**Uso**: `POST /api/v1/auth/recovery { email, code }` → valida hash, marca `used_at`, emite token de single-sign + força regeneração de TOTP.
+**Usage**: `POST /api/v1/auth/recovery { email, code }` → validates hash, marks `used_at`, issues single-sign token + forces TOTP regeneration.
 
 ---
 
-## 5. RBAC: matriz de permissões
+## 5. RBAC: permissions matrix
 
-| Resource | Ação | viewer | agent | manager | admin | platform_admin |
+| Resource | Action | viewer | agent | manager | admin | platform_admin |
 |---|---|:---:|:---:|:---:|:---:|:---:|
 | **organizations** | read (self) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | organizations | update | ❌ | ❌ | ❌ | ✅ (settings) | ✅ |
@@ -834,13 +834,13 @@ create unique index idx_recovery_unique on public.user_recovery_codes(user_id, c
 | **platform_admins** | read | ❌ | ❌ | ❌ | ❌ | ✅ |
 | platform_admins | mutate | ❌ | ❌ | ❌ | ❌ | ❌ (DBA only) |
 
-**Implementação**: middleware `requirePermission(resource, action)` checa role via `fn_user_role_in_org(orgId)` + `fn_is_platform_admin()`. Falha → 403 com `error.code='forbidden_role'`.
+**Implementation**: middleware `requirePermission(resource, action)` checks role via `fn_user_role_in_org(orgId)` + `fn_is_platform_admin()`. Failed → 403 with `error.code='forbidden_role'`.
 
 ---
 
-## 6. Audit log: lista canônica de actions
+## 6. Audit log: canonical list of actions
 
-**Convenção**: `{entity}.{action}` snake_case. Tense passado ou perfeito (`created`, `revoked`, `failed`). Verbos consistentes: `created`, `updated`, `deleted`, `revoked`, `failed`, `success`, `triggered`, `executed`, `received`, `delivered`, `viewed`, `exported`, `assigned`, `unassigned`, `changed`.
+**Convention**: `{entity}.{action}` snake_case. Past or perfect tense (`created`, `revoked`, `failed`). Consistent verbs: `created`, `updated`, `deleted`, `revoked`, `failed`, `success`, `triggered`, `executed`, `received`, `delivered`, `viewed`, `exported`, `assigned`, `unassigned`, `changed`.
 
 ### 6.1 Auth (`auth.*`)
 - `auth.login_success`
@@ -858,7 +858,7 @@ create unique index idx_recovery_unique on public.user_recovery_codes(user_id, c
 - `token.created`
 - `token.revoked`
 - `token.expired`
-- `token.used` *(amostragem 1/100; full pra escopo `lgpd:execute`)*
+- `token.used` *(sampling 1/100; full for scope `lgpd:execute`)*
 
 ### 6.3 Tenancy (`org.*`, `member.*`, `platform_admin.*`)
 - `org.created`
@@ -919,7 +919,7 @@ create unique index idx_recovery_unique on public.user_recovery_codes(user_id, c
 - `lgpd.redact_executed`
 - `lgpd.redact_failed`
 
-### 6.7 Webhooks/Integrações (`webhook.*`, `integration.*`)
+### 6.7 Webhooks/Integrations (`webhook.*`, `integration.*`)
 - `webhook.received`
 - `webhook.delivery_attempted`
 - `webhook.delivery_failed`
@@ -928,12 +928,12 @@ create unique index idx_recovery_unique on public.user_recovery_codes(user_id, c
 - `integration.disconnected`
 - `integration.token_refreshed`
 
-### 6.8 Sistema (`system.*`)
-- `system.rls_bypassed` *(T-02 — sempre logado)*
+### 6.8 System (`system.*`)
+- `system.rls_bypassed` *(T-02 — always logged in)*
 - `system.rate_limit_exceeded`
 - `system.idempotency_conflict`
 
-**Total: ~58 actions canônicas**. Lista versionada em `lib/audit/actions.ts` como union type TypeScript:
+**Total: ~58 canonical actions**. Versioned list in `lib/audit/actions.ts` as union type TypeScript:
 
 ```ts
 export type AuditAction =
@@ -943,9 +943,9 @@ export type AuditAction =
 
 ---
 
-## 7. API REST canônica `/api/v1/`
+## 7. Canonical REST API `/api/v1/`
 
-### 7.1 Wrapper de sucesso/erro (TypeScript)
+### 7.1 Success/Error Wrapper (TypeScript)
 
 ```ts
 // lib/api/types.ts
@@ -998,7 +998,7 @@ export function jsonError(
 }
 ```
 
-### 7.2 Paginação cursor (HMAC-protected)
+### 7.2 Cursor pagination (HMAC-protected)
 
 **Algoritmo**:
 
@@ -1084,34 +1084,34 @@ create table public.idempotency_keys (
 );
 ```
 
-A linha tem **dois estados** (migration 0321, issue #778). **Reserva** — `status_code` e
-`response_body` nulos, gravada ANTES do efeito, `expires_at` curto (60s); é ela que faz a
-segunda requisição simultânea colidir no índice único em vez de executar de novo.
-**Recibo** — os dois preenchidos, depois do efeito, na mesma linha, com `expires_at` de 24h.
+The line has **two states** (migration 0321, issue #778). **Reserve** — `status_code` and
+`response_body` null, recorded BEFORE the effect, `expires_at` short (60s); she is the one who does the
+second concurrent request collide on single index instead of executing again.
+**Receipt** — both filled out, after the effect, on the same line, with `expires_at` of 24h.
 
 **Algoritmo** (implementado em `lib/api/idempotency.ts`, `comIdempotencia`):
 
-1. Lê a linha da chave (`organization_id`, `key`, `endpoint`, `expires_at > now()`).
+1. Reads the key line (`organization_id`, `key`, `endpoint`, `expires_at > now()`).
    - hash diferente → 409 `idempotency_conflict`;
-   - mesmo hash e `status_code` nulo → 409 `idempotency_in_progress` (retentável: a primeira
-     execução ainda está em curso);
-   - mesmo hash e recibo → replay da resposta gravada, sem reexecutar.
-2. Sem linha viva: **reserva** (`insert` com `status_code`/`response_body` nulos). Quem leva
-   `23505` relê: linha viva é classificada como no passo 1; linha vencida é retomada por
-   `update` otimista (`id` + `expires_at` lido como bilhete) — quem perde a retomada recebe
+   - same hash and `status_code` null → 409 `idempotency_in_progress` (retainable: the first
+execution is still ongoing);
+   - same hash and receipt → replay the recorded response, without re-executing.
+2. No live line: **reservation** (`insert` with `status_code`/`response_body` null). Who takes
+`23505` relay: live line is classified as in step 1; expired line is resumed by
+   optimistic `update` (`id` + `expires_at` read as a ticket) — whoever loses the resumption race receives
    `idempotency_in_progress`.
-3. Executa o efeito. Se ele **lança**, a reserva vence na hora e o erro propaga: a
-   retentativa com a mesma chave executa em vez de receber "em curso".
-4. Grava o **recibo** na mesma linha (filtrada por `request_hash`), `expires_at` = 24h.
-   Falha ao gravar o recibo não vira erro: o efeito já aconteceu, e erro faria o cliente
-   retentar e duplicar.
+3. Execute the effect. If it **throws**, the reservation expires immediately and the error propagates: a
+retry with the same key executes instead of receiving "in progress".
+4. Writes the **receipt** on the same line (filtered by `request_hash`), `expires_at` = 24h.
+Failure to save the receipt does not become an error: the effect has already happened, and an error would prompt the client to
+retry and duplicate it.
 
-`request_hash` é `bytea`: gravado como o literal `\x<hex>` e normalizado na leitura
-(`\x…` do PostgREST, `Buffer` do driver `pg`).
+`request_hash` is `bytea`: written as the literal `\x<hex>` and normalized on read
+(`\x…` from PostgREST, `Buffer` from driver `pg`).
 
-**Cron de limpeza**: `DELETE FROM idempotency_keys WHERE expires_at < now()` diário.
+**Cleanup cron**: `DELETE FROM idempotency_keys WHERE expires_at < now()` daily.
 
-### 7.4 Rate limit (Upstash Redis sliding window com fallback)
+### 7.4 Rate limit (Upstash Redis sliding window with fallback)
 
 ```ts
 // lib/rate-limit.ts
@@ -1178,53 +1178,53 @@ export async function rateLimitMiddleware(req: Request, orgId: string) {
 }
 ```
 
-### 7.5 Error codes canônicos
+### 7.5 Canonical error codes
 
-| Code | HTTP | Quando |
+| Code | HTTP | When |
 |---|:---:|---|
-| `validation_error` | 422 | Zod schema falhou |
-| `body_malformed` | 400 | JSON inválido |
-| `auth_required` | 401 | Sem cookie/Bearer |
+| `validation_error` | 422 | Zod schema failed |
+| `body_malformed` | 400 | Invalid JSON |
+| `auth_required` | 401 | No cookie/Bearer |
 | `auth_in_query_forbidden` | 400 | API key em query string |
-| `token_invalid` | 401 | Hash não bate |
+| `token_invalid` | 401 | Hash doesn't match |
 | `token_expired` | 401 | `expires_at < now()` |
 | `token_revoked` | 401 | `revoked_at IS NOT NULL` |
-| `mfa_required` | 401 | Login admin sem `mfa_code` |
-| `mfa_invalid` | 401 | TOTP não confere |
-| `mfa_enrollment_required` | 403 | Admin sem MFA enrolado |
+| `mfa_required` | 401 | Admin login without `mfa_code` |
+| `mfa_invalid` | 401 | TOTP does not match |
+| `mfa_enrollment_required` | 403 | Admin not enrolled in MFA |
 | `forbidden_role` | 403 | Role insuficiente |
-| `tenant_not_found` | 404 | Org inexistente ou não acessível |
-| `resource_not_found` | 404 | UUID não encontrado |
+| `tenant_not_found` | 404 | Org nonexistent or not accessible |
+| `resource_not_found` | 404 | UUID not found |
 | `idempotency_conflict` | 409 | Mesma key, body diferente |
-| `idempotency_in_progress` | 409 | Mesma key, mesmo body, primeira execução ainda em curso — retentável |
+| `idempotency_in_progress` | 409 | Same key, same body, first execution still in progress — retryable |
 | `tenant_already_exists` | 409 | CNPJ duplicado |
-| `cursor_malformed` | 400 | Cursor estrutura inválida |
-| `cursor_invalid_signature` | 400 | HMAC não bate (tampering) |
-| `cursor_tenant_mismatch` | 400 | Cursor de outro tenant |
+| `cursor_malformed` | 400 | Invalid cursor structure |
+| `cursor_invalid_signature` | 400 | HMAC does not tamper |
+| `cursor_tenant_mismatch` | 400 | Cursor from another tenant |
 | `rate_limited` | 429 | Janela excedida |
-| `lgpd_anonymization_irreversible` | 403 | Tentativa de update em contact anonimizado (L-04) |
-| `lgpd_in_progress` | 409 | Outro redact pra mesmo contact em execução |
-| `conversation_already_claimed` | 409 | Conversation já tem `assigned_to` quando outro usuário tenta claim atômico (AT-02) |
-| `pipeline_immutable_use_clone` | 422 | Tentativa de mover lead pra outro pipeline (P-01) |
-| `lost_reason_required` | 422 | Lead → status `lost` sem `lost_reason` (P-03) |
-| `lost_reason_invalid` | 422 | `lost_reason` fora da lista canônica (P-03) |
-| `lead_stage_changed_concurrent` | 409 | `expected_updated_at` não bate — a trava otimista do arrasto (P-08) |
-| `stage_pipeline_mismatch` | 422 | A etapa informada não é do funil alvo |
-| `pipeline_unchanged` | 422 | Troca de funil pedida para o funil em que o negócio já está — o caminho é `/move` |
-| `lead_not_open` | 422 | Troca de funil pedida para negócio já encerrado |
-| `stage_destino_terminal` | 422 | Etapa de destino da troca é de ganho/perda — o clone nasceria fechado |
-| `pipeline_without_initial_stage` | 422 | Funil de destino sem etapa aberta para receber o negócio |
-| `pipeline_no_lost_stage` | 422 | Funil de origem sem etapa de perda para encerrar o negócio (espelho: `pipeline_no_won_stage` no `/win`) |
-| `pipeline_not_found` | 404 | Funil de destino inexistente nesta organização |
-| `phone_must_be_e164` | 422 | Telefone fora do formato `+\d{8,15}` |
-| `merge_irreversible` | 405 | Tentativa de desfazer merge de contacts (Sub-PRD 02 §3.4) |
-| `internal_error` | 500 | Catch-all, sempre logado em Sentry |
+| `lgpd_anonymization_irreversible` | 403 | Attempt to update an anonymized contact (L-04) |
+| `lgpd_in_progress` | 409 | Another redact for the same contact in progress |
+| `conversation_already_claimed` | 409 | Conversation already has `assigned_to` when another user tries to claim atomic (AT-02) |
+| `pipeline_immutable_use_clone` | 422 | Attempt to move lead to another pipeline (P-01) |
+| `lost_reason_required` | 422 | Lead → status `lost` without `lost_reason` (P-03) |
+| `lost_reason_invalid` | 422 | `lost_reason` outside the canonical list (P-03) |
+| `lead_stage_changed_concurrent` | 409 | `expected_updated_at` doesn't hit — optimistic drag lock (P-08) |
+| `stage_pipeline_mismatch` | 422 | The stage informed is not in the target pipeline |
+| `pipeline_unchanged` | 422 | pipeline change requested for the pipeline the business is already in — the path is `/move` |
+| `lead_not_open` | 422 | Change of pipeline requested for business already closed |
+| `stage_destino_terminal` | 422 | The destination stage of the exchange is gain/loss — the clone would be born closed |
+| `pipeline_without_initial_stage` | 422 | Destination pipeline without open stage to receive business |
+| `pipeline_no_lost_stage` | 422 | Source pipeline without loss step to close the deal (mirror: `pipeline_no_won_stage` on `/win`) |
+| `pipeline_not_found` | 404 | Target pipeline does not exist in this organization |
+| `phone_must_be_e164` | 422 | Telephone number not in `+\d{8,15}` format |
+| `merge_irreversible` | 405 | Attempt to unmerge contacts (Sub-PRD 02 §3.4) |
+| `internal_error` | 500 | Catch-all, always logged into Sentry |
 
-> **Nota canônica (RECONCILIATION-LOG)**: a única forma autorizada pra "sem credencial válida" é `auth_required` (401). Sinônimos como `unauthenticated` ou `not_authenticated` que possam aparecer em specs anteriores são informais — sempre usar `auth_required`.
+> **Canonical note (RECONCILIATION-LOG)**: the only authorized form for "no valid credential" is `auth_required` (401). Synonyms like `unauthenticated` or `not_authenticated` that may appear in previous specs are informal — always use `auth_required`.
 
 ### 7.6 Request ID propagation
 
-Toda request entra com (ou ganha) `X-Request-Id`:
+Every request enters (or wins) `X-Request-Id`:
 
 ```ts
 // middleware.ts
@@ -1238,7 +1238,7 @@ export function middleware(req: NextRequest) {
 }
 ```
 
-Audit log persiste o `request_id`; cliente pode citar em ticket de suporte → DBA correlaciona em <1 minuto.
+Audit log persists `request_id`; customer can quote in support ticket → DBA correlates in <1 minute.
 
 ---
 
@@ -1265,7 +1265,7 @@ Audit log persiste o `request_id`; cliente pode citar em ticket de suporte → D
 }
 ```
 
-**Response (síncrono, dispara worker async)**:
+**Response (synchronous, triggers async worker)**:
 
 ```json
 {
@@ -1336,7 +1336,7 @@ export const handler = async (job: { request_id: string }) => {
 }
 ```
 
-**Cascade SQL** (executado em transação pelo worker):
+**Cascade SQL** (executed in transaction by the worker):
 
 ```sql
 -- Nota: roda como service_role com `bypassed_rls=true` no audit
@@ -1397,13 +1397,13 @@ values (:org_id, 'lgpd.redact_executed', 'contact', :contact_id, :approved_by,
 commit;
 ```
 
-**Worker pós-transação**:
-- Deleta arquivos de mídia do bucket Storage (loop sobre `media_url` antigos)
-- Marca request como `done`
+**Post-transaction worker**:
+- Deletes media files from the Storage bucket (loop over old `media_url`)
+- Mark request as `done`
 
 ### 8.3 Layout do export (JSON + PDF)
 
-**JSON** (estrutura canônica):
+**JSON** (canonical structure):
 
 ```json
 {
@@ -1433,30 +1433,30 @@ commit;
 ```
 
 **PDF** (gerado via `@react-pdf/renderer`):
-- Capa: nome do tenant, CNPJ, DPO email, request_id, data
-- Sumário executivo: contagem por categoria
-- Seções: dados pessoais, consentimentos, histórico de conversas (resumo + 100 mensagens mais recentes), pedidos, log de auditoria
-- Rodapé assinado: hash SHA256 do PDF + URL pública assinada (verificável)
+- Cover: tenant name, CNPJ, DPO email, request_id, date
+- Executive summary: count by category
+- Sections: personal data, consents, conversation history (summary + 100 most recent messages), requests, audit log
+- Signed footer: PDF hash SHA256 + signed public URL (verifiable)
 
 ---
 
-## 9. Criação administrativa e primeiro acesso
+## 9. Administrative creation and first access
 
-### 9.1 Porta e transação
+### 9.1 Port and transaction
 
-A porta vigente é Administração → Gerenciar organizações. Ela aparece para uma pessoa com autoridade de plataforma `full` mesmo quando existe apenas uma organização. A requisição de criação exige autenticação, payload validado, MFA em dívida quitado e uma chave idempotente UUID.
+The current port is Administration → Manage Organizations. It appears to a person with platform authority `full` even when there is only one organization. The creation request requires authentication, validated payload, settled MFA debt and an idempotent key UUID.
 
-`fn_create_tenant_with_owner` grava, numa única transação, a organização, o vínculo `admin` aceito do ator criador e um recibo de procedência protegida. A chave é isolada por ator e endpoint, vincula o hash do pedido e expira em 24 horas. Repetir o mesmo pedido recupera a mesma organização e o mesmo identificador de convite; mudar o payload sob a mesma chave falha em conflito. Replay não repete a auditoria da criação nem afirma que um e-mail anterior foi entregue.
+`fn_create_tenant_with_owner` records, in a single transaction, the organization, the `admin` accepted link of the creating actor and a receipt of protected origin. The key is isolated by actor and endpoint, binds the order hash, and expires in 24 hours. Repeating the same request retrieves the same organization and invitation identifier; changing the payload under the same key fails in conflict. Replay does not re-audit creation or claim that a previous email was delivered.
 
-### 9.2 Convite e aceite
+### 9.2 Invitation and acceptance
 
-Se o responsável é diferente do ator criador, `issueInvite` emite o convite somente depois do commit. O resultado sempre mostra link copiável e validade, além do estado real da tentativa de e-mail. Sem `RESEND_API_KEY`, ou se o envio falhar, a organização permanece criada e a pessoa administradora entrega o link manualmente; não há mensagem de entrega fictícia.
+If the person responsible is different from the creating actor, `issueInvite` issues the invitation only after the commit. The result always shows copyable link and validity, in addition to the actual status of the email attempt. Without `RESEND_API_KEY`, or if the sending fails, the organization remains created and the administrator delivers the link manually; there is no dummy delivery message.
 
-O token assina convite, organização, papel, emissor, instante e `interface_settings`. O aceite é serializado por `fn_accept_team_invite`: cria ou reativa o vínculo e aplica a interface assinada; replay de vínculo já ativo devolve `changed=false` antes de alterar papel ou preferência. Um vínculo revogado exige convite emitido depois da revogação. Após o aceite, a organização convidada se torna ativa no cookie.
+The token signs invitation, organization, role, issuer, instant and `interface_settings`. The acceptance is serialized by `fn_accept_team_invite`: creates or reactivates the link and applies the signed interface; replay of already active link returns `changed=false` before changing role or preference. A revoked bond requires an invitation issued after the revocation. After acceptance, the invited organization becomes active in the cookie.
 
-Criação, convite e troca de organização não prometem seed de pipeline, OAuth ou conexão WhatsApp. Esses fluxos mantêm seus próprios contratos. A interface de troca valida membership aceita e não revogada, organização ativa e MFA em dívida, audita origem/destino e usa navegação de documento completo para estabelecer a nova fronteira de cache.
+Organization creation, invitation and exchange do not promise pipeline seeds, OAuth or WhatsApp connection. These streams maintain their own contracts. The exchange interface validates accepted and unrevoked membership, active organization and outstanding MFA, audits source/destination, and uses full document navigation to establish the new cache boundary.
 
-### 9.3 Trigger de seed (T-06)
+### 9.3 Seed trigger (T-06)
 
 ```sql
 create or replace function public.fn_seed_default_pipeline_for_org()
@@ -1491,7 +1491,7 @@ create trigger trg_seed_pipeline_after_org_insert
   for each row execute function public.fn_seed_default_pipeline_for_org();
 ```
 
-> Nota: a Spec 04 (Pipeline) aprofundará `crm_pipelines`/`crm_stages`. Esta spec apenas garante o seed e referencia.
+> Note: Spec 04 (Pipeline) will go deeper into `crm_pipelines`/`crm_stages`. This spec only guarantees the seed and reference.
 
 ---
 
@@ -1528,7 +1528,7 @@ export async function GET() {
 }
 ```
 
-**Sem auth** (T-03 exceção). Sem RLS dependency. UptimeRobot + Sentry Cron monitoram.
+**No auth** (T-03 exception). No RLS dependency. UptimeRobot + Sentry Cron monitor.
 
 ---
 
@@ -1581,11 +1581,11 @@ export function logWithCtx(orgId: string, requestId: string) {
 }
 ```
 
-### 11.3 Métricas custom
+### 11.3 Custom metrics
 
-Emitidas via OpenTelemetry → o coletor da instalação (Grafana Cloud, Sentry ou equivalente):
+Issued via OpenTelemetry → the installation collector (Grafana Cloud, Sentry or equivalent):
 
-| Métrica | Tipo | Tags |
+| Metric | Type | Tags |
 |---|---|---|
 | `api.request.count` | counter | route, status, org_id |
 | `api.request.duration_ms` | histogram | route, status, org_id |
@@ -1598,11 +1598,11 @@ Emitidas via OpenTelemetry → o coletor da instalação (Grafana Cloud, Sentry 
 
 ---
 
-## 12. Plano de validação (testes E2E mínimos)
+## 12. Validation plan (minimum E2E testing)
 
-A spec é considerada **implementada** quando todos os testes abaixo passam no CI.
+The spec is considered **implemented** when all the tests below pass the CI.
 
-### 12.1 Testes de RLS (cross-tenant isolation)
+### 12.1 RLS (cross-tenant isolation) tests
 
 ```ts
 // tests/rls/isolation.test.ts
@@ -1644,100 +1644,100 @@ describe('RLS — Tenant isolation (T-01)', () => {
 });
 ```
 
-### 12.2 Testes de auth flow
+### 12.2 Auth flow tests
 
-- Login com email+senha válido → 200 + cookie set
-- Login com senha errada → 401 `invalid_credentials`
-- Login admin sem MFA → 403 `mfa_enrollment_required`
-- Login admin com MFA enrolado e código válido → 200
-- Login admin com MFA + código errado → 401 `mfa_invalid`
-- Recovery code usado uma vez → ok; usar de novo → 401
+- Login with valid email+password → 200 + cookie set
+- Login with wrong password → 401 `invalid_credentials`
+- Admin login without MFA → 403 `mfa_enrollment_required`
+- Admin login with MFA rolled up and valid code → 200
+- Admin login with MFA + wrong code → 401 `mfa_invalid`
+- Recovery code used once → ok; use again → 401
 - Bearer token revogado → 401 `token_revoked`
 - API key em query string → 400 `auth_in_query_forbidden`
 
-### 12.3 Testes de RBAC
+### 12.3 RBAC Tests
 
 - Viewer cria lead → 403 `forbidden_role`
-- Agent edita lead que não é seu → 403
+- Agent edits lead that is not yours → 403
 - Manager deleta lead → 200 + audit `lead.deleted`
 - Admin cria api_token → 200 + audit `token.created`
-- Manager tenta criar api_token → 403
+- Manager attempts to create api_token → 403
 
-### 12.4 Testes de audit log
+### 12.4 Audit log tests
 
-- Toda mutação POST/PATCH/DELETE produz 1 entrada em ≤500ms p99
-- Tentativa de UPDATE em `api_audit_log` via API → 405
-- Tentativa de DELETE → 405
-- Audit log filtrável por (actor, action, resource, date_range)
+- Every POST/PATCH/DELETE mutation produces 1 entry in ≤500ms p99
+- Attempted UPDATE on `api_audit_log` via API → 405
+- DELETE attempt → 405
+- Audit log filterable by (actor, action, resource, date_range)
 
-### 12.5 Testes de paginação cursor
+### 12.5 Cursor paging tests
 
-- Cursor válido → próxima página
-- Cursor com signature alterada → 400 `cursor_invalid_signature`
-- Cursor de outro tenant → 400 `cursor_tenant_mismatch`
+- Valid cursor → next page
+- Cursor with a modified signature → 400 `cursor_invalid_signature`
+- Cursor from another tenant → 400 `cursor_tenant_mismatch`
 - Cursor malformado → 400 `cursor_malformed`
 
-### 12.6 Testes de idempotência
+### 12.6 Idempotency tests
 
-- POST `/leads` 2x com mesmo `Idempotency-Key` + mesmo body → 1 lead criado, 2 responses idênticos
-- POST 2x com mesma key + body diferente → 409 `idempotency_conflict`
-- POST após 24h com mesma key → 2 leads criados (key expirou)
+- POST `/leads` 2x with the same `Idempotency-Key` + same body → 1 lead created, 2 identical responses
+- POST 2x with same key + different body → 409 `idempotency_conflict`
+- POST after 24h with the same key → 2 leads created (key expired)
 
-### 12.7 Testes de rate limit
+### 12.7 Rate limit tests
 
-- 100 RPS num tenant → todos passam
-- 101ª request no mesmo segundo → 429 `rate_limited` + `Retry-After`
-- Headers `X-RateLimit-*` presentes em toda response
+- 100 RPS in one tenant → everyone passes
+- 101st request in the same second → 429 `rate_limited` + `Retry-After`
+- Headers `X-RateLimit-*` present in every response
 
-### 12.8 Testes de LGPD
+### 12.8 LGPD Tests
 
 - `data-request` enfileira job, gera JSON+PDF em <60s (mock)
 - `redact` aplica cascade em `contacts`, `conversations`, `messages`, `activities`
-- Tentativa de update em contact `is_anonymized=true` → 403 `lgpd_anonymization_irreversible`
-- Audit registra `lgpd.redact_executed` com `cascaded_to.{conversations,messages,activities}`
+- Attempt to update contact `is_anonymized=true` → 403 `lgpd_anonymization_irreversible`
+- Audit records `lgpd.redact_executed` with `cascaded_to.{conversations,messages,activities}`
 
-### 12.9 Testes de onboarding
+### 12.9 Onboarding tests
 
-- CLI cria tenant + pipeline default em <5s
-- Pipeline tem 7 stages na ordem correta
-- Convite admin expira em 24h
-- CNPJ duplicado → 409 `tenant_already_exists`
+- CLI creates tenant + default pipeline in <5s
+- Pipeline has 7 stages in the correct order
+- Admin invitation expires in 24h
+- CNPJ duplicate → 409 `tenant_already_exists`
 
 ### 12.10 Health check
 
-- `/api/v1/health` retorna 200 quando todas dependências OK
-- Retorna 503 quando uma dependência cai (mock)
-- Não exige auth
+- `/api/v1/health` returns 200 when all dependencies OK
+- Returns 503 when a dependency drops (mock)
+- Does not require authentication
 
 ---
 
 ## 13. Migrations sequence
 
-Ordem de aplicação no Supabase. Cada migration em arquivo numerado:
+Application order at Supabase. Each migration in a numbered file:
 
-| # | Arquivo | Conteúdo |
+| # | Archive | Content |
 |---|---|---|
 | 0001 | `0001_extensions.sql` | `pgcrypto`, `uuid-ossp`, `citext` |
 | 0002 | `0002_helpers.sql` | `fn_touch_updated_at`, `fn_user_org_ids` (placeholder), `fn_is_platform_admin` (placeholder) |
 | 0003 | `0003_organizations.sql` | Tabela `organizations` + indexes + trigger touch |
 | 0004 | `0004_user_organizations.sql` | Tabela + indexes + trigger touch |
-| 0005 | `0005_platform_admins.sql` | Tabela + comentário T-04 |
+| 0005 | `0005_platform_admins.sql` | Table + comment T-04 |
 | 0006 | `0006_helpers_v2.sql` | Reescreve `fn_user_org_ids`, `fn_is_platform_admin`, adiciona `fn_user_role_in_org`, `fn_role_at_least` |
 | 0007 | `0007_api_tokens.sql` | Tabela + indexes |
 | 0008 | `0008_api_audit_log.sql` | Tabela + indexes + REVOKE update/delete |
 | 0009 | `0009_user_recovery_codes.sql` | Tabela MFA recovery |
 | 0010 | `0010_idempotency_keys.sql` | Tabela idempotency |
-| 0011 | `0011_lgpd_requests.sql` | Tabela tracking de data_requests/redacts |
-| 0012 | `0012_enable_rls.sql` | `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` em tudo |
-| 0013 | `0013_rls_policies_organizations.sql` | Policies de §3.5 (orgs) |
-| 0014 | `0014_rls_policies_user_orgs.sql` | Policies de user_organizations |
-| 0015 | `0015_rls_policies_api_tokens.sql` | Policies de api_tokens |
-| 0016 | `0016_rls_policies_audit_log.sql` | Policies append-only de audit |
+| 0011 | `0011_lgpd_requests.sql` | data_requests/redacts tracking table |
+| 0012 | `0012_enable_rls.sql` | `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` on everything |
+| 0013 | `0013_rls_policies_organizations.sql` | §3.5 Policies (orgs) |
+| 0014 | `0014_rls_policies_user_orgs.sql` | user_organizations Policies |
+| 0015 | `0015_rls_policies_api_tokens.sql` | api_tokens Policies |
+| 0016 | `0016_rls_policies_audit_log.sql` | Audit append-only policies |
 | 0017 | `0017_rls_policies_platform_admins.sql` | Policy self-only |
-| 0018 | `0018_seed_pipeline_trigger.sql` | `fn_seed_default_pipeline_for_org` + trigger (T-06) — **depende de tabelas crm_* da Spec 02/04 — colocar atrás de feature flag se Spec 02 ainda não migrada** |
+| 0018 | `0018_seed_pipeline_trigger.sql` | `fn_seed_default_pipeline_for_org` + trigger (T-06) — **depends on crm_* tables from Spec 02/04 — put behind feature flag if Spec 02 not yet migrated** |
 | 0019 | `0019_jwt_custom_claims.sql` | `fn_jwt_custom_claims` + Auth Hook config |
 
-**Verificação pós-migration**:
+**Post-migration verification**:
 
 ```sql
 -- 1. Toda tabela tenant-aware tem RLS
@@ -1760,7 +1760,7 @@ select count(*) from public.fn_user_org_ids();
 
 ---
 
-## 14. Apêndice A — Variáveis de ambiente
+## 14. Appendix A — Environment Variables
 
 ```bash
 # Supabase
@@ -1791,10 +1791,10 @@ RESEND_API_KEY=
 AUTH_COOKIE_DOMAIN=.deskcomm.com
 ```
 
-## 15. Apêndice B — Referências cruzadas
+## 15. Appendix B — Cross-references
 
 - **PRD-Mestre**: `docs/prd/00-prd-master.md`
 - **Sub-PRD 01**: `docs/prd/01-prd-platform-base.md`
 - **Reference synthesis**: `docs/research/reference-synthesis.md`
 - **Regras aplicadas**: T-01 a T-08, L-04, L-06, L-07, L-08, L-10, B-04 (em `docs/business-rules/00-business-rules-catalog.md`)
-- **Specs dependentes** (consumirão helpers e templates daqui): Spec 02 (Customer 360), Spec 03 (WhatsApp), Spec 04 (Pipeline), Spec 05 (IA), Spec 06 (Nuvemshop)
+- **Dependent Specs** (will consume helpers and templates from here): Spec 02 (Customer 360), Spec 03 (WhatsApp), Spec 04 (Pipeline), Spec 05 (IA), Spec 06 (Nuvemshop)

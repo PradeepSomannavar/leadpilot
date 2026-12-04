@@ -5,48 +5,48 @@ import type { TickDeps } from "@/lib/followup/engine";
 
 import { aplicarRespostasQueChegaram } from "./executar";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function bancoEmMemoria(enrollments: Linha[]): { admin: SupabaseClient; chamadas: string[] } {
-  const chamadas: string[] = [];
+function databaseInMemory(enrollments: Row[]): { admin: SupabaseClient; chamadas: string[] } {
+  const calls: string[] = [];
   const admin = {
-    from(tabela: string) {
-      const filtros: Array<(l: Linha) => boolean> = [];
-      let limite = Infinity;
-      let embuteOrgInner = false;
-      const linhas = () =>
-        (tabela === "followup_enrollments" ? enrollments : []).filter((l) => filtros.every((f) => f(l))).slice(0, limite);
-      const encadeia: object = new Proxy(
+    from(table: string) {
+      const filters: Array<(l: Row) => boolean> = [];
+      let limit = Infinity;
+      let embedsOrganizationInner = false;
+      const rows = () =>
+        (table === "followup_enrollments" ? enrollments : []).filter((l) => filters.every((f) => f(l))).slice(0, limit);
+      const chains: object = new Proxy(
         {},
         {
-          get(_alvo, metodo) {
-            if (metodo === "then") {
-              return (ok: (r: unknown) => unknown) => Promise.resolve({ data: linhas(), error: null }).then(ok);
+          get(_target, method) {
+            if (method === "then") {
+              return (ok: (r: unknown) => unknown) => Promise.resolve({ data: rows(), error: null }).then(ok);
             }
-            if (metodo === "maybeSingle") return async () => ({ data: null, error: null });
+            if (method === "maybeSingle") return async () => ({ data: null, error: null });
             return (...args: unknown[]) => {
-              chamadas.push(`${tabela}.${String(metodo)}(${args.map((a) => JSON.stringify(a)).join(",")})`);
-              const [coluna, valor] = args as [string, unknown];
-              if (metodo === "select" && /organizations[^,(]*!inner\(/.test(String(coluna))) embuteOrgInner = true;
-              if (metodo === "limit") limite = coluna as unknown as number;
-              if (metodo === "in") filtros.push((l) => !(coluna in l) || (valor as unknown[]).includes(l[coluna]));
-              if (metodo === "eq" && coluna === "organizations.status") {
-                if (embuteOrgInner) filtros.push((l) => (l.organizations as { status?: string }).status === valor);
-              } else if (metodo === "eq") {
-                filtros.push((l) => !(coluna in l) || l[coluna] === valor);
+              calls.push(`${table}.${String(method)}(${args.map((a) => JSON.stringify(a)).join(",")})`);
+              const [column, value] = args as [string, unknown];
+              if (method === "select" && /organizations[^,(]*!inner\(/.test(String(column))) embedsOrganizationInner = true;
+              if (method === "limit") limit = column as unknown as number;
+              if (method === "in") filters.push((l) => !(column in l) || (value as unknown[]).includes(l[column]));
+              if (method === "eq" && column === "organizations.status") {
+                if (embedsOrganizationInner) filters.push((l) => (l.organizations as { status?: string }).status === value);
+              } else if (method === "eq") {
+                filters.push((l) => !(column in l) || l[column] === value);
               }
-              return encadeia;
+              return chains;
             };
           },
         },
       );
-      return encadeia;
+      return chains;
     },
   } as unknown as SupabaseClient;
-  return { admin, chamadas };
+  return { admin, chamadas: calls };
 }
 
-const enrollment = (id: string, org: string, orgStatus: string): Linha => ({
+const enrollment = (id: string, org: string, orgStatus: string): Row => ({
   id,
   organization_id: org,
   contact_id: `contato-${id}`,
@@ -54,21 +54,20 @@ const enrollment = (id: string, org: string, orgStatus: string): Linha => ({
   organizations: { status: orgStatus },
 });
 
-describe("relógio — respostas que chegaram", () => {
-  it("a org parada fica fora da varredura de waiting_reply, sem lista de ids na URL", async () => {
-    const { admin, chamadas } = bancoEmMemoria([enrollment("e-parada", "org-parada", "suspended")]);
+describe("Clock — received replies", () => {
+  it("Inactive organizations are excluded from waiting_reply scans without URL ID lists", async () => {
+    const { admin, chamadas: callsLocal } = databaseInMemory([enrollment("e-parada", "org-parada", "suspended")]);
     await aplicarRespostasQueChegaram(admin, {} as TickDeps);
-    expect(chamadas.some((c) => c.startsWith("organizations."))).toBe(false);
-    expect(chamadas.some((c) => c.includes(".not("))).toBe(false);
-    expect(chamadas.some((c) => c.startsWith("messages."))).toBe(false);
+    expect(callsLocal.some((c) => c.startsWith("organizations."))).toBe(false);
+    expect(callsLocal.some((c) => c.includes(".not("))).toBe(false);
+    expect(callsLocal.some((c) => c.startsWith("messages."))).toBe(false);
   });
 
-  it("⭐ 40 enrollments de org parada à frente não tiram a vez da org operante (o corte é ANTES do limit)", async () => {
-    const paradas = Array.from({ length: 40 }, (_, i) => enrollment(`e-parada-${i}`, "org-parada", "suspended"));
-    const { admin, chamadas } = bancoEmMemoria([...paradas, enrollment("e-ativa", "org-operante", "active")]);
+  it("⭐ 40 inactive-organization enrollments do not block operational organizations; filtering precedes limit", async () => {
+    const inactiveItems = Array.from({ length: 40 }, (_, i) => enrollment(`e-parada-${i}`, "org-parada", "suspended"));
+    const { admin, chamadas: callsLocal2 } = databaseInMemory([...inactiveItems, enrollment("e-ativa", "org-operante", "active")]);
     await aplicarRespostasQueChegaram(admin, {} as TickDeps);
-    // A operante chegou à leitura da resposta; a parada, nunca.
-    expect(chamadas).toContain(`messages.eq("organization_id","org-operante")`);
-    expect(chamadas).not.toContain(`messages.eq("organization_id","org-parada")`);
+    expect(callsLocal2).toContain(`messages.eq("organization_id","org-operante")`);
+    expect(callsLocal2).not.toContain(`messages.eq("organization_id","org-parada")`);
   });
 });

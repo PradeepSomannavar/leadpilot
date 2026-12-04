@@ -10,7 +10,7 @@ export const secaoSchema = z.object({
   conditional: z.boolean(),
 });
 
-/** Formato gravado em `proposal_templates.sections` (o que `resolverModelo` lê). */
+
 export function secoesParaGravar(sections: Array<{ id: string; title: string; body: string; required: boolean; conditional: boolean }>) {
   return sections.map((s) => ({
     id: s.id,

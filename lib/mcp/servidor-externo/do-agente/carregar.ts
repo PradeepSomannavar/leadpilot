@@ -29,7 +29,7 @@ import {
   type ServidorDoAgenteComSegredo,
 } from "./registro";
 
-/** O que o montador recebe de um servidor PRONTO (ferramentas anunciadas). */
+
 export interface ServidorDoAgenteProntoNoTurno {
   estado: "pronto";
   servidor: ServidorDoAgente;
@@ -47,11 +47,8 @@ export interface ServidorDoAgenteProntoNoTurno {
    */
   renovarAcesso?: () => Promise<string | null>;
   /** Gera o link de step-up (oauth) — mesmo da ferramenta sintética. */
-  pedirAcesso?: (escopos?: readonly string[]) => Promise<{ link: string; expiraEm: Date } | null>;
-  /**
-   * As ferramentas de ESCRITA liberadas para ESTA conexão (#4445), resolvidas
-   * de `organizations.settings.mcp_externo_escrita` pelo id do servidor. …
-   */
+  pedirAcesso?: (scopes?: readonly string[]) => Promise<{ link: string; expiraEm: Date } | null>;
+
   escritasLiberadas?: readonly string[];
 }
 
@@ -60,7 +57,7 @@ export interface ServidorDoAgenteSemAutorizacao {
   estado: "sem_autorizacao";
   servidor: ServidorDoAgente;
   contato: string;
-  pedirAcesso: (escopos?: readonly string[]) => Promise<{ link: string; expiraEm: Date } | null>;
+  pedirAcesso: (scopes?: readonly string[]) => Promise<{ link: string; expiraEm: Date } | null>;
 }
 
 export type ServidorDoAgenteNoTurno = ServidorDoAgenteProntoNoTurno | ServidorDoAgenteSemAutorizacao;
@@ -68,212 +65,209 @@ export type ServidorDoAgenteNoTurno = ServidorDoAgenteProntoNoTurno | ServidorDo
 export interface OpcoesDaCargaDoAgente {
   contatoDoTurno?: string;
   conversaDoTurno?: string;
-  /** `ai_agents.config.mcp_externo_no_atendimento` — vale para `nenhuma`/`chave_estatica`. */
+
   noAtendimento?: boolean;
   /** JUNTA DE TESTE: substitui o guard anti-SSRF em toda saída. */
   fetch?: FetchLike;
 }
 
-function ehRecusaDeAutenticacao(err: unknown): boolean {
-  const codigo = (err as { code?: unknown } | null)?.code;
-  return codigo === 401 || (err instanceof Error && /\b401\b/.test(err.message));
+function isRefusalOfAuthentication(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  return code === 401 || (err instanceof Error && /\b401\b/.test(err.message));
 }
 
 /**
  * Guarda o que um turno com token viu o servidor anunciar — só nome, descrição
  * e `readOnlyHint` — para o editor do agente oferecer a escolha. Fire-and-forget.
  */
-function lembrarFerramentasVistas(
+function rememberToolsSeen(
   supabase: SupabaseClient,
-  servidor: ServidorDoAgenteComSegredo,
-  ferramentas: readonly FerramentaRemota[],
+  server: ServidorDoAgenteComSegredo,
+  tools: readonly FerramentaRemota[],
 ): void {
-  if (!servidor.oauth) return;
-  const vistas = ferramentas.slice(0, 200).map((f) => ({
+  if (!server.oauth) return;
+  const seen = tools.slice(0, 200).map((f) => ({
     name: f.name,
     ...(f.description ? { description: f.description.slice(0, 500) } : {}),
     ...(f.somenteLeitura ? { somenteLeitura: true } : {}),
   }));
-  const antes = JSON.stringify(servidor.oauth.ferramentas_vistas ?? []);
-  if (antes === JSON.stringify(vistas)) return;
+  const before = JSON.stringify(server.oauth.ferramentas_vistas ?? []);
+  if (before === JSON.stringify(seen)) return;
   void supabase
     .from("ai_agent_mcp_servers")
-    .update({ oauth_metadados: { ...servidor.oauth, ferramentas_vistas: vistas } })
-    .eq("organization_id", servidor.organizationId)
-    .eq("id", servidor.id)
+    .update({ oauth_metadados: { ...server.oauth, ferramentas_vistas: seen } })
+    .eq("organization_id", server.organizationId)
+    .eq("id", server.id)
     .then(({ error }) => {
       if (error) logger.warn("nao foi possivel guardar as ferramentas vistas do servidor MCP", { error: error.message });
     });
 }
 
-async function carregarOauth(
+async function loadOauth(
   supabase: SupabaseClient,
-  servidor: ServidorDoAgenteComSegredo,
-  contato: string,
-  opcoes: OpcoesDaCargaDoAgente,
-  escritasLiberadas: readonly string[],
+  server: ServidorDoAgenteComSegredo,
+  contact: string,
+  options: OpcoesDaCargaDoAgente,
+  writesReleased: readonly string[],
 ): Promise<ServidorDoAgenteNoTurno | null> {
-  const fetch = opcoes.fetch ?? fetchDeSaida(hostsDoServidor(servidor.endpoint, servidor.oauth));
-  const rede = opcoes.fetch ? { fetch: opcoes.fetch } : {};
-  const pedirAcesso = (escopos?: readonly string[]) =>
+  const fetch = options.fetch ?? fetchDeSaida(hostsDoServidor(server.endpoint, server.oauth));
+  const network = options.fetch ? { fetch: options.fetch } : {};
+  const requestAccess = (scopes?: readonly string[]) =>
     criarPedidoDeAutorizacao(supabase, {
-      servidor,
-      contactId: contato,
-      ...(opcoes.conversaDoTurno ? { conversationId: opcoes.conversaDoTurno } : {}),
-      ...(escopos ? { escopos } : {}),
+      servidor: server,
+      contactId: contact,
+      ...(options.conversaDoTurno ? { conversationId: options.conversaDoTurno } : {}),
+      ...(scopes ? { escopos: scopes } : {}),
     });
-  const semAutorizacao: ServidorDoAgenteSemAutorizacao = {
+  const withoutAuthorization: ServidorDoAgenteSemAutorizacao = {
     estado: "sem_autorizacao",
-    servidor: semSegredo(servidor),
-    contato,
-    pedirAcesso,
+    servidor: semSegredo(server),
+    contato: contact,
+    pedirAcesso: requestAccess,
   };
-  if (!servidor.oauth || !servidor.oauthClientId) return null;
+  if (!server.oauth || !server.oauthClientId) return null;
 
-  let credencial: CredencialDoContato | null = await credencialProntaParaOTurno(supabase, servidor, contato, rede);
-  if (!credencial) return semAutorizacao;
+  let credential: CredencialDoContato | null = await credencialProntaParaOTurno(supabase, server, contact, network);
+  if (!credential) return withoutAuthorization;
 
-  const listar = (token: string) =>
+  const list = (token: string) =>
     listarFerramentasDoServidor(
-      { endpoint: servidor.endpoint, chave: token },
+      { endpoint: server.endpoint, chave: token },
       { fetch, timeoutMs: TIMEOUT_DA_DESCOBERTA_NO_TURNO_MS },
     );
 
-  let ferramentas: FerramentaRemota[];
+  let tools: FerramentaRemota[];
   try {
-    ferramentas = await listar(credencial.accessToken);
+    tools = await list(credential.accessToken);
   } catch (err) {
-    if (!ehRecusaDeAutenticacao(err)) {
+    if (!isRefusalOfAuthentication(err)) {
       logger.warn("servidor MCP do agente nao respondeu — turno segue sem ele", {
-        organization_id: servidor.organizationId,
-        servidor_id: servidor.id,
-        endpoint: hostDoEndpoint(servidor.endpoint),
+        organization_id: server.organizationId,
+        servidor_id: server.id,
+        endpoint: hostDoEndpoint(server.endpoint),
         error: err instanceof Error ? err.message : String(err),
       });
       return null;
     }
     // 401 com token: renova uma vez e repete; falhou de novo = sem token.
-    credencial = await renovarCredencial(supabase, servidor, contato, credencial, rede);
-    if (!credencial) return semAutorizacao;
+    credential = await renovarCredencial(supabase, server, contact, credential, network);
+    if (!credential) return withoutAuthorization;
     try {
-      ferramentas = await listar(credencial.accessToken);
+      tools = await list(credential.accessToken);
     } catch {
-      return semAutorizacao;
+      return withoutAuthorization;
     }
   }
 
-  void marcarUso(supabase, servidor.organizationId, credencial.id);
-  lembrarFerramentasVistas(supabase, servidor, ferramentas);
+  void marcarUso(supabase, server.organizationId, credential.id);
+  rememberToolsSeen(supabase, server, tools);
 
-  let atual = credencial;
-  const pronto: ServidorDoAgenteProntoNoTurno = {
+  let current = credential;
+  const ready: ServidorDoAgenteProntoNoTurno = {
     estado: "pronto",
-    servidor: semSegredo(servidor),
-    ferramentas,
-    chamavel: { endpoint: servidor.endpoint, chave: atual.accessToken },
-    contato,
+    servidor: semSegredo(server),
+    ferramentas: tools,
+    chamavel: { endpoint: server.endpoint, chave: current.accessToken },
+    contato: contact,
     fetch,
-    pedirAcesso,
-    escritasLiberadas,
+    pedirAcesso: requestAccess,
+    escritasLiberadas: writesReleased,
     renovarAcesso: async () => {
-      const nova = await renovarCredencial(supabase, servidor, contato, atual, rede);
-      if (!nova) return null;
-      atual = nova;
-      pronto.chamavel = { endpoint: servidor.endpoint, chave: nova.accessToken };
-      return nova.accessToken;
+      const newValue = await renovarCredencial(supabase, server, contact, current, network);
+      if (!newValue) return null;
+      current = newValue;
+      ready.chamavel = { endpoint: server.endpoint, chave: newValue.accessToken };
+      return newValue.accessToken;
     },
   };
-  return pronto;
+  return ready;
 }
 
-async function carregarComChave(
+async function loadWithKey(
   supabase: SupabaseClient,
-  servidor: ServidorDoAgenteComSegredo,
-  opcoes: OpcoesDaCargaDoAgente,
-  escritasLiberadas: readonly string[],
+  server: ServidorDoAgenteComSegredo,
+  options: OpcoesDaCargaDoAgente,
+  writesReleased: readonly string[],
 ): Promise<ServidorDoAgenteNoTurno | null> {
-  if (servidor.modo === "chave_estatica" && !servidor.chave) return null;
-  const contato = opcoes.contatoDoTurno;
-  // A regra do servidor compartilhado: turno com contato só com a opção do
-  // agente, e então com a identidade do contato resolvida no banco.
-  if (contato && opcoes.noAtendimento !== true) return null;
-  const cabecalhos = contato
-    ? await cabecalhosDoContato(supabase, servidor.organizationId, contato, opcoes.conversaDoTurno)
+  if (server.modo === "chave_estatica" && !server.chave) return null;
+  const contact = options.contatoDoTurno;
+
+
+  if (contact && options.noAtendimento !== true) return null;
+  const headers = contact
+    ? await cabecalhosDoContato(supabase, server.organizationId, contact, options.conversaDoTurno)
     : undefined;
-  if (cabecalhos === null) return null;
-  const fetch = opcoes.fetch ?? fetchDeSaida(servidor.endpoint);
-  const chave = servidor.modo === "chave_estatica" ? servidor.chave : null;
+  if (headers === null) return null;
+  const fetch = options.fetch ?? fetchDeSaida(server.endpoint);
+  const key = server.modo === "chave_estatica" ? server.chave : null;
   try {
-    const ferramentas = await listarFerramentasDoServidor(
-      { endpoint: servidor.endpoint, chave },
-      { fetch, timeoutMs: TIMEOUT_DA_DESCOBERTA_NO_TURNO_MS, ...(cabecalhos ? { cabecalhos } : {}) },
+    const tools = await listarFerramentasDoServidor(
+      { endpoint: server.endpoint, chave: key },
+      { fetch, timeoutMs: TIMEOUT_DA_DESCOBERTA_NO_TURNO_MS, ...(headers ? { cabecalhos: headers } : {}) },
     );
-    if (ferramentas.length === 0) return null;
+    if (tools.length === 0) return null;
     return {
       estado: "pronto",
-      servidor: semSegredo(servidor),
-      ferramentas,
-      chamavel: { endpoint: servidor.endpoint, chave },
+      servidor: semSegredo(server),
+      ferramentas: tools,
+      chamavel: { endpoint: server.endpoint, chave: key },
       fetch,
-      escritasLiberadas,
-      ...(contato && cabecalhos ? { contato, cabecalhos } : {}),
+      escritasLiberadas: writesReleased,
+      ...(contact && headers ? { contato: contact, cabecalhos: headers } : {}),
     };
   } catch (err) {
     logger.warn("servidor MCP do agente nao respondeu — turno segue sem ele", {
-      organization_id: servidor.organizationId,
-      servidor_id: servidor.id,
-      endpoint: hostDoEndpoint(servidor.endpoint),
+      organization_id: server.organizationId,
+      servidor_id: server.id,
+      endpoint: hostDoEndpoint(server.endpoint),
       error: err instanceof Error ? err.message : String(err),
     });
     return null;
   }
 }
 
-/**
- * Os servidores do agente para ESTE turno. `[]` sem rede quando o agente não
- * escolheu ferramenta de nenhum servidor dele, e `[]` quando o módulo opcional …
- */
+
 export async function carregarServidoresDoAgenteNoTurno(
   supabase: SupabaseClient,
   organizationId: string,
   agentId: string,
   toolIds: readonly string[],
-  opcoes: OpcoesDaCargaDoAgente = {},
+  options: OpcoesDaCargaDoAgente = {},
 ): Promise<ServidorDoAgenteNoTurno[]> {
-  const escolhidos = servidoresEscolhidos(toolIds);
-  if (escolhidos.size === 0) return [];
+  const chosen = servidoresEscolhidos(toolIds);
+  if (chosen.size === 0) return [];
   if (!(await moduloLigado(supabase, "mcp_por_agente"))) return [];
-  const servidores = (await lerServidoresDoAgente(supabase, organizationId, agentId, { somenteAtivos: true })).filter(
-    (s) => escolhidos.has(s.id),
+  const servers = (await lerServidoresDoAgente(supabase, organizationId, agentId, { somenteAtivos: true })).filter(
+    (s) => chosen.has(s.id),
   );
-  // A liberação de ESCRITA (#4445) é por CONEXÃO: uma leitura do jsonb por
-  // turno, e o recorte de cada servidor pelo id dele.
-  const { data: organizacao } = await supabase
+
+
+  const { data: organization } = await supabase
     .from("organizations")
     .select("settings")
     .eq("id", organizationId)
     .maybeSingle();
-  const liberacao = lerEscritaLiberada((organizacao as { settings?: unknown } | null)?.settings);
-  const cargas = await Promise.all(
-    servidores.map(async (servidor) => {
+  const release = lerEscritaLiberada((organization as { settings?: unknown } | null)?.settings);
+  const payloads = await Promise.all(
+    servers.map(async (server) => {
       try {
-        const liberadas = escritasLiberadasDaConexao(liberacao, servidor.id);
-        if (servidor.modo === "oauth_por_contato") {
-          // Turno sem contato (operador, automação): não há de QUEM ser o acesso.
-          return opcoes.contatoDoTurno
-            ? await carregarOauth(supabase, servidor, opcoes.contatoDoTurno, opcoes, liberadas)
+        const released = escritasLiberadasDaConexao(release, server.id);
+        if (server.modo === "oauth_por_contato") {
+
+          return options.contatoDoTurno
+            ? await loadOauth(supabase, server, options.contatoDoTurno, options, released)
             : null;
         }
-        return await carregarComChave(supabase, servidor, opcoes, liberadas);
+        return await loadWithKey(supabase, server, options, released);
       } catch (err) {
         logger.warn("carga do servidor MCP do agente falhou — turno segue sem ele", {
           organization_id: organizationId,
-          servidor_id: servidor.id,
+          servidor_id: server.id,
           error: err instanceof Error ? err.message : String(err),
         });
         return null;
       }
     }),
   );
-  return cargas.filter((c): c is ServidorDoAgenteNoTurno => c !== null);
+  return payloads.filter((c): c is ServidorDoAgenteNoTurno => c !== null);
 }

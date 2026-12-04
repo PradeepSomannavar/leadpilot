@@ -10,21 +10,21 @@ import {
   validacaoDoCssDaInstalacao,
 } from "./css-personalizado";
 
-type EstadoMemo = typeof globalThis & {
+type MemoState = typeof globalThis & {
   __cssPersonalizadoDaInstalacao?: unknown;
   __geracaoCssPersonalizadoDaInstalacao?: number;
 };
 
-const estado = globalThis as EstadoMemo;
+const state = globalThis as MemoState;
 
-describe("leitura do CSS personalizado da instalação", () => {
+describe("reading installation custom CSS", () => {
   beforeEach(() => {
-    delete estado.__cssPersonalizadoDaInstalacao;
-    estado.__geracaoCssPersonalizadoDaInstalacao = 0;
+    delete state.__cssPersonalizadoDaInstalacao;
+    state.__geracaoCssPersonalizadoDaInstalacao = 0;
     mocks.valorDaInstalacao.mockReset();
   });
 
-  it("usa a chave de configuração e mantém memo até a invalidação da escrita", async () => {
+  it("uses the configuration key and keeps memo until write invalidation", async () => {
     mocks.valorDaInstalacao
       .mockResolvedValueOnce({ valor: ".login { color: #123456; }", fonte: "banco" })
       .mockResolvedValueOnce({ valor: ".login { color: #654321; }", fonte: "banco" });
@@ -39,16 +39,16 @@ describe("leitura do CSS personalizado da instalação", () => {
     expect(mocks.valorDaInstalacao).toHaveBeenCalledTimes(2);
   });
 
-  it("memoiza o resultado VALIDADO, não só o texto: o parse roda uma vez por leitura", async () => {
+  it("memoizes VALIDATED results, not just text: parses once per read", async () => {
     mocks.valorDaInstalacao.mockResolvedValue({ valor: ".a { color: #123; }", fonte: "banco" });
 
-    const primeira = await validacaoDoCssDaInstalacao();
-    expect(primeira.css).toBe(":root:root .a { color: #123; }");
-    expect(await validacaoDoCssDaInstalacao()).toBe(primeira);
+    const first = await validacaoDoCssDaInstalacao();
+    expect(first.css).toBe(":root:root .a { color: #123; }");
+    expect(await validacaoDoCssDaInstalacao()).toBe(first);
     expect(mocks.valorDaInstalacao).toHaveBeenCalledTimes(1);
   });
 
-  it("devolve texto vazio se a configuração não tem folha", async () => {
+  it("returns empty text when configuration has no stylesheet", async () => {
     mocks.valorDaInstalacao.mockResolvedValue({ valor: null, fonte: "ausente" });
 
     expect(await cssPersonalizadoDaInstalacao()).toBe("");

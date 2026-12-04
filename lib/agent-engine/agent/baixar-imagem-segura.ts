@@ -41,13 +41,13 @@ export interface DepsDeDownload {
 }
 
 /** Resolver real: `lookup` do DNS com todos os endereços. */
-async function resolverDeVerdade(host: string): Promise<Array<{ address: string; family: number }>> {
-  const enderecos = await dnsLookup(host, { all: true });
-  return enderecos.map((e) => ({ address: e.address, family: e.family }));
+async function resolveOfReal(host: string): Promise<Array<{ address: string; family: number }>> {
+  const addresses = await dnsLookup(host, { all: true });
+  return addresses.map((e) => ({ address: e.address, family: e.family }));
 }
 
 /** Requisição real. Conecta ao `ip` já validado através da opção `lookup`: */
-function requisitarDeVerdade(args: {
+function requestOfReal(args: {
   url: URL;
   ip: string;
   family: number;
@@ -63,12 +63,12 @@ function requisitarDeVerdade(args: {
         agent: false,
         lookup: (
           _host: string,
-          opcoes: unknown,
-          cb: (erro: Error | null, endereco: string | Array<{ address: string; family: number }>, familia?: number) => void,
+          options: unknown,
+          cb: (errorLocal: Error | null, addressLocal: string | Array<{ address: string; family: number }>, familyLocal?: number) => void,
         ) => {
-          const todas =
-            typeof opcoes === 'object' && opcoes !== null && (opcoes as { all?: boolean }).all === true;
-          if (todas) cb(null, [{ address: args.ip, family: args.family }]);
+          const allLocal =
+            typeof options === 'object' && options !== null && (options as { all?: boolean }).all === true;
+          if (allLocal) cb(null, [{ address: args.ip, family: args.family }]);
           else cb(null, args.ip, args.family);
         },
       },
@@ -83,20 +83,20 @@ function requisitarDeVerdade(args: {
           },
         });
         res.on('close', () => {
-          clearTimeout(prazo);
+          clearTimeout(deadline);
         });
       },
     );
-    const prazo = setTimeout(() => req.destroy(new Error('timeout_do_download')), args.timeoutMs);
-    req.on('error', (erro) => {
-      clearTimeout(prazo);
-      reject(erro);
+    const deadline = setTimeout(() => req.destroy(new Error('timeout_do_download')), args.timeoutMs);
+    req.on('error', (errorLocal2) => {
+      clearTimeout(deadline);
+      reject(errorLocal2);
     });
     req.end();
   });
 }
 
-const DEPS_REAIS: DepsDeDownload = { resolver: resolverDeVerdade, requisitar: requisitarDeVerdade };
+const DEPS_REAL: DepsDeDownload = { resolver: resolveOfReal, requisitar: requestOfReal };
 
 /**
  * Escolhe o IP de conexão. Literal de IPv4 é julgado direto; nome é resolvido UMA
@@ -104,23 +104,23 @@ const DEPS_REAIS: DepsDeDownload = { resolver: resolverDeVerdade, requisitar: re
  */
 export async function escolherIpSeguro(
   host: string,
-  resolver: DepsDeDownload['resolver'],
+  resolveLocal: DepsDeDownload['resolver'],
 ): Promise<{ ok: true; ip: string; family: number } | { ok: false; motivo: string }> {
   if (isIPv4(host)) {
     if (ipEhEspecial(host)) return { ok: false, motivo: 'destino_interno' };
     return { ok: true, ip: host, family: 4 };
   }
   if (isIPv6(host)) return { ok: false, motivo: 'destino_interno' };
-  let enderecos: Array<{ address: string; family: number }>;
+  let addressesLocal: Array<{ address: string; family: number }>;
   try {
-    enderecos = await resolver(host);
+    addressesLocal = await resolveLocal(host);
   } catch {
     return { ok: false, motivo: 'dns_falhou' };
   }
-  if (enderecos.length === 0) return { ok: false, motivo: 'dns_falhou' };
-  if (enderecos.some((e) => ipEhEspecial(e.address))) return { ok: false, motivo: 'destino_interno' };
-  const escolhido = enderecos[0]!;
-  return { ok: true, ip: escolhido.address, family: escolhido.family };
+  if (addressesLocal.length === 0) return { ok: false, motivo: 'dns_falhou' };
+  if (addressesLocal.some((e) => ipEhEspecial(e.address))) return { ok: false, motivo: 'destino_interno' };
+  const selected = addressesLocal[0]!;
+  return { ok: true, ip: selected.address, family: selected.family };
 }
 
 /**
@@ -128,21 +128,21 @@ export async function escolherIpSeguro(
  * que não foi lido não é lido.
  */
 export async function lerComTeto(
-  corpo: AsyncIterable<Buffer>,
-  teto: number,
-  descartar: () => void,
+  body: AsyncIterable<Buffer>,
+  cap: number,
+  discard: () => void,
 ): Promise<{ ok: true; bytes: Buffer } | { ok: false; motivo: string }> {
-  const pedacos: Buffer[] = [];
+  const chunks: Buffer[] = [];
   let total = 0;
-  for await (const pedaco of corpo) {
-    total += pedaco.length;
-    if (total > teto) {
-      descartar();
+  for await (const chunk of body) {
+    total += chunk.length;
+    if (total > cap) {
+      discard();
       return { ok: false, motivo: 'imagem_grande_demais' };
     }
-    pedacos.push(pedaco);
+    chunks.push(chunk);
   }
-  return { ok: true, bytes: Buffer.concat(pedacos) };
+  return { ok: true, bytes: Buffer.concat(chunks) };
 }
 
 /** Bytes mágicos: o conteúdo precisa ser do MIME declarado pela extensão. */
@@ -164,64 +164,64 @@ export function bateComOTipo(bytes: Buffer, mime: MimeDeImagem): boolean {
 }
 
 export async function baixarImagemSegura(
-  bruta: string,
-  deps: DepsDeDownload = DEPS_REAIS,
+  raw: string,
+  deps: DepsDeDownload = DEPS_REAL,
 ): Promise<ResultadoDownload> {
-  const forma = formatoDeImagemPorUrl(bruta);
-  if (!forma.ok) return { ok: false, motivo: forma.motivo };
+  const form = formatoDeImagemPorUrl(raw);
+  if (!form.ok) return { ok: false, motivo: form.motivo };
 
   let url: URL;
   try {
-    assertSafeOutboundUrl(bruta);
-    url = new URL(bruta);
-  } catch (erro) {
-    return { ok: false, motivo: erro instanceof Error ? erro.message : 'unsafe_url' };
+    assertSafeOutboundUrl(raw);
+    url = new URL(raw);
+  } catch (errorLocal3) {
+    return { ok: false, motivo: errorLocal3 instanceof Error ? errorLocal3.message : 'unsafe_url' };
   }
 
-  const destino = await escolherIpSeguro(url.hostname, deps.resolver);
-  if (!destino.ok) return destino;
+  const destination = await escolherIpSeguro(url.hostname, deps.resolver);
+  if (!destination.ok) return destination;
 
-  let resposta: RespostaDeRede;
+  let reply: RespostaDeRede;
   try {
-    resposta = await deps.requisitar({
+    reply = await deps.requisitar({
       url,
-      ip: destino.ip,
-      family: destino.family,
+      ip: destination.ip,
+      family: destination.family,
       timeoutMs: TIMEOUT_DO_DOWNLOAD_MS,
     });
   } catch {
     return { ok: false, motivo: 'download_falhou' };
   }
 
-  if (resposta.status >= 300 && resposta.status < 400) {
-    resposta.descartar();
+  if (reply.status >= 300 && reply.status < 400) {
+    reply.descartar();
     return { ok: false, motivo: 'redirect_recusado' };
   }
-  if (resposta.status !== 200) {
-    resposta.descartar();
+  if (reply.status !== 200) {
+    reply.descartar();
     return { ok: false, motivo: 'status_nao_200' };
   }
 
   // O tipo declarado (sem parâmetros) tem de ser o da extensão: jpg→jpeg, png, webp.
-  const tipo = (resposta.contentType ?? '').split(';')[0]!.trim().toLowerCase();
-  if (tipo !== forma.mime) {
-    resposta.descartar();
+  const type = (reply.contentType ?? '').split(';')[0]!.trim().toLowerCase();
+  if (type !== form.mime) {
+    reply.descartar();
     return { ok: false, motivo: 'conteudo_nao_e_imagem' };
   }
 
-  let lido: Awaited<ReturnType<typeof lerComTeto>>;
+  let read: Awaited<ReturnType<typeof lerComTeto>>;
   try {
-    lido = await lerComTeto(resposta.corpo, TETO_DE_BYTES_DA_IMAGEM, resposta.descartar);
+    read = await lerComTeto(reply.corpo, TETO_DE_BYTES_DA_IMAGEM, reply.descartar);
   } catch {
-    resposta.descartar();
+    reply.descartar();
     return { ok: false, motivo: 'download_falhou' };
   }
-  if (!lido.ok) return lido;
+  if (!read.ok) return read;
 
-  if (!bateComOTipo(lido.bytes, forma.mime as MimeDeImagem)) {
+  if (!bateComOTipo(read.bytes, form.mime as MimeDeImagem)) {
     return { ok: false, motivo: 'conteudo_nao_e_imagem' };
   }
-  return { ok: true, bytes: lido.bytes, mime: forma.mime as MimeDeImagem };
+  return { ok: true, bytes: read.bytes, mime: form.mime as MimeDeImagem };
 }
 
 /** O que `guardarImagemNaConversa` precisa do Storage: só o upload do bucket da conversa. */
@@ -230,15 +230,15 @@ export interface StorageDaConversa {
     from(bucket: string): {
       upload(
         path: string,
-        corpo: Buffer,
-        opcoes: { contentType: string; upsert: boolean },
+        bodyLocal: Buffer,
+        optionsLocal: { contentType: string; upsert: boolean },
       ): Promise<{ error: { message: string; statusCode?: string } | null }>;
     };
   };
 }
 
-const BUCKET_DA_CONVERSA = 'whatsapp-media';
-const EXTENSAO_DO_MIME: Record<MimeDeImagem, string> = {
+const BUCKET_FROM_CONVERSATION = 'whatsapp-media';
+const EXTENSION_OF_MIME: Record<MimeDeImagem, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
@@ -250,24 +250,24 @@ const EXTENSAO_DO_MIME: Record<MimeDeImagem, string> = {
  */
 export async function guardarImagemNaConversa(
   admin: StorageDaConversa,
-  entrada: { tenantId: string; conversationId: string; bytes: Buffer; mime: MimeDeImagem },
+  input: { tenantId: string; conversationId: string; bytes: Buffer; mime: MimeDeImagem },
 ): Promise<{ ok: true; storagePath: string; mime: MimeDeImagem } | { ok: false; motivo: string }> {
   // Os dois ids vêm do turno, mas o caminho é montado por texto: um id com barra ou `..`
   // faria o arquivo cair em outra pasta, e a posse abaixo só confere o que vem DEPOIS do prefixo.
-  const segmentoSimples = (s: string) => s !== '' && s !== '.' && s !== '..' && !/[\\/]/.test(s);
-  if (!segmentoSimples(entrada.tenantId) || !segmentoSimples(entrada.conversationId)) {
+  const segmentSimple = (s: string) => s !== '' && s !== '.' && s !== '..' && !/[\\/]/.test(s);
+  if (!segmentSimple(input.tenantId) || !segmentSimple(input.conversationId)) {
     return { ok: false, motivo: 'caminho_invalido' };
   }
-  const hash = createHash('sha256').update(entrada.bytes).digest('hex').slice(0, 16);
-  const storagePath = `${entrada.tenantId}/${entrada.conversationId}/externa-${hash}.${EXTENSAO_DO_MIME[entrada.mime]}`;
-  if (!isMediaPathOwnedBy(storagePath, entrada.tenantId, entrada.conversationId)) {
+  const hash = createHash('sha256').update(input.bytes).digest('hex').slice(0, 16);
+  const storagePath = `${input.tenantId}/${input.conversationId}/externa-${hash}.${EXTENSION_OF_MIME[input.mime]}`;
+  if (!isMediaPathOwnedBy(storagePath, input.tenantId, input.conversationId)) {
     return { ok: false, motivo: 'caminho_invalido' };
   }
   const { error } = await admin.storage
-    .from(BUCKET_DA_CONVERSA)
-    .upload(storagePath, entrada.bytes, { contentType: entrada.mime, upsert: false });
+    .from(BUCKET_FROM_CONVERSATION)
+    .upload(storagePath, input.bytes, { contentType: input.mime, upsert: false });
   if (error && !/already exists/i.test(error.message) && error.statusCode !== '409') {
     return { ok: false, motivo: 'storage_falhou' };
   }
-  return { ok: true, storagePath, mime: entrada.mime };
+  return { ok: true, storagePath, mime: input.mime };
 }

@@ -20,28 +20,28 @@ function sql(query: string): string {
   ).trim();
 }
 
-const TIPOS = join(process.cwd(), "lib", "agenda", "tipos.ts");
-const FONTE = readFileSync(TIPOS, "utf8");
+const TYPES = join(process.cwd(), "lib", "agenda", "tipos.ts");
+const SOURCE = readFileSync(TYPES, "utf8");
 
-function valoresDoTypeScript(simbolo: string): string[] {
-  const m = new RegExp(`export const ${simbolo}\\s*=\\s*\\[([^\\]]*)\\]\\s*as const`, "m").exec(FONTE);
+function valuesOfTypeScript(symbol: string): string[] {
+  const m = new RegExp(`export const ${symbol}\\s*=\\s*\\[([^\\]]*)\\]\\s*as const`, "m").exec(SOURCE);
   if (!m || m[1] === undefined) {
     throw new Error(
-      `INSTRUMENTO: não achei 'export const ${simbolo} = [...] as const' em lib/agenda/tipos.ts. ` +
+      `INSTRUMENTO: não achei 'export const ${symbol} = [...] as const' em lib/agenda/tipos.ts. ` +
         `Se a constante mudou de forma, conserte o extrator — não troque a constante por uma forma pior.`,
     );
   }
   return [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1] as string);
 }
 
-function valoresDoBanco(tabela: string, coluna: string): string[] {
+function valuesOfDatabase(table: string, column: string): string[] {
   const def = sql(`
     select pg_get_constraintdef(c.oid)
       from pg_constraint c
       join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
-     where c.conrelid = 'public.${tabela}'::regclass
+     where c.conrelid = 'public.${table}'::regclass
        and c.contype = 'c'
-       and a.attname = '${coluna}'
+       and a.attname = '${column}'
        and (pg_get_constraintdef(c.oid) like '%= ANY (ARRAY[%'
             or pg_get_constraintdef(c.oid) like '%= ''%''::text%')
        -- E NAO e uma constraint de REGRA DE NEGOCIO. A distincao nao e
@@ -60,21 +60,21 @@ function valoresDoBanco(tabela: string, coluna: string): string[] {
        and pg_get_constraintdef(c.oid) not like '% OR %'
      order by c.conname;
   `);
-  const linhas = def.split("\n").filter((l) => l.trim() !== "");
-  if (linhas.length === 0) {
-    throw new Error(`INSTRUMENTO: ${tabela}.${coluna} não tem CHECK de conjunto no banco.`);
+  const rows = def.split("\n").filter((l) => l.trim() !== "");
+  if (rows.length === 0) {
+    throw new Error(`INSTRUMENTO: ${table}.${column} não tem CHECK de conjunto no banco.`);
   }
-  if (linhas.length > 1) {
+  if (rows.length > 1) {
     throw new Error(
-      `INSTRUMENTO: ${tabela}.${coluna} tem ${linhas.length} CHECKs de conjunto. ` +
+      `INSTRUMENTO: ${table}.${column} tem ${rows.length} CHECKs de conjunto. ` +
         `Deixe UM só de vocabulário e ponha a regra de negócio numa constraint separada.`,
     );
   }
-  return [...(linhas[0] as string).matchAll(/'([^']+)'::text/g)].map((x) => x[1] as string);
+  return [...(rows[0] as string).matchAll(/'([^']+)'::text/g)].map((x) => x[1] as string);
 }
 
-/** Os pares. É esta lista que migra para o invariante canônico quando autorizado. */
-const PARES = [
+
+const PAIRS = [
   { tabela: "calendar_event_types", coluna: "category", simbolo: "CATEGORIAS_DE_AGENDAMENTO" },
   { tabela: "calendar_event_types", coluna: "location_kind", simbolo: "LOCAIS_DE_AGENDAMENTO" },
   { tabela: "calendar_appointments", coluna: "status", simbolo: "SITUACOES_DO_AGENDAMENTO" },
@@ -87,30 +87,30 @@ const PARES = [
   { tabela: "calendar_external_events", coluna: "transparency", simbolo: "TRANSPARENCIAS_EXTERNAS" },
 ] as const;
 
-describe("agenda — o vocabulário do banco e o do TypeScript são o mesmo", () => {
-  it("a lista de pares não encolheu (guarda de vacuidade)", () => {
-    // Sem este caso, apagar os pares deixa o arquivo verde — e um arquivo verde
-    // sem asserção nenhuma é indistinguível de um que passou.
-    expect(PARES.length).toBeGreaterThanOrEqual(10);
+describe("agenda — the database vocabulary and TypeScript vocabulary are the same", () => {
+  it("the peer list has not shrunk (void guard)", () => {
+
+
+    expect(PAIRS.length).toBeGreaterThanOrEqual(10);
   });
 
-  it.each(PARES)("$tabela / $coluna espelha $simbolo", ({ tabela, coluna, simbolo }) => {
-    const banco = valoresDoBanco(tabela, coluna);
-    const ts = valoresDoTypeScript(simbolo);
+  it.each(PAIRS)("$table / $column mirrors $symbol", ({ tabela: table, coluna: column, simbolo: symbol }) => {
+    const database = valuesOfDatabase(table, column);
+    const ts = valuesOfTypeScript(symbol);
 
-    expect(banco.length, `${tabela}.${coluna}: CHECK vazio no banco`).toBeGreaterThanOrEqual(1);
-    expect(ts.length, `${simbolo}: constante vazia no TypeScript`).toBeGreaterThanOrEqual(1);
+    expect(database.length, `${table}.${column}: CHECK vazio no banco`).toBeGreaterThanOrEqual(1);
+    expect(ts.length, `${symbol}: constante vazia no TypeScript`).toBeGreaterThanOrEqual(1);
 
-    expect([...banco].sort()).toEqual([...ts].sort());
+    expect([...database].sort()).toEqual([...ts].sort());
   });
 });
 
-describe("agenda — a conexão fala a MESMA língua da integração que já existia", () => {
-  it("calendar_connections.status tem exatamente o vocabulário de tenant_integrations.status", () => {
-    const daAgenda = valoresDoBanco("calendar_connections", "status");
-    const daIntegracao = valoresDoBanco("tenant_integrations", "status");
+describe("agenda — connection speaks the SAME language as the integration that already existed", () => {
+  it("calendar_connections.status has exactly the vocabulary of tenant_integrations.status", () => {
+    const ofCalendar = valuesOfDatabase("calendar_connections", "status");
+    const daIntegracao = valuesOfDatabase("tenant_integrations", "status");
 
     expect(daIntegracao.length).toBeGreaterThan(1);
-    expect([...daAgenda].sort()).toEqual([...daIntegracao].sort());
+    expect([...ofCalendar].sort()).toEqual([...daIntegracao].sort());
   });
 });

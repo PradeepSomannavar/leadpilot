@@ -113,11 +113,11 @@ beforeEach(() => {
   } as never);
 });
 
-describe("LeadSubmitted por clique inbound", () => {
-  it("claim recusado por envio legado nao chama transporte nem credencial", async () => {
+describe("LeadSubmitted per inbound click", () => {
+  it("claim refused due to legacy sending does not call for transport or credential", async () => {
     const { rpc } = database([click(1, { status: "legacy_sent" })]);
-    const enviar = vi.fn();
-    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar });
+    const send = vi.fn();
+    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
     expect((await conversaoDeCliqueMetaHandler.handle(event(1))).detail).toBe(
       "lead_submitted_legado_enviado",
     );
@@ -126,42 +126,42 @@ describe("LeadSubmitted por clique inbound", () => {
       p_click: id(1),
     });
     expect(lerCredencial).not.toHaveBeenCalled();
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("tres cliques do mesmo contato geram tres IDs sem exigir lead ou card", async () => {
+  it("three clicks from the same contact generate three IDs without requiring a lead or card", async () => {
     const clicks = [click(1), click(2), click(3)];
     database(clicks);
-    const enviar = vi.fn().mockResolvedValue({ tipo: "ok" });
-    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar });
+    const send = vi.fn().mockResolvedValue({ tipo: "ok" });
+    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
     for (const n of [1, 2, 3])
       expect((await conversaoDeCliqueMetaHandler.handle(event(n))).status).toBe("ok");
-    expect(enviar).toHaveBeenCalledTimes(3);
-    expect(enviar.mock.calls.map((call) => call[1].eventoId)).toEqual(
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(send.mock.calls.map((call) => call[1].eventoId)).toEqual(
       clicks.map((c) => c.event_id),
     );
-    expect(enviar.mock.calls.map((call) => call[1].cliqueDeOrigem)).toEqual([
+    expect(send.mock.calls.map((call) => call[1].cliqueDeOrigem)).toEqual([
       "ctwa-1",
       "ctwa-2",
       "ctwa-3",
     ]);
-    expect(enviar.mock.calls.every((call) => call[1].leadId === null)).toBe(true);
+    expect(send.mock.calls.every((call) => call[1].leadId === null)).toBe(true);
   });
 
-  it("mensagem organica e reentrega do clique nao enviam outra conversao", async () => {
+  it("organic message and click redelivery do not send another conversion", async () => {
     database([click(1)]);
-    const enviar = vi.fn().mockResolvedValue({ tipo: "ok" });
-    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar });
+    const send = vi.fn().mockResolvedValue({ tipo: "ok" });
+    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
     expect((await conversaoDeCliqueMetaHandler.handle(event(1))).status).toBe("ok");
     expect((await conversaoDeCliqueMetaHandler.handle(event(1))).detail).toBe("ja_enviada");
     expect((await conversaoDeCliqueMetaHandler.handle(event(2))).detail).toBe("sem_clique_novo");
-    expect(enviar).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it("evento forjado sem identidade da mensagem ou do clique nao inicia envio", async () => {
+  it("forged event without message or click identity does not start sending", async () => {
     database([click(1)]);
-    const enviar = vi.fn().mockResolvedValue({ tipo: "ok" });
-    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar });
+    const send = vi.fn().mockResolvedValue({ tipo: "ok" });
+    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
     expect(
       (
         await conversaoDeCliqueMetaHandler.handle({
@@ -181,17 +181,17 @@ describe("LeadSubmitted por clique inbound", () => {
         })
       ).detail,
     ).toBe("sem_clique");
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("503 faz retry com o mesmo event_id e conclui em sent", async () => {
+  it("503 retry with the same event_id and conclude in sent", async () => {
     const c = click(1);
     database([c]);
-    const enviar = vi
+    const send = vi
       .fn()
       .mockResolvedValueOnce({ tipo: "transitorio", detalhe: "503 sintético" })
       .mockResolvedValueOnce({ tipo: "ok" });
-    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar });
+    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
     expect((await conversaoDeCliqueMetaHandler.handle(event(1))).status).toBe("retry");
     expect(
       (
@@ -204,34 +204,34 @@ describe("LeadSubmitted por clique inbound", () => {
         })
       ).status,
     ).toBe("ok");
-    expect(enviar.mock.calls.map((call) => call[1].eventoId)).toEqual([c.event_id, c.event_id]);
+    expect(send.mock.calls.map((call) => call[1].eventoId)).toEqual([c.event_id, c.event_id]);
     expect(c.status).toBe("sent");
   });
 
-  it("clique desativado ou de epoch anterior nao gera POST", async () => {
+  it("click disabled or from previous epoch does not generate POST", async () => {
     database(
       [click(1, { activation_at_capture: null }), click(2)],
       [ACTIVATION, "2026-10-16T11:00:00Z"],
     );
-    const enviar = vi.fn().mockResolvedValue({ tipo: "ok" });
-    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar });
+    const send = vi.fn().mockResolvedValue({ tipo: "ok" });
+    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
     expect((await conversaoDeCliqueMetaHandler.handle(event(1))).detail).toBe(
       "lead_submitted_desativado_no_clique",
     );
     expect((await conversaoDeCliqueMetaHandler.handle(event(2))).detail).toBe(
       "lead_submitted_desativado",
     );
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("desativacao durante processamento bloqueia o POST", async () => {
+  it("deactivation during processing blocks POST", async () => {
     const { rpc } = database([click(1)], [ACTIVATION, null]);
-    const enviar = vi.fn().mockResolvedValue({ tipo: "ok" });
-    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar });
+    const send = vi.fn().mockResolvedValue({ tipo: "ok" });
+    vi.mocked(transporteDe).mockReturnValue({ plataforma: "meta_ads", enviar: send });
     expect((await conversaoDeCliqueMetaHandler.handle(event(1))).detail).toBe(
       "lead_submitted_desativado",
     );
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledWith(
       "fn_settle_meta_ctwa_click",
       expect.objectContaining({ p_status: "skipped" }),

@@ -12,54 +12,48 @@ export class CsvExtractError extends Error {
   }
 }
 
-/**
- * Defensivo: acima disso o material vira milhares de chunks embedados por um
- * envio só.
- */
+
 export const CSV_MAX_LINHAS_DE_DADOS = 2000;
 
-/**
- * Extrai texto buscável de um buffer CSV.
- * Lança `CsvExtractError` com frase de gente em toda falha.
- */
+
 export function extractCsvText(buffer: Buffer): string {
-  const decodificado = decodificarCsv(buffer);
-  if ("erro" in decodificado) {
-    throw new CsvExtractError(decodificado.erro);
+  const decoded = decodificarCsv(buffer);
+  if ("erro" in decoded) {
+    throw new CsvExtractError(decoded.erro);
   }
 
-  const linhas = parseCsv(decodificado.texto);
-  if (linhas.length === 0) {
+  const rows = parseCsv(decoded.texto);
+  if (rows.length === 0) {
     throw new CsvExtractError("the spreadsheet is empty");
   }
 
-  const [cabecalho, ...dados] = linhas as [string[], ...string[][]];
-  if (dados.length === 0) {
+  const [header, ...data] = rows as [string[], ...string[][]];
+  if (data.length === 0) {
     throw new CsvExtractError("the spreadsheet only has a header, with no data rows at all");
   }
-  if (dados.length > CSV_MAX_LINHAS_DE_DADOS) {
+  if (data.length > CSV_MAX_LINHAS_DE_DADOS) {
     throw new CsvExtractError(
-      `the spreadsheet has ${dados.length} rows of data — the limit for knowledge material is ${CSV_MAX_LINHAS_DE_DADOS}. Split it into smaller files or use the product catalog.`,
+      `the spreadsheet has ${data.length} rows of data — the limit for knowledge material is ${CSV_MAX_LINHAS_DE_DADOS}. Split it into smaller files or use the product catalog.`,
     );
   }
 
-  const blocos = dados
-    .map((linha) =>
-      cabecalho
-        .map((coluna, i) => {
-          const nomeColuna = coluna.trim();
-          const valor = (linha[i] ?? "").trim();
-          if (!nomeColuna || !valor) return null;
-          return `${nomeColuna}: ${valor}`;
+  const blocks = data
+    .map((row) =>
+      header
+        .map((column, i) => {
+          const columnName = column.trim();
+          const value = (row[i] ?? "").trim();
+          if (!columnName || !value) return null;
+          return `${columnName}: ${value}`;
         })
-        .filter((campo): campo is string => campo !== null)
+        .filter((field): field is string => field !== null)
         .join("\n"),
     )
-    .filter((bloco) => bloco.length > 0);
+    .filter((block) => block.length > 0);
 
-  if (blocos.length === 0) {
+  if (blocks.length === 0) {
     throw new CsvExtractError("no row has content to index");
   }
 
-  return blocos.join("\n\n");
+  return blocks.join("\n\n");
 }

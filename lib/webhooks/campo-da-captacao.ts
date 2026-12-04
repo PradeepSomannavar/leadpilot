@@ -1,14 +1,9 @@
-/** Cadastrar, a partir de uma captação, um campo que o formulário mandou. */
 import {
   customFieldSchema,
   MAX_CAMPOS_DO_NEGOCIO,
   type CustomFieldDef,
 } from "@/lib/schemas/settings";
 
-/**
- * Os tipos oferecidos na captação. `select` e `multiselect` ficam de fora de
- * propósito:
- */
 export const TIPOS_CADASTRAVEIS_DA_CAPTACAO = [
   "text",
   "textarea",
@@ -23,32 +18,28 @@ export const TIPOS_CADASTRAVEIS_DA_CAPTACAO = [
 
 export type TipoCadastravel = (typeof TIPOS_CADASTRAVEIS_DA_CAPTACAO)[number];
 
-/** O teto de campos do NEGÓCIO do funil (issue #3111). */
 export const MAX_CAMPOS_DO_FUNIL = MAX_CAMPOS_DO_NEGOCIO;
 
-/** A chave vira `key` da definição, e `customFieldSchema` só aceita isto. */
-export function chaveCadastravel(chave: string): boolean {
-  return customFieldSchema.shape.key.safeParse(chave).success;
+export function chaveCadastravel(keyLocal: string): boolean {
+  return customFieldSchema.shape.key.safeParse(keyLocal).success;
 }
 
-/** `servico_desejado` → `Servico desejado`: ponto de partida, a pessoa corrige. */
-export function rotuloSugerido(chave: string): string {
-  const texto = chave.replace(/^_+/, "").replace(/[_-]+/g, " ").trim();
-  return texto ? texto.charAt(0).toUpperCase() + texto.slice(1) : chave;
+export function rotuloSugerido(keyLocal2: string): string {
+  const text = keyLocal2.replace(/^_+/, "").replace(/[_-]+/g, " ").trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : keyLocal2;
 }
 
-/** O tipo que o VALOR sugere. Só sugere: o formulário nunca declara tipo no webhook genérico. */
-export function tipoSugerido(valor: unknown): TipoCadastravel {
-  if (typeof valor === "boolean") return "boolean";
-  if (typeof valor === "number") return "number";
-  if (typeof valor !== "string") return "text";
-  const v = valor.trim();
+export function tipoSugerido(value: unknown): TipoCadastravel {
+  if (typeof value === "boolean") return "boolean";
+  if (typeof value === "number") return "number";
+  if (typeof value !== "string") return "text";
+  const v = value.trim();
   if (v === "true" || v === "false") return "boolean";
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return "email";
   if (/^https?:\/\/\S+$/i.test(v)) return "url";
   if (/^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$/.test(v)) return "date";
-  const digitos = v.replace(/\D/g, "");
-  if (/^\+?[\d\s().-]+$/.test(v) && digitos.length >= 8) return "phone";
+  const digits = v.replace(/\D/g, "");
+  if (/^\+?[\d\s().-]+$/.test(v) && digits.length >= 8) return "phone";
   if (/^-?\d+(?:[.,]\d+)?$/.test(v)) return "number";
   if (v.length > 80 || v.includes("\n")) return "textarea";
   return "text";
@@ -58,23 +49,17 @@ export type ResultadoDoNovoCampo =
   | { ok: true; fields: CustomFieldDef[] }
   | { ok: false; motivo: "chave_invalida" | "ja_cadastrado" | "limite" | "rotulo_vazio" };
 
-/**
- * A lista que `updatePipelineConfig` deve gravar: as definições que já existiam,
- * na ordem, mais a nova no fim.
- */
 export function comNovoCampo(
-  atuais: CustomFieldDef[],
-  chave: string,
-  rotulo: string,
-  tipo: TipoCadastravel,
+  currentItems: CustomFieldDef[],
+  keyLocal3: string,
+  labelLocal: string,
+  typeLocal: TipoCadastravel,
 ): ResultadoDoNovoCampo {
-  if (!chaveCadastravel(chave)) return { ok: false, motivo: "chave_invalida" };
-  const label = rotulo.trim().slice(0, 80);
+  if (!chaveCadastravel(keyLocal3)) return { ok: false, motivo: "chave_invalida" };
+  const label = labelLocal.trim().slice(0, 80);
   if (!label) return { ok: false, motivo: "rotulo_vazio" };
-  if (atuais.some((c) => c.key === chave)) return { ok: false, motivo: "ja_cadastrado" };
-  // A cota é do NEGÓCIO (issue #3111): a captação acrescenta um campo de
-  // negócio, então só os do negócio contam — um funil com 50 do negócio cheio de …
-  const doNegocio = atuais.filter((c) => c.escopo !== "contato").length;
-  if (doNegocio >= MAX_CAMPOS_DO_FUNIL) return { ok: false, motivo: "limite" };
-  return { ok: true, fields: [...atuais, { key: chave, label, type: tipo }] };
+  if (currentItems.some((c) => c.key === keyLocal3)) return { ok: false, motivo: "ja_cadastrado" };
+  const ofDeal = currentItems.filter((c) => c.escopo !== "contato").length;
+  if (ofDeal >= MAX_CAMPOS_DO_FUNIL) return { ok: false, motivo: "limite" };
+  return { ok: true, fields: [...currentItems, { key: keyLocal3, label, type: typeLocal }] };
 }

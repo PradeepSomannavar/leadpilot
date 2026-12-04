@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   insert: null as Record<string, unknown> | null,
   rpcs: [] as Array<{ name: string; args: Record<string, unknown> }>,
   marcacoes: [] as Array<Record<string, unknown>>,
@@ -18,12 +18,12 @@ vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
 }));
 vi.mock("@/lib/channels/marcar-conversa", () => ({
   marcarConversaComMensagem: async (_a: unknown, args: Record<string, unknown>) => {
-    estado.marcacoes.push(args);
+    state.marcacoes.push(args);
   },
 }));
 vi.mock("@/lib/escalacao/atendimento-manual", () => ({
   pausarIaPorAtendimentoManual: async (_a: unknown, input: Record<string, unknown>) => {
-    estado.pausas.push(input);
+    state.pausas.push(input);
     return true;
   },
 }));
@@ -31,8 +31,8 @@ vi.mock("@/lib/channels/pos-entrada", () => ({
   aplicarEfeitosPosEntrada: async () => undefined,
 }));
 vi.mock("@/lib/audit", () => ({
-  audit: async (entrada: Record<string, unknown>) => {
-    estado.auditorias.push(entrada);
+  audit: async (entry: Record<string, unknown>) => {
+    state.auditorias.push(entry);
   },
 }));
 
@@ -43,13 +43,13 @@ import type {
 } from "@/lib/channels/meta/webhook";
 import { previaDaMensagem, ROTULO_DO_TIPO } from "@/lib/messaging/previa-da-mensagem";
 
-/** Os cinco tipos de mídia do canal oficial que a issue nomeia. */
-const TIPOS = ["image", "audio", "document", "video", "sticker"] as const;
 
-const previaQueARotaReconstroi = (body: string | null | undefined, tipo: string) =>
-  previaDaMensagem(body, tipo);
+const TYPES = ["image", "audio", "document", "video", "sticker"] as const;
 
-function adminFalso(): SupabaseClient {
+const previewThatRouteReconstroi = (body: string | null | undefined, type: string) =>
+  previaDaMensagem(body, type);
+
+function adminFalse(): SupabaseClient {
   const from = (table: string) => {
     if (table === "channel_sessions") {
       const chain: Record<string, unknown> = {
@@ -69,7 +69,7 @@ function adminFalso(): SupabaseClient {
       };
       return {
         insert: (payload: Record<string, unknown>) => {
-          estado.insert = payload;
+          state.insert = payload;
           return { select: () => terminal };
         },
       };
@@ -78,7 +78,7 @@ function adminFalso(): SupabaseClient {
   };
 
   const rpc = async (name: string, args: Record<string, unknown>) => {
-    estado.rpcs.push({ name, args });
+    state.rpcs.push({ name, args });
     if (name === "fn_upsert_wa_contact") return { data: "contact-1", error: null };
     if (name === "fn_upsert_wa_conversation") return { data: "conversation-1", error: null };
     return { data: null, error: null };
@@ -87,115 +87,115 @@ function adminFalso(): SupabaseClient {
   return { from, rpc } as unknown as SupabaseClient;
 }
 
-function eventoRecebido(tipo: string, text: string | null): InboundMessageEvent {
+function eventReceived(type: string, text: string | null): InboundMessageEvent {
   return {
     kind: "inbound_message",
     wabaId: "waba-1",
     phoneNumberId: "phone-1",
-    externalId: `wamid.IN.${tipo}`,
+    externalId: `wamid.IN.${type}`,
     from: "5519999999999",
     profileName: "Client",
     sentAt: new Date("2026-09-15T12:00:00.000Z"),
-    type: tipo,
+    type: type,
     text,
     media: { id: "media-1", url: null, mime: "application/octet-stream", voice: false },
   };
 }
 
-function eventoEco(tipo: string, text: string | null): OutboundEchoEvent {
+function eventEcho(type: string, text: string | null): OutboundEchoEvent {
   return {
     kind: "outbound_echo",
     wabaId: "waba-1",
     phoneNumberId: "phone-1",
-    externalId: `wamid.OUT.${tipo}`,
+    externalId: `wamid.OUT.${type}`,
     to: "5519999999999",
     sentAt: new Date("2026-09-15T12:00:00.000Z"),
-    type: tipo,
+    type: type,
     text,
     media: { id: "media-9", url: null, mime: "application/octet-stream", voice: false },
   };
 }
 
-function ultimaMarcacao(): Record<string, unknown> {
-  return estado.marcacoes[estado.marcacoes.length - 1]!;
+function lastMarking(): Record<string, unknown> {
+  return state.marcacoes[state.marcacoes.length - 1]!;
 }
 
 beforeEach(() => {
-  estado.insert = null;
-  estado.rpcs = [];
-  estado.marcacoes = [];
-  estado.pausas = [];
-  estado.auditorias = [];
+  state.insert = null;
+  state.rpcs = [];
+  state.marcacoes = [];
+  state.pausas = [];
+  state.auditorias = [];
 });
 
-describe("canal oficial — mídia recebida pela mesma régua dos outros canais (#2960)", () => {
-  it.each(TIPOS)("%s COM legenda: a prévia é a legenda, como em qualquer canal", async (tipo) => {
-    const legenda = `segue o ${tipo}`;
-    await ingestMetaInbound(adminFalso(), eventoRecebido(tipo, legenda), { organizationId: "org-1" });
+describe("official channel — media received by the same ruler as other channels (#2960)", () => {
+  it.each(TYPES)("%s WITH subtitles: the preview is the subtitles, as on any channel", async (type) => {
+    const legenda = `segue o ${type}`;
+    await ingestMetaInbound(adminFalse(), eventReceived(type, legenda), { organizationId: "org-1" });
 
-    const { preview } = ultimaMarcacao();
+    const { preview } = lastMarking();
     expect(preview).toBe(legenda);
-    expect(preview).toBe(previaDaMensagem(legenda, tipo));
-    // A régua antiga do canal oficial ignorava a legenda e dizia "📷 Imagem".
+    expect(preview).toBe(previaDaMensagem(legenda, type));
+
     expect(preview).not.toMatch(/📷|🎵|🎤|🎬|📎|👤/);
   });
 
-  it.each(TIPOS)("%s SEM legenda: o rótulo do tipo, e ocultar/apagar passam a reconhecer", async (tipo) => {
-    await ingestMetaInbound(adminFalso(), eventoRecebido(tipo, null), { organizationId: "org-1" });
+  it.each(TYPES)("%s WITHOUT caption: the type label, and hide/delete start to recognize", async (type) => {
+    await ingestMetaInbound(adminFalse(), eventReceived(type, null), { organizationId: "org-1" });
 
-    const { preview } = ultimaMarcacao();
-    expect(preview).toBe(ROTULO_DO_TIPO[tipo]);
-    expect(preview).toBe(previaDaMensagem(null, tipo));
-    // A IGUALDADE que faltava: a prévia gravada casa com a que as rotas de
-    // ocultar e apagar reconstroem a partir do corpo NULO da mídia sem legenda.
+    const { preview } = lastMarking();
+    expect(preview).toBe(ROTULO_DO_TIPO[type]);
+    expect(preview).toBe(previaDaMensagem(null, type));
+
+
     expect(preview).toBe(
-      previaQueARotaReconstroi(estado.insert?.body as string | null, estado.insert?.type as string),
+      previewThatRouteReconstroi(state.insert?.body as string | null, state.insert?.type as string),
     );
   });
 
-  it("legenda gravada também casa com a prévia reconstruída pela rota (corpo com texto)", async () => {
+  it("recorded caption also matches the preview reconstructed by the route (body with text)", async () => {
     const legenda = "olha essa foto";
-    await ingestMetaInbound(adminFalso(), eventoRecebido("image", legenda), { organizationId: "org-1" });
+    await ingestMetaInbound(adminFalse(), eventReceived("image", legenda), { organizationId: "org-1" });
 
-    const { preview } = ultimaMarcacao();
+    const { preview } = lastMarking();
     expect(preview).toBe(
-      previaQueARotaReconstroi(estado.insert?.body as string | null, estado.insert?.type as string),
+      previewThatRouteReconstroi(state.insert?.body as string | null, state.insert?.type as string),
     );
   });
 });
 
-describe("canal oficial — eco da empresa (app WhatsApp Business) pela mesma régua (#2960)", () => {
-  it.each(TIPOS)("%s COM legenda: a prévia é a legenda", async (tipo) => {
-    const legenda = `mando o ${tipo}`;
-    await ingestMetaEcho(adminFalso(), eventoEco(tipo, legenda), { organizationId: "org-1" });
+describe("official channel — company echo (WhatsApp Business app) by the same ruler (#2960)", () => {
+  it.each(TYPES)("%s WITH subtitles: the preview is the subtitle", async (type) => {
+    const legenda = `mando o ${type}`;
+    await ingestMetaEcho(adminFalse(), eventEcho(type, legenda), { organizationId: "org-1" });
 
-    const { preview } = ultimaMarcacao();
+    const { preview } = lastMarking();
     expect(preview).toBe(legenda);
-    expect(preview).toBe(previaDaMensagem(legenda, tipo));
+    expect(preview).toBe(previaDaMensagem(legenda, type));
     expect(preview).not.toMatch(/📷|🎵|🎤|🎬|📎|👤/);
   });
 
-  it.each(TIPOS)("%s SEM legenda: o rótulo do tipo e a igualdade da rota fecha", async (tipo) => {
-    await ingestMetaEcho(adminFalso(), eventoEco(tipo, null), { organizationId: "org-1" });
+  it.each(TYPES)("%s NO legend: the type label and route equality close", async (type) => {
+    await ingestMetaEcho(adminFalse(), eventEcho(type, null), { organizationId: "org-1" });
 
-    const { preview } = ultimaMarcacao();
-    expect(preview).toBe(ROTULO_DO_TIPO[tipo]);
-    expect(preview).toBe(previaDaMensagem(null, tipo));
+    const { preview } = lastMarking();
+    expect(preview).toBe(ROTULO_DO_TIPO[type]);
+    expect(preview).toBe(previaDaMensagem(null, type));
     expect(preview).toBe(
-      previaQueARotaReconstroi(estado.insert?.body as string | null, estado.insert?.type as string),
+      previewThatRouteReconstroi(state.insert?.body as string | null, state.insert?.type as string),
     );
   });
 });
 
-describe("canal oficial — texto segue a mesma régua (teto 280, não 120)", () => {
-  it("texto longo é cortado em 280, como nos outros canais", async () => {
-    const longo = "x".repeat(400);
-    await ingestMetaInbound(adminFalso(), { ...eventoRecebido("text", longo), media: null }, {
+describe("official channel — text follows the same rule (ceiling 280, not 120)", () => {
+  it("long text is cropped at 280, like on other channels", async () => {
+    const long = "x".repeat(400);
+    await ingestMetaInbound(adminFalse(), { ...eventReceived("text", long), media: null }, {
       organizationId: "org-1",
     });
 
-    const { preview } = ultimaMarcacao();
+    const { preview } = lastMarking();
     expect(preview).toBe("x".repeat(280));
-    expect(preview).toBe(previaDaMensagem(longo, "text"));
+    expect(preview).toBe(previaDaMensagem(long, "text"));
   });
 });

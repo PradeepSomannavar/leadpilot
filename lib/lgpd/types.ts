@@ -3,10 +3,10 @@
  * Mapped from docs/specs/01-spec-platform-base.md §8.1 and Spec 06 §5.6.
  */
 
-/** Os TRÊS valores que o banco aceita — `lgpd_requests_request_type_check`. */
+
 export type LgpdRequestType = "data_request" | "redact" | "store_redact";
 
-/** Rótulo em pt-BR — fonte única, para as cinco telas não divergirem. */
+
 export const LGPD_REQUEST_TYPE_LABELS: Record<LgpdRequestType, string> = {
   data_request: "Data request",
   redact: "Client anonymization",

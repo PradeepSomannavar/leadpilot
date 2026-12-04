@@ -1,71 +1,71 @@
-# HANDOFF — Casos Humanos
+# HANDOFF — Human Cases
 
-> **LEIA no início de cada avanço. ALIMENTE ao fim de cada wave** com: progresso, testes rodados+resultado, bugs achados/corrigidos, o que ficou pra trás, o que foi acrescentado, estado atual. Zero progresso invisível.
-> Cadência (spec §11.4): back = teste rodado; front = **Playwright clicando de verdade + avaliação de UX/clareza**; front+back = integrado. Quebrou → arruma antes de avançar. Prova de agente/mensageria SÓ em conta/conversa REAL.
+> **READ at the beginning of each advance. FEED at the end of each wave** with: progress, tests run+results, bugs found/fixed, what was left behind, what was added, current status. Zero invisible progress.
+> Cadence (spec §11.4): back = test run; front = **real Playwright clicks + UX/clarity assessment**; front+back = integrated. If it breaks → fix it before moving on. Agent/messaging proof ONLY in a REAL account/conversation.
 
 - **Spec:** `docs/specs/15-spec-casos-humanos.md`
-- **Plano:** `docs/superpowers/plans/2026-07-23-casos-humanos.md`
-- **Ledger SDD:** `.superpowers/sdd/progress.md` (seção "CASOS HUMANOS")
-- **Execução:** subagent-driven (implementer fresco/task + task review + review final)
+- **Plan:** `docs/superpowers/plans/2026-07-23-casos-humanos.md`
+- **Ledger SDD:** `.superpowers/sdd/progress.md` (section "HUMAN CASES")
+- **Execution:** subagent-driven (implementer fresco/task + task review + final review)
 
 ## Estado atual
-**Waves 1-6 completas e revisadas. Wave 7 (prova E2E) PARCIAL** — interrompida por limite SEMANAL de API (reseta 25/jul 02h). Código todo verde: `test:unit` 533/533, `test:db` 236, typecheck/lint 0.
+**Waves 1-6 complete and revised. Wave 7 (E2E test) PARTIAL** — interrupted by WEEKLY API limit (resets 25/Jul 02h). All green code: `test:unit` 533/533, `test:db` 236, typecheck/lint 0.
 
-### O que a prova E2E mostrou (docs/evidence/casos-humanos/, 7 telas, cenário real "assinatura inativa após pagamento", agente anthropic real)
-- **PROVADO na tela:** abertura do caso pela IA (summary/blocker escritos pelo agente) · lista com "Aguardando você" · detalhe com blocos rotulados · ação "Preciso de info do cliente" → badge vira "Aguardando o cliente" + painel desabilitado com a razão certa · conclusão → aba "Abertos (0)" + estado vazio. **UX aprovada por mim**: clara, ensina, de-quem-é-a-bola óbvio, 3 ações inequívocas, zero enum cru. O fix do W6 (sem pré-seleção) confirmado ao vivo.
-- **NÃO provado ao vivo (re-provar após reset):** etapa C — lead responde → IA chama `provide_case_update` sozinha. No teste, o modelo respondeu ao cliente mas não chamou a tool (faltava o `case_id` no contexto). **Corrigido em código** (`getCaseAwaitingLead`, commit f111c58) mas o re-teste caiu no limite; a prova seguiu com a transição aplicada à mão (documentado honestamente na timeline do caso).
-- **NÃO provado:** envio outbound REAL ao lead (WAHA) em cada etapa; escalação ponta-a-ponta (E). Faltou re-rodar.
+### What the E2E test showed (docs/evidence/casos-humanos/, 7 screens, real scenario "subscription inactive after payment", agent anthropic real)
+- **PROVEN on the screen:** case opening by AI (summary/blocker written by the agent) · list with "Waiting for you" · detail with labeled blocks · action "I need customer information" → badge becomes "Waiting for the customer" + panel disabled with the right reason · conclusion → "Open (0)" tab + empty state. **UX approved by me**: clear, teaches, whose-the-ball is obvious, 3 unambiguous actions, zero raw enum. The W6 fix (without pre-selection) confirmed live.
+- **NOT tried live (re-prove after reset):** step C — lead responds → AI calls `provide_case_update` alone. In the test, the model responded to the client but did not call the tool (the `case_id` was missing in the context). **Fixed in code** (`getCaseAwaitingLead`, commit f111c58) but the re-test fell into the limit; The test continued with the transition applied by hand (honestly documented in the case timeline).
+- **NOT proven:** sending REAL outbound to the lead (WAHA) at each stage; end-to-end lineup (E). It needed re-running.
 
-**5 bugs reais achados e corrigidos** (nenhum apareceria em typecheck/teste com mock — todos de INTERAÇÃO entre waves):
-1. Transição de caso + efeito não atômicos → caso travado sem recuperação (`a124444`).
-2. `cases_enabled` em 2 de 7 cópias de `VERSION_COLUMNS` → toggle se desmarcava e revertia no save (`e698c72` + teste anti-divergência).
-3. "Concluí" pré-selecionado → atendente fechava caso sem querer (`8b1a906`).
-4. case-reply-turn descartava a conclusão (checava "aberto", mas W5 já transicionou) → IA nunca repassava ao lead (`f111c58`).
-5. provide_case_update inalcançável no caminho comum (modelo sem case_id quando o lead responde) (`f111c58`).
+**5 real bugs found and fixed** (none would appear in typecheck/test with mock — all from INTERACTION between waves):
+1. Case transition + non-atomic effects → case stuck without recovery (`a124444`).
+2. `cases_enabled` in 2 of 7 copies of `VERSION_COLUMNS` → toggle was deselected and reverted on save (`e698c72` + anti-divergence test).
+3. "Completed" pre-selected → attendant closed if accidentally (`8b1a906`).
+4. case-reply-turn discarded the conclusion (checked "open", but W5 already transitioned) → AI never forwarded it to the lead (`f111c58`).
+5. provide_case_update unreachable on common path (model without case_id when lead responds) (`f111c58`).
 
-### PROVA VIVA COMPLETA do bug#4 (24/jul, após Rafael adicionar crédito Anthropic)
-Worker de casos (worktree, código f111c58) isolado como único consumidor (o worker do feat/operacao-visivel foi pausado com autorização e RESTAURADO ao fim). Re-enfileirei `case_reply_turn(resolved)` p/ o caso resolved `be89f3cf` (conversa WhatsApp REAL, sessão E2E Wave12) e o turno rodou INTEIRO: config publicada → tools montadas → `llm: chamada concluída` → cadeia `before_send` (incl. casePromiseGate) → **mensagem OUTBOUND enviada ao lead**, status `sent`, external_id REAL `3EB07D762269E6C12BEDDA`:
-> "Carlos, boa notícia! 🎉 O time financeiro localizou o seu pagamento e reativou a assinatura — o acesso já está liberado! Pode entrar no portal agora e confirmar se está tudo certo?"
-Job `done`, zero erro. **A nota interna do humano virou mensagem pro cliente e FOI ENVIADA.** Com o código velho, o handler daria no-op (bug#4) e nada sairia — Carlos nunca saberia. Bug#4 provado ponta-a-ponta no sistema real.
+### COMPLETE LIVE PROOF of bug#4 (Jul 24, after Rafael adds credit Anthropic)
+Case worker (worktree, code f111c58) isolated as the only consumer (the feat/operacao-visivel worker was paused with authorization and RESTORED at the end). I re-enqueued `case_reply_turn(resolved)` for the resolved case `be89f3cf` (conversation WhatsApp REAL, E2E Wave12 session) and the shift ran ENTIRE: published config → tools mounted → `llm: chamada concluída` → chain `before_send` (incl. casePromiseGate) → **OUTBOUND message sent to lead**, status `sent`, external_id REAL `3EB07D762269E6C12BEDDA`:
+> "Carlos, good news! 🎉 The financial team located your payment and reactivated your subscription — access is now available! Can you enter the portal now and confirm that everything is ok?"
+Job `done`, zero error. **The human's internal note became a message to the client and WAS SENT.** With the old code, the handler would give no-op (bug#4) and nothing would come out — Carlos would never know. Bug#4 proven end-to-end in the real system.
 
-### (histórico) 1ª tentativa da re-run — bug#4 provado no nível de handler, resto bloqueado por crédito
-- Worker reiniciado com o código f111c58 (o que estava vivo era de 23/jul, pré-fix, no-watch).
-- **PROVA VIVA do bug#4:** re-enfileirei `case_reply_turn(resolved)` p/ o caso resolved `be89f3cf` e o worker NOVO deu **0 no-op / 5 linhas chegando à API** → o handler prosseguiu até `runAgentTurn` num caso resolved (o velho daria no-op antes do LLM). Integração real (worker+banco).
-- **BLOQUEIO (precisa do Rafael):** credencial Anthropic da org e2e SEM CRÉDITO ("credit balance is too low") → nenhum turno de modelo completa. Etapas C (lead→provide_case_update) e D/E (outbound real) não proveis ao vivo até haver crédito OU trocar p/ credencial financiada (a de OpenAI gpt-4o já foi validada em ondas anteriores).
-- Wart pré-existente do ambiente E2E: `ephemeral_token_insert_failed` (duplicate api_tokens prefix) impede as tools MCP DA TELA de montar — não afeta as tools nativas de caso (open/provide/send).
-- bug#2 (toggle) segue travado pelo teste de drift; prova viva no navegador ficou bloqueada (form de agente read-only p/ manager; :3000 é build velho, :3010 é dev com o toggle presente porém desabilitado).
+### (history) 1st re-run attempt — bug#4 proven at handler level, rest blocked by credit
+- Worker restarted with code f111c58 (the one that was alive was from Jul 23, pre-fix, no-watch).
+- **LIVE PROOF of the bug#4:** I re-queued `case_reply_turn(resolved)` for the resolved case `be89f3cf` and the NEW worker gave **0 no-op / 5 lines reaching the API** → the handler proceeded to `runAgentTurn` in a resolved case (the old one would give no-op before LLM). Real integration (worker+database).
+- **BLOCK (needs Rafael):** credential Anthropic from org e2e NO CREDIT ("credit balance is too low") → no model shift completes. Stages C (lead→provide_case_update) and D/E (real outbound) cannot be tested live until there is credit OR exchange for a funded credential (that of OpenAI gpt-4o has already been validated in previous waves).
+- Pre-existing E2E environment issue: `ephemeral_token_insert_failed` (duplicate api_tokens prefix) prevents the screen's MCP tools from loading — does not affect the native case tools (open/provide/send).
+- bug#2 (toggle) remains stuck in the drift test; living proof in the browser was blocked (read-only agent form for manager; :3000 is an old build, :3010 is dev with the toggle present but disabled).
 
-### PROVA VIVA da etapa C / bug#5 (24/jul) — FEITA
-Montei um caso NOVO `ef1aaf1c` em awaiting_lead (pedido do humano: "confirme o CPF do titular") + inseri a mensagem inbound do cliente respondendo o CPF, e enfileirei um inbound_turn REAL. Achado que virou aprendizado: na 1ª tentativa o caso NÃO transicionou — porque a Lia (agente publicado da conversa) estava com `cases_enabled=false`, então `provide_case_update` e o bloco getCaseAwaitingLead corretamente NÃO montam (o gating funcionando, não é bug). Liguei `cases_enabled=true` na versão publicada e re-disparei:
-- Caso `awaiting_lead` → **`awaiting_human`**; novo evento `lead_provided` (actor=lead): "Cliente informou que o CPF do titular é 312.456.789-09...". Job inbound_turn `done`.
-- Ou seja: o modelo viu o bloco getCaseAwaitingLead (case_id + o ask), viu a resposta do cliente e **chamou provide_case_update sozinho** — o exato fix do bug#5. Sem ele (case_id ausente do contexto), o modelo não teria como.
+### LIVE PROOF of stage C / bug#5 (Jul 24) — DONE
+I set up a NEW case `ef1aaf1c` in awaiting_lead (human request: "confirm the owner's CPF") + inserted the client's inbound message responding to CPF, and queued a REAL inbound_turn. A finding that became a learning experience: on the 1st attempt the case did NOT transition — because Lia (published agent of the conversation) was with `cases_enabled=false`, so `provide_case_update` and the block getCaseAwaitingLead did NOT mount correctly (gating working, not a bug). I called `cases_enabled=true` in the published version and re-fired:
+- Case `awaiting_lead` → **`awaiting_human`**; new event `lead_provided` (actor=lead): "Client reported that the holder's CPF is 312.456.789-09...". Job inbound_turn `done`.
+- In other words: the model saw the block getCaseAwaitingLead (case_id + the ask), saw the client's response and **called provide_case_update alone** — the exact fix for bug#5. Without it (case_id missing from the context), the model would be useless.
 
-**LOOP A→B→C→D PROVADO AO VIVO com o código corrigido.** (D/conclusão→outbound real = bug#4 acima; C/lead→provide_case_update = aqui.) Restaurei tudo: cases_enabled da Lia de volta p/ false, worker do feat/operacao-visivel de volta, worker de casos parado. Artefatos de teste deixados no DB dev (casos be89f3cf/ef1aaf1c) como evidência — inócuos na org e2e.
+**LOOP A→B→C→D PROVEN LIVE with the corrected code.** (D/conclusion→outbound real = bug#4 above; C/lead→provide_case_update = here.) I restored everything: Lia's cases_enabled back to false, feat/operacao-visivel worker back, case worker stopped. Test artifacts left in DB dev (cases be89f3cf/ef1aaf1c) as evidence — harmless in e2e org.
 
-### Épico pronto para merge review. Nada mergeado (branch feat/inbox-multimodal).
-**A INVARIANTE CENTRAL (W4) ESTÁ SEGURA** — review opus confirmou: lead nunca recebe promessa-de-humano sem caso aberto (garantia estrutural: fail-safe re-roda a cadeia inteira, zero envio fora dela).
-**Nota de execução:** 2 implementers caíram por session limit (W4 1ª tentativa, W5). Ambos retomados sem perda — a W5 estava verde na árvore e foi verificada/commitada pelo controller.
-**Decisão de escopo:** need_lead_info NÃO arma cron novo (agente já tem schedule_followup); lead_unresponsive→aviso fica como enhancement documentado.
-Minors abertos p/ review FINAL: (a) `revoke all from anon` nas 2 tabelas (forward-fix 0067); (b) 1 skip test:db; (c) doc comment W3b; (d) detector: apertar falsos positivos ("pode te ajudar", "passar o link") — candidato W6; (e) PRÉ-EXISTENTE: doc de before-send cita before-send.test.ts inexistente (cadeia sem snapshot test).
+### Epic ready for merge review. Nothing merged (branch feat/inbox-multimodal).
+**CENTRAL INVARIANT (W4) IS SAFE** — review opus confirmed: lead never receives promise-from-human without open case (structural guarantee: fail-safe re-runs the entire chain, zero sends outside of it).
+**Execution note:** 2 implementers fell due to session limit (W4 1st attempt, W5). Both resumed without loss — W5 was green in the tree and was verified/committed by the controller.
+**Scope decision:** need_lead_info DOES NOT set up a new cron (agent already has schedule_followup); lead_unresponsive→warning is as documented enhancement.
+Minors open for FINAL review: (a) `revoke all from anon` in the 2 tables (forward-fix 0067); (b) 1 skip test:db; (c) doc comment W3b; (d) detector: press false positives ("it can help you", "pass the link") — candidate W6; (e) PRE-EXISTING: before-send doc mentions before-send.test.ts non-existent (string without snapshot test).
 
-## O que este épico entrega
-Sistema de casos/tickets: a IA delega uma tarefa a um humano de retaguarda e **continua dona da conversa** com o lead (loop assíncrono IA↔humano), com garantia dura anti-alucinação (gate que impede a IA de prometer humano sem abrir caso). Novo e **paralelo** ao handoff existente.
+## What this epic delivers
+Case/ticket system: the AI delegates a task to a back-office human and **continues to own the conversation** with the lead (AI↔human asynchronous loop), with a hard anti-hallucination guarantee (gate that prevents the AI from promising a human without opening a case). New and **parallel** to the existing handoff.
 
 ## Waves
 - [x] **W0** confirmar runtime + HANDOFF
 - [x] **W1** schema (migration 0066: agent_cases + agent_case_events + cases_enabled + CHECKs case_reply_turn) — review Approved
-- [x] **W2** repositório + tools de dados (open/provide) + JobKind — review Approved
+- [x] **W2** repository + data tools (open/provide) + JobKind — review Approved
 - [x] **W3a** agent-config.casesEnabled + tools open/provide no turno (gated) + bloco de sistema + drop CaseIds.leadId — review Approved
 - [x] **W3b** handler case_reply_turn + registro no worker — review Approved
-- [x] **W4** guardrail anti-alucinação (fail-safe auto-open; cenários adversariais como asserções) — review OPUS Approved ← requisito crítico SEGURO
-- [x] **W5** ativação por agente (cases_enabled) + rotas API + ponte de escalação (performHumanHandoff) — commit 86e7c20, review em curso
-- [x] **W6** UI de casos (3 ações estruturadas, rótulos pt-br, timeline traduzida) — review Approved pós-fix
-- [ ] **W7** prova E2E do loop completo em conta/conversa REAL + avaliação de UX na tela
+- [x] **W4** anti-hallucination guardrail (fail-safe auto-open; adversarial scenarios as assertions) — review OPUS Approved ← critical requirement SAFE
+- [x] **W5** agent activation (cases_enabled) + API routes + escalation bridge (performHumanHandoff) — commit 86e7c20, review in progress
+- [x] **W6** Case UI (3 structured actions, pt-br labels, translated timeline) — review Approved post-fix
+- [ ] **W7** E2E proof of the complete loop in REAL account/conversation + on-screen UX evaluation
 
 ## Log
-- 2026-07-23 **W0**: runtime confirmado (`AGENT_DISPATCH_CONSUMER`=engine default, .env.example/.env.hostgator.example=engine; `workers/agent-worker/main.ts:188`). Spec/plano corrigidos (string `engine`, não `agent-engine`). Ambiguidades da spec resolvidas nas extrações: handoff canônico = `performHumanHandoff` (human-handoff.ts:149); guardrail = gate novo em before-send.ts; UI = polling 60s (useAgentInbox). Sem código de produção ainda.
+- 2026-07-23 **W0**: runtime confirmed (`AGENT_DISPATCH_CONSUMER`=engine default, .env.example/.env.hostgator.example=engine; `workers/agent-worker/main.ts:188`). Fixed spec/plan (string `engine`, not `agent-engine`). Spec ambiguities resolved in extractions: canonical handoff = `performHumanHandoff` (human-handoff.ts:149); guardrail = new gate at before-send.ts; UI = polling 60s (useAgentInbox). No production code yet.
 
-### VALIDADO PELO RAFAEL (24/jul, teste manual na tela) — "Funcionou 100%!"
-Rafael rodou o loop inteiro na mão pela UI, em caso LIMPO (fd622ad2 "Reagendar entrega da 2ª via", info nova = CEP): clicou "Preciso de info do cliente" → IA perguntou o CEP ao lead no WhatsApp → Rafael respondeu como o lead → IA chamou provide_case_update sozinha → caso voltou pra "Aguardando você" com o CEP na timeline. Loop A→B→C→D validado pelo usuário, não só por mim.
-Aprendizado do teste: a 1ª tentativa dele "não atualizou" porque o caso de teste ef1aaf1c estava POLUÍDO (o CPF já estava no histórico de mensagens de uma prova minha anterior), então a IA se adiantou e chamou provide_case_update antes da confirmação do cliente. NÃO era bug — era dado de teste sujo. Caso limpo (info que a IA não sabe) resolve. Lição: ao montar prova de provide_case_update, a info pedida ao lead NÃO pode já existir no histórico da conversa.
-Conflito de worker entre sessões documentado em memory reference_shared_worker_cross_session.
+### VALIDATED BY RAFAEL (Jul 24, manual test on screen) — "It worked 100%!"
+Rafael ran the entire loop by hand through the UI, in a CLEAN case (fd622ad2 "Reschedule delivery of the 2nd copy", new info = CEP): clicked "I need customer info" → IA asked CEP to the lead at WhatsApp → Rafael responded as the lead → IA called provide_case_update alone → case returned to "Waiting for you" with the CEP on the timeline. Loop A→B→C→D validated by the user, not just me.
+Learning from the test: his 1st attempt "didn't update" because the ef1aaf1c test case was POLLUTED (the CPF was already in the message history of a previous test of mine), so the AI went ahead and called provide_case_update before the client confirmed. It was NOT a bug — it was dirty test data. Clean case (information that the AI doesn't know) solves it. Lesson: when setting up proof of provide_case_update, the information requested from the lead must NOT already exist in the conversation history.
+Cross-session worker conflict documented in memory reference_shared_worker_cross_session.

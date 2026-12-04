@@ -1,77 +1,77 @@
-# Doutrina de Operação de Agentes — o CRM como função de um serviço
+# Agent Operation Doctrine — CRM as a service function
 
-> Lei sobre **o que se opera, o que se vende e o que permanece livre**. O produto deixa de ser
-> "um CRM com IA" e passa a ser **operação de agentes para empresas**, da qual o CRM é uma
-> função. Complementa [`versionamento.md`](./versionamento.md) (o que o número promete) e
-> [`packaging.md`](./packaging.md) (como o artefato chega ao disco do cliente).
+> Law on **what is operated, what is sold and what remains free**. The product is no longer
+> "a CRM with AI" and becomes **agent operation for companies**, of which CRM is a
+> function. Complements [`versionamento.md`](./versionamento.md) (what the number promises) and
+> [`packaging.md`](./packaging.md) (how the artifact gets to the client's disk).
 >
-> **Por que este documento existe.** A tese já foi arquitetada neste repositório e nunca foi
-> decidida por escrito: o contrato de um runtime de agentes **externo** ("runtime de agentes de
-> IA 1:N, fora deste repo") está em `docs/specs/14-contrato-governanca-agentes-externos.md`, e o
-> CRM já é exposto como funções em `app/api/mcp/route.ts`. Depois disso, em 2026-07-17, a decisão
-> tomada foi a **inversa** — fundir o cérebro dentro do CRM (`docs/vendaval-fusion-plan.md`).
-> Enquanto a fronteira não estiver escrita, cada sessão escolhe sozinha uma das duas.
+> **Why does this document exist.** The thesis has already been architected in this repository and has never been
+> decided in writing: the contract for an **external** agent runtime ("external agent runtime")
+> IA 1:N, outside this repo") is at `docs/specs/14-contrato-governanca-agentes-externos.md`, and the
+> CRM is already exposed as functions in `app/api/mcp/route.ts`. After that, on 2026-07-17, the decision
+> take was the **reverse** — merging the brain inside the CRM (`docs/vendaval-fusion-plan.md`).
+> As long as the border is not written, each session chooses one of the two on its own.
 
 ---
 
-## 0. Decisões que NÃO são do agente
+## 0. Decisions that are NOT the agent’s
 
-Estas decisões não tinham resposta escrita em nenhum lugar do repositório. **Não invente nenhuma
-delas** — a doutrina proíbe preencher lacuna com suposição plausível. Três seguem abertas:
+These decisions had no response written anywhere in the repository. **Don't invent any
+of them** — the doctrine prohibits filling a gap with a plausible assumption. Three remain open:
 
-| Decisão                         | Estado                                                                         | Quem decide     |
+| Decision | Status | Who decides |
 | ------------------------------- | ------------------------------------------------------------------------------ | --------------- |
-| Unidade de cobrança             | **DECIDIDO em 2026-09-13: retainer por cliente operado** — ver §1.2 da spec 19 | dono do produto |
-| Mercado e idioma de entrada     | **EM ABERTO**                                                                  | dono do produto |
-| Preço, SLA e prazo de resposta  | **EM ABERTO** — nenhum número existe                                           | dono do produto |
-| Certificações SOC 2 / ISO 27001 | **FORA DE ESCOPO** por decisão escrita, "conforme demanda comercial"           | dono do produto |
+| Billing unit | **DECIDED on 2026-09-13: retainer per operated customer** — see §1.2 of spec 19 | product owner |
+| Market and input language | **OPEN** | product owner |
+| Price, SLA and response time | **OPEN** — no number exists | product owner |
+| SOC 2 / ISO 27001 certifications | **OUT OF SCOPE** by written decision, "according to commercial demand" | product owner |
 
-A primeira linha foi fechada em 2026-09-13 e é a que destrava o resto: **retainer por cliente
-operado**. O trabalho imediato passa a ser o console de agência
-(`docs/specs/19-spec-console-de-agencia.md`), e não um medidor de consumo — cobrar por consumo
-exigiria construir medidor → fatura antes do primeiro real, e o schema não tem tabela que fature o
-operador de agentes (a régua é a pergunta da brecha "Faturamento e planos", §3). A cobrança que o
-**dono de uma instalação** faz das empresas que atende é outro eixo, decidido à parte na
-[ADR-0004](../adr/0004-cobranca-do-revendedor.md), e não é esta linha.
-
----
-
-## 1. A fronteira — software livre, operação cobrada
-
-**Invariante 1.** O software permanece MIT e completo. O que se cobra é a **operação**: hosting
-gerenciado, atualizações, pacotes de agente, avaliação por cliente e SLA.
-
-**Invariante 2.** Nada que o cliente precise para **operar sozinho** pode ficar atrás de
-pagamento. Existe um caminho self-host que funciona ponta a ponta (`hostgator-setup-kit/install.sh`)
-e ele nunca é sabotado — a mesma regra de ouro que já vale para a parceria de infraestrutura.
-
-**Invariante 3.** Nenhum serviço de produção constrói na máquina do cliente, e a atualização
-nunca exige edição manual de arquivo. Vale integralmente a lei de [`packaging.md`](./packaging.md).
-
-**Consequência prática:** o projeto — mantenedor ou operador de agentes — cobrar por licença ou por
-assento **contraria** a promessa MIT escrita em `VISION.md` e exigiria reescrever a identidade do
-projeto. O dono de uma instalação que cobra as empresas dela é outro eixo
-([ADR-0004](../adr/0004-cobranca-do-revendedor.md)). Cobrar pela operação não exige nada disso.
+The first line was closed on 2026-09-13 and is the one that unlocks the rest: **retainer per customer
+operated**. Immediate work becomes the agency console
+(`docs/specs/19-spec-console-de-agencia.md`), not a consumption meter — charge per consumption
+would require building meter → invoice before the first real, and the schema does not have a table that invoices the
+agent operator (the ruler is the loophole question "Billing and plans", §3). The charge that
+**owner of a facility** makes the companies he serves is another axis, decided separately in the
+[ADR-0004](../adr/0004-cobranca-do-revendedor.md), and it is not this line.
 
 ---
 
-## 2. Inventário medido — o que já é substrato
+## 1. The frontier — free software, chargeable operation
 
-| Peça de um serviço de agentes                                                             | Onde vive                                                                                                                                                      |
+**Invariant 1.** The software remains MIT and complete. What is charged is the **operation**: hosting
+managed, updates, agent packages, customer assessment and SLA.
+
+**Invariant 2.** Nothing that the client needs to **operate alone** can be left behind
+payment. There is a self-host path that works end-to-end (`hostgator-setup-kit/install.sh`)
+and it is never sabotaged — the same golden rule that already applies to infrastructure partnerships.
+
+**Invariant 3.** No production service builds on the client machine, and the update
+never requires manual file editing. The law of [`packaging.md`](./packaging.md) is fully valid.
+
+**Practical consequence:** the project — maintainer or agent operator — charges per license or
+seat **contradicts** the MIT promise written in `VISION.md` and would require rewriting the identity of the
+project. The owner of a facility who charges its companies is another axis
+([ADR-0004](../adr/0004-cobranca-do-revendedor.md)). Charging for the operation does not require any of this.
+
+---
+
+## 2. Measured inventory — what is already substrate
+
+| Ask for an agent service | Where do you live |
 | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| O CRM exposto como funções                                                                | `app/api/mcp/route.ts` e `lib/mcp/`, com catálogo por domínio (comércio, agendamento, atendimento, escalação, evolução, funil, governança, operação, retenção) |
+| CRM exposed as functions | `app/api/mcp/route.ts` and `lib/mcp/`, with catalog by domain (commerce, scheduling, service, escalation, evolution, pipeline, governance, operation, retention) |
 | Runtime de agentes dentro do repo                                                         | `lib/agent-engine/` (turnos, `guardrails/`, `pacing/`, `flywheel/`, `edge/llm/`)                                                                               |
 | Agente como entidade gerenciada (publicar, versionar, duplicar, escolher modelo, validar) | `lib/ai/agents/`                                                                                                                                               |
-| Governança de agentes: lock otimista, idempotência, atribuição auditada                   | `docs/specs/14-contrato-governanca-agentes-externos.md` e `lib/audit/index.ts`                                                                                 |
-| Custo medido por organização                                                              | `supabase/baseline.sql` — `llm_calls.cost_cents` e `ai_invocations`, agregados por `organization_id`                                                           |
-| Freio de gasto por organização                                                            | `lib/ai/budget/check.ts` e `docs/architecture/teto-de-orcamento.architecture.json`                                                                             |
-| Isolamento por cliente                                                                    | RLS e invariantes de banco no CI                                                                                                                               |
-| Agente que **fala**, não só conversa                                                      | `lib/wacalls/` e `lib/voice/`                                                                                                                                  |
-| Canal agnóstico                                                                           | `lib/channels/capabilities.ts` e [`restricao-de-canal.md`](./restricao-de-canal.md)                                                                            |
-| Método de entrega já escrito                                                              | as skills `deskcomm-instalar`, `deskcomm-cliente-novo`, `deskcomm-prompt` e `deskcomm-metricas`                                                                |
-| Marca própria (o cliente revende)                                                         | `lib/branding/`, `platform_branding`, e o gate que proíbe o nome do produto em código que alcança o usuário                                                    |
+| Agent governance: optimistic locking, idempotence, audited attribution | `docs/specs/14-contrato-governanca-agentes-externos.md` and `lib/audit/index.ts` |
+| Cost measured by organization | `supabase/baseline.sql` — `llm_calls.cost_cents` and `ai_invocations`, aggregated by `organization_id` |
+| Spending brake by organization | `lib/ai/budget/check.ts` and `docs/architecture/teto-de-orcamento.architecture.json` |
+| Per-client isolation | RLS and database invariants in CI |
+| Agent who **talks**, not just talks | `lib/wacalls/` and `lib/voice/` |
+| Channel agnostic | `lib/channels/capabilities.ts` and [`restricao-de-canal.md`](./restricao-de-canal.md) |
+| Delivery method already written | the skills `deskcomm-instalar`, `deskcomm-cliente-novo`, `deskcomm-prompt` and `deskcomm-metricas` |
+| Own brand (the client resells) | `lib/branding/`, `platform_branding`, and the gate that prohibits the product name in code from reaching the user |
 
-Comandos de medição — **CONFIRMADO**, rodados contra este commit:
+Measurement commands — **CONFIRMED**, run against this commit:
 
 ```bash
 git ls-files lib/mcp | wc -l                          # 40   — catálogo de tools
@@ -83,97 +83,97 @@ grep -c 'cost_cents' supabase/baseline.sql            # 15   — custo por organ
 pnpm test:db                                          # isolamento por cliente (RLS)
 ```
 
-**O que isso significa.** A agência que vende agentes de IA para PMEs não tem como controlar o
-custo de token por cliente nem provar quem fez o quê. Aqui isso existe **por organização**, com
-freio e com auditoria. É esse o ativo — não a lista de funcionalidades.
+**What does this mean.** The agency selling AI agents to PMEs has no way of controlling the
+token cost per customer nor prove who did what. Here this exists **by organization**, with
+brake and audit. That's the asset — not the list of features.
 
 ---
 
-## 3. Brechas — com critério de aceite observável
+## 3. Gaps — with observable acceptance criteria
 
-Cada brecha só está fechada quando o critério for observável por terceiro. "Está implementado"
-não é aceite; **a prova é o comportamento visto**, não o teste que prova a si mesmo.
+Each loophole is only closed when the criterion is observable by a third party. "It is implemented"
+is not accepted; **the proof is the behavior seen**, not the test that proves itself.
 
-| Brecha                                                                                                                                                              | Critério de aceite                                                             | Como se prova                                |
+| Breach | Acceptance criteria | How to prove it |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------- |
-| **Faturamento e planos do operador de agentes** (eixo 2, o retainer) — não há tabela que fature o operador; a cobrança do revendedor (eixo 3, [ADR-0004](../adr/0004-cobranca-do-revendedor.md)) é outra coisa e não fecha esta brecha                                                                                    | Um operador emite cobrança de N clientes sem planilha paralela                 | a pergunta abaixo, respondida tabela a tabela           |
-| **Console de agência multi-cliente** — `app/admin/` é do administrador da instalação, com sessão de suporte auditada (`docs/support-sessions.md`), não uma carteira | Operar 3 clientes (modelo de agente, saúde, transferência) numa tela só        | Playwright contra o app rodando              |
-| **Pacotes de agente por nicho** — hoje são procedimento manual descrito nas skills                                                                                  | Criar um agente novo para um cliente a partir de um pacote, sem editar arquivo | sessão real + diff do agente publicado       |
-| **Aceite por cliente** — existe avaliação (`lib/ai/agents/avaliar-resposta-de-teste.ts`, `scripts/flywheel-judge-live.ts`), não um portão de entrega por conta      | Um agente só é entregue e cobrado com o conjunto de avaliação aprovado         | rodada de avaliação com resultado registrado |
-| **MCP público** — declarado fora do MVP em `docs/specs/11-spec-mcp-server-internal.md`                                                                              | Cliente pluga o próprio agente com uma API key                                 | token real + chamada de tool observada       |
-| **SLA e observabilidade por conta** — `lib/agent-engine/obs/metrics.ts` e `lib/agent-engine/health/circuit.ts` existem, falta a superfície por cliente              | Um cliente vê a saúde do próprio agente sem acesso interno                     | tela real por organização                    |
+| **Agent operator billing and plans** (axis 2, the retainer) — there is no table that invoices the operator; the reseller's charge (axis 3, [ADR-0004](../adr/0004-cobranca-do-revendedor.md)) is something else and does not close this loophole | An operator issues charges to N customers without a parallel spreadsheet | the question below, answered table by table |
+| **Multi-Client Agency Console** — `app/admin/` is from the installation administrator, with audited support session (`docs/support-sessions.md`), not a wallet | Operate 3 clients (agent model, health, transfer) on a single screen | Playwright against the app running |
+| **Agent packages by niche** — today they are a manual procedure described in skills | Create a new agent for a customer from a package, without editing a file | real session + published agent diff |
+| **Accepted by customer** — there is evaluation (`lib/ai/agents/avaliar-resposta-de-teste.ts`, `scripts/flywheel-judge-live.ts`), not a delivery gate per account | An agent is only delivered and billed with the approved assessment suite | round of evaluation with results recorded |
+| **MCP public** — declared outside of MVP at `docs/specs/11-spec-mcp-server-internal.md` | Customer plugs in own agent with an API key | real token + observed tool call |
+| **SLA and observability per account** — `lib/agent-engine/obs/metrics.ts` and `lib/agent-engine/health/circuit.ts` exist, surface per customer is missing | A customer sees their own agent's health without inside access | real screen by organization |
 
-A régua da primeira linha é uma **pergunta**, não uma contagem. Liste as tabelas do schema com
-cara de cobrança:
+The ruler on the first line is a **question**, not a count. List the schema tables with
+billing face:
 
 ```bash
 grep -oiE 'create table (if not exists )?"?public"?\."?[a-z_]+' supabase/baseline.sql \
   | tr -d '"' | grep -iE 'invoice|billing|fatura|plan|assinatura|subscription|cobranca|quota|credit'
 ```
 
-e responda, para cada linha: **esta tabela fatura o retainer de um cliente operado?** A brecha só
-fecha quando alguma responder "sim". Duas classes de linha respondem "não" e não fecham nada:
+and answer, for each line: **does this table invoice the retainer of an operated client?** The loophole only
+closes when one answers "yes". Two line classes answer "no" and don't close anything:
 
-- tabela de outro domínio que casa o nome — `account_plans` é o plano de contas do caixa,
-  `push_subscriptions` é inscrição de notificação;
-- as tabelas `cobranca_*`, quando existirem: são a cobrança **do revendedor** (eixo 3,
-  [ADR-0004](../adr/0004-cobranca-do-revendedor.md)) — o dono da instalação cobrando as empresas
-  que atende, com plano fixo. Não medem nem faturam operação de agentes.
+- table from another domain that matches the name — `account_plans` is the cashier's chart of accounts,
+`push_subscriptions` is notification subscription;
+- the tables `cobranca_*`, when they exist: are charged **by the reseller** (axis 3,
+[ADR-0004](../adr/0004-cobranca-do-revendedor.md)) — the owner of the facility charging companies
+that serves, with a fixed plan. They do not measure or invoice agent operations.
 
-A régua anterior devolvia zero, e hoje esse zero é verdadeiro — mas por sorte: ela só via
-`public.x` sem aspas (o trecho do dump, escrito `"public"."x"`, ficava fora) e só casava nomes em
-inglês. As tabelas `cobranca_*` passariam por ela invisíveis pelo nome, e o zero seguiria lido como
-"a brecha está aberta" pelo motivo errado.
+The previous ruler returned zero, and today that zero is true — but luckily: it only saw
+`public.x` without quotation marks (the part of the dump, written `"public"."x"`, was left out) and only matched names in
+English. The tables `cobranca_*` would pass through it invisible by name, and the zero would continue to be read as
+"the gap is open" for the wrong reason.
 
 ---
 
 ## 4. Proibido
 
-1. **Não reverter a fusão do Vendaval.** Ela foi decidida e executada; o cérebro está em
-   `lib/agent-engine/`. Tirar o runtime de volta é o refactor mais caro do repositório e não se
-   paga com prova comercial nenhuma. O CRM como função já se obtém via MCP, sem mover arquivo.
-2. **Não construir faturamento antes do primeiro operador que paga.** Sem cliente pagante, o
-   desenho do medidor é adivinhação. Vale para o faturamento do **operador de agentes** (o
-   retainer, §0), não para a cobrança do revendedor, que é outro eixo e tem decisão própria
+1. **Do not reverse the Vendaval merger.** It was decided and executed; the brain is in
+`lib/agent-engine/`. Taking the runtime back is the most expensive refactor in the repository and it is not
+paid with no commercial proof. CRM as a function can already be obtained via MCP, without moving the file.
+2. **Do not build billing before the first operator who pays.** Without a paying customer, the
+Meter drawing is guesswork. Valid for the billing of the **agent operator** (the
+retainer, §0), not for charging the reseller, which is another axis and has its own decision
    ([ADR-0004](../adr/0004-cobranca-do-revendedor.md)).
-3. **Não cobrar por licença nem por assento** (invariantes 1 e 2). A proibição é do
-   **mantenedor e do operador de agentes**. Quem instala e cobra as empresas da própria instalação
-   escolhe planos, preço e limites — inclusive de pessoas — como configuração dele, e todo limite
-   nasce nulo, isto é, sem teto, até ele definir um (ADR-0004).
-4. **Não inventar preço, SLA nem número.** O primeiro cliente real define os três.
-5. **Não perseguir certificação** (SOC 2, ISO 27001), multi-região ou idioma adicional enquanto
-   não houver demanda enterprise em mãos — está declarado fora de escopo de propósito.
-6. **Não caçar paridade de funcionalidade sem cliente que a pague.** Campanhas com template
-   oficial e canais adicionais entram quando um cliente pagante os pedir, não antes.
+3. **Do not charge for license or seat** (invariants 1 and 2). The prohibition is
+**maintainer and agent operator**. Who installs and charges the installation companies themselves
+choose plans, price and limits — including people — as its configuration, and any limit
+He is born null, that is, without a roof, until he defines one (ADR-0004).
+4. **Don't invent price, SLA or number.** The first real customer defines all three.
+5. **Do not pursue certification** (SOC 2, ISO 27001), multi-region or additional language while
+there is no enterprise demand at hand — it is declared out of scope on purpose.
+6. **Do not seek functionality parity without a paying customer.** Campaigns with template
+official and additional channels come in when a paying customer requests them, not before.
 
 ---
 
-## 5. Sequência — cada fase termina em prova de realidade
+## 5. Sequence — each phase ends in reality check
 
-A regra que vale sobre todas, escrita pelo plano de fusão que antecedeu esta:
+The rule that applies to all, written by the merger plan that preceded this one:
 
-> _"O projeto anterior falhou por UM motivo: tudo foi validado contra testes, mocks e dados de
-> replay — nada contra a realidade."_
+> _"The previous project failed for ONE reason: everything was validated against tests, mocks and data from
+> replay — nothing against reality."_
 
-1. ✅ **Fronteira e unidade de cobrança escritas** (2026-09-13). A unidade é retainer por cliente
-   operado; a lei está nesta doutrina e o trabalho seguinte está em
+1. ✅ **Border and billing unit written** (2026-09-13). The unit is retainer per customer
+operated; the law is in this doctrine and the following work is in
    `docs/specs/19-spec-console-de-agencia.md`.
-2. ⏳ **Um cliente real**: WhatsApp real, agente respondendo, dinheiro real. Não é demo. **Nada
-   depois desta linha avança sem ela.**
-3. **Console de agência**, com um operador usando de verdade (spec 19).
-4. **Pacotes de agente por nicho**, derivados do que a fase 3 provou.
-5. **Aceite por cliente** como condição de entrega e de cobrança.
+2. ⏳ **A real customer**: WhatsApp real, agent responding, real money. It's not a demo. **Nothing
+after this line, proceed without it.**
+3. **Agency console**, with an operator actually using it (spec 19).
+4. **Agent packages by niche**, derived from what phase 3 proved.
+5. **Accepted by customer** as a condition of delivery and billing.
 
-Cada fase herda a doutrina de QA visual: a prova é a tela observada como um leigo a usaria, com
-evidência visual. `curl` não conta.
+Each phase inherits the doctrine of visual QA: the proof is the screen observed as a layman would use it, with
+visual evidence. `curl` doesn't count.
 
 ---
 
-## 6. Critério de corte
+## 6. Cut-off criteria
 
-**Se três retainers de agência não fecharem em 90 dias com o produto de hoje, a tese está errada
-para este ativo** — e o caminho de volta é competir com CRMs de PME, onde as brechas são poucas e
-concretas, em vez de reescrever a identidade do projeto.
+**If three agency retainers don't close in 90 days with today's product, the thesis is wrong
+for this asset** — and the way back is to compete with CRMs of SMEs, where loopholes are few and
+concrete, rather than rewriting the project’s identity.
 
-O critério existe para ser escrito **antes** e não depois: sem ele, o custo afundado decide por
-você.
+The criterion exists to be written **before** and not after: without it, the sunk cost decides for
+you.

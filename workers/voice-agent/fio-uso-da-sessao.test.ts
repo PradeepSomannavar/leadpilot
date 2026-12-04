@@ -2,9 +2,9 @@ import { EventEmitter } from "node:events";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// WebSocket de brinquedo: nenhum byte sai para a OpenAI.
+
 vi.mock("ws", async () => {
-  // Import dentro da fábrica: o `vi.mock` é içado acima dos imports do arquivo.
+
   const { EventEmitter: Emissor } = await import("node:events");
   class FakeWs extends Emissor {
     static OPEN = 1;
@@ -13,16 +13,16 @@ vi.mock("ws", async () => {
     close = vi.fn();
     constructor() {
       super();
-      ultimoWs.atual = this;
+      lastWs.atual = this;
     }
   }
   return { default: FakeWs };
 });
-const ultimoWs = vi.hoisted(() => ({ atual: null as EventEmitter | null }));
+const lastWs = vi.hoisted(() => ({ atual: null as EventEmitter | null }));
 
 import { AudioSocketCallBridge } from "./audioSocketBridge";
 
-function socketDeBrinquedo() {
+function socketOfBrinquedo() {
   const s = new EventEmitter() as EventEmitter & Record<string, unknown>;
   s.setNoDelay = vi.fn();
   s.write = vi.fn();
@@ -31,14 +31,14 @@ function socketDeBrinquedo() {
   return s;
 }
 
-let ponte: AudioSocketCallBridge | null = null;
+let bridge: AudioSocketCallBridge | null = null;
 afterEach(() => {
-  ponte?.close();
-  ponte = null;
+  bridge?.close();
+  bridge = null;
 });
 
-function abrir() {
-  ponte = new AudioSocketCallBridge(socketDeBrinquedo() as never, {
+function open() {
+  bridge = new AudioSocketCallBridge(socketOfBrinquedo() as never, {
     callId: "call1",
     organizationId: "org1",
     agentInstructions: "",
@@ -50,12 +50,12 @@ function abrir() {
     knowledgeSourceIdsPromise: Promise.resolve([]),
     searchKnowledge: async () => ({ trechos: [] }),
   });
-  return { ponte, ws: ultimoWs.atual! };
+  return { ponte: bridge, ws: lastWs.atual! };
 }
 
-describe("ponte de voz: uso da sessão", () => {
-  it("soma o usage de cada response.done", () => {
-    const { ponte, ws } = abrir();
+describe("voice bridge: session usage", () => {
+  it("sums the usage of each response.done", () => {
+    const { ponte: bridge, ws } = open();
     const usage = {
       input_tokens: 100,
       output_tokens: 40,
@@ -65,24 +65,24 @@ describe("ponte de voz: uso da sessão", () => {
     ws.emit("message", Buffer.from(JSON.stringify({ type: "response.done", response: { output: [], usage } })));
     ws.emit("message", Buffer.from(JSON.stringify({ type: "response.done", response: { output: [], usage } })));
 
-    const sessao = ponte.usoDaSessao();
-    expect(sessao.modelo).toBe("gpt-realtime");
-    expect(sessao.uso.respostas).toBe(2);
-    expect(sessao.uso.entrada).toBe(200);
-    expect(sessao.uso.saida).toBe(80);
-    expect(sessao.uso.saidaAudio).toBe(70);
-    expect(sessao.erro).toBeNull();
+    const session = bridge.usoDaSessao();
+    expect(session.modelo).toBe("gpt-realtime");
+    expect(session.uso.respostas).toBe(2);
+    expect(session.uso.entrada).toBe(200);
+    expect(session.uso.saida).toBe(80);
+    expect(session.uso.saidaAudio).toBe(70);
+    expect(session.erro).toBeNull();
   });
 
-  it("handshake recusado fica guardado como erro da sessão", async () => {
-    const { ponte, ws } = abrir();
-    const res = new EventEmitter() as EventEmitter & { statusCode?: number };
-    res.statusCode = 401;
-    ws.emit("unexpected-response", {}, res);
-    res.emit("data", "invalid_api_key");
-    res.emit("end");
+  it("refused handshake is saved as a session error", async () => {
+    const { ponte: bridge, ws } = open();
+    const response = new EventEmitter() as EventEmitter & { statusCode?: number };
+    response.statusCode = 401;
+    ws.emit("unexpected-response", {}, response);
+    response.emit("data", "invalid_api_key");
+    response.emit("end");
 
-    expect(ponte.usoDaSessao().erro).toEqual({
+    expect(bridge.usoDaSessao().erro).toEqual({
       message: "handshake rejeitado: invalid_api_key",
       status: 401,
     });

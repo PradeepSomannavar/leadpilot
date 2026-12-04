@@ -8,27 +8,23 @@ import { UsersThree } from "@/lib/ui/icons";
 
 interface Props {
   contactId: string;
-  /** Responsável pela conversa (`conversations.assigned_to_user_id`) ou `null`. */
   quemAtendeId: string | null | undefined;
 }
 
-/** FAIXA EM CIMA DO CHAT: "este cliente pertence à carteira de A" (#2591, regra 2). */
-export function FaixaDaCarteira({ contactId, quemAtendeId }: Props) {
+export function FaixaDaCarteira({ contactId, quemAtendeId: whoServesId }: Props) {
   const t = useT();
-  const carteira = useCarteiraDoContato(contactId, true);
-  // O nome do dono sai da mesma lista do cartão (uma fonte de nomes só). O teto
-  // dela é `agent`+, o mesmo de quem vê a faixa.
-  const membros = useAssignableMembers(true);
+  const portfolio = useCarteiraDoContato(contactId, true);
+  const members = useAssignableMembers(true);
 
-  const donoId = carteira.data?.dono_user_id ?? null;
-  const estado = estadoDaCarteira(
-    { dono_user_id: donoId, qualificado: carteira.data?.qualificado === true },
-    quemAtendeId,
+  const ownerId = portfolio.data?.dono_user_id ?? null;
+  const state = estadoDaCarteira(
+    { dono_user_id: ownerId, qualificado: portfolio.data?.qualificado === true },
+    whoServesId,
   );
-  if (!faixaDaCarteiraAparece(estado)) return null;
+  if (!faixaDaCarteiraAparece(state)) return null;
 
-  const membro = (membros.data ?? []).find((m) => m.user_id === donoId) ?? null;
-  const nomeDoDono = membro?.full_name ?? t("another salesperson");
+  const member = (members.data ?? []).find((m) => m.user_id === ownerId) ?? null;
+  const nameOfOwner = member?.full_name ?? t("another salesperson");
 
   return (
     <div
@@ -38,7 +34,7 @@ export function FaixaDaCarteira({ contactId, quemAtendeId }: Props) {
     >
       <UsersThree size={16} weight="duotone" aria-hidden />
       <span className="min-w-0 break-words">
-        {t("This customer belongs to {nome}'s portfolio.").replace("{nome}", nomeDoDono)}
+        {t("This customer belongs to {nome}'s portfolio.").replace("{nome}", nameOfOwner)}
       </span>
     </div>
   );

@@ -6,32 +6,30 @@ import {
   modoDeCampanhaDoCanal,
 } from "./capabilities";
 
-describe("modoDeCampanhaDoCanal", () => {
-  it("QR manda texto livre; oficial direto e parceiro mandam modelo aprovado", () => {
+describe("Channel campaign mode", () => {
+  it("QR sends free text; direct official and partner channels send approved templates", () => {
     expect(modoDeCampanhaDoCanal("waha")).toBe("text");
     expect(modoDeCampanhaDoCanal("meta_cloud")).toBe("template");
     expect(modoDeCampanhaDoCanal("zernio")).toBe("template");
   });
 
-  it("e-mail é MODO de campanha: assunto + corpo, sem número (#3441)", () => {
-    // O canal de e-mail não é `channel_sessions`: quem o nomeia é a constante,
-    // porque o modo continua saindo da capability do canal.
+  it("Email is a campaign MODE: subject + body without a number (#3441)", () => {
     expect(modoDeCampanhaDoCanal(CANAL_DE_CAMPANHA_EMAIL)).toBe("email");
   });
 
-  it("rede social não faz campanha; provider desconhecido não derruba a tela", () => {
+  it("Social networks cannot campaign; unknown providers do not crash the screen", () => {
     expect(modoDeCampanhaDoCanal("zernio_social")).toBeNull();
     expect(modoDeCampanhaDoCanal("um_provider_do_futuro")).toBeNull();
     expect(modoDeCampanhaDoCanal(null)).toBeNull();
   });
 
-  it("o bot (#3440) escreve livre na conversa e mesmo assim não faz campanha", () => {
+  it("The bot (#3440) writes free conversation text but still cannot campaign", () => {
     expect(modoDeCampanhaDoCanal("telegram")).toBeNull();
   });
 });
 
-describe("canalTemRiscoDeBanimento", () => {
-  it("só o QR liga aquecimento e teto anti-ban; desconhecido erra para o lado lento", () => {
+describe("Channel ban risk", () => {
+  it("Only QR enables warming and anti-ban limits; unknown channels err toward slower sending", () => {
     expect(canalTemRiscoDeBanimento("waha")).toBe(true);
     expect(canalTemRiscoDeBanimento("meta_cloud")).toBe(false);
     expect(canalTemRiscoDeBanimento("zernio")).toBe(false);

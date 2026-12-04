@@ -1,41 +1,40 @@
-/** Semente do módulo "Extensões" (/app/extensions). */
 import { createHash } from "node:crypto";
 
 import { type Contexto, exigir } from "../semear-demonstracao";
 
-const ORIGEM = "https://catalogo.guiasdeclinica.com.br";
+const ORIGIN = "https://catalogo.guiasdeclinica.com.br";
 const EDITOR = "guias-clinica";
 const HOST_API = { min: 1, max: 2 };
-const PADRAO = { density: "comfortable", show_description: true } as const;
+const DEFAULT = { density: "comfortable", show_description: true } as const;
 
-type Texto = { "pt-BR": string };
-const pt = (s: string): Texto => ({ "pt-BR": s });
+type Text = { "pt-BR": string };
+const pt = (s: string): Text => ({ "pt-BR": s });
 
 type Card = {
   id: string;
-  title: Texto;
-  description: Texto;
+  title: Text;
+  description: Text;
   icon: "ListChecks" | "BookOpen" | "Lightbulb";
-  blocks: Array<{ heading: Texto; body: Texto }>;
-  action: { label: Texto; capability: string };
+  blocks: Array<{ heading: Text; body: Text }>;
+  action: { label: Text; capability: string };
 };
-type Pacote = {
+type Package = {
   name: string;
   version: string;
   permissions: string[];
-  display: { title: Texto; summary: Texto; category: "productivity" | "sales" | "service"; icon: Card["icon"] };
+  display: { title: Text; summary: Text; category: "productivity" | "sales" | "service"; icon: Card["icon"] };
   cards: Card[];
   tags: string[];
   published_at: string;
 };
 
-const ROTEIRO_DISPLAY: Pacote["display"] = {
+const SCRIPT_DISPLAY: Package["display"] = {
   title: pt("Roteiro da primeira consulta"),
   summary: pt("Passo a passo para a recepção marcar e preparar a primeira consulta de um paciente novo."),
   category: "service",
   icon: "ListChecks",
 };
-const roteiroCards = (comPreparo: boolean): Card[] => [
+const scriptCards = (withPreparation: boolean): Card[] => [
   {
     id: "marcar-primeira-consulta",
     title: pt("Marcar a primeira consulta"),
@@ -44,7 +43,7 @@ const roteiroCards = (comPreparo: boolean): Card[] => [
     blocks: [
       { heading: pt("Antes de marcar"), body: pt("Confirme o nome completo, o telefone com WhatsApp e se a consulta é particular ou por convênio.") },
       { heading: pt("Na hora de marcar"), body: pt("Ofereça dois horários livres da especialidade e anote a preferência do paciente.") },
-      ...(comPreparo
+      ...(withPreparation
         ? [{ heading: pt("Depois de marcar"), body: pt("Envie o endereço da clínica e o preparo da consulta, se houver.") }]
         : []),
     ],
@@ -52,14 +51,14 @@ const roteiroCards = (comPreparo: boolean): Card[] => [
   },
 ];
 
-const PACOTES: Pacote[] = [
+const PACKAGES: Package[] = [
   {
     name: "roteiro-primeira-consulta", version: "1.0.0", permissions: ["navigation.agenda"],
-    display: ROTEIRO_DISPLAY, cards: roteiroCards(false), tags: ["recepcao", "agenda"], published_at: "2026-08-12",
+    display: SCRIPT_DISPLAY, cards: scriptCards(false), tags: ["recepcao", "agenda"], published_at: "2026-08-12",
   },
   {
     name: "roteiro-primeira-consulta", version: "1.1.0", permissions: ["navigation.agenda"],
-    display: ROTEIRO_DISPLAY, cards: roteiroCards(true), tags: ["recepcao", "agenda"], published_at: "2026-10-02",
+    display: SCRIPT_DISPLAY, cards: scriptCards(true), tags: ["recepcao", "agenda"], published_at: "2026-10-02",
   },
   {
     name: "retorno-de-pacientes", version: "1.0.0", permissions: ["navigation.tasks", "navigation.contacts"],
@@ -117,41 +116,38 @@ const PACOTES: Pacote[] = [
   },
 ];
 
-/** O documento do pacote: os bytes que o catálogo anuncia e que a instalação grava. */
-function documento(p: Pacote) {
-  const manifesto = {
+function document(p: Package) {
+  const manifest = {
     format_version: 1, profile: "declarative", publisher: EDITOR, name: p.name, version: p.version, license: "MIT",
     host_api: HOST_API, permissions: p.permissions, dependencies: [], data: { mode: "none" }, display: p.display,
-    configuration: PADRAO, contributions: { crm_cards: p.cards },
+    configuration: DEFAULT, contributions: { crm_cards: p.cards },
   };
-  const texto = JSON.stringify(manifesto);
-  const bytes = Buffer.from(texto, "utf8");
-  return { manifesto, texto, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.byteLength };
+  const text = JSON.stringify(manifest);
+  const bytes = Buffer.from(text, "utf8");
+  return { manifesto: manifest, texto: text, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.byteLength };
 }
 
-/** Id de recibo estável para o mesmo pedido (formato UUID v4, que a tela confere). */
-function idDe(chave: string) {
-  const h = createHash("sha256").update(`curso-extensoes:${chave}`).digest("hex");
+function idOf(key: string) {
+  const h = createHash("sha256").update(`curso-extensoes:${key}`).digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
-function canonico(v: unknown): string {
-  if (Array.isArray(v)) return `[${v.map(canonico).join(",")}]`;
+function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
   if (v && typeof v === "object") {
-    return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonico((v as Record<string, unknown>)[k])}`).join(",")}}`;
+    return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`).join(",")}}`;
   }
   return JSON.stringify(v);
 }
 
-type Instalacao = { id: string; version: string; revision: number; removed_at: string | null };
+type Installation = { id: string; version: string; revision: number; removed_at: string | null };
 
 export async function semear(c: Contexto) {
-  const { db, org, pessoa } = c;
-  const ator = pessoa.helena;
-  const docs = new Map(PACOTES.map((p) => [`${p.name}@${p.version}`, documento(p)]));
+  const { db, org, pessoa: person } = c;
+  const actor = person.helena;
+  const docs = new Map(PACKAGES.map((p) => [`${p.name}@${p.version}`, document(p)]));
 
-  // ---------- catálogo admitido ----------
-  const entradas = PACOTES.map((p) => {
+  const entries = PACKAGES.map((p) => {
     const d = docs.get(`${p.name}@${p.version}`)!;
     return {
       publisher: EDITOR, name: p.name, version: p.version, license: "MIT", host_api: HOST_API, display: p.display,
@@ -159,74 +155,70 @@ export async function semear(c: Contexto) {
       publisher_label: "Guias de Clínica", tags: p.tags, published_at: p.published_at,
     };
   });
-  const atual = exigir(await db.from("extension_catalogs").select("id, revision, digest, snapshot").eq("origin", ORIGEM), "catálogo") as Array<{
+  const current = exigir(await db.from("extension_catalogs").select("id, revision, digest, snapshot").eq("origin", ORIGIN), "catálogo") as Array<{
     id: string; revision: number; digest: string; snapshot: { entries: unknown };
   }>;
-  let catalogoId = atual[0]?.id;
-  // o banco devolve o jsonb com as chaves reordenadas: compara na forma canônica
-  if (!atual[0] || canonico(atual[0].snapshot.entries) !== canonico(entradas)) {
-    const revisao = (atual[0]?.revision ?? 0) + 1;
-    const snapshot = { format_version: 1, origin: ORIGEM, revision: revisao, entries: entradas };
+  let catalogId = current[0]?.id;
+  if (!current[0] || canonical(current[0].snapshot.entries) !== canonical(entries)) {
+    const revision = (current[0]?.revision ?? 0) + 1;
+    const snapshot = { format_version: 1, origin: ORIGIN, revision: revision, entries: entries };
     const digest = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
     const r = exigir(await db.rpc("fn_extensions_admit_catalog", {
-      p_actor: ator, p_operation: idDe(`admitir:${digest}`), p_snapshot: snapshot, p_digest: digest,
+      p_actor: actor, p_operation: idOf(`admitir:${digest}`), p_snapshot: snapshot, p_digest: digest,
     }), "admitir catálogo") as { catalog_id: string };
-    catalogoId = r.catalog_id;
+    catalogId = r.catalog_id;
   }
 
-  // ---------- instalações (instalar ou trocar até a versão-alvo) ----------
-  async function lerInstalacao(name: string): Promise<Instalacao | null> {
-    const linhas = exigir(await db.from("extension_installations").select("id, version, revision, removed_at")
-      .eq("catalog_id", catalogoId!).eq("publisher", EDITOR).eq("name", name), `instalação ${name}`) as Instalacao[];
-    return linhas[0] ?? null;
+  async function readInstallation(name: string): Promise<Installation | null> {
+    const rows = exigir(await db.from("extension_installations").select("id, version, revision, removed_at")
+      .eq("catalog_id", catalogId!).eq("publisher", EDITOR).eq("name", name), `instalação ${name}`) as Installation[];
+    return rows[0] ?? null;
   }
-  async function instalar(name: string, version: string, inst: Instalacao | null) {
-    const esperada = inst?.revision ?? null;
-    const op = idDe(`instalar:${name}@${version}:${esperada ?? "nenhuma"}`);
-    const preparo = exigir(await db.rpc("fn_extensions_prepare_install", {
-      p_actor: ator, p_operation: op, p_catalog: catalogoId, p_publisher: EDITOR, p_name: name, p_version: version,
-      p_expected_installation_revision: esperada,
+  async function install(name: string, version: string, inst: Installation | null) {
+    const expected = inst?.revision ?? null;
+    const op = idOf(`instalar:${name}@${version}:${expected ?? "nenhuma"}`);
+    const preparation = exigir(await db.rpc("fn_extensions_prepare_install", {
+      p_actor: actor, p_operation: op, p_catalog: catalogId, p_publisher: EDITOR, p_name: name, p_version: version,
+      p_expected_installation_revision: expected,
     }), `preparar ${name}@${version}`) as { status: string };
-    if (preparo.status !== "preparing") return;
+    if (preparation.status !== "preparing") return;
     const d = docs.get(`${name}@${version}`)!;
     exigir(await db.rpc("fn_extensions_finish_install", {
-      p_actor: ator, p_operation: op, p_manifest: d.manifesto, p_sha256: d.sha256, p_byte_length: d.bytes, p_document: d.texto,
+      p_actor: actor, p_operation: op, p_manifest: d.manifesto, p_sha256: d.sha256, p_byte_length: d.bytes, p_document: d.texto,
     }), `concluir ${name}@${version}`);
   }
-  // [nome, versões na ordem em que entram] — a última é a vigente, a penúltima fica como anterior
-  const ALVOS: Array<[string, string[]]> = [
+  const TARGETS: Array<[string, string[]]> = [
     ["roteiro-primeira-consulta", ["1.0.0", "1.1.0"]],
     ["retorno-de-pacientes", ["1.0.0"]],
   ];
   const ids: string[] = [];
-  for (const [name, versoes] of ALVOS) {
-    let inst = await lerInstalacao(name);
+  for (const [name, versions] of TARGETS) {
+    let inst = await readInstallation(name);
     if (!inst) {
-      for (const v of versoes) {
-        await instalar(name, v, inst);
-        inst = await lerInstalacao(name);
+      for (const v of versions) {
+        await install(name, v, inst);
+        inst = await readInstallation(name);
       }
-    } else if (inst.removed_at || inst.version !== versoes.at(-1)) {
-      await instalar(name, versoes.at(-1)!, inst);
-      inst = await lerInstalacao(name);
+    } else if (inst.removed_at || inst.version !== versions.at(-1)) {
+      await install(name, versions.at(-1)!, inst);
+      inst = await readInstallation(name);
     }
-    if (!inst || inst.version !== versoes.at(-1) || inst.removed_at) throw new Error(`instalação ${name} não convergiu`);
+    if (!inst || inst.version !== versions.at(-1) || inst.removed_at) throw new Error(`instalação ${name} não convergiu`);
     ids.push(inst.id);
   }
 
-  // ---------- na Clínica Bem Viver: instaladas, mas desativadas ----------
   for (const id of ids) {
-    const vinculo = exigir(await db.from("organization_extensions").select("enabled, configuration, revision")
+    const link = exigir(await db.from("organization_extensions").select("enabled, configuration, revision")
       .eq("organization_id", org).eq("installation_id", id), "vínculo") as Array<{
       enabled: boolean; configuration: Record<string, unknown>; revision: number;
     }>;
-    const v = vinculo[0];
-    const igual = v && !v.enabled && v.configuration.density === PADRAO.density
-      && v.configuration.show_description === PADRAO.show_description && !("theme" in v.configuration);
-    if (!v || igual) continue;
+    const v = link[0];
+    const equal = v && !v.enabled && v.configuration.density === DEFAULT.density
+      && v.configuration.show_description === DEFAULT.show_description && !("theme" in v.configuration);
+    if (!v || equal) continue;
     exigir(await db.rpc("fn_extensions_configure", {
-      p_actor: ator, p_organization: org, p_installation: id, p_operation: idDe(`configurar:${org}:${id}:${v.revision}`),
-      p_expected_revision: v.revision, p_enabled: false, p_configuration: PADRAO,
+      p_actor: actor, p_organization: org, p_installation: id, p_operation: idOf(`configurar:${org}:${id}:${v.revision}`),
+      p_expected_revision: v.revision, p_enabled: false, p_configuration: DEFAULT,
     }), "desativar na organização");
   }
 }

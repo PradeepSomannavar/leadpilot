@@ -1,7 +1,3 @@
-/**
- * O LEMBRETE AO DONO — o WhatsApp de quem atende é lembrado ANTES de cada
- * horário, nos mesmos degraus do lembrete do cliente, com o link da reunião.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { partesNoFuso } from "@/lib/agenda/fuso";
@@ -28,12 +24,9 @@ import {
 import { montarLembreteAoDono } from "./texto-do-aviso-de-agendamento";
 import type { AlvoDaEntregaDeAgendamento } from "./vocabulario-do-aviso-de-agendamento";
 
-/** Maior antecedência aceita pelo tipo (43200 min = 30 dias) — o horizonte da varredura. */
-const HORIZONTE_MS = 43_200 * 60_000;
-/** Teto de compromissos por organização numa rodada; ordem por início, os próximos primeiro. */
-const TETO_POR_RODADA = 100;
+const HORIZON_MS = 43_200 * 60_000;
+const LIMIT_PER_RUN = 100;
 
-/** O compromisso a lembrar, com os degraus do tipo dele. */
 export interface CompromissoDoLembrete {
   id: string;
   starts_at: string;
@@ -49,12 +42,9 @@ export interface CompromissoDoLembrete {
 }
 
 export interface LembreteAoDonoDb {
-  /** `confirmed`, futuros até o horizonte, de tipo com lembrete ligado. */
-  compromissosALembrar(orgId: string, agora: Date, ate: Date): Promise<CompromissoDoLembrete[]>;
-  /** Os lembretes já reivindicados deste compromisso para ESTE destino, de qualquer data. */
-  lembretesDoCompromisso(orgId: string, appointmentId: string, alvo: AlvoDaEntregaDeAgendamento): Promise<LembreteJaReivindicado[]>;
-  /** INSERT com a chave única; `criada:false` = já existia (outra rodada ou retomada). */
-  reivindicaLembrete(entrada: {
+  compromissosALembrar(orgId: string, now: Date, until: Date): Promise<CompromissoDoLembrete[]>;
+  lembretesDoCompromisso(orgId: string, appointmentId: string, target: AlvoDaEntregaDeAgendamento): Promise<LembreteJaReivindicado[]>;
+  reivindicaLembrete(entry: {
     organizationId: string;
     appointmentId: string;
     alvo: AlvoDaEntregaDeAgendamento;
@@ -63,90 +53,79 @@ export interface LembreteAoDonoDb {
     degrau: number;
     inicio: string;
   }): Promise<{ criada: boolean; entrega: EntregaDeAgendamento | null }>;
-  /**
-   * Cancela os lembretes PENDENTES que perderam o objeto: compromisso que não
-   * está mais `confirmed`, ou remarcado (início diferente do lembrado). …
-   */
   cancelaLembretesOrfaos(orgId: string): Promise<number>;
 }
 
 const skipped = (detail: string): DesfechoDoAvisoDeAgendamento => ({ status: "skipped", detail });
 
-/**
- * Aplica os lembretes ao dono de UMA organização. Chamado pelo cron
- * `app/api/v1/cron/agenda-resumo-do-dia`, a cada 10 minutos.
- */
 export async function aplicaLembretesAoDono(
   deps: Omit<AvisoDeAgendamentoDeps, "origemDoDreno">,
   db: LembreteAoDonoDb,
   orgId: string,
 ): Promise<{ enviados: number; desfechos: Record<string, number> }> {
-  const desfechos: Record<string, number> = {};
-  const contar = (chave: string) => {
-    desfechos[chave] = (desfechos[chave] ?? 0) + 1;
+  const outcomes: Record<string, number> = {};
+  const count = (key: string) => {
+    outcomes[key] = (outcomes[key] ?? 0) + 1;
   };
-  let enviados = 0;
+  let sent = 0;
 
   const cfg = await deps.db.carregaConfig(orgId);
-  const destinos = cfg ? destinosDe(cfg) : [];
-  if (!cfg || !cfg.ligado || cfg.lembrar_antes !== true || !cfg.channel_session_id || destinos.length === 0) {
-    contar("sem_configuracao");
-    return { enviados, desfechos };
+  const destinations = cfg ? destinosDe(cfg) : [];
+  if (!cfg || !cfg.ligado || cfg.lembrar_antes !== true || !cfg.channel_session_id || destinations.length === 0) {
+    count("sem_configuracao");
+    return { enviados: sent, desfechos: outcomes };
   }
   const channelSessionId = cfg.channel_session_id;
 
-  // O laço fecha ANTES de qualquer envio: o que ficou pendente de um horário
-  // cancelado ou remarcado não pode sair nesta rodada nem em outra.
-  const orfaos = await db.cancelaLembretesOrfaos(orgId);
-  if (orfaos > 0) desfechos.cancelados_por_mudanca = orfaos;
+  const orphans = await db.cancelaLembretesOrfaos(orgId);
+  if (orphans > 0) outcomes.cancelados_por_mudanca = orphans;
 
-  const agora = deps.clock();
-  const fuso = await deps.db.fusoDaOrganizacao(orgId);
-  if (ehMadrugada(partesNoFuso(agora, fuso).hora)) {
-    contar("madrugada");
-    return { enviados, desfechos };
+  const now = deps.clock();
+  const timezone = await deps.db.fusoDaOrganizacao(orgId);
+  if (ehMadrugada(partesNoFuso(now, timezone).hora)) {
+    count("madrugada");
+    return { enviados: sent, desfechos: outcomes };
   }
 
-  const compromissos = await db.compromissosALembrar(orgId, agora, new Date(agora.getTime() + HORIZONTE_MS));
-  for (const c of compromissos.slice(0, TETO_POR_RODADA)) {
-    const comeca = new Date(c.starts_at);
-    const marcadoEm = c.starts_at_marked_at ? new Date(c.starts_at_marked_at) : c.created_at ? new Date(c.created_at) : null;
+  const appointments = await db.compromissosALembrar(orgId, now, new Date(now.getTime() + HORIZON_MS));
+  for (const c of appointments.slice(0, LIMIT_PER_RUN)) {
+    const starts = new Date(c.starts_at);
+    const bookedAt = c.starts_at_marked_at ? new Date(c.starts_at_marked_at) : c.created_at ? new Date(c.created_at) : null;
     const link = linkDaReuniao(c);
 
-    const porDestino: Array<{ alvo: AlvoDaEntregaDeAgendamento; desfecho: DesfechoDoAvisoDeAgendamento }> = [];
-    for (const d of destinos) {
+    const byDestination: Array<{ alvo: AlvoDaEntregaDeAgendamento; desfecho: DesfechoDoAvisoDeAgendamento }> = [];
+    for (const d of destinations) {
       try {
-        const desfecho = await lembraUmDestino(deps, db, {
+        const outcome = await remindOneDestination(deps, db, {
           ...d,
           orgId,
           channelSessionId,
-          fuso,
-          agora,
+          fuso: timezone,
+          agora: now,
           compromisso: c,
-          comeca,
-          marcadoEm,
+          comeca: starts,
+          marcadoEm: bookedAt,
           link,
         });
-        porDestino.push({ alvo: d.alvo, desfecho });
+        byDestination.push({ alvo: d.alvo, desfecho: outcome });
       } catch (err) {
-        // Um destino que falha não leva os outros nem os próximos compromissos.
         logger.warn("[lembrete-ao-dono] destino falhou", {
           organizationId: orgId,
           alvo: d.alvo,
           causa: err instanceof Error ? err.name : "erro",
         });
-        porDestino.push({ alvo: d.alvo, desfecho: skipped("erro_no_destino") });
+        byDestination.push({ alvo: d.alvo, desfecho: skipped("erro_no_destino") });
       }
     }
-    if (porDestino.length === 0) continue;
-    const junto = juntaDesfechos(porDestino);
-    if (junto.status === "ok") enviados += 1;
-    contar(`${junto.status}:${(junto.detail ?? "").split(/[:| ]/)[0]}`);
+    if (byDestination.length === 0) continue;
+    const together = juntaDesfechos(byDestination);
+    if (together.status === "ok") sent += 1;
+    count(`${together.status}:${(together.detail ?? "").split(/[:| ]/)[0]}`);
   }
-  return { enviados, desfechos };
+  return { enviados: sent, desfechos: outcomes };
 }
 
-async function lembraUmDestino(
+async function remindOneDestination(
   deps: Omit<AvisoDeAgendamentoDeps, "origemDoDreno">,
   db: LembreteAoDonoDb,
   ctx: DestinoDoAviso & {
@@ -160,68 +139,63 @@ async function lembraUmDestino(
     link: ReturnType<typeof linkDaReuniao>;
   },
 ): Promise<DesfechoDoAvisoDeAgendamento> {
-  const { orgId, channelSessionId, fuso, agora, compromisso: c, comeca, marcadoEm, link, alvo, destino } = ctx;
+  const { orgId, channelSessionId, fuso: timezone, agora: now, compromisso: c, comeca: starts, marcadoEm: bookedAt, link, alvo: target, destino: destination } = ctx;
 
-  const ja = await db.lembretesDoCompromisso(orgId, c.id, alvo);
-  const degrau = degrauDoDonoAgora({ agora, comeca, degraus: c.degraus, marcadoEm, jaReivindicados: ja });
-  if (degrau === null) return skipped("ainda_nao");
-  // Já resolvido para esta data e este degrau: nem toca o banco de novo.
-  const resolvido = ja.find(
-    (r) => r.degrau === degrau && Date.parse(r.inicio) === comeca.getTime() && r.status !== "pendente",
+  const already = await db.lembretesDoCompromisso(orgId, c.id, target);
+  const step = degrauDoDonoAgora({ agora: now, comeca: starts, degraus: c.degraus, marcadoEm: bookedAt, jaReivindicados: already });
+  if (step === null) return skipped("ainda_nao");
+  const resolved = already.find(
+    (r) => r.degrau === step && Date.parse(r.inicio) === starts.getTime() && r.status !== "pendente",
   );
-  if (resolvido) return skipped(`ja_resolvido:${resolvido.status}`);
-  // Esperar o link NÃO reivindica: a rodada seguinte encontra o degrau livre.
-  if (esperaPeloLink(link, comeca, agora)) return skipped("link_da_reuniao_pendente");
+  if (resolved) return skipped(`ja_resolvido:${resolved.status}`);
+  if (esperaPeloLink(link, starts, now)) return skipped("link_da_reuniao_pendente");
 
-  const { criada, entrega } = await db.reivindicaLembrete({
+  const { criada: created, entrega: delivery } = await db.reivindicaLembrete({
     organizationId: orgId,
     appointmentId: c.id,
-    alvo,
-    destino,
+    alvo: target,
+    destino: destination,
     channelSessionId,
-    degrau,
-    inicio: comeca.toISOString(),
+    degrau: step,
+    inicio: starts.toISOString(),
   });
-  if (!entrega) return skipped("reivindicacao_sem_linha");
-  if (!criada) {
-    if (entrega.status !== "pendente") return skipped(`ja_resolvido:${entrega.status}`);
-    if (entrega.tentativas >= TETO_ABSOLUTO_DE_TENTATIVAS) return await condena(deps, orgId, entrega, "indeterminado", agora);
-    const desdeOToque = agora.getTime() - Date.parse(entrega.updated_at);
-    if (desdeOToque >= 0 && desdeOToque < JANELA_DE_REIVINDICACAO_MS) return skipped("another round is sending this reminder");
+  if (!delivery) return skipped("reivindicacao_sem_linha");
+  if (!created) {
+    if (delivery.status !== "pendente") return skipped(`ja_resolvido:${delivery.status}`);
+    if (delivery.tentativas >= TETO_ABSOLUTO_DE_TENTATIVAS) return await condena(deps, orgId, delivery, "indeterminado", now);
+    const sinceTouch = now.getTime() - Date.parse(delivery.updated_at);
+    if (sinceTouch >= 0 && sinceTouch < JANELA_DE_REIVINDICACAO_MS) return skipped("another round is sending this reminder");
   }
 
-  // O titular pediu para ser esquecido: nem o primeiro nome sai.
   if (c.contact_id && (await deps.db.contatoAnonimizado(orgId, c.contact_id))) {
-    await deps.db.atualizaEntrega(orgId, entrega.id, { status: "cancelado", erro_codigo: "titular_anonimizado" });
+    await deps.db.atualizaEntrega(orgId, delivery.id, { status: "cancelado", erro_codigo: "titular_anonimizado" });
     return skipped("titular_anonimizado");
   }
 
-  const marca = await deps.db.marcaDaOrganizacao(orgId);
-  const [cliente, servico] = await Promise.all([
+  const mark = await deps.db.marcaDaOrganizacao(orgId);
+  const [customer, service] = await Promise.all([
     c.contact_id ? deps.db.nomeDoContato(orgId, c.contact_id) : Promise.resolve(null),
     c.event_type_id ? deps.db.nomeDoServico(orgId, c.event_type_id) : Promise.resolve(null),
   ]);
   const body = montarLembreteAoDono({
-    marca: marca.nome,
-    idioma: marca.idioma,
-    cliente,
-    servico: servico ?? c.title,
-    inicio: comeca,
-    fuso,
-    degrauMin: degrau,
+    marca: mark.nome,
+    idioma: mark.idioma,
+    cliente: customer,
+    servico: service ?? c.title,
+    inicio: starts,
+    fuso: timezone,
+    degrauMin: step,
     link: link.url,
     linkPendente: link.estado === "pendente",
   });
-  return await entrega_(deps, { orgId, channelSessionId, destino, entrega, agora, body });
+  return await entrega_(deps, { orgId, channelSessionId, destino: destination, entrega: delivery, agora: now, body });
 }
 
-// Adapter de produção. TODA consulta filtra `organization_id` À MÃO: o client
-// é o de service role, e a organização vem da varredura do cron.
 
-const COLUNAS_DA_ENTREGA =
+const DELIVERY_COLUMNS =
   "id, organization_id, appointment_id, evento, alvo, destino, status, tentativas, created_at, updated_at";
 
-interface TipoDoLembrete {
+interface ReminderType {
   reminder_enabled: boolean;
   reminder_minutes_before: number | null;
   reminder_extra_offsets_minutes: number[] | null;
@@ -229,7 +203,7 @@ interface TipoDoLembrete {
 
 export function createSupabaseLembreteAoDonoDb(admin: SupabaseClient): LembreteAoDonoDb {
   return {
-    async compromissosALembrar(orgId, agora, ate) {
+    async compromissosALembrar(orgId, now, until) {
       const { data, error } = await admin
         .from("calendar_appointments")
         .select(
@@ -239,15 +213,15 @@ export function createSupabaseLembreteAoDonoDb(admin: SupabaseClient): LembreteA
         .eq("organization_id", orgId)
         .eq("status", "confirmed")
         .eq("calendar_event_types.reminder_enabled", true)
-        .gt("starts_at", agora.toISOString())
-        .lte("starts_at", ate.toISOString())
+        .gt("starts_at", now.toISOString())
+        .lte("starts_at", until.toISOString())
         .order("starts_at", { ascending: true })
-        .limit(TETO_POR_RODADA);
+        .limit(LIMIT_PER_RUN);
       if (error) throw new Error(error.message);
       return ((data ?? []) as unknown as Array<Record<string, unknown>>).map((l) => {
-        const bruto = l.calendar_event_types as TipoDoLembrete | TipoDoLembrete[] | null;
-        const tipo = Array.isArray(bruto) ? (bruto[0] ?? null) : bruto;
-        const degraus = [tipo?.reminder_minutes_before ?? null, ...(tipo?.reminder_extra_offsets_minutes ?? [])].filter(
+        const raw = l.calendar_event_types as ReminderType | ReminderType[] | null;
+        const type = Array.isArray(raw) ? (raw[0] ?? null) : raw;
+        const steps = [type?.reminder_minutes_before ?? null, ...(type?.reminder_extra_offsets_minutes ?? [])].filter(
           (d): d is number => typeof d === "number",
         );
         return {
@@ -261,19 +235,19 @@ export function createSupabaseLembreteAoDonoDb(admin: SupabaseClient): LembreteA
           location_kind: (l.location_kind as string | null) ?? null,
           meeting_state: (l.meeting_state as string | null) ?? null,
           meeting_url: (l.meeting_url as string | null) ?? null,
-          degraus,
+          degraus: steps,
         };
       });
     },
 
-    async lembretesDoCompromisso(orgId, appointmentId, alvo) {
+    async lembretesDoCompromisso(orgId, appointmentId, target) {
       const { data, error } = await admin
         .from("entregas_de_aviso_de_agendamento")
         .select("degrau_minutos, inicio_lembrado, status, enviado_em")
         .eq("organization_id", orgId)
         .eq("tipo", "lembrete")
         .eq("appointment_id", appointmentId)
-        .eq("alvo", alvo);
+        .eq("alvo", target);
       if (error) throw new Error(error.message);
       return ((data ?? []) as Array<{
         degrau_minutos: number;
@@ -283,37 +257,36 @@ export function createSupabaseLembreteAoDonoDb(admin: SupabaseClient): LembreteA
       }>).map((r) => ({ degrau: r.degrau_minutos, inicio: r.inicio_lembrado, status: r.status, enviadoEm: r.enviado_em }));
     },
 
-    async reivindicaLembrete({ organizationId, appointmentId, alvo, destino, channelSessionId, degrau, inicio }) {
+    async reivindicaLembrete({ organizationId, appointmentId, alvo: target, destino: destination, channelSessionId, degrau: step, inicio: start }) {
       const { data, error } = await admin
         .from("entregas_de_aviso_de_agendamento")
         .insert({
           organization_id: organizationId,
           tipo: "lembrete",
           appointment_id: appointmentId,
-          alvo,
-          destino,
+          alvo: target,
+          destino: destination,
           channel_session_id: channelSessionId,
-          degrau_minutos: degrau,
-          inicio_lembrado: inicio,
+          degrau_minutos: step,
+          inicio_lembrado: start,
           status: "pendente",
         })
-        .select(COLUNAS_DA_ENTREGA)
+        .select(DELIVERY_COLUMNS)
         .maybeSingle();
       if (!error) return { criada: true, entrega: (data as EntregaDeAgendamento | null) ?? null };
-      // 23505 = a chave única do lembrete. Caminho NORMAL sob concorrência.
       if (error.code !== "23505") throw new Error(error.message);
-      const relida = await admin
+      const reread = await admin
         .from("entregas_de_aviso_de_agendamento")
-        .select(COLUNAS_DA_ENTREGA)
+        .select(DELIVERY_COLUMNS)
         .eq("organization_id", organizationId)
         .eq("tipo", "lembrete")
         .eq("appointment_id", appointmentId)
-        .eq("alvo", alvo)
-        .eq("degrau_minutos", degrau)
-        .eq("inicio_lembrado", inicio)
+        .eq("alvo", target)
+        .eq("degrau_minutos", step)
+        .eq("inicio_lembrado", start)
         .maybeSingle();
-      if (relida.error) throw new Error(relida.error.message);
-      return { criada: false, entrega: (relida.data as EntregaDeAgendamento | null) ?? null };
+      if (reread.error) throw new Error(reread.error.message);
+      return { criada: false, entrega: (reread.data as EntregaDeAgendamento | null) ?? null };
     },
 
     async cancelaLembretesOrfaos(orgId) {
@@ -325,7 +298,7 @@ export function createSupabaseLembreteAoDonoDb(admin: SupabaseClient): LembreteA
         .eq("status", "pendente")
         .limit(200);
       if (error) throw new Error(error.message);
-      const orfaos = ((data ?? []) as unknown as Array<{
+      const orphans = ((data ?? []) as unknown as Array<{
         id: string;
         inicio_lembrado: string;
         calendar_appointments: { status: string; starts_at: string } | Array<{ status: string; starts_at: string }>;
@@ -335,13 +308,13 @@ export function createSupabaseLembreteAoDonoDb(admin: SupabaseClient): LembreteA
           return !a || a.status !== "confirmed" || Date.parse(a.starts_at) !== Date.parse(e.inicio_lembrado);
         })
         .map((e) => e.id);
-      if (orfaos.length === 0) return 0;
+      if (orphans.length === 0) return 0;
       const upd = await admin
         .from("entregas_de_aviso_de_agendamento")
         .update({ status: "cancelado", erro_codigo: null })
         .eq("organization_id", orgId)
         .eq("status", "pendente")
-        .in("id", orfaos)
+        .in("id", orphans)
         .select("id");
       if (upd.error) throw new Error(upd.error.message);
       return (upd.data ?? []).length;

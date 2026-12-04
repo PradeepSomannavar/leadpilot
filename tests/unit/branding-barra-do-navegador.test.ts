@@ -9,19 +9,19 @@ import {
 import type { Regua, TemaDaRegua } from "@/lib/branding/contraste";
 import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 
-describe("cor da barra do navegador", () => {
-  const bg = (tema: TemaDaRegua) =>
-    tema.base.find((t) => t.chave === "--color-bg")?.hex;
+describe("browser bar color", () => {
+  const bg = (theme: TemaDaRegua) =>
+    theme.base.find((t) => t.chave === "--color-bg")?.hex;
 
-  it("as duas entradas saem da régua, não de literal digitado", () => {
-    const cores = coresDaBarraDoNavegador(REGUA_DO_PRODUTO);
-    expect(cores).toEqual<CorDaBarra[]>([
+  it("the two entries come from the ruler, not from a typed literal", () => {
+    const colors = coresDaBarraDoNavegador(REGUA_DO_PRODUTO);
+    expect(colors).toEqual<CorDaBarra[]>([
       {
         media: "(prefers-color-scheme: light)",
-        // Sem `!`: se a régua perder o token, `toEqual` compara com `undefined`
-        // e o caso reprova — que é o desfecho certo.
+
+
         color: bg(REGUA_DO_PRODUTO.claro) as string,
       },
       {
@@ -31,28 +31,28 @@ describe("cor da barra do navegador", () => {
     ]);
   });
 
-  it("a régua de hoje tem os dois fundos — senão o caso acima seria vazio", () => {
-    // Guarda de vacuidade: sem ela, uma régua sem `--color-bg` faria o teste
-    // acima comparar `[]` com `[]` e passar como se estivesse vigiando.
+  it("today's ruler has both bottoms — otherwise the case above would be empty", () => {
+
+
     expect(bg(REGUA_DO_PRODUTO.claro)).toMatch(/^#[0-9a-f]{6}$/);
     expect(bg(REGUA_DO_PRODUTO.escuro)).toMatch(/^#[0-9a-f]{6}$/);
     expect(bg(REGUA_DO_PRODUTO.claro)).not.toBe(bg(REGUA_DO_PRODUTO.escuro));
   });
 
-  it("tema sem `--color-bg` some da lista em vez de derrubar toda tela", () => {
-    const semFundo: Regua = {
+  it("theme without `--color-bg` disappears from the list instead of bringing down the entire screen", () => {
+    const withoutBackground: Regua = {
       ...REGUA_DO_PRODUTO,
       escuro: { ...REGUA_DO_PRODUTO.escuro, base: [] },
     };
-    const cores = coresDaBarraDoNavegador(semFundo);
-    expect(cores).toHaveLength(1);
-    expect(cores[0]?.media).toBe("(prefers-color-scheme: light)");
+    const colors = coresDaBarraDoNavegador(withoutBackground);
+    expect(colors).toHaveLength(1);
+    expect(colors[0]?.media).toBe("(prefers-color-scheme: light)");
   });
 
-  it("o layout não redigita os hexes de fundo — a quarta cópia reprova aqui", () => {
-    const layout = fs.readFileSync(path.join(RAIZ, "app/layout.tsx"), "utf8");
-    for (const tema of [REGUA_DO_PRODUTO.claro, REGUA_DO_PRODUTO.escuro]) {
-      const hex = bg(tema);
+  it("layout doesn't retype background hexes — fourth copy fails here", () => {
+    const layout = fs.readFileSync(path.join(ROOT, "app/layout.tsx"), "utf8");
+    for (const theme of [REGUA_DO_PRODUTO.claro, REGUA_DO_PRODUTO.escuro]) {
+      const hex = bg(theme);
       expect(hex).toBeTruthy();
       expect(
         layout.includes(hex as string),

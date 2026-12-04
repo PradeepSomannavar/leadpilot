@@ -52,8 +52,8 @@ export function turnKnobsFromEnv(env: Env): InboundTurnKnobs {
         ? { model: env.JAILBREAK_CLASSIFIER_MODEL }
         : {}),
     },
-    // As duas chaves da INSTALAÇÃO (issue #1034) são lidas a CADA ACESSO, e não
-    // uma vez só:
+
+
     get disclosureMode() {
       return modoDeDivulgacaoDaInstalacao(env.DISCLOSURE_MODE);
     },

@@ -18,7 +18,7 @@ const PUBLIC_MESSAGES: Record<ExtensionErrorCode, string> = {
   extension_payload_too_large: "The extension file exceeds the allowed limit.",
 };
 
-/** Erro estável de domínio. A mensagem pública nunca incorpora bytes ou texto do pacote. */
+
 export class ExtensionError extends Error {
   readonly code: ExtensionErrorCode;
 
@@ -33,18 +33,15 @@ export function isExtensionError(error: unknown): error is ExtensionError {
   return error instanceof ExtensionError;
 }
 
-const CODIGO_DE_CAUSA = /^[A-Za-z0-9_]{1,40}$/;
+const CODE_OF_CAUSE = /^[A-Za-z0-9_]{1,40}$/;
 
-/**
- * O que da causa de uma falha pode ir a log e auditoria: um código de forma estável e um
- * status inteiro.
- */
+
 export function causaSegura(error: unknown): { cause_code: string | null; cause_status: number | null } {
   const cause = error instanceof Error ? error.cause : undefined;
   if (typeof cause !== "object" || cause === null) return { cause_code: null, cause_status: null };
   const { code, status } = cause as { code?: unknown; status?: unknown };
   return {
-    cause_code: typeof code === "string" && CODIGO_DE_CAUSA.test(code) ? code : null,
+    cause_code: typeof code === "string" && CODE_OF_CAUSE.test(code) ? code : null,
     cause_status: typeof status === "number" && Number.isInteger(status) ? status : null,
   };
 }

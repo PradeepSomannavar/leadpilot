@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const id = "10000000-0000-4000-8000-000000000001";
-const CONVERSA = id;
+const CONVERSATION = id;
 
-/** O estado que a guarda lê — e que o envio da bolha anterior altera. */
-const estado = {
+const state = {
   conversation: {
     status: "open",
     last_inbound_at: null as string | null,
@@ -14,11 +13,8 @@ const estado = {
   },
 };
 
-/** O que de fato saiu pelo canal, na ordem. */
-const envios: string[] = [];
-/** Quantas vezes o dublê do handler rodou a guarda de primeiro contato. */
-const guardasNaEntrada = { chamadas: 0 };
-/** Todo SQL que o caminho pediu — é onde se vê a campanha sendo pausada. */
+const sends: string[] = [];
+const guardsInEntry = { chamadas: 0 };
 const sqls: string[] = [];
 
 const mocks = vi.hoisted(() => ({
@@ -34,8 +30,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/app/api/v1/messages/_handler", async () => {
-  // A guarda REAL, importada de propósito: o dublê do handler a chama como o
-  // handler de verdade chama (`_handler.ts:437`).
   const { assertProspectingDelivery } = await vi.importActual<
     typeof import("@/lib/prospecting/guard")
   >("@/lib/prospecting/guard");
@@ -46,12 +40,12 @@ vi.mock("@/app/api/v1/messages/_handler", async () => {
       input: { body: string },
     ) => {
       if (ctx.prospectingDelivery) {
-        guardasNaEntrada.chamadas++;
-        await assertProspectingDelivery(clienteDoSupa() as never, ctx.prospectingDelivery as never);
+        guardsInEntry.chamadas++;
+        await assertProspectingDelivery(customerOfSupa() as never, ctx.prospectingDelivery as never);
       }
-      envios.push(input.body);
-      estado.conversation.last_outbound_at = new Date().toISOString();
-      return { status: "sent", id: `balao-${envios.length}` };
+      sends.push(input.body);
+      state.conversation.last_outbound_at = new Date().toISOString();
+      return { status: "sent", id: `balao-${sends.length}` };
     },
   };
 });
@@ -81,11 +75,11 @@ vi.mock("@/lib/agent-engine/pacing/engine", () => ({
   decidePacing: () => ({ allow: true, waitMs: 0 }),
   proximaAberturaDaJanela: () => new Date(Date.now() + 3600000),
   warmupCapFor: (
-    _idade: number,
-    degraus: Array<{ minAgeDays: number; cap: number | null }>,
+    _age: number,
+    steps: Array<{ minAgeDays: number; cap: number | null }>,
   ) => {
-    let cap: number | null = degraus[0]?.cap ?? null;
-    for (const d of degraus) if (_idade >= d.minAgeDays) cap = d.cap;
+    let cap: number | null = steps[0]?.cap ?? null;
+    for (const d of steps) if (_age >= d.minAgeDays) cap = d.cap;
     return cap;
   },
 }));
@@ -110,13 +104,13 @@ import { withProspectingLock } from "@/lib/prospecting/store";
 import type { Campaign } from "@/lib/prospecting/store";
 import { tickProspecting } from "@/lib/prospecting/worker";
 
-function clienteDoSupa() {
-  const linhas: Record<string, unknown> = {
+function customerOfSupa() {
+  const rowsLocal: Record<string, unknown> = {
     prospecting_candidates: {
       campaign_id: id,
       contact_id: id,
       status: "sending",
-      conversation_id: CONVERSA,
+      conversation_id: CONVERSATION,
     },
     prospecting_campaigns: { status: "running" },
     contacts: {
@@ -129,15 +123,15 @@ function clienteDoSupa() {
   };
   return {
     from(table: string) {
-      const consulta = {
-        select: () => consulta,
-        eq: () => consulta,
+      const queryLocal = {
+        select: () => queryLocal,
+        eq: () => queryLocal,
         maybeSingle: async () => ({
-          data: table === "conversations" ? estado.conversation : (linhas[table] ?? null),
+          data: table === "conversations" ? state.conversation : (rowsLocal[table] ?? null),
           error: null,
         }),
       };
-      return consulta;
+      return queryLocal;
     },
   };
 }
@@ -163,19 +157,18 @@ const campaign = {
 const candidate = {
   id: "candidate",
   contact_id: id,
-  conversation_id: CONVERSA,
+  conversation_id: CONVERSATION,
   message_id: "stable-message",
   phone: "+551****0000",
-  service_boundary: { conversation_id: CONVERSA },
+  service_boundary: { conversation_id: CONVERSATION },
   data: { name: "Example", socials: [] },
 };
 
-const textoDoModelo =
+const textOfTemplate =
   "Olá! Somos a Acme e ajudamos lojas como a de vocês a vender mais.\n\n" +
   "Queria entender como vocês atendem hoje.";
 
-/** O banco do tick e do envio. Toda query entra em `sqls`, com os params. */
-function banco() {
+function database() {
   return {
     query: vi.fn(async (sql: string, _params?: unknown[]) => {
       sqls.push(sql);
@@ -187,7 +180,6 @@ function banco() {
       if (sql.startsWith("select * from prospecting_candidates")) return { rows: [candidate] };
       if (sql.startsWith("select locale from organizations")) return { rows: [{ locale: "pt-BR" }] };
       if (/^select (a\.)?published_version_id/.test(sql))
-        // O "Estilo de resposta" LIGADO, com teto baixo o bastante para fatiar.
         return {
           rows: [
             {
@@ -203,105 +195,94 @@ function banco() {
   };
 }
 
-/** Roda o TICK inteiro: é nele que "pausar a campanha" deixa rastro no SQL. */
-async function rodarOTick() {
-  const db = banco();
+async function runOTick() {
+  const db = database();
   (withProspectingLock as unknown as ReturnType<typeof vi.fn>).mockImplementation(
     async (_pool: unknown, _org: unknown, fn: (d: unknown) => Promise<unknown>) => fn(db),
   );
   const pool = { query: vi.fn(async () => ({ rows: [{ organization_id: id }] })) };
-  await tickProspecting(pool as never, clienteDoSupa() as never);
+  await tickProspecting(pool as never, customerOfSupa() as never);
   return db;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  estado.conversation = {
+  state.conversation = {
     status: "open",
     last_inbound_at: null,
     last_outbound_at: null,
     assigned_to_user_id: null,
     bot_silenced_until: null,
   };
-  envios.length = 0;
+  sends.length = 0;
   sqls.length = 0;
-  guardasNaEntrada.chamadas = 0;
+  guardsInEntry.chamadas = 0;
   mocks.knobs.mockResolvedValue({ knobs: {} });
   mocks.open.mockReturnValue(true);
   mocks.preflight.mockResolvedValue({ permite: true });
   mocks.boundary.mockResolvedValue(undefined);
   mocks.authorize.mockResolvedValue({ ok: true });
   mocks.paradas.mockResolvedValue([]);
-  mocks.generate.mockResolvedValue({ ok: true, texto: textoDoModelo });
+  mocks.generate.mockResolvedValue({ ok: true, texto: textOfTemplate });
 });
 
-describe("as bolhas depois da primeira, com a guarda real (revisão do PR #2680)", () => {
-  it("a 2ª e a 3ª bolha saem mesmo com o carimbo do próprio envio — e a campanha NÃO é pausada", async () => {
-    const db = await rodarOTick();
+describe("Bubbles after the first with the real guard (PR #2680 review)", () => {
+  it("Second and third bubbles send despite the own-send timestamp WITHOUT pausing", async () => {
+    const db = await runOTick();
 
-    // A saída chegou no PRIMEIRO contato...
-    expect(envios[0], "a saída não está na 1ª bolha").toContain("reply PARAR");
-    const pausou = db.query.mock.calls.find(([q]) =>
+    expect(sends[0], "a saída não está na 1ª bolha").toContain("reply PARAR");
+    const paused = db.query.mock.calls.find(([q]) =>
       String(q).includes("update prospecting_campaigns set status='paused'"),
     );
-    expect(pausou?.[1]?.[2] ?? null, "a campanha foi PAUSADA no primeiro contato").toBeNull();
-    // A pessoa recebeu a abordagem INTEIRA: o carimbo de `last_outbound_at` que
-    // ela mesma produziu não recusa a própria continuação.
-    expect(envios, "a abordagem parou na 1ª bolha").toHaveLength(3);
-    // ...e a saída não depende da última bolha.
-    expect(envios.at(-1)).not.toContain("reply PARAR");
-    // A guarda REAL foi exercida na 1ª bolha (é ela que carimba o cenário), e só
-    // nela: nas seguintes vale a conferência leve.
-    expect(guardasNaEntrada.chamadas).toBe(1);
+    expect(paused?.[1]?.[2] ?? null, "a campanha foi PAUSADA no primeiro contato").toBeNull();
+    expect(sends, "a abordagem parou na 1ª bolha").toHaveLength(3);
+    expect(sends.at(-1)).not.toContain("reply PARAR");
+    expect(guardsInEntry.chamadas).toBe(1);
     const candidatura = db.query.mock.calls.find(([q]) =>
       String(q).startsWith("update prospecting_candidates set status=$3"),
     );
     expect(candidatura?.[1]).toEqual([id, "candidate", "sent", null]);
 
-    // A trilha registra o que saiu, com a contagem de bolhas.
     expect(mocks.audit.mock.calls[0]?.[0]).toMatchObject({
       action: "prospecting.approach_sent",
       metadata: { sent: true, bubbles_sent: 3, bubbles_total: 3 },
     });
   });
 
-  it("controle: a guarda REAL recusa a conversa que já tem `last_outbound_at` — 409 de escopo campanha", async () => {
+  it("Control: the REAL guard rejects existing last_outbound_at with campaign-scope 409", async () => {
     await expect(
-      assertProspectingDelivery(clienteDoSupa() as never, {
+      assertProspectingDelivery(customerOfSupa() as never, {
         organizationId: id,
         candidateId: "candidate",
-        conversationId: CONVERSA,
+        conversationId: CONVERSATION,
       }),
     ).resolves.toBeUndefined();
 
-    estado.conversation.last_outbound_at = new Date().toISOString();
-    const erro = await assertProspectingDelivery(clienteDoSupa() as never, {
+    state.conversation.last_outbound_at = new Date().toISOString();
+    const errorLocal = await assertProspectingDelivery(customerOfSupa() as never, {
       organizationId: id,
       candidateId: "candidate",
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
     }).catch((e: unknown) => e);
-    expect(erro).toBeInstanceOf(ProspectingError);
-    expect((erro as ProspectingError).message).toBe(
+    expect(errorLocal).toBeInstanceOf(ProspectingError);
+    expect((errorLocal as ProspectingError).message).toBe(
       "Contact already served, taken over by a human or without authorization for this outreach.",
     );
-    expect((erro as ProspectingError).status).toBe(409);
-    expect((erro as ProspectingError).escopo).toBe("campanha");
+    expect((errorLocal as ProspectingError).status).toBe(409);
+    expect((errorLocal as ProspectingError).escopo).toBe("campanha");
   });
 
-  it("controle: a conferência leve ignora o carimbo do nosso envio, mas PARA na pessoa que respondeu", async () => {
-    const ctx = { organizationId: id, candidateId: "candidate", conversationId: CONVERSA };
-    // O carimbo do NOSSO envio anterior, sozinho, não para a abordagem.
-    estado.conversation.last_outbound_at = new Date().toISOString();
-    await expect(assertProspectingContinuation(clienteDoSupa() as never, ctx)).resolves.toBeUndefined();
+  it("Control: the light check ignores our send timestamp but STOPS after a reply", async () => {
+    const ctx = { organizationId: id, candidateId: "candidate", conversationId: CONVERSATION };
+    state.conversation.last_outbound_at = new Date().toISOString();
+    await expect(assertProspectingContinuation(customerOfSupa() as never, ctx)).resolves.toBeUndefined();
 
-    // A pessoa respondeu (ou mandou STOP): para — e o escopo é `candidato`, que
-    // é o que NÃO pausa a campanha.
-    estado.conversation.last_inbound_at = new Date().toISOString();
-    const erro = await assertProspectingContinuation(clienteDoSupa() as never, ctx).catch(
+    state.conversation.last_inbound_at = new Date().toISOString();
+    const errorLocal2 = await assertProspectingContinuation(customerOfSupa() as never, ctx).catch(
       (e: unknown) => e,
     );
-    expect(erro).toBeInstanceOf(ProspectingError);
-    expect((erro as ProspectingError).status).toBe(409);
-    expect((erro as ProspectingError).escopo).toBe("candidato");
+    expect(errorLocal2).toBeInstanceOf(ProspectingError);
+    expect((errorLocal2 as ProspectingError).status).toBe(409);
+    expect((errorLocal2 as ProspectingError).escopo).toBe("candidato");
   });
 });

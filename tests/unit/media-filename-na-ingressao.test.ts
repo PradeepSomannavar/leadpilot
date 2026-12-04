@@ -14,15 +14,15 @@ import { parseMetaWebhook, type InboundMessageEvent, type OutboundEchoEvent } fr
 import { conferirContratoWaha, lerRoteamentoWaha } from "@/lib/waha/envelope";
 import { dispatchWahaEvent } from "@/lib/waha/ingest";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
 interface Duplo {
   admin: unknown;
-  inseridas: Linha[];
+  inseridas: Row[];
 }
 
-/** Cadeia PostgREST que engole qualquer tabela e qualquer encadeamento. */
-function cadeia(): Record<string, unknown> {
+
+function chain(): Record<string, unknown> {
   const q: Record<string, unknown> = {
     select: () => q,
     update: () => q,
@@ -40,22 +40,22 @@ function cadeia(): Record<string, unknown> {
     limit: () => q,
     maybeSingle: async () => ({ data: null, error: null }),
     single: async () => ({ data: null, error: null }),
-    // `await` sem terminal: resolve no formato que a ingestão espera ler.
+
     then: (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) =>
       Promise.resolve({ data: [], error: null }).then(ok, ko),
   };
   return q;
 }
 
-function adminFalso(): Duplo {
-  const inseridas: Linha[] = [];
+function adminFalse(): Duplo {
+  const inseridas: Row[] = [];
 
-  const from = (tabela: string) => {
-    if (tabela !== "messages") return cadeia();
+  const from = (table: string) => {
+    if (table !== "messages") return chain();
     return {
-      ...cadeia(),
-      insert: (linha: Linha) => {
-        inseridas.push(linha);
+      ...chain(),
+      insert: (row: Row) => {
+        inseridas.push(row);
         return {
           select: () => ({
             maybeSingle: async () => ({ data: { id: `msg-${inseridas.length}` }, error: null }),
@@ -65,7 +65,7 @@ function adminFalso(): Duplo {
     };
   };
 
-  const rpc = async (fn: string, _args: Record<string, unknown>) => {
+  const rpc = async (fn: string, args: Record<string, unknown>) => {
     if (fn === "fn_upsert_wa_contact") return { data: "contato-1", error: null };
     if (fn === "fn_upsert_wa_conversation") return { data: "conversa-1", error: null };
     return { data: null, error: null };
@@ -74,28 +74,28 @@ function adminFalso(): Duplo {
   return { admin: { from, rpc }, inseridas };
 }
 
-const SESSAO = { id: "sessao-1", organization_id: "org-1" };
+const SESSION = { id: "sessao-1", organization_id: "org-1" };
 
-function contratarWaha(corp: unknown) {
-  const estagio1 = lerRoteamentoWaha(JSON.stringify(corp));
-  if (!estagio1.ok) throw new Error(`estágio 1 recusou: ${estagio1.motivo}`);
-  const contrato = conferirContratoWaha(estagio1.envelope);
-  if (!contrato.ok) {
-    throw new Error(`contrato recusou: ${contrato.motivo} (${contrato.campos.join(", ")})`);
+function hireWaha(corp: unknown) {
+  const stage1 = lerRoteamentoWaha(JSON.stringify(corp));
+  if (!stage1.ok) throw new Error(`estágio 1 recusou: ${stage1.motivo}`);
+  const contract = conferirContratoWaha(stage1.envelope);
+  if (!contract.ok) {
+    throw new Error(`contrato recusou: ${contract.motivo} (${contract.campos.join(", ")})`);
   }
-  return contrato.envelope;
+  return contract.envelope;
 }
 
-async function ingerirWaha(corp: unknown): Promise<{ linha: Linha; contrato: ReturnType<typeof contratarWaha> }> {
-  const contrato = contratarWaha(corp);
-  const { admin, inseridas } = adminFalso();
-  await dispatchWahaEvent(admin as never, SESSAO as never, contrato, "req-teste");
+async function ingerirWaha(corp: unknown): Promise<{ linha: Row; contrato: ReturnType<typeof hireWaha> }> {
+  const contract = hireWaha(corp);
+  const { admin, inseridas } = adminFalse();
+  await dispatchWahaEvent(admin as never, SESSION as never, contract, "req-teste");
   expect(inseridas, "nenhuma linha em messages — o caso não mediria a gravação").toHaveLength(1);
-  return { linha: inseridas[0]!, contrato };
+  return { linha: inseridas[0]!, contrato: contract };
 }
 
-/** Payload WAHA no formato NOWEB (2026.x): mídia em `payload.media.{url,mimetype,filename}`. */
-function corpoWaha(media: Record<string, unknown> | null, camposExtras: Record<string, unknown> = {}) {
+
+function bodyWaha(media: Record<string, unknown> | null, fieldsExtras: Record<string, unknown> = {}) {
   return {
     event: "message.any",
     session: "default",
@@ -107,14 +107,14 @@ function corpoWaha(media: Record<string, unknown> | null, camposExtras: Record<s
       type: "document",
       hasMedia: true,
       timestamp: 1_760_000_000,
-      ...(media ? { media } : {}),
+      ...(media ? { media: media } : {}),
       _data: { pushName: "Client", message: { documentMessage: {}, messageContextInfo: {} } },
-      ...camposExtras,
+      ...fieldsExtras,
     },
   };
 }
 
-function envelopeMeta(mensagens: unknown[], campo = "messages") {
+function envelopeGoal(messages: unknown[], field = "messages") {
   return {
     object: "whatsapp_business_account",
     entry: [
@@ -122,12 +122,12 @@ function envelopeMeta(mensagens: unknown[], campo = "messages") {
         id: "waba-1",
         changes: [
           {
-            field: campo,
+            field: field,
             value: {
               messaging_product: "whatsapp",
               metadata: { display_phone_number: "5511300000000", phone_number_id: "phone-1" },
               contacts: [{ profile: { name: "Client" }, wa_id: "553198966398" }],
-              ...(campo === "messages" ? { messages: mensagens } : { message_echoes: mensagens }),
+              ...(field === "messages" ? { messages: messages } : { message_echoes: messages }),
             },
           },
         ],
@@ -136,7 +136,7 @@ function envelopeMeta(mensagens: unknown[], campo = "messages") {
   };
 }
 
-const DOCUMENTO_META = {
+const DOCUMENT_GOAL = {
   from: "553198966398",
   id: "wamid.HBgMNTUzMTk4OTY2Mzk4FQIAEhgUM0I2MkZBNDk5ODZGQTU1MTI4N0MA",
   timestamp: "1785342036",
@@ -150,17 +150,17 @@ const DOCUMENTO_META = {
   },
 };
 
-function eventosInbound(mensagem: unknown): InboundMessageEvent {
-  const evento = parseMetaWebhook(envelopeMeta([mensagem]) as never).find(
+function eventsInbound(message: unknown): InboundMessageEvent {
+  const event = parseMetaWebhook(envelopeGoal([message]) as never).find(
     (e) => e.kind === "inbound_message",
   );
-  expect(evento, "o parser não devolveu a mensagem recebida").toBeDefined();
-  return evento as InboundMessageEvent;
+  expect(event, "o parser não devolveu a mensagem recebida").toBeDefined();
+  return event as InboundMessageEvent;
 }
 
-async function ingerirMetaInbound(mensagem: unknown): Promise<Linha> {
-  const { admin, inseridas } = adminFalso();
-  const outcome = await ingestMetaInbound(admin as never, eventosInbound(mensagem), {
+async function ingerirGoalInbound(message: unknown): Promise<Row> {
+  const { admin, inseridas } = adminFalse();
+  const outcome = await ingestMetaInbound(admin as never, eventsInbound(message), {
     organizationId: "org-1",
     channelSessionId: "sessao-1",
   });
@@ -169,13 +169,13 @@ async function ingerirMetaInbound(mensagem: unknown): Promise<Linha> {
   return inseridas[0]!;
 }
 
-async function ingerirMetaEco(eco: unknown): Promise<Linha> {
-  const evento = parseMetaWebhook(envelopeMeta([eco], "smb_message_echoes") as never).find(
+async function ingerirGoalEcho(echo: unknown): Promise<Row> {
+  const event = parseMetaWebhook(envelopeGoal([echo], "smb_message_echoes") as never).find(
     (e) => e.kind === "outbound_echo",
   ) as OutboundEchoEvent;
-  expect(evento, "o parser não devolveu o eco").toBeDefined();
-  const { admin, inseridas } = adminFalso();
-  const outcome = await ingestMetaEcho(admin as never, evento, {
+  expect(event, "o parser não devolveu o eco").toBeDefined();
+  const { admin, inseridas } = adminFalse();
+  const outcome = await ingestMetaEcho(admin as never, event, {
     organizationId: "org-1",
     channelSessionId: "sessao-1",
   });
@@ -184,52 +184,52 @@ async function ingerirMetaEco(eco: unknown): Promise<Linha> {
   return inseridas[0]!;
 }
 
-describe("WAHA: a entrada passa o nome pelo schema e grava metadata.media_filename", () => {
-  it("documento com nome → o contrato preserva o campo E a linha nasce com a chave", async () => {
-    const { linha, contrato } = await ingerirWaha(
-      corpoWaha({ url: "http://localhost:3000/api/files/default/ABC.xls", mimetype: "application/vnd.ms-excel", filename: "Relatorio Mensal.xlsx" }),
+describe("WAHA: input passes name through schema and writes metadata.media_filename", () => {
+  it("document with name → the contract preserves the field And the line is born with the key", async () => {
+    const { linha: row, contrato: contract } = await ingerirWaha(
+      bodyWaha({ url: "http://localhost:3000/api/files/default/ABC.xls", mimetype: "application/vnd.ms-excel", filename: "Relatorio Mensal.xlsx" }),
     );
 
-    // O ponto 1 do mantenedor: o `wahaMediaSchema` tem de deixar o campo passar.
-    expect(contrato.payload?.media?.filename).toBe("Relatorio Mensal.xlsx");
 
-    expect(linha.metadata).toMatchObject({ media_filename: "Relatorio Mensal.xlsx" });
-    // A MESMA leitura que o cartão do Inbox faz (`nomeOriginalDoDocumento`).
-    expect(nomeOriginalDoDocumento(linha.metadata)).toBe("Relatorio Mensal.xlsx");
+    expect(contract.payload?.media?.filename).toBe("Relatorio Mensal.xlsx");
+
+    expect(row.metadata).toMatchObject({ media_filename: "Relatorio Mensal.xlsx" });
+
+    expect(nomeOriginalDoDocumento(row.metadata)).toBe("Relatorio Mensal.xlsx");
   });
 
-  it("documento SEM o campo (NOWEB manda filename: null) → a chave não nasce", async () => {
-    const { linha } = await ingerirWaha(
-      corpoWaha({ url: "http://localhost:3000/api/files/default/ABC.pdf", mimetype: "application/pdf", filename: null }),
+  it("document WITHOUT the field (NOWEB sends filename: null) → the key is not created", async () => {
+    const { linha: row } = await ingerirWaha(
+      bodyWaha({ url: "http://localhost:3000/api/files/default/ABC.pdf", mimetype: "application/pdf", filename: null }),
     );
 
-    expect(linha.metadata).not.toHaveProperty("media_filename");
+    expect(row.metadata).not.toHaveProperty("media_filename");
   });
 
-  it("nome em branco não vira chave — a gravação é por valor, não por presença", async () => {
-    const { linha } = await ingerirWaha(
-      corpoWaha({ url: "http://localhost:3000/api/files/default/ABC.pdf", mimetype: "application/pdf", filename: "   " }),
+  it("blank name does not become a key — recording is by value, not by presence", async () => {
+    const { linha: row } = await ingerirWaha(
+      bodyWaha({ url: "http://localhost:3000/api/files/default/ABC.pdf", mimetype: "application/pdf", filename: "   " }),
     );
 
-    expect(linha.metadata).not.toHaveProperty("media_filename");
+    expect(row.metadata).not.toHaveProperty("media_filename");
   });
 });
 
-describe("Meta: o parser de mídia e a ingestão gravam metadata.media_filename", () => {
-  it("documento recebido → evento com o nome e a linha com a chave", async () => {
-    const evento = eventosInbound(DOCUMENTO_META);
-    expect(evento.media).toMatchObject({ filename: "Relatorio Mensal.xlsx" });
+describe("Meta: Media parser and ingestion write metadata.media_filename", () => {
+  it("document received → event with name and line with key", async () => {
+    const event = eventsInbound(DOCUMENT_GOAL);
+    expect(event.media).toMatchObject({ filename: "Relatorio Mensal.xlsx" });
 
-    const linha = await ingerirMetaInbound(DOCUMENTO_META);
-    expect(linha.metadata).toMatchObject({
+    const row = await ingerirGoalInbound(DOCUMENT_GOAL);
+    expect(row.metadata).toMatchObject({
       meta_media_id: "2135061100747403",
       media_filename: "Relatorio Mensal.xlsx",
     });
-    expect(nomeOriginalDoDocumento(linha.metadata)).toBe("Relatorio Mensal.xlsx");
+    expect(nomeOriginalDoDocumento(row.metadata)).toBe("Relatorio Mensal.xlsx");
   });
 
-  it("imagem sem `filename` na Cloud API → a chave não nasce", async () => {
-    const linha = await ingerirMetaInbound({
+  it("image without `filename` in Cloud API → the key is not created", async () => {
+    const row = await ingerirGoalInbound({
       from: "553198966398",
       id: "wamid.HBgMNTUzMTk4OTY2Mzk4FQIAEhgUM0I2MkZBNDk5",
       timestamp: "1785342036",
@@ -237,11 +237,11 @@ describe("Meta: o parser de mídia e a ingestão gravam metadata.media_filename"
       image: { mime_type: "image/jpeg", sha256: "abc=", id: "2135061100747499", url: "https://lookaside.fbsbx.com/x?ext=1" },
     });
 
-    expect(linha.metadata).not.toHaveProperty("media_filename");
+    expect(row.metadata).not.toHaveProperty("media_filename");
   });
 
-  it("eco do app com documento → o segundo INSERT da Meta grava também", async () => {
-    const eco = {
+  it("app echo with document → the second INSERT from Meta also records", async () => {
+    const echo = {
       to: "553198966398",
       id: "wamid.ECO2619",
       timestamp: "1790000000",
@@ -255,65 +255,65 @@ describe("Meta: o parser de mídia e a ingestão gravam metadata.media_filename"
       },
     };
 
-    const linha = await ingerirMetaEco(eco);
-    expect(linha.metadata).toMatchObject({ from_business_app: true, media_filename: "Contrato assinado.pdf" });
-    expect(nomeOriginalDoDocumento(linha.metadata)).toBe("Contrato assinado.pdf");
+    const row = await ingerirGoalEcho(echo);
+    expect(row.metadata).toMatchObject({ from_business_app: true, media_filename: "Contrato assinado.pdf" });
+    expect(nomeOriginalDoDocumento(row.metadata)).toBe("Contrato assinado.pdf");
   });
 });
 
-describe("o nome é limpo de caracteres invisíveis e limitado em tamanho, na entrada e na leitura", () => {
-  // Construídos por código para o arquivo não carregar o caractere cru.
-  const DIRECAO = String.fromCharCode(0x202e);
-  const ISOLAMENTO = String.fromCharCode(0x2066);
-  const MARCA = String.fromCharCode(0x200f);
-  const CONTROLE = String.fromCharCode(0x07) + String.fromCharCode(0x0a) + String.fromCharCode(0x7f);
+describe("the name is cleaned of invisible characters and limited in size, when inputting and when reading", () => {
 
-  it("WAHA: direção de texto e controle saem antes de gravar", async () => {
-    const { linha } = await ingerirWaha(
-      corpoWaha({
+  const DIRECTION = String.fromCharCode(0x202e);
+  const ISOLATION = String.fromCharCode(0x2066);
+  const BRAND = String.fromCharCode(0x200f);
+  const CONTROL = String.fromCharCode(0x07) + String.fromCharCode(0x0a) + String.fromCharCode(0x7f);
+
+  it("WAHA: Text direction and control exit before recording", async () => {
+    const { linha: row } = await ingerirWaha(
+      bodyWaha({
         url: "http://localhost:3000/api/files/default/ABC.pdf",
         mimetype: "application/pdf",
-        filename: `Relatorio${DIRECAO}${CONTROLE}${ISOLAMENTO} Final${MARCA}.pdf`,
+        filename: `Relatorio${DIRECTION}${CONTROL}${ISOLATION} Final${BRAND}.pdf`,
       }),
     );
 
-    expect(linha.metadata).toMatchObject({ media_filename: "Relatorio Final.pdf" });
+    expect(row.metadata).toMatchObject({ media_filename: "Relatorio Final.pdf" });
   });
 
-  it("Meta: direção de texto e controle saem antes de gravar", async () => {
-    const linha = await ingerirMetaInbound({
-      ...DOCUMENTO_META,
-      document: { ...DOCUMENTO_META.document, filename: `${DIRECAO}Planilha${CONTROLE}.xlsx` },
+  it("Meta: Text direction and control exit before recording", async () => {
+    const row = await ingerirGoalInbound({
+      ...DOCUMENT_GOAL,
+      document: { ...DOCUMENT_GOAL.document, filename: `${DIRECTION}Planilha${CONTROL}.xlsx` },
     });
 
-    expect(linha.metadata).toMatchObject({ media_filename: "Planilha.xlsx" });
+    expect(row.metadata).toMatchObject({ media_filename: "Planilha.xlsx" });
   });
 
-  it("nome feito só de invisíveis não vira chave", async () => {
-    const { linha } = await ingerirWaha(
-      corpoWaha({
+  it("name made only of invisibles does not become a key", async () => {
+    const { linha: row } = await ingerirWaha(
+      bodyWaha({
         url: "http://localhost:3000/api/files/default/ABC.pdf",
         mimetype: "application/pdf",
-        filename: `${DIRECAO}${CONTROLE}${MARCA}`,
+        filename: `${DIRECTION}${CONTROL}${BRAND}`,
       }),
     );
 
-    expect(linha.metadata).not.toHaveProperty("media_filename");
+    expect(row.metadata).not.toHaveProperty("media_filename");
   });
 
-  it("nome longo é cortado em 255 caracteres", async () => {
-    const { linha } = await ingerirWaha(
-      corpoWaha({
+  it("long name is cut to 255 characters", async () => {
+    const { linha: row } = await ingerirWaha(
+      bodyWaha({
         url: "http://localhost:3000/api/files/default/ABC.pdf",
         mimetype: "application/pdf",
         filename: `${"a".repeat(400)}.pdf`,
       }),
     );
 
-    expect(String((linha.metadata as Linha).media_filename)).toHaveLength(255);
+    expect(String((row.metadata as Row).media_filename)).toHaveLength(255);
   });
 
-  it("a leitura do cartão limpa também o que já estava gravado", () => {
-    expect(nomeOriginalDoDocumento({ media_filename: `Nota${DIRECAO}${CONTROLE}.pdf` })).toBe("Nota.pdf");
+  it("reading the card also clears what was already recorded", () => {
+    expect(nomeOriginalDoDocumento({ media_filename: `Nota${DIRECTION}${CONTROL}.pdf` })).toBe("Nota.pdf");
   });
 });

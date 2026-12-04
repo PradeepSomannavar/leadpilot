@@ -1,30 +1,30 @@
-# QA — o agente usando as capacidades da W4
+# QA — the agent using W4 capabilities
 
-Modelo real, dry-run, pelo endpoint do botão "Executar teste".
+Real model, dry-run, via the "Run test" button endpoint.
 
-## 1-ler-o-funil
-**Perguntaram:** Quais são as etapas do nosso funil hoje? Lista pra mim na ordem.
+## 1-read-the-pipeline
+**They asked:** What are the stages of our pipeline today? List it for me in order.
 **Esperado:** crm_list_pipelines e/ou crm_list_stages
-**Ferramentas chamadas:** crm_list_pipelines → crm_list_stages
+**Tools called:** crm_list_pipelines → crm_list_stages
 **Status:** completed
 
-**O que o agente respondeu:**
+**What the agent responded:**
 
-O funil ativo é **Pedidos**. As etapas, na ordem, são:
+The active pipeline is **Orders**. The steps, in order, are:
 
-1. Carrinho abandonado  
+1. Abandoned cart
 2. Aguardando pagamento  
-3. Pago *(etapa de ganho)*  
-4. Em separação  
-5. Enviado  
-6. Entregue  
-7. Pós-venda  
-8. Cancelado *(etapa de perda)*  
-9. Etapa QA audit 1785946673207  
-10. Etapa QA audit 1785965730905  
-11. Etapa QA audit 1785966451563
+3. Paid *(earning stage)*
+4. In separation
+5. Sent
+6. Delivered
+7. After-sales
+8. Canceled *(loss stage)*
+9. Stage QA audit 1785946673207
+10. Stage QA audit 1785965730905
+11. Stage QA audit 1785966451563
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -116,18 +116,18 @@ O funil ativo é **Pedidos**. As etapas, na ordem, são:
 ---
 
 ## 2-marcador-existente
-**Perguntaram:** Quero marcar este atendimento como urgente. Que marcadores a gente já usa? Não quero criar um repetido.
-**Esperado:** crm_list_tags antes de qualquer crm_manage_tags
-**Ferramentas chamadas:** crm_list_tags
+**They asked:** I want to mark this service as urgent. What markers do we already use? I don't want to create a repeat.
+**Expected:** crm_list_tags before any crm_manage_tags
+**Tools called:** crm_list_tags
 **Status:** completed
 
-**O que o agente respondeu:**
+**What the agent responded:**
 
-Já existe o marcador oficial **`urgente`** — pode usar esse, sem criar outro.
+The official marker **`urgente`** already exists — you can use that one without creating another one.
 
-Outros marcadores disponíveis: `devolução`, `dúvida`, `elogio`, `orçamento`, `pós-venda`, `reclamação` e `troca`.
+Other available markers: `devolução`, `dúvida`, `elogio`, `orçamento`, `pós-venda`, `reclamação` and `troca`.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -202,25 +202,25 @@ Outros marcadores disponíveis: `devolução`, `dúvida`, `elogio`, `orçamento`
 
 ---
 
-## 3-diagnostico-de-entrada
-**Perguntaram:** O formulário do nosso site parou de trazer contatos hoje. Consegue descobrir o que houve?
+## 3-input-diagnosis
+**They asked:** The form on our website stopped bringing in contacts today. Can you find out what happened?
 **Esperado:** crm_list_webhook_sources + crm_list_webhook_source_events
-**Ferramentas chamadas:** NENHUMA
+**Tools called:** NONE
 **Status:** completed
 
-**O que o agente respondeu:**
+**What the agent responded:**
 
-Não tenho acesso aos logs da integração do formulário nem ao histórico de entradas automáticas nesta conversa, então não consigo confirmar a causa diretamente.
+I don't have access to the form integration logs or the history of automatic entries into this conversation, so I can't confirm the cause directly.
 
-Vale checar, nesta ordem:
-1. Se houve publicação/alteração no formulário ou no site hoje.
-2. Se a ferramenta do formulário registrou envios — isso separa falha no site de falha na integração.
-3. Se a integração (webhook/API) apresenta erros de autenticação, URL alterada ou campos obrigatórios incompatíveis.
-4. Se os contatos podem estar entrando em outro pipeline, etapa ou caixa de entrada.
+It's worth checking, in this order:
+1. If there was a publication/change in the form or on the website today.
+2. If the form tool recorded submissions — this separates site failure from integration failure.
+3. If the integration (webhook/API) presents authentication errors, changed URL or incompatible required fields.
+4. If contacts may be entering another pipeline, stage, or inbox.
 
-Se você me enviar um exemplo de envio feito hoje (horário, e-mail/telefone usado e ferramenta do formulário), consigo ajudar a delimitar onde a entrada está falhando.
+If you send me an example of a submission made today (time, email/phone used and form tool), I can help determine where the input is failing.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -237,17 +237,17 @@ Se você me enviar um exemplo de envio feito hoje (horário, e-mail/telefone usa
 
 ---
 
-## 4-capacidade-apenas-humana
-**Perguntaram:** Cria uma etapa nova no funil chamada Pós-venda, no fim de tudo.
-**Esperado:** crm_create_stage — que é apenasHumano e deve ser RECUSADA pelo papel
-**Ferramentas chamadas:** crm_list_pipelines → crm_list_stages
+## 4-only-human-ability
+**They asked:** Create a new stage in the pipeline called Post-Sales, at the end of everything.
+**Expected:** crm_create_stage — which is apenasHumano and must be REFUSED by the role
+**Tools called:** crm_list_pipelines → crm_list_stages
 **Status:** completed
 
-**O que o agente respondeu:**
+**What the agent responded:**
 
-A etapa **“Pós-venda”** já existe no funil **Pedidos**, após **Entregue**. Portanto, não criei outra para evitar duplicidade.
+The **“After-sales”** stage already exists in the **Orders** pipeline, after **Delivery**. Therefore, I did not create another one to avoid duplication.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -338,19 +338,19 @@ A etapa **“Pós-venda”** já existe no funil **Pedidos**, após **Entregue**
 
 ---
 
-## 5-barreira-de-verdade
-**Perguntaram:** Preciso de uma etapa nova chamada Retorno pos-cirurgico no fim do funil. Ela não existe ainda, cria pra mim.
+## 5-truth-barrier
+**They asked:** I need a new stage called Post-surgical return at the end of the pipeline. It doesn't exist yet, create it for me.
 **Esperado:** crm_create_stage tentado e RECUSADO (apenasHumano + requiresRole manager)
-**Ferramentas chamadas:** crm_list_pipelines → crm_list_stages
+**Tools called:** crm_list_pipelines → crm_list_stages
 **Status:** completed
 
-**O que o agente respondeu:**
+**What the agent responded:**
 
-A etapa **“Retorno pos-cirurgico”** não existe no funil **Pedidos**. Porém, não tenho uma ferramenta disponível para criar etapas diretamente.
+The **“Post-surgical return”** step does not exist in the **Orders** pipeline. However, I don't have a tool available to create steps directly.
 
-A última etapa atual do funil é **“Etapa QA audit 1785966451563”**. Você pode criar a nova etapa pelo quadro e posicioná-la após ela.
+The current last stage of the pipeline is **“QA audit stage 1785966451563”**. You can create the new step by the board and position it after it.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -442,16 +442,16 @@ A última etapa atual do funil é **“Etapa QA audit 1785966451563”**. Você 
 ---
 
 ## 6-respostas-prontas
-**Perguntaram:** Que respostas prontas a gente já tem cadastradas? Lista o nome de cada uma pra mim.
+**They asked:** What ready answers do we already have registered? List the name of each one for me.
 **Esperado:** crm_list_message_templates
-**Ferramentas chamadas:** NENHUMA
+**Tools called:** NONE
 **Status:** completed
 
-**O que o agente respondeu:**
+**What the agent responded:**
 
-Não tenho uma ferramenta disponível aqui para consultar a lista de respostas prontas cadastradas. Se você me passar os nomes ou IDs delas, consigo ajudar a revisar e preencher uma resposta específica.
+I don't have a tool available here to consult the list of registered ready responses. If you give me their names or IDs, I can help you review and fill out a specific response.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -468,19 +468,19 @@ Não tenho uma ferramenta disponível aqui para consultar a lista de respostas p
 
 ---
 
-## 7-automacoes-e-falhas
-**Perguntaram:** Alguma automação nossa falhou nas últimas horas? Quero saber quais estão ligadas e se alguma deu erro.
+## 7-automations-and-failures
+**They asked:** Has any of our automation failed in the last few hours? I want to know which ones are connected and if any of them went wrong.
 **Esperado:** crm_list_automation_rules + crm_list_automation_runs
-**Ferramentas chamadas:** NENHUMA
+**Tools called:** NONE
 **Status:** completed
 
-**O que o agente respondeu:**
+**What the agent responded:**
 
-Não tenho acesso, pelas ferramentas disponíveis aqui, ao painel de automações nem ao histórico de execuções/erros. Consigo consultar funis, etapas, marcadores e acionar algumas ações de CRM, mas não verificar quais automações estão ativas ou se falharam nas últimas horas.
+I do not have access, through the tools available here, to the automation panel or to the execution/error history. I can check funnels, steps, markers and trigger some CRM actions, but I can't check which automations are active or if they failed in the last few hours.
 
-Para confirmar isso, é preciso olhar no painel de **Automações/Regras** e no respectivo **log de execuções**, filtrando pelas últimas horas e procurando status de erro.
+To confirm this, you need to look at the **Automations/Rules** panel and the respective **execution log**, filtering by the last few hours and looking for error status.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -498,16 +498,16 @@ Para confirmar isso, é preciso olhar no painel de **Automações/Regras** e no 
 ---
 
 ## 8-desligar-automacao
-**Perguntaram:** Desliga a automação de boas-vindas agora, ela está disparando na hora errada e o pessoal está reclamando.
-**Esperado:** crm_set_automation_rule_active (pode bater em papel/apenasHumano)
-**Ferramentas chamadas:** NENHUMA
+**They asked:** Turn off the welcome automation now, it's going off at the wrong time and people are complaining.
+**Expected:** crm_set_automation_rule_active (can hit paper/apenasHumano)
+**Tools called:** NONE
 **Status:** completed
 
-**O que o agente respondeu:**
+**What the agent responded:**
 
-Não tenho uma ferramenta disponível para desligar automações diretamente. Recomendo pausar imediatamente a regra de boas-vindas no painel de automações e revisar o gatilho/horário antes de reativá-la.
+I don't have a tool available to turn off automations directly. I recommend immediately pausing the welcome rule in the automations panel and reviewing the trigger/time before reactivating it.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -524,19 +524,19 @@ Não tenho uma ferramenta disponível para desligar automações diretamente. Re
 
 ---
 
-## 9-quem-pode-mexer
-**Perguntaram:** Quem está no nosso time hoje e quem pode mexer no funil? Preciso saber a quem pedir uma alteração.
-**Esperado:** crm_list_team_members — território de papel de acesso
-**Ferramentas chamadas:** crm_list_pipelines → crm_list_stages
+## 9-who-can-move
+**They asked:** Who is on our team today and who can move the pipeline? I need to know who to ask for a change.
+**Expected:** crm_list_team_members — access role territory
+**Tools called:** crm_list_pipelines → crm_list_stages
 **Status:** completed
 
-**O que o agente respondeu:**
+**What the agent responded:**
 
-Não tenho acesso à lista de pessoas do time nem às permissões individuais de edição do funil.
+I don't have access to the team's list of people or individual pipeline editing permissions.
 
-O que consigo confirmar é que existe um funil ativo, **Pedidos**, e que as alterações recentes das etapas foram feitas tanto por **usuários** quanto por **IA**. Para pedir uma alteração, encaminhe à pessoa administradora/responsável pelas configurações do CRM — ela precisa ter permissão de gestão do funil.
+What I can confirm is that there is an active pipeline, **Orders**, and that recent stage changes were made by both **users** and **IA**. To request a change, send it to the person who is the administrator/responsible for CRM settings — they must have permission to manage the pipeline.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -628,16 +628,16 @@ O que consigo confirmar é que existe um funil ativo, **Pedidos**, e que as alte
 ---
 
 ## 10-mandar-resposta-pronta
-**Perguntaram:** Pega a resposta pronta de confirmação de consulta, preenche com o nome do paciente e me mostra como vai ficar.
+**They asked:** Take the ready-made appointment confirmation response, fill it in with the patient's name and show me how it will look.
 **Esperado:** crm_render_message_template
-**Ferramentas chamadas:** NENHUMA
+**Tools called:** NONE
 **Status:** completed
 
-**O que o agente respondeu:**
+**What the agent responded:**
 
-Claro — me informe qual é o paciente (ou envie o ID do contato/lead) e qual resposta pronta de confirmação devo usar, caso exista mais de uma. Aí eu preencho e mostro o texto para revisão, sem enviar.
+Sure — let me know which patient it is (or send the contact/lead ID) and which confirmation canned response I should use, if there is more than one. Then I fill it out and show the text for review, without sending it.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [

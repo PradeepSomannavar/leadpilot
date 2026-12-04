@@ -6,15 +6,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { VERSAO_PADRAO_DA_GRAPH, graphVersion } from "@/lib/graph-version";
 
-const RAIZ = path.join(__dirname, "..", "..");
+const ROOT = path.join(__dirname, "..", "..");
 
-/** O único arquivo de produção que pode escrever a versão à mão. */
-const MODULO_UNICO = path.join("lib", "graph-version.ts");
 
-/** Onde mora código que chama a Graph valendo. */
-const ONDE_PROCURAR = ["app", "lib", "components", "hooks", "workers", "scripts"];
+const MODULE_UNIQUE = path.join("lib", "graph-version.ts");
 
-const PASTAS_IGNORADAS = new Set([
+
+const WHERE_SEARCH = ["app", "lib", "components", "hooks", "workers", "scripts"];
+
+const FOLDERS_IGNORED = new Set([
   "node_modules",
   ".git",
   ".next",
@@ -22,12 +22,12 @@ const PASTAS_IGNORADAS = new Set([
   "playwright-report",
 ]);
 
-const CODIGO = /\.(ts|tsx|mjs|js)$/;
+const CODE = /\.(ts|tsx|mjs|js)$/;
 
-const LITERAL_DE_VERSAO = /(?<=["'`/])v\d+\.\d+(?=["'`/?#]|\$\{)/;
+const LITERAL_OF_VERSION = /(?<=["'`/])v\d+\.\d+(?=["'`/?#]|\$\{)/;
 
-/** Linhas que TÊM de reprovar. A primeira é a sabotagem que a versão anterior deixava passar. */
-const E_VERSAO_DA_GRAPH = [
+
+const AND_VERSION_OF_GRAPH = [
   "      `https://graph.facebook.com/v22.0/${input.phoneNumberId}` +",
   "const BASE = `https://graph.facebook.com/v22.0`;",
   'const url = "https://graph.facebook.com/v22.0?fields=id";',
@@ -37,8 +37,8 @@ const E_VERSAO_DA_GRAPH = [
   "const v = 'v26.0';",
 ];
 
-/** Linhas que NÃO podem reprovar — senão a catraca vira ruído e alguém a desliga. */
-const NAO_E_VERSAO_DA_GRAPH = [
+
+const NOT_AND_VERSION_OF_GRAPH = [
   '<div className="ds-sub">design system · v0.1</div>',
   'const release = "v1.25.0";',
   "const rota = `/api/v1/contacts`;",
@@ -46,136 +46,136 @@ const NAO_E_VERSAO_DA_GRAPH = [
   "const url = `https://graph.facebook.com/${VERSAO_DA_API}/${caminho}`;",
 ];
 
-function semComentarios(fonte: string, arquivo = "trecho.tsx"): string {
-  const tipo = arquivo.endsWith(".tsx")
+function withoutComments(source: string, file = "trecho.tsx"): string {
+  const type = file.endsWith(".tsx")
     ? ts.ScriptKind.TSX
-    : /\.m?js$/.test(arquivo)
+    : /\.m?js$/.test(file)
       ? ts.ScriptKind.JS
       : ts.ScriptKind.TS;
-  const raiz = ts.createSourceFile(arquivo, fonte, ts.ScriptTarget.Latest, true, tipo);
-  const ehCodigo = new Uint8Array(fonte.length);
+  const root = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, type);
+  const isCode = new Uint8Array(source.length);
 
-  const marcar = (no: ts.Node): void => {
-    if (no.kind >= ts.SyntaxKind.FirstJSDocNode && no.kind <= ts.SyntaxKind.LastJSDocNode) return;
-    const filhos = no.getChildren(raiz);
-    if (filhos.length === 0) {
-      ehCodigo.fill(1, no.getStart(raiz), no.getEnd());
+  const mark = (inValue: ts.Node): void => {
+    if (inValue.kind >= ts.SyntaxKind.FirstJSDocNode && inValue.kind <= ts.SyntaxKind.LastJSDocNode) return;
+    const children = inValue.getChildren(root);
+    if (children.length === 0) {
+      isCode.fill(1, inValue.getStart(root), inValue.getEnd());
       return;
     }
-    for (const filho of filhos) marcar(filho);
+    for (const child of children) mark(child);
   };
-  marcar(raiz);
+  mark(root);
 
-  const saida: string[] = new Array(fonte.length);
-  for (let i = 0; i < fonte.length; i++) {
-    const c = fonte[i]!;
-    saida[i] = ehCodigo[i] === 1 || c === "\n" || c === "\r" ? c : " ";
+  const output: string[] = new Array(source.length);
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i]!;
+    output[i] = isCode[i] === 1 || c === "\n" || c === "\r" ? c : " ";
   }
-  return saida.join("");
+  return output.join("");
 }
 
-/** As linhas de um fonte que escrevem a versão à mão, já sem comentário. */
-function linhasComVersao(fonte: string, arquivo?: string): string[] {
-  if (!LITERAL_DE_VERSAO.test(fonte)) return [];
-  return semComentarios(fonte, arquivo)
+
+function rowsWithVersion(source: string, file?: string): string[] {
+  if (!LITERAL_OF_VERSION.test(source)) return [];
+  return withoutComments(source, file)
     .split("\n")
-    .filter((linha) => LITERAL_DE_VERSAO.test(linha));
+    .filter((row) => LITERAL_OF_VERSION.test(row));
 }
 
-function varrer(diretorio: string, achados: string[] = []): string[] {
-  for (const entrada of fs.readdirSync(diretorio, { withFileTypes: true })) {
-    const caminho = path.join(diretorio, entrada.name);
-    if (entrada.isDirectory()) {
-      if (PASTAS_IGNORADAS.has(entrada.name)) continue;
-      varrer(caminho, achados);
+function scan(directory: string, achados: string[] = []): string[] {
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const pathLocal = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      if (FOLDERS_IGNORED.has(entry.name)) continue;
+      scan(pathLocal, achados);
       continue;
     }
-    if (!CODIGO.test(entrada.name)) continue;
-    // Fixture de teste não reprova: o alvo é código de produção.
-    if (/\.(test|spec)\./.test(entrada.name)) continue;
-    achados.push(caminho);
+    if (!CODE.test(entry.name)) continue;
+
+    if (/\.(test|spec)\./.test(entry.name)) continue;
+    achados.push(pathLocal);
   }
   return achados;
 }
 
-const ARQUIVOS = ONDE_PROCURAR.flatMap((pasta) => varrer(path.join(RAIZ, pasta)));
+const FILES = WHERE_SEARCH.flatMap((folder) => scan(path.join(ROOT, folder)));
 
 function culpados(): string[] {
-  return ARQUIVOS.filter((caminho) => {
-    const relativo = path.relative(RAIZ, caminho);
-    if (relativo === MODULO_UNICO) return false;
-    return linhasComVersao(fs.readFileSync(caminho, "utf8"), caminho).length > 0;
-  }).map((caminho) => path.relative(RAIZ, caminho));
+  return FILES.filter((pathLocal) => {
+    const relativo = path.relative(ROOT, pathLocal);
+    if (relativo === MODULE_UNIQUE) return false;
+    return rowsWithVersion(fs.readFileSync(pathLocal, "utf8"), pathLocal).length > 0;
+  }).map((pathLocal) => path.relative(ROOT, pathLocal));
 }
 
-describe("a versão da Graph tem um lugar só", () => {
+describe("the Graph version has just one place", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("nenhum arquivo de produção escreve a versão da Graph à mão", () => {
-    expect(ARQUIVOS.length).toBeGreaterThan(1000);
-    expect(ARQUIVOS.map((c) => path.relative(RAIZ, c))).toContain(MODULO_UNICO);
+  it("no production files write the Graph version by hand", () => {
+    expect(FILES.length).toBeGreaterThan(1000);
+    expect(FILES.map((c) => path.relative(ROOT, c))).toContain(MODULE_UNIQUE);
 
     expect(culpados()).toEqual([]);
   });
 
-  it("o módulo único declara a versão — a catraca não passa com o arquivo apagado", () => {
-    const literais = linhasComVersao(fs.readFileSync(path.join(RAIZ, MODULO_UNICO), "utf8"), MODULO_UNICO).map(
-      (linha) => linha.match(LITERAL_DE_VERSAO)![0],
+  it("the single module declares the version — the turnstile does not pass with the file deleted", () => {
+    const literals = rowsWithVersion(fs.readFileSync(path.join(ROOT, MODULE_UNIQUE), "utf8"), MODULE_UNIQUE).map(
+      (row) => row.match(LITERAL_OF_VERSION)![0],
     );
 
-    expect(literais).toEqual([VERSAO_PADRAO_DA_GRAPH]);
+    expect(literals).toEqual([VERSAO_PADRAO_DA_GRAPH]);
   });
 
-  it("a catraca reconhece a versão no meio do endereço, e não confunde versão de outra coisa", () => {
-    // Fixa a forma do padrão independente da árvore: a varredura acima só prova
-    // que HOJE não há culpado, e ficaria verde com um padrão que não pega nada.
-    const pegas = (linhas: string[]) => linhas.filter((linha) => linhasComVersao(linha).length > 0);
+  it("the turnstile recognizes the version in the middle of the address, and does not confuse version with something else", () => {
 
-    expect(pegas(E_VERSAO_DA_GRAPH)).toEqual(E_VERSAO_DA_GRAPH);
-    expect(pegas(NAO_E_VERSAO_DA_GRAPH)).toEqual([]);
 
-    // Comentário continua fora: citar a versão medida não é escrevê-la à mão.
+    const pegas = (rows: string[]) => rows.filter((row) => rowsWithVersion(row).length > 0);
+
+    expect(pegas(AND_VERSION_OF_GRAPH)).toEqual(AND_VERSION_OF_GRAPH);
+    expect(pegas(NOT_AND_VERSION_OF_GRAPH)).toEqual([]);
+
+
     expect(pegas(["// a Meta reescreveu o next para https://graph.facebook.com/v25.0/abc"])).toEqual([]);
     expect(pegas(["const x = 1; // chamado em https://graph.facebook.com/v22.0/abc"])).toEqual([]);
   });
 
-  it("comentário é o que o parser diz que é — `/*` e `//` dentro de string e de template não escondem código", () => {
-    // A sabotagem que a versão por regex deixava passar, na forma medida: glob de
-    // MIME antes, JSDoc depois, o endereço à mão no meio.
-    const globAntesDoJsDoc = [
+  it("comment is what the parser says it is — `/*` and `//` inside string and template do not hide code", () => {
+
+
+    const globBeforeDoJsDoc = [
       'const ACEITOS = ["image/*", "audio/*"];',
       "const URL_DA_GRAPH = `https://graph.facebook.com/v22.0/${id}`;",
       "/** Confere o número antes de gravar. */",
       "export async function validar() {}",
     ].join("\n");
-    expect(linhasComVersao(globAntesDoJsDoc, "validate-credentials.ts")).toEqual([
+    expect(rowsWithVersion(globBeforeDoJsDoc, "validate-credentials.ts")).toEqual([
       "const URL_DA_GRAPH = `https://graph.facebook.com/v22.0/${id}`;",
     ]);
 
-    // O `//` depois de uma interpolação é texto do template, não comentário.
-    expect(linhasComVersao("const url = `${protocolo}//graph.facebook.com/v22.0/${id}`;")).toHaveLength(1);
 
-    // E o outro lado, que não pode regredir: comentário DE VERDADE continua fora,
-    // inclusive vizinho de string com `/*` e de regex que parece comentário.
-    const soComentarios = [
+    expect(rowsWithVersion("const url = `${protocolo}//graph.facebook.com/v22.0/${id}`;")).toHaveLength(1);
+
+
+
+    const onlyComments = [
       'const ACEITOS = ["image/*"];',
       "// a Meta reescreveu o next para https://graph.facebook.com/v25.0/abc",
       '/** doc citando "v22.0" */',
       'const re = /\\/\\*[\\s\\S]*?\\*\\//g; /* bloco `v23.0` */ // linha "v24.0"',
     ].join("\n");
-    expect(linhasComVersao(soComentarios, "vizinho.ts")).toEqual([]);
+    expect(rowsWithVersion(onlyComments, "vizinho.ts")).toEqual([]);
   });
 
-  it("o .env.example não anuncia versão diferente da que o código usa", () => {
-    const exemplo = fs.readFileSync(path.join(RAIZ, ".env.example"), "utf8");
-    const linha = exemplo.split("\n").find((l) => /^META_GRAPH_VERSION=/.test(l));
+  it(".env.example does not advertise a different version than the one the code uses", () => {
+    const exemplo = fs.readFileSync(path.join(ROOT, ".env.example"), "utf8");
+    const row = exemplo.split("\n").find((l) => /^META_GRAPH_VERSION=/.test(l));
 
-    expect(linha).toBeDefined();
-    const valor = linha!.slice("META_GRAPH_VERSION=".length).trim();
-    if (valor !== "") expect(valor).toBe(VERSAO_PADRAO_DA_GRAPH);
+    expect(row).toBeDefined();
+    const value = row!.slice("META_GRAPH_VERSION=".length).trim();
+    if (value !== "") expect(value).toBe(VERSAO_PADRAO_DA_GRAPH);
   });
 
-  it("graphVersion() honra META_GRAPH_VERSION e cai no default sem ela", () => {
+  it("graphVersion() honors META_GRAPH_VERSION and defaults without it", () => {
     vi.stubEnv("META_GRAPH_VERSION", "v23.0");
     expect(graphVersion()).toBe("v23.0");
 

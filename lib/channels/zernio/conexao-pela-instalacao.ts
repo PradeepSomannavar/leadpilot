@@ -1,14 +1,9 @@
-/** O número oficial conectado com UM CLIQUE, pela conta do provedor DA INSTALAÇÃO. */
 import { z } from "zod";
 
 import { socialRequest as pedirAoProvedor, SocialError as ErroDoProvedor } from "../social/client";
 
 export { ErroDoProvedor };
 
-/**
- * Os eventos que a assinatura de cada número recebe. É a lista que o número
- * oficial em produção já usa (medido numa instalação real em 20/10/2026) …
- */
 export const EVENTOS_DO_WEBHOOK = [
   "message.received",
   "message.sent",
@@ -32,75 +27,61 @@ export const EVENTOS_DO_WEBHOOK = [
   "whatsapp.template.category_updated",
 ] as const;
 
-/** Id do provedor: 24 hex. Tudo o que volta pela URL passa por aqui antes de ir a uma chamada. */
 export const ID_DO_PROVEDOR = /^[a-f0-9]{24}$/;
 
-/**
- * Nome do perfil: a marca da INSTALAÇÃO, o nome da organização e o id dela —
- * único no time (o provedor recusa nome repetido com 409) mesmo com duas …
- */
 export function nomeDoPerfil(org: { id: string; nome: string; marca?: string | null }): string {
-  const nome = org.nome.trim().replace(/\s+/g, " ").slice(0, 40) || "Organization";
-  const marca = (org.marca ?? "").trim().replace(/\s+/g, " ").slice(0, 30);
-  return marca ? `${marca} · ${nome} · ${org.id}` : `${nome} · ${org.id}`;
+  const nameLocal = org.nome.trim().replace(/\s+/g, " ").slice(0, 40) || "Organization";
+  const brand = (org.marca ?? "").trim().replace(/\s+/g, " ").slice(0, 30);
+  return brand ? `${brand} · ${nameLocal} · ${org.id}` : `${nameLocal} · ${org.id}`;
 }
 
-const perfisSchema = z.object({
+const profilesSchema = z.object({
   profiles: z.array(z.object({ _id: z.string(), name: z.string() })),
 });
 
-/** O perfil desta organização no provedor: o já gravado, ou um novo. */
 export async function garantirPerfil(
-  chave: string,
+  key: string,
   org: { id: string; nome: string; marca?: string | null; perfilGravado: string | null },
 ): Promise<string> {
-  const perfis = perfisSchema.parse(await pedirAoProvedor(chave, "profiles")).profiles;
-  if (org.perfilGravado && perfis.some((p) => p._id === org.perfilGravado))
+  const profilesLocal = profilesSchema.parse(await pedirAoProvedor(key, "profiles")).profiles;
+  if (org.perfilGravado && profilesLocal.some((p) => p._id === org.perfilGravado))
     return org.perfilGravado;
-  const nome = nomeDoPerfil(org);
-  const daOrganizacao = (p: { name: string }) => p.name.endsWith(` · ${org.id}`);
-  const existente = perfis.find(daOrganizacao);
-  if (existente) return existente._id;
+  const nameLocal2 = nomeDoPerfil(org);
+  const ofOrganization = (p: { name: string }) => p.name.endsWith(` · ${org.id}`);
+  const existing = profilesLocal.find(ofOrganization);
+  if (existing) return existing._id;
   try {
-    const criado = z
+    const created = z
       .object({ profile: z.object({ _id: z.string() }) })
-      .parse(await pedirAoProvedor(chave, "profiles", { name: nome }));
-    return criado.profile._id;
-  } catch (erro) {
-    if (!(erro instanceof ErroDoProvedor && erro.upstreamStatus === 409)) throw erro;
-    const achado = perfisSchema
-      .parse(await pedirAoProvedor(chave, "profiles"))
-      .profiles.find(daOrganizacao);
-    if (!achado) throw erro;
-    return achado._id;
+      .parse(await pedirAoProvedor(key, "profiles", { name: nameLocal2 }));
+    return created.profile._id;
+  } catch (error) {
+    if (!(error instanceof ErroDoProvedor && error.upstreamStatus === 409)) throw error;
+    const found = profilesSchema
+      .parse(await pedirAoProvedor(key, "profiles"))
+      .profiles.find(ofOrganization);
+    if (!found) throw error;
+    return found._id;
   }
 }
 
 export interface PaginaDeConexao {
   profileId: string;
-  /** Para onde o provedor devolve o navegador, com `connected`/`error` acrescentados. */
   redirectUrl: string;
-  /** O número já está na app WhatsApp Business e continua nela (coexistência). */
   coexistencia: boolean;
   marca: string;
-  /** `#RRGGBB`; outro formato fica de fora, porque o provedor recusa a chamada inteira. */
   cor: string | null;
   idioma: string;
 }
 
-/** O provedor só conhece estes três idiomas na página hospedada. */
-function idiomaDaPagina(idioma: string): "es" | "pt-BR" | "en" {
-  const base = idioma.toLowerCase();
+function languageOfPage(languageLocal: string): "es" | "pt-BR" | "en" {
+  const base = languageLocal.toLowerCase();
   if (base.startsWith("es")) return "es";
   if (base.startsWith("pt")) return "pt-BR";
   return "en";
 }
 
-/**
- * O navegador da pessoa vai para este endereço: só https. A exceção é a própria
- * máquina (`localhost`/`127.0.0.1`), que é onde o dublê do provedor responde nas …
- */
-function enderecoSeguro(url: string): boolean {
+function addressSafe(url: string): boolean {
   const u = new URL(url);
   return (
     u.protocol === "https:" ||
@@ -108,29 +89,25 @@ function enderecoSeguro(url: string): boolean {
   );
 }
 
-/**
- * A URL da página de cadastro hospedada pelo provedor (`signup=hosted`): ela
- * abre a janela da Meta e conecta o número escolhido.
- */
-export async function urlDaPaginaDeConexao(chave: string, p: PaginaDeConexao): Promise<string> {
+export async function urlDaPaginaDeConexao(keyLocal: string, p: PaginaDeConexao): Promise<string> {
   const query = new URLSearchParams({
     profileId: p.profileId,
     redirect_url: p.redirectUrl,
     onboarding: p.coexistencia ? "business_app" : "api",
     signup: "hosted",
     brandName: p.marca.trim().slice(0, 60) || "CRM",
-    language: idiomaDaPagina(p.idioma),
+    language: languageOfPage(p.idioma),
   });
   if (p.cor && /^#[0-9a-fA-F]{6}$/.test(p.cor)) query.set("primaryColor", p.cor);
   const { authUrl } = z
     .object({ authUrl: z.string().url() })
-    .parse(await pedirAoProvedor(chave, `connect/whatsapp?${query.toString()}`));
-  if (!enderecoSeguro(authUrl))
+    .parse(await pedirAoProvedor(keyLocal, `connect/whatsapp?${query.toString()}`));
+  if (!addressSafe(authUrl))
     throw new ErroDoProvedor("The provider returned an insecure address.");
   return authUrl;
 }
 
-const contasSchema = z.object({
+const accountsSchema = z.object({
   accounts: z.array(
     z.object({
       _id: z.string(),
@@ -145,100 +122,84 @@ const contasSchema = z.object({
 
 export interface ContaConectada {
   accountId: string;
-  /** E.164 com `+`, quando o provedor o informa. */
   telefone: string | null;
   nome: string | null;
 }
 
-type ContaDoProvedor = z.infer<typeof contasSchema>["accounts"][number];
+type AccountOfProvider = z.infer<typeof accountsSchema>["accounts"][number];
 
-/** As contas DESTE perfil, ativas ou não — o filtro do provedor é conferido de novo aqui. */
-async function contasDoPerfil(chave: string, profileId: string): Promise<ContaDoProvedor[]> {
-  const { accounts } = contasSchema.parse(
-    await pedirAoProvedor(chave, `accounts?profileId=${encodeURIComponent(profileId)}`),
+async function accountsOfProfile(keyLocal2: string, profileId: string): Promise<AccountOfProvider[]> {
+  const { accounts } = accountsSchema.parse(
+    await pedirAoProvedor(keyLocal2, `accounts?profileId=${encodeURIComponent(profileId)}`),
   );
   return accounts.filter(
     (a) => (typeof a.profileId === "string" ? a.profileId : a.profileId._id) === profileId,
   );
 }
 
-/** As contas de WhatsApp ativas DESTE perfil. */
-async function whatsappsDoPerfil(chave: string, profileId: string): Promise<ContaDoProvedor[]> {
-  return (await contasDoPerfil(chave, profileId)).filter(
+async function whatsappsOfProfile(keyLocal3: string, profileId: string): Promise<AccountOfProvider[]> {
+  return (await accountsOfProfile(keyLocal3, profileId)).filter(
     (a) => a.platform === "whatsapp" && a.isActive,
   );
 }
 
-/**
- * A conta está NESTE perfil, ativa ou não? É o que a exclusão confere antes de
- * desconectar com a chave da instalação:
- */
 export async function contaEstaNoPerfil(
-  chave: string,
+  keyLocal4: string,
   profileId: string,
   accountId: string,
 ): Promise<boolean> {
-  return (await contasDoPerfil(chave, profileId)).some((a) => a._id === accountId);
+  return (await accountsOfProfile(keyLocal4, profileId)).some((a) => a._id === accountId);
 }
 
-function paraContaConectada(conta: ContaDoProvedor): ContaConectada {
-  const digitos = (conta.username ?? "").replace(/\D/g, "");
+function toAccountConnected(account: AccountOfProvider): ContaConectada {
+  const digits = (account.username ?? "").replace(/\D/g, "");
   return {
-    accountId: conta._id,
-    telefone: digitos ? `+${digitos}` : null,
-    nome: conta.displayName ?? null,
+    accountId: account._id,
+    telefone: digits ? `+${digits}` : null,
+    nome: account.displayName ?? null,
   };
 }
 
-/**
- * A conta que voltou na URL está NESTE perfil, é de WhatsApp e está ativa?
- * `null` quando não: a volta não prova nada sozinha, quem prova é o provedor.
- */
 export async function contaConectadaNoPerfil(
-  chave: string,
+  keyLocal5: string,
   profileId: string,
   accountId: string,
 ): Promise<ContaConectada | null> {
-  const conta = (await whatsappsDoPerfil(chave, profileId)).find((a) => a._id === accountId);
-  return conta ? paraContaConectada(conta) : null;
+  const accountLocal = (await whatsappsOfProfile(keyLocal5, profileId)).find((a) => a._id === accountId);
+  return accountLocal ? toAccountConnected(accountLocal) : null;
 }
 
-/**
- * O número que o perfil JÁ tem, se tiver. O provedor aceita um WhatsApp por
- * perfil:
- */
 export async function whatsappDoPerfil(
-  chave: string,
+  keyLocal6: string,
   profileId: string,
 ): Promise<ContaConectada | null> {
-  const [conta] = await whatsappsDoPerfil(chave, profileId);
-  return conta ? paraContaConectada(conta) : null;
+  const [accountLocal2] = await whatsappsOfProfile(keyLocal6, profileId);
+  return accountLocal2 ? toAccountConnected(accountLocal2) : null;
 }
 
 const webhooksSchema = z.object({
   webhooks: z.array(z.object({ _id: z.string(), url: z.string(), isActive: z.boolean() })),
 });
 
-/** A assinatura de webhook deste número, filtrada à conta. Devolve o id. */
 export async function garantirWebhook(
-  chave: string,
+  keyLocal7: string,
   w: { url: string; segredo: string; segredoNovo: boolean; accountId: string; nome: string },
 ): Promise<string> {
-  const { webhooks } = webhooksSchema.parse(await pedirAoProvedor(chave, "webhooks/settings"));
-  const achada = webhooks.find((h) => h.url === w.url);
-  if (achada && w.segredoNovo) {
-    await apagarWebhook(chave, achada._id);
-  } else if (achada) {
+  const { webhooks } = webhooksSchema.parse(await pedirAoProvedor(keyLocal7, "webhooks/settings"));
+  const foundLocal = webhooks.find((h) => h.url === w.url);
+  if (foundLocal && w.segredoNovo) {
+    await apagarWebhook(keyLocal7, foundLocal._id);
+  } else if (foundLocal) {
     await pedirAoProvedor(
-      chave,
+      keyLocal7,
       "webhooks/settings",
-      { webhookId: achada._id, accountIds: [w.accountId], isActive: true },
+      { webhookId: foundLocal._id, accountIds: [w.accountId], isActive: true },
       "PUT",
     );
-    return achada._id;
+    return foundLocal._id;
   }
-  const criada = z.object({ webhook: z.object({ _id: z.string() }) }).parse(
-    await pedirAoProvedor(chave, "webhooks/settings", {
+  const createdLocal = z.object({ webhook: z.object({ _id: z.string() }) }).parse(
+    await pedirAoProvedor(keyLocal7, "webhooks/settings", {
       name: w.nome.slice(0, 50),
       url: w.url,
       secret: w.segredo,
@@ -247,33 +208,27 @@ export async function garantirWebhook(
       isActive: true,
     }),
   );
-  return criada.webhook._id;
+  return createdLocal.webhook._id;
 }
 
-/** 404 num DELETE é "já saiu": uma nova tentativa tem de convergir. */
-async function apagarNoProvedor(chave: string, caminho: string): Promise<void> {
+async function deleteInProvider(keyLocal8: string, path: string): Promise<void> {
   try {
-    await pedirAoProvedor(chave, caminho, undefined, "DELETE");
-  } catch (erro) {
-    if (!(erro instanceof ErroDoProvedor && erro.upstreamStatus === 404)) throw erro;
+    await pedirAoProvedor(keyLocal8, path, undefined, "DELETE");
+  } catch (errorLocal) {
+    if (!(errorLocal instanceof ErroDoProvedor && errorLocal.upstreamStatus === 404)) throw errorLocal;
   }
 }
 
-export async function apagarWebhook(chave: string, webhookId: string): Promise<void> {
-  await apagarNoProvedor(chave, `webhooks/settings?webhookId=${encodeURIComponent(webhookId)}`);
+export async function apagarWebhook(keyLocal9: string, webhookId: string): Promise<void> {
+  await deleteInProvider(keyLocal9, `webhooks/settings?webhookId=${encodeURIComponent(webhookId)}`);
 }
 
-/** Desconecta o número do provedor: a conta deixa de contar na fatura da instalação. */
-export async function desconectarConta(chave: string, accountId: string): Promise<void> {
-  await apagarNoProvedor(chave, `accounts/${encodeURIComponent(accountId)}`);
+export async function desconectarConta(keyLocal10: string, accountId: string): Promise<void> {
+  await deleteInProvider(keyLocal10, `accounts/${encodeURIComponent(accountId)}`);
 }
 
-/**
- * O motivo que o provedor acrescenta na volta (`?error=`), na língua de quem
- * opera. Desconhecido cai no genérico:
- */
-export function motivoDaVolta(codigo: string | null): string {
-  switch (codigo) {
+export function motivoDaVolta(code: string | null): string {
+  switch (code) {
     case "connection_cancelled":
       return "The connection was canceled in the Meta window.";
     case "one_whatsapp_per_profile":

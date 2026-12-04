@@ -1,9 +1,9 @@
-/** QUEM GANHA QUANDO CINCO LUGARES OPINAM SOBRE O MESMO PONTO. */
+
 import { PROVEDORES } from "./provedores";
 import type { DecisaoDeTranscricao } from "@/lib/messaging/media/escada-de-transcricao";
 import { PONTO_POR_ID, type PontoDeIa } from "./registro";
 
-/** De onde a escolha efetiva veio — vai para a tela e para o log. */
+
 export type OrigemDaEscolha =
   | "fixo_do_produto"
   | "agente_publicado"
@@ -60,8 +60,8 @@ export const EXPLICACAO_DA_ORIGEM: Record<OrigemDaEscolha, string> = {
     "Inherited from whoever triggered the call — the published agent, or the intent router.",
   economico_do_provedor:
     "A cheaper model from the same provider — this task is a short classification and doesn't need the agent's model. Choose another one in the panel if you prefer.",
-  // Esta linha é gravada ANTES de a reserva rodar: o desfecho dela ainda não
-  // existe, e "nada se perdeu" seria falso quando a reserva também cai.
+
+
   economico_coberto_pela_reserva:
     "The cheaper model didn't respond; the call was repeated with the previous model, and the result of that retry appears on its own line.",
   reserva_de_formato:
@@ -70,18 +70,18 @@ export const EXPLICACAO_DA_ORIGEM: Record<OrigemDaEscolha, string> = {
     "The main model wasn't available (quota, server or timeout); the fallback configured on the agent answered this call.",
   padrao_da_organizacao: "Using the organization's default.",
   fixo_do_produto: "The product handles this point on its own — there's no model to choose.",
-  // Duas origens, uma por desfecho: a frase única ("se ele está em observação,
-  // quem decide é…") não dizia o que aconteceu NAQUELA mensagem.
+
+
   jev: "Jev decided.",
-  // Não "quem decidiu foi a IA de sempre": a mesma origem vale quando ela
-  // falhou (valeu a regra de antes).
+
+
   jev_observacao: "Jev observed: its response was logged for comparison, and it didn't decide anything.",
   jev_teste: "Test on the router screen — not included in the comparison.",
   reserva_do_jev: "Jev didn't respond; your regular AI measured in its place.",
   jev_cobriu: "Your regular AI failed, but Jev had already measured this message: nothing was lost.",
 };
 
-/** Uma linha de `ai_purpose_bindings`, já filtrada por organização. */
+
 export interface LinhaDeBinding {
   purpose: string;
   provider: string;
@@ -91,14 +91,14 @@ export interface LinhaDeBinding {
   is_enabled: boolean;
 }
 
-/** O que o agente publicado impõe aos pontos que são o próprio agente. */
+
 export interface AgentePublicado {
   provider: string;
   credentialId: string | null;
   model: string | undefined;
 }
 
-/** O padrão da organização (`organizations.settings.llm`). */
+
 export interface PadraoDaOrganizacao {
   provider: string;
   defaultModel: string | null;
@@ -108,18 +108,12 @@ export interface EntradaDaDecisao {
   pontoId: string;
   binding: LinhaDeBinding | null;
   agentePublicado: AgentePublicado | null;
-  /** O knob de ambiente daquele ponto, quando existe. */
+
   modeloDeAmbiente: string | undefined;
   padraoDaOrganizacao: PadraoDaOrganizacao;
-  /**
-   * O modelo econômico do provedor, para os pontos de
-   * `PONTOS_DE_TIER_ECONOMICO`.
-   */
-  economicoDoProvedor?: (provider: string, modeloAtual: string | null) => string | null;
-  /**
-   * A escada de transcrição, já decidida por quem TEM OS DADOS — a rota do
-   * painel (#2190). Este resolvedor é puro:
-   */
+
+  economicoDoProvedor?: (provider: string, currentModel: string | null) => string | null;
+
   transcricao?: DecisaoDeTranscricao | null;
 }
 
@@ -129,93 +123,78 @@ export interface DecisaoDeBinding {
   credentialId: string | null;
   baseUrl: string | null;
   origem: OrigemDaEscolha;
-  /**
-   * O motivo ESCOLHIDO pela origem, em PT-BR, pronto para a tela. Quando
-   * existe, ele substitui a frase genérica de `EXPLICACAO_DA_ORIGEM`:
-   */
+
   motivo?: string;
-  /**
-   * Incoerências que NÃO impedem a chamada, mas que alguém precisa ver. A
-   * validação dura acontece na escrita (a API recusa binding
-   */
+
   avisos: string[];
-  /**
-   * O que valeria SEM a economia — só quando `origem` é
-   * `economico_do_provedor`.
-   */
+
   reserva?: { modelId: string; origem: OrigemDaEscolha };
 }
 
-/** Os pontos cuja escolha pertence à versão publicada do agente, não ao painel. */
+
 export const PONTOS_DO_AGENTE_PUBLICADO: ReadonlySet<string> = new Set([
   "agent_turn",
   "agent_preview",
   "operator_turn",
 ]);
 
-/**
- * Os pontos que SÃO o agente — mesmo turno, mesma versão publicada, mesmas
- * ferramentas — mas cujo modelo o painel PODE trocar.
- */
+
 export const PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL: ReadonlySet<string> = new Set([
   "followup_turn",
 ]);
 
-/**
- * A versão publicada, INTEIRA — os três campos juntos, ou o padrão da org
- * inteiro quando a versão não tem modelo.
- */
-function daVersaoPublicada(
-  agente: AgentePublicado,
-  padrao: PadraoDaOrganizacao,
-  avisos: string[],
+
+function fromPublishedVersion(
+  agent: AgentePublicado,
+  defaultValue: PadraoDaOrganizacao,
+  warnings: string[],
 ): DecisaoDeBinding {
-  // Versão publicada SEM modelo: o padrão da organização vale INTEIRO.
-  if (agente.model === undefined) {
+
+  if (agent.model === undefined) {
     return {
-      provider: padrao.provider,
-      modelId: padrao.defaultModel,
+      provider: defaultValue.provider,
+      modelId: defaultValue.defaultModel,
       credentialId: null,
       baseUrl: null,
       origem: "padrao_da_organizacao",
-      avisos,
+      avisos: warnings,
     };
   }
   return {
-    provider: agente.provider,
-    modelId: agente.model,
-    credentialId: agente.credentialId,
+    provider: agent.provider,
+    modelId: agent.model,
+    credentialId: agent.credentialId,
     baseUrl: null,
     origem: "agente_publicado",
-    avisos,
+    avisos: warnings,
   };
 }
 
-/** O binding habilitado, com os avisos que a leitura sabe dar. */
-function doBinding(
+
+function fromBinding(
   binding: LinhaDeBinding,
-  ponto: PontoDeIa | undefined,
-  modeloDeAmbiente: string | undefined,
-  avisos: string[],
+  point: PontoDeIa | undefined,
+  environmentModel: string | undefined,
+  warnings: string[],
 ): DecisaoDeBinding {
-  if (modeloDeAmbiente !== undefined) {
-    avisos.push(
-      `This point's environment variable is set to "${modeloDeAmbiente}", but the panel's choice takes priority.`,
+  if (environmentModel !== undefined) {
+    warnings.push(
+      `This point's environment variable is set to "${environmentModel}", but the panel's choice takes priority.`,
     );
   }
-  avisos.push(...avisosDeCapacidade(ponto, binding.model_id));
+  warnings.push(...capabilityWarnings(point, binding.model_id));
   return {
     provider: binding.provider,
     modelId: binding.model_id,
     credentialId: binding.credential_id,
     baseUrl: binding.base_url,
     origem: "binding",
-    avisos,
+    avisos: warnings,
   };
 }
 
-/** Modelo e credencial vêm sempre do MESMO lugar. */
-/** Os pontos que HERDAM do agente publicado sem serem o agente. */
+
+
 export const PONTOS_QUE_HERDAM_DO_AGENTE: ReadonlySet<string> = new Set([
   "stage_classifier",
   "jailbreak_detect",
@@ -226,29 +205,23 @@ export const PONTOS_QUE_HERDAM_DO_AGENTE: ReadonlySet<string> = new Set([
   "draft_suggestion",
   "automation_ai_message",
   "prospecting_agent_setup_chat",
-  // migration 0281 — a consulta interna da equipe sobre um caso herda do agente
-  // que ABRIU aquele caso (`lib/agent-engine/agent/conversa-do-caso.ts` passa …
+
+
   "case_chat",
 ]);
 
-/**
- * Os pontos que são uma CLASSIFICAÇÃO curta e, sem escolha explícita, usam o
- * modelo mais barato do mesmo provedor em vez do modelo do agente.
- */
+
 export const PONTOS_DE_TIER_ECONOMICO: ReadonlySet<string> = new Set([
   "stage_classifier",
   "jailbreak_detect",
 ]);
 
-/**
- * Provedores cujo catálogo é CURADO pelo produto (semeado por migration), os
- * únicos em que a escolha automática é segura.
- */
-const PROVEDORES_COM_CATALOGO_CURADO: ReadonlySet<string> = new Set(
+
+const PROVIDERS_WITH_CURATED_CATALOG: ReadonlySet<string> = new Set(
   PROVEDORES.filter((p) => !p.catalogoSincronizavel).map((p) => p.id),
 );
 
-/** Uma linha do catálogo `ai_models`, só com o que a escolha econômica consulta. */
+
 export interface ModeloDoCatalogoEconomico {
   provider: string;
   model_id: string;
@@ -258,19 +231,16 @@ export interface ModeloDoCatalogoEconomico {
   supports_embedding: boolean;
 }
 
-/**
- * O modelo mais barato do provedor que ainda é um modelo de CONVERSA, e só se
- * ele for estritamente mais barato que o atual. `null` = fique com o atual.
- */
+
 export function escolherModeloEconomico(
-  catalogo: readonly ModeloDoCatalogoEconomico[],
+  catalog: readonly ModeloDoCatalogoEconomico[],
   provider: string,
-  modeloAtual: string | null,
-  habilitados: readonly string[] = [],
-  temPrecoNoMotor?: (modelId: string) => boolean,
+  currentModel: string | null,
+  enabled: readonly string[] = [],
+  hasEnginePrice?: (modelId: string) => boolean,
 ): string | null {
-  if (!PROVEDORES_COM_CATALOGO_CURADO.has(provider) || modeloAtual === null) return null;
-  const doProvedor = catalogo.filter(
+  if (!PROVIDERS_WITH_CURATED_CATALOG.has(provider) || currentModel === null) return null;
+  const fromProvider = catalog.filter(
     (m) =>
       m.provider === provider &&
       m.supports_tools &&
@@ -278,54 +248,51 @@ export function escolherModeloEconomico(
       m.input_price_per_million_cents !== null &&
       m.output_price_per_million_cents !== null,
   );
-  const atual = doProvedor.find((m) => m.model_id === modeloAtual);
-  if (atual === undefined) return null;
-  const exigePrecoNoMotor = temPrecoNoMotor !== undefined && temPrecoNoMotor(modeloAtual);
-  const candidatos = doProvedor
-    .filter((m) => habilitados.length === 0 || habilitados.includes(m.model_id))
-    .filter((m) => !exigePrecoNoMotor || temPrecoNoMotor(m.model_id))
+  const current = fromProvider.find((m) => m.model_id === currentModel);
+  if (current === undefined) return null;
+  const requiresEnginePrice = hasEnginePrice !== undefined && hasEnginePrice(currentModel);
+  const candidateItems = fromProvider
+    .filter((m) => enabled.length === 0 || enabled.includes(m.model_id))
+    .filter((m) => !requiresEnginePrice || hasEnginePrice(m.model_id))
     .sort(
       (a, b) =>
         a.input_price_per_million_cents! - b.input_price_per_million_cents! ||
         a.output_price_per_million_cents! - b.output_price_per_million_cents! ||
         b.model_id.localeCompare(a.model_id),
     );
-  const maisBarato = candidatos[0];
-  if (maisBarato === undefined) return null;
-  const maisBaratoQueOAtual =
-    maisBarato.input_price_per_million_cents! < atual.input_price_per_million_cents! ||
-    (maisBarato.input_price_per_million_cents === atual.input_price_per_million_cents &&
-      maisBarato.output_price_per_million_cents! < atual.output_price_per_million_cents!);
-  return maisBaratoQueOAtual ? maisBarato.model_id : null;
+  const cheapest = candidateItems[0];
+  if (cheapest === undefined) return null;
+  const cheaperThanCurrent =
+    cheapest.input_price_per_million_cents! < current.input_price_per_million_cents! ||
+    (cheapest.input_price_per_million_cents === current.input_price_per_million_cents &&
+      cheapest.output_price_per_million_cents! < current.output_price_per_million_cents!);
+  return cheaperThanCurrent ? cheapest.model_id : null;
 }
 
-/**
- * Troca o modelo pelo econômico do MESMO provedor e da MESMA credencial,
- * guardando a decisão original como reserva.
- */
-function comEconomia(entrada: EntradaDaDecisao, decisao: DecisaoDeBinding): DecisaoDeBinding {
-  if (!PONTOS_DE_TIER_ECONOMICO.has(entrada.pontoId) || entrada.economicoDoProvedor === undefined) {
-    return decisao;
+
+function withSavings(input: EntradaDaDecisao, decision: DecisaoDeBinding): DecisaoDeBinding {
+  if (!PONTOS_DE_TIER_ECONOMICO.has(input.pontoId) || input.economicoDoProvedor === undefined) {
+    return decision;
   }
-  if (decisao.baseUrl !== null || decisao.modelId === null) return decisao;
-  const economico = entrada.economicoDoProvedor(decisao.provider, decisao.modelId);
-  if (economico === null || economico === decisao.modelId) return decisao;
+  if (decision.baseUrl !== null || decision.modelId === null) return decision;
+  const economical = input.economicoDoProvedor(decision.provider, decision.modelId);
+  if (economical === null || economical === decision.modelId) return decision;
   return {
-    ...decisao,
-    modelId: economico,
+    ...decision,
+    modelId: economical,
     origem: "economico_do_provedor",
-    reserva: { modelId: decisao.modelId, origem: decisao.origem },
+    reserva: { modelId: decision.modelId, origem: decision.origem },
   };
 }
 
-export function decidirBinding(entrada: EntradaDaDecisao): DecisaoDeBinding {
-  const ponto = PONTO_POR_ID.get(entrada.pontoId);
-  const avisos: string[] = [];
+export function decidirBinding(input: EntradaDaDecisao): DecisaoDeBinding {
+  const point = PONTO_POR_ID.get(input.pontoId);
+  const warnings: string[] = [];
 
-  // 0 · Pontos FIXOS respondem por si, antes de qualquer cadeia.
-  if (ponto?.fixo?.escada) {
-    const escada = entrada.transcricao;
-    if (!escada) {
+
+  if (point?.fixo?.escada) {
+    const fallbackChain = input.transcricao;
+    if (!fallbackChain) {
       return {
         provider: "",
         modelId: null,
@@ -333,123 +300,123 @@ export function decidirBinding(entrada: EntradaDaDecisao): DecisaoDeBinding {
         baseUrl: null,
         origem: "fixo_do_produto",
         motivo: "the transcription ladder was not resolved in this call — there is nothing to announce",
-        avisos,
+        avisos: warnings,
       };
     }
     return {
-      provider: escada.anuncio.provider,
-      modelId: escada.anuncio.modelId,
+      provider: fallbackChain.anuncio.provider,
+      modelId: fallbackChain.anuncio.modelId,
       credentialId: null,
       baseUrl: null,
       origem: "fixo_do_produto",
-      motivo: escada.motivo,
-      avisos,
+      motivo: fallbackChain.motivo,
+      avisos: warnings,
     };
   }
 
-  if (ponto?.fixo?.usa) {
-    // 0.1 · Dentro do fixo, um MENU pode existir (ver o tipo em registro.ts).
-    if (ponto.fixo.opcoes && entrada.binding !== null && entrada.binding.is_enabled) {
-      const escolhida = ponto.fixo.opcoes.find(
-        (o) => o.provider === entrada.binding!.provider && o.modelId === entrada.binding!.model_id,
+  if (point?.fixo?.usa) {
+
+    if (point.fixo.opcoes && input.binding !== null && input.binding.is_enabled) {
+      const chosen = point.fixo.opcoes.find(
+        (o) => o.provider === input.binding!.provider && o.modelId === input.binding!.model_id,
       );
-      if (escolhida) {
+      if (chosen) {
         return {
-          provider: escolhida.provider,
-          modelId: escolhida.modelId,
-          credentialId: entrada.binding.credential_id,
-          baseUrl: entrada.binding.base_url,
+          provider: chosen.provider,
+          modelId: chosen.modelId,
+          credentialId: input.binding.credential_id,
+          baseUrl: input.binding.base_url,
           origem: "binding",
-          avisos,
+          avisos: warnings,
         };
       }
-      // A linha salva não é mais uma das opções do menu (o produto removeu uma
-      // opção, ou alguém gravou direto pela API).
-      avisos.push(
-        `The choice saved for "${ponto.rotulo}" is no longer one of the offered options; using the product default.`,
+
+
+      warnings.push(
+        `The choice saved for "${point.rotulo}" is no longer one of the offered options; using the product default.`,
       );
     }
     return {
-      provider: ponto.fixo.usa.provider,
-      modelId: ponto.fixo.usa.modelId,
+      provider: point.fixo.usa.provider,
+      modelId: point.fixo.usa.modelId,
       credentialId: null,
       baseUrl: null,
       origem: "fixo_do_produto",
-      avisos,
+      avisos: warnings,
     };
   }
 
-  // 1 · O agente publicado manda nos pontos que são o próprio agente.
-  if (PONTOS_DO_AGENTE_PUBLICADO.has(entrada.pontoId) && entrada.agentePublicado !== null) {
-    if (entrada.binding !== null && entrada.binding.is_enabled) {
-      avisos.push(
+
+  if (PONTOS_DO_AGENTE_PUBLICADO.has(input.pontoId) && input.agentePublicado !== null) {
+    if (input.binding !== null && input.binding.is_enabled) {
+      warnings.push(
         "This point uses the model set in the agent's published version; the dashboard's choice doesn't apply.",
       );
     }
-    return daVersaoPublicada(entrada.agentePublicado, entrada.padraoDaOrganizacao, avisos);
+    return fromPublishedVersion(input.agentePublicado, input.padraoDaOrganizacao, warnings);
   }
 
-  // 1b · O agente escrevendo SOZINHO (`followup_turn`): a escolha do painel
-  // vem primeiro;
+
+
   if (
-    PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL.has(entrada.pontoId) &&
-    entrada.agentePublicado !== null
+    PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL.has(input.pontoId) &&
+    input.agentePublicado !== null
   ) {
-    if (entrada.binding !== null && entrada.binding.is_enabled) {
-      return doBinding(entrada.binding, ponto, undefined, avisos);
+    if (input.binding !== null && input.binding.is_enabled) {
+      return fromBinding(input.binding, point, undefined, warnings);
     }
-    return daVersaoPublicada(entrada.agentePublicado, entrada.padraoDaOrganizacao, avisos);
+    return fromPublishedVersion(input.agentePublicado, input.padraoDaOrganizacao, warnings);
   }
 
-  // 2 · A escolha explícita do painel.
-  if (entrada.binding !== null && entrada.binding.is_enabled) {
-    return doBinding(entrada.binding, ponto, entrada.modeloDeAmbiente, avisos);
+
+  if (input.binding !== null && input.binding.is_enabled) {
+    return fromBinding(input.binding, point, input.modeloDeAmbiente, warnings);
   }
 
-  // 3 · O knob de ambiente. Herda provider/credencial do padrão da org, que é
-  // exatamente o que esse knob sempre pressupôs — ele nasceu quando só havia …
-  if (entrada.modeloDeAmbiente !== undefined) {
+
+
+  if (input.modeloDeAmbiente !== undefined) {
     return {
-      provider: entrada.padraoDaOrganizacao.provider,
-      modelId: entrada.modeloDeAmbiente,
+      provider: input.padraoDaOrganizacao.provider,
+      modelId: input.modeloDeAmbiente,
       credentialId: null,
       baseUrl: null,
       origem: "variavel_de_ambiente",
-      avisos,
+      avisos: warnings,
     };
   }
 
-  // 3.5 · A herança de quem disparou a chamada.
-  const modeloDeQuemChamou = entrada.agentePublicado?.model;
-  if (entrada.agentePublicado !== null && modeloDeQuemChamou !== undefined) {
-    const quemChamou = entrada.agentePublicado;
-    // 3.6 · Classificador: o econômico do provedor de quem chamou (ver
-    // `PONTOS_DE_TIER_ECONOMICO`).
-    return comEconomia(entrada, {
-      provider: quemChamou.provider,
-      modelId: modeloDeQuemChamou,
-      credentialId: quemChamou.credentialId,
+
+  const callerModel = input.agentePublicado?.model;
+  if (input.agentePublicado !== null && callerModel !== undefined) {
+    const caller = input.agentePublicado;
+
+
+    return withSavings(input, {
+      provider: caller.provider,
+      modelId: callerModel,
+      credentialId: caller.credentialId,
       baseUrl: null,
       origem: "herdado_de_quem_chamou",
-      avisos,
+      avisos: warnings,
     });
   }
 
-  // 4 · O padrão da organização (com o mesmo degrau 3.6 para classificador).
-  return comEconomia(entrada, {
-    provider: entrada.padraoDaOrganizacao.provider,
-    modelId: entrada.padraoDaOrganizacao.defaultModel,
+
+  return withSavings(input, {
+    provider: input.padraoDaOrganizacao.provider,
+    modelId: input.padraoDaOrganizacao.defaultModel,
     credentialId: null,
     baseUrl: null,
     origem: "padrao_da_organizacao",
-    avisos,
+    avisos: warnings,
   });
 }
 
-/** Avisos sobre capacidade que a leitura consegue dar sem consultar o catálogo. */
-function avisosDeCapacidade(ponto: PontoDeIa | undefined, modelId: string): string[] {
-  if (ponto === undefined) return [];
-  if (ponto.exige.embeddingDims === undefined) return [];
+
+function capabilityWarnings(point: PontoDeIa | undefined, modelId: string): string[] {
+  if (point === undefined) return [];
+  if (point.exige.embeddingDims === undefined) return [];
   if (/embed/i.test(modelId)) return [];
   return [
     `This point needs an embedding model, and "${modelId}" doesn't look like one. Searching your material may stop finding the right content.`,

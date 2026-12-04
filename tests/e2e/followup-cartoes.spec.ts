@@ -8,8 +8,7 @@ import { zoomAte } from "./utils/canvas-do-fluxo";
 
 const CREDS_PATH = ".e2e-creds.json";
 const ARTIFACTS_DIR = "evidence/followup-cartoes";
-/** A máquina roda saturada por outras sessões (login medido em 15s). */
-const PRAZO = 60_000;
+const DEADLINE = 60_000;
 const UUID_RX = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 interface Creds {
@@ -31,26 +30,26 @@ async function login(page: Page, email: string): Promise<void> {
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
-  await page.waitForURL(/\/app\//, { timeout: PRAZO });
+  await page.waitForURL(/\/app\//, { timeout: DEADLINE });
 }
 
-async function novoFluxo(page: Page, nome: string): Promise<string> {
+async function newFlow(page: Page, name: string): Promise<string> {
   await page.goto("/app/ai/followups");
   await page.getByRole("button", { name: "New flow" }).click();
-  const dialogo = page.getByRole("dialog");
-  const campoNome = dialogo.getByLabel("Name");
-  await expect(campoNome).toBeFocused({ timeout: PRAZO });
-  await campoNome.fill(nome);
-  await dialogo.getByRole("button", { name: "Create flow" }).click();
-  await expect(dialogo).not.toBeVisible({ timeout: PRAZO });
-  await page.locator("li", { hasText: nome }).getByRole("link").click();
-  await page.waitForURL(/\/app\/ai\/followups\/[0-9a-f-]+$/, { timeout: PRAZO });
-  await expect(page.locator(".react-flow")).toBeVisible({ timeout: PRAZO });
+  const dialog = page.getByRole("dialog");
+  const fieldName = dialog.getByLabel("Name");
+  await expect(fieldName).toBeFocused({ timeout: DEADLINE });
+  await fieldName.fill(name);
+  await dialog.getByRole("button", { name: "Create flow" }).click();
+  await expect(dialog).not.toBeVisible({ timeout: DEADLINE });
+  await page.locator("li", { hasText: name }).getByRole("link").click();
+  await page.waitForURL(/\/app\/ai\/followups\/[0-9a-f-]+$/, { timeout: DEADLINE });
+  await expect(page.locator(".react-flow")).toBeVisible({ timeout: DEADLINE });
   return page.url().split("/").pop()!;
 }
 
-async function idPorPrefixo(page: Page, prefixo: string): Promise<string[]> {
-  const els = await page.locator(`.react-flow__node[data-id^="${prefixo}-"]`).all();
+async function idByPrefix(page: Page, prefix: string): Promise<string[]> {
+  const els = await page.locator(`.react-flow__node[data-id^="${prefix}-"]`).all();
   const ids: string[] = [];
   for (const el of els) {
     const id = await el.getAttribute("data-id");
@@ -59,210 +58,197 @@ async function idPorPrefixo(page: Page, prefixo: string): Promise<string[]> {
   return ids;
 }
 
-async function moverNo(page: Page, nodeId: string, x: number, y: number): Promise<void> {
+async function moveIn(page: Page, nodeId: string, x: number, y: number): Promise<void> {
   const card = page.locator(`[data-testid="node-card-${nodeId}"]`);
-  const perto = (b: { x: number; y: number; width: number } | null): boolean =>
+  const close = (b: { x: number; y: number; width: number } | null): boolean =>
     !!b && Math.abs(b.x + b.width / 2 - x) < 20 && Math.abs(b.y + 12 - y) < 20;
   let box = await card.boundingBox();
   if (!box) throw new Error(`nó sem bounding box: ${nodeId}`);
-  for (let tentativa = 0; tentativa < 3 && !perto(box); tentativa++) {
+  for (let attempt = 0; attempt < 3 && !close(box); attempt++) {
     if (!box) throw new Error(`nó sem bounding box: ${nodeId}`);
     const viewport = page.viewportSize();
-    const pega = { x: box.x + box.width / 2, y: box.y + 12 };
-    if (viewport && (pega.x > viewport.width || pega.y > viewport.height || pega.x < 0 || pega.y < 0)) {
-      throw new Error(`o nó ${nodeId} está fora da janela (${JSON.stringify(pega)}): o arrasto não teria o que pegar`);
+    const catches = { x: box.x + box.width / 2, y: box.y + 12 };
+    if (viewport && (catches.x > viewport.width || catches.y > viewport.height || catches.x < 0 || catches.y < 0)) {
+      throw new Error(`o nó ${nodeId} está fora da janela (${JSON.stringify(catches)}): o arrasto não teria o que pegar`);
     }
-    await page.mouse.move(pega.x, pega.y);
+    await page.mouse.move(catches.x, catches.y);
     await page.mouse.down();
     await page.mouse.move(x, y, { steps: 10 });
-    // O mesmo ponto de novo antes de soltar: é o que garante que a última
-    // posição foi aplicada, e não engolida junto com o `mouseUp`.
     await page.mouse.move(x, y);
     await page.mouse.up();
     await page.waitForTimeout(150);
     box = await card.boundingBox();
   }
-  expect(perto(box), `o nó ${nodeId} não chegou a (${x}, ${y}): está em ${JSON.stringify(box)}`).toBe(true);
+  expect(close(box), `o nó ${nodeId} não chegou a (${x}, ${y}): está em ${JSON.stringify(box)}`).toBe(true);
 }
 
-async function ligar(page: Page, origem: string, destino: string, ramo?: string): Promise<void> {
-  const seletor = ramo
-    ? `.react-flow__node[data-id="${origem}"] .react-flow__handle.source[data-handleid="${ramo}"]`
+async function call(page: Page, origem: string, destination: string, branch?: string): Promise<void> {
+  const selector = branch
+    ? `.react-flow__node[data-id="${origem}"] .react-flow__handle.source[data-handleid="${branch}"]`
     : `.react-flow__node[data-id="${origem}"] .react-flow__handle.source`;
-  const arestas = page.locator(".react-flow__edge");
-  const antes = await arestas.count();
+  const edges = page.locator(".react-flow__edge");
+  const before = await edges.count();
 
-  for (const passos of [12, 24]) {
-    if ((await arestas.count()) > antes) return;
-    const source = page.locator(seletor).first();
-    const target = page.locator(`.react-flow__node[data-id="${destino}"] .react-flow__handle.target`);
+  for (const steps of [12, 24]) {
+    if ((await edges.count()) > before) return;
+    const source = page.locator(selector).first();
+    const target = page.locator(`.react-flow__node[data-id="${destination}"] .react-flow__handle.target`);
     const sBox = await source.boundingBox();
     const tBox = await target.boundingBox();
-    if (!sBox || !tBox) throw new Error(`handle não encontrado: ${origem}[${ramo}] -> ${destino}`);
+    if (!sBox || !tBox) throw new Error(`handle não encontrado: ${origem}[${branch}] -> ${destination}`);
     await page.mouse.move(sBox.x + sBox.width / 2, sBox.y + sBox.height / 2);
     await page.mouse.down();
     await page.mouse.move(sBox.x + sBox.width / 2 + 5, sBox.y + sBox.height / 2 + 5, { steps: 3 });
-    await page.mouse.move(tBox.x + tBox.width / 2, tBox.y + tBox.height / 2, { steps: passos });
+    await page.mouse.move(tBox.x + tBox.width / 2, tBox.y + tBox.height / 2, { steps: steps });
     await page.mouse.up();
     try {
       await expect(
-        arestas,
-        `a ligação ${origem}[${ramo ?? "saída única"}] → ${destino} não virou aresta`,
-      ).toHaveCount(antes + 1, { timeout: 8_000 });
+        edges,
+        `a ligação ${origem}[${branch ?? "saída única"}] → ${destination} não virou aresta`,
+      ).toHaveCount(before + 1, { timeout: 8_000 });
       return;
     } catch {
-      // segunda tentativa; se ela também não criar a aresta, o erro abaixo diz
-      // exatamente o que faltou, em vez de reaparecer como recusa do Publicar.
+      // second attempt; if it also fails to create the edge, the error below says
+      // exactly what was missing, instead of reappearing as a Publish refusal.
     }
   }
   throw new Error(
-    `a ligação ${origem}[${ramo ?? "saída única"}] → ${destino} não virou aresta em duas ` +
-      `tentativas (o canvas continua com ${antes}) — o gesto não chegou ao React Flow, ` +
+    `a ligação ${origem}[${branch ?? "saída única"}] → ${destination} não virou aresta em duas ` +
+      `tentativas (o canvas continua com ${before}) — o gesto não chegou ao React Flow, ` +
       `e a falha do Publicar logo abaixo seria do instrumento, não do produto`,
   );
 }
 
-async function publicarEExigirSucesso(page: Page): Promise<void> {
+async function publishERequireSuccess(page: Page): Promise<void> {
   await page.getByTestId("publish-button").click();
   const toast = page.getByText("Flow published.");
-  const recusa = page.locator('[data-testid^="node-error-"]').first();
+  const refusal = page.locator('[data-testid^="node-error-"]').first();
   await expect
     .poll(
       async () =>
-        (await toast.count()) > 0 ? "publicado" : (await recusa.count()) > 0 ? "recusado" : "esperando",
-      { timeout: PRAZO, message: "nem o toast de publicado nem um motivo ancorado no nó apareceram" },
+        (await toast.count()) > 0 ? "publicado" : (await refusal.count()) > 0 ? "recusado" : "esperando",
+      { timeout: DEADLINE, message: "nem o toast de publicado nem um motivo ancorado no nó apareceram" },
     )
     .not.toBe("esperando");
-  if ((await recusa.count()) > 0) {
-    throw new Error(`o publish RECUSOU o fluxo: ${(await recusa.textContent())?.trim()}`);
+  if ((await refusal.count()) > 0) {
+    throw new Error(`o publish RECUSOU o fluxo: ${(await refusal.textContent())?.trim()}`);
   }
-  await expect(toast).toBeVisible({ timeout: PRAZO });
+  await expect(toast).toBeVisible({ timeout: DEADLINE });
 }
 
-async function cortes(page: Page, seletor: string): Promise<Array<{ texto: string; w: [number, number]; h: [number, number] }>> {
-  return page.locator(seletor).evaluateAll((els) =>
+async function cortes(page: Page, selector: string): Promise<Array<{ texto: string; w: [number, number]; h: [number, number] }>> {
+  return page.locator(selector).evaluateAll((els) =>
     els
       .map((el) => ({
         texto: el.textContent ?? "",
         w: [el.scrollWidth, el.clientWidth] as [number, number],
         h: [el.scrollHeight, el.clientHeight] as [number, number],
       }))
-      // 1px de folga: o arredondamento do zoom do canvas produz meio pixel de
-      // diferença em elemento que NÃO está cortado.
+
+
       .filter((m) => m.w[0] > m.w[1] + 1 || m.h[0] > m.h[1] + 1),
   );
 }
 
-async function fecharPainel(page: Page): Promise<void> {
+async function closePanel(page: Page): Promise<void> {
   await page
     .waitForFunction(() => document.body.style.pointerEvents !== "none", null, { timeout: 15_000 })
     .catch(() => {});
-  // Ponto vazio do canvas, longe do cabeçalho fixo (que intercepta o clique no
-  // canto superior) e dos nós, que este teste posiciona à direita.
   await page.locator(".react-flow__pane").click({ position: { x: 30, y: 420 } });
-  await expect(page.getByTestId("node-config-sheet")).toHaveCount(0, { timeout: PRAZO });
+  await expect(page.getByTestId("node-config-sheet")).toHaveCount(0, { timeout: DEADLINE });
 }
 
-/** Cria uma etapa própria pela API pública e devolve id e nome do funil. */
-async function criarEtapa(page: Page, nome: string): Promise<{ funilId: string; etapaId: string; funilNome: string }> {
-  const funisRes = await page.request.get("/api/v1/pipelines");
-  expect(funisRes.ok(), `listar funis: ${funisRes.status()}`).toBe(true);
-  const funis = ((await funisRes.json()) as { data: Array<{ id: string; name: string }> }).data;
-  const funil = funis[0]!;
-  const res = await page.request.post(`/api/v1/pipelines/${funil.id}/stages`, { data: { name: nome } });
+async function createStage(page: Page, name: string): Promise<{ funilId: string; etapaId: string; funilNome: string }> {
+  const pipelinesRes = await page.request.get("/api/v1/pipelines");
+  expect(pipelinesRes.ok(), `listar funis: ${pipelinesRes.status()}`).toBe(true);
+  const pipelines = ((await pipelinesRes.json()) as { data: Array<{ id: string; name: string }> }).data;
+  const pipeline = pipelines[0]!;
+  const res = await page.request.post(`/api/v1/pipelines/${pipeline.id}/stages`, { data: { name: name } });
   expect(res.ok(), `criar etapa: ${res.status()} ${await res.text()}`).toBe(true);
-  const dados = ((await res.json()) as { data: { etapas: Array<{ id: string; name: string }> } }).data;
-  const etapa = dados.etapas.find((e) => e.name === nome);
-  expect(etapa, `etapa "${nome}" não voltou`).toBeDefined();
-  return { funilId: funil.id, etapaId: etapa!.id, funilNome: funil.name };
+  const date = ((await res.json()) as { data: { etapas: Array<{ id: string; name: string }> } }).data;
+  const stage = date.etapas.find((e) => e.name === name);
+  expect(stage, `etapa "${name}" não voltou`).toBeDefined();
+  return { funilId: pipeline.id, etapaId: stage!.id, funilNome: pipeline.name };
 }
 
-test.describe("o cartão do nó diz o que o motor faz", () => {
+test.describe("the node card tells you what the engine does", () => {
   test.use({ viewport: { width: 1600, height: 1000 } });
   test.setTimeout(420_000);
 
-  test("regra de etapa pelo nome, texto inteiro no cartão e publish que recusa regra vazia", async ({ page }) => {
+  test("step rule by name, full text on card and publish that refuses empty rule", async ({ page }) => {
     fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
     await login(page, creds.users.manager!.email);
 
     const carimbo = Date.now();
-    const { etapaId, funilNome } = await criarEtapa(page, `E2E Cartões ${carimbo}`);
-    const nomeDaEtapa = `E2E Cartões ${carimbo} · ${funilNome}`;
+    const { etapaId: stageIdLocal, funilNome: pipelineName } = await createStage(page, `E2E Cartões ${carimbo}`);
+    const nameOfStage = `E2E Cartões ${carimbo} · ${pipelineName}`;
 
-    await novoFluxo(page, `E2E Cartões ${carimbo}`);
+    await newFlow(page, `E2E Cartões ${carimbo}`);
     await page.getByTestId("palette-add-trigger").click();
     await page.getByTestId("palette-add-condition").click();
     await page.getByTestId("palette-add-ai_classify").click();
     await page.getByTestId("palette-add-repeat").click();
 
-    const [condicaoId] = await idPorPrefixo(page, "condition");
-    const [classifyId] = await idPorPrefixo(page, "ai_classify");
-    const [repeatId] = await idPorPrefixo(page, "repeat");
-    if (!condicaoId || !classifyId || !repeatId) throw new Error("ids de nó ausentes");
+    const [conditionId] = await idByPrefix(page, "condition");
+    const [classifyId] = await idByPrefix(page, "ai_classify");
+    const [repeatId] = await idByPrefix(page, "repeat");
+    if (!conditionId || !classifyId || !repeatId) throw new Error("ids de nó ausentes");
 
     await zoomAte(page, 1);
     const canvas = await page.getByTestId("flow-canvas").boundingBox();
     if (!canvas) throw new Error("canvas sem bounding box");
-    await moverNo(page, condicaoId, canvas.x + 300, canvas.y + 150);
-    await moverNo(page, classifyId, canvas.x + 800, canvas.y + 150);
-    await moverNo(page, repeatId, canvas.x + 800, canvas.y + 500);
+    await moveIn(page, conditionId, canvas.x + 300, canvas.y + 150);
+    await moveIn(page, classifyId, canvas.x + 800, canvas.y + 150);
+    await moveIn(page, repeatId, canvas.x + 800, canvas.y + 500);
 
-    // ─── 1. a regra de etapa: escolhida numa lista, nunca digitada ────────
-    await page.locator(`[data-testid="node-card-${condicaoId}"]`).click();
-    const painel = page.getByTestId("node-config-panel");
-    await expect(painel).toBeVisible({ timeout: PRAZO });
+    await page.locator(`[data-testid="node-card-${conditionId}"]`).click();
+    const panel = page.getByTestId("node-config-panel");
+    await expect(panel).toBeVisible({ timeout: DEADLINE });
 
-    await painel.getByRole("combobox", { name: "How the rules decide the path" }).click();
+    await panel.getByRole("combobox", { name: "How the rules decide the path" }).click();
     await page.getByRole("option", { name: "One output per rule" }).click();
 
-    const regra1 = painel.getByTestId("condition-check-0");
-    await regra1.getByRole("combobox", { name: "Value" }).click();
-    await page.getByRole("option", { name: nomeDaEtapa }).click();
-    await expect(painel).toContainText(`O lead está na etapa “${nomeDaEtapa}”`);
+    const rule1 = panel.getByTestId("condition-check-0");
+    await rule1.getByRole("combobox", { name: "Value" }).click();
+    await page.getByRole("option", { name: nameOfStage }).click();
+    await expect(panel).toContainText(`O lead está na etapa “${nameOfStage}”`);
 
-    // A segunda regra é numérica: o formulário grava NÚMERO, e é o que o motor compara.
-    await painel.getByRole("button", { name: "Condition", exact: true }).click();
-    const regra2 = painel.getByTestId("condition-check-1");
-    await regra2.getByRole("combobox", { name: "Field" }).click();
+    await panel.getByRole("button", { name: "Condition", exact: true }).click();
+    const rule2 = panel.getByTestId("condition-check-1");
+    await rule2.getByRole("combobox", { name: "Field" }).click();
     await page.getByRole("option", { name: "Steps already taken in the flow", exact: true }).click();
-    await regra2.getByRole("combobox", { name: "Operator" }).click();
+    await rule2.getByRole("combobox", { name: "Operator" }).click();
     await page.getByRole("option", { name: "is at least", exact: true }).click();
-    await regra2.getByLabel("Value").fill("3");
-    await regra2.getByLabel("Value").blur();
+    await rule2.getByLabel("Value").fill("3");
+    await rule2.getByLabel("Value").blur();
 
-    await fecharPainel(page);
+    await closePanel(page);
 
-    // ─── 2. o cartão: nome da etapa, sem identificador, sem corte ─────────
-    const cartaoCondicao = page.locator(`[data-testid="node-card-${condicaoId}"]`);
-    await expect(page.getByTestId(`node-branch-${condicaoId}-regra-1`)).toHaveText(
-      `O lead está na etapa “${nomeDaEtapa}”`,
+    const cardCondition = page.locator(`[data-testid="node-card-${conditionId}"]`);
+    await expect(page.getByTestId(`node-branch-${conditionId}-regra-1`)).toHaveText(
+      `O lead está na etapa “${nameOfStage}”`,
     );
-    await expect(page.getByTestId(`node-branch-${condicaoId}-regra-2`)).toHaveText(
+    await expect(page.getByTestId(`node-branch-${conditionId}-regra-2`)).toHaveText(
       "O fluxo já deu pelo menos 3 passos",
     );
-    await expect(page.getByTestId(`node-branch-${condicaoId}-else`)).toHaveText("None of them");
-    expect(await cartaoCondicao.textContent(), "o identificador da etapa não pode chegar à tela").not.toMatch(UUID_RX);
-    // Nenhuma saída marcada como "etapa que não existe": a regra aponta para uma etapa viva.
-    await expect(page.locator(`[data-testid^="node-branch-${condicaoId}-"][data-regra-sem-etapa]`)).toHaveCount(0);
+    await expect(page.getByTestId(`node-branch-${conditionId}-else`)).toHaveText("None of them");
+    expect(await cardCondition.textContent(), "o identificador da etapa não pode chegar à tela").not.toMatch(UUID_RX);
+    await expect(page.locator(`[data-testid^="node-branch-${conditionId}-"][data-regra-sem-etapa]`)).toHaveCount(0);
 
-    // ─── 3. os outros dois cartões do print ──────────────────────────────
     await expect(page.locator(`[data-testid="node-card-${classifyId}"]`)).toContainText("2 classes · espera 15 min");
     await expect(page.getByTestId(`node-branch-${classifyId}-Interessado`)).toHaveText("Interessado");
     await expect(page.getByTestId(`node-branch-${classifyId}-no_reply`)).toHaveText("No response");
-    // "Sempre" ao lado de saídas específicas prometia o que o motor não faz.
     await expect(page.getByTestId(`node-branch-${classifyId}-else`)).toHaveText("Other cases");
     await expect(page.locator(`[data-testid="node-card-${repeatId}"]`)).toContainText("até 12 voltas");
     await expect(page.getByTestId(`node-branch-${repeatId}-else`)).toHaveText("Other cases");
-    for (const cartao of [condicaoId, classifyId, repeatId]) {
-      expect(await page.locator(`[data-testid="node-card-${cartao}"]`).textContent()).not.toMatch(/\bgrace\b/i);
+    for (const cardLocal of [conditionId, classifyId, repeatId]) {
+      expect(await page.locator(`[data-testid="node-card-${cardLocal}"]`).textContent()).not.toMatch(/\bgrace\b/i);
     }
 
-    // ─── 4. A MEDIDA: nada cortado, em nenhum cartão ─────────────────────
     const cortados = await cortes(page, '[data-testid^="node-card-"] p, [data-testid^="node-branch-"] span:not([aria-hidden])');
     expect(cortados, `texto cortado no cartão: ${JSON.stringify(cortados)}`).toEqual([]);
 
-    // A linha entre dois passos precisa ser visível: token do tema, nunca o cinza da lib.
-    await ligar(page, (await idPorPrefixo(page, "trigger"))[0]!, condicaoId);
+    await call(page, (await idByPrefix(page, "trigger"))[0]!, conditionId);
     const traco = await page
       .locator(".react-flow__edge-path")
       .first()
@@ -271,85 +257,83 @@ test.describe("o cartão do nó diz o que o motor faz", () => {
 
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "cartoes-01-regra-de-etapa-pelo-nome.png"), fullPage: true });
 
-    // ─── 5. regra sem valor não publica, e o aviso diz QUAL ──────────────
-    await page.locator(`[data-testid="node-card-${condicaoId}"]`).click();
-    await expect(painel).toBeVisible({ timeout: PRAZO });
-    await painel.getByRole("button", { name: "Condition", exact: true }).click(); // regra 3, em branco
-    await fecharPainel(page);
+    await page.locator(`[data-testid="node-card-${conditionId}"]`).click();
+    await expect(panel).toBeVisible({ timeout: DEADLINE });
+    await panel.getByRole("button", { name: "Condition", exact: true }).click();
+    await closePanel(page);
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByTestId("dirty-indicator")).toHaveCount(0, { timeout: PRAZO });
+    await expect(page.getByTestId("dirty-indicator")).toHaveCount(0, { timeout: DEADLINE });
     await page.getByTestId("publish-button").click();
-    await expect(page.locator(`[data-testid="node-error-${condicaoId}"]`)).toBeVisible({ timeout: PRAZO });
-    await expect(page.locator(`[data-testid="node-card-${condicaoId}"]`)).toHaveAttribute(
+    await expect(page.locator(`[data-testid="node-error-${conditionId}"]`)).toBeVisible({ timeout: DEADLINE });
+    await expect(page.locator(`[data-testid="node-card-${conditionId}"]`)).toHaveAttribute(
       "title",
       /Regra 3 sem valor/,
-      { timeout: PRAZO },
+      { timeout: DEADLINE },
     );
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "cartoes-02-regra-sem-valor-nao-publica.png"), fullPage: true });
   });
 
-  test("a consequência: o lead na etapa escolhida sai pela saída daquela regra", async ({ page }) => {
+  test("the consequence: the lead in the chosen stage leaves through the exit of that rule", async ({ page }) => {
     fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
     await login(page, creds.users.manager!.email);
 
     const carimbo = Date.now();
-    const { funilId, etapaId, funilNome } = await criarEtapa(page, `E2E Etapa ${carimbo}`);
-    const nomeDaEtapa = `E2E Etapa ${carimbo} · ${funilNome}`;
-    const flowId = await novoFluxo(page, `E2E Etapa ${carimbo}`);
+    const { funilId: pipelineId, etapaId: stageIdLocal, funilNome: pipelineName } = await createStage(page, `E2E Etapa ${carimbo}`);
+    const nameOfStage = `E2E Etapa ${carimbo} · ${pipelineName}`;
+    const flowId = await newFlow(page, `E2E Etapa ${carimbo}`);
 
     await page.getByTestId("palette-add-trigger").click();
     await page.getByTestId("palette-add-condition").click();
     await page.getByTestId("palette-add-end").click();
     await page.getByTestId("palette-add-end").click();
-    const [gatilhoId] = await idPorPrefixo(page, "trigger");
-    const [condicaoId] = await idPorPrefixo(page, "condition");
-    const [fimDaEtapa, fimDoResto] = await idPorPrefixo(page, "end");
-    if (!gatilhoId || !condicaoId || !fimDaEtapa || !fimDoResto) throw new Error("ids de nó ausentes");
+    const [triggerId] = await idByPrefix(page, "trigger");
+    const [conditionId] = await idByPrefix(page, "condition");
+    const [endOfStage, endOfRest] = await idByPrefix(page, "end");
+    if (!triggerId || !conditionId || !endOfStage || !endOfRest) throw new Error("ids de nó ausentes");
 
     await zoomAte(page, 1);
     const canvas = await page.getByTestId("flow-canvas").boundingBox();
     if (!canvas) throw new Error("canvas sem bounding box");
-    await moverNo(page, gatilhoId, canvas.x + 200, canvas.y + 80);
-    await moverNo(page, condicaoId, canvas.x + 200, canvas.y + 240);
-    await moverNo(page, fimDaEtapa, canvas.x + 600, canvas.y + 180);
-    await moverNo(page, fimDoResto, canvas.x + 600, canvas.y + 380);
+    await moveIn(page, triggerId, canvas.x + 200, canvas.y + 80);
+    await moveIn(page, conditionId, canvas.x + 200, canvas.y + 240);
+    await moveIn(page, endOfStage, canvas.x + 600, canvas.y + 180);
+    await moveIn(page, endOfRest, canvas.x + 600, canvas.y + 380);
 
-    await page.locator(`[data-testid="node-card-${condicaoId}"]`).click();
-    const painel = page.getByTestId("node-config-panel");
-    await expect(painel).toBeVisible({ timeout: PRAZO });
-    await painel.getByRole("combobox", { name: "How the rules decide the path" }).click();
+    await page.locator(`[data-testid="node-card-${conditionId}"]`).click();
+    const panel = page.getByTestId("node-config-panel");
+    await expect(panel).toBeVisible({ timeout: DEADLINE });
+    await panel.getByRole("combobox", { name: "How the rules decide the path" }).click();
     await page.getByRole("option", { name: "One output per rule" }).click();
-    await painel.getByTestId("condition-check-0").getByRole("combobox", { name: "Value" }).click();
-    await page.getByRole("option", { name: nomeDaEtapa }).click();
-    await fecharPainel(page);
+    await panel.getByTestId("condition-check-0").getByRole("combobox", { name: "Value" }).click();
+    await page.getByRole("option", { name: nameOfStage }).click();
+    await closePanel(page);
 
-    await ligar(page, gatilhoId, condicaoId);
-    await ligar(page, condicaoId, fimDaEtapa, "regra-1");
-    await ligar(page, condicaoId, fimDoResto, "else");
+    await call(page, triggerId, conditionId);
+    await call(page, conditionId, endOfStage, "regra-1");
+    await call(page, conditionId, endOfRest, "else");
 
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByTestId("dirty-indicator")).toHaveCount(0, { timeout: PRAZO });
-    await publicarEExigirSucesso(page);
+    await expect(page.getByTestId("dirty-indicator")).toHaveCount(0, { timeout: DEADLINE });
+    await publishERequireSuccess(page);
 
-    async function matricular(nome: string, stageId: string): Promise<string> {
-      const contatoRes = await page.request.post("/api/v1/contacts", { data: { display_name: nome } });
-      expect(contatoRes.ok(), `criar contato: ${contatoRes.status()}`).toBe(true);
-      const contatoId = ((await contatoRes.json()) as { data: { contact: { id: string } } }).data.contact.id;
+    async function matricular(name: string, stageId: string): Promise<string> {
+      const contactRes = await page.request.post("/api/v1/contacts", { data: { display_name: name } });
+      expect(contactRes.ok(), `criar contato: ${contactRes.status()}`).toBe(true);
+      const contactId = ((await contactRes.json()) as { data: { contact: { id: string } } }).data.contact.id;
       const leadRes = await page.request.post("/api/v1/leads", {
-        data: { pipeline_id: funilId, stage_id: stageId, title: nome, contact_id: contatoId },
+        data: { pipeline_id: pipelineId, stage_id: stageId, title: name, contact_id: contactId },
       });
       expect(leadRes.ok(), `criar lead: ${leadRes.status()} ${await leadRes.text()}`).toBe(true);
       const res = await page.request.post("/api/v1/ai/followups/enrollments", {
-        data: { pointer_id: flowId, contact_id: contatoId },
+        data: { pointer_id: flowId, contact_id: contactId },
       });
       expect(res.ok(), `matricular: ${res.status()} ${await res.text()}`).toBe(true);
       return ((await res.json()) as { data: { id: string } }).data.id;
     }
 
-    // Um lead NA etapa da regra, e outro em qualquer outra etapa do mesmo funil.
-    const outraEtapa = await criarEtapa(page, `E2E Outra ${carimbo}`);
-    const naEtapa = await matricular(`E2E na etapa ${carimbo}`, etapaId);
-    const foraDaEtapa = await matricular(`E2E fora da etapa ${carimbo}`, outraEtapa.etapaId);
+    const otherStage = await createStage(page, `E2E Outra ${carimbo}`);
+    const inStage = await matricular(`E2E na etapa ${carimbo}`, stageIdLocal);
+    const outOfStage = await matricular(`E2E fora da etapa ${carimbo}`, otherStage.etapaId);
 
     for (let i = 0; i < 4; i++) {
       const tick = await page.request.post("/api/v1/cron/followup-flow-worker", {
@@ -358,22 +342,20 @@ test.describe("o cartão do nó diz o que o motor faz", () => {
       expect(tick.ok(), `tick ${i + 1}: ${tick.status()} ${await tick.text()}`).toBe(true);
     }
 
-    const listaRes = await page.request.get("/api/v1/ai/followups/enrollments");
-    expect(listaRes.ok()).toBe(true);
-    const lista = ((await listaRes.json()) as { data: Array<{ id: string; current_node_id: string }> }).data;
-    const doDaEtapa = lista.find((m) => m.id === naEtapa)!;
-    const doResto = lista.find((m) => m.id === foraDaEtapa)!;
+    const listRes = await page.request.get("/api/v1/ai/followups/enrollments");
+    expect(listRes.ok()).toBe(true);
+    const list = ((await listRes.json()) as { data: Array<{ id: string; current_node_id: string }> }).data;
+    const ofOfStage = list.find((m) => m.id === inStage)!;
+    const ofRest = list.find((m) => m.id === outOfStage)!;
 
-    // ANTES deste conserto os dois terminavam no mesmo lugar: a regra de etapa
-    // comparava o texto digitado com o `stage_id` e nunca era verdadeira.
     expect(
-      doDaEtapa.current_node_id,
-      `na etapa parou em ${doDaEtapa.current_node_id} (esperado ${fimDaEtapa})`,
-    ).toBe(fimDaEtapa);
-    expect(doResto.current_node_id).toBe(fimDoResto);
+      ofOfStage.current_node_id,
+      `na etapa parou em ${ofOfStage.current_node_id} (esperado ${endOfStage})`,
+    ).toBe(endOfStage);
+    expect(ofRest.current_node_id).toBe(endOfRest);
 
     await page.goto(`/app/ai/followups/${flowId}`);
-    await expect(page.locator(".react-flow")).toBeVisible({ timeout: PRAZO });
+    await expect(page.locator(".react-flow")).toBeVisible({ timeout: DEADLINE });
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "cartoes-03-dois-leads-duas-saidas.png"), fullPage: true });
   });
 });

@@ -25,7 +25,7 @@ export function origemEhAgenteDeIa(ctx: Pick<McpContext, "role" | "contatoDoTurn
   return ctx.role === "ai_operator" && ctx.contatoDoTurno !== undefined;
 }
 
-interface MensagemDoTurno {
+interface MessageOfShift {
   direction: string;
   body: string | null;
   media_derived_text: string | null;
@@ -33,46 +33,46 @@ interface MensagemDoTurno {
 }
 
 /** Quantas mensagens recentes a leitura alcança — o turno cabe nelas com folga. */
-const MENSAGENS_LIDAS = 50;
+const MESSAGES_READ = 50;
 
 /** As mensagens do cliente deste turno, passadas pelo `scrubMessage`: */
 export async function mensagensPendentesDoTurno(
   ctx: McpContext,
 ): Promise<{ conversationId: string | null; mensagens: string[] }> {
-  const contato = ctx.contatoDoTurno;
-  if (!contato) return { conversationId: null, mensagens: [] };
+  const contact = ctx.contatoDoTurno;
+  if (!contact) return { conversationId: null, mensagens: [] };
   try {
-    const { data: conversa, error } = await ctx.supabase
+    const { data: conversation, error } = await ctx.supabase
       .from("conversations")
       .select("id")
       .eq("organization_id", ctx.organizationId)
-      .eq("contact_id", contato)
+      .eq("contact_id", contact)
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (error || !conversa) return { conversationId: null, mensagens: [] };
-    const conversationId = (conversa as { id: string }).id;
+    if (error || !conversation) return { conversationId: null, mensagens: [] };
+    const conversationId = (conversation as { id: string }).id;
     const { data, error: msgErr } = await ctx.supabase
       .from("messages")
       .select("direction, body, media_derived_text, created_at")
       .eq("organization_id", ctx.organizationId)
       .eq("conversation_id", conversationId)
       .order("created_at", { ascending: false })
-      .limit(MENSAGENS_LIDAS);
+      .limit(MESSAGES_READ);
     if (msgErr) return { conversationId, mensagens: [] };
-    const linhas = (data ?? []) as MensagemDoTurno[];
+    const rows = (data ?? []) as MessageOfShift[];
     let i = 0;
-    while (i < linhas.length && linhas[i]?.direction === "outbound") i += 1;
-    const pendentes: string[] = [];
-    for (; i < linhas.length; i += 1) {
-      const m = linhas[i];
+    while (i < rows.length && rows[i]?.direction === "outbound") i += 1;
+    const pending: string[] = [];
+    for (; i < rows.length; i += 1) {
+      const m = rows[i];
       if (m === undefined || m.direction === "outbound") break;
-      const corpo = (m.body?.trim() ? m.body : m.media_derived_text) ?? "";
-      if (corpo.trim() !== "") pendentes.unshift(corpo);
+      const body = (m.body?.trim() ? m.body : m.media_derived_text) ?? "";
+      if (body.trim() !== "") pending.unshift(body);
     }
     // Sem os perfis de país (#2418): a pergunta ao Jev leva o valor CRU, e um
     // `[CEP]` aqui faria a conferência recusar o CEP que o cliente digitou.
-    return { conversationId, mensagens: pendentes.map((m) => scrubMessage(m, { perfisDePais: false })) };
+    return { conversationId, mensagens: pending.map((m) => scrubMessage(m, { perfisDePais: false })) };
   } catch {
     return { conversationId: null, mensagens: [] };
   }
@@ -88,21 +88,21 @@ export type AlvoDaConferencia = { leadId: string } | { pipelineId: string };
  * O funil da conferência: rótulos (a #2234) e DEFINIÇÕES (o `padrao` da #2730),
  * das duas leituras de sempre — negócio (`crm_update_lead`) ou funil de …
  */
-interface FunilDaConferencia {
+interface PipelineOfConference {
   rotulos: Map<string, string>;
   defs: DefComPadrao[];
 }
 
-async function funilDaConferencia(ctx: McpContext, alvo: AlvoDaConferencia): Promise<FunilDaConferencia> {
+async function pipelineOfConference(ctx: McpContext, target: AlvoDaConferencia): Promise<PipelineOfConference> {
   try {
     let settings: unknown;
-    if ("pipelineId" in alvo) {
+    if ("pipelineId" in target) {
       // O id vem do ARGUMENTO do modelo, não de uma linha da organização:
       const { data, error } = await ctx.supabase
         .from("crm_pipelines")
         .select("settings")
         .eq("organization_id", ctx.organizationId)
-        .eq("id", alvo.pipelineId)
+        .eq("id", target.pipelineId)
         .maybeSingle();
       if (error || !data) return { rotulos: new Map(), defs: [] };
       settings = (data as { settings?: unknown }).settings;
@@ -111,7 +111,7 @@ async function funilDaConferencia(ctx: McpContext, alvo: AlvoDaConferencia): Pro
         .from("crm_leads")
         .select("pipeline_id")
         .eq("organization_id", ctx.organizationId)
-        .eq("id", alvo.leadId)
+        .eq("id", target.leadId)
         .maybeSingle();
       if (error || !data) return { rotulos: new Map(), defs: [] };
       settings = await settingsDoFunil(ctx.supabase, (data as { pipeline_id?: string | null }).pipeline_id);
@@ -137,7 +137,7 @@ export interface ConferenciaDeCampos {
   error_code?: string;
 }
 
-const SEM_CONFERENCIA = (estado: string): ConferenciaDeCampos => ({ recusados: [], estado });
+const WITHOUT_CONFERENCE = (state: string): ConferenciaDeCampos => ({ recusados: [], estado: state });
 
 /**
  * Uma recusa do turno (#2730): a MESMA forma da `CampoRecusado` para quem
@@ -156,25 +156,25 @@ export type RecusaDoTurno = CampoRecusado | RecusaDePadraoNoTurno;
  * A frase do ERRO DE ENSINO de um campo fora do padrão: a do CAMPO (o que o
  * dono escreveu) mais a ordem que o modelo precisa — PERGUNTAR DE NOVO em vez …
  */
-function mensagemDeErroDePadrao(recusa: RecusaDePadrao): string {
-  const ordem =
-    recusa.motivo === "padrao_invalido"
+function defaultErrorMessage(refusal: RecusaDePadrao): string {
+  const order =
+    refusal.motivo === "padrao_invalido"
       ? "The field's PATTERN is invalid in the pipeline settings: it can't be checked or saved. Don't try to fill it in — tell the person and carry on with the other fields."
       : "The value doesn't match the field's PATTERN. Don't save it like this: ask the person again, quoting the instruction above, and only save what they answer.";
   // O rótulo entra NA FRASE porque o modelo lê vários campos por vez: sem o
   // nome do campo, duas recusas seguidas viram duas instruções soltas.
-  return `Campo «${recusa.rotulo}»: ${mensagemDaRecusa(recusa)} — ${ordem}`;
+  return `Campo «${refusal.rotulo}»: ${mensagemDaRecusa(refusal)} — ${order}`;
 }
 
 /** As chaves que sobram depois das recusas de padrão, na ordem original. */
-function restantesSem(campos: Record<string, unknown>, recusados: readonly RecusaDePadrao[]) {
-  const fora = new Set(recusados.map((r) => r.campo));
-  return Object.fromEntries(Object.entries(campos).filter(([chave]) => !fora.has(chave)));
+function remainingWithout(fields: Record<string, unknown>, rejected: readonly RecusaDePadrao[]) {
+  const outside = new Set(rejected.map((r) => r.campo));
+  return Object.fromEntries(Object.entries(fields).filter(([key]) => !outside.has(key)));
 }
 
 /** A recusa de padrão na forma do turno: `campo` + `mensagem`, já traduzida. */
-function paraTurno(recusa: RecusaDePadrao): RecusaDePadraoNoTurno {
-  return { campo: recusa.campo, motivo: recusa.motivo, mensagem: mensagemDeErroDePadrao(recusa) };
+function toShift(refusal: RecusaDePadrao): RecusaDePadraoNoTurno {
+  return { campo: refusal.campo, motivo: refusal.motivo, mensagem: defaultErrorMessage(refusal) };
 }
 
 /**
@@ -183,12 +183,12 @@ function paraTurno(recusa: RecusaDePadrao): RecusaDePadraoNoTurno {
  */
 export async function conferirCamposPersonalizados(
   ctx: McpContext,
-  alvo: AlvoDaConferencia,
-  campos: Record<string, unknown> | undefined,
+  target: AlvoDaConferencia,
+  fields: Record<string, unknown> | undefined,
   deps: DependenciasDoPonto = {},
 ): Promise<ConferenciaDeCampos> {
-  if (campos === undefined || Object.keys(campos).length === 0) return SEM_CONFERENCIA("nao_conferida");
-  if (!origemEhAgenteDeIa(ctx)) return SEM_CONFERENCIA("nao_conferida");
+  if (fields === undefined || Object.keys(fields).length === 0) return WITHOUT_CONFERENCE("nao_conferida");
+  if (!origemEhAgenteDeIa(ctx)) return WITHOUT_CONFERENCE("nao_conferida");
 
   let config;
   try {
@@ -203,30 +203,30 @@ export async function conferirCamposPersonalizados(
   }
 
   // ── DEGRAU 0 (#2730): o padrão, com ou sem conferência ───────────────────
-  const funil = await funilDaConferencia(ctx, alvo);
-  const recusadosDePadrao = recusasDePadrao(funil.defs, campos, testaComPrazo);
-  const restantes = restantesSem(campos, recusadosDePadrao);
-  if (recusadosDePadrao.length > 0 && Object.keys(restantes).length === 0) {
+  const pipeline = await pipelineOfConference(ctx, target);
+  const defaultRejections = recusasDePadrao(pipeline.defs, fields, testaComPrazo);
+  const remaining = remainingWithout(fields, defaultRejections);
+  if (defaultRejections.length > 0 && Object.keys(remaining).length === 0) {
     // Nada sobrou para perguntar: nem conversa, nem Jev. O motivo de gravar
     // zero é o FORMATO, e ele é do próprio produto.
-    return { custom_fields: {}, recusados: recusadosDePadrao.map(paraTurno), estado: "fora_do_padrao" };
+    return { custom_fields: {}, recusados: defaultRejections.map(toShift), estado: "fora_do_padrao" };
   }
 
   if (estadoEfetivoDaTarefa(config, TAREFA_DA_CONFERENCIA_DE_CAMPO) === "desligada") {
-    return recusadosDePadrao.length > 0
+    return defaultRejections.length > 0
       ? {
-          custom_fields: restantes,
-          recusados: recusadosDePadrao.map(paraTurno),
+          custom_fields: remaining,
+          recusados: defaultRejections.map(toShift),
           estado: "desligada",
         }
-      : SEM_CONFERENCIA("desligada");
+      : WITHOUT_CONFERENCE("desligada");
   }
 
-  const { conversationId, mensagens } = await mensagensPendentesDoTurno(ctx);
-  const lista: CampoPersonalizado[] = Object.entries(restantes).map(([chave, valor]) => ({
-    chave,
-    nome: funil.rotulos.get(chave) ?? chave,
-    valor,
+  const { conversationId, mensagens: messages } = await mensagensPendentesDoTurno(ctx);
+  const list: CampoPersonalizado[] = Object.entries(remaining).map(([key, value]) => ({
+    chave: key,
+    nome: pipeline.rotulos.get(key) ?? key,
+    valor: value,
   }));
 
   const r = await conferirCamposDoNegocio(
@@ -236,18 +236,18 @@ export async function conferirCamposPersonalizados(
       conversationId,
       contactId: ctx.contatoDoTurno ?? null,
       agentId: (ctx.actor as { agent_id?: string | null }).agent_id ?? null,
-      campos: lista,
-      mensagens,
+      campos: list,
+      mensagens: messages,
       config,
     },
     deps,
   );
 
-  const gravaveis = new Set(r.gravaveis);
-  const finais = Object.fromEntries(Object.entries(restantes).filter(([chave]) => gravaveis.has(chave)));
+  const writable = new Set(r.gravaveis);
+  const finals = Object.fromEntries(Object.entries(remaining).filter(([key]) => writable.has(key)));
   return {
-    custom_fields: finais,
-    recusados: [...recusadosDePadrao.map(paraTurno), ...r.recusados],
+    custom_fields: finals,
+    recusados: [...defaultRejections.map(toShift), ...r.recusados],
     estado: r.estado,
     ...(r.error_code === undefined ? {} : { error_code: r.error_code }),
   };

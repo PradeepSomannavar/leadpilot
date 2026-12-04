@@ -9,46 +9,46 @@ const ENTRYPOINT = readFileSync(
   "utf8",
 );
 
-/** O intervalo em minutos de uma rota, lido do campo de minuto do crontab. */
-function intervaloEmMinutos(rota: string): number | null {
-  const linha = ENTRYPOINT.split("\n").find(
-    (l) => l.includes(`api/v1/cron/${rota}`) && l.includes("|"),
+
+function intervalInMinutes(route: string): number | null {
+  const row = ENTRYPOINT.split("\n").find(
+    (l) => l.includes(`api/v1/cron/${route}`) && l.includes("|"),
   );
-  if (!linha) return null;
-  const minuto = linha.split("|")[0]?.trim().split(/\s+/)[0] ?? "";
-  if (minuto === "*") return 1;
-  const passo = /^\*\/(\d+)$/.exec(minuto);
-  if (passo?.[1]) return Number(passo[1]);
-  // Minuto fixo (`17 * * * *`) = uma vez por hora.
-  if (/^\d+$/.test(minuto)) return 60;
+  if (!row) return null;
+  const minute = row.split("|")[0]?.trim().split(/\s+/)[0] ?? "";
+  if (minute === "*") return 1;
+  const step = /^\*\/(\d+)$/.exec(minute);
+  if (step?.[1]) return Number(step[1]);
+
+  if (/^\d+$/.test(minute)) return 60;
   return null;
 }
 
-describe("a cadência das rodadas da agenda do Google", () => {
-  it("o CONTROLE: o leitor de cadência funciona numa rota conhecida", () => {
-    expect(intervaloEmMinutos("agent-dispatcher")).toBe(1);
-    expect(intervaloEmMinutos("contact-phones")).toBe(30);
+describe("the cadence of Google calendar rounds", () => {
+  it("o CONTROL: the cadence reader works on a known route", () => {
+    expect(intervalInMinutes("agent-dispatcher")).toBe(1);
+    expect(intervalInMinutes("contact-phones")).toBe(30);
   });
 
-  it("a renovação roda com FOLGA dentro da janela — senão o token vence entre ticks", () => {
-    const janelaEmMinutos = JANELA_DE_RENOVACAO_MS / 60_000;
-    const intervalo = intervaloEmMinutos("agenda-google-refresh");
-    expect(intervalo).not.toBeNull();
-    expect(intervalo!).toBeLessThan(janelaEmMinutos);
+  it("renewal runs CLEARLY within the window — otherwise the token expires between ticks", () => {
+    const windowInMinutes = JANELA_DE_RENOVACAO_MS / 60_000;
+    const interval = intervalInMinutes("agenda-google-refresh");
+    expect(interval).not.toBeNull();
+    expect(interval!).toBeLessThan(windowInMinutes);
   });
 
-  it("o sync retoma paginação mais rápido que a renovação de credenciais", () => {
-    const renovacao = intervaloEmMinutos("agenda-google-refresh");
-    const sync = intervaloEmMinutos("agenda-google-sync");
-    expect(renovacao).not.toBeNull();
+  it("sync resumes paging faster than renewing credentials", () => {
+    const renovation = intervalInMinutes("agenda-google-refresh");
+    const sync = intervalInMinutes("agenda-google-sync");
+    expect(renovation).not.toBeNull();
     expect(sync).not.toBeNull();
     expect(sync).toBe(1);
-    expect(sync).toBeLessThan(renovacao!);
+    expect(sync).toBeLessThan(renovation!);
   });
 
-  it("o sync tem prazo maior que o padrão — ele percorre paginação", () => {
-    const linha = ENTRYPOINT.split("\n").find((l) => l.includes("api/v1/cron/agenda-google-sync"));
-    const prazo = Number(linha?.split("|")[1] ?? 0);
-    expect(prazo).toBeGreaterThan(60);
+  it("sync has a longer term than the default — it goes through pagination", () => {
+    const row = ENTRYPOINT.split("\n").find((l) => l.includes("api/v1/cron/agenda-google-sync"));
+    const deadline = Number(row?.split("|")[1] ?? 0);
+    expect(deadline).toBeGreaterThan(60);
   });
 });

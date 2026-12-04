@@ -1,31 +1,26 @@
-/**
- * Semente do módulo Radar: cinco negócios abertos que esfriaram, um em cada
- * situação que a tela distingue — crítico sem dono, crítico com atendente, em …
- */
 import { type Contexto, ha, semErro } from "../semear-demonstracao";
 
-const id = (prefixo: string, n: number) => `${prefixo}-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const contato = (n: number) => id("be3a0000", n);
-const conversa = (n: number) => id("be3b0000", n);
-const negocio = (n: number) => id("be3c0000", n);
-const RETORNO = id("be3e0000", 1);
-const H = 60; // minutos numa hora
+const id = (prefix: string, n: number) => `${prefix}-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const contact = (n: number) => id("be3a0000", n);
+const conversation = (n: number) => id("be3b0000", n);
+const deal = (n: number) => id("be3c0000", n);
+const RESULT = id("be3e0000", 1);
+const H = 60;
 
-type Quem = "cliente" | "ia" | "ana";
+type Who = "cliente" | "ia" | "ana";
 type Item = {
   n: number;
   nome: string;
   telefone: string;
   titulo: string;
   reais: number;
-  /** horas desde a última atividade do negócio */
   frio: number;
-  mensagens?: Array<[horas: number, quem: Quem, texto: string]>;
+  mensagens?: Array<[horas: number, quem: Who, texto: string]>;
   conversa?: "livre" | "ana" | "ia";
   donoAgente?: boolean;
 };
 
-const ITENS: Item[] = [
+const ITEMS: Item[] = [
   {
     n: 1, nome: "Sandra Vieira", telefone: "+5511987651001", titulo: "Alinhador invisível — Sandra Vieira", reais: 4800, frio: 5 * 24,
     mensagens: [
@@ -58,63 +53,59 @@ const ITENS: Item[] = [
     ],
     conversa: "livre", donoAgente: true,
   },
-  // sem conversa: veio por indicação e ainda não falou pelo WhatsApp
   { n: 5, nome: "Marcos Azevedo", telefone: "+5511987651005", titulo: "Avaliação postural — Marcos Azevedo", reais: 250, frio: 40 },
 ];
 
 export async function semear(c: Contexto) {
   const { db, org } = c;
-  const ns = ITENS.map((i) => i.n);
-  // filhos antes dos pais; a base já apagou tudo, isto é a guarda da reexecução
-  semErro(await db.from("cron_jobs").delete().eq("organization_id", org).eq("id", RETORNO), "limpar retorno");
-  semErro(await db.from("crm_leads").delete().eq("organization_id", org).in("id", ns.map(negocio)), "limpar negócios");
-  semErro(await db.from("conversations").delete().eq("organization_id", org).in("id", ns.map(conversa)), "limpar conversas");
-  semErro(await db.from("contacts").delete().eq("organization_id", org).in("id", ns.map(contato)), "limpar contatos");
+  const ns = ITEMS.map((i) => i.n);
+  semErro(await db.from("cron_jobs").delete().eq("organization_id", org).eq("id", RESULT), "limpar retorno");
+  semErro(await db.from("crm_leads").delete().eq("organization_id", org).in("id", ns.map(deal)), "limpar negócios");
+  semErro(await db.from("conversations").delete().eq("organization_id", org).in("id", ns.map(conversation)), "limpar conversas");
+  semErro(await db.from("contacts").delete().eq("organization_id", org).in("id", ns.map(contact)), "limpar contatos");
 
-  for (const i of ITENS) {
-    semErro(await db.from("contacts").insert({ id: contato(i.n), organization_id: org, name: i.nome, phone_number: i.telefone }), `contato ${i.nome}`);
+  for (const i of ITEMS) {
+    semErro(await db.from("contacts").insert({ id: contact(i.n), organization_id: org, name: i.nome, phone_number: i.telefone }), `contato ${i.nome}`);
     if (i.mensagens) {
       semErro(await db.from("conversations").insert({
-        id: conversa(i.n), organization_id: org, contact_id: contato(i.n), channel_session_id: c.sessao, status: "open",
+        id: conversation(i.n), organization_id: org, contact_id: contact(i.n), channel_session_id: c.sessao, status: "open",
       }), `conversa ${i.nome}`);
-      for (const [horas, quem, texto] of i.mensagens) {
-        const em = ha(horas * H);
-        const recebida = quem === "cliente";
+      for (const [hours, who, text] of i.mensagens) {
+        const at = ha(hours * H);
+        const received = who === "cliente";
         semErro(await db.from("messages").insert({
-          organization_id: org, conversation_id: conversa(i.n), channel_session_id: c.sessao, contact_id: contato(i.n),
-          type: "text", body: texto, direction: recebida ? "inbound" : "outbound", status: recebida ? "received" : "read",
-          sent_via: recebida ? "external_device" : quem === "ana" ? "user" : "ai",
-          sent_by_user_id: quem === "ana" ? c.pessoa.ana : null, sent_at: em, created_at: em,
-          ...(quem === "ia" ? { metadata: { ai_generated: true } } : {}),
+          organization_id: org, conversation_id: conversation(i.n), channel_session_id: c.sessao, contact_id: contact(i.n),
+          type: "text", body: text, direction: received ? "inbound" : "outbound", status: received ? "received" : "read",
+          sent_via: received ? "external_device" : who === "ana" ? "user" : "ai",
+          sent_by_user_id: who === "ana" ? c.pessoa.ana : null, sent_at: at, created_at: at,
+          ...(who === "ia" ? { metadata: { ai_generated: true } } : {}),
         }), `mensagem de ${i.nome}`);
         semErro(await db.rpc("fn_mark_conversation_message", {
-          p_conv: conversa(i.n), p_direction: recebida ? "inbound" : "outbound", p_preview: texto, p_at: em,
+          p_conv: conversation(i.n), p_direction: received ? "inbound" : "outbound", p_preview: text, p_at: at,
         }), `carimbo de ${i.nome}`);
       }
       if (i.conversa === "ana") {
         semErro(await db.rpc("fn_conversation_assign", {
-          p_organization_id: org, p_conversation_id: conversa(i.n), p_to_user_id: c.pessoa.ana, p_reason: "claim",
+          p_organization_id: org, p_conversation_id: conversation(i.n), p_to_user_id: c.pessoa.ana, p_reason: "claim",
         }), `atribuir ${i.nome}`);
       }
       if (i.conversa === "ia") {
-        semErro(await db.from("conversations").update({ status: "ai_handling", assignee_kind: "ai" }).eq("id", conversa(i.n)), `IA em ${i.nome}`);
+        semErro(await db.from("conversations").update({ status: "ai_handling", assignee_kind: "ai" }).eq("id", conversation(i.n)), `IA em ${i.nome}`);
       }
-      semErro(await db.from("conversations").update({ unread_count_for_assignee: 0 }).eq("id", conversa(i.n)), `lidas de ${i.nome}`);
+      semErro(await db.from("conversations").update({ unread_count_for_assignee: 0 }).eq("id", conversation(i.n)), `lidas de ${i.nome}`);
     }
-    const ultima = ha(i.frio * H);
+    const last = ha(i.frio * H);
     semErro(await db.from("crm_leads").insert({
-      id: negocio(i.n), organization_id: org, pipeline_id: c.funil.id, stage_id: c.funil.etapas[0], title: i.titulo,
-      contact_id: contato(i.n), value_cents: i.reais * 100, currency: "BRL", status: "open",
-      created_at: ultima, last_activity_at: ultima,
+      id: deal(i.n), organization_id: org, pipeline_id: c.funil.id, stage_id: c.funil.etapas[0], title: i.titulo,
+      contact_id: contact(i.n), value_cents: i.reais * 100, currency: "BRL", status: "open",
+      created_at: last, last_activity_at: last,
       ...(i.donoAgente ? { owner_kind: "ai", owner_agent_id: c.agenteId } : {}),
     }), `negócio ${i.titulo}`);
-    // o relógio só anda para frente nos gatilhos; aqui ele é posto no passado de propósito
-    semErro(await db.from("crm_leads").update({ last_activity_at: ultima }).eq("id", negocio(i.n)), `relógio de ${i.titulo}`);
+    semErro(await db.from("crm_leads").update({ last_activity_at: last }).eq("id", deal(i.n)), `relógio de ${i.titulo}`);
   }
 
-  // em voo: o assistente prometeu voltar a falar com o Gustavo daqui a 2 dias
   semErro(await db.from("cron_jobs").insert({
-    id: RETORNO, organization_id: org, contact_id: contato(4), kind: "at", job_kind: "followup_turn",
+    id: RESULT, organization_id: org, contact_id: contact(4), kind: "at", job_kind: "followup_turn",
     next_run_at: ha(-50 * H), enabled: true,
   }), "retorno do Gustavo");
 }

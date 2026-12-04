@@ -20,14 +20,14 @@ import { ConversaSlot } from "./ConversaSlot";
 
 const fetchMock = vi.fn();
 
-const conversa = {
+const conversation = {
   id: "conv-1",
   preview: "Quero saber o preço",
   last_message_at: "2026-10-01T12:00:00Z",
   unread: 0,
 };
 
-function montar(ui: React.ReactElement) {
+function mount(ui: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
@@ -43,33 +43,31 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Abrir conversa no card do funil (#1993)", () => {
-  it("com conversa já vinculada, o clique leva para ELA — nenhuma chamada de API", async () => {
-    montar(
-      <ConversaSlot conversa={conversa} contactId="contato-1" phone="+5581999999999" />,
+describe("Open conversation from a pipeline card (#1993)", () => {
+  it("With an already linked conversation, clicking goes to THAT conversation without API calls", async () => {
+    mount(
+      <ConversaSlot conversa={conversation} contactId="contato-1" phone="+5581999999999" />,
     );
 
     const link = screen.getByRole("link");
     expect(link).toHaveAttribute("href", "/app/inbox?id=conv-1");
 
-    // O gesto completo: nem a rota de abrir conversa nem a navegação programada
-    // entram — o destino é o elo que já existia.
     fireEvent.click(link);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
     expect(toastError).not.toHaveBeenCalled();
   });
 
-  it("sem conversa, o clique abre pela rota existente, espera a resposta e navega", async () => {
+  it("Without a conversation, clicking opens through the existing route, awaits the response and navigates", async () => {
     const user = userEvent.setup();
-    let liberar: (r: unknown) => void = () => {};
+    let release: (r: unknown) => void = () => {};
     fetchMock.mockReturnValue(
       new Promise((res) => {
-        liberar = res;
+        release = res;
       }),
     );
 
-    montar(
+    mount(
       <ConversaSlot conversa={null} contactId="contato-1" phone="+5581999999999" />,
     );
 
@@ -81,66 +79,58 @@ describe("Abrir conversa no card do funil (#1993)", () => {
       expect.objectContaining({ method: "POST" }),
     );
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
-    const corpo = JSON.parse(String(init?.body ?? ""));
-    expect(corpo).toEqual({ contact_id: "contato-1", phone_number: "+5581999999999" });
+    const bodyLocal = JSON.parse(String(init?.body ?? ""));
+    expect(bodyLocal).toEqual({ contact_id: "contato-1", phone_number: "+5581999999999" });
 
-    // Enquanto a rota não responde o botão está carregando — e DESABILITADO,
-    // senão um segundo clique pediria uma segunda conversa.
-    const durante = screen.getByRole("button", { name: /Opening/ });
-    expect(durante).toBeDisabled();
+    const during = screen.getByRole("button", { name: /Opening/ });
+    expect(during).toBeDisabled();
 
-    liberar({ ok: true, json: async () => ({ data: { conversation_id: "conv-nova" } }) });
+    release({ ok: true, json: async () => ({ data: { conversation_id: "conv-nova" } }) });
     await waitFor(() => expect(push).toHaveBeenCalledWith("/app/inbox?id=conv-nova"));
     expect(toastError).not.toHaveBeenCalled();
   });
 
-  it("sem telefone, não chama a API e explica o motivo na linha", async () => {
-    montar(<ConversaSlot conversa={null} contactId="contato-1" phone={null} />);
+  it("Without a phone, makes no API call and explains the reason in the row", async () => {
+    mount(<ConversaSlot conversa={null} contactId="contato-1" phone={null} />);
 
-    const botao = screen.getByRole("button", { name: /Open conversation/ });
-    expect(botao).toBeDisabled();
+    const button = screen.getByRole("button", { name: /Open conversation/ });
+    expect(button).toBeDisabled();
     expect(screen.getByText(/no phone/)).toBeInTheDocument();
-    expect(String(botao.getAttribute("title"))).toMatch(/Phone/i);
+    expect(String(button.getAttribute("title"))).toMatch(/Phone/i);
 
-    // Nem o clique que o jsdom ainda entrega num botão desabilitado pode pôr a
-    // mão no telefone: a guarda é do handler, não só do atributo.
-    fireEvent.click(botao);
+    fireEvent.click(button);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("sem conversa e sem contato nenhum, a linha continua vazia (card não cresce à toa)", () => {
+  it("Without a conversation or contact, the row remains empty without growing the card", () => {
     const { container } = render(<ConversaSlot conversa={null} />);
     expect(container).toBeEmptyDOMElement();
   });
 });
 
-describe("a hora da última mensagem no card (#3945)", () => {
-  it("mostra o quando ao lado da prévia, com a data completa no title", () => {
-    const { container } = render(<ConversaSlot conversa={conversa} contactId="contato-1" />);
+describe("Last-message time on the card (#3945)", () => {
+  it("Shows the time beside the preview with the full date in title", () => {
+    const { container } = render(<ConversaSlot conversa={conversation} contactId="contato-1" />);
 
-    const hora = container.querySelector("[data-hora-da-mensagem]");
-    expect(hora).toBeTruthy();
-    // 01/10 porque a conversa de exemplo tem mais de uma semana: o rótulo curto
-    // vira DATA. O caso não depende do relógio da máquina para isso.
-    expect(hora).toHaveTextContent("01/10");
-    // O curto omite o dia de propósito; o `title` guarda o detalhe.
-    expect(hora).toHaveAttribute("title", expect.stringMatching(/01\/10\/2026/));
-    // E a prévia continua ali: a hora ACRESCENTA, não substitui.
+    const time = container.querySelector("[data-hora-da-mensagem]");
+    expect(time).toBeTruthy();
+    expect(time).toHaveTextContent("01/10");
+    expect(time).toHaveAttribute("title", expect.stringMatching(/01\/10\/2026/));
     expect(screen.getByText("Quero saber o preço")).toBeInTheDocument();
   });
 
-  it("sem `last_message_at`, nenhuma hora é inventada", () => {
+  it("Without `last_message_at`, no time is invented", () => {
     const { container } = render(
-      <ConversaSlot conversa={{ ...conversa, last_message_at: null }} contactId="contato-1" />,
+      <ConversaSlot conversa={{ ...conversation, last_message_at: null }} contactId="contato-1" />,
     );
     expect(container.querySelector("[data-hora-da-mensagem]")).toBeNull();
     expect(screen.getByText("Quero saber o preço")).toBeInTheDocument();
   });
 
-  it("hora e contador de não lidas convivem na mesma linha", () => {
+  it("Time and unread count coexist in the same row", () => {
     const { container } = render(
-      <ConversaSlot conversa={{ ...conversa, unread: 3 }} contactId="contato-1" />,
+      <ConversaSlot conversa={{ ...conversation, unread: 3 }} contactId="contato-1" />,
     );
     expect(container.querySelector("[data-hora-da-mensagem]")).toHaveTextContent("01/10");
     expect(screen.getByText("3")).toBeInTheDocument();

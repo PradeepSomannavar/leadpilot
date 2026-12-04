@@ -14,8 +14,8 @@ import {
 } from './fatos-do-crm-do-contato';
 
 describe('montarFatosDoCrm', () => {
-  it('agrupa as etapas por funil e não repete funil (dois cards abertos no mesmo funil)', () => {
-    const fatos = montarFatosDoCrm(
+  it('groups stages by pipeline without repeating pipelines for multiple open cards', () => {
+    const facts = montarFatosDoCrm(
       [
         { funil: 'Experiência', etapa: 'Pós-viagem' },
         { funil: 'Experiência', etapa: 'Pós-viagem' },
@@ -23,10 +23,10 @@ describe('montarFatosDoCrm', () => {
       ],
       ['cliente'],
     );
-    expect(fatos.funis).toEqual([{ funil: 'Experiência', etapas: ['Fidelidade', 'Pós-viagem'] }]);
+    expect(facts.funis).toEqual([{ funil: 'Experiência', etapas: ['Fidelidade', 'Pós-viagem'] }]);
   });
 
-  it('ordem é determinística (alfabética), para o prompt não depender da ordem do banco', () => {
+  it('deterministic alphabetical order keeps the prompt independent of database order', () => {
     const a = montarFatosDoCrm(
       [{ funil: 'Sales', etapa: 'Budget' }, { funil: 'Experiência', etapa: 'Pós-viagem' }],
       ['zebra', 'cliente', 'Client'],
@@ -40,108 +40,108 @@ describe('montarFatosDoCrm', () => {
     expect(a.etiquetas).toEqual(['cliente', 'zebra']);
   });
 
-  it('etiqueta repetida sem diferença de caixa conta uma vez', () => {
-    const fatos = montarFatosDoCrm([], ['Client', 'cliente ', 'VIAGEM']);
-    expect(fatos.etiquetas).toEqual(['Client', 'VIAGEM']);
+  it('case-insensitive duplicate tags count once', () => {
+    const factsLocal = montarFatosDoCrm([], ['Client', 'cliente ', 'VIAGEM']);
+    expect(factsLocal.etiquetas).toEqual(['Client', 'VIAGEM']);
   });
 
-  it('contato sem negócio aberto devolve listas VAZIAS, não null nem texto fantasma', () => {
-    // A consulta devolve uma linha com funil/etapa nulos (left join) quando o
-    // contato existe e não tem card aberto.
-    const fatos = montarFatosDoCrm([{ funil: null, etapa: null }], []);
-    expect(fatos).toEqual({ funis: [], etiquetas: [], funisOmitidos: 0, etiquetasOmitidas: 0 });
-    expect(temFatosDoCrm(fatos)).toBe(false);
-    expect(formatarFatosDoCrm(fatos)).toBe('');
+  it('contact without an open deal returns EMPTY lists, not null or phantom text', () => {
+
+
+    const factsLocal2 = montarFatosDoCrm([{ funil: null, etapa: null }], []);
+    expect(factsLocal2).toEqual({ funis: [], etiquetas: [], funisOmitidos: 0, etiquetasOmitidas: 0 });
+    expect(temFatosDoCrm(factsLocal2)).toBe(false);
+    expect(formatarFatosDoCrm(factsLocal2)).toBe('');
   });
 
-  it('teto de funis e de etapas por funil, contando o que ficou de fora', () => {
-    const negocios = Array.from({ length: MAX_FUNIS_NO_CLASSIFICADOR + 2 }, (_, i) => ({
+  it('caps pipelines and stages per pipeline, counting omissions', () => {
+    const deals = Array.from({ length: MAX_FUNIS_NO_CLASSIFICADOR + 2 }, (_, i) => ({
       funil: `Funil ${String(i + 1).padStart(2, '0')}`,
       etapa: `Etapa ${i}`,
     }));
-    negocios.push(...Array.from({ length: MAX_ETAPAS_POR_FUNIL + 3 }, (_, i) => ({ funil: 'Funil 01', etapa: `Extra ${i}` })));
-    const fatos = montarFatosDoCrm(negocios, []);
-    expect(fatos.funis).toHaveLength(MAX_FUNIS_NO_CLASSIFICADOR);
-    expect(fatos.funis[0]!.etapas).toHaveLength(MAX_ETAPAS_POR_FUNIL);
-    expect(fatos.funisOmitidos).toBe(2);
+    deals.push(...Array.from({ length: MAX_ETAPAS_POR_FUNIL + 3 }, (_, i) => ({ funil: 'Funil 01', etapa: `Extra ${i}` })));
+    const factsLocal3 = montarFatosDoCrm(deals, []);
+    expect(factsLocal3.funis).toHaveLength(MAX_FUNIS_NO_CLASSIFICADOR);
+    expect(factsLocal3.funis[0]!.etapas).toHaveLength(MAX_ETAPAS_POR_FUNIL);
+    expect(factsLocal3.funisOmitidos).toBe(2);
   });
 
-  it('etapa além do teto sai calada: o funil fica, e nada é contado nem anunciado', () => {
-    const negocios = Array.from({ length: MAX_ETAPAS_POR_FUNIL + 1 }, (_, i) => ({ funil: 'Sales', etapa: `Etapa ${i}` }));
-    const fatos = montarFatosDoCrm(negocios, []);
-    expect(fatos.funis).toEqual([{ funil: 'Sales', etapas: ['Etapa 0', 'Etapa 1'] }]);
-    expect(fatos.funisOmitidos).toBe(0);
-    expect(formatarFatosDoCrm(fatos)).toBe('- Pipeline "Sales", etapa "Etapa 0" / "Etapa 1": OPEN deal');
+  it('stages beyond the cap disappear silently; pipeline remains with no count or announcement', () => {
+    const dealsLocal = Array.from({ length: MAX_ETAPAS_POR_FUNIL + 1 }, (_, i) => ({ funil: 'Sales', etapa: `Etapa ${i}` }));
+    const factsLocal4 = montarFatosDoCrm(dealsLocal, []);
+    expect(factsLocal4.funis).toEqual([{ funil: 'Sales', etapas: ['Etapa 0', 'Etapa 1'] }]);
+    expect(factsLocal4.funisOmitidos).toBe(0);
+    expect(formatarFatosDoCrm(factsLocal4)).toBe('- Pipeline "Sales", etapa "Etapa 0" / "Etapa 1": OPEN deal');
   });
 
-  it('20 etiquetas: só 8 entram e o resto é CONTADO', () => {
-    const vinte = Array.from({ length: 20 }, (_, i) => `etiqueta-${String(i + 1).padStart(2, '0')}`);
-    const fatos = montarFatosDoCrm([], vinte);
-    expect(fatos.etiquetas).toHaveLength(MAX_ETIQUETAS_NO_CLASSIFICADOR);
-    expect(fatos.etiquetasOmitidas).toBe(20 - MAX_ETIQUETAS_NO_CLASSIFICADOR);
-    const texto = formatarFatosDoCrm(fatos);
-    expect(texto).toContain('12 etiqueta(s)');
-    expect(texto).not.toContain('etiqueta-20');
+  it('20 tags: only 8 enter and the rest are COUNTED', () => {
+    const twenty = Array.from({ length: 20 }, (_, i) => `etiqueta-${String(i + 1).padStart(2, '0')}`);
+    const factsLocal5 = montarFatosDoCrm([], twenty);
+    expect(factsLocal5.etiquetas).toHaveLength(MAX_ETIQUETAS_NO_CLASSIFICADOR);
+    expect(factsLocal5.etiquetasOmitidas).toBe(20 - MAX_ETIQUETAS_NO_CLASSIFICADOR);
+    const text = formatarFatosDoCrm(factsLocal5);
+    expect(text).toContain('12 etiqueta(s)');
+    expect(text).not.toContain('etiqueta-20');
   });
 
-  it('nome de config longo ou com quebra de linha não quebra o bloco', () => {
-    const fatos = montarFatosDoCrm([{ funil: 'Funil\ncom quebra', etapa: 'x'.repeat(200) }], []);
-    expect(fatos.funis[0]!.funil).toBe('Funil com quebra');
-    expect(fatos.funis[0]!.etapas[0]!.length).toBe(MAX_CARACTERES_DE_NOME);
-    expect(fatos.funis[0]!.etapas[0]!.endsWith('…')).toBe(true);
-    expect(formatarFatosDoCrm(fatos)).not.toContain('\n- Funil "Funil com quebra"'.repeat(2));
+  it('long or multiline configuration names do not break the block', () => {
+    const factsLocal6 = montarFatosDoCrm([{ funil: 'Funil\ncom quebra', etapa: 'x'.repeat(200) }], []);
+    expect(factsLocal6.funis[0]!.funil).toBe('Funil com quebra');
+    expect(factsLocal6.funis[0]!.etapas[0]!.length).toBe(MAX_CARACTERES_DE_NOME);
+    expect(factsLocal6.funis[0]!.etapas[0]!.endsWith('…')).toBe(true);
+    expect(formatarFatosDoCrm(factsLocal6)).not.toContain('\n- Funil "Funil com quebra"'.repeat(2));
   });
 });
 
 describe('formatarFatosDoCrm', () => {
-  it('o bloco tem uma linha por funil, com a etapa, e uma das etiquetas', () => {
-    const texto = formatarFatosDoCrm({
+  it('block has one line per pipeline with its stage, plus a tag line', () => {
+    const textLocal = formatarFatosDoCrm({
       funis: [{ funil: 'Experiência', etapas: ['Pós-viagem'] }],
       etiquetas: ['cliente'],
       funisOmitidos: 0,
       etiquetasOmitidas: 0,
     });
-    expect(texto).toBe(
+    expect(textLocal).toBe(
       ['- Pipeline "Experiência", etapa "Pós-viagem": OPEN deal', '- Contact\'s tags: cliente'].join('\n'),
     );
   });
 
-  it('só etiqueta (sem card aberto) também é fato', () => {
-    const texto = formatarFatosDoCrm({ funis: [], etiquetas: ['lead-frio'], funisOmitidos: 0, etiquetasOmitidas: 0 });
-    expect(texto).toBe('- Contact\'s tags: lead-frio');
+  it('tags alone, without an open card, are also facts', () => {
+    const textLocal2 = formatarFatosDoCrm({ funis: [], etiquetas: ['lead-frio'], funisOmitidos: 0, etiquetasOmitidas: 0 });
+    expect(textLocal2).toBe('- Contact\'s tags: lead-frio');
   });
 
-  it('o bloco inteiro respeita o teto de caracteres', () => {
-    const negocios = Array.from({ length: 30 }, (_, i) => ({
+  it('the entire block respects the character cap', () => {
+    const dealsLocal2 = Array.from({ length: 30 }, (_, i) => ({
       funil: `Funil com nome bem comprido número ${i}`,
       etapa: `Etapa também comprida ${i}`,
     }));
-    const texto = formatarFatosDoCrm(montarFatosDoCrm(negocios, Array.from({ length: 20 }, (_, i) => `tag-${i}`)));
-    expect(texto.length).toBeLessThanOrEqual(MAX_CARACTERES_DOS_FATOS);
-    // Corta linha inteira, nunca no meio de um fato: toda linha começa com "- ".
-    expect(texto.split('\n').every((l) => l.startsWith('- '))).toBe(true);
+    const textLocal3 = formatarFatosDoCrm(montarFatosDoCrm(dealsLocal2, Array.from({ length: 20 }, (_, i) => `tag-${i}`)));
+    expect(textLocal3.length).toBeLessThanOrEqual(MAX_CARACTERES_DOS_FATOS);
+
+    expect(textLocal3.split('\n').every((l) => l.startsWith('- '))).toBe(true);
   });
 
-  it('normalizarNome devolve vazio para o que não é nome', () => {
+  it('normalizarNome returns empty for non-names', () => {
     expect(normalizarNome(null)).toBe('');
     expect(normalizarNome(42)).toBe('');
     expect(normalizarNome('   ')).toBe('');
     expect(normalizarNome(' Pós  viagem ')).toBe('Pós viagem');
   });
 
-  it('telefone no ponto do corte sai mascarado: o scrub vem ANTES do corte em 40', () => {
-    // 28 caracteres de texto + " 11 98765-4321" = 42. Cortado antes do scrub,
-    // sobrava "… 11 98765-43…", que nenhum padrão de telefone ou CPF reconhece.
-    const texto = 'Retornar ligação da cliente';
-    const bruto = `${texto}x 11 98765-4321`;
-    expect(bruto.length).toBeGreaterThan(MAX_CARACTERES_DE_NOME);
-    const nome = normalizarNome(bruto);
-    expect(nome).not.toContain('98765');
-    expect(nome).toContain('[PHONE]');
-    expect(nome.length).toBeLessThanOrEqual(MAX_CARACTERES_DE_NOME);
+  it('masks phone numbers at the truncation boundary: scrub BEFORE cutting at 40', () => {
+
+
+    const textLocal4 = 'Retornar ligação da cliente';
+    const raw = `${textLocal4}x 11 98765-4321`;
+    expect(raw.length).toBeGreaterThan(MAX_CARACTERES_DE_NOME);
+    const name = normalizarNome(raw);
+    expect(name).not.toContain('98765');
+    expect(name).toContain('[PHONE]');
+    expect(name.length).toBeLessThanOrEqual(MAX_CARACTERES_DE_NOME);
   });
 
-  it('CPF e e-mail no nome saem mascarados; nome comum sai igual', () => {
+  it('masks CPF and email in names; ordinary names remain unchanged', () => {
     expect(normalizarNome('cpf 123.456.789-09')).not.toContain('123.456.789-09');
     expect(normalizarNome('ana@exemplo.com')).toBe('[EMAIL]');
     expect(normalizarNome('Pós-viagem')).toBe('Pós-viagem');
@@ -150,54 +150,54 @@ describe('formatarFatosDoCrm', () => {
 });
 
 describe('carregarFatosDoCrmDoContato', () => {
-  function dbFalso(rows: unknown[]) {
+  function dbFake(rows: unknown[]) {
     const query = vi.fn().mockResolvedValue({ rows });
     return { query };
   }
 
-  it('lê com organização e contato, e só negócio ABERTO', async () => {
-    const fatos = montarFatosDoCrm([{ funil: 'Experiência', etapa: 'Pós-viagem' }], ['cliente']);
-    const db = dbFalso([{ tags: ['cliente'], funil: 'Experiência', etapa: 'Pós-viagem' }]);
-    const leitura = await carregarFatosDoCrmDoContato(db as never, 'org-1', 'contato-1');
-    expect(leitura.motivo).toBeNull();
-    expect(leitura.fatos).toEqual(fatos);
+  it('reads by organization and contact, and only OPEN deals', async () => {
+    const factsLocal7 = montarFatosDoCrm([{ funil: 'Experiência', etapa: 'Pós-viagem' }], ['cliente']);
+    const db = dbFake([{ tags: ['cliente'], funil: 'Experiência', etapa: 'Pós-viagem' }]);
+    const read = await carregarFatosDoCrmDoContato(db as never, 'org-1', 'contato-1');
+    expect(read.motivo).toBeNull();
+    expect(read.fatos).toEqual(factsLocal7);
     const [sql, params] = db.query.mock.calls[0]! as [string, unknown[]];
     expect(params).toEqual(['org-1', 'contato-1']);
     expect(sql).toContain("l.status = 'open'");
-    // A organização aparece em TODA junção: sem isto, o card de outra empresa
-    // entraria no prompt deste contato.
+
+
     expect(sql.match(/organization_id/g)!.length).toBeGreaterThanOrEqual(4);
   });
 
-  it('não lê PII: sem título do card, sem nome/telefone/e-mail/documento do contato', async () => {
-    const db = dbFalso([{ tags: [], funil: null, etapa: null }]);
+  it('reads no PII: no card title or contact name/phone/email/document', async () => {
+    const db = dbFake([{ tags: [], funil: null, etapa: null }]);
     await carregarFatosDoCrmDoContato(db as never, 'org-1', 'contato-1');
     const [sql] = db.query.mock.calls[0]! as [string, unknown[]];
     expect(sql).not.toMatch(/\btitle\b/);
     expect(sql).not.toMatch(/\b(phone|whatsapp|email|document|cpf|cnpj|value_cents)\b/);
-    // O nome que a consulta lê é o do FUNIL/ETAPA (config), nunca `c.name`.
+
     expect(sql).not.toMatch(/c\.name/);
   });
 
-  it('contato inexistente vira motivo, com fatos vazios', async () => {
-    const leitura = await carregarFatosDoCrmDoContato(dbFalso([]) as never, 'org-1', 'sumiu');
-    expect(leitura.motivo).toBe('contato_inexistente');
-    expect(temFatosDoCrm(leitura.fatos)).toBe(false);
+  it('missing contact becomes a reason with empty facts', async () => {
+    const readLocal = await carregarFatosDoCrmDoContato(dbFake([]) as never, 'org-1', 'sumiu');
+    expect(readLocal.motivo).toBe('contato_inexistente');
+    expect(temFatosDoCrm(readLocal.fatos)).toBe(false);
   });
 
-  it('falha da consulta NÃO lança: devolve o motivo e o turno classifica como antes', async () => {
+  it('query failure does NOT throw: returns a reason and the turn classifies as before', async () => {
     const db = { query: vi.fn().mockRejectedValue(new Error('timeout')) };
-    const leitura = await carregarFatosDoCrmDoContato(db as never, 'org-1', 'contato-1');
-    expect(leitura.motivo).toBe('falha_na_leitura');
-    expect(formatarFatosDoCrm(leitura.fatos)).toBe('');
+    const readLocal2 = await carregarFatosDoCrmDoContato(db as never, 'org-1', 'contato-1');
+    expect(readLocal2.motivo).toBe('falha_na_leitura');
+    expect(formatarFatosDoCrm(readLocal2.fatos)).toBe('');
   });
 
-  it('driver que devolve tags em formato inesperado não vira etiqueta inventada', async () => {
-    const leitura = await carregarFatosDoCrmDoContato(
-      dbFalso([{ tags: 'cliente, vip', funil: 'Sales', etapa: 'New' }]) as never,
+  it('unexpected driver tag format does not invent tags', async () => {
+    const readLocal3 = await carregarFatosDoCrmDoContato(
+      dbFake([{ tags: 'cliente, vip', funil: 'Sales', etapa: 'New' }]) as never,
       'org-1', 'contato-1',
     );
-    expect(leitura.fatos.etiquetas).toEqual([]);
-    expect(leitura.fatos.funis).toEqual([{ funil: 'Sales', etapas: ['New'] }]);
+    expect(readLocal3.fatos.etiquetas).toEqual([]);
+    expect(readLocal3.fatos.funis).toEqual([{ funil: 'Sales', etapas: ['New'] }]);
   });
 });

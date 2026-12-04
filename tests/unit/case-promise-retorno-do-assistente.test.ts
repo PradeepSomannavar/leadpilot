@@ -27,14 +27,14 @@ function ctx(overrides: Partial<GateContext> = {}): GateContext {
   };
 }
 
-const RETORNO = "Combinado, retomamos daqui a duas horas.";
-const RETORNO_COM_FOLLOWUP = { disponivel: true, agendadoNesteTurno: true };
-const RETORNO_SEM_FOLLOWUP = { disponivel: true, agendadoNesteTurno: false };
+const RETURN = "Combinado, retomamos daqui a duas horas.";
+const RETURN_WITH_FOLLOW_UP = { disponivel: true, agendadoNesteTurno: true };
+const RETURN_WITHOUT_FOLLOW_UP = { disponivel: true, agendadoNesteTurno: false };
 
-describe("casePromiseGate — retorno do assistente com os casos DESLIGADOS (#2916)", () => {
-  it("veta: frase de retorno + follow-up NÃO agendado, mesmo sem casos", () => {
+describe("casePromiseGate — wizard returns with cases OFF (#2916)", () => {
+  it("veto: return phrase + follow-up NOT scheduled, even without cases", () => {
     const verdict = casePromiseGate.evaluate(
-      ctx({ casesEnabled: false, body: RETORNO, followup: RETORNO_SEM_FOLLOWUP }),
+      ctx({ casesEnabled: false, body: RETURN, followup: RETURN_WITHOUT_FOLLOW_UP }),
     );
     expect(verdict.pass).toBe(false);
     if (!verdict.pass) {
@@ -43,29 +43,29 @@ describe("casePromiseGate — retorno do assistente com os casos DESLIGADOS (#29
     }
   });
 
-  it("passa: frase de retorno + follow-up agendado no turno", () => {
+  it("passes: return phrase + follow-up scheduled in the shift", () => {
     const verdict = casePromiseGate.evaluate(
-      ctx({ casesEnabled: false, body: RETORNO, followup: RETORNO_COM_FOLLOWUP }),
+      ctx({ casesEnabled: false, body: RETURN, followup: RETURN_WITH_FOLLOW_UP }),
     );
     expect(verdict.pass).toBe(true);
   });
 
-  it("passa: promessa de HUMANO segue liberada sem casos (não é o alvo deste gate)", () => {
+  it("passes: HUMAN promise remains released without cases (not the target of this gate)", () => {
     const verdict = casePromiseGate.evaluate(
       ctx({
         casesEnabled: false,
         body: "vou verificar com a equipe e te retorno",
-        followup: RETORNO_SEM_FOLLOWUP,
+        followup: RETURN_WITHOUT_FOLLOW_UP,
       }),
     );
     expect(verdict.pass).toBe(true);
   });
 
-  it("veta sem ensinar ferramenta inexistente quando o agente não tem schedule_followup", () => {
+  it("veto without teaching non-existent tool when the agent does not have schedule_followup", () => {
     const verdict = casePromiseGate.evaluate(
       ctx({
         casesEnabled: false,
-        body: RETORNO,
+        body: RETURN,
         followup: { disponivel: false, agendadoNesteTurno: false },
       }),
     );
@@ -77,14 +77,14 @@ describe("casePromiseGate — retorno do assistente com os casos DESLIGADOS (#29
     }
   });
 
-  it("passa: caminho de envio que não informa o retorno (followup ausente)", () => {
-    const verdict = casePromiseGate.evaluate(ctx({ casesEnabled: false, body: RETORNO }));
+  it("passes: sending path that does not inform the return (missing followup)", () => {
+    const verdict = casePromiseGate.evaluate(ctx({ casesEnabled: false, body: RETURN }));
     expect(verdict.pass).toBe(true);
   });
 
-  it("casos LIGADOS: comportamento antigo intacto (código e razão de caso)", () => {
+  it("cases ON: old behavior intact (case code and reason)", () => {
     const verdict = casePromiseGate.evaluate(
-      ctx({ casesEnabled: true, body: RETORNO, followup: RETORNO_SEM_FOLLOWUP }),
+      ctx({ casesEnabled: true, body: RETURN, followup: RETURN_WITHOUT_FOLLOW_UP }),
     );
     expect(verdict.pass).toBe(false);
     if (!verdict.pass) {
@@ -93,9 +93,9 @@ describe("casePromiseGate — retorno do assistente com os casos DESLIGADOS (#29
     }
   });
 
-  it("casos LIGADOS com caso aberto: passa, como antes", () => {
+  it("cases ON with open case: passes, as before", () => {
     const verdict = casePromiseGate.evaluate(
-      ctx({ casesEnabled: true, hasOpenCase: true, body: RETORNO, followup: RETORNO_SEM_FOLLOWUP }),
+      ctx({ casesEnabled: true, hasOpenCase: true, body: RETURN, followup: RETURN_WITHOUT_FOLLOW_UP }),
     );
     expect(verdict.pass).toBe(true);
   });

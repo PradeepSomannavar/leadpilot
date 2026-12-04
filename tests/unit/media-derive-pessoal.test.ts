@@ -5,29 +5,29 @@ const storageFromMock = vi.fn(() => ({ download: downloadMock }));
 const updateEqMock = vi.fn();
 const updateFilterMock = vi.fn();
 const inboxInsertMock = vi.fn();
-/** Toda tabela que o worker tocou, na ordem — é o que prova "nem perguntou". */
-const tabelasConsultadas: string[] = [];
 
-type Linha = Record<string, unknown> | null;
+const tablesConsulted: string[] = [];
 
-let mensagem: Record<string, unknown> = {};
-let conversa: Linha = null;
-let contato: Linha = null;
-let erroDaConversa: { message: string } | null = null;
-let erroDoContato: { message: string } | null = null;
-let erroNaAtualizacao: { message: string } | null = null;
+type Row = Record<string, unknown> | null;
 
-function linhaDa(tabela: string): { data: Linha; error: { message: string } | null } {
-  switch (tabela) {
+let message: Record<string, unknown> = {};
+let conversation: Row = null;
+let contact: Row = null;
+let errorOfConversation: { message: string } | null = null;
+let errorContact: { message: string } | null = null;
+let errorInUpdate: { message: string } | null = null;
+
+function rowOf(table: string): { data: Row; error: { message: string } | null } {
+  switch (table) {
     case "messages":
-      return { data: mensagem, error: null };
+      return { data: message, error: null };
     case "conversations":
-      return { data: conversa, error: erroDaConversa };
+      return { data: conversation, error: errorOfConversation };
     case "contacts":
-      return { data: contato, error: erroDoContato };
+      return { data: contact, error: errorContact };
     case "ai_agent_versions":
-      // Vídeo LIGADO: o caminho de vídeo tem de ser barrado pelo corte de
-      // pessoal, não pela flag desligada (que esconderia a sabotagem).
+
+
       return { data: { id: "versao-1" }, error: null };
     default:
       return { data: null, error: null };
@@ -36,14 +36,14 @@ function linhaDa(tabela: string): { data: Linha; error: { message: string } | nu
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      tabelasConsultadas.push(tabela);
+    from: (table: string) => {
+      tablesConsulted.push(table);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const terminais: any = {
-        maybeSingle: async () => linhaDa(tabela),
-        single: async () => linhaDa(tabela),
+        maybeSingle: async () => rowOf(table),
+        single: async () => rowOf(table),
         insert: async (row: Record<string, unknown>) => {
-          if (tabela === "agent_inbox_items") inboxInsertMock(row);
+          if (table === "agent_inbox_items") inboxInsertMock(row);
           return { error: null };
         },
         update: (patch: Record<string, unknown>) => {
@@ -51,30 +51,30 @@ vi.mock("@/lib/supabase/admin", () => ({
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const chain: any = new Proxy(
             {
-              eq: (coluna: string, valor: unknown) => {
-                updateFilterMock(coluna, valor);
+              eq: (column: string, value: unknown) => {
+                updateFilterMock(column, value);
                 return chain;
               },
               filter: () => chain,
               select: () => chain,
               then: (onFulfilled: (v: unknown) => void, onRejected?: (e: unknown) => void) => {
                 const p = Promise.resolve({
-                  data: erroNaAtualizacao ? null : [{ id: mensagem.id }],
-                  error: erroNaAtualizacao,
+                  data: errorInUpdate ? null : [{ id: message.id }],
+                  error: errorInUpdate,
                 });
                 return p.then(onFulfilled, onRejected);
               },
             },
-            { get: (alvo, prop) => (prop in alvo ? alvo[prop as keyof typeof alvo] : () => chain) },
+            { get: (target, prop) => (prop in target ? target[prop as keyof typeof target] : () => chain) },
           );
           return chain;
         },
         then: (resolve: (v: unknown) => unknown) =>
-          Promise.resolve({ data: conversa ? [conversa] : [], error: null }).then(resolve),
+          Promise.resolve({ data: conversation ? [conversation] : [], error: null }).then(resolve),
       };
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const chain: any = new Proxy(terminais, {
-        get: (alvo, prop) => (prop in alvo ? alvo[prop as keyof typeof alvo] : () => chain),
+        get: (target, prop) => (prop in target ? target[prop as keyof typeof target] : () => chain),
       });
       return chain;
     },
@@ -100,8 +100,8 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   })),
 }));
 
-// Efeitos posteriores à gravação do texto: nada disso é o assunto deste
-// arquivo, e nenhum deles pode ser tocado quando a mídia é de contato pessoal.
+
+
 vi.mock("@/lib/escalacao/handoff-tecnico", () => ({
   reagirAConclusaoDeDerivacao: vi.fn(async () => {}),
 }));
@@ -117,15 +117,15 @@ import { deriveMediaText } from "@/lib/messaging/media/derive";
 import { resolveOrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
 import { reagirAConclusaoDeDerivacao } from "@/lib/escalacao/handoff-tecnico";
 
-const TIPOS = ["audio", "image", "video", "document"] as const;
-const MIME: Record<(typeof TIPOS)[number], string> = {
+const TYPES = ["audio", "image", "video", "document"] as const;
+const MIME: Record<(typeof TYPES)[number], string> = {
   audio: "audio/ogg",
   image: "image/jpeg",
   video: "video/mp4",
   document: "application/pdf",
 };
 
-function evento() {
+function event() {
   return {
     id: "ev-3592",
     organization_id: "org1",
@@ -147,11 +147,11 @@ beforeEach(() => {
   updateEqMock.mockReset();
   updateFilterMock.mockReset();
   inboxInsertMock.mockReset();
-  tabelasConsultadas.length = 0;
-  erroDaConversa = null;
-  erroDoContato = null;
-  erroNaAtualizacao = null;
-  mensagem = {
+  tablesConsulted.length = 0;
+  errorOfConversation = null;
+  errorContact = null;
+  errorInUpdate = null;
+  message = {
     id: "msg1",
     organization_id: "org1",
     conversation_id: "conv1",
@@ -164,117 +164,117 @@ beforeEach(() => {
     sent_via: "waha",
     created_at: "2026-10-27T12:00:00.000Z",
   };
-  conversa = { contact_id: "contato-1" };
-  contato = { is_personal: false };
+  conversation = { contact_id: "contato-1" };
+  contact = { is_personal: false };
   vi.mocked(deriveMediaText).mockClear();
   vi.mocked(resolveOrgLlmConfig).mockClear();
   vi.mocked(reagirAConclusaoDeDerivacao).mockClear();
 });
 
-describe("#3592 — mídia de contato pessoal não é transcrita, descrita nem enviada ao provedor", () => {
-  it.each(TIPOS)(
-    "%s de contato pessoal fecha como dispensado, sem download, credencial ou provedor",
-    async (tipo) => {
-      contato = { is_personal: true };
-      mensagem.type = tipo;
-      mensagem.media_mime = MIME[tipo];
+describe("#3592 — personal contact media is not transcribed, described, or sent to the provider", () => {
+  it.each(TYPES)(
+    "Personal contact %s closes as dismissed, no download, credential or provider",
+    async (type) => {
+      contact = { is_personal: true };
+      message.type = type;
+      message.media_mime = MIME[type];
 
-      const resultado = await deriveMessageMedia(evento());
+      const result = await deriveMessageMedia(event());
 
-      expect(resultado).toEqual({
+      expect(result).toEqual({
         consumer_key: "media_derive_v1",
         status: "skipped",
         detail: "contato pessoal",
       });
-      // Nada tocou o Storage: o arquivo não sai do bucket.
+
       expect(storageFromMock).not.toHaveBeenCalled();
       expect(downloadMock).not.toHaveBeenCalled();
-      // Nada resolveu credencial e nada chamou o provedor.
+
       expect(resolveOrgLlmConfig).not.toHaveBeenCalled();
       expect(deriveMediaText).not.toHaveBeenCalled();
-      // Nem passou perto do painel de provedores nem da flag de vídeo.
-      expect(tabelasConsultadas).not.toContain("ai_purpose_bindings");
-      expect(tabelasConsultadas).not.toContain("ai_agent_versions");
-      // A única escrita é o desfecho terminal — nunca `media_derived_text`.
+
+      expect(tablesConsulted).not.toContain("ai_purpose_bindings");
+      expect(tablesConsulted).not.toContain("ai_agent_versions");
+
       expect(updateEqMock).toHaveBeenCalledExactlyOnceWith({ media_derived_status: "skipped" });
       expect(updateEqMock.mock.calls[0]?.[0]).not.toHaveProperty("media_derived_text");
       expect(updateFilterMock.mock.calls).toEqual([
         ["id", "msg1"],
         ["organization_id", "org1"],
       ]);
-      // Nenhum aviso na Central: não houve falha de leitura a avisar.
+
       expect(inboxInsertMock).not.toHaveBeenCalled();
       expect(reagirAConclusaoDeDerivacao).not.toHaveBeenCalled();
     },
   );
 
-  it.each(TIPOS)(
-    "%s de contato NORMAL continua derivando — o corte é da marca, não do tipo",
-    async (tipo) => {
-      contato = { is_personal: false };
-      mensagem.type = tipo;
-      mensagem.media_mime = MIME[tipo];
+  it.each(TYPES)(
+    "NORMAL contact %s continues to drift — the cutoff is from the brand, not the type",
+    async (type) => {
+      contact = { is_personal: false };
+      message.type = type;
+      message.media_mime = MIME[type];
 
-      const resultado = await deriveMessageMedia(evento());
+      const result = await deriveMessageMedia(event());
 
-      expect(resultado).toEqual({ consumer_key: "media_derive_v1", status: "ok" });
+      expect(result).toEqual({ consumer_key: "media_derive_v1", status: "ok" });
       expect(downloadMock).toHaveBeenCalledTimes(1);
       expect(resolveOrgLlmConfig).toHaveBeenCalled();
-      expect(deriveMediaText).toHaveBeenCalledWith(tipo, expect.anything(), MIME[tipo], expect.anything());
+      expect(deriveMediaText).toHaveBeenCalledWith(type, expect.anything(), MIME[type], expect.anything());
       expect(updateEqMock).toHaveBeenCalledWith(
         expect.objectContaining({ media_derived_text: "transcrição da nota de voz", media_derived_status: "ready" }),
       );
     },
   );
 
-  it("conversa da mensagem não pertence a esta organização: o contato não é consultado", async () => {
-    conversa = null;
-    const resultado = await deriveMessageMedia(evento());
-    // `conversations` casou zero linhas: sem `contact_id`, nada a perguntar.
-    expect(resultado).toEqual({ consumer_key: "media_derive_v1", status: "ok" });
-    expect(tabelasConsultadas).toContain("conversations");
-    expect(tabelasConsultadas).not.toContain("contacts");
+  it("message conversation does not belong to this organization: the contact is not consulted", async () => {
+    conversation = null;
+    const result = await deriveMessageMedia(event());
+
+    expect(result).toEqual({ consumer_key: "media_derive_v1", status: "ok" });
+    expect(tablesConsulted).toContain("conversations");
+    expect(tablesConsulted).not.toContain("contacts");
   });
 
   it.each(["conversa", "contato"] as const)(
-    "falha ao ler quem é o dono (%s) NÃO gasta token: devolve error e não baixa",
-    async (onde) => {
+    "fails to read who owns it (%s) DOES NOT spend token: returns error and does not download",
+    async (where) => {
       const externo = "detalhe-interno-do-banco-que-nao-deve-vazar";
-      if (onde === "conversa") erroDaConversa = { message: externo };
-      else erroDoContato = { message: externo };
+      if (where === "conversa") errorOfConversation = { message: externo };
+      else errorContact = { message: externo };
 
-      const resultado = await deriveMessageMedia(evento());
+      const result = await deriveMessageMedia(event());
 
-      expect(resultado).toEqual({
+      expect(result).toEqual({
         consumer_key: "media_derive_v1",
         status: "error",
         detail: "personal_check_failed",
       });
-      expect(JSON.stringify(resultado)).not.toContain(externo);
+      expect(JSON.stringify(result)).not.toContain(externo);
       expect(storageFromMock).not.toHaveBeenCalled();
       expect(downloadMock).not.toHaveBeenCalled();
       expect(resolveOrgLlmConfig).not.toHaveBeenCalled();
       expect(deriveMediaText).not.toHaveBeenCalled();
-      // Nada foi marcado: o status continua nulo para a próxima tentativa.
+
       expect(updateEqMock).not.toHaveBeenCalled();
     },
   );
 
-  it("mensagem pessoal já derivada antes do conserto não é rebaixada para skipped", async () => {
-    contato = { is_personal: true };
-    mensagem.media_derived_status = "ready";
+  it("personal message already derived before repair is not downgraded to skipped", async () => {
+    contact = { is_personal: true };
+    message.media_derived_status = "ready";
 
-    const resultado = await deriveMessageMedia(evento());
+    const result = await deriveMessageMedia(event());
 
-    expect(resultado).toEqual({
+    expect(result).toEqual({
       consumer_key: "media_derive_v1",
       status: "skipped",
       detail: "already derived",
     });
-    // `ready` sem o texto apagado seria mentira sobre o estado da linha: o
-    // corte cobre o que ainda vai acontecer, não o histórico.
+
+
     expect(updateEqMock).not.toHaveBeenCalled();
     expect(downloadMock).not.toHaveBeenCalled();
-    expect(tabelasConsultadas).toEqual(["messages"]);
+    expect(tablesConsulted).toEqual(["messages"]);
   });
 });

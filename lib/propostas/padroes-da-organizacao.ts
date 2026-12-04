@@ -1,32 +1,32 @@
 // lib/propostas/padroes-da-organizacao.ts
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const PADRAO_DIAS_DE_VALIDADE = 15;
-const PADRAO_DIAS_DE_FOLLOWUP = 3;
+const DEFAULT_DAYS_OF_VALIDITY = 15;
+const DEFAULT_DAYS_OF_FOLLOWUP = 3;
 
 export interface PadroesDaProposta {
   defaultValidDays: number;
   defaultConditions: string | null;
   followupDias: number;
-  /** P4B — ausente = ligado; só `false` explícito desliga. */
+
   avisarNoWhatsApp: boolean;
 }
 
-function objeto(v: unknown): Record<string, unknown> | null {
+function object(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
 /** `organizations.settings` → validade e condições padrão. Pura; nunca lança. */
 export function resolverPadroesDaProposta(settings: unknown): PadroesDaProposta {
-  const propostas = objeto(objeto(settings)?.proposals);
-  const dias = propostas?.default_valid_days;
-  const condicoes = propostas?.default_conditions;
-  const followup = propostas?.followup_dias;
+  const proposals = object(object(settings)?.proposals);
+  const days = proposals?.default_valid_days;
+  const conditions = proposals?.default_conditions;
+  const followup = proposals?.followup_dias;
   return {
-    defaultValidDays: typeof dias === "number" && dias > 0 ? dias : PADRAO_DIAS_DE_VALIDADE,
-    defaultConditions: typeof condicoes === "string" ? condicoes : null,
-    followupDias: typeof followup === "number" && followup > 0 ? followup : PADRAO_DIAS_DE_FOLLOWUP,
-    avisarNoWhatsApp: propostas?.avisar_no_whatsapp !== false,
+    defaultValidDays: typeof days === "number" && days > 0 ? days : DEFAULT_DAYS_OF_VALIDITY,
+    defaultConditions: typeof conditions === "string" ? conditions : null,
+    followupDias: typeof followup === "number" && followup > 0 ? followup : DEFAULT_DAYS_OF_FOLLOWUP,
+    avisarNoWhatsApp: proposals?.avisar_no_whatsapp !== false,
   };
 }
 

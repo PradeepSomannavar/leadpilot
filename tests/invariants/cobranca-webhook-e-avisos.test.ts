@@ -6,41 +6,41 @@ import { countAs, sql } from "./gov-helpers";
 import { criarOrg, criarUsuarios, erroDe, numero, uuid, valor, vincular } from "./cobranca-helpers";
 
 const P = "c0b3a001-0000-4000-8000";
-const ORG_A = uuid(P, 1);
-const VIEWER_A = uuid(P, 11);
+const ORG = uuid(P, 1);
+const VIEWER = uuid(P, 11);
 
-/** INSERT de uma linha do arquivo na forma que a rota de cobrança grava (§2.4). SEM `;`. */
-function evento(provider: string, externalId: string, org: string | null = null): string {
+
+function event(provider: string, externalId: string, org: string | null = null): string {
   return `insert into public.webhook_events_log (organization_id, provider, raw_body, external_id, event_type, status)
     values (${org === null ? "null" : `'${org}'`}, '${provider}',
             '{"id":"${externalId}","type":"invoice.paid"}', '${externalId}', 'invoice.paid', 'received')`;
 }
 
 beforeAll(() => {
-  criarUsuarios([[VIEWER_A, "viewer-a-0601@invariant.test"]]);
-  criarOrg(ORG_A, "cob-webhook-a");
-  vincular(VIEWER_A, ORG_A, "viewer");
+  criarUsuarios([[VIEWER, "viewer-a-0601@invariant.test"]]);
+  criarOrg(ORG, "cob-webhook-a");
+  vincular(VIEWER, ORG, "viewer");
 });
 
-describe("webhook_events_log aceita os provedores de cobrança", () => {
-  it("⭐ todo provedor do vocabulário da cobrança entra no arquivo", () => {
+describe("webhook_events_log supports billing providers", () => {
+  it("⭐ every charging vocabulary provider is included in the file", () => {
     expect(PROVEDORES_DE_COBRANCA.length).toBeGreaterThan(0);
-    for (const provedor of PROVEDORES_DE_COBRANCA) {
-      expect(erroDe(`${evento(provedor, `evt_aceito_${provedor}`)};`), provedor).toBe("");
+    for (const providerLocal of PROVEDORES_DE_COBRANCA) {
+      expect(erroDe(`${event(providerLocal, `evt_aceito_${providerLocal}`)};`), providerLocal).toBe("");
     }
   });
 
-  it("controle: provedor de fora continua recusado pelo CHECK", () => {
-    const e = erroDe(`${evento("mercadopago", "evt_recusado")};`);
+  it("control: outside provider continues to be refused by CHECK", () => {
+    const e = erroDe(`${event("mercadopago", "evt_recusado")};`);
     expect(e).toContain("23514");
     expect(e).toContain("webhook_events_log_provider_check");
   });
 });
 
-describe("inv. 8 — um evento de cobrança, uma linha", () => {
-  it("⭐ o mesmo evento do mesmo provedor é 23505 no índice de cobrança", () => {
-    sql(`${evento("stripe", "evt_repetido")};`);
-    const e = erroDe(`${evento("stripe", "evt_repetido")};`);
+describe("inv. 8 — one billing event, one line", () => {
+  it("⭐ the same event from the same provider is 23505 in the billing index", () => {
+    sql(`${event("stripe", "evt_repetido")};`);
+    const e = erroDe(`${event("stripe", "evt_repetido")};`);
     expect(e).toContain("23505");
     expect(e).toContain("uniq_webhook_events_log_cobranca");
     expect(
@@ -48,20 +48,20 @@ describe("inv. 8 — um evento de cobrança, uma linha", () => {
     ).toBe(1);
   });
 
-  it("o mesmo id em outro provedor de cobrança é outro evento", () => {
-    sql(`${evento("stripe", "evt_dos_dois")};`);
-    expect(erroDe(`${evento("asaas", "evt_dos_dois")};`)).toBe("");
+  it("the same id on another billing provider is another event", () => {
+    sql(`${event("stripe", "evt_dos_dois")};`);
+    expect(erroDe(`${event("asaas", "evt_dos_dois")};`)).toBe("");
   });
 
-  it("controle: o índice é parcial — o arquivo dos canais segue aceitando id repetido", () => {
-    sql(`${evento("generic", "evt_de_canal", ORG_A)};`);
-    expect(erroDe(`${evento("generic", "evt_de_canal", ORG_A)};`)).toBe("");
+  it("control: the index is partial — the channel file continues to accept repeated ids", () => {
+    sql(`${event("generic", "evt_de_canal", ORG)};`);
+    expect(erroDe(`${event("generic", "evt_de_canal", ORG)};`)).toBe("");
     expect(
       numero(`select count(*) from public.webhook_events_log where provider = 'generic' and external_id = 'evt_de_canal';`),
     ).toBe(2);
   });
 
-  it("o índice é único e tem o predicado da spec", () => {
+  it("the index is unique and has the spec predicate", () => {
     const def = valor(`select pg_get_indexdef('public.uniq_webhook_events_log_cobranca'::regclass);`);
     expect(def).toContain("CREATE UNIQUE INDEX");
     expect(def).toContain("(provider, external_id)");
@@ -69,19 +69,19 @@ describe("inv. 8 — um evento de cobrança, uma linha", () => {
   });
 });
 
-describe("inv. 1 (parte do arquivo) — o tenant não lê a linha de cobrança", () => {
-  it("⭐ viewer de A lê 0 linhas com provider stripe ou asaas", () => {
-    sql(`${evento("stripe", "evt_invisivel")}; ${evento("asaas", "evt_invisivel")};`);
+describe("inv. 1 (part of file) — tenant does not read the billing line", () => {
+  it("⭐ A viewer reads 0 lines with provider stripe or asaas", () => {
+    sql(`${event("stripe", "evt_invisivel")}; ${event("asaas", "evt_invisivel")};`);
     expect(
       numero(`select count(*) from public.webhook_events_log where provider in ('stripe', 'asaas');`),
     ).toBeGreaterThanOrEqual(2);
     expect(
-      countAs(VIEWER_A, `select count(*) from public.webhook_events_log where provider in ('stripe', 'asaas');`),
+      countAs(VIEWER, `select count(*) from public.webhook_events_log where provider in ('stripe', 'asaas');`),
     ).toBe(0);
   });
 
-  it("controle: o mesmo viewer lê a linha de canal da própria org (a sonda enxerga)", () => {
-    sql(`${evento("generic", "evt_visivel", ORG_A)};`);
-    expect(countAs(VIEWER_A, `select count(*) from public.webhook_events_log where external_id = 'evt_visivel';`)).toBe(1);
+  it("control: the same viewer reads the channel line of the org itself (the probe sees it)", () => {
+    sql(`${event("generic", "evt_visivel", ORG)};`);
+    expect(countAs(VIEWER, `select count(*) from public.webhook_events_log where external_id = 'evt_visivel';`)).toBe(1);
   });
 });

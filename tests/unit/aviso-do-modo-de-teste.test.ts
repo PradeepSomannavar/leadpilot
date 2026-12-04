@@ -2,33 +2,33 @@ import { describe, expect, it } from "vitest";
 
 import { decidirAvisoDoModoDeTeste } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
 
-const CANAL_VAZIO = { mode: "pre_go_live" as const, testNumbersCount: 0 };
-const CANAL_COM_DOIS = { mode: "pre_go_live" as const, testNumbersCount: 2 };
+const CHANNEL_EMPTY = { mode: "pre_go_live" as const, testNumbersCount: 0 };
+const CHANNEL_WITH_TWO = { mode: "pre_go_live" as const, testNumbersCount: 2 };
 
-const DA_EQUIPE = "+5511987654321";
-const DO_SOCIO = "+5511977776666";
-const AUTORIZADOS = [DA_EQUIPE, DO_SOCIO];
-/** Um celular de São Paulo que NÃO está na lista acima. */
-const DE_FORA = "+5511955554444";
+const OF_TEAM = "+5511987654321";
+const OF_PARTNER = "+5511977776666";
+const AUTHORIZED = [OF_TEAM, OF_PARTNER];
+
+const OF_OUT = "+5511955554444";
 
 describe("decidirAvisoDoModoDeTeste", () => {
-  it("modo de teste com a lista vazia: a IA não responde ninguém", () => {
-    expect(decidirAvisoDoModoDeTeste({ acesso: CANAL_VAZIO })).toEqual({ tipo: "lista_vazia" });
+  it("test mode with empty list: the AI does not respond to anyone", () => {
+    expect(decidirAvisoDoModoDeTeste({ acesso: CHANNEL_EMPTY })).toEqual({ tipo: "lista_vazia" });
   });
 
-  it("canal aberto ao público: nenhum aviso", () => {
+  it("channel open to the public: no warning", () => {
     expect(
       decidirAvisoDoModoDeTeste({ acesso: { mode: "open", testNumbersCount: 0 } }),
     ).toEqual({ tipo: "nenhum" });
   });
 
-  it("allowlist legado não é modo de teste, mesmo sem número nenhum", () => {
+  it("legacy allowlist is not test mode, even without any number", () => {
     expect(
       decidirAvisoDoModoDeTeste({ acesso: { mode: "allowlist", testNumbersCount: 0 } }),
     ).toEqual({ tipo: "nenhum" });
   });
 
-  it("estado não medido não acusa: modo ou contagem nulos", () => {
+  it("unmeasured state does not indicate: null mode or count", () => {
     expect(decidirAvisoDoModoDeTeste({ acesso: null })).toEqual({ tipo: "nenhum" });
     expect(decidirAvisoDoModoDeTeste({ acesso: { mode: null, testNumbersCount: 0 } })).toEqual({
       tipo: "nenhum",
@@ -38,59 +38,59 @@ describe("decidirAvisoDoModoDeTeste", () => {
     ).toEqual({ tipo: "nenhum" });
   });
 
-  it("modo de teste com números e SEM o número em teste: nada a afirmar", () => {
-    expect(decidirAvisoDoModoDeTeste({ acesso: CANAL_COM_DOIS })).toEqual({ tipo: "nenhum" });
+  it("test mode with numbers and WITHOUT the number under test: nothing to say", () => {
+    expect(decidirAvisoDoModoDeTeste({ acesso: CHANNEL_WITH_TWO })).toEqual({ tipo: "nenhum" });
     expect(
-      decidirAvisoDoModoDeTeste({ acesso: CANAL_COM_DOIS, numerosDeTeste: AUTORIZADOS }),
+      decidirAvisoDoModoDeTeste({ acesso: CHANNEL_WITH_TWO, numerosDeTeste: AUTHORIZED }),
     ).toEqual({ tipo: "nenhum" });
   });
 
-  it("o número de quem testa ESTÁ na lista: nenhum aviso", () => {
+  it("the number of those who test IS on the list: no warning", () => {
     expect(
       decidirAvisoDoModoDeTeste({
-        acesso: CANAL_COM_DOIS,
-        numerosDeTeste: AUTORIZADOS,
-        numeroEmTeste: DA_EQUIPE,
+        acesso: CHANNEL_WITH_TWO,
+        numerosDeTeste: AUTHORIZED,
+        numeroEmTeste: OF_TEAM,
       }),
     ).toEqual({ tipo: "nenhum" });
   });
 
-  it("a mesma pessoa com o nono dígito a menos continua autorizada", () => {
+  it("the same person with the ninth digit less remains authorized", () => {
     expect(
       decidirAvisoDoModoDeTeste({
-        acesso: CANAL_COM_DOIS,
-        numerosDeTeste: AUTORIZADOS,
-        numeroEmTeste: DA_EQUIPE.replace("9", ""),
+        acesso: CHANNEL_WITH_TWO,
+        numerosDeTeste: AUTHORIZED,
+        numeroEmTeste: OF_TEAM.replace("9", ""),
       }),
     ).toEqual({ tipo: "nenhum" });
   });
 
-  it("número fora da lista: diz QUAL número não recebe resposta", () => {
+  it("number outside the list: says WHICH number does not receive a response", () => {
     expect(
       decidirAvisoDoModoDeTeste({
-        acesso: CANAL_COM_DOIS,
-        numerosDeTeste: AUTORIZADOS,
-        numeroEmTeste: DE_FORA,
+        acesso: CHANNEL_WITH_TWO,
+        numerosDeTeste: AUTHORIZED,
+        numeroEmTeste: OF_OUT,
       }),
-    ).toEqual({ tipo: "numero_fora_da_lista", numero: DE_FORA });
+    ).toEqual({ tipo: "numero_fora_da_lista", numero: OF_OUT });
   });
 
-  it("número digitado sem DDI não é acusado", () => {
+  it("number entered without DDI is not charged", () => {
     expect(
       decidirAvisoDoModoDeTeste({
-        acesso: CANAL_COM_DOIS,
-        numerosDeTeste: AUTORIZADOS,
+        acesso: CHANNEL_WITH_TWO,
+        numerosDeTeste: AUTHORIZED,
         numeroEmTeste: "99999-8888",
       }),
     ).toEqual({ tipo: "nenhum" });
   });
 
-  it("lista não lida (sem permissão ou erro) não vira 'fora da lista'", () => {
+  it("unread list (without permission or error) does not become 'out of list'", () => {
     expect(
       decidirAvisoDoModoDeTeste({
-        acesso: CANAL_COM_DOIS,
+        acesso: CHANNEL_WITH_TWO,
         numerosDeTeste: null,
-        numeroEmTeste: DE_FORA,
+        numeroEmTeste: OF_OUT,
       }),
     ).toEqual({ tipo: "nenhum" });
   });

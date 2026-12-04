@@ -11,23 +11,22 @@ import {
 export * from "@playwright/test";
 export { METODOS_DE_NAVEGACAO_REVELADOS };
 
-/** Caixa do streaming que ainda não foi revelada. */
 export const CAIXA_PENDENTE = 'div[hidden][id^="S:"]';
 
-const TETO_DA_REVELACAO_MS = 15_000;
+const CEILING_OF_REVELATION_MS = 15_000;
 
 function evidenciaDoErroDeServidor(page: Page): Promise<EvidenciaDoErroDeServidor> {
   return page.evaluate(() => {
-    const digestsDoMarcador: string[] = [];
-    const mensagensDoMarcador: string[] = [];
+    const digestsOfMarcador: string[] = [];
+    const messagesOfMarcador: string[] = [];
     for (const marcador of Array.from(document.querySelectorAll("[data-dgst]"))) {
-      const dados = (marcador as HTMLElement).dataset;
-      if (dados.dgst) digestsDoMarcador.push(dados.dgst);
-      if (dados.msg) mensagensDoMarcador.push(dados.msg);
+      const date = (marcador as HTMLElement).dataset;
+      if (date.dgst) digestsOfMarcador.push(date.dgst);
+      if (date.msg) messagesOfMarcador.push(date.msg);
     }
     return {
-      digestsDoMarcador,
-      mensagensDoMarcador,
+      digestsDoMarcador: digestsOfMarcador,
+      mensagensDoMarcador: messagesOfMarcador,
       scripts: Array.from(document.scripts).map((script) => script.textContent ?? ""),
     };
   });
@@ -35,45 +34,44 @@ function evidenciaDoErroDeServidor(page: Page): Promise<EvidenciaDoErroDeServido
 
 export async function esperarARevelacao(page: Page): Promise<void> {
   try {
-    await page.waitForFunction((seletor) => document.querySelector(seletor) === null, CAIXA_PENDENTE, {
+    await page.waitForFunction((selector) => document.querySelector(selector) === null, CAIXA_PENDENTE, {
       polling: 50,
-      timeout: TETO_DA_REVELACAO_MS,
+      timeout: CEILING_OF_REVELATION_MS,
     });
-  } catch (erro) {
-    let evidencia = EVIDENCIA_DE_ERRO_VAZIA;
+  } catch (error) {
+    let evidence = EVIDENCIA_DE_ERRO_VAZIA;
     try {
-      evidencia = await evidenciaDoErroDeServidor(page);
+      evidence = await evidenciaDoErroDeServidor(page);
     } catch {
-      evidencia = EVIDENCIA_DE_ERRO_VAZIA;
+      evidence = EVIDENCIA_DE_ERRO_VAZIA;
     }
     throw new Error(
       mensagemDaCaixaNaoRevelada({
         caixaPendente: CAIXA_PENDENTE,
-        tetoMs: TETO_DA_REVELACAO_MS,
+        tetoMs: CEILING_OF_REVELATION_MS,
         url: page.url(),
-        evidencia,
+        evidencia: evidence,
       }),
-      { cause: erro },
+      { cause: error },
     );
   }
 }
 
-const comEspera = new WeakSet<Page>();
+const withWait = new WeakSet<Page>();
 
 export function esperarARevelacaoNasCargas(page: Page): void {
-  if (comEspera.has(page)) return;
-  comEspera.add(page);
+  if (withWait.has(page)) return;
+  withWait.add(page);
   embrulharANavegacao(page, () => esperarARevelacao(page));
 }
 
 export const test = base.extend({
-  // Sem JavaScript os reveladores não rodam e a caixa fica por definição.
-  context: async ({ context, javaScriptEnabled }, usar) => {
+  context: async ({ context, javaScriptEnabled }, provide) => {
     if (javaScriptEnabled !== false) context.on("page", esperarARevelacaoNasCargas);
-    await usar(context);
+    await provide(context);
   },
-  page: async ({ page, javaScriptEnabled }, usar) => {
+  page: async ({ page, javaScriptEnabled }, provide) => {
     if (javaScriptEnabled !== false) esperarARevelacaoNasCargas(page);
-    await usar(page);
+    await provide(page);
   },
 });

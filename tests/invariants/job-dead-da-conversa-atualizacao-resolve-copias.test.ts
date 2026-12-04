@@ -16,19 +16,19 @@ const pool = new pg.Pool({
 });
 
 const ORG = "ed0c0000-0000-4000-8000-00000000002c";
-const CONVERSA = "ed0c0000-0000-4000-8000-0000000000c3";
+const CONVERSATION = "ed0c0000-0000-4000-8000-0000000000c3";
 
-const ROTULO_0538 =
+const LABEL_0538 =
   "-- ---- dedupe do job_dead da conversa atômico: índice único parcial (migration 0538) ----";
 
-function blocoDa0538(): string {
+function blockOf0538(): string {
   const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
-  const inicio = baseline.indexOf(ROTULO_0538);
-  if (inicio === -1) throw new Error("rótulo da 0538 não encontrado no baseline");
-  if (baseline.indexOf(ROTULO_0538, inicio + 1) !== -1)
+  const start = baseline.indexOf(LABEL_0538);
+  if (start === -1) throw new Error("rótulo da 0538 não encontrado no baseline");
+  if (baseline.indexOf(LABEL_0538, start + 1) !== -1)
     throw new Error("rótulo da 0538 repetido no baseline");
-  const fim = baseline.indexOf("\n-- ---- ", inicio + ROTULO_0538.length);
-  return baseline.slice(inicio, fim === -1 ? undefined : fim);
+  const end = baseline.indexOf("\n-- ---- ", start + LABEL_0538.length);
+  return baseline.slice(start, end === -1 ? undefined : end);
 }
 
 beforeAll(async () => {
@@ -44,9 +44,9 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("a 0538 re-aplicada sobre avisos repetidos", () => {
-  it("fica o mais antigo aberto, os outros são resolvidos, o registro de ocorrência não é tocado, e o índice nasce", async () => {
-    // Tudo numa transação desfeita no fim: o índice volta mesmo se o caso falhar.
+describe("0538 re-applied on repeated warnings", () => {
+  it("The oldest one remains open, the others are resolved, the occurrence record is not touched, and the index is created", async () => {
+
     const c = await pool.connect();
     try {
       await c.query("begin");
@@ -58,20 +58,20 @@ describe("a 0538 re-aplicada sobre avisos repetidos", () => {
            from generate_series(1, 3) n
           order by n
          returning id`,
-        [ORG, CONVERSA],
+        [ORG, CONVERSATION],
       );
-      const maisAntigo = ids[0]!.id;
-      const doJob = (
+      const moreOld = ids[0]!.id;
+      const ofJob = (
         await c.query<{ id: string }>(
           `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
            values ($1, 'job_dead', 'critical', 'Job descartado após esgotar tentativas',
                    'Motivo: teste', 'job_queue', $2)
            returning id`,
-          [ORG, CONVERSA],
+          [ORG, CONVERSATION],
         )
       ).rows[0]!.id;
 
-      await c.query(blocoDa0538());
+      await c.query(blockOf0538());
 
       const { rows } = await c.query<{ id: string; status: string; resolved_at: Date | null }>(
         `select id, status, resolved_at from agent_inbox_items
@@ -79,17 +79,17 @@ describe("a 0538 re-aplicada sobre avisos repetidos", () => {
           order by created_at`,
         [ORG],
       );
-      expect(rows.filter((r) => r.status === "open").map((r) => r.id)).toEqual([maisAntigo]);
-      const resolvidos = rows.filter((r) => r.status === "resolved");
-      expect(resolvidos, "as cópias foram apagadas em vez de resolvidas").toHaveLength(2);
-      expect(resolvidos.every((r) => r.resolved_at !== null)).toBe(true);
+      expect(rows.filter((r) => r.status === "open").map((r) => r.id)).toEqual([moreOld]);
+      const resolved = rows.filter((r) => r.status === "resolved");
+      expect(resolved, "as cópias foram apagadas em vez de resolvidas").toHaveLength(2);
+      expect(resolved.every((r) => r.resolved_at !== null)).toBe(true);
 
-      const registro = await c.query<{ status: string; resolved_at: Date | null }>(
+      const registration = await c.query<{ status: string; resolved_at: Date | null }>(
         `select status, resolved_at from agent_inbox_items where id = $1`,
-        [doJob],
+        [ofJob],
       );
       expect(
-        registro.rows[0],
+        registration.rows[0],
         "a passada mexeu no registro de ocorrência da fila (ref_kind fora do grão)",
       ).toMatchObject({ status: "open", resolved_at: null });
 

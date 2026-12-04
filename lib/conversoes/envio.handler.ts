@@ -1,4 +1,3 @@
-/** Reportar a venda à plataforma que trouxe o lead. */
 import { canalQueReportaConversao } from "@/lib/channels/conversao-pelo-canal";
 import type { ChannelConversionInput, ChannelConversionResult } from "@/lib/channels/types";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
@@ -23,8 +22,7 @@ import { lerRegistro, registraEnvio } from "./registro-de-envio";
 
 const CONSUMER_KEY = "conversoes.venda";
 
-/** Backoff do transitório. O drain reagenda sem contar tentativa. */
-const ESPERA_PADRAO_MS = 5 * 60 * 1000;
+const WAIT_DEFAULT_MS = 5 * 60 * 1000;
 
 const ok = (status: HandlerResult["status"], detail?: string): HandlerResult => ({
   consumer_key: CONSUMER_KEY,
@@ -32,10 +30,6 @@ const ok = (status: HandlerResult["status"], detail?: string): HandlerResult => 
   detail,
 });
 
-/**
- * O evento de ETAPA que acompanha o envio, quando não é a compra. Do Google
- * vem a ação de conversão (`googleActionId`);
- */
 export interface EventoDeEtapa {
   ocorridoEm: string;
   evento?: NomeDoEvento;
@@ -45,11 +39,11 @@ export interface EventoDeEtapa {
 
 export async function processarConversao(
   row: EventRow,
-  qualificacao?: EventoDeEtapa,
+  qualification?: EventoDeEtapa,
 ): Promise<HandlerResult> {
-  const EVENTO: NomeDoEvento = qualificacao ? (qualificacao.evento ?? "QualifiedLead") : "Purchase";
+  const EVENT: NomeDoEvento = qualification ? (qualification.evento ?? "QualifiedLead") : "Purchase";
   if (
-    !qualificacao &&
+    !qualification &&
     row.event_type === "ad_conversion.retry_requested" &&
     (ehEventoDeEtapa(row.payload.event_name) ||
       ehEventoDeEtapaMeta(row.payload.event_name) ||
@@ -69,12 +63,10 @@ export async function processarConversao(
     .maybeSingle();
 
   if (error) {
-    // Erro de leitura é transitório por natureza (rede/banco). Marcar `error`
-    // aqui queimaria a tentativa de uma venda que ainda pode ser reportada.
     return {
       consumer_key: CONSUMER_KEY,
       status: "retry",
-      retry_at: new Date(Date.now() + ESPERA_PADRAO_MS).toISOString(),
+      retry_at: new Date(Date.now() + WAIT_DEFAULT_MS).toISOString(),
       detail: `reading the lead failed: ${error.message}`,
     };
   }
@@ -89,364 +81,317 @@ export async function processarConversao(
     contact_id: string | null;
   };
 
-  // O filtro que faz `lead.stage_changed` valer a pena escutar: a grande maioria
-  // das mudanças de etapa não é fechamento, e sai por aqui sem tocar no banco de …
-  const registro = await lerRegistro(admin, row.organization_id, lead.id, EVENTO);
-  if (!qualificacao && lead.status !== "won" && !registro?.remote_request_id)
+  const record = await lerRegistro(admin, row.organization_id, lead.id, EVENT);
+  if (!qualification && lead.status !== "won" && !record?.remote_request_id)
     return ok("skipped", "nao_e_ganho");
-  if (registro?.status === "sent") {
+  if (record?.status === "sent") {
     return ok("skipped", "ja_enviada");
   }
 
-  const leitura =
-    registro?.remote_request_id && ehPlataformaConhecida(registro.platform)
+  const read =
+    record?.remote_request_id && ehPlataformaConhecida(record.platform)
       ? {
           temAtribuicao: true as const,
-          atribuicao: { plataforma: registro.platform, cliqueDeOrigem: "", telefone: null },
+          atribuicao: { plataforma: record.platform, cliqueDeOrigem: "", telefone: null },
         }
       : await lerAtribuicao(admin, row.organization_id, lead.contact_id);
-  if (!leitura.temAtribuicao) return ok("skipped", leitura.motivo);
+  if (!read.temAtribuicao) return ok("skipped", read.motivo);
 
-  const { plataforma, cliqueDeOrigem, telefone } = leitura.atribuicao;
-  // Presente só na captura de PÁGINA (formulário): o ramo do protocolo
-  // pendente monta a atribuição sem identidade de navegador, e o `in` cobre o …
-  const identidadeDoNavegador =
-    "identidadeDoNavegador" in leitura.atribuicao ? leitura.atribuicao.identidadeDoNavegador : undefined;
-  const identificadoresGoogle =
-    "identificadoresGoogle" in leitura.atribuicao
-      ? leitura.atribuicao.identificadoresGoogle
+  const { plataforma: platformLocal, cliqueDeOrigem: clickOfSource, telefone: phoneLocal } = read.atribuicao;
+  const identityOfBrowser =
+    "identidadeDoNavegador" in read.atribuicao ? read.atribuicao.identidadeDoNavegador : undefined;
+  const identifiersGoogle =
+    "identificadoresGoogle" in read.atribuicao
+      ? read.atribuicao.identificadoresGoogle
       : undefined;
-  // A regra de etapa é de UMA plataforma: o lead que veio da outra não é dela.
-  // Sai sem linha no livro-razão — não há pendência, havia nada a reportar.
-  if (qualificacao && !qualificacao.eventoMeta && plataforma !== "google_ads")
+  if (qualification && !qualification.eventoMeta && platformLocal !== "google_ads")
     return ok("skipped", "qualificacao_sem_origem_google");
-  if (qualificacao?.eventoMeta && plataforma !== "meta_ads")
+  if (qualification?.eventoMeta && platformLocal !== "meta_ads")
     return ok("skipped", "etapa_sem_origem_meta");
 
-  /** O valor que a compra leva — `null` quando sai sem valor (0436). */
-  let valorDaVenda: number | null =
+  let valueOfSale: number | null =
     lead.value_cents !== null && lead.value_cents > 0 ? lead.value_cents : null;
-  let moedaDaVenda: string | null = lead.currency;
-  /** De onde veio o valor (ou por que faltou), quando ele foi lido da conversa. */
-  let detalheDoValor: string | null = null;
+  let currencyOfSale: string | null = lead.currency;
+  let detailOfValue: string | null = null;
 
-  const registra = (
+  const registers = (
     status: "sent" | "skipped" | "error",
-    motivo: string | null,
-    detalhe?: string,
-    protocolo?: string | null,
-    solicitadoEm?: string | null,
+    reason: string | null,
+    detailLocal?: string,
+    protocol?: string | null,
+    requestedIn?: string | null,
   ) =>
     registraEnvio(admin, {
       organizationId: row.organization_id,
       leadId: lead.id,
-      plataforma,
-      evento: EVENTO,
+      plataforma: platformLocal,
+      evento: EVENT,
       status,
-      motivo,
-      eventoId: `${lead.id}:${EVENTO}`,
-      valorCentavos: qualificacao
+      motivo: reason,
+      eventoId: `${lead.id}:${EVENT}`,
+      valorCentavos: qualification
         ? null
-        : registro?.remote_request_id
-          ? registro.value_cents
-          : valorDaVenda,
-      ...(qualificacao
+        : record?.remote_request_id
+          ? record.value_cents
+          : valueOfSale,
+      ...(qualification
         ? {
-            ocorridoEm: registro?.event_occurred_at ?? qualificacao.ocorridoEm,
-            googleActionId: registro?.google_action_id ?? qualificacao.googleActionId,
-            metaEventName: registro?.meta_event_name ?? qualificacao.eventoMeta,
+            ocorridoEm: record?.event_occurred_at ?? qualification.ocorridoEm,
+            googleActionId: record?.google_action_id ?? qualification.googleActionId,
+            metaEventName: record?.meta_event_name ?? qualification.eventoMeta,
           }
         : {}),
-      moeda: registro?.remote_request_id ? registro.currency : moedaDaVenda,
-      detalhe: detalhe ?? detalheDoValor,
-      protocolo,
-      solicitadoEm,
+      moeda: record?.remote_request_id ? record.currency : currencyOfSale,
+      detalhe: detailLocal ?? detailOfValue,
+      protocolo: protocol,
+      solicitadoEm: requestedIn,
     });
 
-  const transporte = transporteDe(plataforma);
-  if (!transporte) {
-    // Plataforma do vocabulário declarada sem transporte no registro — o
-    // desfecho CERTO, não um bug (invariante 4 da restrição de canal).
-    await registra("skipped", "plataforma_sem_transporte");
+  const transport = transporteDe(platformLocal);
+  if (!transport) {
+    await registers("skipped", "plataforma_sem_transporte");
     return ok("skipped", "plataforma_sem_transporte");
   }
 
-  // `Purchase` exige valor E moeda na Meta. `crm_leads.value_cents` é
-  // nullable e nada obriga a preenchê-lo no fechamento (baseline.sql:1452), então …
-  const valorPodeVirDaConversa =
-    !qualificacao &&
-    !registro?.remote_request_id &&
-    valorDaVenda === null &&
-    plataforma === "meta_ads";
-  let semValor = !qualificacao && !registro?.remote_request_id && valorDaVenda === null;
-  const lerOValorNaConversa = async () => {
-    const lido = await lerValorDaConversa(
+  const valueCanComeOfConversation =
+    !qualification &&
+    !record?.remote_request_id &&
+    valueOfSale === null &&
+    platformLocal === "meta_ads";
+  let withoutValue = !qualification && !record?.remote_request_id && valueOfSale === null;
+  const readValueInConversation = async () => {
+    const readLocal = await lerValorDaConversa(
       admin,
       row.organization_id,
       lead.contact_id,
       lead.currency ?? "BRL",
     );
-    if (lido.ok) {
-      valorDaVenda = lido.valorCentavos;
-      moedaDaVenda = lido.moeda;
-      // O produto fica no Histórico (banco da organização) e NÃO vai para a
-      // Meta:
-      detalheDoValor = lido.produto
-        ? `Value read from the conversation (${lido.produto}): "${lido.trecho}"`
-        : `Value read from the conversation: "${lido.trecho}"`;
+    if (readLocal.ok) {
+      valueOfSale = readLocal.valorCentavos;
+      currencyOfSale = readLocal.moeda;
+      detailOfValue = readLocal.produto
+        ? `Value read from the conversation (${readLocal.produto}): "${readLocal.trecho}"`
+        : `Value read from the conversation: "${readLocal.trecho}"`;
     } else {
-      detalheDoValor = lido.motivo;
+      detailOfValue = readLocal.motivo;
     }
-    semValor = valorDaVenda === null;
+    withoutValue = valueOfSale === null;
   };
-  if (semValor && plataforma !== "google_ads" && !valorPodeVirDaConversa) {
-    await registra("skipped", "sem_valor");
+  if (withoutValue && platformLocal !== "google_ads" && !valueCanComeOfConversation) {
+    await registers("skipped", "sem_valor");
     return ok("skipped", "sem_valor");
   }
 
-  const credencial = await lerCredencial(admin, row.organization_id, plataforma, {
-    exigirAcaoDeVenda: !qualificacao,
+  const credential = await lerCredencial(admin, row.organization_id, platformLocal, {
+    exigirAcaoDeVenda: !qualification,
   });
-  if (!credencial.ok) {
-    if (credencial.motivo === "leitura_indisponivel")
+  if (!credential.ok) {
+    if (credential.motivo === "leitura_indisponivel")
       throw new Error("Connection reading unavailable.");
 
-    // Quando a conversa do cliente passa por um canal intermediado que já tem
-    // a ponte com o conjunto de dados da Meta (configurada na tela do …
-    const eventoNoCanal = eventoParaOCanal(qualificacao, registro?.meta_event_name);
+    const eventInChannel = eventToChannel(qualification, record?.meta_event_name);
     if (
-      credencial.motivo === "sem_conexao" &&
-      plataforma === "meta_ads" &&
-      eventoNoCanal !== null &&
-      !registro?.remote_request_id &&
-      (qualificacao !== undefined || valorDaVenda !== null || valorPodeVirDaConversa)
+      credential.motivo === "sem_conexao" &&
+      platformLocal === "meta_ads" &&
+      eventInChannel !== null &&
+      !record?.remote_request_id &&
+      (qualification !== undefined || valueOfSale !== null || valueCanComeOfConversation)
     ) {
-      // A chave vem ANTES de tudo (doc 76): desligada — o padrão —, nem as
-      // conversas são lidas, e nada sai para o provedor.
-      let canal = null;
+      let channel = null;
       try {
         if (await lerVendaPeloCanal(admin, row.organization_id))
-          canal = await canalQueReportaConversao(admin, row.organization_id, lead.contact_id);
+          channel = await canalQueReportaConversao(admin, row.organization_id, lead.contact_id);
       } catch (err) {
-        // Instabilidade na leitura não pode virar a pendência `sem_conexao`
-        // de uma venda que tem caminho: espera e tenta de novo.
         return {
           consumer_key: CONSUMER_KEY,
           status: "retry",
-          retry_at: new Date(Date.now() + ESPERA_PADRAO_MS).toISOString(),
+          retry_at: new Date(Date.now() + WAIT_DEFAULT_MS).toISOString(),
           detail: `reading the channel failed: ${err instanceof Error ? err.message : String(err)}`,
         };
       }
-      if (canal && valorPodeVirDaConversa) await lerOValorNaConversa();
-      if (canal && (qualificacao !== undefined || valorDaVenda !== null)) {
-        const pelo = await canal.reportar({
-          event: eventoNoCanal,
-          eventId: `${lead.id}:${EVENTO}`,
+      if (channel && valueCanComeOfConversation) await readValueInConversation();
+      if (channel && (qualification !== undefined || valueOfSale !== null)) {
+        const by = await channel.reportar({
+          event: eventInChannel,
+          eventId: `${lead.id}:${EVENT}`,
           occurredAt: new Date(
-            qualificacao
-              ? (registro?.event_occurred_at ?? qualificacao.ocorridoEm)
+            qualification
+              ? (record?.event_occurred_at ?? qualification.ocorridoEm)
               : (lead.closed_at ?? row.created_at ?? Date.now()),
           ),
-          phone: telefone,
-          valueCents: qualificacao ? null : valorDaVenda,
-          currency: moedaDaVenda ?? "BRL",
+          phone: phoneLocal,
+          valueCents: qualification ? null : valueOfSale,
+          currency: currencyOfSale ?? "BRL",
         });
-        return desfecho(doCanal(pelo), false);
+        return outcomeLocal(ofChannel(by), false);
       }
     }
 
-    // `eventoNoCanal` é null quando o nome escolhido para a etapa não está em
-    // `EVENTOS_DE_ETAPA_NO_CANAL`.
-    const foraDoVocabularioDoCanal =
-      credencial.motivo === "sem_conexao" &&
-      plataforma === "meta_ads" &&
-      Boolean(qualificacao?.eventoMeta) &&
-      eventoNoCanal === null;
-    const motivoDaPendencia = foraDoVocabularioDoCanal
-      ? EVENTO_FORA_DO_CANAL
-      : semValor
+    const outsideOfVocabularyOfChannel =
+      credential.motivo === "sem_conexao" &&
+      platformLocal === "meta_ads" &&
+      Boolean(qualification?.eventoMeta) &&
+      eventInChannel === null;
+    const reasonOfPendingItem = outsideOfVocabularyOfChannel
+      ? EVENT_OUTSIDE_OF_CHANNEL
+      : withoutValue
         ? "sem_valor"
-        : credencial.motivo;
-    await registra(
+        : credential.motivo;
+    await registers(
       "skipped",
-      motivoDaPendencia,
-      foraDoVocabularioDoCanal
-        ? eventoForaDoCanal(registro?.meta_event_name ?? qualificacao?.eventoMeta ?? "")
+      reasonOfPendingItem,
+      outsideOfVocabularyOfChannel
+        ? eventOutsideOfChannel(record?.meta_event_name ?? qualification?.eventoMeta ?? "")
         : undefined,
     );
-    return ok("skipped", motivoDaPendencia);
+    return ok("skipped", reasonOfPendingItem);
   }
 
-  if (valorPodeVirDaConversa) await lerOValorNaConversa();
-  // O modo de valor é do Google (0436). A Meta exige valor na compra sempre —
-  // agora que a decisão dela também passa por aqui, a plataforma é explícita.
-  const modoDeValor =
-    plataforma === "google_ads"
-      ? (credencial.credencial.google?.modoDeValorDaVenda ?? "obrigatorio")
+  if (valueCanComeOfConversation) await readValueInConversation();
+  const modeOfValue =
+    platformLocal === "google_ads"
+      ? (credential.credencial.google?.modoDeValorDaVenda ?? "obrigatorio")
       : "obrigatorio";
-  if (semValor && modoDeValor === "obrigatorio") {
-    await registra("skipped", "sem_valor");
+  if (withoutValue && modeOfValue === "obrigatorio") {
+    await registers("skipped", "sem_valor");
     return ok("skipped", "sem_valor");
   }
-  if (!qualificacao && modoDeValor === "nunca") valorDaVenda = null;
+  if (!qualification && modeOfValue === "nunca") valueOfSale = null;
 
-  const acaoDoGoogle = registro?.google_action_id ?? qualificacao?.googleActionId;
-  if (qualificacao && acaoDoGoogle && credencial.credencial.google) {
-    credencial.credencial.google.conversionActionId = acaoDoGoogle;
+  const actionOfGoogle = record?.google_action_id ?? qualification?.googleActionId;
+  if (qualification && actionOfGoogle && credential.credencial.google) {
+    credential.credencial.google.conversionActionId = actionOfGoogle;
   }
-  if (qualificacao && !registro?.event_occurred_at) {
-    await registra("skipped", "nova_tentativa_agendada");
-    // O primeiro snapshot vence também quando dois movimentos concorrem.
-    const salvo = await lerRegistro(admin, row.organization_id, lead.id, EVENTO);
-    if (qualificacao.eventoMeta) {
-      if (!salvo?.event_occurred_at || !salvo.meta_event_name)
+  if (qualification && !record?.event_occurred_at) {
+    await registers("skipped", "nova_tentativa_agendada");
+    const saved = await lerRegistro(admin, row.organization_id, lead.id, EVENT);
+    if (qualification.eventoMeta) {
+      if (!saved?.event_occurred_at || !saved.meta_event_name)
         throw new Error("Stage event snapshot missing.");
-      qualificacao = { ocorridoEm: salvo.event_occurred_at, eventoMeta: salvo.meta_event_name };
+      qualification = { ocorridoEm: saved.event_occurred_at, eventoMeta: saved.meta_event_name };
     } else {
-      if (!salvo?.event_occurred_at || !salvo.google_action_id)
+      if (!saved?.event_occurred_at || !saved.google_action_id)
         throw new Error("Qualification snapshot missing.");
-      qualificacao = {
-        ocorridoEm: salvo.event_occurred_at,
-        googleActionId: salvo.google_action_id,
+      qualification = {
+        ocorridoEm: saved.event_occurred_at,
+        googleActionId: saved.google_action_id,
       };
-      if (credencial.credencial.google)
-        credencial.credencial.google.conversionActionId = salvo.google_action_id;
+      if (credential.credencial.google)
+        credential.credencial.google.conversionActionId = saved.google_action_id;
     }
   }
 
-  const conversao: ConversaoOffline = {
+  const conversion: ConversaoOffline = {
     organizationId: row.organization_id,
     leadId: lead.id,
-    evento: EVENTO,
-    eventoId: `${lead.id}:${EVENTO}`,
-    // `closed_at` é escrito pelo trigger junto com o `status`, então em won ele
-    // existe.
+    evento: EVENT,
+    eventoId: `${lead.id}:${EVENT}`,
     ocorridoEm: new Date(
-      qualificacao
-        ? (registro?.event_occurred_at ?? qualificacao.ocorridoEm)
+      qualification
+        ? (record?.event_occurred_at ?? qualification.ocorridoEm)
         : (lead.closed_at ?? row.created_at ?? Date.now()),
     ),
-    cliqueDeOrigem,
-    identidadeDoNavegador,
-    identificadoresGoogle,
-    telefone,
-    // A coluna tem `DEFAULT 'BRL'` e um CHECK de ISO-4217; o fallback só cobre a
-    // linha que teve a moeda apagada à mão.
-    moeda: moedaDaVenda ?? "BRL",
-    valorCentavos: qualificacao ? null : valorDaVenda,
-    // O nome no fio do evento de etapa da Meta: o retrato, e só na falta dele a
-    // regra — mudar a regra depois não rebatiza uma conversão já registrada.
-    eventoNaPlataforma: qualificacao?.eventoMeta
-      ? (registro?.meta_event_name ?? qualificacao.eventoMeta)
+    cliqueDeOrigem: clickOfSource,
+    identidadeDoNavegador: identityOfBrowser,
+    identificadoresGoogle: identifiersGoogle,
+    telefone: phoneLocal,
+    moeda: currencyOfSale ?? "BRL",
+    valorCentavos: qualification ? null : valueOfSale,
+    eventoNaPlataforma: qualification?.eventoMeta
+      ? (record?.meta_event_name ?? qualification.eventoMeta)
       : null,
   };
 
-  // Protocolo já recebido: consultar é a única operação permitida até concluir.
-  const resultado =
-    registro?.remote_request_id && transporte.consultar
-      ? await transporte.consultar(credencial.credencial, registro.remote_request_id)
-      : await transporte.enviar(credencial.credencial, conversao);
+  const result =
+    record?.remote_request_id && transport.consultar
+      ? await transport.consultar(credential.credencial, record.remote_request_id)
+      : await transport.enviar(credential.credencial, conversion);
 
-  return desfecho(resultado, Boolean(credencial.credencial.testEventCode));
+  return outcomeLocal(result, Boolean(credential.credencial.testEventCode));
 
-  /**
-   * O desfecho de UM envio, venha ele do transporte direto ou do canal — o
-   * mesmo livro-razão e a mesma espera, para as duas vias não divergirem.
-   */
-  async function desfecho(
-    resultado: ResultadoDeEnvio,
-    modoDeTeste: boolean,
+  async function outcomeLocal(
+    resultLocal: ResultadoDeEnvio,
+    modeOfTest: boolean,
   ): Promise<HandlerResult> {
-    if (resultado.tipo === "processando") {
-      const solicitadoEm =
-        registro?.remote_request_id === resultado.protocolo
-          ? (registro.remote_requested_at ?? new Date().toISOString())
+    if (resultLocal.tipo === "processando") {
+      const requestedInLocal =
+        record?.remote_request_id === resultLocal.protocolo
+          ? (record.remote_requested_at ?? new Date().toISOString())
           : new Date().toISOString();
-      const vencido = Date.now() - new Date(solicitadoEm).getTime() > 24 * 60 * 60 * 1000;
-      await registra(
+      const expired = Date.now() - new Date(requestedInLocal).getTime() > 24 * 60 * 60 * 1000;
+      await registers(
         "skipped",
-        vencido ? "processamento_demorado" : "aguardando_processamento",
-        resultado.detalhe,
-        resultado.protocolo,
-        solicitadoEm,
+        expired ? "processamento_demorado" : "aguardando_processamento",
+        resultLocal.detalhe,
+        resultLocal.protocolo,
+        requestedInLocal,
       );
-      if (vencido) return ok("skipped", "processamento_demorado");
+      if (expired) return ok("skipped", "processamento_demorado");
       return {
         consumer_key: CONSUMER_KEY,
         status: "retry",
-        retry_at: new Date(Date.now() + ESPERA_PADRAO_MS).toISOString(),
-        detail: resultado.detalhe,
+        retry_at: new Date(Date.now() + WAIT_DEFAULT_MS).toISOString(),
+        detail: resultLocal.detalhe,
       };
     }
 
-    if (resultado.tipo === "ok") {
-      if (modoDeTeste) {
-        await registra(
+    if (resultLocal.tipo === "ok") {
+      if (modeOfTest) {
+        await registers(
           "skipped",
           "evento_de_teste",
           "Event received in test mode. Turn off the test before reporting the real sale.",
         );
         return ok("skipped", "evento_de_teste");
       }
-      await registra("sent", null, resultado.detalhe);
-      return ok("ok", `conversion reported (${plataforma})`);
+      await registers("sent", null, resultLocal.detalhe);
+      return ok("ok", `conversion reported (${platformLocal})`);
     }
 
-    if (resultado.tipo === "transitorio") {
+    if (resultLocal.tipo === "transitorio") {
       if (
-        registro?.remote_requested_at &&
-        Date.now() - new Date(registro.remote_requested_at).getTime() > 24 * 60 * 60 * 1000
+        record?.remote_requested_at &&
+        Date.now() - new Date(record.remote_requested_at).getTime() > 24 * 60 * 60 * 1000
       ) {
-        await registra("skipped", "processamento_demorado", resultado.detalhe);
+        await registers("skipped", "processamento_demorado", resultLocal.detalhe);
         return ok("skipped", "processamento_demorado");
       }
-      await registra("skipped", "nova_tentativa_agendada", resultado.detalhe);
-      // Transitório visível na mesma tela das pendências.
+      await registers("skipped", "nova_tentativa_agendada", resultLocal.detalhe);
       return {
         consumer_key: CONSUMER_KEY,
         status: "retry",
-        retry_at: new Date(Date.now() + (resultado.tentarEmMs ?? ESPERA_PADRAO_MS)).toISOString(),
-        detail: resultado.detalhe,
+        retry_at: new Date(Date.now() + (resultLocal.tentarEmMs ?? WAIT_DEFAULT_MS)).toISOString(),
+        detail: resultLocal.detalhe,
       };
     }
 
-    await registra(
+    await registers(
       "error",
       "recusado_pela_plataforma",
-      resultado.detalhe,
-      resultado.rejeicaoConfirmada ? null : undefined,
+      resultLocal.detalhe,
+      resultLocal.rejeicaoConfirmada ? null : undefined,
     );
     return ok("skipped", "recusado_pela_plataforma");
   }
 }
 
-/**
- * O slug do motivo quando o nome da etapa não está em
- * `EVENTOS_DE_ETAPA_NO_CANAL`. Estável, como todos os outros:
- */
-const EVENTO_FORA_DO_CANAL = "evento_fora_do_canal";
+const EVENT_OUTSIDE_OF_CHANNEL = "evento_fora_do_canal";
 
-/** O detalhe da pendência: o evento escolhido, pelo rótulo da tela e pelo nome da Meta. */
-function eventoForaDoCanal(nome: string): string {
-  return `Event chosen: ${rotuloDoEventoDaMeta(nome)} (${nome}).`;
+function eventOutsideOfChannel(name: string): string {
+  return `Event chosen: ${rotuloDoEventoDaMeta(name)} (${name}).`;
 }
 
-/**
- * O nome que sai pelo canal: a compra, ou o evento padrão da Meta da etapa — o
- * do retrato gravado no primeiro envio e, só na falta dele, o da regra (a mesma …
- */
-function eventoParaOCanal(
-  qualificacao: EventoDeEtapa | undefined,
-  retrato: string | null | undefined,
+function eventToChannel(
+  qualificationLocal: EventoDeEtapa | undefined,
+  snapshot: string | null | undefined,
 ): ChannelConversionInput["event"] | null {
-  if (!qualificacao) return "Purchase";
-  if (!qualificacao.eventoMeta) return null;
-  const nome = retrato ?? qualificacao.eventoMeta;
-  return EVENTOS_DE_ETAPA_NO_CANAL.find((e) => e === nome) ?? null;
+  if (!qualificationLocal) return "Purchase";
+  if (!qualificationLocal.eventoMeta) return null;
+  const nameLocal = snapshot ?? qualificationLocal.eventoMeta;
+  return EVENTOS_DE_ETAPA_NO_CANAL.find((e) => e === nameLocal) ?? null;
 }
 
-/** O desfecho do canal, no vocabulário do transporte — um só caminho de registro. */
-function doCanal(r: ChannelConversionResult): ResultadoDeEnvio {
+function ofChannel(r: ChannelConversionResult): ResultadoDeEnvio {
   if (r.outcome === "ok") return { tipo: "ok", detalhe: r.detail };
   if (r.outcome === "retry")
     return { tipo: "transitorio", detalhe: r.detail, tentarEmMs: r.retryInMs };
@@ -460,7 +405,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     return {
       consumer_key: CONSUMER_KEY,
       status: "retry",
-      retry_at: new Date(Date.now() + ESPERA_PADRAO_MS).toISOString(),
+      retry_at: new Date(Date.now() + WAIT_DEFAULT_MS).toISOString(),
       detail: "Failed to read or record the conversion. A new attempt has been scheduled.",
     };
   }
@@ -469,8 +414,6 @@ async function handle(row: EventRow): Promise<HandlerResult> {
 export const conversaoDeVendaHandler: EventHandler = {
   key: CONSUMER_KEY,
   naOrgParada: "pula",
-  // As duas portas. Ver o cabeçalho: `lead.stage_changed` cobre o arrasto no
-  // kanban E o mover em lote, e o `status` do payload não é confiável em nenhum.
   events: ["lead.won", "lead.stage_changed", "ad_conversion.retry_requested"],
   handle,
 };

@@ -23,7 +23,7 @@ import {
   temasInstaladosDaPlataforma,
 } from "@/lib/extensions/tema-da-plataforma";
 
-const TEMA: TemaDeExtensao = {
+const THEME: TemaDeExtensao = {
   palette: "mist",
   claro: {
     "--color-bg": "#f6f6f4",
@@ -39,48 +39,48 @@ const TEMA: TemaDeExtensao = {
   },
 };
 
-const INSTALACAO = {
+const INSTALLATION = {
   id: "11111111-1111-4111-8111-111111111111",
   publisher: "acme",
   name: "tema-do-cliente",
   version: "1.2.0",
   removed_at: null,
-  extension_artifacts: { manifest: { contributions: { theme: TEMA } } },
+  extension_artifacts: { manifest: { contributions: { theme: THEME } } },
 };
 
-type Resultado = { data: unknown; error: unknown };
+type Result = { data: unknown; error: unknown };
 
-function clienteFalso(resultado: () => Resultado) {
-  const leituras: string[] = [];
-  const construtor = {
-    select: () => construtor,
-    eq: () => construtor,
-    is: () => construtor,
-    order: () => construtor,
-    limit: () => construtor,
-    maybeSingle: async () => resultado(),
-    then: (ok: (v: Resultado) => unknown, falha?: (e: unknown) => unknown) =>
-      Promise.resolve(resultado()).then(ok, falha),
+function customerFalse(result: () => Result) {
+  const readings: string[] = [];
+  const functionObjectnativecode = {
+    select: () => functionObjectnativecode,
+    eq: () => functionObjectnativecode,
+    is: () => functionObjectnativecode,
+    order: () => functionObjectnativecode,
+    limit: () => functionObjectnativecode,
+    maybeSingle: async () => result(),
+    then: (ok: (v: Result) => unknown, failure?: (e: unknown) => unknown) =>
+      Promise.resolve(result()).then(ok, failure),
   };
   return {
-    leituras,
-    from: (tabela: string) => {
-      leituras.push(tabela);
-      return construtor;
+    leituras: readings,
+    from: (table: string) => {
+      readings.push(table);
+      return functionObjectnativecode;
     },
   };
 }
 
-describe("leitura do tema da plataforma", () => {
+describe("platform theme reading", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     invalidarTemaDaPlataforma();
     mocks.valorDaInstalacao.mockResolvedValue({ valor: null, fonte: "env" });
-    mocks.admin.mockReturnValue(clienteFalso(() => ({ data: null, error: null })));
+    mocks.admin.mockReturnValue(customerFalse(() => ({ data: null, error: null })));
   });
 
-  it("sem escolha, não consulta extensão nenhuma e não emite CSS", async () => {
-    const db = clienteFalso(() => ({ data: null, error: null }));
+  it("no choice, does not consult any extension and does not emit CSS", async () => {
+    const db = customerFalse(() => ({ data: null, error: null }));
     mocks.admin.mockReturnValue(db);
 
     expect(await cssDoTemaDaPlataforma(false)).toBeNull();
@@ -88,9 +88,9 @@ describe("leitura do tema da plataforma", () => {
     expect(db.leituras).toEqual([]);
   });
 
-  it("com tema escolhido, o CSS sai em `:root:root`, sem accent e sem o seletor da organização", async () => {
-    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALACAO.id, fonte: "banco" });
-    mocks.admin.mockReturnValue(clienteFalso(() => ({ data: INSTALACAO, error: null })));
+  it("with a chosen theme, the CSS comes out in `:root:root`, without accent and without the organization selector", async () => {
+    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALLATION.id, fonte: "banco" });
+    mocks.admin.mockReturnValue(customerFalse(() => ({ data: INSTALLATION, error: null })));
 
     const css = await cssDoTemaDaPlataforma(false);
 
@@ -102,27 +102,27 @@ describe("leitura do tema da plataforma", () => {
     expect(css).not.toContain("body:has");
   });
 
-  it("instalação removida (sem linha vigente) não pinta nada", async () => {
-    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALACAO.id, fonte: "banco" });
-    mocks.admin.mockReturnValue(clienteFalso(() => ({ data: null, error: null })));
+  it("Installation removed (without current line) does not paint anything", async () => {
+    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALLATION.id, fonte: "banco" });
+    mocks.admin.mockReturnValue(customerFalse(() => ({ data: null, error: null })));
 
     expect(await cssDoTemaDaPlataforma(false)).toBeNull();
   });
 
-  it("falha do banco não lança: paleta de fábrica", async () => {
-    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALACAO.id, fonte: "banco" });
+  it("failure of the bank does not launch: factory palette", async () => {
+    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALLATION.id, fonte: "banco" });
     mocks.admin.mockReturnValue(
-      clienteFalso(() => ({ data: null, error: { message: "connection reset" } })),
+      customerFalse(() => ({ data: null, error: { message: "connection reset" } })),
     );
 
     await expect(cssDoTemaDaPlataforma(false)).resolves.toBeNull();
   });
 
-  it("manifesto sem tema válido não pinta nada", async () => {
-    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALACAO.id, fonte: "banco" });
+  it("manifesto without a valid theme paints nothing", async () => {
+    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALLATION.id, fonte: "banco" });
     mocks.admin.mockReturnValue(
-      clienteFalso(() => ({
-        data: { ...INSTALACAO, extension_artifacts: { manifest: { contributions: {} } } },
+      customerFalse(() => ({
+        data: { ...INSTALLATION, extension_artifacts: { manifest: { contributions: {} } } },
         error: null,
       })),
     );
@@ -130,9 +130,9 @@ describe("leitura do tema da plataforma", () => {
     expect(await cssDoTemaDaPlataforma(false)).toBeNull();
   });
 
-  it("`?sem_css=1` desliga a folha sem tocar no banco", async () => {
-    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALACAO.id, fonte: "banco" });
-    const db = clienteFalso(() => ({ data: INSTALACAO, error: null }));
+  it("`?sem_css=1` turns off the sheet without touching the bench", async () => {
+    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALLATION.id, fonte: "banco" });
+    const db = customerFalse(() => ({ data: INSTALLATION, error: null }));
     mocks.admin.mockReturnValue(db);
 
     expect(await cssDoTemaDaPlataforma(true)).toBeNull();
@@ -140,12 +140,12 @@ describe("leitura do tema da plataforma", () => {
     expect(db.leituras).toEqual([]);
   });
 
-  it("a invalidação derruba o memo: a escolha nova é lida na tela seguinte", async () => {
-    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALACAO.id, fonte: "banco" });
-    mocks.admin.mockReturnValue(clienteFalso(() => ({ data: INSTALACAO, error: null })));
+  it("invalidation overturns the memo: the new choice is read on the next screen", async () => {
+    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALLATION.id, fonte: "banco" });
+    mocks.admin.mockReturnValue(customerFalse(() => ({ data: INSTALLATION, error: null })));
     expect(await cssDoTemaDaPlataforma(false)).not.toBeNull();
 
-    // A escolha foi apagada ("Nenhum") e a ação invalidou o memo.
+
     mocks.valorDaInstalacao.mockResolvedValue({ valor: null, fonte: "env" });
     invalidarTemaDaPlataforma();
 
@@ -153,17 +153,17 @@ describe("leitura do tema da plataforma", () => {
   });
 });
 
-describe("o que a tela Marca oferece, e o que a ação confere", () => {
+describe("what the Brand screen offers, and what the action gives", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     invalidarTemaDaPlataforma();
   });
 
-  it("a lista traz só instalações que declaram tema, com o rótulo da tela de extensões", async () => {
+  it("the list only shows installations that declare a theme, with the label from the extensions screen", async () => {
     mocks.admin.mockReturnValue(
-      clienteFalso(() => ({
+      customerFalse(() => ({
         data: [
-          INSTALACAO,
+          INSTALLATION,
           {
             id: "22222222-2222-4222-8222-222222222222",
             publisher: "acme",
@@ -177,45 +177,45 @@ describe("o que a tela Marca oferece, e o que a ação confere", () => {
       })),
     );
 
-    const temas = await temasInstaladosDaPlataforma();
+    const topics = await temasInstaladosDaPlataforma();
 
-    expect(temas).toHaveLength(1);
-    expect(temas[0]).toEqual({
-      instalacaoId: INSTALACAO.id,
+    expect(topics).toHaveLength(1);
+    expect(topics[0]).toEqual({
+      instalacaoId: INSTALLATION.id,
       rotulo: "acme/tema-do-cliente",
       versao: "1.2.0",
-      tema: TEMA,
+      tema: THEME,
     });
   });
 
-  it("a conferência da ação recusa instalação que não existe", async () => {
-    mocks.admin.mockReturnValue(clienteFalso(() => ({ data: null, error: null })));
+  it("action check refuses installation that does not exist", async () => {
+    mocks.admin.mockReturnValue(customerFalse(() => ({ data: null, error: null })));
 
-    expect(await conferirTemaDaPlataforma(INSTALACAO.id)).toEqual({
+    expect(await conferirTemaDaPlataforma(INSTALLATION.id)).toEqual({
       ok: false,
       motivo: "nao_instalada",
     });
   });
 
-  it("a conferência da ação aceita a instalação com tema válido e malha de transporte separada", async () => {
-    mocks.admin.mockReturnValue(clienteFalso(() => ({ data: INSTALACAO, error: null })));
-    expect(await conferirTemaDaPlataforma(INSTALACAO.id)).toEqual({ ok: true, tema: TEMA });
+  it("action conference accepts installation with valid theme and separate transport mesh", async () => {
+    mocks.admin.mockReturnValue(customerFalse(() => ({ data: INSTALLATION, error: null })));
+    expect(await conferirTemaDaPlataforma(INSTALLATION.id)).toEqual({ ok: true, tema: THEME });
 
     mocks.admin.mockReturnValue(
-      clienteFalso(() => ({ data: null, error: { message: "timeout" } })),
+      customerFalse(() => ({ data: null, error: { message: "timeout" } })),
     );
-    expect(await conferirTemaDaPlataforma(INSTALACAO.id)).toEqual({
+    expect(await conferirTemaDaPlataforma(INSTALLATION.id)).toEqual({
       ok: false,
       motivo: "banco_indisponivel",
     });
   });
 
-  it("o id gravado é lido da chave da plataforma, e vazio é ausência", async () => {
+  it("the recorded id is read from the platform key, and empty is absence", async () => {
     mocks.valorDaInstalacao.mockResolvedValue({ valor: "   ", fonte: "banco" });
     expect(await idDoTemaDaPlataforma()).toBeNull();
 
-    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALACAO.id, fonte: "banco" });
-    expect(await idDoTemaDaPlataforma()).toBe(INSTALACAO.id);
+    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALLATION.id, fonte: "banco" });
+    expect(await idDoTemaDaPlataforma()).toBe(INSTALLATION.id);
     expect(mocks.valorDaInstalacao).toHaveBeenCalledWith("APP_TEMA_DA_PLATAFORMA");
   });
 });

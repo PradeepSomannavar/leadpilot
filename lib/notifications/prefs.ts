@@ -64,11 +64,11 @@ export function lerPrefs(): NotifyPrefs {
   }
   // `alerts.enabled = "0"` é o aparelho fora do push. Antes de cada tipo ter o
   // seu Push, desligar "Nova mensagem" gravava só isto e o `message.push`;
-  if (aparelhoForaDoPush()) for (const cat of NOTIFY_UI_CATEGORIES) base[cat].push = false;
+  if (deviceOutsideOfPush()) for (const cat of NOTIFY_UI_CATEGORIES) base[cat].push = false;
   return base;
 }
 
-function aparelhoForaDoPush(): boolean {
+function deviceOutsideOfPush(): boolean {
   try {
     return window.localStorage.getItem("alerts.enabled") === "0";
   } catch {
@@ -77,26 +77,26 @@ function aparelhoForaDoPush(): boolean {
 }
 
 /** ═══ POR QUE ISTO É UM EXTERNAL STORE, E NÃO `useState` ═══ */
-type OuvinteDePrefs = () => void;
-const ouvintesDePrefs = new Set<OuvinteDePrefs>();
+type PrefsListener = () => void;
+const prefsListeners = new Set<PrefsListener>();
 
-export function assinarPrefs(ouvinte: OuvinteDePrefs): () => void {
-  ouvintesDePrefs.add(ouvinte);
+export function assinarPrefs(listener: PrefsListener): () => void {
+  prefsListeners.add(listener);
   return () => {
-    ouvintesDePrefs.delete(ouvinte);
+    prefsListeners.delete(listener);
   };
 }
 
 // O cache não é otimização: `useSyncExternalStore` compara snapshots com
 // `Object.is`, e `lerPrefs()` monta um objeto novo a cada chamada — devolvê-lo …
-let prefsEmCache: NotifyPrefs | null = null;
+let prefsAtCache: NotifyPrefs | null = null;
 
 export function getPrefsSnapshot(): NotifyPrefs {
-  if (prefsEmCache === null) prefsEmCache = lerPrefs();
-  return prefsEmCache;
+  if (prefsAtCache === null) prefsAtCache = lerPrefs();
+  return prefsAtCache;
 }
 
-const PREFS_DO_SERVIDOR: NotifyPrefs = {
+const PREFS_OF_SERVER: NotifyPrefs = {
   message: { in_app: true, push: true },
   // Ligação chegando (módulo de telefonia, #677). Entra aqui porque
   // `NotifyPrefs` exige uma linha por tipo:
@@ -111,7 +111,7 @@ const PREFS_DO_SERVIDOR: NotifyPrefs = {
 
 /** Sem `window`, `prefsPadrao()` devolve exatamente este valor — congelado aqui. */
 export function getPrefsSnapshotDoServidor(): NotifyPrefs {
-  return PREFS_DO_SERVIDOR;
+  return PREFS_OF_SERVER;
 }
 
 export function canalLigado(category: NotifyCategory, channel: NotifyChannelPref): boolean {
@@ -152,7 +152,7 @@ export function gravarCanal(
   }
   // `alerts.enabled` (o ícone do topo) espelha "este aparelho recebe algum aviso".
   if (channel === "push") setAlertsEnabled(algumPushLigado(next));
-  prefsEmCache = next;
-  for (const ouvinte of ouvintesDePrefs) ouvinte();
+  prefsAtCache = next;
+  for (const listener of prefsListeners) listener();
   return next;
 }

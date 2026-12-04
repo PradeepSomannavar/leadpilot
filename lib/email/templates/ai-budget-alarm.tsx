@@ -1,4 +1,3 @@
-/** Alerta de orçamento de IA por e-mail. HTML puro — sem runtime de React Email. */
 import { traduzir } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 
@@ -10,7 +9,6 @@ export interface BudgetAlarmEmailOptions {
   limitCents: number;
   orgName?: string | null;
   dashboardUrl: string;
-  /** O idioma de quem recebe. Sem ele, `pt-BR` — o comportamento de antes. */
   idioma?: Idioma;
 }
 
@@ -19,10 +17,10 @@ export function buildBudgetAlarmEmail(opts: BudgetAlarmEmailOptions): {
   html: string;
   text: string;
 } {
-  const idioma = opts.idioma ?? IDIOMA_PADRAO;
-  const t = (texto: string, valores: Readonly<Record<string, string>> = {}) =>
-    preencher(traduzir(texto, idioma), valores);
-  const brl = new Intl.NumberFormat(idioma, { style: "currency", currency: "USD" });
+  const language = opts.idioma ?? IDIOMA_PADRAO;
+  const t = (textLocal: string, values: Readonly<Record<string, string>> = {}) =>
+    preencher(traduzir(textLocal, language), values);
+  const brl = new Intl.NumberFormat(language, { style: "currency", currency: "USD" });
   const fmt = (cents: number): string => brl.format(cents / 100);
 
   const pctStr = `${opts.pct.toFixed(2)}%`;
@@ -34,7 +32,7 @@ export function buildBudgetAlarmEmail(opts: BudgetAlarmEmailOptions): {
     : "";
 
   const html = `<!doctype html>
-<html lang="${idioma}">
+<html lang="${language}">
 <body style="margin:0;padding:0;background:#f5f5f4;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#1c1917">
   <div style="max-width:560px;margin:0 auto;padding:32px 24px">
     <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:#0c0a09">

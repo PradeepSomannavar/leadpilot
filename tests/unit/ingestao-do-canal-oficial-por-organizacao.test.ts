@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ingestMetaInbound } from "@/lib/channels/meta/ingest";
 import type { InboundMessageEvent } from "@/lib/channels/meta/webhook";
 
-const EVENTO: InboundMessageEvent = {
+const EVENT: InboundMessageEvent = {
   kind: "inbound_message",
   wabaId: "waba-1",
   phoneNumberId: "111",
@@ -14,61 +14,61 @@ const EVENTO: InboundMessageEvent = {
   sentAt: new Date("2026-08-20T12:00:00.000Z"),
   type: "text",
   text: "oi",
-  // Obrigatório no tipo, e não opcional: `null` é o estado normal de mensagem
-  // de texto. Deixá-lo de fora fazia o typecheck reprovar (TS2741).
+
+
   media: null,
 };
 
-interface Consulta {
+interface Query {
   tabela: string;
   filtros: Record<string, unknown>;
 }
 
-type Resposta = { data: unknown; error: { code: string; message: string } | null };
+type Answer = { data: unknown; error: { code: string; message: string } | null };
 
-function adminFalso(responder: (filtros: Record<string, unknown>) => Resposta) {
-  const consultas: Consulta[] = [];
-  const from = (tabela: string) => {
-    const filtros: Record<string, unknown> = {};
-    const alvo: Record<string, unknown> = {
-      select: () => alvo,
-      eq: (coluna: string, valor: unknown) => {
-        filtros[coluna] = valor;
-        return alvo;
+function adminFalse(responder: (filters: Record<string, unknown>) => Answer) {
+  const queries: Query[] = [];
+  const from = (table: string) => {
+    const filters: Record<string, unknown> = {};
+    const target: Record<string, unknown> = {
+      select: () => target,
+      eq: (column: string, value: unknown) => {
+        filters[column] = value;
+        return target;
       },
-      is: (coluna: string, valor: unknown) => {
-        filtros[coluna] = valor;
-        return alvo;
+      is: (column: string, value: unknown) => {
+        filters[column] = value;
+        return target;
       },
-      in: (coluna: string, valor: unknown) => {
-        filtros[coluna] = valor;
-        return alvo;
+      in: (column: string, value: unknown) => {
+        filters[column] = value;
+        return target;
       },
-      limit: () => alvo,
-      insert: () => alvo,
+      limit: () => target,
+      insert: () => target,
       maybeSingle: async () => {
-        consultas.push({ tabela, filtros });
-        return responder(filtros);
+        queries.push({ tabela: table, filtros: filters });
+        return responder(filters);
       },
     };
-    return alvo;
+    return target;
   };
   return {
-    consultas,
+    consultas: queries,
     client: { from, rpc: async () => ({ data: null, error: null }) } as unknown as SupabaseClient,
   };
 }
 
-const VAZIO: Resposta = { data: null, error: null };
+const EMPTY: Answer = { data: null, error: null };
 
 const ORG_DO_TOKEN = "11111111-0000-4000-8000-000000000001";
 
-describe("ingestão do canal oficial — a organização vem do token", () => {
-  it("procura a sessão pela ORGANIZAÇÃO e pelo número, e só entre as ativas", () => {
-    const { client, consultas } = adminFalso(() => VAZIO);
-    return ingestMetaInbound(client, EVENTO, { organizationId: ORG_DO_TOKEN }).then(() => {
-      expect(consultas[0]?.tabela).toBe("channel_sessions");
-      expect(consultas[0]?.filtros).toEqual({
+describe("ingestion from official channel — organization comes from token", () => {
+  it("searches for the session by ORGANIZATION and number, and only among active ones", () => {
+    const { client, consultas: queries } = adminFalse(() => EMPTY);
+    return ingestMetaInbound(client, EVENT, { organizationId: ORG_DO_TOKEN }).then(() => {
+      expect(queries[0]?.tabela).toBe("channel_sessions");
+      expect(queries[0]?.filtros).toEqual({
         organization_id: ORG_DO_TOKEN,
         meta_phone_number_id: "111",
         archived_at: null,
@@ -76,28 +76,28 @@ describe("ingestão do canal oficial — a organização vem do token", () => {
     });
   });
 
-  it("número que a organização não administra é no_session — e nada é gravado", async () => {
-    const { client, consultas } = adminFalso(() => VAZIO);
-    const r = await ingestMetaInbound(client, EVENTO, { organizationId: ORG_DO_TOKEN });
+  it("number that the organization does not manage is no_session — and nothing is recorded", async () => {
+    const { client, consultas: queries } = adminFalse(() => EMPTY);
+    const r = await ingestMetaInbound(client, EVENT, { organizationId: ORG_DO_TOKEN });
     expect(r).toEqual({ status: "no_session" });
-    // Uma consulta só: a de sessão. Não chegou a tocar contato nem mensagem.
-    expect(consultas.map((c) => c.tabela)).toEqual(["channel_sessions"]);
+
+    expect(queries.map((c) => c.tabela)).toEqual(["channel_sessions"]);
   });
 
-  it("consulta que FALHA vira `failed` com o motivo, nunca `no_session`", async () => {
-    const { client, consultas } = adminFalso(() => ({
+  it("query that FAILS becomes `failed` with the reason, never `no_session`", async () => {
+    const { client, consultas: queries } = adminFalse(() => ({
       data: null,
       error: { code: "PGRST116", message: "Results contain 2 rows, ... requires 1 row" },
     }));
-    const r = await ingestMetaInbound(client, EVENTO, { organizationId: ORG_DO_TOKEN });
+    const r = await ingestMetaInbound(client, EVENT, { organizationId: ORG_DO_TOKEN });
     expect(r.status).toBe("failed");
     expect(r.status === "failed" && r.reason).toContain("PGRST116");
-    expect(consultas.map((c) => c.tabela)).toEqual(["channel_sessions"]);
+    expect(queries.map((c) => c.tabela)).toEqual(["channel_sessions"]);
   });
 
-  it("42703 (clone sem a migration 0106) NÃO é falha: repete sem o recorte", async () => {
-    const { client, consultas } = adminFalso((filtros) =>
-      "archived_at" in filtros
+  it("42703 (clone without migration 0106) is NOT a failure: repeats without the cut", async () => {
+    const { client, consultas: queries } = adminFalse((filters) =>
+      "archived_at" in filters
         ? {
             data: null,
             error: {
@@ -105,12 +105,12 @@ describe("ingestão do canal oficial — a organização vem do token", () => {
               message: "column channel_sessions_1.archived_at does not exist",
             },
           }
-        : VAZIO,
+        : EMPTY,
     );
-    const r = await ingestMetaInbound(client, EVENTO, { organizationId: ORG_DO_TOKEN });
+    const r = await ingestMetaInbound(client, EVENT, { organizationId: ORG_DO_TOKEN });
     expect(r).toEqual({ status: "no_session" });
-    expect(consultas).toHaveLength(2);
-    expect(consultas[1]?.filtros).toEqual({
+    expect(queries).toHaveLength(2);
+    expect(queries[1]?.filtros).toEqual({
       organization_id: ORG_DO_TOKEN,
       meta_phone_number_id: "111",
     });

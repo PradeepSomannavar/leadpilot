@@ -12,19 +12,19 @@ import {
 } from "./update-run";
 
 describe("canTransition", () => {
-  it("aceita o desfecho reportado pelo agente", () => {
+  it("Accepts the agent-reported outcome", () => {
     expect(canTransition("dispatched", "success")).toBe(true);
     expect(canTransition("dispatched", "failed")).toBe(true);
     expect(canTransition("dispatched", "failed_rolled_back")).toBe(true);
   });
 
-  it("recusa mexer num run que já terminou", () => {
+  it("Rejects modifying finished runs", () => {
     expect(canTransition("success", "failed")).toBe(false);
     expect(canTransition("failed", "success")).toBe(false);
     expect(canTransition("failed_rolled_back", "success")).toBe(false);
   });
 
-  it("recusa voltar para dispatched", () => {
+  it("Rejects returning to dispatched", () => {
     expect(canTransition("success", "dispatched")).toBe(false);
     expect(canTransition("dispatched", "dispatched")).toBe(false);
   });
@@ -33,136 +33,131 @@ describe("canTransition", () => {
 describe("isRunStale", () => {
   const dispatched = "2026-07-28T12:00:00.000Z";
 
-  it("não é velho antes do teto", () => {
+  it("Not stale before the limit", () => {
     const now = new Date(Date.parse(dispatched) + RUN_STALE_AFTER_MS - 1000);
     expect(isRunStale(dispatched, now)).toBe(false);
   });
 
-  it("é velho depois do teto", () => {
+  it("Stale after the limit", () => {
     const now = new Date(Date.parse(dispatched) + RUN_STALE_AFTER_MS + 1000);
     expect(isRunStale(dispatched, now)).toBe(true);
   });
 
-  it("data inválida conta como velho — o que não dá para afirmar, não se afirma", () => {
+  it("Invalid dates count as stale rather than making unsupported claims", () => {
     expect(isRunStale("isso não é data", new Date())).toBe(true);
   });
 });
 
-describe("rollbackFoiSuperado", () => {
-  const fimDoRun = "2026-08-28T01:51:52.000Z";
+describe("Rollback superseded", () => {
+  const endOfRun = "2026-08-28T01:51:52.000Z";
   const RUN = { from_version: "1.0.0", to_version: "1.1.0" };
 
-  it("outro caminho subiu OUTRA versão depois do run: o run não descreve mais o presente", () => {
-    // O caso medido em produção: oito dias e vários deploys depois, o rodapé
-    // seguia anunciando a versão de 28 de agosto.
-    expect(rollbackFoiSuperado("2026-09-05T15:35:02.000Z", fimDoRun, "1.2.0", RUN)).toBe(true);
+  it("Another path installing ANOTHER version after the run supersedes it", () => {
+    expect(rollbackFoiSuperado("2026-09-05T15:35:02.000Z", endOfRun, "1.2.0", RUN)).toBe(true);
   });
 
-  it("logo depois do rollback, o host reporta a versão que QUEBROU — e o run vence", () => {
-    expect(rollbackFoiSuperado("2026-08-28T01:51:58.000Z", fimDoRun, "1.1.0", RUN)).toBe(false);
+  it("Immediately after rollback, a host reporting the BROKEN version does not supersede the run", () => {
+    expect(rollbackFoiSuperado("2026-08-28T01:51:58.000Z", endOfRun, "1.1.0", RUN)).toBe(false);
   });
 
-  it("host reportando a versão RESTAURADA também não supera: é o run concordando consigo", () => {
-    expect(rollbackFoiSuperado("2026-08-28T01:52:30.000Z", fimDoRun, "1.0.0", RUN)).toBe(false);
+  it("A host reporting the RESTORED version agrees with the run without superseding it", () => {
+    expect(rollbackFoiSuperado("2026-08-28T01:52:30.000Z", endOfRun, "1.0.0", RUN)).toBe(false);
   });
 
-  it("agente gravou antes do run: o rollback ainda é a notícia mais nova", () => {
-    expect(rollbackFoiSuperado("2026-08-28T01:40:00.000Z", fimDoRun, "1.2.0", RUN)).toBe(false);
+  it("An agent report before the run leaves rollback as newest", () => {
+    expect(rollbackFoiSuperado("2026-08-28T01:40:00.000Z", endOfRun, "1.2.0", RUN)).toBe(false);
   });
 
-  it("sem saber a versão reportada, fica valendo o run — o degrau conservador", () => {
-    expect(rollbackFoiSuperado("2026-09-05T15:35:02.000Z", fimDoRun)).toBe(false);
-    expect(rollbackFoiSuperado("2026-09-05T15:35:02.000Z", fimDoRun, "", RUN)).toBe(false);
-    expect(rollbackFoiSuperado("2026-09-05T15:35:02.000Z", fimDoRun, null, RUN)).toBe(false);
+  it("Unknown reported version conservatively retains the run", () => {
+    expect(rollbackFoiSuperado("2026-09-05T15:35:02.000Z", endOfRun)).toBe(false);
+    expect(rollbackFoiSuperado("2026-09-05T15:35:02.000Z", endOfRun, "", RUN)).toBe(false);
+    expect(rollbackFoiSuperado("2026-09-05T15:35:02.000Z", endOfRun, null, RUN)).toBe(false);
   });
 
-  it("run sem as versões: qualquer coisa que o host reporte supera", () => {
-    expect(rollbackFoiSuperado("2026-09-05T15:35:02.000Z", fimDoRun, "1.2.0", {})).toBe(true);
-    expect(rollbackFoiSuperado("2026-09-05T15:35:02.000Z", fimDoRun, "1.2.0", null)).toBe(true);
+  it("Without run versions, any host report supersedes it", () => {
+    expect(rollbackFoiSuperado("2026-09-05T15:35:02.000Z", endOfRun, "1.2.0", {})).toBe(true);
+    expect(rollbackFoiSuperado("2026-09-05T15:35:02.000Z", endOfRun, "1.2.0", null)).toBe(true);
   });
 
-  it("sem uma das datas, não afirma nada — e não afirmar mantém o run valendo", () => {
-    expect(rollbackFoiSuperado(null, fimDoRun, "1.2.0", RUN)).toBe(false);
+  it("Missing either timestamp makes no claim and retains the run", () => {
+    expect(rollbackFoiSuperado(null, endOfRun, "1.2.0", RUN)).toBe(false);
     expect(rollbackFoiSuperado("2026-09-05T15:35:02.000Z", null, "1.2.0", RUN)).toBe(false);
     expect(rollbackFoiSuperado(undefined, undefined)).toBe(false);
   });
 
-  it("data ilegível não vira comparação: NaN compara falso e mentiria por acidente", () => {
-    expect(rollbackFoiSuperado("isso não é data", fimDoRun, "1.2.0", RUN)).toBe(false);
+  it("Unreadable dates cannot compare; NaN must not accidentally lie", () => {
+    expect(rollbackFoiSuperado("isso não é data", endOfRun, "1.2.0", RUN)).toBe(false);
     expect(rollbackFoiSuperado("2026-09-05T15:35:02.000Z", "isso não é data", "1.2.0", RUN)).toBe(
       false,
     );
   });
 });
 
-describe("sucessoJaInstalado", () => {
-  const FIM = "2026-09-11T14:00:00.000Z";
+describe("Successful version already installed", () => {
+  const END = "2026-09-11T14:00:00.000Z";
   const RUN = { status: "success", to_version: "1.1.0" };
-  const DENTRO = new Date("2026-09-11T14:01:00.000Z");
+  const INSIDE = new Date("2026-09-11T14:01:00.000Z");
 
-  it("run bem-sucedido e host ainda calado: o run manda", () => {
-    expect(sucessoJaInstalado("2026-09-11T13:55:00.000Z", FIM, RUN, DENTRO)).toBe(true);
+  it("A successful run governs while the host remains silent", () => {
+    expect(sucessoJaInstalado("2026-09-11T13:55:00.000Z", END, RUN, INSIDE)).toBe(true);
   });
 
-  it("host bateu DEPOIS do fim: quem manda volta a ser o host", () => {
-    // É o fim de validade desta função — e ele chega sozinho, em minutos.
-    expect(sucessoJaInstalado("2026-09-11T14:05:00.000Z", FIM, RUN, DENTRO)).toBe(false);
+  it("A host heartbeat AFTER completion restores host authority", () => {
+    expect(sucessoJaInstalado("2026-09-11T14:05:00.000Z", END, RUN, INSIDE)).toBe(false);
   });
 
-  it("empate de segundo conta como host calado — o degrau que não reoferece", () => {
-    expect(sucessoJaInstalado(FIM, FIM, RUN, DENTRO)).toBe(true);
+  it("A same-second tie counts as silent host to avoid reoffering", () => {
+    expect(sucessoJaInstalado(END, END, RUN, INSIDE)).toBe(true);
   });
 
-  it("host nunca reportou nada: o run é a única notícia que existe", () => {
-    expect(sucessoJaInstalado(null, FIM, RUN, DENTRO)).toBe(true);
-    expect(sucessoJaInstalado(undefined, FIM, RUN, DENTRO)).toBe(true);
-    expect(sucessoJaInstalado("isso não é data", FIM, RUN, DENTRO)).toBe(true);
+  it("Without host reports, the run is the only available evidence", () => {
+    expect(sucessoJaInstalado(null, END, RUN, INSIDE)).toBe(true);
+    expect(sucessoJaInstalado(undefined, END, RUN, INSIDE)).toBe(true);
+    expect(sucessoJaInstalado("isso não é data", END, RUN, INSIDE)).toBe(true);
   });
 
-  it("passado o prazo, o host calado vence — a assunção não é eterna", () => {
-    const vencida = new Date(Date.parse(FIM) + RUN_STALE_AFTER_MS + 60_000);
-    expect(sucessoJaInstalado("2026-09-11T13:55:00.000Z", FIM, RUN, vencida)).toBe(false);
+  it("After the deadline, silent-host state wins; assumptions are not eternal", () => {
+    const expired = new Date(Date.parse(END) + RUN_STALE_AFTER_MS + 60_000);
+    expect(sucessoJaInstalado("2026-09-11T13:55:00.000Z", END, RUN, expired)).toBe(false);
   });
 
-  it("só vale para SUCESSO — falha e rollback têm dono próprio nesta tela", () => {
+  it("Only applies to SUCCESS; failures and rollbacks have separate ownership", () => {
     for (const status of ["dispatched", "failed", "failed_rolled_back"]) {
       expect(
         sucessoJaInstalado(
           "2026-09-11T13:55:00.000Z",
-          FIM,
+          END,
           { status, to_version: "1.1.0" },
-          DENTRO,
+          INSIDE,
         ),
       ).toBe(false);
     }
   });
 
-  it("sem `to_version` não há o que afirmar", () => {
-    expect(sucessoJaInstalado("2026-09-11T13:55:00.000Z", FIM, { status: "success" }, DENTRO)).toBe(
+  it("Without to_version, makes no claim", () => {
+    expect(sucessoJaInstalado("2026-09-11T13:55:00.000Z", END, { status: "success" }, INSIDE)).toBe(
       false,
     );
     expect(
       sucessoJaInstalado(
         "2026-09-11T13:55:00.000Z",
-        FIM,
+        END,
         { status: "success", to_version: "" },
-        DENTRO,
+        INSIDE,
       ),
     ).toBe(false);
-    expect(sucessoJaInstalado("2026-09-11T13:55:00.000Z", FIM, null, DENTRO)).toBe(false);
+    expect(sucessoJaInstalado("2026-09-11T13:55:00.000Z", END, null, INSIDE)).toBe(false);
   });
 
-  it("sem `finished_at` (run de agente antigo) não afirma nada", () => {
-    // Sem a data não dá para saber se o host já falou depois — e o degrau
-    // conservador é o comportamento de antes desta função existir.
-    expect(sucessoJaInstalado("2026-09-11T13:55:00.000Z", null, RUN, DENTRO)).toBe(false);
-    expect(sucessoJaInstalado("2026-09-11T13:55:00.000Z", "isso não é data", RUN, DENTRO)).toBe(
+  it("Without finished_at on old-agent runs, makes no claim", () => {
+    expect(sucessoJaInstalado("2026-09-11T13:55:00.000Z", null, RUN, INSIDE)).toBe(false);
+    expect(sucessoJaInstalado("2026-09-11T13:55:00.000Z", "isso não é data", RUN, INSIDE)).toBe(
       false,
     );
   });
 });
 
-describe("rollbackDesmentidoPeloApp", () => {
+describe("Rollback disproved by app", () => {
   const ROLLBACK = {
     status: "failed_rolled_back",
     to_version: "v1.33.0",
@@ -175,22 +170,19 @@ describe("rollbackDesmentidoPeloApp", () => {
     new Date("2026-10-20T12:00:00.000Z"),
   );
 
-  it("a mesma versão reinstalada com confirmação posterior do host supera a falha", () => {
+  it("Reinstalling the same version with later host confirmation supersedes failure", () => {
     expect(rollbackDesmentidoPeloApp(ROLLBACK, "1.33.0", proof)).toBe(true);
-    // O `v` da tag do run não existe na tag da imagem — mesma versão.
     expect(rollbackDesmentidoPeloApp(ROLLBACK, "v1.33.0", proof)).toBe(true);
     expect(rollbackDesmentidoPeloApp({ ...ROLLBACK, status: "failed" }, "1.33.0", proof)).toBe(
       true,
     );
   });
 
-  it("rollback de verdade: quem responde é a versão anterior", () => {
-    // O contêiner voltou para `from_version` — é disso que o rollback trata, e
-    // aqui o aviso da tela está CERTO.
+  it("A genuine rollback responds with the previous version", () => {
     expect(rollbackDesmentidoPeloApp(ROLLBACK, "1.32.1")).toBe(false);
   });
 
-  it("sem versão legível, ou run que não falhou, não afirma nada", () => {
+  it("Unreadable version or nonfailed run makes no claim", () => {
     expect(rollbackDesmentidoPeloApp(ROLLBACK, null)).toBe(false);
     expect(rollbackDesmentidoPeloApp({ status: "success", to_version: "1.33.0" }, "1.33.0")).toBe(
       false,

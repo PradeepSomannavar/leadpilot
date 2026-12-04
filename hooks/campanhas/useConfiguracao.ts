@@ -1,8 +1,4 @@
 "use client";
-/**
- * Os três pedaços da tela de configuração de campanhas: padrões da organização,
- * textos salvos e lista de exclusão.
- */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
@@ -40,8 +36,8 @@ export function useConfiguracaoDeCampanhas() {
 export function useSalvarConfiguracao() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (corpo: ConfiguracaoDeCampanhas) =>
-      await apiClient.patch("/api/v1/settings/campanhas", corpo),
+    mutationFn: async (body: ConfiguracaoDeCampanhas) =>
+      await apiClient.patch("/api/v1/settings/campanhas", body),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["campanhas-configuracao"] }),
     onError: (err) => showApiError(err),
   });
@@ -57,8 +53,8 @@ export function useTextosSalvos() {
 export function useSalvarTexto() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (corpo: { name: string; body: string }) =>
-      await apiClient.post("/api/v1/campaign-templates", corpo),
+    mutationFn: async (body: { name: string; body: string }) =>
+      await apiClient.post("/api/v1/campaign-templates", body),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["campanhas-textos"] }),
     onError: (err) => showApiError(err),
   });
@@ -84,8 +80,8 @@ export function useExclusoes() {
 export function useExcluirNumero() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (corpo: { address: string; reason?: string | null }) =>
-      await apiClient.post("/api/v1/campaign-suppressions", corpo),
+    mutationFn: async (body: { address: string; reason?: string | null }) =>
+      await apiClient.post("/api/v1/campaign-suppressions", body),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["campanhas-exclusoes"] }),
     onError: (err) => showApiError(err),
   });

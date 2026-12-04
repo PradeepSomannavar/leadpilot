@@ -1,24 +1,18 @@
-/**
- * Skills situacionais com guideline-matching (F3-09; blueprint 3.3/linha 177; padrão
- * Parlant).
- */
+
 import { z } from 'zod';
 
 import type { Queryable } from '../queue/queue';
 import { countPayloadTokens, type LeadContextMessage } from '../edge/crm/get-lead-context';
 import type { Logger } from '../obs/logger';
 
-/** Teto de linhas do corpo de uma skill — skill É playbook situacional (regra 9). */
+
 export const MAX_SKILL_BODY_LINES = 200;
 
-/**
- * Condição if-then determinística (guideline-matching). `any_keywords`: hard-match →
- * injeta o corpo. `probe_keywords`:
- */
+
 export const skillMatcherSchema = z.strictObject({
   any_keywords: z.array(z.string().min(1).max(120)).min(1).max(50).optional(),
   probe_keywords: z.array(z.string().min(1).max(120)).max(50).optional(),
-  // 40 = TAMANHO_MAXIMO_DA_TAG: etiqueta gravada nunca passa disso, então mais longa não casaria nunca.
+
   any_tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
 });
 export type SkillMatcher = z.infer<typeof skillMatcherSchema>;
@@ -33,19 +27,16 @@ export interface SkillVersionRow {
   created_at: Date;
 }
 
-/** Skill ativa carregada por ponteiro — o que o runtime resolve no início do run. */
+
 export interface LoadedSkill {
   versionId: string;
   name: string;
   description: string;
   body: string;
   matcher: SkillMatcher;
-  /**
-   * Manifesto do pacote instalável (Fase 2 — migration 0068): lista de arquivos
-   * `{ path, size, sha256, kind }` (kind: 'reference' | 'asset').
-   */
+
   manifest: unknown[];
-  /** Skill da PLATAFORMA (`organization_id` nulo): texto nosso, não da organização. */
+
   daPlataforma?: true;
 }
 
@@ -54,7 +45,7 @@ function countLines(content: string): number {
   return parts[parts.length - 1] === '' ? parts.length - 1 : parts.length;
 }
 
-/** Forma do corpo: não-vazio e ≤200 linhas (mesma disciplina do playbook). */
+
 export function validateSkillBody(body: string): void {
   const lines = countLines(body);
   if (lines > MAX_SKILL_BODY_LINES) {
@@ -64,10 +55,7 @@ export function validateSkillBody(body: string): void {
   }
 }
 
-/**
- * Publica uma versão nova de skill (imutável desde o INSERT — o trigger do banco veta
- * UPDATE). `tenantId` null = skill de plataforma (global).
- */
+
 export async function insertSkillVersion(
   db: Queryable,
   input: {
@@ -109,10 +97,7 @@ export async function insertSkillVersion(
   return row;
 }
 
-/**
- * Move o ponteiro do escopo (tenant, name) para uma versão — é O deploy e O rollback
- * (segundos, sem restart).
- */
+
 export async function setSkillPointer(
   db: Queryable,
   input: { tenantId: string | null; name: string; versionId: string },
@@ -136,10 +121,7 @@ export async function setSkillPointer(
   }
 }
 
-/**
- * Resolve os ponteiros e devolve as skills ativas do run — skills de plataforma (globais)
- * + skills do tenant. Chamada no início de CADA run (sem cache de processo):
- */
+
 export async function loadSkills(db: Queryable, tenantId: string): Promise<LoadedSkill[]> {
   const { rows } = await db.query<{
     id: string;
@@ -156,7 +138,7 @@ export async function loadSkills(db: Queryable, tenantId: string): Promise<Loade
      where p.organization_id is null or p.organization_id = $1`,
     [tenantId],
   );
-  // tenant vence plataforma no mesmo nome; ordem final estável por nome (prefixo estável).
+
   const byName = new Map<string, LoadedSkill>();
   for (const r of rows) {
     if (!byName.has(r.name) || r.organization_id !== null) {
@@ -174,10 +156,7 @@ export async function loadSkills(db: Queryable, tenantId: string): Promise<Loade
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/**
- * Índice das skills (name+description) — a metade SEMPRE residente no prompt (disclosure
- * progressivo). Vai no prefixo estável org-wide (junto do system do playbook).
- */
+
 export function renderSkillIndex(skills: readonly LoadedSkill[]): string {
   if (skills.length === 0) {
     return '';
@@ -185,32 +164,29 @@ export function renderSkillIndex(skills: readonly LoadedSkill[]): string {
   return skills.map((s) => `- ${s.name}: ${s.description}`).join('\n');
 }
 
-/** As skills que ESTE agente usa (`ai_agent_versions.skill_names`, migration 9107). */
+
 export function skillsDoAgente(
   skills: readonly LoadedSkill[],
-  nomes: readonly string[] | null,
+  names: readonly string[] | null,
 ): LoadedSkill[] {
-  if (nomes === null) return [...skills];
-  const escolhidas = new Set(nomes);
-  return skills.filter((k) => escolhidas.has(k.name));
+  if (names === null) return [...skills];
+  const selected = new Set(names);
+  return skills.filter((k) => selected.has(k.name));
 }
 
-/**
- * Skills que o roteiro de atendimento puxa neste passo (o nó `skill` diz "puxe
- * isto aqui").
- */
+
 export function skillsPuxadasPeloRoteiro(
-  daOrganizacao: readonly LoadedSkill[],
-  nomes: readonly string[],
-  jaCasadas: readonly LoadedSkill[],
+  fromOrganization: readonly LoadedSkill[],
+  namesLocal: readonly string[],
+  alreadyMatched: readonly LoadedSkill[],
 ): LoadedSkill[] {
-  return nomes
-    .map((nome) => daOrganizacao.find((sk) => sk.name === nome))
+  return namesLocal
+    .map((nome) => fromOrganization.find((sk) => sk.name === nome))
     .filter((sk): sk is LoadedSkill => sk !== undefined)
-    .filter((sk) => !jaCasadas.some((m) => m.name === sk.name));
+    .filter((sk) => !alreadyMatched.some((m) => m.name === sk.name));
 }
 
-/** Normaliza para o matching: minúsculas + remove acentos (matcher robusto a diacrítico). */
+
 function normalize(text: string): string {
   return text
     .toLowerCase()
@@ -219,69 +195,57 @@ function normalize(text: string): string {
 }
 
 export interface SkillMissCandidate {
-  /** nome da skill que a situação sugeria (probe disparou) mas não teve hard-match. */
+
   skill: string;
   reason: 'probe_matched_without_hard_match';
 }
 
-/**
- * Por onde a skill entrou no turno (spec 27, fatia 4): pela palavra da mensagem (`any_keywords`)
- * ou pela etiqueta da conversa ou do contato (`any_tags`). Quando os dois casam, vale `etiqueta`.
- */
+
 export type MotivoDoMatch = 'palavra' | 'etiqueta';
 
-/**
- * O valor que `skill_activations.trigger` grava para um match: `tag` quando entrou pela etiqueta
- * (CHECK da migration 9230), `hard` quando entrou pela palavra — como sempre.
- */
-export function gatilhoDaAtivacao(motivo: MotivoDoMatch | undefined): 'hard' | 'tag' {
-  return motivo === 'etiqueta' ? 'tag' : 'hard';
+
+export function gatilhoDaAtivacao(reasonLocal: MotivoDoMatch | undefined): 'hard' | 'tag' {
+  return reasonLocal === 'etiqueta' ? 'tag' : 'hard';
 }
 
 export interface SkillMatchResult {
-  /** skills com hard-match — os corpos que serão injetados no turno. */
+
   matched: LoadedSkill[];
-  /** near-misses: probe disparou sem hard-match — candidatos ao golden set. */
+
   missCandidates: SkillMissCandidate[];
-  /** O motivo de cada skill de `matched`. Aditivo: quem lê só `matched` não muda. */
+
   motivos: ReadonlyMap<LoadedSkill, MotivoDoMatch>;
 }
 
-/**
- * Guideline-matching if-then DETERMINÍSTICO: avalia cada skill contra o SINAL do turno
- * (texto) e contra as ETIQUETAS do turno (da conversa e do contato, já juntadas pelo …
- */
+
 export function matchSkills(
   skills: readonly LoadedSkill[],
   signal: string,
   tags: readonly string[] = [],
 ): SkillMatchResult {
   const norm = normalize(signal);
-  const temTexto = norm.trim() !== '';
-  const etiquetas = new Set(tags.map((t) => normalize(t.trim())).filter((t) => t !== ''));
+  const hasText = norm.trim() !== '';
+  const tagsLocal = new Set(tags.map((t) => normalize(t.trim())).filter((t) => t !== ''));
   const matched: LoadedSkill[] = [];
   const missCandidates: SkillMissCandidate[] = [];
-  const motivos = new Map<LoadedSkill, MotivoDoMatch>();
+  const reasons = new Map<LoadedSkill, MotivoDoMatch>();
   const hit = (keywords: readonly string[]): boolean => keywords.some((k) => norm.includes(normalize(k)));
   for (const skill of skills) {
-    const porEtiqueta = (skill.matcher.any_tags ?? []).some((t) => etiquetas.has(normalize(t.trim())));
-    // Skill sem matcher (#4458) chega aqui com `any_keywords` ausente: sem lista, não há
-    // palavra para casar — o corpo dela só entra pelo roteiro, que puxa pelo nome.
-    if (porEtiqueta || (temTexto && hit(skill.matcher.any_keywords ?? []))) {
+    const byTag = (skill.matcher.any_tags ?? []).some((t) => tagsLocal.has(normalize(t.trim())));
+
+
+    if (byTag || (hasText && hit(skill.matcher.any_keywords ?? []))) {
       matched.push(skill);
-      // Etiqueta vence palavra quando os dois casam: é a telemetria que separa o `tag` do `hard`.
-      motivos.set(skill, porEtiqueta ? 'etiqueta' : 'palavra');
-    } else if (temTexto && skill.matcher.probe_keywords !== undefined && hit(skill.matcher.probe_keywords)) {
+
+      reasons.set(skill, byTag ? 'etiqueta' : 'palavra');
+    } else if (hasText && skill.matcher.probe_keywords !== undefined && hit(skill.matcher.probe_keywords)) {
       missCandidates.push({ skill: skill.name, reason: 'probe_matched_without_hard_match' });
     }
   }
-  return { matched, missCandidates, motivos };
+  return { matched, missCandidates, motivos: reasons };
 }
 
-/**
- * Bloco do SUFIXO com os corpos das skills casadas (situacional, por-lead — depois do
- * prefixo cacheável). Vazio → '' (nada injetado; a economia de tokens da situação neutra).
- */
+
 export function renderMatchedSkillBodies(matched: readonly LoadedSkill[]): string {
   if (matched.length === 0) {
     return '';
@@ -292,12 +256,12 @@ export function renderMatchedSkillBodies(matched: readonly LoadedSkill[]): strin
   ].join('\n\n');
 }
 
-/** Custo em tokens de um texto — mesma heurística do resto do harness (chars/3,5). */
+
 export function skillBlockTokens(block: string): number {
   return block === '' ? 0 : countPayloadTokens(block);
 }
 
-/** Extrai o SINAL do matcher: a última mensagem inbound do lead (o gatilho do turno). */
+
 export function latestInboundSignal(messages: readonly LeadContextMessage[]): string {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const m = messages[i];
@@ -308,13 +272,13 @@ export function latestInboundSignal(messages: readonly LeadContextMessage[]): st
   return '';
 }
 
-/** SINAL do matcher considerando o CONTEXTO recente, não só a última mensagem. */
+
 export function recentInboundSignal(
   messages: readonly LeadContextMessage[],
-  janela = 6,
+  window = 6,
 ): string {
   const inbounds: string[] = [];
-  for (let i = messages.length - 1; i >= 0 && inbounds.length < janela; i -= 1) {
+  for (let i = messages.length - 1; i >= 0 && inbounds.length < window; i -= 1) {
     const m = messages[i];
     if (m !== undefined && m.direction === 'inbound' && m.body.trim() !== '') {
       inbounds.unshift(m.body);
@@ -350,10 +314,10 @@ export async function recordSkillMissCandidates(
         [trace.tenantId, trace.leadId, trace.jobId, c.skill, c.reason],
       );
     }
-  } catch (erro) {
+  } catch (error) {
     log.warn('candidato ao golden set não gravado (skill match miss)', {
       skills: trace.candidates.map((c) => c.skill),
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: error instanceof Error ? error.message : String(error),
     });
     return;
   }

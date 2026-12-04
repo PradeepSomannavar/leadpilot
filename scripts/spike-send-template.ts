@@ -1,7 +1,7 @@
-/**
- * Prova de ponta a ponta da Task 2: o `components[]` que `buildComponents` monta é
- * ACEITO pela Graph API real, e o que ele se recusa a montar é justamente o que a …
- */
+
+
+
+
 import { graphBaseUrl } from "@/lib/channels/meta/graph-base";
 import { buildComponents, missingSlots } from "@/lib/channels/meta/build-components";
 import { deriveTemplateContract, describeAddress } from "@/lib/channels/meta/template-contract";
@@ -15,8 +15,8 @@ function env(name: string): string {
   return v;
 }
 
-// #817 — a base vem do MESMO lugar que o canal usa, com versão e host juntos.
-// O literal daqui era o último do repositório fora da fronteira:
+
+
 const BASE = graphBaseUrl();
 const TOKEN = env("META_SYSTEM_USER_TOKEN");
 
@@ -29,11 +29,11 @@ async function graph(path: string, init?: RequestInit): Promise<unknown> {
 }
 
 async function main(): Promise<void> {
-  // 1. O template VIVO, não a fixture — a prova é contra o que a Meta hospeda agora.
-  const lista = (await graph(
+
+  const list = (await graph(
     `${env("META_WABA_ID")}/message_templates?limit=50`,
   )) as { data?: { name: string; language: string; parameter_format?: string }[] };
-  const raw = lista.data?.find((t) => t.name === TEMPLATE);
+  const raw = list.data?.find((t) => t.name === TEMPLATE);
   if (!raw) throw new Error(`template ${TEMPLATE} não está na WABA`);
 
   const contract = deriveTemplateContract(raw as Parameters<typeof deriveTemplateContract>[0]);
@@ -56,7 +56,7 @@ async function main(): Promise<void> {
   };
   const phone = env("META_PHONE_NUMBER_ID");
 
-  // ── ENVIO 1 ──────────────────────────────────────────────────────────────────
+
   console.info(`\n━━ ENVIO 1 — payload de buildComponents (3 de 3 parâmetros)`);
   const ok = await graph(`${phone}/messages`, {
     method: "POST",
@@ -64,24 +64,24 @@ async function main(): Promise<void> {
   });
   console.info(JSON.stringify(ok, null, 2));
 
-  // ── ENVIO 2 ──────────────────────────────────────────────────────────────────
-  // O payload de quem redigita a contagem: mesmo template, um parâmetro a menos.
-  const capenga = structuredClone(envelope);
-  const body = capenga.template.components.find((c) => c.type === "body");
+
+
+  const incomplete = structuredClone(envelope);
+  const body = incomplete.template.components.find((c) => c.type === "body");
   if (!body || !("parameters" in body)) throw new Error("componente body sumiu");
-  const removido = body.parameters.pop();
+  const removed = body.parameters.pop();
   console.info(
-    `\n━━ ENVIO 2 — o MESMO payload com 1 parâmetro removido à mão: ${JSON.stringify(removido)}`,
+    `\n━━ ENVIO 2 — o MESMO payload com 1 parâmetro removido à mão: ${JSON.stringify(removed)}`,
   );
   console.info(
     `   (buildComponents se recusaria: missingSlots aponta ` +
       `${missingSlots(contract, { "1": values["1"], "2": values["2"] }).map((s) => `{{${s.key}}}`).join(", ")})`,
   );
-  const erro = await graph(`${phone}/messages`, {
+  const errorLocal = await graph(`${phone}/messages`, {
     method: "POST",
-    body: JSON.stringify(capenga),
+    body: JSON.stringify(incomplete),
   });
-  console.info(JSON.stringify(erro, null, 2));
+  console.info(JSON.stringify(errorLocal, null, 2));
 }
 
 main().catch((e: unknown) => {

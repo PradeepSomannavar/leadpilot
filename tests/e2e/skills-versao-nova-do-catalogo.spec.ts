@@ -4,25 +4,22 @@ import * as path from "node:path";
 
 import { test, expect } from "./helpers/test";
 
-const RAIZ = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "../..");
 
-// Login + travessia do painel + troca de idioma + um install pela API.
 test.describe.configure({ timeout: 150_000 });
 
-/** Literal de `app/app/ai/skills/_client.tsx` — copiado do código, não de memória. */
-const AVISO_PT =
+const NOTICE_PT =
   "There is a new version of this skill in the catalog. If you edited this copy, your changes stay only in the Version history: once you adopt it, the new catalog version becomes the active one. Review before adopting.";
-const AVISO_ES =
+const NOTICE_ES =
   "Hay una versión nueva de esta skill en el catálogo. Si editaste esta copia, tus cambios quedan solo en el Historial de versiones: al adoptarla, la versión nueva del catálogo pasa a ser la activa. Revisa antes de adoptar.";
 const TITULO_PT = "If you adopt the catalog version, this changes:";
 const TITULO_ES = "Si adoptas la versión del catálogo, cambia:";
 
-/** O par de versões que o seed garante — o comparativo da tela é disto. */
-const DESCRICAO_ANTIGA = "Atende o cliente pelo WhatsApp e fecha o agendamento.";
-const DESCRICAO_NOVA =
+const DESCRIPTION_OLD = "Atende o cliente pelo WhatsApp e fecha o agendamento.";
+const DESCRIPTION_NEW =
   "Atende o cliente pelo WhatsApp, fecha o agendamento e cuida da lista de espera.";
 
-interface SkillVersaoNova {
+interface SkillVersionNew {
   nome: string;
   versao_copia: string;
   versao_plataforma: string;
@@ -34,15 +31,15 @@ interface SkillVersaoNova {
 interface Creds {
   password: string;
   users: Record<string, { email: string } | undefined>;
-  skill_versao_nova?: SkillVersaoNova;
+  skill_versao_nova?: SkillVersionNew;
 }
 
-function semear(): Creds {
-  const p = path.join(RAIZ, ".e2e-creds.json");
+function seed(): Creds {
+  const p = path.join(ROOT, ".e2e-creds.json");
   if (!fs.existsSync(p)) throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
-  execFileSync(path.join(RAIZ, "node_modules", ".bin", "tsx"), ["scripts/seed-e2e-skill-versao-nova.ts"], {
+  execFileSync(path.join(ROOT, "node_modules", ".bin", "tsx"), ["scripts/seed-e2e-skill-versao-nova.ts"], {
     stdio: "inherit",
-    cwd: RAIZ,
+    cwd: ROOT,
     env: process.env,
   });
   const c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
@@ -50,25 +47,21 @@ function semear(): Creds {
   return c;
 }
 
-async function entrar(page: import("@playwright/test").Page, creds: Creds) {
-  // `manager`: é o menor papel que gerencia skills (`ai.skills.manage`) e não
-  // tem TOTP — a tela de 2FA não é o assunto aqui.
-  const usuario = creds.users.manager;
-  if (!usuario) throw new Error(".e2e-creds.json sem o usuário `manager`");
+async function signIn(page: import("@playwright/test").Page, creds: Creds) {
+  const user = creds.users.manager;
+  if (!user) throw new Error(".e2e-creds.json sem o usuário `manager`");
   await page.goto("/login");
-  await page.getByLabel(/e-?mail/i).fill(usuario.email);
+  await page.getByLabel(/e-?mail/i).fill(user.email);
   await page.getByLabel(/senha/i).fill(creds.password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
 }
 
-/** O cartão da skill instalada — o `li` da lista "Skills instaladas". */
-function cartao(page: import("@playwright/test").Page, nome: string) {
-  return page.locator("li").filter({ hasText: nome });
+function card(page: import("@playwright/test").Page, name: string) {
+  return page.locator("li").filter({ hasText: name });
 }
 
-/** Mecanismo de troca de idioma das specs irmãs: pela TELA, esperando o reload. */
-async function trocarParaEspanhol(page: import("@playwright/test").Page): Promise<void> {
+async function switchToSpanish(page: import("@playwright/test").Page): Promise<void> {
   await page.keyboard.press("Escape");
   await page.getByTestId("seletor-de-idioma").click();
   const reload = page.waitForEvent("load");
@@ -78,65 +71,53 @@ async function trocarParaEspanhol(page: import("@playwright/test").Page): Promis
 }
 
 test.afterAll(() => {
-  semear();
+  seed();
 });
 
-test("o painel de Skills avisa da versão nova do catálogo em pt-BR e em es, e o aviso some ao adotar", async ({
+test("the Skills panel notifies you of the new version of the catalog in pt-BR and es, and the warning disappears when adopting", async ({
   page,
 }) => {
-  const creds = semear();
-  const skill = creds.skill_versao_nova as SkillVersaoNova;
+  const creds = seed();
+  const skill = creds.skill_versao_nova as SkillVersionNew;
   if (skill.com_versao_nova) {
-    expect(skill.descricao_copia, "o seed não instalou a cópia antiga").toBe(DESCRICAO_ANTIGA);
-    expect(skill.descricao_plataforma, "o seed não publicou a versão nova").toBe(DESCRICAO_NOVA);
+    expect(skill.descricao_copia, "o seed não instalou a cópia antiga").toBe(DESCRIPTION_OLD);
+    expect(skill.descricao_plataforma, "o seed não publicou a versão nova").toBe(DESCRIPTION_NEW);
   }
-  await entrar(page, creds);
+  await signIn(page, creds);
 
-  // ═══ pt-BR — o que um operador lê ao abrir /app/ai/skills ═══
   await page.goto("/app/ai/skills");
-  const cartaoDaSkill = cartao(page, skill.nome);
-  await expect(cartaoDaSkill, `a skill semeada não aparece instalada em /app/ai/skills`).toBeVisible({
+  const cardOfSkill = card(page, skill.nome);
+  await expect(cardOfSkill, `a skill semeada não aparece instalada em /app/ai/skills`).toBeVisible({
     timeout: 20_000,
   });
-  // A cópia INSTALADA é a que o seed gravou — sem este oráculo, o aviso poderia
-  // estar sendo exibido por uma cópia que já nasceu atual.
-  await expect(cartaoDaSkill.getByText(skill.descricao_copia, { exact: true })).toBeVisible();
+  await expect(cardOfSkill.getByText(skill.descricao_copia, { exact: true })).toBeVisible();
 
-  await expect(cartaoDaSkill.getByText(AVISO_PT, { exact: true })).toBeVisible();
-  await expect(cartaoDaSkill.getByText(TITULO_PT, { exact: true })).toBeVisible();
-  // Palavras-chave: o que ENTRA ao adotar (+) e o que SAEM (−).
-  await expect(cartaoDaSkill.getByText("Activation keywords")).toBeVisible();
-  await expect(cartaoDaSkill.getByText("+reatendimento, lista de espera")).toBeVisible();
-  await expect(cartaoDaSkill.getByText("−legado")).toBeVisible();
-  // Procedimento (corpo): o placar de linhas do diff — 4 linhas contra 5, LCS 3.
-  await expect(cartaoDaSkill.getByText(/Procedimento \(corpo\):\s*\+2\s*−\s*1/)).toBeVisible();
-  await expect(cartaoDaSkill.getByText("• Descrição")).toBeVisible();
+  await expect(cardOfSkill.getByText(NOTICE_PT, { exact: true })).toBeVisible();
+  await expect(cardOfSkill.getByText(TITULO_PT, { exact: true })).toBeVisible();
+  await expect(cardOfSkill.getByText("Activation keywords")).toBeVisible();
+  await expect(cardOfSkill.getByText("+reatendimento, lista de espera")).toBeVisible();
+  await expect(cardOfSkill.getByText("−legado")).toBeVisible();
+  await expect(cardOfSkill.getByText(/Procedimento \(corpo\):\s*\+2\s*−\s*1/)).toBeVisible();
+  await expect(cardOfSkill.getByText("• Descrição")).toBeVisible();
 
-  // ═══ es — o MESMO alvo, com os textos em espanhol ═══
-  await trocarParaEspanhol(page);
+  await switchToSpanish(page);
 
-  await expect(cartaoDaSkill.getByText(AVISO_ES, { exact: true })).toBeVisible();
-  await expect(cartaoDaSkill.getByText(TITULO_ES, { exact: true })).toBeVisible();
-  await expect(cartaoDaSkill.getByText("Palabras clave de activación")).toBeVisible();
-  // Os +/- e o placar são DADO (palavras-chave e contagem), não texto de
-  // interface: os mesmos literais nos dois idiomas.
-  await expect(cartaoDaSkill.getByText("+reatendimento, lista de espera")).toBeVisible();
-  await expect(cartaoDaSkill.getByText("−legado")).toBeVisible();
-  await expect(cartaoDaSkill.getByText(/Procedimiento \(cuerpo\):\s*\+2\s*−\s*1/)).toBeVisible();
-  await expect(cartaoDaSkill.getByText("• Descripción")).toBeVisible();
+  await expect(cardOfSkill.getByText(NOTICE_ES, { exact: true })).toBeVisible();
+  await expect(cardOfSkill.getByText(TITULO_ES, { exact: true })).toBeVisible();
+  await expect(cardOfSkill.getByText("Palabras clave de activación")).toBeVisible();
+  await expect(cardOfSkill.getByText("+reatendimento, lista de espera")).toBeVisible();
+  await expect(cardOfSkill.getByText("−legado")).toBeVisible();
+  await expect(cardOfSkill.getByText(/Procedimiento \(cuerpo\):\s*\+2\s*−\s*1/)).toBeVisible();
+  await expect(cardOfSkill.getByText("• Descripción")).toBeVisible();
 
-  // ═══ adotar — e o aviso SOME no banco, não só no cache do cliente ═══
-  await cartaoDaSkill.getByRole("button", { name: "Adoptar versión nueva" }).click();
-  await expect(cartaoDaSkill.getByText(AVISO_ES, { exact: true })).toHaveCount(0, { timeout: 20_000 });
+  await cardOfSkill.getByRole("button", { name: "Adoptar versión nueva" }).click();
+  await expect(cardOfSkill.getByText(NOTICE_ES, { exact: true })).toHaveCount(0, { timeout: 20_000 });
 
-  // Recarrega do servidor: o ponteiro da organização foi para a cópia forkada da
-  // versão ATUAL de plataforma, então o aviso não volta nem no primeiro paint.
   await page.reload();
   await expect(page.getByTestId("seletor-de-idioma")).toHaveText("ES");
-  const depoisDeAdotar = cartao(page, skill.nome);
-  await expect(depoisDeAdotar, "adotar desinstalou a skill").toBeVisible({ timeout: 20_000 });
-  await expect(depoisDeAdotar.getByText(AVISO_ES, { exact: true })).toHaveCount(0);
-  await expect(depoisDeAdotar.getByText(TITULO_ES, { exact: true })).toHaveCount(0);
-  // E o que ficou ativo é a versão nova do catálogo — descrição inclusive.
-  await expect(depoisDeAdotar.getByText(skill.descricao_plataforma, { exact: true })).toBeVisible();
+  const afterOfAdopt = card(page, skill.nome);
+  await expect(afterOfAdopt, "adotar desinstalou a skill").toBeVisible({ timeout: 20_000 });
+  await expect(afterOfAdopt.getByText(NOTICE_ES, { exact: true })).toHaveCount(0);
+  await expect(afterOfAdopt.getByText(TITULO_ES, { exact: true })).toHaveCount(0);
+  await expect(afterOfAdopt.getByText(skill.descricao_plataforma, { exact: true })).toBeVisible();
 });

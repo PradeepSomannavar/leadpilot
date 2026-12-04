@@ -9,20 +9,20 @@ const svc = createClient(
   { auth: { persistSession: false } },
 );
 
-const SENHA = "MfaOpcional!2026#Deskcomm";
+const PASSWORD = "MfaOpcional!2026#Deskcomm";
 const email = `mfa-${randomUUID().slice(0, 8)}@qa.local`;
 
 let userId = "";
 let orgId = "";
 
 test.beforeAll(async () => {
-  const { data: criado, error } = await svc.auth.admin.createUser({
+  const { data: created, error } = await svc.auth.admin.createUser({
     email,
-    password: SENHA,
+    password: PASSWORD,
     email_confirm: true,
   });
-  if (error || !criado.user) throw error ?? new Error("sem usuário");
-  userId = criado.user.id;
+  if (error || !created.user) throw error ?? new Error("sem usuário");
+  userId = created.user.id;
 
   const { data: org, error: e2 } = await svc
     .from("organizations")
@@ -32,7 +32,6 @@ test.beforeAll(async () => {
       legal_name: "Empresa Sem MFA",
       status: "active",
       created_by: userId,
-      // Já onboardada: o que se mede aqui é a entrada no app, não o wizard.
       onboarded_at: new Date().toISOString(),
     })
     .select("id")
@@ -58,27 +57,26 @@ test.afterAll(async () => {
   if (userId) await svc.auth.admin.deleteUser(userId);
 });
 
-async function entrar(page: Page): Promise<void> {
+async function signIn(page: Page): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(SENHA);
+  await page.locator("#password").fill(PASSWORD);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
 }
 
-/** O bloqueador de tela cheia, pelo texto que só ele mostra. */
 const BLOQUEADOR = /Configure a verificação em duas etapas/i;
 
 test.describe.configure({ mode: "serial", timeout: 90_000 });
 
-test.describe("a verificação em duas etapas é escolha, não imposição", () => {
-  test("admin entra no sistema sem ser parado", async ({ page }) => {
-    await entrar(page);
+test.describe("two-step verification is choice, not imposition", () => {
+  test("admin enters the system without being stopped", async ({ page }) => {
+    await signIn(page);
     await page.waitForURL(/\/app\//, { timeout: 30_000 });
     await expect(page.locator("body")).not.toContainText(BLOQUEADOR);
   });
 
-  test("e a tela de Segurança oferece LIGAR — antes isso era inalcançável", async ({ page }) => {
-    await entrar(page);
+  test("and the Security screen offers ON — this was previously unachievable", async ({ page }) => {
+    await signIn(page);
     await page.waitForURL(/\/app\//, { timeout: 30_000 });
     await page.goto("/app/settings/security");
 
@@ -86,15 +84,13 @@ test.describe("a verificação em duas etapas é escolha, não imposição", () 
     await page.getByRole("button", { name: /^ativar$/i }).click();
 
     await expect(page.getByRole("heading", { name: BLOQUEADOR })).toBeVisible();
-    // E o texto reconhece que a pessoa está ESCOLHENDO. O mesmo modal serve ao
-    // bloqueador, onde "esta empresa exige" é verdade; aqui seria mentira.
     await expect(page.locator("#mfa-title").locator("..")).toContainText(
       /a cada login, além da senha/i,
     );
   });
 
-  test("o admin pode EXIGIR da equipe — e a exigência pega de verdade", async ({ page }) => {
-    await entrar(page);
+  test("the admin can DEMAND from the team — and the demand really sticks", async ({ page }) => {
+    await signIn(page);
     await page.waitForURL(/\/app\//, { timeout: 30_000 });
     await page.goto("/app/settings/security");
 
@@ -113,20 +109,17 @@ test.describe("a verificação em duas etapas é escolha, não imposição", () 
     expect(settings?.security?.mfa_required).toBe(true);
     expect(settings?.security?.mfa_required_min_role).toBe("admin");
 
-    // E agora o bloqueador aparece — o mesmo que não aparecia no primeiro caso.
     await page.goto("/app/inbox");
     await expect(page.locator("body")).toContainText(BLOQUEADOR);
   });
 
-  test("desligar a exigência devolve o acesso", async ({ page }) => {
-    // Sem este caminho de volta, ligar a regra seria uma porta sem maçaneta: o
-    // admin fica preso no bloqueador e a tela que desliga está atrás dele.
+  test("turning off the requirement returns access", async ({ page }) => {
     await svc
       .from("organizations")
       .update({ settings: { security: { mfa_required: false } } })
       .eq("id", orgId);
 
-    await entrar(page);
+    await signIn(page);
     await page.waitForURL(/\/app\//, { timeout: 30_000 });
     await expect(page.locator("body")).not.toContainText(BLOQUEADOR);
   });

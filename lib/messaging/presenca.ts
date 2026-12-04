@@ -11,9 +11,9 @@ import {
 import { enderecoDaUltimaRecebida } from "@/lib/channels/endereco-da-ultima-recebida";
 
 /** Único estado em que o canal pode falar agora — mesmo critério do handler de envio. */
-const SESSAO_SAUDAVEL = "WORKING";
+const SESSION_HEALTHY = "WORKING";
 
-interface ConversaParaPresenca {
+interface ConversationToPresence {
   contact_id: string | null;
   is_group: boolean;
   group_chat_id: string | null;
@@ -48,48 +48,48 @@ export async function sinalizarDigitando(
     .eq("organization_id", input.organizationId)
     .maybeSingle();
 
-  const conversa = data as unknown as ConversaParaPresenca | null;
-  if (!conversa) return;
+  const conversation = data as unknown as ConversationToPresence | null;
+  if (!conversation) return;
 
-  const sessao = conversa.channel_sessions;
+  const session = conversation.channel_sessions;
   // Sessão fora do ar: o canal recusaria de qualquer forma, e perguntar custa
   // uma ida à rede dentro do caminho de resposta ao cliente.
-  if (!sessao || sessao.status !== SESSAO_SAUDAVEL) return;
+  if (!session || session.status !== SESSION_HEALTHY) return;
 
-  const adapter = getAdapter(sessao.provider ?? DEFAULT_CHANNEL_PROVIDER);
+  const adapter = getAdapter(session.provider ?? DEFAULT_CHANNEL_PROVIDER);
   // Testa a presença do método — nunca pergunta QUAL provider é (invariante 1
   // da doutrina de restrição de canal).
   if (!adapter.signalTyping) return;
 
   // Ficha com telefone extra: o "digitando…" sai pelo número que a pessoa escreveu,
   // o mesmo endereço da resposta. A porta de canal decide quem tem isso.
-  const ultimoRecebidoChatId = await enderecoDaUltimaRecebida(supabase, {
-    provider: sessao.provider,
-    isGroup: conversa.is_group,
+  const lastReceivedChatId = await enderecoDaUltimaRecebida(supabase, {
+    provider: session.provider,
+    isGroup: conversation.is_group,
     organizationId: input.organizationId,
     conversationId: input.conversationId,
-    contactId: conversa.contact_id ?? null,
+    contactId: conversation.contact_id ?? null,
   });
   const recipient = adapter.resolveRecipient({
-    isGroup: conversa.is_group,
-    groupChatId: conversa.group_chat_id,
-    phoneNumber: conversa.contacts?.phone_number,
-    waIdentity: conversa.contacts?.wa_identity,
-    waLid: conversa.contacts?.wa_lid,
-    ultimoRecebidoChatId,
+    isGroup: conversation.is_group,
+    groupChatId: conversation.group_chat_id,
+    phoneNumber: conversation.contacts?.phone_number,
+    waIdentity: conversation.contacts?.wa_identity,
+    waLid: conversation.contacts?.wa_lid,
+    ultimoRecebidoChatId: lastReceivedChatId,
   });
   if (!recipient) return;
 
   await adapter.signalTyping({
     organizationId: input.organizationId,
-    sessionRef: resolveSessionRef(sessao),
+    sessionRef: resolveSessionRef(session),
     recipient,
-    inboundExternalId: await ultimaMensagemDoCliente(supabase, input),
+    inboundExternalId: await lastMessageOfCustomer(supabase, input),
   });
 }
 
 /** O `external_id` da última mensagem que o cliente mandou nesta conversa. */
-async function ultimaMensagemDoCliente(
+async function lastMessageOfCustomer(
   supabase: SupabaseClient,
   input: SinalizarDigitandoInput,
 ): Promise<string | null> {

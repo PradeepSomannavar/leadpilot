@@ -1,106 +1,106 @@
-# O seu SaaS com o DeskcommCRM
+# Your SaaS with DeskcommCRM
 
-Este é o caminho de quem quer **revender o DeskcommCRM como produto próprio**: uma instalação
-numa VPS sua, várias empresas-clientes dentro dela, cada uma pagando um plano, com a sua marca.
-A licença MIT permite hospedar para terceiros, revender e cobrar o que quiser, sem royalty.
+This is the path for those who want to **resell DeskcommCRM as their own product**: an installation
+on your VPS, several client companies within it, each paying for a plan, with its own brand.
+The MIT license allows you to host for third parties, resell and charge whatever you want, royalty-free.
 
-Siga na ordem. Cada etapa aponta para o guia que a cobre.
+Follow in order. Each step points to the guide that covers it.
 
-| # | Etapa | Guia |
+| # | Step | Guide |
 |---|---|---|
-| 1 | Entender o modelo: uma instalação, várias empresas | [abaixo](#1-o-modelo) |
-| 2 | Contratar a VPS, instalar o Coolify, o CRM e o banco | [`coolify.md`](coolify.md) |
-| 3 | Primeiro dia de dono: marca, cadastro, e-mail | [abaixo](#3-primeiro-dia-de-dono) |
-| 4 | Criar e entregar o primeiro cliente | [abaixo](#4-o-primeiro-cliente) |
-| 5 | Cobrar: planos, Stripe ou Asaas, régua de atraso | [`cobranca.md`](cobranca.md) |
-| 6 | Contrato e LGPD com o cliente final | [`contrato-e-lgpd.md`](contrato-e-lgpd.md) |
-| 7 | Dia a dia: custo por cliente, atualizar, backup | [abaixo](#7-dia-a-dia) |
+| 1 | Understanding the model: one facility, multiple companies | [below](#1-o-modelo) |
+| 2 | Hire the VPS, install Coolify, the CRM and the bank | [`coolify.md`](coolify.md) |
+| 3 | First day as owner: brand, registration, email | [below](#3-primeiro-dia-de-dono) |
+| 4 | Create and deliver the first customer | [below](#4-o-primeiro-cliente) |
+| 5 | Charge: plans, Stripe or Asaas, delay ruler | [`cobranca.md`](cobranca.md) |
+| 6 | Contract and LGPD with the end customer | [`contrato-e-lgpd.md`](contrato-e-lgpd.md) |
+| 7 | Day to day: cost per customer, update, backup | [below](#7-dia-a-dia) |
 
-Roteiros de aula para quem ensina este caminho estão em [`aulas/`](aulas/README.md).
+Class outlines for those teaching this path are at [`aulas/`](aulas/README.md).
 
-Quem usa um assistente de IA (Claude Code, Codex, Cursor, OpenCode ou Antigravity) dentro de
-um clone deste repositório tem o guia `deskcomm-saas`, que conduz estas etapas pela conversa.
+Who uses an AI assistant (Claude Code, Codex, Cursor, OpenCode or Antigravity) within
+a clone of this repository has the `deskcomm-saas` guide, which walks these steps through conversation.
 
-## 1. O modelo
+## 1. The model
 
-Você é o **dono da instalação**, e cada cliente seu é uma **empresa** dentro dela, com equipe,
-agentes de IA, WhatsApp e dados próprios. Os dados de uma empresa não aparecem para outra, e
-isso é testado automaticamente a cada mudança de código: o teste cria duas empresas e confere
-que uma não lê a outra.
+You are the **owner of the facility**, and each of your customers is a **company** within it, with a team,
+AI agents, WhatsApp and first-party data. Data from one company does not appear for another, and
+this is automatically tested with each code change: the test creates two companies and checks
+that one does not read the other.
 
-**Cliente novo é uma empresa nova no seu painel, não uma instalação nova.** Uma instalação
-separada por cliente só compensa quando o cliente exige domínio e marca próprios na tela de
-login, ou quando ele não pode cair junto com os outros.
+**New customer is a new company on your dashboard, not a new installation.** An installation
+separated by client only pays when the client demands its own domain and brand on the
+login, or when it cannot go down with the others.
 
-| | Uma instalação para todos | Uma instalação por cliente |
+| | An installation for everyone | One installation per customer |
 |---|---|---|
-| Custo de servidor | Uma VPS | Uma VPS por cliente |
-| Marca na tela de login | A sua | A do cliente |
-| Se o servidor cair | Todos param | Só aquele cliente para |
-| Atualização | Todos de uma vez | Uma por vez |
+| Server cost | A VPS | One VPS per customer |
+| Brand on login screen | Yours | The customer's |
+| If the server goes down | Everyone stops | Only that customer for |
+| Update | All at once | One at a time |
 
-## 2. A instalação
+## 2. The installation
 
-Siga [`coolify.md`](coolify.md). Ele instala o Coolify (o painel que publica o site e cuida do
-cadeado do HTTPS), o CRM e o banco de dados, todos na mesma VPS, e foi medido de ponta a ponta,
-inclusive a atualização pelo botão da tela. A VPS precisa de **8 GB de memória** para os três
-juntos (a conta está no guia).
+Follow [`coolify.md`](coolify.md). It installs Coolify (the panel that publishes the site and takes care of
+HTTPS padlock), the CRM and the database, all on the same VPS, and it was measured end-to-end,
+including updating via the on-screen button. The VPS needs **8 GB of memory** for all three
+together (the account is in the guide).
 
-Sem Coolify, o caminho mais curto é o [Deploy na HostGator](../deploy-hostgator/README.md).
+Without Coolify, the shortest path is [Deploy at HostGator](../deploy-hostgator/README.md).
 
-## 3. Primeiro dia de dono
+## 3. Owner's first day
 
-Tudo no painel do dono, em `https://SEU_DOMINIO/admin`:
+Everything on the owner's panel, at `https://SEU_DOMINIO/admin`:
 
-- **Marca:** nome, logo e cor do seu produto. Vale na hora. Cada empresa-cliente também pode
-  ter a marca dela (Configurações › Marca). A regra de onde a marca aparece está em
+- **Brand:** name, logo and color of your product. It's worth it at the time. Each client company can also
+have her brand (Settings › Brand). The rule of where the mark appears is in
   [`../white-label.md`](../white-label.md).
-- **Credenciais:** o e-mail de suporte que o cliente vê nas telas de conta suspensa e de
-  cobrança.
-- **E-mail:** o servidor de envio (SMTP). Clique em **Salvar** e depois em **Testar conexão**:
-  o teste usa o que já está salvo. Na instalação com o banco na VPS, rode depois
-  `bash hostgator-setup-kit/update.sh` na pasta do sistema: é ele que leva o e-mail também ao
-  "esqueci a senha" e à confirmação de cadastro.
-- **Cadastro:** quem pode criar conta sozinho. *Aberto* serve a produto de autoatendimento,
-  *com aprovação* deixa você filtrar, e *só por convite* serve a quem vende e cria cada cliente.
-  Quem tem convite válido entra em qualquer modo.
-- **Verificação em duas etapas** para você, em Configurações › Segurança: o dono enxerga todas
+- **Credentials:** the support email that the customer sees on the suspended account and
+charge.
+- **Email:** the sending server (SMTP). Click **Save** and then **Test Connection**:
+the test uses what is already saved. When installing with the bank on the VPS, then run
+`bash hostgator-setup-kit/update.sh` in the system folder: this is what takes the email to the
+"forgot password" and registration confirmation.
+- **Registration:** who can create an account alone. *Open* serves self-service product,
+*with approval* lets you filter, and *by invitation only* serves those who sell and create each customer.
+Anyone with a valid invitation can enter in any mode.
+- **Two-step verification** for you, in Settings › Security: the owner sees everything
   as empresas.
 
-## 4. O primeiro cliente
+## 4. The first customer
 
-1. No painel, **Tenants** › **Novo tenant**.
-2. Preencha o nome da empresa, a **Razão social** (vai nos documentos de LGPD) e o **e-mail do
-   responsável**, que é o dono do lado do cliente.
-   Nunca use o seu e-mail: a empresa vira sua e nenhum convite sai.
-3. Com a cobrança ligada ([`cobranca.md`](cobranca.md)), escolha o **Plano de cobrança**: a
-   empresa começa em teste grátis pelos dias do plano. Sem plano, ela é **isenta**.
-4. O convite vale 24 horas. Sem e-mail configurado, use **Copiar convite** e mande o link.
-5. Enquanto o cliente não aceita, você é administrador provisório e pode deixar a empresa pronta.
-   Para montar os agentes, roteadores e follow-ups por nicho, use o guia
-   [`deskcomm-cliente-novo`](../../.agents/skills/deskcomm-cliente-novo/SKILL.md).
+1. In the dashboard, **Tenants** › **New Tenant**.
+2. Fill in the name of the company, the **Corporate name** (go to LGPD's documents) and the **email of the
+responsible**, which is the owner on the client side.
+Never use your email: the company becomes yours and no invitation will go out.
+3. With charging turned on ([`cobranca.md`](cobranca.md)), choose the **Billing Plan**:
+The company starts with a free trial for the days of the plan. Without a plan, she is **exempt**.
+4. The invitation is valid for 24 hours. Without an email configured, use **Copy invitation** and send the link.
+5. While the client does not accept, you are a provisional administrator and can get the company ready.
+To set up agents, routers and follow-ups by niche, use the guide
+[`deskcomm-cliente-novo`](../../.agents/skills/deskcomm-cliente-novo/SKILL.md).
 
-**Excluir uma empresa** só é possível depois de suspendê-la à mão (Tenants › empresa ›
-Suspender tenant, depois Excluir tenant). O e-mail de acesso de quem está numa empresa se troca
-em Tenants › empresa › Membros e e-mails de acesso › Alterar e-mail.
+**Deleting a company** is only possible after suspending it by hand (Tenants › company ›
+Suspend tenant, then Delete tenant). The access email of those who are in a company changes
+in Tenants › company › Members and access emails › Change email.
 
-## 7. Dia a dia
+## 7. Day to day
 
-**Custo por cliente.** O maior risco é a IA. Com a **chave do cliente** (BYOK, cadastrada na
-empresa dele, em Agente de IA › Credenciais), quem paga a IA é ele, e se o saldo acabar só ele
-para. Com a **chave da instalação** (no `.env` do servidor), quem paga é você, e um saldo zerado
-para todos os clientes. Cada empresa tem um orçamento mensal em Agente de IA › Uso e orçamento
-(`/app/ai/usage`), que começa **sem limite**. O painel **Usage** mostra mensagens, conversas e custo por empresa e exporta
+**Cost per customer.** The biggest risk is AI. With the **customer key** (BYOK, registered in the
+his company, in AI Agent › Credentials), he is the one who pays the AI, and if the balance runs out, only him
+to. With the **installation key** (at `.env` on the server), you are the one who pays, and a zero balance
+for all customers. Each company has a monthly budget in AI Agent › Usage and budget
+(`/app/ai/usage`), which starts **without limit**. The **Usage** dashboard shows messages, conversations and cost by company and exports
 planilha.
 
-**Atualizar e fazer backup:** seções "Atualizar" e "Backup" de [`coolify.md`](coolify.md). O
-backup não é agendado pelo instalador. Para agendar todo dia às 3h, rode `crontab -e` na VPS e
-acrescente a linha que o próprio `hostgator-setup-kit/backup.sh` sugere no cabeçalho:
+**Update and Backup:** "Update" and "Backup" sections of [`coolify.md`](coolify.md). THE
+Backup is not scheduled by the installer. To schedule every day at 3am, run `crontab -e` on VPS and
+add the line that `hostgator-setup-kit/backup.sh` himself suggests in the header:
 
 ```
 0 3 * * * cd /root/deskcommcrm && bash hostgator-setup-kit/backup.sh
 ```
 
-Rodar pelo agendador não foi conferido: no dia seguinte, confira com
-`ls -lt ~/deskcommcrm/backups | head` se apareceu um arquivo novo. E leve a cópia para fora da
+Running through the scheduler was not checked: the next day, check with
+`ls -lt ~/deskcommcrm/backups | head` if a new file has appeared. And take the copy out of the
 VPS.

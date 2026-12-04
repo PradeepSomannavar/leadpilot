@@ -21,182 +21,159 @@ export interface Opcao {
 
 interface Props {
   aberto: boolean;
-  onAbertoChange: (aberto: boolean) => void;
+  onAbertoChange: (openLocal: boolean) => void;
   titulo: string;
-  /** Rota de listagem que aceita `?search=` e devolve `{ data: [...] }`. */
   endpoint: string;
-  mapear: (linha: Record<string, unknown>) => Opcao;
-  /** Ids que já estão ligados e por isso não aparecem como escolha. */
+  mapear: (row: Record<string, unknown>) => Opcao;
   ocultar?: string[];
   placeholder: string;
   rotuloConfirmar: string;
-  onConfirmar: (escolhida: Opcao) => Promise<string | null>;
-  /**
-   * "Criar com este texto" quando a busca não acha quem se procura: com nada
-   * escolhido e algo digitado, o botão principal vira `rotulo:
-   */
+  onConfirmar: (chosen: Opcao) => Promise<string | null>;
   criarNovo?: {
     rotulo: string;
-    acao: (texto: string) => Promise<string | null>;
-    /** Só oferece criar quando o texto serve (ex.: telefone ou e-mail válido). */
-    aceita?: (texto: string) => boolean;
+    acao: (text: string) => Promise<string | null>;
+    aceita?: (textLocal: string) => boolean;
   };
-  /** Texto que já vem na busca ao abrir (ex.: o nome do contato). */
   buscaInicial?: string;
-  /** Campos extras do vínculo (cargo, decisor) abaixo da lista. */
   children?: ReactNode;
 }
 
-/**
- * Diálogo de busca e escolha das fichas B2B (issue #3198): uma busca, uma
- * lista, uma escolha.
- */
 export function BuscarEEscolher({
-  aberto,
-  onAbertoChange,
-  titulo,
+  aberto: openLocal2,
+  onAbertoChange: onOpenChangeLocal,
+  titulo: title,
   endpoint,
-  mapear,
-  ocultar = [],
+  mapear: mapLocal,
+  ocultar: hide = [],
   placeholder,
-  rotuloConfirmar,
-  onConfirmar,
-  criarNovo,
-  buscaInicial = "",
+  rotuloConfirmar: labelConfirm,
+  onConfirmar: onConfirm,
+  criarNovo: createNew,
+  buscaInicial: searchInitial = "",
   children,
 }: Props) {
   const t = useT();
-  const [busca, setBusca] = useState("");
-  const [buscaFeita, setBuscaFeita] = useState("");
-  const [opcoes, setOpcoes] = useState<Opcao[]>([]);
-  const [carregando, setCarregando] = useState(false);
-  const [escolhida, setEscolhida] = useState<Opcao | null>(null);
-  const [salvando, setSalvando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [searchDone, setSearchDone] = useState("");
+  const [options, setOptions] = useState<Opcao[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [chosenLocal, setChosen] = useState<Opcao | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [errorLocal, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (aberto) {
-      setBusca(buscaInicial);
-      setBuscaFeita(buscaInicial.trim());
+    if (openLocal2) {
+      setSearch(searchInitial);
+      setSearchDone(searchInitial.trim());
     } else {
-      setBusca("");
-      setBuscaFeita("");
-      setEscolhida(null);
-      setErro(null);
+      setSearch("");
+      setSearchDone("");
+      setChosen(null);
+      setError(null);
     }
-    // Só na abertura: trocar `buscaInicial` com o diálogo aberto não apaga o
-    // que a pessoa já digitou.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aberto]);
+  }, [openLocal2]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setBuscaFeita(busca.trim()), 250);
+    const timer = setTimeout(() => setSearchDone(search.trim()), 250);
     return () => clearTimeout(timer);
-  }, [busca]);
+  }, [search]);
 
   useEffect(() => {
-    if (!aberto) return;
-    let cancelado = false;
-    setCarregando(true);
-    // 50 e não 20: os já ligados saem DEPOIS da busca, e uma empresa com muita
-    // gente ligada esvaziaria a primeira página.
+    if (!openLocal2) return;
+    let canceled = false;
+    setLoading(true);
     const qs = new URLSearchParams({ limit: "50" });
-    if (buscaFeita) qs.set("search", buscaFeita);
+    if (searchDone) qs.set("search", searchDone);
     void fetch(`${endpoint}?${qs.toString()}`)
       .then((res) => res.json())
       .then((json) => {
-        if (cancelado) return;
-        const linhas = Array.isArray(json?.data) ? (json.data as Record<string, unknown>[]) : [];
-        setOpcoes(linhas.map(mapear).filter((o) => !ocultar.includes(o.id)));
+        if (canceled) return;
+        const rows = Array.isArray(json?.data) ? (json.data as Record<string, unknown>[]) : [];
+        setOptions(rows.map(mapLocal).filter((o) => !hide.includes(o.id)));
       })
       .catch(() => {
-        if (!cancelado) setOpcoes([]);
+        if (!canceled) setOptions([]);
       })
       .finally(() => {
-        if (!cancelado) setCarregando(false);
+        if (!canceled) setLoading(false);
       });
     return () => {
-      cancelado = true;
+      canceled = true;
     };
-    // `mapear` e `ocultar` mudam de identidade a cada render do pai; a busca
-    // só precisa refazer quando o texto, a rota ou a abertura mudam.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aberto, endpoint, buscaFeita]);
+  }, [openLocal2, endpoint, searchDone]);
 
-  async function confirmar() {
-    if (!escolhida) return;
-    setSalvando(true);
-    setErro(null);
-    const falha = await onConfirmar(escolhida);
-    setSalvando(false);
-    if (falha) {
-      setErro(falha);
+  async function confirm() {
+    if (!chosenLocal) return;
+    setSaving(true);
+    setError(null);
+    const failure = await onConfirm(chosenLocal);
+    setSaving(false);
+    if (failure) {
+      setError(failure);
       return;
     }
-    onAbertoChange(false);
+    onOpenChangeLocal(false);
   }
 
-  async function criar() {
-    if (!criarNovo || !busca.trim()) return;
-    setSalvando(true);
-    setErro(null);
-    const falha = await criarNovo.acao(busca.trim());
-    setSalvando(false);
-    if (falha) {
-      setErro(falha);
+  async function create() {
+    if (!createNew || !search.trim()) return;
+    setSaving(true);
+    setError(null);
+    const failureLocal = await createNew.acao(search.trim());
+    setSaving(false);
+    if (failureLocal) {
+      setError(failureLocal);
       return;
     }
-    onAbertoChange(false);
+    onOpenChangeLocal(false);
   }
 
-  // Nada escolhido e algo digitado: o botão principal cria. Espera a busca do
-  // texto atual terminar, para não oferecer "criar" a quem a lista ainda vai …
-  const vaiCriar =
-    Boolean(criarNovo) &&
-    Boolean(busca.trim()) &&
-    busca.trim() === buscaFeita &&
-    !carregando &&
-    (criarNovo?.aceita?.(busca.trim()) ?? true);
+  const willCreate =
+    Boolean(createNew) &&
+    Boolean(search.trim()) &&
+    search.trim() === searchDone &&
+    !loading &&
+    (createNew?.aceita?.(search.trim()) ?? true);
 
   return (
-    <Dialog open={aberto} onOpenChange={onAbertoChange}>
+    <Dialog open={openLocal2} onOpenChange={onOpenChangeLocal}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{titulo}</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3 py-1">
           <div className="relative">
             <MagnifyingGlass className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
             <Input
               className="pl-8"
-              value={busca}
+              value={search}
               onChange={(e) => {
-                setBusca(e.target.value);
-                // Busca nova, escolha nova: confirmar não pode ligar um item
-                // que já saiu da lista.
-                setEscolhida(null);
+                setSearch(e.target.value);
+                setChosen(null);
               }}
               placeholder={placeholder}
               autoComplete="new-password"
               autoFocus
             />
           </div>
-          <ul className="max-h-60 space-y-1 overflow-y-auto" aria-label={titulo}>
-            {carregando ? (
+          <ul className="max-h-60 space-y-1 overflow-y-auto" aria-label={title}>
+            {loading ? (
               <li className="px-2 py-1 text-sm text-muted-foreground">{t("Loading…")}</li>
-            ) : opcoes.length === 0 ? (
+            ) : options.length === 0 ? (
               <li className="px-2 py-1 text-sm text-muted-foreground">
-                {vaiCriar ? t("Nothing found. Confirm to create.") : t("Nothing found.")}
+                {willCreate ? t("Nothing found. Confirm to create.") : t("Nothing found.")}
               </li>
             ) : (
-              opcoes.map((o) => (
+              options.map((o) => (
                 <li key={o.id}>
                   <button
                     type="button"
-                    aria-pressed={escolhida?.id === o.id}
-                    onClick={() => setEscolhida(o)}
+                    aria-pressed={chosenLocal?.id === o.id}
+                    onClick={() => setChosen(o)}
                     className={`w-full rounded-md border px-3 py-2 text-left text-sm hover:bg-muted ${
-                      escolhida?.id === o.id ? "border-primary bg-muted" : "border-transparent"
+                      chosenLocal?.id === o.id ? "border-primary bg-muted" : "border-transparent"
                     }`}
                   >
                     <span className="font-medium">{o.titulo}</span>
@@ -209,25 +186,25 @@ export function BuscarEEscolher({
             )}
           </ul>
           {children}
-          {erro ? (
+          {errorLocal ? (
             <p className="text-sm text-destructive" role="alert">
-              {erro}
+              {errorLocal}
             </p>
           ) : null}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onAbertoChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChangeLocal(false)}>
             {t("Cancel")}
           </Button>
           <Button
-            disabled={(!escolhida && !vaiCriar) || salvando}
-            onClick={() => void (escolhida ? confirmar() : criar())}
+            disabled={(!chosenLocal && !willCreate) || saving}
+            onClick={() => void (chosenLocal ? confirm() : create())}
           >
-            {salvando
+            {saving
               ? t("Saving…")
-              : escolhida || !vaiCriar
-                ? rotuloConfirmar
-                : `${criarNovo!.rotulo}: ${busca.trim()}`}
+              : chosenLocal || !willCreate
+                ? labelConfirm
+                : `${createNew!.rotulo}: ${search.trim()}`}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -235,9 +212,8 @@ export function BuscarEEscolher({
   );
 }
 
-/** A mensagem de erro que o servidor mandou, ou a frase genérica. */
-export async function mensagemDeErro(res: Response, generica: string): Promise<string | null> {
+export async function mensagemDeErro(res: Response, generic: string): Promise<string | null> {
   if (res.ok) return null;
   const json = await res.json().catch(() => null);
-  return (json?.error?.message as string | undefined) || generica;
+  return (json?.error?.message as string | undefined) || generic;
 }

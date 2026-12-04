@@ -28,114 +28,114 @@ owner: Rafael Melgaço
 
 # EPIC-01 — Auth & App Shell
 
-> **Para o epic-executor**: leia este arquivo inteiro antes de qualquer wave. Stories estão em ordem de dependência. Cada story = 1 wave. `Deps:` é lei. Toda wave passa por build → QA → fix → regression → checkpoint antes da próxima começar.
+> **For epic-executor**: read this entire file before any wave. Stories are in order of dependency. Each story = 1 wave. `Deps:` is law. Every wave goes through build → QA → fix → regression → checkpoint before the next one starts.
 
 ## 1. Objetivo
 
-Entregar autenticação completa (email+senha + MFA TOTP + recovery codes) com middleware de proteção de rotas, hooks canônicos de identidade (`useAuth`, `useUser`, `useActiveOrg`, `usePermission`), e o layout autenticado padrão (sidebar fixa 240px + topbar com tenant switcher, busca global Cmd+K e user menu) — base que TODOS os epics seguintes consomem.
+Deliver full authentication (email+password + MFA TOTP + recovery codes) with route protection middleware, canonical identity hooks (`useAuth`, `useUser`, `useActiveOrg`, `usePermission`), and the default authenticated layout (fixed sidebar 240px + topbar with tenant switcher, Cmd+K global search and user menu) — the basis that ALL subsequent epics consume.
 
 ## 2. Resultado esperado (Definition of Done do Epic)
 
-- [ ] Usuário não autenticado em `/app/*` ou `/admin/*` é redirecionado pra `/login?next=<path>` pelo middleware
-- [ ] Usuário consegue logar em `/login` com email+senha e cair em `/app/inbox` (ou `next` query)
-- [ ] Admin/platform_admin com MFA cadastrado faz challenge TOTP em `/login/mfa` antes de logar
-- [ ] Admin/platform_admin sem MFA cadastrado é forçado a enrollar via modal blocker no primeiro login (com display once de 10 recovery codes + copy-to-clipboard)
-- [ ] Recovery code válido em `/login/recovery` reseta MFA do user (usado UMA vez, marcado `used_at`)
+- [ ] Unauthenticated user at `/app/*` or `/admin/*` is redirected to `/login?next=<path>` by the middleware
+- [ ] User can log in to `/login` with email+password and go to `/app/inbox` (or `next` query)
+- [ ] Admin/platform_admin with MFA registered does TOTP challenge at `/login/mfa` before logging in
+- [ ] Admin/platform_admin without registered MFA is forced to enroll via modal blocker on the first login (with display once of 10 recovery codes + copy-to-clipboard)
+- [ ] Recovery code valid at `/login/recovery` resets user's MFA (used ONCE, marked `used_at`)
 - [ ] Logout limpa cookie `sb-deskcomm-auth` + redireciona pra `/login`
 - [ ] Layout `app/(app)/layout.tsx` renderiza com `<Sidebar>` (Inbox, Kanban, Contacts, Settings, com Phosphor icons + collapse persistido em cookie) + `<TopBar>` (`<TenantSwitcher>`, trigger Cmd+K, `<UserMenu>` com avatar/logout/profile/theme)
-- [ ] Hooks `useAuth`, `useUser`, `useActiveOrg`, `usePermission(action)` disponíveis em `lib/auth/` e cobertos por unit test
-- [ ] Auto-refresh de sessão a cada 40min (`useAuth`) — JWT não expira em sessão longa
+- [ ] Hooks `useAuth`, `useUser`, `useActiveOrg`, `usePermission(action)` available in `lib/auth/` and covered by unit test
+- [ ] Session auto-refresh every 40min (`useAuth`) — JWT does not expire in long session
 - [ ] Audit actions emitidas: `auth.login_success`, `auth.login_failed`, `auth.mfa_enrolled`, `auth.mfa_failed`, `auth.logout`, `auth.recovery_code_used`
-- [ ] 100% das rotas protegidas falham fechado (redirect, nunca render parcial)
-- [ ] Regression suite cumulativa verde
+- [ ] 100% of protected routes fail closed (redirect, never partial render)
+- [ ] Green cumulative regression suite
 
-## 3. Pré-requisitos
+## 3. Prerequisites
 
 - EPIC-00-foundation completo (Phosphor, sonner, TanStack Query, theme provider, test runners)
 - Migrations 0001-0007 do Supabase aplicadas (inclui `user_organizations`, `platform_admins`, `user_recovery_codes`, `api_audit_log`, helpers `fn_user_org_ids`, `fn_is_platform_admin`)
-- Variáveis env: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_APP_URL`
-- Dev server rodando em `localhost:3001`
+- Env variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_APP_URL`
+- Dev server running on `localhost:3001`
 - Playwright MCP conectado pra QA
-- Pelo menos 1 user seed: 1 admin com email/senha conhecida + 1 agent (Spec 01 §9.3 trigger T-06 já cobre)
+- At least 1 user seed: 1 admin with known email/password + 1 agent (Spec 01 §9.3 trigger T-06 already covers)
 
 ## 4. Architecture Contracts
 
 ### 4.1 Contracts consumidos (de epics anteriores)
 
-| Contract ID | Tipo | Origem | Como usar |
+| Contract ID | Type | Origin | How to use |
 |---|---|---|---|
-| `infra.tanstack-query` | provider | EPIC-00 | `QueryClientProvider` no root layout |
-| `lib.toast` | lib | EPIC-00 | `toast.error(...)` em error handler |
+| `infra.tanstack-query` | providers | EPIC-00 | `QueryClientProvider` in root layout |
+| `lib.toast` | lib | EPIC-00 | `toast.error(...)` in error handler |
 | `lib.phosphor` | lib | EPIC-00 | `import { House, ChatCircle, ... } from '@phosphor-icons/react'` |
-| `hook.useTheme` | react_hook | EPIC-00 | `<ThemeToggle>` consome |
-| `hook.useApiClient` | react_hook | EPIC-00 | Server Actions usam server-side equivalent |
-| `db.user_organizations` | db_table | migration 0001 | Carrega orgs via RLS |
-| `db.platform_admins` | db_table | migration 0001 | Bypass de tenant pra super-admin |
-| `db.user_recovery_codes` | db_table | migration 0001 | Persiste hashes de recovery codes |
-| `db.api_audit_log` | db_table | migration 0001 | Insert append-only de audit actions |
-| `fn.fn_user_org_ids` | sql_fn | migration 0001 | RLS de tenant |
-| `fn.fn_is_platform_admin` | sql_fn | migration 0001 | Gating de `/admin/*` |
+| `hook.useTheme` | react_hook | EPIC-00 | `<ThemeToggle>` consumes |
+| `hook.useApiClient` | react_hook | EPIC-00 | Server Actions use server-side equivalent |
+| `db.user_organizations` | db_table | migration 0001 | Load orgs via RLS |
+| `db.platform_admins` | db_table | migration 0001 | Tenant bypass for super-admin |
+| `db.user_recovery_codes` | db_table | migration 0001 | Persists recovery code hashes |
+| `db.api_audit_log` | db_table | migration 0001 | Insert append-only audit actions |
+| `fn.fn_user_org_ids` | sql_fn | migration 0001 | Tenant RLS |
+| `fn.fn_is_platform_admin` | sql_fn | migration 0001 | `/admin/*` Gating |
 
-### 4.2 Contracts expostos (consumíveis por epics futuros)
+### 4.2 Exposed Contracts (consumable by future epics)
 
-| Contract ID | Tipo | Wave que expõe | Descrição pra consumidores |
+| Contract ID | Type | Wave exposing | Description for consumers |
 |---|---|---|---|
-| `middleware.ts` | next_middleware | S-01.01 | Protege `/app/*` e `/admin/*`; injeta `x-request-id`; refresh JWT < 60s |
-| `route./login` | next_route | S-01.02 | Form email+senha; redirect pra `next` ou `/app/inbox` |
+| `middleware.ts` | next_middleware | S-01.01 | Protects `/app/*` and `/admin/*`; inject `x-request-id`; refresh JWT < 60s |
+| `route./login` | next_route | S-01.02 | Form email+password; redirect to `next` or `/app/inbox` |
 | `action.signInWithPassword` | server_action | S-01.03 | `(input) => Promise<{ ok } \| { error: 'mfa_required' \| 'mfa_enrollment_required' \| 'invalid_credentials' \| 'rate_limited' }>` |
-| `route./login/mfa` | next_route | S-01.04 | TOTP 6 dígitos challenge |
+| `route./login/mfa` | next_route | S-01.04 | TOTP 6-digit challenge |
 | `action.verifyMfa` | server_action | S-01.04 | `(code) => Promise<{ ok } \| { error }>` |
 | `route./login/recovery` | next_route | S-01.05 | Recovery code 8 chars; reset MFA |
 | `action.useRecoveryCode` | server_action | S-01.05 | `(email, code) => Promise<{ ok, reset_mfa: true }>` |
 | `hook.useAuth` | react_hook | S-01.06 | `() => { user, signOut, refreshing, isAuthenticated }` (auto-refresh 40min) |
-| `hook.useUser` | react_hook | S-01.06 | `() => User` (throws se ausente — usar dentro de `(app)` layout) |
+| `hook.useUser` | react_hook | S-01.06 | `() => User` (throws if absent — use within `(app)` layout) |
 | `hook.useActiveOrg` | react_hook | S-01.06 | `() => { orgId, name, role }` |
-| `hook.usePermission` | react_hook | S-01.06 | `(action: string) => boolean` derivado da matriz RBAC Spec 01 §5 |
-| `action.signOut` | server_action | S-01.07 | `() => Promise<void>` (limpa cookie + redirect) |
+| `hook.usePermission` | react_hook | S-01.06 | `(action: string) => boolean` derived from RBAC Spec 01 §5 |
+| `action.signOut` | server_action | S-01.07 | `() => Promise<void>` (clear cookie + redirect) |
 | `layout.app-authenticated` | next_layout | S-01.08 | `app/(app)/layout.tsx` — sidebar 240px + topbar 56px |
 | `ui.<Sidebar>` | react_component | S-01.09 | Phosphor icons; collapse via cookie `sidebar_collapsed` |
-| `ui.<TopBar>` | react_component | S-01.10 | Slots: tenant switcher, busca Cmd+K, user menu |
-| `ui.<TenantSwitcher>` | react_component | S-01.10 | Lista orgs do user; chama Server Action `setActiveOrg` |
+| `ui.<TopBar>` | react_component | S-01.10 | Slots: tenant switcher, Cmd+K search, user menu |
+| `ui.<TenantSwitcher>` | react_component | S-01.10 | User org list; calls Server Action `setActiveOrg` |
 | `ui.<UserMenu>` | react_component | S-01.10 | Avatar + dropdown logout/profile/theme |
-| `ui.<ThemeToggle>` | react_component | S-01.10 | Wrapper sobre `useTheme` |
+| `ui.<ThemeToggle>` | react_component | S-01.10 | Wrapper over `useTheme` |
 | `ui.<MfaEnrollModal>` | react_component | S-01.11 | Blocker; QR + TOTP input + display once recovery codes |
-| `ui.<RecoveryCodesPanel>` | react_component | S-01.12 | Lista 10 codes com copy-all e download .txt |
-| `cookie.sb-deskcomm-auth` | cookie | S-01.01 | Nome canônico do cookie de sessão Supabase em todos os ambientes |
+| `ui.<RecoveryCodesPanel>` | react_component | S-01.12 | List 10 codes with copy-all and download .txt |
+| `cookie.sb-deskcomm-auth` | cookie | S-01.01 | Canonical session cookie name Supabase in all environments |
 | `cookie.active_org` | cookie | S-01.10 | `httpOnly`, `sameSite=strict` |
 | `cookie.sidebar_collapsed` | cookie | S-01.09 | Boolean `'1' \| '0'` |
-| `event.audit.auth.*` | domain_event | S-01.03/04/05/07 | Inseridos em `api_audit_log` (Spec 01 §6.1) |
+| `event.audit.auth.*` | domain_event | S-01.03/04/05/07 | Inserted in `api_audit_log` (Spec 01 §6.1) |
 
-## 5. Stories (em ordem de dependência)
+## 5. Stories (in order of dependence)
 
-> Cada story abaixo vira UMA wave do epic-executor. Wave 1 = primeira story; wave 12 = última. Deps internos respeitados pela ordem.
+> Each story below becomes ONE wave of the epic-executor. Wave 1 = first story; wave 12 = last. Internal deps respected by order.
 
 ---
 
-### S-01.01 — Middleware de proteção de rotas
+### S-01.01 — Route Protection Middleware
 
 **Points**: 3 | **Priority**: P0 | **Deps**: (none) | **FR refs**: Spec 09 §3.2, Spec 01 §4.1, Sitemap §1
 
-#### Contexto
+#### Context
 
-Primeira pedra do shell autenticado. Sem middleware nada funciona — qualquer rota `/app/*` ou `/admin/*` precisa falhar fechado pra usuário sem cookie. Decisão lockada: **cookie name canônico = `sb-deskcomm-auth`** em todos os ambientes (dev/staging/prod). Lista pública (`PUBLIC_PATHS`) inclui `/`, `/login`, `/login/mfa`, `/login/recovery`, `/api/v1/webhooks/*`, `/api/v1/health`. `/admin/*` exige `fn_is_platform_admin()` true além de auth.
+First shell stone authenticated. Without middleware nothing works — any route `/app/*` or `/admin/*` must fail closed for the user without a cookie. Locked decision: **canonical cookie name = `sb-deskcomm-auth`** in all environments (dev/staging/prod). Public list (`PUBLIC_PATHS`) includes `/`, `/login`, `/login/mfa`, `/login/recovery`, `/api/v1/webhooks/*`, `/api/v1/health`. `/admin/*` requires `fn_is_platform_admin()` true in addition to auth.
 
 #### Files to create
 
-- `middleware.ts` — proteção de rotas, refresh < 60s, inject `x-request-id`
-- `lib/auth/public-paths.ts` — array de regex compartilhado
+- `middleware.ts` — route protection, refresh < 60s, inject `x-request-id`
+- `lib/auth/public-paths.ts` — shared regex array
 - `tests/middleware.spec.ts` — Playwright e2e
 
 #### Files to modify
 
-- `next.config.ts` — garantir `output: 'standalone'` ainda válido (não tocar se já ok)
+- `next.config.ts` — ensure `output: 'standalone'` is still valid (do not touch if already ok)
 
 #### Implementation steps (sequential)
 
-1. Criar `lib/auth/public-paths.ts` com `PUBLIC_PATHS` regex array
-2. Criar `middleware.ts` espelhando Spec 09 §3.2 (createServerClient ssr, getUser, redirect com `next` query)
+1. Create `lib/auth/public-paths.ts` with the `PUBLIC_PATHS` regex array
+2. Create `middleware.ts` following Spec 09 §3.2 (createServerClient ssr, getUser, redirect with `next` query)
 3. Adicionar gating de `/admin/*` via `supabase.rpc('fn_is_platform_admin')` → redirect `/403` se false
-4. Configurar `matcher` excluindo assets estáticos
-5. Forçar nome de cookie: `cookieOptions: { name: 'sb-deskcomm-auth', sameSite: 'strict', httpOnly: true, secure: true }` (dev pode `secure: false` via env)
+4. Configure `matcher` excluding static assets
+5. Force cookie name: `cookieOptions: { name: 'sb-deskcomm-auth', sameSite: 'strict', httpOnly: true, secure: true }` (dev can `secure: false` via env)
 6. Escrever Playwright spec
 
 #### Acceptance Criteria
@@ -167,13 +167,13 @@ Then JWT é refreshado e Set-Cookie sai com novo token
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | e2e | Redirect anônimo | Playwright: `goto('/app/inbox')` → expect URL `/login?next=...` |
-| t2 | e2e | Redirect admin sem permissão | Login como agent, `goto('/admin')` → expect `/403` |
-| t3 | api | Health pública | `curl /api/v1/health` sem cookie → 200 |
+| t1 | e2e | Anonymous Redirect | Playwright: `goto('/app/inbox')` → expect URL `/login?next=...` |
+| t2 | e2e | Redirect admin without permission | Login as agent, `goto('/admin')` → expect `/403` |
+| t3 | api | Public health | `curl /api/v1/health` without cookie → 200 |
 | t4 | api | Header injection | Inspect response headers em qualquer rota → `x-request-id` presente |
-| t5 | rls | Cookie name canônico | Inspect Set-Cookie em login → `sb-deskcomm-auth=...` |
+| t5 | rls | Cookie canonical name | Inspect Set-Cookie on login → `sb-deskcomm-auth=...` |
 
 #### Architecture contracts emitted
 
@@ -187,35 +187,35 @@ exposes:
     options: "{ httpOnly, sameSite: strict, secure: true (prod), path: / }"
 ```
 
-#### Decisões a registrar
+#### Decisions to record
 
-- **D-01.01**: Cookie de sessão chama-se `sb-deskcomm-auth` em todos os ambientes (locked)
+- **D-01.01**: Session cookie is called `sb-deskcomm-auth` in all environments (locked)
 - **D-01.02**: `/admin/*` faz RPC `fn_is_platform_admin` no middleware (1 round-trip extra aceito por security)
 
 #### Definition of Done
 
-- [ ] Todos os ACs passam em Playwright
-- [ ] `pnpm typecheck` zero erros novos
-- [ ] `pnpm lint` zero erros novos
-- [ ] Sem warnings no console em dev
+- [ ] All ACs pass Playwright
+- [ ] `pnpm typecheck` zero new errors
+- [ ] `pnpm lint` zero new errors
+- [ ] No warnings in the console in dev
 - [ ] Commit `feat(EPIC-01): middleware [wave 1]`
 - [ ] Contracts registrados no state file
-- [ ] Sem regressão em waves anteriores (none — primeira wave)
+- [ ] No regression in previous waves (none — first wave)
 
 ---
 
-### S-01.02 — Página `/login` com form email+senha
+### S-01.02 — Page `/login` with form email+password
 
 **Points**: 3 | **Priority**: P0 | **Deps**: S-01.01 | **FR refs**: Sitemap §2 (`/login`), Journeys J1 step 1, ADR-08
 
 #### Contexto
 
-Tela pública, server component que renderiza um `<LoginForm>` client. Form via `react-hook-form` + Zod resolver (ADR-08). Não chama Server Action ainda — apenas valida e exibe states (loading/error). A action vem na próxima story.
+Public screen, server component that renders a `<LoginForm>` client. Form via `react-hook-form` + Zod resolve (ADR-08). It doesn't call Server Action yet — it just validates and displays states (loading/error). The action comes in the next story.
 
 #### Files to create
 
 - `app/(public)/login/page.tsx` — server component (metadata, layout)
-- `app/(public)/layout.tsx` — layout público minimal (logo centralizada, sem sidebar)
+- `app/(public)/layout.tsx` — minimal public layout (centered logo, no sidebar)
 - `components/auth/LoginForm.tsx` — client component com RHF
 - `lib/auth/schemas.ts` — `loginSchema = z.object({ email, password })`
 
@@ -225,11 +225,11 @@ Tela pública, server component que renderiza um `<LoginForm>` client. Form via 
 
 #### Implementation steps
 
-1. Criar `(public)/layout.tsx` com container centralizado max-w-sm
-2. Criar `loginSchema` em `lib/auth/schemas.ts`
-3. Criar `<LoginForm>` com fields email/password, useForm + zodResolver
+1. Create `(public)/layout.tsx` with a centered max-w-sm container
+2. Create `loginSchema` in `lib/auth/schemas.ts`
+3. Create `<LoginForm>` with email/password fields, useForm + zodResolver
 4. Renderizar erros inline (`<FormMessage>`) e estado disabled durante submit
-5. Wire submit handler com placeholder `console.log` (action vem em S-01.03)
+5. Wire submit handler with placeholder `console.log` (action comes in S-01.03)
 6. Garantir aria-labels + autoComplete corretos (`email`, `current-password`)
 
 #### Acceptance Criteria
@@ -254,10 +254,10 @@ Then card cabe sem scroll horizontal
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | Form renderiza | Playwright: `getByLabel('Email')`, `getByLabel('Senha')`, `getByRole('button', { name: /Entrar/ })` |
-| t2 | ui | Validação Zod inline | Submit com email vazio → `getByText('Email obrigatório')` |
+| t2 | ui | Zod inline validation | Submit with empty email → `getByText('Email obrigatório')` |
 | t3 | a11y | Tab order | Playwright: tab × 3 → submit focused |
 | t4 | ui | Mobile layout | Resize 375 → screenshot diff vs baseline |
 
@@ -276,16 +276,16 @@ exposes:
     file: "lib/auth/schemas.ts"
 ```
 
-#### Decisões a registrar
+#### Decisions to record
 
-- **D-01.03**: Schemas de form moram em `lib/auth/schemas.ts`, compartilhados entre client e Server Action
+- **D-01.03**: Form schemas live in `lib/auth/schemas.ts`, shared between client and Server Action
 
 #### Definition of Done
 
 - [ ] ACs passam
 - [ ] Typecheck/lint limpos
 - [ ] Commit `feat(EPIC-01): /login page + form [wave 2]`
-- [ ] Regression: middleware ainda redireciona
+- [ ] Regression: middleware still redirects
 
 ---
 
@@ -295,7 +295,7 @@ exposes:
 
 #### Contexto
 
-Lógica server-side do login. Reuso do pseudo-código da Spec 01 §4.1 — Server Action (não API route) porque é form simples com revalidação. Trata 4 outcomes: ok / `invalid_credentials` / `mfa_required` / `mfa_enrollment_required` / `rate_limited`. Em `mfa_required` retorna sucesso parcial e redireciona pra `/login/mfa` (cookie `mfa_pending` curto). Em `mfa_enrollment_required` redireciona pra `/login/mfa` em modo enrollment (S-01.11 trata).
+Server-side login logic. Reuse of pseudo-code from Spec 01 §4.1 — Server Action (not API route) because it is a simple form with revalidation. Handles 4 outcomes: ok / `invalid_credentials` / `mfa_required` / `mfa_enrollment_required` / `rate_limited`. At `mfa_required` it returns partial success and redirects to `/login/mfa` (short `mfa_pending` cookie). In `mfa_enrollment_required` it redirects to `/login/mfa` in enrollment mode (S-01.11 handles).
 
 #### Files to create
 
@@ -306,16 +306,16 @@ Lógica server-side do login. Reuso do pseudo-código da Spec 01 §4.1 — Serve
 
 #### Files to modify
 
-- `components/auth/LoginForm.tsx` — wire `useFormStatus` + invocação da action; redirect baseado em retorno
+- `components/auth/LoginForm.tsx` — wire `useFormStatus` + action invocation; return-based redirect
 
 #### Implementation steps
 
-1. Criar `lib/audit/actions.ts` com union de `auth.*` (Spec 01 §6.1)
-2. Criar `lib/audit/index.ts` com função `audit()` que insere em `api_audit_log` via service role
-3. Criar helpers em `lib/auth/server.ts`
-4. Criar Server Action `signInWithPassword` espelhando Spec 01 §4.1 pseudocódigo
-5. Mapear erros pra discriminated union de retorno (sem throws)
-6. No client: ao receber `mfa_required` → set cookie `mfa_pending` (1min) e `redirect('/login/mfa')`
+1. Create `lib/audit/actions.ts` with union of `auth.*` (Spec 01 §6.1)
+2. Create `lib/audit/index.ts` with function `audit()` that inserts into `api_audit_log` via service role
+3. Create helpers in `lib/auth/server.ts`
+4. Create Server Action `signInWithPassword` mirroring Spec 01 §4.1 pseudocode
+5. Map errors to discriminated return union (no throws)
+6. No client: when receiving `mfa_required` → set cookie `mfa_pending` (1min) and `redirect('/login/mfa')`
 7. Audit `auth.login_success` e `auth.login_failed`
 8. Rate limit (Spec 01 §7.4) — 5 tentativas / 15min por IP+email_hash; em fallback degrada open
 
@@ -351,14 +351,14 @@ Then resposta { error: 'rate_limited' } e UI mostra cooldown
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | e2e | Login agent ok | Playwright: form submit → URL `/app/inbox` |
 | t2 | e2e | Login admin → mfa | Playwright: form submit admin → URL `/login/mfa` |
 | t3 | api | Audit row inserida | Supabase query `SELECT * FROM api_audit_log WHERE action='auth.login_success' ORDER BY created_at DESC LIMIT 1` |
-| t4 | e2e | Erro inválido | Submit com password errada → toast/inline "incorretos" |
+| t4 | e2e | Invalid error | Submit with wrong password → "incorrect" toast/inline |
 | t5 | rls | Rate limit | Loop 6 attempts → 6º bloqueado |
-| t6 | e2e | Next param respeitado | `/login?next=/app/contacts` → após login URL = `/app/contacts` |
+| t6 | e2e | Next stop respected | `/login?next=/app/contacts` → after login URL = `/app/contacts` |
 
 #### Architecture contracts emitted
 
@@ -379,9 +379,9 @@ exposes:
     payload: "{ email_hash, reason }"
 ```
 
-#### Decisões a registrar
+#### Decisions to record
 
-- **D-01.04**: Login é Server Action (não `/api/v1/auth/login` route) — pra UI humana. Bearer/server-to-server sai por API route (vem em EPIC-10/11)
+- **D-01.04**: Login is Server Action (not `/api/v1/auth/login` route) — for human UI. Bearer/server-to-server exits via API route (comes in EPIC-10/11)
 - **D-01.05**: MFA pending state via cookie `mfa_pending` httpOnly TTL 60s
 
 #### Definition of Done
@@ -389,17 +389,17 @@ exposes:
 - [ ] ACs passam (incluindo audit query)
 - [ ] Typecheck/lint limpos
 - [ ] Commit `feat(EPIC-01): signInWithPassword action [wave 3]`
-- [ ] Regression: anônimo ainda redirecionado; /login ainda renderiza
+- [ ] Regression: anonymous still redirected; /login still renders
 
 ---
 
-### S-01.04 — Página `/login/mfa` + verify
+### S-01.04 — Page `/login/mfa` + verify
 
 **Points**: 3 | **Priority**: P0 | **Deps**: S-01.03 | **FR refs**: Spec 01 §4.1/§4.2, Journeys J1 step 2
 
 #### Contexto
 
-Recebe usuário com cookie `mfa_pending=1`. Mostra `<TOTPInput>` (6 dígitos, auto-submit ao 6º char). Server Action `verifyMfa` chama `supabase.auth.mfa.challenge` + `verify`. Em sucesso: limpa `mfa_pending`, audit `auth.mfa_success` (alias de `login_success` com flag), redirect `next || /app/inbox`. Em falha: audit `auth.mfa_failed`, mensagem "Código inválido". 3 falhas → bloqueia 5min.
+Receives user with cookie `mfa_pending=1`. Shows `<TOTPInput>` (6 digits, auto-submit to 6th char). Server Action `verifyMfa` calls `supabase.auth.mfa.challenge` + `verify`. On success: clear `mfa_pending`, audit `auth.mfa_success` (alias of `login_success` with flag), redirect `next || /app/inbox`. On failure: audit `auth.mfa_failed`, message "Invalid code". 3 failures → blocks 5min.
 
 #### Files to create
 
@@ -413,11 +413,11 @@ Recebe usuário com cookie `mfa_pending=1`. Mostra `<TOTPInput>` (6 dígitos, au
 
 #### Implementation steps
 
-1. Criar `<TOTPInput>` com 6 inputs `inputMode="numeric"` + auto-focus next
-2. Criar page server component que verifica cookie `mfa_pending` ou redirect `/login`
-3. Criar `verifyMfa` action espelhando Spec 01 §4.2 (challenge + verify)
-4. Mapear erros: `mfa_invalid`, `mfa_expired`, `mfa_locked` (após 3 fails)
-5. Audit em ambos os outcomes
+1. Create `<TOTPInput>` with 6 inputs `inputMode="numeric"` + auto-focus next
+2. Create a page server component that checks the `mfa_pending` cookie or redirects to `/login`
+3. Create the `verifyMfa` action following Spec 01 §4.2 (challenge + verify)
+4. Map errors: `mfa_invalid`, `mfa_expired`, `mfa_locked` (after 3 fails)
+5. Audit in both outcomes
 
 #### Acceptance Criteria
 
@@ -443,13 +443,13 @@ Then redirect pra /login
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | e2e | Auto-advance TOTP | Playwright: type "1" no box 1 → focus box 2 |
-| t2 | e2e | Auto-submit ao 6º char | type 6 dígitos → form submitted sem clicar |
-| t3 | e2e | TOTP correto | gerar TOTP via lib (test fixture) → submit → /app/inbox |
+| t1 | e2e | Auto-advance TOTP | Playwright: type "1" in box 1 → focus box 2 |
+| t2 | e2e | Auto-submit to 6th char | type 6 digits → form submitted without clicking |
+| t3 | e2e | Correct TOTP | generate TOTP via the library (test fixture) → submit → /app/inbox |
 | t4 | api | Audit failed | submit "000000" → audit row mfa_failed |
-| t5 | e2e | Sem cookie → redirect | `goto('/login/mfa')` sem mfa_pending → /login |
+| t5 | e2e | No cookie → redirect | `goto('/login/mfa')` without mfa_pending → /login |
 
 #### Architecture contracts emitted
 
@@ -469,17 +469,17 @@ exposes:
 - [ ] ACs passam
 - [ ] Typecheck/lint limpos
 - [ ] Commit `feat(EPIC-01): mfa challenge [wave 4]`
-- [ ] Regression: agent sem MFA ainda loga direto
+- [ ] Regression: agent without MFA still logs in directly
 
 ---
 
-### S-01.05 — Página `/login/recovery` + reset MFA
+### S-01.05 — Page `/login/recovery` + MFA reset
 
 **Points**: 3 | **Priority**: P1 | **Deps**: S-01.04 | **FR refs**: Spec 01 §4.5, Journeys J4 step 2, Sitemap §2
 
 #### Contexto
 
-Saída de emergência quando user perde TOTP. Form pede email + recovery code (8 chars). Server Action verifica hash em `user_recovery_codes` (single-use), marca `used_at`, força regeneração de TOTP no próximo login, emite `auth.recovery_code_used`. Após sucesso → redireciona pra `/login/mfa?enrollment=1` (S-01.11 recobre).
+Emergency exit when user loses TOTP. Form asks for email + recovery code (8 chars). Server Action checks hash at `user_recovery_codes` (single-use), marks `used_at`, forces TOTP regeneration on next login, issues `auth.recovery_code_used`. After success → redirects to `/login/mfa?enrollment=1` (S-01.11 recovers).
 
 #### Files to create
 
@@ -495,7 +495,7 @@ Saída de emergência quando user perde TOTP. Form pede email + recovery code (8
 
 1. Form `email + recovery_code` (RHF + Zod, code regex `[A-Z0-9]{8}`)
 2. Action: `select id, code_hash, used_at from user_recovery_codes where user_id=(...) and code_hash=sha256($code) and used_at is null`
-3. Se válido: `update used_at=now(), used_ip=...`; resetar TOTP via `supabase.auth.admin.mfa.deleteFactor` (todos factors)
+3. If valid: `update used_at=now(), used_ip=...`; reset TOTP via `supabase.auth.admin.mfa.deleteFactor` (all factors)
 4. Audit `auth.recovery_code_used` com `metadata: { masked_code }`
 5. Redirect pra `/login/mfa?enrollment=1`
 
@@ -524,12 +524,12 @@ Then mesma mensagem genérica (sem leak de existência)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | e2e | Recovery flow ok | Seed code → submit → URL `/login/mfa?enrollment=1` |
-| t2 | db | Single-use enforced | Tentar mesmo code 2× → 2ª falha |
+| t2 | db | Single-use enforced | Try same code 2× → 2nd failure |
 | t3 | api | Audit row | Query `auth.recovery_code_used` |
-| t4 | e2e | Mensagem genérica | Code inválido vs já-usado → mesma mensagem |
+| t4 | e2e | Generic message | Invalid vs already-used code → same message |
 
 #### Definition of Done
 
@@ -545,7 +545,7 @@ Then mesma mensagem genérica (sem leak de existência)
 
 #### Contexto
 
-Coração do shell. Hooks ficam em `lib/auth/hooks/` (NÃO em `hooks/` direto — convenção pra auth domain). `useAuth` faz auto-refresh com `setInterval(40min)` chamando `supabase.auth.refreshSession()` (Spec 09 §3.6). `usePermission` lê role do `useActiveOrg` e cruza com matriz RBAC declarada em `lib/auth/rbac.ts` (Spec 01 §5).
+Shell heart. Hooks are in `lib/auth/hooks/` (NOT in direct `hooks/` — convention for auth domain). `useAuth` does auto-refresh with `setInterval(40min)` calling `supabase.auth.refreshSession()` (Spec 09 §3.6). `usePermission` reads role from `useActiveOrg` and crosses it with the RBAC matrix declared in `lib/auth/rbac.ts` (Spec 01 §5).
 
 #### Files to create
 
@@ -563,12 +563,12 @@ Coração do shell. Hooks ficam em `lib/auth/hooks/` (NÃO em `hooks/` direto �
 
 #### Implementation steps
 
-1. Criar matriz RBAC em `lib/auth/rbac.ts` cobrindo todas as actions da Spec 01 §5
-2. Criar `<AuthProvider>` que recebe `initialUser`, `initialOrgs`, `initialActiveOrg` do server e popula context + TanStack Query cache (`['auth']`, `['orgs']`, `['active-org']`)
-3. `useAuth`: retorna `{ user, isAuthenticated, signOut, refreshing }` + `useEffect` com `setInterval(40 * 60_000)` chamando `refreshSession`
-4. `useUser`: throws se ausente (uso só dentro de `(app)`)
-5. `useActiveOrg`: lê de query cache + cookie `active_org`
-6. `usePermission(action)`: cruza role de `useActiveOrg` com `rbac[role][action]`; super-admin sempre true
+1. Create RBAC matrix in `lib/auth/rbac.ts` covering all Spec 01 §5 actions
+2. Create `<AuthProvider>` which receives `initialUser`, `initialOrgs`, `initialActiveOrg` from the server and populates context + TanStack Query cache (`['auth']`, `['orgs']`, `['active-org']`)
+3. `useAuth`: returns `{ user, isAuthenticated, signOut, refreshing }` + `useEffect` with `setInterval(40 * 60_000)` calling `refreshSession`
+4. `useUser`: throws if absent (use only within `(app)`)
+5. `useActiveOrg`: reads from query cache + cookie `active_org`
+6. `usePermission(action)`: crosses the role of `useActiveOrg` with `rbac[role][action]`; super-admin always true
 7. Unit tests pra rbac matrix + hooks (renderHook)
 
 #### Acceptance Criteria
@@ -599,12 +599,12 @@ Then retorna true
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | unit | RBAC matrix | Vitest: `rbac.agent['leads.delete']` === false |
 | t2 | unit | usePermission | renderHook com mock active org agent → permission false |
-| t3 | e2e | Auto-refresh | Spy em `refreshSession`, fast-forward timer 40min → spy called |
-| t4 | unit | useUser throws | render fora de provider → throws |
+| t3 | e2e | Auto-refresh | Spy at `refreshSession`, fast-forward timer 40min → spy called |
+| t4 | unit | useUserthrows | render outside provider → throws |
 
 #### Architecture contracts emitted
 
@@ -628,9 +628,9 @@ exposes:
     description: "Matriz declarativa Role × Action conforme Spec 01 §5"
 ```
 
-#### Decisões a registrar
+#### Decisions to record
 
-- **D-01.06**: Hooks de auth ficam em `lib/auth/hooks/`, não em `hooks/` (separação de domínio crítico)
+- **D-01.06**: Auth hooks are in `lib/auth/hooks/`, not `hooks/` (critical domain separation)
 - **D-01.07**: Auto-refresh JWT a cada 40min via `setInterval` no `useAuth` — JWT TTL Supabase default 1h
 
 #### Definition of Done
@@ -647,7 +647,7 @@ exposes:
 
 #### Contexto
 
-Server Action `signOut` que chama `supabase.auth.signOut()` server-side, deleta cookies (`sb-deskcomm-auth`, `active_org`, `mfa_pending` se existir, `sidebar_collapsed`), audit `auth.logout`, `redirect('/login')`. Botão dispara via `<UserMenu>` (componente vem em S-01.10, mas action precisa estar pronta).
+Server Action `signOut` which calls `supabase.auth.signOut()` server-side, deletes cookies (`sb-deskcomm-auth`, `active_org`, `mfa_pending` if exists, `sidebar_collapsed`), audit `auth.logout`, `redirect('/login')`. Button fires via `<UserMenu>` (component comes in S-01.10, but action needs to be ready).
 
 #### Files to create
 
@@ -655,12 +655,12 @@ Server Action `signOut` que chama `supabase.auth.signOut()` server-side, deleta 
 
 #### Files to modify
 
-- `lib/auth/hooks/useAuth.ts` — wire `signOut` no retorno
+- `lib/auth/hooks/useAuth.ts` — wire `signOut` into the return value
 
 #### Implementation steps
 
-1. Server Action `signOut` com `requireAuth()` no topo
-2. `supabase.auth.signOut({ scope: 'local' })` (não desloga outros devices)
+1. Server Action `signOut` with `requireAuth()` at the top
+2. `supabase.auth.signOut({ scope: 'local' })` (does not log out other devices)
 3. Limpar cookies via `cookies().delete(...)`
 4. Audit `auth.logout`
 5. `redirect('/login')`
@@ -683,10 +683,10 @@ Then redirecionado pra /login (middleware)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | e2e | Logout limpa cookie | Login → invocar action → cookie ausente |
-| t2 | e2e | Pós-logout protected | goto /app/inbox → /login |
+| t1 | e2e | Logout clears cookie | Login → invoke action → cookie missing |
+| t2 | e2e | Post-logout protected | goto /app/inbox → /login |
 | t3 | api | Audit row | query `auth.logout` |
 
 #### Definition of Done
@@ -702,13 +702,13 @@ Then redirecionado pra /login (middleware)
 
 #### Contexto
 
-Shell autenticado base. Grid: sidebar fixa 240px (collapsable pra 64px) + topbar fixa 56px + main area com `<Outlet>`. Server component que faz `requireAuth()`, carrega user/orgs/active-org e injeta no `<AuthProvider>`. Reserva slots pros componentes que vêm nas próximas waves (Sidebar S-01.09, TopBar S-01.10).
+Base authenticated shell. Grid: fixed sidebar 240px (collapsible to 64px) + fixed topbar 56px + main area with `<Outlet>`. Server component that does `requireAuth()`, loads user/orgs/active-org and injects it into `<AuthProvider>`. Reserve slots for components coming in the next waves (Sidebar S-01.09, TopBar S-01.10).
 
 #### Files to create
 
 - `app/(app)/layout.tsx` — server component
-- `app/(app)/_components/AppShell.tsx` — client wrapper que usa cookie `sidebar_collapsed`
-- `app/(app)/page.tsx` — redirect pra `/app/inbox` (placeholder até EPIC-03)
+- `app/(app)/_components/AppShell.tsx` — client wrapper that uses the `sidebar_collapsed` cookie
+- `app/(app)/page.tsx` — redirect to `/app/inbox` (placeholder up to EPIC-03)
 
 #### Files to modify
 
@@ -718,8 +718,8 @@ Shell autenticado base. Grid: sidebar fixa 240px (collapsable pra 64px) + topbar
 
 1. Layout server component: `requireAuth()` + `loadUserOrgs()` + read cookie `active_org`
 2. Pass initial state pro `<AuthProvider>` (S-01.06)
-3. `<AppShell>` client com grid 240px / 1fr e topbar absoluta
-4. Slots placeholder pra Sidebar e TopBar (renderiza `<aside>` e `<header>` vazios — preenchidos nas próximas waves)
+3. `<AppShell>` client with 240px / 1fr grid and absolute topbar
+4. Slots placeholder for Sidebar and TopBar (renders `<aside>` and `<header>` empty — filled in the next waves)
 5. Read cookie `sidebar_collapsed` no server pra evitar flash
 
 #### Acceptance Criteria
@@ -744,11 +744,11 @@ Then primeira org é selecionada como default e cookie setado
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | e2e | Layout grid | Playwright: `aside` width 240; `header` height 56 |
-| t2 | e2e | Sem flash colapso | Cookie set → reload → screenshot ainda colapsado |
-| t3 | e2e | Default org | Login → cookie `active_org` setado |
+| t1 | e2e | Grid layout | Playwright: `aside` width 240; `header` height 56 |
+| t2 | e2e | No flash collapse | Cookie set → reload → screenshot still collapsed |
+| t3 | e2e | Default org | Login → cookie `active_org` set |
 
 #### Architecture contracts emitted
 
@@ -772,7 +772,7 @@ exposes:
 
 #### Contexto
 
-Sidebar fixa com nav items: **Inbox** (ChatCircle), **Kanban** (Kanban), **Contacts** (Users), **Settings** (Gear). Phosphor é único pacote (ADR-05). Item ativo via `usePathname`. Collapse via botão no rodapé que toggla cookie `sidebar_collapsed` via Server Action.
+Fixed sidebar with nav items: **Inbox** (ChatCircle), **Kanban** (Kanban), **Contacts** (Users), **Settings** (Gear). Phosphor is single package (ADR-05). Active item via `usePathname`. Collapse via button in the footer that toggla cookie `sidebar_collapsed` via Server Action.
 
 #### Files to create
 
@@ -787,9 +787,9 @@ Sidebar fixa com nav items: **Inbox** (ChatCircle), **Kanban** (Kanban), **Conta
 #### Implementation steps
 
 1. `<SidebarItem>` com props `{ href, icon, label, collapsed }` + active state via `usePathname`
-2. `<Sidebar>`: lista de nav items + footer com `<SidebarToggle>`
+2. `<Sidebar>`: list of nav items + footer with `<SidebarToggle>`
 3. Server Action `toggleSidebar()` que flipa cookie
-4. Tooltip nos items quando colapsado (Tooltip não instalado ainda — usar `title` HTML como fallback aceito)
+4. Tooltip on items when collapsed (Tooltip not installed yet — use `title` HTML as accepted fallback)
 5. Visual matches DS density-aerada (DS §04)
 
 #### Acceptance Criteria
@@ -814,11 +814,11 @@ Then label aparece via title tooltip
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | e2e | Nav funciona | Click Inbox → URL /app/inbox |
-| t2 | e2e | Active state | URL /app/inbox → item Inbox tem aria-current="page" |
-| t3 | e2e | Collapse persistido | Toggle → reload → ainda colapsada |
+| t1 | e2e | Nav works | Click Inbox → URL /app/inbox |
+| t2 | e2e | Active state | URL /app/inbox → Inbox item has aria-current="page" |
+| t3 | e2e | Collapse persisted | Toggle → reload → still collapsed |
 | t4 | a11y | aria-current | Inspect DOM |
 
 #### Architecture contracts emitted
@@ -848,7 +848,7 @@ exposes:
 
 #### Contexto
 
-Topbar 56px com 3 zonas: esquerda (`<TenantSwitcher>` se 2+ orgs), centro (botão "Buscar... Cmd+K" — só trigger; modal vem em epic futuro), direita (`<UserMenu>` com avatar, dropdown profile/theme/logout). `setActiveOrg` Server Action conforme Spec 09 §11.
+Topbar 56px with 3 zones: left (`<TenantSwitcher>` if 2+ orgs), center ("Search... Cmd+K" button — trigger only; modal comes in future epic), right (`<UserMenu>` with avatar, dropdown profile/theme/logout). `setActiveOrg` Server Action as per Spec 09 §11.
 
 #### Files to create
 
@@ -866,10 +866,10 @@ Topbar 56px com 3 zonas: esquerda (`<TenantSwitcher>` se 2+ orgs), centro (botã
 #### Implementation steps
 
 1. `<TopBar>` grid layout
-2. `<TenantSwitcher>`: `<DropdownMenu>` shadcn com lista de orgs do user; click → `setActiveOrg(id)` action; visualmente esconde se só 1 org
+2. `<TenantSwitcher>`: `<DropdownMenu>` shadcn with list of user orgs; click → `setActiveOrg(id)` action; visually hides if only 1 org
 3. `<SearchTrigger>`: button + kbd hint "⌘K"; `useHotkeys('mod+k', () => ...)` (placeholder console.log)
 4. `<UserMenu>`: avatar via `<Avatar>` + `<DropdownMenu>` com items [Profile, Theme submenu, Sair]
-5. `<ThemeToggle>` consome `useTheme` (EPIC-00)
+5. `<ThemeToggle>` consumes `useTheme` (EPIC-00)
 6. Logout item invoca `signOut` action (S-01.07)
 
 #### Acceptance Criteria
@@ -901,12 +901,12 @@ Then TenantSwitcher não renderiza (visual hide)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | e2e | Switch tenant | Click switcher → assert cookie + layout reload |
 | t2 | e2e | Cmd+K | Press → assert handler called |
 | t3 | e2e | Logout via menu | Open menu → click Sair → URL /login |
-| t4 | e2e | Theme toggle | Click → cookie theme atualiza, classe `dark` toggla |
+| t4 | e2e | Theme toggle | Click → theme cookie updates, `dark` class toggles |
 | t5 | a11y | Dropdown teclado | Tab into menu → arrow keys → enter |
 
 #### Architecture contracts emitted
@@ -936,19 +936,19 @@ exposes:
 
 ---
 
-### S-01.11 — Force MFA enrollment pra admin sem MFA
+### S-01.11 — Force MFA enrollment for admins without MFA
 
 **Points**: 4 | **Priority**: P0 | **Deps**: S-01.10 | **FR refs**: Spec 01 §4.1 (mfa_enrollment_required), Journeys J4 step 4
 
 #### Contexto
 
-Admin/platform_admin que loga sem MFA cadastrado **não pode** acessar app — tela bloqueadora `<MfaEnrollModal>` no layout `(app)` que renderiza acima de tudo até enrollment completar. Modal mostra QR code (Spec 01 §4.2 enrollment), TOTP input pra confirmar, e ao verify mostra os 10 recovery codes (display once — S-01.12 trata o componente).
+Admin/platform_admin who logs in without registered MFA **cannot** access app — blocking screen `<MfaEnrollModal>` in layout `(app)` that renders above everything until enrollment completes. Modal shows QR code (Spec 01 §4.2 enrollment), TOTP input to confirm, and when verifying shows the 10 recovery codes (display once — S-01.12 treats the component).
 
 #### Files to create
 
 - `components/auth/MfaEnrollModal.tsx`
-- `app/actions/auth/enrollMfa.ts` — chama `supabase.auth.mfa.enroll`, retorna QR
-- `app/actions/auth/confirmMfaEnroll.ts` — verify + gera recovery codes + audit `auth.mfa_enrolled`
+- `app/actions/auth/enrollMfa.ts` — calls `supabase.auth.mfa.enroll`, returns QR
+- `app/actions/auth/confirmMfaEnroll.ts` — verify + generate recovery codes + audit `auth.mfa_enrolled`
 
 #### Files to modify
 
@@ -958,11 +958,11 @@ Admin/platform_admin que loga sem MFA cadastrado **não pode** acessar app — t
 #### Implementation steps
 
 1. Helper `requiresMfa(role, isPlatformAdmin)` (true se admin || platform_admin)
-2. Layout server check: se `requiresMfa && !mfaEnrolled` → render `<MfaEnrollModal>` único; **não** renderiza Sidebar/TopBar/Outlet
+2. Layout server check: if `requiresMfa && !mfaEnrolled` → render `<MfaEnrollModal>` single; **doesn't** render Sidebar/TopBar/Outlet
 3. `enrollMfa` action: `supabase.auth.mfa.enroll({ factorType: 'totp' })` → `{ factor_id, qr_svg, uri }`
-4. `confirmMfaEnroll(code)`: challenge + verify; em sucesso gera 10 recovery codes (8 chars random base32), persiste hashes em `user_recovery_codes`, audit `auth.mfa_enrolled`, retorna `{ recovery_codes: [...] }` UMA vez
-5. Modal mostra QR → TOTP input → após verify mostra `<RecoveryCodesPanel>` (S-01.12) → botão "Concluí, salvei meus códigos" → reload pra acessar app
-6. Modal não pode ser fechado via Esc/click outside (blocker real)
+4. `confirmMfaEnroll(code)`: challenge + verify; on success generate 10 recovery codes (8 random base32 chars), persist hashes in `user_recovery_codes`, audit `auth.mfa_enrolled`, return `{ recovery_codes: [...] }` ONCE
+5. Modal shows QR → TOTP input → after verifying shows `<RecoveryCodesPanel>` (S-01.12) → "I'm done, I saved my codes" button → reload to access app
+6. Modal cannot be closed via Esc/click outside (real blocker)
 
 #### Acceptance Criteria
 
@@ -995,14 +995,14 @@ Then MFA modal NÃO aparece (não é mandatório)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | e2e | Modal blocker | Login admin novo → modal visível, esc não fecha |
-| t2 | e2e | QR renderiza | Inspect img/svg presente |
+| t1 | e2e | Modal blocker | New admin login → modal visible, esc does not close |
+| t2 | e2e | QR renders | Inspect img/svg present |
 | t3 | e2e | Confirm flow | Type valid TOTP → recovery codes view aparece |
 | t4 | db | Recovery codes persistidos | `SELECT count(*) FROM user_recovery_codes WHERE user_id=...` = 10 |
 | t5 | api | Audit | `auth.mfa_enrolled` existe |
-| t6 | e2e | Agent sem modal | Login agent → goes direto |
+| t6 | e2e | Agent without modal | Login agent → goes direct |
 
 #### Architecture contracts emitted
 
@@ -1020,15 +1020,15 @@ exposes:
     id: "audit.auth.mfa_enrolled"
 ```
 
-#### Decisões a registrar
+#### Decisions to record
 
-- **D-01.08**: Force-MFA é gating do layout `(app)`, não do middleware — escolha pra evitar cold path no middleware (DB query extra) e centralizar a lógica de produto
+- **D-01.08**: Force-MFA is gating of the layout `(app)`, not of the middleware — choose to avoid cold path in the middleware (extra DB query) and centralize the product logic
 
 #### Definition of Done
 
 - [ ] ACs passam
 - [ ] Commit `feat(EPIC-01): force mfa enrollment [wave 11]`
-- [ ] Regression: agent ainda acessa app sem modal; admin com MFA ainda passa direto
+- [ ] Regression: agent still accesses app without modal; admin with MFA still passes straight through
 
 ---
 
@@ -1038,25 +1038,25 @@ exposes:
 
 #### Contexto
 
-Componente `<RecoveryCodesPanel>` reusável: lista 10 codes em grid 2×5, botões "Copiar todos" (clipboard), "Baixar .txt" (blob download), e checkbox obrigatório "Salvei meus códigos em local seguro". Usado em (a) modal de enrollment (S-01.11) e (b) `/app/settings/security/mfa` (regenerate — Server Action `regenerateRecoveryCodes` do catálogo Spec 09 §11, wireado em EPIC-10 mas componente exposto agora).
+Reusable `<RecoveryCodesPanel>` component: lists 10 codes in a 2×5 grid, buttons "Copy all" (clipboard), "Download .txt" (blob download), and mandatory checkbox "I saved my codes in a safe place". Used in (a) enrollment modal (S-01.11) and (b) `/app/settings/security/mfa` (regenerate — Server Action `regenerateRecoveryCodes` from the Spec 09 §11 catalog, wired in EPIC-10 but exposed component now).
 
 #### Files to create
 
 - `components/auth/RecoveryCodesPanel.tsx`
-- `lib/auth/recovery-codes.ts` — gerador (10 × 8 chars `[A-Z0-9]`, sem ambíguos `0/O/1/I`)
+- `lib/auth/recovery-codes.ts` — generator (10 × 8 chars `[A-Z0-9]`, unambiguous `0/O/1/I`)
 
 #### Files to modify
 
-- `components/auth/MfaEnrollModal.tsx` — usar `<RecoveryCodesPanel>` na fase pós-verify
+- `components/auth/MfaEnrollModal.tsx` — use `<RecoveryCodesPanel>` in the post-verify phase
 
 #### Implementation steps
 
-1. `generateRecoveryCodes(): string[]` em `lib/auth/recovery-codes.ts` — `crypto.randomBytes` + base32 alphabet sem `0OIL1`
+1. `generateRecoveryCodes(): string[]` in `lib/auth/recovery-codes.ts` — `crypto.randomBytes` + base32 alphabet without `0OIL1`
 2. `<RecoveryCodesPanel>` com props `{ codes: string[], onAcknowledge: () => void }`
 3. Grid 2×5 mono font; copy via `navigator.clipboard.writeText(codes.join('\n'))`
 4. Download .txt via `Blob` + `URL.createObjectURL`
-5. Checkbox + botão "Continuar" disabled até checkbox marcado
-6. Toast success após copy
+5. Checkbox + "Continue" button disabled until checkbox checked
+6. Toast success after copy
 
 #### Acceptance Criteria
 
@@ -1087,11 +1087,11 @@ Then nenhum contém 0/O/1/I/L
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | e2e | Copy clipboard | Click → assert clipboard via Playwright `evaluate(navigator.clipboard.readText)` |
 | t2 | e2e | Download .txt | Click → expect download event |
-| t3 | unit | Gerador sem ambíguos | Vitest: gera 1000× e assert nenhum char ambíguo |
+| t3 | unit | Unambiguous Generator | Vitest: generates 1000× and assert no ambiguous char |
 | t4 | a11y | Continuar disabled | Inspect aria-disabled |
 
 #### Architecture contracts emitted
@@ -1109,59 +1109,59 @@ exposes:
 
 - [ ] ACs passam
 - [ ] Commit `feat(EPIC-01): recovery codes panel [wave 12]`
-- [ ] **Regression suite cumulativa do epic verde**
+- [ ] **Green epic cumulative regression suite**
 
 ---
 
-## 6. Regression Suite Cumulativo (esperado ao final)
+## 6. Regression Suite Cumulative (expected at the end)
 
-| Categoria | # de tests | Origem |
+| Category | # of tests | Origin |
 |---|---|---|
 | UI rendering | 14 | S-01.02, .04, .05, .08, .09, .10, .11, .12 |
 | Server Actions / API | 9 | S-01.03, .04, .05, .07, .10, .11 (×2) |
-| RLS / audit | 6 | S-01.03, .04, .05, .07, .11 |
+| RLS/audit | 6 | S-01.03, .04, .05, .07, .11 |
 | Middleware redirect | 3 | S-01.01 |
 | RBAC unit | 4 | S-01.06 |
 | A11y (tab order, aria-current, dropdown keyboard) | 4 | S-01.02, .09, .10 |
-| Persistência cookie (sidebar, theme, active_org) | 3 | S-01.08, .09, .10 |
+| Cookie persistence (sidebar, theme, active_org) | 3 | S-01.08, .09, .10 |
 | **Total** | **~43** | |
 
-## 7. Riscos & Mitigações específicos do epic
+## 7. Epic-Specific Risks & Mitigations
 
-| Risco | Severidade | Mitigação |
+| Risk | Severity | Mitigation |
 |---|---|---|
-| Cookie name divergente entre dev e prod quebra refresh silenciosamente | Alta | D-01.01: nome único `sb-deskcomm-auth` em todos envs; teste cobre |
-| Middleware DB roundtrip (`fn_is_platform_admin`) adiciona latência em `/admin/*` | Média | Aceitar — só super-admin paga; cache curto opcional em wave futura |
-| Auto-refresh JWT a cada 40min causa request burst se 100+ usuários | Baixa | Spread aleatório: `40min + jitter(0-2min)` no `setInterval` |
-| Force-MFA modal pode ser bypassado se layout falhar | Alta | Server-side check no layout (não client); render condicional total — Sidebar/TopBar simplesmente não montam |
-| Recovery codes vazam via log se devs logarem `confirmMfaEnroll` retorno | Crítica | Audit metadata exclui codes; lint rule futura proíbe `console.log` no path `app/actions/auth/*` |
-| TOTP input com auto-submit dispara antes de paste completo | Baixa | Detect paste event e diferir submit por 50ms |
+| Cookie name divergence between dev and prod breaks refresh silently | High | D-01.01: unique name `sb-deskcomm-auth` in all envs; copper test |
+| DB roundtrip middleware (`fn_is_platform_admin`) adds latency at `/admin/*` | Average | Accept — only super-admin pays; optional short cache in future wave |
+| Auto-refresh JWT every 40min causes request burst if 100+ users | Low | Random spread: `40min + jitter(0-2min)` at `setInterval` |
+| Force-MFA modal can be bypassed if layout fails | High | Server-side check on layout (not client); full conditional render — Sidebar/TopBar just doesn't mount |
+| Recovery codes leak via log if devs log in `confirmMfaEnroll` return | Review | Audit metadata excludes codes; future lint rule prohibits `console.log` in path `app/actions/auth/*` |
+| TOTP input with auto-submit fires before paste complete | Low | Detect paste event and defer submit by 50ms |
 
-## 8. Decisões arquiteturais novas que este epic introduz
+## 8. New architectural decisions this epic introduces
 
-- **ADR-13**: Hooks de domínio crítico (auth) ficam em `lib/auth/hooks/`, não em `hooks/` — separação de blast radius (D-01.06)
-- **ADR-14**: Cookie de sessão Supabase nomeado `sb-deskcomm-auth` em todos os ambientes (D-01.01)
-- **ADR-15**: Force-MFA é gating do layout `(app)`, não do middleware (D-01.08)
-- **ADR-16**: Login flow é Server Action (não API route) — API route reservada pra Bearer/server-to-server (D-01.04)
-- **ADR-17**: JWT auto-refresh a cada 40min com jitter no `useAuth`
+- **ADR-13**: Critical domain (auth) hooks are at `lib/auth/hooks/`, not `hooks/` — blast radius separation (D-01.06)
+- **ADR-14**: Session cookie Supabase named `sb-deskcomm-auth` in all environments (D-01.01)
+- **ADR-15**: Force-MFA is gating the `(app)` layout, not the middleware (D-01.08)
+- **ADR-16**: Login flow is Server Action (not API route) — API route reserved for Bearer/server-to-server (D-01.04)
+- **ADR-17**: JWT auto-refresh every 40min with jitter at `useAuth`
 
-## 9. Anexos
+## 9. Attachments
 
-- Screen flow refs: `docs/design-system/screen-flow/01-sitemap.md` §2 (auth), `02-journeys.md` J1 e J4
+- Screen flow refs: `docs/design-system/screen-flow/01-sitemap.md` §2 (auth), `02-journeys.md` J1 and J4
 - Specs refs: `01-spec-platform-base.md` §4 (auth flow), §5 (RBAC), §6.1 (audit auth.*); `09-spec-frontend-backend-integration.md` §3 (auth propagation), §11 (Server Actions), §13 Tier 1
 - Design system refs: `06-components.md` (Avatar, DropdownMenu, Dialog, Toast), `05-iconography-phosphor.md`, `04-density-aerada.md`, `08-accessibility.md`
 - Business rules: L-04 (force-MFA admin), T-02 (audit cross-tenant), T-06 (seed)
-- Reconciliation log: ver `docs/specs/RECONCILIATION-LOG.md` pra eventuais R-XX que tocam auth
+- Reconciliation log: see `docs/specs/RECONCILIATION-LOG.md` for any R-XX that plays auth
 
 ---
 
 ## ✅ Wave Completion Log
 
-Concluído em 2026-04-28 (sessões 1-2).
+Completed 2026-04-28 (sessions 1-2).
 
 | Wave | Story | Commit |
 |------|-------|--------|
-| 1 | S-01.01 Middleware proteção (cookie sb-deskcomm-auth) | `1310d4e` |
+| 1 | S-01.01 Middleware protection (sb-deskcomm-auth cookie) | `1310d4e` |
 | 2 | S-01.02 /login page (RHF+Zod) | `60990bb` |
 | 3 | S-01.03 signInWithPassword + audit | `60990bb` |
 | 4 | S-01.04 /login/mfa challenge (TOTPInput auto-advance) | `b7acbc6` |
@@ -1174,15 +1174,15 @@ Concluído em 2026-04-28 (sessões 1-2).
 | 11 | S-01.11 MfaEnrollGate + MfaEnrollModal | `b7acbc6` |
 | 12 | S-01.12 RecoveryCodesPanel + lib/auth/recovery-codes | `b7acbc6` |
 
-### Bugs caçados na E2E manual
-1. Cookie name mismatch (server.ts/browser.ts não passavam cookieOptions.name)
+### Bugs hunted in manual E2E
+1. Cookie name mismatch (server.ts/browser.ts did not pass cookieOptions.name)
 2. Server Action cookie propagation race — fixado com `redirect()` server-side
-3. Route group `(app)` produzia URLs sem `/app` prefix → renomeado pra `app/app/`
-4. Phosphor icons em RSC — usar variant `/dist/ssr`
-5. `organizations.name` não existe — schema real tem `display_name`
+3. Route group `(app)` produced URLs without the `/app` prefix → renamed to `app/app/`
+4. Phosphor icons in RSC — use variant `/dist/ssr`
+5. `organizations.name` does not exist — real schema has `display_name`
 6. Service role placeholder — refatorado pra user-scoped client + RLS-safe queries
 
 ### Seed admin user
-- Email: `rafael@maudibrasil.com.br` / Senha: `DeskcommAdmin@2026` (TROCAR APÓS PRIMEIRO LOGIN)
-- Criado via GoTrue REST signup + email confirmado via SQL + membership inserida
-- Role: admin → MfaEnrollGate aparece no primeiro login
+- Email: `rafael@maudibrasil.com.br` / Password: `DeskcommAdmin@2026` (CHANGE AFTER FIRST LOGIN)
+- Created via GoTrue REST signup + email confirmed via SQL + membership inserted
+- Role: admin → MfaEnrollGate appears on first login

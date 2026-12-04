@@ -8,30 +8,27 @@ import { logger } from "@/lib/logger";
 import { normalizarInstante } from "@/lib/ai/elegibilidade/gate";
 import { PRAZO_MAX_MINUTOS, PRAZO_MIN_MINUTOS } from "@/lib/escalacao/devolucao-automatica";
 
-/** O prazo documentado acima, e o que vale quando a empresa não ajustou nada. */
+
 export const PRAZO_PADRAO_DO_SILENCIO_MINUTOS = 60;
 
-/**
- * O prazo PADRÃO em milissegundos — o que vale para quem nunca abriu a tela.
- * Ver "O prazo, e por que o padrão é 60 minutos" na docstring do módulo.
- */
+
 export const PRAZO_DO_SILENCIO_MS = PRAZO_PADRAO_DO_SILENCIO_MINUTOS * 60 * 1000;
 
-/** Lê `settings.routing.manual_reply_silence_minutes` sem nunca lançar. */
+
 export function lerPrazoDoSilencioManualMinutos(settings: unknown): number {
   const routing = (settings as { routing?: unknown } | null)?.routing;
-  const valor = (routing as { manual_reply_silence_minutes?: unknown } | null)
+  const value = (routing as { manual_reply_silence_minutes?: unknown } | null)
     ?.manual_reply_silence_minutes;
-  if (typeof valor !== "number" || !Number.isFinite(valor)) return PRAZO_PADRAO_DO_SILENCIO_MINUTOS;
-  if (valor < PRAZO_MIN_MINUTOS || valor > PRAZO_MAX_MINUTOS) return PRAZO_PADRAO_DO_SILENCIO_MINUTOS;
-  return Math.floor(valor);
+  if (typeof value !== "number" || !Number.isFinite(value)) return PRAZO_PADRAO_DO_SILENCIO_MINUTOS;
+  if (value < PRAZO_MIN_MINUTOS || value > PRAZO_MAX_MINUTOS) return PRAZO_PADRAO_DO_SILENCIO_MINUTOS;
+  return Math.floor(value);
 }
 
 /**
  * O prazo da empresa, em ms. Falha ao ler (rede, RLS, organização sumida) é o
  * padrão:
  */
-async function prazoDoSilencioDaEmpresaMs(
+async function deadlineOfSilenceFromCompanyMs(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<number> {
@@ -59,45 +56,30 @@ async function prazoDoSilencioDaEmpresaMs(
   }
 }
 
-/** Motivo gravado quando uma pessoa responde pelo canal, fora do CRM. */
+
 export const MOTIVO_ATENDIMENTO_MANUAL = "Manual support through the channel (reply outside the CRM)";
 
-/**
- * Motivo gravado quando o operador manda `#off` do celular. Separado do motivo
- * acima de propósito:
- */
+
 export const MOTIVO_COMANDO_OFF = "#off command sent from the phone";
 
 export interface PausaPorAtendimentoManualInput {
   organizationId: string;
   conversationId: string;
-  /** Rótulo da origem do evento, só para log (o adapter que chamou se identifica). */
+
   canal?: string;
-  /** Texto gravado em `last_handoff_reason`. Default = `MOTIVO_ATENDIMENTO_MANUAL`. */
+
   motivo?: string;
-  /**
-   * `true` grava `'infinity'` (só `#on` pelo celular ou "devolver ao automático"
-   * na tela religam) em vez do prazo.
-   */
+
   duravel?: boolean;
-  /**
-   * O instante da fala humana. INJETADO para o teste não depender do relógio
-   * real:
-   */
+
   agora?: Date;
-  /**
-   * O aviso de que a pausa NÃO foi garantida (#534) — chamado só nesse caso,
-   * com o motivo nomeado.
-   */
-  avisar?: (falha: FalhaDaPausa) => void | Promise<void>;
+
+  avisar?: (failure: FalhaDaPausa) => void | Promise<void>;
 }
 
-/**
- * POR QUE a pausa não foi garantida. Nomeado porque os dois motivos de zero
- * linhas pedem tratamentos opostos (#534) e porque `false` anônimo é …
- */
+
 export type MotivoDaPausaNaoGravada =
-  /** A conversa não existe nesta organização — repetir nunca resolve. */
+
   | "conversa_inexistente"
   /** A linha existe, mas a escrita não é visível — nem depois da repetição. */
   | "corrida_persistente"
@@ -108,22 +90,22 @@ export type MotivoDaPausaNaoGravada =
   /** Exceção inesperada no caminho. */
   | "erro_inesperado";
 
-/** O que aconteceu de verdade. */
+
 export type ResultadoDaPausa =
   | { pausada: true; gravada: boolean }
   | { pausada: false; motivo: MotivoDaPausaNaoGravada; detalhe?: string };
 
-type LeituraDaConversa =
+type ConversationRead =
   | { estado: "ok"; botSilencedUntil: string | null }
   | { estado: "ausente" }
   | { estado: "erro"; detalhe: string };
 
-/** Uma leitura da conversa, sem lançar. */
-async function lerConversa(
+
+async function readConversation(
   admin: SupabaseClient,
   organizationId: string,
   conversationId: string,
-): Promise<LeituraDaConversa> {
+): Promise<ConversationRead> {
   try {
     const { data, error } = await admin
       .from("conversations")
@@ -145,24 +127,24 @@ async function lerConversa(
   }
 }
 
-type EscritaDaPausa =
+type PauseWrite =
   | { estado: "ok"; linhas: number }
   | { estado: "erro"; detalhe: string };
 
-/** UMA escrita da pausa. `linhas` é o que torna a pausa observável. */
-async function escreverPausa(
+
+async function writePause(
   admin: SupabaseClient,
   input: PausaPorAtendimentoManualInput,
-  gravado: string,
+  recorded: string,
   motivo: string,
-  agora: Date,
-): Promise<EscritaDaPausa> {
+  now: Date,
+): Promise<PauseWrite> {
   try {
     const { data, error } = await admin
       .from("conversations")
       .update({
-        bot_silenced_until: gravado,
-        last_handoff_at: agora.toISOString(),
+        bot_silenced_until: recorded,
+        last_handoff_at: now.toISOString(),
         last_handoff_reason: motivo,
       })
       .eq("organization_id", input.organizationId)
@@ -175,51 +157,48 @@ async function escreverPausa(
   }
 }
 
-/** O instante do silêncio em vigor, em ms (`-Infinity` = sem silêncio). */
-function instanteDoSilencio(valor: string | null): number {
-  // Instante ilegível é tratado como "sem silêncio". A leitura conservadora
-  // seria não pausar, e ela deixaria a IA falando por cima do humano — o …
-  const normalizado = normalizarInstante(valor);
-  if (normalizado === null) return Number.NEGATIVE_INFINITY;
-  return normalizado instanceof Date ? normalizado.getTime() : normalizado;
+
+function instantOfSilence(valueLocal: string | null): number {
+
+
+  const normalized = normalizarInstante(valueLocal);
+  if (normalized === null) return Number.NEGATIVE_INFINITY;
+  return normalized instanceof Date ? normalized.getTime() : normalized;
 }
 
-/**
- * Pausa a IA numa conversa porque uma pessoa respondeu por fora do CRM, pelo
- * prazo da empresa (padrão de 60 min) a contar de `agora` — com MOTIVO quando …
- */
+
 export async function pausarIaPorAtendimentoManualDetalhado(
   admin: SupabaseClient,
   input: PausaPorAtendimentoManualInput,
 ): Promise<ResultadoDaPausa> {
-  const agora = input.agora ?? new Date();
+  const nowLocal = input.agora ?? new Date();
   const motivo = input.motivo ?? MOTIVO_ATENDIMENTO_MANUAL;
 
   try {
-    // Dentro do `try`: um instante inválido não pode derrubar a ingestão.
-    const propostoMs = input.duravel
+
+    const proposedMs = input.duravel
       ? Number.POSITIVE_INFINITY
-      : agora.getTime() + (await prazoDoSilencioDaEmpresaMs(admin, input.organizationId));
-    const gravado = input.duravel ? "infinity" : new Date(propostoMs).toISOString();
+      : nowLocal.getTime() + (await deadlineOfSilenceFromCompanyMs(admin, input.organizationId));
+    const recordedLocal = input.duravel ? "infinity" : new Date(proposedMs).toISOString();
 
-    let leitura = await lerConversa(admin, input.organizationId, input.conversationId);
+    let read = await readConversation(admin, input.organizationId, input.conversationId);
 
-    // "Não achei a conversa" ainda não é veredito: a linha pode ter acabado de
-    // nascer (ou a leitura pegou uma réplica atrasada).
-    if (leitura.estado === "ausente") {
-      leitura = await lerConversa(admin, input.organizationId, input.conversationId);
+
+
+    if (read.estado === "ausente") {
+      read = await readConversation(admin, input.organizationId, input.conversationId);
     }
 
-    if (leitura.estado === "erro") {
+    if (read.estado === "erro") {
       logger.warn("[atendimento-manual] leitura da conversa falhou — IA não pausada", {
         organization_id: input.organizationId,
         conversation_id: input.conversationId,
-        detail: leitura.detalhe,
+        detail: read.detalhe,
       });
-      return { pausada: false, motivo: "leitura_falhou", detalhe: leitura.detalhe };
+      return { pausada: false, motivo: "leitura_falhou", detalhe: read.detalhe };
     }
-    if (leitura.estado === "ausente") {
-      // Segunda leitura, mesma resposta: repetir a escrita não mudaria nada.
+    if (read.estado === "ausente") {
+
       logger.error("[atendimento-manual] pausa impossível — conversa inexistente nesta organização", {
         organization_id: input.organizationId,
         conversation_id: input.conversationId,
@@ -228,13 +207,13 @@ export async function pausarIaPorAtendimentoManualDetalhado(
       return { pausada: false, motivo: "conversa_inexistente" };
     }
 
-    // NUNCA encurta um silêncio maior já em vigor. `Infinity` (handoff formal)
-    // vence qualquer prazo finito; uma janela mais longa que a nossa também.
-    if (instanteDoSilencio(leitura.botSilencedUntil) >= propostoMs) {
+
+
+    if (instantOfSilence(read.botSilencedUntil) >= proposedMs) {
       return { pausada: true, gravada: false };
     }
 
-    const primeira = await escreverPausa(admin, input, gravado, motivo, agora);
+    const primeira = await writePause(admin, input, recordedLocal, motivo, nowLocal);
     if (primeira.estado === "erro") {
       logger.warn("[atendimento-manual] pausa da IA não gravada", {
         organization_id: input.organizationId,
@@ -248,14 +227,14 @@ export async function pausarIaPorAtendimentoManualDetalhado(
         organization_id: input.organizationId,
         conversation_id: input.conversationId,
         canal: input.canal ?? "desconhecido",
-        silenciada_ate: gravado,
+        silenciada_ate: recordedLocal,
         motivo,
       });
       return { pausada: true, gravada: true };
     }
 
-    // Zero linhas é o mesmo que erro: o `error` do supabase-js fica `null` e só
-    // a contagem denuncia.
+
+
     logger.warn(
       "[atendimento-manual] pausa da IA não gravada — nenhuma linha afetada; relendo para separar corrida de conversa inexistente",
       {
@@ -265,18 +244,18 @@ export async function pausarIaPorAtendimentoManualDetalhado(
       },
     );
 
-    const relida = await lerConversa(admin, input.organizationId, input.conversationId);
-    if (relida.estado === "erro") {
+    const reread = await readConversation(admin, input.organizationId, input.conversationId);
+    if (reread.estado === "erro") {
       logger.error("[atendimento-manual] releitura falhou depois de zero linhas — pausa NÃO garantida", {
         organization_id: input.organizationId,
         conversation_id: input.conversationId,
-        detail: relida.detalhe,
+        detail: reread.detalhe,
       });
-      return { pausada: false, motivo: "leitura_falhou", detalhe: relida.detalhe };
+      return { pausada: false, motivo: "leitura_falhou", detalhe: reread.detalhe };
     }
-    if (relida.estado === "ausente") {
-      // A linha sumiu entre a leitura e a escrita (DELETE concorrente) — ou
-      // nunca existiu. Repetir a escrita não muda esse veredito.
+    if (reread.estado === "ausente") {
+
+
       logger.error("[atendimento-manual] conversa desapareceu entre a leitura e a escrita — pausa impossível", {
         organization_id: input.organizationId,
         conversation_id: input.conversationId,
@@ -285,22 +264,22 @@ export async function pausarIaPorAtendimentoManualDetalhado(
       return { pausada: false, motivo: "conversa_inexistente" };
     }
 
-    // Corrida confirmada: a linha ESTÁ lá. UMA repetição — nunca um laço.
-    const segunda = await escreverPausa(admin, input, gravado, motivo, agora);
-    if (segunda.estado === "erro") {
+
+    const second = await writePause(admin, input, recordedLocal, motivo, nowLocal);
+    if (second.estado === "erro") {
       logger.error("[atendimento-manual] repetição da pausa falhou — IA não pausada", {
         organization_id: input.organizationId,
         conversation_id: input.conversationId,
-        detail: segunda.detalhe,
+        detail: second.detalhe,
       });
-      return { pausada: false, motivo: "escrita_falhou", detalhe: segunda.detalhe };
+      return { pausada: false, motivo: "escrita_falhou", detalhe: second.detalhe };
     }
-    if (segunda.linhas > 0) {
+    if (second.linhas > 0) {
       logger.info("[atendimento-manual] IA pausada na repetição — corrida resolvida", {
         organization_id: input.organizationId,
         conversation_id: input.conversationId,
         canal: input.canal ?? "desconhecido",
-        silenciada_ate: gravado,
+        silenciada_ate: recordedLocal,
         motivo,
       });
       return { pausada: true, gravada: true };
@@ -314,26 +293,23 @@ export async function pausarIaPorAtendimentoManualDetalhado(
     });
     return { pausada: false, motivo: "corrida_persistente" };
   } catch (err) {
-    const detalhe = err instanceof Error ? err.message.slice(0, 160) : "erro";
+    const detailLocal = err instanceof Error ? err.message.slice(0, 160) : "erro";
     logger.warn("[atendimento-manual] pausa da IA lançou", {
       organization_id: input.organizationId,
       conversation_id: input.conversationId,
-      detail: detalhe,
+      detail: detailLocal,
     });
-    return { pausada: false, motivo: "erro_inesperado", detalhe };
+    return { pausada: false, motivo: "erro_inesperado", detalhe: detailLocal };
   }
 }
 
-/**
- * Pausa a IA numa conversa porque uma pessoa respondeu por fora do CRM, pelo
- * prazo da empresa (`lerPrazoDoSilencioManualMinutos`;
- */
+
 export async function pausarIaPorAtendimentoManual(
   admin: SupabaseClient,
   input: PausaPorAtendimentoManualInput,
 ): Promise<boolean> {
-  const resultado = await pausarIaPorAtendimentoManualDetalhado(admin, input);
-  if (resultado.pausada) return resultado.gravada;
+  const result = await pausarIaPorAtendimentoManualDetalhado(admin, input);
+  if (result.pausada) return result.gravada;
 
   logger.error(
     "[atendimento-manual] PAUSA NÃO GARANTIDA — o chamador não pode seguir como se a IA estivesse pausada",
@@ -341,8 +317,8 @@ export async function pausarIaPorAtendimentoManual(
       organization_id: input.organizationId,
       conversation_id: input.conversationId,
       canal: input.canal ?? "desconhecido",
-      motivo: resultado.motivo,
-      detalhe: resultado.detalhe,
+      motivo: result.motivo,
+      detalhe: result.detalhe,
     },
   );
 
@@ -353,16 +329,16 @@ export async function pausarIaPorAtendimentoManual(
         organizationId: input.organizationId,
         conversationId: input.conversationId,
         canal: input.canal,
-        motivo: resultado.motivo,
-        detalhe: resultado.detalhe,
+        motivo: result.motivo,
+        detalhe: result.detalhe,
       });
     } catch (err) {
-      // O aviso é a SEGUNDA rede. Se ele falhar, a falha original continua
-      // visível no erro acima e no retorno — não vira sucesso.
+
+
       logger.warn("[atendimento-manual] aviso da pausa não gravada lançou", {
         organization_id: input.organizationId,
         conversation_id: input.conversationId,
-        motivo: resultado.motivo,
+        motivo: result.motivo,
         detail: err instanceof Error ? err.message.slice(0, 160) : "erro",
       });
     }
@@ -370,7 +346,7 @@ export async function pausarIaPorAtendimentoManual(
   return false;
 }
 
-/** O que o chamador precisa saber para avisar alguém da falha. */
+
 export interface FalhaDaPausa {
   organizationId: string;
   conversationId: string;
@@ -379,17 +355,14 @@ export interface FalhaDaPausa {
   detalhe?: string;
 }
 
-/** O motivo a carregar no resultado do chamador — `null` quando a IA está pausada. */
+
 export function motivoDaPausaNaoGravada(
-  resultado: ResultadoDaPausa,
+  resultLocal: ResultadoDaPausa,
 ): MotivoDaPausaNaoGravada | null {
-  return resultado.pausada ? null : resultado.motivo;
+  return resultLocal.pausada ? null : resultLocal.motivo;
 }
 
-/**
- * Pausa DURÁVEL (`'infinity'`) — o `#off` do celular, e a resposta manual de quem
- * ligou "Comandos pelo celular". A regra é a mesma de cima; só o prazo muda.
- */
+
 export async function pausarIaDuravelmenteDetalhado(
   admin: SupabaseClient,
   input: Omit<PausaPorAtendimentoManualInput, "duravel">,
@@ -397,7 +370,7 @@ export async function pausarIaDuravelmenteDetalhado(
   return pausarIaPorAtendimentoManualDetalhado(admin, { ...input, duravel: true });
 }
 
-/** Atalho booleano da pausa durável — `true` só quando GRAVOU; avisa na falha. */
+
 export async function pausarIaDuravelmente(
   admin: SupabaseClient,
   input: Omit<PausaPorAtendimentoManualInput, "duravel">,

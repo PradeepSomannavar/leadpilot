@@ -1,7 +1,3 @@
-/**
- * Captura as fotos do curso ilustrado: executa cada passo das lições no app
- * REAL e grava a foto + a posição medida de cada destaque.
- */
 import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -20,44 +16,43 @@ import { abrirManifestoDaRodada } from "./manifesto";
 import { exigirHttpLocal } from "./seguranca";
 import { type Acao, type Alvo, Modulo, chaveDoPasso } from "./licao";
 
-const RAIZ = path.dirname(new URL(import.meta.url).pathname);
-const SAIDA = pastaDaSaida();
-const FOTOS = path.join(SAIDA, "capturas");
+const ROOT = path.dirname(new URL(import.meta.url).pathname);
+const OUTPUT = pastaDaSaida();
+const PHOTOS = path.join(OUTPUT, "capturas");
 const URL_BASE = exigirHttpLocal(process.env.CURSO_URL ?? "http://127.0.0.1:3460");
-const LARGURA = 1440;
-const ALTURA = 900;
+const WIDTH = 1440;
+const HEIGHT = 900;
 
-type Caixa = { x: number; y: number; w: number; h: number };
+type Box = { x: number; y: number; w: number; h: number };
 export type Captura = {
   foto: string;
-  /** Versão do app fotografado, independente do checkout onde se monta o curso. */
   versao?: string;
   capturado_em?: string;
   idioma?: "pt-BR" | "es";
   commit_fonte?: string;
-  destaques: Array<Caixa & { rotulo: string; tipo: string }>;
-  clicar: Caixa | null;
+  destaques: Array<Box & { rotulo: string; tipo: string }>;
+  clicar: Box | null;
 };
 
-type Raiz = Pick<
+type Root = Pick<
   Page,
   "getByTestId" | "getByRole" | "getByLabel" | "getByPlaceholder" | "getByText" | "locator"
 >;
 
 export function localizar(
-  raiz: Raiz,
+  root: Root,
   a: Omit<Alvo, "dentro"> & { dentro?: Alvo["dentro"] },
 ): Locator {
   a = alvoNoIdioma(a);
-  const base: Raiz = a.dentro ? localizar(raiz, a.dentro) : raiz;
+  const base: Root = a.dentro ? localizar(root, a.dentro) : root;
   const exact = a.exato ?? false;
-  const nome = a.nome === undefined ? undefined : a.regex ? new RegExp(a.nome) : a.nome;
+  const name = a.nome === undefined ? undefined : a.regex ? new RegExp(a.nome) : a.nome;
   let l: Locator;
   if (a.testid) l = base.getByTestId(a.testid);
   else if (a.role)
     l = base.getByRole(
       a.role as Parameters<Page["getByRole"]>[0],
-      nome === undefined ? {} : { name: nome, exact },
+      name === undefined ? {} : { name: name, exact },
     );
   else if (a.rotulo) l = base.getByLabel(a.rotulo, { exact });
   else if (a.placeholder) l = base.getByPlaceholder(a.placeholder, { exact });
@@ -66,12 +61,12 @@ export function localizar(
   return a.n === undefined ? l : l.nth(a.n);
 }
 
-export async function medir(page: Page, a: Alvo): Promise<Caixa> {
+export async function medir(page: Page, a: Alvo): Promise<Box> {
   const l = localizar(page, a);
   await l.waitFor({ state: "visible", timeout: 8_000 });
   const b = await l.boundingBox();
   if (!b) throw new Error("sem caixa (fora da tela?)");
-  return caixaNaFoto(b, LARGURA, ALTURA);
+  return caixaNaFoto(b, WIDTH, HEIGHT);
 }
 
 export async function executar(page: Page, a: Acao) {
@@ -95,15 +90,12 @@ export async function executar(page: Page, a: Acao) {
   if (a.acao === "click") await l.click({ timeout: 8_000 });
   else if (a.acao === "hover") await l.hover({ timeout: 8_000 });
   else await l.fill(textoDaInterface(a.valor), { timeout: 8_000 });
-  await page.waitForTimeout(600); // animação de abertura de menu/diálogo
+  await page.waitForTimeout(600);
 }
 
-/** Esqueletos e regiões ocupadas na foto ensinam uma tela que ainda não chegou. */
 export async function esperarCarregar(page: Page) {
   await page.waitForLoadState("networkidle");
   await page.waitForFunction(
-    // Os divs cobrem o carregamento legado do Funil. Ícones e a bolinha de
-    // saúde de Conexões também pulsam, mas não representam carregamento.
     () =>
       ![
         ...document.querySelectorAll("[data-esqueleto], [aria-busy='true'], div.animate-pulse"),
@@ -113,10 +105,6 @@ export async function esperarCarregar(page: Page) {
   );
 }
 
-/**
- * O clique deixa um anel de foco no botão, que na foto parece uma caixa sem
- * explicação.
- */
 export async function tirarFocoDeClique(page: Page) {
   await page.evaluate(() => {
     const el = document.activeElement as HTMLElement | null;
@@ -127,47 +115,44 @@ export async function tirarFocoDeClique(page: Page) {
   });
 }
 
-/** Congela o que muda entre rodadas e atrapalharia a foto. */
 export const CSS_DE_FOTO = `*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;caret-color:transparent!important}
 [data-sonner-toaster],nextjs-portal{display:none!important}`;
 
-export async function entrar(page: Page, papel: string, urlBase = URL_BASE) {
-  const contas: Record<string, { email: string; senha: string }> = JSON.parse(
-    readFileSync(path.join(RAIZ, "saida", "contas.json"), "utf8"),
+export async function entrar(page: Page, role: string, urlBase = URL_BASE) {
+  const accounts: Record<string, { email: string; senha: string }> = JSON.parse(
+    readFileSync(path.join(ROOT, "saida", "contas.json"), "utf8"),
   );
-  const c = contas[papel];
-  if (!c) throw new Error(`curso/saida/contas.json não tem a conta "${papel}"`);
+  const c = accounts[role];
+  if (!c) throw new Error(`curso/saida/contas.json não tem a conta "${role}"`);
   await page.goto(`${urlBase}/login`);
   await page.waitForLoadState("networkidle");
-  // pressSequentially: o fill() não dispara os listeners do React Hook Form do login
-  for (const [sel, valor] of [
+  for (const [sel, value] of [
     ['input[type="email"]', c.email],
     ['input[type="password"]', c.senha],
   ] as const) {
-    const campo = page.locator(sel);
-    await campo.focus();
-    await campo.pressSequentially(valor, { delay: 15 });
+    const field = page.locator(sel);
+    await field.focus();
+    await field.pressSequentially(value, { delay: 15 });
   }
   await page.keyboard.press("Enter");
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 20_000 });
 }
 
-/** Uma rodada de lições não conclui as recapturas pendentes das jornadas. */
 export function salvarManifestoDasLicoes(
-  arquivo: string,
-  capturas: Record<string, Captura>,
-  falhas: string[],
+  file: string,
+  captures: Record<string, Captura>,
+  failures: string[],
 ) {
-  const anteriores: string[] = existsSync(arquivo)
-    ? (JSON.parse(readFileSync(arquivo, "utf8")).falhas ?? [])
+  const previous: string[] = existsSync(file)
+    ? (JSON.parse(readFileSync(file, "utf8")).falhas ?? [])
     : [];
-  const jornadasPendentes = anteriores.filter((chave) =>
-    /^demo-[a-z0-9-]+--historia--[a-z0-9-]+$/.test(chave),
+  const pendingJourneys = previous.filter((key) =>
+    /^demo-[a-z0-9-]+--historia--[a-z0-9-]+$/.test(key),
   );
   writeFileSync(
-    arquivo,
+    file,
     JSON.stringify(
-      { largura: LARGURA, altura: ALTURA, capturas, falhas: [...jornadasPendentes, ...falhas] },
+      { largura: WIDTH, altura: HEIGHT, capturas: captures, falhas: [...pendingJourneys, ...failures] },
       null,
       2,
     ),
@@ -175,80 +160,72 @@ export function salvarManifestoDasLicoes(
 }
 
 async function main() {
-  // Importar os ajudantes não precisa carregar o motor de navegador.
   const { chromium } = await import("@playwright/test");
-  const filtro = process.argv[2];
-  const soLicao = process.argv[3]; // depuração: uma lição só
-  // filtra ANTES de ler: a lição quebrada de um módulo não derruba a captura de outro
-  const arquivos = readdirSync(path.join(RAIZ, "licoes")).filter(
-    (f) => f.endsWith(".json") && (!filtro || f === `${filtro}.json`),
+  const filter = process.argv[2];
+  const onlyLesson = process.argv[3];
+  const files = readdirSync(path.join(ROOT, "licoes")).filter(
+    (f) => f.endsWith(".json") && (!filter || f === `${filter}.json`),
   );
-  const modulos = arquivos.map((f) =>
-    Modulo.parse(JSON.parse(readFileSync(path.join(RAIZ, "licoes", f), "utf8"))),
+  const modules = files.map((f) =>
+    Modulo.parse(JSON.parse(readFileSync(path.join(ROOT, "licoes", f), "utf8"))),
   );
-  mkdirSync(FOTOS, { recursive: true });
+  mkdirSync(PHOTOS, { recursive: true });
 
-  // locale do contexto muda a página, não os controles nativos: sem --lang, data e arquivo saem em inglês
-  const idioma = idiomaDaCaptura();
-  const arquivoCapturas = path.join(SAIDA, "capturas.json");
-  const selecionadas = modulos.flatMap((m) =>
+  const language = idiomaDaCaptura();
+  const captureFile = path.join(OUTPUT, "capturas.json");
+  const selected = modules.flatMap((m) =>
     m.licoes
-      .filter((l) => !soLicao || l.id === soLicao)
+      .filter((l) => !onlyLesson || l.id === onlyLesson)
       .flatMap((l) => l.passos.map((p) => chaveDoPasso(m.id, l.id, p.id))),
   );
-  if (!selecionadas.length) throw new Error("filtro sem lições");
-  abrirManifestoDaRodada(arquivoCapturas, selecionadas);
+  if (!selected.length) throw new Error("filtro sem lições");
+  abrirManifestoDaRodada(captureFile, selected);
   const browser = await chromium.launch({
     channel: process.env.CURSO_BROWSER_CHANNEL || undefined,
-    args: [`--lang=${idioma}`],
+    args: [`--lang=${language}`],
     env: {
       ...process.env,
-      LANG: idioma === "es" ? "es_ES.UTF-8" : "pt_BR.UTF-8",
-      LANGUAGE: idioma === "es" ? "es" : "pt_BR",
+      LANG: language === "es" ? "es_ES.UTF-8" : "pt_BR.UTF-8",
+      LANGUAGE: language === "es" ? "es" : "pt_BR",
     },
   });
-  const falhas: string[] = [];
-  const sessoes = new Map<string, string>(); // papel -> storageState em disco
+  const failures: string[] = [];
+  const sessions = new Map<string, string>();
 
-  for (const modulo of modulos) {
-    for (const licao of modulo.licoes.filter((l) => !soLicao || l.id === soLicao)) {
-      const registrar = abrirManifestoDaRodada(
-        arquivoCapturas,
-        licao.passos.map((p) => chaveDoPasso(modulo.id, licao.id, p.id)),
+  for (const mod of modules) {
+    for (const lesson of mod.licoes.filter((l) => !onlyLesson || l.id === onlyLesson)) {
+      const register = abrirManifestoDaRodada(
+        captureFile,
+        lesson.passos.map((p) => chaveDoPasso(mod.id, lesson.id, p.id)),
       );
-      // cada lição parte do mesmo estado: assumir, fechar e transferir mudam o banco
       if (process.env.CURSO_ANTES_DA_LICAO)
         execSync(process.env.CURSO_ANTES_DA_LICAO, { stdio: "inherit" });
-      if (!sessoes.has(licao.papel)) {
-        const ctx = await browser.newContext({ viewport: { width: LARGURA, height: ALTURA } });
+      if (!sessions.has(lesson.papel)) {
+        const ctx = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT } });
         const p = await ctx.newPage();
-        await entrar(p, licao.papel);
-        const seletor = p.getByTestId("seletor-de-idioma");
-        await seletor.waitFor({ state: "visible", timeout: 15_000 });
-        if ((await seletor.innerText()).trim() !== (idioma === "es" ? "ES" : "PT")) {
+        await entrar(p, lesson.papel);
+        const selector = p.getByTestId("seletor-de-idioma");
+        await selector.waitFor({ state: "visible", timeout: 15_000 });
+        if ((await selector.innerText()).trim() !== (language === "es" ? "ES" : "PT")) {
           throw new Error(
             "a conta não está no idioma pedido para as fotos; prepare novamente a bancada",
           );
         }
-        const arquivo = path.join(SAIDA, `.sessao-${licao.papel}.json`);
-        await ctx.storageState({ path: arquivo });
-        sessoes.set(licao.papel, arquivo);
+        const file = path.join(OUTPUT, `.sessao-${lesson.papel}.json`);
+        await ctx.storageState({ path: file });
+        sessions.set(lesson.papel, file);
         await ctx.close();
       }
-      // contexto novo por lição: estado de UI de uma lição não vaza para a seguinte
       const ctx = await browser.newContext({
-        viewport: { width: LARGURA, height: ALTURA },
-        // 1,5×: nítido na foto ampliada e ~100 KB por foto (2× com JPEG 82 dava 97 MB para 408 fotos)
+        viewport: { width: WIDTH, height: HEIGHT },
         deviceScaleFactor: 1.5,
-        storageState: sessoes.get(licao.papel),
-        locale: idioma,
+        storageState: sessions.get(lesson.papel),
+        locale: language,
         timezoneId: "America/Sao_Paulo",
       });
       const page = await ctx.newPage();
-      const bloquearNotificacoes = modulo.id === "app-no-celular" || modulo.id === "notificacoes";
-      if (bloquearNotificacoes) {
-        // A aula mostra a permissão bloqueada do Chrome. Configura o navegador
-        // de verdade, sem substituir Notification.permission dentro da página.
+      const blockNotifications = mod.id === "app-no-celular" || mod.id === "notificacoes";
+      if (blockNotifications) {
         const cdp = await ctx.newCDPSession(page);
         const { targetInfo } = await cdp.send("Target.getTargetInfo");
         await cdp.send("Browser.setPermission", {
@@ -257,19 +234,17 @@ async function main() {
           origin: new URL(URL_BASE).origin,
           browserContextId: targetInfo.browserContextId,
         });
-        // O Chrome desfaz o override quando a sessão CDP é desligada.
-        // Ela permanece aberta até o fechamento deste contexto ao fim da aula.
       }
       try {
-        for (const passo of licao.passos) {
-          const chave = chaveDoPasso(modulo.id, licao.id, passo.id);
+        for (const step of lesson.passos) {
+          const key = chaveDoPasso(mod.id, lesson.id, step.id);
           try {
-            await registrar(chave, async () => {
-              if (passo.rota) {
-                await page.goto(URL_BASE + passo.rota);
+            await register(key, async () => {
+              if (step.rota) {
+                await page.goto(URL_BASE + step.rota);
                 await page.waitForLoadState("networkidle");
                 if (
-                  bloquearNotificacoes &&
+                  blockNotifications &&
                   (await page.evaluate(() => Notification.permission)) !== "denied"
                 ) {
                   throw new Error(
@@ -278,72 +253,65 @@ async function main() {
                 }
               }
               await page.addStyleTag({ content: CSS_DE_FOTO });
-              for (const a of passo.antes) await executar(page, a);
-              // As capacidades do agente chegam depois do formulário. Espera
-              // esse conteúdo antes de rolar: ele pode empurrar os alvos abaixo.
+              for (const a of step.antes) await executar(page, a);
               await esperarCarregar(page);
-              // Percorre o grupo inteiro: um primeiro alvo já visível perto do rodapé
-              // não garante que os controles logo abaixo também caibam na foto.
-              const alvos = [
-                ...passo.destaques.map((d) => d.alvo),
-                ...(passo.clicar ? [passo.clicar] : []),
+              const targets = [
+                ...step.destaques.map((d) => d.alvo),
+                ...(step.clicar ? [step.clicar] : []),
               ];
-              let medidas: Pick<Captura, "destaques" | "clicar"> | undefined;
-              for (let tentativa = 0; tentativa < 3; tentativa++) {
-                for (const alvo of alvos)
-                  await localizar(page, alvo).scrollIntoViewIfNeeded({ timeout: 8_000 });
-                // Tira o hover, menos quando ele é o que o passo mostra.
-                if (passo.antes.at(-1)?.acao !== "hover") await page.mouse.move(0, ALTURA - 1);
+              let measurements: Pick<Captura, "destaques" | "clicar"> | undefined;
+              for (let attempt = 0; attempt < 3; attempt++) {
+                for (const target of targets)
+                  await localizar(page, target).scrollIntoViewIfNeeded({ timeout: 8_000 });
+                if (step.antes.at(-1)?.acao !== "hover") await page.mouse.move(0, HEIGHT - 1);
                 await esperarCarregar(page);
                 await tirarFocoDeClique(page);
                 await page.waitForTimeout(400);
                 try {
-                  const destaques = [];
-                  for (const d of passo.destaques) {
-                    destaques.push({
+                  const highlights = [];
+                  for (const d of step.destaques) {
+                    highlights.push({
                       ...(await medir(page, d.alvo)),
                       rotulo: d.rotulo,
                       tipo: d.tipo,
                     });
                   }
-                  medidas = {
-                    destaques,
-                    clicar: passo.clicar ? await medir(page, passo.clicar) : null,
+                  measurements = {
+                    destaques: highlights,
+                    clicar: step.clicar ? await medir(page, step.clicar) : null,
                   };
                   break;
-                } catch (erro) {
-                  // Conteúdo tardio pode mudar a altura depois da primeira rolagem.
-                  // Reenquadra e mede de verdade; nunca repete as ações da aula.
+                } catch (error) {
                   if (
-                    !(erro instanceof Error) ||
-                    !erro.message.startsWith("alvo fora da foto") ||
-                    tentativa === 2
+                    !(error instanceof Error) ||
+                    !error.message.startsWith("alvo fora da foto") ||
+                    attempt === 2
                   )
-                    throw erro;
+                    throw error;
                 }
               }
-              if (!medidas) throw new Error("não foi possível enquadrar os alvos da foto");
-              const foto = `capturas/${chave}.jpg`;
-              await page.screenshot({ path: path.join(SAIDA, foto), type: "jpeg", quality: 72 });
+              if (!measurements) throw new Error("não foi possível enquadrar os alvos da foto");
+              const photo = `capturas/${key}.jpg`;
+              await page.screenshot({ path: path.join(OUTPUT, photo), type: "jpeg", quality: 72 });
               return {
-                foto,
-                ...medidas,
+                foto: photo,
+                ...measurements,
                 ...(process.env.CURSO_VERSAO_FOTOS
                   ? { versao: process.env.CURSO_VERSAO_FOTOS.replace(/^v/, "") }
                   : {}),
                 capturado_em: new Date().toISOString(),
-                idioma,
+                idioma: language,
                 commit_fonte: commitDaFoto(),
               };
             });
-            console.info(`ok   ${modulo.id}/${chave}`);
+            console.info(`ok   ${mod.id}/${key}`);
           } catch (e) {
             const msg = e instanceof Error ? e.message.split("\n")[0] : String(e);
-            falhas.push(`${modulo.id}/${chave}: ${msg}`);
-            console.info(`FALHA ${modulo.id}/${chave}: ${msg}`);
+            failures.push(`${mod.id}/${key}: ${msg}`);
+            console.info(`FALHA ${mod.id}/${key}: ${msg}`);
             await page
               .screenshot({
-                path: path.join(SAIDA, `falha-${chave}.jpg`),
+                path: path.join(OUTPUT, `falha-${key}.jpg`),
                 type: "jpeg",
                 quality: 60,
               })
@@ -351,30 +319,28 @@ async function main() {
           }
         }
       } finally {
-        if (modulo.id === "api-tokens" && licao.id === "criar-um-token") {
-          // A foto mostra o plaintext real de uma chave. Depois de fotografar a lista ativa,
-          // revoga pela própria UI; nunca publicar uma credencial que ainda abre a bancada.
+        if (mod.id === "api-tokens" && lesson.id === "criar-um-token") {
           try {
             await page.goto(URL_BASE + "/app/settings/api-tokens");
             await esperarCarregar(page);
             await page
               .getByRole("cell", { name: "Agenda online do site", exact: true })
               .waitFor({ state: "visible", timeout: 8_000 });
-            const revogar = page
+            const revoke = page
               .getByRole("row", { name: textoDaInterface("Prontuário eletrônico da clínica") })
               .getByRole("button", { name: textoDaInterface("Revoke"), exact: true });
-            if (await revogar.count()) {
-              await revogar.click();
-              await revogar.waitFor({ state: "detached", timeout: 8_000 });
+            if (await revoke.count()) {
+              await revoke.click();
+              await revoke.waitFor({ state: "detached", timeout: 8_000 });
             }
-            const manifesto = JSON.parse(readFileSync(arquivoCapturas, "utf8"));
-            manifesto.falhas = manifesto.falhas.filter((f: string) => !f.startsWith("api-tokens:"));
-            writeFileSync(arquivoCapturas, JSON.stringify(manifesto, null, 2));
+            const manifest = JSON.parse(readFileSync(captureFile, "utf8"));
+            manifest.falhas = manifest.falhas.filter((f: string) => !f.startsWith("api-tokens:"));
+            writeFileSync(captureFile, JSON.stringify(manifest, null, 2));
           } catch {
-            const erro =
+            const error =
               "api-tokens: não foi possível revogar a chave fotografada — não publique as fotos desta rodada";
-            falhas.push(erro);
-            abrirManifestoDaRodada(arquivoCapturas, [erro]);
+            failures.push(error);
+            abrirManifestoDaRodada(captureFile, [error]);
           }
         }
         await ctx.close();
@@ -382,11 +348,11 @@ async function main() {
     }
   }
   await browser.close();
-  const manifestoFinal = JSON.parse(readFileSync(arquivoCapturas, "utf8"));
+  const finalManifest = JSON.parse(readFileSync(captureFile, "utf8"));
   console.info(
-    `\n${Object.keys(manifestoFinal.capturas).length} fotos, ${falhas.length} falhas nesta rodada`,
+    `\n${Object.keys(finalManifest.capturas).length} fotos, ${failures.length} falhas nesta rodada`,
   );
-  if (falhas.length) process.exit(1);
+  if (failures.length) process.exit(1);
 }
 
 if (

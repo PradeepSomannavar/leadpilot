@@ -26,7 +26,6 @@ export function SystemPromptEditor({ value, onChange, disabled }: Props) {
     const end = el.selectionEnd ?? value.length;
     const next = value.slice(0, start) + token + value.slice(end);
     onChange(next);
-    // Restaura cursor após inserção (tick depois)
     requestAnimationFrame(() => {
       el.focus();
       const pos = start + token.length;

@@ -1,5 +1,5 @@
-const t = (texto: string) => texto;
+const t = (text: string) => text;
 
-export function PainelDoTipo({ tipo }: { tipo: string }) {
-  return <p>{t(tipo)}</p>;
+export function PainelDoTipo({ tipo: type }: { tipo: string }) {
+  return <p>{t(type)}</p>;
 }

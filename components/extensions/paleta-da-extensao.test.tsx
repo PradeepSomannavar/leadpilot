@@ -23,7 +23,6 @@ const ORG_A = "00000000-0000-4000-8000-000000000001";
 const INSTALLATION = "00000000-0000-4000-8000-000000000003";
 const CATALOG = "00000000-0000-4000-8000-000000000009";
 
-// O Radix Select usa as Pointer Events API que o jsdom não implementa.
 beforeAll(() => {
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.setPointerCapture ??= () => {};
@@ -103,24 +102,21 @@ function json(body: unknown): Response {
   });
 }
 
-/** Monta o gestor e devolve o corpo do PRIMEIRO `PUT` de configuração. */
-async function salvarCartao(
+async function saveCard(
   item: InstalledExtensionView,
-  mexer: (user: ReturnType<typeof userEvent.setup>) => Promise<void>,
+  change: (user: ReturnType<typeof userEvent.setup>) => Promise<void>,
 ): Promise<Record<string, unknown>> {
-  let corpo: Record<string, unknown> = {};
-  let entregar: (valor: Record<string, unknown>) => void = () => {};
-  const enviado = new Promise<Record<string, unknown>>((resolve) => {
-    entregar = resolve;
+  let bodyLocal: Record<string, unknown> = {};
+  let deliver: (value: Record<string, unknown>) => void = () => {};
+  const sent = new Promise<Record<string, unknown>>((resolve) => {
+    deliver = resolve;
   });
   const fetchMock = vi
     .fn()
     .mockResolvedValueOnce(json({ data: list(item) }))
     .mockImplementationOnce((_input: RequestInfo | URL, init?: RequestInit) => {
-      corpo = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      entregar(corpo);
-      // O recibo tem de ser o DESTA operação (a chave de idempotência que o gestor
-      // enviou): recibo de outro id invalida o contexto e a tela sai do lugar.
+      bodyLocal = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      deliver(bodyLocal);
       const id = new Headers(init?.headers).get("Idempotency-Key") ?? "";
       return Promise.resolve(json({ data: operation(id) }));
     })
@@ -134,11 +130,9 @@ async function salvarCartao(
     </IdiomaProvider>,
   );
   await screen.findByTestId(`extension-installed-${INSTALLATION}`);
-  await mexer(user);
+  await change(user);
   await user.click(screen.getByTestId(`extension-save-${INSTALLATION}`));
-  // A prova é o CORPO ENVIADO à rota de configuração, não o recibo: o card remonta
-  // com a revisão nova depois do salvamento, e o que importa é o que saiu daqui.
-  return enviado;
+  return sent;
 }
 
 beforeEach(() => {
@@ -155,11 +149,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("paleta da extensão no cartão (issue #3792)", () => {
-  it("salvar a densidade PRESERVA o tema que a organização ligou pela API", async () => {
-    // Quem ligou o tema pela API e depois ajusta a densidade perdia a paleta: o corpo
-    // do PUT saía só com os dois campos do formulário.
-    const corpo = await salvarCartao(
+describe("Extension palette on the card (issue #3792)", () => {
+  it("Saving density PRESERVES the theme enabled through the organization API", async () => {
+    const bodyLocal2 = await saveCard(
       installation({
         configuration: { density: "comfortable", show_description: true, theme: "sage" },
         theme_palette: "sage",
@@ -170,28 +162,28 @@ describe("paleta da extensão no cartão (issue #3792)", () => {
       },
     );
 
-    expect(corpo).toEqual({
+    expect(bodyLocal2).toEqual({
       expected_revision: 1,
       enabled: false,
       configuration: { density: "compact", show_description: true, theme: "sage" },
     });
   });
 
-  it("a paleta que o MANIFESTO declara aparece no cartão e, escolhida, grava o tema", async () => {
-    const corpo = await salvarCartao(installation({ theme_palette: "clay" }), async (user) => {
+  it("The MANIFEST palette appears on the card and choosing it saves the theme", async () => {
+    const bodyLocal3 = await saveCard(installation({ theme_palette: "clay" }), async (user) => {
       await user.click(screen.getByTestId(`extension-theme-${INSTALLATION}`));
       await user.click(await screen.findByRole("option", { name: "Clay" }));
     });
 
-    expect(corpo).toEqual({
+    expect(bodyLocal3).toEqual({
       expected_revision: 1,
       enabled: false,
       configuration: { density: "comfortable", show_description: true, theme: "clay" },
     });
   });
 
-  it("escolher 'Nenhuma' tira o tema, sem deixar a chave para trás", async () => {
-    const corpo = await salvarCartao(
+  it("Choosing none removes the theme without leaving the key behind", async () => {
+    const bodyLocal4 = await saveCard(
       installation({
         configuration: { density: "comfortable", show_description: true, theme: "sage" },
         theme_palette: "sage",
@@ -204,15 +196,15 @@ describe("paleta da extensão no cartão (issue #3792)", () => {
       },
     );
 
-    expect(corpo).toEqual({
+    expect(bodyLocal4).toEqual({
       expected_revision: 1,
       enabled: false,
       configuration: { density: "comfortable", show_description: true },
     });
   });
 
-  it("paleta gravada que o manifesto atual não declara não é apagada ao salvar a densidade", async () => {
-    const corpo = await salvarCartao(
+  it("A stored palette absent from the current manifest is not removed when density is saved", async () => {
+    const bodyLocal5 = await saveCard(
       installation({
         configuration: { density: "comfortable", show_description: true, theme: "plum" },
         theme_palette: "clay",
@@ -226,21 +218,21 @@ describe("paleta da extensão no cartão (issue #3792)", () => {
     expect(screen.getByTestId(`extension-theme-${INSTALLATION}`)).toHaveTextContent(
       "None (product default)",
     );
-    expect(corpo).toEqual({
+    expect(bodyLocal5).toEqual({
       expected_revision: 1,
       enabled: false,
       configuration: { density: "compact", show_description: true, theme: "plum" },
     });
   });
 
-  it("extensão SEM tema no manifesto não ganha campo nem chave fantasma", async () => {
-    const corpo = await salvarCartao(installation({ theme_palette: null }), async (user) => {
+  it("An extension WITHOUT a manifest theme gets no phantom field or key", async () => {
+    const bodyLocal6 = await saveCard(installation({ theme_palette: null }), async (user) => {
       await user.click(screen.getByTestId(`extension-density-${INSTALLATION}`));
       await user.click(await screen.findByRole("option", { name: "Compact" }));
     });
 
     expect(screen.queryByTestId(`extension-theme-${INSTALLATION}`)).toBeNull();
-    expect(corpo).toEqual({
+    expect(bodyLocal6).toEqual({
       expected_revision: 1,
       enabled: false,
       configuration: { density: "compact", show_description: true },

@@ -5,55 +5,55 @@ import { tabToFilter } from "@/components/inbox/InboxLayout";
 import type { ConversationsFilters } from "@/hooks/inbox/useConversationsRealtime";
 import { filtrosAuxiliaresAtivos } from "@/lib/inbox/filtros-ativos";
 
-const ATENDENTE = "bf49a9c8-9fbd-448c-8a94-4db4b14b7219";
+const ATTENDANT = "bf49a9c8-9fbd-448c-8a94-4db4b14b7219";
 
-describe("filtro por atendente — as contagens espelham a lista", () => {
-  it("um id de usuário entra como igualdade em assigned_to_user_id", () => {
-    const filtros = filtrosAuxiliaresDaContagem(new URLSearchParams({ assigned_to: ATENDENTE }));
-    expect(filtros).toContainEqual(["assigned_to_user_id", ATENDENTE]);
+describe("filter by attendant — counts mirror the list", () => {
+  it("a user id enters as equality in assigned_to_user_id", () => {
+    const filters = filtrosAuxiliaresDaContagem(new URLSearchParams({ assigned_to: ATTENDANT }));
+    expect(filters).toContainEqual(["assigned_to_user_id", ATTENDANT]);
   });
 
-  it("junto com os outros filtros auxiliares", () => {
-    const filtros = filtrosAuxiliaresDaContagem(
-      new URLSearchParams({ assigned_to: ATENDENTE, channel_session_id: "canal-1" }),
+  it("together with the other auxiliary filters", () => {
+    const filters = filtrosAuxiliaresDaContagem(
+      new URLSearchParams({ assigned_to: ATTENDANT, channel_session_id: "canal-1" }),
     );
-    expect(filtros).toContainEqual(["channel_session_id", "canal-1"]);
-    expect(filtros).toContainEqual(["assigned_to_user_id", ATENDENTE]);
+    expect(filters).toContainEqual(["channel_session_id", "canal-1"]);
+    expect(filters).toContainEqual(["assigned_to_user_id", ATTENDANT]);
   });
 
-  it("valor que não é id de usuário (me, unassigned, lixo) não vira filtro de coluna", () => {
+  it("value that is not a user id (me, unassigned, trash) does not become a column filter", () => {
     for (const v of ["me", "unassigned", "'; drop table x; --", ""]) {
       expect(
         filtrosAuxiliaresDaContagem(new URLSearchParams({ assigned_to: v })).some(
-          ([coluna]) => coluna === "assigned_to_user_id",
+          ([column]) => column === "assigned_to_user_id",
         ),
       ).toBe(false);
     }
   });
 
-  it("sem atendente escolhido nada muda", () => {
+  it("Without a chosen attendant nothing changes", () => {
     expect(filtrosAuxiliaresDaContagem(new URLSearchParams())).toEqual([]);
   });
 });
 
-describe("filtro por atendente — a aba Minhas continua sendo só as minhas", () => {
-  it("a aba Minhas traz assigned_to=me, que vence qualquer escolha", () => {
+describe("filter by attendant — the My tab continues to be just mine", () => {
+  it("the My tab has assigned_to=me, which beats any choice", () => {
     expect(tabToFilter("mine").assigned_to).toBe("me");
   });
 
-  it("as demais abas não impõem atendente: a escolha do gerente é que vale", () => {
-    for (const aba of ["all", "closed", "archived", "unassigned", "ai"] as const) {
-      expect(tabToFilter(aba).assigned_to).toBeUndefined();
+  it("the other tabs do not require an attendant: the manager's choice is what matters", () => {
+    for (const tab of ["all", "closed", "archived", "unassigned", "ai"] as const) {
+      expect(tabToFilter(tab).assigned_to).toBeUndefined();
     }
   });
 });
 
-describe("filtro por atendente — lista vazia diz que há filtro ligado", () => {
-  it("o atendente escolhido é nomeado, e a lista vazia vira 'vazio por filtro'", () => {
-    expect(filtrosAuxiliaresAtivos({ assigned_to: ATENDENTE } as ConversationsFilters)).toEqual(["Agent"]);
+describe("filter by attendant — empty list says there is a filter on", () => {
+  it("the chosen attendant is named, and the empty list becomes 'empty by filter'", () => {
+    expect(filtrosAuxiliaresAtivos({ assigned_to: ATTENDANT } as ConversationsFilters)).toEqual(["Agent"]);
   });
 
-  it("a aba Minhas (`me`) não é filtro ligado por cima da aba", () => {
+  it("the My tab (`me`) is not a filter connected above the tab", () => {
     expect(filtrosAuxiliaresAtivos({ assigned_to: "me" } as ConversationsFilters)).toEqual([]);
   });
 });

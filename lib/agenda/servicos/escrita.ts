@@ -7,7 +7,6 @@ import { claimOfJob } from "@/lib/agent-engine/queue/claim";
 import { googleRpc } from "../google/sync-store";
 import { MOTIVOS_DO_SERVICO } from "./consulta";
 
-/** Origem interna. Não há um campo de ferramenta que permita fornecer esta autorização. */
 export function execucaoDoServico() {
   const job = currentExecutionJob();
   const claim = job ? claimOfJob(job) : null;
@@ -19,8 +18,7 @@ export function execucaoDoServico() {
   };
 }
 
-// A linha inteira inclui notas, claims e corpos de escrita Google. Nenhum deles é resposta de tool.
-const reciboSchema = z.object({
+const receiptSchema = z.object({
   id: z.uuid(), starts_at: z.string(), ends_at: z.string(), time_zone: z.string(),
   status: z.enum(["pending", "confirmed", "cancelled", "completed", "no_show"]),
   revision: z.coerce.number(), owner_user_id: z.uuid().nullable(),
@@ -28,13 +26,12 @@ const reciboSchema = z.object({
   service_booking_mode: z.string(), service_capacity_rule: z.string(), service_capacity_limit: z.number().nullable(),
   service_rule_revision: z.coerce.number(), service_publication_mode: z.string(),
   service_requires_confirmation: z.boolean(),
-  /** Lugar reservado e pessoas esperadas (issue #4029); nulos para serviço sem lugar. */
   service_space_id: z.uuid().nullable().default(null), service_party_size: z.number().int().nullable().default(null),
   meeting_state: z.string(), meeting_url: z.string().nullable(), deduplicated: z.boolean().optional(),
 });
 
 export function reciboDoServico(raw: unknown) {
-  const row = reciboSchema.parse(raw);
+  const row = receiptSchema.parse(raw);
   const privateRow = z.object({
     google_event_id: z.string().nullable(), google_synced_local_revision: z.coerce.number(), google_local_revision: z.coerce.number(),
     google_conflict: z.unknown(), google_sync_error: z.string().nullable().optional(),

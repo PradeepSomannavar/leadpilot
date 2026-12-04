@@ -9,7 +9,7 @@ vi.mock("@/lib/agenda/google/calendar-executor", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/agenda/google/membros", () => ({
-  apenasDeMembrosAtivos: vi.fn(async (_db, rows) => rows),
+  apenasDeMembrosAtivos: vi.fn(async (db, rows) => rows),
 }));
 
 import { GET } from "@/app/api/v1/cron/agenda-google-sync/route";
@@ -20,9 +20,9 @@ import {
   LOTE_DE_CONEXOES,
 } from "@/lib/agenda/google/rodizio-de-conexoes";
 
-type Conexao = { id: string; organization_id: string; user_id: string };
+type Connection = { id: string; organization_id: string; user_id: string };
 
-type Calendario = {
+type Calendar = {
   id: string;
   external_calendar_id: string;
   counts_for_conflicts: boolean;
@@ -30,7 +30,7 @@ type Calendario = {
   sync_next_attempt_at: string;
 };
 
-type Chamada = {
+type Call = {
   tabela: string;
   tipo: "select" | "update";
   colunas: string;
@@ -41,10 +41,10 @@ type Chamada = {
   patch?: Record<string, unknown>;
 };
 
-const INICIO = new Date("2026-10-29T12:00:00.000Z").getTime();
+const START = new Date("2026-10-29T12:00:00.000Z").getTime();
 
-/** Conexões com id previsível: a ordem estável do rodízio é este `id`. */
-function conexoes(total: number): Conexao[] {
+
+function connections(total: number): Connection[] {
   return Array.from({ length: total }, (_, i) => ({
     id: `conn-${String(i).padStart(3, "0")}`,
     organization_id: `org-${i}`,
@@ -52,123 +52,123 @@ function conexoes(total: number): Conexao[] {
   }));
 }
 
-function agenda(conexaoId: string): Calendario {
+function calendar(connectionId: string): Calendar {
   return {
-    id: `${conexaoId}-agenda`,
-    external_calendar_id: `${conexaoId}-agenda`,
+    id: `${connectionId}-agenda`,
+    external_calendar_id: `${connectionId}-agenda`,
     counts_for_conflicts: true,
     is_destination: false,
     sync_next_attempt_at: "2000-01-01T00:00:00.000Z",
   };
 }
 
-function dbFalso(programa: {
-  conexoes: Conexao[];
-  /** `null` = a contagem falhou (o PostgREST devolve `count: null`). */
+function dbFalse(program: {
+  conexoes: Connection[];
+
   totalInformado?: number | null;
-  /** Agendas que DEVEM nesta rodada, por conexão. */
-  agendasDevidas?: (conexaoId: string) => Calendario[];
+
+  agendasDevidas?: (connectionId: string) => Calendar[];
 }) {
-  const chamadas: Chamada[] = [];
-  const paginas: string[][] = [];
-  const escritasNaConexao: Array<{ patch: Record<string, unknown> }> = [];
+  const calls: Call[] = [];
+  const pages: string[][] = [];
+  const writesInConnection: Array<{ patch: Record<string, unknown> }> = [];
   const total =
-    programa.totalInformado === undefined ? programa.conexoes.length : programa.totalInformado;
+    program.totalInformado === undefined ? program.conexoes.length : program.totalInformado;
 
-  function consulta(nome: string) {
-    let tipo: "select" | "update" = "select";
-    let colunas = "";
-    let opcoes: { count?: string; head?: boolean } | undefined;
-    let ordem: string | undefined;
-    let intervalo: [number, number] | undefined;
-    let limite: number | undefined;
+  function query(name: string) {
+    let type: "select" | "update" = "select";
+    let columns = "";
+    let options: { count?: string; head?: boolean } | undefined;
+    let order: string | undefined;
+    let interval: [number, number] | undefined;
+    let limit: number | undefined;
     let patch: Record<string, unknown> | undefined;
-    const filtros: Record<string, unknown> = {};
+    const filters: Record<string, unknown> = {};
 
-    const executar = () => {
-      chamadas.push({ tabela: nome, tipo, colunas, opcoes, ordem, range: intervalo, limite, patch });
+    const run = () => {
+      calls.push({ tabela: name, tipo: type, colunas: columns, opcoes: options, ordem: order, range: interval, limite: limit, patch });
 
-      if (tipo === "update") {
-        if (nome === "calendar_connections") escritasNaConexao.push({ patch: patch ?? {} });
+      if (type === "update") {
+        if (name === "calendar_connections") writesInConnection.push({ patch: patch ?? {} });
         return { data: null, error: null };
       }
 
-      if (nome === "calendar_connections") {
-        if (opcoes?.head) return { data: null, count: total, error: null };
-        const ordenadas = [...programa.conexoes].sort((a, b) => a.id.localeCompare(b.id));
-        const inicio = intervalo?.[0] ?? 0;
-        const ultimo = intervalo
-          ? intervalo[1]
-          : Math.min((limite ?? ordenadas.length) - 1, ordenadas.length - 1);
-        const pagina = ordenadas.slice(inicio, ultimo + 1);
-        paginas.push(pagina.map((c) => c.id));
-        return { data: pagina, count: null, error: null };
+      if (name === "calendar_connections") {
+        if (options?.head) return { data: null, count: total, error: null };
+        const ordenadas = [...program.conexoes].sort((a, b) => a.id.localeCompare(b.id));
+        const start = interval?.[0] ?? 0;
+        const last = interval
+          ? interval[1]
+          : Math.min((limit ?? ordenadas.length) - 1, ordenadas.length - 1);
+        const page = ordenadas.slice(start, last + 1);
+        pages.push(page.map((c) => c.id));
+        return { data: page, count: null, error: null };
       }
 
-      if (nome === "calendar_connection_calendars") {
-        if (/catalog_checked_at/.test(colunas)) {
-          // Catálogo fresco: a rodada não vai renová-lo (isso é outro caminho).
+      if (name === "calendar_connection_calendars") {
+        if (/catalog_checked_at/.test(columns)) {
+
           return { data: [{ catalog_checked_at: new Date().toISOString() }], error: null };
         }
-        return { data: programa.agendasDevidas?.(String(filtros.connection_id)) ?? [], error: null };
+        return { data: program.agendasDevidas?.(String(filters.connection_id)) ?? [], error: null };
       }
 
       return { data: [], error: null };
     };
 
     const b: Record<string, unknown> = {};
-    b.select = (colunasPedidas: string, opcoesPedidas?: { count?: string; head?: boolean }) => {
-      colunas = colunasPedidas;
-      opcoes = opcoesPedidas;
+    b.select = (columnsRequests: string, optionsRequests?: { count?: string; head?: boolean }) => {
+      columns = columnsRequests;
+      options = optionsRequests;
       return b;
     };
-    b.eq = (coluna: string, valor: unknown) => {
-      filtros[coluna] = valor;
+    b.eq = (column: string, value: unknown) => {
+      filters[column] = value;
       return b;
     };
     b.lte = () => b;
     b.is = () => b;
     b.in = () => b;
-    b.order = (coluna: string) => {
-      ordem = coluna;
+    b.order = (column: string) => {
+      order = column;
       return b;
     };
-    b.range = (inicio: number, fim: number) => {
-      intervalo = [inicio, fim];
+    b.range = (start: number, end: number) => {
+      interval = [start, end];
       return b;
     };
     b.limit = (n: number) => {
-      limite = n;
+      limit = n;
       return b;
     };
-    b.update = (valores: Record<string, unknown>) => {
-      tipo = "update";
-      patch = valores;
+    b.update = (values: Record<string, unknown>) => {
+      type = "update";
+      patch = values;
       return b;
     };
-    b.then = (ok?: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
-      Promise.resolve(executar()).then(ok, erro);
+    b.then = (ok?: (v: unknown) => unknown, error?: (e: unknown) => unknown) =>
+      Promise.resolve(run()).then(ok, error);
     return b;
   }
 
-  return { from: (nome: string) => consulta(nome), chamadas, paginas, escritasNaConexao };
+  return { from: (name: string) => query(name), chamadas: calls, paginas: pages, escritasNaConexao: writesInConnection };
 }
 
-async function rodar(): Promise<number> {
+async function runLocal(): Promise<number> {
   const req = new NextRequest("http://local/cron", {
     headers: { authorization: "Bearer cron" },
   });
   return (await GET(req)).status;
 }
 
-function relogioEm(ms: number): void {
+function clockIn(ms: number): void {
   vi.setSystemTime(new Date(ms));
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers({ toFake: ["Date"] });
-  relogioEm(INICIO);
+  clockIn(START);
   vi.mocked(syncCalendar).mockResolvedValue("complete");
 });
 
@@ -176,24 +176,24 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("rodízio da rodada: a aritmética pura", () => {
-  it("cabe numa página só quando não há mais conexões do que o lote", () => {
-    expect(janelaDaRodada(LOTE_DE_CONEXOES, new Date(INICIO))).toBeNull();
-    expect(janelaDaRodada(1, new Date(INICIO))).toBeNull();
-    expect(janelaDaRodada(0, new Date(INICIO))).toBeNull();
+describe("round rotation: pure arithmetic", () => {
+  it("fits on a single page when there are no more connections than the lot", () => {
+    expect(janelaDaRodada(LOTE_DE_CONEXOES, new Date(START))).toBeNull();
+    expect(janelaDaRodada(1, new Date(START))).toBeNull();
+    expect(janelaDaRodada(0, new Date(START))).toBeNull();
   });
 
-  it("contagem DESCONHECIDA não desloca: sem saber o total, o deslocamento poderia passar do fim", () => {
-    expect(janelaDaRodada(null, new Date(INICIO))).toBeNull();
-    expect(janelaDaRodada(undefined, new Date(INICIO))).toBeNull();
-    expect(janelaDaRodada(Number.NaN, new Date(INICIO))).toBeNull();
+  it("UNKNOWN count does not shift: without knowing the total, the shift could go past the end", () => {
+    expect(janelaDaRodada(null, new Date(START))).toBeNull();
+    expect(janelaDaRodada(undefined, new Date(START))).toBeNull();
+    expect(janelaDaRodada(Number.NaN, new Date(START))).toBeNull();
   });
 
-  it("duas rodadas seguidas (um minuto) deslocam a janela", () => {
-    const agora = new Date(INICIO);
-    const depois = new Date(INICIO + 60_000);
-    const a = janelaDaRodada(60, agora);
-    const b = janelaDaRodada(60, depois);
+  it("two rounds in a row (one minute) move the window", () => {
+    const now = new Date(START);
+    const after = new Date(START + 60_000);
+    const a = janelaDaRodada(60, now);
+    const b = janelaDaRodada(60, after);
     expect(a).not.toBeNull();
     expect(b).not.toBeNull();
     expect(b!.inicio).not.toBe(a!.inicio);
@@ -201,126 +201,126 @@ describe("rodízio da rodada: a aritmética pura", () => {
   });
 
   it.each([26, 37, 50, 60, 100, 101])(
-    "com %i conexões, `ceil(total/lote)` rodadas cobrem TODAS — ninguém fica de fora para sempre",
+    "with %i connections, `ceil(total/lote)` rounds cover ALL — no one is left out forever",
     (total) => {
-      const vistos = new Set<number>();
+      const seen = new Set<number>();
       const rodadas = Math.ceil(total / LOTE_DE_CONEXOES);
       for (let r = 0; r < rodadas; r += 1) {
-        const janela = janelaDaRodada(total, new Date(INICIO + r * 60_000));
-        expect(janela).not.toBeNull();
-        for (let i = janela!.inicio; i <= janela!.fim; i += 1) vistos.add(i);
+        const window = janelaDaRodada(total, new Date(START + r * 60_000));
+        expect(window).not.toBeNull();
+        for (let i = window!.inicio; i <= window!.fim; i += 1) seen.add(i);
       }
-      // Exatamente o número de páginas: nenhuma sobra, nenhuma falta.
-      expect(vistos.size).toBe(total);
+
+      expect(seen.size).toBe(total);
     },
   );
 });
 
-describe("rodízio da rodada: a rota, com o banco de mentira", () => {
-  it("50 conexões: duas rodadas seguidas leem 25 DIFERENTES cada, e nada é escrito", async () => {
-    const banco = dbFalso({ conexoes: conexoes(50) });
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+describe("round rotation: the route, with the lying bench", () => {
+  it("50 connections: two rounds in a row read 25 DIFFERENT ones each, and nothing is written", async () => {
+    const database = dbFalse({ conexoes: connections(50) });
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    expect(await rodar()).toBe(200);
-    relogioEm(INICIO + 60_000);
-    expect(await rodar()).toBe(200);
+    expect(await runLocal()).toBe(200);
+    clockIn(START + 60_000);
+    expect(await runLocal()).toBe(200);
 
-    expect(banco.paginas).toHaveLength(2);
-    expect(banco.paginas[0]).toHaveLength(LOTE_DE_CONEXOES);
-    expect(banco.paginas[1]).toHaveLength(LOTE_DE_CONEXOES);
-    const primeira = new Set(banco.paginas[0]);
-    expect((banco.paginas[1] ?? []).filter((id) => primeira.has(id))).toEqual([]);
-    // O ponto da issue: rodada ociosa não escreve NADA na conexão.
-    expect(banco.escritasNaConexao).toEqual([]);
-    // O rodízio não voltou a se apoiar no carimbo.
-    const leituras = banco.chamadas.filter(
+    expect(database.paginas).toHaveLength(2);
+    expect(database.paginas[0]).toHaveLength(LOTE_DE_CONEXOES);
+    expect(database.paginas[1]).toHaveLength(LOTE_DE_CONEXOES);
+    const first = new Set(database.paginas[0]);
+    expect((database.paginas[1] ?? []).filter((id) => first.has(id))).toEqual([]);
+
+    expect(database.escritasNaConexao).toEqual([]);
+
+    const readings = database.chamadas.filter(
       (c) => c.tabela === "calendar_connections" && c.tipo === "select" && !c.opcoes?.head,
     );
-    expect(leituras.every((c) => c.ordem === "id")).toBe(true);
+    expect(readings.every((c) => c.ordem === "id")).toBe(true);
   });
 
-  it("26 conexões: a página seguinte fecha a lista (o risco declarado do rodízio)", async () => {
-    const banco = dbFalso({ conexoes: conexoes(26) });
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+  it("26 connections: the next page closes the list (the declared risk of rotation)", async () => {
+    const database = dbFalse({ conexoes: connections(26) });
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    expect(await rodar()).toBe(200);
-    relogioEm(INICIO + 60_000);
-    expect(await rodar()).toBe(200);
+    expect(await runLocal()).toBe(200);
+    clockIn(START + 60_000);
+    expect(await runLocal()).toBe(200);
 
-    const lidos = new Set(banco.paginas.flat());
-    expect(lidos.size).toBe(26);
-    expect(banco.escritasNaConexao).toEqual([]);
+    const read = new Set(database.paginas.flat());
+    expect(read.size).toBe(26);
+    expect(database.escritasNaConexao).toEqual([]);
   });
 
-  it("rodada ociosa: nenhuma escrita em calendar_connections, nem com 60 conexões", async () => {
-    const banco = dbFalso({ conexoes: conexoes(60) });
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+  it("idle round: no writing to calendar_connections, not even with 60 connections", async () => {
+    const database = dbFalse({ conexoes: connections(60) });
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
     for (let r = 0; r < 3; r += 1) {
-      relogioEm(INICIO + r * 60_000);
-      expect(await rodar()).toBe(200);
+      clockIn(START + r * 60_000);
+      expect(await runLocal()).toBe(200);
     }
-    // ANTES (#3695): 25 carimbos de `updated_at` por rodada, 75 em três.
-    expect(banco.escritasNaConexao).toHaveLength(0);
+
+    expect(database.escritasNaConexao).toHaveLength(0);
   });
 
-  it("uma conexão só (cabe na página): lê sem deslocamento e sem contar", async () => {
-    const banco = dbFalso({ conexoes: conexoes(3) });
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+  it("just one connection (fits on the page): reads without shifting and without counting", async () => {
+    const database = dbFalse({ conexoes: connections(3) });
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    expect(await rodar()).toBe(200);
-    expect(banco.paginas).toEqual([["conn-000", "conn-001", "conn-002"]]);
-    const pagina = banco.chamadas.find(
+    expect(await runLocal()).toBe(200);
+    expect(database.paginas).toEqual([["conn-000", "conn-001", "conn-002"]]);
+    const page = database.chamadas.find(
       (c) => c.tabela === "calendar_connections" && c.tipo === "select" && !c.opcoes?.head,
     );
-    expect(pagina?.range).toBeUndefined();
-    expect(pagina?.limite).toBe(LOTE_DE_CONEXOES);
+    expect(page?.range).toBeUndefined();
+    expect(page?.limite).toBe(LOTE_DE_CONEXOES);
   });
 
-  it("contagem que falha não pode zerar a rodada: lê o começo da fila", async () => {
-    const banco = dbFalso({ conexoes: conexoes(60), totalInformado: null });
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+  it("count that fails cannot reset the round: reads the beginning of the queue", async () => {
+    const database = dbFalse({ conexoes: connections(60), totalInformado: null });
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    expect(await rodar()).toBe(200);
-    expect(banco.paginas[0]).toHaveLength(LOTE_DE_CONEXOES);
-    expect(banco.paginas[0]?.[0]).toBe("conn-000");
+    expect(await runLocal()).toBe(200);
+    expect(database.paginas[0]).toHaveLength(LOTE_DE_CONEXOES);
+    expect(database.paginas[0]?.[0]).toBe("conn-000");
   });
 
-  it("leitura de verdade CONTINUA gravando last_sync_at (não é 'nunca escreve')", async () => {
-    const banco = dbFalso({
-      conexoes: conexoes(1),
-      agendasDevidas: (conexaoId) => [agenda(conexaoId)],
+  it("true reading CONTINUES writing last_sync_at (not 'never writes')", async () => {
+    const database = dbFalse({
+      conexoes: connections(1),
+      agendasDevidas: (connectionId) => [calendar(connectionId)],
     });
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    expect(await rodar()).toBe(200);
-    expect(banco.escritasNaConexao).toHaveLength(1);
-    expect(banco.escritasNaConexao[0]?.patch).toMatchObject({ last_sync_error: null });
-    expect(typeof banco.escritasNaConexao[0]?.patch.last_sync_at).toBe("string");
+    expect(await runLocal()).toBe(200);
+    expect(database.escritasNaConexao).toHaveLength(1);
+    expect(database.escritasNaConexao[0]?.patch).toMatchObject({ last_sync_error: null });
+    expect(typeof database.escritasNaConexao[0]?.patch.last_sync_at).toBe("string");
   });
 
-  it("`busy` não lê nada e por isso não grava nada na conexão", async () => {
-    const banco = dbFalso({
-      conexoes: conexoes(1),
-      agendasDevidas: (conexaoId) => [agenda(conexaoId)],
+  it("`busy` does not read anything and therefore does not write anything to the connection", async () => {
+    const database = dbFalse({
+      conexoes: connections(1),
+      agendasDevidas: (connectionId) => [calendar(connectionId)],
     });
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
     vi.mocked(syncCalendar).mockResolvedValue("busy");
 
-    expect(await rodar()).toBe(200);
+    expect(await runLocal()).toBe(200);
     expect(syncCalendar).toHaveBeenCalledTimes(1);
-    expect(banco.escritasNaConexao).toEqual([]);
+    expect(database.escritasNaConexao).toEqual([]);
   });
 
-  it("`failed` também não grava: quem conta o que houve é a sync_error da linha", async () => {
-    const banco = dbFalso({
-      conexoes: conexoes(1),
-      agendasDevidas: (conexaoId) => [agenda(conexaoId)],
+  it("`failed` also doesn't record: the line's sync_error tells what happened", async () => {
+    const database = dbFalse({
+      conexoes: connections(1),
+      agendasDevidas: (connectionId) => [calendar(connectionId)],
     });
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
     vi.mocked(syncCalendar).mockResolvedValue("failed");
 
-    expect(await rodar()).toBe(200);
-    expect(banco.escritasNaConexao).toEqual([]);
+    expect(await runLocal()).toBe(200);
+    expect(database.escritasNaConexao).toEqual([]);
   });
 });

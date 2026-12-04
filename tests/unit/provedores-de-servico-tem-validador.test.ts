@@ -7,14 +7,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("todo provedor de serviço oferecido na tela tem validador", () => {
-  it("nenhum provedor de serviço cai no branch 'desconhecido' do validador", async () => {
+describe("every service provider offered on the screen has a validator", () => {
+  it("no service providers fall into the validator's 'unknown' branch", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) }) as unknown as Response),
     );
 
-    expect(IDS_DE_SERVICO.length).toBeGreaterThan(0); // controle positivo
+    expect(IDS_DE_SERVICO.length).toBeGreaterThan(0);
 
     for (const id of IDS_DE_SERVICO) {
       const r = await validateProviderKey(id, "chave-de-teste-qualquer");

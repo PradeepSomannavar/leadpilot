@@ -1,100 +1,100 @@
-# Wave 0 — CRMV0 · linha de base visual · 2026-07-24
+# Wave 0 — CRMV0 · visual baseline · 2026-07-24
 
-Evidência produzida por **@QAVivo**. O handoff oficial é escrito pelo regente (§10);
-este arquivo é o índice da evidência, para ser citado lá.
+Evidence produced by **@QAVivo**. The official handoff is written by the conductor (§10);
+this file is the index of evidence, to be cited there.
 
-## Como a evidência foi produzida
+## How the evidence was produced
 
-`tests/capture-wave-0.ts` — navegador próprio (`chromium.launch`), viewport
-**1440×900**, contra o dev server da **3020**.
+`tests/capture-wave-0.ts` — own browser (`chromium.launch`), viewport
+**1440×900**, against the **3020** dev server.
 
-Caminho percorrido, **inteiro por clique**, como um usuário:
+Path taken, **entire per click**, as a user:
 
-1. `/login` → digita e-mail e senha do **manager** (`e2e-manager@deskcomm.test`);
-2. cai em `/app/inbox` → clica em **Kanban** no menu lateral;
-3. na lista de pipelines, clica na linha **"CRM Vivo — Clínica"**;
-4. board carregado → capturas.
+1. `/login` → enter **manager** email and password (`e2e-manager@deskcomm.test`);
+2. go to `/app/inbox` → click on **Kanban** in the side menu;
+3. in the list of pipelines, click on the line **"CRM Vivo — Clínica"**;
+4. board loaded → captures.
 
-O script também cobre o **admin** (`E2E_USER=admin`), que tem MFA TOTP forçado: o
-código de 6 dígitos é digitado dígito a dígito no campo de slots — `fill` não dispara
-os handlers e o botão fica desabilitado; o formulário auto-submete no sexto dígito.
+The script also covers **admin** (`E2E_USER=admin`), which has forced MFA TOTP:
+6-digit code is entered digit by digit into the slot field — `fill` does not fire
+the handlers and the button are disabled; the form auto-submits on the sixth digit.
 
-Nenhuma navegação por URL direta; nenhuma asserção de API ou de banco foi tratada
-como prova.
+No direct URL navigation; no API or bank assertions were handled
+as proof.
 
-## Capturas
+## Captures
 
-| Arquivo | O que mostra |
+| Archive | What it shows |
 |---|---|
-| `wave-0-board-antes.png` | Board inteiro (fullPage, 1440×900), 10 leads em 4 colunas — **a linha de base da Wave 2** |
-| `wave-0-card-antes.png` | Close do card "Clínica Vitalis — implantes" |
-| `wave-0-card-titulo-longo-antes.png` | Close do card de título de 123 caracteres |
-| `wave-0-navegacao.png` | Lista de pipelines — o board alcançável por clique |
-| `wave-0-board-antes-full.png` | Captura anterior (viewport 1600×1000), mantida como referência |
+| `wave-0-board-antes.png` | Entire board (fullPage, 1440×900), 10 leads in 4 columns — **the Wave 2 baseline** |
+| `wave-0-card-antes.png` | Close-up of the card "Clínica Vitalis — implants" |
+| `wave-0-card-titulo-longo-antes.png` | Close-up of the 123-character title card |
+| `wave-0-navegacao.png` | Pipeline list — the board reachable by click |
+| `wave-0-board-antes-full.png` | Previous capture (viewport 1600×1000), kept as reference |
 
-## Medidas (por ferramenta, não a olho)
+## Measurements (by tool, not by eye)
 
-Altura de cada card no board, em px:
+Height of each card on the board, in px:
 
-| Altura | Card |
+| Height | Card |
 |---:|---|
-| 116 | Marina Costa — clareamento |
-| 119 | Rogério Paiva — avaliação inicial |
-| 143 | Clínica Vitalis — implantes |
-| 143 | Família Andrade — 4 tratamentos |
-| 143 | Bruno Tavares — protocolo superior |
-| 143 | Caio Ribeiro — dor de dente |
-| 143 | Patrícia Nunes — prótese fixa |
-| 145 | Helena Marques — ortodontia adulto |
-| 154 | Grupo Odonto Sul — contrato corporativo |
-| 154 | Clínica Vitalis — pacote completo… (título de 123 chars) |
+| 116 | Marina Costa — whitening |
+| 119 | Rogério Paiva — initial assessment |
+| 143 | Vitalis Clinic — implants |
+| 143 | Andrade Family — 4 treatments |
+| 143 | Bruno Tavares — superior protocol |
+| 143 | Caio Ribeiro — toothache |
+| 143 | Patrícia Nunes — fixed prosthesis |
+| 145 | Helena Marques — adult orthodontics |
+| 154 | Grupo Odonto Sul — corporate contract |
+| 154 | Vitalis Clinic — complete package… (123 chars title) |
 
-**min 116 · max 154 · variação 38px em 10 cards.**
+**min 116 · max 154 · variation 38px on 10 cards.**
 
-O mais alto (154px) é o de **título de 2 linhas**; o mais baixo (116px) é o **sem tag**.
-Hoje a altura é função do conteúdo — exatamente o que a Lei B da §5 proíbe.
+The tallest (154px) is **2-line title**; the lowest (116px) is **no tag**.
+Today height is a function of content — exactly what Law B of §5 prohibits.
 
-Este é o número que a Wave 2 tem de zerar: a Lei B da §5 exige **altura constante**.
-Hoje o card cresce com o dado — título de 2 linhas soma altura, valor ausente subtrai.
+This is the number that Wave 2 has to clear: Law B of §5 requires **constant height**.
+Today the card grows with the data — 2-line title adds height, missing value subtracts.
 
-## Matriz do seed, conferida no banco
+## Seed matrix, checked at the bank
 
-`scripts/seed-crm-vivo.ts` rodado **3× seguidas**: mesmos ids, mesmo board — idempotente.
+`scripts/seed-crm-vivo.ts` run **3× in a row**: same ids, same board — idempotent.
 
-| Requisito | Estado | Evidência |
+| Requirement | Status | Evidence |
 |---|---|---|
-| mínimo 8 leads | PASS | 10 leads |
-| espalhados por estágios | PASS | 4 dos 6 estágios ocupados |
-| lead com dono humano | PASS | 8 com dono |
-| lead SEM dono | PASS | 2 sem dono |
-| lead com valor nulo | PASS | "Rogério Paiva — avaliação inicial" |
-| título ≥ 120 caracteres | PASS | 123 chars |
-| lead com 8 tags | PASS | "Família Andrade — 4 tratamentos" |
-| esfriando (estoura `expected_duration_hours`) | PASS | Bruno Tavares 150h > 72h · Helena Marques 480h > 96h · Patrícia Nunes 60h > 48h |
-| estágios com janela declarada | PASS | 24h / 48h / 72h / 96h |
-| não colide com `seed-e2e-kanban.ts` | PASS | pipeline e títulos próprios |
+| minimum 8 leads | PASS | 10 leads |
+| spread across stages | PASS | 4 of the 6 internships occupied |
+| lead with human owner | PASS | 8 with owner |
+| lead WITHOUT owner | PASS | 2 without owner |
+| lead with null value | PASS | "Rogério Paiva — initial assessment" |
+| title ≥ 120 characters | PASS | 123 characters |
+| lead with 8 tags | PASS | "Andrade Family — 4 treatments" |
+| cooling (pops `expected_duration_hours`) | PASS | Bruno Tavares 150h > 72h · Helena Marques 480h > 96h · Patrícia Nunes 60h > 48h |
+| stages with declared window | PASS | 24h / 48h / 72h / 96h |
+| does not collide with `seed-e2e-kanban.ts` | PASS | pipeline and own securities |
 
-## Observações da linha de base (não são bugs — são o "antes")
+## Baseline observations (not bugs — they're the "before")
 
-1. **Altura não é constante** (38px de variação) — alvo da Wave 2.
-2. **Tags estão no card** ("primeira-consulta", "implante", `+5`) — a §5 manda ir para
-   hover, deixando só **uma** tag canônica como ponto de 6px.
-3. **Valor nulo não quebra** — o card de "Rogério Paiva" simplesmente omite a linha de
-   valor; não aparece `R$ 0` nem `NaN`. Mas é *essa omissão* que encurta o card (119px).
-4. **Título de 123 caracteres não quebra o layout** — trunca em 2 linhas com reticências.
-5. **Nada no card diz quem está esfriando.** Bruno Tavares (150h) e Helena Marques
-   (480h, e sem dono) parecem iguais aos demais. No teste do metro, hoje dá para ver
-   *quem é o dono*, mas **não** *quais cards pedem atenção* — é a lacuna que o slot
-   (Wave 2) e o CORE 5 (Wave 7) existem para fechar.
-6. **Console: HTTP 429** (`Too Many Requests`) em 1–2 recursos durante a carga do board.
-   Não impediu a renderização. Registrado para observação — se reaparecer sob os e2e,
-   vira achado de rate limit.
+1. **Height is not constant** (38px variation) — Wave 2 target.
+2. **Tags are on the card** ("first-consultation", "implant", `+5`) — §5 says go to
+hover, leaving just **one** canonical tag as a 6px point.
+3. **Null value does not break** — the "Rogério Paiva" card simply omits the line
+value; `R$ 0` nor `NaN` does not appear. But it is *this omission* that shortens the card (119px).
+4. **123-character title does not break the layout** — truncates into 2 lines with an ellipsis.
+5. **Nothing on the card says who is cooling down.** Bruno Tavares (150h) and Helena Marques
+(480h, and without an owner) look the same as the others. In the metro test, today you can see
+*who owns it*, but **no** *which cards demand attention* — it's the gap that the slot
+(Wave 2) and CORE 5 (Wave 7) exist to close.
+6. **Console: HTTP 429** (`Too Many Requests`) on 1–2 resources during board load.
+It didn't prevent rendering. Registered for observation — if reappears under e2e,
+becomes a rate limit finding.
 
-## O que ficou para trás
+## What was left behind
 
-- **Entrega 1 não foi escrita por mim.** `scripts/seed-crm-vivo.ts` já existia quando
-  fui gravar (mtime 18:06). Não sobrescrevi — a regra 1 da §10 manda parar e falar.
-  Meu papel virou **verificar** o seed, não reescrevê-lo.
-- **Densidade "Compacta" não foi exercitada** — é cenário da Wave 2, fora deste despacho.
-- **`axe-core` não rodou nesta wave** — a Wave 0 não altera UI; entra na primeira wave
-  que tocar o card.
+- **Delivery 1 was not written by me.** `scripts/seed-crm-vivo.ts` already existed when
+I went to record (mtime 18:06). I didn't overwrite it — rule 1 of §10 says stop and talk.
+My role became **verifying** the seed, not rewriting it.
+- **"Compact" Density was not exercised** — it is a Wave 2 scenario, outside of this order.
+- **`axe-core` did not run in this wave** — Wave 0 does not change UI; enter the first wave
+that touches the card.

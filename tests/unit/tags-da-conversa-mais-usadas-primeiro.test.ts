@@ -13,16 +13,16 @@ vi.mock("@/lib/logger", () => ({
 
 const ORG = "org-1";
 
-type Conversa = { tags: string[] | null; updated_at?: string };
+type Conversation = { tags: string[] | null; updated_at?: string };
 
-function bancoFalso(args: {
+function databaseFalse(args: {
   canonicas?: string[];
   emUso?: string[];
-  conversas?: Conversa[];
+  conversas?: Conversation[];
   erroDaContagem?: { message: string } | null;
 }) {
-  const from = (tabela: string) => {
-    if (tabela === "organizations") {
+  const from = (table: string) => {
+    if (table === "organizations") {
       return {
         select: () => ({
           eq: () => ({
@@ -34,18 +34,18 @@ function bancoFalso(args: {
         }),
       };
     }
-    let limite = Infinity;
+    let limit = Infinity;
     const chain = {
       select: () => chain,
       eq: () => chain,
       neq: () => chain,
       order: () => chain,
-      limit: (n: number) => ((limite = n), chain),
-      then: (res: (v: unknown) => unknown) =>
+      limit: (n: number) => ((limit = n), chain),
+      then: (response: (v: unknown) => unknown) =>
         Promise.resolve({
-          data: args.erroDaContagem ? null : (args.conversas ?? []).slice(0, limite),
+          data: args.erroDaContagem ? null : (args.conversas ?? []).slice(0, limit),
           error: args.erroDaContagem ?? null,
-        }).then(res),
+        }).then(response),
     };
     return chain;
   };
@@ -58,10 +58,10 @@ function bancoFalso(args: {
   } as never;
 }
 
-async function chamaRota() {
+async function callsRoute() {
   const { GET } = await import("@/app/api/v1/conversation-tags/route");
-  const res = await GET(new NextRequest("http://x/api/v1/conversation-tags"));
-  return { status: res.status, body: (await res.json()) as { data?: string[] } };
+  const response = await GET(new NextRequest("http://x/api/v1/conversation-tags"));
+  return { status: response.status, body: (await response.json()) as { data?: string[] } };
 }
 
 beforeEach(() => {
@@ -73,28 +73,28 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/conversation-tags", () => {
-  it("as mais usadas vêm primeiro, não as primeiras do alfabeto", async () => {
-    // Alfabeto e uso em ordens DIFERENTES: "zebra" é a mais usada, "abelha" a
-    // menos, e a semente do vocabulário não está em conversa nenhuma.
+  it("the most used come first, not the first in the alphabet", async () => {
+
+
     vi.mocked(createClient).mockResolvedValue(
-      bancoFalso({
+      databaseFalse({
         canonicas: ["aaa-semente"],
         emUso: ["abelha", "zebra", "aaa-semente"],
         conversas: [{ tags: ["zebra"] }, { tags: ["zebra"] }, { tags: ["abelha"] }],
       }),
     );
 
-    const { status, body } = await chamaRota();
+    const { status, body } = await callsRoute();
 
     expect(status).toBe(200);
-    // A mais usada primeiro; as de uso zero (a semente) descem juntas, em ordem
-    // alfabética — nada desaparece da lista.
+
+
     expect(body.data).toEqual(["zebra", "abelha", "aaa-semente"]);
   });
 
-  it("a lista sai inteira e a contagem para no teto da amostra", async () => {
+  it("the list comes out in one piece and the count stops at the sample ceiling", async () => {
     vi.mocked(createClient).mockResolvedValue(
-      bancoFalso({
+      databaseFalse({
         emUso: ["abelha", "zebra"],
         conversas: [
           ...Array.from({ length: 1000 }, () => ({ tags: ["abelha"] })),
@@ -103,21 +103,21 @@ describe("GET /api/v1/conversation-tags", () => {
       }),
     );
 
-    const { body } = await chamaRota();
+    const { body } = await callsRoute();
 
     expect(body.data).toEqual(["abelha", "zebra"]);
   });
 
-  it("falha na contagem não derruba a lista: ordem alfabética e a causa no log", async () => {
+  it("Count failure does not drop the list: alphabetical order and the cause in the log", async () => {
     vi.mocked(createClient).mockResolvedValue(
-      bancoFalso({
+      databaseFalse({
         canonicas: ["aaa-semente"],
         emUso: ["abelha", "zebra"],
         erroDaContagem: { message: "boom" },
       }),
     );
 
-    const { status, body } = await chamaRota();
+    const { status, body } = await callsRoute();
 
     expect(status).toBe(200);
     expect(body.data).toEqual(["aaa-semente", "abelha", "zebra"]);

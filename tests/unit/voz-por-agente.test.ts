@@ -1,17 +1,17 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-const { resolveOrgLlmConfigMock, aplicarOrcamentoMock, chaveDaTelaMock } = vi.hoisted(() => ({
+const { resolveOrgLlmConfigMock, aplicarOrcamentoMock: applyBudgetMock, chaveDaTelaMock: keyOfScreenMock } = vi.hoisted(() => ({
   resolveOrgLlmConfigMock: vi.fn(),
   aplicarOrcamentoMock: vi.fn(),
   chaveDaTelaMock: vi.fn(),
 }));
 
-vi.mock("@/lib/instalacao/comportamento", () => ({ chaveDeOrcamentoDaInstalacao: chaveDaTelaMock }));
+vi.mock("@/lib/instalacao/comportamento", () => ({ chaveDeOrcamentoDaInstalacao: keyOfScreenMock }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   resolveOrgLlmConfig: resolveOrgLlmConfigMock,
 }));
 vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({
-  aplicarOrcamento: aplicarOrcamentoMock,
+  aplicarOrcamento: applyBudgetMock,
   LlmBudgetExceededError: class LlmBudgetExceededError extends Error {
     constructor() {
       super("llm_budget_exceeded");
@@ -25,10 +25,10 @@ import { resolverVozDoTurno } from "@/lib/agent-engine/agent/voz-do-turno";
 
 type Settings = Record<string, unknown> | null;
 
-/** Um banco em que cada organização tem o SEU `settings` — como o de verdade. */
-function poolPorOrg(settingsPorOrg: Record<string, Settings>) {
-  const query = vi.fn(async (_sql: string, params: unknown[]) => ({
-    rows: [{ settings: settingsPorOrg[String(params[0])] ?? null }],
+
+function poolByOrg(settingsByOrg: Record<string, Settings>) {
+  const query = vi.fn(async (sqlLocal: string, params: unknown[]) => ({
+    rows: [{ settings: settingsByOrg[String(params[0])] ?? null }],
   }));
   return { query } as never;
 }
@@ -44,50 +44,50 @@ const base = {
 beforeEach(() => {
   resolveOrgLlmConfigMock.mockReset();
   resolveOrgLlmConfigMock.mockResolvedValue({ apiKey: "k-elevenlabs" });
-  aplicarOrcamentoMock.mockReset();
-  aplicarOrcamentoMock.mockResolvedValue(undefined);
-  chaveDaTelaMock.mockReset();
-  chaveDaTelaMock.mockImplementation((piso: string) => piso);
+  applyBudgetMock.mockReset();
+  applyBudgetMock.mockResolvedValue(undefined);
+  keyOfScreenMock.mockReset();
+  keyOfScreenMock.mockImplementation((floor: string) => floor);
 });
 
-describe("voz por agente — herança da voz da organização", () => {
-  it("agente SEM voz própria usa a da organização, byte a byte", async () => {
-    const voiceIdDaOrg = "Voz-Da-Org_9X.y";
+describe("voice per agent — legacy of the organization's voice", () => {
+  it("agent WITHOUT his own voice uses that of the organization, byte by byte", async () => {
+    const voiceIdOfOrg = "Voz-Da-Org_9X.y";
     const r = await resolverVozDoTurno({
       ...base,
-      pool: poolPorOrg({ "org-a": { voz: { voice_id: voiceIdDaOrg, model_id: "eleven_turbo_v2" } } }),
+      pool: poolByOrg({ "org-a": { voz: { voice_id: voiceIdOfOrg, model_id: "eleven_turbo_v2" } } }),
       tenantId: "org-a",
       vozVoiceId: null,
     });
-    expect(r?.voiceId).toBe(voiceIdDaOrg);
+    expect(r?.voiceId).toBe(voiceIdOfOrg);
     expect(r).toEqual({
       apiKey: "k-elevenlabs",
-      voiceId: voiceIdDaOrg,
+      voiceId: voiceIdOfOrg,
       modelId: "eleven_turbo_v2",
       formato: "mp3",
     });
   });
 
-  it("retrocompatível: quem não passa `vozVoiceId` (chamador antigo) tem o MESMO resultado de antes", async () => {
-    const semCampo = await resolverVozDoTurno({
+  it("backwards compatible: whoever does not pass `vozVoiceId` (old caller) has the SAME result as before", async () => {
+    const withoutField = await resolverVozDoTurno({
       ...base,
-      pool: poolPorOrg({ "org-a": { voz: { voice_id: "voz-unica" } } }),
+      pool: poolByOrg({ "org-a": { voz: { voice_id: "voz-unica" } } }),
       tenantId: "org-a",
     });
-    const comCampoNulo = await resolverVozDoTurno({
+    const withFieldNull = await resolverVozDoTurno({
       ...base,
-      pool: poolPorOrg({ "org-a": { voz: { voice_id: "voz-unica" } } }),
+      pool: poolByOrg({ "org-a": { voz: { voice_id: "voz-unica" } } }),
       tenantId: "org-a",
       vozVoiceId: null,
     });
-    expect(semCampo).toEqual(comCampoNulo);
-    expect(semCampo?.voiceId).toBe("voz-unica");
+    expect(withoutField).toEqual(withFieldNull);
+    expect(withoutField?.voiceId).toBe("voz-unica");
   });
 
-  it("voz própria do agente vence a da organização — sem tocar no model_id da organização", async () => {
+  it("The agent's own voice beats the organization's — without touching the organization's model_id", async () => {
     const r = await resolverVozDoTurno({
       ...base,
-      pool: poolPorOrg({ "org-a": { voz: { voice_id: "voz-da-org", model_id: "eleven_turbo_v2" } } }),
+      pool: poolByOrg({ "org-a": { voz: { voice_id: "voz-da-org", model_id: "eleven_turbo_v2" } } }),
       tenantId: "org-a",
       vozVoiceId: "voz-do-leo",
     });
@@ -95,30 +95,30 @@ describe("voz por agente — herança da voz da organização", () => {
     expect(r?.modelId).toBe("eleven_turbo_v2");
   });
 
-  it("voz própria em branco (só espaço) herda em vez de virar id inválido na ElevenLabs", async () => {
+  it("blank voice (only space) inherits instead of becoming an invalid id in ElevenLabs", async () => {
     const r = await resolverVozDoTurno({
       ...base,
-      pool: poolPorOrg({ "org-a": { voz: { voice_id: "voz-da-org" } } }),
+      pool: poolByOrg({ "org-a": { voz: { voice_id: "voz-da-org" } } }),
       tenantId: "org-a",
       vozVoiceId: "   ",
     });
     expect(r?.voiceId).toBe("voz-da-org");
   });
 
-  it("agente com voz própria fala mesmo quando a ORGANIZAÇÃO nunca escolheu voz", async () => {
+  it("agent with its own voice speaks even when the ORGANIZATION never chose a voice", async () => {
     const r = await resolverVozDoTurno({
       ...base,
-      pool: poolPorOrg({ "org-a": { voz: {} } }),
+      pool: poolByOrg({ "org-a": { voz: {} } }),
       tenantId: "org-a",
       vozVoiceId: "voz-do-agente",
     });
     expect(r?.voiceId).toBe("voz-do-agente");
   });
 
-  it("nem a organização nem o agente com voz: continua em texto (null), como antes", async () => {
+  it("neither the organization nor the agent with voice: continues in text (null), as before", async () => {
     const r = await resolverVozDoTurno({
       ...base,
-      pool: poolPorOrg({ "org-a": { voz: {} } }),
+      pool: poolByOrg({ "org-a": { voz: {} } }),
       tenantId: "org-a",
       vozVoiceId: null,
     });
@@ -126,67 +126,67 @@ describe("voz por agente — herança da voz da organização", () => {
   });
 });
 
-describe("voz por agente — isolamento entre empresas", () => {
+describe("voice per agent — isolation between companies", () => {
   const settings = {
     "org-a": { voz: { voice_id: "voz-da-org-a" } },
     "org-b": { voz: { voice_id: "voz-da-org-b" } },
   };
 
-  it("a voz do agente de outra empresa não entra no turno desta", async () => {
-    const daOrgA = await resolverVozDoTurno({
+  it("the voice of another company's agent does not enter this company's shift", async () => {
+    const ofOrg = await resolverVozDoTurno({
       ...base,
-      pool: poolPorOrg(settings),
+      pool: poolByOrg(settings),
       tenantId: "org-a",
       vozVoiceId: null,
     });
-    const daOrgB = await resolverVozDoTurno({
+    const ofOrgB = await resolverVozDoTurno({
       ...base,
-      pool: poolPorOrg(settings),
+      pool: poolByOrg(settings),
       tenantId: "org-b",
       vozVoiceId: "voz-do-leo-da-b",
     });
-    expect(daOrgA?.voiceId).toBe("voz-da-org-a");
-    expect(daOrgB?.voiceId).toBe("voz-do-leo-da-b");
-    expect(daOrgA?.voiceId).not.toBe(daOrgB?.voiceId);
+    expect(ofOrg?.voiceId).toBe("voz-da-org-a");
+    expect(ofOrgB?.voiceId).toBe("voz-do-leo-da-b");
+    expect(ofOrg?.voiceId).not.toBe(ofOrgB?.voiceId);
   });
 
-  it("a leitura da config do agente é escopada por organização: id de outra empresa devolve null", async () => {
-    const select = linhaDoBanco({ config: { voz_voice_id: "voz-do-leo-da-b" } });
+  it("reading the agent's config is scoped by organization: id of another company returns null", async () => {
+    const select = rowDatabase({ config: { voz_voice_id: "voz-do-leo-da-b" } });
     const db = {
       query: vi.fn(async (sql: string, params: unknown[]) => {
-        // Emula o banco de verdade: `where a.organization_id = $1 and a.id = $2`.
+
         const [, agentId] = params as string[];
-        const pertence = agentId === "agente-b" && params[0] === "org-b";
-        return { rows: pertence ? [select] : [] };
+        const belongs = agentId === "agente-b" && params[0] === "org-b";
+        return { rows: belongs ? [select] : [] };
       }),
     } as never;
 
     expect(await loadPublishedAgentConfigById(db, "org-a", "agente-b")).toBeNull();
-    const daPropria = await loadPublishedAgentConfigById(db, "org-b", "agente-b");
-    expect(daPropria?.vozVoiceId).toBe("voz-do-leo-da-b");
+    const ofOwn = await loadPublishedAgentConfigById(db, "org-b", "agente-b");
+    expect(ofOwn?.vozVoiceId).toBe("voz-do-leo-da-b");
   });
 });
 
-describe("voz por agente — leitura da config publicada", () => {
-  it("lê `config.voz_voice_id` do agente", async () => {
+describe("voice per agent — reading published config", () => {
+  it("reads `config.voz_voice_id` from agent", async () => {
     const db = {
-      query: vi.fn(async () => ({ rows: [linhaDoBanco({ config: { voz_voice_id: "voz-do-leo" } })] })),
+      query: vi.fn(async () => ({ rows: [rowDatabase({ config: { voz_voice_id: "voz-do-leo" } })] })),
     } as never;
     const cfg = await loadPublishedAgentConfigById(db, "org-a", "agente-a");
     expect(cfg?.vozVoiceId).toBe("voz-do-leo");
   });
 
-  it("agente que nunca escolheu (chave ausente) devolve null — herda, não quebra", async () => {
+  it("agent that never chose (missing key) returns null — inherits, does not break", async () => {
     const db = {
-      query: vi.fn(async () => ({ rows: [linhaDoBanco({ config: { rag_top_k: 7 } })] })),
+      query: vi.fn(async () => ({ rows: [rowDatabase({ config: { rag_top_k: 7 } })] })),
     } as never;
     const cfg = await loadPublishedAgentConfigById(db, "org-a", "agente-a");
     expect(cfg?.vozVoiceId).toBeNull();
   });
 });
 
-/** Uma linha de `ai_agent_versions` + `ai_agents` como o SELECT do loader devolve. */
-function linhaDoBanco(over: { config?: Record<string, unknown> | null } = {}) {
+
+function rowDatabase(over: { config?: Record<string, unknown> | null } = {}) {
   return {
     operation_mode: "automatic",
     paused_at: null,

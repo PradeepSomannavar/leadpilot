@@ -1,25 +1,25 @@
 #!/bin/sh
-# ── O VIGIA DO DRENO DE EVENTOS ─────────────────────────────────────────────
+# ── THE EVENT DRAIN WATCHMAN ────────────────────── ───────────────────────
 #
-# Chamado pelo crontab do HOST, de 15 em 15 minutos (o `scheduler` do compose
-# chama o mesmo dreno a cada minuto). O relato da issue #2235 mediu o defeito:
-# o `event-log-drain` rodava DUAS vezes por minuto — uma pelo contêiner
-# `scheduler`, outra por esta linha do host — e ~62% das chamadas `service_role`
-# ao PostgREST eram da `event_log`, o endpoint nº 1 do egress de um kit parado.
+# Called by HOST's crontab, from 15 to 15 minutes (compose's `scheduler`
+# calls the same drain every minute). The report in issue #2235 measured the
+# defect: `event-log-drain` was running TWICE per minute — once via the
+# `scheduler` container, once via this host line — and ~62% of `service_role`
+# calls to PostgREST were from `event_log`, the egress endpoint # 1 from a stopped kit.
 #
-# O que NÃO se perde: se o `scheduler` cair (contêiner parado, imagem quebrada,
-# `docker compose up` sem o serviço), o dreno não pode parar — sem ele, toda
-# automação, webhook e derivação de mídia para em silêncio. Por isso a linha do
-# host não é removida: ela vira VIGIA, e só bate no dreno quando o `scheduler`
-# NÃO está de pé. Instalação saudável paga ~4 chamadas/hora em vez de 60.
+# What is NOT lost: if `scheduler` goes down (container stopped, image broken,
+# `docker compose up` without service), the drain cannot stop — without it,
+# all automation, webhook and media derivation stops silently. That's why the
+# host line is not removed: it becomes WATCH, and only hits the drain when
+# `scheduler` is NOT standing. Healthy installation pays ~4 calls/hour instead of 60.
 #
-# A regra de falha é ABERTA, de propósito: `docker` ausente, sem permissão no
-# socket ou compose com outro nome de projeto ⇒ o vigia NÃO consegue provar que
-# o scheduler está vivo, então ele roda o dreno. Na dúvida, o evento chega —
-# no pior caso voltamos ao comportamento antigo por algumas horas, nunca a um
-# dreno parado (que é a promessa do produto que se quebra em silêncio).
+# The failure rule is OPEN, on purpose: `docker` missing, not allowed on the
+# socket or compose with another project name ⇒ the watchman CANNOT prove that
+# the scheduler is alive, so he runs the drain. When in doubt, the event
+# arrives — in the worst case we return to the old behavior for a few hours,
+# never to a stopped drain (which is the promise of the product that breaks silently).
 #
-# uso: drain-watchdog.sh <url-do-cron> <arquivo-do-cabecalho> <projeto-compose>
+# usage: drain-watchdog.sh <cron-url> <header-file> <compose-project>
 set -u
 
 url="${1:-}"
@@ -31,11 +31,11 @@ if [ -z "$url" ] || [ -z "$cabecalho" ]; then
   exit 2
 fi
 
-# `com.docker.compose.service` e `.project` são rótulos que o compose grava em
-# todo contêiner que ele cria; filtrar por eles acha o scheduler desta
-# instalação sem depender de QUAL arquivo de compose ela usa (prod, single-server
-# ou local) nem do diretório de trabalho deste script. `docker ps` sem `-a` só
-# lista o que está RODANDO — um contêiner parado não conta como dreno de pé.
+# `com.docker.compose.service` and `.project` are labels that compose writes to
+# every container it creates; filtering by them finds the scheduler for this
+# installation without depending on WHICH compose file it uses (prod, single-server
+# or local) nor on the working directory of this script. `docker ps` without `-a`
+# only lists what is RUNNING — a stationary container does not count as a standing drain.
 if command -v docker >/dev/null 2>&1 && [ -n "$projeto" ]; then
   vivo="$(docker ps -q \
     --filter "label=com.docker.compose.project=$projeto" \

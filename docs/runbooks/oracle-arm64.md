@@ -1,42 +1,42 @@
-# Oracle Ampere A1 — instalação ARM64 sem build na VPS
+# Oracle Ampere A1 — installation ARM64 without build on VPS
 
-Este roteiro é para uma instalação **nova**, com Ubuntu e `VM.Standard.A1.Flex`,
-**2 OCPU / 12 GB** em uma instância. A franquia Always Free de A1 é **total**
-por tenancy (2 OCPU e 12 GB equivalentes), não 12 GB adicionais para cada
-instância. `VM.Standard.A2.Flex` é outro shape: não trate A2 como Always Free.
-Confirme elegibilidade, região e disponibilidade no [guia atual da Oracle](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
-antes de criar a VM. Uma instância pode hospedar mais de um projeto, mas este
-roteiro usa um único dono de Compose para este CRM. 12 GB são uma escolha de
-capacidade, não uma medição de consumo do CRM com IA, WAHA e Supabase juntos.
+This script is for a **fresh** installation, with Ubuntu and `VM.Standard.A1.Flex`,
+**2 OCPU / 12 GB** in one instance. A1's Always Free franchise is **total**
+per tenancy (2 OCPU and 12 GB equivalent), not an additional 12 GB for each
+instance. `VM.Standard.A2.Flex` is another shape: don't treat A2 as Always Free.
+Confirm eligibility, region, and availability in [current Oracle guide](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
+before creating the VM. An instance can host more than one project, but this
+script uses a single Compose owner for this CRM. 12GB is a choice
+capacity, not a measurement of CRM consumption with AI, WAHA and Supabase together.
 
-## 1. VM, acesso e rede
+## 1. VM, access and network
 
-No Console OCI, abra **Compute → Instances → Create instance** na região
-principal da conta. Escolha imagem **Ubuntu** marcada como Always Free elegível,
-shape **Ampere VM.Standard.A1.Flex**, 2 OCPU e 12 GB, subnet pública com IPv4
-público e autenticação por **sua chave SSH**. Revise o resumo/custo antes de
-confirmar; falta de capacidade A1 na região não é falha do CRM. Não cole uma
-chave privada em chat ou repositório. No VCN, configure
-Security List ou NSG **e** confira o firewall do Ubuntu (`sudo ufw status`):
+In the OCI Console, open **Compute → Instances → Create instance** in the region
+account principal. Choose **Ubuntu** image marked as Always Free eligible,
+shape **Ampere VM.Standard.A1.Flex**, 2 OCPU and 12 GB, public subnet with IPv4
+public and authentication by **your SSH key**. Review summary/cost before
+confirm; Lack of A1 capacity in the region is not a CRM failure. Don't paste one
+private key in chat or repository. In the VCN, configure
+Security List or NSG **and** check the Ubuntu firewall (`sudo ufw status`):
 
-| Entrada | Quando | Origem recomendada |
+| Entrance | When | Recommended source |
 |---|---|---|
-| 22/TCP | SSH | somente seu IP |
-| 80/TCP, 443/TCP | HTTPS/validação do certificado | Internet |
-| 7881/UDP | voz WaCalls, se habilitada | somente o necessário ao provedor |
-| 5060/UDP, 10000–10200/UDP | SIP e mídia RTP, se habilitada | IPs do provedor sempre que possível |
+| 22/TCP | SSH | only your IP |
+| 80/TCP, 443/TCP | HTTPS/certificate validation | Internet |
+| 7881/UDP | voice WaCalls, if enabled | only what is necessary for the provider |
+| 5060/UDP, 10000–10200/UDP | SIP and RTP media, if enabled | IPs from the provider whenever possible |
 
-Não exponha Postgres, Supabase Studio, Redis ou ARI à Internet. Regras do VCN
-e do firewall local são camadas distintas. Configure DNS `A` do domínio para
-o IPv4 público antes da instalação e confirme que 80/443 estão livres. Não
-abra portas opcionais até escolher e testar a modalidade de voz.
+Do not expose Postgres, Supabase Studio, Redis, or ARI to the Internet. VCN Rules
+and the local firewall are distinct layers. Configure DNS `A` of the domain to
+the public IPv4 before installation and confirm that 80/443 are free. No
+open optional ports until you choose and test the voice mode.
 
-## 2. Código e pré-voo
+## 2. Code and pre-flight
 
-Use uma **release numérica publicada** `vX.Y.Z` cujo kit já inclua este roteiro;
-troque esse marcador pela versão real antes de executar. `stable` é um canal
-móvel e `latest` aponta para o topo da `main`, não para a última release.
-No servidor, clone a origem/fork que vai manter e selecione a tag:
+Use a **published numeric release** `vX.Y.Z` whose kit already includes this script;
+swap this marker with the real version before running. `stable` is a channel
+mobile and `latest` points to the top of `main`, not the latest release.
+On the server, clone the origin/fork you will maintain and select the tag:
 
 ```bash
 git clone https://github.com/melgarafael/DeskcommCRM.git crm
@@ -47,28 +47,28 @@ uname -m  # esperado: aarch64
 bash ubuntu-production-installer.sh --domain crm.seudominio.com.br
 ```
 
-O instalador instala/prepara Docker se necessário; **depois dessa preparação**,
-valida a arquitetura `linux/arm64` antes de criar `.env`, runtime Supabase,
-banco ou contêineres do produto, e verifica o manifesto das **quatro**
+The installer installs/prepares Docker if necessary; **after this preparation**,
+validate architecture `linux/arm64` before creating `.env`, runtime Supabase,
+bank or product containers, and checks the manifest of the **four**
 imagens do CRM (`app`, `worker`, `scheduler`, `voice-agent`), a WAHA efetiva e,
-no modo single-server, **todas** as imagens do Supabase fixado. Não faz build
-na VM nem usa emulação x86. Se um pacote estiver privado, ausente ou sem ARM64,
-pare; não force `--platform=linux/amd64` nem substitua WAHA Plus/customizada
-automaticamente. O instalador single-server pede o domínio e gera credenciais
-locais; guarde-as em lugar privado. A IA inicia desativada e é configurada
-depois pela interface.
+in single-server mode, **all** images from Supabase pinned. Does not build
+in the VM it doesn't even use x86 emulation. If a package is private, missing, or missing ARM64,
+Stop; do not force `--platform=linux/amd64` or replace WAHA Plus/custom
+automatically. Single-server installer asks for domain and generates credentials
+locations; keep them in a private place. AI starts off and is configured
+then through the interface.
 
 Confira `docker compose -f docker-compose.prod.yml --env-file .env ps`,
-`bash hostgator-setup-kit/healthcheck.sh` e o domínio em um navegador. Um
-healthcheck interno verde não prova que o site público, IA ou telefone funciona.
+`bash hostgator-setup-kit/healthcheck.sh` and the domain in a browser. One
+green internal healthcheck does not prove that the public website, AI or phone works.
 
-## 3. Atualização, versão anterior e restauração
+## 3. Update, previous version and restore
 
-Um commit/push no GitHub **não é deploy automático**: é preciso publicar a
-release/imagens por um workflow configurado e, na VPS, executar a atualização
-deliberadamente. Não modifique clientes antes de validar nova release e backup.
-Em instalação antiga, rode primeiro o pré-voo somente-leitura da nova tag,
-obtida de clone separado da mesma origem. Ele não muda banco, contêineres,
+A commit/push to GitHub **is not automatic deployment**: you need to publish the
+release/images through a configured workflow and, on the VPS, execute the update
+deliberately. Do not modify clients before validating the new release and backup.
+In an old installation, first run the read-only pre-flight of the new tag,
+obtained from a separate clone of the same origin. He doesn't change banks, containers,
 volumes ou `.env`:
 
 ```bash
@@ -80,42 +80,42 @@ bash hostgator-setup-kit/backup.sh
 bash hostgator-setup-kit/update.sh --to vX.Y.Z
 ```
 
-Se a sonda falhar, **não rode o updater antigo**. No kit novo, a atualização
-também sonda ARM64 antes de backup, checkout ou banco. Não confunda a
-branch local de segurança do código com backup dos dados. `backup.sh` salva
-banco/sessões WAHA e, no modo single-server, anexos; transfira as cópias para
-fora da VM e controle acesso. Para **ensaiar** restauração, use uma instalação
-isolada de teste com os arquivos emparelhados, sem apontar para produção:
+If the probe fails, **do not run the old updater**. In the new kit, the update
+also probes ARM64 before backup, checkout or banking. Don't confuse the
+local code security branch with data backup. `backup.sh` save
+bank/sessions WAHA and, in single-server mode, attachments; transfer copies to
+outside the VM and control access. To **rehearse** restore, use a
+isolated test with paired files, without pointing to production:
 
 ```bash
 bash hostgator-setup-kit/restore.sh backups/db-AAAAmmdd-HHMMSS.sql.gz
 ```
 
-`restore.sh` **sobrescreve** o banco-alvo e pode substituir sessões WAHA e
-anexos. Não execute na produção só para verificar. Downgrade de código sobre
-banco migrado pode não ser seguro; plano de retorno exige prova de restauração.
+`restore.sh` **overwrites** the target database and can replace WAHA and
+attachments. Don't run it in production just to check. Code downgrade about
+migrated bank may not be safe; return plan requires proof of restoration.
 
-## 4. Voz opcional
+## 4. Optional voice
 
-O profile `voz` (WaCalls) é opcional e independente do atendimento por texto.
-A sonda de imagem e o boot do voice-agent não comprovam chamada, áudio,
-webhook, custo nem qualidade.
+The profile `voz` (WaCalls) is optional and independent of text support.
+The image probe and voice-agent boot do not check call, audio,
+webhook, cost or quality.
 
-## 5. Registro de aceite — não confundir manifesto com operação
+## 5. Acceptance record — do not confuse manifest with operation
 
-Só marque “aprovado” com evidência da **VM Oracle real** e sua configuração,
-sem incluir tokens, números completos ou dados de clientes nos registros.
+Only mark “approved” with evidence of the **real Oracle VM** and its configuration,
+without including tokens, full numbers or customer data in the records.
 
-| Jornada | Estado inicial | Evidência mínima |
+| Journey | Initial state | Minimal evidence |
 |---|---|---|
-| Site/onboarding no navegador | não executado | HTTPS, login, UI sem erro, versão da imagem |
-| IA: UI + ferramenta direta | não executado | mesmo texto cru, resposta e erro comparados |
-| Supabase/Auth/RLS | não executado | login e isolamento entre organizações de teste |
-| WhatsApp texto/mídia/restart | não executado | envio/recebimento, anexo e sessão persistente |
-| WaCalls | não executado | chamada real com áudio bidirecional e encerramento |
-| Backup/restore isolado | não executado | banco, WAHA e anexos restaurados em ambiente separado |
-| CPU/RAM/disco | não executado | `docker stats --no-stream`, `free -h`, `df -h` sob uso representativo |
+| Website/onboarding in browser | not executed | HTTPS, login, error-free UI, image version |
+| AI: UI + direct tool | not executed | same raw text, response and error compared |
+| Supabase/Auth/RLS | not executed | login and isolation between test organizations |
+| WhatsApp text/media/restart | not executed | send/receive, attachment and persistent session |
+| WaCalls | not executed | real call with two-way audio and closing |
+| Isolated backup/restore | not executed | bank, WAHA and outbuildings restored in a separate environment |
+| CPU/RAM/disk | not executed | `docker stats --no-stream`, `free -h`, `df -h` under representative use |
 
-Uma imagem com manifesto ARM64 passa apenas no critério de **distribuição**.
-Este trabalho de código não cria VM, não altera VPS de cliente e não atesta
+An image with manifest ARM64 only passes the **distribution** criterion.
+This code job does not create VM, does not change customer VPS and does not attest
 essas jornadas externas.

@@ -3,49 +3,49 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-const AGENTE = "55555555-5555-4555-8555-555555555555";
-const CANAL = "22222222-2222-4222-8222-222222222222";
-const ETAPA = "44444444-4444-4444-8444-444444444444";
-const FUNIL = "33333333-3333-4333-8333-333333333333";
-const CAMPANHA = "11111111-1111-4111-8111-111111111111";
+const AGENT = "55555555-5555-4555-8555-555555555555";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
+const STAGE = "44444444-4444-4444-8444-444444444444";
+const PIPELINE = "33333333-3333-4333-8333-333333333333";
+const CAMPAIGN = "11111111-1111-4111-8111-111111111111";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/app/app/prospecting/_create-agent", () => ({
   ProspectingAgentBuilder: () => <div />,
 }));
 
 import { ProspectingClient } from "@/app/app/prospecting/_client";
 
-const INSTRUCAO = "Apresente o serviço para clínicas da região e peça permissão para seguir.";
-const CRITERIO = "Confirmar se a clínica recebe agendamentos pelo WhatsApp todos os dias.";
+const INSTRUCTION = "Apresente o serviço para clínicas da região e peça permissão para seguir.";
+const CRITERION = "Confirmar se a clínica recebe agendamentos pelo WhatsApp todos os dias.";
 
 const CONFIG = {
-  agent_id: AGENTE,
-  channel_session_id: CANAL,
-  pipeline_id: FUNIL,
-  stage_id: ETAPA,
-  qualified_stage_id: ETAPA,
-  instruction: INSTRUCAO,
-  qualification: CRITERIO,
+  agent_id: AGENT,
+  channel_session_id: CHANNEL,
+  pipeline_id: PIPELINE,
+  stage_id: STAGE,
+  qualified_stage_id: STAGE,
+  instruction: INSTRUCTION,
+  qualification: CRITERION,
   ofertas: ["site"],
   daily_limit: 10,
   interval_minutes: 15,
   legal_basis_ref: "legítimo interesse, registro 1",
 };
 
-function abrir(status: "paused" | "running") {
+function open(status: "paused" | "running") {
   api.get.mockResolvedValue({
     data: {
       configured: true,
       organization_locale: "pt-BR",
       campaigns: [
         {
-          id: CAMPANHA,
+          id: CAMPAIGN,
           name: "Clínicas de Sorocaba",
           status,
-          channel_session_id: CANAL,
+          channel_session_id: CHANNEL,
           search_status: "succeeded",
           error: null,
           search: { niche: "clinicas", city: "Sorocaba" },
@@ -57,9 +57,9 @@ function abrir(status: "paused" | "running") {
         },
       ],
       candidates: [],
-      agents: [{ id: AGENTE, name: "Agent" }],
-      channels: [{ id: CANAL, display_name: "Comercial", phone_number: null, status: "WORKING" }],
-      stages: [{ id: ETAPA, name: "Novos", pipeline_id: FUNIL, pipeline_name: "Comercial" }],
+      agents: [{ id: AGENT, name: "Agent" }],
+      channels: [{ id: CHANNEL, display_name: "Comercial", phone_number: null, status: "WORKING" }],
+      stages: [{ id: STAGE, name: "Novos", pipeline_id: PIPELINE, pipeline_name: "Comercial" }],
     },
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -70,7 +70,7 @@ function abrir(status: "paused" | "running") {
   );
 }
 
-const botaoEditar = () => screen.queryByRole("button", { name: "Edit instructions and criteria" });
+const buttonEdit = () => screen.queryByRole("button", { name: "Edit instructions and criteria" });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -78,43 +78,43 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("o botão só existe com a campanha pausada", () => {
-  it("pausada: 'Editar instrução e critérios' aparece ao lado de 'Editar ritmo'", async () => {
-    abrir("paused");
+describe("the button only exists when the campaign is paused", () => {
+  it("paused: 'Edit instruction and criteria' appears next to 'Edit pace'", async () => {
+    open("paused");
     expect(await screen.findByRole("button", { name: "Edit pace" })).toBeInTheDocument();
-    expect(botaoEditar()).toBeInTheDocument();
+    expect(buttonEdit()).toBeInTheDocument();
   });
 
-  it("rodando: a tela não oferece editar o texto — só pausar", async () => {
-    abrir("running");
+  it("running: the screen does not offer to edit the text — just pause", async () => {
+    open("running");
     expect(await screen.findByRole("button", { name: "Pause outreach" })).toBeInTheDocument();
-    expect(botaoEditar()).toBeNull();
+    expect(buttonEdit()).toBeNull();
   });
 });
 
-describe("o formulário nasce com o texto gravado e só salva depois de confirmar", () => {
-  it("mostra instrução e critérios atuais, e não chama a API no primeiro clique", async () => {
-    abrir("paused");
+describe("the form is created with the text recorded and only saves after confirming", () => {
+  it("shows current instruction and criteria, and does not call the API on the first click", async () => {
+    open("paused");
     fireEvent.click(await screen.findByRole("button", { name: "Edit instructions and criteria" }));
-    expect(screen.getByDisplayValue(INSTRUCAO)).toBeInTheDocument();
-    expect(screen.getByDisplayValue(CRITERIO)).toBeInTheDocument();
-    // Doc 358 › 1A: a tela diz a quem o texto novo vale — e a quem não vale.
+    expect(screen.getByDisplayValue(INSTRUCTION)).toBeInTheDocument();
+    expect(screen.getByDisplayValue(CRITERION)).toBeInTheDocument();
+
     expect(
       screen.getByText(/Applies only to businesses not yet approached/),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Save instructions and criteria" }));
-    // A confirmação existe porque o texto vale para as próximas abordagens.
+
     expect(
       screen.getByText(/Confirm changing this campaign's text/),
     ).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
   });
 
-  it("confirmar envia edit_briefing com o texto novo", async () => {
-    abrir("paused");
+  it("confirm sends edit_briefing with the new text", async () => {
+    open("paused");
     fireEvent.click(await screen.findByRole("button", { name: "Edit instructions and criteria" }));
-    fireEvent.change(screen.getByDisplayValue(INSTRUCAO), {
+    fireEvent.change(screen.getByDisplayValue(INSTRUCTION), {
       target: { value: "Ofereça a auditoria do site e proponha uma conversa de 15 minutos." },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save instructions and criteria" }));
@@ -122,27 +122,27 @@ describe("o formulário nasce com o texto gravado e só salva depois de confirma
 
     expect(api.post).toHaveBeenCalledWith("/api/v1/prospecting", {
       action: "edit_briefing",
-      id: CAMPANHA,
+      id: CAMPAIGN,
       instruction: "Ofereça a auditoria do site e proponha uma conversa de 15 minutos.",
-      qualification: CRITERIO,
+      qualification: CRITERION,
       ofertas: ["site"],
     });
     expect(await screen.findByText("Instructions and criteria updated. The campaign remains paused."))
       .toBeInTheDocument();
   });
 
-  it("texto abaixo do piso não deixa salvar — o servidor recusaria com 422", async () => {
-    abrir("paused");
+  it("text below the floor does not allow saving — the server would refuse with 422", async () => {
+    open("paused");
     fireEvent.click(await screen.findByRole("button", { name: "Edit instructions and criteria" }));
-    fireEvent.change(screen.getByDisplayValue(INSTRUCAO), { target: { value: "ok" } });
+    fireEvent.change(screen.getByDisplayValue(INSTRUCTION), { target: { value: "ok" } });
     expect(screen.getByRole("button", { name: "Save instructions and criteria" })).toBeDisabled();
   });
 
-  it("cancelar fecha o formulário sem chamar a API", async () => {
-    abrir("paused");
+  it("cancel closes the form without calling the API", async () => {
+    open("paused");
     fireEvent.click(await screen.findByRole("button", { name: "Edit instructions and criteria" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByDisplayValue(INSTRUCAO)).toBeNull();
+    expect(screen.queryByDisplayValue(INSTRUCTION)).toBeNull();
     expect(api.post).not.toHaveBeenCalled();
   });
 });

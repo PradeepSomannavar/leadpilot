@@ -44,32 +44,32 @@ function Arnes() {
 
 afterEach(cleanup);
 
-describe('"Limpar filtros" e o campo de busca', () => {
-  it("o campo volta a ficar vazio quando o filtro é limpo por fora", async () => {
+describe('"Clear filters" and the search field', () => {
+  it("the field becomes empty again when the filter is cleaned from the outside", async () => {
     const user = userEvent.setup();
     render(<Arnes />);
-    const campo = screen.getByLabelText("Search conversations");
+    const field = screen.getByLabelText("Search conversations");
 
-    await user.type(campo, "zzqqxxnaoexiste");
-    // Espera o debounce (250 ms) entregar o termo ao dono do estado.
+    await user.type(field, "zzqqxxnaoexiste");
+
     await screen.findByText("zzqqxxnaoexiste", {}, { timeout: 2_000 });
 
     await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
 
-    expect(campo, "o termo continuou escrito numa busca que não vale mais").toHaveValue("");
+    expect(field, "o termo continuou escrito numa busca que não vale mais").toHaveValue("");
   });
 
-  it("⛔ CONTROLE: o que ainda está sendo digitado NÃO é atropelado", async () => {
+  it("⛔ CONTROL: what is still being typed is NOT run over", async () => {
     const user = userEvent.setup();
     render(<Arnes />);
-    const campo = screen.getByLabelText("Search conversations");
+    const field = screen.getByLabelText("Search conversations");
 
-    await user.type(campo, "ab");
+    await user.type(field, "ab");
     await screen.findByText("ab", {}, { timeout: 2_000 });
-    // A pessoa continua digitando DEPOIS de o debounce ter propagado "ab".
-    await user.type(campo, "c");
+
+    await user.type(field, "c");
     await new Promise((r) => setTimeout(r, 400));
 
-    expect(campo, "o conserto reverteu a digitação em curso").toHaveValue("abc");
+    expect(field, "o conserto reverteu a digitação em curso").toHaveValue("abc");
   });
 });

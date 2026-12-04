@@ -38,8 +38,8 @@ function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   };
 }
 
-describe("internalVocabularyGate — arma só onde há modelo para ensinar", () => {
-  it("veta o vazamento medido quando armado", () => {
+describe("internalVocabularyGate — weapon only where there is a model to teach", () => {
+  it("vetoes leakage measured when armed", () => {
     const v = internalVocabularyGate.evaluate(
       baseCtx({
         internalVocabularyEnforced: true,
@@ -51,14 +51,14 @@ describe("internalVocabularyGate — arma só onde há modelo para ensinar", () 
     expect(v.code).toBe("internal_vocabulary_leak");
   });
 
-  it("DESARMADO (campo ausente) é no-op — o default não pode calar ninguém", () => {
+  it("DISARMED (missing field) is no-op — the default cannot silence anyone", () => {
     const v = internalVocabularyGate.evaluate(
       baseCtx({ body: "chamei crm_list_webhook_sources e não achei nada" }),
     );
     expect(v.pass).toBe(true);
   });
 
-  it("armado + fala legítima = passa (a frase-modelo aprovada do repo)", () => {
+  it("armed + legitimate speech = pass (the repo's approved model phrase)", () => {
     const v = internalVocabularyGate.evaluate(
       baseCtx({
         internalVocabularyEnforced: true,
@@ -70,7 +70,7 @@ describe("internalVocabularyGate — arma só onde há modelo para ensinar", () 
     expect(v.pass).toBe(true);
   });
 
-  it("a razão do veto diz a SAÍDA e NOMEIA o termo, não só o problema", () => {
+  it("the reason for the veto says EXIT and NAME the term, not just the problem", () => {
     const v = internalVocabularyGate.evaluate(
       baseCtx({ internalVocabularyEnforced: true, body: "chamei crm_list_webhook_sources e não achei" }),
     );
@@ -79,26 +79,26 @@ describe("internalVocabularyGate — arma só onde há modelo para ensinar", () 
     expect(v.reason).toMatch(/REWRITE the SAME message swapping the technical term for its EFFECT on their life:/);
   });
 
-  it("o detail vai ao trace SEM o termo — só contagem e categoria", () => {
+  it("the detail goes to the trace WITHOUT the term — just count and category", () => {
     const v = internalVocabularyGate.evaluate(
       baseCtx({ internalVocabularyEnforced: true, body: "erro no webhook do crm_list_leads" }),
     );
     if (v.pass) throw new Error("inalcançável");
-    // `crm_list_leads` casa por FORMA (snake_case) e por ser tool do catálogo — as duas
-    // categorias entram, e é isso que dá ao operador a leitura do que vazou.
+
+
     expect(v.detail).toEqual({ leaked_count: 2, leaked_kinds: "arquitetura,snake_case,tool" });
     expect(JSON.stringify(v.detail)).not.toContain("crm_list_leads");
   });
 
-  it("está na cadeia global e é o mesmo objeto exportado", () => {
-    // Sem isto, o gate poderia ser testado à exaustão e nunca rodar em produção.
+  it("is in the global chain and is the same exported object", () => {
+
     expect(BEFORE_SEND_GATES).toContain(internalVocabularyGate);
   });
 });
 
-const COMERCIAL = new Date("2026-07-28T13:00:00Z"); // 10h BRT, terça — dentro da janela
+const SALES = new Date("2026-07-28T13:00:00Z");
 
-function chamaCadeiaReal(args: { body: string; armado: boolean }): {
+function callsChainReal(args: { body: string; armado: boolean }): {
   run: ReturnType<typeof runBeforeSend>;
   inserts: ReturnType<typeof vi.fn>;
 } {
@@ -118,7 +118,7 @@ function chamaCadeiaReal(args: { body: string; armado: boolean }): {
       body: args.body,
       optedOutThisTurn: false,
       crmDailyLimit: null,
-      now: COMERCIAL,
+      now: SALES,
       rng: () => 0,
       sleep: async () => {},
       ...(args.armado ? { enforceInternalVocabulary: true } : {}),
@@ -129,15 +129,15 @@ function chamaCadeiaReal(args: { body: string; armado: boolean }): {
 
 const VAZA = "chamei crm_list_webhook_sources e não achei nada";
 
-describe("a cadeia REAL barra o vazamento — e só quando armada", () => {
-  it("armada: veta no gate certo e a linha do trace leva a categoria", async () => {
-    const { run, inserts } = chamaCadeiaReal({ body: VAZA, armado: true });
+describe("the REAL chain stops the leak — and only when armed", () => {
+  it("armada: vetoes at the right gate and the trace line leads to the category", async () => {
+    const { run, inserts } = callsChainReal({ body: VAZA, armado: true });
     const r = await run;
     expect(r.status).toBe("vetoed");
     if (r.status !== "vetoed") throw new Error("inalcançável");
     expect(r.gate).toBe("internal_vocabulary");
     expect(r.code).toBe("internal_vocabulary_leak");
-    // O trace é o PRODUTO deste gate: é por ele que "acho que vaza" vira número.
+
     expect(r.trace).toContainEqual({
       gate: "internal_vocabulary",
       verdict: "veto",
@@ -149,63 +149,63 @@ describe("a cadeia REAL barra o vazamento — e só quando armada", () => {
     expect(trace?.[1]).toContain("internal_vocabulary_leak");
   });
 
-  it("DESARMADA: o MESMO corpo é enviado — o flag é o que decide, e ele chega", async () => {
-    const r = await chamaCadeiaReal({ body: VAZA, armado: false }).run;
+  it("UNARMED: the SAME body is sent — the flag decides, and it arrives", async () => {
+    const r = await callsChainReal({ body: VAZA, armado: false }).run;
     expect(r.status).toBe("sent");
     expect(r.trace).toContainEqual({ gate: "internal_vocabulary", verdict: "pass" });
   });
 });
 
-const FONTE_INBOUND = fs.readFileSync(
+const SOURCE_INBOUND = fs.readFileSync(
   path.join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
   "utf8",
 );
-const FONTE_FOLLOWUP = fs.readFileSync(
+const SOURCE_FOLLOW_UP = fs.readFileSync(
   path.join(process.cwd(), "lib/agent-engine/agent/followup-turn.ts"),
   "utf8",
 );
 
-/** Recorta o `execute` de uma tool para as asserções não casarem noutro lugar do arquivo. */
-function corpoDoExecute(ancora: string, fim: string): string {
-  const i = FONTE_INBOUND.indexOf(ancora);
+
+function bodyExecute(ancora: string, end: string): string {
+  const i = SOURCE_INBOUND.indexOf(ancora);
   expect(i, `âncora \`${ancora}\` sumiu do turno`).toBeGreaterThan(-1);
-  const j = FONTE_INBOUND.indexOf(fim, i);
-  expect(j, `âncora de fim \`${fim}\` sumiu`).toBeGreaterThan(i);
-  return FONTE_INBOUND.slice(i, j);
+  const j = SOURCE_INBOUND.indexOf(end, i);
+  expect(j, `âncora de fim \`${end}\` sumiu`).toBeGreaterThan(i);
+  return SOURCE_INBOUND.slice(i, j);
 }
 
-describe("fiação do gate — armado no agente, desarmado onde o veto seria silêncio", () => {
-  it("send_message ARMA o gate", () => {
-    expect(corpoDoExecute("send_message: tool({", "update_lead_state: tool({"))
+describe("gate wiring — armed on the agent, disarmed where the veto would be silence", () => {
+  it("send_message ARMS the gate", () => {
+    expect(bodyExecute("send_message: tool({", "update_lead_state: tool({"))
       .toMatch(/enforceInternalVocabulary:\s*true/);
   });
 
-  it("o follow-up determinístico NÃO arma — lá o veto é drop silencioso", () => {
-    // Decisão de desenho, não esquecimento: `followup-turn.ts` chama a cadeia sem modelo
-    // no laço. Um veto ali não vira erro instrutivo — vira follow-up que nunca aconteceu.
-    expect(FONTE_FOLLOWUP).not.toMatch(/enforceInternalVocabulary/);
+  it("deterministic follow-up DOES NOT arm — there the veto is a silent drop", () => {
+
+
+    expect(SOURCE_FOLLOW_UP).not.toMatch(/enforceInternalVocabulary/);
   });
 
-  it("send_template NÃO arma — o texto é do humano e já aprovado pela Meta", () => {
-    // Vetar aqui devolveria ao modelo a culpa por uma frase que não é dele, e a única
-    // saída seria o silêncio: ele não pode reescrever um template aprovado.
-    expect(corpoDoExecute("send_template: tool({", "search_knowledge: tool({"))
+  it("send_template DOES NOT arm — the text is from the human and already approved by Meta", () => {
+
+
+    expect(bodyExecute("send_template: tool({", "search_knowledge: tool({"))
       .not.toMatch(/enforceInternalVocabulary/);
   });
 
-  it("o fail-safe existe: conta vetos e, ao persistir, libera DESARMANDO só este gate", () => {
-    // O cliente nunca fica sem resposta. E "liberar" é re-rodar a cadeia inteira com
-    // este gate desarmado — nunca chamar o canal por fora (perderia stop/LGPD/pacing).
-    const corpo = corpoDoExecute("send_message: tool({", "update_lead_state: tool({");
-    expect(corpo).toMatch(/chain\.code === 'internal_vocabulary_leak'/);
-    expect(corpo).toMatch(/internalVocabularyVetoCount \+= 1/);
-    expect(corpo).toMatch(/internalVocabularyVetoCount < MAX_VETOS_DE_VOCABULARIO_INTERNO/);
-    expect(corpo).toMatch(/runBeforeSend\(\{[\s\S]*?enforceInternalVocabulary: false/);
+  it("fail-safe exists: counts vetoes and, when persisting, releases DISARMING only this gate", () => {
+
+
+    const body = bodyExecute("send_message: tool({", "update_lead_state: tool({");
+    expect(body).toMatch(/chain\.code === 'internal_vocabulary_leak'/);
+    expect(body).toMatch(/internalVocabularyVetoCount \+= 1/);
+    expect(body).toMatch(/internalVocabularyVetoCount < MAX_VETOS_DE_VOCABULARIO_INTERNO/);
+    expect(body).toMatch(/runBeforeSend\(\{[\s\S]*?enforceInternalVocabulary: false/);
   });
 
-  it("o teto do fail-safe deixa ao menos UMA chance de reescrita antes de liberar", () => {
-    // 1 significaria "veta e já libera" — o modelo nunca veria o erro instrutivo, e o
-    // gate seria só telemetria. 2 é o mesmo degrau do fail-safe de casos humanos.
+  it("fail-safe ceiling leaves at least ONE chance for rewrite before releasing", () => {
+
+
     expect(MAX_VETOS_DE_VOCABULARIO_INTERNO).toBeGreaterThanOrEqual(2);
   });
 });

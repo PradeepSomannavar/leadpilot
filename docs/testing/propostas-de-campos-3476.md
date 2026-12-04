@@ -1,39 +1,39 @@
-# Prova do preenchimento revisado do card — #3476
+# Proof of revised card completion — #3476
 
-Medido em 26/10/2026: banco dirigido e tipos gerados em Postgres 17 próprio na
-VPS de teste; seis casos de revisão no Playwright real do CI, com Supabase
+Measured on 10/26/2026: directed bank and types generated in Postgres 17 own in
+Test VPS; six review cases in the real Playwright of the IC, with Supabase
 fresco aplicado do baseline. A [prova visual](../../evidence/propostas-3476/README.md)
-preserva três capturas, o manifesto do artefato e o diff autorizado dos invariantes.
+preserves three captures, the artifact manifest and the invariants' authorized diff.
 
-O CI identificou cinco erros de consumidores dos tipos gerados e uma policy
-intermediária no baseline. Os consumidores agora estreitam JSON sem cast; o
-teste da view acompanha a nulabilidade do gerador e mantém a proibição do título
-pessoal. A criação intermediária da policy saiu do baseline. A cerca e o teste
-da view passaram juntos (24 casos em 2 arquivos). As migrations originais e a
-policy final da 0807 permanecem intactas.
+The CI identified five consumer errors of the types generated and a policy
+intermediate in the baseline. Consumers now narrow uncast JSON; the
+view test monitors generator nullability and maintains title prohibition
+guys. The intermediate creation of the policy left the baseline. The fence and the test
+da view passed together (24 cases in 2 files). The original migrations and the
+final policy of 0807 remain intact.
 
-O baseline medido tem SHA256
+The measured baseline has SHA256
 `04651de6660552895f88858ae8ffc608c90f4272be77a896ae733db0c4a98345`.
-Foi aplicado duas vezes na bancada VPS do candidato `8866339`, sobre o volume
-próprio preservado, e instalado do zero na parte 7 do run `40400799649`. A
-tentativa de build na VPS foi interrompida por pressão de recursos e não conta
-como prova de build ou UI. Os processos, contêineres, rede e listeners próprios
-foram encerrados; os serviços alheios do curso foram preservados.
+It was applied twice to the VPS bench of candidate `8866339`, on the volume
+itself preserved, and installed from scratch in part 7 of run `40400799649`. THE
+Build attempt on VPS was interrupted due to resource pressure and does not count
+as proof of build or UI. The processes, containers, network and listeners themselves
+were closed; services unrelated to the course were preserved.
 
-A integração posterior da `main` em `63dfc0fda` trouxe a 0793. O único conflito
-era a inserção dos blocos 0793 e 0797 no mesmo ponto; ambos foram preservados,
-nessa ordem e antes da varredura de funções. A policy 0807 permaneceu intacta.
+The subsequent integration of `main` into `63dfc0fda` brought 0793. The only conflict
+it was the insertion of blocks 0793 and 0797 at the same point; both were preserved,
+in that order and before the function scan. Policy 0807 remained intact.
 O baseline integrado tem SHA256
 `1807cf2be3195d1f642adbc151af35079bb8fa50d1b876a701cad905d2c67197` e recebeu
-nova prova de instalação e reaplicação com `ON_ERROR_STOP=1`, num Postgres 17.11
-vazio e próprio, sem reaproveitar o volume anterior. Nenhum Next ou stack
-Supabase completo foi iniciado nessa rodada; o contêiner de 1 GiB foi removido.
+new installation and reapplication test with `ON_ERROR_STOP=1`, in a Postgres 17.11
+empty and proper, without reusing the previous volume. No Next or stack
+Supabase complete was started in this round; the 1 GiB container has been removed.
 
-## Banco
+## Bank
 
-O CI existente aplica o baseline em instalação e reaplicação e mede pg15 e pg17.
-Os novos invariantes entram nele sem criar outro gate. Para a rodada dirigida
-na VPS reservada, usar o mesmo comando do produto, com um worker:
+The existing CI applies the baseline on installation and reapplication and measures pg15 and pg17.
+The new invariants enter it without creating another gate. For the directed round
+on the reserved VPS, use the same product command, with a worker:
 
 ```sh
 TEST_DB_IMAGE=pgvector/pgvector:pg17 pnpm test:db \
@@ -42,127 +42,127 @@ TEST_DB_IMAGE=pgvector/pgvector:pg17 pnpm test:db \
   tests/invariants/propostas-de-campos-update-com-dados.test.ts --maxWorkers=1
 ```
 
-Medido em 2026-10-26: antes da 0807, **2 falhas e 8 sucessos**. O INSERT sem
-RETURNING aceitou organização A com o negócio de B, e os dois motivos legados
-continuaram legíveis após a 0797. Depois da 0807: **10 sucessos em 3 arquivos**,
-com instalação e reaplicação do baseline sem erro e as três conferências do kit
-(checkout, v1.89.0 e v1.63.0; 184 regras cada) verdes. O banco era novo e só tinha
-fixtures sintéticas; foi removido ao terminar. Não é a suíte de banco inteira.
-O mesmo SQL foi medido com o número local 0801 e renumerado para 0807 antes da
-primeira publicação, por colisão com o PR #3485. A mudança é de nome e cabeçalho;
-os comandos SQL medidos permanecem iguais. Essa rodada dirigida precede a
-retirada da policy intermediária do baseline; a definição final não mudou.
+Measured on 2026-10-26: before 0807, **2 failures and 8 successes**. INSERT without
+RETURNING accepted organization A with B's business, and the two legacy reasons
+remained readable after 0797. After 0807: **10 successes in 3 files**,
+with installation and reapplication of the baseline without error and the three checks in the kit
+(checkout, v1.89.0 and v1.63.0; 184 rules each) green. The bench was new and only had
+synthetic fixtures; it was removed when finished. It's not the entire banking suite.
+The same SQL was measured with local number 0801 and renumbered to 0807 before
+first publication, due to collision with PR #3485. The change is in the name and heading;
+measured SQL commands remain the same. This directed round precedes the
+removal of the intermediate policy from the baseline; the final definition has not changed.
 
-A 0807 reaplica o vínculo do USING no WITH CHECK e limpa o motivo legado pelas
-duas relações com contato já anonimizado. Não recria a cascata: a 0797 continua
-sendo a definição final com ACL exclusiva do servidor. Ambas as migrations
-anteriores permanecem intactas. O apêndice da 0807 vem depois da criação da
-tabela 0772; não cria funções e pode ficar no fim do baseline.
+0807 reapplies the USING link to WITH CHECK and clears the legacy reason for
+two relationships with contact already anonymized. Does not recreate the waterfall: 0797 continues
+being the final definition with ACL exclusive to the server. Both migrations
+previous ones remain intact. The 0807 appendix comes after the creation of
+table 0772; does not create functions and can be left at the end of the baseline.
 
-- Anonimização: RPC formal como `service_role` e RPC da ficha como sessão
-  autenticada administrativa; vínculo direto e `crm_lead_links`; vizinho na
-  mesma organização e outro tenant; decisão preservada; retry sem efeito; ACL.
-- RLS/RBAC: viewer lê sua proposta e não decide; manager decide a própria;
-  ninguém lê ou decide a do outro tenant. O INSERT sem RETURNING verifica o
-  vínculo entre organização e negócio sem esconder o problema por uma policy de SELECT.
-- Atualização com dados: aplica a 0772 original, cria proposta, anonimiza e
-  comprova o motivo legado ainda legível; aplica a correção forward e exige
-  remoção pelos vínculos direto e secundário, com a linha, decisão e data da
-  anonimização preservadas. Propostas de contatos vivos na mesma organização
-  e noutra mantêm seus conteúdos. Este caso também é diagnóstico:
-  somente trocar o corpo da função não cura linhas já anonimizadas.
+- Anonymization: formal RPC as `service_role` and record RPC as session
+administrative authenticated; direct link and `crm_lead_links`; neighbor in
+same organization and another tenant; decision preserved; retry no effect; ACL.
+- RLS/RBAC: viewer reads your proposal and does not decide; manager decides himself;
+no one reads or decides the other tenant's. INSERT without RETURNING checks the
+link between organization and business without hiding the problem through a SELECT policy.
+- Update with data: applies the original 0772, creates a proposal, anonymizes and
+proves the legacy motif is still legible; applies forward correction and requires
+removal by direct and secondary links, with the line, decision and date of
+Anonymization preserved. Proposals for live contacts in the same organization
+and in another they maintain their contents. This case is also diagnostic:
+just changing the function body does not cure already anonymized lines.
 
-## Tela e concorrência
+## Screen and competition
 
-A spec roda na parte 7 do workflow E2E existente. Ela semeia seu funil e usa os
-seeds canônicos de credenciais e token MCP; não ler ou copiar valores de ambiente
-para a conversa. O destino deve ser local ao ambiente de teste. Para reprodução:
+The spec runs on part 7 of the existing E2E workflow. She sows her pipeline and uses the
+canonical seeds of credentials and token MCP; do not read or copy environment values
+for the conversation. The target must be local to the test environment. For playback:
 
 ```sh
 pnpm exec playwright test tests/e2e/propostas-de-campos-do-card.spec.ts --workers=1
 ```
 
-A chamada real a `/api/mcp` recebe a leitura textual controlada de um documento
-sintético. A proposta nasce pela ferramenta de produção e o card permanece
+The actual call to `/api/mcp` receives the controlled textual reading of a document
+synthetic. The proposal is born through the production tool and the card remains
 intacto. O manager abre o card no quadro, confere trecho/atual/proposto, confirma
-`1,234` sem mudar a escala, corrige outro caso para `9,876` e descarta um campo.
-O viewer lê, não recebe botão e tem 403 no POST direto. Uma revisão velha recebe
-409 após outra decisão e mantém o valor do card.
+`1,234` without changing the scale, fixes another case to `9,876` and discards a field.
+The viewer reads it, does not receive a button and has a 403 on the direct POST. An old review receives
+409 after another ruling and maintains the card's value.
 
-Dois casos usam uma trava de linha real para eliminar a sorte do escalonamento:
-dois pedidos HTTP leem `pending` antes de disputar o UPDATE; só um pode vencer.
-No outro, `vencePropostasDeCampo` executa de verdade numa transação enquanto o
-POST ainda enxerga a versão anterior; ao liberar a expiração, confirmar dá 409.
-As capturas ficam em `evidence/propostas-3476/`, e o CI as preserva também quando
-a parte passa. Elas contêm apenas fixtures sintéticas.
-Não se afirma prova de modelo lendo PDF; o seam medido é a entrada MCP.
+Two cases use a real row lock to eliminate scheduling luck:
+two HTTP requests read `pending` before competing for the UPDATE; only one can win.
+In the other, `vencePropostasDeCampo` actually executes a transaction while the
+POST still sees the previous version; when releasing expiration, confirm gives 409.
+The captures are at `evidence/propostas-3476/`, and the CI also preserves them when
+the part passes. They only contain synthetic fixtures.
+Model proof is not claimed by reading PDF; the measured seam is the MCP input.
 
-A parte 7 do run `40400799649` registrou os seis casos acima como verdes
-(job `121847899398`, 42 casos no total, 16,5 minutos de testes). O HEAD do PR era
-`0a52385384baf59f9bc0135789c91168bf9f91bc`; o checkout de merge compilado foi
-`111bbf7581aeedca43a5525692683a9259b51b81`. A comparação de produto, baseline,
-spec, seeds e workflow entre eles é vazia. O artefato `12690158434` teve o digest
-conferido antes da extração restrita às três imagens.
+Part 7 of run `40400799649` recorded the above six cases as green
+(job `121847899398`, 42 cases in total, 16.5 minutes of testing). The HEAD of the PR was
+`0a52385384baf59f9bc0135789c91168bf9f91bc`; the compiled merge checkout was
+`111bbf7581aeedca43a5525692683a9259b51b81`. Product comparison, baseline,
+spec, seeds and workflow between them is empty. The artifact `12690158434` had the digest
+checked before extraction restricted to the three images.
 
-Na captura de encerramento, o campo Medida ficou abaixo da área visível do
-painel; o valor foi comprovado pela asserção do formulário e pelo banco, não por
-essa imagem. O teste foi ajustado para rolar até o campo nas próximas capturas.
+In the closing capture, the Measure field was below the visible area of the
+panel; the value was proven by the assertion of the form and the bank, not by
+this image. The test has been adjusted to roll to the field on subsequent captures.
 
-Depois da prova de UI, a leitura encontrou um erro inesperado de gravação que
-escapava da borda API. A rota agora conserva a volta para pendente e devolve
-`fail("internal_error", ... , 500)` com o texto genérico já usado pela rota irmã
-de contatos. A reprodução ficou vermelha (1 falha/15 sucessos); o reparo ficou
-verde (16 sucessos), incluindo controle do `ApiError` 422. Nenhum arquivo de
-interface mudou; essa linha do handler não foi executada na prova de UI acima.
-Os três componentes `RevisaoDoDocumento`, `LeadDossier` e `LeadFieldsForm` também
-mantiveram os blobs após integrar a `main`; outras partes do produto mudaram.
-O candidato integrado precisa dos cinco checks obrigatórios antes do merge.
+After the UI test, the read encountered an unexpected write error that
+escaped the edge API. The route now keeps the turn to slope and returns
+`fail("internal_error", ... , 500)` with the generic text already used by the sister route
+of contacts. Playback turned red (1 failure/15 successes); the repair was
+green (16 successes), including control of `ApiError` 422. No
+interface has changed; this handler line was not executed in the UI test above.
+The three components `RevisaoDoDocumento`, `LeadDossier` and `LeadFieldsForm` also
+kept the blobs after integrating `main`; other parts of the product have changed.
+The integrated candidate needs the five mandatory checks before the merge.
 
-## Tipos gerados e verificação completa
+## Generated types and complete verification
 
-Medido com o CLI Supabase 2.122.0 já em cache na VPS. Essa versão gera TypeScript
-no próprio processo pela conexão direta, conforme sua
-[documentação de efeitos](https://github.com/supabase/cli/blob/v2.122.0/apps/cli/src/commands/gen/types/SIDE_EFFECTS.md).
-O banco recebeu o baseline e as provas acima. Duas passadas de geração do schema
-`public` produziram arquivos byte a byte idênticos. Comando de reprodução, na
-pasta própria de teste e com o DSN do banco efêmero:
+Measured with CLI Supabase 2.122.0 already cached on the VPS. This version generates TypeScript
+in the process itself through direct connection, according to your
+[effects documentation](https://github.com/supabase/cli/blob/v2.122.0/apps/cli/src/commands/gen/types/SIDE_EFFECTS.md).
+The bank received the baseline and evidence above. Two schema generation passes
+`public` produced byte-for-byte identical files. Playback command, in
+own test folder and with the ephemeral database DSN:
 
 ```sh
 supabase gen types --db-url "$TEST_DB_CONN" --schema public \
   > /tmp/database-propostas-gerado.types.ts
 ```
 
-Comparar a saída e substituir `lib/database.types.ts` pelo resultado do gerador,
-com formatação mecânica pelo Prettier já instalado. A saída bruta permanece
-guardada para comparação. Não montar tipos da nova tabela à mão nem gerar do
-projeto remoto. A regeneração alcança a defasagem do arquivo anterior: 170 tabelas
-descritas passam a 206 no schema real, e 146 funções passam a 248. O delta inclui
-estruturas anteriores à proposta e requer avaliação na tipagem integral.
+Compare the output and replace `lib/database.types.ts` with the generator result,
+with mechanical formatting by Prettier already installed. The raw output remains
+saved for comparison. Do not assemble new table types by hand or generate them from
+remote project. Regeneration catches up with previous file lag: 170 tables
+described become 206 in the real schema, and 146 functions become 248. The delta includes
+structures prior to the proposal and requires evaluation in full typing.
 
-Depois de integrar a `main`, as duas passadas sobre o baseline integrado
+After integrating `main`, the two passes over the integrated baseline
 produziram o mesmo SHA256 bruto
 `09839121c61af8d5788da5c2dcd095eddb8e99933f83d0ddadbb615a37f413e5`.
-Com formatação mecânica, o arquivo publicado tem SHA256
+With mechanical formatting, the published file has SHA256
 `d629f5f97ddd145211e43041949852069aa065553242a19c66a53408adf318ea`.
-A diferença contra a primeira geração é somente a assinatura da função 0793;
-nenhum tipo foi montado à mão. O manifesto registra o baseline, o prelude e o
-snapshot do índice usados para a geração antes de concluir o merge.
+The difference against the first generation is only the function signature 0793;
+neither type was assembled by hand. The manifesto records the baseline, prelude and
+snapshot of the index used for generation before completing the merge.
 
-Após a integração, passaram 112 casos em quatro arquivos dirigidos (API da
-fila, baseline sem versão intermediária, tipo da view e evidência citada), além
-do ESLint dos seis arquivos TypeScript alcançados e da conferência do diff.
+After integration, 112 cases passed through four directed files (API of
+queue, baseline without intermediate version, view type and cited evidence), in addition
+from the ESLint of the six files TypeScript reached and the diff check.
 
-O CI de `0a5238538` passou typecheck, lint, banco pg15/pg17 e as outras partes do
-verify, mas revelou uma contagem textual frágil em `reabertura-1538.test.ts`:
-o gerador descreve `retomado_de_lead_id` em `Row`, `Insert`, `Update` e também em
-`Relationships`. O teste agora valida diretamente os três tipos do cliente,
-com a nulabilidade de cada um, e preserva as verificações da migration, FK e
-MANIFEST. A reprodução tinha uma falha e 15 sucessos; o conjunto de 14 arquivos
-unitários que mencionam o artefato passou 165 casos, com um worker e heap de
-1,5 GiB. A busca também alcançou os invariantes de banco; eles não foram editados
-nem executados por essa rodada unitária. O arquivo gerado permaneceu intacto.
+The `0a5238538` CI passed typecheck, lint, pg15/pg17 bank and the other parts of the
+verify, but it revealed a fragile textual count at `reabertura-1538.test.ts`:
+the generator describes `retomado_de_lead_id` in `Row`, `Insert`, `Update` and also in
+`Relationships`. The test now directly validates the three customer types,
+with the nullability of each one, and preserves the migration, FK and
+MANIFEST. Playback had one failure and 15 successes; the set of 14 files
+units that mention the artifact passed 165 cases, with a worker and heap of
+1.5 GiB. The search also reached the bank invariants; they were not edited
+nor executed by this unitary round. The generated file remained intact.
 
-O CI mede typecheck integral, lint, suíte completa, banco nas majors suportadas
-e build. Antes de sair do draft, reconciliar os resultados reais do HEAD medido,
-preservando o escopo autorizado das adições herdadas de invariantes: somente
-+6/−0 e +20/−0 nos dois arquivos identificados, sem alterar assertivas anteriores.
+CI measures full typecheck, lint, full suite, bank in supported majors
+and build. Before exiting the draft, reconcile the actual measured HEAD results,
+preserving the authorized scope of additions inherited from invariants: only
++6/−0 and +20/−0 in the two identified files, without changing previous assertions.

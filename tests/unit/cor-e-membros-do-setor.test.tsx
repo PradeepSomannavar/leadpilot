@@ -20,14 +20,14 @@ import { apiClient } from "@/lib/api/client";
 import { escolheAFrente } from "@/lib/branding/contraste";
 import { SectorsClient } from "@/app/app/team/_components/SectorsClient";
 
-const SETOR_COMERCIAL = "11111111-1111-4111-8111-111111111111";
-const SETOR_SUPORTE = "22222222-2222-4222-8222-222222222222";
+const SETOR_SALES = "11111111-1111-4111-8111-111111111111";
+const SETOR_SUPPORT = "22222222-2222-4222-8222-222222222222";
 const ANA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const BRUNO = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
-const COR_DO_COMERCIAL = "#3e63dd";
+const COLOR_SALES = "#3e63dd";
 
-interface SetorDoTeste {
+interface SetorTest {
   id: string;
   name: string;
   description: string | null;
@@ -39,8 +39,8 @@ interface SetorDoTeste {
   schedule: { timezone?: string; windows: [] };
 }
 
-let setores: SetorDoTeste[];
-let atendentes: Array<{
+let sectors: SetorTest[];
+let attendants: Array<{
   user_id: string;
   name: string | null;
   email: string | null;
@@ -48,13 +48,13 @@ let atendentes: Array<{
   sector_ids: string[];
 }>;
 
-function montarSetores(): SetorDoTeste[] {
+function buildSectors(): SetorTest[] {
   return [
     {
-      id: SETOR_COMERCIAL,
+      id: SETOR_SALES,
       name: "Comercial",
       description: null,
-      color: COR_DO_COMERCIAL,
+      color: COLOR_SALES,
       created_at: "2026-01-01T00:00:00Z",
       updated_at: "2026-01-01T00:00:00Z",
       member_count: 1,
@@ -62,10 +62,10 @@ function montarSetores(): SetorDoTeste[] {
       schedule: { windows: [] },
     },
     {
-      id: SETOR_SUPORTE,
+      id: SETOR_SUPPORT,
       name: "Suporte",
       description: null,
-      // SEM cor: o card tem de sair igual ao de antes desta fatia.
+
       color: null,
       created_at: "2026-01-01T00:00:00Z",
       updated_at: "2026-01-01T00:00:00Z",
@@ -76,10 +76,10 @@ function montarSetores(): SetorDoTeste[] {
   ];
 }
 
-function montarAtendentes() {
+function buildAttendants() {
   return [
-    { user_id: ANA, name: "Ana", email: "ana@example.com", role: "agent", sector_ids: [SETOR_COMERCIAL] },
-    { user_id: BRUNO, name: "Bruno", email: "bruno@example.com", role: "agent", sector_ids: [SETOR_SUPORTE] },
+    { user_id: ANA, name: "Ana", email: "ana@example.com", role: "agent", sector_ids: [SETOR_SALES] },
+    { user_id: BRUNO, name: "Bruno", email: "bruno@example.com", role: "agent", sector_ids: [SETOR_SUPPORT] },
   ];
 }
 
@@ -97,71 +97,71 @@ function renderClient(props: Partial<{ canManage: boolean; setoresLigado: boolea
   );
 }
 
-/** O jsdom normaliza cor de `style` para `rgb(...)`; a régua fala hex. */
-function paraRgb(hex: string): string {
+
+function toRgb(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   return `rgb(${r}, ${g}, ${b})`;
 }
 
-/** O card do setor pelo nome — é o recorte em que cada asserção acontece. */
-async function cardDoSetor(nome: string): Promise<HTMLElement> {
+
+async function cardSetor(name: string): Promise<HTMLElement> {
   const cards = await screen.findAllByTestId("setor");
-  const card = cards.find((c) => c.textContent?.includes(nome));
-  if (!card) throw new Error(`card do setor ${nome} não apareceu`);
+  const card = cards.find((c) => c.textContent?.includes(name));
+  if (!card) throw new Error(`card do setor ${name} não apareceu`);
   return card;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  setores = montarSetores();
-  atendentes = montarAtendentes();
+  sectors = buildSectors();
+  attendants = buildAttendants();
 
   vi.mocked(apiClient.get).mockImplementation(async (url: string) => {
-    if (url === "/api/v1/attendants/sectors") return { data: setores };
-    if (url === "/api/v1/attendants/availability") return { data: atendentes };
+    if (url === "/api/v1/attendants/sectors") return { data: sectors };
+    if (url === "/api/v1/attendants/availability") return { data: attendants };
     throw new Error(`GET inesperado no teste: ${url}`);
   });
-  // O PUT grava no estado do dublê: é o que faz a tela ATUALIZAR depois da
-  // invalidação, e não só "chamar a rota".
+
+
   vi.mocked(apiClient.put).mockImplementation(
     async (url: string, body: unknown) => {
       const userId = url.replace("/api/v1/attendants/sector/", "");
       const { sector_ids } = body as { sector_ids: string[] };
-      atendentes = atendentes.map((a) => (a.user_id === userId ? { ...a, sector_ids } : a));
+      attendants = attendants.map((a) => (a.user_id === userId ? { ...a, sector_ids } : a));
       return { data: { user_id: userId, sector_ids } };
     },
   );
-  vi.mocked(apiClient.patch).mockResolvedValue({ data: setores[0] });
+  vi.mocked(apiClient.patch).mockResolvedValue({ data: sectors[0] });
 });
 
-describe("#3876 F3 — cor da fila no card", () => {
-  it("(c) setor COM cor ganha chip pintado e frente da régua; setor SEM cor fica como era", async () => {
+describe("#3876 F3 — color of the queue on the card", () => {
+  it("(c) sector WITH color gets a painted chip and the front of the ruler; sector WITHOUT color remains as it was", async () => {
     renderClient();
 
-    const comercial = await cardDoSetor("Comercial");
-    const chip = within(comercial).getByTestId("cor-do-setor");
-    expect(chip.style.backgroundColor).toBe(paraRgb(COR_DO_COMERCIAL));
-    // A frente NUNCA é escolhida a dedo: é a régua de contraste que decide.
-    expect(chip.style.color).toBe(paraRgb(escolheAFrente(COR_DO_COMERCIAL)));
+    const sales = await cardSetor("Comercial");
+    const chip = within(sales).getByTestId("cor-do-setor");
+    expect(chip.style.backgroundColor).toBe(toRgb(COLOR_SALES));
 
-    // Critério (c): sem cor, sem chip — e nada de `style` pintado.
-    const suporte = await cardDoSetor("Suporte");
-    expect(within(suporte).queryByTestId("cor-do-setor")).toBeNull();
+    expect(chip.style.color).toBe(toRgb(escolheAFrente(COLOR_SALES)));
+
+
+    const support = await cardSetor("Suporte");
+    expect(within(support).queryByTestId("cor-do-setor")).toBeNull();
   });
 
-  it("editar o setor grava a cor pelo PATCH (paleta medida + 'sem cor')", async () => {
+  it("edit the sector saves the color by PATCH (measured palette + 'no color')", async () => {
     const user = userEvent.setup();
     renderClient();
 
-    const suporte = await cardDoSetor("Suporte");
-    await user.click(within(suporte).getByLabelText("Edit sector Suporte"));
-    // O seletor é a paleta curta: cada tom é um botão com o NOME do tom — cor
-    // nunca é o único portador de significado (mesma regra do seletor de tag).
+    const support = await cardSetor("Suporte");
+    await user.click(within(support).getByLabelText("Edit sector Suporte"));
+
+
     await user.click(await screen.findByLabelText("Purple"));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
-      expect(apiClient.patch).toHaveBeenCalledWith(`/api/v1/attendants/sectors/${SETOR_SUPORTE}`, {
+      expect(apiClient.patch).toHaveBeenCalledWith(`/api/v1/attendants/sectors/${SETOR_SUPPORT}`, {
         name: "Suporte",
         description: null,
         color: "#ab4aba",
@@ -169,17 +169,17 @@ describe("#3876 F3 — cor da fila no card", () => {
     );
   });
 
-  it("'Sem cor' no editar manda null — apagar a cor é uma escolha, não um silêncio", async () => {
+  it("'No color' when editing sends null — deleting the color is a choice, not a silence", async () => {
     const user = userEvent.setup();
     renderClient();
 
-    const comercial = await cardDoSetor("Comercial");
-    await user.click(within(comercial).getByLabelText("Edit sector Comercial"));
+    const sales = await cardSetor("Comercial");
+    await user.click(within(sales).getByLabelText("Edit sector Comercial"));
     await user.click(await screen.findByRole("button", { name: "No color" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
-      expect(apiClient.patch).toHaveBeenCalledWith(`/api/v1/attendants/sectors/${SETOR_COMERCIAL}`, {
+      expect(apiClient.patch).toHaveBeenCalledWith(`/api/v1/attendants/sectors/${SETOR_SALES}`, {
         name: "Comercial",
         description: null,
         color: null,
@@ -188,102 +188,102 @@ describe("#3876 F3 — cor da fila no card", () => {
   });
 });
 
-describe("#3876 F3 — membros dentro do card", () => {
-  it("lista quem está na fila, e o card VAZIO diz o que é", async () => {
+describe("#3876 F3 — members inside the card", () => {
+  it("lists who is in the queue, and the EMPTY card tells you what it is", async () => {
     renderClient();
 
-    const comercial = await cardDoSetor("Comercial");
-    const membros = within(comercial).getByTestId("membros-do-setor");
-    expect(within(membros).getByText("Ana")).toBeInTheDocument();
-    expect(within(membros).queryByText("Bruno")).toBeNull();
+    const sales = await cardSetor("Comercial");
+    const members = within(sales).getByTestId("membros-do-setor");
+    expect(within(members).getByText("Ana")).toBeInTheDocument();
+    expect(within(members).queryByText("Bruno")).toBeNull();
   });
 
-  it("(d) remover chama o PUT com a lista da pessoa SEM aquele setor, e a tela atualiza", async () => {
+  it("(d) remove calls the PUT with the list of the person WITHOUT that sector, and the screen updates", async () => {
     const user = userEvent.setup();
     renderClient();
 
-    const comercial = await cardDoSetor("Comercial");
-    await user.click(within(comercial).getByLabelText("Remove from department Ana"));
+    const sales = await cardSetor("Comercial");
+    await user.click(within(sales).getByLabelText("Remove from department Ana"));
 
     await waitFor(() =>
       expect(apiClient.put).toHaveBeenCalledWith(`/api/v1/attendants/sector/${ANA}`, {
         sector_ids: [],
       }),
     );
-    // A tela reflete o PUT: Ana sai da lista depois da invalidação. Sem isso, a
-    // pessoa clicaria de novo achando que o clique não pegou.
+
+
     await waitFor(() =>
-      expect(within(within(comercial).getByTestId("membros-do-setor")).queryByText("Ana")).toBeNull(),
+      expect(within(within(sales).getByTestId("membros-do-setor")).queryByText("Ana")).toBeNull(),
     );
   });
 
-  it("(d) '+ Adicionar pessoa' manda a lista COMPLETA (as outras filas da pessoa continuam)", async () => {
+  it("(d) '+Add person' sends the FULL list (the person's other queues continue)", async () => {
     const user = userEvent.setup();
     renderClient();
 
-    const suporte = await cardDoSetor("Suporte");
-    await user.selectOptions(within(suporte).getByLabelText("Add person to department"), ANA);
+    const support = await cardSetor("Suporte");
+    await user.selectOptions(within(support).getByLabelText("Add person to department"), ANA);
 
-    // Ana já é do Comercial: a lista tem de ser [Comercial, Suporte] — mandar só
-    // o Suporte a tiraria do Comercial, porque a rota SUBSTITUI o conjunto.
+
+
     await waitFor(() =>
       expect(apiClient.put).toHaveBeenCalledWith(`/api/v1/attendants/sector/${ANA}`, {
-        sector_ids: [SETOR_COMERCIAL, SETOR_SUPORTE],
+        sector_ids: [SETOR_SALES, SETOR_SUPPORT],
       }),
     );
     await waitFor(() =>
-      expect(within(within(suporte).getByTestId("membros-do-setor")).getByText("Ana")).toBeInTheDocument(),
+      expect(within(within(support).getByTestId("membros-do-setor")).getByText("Ana")).toBeInTheDocument(),
     );
   });
 });
 
-describe("#3879 — duas ações seguidas sobre a mesma pessoa não se desfazem", () => {
-  it("com o PUT e o refetch segurados, a segunda ação parte do estado novo", async () => {
+describe("#3879 — two actions in a row on the same person do not undo", () => {
+  it("with PUT and refetch insured, the second action starts from the new state", async () => {
     const user = userEvent.setup();
-    let soltarPut!: () => void;
-    const putsEnviados: string[][] = [];
+    let releasePut!: () => void;
+    const putsSent: string[][] = [];
     vi.mocked(apiClient.put).mockImplementation(async (url: string, body: unknown) => {
       const userId = url.replace("/api/v1/attendants/sector/", "");
       const { sector_ids } = body as { sector_ids: string[] };
-      putsEnviados.push(sector_ids);
-      if (putsEnviados.length === 1) await new Promise<void>((r) => (soltarPut = r));
+      putsSent.push(sector_ids);
+      if (putsSent.length === 1) await new Promise<void>((r) => (releasePut = r));
       return { data: { user_id: userId, sector_ids } };
     });
-    let leiturasDoRoster = 0;
+    let readingsDoRoster = 0;
     vi.mocked(apiClient.get).mockImplementation(async (url: string) => {
-      if (url === "/api/v1/attendants/sectors") return { data: setores };
+      if (url === "/api/v1/attendants/sectors") return { data: sectors };
       if (url === "/api/v1/attendants/availability") {
-        leiturasDoRoster += 1;
-        // Só a primeira leitura volta: o refetch depois do PUT fica pendurado.
-        if (leiturasDoRoster > 1) return new Promise(() => {});
-        return { data: atendentes };
+        readingsDoRoster += 1;
+
+        if (readingsDoRoster > 1) return new Promise(() => {});
+        return { data: attendants };
       }
       throw new Error(`GET inesperado no teste: ${url}`);
     });
     renderClient();
 
-    const suporte = await cardDoSetor("Suporte");
-    const comercial = await cardDoSetor("Comercial");
-    await user.selectOptions(within(suporte).getByLabelText("Add person to department"), ANA);
+    const support = await cardSetor("Suporte");
+    const sales = await cardSetor("Comercial");
+    await user.selectOptions(within(support).getByLabelText("Add person to department"), ANA);
 
-    // Janela 1: PUT pendente — remover a Ana do Comercial não está disponível.
-    await waitFor(() => expect(putsEnviados).toHaveLength(1));
-    expect(within(comercial).getByLabelText("Remove from department Ana")).toBeDisabled();
 
-    // Janela 2: o PUT respondeu, o refetch do roster não voltou.
-    soltarPut();
+    await waitFor(() => expect(putsSent).toHaveLength(1));
+    expect(within(sales).getByLabelText("Remove from department Ana")).toBeDisabled();
+
+
+    releasePut();
     await waitFor(() =>
-      expect(within(comercial).getByLabelText("Remove from department Ana")).toBeEnabled(),
+      expect(within(sales).getByLabelText("Remove from department Ana")).toBeEnabled(),
     );
-    await user.click(within(comercial).getByLabelText("Remove from department Ana"));
+    await user.click(within(sales).getByLabelText("Remove from department Ana"));
 
-    await waitFor(() => expect(putsEnviados).toHaveLength(2));
-    expect(putsEnviados[1]).toEqual([SETOR_SUPORTE]);
+    await waitFor(() => expect(putsSent).toHaveLength(2));
+    expect(putsSent[1]).toEqual([SETOR_SUPPORT]);
   });
 });
 
-describe("#3876 F3 — módulo desligado", () => {
-  it("(e) nada novo aparece e a tela nem pergunta pelos setores", async () => {
+describe("#3876 F3 — module off", () => {
+  it("(e) nothing new appears and the screen doesn't even ask for sectors", async () => {
     renderClient({ setoresLigado: false });
 
     await waitFor(() => expect(apiClient.get).not.toHaveBeenCalled());

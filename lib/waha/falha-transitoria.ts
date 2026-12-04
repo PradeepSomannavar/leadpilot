@@ -1,4 +1,3 @@
-/** FALHA DO BANCO NA INGESTÃO NÃO PODE SUMIR COM A MENSAGEM DO CLIENTE. */
 
 export const PREFIXO_TRANSITORIA = "transitoria:";
 
@@ -7,51 +6,39 @@ export interface ErroDoBanco {
   message?: string | null;
 }
 
-const PERMANENTE = /^(22|23|42)[0-9A-Z]{3}$|^P0001$|^PGRST1\d\d$/;
+const PERMANENT = /^(22|23|42)[0-9A-Z]{3}$|^P0001$|^PGRST1\d\d$/;
 
-export function ehFalhaTransitoria(erro: ErroDoBanco): boolean {
-  const code = (erro.code ?? "").trim();
+export function ehFalhaTransitoria(error: ErroDoBanco): boolean {
+  const code = (error.code ?? "").trim();
   if (code === "") return true;
-  return !PERMANENTE.test(code);
+  return !PERMANENT.test(code);
 }
 
-/**
- * Lançada pela ingestão quando o banco falhou de um jeito que uma nova
- * tentativa pode resolver.
- */
 export class FalhaTransitoriaDeIngestao extends Error {
   readonly etapa: string;
   readonly codigo: string | null;
 
-  constructor(etapa: string, erro: ErroDoBanco) {
-    super(`${etapa}: ${erro.code ?? "sem_codigo"} ${erro.message ?? ""}`.trim());
+  constructor(stage: string, errorLocal: ErroDoBanco) {
+    super(`${stage}: ${errorLocal.code ?? "sem_codigo"} ${errorLocal.message ?? ""}`.trim());
     this.name = "FalhaTransitoriaDeIngestao";
-    this.etapa = etapa;
-    this.codigo = erro.code ?? null;
+    this.etapa = stage;
+    this.codigo = errorLocal.code ?? null;
   }
 }
 
-/**
- * Falha que tentar de novo não conserta. Continua virando 200 para o WAHA (não
- * adianta martelar), mas deixa de ser silenciosa:
- */
 export class FalhaPermanenteDeIngestao extends Error {
   readonly etapa: string;
   readonly codigo: string | null;
 
-  constructor(etapa: string, erro: ErroDoBanco) {
-    super(`${etapa}: ${erro.code ?? "sem_codigo"} ${erro.message ?? ""}`.trim());
+  constructor(stageLocal: string, errorLocal2: ErroDoBanco) {
+    super(`${stageLocal}: ${errorLocal2.code ?? "sem_codigo"} ${errorLocal2.message ?? ""}`.trim());
     this.name = "FalhaPermanenteDeIngestao";
-    this.etapa = etapa;
-    this.codigo = erro.code ?? null;
+    this.etapa = stageLocal;
+    this.codigo = errorLocal2.code ?? null;
   }
 }
 
-/**
- * O ponto único onde a ingestão desiste de uma escrita que o banco recusou:
- * sempre lança, com a classe que diz a quem recebe se vale tentar de novo.
- */
-export function lancarFalhaDeIngestao(etapa: string, erro: ErroDoBanco): never {
-  if (ehFalhaTransitoria(erro)) throw new FalhaTransitoriaDeIngestao(etapa, erro);
-  throw new FalhaPermanenteDeIngestao(etapa, erro);
+export function lancarFalhaDeIngestao(stageLocal2: string, errorLocal3: ErroDoBanco): never {
+  if (ehFalhaTransitoria(errorLocal3)) throw new FalhaTransitoriaDeIngestao(stageLocal2, errorLocal3);
+  throw new FalhaPermanenteDeIngestao(stageLocal2, errorLocal3);
 }

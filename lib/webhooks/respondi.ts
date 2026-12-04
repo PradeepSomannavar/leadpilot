@@ -1,7 +1,3 @@
-/**
- * Normalizador específico do Respondi — o form builder por trás da fonte
- * "Respondi — Decola Aí Imobiliário".
- */
 import type { MappedLead } from "@/lib/webhooks/inbound";
 import { ehChaveDeAnuncio, normalizePhoneBR } from "@/lib/webhooks/inbound";
 
@@ -26,20 +22,12 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-/**
- * True só quando o payload tem a forma exata que o Respondi manda:
- * `form` e `respondent.answers` como objetos.
- */
 export function isRespondiPayload(payload: unknown): payload is RespondiPayload {
   if (!isRecord(payload)) return false;
   const { form, respondent } = payload;
   return isRecord(form) && isRecord(respondent) && isRecord(respondent.answers);
 }
 
-/**
- * Um campo canônico por chave — cada um com a lista de textos de pergunta
- * conhecidos (mesmo padrão de `DEFAULT_FIELD_MAP` em inbound.ts:
- */
 type RespondiField =
   | "name"
   | "phone"
@@ -78,7 +66,6 @@ const RESPONDI_QUESTION_ALIASES: Record<RespondiField, string[]> = {
   consent: ["Autorização de contato", "Contact authorization"],
 };
 
-/** Campos que viram custom_fields diretamente (fora nome/telefone/email/consentimento, que têm destino próprio). */
 const CUSTOM_FIELD_KEYS: Exclude<RespondiField, "name" | "phone" | "email" | "consent">[] = [
   "company_name",
   "instagram_or_site",
@@ -93,10 +80,6 @@ const CUSTOM_FIELD_KEYS: Exclude<RespondiField, "name" | "phone" | "email" | "co
   "start_timeline",
 ];
 
-/**
- * O comentário deste módulo promete que pergunta sem alias é "NUNCA descartada".
- * Um corte cego em 60 caracteres descartava:
- */
 function slugifyQuestion(title: string): string {
   const base = title
     .normalize("NFD")
@@ -105,11 +88,10 @@ function slugifyQuestion(title: string): string {
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
   if (base.length <= 60) return base;
-  return `${base.slice(0, 60)}_${hashCurto(title)}`;
+  return `${base.slice(0, 60)}_${hashShort(title)}`;
 }
 
-/** FNV-1a de 32 bits, em hex. Distinguir prefixo igual, não resistir a ataque. */
-function hashCurto(s: string): string {
+function hashShort(s: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i += 1) {
     h ^= s.charCodeAt(i);
@@ -128,10 +110,6 @@ export interface RespondiConsent {
 
 const AFFIRMATIVE = /^(yes|true|sim|aceito|autorizo|concordo)\b/i;
 
-/**
- * Consentimento: prioriza o SINAL ESTRUTURAL do Respondi (`question_type ===
- * "legaltext"` em `raw_answers`, valor booleano-ish "yes"/"no") sobre o texto …
- */
 function extractConsent(respondent: RespondiPayload["respondent"]): RespondiConsent {
   const rawAnswers = Array.isArray(respondent.raw_answers) ? respondent.raw_answers : [];
   const legaltext = rawAnswers.find(
@@ -176,16 +154,14 @@ export function mapRespondiPayload(payload: RespondiPayload): RespondiMapped {
     if (v !== null) custom_fields[field] = v;
   }
 
-  // Perguntas do form sem alias conhecido: NUNCA descartadas (diferente do
-  // genérico) — entram sob uma chave derivada do próprio texto, pra …
   const matchedTitles = new Set(Object.values(RESPONDI_QUESTION_ALIASES).flat());
   const source_metadata: Record<string, string> = {};
   for (const [title, value] of Object.entries(answers)) {
     if (matchedTitles.has(title)) continue;
     if (typeof value !== "string" || !value.trim()) continue;
-    const chave = title.toLowerCase();
-    if (chave.startsWith("utm_") || ehChaveDeAnuncio(chave)) {
-      source_metadata[chave] = value.trim();
+    const key = title.toLowerCase();
+    if (key.startsWith("utm_") || ehChaveDeAnuncio(key)) {
+      source_metadata[key] = value.trim();
     } else {
       custom_fields[`respondi_q_${slugifyQuestion(title)}`] = value.trim();
     }
@@ -220,16 +196,11 @@ export function mapRespondiPayload(payload: RespondiPayload): RespondiMapped {
   };
 }
 
-/** Título do card: empresa + contato — nunca um rótulo genérico fixo. */
 export function respondiLeadTitle(mapped: RespondiMapped): string {
   if (mapped.companyName && mapped.name) return `${mapped.companyName} — ${mapped.name}`;
   return mapped.companyName ?? mapped.name ?? mapped.phone ?? mapped.email ?? "Unnamed lead";
 }
 
-/**
- * A forma completa que `contacts.consent` exige quando eu decido gravar
- * concessão — a coluna tem DEFAULT com as 3 chaves (marketing/transactional/ …
- */
 export function buildContactConsentGrant(formId: string | null): {
   marketing: { granted_at: string; source: string; version: string | null };
   transactional: { granted_at: null; source: null; version: null };
@@ -242,7 +213,6 @@ export function buildContactConsentGrant(formId: string | null): {
   };
 }
 
-/** A RECUSA, gravada como fato positivo — e este é o ponto inteiro. */
 export function buildContactConsentDenial(formId: string | null): {
   marketing: { granted_at: null; declined_at: string; source: string; version: string | null };
   transactional: { granted_at: null; source: null; version: null };

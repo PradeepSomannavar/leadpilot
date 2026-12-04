@@ -14,7 +14,7 @@ interface Opts {
   contato?: { name: string | null; display_name: string | null } | null;
 }
 
-function montarSupabaseMock(opts: Opts) {
+function buildSupabaseMock(opts: Opts) {
   const inserts: Array<{ table: string; row: Record<string, unknown> }> = [];
   const updates: Array<{ table: string; patch: Record<string, unknown> }> = [];
   const from = (table: string) => {
@@ -40,8 +40,8 @@ function montarSupabaseMock(opts: Opts) {
   return { from, inserts, updates };
 }
 
-/** Proposta com o site institucional REAL do código e tudo preenchido. */
-const PRONTA = {
+
+const READY = {
   template_slug: "site_institucional",
   pricing_status: "catalog",
   secoes_editadas: null,
@@ -61,26 +61,26 @@ const PRONTA = {
 };
 
 describe("tituloDoAviso", () => {
-  it("nomeia a proposta e o cliente", () => {
+  it("nomeia the proposta and the cliente", () => {
     expect(tituloDoAviso("Site catálogo", "Maria")).toBe("Proposal «Site catálogo» for Maria is ready for review");
   });
-  it("sem cliente, só a proposta", () => {
+  it("without cliente, só the proposta", () => {
     expect(tituloDoAviso("Site catálogo", null)).toBe("Proposal «Site catálogo» is ready for review");
   });
-  it("corta título enorme em 80 caracteres", () => {
+  it("corta título enorme in 80 caracteres", () => {
     expect(tituloDoAviso("x".repeat(300), null)).toBe(`Proposal «${"x".repeat(80)}» is ready for review`);
   });
 });
 
 describe("avisarQuePropostaPrecisaDeRevisao", () => {
-  it("abre o aviso com warn e título nomeado, e emite o evento", async () => {
-    const db = montarSupabaseMock({
+  it("abre the aviso with warn and título nomeado, and emite the evento", async () => {
+    const db = buildSupabaseMock({
       proposta: { titulo: "Site catálogo", lead_id: "lead-1", contact_id: "c-1" },
       contato: { name: "Maria", display_name: null },
     });
     await avisarQuePropostaPrecisaDeRevisao(db as never, "org-1", "prop-1");
-    const aviso = db.inserts.find((i) => i.table === "agent_inbox_items")?.row;
-    expect(aviso).toMatchObject({
+    const notice = db.inserts.find((i) => i.table === "agent_inbox_items")?.row;
+    expect(notice).toMatchObject({
       organization_id: "org-1",
       kind: "proposta_pronta_para_revisao",
       severity: "warn",
@@ -89,8 +89,8 @@ describe("avisarQuePropostaPrecisaDeRevisao", () => {
       ref_id: "prop-1",
       status: "open",
     });
-    const evento = db.inserts.find((i) => i.table === "event_log")?.row;
-    expect(evento).toMatchObject({
+    const event = db.inserts.find((i) => i.table === "event_log")?.row;
+    expect(event).toMatchObject({
       organization_id: "org-1",
       event_type: EVENTO_PROPOSTA_PRONTA_PARA_REVISAO,
       entity_kind: "proposal",
@@ -99,50 +99,50 @@ describe("avisarQuePropostaPrecisaDeRevisao", () => {
     });
   });
 
-  it("aviso já aberto: não insere de novo NEM emite evento (preencher campo de novo não reabre notificação)", async () => {
-    const db = montarSupabaseMock({ avisoAbertoExistente: true });
+  it("aviso já open: nãthe insere of novo NEM emite evento (preencher field of novo nãthe reabre notificaçãthe)", async () => {
+    const db = buildSupabaseMock({ avisoAbertoExistente: true });
     await avisarQuePropostaPrecisaDeRevisao(db as never, "org-1", "prop-1");
     expect(db.inserts).toEqual([]);
   });
 });
 
 describe("resolverAvisoDeRevisaoSeProntaOuEncerrada", () => {
-  it("resolve quando modelo, preço E documento estão prontos", async () => {
-    const db = montarSupabaseMock({ proposta: PRONTA });
+  it("resolve when model, preçthe and documento estãthe prontos", async () => {
+    const db = buildSupabaseMock({ proposta: READY });
     await resolverAvisoDeRevisaoSeProntaOuEncerrada(db as never, "org-1", "prop-1");
     expect(db.updates).toEqual([
       { table: "agent_inbox_items", patch: { status: "resolved", resolved_at: expect.any(String) } },
     ]);
   });
 
-  it("resolver grava resolved_at como ISO válido (C6)", async () => {
-    const db = montarSupabaseMock({ proposta: PRONTA });
+  it("resolver writes resolved_at how ISO válido (C6)", async () => {
+    const db = buildSupabaseMock({ proposta: READY });
     await resolverAvisoDeRevisaoSeProntaOuEncerrada(db as never, "org-1", "prop-1");
     const patch = db.updates[0]?.patch as { resolved_at: string };
     expect(typeof patch.resolved_at).toBe("string");
     expect(Number.isNaN(Date.parse(patch.resolved_at))).toBe(false);
   });
 
-  it("NÃO resolve com campo do documento vazio, mesmo com modelo e preço ok", async () => {
-    const db = montarSupabaseMock({ proposta: { ...PRONTA, prazo_dias_uteis: null } });
+  it("NÃthe resolve with field of the documento vazio, same with model and preçthe ok", async () => {
+    const db = buildSupabaseMock({ proposta: { ...READY, prazo_dias_uteis: null } });
     await resolverAvisoDeRevisaoSeProntaOuEncerrada(db as never, "org-1", "prop-1");
     expect(db.updates).toEqual([]);
   });
 
-  it("NÃO resolve sem modelo confirmado", async () => {
-    const db = montarSupabaseMock({ proposta: { ...PRONTA, template_slug: null } });
+  it("NÃthe resolve without model confirmado", async () => {
+    const db = buildSupabaseMock({ proposta: { ...READY, template_slug: null } });
     await resolverAvisoDeRevisaoSeProntaOuEncerrada(db as never, "org-1", "prop-1");
     expect(db.updates).toEqual([]);
   });
 
-  it("NÃO resolve com preço 'missing'", async () => {
-    const db = montarSupabaseMock({ proposta: { ...PRONTA, pricing_status: "missing" } });
+  it("NÃthe resolve with preçthe 'missing'", async () => {
+    const db = buildSupabaseMock({ proposta: { ...READY, pricing_status: "missing" } });
     await resolverAvisoDeRevisaoSeProntaOuEncerrada(db as never, "org-1", "prop-1");
     expect(db.updates).toEqual([]);
   });
 
-  it("forcar: resolve sem ler a proposta", async () => {
-    const db = montarSupabaseMock({ proposta: null });
+  it("forcar: resolve without read the proposta", async () => {
+    const db = buildSupabaseMock({ proposta: null });
     await resolverAvisoDeRevisaoSeProntaOuEncerrada(db as never, "org-1", "prop-1", { forcar: true });
     expect(db.updates).toHaveLength(1);
     expect(db.updates[0]).toEqual({

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-const enviar = vi.fn();
+const send = vi.fn();
 
 vi.mock("@/app/api/v1/messages/_handler", () => ({
-  sendMessageHandler: (...args: unknown[]) => enviar(...args),
+  sendMessageHandler: (...args: unknown[]) => send(...args),
 }));
 vi.mock("@/lib/escalacao/atendentes", () => ({
   carregarRosterDeAtendimento: vi.fn(async () => []),
@@ -16,82 +16,82 @@ vi.mock("@/lib/logger", () => ({
 import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
 
-function bancoComFalaDaIa() {
-  const cadeia: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "order"]) cadeia[m] = () => cadeia;
-  cadeia.limit = () =>
+function databaseWithSpeechOfIa() {
+  const chainLocal: Record<string, unknown> = {};
+  for (const m of ["select", "eq", "order"]) chainLocal[m] = () => chainLocal;
+  chainLocal.limit = () =>
     Promise.resolve({ data: [{ metadata: null, created_at: new Date().toISOString() }], error: null });
-  return { from: () => cadeia } as never;
+  return { from: () => chainLocal } as never;
 }
 
-function avisa() {
-  return avisarLeadDoCrm(bancoComFalaDaIa(), {
+function warns() {
+  return avisarLeadDoCrm(databaseWithSpeechOfIa(), {
     organizationId: ORG,
-    conversationId: CONVERSA,
-    contactId: CONTATO,
+    conversationId: CONVERSATION,
+    contactId: CONTACT,
     reason: "low_sentiment",
   });
 }
 
-describe("o desfecho do aviso sai do STATUS da mensagem, não da ausência de exceção", () => {
-  it("`sent` é a única coisa que autoriza dizer que o cliente foi avisado", async () => {
-    enviar.mockResolvedValueOnce({ status: "sent", error_code: null });
-    expect(await avisa()).toEqual({ avisado: true });
+describe("the outcome of the warning comes from the STATUS of the message, not from the absence of exception", () => {
+  it("`sent` is the only thing that authorizes us to say that the customer was warned", async () => {
+    send.mockResolvedValueOnce({ status: "sent", error_code: null });
+    expect(await warns()).toEqual({ avisado: true });
   });
 
-  it("`queued` NÃO é avisado — o canal está fora do ar e ele pode nunca receber", async () => {
-    enviar.mockResolvedValueOnce({ status: "queued", error_code: null });
-    expect(await avisa()).toEqual({
+  it("`queued` is NOT notified — the channel is down and he may never receive", async () => {
+    send.mockResolvedValueOnce({ status: "queued", error_code: null });
+    expect(await warns()).toEqual({
       avisado: false,
       porque: "na_fila_canal_fora",
       motivoCodigo: "na_fila_canal_fora",
     });
   });
 
-  it("`failed` SEM lançar não pode virar `avisado: true` — era o defeito inteiro", async () => {
-    // `sendMessageHandler` devolve normalmente e grava a falha na linha. Quem
-    // lesse só a ausência de exceção concluiria entrega.
-    enviar.mockResolvedValueOnce({ status: "failed", error_code: "waha_send_failed" });
-    const desfecho = await avisa();
-    expect(desfecho.avisado).toBe(false);
-    expect(desfecho).toMatchObject({ motivoCodigo: "falhou_no_envio" });
+  it("`failed` WITHOUT launching cannot turn `avisado: true` — it was the entire defect", async () => {
+
+
+    send.mockResolvedValueOnce({ status: "failed", error_code: "waha_send_failed" });
+    const outcome = await warns();
+    expect(outcome.avisado).toBe(false);
+    expect(outcome).toMatchObject({ motivoCodigo: "falhou_no_envio" });
   });
 
-  it("o `error_code` vira o motivo FECHADO que a tela sabe traduzir", async () => {
-    for (const [codigo, esperado] of [
+  it("`error_code` becomes the CLOSED motif that the screen knows how to translate", async () => {
+    for (const [code, expected] of [
       ["pre_go_live", "pre_go_live"],
       ["pre_go_live_indisponivel", "pre_go_live"],
       ["channel_archived", "canal_arquivado"],
       ["missing_phone_number", "sem_telefone"],
     ] as const) {
-      enviar.mockResolvedValueOnce({ status: "failed", error_code: codigo });
-      expect(await avisa(), `error_code ${codigo}`).toMatchObject({
+      send.mockResolvedValueOnce({ status: "failed", error_code: code });
+      expect(await warns(), `error_code ${code}`).toMatchObject({
         avisado: false,
-        motivoCodigo: esperado,
+        motivoCodigo: expected,
       });
     }
   });
 
-  it("código desconhecido não inventa motivo — cai no genérico, nunca em `avisado`", async () => {
-    enviar.mockResolvedValueOnce({ status: "failed", error_code: "codigo_que_ninguem_viu" });
-    const desfecho = await avisa();
-    expect(desfecho.avisado).toBe(false);
-    expect(desfecho).toMatchObject({ motivoCodigo: "falhou_no_envio" });
+  it("unknown code does not invent a reason — falls into the generic, never in `avisado`", async () => {
+    send.mockResolvedValueOnce({ status: "failed", error_code: "codigo_que_ninguem_viu" });
+    const outcome = await warns();
+    expect(outcome.avisado).toBe(false);
+    expect(outcome).toMatchObject({ motivoCodigo: "falhou_no_envio" });
   });
 
-  it("exceção de verdade continua sendo tratada — e sem motivo inventado", async () => {
-    enviar.mockRejectedValueOnce(new TypeError("canal fora"));
-    const desfecho = await avisa();
-    expect(desfecho.avisado).toBe(false);
-    expect(desfecho).not.toHaveProperty("motivoCodigo");
+  it("real exception continues to be treated — and for no invented reason", async () => {
+    send.mockRejectedValueOnce(new TypeError("canal fora"));
+    const outcome = await warns();
+    expect(outcome.avisado).toBe(false);
+    expect(outcome).not.toHaveProperty("motivoCodigo");
   });
 });
 
-describe("o motor de conversa traduz o MESMO desfecho", () => {
-  async function desfechoDaCadeia(chain: unknown) {
+describe("the conversation engine translates the SAME outcome", () => {
+  async function outcomeOfChain(chain: unknown) {
     vi.resetModules();
     vi.doMock("@/lib/agent-engine/guardrails/before-send", () => ({
       runBeforeSend: vi.fn(async () => chain),
@@ -99,14 +99,14 @@ describe("o motor de conversa traduz o MESMO desfecho", () => {
     vi.doMock("@/lib/escalacao/disponibilidade", () => ({
       expectativaDeAtendimento: vi.fn(async () => ({ quem: null, frase: "" })),
     }));
-    const { avisarLeadDaEscalacao } = await import(
+    const { avisarLeadDaEscalacao: warnLeadEscalation } = await import(
       "@/lib/agent-engine/agent/aviso-de-escalacao"
     );
-    return avisarLeadDaEscalacao({} as never, {
+    return warnLeadEscalation({} as never, {
       tenantId: ORG,
-      leadId: CONTATO,
-      conversationId: CONVERSA,
-      channelSessionId: CONVERSA,
+      leadId: CONTACT,
+      conversationId: CONVERSATION,
+      channelSessionId: CONVERSATION,
       jobId: "job-1",
     }, {
       motivo: "pediu_humano",
@@ -117,8 +117,8 @@ describe("o motor de conversa traduz o MESMO desfecho", () => {
     });
   }
 
-  it("`queued` do canal NÃO é entrega — era o irmão do mesmo defeito", async () => {
-    const d = await desfechoDaCadeia({
+  it("`queued` of the channel is NOT delivery — it was the brother with the same defect", async () => {
+    const d = await outcomeOfChain({
       status: "ok",
       outcome: { kind: "queued", idempotencyKey: "k", messageId: null },
     });
@@ -126,23 +126,23 @@ describe("o motor de conversa traduz o MESMO desfecho", () => {
     expect(d).toMatchObject({ motivoCodigo: "na_fila_canal_fora" });
   });
 
-  it("`sent` continua sendo entrega", async () => {
-    const d = await desfechoDaCadeia({
+  it("`sent` continues to be delivered", async () => {
+    const d = await outcomeOfChain({
       status: "ok",
       outcome: { kind: "sent", idempotencyKey: "k", messageId: "m" },
     });
     expect(d).toEqual({ avisado: true });
   });
 
-  it("janela fechada vira o motivo fechado que a tela traduz", async () => {
-    const d = await desfechoDaCadeia({ status: "vetoed", code: "messaging_window_closed" });
+  it("closed window becomes the closed motif that the screen translates", async () => {
+    const d = await outcomeOfChain({ status: "vetoed", code: "messaging_window_closed" });
     expect(d).toMatchObject({ avisado: false, motivoCodigo: "fora_da_janela" });
   });
 
-  it("veto sem par no vocabulário NÃO inventa motivo", async () => {
-    // `lgpd_anonymized` não tem código próprio. Dizer a quem atende uma razão
-    // que ninguém mediu é pior que dizer "motivo desconhecido".
-    const d = await desfechoDaCadeia({ status: "vetoed", code: "lgpd_anonymized" });
+  it("veto unique in vocabulary DOES NOT invent a reason", async () => {
+
+
+    const d = await outcomeOfChain({ status: "vetoed", code: "lgpd_anonymized" });
     expect(d.avisado).toBe(false);
     expect(d).not.toHaveProperty("motivoCodigo");
   });

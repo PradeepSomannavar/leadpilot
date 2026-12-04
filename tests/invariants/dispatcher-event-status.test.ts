@@ -15,7 +15,7 @@ function statusOf(id: string): string {
   return sql(`select status from public.event_log where id = '${id}';`);
 }
 
-/** Runs an UPDATE and returns the constraint error, or null if it succeeded. */
+
 function updateStatus(id: string, status: string): string | null {
   try {
     sql(`update public.event_log set status = '${status}' where id = '${id}';`);
@@ -25,23 +25,23 @@ function updateStatus(id: string, status: string): string | null {
   }
 }
 
-describe("agent-dispatcher — event_log status respeita event_log_status_check (G6-05/INB-13)", () => {
+describe("agent-dispatcher — event_log status respects event_log_status_check (G6-05/INB-13)", () => {
   beforeAll(() => {
     seedGov();
   });
 
-  it("prova do bug: os valores ANTIGOS ('processed', 'failed') violam a constraint", () => {
+  it("bug proof: OLD values ('processed', 'failed') violate the constraint", () => {
     for (const bad of ["processed", "failed"]) {
       const id = emitPending();
       const err = updateStatus(id, bad);
       expect(err).not.toBeNull();
       expect(err).toContain("event_log_status_check");
-      // A linha não muda de status — o UPDATE foi rejeitado, não silenciado.
+
       expect(statusOf(id)).toBe("pending");
     }
   });
 
-  it("prova do fix: ciclo pending→processing→done (sucesso) passa sem violação", () => {
+  it("proof of fix: cycle pending→processing→done (success) passes without violation", () => {
     const id = emitPending();
     expect(statusOf(id)).toBe("pending");
     expect(updateStatus(id, "processing")).toBeNull();
@@ -50,7 +50,7 @@ describe("agent-dispatcher — event_log status respeita event_log_status_check 
     expect(statusOf(id)).toBe("done");
   });
 
-  it("prova do fix: ciclo pending→processing→dead (falha terminal) passa sem violação", () => {
+  it("proof of fix: cycle pending→processing→dead (terminal failure) passes without violation", () => {
     const id = emitPending();
     expect(updateStatus(id, "processing")).toBeNull();
     expect(updateStatus(id, "dead")).toBeNull();

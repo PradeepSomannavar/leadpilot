@@ -1,8 +1,4 @@
 "use client";
-/**
- * Proteção de envio (anti-ban) por conexão — Operação Visível F2ii. Edita os
- * knobs que o engine JÁ respeita (channel_knobs + teto diário).
- */
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FUSOS_OFERECIDOS } from "@/lib/tempo/fusos";
@@ -31,26 +27,21 @@ interface Props {
   onClose: () => void;
 }
 
-/** estado do form: strings cruas dos inputs ('' = usar padrão do motor). */
 interface FormState {
   window_start_hour: string;
   window_end_hour: string;
-  /** Janela da RESPOSTA do agente (0495). '' = herda a janela de disparo. */
   resposta_start_hour: string;
   resposta_end_hour: string;
   throttle_s: string;
   jitter_s: string;
-  /** Atraso humano antes da 1ª bolha (0499). '' = usar o padrão. */
   atraso_notar_ms: string;
   ms_por_caractere: string;
   atraso_minimo_ms: string;
   atraso_maximo_ms: string;
   daily_message_limit: string;
   allow_sunday: boolean;
-  /** Dias da prospecção (0642, 0=dom … 6=sáb). Sempre explícito: sem "herdar". */
   prospeccao_dias: number[];
   timezone: string;
-  /** `yyyy-mm-dd` do input date; '' = não declarado (o motor trata como idade 0). */
   numero_em_uso_desde: string;
   pular_aquecimento: boolean;
 }
@@ -73,7 +64,6 @@ function fromItem(item: PacingKnobsItem): FormState {
         ? String(item.channel_session.daily_message_limit)
         : "",
     allow_sunday: o?.allow_sunday ?? item.defaults.allowSunday,
-    // Dias nascem do EFETIVO (banco normalizado ou default todos os dias):
     prospeccao_dias: [...item.effective.prospeccaoDias],
     timezone: o?.timezone ?? "",
     numero_em_uso_desde: item.warmup.number_activated_at
@@ -87,8 +77,7 @@ const intOrNull = (s: string): number | null => (s.trim() === "" ? null : Math.r
 const msOrNull = (s: string): number | null =>
   s.trim() === "" ? null : Math.round(Number(s) * 1000);
 
-/** Dias da semana da caixa de prospecção (0642, 0=dom … 6=sáb, convenção `getDay`). */
-const DIAS_DA_SEMANA = [0, 1, 2, 3, 4, 5, 6] as const;
+const DAYS_OF_WEEK = [0, 1, 2, 3, 4, 5, 6] as const;
 
 export function AntiBanSheet({ item, canWrite, onClose }: Props) {
   const t = useT();
@@ -102,12 +91,9 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
 
   const label = useMemo(() => {
     if (!item) return "";
-    // Mesma cadeia que vazava `org_xxxx` no seletor do editor de agente:
     return nomeDoCanal(item.channel_session, t);
   }, [item, t]);
 
-  // Duas saídas mudas moravam aqui, e as duas mentiam. `item` nulo NÃO é "painel
-  // fechado":
   if (!item) {
     return (
       <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -140,23 +126,19 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
   if (!form) return null;
   const eff = item.effective;
   const set = (patch: Partial<FormState>) => setForm((f) => (f ? { ...f, ...patch } : f));
-  const alternarDiaDaProspeccao = (dia: number) =>
+  const toggleDayOfProspecting = (day: number) =>
     setForm((f) => {
       if (!f) return f;
-      const marcado = f.prospeccao_dias.includes(dia);
+      const marked = f.prospeccao_dias.includes(day);
       return {
         ...f,
-        prospeccao_dias: marcado
-          ? f.prospeccao_dias.filter((d) => d !== dia)
-          : [...f.prospeccao_dias, dia].sort((a, b) => a - b),
+        prospeccao_dias: marked
+          ? f.prospeccao_dias.filter((d) => d !== day)
+          : [...f.prospeccao_dias, day].sort((a, b) => a - b),
       };
     });
-  // Zero dia marcado = fila da prospecção parada em silêncio: o servidor
-  // recusaria com 422, mas a ficha não pode oferecer o gesto que só dá erro.
-  const prospeccaoDiasValidos = form.prospeccao_dias.length >= 1;
-  // Nomes dos dias em literais estáticos: `t(variável)` e chave montada em
-  // runtime não entram em dicionário nenhum (`i18n-espanhol-cobre-a-tela`).
-  const nomesDosDias: Record<number, string> = {
+  const prospectingDaysValidItems = form.prospeccao_dias.length >= 1;
+  const namesOfDays: Record<number, string> = {
     0: t("Sun"),
     1: t("Mon"),
     2: t("Tue"),
@@ -180,18 +162,12 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
         ms_por_caractere: intOrNull(form.ms_por_caractere),
         atraso_minimo_ms: intOrNull(form.atraso_minimo_ms),
         atraso_maximo_ms: intOrNull(form.atraso_maximo_ms),
-        // `null` quando o Switch está no default: salvar esta ficha por outro
-        // motivo (aquecimento, throttle) não pode congelar o padrão do dia como …
         allow_sunday: valorDeOverride(form.allow_sunday, item.defaults.allowSunday),
-        // Dias sempre explícitos (coluna NOT NULL): o que está marcado é o que
-        // grava — sem modo "herdar", sem surpresa para quem só mexeu no throttle.
         prospeccao_dias: [...form.prospeccao_dias].sort((a, b) => a - b),
         timezone: form.timezone.trim() === "" ? null : form.timezone.trim(),
         ...(form.daily_message_limit.trim() !== ""
           ? { daily_message_limit: Math.round(Number(form.daily_message_limit)) }
           : {}),
-        // Meio-dia UTC, não meia-noite: a data é um DIA declarado pelo operador, e
-        // meia-noite vira o dia anterior em qualquer fuso a oeste — o número …
         number_activated_at:
           form.numero_em_uso_desde.trim() === ""
             ? null
@@ -225,8 +201,6 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
             <Input
               id="numero-em-uso-desde"
               type="date"
-              // O dia LOCAL, que é o que este campo fala. Com o dia UTC, às 21h
-              // em São Paulo o limite já oferecia amanhã.
               max={diaDeHojeLocal()}
               value={form.numero_em_uso_desde}
               onChange={(e) => set({ numero_em_uso_desde: e.target.value })}
@@ -338,29 +312,29 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
           <fieldset className="flex flex-col gap-2">
             <Label>{t("Prospecting days")}</Label>
             <div className="flex flex-wrap gap-2">
-              {DIAS_DA_SEMANA.map((dia) => {
-                const nome = nomesDosDias[dia] ?? String(dia);
-                const marcado = form.prospeccao_dias.includes(dia);
+              {DAYS_OF_WEEK.map((dayLocal) => {
+                const name = namesOfDays[dayLocal] ?? String(dayLocal);
+                const markedLocal = form.prospeccao_dias.includes(dayLocal);
                 return (
                   <label
-                    key={dia}
-                    className={`flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm ${marcado ? "border-primary bg-primary/5" : "opacity-70"} ${canWrite ? "" : "pointer-events-none opacity-50"}`}
+                    key={dayLocal}
+                    className={`flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm ${markedLocal ? "border-primary bg-primary/5" : "opacity-70"} ${canWrite ? "" : "pointer-events-none opacity-50"}`}
                   >
                     <input
                       type="checkbox"
-                      checked={marcado}
-                      onChange={() => alternarDiaDaProspeccao(dia)}
+                      checked={markedLocal}
+                      onChange={() => toggleDayOfProspecting(dayLocal)}
                       disabled={!canWrite}
-                      aria-label={t("Prospecting on {dia}").replace("{dia}", nome)}
+                      aria-label={t("Prospecting on {dia}").replace("{dia}", name)}
                       className="accent-current"
                     />
-                    {nome}
+                    {name}
                   </label>
                 );
               })}
             </div>
             <p className="text-xs text-muted-foreground">
-              {prospeccaoDiasValidos
+              {prospectingDaysValidItems
                 ? t(
                     "The first prospecting outreach only goes out on these days, within the sending window above. Replying to someone who wrote follows its own rule — turning off Sunday here doesn't silence Sunday replies.",
                   )
@@ -518,10 +492,6 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
 
           <fieldset className="flex flex-col gap-2">
             <Label>{t("Window time zone")}</Label>
-            {/* LISTA, e não texto livre. A API já REJEITA fuso inválido — mas
-                rejeitar é devolver um erro a quem digitou certo na cabeça e
-                errado no teclado (`America/Asunción`, com o acento que um
-                hispanofalante escreve natural). Escolher não erra. */}
             <select
               value={form.timezone}
               onChange={(e) => set({ timezone: e.target.value })}
@@ -569,7 +539,7 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
           {canWrite ? (
             <Button
               onClick={handleSave}
-              disabled={update.isPending || !prospeccaoDiasValidos}
+              disabled={update.isPending || !prospectingDaysValidItems}
               data-testid="anti-ban-save"
             >
               {update.isPending ? t("Saving…") : t("Save protection")}

@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { resolveActiveLeadForContact, type LeadCandidate } from "./active-lead";
 
 const DEFAULT_PIPE = "pipe-default";
-const OUTRO_PIPE = "pipe-outro";
+const OTHER_PIPE = "pipe-outro";
 
 const ORG = "org-a";
 
@@ -16,21 +16,21 @@ const lead = (over: Partial<LeadCandidate> & { id: string }): LeadCandidate => (
   ...over,
 });
 
-describe("resolveActiveLeadForContact — quando roteia", () => {
-  it("um único negócio aberto: rota óbvia", () => {
+describe("resolveActiveLeadForContact — routing", () => {
+  it("one open deal: obvious route", () => {
     expect(resolveActiveLeadForContact([lead({ id: "l-1" })], { defaultPipelineId: DEFAULT_PIPE }))
       .toEqual({ routed: true, leadId: "l-1" });
   });
 
-  it("único aberto FORA do pipeline default ainda roteia (quem usa um pipeline só)", () => {
+  it("single open deal OUTSIDE default pipeline still routes (single-pipeline user)", () => {
     expect(
-      resolveActiveLeadForContact([lead({ id: "l-1", pipeline_id: OUTRO_PIPE })], {
+      resolveActiveLeadForContact([lead({ id: "l-1", pipeline_id: OTHER_PIPE })], {
         defaultPipelineId: DEFAULT_PIPE,
       }),
     ).toEqual({ routed: true, leadId: "l-1" });
   });
 
-  it("entre abertos, vence o mais recentemente ativo", () => {
+  it("most recently active open deal wins", () => {
     const r = resolveActiveLeadForContact(
       [
         lead({ id: "velho", last_activity_at: "2026-07-01T10:00:00.000Z" }),
@@ -41,18 +41,18 @@ describe("resolveActiveLeadForContact — quando roteia", () => {
     expect(r).toEqual({ routed: true, leadId: "novo" });
   });
 
-  it("o pipeline default tem preferência sobre um lead mais recente fora dele", () => {
+  it("default pipeline preferred over newer external lead", () => {
     const r = resolveActiveLeadForContact(
       [
         lead({ id: "default-antigo", last_activity_at: "2026-07-10T10:00:00.000Z" }),
-        lead({ id: "fora-recente", pipeline_id: OUTRO_PIPE, last_activity_at: "2026-07-24T10:00:00.000Z" }),
+        lead({ id: "fora-recente", pipeline_id: OTHER_PIPE, last_activity_at: "2026-07-24T10:00:00.000Z" }),
       ],
       { defaultPipelineId: DEFAULT_PIPE },
     );
     expect(r).toEqual({ routed: true, leadId: "default-antigo" });
   });
 
-  it("negócio sem atividade cai para a data de criação", () => {
+  it("deal without activity falls back to creation date", () => {
     const r = resolveActiveLeadForContact(
       [
         lead({ id: "sem-atividade", last_activity_at: null, created_at: "2026-07-24T10:00:00.000Z" }),
@@ -63,7 +63,7 @@ describe("resolveActiveLeadForContact — quando roteia", () => {
     expect(r).toEqual({ routed: true, leadId: "sem-atividade" });
   });
 
-  it("fechados não contam — o negócio ganho/perdido saiu de jogo", () => {
+  it("closed deals do not count: won/lost deal is out", () => {
     const r = resolveActiveLeadForContact(
       [
         lead({ id: "ganho", status: "won", last_activity_at: "2026-07-24T10:00:00.000Z" }),
@@ -74,19 +74,19 @@ describe("resolveActiveLeadForContact — quando roteia", () => {
     expect(r).toEqual({ routed: true, leadId: "aberto" });
   });
 
-  it("recalcula sozinho quando o alvo fecha: some do resultado sem estado guardado", () => {
-    const antes = [lead({ id: "l-1", last_activity_at: "2026-07-24T10:00:00.000Z" }), lead({ id: "l-2" })];
-    expect(resolveActiveLeadForContact(antes, { defaultPipelineId: DEFAULT_PIPE }))
+  it("recalculates automatically when target closes: disappears without stored state", () => {
+    const before = [lead({ id: "l-1", last_activity_at: "2026-07-24T10:00:00.000Z" }), lead({ id: "l-2" })];
+    expect(resolveActiveLeadForContact(before, { defaultPipelineId: DEFAULT_PIPE }))
       .toEqual({ routed: true, leadId: "l-1" });
 
-    const depois = antes.map((l) => (l.id === "l-1" ? { ...l, status: "won" as const } : l));
-    expect(resolveActiveLeadForContact(depois, { defaultPipelineId: DEFAULT_PIPE }))
+    const after = before.map((l) => (l.id === "l-1" ? { ...l, status: "won" as const } : l));
+    expect(resolveActiveLeadForContact(after, { defaultPipelineId: DEFAULT_PIPE }))
       .toEqual({ routed: true, leadId: "l-2" });
   });
 });
 
-describe("resolveActiveLeadForContact — quando SE RECUSA a escolher", () => {
-  it("nenhum negócio aberto: no_open_lead (a atividade vai para o event_log)", () => {
+describe("resolveActiveLeadForContact — refusing to choose", () => {
+  it("no open deals: no_open_lead (activity goes to event_log)", () => {
     expect(
       resolveActiveLeadForContact([lead({ id: "l-1", status: "lost" })], {
         defaultPipelineId: DEFAULT_PIPE,
@@ -94,7 +94,7 @@ describe("resolveActiveLeadForContact — quando SE RECUSA a escolher", () => {
     ).toEqual({ routed: false, reason: "no_open_lead", candidateIds: [] });
   });
 
-  it("contato sem negócio nenhum: no_open_lead", () => {
+  it("contact without any deals: no_open_lead", () => {
     expect(resolveActiveLeadForContact([])).toEqual({
       routed: false,
       reason: "no_open_lead",
@@ -102,7 +102,7 @@ describe("resolveActiveLeadForContact — quando SE RECUSA a escolher", () => {
     });
   });
 
-  it("empate no instante da última atividade: NÃO chuta", () => {
+  it("last-activity tie: does NOT guess", () => {
     const r = resolveActiveLeadForContact(
       [
         lead({ id: "a", last_activity_at: "2026-07-24T10:00:00.000Z" }),
@@ -117,10 +117,10 @@ describe("resolveActiveLeadForContact — quando SE RECUSA a escolher", () => {
     });
   });
 
-  it("empate em pipelines diferentes, sem default configurado: NÃO chuta", () => {
+  it("tie across pipelines without configured default: does NOT guess", () => {
     const r = resolveActiveLeadForContact([
       lead({ id: "a", pipeline_id: DEFAULT_PIPE, last_activity_at: "2026-07-24T10:00:00.000Z" }),
-      lead({ id: "b", pipeline_id: OUTRO_PIPE, last_activity_at: "2026-07-24T10:00:00.000Z" }),
+      lead({ id: "b", pipeline_id: OTHER_PIPE, last_activity_at: "2026-07-24T10:00:00.000Z" }),
     ]);
     expect(r.routed).toBe(false);
     if (r.routed) return;
@@ -128,7 +128,7 @@ describe("resolveActiveLeadForContact — quando SE RECUSA a escolher", () => {
     expect(r.candidateIds.sort()).toEqual(["a", "b"]);
   });
 
-  it("o desempate só olha o topo: um terceiro atrasado não vira ambiguidade", () => {
+  it("tiebreaker only considers top: a lagging third does not create ambiguity", () => {
     const r = resolveActiveLeadForContact(
       [
         lead({ id: "a", last_activity_at: "2026-07-24T10:00:00.000Z" }),
@@ -144,7 +144,7 @@ describe("resolveActiveLeadForContact — quando SE RECUSA a escolher", () => {
     });
   });
 
-  it("data corrompida não vira rota silenciosa para o lead errado", () => {
+  it("corrupted date does not silently route to wrong lead", () => {
     const r = resolveActiveLeadForContact(
       [
         lead({ id: "quebrado", last_activity_at: "não é data" }),
@@ -152,13 +152,13 @@ describe("resolveActiveLeadForContact — quando SE RECUSA a escolher", () => {
       ],
       { defaultPipelineId: DEFAULT_PIPE },
     );
-    // Ambos caem para 0 e empatam — recusa, em vez de escolher por ordem do array.
+
     expect(r.routed).toBe(false);
   });
 });
 
 describe("resolveActiveLeadForContact — tenancy", () => {
-  it("recusa candidatos de organizações diferentes — estoura, não roteia", () => {
+  it("rejects candidates from different organizations: throws rather than routing", () => {
     expect(() =>
       resolveActiveLeadForContact(
         [
@@ -170,7 +170,7 @@ describe("resolveActiveLeadForContact — tenancy", () => {
     ).toThrow(/candidates from 2 different organizations/);
   });
 
-  it("mesma org com ambiguidade real continua devolvendo routed:false, sem estourar", () => {
+  it("genuine ambiguity within organization still returns routed:false without throwing", () => {
     const r = resolveActiveLeadForContact(
       [
         lead({ id: "l-1", last_activity_at: "2026-07-20T10:00:00.000Z" }),
@@ -181,7 +181,7 @@ describe("resolveActiveLeadForContact — tenancy", () => {
     expect(r.routed).toBe(false);
   });
 
-  it("uma org só não estoura", () => {
+  it("single organization does not throw", () => {
     expect(() =>
       resolveActiveLeadForContact([lead({ id: "l-1" }), lead({ id: "l-2" })], {
         defaultPipelineId: DEFAULT_PIPE,

@@ -1,4 +1,4 @@
-/** Ação real + banco local + receiver HTTP. Não é prova de cron/fila/caixa postal. */
+
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -17,7 +17,7 @@ async function main() {
   if (new sdk.Resend("re_somente_sonda_local").baseUrl !== receiver) {
     throw new Error("sdk_fora_do_receiver");
   }
-  // Sem fallback de arquivo: o processo recebe somente o ambiente sintético doCI.
+
   const db = createClient<Database>(url, key, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
@@ -83,7 +83,7 @@ async function main() {
       formato: "texto",
     },
   );
-  // A mensagem técnica do provedor nunca cruza o stdout/stderr do runner.
+
   process.stdout.write(
     JSON.stringify({
       ok: result.status === "success",

@@ -17,7 +17,7 @@ const pool = new pg.Pool({
 });
 
 const ORG = randomUUID();
-const CONTATO = randomUUID();
+const CONTACT = randomUUID();
 
 beforeAll(async () => {
   await pool.query(
@@ -35,7 +35,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-async function metricasDoJob(jobId: string): Promise<Record<string, number>> {
+async function metricsOfJob(jobId: string): Promise<Record<string, number>> {
   const { rows } = await pool.query<{ name: string; value: number }>(
     `select name, value::float8 as value from metrics
       where organization_id = $1 and labels->>'job_id' = $2`,
@@ -44,8 +44,8 @@ async function metricasDoJob(jobId: string): Promise<Record<string, number>> {
   return Object.fromEntries(rows.map((r) => [r.name, r.value]));
 }
 
-describe("recordRunMetrics no banco real", () => {
-  it("⭐ run com chamadas de IA e claim: grava as métricas do run, a espera na fila e o tempo total", async () => {
+describe("recordRunMetrics in real bank", () => {
+  it("⭐ run with AI and claim calls: records run metrics, waiting in queue and total time", async () => {
     const job = randomUUID();
     await pool.query(`insert into job_queue (id, organization_id, kind) values ($1, $2, 'watchdog')`, [job, ORG]);
     await pool.query(
@@ -55,29 +55,29 @@ describe("recordRunMetrics no banco real", () => {
               ($1, $2, 'agent_turn', 'anthropic', 'claude-x', 500, 50, 0, 1.5, 800)`,
       [ORG, job],
     );
-    const criado = new Date(Date.now() - 5_000);
+    const created = new Date(Date.now() - 5_000);
     const claim = new Date(Date.now() - 3_000);
 
-    const chamadas = await recordRunMetrics(pool, {
+    const calls = await recordRunMetrics(pool, {
       id: job,
       organization_id: ORG,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
       kind: "inbound_turn",
-      created_at: criado,
+      created_at: created,
       claim_acquired_at: claim.toISOString(),
     });
 
-    expect(chamadas).toBe(2);
-    const m = await metricasDoJob(job);
+    expect(calls).toBe(2);
+    const m = await metricsOfJob(job);
     expect(m.run_llm_calls).toBe(2);
     expect(m.run_input_tokens).toBe(1500);
     expect(m.run_cost_cents).toBe(4);
     expect(m.run_llm_latency_ms).toBe(2000);
-    // espera na fila = claim − criação; o tempo total vem do relógio do banco.
+
     expect(Object.keys(m).length).toBeGreaterThanOrEqual(8);
   });
 
-  it("⭐ a razão de cache conta só a chamada cacheável: o classificador de 800 tokens fica fora", async () => {
+  it("⭐ the cache ratio only counts the cacheable call: the 800 token classifier is left out", async () => {
     const job = randomUUID();
     await pool.query(`insert into job_queue (id, organization_id, kind) values ($1, $2, 'watchdog')`, [job, ORG]);
     await pool.query(
@@ -88,35 +88,35 @@ describe("recordRunMetrics no banco real", () => {
       [ORG, job],
     );
 
-    const chamadas = await recordRunMetrics(pool, {
+    const calls = await recordRunMetrics(pool, {
       id: job,
       organization_id: ORG,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
       kind: "inbound_turn",
       created_at: new Date(Date.now() - 5_000),
       claim_acquired_at: new Date(Date.now() - 3_000).toISOString(),
     });
 
-    expect(chamadas).toBe(2);
-    const m = await metricasDoJob(job);
-    // os totais do run continuam somando todas as chamadas (é o custo real)
+    expect(calls).toBe(2);
+    const m = await metricsOfJob(job);
+
     expect(m.run_input_tokens).toBe(4_500);
-    // 1.850/3.700; com o classificador no denominador daria 2.550/4.500 = 56,7%
+
     expect(m[CACHE_RATIO_METRIC]).toBeCloseTo(0.5, 6);
   });
 
-  it("run sem chamada de IA, só com claim: ainda grava a espera e o tempo total", async () => {
+  it("run without AI call, just with claim: still records the wait and total time", async () => {
     const job = randomUUID();
-    const chamadas = await recordRunMetrics(pool, {
+    const calls = await recordRunMetrics(pool, {
       id: job,
       organization_id: ORG,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
       kind: "followup_turn",
       created_at: new Date(Date.now() - 2_000),
       claim_acquired_at: new Date(Date.now() - 1_000).toISOString(),
     });
 
-    expect(chamadas).toBe(0);
-    expect(Object.keys(await metricasDoJob(job)).length).toBe(2);
+    expect(calls).toBe(0);
+    expect(Object.keys(await metricsOfJob(job)).length).toBe(2);
   });
 });

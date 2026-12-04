@@ -1,4 +1,3 @@
-/** Helpers de rota para CRM B2B — Zod + ApiError → fail(). */
 import { ZodError } from "zod";
 import { randomUUID } from "node:crypto";
 
@@ -9,10 +8,6 @@ import type { RoleCheck } from "@/lib/auth/require-role";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/**
- * Empresas, pessoas e importação são MÓDULO OPCIONAL da instalação, desligado
- * por padrão (doc 68, `lib/instalacao/modulos.ts`).
- */
 export async function seModuloB2bDesligado(requestId: string): Promise<Response | null> {
   if (await moduloLigado(createAdminClient(), "crm_b2b")) return null;
   return fail("not_found", "Not found.", 404, { requestId });

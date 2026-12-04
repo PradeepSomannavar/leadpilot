@@ -22,7 +22,7 @@ vi.mock("@/lib/agenda/consulta", async (original) => {
   };
 });
 
-const { listaTiposDeAtendimento, horariosLivresDaOrg } = await import("@/lib/agenda/consulta");
+const { listaTiposDeAtendimento: listTypesOfService, horariosLivresDaOrg: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
 const { crmListEventTypes, crmConfirmAppointment, crmSetAppointmentOutcome, crmFindFreeSlots } =
   await import("@/lib/mcp/tools/agendamento");
 const handlers = await import("@/app/api/v1/agenda/agendamentos/_handler");
@@ -37,8 +37,8 @@ const ctx: McpContext = {
   supabase: {} as unknown as SupabaseClient,
 };
 
-/** Um tipo como o banco devolve — os cinco da clínica medida são deste feitio. */
-function tipo(over: Partial<TipoDeAtendimento> = {}): TipoDeAtendimento {
+
+function type(over: Partial<TipoDeAtendimento> = {}): TipoDeAtendimento {
   return {
     id: "11111111-1111-4111-8111-111111111111",
     nome: "HOF e Botox",
@@ -55,7 +55,7 @@ function tipo(over: Partial<TipoDeAtendimento> = {}): TipoDeAtendimento {
     bufferDepoisMin: 0,
     antecedenciaMinimaMin: 120,
     janelaDeAgendamentoDias: 60,
-    // Como o banco devolve: o lembrete nasce desligado (migration 0194).
+
     lembreteLigado: false,
     levarDadosDoNegocio: false,
     lembreteAntecedenciaMin: 1440,
@@ -67,27 +67,27 @@ function tipo(over: Partial<TipoDeAtendimento> = {}): TipoDeAtendimento {
   };
 }
 
-function tiposRespondem(r: ResultadoDosTipos): void {
-  vi.mocked(listaTiposDeAtendimento).mockResolvedValue(r);
+function typesRespond(r: ResultadoDosTipos): void {
+  vi.mocked(listTypesOfService).mockResolvedValue(r);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("crm_list_event_types — a capacidade que faltava", () => {
-  it("entrega o SLUG, que é o handle que as outras ferramentas exigem", async () => {
-    tiposRespondem({ ok: true, tipos: [tipo()] });
+describe("crm_list_event_types — the missing capability", () => {
+  it("delivers the SLUG, which is the handle that other tools require", async () => {
+    typesRespond({ ok: true, tipos: [type()] });
 
     const r = (await crmListEventTypes.handler({}, ctx)) as { tipos: { slug: string }[] };
 
     expect(r.tipos[0]?.slug).toBe("hof-e-botox");
   });
 
-  it("NÃO entrega o id interno — o slug existe para o modelo não alucinar uuid", async () => {
-    // Devolver o uuid ao lado do slug convida o modelo a mandá-lo em
-    // `event_type_slug`, onde ele nunca casa. O campo simplesmente não sai.
-    tiposRespondem({ ok: true, tipos: [tipo()] });
+  it("DOES NOT deliver the internal id — the slug exists so the model does not hallucinate uuid", async () => {
+
+
+    typesRespond({ ok: true, tipos: [type()] });
 
     const r = (await crmListEventTypes.handler({}, ctx)) as { tipos: Record<string, unknown>[] };
 
@@ -95,10 +95,10 @@ describe("crm_list_event_types — a capacidade que faltava", () => {
     expect(JSON.stringify(r.tipos)).not.toContain("11111111-1111-4111-8111-111111111111");
   });
 
-  it("traduz o local em vez de vazar o vocabulário do banco", async () => {
-    // `in_person` é palavra de coluna, e o modelo repassa o que recebe. Quem
-    // traduz é o MESMO tradutor da tela.
-    tiposRespondem({ ok: true, tipos: [tipo()] });
+  it("translates local instead of leaking bank vocabulary", async () => {
+
+
+    typesRespond({ ok: true, tipos: [type()] });
 
     const r = (await crmListEventTypes.handler({}, ctx)) as { tipos: { onde: string | null }[] };
 
@@ -106,19 +106,19 @@ describe("crm_list_event_types — a capacidade que faltava", () => {
     expect(JSON.stringify(r.tipos)).not.toContain("in_person");
   });
 
-  it("pede SÓ os ativos à coleta — tipo desativado é beco sem saída", async () => {
-    tiposRespondem({ ok: true, tipos: [] });
+  it("ONLY asks for assets to be collected — deactivated type is a dead end", async () => {
+    typesRespond({ ok: true, tipos: [] });
 
     await crmListEventTypes.handler({}, ctx);
 
-    const chamada = vi.mocked(listaTiposDeAtendimento).mock.calls[0];
-    expect(chamada?.[1]).toBe("org-1");
-    // Sem opções, ou com `incluirInativos` falso — o que não pode é pedir os inativos.
-    expect(chamada?.[2]?.incluirInativos ?? false).toBe(false);
+    const call = vi.mocked(listTypesOfService).mock.calls[0];
+    expect(call?.[1]).toBe("org-1");
+
+    expect(call?.[2]?.incluirInativos ?? false).toBe(false);
   });
 
-  it("diz que precisa de confirmação — muda o que o agente fala depois de marcar", async () => {
-    tiposRespondem({ ok: true, tipos: [tipo({ precisaConfirmacao: true })] });
+  it("says it needs confirmation — changes what the agent says after booking", async () => {
+    typesRespond({ ok: true, tipos: [type({ precisaConfirmacao: true })] });
 
     const r = (await crmListEventTypes.handler({}, ctx)) as {
       tipos: { precisa_confirmacao: boolean }[];
@@ -127,10 +127,10 @@ describe("crm_list_event_types — a capacidade que faltava", () => {
     expect(r.tipos[0]?.precisa_confirmacao).toBe(true);
   });
 
-  it("erro de leitura vira recusa NOMEADA, nunca lista vazia", async () => {
-    // As duas chegam ao modelo iguais e significam o oposto: lista vazia diz "a
-    // clínica não atende nada", e ele anunciaria isso ao paciente.
-    tiposRespondem({
+  it("reading error becomes NAMED refusal, never empty list", async () => {
+
+
+    typesRespond({
       ok: false,
       codigo: "erro_interno",
       motivoParaOperador: 'relation "calendar_event_types" does not exist',
@@ -140,24 +140,24 @@ describe("crm_list_event_types — a capacidade que faltava", () => {
     const r = (await crmListEventTypes.handler({}, ctx)) as { motivo: string; mensagem: string };
 
     expect(r.motivo).toBe("erro_interno");
-    // A face do CLIENTE, nunca a do operador: o texto do banco não pode chegar
-    // a quem está do outro lado do WhatsApp.
+
+
     expect(r.mensagem).not.toContain("relation");
   });
 });
 
-function bancoComUmaLinha(linha: Record<string, unknown>): SupabaseClient {
-  const consulta: Record<string, unknown> = {};
-  consulta.select = () => consulta;
-  consulta.eq = () => consulta;
-  consulta.order = () => consulta;
-  consulta.then = (resolve: (v: unknown) => unknown) =>
-    Promise.resolve({ data: [linha], error: null }).then(resolve);
-  return { from: () => consulta } as unknown as SupabaseClient;
+function databaseWithOneRow(row: Record<string, unknown>): SupabaseClient {
+  const query: Record<string, unknown> = {};
+  query.select = () => query;
+  query.eq = () => query;
+  query.order = () => query;
+  query.then = (resolves: (v: unknown) => unknown) =>
+    Promise.resolve({ data: [row], error: null }).then(resolves);
+  return { from: () => query } as unknown as SupabaseClient;
 }
 
-/** A linha como o SELECT de `COLUNAS_DO_TIPO_DE_AGENDAMENTO` a devolve. */
-function linhaDoBanco(preco: number | null): Record<string, unknown> {
+
+function rowOfDatabase(price: number | null): Record<string, unknown> {
   return {
     id: "11111111-1111-4111-8111-111111111111",
     name: "HOF e Botox",
@@ -182,50 +182,50 @@ function linhaDoBanco(preco: number | null): Record<string, unknown> {
     reminder_extra_offsets_minutes: [],
     reminder_body: null,
     reminder_bodies: {},
-    default_price_cents: preco,
+    default_price_cents: price,
     service_enabled: false,
   };
 }
 
-async function tiposLidosDoBanco(preco: number | null): Promise<void> {
+async function typesReadOfDatabase(price: number | null): Promise<void> {
   const real =
     await vi.importActual<typeof import("@/lib/agenda/consulta")>("@/lib/agenda/consulta");
-  tiposRespondem(await real.listaTiposDeAtendimento(bancoComUmaLinha(linhaDoBanco(preco)), "org-1"));
+  typesRespond(await real.listaTiposDeAtendimento(databaseWithOneRow(rowOfDatabase(price)), "org-1"));
 }
 
-describe("crm_list_event_types — o preço que a recepção cobra", () => {
-  it("chega em CENTAVOS, igual ao default_price_cents da coluna que a comanda lê", async () => {
-    await tiposLidosDoBanco(18000);
+describe("crm_list_event_types — the price the front desk charges", () => {
+  it("arrives in CENTS, equal to the default_price_cents of the column that commands it reads", async () => {
+    await typesReadOfDatabase(18000);
 
     const r = (await crmListEventTypes.handler({}, ctx)) as {
       tipos: { preco_padrao_cents: number | null }[];
     };
 
     expect(r.tipos[0]?.preco_padrao_cents).toBe(18000);
-    // Cru: nem "R$ 180,00" (texto que o modelo repassa errado), nem 180
-    // (reais, que ele multiplicaria de novo).
+
+
     expect(Number.isInteger(r.tipos[0]?.preco_padrao_cents)).toBe(true);
     expect(JSON.stringify(r.tipos)).not.toContain("R$");
   });
 
-  it("Tipo sem preço devolve null — e NÃO zero, que seria 'de graça'", async () => {
-    await tiposLidosDoBanco(null);
+  it("Type without price returns null — NOT zero, which would be 'free'", async () => {
+    await typesReadOfDatabase(null);
 
     const r = (await crmListEventTypes.handler({}, ctx)) as {
       tipos: { preco_padrao_cents?: number | null }[];
     };
 
-    // O campo existe e é nulo: ausente faria o modelo supor preço; zero faria
-    // ele anunciar atendimento gratuito que ninguém cadastrou.
+
+
     expect(r.tipos[0]).toHaveProperty("preco_padrao_cents");
     expect(r.tipos[0]?.preco_padrao_cents).toBeNull();
   });
 });
 
-describe("crm_set_appointment_outcome — desfecho é sobre o passado", () => {
-  it("compromisso que ainda não começou é RECUSADO, e a recusa ensina o caminho certo", async () => {
-    // A guarda mora no handler; aqui prova-se que a tool a traduz em resposta ao
-    // modelo em vez de deixar a exceção matar o turno.
+describe("crm_set_appointment_outcome — outcome is about the past", () => {
+  it("commitment that has not yet begun is REFUSED, and refusal teaches the right path", async () => {
+
+
     vi.mocked(handlers.alterarAgendamentoHandler).mockRejectedValue(
       new ApiError(422, "agenda_ainda_nao_aconteceu", undefined, "req-1", "não começou"),
     );
@@ -237,11 +237,11 @@ describe("crm_set_appointment_outcome — desfecho é sobre o passado", () => {
 
     expect(r.registrado).toBe(false);
     expect(r.motivo).toBe("agenda_ainda_nao_aconteceu");
-    // O ensino importa tanto quanto a recusa: sem ele o modelo tenta de novo igual.
+
     expect(r.mensagem).toContain("crm_cancel_appointment");
   });
 
-  it("passa o desfecho pedido ao handler, sem inventar transição", async () => {
+  it("passes the requested outcome to the handler, without inventing a transition", async () => {
     vi.mocked(handlers.alterarAgendamentoHandler).mockResolvedValue({ id: "a1", status: "completed" });
 
     await crmSetAppointmentOutcome.handler(
@@ -254,7 +254,7 @@ describe("crm_set_appointment_outcome — desfecho é sobre o passado", () => {
       status: "completed",
     });
   });
-  it.each(["completed","no_show"] as const)("modelo propõe %s ao humano e não escreve presença",async outcome=>{
+  it.each(["completed","no_show"] as const)("model proposes %s to the human and does not write presence",async outcome=>{
     const r=await crmSetAppointmentOutcome.handler({appointment_id:"33333333-3333-4333-8333-333333333333",outcome},ctx);
     expect(r).toMatchObject({registrado:false,requer_confirmacao_humana:true,href:"/app/agenda?compromisso=33333333-3333-4333-8333-333333333333"});
     expect(handlers.alterarAgendamentoHandler).not.toHaveBeenCalled();
@@ -262,7 +262,7 @@ describe("crm_set_appointment_outcome — desfecho é sobre o passado", () => {
 });
 
 describe("crm_confirm_appointment", () => {
-  it("confirma o que estava aguardando a pessoa", async () => {
+  it("confirms what was waiting for the person", async () => {
     vi.mocked(handlers.alterarAgendamentoHandler).mockResolvedValue({ id: "a1", status: "confirmed" });
 
     const r = (await crmConfirmAppointment.handler(
@@ -277,24 +277,24 @@ describe("crm_confirm_appointment", () => {
   });
 });
 
-/** Uma grade real: 4 dias úteis, 10 horários de 30min em cada — 40 no total. */
-function gradeDeQuatroDias(): { inicio: Date; fim: Date }[] {
+
+function gridOfFourDays(): { inicio: Date; fim: Date }[] {
   const slots: { inicio: Date; fim: Date }[] = [];
-  for (const dia of ["01", "02", "03", "04"]) {
+  for (const day of ["01", "02", "03", "04"]) {
     for (let i = 0; i < 10; i += 1) {
       const h = String(12 + Math.floor(i / 2)).padStart(2, "0");
       const m = i % 2 === 0 ? "00" : "30";
       slots.push({
-        inicio: new Date(`2026-09-${dia}T${h}:${m}:00Z`),
-        fim: new Date(`2026-09-${dia}T${h}:${m}:00Z`),
+        inicio: new Date(`2026-09-${day}T${h}:${m}:00Z`),
+        fim: new Date(`2026-09-${day}T${h}:${m}:00Z`),
       });
     }
   }
   return slots;
 }
 
-function horariosRespondem(slots: { inicio: Date; fim: Date }[]): void {
-  vi.mocked(horariosLivresDaOrg).mockResolvedValue({
+function timesRespond(slots: { inicio: Date; fim: Date }[]): void {
+  vi.mocked(timesFreeOfOrg).mockResolvedValue({
     ok: true,
     slots,
     fusoDaRegra: "America/Sao_Paulo",
@@ -306,9 +306,9 @@ function horariosRespondem(slots: { inicio: Date; fim: Date }[]): void {
   } as ResultadoDaConsulta);
 }
 
-describe("crm_find_free_slots — o que o modelo consegue ler e escolher", () => {
-  it("cada horário vem com o rótulo local ao lado do instante de máquina", async () => {
-    horariosRespondem([
+describe("crm_find_free_slots — what the model can read and choose", () => {
+  it("each time comes with the local label next to the machine instant", async () => {
+    timesRespond([
       { inicio: new Date("2026-09-04T17:00:00Z"), fim: new Date("2026-09-04T17:30:00Z") },
     ]);
 
@@ -317,14 +317,14 @@ describe("crm_find_free_slots — o que o modelo consegue ler e escolher", () =>
       ctx,
     )) as { horarios: { inicio: string; quando: string }[] };
 
-    // 17:00Z = 14:00 em São Paulo, numa sexta-feira.
+
     expect(r.horarios[0]?.quando).toBe("sexta-feira 04/09 às 14:00");
-    // E o ISO continua lá: é ele que volta em `starts_at`.
+
     expect(r.horarios[0]?.inicio).toBe("2026-09-04T17:00:00.000Z");
   });
 
-  it("corta no teto, mas ESPALHA pelos dias — cortar pela cabeça esconderia a semana", async () => {
-    horariosRespondem(gradeDeQuatroDias());
+  it("cuts through the ceiling, but SPREADS over the days — cutting through the head would hide the week", async () => {
+    timesRespond(gridOfFourDays());
 
     const r = (await crmFindFreeSlots.handler(
       { event_type_slug: "consulta", dias_a_frente: 7, limite: 8 },
@@ -332,17 +332,17 @@ describe("crm_find_free_slots — o que o modelo consegue ler e escolher", () =>
     )) as { horarios: { quando: string }[]; total_de_horarios: number; ha_mais: boolean };
 
     expect(r.horarios).toHaveLength(8);
-    const diasOferecidos = new Set(r.horarios.map((h) => h.quando.split(" às ")[0]));
-    expect(diasOferecidos.size).toBe(4);
-    // E o modelo fica sabendo que a lista foi cortada — senão ele leria 8 como
-    // "só há 8", que é o mesmo modo de falha que `publicou_horarios` evita.
+    const daysOffered = new Set(r.horarios.map((h) => h.quando.split(" às ")[0]));
+    expect(daysOffered.size).toBe(4);
+
+
     expect(r.total_de_horarios).toBe(40);
     expect(r.ha_mais).toBe(true);
   });
 
-  it("lista inteira devolvida: `ha_mais` é falso e o total bate", async () => {
-    // O controle do caso acima. Sem ele, um `ha_mais` cravado em `true` passaria.
-    horariosRespondem([
+  it("entire list returned: `ha_mais` is false and the total matches", async () => {
+
+    timesRespond([
       { inicio: new Date("2026-09-04T17:00:00Z"), fim: new Date("2026-09-04T17:30:00Z") },
     ]);
 

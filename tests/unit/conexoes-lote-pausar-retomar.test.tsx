@@ -27,7 +27,7 @@ vi.mock("sonner", () => ({
 vi.mock("@/hooks/channels/usePacingKnobs", () => ({ usePacingKnobs: () => ({ data: { items: [] } }) }));
 vi.mock("@/components/connections/AntiBanSheet", () => ({ AntiBanSheet: () => null }));
 
-const listagem: {
+const listing: {
   data: ChannelSession[] | undefined;
   isLoading: boolean;
   isError: boolean;
@@ -36,18 +36,18 @@ const listagem: {
 
 vi.mock("@/hooks/channels/useChannelSessions", async (original) => {
   const real = await original<typeof CanaisModule>();
-  return { ...real, useChannelSessions: () => listagem };
+  return { ...real, useChannelSessions: () => listing };
 });
 
 import { ConnectionsClient, frasesDoLoteDePausa } from "@/components/connections/ConnectionsClient";
 
-type Resultado = Parameters<typeof frasesDoLoteDePausa>[0];
+type Result = Parameters<typeof frasesDoLoteDePausa>[0];
 
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
-function canal(id: string, over: Partial<ChannelSession> = {}): ChannelSession {
+function channel(id: string, over: Partial<ChannelSession> = {}): ChannelSession {
   return {
     id,
     waha_session_name: `org_1111_${id.slice(0, 3)}`,
@@ -64,7 +64,7 @@ function canal(id: string, over: Partial<ChannelSession> = {}): ChannelSession {
   };
 }
 
-const lote = (sobre: Partial<Resultado> = {}): { data: Resultado } => ({
+const batch = (about: Partial<Result> = {}): { data: Result } => ({
   data: {
     disabled: true,
     pedidos: 3,
@@ -72,21 +72,21 @@ const lote = (sobre: Partial<Resultado> = {}): { data: Resultado } => ({
     jaEstavam: 0,
     arquivados: 0,
     falharam: [],
-    ...sobre,
+    ...about,
   },
 });
 
 let qc: QueryClient;
-let invalidacoes: { mock: { calls: unknown[][] } };
+let invalidations: { mock: { calls: unknown[][] } };
 
 function wrap(ui: React.ReactNode) {
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
 }
 
-/** Quantas vezes a LISTA de conexões foi invalidada (chave `channel-sessions`). */
-function invalidacoesDaLista(): number {
-  return invalidacoes.mock.calls.filter(
+
+function invalidationsList(): number {
+  return invalidations.mock.calls.filter(
     ([op]) => (op as { queryKey?: string[] } | undefined)?.queryKey?.[0] === "channel-sessions",
   ).length;
 }
@@ -99,21 +99,21 @@ beforeEach(() => {
   toastSuccess.mockReset();
   toastError.mockReset();
   getMock.mockResolvedValue({ data: {} });
-  listagem.data = [canal(A), canal(B), canal(C)];
-  listagem.isLoading = false;
-  listagem.isError = false;
-  listagem.schemaOutdated = false;
+  listing.data = [channel(A), channel(B), channel(C)];
+  listing.isLoading = false;
+  listing.isError = false;
+  listing.schemaOutdated = false;
 });
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
 
-describe("Pausar todas / Retomar todas", () => {
-  it("três canais ligados: um clique faz UM pedido e o toast declara a conta", async () => {
-    patchMock.mockResolvedValue(lote());
+describe("Pause all / Resume all", () => {
+  it("three linked channels: one click makes ONE order and the toast declares the account", async () => {
+    patchMock.mockResolvedValue(batch());
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
-    invalidacoes = vi.spyOn(qc, "invalidateQueries");
+    invalidations = vi.spyOn(qc, "invalidateQueries");
 
     fireEvent.click(screen.getByRole("button", { name: "Pause all (3)" }));
 
@@ -123,21 +123,21 @@ describe("Pausar todas / Retomar todas", () => {
         ids: [A, B, C],
       }),
     );
-    // O ponto da issue: N cliques viraram 1 requisição.
+
     expect(patchMock).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Done: 3 channels paused now."));
     expect(toastError).not.toHaveBeenCalled();
-    // Critério 8: um invalidate() só — a chave da lista foi tocada UMA vez.
-    await waitFor(() => expect(invalidacoesDaLista()).toBe(1));
-    expect(invalidacoes).toHaveBeenCalledTimes(2); // channel-sessions + pacing-knobs
+
+    await waitFor(() => expect(invalidationsList()).toBe(1));
+    expect(invalidations).toHaveBeenCalledTimes(2);
   });
 
-  it("lista atrasada (servidor já pausou tudo): 'Nada mudou', nunca 'Feito'", async () => {
-    // Os três aparecem ligados na tela, mas o banco já está pausado: é o caso
-    // idempotente em que um segundo clique NÃO pode regravar nem reauditar.
-    patchMock.mockResolvedValue(lote({ alterados: 0, jaEstavam: 3 }));
+  it("backlog (server has already paused everything): 'Nothing changed', never 'Done'", async () => {
+
+
+    patchMock.mockResolvedValue(batch({ alterados: 0, jaEstavam: 3 }));
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
-    invalidacoes = vi.spyOn(qc, "invalidateQueries");
+    invalidations = vi.spyOn(qc, "invalidateQueries");
 
     fireEvent.click(screen.getByRole("button", { name: "Pause all (3)" }));
 
@@ -148,26 +148,26 @@ describe("Pausar todas / Retomar todas", () => {
     expect(toastSuccess).not.toHaveBeenCalledWith("Done: 3 channels paused now.");
   });
 
-  it("falha parcial: um erro com os ids e NENHUM toast de sucesso", async () => {
-    patchMock.mockResolvedValue(lote({ alterados: 1, falharam: [B, C] }));
+  it("partial failure: an error with the ids and NO success toast", async () => {
+    patchMock.mockResolvedValue(batch({ alterados: 1, falharam: [B, C] }));
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
-    invalidacoes = vi.spyOn(qc, "invalidateQueries");
+    invalidations = vi.spyOn(qc, "invalidateQueries");
 
     fireEvent.click(screen.getByRole("button", { name: "Pause all (3)" }));
 
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(
       `We couldn't pause 2 channels: ${B}, ${C}. 1 channel paused now.`,
     ));
-    // A asserção que separa "avisou" de "afirmou sucesso total".
+
     expect(toastSuccess).not.toHaveBeenCalled();
-    // A falha parcial mudou um canal de verdade: a lista ainda é recarregada.
-    await waitFor(() => expect(invalidacoesDaLista()).toBe(1));
+
+    await waitFor(() => expect(invalidationsList()).toBe(1));
   });
 
-  it("erro de rede vira aviso, e a lista é recarregada mesmo assim", async () => {
+  it("network error becomes a warning, and the list is reloaded anyway", async () => {
     patchMock.mockRejectedValue(new Error("500"));
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
-    invalidacoes = vi.spyOn(qc, "invalidateQueries");
+    invalidations = vi.spyOn(qc, "invalidateQueries");
 
     fireEvent.click(screen.getByRole("button", { name: "Pause all (3)" }));
 
@@ -175,28 +175,28 @@ describe("Pausar todas / Retomar todas", () => {
       expect(toastError).toHaveBeenCalledWith("We couldn't change the channels' state."),
     );
     expect(toastSuccess).not.toHaveBeenCalled();
-    await waitFor(() => expect(invalidacoesDaLista()).toBe(1));
+    await waitFor(() => expect(invalidationsList()).toBe(1));
     expect(patchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("cada botão só existe quando tem alvo", () => {
-    // Ninguém pausado: não há o que retomar.
-    listagem.data = [canal(A), canal(B)];
+  it("each button only exists when it has a target", () => {
+
+    listing.data = [channel(A), channel(B)];
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
     expect(screen.getByRole("button", { name: "Pause all (2)" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Resume all/ })).not.toBeInTheDocument();
     cleanup();
 
-    // Todos pausados: não há o que pausar.
-    listagem.data = [canal(A, { metadata: { disabled: true } })];
+
+    listing.data = [channel(A, { metadata: { disabled: true } })];
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
     expect(screen.queryByRole("button", { name: /Pause all/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Resume all (1)" })).toBeInTheDocument();
   });
 
-  it("Retomar todas usa a MESMA rota com disabled false", async () => {
-    listagem.data = [canal(A, { metadata: { disabled: true } })];
-    patchMock.mockResolvedValue(lote({ disabled: false, pedidos: 1, alterados: 1 }));
+  it("Resume all uses the SAME route with disabled false", async () => {
+    listing.data = [channel(A, { metadata: { disabled: true } })];
+    patchMock.mockResolvedValue(batch({ disabled: false, pedidos: 1, alterados: 1 }));
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
 
     fireEvent.click(screen.getByRole("button", { name: "Resume all (1)" }));
@@ -211,8 +211,8 @@ describe("Pausar todas / Retomar todas", () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
-  it("lista vazia não oferece ação em lote nenhuma", () => {
-    listagem.data = [];
+  it("Empty list does not offer any batch action", () => {
+    listing.data = [];
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
     expect(screen.queryByRole("button", { name: /Pause all/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Resume all/ })).not.toBeInTheDocument();
@@ -220,7 +220,7 @@ describe("Pausar todas / Retomar todas", () => {
 });
 
 describe("frasesDoLoteDePausa", () => {
-  it("junta o que mudou, o que já estava e o que ficou de fora — sem virar erro", () => {
+  it("brings together what changed, what was already there and what was left out — without turning into a mistake", () => {
     expect(
       frasesDoLoteDePausa({
         disabled: true,
@@ -236,7 +236,7 @@ describe("frasesDoLoteDePausa", () => {
     });
   });
 
-  it("arquivado sozinho não é sucesso nem erro: é um 'nada mudou' que diz por quê", () => {
+  it("archived alone is neither success nor error: it is a 'nothing changed' that says why", () => {
     expect(
       frasesDoLoteDePausa({
         disabled: true,
@@ -249,8 +249,8 @@ describe("frasesDoLoteDePausa", () => {
     ).toEqual({ sucesso: "Nothing changed: 1 archived channel is left out.", erro: null });
   });
 
-  it("qualquer id em falharam mata a frase de sucesso", () => {
-    const frases = frasesDoLoteDePausa({
+  it("any id in failed kills the success phrase", () => {
+    const phrases = frasesDoLoteDePausa({
       disabled: true,
       pedidos: 3,
       alterados: 3,
@@ -258,11 +258,11 @@ describe("frasesDoLoteDePausa", () => {
       arquivados: 0,
       falharam: [B],
     });
-    expect(frases.sucesso).toBeNull();
-    expect(frases.erro).toBe(`We couldn't pause 1 channel: ${B}. 3 channels paused now.`);
+    expect(phrases.sucesso).toBeNull();
+    expect(phrases.erro).toBe(`We couldn't pause 1 channel: ${B}. 3 channels paused now.`);
   });
 
-  it("retomar fala em reativar, e o singular de uma conta só", () => {
+  it("resume talks about reactivating, and the singular of a single account", () => {
     expect(
       frasesDoLoteDePausa({
         disabled: false,
@@ -285,7 +285,7 @@ describe("frasesDoLoteDePausa", () => {
     ).toBe("Nothing changed: 2 channels were already resumed.");
   });
 
-  it("falha sem nada mudado não inventa conta: só os ids que não saíram", () => {
+  it("fails without anything changed, does not create an account: only the ids that did not leave", () => {
     expect(
       frasesDoLoteDePausa({
         disabled: true,

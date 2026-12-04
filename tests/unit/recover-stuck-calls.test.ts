@@ -6,100 +6,100 @@ import {
   recoverStuckCalls,
 } from "@/app/api/v1/cron/recover-stuck-calls/route";
 
-interface Chamada {
+interface Call {
   op: string;
   tabela: string;
   filtros: Record<string, unknown>;
   valores?: Record<string, unknown>;
 }
 
-function clientDuble(presas: { id: string; organization_id: string }[], atualizadas?: { id: string }[]) {
-  const chamadas: Chamada[] = [];
+function clientDouble(presas: { id: string; organization_id: string }[], updated?: { id: string }[]) {
+  const calls: Call[] = [];
   const client = {
-    from(tabela: string) {
-      const filtros: Record<string, unknown> = {};
-      let valores: Record<string, unknown> | undefined;
+    from(table: string) {
+      const filters: Record<string, unknown> = {};
+      let values: Record<string, unknown> | undefined;
       let op = "select";
-      const cadeia = {
-        select: () => cadeia,
+      const chain = {
+        select: () => chain,
         update(v: Record<string, unknown>) {
           op = "update";
-          valores = v;
-          return cadeia;
+          values = v;
+          return chain;
         },
         eq(col: string, val: unknown) {
-          filtros[`eq:${col}`] = val;
-          return cadeia;
+          filters[`eq:${col}`] = val;
+          return chain;
         },
         in(col: string, val: unknown) {
-          filtros[`in:${col}`] = val;
-          return cadeia;
+          filters[`in:${col}`] = val;
+          return chain;
         },
         lt(col: string, val: unknown) {
-          filtros[`lt:${col}`] = val;
-          return cadeia;
+          filters[`lt:${col}`] = val;
+          return chain;
         },
-        limit: () => cadeia,
+        limit: () => chain,
         then(resolve: (r: unknown) => void) {
-          chamadas.push({ op, tabela, filtros, valores });
+          calls.push({ op, tabela: table, filtros: filters, valores: values });
           if (op === "select") return resolve({ data: presas, error: null });
-          const ids = (filtros["in:id"] as string[]) ?? [];
-          return resolve({ data: atualizadas ?? ids.map((id) => ({ id })), error: null });
+          const ids = (filters["in:id"] as string[]) ?? [];
+          return resolve({ data: updated ?? ids.map((id) => ({ id })), error: null });
         },
       };
-      return cadeia;
+      return chain;
     },
   };
-  return { client: client as never, chamadas };
+  return { client: client as never, chamadas: calls };
 }
 
-const AGORA = new Date("2026-11-04T12:00:00.000Z");
-const ORG_A = "00000000-0000-4000-8000-00000000000a";
+const NOW = new Date("2026-11-04T12:00:00.000Z");
+const ORG = "00000000-0000-4000-8000-00000000000a";
 const ORG_B = "00000000-0000-4000-8000-00000000000b";
 
 describe("recover-stuck-calls", () => {
-  it("procura só ligações em toque mais velhas que o prazo, por created_at", async () => {
-    const { client, chamadas } = clientDuble([]);
-    const r = await recoverStuckCalls(client, AGORA, "req");
+  it("only searches ringtones older than the deadline, by created_at", async () => {
+    const { client, chamadas: calls } = clientDouble([]);
+    const r = await recoverStuckCalls(client, NOW, "req");
 
     expect(r).toEqual({ scanned: 0, ended: 0, organizations: 0 });
-    expect(chamadas).toHaveLength(1);
-    const [busca] = chamadas;
-    expect(busca!.tabela).toBe("voice_calls");
-    expect(busca!.filtros["in:status"]).toEqual(["starting", "ringing"]);
-    expect(busca!.filtros["lt:created_at"]).toBe(new Date(AGORA.getTime() - STUCK_CALL_AFTER_MS).toISOString());
+    expect(calls).toHaveLength(1);
+    const [search] = calls;
+    expect(search!.tabela).toBe("voice_calls");
+    expect(search!.filtros["in:status"]).toEqual(["starting", "ringing"]);
+    expect(search!.filtros["lt:created_at"]).toBe(new Date(NOW.getTime() - STUCK_CALL_AFTER_MS).toISOString());
   });
 
-  it("não considera `connected` presa: ligação longa não tem prazo", () => {
+  it("does not consider `connected` prey: long call has no deadline", () => {
     expect(STATUS_DE_TOQUE).not.toContain("connected");
     expect(STATUS_DE_TOQUE).not.toContain("ended");
   });
 
-  it("encerra como timeout, por organização, repetindo o filtro de status no UPDATE", async () => {
-    const { client, chamadas } = clientDuble([
-      { id: "c1", organization_id: ORG_A },
-      { id: "c2", organization_id: ORG_A },
+  it("ends as a timeout, per organization, repeating the status filter in the UPDATE", async () => {
+    const { client, chamadas: calls } = clientDouble([
+      { id: "c1", organization_id: ORG },
+      { id: "c2", organization_id: ORG },
       { id: "c3", organization_id: ORG_B },
     ]);
-    const r = await recoverStuckCalls(client, AGORA, "req");
+    const r = await recoverStuckCalls(client, NOW, "req");
 
     expect(r).toEqual({ scanned: 3, ended: 3, organizations: 2 });
-    const updates = chamadas.filter((c) => c.op === "update");
+    const updates = calls.filter((c) => c.op === "update");
     expect(updates).toHaveLength(2);
     for (const u of updates) {
       expect(u.tabela).toBe("voice_calls");
-      expect(u.valores).toEqual({ status: "ended", end_reason: "timeout", ended_at: AGORA.toISOString() });
+      expect(u.valores).toEqual({ status: "ended", end_reason: "timeout", ended_at: NOW.toISOString() });
       expect(u.filtros["in:status"]).toEqual(["starting", "ringing"]);
     }
     expect(updates.map((u) => [u.filtros["eq:organization_id"], u.filtros["in:id"]])).toEqual([
-      [ORG_A, ["c1", "c2"]],
+      [ORG, ["c1", "c2"]],
       [ORG_B, ["c3"]],
     ]);
   });
 
-  it("a ligação que a corrida levou (atendida no meio) não conta como encerrada", async () => {
-    const { client } = clientDuble([{ id: "c1", organization_id: ORG_A }], []);
-    const r = await recoverStuckCalls(client, AGORA, "req");
+  it("the call that the race took (answered in the middle) does not count as closed", async () => {
+    const { client } = clientDouble([{ id: "c1", organization_id: ORG }], []);
+    const r = await recoverStuckCalls(client, NOW, "req");
     expect(r).toEqual({ scanned: 1, ended: 0, organizations: 0 });
   });
 });

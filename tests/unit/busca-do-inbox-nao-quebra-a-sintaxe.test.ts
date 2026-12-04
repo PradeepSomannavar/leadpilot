@@ -3,59 +3,59 @@ import { describe, expect, it } from "vitest";
 
 import { termoSeguroParaOr } from "@/app/api/v1/conversations/_handler";
 
-/** Separa condições como o PostgREST faz: vírgula no nível 0 de parênteses. */
-function analisa(or: string) {
-  let nivel = 0;
-  let condicoes = 1;
-  let minimo = 0;
+
+function analyzes(or: string) {
+  let level = 0;
+  let conditions = 1;
+  let minimum = 0;
   for (const ch of or) {
-    if (ch === "(") nivel++;
+    if (ch === "(") level++;
     else if (ch === ")") {
-      nivel--;
-      if (nivel < minimo) minimo = nivel;
-    } else if (ch === "," && nivel === 0) condicoes++;
+      level--;
+      if (level < minimum) minimum = level;
+    } else if (ch === "," && level === 0) conditions++;
   }
-  return { condicoes, nivel, minimo };
+  return { condicoes: conditions, nivel: level, minimo: minimum };
 }
 
-/** Monta o `or=` como o handler monta, e devolve o miolo (sem o par externo). */
-function orDoHandler(termoBruto: string): string {
-  const s = termoSeguroParaOr(termoBruto);
-  const campos = [`display_name.ilike.*${s}*`, `name.ilike.*${s}*`].join(",");
+
+function orOfHandler(termBruto: string): string {
+  const s = termoSeguroParaOr(termBruto);
+  const fields = [`display_name.ilike.*${s}*`, `name.ilike.*${s}*`].join(",");
   const c = createClient("http://exemplo.local", "chave-de-teste");
-  const url = (c.from("contacts").select("id").or(campos) as unknown as { url: URL }).url;
+  const url = (c.from("contacts").select("id").or(fields) as unknown as { url: URL }).url;
   const bruto = decodeURIComponent(url.searchParams.get("or") ?? "");
   return bruto.startsWith("(") && bruto.endsWith(")") ? bruto.slice(1, -1) : bruto;
 }
 
-describe("a busca do Inbox não quebra a sintaxe do PostgREST", () => {
-  it("CONTROLE: nome comum produz exatamente 2 condições, balanceadas", () => {
-    const or = orDoHandler("Silva");
-    expect(analisa(or), `or=${or}`).toEqual({ condicoes: 2, nivel: 0, minimo: 0 });
+describe("Inbox search does not break PostgREST syntax", () => {
+  it("CONTROL: common name produces exactly 2 conditions, balanced", () => {
+    const or = orOfHandler("Silva");
+    expect(analyzes(or), `or=${or}`).toEqual({ condicoes: 2, nivel: 0, minimo: 0 });
   });
 
-  it("vírgula no termo NÃO vira condição extra", () => {
-    const or = orDoHandler("Silva, João");
-    expect(analisa(or).condicoes, `or=${or}`).toBe(2);
+  it("comma in the term does NOT become an extra condition", () => {
+    const or = orOfHandler("Silva, João");
+    expect(analyzes(or).condicoes, `or=${or}`).toBe(2);
   });
 
-  it("parêntese que FECHA sem abrir NÃO desbalanceia", () => {
-    const or = orDoHandler("Silva) ou 1=1");
-    expect(analisa(or).minimo, `or=${or}`).toBe(0);
+  it("parenthesis that CLOSES without opening DOES NOT unbalance", () => {
+    const or = orOfHandler("Silva) ou 1=1");
+    expect(analyzes(or).minimo, `or=${or}`).toBe(0);
   });
 
-  it("parêntese que ABRE sem fechar NÃO desbalanceia", () => {
-    const or = orDoHandler("Silva (Filho");
-    expect(analisa(or).nivel, `or=${or}`).toBe(0);
+  it("parenthesis that OPENS without closing DOES NOT unbalance", () => {
+    const or = orOfHandler("Silva (Filho");
+    expect(analyzes(or).nivel, `or=${or}`).toBe(0);
   });
 
-  it("o curinga `%` do ilike continua escapado — ele não é da gramática do or=", () => {
+  it("ilike's `%` wildcard remains escaped — it is not part of the or= grammar", () => {
     expect(termoSeguroParaOr("100% certo")).toContain("\\%");
   });
 
-  it("o termo continua FILTRANDO: não vira curinga universal", () => {
-    // sem este par, "apague o termo todo" ou "troque tudo por *" passaria em
-    // todos os casos acima.
+  it("the term continues FILTERING: it does not become a universal wildcard", () => {
+
+
     const s = termoSeguroParaOr("Silva, João");
     expect(s).toContain("Silva");
     expect(s).toContain("João");

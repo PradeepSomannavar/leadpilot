@@ -7,7 +7,6 @@ import {
   type FollowupFlowPointerRow,
 } from "@/hooks/followup/useFollowupFlows";
 
-/** Instala um modelo pronto do catálogo como fluxo rascunho da organização. */
 export interface InstalacaoDeModelo {
   model_id: string;
   stage_id?: string;
@@ -18,16 +17,16 @@ export function useInstalarModelo() {
   const qc = useQueryClient();
   return useMutation({
     mutationKey: ["followup", "flows", "from-model"],
-    mutationFn: async (entrada: InstalacaoDeModelo) => {
+    mutationFn: async (entry: InstalacaoDeModelo) => {
       const res = await apiClient.post<{ data: FollowupFlowPointerRow }>(
         "/api/v1/ai/followup-flows/from-model",
-        entrada,
+        entry,
       );
       return res.data;
     },
-    onSuccess: (criado) => {
+    onSuccess: (created) => {
       qc.setQueryData<FollowupFlowPointerRow[]>(followupFlowsListQueryKey, (prev) =>
-        prev ? [criado, ...prev] : [criado],
+        prev ? [created, ...prev] : [created],
       );
     },
   });

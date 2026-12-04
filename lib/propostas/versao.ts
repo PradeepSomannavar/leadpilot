@@ -2,10 +2,10 @@ import type { ProposalRow } from "./tipos";
 
 export type DecisaoDeVersao = { tipo: "patch_no_mesmo" };
 
-/** Só rascunho é editável por aqui (PATCH e a checagem de status no envio). */
-export function decidirVersao(atual: ProposalRow): DecisaoDeVersao {
-  if (atual.status === "rascunho") return { tipo: "patch_no_mesmo" };
-  throw new Error(`status_nao_editavel: ${atual.status}`);
+
+export function decidirVersao(current: ProposalRow): DecisaoDeVersao {
+  if (current.status === "rascunho") return { tipo: "patch_no_mesmo" };
+  throw new Error(`status_nao_editavel: ${current.status}`);
 }
 
 export interface DecisaoDeRevisao {
@@ -15,21 +15,18 @@ export interface DecisaoDeRevisao {
   substituiId: string;
 }
 
-/**
- * D4 — "Revisar" cria a v2 EM RASCUNHO, herdando numero/ano da v1. Só
- * `enviada` pode ser revisada:
- */
-export function decidirRevisao(atual: ProposalRow): DecisaoDeRevisao {
-  if (atual.status !== "enviada") {
-    throw new Error(`nao_pode_revisar: ${atual.status}`);
+
+export function decidirRevisao(current: ProposalRow): DecisaoDeRevisao {
+  if (current.status !== "enviada") {
+    throw new Error(`nao_pode_revisar: ${current.status}`);
   }
-  if (atual.numero === null || atual.ano === null) {
+  if (current.numero === null || current.ano === null) {
     throw new Error("estado_inconsistente: proposta enviada sem numero/ano");
   }
   return {
-    herdaNumero: atual.numero,
-    herdaAno: atual.ano,
-    novaVersao: atual.versao + 1,
-    substituiId: atual.id,
+    herdaNumero: current.numero,
+    herdaAno: current.ano,
+    novaVersao: current.versao + 1,
+    substituiId: current.id,
   };
 }

@@ -1,7 +1,7 @@
-/**
- * O que o motor mandaria ao modelo para cada conversa do corpus, montado pelas
- * MESMAS funções de produção:
- */
+
+
+
+
 import { countTokens } from "gpt-tokenizer/encoding/o200k_base";
 import { z } from "zod";
 
@@ -14,49 +14,49 @@ import { renderAgora } from "@/lib/tempo/agora";
 
 import { AGORA, checkpointAnterior, contextoDaConversa, FUSO, NATIVAS_DO_TURNO, PERSONAS, type Conversa, type PersonaId } from "./corpus-de-avaliacao";
 
-/** A abertura do turno + o `## Agora`, como o turno inbound os entrega. */
-export function abertura(c: Conversa, formato: FormatoDoHistorico): string {
-  // `projeta` falso: todo agente de avaliação tem ferramenta de catálogo (`turnoProjeta`).
-  const texto = buildOpeningMessage(checkpointAnterior(c), null, contextoDaConversa(c).context, "", false, [], "", undefined, undefined, "", formato);
-  return `${texto}\n\n${renderAgora(new Date(AGORA), FUSO)}`;
+
+export function abertura(c: Conversa, format: FormatoDoHistorico): string {
+
+  const text = buildOpeningMessage(checkpointAnterior(c), null, contextoDaConversa(c).context, "", false, [], "", undefined, undefined, "", format);
+  return `${text}\n\n${renderAgora(new Date(AGORA), FUSO)}`;
 }
 
-/** Tokens o200k das ferramentas de um agente de avaliação (nativas do turno + catálogo dele). */
-export async function pesoDasFerramentas(persona: PersonaId, semPadrao: boolean): Promise<number> {
+
+export async function pesoDasFerramentas(persona: PersonaId, withoutDefault: boolean): Promise<number> {
   let total = 0;
-  for (const nome of NATIVAS_DO_TURNO) {
-    const d = AGENT_TOOL_DEFS[nome];
-    total += countTokens(JSON.stringify({ name: nome, description: d.description, parameters: await esquemaParaOProvedor(d.inputSchema, { semPadrao }) }));
+  for (const nameLocal of NATIVAS_DO_TURNO) {
+    const d = AGENT_TOOL_DEFS[nameLocal];
+    total += countTokens(JSON.stringify({ name: nameLocal, description: d.description, parameters: await esquemaParaOProvedor(d.inputSchema, { semPadrao: withoutDefault }) }));
   }
-  for (const nome of PERSONAS[persona].ferramentas) {
-    const t = getToolByName(nome);
-    if (t === undefined) throw new Error(`a capacidade ${nome} do agente ${persona} não existe no catálogo`);
+  for (const nameLocal2 of PERSONAS[persona].ferramentas) {
+    const t = getToolByName(nameLocal2);
+    if (t === undefined) throw new Error(`a capacidade ${nameLocal2} do agente ${persona} não existe no catálogo`);
     // ponytail: `z.object` direto, e não `shapeToZodObject` (que só difere no shape vazio — nenhuma ferramenta compilada tem).
-    total += countTokens(JSON.stringify({ name: nome, description: t.description, parameters: await esquemaParaOProvedor(z.object(t.inputSchema), { semPadrao }) }));
+    total += countTokens(JSON.stringify({ name: nameLocal2, description: t.description, parameters: await esquemaParaOProvedor(z.object(t.inputSchema), { semPadrao: withoutDefault }) }));
   }
   return total;
 }
 
-/**
- * O corpus do G no formato de `scripts/avaliar-fechamento.ts`: o `system` do
- * agente, a abertura do turno e a fita do turno — as ações que voltaram ok e …
- */
-export function pedidosDoFechamento(conversas: readonly Conversa[]) {
+
+
+
+
+export function pedidosDoFechamento(conversations: readonly Conversa[]) {
   return corpusSchema.parse(
-    conversas.map((c) => {
-      const fita = [...(c.acoes ?? []), ...c.resposta.map((body) => `send_message ${JSON.stringify({ body })} → enviada`)].join("\n");
-      const anterior = checkpointAnterior(c);
+    conversations.map((c) => {
+      const tape = [...(c.acoes ?? []), ...c.resposta.map((body) => `send_message ${JSON.stringify({ body })} → enviada`)].join("\n");
+      const previous = checkpointAnterior(c);
       return {
         id: c.id,
         system: PERSONAS[c.persona].prompt,
         mensagens: [
           { role: "user", content: abertura(c, "json") },
-          { role: "assistant", content: fita },
+          { role: "assistant", content: tape },
         ],
         anterior:
-          anterior === null
+          previous === null
             ? null
-            : { commitments: anterior.commitments, objections: anterior.objections, next_action: anterior.next_action, rolling_summary: anterior.rolling_summary },
+            : { commitments: previous.commitments, objections: previous.objections, next_action: previous.next_action, rolling_summary: previous.rolling_summary },
       };
     }),
   );

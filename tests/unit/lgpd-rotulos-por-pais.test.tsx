@@ -2,10 +2,10 @@ import type { ReactElement, ReactNode } from "react";
 import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/** Banco falso: `organizations` devolve a linha do teste; o resto, vazio. */
-const banco = vi.hoisted(() => ({ org: {} as Record<string, unknown> }));
-/** O operador da política pública, resolvido por teste. */
-const operador = vi.hoisted(() => ({
+
+const database = vi.hoisted(() => ({ org: {} as Record<string, unknown> }));
+
+const operator = vi.hoisted(() => ({
   valor: {
     sistema: "Marca da Revenda",
     nome: "Silva & Filhos",
@@ -25,43 +25,43 @@ vi.mock("@/lib/instalacao/config", () => ({ valorDaInstalacao: async () => ({ va
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => {
-    const consulta = (tabela: string): unknown => {
+    const query = (table: string): unknown => {
       const q: unknown = new Proxy(
         {},
         {
           get(_, prop) {
             if (prop === "then")
-              return (ok: (v: unknown) => unknown, erro: (e: unknown) => unknown) =>
+              return (ok: (v: unknown) => unknown, error: (e: unknown) => unknown) =>
                 Promise.resolve({
-                  data: tabela === "organizations" ? [banco.org] : [],
+                  data: table === "organizations" ? [database.org] : [],
                   error: null,
                   count: 0,
-                }).then(ok, erro);
+                }).then(ok, error);
             if (prop === "maybeSingle" || prop === "single")
-              return async () => ({ data: tabela === "organizations" ? banco.org : null, error: null });
+              return async () => ({ data: table === "organizations" ? database.org : null, error: null });
             return () => q;
           },
         },
       );
       return q;
     };
-    return { from: consulta, rpc: async () => ({ data: null, error: null }) };
+    return { from: query, rpc: async () => ({ data: null, error: null }) };
   },
 }));
 vi.mock("next/navigation", () => ({
-  redirect: vi.fn((destino: string) => {
-    throw new Error(`NEXT_REDIRECT:${destino}`);
+  redirect: vi.fn((destination: string) => {
+    throw new Error(`NEXT_REDIRECT:${destination}`);
   }),
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser: async () => ({ data: { user: null } }) } }),
 }));
-// O cartão das alíneas usa `useT`; aqui mede-se o TEXTO, não a tradução.
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ idiomaDoVisitante: async () => "pt-BR" }));
 vi.mock("@/lib/legal/operador", () => ({
-  resolverOperador: async () => operador.valor,
-  nomeDoOperador: () => operador.valor.razaoSocial ?? "the operator of this installation",
+  resolverOperador: async () => operator.valor,
+  nomeDoOperador: () => operator.valor.razaoSocial ?? "the operator of this installation",
 }));
 
 import PrivacyPage from "@/app/legal/privacy/page";
@@ -69,9 +69,9 @@ import { collectExportData, type ExportPayload } from "@/lib/lgpd/export-collect
 import { LgpdExportPdf } from "@/lib/lgpd/pdf-renderer";
 import { Art15Form } from "@/app/app/settings/tenant/_art15";
 
-/** O payload da organização do país escolhido, pelo coletor de verdade. */
-async function payloadDe(country: string | null): Promise<ExportPayload> {
-  banco.org = {
+
+async function payloadOf(country: string | null): Promise<ExportPayload> {
+  database.org = {
     legal_name: "Silva & Filhos ME",
     display_name: "Silva & Filhos",
     dpo_email: "dpo@sf.test",
@@ -86,19 +86,19 @@ async function payloadDe(country: string | null): Promise<ExportPayload> {
   });
 }
 
-function textos(no: ReactNode): string[] {
-  if (no === null || no === undefined || typeof no === "boolean") return [];
-  if (typeof no === "string") return [no];
-  if (typeof no === "number") return [String(no)];
-  if (Array.isArray(no)) return no.flatMap(textos);
-  const el = no as ReactElement<{ children?: ReactNode }>;
-  if (el.props && "children" in el.props) return textos(el.props.children);
+function texts(inValue: ReactNode): string[] {
+  if (inValue === null || inValue === undefined || typeof inValue === "boolean") return [];
+  if (typeof inValue === "string") return [inValue];
+  if (typeof inValue === "number") return [String(inValue)];
+  if (Array.isArray(inValue)) return inValue.flatMap(texts);
+  const el = inValue as ReactElement<{ children?: ReactNode }>;
+  if (el.props && "children" in el.props) return texts(el.props.children);
   return [];
 }
 
-/** O PDF como texto, com os espaços do parser colapsados. */
-function pdfDe(payload: ExportPayload): string {
-  return textos(
+
+function pdfOf(payload: ExportPayload): string {
+  return texts(
     LgpdExportPdf({
       data: { ...payload, generated_at: "2026-10-05T12:34:56.000Z", contact: null },
     }),
@@ -107,28 +107,28 @@ function pdfDe(payload: ExportPayload): string {
     .replace(/\s+/g, " ");
 }
 
-/** A política de privacidade pública, com o operador do teste. */
-async function politica(pais: string | null, cnpj: string | null): Promise<string> {
-  operador.valor = { ...operador.valor, pais, cnpj };
+
+async function policy(countryLocal: string | null, cnpj: string | null): Promise<string> {
+  operator.valor = { ...operator.valor, pais: countryLocal, cnpj };
   const { container } = render(await PrivacyPage());
   return container.textContent ?? "";
 }
 
 beforeEach(() => {
-  operador.valor = { ...operador.valor, pais: null, cnpj: null };
+  operator.valor = { ...operator.valor, pais: null, cnpj: null };
 });
 
-describe("Portugal: o titular e o operador leem os termos do RGPD", () => {
-  it("o PDF chama os papéis pelo nome do RGPD e a citação de direito exercido", async () => {
-    const payload = await payloadDe("PT");
+describe("Portugal: the holder and the operator read the terms of the GDPR", () => {
+  it("the PDF calls the papers by the name of the GDPR and the citation of the right exercised", async () => {
+    const payload = await payloadOf("PT");
 
-    // O `data.json` português leva os rótulos do país (o brasileiro continua
-    // sem as chaves, pelo `foraDoBrasil`).
+
+
     expect(payload.papel_controlador).toBe("Controller");
     expect(payload.papel_encarregado).toBe("Data protection officer");
     expect(payload.lei_rotulo).toBe("Direito exercido");
 
-    const pdf = pdfDe(payload);
+    const pdf = pdfOf(payload);
     expect(pdf).toContain("Controller: Silva & Filhos ME");
     expect(pdf).toContain("Data Protection Officer (DPO): dpo@sf.test");
     expect(pdf).toContain("Right exercised: RGPD art. 15.º (Regulation (EU) 2016/679)");
@@ -137,49 +137,49 @@ describe("Portugal: o titular e o operador leem os termos do RGPD", () => {
     );
   });
 
-  it("a política da instalação cita RGPD e NIPC, sem nenhum termo brasileiro", async () => {
-    const texto = await politica("PT", "509 234 115");
+  it("the facility's policy cites GDPR and NIPC, without any Brazilian terms", async () => {
+    const text = await policy("PT", "509 234 115");
 
-    expect(texto).toContain("1. Who is the data controller");
-    expect(texto).toContain("(NIPC 509 234 115)");
-    expect(texto).toContain("The GDPR guarantees your right to confirm whether your data is processed, access your data, correct incomplete or outdated data, request anonymization or deletion, know who it was shared with, and revoke consent.");
-    expect(texto).toContain("To exercise your rights or ask questions about privacy, contact the data protection officer:");
-    expect(texto, "a política portuguesa ainda fala a língua da LGPD").not.toMatch(
+    expect(text).toContain("1. Who is the data controller");
+    expect(text).toContain("(NIPC 509 234 115)");
+    expect(text).toContain("The GDPR guarantees your right to confirm whether your data is processed, access your data, correct incomplete or outdated data, request anonymization or deletion, know who it was shared with, and revoke consent.");
+    expect(text).toContain("To exercise your rights or ask questions about privacy, contact the data protection officer:");
+    expect(text, "a política portuguesa ainda fala a língua da LGPD").not.toMatch(
       /LGPD|CNPJ|controlador/i,
     );
   });
 });
 
-describe("Brasil: os termos continuam os da LGPD, e a citação é rotulada de direito", () => {
+describe("Brazil: the terms remain those of the LGPD, and the quote is labeled law", () => {
   it("the PDF uses English role labels and identifies the legal right", async () => {
-    const payload = await payloadDe(null);
+    const payload = await payloadOf(null);
 
-    // Doc 88: o `data.json` brasileiro não ganha chave nova — o rótulo sai do
-    // PERFIL do Brasil no renderizador.
+
+
     expect(payload.papel_controlador).toBeUndefined();
     expect(payload.papel_encarregado).toBeUndefined();
     expect(payload.lei_rotulo).toBeUndefined();
 
-    const pdf = pdfDe(payload);
+    const pdf = pdfOf(payload);
     expect(pdf).toContain("Controller: Silva & Filhos ME");
     expect(pdf).toContain("Data Protection Officer (DPO): dpo@sf.test");
     expect(pdf).toContain("Right exercised: LGPD Art. 18, II (Lei nº 13.709/2018)");
     expect(pdf, "o art. 18 da LGPD é um direito, não uma base legal").not.toContain("Legal basis");
   });
 
-  it("a política continua a de antes: controlador, CNPJ e LGPD", async () => {
-    const texto = await politica(null, "12.345.678/0001-90");
+  it("the policy continues as before: controller, CNPJ and LGPD", async () => {
+    const text = await policy(null, "12.345.678/0001-90");
 
-    expect(texto).toContain("1. Who is the data controller");
-    expect(texto).toContain("(CNPJ 12.345.678/0001-90)");
-    expect(texto).toContain("The LGPD guarantees your right to confirm whether your data is processed, access your data, correct incomplete or outdated data, request anonymization or deletion, know who it was shared with, and revoke consent.");
-    expect(texto).toContain("To exercise your rights or ask questions about privacy, contact the data protection officer:");
+    expect(text).toContain("1. Who is the data controller");
+    expect(text).toContain("(CNPJ 12.345.678/0001-90)");
+    expect(text).toContain("The LGPD guarantees your right to confirm whether your data is processed, access your data, correct incomplete or outdated data, request anonymization or deletion, know who it was shared with, and revoke consent.");
+    expect(text).toContain("To exercise your rights or ask questions about privacy, contact the data protection officer:");
   });
 });
 
-describe("sem DPO, o rodapé e o cartão das alíneas falam a língua do PDF do país", () => {
-  it("Portugal: o rodapé sem DPO não chama o responsável de controlador", async () => {
-    const pdf = pdfDe({ ...(await payloadDe("PT")), dpo_email: null });
+describe("without DPO, the footer and paragraph card speak the country's PDF language", () => {
+  it("Portugal: the footer without DPO does not call the person responsible the controller", async () => {
+    const pdf = pdfOf({ ...(await payloadOf("PT")), dpo_email: null });
 
     expect(pdf).toContain(
       "Data Protection Officer (DPO): not provided by the controller",
@@ -187,21 +187,21 @@ describe("sem DPO, o rodapé e o cartão das alíneas falam a língua do PDF do 
     expect(pdf, "o PDF português ainda diz 'controlador' em algum lugar").not.toMatch(/controlador/i);
   });
 
-  it("Brasil: o rodapé sem DPO é o texto de sempre, byte a byte", async () => {
-    const pdf = pdfDe({ ...(await payloadDe(null)), dpo_email: null });
+  it("Brazil: the footer without DPO is the usual text, byte by byte", async () => {
+    const pdf = pdfOf({ ...(await payloadOf(null)), dpo_email: null });
 
     expect(pdf).toContain("Data Protection Officer (DPO): not provided by the controller");
   });
 
-  it("o cartão de Configurações cita a frase que o PDF português REALMENTE imprime", async () => {
-    const pdf = pdfDe({ ...(await payloadDe("PT")), dpo_email: null });
+  it("the Settings card cites the phrase that the Portuguese PDF REALLY prints", async () => {
+    const pdf = pdfOf({ ...(await payloadOf("PT")), dpo_email: null });
     const { container } = render(
       <Art15Form pais="PT" initial={{ finalidades: "", destinatarios: "", prazo_conservacao: "" }} />,
     );
 
-    const prometido = /«([^»]+)»/.exec(container.textContent ?? "")?.[1];
-    expect(prometido, "o cartão deixou de citar a frase do documento").toBeTruthy();
-    expect(pdf, `a tela promete «${prometido}», que o PDF não imprime`).toContain(prometido!);
-    expect(prometido).not.toMatch(/controlador/i);
+    const promised = /«([^»]+)»/.exec(container.textContent ?? "")?.[1];
+    expect(promised, "o cartão deixou de citar a frase do documento").toBeTruthy();
+    expect(pdf, `a tela promete «${promised}», que o PDF não imprime`).toContain(promised!);
+    expect(promised).not.toMatch(/controlador/i);
   });
 });

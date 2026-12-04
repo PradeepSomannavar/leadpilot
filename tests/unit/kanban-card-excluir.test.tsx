@@ -6,15 +6,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { KanbanCardActions } from "@/components/kanban/KanbanCardActions";
 import type { Lead } from "@/lib/types/leads";
 
-const estado = vi.hoisted(() => ({ podeMover: true }));
+const state = vi.hoisted(() => ({ podeMover: true }));
 const post = vi.hoisted(() => vi.fn());
 const get = vi.hoisted(() => vi.fn());
-const permissao = vi.hoisted(() => vi.fn((_chave: string) => true));
+const permission = vi.hoisted(() => vi.fn((key: string) => true));
 
 vi.mock("@/lib/api/client", () => ({ apiClient: { post, get, patch: vi.fn() } }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  usePermission: (chave: string) => permissao(chave),
+  usePermission: (keyLocal: string) => permission(keyLocal),
 }));
 vi.mock("@/hooks/kanban/useUpdateLead", () => ({
   useWinLead: () => ({ mutate: vi.fn(), isPending: false }),
@@ -35,13 +35,13 @@ const LEAD = {
   owner_agent_id: null,
 } as unknown as Lead;
 
-const abrirDossie = vi.hoisted(() => vi.fn());
+const openDossier = vi.hoisted(() => vi.fn());
 
 function renderMenu() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <div className="group" onClick={() => abrirDossie()}>
+      <div className="group" onClick={() => openDossier()}>
         <KanbanCardActions lead={LEAD} pipelineId="p-1" />
       </div>
     </QueryClientProvider>,
@@ -49,18 +49,18 @@ function renderMenu() {
 }
 
 beforeEach(() => {
-  estado.podeMover = true;
-  permissao.mockReset();
-  permissao.mockImplementation((chave) => chave === "pipeline.move_card" && estado.podeMover);
-  abrirDossie.mockReset();
+  state.podeMover = true;
+  permission.mockReset();
+  permission.mockImplementation((keyLocal) => keyLocal === "pipeline.move_card" && state.podeMover);
+  openDossier.mockReset();
   post.mockReset();
   post.mockResolvedValue({ data: { updated_count: 1 } });
   get.mockReset();
   get.mockResolvedValue({ data: [] });
 });
 
-describe("menu do card — Excluir", () => {
-  it("excluir pede confirmação nomeando o card e só então apaga pela rota em lote", async () => {
+describe("card menu — Delete", () => {
+  it("delete asks for confirmation naming the card and only then deletes it via the batch route", async () => {
     const user = userEvent.setup();
     renderMenu();
 
@@ -69,9 +69,9 @@ describe("menu do card — Excluir", () => {
 
     expect(await screen.findByText('Delete "Proposta da ACME"?')).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
-    // Qual gate, e não só "algum gate": é `pipeline.move_card` que decide se
-    // Excluir aparece, a mesma chave que a rota em lote cobra.
-    expect(permissao).toHaveBeenCalledWith("pipeline.move_card");
+
+
+    expect(permission).toHaveBeenCalledWith("pipeline.move_card");
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
@@ -82,7 +82,7 @@ describe("menu do card — Excluir", () => {
     });
   });
 
-  it("D10: negocio com proposta enviada — a confirmacao avisa antes de excluir", async () => {
+  it("D10: deal with proposal sent — confirmation warns before excluding", async () => {
     get.mockResolvedValue({ data: [{ status: "enviada", numero: 2, ano: 2026 }] });
     const user = userEvent.setup();
     renderMenu();
@@ -94,7 +94,7 @@ describe("menu do card — Excluir", () => {
     expect(await screen.findByText(/0002\/2026/)).toBeTruthy();
   });
 
-  it("D10: negocio sem proposta enviada — sem aviso extra na confirmacao", async () => {
+  it("D10: deal without proposal sent — no extra notice in confirmation", async () => {
     get.mockResolvedValue({ data: [] });
     const user = userEvent.setup();
     renderMenu();
@@ -106,7 +106,7 @@ describe("menu do card — Excluir", () => {
     expect(screen.queryByText(/stays in Proposals/)).toBeNull();
   });
 
-  it("cancelar fecha a confirmação e segue sem excluir", async () => {
+  it("cancel closes the confirmation and continues without deleting", async () => {
     const user = userEvent.setup();
     renderMenu();
 
@@ -120,7 +120,7 @@ describe("menu do card — Excluir", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it("confirmar é o que exclui — e uma vez só, mesmo com dois cliques", async () => {
+  it("confirming is what excludes — and only once, even with two clicks", async () => {
     const user = userEvent.setup();
     renderMenu();
 
@@ -128,45 +128,45 @@ describe("menu do card — Excluir", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     await screen.findByText('Delete "Proposta da ACME"?');
 
-    const confirmar = screen.getByRole("button", { name: "Delete" });
-    await user.click(confirmar);
-    // Segundo clique no MESMO botão: enquanto a rota não responde ele está
-    // `disabled`, e excluir em dobro é o erro que não tem desfazer.
-    await user.click(confirmar);
+    const confirm = screen.getByRole("button", { name: "Delete" });
+    await user.click(confirm);
+
+
+    await user.click(confirm);
 
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect(post).toHaveBeenCalledTimes(1);
   });
 
-  it("⭐ clicar FORA da confirmação não abre o dossiê do lead por trás dela", async () => {
+  it("⭐ clicking OFF the confirmation does not open the lead dossier behind it", async () => {
     const user = userEvent.setup();
     renderMenu();
 
     await user.click(screen.getByRole("button", { name: "Deal actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     await screen.findByText('Delete "Proposta da ACME"?');
-    abrirDossie.mockReset();
+    openDossier.mockReset();
 
-    // O overlay: o irmão do conteúdo dentro do portal, o que cobre a tela.
+
     const overlay = document.querySelector("[data-slot=alert-dialog-overlay], [role=alertdialog]")!
       .parentElement!.querySelector("div.fixed.inset-0")!;
     await user.click(overlay as HTMLElement);
 
-    expect(abrirDossie).not.toHaveBeenCalled();
+    expect(openDossier).not.toHaveBeenCalled();
     expect(post).not.toHaveBeenCalled();
   });
 
-  it("CONTROLE: clicar no CARD, fora de qualquer janela, ABRE o dossiê", async () => {
-    // Sem este controle, "não abriu o dossiê" passaria também com um card que
-    // não abre dossiê nenhum — e a barreira acima estaria medindo o nada.
+  it("CONTROL: clicking on the CARD, outside any window, OPENS the dossier", async () => {
+
+
     const user = userEvent.setup();
     const { container } = renderMenu();
     await user.click(container.querySelector("div.group")!);
-    expect(abrirDossie).toHaveBeenCalledTimes(1);
+    expect(openDossier).toHaveBeenCalledTimes(1);
   });
 
-  it("sem permissão de mexer no funil, Excluir não é oferecido", async () => {
-    estado.podeMover = false;
+  it("without permission to touch the funnel, Delete is not offered", async () => {
+    state.podeMover = false;
     const user = userEvent.setup();
     renderMenu();
 
@@ -175,8 +175,8 @@ describe("menu do card — Excluir", () => {
     expect(screen.queryByRole("menuitem", { name: "Delete" })).toBeNull();
   });
 
-  it("sem permissão de mexer no funil, 'Levar para outro funil' também some", async () => {
-    estado.podeMover = false;
+  it("without permission to move the funnel, 'Take to another funnel' also disappears", async () => {
+    state.podeMover = false;
     const user = userEvent.setup();
     renderMenu();
 
@@ -185,7 +185,7 @@ describe("menu do card — Excluir", () => {
     expect(screen.queryByRole("menuitem", { name: "Move to another pipeline" })).toBeNull();
   });
 
-  it("com permissão, 'Levar para outro funil' aparece no menu — mesmo gate do Excluir", async () => {
+  it("with permission, 'Take to another funnel' appears in the menu — same gate as Delete", async () => {
     const user = userEvent.setup();
     renderMenu();
 
@@ -195,16 +195,16 @@ describe("menu do card — Excluir", () => {
     ).toBeTruthy();
   });
 
-  it("o botão do menu não depende de hover: no toque ele fica visível", () => {
+  it("the menu button does not depend on hover: on touch it is visible", () => {
     renderMenu();
-    const botao = screen.getByRole("button", { name: "Deal actions" });
-    // Mesmo padrão de `components/inbox/MessageBubble.tsx`: visível por padrão,
-    // escondido até o hover só onde existe hover.
-    expect(botao.className).toContain("[@media(hover:hover)]:opacity-0");
-    expect(botao.className).toContain("[@media(hover:hover)]:group-hover:opacity-100");
-    expect(botao.className.split(/\s+/)).not.toContain("opacity-0");
-    // No desktop quem navega por teclado tabula até aqui: sem isto o foco
-    // pousa num botão invisível, que só aparece depois que o menu abre.
-    expect(botao.className).toContain("focus-visible:opacity-100");
+    const button = screen.getByRole("button", { name: "Deal actions" });
+
+
+    expect(button.className).toContain("[@media(hover:hover)]:opacity-0");
+    expect(button.className).toContain("[@media(hover:hover)]:group-hover:opacity-100");
+    expect(button.className.split(/\s+/)).not.toContain("opacity-0");
+
+
+    expect(button.className).toContain("focus-visible:opacity-100");
   });
 });

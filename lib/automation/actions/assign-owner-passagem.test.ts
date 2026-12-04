@@ -4,52 +4,52 @@ import type { ActionCtx } from "@/lib/automation/types";
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/assign-owner";
 
-const NOVO_DONO = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "33333333-3333-4333-8333-333333333333";
+const NEW_OWNER = "11111111-1111-4111-8111-111111111111";
+const CONTACT = "33333333-3333-4333-8333-333333333333";
 
-interface RpcRegistrada {
+interface RecordedRpc {
   nome: string;
   args: Record<string, unknown>;
 }
 
-interface EstadoDoBanco {
+interface DatabaseState {
   membro?: { user_id: string; role: string } | null;
-  /** Quantas conversas a função diz ter passado (o que a atribuição devolveu). */
+
   movidas?: number;
   erroDaCarteira?: string;
-  /** A função das conversas recusa (tudo ou nada). */
+
   erroDasConversas?: string;
-  /** contato do negócio quando o contexto não o traz (fallback da consulta). */
+
   contatoDoNegocio?: string | null;
 }
 
-function bancoFalso(estado: EstadoDoBanco = {}) {
-  const rpcs: RpcRegistrada[] = [];
-  const atualizacoes: Array<{ tabela: string; valores: Record<string, unknown> }> = [];
-  const outrasTabelas: string[] = [];
+function databaseFake(state: DatabaseState = {}) {
+  const rpcs: RecordedRpc[] = [];
+  const updates: Array<{ tabela: string; valores: Record<string, unknown> }> = [];
+  const otherTables: string[] = [];
 
   const admin = {
-    rpc: vi.fn(async (nome: string, args: Record<string, unknown>) => {
-      rpcs.push({ nome, args });
-      if (nome === "fn_definir_carteira_do_cliente") {
-        return estado.erroDaCarteira
-          ? { data: null, error: { message: estado.erroDaCarteira } }
+    rpc: vi.fn(async (name: string, args: Record<string, unknown>) => {
+      rpcs.push({ nome: name, args });
+      if (name === "fn_definir_carteira_do_cliente") {
+        return state.erroDaCarteira
+          ? { data: null, error: { message: state.erroDaCarteira } }
           : { data: args.p_dono, error: null };
       }
-      if (nome === "fn_passar_conversas_do_contato") {
-        return estado.erroDasConversas
-          ? { data: null, error: { message: estado.erroDasConversas } }
-          : { data: estado.movidas ?? 0, error: null };
+      if (name === "fn_passar_conversas_do_contato") {
+        return state.erroDasConversas
+          ? { data: null, error: { message: state.erroDasConversas } }
+          : { data: state.movidas ?? 0, error: null };
       }
       return { data: null, error: null };
     }),
-    from: vi.fn((tabela: string) => {
-      if (tabela === "crm_leads") {
+    from: vi.fn((table: string) => {
+      if (table === "crm_leads") {
         return {
-          update: (valores: Record<string, unknown>) => ({
+          update: (values: Record<string, unknown>) => ({
             eq: () => ({
               eq: async () => {
-                atualizacoes.push({ tabela, valores });
+                updates.push({ tabela: table, valores: values });
                 return { error: null };
               },
             }),
@@ -57,37 +57,37 @@ function bancoFalso(estado: EstadoDoBanco = {}) {
           select: () => ({
             eq: () => ({
               eq: () => ({
-                maybeSingle: async () => ({ data: { contact_id: estado.contatoDoNegocio ?? null }, error: null }),
+                maybeSingle: async () => ({ data: { contact_id: state.contatoDoNegocio ?? null }, error: null }),
               }),
             }),
           }),
         };
       }
-      if (tabela === "user_organizations") {
+      if (table === "user_organizations") {
         return {
           select: () => ({
             eq: () => ({
               eq: () => ({
                 is: () => ({
-                  maybeSingle: async () => ({ data: estado.membro ?? { user_id: NOVO_DONO, role: "agent" }, error: null }),
+                  maybeSingle: async () => ({ data: state.membro ?? { user_id: NEW_OWNER, role: "agent" }, error: null }),
                 }),
               }),
             }),
           }),
         };
       }
-      outrasTabelas.push(tabela);
-      throw new Error(`a ação não deveria consultar ${tabela}`);
+      otherTables.push(table);
+      throw new Error(`a ação não deveria consultar ${table}`);
     }),
   };
 
-  return { admin, rpcs, atualizacoes, outrasTabelas };
+  return { admin, rpcs, atualizacoes: updates, outrasTabelas: otherTables };
 }
 
 function ctx(
-  admin: ReturnType<typeof bancoFalso>["admin"],
-  negocio: { id: string; contact_id?: string | null } = { id: "lead-1", contact_id: CONTATO },
-  contatoDoContexto = true,
+  admin: ReturnType<typeof databaseFake>["admin"],
+  deal: { id: string; contact_id?: string | null } = { id: "lead-1", contact_id: CONTACT },
+  contactOfContext = true,
 ): ActionCtx {
   return {
     admin: admin as unknown as ActionCtx["admin"],
@@ -100,189 +100,189 @@ function ctx(
       organization_id: "org-1",
       event_type: "lead.stage_changed",
       entity_kind: "crm_lead",
-      entity_id: negocio.id,
+      entity_id: deal.id,
       payload: {},
       metadata: {},
       consumed_by: [],
       attempts: 0,
     },
-    context: contatoDoContexto ? { lead: negocio, contact: { id: CONTATO } } : { lead: negocio },
+    context: contactOfContext ? { lead: deal, contact: { id: CONTACT } } : { lead: deal },
   };
 }
 
-const soONegocio = { user_id: NOVO_DONO };
+const onlyDeal = { user_id: NEW_OWNER };
 
-describe("assign_owner — a passagem SDR → Closer (#3514)", () => {
-  it("com as duas opções desligadas, faz EXATAMENTE o que fazia: só o negócio", async () => {
-    const banco = bancoFalso();
-    const r = await getAction("assign_owner")!.execute(ctx(banco.admin), soONegocio);
+describe("assign_owner — SDR → Closer handoff (#3514)", () => {
+  it("with both options off, does EXACTLY what it did before: only the deal", async () => {
+    const database = databaseFake();
+    const r = await getAction("assign_owner")!.execute(ctx(database.admin), onlyDeal);
 
-    // O contrato antigo, byte a byte: nem chave nova no detalhe.
-    expect(r).toEqual({ type: "assign_owner", status: "success", detail: { user_id: NOVO_DONO } });
-    // Uma escrita, no negócio. Nenhuma RPC, nenhuma consulta de conversa.
-    expect(banco.atualizacoes).toHaveLength(1);
-    expect(banco.atualizacoes[0]?.tabela).toBe("crm_leads");
-    expect(banco.rpcs).toEqual([]);
-    expect(banco.outrasTabelas).toEqual([]);
+
+    expect(r).toEqual({ type: "assign_owner", status: "success", detail: { user_id: NEW_OWNER } });
+
+    expect(database.atualizacoes).toHaveLength(1);
+    expect(database.atualizacoes[0]?.tabela).toBe("crm_leads");
+    expect(database.rpcs).toEqual([]);
+    expect(database.outrasTabelas).toEqual([]);
   });
 
-  it("a chave explícita `false` é o mesmo que ausente: ninguém liga a passagem por engano", async () => {
-    const banco = bancoFalso();
-    const r = await getAction("assign_owner")!.execute(ctx(banco.admin), {
-      ...soONegocio,
+  it("explicit `false` is equivalent to absence: no accidental handoff", async () => {
+    const database = databaseFake();
+    const r = await getAction("assign_owner")!.execute(ctx(database.admin), {
+      ...onlyDeal,
       contato: false,
       conversas: false,
     });
-    expect(r.detail).toEqual({ user_id: NOVO_DONO });
-    expect(banco.rpcs).toEqual([]);
+    expect(r.detail).toEqual({ user_id: NEW_OWNER });
+    expect(database.rpcs).toEqual([]);
   });
 
-  it("com `contato` ligado, a carteira passa pela porta única, sem ator e com a origem do sistema", async () => {
-    const banco = bancoFalso();
-    const r = await getAction("assign_owner")!.execute(ctx(banco.admin), { ...soONegocio, contato: true });
+  it("with `contato` enabled, transfers the portfolio through its sole entry point, without an actor and with system origin", async () => {
+    const database = databaseFake();
+    const r = await getAction("assign_owner")!.execute(ctx(database.admin), { ...onlyDeal, contato: true });
 
-    expect(banco.rpcs).toEqual([
+    expect(database.rpcs).toEqual([
       {
         nome: "fn_definir_carteira_do_cliente",
         args: {
           p_org: "org-1",
-          // Sem ator: a automação não tem sessão. A função só aceita isso com a
-          // origem `automacao` — é o que o invariante do banco prova.
+
+
           p_actor: null,
-          p_contact: CONTATO,
-          p_dono: NOVO_DONO,
+          p_contact: CONTACT,
+          p_dono: NEW_OWNER,
           p_origem: "automacao",
         },
       },
     ]);
-    // Nada de UPDATE direto em contacts: a carteira tem UMA porta.
-    expect(banco.atualizacoes.map((a) => a.tabela)).toEqual(["crm_leads"]);
-    // As conversas não foram pedidas: nenhuma chamada além da carteira.
-    expect(banco.outrasTabelas).toEqual([]);
+
+    expect(database.atualizacoes.map((a) => a.tabela)).toEqual(["crm_leads"]);
+
+    expect(database.outrasTabelas).toEqual([]);
     expect(r.status).toBe("success");
-    expect(r.detail).toEqual({ user_id: NOVO_DONO, carteira: "ok" });
+    expect(r.detail).toEqual({ user_id: NEW_OWNER, carteira: "ok" });
   });
 
-  it("com `conversas` ligado, a passagem é UMA chamada à função do banco — e a contagem é a dela", async () => {
-    const banco = bancoFalso({ movidas: 2 });
-    const r = await getAction("assign_owner")!.execute(ctx(banco.admin), { ...soONegocio, conversas: true });
+  it("with `conversas` enabled, handoff makes ONE database-function call and uses its count", async () => {
+    const database = databaseFake({ movidas: 2 });
+    const r = await getAction("assign_owner")!.execute(ctx(database.admin), { ...onlyDeal, conversas: true });
 
-    expect(banco.rpcs).toEqual([
+    expect(database.rpcs).toEqual([
       {
         nome: "fn_passar_conversas_do_contato",
-        args: { p_org: "org-1", p_contact: CONTATO, p_dono: NOVO_DONO },
+        args: { p_org: "org-1", p_contact: CONTACT, p_dono: NEW_OWNER },
       },
     ]);
-    expect(banco.outrasTabelas).toEqual([]);
-    expect(banco.atualizacoes.map((a) => a.tabela)).toEqual(["crm_leads"]);
+    expect(database.outrasTabelas).toEqual([]);
+    expect(database.atualizacoes.map((a) => a.tabela)).toEqual(["crm_leads"]);
     expect(r.status).toBe("success");
-    expect(r.detail).toEqual({ user_id: NOVO_DONO, conversas: { movidas: 2 } });
+    expect(r.detail).toEqual({ user_id: NEW_OWNER, conversas: { movidas: 2 } });
   });
 
-  it("zero conversas passadas é sucesso com zero — não uma contagem inventada", async () => {
-    const banco = bancoFalso({ movidas: 0 });
-    const r = await getAction("assign_owner")!.execute(ctx(banco.admin), { ...soONegocio, conversas: true });
+  it("zero transferred conversations is success with zero, not an invented count", async () => {
+    const database = databaseFake({ movidas: 0 });
+    const r = await getAction("assign_owner")!.execute(ctx(database.admin), { ...onlyDeal, conversas: true });
     expect(r.status).toBe("success");
-    expect(r.detail).toEqual({ user_id: NOVO_DONO, conversas: { movidas: 0 } });
+    expect(r.detail).toEqual({ user_id: NEW_OWNER, conversas: { movidas: 0 } });
   });
 
-  it("as duas opções juntas: negócio, carteira e conversas, nesta ordem", async () => {
-    const banco = bancoFalso({ movidas: 1 });
-    const r = await getAction("assign_owner")!.execute(ctx(banco.admin), {
-      ...soONegocio,
+  it("both options together: deal, portfolio and conversations, in that order", async () => {
+    const database = databaseFake({ movidas: 1 });
+    const r = await getAction("assign_owner")!.execute(ctx(database.admin), {
+      ...onlyDeal,
       contato: true,
       conversas: true,
     });
 
-    expect(banco.rpcs.map((c) => c.nome)).toEqual([
+    expect(database.rpcs.map((c) => c.nome)).toEqual([
       "fn_definir_carteira_do_cliente",
       "fn_passar_conversas_do_contato",
     ]);
     expect(r).toEqual({
       type: "assign_owner",
       status: "success",
-      detail: { user_id: NOVO_DONO, carteira: "ok", conversas: { movidas: 1 } },
+      detail: { user_id: NEW_OWNER, carteira: "ok", conversas: { movidas: 1 } },
     });
   });
 
-  it("a carteira que falha não desfaz o negócio, mas a ação NÃO diz que deu tudo certo", async () => {
-    const banco = bancoFalso({ erroDaCarteira: "carteira_dono_invalido" });
-    const r = await getAction("assign_owner")!.execute(ctx(banco.admin), { ...soONegocio, contato: true });
+  it("a failed portfolio transfer does not undo the deal, but the action does NOT claim full success", async () => {
+    const database = databaseFake({ erroDaCarteira: "carteira_dono_invalido" });
+    const r = await getAction("assign_owner")!.execute(ctx(database.admin), { ...onlyDeal, contato: true });
 
-    expect(banco.atualizacoes).toHaveLength(1); // o negócio mudou de dono
+    expect(database.atualizacoes).toHaveLength(1);
     expect(r.status).toBe("failed");
     expect(r.error).toBe("carteira_nao_passou");
     expect(r.detail).toEqual({
-      user_id: NOVO_DONO,
+      user_id: NEW_OWNER,
       carteira: "falhou",
       erro: "carteira_dono_invalido",
     });
   });
 
-  it("a passagem das conversas que falha vira `conversas_nao_passaram`, com a mensagem no detalhe técnico", async () => {
-    const banco = bancoFalso({ erroDasConversas: "assignee_not_eligible_member" });
-    const r = await getAction("assign_owner")!.execute(ctx(banco.admin), { ...soONegocio, conversas: true });
+  it("a failed conversation transfer returns `conversas_nao_passaram` with the technical detail", async () => {
+    const database = databaseFake({ erroDasConversas: "assignee_not_eligible_member" });
+    const r = await getAction("assign_owner")!.execute(ctx(database.admin), { ...onlyDeal, conversas: true });
 
-    expect(banco.atualizacoes).toHaveLength(1); // o negócio mudou de dono
+    expect(database.atualizacoes).toHaveLength(1);
     expect(r.status).toBe("failed");
     expect(r.error).toBe("conversas_nao_passaram");
     expect(r.detail).toEqual({
-      user_id: NOVO_DONO,
+      user_id: NEW_OWNER,
       conversas: "falhou",
       erro: "assignee_not_eligible_member",
     });
   });
 
-  it("quando as duas pernas falham, a carteira ocupa o detalhe e o código é o dela", async () => {
-    const banco = bancoFalso({
+  it("when both transfers fail, the portfolio error takes precedence in the detail and code", async () => {
+    const database = databaseFake({
       erroDasConversas: "assignee_not_eligible_member",
       erroDaCarteira: "carteira_dono_invalido",
     });
-    const r = await getAction("assign_owner")!.execute(ctx(banco.admin), {
-      ...soONegocio,
+    const r = await getAction("assign_owner")!.execute(ctx(database.admin), {
+      ...onlyDeal,
       contato: true,
       conversas: true,
     });
 
     expect(r.error).toBe("carteira_nao_passou");
     expect(r.detail).toEqual({
-      user_id: NOVO_DONO,
+      user_id: NEW_OWNER,
       carteira: "falhou",
       erro: "carteira_dono_invalido",
       conversas: "falhou",
     });
   });
 
-  it("negócio sem contato: o dono muda e a passagem é declarada, sem inventar erro", async () => {
-    const banco = bancoFalso();
-    const r = await getAction("assign_owner")!.execute(ctx(banco.admin, { id: "lead-1", contact_id: null }, false), {
-      ...soONegocio,
+  it("deal without a contact: the owner changes and the handoff is declared without inventing an error", async () => {
+    const database = databaseFake();
+    const r = await getAction("assign_owner")!.execute(ctx(database.admin, { id: "lead-1", contact_id: null }, false), {
+      ...onlyDeal,
       contato: true,
       conversas: true,
     });
 
-    expect(banco.rpcs).toEqual([]);
-    expect(r).toEqual({ type: "assign_owner", status: "success", detail: { user_id: NOVO_DONO, passagem: "sem_contato" } });
+    expect(database.rpcs).toEqual([]);
+    expect(r).toEqual({ type: "assign_owner", status: "success", detail: { user_id: NEW_OWNER, passagem: "sem_contato" } });
   });
 
-  it("sem contato no contexto, o fallback lê o contato do NEGÓCIO", async () => {
-    const banco = bancoFalso({ contatoDoNegocio: CONTATO });
-    const r = await getAction("assign_owner")!.execute(ctx(banco.admin, { id: "lead-1" }, false), {
-      ...soONegocio,
+  it("without a contact in context, the fallback reads the DEAL contact", async () => {
+    const database = databaseFake({ contatoDoNegocio: CONTACT });
+    const r = await getAction("assign_owner")!.execute(ctx(database.admin, { id: "lead-1" }, false), {
+      ...onlyDeal,
       contato: true,
     });
-    expect(banco.rpcs[0]?.args.p_contact).toBe(CONTATO);
-    expect(r.detail).toEqual({ user_id: NOVO_DONO, carteira: "ok" });
+    expect(database.rpcs[0]?.args.p_contact).toBe(CONTACT);
+    expect(r.detail).toEqual({ user_id: NEW_OWNER, carteira: "ok" });
   });
 
-  it("no rodízio as duas caixas não existem: a ação segue andando a fila", async () => {
-    const banco = bancoFalso();
+  it("rotation has neither checkbox: the action continues advancing the queue", async () => {
+    const database = databaseFake();
     const r = await getAction("assign_owner")!.execute(
-      ctx(banco.admin),
-      { modo: "rodizio", fila: [{ user_id: NOVO_DONO, pausado: false }] },
+      ctx(database.admin),
+      { modo: "rodizio", fila: [{ user_id: NEW_OWNER, pausado: false }] },
     );
-    expect(banco.rpcs.map((c) => c.nome)).toEqual(["fn_automation_rodizio_atribuir"]);
-    expect(banco.outrasTabelas).toEqual([]);
-    expect(r.status).toBe("failed"); // o dublê não devolve desfecho: `sem_rodizio`
+    expect(database.rpcs.map((c) => c.nome)).toEqual(["fn_automation_rodizio_atribuir"]);
+    expect(database.outrasTabelas).toEqual([]);
+    expect(r.status).toBe("failed");
   });
 });

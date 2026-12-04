@@ -3,29 +3,29 @@ import { describe, expect, it } from "vitest";
 import { createSupabaseSilenceSweepDb } from "@/lib/followup/silence-sweep";
 import { CONVERSATION_TERMINAL_STATUSES } from "@/lib/schemas";
 
-/** Registra a cadeia do PostgREST; resolve como lista vazia no `await`. */
+
 function fakeSupabase() {
-  const chamadas: { metodo: string; args: unknown[] }[] = [];
+  const calls: { metodo: string; args: unknown[] }[] = [];
   const proxy: Record<string, unknown> = new Proxy(
     {},
     {
-      get(_t, prop) {
+      get(t, prop) {
         if (prop === "then") {
           return (ok: (v: unknown) => unknown) => ok({ data: [], error: null });
         }
         return (...args: unknown[]) => {
-          chamadas.push({ metodo: String(prop), args });
+          calls.push({ metodo: String(prop), args });
           return proxy;
         };
       },
     },
   ) as Record<string, unknown>;
-  return { client: { from: () => proxy } as never, chamadas };
+  return { client: { from: () => proxy } as never, chamadas: calls };
 }
 
-/** O `.not("status","in","(closed,archived)")` que tira as encerradas. */
-const excluiTerminais = (chamadas: { metodo: string; args: unknown[] }[]) =>
-  chamadas.some(
+
+const deletesTerminais = (calls: { metodo: string; args: unknown[] }[]) =>
+  calls.some(
     (c) =>
       c.metodo === "not" &&
       c.args[0] === "status" &&
@@ -33,33 +33,33 @@ const excluiTerminais = (chamadas: { metodo: string; args: unknown[] }[]) =>
       CONVERSATION_TERMINAL_STATUSES.every((s) => String(c.args[2]).includes(s)),
   );
 
-describe("createSupabaseSilenceSweepDb — a consulta de PRODUÇÃO", () => {
-  it("CONTROLE: o dublê alcança o caminho (a consulta é montada)", async () => {
-    const { client, chamadas } = fakeSupabase();
+describe("createSupabaseSilenceSweepDb — the PRODUCTION query", () => {
+  it("CONTROL: the stuntman reaches the path (the query is set up)", async () => {
+    const { client, chamadas: calls } = fakeSupabase();
     await createSupabaseSilenceSweepDb(client).loadSilentContactIds(
       "org-1",
       new Date("2026-08-30T12:00:00Z").toISOString(),
       [],
     );
-    expect(chamadas.map((c) => c.metodo)).toContain("select");
-    expect(chamadas.length, "o dublê não registrou chamada nenhuma").toBeGreaterThan(2);
+    expect(calls.map((c) => c.metodo)).toContain("select");
+    expect(calls.length, "o dublê não registrou chamada nenhuma").toBeGreaterThan(2);
   });
 
-  it("exclui conversa CLOSED/ARCHIVED no BANCO — quem um humano encerrou não é cobrado", async () => {
-    const { client, chamadas } = fakeSupabase();
+  it("deletes CLOSED/ARCHIVED conversation in the BANK — anyone who has closed it is not charged", async () => {
+    const { client, chamadas: calls } = fakeSupabase();
     await createSupabaseSilenceSweepDb(client).loadSilentContactIds(
       "org-1",
       new Date("2026-08-30T12:00:00Z").toISOString(),
       [],
     );
     expect(
-      excluiTerminais(chamadas),
+      deletesTerminais(calls),
       "a consulta de produção não exclui as conversas terminais: o sweep vai inscrever em " +
         "follow-up automático quem um humano fechou de propósito. Achado no PR #420.",
     ).toBe(true);
   });
 
-  it("o filtro deriva da constante compartilhada, não de literais", () => {
+  it("the filter derives from the shared constant, not from literals", () => {
     expect(CONVERSATION_TERMINAL_STATUSES.length).toBeGreaterThan(0);
     expect([...CONVERSATION_TERMINAL_STATUSES]).toEqual(["closed", "archived"]);
   });

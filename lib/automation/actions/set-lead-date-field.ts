@@ -1,7 +1,4 @@
-/**
- * Ação `set_lead_date_field` — a data do atendimento vira um campo de DATA do
- * negócio (issue #3727).
- */
+
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import { audit } from "@/lib/audit";
@@ -10,17 +7,17 @@ import { camposDeDataDoNegocio } from "@/lib/leads/campos-do-funil";
 import { negocioAbertoDoContato } from "@/lib/leads/negocio-aberto-do-contato";
 import { logger } from "@/lib/logger";
 
-const TIPO = "set_lead_date_field";
+const TYPE = "set_lead_date_field";
 
-type ComTexto = { [chave: string]: unknown };
+type WithText = { [key: string]: unknown };
 
-/** String aparada, ou `""` — o `jsonb` do contexto não promete tipo nenhum. */
-function texto(valor: unknown): string {
-  return typeof valor === "string" ? valor.trim() : "";
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
 }
 
-/** O fuso que vale para a organização. */
-async function fusoDaOrganizacaoDa(ctx: ActionCtx): Promise<string> {
+
+async function timezoneOfOrganization(ctx: ActionCtx): Promise<string> {
   const { data, error } = await ctx.admin
     .from("organizations")
     .select("timezone")
@@ -38,97 +35,97 @@ async function fusoDaOrganizacaoDa(ctx: ActionCtx): Promise<string> {
 }
 
 async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise<ActionResultDetail> {
-  const pipelineId = texto(config.pipeline_id);
-  const campo = texto(config.campo);
-  if (!pipelineId || !campo) {
-    return { type: TIPO, status: "skipped", detail: { reason: "missing_config" } };
+  const pipelineId = text(config.pipeline_id);
+  const field = text(config.campo);
+  if (!pipelineId || !field) {
+    return { type: TYPE, status: "skipped", detail: { reason: "missing_config" } };
   }
 
-  // Sem compromisso no contexto a ação não tem o que gravar. Recusar é melhor
-  // que gravar "hoje":
-  const compromisso = ctx.context.appointment as ComTexto | undefined;
-  const inicio = texto(compromisso?.starts_at);
-  if (!inicio) {
-    return { type: TIPO, status: "skipped", detail: { reason: "sem_compromisso" } };
+
+
+  const appointment = ctx.context.appointment as WithText | undefined;
+  const start = text(appointment?.starts_at);
+  if (!start) {
+    return { type: TYPE, status: "skipped", detail: { reason: "sem_compromisso" } };
   }
-  const instante = Date.parse(inicio);
-  if (Number.isNaN(instante)) {
-    return { type: TIPO, status: "skipped", detail: { reason: "data_do_compromisso_ilegivel" } };
+  const instant = Date.parse(start);
+  if (Number.isNaN(instant)) {
+    return { type: TYPE, status: "skipped", detail: { reason: "data_do_compromisso_ilegivel" } };
   }
 
-  const fuso = await fusoDaOrganizacaoDa(ctx);
+  const timezone = await timezoneOfOrganization(ctx);
   let data: string;
   try {
-    data = diaLocal(new Date(instante), fuso);
+    data = diaLocal(new Date(instant), timezone);
   } catch {
-    // `partesNoFuso` lança em fuso inexistente (o campo digitado errado em
-    // Configurações).
+
+
     logger.warn("[automation.set-lead-date-field] fuso inválido — usando o padrão", {
       organization_id: ctx.organizationId,
       rule_id: ctx.ruleId,
-      fuso,
+      fuso: timezone,
     });
-    data = diaLocal(new Date(instante), fusoDaOrganizacao(null));
+    data = diaLocal(new Date(instant), fusoDaOrganizacao(null));
   }
 
-  // ─── Qual negócio ───────────────────────────────────────────────────────
-  const lead = ctx.context.lead as ComTexto | undefined;
-  const leadDoEvento =
-    texto(lead?.id) && texto(lead?.pipeline_id) === pipelineId ? texto(lead?.id) : "";
-  const contatoDoEvento =
-    texto((ctx.context.contact as ComTexto | undefined)?.id) ||
-    texto(lead?.contact_id) ||
-    texto(compromisso?.contact_id);
 
-  let leadId = leadDoEvento;
+  const lead = ctx.context.lead as WithText | undefined;
+  const leadOfEvent =
+    text(lead?.id) && text(lead?.pipeline_id) === pipelineId ? text(lead?.id) : "";
+  const contactOfEvent =
+    text((ctx.context.contact as WithText | undefined)?.id) ||
+    text(lead?.contact_id) ||
+    text(appointment?.contact_id);
+
+  let leadId = leadOfEvent;
   if (!leadId) {
-    if (!contatoDoEvento) {
-      return { type: TIPO, status: "skipped", detail: { reason: "sem_contato" } };
+    if (!contactOfEvent) {
+      return { type: TYPE, status: "skipped", detail: { reason: "sem_contato" } };
     }
-    const aberto = await negocioAbertoDoContato(
+    const open = await negocioAbertoDoContato(
       ctx.admin,
       ctx.organizationId,
-      contatoDoEvento,
+      contactOfEvent,
       pipelineId,
     );
-    if (!aberto) {
-      return { type: TIPO, status: "skipped", detail: { reason: "sem_negocio_aberto" } };
+    if (!open) {
+      return { type: TYPE, status: "skipped", detail: { reason: "sem_negocio_aberto" } };
     }
-    leadId = aberto.id;
+    leadId = open.id;
   }
 
-  // ─── O campo tem de ser DATA do NEGÓCIO neste funil ──────────────────────
-  const { data: funil, error: erroFunil } = await ctx.admin
+
+  const { data: pipeline, error: errorPipeline } = await ctx.admin
     .from("crm_pipelines")
     .select("settings")
     .eq("id", pipelineId)
     .eq("organization_id", ctx.organizationId)
     .maybeSingle();
-  if (erroFunil) {
-    return { type: TIPO, status: "failed", error: erroFunil.message };
+  if (errorPipeline) {
+    return { type: TYPE, status: "failed", error: errorPipeline.message };
   }
-  const settings = (funil as { settings?: Record<string, unknown> | null } | null)?.settings ?? null;
-  if (!camposDeDataDoNegocio(settings).some((definicao) => definicao.key === campo)) {
-    return { type: TIPO, status: "skipped", detail: { reason: "campo_nao_e_data" } };
+  const settings = (pipeline as { settings?: Record<string, unknown> | null } | null)?.settings ?? null;
+  if (!camposDeDataDoNegocio(settings).some((definition) => definition.key === field)) {
+    return { type: TYPE, status: "skipped", detail: { reason: "campo_nao_e_data" } };
   }
 
-  // ─── A escrita ──────────────────────────────────────────────────────────
-  const { data: gravado, error } = await ctx.admin.rpc("fn_lead_anotar_campos", {
+
+  const { data: stored, error } = await ctx.admin.rpc("fn_lead_anotar_campos", {
     p_org: ctx.organizationId,
     p_lead: leadId,
-    p_campos: { [campo]: data },
+    p_campos: { [field]: data },
   });
   if (error) {
-    return { type: TIPO, status: "failed", error: error.message };
-  }
-  // Nulo = negócio inexistente OU de outra organização: nada foi lido, nada foi
-  // gravado, e a ação não anuncia alteração que não houve.
-  if (gravado === null || gravado === undefined) {
-    return { type: TIPO, status: "skipped", detail: { reason: "sem_negocio" } };
+    return { type: TYPE, status: "failed", error: error.message };
   }
 
-  // Muta o card, então audita — o DoD do repo pede audit em mutação relevante, e
-  // este caminho não passa pelo `updateLeadHandler`, que é quem audita o PATCH.
+
+  if (stored === null || stored === undefined) {
+    return { type: TYPE, status: "skipped", detail: { reason: "sem_negocio" } };
+  }
+
+
+
   await audit({
     action: "lead.updated",
     organizationId: ctx.organizationId,
@@ -139,16 +136,16 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
       origem: "automacao",
       regra_id: ctx.ruleId,
       regra: ctx.ruleName,
-      campos: { [campo]: data },
-      data_do_compromisso: inicio,
+      campos: { [field]: data },
+      data_do_compromisso: start,
     },
   });
 
   return {
-    type: TIPO,
+    type: TYPE,
     status: "success",
-    detail: { lead_id: leadId, campo, data },
+    detail: { lead_id: leadId, campo: field, data },
   };
 }
 
-registerAction({ type: TIPO, execute });
+registerAction({ type: TYPE, execute });

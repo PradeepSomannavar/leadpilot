@@ -17,14 +17,14 @@ vi.mock("@/lib/agenda/consulta", async (original) => {
   return { ...real, horariosLivresDaOrg: vi.fn(), listaAgendamentos: vi.fn(), idDoTipoPorSlug: vi.fn() };
 });
 
-const { horariosLivresDaOrg, idDoTipoPorSlug } = await import("@/lib/agenda/consulta");
+const { horariosLivresDaOrg: timesFreeOfOrg, idDoTipoPorSlug: idOfTypeBySlug } = await import("@/lib/agenda/consulta");
 const { crmFindAndBookAppointment } = await import("@/lib/mcp/tools/agendamento");
 const handlers = await import("@/app/api/v1/agenda/agendamentos/_handler");
-const { temFerramentaDeMarcacao } = await import("@/lib/agent-engine/agent/inbound-turn");
+const { temFerramentaDeMarcacao: hasToolOfMarking } = await import("@/lib/agent-engine/agent/inbound-turn");
 const { ApiError } = await import("@/lib/api/types");
 
-// O dublê do client existe só para satisfazer o contrato: a coleta está mockada, então
-// nada aqui toca banco.
+
+
 const ctx: McpContext = {
   organizationId: "org-1",
   role: "agent",
@@ -34,9 +34,9 @@ const ctx: McpContext = {
   supabase: {} as unknown as SupabaseClient,
 };
 
-const CONTATO = "11111111-1111-4111-8111-111111111111";
+const CONTACT = "11111111-1111-4111-8111-111111111111";
 
-const SUCESSO: ResultadoDaConsulta = {
+const SUCCESS: ResultadoDaConsulta = {
   ok: true,
   slots: [
     { inicio: new Date("2026-09-01T17:00:00Z"), fim: new Date("2026-09-01T17:30:00Z") },
@@ -50,41 +50,41 @@ const SUCESSO: ResultadoDaConsulta = {
   googleCoberturaParcial: false,
 };
 
-const COMPROMISSO = { id: "apt-1", status: "confirmed", meeting_state: "ready" };
-const HORA_14 = /14[:h]00/;
+const COMMITMENT = { id: "apt-1", status: "confirmed", meeting_state: "ready" };
+const HOUR_14 = /14[:h]00/;
 
 describe("crm_find_and_book_appointment", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(horariosLivresDaOrg).mockResolvedValue(SUCESSO);
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "tipo-1" } as never);
-    vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue(COMPROMISSO as never);
+    vi.mocked(timesFreeOfOrg).mockResolvedValue(SUCCESS);
+    vi.mocked(idOfTypeBySlug).mockResolvedValue({ id: "tipo-1" } as never);
+    vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue(COMMITMENT as never);
   });
 
-  it("horário livre: marca na MESMA chamada, com o instante que a agenda confirmou", async () => {
+  it("free time: book on the SAME call, at the same time as the calendar confirmed", async () => {
     const r = (await crmFindAndBookAppointment.handler(
-      { event_type_slug: "consulta", dia: "2026-09-01", horario: "14:00", contact_id: CONTATO },
+      { event_type_slug: "consulta", dia: "2026-09-01", horario: "14:00", contact_id: CONTACT },
       ctx,
     )) as Record<string, unknown>;
 
     expect(r.marcado).toBe(true);
     expect(handlers.marcarAgendamentoHandler).toHaveBeenCalledTimes(1);
 
-    // A marcação sai pela MESMA porta de `crm_book_appointment` (com o mesmo guard de
-    // organização) e com o instante que veio do slot.
-    const [, meta, corpo] = vi.mocked(handlers.marcarAgendamentoHandler).mock.calls[0]!;
-    expect((meta as { organization_id: string }).organization_id).toBe("org-1");
-    expect((corpo as { starts_at: string }).starts_at).toBe("2026-09-01T17:00:00.000Z");
-    expect((corpo as { contact_id: string }).contact_id).toBe(CONTATO);
 
-    // E o retorno diz QUAL horário esta chamada usou — o modelo não precisa deduzir.
+
+    const [, goal, body] = vi.mocked(handlers.marcarAgendamentoHandler).mock.calls[0]!;
+    expect((goal as { organization_id: string }).organization_id).toBe("org-1");
+    expect((body as { starts_at: string }).starts_at).toBe("2026-09-01T17:00:00.000Z");
+    expect((body as { contact_id: string }).contact_id).toBe(CONTACT);
+
+
     expect(r.inicio).toBe("2026-09-01T17:00:00.000Z");
-    expect(String(r.quando)).toMatch(HORA_14);
+    expect(String(r.quando)).toMatch(HOUR_14);
   });
 
-  it("horário pedido fora da lista: NADA é marcado e a resposta traz os horários do dia", async () => {
+  it("time requested outside the list: NOTHING is marked and the response shows the times of the day", async () => {
     const r = (await crmFindAndBookAppointment.handler(
-      { event_type_slug: "consulta", dia: "2026-09-01", horario: "16:00", contact_id: CONTATO },
+      { event_type_slug: "consulta", dia: "2026-09-01", horario: "16:00", contact_id: CONTACT },
       ctx,
     )) as Record<string, unknown>;
 
@@ -92,34 +92,34 @@ describe("crm_find_and_book_appointment", () => {
     expect(r.marcado).toBe(false);
     expect(r.motivo).toBe("horario_indisponivel");
 
-    // A lista que a agenda REALMENTE tem naquele dia — é o que o modelo oferece ao
-    // cliente no mesmo turno, em vez de pedir outro dia no escuro.
-    const horarios = r.horarios as Array<{ inicio: string; quando: string }>;
-    expect(horarios.length).toBeGreaterThan(0);
-    expect(horarios.some((h) => HORA_14.test(h.quando))).toBe(true);
+
+
+    const times = r.horarios as Array<{ inicio: string; quando: string }>;
+    expect(times.length).toBeGreaterThan(0);
+    expect(times.some((h) => HOUR_14.test(h.quando))).toBe(true);
   });
 
-  it("o DIA é respeitado: slot de outro dia não serve para a hora pedida", async () => {
+  it("the DAY is respected: slot from another day is not suitable for the requested time", async () => {
     const r = (await crmFindAndBookAppointment.handler(
-      { event_type_slug: "consulta", dia: "2026-09-02", horario: "14:00", contact_id: CONTATO },
+      { event_type_slug: "consulta", dia: "2026-09-02", horario: "14:00", contact_id: CONTACT },
       ctx,
     )) as Record<string, unknown>;
 
-    // Mesmo existindo um 14:00 na agenda, ele é do dia 01 — marcar ali seria marcar um
-    // dia que o cliente não pediu.
+
+
     expect(handlers.marcarAgendamentoHandler).not.toHaveBeenCalled();
     expect(r.marcado).toBe(false);
   });
 
-  it("consulta recusada por negócio não derruba o turno: volta como resposta ao modelo", async () => {
-    vi.mocked(horariosLivresDaOrg).mockResolvedValue({
+  it("query refused by business does not cancel the shift: returns as a response to the model", async () => {
+    vi.mocked(timesFreeOfOrg).mockResolvedValue({
       ok: false,
       codigo: "tipo_desconhecido",
       motivoParaCliente: "não existe atendimento com esse nome",
     } as never);
 
     const r = (await crmFindAndBookAppointment.handler(
-      { event_type_slug: "consulta", dia: "2026-09-01", horario: "14:00", contact_id: CONTATO },
+      { event_type_slug: "consulta", dia: "2026-09-01", horario: "14:00", contact_id: CONTACT },
       ctx,
     )) as Record<string, unknown>;
 
@@ -128,34 +128,34 @@ describe("crm_find_and_book_appointment", () => {
     expect(handlers.marcarAgendamentoHandler).not.toHaveBeenCalled();
   });
 
-  it("marcação recusada depois do horário livre volta como resposta, com o dia junto", async () => {
+  it("Appointment refused after free time returns as a response, with the day attached", async () => {
     vi.mocked(handlers.marcarAgendamentoHandler).mockRejectedValue(
       new ApiError(409, "agenda_horario_indisponivel", undefined, "req-1", "slot tomado"),
     );
 
     const r = (await crmFindAndBookAppointment.handler(
-      { event_type_slug: "consulta", dia: "2026-09-01", horario: "14:00", contact_id: CONTATO },
+      { event_type_slug: "consulta", dia: "2026-09-01", horario: "14:00", contact_id: CONTACT },
       ctx,
     )) as Record<string, unknown>;
 
     expect(r.marcado).toBe(false);
     expect(r.motivo).toBe("agenda_horario_indisponivel");
-    const horarios = r.horarios as Array<{ inicio: string; quando: string }>;
-    expect(horarios.length).toBeGreaterThan(0);
-    expect(horarios.some((h) => HORA_14.test(h.quando))).toBe(false);
-    expect(horarios.some((h) => /15[:h]00/.test(h.quando))).toBe(true);
+    const times = r.horarios as Array<{ inicio: string; quando: string }>;
+    expect(times.length).toBeGreaterThan(0);
+    expect(times.some((h) => HOUR_14.test(h.quando))).toBe(false);
+    expect(times.some((h) => /15[:h]00/.test(h.quando))).toBe(true);
 
     expect(String(r.mensagem)).not.toContain("crm_find_free_slots");
     expect(String(r.mensagem)).toContain("Offer the customer one of the options in `horarios` from this same response — don't call the lookup again.");
   });
 
-  it("recusa de OUTRA natureza mantém o ensino dela — não vira 'ofereça um horário da lista'", async () => {
+  it("refusal of OTHER nature maintains her teaching — it does not become 'offer a time from the list'", async () => {
     vi.mocked(handlers.marcarAgendamentoHandler).mockRejectedValue(
       new ApiError(422, "agenda_tipo_desativado", undefined, "req-1", "tipo desativado"),
     );
 
     const r = (await crmFindAndBookAppointment.handler(
-      { event_type_slug: "consulta", dia: "2026-09-01", horario: "14:00", contact_id: CONTATO },
+      { event_type_slug: "consulta", dia: "2026-09-01", horario: "14:00", contact_id: CONTACT },
       ctx,
     )) as Record<string, unknown>;
 
@@ -165,11 +165,11 @@ describe("crm_find_and_book_appointment", () => {
     expect(String(r.mensagem)).not.toContain("acabou de ficar indisponível");
   });
 
-  it("o horário recusado era o ÚNICO do dia: o ensino manda consultar outro dia", async () => {
-    // Sem opção nesta resposta, "ofereça uma das opções desta mesma resposta" aponta
-    // para uma lista vazia — e o modelo encerraria o turno sem ter o que oferecer.
-    vi.mocked(horariosLivresDaOrg).mockResolvedValue({
-      ...SUCESSO,
+  it("the rejected time was the ONLY time of the day: the teaching team orders consultation another day", async () => {
+
+
+    vi.mocked(timesFreeOfOrg).mockResolvedValue({
+      ...SUCCESS,
       slots: [{ inicio: new Date("2026-09-01T17:00:00Z"), fim: new Date("2026-09-01T17:30:00Z") }],
     });
     vi.mocked(handlers.marcarAgendamentoHandler).mockRejectedValue(
@@ -177,7 +177,7 @@ describe("crm_find_and_book_appointment", () => {
     );
 
     const r = (await crmFindAndBookAppointment.handler(
-      { event_type_slug: "consulta", dia: "2026-09-01", horario: "14:00", contact_id: CONTATO },
+      { event_type_slug: "consulta", dia: "2026-09-01", horario: "14:00", contact_id: CONTACT },
       ctx,
     )) as Record<string, unknown>;
 
@@ -186,15 +186,15 @@ describe("crm_find_and_book_appointment", () => {
     expect(String(r.mensagem)).toContain("crm_find_free_slots");
     expect(String(r.mensagem)).not.toContain("desta mesma resposta");
   });
-  it("agenda externa NUNCA sincronizada: o sinal chega ao modelo, e a marcação sai com ressalva", async () => {
-    vi.mocked(horariosLivresDaOrg).mockResolvedValue({ ...SUCESSO, agendaExternaNuncaLida: true });
+  it("external calendar NEVER synchronized: the signal reaches the model, and the marking leaves with reservation", async () => {
+    vi.mocked(timesFreeOfOrg).mockResolvedValue({ ...SUCCESS, agendaExternaNuncaLida: true });
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
-      ...COMPROMISSO,
+      ...COMMITMENT,
       status: "pending",
     } as never);
 
     const r = (await crmFindAndBookAppointment.handler(
-      { event_type_slug: "consulta", dia: "2026-09-01", horario: "14:00", contact_id: CONTATO },
+      { event_type_slug: "consulta", dia: "2026-09-01", horario: "14:00", contact_id: CONTACT },
       ctx,
     )) as Record<string, unknown>;
 
@@ -205,23 +205,23 @@ describe("crm_find_and_book_appointment", () => {
     expect(String(r.mensagem)).toContain("don't claim it's confirmed");
   });
 
-  it("agenda externa nunca lida SEM aviso da marcação: a ressalva vira a mensagem inteira", async () => {
-    vi.mocked(horariosLivresDaOrg).mockResolvedValue({ ...SUCESSO, agendaExternaNuncaLida: true });
+  it("external agenda never read WITHOUT notice of the appointment: the reservation becomes the entire message", async () => {
+    vi.mocked(timesFreeOfOrg).mockResolvedValue({ ...SUCCESS, agendaExternaNuncaLida: true });
 
     const r = (await crmFindAndBookAppointment.handler(
-      { event_type_slug: "consulta", dia: "2026-09-01", horario: "14:00", contact_id: CONTATO },
+      { event_type_slug: "consulta", dia: "2026-09-01", horario: "14:00", contact_id: CONTACT },
       ctx,
     )) as Record<string, unknown>;
 
-    // Compromisso confirmado não produz `mensagem` nenhuma (ver `crmBookAppointment`):
-    // a ressalva não pode depender de haver texto anterior para se pendurar.
+
+
     expect(String(r.mensagem)).toContain("This agent's external calendar has never been synced, so there may be appointments that don't show up here.");
     expect(String(r.mensagem).startsWith(" ")).toBe(false);
   });
 
-  it("agenda saudável: nenhuma ressalva é inventada", async () => {
+  it("healthy agenda: no caveats are invented", async () => {
     const r = (await crmFindAndBookAppointment.handler(
-      { event_type_slug: "consulta", dia: "2026-09-01", horario: "14:00", contact_id: CONTATO },
+      { event_type_slug: "consulta", dia: "2026-09-01", horario: "14:00", contact_id: CONTACT },
       ctx,
     )) as Record<string, unknown>;
 
@@ -229,10 +229,10 @@ describe("crm_find_and_book_appointment", () => {
     expect(String(r.mensagem ?? "")).not.toContain("nunca foi sincronizada");
   });
 
-  it("a recusa também publica o sinal: a lista de horários vem da mesma consulta", async () => {
-    vi.mocked(horariosLivresDaOrg).mockResolvedValue({ ...SUCESSO, agendaExternaNuncaLida: true });
+  it("refusal also publishes the signal: the schedule list comes from the same query", async () => {
+    vi.mocked(timesFreeOfOrg).mockResolvedValue({ ...SUCCESS, agendaExternaNuncaLida: true });
     const r = (await crmFindAndBookAppointment.handler(
-      { event_type_slug: "consulta", dia: "2026-09-01", horario: "09:00", contact_id: CONTATO },
+      { event_type_slug: "consulta", dia: "2026-09-01", horario: "09:00", contact_id: CONTACT },
       ctx,
     )) as Record<string, unknown>;
 
@@ -243,83 +243,83 @@ describe("crm_find_and_book_appointment", () => {
 });
 
 describe("temFerramentaDeMarcacao (#831)", () => {
-  it("reconhece a ferramenta CONJUNTA como 'consegue gravar agenda'", () => {
-    expect(temFerramentaDeMarcacao(["crm_find_and_book_appointment"])).toBe(true);
-    expect(temFerramentaDeMarcacao(["crm_book_appointment"])).toBe(true);
-    // Consultar NÃO é marcar.
-    expect(temFerramentaDeMarcacao(["crm_find_free_slots"])).toBe(false);
+  it("recognizes the JOINT tool as 'can record agenda'", () => {
+    expect(hasToolOfMarking(["crm_find_and_book_appointment"])).toBe(true);
+    expect(hasToolOfMarking(["crm_book_appointment"])).toBe(true);
+
+    expect(hasToolOfMarking(["crm_find_free_slots"])).toBe(false);
   });
 
-  it("REMARCAR sozinho não é marcar — o portão não alarga além do que a #831 pede", () => {
-    expect(temFerramentaDeMarcacao(["crm_reschedule_appointment"])).toBe(false);
-    expect(temFerramentaDeMarcacao(["crm_reschedule_appointment", "crm_find_free_slots"])).toBe(
+  it("RESCHEDULING alone is not marking — the gate does not widen beyond what #831 asks for", () => {
+    expect(hasToolOfMarking(["crm_reschedule_appointment"])).toBe(false);
+    expect(hasToolOfMarking(["crm_reschedule_appointment", "crm_find_free_slots"])).toBe(
       false,
     );
-    // E quem tem remarcação JUNTO de uma ferramenta de marcar continua marcando.
-    expect(temFerramentaDeMarcacao(["crm_reschedule_appointment", "crm_book_appointment"])).toBe(
+
+    expect(hasToolOfMarking(["crm_reschedule_appointment", "crm_book_appointment"])).toBe(
       true,
     );
   });
 
-  it("o PONTO DE USO: quem só remarca recebe o bloco de CONSULTA, não o de marcar", async () => {
-    const { blocoResidenteDaAgenda } = await import("@/lib/agent-engine/agent/inbound-turn");
+  it("o POINT OF USE: those who only reschedule receive the CONSULTATION block, not the one for booking", async () => {
+    const { blocoResidenteDaAgenda: blockResidentOfCalendar } = await import("@/lib/agent-engine/agent/inbound-turn");
 
-    const soRemarca = blocoResidenteDaAgenda([
+    const onlyReschedules = blockResidentOfCalendar([
       "crm_reschedule_appointment",
       "crm_find_free_slots",
     ]);
-    expect(soRemarca).not.toBeNull();
-    // O bloco de consulta é o que NÃO manda marcar — é o que lhe cabe.
-    expect(soRemarca!).toContain("a team member confirms the time.");
-    expect(soRemarca!).not.toContain("never confirm without checking");
-    expect(soRemarca!).not.toContain("crm_book_appointment");
+    expect(onlyReschedules).not.toBeNull();
+
+    expect(onlyReschedules!).toContain("a team member confirms the time.");
+    expect(onlyReschedules!).not.toContain("never confirm without checking");
+    expect(onlyReschedules!).not.toContain("crm_book_appointment");
   });
 
-  it("quem tem a conjunta e a consulta NÃO ouve o nome da marcação avulsa", async () => {
-    const { blocoResidenteDaAgenda } = await import("@/lib/agent-engine/agent/inbound-turn");
+  it("whoever has the joint appointment and the consultation DOES NOT hear the name of the separate appointment", async () => {
+    const { blocoResidenteDaAgenda: blockResidentOfCalendar } = await import("@/lib/agent-engine/agent/inbound-turn");
 
-    const bloco = blocoResidenteDaAgenda(["crm_find_free_slots", "crm_find_and_book_appointment"]);
-    expect(bloco).not.toBeNull();
-    expect(bloco!).toContain("never confirm without checking");
-    expect(bloco!).toContain("crm_find_and_book_appointment");
-    expect(bloco!).not.toContain("crm_book_appointment");
-    expect(bloco!).not.toContain("crm_reschedule_appointment");
+    const block = blockResidentOfCalendar(["crm_find_free_slots", "crm_find_and_book_appointment"]);
+    expect(block).not.toBeNull();
+    expect(block!).toContain("never confirm without checking");
+    expect(block!).toContain("crm_find_and_book_appointment");
+    expect(block!).not.toContain("crm_book_appointment");
+    expect(block!).not.toContain("crm_reschedule_appointment");
   });
 
-  it("em TODA combinação de ferramentas de agenda, o bloco só nomeia as que o agente tem", async () => {
-    const { blocoResidenteDaAgenda, temFerramentaDeMarcacao } = await import(
+  it("in EVERY combination of scheduling tools, the block only names those that the agent has", async () => {
+    const { blocoResidenteDaAgenda: blockResidentOfCalendar, temFerramentaDeMarcacao: hasToolOfMarking } = await import(
       "@/lib/agent-engine/agent/inbound-turn"
     );
-    const AGENDA = [
+    const CALENDAR = [
       "crm_find_free_slots",
       "crm_book_appointment",
       "crm_reschedule_appointment",
       "crm_find_and_book_appointment",
     ];
 
-    let blocosMedidos = 0;
-    for (let mascara = 0; mascara < 1 << AGENDA.length; mascara++) {
-      const tem = AGENDA.filter((_, i) => (mascara & (1 << i)) !== 0);
-      const bloco = blocoResidenteDaAgenda(["crm_update_lead_state", ...tem]);
-      if (bloco === null) continue;
-      blocosMedidos++;
-      for (const ausente of AGENDA.filter((nome) => !tem.includes(nome))) {
-        expect(bloco, `[${tem.join(", ")}] não tem ${ausente}`).not.toContain(ausente);
+    let blocksMedidos = 0;
+    for (let mask = 0; mask < 1 << CALENDAR.length; mask++) {
+      const has = CALENDAR.filter((_, i) => (mask & (1 << i)) !== 0);
+      const block = blockResidentOfCalendar(["crm_update_lead_state", ...has]);
+      if (block === null) continue;
+      blocksMedidos++;
+      for (const ausente of CALENDAR.filter((name) => !has.includes(name))) {
+        expect(block, `[${has.join(", ")}] não tem ${ausente}`).not.toContain(ausente);
       }
-      // E quem marca ouve o nome de CADA ferramenta de marcar que tem.
-      if (temFerramentaDeMarcacao(tem)) {
-        for (const marca of ["crm_book_appointment", "crm_find_and_book_appointment"]) {
-          if (tem.includes(marca)) expect(bloco, `[${tem.join(", ")}]`).toContain(marca);
+
+      if (hasToolOfMarking(has)) {
+        for (const brand of ["crm_book_appointment", "crm_find_and_book_appointment"]) {
+          if (has.includes(brand)) expect(block, `[${has.join(", ")}]`).toContain(brand);
         }
       }
     }
-    // Controle: sem isto, um `blocoResidenteDaAgenda` que devolvesse sempre null
-    // deixaria o laço sem nenhuma asserção e o caso verde.
-    expect(blocosMedidos).toBe(14);
+
+
+    expect(blocksMedidos).toBe(14);
   });
 
-  it("agente sem ferramenta de agenda nenhuma não recebe bloco", async () => {
-    const { blocoResidenteDaAgenda } = await import("@/lib/agent-engine/agent/inbound-turn");
-    expect(blocoResidenteDaAgenda(["crm_update_lead_state"])).toBeNull();
+  it("agent without any scheduling tool does not receive a block", async () => {
+    const { blocoResidenteDaAgenda: blockResidentOfCalendar } = await import("@/lib/agent-engine/agent/inbound-turn");
+    expect(blockResidentOfCalendar(["crm_update_lead_state"])).toBeNull();
   });
 });

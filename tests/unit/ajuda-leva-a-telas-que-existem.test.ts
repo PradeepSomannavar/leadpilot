@@ -7,21 +7,21 @@ import { BLOCOS_DE_AJUDA, blocosVisiveis } from "@/lib/ajuda/hub";
 import { GRUPO_NO_RODAPE, NAV_CATALOG } from "@/lib/navigation/catalogo";
 import { destinosDaInterface } from "@/lib/navigation/interface";
 
-const RAIZ = process.cwd();
-const BASE = path.join(RAIZ, "app", "app");
+const ROOT = process.cwd();
+const BASE = path.join(ROOT, "app", "app");
 
-function telaExiste(href: string): boolean {
+function screenThere(href: string): boolean {
   const relativo = href.replace(/^\/app\/?/, "");
   return fs.existsSync(path.join(BASE, relativo, "page.tsx"));
 }
 
-const todosOsTextos = BLOCOS_DE_AJUDA.flatMap((bloco) => [
-  bloco.titulo,
-  ...bloco.itens.flatMap((item) => [item.texto, item.detalhe]),
+const allTexts = BLOCOS_DE_AJUDA.flatMap((block) => [
+  block.titulo,
+  ...block.itens.flatMap((item) => [item.texto, item.detalhe]),
 ]);
 
-describe("a ajuda dentro do produto", () => {
-  it("tem porta no catálogo, no rodapé do menu e por último", () => {
+describe("in-product help", () => {
+  it("there is a door in the catalogue, in the menu footer and lastly", () => {
     const item = NAV_CATALOG.find((d) => d.href === "/app/ajuda");
     if (!item) throw new Error("o item /app/ajuda não existe em NAV_CATALOG");
 
@@ -35,10 +35,10 @@ describe("a ajuda dentro do produto", () => {
     ).toBe(NAV_CATALOG.length - 1);
   });
 
-  it("toda tela apontada pelo hub existe no disco", () => {
-    const mortos = BLOCOS_DE_AJUDA.flatMap((bloco) => bloco.itens)
+  it("every screen pointed to by the hub exists on disk", () => {
+    const mortos = BLOCOS_DE_AJUDA.flatMap((block) => block.itens)
       .map((item) => item.href)
-      .filter((href) => !telaExiste(href));
+      .filter((href) => !screenThere(href));
 
     expect(mortos, `Ajuda apontando para tela que não existe:\n  ${mortos.join("\n  ")}`).toEqual(
       [],
@@ -46,21 +46,21 @@ describe("a ajuda dentro do produto", () => {
   });
 
 
-  it("o bloco de quem instala só aparece para o dono do servidor", () => {
-    const destinos = destinosDaInterface(undefined, false, "admin", [], []);
-    const paraQuemUsa = blocosVisiveis(false, destinos).map((b) => b.titulo);
-    const paraQuemInstala = blocosVisiveis(true, destinos).map((b) => b.titulo);
+  it("the installer block only appears for the server owner", () => {
+    const destinations = destinosDaInterface(undefined, false, "admin", [], []);
+    const toWhoUses = blocosVisiveis(false, destinations).map((b) => b.titulo);
+    const toWhoInstalls = blocosVisiveis(true, destinations).map((b) => b.titulo);
 
-    expect(paraQuemUsa).not.toContain("For whoever installs and maintains");
-    expect(paraQuemInstala).toContain("For whoever installs and maintains");
-    // O contrário também importa: quem instala continua vendo o resto.
-    expect(paraQuemInstala).toEqual(expect.arrayContaining(paraQuemUsa));
+    expect(toWhoUses).not.toContain("For whoever installs and maintains");
+    expect(toWhoInstalls).toContain("For whoever installs and maintains");
+
+    expect(toWhoInstalls).toEqual(expect.arrayContaining(toWhoUses));
   });
 
-  it("admin de tenant com interface completa mantém as jornadas do produto", () => {
-    // Guarda contra o hub esvaziar: um `soParaQuemInstala` mal copiado em todos
-    // os blocos deixaria a tela vazia para atendente, gerente e admin.
-    const destinos = destinosDaInterface(undefined, false, "admin", [], []);
-    expect(blocosVisiveis(false, destinos).flatMap((b) => b.itens).length).toBe(9);
+  it("tenant admin with full interface maintains product journeys", () => {
+
+
+    const destinations = destinosDaInterface(undefined, false, "admin", [], []);
+    expect(blocosVisiveis(false, destinations).flatMap((b) => b.itens).length).toBe(9);
   });
 });

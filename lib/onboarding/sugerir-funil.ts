@@ -16,7 +16,7 @@ export interface ContextoDoNegocio {
 }
 
 /** Palavras que o próprio dono usaria — não nomes de vertical de mercado. */
-const PISTAS: Record<string, RegExp> = {
+const HINTS: Record<string, RegExp> = {
   clinica:
     /\b(cl[ií]nic|consult[óo]ri|dentist|odonto|m[ée]dic|terapeut|psic[óo]log|fisioterap|est[ée]tic|sal[ãa]o|barbear|petshop|veterin[áa]ri|nutricion)/i,
   imobiliaria: /\b(imobili[áa]ri|corret|im[óo]ve|apartament|alugu[ée]|loteament|terren)/i,
@@ -27,9 +27,9 @@ const PISTAS: Record<string, RegExp> = {
 };
 
 /** O pacote cujo vocabulário mais se parece com o do negócio. */
-export function escolherPacotePorTexto(texto: string): PacoteDeFunil {
-  for (const [id, pista] of Object.entries(PISTAS)) {
-    if (pista.test(texto)) {
+export function escolherPacotePorTexto(text: string): PacoteDeFunil {
+  for (const [id, hint] of Object.entries(HINTS)) {
+    if (hint.test(text)) {
       const p = PACOTES.find((x) => x.id === id);
       if (p) return p;
     }
@@ -40,9 +40,9 @@ export function escolherPacotePorTexto(texto: string): PacoteDeFunil {
 /** O pedido, em duas partes. */
 export function pedidoDeSugestao(
   ctx: ContextoDoNegocio,
-  exemplo: PacoteDeFunil,
+  example: PacoteDeFunil,
 ): { system: string; prompt: string } {
-  const passos = [
+  const steps = [
     '"new" — just reached out, nobody has replied yet',
     '"contacted" — has already been replied to',
     '"qualifying" — is understanding what the person needs',
@@ -62,17 +62,17 @@ export function pedidoDeSugestao(
       "",
       "Build 5 to 7 columns, in the order the customer goes through them.",
       'Each column has "nome" (what appears at the top) and "passo", which says when the agent moves the customer there:',
-      `- ${passos}`,
+      `- ${steps}`,
       "",
       `Format example (it's from another business — don't copy the names, adapt them to "${ctx.nome}"):`,
-      JSON.stringify({ nome: exemplo.proposta.nome, etapas: exemplo.proposta.etapas }, null, 2),
+      JSON.stringify({ nome: example.proposta.nome, etapas: example.proposta.etapas }, null, 2),
     ].join("\n"),
   };
 }
 
 /** Acha o JSON no que o modelo devolveu. */
-export function extrairJson(texto: string): unknown {
-  return extrairObjetoJsonDoTexto(texto);
+export function extrairJson(text: string): unknown {
+  return extrairObjetoJsonDoTexto(text);
 }
 
 /** De onde veio o quadro que a tela vai mostrar. A tela DIZ isto à pessoa. */
@@ -89,33 +89,33 @@ export type Sugestao =
     };
 
 /** A geração, injetável — é o único ponto que toca a rede. */
-export type Gerar = (entrada: { system: string; prompt: string }) => Promise<string>;
+export type Gerar = (entry: { system: string; prompt: string }) => Promise<string>;
 
 /** Pede o quadro à IA e devolve algo aproveitável em TODOS os desfechos. */
-export async function sugerirFunil(ctx: ContextoDoNegocio, gerar: Gerar): Promise<Sugestao> {
-  const exemplo = escolherPacotePorTexto(`${ctx.nome} ${ctx.oQueFaz}`);
+export async function sugerirFunil(ctx: ContextoDoNegocio, generate: Gerar): Promise<Sugestao> {
+  const example = escolherPacotePorTexto(`${ctx.nome} ${ctx.oQueFaz}`);
 
-  let texto: string;
+  let text: string;
   try {
-    texto = await gerar(pedidoDeSugestao(ctx, exemplo));
+    text = await generate(pedidoDeSugestao(ctx, example));
   } catch (err) {
     return {
       origem: "pacote",
-      pacote: exemplo,
+      pacote: example,
       porque: err instanceof Error ? err.message : String(err),
     };
   }
 
-  const bruta = extrairJson(texto);
-  if (!bruta || typeof bruta !== "object") {
-    return { origem: "pacote", pacote: exemplo, porque: "the response didn't come in the expected format" };
+  const raw = extrairJson(text);
+  if (!raw || typeof raw !== "object") {
+    return { origem: "pacote", pacote: example, porque: "the response didn't come in the expected format" };
   }
 
-  const proposta = normalizarProposta(bruta as { nome?: unknown; etapas?: unknown });
-  const veredito = validarProposta(proposta);
-  if (!veredito.ok) {
-    return { origem: "pacote", pacote: exemplo, porque: veredito.erros.join(" ") };
+  const proposal = normalizarProposta(raw as { nome?: unknown; etapas?: unknown });
+  const verdict = validarProposta(proposal);
+  if (!verdict.ok) {
+    return { origem: "pacote", pacote: example, porque: verdict.erros.join(" ") };
   }
 
-  return { origem: "ia", proposta: veredito.proposta };
+  return { origem: "ia", proposta: verdict.proposta };
 }

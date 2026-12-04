@@ -25,12 +25,12 @@ vi.mock("@/hooks/agenda/useHorariosLivresPorPessoa", () => ({
 }));
 
 vi.mock("@/hooks/i18n/useT", () => ({
-  useT: () => (chave: string) => chave,
+  useT: () => (key: string) => key,
 }));
 
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({
-  // Objeto `Locale` do date-fns, não string: `format(d, ..., { locale })`
-  // lê `.preprocessor` e uma string derruba a montagem inteira da coluna.
+
+
   useLocaleDeData: () => ptBR,
 }));
 
@@ -40,21 +40,21 @@ vi.mock("@/hooks/agenda/useRemarcarAgendamento", () => ({
 
 afterEach(cleanup);
 
-/** Org em São Paulo: 13:00Z = 10:00 de parede. */
-const FUSO_DA_ORG = "America/Sao_Paulo";
-const PAREDE_ESPERADA = "10:00";
 
-function montar(fuso: string) {
-  const pessoas: Pessoa[] = [];
-  const agendamentos: Agendamento[] = [];
+const TIMEZONE_OF_ORG = "America/Sao_Paulo";
+const PAREDE_EXPECTED = "10:00";
+
+function build(timezone: string) {
+  const people: Pessoa[] = [];
+  const appointments: Agendamento[] = [];
   return render(
     <AgendaInterativa
       visao="dia"
       ancora={new Date(2026, 8, 16, 12)}
       agora={new Date("2026-09-16T10:00:00Z")}
-      fuso={fuso}
-      pessoas={pessoas}
-      agendamentos={agendamentos}
+      fuso={timezone}
+      pessoas={people}
+      agendamentos={appointments}
       recorte={{ de: "2026-09-16T13:00:00.000Z", ate: "2026-09-16T14:00:00.000Z" }}
       tipo={{ id: "t1", duracaoMin: 30 }}
       tipos={[{ id: "t1", nome: "Consultation", duracaoMin: 30 }]}
@@ -64,49 +64,49 @@ function montar(fuso: string) {
   );
 }
 
-/** O rótulo que o RELÓGIO DO AMBIENTE diria para o mesmo instante. */
-function paredeDoAmbiente(): string {
-  const hora = new Intl.DateTimeFormat("en-GB", {
+
+function paredeEnvironment(): string {
+  const hour = new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
   }).format(new Date(SLOT));
-  return hora;
+  return hour;
 }
 
-describe("o mapa dos horários livres nasce no fuso da organização", () => {
-  it("anuncia a hora de parede da ORG, não a do navegador", () => {
-    montar(FUSO_DA_ORG);
+describe("the free time map is created in the organization's time zone", () => {
+  it("announces ORG wall time, not browser time", () => {
+    build(TIMEZONE_OF_ORG);
 
-    const livres = screen.getAllByTestId(/^bloco-/).filter((n) => within(n).queryAllByRole("button").length > 0);
-    const primeiro = document.querySelector("[data-livre='true']");
-    expect(primeiro).not.toBeNull();
-    const aria = primeiro?.getAttribute("aria-label") ?? "";
-    expect(aria).toContain(`Book at ${PAREDE_ESPERADA}`);
+    const free = screen.getAllByTestId(/^bloco-/).filter((n) => within(n).queryAllByRole("button").length > 0);
+    const first = document.querySelector("[data-livre='true']");
+    expect(first).not.toBeNull();
+    const aria = first?.getAttribute("aria-label") ?? "";
+    expect(aria).toContain(`Book at ${PAREDE_EXPECTED}`);
 
-    // A data também na régua da org: 13:00Z é o dia 16 lá.
+
     expect(document.querySelector(`[data-testid^="bloco-${"2026-09-16"}-"]`)).not.toBeNull();
-    void livres;
+    void free;
   });
 
-  it("reprova se o mapa voltar a ler o relógio do ambiente", () => {
-    const doAmbiente = paredeDoAmbiente();
-    expect(partesNoFuso(new Date(SLOT), FUSO_DA_ORG).hora).toBe(10);
+  it("fails if the map reads the room clock again", () => {
+    const environment = paredeEnvironment();
+    expect(partesNoFuso(new Date(SLOT), TIMEZONE_OF_ORG).hora).toBe(10);
 
-    if (doAmbiente === PAREDE_ESPERADA) {
-      // Ambiente E org no mesmo fuso: a conversão é a identidade e não há o
-      // que provar — dizemos isso em vez de deixar um teste que passa à toa.
-      expect(doAmbiente).toBe(PAREDE_ESPERADA);
+    if (environment === PAREDE_EXPECTED) {
+
+
+      expect(environment).toBe(PAREDE_EXPECTED);
       return;
     }
 
-    montar(FUSO_DA_ORG);
-    const primeiro = document.querySelector("[data-livre='true']");
-    expect(primeiro).not.toBeNull();
-    const aria = primeiro?.getAttribute("aria-label") ?? "";
+    build(TIMEZONE_OF_ORG);
+    const first = document.querySelector("[data-livre='true']");
+    expect(first).not.toBeNull();
+    const aria = first?.getAttribute("aria-label") ?? "";
 
-    // Com o defeito, o rótulo seria o do ambiente — e ele NÃO é este.
-    expect(aria).not.toContain(`Book at ${doAmbiente}`);
-    expect(aria).toContain(`Book at ${PAREDE_ESPERADA}`);
+
+    expect(aria).not.toContain(`Book at ${environment}`);
+    expect(aria).toContain(`Book at ${PAREDE_EXPECTED}`);
   });
 });

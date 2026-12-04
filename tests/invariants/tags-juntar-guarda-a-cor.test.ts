@@ -33,15 +33,15 @@ async function actor(user: string | null, sql: string, args: unknown[] = []) {
   }
 }
 
-function operar(org: string, acao: string, tag: string, destino: string | null, cor: string | null) {
+function operate(org: string, action: string, tag: string, destination: string | null, color: string | null) {
   return actor(
     GOV_MANAGER,
     "select public.fn_vocabulario_de_tags_operar($1,$2,$3,$4,$5) as r",
-    [org, acao, tag, destino, cor],
+    [org, action, tag, destination, color],
   );
 }
 
-type Retorno = {
+type Return = {
   acao: string;
   alterou: boolean;
   juntou?: boolean;
@@ -49,98 +49,98 @@ type Retorno = {
   regras: number;
 };
 
-/** O vocabulário curado como está GRAVADO — não a leitura, que tem a sua regra. */
-async function vocabulario(org: string): Promise<{ tag: string; cor?: string; descricao?: string }[]> {
+
+async function vocabulary(org: string): Promise<{ tag: string; cor?: string; descricao?: string }[]> {
   const r = await pool.query("select settings -> 'tags' as tags from public.organizations where id = $1", [org]);
   return (r.rows[0]?.tags ?? []) as { tag: string; cor?: string; descricao?: string }[];
 }
 
-/** Grava o vocabulário à mão, no formato que a 0264/0336 já lê (string ou objeto). */
-async function semearVocabulario(org: string, entradas: unknown[]) {
+
+async function seedVocabulary(org: string, entries: unknown[]) {
   await pool.query(
     "update public.organizations set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{tags}', $2::jsonb) where id = $1",
-    [org, JSON.stringify(entradas)],
+    [org, JSON.stringify(entries)],
   );
 }
 
-describe("renomear que junta guarda a cor e avisa (issue #2801)", () => {
-  it("fonte com cor, destino sem — a cor da fonte sobrevive, e a resposta AVISA que juntou", async () => {
-    // O caso medido na issue, com "b" (sem cor) ANTES de "a" na lista: é a
-    // ordem que fazia o dedupe escolher a entrada vazia.
-    await semearVocabulario(GOV_ORG, [{ tag: "b" }, { tag: "a", cor: "#ab4aba" }]);
+describe("rename that joint saves the color and warns (issue #2801)", () => {
+  it("source with color, destination without — the source color survives, and the response NOTICES that it joined", async () => {
 
-    const r = await operar(GOV_ORG, "renomear", "a", "b", null);
-    const retorno = r.rows[0].r as Retorno;
 
-    expect(await vocabulario(GOV_ORG)).toEqual([{ tag: "b", cor: "#ab4aba" }]);
-    expect(retorno.juntou).toBe(true);
-    expect(retorno.alterou).toBe(true);
+    await seedVocabulary(GOV_ORG, [{ tag: "b" }, { tag: "a", cor: "#ab4aba" }]);
+
+    const r = await operate(GOV_ORG, "renomear", "a", "b", null);
+    const returnValue = r.rows[0].r as Return;
+
+    expect(await vocabulary(GOV_ORG)).toEqual([{ tag: "b", cor: "#ab4aba" }]);
+    expect(returnValue.juntou).toBe(true);
+    expect(returnValue.alterou).toBe(true);
   });
 
-  it("o mesmo, com a fonte ANTES da destino na lista — o resultado não depende da posição", async () => {
-    await semearVocabulario(GOV_ORG, [{ tag: "a", cor: "#ab4aba" }, { tag: "b" }]);
+  it("the same, with the source BEFORE the destination in the list — the result does not depend on the position", async () => {
+    await seedVocabulary(GOV_ORG, [{ tag: "a", cor: "#ab4aba" }, { tag: "b" }]);
 
-    const r = await operar(GOV_ORG, "renomear", "a", "b", null);
-    expect(await vocabulario(GOV_ORG)).toEqual([{ tag: "b", cor: "#ab4aba" }]);
-    expect((r.rows[0].r as Retorno).juntou).toBe(true);
+    const r = await operate(GOV_ORG, "renomear", "a", "b", null);
+    expect(await vocabulary(GOV_ORG)).toEqual([{ tag: "b", cor: "#ab4aba" }]);
+    expect((r.rows[0].r as Return).juntou).toBe(true);
   });
 
-  it("as DUAS com cor: fica a que já ocupava a posição de destino (documentado na PR)", async () => {
-    await semearVocabulario(GOV_ORG, [
+  it("BOTH with color: the one that already occupied the destination position remains (documented in the PR)", async () => {
+    await seedVocabulary(GOV_ORG, [
       { tag: "b", cor: "#111111" },
       { tag: "a", cor: "#ab4aba" },
     ]);
 
-    const r = await operar(GOV_ORG, "renomear", "a", "b", null);
-    expect(await vocabulario(GOV_ORG)).toEqual([{ tag: "b", cor: "#111111" }]);
-    expect((r.rows[0].r as Retorno).juntou).toBe(true);
+    const r = await operate(GOV_ORG, "renomear", "a", "b", null);
+    expect(await vocabulary(GOV_ORG)).toEqual([{ tag: "b", cor: "#111111" }]);
+    expect((r.rows[0].r as Return).juntou).toBe(true);
   });
 
-  it("`descricao` é metadado: sobrevive junto da cor, pelo mesmo desempate", async () => {
-    await semearVocabulario(GOV_ORG, [{ tag: "b" }, { tag: "a", descricao: "cliente recorrente" }]);
+  it("`descricao` is metadata: it survives alongside the color, due to the same tiebreaker", async () => {
+    await seedVocabulary(GOV_ORG, [{ tag: "b" }, { tag: "a", descricao: "cliente recorrente" }]);
 
-    const r = await operar(GOV_ORG, "renomear", "a", "b", null);
-    expect(await vocabulario(GOV_ORG)).toEqual([{ tag: "b", descricao: "cliente recorrente" }]);
-    expect((r.rows[0].r as Retorno).juntou).toBe(true);
+    const r = await operate(GOV_ORG, "renomear", "a", "b", null);
+    expect(await vocabulary(GOV_ORG)).toEqual([{ tag: "b", descricao: "cliente recorrente" }]);
+    expect((r.rows[0].r as Return).juntou).toBe(true);
   });
 
-  it("`juntar` para um destino que existe também junta e avisa; a cor do destino é a que fica", async () => {
-    await semearVocabulario(GOV_ORG, [{ tag: "a" }, { tag: "b", cor: "#111111" }]);
+  it("`juntar` for a destination that exists also joins and warns; the color of destiny is what remains", async () => {
+    await seedVocabulary(GOV_ORG, [{ tag: "a" }, { tag: "b", cor: "#111111" }]);
 
-    const r = await operar(GOV_ORG, "juntar", "a", "b", null);
-    const retorno = r.rows[0].r as Retorno;
-    expect(await vocabulario(GOV_ORG)).toEqual([{ tag: "b", cor: "#111111" }]);
-    expect(retorno.juntou).toBe(true);
-    expect(retorno.alterou).toBe(true);
+    const r = await operate(GOV_ORG, "juntar", "a", "b", null);
+    const returnValue = r.rows[0].r as Return;
+    expect(await vocabulary(GOV_ORG)).toEqual([{ tag: "b", cor: "#111111" }]);
+    expect(returnValue.juntou).toBe(true);
+    expect(returnValue.alterou).toBe(true);
   });
 
-  it("renomear que NÃO junta continua `juntou: false` e preserva a cor", async () => {
-    // Marcador que é sempre `true` é marcador morto: quem lê para de acreditar
-    // nele. Renome para nome que não existia continua sendo renome.
-    await semearVocabulario(GOV_ORG, [{ tag: "a", cor: "#ab4aba" }]);
+  it("rename that does NOT join continues `juntou: false` and preserves the color", async () => {
 
-    const r = await operar(GOV_ORG, "renomear", "a", "Promoção", null);
-    const retorno = r.rows[0].r as Retorno;
-    expect(await vocabulario(GOV_ORG)).toEqual([{ tag: "Promoção", cor: "#ab4aba" }]);
-    expect(retorno.juntou).toBe(false);
-    expect(retorno.alterou).toBe(true);
+
+    await seedVocabulary(GOV_ORG, [{ tag: "a", cor: "#ab4aba" }]);
+
+    const r = await operate(GOV_ORG, "renomear", "a", "Promoção", null);
+    const returnValue = r.rows[0].r as Return;
+    expect(await vocabulary(GOV_ORG)).toEqual([{ tag: "Promoção", cor: "#ab4aba" }]);
+    expect(returnValue.juntou).toBe(false);
+    expect(returnValue.alterou).toBe(true);
   });
 
-  it("excluir não é junção: `juntou: false` mesmo a duas entradas com o mesmo nome", async () => {
-    // O marcador é do ramo renomear/juntar. Excluir tira a entrada; dizer que
-    // juntou seria mentir sobre a própria ação.
-    await semearVocabulario(GOV_ORG, [{ tag: "a", cor: "#ab4aba" }, { tag: "A" }]);
+  it("delete is not join: `juntou: false` even to two entries with the same name", async () => {
 
-    const r = await operar(GOV_ORG, "excluir", "a", null, null);
-    expect((r.rows[0].r as Retorno).juntou).toBe(false);
-    expect(await vocabulario(GOV_ORG)).toEqual([]);
+
+    await seedVocabulary(GOV_ORG, [{ tag: "a", cor: "#ab4aba" }, { tag: "A" }]);
+
+    const r = await operate(GOV_ORG, "excluir", "a", null, null);
+    expect((r.rows[0].r as Return).juntou).toBe(false);
+    expect(await vocabulary(GOV_ORG)).toEqual([]);
   });
 
-  it("o ramo `definir_cor` (0336) segue preferindo metadado — a mudança não o tocou", async () => {
-    await semearVocabulario(GOV_ORG, ["vip", { tag: "vip", cor: "#0091ff" }]);
+  it("branch `definir_cor` (0336) continues to prefer metadata — the change did not affect it", async () => {
+    await seedVocabulary(GOV_ORG, ["vip", { tag: "vip", cor: "#0091ff" }]);
 
-    const r = await operar(GOV_ORG, "definir_cor", "vip", null, "#e54d2e");
-    expect((r.rows[0].r as Retorno).alterou).toBe(true);
-    expect(await vocabulario(GOV_ORG)).toEqual([{ tag: "vip", cor: "#e54d2e" }]);
+    const r = await operate(GOV_ORG, "definir_cor", "vip", null, "#e54d2e");
+    expect((r.rows[0].r as Return).alterou).toBe(true);
+    expect(await vocabulary(GOV_ORG)).toEqual([{ tag: "vip", cor: "#e54d2e" }]);
   });
 });

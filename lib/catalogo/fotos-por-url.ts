@@ -12,157 +12,157 @@ import {
 import { assertUrlDeMidiaSegura } from "@/lib/messaging/media/url-de-midia-externa";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/** A FOTO DA PLANILHA VIRA ARQUIVO NOSSO — a URL é só o meio de transporte. */
 
-/** O prazo de UMA foto. Catálogo com 5 fotos lentas não pode prender a rota. */
-const PRAZO_MS = 15_000;
 
-/** Quantos saltos ainda são "o mesmo link" (http→https, CDN do feed). */
-const MAXIMO_DE_SALTOS = 3;
+
+const DEADLINE_MS = 15_000;
+
+
+const MAX_JUMPS = 3;
 
 export type ResultadoDasFotos = { ok: true; caminhos: string[] } | { ok: false; motivo: string };
 
-interface Pedido {
+interface Request {
   orgId: string;
   produtoId: string;
   urls: readonly string[];
-  /** O `traduzir` da rota: as frases são chaves inteiras do dicionário. */
-  t: (texto: string) => string;
+
+  t: (text: string) => string;
 }
 
-function frase(modelo: string, valores: Record<string, string>): string {
-  // Uma passada só, com função: a URL vem de fora e um `$&` dentro dela não
-  // pode virar outra coisa na substituição.
-  return modelo.replace(/\{(\w+)\}/g, (_, nome: string) => valores[nome] ?? "");
+function sentence(template: string, values: Record<string, string>): string {
+
+
+  return template.replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? "");
 }
 
-/** Lê o corpo aos poucos e PARA ao passar do teto — `null` quando passou. */
-async function lerAteOTeto(resposta: Response): Promise<Uint8Array | null> {
-  const leitor = resposta.body?.getReader();
-  if (!leitor) return new Uint8Array(0);
-  const pedacos: Uint8Array[] = [];
-  let recebido = 0;
+
+async function readUpToLimit(response: Response): Promise<Uint8Array | null> {
+  const reader = response.body?.getReader();
+  if (!reader) return new Uint8Array(0);
+  const pieces: Uint8Array[] = [];
+  let received = 0;
   for (;;) {
-    const { done, value } = await leitor.read();
+    const { done, value } = await reader.read();
     if (done) break;
-    recebido += value.byteLength;
-    if (recebido > TAMANHO_MAXIMO_DA_FOTO) {
-      await leitor.cancel().catch(() => undefined);
+    received += value.byteLength;
+    if (received > TAMANHO_MAXIMO_DA_FOTO) {
+      await reader.cancel().catch(() => undefined);
       return null;
     }
-    pedacos.push(value);
+    pieces.push(value);
   }
-  const bytes = new Uint8Array(recebido);
-  let posicao = 0;
-  for (const pedaco of pedacos) {
-    bytes.set(pedaco, posicao);
-    posicao += pedaco.byteLength;
+  const bytes = new Uint8Array(received);
+  let position = 0;
+  for (const piece of pieces) {
+    bytes.set(piece, position);
+    position += piece.byteLength;
   }
   return bytes;
 }
 
-/** Devolve os BYTES e o tipo, ou o motivo em português, já traduzido, para a linha. */
-async function baixar(
+
+async function download(
   url: string,
-  t: Pedido["t"],
+  t: Request["t"],
 ): Promise<{ bytes: Uint8Array; tipo: TipoDeLogo } | { motivo: string }> {
-  let alvo = url;
-  for (let salto = 0; salto <= MAXIMO_DE_SALTOS; salto += 1) {
+  let target = url;
+  for (let jump = 0; jump <= MAX_JUMPS; jump += 1) {
     try {
-      await assertUrlDeMidiaSegura(alvo);
+      await assertUrlDeMidiaSegura(target);
     } catch {
       return {
-        motivo: frase(t("the photo points to an address the server can't access: {url}"), {
-          url: alvo,
+        motivo: sentence(t("the photo points to an address the server can't access: {url}"), {
+          url: target,
         }),
       };
     }
 
-    let resposta: Response;
+    let response: Response;
     try {
-      resposta = await fetch(alvo, {
+      response = await fetch(target, {
         redirect: "manual",
-        signal: AbortSignal.timeout(PRAZO_MS),
+        signal: AbortSignal.timeout(DEADLINE_MS),
       });
     } catch {
-      return { motivo: frase(t("I couldn't download the photo: {url}"), { url: alvo }) };
+      return { motivo: sentence(t("I couldn't download the photo: {url}"), { url: target }) };
     }
 
-    const desvio = resposta.headers.get("location");
-    if (resposta.status >= 300 && resposta.status < 400 && desvio) {
+    const deviation = response.headers.get("location");
+    if (response.status >= 300 && response.status < 400 && deviation) {
       try {
-        alvo = new URL(desvio, alvo).toString();
+        target = new URL(deviation, target).toString();
       } catch {
-        return { motivo: frase(t("I couldn't download the photo: {url}"), { url: alvo }) };
+        return { motivo: sentence(t("I couldn't download the photo: {url}"), { url: target }) };
       }
       continue;
     }
-    if (!resposta.ok) {
+    if (!response.ok) {
       return {
-        motivo: frase(t("I couldn't download the photo (HTTP {status}): {url}"), {
-          status: String(resposta.status),
-          url: alvo,
+        motivo: sentence(t("I couldn't download the photo (HTTP {status}): {url}"), {
+          status: String(response.status),
+          url: target,
         }),
       };
     }
 
-    // Recusa pelo tamanho DECLARADO sem ler nada (como a rota de fotos da tela);
-    // a contagem durante a leitura é o check autoritativo.
-    const declarado = Number(resposta.headers.get("content-length") ?? 0);
-    if (declarado > TAMANHO_MAXIMO_DA_FOTO) {
-      await resposta.body?.cancel().catch(() => undefined);
-      return { motivo: frase(t("the photo is over 5 MB: {url}"), { url: alvo }) };
+
+
+    const declared = Number(response.headers.get("content-length") ?? 0);
+    if (declared > TAMANHO_MAXIMO_DA_FOTO) {
+      await response.body?.cancel().catch(() => undefined);
+      return { motivo: sentence(t("the photo is over 5 MB: {url}"), { url: target }) };
     }
     let bytes: Uint8Array | null;
     try {
-      bytes = await lerAteOTeto(resposta);
+      bytes = await readUpToLimit(response);
     } catch {
-      // Headers válidos não garantem corpo completo: o prazo ou a conexão
-      // podem falhar durante a leitura. A recusa permite limpar fotos parciais.
-      return { motivo: frase(t("I couldn't download the photo: {url}"), { url: alvo }) };
+
+
+      return { motivo: sentence(t("I couldn't download the photo: {url}"), { url: target }) };
     }
     if (!bytes) {
-      return { motivo: frase(t("the photo is over 5 MB: {url}"), { url: alvo }) };
+      return { motivo: sentence(t("the photo is over 5 MB: {url}"), { url: target }) };
     }
-    const tipo = farejarTipo(bytes);
-    if (!tipo) {
+    const type = farejarTipo(bytes);
+    if (!type) {
       return {
-        motivo: frase(t("the address didn't return a JPG or PNG photo: {url}"), { url: alvo }),
+        motivo: sentence(t("the address didn't return a JPG or PNG photo: {url}"), { url: target }),
       };
     }
-    return { bytes, tipo };
+    return { bytes, tipo: type };
   }
 
-  return { motivo: frase(t("the link redirects too many times: {url}"), { url }) };
+  return { motivo: sentence(t("the link redirects too many times: {url}"), { url }) };
 }
 
-/** Baixa e guarda TODAS as fotos da linha, na ordem em que vieram — ou nenhuma. */
-export async function guardarFotosPorUrl(pedido: Pedido): Promise<ResultadoDasFotos> {
-  const { orgId, produtoId, urls, t } = pedido;
-  const caminhos: string[] = [];
 
-  const limpar = async (): Promise<void> => {
-    if (caminhos.length === 0) return;
-    await createAdminClient().storage.from(BUCKET_DAS_FOTOS).remove([...caminhos]);
+export async function guardarFotosPorUrl(request: Request): Promise<ResultadoDasFotos> {
+  const { orgId, produtoId: productId, urls, t } = request;
+  const paths: string[] = [];
+
+  const clear = async (): Promise<void> => {
+    if (paths.length === 0) return;
+    await createAdminClient().storage.from(BUCKET_DAS_FOTOS).remove([...paths]);
   };
 
   for (const url of urls) {
-    const baixada = await baixar(url, t);
-    if ("motivo" in baixada) {
-      await limpar();
-      return { ok: false, motivo: baixada.motivo };
+    const downloaded = await download(url, t);
+    if ("motivo" in downloaded) {
+      await clear();
+      return { ok: false, motivo: downloaded.motivo };
     }
-    const { tipo } = baixada;
-    const caminho = `${orgId}/${produtoId}/${randomUUID()}.${extensaoDe(tipo)}`;
+    const { tipo: type } = downloaded;
+    const path = `${orgId}/${productId}/${randomUUID()}.${extensaoDe(type)}`;
     const { error } = await createAdminClient()
       .storage.from(BUCKET_DAS_FOTOS)
-      .upload(caminho, baixada.bytes, { contentType: tipo, upsert: false });
+      .upload(path, downloaded.bytes, { contentType: type, upsert: false });
     if (error) {
-      await limpar();
-      return { ok: false, motivo: frase(t("I couldn't store the photo: {url}"), { url }) };
+      await clear();
+      return { ok: false, motivo: sentence(t("I couldn't store the photo: {url}"), { url }) };
     }
-    caminhos.push(caminho);
+    paths.push(path);
   }
 
-  return { ok: true, caminhos };
+  return { ok: true, caminhos: paths };
 }

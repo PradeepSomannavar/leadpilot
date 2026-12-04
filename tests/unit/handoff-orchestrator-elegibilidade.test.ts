@@ -4,12 +4,12 @@ const CONV = "44444444-4444-4444-8444-444444444444";
 const ORG = "22222222-2222-4222-8222-222222222222";
 const CONTACT = "66666666-6666-4666-8666-666666666666";
 
-const avisarLeadDoCrm = vi.fn(async (..._a: unknown[]) => ({ avisado: true }));
-const decidir = vi.fn();
+const warnLeadCrm = vi.fn(async (..._a: unknown[]) => ({ avisado: true }));
+const decide = vi.fn();
 
-vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({ avisarLeadDoCrm: (...a: unknown[]) => avisarLeadDoCrm(...a) }));
+vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({ avisarLeadDoCrm: (...a: unknown[]) => warnLeadCrm(...a) }));
 vi.mock("@/lib/ai/elegibilidade/consulta-supabase", () => ({
-  decidirElegibilidadeDaConversaViaSupabase: (...a: unknown[]) => decidir(...a),
+  decidirElegibilidadeDaConversaViaSupabase: (...a: unknown[]) => decide(...a),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
@@ -48,35 +48,35 @@ beforeEach(() => {
   updates.length = 0;
 });
 
-describe("triggerHandoff · gate de elegibilidade", () => {
-  it("gate 'allowlist' + não autorizado (bloqueioPorAllowlist) → NÃO dispara, NÃO avisa, NÃO mexe na conversa", async () => {
-    decidir.mockResolvedValue({ permite: false, motivo: "sem_autorizacao", bloqueioPorAllowlist: true });
+describe("triggerHandoff · eligibility gate", () => {
+  it("gate 'allowlist' + unauthorized (lockByAllowlist) → DOES NOT trigger, DOES NOT warn, DOES NOT interfere with the conversation", async () => {
+    decide.mockResolvedValue({ permite: false, motivo: "sem_autorizacao", bloqueioPorAllowlist: true });
     const r = await triggerHandoff({ conversationId: CONV, organizationId: ORG, reason: "low_sentiment", origem: "sentimento" });
     expect(r.triggered).toBe(false);
     expect(r.reason).toContain("nao_elegivel");
-    expect(avisarLeadDoCrm).not.toHaveBeenCalled();
+    expect(warnLeadCrm).not.toHaveBeenCalled();
     expect(updates).toHaveLength(0);
   });
 
-  it("já duravelmente silenciada (conversa_silenciada) → NÃO re-dispara nem re-avisa", async () => {
-    decidir.mockResolvedValue({ permite: false, motivo: "conversa_silenciada", bloqueioPorAllowlist: false });
+  it("already permanently silenced (silenced_conversation) → DOES NOT re-trigger or re-warn", async () => {
+    decide.mockResolvedValue({ permite: false, motivo: "conversa_silenciada", bloqueioPorAllowlist: false });
     const r = await triggerHandoff({ conversationId: CONV, organizationId: ORG, reason: "low_confidence", origem: "legado_confianca" });
     expect(r.triggered).toBe(false);
-    expect(avisarLeadDoCrm).not.toHaveBeenCalled();
+    expect(warnLeadCrm).not.toHaveBeenCalled();
   });
 
-  it("erro ao ler elegibilidade → NÃO dispara (fail-closed, o evento re-tenta)", async () => {
-    decidir.mockRejectedValue(new Error("db down"));
+  it("error reading eligibility → DOES NOT fire (fail-closed, the event re-tries)", async () => {
+    decide.mockRejectedValue(new Error("db down"));
     const r = await triggerHandoff({ conversationId: CONV, organizationId: ORG, reason: "low_sentiment", origem: "sentimento" });
     expect(r.triggered).toBe(false);
     expect(r.reason).toBe("elegibilidade_indeterminada");
-    expect(avisarLeadDoCrm).not.toHaveBeenCalled();
+    expect(warnLeadCrm).not.toHaveBeenCalled();
   });
 
-  it("conversa elegível (permite) → segue: avisa o lead", async () => {
-    decidir.mockResolvedValue({ permite: true, motivo: "autorizado", bloqueioPorAllowlist: false });
+  it("eligible conversation (allows) → follows: notifies the lead", async () => {
+    decide.mockResolvedValue({ permite: true, motivo: "autorizado", bloqueioPorAllowlist: false });
     const r = await triggerHandoff({ conversationId: CONV, organizationId: ORG, reason: "requested_human", origem: "legado_pedido" });
-    expect(avisarLeadDoCrm).toHaveBeenCalledOnce();
+    expect(warnLeadCrm).toHaveBeenCalledOnce();
     expect(r.triggered).toBe(true);
   });
 });

@@ -1,0 +1,111 @@
+{
+  "capturedAtUtc": "20261202T191159Z",
+  "status": "passed",
+  "lexicalFixtures": 7,
+  "files": [
+    {
+      "file": "evidence/triagem-15set-l10/883-preparo-google-do-dono.sql",
+      "changed_comments": 9,
+      "total_comments": 12,
+      "manifest_lines": 0,
+      "comment_on_literals": 0,
+      "noncomment_sha256": "e46f0ade5deaf8d1000edc482ba4b6d584137e3dc5863f013fafe2fb54e9f13d"
+    },
+    {
+      "file": "evidence/triagem-15set-l11/897-preparo-google-do-dono.sql",
+      "changed_comments": 14,
+      "total_comments": 19,
+      "manifest_lines": 0,
+      "comment_on_literals": 0,
+      "noncomment_sha256": "20fedf91eef9b284682f5a085f4d5828dc46ae32d24af8786538d98156957c28"
+    },
+    {
+      "file": "experiments/extensoes/events/fixture.sql",
+      "changed_comments": 3,
+      "total_comments": 3,
+      "manifest_lines": 0,
+      "comment_on_literals": 0,
+      "noncomment_sha256": "c4633f123a0b08a2cb31ad470539f7b3bd91dedb8b5c0101b02b505bc40c0e15"
+    },
+    {
+      "file": "experiments/extensoes/state/additive.sql",
+      "changed_comments": 1,
+      "total_comments": 1,
+      "manifest_lines": 0,
+      "comment_on_literals": 0,
+      "noncomment_sha256": "3ab3c2728e42b2a14a282485217f5664c7368777141e627532f8d69b983a9ff5"
+    },
+    {
+      "file": "experiments/extensoes/state/fixture.sql",
+      "changed_comments": 9,
+      "total_comments": 9,
+      "manifest_lines": 0,
+      "comment_on_literals": 0,
+      "noncomment_sha256": "36b6154301951555ac9e53979c506ceb6978cdd61929f332046c03b397125073"
+    },
+    {
+      "file": "experiments/extensoes/state/incompatible.sql",
+      "changed_comments": 2,
+      "total_comments": 2,
+      "manifest_lines": 0,
+      "comment_on_literals": 0,
+      "noncomment_sha256": "bb761b253c88c1e247d27abbb333ff20c98c38f23b2614eecf1eb9593614c13b"
+    },
+    {
+      "file": "scripts/selfhost-prelude.sql",
+      "changed_comments": 21,
+      "total_comments": 25,
+      "manifest_lines": 0,
+      "comment_on_literals": 0,
+      "noncomment_sha256": "0e9f331c5bca29e2e89b7447b51e6bcc12b739f6888ee447f4f08e695e9d7e0e"
+    },
+    {
+      "file": "supabase/baseline.sql",
+      "changed_comments": 3730,
+      "total_comments": 20727,
+      "manifest_lines": 88,
+      "comment_on_literals": 523,
+      "noncomment_sha256": "f4d23d500624ce60dca0e8e206e8498834baa3840bfa72f6d4dcc4d8c30a3f8c"
+    },
+    {
+      "file": "supabase/diagnostico/demandas-derivadas-de-arquivada.sql",
+      "changed_comments": 70,
+      "total_comments": 87,
+      "manifest_lines": 0,
+      "comment_on_literals": 0,
+      "noncomment_sha256": "cfa02082bda4e18b8c39c978aae0f0f77d04dcf01f6b50997f7db07f9e6ee1f3"
+    },
+    {
+      "file": "tests/invariants/rbac-avaliacao-unica-count-context.sql",
+      "changed_comments": 0,
+      "total_comments": 0,
+      "manifest_lines": 0,
+      "comment_on_literals": 0,
+      "noncomment_sha256": "b9aa5f8ce851c4a7492d69bd3e4f9ff1cf616500e99533b08db67d73c634a2a9"
+    },
+    {
+      "file": "tests/invariants/rbac-avaliacao-unica-count-role.sql",
+      "changed_comments": 0,
+      "total_comments": 0,
+      "manifest_lines": 0,
+      "comment_on_literals": 0,
+      "noncomment_sha256": "7b86b623e2185fcdbc5857b0f501fb3117e29ebf77b8ab1668f5318476f8bd32"
+    },
+    {
+      "file": "tests/invariants/rbac-avaliacao-unica.fixture.sql",
+      "changed_comments": 1,
+      "total_comments": 1,
+      "manifest_lines": 0,
+      "comment_on_literals": 0,
+      "noncomment_sha256": "62728ef83634d6ee613ba0cf5371308f8c81949511eefa8cd2828d6386b3bcaa"
+    },
+    {
+      "file": "tests/invariants/visibilidade-papel-unico.sql",
+      "changed_comments": 4,
+      "total_comments": 4,
+      "manifest_lines": 0,
+      "comment_on_literals": 0,
+      "noncomment_sha256": "5e33ff4be81daa6571894d0340ff09d2464ce5fff7e9423fa38217e8ce1889d8"
+    }
+  ]
+}

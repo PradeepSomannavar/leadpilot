@@ -1,7 +1,4 @@
-/**
- * Adapter fino que pluga `applyReactivityEvent` (lib/followup/reactivity.ts)
- * no dispatcher genérico do event_log — mesmo padrão de …
- */
+
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { aplicarTextoNosFollowups, textoDoPayloadInbound } from "@/lib/followup/aplicar-inbound";
 import { canalDoEventoDesativado } from "@/lib/channels/desativado";
@@ -17,8 +14,8 @@ export const followupReactivityHandler: EventHandler = {
   async handle(row): Promise<HandlerResult> {
     try {
       const admin = createAdminClient();
-      // Canal DESATIVADO (#2329): o fluxo não anda com mensagem de um canal
-      // que o operador desligou — a entrega foi gravada, mas ninguém está …
+
+
       if (await canalDoEventoDesativado(admin, row.organization_id, row.payload)) {
         return {
           consumer_key: FOLLOWUP_REACTIVITY_HANDLER_KEY,

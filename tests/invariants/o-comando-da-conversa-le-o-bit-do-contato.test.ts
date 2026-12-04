@@ -4,15 +4,15 @@ import { lastLine, sql } from "./gov-helpers";
 
 const ORG = "aaaaaaaa-0000-4000-8000-00000000d101";
 const SESS = "aaaaaaaa-0000-4000-8000-00000000d102";
-const C1 = "aaaaaaaa-0000-4000-8000-00000000d1c1";
-const C2 = "aaaaaaaa-0000-4000-8000-00000000d1c2";
-const V1 = "aaaaaaaa-0000-4000-8000-00000000d1e1";
-const V2 = "aaaaaaaa-0000-4000-8000-00000000d1e2";
+const C_1 = "aaaaaaaa-0000-4000-8000-00000000d1c1";
+const C_2 = "aaaaaaaa-0000-4000-8000-00000000d1c2";
+const V_1 = "aaaaaaaa-0000-4000-8000-00000000d1e1";
+const V_2 = "aaaaaaaa-0000-4000-8000-00000000d1e2";
 
-const AGENTE = "aaaaaaaa-0000-4000-8000-00000000d1a1";
-const VERSAO = "aaaaaaaa-0000-4000-8000-00000000d1a2";
+const AGENT = "aaaaaaaa-0000-4000-8000-00000000d1a1";
+const VERSION = "aaaaaaaa-0000-4000-8000-00000000d1a2";
 
-function semear() {
+function seed() {
   sql(`
     delete from conversations where organization_id = '${ORG}';
     delete from contacts where organization_id = '${ORG}';
@@ -25,89 +25,89 @@ function semear() {
     insert into channel_sessions (id, organization_id, webhook_secret_encrypted, waha_session_name)
       values ('${SESS}', '${ORG}', '\\x00', 'bit-2739');
     insert into ai_agents (id, organization_id, name, system_prompt)
-      values ('${AGENTE}', '${ORG}', 'Bit', 'prompt');
+      values ('${AGENT}', '${ORG}', 'Bit', 'prompt');
     insert into ai_agent_versions (id, organization_id, agent_id, version_number, system_prompt, provider, model, channel_session_id, status, published_at)
-      values ('${VERSAO}', '${ORG}', '${AGENTE}', 1, 'prompt', 'anthropic', 'claude-sonnet-4-6', '${SESS}', 'published', now());
-    update ai_agents set published_version_id = '${VERSAO}' where id = '${AGENTE}';
+      values ('${VERSION}', '${ORG}', '${AGENT}', 1, 'prompt', 'anthropic', 'claude-sonnet-4-6', '${SESS}', 'published', now());
+    update ai_agents set published_version_id = '${VERSION}' where id = '${AGENT}';
     insert into contacts (id, organization_id, force_human, is_blocked)
-      values ('${C1}', '${ORG}', false, false), ('${C2}', '${ORG}', false, false);
+      values ('${C_1}', '${ORG}', false, false), ('${C_2}', '${ORG}', false, false);
     insert into conversations (id, organization_id, contact_id, channel_session_id, status)
-      values ('${V1}', '${ORG}', '${C1}', '${SESS}', 'open');
+      values ('${V_1}', '${ORG}', '${C_1}', '${SESS}', 'open');
   `);
 }
 
-const comandoDaConversa = (id: string): string =>
+const commandOfConversation = (id: string): string =>
   lastLine(
     sql(`select public.comando_da_conversa(c) from public.conversations c where c.id = '${id}'`),
   );
 
-const bitDaConversa = (id: string): boolean =>
+const bitOfConversation = (id: string): boolean =>
   lastLine(sql(`select c.contato_trava_humano::text from public.conversations c where c.id = '${id}'`)) ===
   "true";
 
-describe("o comando da conversa lê o bit do contato (#2739)", () => {
-  it("⭐ o contato muda force_human/is_blocked e a CONVERSA muda junto, sem tocá-la", () => {
-    semear();
-    expect(comandoDaConversa(V1), "contato limpo → automático").toBe("automatico");
+describe("conversation command reads contact bit (#2739)", () => {
+  it("⭐ the contact changes force_human/is_blocked and the CONVERSATION changes along with it, without touching it", () => {
+    seed();
+    expect(commandOfConversation(V_1), "contato limpo → automático").toBe("automatico");
 
-    sql(`update public.contacts set force_human = true where id = '${C1}'`);
-    expect(comandoDaConversa(V1), "force_human=true não chegou à conversa").toBe("aguardando");
-    expect(bitDaConversa(V1)).toBe(true);
+    sql(`update public.contacts set force_human = true where id = '${C_1}'`);
+    expect(commandOfConversation(V_1), "force_human=true não chegou à conversa").toBe("aguardando");
+    expect(bitOfConversation(V_1)).toBe(true);
 
-    sql(`update public.contacts set force_human = false, is_blocked = true where id = '${C1}'`);
-    expect(comandoDaConversa(V1), "is_blocked=true não chegou à conversa").toBe("aguardando");
-    expect(bitDaConversa(V1)).toBe(true);
+    sql(`update public.contacts set force_human = false, is_blocked = true where id = '${C_1}'`);
+    expect(commandOfConversation(V_1), "is_blocked=true não chegou à conversa").toBe("aguardando");
+    expect(bitOfConversation(V_1)).toBe(true);
 
-    sql(`update public.contacts set is_blocked = false where id = '${C1}'`);
-    expect(comandoDaConversa(V1), "o contato voltou limpo e a conversa ficou travada").toBe(
+    sql(`update public.contacts set is_blocked = false where id = '${C_1}'`);
+    expect(commandOfConversation(V_1), "o contato voltou limpo e a conversa ficou travada").toBe(
       "automatico",
     );
-    expect(bitDaConversa(V1)).toBe(false);
+    expect(bitOfConversation(V_1)).toBe(false);
   });
 
-  it("⭐ trocar o CONTATO da conversa troca a trava junto (e a do anterior sai)", () => {
-    semear();
-    sql(`update public.contacts set force_human = true where id = '${C2}'`);
+  it("⭐ changing the CONTACT of the conversation changes the lock together (and the previous one comes off)", () => {
+    seed();
+    sql(`update public.contacts set force_human = true where id = '${C_2}'`);
 
-    sql(`update public.conversations set contact_id = '${C2}' where id = '${V1}'`);
-    expect(comandoDaConversa(V1), "a conversa trocou para um contato travado e seguiu automática").toBe(
+    sql(`update public.conversations set contact_id = '${C_2}' where id = '${V_1}'`);
+    expect(commandOfConversation(V_1), "a conversa trocou para um contato travado e seguiu automática").toBe(
       "aguardando",
     );
 
-    sql(`update public.conversations set contact_id = '${C1}' where id = '${V1}'`);
-    expect(comandoDaConversa(V1), "a conversa voltou para o contato limpo e ficou travada").toBe(
+    sql(`update public.conversations set contact_id = '${C_1}' where id = '${V_1}'`);
+    expect(commandOfConversation(V_1), "a conversa voltou para o contato limpo e ficou travada").toBe(
       "automatico",
     );
   });
 
-  it("⭐ o silêncio vence SEM escrita: a conversa muda de aba sozinha", () => {
-    semear();
+  it("⭐ silence wins WITHOUT writing: the conversation changes tabs by itself", () => {
+    seed();
     sql(`
       insert into conversations (id, organization_id, contact_id, channel_session_id, status, bot_silenced_until)
-        values ('${V2}', '${ORG}', '${C2}', '${SESS}', 'open', now() + interval '1 second')
+        values ('${V_2}', '${ORG}', '${C_2}', '${SESS}', 'open', now() + interval '1 second')
     `);
 
-    expect(comandoDaConversa(V2), "silêncio vigente → aguardando").toBe("aguardando");
+    expect(commandOfConversation(V_2), "silêncio vigente → aguardando").toBe("aguardando");
 
-    // O RELÓGIO passa, e NENHUMA linha é escrita no meio: é o que o desenho do
-    // #1921 não sobrevivia (o comando ficava congelado na escrita).
+
+
     sql(`select pg_sleep(1.4)`);
 
-    expect(comandoDaConversa(V2), "o silêncio venceu e a conversa ficou presa em aguardando").toBe(
+    expect(commandOfConversation(V_2), "o silêncio venceu e a conversa ficou presa em aguardando").toBe(
       "automatico",
     );
   });
 
-  it("a definição EM VIGOR lê a coluna e não tem subconsulta a contacts (prova estrutural)", () => {
-    const definicao = sql(
+  it("the definition IN FORCE reads the column and has no subquery for contacts (structural proof)", () => {
+    const definition = sql(
       `select pg_get_functiondef('public.comando_da_conversa(public.conversations)'::regprocedure)`,
     );
 
-    expect(definicao, "o wrapper deixou de ler o bit da linha").toContain("contato_trava_humano");
+    expect(definition, "o wrapper deixou de ler o bit da linha").toContain("contato_trava_humano");
     expect(
-      definicao,
+      definition,
       "voltou a resolver o contato por linha — o custo da issue #2739 de volta",
     ).not.toContain("from public.contacts");
-    expect(definicao, "a decisão da 0404 (issue #1571) foi perdida").toContain("SECURITY DEFINER");
+    expect(definition, "a decisão da 0404 (issue #1571) foi perdida").toContain("SECURITY DEFINER");
   });
 });

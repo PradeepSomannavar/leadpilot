@@ -1,4 +1,4 @@
-/** Debounce da indexação, com Redis quando ele existe. */
+
 
 import { Redis } from "@upstash/redis";
 import { env } from "@/lib/env";
@@ -9,7 +9,7 @@ import { validarConfigRedisRest } from "@/lib/redis-config";
 let _redis: Redis | null = null;
 let _fallbackWarned = false;
 
-/** Teto NOSSO para a ida ao Redis. Ver o cabeçalho: sem ele, a promise não volta. */
+
 const TIMEOUT_MS = 2_000;
 
 function getRedis(): Redis | null {
@@ -18,8 +18,8 @@ function getRedis(): Redis | null {
   const url = env.UPSTASH_REDIS_REST_URL;
   const token = env.UPSTASH_REDIS_REST_TOKEN;
 
-  // Conferir a FORMA antes de construir o cliente: com o valor malformado, cada
-  // evento pagaria os 2s do `Promise.race` abaixo para chegar ao mesmo lugar em …
+
+
   const config = validarConfigRedisRest(url, token);
   if (!config.ok) {
     if (!_fallbackWarned) {
@@ -67,7 +67,7 @@ export async function acquireDebounce(key: string, ttlSec: number): Promise<bool
   }
 
   try {
-    // SET NX EX — "OK" quando gravou, null quando a chave já existia.
+
     const result = await Promise.race([
       redis.set(key, "1", { nx: true, ex: ttlSec }),
       new Promise<never>((_, reject) =>

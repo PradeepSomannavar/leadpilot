@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import { lerPlanilha } from "@/lib/catalogo/planilha";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-const planilha = (...linhas: string[]) => linhas.join("\n");
+const spreadsheet = (...rows: string[]) => rows.join("\n");
 
-describe("lê o arquivo que a loja exporta", () => {
-  it("aceita cabeçalho com acento, ponto-e-vírgula e preço em várias grafias", () => {
-    // Excel pt-BR exporta com ";" — o parser detecta sozinho.
+describe("reads the file that the store exports", () => {
+  it("accepts header with accent, semicolon and price in various spellings", () => {
+
     const r = lerPlanilha(
-      planilha(
+      spreadsheet(
         "Código;Produto;Preço;Marca",
         "IP15-128;iPhone 15 128GB;R$ 5.499,00;Apple",
         "PERF-212;212 VIP Men 100ml;449,90;Carolina Herrera",
@@ -26,8 +26,8 @@ describe("lê o arquivo que a loja exporta", () => {
     expect(r.produtos[0]?.marca).toBe("Apple");
   });
 
-  it("pula linha em branco no meio sem chamar de erro", () => {
-    const r = lerPlanilha(planilha("nome,preco", "iPhone 15,5499", "", "MacBook Air,9999"));
+  it("skip blank line in the middle without calling error", () => {
+    const r = lerPlanilha(spreadsheet("nome,preco", "iPhone 15,5499", "", "MacBook Air,9999"));
 
     expect("erro" in r).toBe(false);
     if ("erro" in r) return;
@@ -35,73 +35,73 @@ describe("lê o arquivo que a loja exporta", () => {
     expect(r.erros).toEqual([]);
   });
 
-  it("cada produto carrega a LINHA de onde veio", () => {
-    const r = lerPlanilha(planilha("nome,preco", "iPhone 15,5499", "MacBook,9999"));
+  it("each product carries the LINE from which it came", () => {
+    const r = lerPlanilha(spreadsheet("nome,preco", "iPhone 15,5499", "MacBook,9999"));
 
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos.map((p) => p.linha)).toEqual([2, 3]);
   });
 
-  it("sem coluna de código, o NOME vira a identidade", () => {
-    // É o que permite reimportar a planilha com preço novo e ATUALIZAR em vez
-    // de duplicar — o gesto real da loja quando o dólar muda.
-    const r = lerPlanilha(planilha("produto,valor", "iPhone 15 128GB,5499"));
+  it("without a code column, the NAME becomes the identity", () => {
+
+
+    const r = lerPlanilha(spreadsheet("produto,valor", "iPhone 15 128GB,5499"));
 
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos[0]?.codigo).toBe("iPhone 15 128GB");
   });
 });
 
-describe("nome longo demais para o código não vira o código de OUTRO produto", () => {
-  const IMPORTADO = "Perfume Importado Masculino Amadeirado Frasco Grande Edicao Especial";
+describe("name too long for the code does not become the code for ANOTHER product", () => {
+  const IMPORTED = "Perfume Importado Masculino Amadeirado Frasco Grande Edicao Especial";
 
-  it("dois nomes que só diferem depois do caractere 60 entram como DOIS produtos", () => {
-    const de100 = `${IMPORTADO} 100ml`;
-    const de200 = `${IMPORTADO} 200ml`;
-    // Trava do caso: os dois nomes compartilham os 60 primeiros caracteres.
-    expect(de100.slice(0, 60)).toBe(de200.slice(0, 60));
+  it("two names that only differ after character 60 enter as TWO products", () => {
+    const of100 = `${IMPORTED} 100ml`;
+    const of200 = `${IMPORTED} 200ml`;
 
-    const r = lerPlanilha(planilha("nome,preco", `${de100},89,90`, `${de200},129,90`));
+    expect(of100.slice(0, 60)).toBe(of200.slice(0, 60));
+
+    const r = lerPlanilha(spreadsheet("nome,preco", `${of100},89,90`, `${of200},129,90`));
 
     if ("erro" in r) throw new Error(r.erro);
-    // Antes, a segunda linha voltava como "código repetido na planilha" e o
-    // produto simplesmente não existia para o agente.
+
+
     expect(r.erros).toEqual([]);
     expect(r.produtos).toHaveLength(2);
     expect(r.produtos[0]?.codigo).not.toBe(r.produtos[1]?.codigo);
   });
 
-  it("o código não termina em espaço: a tela grava a MESMA identidade", () => {
-    const de100 = `${IMPORTADO} 100ml`;
-    // Trava do caso: o 60º caractere é um espaço — sem isso este teste deixa de
-    // exercitar o corte-antes-do-colapso.
-    expect(de100[59]).toBe(" ");
+  it("the code does not end in a space: the screen records the SAME identity", () => {
+    const of100 = `${IMPORTED} 100ml`;
 
-    const r = lerPlanilha(planilha("nome,preco", `${de100},89,90`));
+
+    expect(of100[59]).toBe(" ");
+
+    const r = lerPlanilha(spreadsheet("nome,preco", `${of100},89,90`));
 
     if ("erro" in r) throw new Error(r.erro);
-    const codigo = r.produtos[0]?.codigo ?? "";
-    expect(codigo).toBe(codigo.trim());
-    expect(codigo).not.toMatch(/ {2}/);
-    expect(codigo.length).toBeLessThanOrEqual(60);
+    const code = r.produtos[0]?.codigo ?? "";
+    expect(code).toBe(code.trim());
+    expect(code).not.toMatch(/ {2}/);
+    expect(code.length).toBeLessThanOrEqual(60);
   });
 
-  it("reimportar a mesma planilha dá o MESMO código (atualiza em vez de duplicar)", () => {
-    const linha = `${IMPORTADO} 100ml,89,90`;
-    const primeira = lerPlanilha(planilha("nome,preco", linha));
-    const segunda = lerPlanilha(planilha("nome,preco", linha));
+  it("re-importing the same spreadsheet gives the SAME code (updates instead of duplicating)", () => {
+    const row = `${IMPORTED} 100ml,89,90`;
+    const first = lerPlanilha(spreadsheet("nome,preco", row));
+    const second = lerPlanilha(spreadsheet("nome,preco", row));
 
-    if ("erro" in primeira || "erro" in segunda) throw new Error("planilha recusada");
-    expect(primeira.produtos[0]?.codigo).toBe(segunda.produtos[0]?.codigo);
+    if ("erro" in first || "erro" in second) throw new Error("planilha recusada");
+    expect(first.produtos[0]?.codigo).toBe(second.produtos[0]?.codigo);
   });
 
-  it("código escrito à mão maior que a coluna também não colide", () => {
-    const prefixo = "SKU-LOJA-2026-CONDICIONADOR-PROFISSIONAL-RECONSTRUCAO-TOTAL-QUERATINA-";
+  it("Handwritten code longer than the column also doesn't collide", () => {
+    const prefix = "SKU-LOJA-2026-CONDICIONADOR-PROFISSIONAL-RECONSTRUCAO-TOTAL-QUERATINA-";
     const r = lerPlanilha(
-      planilha(
+      spreadsheet(
         "codigo,nome,preco",
-        `${prefixo}MANHA,Condicionador Manhã,89,90`,
-        `${prefixo}NOITE,Condicionador Noite,89,90`,
+        `${prefix}MANHA,Condicionador Manhã,89,90`,
+        `${prefix}NOITE,Condicionador Noite,89,90`,
       ),
     );
 
@@ -112,47 +112,47 @@ describe("nome longo demais para o código não vira o código de OUTRO produto"
   });
 });
 
-describe("recusa o que não dá para ler — e diz onde", () => {
-  it("preço ilegível vira erro COM o valor cru e o número da linha", () => {
+describe("refuses what you can’t read — and tells you where", () => {
+  it("illegible price becomes an error WITH the raw value and line number", () => {
     const r = lerPlanilha(
-      planilha("nome,preco", "iPhone 15,5499", "MacBook,sob consulta", "AirPods,1299"),
+      spreadsheet("nome,preco", "iPhone 15,5499", "MacBook,sob consulta", "AirPods,1299"),
     );
 
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos).toHaveLength(2);
     expect(r.erros).toHaveLength(1);
-    // A linha 3 é a que a pessoa vê na planilha, contando o cabeçalho.
+
     expect(r.erros[0]?.linha).toBe(3);
     expect(r.erros[0]?.motivo).toContain("sob consulta");
   });
 
-  it("recusa a planilha INTEIRA quando falta nome ou preço, antes de processar", () => {
-    // Dizer isso de saída evita um relatório com 300 erros idênticos.
-    const r = lerPlanilha(planilha("marca,categoria", "Apple,Celular"));
+  it("refuses the ENTIRE spreadsheet when name or price is missing, before processing", () => {
+
+    const r = lerPlanilha(spreadsheet("marca,categoria", "Apple,Celular"));
 
     expect("erro" in r).toBe(true);
     if (!("erro" in r)) return;
     expect(r.erro).toContain("price");
   });
 
-  it("código repetido na mesma planilha é recusado, não sobrescrito em silêncio", () => {
+  it("code repeated in the same sheet is rejected, not silently overwritten", () => {
     const r = lerPlanilha(
-      planilha("codigo,nome,preco", "IP15,iPhone 15,5499", "IP15,iPhone 15 Pro,7999"),
+      spreadsheet("codigo,nome,preco", "IP15,iPhone 15,5499", "IP15,iPhone 15 Pro,7999"),
     );
 
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos).toHaveLength(1);
     expect(r.erros[0]?.motivo).toContain("duplicate code in the spreadsheet (\"IP15\") — already on row");
-    // A mensagem aponta a OUTRA linha do par: a recusada já vem no `linha`.
+
     expect(r.erros[0]).toMatchObject({ linha: 3 });
     expect(r.erros[0]?.motivo).toContain("already on row 2");
   });
 });
 
-describe("o código não diferencia maiúsculas", () => {
-  it("IP15 e ip15 na mesma planilha: a segunda linha é recusada citando a primeira", () => {
+describe("the code is not case sensitive", () => {
+  it("IP15 and ip15 in the same spreadsheet: the second line is rejected citing the first", () => {
     const r = lerPlanilha(
-      planilha(
+      spreadsheet(
         "codigo,nome,preco",
         "IP15,iPhone 15 128GB,5499",
         "ip15,iPhone 15 128GB (importado),4999",
@@ -170,9 +170,9 @@ describe("o código não diferencia maiúsculas", () => {
     ]);
   });
 
-  it("IP15 e IP16 entram os dois", () => {
+  it("IP15 and IP16 both come in", () => {
     const r = lerPlanilha(
-      planilha("codigo,nome,preco", "IP15,iPhone 15,5499", "IP16,iPhone 16,6499"),
+      spreadsheet("codigo,nome,preco", "IP15,iPhone 15,5499", "IP16,iPhone 16,6499"),
     );
 
     if ("erro" in r) throw new Error(r.erro);
@@ -182,8 +182,8 @@ describe("o código não diferencia maiúsculas", () => {
 
 
 
-  it("o código entra na mensagem como foi escrito, mesmo parecendo placeholder", () => {
-    const r = lerPlanilha(planilha("codigo,nome,preco", "X{linha}$&,Um,10", "x{linha}$&,Dois,20"));
+  it("the code enters the message as written, even though it looks like a placeholder", () => {
+    const r = lerPlanilha(spreadsheet("codigo,nome,preco", "X{linha}$&,Um,10", "x{linha}$&,Dois,20"));
 
     if ("erro" in r) throw new Error(r.erro);
     expect(r.erros[0]?.motivo).toBe(
@@ -192,18 +192,18 @@ describe("o código não diferencia maiúsculas", () => {
   });
 });
 
-describe("a coluna de estoque AUSENTE não é estoque zero", () => {
-  it("sem coluna de quantidade, o produto não é controlado por estoque", () => {
-    // A distinção decide se o agente enxerga o catálogo: marcado como
-    // controlado com zero unidades, todo produto sumiria da busca.
-    const r = lerPlanilha(planilha("nome,preco", "Decant 10ml,89,90"));
+describe("the MISSING stock column is not zero stock", () => {
+  it("without quantity column, the product is not stock controlled", () => {
+
+
+    const r = lerPlanilha(spreadsheet("nome,preco", "Decant 10ml,89,90"));
 
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos[0]?.controla_estoque).toBe(false);
   });
 
-  it("com a coluna, o estoque é respeitado", () => {
-    const r = lerPlanilha(planilha("nome,preco,estoque", "iPhone 15,5499,3"));
+  it("with the column, the stock is respected", () => {
+    const r = lerPlanilha(spreadsheet("nome,preco,estoque", "iPhone 15,5499,3"));
 
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos[0]?.controla_estoque).toBe(true);
@@ -211,11 +211,11 @@ describe("a coluna de estoque AUSENTE não é estoque zero", () => {
   });
 });
 
-describe("coluna desconhecida é relatada, não ignorada em silêncio", () => {
-  it("avisa o que não foi usado", () => {
-    // Quem mandou a planilha precisa saber que a coluna "Fornecedor" não entrou
-    // — senão vai procurar por ela depois e concluir que o sistema perdeu dado.
-    const r = lerPlanilha(planilha("nome,preco,Fornecedor", "iPhone 15,5499,Distribuidora X"));
+describe("unknown column is reported, not ignored silently", () => {
+  it("Notifies what has not been used", () => {
+
+
+    const r = lerPlanilha(spreadsheet("nome,preco,Fornecedor", "iPhone 15,5499,Distribuidora X"));
 
     if ("erro" in r) throw new Error(r.erro);
     expect(r.colunasIgnoradas).toEqual(["Fornecedor"]);

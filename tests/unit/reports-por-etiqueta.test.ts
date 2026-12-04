@@ -9,10 +9,10 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const OUTRA_ORG = "99999999-9999-4999-8999-999999999999";
-const USUARIO = "22222222-2222-4222-8222-222222222222";
+const OTHER_ORG = "99999999-9999-4999-8999-999999999999";
+const USER = "22222222-2222-4222-8222-222222222222";
 
-interface Conversa {
+interface Conversation {
   id: string;
   organization_id: string;
   tags: string[];
@@ -24,105 +24,105 @@ interface Conversa {
   last_outbound_at: string | null;
 }
 
-type Filtro = { col: string; op: "eq" | "gte" | "lt" | "is"; valor: unknown };
+type Filter = { col: string; op: "eq" | "gte" | "lt" | "is"; valor: unknown };
 
-let tabela: Conversa[];
-let leituras: Array<{
-  filtros: Filtro[];
-  alternativas: Filtro[][];
+let table: Conversation[];
+let readings: Array<{
+  filtros: Filter[];
+  alternativas: Filter[][];
   ordens: string[];
   de: number;
   ate: number;
 }>;
-let chamadasDeRpc: Array<{ nome: string; p_org: string | undefined }>;
+let callsOfRpc: Array<{ nome: string; p_org: string | undefined }>;
 
-/** Compara como o Postgres: instante, quando a coluna é data; senão texto. */
-function casada(valor: unknown, alvo: unknown, op: Filtro["op"]): boolean {
-  if (op === "is") return (valor ?? null) === alvo;
-  const a = Date.parse(String(valor));
-  const b = Date.parse(String(alvo));
-  const ehData = !Number.isNaN(a) && !Number.isNaN(b);
-  if (ehData) {
+
+function casada(value: unknown, target: unknown, op: Filter["op"]): boolean {
+  if (op === "is") return (value ?? null) === target;
+  const a = Date.parse(String(value));
+  const b = Date.parse(String(target));
+  const isData = !Number.isNaN(a) && !Number.isNaN(b);
+  if (isData) {
     if (op === "eq") return a === b;
     if (op === "gte") return a >= b;
     return a < b;
   }
-  if (op === "eq") return valor === alvo;
-  if (op === "gte") return String(valor) >= String(alvo);
-  return String(valor) < String(alvo);
+  if (op === "eq") return value === target;
+  if (op === "gte") return String(value) >= String(target);
+  return String(value) < String(target);
 }
 
-function alternativasDe(expr: string): Filtro[][] {
-  return [...expr.matchAll(/and\(([^)]*)\)/g)].map(([, dentro]) =>
-    dentro!.split(",").map((termo) => {
-      const [col, op, ...resto] = termo.split(".");
-      const bruto = resto.join(".");
-      return { col: col!, op: op as Filtro["op"], valor: bruto === "null" ? null : bruto };
+function alternativesOf(expr: string): Filter[][] {
+  return [...expr.matchAll(/and\(([^)]*)\)/g)].map(([, inside]) =>
+    inside!.split(",").map((term) => {
+      const [col, op, ...rest] = term.split(".");
+      const bruto = rest.join(".");
+      return { col: col!, op: op as Filter["op"], valor: bruto === "null" ? null : bruto };
     }),
   );
 }
 
-const linhaCasa = (linha: Conversa, filtros: Filtro[]) =>
-  filtros.every((f) => casada(linha[f.col as keyof Conversa], f.valor, f.op));
+const rowHome = (row: Conversation, filters: Filter[]) =>
+  filters.every((f) => casada(row[f.col as keyof Conversation], f.valor, f.op));
 
-function clientFalso() {
+function clientFalse() {
   return {
-    async rpc(nome: string, args: { p_org?: string }) {
-      chamadasDeRpc.push({ nome, p_org: args.p_org });
-      // `fn_tags_de_conversa_em_uso` é INVOKER: a RLS de `conversations` decide
-      // o que a função enxerga, e `p_org` errado devolve ZERO etiquetas.
-      const usadas = new Set<string>();
-      for (const conversa of tabela) {
-        if (conversa.organization_id !== args.p_org) continue;
-        for (const tag of conversa.tags) usadas.add(tag);
+    async rpc(name: string, args: { p_org?: string }) {
+      callsOfRpc.push({ nome: name, p_org: args.p_org });
+
+
+      const used = new Set<string>();
+      for (const conversation of table) {
+        if (conversation.organization_id !== args.p_org) continue;
+        for (const tag of conversation.tags) used.add(tag);
       }
-      return { data: [...usadas].sort().map((tag) => ({ tag })), error: null };
+      return { data: [...used].sort().map((tag) => ({ tag })), error: null };
     },
-    from(nome: string) {
-      expect(nome).toBe("conversations");
-      const filtros: Filtro[] = [];
-      const ordens: string[] = [];
-      let alternativas: Filtro[][] = [];
-      let de = 0;
-      let ate = Number.MAX_SAFE_INTEGER;
-      const cadeia = {
+    from(name: string) {
+      expect(name).toBe("conversations");
+      const filters: Filter[] = [];
+      const orders: string[] = [];
+      let alternatives: Filter[][] = [];
+      let ofValue = 0;
+      let until = Number.MAX_SAFE_INTEGER;
+      const chain = {
         select() {
-          return cadeia;
+          return chain;
         },
-        eq(col: string, valor: unknown) {
-          filtros.push({ col, op: "eq", valor });
-          return cadeia;
+        eq(col: string, value: unknown) {
+          filters.push({ col, op: "eq", valor: value });
+          return chain;
         },
-        gte(col: string, valor: unknown) {
-          filtros.push({ col, op: "gte", valor });
-          return cadeia;
+        gte(col: string, value: unknown) {
+          filters.push({ col, op: "gte", valor: value });
+          return chain;
         },
-        lt(col: string, valor: unknown) {
-          filtros.push({ col, op: "lt", valor });
-          return cadeia;
+        lt(col: string, value: unknown) {
+          filters.push({ col, op: "lt", valor: value });
+          return chain;
         },
         or(expr: string) {
-          alternativas = alternativasDe(expr);
-          return cadeia;
+          alternatives = alternativesOf(expr);
+          return chain;
         },
         order(col: string) {
-          ordens.push(col);
-          return cadeia;
+          orders.push(col);
+          return chain;
         },
-        range(inicio: number, fim: number) {
-          de = inicio;
-          ate = fim;
-          return cadeia;
+        range(start: number, end: number) {
+          ofValue = start;
+          until = end;
+          return chain;
         },
-        then(resolver: (v: unknown) => unknown): Promise<unknown> {
-          const alvo = tabela.filter(
-            (linha) =>
-              linhaCasa(linha, filtros) &&
-              (alternativas.length === 0 || alternativas.some((alt) => linhaCasa(linha, alt))),
+        then(resolve: (v: unknown) => unknown): Promise<unknown> {
+          const target = table.filter(
+            (row) =>
+              rowHome(row, filters) &&
+              (alternatives.length === 0 || alternatives.some((alt) => rowHome(row, alt))),
           );
-          const ordenado = [...alvo].sort((a, b) => {
-            for (const coluna of ordens) {
-              const col = coluna as keyof Conversa;
+          const ordered = [...target].sort((a, b) => {
+            for (const column of orders) {
+              const col = column as keyof Conversation;
               const x = a[col] ?? null;
               const y = b[col] ?? null;
               if (x === y) continue;
@@ -130,20 +130,20 @@ function clientFalso() {
             }
             return 0;
           });
-          const pagina = ordenado.slice(de, Math.min(ate + 1, ordenado.length));
-          leituras.push({ filtros: [...filtros], alternativas, ordens: [...ordens], de, ate });
-          return Promise.resolve(resolver({ data: pagina, error: null, count: alvo.length }));
+          const page = ordered.slice(ofValue, Math.min(until + 1, ordered.length));
+          readings.push({ filtros: [...filters], alternativas: alternatives, ordens: [...orders], de: ofValue, ate: until });
+          return Promise.resolve(resolve({ data: page, error: null, count: target.length }));
         },
       };
-      return cadeia;
+      return chain;
     },
   };
 }
 
-async function relatorio(query: string) {
-  const resposta = await GET(new NextRequest(`http://localhost/api/v1/reports/tags${query}`));
-  const corpo = await resposta.json();
-  return { status: resposta.status, corpo, data: corpo.data as Payload };
+async function report(query: string) {
+  const answer = await GET(new NextRequest(`http://localhost/api/v1/reports/tags${query}`));
+  const body = await answer.json();
+  return { status: answer.status, corpo: body, data: body.data as Payload };
 }
 
 interface Payload {
@@ -162,24 +162,24 @@ interface Payload {
   truncado: boolean;
 }
 
-const linhaDe = (d: Payload, etiqueta: string) => d.linhas.find((l) => l.etiqueta === etiqueta);
+const rowOf = (d: Payload, label: string) => d.linhas.find((l) => l.etiqueta === label);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  leituras = [];
-  chamadasDeRpc = [];
+  readings = [];
+  callsOfRpc = [];
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: ORG, role: "manager", name: "Org" },
-    user: { id: USUARIO, idioma: "en" },
+    user: { id: USER, idioma: "en" },
   } as Awaited<ReturnType<typeof requireRole>>);
-  vi.mocked(createClient).mockResolvedValue(clientFalso() as never);
-  tabela = [];
+  vi.mocked(createClient).mockResolvedValue(clientFalse() as never);
+  table = [];
 });
 
-describe("1) etiqueta sem conversa no período devolve 0 — e não some da lista", () => {
+describe("1) label without conversation in the period returns 0 — and does not disappear from the list", () => {
   beforeEach(() => {
-    tabela = [
+    table = [
       {
         id: "c1",
         organization_id: ORG,
@@ -197,11 +197,11 @@ describe("1) etiqueta sem conversa no período devolve 0 — e não some da list
         status: "closed",
         created_at: "2026-09-12T09:00:00Z",
         service_started_at: "2026-09-12T09:00:00Z",
-        // Respondeu 30 min depois da mensagem do cliente.
+
         awaiting_since: "2026-09-12T09:00:00Z",
         last_outbound_at: "2026-09-12T09:30:00Z",
       },
-      // Fora da janela, mas EM USO na organização: é ela que não pode sumir.
+
       {
         id: "c0",
         organization_id: ORG,
@@ -215,67 +215,67 @@ describe("1) etiqueta sem conversa no período devolve 0 — e não some da list
     ];
   });
 
-  it("⭐ a etiqueta em uso aparece com conversas 0, não é omitida", async () => {
-    const { status, data } = await relatorio("?de=2026-09-01&ate=2026-09-30");
+  it("⭐ the tag in use appears with conversations 0, it is not omitted", async () => {
+    const { status, data } = await report("?de=2026-09-01&ate=2026-09-30");
 
     expect(status).toBe(200);
     expect(data.sem_dados).toBe(false);
-    const reclamacao = linhaDe(data, "reclamação");
+    const complaint = rowOf(data, "reclamação");
     expect(
-      reclamacao,
+      complaint,
       "etiqueta em uso sumiu da lista quando não teve conversa no período — o gestor leria 'nunca reclamam' onde a resposta certa é 'zero neste período'",
     ).toBeDefined();
-    expect(reclamacao!.conversas).toBe(0);
-    expect(reclamacao!.abertas).toBe(0);
-    expect(reclamacao!.resolvidas).toBe(0);
-    expect(reclamacao!.fatia).toBe(0);
-    // Sem conversa não há o que medir: `null` é 'não medido', `0` seria
-    // 'esperou zero' — a distinção que o /metrics/atrito já defende.
-    expect(reclamacao!.espera_media_segundos).toBeNull();
+    expect(complaint!.conversas).toBe(0);
+    expect(complaint!.abertas).toBe(0);
+    expect(complaint!.resolvidas).toBe(0);
+    expect(complaint!.fatia).toBe(0);
+
+
+    expect(complaint!.espera_media_segundos).toBeNull();
   });
 
-  it("a etiqueta com conversa no período aparece com o volume delas", async () => {
-    const { data } = await relatorio("?de=2026-09-01&ate=2026-09-30");
+  it("the label with conversations in the period appears with their volume", async () => {
+    const { data } = await report("?de=2026-09-01&ate=2026-09-30");
 
-    expect(linhaDe(data, "question")!.conversas).toBe(2);
-    expect(linhaDe(data, "urgente")!.conversas).toBe(1);
+    expect(rowOf(data, "question")!.conversas).toBe(2);
+    expect(rowOf(data, "urgente")!.conversas).toBe(1);
     expect(data.total_etiquetagens).toBe(3);
   });
 
-  it("⭐ as fatias somam 100 no máximo, mesmo com conversa de duas etiquetas", async () => {
-    const { data } = await relatorio("?de=2026-09-01&ate=2026-09-30");
+  it("⭐ slices add up to 100 at most, even with two-tag conversation", async () => {
+    const { data } = await report("?de=2026-09-01&ate=2026-09-30");
 
-    const soma = data.linhas.reduce((s, l) => s + l.fatia, 0);
-    expect(soma, "a barra fechou acima de 100% — arredondamento criou porcentagem").toBeLessThanOrEqual(100);
-    expect(soma).toBeGreaterThan(0);
-    // Ordem decrescente: a pergunta é qual assunto ocupou mais.
+    const sum = data.linhas.reduce((s, l) => s + l.fatia, 0);
+    expect(sum, "a barra fechou acima de 100% — arredondamento criou porcentagem").toBeLessThanOrEqual(100);
+    expect(sum).toBeGreaterThan(0);
+
     expect(data.linhas[0]!.etiqueta).toBe("question");
   });
 
-  it("o desfecho é o estado da conversa, e abertas + resolvidas = volume", async () => {
-    const { data } = await relatorio("?de=2026-09-01&ate=2026-09-30");
+  it("the outcome is the state of the conversation, and open + resolved = volume", async () => {
+    const { data } = await report("?de=2026-09-01&ate=2026-09-30");
 
-    const duvida = linhaDe(data, "question")!;
-    expect(duvida.resolvidas).toBe(1); // c2 está `closed`
-    expect(duvida.abertas).toBe(1); // c1 está `open`
+    const doubt = rowOf(data, "question")!;
+    expect(doubt.resolvidas).toBe(1);
+    expect(doubt.abertas).toBe(1);
     for (const l of data.linhas) {
       expect(l.abertas + l.resolvidas, `${l.etiqueta}: desfecho não fecha o volume`).toBe(l.conversas);
     }
   });
 
-  it("a espera conta o que o cliente esperou da nossa resposta", async () => {
-    const { data } = await relatorio("?de=2026-09-01&ate=2026-09-30");
+  it("the wait tells what the customer expected from our response", async () => {
+    const { data } = await report("?de=2026-09-01&ate=2026-09-30");
 
-    // `dúvida`: c1 ainda sem resposta (conta a espera até AGORA — só não conta
-    // se não houvesse `awaiting_since`), c2 esperou 30 min. A média é ≥ 30 min.
-    expect(linhaDe(data, "question")!.espera_media_segundos).toBeGreaterThanOrEqual(1800);
-    expect(linhaDe(data, "urgente")!.espera_media_segundos).toBe(1800);
+
+
+    expect(rowOf(data, "question")!.espera_media_segundos).toBeGreaterThanOrEqual(1800);
+    expect(rowOf(data, "urgente")!.espera_media_segundos).toBe(1800);
   });
 });
 
-describe("2) período vazio devolve lista vazia", () => {
+describe("2) empty period returns empty list", () => {
   beforeEach(() => {
-    tabela = [
+    table = [
       {
         id: "c0",
         organization_id: ORG,
@@ -289,8 +289,8 @@ describe("2) período vazio devolve lista vazia", () => {
     ];
   });
 
-  it("⭐ sem nenhuma conversa com etiqueta no período: lista vazia + sem_dados", async () => {
-    const { status, data } = await relatorio("?de=2026-06-01&ate=2026-06-30");
+  it("⭐ without any conversations with period tag: empty list + no_data", async () => {
+    const { status, data } = await report("?de=2026-06-01&ate=2026-06-30");
 
     expect(status).toBe(200);
     expect(data.linhas, "período vazio devolveu linha de zeros com cara de relatório").toEqual([]);
@@ -299,27 +299,27 @@ describe("2) período vazio devolve lista vazia", () => {
     expect(data.total_etiquetagens).toBe(0);
   });
 
-  it("organização sem nenhuma etiqueta em uso também diz que não há dados", async () => {
-    tabela = [];
+  it("organization with no tag in use also says no data", async () => {
+    table = [];
 
-    const { data } = await relatorio("?de=2026-06-01&ate=2026-06-30");
+    const { data } = await report("?de=2026-06-01&ate=2026-06-30");
 
     expect(data.linhas).toEqual([]);
     expect(data.sem_dados).toBe(true);
     expect(data.motivo).toBe("nenhuma_etiqueta_em_uso");
   });
 
-  it("a lista de etiquetas pedidas que não existe NENHUMA também é sem dados", async () => {
-    const { data } = await relatorio("?de=2026-06-01&ate=2026-06-30&tags=que-nao-existe");
+  it("the list of requested labels that NONE exists is also without data", async () => {
+    const { data } = await report("?de=2026-06-01&ate=2026-06-30&tags=que-nao-existe");
 
     expect(data.linhas).toEqual([]);
     expect(data.sem_dados).toBe(true);
   });
 });
 
-describe("3) a rota não vaza conversa de outra organização", () => {
+describe("3) the route does not leak conversation from another organization", () => {
   beforeEach(() => {
-    tabela = [
+    table = [
       {
         id: "a1",
         organization_id: ORG,
@@ -332,7 +332,7 @@ describe("3) a rota não vaza conversa de outra organização", () => {
       },
       {
         id: "b1",
-        organization_id: OUTRA_ORG,
+        organization_id: OTHER_ORG,
         tags: ["sigilosa"],
         status: "open",
         created_at: "2026-09-11T12:00:00Z",
@@ -342,7 +342,7 @@ describe("3) a rota não vaza conversa de outra organização", () => {
       },
       {
         id: "b2",
-        organization_id: OUTRA_ORG,
+        organization_id: OTHER_ORG,
         tags: ["question"],
         status: "open",
         created_at: "2026-09-13T12:00:00Z",
@@ -353,23 +353,23 @@ describe("3) a rota não vaza conversa de outra organização", () => {
     ];
   });
 
-  it("⭐ nenhuma etiqueta nem volume da organização vizinha chega à resposta", async () => {
-    const { data } = await relatorio("?de=2026-09-01&ate=2026-09-30");
+  it("⭐ no label or volume from the neighboring organization reaches the answer", async () => {
+    const { data } = await report("?de=2026-09-01&ate=2026-09-30");
 
     expect(
       data.linhas.map((l) => l.etiqueta),
       "etiqueta de outra organização apareceu no relatório",
     ).not.toContain("sigilosa");
-    expect(linhaDe(data, "question")!.conversas, "contou conversa do vizinho").toBe(1);
+    expect(rowOf(data, "question")!.conversas, "contou conversa do vizinho").toBe(1);
     expect(data.total_etiquetagens).toBe(1);
     expect(data.linhas).toHaveLength(1);
   });
 
-  it("a dimensão também vem recortada: a função é chamada com a org de Quem chamou", async () => {
-    await relatorio("?de=2026-09-01&ate=2026-09-30");
+  it("the dimension is also cropped: the function is called with the org of Who called", async () => {
+    await report("?de=2026-09-01&ate=2026-09-30");
 
-    expect(chamadasDeRpc).toEqual([{ nome: "fn_tags_de_conversa_em_uso", p_org: ORG }]);
-    const orgFilter = leituras[0]!.filtros.find((f) => f.col === "organization_id");
+    expect(callsOfRpc).toEqual([{ nome: "fn_tags_de_conversa_em_uso", p_org: ORG }]);
+    const orgFilter = readings[0]!.filtros.find((f) => f.col === "organization_id");
     expect(orgFilter, "a leitura não declarou o inquilino em voz alta").toEqual({
       col: "organization_id",
       op: "eq",
@@ -378,9 +378,9 @@ describe("3) a rota não vaza conversa de outra organização", () => {
   });
 });
 
-describe("a janela é do fuso de quem lê, e o pedido é validado", () => {
+describe("the window belongs to whoever reads it, and the request is validated", () => {
   beforeEach(() => {
-    tabela = [
+    table = [
       {
         id: "c1",
         organization_id: ORG,
@@ -394,21 +394,21 @@ describe("a janela é do fuso de quem lê, e o pedido é validado", () => {
     ];
   });
 
-  it("⭐ com `tz` a janela anda — é a prova de que o fuso é honrado", async () => {
-    await relatorio("?de=2026-09-01&ate=2026-09-30&tz=UTC");
-    const inicioDe = (i: number) =>
-      leituras[i]!.alternativas[0]!.find((f) => f.col === "service_started_at" && f.op === "gte")!;
-    const utc = inicioDe(0);
+  it("⭐ with `tz` the window moves — it is proof that the spindle is honored", async () => {
+    await report("?de=2026-09-01&ate=2026-09-30&tz=UTC");
+    const startOf = (i: number) =>
+      readings[i]!.alternativas[0]!.find((f) => f.col === "service_started_at" && f.op === "gte")!;
+    const utc = startOf(0);
 
-    await relatorio("?de=2026-09-01&ate=2026-09-30&tz=America/Sao_Paulo");
-    const brasil = inicioDe(1);
+    await report("?de=2026-09-01&ate=2026-09-30&tz=America/Sao_Paulo");
+    const brazil = startOf(1);
 
-    // São Paulo é UTC−3: o mesmo dia começa 3 horas depois em UTC.
-    expect(Date.parse(String(brasil.valor)) - Date.parse(String(utc.valor))).toBe(3 * 3600_000);
+
+    expect(Date.parse(String(brazil.valor)) - Date.parse(String(utc.valor))).toBe(3 * 3600_000);
   });
 
-  it("a resposta declara a régua junto do número (janela + fuso)", async () => {
-    const { data } = await relatorio("?de=2026-09-01&ate=2026-09-30&tz=America/Sao_Paulo");
+  it("the answer declares the ruler next to the number (window + zone)", async () => {
+    const { data } = await report("?de=2026-09-01&ate=2026-09-30&tz=America/Sao_Paulo");
 
     expect(data.janela).toEqual({
       de: "2026-09-01T03:00:00.000Z",
@@ -422,35 +422,35 @@ describe("a janela é do fuso de quem lê, e o pedido é validado", () => {
     ["?de=2026-01-01&ate=2026-09-30", 422, "covers at most 90"],
     ["?de=01/09/2026&ate=2026-09-30", 422, "Invalid query."],
     ["?tz=Marte/Cratera", 422, "Invalid query."],
-    // Formato certo, calendário impossível: o regex deixava passar, `diasDeJanela`
-    // dava NaN, o teto de 90 não disparava e a janela ia até 2034.
+
+
     ["?de=2026-09-01&ate=2026-99-99", 422, "Invalid end date."],
-    // …e aqui `inicioDoDia` lançava RangeError: 500 em vez de 422.
+
     ["?de=2026-13-01&ate=2026-13-05", 422, "Invalid start date."],
-  ])("%s é recusado (%i)", async (query, status, trecho) => {
-    const r = await relatorio(query);
+  ])("%s is refused (%i)", async (query, status, excerpt) => {
+    const r = await report(query);
 
     expect(r.status).toBe(status);
-    expect(JSON.stringify(r.corpo)).toContain(trecho);
+    expect(JSON.stringify(r.corpo)).toContain(excerpt);
   });
 
-  it("pedido sem período nenhum usa o mês corrente (padrão de /reports/financeiro)", async () => {
-    const { status, data } = await relatorio("");
+  it("request without any period uses the current month (default /reports/financeiro)", async () => {
+    const { status, data } = await report("");
 
-    const hoje = new Date().toISOString().slice(0, 10);
+    const today = new Date().toISOString().slice(0, 10);
     expect(status).toBe(200);
-    expect(data.janela.de, "o padrão não é o mês corrente").toBe(`${hoje.slice(0, 7)}-01T00:00:00.000Z`);
-    // Janela semiaberta: o fim é o começo do dia SEGUINTE, para `ate=hoje`
-    // incluir as conversas de hoje inteiras.
+    expect(data.janela.de, "o padrão não é o mês corrente").toBe(`${today.slice(0, 7)}-01T00:00:00.000Z`);
+
+
     expect(data.janela.ate.slice(0, 10)).toBe(
-      new Date(Date.parse(`${hoje}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10),
+      new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10),
     );
   });
 });
 
-describe("a leitura não soma página parcial como se fosse o total", () => {
-  it("⭐ o corte da leitura chega à tela como `truncado`, nunca como número exato", async () => {
-    tabela = Array.from({ length: 10_500 }, (_, i) => ({
+describe("reading does not add up to a partial page as if it were the total", () => {
+  it("⭐ the reading cut-off arrives on the screen as `truncado`, never as an exact number", async () => {
+    table = Array.from({ length: 10_500 }, (_, i) => ({
       id: `x${String(i).padStart(5, "0")}`,
       organization_id: ORG,
       tags: ["question"],
@@ -461,23 +461,23 @@ describe("a leitura não soma página parcial como se fosse o total", () => {
       last_outbound_at: null,
     }));
 
-    const { data } = await relatorio("?de=2026-09-01&ate=2026-09-30");
+    const { data } = await report("?de=2026-09-01&ate=2026-09-30");
 
     expect(data.truncado, "a rota varreu tudo e não declarou corte").toBe(true);
     expect(data.linhas[0]!.conversas).toBe(10_000);
-    expect(leituras.length, "não paginou: leu uma página só e parou").toBe(10);
+    expect(readings.length, "não paginou: leu uma página só e parou").toBe(10);
     expect(
-      leituras.every((l) => l.de >= 0 && l.ate - l.de + 1 <= 1000),
+      readings.every((l) => l.de >= 0 && l.ate - l.de + 1 <= 1000),
       "pediu além do teto que o servidor devolve",
     ).toBe(true);
   });
 });
 
-describe("a régua de volume é o ATENDIMENTO, e a espera não cresce depois de encerrada", () => {
-  it("⭐ o cliente que volta conta no período em que voltou, não no da primeira conversa", async () => {
-    // Um fio por contato: ele falou em junho, voltou em setembro — o mesmo fio
-    // reaberto, com `service_started_at` novo e o `created_at` de junho.
-    tabela = [
+describe("the volume ruler is SERVICE, and the wait does not increase after it ends", () => {
+  it("⭐ returning customers count in the period in which they returned, not in the period of the first conversation", async () => {
+
+
+    table = [
       {
         id: "volta",
         organization_id: ORG,
@@ -490,19 +490,19 @@ describe("a régua de volume é o ATENDIMENTO, e a espera não cresce depois de 
       },
     ];
 
-    const setembro = await relatorio("?de=2026-09-01&ate=2026-09-30");
-    const junho = await relatorio("?de=2026-06-01&ate=2026-06-30");
+    const setembro = await report("?de=2026-09-01&ate=2026-09-30");
+    const june = await report("?de=2026-06-01&ate=2026-06-30");
 
     expect(
-      linhaDe(setembro.data, "reclamação")!.conversas,
+      rowOf(setembro.data, "reclamação")!.conversas,
       "o atendimento de setembro de um contato antigo sumiu do volume de setembro",
     ).toBe(1);
-    // Junho não tem atendimento nenhum: é período vazio, não "1 de junho".
-    expect(junho.data.total_etiquetagens).toBe(0);
+
+    expect(june.data.total_etiquetagens).toBe(0);
   });
 
-  it("fio sem atendimento carimbado (grupo) cai em created_at, não some", async () => {
-    tabela = [
+  it("Stamped unattended thread (group) falls into created_at, does not disappear", async () => {
+    table = [
       {
         id: "grupo",
         organization_id: ORG,
@@ -515,13 +515,13 @@ describe("a régua de volume é o ATENDIMENTO, e a espera não cresce depois de 
       },
     ];
 
-    const { data } = await relatorio("?de=2026-09-01&ate=2026-09-30");
+    const { data } = await report("?de=2026-09-01&ate=2026-09-30");
 
-    expect(linhaDe(data, "evento")!.conversas).toBe(1);
+    expect(rowOf(data, "evento")!.conversas).toBe(1);
   });
 
-  it("⭐ encerrada com o 'obrigado' sem resposta termina a espera no encerramento", async () => {
-    tabela = [
+  it("⭐ closed with 'thank you' without response ends the wait at closing", async () => {
+    table = [
       {
         id: "fechada",
         organization_id: ORG,
@@ -530,7 +530,7 @@ describe("a régua de volume é o ATENDIMENTO, e a espera não cresce depois de 
         created_at: "2026-09-12T08:00:00Z",
         service_started_at: "2026-09-12T08:00:00Z",
         last_outbound_at: "2026-09-12T09:00:00Z",
-        // O cliente escreveu depois da nossa última resposta, e fecharam 1h depois.
+
         awaiting_since: "2026-09-12T09:05:00Z",
         service_closed_at: "2026-09-12T10:05:00Z",
       },
@@ -550,14 +550,14 @@ describe("a régua de volume é o ATENDIMENTO, e a espera não cresce depois de 
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       vi.setSystemTime(new Date("2026-10-01T12:00:00Z"));
-      const hoje = await relatorio("?de=2026-09-01&ate=2026-09-30");
+      const today = await report("?de=2026-09-01&ate=2026-09-30");
       vi.setSystemTime(new Date("2026-10-02T12:00:00Z"));
-      const amanha = await relatorio("?de=2026-09-01&ate=2026-09-30");
+      const tomorrow = await report("?de=2026-09-01&ate=2026-09-30");
 
-      // 3600 s, só a encerrada com carimbo: a sem carimbo é "não medido".
-      expect(linhaDe(hoje.data, "question")!.espera_media_segundos).toBe(3600);
+
+      expect(rowOf(today.data, "question")!.espera_media_segundos).toBe(3600);
       expect(
-        linhaDe(amanha.data, "question")!.espera_media_segundos,
+        rowOf(tomorrow.data, "question")!.espera_media_segundos,
         "a espera de uma conversa já encerrada cresceu com o relógio",
       ).toBe(3600);
     } finally {

@@ -20,7 +20,6 @@ export interface UsageFiltersAgent {
 
 interface Props {
   agents: UsageFiltersAgent[];
-  /** Os `llm_calls.purpose` que aparecem no período — a lista vem do banco, nunca fixa. */
   kinds: string[];
   initial: {
     agent_id?: string;
@@ -43,12 +42,10 @@ export function UsageFilters({ agents, kinds, initial }: Props) {
   const [from, setFrom] = useState<string>(initial.from ?? "");
   const [to, setTo] = useState<string>(initial.to ?? "");
 
-  // A lista era fixa e quase toda de nomes que `llm_calls.purpose` não tem
-  // (`sentiment_check`, `embed_chunk`...): escolher um desses devolvia
   const kindOptions = [...new Set(kind === "all" ? kinds : [...kinds, kind])]
     .map((value) => {
-      const ponto = PONTO_POR_ID.get(value);
-      return { value, label: ponto ? t(ponto.rotulo) : value };
+      const point = PONTO_POR_ID.get(value);
+      return { value, label: point ? t(point.rotulo) : value };
     })
     .sort((a, b) => a.label.localeCompare(b.label, "pt"));
 

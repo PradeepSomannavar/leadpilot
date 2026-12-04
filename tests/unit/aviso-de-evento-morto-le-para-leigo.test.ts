@@ -8,13 +8,13 @@ import {
   MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO,
 } from "@/lib/event-log/aviso-de-evento-morto";
 
-/** `media.persist_requested`, `ai_agent.dispatch_requested`, `media_persist_v1`. */
-const IDENTIFICADOR_TECNICO = /\b[a-z][a-z0-9]*(?:[._][a-z0-9]+)+\b/;
 
-/** Inglês que chega cru de banco e de rede — os motivos medidos na QA e vizinhos. */
-const INGLES_DE_INFRA = /violates|foreign key|constraint|insert or update|duplicate key|null value|fetch failed|does not exist|timeout|ECONNREFUSED/i;
+const IDENTIFIER_TECHNICAL = /\b[a-z][a-z0-9]*(?:[._][a-z0-9]+)+\b/;
 
-const CASOS = [
+
+const ENGLISH_OF_INFRA = /violates|foreign key|constraint|insert or update|duplicate key|null value|fetch failed|does not exist|timeout|ECONNREFUSED/i;
+
+const CASES = [
   {
     nome: "genérico (mídia)",
     evento: { eventType: "media.persist_requested", tentativas: 5, motivo: "media_persist_v1: fetch failed" },
@@ -31,47 +31,47 @@ const CASOS = [
   },
 ];
 
-function partes(corpo: string): { leitura: string; detalhe: string } {
-  const i = corpo.indexOf(DETALHE_TECNICO);
-  return { leitura: i < 0 ? corpo : corpo.slice(0, i), detalhe: i < 0 ? "" : corpo.slice(i) };
+function parts(bodyLocal: string): { leitura: string; detalhe: string } {
+  const i = bodyLocal.indexOf(DETALHE_TECNICO);
+  return { leitura: i < 0 ? bodyLocal : bodyLocal.slice(0, i), detalhe: i < 0 ? "" : bodyLocal.slice(i) };
 }
 
-describe("aviso de evento morto, para quem lê a Central", () => {
-  it("o instrumento reconhece o texto técnico (controle)", () => {
-    // Sem isto, uma regex que não casasse nada deixaria os casos abaixo verdes.
-    expect('O evento "media.persist_requested" falhou').toMatch(IDENTIFICADOR_TECNICO);
-    expect("media_persist_v1: fetch failed").toMatch(IDENTIFICADOR_TECNICO);
-    expect('insert or update on table "job_queue" violates foreign key').toMatch(INGLES_DE_INFRA);
-    expect("Um cliente escreveu e a IA não respondeu. Abra o Inbox.").not.toMatch(IDENTIFICADOR_TECNICO);
+describe("dead event warning, for those who read the Central", () => {
+  it("the instrument recognizes the technical text (control)", () => {
+
+    expect('O evento "media.persist_requested" falhou').toMatch(IDENTIFIER_TECHNICAL);
+    expect("media_persist_v1: fetch failed").toMatch(IDENTIFIER_TECHNICAL);
+    expect('insert or update on table "job_queue" violates foreign key').toMatch(ENGLISH_OF_INFRA);
+    expect("Um cliente escreveu e a IA não respondeu. Abra o Inbox.").not.toMatch(IDENTIFIER_TECHNICAL);
   });
 
-  for (const { nome, evento } of CASOS) {
-    it(`${nome}: o corpo começa sem nome de evento nem inglês de infraestrutura`, () => {
-      const { body } = avisoDeEventoMorto(evento);
-      const { leitura } = partes(body);
+  for (const { nome: name, evento: event } of CASES) {
+    it(`${name}: body starts with no event name or infrastructure English`, () => {
+      const { body } = avisoDeEventoMorto(event);
+      const { leitura: reading } = parts(body);
 
-      expect(leitura.trim().length, "o corpo começa direto no detalhe técnico").toBeGreaterThan(40);
-      expect(leitura, "nome técnico antes do rótulo").not.toMatch(IDENTIFICADOR_TECNICO);
-      expect(leitura, "inglês de infraestrutura antes do rótulo").not.toMatch(INGLES_DE_INFRA);
-      // O que a tela oferece continua dito: resolver o aviso para voltar a ser avisado.
-      expect(leitura).toMatch(/once the cause is fixed, mark it as resolved to be notified again\./);
+      expect(reading.trim().length, "o corpo começa direto no detalhe técnico").toBeGreaterThan(40);
+      expect(reading, "nome técnico antes do rótulo").not.toMatch(IDENTIFIER_TECHNICAL);
+      expect(reading, "inglês de infraestrutura antes do rótulo").not.toMatch(ENGLISH_OF_INFRA);
+
+      expect(reading).toMatch(/once the cause is fixed, mark it as resolved to be notified again\./);
     });
 
-    it(`${nome}: o detalhe técnico continua lá, inteiro e no fim`, () => {
-      const { body } = avisoDeEventoMorto(evento);
-      const { detalhe } = partes(body);
+    it(`${name}: the technical detail is still there, whole and at the end`, () => {
+      const { body } = avisoDeEventoMorto(event);
+      const { detalhe } = parts(body);
 
       expect(body.split(DETALHE_TECNICO).length - 1, "o rótulo aparece uma vez").toBe(1);
-      expect(detalhe).toContain(evento.eventType);
-      expect(detalhe).toContain(evento.motivo);
-      expect(detalhe).toContain(`${evento.tentativas} tentativas`);
-      expect(body.endsWith(evento.motivo), "algo veio depois do detalhe técnico").toBe(true);
+      expect(detalhe).toContain(event.eventType);
+      expect(detalhe).toContain(event.motivo);
+      expect(detalhe).toContain(`${event.tentativas} tentativas`);
+      expect(body.endsWith(event.motivo), "algo veio depois do detalhe técnico").toBe(true);
     });
   }
 
-  it("a mensagem sem atendimento não afirma um pedido de sair que ela pode não ter feito", () => {
-    // A frase é fixa e vale para toda mensagem: "Um pedido de sair da lista foi
-    // respeitado" aparecia na Central também para quem só perguntou o preço.
+  it("the unanswered message does not state a request to leave that she may not have made", () => {
+
+
     const { body } = avisoDaMensagemDoNumeroOficial(
       { eventType: "zernio.message", tentativas: 1, motivo: "passou da janela" },
       MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO,
@@ -85,9 +85,9 @@ describe("aviso de evento morto, para quem lê a Central", () => {
     [0, "no attempt"],
     [1, "1 tentativa"],
     [2, "2 tentativas"],
-  ])("o detalhe técnico concorda com a contagem: %i", (tentativas, esperado) => {
+  ])("the technical detail agrees with the count: %i", (tentativas, expected) => {
     const { body } = avisoDeEventoMorto({ eventType: "media.persist_requested", tentativas, motivo: "x" });
 
-    expect(body).toContain(`media.persist_requested, ${esperado}; motivo: x`);
+    expect(body).toContain(`media.persist_requested, ${expected}; motivo: x`);
   });
 });

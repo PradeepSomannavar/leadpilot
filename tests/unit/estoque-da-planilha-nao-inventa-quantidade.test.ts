@@ -3,15 +3,15 @@ import { describe, expect, it } from "vitest";
 import { lerPlanilha } from "@/lib/catalogo/planilha";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-function ler(quantidade: string, idioma: "en" = "en") {
-  const r = lerPlanilha(`codigo;nome;preco;estoque\nP1;Produto;10;${quantidade}\n`, (texto) =>
-    traduzir(texto, idioma),
+function read(quantity: string, idioma: "en" = "en") {
+  const r = lerPlanilha(`codigo;nome;preco;estoque\nP1;Produto;10;${quantity}\n`, (text) =>
+    traduzir(text, idioma),
   );
   if ("erro" in r) throw new Error(r.erro);
   return r;
 }
 
-describe("estoque da planilha não inventa uma quantidade", () => {
+describe("spreadsheet stock does not invent a quantity", () => {
   it.each([
     "-5",
     "2,5",
@@ -23,13 +23,13 @@ describe("estoque da planilha não inventa uma quantidade", () => {
     "1,000.000",
     "2147483648",
     "9".repeat(400),
-  ])("recusa %s por linha em vez de gravar outro número", (texto) => {
-    const r = ler(texto);
+  ])("reject %s per line instead of writing another number", (text) => {
+    const r = read(text);
     expect(r.produtos).toEqual([]);
     expect(r.erros).toEqual([
       {
         linha: 2,
-        motivo: `invalid quantity ("${texto}") — use a whole number from 0 to 2147483647`,
+        motivo: `invalid quantity ("${text}") — use a whole number from 0 to 2147483647`,
       },
     ]);
   });
@@ -45,13 +45,13 @@ describe("estoque da planilha não inventa uma quantidade", () => {
     ["1\u00a0000", 1000],
     ["1.000.000", 1000000],
     ["2147483647", 2147483647],
-  ])("preserva %s como %i unidades", (texto, quantidade) => {
-    const r = ler(texto);
+  ])("preserves %s as %i units", (text, quantity) => {
+    const r = read(text);
     expect(r.erros).toEqual([]);
-    expect(r.produtos[0]).toMatchObject({ quantidade, controla_estoque: true });
+    expect(r.produtos[0]).toMatchObject({ quantidade: quantity, controla_estoque: true });
   });
 
-  it("recusa a linha ruim sem reservar o código nem impedir a linha corrigida", () => {
+  it("rejects the bad line without reserving the code or preventing the corrected line", () => {
     const r = lerPlanilha("codigo;nome;preco;estoque\nP1;Produto;10;-5\nP1;Produto;10;5\n");
     if ("erro" in r) throw new Error(r.erro);
     expect(r.erros).toHaveLength(1);

@@ -1,50 +1,50 @@
-/** As regras da comanda que NÃO moram no banco. */
+
 import { z } from "zod";
 
-/** Uma linha de `commission_rules`, como a rota a lê. */
+
 export interface RegraDeComissao {
   attendant_user_id: string | null;
   event_type_id: string | null;
   percent: number;
 }
 
-/** O percentual que vale para este item, pela precedência combinada. */
-export function percentualDaComissao(
-  regras: readonly RegraDeComissao[],
-  alvo: { attendantUserId: string | null; eventTypeId: string | null },
-): number {
-  const { attendantUserId, eventTypeId } = alvo;
 
-  const maior = (candidatas: readonly RegraDeComissao[]): number | null =>
-    candidatas.length === 0 ? null : Math.max(...candidatas.map((r) => Number(r.percent)));
+export function percentualDaComissao(
+  rules: readonly RegraDeComissao[],
+  target: { attendantUserId: string | null; eventTypeId: string | null },
+): number {
+  const { attendantUserId, eventTypeId } = target;
+
+  const largest = (candidates: readonly RegraDeComissao[]): number | null =>
+    candidates.length === 0 ? null : Math.max(...candidates.map((r) => Number(r.percent)));
 
   if (attendantUserId && eventTypeId) {
-    const exatas = maior(
-      regras.filter(
+    const exact = largest(
+      rules.filter(
         (r) => r.attendant_user_id === attendantUserId && r.event_type_id === eventTypeId,
       ),
     );
-    if (exatas !== null) return exatas;
+    if (exact !== null) return exact;
   }
 
   if (attendantUserId) {
-    const porPessoa = maior(
-      regras.filter((r) => r.attendant_user_id === attendantUserId && r.event_type_id === null),
+    const byPerson = largest(
+      rules.filter((r) => r.attendant_user_id === attendantUserId && r.event_type_id === null),
     );
-    if (porPessoa !== null) return porPessoa;
+    if (byPerson !== null) return byPerson;
   }
 
   if (eventTypeId) {
-    const porServico = maior(
-      regras.filter((r) => r.event_type_id === eventTypeId && r.attendant_user_id === null),
+    const byService = largest(
+      rules.filter((r) => r.event_type_id === eventTypeId && r.attendant_user_id === null),
     );
-    if (porServico !== null) return porServico;
+    if (byService !== null) return byService;
   }
 
   return 0;
 }
 
-/** Quanto vale a linha. */
+
 export function totalDoItem(input: {
   quantidade: number;
   precoUnitarioCents: number;
@@ -64,7 +64,7 @@ export const itemSchema = z.object({
 
 export const abrirComandaSchema = z.object({
   contact_id: z.string().uuid().nullish(),
-  /** A comanda que nasce de um agendamento. */
+
   appointment_id: z.string().uuid().nullish(),
   notes: z.string().max(2000).nullish(),
 });
@@ -72,7 +72,7 @@ export const abrirComandaSchema = z.object({
 export const alterarComandaSchema = z.object({
   discount_cents: z.number().int().min(0).max(100_000_000).optional(),
   notes: z.string().max(2000).nullish().optional(),
-  /** Cancelar é mudança de STATUS, nunca delete: comanda é história. */
+
   cancel: z.literal(true).optional(),
 });
 

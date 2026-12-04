@@ -7,7 +7,7 @@ import { EditContactDialog } from "@/components/contacts/EditContactDialog";
 import type { Contact } from "@/lib/types/contacts";
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useActiveOrg: () => ({ country: orgPais.valor }),
+  useActiveOrg: () => ({ country: orgCountry.valor }),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({ useUpdateContact: () => useUpdate }));
@@ -18,14 +18,13 @@ vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
   useContactTagVocabulary: () => ({ data: [], isError: false }),
 }));
 
-const { mutateAsync, orgPais, useUpdate } = vi.hoisted(() => ({
+const { mutateAsync, orgPais: orgCountry, useUpdate } = vi.hoisted(() => ({
   orgPais: { valor: null as string | null },
   mutateAsync: vi.fn(),
   useUpdate: { mutateAsync: vi.fn(), isPending: false },
 }));
 
-/** Contato com número e complemento digitados e o resto do endereço vazio. */
-const SEM_ENDERECO = {
+const WITHOUT_ADDRESS = {
   id: "33333333-3333-4333-8333-333333333333",
   organization_id: "22222222-2222-4222-8222-222222222222",
   name: "Ana",
@@ -51,27 +50,27 @@ const CEP_OK = {
   state: "PR",
 };
 
-function pintar(alvo: Contact) {
-  function Janela() {
-    const [aberto, setAberto] = useState(true);
+function paint(target: Contact) {
+  function Window() {
+    const [openLocal, setOpen] = useState(true);
     return (
       <EditContactDialog
-        contact={alvo}
-        open={aberto}
-        onOpenChange={setAberto}
+        contact={target}
+        open={openLocal}
+        onOpenChange={setOpen}
         customFieldDefs={[]}
       />
     );
   }
-  render(<Janela />);
+  render(<Window />);
 }
 
-function responderCep(status: number, corpo: unknown): void {
+function replyCep(status: number, body: unknown): void {
   vi.stubGlobal(
     "fetch",
     vi.fn(
       async () =>
-        new Response(JSON.stringify(corpo), {
+        new Response(JSON.stringify(body), {
           status,
           headers: { "content-type": "application/json" },
         }),
@@ -81,7 +80,7 @@ function responderCep(status: number, corpo: unknown): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  orgPais.valor = null;
+  orgCountry.valor = null;
   useUpdate.mutateAsync = mutateAsync;
   mutateAsync.mockResolvedValue({});
 });
@@ -90,11 +89,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("CEP preenchendo a ficha", () => {
-  it("preenche logradouro, bairro, cidade e UF sem tocar em número e complemento", async () => {
-    responderCep(200, { data: CEP_OK });
+describe("CEP populating the record", () => {
+  it("Fills street, district, city and state without changing number or complement", async () => {
+    replyCep(200, { data: CEP_OK });
     const user = userEvent.setup();
-    pintar(SEM_ENDERECO);
+    paint(WITHOUT_ADDRESS);
 
     await user.type(screen.getByLabelText("Postal code"), "80000-000");
     await user.tab();
@@ -105,15 +104,14 @@ describe("CEP preenchendo a ficha", () => {
     expect(screen.getByLabelText("Neighborhood")).toHaveValue("Centro");
     expect(screen.getByLabelText("City")).toHaveValue("Curitiba");
     expect(screen.getByLabelText("State")).toHaveValue("PR");
-    // O que o CEP NÃO sabe continua como estava.
     expect(screen.getByLabelText("Number")).toHaveValue("120");
     expect(screen.getByLabelText("Address line 2")).toHaveValue("apto 42");
   });
 
-  it("o endereço preenchido é o que o PATCH leva", async () => {
-    responderCep(200, { data: CEP_OK });
+  it("The populated address is what PATCH carries", async () => {
+    replyCep(200, { data: CEP_OK });
     const user = userEvent.setup();
-    pintar(SEM_ENDERECO);
+    paint(WITHOUT_ADDRESS);
 
     await user.type(screen.getByLabelText("Postal code"), "80000-000");
     await user.tab();
@@ -132,7 +130,7 @@ describe("CEP preenchendo a ficha", () => {
     });
   });
 
-  it("CEP de 7 dígitos não consulta, avisa no campo — e salvar continua possível", async () => {
+  it("A 7-digit CEP does not query and warns in the field — saving remains possible", async () => {
     const fetchStub = vi.fn(
       async () =>
         new Response(JSON.stringify({ data: CEP_OK }), {
@@ -142,14 +140,13 @@ describe("CEP preenchendo a ficha", () => {
     );
     vi.stubGlobal("fetch", fetchStub);
     const user = userEvent.setup();
-    pintar(SEM_ENDERECO);
+    paint(WITHOUT_ADDRESS);
 
     await user.type(screen.getByLabelText("Postal code"), "8000000");
     await user.tab();
 
     expect(await screen.findByText("Postal code must have 8 digits.")).toBeInTheDocument();
     expect(fetchStub).not.toHaveBeenCalled();
-    // O campo é do formulário, não da consulta: o que foi digitado permanece.
     expect(screen.getByLabelText("Postal code")).toHaveValue("8000000");
 
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -157,10 +154,10 @@ describe("CEP preenchendo a ficha", () => {
     expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({ zip_code: "8000000" });
   });
 
-  it("CEP inexistente avisa e NÃO impede salvar", async () => {
-    responderCep(404, { error: { code: "cep_nao_encontrado", message: "Postal code not found." } });
+  it("A nonexistent CEP warns and does NOT prevent saving", async () => {
+    replyCep(404, { error: { code: "cep_nao_encontrado", message: "Postal code not found." } });
     const user = userEvent.setup();
-    pintar(SEM_ENDERECO);
+    paint(WITHOUT_ADDRESS);
 
     await user.type(screen.getByLabelText("Postal code"), "99999-999");
     await user.tab();
@@ -170,11 +167,11 @@ describe("CEP preenchendo a ficha", () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
   });
 
-  it("passar pelo CEP sem mudar nada não consulta nem reescreve o que foi digitado", async () => {
-    responderCep(200, { data: CEP_OK });
+  it("Passing through CEP without changes neither queries nor rewrites typed values", async () => {
+    replyCep(200, { data: CEP_OK });
     const user = userEvent.setup();
-    pintar({
-      ...SEM_ENDERECO,
+    paint({
+      ...WITHOUT_ADDRESS,
       zip_code: "80000-000",
       street: "Rua XV de Novembro, bloco B",
       district: "Centro Histórico",
@@ -191,11 +188,11 @@ describe("CEP preenchendo a ficha", () => {
     expect(screen.getByLabelText("Neighborhood")).toHaveValue("Centro Histórico");
   });
 
-  it("organização fora do Brasil: o código postal não consulta nem ganha aviso de CEP", async () => {
-    orgPais.valor = "PT";
-    responderCep(200, { data: CEP_OK });
+  it("An organization outside Brasil does not query the postal code or receive a CEP notice", async () => {
+    orgCountry.valor = "PT";
+    replyCep(200, { data: CEP_OK });
     const user = userEvent.setup();
-    pintar(SEM_ENDERECO);
+    paint(WITHOUT_ADDRESS);
 
     await user.type(screen.getByLabelText("Postal code"), "1000-001");
     await user.tab();

@@ -1,6 +1,5 @@
 "use client";
 
-/** A meta do mês e o progresso contra ela (issue #3025, fatia 1). */
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
@@ -23,19 +22,15 @@ export interface MetasDoMes {
   periodo: string;
   indicador: string;
   metas: MetaDoMes[];
-  /**
-   * As DUAS parcelas do período (fatia 2, item 1, da #3602): vendido único ×
-   * recorrência nova mensal.
-   */
   valores_do_periodo: ValoresDoPeriodo;
   motivo: "sem_meta" | null;
   explicacao: string | null;
 }
 
-export function useMetasDoMes(janela: { from: string; to: string }) {
-  const qs = `?from=${encodeURIComponent(janela.from)}&to=${encodeURIComponent(janela.to)}`;
+export function useMetasDoMes(window: { from: string; to: string }) {
+  const qs = `?from=${encodeURIComponent(window.from)}&to=${encodeURIComponent(window.to)}`;
   return useQuery({
-    queryKey: ["metrics", "metas", janela.from, janela.to],
+    queryKey: ["metrics", "metas", window.from, window.to],
     queryFn: async () =>
       apiClient.get<{ data: MetasDoMes }>(`/api/v1/metrics/metas${qs}`),
     staleTime: 30_000,

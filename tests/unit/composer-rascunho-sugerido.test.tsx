@@ -15,7 +15,7 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
   useUploadMedia: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
-  // Sem grupo (#3245): a barra e o slash-menu são os de antes dos grupos.
+
   useGruposDeRespostas: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: [], isLoading: false }),
 }));
@@ -29,7 +29,7 @@ vi.mock("@/lib/api/client", () => ({
 import { Composer } from "@/components/inbox/Composer";
 import type { AvisoDeRascunho } from "@/lib/inbox/rascunho-sugerido";
 
-it("prévia de resposta a contato mostra nome sem vCard bruto", () => {
+it("contact response preview shows name without raw vCard", () => {
   renderComposer({ respondendo: {
     id: "c1", direction: "inbound", type: "contact", metadata: {},
     body: "BEGIN:VCARD\nFN:Rafa Baldin\nTEL:+5511999999999\nEND:VCARD",
@@ -41,7 +41,7 @@ it("prévia de resposta a contato mostra nome sem vCard bruto", () => {
 const CONV = "aaaaaaaa-1111-4000-8000-000000000001";
 const DRAFT = "aaaaaaaa-2222-4000-8000-000000000001";
 
-const sugerido: AvisoDeRascunho = {
+const suggested: AvisoDeRascunho = {
   conversationId: CONV,
   leitura: {
     estado: "sugerido",
@@ -61,9 +61,9 @@ function renderComposer(props: Record<string, unknown> = {}) {
   );
 }
 
-/** Simula a API do envio respondendo com sucesso (dispara o `onSuccess`). */
-function enviaComSucesso() {
-  sendMock.mockImplementation((_args: unknown, op?: { onSuccess?: () => void }) => {
+
+function sendsWithSuccess() {
+  sendMock.mockImplementation((argsLocal: unknown, op?: { onSuccess?: () => void }) => {
     op?.onSuccess?.();
   });
 }
@@ -74,23 +74,23 @@ beforeEach(() => {
   postMock.mockResolvedValue({ data: { consumido: true } });
 });
 
-describe("Composer + rascunho sugerido", () => {
-  it("abre com o texto no campo e o aviso de origem — sem ter enviado nada", () => {
-    renderComposer({ initialDraft: sugerido.leitura.estado === "sugerido" ? sugerido.leitura.texto : "", rascunho: sugerido });
+describe("Composer + suggested draft", () => {
+  it("opens with the text in the field and the original notice — without having sent anything", () => {
+    renderComposer({ initialDraft: suggested.leitura.estado === "sugerido" ? suggested.leitura.texto : "", rascunho: suggested });
 
     expect(screen.getByLabelText(/Message/i)).toHaveValue("Sua cobrança venceu hoje.");
     expect(screen.getByTestId("aviso-rascunho")).toHaveTextContent(/Text suggested by/i);
     expect(screen.getByTestId("aviso-rascunho")).toHaveTextContent(/Review before sending/i);
-    // Critério da issue: NENHUM envio aconteceu até aqui.
+
     expect(sendMock).not.toHaveBeenCalled();
     expect(postMock).not.toHaveBeenCalled();
   });
 
-  it("o envio só sai com o clique, e aí o rascunho é consumido com o id certo", () => {
-    enviaComSucesso();
+  it("the sending only happens with the click, and then the draft is consumed with the right id", () => {
+    sendsWithSuccess();
     renderComposer({
-      initialDraft: sugerido.leitura.estado === "sugerido" ? sugerido.leitura.texto : "",
-      rascunho: sugerido,
+      initialDraft: suggested.leitura.estado === "sugerido" ? suggested.leitura.texto : "",
+      rascunho: suggested,
     });
 
     fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
@@ -102,17 +102,17 @@ describe("Composer + rascunho sugerido", () => {
     expect(postMock).toHaveBeenCalledWith(`/api/v1/conversations/${CONV}/drafts/consume`, {
       draft_id: DRAFT,
     });
-    // Uso único: depois do clique a some, porque o texto já saiu.
+
     expect(screen.queryByTestId("aviso-rascunho")).not.toBeInTheDocument();
   });
 
-  it("envio FALHO não consome o rascunho — o aviso fica", () => {
+  it("FAILED submission does not consume the draft — the warning remains", () => {
     sendMock.mockImplementation(() => {
-      /* a API não respondeu com sucesso: onSuccess não roda */
+
     });
     renderComposer({
-      initialDraft: sugerido.leitura.estado === "sugerido" ? sugerido.leitura.texto : "",
-      rascunho: sugerido,
+      initialDraft: suggested.leitura.estado === "sugerido" ? suggested.leitura.texto : "",
+      rascunho: suggested,
     });
 
     fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
@@ -121,7 +121,7 @@ describe("Composer + rascunho sugerido", () => {
     expect(screen.getByTestId("aviso-rascunho")).toBeInTheDocument();
   });
 
-  it("rascunho vencido: campo VAZIO e aviso dizendo por quê", () => {
+  it("expired draft: EMPTY field and warning saying why", () => {
     renderComposer({
       rascunho: {
         conversationId: CONV,
@@ -134,15 +134,15 @@ describe("Composer + rascunho sugerido", () => {
     expect(sendMock).not.toHaveBeenCalled();
   });
 
-  it("nota interna não consome o rascunho (só a RESPOSTA usa o texto)", () => {
-    enviaComSucesso();
+  it("internal note does not consume the draft (only the ANSWER uses the text)", () => {
+    sendsWithSuccess();
     renderComposer({
-      initialDraft: sugerido.leitura.estado === "sugerido" ? sugerido.leitura.texto : "",
-      rascunho: sugerido,
+      initialDraft: suggested.leitura.estado === "sugerido" ? suggested.leitura.texto : "",
+      rascunho: suggested,
     });
 
     fireEvent.click(screen.getByRole("button", { name: /Internal note/i }));
-    // Em modo nota a faixa some — e o consumo continua não tendo acontecido.
+
     expect(screen.queryByTestId("aviso-rascunho")).not.toBeInTheDocument();
     expect(postMock).not.toHaveBeenCalled();
   });

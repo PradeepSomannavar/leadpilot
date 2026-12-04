@@ -4,7 +4,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { dispatchWahaEvent, type WahaEnvelope, type WahaPayload } from "@/lib/waha/ingest";
 
-interface Linha {
+interface Row {
   id: string;
   organization_id: string;
   conversation_id?: string;
@@ -17,31 +17,26 @@ interface Linha {
   [k: string]: unknown;
 }
 
-type Filtro = [string, unknown, "eq" | "in" | "neq" | "is"];
+type Filter = [string, unknown, "eq" | "in" | "neq" | "is"];
 
-/** Retrato de UMA leitura de `messages` feita dentro da janela. */
-interface Leitura {
-  /** posição na janela: 1 = a re-checagem pós-insert. */
+interface Read {
   n: number;
-  /** `external_id` da linha do envio NO MOMENTO desta leitura (null = ainda em voo). */
   envioId: string | null;
-  /** esta leitura é a DECISÃO de eco (filtra `sent_via` por lista)? */
   decisao: boolean;
 }
 
 const BARE = "3EB06FABDB312F95A4EB7B";
-const TEXTO = "Olá, Luciano! Somos da RODAÊ bikes elétricas. Teria interesse?\n1. Sim\n2. Não";
+const TEXT = "Olá, Luciano! Somos da RODAÊ bikes elétricas. Teria interesse?\n1. Sim\n2. Não";
 
-type Carimbo = { status: "sent" | "delivered" | "read"; ack: number };
-const CARIMBO_DO_ENVIO: Carimbo = { status: "sent", ack: 0 };
-const CARIMBOS_COM_ACK: Carimbo[] = [
+type Timestamp = { status: "sent" | "delivered" | "read"; ack: number };
+const TIMESTAMP_OF_SENDING: Timestamp = { status: "sent", ack: 0 };
+const TIMESTAMPS_WITH_ACK: Timestamp[] = [
   { status: "delivered", ack: 2 },
   { status: "read", ack: 3 },
 ];
 
-function banco(opcoes: { carimbarDepoisDaLeitura?: number; carimbo?: Carimbo } = {}) {
-  /** O envio do CRM: gravado ANTES de falar com o canal, sem id (`status='queued'`). */
-  const envio: Linha = {
+function database(options: { carimbarDepoisDaLeitura?: number; carimbo?: Timestamp } = {}) {
+  const sending: Row = {
     id: "envio-ia",
     organization_id: "org-1",
     conversation_id: "conversa-1",
@@ -49,125 +44,124 @@ function banco(opcoes: { carimbarDepoisDaLeitura?: number; carimbo?: Carimbo } =
     direction: "outbound",
     status: "queued",
     sent_via: "ai",
-    body: TEXTO,
+    body: TEXT,
     type: "chat",
   };
-  const messages: Linha[] = [envio];
-  const conversa: Record<string, unknown> = {
+  const messages: Row[] = [sending];
+  const conversation: Record<string, unknown> = {
     id: "conversa-1",
     organization_id: "org-1",
     bot_silenced_until: null,
   };
 
-  let ecoInserido = false;
-  let envioConfirmou = false;
-  const leituras: Leitura[] = [];
-  const carimbarDepoisDaLeitura = opcoes.carimbarDepoisDaLeitura ?? null;
-  const carimbo = opcoes.carimbo ?? CARIMBO_DO_ENVIO;
+  let echoInserted = false;
+  let sendingConfirmed = false;
+  const readings: Read[] = [];
+  const timestampAfterOfRead = options.carimbarDepoisDaLeitura ?? null;
+  const timestampLocal = options.carimbo ?? TIMESTAMP_OF_SENDING;
 
-  const confirmarEnvio = () => {
-    envioConfirmou = true;
+  const confirmSending = () => {
+    sendingConfirmed = true;
     for (let i = messages.length - 1; i >= 0; i--) {
       if (messages[i]?.sent_via === "external_device") messages.splice(i, 1);
     }
-    Object.assign(envio, { external_id: BARE, status: carimbo.status, ack: carimbo.ack });
+    Object.assign(sending, { external_id: BARE, status: timestampLocal.status, ack: timestampLocal.ack });
   };
 
-  const casa = (m: Linha, filtros: Filtro[]) =>
-    filtros.every(([c, v, op]) => {
+  const matches = (m: Row, filters: Filter[]) =>
+    filters.every(([c, v, op]) => {
       if (op === "in") return (v as unknown[]).includes(m[c]);
       if (op === "neq") return m[c] !== v;
       return m[c] === v;
     });
 
-  const anotarLeitura = (filtros: Filtro[]) => {
-    if (!ecoInserido) return;
-    leituras.push({
-      n: leituras.length + 1,
-      envioId: envio.external_id,
-      decisao: filtros.some(([c, , op]) => c === "sent_via" && op === "in"),
+  const noteRead = (filtersLocal: Filter[]) => {
+    if (!echoInserted) return;
+    readings.push({
+      n: readings.length + 1,
+      envioId: sending.external_id,
+      decisao: filtersLocal.some(([c, , op]) => c === "sent_via" && op === "in"),
     });
-    if (!envioConfirmou && carimbarDepoisDaLeitura === leituras.length) confirmarEnvio();
+    if (!sendingConfirmed && timestampAfterOfRead === readings.length) confirmSending();
   };
 
-  const consulta = (acao: "select" | "delete") => {
-    const filtros: Filtro[] = [];
+  const query = (action: "select" | "delete") => {
+    const filtersLocal2: Filter[] = [];
     const q: Record<string, unknown> = {
       eq(c: string, v: unknown) {
-        filtros.push([c, v, "eq"]);
+        filtersLocal2.push([c, v, "eq"]);
         return q;
       },
       in(c: string, v: unknown[]) {
-        filtros.push([c, v, "in"]);
+        filtersLocal2.push([c, v, "in"]);
         return q;
       },
       neq(c: string, v: unknown) {
-        filtros.push([c, v, "neq"]);
+        filtersLocal2.push([c, v, "neq"]);
         return q;
       },
       is(c: string, v: unknown) {
-        filtros.push([c, v, "is"]);
+        filtersLocal2.push([c, v, "is"]);
         return q;
       },
       gte: () => q,
       order: () => q,
       limit: () => q,
       async maybeSingle() {
-        const achou = messages.find((m) => casa(m, filtros));
-        const resposta: { data: unknown; error: null } = { data: achou ? { id: achou.id } : null, error: null };
-        anotarLeitura(filtros);
-        return resposta;
+        const found = messages.find((m) => matches(m, filtersLocal2));
+        const response: { data: unknown; error: null } = { data: found ? { id: found.id } : null, error: null };
+        noteRead(filtersLocal2);
+        return response;
       },
       then(ok: (v: unknown) => unknown) {
-        if (acao === "delete") {
+        if (action === "delete") {
           for (let i = messages.length - 1; i >= 0; i--) {
             const m = messages[i];
-            if (m && casa(m, filtros)) messages.splice(i, 1);
+            if (m && matches(m, filtersLocal2)) messages.splice(i, 1);
           }
           return Promise.resolve(ok({ error: null }));
         }
-        const casadas = messages.filter((m) => casa(m, filtros)).map((m) => ({ ...m }));
-        const resposta = { data: casadas, error: null };
-        anotarLeitura(filtros);
-        return Promise.resolve(ok(resposta));
+        const matchedItems = messages.filter((m) => matches(m, filtersLocal2)).map((m) => ({ ...m }));
+        const responseLocal = { data: matchedItems, error: null };
+        noteRead(filtersLocal2);
+        return Promise.resolve(ok(responseLocal));
       },
     };
     return q;
   };
 
-  const tabela = (nome: string) => ({
+  const table = (name: string) => ({
     select: () =>
-      nome === "conversations"
+      name === "conversations"
         ? {
             eq() {
               return this;
             },
             async maybeSingle() {
-              return { data: { bot_silenced_until: conversa.bot_silenced_until }, error: null };
+              return { data: { bot_silenced_until: conversation.bot_silenced_until }, error: null };
             },
           }
-        : consulta("select"),
-    delete: () => consulta("delete"),
-    insert: (linha: Record<string, unknown>) => ({
+        : query("select"),
+    delete: () => query("delete"),
+    insert: (row: Record<string, unknown>) => ({
       select: () => ({
         async maybeSingle() {
-          if (nome !== "messages") return { data: { id: "x" }, error: null };
-          const nova = { id: `eco-${messages.length + 1}`, ...linha } as Linha;
-          // O unique `(organization_id, external_id)`: o banco recusa a duplicata.
-          const duplicada = messages.some(
-            (m) => m.external_id !== null && m.organization_id === nova.organization_id && m.external_id === nova.external_id,
+          if (name !== "messages") return { data: { id: "x" }, error: null };
+          const newLocal = { id: `eco-${messages.length + 1}`, ...row } as Row;
+          const duplicated = messages.some(
+            (m) => m.external_id !== null && m.organization_id === newLocal.organization_id && m.external_id === newLocal.external_id,
           );
-          if (duplicada) {
+          if (duplicated) {
             return { data: null, error: { code: "23505", message: "duplicate key value violates unique constraint" } };
           }
-          messages.push(nova);
-          ecoInserido = true;
-          return { data: { id: nova.id }, error: null };
+          messages.push(newLocal);
+          echoInserted = true;
+          return { data: { id: newLocal.id }, error: null };
         },
       }),
     }),
     update: (patch: Record<string, unknown>) => {
-      if (nome === "conversations") Object.assign(conversa, patch);
+      if (name === "conversations") Object.assign(conversation, patch);
       const enc: Record<string, unknown> = { error: null };
       enc.eq = () => enc;
       enc.in = () => enc;
@@ -176,7 +170,7 @@ function banco(opcoes: { carimbarDepoisDaLeitura?: number; carimbo?: Carimbo } =
   });
 
   const admin = {
-    from: (nome: string) => tabela(nome),
+    from: (nameLocal: string) => table(nameLocal),
     rpc: async (fn: string) => {
       if (fn === "fn_upsert_wa_contact") return { data: "contato-1", error: null };
       if (fn === "fn_upsert_wa_conversation") return { data: "conversa-1", error: null };
@@ -184,14 +178,13 @@ function banco(opcoes: { carimbarDepoisDaLeitura?: number; carimbo?: Carimbo } =
     },
   };
 
-  return { admin, messages, conversa, envio, leituras };
+  return { admin, messages, conversa: conversation, envio: sending, leituras: readings };
 }
 
 const SESSION = { id: "sessao-1", organization_id: "org-1" };
 const envelope = (p: WahaPayload): WahaEnvelope => ({ event: "message.any", session: "default", payload: p });
 
-/** O eco real: o envio gravou o id bare (`3EB0…`) e o webhook entrega o composto. */
-const eco = (body: string, id = `true_5513996919846@c.us_${BARE}`): WahaPayload => ({
+const echo = (body: string, id = `true_5513996919846@c.us_${BARE}`): WahaPayload => ({
   id,
   from: "5513996919846@c.us",
   fromMe: true,
@@ -199,24 +192,23 @@ const eco = (body: string, id = `true_5513996919846@c.us_${BARE}`): WahaPayload 
   timestamp: 1_760_000_000,
 });
 
-const despachar = (b: ReturnType<typeof banco>, p: WahaPayload, req = "req-1") =>
+const dispatch = (b: ReturnType<typeof database>, p: WahaPayload, req = "req-1") =>
   dispatchWahaEvent(b.admin as never, SESSION as never, envelope(p), req);
 
-async function medirJanela(): Promise<number> {
-  const b = banco();
-  await despachar(b, eco(TEXTO), "req-sonda");
+async function measureWindow(): Promise<number> {
+  const b = database();
+  await dispatch(b, echo(TEXT), "req-sonda");
   return b.leituras.length;
 }
 
-const POSICOES = Array.from({ length: await medirJanela() }, (_, i) => i + 1);
+const POSITIONS = Array.from({ length: await measureWindow() }, (_, i) => i + 1);
 
-describe("eco carimbado no meio da ingestão (#3165)", () => {
-  it("sonda: a janela tem re-checagem e decisão, e o carimbo cai no meio delas", async () => {
-    const b = banco({ carimbarDepoisDaLeitura: 1 });
+describe("Echo stamped midway through ingestion (#3165)", () => {
+  it("Probe: recheck and echo decision surround the inserted timestamp", async () => {
+    const b = database({ carimbarDepoisDaLeitura: 1 });
 
-    await despachar(b, eco(TEXTO), "req-sonda-1");
+    await dispatch(b, echo(TEXT), "req-sonda-1");
 
-    // Não é vácuo: existem DUAS leituras na janela, e a primeira é a re-checagem.
     expect(
       b.leituras.length,
       "a ingestão não leu `messages` duas vezes depois do insert do eco — a janela que este caso mede não existe",
@@ -225,57 +217,49 @@ describe("eco carimbado no meio da ingestão (#3165)", () => {
       b.leituras[0]!.decisao,
       "a primeira leitura da janela já é a decisão de eco — a ordem mudou e a sonda está medindo outro caminho",
     ).toBe(false);
-    // A re-checagem rodou ANTES do carimbo…
     expect(b.leituras[0]!.envioId, "o carimbo caiu antes da re-checagem: é a corrida do #3162, não a daqui").toBeNull();
 
-    // …e a leitura da decisão rodou DEPOIS, já vendo a NOSSA linha com o id: é
-    // esta asserção que prova que a sonda exercita a janela, e não a borda.
-    const decisao = b.leituras.find((l) => l.decisao);
-    expect(decisao, "nenhuma leitura com o filtro de `sent_via` (a decisão de eco) aconteceu").toBeDefined();
+    const decision = b.leituras.find((l) => l.decisao);
+    expect(decision, "nenhuma leitura com o filtro de `sent_via` (a decisão de eco) aconteceu").toBeDefined();
     expect(
-      decisao!.envioId,
+      decision!.envioId,
       "a decisão leu a linha do envio SEM o id — o carimbo não chegou à janela e o verde seria acidental",
     ).toBe(BARE);
 
-    // E, com o id carimbado no meio, a IA não é pausada.
     expect(b.conversa.bot_silenced_until, "a IA foi pausada por ter falado (#3138)").toBeNull();
   });
 
-  for (const k of POSICOES) {
+  for (const k of POSITIONS) {
     it(`⭐ carimbo depois da ${k}ª leitura da janela: o eco continua sendo reconhecido e a IA NÃO é pausada`, async () => {
-      const b = banco({ carimbarDepoisDaLeitura: k });
+      const b = database({ carimbarDepoisDaLeitura: k });
 
-      await despachar(b, eco(TEXTO), `req-k${k}`);
+      await dispatch(b, echo(TEXT), `req-k${k}`);
 
-      // A sonda só vale se o carimbo aconteceu DURANTE o processamento…
       expect(
         b.envio.external_id,
         "o carimbo não chegou a acontecer — este caso passaria sem exercitar a corrida",
       ).toBe(BARE);
-      // …na posição pedida…
       expect(b.leituras.length, `a janela tem menos de ${k} leitura(s): a posição não existe`).toBeGreaterThanOrEqual(k);
-      // …e o desfecho é o certo: eco reconhecido, IA solta.
       expect(
         b.conversa.bot_silenced_until,
         `carimbo na ${k}ª leitura: o eco foi lido como resposta humana e a IA pausou por 1 h (#3165)`,
       ).toBeNull();
-      // O estado final é o do #3138: uma linha só, a nossa, já com o id.
       expect(b.messages.map((m) => m.id), "a mensagem ficou duas vezes na conversa").toEqual(["envio-ia"]);
       expect(b.messages[0]!.external_id).toBe(BARE);
     });
   }
 
-  for (const carimbo of CARIMBOS_COM_ACK) {
-    for (const k of POSICOES) {
-      it(`⭐ carimbo + ack \`${carimbo.status}\` depois da ${k}ª leitura: o id igual basta, o status não restringe`, async () => {
-        const b = banco({ carimbarDepoisDaLeitura: k, carimbo });
+  for (const timestampLocal2 of TIMESTAMPS_WITH_ACK) {
+    for (const k of POSITIONS) {
+      it(`⭐ carimbo + ack \`${timestampLocal2.status}\` depois da ${k}ª leitura: o id igual basta, o status não restringe`, async () => {
+        const b = database({ carimbarDepoisDaLeitura: k, carimbo: timestampLocal2 });
 
-        await despachar(b, eco(TEXTO), `req-${carimbo.status}-k${k}`);
+        await dispatch(b, echo(TEXT), `req-${timestampLocal2.status}-k${k}`);
 
-        expect(b.envio.status, "o carimbo não gravou o status pedido — o caso não mede o ack").toBe(carimbo.status);
+        expect(b.envio.status, "o carimbo não gravou o status pedido — o caso não mede o ack").toBe(timestampLocal2.status);
         expect(
           b.conversa.bot_silenced_until,
-          `ack \`${carimbo.status}\` na ${k}ª leitura: a linha carimbada saiu do recorte de status e a IA pausou (#3165)`,
+          `ack \`${timestampLocal2.status}\` na ${k}ª leitura: a linha carimbada saiu do recorte de status e a IA pausou (#3165)`,
         ).toBeNull();
         expect(b.messages.map((m) => m.id), "a mensagem ficou duas vezes na conversa").toEqual(["envio-ia"]);
       });
@@ -283,38 +267,38 @@ describe("eco carimbado no meio da ingestão (#3165)", () => {
   }
 });
 
-describe("controles — a decisão de eco não pode ter ficado mais larga", () => {
-  it("CONTROLE: envio ainda EM VOO (id nulo, `queued`) + eco do mesmo texto segue reconhecido", async () => {
-    const b = banco();
+describe("Controls — echo classification must not broaden", () => {
+  it("CONTROL: in-flight queued null-ID send plus same-text echo remains recognized", async () => {
+    const b = database();
 
-    await despachar(b, eco(TEXTO), "req-ctrl-1");
+    await dispatch(b, echo(TEXT), "req-ctrl-1");
 
     expect(b.conversa.bot_silenced_until, "o eco normal voltou a calar a IA (#519 de volta)").toBeNull();
     expect(b.envio.external_id, "a sonda carimbou sem ter sido pedida").toBeNull();
   });
 
-  it("CONTROLE: digitação real no celular (texto diferente) AINDA pausa", async () => {
-    const b = banco();
+  it("CONTROL: actual mobile typing with different text STILL pauses", async () => {
+    const b = database();
 
-    await despachar(b, eco("oi, é o Cristiano respondendo do celular"), "req-ctrl-2");
+    await dispatch(b, echo("oi, é o Cristiano respondendo do celular"), "req-ctrl-2");
 
     expect(b.conversa.bot_silenced_until, "o atendente respondeu pelo celular e a IA continuou solta (#371)").not.toBeNull();
   });
 
-  it("CONTROLE: sem envio nenhum, qualquer mensagem `fromMe` pausa", async () => {
-    const b = banco();
+  it("CONTROL: without any send, every fromMe message pauses", async () => {
+    const b = database();
     b.messages.length = 0;
 
-    await despachar(b, eco(TEXTO), "req-ctrl-3");
+    await dispatch(b, echo(TEXT), "req-ctrl-3");
 
     expect(b.conversa.bot_silenced_until).not.toBeNull();
   });
 
-  it("CONTROLE: id NOSSO já gravado antes do eco sai pelo dedup de sempre, sem inserir", async () => {
-    const b = banco();
+  it("CONTROL: OUR preexisting ID uses normal dedup without INSERT", async () => {
+    const b = database();
     Object.assign(b.envio, { external_id: BARE, status: "sent" });
 
-    await despachar(b, eco(TEXTO), "req-ctrl-4");
+    await dispatch(b, echo(TEXT), "req-ctrl-4");
 
     expect(b.conversa.bot_silenced_until).toBeNull();
     expect(b.messages).toHaveLength(1);

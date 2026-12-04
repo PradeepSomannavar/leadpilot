@@ -8,19 +8,19 @@ vi.mock("@/lib/agent-engine/agent/destino-da-intencao", () => ({
 import { runAgentTurn } from "@/lib/agent-engine/agent/inbound-turn";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
-const CANAL = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
+const CHANNEL = "44444444-4444-4444-8444-444444444444";
 const JOB = "55555555-5555-4555-8555-555555555555";
-const MENSAGEM = "66666666-6666-4666-8666-666666666666";
+const MESSAGE = "66666666-6666-4666-8666-666666666666";
 
 /** Terça 15h BRT — dentro da janela anti-ban. */
-const AGORA = new Date("2026-10-06T18:00:00Z");
-const PAUSA_MS = 300_000;
-/** A resposta do turno ANTERIOR (o que estava rodando quando a mensagem chegou) saiu há 5 s. */
-const RESPOSTA_DO_TURNO_EM_CURSO = new Date(AGORA.getTime() - 5_000);
+const NOW = new Date("2026-10-06T18:00:00Z");
+const PAUSE_MS = 300_000;
 
-const AGENTE = {
+const REPLY_OF_TURN_IN_PROGRESS = new Date(NOW.getTime() - 5_000);
+
+const AGENT = {
   agentId: "agente-1",
   versionId: "v1",
   operationMode: "automatic",
@@ -35,7 +35,7 @@ const AGENTE = {
   janelaDeAtendimento: null,
 };
 
-const DO_CLIENTE = {
+const OF_CUSTOMER = {
   direction: "inbound",
   type: "text",
   body: "e o prazo de entrega?",
@@ -43,10 +43,10 @@ const DO_CLIENTE = {
   media_storage_path: null,
   media_mime: null,
   media_derived_text: null,
-  sent_at: new Date(AGORA.getTime() - 2_000),
+  sent_at: new Date(NOW.getTime() - 2_000),
 };
 
-const LINHA_DO_CONTATO = {
+const ROW_OF_CONTACT = {
   name: "Client",
   display_name: null,
   email: null,
@@ -59,16 +59,16 @@ const LINHA_DO_CONTATO = {
   is_anonymized: false,
 };
 
-const JOB_DO_TURNO = {
+const JOB_OF_TURN = {
   id: JOB,
   organization_id: ORG,
-  contact_id: CONTATO,
+  contact_id: CONTACT,
   kind: "inbound_turn",
-  payload: { inbound_message_id: MENSAGEM },
+  payload: { inbound_message_id: MESSAGE },
   attempts: 1,
   claimed_by: "w",
-  claimed_at: AGORA,
-  created_at: new Date(AGORA.getTime() - 60_000),
+  claimed_at: NOW,
+  created_at: new Date(NOW.getTime() - 60_000),
 };
 
 interface Consulta {
@@ -76,33 +76,33 @@ interface Consulta {
   params: unknown[];
 }
 
-const ehUltimaRespostaDaIa = (sql: string) => sql.includes("sent_via = 'ai'") && sql.includes("max(created_at)");
-const ehReagendamento = (sql: string) => /update job_queue\s+set status = 'pending'/.test(sql);
+const isLastReplyFromAi = (sql: string) => sql.includes("sent_via = 'ai'") && sql.includes("max(created_at)");
+const isReschedule = (sql: string) => /update job_queue\s+set status = 'pending'/.test(sql);
 
-function bancoFingido(ultimaRespostaDaIa: Date | null) {
-  const consultas: Consulta[] = [];
+function databaseFake(lastReplyFromAi: Date | null) {
+  const queries: Consulta[] = [];
   const pool = {
     query: vi.fn(async (sql: string, params?: unknown[]) => {
-      consultas.push({ sql, params: params ?? [] });
-      if (ehUltimaRespostaDaIa(sql)) return { rows: [{ em: ultimaRespostaDaIa }] };
+      queries.push({ sql, params: params ?? [] });
+      if (isLastReplyFromAi(sql)) return { rows: [{ em: lastReplyFromAi }] };
       if (/from contacts where organization_id = \$1 and id = \$2/.test(sql)) {
-        return { rows: [LINHA_DO_CONTATO] };
+        return { rows: [ROW_OF_CONTACT] };
       }
-      if (sql.includes("from messages") && /and id = \$3/.test(sql)) return { rows: [DO_CLIENTE] };
-      if (sql.includes("from messages") && sql.includes("media_mime")) return { rows: [DO_CLIENTE] };
+      if (sql.includes("from messages") && /and id = \$3/.test(sql)) return { rows: [OF_CUSTOMER] };
+      if (sql.includes("from messages") && sql.includes("media_mime")) return { rows: [OF_CUSTOMER] };
       if (sql.includes("playbook_pointers")) {
         return { rows: [{ layer: "platform", version_id: "v1", content: "plataforma" }] };
       }
       return { rows: [] };
     }),
   };
-  return { pool, consultas };
+  return { pool, consultas: queries };
 }
 
-async function turno(
-  banco: ReturnType<typeof bancoFingido>,
-  instante: Date,
-  pausaMs: number | null,
+async function turn(
+  database: ReturnType<typeof databaseFake>,
+  instant: Date,
+  pauseMs: number | null,
 ): Promise<Error | null> {
   try {
     await runAgentTurn(
@@ -111,22 +111,22 @@ async function turno(
         llmCfg: {},
         crmCfg: {},
         knobs: { maxSteps: 1 },
-        clock: () => instante,
+        clock: () => instant,
       } as never,
-      JOB_DO_TURNO as never,
-      banco.pool as never,
+      JOB_OF_TURN as never,
+      database.pool as never,
       { workerId: "w" },
       {
         resolvedAgent: {
-          config: { ...AGENTE, replyMinIntervalMs: pausaMs },
+          config: { ...AGENT, replyMinIntervalMs: pauseMs },
           routerId: null,
           intentName: null,
           confidence: null,
           outcome: "default",
         },
-        channelSessionId: CANAL,
-        conversationId: CONVERSA,
-        inboundMessageId: MENSAGEM,
+        channelSessionId: CHANNEL,
+        conversationId: CONVERSATION,
+        inboundMessageId: MESSAGE,
         buildOpening: () => "",
       } as never,
     );
@@ -136,71 +136,71 @@ async function turno(
   }
 }
 
-const reagendamentos = (b: ReturnType<typeof bancoFingido>) => b.consultas.filter((c) => ehReagendamento(c.sql));
-const medicoes = (b: ReturnType<typeof bancoFingido>) => b.consultas.filter((c) => ehUltimaRespostaDaIa(c.sql));
+const reschedules = (b: ReturnType<typeof databaseFake>) => b.consultas.filter((c) => isReschedule(c.sql));
+const measurements = (b: ReturnType<typeof databaseFake>) => b.consultas.filter((c) => isLastReplyFromAi(c.sql));
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("pausa entre respostas — conferida de novo no turno", () => {
-  it("mensagem que chegou durante um turno: o job é reagendado para última resposta + pausa", async () => {
-    const banco = bancoFingido(RESPOSTA_DO_TURNO_EM_CURSO);
+describe("pause between replies — rechecked during the turn", () => {
+  it("a message arriving during a turn reschedules the job to last reply + pause", async () => {
+    const databaseLocal = databaseFake(REPLY_OF_TURN_IN_PROGRESS);
 
-    const erro = await turno(banco, AGORA, PAUSA_MS);
+    const errorLocal = await turn(databaseLocal, NOW, PAUSE_MS);
 
-    expect(erro?.name).toBe("job_settled");
-    expect(String(erro?.message)).toMatch(/minimum interval between replies — job rescheduled/);
-    // A régua do drain: filtra organização E conversa.
-    expect(medicoes(banco)).toHaveLength(1);
-    expect(medicoes(banco)[0]?.params).toEqual([ORG, CONVERSA]);
-    // Reagenda para 5 s atrás + 300 s = daqui a 295 s.
-    const [r] = reagendamentos(banco);
-    expect(reagendamentos(banco)).toHaveLength(1);
+    expect(errorLocal?.name).toBe("job_settled");
+    expect(String(errorLocal?.message)).toMatch(/minimum interval between replies — job rescheduled/);
+
+    expect(measurements(databaseLocal)).toHaveLength(1);
+    expect(measurements(databaseLocal)[0]?.params).toEqual([ORG, CONVERSATION]);
+
+    const [r] = reschedules(databaseLocal);
+    expect(reschedules(databaseLocal)).toHaveLength(1);
     expect(r?.params[0]).toBe(JOB);
-    expect(r?.params[2], "o turno não esperou a pausa").toBe(PAUSA_MS - 5_000);
+    expect(r?.params[2], "o turno não esperou a pausa").toBe(PAUSE_MS - 5_000);
   });
 
-  it("o job reagendado não perde a mensagem e não gasta tentativa", async () => {
-    const banco = bancoFingido(RESPOSTA_DO_TURNO_EM_CURSO);
+  it("rescheduling loses neither the message nor an attempt", async () => {
+    const databaseLocal2 = databaseFake(REPLY_OF_TURN_IN_PROGRESS);
 
-    await turno(banco, AGORA, PAUSA_MS);
+    await turn(databaseLocal2, NOW, PAUSE_MS);
 
-    const [r] = reagendamentos(banco);
-    // Volta a pending devolvendo a tentativa do claim, sem tocar no payload
-    // (a mensagem do turno mora nele) — é o `rescheduleJob` da janela de atendimento.
+    const [r] = reschedules(databaseLocal2);
+
+
     expect(r?.sql).toContain("attempts = greatest(attempts - 1, 0)");
     expect(r?.params[5], "o reagendamento reescreveu o payload").toBeNull();
-    // Nenhum envio nem descarte do job nesta passagem.
-    expect(banco.consultas.some((c) => /insert into messages/i.test(c.sql))).toBe(false);
-    expect(banco.consultas.some((c) => /status = '(cancelled|dead|done)'/.test(c.sql))).toBe(false);
 
-    // Na hora marcada, o MESMO job roda, lê a MESMA mensagem e chega ao modelo.
-    const depois = bancoFingido(RESPOSTA_DO_TURNO_EM_CURSO);
-    const erro = await turno(depois, new Date(RESPOSTA_DO_TURNO_EM_CURSO.getTime() + PAUSA_MS + 1_000), PAUSA_MS);
-    expect(String(erro?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
-    expect(reagendamentos(depois)).toHaveLength(0);
-    const leitura = depois.consultas.find((c) => c.sql.includes("from messages") && /and id = \$3/.test(c.sql));
-    expect(leitura?.params).toContain(MENSAGEM);
+    expect(databaseLocal2.consultas.some((c) => /insert into messages/i.test(c.sql))).toBe(false);
+    expect(databaseLocal2.consultas.some((c) => /status = '(cancelled|dead|done)'/.test(c.sql))).toBe(false);
+
+
+    const after = databaseFake(REPLY_OF_TURN_IN_PROGRESS);
+    const errorLocal2 = await turn(after, new Date(REPLY_OF_TURN_IN_PROGRESS.getTime() + PAUSE_MS + 1_000), PAUSE_MS);
+    expect(String(errorLocal2?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
+    expect(reschedules(after)).toHaveLength(0);
+    const read = after.consultas.find((c) => c.sql.includes("from messages") && /and id = \$3/.test(c.sql));
+    expect(read?.params).toContain(MESSAGE);
   });
 
-  it("a pausa já passou: mede, não reagenda, responde", async () => {
-    const banco = bancoFingido(new Date(AGORA.getTime() - PAUSA_MS - 1));
+  it("elapsed pause: measures without rescheduling and replies", async () => {
+    const databaseLocal3 = databaseFake(new Date(NOW.getTime() - PAUSE_MS - 1));
 
-    const erro = await turno(banco, AGORA, PAUSA_MS);
+    const errorLocal3 = await turn(databaseLocal3, NOW, PAUSE_MS);
 
-    expect(String(erro?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
-    expect(medicoes(banco)).toHaveLength(1);
-    expect(reagendamentos(banco)).toHaveLength(0);
+    expect(String(errorLocal3?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
+    expect(measurements(databaseLocal3)).toHaveLength(1);
+    expect(reschedules(databaseLocal3)).toHaveLength(0);
   });
 });
 
-describe("CONTROLES — campo vazio ou 0 é o comportamento de hoje", () => {
-  it.each([0, null])("pausa %s: nenhuma consulta extra e nenhum reagendamento", async (pausa) => {
-    const banco = bancoFingido(RESPOSTA_DO_TURNO_EM_CURSO);
+describe("CONTROLS — empty or zero field retains current behavior", () => {
+  it.each([0, null])("pause %s: no extra query and no rescheduling", async (pause) => {
+    const databaseLocal4 = databaseFake(REPLY_OF_TURN_IN_PROGRESS);
 
-    const erro = await turno(banco, AGORA, pausa);
+    const errorLocal4 = await turn(databaseLocal4, NOW, pause);
 
-    expect(String(erro?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
-    expect(medicoes(banco)).toHaveLength(0);
-    expect(reagendamentos(banco)).toHaveLength(0);
+    expect(String(errorLocal4?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
+    expect(measurements(databaseLocal4)).toHaveLength(0);
+    expect(reschedules(databaseLocal4)).toHaveLength(0);
   });
 });

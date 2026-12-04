@@ -13,7 +13,7 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { resumirErroDaImportacao } from "@/lib/channels/historico/resumo-do-erro";
 
-interface Previa {
+interface Preview {
   conversas: number;
   mensagens: number;
   audios: number;
@@ -22,17 +22,17 @@ interface Previa {
   parcial: boolean;
 }
 
-type Escopo = "todos" | "so_crm";
+type Scope = "todos" | "so_crm";
 
-interface Importacao {
+interface Import {
   id: string;
   status: "previa" | "aguardando" | "rodando" | "erro" | "cancelada" | "concluida";
   dias?: number | null;
-  escopo?: Escopo;
+  escopo?: Scope;
   origem?: "manual" | "queda";
   desde?: string | null;
   ate?: string | null;
-  previa?: Previa | null;
+  previa?: Preview | null;
   conversas_feitas?: number;
   mensagens_gravadas?: number;
   mensagens_existentes?: number;
@@ -42,11 +42,10 @@ interface Importacao {
   erro?: string | null;
 }
 
-interface Historico {
+interface History {
   guardar_historico: boolean;
-  importacao: Importacao | null;
-  /** A recuperação aberta da queda (aguardando ou rodando), à parte da manual. */
-  recuperacao_da_queda?: Importacao | null;
+  importacao: Import | null;
+  recuperacao_da_queda?: Import | null;
   analise?: {
     total: number;
     pending: number;
@@ -56,10 +55,6 @@ interface Historico {
     dead: number;
     gasto_cents?: number;
   } | null;
-  /**
-   * A contagem e a estimativa da PRÓXIMA rodada de análise — o que o
-   * administrador confirma antes de a IA ler qualquer conversa (decisão 315). …
-   */
   previa_analise?: {
     nesta_rodada: number;
     restantes: number;
@@ -72,106 +67,100 @@ interface Historico {
   } | null;
 }
 
-const DIAS = [30, 90, 180, 365] as const;
-const PREVIA_TIMEOUT_MS = 120_000;
+const DAYS = [30, 90, 180, 365] as const;
+const PREVIEW_TIMEOUT_MS = 120_000;
 
-/** 409: outra aba (ou o cron) mudou a importação; não é o número que falhou. */
-function ehConflito(err: unknown): boolean {
+function isConflict(err: unknown): boolean {
   return err instanceof ApiError && err.status === 409;
 }
 
-/** A importação do histórico do número (#999), no cartão da conexão. */
 export function ChannelHistorico({ channelId }: { channelId: string }) {
   const t = useT();
   const tag = useTagDeIdioma();
   const qc = useQueryClient();
-  const idDoInterruptor = useId();
-  const [dias, setDias] = useState<number>(30);
-  const [soCrm, setSoCrm] = useState(true);
-  const [contando, setContando] = useState(false);
+  const idOfSwitch = useId();
+  const [days, setDays] = useState<number>(30);
+  const [onlyCrm, setOnlyCrm] = useState(true);
+  const [counting, setCounting] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [confirmandoAnalise, setConfirmandoAnalise] = useState(false);
-  const [erroDaPrevia, setErroDaPrevia] = useState<"conflito" | "rede" | null>(null);
-  const rota = `/api/v1/channel-sessions/${channelId}/historico`;
-  const frase = (tipo: "conflito" | "rede") =>
-    tipo === "conflito"
+  const [confirmingAnalysis, setConfirmingAnalysis] = useState(false);
+  const [errorOfPreview, setErrorOfPreview] = useState<"conflito" | "rede" | null>(null);
+  const route = `/api/v1/channel-sessions/${channelId}/historico`;
+  const phrase = (typeLocal: "conflito" | "rede") =>
+    typeLocal === "conflito"
       ? t("The import changed while you were looking. The screen was updated with the current state.")
       : t("We couldn't reach the number right now. Try again in a moment.");
-  const chave = ["channel-historico", channelId];
+  const keyLocal = ["channel-historico", channelId];
 
   const query = useQuery({
-    queryKey: chave,
-    queryFn: () => apiClient.get<{ data: Historico }>(rota),
+    queryKey: keyLocal,
+    queryFn: () => apiClient.get<{ data: History }>(route),
     refetchOnWindowFocus: false,
     refetchInterval: (q) => {
       const d = q.state.data?.data;
-      const analisando = (d?.analise?.pending ?? 0) + (d?.analise?.running ?? 0) > 0;
-      return d?.importacao?.status === "rodando" || d?.recuperacao_da_queda || analisando ? 10_000 : false;
+      const analyzing = (d?.analise?.pending ?? 0) + (d?.analise?.running ?? 0) > 0;
+      return d?.importacao?.status === "rodando" || d?.recuperacao_da_queda || analyzing ? 10_000 : false;
     },
   });
 
-  const guardar = query.data?.data.guardar_historico;
+  const store = query.data?.data.guardar_historico;
   const imp = query.data?.data.importacao ?? null;
-  const daQueda = query.data?.data.recuperacao_da_queda ?? null;
-  const analise = query.data?.data.analise ?? null;
-  const previaAnalise = query.data?.data.previa_analise ?? null;
+  const ofDrop = query.data?.data.recuperacao_da_queda ?? null;
+  const analysis = query.data?.data.analise ?? null;
+  const previewAnalysis = query.data?.data.previa_analise ?? null;
 
-  async function acao(corpo: Record<string, unknown>) {
+  async function action(body: Record<string, unknown>) {
     setBusy(true);
     try {
-      await apiClient.post(rota, corpo, { timeoutMs: 20_000 });
+      await apiClient.post(route, body, { timeoutMs: 20_000 });
     } catch (err) {
-      toast.error(frase(ehConflito(err) ? "conflito" : "rede"));
+      toast.error(phrase(isConflict(err) ? "conflito" : "rede"));
     } finally {
-      // Com sucesso ou não, a tela passa a mostrar o estado que o servidor tem.
-      await qc.invalidateQueries({ queryKey: chave });
+      await qc.invalidateQueries({ queryKey: keyLocal });
       setBusy(false);
     }
   }
 
-  async function pedirPrevia(escopo: Escopo) {
-    setContando(true);
-    setErroDaPrevia(null);
+  async function requestPreview(scope: Scope) {
+    setCounting(true);
+    setErrorOfPreview(null);
     try {
-      await apiClient.post(rota, { acao: "previa", dias, escopo }, { timeoutMs: PREVIA_TIMEOUT_MS });
+      await apiClient.post(route, { acao: "previa", dias: days, escopo: scope }, { timeoutMs: PREVIEW_TIMEOUT_MS });
     } catch (err) {
-      setErroDaPrevia(ehConflito(err) ? "conflito" : "rede");
+      setErrorOfPreview(isConflict(err) ? "conflito" : "rede");
     } finally {
-      await qc.invalidateQueries({ queryKey: chave });
-      setContando(false);
+      await qc.invalidateQueries({ queryKey: keyLocal });
+      setCounting(false);
     }
   }
 
-  /** Mudar o interruptor refaz a prévia que está na tela, no escopo novo. */
-  function mudarEscopo(ligado: boolean) {
-    setSoCrm(ligado);
-    if (imp?.status === "previa") void pedirPrevia(ligado ? "so_crm" : "todos");
+  function changeScope(enabled: boolean) {
+    setOnlyCrm(enabled);
+    if (imp?.status === "previa") void requestPreview(enabled ? "so_crm" : "todos");
   }
 
   if (query.isLoading) return null;
   if (query.isError) {
-    return <p role="alert" className="text-[11px] text-destructive">{frase("rede")}</p>;
+    return <p role="alert" className="text-[11px] text-destructive">{phrase("rede")}</p>;
   }
 
-  const titulo = <p className="text-xs font-medium">{t("Bring old conversations into support")}</p>;
+  const title = <p className="text-xs font-medium">{t("Bring old conversations into support")}</p>;
 
-  if (!guardar) {
+  if (!store) {
     return (
       <div className="flex flex-col gap-1">
-        {titulo}
+        {title}
         <p className="text-[11px] text-muted-foreground">{t("Turn on 'Keep history' and connect the number again")}</p>
       </div>
     );
   }
 
   const p = imp?.previa ?? null;
-  const rodando = imp?.status === "rodando";
+  const runningLocal = imp?.status === "rodando";
   const status = imp?.status;
-  // Com a recuperação da queda aberta, a manual espera: a da queda tem a vez.
-  const manualBloqueada = daQueda !== null;
-  // Nova prévia: sem nada, depois de prévia (refazer), cancelada ou concluída.
-  const podePedirPrevia = !rodando && status !== "erro" && !manualBloqueada;
-  const numeros = p
+  const manualBlocked = ofDrop !== null;
+  const canRequestPreview = !runningLocal && status !== "erro" && !manualBlocked;
+  const numbers = p
     ? t(p.parcial
         ? "At least {conversas} conversations, {mensagens} messages, {audios} audios and {imagens} images"
         : "{conversas} conversations, {mensagens} messages, {audios} audios and {imagens} images")
@@ -180,29 +169,28 @@ export function ChannelHistorico({ channelId }: { channelId: string }) {
         .replace("{audios}", String(p.audios))
         .replace("{imagens}", String(p.imagens))
     : null;
-  // Centavos de DÓLAR: é a moeda de `llm_calls.cost_cents` e do teto mensal.
-  const dolares = (cents: number) =>
+  const dollars = (cents: number) =>
     (cents / 100).toLocaleString(tag, { style: "currency", currency: "USD" });
-  const analisando = !!analise && analise.pending + analise.running > 0;
-  const falhasDaAnalise = analise ? analise.failed + analise.dead : 0;
-  const puladosDaAnalise = previaAnalise ? previaAnalise.pulados_recusa + previaAnalise.pulados_mais_novos : 0;
-  const formatarData = (iso: string | null | undefined) =>
+  const analyzingLocal = !!analysis && analysis.pending + analysis.running > 0;
+  const failuresOfAnalysis = analysis ? analysis.failed + analysis.dead : 0;
+  const skippedItemsOfAnalysis = previewAnalysis ? previewAnalysis.pulados_recusa + previewAnalysis.pulados_mais_novos : 0;
+  const formatData = (iso: string | null | undefined) =>
     iso
       ? new Date(iso).toLocaleString(tag, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
       : "";
 
   return (
     <div className="flex flex-col gap-1">
-      {titulo}
+      {title}
 
-      {daQueda && (
+      {ofDrop && (
         <div className="flex flex-col gap-1 rounded-md border p-2">
           <p className="text-[11px] font-medium">
             {t("Recovering the conversations from the outage ({desde} to {ate})")
-              .replace("{desde}", formatarData(daQueda.desde))
-              .replace("{ate}", formatarData(daQueda.ate))}
+              .replace("{desde}", formatData(ofDrop.desde))
+              .replace("{ate}", formatData(ofDrop.ate))}
           </p>
-          {daQueda.status === "rodando" ? (
+          {ofDrop.status === "rodando" ? (
             <p className="text-[11px] text-muted-foreground">{t("Importing now.")}</p>
           ) : (
             <p className="text-[11px] text-muted-foreground">{t("Waiting for your turn in the import queue.")}</p>
@@ -213,11 +201,11 @@ export function ChannelHistorico({ channelId }: { channelId: string }) {
         </div>
       )}
 
-      {podePedirPrevia && (
+      {canRequestPreview && (
         <div className="flex items-start gap-2">
-          <Switch id={idDoInterruptor} checked={soCrm} disabled={contando || busy} onCheckedChange={mudarEscopo} />
+          <Switch id={idOfSwitch} checked={onlyCrm} disabled={counting || busy} onCheckedChange={changeScope} />
           <div className="flex flex-col">
-            <label htmlFor={idDoInterruptor} className="text-[11px] font-medium">
+            <label htmlFor={idOfSwitch} className="text-[11px] font-medium">
               {t("Only CRM contacts")}
             </label>
             <p className="text-[11px] text-muted-foreground">
@@ -229,7 +217,7 @@ export function ChannelHistorico({ channelId }: { channelId: string }) {
 
       <p className="text-[11px] text-muted-foreground">{t("Period: last 30, 90, 180 or 365 days")}</p>
 
-      {rodando && imp && (
+      {runningLocal && imp && (
         <>
           <p className="text-[11px]">
             {t("Importing: {feitas} of {conversas} conversations")
@@ -237,7 +225,7 @@ export function ChannelHistorico({ channelId }: { channelId: string }) {
               .replace("{conversas}", String(p?.conversas ?? 0))}
           </p>
           <div>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => void acao({ acao: "cancelar", importacaoId: imp.id })}>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => void action({ acao: "cancelar", importacaoId: imp.id })}>
               {t("Cancel")}
             </Button>
           </div>
@@ -252,13 +240,11 @@ export function ChannelHistorico({ channelId }: { channelId: string }) {
               {t("Detail: {erro}").replace("{erro}", resumirErroDaImportacao(imp.erro))}
             </p>
           )}
-          {/* Erro que se repete (o mesmo chat sempre recusado) não tem saída por
-              "Tentar de novo": cancelar libera o número para uma prévia nova. */}
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => void acao({ acao: "retomar", importacaoId: imp.id })}>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => void action({ acao: "retomar", importacaoId: imp.id })}>
               {t("Try again")}
             </Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void acao({ acao: "cancelar", importacaoId: imp.id })}>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void action({ acao: "cancelar", importacaoId: imp.id })}>
               {t("Cancel")}
             </Button>
           </div>
@@ -273,99 +259,99 @@ export function ChannelHistorico({ channelId }: { channelId: string }) {
               .replace("{gravadas}", String(imp.mensagens_gravadas ?? 0))
               .replace("{indisponiveis}", String(imp.midias_indisponiveis ?? 0))}
           </p>
-          {analisando && analise && (
+          {analyzingLocal && analysis && (
             <p className="text-[11px] text-muted-foreground">
               {t("Analyzing customers: {feitos} of {total}")
-                .replace("{feitos}", String(analise.done))
-                .replace("{total}", String(analise.total))}
+                .replace("{feitos}", String(analysis.done))
+                .replace("{total}", String(analysis.total))}
             </p>
           )}
-          {!analisando && analise && analise.done > 0 && (
+          {!analyzingLocal && analysis && analysis.done > 0 && (
             <div className="flex items-center gap-2">
               <p className="text-[11px] text-muted-foreground">
-                {t("Analysis completed for {total} customers.").replace("{total}", String(analise.done))}
+                {t("Analysis completed for {total} customers.").replace("{total}", String(analysis.done))}
               </p>
               <Button asChild size="sm" variant="outline">
                 <Link href="/app/crm">{t("View opportunities")}</Link>
               </Button>
             </div>
           )}
-          {!analisando && falhasDaAnalise > 0 && (
+          {!analyzingLocal && failuresOfAnalysis > 0 && (
             <p role="alert" className="text-[11px] text-destructive">
-              {t("{falhas} customers could not be analyzed.").replace(/\{falhas\}/g, String(falhasDaAnalise))}
+              {t("{falhas} customers could not be analyzed.").replace(/\{falhas\}/g, String(failuresOfAnalysis))}
             </p>
           )}
-          {!analisando && analise && (analise.gasto_cents ?? 0) > 0 && (
+          {!analyzingLocal && analysis && (analysis.gasto_cents ?? 0) > 0 && (
             <p className="text-[11px] text-muted-foreground">
-              {t("AI spend for this analysis so far: {valor}.").replace("{valor}", dolares(analise.gasto_cents ?? 0))}
+              {t("AI spend for this analysis so far: {valor}.").replace("{valor}", dollars(analysis.gasto_cents ?? 0))}
             </p>
           )}
-          {!analisando && previaAnalise && previaAnalise.nesta_rodada > 0 && !confirmandoAnalise && (
+          {!analyzingLocal && previewAnalysis && previewAnalysis.nesta_rodada > 0 && !confirmingAnalysis && (
             <div className="flex flex-col items-start gap-1">
-              {analise && analise.total > 0 && (
+              {analysis && analysis.total > 0 && (
                 <p className="text-[11px] text-muted-foreground">
                   {t("{restantes} customers left to analyze.").replace(
                     "{restantes}",
-                    String(previaAnalise.nesta_rodada + previaAnalise.restantes),
+                    String(previewAnalysis.nesta_rodada + previewAnalysis.restantes),
                   )}
                 </p>
               )}
-              <Button size="sm" disabled={busy} onClick={() => setConfirmandoAnalise(true)}>
-                {analise && analise.total > 0 ? t("Analyze the next round") : t("Analyze profiles and opportunities")}
+              <Button size="sm" disabled={busy} onClick={() => setConfirmingAnalysis(true)}>
+                {analysis && analysis.total > 0 ? t("Analyze the next round") : t("Analyze profiles and opportunities")}
               </Button>
             </div>
           )}
-          {!analisando && previaAnalise && previaAnalise.nesta_rodada > 0 && confirmandoAnalise && (
+          {!analyzingLocal && previewAnalysis && previewAnalysis.nesta_rodada > 0 && confirmingAnalysis && (
             <div role="group" aria-label={t("Confirm the analysis")} className="flex flex-col gap-1 rounded-md border p-2">
               <p className="text-[11px] font-medium">
-                {t("The AI will read the conversation of {n} customers in this round.").replace("{n}", String(previaAnalise.nesta_rodada))}
+                {t("The AI will read the conversation of {n} customers in this round.").replace("{n}", String(previewAnalysis.nesta_rodada))}
               </p>
-              {previaAnalise.restantes > 0 && (
+              {previewAnalysis.restantes > 0 && (
                 <p className="text-[11px] text-muted-foreground">
                   {t("Each round analyzes at most {teto} customers. The other {restantes} are left for the next round.")
-                    .replace("{teto}", String(previaAnalise.teto_da_rodada))
-                    .replace("{restantes}", String(previaAnalise.restantes))}
+                    .replace("{teto}", String(previewAnalysis.teto_da_rodada))
+                    .replace("{restantes}", String(previewAnalysis.restantes))}
                 </p>
               )}
               <p className="text-[11px] text-muted-foreground">
-                {previaAnalise.estimativa_cents === null
+                {previewAnalysis.estimativa_cents === null
                   ? t("There's no AI spend recorded yet to estimate the cost. The limit of {teto} customers per round keeps spending in check.")
-                      .replace("{teto}", String(previaAnalise.teto_da_rodada))
-                  : t("Estimated cost: up to {valor}.").replace("{valor}", dolares(previaAnalise.estimativa_cents))}
+                      .replace("{teto}", String(previewAnalysis.teto_da_rodada))
+                  : t("Estimated cost: up to {valor}.").replace("{valor}", dollars(previewAnalysis.estimativa_cents))}
               </p>
               <p className="text-[11px] text-muted-foreground">
-                {(previaAnalise.teto_mensal_cents === null
+                {(previewAnalysis.teto_mensal_cents === null
                   ? t("Comes out of the same AI balance as support. Spend this month: {gasto}.")
                   : t("Comes out of the same AI balance as support. Spend this month: {gasto} of {limite}.")
                 )
-                  .replace("{gasto}", dolares(previaAnalise.gasto_do_mes_cents))
-                  .replace("{limite}", dolares(previaAnalise.teto_mensal_cents ?? 0))}
+                  .replace("{gasto}", dollars(previewAnalysis.gasto_do_mes_cents))
+                  .replace("{limite}", dollars(previewAnalysis.teto_mensal_cents ?? 0))}
               </p>
               <div className="flex items-center gap-2">
                 <Button
                   size="sm"
                   disabled={busy}
                   onClick={() => {
-                    setConfirmandoAnalise(false);
-                    void acao({
+                    setConfirmingAnalysis(false);
+                    void action({
                       acao: "analisar",
                       importacaoId: imp.id,
-                      clientesConfirmados: previaAnalise.nesta_rodada,
+                      clientesConfirmados: previewAnalysis.nesta_rodada,
                     });
                   }}
                 >
-                  {t("Confirm and analyze {n} customers").replace("{n}", String(previaAnalise.nesta_rodada))}
+                  {t("Confirm and analyze {n} customers").replace("{n}", String(previewAnalysis.nesta_rodada))}
                 </Button>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirmandoAnalise(false)}>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirmingAnalysis(false)}>
                   {t("Cancel")}
                 </Button>
               </div>
             </div>
           )}
-          {!analisando && puladosDaAnalise > 0 && (
+          {!analyzingLocal && skippedItemsOfAnalysis > 0 && (
             <p className="text-[11px] text-muted-foreground">
               {t("{n} customers are left out: they declined AI support or already have newer information in the CRM.")
-                .replace("{n}", String(puladosDaAnalise))}
+                .replace("{n}", String(skippedItemsOfAnalysis))}
             </p>
           )}
           <p className="text-[11px] text-muted-foreground">
@@ -374,14 +360,14 @@ export function ChannelHistorico({ channelId }: { channelId: string }) {
         </>
       )}
 
-      {status === "previa" && imp && numeros && (
+      {status === "previa" && imp && numbers && (
         <>
-          <p className="text-[11px]">{numeros}</p>
+          <p className="text-[11px]">{numbers}</p>
           <div>
             <Button
               size="sm"
-              disabled={busy || contando || manualBloqueada}
-              onClick={() => void acao({ acao: "importar", importacaoId: imp.id })}
+              disabled={busy || counting || manualBlocked}
+              onClick={() => void action({ acao: "importar", importacaoId: imp.id })}
             >
               {t("Import")}
             </Button>
@@ -396,32 +382,32 @@ export function ChannelHistorico({ channelId }: { channelId: string }) {
         </>
       )}
 
-      {podePedirPrevia && (
+      {canRequestPreview && (
         <div className="flex items-center gap-2">
           <select
             aria-label={t("Period: last 30, 90, 180 or 365 days")}
             className="h-8 rounded-md border bg-background px-2 text-xs"
-            value={dias}
-            disabled={contando}
-            onChange={(e) => setDias(Number(e.target.value))}
+            value={days}
+            disabled={counting}
+            onChange={(e) => setDays(Number(e.target.value))}
           >
-            {DIAS.map((d) => (
+            {DAYS.map((d) => (
               <option key={d} value={d}>{t("{dias} days").replace("{dias}", String(d))}</option>
             ))}
           </select>
           <Button
             size="sm"
             variant="outline"
-            disabled={contando || busy}
-            onClick={() => void pedirPrevia(soCrm ? "so_crm" : "todos")}
+            disabled={counting || busy}
+            onClick={() => void requestPreview(onlyCrm ? "so_crm" : "todos")}
           >
-            {contando ? t("Counting the conversations…") : t("View preview")}
+            {counting ? t("Counting the conversations…") : t("View preview")}
           </Button>
         </div>
       )}
 
-      {erroDaPrevia && (
-        <p role="alert" className="text-[11px] text-destructive">{frase(erroDaPrevia)}</p>
+      {errorOfPreview && (
+        <p role="alert" className="text-[11px] text-destructive">{phrase(errorOfPreview)}</p>
       )}
     </div>
   );

@@ -5,11 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LeadDossier } from "@/components/kanban/LeadDossier";
 import type { Lead } from "@/lib/types/leads";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useUser: () => ({ id: "u1", is_platform_admin: false, support: false }),
-  // `agent`: pode confirmar o que o documento disse (a régua da rota).
+
   useActiveOrg: () => ({ role: "agent" }),
   usePermission: () => false,
 }));
@@ -35,7 +35,7 @@ vi.mock("@/hooks/leads/useContatosRelacionados", () => ({
 vi.mock("@/components/kanban/ScoreSlot", () => ({ ScoreSlot: () => null }));
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));
 vi.mock("@/components/kanban/LeadTimeline", () => ({ LeadTimeline: () => null }));
-// O formulário é a peça vizinha: o objeto aqui é a REVISÃO estar no card.
+
 vi.mock("@/components/kanban/LeadFieldsForm", () => ({ LeadFieldsForm: () => null }));
 
 window.HTMLElement.prototype.scrollIntoView ??= () => undefined;
@@ -56,7 +56,7 @@ const LEAD = {
   owner_agent: null,
 } as unknown as Lead;
 
-const PROPOSTA = {
+const PROPOSAL = {
   id: "p1",
   campo: "localizador",
   rotulo: "Localizador",
@@ -68,7 +68,7 @@ const PROPOSTA = {
   expires_at: "2099-01-01T00:00:00.000Z",
 };
 
-describe("a revisão do documento aparece NO CARD do negócio (#3316)", () => {
+describe("the document review appears ON the business CARD (#3316)", () => {
   beforeEach(() => {
     vi.stubGlobal(
       "fetch",
@@ -76,7 +76,7 @@ describe("a revisão do documento aparece NO CARD do negócio (#3316)", () => {
         Promise.resolve({
           ok: true,
           status: 200,
-          json: () => Promise.resolve({ data: { propostas: [PROPOSTA] } }),
+          json: () => Promise.resolve({ data: { propostas: [PROPOSAL] } }),
         } as Response),
       ),
     );
@@ -86,7 +86,7 @@ describe("a revisão do documento aparece NO CARD do negócio (#3316)", () => {
     vi.restoreAllMocks();
   });
 
-  it("⭐ o dossiê do negócio monta a proposta lida no documento, com trecho e decisão", async () => {
+  it("⭐ the business dossier assembles the proposal read in the document, with excerpt and decision", async () => {
     render(
       <LeadDossier
         open
@@ -98,18 +98,18 @@ describe("a revisão do documento aparece NO CARD do negócio (#3316)", () => {
       />,
     );
 
-    // O DOM do card: a proposta está DENTRO da seção dos campos do negócio.
-    const revisao = await screen.findByText(/Localizador: ABC123/);
-    const secao = document.querySelector('[data-secao="dados-do-negocio"]');
-    expect(secao, "a seção dos campos não está no dossiê").not.toBeNull();
-    expect(secao!.contains(revisao)).toBe(true);
 
-    // E com o que se precisa para decidir: o valor, o "hoje" e o botão.
+    const review = await screen.findByText(/Localizador: ABC123/);
+    const section = document.querySelector('[data-secao="dados-do-negocio"]');
+    expect(section, "a seção dos campos não está no dossiê").not.toBeNull();
+    expect(section!.contains(review)).toBe(true);
+
+
     expect(screen.getByText("ABC123")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "That's correct, save" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Discard" })).toBeInTheDocument();
 
-    // A rota chamada é a do CARD deste negócio — não uma lista global.
+
     expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe("/api/v1/leads/lead-1/field-proposals");
   });
 });

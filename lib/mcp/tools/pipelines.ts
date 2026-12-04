@@ -1,4 +1,4 @@
-/** MCP read tool — crm_list_pipelines (Spec 11 §3.1). */
+
 import { z } from "zod";
 
 import { listPipelinesHandler } from "@/app/api/v1/pipelines/_handler";
@@ -47,10 +47,7 @@ const forecastInputShape = {
   pipeline_id: z.string().uuid(),
 };
 
-/**
- * A previsão ponderada de UM funil (issue #1535) — a MESMA regra da rota REST
- * `GET /api/v1/pipelines/[id]/forecast`, porque duas réguas para a mesma conta …
- */
+
 export const crmGetPipelineForecast: McpToolDefinition<typeof forecastInputShape> = {
   name: "crm_get_pipeline_forecast",
   description:

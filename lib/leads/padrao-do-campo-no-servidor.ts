@@ -1,22 +1,19 @@
-/**
- * A régua do padrão do campo (#2730) no SERVIDOR: a regex vem da configuração
- * do funil e o texto vem de fora (API, IA), e a conferência roda no mesmo …
- */
+
 import { createContext, Script } from "node:vm";
 
 import type { TestaPadrao } from "@/lib/leads/padrao-do-campo";
 
-/** Um formato de campo confere texto curto em microssegundos; isto é folga, não meta. */
+
 export const PRAZO_DA_CONFERENCIA_MS = 100;
 
-const contexto = createContext({ re: /$^/, texto: "" });
-const conferencia = new Script("re.test(texto)");
+const context = createContext({ re: /$^/, texto: "" });
+const check = new Script("re.test(texto)");
 
-export const testaComPrazo: TestaPadrao = (re, texto) => {
-  contexto.re = re;
-  contexto.texto = texto;
+export const testaComPrazo: TestaPadrao = (re, text) => {
+  context.re = re;
+  context.texto = text;
   try {
-    return conferencia.runInContext(contexto, { timeout: PRAZO_DA_CONFERENCIA_MS }) === true;
+    return check.runInContext(context, { timeout: PRAZO_DA_CONFERENCIA_MS }) === true;
   } catch (err) {
     if ((err as { code?: unknown }).code === "ERR_SCRIPT_EXECUTION_TIMEOUT") return null;
     throw err;

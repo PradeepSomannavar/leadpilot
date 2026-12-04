@@ -3,12 +3,12 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const DIR_E2E = "tests/e2e";
+const DIR_AND_2_AND = "tests/e2e";
 const DIR_APP = "app";
 
-const CURINGA = "*";
+const WILDCARD = "*";
 
-const AUSENCIA_DELIBERADA = new Map<string, string>([
+const ABSENCE_DELIBERADA = new Map<string, string>([
   ["/404", "error-pages.spec.ts: prova a página de não-encontrado do produto."],
   [
     "/legal/qualquer-outra",
@@ -16,94 +16,94 @@ const AUSENCIA_DELIBERADA = new Map<string, string>([
   ],
 ]);
 
-function rotasServidas(): string[][] {
+function routesServidas(): string[][] {
   const achadas: string[][] = [];
-  const andar = (dir: string, segmentos: string[]): void => {
-    for (const entrada of readdirSync(dir)) {
-      const caminho = join(dir, entrada);
-      if (statSync(caminho).isDirectory()) {
-        // Grupo de rota não aparece na URL; `@slot` do parallel routing também não.
-        const invisivel =
-          (entrada.startsWith("(") && entrada.endsWith(")")) || entrada.startsWith("@");
-        andar(caminho, invisivel ? segmentos : [...segmentos, entrada]);
-      } else if (/^(page|route)\.tsx?$/.test(entrada)) {
-        achadas.push(segmentos);
+  const walk = (dir: string, segments: string[]): void => {
+    for (const entry of readdirSync(dir)) {
+      const path = join(dir, entry);
+      if (statSync(path).isDirectory()) {
+
+        const invisible =
+          (entry.startsWith("(") && entry.endsWith(")")) || entry.startsWith("@");
+        walk(path, invisible ? segments : [...segments, entry]);
+      } else if (/^(page|route)\.tsx?$/.test(entry)) {
+        achadas.push(segments);
       }
     }
   };
-  andar(DIR_APP, []);
+  walk(DIR_APP, []);
   return achadas;
 }
 
-/** A URL literal do `goto`, com cada `${…}` virando um segmento-curinga. */
-function caminhoDoGoto(literal: string): string | null {
-  const comCuringa = literal.replace(/\$\{[^}]*\}/g, CURINGA);
-  // `${APP_URL}/app/inbox` e `${url}/login`: o prefixo é a base, não a rota.
-  const semBase = comCuringa.startsWith(CURINGA) ? comCuringa.slice(CURINGA.length) : comCuringa;
-  if (!semBase.startsWith("/")) return null; // URL absoluta (outro servidor).
-  return semBase.split("?")[0]!.split("#")[0]!;
+
+function pathDoGoto(literal: string): string | null {
+  const withWildcard = literal.replace(/\$\{[^}]*\}/g, WILDCARD);
+
+  const withoutBase = withWildcard.startsWith(WILDCARD) ? withWildcard.slice(WILDCARD.length) : withWildcard;
+  if (!withoutBase.startsWith("/")) return null;
+  return withoutBase.split("?")[0]!.split("#")[0]!;
 }
 
-function casaSegmento(alvo: string, daRota: string): boolean {
-  if (daRota.startsWith("[")) return true; // segmento dinâmico aceita qualquer coisa
-  if (alvo.includes(CURINGA)) return false; // `${id}` só casa com segmento dinâmico
-  return alvo === daRota;
+function homeSegment(target: string, ofRoute: string): boolean {
+  if (ofRoute.startsWith("[")) return true;
+  if (target.includes(WILDCARD)) return false;
+  return target === ofRoute;
 }
 
-function temDono(caminho: string, rotas: string[][]): boolean {
-  const alvo = caminho.split("/").filter(Boolean);
-  return rotas.some((rota) => {
-    const ultimo = rota[rota.length - 1] ?? "";
-    if (ultimo.startsWith("[...") || ultimo.startsWith("[[...")) {
-      const fixos = rota.slice(0, -1);
-      return alvo.length >= fixos.length && fixos.every((seg, i) => casaSegmento(alvo[i]!, seg));
+function hasOwner(path: string, routes: string[][]): boolean {
+  const target = path.split("/").filter(Boolean);
+  return routes.some((route) => {
+    const last = route[route.length - 1] ?? "";
+    if (last.startsWith("[...") || last.startsWith("[[...")) {
+      const fixed = route.slice(0, -1);
+      return target.length >= fixed.length && fixed.every((segment, i) => homeSegment(target[i]!, segment));
     }
-    if (rota.length !== alvo.length) return false;
-    return rota.every((seg, i) => casaSegmento(alvo[i]!, seg));
+    if (route.length !== target.length) return false;
+    return route.every((segment, i) => homeSegment(target[i]!, segment));
   });
 }
 
-interface Navegacao {
+interface Navigation {
   arquivo: string;
   linha: number;
   caminho: string;
 }
 
-function navegacoesDasSpecs(): Navegacao[] {
-  const achadas: Navegacao[] = [];
-  const specs = readdirSync(DIR_E2E)
+function navigationsSpecs(): Navigation[] {
+  const achadas: Navigation[] = [];
+  const specs = readdirSync(DIR_AND_2_AND)
     .filter((f) => f.endsWith(".spec.ts"))
     .sort();
-  for (const arquivo of specs) {
-    const fonte = readFileSync(join(DIR_E2E, arquivo), "utf8");
-    for (const m of fonte.matchAll(/\.goto\(\s*(["'`])((?:\\.|(?!\1).)*)\1/g)) {
-      const caminho = caminhoDoGoto(m[2]!);
-      if (caminho === null) continue;
-      achadas.push({ arquivo, linha: fonte.slice(0, m.index).split("\n").length, caminho });
+  for (const file of specs) {
+    const source = readFileSync(join(DIR_AND_2_AND, file), "utf8");
+    for (const m of source.matchAll(/\.goto\(\s*(["'`])((?:\\.|(?!\1).)*)\1/g)) {
+      const path = pathDoGoto(m[2]!);
+      if (path === null) continue;
+      achadas.push({ arquivo: file, linha: source.slice(0, m.index).split("\n").length, caminho: path });
     }
   }
   return achadas;
 }
 
-describe("toda navegação de spec e2e aponta para uma rota que existe", () => {
-  const rotas = rotasServidas();
-  const navegacoes = navegacoesDasSpecs();
+describe("all e2e spec navigation points to a route that exists", () => {
+  const routes = routesServidas();
+  const navigations = navigationsSpecs();
 
-  it("acha as rotas e as navegações — sonda vazia mediria nada", () => {
-    expect(rotas.length).toBeGreaterThan(50);
-    expect(navegacoes.length).toBeGreaterThan(50);
+  it("finds routes and navigations — empty probe would measure nothing", () => {
+    expect(routes.length).toBeGreaterThan(50);
+    expect(navigations.length).toBeGreaterThan(50);
   });
 
-  it("nenhuma spec navega para um caminho que o App Router não serve", () => {
-    const orfas = navegacoes
-      .filter((n) => !AUSENCIA_DELIBERADA.has(n.caminho))
-      .filter((n) => !temDono(n.caminho, rotas))
-      .map((n) => `${DIR_E2E}/${n.arquivo}:${n.linha} → ${n.caminho}`);
+  it("no spec navigates to a path that the App Router does not serve", () => {
+    const orfas = navigations
+      .filter((n) => !ABSENCE_DELIBERADA.has(n.caminho))
+      .filter((n) => !hasOwner(n.caminho, routes))
+      .map((n) => `${DIR_AND_2_AND}/${n.arquivo}:${n.linha} → ${n.caminho}`);
     expect(orfas).toEqual([]);
   });
 
-  it("a lista de ausências deliberadas não guarda caminho que passou a existir", () => {
-    const jaExistem = [...AUSENCIA_DELIBERADA.keys()].filter((c) => temDono(c, rotas));
-    expect(jaExistem).toEqual([]);
+  it("the list of deliberate absences does not contain the path that came into existence", () => {
+    const alreadyExist = [...ABSENCE_DELIBERADA.keys()].filter((c) => hasOwner(c, routes));
+    expect(alreadyExist).toEqual([]);
   });
 });

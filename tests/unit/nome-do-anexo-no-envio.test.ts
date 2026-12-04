@@ -5,36 +5,36 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-const CAMINHO = "app/api/v1/messages/_handler.ts";
-const fonte = ts.createSourceFile(
-  CAMINHO,
-  readFileSync(join(process.cwd(), CAMINHO), "utf8"),
+const PATH = "app/api/v1/messages/_handler.ts";
+const source = ts.createSourceFile(
+  PATH,
+  readFileSync(join(process.cwd(), PATH), "utf8"),
   ts.ScriptTarget.Latest,
   true,
   ts.ScriptKind.TS,
 );
 
-function chamadas(nome: string): ts.CallExpression[] {
+function calls(name: string): ts.CallExpression[] {
   const achadas: ts.CallExpression[] = [];
-  const visita = (no: ts.Node): void => {
-    if (ts.isCallExpression(no) && no.expression.getText(fonte) === nome) achadas.push(no);
-    ts.forEachChild(no, visita);
+  const visit = (inValue: ts.Node): void => {
+    if (ts.isCallExpression(inValue) && inValue.expression.getText(source) === name) achadas.push(inValue);
+    ts.forEachChild(inValue, visit);
   };
-  visita(fonte);
+  visit(source);
   return achadas;
 }
 
-describe("o nome original do anexo chega ao envio (#4457)", () => {
-  it("o handler tira o nome do ENVIO passando o nome original e o storage_path", () => {
-    const comOsDoisArgumentos = chamadas("nomeDoAnexoParaEnviar").map((no) =>
-      no.arguments.map((a) => a.getText(fonte)).join(", "),
+describe("original attachment name arrives on submission (#4457)", () => {
+  it("the handler takes the SEND name passing the original name and the storage_path", () => {
+    const withTwoArguments = calls("nomeDoAnexoParaEnviar").map((inValue) =>
+      inValue.arguments.map((a) => a.getText(source)).join(", "),
     );
 
-    expect(comOsDoisArgumentos).toContain("input.media_filename, input.media_storage_path");
+    expect(withTwoArguments).toContain("input.media_filename, input.media_storage_path");
   });
 
-  it("o basename aleatório do bucket não volta a ser o nome do documento", () => {
-    const doBasename = chamadas("input.media_storage_path.split").map((no) => no.getText(fonte));
+  it("the random bucket basename does not become the document name again", () => {
+    const doBasename = calls("input.media_storage_path.split").map((inValue) => inValue.getText(source));
 
     expect(doBasename).toEqual([]);
   });

@@ -15,32 +15,25 @@ import { Info } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 
 export interface CampoDeIntegracao {
-  /** Rótulo já traduzido pelo chamador (`t(...)`). */
   rotulo: string;
   valor: string | null;
 }
 
-/**
- * "Para integrar" — os dados NÃO-secretos de uma conexão, prontos para colar em
- * outro sistema que vá falar com o mesmo número.
- */
 export function ParaIntegrar({
-  campos,
-  ajuda,
-  aviso,
+  campos: fields,
+  ajuda: help,
+  aviso: notice,
 }: {
   campos: CampoDeIntegracao[];
-  /** Conteúdo da caixinha de ajuda (hover no ícone). */
   ajuda: ReactNode;
-  /** Aviso opcional para o caso de webhook (mostrado abaixo dos dados). */
   aviso?: ReactNode;
 }) {
   const t = useT();
-  const preenchidos = campos.filter((c): c is { rotulo: string; valor: string } => Boolean(c.valor));
+  const filled = fields.filter((c): c is { rotulo: string; valor: string } => Boolean(c.valor));
 
-  const copiar = async () => {
-    const texto = preenchidos.map((c) => `${c.rotulo}: ${c.valor}`).join("\n");
-    if (await copyToClipboard(texto)) toast.success(t("Copied."));
+  const copy = async () => {
+    const text = filled.map((c) => `${c.rotulo}: ${c.valor}`).join("\n");
+    if (await copyToClipboard(text)) toast.success(t("Copied."));
     else toast.error(t("Could not copy."));
   };
 
@@ -66,13 +59,13 @@ export function ParaIntegrar({
                 <Info size={18} aria-hidden />
               </button>
             </TooltipTrigger>
-            <TooltipContent className="max-w-xs space-y-2 text-wrap">{ajuda}</TooltipContent>
+            <TooltipContent className="max-w-xs space-y-2 text-wrap">{help}</TooltipContent>
           </Tooltip>
         </TooltipProvider>
       </div>
 
       <dl className="flex flex-col gap-2">
-        {preenchidos.map((c, i) => (
+        {filled.map((c, i) => (
           <div key={i} className="flex flex-col gap-0.5">
             <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               {c.rotulo}
@@ -82,15 +75,15 @@ export function ParaIntegrar({
         ))}
       </dl>
 
-      {aviso ? (
+      {notice ? (
         <p className="rounded-md border border-warning/40 bg-warning-bg p-2 text-xs text-warning-fg">
-          {aviso}
+          {notice}
         </p>
       ) : null}
 
       <div>
-        {preenchidos.length > 0 ? (
-          <Button size="sm" variant="outline" onClick={copiar}>
+        {filled.length > 0 ? (
+          <Button size="sm" variant="outline" onClick={copy}>
             {t("Copy data")}
           </Button>
         ) : null}

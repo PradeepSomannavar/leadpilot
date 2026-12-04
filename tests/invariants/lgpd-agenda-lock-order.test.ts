@@ -33,7 +33,7 @@ async function waitForMutex(observer: pg.PoolClient, waitingPid: number, ownerPi
   }, { timeout: 5000, interval: 10 }).toBe(true);
 }
 
-it("notice direto não espera depois de locks de redação e retry não recria a referência", async () => {
+it("direct notice does not wait after write locks and retry does not recreate the reference", async () => {
   const f = await fixture(), a = await pool.connect(), b = await pool.connect();
   try {
     await a.query("begin; set local statement_timeout='5s'");
@@ -49,13 +49,13 @@ it("notice direto não espera depois de locks de redação e retry não recria a
   } finally { await a.query("rollback"); await b.query("rollback"); a.release(); b.release(); }
 });
 
-it("sweep não publica snapshot anterior enquanto o mutex da redação está ocupado", async () => {
+it("sweep does not publish previous snapshot while newsroom mutex is busy", async () => {
   const f = await fixture(), a = await pool.connect(), b = await pool.connect();
   await pool.query("update calendar_appointments set starts_at=now()-interval '3 hours',ends_at=now()-interval '2 hours',confirmation_next_at=null where id=$1", [f.appointment]);
   try {
     await a.query("begin; set local statement_timeout='5s'");
     await a.query("select fn_service_lock($1,$2)", [f.org, f.contact]);
-    // B ainda enxerga contato não anonimizado; deve revalidar o mutex antes de produzir.
+
     await b.query("select fn_appointment_confirmation_sweep(500,now())");
     expect((await pool.query("select count(*)::int n from agent_inbox_items where ref_id=$1 and kind='appointment_outcome_required'", [f.appointment])).rows[0].n).toBe(0);
     await a.query(canonical, [f.org, f.contact, randomUUID()]);
@@ -65,7 +65,7 @@ it("sweep não publica snapshot anterior enquanto o mutex da redação está ocu
   } finally { await a.query("rollback"); a.release(); b.release(); }
 });
 
-it.each(["canonical", "legacy", "raw-prelock"] as const)("%s espera mutex antes de tocar contato/compromisso e termina após a mutação real", async path => {
+it.each(["canonical", "legacy", "raw-prelock"] as const)("%s waits for mutex before touching contact/commitment and ends after actual mutation", async path => {
   const f = await fixture(), before = await state(f);
   const a = await pool.connect(), b = await pool.connect(), observer = await pool.connect();
   const apid = (await a.query("select pg_backend_pid() pid")).rows[0].pid;
@@ -109,7 +109,7 @@ it.each(["canonical", "legacy", "raw-prelock"] as const)("%s espera mutex antes 
   }
 });
 
-it.each([[false, true], [true, true], [true, false]])("UPDATE cru true anterior=%s atribui flag=%s falha 40001 sem efeito e aceita retry da transação inteira", async (already, assignsFlag) => {
+it.each([[false, true], [true, true], [true, false]])("UPDATE raw true previous=%s assigns flag=%s fails 40001 with no effect and accepts retry of entire transaction", async (already, assignsFlag) => {
   const f = await fixture();
   if (already) await pool.query("update contacts set is_anonymized=true,anonymized_at=coalesce(anonymized_at,now()) where id=$1", [f.contact]);
   const before = await state(f), a = await pool.connect(), b = await pool.connect();
@@ -133,7 +133,7 @@ it.each([[false, true], [true, true], [true, false]])("UPDATE cru true anterior=
   } finally { await a.query("rollback"); await b.query("rollback"); a.release(); b.release(); }
 });
 
-it("inbound real usa mutex antes das FKs e a cascata seguinte redige a mensagem", async () => {
+it("Real inbound uses mutex before FKs and the following cascade composes the message", async () => {
   const f = await fixture(), boundary = await criarOrigemDeFollowup(pool, f.org, f.contact), message = randomUUID();
   const channel = (await pool.query("select channel_session_id from conversations where id=$1", [boundary.conversation_id])).rows[0].channel_session_id;
   const a = await pool.connect(), b = await pool.connect(), observer = await pool.connect();
@@ -158,7 +158,7 @@ it("inbound real usa mutex antes das FKs e a cascata seguinte redige a mensagem"
   }
 });
 
-it("porta legada preserva timestamp/retomada e cerca papel, tenant, suporte e MFA diretamente", async () => {
+it("legacy port preserves timestamp/resume and surrounds role, tenant, support and MFA directly", async () => {
   const f = await fixture(), other = await fixture(), factor = randomUUID(), session = randomUUID(), support = randomUUID();
   const call = async (who: string | null, org = f.org, contact = f.contact, aal = "aal1", supportSession?: string) => {
     const client = await pool.connect();
@@ -184,7 +184,7 @@ it("porta legada preserva timestamp/retomada e cerca papel, tenant, suporte e MF
     const repeated = await call(f.user, f.org, f.contact, "aal2");
     expect(repeated).toEqual({ already_anonymized: true, anonymized_at: first.anonymized_at });
   } finally { await pool.query("delete from auth.mfa_factors where id=$1", [factor]); }
-  // Plataforma fora do suporte mantém a porta; dentro do alvo readonly não passa nem com membership admin.
+
   await pool.query("insert into platform_admins(user_id,granted_by,scope,mfa_required,reason) values($1,$1,'full',false,'ACL LGPD')", [f.user]);
   await pool.query("insert into auth.sessions(id,user_id,aal) values($1,$2,'aal1')", [session, f.user]);
   await pool.query("insert into platform_support_sessions(id,organization_id,actor_user_id,auth_session_id,access_mode,expires_at) values($1,$2,$3,$4,'support_readonly',now()+interval '30 minutes')", [support, f.org, f.user, session]);
@@ -202,7 +202,7 @@ it("porta legada preserva timestamp/retomada e cerca papel, tenant, suporte e MF
   }
 });
 
-it("platform admin support_readonly FORA do suporte não anonimiza — o modo de leitura não escreve (0532)", async () => {
+it("platform admin support_readonly OUTSIDE support does not anonymize — read mode does not write (0532)", async () => {
   const f = await fixture();
   const padmin = randomUUID();
   await pool.query("insert into auth.users(id,email) values($1,$2)", [padmin, `${padmin}@invariant.test`]);
@@ -229,7 +229,7 @@ it("platform admin support_readonly FORA do suporte não anonimiza — o modo de
     await expect(call()).rejects.toMatchObject({ code: "42501" });
     expect((await state(f)).contact.is_anonymized).toBe(false);
 
-    // CONTROLE POSITIVO: o mesmo ator, `full`, segue anonimizando (0229).
+
     await pool.query("update platform_admins set scope='full' where user_id=$1", [padmin]);
     expect((await call()).already_anonymized).toBe(false);
     expect((await state(f)).contact.is_anonymized).toBe(true);

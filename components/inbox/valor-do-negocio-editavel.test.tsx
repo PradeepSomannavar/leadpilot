@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 
-const estado = vi.hoisted(() => ({ papel: "agent" as "agent" | "viewer" }));
+const state = vi.hoisted(() => ({ papel: "agent" as "agent" | "viewer" }));
 const get = vi.hoisted(() => vi.fn());
 const patch = vi.hoisted(() => vi.fn());
 const post = vi.hoisted(() => vi.fn());
@@ -31,38 +31,32 @@ vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-// A seção de tarefas do painel (#4630) aparece em toda conversa com contato e tem
-// testes próprios (tarefa-da-demanda-no-inbox, tarefas-da-demanda-no-painel).
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { support: null, is_platform_admin: false },
-    activeOrg: { orgId: "org-1", name: "Org", role: estado.papel, currency: "BRL" },
+    activeOrg: { orgId: "org-1", name: "Org", role: state.papel, currency: "BRL" },
   }),
 }));
-// Busca o acervo por conta própria e não é o alvo desta fatia.
 vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: () => null }));
-// O bloco Carteira busca a própria rota; o dublê de `get` deste arquivo devolve
-// o resumo do painel para TODA URL, então o cartão sai da cena aqui.
 vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ CartaoDaCarteira: () => null }));
 
-// O Select do Radix pede estas APIs do navegador, que o jsdom não implementa.
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
 window.HTMLElement.prototype.releasePointerCapture = vi.fn();
 
-const CONTATO = "c0000000-0000-4000-8000-000000000001";
+const CONTACT = "c0000000-0000-4000-8000-000000000001";
 
 const conversation = {
   id: "cv-1",
   organization_id: "org-1",
-  contact_id: CONTATO,
+  contact_id: CONTACT,
   tags: [],
-  contacts: { id: CONTATO, display_name: "Fulana", name: null, phone_number: "5511999", tags: [] },
+  contacts: { id: CONTACT, display_name: "Fulana", name: null, phone_number: "5511999", tags: [] },
 } as unknown as React.ComponentProps<typeof CRMSidePanel>["conversation"];
 
-const NEGOCIO = {
+const DEAL = {
   id: "l-1",
   title: "Felipe",
   status: "open",
@@ -78,11 +72,11 @@ const NEGOCIO = {
   etapas_do_funil: [{ id: "s-1", name: "New", is_won: false, is_lost: false }],
 };
 
-function resumo(leads: unknown[]) {
+function summary(leads: unknown[]) {
   return { data: { leads, orders: [], activities: [], demandas: [], fatos: [], historico: [] } };
 }
 
-function renderPainel() {
+function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -92,74 +86,68 @@ function renderPainel() {
 }
 
 beforeEach(() => {
-  estado.papel = "agent";
+  state.papel = "agent";
   get.mockReset();
   patch.mockReset();
   post.mockReset();
-  get.mockResolvedValue(resumo([NEGOCIO]));
-  patch.mockResolvedValue({ data: { ...NEGOCIO, value_cents: 123456 } });
+  get.mockResolvedValue(summary([DEAL]));
+  patch.mockResolvedValue({ data: { ...DEAL, value_cents: 123456 } });
 });
 
-describe("painel do inbox — valor do negócio editável", () => {
-  it("1. o campo aparece abaixo de 'Etapa do funil' e grava «1.234,56» como 123456 centavos", async () => {
-    renderPainel();
+describe("Inbox panel — editable deal value", () => {
+  it("1. The field appears below pipeline stage and saves «1.234,56» as 123456 cents", async () => {
+    renderPanel();
     const user = userEvent.setup();
 
-    const etapa = await screen.findByTestId("inbox-etapa-do-negocio");
-    const bloco = await screen.findByTestId("inbox-valor-do-negocio");
-    // "logo abaixo de Etapa do funil": o bloco do valor vem DEPOIS do Select.
+    const stage = await screen.findByTestId("inbox-etapa-do-negocio");
+    const block = await screen.findByTestId("inbox-valor-do-negocio");
     expect(
-      etapa.compareDocumentPosition(bloco) & Node.DOCUMENT_POSITION_FOLLOWING,
+      stage.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
-    const campo = screen.getByTestId("inbox-valor-input") as HTMLInputElement;
-    await user.clear(campo);
-    await user.type(campo, "1.234,56");
+    const field = screen.getByTestId("inbox-valor-input") as HTMLInputElement;
+    await user.clear(field);
+    await user.type(field, "1.234,56");
     await user.click(screen.getByTestId("inbox-valor-salvar"));
 
-    // O MESMO caminho do quadro: `PATCH /api/v1/leads/[id]` via `useEditLead`.
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith("/api/v1/leads/l-1", { value_cents: 123456 }),
     );
-    const enviado = patch.mock.calls[0]![1] as { value_cents: number };
-    // Inteiro de centavos — nunca float (float no `int` do banco é 422).
-    expect(Number.isInteger(enviado.value_cents)).toBe(true);
-    expect(enviado.value_cents).toBe(123456);
+    const sent = patch.mock.calls[0]![1] as { value_cents: number };
+    expect(Number.isInteger(sent.value_cents)).toBe(true);
+    expect(sent.value_cents).toBe(123456);
   });
 
-  it("2. quem está abaixo do piso vê o valor e NÃO recebe input", async () => {
-    estado.papel = "viewer";
-    renderPainel();
+  it("2. Users below the role threshold see the value without an input", async () => {
+    state.papel = "viewer";
+    renderPanel();
 
-    // Controle de vacuidade: o bloco desenhou, e mostra o valor do negócio.
-    const bloco = await screen.findByTestId("inbox-valor-do-negocio");
-    expect(bloco.textContent).toContain("R$");
-    expect(bloco.textContent).toContain("500,00");
-    // A leitura existe; o input, não.
+    const blockLocal = await screen.findByTestId("inbox-valor-do-negocio");
+    expect(blockLocal.textContent).toContain("R$");
+    expect(blockLocal.textContent).toContain("500,00");
     expect(screen.queryByTestId("inbox-valor-input")).toBeNull();
     expect(screen.queryByTestId("inbox-valor-salvar")).toBeNull();
   });
 
-  it("3. campo vazio não apaga o valor existente em silêncio", async () => {
-    renderPainel();
+  it("3. An empty field does not silently erase the existing value", async () => {
+    renderPanel();
     const user = userEvent.setup();
 
-    const campo = (await screen.findByTestId("inbox-valor-input")) as HTMLInputElement;
-    await user.clear(campo);
+    const fieldLocal = (await screen.findByTestId("inbox-valor-input")) as HTMLInputElement;
+    await user.clear(fieldLocal);
     await user.click(screen.getByTestId("inbox-valor-salvar"));
 
-    // Nada é enviado: apagar exige um pedido explícito, e este não é um.
     await new Promise((r) => setTimeout(r, 50));
     expect(patch).not.toHaveBeenCalled();
   });
 
-  it("4. texto inválido não apaga o valor existente nem envia requisição", async () => {
-    renderPainel();
+  it("4. Invalid text neither erases the existing value nor sends a request", async () => {
+    renderPanel();
     const user = userEvent.setup();
 
-    const campo = (await screen.findByTestId("inbox-valor-input")) as HTMLInputElement;
-    await user.clear(campo);
-    await user.type(campo, "abc");
+    const fieldLocal2 = (await screen.findByTestId("inbox-valor-input")) as HTMLInputElement;
+    await user.clear(fieldLocal2);
+    await user.type(fieldLocal2, "abc");
     await user.click(screen.getByTestId("inbox-valor-salvar"));
 
     await new Promise((r) => setTimeout(r, 50));

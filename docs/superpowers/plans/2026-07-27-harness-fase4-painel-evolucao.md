@@ -1,57 +1,57 @@
-# Fase 4 — Painel de Evolução da IA — Implementation Plan
+# Phase 4 — AI Evolution Dashboard — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A tela onde o dono do negócio responde sozinho, sem ajuda, "o que meu agente aprendeu este mês e o que melhorou?".
+**Goal:** The screen where the business owner answers alone, without help, "what did my agent learn this month and what improved?".
 
-**Architecture:** O painel é **leitor**, não coletor — as fases 0-3 já depositam tudo que ele mostra. Duas costuras faltam e entram aqui: (a) a busca de conhecimento (Fase 0) não registra nada, então buscas que falham são invisíveis; (b) a ponte que faz o agente mover o card no funil do tenant existe (`sincronizaEstagioDoAgente`, provada por sonda) e o encaixe no turno existe (`mirrorLeadStageToCrm`, chamado na transição), mas o encaixe é um **stub** que sempre devolve `not_configured` — os dois foram construídos por épicos diferentes e nunca se encontraram. Agregação em TypeScript puro (molde de `lib/ai/usage/aggregate.ts`), uma API `/api/v1/ai/evolution`, uma tela `app/app/ai/evolution`.
+**Architecture:** The panel is a **reader**, not a collector — phases 0-3 already deposit everything it shows. Two missing seams enter here: (a) the search for knowledge (Phase 0) does not register anything, so searches that fail are invisible; (b) the bridge that makes the agent move the card in the tenant pipeline exists (`sincronizaEstagioDoAgente`, probed) and the socket on the turn exists (`mirrorLeadStageToCrm`, called on transition), but the socket is a **stub** that always returns `not_configured` — the two were built by different epics and never met. Aggregation in pure TypeScript (`lib/ai/usage/aggregate.ts` template), an `/api/v1/ai/evolution` API, an `app/app/ai/evolution` screen.
 
-**Tech Stack:** Next.js 16 App Router · TypeScript estrito · Supabase (RLS) · Zod · recharts `^3.9.2` · Vitest · Playwright
+**Tech Stack:** Next.js 16 App Router · TypeScript strict · Supabase (RLS) · Zod · recharts `^3.9.2` · Vitest · Playwright
 
 ## Global Constraints
 
-- **Nada de sistema novo de coleta** além do já instrumentado — a spec (linha 95) é explícita. As duas exceções deste plano (Tasks 1-3) são costuras faltantes de fases anteriores, não coleta nova.
-- **Toda mudança de schema**: arquivo em `supabase/migrations/` **+** apêndice idempotente no `supabase/baseline.sql` **+** linha no `supabase/migrations/MANIFEST.md`. Os três artefatos andam juntos — migration que não chega ao baseline não chega a quem faz self-host.
-- **Multi-tenancy**: `organization_id uuid not null` + RLS `tenant_isolation_<tabela>_all` via `fn_user_org_ids()` em toda tabela nova.
-- **Telemetria sem PII** — precedente de `ai_router_decisions` (Fase 3): nunca gravar texto de mensagem, de pergunta ou de resposta.
-- **Zod** em todo input externo; `ok()`/`fail()` de `lib/api/wrappers.ts` em toda resposta; nunca `ok({data: x})` (double-nest — `ok()` já envelopa).
-- **`getUser()` no backend, nunca `getSession()`**. Rotas usam `requireRole` e resolvem `organization_id` do JWT, jamais do body.
-- **Todo número na tela leva a uma ação** (doutrina `docs/doctrine/sistema-vivo.md`) — número que não muda decisão não entra.
-- **Teste imediato por peça**: cada tarefa fecha com seu teste rodando verde. Peça de frontend é provada em Playwright clicando, e avaliada também na EXPERIÊNCIA (está clara? o leigo entende?) — qualquer "não" vira correção antes de avançar.
-- **Handoff vivo**: `HANDOFF-harness-evolution.md` alimentado ao fim de cada tarefa.
-- Migration desta fase: **0086** (a última no repo é `20260726000000_0085_intent_router.sql`).
-- Sem `console.log` esquecido — o repo usa logger estruturado / `console.warn` nas rotas.
+- **No new collection system** other than the one already instrumented — the spec (line 95) is explicit. The two exceptions to this plan (Tasks 1-3) are missing seams from previous phases, not new collection.
+- **Every schema change**: file in `supabase/migrations/` **+** idempotent appendix in `supabase/baseline.sql` **+** line in `supabase/migrations/MANIFEST.md`. The three artifacts go together — migration that doesn't reach the baseline doesn't reach the self-host.
+- **Multi-tenancy**: `organization_id uuid not null` + RLS `tenant_isolation_<tabela>_all` via `fn_user_org_ids()` in every new table.
+- **Telemetry without PII** — preceding `ai_router_decisions` (Phase 3): never record message, question or response text.
+- **Zod** on all external input; `ok()`/`fail()` of `lib/api/wrappers.ts` in every response; never `ok({data: x})` (double-nest — `ok()` already enveloped).
+- **`getUser()` on the backend, never `getSession()`**. Routes use `requireRole` and resolve to `organization_id` from the JWT, never from the body.
+- **Every number on the screen leads to an action** (doctrine `docs/doctrine/sistema-vivo.md`) — a number that does not change the decision does not enter.
+- **Immediate test per piece**: each task closes with its test running green. Frontend piece is tested in Playwright by clicking, and also evaluated in EXPERIENCE (is it clear? Does the layman understand?) — any “no” becomes a correction before moving forward.
+- **Handoff live**: `HANDOFF-harness-evolution.md` fed at the end of each task.
+- Migration of this phase: **0086** (the last one in the repo is `20260726000000_0085_intent_router.sql`).
+- No forgotten `console.log` — repo uses structured logger / `console.warn` in routes.
 
 ---
 
-## Estrutura de arquivos
+## File structure
 
-| Arquivo | Responsabilidade |
+| Archive | Responsibility |
 |---|---|
-| `supabase/migrations/20260727000000_0086_knowledge_searches.sql` | Tabela de telemetria de busca de conhecimento + RLS |
+| `supabase/migrations/20260727000000_0086_knowledge_searches.sql` | Knowledge Seeking Telemetry Table + RLS |
 | `lib/agent-engine/agent/search-knowledge.ts` (modificar) | Passa a registrar cada busca (fire-and-forget) |
-| `lib/agent-engine/edge/crm/move-lead-stage.ts` (modificar) | Stub vira a implementação real, delegando a `sincronizaEstagioDoAgente` |
+| `lib/agent-engine/edge/crm/move-lead-stage.ts` (modify) | Stub becomes the actual implementation, delegating to `sincronizaEstagioDoAgente` |
 | `lib/ai/evolution/aggregate.ts` | Agregador **puro** — recebe linhas, devolve `EvolutionPayload` |
-| `app/api/v1/ai/evolution/route.ts` | GET: busca as fontes, chama o agregador |
-| `hooks/ai/useEvolution.ts` | Hook de leitura (molde de `hooks/ai/useSkills.ts`) |
-| `app/app/ai/evolution/page.tsx` + `_client.tsx` | A tela |
-| `components/ai/EvolutionTimeline.tsx` | Linha do tempo de aprendizado |
-| `components/ai/EvolutionGaps.tsx` | Bloco "o que está travando" — as lacunas acionáveis |
+| `app/api/v1/ai/evolution/route.ts` | GET: fetches the sources, calls the aggregator |
+| `hooks/ai/useEvolution.ts` | Reading hook (template `hooks/ai/useSkills.ts`) |
+| `app/app/ai/evolution/page.tsx` + `_client.tsx` | The screen |
+| `components/ai/EvolutionTimeline.tsx` | Learning Timeline |
+| `components/ai/EvolutionGaps.tsx` | “What’s holding you back” block — the actionable gaps |
 
 ---
 
-### Task 1: Telemetria de busca de conhecimento (migration 0086)
+### Task 1: Knowledge Search Telemetry (migration 0086)
 
-**Por que existe:** hoje `searchKnowledge` (Fase 0) não grava nada. Uma busca que volta vazia — ou que quase acertou e foi cortada pelo limiar — é invisível. Esse é o sinal mais acionável do painel inteiro: "14 buscas quase acertaram" vira "melhore a base ou baixe o limiar", enquanto hoje o tenant só percebe que o agente não sabe responder.
+**Why it exists:** today `searchKnowledge` (Phase 0) does not record anything. A search that comes back empty — or that almost gets it right and is cut off by the threshold — is invisible. This is the most actionable signal on the entire panel: "14 searches almost got it right" becomes "improve the base or lower the threshold", whereas today the tenant only realizes that the agent doesn't know how to respond.
 
 **Files:**
 - Create: `supabase/migrations/20260727000000_0086_knowledge_searches.sql`
-- Modify: `supabase/baseline.sql` (apêndice no fim do arquivo)
+- Modify: `supabase/baseline.sql` (appendix at the end of the file)
 - Modify: `supabase/migrations/MANIFEST.md`
-- Modify: `tests/db/rls-isolation.test.ts` (semear a tabela nova no invariante de isolamento)
+- Modify: `tests/db/rls-isolation.test.ts` (seed the new table into the isolation invariant)
 
 **Interfaces:**
-- Produces: tabela `knowledge_searches` com as colunas `id, organization_id, job_id, kb_version_id, hits, top_score, threshold, created_at` — consumida pela Task 2 (escrita) e pela Task 5 (leitura).
+- Produces: table `knowledge_searches` with columns `id, organization_id, job_id, kb_version_id, hits, top_score, threshold, created_at` — consumed by Task 2 (writing) and Task 5 (reading).
 
 - [ ] **Step 1: Escrever a migration**
 
@@ -99,32 +99,32 @@ create policy tenant_isolation_knowledge_searches_all on knowledge_searches
   with check (organization_id in (select fn_user_org_ids()));
 ```
 
-- [ ] **Step 2: Espelhar no baseline**
+- [ ] **Step 2: Mirror the baseline**
 
-Acrescente no **fim** de `supabase/baseline.sql`, depois do bloco da 0085, o mesmo SQL do Step 1 precedido do rótulo:
+Add at the **end** of `supabase/baseline.sql`, after the 0085 block, the same SQL from Step 1 preceded by the label:
 
 ```sql
 -- ---- knowledge_searches: telemetria de busca de conhecimento (migration 0086) ----
 ```
 
-Copie o corpo do Step 1 **inteiro e sem alteração** — ele já é idempotente (`create table if not exists`, `create index if not exists`, `drop policy if exists` + `create policy`), então o `update.sh` de um clone existente reaplica sem erro.
+Copy the body from Step 1 **entirely and without change** — it is already idempotent (`create table if not exists`, `create index if not exists`, `drop policy if exists` + `create policy`), so the `update.sh` of an existing clone reapplies without error.
 
-- [ ] **Step 3: Registrar no MANIFEST**
+- [ ] **Step 3: Register with MANIFEST**
 
-Acrescente a linha na tabela "Applied" de `supabase/migrations/MANIFEST.md`, mantendo a ordenação por timestamp:
+Add the line to the "Applied" table of `supabase/migrations/MANIFEST.md`, maintaining the ordering by timestamp:
 
 ```
 | 20260727000000 | 0086_knowledge_searches | Telemetria de busca de conhecimento (hits, top_score, threshold) — leitor é o Painel de Evolução da Fase 4. Sem PII. |
 ```
 
-- [ ] **Step 4: Aplicar no banco e provar idempotência**
+- [ ] **Step 4: Apply to the bank and prove idempotency**
 
 ```bash
 supabase db query --linked --file supabase/migrations/20260727000000_0086_knowledge_searches.sql
 supabase db query --linked --file supabase/migrations/20260727000000_0086_knowledge_searches.sql
 ```
 
-Esperado: as duas rodadas terminam sem erro (a segunda prova a idempotência). Depois confirme a tabela e a policy:
+Esperado: both rounds end without error (the second proves idempotence). Then confirm the table and policy:
 
 ```bash
 supabase db query --linked --query "select count(*) from knowledge_searches; select polname from pg_policies where tablename='knowledge_searches';"
@@ -132,9 +132,9 @@ supabase db query --linked --query "select count(*) from knowledge_searches; sel
 
 Esperado: `0` linhas e a policy `tenant_isolation_knowledge_searches_all` listada.
 
-- [ ] **Step 5: Semear no teste de isolamento**
+- [ ] **Step 5: Sowing in isolation test**
 
-Em `tests/db/rls-isolation.test.ts`, ao lado de onde `ai_router_decisions` é semeada, acrescente a semeadura de `knowledge_searches` para as duas orgs do teste:
+In `tests/db/rls-isolation.test.ts`, next to where `ai_router_decisions` is seeded, add the `knowledge_searches` seeding for the two test orgs:
 
 ```ts
 await seed(`insert into knowledge_searches (organization_id, hits, top_score, threshold)
@@ -144,19 +144,19 @@ await seed(`insert into knowledge_searches (organization_id, hits, top_score, th
 ```
 
 Rode: `npm run test:db`
-Esperado: PASS — a leitura como org A devolve 1 linha de `knowledge_searches` e 0 da org B.
+Esperado: PASS — reading as org A returns 1 row from `knowledge_searches` and 0 from org B.
 
-> Se o Docker não estiver disponível para `test:db`, prove a RLS manualmente contra o banco dev **dentro de uma transação com ROLLBACK**, como a Task 1 da Fase 3 fez, e registre no relatório que o gate automatizado ficou pendente.
+> If Docker is not available to `test:db`, prove the RLS manually against the dev bank **within a transaction with ROLLBACK**, as Task 1 of Phase 3 did, and record in the report that the automated gate was pending.
 
-- [ ] **Step 6: Regenerar os tipos**
+- [ ] **Step 6: Regenerate the types**
 
 ```bash
 supabase gen types typescript --linked > /tmp/types-novo.ts
 ```
 
-Reduza o resultado ao **diff da 0086 apenas** antes de escrever em `lib/database.types.ts` — o banco dev é compartilhado e traz tabelas de outras branches (armadilha que já mordeu nas Fases 1, 2 e 3).
+Reduce the result to the **diff of 0086 just** before writing to `lib/database.types.ts` — the dev database is shared and brings tables from other branches (a trap that already bit in Phases 1, 2 and 3).
 
-> **Exceção obrigatória nesta fase:** inclua TAMBÉM a coluna `crm_stages.agent_stage_hint`. Ela existe no banco e no `baseline.sql` desde a migration 0084 (veio da main no merge), mas **está ausente de `lib/database.types.ts`** justamente porque as fases anteriores reduziram os tipos ao próprio diff. Sem ela, a Task 5 não compila ao selecionar o mapeamento do funil — e o implementador vai perder uma rodada procurando um erro que não é dele. Confirme com `grep -n agent_stage_hint lib/database.types.ts` antes de fechar a tarefa: tem que aparecer.
+> **Mandatory exception at this stage:** ALSO include the column `crm_stages.agent_stage_hint`. It exists in the database and `baseline.sql` since migration 0084 (it came from main in the merge), but **is absent from `lib/database.types.ts`** precisely because the previous phases reduced the types to the diff itself. Without it, Task 5 won't compile when selecting the pipeline mapping — and the implementer will waste a round looking for an error that isn't his. Confirm with `grep -n agent_stage_hint lib/database.types.ts` before closing the task: it must appear.
 
 Rode: `npm run typecheck`
 Esperado: 0 erros.
@@ -172,17 +172,17 @@ git commit -m "feat(harness-f4): telemetria de busca de conhecimento (migration 
 
 ### Task 2: `searchKnowledge` passa a registrar a busca
 
-**Por que existe:** a tabela da Task 1 nasce vazia se ninguém escrever nela. Este é o único escritor.
+**Why it exists:** the Task 1 table is born empty if no one writes to it. This is the only writer.
 
 **Files:**
 - Modify: `lib/agent-engine/agent/search-knowledge.ts`
 - Test: `lib/agent-engine/agent/search-knowledge.test.ts`
 
 **Interfaces:**
-- Consumes: tabela `knowledge_searches` (Task 1).
-- Produces: `searchKnowledge(pool, args, deps?)` mantém o mesmo **retorno** (`{ ok: true; results: KnowledgeHit[] } | { ok: false; error }`) e o mesmo conjunto de resultados. `args` ganha **um campo opcional** `jobId?: string | null` (só telemetria) — todos os chamadores de hoje seguem válidos sem alteração.
+- Consumes: table `knowledge_searches` (Task 1).
+- Produces: `searchKnowledge(pool, args, deps?)` keeps the same **return** (`{ ok: true; results: KnowledgeHit[] } | { ok: false; error }`) and the same result set. `args` gets **an optional field** `jobId?: string | null` (telemetry only) — all callers today remain valid without change.
 
-**O problema central desta tarefa, e ele não é óbvio:** o corte pelo limiar acontece **dentro do RPC**, não no TypeScript. `retrieve_top_k_chunks` é:
+**The central problem of this task, and it is not obvious:** the threshold cut happens **within the RPC**, not TypeScript. `retrieve_top_k_chunks` is:
 
 ```sql
 where c.organization_id = p_organization_id
@@ -192,16 +192,16 @@ order by c.embedding <=> p_embedding asc
 limit greatest(p_k, 0);
 ```
 
-Então **não existem "linhas cruas antes do filtro"** no código de hoje: busca que não passa do limiar volta um array vazio, e o `top_score` — a razão de a tabela da Task 1 existir — é informação que nunca chegou ao Node.
+So **there are no "raw lines before the filter"** in today's code: a search that doesn't pass the threshold returns an empty array, and the `top_score` — the reason the Task 1 table exists — is information that never reached Node.
 
-**A saída (e por que ela é segura):** chame o RPC com o piso real da similaridade de cosseno (`-1`) e aplique o limiar no TypeScript. O conjunto devolvido ao chamador é **provadamente idêntico** ao de hoje:
+**The output (and why it is safe):** call RPC with the actual cosine similarity floor (`-1`) and apply the threshold at TypeScript. The set returned to the caller is **probably identical** to today's:
 
-- Se **K ou mais** chunks estão acima do limiar, os K melhores globais já estão todos acima dele — os dois caminhos devolvem os mesmos K.
-- Se **menos de K** estão acima, ambos devolvem exatamente esses.
+- If **K or more** chunks are above the threshold, the global best K are all already above it — both paths return the same K.
+- If **less than K** are above, both return exactly those.
 
-O `order by` é por distância e o `limit` vem depois do `where`, então não há caso em que o corte interno mude a seleção. Uma chamada de RPC só, sem consulta extra, e o `top_score` sai de graça.
+The `order by` is by distance and the `limit` comes after the `where`, so there is no case where the internal cutoff changes the selection. Just one RPC call, without extra consultation, and `top_score` is free.
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 Em `lib/agent-engine/agent/search-knowledge.test.ts`, acrescente:
 
@@ -303,14 +303,14 @@ it('falha ao registrar NUNCA derruba a busca', async () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `npx vitest run lib/agent-engine/agent/search-knowledge.test.ts`
-Expected: FAIL — "a busca não foi registrada" e o RPC recebendo `0.72` em vez de `-1`.
+Expected: FAIL — "search was not registered" and RPC receiving `0.72` instead of `-1`.
 
 - [ ] **Step 3: Implementar**
 
-Substitua o corpo do `try` em `lib/agent-engine/agent/search-knowledge.ts` (a assinatura pública **não muda** — o parâmetro continua `args`, o retorno continua `{ ok: true; results }`):
+Replace the body of `try` with `lib/agent-engine/agent/search-knowledge.ts` (public signature **does not change** — parameter remains `args`, return remains `{ ok: true; results }`):
 
 ```ts
 /** Piso real da similaridade de cosseno — `1 - distância`, com distância em [0,2]. */
@@ -380,17 +380,17 @@ export async function searchKnowledge(
 }
 ```
 
-> **Cuidado com o `catch` interno:** ele precisa envolver **só** o insert. Se a falha da telemetria escapar para o `catch` externo, o modelo recebe `knowledge_unavailable` e responde ao cliente que a base está fora do ar — por causa de uma linha de telemetria que ninguém sente falta. O quarto teste do Step 1 é exatamente esse guarda.
+> **Be careful with the internal `catch`:** it needs to involve **only** the insert. If the telemetry failure escapes to the external `catch`, the model receives `knowledge_unavailable` and responds to the client that the base is down — because of a telemetry line that no one misses. The fourth test in Step 1 is exactly this guard.
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and watch**
 
 Run: `npx vitest run lib/agent-engine/agent/search-knowledge.test.ts`
-Expected: PASS (todos, incluindo os testes pré-existentes do arquivo).
+Expected: PASS (all, including pre-existing tests from the file).
 
-- [ ] **Step 5: Rodar a suíte do engine**
+- [ ] **Step 5: Run the engine suite**
 
 Run: `npx vitest run lib/agent-engine`
-Expected: PASS — nenhum teste pré-existente do engine muda de cor.
+Expected: PASS — no pre-existing test engine changes color.
 
 - [ ] **Step 6: Commit**
 
@@ -401,33 +401,33 @@ git commit -m "feat(harness-f4): searchKnowledge registra hits/top_score/thresho
 
 ---
 
-### Task 3: Ligar a ponte do funil (o stub vira a implementação real)
+### Task 3: Connect the pipeline bridge (the stub becomes the real implementation)
 
-**Por que existe:** `lib/agent-engine/edge/crm/move-lead-stage.ts::mirrorLeadStageToCrm` é chamado no turno **exatamente** onde o agente avança de estágio (`inbound-turn.ts:1199`), mas o corpo é um stub que devolve `not_configured` sempre — nenhum card se move. A implementação que funciona existe e foi provada por sonda contra o banco real: `lib/leads/agent-stage-sync.ts::sincronizaEstagioDoAgente`, que traduz o passo do agente para o estágio do tenant via `crm_stages.agent_stage_hint` (migration 0084). Os dois foram construídos por épicos diferentes. Esta tarefa os apresenta.
+**Why it exists:** `lib/agent-engine/edge/crm/move-lead-stage.ts::mirrorLeadStageToCrm` is called on the turn **exactly** where the agent advances stage (`inbound-turn.ts:1199`), but the body is a stub that always returns `not_configured` — no cards move. The implementation that works exists and has been probed against the real bank: `lib/leads/agent-stage-sync.ts::sincronizaEstagioDoAgente`, which translates the agent step to the tenant stage via `crm_stages.agent_stage_hint` (migration 0084). The two were built by different epics. This task introduces them.
 
-**Isto NÃO cria um segundo resolvedor.** O próprio `agent-stage-sync.ts` avisa no cabeçalho que um segundo resolvedor de "qual negócio deste contato" seria "a doença desta entrega criada de propósito". Aqui o stub **delega** — continua existindo uma implementação só.
+**This does NOT create a second resolver.** `agent-stage-sync.ts` itself warns in the header that a second resolver of "which business of this contact" would be "the disease of this delivery created on purpose". Here the stub **delegates** — there is still only one implementation.
 
 **Files:**
 - Modify: `lib/agent-engine/edge/crm/move-lead-stage.ts`
-- Test: `lib/agent-engine/edge/crm/move-lead-stage.test.ts` (criar se não existir)
+- Test: `lib/agent-engine/edge/crm/move-lead-stage.test.ts` (create if doesn't exist)
 
 **Interfaces:**
-- Consumes: `sincronizaEstagioDoAgente(admin: SupabaseClient, input: { organizationId: string; contactId: string; passo: string }): Promise<ResultadoDaSincronizacao>` de `@/lib/leads/agent-stage-sync`, onde `ResultadoDaSincronizacao = { moveu: boolean; motivo: "movido" | "sem_mapeamento" | "ja_esta_la" | "sem_negocio" | "ambiguo"; leadId?: string; stageName?: string }`.
-- Produces: `mirrorLeadStageToCrm` mantém **exatamente** a assinatura e o tipo `MirrorResult` de hoje — nenhum call site muda.
+- Consumes: `sincronizaEstagioDoAgente(admin: SupabaseClient, input: { organizationId: string; contactId: string; passo: string }): Promise<ResultadoDaSincronizacao>` of `@/lib/leads/agent-stage-sync`, where `ResultadoDaSincronizacao = { moveu: boolean; motivo: "movido" | "sem_mapeamento" | "ja_esta_la" | "sem_negocio" | "ambiguo"; leadId?: string; stageName?: string }`.
+- Produces: `mirrorLeadStageToCrm` keeps **exactly** today's `MirrorResult` signature and type — no call sites change.
 
-**Mapeamento de resultados (decidido, não deduza):**
+**Result mapping (decided, do not deduce):**
 
-| `motivo` | `MirrorResult` | Por quê |
+| `motivo` | `MirrorResult` | Why |
 |---|---|---|
 | `movido` | `{ ok: true }` | o card andou |
-| `ja_esta_la` | `{ ok: true }` | nada a fazer não é falha |
-| `sem_mapeamento` | `{ ok: false, reason: 'not_configured', detail: … }` | o tenant não declarou destino — é configuração, não incidente |
-| `sem_negocio` | `{ ok: false, reason: 'not_configured', detail: … }` | contato sem negócio aberto é estado legítimo |
-| `ambiguo` | `{ ok: false, reason: 'not_configured', detail: … }` | dois negócios abertos: mover o errado é pior que não mover |
+| `ja_esta_la` | `{ ok: true }` | nothing to do is not failure |
+| `sem_mapeamento` | `{ ok: false, reason: 'not_configured', detail: … }` | tenant did not declare destination — it's configuration, not incident |
+| `sem_negocio` | `{ ok: false, reason: 'not_configured', detail: … }` | contact without open business is legitimate status |
+| `ambiguo` | `{ ok: false, reason: 'not_configured', detail: … }` | two open businesses: moving the wrong one is worse than not moving |
 
-Todos os não-movimentos caem em `not_configured` **de propósito**: o chamador já trata esse valor como warn-only, sem criar item de inbox. Qualquer outro `reason` faria o turno abrir um alerta de inconsistência para um estado que é normal — ruído que treinaria o usuário a ignorar o inbox.
+All non-moves fall into `not_configured` **on purpose**: the caller already treats this value as warn-only, without creating an inbox item. Any other `reason` would cause the shift to open an inconsistency alert for a state that is normal — noise that would train the user to ignore the inbox.
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 Crie `lib/agent-engine/edge/crm/move-lead-stage.test.ts`:
 
@@ -488,14 +488,14 @@ describe('mirrorLeadStageToCrm', () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `npx vitest run lib/agent-engine/edge/crm/move-lead-stage.test.ts`
-Expected: FAIL — o stub devolve `not_configured` no primeiro teste, que espera `{ ok: true }`.
+Expected: FAIL — the stub returns `not_configured` on the first test, which expects `{ ok: true }`.
 
 - [ ] **Step 3: Implementar**
 
-Substitua o corpo de `lib/agent-engine/edge/crm/move-lead-stage.ts` (preserve o cabeçalho de documentação do arquivo, atualizando-o para dizer que o espelho **está ligado**):
+Replace the body of `lib/agent-engine/edge/crm/move-lead-stage.ts` (preserve the file's documentation header, updating it to say that the mirror is **on**):
 
 ```ts
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -553,27 +553,27 @@ export async function mirrorLeadStageToCrm(
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and watch**
 
 Run: `npx vitest run lib/agent-engine/edge/crm/move-lead-stage.test.ts`
-Expected: PASS — 6 testes.
+Expected: PASS — 6 tests.
 
-- [ ] **Step 5: Rodar a suíte do engine e o typecheck**
+- [ ] **Step 5: Run the engine suite and typecheck**
 
 Run: `npx vitest run lib/agent-engine && npm run typecheck`
-Expected: PASS e 0 erros de tipo.
+Expected: PASS and 0 type errors.
 
-> Verifique especificamente que nenhum teste que dependia do stub sempre devolver `not_configured` mudou de cor. Se algum tinha essa expectativa embutida, ele estava fixando o **defeito**, não o contrato — corrija-o para o comportamento novo e diga isso no relatório.
+> Specifically check that no test that depended on the stub always returning `not_configured` changed color. If someone had this built-in expectation, they were fixing the **defect**, not the contract — fix it for the new behavior and say so in the report.
 
-- [ ] **Step 6: Prova real contra o banco (a sonda que já existe)**
+- [ ] **Step 6: Real evidence against the bank (the probe that already exists)**
 
-O repo já tem a sonda que prova este caminho ponta-a-ponta em dois nichos:
+The repo already has the probe that proves this end-to-end path in two niches:
 
 ```bash
 npx tsx tests/sonda-agente-move-card.ts
 ```
 
-Expected: a saída mostra o card andando no funil do tenant nos dois nichos (nomes de estágio diferentes, mesmo passo do agente).
+Expected: the output shows the card moving through the tenant pipeline in both niches (different stage names, same agent step).
 
 - [ ] **Step 7: Commit**
 
@@ -586,17 +586,17 @@ git commit -m "feat(harness-f4): o espelho de funil deixa de ser stub e move o c
 
 ### Task 4: Agregador puro `lib/ai/evolution/aggregate.ts`
 
-**Por que existe:** a rota fica burra e testável — todo o raciocínio do painel mora numa função sem efeito colateral, no mesmo molde de `lib/ai/usage/aggregate.ts`.
+**Why it exists:** the route is stupid and testable — all the panel's reasoning lives in a function without side effects, in the same mold as `lib/ai/usage/aggregate.ts`.
 
 **Files:**
 - Create: `lib/ai/evolution/aggregate.ts`
 - Test: `lib/ai/evolution/aggregate.test.ts`
 
 **Interfaces:**
-- Consumes: `toUtcDay(d: Date): string` e `daysBetween(from: Date, to: Date): string[]` de `@/lib/ai/usage/aggregate` (já exportadas — **não reimplemente**); `LEAD_STAGES` de `@/lib/agent-engine/agent/lead-state` (tupla `['new','contacted','qualifying','qualified','negotiating','won','lost']`).
-- Produces: `aggregateEvolution(input: EvolutionInput): EvolutionPayload` — consumida pela Task 5 e pela Task 6.
+- Consumes: `toUtcDay(d: Date): string` and `daysBetween(from: Date, to: Date): string[]` of `@/lib/ai/usage/aggregate` (already exported — **do not redeploy**); `LEAD_STAGES` of `@/lib/agent-engine/agent/lead-state` (tuple `['new','contacted','qualifying','qualified','negotiating','won','lost']`).
+- Produces: `aggregateEvolution(input: EvolutionInput): EvolutionPayload` — consumed by Task 5 and Task 6.
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 Crie `lib/ai/evolution/aggregate.test.ts`:
 
@@ -748,7 +748,7 @@ describe('aggregateEvolution', () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `npx vitest run lib/ai/evolution/aggregate.test.ts`
 Expected: FAIL — "Cannot find module './aggregate'".
@@ -947,10 +947,10 @@ export function aggregateEvolution(input: EvolutionInput): EvolutionPayload {
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and watch**
 
 Run: `npx vitest run lib/ai/evolution/aggregate.test.ts`
-Expected: PASS — 7 testes.
+Expected: PASS — 7 tests.
 
 - [ ] **Step 5: Commit**
 
@@ -971,7 +971,7 @@ git commit -m "feat(harness-f4): agregador puro do painel de evolucao"
 - Consumes: `aggregateEvolution(input: EvolutionInput): EvolutionPayload` (Task 4); `ok`/`fail` de `@/lib/api/wrappers`; `requireRole` de `@/lib/auth/require-role`; `createClient` de `@/lib/supabase/server`.
 - Produces: `GET /api/v1/ai/evolution?from=YYYY-MM-DD&to=YYYY-MM-DD` → `{ data: EvolutionPayload }`, consumida pela Task 6.
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 Crie `app/api/v1/ai/evolution/route.test.ts`:
 
@@ -1048,7 +1048,7 @@ describe('GET /api/v1/ai/evolution', () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `npx vitest run app/api/v1/ai/evolution/route.test.ts`
 Expected: FAIL — "Cannot find module './route'".
@@ -1248,14 +1248,14 @@ export async function GET(req: NextRequest): Promise<Response> {
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and watch**
 
 Run: `npx vitest run app/api/v1/ai/evolution/route.test.ts`
-Expected: PASS — 4 testes.
+Expected: PASS — 4 tests.
 
-- [ ] **Step 5: Provar contra o banco real**
+- [ ] **Step 5: Prove against the real bank**
 
-Com o dev server de pé (`lsof -tiTCP:3000`; se não houver, `npm run dev` em background e esperar `/api/v1/health` responder), logue como manager e chame a rota pelo navegador autenticado (a rota exige cookie de sessão — `curl` sem cookie devolve 403, o que também é uma prova válida da autorização).
+With the dev server up (`lsof -tiTCP:3000`; if there is none, `npm run dev` in the background and wait for `/api/v1/health` to respond), log in as manager and call the route from the authenticated browser (the route requires a session cookie — `curl` without a cookie returns 403, which is also a valid proof of authorization).
 
 Expected: 200 com `data.range`, `data.learned`, `data.activity`, `data.outcome` e `data.gaps` presentes.
 
@@ -1268,9 +1268,9 @@ git commit -m "feat(harness-f4): API do painel de evolucao"
 
 ---
 
-### Task 6: A tela `app/app/ai/evolution`
+### Task 6: The `app/app/ai/evolution` screen
 
-**Por que existe:** é o critério de aceite da fase — "um tenant consegue responder na tela, sem ajuda, *o que meu agente aprendeu este mês e o que melhorou?*". Se o dono do negócio precisar de alguém para interpretar a tela, a tarefa não está pronta.
+**Why it exists:** is the phase's acceptance criteria — "can a tenant answer on the screen, without help, *what did my agent learn this month and what improved?*". If the business owner needs someone to interpret the screen, the job is not done.
 
 **Files:**
 - Create: `hooks/ai/useEvolution.ts`
@@ -1278,15 +1278,15 @@ git commit -m "feat(harness-f4): API do painel de evolucao"
 - Create: `app/app/ai/evolution/_client.tsx`
 - Create: `components/ai/EvolutionTimeline.tsx`
 - Create: `components/ai/EvolutionGaps.tsx`
-- Modify: `components/shell/Sidebar.tsx` (item de navegação)
-- Modify: o provider de permissões (`ai.evolution.view`, papel manager) — o mesmo arquivo onde `ai.routers.view` foi declarado na Fase 3
-- Modify: `lib/ui/icons.ts` (ícone novo, se necessário — **confira antes se já existe**, a Fase 3 duplicou um ícone assim)
+- Modify: `components/shell/Sidebar.tsx` (navigation item)
+- Modify: the permissions provider (`ai.evolution.view`, role manager) — the same file where `ai.routers.view` was declared in Phase 3
+- Modify: `lib/ui/icons.ts` (new icon, if necessary — **check first if it already exists**, Phase 3 duplicated an icon like this)
 
 **Interfaces:**
 - Consumes: `GET /api/v1/ai/evolution` → `{ data: EvolutionPayload }` (Task 5); tipo `EvolutionPayload` importado de `@/lib/ai/evolution/aggregate`.
 - Produces: rota `/app/ai/evolution`.
 
-- [ ] **Step 1: Criar o hook**
+- [ ] **Step 1: Create the hook**
 
 Crie `hooks/ai/useEvolution.ts` (molde: `hooks/ai/useSkills.ts` — react-query + `apiClient`):
 
@@ -1319,23 +1319,23 @@ export function useEvolution(range?: EvolutionRange) {
 }
 ```
 
-O retorno de `useQuery` já expõe `data`, `isLoading` e `error` — a tela consome esses três.
+The return of `useQuery` already exposes `data`, `isLoading` and `error` — the screen consumes these three.
 
-- [ ] **Step 2: Construir a tela**
+- [ ] **Step 2: Build the screen**
 
-`app/app/ai/evolution/page.tsx` é o server component fino (molde: `app/app/ai/skills/page.tsx`), e `_client.tsx` tem o conteúdo. A tela tem **quatro blocos, nesta ordem**:
+`app/app/ai/evolution/page.tsx` is the thin server component (template: `app/app/ai/skills/page.tsx`), and `_client.tsx` has the content. The screen has **four blocks, in this order**:
 
-1. **"O que seu agente aprendeu"** — três números grandes (regras de memória, melhorias aplicadas, skills instaladas) + a linha do tempo (`EvolutionTimeline`).
-2. **"O que ele fez"** — três gráficos de linha (recharts `^3.9.2`, molde de `components/ai/UsageChart.tsx`): skills usadas, decisões de roteamento, buscas na base. Mais duas listas: por skill e por intenção.
-3. **"O que mudou no resultado"** — negócios ganhos, perdidos, avanços de funil, taxa de handoff, custo do período.
-4. **"O que está travando"** (`EvolutionGaps`) — o bloco acionável.
+1. **"What your agent learned"** — three large numbers (memory rules, improvements applied, skills installed) + the timeline (`EvolutionTimeline`).
+2. **"What he did"** — three line charts (recharts `^3.9.2`, `components/ai/UsageChart.tsx` template): skills used, routing decisions, base searches. Two more lists: by skill and by intention.
+3. **"What changed in the result"** — won, lost deals, pipeline advances, handoff rate, period cost.
+4. **"What's stuck"** (`EvolutionGaps`) — the actionable block.
 
-**Regras de escrita da tela (não-negociáveis):**
-- Todo rótulo em português de dono de negócio, **zero jargão**: nunca "outcome", "sticky", "threshold", "no_match", "top_score". Escreva "o agente não soube para quem mandar", "perguntas que a base não respondeu".
-- Todo número tem uma frase de uma linha dizendo **o que ele significa** — número sozinho não é informação para quem não construiu o sistema.
-- Estado vazio é obrigatório em cada bloco, e ele **ensina**: "Seu agente ainda não aprendeu nada neste período. Ele aprende quando você publica uma regra na Memória da Organização, aceita uma sugestão de melhoria ou instala uma skill." — com link para a tela correspondente.
+**Screen writing rules (non-negotiable):**
+- Every label in Portuguese for business owners, **zero jargon**: never "outcome", "sticky", "threshold", "no_match", "top_score". Write "the agent didn't know who to send it to", "questions that the base didn't answer".
+- Every number has a one-line sentence saying **what it means** — number alone is not information for those who didn't build the system.
+- Empty state is mandatory in each block, and it **teaches**: "Your agent hasn't learned anything yet in this period. It learns when you publish a rule in Organization Memory, accept an improvement suggestion or install a skill." — with link to the corresponding screen.
 
-`components/ai/EvolutionGaps.tsx` transforma cada lacuna numa frase com conserto:
+`components/ai/EvolutionGaps.tsx` transforms each gap into a fixed sentence:
 
 ```tsx
 // Cada lacuna vira UMA frase que diz o problema e o conserto — número sem ação
@@ -1355,28 +1355,28 @@ const CONSERTOS = {
 };
 ```
 
-- [ ] **Step 3: Ligar a navegação e a permissão**
+- [ ] **Step 3: Turn on navigation and permission**
 
-Acrescente `ai.evolution.view` (papel **manager**) ao provider de permissões, ao lado de `ai.routers.view`, e o item "Evolução da IA" na `Sidebar.tsx`, no grupo onde moram Skills, Roteadores e Memória.
+Add `ai.evolution.view` (**manager** role) to the permissions provider, next to `ai.routers.view`, and the item "AI Evolution" to `Sidebar.tsx`, in the group where Skills, Routers and Memory live.
 
-> Antes de acrescentar ícone em `lib/ui/icons.ts`, **procure se ele já está lá**. O merge da main revelou `DownloadSimple` duplicado exatamente por essa falta de checagem — o TypeScript acusa (`TS2300 Duplicate identifier`), mas só depois.
+> Before adding an icon to `lib/ui/icons.ts`, **check to see if it is already there**. The main merge revealed `DownloadSimple` duplicated exactly because of this lack of checking — TypeScript accuses (`TS2300 Duplicate identifier`), but only later.
 
-- [ ] **Step 4: Typecheck e lint**
+- [ ] **Step 4: Typecheck and lint**
 
 Run: `npm run typecheck && npm run lint`
-Expected: 0 erros nos dois.
+Expected: 0 errors in both.
 
-- [ ] **Step 5: Prova em Playwright, CLICANDO (protocolo obrigatório do épico)**
+- [ ] **Step 5: Test at Playwright, CLICKING (mandatory epic protocol)**
 
-Suba o dev server (`lsof -tiTCP:3000`; se não houver, `npm run dev` em background e espere `/api/v1/health`). Logue como `e2e-admin@deskcomm.test` (senha em `.e2e-creds.json`; o MFA é TOTP — secret no scratchpad, código via `generateTotp` de `./tests/e2e/utils/totp`, seis caixas de um dígito).
+Up the dev server (`lsof -tiTCP:3000`; if not there, `npm run dev` in the background and wait for `/api/v1/health`). Log in as `e2e-admin@deskcomm.test` (password in `.e2e-creds.json`; MFA is TOTP — secret in scratchpad, code via `generateTotp` of `./tests/e2e/utils/totp`, six single-digit boxes).
 
-Navegue até **Evolução da IA** e prove, clicando:
-1. A tela carrega com os quatro blocos.
-2. Cada bloco vazio mostra o texto que ENSINA o que fazer (não um "—" mudo).
-3. As lacunas aparecem como frase acionável, não como número cru.
-4. O intervalo de datas muda os números.
+Navigate to **Evolution of AI** and prove it by clicking:
+1. The screen loads with the four blocks.
+2. Each empty block shows text that TEACHES what to do (not a silent "—").
+3. The gaps appear as an actionable phrase, not a raw number.
+4. The date range changes numbers.
 
-**AVALIE A EXPERIÊNCIA, e isto é gate:** um dono de clínica que nunca programou entende, sozinho, o que cada bloco diz e o que fazer com as lacunas? Ele consegue responder "o que meu agente aprendeu este mês"? Qualquer **"não"** vira correção **antes** de seguir — não anote como dívida.
+**EVALUATE THE EXPERIENCE, and this is gate:** does a clinic owner who has never programmed understand, on his own, what each block says and what to do with the gaps? Can he answer “what did my agent learn this month”? Any **"no"** becomes a correction **before** following through — don't write it off as a debt.
 
 - [ ] **Step 6: Commit**
 
@@ -1387,50 +1387,50 @@ git commit -m "feat(harness-f4): tela do painel de evolucao da IA"
 
 ---
 
-### Task 7: Mapa vivo, prova ponta-a-ponta e fechamento
+### Task 7: Live map, end-to-end proof and closeout
 
-**Por que existe:** o item 13 do Definition of Done exige o Living System Checklist, e a fase só fecha com demonstração real na tela — não com testes verdes.
+**Why it exists:** item 13 of the Definition of Done requires the Living System Checklist, and the phase only closes with a real on-screen demonstration — not with green tests.
 
 **Files:**
-- Modify: `docs/architecture/agent-turn.workflow.json` (ou o mapa correspondente)
+- Modify: `docs/architecture/agent-turn.workflow.json` (or the corresponding map)
 - Modify: `HANDOFF-harness-evolution.md`
-- Modify: `docs/superpowers/specs/2026-07-23-harness-evolution-design.md` (marcar a Fase 4 como concluída)
+- Modify: `docs/superpowers/specs/2026-07-23-harness-evolution-design.md` (mark Phase 4 as complete)
 
-- [ ] **Step 1: Pôr o painel no mapa vivo**
+- [ ] **Step 1: Put the panel on the live map**
 
-Acrescente ao mapa os nós do painel e **no mínimo duas arestas reais**: `knowledge_searches → evolution_panel` (a telemetria alimenta o painel) e `evolution_panel → orgmemory/skills/routers` (o painel manda o usuário para a tela onde ele conserta a lacuna). A segunda aresta é o que torna o painel um órgão e não uma vitrine.
+Add panel nodes and **at least two real edges** to the map: `knowledge_searches → evolution_panel` (the telemetry feeds the panel) and `evolution_panel → orgmemory/skills/routers` (the panel sends the user to the screen where it fixes the gap). The second edge is what makes the panel an organ and not a showcase.
 
-Run: `npx archify validate` (ou o comando que o repo usa — confira em `docs/architecture/README.md`)
+Run: `npx archify validate` (or the command used by the repo — check `docs/architecture/README.md`)
 Expected: 0 erros. Re-renderize o HTML.
 
 - [ ] **Step 2: Prova real ponta-a-ponta**
 
-Prove os três caminhos novos com dados reais, em ordem:
+Prove the three new paths with real data, in order:
 
-1. **Busca de conhecimento** — mande uma mensagem real no WhatsApp que force o agente a consultar a base. Depois confirme a linha nova: `select hits, top_score, threshold from knowledge_searches order by created_at desc limit 1`. Prove os **dois** casos: uma pergunta que a base responde (`hits > 0`) e uma que ela não responde (`hits = 0` com `top_score` preenchido).
-2. **Funil** — faça o agente avançar de estágio numa conversa real e confirme que o card **andou** no board do tenant. Depois prove a contra-prova: um pipeline sem `agent_stage_hint` para aquele passo mantém o card parado e o painel passa a listar a lacuna.
-3. **Painel** — abra a tela e confirme que os números dos passos 1 e 2 aparecem lá.
+1. **Search for knowledge** — send a real message on WhatsApp that forces the agent to consult the database. Then confirm the new line: `select hits, top_score, threshold from knowledge_searches order by created_at desc limit 1`. Prove the **two** cases: a question that the base answers (`hits > 0`) and one that it doesn't answer (`hits = 0` with `top_score` filled in).
+2. **pipeline** — make the agent advance in a real conversation and confirm that the card **passed** on the tenant's board. Then prove the counter-proof: a pipeline without `agent_stage_hint` for that step keeps the card stopped and the panel starts listing the gap.
+3. **Panel** — open the screen and confirm that the numbers for steps 1 and 2 appear there.
 
-> **Ambiente compartilhado:** antes de provar, inventarie workers e dev servers vivos e a idade do código que eles rodam (`healthz` na 8787 é exclusivo — dois workers competem pela mesma fila). Rafael roda testes e gravações em paralelo: coordene, não dispute.
+> **Shared environment:** Before testing, inventory living workers and dev servers and the age of the code they run (`healthz` on 8787 is unique — two workers compete for the same queue). Rafael runs tests and recordings in parallel: coordinate, don't compete.
 
-- [ ] **Step 3: Limpar o ambiente**
+- [ ] **Step 3: Clean the environment**
 
-Remova todo dado de teste criado (regras, skills, roteadores, buscas sintéticas) e confirme a contagem zerada. Nunca deixe artefato de teste no agente de produção do Rafael.
+Remove all created test data (rules, skills, routers, synthetic searches) and confirm the zero count. Never leave test artifacts in Rafael's production agent.
 
 - [ ] **Step 4: Alimentar o handoff**
 
-Acrescente a `HANDOFF-harness-evolution.md` o registro da fase: o que foi feito, os testes rodados com números, bugs achados e corrigidos, o que ficou para trás e o estado atual.
+Add to `HANDOFF-harness-evolution.md` the phase record: what was done, the tests run with numbers, bugs found and fixed, what was left behind and the current state.
 
-- [ ] **Step 5: Verificação final**
+- [ ] **Step 5: Final check**
 
 ```bash
 npm run typecheck
 npm run lint
 npx vitest run
 ```
-Expected: typecheck 0, lint 0 erros, suíte inteira verde.
+Expected: typecheck 0, lint 0 errors, entire suite green.
 
-> Capture o exit code de cada comando **diretamente** (`echo $?` logo depois), nunca por `cmd | tail` — o pipe entrega o código de saída do `tail` e produz verde falso.
+> Capture the exit code of each command **directly** (`echo $?` right after), never by `cmd | tail` — the pipe delivers the exit code of `tail` and produces false green.
 
 - [ ] **Step 6: Commit**
 
@@ -1441,18 +1441,18 @@ git commit -m "docs(harness-f4): painel no mapa vivo + closure da fase 4"
 
 ---
 
-## Notas de auto-revisão
+## Self-review notes
 
-**Cobertura da spec (linhas 93-101):**
-- "Linha do tempo de aprendizado" → Task 4 (`learned.timeline`, as três fontes) + Task 6 bloco 1. ✅
-- "Atividade: ativações de skill, decisões de roteamento, buscas de conhecimento" → Tasks 1-2 (a telemetria de busca que faltava), 4 e 6 bloco 2. ✅
+**Spec coverage (lines 93-101):**
+- "Learning timeline" → Task 4 (`learned.timeline`, the three sources) + Task 6 block 1. ✅
+- "Activity: skill activations, routing decisions, knowledge searches" → Tasks 1-2 (the missing search telemetry), 4 and 6 block 2. ✅
 - "Qualidade e resultado: taxa de handoff, funil `lead_state` (won/lost), custo" → Task 4 (`outcome`) + Task 6 bloco 3. ✅
 - "UI `app/app/ai/evolution`" → Task 6. ✅
-- "Critério de aceite: o tenant responde na tela sem ajuda" → gate de experiência no Step 5 da Task 6. ✅
+- "Acceptance criteria: the tenant responds on the screen without help" → experience gate in Step 5 of Task 6. ✅
 
-**Fora do escopo, deliberadamente:**
-- **`flywheel_judge_verdicts` ao longo do tempo** (spec linha 99) fica de fora da v1. A tabela existe, mas o veredito do juiz é sobre *dataset de avaliação*, não sobre conversa real do tenant — colocá-lo ao lado de "negócios ganhos" convidaria a ler uma nota técnica interna como resultado de negócio. Entra quando houver uma leitura honesta dele para leigo. **Registrado como dívida no handoff, não esquecido.**
-- **Comparativo antes/depois ancorado nas datas de aplicação** (spec linha 100): a linha do tempo já marca as datas, e o usuário compara visualmente com os gráficos. O comparativo estatístico automático exige mais dado do que qualquer tenant terá no primeiro mês — e um "melhorou 12%" calculado sobre trinta conversas seria um número que mente com aparência de rigor.
-- **Follow-ups executados** (spec linha 98) só entram se `followup_enrollment_events` já tiver um evento de execução legível; confirme antes e, se não tiver, registre como dívida em vez de inventar coleta nova — a spec proíbe coletor novo na linha 95.
+**Out of scope, deliberately:**
+- **`flywheel_judge_verdicts` over time** (spec line 99) is left out of v1. The table exists, but the judge's verdict is on *evaluation dataset*, not on actual tenant conversation — putting it next to "deals won" would invite reading an internal technical note as a deal result. Enter when there is an honest reading of it for laymen. **Recorded as debt in the handoff, not forgotten.**
+- **Before/after comparison anchored on application dates** (spec line 100): the timeline already marks the dates, and the user visually compares them with the graphs. The automatic statistical comparison requires more data than any tenant will have in the first month — and a "12% improvement" calculated over thirty conversations would be a number that lies with the appearance of rigor.
+- **Executed follow-ups** (spec line 98) only enter if `followup_enrollment_events` already has a readable execution event; confirm beforehand and, if not, register it as a debt instead of inventing a new collection — the spec prohibits a new collection on line 95.
 
-**Ordem das tarefas:** 1→2 é obrigatória (a tabela antes do escritor). 3 é independente e pode ir a qualquer momento. 4 depende de nada (é pura) mas seus testes descrevem o formato que 5 e 6 consomem. 7 é o fechamento.
+**Order of tasks:** 1→2 is mandatory (the table before the writer). 3 is independent and can go at any time. 4 depends on nothing (it's pure) but its tests describe the format that 5 and 6 consume. 7 is closure.

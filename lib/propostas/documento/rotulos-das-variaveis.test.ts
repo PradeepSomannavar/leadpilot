@@ -4,27 +4,27 @@ import { MODELOS_BASE } from "../modelos/catalogo-base";
 import { extrairVariaveis } from "./variaveis";
 import { ROTULO_DA_VARIAVEL, ondePreencher, rotuloDaVariavel, rotulosDoNegocio } from "./rotulos-das-variaveis";
 
-describe("rótulos das variáveis", () => {
-  it("toda variável usada pelos modelos da plataforma tem nome legível (varre, não lista)", () => {
-    const usadas = new Set(
+describe("rótulos of the variáveis", () => {
+  it("every variável usada pelos modelos of the plataforma tem name legível (varre, nãthe lista)", () => {
+    const used = new Set(
       Object.values(MODELOS_BASE).flatMap((m) => m.sections.flatMap((s) => extrairVariaveis(s.body))),
     );
-    const semNome = [...usadas].filter((v) => !Object.hasOwn(ROTULO_DA_VARIAVEL, v));
-    expect(semNome).toEqual([]);
-    // guarda de vacuidade: a varredura achou alguma coisa
-    expect(usadas.size).toBeGreaterThan(20);
+    const withoutName = [...used].filter((v) => !Object.hasOwn(ROTULO_DA_VARIAVEL, v));
+    expect(withoutName).toEqual([]);
+
+    expect(used.size).toBeGreaterThan(20);
   });
 
-  it("variável desconhecida (modelo da empresa) vira o último pedaço, legível", () => {
+  it("variável desconhecida (model of the company) vira the último pedaçthe, legível", () => {
     expect(rotuloDaVariavel("scope.tipo_de_imovel")).toBe("Tipo de imovel");
     expect(rotuloDaVariavel("x")).toBe("X");
   });
 
-  it("variável conhecida devolve o nome do vocabulário", () => {
+  it("variável conhecida returns the name of the vocabulário", () => {
     expect(rotuloDaVariavel("scope.property_filters")).toBe("Property search filters");
   });
 
-  it("diz onde cada variável se preenche", () => {
+  it("diz where each variável if preenche", () => {
     expect(ondePreencher("project.objective")).toBe("briefing");
     expect(ondePreencher("client.company")).toBe("briefing");
     expect(ondePreencher("included.list")).toBe("briefing");
@@ -37,12 +37,12 @@ describe("rótulos das variáveis", () => {
     expect(ondePreencher("numero")).toBe("sistema");
   });
 
-  it("campo do funil homônimo de variável fixa não troca o rótulo dela no editor (doc 343)", () => {
-    const rotulos = rotulosDoNegocio([
+  it("field of the funil homônimo of variável fixa nãthe troca the rótulo dela in the editor (doc 343)", () => {
+    const labels = rotulosDoNegocio([
       { key: "titulo", label: "Título do anúncio" },
       { key: "endereco_do_imovel", label: "Endereço do imóvel" },
     ]);
-    expect(rotulos["lead.titulo"]).toBe("Deal title");
-    expect(rotulos["lead.endereco_do_imovel"]).toBe("Endereço do imóvel");
+    expect(labels["lead.titulo"]).toBe("Deal title");
+    expect(labels["lead.endereco_do_imovel"]).toBe("Endereço do imóvel");
   });
 });

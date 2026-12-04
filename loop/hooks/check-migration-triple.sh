@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# check-migration-triple.sh — a tripla de migration é indivisível (doutrina do repo).
-# Commit que ADICIONA arquivo em supabase/migrations/*.sql precisa, no MESMO commit:
-#   1. mudança em supabase/baseline.sql (apêndice idempotente)
-#   2. descrição: uma linha `-- manifest: <o quê e por quê>` no próprio .sql
-#      (desde 02/10/2026; o MANIFEST.md parou de receber linha nova porque era
-#      o arquivo que TODO PR com migration tocava, e o GitHub ignora merge=union).
-#      Linha no MANIFEST.md staged ainda passa, para PR aberto antes da mudança.
-# E o NNNN do nome novo não pode existir em NENHUMA branch local — a cadeia
-# vendaval/F2-* tem migrations não mergeadas; colisão de sequência é bug real.
-# Bypass (correção orientada pelo dono): DESKCOMM_GOV_MIGRATION_EDIT=1.
+# check-migration-triple.sh — the migration triple is indivisible (repo
+# doctrine). Commit that ADDS file in supabase/migrations/*.sql needs, in the SAME commit:
+#   1. change in supabase/baseline.sql (idempotent appendix)
+#   2. description: a line `-- manifest: <o quê e por quê>` in the .sql itself
+#      (since 02/10/2026; MANIFEST.md stopped receiving new lines because it
+#      was the file that EVERY PR with migration touched, and GitHub ignores
+#      merge=union). Line at MANIFEST.md staged still passes, for open PR before
+# the change. And the NNNN of the new name cannot exist in ANY local branch
+# — the chain vendaval/F2-* has unmerged migrations; sequence collision is
+# real bug. Bypass (owner driven correction): DESKCOMM_GOV_MIGRATION_EDIT=1.
 set -euo pipefail
 
 [ "${DESKCOMM_GOV_MIGRATION_EDIT:-0}" = "1" ] && exit 0
@@ -19,25 +19,25 @@ top="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 new_migrations=$(git diff --cached --name-status \
   | awk '$1 == "A" && $2 ~ /^supabase\/migrations\/.*\.sql$/ { print $2 }')
 
-# ── O que JÁ ESTÁ na `main` não é novidade deste commit ───────────────────
+# ── What IS ALREADY in `main` is not new to this commit ───────────────────
 #
-# Um `git merge origin/main` encena as migrations da main como status `A`
-# relativo à branch, e o guard as tratava como se o autor as tivesse criado.
-# O efeito medido em 18/09/2026: o merge da main foi BLOQUEADO acusando 0267,
-# 0268 e 0277 — as três já na `main` — como colisão com outra branch, que as
-# tinha pelo mesmo motivo (também mergeou a main).
+# A `git merge origin/main` stages migrations from main as status `A`
+# relative to the branch, and guard treated them as if the author had
+# created them. The effect measured in 18/09/2026: the main merge was BLOCKED,
+# accusing 0267, 0268 and 0277 — all three already in `main` — as a collision
+# with another branch, which had them for the same reason (main also merged).
 #
-# E a orientação do guard era impossível de seguir: "escolha outro NNNN e
-# troque o timestamp" aplicado a uma migration que já está na `main` significa
-# renumerar arquivo que todo mundo já tem. Não havia resposta certa dentro do
-# que ele oferecia — só a válvula de escape, aberta por rotina, que é como uma
-# guarda deixa de proteger.
+# And the guard's guidance was impossible to follow: "escolha outro
+# NNNN e troque o timestamp" applied to a migration that is
+# already in `main` means renumbering a file that everyone already
+# has. There was no right answer within what he offered — just the
+# escape valve, opened by routine, which is how a guard stops protecting.
 #
-# A guarda REAL — colisão de NNNN entre duas branches de trabalho — continua
-# inteira: só sai da conta o que é alcançável por `origin/main`.
+# The REAL guard — NNNN collision between two work branches — remains
+# intact: only what is reachable by `origin/main` leaves the account.
 #
-# Sem `origin/main` (clone raso do CI, repositório novo) o filtro é no-op e o
-# comportamento antigo vale, em vez de o guard emudecer.
+# Without `origin/main` (shallow CI clone, new repository) the filter
+# is no-op and the old behavior applies, instead of the guard muting.
 if git rev-parse --verify --quiet origin/main >/dev/null; then
   new_migrations=$(while IFS= read -r p; do
     [ -z "$p" ] && continue
@@ -56,8 +56,8 @@ if ! grep -qx 'supabase/baseline.sql' <<<"$staged"; then
   exit 1
 fi
 
-# Sem `grep -q`: com `pipefail`, o -q fecha o cano cedo, o `git show` morre de
-# SIGPIPE e um .sql COM descrição seria lido como sem.
+# No `grep -q`: with `pipefail`, -q closes the pipe early, `git show` receives
+# SIGPIPE, and a .sql file WITH a description would be treated as missing one.
 if ! grep -qx 'supabase/migrations/MANIFEST.md' <<<"$staged"; then
   while IFS= read -r p; do
     [ -z "$p" ] && continue
@@ -70,24 +70,24 @@ if ! grep -qx 'supabase/migrations/MANIFEST.md' <<<"$staged"; then
   done <<<"$new_migrations"
 fi
 
-# Um arquivo pode colidir no NNNN E no timestamp ao mesmo tempo — e colide, na
-# maioria das vezes: quem cria migration copiando outra copia os dois. Sair no
-# primeiro achado faria o autor renumerar o NNNN, commitar de novo e SÓ ENTÃO
-# descobrir o instante. Duas rodadas, e a segunda depende de ele ter lido o
-# aviso. Por isso os guards abaixo ACUMULAM: reportam tudo e saem uma vez só.
+# A file can collide in NNNN AND timestamp at the same time — and it does, most of
+# the time: whoever creates a migration by copying another copies both. Exiting at the
+# first find would make the author renumber the NNNN, commit again and ONLY THEN
+# discover the instant. Two rounds, and the second depends on whether he read the
+# warning. That's why the guards below ACCUMULATE: they report everything and leave just once.
 houve_conflito=0
 
-# ── A POPULAÇÃO da unicidade (issue #1273) ──────────────────────────────────────
+# ── THE POPULATION of uniqueness (issue #1273) ──────────────────────────────────────
 #
-# A régua que este hook ensina é "o próximo NNNN livre", e ela media `git branch`
-# — as branches LOCAIS. A população agora é a main do PRODUTO (o remoto que
-# aponta para melgarafael/DeskcommCRM, com qualquer nome) mais `refs/heads` E
-# `refs/remotes` — e o que ela NÃO cobre (os PRs abertos pela lista do `gh`) sai
-# declarado na própria mensagem. Caso medido que CONTINUA fora: o 0269 do PR
-# aberto #965 (de fork) vivia só na cópia `refs/remotes/origin/pr/965`, e as
-# cópias `pr/N` ficam excluídas de propósito (sobrevivem ao fechamento do PR);
-# quem o pega é o `pnpm checar:colisao-de-migration`, pela lista de abertos. `scripts/migration-populacao.sh` é a mesma
-# regra que o `pnpm checar:colisao-de-migration` (o #1269) usa.
+# The measurement criterion this hook teaches is "o próximo NNNN livre", and it
+# measures `git branch` — the LOCAL branches. The population is now the PRODUCT's main
+# (the remote that points to melgarafael/DeskcommCRM, with any name) plus `refs/heads`
+# AND `refs/remotes` — and what it DOES NOT cover (the PRs opened by the `gh` list) is
+# declared in the message itself. Measured case that CONTINUES out: the 0269 of the open
+# PR #965 (from fork) lived only in the copy `refs/remotes/origin/pr/965`, and the
+# `pr/N` copies are excluded on purpose (they survive the closing of the PR); `pnpm
+# checar:colisao-de-migration` is the one who gets it, based on the open list.
+# `scripts/migration-populacao.sh` is the same rule that `pnpm checar:colisao-de-migration` (the #1269) uses.
 BIBLIOTECA="$top/scripts/migration-populacao.sh"
 if [ -r "$BIBLIOTECA" ]; then
   # shellcheck source=/dev/null
@@ -109,27 +109,27 @@ if declare -F pop_refs_de_outrem >/dev/null 2>&1; then
 else
   refs="origin/main $(git for-each-ref --format='%(refname)' refs/heads refs/remotes 2>/dev/null || true)"
 fi
-# A lista que entrou é a POPULAÇÃO que o grep vai casar, e ela NUNCA pode ficar
-# vazia por acidente: um `pop_migrations` que sai vazio (biblioteca ausente, ou
-# clone em que nenhuma rev resolveu) transformaria o `grep` de baixo em "não há
-# colisão" e o hook LIBERARIA o commit. Um guard que encolhe o universo em
-# silêncio é o defeito que a #1273 corrige. A degradação é a de antes (medir as
-# refs que houver) com um aviso, nunca a população zerada.
-# `populacao=` ANTES do `if`: o hook roda com `set -u`, e uma variável nunca
-# atribuída aborta o script inteiro — o hook saía com 1 SEM mensagem nenhuma,
-# que é o pior formato de falha possível num guard.
-# A população vai para um ARQUIVO, nunca para uma variável: no clone do mantenedor
-# (29/09/2026) ela tinha ~1,29 M linhas (~112 MB), e o teste de vazio que havia aqui,
-# `${populacao// /}`, é uma substituição de padrão do bash — quadrática no tamanho da
-# string. O hook não terminava em 45 min. O grep lê o arquivo direto.
+# The list entered is the POPULATION that grep will match, and it can NEVER
+# be empty by accident: a `pop_migrations` that comes out empty (missing
+# library, or clone in which no rev resolved) would transform the `grep` below
+# into "não há colisão" and the hook would RELEASE the commit. A guard that
+# shrinks the universe into silence is the defect that #1273 corrects. The
+# degradation is as before (measure the refs that exist) with a warning, never
+# the population reset. `populacao=` BEFORE `if`: the hook runs with `set -u`,
+# and a variable never assigned aborts the entire script — the hook exited with
+# 1 WITHOUT any message, which is the worst possible failure format in a guard.
+# The population goes to a FILE, never to a variable: in the maintainer's clone
+# (29/09/2026) it had ~1,29 M lines (~112 MB), and the empty test that was here,
+# `${populacao// /}`, is a bash pattern substitution — quadratic in size
+# string. The hook did not end in 45 min. grep reads the file directly.
 populacao="$(mktemp)" || { echo "pre-commit BLOQUEADO: mktemp falhou — a população de migrations não pôde ser medida. Correção orientada pelo dono: DESKCOMM_GOV_MIGRATION_EDIT=1." >&2; exit 1; }
 trap 'rm -f "$populacao"' EXIT
 if declare -F pop_migrations >/dev/null 2>&1; then
-  # O HEAD entra SEMPRE: `pop_refs_de_outrem` tira a ref cujo SHA é o do HEAD (a
-  # #1155), e sem devolvê-lo aqui a migration que a PRÓPRIA branch já commitou
-  # sumia da conta — a segunda 0411 e o carimbo repetido passavam calados, e a
-  # dica de próximo livre apontava para o número da branch. O próprio arquivo
-  # encenado não é acusado: o `grep -vE " <nome>$"` abaixo o tira.
+  # The HEAD ALWAYS enters: `pop_refs_de_outrem` removes the ref whose SHA is that of
+  # the HEAD (the #1155), and without returning it here the migration that the OWN
+  # branch had already committed disappeared from the account — the second 0411 and the
+  # repeated stamp passed silently, and the next free tip pointed to the branch number.
+  # The staged file itself is not accused: the `grep -vE " <nome>$"` below takes it away.
   { pop_migrations $refs HEAD 2>/dev/null || true; } >"$populacao" || { echo "pre-commit BLOQUEADO: não foi possível gravar a população de migrations em $populacao. Correção orientada pelo dono: DESKCOMM_GOV_MIGRATION_EDIT=1." >&2; exit 1; }
 fi
 if ! grep -q . "$populacao"; then
@@ -139,9 +139,9 @@ if ! grep -q . "$populacao"; then
       [ -n "$ref" ] || continue
       arquivos="$(git ls-tree -r --name-only "$ref" -- supabase/migrations 2>/dev/null \
         | sed 's#^supabase/migrations/##' || true)"
-      # Prefixa CADA linha com a ref: o grep de baixo casa "<ref> <nome>", e
-      # prefixar só a 1ª deixava passar colisão com qualquer arquivo que não
-      # fosse o primeiro da ref.
+      # Prefix EACH line with the ref: the grep below matches
+      # "<ref> <nome>", and prefixing only the 1st line would allow
+      # collisions with any file that was not the first in the ref.
       [ -n "$arquivos" ] && fallback="${fallback}$(awk -v r="$ref" '{ print r, $0 }' <<<"$arquivos")"$'\n'
     done
     printf '%s' "$fallback" >"$populacao"
@@ -151,7 +151,7 @@ if ! grep -q . "$populacao"; then
   fi
 fi
 
-# Sequência NNNN única contra a POPULAÇÃO inteira.
+# Unique NNNN sequence against the entire POPULATION.
 while IFS= read -r path; do
   fname=$(basename "$path")
   nnnn=$(sed -nE 's/^[0-9]{14}_([0-9]{4})_.+\.sql$/\1/p' <<<"$fname")
@@ -159,7 +159,7 @@ while IFS= read -r path; do
     echo "pre-commit BLOQUEADO: '$fname' não segue o padrão <timestamp de 14 dígitos>_<NNNN>_<slug>.sql do repo." >&2
     exit 1
   fi
-  # O MESMO arquivo nesta população é o PR de quem roda: não é colisão.
+  # The SAME file in this population is the PR of those who drive: it is not a collision.
   conflict=$(grep -E "^[A-Za-z0-9_./-]+ [0-9]{14}_${nnnn}_.+\.sql$" "$populacao" \
     | grep -vE " ${fname}\$" || true)
   if [ -n "$conflict" ]; then
@@ -176,33 +176,33 @@ while IFS= read -r path; do
 done <<<"$new_migrations"
 
 
-# ── TIMESTAMP único contra TODAS as branches locais ──────────────────────
+# ── Single TIMESTAMP against ALL local branches ──────────────────────
 #
-# O timestamp é a PK de `supabase_migrations.schema_migrations`: repetido, o
-# `db push` colide na PK e o `db reset` quebra. A issue #143 já renomeou quatro
-# pares por isso — não é hipótese.
+# The timestamp is the PK of `supabase_migrations.schema_migrations`:
+# repeated, the `db push` collides into the PK and the `db reset` breaks. Issue
+# #143 has already renamed four pairs for this reason — it's not a hypothesis.
 #
-# ⚠️ E metade das colisões vivas foi FABRICADA POR ESTE HOOK. Ao exigir NNNN novo
-# quando havia conflito entre branches, ele fazia trocar o NÚMERO e deixava o
-# instante intacto. Medido em 2026-08-27, sobre 754 refs: das 25 colisões de
-# timestamp, 12 eram exatamente isso. Por isso a mensagem do NNNN, acima, manda
-# trocar os dois.
+# ⚠️ And half of the live collisions were MANUFACTURED BY THIS HOOK.
+# When demanding a new NNNN when there was a conflict between
+# branches, it changed the NUMBER and left the instant intact. Measured
+# in 2026-08-27, over 754 refs: of the 25 timestamp collisions, 12 were
+# exactly that. That's why the NNNN message, above, says to exchange the two.
 #
-# CATRACA: os 13 instantes abaixo já são compartilhados por migrations DISTINTAS
-# em branches ainda não mergeadas. Gate que nasce vermelho não entra, então ficam
-# congelados — e a lista só ENCOLHE: quando aquelas branches mergearem ou
-# morrerem, a entrada some daqui. Os outros 12 NÃO entram na catraca: neles a
-# colisão é o mesmo arquivo renumerado, artefato e não defeito, e congelar ruído
-# esconderia o sinal.
+# RATCHET: the 13 moments below are already shared by DIFFERENT
+# migrations in branches that have not yet been merged. Gate that starts
+# red doesn't enter, so they are frozen — and the list just SHRINKS: when
+# those branches merge or die, the entry disappears from here. The other 12
+# DO NOT enter the ratchet: in them the collision is the same renumbered
+# file, an artifact and not a defect, and freezing noise would hide the signal.
 DIVIDA_DE_TIMESTAMP="
 20260717190000 20260718160000 20260721120000 20260722160000 20260805120000
 20260805200000 20260807160000 20260820120000 20260822190000 20260824120000
 20260825120000 20260826190000 20260827010000
 "
 
-# Mesma POPULAÇÃO do NNNN, acima — a resposta à pergunta do timestamp é a mesma
-# resposta sobre o mesmo conjunto. A âncora é a posição do nome canônico, e não
-# `^supabase/migrations/…`: a lista de `pop_migrations` é "<ref> <nome>".
+# Same POPULATION as NNNN, above — the answer to the timestamp question is the
+# same answer over the same set. The anchor is the position of the canonical
+# name, not `^supabase/migrations/…`: the list of `pop_migrations` is "<ref> <nome>".
 while IFS= read -r path; do
   fname=$(basename "$path")
   ts=$(sed -nE 's/^([0-9]{14})_[0-9]{4}_.+\.sql$/\1/p' <<<"$fname")

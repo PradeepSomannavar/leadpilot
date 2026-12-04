@@ -31,7 +31,7 @@ function sql(script: string): string {
   ).trim();
 }
 
-function countAs(userId: string, countQuery: string): number {
+function count(userId: string, countQuery: string): number {
   const out = sql(`
     set role authenticated;
     select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);
@@ -44,176 +44,176 @@ function countAs(userId: string, countQuery: string): number {
   return Number(last);
 }
 
-const ORG_A = "d1d1d1d1-0000-4000-8000-00000000000a";
+const ORG = "d1d1d1d1-0000-4000-8000-00000000000a";
 const ORG_B = "d1d1d1d1-0000-4000-8000-00000000000b";
-const ADMIN_A = "d1d1d1d1-1111-4000-8000-00000000000a";
-const MANAGER_A = "d1d1d1d1-1111-4000-8000-00000000000c";
-const AGENT_A = "d1d1d1d1-1111-4000-8000-00000000000d";
-const VIEWER_A = "d1d1d1d1-1111-4000-8000-00000000000e";
+const ADMIN = "d1d1d1d1-1111-4000-8000-00000000000a";
+const MANAGER = "d1d1d1d1-1111-4000-8000-00000000000c";
+const AGENT = "d1d1d1d1-1111-4000-8000-00000000000d";
+const VIEWER = "d1d1d1d1-1111-4000-8000-00000000000e";
 const ADMIN_B = "d1d1d1d1-1111-4000-8000-00000000000b";
 
 beforeAll(() => {
   sql(`
     insert into auth.users (id, email) values
-      ('${ADMIN_A}',   'convites-admin-a@invariant.test'),
-      ('${MANAGER_A}', 'convites-mgr-a@invariant.test'),
-      ('${AGENT_A}',   'convites-agent-a@invariant.test'),
-      ('${VIEWER_A}',  'convites-viewer-a@invariant.test'),
+      ('${ADMIN}',   'convites-admin-a@invariant.test'),
+      ('${MANAGER}', 'convites-mgr-a@invariant.test'),
+      ('${AGENT}',   'convites-agent-a@invariant.test'),
+      ('${VIEWER}',  'convites-viewer-a@invariant.test'),
       ('${ADMIN_B}',   'convites-admin-b@invariant.test')
       on conflict (id) do nothing;
 
     insert into public.organizations (id, slug, legal_name, display_name) values
-      ('${ORG_A}', 'convites-inv-a', 'Convites Invariant A', 'Convites A'),
+      ('${ORG}', 'convites-inv-a', 'Convites Invariant A', 'Convites A'),
       ('${ORG_B}', 'convites-inv-b', 'Convites Invariant B', 'Convites B')
       on conflict (id) do nothing;
 
     insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
-      ('${ADMIN_A}',   '${ORG_A}', 'admin',   now()),
-      ('${MANAGER_A}', '${ORG_A}', 'manager', now()),
-      ('${AGENT_A}',   '${ORG_A}', 'agent',   now()),
-      ('${VIEWER_A}',  '${ORG_A}', 'viewer',  now()),
+      ('${ADMIN}',   '${ORG}', 'admin',   now()),
+      ('${MANAGER}', '${ORG}', 'manager', now()),
+      ('${AGENT}',   '${ORG}', 'agent',   now()),
+      ('${VIEWER}',  '${ORG}', 'viewer',  now()),
       ('${ADMIN_B}',   '${ORG_B}', 'admin',   now())
       on conflict do nothing;
 
     insert into public.team_invites (organization_id, email, role, invited_by, expires_at)
     select v.org, 'convidado-' || v.org::text || '@invariant.test', 'agent', null,
            now() + interval '24 hours'
-      from (values ('${ORG_A}'::uuid), ('${ORG_B}'::uuid)) as v(org)
+      from (values ('${ORG}'::uuid), ('${ORG_B}'::uuid)) as v(org)
      where not exists (
        select 1 from public.team_invites t where t.organization_id = v.org
      );
   `);
 });
 
-describe("team_invites — isolamento e gate de papel", () => {
-  it("o manager da org A lê os convites da PRÓPRIA org (controle positivo)", () => {
+describe("team_invites — insulation and paper gate", () => {
+  it("the manager of org A reads invitations from org OWN (positive control)", () => {
     expect(
-      countAs(
-        MANAGER_A,
-        `select count(*) from public.team_invites where organization_id = '${ORG_A}';`,
+      count(
+        MANAGER,
+        `select count(*) from public.team_invites where organization_id = '${ORG}';`,
       ),
     ).toBeGreaterThan(0);
   });
 
-  it("o manager da org A lê ZERO convites da org B", () => {
+  it("the manager of org A reads ZERO invitations from org B", () => {
     expect(
-      countAs(
-        MANAGER_A,
+      count(
+        MANAGER,
         `select count(*) from public.team_invites where organization_id = '${ORG_B}';`,
       ),
     ).toBe(0);
   });
 
-  it("sem filtro de organização, o total que A vê é exatamente o de A", () => {
-    const total = countAs(MANAGER_A, `select count(*) from public.team_invites;`);
-    const proprias = countAs(
-      MANAGER_A,
-      `select count(*) from public.team_invites where organization_id = '${ORG_A}';`,
+  it("without an organization filter, the total that A sees is exactly that of A", () => {
+    const total = count(MANAGER, `select count(*) from public.team_invites;`);
+    const own = count(
+      MANAGER,
+      `select count(*) from public.team_invites where organization_id = '${ORG}';`,
     );
-    expect(total).toBe(proprias);
+    expect(total).toBe(own);
   });
 
-  it("o AGENT da própria org lê ZERO — team_invites_select exige manager+", () => {
+  it("the org's own AGENT reads ZERO — team_invites_select requires manager+", () => {
     expect(
-      countAs(
-        AGENT_A,
-        `select count(*) from public.team_invites where organization_id = '${ORG_A}';`,
+      count(
+        AGENT,
+        `select count(*) from public.team_invites where organization_id = '${ORG}';`,
       ),
     ).toBe(0);
   });
 
-  it("o VIEWER da própria org lê ZERO", () => {
+  it("the org's own VIEWER reads ZERO", () => {
     expect(
-      countAs(
-        VIEWER_A,
-        `select count(*) from public.team_invites where organization_id = '${ORG_A}';`,
+      count(
+        VIEWER,
+        `select count(*) from public.team_invites where organization_id = '${ORG}';`,
       ),
     ).toBe(0);
   });
 
-  it("o admin da org B lê os dele (controle positivo do outro lado)", () => {
+  it("the admin of org B reads his (positive control on the other side)", () => {
     expect(
-      countAs(
+      count(
         ADMIN_B,
         `select count(*) from public.team_invites where organization_id = '${ORG_B}';`,
       ),
     ).toBeGreaterThan(0);
   });
 
-  describe("índice único de pendentes (uma linha por e-mail e organização)", () => {
+  describe("single pending index (one line per email and organization)", () => {
     const EMAIL = "duplicado@invariant.test";
 
-    it("dois convites PENDENTES para o mesmo e-mail na mesma org são recusados", () => {
-      // Case-insensitive: o índice é sobre lower(email), e o caminho de
-      // aplicação normaliza o endereço — grafias diferentes são a MESMA pessoa.
+    it("two PENDING invites to the same email in the same org are declined", () => {
+
+
       expect(() =>
         sql(`
           insert into public.team_invites (organization_id, email, role, expires_at)
-          values ('${ORG_A}', '${EMAIL}', 'agent',   now() + interval '24 hours'),
-                 ('${ORG_A}', 'DUPLICADO@invariant.test', 'manager', now() + interval '24 hours');
+          values ('${ORG}', '${EMAIL}', 'agent',   now() + interval '24 hours'),
+                 ('${ORG}', 'DUPLICADO@invariant.test', 'manager', now() + interval '24 hours');
         `),
       ).toThrow();
 
-      // O insert de duas linhas é atômico: nada ficou pela metade.
-      const gravados = sql(`
+
+      const stored = sql(`
         select count(*) from public.team_invites
-         where organization_id = '${ORG_A}' and lower(email) = '${EMAIL}';
+         where organization_id = '${ORG}' and lower(email) = '${EMAIL}';
       `);
-      expect(gravados.split("\n").pop()).toBe("0");
+      expect(stored.split("\n").pop()).toBe("0");
     });
 
-    it("o MESMO e-mail em OUTRA organização é permitido — o índice é por org", () => {
+    it("the SAME email in ANOTHER organization is allowed — index is by org", () => {
       sql(`
         insert into public.team_invites (organization_id, email, role, expires_at)
         values ('${ORG_B}', '${EMAIL}', 'agent', now() + interval '24 hours');
       `);
-      const gravados = sql(`
+      const stored = sql(`
         select count(*) from public.team_invites
          where organization_id = '${ORG_B}' and lower(email) = '${EMAIL}';
       `);
-      expect(Number(gravados.split("\n").pop())).toBe(1);
+      expect(Number(stored.split("\n").pop())).toBe(1);
     });
   });
 
-  it("o MANAGER não consegue revogar — a escrita exige admin", () => {
+  it("MANAGER cannot revoke — writing requires admin", () => {
     sql(`
       set role authenticated;
-      select set_config('request.jwt.claims', '{"sub":"${MANAGER_A}"}', false);
+      select set_config('request.jwt.claims', '{"sub":"${MANAGER}"}', false);
       do $$
       begin
         update public.team_invites set revoked_at = now()
-         where organization_id = '${ORG_A}';
+         where organization_id = '${ORG}';
       exception when others then null;
       end
       $$;
     `);
-    const revogados = sql(`
+    const revoked = sql(`
       reset role;
       select count(*) from public.team_invites
-       where organization_id = '${ORG_A}' and revoked_at is not null;
+       where organization_id = '${ORG}' and revoked_at is not null;
     `);
-    expect(revogados.split("\n").pop()).toBe("0");
+    expect(revoked.split("\n").pop()).toBe("0");
   });
 
-  it("o ADMIN consegue revogar o convite da própria org", () => {
+  it("the ADMIN can revoke the invitation from the organization itself", () => {
     sql(`
       set role authenticated;
-      select set_config('request.jwt.claims', '{"sub":"${ADMIN_A}"}', false);
-      update public.team_invites set revoked_at = now(), revoked_by = '${ADMIN_A}'
-       where organization_id = '${ORG_A}';
+      select set_config('request.jwt.claims', '{"sub":"${ADMIN}"}', false);
+      update public.team_invites set revoked_at = now(), revoked_by = '${ADMIN}'
+       where organization_id = '${ORG}';
     `);
-    const revogados = sql(`
+    const revoked = sql(`
       reset role;
       select count(*) from public.team_invites
-       where organization_id = '${ORG_A}' and revoked_at is not null;
+       where organization_id = '${ORG}' and revoked_at is not null;
     `);
-    expect(Number(revogados.split("\n").pop())).toBeGreaterThan(0);
+    expect(Number(revoked.split("\n").pop())).toBeGreaterThan(0);
   });
 
-  it("o ADMIN da org A não revoga nada da org B", () => {
+  it("the ADMIN of org A does not revoke anything from org B", () => {
     sql(`
       set role authenticated;
-      select set_config('request.jwt.claims', '{"sub":"${ADMIN_A}"}', false);
+      select set_config('request.jwt.claims', '{"sub":"${ADMIN}"}', false);
       do $$
       begin
         update public.team_invites set revoked_at = now()
@@ -222,11 +222,11 @@ describe("team_invites — isolamento e gate de papel", () => {
       end
       $$;
     `);
-    const revogados = sql(`
+    const revoked = sql(`
       reset role;
       select count(*) from public.team_invites
        where organization_id = '${ORG_B}' and revoked_at is not null;
     `);
-    expect(revogados.split("\n").pop()).toBe("0");
+    expect(revoked.split("\n").pop()).toBe("0");
   });
 });

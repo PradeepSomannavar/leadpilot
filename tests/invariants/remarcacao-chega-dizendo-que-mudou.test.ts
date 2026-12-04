@@ -17,8 +17,8 @@ const pool = new pg.Pool({
 beforeAll(() => seedGov());
 afterAll(() => pool.end());
 
-/** Compromisso pronto para entregar, com canal e contato que aceitam receber. */
-async function cenario(local: string, meetingState: string, url: string | null) {
+
+async function scenario(local: string, meetingState: string, url: string | null) {
   const org = randomUUID();
   const id = randomUUID();
   const contact = randomUUID();
@@ -35,16 +35,16 @@ async function cenario(local: string, meetingState: string, url: string | null) 
     [contact, org],
   );
   const boundary = await criarOrigemDeFollowup(pool, org, contact);
-  const canal = (
+  const channel = (
     await pool.query("select channel_session_id c from conversations where id=$1", [
       boundary.conversation_id,
     ])
   ).rows[0].c as string;
-  // Sem throttle e com janela de 24h: o que está sob teste é o conteúdo da
-  // mensagem, não a régua de anti-banimento.
+
+
   await pool.query(
     "insert into channel_knobs(organization_id,channel_session_id,throttle_ms,jitter_max_ms,window_start_hour,window_end_hour) values($1,$2,0,0,0,24)",
-    [org, canal],
+    [org, channel],
   );
   await pool.query(
     "update conversations set assignee_kind='ai',bot_silenced_until=null where id=$1",
@@ -59,8 +59,8 @@ async function cenario(local: string, meetingState: string, url: string | null) 
   return { org, id, contact, boundary };
 }
 
-/** Autoriza pelo caminho real — `fn_meet_action`, como a tela faz. */
-async function autorizar(f: Awaited<ReturnType<typeof cenario>>) {
+
+async function authorize(f: Awaited<ReturnType<typeof scenario>>) {
   const a = (
     await pool.query(
       "select revision::text r, meeting_request_id q from calendar_appointments where id=$1",
@@ -90,15 +90,15 @@ async function autorizar(f: Awaited<ReturnType<typeof cenario>>) {
   }
 }
 
-/** Roda o worker DE VERDADE contra um receptor HTTP, e devolve o que saiu. */
-async function entregar(f: Awaited<ReturnType<typeof cenario>>): Promise<string[]> {
+
+async function deliver(f: Awaited<ReturnType<typeof scenario>>): Promise<string[]> {
   const jid = (
     await pool.query("select meeting_delivery_job_id j from calendar_appointments where id=$1", [
       f.id,
     ])
   ).rows[0].j as string | null;
   expect(jid, "o gatilho não enfileirou — o defeito é antes do worker").toBeTruthy();
-  const textos: string[] = [];
+  const texts: string[] = [];
   const receiver = createServer(async (req, res) => {
     if (ehVistoAzul(req.url)) {
       res.end("{}");
@@ -106,15 +106,15 @@ async function entregar(f: Awaited<ReturnType<typeof cenario>>): Promise<string[
     }
     let raw = "";
     for await (const chunk of req) raw += String(chunk);
-    const corpo = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-    textos.push(String(corpo.text ?? ""));
-    res.end(JSON.stringify({ id: `msg-${textos.length}` }));
+    const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+    texts.push(String(body.text ?? ""));
+    res.end(JSON.stringify({ id: `msg-${texts.length}` }));
   });
   await new Promise<void>((r) => receiver.listen(0, "127.0.0.1", r));
   const addr = receiver.address();
   if (!addr || typeof addr === "string") throw Error("receiver");
-  const urlAnterior = process.env.WAHA_API_BASE_URL;
-  const chaveAnterior = process.env.WAHA_API_KEY;
+  const urlPrevious = process.env.WAHA_API_BASE_URL;
+  const keyPrevious = process.env.WAHA_API_KEY;
   process.env.WAHA_API_BASE_URL = `http://127.0.0.1:${addr.port}`;
   process.env.WAHA_API_KEY = "receiver-only";
   try {
@@ -134,23 +134,23 @@ async function entregar(f: Awaited<ReturnType<typeof cenario>>): Promise<string[
     ).rows[0];
     await run(job, pool);
   } finally {
-    if (urlAnterior === undefined) delete process.env.WAHA_API_BASE_URL;
-    else process.env.WAHA_API_BASE_URL = urlAnterior;
-    if (chaveAnterior === undefined) delete process.env.WAHA_API_KEY;
-    else process.env.WAHA_API_KEY = chaveAnterior;
+    if (urlPrevious === undefined) delete process.env.WAHA_API_BASE_URL;
+    else process.env.WAHA_API_BASE_URL = urlPrevious;
+    if (keyPrevious === undefined) delete process.env.WAHA_API_KEY;
+    else process.env.WAHA_API_KEY = keyPrevious;
     receiver.closeAllConnections();
     await new Promise<void>((r) => receiver.close(() => r()));
   }
-  return textos;
+  return texts;
 }
 
-it("⛔ remarcar depois de enviado: a correção chega DIZENDO que mudou", async () => {
+it("⛔ reschedule after sending: the correction arrives SAYING that it has changed", async () => {
   const link = "https://meet.google.com/abc-defg-hij";
-  const f = await cenario("google_meet", "ready", link);
-  await autorizar(f);
-  const primeiro = await entregar(f);
-  expect(primeiro, "o primeiro envio não saiu — o defeito é antes da remarcação").toHaveLength(1);
-  expect(primeiro[0]).not.toMatch(/mudou/i);
+  const f = await scenario("google_meet", "ready", link);
+  await authorize(f);
+  const first = await deliver(f);
+  expect(first, "o primeiro envio não saiu — o defeito é antes da remarcação").toHaveLength(1);
+  expect(first[0]).not.toMatch(/mudou/i);
 
   await pool.query(
     "update calendar_appointments set starts_at=starts_at+interval '1 day',ends_at=ends_at+interval '1 day' where id=$1",
@@ -160,16 +160,16 @@ it("⛔ remarcar depois de enviado: a correção chega DIZENDO que mudou", async
     "update job_queue set run_after=now() where organization_id=$1 and kind='transactional_delivery' and status='pending'",
     [f.org],
   );
-  const correcao = await entregar(f);
-  expect(correcao, "a correção não saiu").toHaveLength(1);
-  expect(correcao[0]).toMatch(/mudou/i);
-  expect(correcao[0]).toContain(link);
+  const correction = await deliver(f);
+  expect(correction, "a correção não saiu").toHaveLength(1);
+  expect(correction[0]).toMatch(/mudou/i);
+  expect(correction[0]).toContain(link);
 });
 
-it("⛔ CONTROLE: o primeiro envio NÃO diz que mudou", async () => {
-  const f = await cenario("in_person", "not_requested", null);
-  await autorizar(f);
-  const textos = await entregar(f);
-  expect(textos).toHaveLength(1);
-  expect(textos[0]).not.toMatch(/mudou/i);
+it("⛔ CONTROL: the first submission does NOT say that it has changed", async () => {
+  const f = await scenario("in_person", "not_requested", null);
+  await authorize(f);
+  const texts = await deliver(f);
+  expect(texts).toHaveLength(1);
+  expect(texts[0]).not.toMatch(/mudou/i);
 });

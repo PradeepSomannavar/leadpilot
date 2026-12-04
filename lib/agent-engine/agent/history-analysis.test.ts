@@ -17,19 +17,19 @@ vi.mock("./lead-state", () => ({ applyLeadStateUpdate: mocks.applyLeadStateUpdat
 vi.mock("@/lib/leads/score-writer", () => ({ recalculaScoreDoLead: mocks.recalculaScoreDoLead }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const IMPORTACAO = "33333333-3333-4333-8333-333333333333";
-const CONVERSA = "44444444-4444-4444-8444-444444444444";
-const MENSAGEM = "55555555-5555-4555-8555-555555555555";
-const NEGOCIO = "66666666-6666-4666-8666-666666666666";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const IMPORT = "33333333-3333-4333-8333-333333333333";
+const CONVERSATION = "44444444-4444-4444-8444-444444444444";
+const MESSAGE = "55555555-5555-4555-8555-555555555555";
+const DEAL = "66666666-6666-4666-8666-666666666666";
 
 const job: JobRow = {
   id: "77777777-7777-4777-8777-777777777777",
   organization_id: ORG,
-  contact_id: CONTATO,
+  contact_id: CONTACT,
   kind: "history_analysis",
   source_event_id: null,
-  payload: { importacao_id: IMPORTACAO, conversation_id: CONVERSA },
+  payload: { importacao_id: IMPORT, conversation_id: CONVERSATION },
   status: "running",
   priority: 140,
   run_after: new Date("2026-11-05T22:00:00Z"),
@@ -41,7 +41,7 @@ const job: JobRow = {
   created_at: new Date("2026-11-05T22:00:00Z"),
 };
 
-function dependencias(): InboundTurnDeps {
+function dependencies(): InboundTurnDeps {
   return {
     llmCfg: {} as InboundTurnDeps["llmCfg"],
     crmCfg: {} as InboundTurnDeps["crmCfg"],
@@ -50,18 +50,18 @@ function dependencias(): InboundTurnDeps {
   } as unknown as InboundTurnDeps;
 }
 
-function banco(
-  recibo = false,
-  { motivoAntes = null, motivoNaEscrita = null }: { motivoAntes?: string | null; motivoNaEscrita?: string | null } = {},
+function database(
+  receipt = false,
+  { motivoAntes: reasonBefore = null, motivoNaEscrita: reasonInWrite = null }: { motivoAntes?: string | null; motivoNaEscrita?: string | null } = {},
 ) {
   const client = {
     query: vi.fn(async (sql: string) => {
       if (sql === "begin" || sql === "commit" || sql === "rollback") return { rows: [] };
-      if (sql.includes("fn_historico_analise_motivo_para_pular")) return { rows: [{ motivo: motivoNaEscrita }] };
+      if (sql.includes("fn_historico_analise_motivo_para_pular")) return { rows: [{ motivo: reasonInWrite }] };
       if (sql.includes("from crm_leads")) {
         return {
           rows: [{
-            id: NEGOCIO,
+            id: DEAL,
             organization_id: ORG,
             pipeline_id: "88888888-8888-4888-8888-888888888888",
             status: "open",
@@ -76,11 +76,11 @@ function banco(
   };
   const pool = {
     query: vi.fn(async (sql: string) => {
-      if (sql.includes("from lead_checkpoints")) return { rows: recibo ? [{ id: "recibo" }] : [] };
-      if (sql.includes("fn_historico_analise_motivo_para_pular")) return { rows: [{ motivo: motivoAntes }] };
+      if (sql.includes("from lead_checkpoints")) return { rows: receipt ? [{ id: "recibo" }] : [] };
+      if (sql.includes("fn_historico_analise_motivo_para_pular")) return { rows: [{ motivo: reasonBefore }] };
       if (sql.includes("from messages")) {
         return {
-          rows: [{ id: MENSAGEM, direction: "inbound", sent_at: "2026-11-01T00:00:00Z", body: "Preciso de 500 cadeiras" }],
+          rows: [{ id: MESSAGE, direction: "inbound", sent_at: "2026-11-01T00:00:00Z", body: "Preciso de 500 cadeiras" }],
         };
       }
       throw new Error(`SQL inesperado no pool: ${sql}`);
@@ -100,17 +100,17 @@ beforeEach(() => {
         next_action: "Preparar proposta de 500 cadeiras",
         rolling_summary: "Cliente pediu 500 cadeiras.",
         qualification: { budget: null, authority: null, need: "500 cadeiras", timeline: null },
-        evidence_message_ids: [MENSAGEM],
+        evidence_message_ids: [MESSAGE],
       }),
     },
   });
   mocks.applyLeadStateUpdate.mockResolvedValue({ ok: true });
 });
 
-describe("handler da análise do histórico", () => {
-  it("grava checkpoint/BANT/score numa transação, sem depender de canal", async () => {
-    const { pool, client } = banco();
-    await createHistoryAnalysisHandler(dependencias())(
+describe("history analysis handler", () => {
+  it("records checkpoint/BANT/score transactionally without depending on a channel", async () => {
+    const { pool, client } = database();
+    await createHistoryAnalysisHandler(dependencies())(
       job,
       pool as never,
       { workerId: "worker-1" },
@@ -119,19 +119,19 @@ describe("handler da análise do histórico", () => {
     expect(mocks.runModelCall).toHaveBeenCalledWith(
       pool,
       expect.anything(),
-      expect.objectContaining({ purpose: "checkpoint", tenantId: ORG, leadId: CONTATO }),
+      expect.objectContaining({ purpose: "checkpoint", tenantId: ORG, leadId: CONTACT }),
       expect.anything(),
     );
     expect(mocks.insertCheckpoint).toHaveBeenCalledWith(
       client,
-      expect.objectContaining({ tenantId: ORG, leadId: CONTATO, jobId: job.id }),
+      expect.objectContaining({ tenantId: ORG, leadId: CONTACT, jobId: job.id }),
     );
     expect(mocks.applyLeadStateUpdate).toHaveBeenCalledWith(
       client,
-      expect.objectContaining({ tenantId: ORG, leadId: CONTATO }),
+      expect.objectContaining({ tenantId: ORG, leadId: CONTACT }),
       { qualification: { need: "500 cadeiras" }, next_action: "Preparar proposta de 500 cadeiras" },
     );
-    expect(mocks.recalculaScoreDoLead).toHaveBeenCalledWith(client, ORG, NEGOCIO);
+    expect(mocks.recalculaScoreDoLead).toHaveBeenCalledWith(client, ORG, DEAL);
     expect(client.query.mock.calls.map(([sql]) => sql)).toEqual([
       "begin",
       expect.stringContaining("fn_historico_analise_motivo_para_pular"),
@@ -141,9 +141,9 @@ describe("handler da análise do histórico", () => {
     expect(client.release).toHaveBeenCalledOnce();
   });
 
-  it("usa o checkpoint como recibo e não repete uma análise confirmada", async () => {
-    const { pool } = banco(true);
-    await createHistoryAnalysisHandler(dependencias())(
+  it("uses checkpoint as receipt without repeating a committed analysis", async () => {
+    const { pool } = database(true);
+    await createHistoryAnalysisHandler(dependencies())(
       job,
       pool as never,
       { workerId: "worker-1" },
@@ -153,26 +153,26 @@ describe("handler da análise do histórico", () => {
     expect(pool.connect).not.toHaveBeenCalled();
   });
 
-  it("trava 3: contato que recusou IA não tem a conversa lida nem gasta chamada de IA", async () => {
-    const { pool } = banco(false, { motivoAntes: "recusou_ia" });
-    await createHistoryAnalysisHandler(dependencias())(job, pool as never, { workerId: "worker-1" });
+  it("guard 3: contacts refusing AI incur neither conversation reads nor AI calls", async () => {
+    const { pool } = database(false, { motivoAntes: "recusou_ia" });
+    await createHistoryAnalysisHandler(dependencies())(job, pool as never, { workerId: "worker-1" });
 
     expect(pool.query.mock.calls.map(([sql]) => sql).some((sql) => sql.includes("from messages"))).toBe(false);
     expect(mocks.runModelCall).not.toHaveBeenCalled();
     expect(pool.connect).not.toHaveBeenCalled();
   });
 
-  it("trava 3: contato com qualificação mais nova que o histórico não é analisado", async () => {
-    const { pool } = banco(false, { motivoAntes: "estado_mais_novo" });
-    await createHistoryAnalysisHandler(dependencias())(job, pool as never, { workerId: "worker-1" });
+  it("guard 3: contacts qualified more recently than history are not analyzed", async () => {
+    const { pool } = database(false, { motivoAntes: "estado_mais_novo" });
+    await createHistoryAnalysisHandler(dependencies())(job, pool as never, { workerId: "worker-1" });
 
     expect(mocks.runModelCall).not.toHaveBeenCalled();
     expect(mocks.applyLeadStateUpdate).not.toHaveBeenCalled();
   });
 
-  it("trava 3: se algo mais novo foi gravado durante a chamada de IA, nada é escrito por cima", async () => {
-    const { pool, client } = banco(false, { motivoNaEscrita: "estado_mais_novo" });
-    await createHistoryAnalysisHandler(dependencias())(job, pool as never, { workerId: "worker-1" });
+  it("guard 3: writes nothing over data recorded during the AI call", async () => {
+    const { pool, client } = database(false, { motivoNaEscrita: "estado_mais_novo" });
+    await createHistoryAnalysisHandler(dependencies())(job, pool as never, { workerId: "worker-1" });
 
     expect(mocks.runModelCall).toHaveBeenCalledOnce();
     expect(mocks.insertCheckpoint).not.toHaveBeenCalled();

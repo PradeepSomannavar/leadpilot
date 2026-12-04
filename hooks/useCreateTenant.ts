@@ -18,7 +18,6 @@ export interface CreateTenantPayload {
   plano_id?: string;
   owner_email: string;
   owner_interface_settings?: InterfaceSettings;
-  /** Só com o módulo `agencias` ligado (doc 321). */
   agencia?: ConfiguracaoAgencia;
 }
 
@@ -50,7 +49,6 @@ export function useCreateTenant() {
       if (!intent.current || intent.current.fingerprint !== fingerprint) {
         intent.current = { fingerprint, key: randomId() };
       }
-      // A chave sobrevive ao erro de transporte e ao próximo clique humano.
       return apiClient.post<CreateTenantResponse>("/api/v1/admin/tenants", normalized, {
         idempotencyKey: intent.current.key,
       });

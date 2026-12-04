@@ -17,9 +17,9 @@ test.use({ trace: "on" });
 test.describe.configure({ timeout: 180_000 });
 
 async function insert(table: string, value: Record<string, unknown>): Promise<string> {
-  const { data, error } = await db.from(table).insert(value).select("id").single();
+  const { data: date, error } = await db.from(table).insert(value).select("id").single();
   if (error) throw error;
-  return data.id as string;
+  return date.id as string;
 }
 
 async function login(page: Page, email: string, password: string): Promise<void> {
@@ -60,30 +60,30 @@ async function routingEventCount(org: string, status?: string): Promise<number> 
 }
 
 async function deferForeignRoutingDue(org: string): Promise<void> {
-  const agora = new Date();
+  const now = new Date();
   const { error } = await db
     .from("event_log")
-    .update({ next_attempt_at: new Date(agora.getTime() + 3_600_000).toISOString() })
+    .update({ next_attempt_at: new Date(now.getTime() + 3_600_000).toISOString() })
     .eq("event_type", "conversation.routing_requested")
     .eq("status", "pending")
     .neq("organization_id", org)
-    .or(`next_attempt_at.is.null,next_attempt_at.lte.${agora.toISOString()}`);
+    .or(`next_attempt_at.is.null,next_attempt_at.lte.${now.toISOString()}`);
   if (error) throw error;
 }
 
 async function createUser(name: string, password: string): Promise<{ id: string; email: string }> {
   const email = `routing-${randomUUID()}@invariant.test`;
-  const { data, error } = await db.auth.admin.createUser({
+  const { data: date, error } = await db.auth.admin.createUser({
     email,
     password,
     email_confirm: true,
     user_metadata: { full_name: name },
   });
-  if (error || !data.user) throw error ?? new Error("auth_user_missing");
-  return { id: data.user.id, email };
+  if (error || !date.user) throw error ?? new Error("auth_user_missing");
+  return { id: date.user.id, email };
 }
 
-test("configura responsáveis por canal e o cron distribui sem misturar números", async ({
+test("configures channel managers and cron distributes them without mixing numbers", async ({
   browser,
 }) => {
   const password = `Local-${randomUUID()}!`;
@@ -99,9 +99,9 @@ test("configura responsáveis por canal e o cron distribui sem misturar números
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ status: "STOPPED" }));
   });
-  await new Promise<void>((resolve, reject) => {
+  await new Promise<void>((resolves, reject) => {
     receiver.once("error", reject);
-    receiver.listen(Number(receiverUrl.port), receiverUrl.hostname, resolve);
+    receiver.listen(Number(receiverUrl.port), receiverUrl.hostname, resolves);
   });
 
   try {
@@ -333,7 +333,7 @@ test("configura responsáveis por canal e o cron distribui sem misturar números
     expect(receiverHits.some((hit) => hit.includes("sendText"))).toBe(false);
   } finally {
     await context?.close();
-    await new Promise<void>((resolve) => receiver.close(() => resolve()));
+    await new Promise<void>((resolves) => receiver.close(() => resolves()));
     if (org) {
       const cleanup = await db.from("organizations").delete().eq("id", org);
       if (cleanup.error) throw cleanup.error;

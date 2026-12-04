@@ -20,8 +20,8 @@ import { POST } from "@/app/api/v1/settings/api-tokens/route";
 import { ApiErrorCodes } from "@/lib/api/errors";
 import { NextRequest } from "next/server";
 
-/** A frase que o gatilho levanta, tal como o Postgres a devolve. */
-const MENSAGEM_DO_BANCO =
+
+const MESSAGE_OF_DATABASE =
   "Teto de tokens ativos por organização atingido: 50 de 50. Revogue um token que não esteja mais em uso " +
   "(Configurações → Tokens de API → Revogar) para liberar espaço — tokens revogados ou expirados não contam " +
   "— e tente criar outro.";
@@ -43,41 +43,41 @@ beforeEach(() => {
   });
 });
 
-it("no teto, a emissão devolve 409 com a mensagem do banco, verbatim", async () => {
-  deps.single.mockResolvedValue({ data: null, error: { code: "PT409", message: MENSAGEM_DO_BANCO } });
+it("at the limit, token issuance returns 409 with the database message verbatim", async () => {
+  deps.single.mockResolvedValue({ data: null, error: { code: "PT409", message: MESSAGE_OF_DATABASE } });
 
   const res = await POST(request());
   expect(res.status).toBe(409);
 
-  const corpo = (await res.json()) as { error: { code: string; message: string } };
-  expect(corpo.error.code).toBe("api_token_teto_atingido");
-  expect(corpo.error.message).toBe(MENSAGEM_DO_BANCO);
-  // A mensagem tem de continuar dizendo o QUE FAZER, não só que deu erro.
-  expect(corpo.error.message).toContain("Teto de tokens ativos por organização atingido");
-  expect(corpo.error.message).toContain("50 de 50");
-  expect(corpo.error.message).toContain("Revogue um token");
+  const bodyLocal = (await res.json()) as { error: { code: string; message: string } };
+  expect(bodyLocal.error.code).toBe("api_token_teto_atingido");
+  expect(bodyLocal.error.message).toBe(MESSAGE_OF_DATABASE);
 
-  // Recusa não é criação: nada de audit `token.created` no caminho.
+  expect(bodyLocal.error.message).toContain("Teto de tokens ativos por organização atingido");
+  expect(bodyLocal.error.message).toContain("50 de 50");
+  expect(bodyLocal.error.message).toContain("Revogue um token");
+
+
   expect(deps.audit).not.toHaveBeenCalled();
 });
 
-it("o código do teto é contrato de wire declarado — não uma string solta no call site", () => {
+it("the limit code is a declared wire contract, not a loose call-site string", () => {
   expect(ApiErrorCodes.api_token_teto_atingido).toBe("api_token_teto_atingido");
 });
 
-it("erro que não é o teto continua sendo internal_error 500", async () => {
+it("errors unrelated to the limit remain internal_error 500", async () => {
   deps.single.mockResolvedValue({ data: null, error: { code: "XX000", message: "qualquer quebra" } });
 
   const res = await POST(request());
   expect(res.status).toBe(500);
 
-  const corpo = (await res.json()) as { error: { code: string; message: string } };
-  expect(corpo.error.code).toBe("internal_error");
-  expect(corpo.error.code).not.toBe("api_token_teto_atingido");
+  const bodyLocal2 = (await res.json()) as { error: { code: string; message: string } };
+  expect(bodyLocal2.error.code).toBe("internal_error");
+  expect(bodyLocal2.error.code).not.toBe("api_token_teto_atingido");
   expect(deps.audit).not.toHaveBeenCalled();
 });
 
-it("dentro do teto a emissão segue devolvendo o token uma única vez, com audit", async () => {
+it("below the limit, issuance returns the token only once, with audit", async () => {
   deps.single.mockResolvedValue({
     data: { id: "tok-1", name: "integracao", prefix: "dsk_abcd1234" },
     error: null,
@@ -86,8 +86,8 @@ it("dentro do teto a emissão segue devolvendo o token uma única vez, com audit
   const res = await POST(request());
   expect(res.status).toBe(201);
 
-  const corpo = (await res.json()) as { data: { plaintext: string; _warning: string } };
-  expect(corpo.data.plaintext).toMatch(/^dsk_[0-9a-f]{8}_/);
+  const bodyLocal3 = (await res.json()) as { data: { plaintext: string; _warning: string } };
+  expect(bodyLocal3.data.plaintext).toMatch(/^dsk_[0-9a-f]{8}_/);
   expect(deps.audit).toHaveBeenCalledWith(
     expect.objectContaining({ action: "token.created", organizationId: "org-teto" }),
   );

@@ -17,22 +17,22 @@ import { tenantSchema } from "@/lib/schemas/settings";
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-/** O que a action mandou para o UPDATE — é sobre isto que as asserções falam. */
-let atualizado: Record<string, unknown> | null = null;
-/** O org id que o `.eq()` do UPDATE recebeu — admin client bypassa RLS, então este `.eq()` É a única cerca. */
-let orgIdAtualizado: string | null = null;
 
-function adminFalso() {
+let updated: Record<string, unknown> | null = null;
+
+let orgIdUpdated: string | null = null;
+
+function adminFalse() {
   return {
     from: () => ({
       select: () => ({
         eq: () => ({ maybeSingle: async () => ({ data: { settings: {} }, error: null }) }),
       }),
-      update: (linha: Record<string, unknown>) => {
-        atualizado = linha;
+      update: (row: Record<string, unknown>) => {
+        updated = row;
         return {
-          eq: async (_coluna: string, valor: string) => {
-            orgIdAtualizado = valor;
+          eq: async (column: string, value: string) => {
+            orgIdUpdated = value;
             return { error: null };
           },
         };
@@ -42,7 +42,7 @@ function adminFalso() {
   };
 }
 
-function entrada(over: Record<string, unknown> = {}) {
+function entry(over: Record<string, unknown> = {}) {
   return {
     display_name: "Store",
     legal_name: "Loja SA",
@@ -60,8 +60,8 @@ function entrada(over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  atualizado = null;
-  orgIdAtualizado = null;
+  updated = null;
+  orgIdUpdated = null;
   vi.mocked(loadAuthUser).mockResolvedValue({
     id: "u1",
     is_platform_admin: false,
@@ -70,44 +70,44 @@ beforeEach(() => {
     orgId: ORG_ID,
     role: "admin",
   } as never);
-  vi.mocked(createAdminClient).mockReturnValue(adminFalso() as never);
+  vi.mocked(createAdminClient).mockReturnValue(adminFalse() as never);
 });
 
-describe("a moeda da organização", () => {
-  it("grava a moeda escolhida, não o padrão", async () => {
+describe("the organization's currency", () => {
+  it("records the chosen currency, not the default", async () => {
     const { updateTenant } = await import("@/app/actions/settings/updateTenant");
 
-    const r = await updateTenant(entrada() as never);
+    const r = await updateTenant(entry() as never);
 
     expect(r).toEqual({ ok: true });
-    // ⚠️ MXN e não BRL: com o padrão chumbado este caso passaria verde e a
-    // escolha da tela seria decorativa.
-    expect(atualizado).toMatchObject({ currency: "MXN" });
-    expect(atualizado).not.toHaveProperty("settings");
-    expect(orgIdAtualizado).toBe(ORG_ID);
+
+
+    expect(updated).toMatchObject({ currency: "MXN" });
+    expect(updated).not.toHaveProperty("settings");
+    expect(orgIdUpdated).toBe(ORG_ID);
   });
 
-  it("recusa moeda que o produto não serve, antes do banco", () => {
-    const r = tenantSchema.safeParse(entrada({ currency: "XXX" }));
+  it("refuse currency if the product is not suitable, before the bank", () => {
+    const r = tenantSchema.safeParse(entry({ currency: "XXX" }));
 
     expect(r.success).toBe(false);
   });
 
-  it("aceita cada moeda da lista servida", () => {
+  it("accepts every currency on the list served", () => {
     for (const moeda of MOEDAS_SERVIDAS) {
-      expect(tenantSchema.safeParse(entrada({ currency: moeda })).success).toBe(true);
+      expect(tenantSchema.safeParse(entry({ currency: moeda })).success).toBe(true);
     }
   });
 
-  it("o seletor da tela lê a mesma lista que o schema", async () => {
-    const fonte = await import("node:fs").then((fs) =>
+  it("the screen selector reads the same list as the schema", async () => {
+    const source = await import("node:fs").then((fs) =>
       fs.readFileSync("app/app/settings/tenant/_form.tsx", "utf-8"),
     );
 
-    expect(fonte).toContain("MOEDAS_SERVIDAS");
-    // Nenhuma lista de moedas escrita à mão dentro do formulário.
+    expect(source).toContain("MOEDAS_SERVIDAS");
+
     for (const moeda of MOEDAS_SERVIDAS) {
-      expect(fonte).not.toContain(`"${moeda}"`);
+      expect(source).not.toContain(`"${moeda}"`);
     }
   });
 });

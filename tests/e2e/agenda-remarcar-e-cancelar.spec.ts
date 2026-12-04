@@ -6,32 +6,32 @@ import { test, expect } from "./helpers/test";
 
 import { escolherDiaDesenhado, irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
 
-const RAIZ = path.resolve(__dirname, "../..");
+const root = path.resolve(__dirname, "../..");
 
-interface Creds {
+interface credentials {
   password: string;
   users: Record<string, { email: string } | undefined>;
   agenda?: { tipo_nome: string; tipo_slug: string };
 }
 
-function lerCreds(): Creds {
-  const p = path.join(RAIZ, ".e2e-creds.json");
+function readcredentials(): credentials {
+  const p = path.join(root, ".e2e-creds.json");
   if (!fs.existsSync(p)) throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
-  let c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
+  let c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   if (!c.agenda) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-agenda.ts"], { stdio: "inherit" });
-    c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
+    c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   }
   if (!c.agenda) throw new Error("seed-e2e-agenda não gravou o bloco `agenda`");
   return c;
 }
 
-async function entrar(page: import("@playwright/test").Page, creds: Creds): Promise<string[]> {
-  const usuario = creds.users.manager;
-  if (!usuario) throw new Error(".e2e-creds.json sem o usuário `manager`");
+async function signIn(page: import("@playwright/test").Page, credentialsLocal1: credentials): Promise<string[]> {
+  const user = credentialsLocal1.users.manager;
+  if (!user) throw new Error(".e2e-creds.json sem o usuário `manager`");
   await page.goto("/login");
-  await page.getByLabel(/e-?mail/i).fill(usuario.email);
-  await page.getByLabel(/senha/i).fill(creds.password);
+  await page.getByLabel(/e-?mail/i).fill(user.email);
+  await page.getByLabel(/senha/i).fill(credentialsLocal1.password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
   await page.goto("/app/agenda");
@@ -39,109 +39,100 @@ async function entrar(page: import("@playwright/test").Page, creds: Creds): Prom
   return irParaASemanaSeguinte(page);
 }
 
-/** Marca um compromisso pela tela e devolve o rótulo do horário escolhido. */
-async function marcarUm(
+async function markOne(
   page: import("@playwright/test").Page,
-  tipoNome: string,
-  dias: readonly string[],
+  typename: string,
+  days: readonly string[],
 ): Promise<string> {
   await page.getByRole("button", { name: /novo agendamento/i }).click();
   await expect(page.getByTestId("painel-de-marcacao")).toBeVisible({ timeout: 10_000 });
   await expect(page.getByTestId("tipos-de-agendamento")).toBeVisible({ timeout: 10_000 });
-  await page.getByRole("button", { name: new RegExp(`^${tipoNome}`) }).click();
-  await escolherDiaDesenhado(page, dias);
-  const horario = page.locator('[data-testid^="horario-"]').first();
-  await expect(horario).toBeVisible({ timeout: 15_000 });
-  const rotulo = (await horario.getAttribute("data-testid"))!.replace("horario-", "");
-  await horario.click();
+  await page.getByRole("button", { name: new RegExp(`^${typename}`) }).click();
+  await escolherDiaDesenhado(page, days);
+  const schedule = page.locator('[data-testid^="horario-"]').first();
+  await expect(schedule).toBeVisible({ timeout: 15_000 });
+  const label = (await schedule.getAttribute("data-testid"))!.replace("horario-", "");
+  await schedule.click();
   await page.getByTestId("confirmar-marcacao").click();
   await expect(page.getByTestId("ver-na-agenda")).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press("Escape");
-  return rotulo;
+  return label;
 }
 
 test.describe.configure({ timeout: 120_000 });
 
-test("cancelar pela tela: o motivo é exigido, e o compromisso sai dos próximos", async ({ page }) => {
-  const creds = lerCreds();
-  if (!creds.agenda) throw new Error("sem bloco agenda");
-  const diasDaSemana = await entrar(page, creds);
-  await marcarUm(page, creds.agenda.tipo_nome, diasDaSemana);
+test("cancel via the screen: the reason is required, and the appointment will be canceled in the next", async ({ page }) => {
+  const credentialsLocal1 = readcredentials();
+  if (!credentialsLocal1.agenda) throw new Error("sem bloco agenda");
+  const daysDaweek = await signIn(page, credentialsLocal1);
+  await markOne(page, credentialsLocal1.agenda.tipo_nome, daysDaweek);
 
-  const historico = page.getByTestId("historico-da-agenda");
-  const cancelarBotao = historico.getByRole("button", { name: /^Cancelar$/ }).first();
+  const history = page.getByTestId("historico-da-agenda");
+  const cancelarbutton = history.getByRole("button", { name: /^Cancelar$/ }).first();
 
-  // ── A asserção que nomeia o defeito ────────────────────────────────────
   await expect(
-    cancelarBotao,
+    cancelarbutton,
     "o botão nasceu DESABILITADO — é o estado que existia antes da fiação, com " +
       "`disabled={!onCancelar}` e nenhuma callback passada",
   ).toBeEnabled({ timeout: 15_000 });
 
-  const antesCancelados = await historico.getByRole("tab", { name: /Cancelados/ }).textContent();
+  const beforeCancesides = await history.getByRole("tab", { name: /Cancelados/ }).textContent();
 
-  await cancelarBotao.click();
+  await cancelarbutton.click();
   await expect(page.getByTestId("painel-de-cancelamento")).toBeVisible({ timeout: 10_000 });
 
-  const confirmar = page.getByTestId("confirmar-cancelamento");
-  // O mínimo de 3 é o da ROTA. A tela o respeita para não produzir um 422 que a
-  // pessoa não tem como prever.
-  await expect(confirmar, "aceitou confirmar sem motivo — a rota devolveria 422").toBeDisabled();
+  const confirm = page.getByTestId("confirmar-cancelamento");
+  await expect(confirm, "aceitou confirmar sem motivo — a rota devolveria 422").toBeDisabled();
   await page.getByTestId("motivo-do-cancelamento").fill("ab");
-  await expect(confirmar, "dois caracteres passam, e a rota exige três").toBeDisabled();
+  await expect(confirm, "dois caracteres passam, e a rota exige três").toBeDisabled();
 
   await page.getByTestId("motivo-do-cancelamento").fill("o paciente pediu por telefone");
-  await expect(confirmar).toBeEnabled();
+  await expect(confirm).toBeEnabled();
 
-  await confirmar.click();
+  await confirm.click();
 
-  // Sem `reload()`: a mutação invalida `["agenda"]` e o histórico repinta.
   await expect
-    .poll(async () => historico.getByRole("tab", { name: /Cancelados/ }).textContent(), {
+    .poll(async () => history.getByRole("tab", { name: /Cancelados/ }).textContent(), {
       timeout: 20_000,
       message: "a aba Cancelados não mudou — a tela não repintou depois do DELETE",
     })
-    .not.toBe(antesCancelados);
+    .not.toBe(beforeCancesides);
 });
 
-test("remarcar pela tela: o painel abre em modo remarcar e o horário muda", async ({ page }) => {
-  const creds = lerCreds();
-  if (!creds.agenda) throw new Error("sem bloco agenda");
-  const diasDaSemana = await entrar(page, creds);
-  const rotuloOriginal = await marcarUm(page, creds.agenda.tipo_nome, diasDaSemana);
+test("reschedule via screen: the panel opens in reschedule mode and the time changes", async ({ page }) => {
+  const credentialsLocal1 = readcredentials();
+  if (!credentialsLocal1.agenda) throw new Error("sem bloco agenda");
+  const daysDaweek = await signIn(page, credentialsLocal1);
+  const labelOriginal = await markOne(page, credentialsLocal1.agenda.tipo_nome, daysDaweek);
 
-  const historico = page.getByTestId("historico-da-agenda");
-  const remarcarBotao = historico.getByRole("button", { name: /^Remarcar$/ }).first();
+  const history = page.getByTestId("historico-da-agenda");
+  const rebrandrbutton = history.getByRole("button", { name: /^Remarcar$/ }).first();
   await expect(
-    remarcarBotao,
+    rebrandrbutton,
     "o botão nasceu DESABILITADO — mesmo defeito do Cancelar",
   ).toBeEnabled({ timeout: 15_000 });
 
-  await remarcarBotao.click();
+  await rebrandrbutton.click();
 
-  // O título prova que a tela sabe que é OUTRA operação — reusar o painel sem
-  // dizer qual é faria a pessoa achar que está criando um segundo compromisso.
   await expect(page.getByRole("heading", { name: /Remarcar agendamento/ })).toBeVisible({
     timeout: 10_000,
   });
 
-  await escolherDiaDesenhado(page, diasDaSemana);
+  await escolherDiaDesenhado(page, daysDaweek);
 
-  // Um horário DIFERENTE do original — senão "remarcou" e "não mudou nada" são
-  // indistinguíveis, e a asserção passaria pelo motivo errado.
-  const outro = page.locator(`[data-testid^="horario-"]:not([data-testid="horario-${rotuloOriginal}"])`).first();
-  await expect(outro, "só havia um horário livre — o cenário não distingue remarcar de repetir").toBeVisible({
+  const other = page.locator(`[data-testid^="horario-"]:not([data-testid="horario-${labelOriginal}"])`).first();
+  await expect(other, "só havia um horário livre — o cenário não distingue remarcar de repetir").toBeVisible({
     timeout: 15_000,
   });
-  const rotuloNovo = (await outro.getAttribute("data-testid"))!.replace("horario-", "");
-  expect(rotuloNovo).not.toBe(rotuloOriginal);
-  await outro.click();
+  const labelnew = (await other.getAttribute("data-testid"))!.replace("horario-", "");
+  expect(labelnew).not.toBe(labelOriginal);
+  await other.click();
   await page.getByTestId("confirmar-marcacao").click();
 
   await expect
-    .poll(async () => (await historico.textContent()) ?? "", {
+    .poll(async () => (await history.textContent()) ?? "", {
       timeout: 20_000,
       message: "o histórico não passou a mostrar o horário novo",
     })
-    .toContain(rotuloNovo);
+    .toContain(labelnew);
 });

@@ -2,7 +2,7 @@ import { test, expect } from "./helpers/test";
 
 import { waitForEmail, extractAuthConfirmLink, seguirLinkDeAcesso, uniqueEmail } from "./helpers/auth";
 
-test("criar conta: signup → e-mail de confirmação → onboarding → re-login", async ({
+test("create account: signup → confirmation email → onboarding → re-login", async ({
   page,
   context,
   baseURL,
@@ -11,12 +11,10 @@ test("criar conta: signup → e-mail de confirmação → onboarding → re-logi
   const email = uniqueEmail("signup");
   const password = "SenhaForte!123";
 
-  // 1. Login → botão "Criar conta"
   await page.goto("/login");
   await page.getByRole("link", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/signup$/);
 
-  // 2. Formulário de signup
   await page.getByLabel("Company name").fill("Loja E2E Signup");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
@@ -24,17 +22,14 @@ test("criar conta: signup → e-mail de confirmação → onboarding → re-logi
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Confirm your email")).toBeVisible();
 
-  // 3. Abre o e-mail real no Mailpit e segue o link
   const html = await waitForEmail(email, "Confirm your email");
   const link = extractAuthConfirmLink(html, baseURL!);
   await seguirLinkDeAcesso(page, link);
 
-  // 4. Autenticado no onboarding — tenant provisionado
   await expect(page).toHaveURL(/\/onboarding\/welcome/);
   await expect(page.getByText("Boas-vindas ao DeskcommCRM")).toBeVisible();
   await expect(page.getByText("Loja E2E Signup")).toBeVisible();
 
-  // 5. Sai (limpa sessão) e entra de novo com as credenciais criadas
   await context.clearCookies();
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);

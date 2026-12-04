@@ -1,185 +1,185 @@
 # 1. Fundamentos
 
-> O que é um sistema, e por que quase todo mundo intervém no lugar errado.
+> What is a system, and why almost everyone intervenes in the wrong place.
 
-Este capítulo é a base teórica de todos os outros. Ele não fala de software até o final de propósito — porque as propriedades que interessam não são de software, são de sistemas, e software é apenas um lugar onde elas aparecem com uma clareza incomum.
+This chapter is the theoretical basis for all the others. He doesn't talk about software until the end on purpose — because the properties that matter aren't of software, they're of systems, and software is just a place where they appear with unusual clarity.
 
 ---
 
-# Princípio
+# Principle
 
-## 1.1 A palavra já dizia tudo
+## 1.1 The word said it all
 
-**σύστημα** (*sýstema*) = *syn* ("junto") + *histánai* ("fazer ficar de pé", estabelecer).
+**σύστημα** (*sýstema*) = *syn* ("together") + *histánai* ("make stand", establish).
 
-Literalmente: **aquilo que é posto de pé em conjunto**. Não "coisas colocadas juntas" — isso seria um amontoado. O verbo carrega sustentação: a reunião produz um apoio que nenhuma parte tinha sozinha.
+Literalmente: **that which is put together**. Not "things put together" — that would be a heap. The verb carries support: the meeting produces support that no party had alone.
 
-Os gregos usavam a palavra para um coro, um corpo de tropas, uma constituição — sempre um conjunto de pessoas agindo como unidade. E na música, um *systema* é um conjunto de intervalos que forma uma escala: notas que só significam alguma coisa **em relação umas às outras**.
+The Greeks used the word for a chorus, a body of troops, a constitution—always a collection of people acting as a unit. And in music, a *systema* is a set of intervals that form a scale: notes that only mean something **in relation to each other**.
 
-O antônimo etimológico não é caos. É **διάστημα** (*diástema*) — mesmo verbo, prefixo invertido: intervalo, distância, o espaço entre. **O oposto de sistema é a separação entre as coisas.**
+The etymological antonym is not chaos. It's **διάστημα** (*diastema*) — same verb, inverted prefix: interval, distance, the space between. **The opposite of system is the separation between things.**
 
-Guarde isso: a regra "nenhuma peça é ilha" (invariante 1) é a proibição literal do diástema. A palavra nasceu significando exatamente o que a teoria de sistemas levou dois milênios e meio para formalizar.
+Keep this in mind: the rule "no piece is an island" (invariant 1) is the literal prohibition of diastema. The word was born meaning exactly what systems theory took two and a half millennia to formalize.
 
-## 1.2 A definição, e a virada que ela esconde
+## 1.2 The definition, and the twist it hides
 
-> Um sistema é um conjunto de **elementos**, conectados por **relações**, que juntos produzem um **comportamento** que nenhum elemento tem sozinho.
+> A system is a set of **elements**, connected by **relationships**, which together produce a **behavior** that no element has alone.
 
-A virada está no meio: **o comportamento mora nas relações, não nas peças.**
+The turning point is in the middle: **behavior lives in relationships, not in parts.**
 
-O teste é a substituição. Troque o técnico de um time que perde há dez anos: ele continua perdendo. Troque todos os funcionários de um cartório: o atendimento é idêntico. Se você substitui os elementos e o comportamento sobrevive, **o comportamento nunca esteve nos elementos** — estava na estrutura que os conecta.
+The test is the substitution. Change the coach of a team that has lost for ten years: it continues to lose. Change all the employees at a notary office: the service is identical. If you replace the elements and the behavior survives, **the behavior was never in the elements** — it was in the structure that connects them.
 
-O inverso é mais útil: mantenha as mesmas pessoas e mude as relações — quem responde a quem, quem vê o quê, quem paga o custo de quê — e o comportamento muda por inteiro.
+The reverse is more useful: keep the same people and change the relationships — who reports to whom, who sees what, who pays the cost of what — and behavior changes completely.
 
-Um monte de areia não é sistema: tire um grão, nada muda. Um relógio é: tire uma peça e o resto perde sentido. **O teste é a interdependência.** Se remover uma parte altera o comportamento das outras, pare de raciocinar sobre peças.
+A pile of sand is not a system: remove a grain, nothing changes. A watch is: remove one part and the rest becomes meaningless. **The test is interdependence.** If removing one part changes the behavior of the others, stop reasoning about parts.
 
-## 1.3 POSIWID: o propósito é o comportamento
+## 1.3 POSIWID: purpose is behavior
 
 > *The Purpose Of a System Is What It Does.* — Stafford Beer
 
-O propósito real de um sistema não é o que está no estatuto, no README ou na apresentação. É a saída estável que ele produz.
+The real purpose of a system is not what is in the statute, the README or the presentation. It is the stable output it produces.
 
-Se um sistema de saúde produz filas de forma consistente, produzir filas é o que ele faz — e é mais produtivo estudar por que essa é a saída estável do que ler o que ele promete ser.
+If a health system consistently produces queues, producing queues is what it does — and it is more productive to study why this is the stable output than to read what it promises to be.
 
-Isso não é cinismo, é método: **declarações não têm consequência causal, estruturas têm.** E tem uma implicação operacional direta, que o capítulo 3 desenvolve: um sistema converge para aquilo que ele mede, não para aquilo que ele declara.
+This is not cynicism, it is method: **statements do not have causal consequences, structures do.** And it has a direct operational implication, which chapter 3 develops: a system converges on what it measures, not on what it declares.
 
-## 1.4 As três lentes
+## 1.4 The three lenses
 
-Toda a capacidade de ler um sistema desconhecido cabe em três perguntas.
+The entire ability to read an unknown system fits into three questions.
 
-### Estoque e fluxo
+### Stock and flow
 
-**Estoque** é o que se acumula: caixa, confiança de um cliente, dívida técnica, gente na fila, demandas abertas. **Fluxo** é o que entra e sai.
+**Stock** is what accumulates: cash, customer trust, technical debt, people in line, open demands. **Flow** is what comes in and goes out.
 
-Estoque é a **memória** do sistema — é o que dá inércia, e é por isso que sistemas não viram no lugar. A confusão mais cara que existe é atacar o estoque quando o problema está no fluxo: a banheira transborda e você pega um balde. Funciona por dez minutos.
+Stock is the **memory** of the system — it's what gives it inertia, and that's why systems don't turn around. The most expensive mess there is is attacking the stock when the problem is in the flow: the bathtub overflows and you grab a bucket. It works for ten minutes.
 
-Duas consequências práticas:
+Two practical consequences:
 
-- Para mudar um estoque há sempre **duas** alavancas, entrada e saída — e a saída é quase sempre esquecida. Times obcecados em conquistar clientes enquanto perdem pelo ralo são a regra.
-- Estoques são **amortecedores**: te dão tempo e te escondem o problema. Toda decisão de "reduzir estoque" é, sem que ninguém perceba, uma decisão de trocar segurança por velocidade.
+- To change a stock there are always **two** levers, entry and exit — and the exit is almost always forgotten. Teams obsessed with winning customers while losing money are the rule.
+- Stocks are **shock absorbers**: they give you time and hide the problem from you. Every decision to "reduce inventory" is, without anyone realizing it, a decision to trade security for speed.
 
-A razão **estoque ÷ fluxo** te dá o tempo característico do sistema: quanto tempo você tem antes que a falta apareça. É o número mais informativo que existe sobre qualquer recurso.
+The ratio **stock ÷ flow** gives you the characteristic time of the system: how long you have before the shortage appears. It is the most informative number there is about any resource.
 
-### Loops de retroalimentação
+### Feedback loops
 
-Todo comportamento persistente de qualquer sistema é montado com duas peças.
+All persistent behavior of any system is assembled from two pieces.
 
-**Loop de reforço** — o efeito alimenta a causa. Juros compostos, epidemia, reputação, briga que escala. Produz crescimento ou colapso explosivo; nunca estabilidade. E nunca dura: sempre encontra um limite.
+**Reinforcement loop** — the effect feeds the cause. Compound interest, epidemic, reputation, fight that escalates. Produces explosive growth or collapse; never stability. And it never lasts: it always finds a limit.
 
-**Loop de equilíbrio** — o efeito combate a causa. Termostato, fome, preço que sobe e afasta comprador. Produz estabilidade, resistência e metas. É a razão pela qual **sistemas empurram de volta**: quando você intervém, há um loop cujo trabalho literal é anular sua intervenção.
+**Balance loop** — the effect combats the cause. Thermostat, hunger, price that rises and drives buyers away. It produces stability, resistance and goals. It's the reason **systems push back**: when you intervene, there's a loop whose literal job is to override your intervention.
 
-O que você observa como "comportamento" é o placar dessa disputa mudando ao longo do tempo.
+What you observe as "behavior" is the score of that dispute changing over time.
 
 ### Delay
 
-O intervalo entre agir e ver o resultado. É a lente mais ignorada e a que mais mata.
+The interval between taking action and seeing the result. It is the most ignored lens and the one that kills the most.
 
-O chuveiro de hotel: você abre no frio, não sente nada, abre mais, e três segundos depois se queima. Fecha em pânico, e congela. Você oscila — e **a oscilação é produzida inteiramente pelo delay**, não por defeito em nenhuma peça.
+The hotel shower: you open it when it's cold, you don't feel anything, you open it more, and three seconds later you burn yourself. It closes in panic, and freezes. You oscillate — and **the oscillation is produced entirely by the delay**, not by a defect in any part.
 
-Isso escala para tudo: contratar na alta e demitir na baixa, estocar quando falta e encalhar quando sobra, bolhas de mercado. Delay é o que faz gente inteligente, agindo racionalmente e com boa informação, produzir catástrofe cíclica.
+This scales up to everything: hiring at highs and firing at lows, stockpiling when there is a shortage and running aground when there is excess, market bubbles. Delay is what makes intelligent people, acting rationally and with good information, produce cyclical catastrophe.
 
-> **Regra:** se há delay, aja com menos força do que seu instinto pede. Seu instinto foi calibrado num mundo sem delay.
+> **Rule:** if there is a delay, act with less force than your instinct requires. Your instinct was calibrated in a world without delay.
 
-O capítulo 6 é inteiro sobre isso.
+Chapter 6 is all about this.
 
-## 1.5 Emergência
+## 1.5 Emergency
 
-A propriedade do todo não existe em nenhuma parte. Nenhum neurônio pensa; nenhuma molécula de água é molhada.
+The property of the whole does not exist in any part. No neuron thinks; no water molecules are wet.
 
-Células do músculo cardíaco isoladas batem, cada uma no seu ritmo. Acopladas, sincronizam num ritmo único que **nenhuma delas tinha**. Você pode dissecar o coração inteiro procurando o ritmo e não o encontra em lugar algum — pela mesma razão que não se encontra um congestionamento examinando um carro.
+Isolated heart muscle cells beat, each at its own rhythm. Coupled, they synchronize in a unique rhythm that **none of them had**. You can dissect the entire heart looking for the rhythm and not find it anywhere—for the same reason you can't find a traffic jam by examining a car.
 
-Consequência para quem projeta: **você não pode garantir uma propriedade do sistema garantindo-a em cada componente.** Confiabilidade, segurança, baixo atrito — nenhuma dessas é a soma de componentes confiáveis, seguros ou de baixo atrito. Elas são produzidas pelo arranjo, e precisam ser verificadas no arranjo.
+Consequence for the designer: **you cannot guarantee a system property by guaranteeing it in each component.** Reliability, security, low friction — none of these are the sum of reliable, safe or low-friction components. They are produced by the array, and need to be checked in the array.
 
-## 1.6 Variedade requisita
+## 1.6 Variety required
 
 > *Only variety can absorb variety.* — W. Ross Ashby, 1956
 
-Para controlar algo, o controlador precisa ter no mínimo tantos estados possíveis quanto a coisa controlada. Um interruptor de duas posições não regula a temperatura de uma casa.
+To control something, the controller must have at least as many possible states as the controlled thing. A two-position switch does not regulate the temperature in a house.
 
-A lei só admite duas saídas, e **não existe uma terceira**:
+The law only allows two ways out, and **there is no third**:
 
-1. **Aumentar a variedade do controlador** — mais estados, mais capacidade de resposta. Caro.
-2. **Reduzir a variedade do controlado** — restringir o que pode entrar. Barato, e cobra em experiência.
+1. **Increase controller variety** — more states, more responsiveness. Expensive.
+2. **Reduce the variety of what is controlled** — restrict what can enter. Cheap, and charges in experience.
 
-Todo formulário, todo menu, todo protocolo é uma redução deliberada de variedade: alguém decidiu que era mais barato limitar o mundo do que se preparar para ele. Todo especialista e todo treinamento é o movimento oposto. Quando um sistema falha em lidar com a realidade, **é sempre essa conta que não fechou**.
+Every form, every menu, every protocol is a deliberate reduction of variety: someone decided it was cheaper to limit the world than to prepare for it. Every expert and every training is the opposite movement. When a system fails to deal with reality, **it's always that account that hasn't closed**.
 
-O sistema imune adaptativo é o exemplo canônico: gera diversidade de receptores por recombinação aleatória, porque a variedade do mundo patogênico não pode ser enumerada de antemão. E paga o preço previsto pela lei — variedade alta o bastante para reconhecer o novo é variedade alta o bastante para errar. Autoimunidade não é bug; é o custo estrutural.
+The adaptive immune system is the canonical example: it generates diversity of receptors by random recombination, because the variety of the pathogenic world cannot be enumerated in advance. And he pays the price predicted by law — variety high enough to recognize what is new is variety high enough to make mistakes. Autoimmunity is not a bug; is the structural cost.
 
-Repare ainda na arquitetura em dois níveis: imunidade **inata** (rápida, baixa variedade, reconhece padrões genéricos) na frente; **adaptativa** (lenta, altíssima variedade, memoriza) atrás. Filtro barato primeiro, especialista caro depois. É a solução padrão quando você não pode pagar variedade alta em toda demanda — e é a forma correta de combinar determinismo e modelo generativo (capítulo 4).
+Also note the two-level architecture: **innate** immunity (fast, low variety, recognizes generic patterns) at the front; **adaptive** (slow, very high variety, memorizes) ago. Cheap filter first, expensive specialist later. It's the default solution when you can't afford high variety on every demand — and it's the right way to combine determinism and the generative model (chapter 4).
 
-## 1.7 Modularidade
+## 1.7 Modularity
 
-> Dois relojoeiros montam relógios de mil peças. Tempus monta peça por peça: interrompido, tudo desmonta e ele recomeça. Hora monta módulos de dez peças, depois dez módulos, depois dez desses: interrompido, perde dez peças de trabalho. — Herbert Simon, *The Architecture of Complexity*, 1962
+> Two watchmakers assemble thousand-piece watches. Tempus assembles it piece by piece: interrupted, everything disassembles and he starts again. Time assembles modules of ten pieces, then ten modules, then ten of those: interrupted, loses ten pieces of work. —Herbert Simon, *The Architecture of Complexity*, 1962
 
-Ambos igualmente competentes. Hora prospera, Tempus quebra, e a única diferença é a arquitetura.
+Both equally competent. Hora prospers, Tempus fails, and the only difference is the architecture.
 
-A conclusão de Simon é uma das ideias mais importantes já formuladas sobre sistemas: **sistemas complexos que sobrevivem são quase sempre modulares, porque a modularidade é o que permite evoluir sob interrupção.**
+Simon's conclusion is one of the most important ideas ever formulated about systems: **complex systems that survive are almost always modular, because modularity is what allows them to evolve under disruption.**
 
-A prova de que um módulo é real é a **interface**: um rim pode ser transplantado porque basta reconectar artéria, veia e ureter. Módulo sem interface declarada não é módulo, é uma linha desenhada no diagrama.
+The proof that a module is real is the **interface**: a kidney can be transplanted because all it takes is to reconnect the artery, vein and ureter. A module without a declared interface is not a module, it is a line drawn in the diagram.
 
-## 1.8 Como sistemas falham
+## 1.8 How systems fail
 
-De Richard Cook, *How Complex Systems Fail* (1998), quatro pontos que valem para qualquer sistema complexo:
+From Richard Cook, *How Complex Systems Fail* (1998), four points that apply to any complex system:
 
-**Sistemas complexos rodam sempre em modo degradado.** Em qualquer instante há falhas latentes espalhadas por dentro. Isso é o estado normal de operação, não anomalia. Um sistema "perfeitamente saudável" é um sistema mal observado.
+**Complex systems always run in degraded mode.** At any given moment there are latent failures spread within. This is the normal state of operation, not an anomaly. A "perfectly healthy" system is a poorly observed system.
 
-**Catástrofe exige múltiplas falhas pequenas alinhadas.** Nenhuma basta sozinha; é a coincidência que mata. Por isso o acidente parece improvável em retrospecto — e por isso ele era, de fato, improvável.
+**Catastrophe requires multiple small failures aligned.** None is enough alone; It's the coincidence that kills. That's why the accident seems unlikely in retrospect—and that's why it was, in fact, unlikely.
 
-**"Causa raiz" é construção retrospectiva.** Depois do incidente a narrativa se organiza numa linha reta que ninguém via antes. Escolher uma causa entre as várias necessárias é decisão social, não descoberta.
+**"Root cause" is a retrospective construction.** After the incident, the narrative is organized in a straight line that no one saw before. Choosing a cause among the many necessary ones is a social decision, not a discovery.
 
-**Segurança é algo que o sistema *faz*, não algo que ele *tem*.** É propriedade dinâmica, produzida continuamente por pessoas ajustando e compensando. E aqui está a parte perversa: essas compensações são invisíveis, então somem do orçamento — corta-se justamente o que estava segurando tudo.
+**Security is something the system *does*, not something it *has*.** It is a dynamic property, continually produced by people adjusting and compensating. And here's the perverse part: these compensations are invisible, so they disappear from the budget — precisely what was holding everything back is cut.
 
-## 1.9 Onde intervir
+## 1.9 Where to intervene
 
-Donella Meadows organizou os pontos de intervenção do mais fraco ao mais forte. Comprimido ao essencial:
+Donella Meadows organized the intervention points from weakest to strongest. Compressed to the essentials:
 
-| Força | Ponto | Observação |
+| Strength | Point | Note |
 |---|---|---|
-| ▁ Mais fraco | **Números** — preços, metas, limites, tamanho de equipe | É onde 95% das discussões acontecem e onde menos se muda comportamento |
-| ▃ | **Estoques-tampão e estrutura física** | Caro e lento de mudar |
-| ▅ | **Delays** | Encurtar um delay costuma valer mais que dobrar um esforço |
-| ▆ | **Loops de equilíbrio e de reforço** | Enfraquecer um reforço perverso resolve o que nenhuma meta resolve |
-| ▇ | **Fluxo de informação** — quem sabe o quê, quando | O mais barato e o mais subestimado |
-| █ | **Regras, objetivo, paradigma** | O mais forte e o mais raro |
+| Weaker | **Numbers** — prices, goals, limits, team size | It's where 95% of discussions happen and where behavior changes the least |
+| ▃ | **Buffer stocks and physical structure** | Expensive and slow to change |
+| ▅ | **Delays** | Shortening a delay is usually worth more than doubling the effort |
+| ▆ | **Balancing and reinforcement loops** | Weakening a wicked boost solves what no meta solves |
+| ▇ | **Information flow** — who knows what, when | The Cheapest and Most Underrated |
+| █ | **Rules, objective, paradigm** | The strongest and the rarest |
 
-Dois pontos merecem destaque.
+Two points deserve to be highlighted.
 
-**Fluxo de informação é a melhor relação custo-benefício que existe.** Mudar *quem enxerga o quê* sem mudar nenhuma regra, nenhum incentivo, nenhum número. Funciona porque a maior parte do mau comportamento em sistemas não vem de má intenção — vem de alguém decidindo às cegas. O caso clássico é ter reduzido consumo de energia em casas idênticas apenas mudando o medidor de lugar, para onde os moradores o vissem. Nenhuma regra nova; só o loop de feedback fechado.
+**Information flow is the best cost-benefit ratio there is.** Changing *who sees what* without changing any rules, any incentives, any numbers. It works because most bad behavior in systems doesn't come from bad intentions — it comes from someone making blind decisions. The classic case is to have reduced energy consumption in identical houses just by moving the meter to where the residents would see it. No new rules; just the closed feedback loop.
 
-**E o alerta de Meadows:** as pessoas intuitivamente encontram o ponto de alavancagem certo e **empurram na direção errada**. Elas sentem onde está o nervo do sistema e fazem exatamente o oposto do que funcionaria.
+**And Meadows' warning:** people intuitively find the right leverage point and **push in the wrong direction**. They feel where the nerve of the system is and do exactly the opposite of what would work.
 
-## 1.10 Duas leis de encerramento
+## 1.10 Two laws of closure
 
-**Lei de Gall.** *Todo sistema complexo que funciona invariavelmente evoluiu de um sistema simples que funcionava.* Sistemas complexos projetados do zero não funcionam e não podem ser consertados até funcionarem — precisam ser recomeçados a partir de algo simples que funcionava. Complexidade é resultado de crescimento, nunca de projeto.
+**Gall's Law.** *Every complex system that works invariably evolved from a simple system that worked.* Complex systems designed from scratch don't work and can't be fixed until they work — they need to be started over from something simple that worked. Complexity is the result of growth, never of design.
 
-**A mudança de pergunta.** Diante de um mau resultado, a pergunta natural é *"quem errou?"*. A pergunta sistêmica é **"que estrutura torna esse o resultado normal?"**.
+**The change of question.** Faced with a bad result, the natural question is *"who made the mistake?"*. The systemic question is **"what structure makes this the normal outcome?"**.
 
-Deming defendia que a esmagadora maioria dos problemas de uma organização pertence ao sistema, não às pessoas dentro dele. Não porque as pessoas sejam boas — mas porque, na média, elas são intercambiáveis e a estrutura não é. **Pessoas competentes, dentro de uma estrutura ruim, produzem resultados ruins de forma confiável. É a confiabilidade disso que denuncia onde está a causa.**
+Deming argued that the overwhelming majority of an organization's problems belong to the system, not the people within it. Not because the people are good — but because, on average, they are interchangeable and the structure is not. **Competent people, within a bad structure, reliably produce bad results. It is the reliability of this that reveals where the cause lies.**
 
-## 1.11 Por que isso vira doutrina de software
+## 1.11 Why this becomes a software doctrine
 
-Software é um sistema com uma vantagem rara: **a estrutura é escrita.** Você pode ler as relações, versioná-las e — decisivo — fazer uma máquina reprovar quem as viola.
+Software is a system with a rare advantage: **the structure is written.** You can read the relationships, version them and — decisively — make a machine fail anyone who violates them.
 
-Em quase todo outro domínio, mudar estrutura exige convencer gente. Em software, uma parte da estrutura pode ser cobrada por um teste que roda em segundos e não tem opinião. É por isso que vale escrever a doutrina como **invariantes verificáveis** (capítulo 2) em vez de princípios admiráveis: princípio admirável é intervenção em paradigma sem alavanca; invariante com gate é intervenção em regra **com** alavanca.
+In almost every other domain, changing structure requires convincing people. In software, a part of the structure can be charged for a test that runs in seconds and has no opinion. This is why it is worth writing the doctrine as **verifiable invariants** (chapter 2) instead of admirable principles: an admirable principle is intervention in a paradigm without leverage; invariant with gate is intervention as a rule **with** lever.
 
-E é por isso que a doutrina precisa distinguir o que é enumerável do que exige julgamento. Onde a propriedade pode ser derivada do repositório — toda tela tem porta? toda mutação emite atividade? — **o teste vence o hábito**, porque a varredura por arquivo não tem opinião nem cansa. Onde a propriedade exige julgamento — essa peça faz sentido? esse dado muda alguma decisão? — o hábito continua sendo o instrumento certo, e o gate mecânico só produziria ruído.
+And that is why doctrine needs to distinguish what is enumerable from what requires judgment. Where can the property be derived from the repository — does every screen have a port? Does every mutation emit activity? — **testing beats habit**, because file scanning has no opinion and is not tiring. Where propriety requires judgment — does this piece make sense? Does this data change any decision? — habit remains the right instrument, and the mechanical gate would only produce noise.
 
 ---
 
-# Aplicação de referência — DeskcommCRM
+# Reference application — DeskcommCRM
 
-**O propósito, em estado terminal.** Resolver todo o relacionamento cliente↔empresa com o menor atrito possível para os dois lados. O sistema é responsável pela linha do tempo inteira de cada demanda até resolução ou encerramento declarado pelo próprio cliente. Os desfechos são concretos: venda fechada, suporte resolvido, agendamento cumprido.
+**The purpose, in a terminal state.** Resolve the entire customer↔company relationship with as little friction as possible for both sides. The system is responsible for the entire timeline of each demand until resolution or closure declared by the customer. The outcomes are concrete: sale closed, support resolved, schedule fulfilled.
 
-**Onde cada lente aparece:**
+**Where each lens appears:**
 
-| Lente | Onde vive |
+| Lens | Where do you live |
 |---|---|
-| Estoque | Demandas abertas, fila do humano, orçamento mensal de LLM |
-| Fluxo | Mensagens, jobs da fila, follow-ups disparados |
-| Loop de equilíbrio | Teto de orçamento, gates de `before_send`, pacing anti-ban, follow-up contra a morte do lead |
-| Loop de reforço | Flywheel de auto-aprimoramento — casos viram propostas de melhoria do agente |
-| Delay | Throttle entre mensagens, janela de atendimento, tempo até o humano assumir |
-| Variedade | LLM absorve a fala do cliente; máquina de estados e gates atenuam na ação |
-| Modularidade | O *seam* único de chamada de modelo; adaptadores de canal; a fila como interface entre workers |
-| Modo degradado | Runs que falham e voltam pela fila; itens de inbox de operação; watchdog de sessão |
+| Stock | Open demands, human queue, monthly LLM budget |
+| Flow | Messages, jobs in the queue, follow-ups triggered |
+| Balance loop | Budget ceiling, `before_send` gates, anti-ban pacing, follow-up against lead death |
+| Reinforcement Loop | Self-improvement flywheel — cases become agent improvement proposals |
+| Delay | Throttle between messages, service window, time until the human takes over |
+| Variety | LLM absorbs client speech; state machine and gates attenuate in action |
+| Modularity | The single template call *seam*; channel adapters; the queue as an interface between workers |
+| Degraded mode | Runs that fail and go back down the queue; operation inbox items; session watchdog |
 
-**Onde o gate mecânico já venceu o hábito:** a auditoria de navegação. Nove telas existiam sem porta de entrada, todas aprovadas por um gate de hábito. O teste que varre as rotas e cruza com o registro achou duas que três varreduras manuais não acharam. É o caso citado em 1.11 — e ele aconteceu neste repositório.
+**Where the mechanical gate has already overcome the habit:** the navigation audit. Nine screens existed without a gateway, all approved by a habit gate. The test that scans the routes and cross-references them with the registry found two that three manual scans did not find. This is the case mentioned in 1.11 — and it happened in this repository.

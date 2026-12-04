@@ -5,7 +5,7 @@ import { scrubMessage } from "@/lib/sentry/scrub";
 
 export const LIMITE_MAXIMO = 200;
 
-/** Literal para o PostgREST inferir a projeção sem cast de tabela desconhecida. */
+
 export const COLUNAS_DO_TRACO =
   "id, job_id, preview_run_id, conversation_id, contact_id, agent_id, agent_version_id, is_dry_run, status, abort_reason, error_code, provider, model, messages_sent, historico_mensagens, tokens_in, tokens_out, cost_cents, latency_ms, skills, ferramentas, ferramentas_truncadas, kb_sources, created_at";
 
@@ -15,7 +15,7 @@ type LinhaDoTraco = Omit<
 >;
 type Registro = { [key: string]: Json | undefined };
 
-const CODIGOS = new Set<string>([
+const CODES = new Set<string>([
   ...Object.values(ApiErrorCodes),
   "erro",
   "Error",
@@ -35,16 +35,16 @@ const CODIGOS = new Set<string>([
   "job_settled",
   "JobSettledError",
 ]);
-const MOTIVOS_DE_ABORTO = new Set([
+const REASONS_OF_ABORT = new Set([
   "handoff_tool",
   "token_budget_exceeded",
   "cost_budget_exceeded",
   "max_steps_reached",
   "sentinel:requested_human",
 ]);
-// Nomes nativos de AGENT_TOOL_DEFS; MCP vem do catálogo canônico sem handlers.
-// Nome externo/desconhecido não é texto livre que este leitor possa devolver.
-const FERRAMENTAS = new Set([
+
+
+const TOOLS = new Set([
   ...VALID_TOOL_IDS,
   "get_lead_context",
   "send_message",
@@ -59,91 +59,88 @@ const FERRAMENTAS = new Set([
   "provide_case_update",
   "send_template",
 ]);
-const ESTADOS = new Set(["ok", "falhou", "bloqueada"]);
+const STATES = new Set(["ok", "falhou", "bloqueada"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function registros(valor: Json): Registro[] {
-  return Array.isArray(valor)
-    ? valor.filter(
+function records(value: Json): Registro[] {
+  return Array.isArray(value)
+    ? value.filter(
         (item): item is Registro =>
           item !== null && typeof item === "object" && !Array.isArray(item),
       )
     : [];
 }
 
-/**
- * O vocabulário FECHADO de erro do recibo. Exportado porque o Testar (#4424)
- * também leva as ferramentas do turno à tela, e o `erro` do coletor é texto …
- */
-export function codigo(valor: unknown): string | null {
-  return valor === null || valor === undefined || valor === ""
+
+export function codigo(valueLocal: unknown): string | null {
+  return valueLocal === null || valueLocal === undefined || valueLocal === ""
     ? null
-    : typeof valor === "string" && CODIGOS.has(valor)
-      ? valor
+    : typeof valueLocal === "string" && CODES.has(valueLocal)
+      ? valueLocal
       : "internal_error";
 }
 
-function numero(valor: unknown): number | null {
-  return typeof valor === "number" && Number.isFinite(valor) ? valor : null;
+function number(valueLocal2: unknown): number | null {
+  return typeof valueLocal2 === "number" && Number.isFinite(valueLocal2) ? valueLocal2 : null;
 }
 
-function uuid(valor: unknown): string | null {
-  return typeof valor === "string" && UUID.test(valor) ? valor : null;
+function uuid(valueLocal3: unknown): string | null {
+  return typeof valueLocal3 === "string" && UUID.test(valueLocal3) ? valueLocal3 : null;
 }
 
 /** Identificadores configurados não são mensagens; rejeita prosa, PII e chaves. */
-function identificador(valor: unknown): string | null {
-  if (typeof valor !== "string" || !/^[a-z0-9][a-z0-9._:/-]{0,149}$/i.test(valor)) return null;
-  if (/^(?:sk-|AIza|apikey_|github_pat_|gh[pousr]_)/i.test(valor)) return null;
-  return scrubMessage(valor) === valor ? valor : null;
+function identifier(valueLocal4: unknown): string | null {
+  if (typeof valueLocal4 !== "string" || !/^[a-z0-9][a-z0-9._:/-]{0,149}$/i.test(valueLocal4)) return null;
+  if (/^(?:sk-|AIza|apikey_|github_pat_|gh[pousr]_)/i.test(valueLocal4)) return null;
+  return scrubMessage(valueLocal4) === valueLocal4 ? valueLocal4 : null;
 }
 
-/** Projeta cada campo: nem o objeto da linha nem seus JSONs são espalhados. */
-export function reciboDoTraco(linha: LinhaDoTraco) {
+
+export function reciboDoTraco(row: LinhaDoTraco) {
   return {
-    id: linha.id,
-    job_id: linha.job_id,
-    preview_run_id: identificador(linha.preview_run_id),
-    conversation_id: linha.conversation_id,
-    contact_id: linha.contact_id,
-    agent_id: linha.agent_id,
-    agent_version_id: linha.agent_version_id,
-    is_dry_run: linha.is_dry_run,
-    status: linha.status,
+    id: row.id,
+    job_id: row.job_id,
+    preview_run_id: identifier(row.preview_run_id),
+    conversation_id: row.conversation_id,
+    contact_id: row.contact_id,
+    agent_id: row.agent_id,
+    agent_version_id: row.agent_version_id,
+    is_dry_run: row.is_dry_run,
+    status: row.status,
     abort_reason:
-      linha.abort_reason !== null && MOTIVOS_DE_ABORTO.has(linha.abort_reason)
-        ? linha.abort_reason
+      row.abort_reason !== null && REASONS_OF_ABORT.has(row.abort_reason)
+        ? row.abort_reason
         : null,
-    error_code: codigo(linha.error_code),
-    provider: identificador(linha.provider),
-    model: identificador(linha.model),
-    messages_sent: numero(linha.messages_sent),
-    historico_mensagens: numero(linha.historico_mensagens),
-    tokens_in: numero(linha.tokens_in),
-    tokens_out: numero(linha.tokens_out),
-    cost_cents: numero(linha.cost_cents),
-    latency_ms: numero(linha.latency_ms),
-    skills: registros(linha.skills).map((skill) => ({ versao_id: uuid(skill.versao_id) })),
-    ferramentas: registros(linha.ferramentas).map((ferramenta) => ({
+    error_code: codigo(row.error_code),
+    provider: identifier(row.provider),
+    model: identifier(row.model),
+    messages_sent: number(row.messages_sent),
+    historico_mensagens: number(row.historico_mensagens),
+    tokens_in: number(row.tokens_in),
+    tokens_out: number(row.tokens_out),
+    cost_cents: number(row.cost_cents),
+    latency_ms: number(row.latency_ms),
+    skills: records(row.skills).map((skill) => ({ versao_id: uuid(skill.versao_id) })),
+    ferramentas: records(row.ferramentas).map((tool) => ({
       nome:
-        typeof ferramenta.nome === "string" && FERRAMENTAS.has(ferramenta.nome)
-          ? ferramenta.nome
+        typeof tool.nome === "string" && TOOLS.has(tool.nome)
+          ? tool.nome
           : null,
       estado:
-        typeof ferramenta.estado === "string" && ESTADOS.has(ferramenta.estado)
-          ? ferramenta.estado
+        typeof tool.estado === "string" && STATES.has(tool.estado)
+          ? tool.estado
           : null,
-      erro: codigo(ferramenta.erro),
-      duracao_ms: numero(ferramenta.duracao_ms),
+      erro: codigo(tool.erro),
+      duracao_ms: number(tool.duracao_ms),
     })),
-    ferramentas_truncadas: linha.ferramentas_truncadas,
-    kb_sources: registros(linha.kb_sources).map((fonte) => ({
-      id: uuid(fonte.id),
-      versao: uuid(fonte.versao),
+    ferramentas_truncadas: row.ferramentas_truncadas,
+    kb_sources: records(row.kb_sources).map((source) => ({
+      id: uuid(source.id),
+      versao: uuid(source.versao),
       hash:
-        typeof fonte.hash === "string" && /^[0-9a-f]{64}$/i.test(fonte.hash) ? fonte.hash : null,
-      ligada: typeof fonte.ligada === "boolean" ? fonte.ligada : null,
+        typeof source.hash === "string" && /^[0-9a-f]{64}$/i.test(source.hash) ? source.hash : null,
+      ligada: typeof source.ligada === "boolean" ? source.ligada : null,
     })),
-    created_at: linha.created_at,
+    created_at: row.created_at,
   };
 }

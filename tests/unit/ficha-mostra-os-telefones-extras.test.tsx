@@ -19,7 +19,7 @@ vi.mock("@/hooks/contacts/useContact", () => ({
   useContact: () => ({
     isLoading: false,
     isError: false,
-    data: { data: contato },
+    data: { data: contact },
     refetch: vi.fn(),
   }),
 }));
@@ -64,25 +64,25 @@ const BASE = {
   ai_opt_out: false,
 } satisfies Contact;
 
-let contato: Contact = BASE;
+let contact: Contact = BASE;
 
-function abrirFicha(extra: Partial<Contact>) {
-  contato = { ...BASE, ...extra };
+function openRecord(extra: Partial<Contact>) {
+  contact = { ...BASE, ...extra };
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const comQuery = (ui: ReactNode) => <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
-  render(comQuery(<ContactDetailClient contactId="c-1" />));
-  // Controle de vacuidade: a ficha renderizou.
+  const withQuery = (ui: ReactNode) => <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
+  render(withQuery(<ContactDetailClient contactId="c-1" />));
+  // Vacancy check: the record rendered.
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Joana");
 }
 
-/** Só os dígitos do texto: o formato de exibição do número não é o que este teste prova. */
-function digitosDoTextoDe(elemento: HTMLElement): string {
-  return (elemento.textContent ?? "").replace(/\D/g, "");
+
+function digitsDoTextOf(element: HTMLElement): string {
+  return (element.textContent ?? "").replace(/\D/g, "");
 }
 
-describe("a ficha do contato mostra os telefones extras", () => {
-  it("com extra: o bloco Telefones lista o principal e o extra, com tipo, WhatsApp, rótulo e origem", () => {
-    abrirFicha({
+describe("the contact sheet shows the extra telephone numbers", () => {
+  it("with extra: the Phones block lists the main and extra, with type, WhatsApp, label and origin", () => {
+    openRecord({
       additional_phones: [
         {
           id: "extra-1",
@@ -97,39 +97,39 @@ describe("a ficha do contato mostra os telefones extras", () => {
     });
 
     const titulo = screen.getByText("Phone numbers", { selector: "dt" });
-    const bloco = titulo.parentElement as HTMLElement;
-    expect(digitosDoTextoDe(bloco)).toContain("5511999998888");
-    expect(digitosDoTextoDe(bloco)).toContain("5521977776666");
-    expect(bloco).toHaveTextContent("Primary");
-    expect(bloco).toHaveTextContent("Trabalho");
-    expect(bloco).toHaveTextContent("WhatsApp: unknown");
-    expect(bloco).toHaveTextContent("Came from merging records");
-    // A linha "Telefone" sozinha não aparece quando há extra.
+    const block = titulo.parentElement as HTMLElement;
+    expect(digitsDoTextOf(block)).toContain("5511999998888");
+    expect(digitsDoTextOf(block)).toContain("5521977776666");
+    expect(block).toHaveTextContent("Primary");
+    expect(block).toHaveTextContent("Trabalho");
+    expect(block).toHaveTextContent("WhatsApp: unknown");
+    expect(block).toHaveTextContent("Came from merging records");
+
     expect(screen.queryByText("Phone", { selector: "dt" })).toBeNull();
   });
 
-  it("o rótulo do extra promovido aparece no principal (#4242, item 2)", () => {
-    // "Tornar principal" leva o rótulo do extra para a ficha; sem a coluna
-    // `phone_label` ele sumia, porque o principal não tinha onde guardá-lo.
-    abrirFicha({ phone_label: "Casa", additional_phones: [] });
+  it("the promoted extra's label appears in the main (#4242, item 2)", () => {
 
-    const bloco = screen.getByText("Phone", { selector: "dt" }).parentElement as HTMLElement;
-    // Sabotagem: deixar de renderizar `contato.phone_label` faz este caso cair.
-    expect(bloco).toHaveTextContent("Casa");
+
+    openRecord({ phone_label: "Casa", additional_phones: [] });
+
+    const block = screen.getByText("Phone", { selector: "dt" }).parentElement as HTMLElement;
+
+    expect(block).toHaveTextContent("Casa");
   });
 
-  it("sem extra: a linha Telefone segue como hoje, com o tipo ao lado do número", () => {
-    abrirFicha({ additional_phones: [] });
+  it("without extra: the Telephone line remains as it is today, with the type next to the number", () => {
+    openRecord({ additional_phones: [] });
 
     const titulo = screen.getByText("Phone", { selector: "dt" });
-    const linha = titulo.parentElement as HTMLElement;
-    expect(digitosDoTextoDe(linha)).toContain("5511999998888");
-    expect(linha).toHaveTextContent("Mobile");
+    const row = titulo.parentElement as HTMLElement;
+    expect(digitsDoTextOf(row)).toContain("5511999998888");
+    expect(row).toHaveTextContent("Mobile");
     expect(screen.queryByText("Phone numbers", { selector: "dt" })).toBeNull();
   });
 });
 
-describe("a ficha editável por papel (Spec 31, B2, item 7)", () => {
+describe("the paper-editable form (Spec 31, B2, item 7)", () => {
   const extraBase = {
     id: "ex-1",
     phone_number: "+5521977776666",
@@ -139,44 +139,44 @@ describe("a ficha editável por papel (Spec 31, B2, item 7)", () => {
     origin: "manual" as const,
     created_at: "2026-10-02T10:00:00.000Z",
   };
-  const papelOriginal = ORG.role;
+  const roleOriginal = ORG.role;
 
   afterEach(() => {
-    ORG.role = papelOriginal;
+    ORG.role = roleOriginal;
   });
 
-  it("agent ou acima: o extra tem 'Tornar principal' e o principal não tem", () => {
+  it("agent or above: the extra has 'Make main' and the main does not", () => {
     ORG.role = "agent";
-    abrirFicha({ additional_phones: [extraBase] });
+    openRecord({ additional_phones: [extraBase] });
 
-    // Sabotagem: mostrar "Tornar principal" também no principal faz este caso contar dois botões.
+
     expect(screen.getAllByRole("button", { name: "Make primary" })).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Add phone" })).toBeInTheDocument();
   });
 
-  it("remover o principal com extra existente: botão desabilitado, com a dica", () => {
+  it("remove main with existing extra: button disabled, with tip", () => {
     ORG.role = "agent";
-    abrirFicha({ additional_phones: [extraBase] });
+    openRecord({ additional_phones: [extraBase] });
 
-    // O primeiro "Remover" da lista é o do principal (ele vem antes dos extras).
-    const [removerDoPrincipal] = screen.getAllByRole("button", { name: "Remove" });
-    // Sabotagem: tirar o `disabled` do botão do principal faz este caso cair.
-    expect(removerDoPrincipal).toBeDisabled();
+
+    const [removeDoMain] = screen.getAllByRole("button", { name: "Remove" });
+
+    expect(removeDoMain).toBeDisabled();
     expect(
       screen.getByText("Make another number primary before removing this one."),
     ).toBeInTheDocument();
   });
 
-  it("só leitura (viewer): nenhuma ação de editar aparece", () => {
+  it("read-only (viewer): no edit action appears", () => {
     ORG.role = "viewer";
-    abrirFicha({ additional_phones: [extraBase] });
+    openRecord({ additional_phones: [extraBase] });
 
-    // Só o bloco de telefones: a ficha tem outros botões "Editar" fora dele.
-    const bloco = screen.getByText("Phone numbers", { selector: "dt" }).parentElement as HTMLElement;
-    // Sabotagem: deixar de checar o papel na ficha faz este caso encontrar botões.
-    expect(within(bloco).queryByRole("button", { name: "Make primary" })).toBeNull();
-    expect(within(bloco).queryByRole("button", { name: "Add phone" })).toBeNull();
-    expect(within(bloco).queryByRole("button", { name: "Edit" })).toBeNull();
-    expect(bloco).toHaveTextContent("Trabalho");
+
+    const block = screen.getByText("Phone numbers", { selector: "dt" }).parentElement as HTMLElement;
+
+    expect(within(block).queryByRole("button", { name: "Make primary" })).toBeNull();
+    expect(within(block).queryByRole("button", { name: "Add phone" })).toBeNull();
+    expect(within(block).queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(block).toHaveTextContent("Trabalho");
   });
 });

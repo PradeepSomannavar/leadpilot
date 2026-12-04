@@ -21,138 +21,138 @@ import { RESOLVEDORES } from "@/lib/variaveis/catalogo";
 
 afterEach(cleanup);
 
-function noIdioma(idioma: Idioma, filho: ReactNode) {
+function inIdioma(idioma: Idioma, child: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={client}>
-      <IdiomaProvider locale={idioma}>{filho}</IdiomaProvider>
+      <IdiomaProvider locale={idioma}>{child}</IdiomaProvider>
     </QueryClientProvider>
   );
 }
 
-const RESPOSTA = { branches: [{ id: "br_1", label: "Yes", op: "contains", pattern: "sim" }], grace_timeout_ms: 3_600_000 };
+const ANSWER = { branches: [{ id: "br_1", label: "Yes", op: "contains", pattern: "sim" }], grace_timeout_ms: 3_600_000 };
 
-describe("a regra de resposta do editor", () => {
+describe("the editor response rule", () => {
 
-  it("em português, como antes", () => {
-    render(noIdioma("en", <MatchReplyForm config={RESPOSTA as never} onChange={() => {}} />));
+  it("in Portuguese, as before", () => {
+    render(inIdioma("en", <MatchReplyForm config={ANSWER as never} onChange={() => {}} />));
     expect(screen.getByPlaceholderText("text to match")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Add rule/ })).toBeTruthy();
     expect(screen.getByLabelText("Rule comparison 1")).toBeTruthy();
   });
 });
 
-describe("os rótulos que a tela passava por t() sem serem chave", () => {
-  const TEXTO = { mode: "text", body: "Hola" };
-  const PERGUNTA = { key: "confirma", label: "Confirma", type: "select", options: ["a", "b"], required: true, permite_correcao: true };
+describe("the labels that the screen passed through t() without being key", () => {
+  const TEXT = { mode: "text", body: "Hola" };
+  const QUESTION = { key: "confirma", label: "Confirma", type: "select", options: ["a", "b"], required: true, permite_correcao: true };
 
 
-  it("em português, como antes", () => {
-    render(noIdioma("en", <ActionForm config={TEXTO as never} onChange={() => {}} />));
+  it("in Portuguese, as before", () => {
+    render(inIdioma("en", <ActionForm config={TEXT as never} onChange={() => {}} />));
     expect(screen.getAllByRole("combobox").map((c) => c.textContent)).toContain("Fixed text");
     cleanup();
-    render(noIdioma("en", <CollectForm config={PERGUNTA as never} onChange={() => {}} />));
+    render(inIdioma("en", <CollectForm config={QUESTION as never} onChange={() => {}} />));
     expect(screen.getAllByRole("combobox").map((c) => c.textContent)).toContain("Choose from a list");
     cleanup();
-    render(noIdioma("en", <NodePalette onAdd={() => {}} />));
+    render(inIdioma("en", <NodePalette onAdd={() => {}} />));
     expect(screen.getByTestId("palette-add-internal_task").textContent).toContain("Internal reminder");
   });
 });
 
-const ABRIR_SELETOR = { es: "Insertar variable", pt: "Insert variable" } as const;
+const OPEN_SELECTOR = { es: "Insertar variable", pt: "Insert variable" } as const;
 
-/** O item da lista: o nome acessível concatena o token e o rótulo do catálogo. */
-function itemDoSeletor(token: string, rotulo: string) {
+
+function itemSelector(token: string, label: string) {
   return screen.getByRole("button", {
-    name: (nome) => nome.includes(token) && nome.includes(rotulo),
+    name: (name) => name.includes(token) && name.includes(label),
   });
 }
 
-/** O corpo do e-mail guardado em estado: clicar no item tem de mexer no texto. */
-function EmailComCorpo() {
-  const [acao, setAcao] = useState(() => defaultActionConfig("send_email"));
-  return <ActionConfigForm action={acao} onChange={setAcao} />;
+
+function EmailWithBody() {
+  const [action, setAction] = useState(() => defaultActionConfig("send_email"));
+  return <ActionConfigForm action={action} onChange={setAction} />;
 }
 
-describe("as ações de uma automação", () => {
+describe("the actions of an automation", () => {
 
-  it("em português, como antes", async () => {
+  it("in Portuguese, as before", async () => {
     const user = userEvent.setup();
-    render(noIdioma("en", <ActionConfigForm action={defaultActionConfig("add_tag")} onChange={() => {}} />));
+    render(inIdioma("en", <ActionConfigForm action={defaultActionConfig("add_tag")} onChange={() => {}} />));
     expect(screen.getByPlaceholderText("welcome, new-lead")).toBeTruthy();
     cleanup();
-    render(noIdioma("en", <EmailComCorpo />));
-    await user.click(screen.getByRole("button", { name: ABRIR_SELETOR.pt }));
-    expect(itemDoSeletor("{{nome}}", "Contact's name, as it appears on file")).toBeTruthy();
-    expect(itemDoSeletor("{{telefone}}", "Contact's phone, as on file")).toBeTruthy();
-    // O efeito do botão antigo continua sendo o do seletor: o token entra no corpo.
-    await user.click(itemDoSeletor("{{nome}}", "Contact's name, as it appears on file"));
-    const corpo = screen
+    render(inIdioma("en", <EmailWithBody />));
+    await user.click(screen.getByRole("button", { name: OPEN_SELECTOR.pt }));
+    expect(itemSelector("{{nome}}", "Contact's name, as it appears on file")).toBeTruthy();
+    expect(itemSelector("{{telefone}}", "Contact's phone, as on file")).toBeTruthy();
+
+    await user.click(itemSelector("{{nome}}", "Contact's name, as it appears on file"));
+    const body = screen
       .getAllByRole("textbox")
-      .find((campo) => (campo as HTMLTextAreaElement).value === "{{nome}}");
-    expect(corpo).toBeTruthy();
+      .find((field) => (field as HTMLTextAreaElement).value === "{{nome}}");
+    expect(body).toBeTruthy();
   });
 
-  it("o curinga {{lead.*}} é só dica e não insere (iria literal ao cliente); {{lead.title}}, como o botão antigo, insere", async () => {
+  it("the wildcard {{lead.*}} is just a hint and does not insert (it would go literally to the client); {{lead.title}}, like the old button, inserts", async () => {
     const user = userEvent.setup();
-    render(noIdioma("en", <EmailComCorpo />));
-    await user.click(screen.getByRole("button", { name: ABRIR_SELETOR.pt }));
-    const lista = screen.getByRole("dialog", { name: ABRIR_SELETOR.pt });
+    render(inIdioma("en", <EmailWithBody />));
+    await user.click(screen.getByRole("button", { name: OPEN_SELECTOR.pt }));
+    const list = screen.getByRole("dialog", { name: OPEN_SELECTOR.pt });
 
-    // A dica existe, com o caminho escrito por extenso, e não é botão.
-    const dica = within(lista).getByText(/\{\{lead\.nome_do_campo\}\}/);
-    expect(dica).toBeTruthy();
-    expect(within(lista).queryByRole("button", { name: (nome) => nome.includes("{{lead.*}}") })).toBeNull();
-    // Clicar nela não escreve nada no corpo.
-    await user.click(dica);
+
+    const hint = within(list).getByText(/\{\{lead\.nome_do_campo\}\}/);
+    expect(hint).toBeTruthy();
+    expect(within(list).queryByRole("button", { name: (name) => name.includes("{{lead.*}}") })).toBeNull();
+
+    await user.click(hint);
     expect(
-      screen.getAllByRole("textbox").some((campo) => (campo as HTMLTextAreaElement).value.includes("lead")),
+      screen.getAllByRole("textbox").some((field) => (field as HTMLTextAreaElement).value.includes("lead")),
     ).toBe(false);
 
-    // O título do card continua a um clique, e o token que entra é o que o motor resolve.
-    await user.click(itemDoSeletor("{{lead.title}}", "Lead title"));
-    const corpo = screen
+
+    await user.click(itemSelector("{{lead.title}}", "Lead title"));
+    const body = screen
       .getAllByRole("textbox")
-      .find((campo) => (campo as HTMLTextAreaElement).value === "{{lead.title}}");
-    expect(corpo).toBeTruthy();
+      .find((field) => (field as HTMLTextAreaElement).value === "{{lead.title}}");
+    expect(body).toBeTruthy();
   });
 
-  it("nenhum item inserível do seletor tem `*`, em nenhuma fonte: o token sairia literal", async () => {
+  it("no insertable item from the selector has `*`, in any source: the token would come out literal", async () => {
     const user = userEvent.setup();
-    for (const fonte of RESOLVEDORES) {
-      render(noIdioma("en", <SeletorDeVariavel fonte={fonte} onInserir={() => {}} />));
-      await user.click(screen.getByRole("button", { name: ABRIR_SELETOR.pt }));
-      const lista = screen.getByRole("dialog", { name: ABRIR_SELETOR.pt });
-      const itens = within(lista).queryAllByRole("button");
-      expect(itens.length, `a lista de ${fonte} abriu vazia`).toBeGreaterThan(0);
+    for (const source of RESOLVEDORES) {
+      render(inIdioma("en", <SeletorDeVariavel fonte={source} onInserir={() => {}} />));
+      await user.click(screen.getByRole("button", { name: OPEN_SELECTOR.pt }));
+      const list = screen.getByRole("dialog", { name: OPEN_SELECTOR.pt });
+      const items = within(list).queryAllByRole("button");
+      expect(items.length, `a lista de ${source} abriu vazia`).toBeGreaterThan(0);
       expect(
-        itens.map((b) => b.textContent ?? "").filter((texto) => texto.includes("*")),
-        `fonte ${fonte}`,
+        items.map((b) => b.textContent ?? "").filter((text) => text.includes("*")),
+        `fonte ${source}`,
       ).toEqual([]);
       cleanup();
     }
   });
 });
 
-describe("a busca do seletor de variável", () => {
-  it("digitar sem acento acha o item acentuado, e digitar com acento acha o item sem acento", async () => {
+describe("the variable selector search", () => {
+  it("typing without an accent finds the item accented, and typing with an accent finds the item without an accent", async () => {
     const user = userEvent.setup();
-    render(noIdioma("en", <SeletorDeVariavel fonte="campanha" onInserir={() => {}} />));
-    await user.click(screen.getByRole("button", { name: ABRIR_SELETOR.pt }));
-    const lista = screen.getByRole("dialog", { name: ABRIR_SELETOR.pt });
-    const campo = within(lista).getByRole("textbox");
-    const itemDeChave = (chave: string) =>
-      within(lista)
+    render(inIdioma("en", <SeletorDeVariavel fonte="campanha" onInserir={() => {}} />));
+    await user.click(screen.getByRole("button", { name: OPEN_SELECTOR.pt }));
+    const list = screen.getByRole("dialog", { name: OPEN_SELECTOR.pt });
+    const field = within(list).getByRole("textbox");
+    const itemOfKey = (key: string) =>
+      within(list)
         .getAllByRole("button")
-        .find((botao) => (botao.textContent ?? "").includes(`{{${chave}}}`));
+        .find((button) => (button.textContent ?? "").includes(`{{${key}}}`));
 
-    // A chave é `saudacao` (sem acento) e nada no rótulo repete esse termo.
-    await user.type(campo, "saudacao");
-    expect(itemDeChave("saudacao")).toBeTruthy();
 
-    // O INVERSO: acento digitado, chave sem acento.
-    await user.clear(campo);
-    await user.type(campo, "saudação");
-    expect(itemDeChave("saudacao")).toBeTruthy();
+    await user.type(field, "saudacao");
+    expect(itemOfKey("saudacao")).toBeTruthy();
+
+
+    await user.clear(field);
+    await user.type(field, "saudação");
+    expect(itemOfKey("saudacao")).toBeTruthy();
   });
 });

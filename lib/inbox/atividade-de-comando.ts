@@ -1,4 +1,4 @@
-/** A troca de comando de uma conversa vira linha na linha do tempo. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
@@ -9,14 +9,14 @@ import { emitLeadActivity } from "@/lib/leads/activity-emitter";
 import type { ActivityType } from "@/lib/leads/activity-vocabulary";
 import { logger } from "@/lib/logger";
 
-/** Só os tipos que descrevem troca de comando — o resto do vocabulário não entra. */
+
 export type AtividadeDeComando =
   | "conversation_claimed"
   | "conversation_transferred"
   | "conversation_released"
   | "conversation_ai_paused";
 
-interface Entrada {
+interface Entry {
   /**
    * Client do REQUEST — usado para ESCREVER a atividade, herdando a RLS de quem
    * clicou.
@@ -27,28 +27,25 @@ interface Entrada {
   contactId: string | null;
   tipo: AtividadeDeComando;
   actor: Actor;
-  /**
-   * O PORQUÊ legível. Quando a pessoa escreveu um motivo ao transferir, é ELE que
-   * vem aqui — hoje esse texto morre no `metadata` do audit log, que só `admin` …
-   */
+
   motivo: string;
   payload?: Record<string, unknown>;
 }
 
-export async function registrarTrocaDeComando(entrada: Entrada): Promise<void> {
-  const { supabase, organizationId, conversationId, contactId, tipo, actor, motivo } = entrada;
+export async function registrarTrocaDeComando(entry: Entry): Promise<void> {
+  const { supabase, organizationId, conversationId, contactId, tipo: type, actor, motivo: reason } = entry;
   if (!contactId) return;
 
   try {
-    /** A BUSCA DOS CANDIDATOS USA O ADMIN CLIENT, e isso não é atalho. */
-    const leitor = isServiceRoleConfigured() ? createAdminClient() : supabase;
+
+    const reader = isServiceRoleConfigured() ? createAdminClient() : supabase;
     const [{ data: leadsData }, { data: defaultPipeline }] = await Promise.all([
-      leitor
+      reader
         .from("crm_leads")
         .select("id, organization_id, pipeline_id, status, last_activity_at, created_at")
         .eq("organization_id", organizationId)
         .eq("contact_id", contactId),
-      leitor
+      reader
         .from("crm_pipelines")
         .select("id")
         .eq("organization_id", organizationId)
@@ -58,41 +55,41 @@ export async function registrarTrocaDeComando(entrada: Entrada): Promise<void> {
         .maybeSingle(),
     ]);
 
-    const alvo = resolveActiveLeadForContact((leadsData ?? []) as LeadCandidate[], {
+    const target = resolveActiveLeadForContact((leadsData ?? []) as LeadCandidate[], {
       defaultPipelineId: (defaultPipeline as { id: string } | null)?.id ?? null,
     });
-    if (!alvo.routed) {
-      // Não é erro: é a conversa que ainda não virou negócio. Fica no log para a
-      // ausência na timeline ter explicação quando alguém a procurar.
+    if (!target.routed) {
+
+
       logger.info("[inbox.comando] troca de comando sem negócio para pendurar", {
         conversation_id: conversationId,
-        tipo,
-        motivo_sem_rota: alvo.reason,
+        tipo: type,
+        motivo_sem_rota: target.reason,
       });
       return;
     }
 
-    const resultado = await emitLeadActivity(supabase, {
+    const result = await emitLeadActivity(supabase, {
       organizationId,
-      leadId: alvo.leadId,
+      leadId: target.leadId,
       contactId,
-      type: tipo satisfies AtividadeDeComando as ActivityType,
+      type: type satisfies AtividadeDeComando as ActivityType,
       sourceModule: "inbox.comando",
       sourceId: conversationId,
       actor,
-      reason: motivo,
-      payload: { conversation_id: conversationId, ...(entrada.payload ?? {}) },
+      reason: reason,
+      payload: { conversation_id: conversationId, ...(entry.payload ?? {}) },
     });
-    if (!resultado.ok) {
+    if (!result.ok) {
       logger.warn("[inbox.comando] atividade da troca de comando não foi gravada", {
         conversation_id: conversationId,
-        tipo,
+        tipo: type,
       });
     }
   } catch (err) {
     logger.warn("[inbox.comando] atividade da troca de comando falhou", {
       conversation_id: conversationId,
-      tipo,
+      tipo: type,
       erro: err instanceof Error ? err.message : String(err),
     });
   }

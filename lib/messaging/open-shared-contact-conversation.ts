@@ -56,18 +56,18 @@ async function resolveContactId(
 
   const phone = input.phone_number ? parseDialablePhone(input.phone_number) : null;
   if (!phone) throw new Error("invalid_phone");
-  const canonico = canonicalPhoneBR(phone);
+  const canonical = canonicalPhoneBR(phone);
 
-  const existente = await findContactByPhoneVariants(admin, orgId, canonico);
-  if (existente) return existente.id;
+  const existing = await findContactByPhoneVariants(admin, orgId, canonical);
+  if (existing) return existing.id;
 
-  const waid = canonico.replace(/\D/g, "");
+  const waid = canonical.replace(/\D/g, "");
   const { data: contactId, error: upsertErr } = await admin.rpc(
     "fn_upsert_wa_contact" as never,
     {
       p_org: orgId,
       p_kind: "phone",
-      p_phone: canonico,
+      p_phone: canonical,
       p_lid: null,
       p_chat_id: waid,
       p_notify: input.name?.trim() || null,
@@ -86,20 +86,20 @@ export async function openSharedContactConversation(
   input: OpenSharedContactInput,
 ): Promise<OpenSharedContactResult> {
   /** QUEM ESCOLHEU O CANAL RESPONDE POR ELE (#3483). */
-  const escolhidaPeloChamador = Boolean(input.channel_session_id);
-  const semCanalEscolhido = escolhidaPeloChamador
+  const chosenByCaller = Boolean(input.channel_session_id);
+  const withoutChannelChosen = chosenByCaller
     ? null
     : await escolherSessaoParaEnvio(admin, organizationId, {
         // O pedido traz TELEFONE: a abertura é por telefone, e a sessão mais
         // antiga da organização pode ser a social (Instagram/Facebook), que não …
         preferirTelefone: Boolean(input.phone_number),
       });
-  const sessionId = input.channel_session_id ?? semCanalEscolhido?.id ?? null;
+  const sessionId = input.channel_session_id ?? withoutChannelChosen?.id ?? null;
   if (!sessionId) {
     // Nenhum canal pode enviar. "Todos desligados" é a recusa de antes —
     // `session_unavailable`, 409 —, e não "sessão não encontrada":
     throw new Error(
-      semCanalEscolhido?.todosDesligados ? "session_unavailable" : "session_not_found",
+      withoutChannelChosen?.todosDesligados ? "session_unavailable" : "session_not_found",
     );
   }
   const { data: session, error: sessErr } = await admin
@@ -111,28 +111,28 @@ export async function openSharedContactConversation(
   if (sessErr) throw new Error(sessErr.message);
   if (!session) throw new Error("session_not_found");
 
-  const sessao = session as {
+  const sessionLocal = session as {
     id: string;
     provider: string | null;
     status: string | null;
     metadata: unknown;
   };
-  if (canalDesativado(sessao.metadata)) throw new Error("session_unavailable");
-  if (escolhidaPeloChamador && !lerEstadoDoCanal(sessao.status).utilizavel) {
+  if (canalDesativado(sessionLocal.metadata)) throw new Error("session_unavailable");
+  if (chosenByCaller && !lerEstadoDoCanal(sessionLocal.status).utilizavel) {
     throw new Error("session_unavailable");
   }
 
   const contactId = await resolveContactId(admin, organizationId, input);
   // Abrir conversa com pessoal é escrita para fora da operação (spec 21, etapa
   // 12):
-  const { data: alvo, error: alvoErr } = await admin
+  const { data: target, error: targetErr } = await admin
     .from("contacts")
     .select("is_personal")
     .eq("organization_id", organizationId)
     .eq("id", contactId)
     .maybeSingle();
-  if (alvoErr) throw new Error(alvoErr.message);
-  if ((alvo as { is_personal?: boolean } | null)?.is_personal === true) {
+  if (targetErr) throw new Error(targetErr.message);
+  if ((target as { is_personal?: boolean } | null)?.is_personal === true) {
     throw new Error("contact_personal");
   }
   const conversationId = await ensureConversation(

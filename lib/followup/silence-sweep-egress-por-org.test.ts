@@ -4,11 +4,11 @@ import { createSupabaseSilenceSweepDb, runSilenceSweep, type SilenceSweepDb } fr
 
 const ORG = "org-1";
 const ORG_B = "org-2";
-const AGORA = new Date("2026-11-03T12:00:00.000Z");
-const CUTOFF = new Date(AGORA.getTime() - 120 * 60_000).toISOString();
+const NOW = new Date("2026-11-03T12:00:00.000Z");
+const CUTOFF = new Date(NOW.getTime() - 120 * 60_000).toISOString();
 
-/** Grafo mínimo válido: só texto fixo (nenhum agente é exigido). */
-const GRAFO = {
+
+const GRAPH = {
   nodes: [
     { id: "t1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
     { id: "e1", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
@@ -16,36 +16,36 @@ const GRAFO = {
   edges: [{ id: "t1-e1", source: "t1", target: "e1", priority: 0, condition: { type: "always" } }],
 };
 
-function fakeAdmin(tabelas: Record<string, unknown[]>) {
-  const consultas = new Map<string, number>();
-  const chain = (tabela: string): unknown =>
+function fakeAdmin(tables: Record<string, unknown[]>) {
+  const queries = new Map<string, number>();
+  const chain = (table: string): unknown =>
     new Proxy(
       {},
       {
         get(_target, prop) {
           if (prop === "then") {
-            return (resolve: (value: unknown) => unknown) => resolve({ data: tabelas[tabela] ?? [], error: null });
+            return (resolve: (value: unknown) => unknown) => resolve({ data: tables[table] ?? [], error: null });
           }
           if (prop === "single" || prop === "maybeSingle") {
-            return async () => ({ data: (tabelas[tabela] ?? [])[0] ?? null, error: null });
+            return async () => ({ data: (tables[table] ?? [])[0] ?? null, error: null });
           }
-          return () => chain(tabela);
+          return () => chain(table);
         },
       },
     );
 
   return {
     admin: {
-      from: (tabela: string) => {
-        consultas.set(tabela, (consultas.get(tabela) ?? 0) + 1);
-        return chain(tabela);
+      from: (tableLocal: string) => {
+        queries.set(tableLocal, (queries.get(tableLocal) ?? 0) + 1);
+        return chain(tableLocal);
       },
     } as never,
-    consultas: (tabela: string) => consultas.get(tabela) ?? 0,
+    consultas: (tableLocal2: string) => queries.get(tableLocal2) ?? 0,
   };
 }
 
-function conversa(opts: {
+function conversation(opts: {
   contactId: string;
   conversationId: string;
   organizationId?: string;
@@ -88,14 +88,14 @@ function conversa(opts: {
   };
 }
 
-/** Um silencioso (deve entrar), um que falou depois do corte e um bloqueado. */
-const CONVERSAS = [
-  conversa({ contactId: "c-silencioso", conversationId: "conv-1", inbound: "2026-09-01T10:00:00.000Z" }),
-  conversa({ contactId: "c-recente", conversationId: "conv-2", inbound: "2026-11-03T11:30:00.000Z" }),
-  conversa({ contactId: "c-bloqueado", conversationId: "conv-3", inbound: "2026-09-01T10:00:00.000Z", bloqueado: true }),
+
+const CONVERSATIONS = [
+  conversation({ contactId: "c-silencioso", conversationId: "conv-1", inbound: "2026-09-01T10:00:00.000Z" }),
+  conversation({ contactId: "c-recente", conversationId: "conv-2", inbound: "2026-11-03T11:30:00.000Z" }),
+  conversation({ contactId: "c-bloqueado", conversationId: "conv-3", inbound: "2026-09-01T10:00:00.000Z", bloqueado: true }),
 ];
 
-function ponteiro(id: string, orgId = ORG) {
+function pointer(id: string, orgId = ORG) {
   return {
     id,
     organization_id: orgId,
@@ -106,13 +106,13 @@ function ponteiro(id: string, orgId = ORG) {
   };
 }
 
-const CINCO_PONTEIROS = ["p1", "p2", "p3", "p4", "p5"].map((id) => ponteiro(id));
+const FIVE_POINTERS = ["p1", "p2", "p3", "p4", "p5"].map((id) => pointer(id));
 
-/** Só texto fixo: grafo sem IA não exige agente publicado. */
+
 const GATE = { loadEnabledPublishedFollowupAgents: async () => [] };
 
-/** O efeito de uma conversa: exatamente o que o `insertEnrollment` recebe. */
-interface Efeito {
+
+interface Effect {
   pointer_id: string;
   contact_id: string;
   version_id: string;
@@ -120,18 +120,18 @@ interface Efeito {
   next_eval_at: string;
 }
 
-function montarDb(pointers: unknown[], conversas: unknown[] = CONVERSAS) {
-  const { admin, consultas } = fakeAdmin({
+function buildDb(pointers: unknown[], conversationsLocal: unknown[] = CONVERSATIONS) {
+  const { admin, consultas: queriesLocal } = fakeAdmin({
     followup_flow_pointers: pointers,
-    followup_flow_versions: [{ graph: GRAFO }],
-    conversations: conversas,
+    followup_flow_versions: [{ graph: GRAPH }],
+    conversations: conversationsLocal,
   });
   const adapter = createSupabaseSilenceSweepDb(admin);
-  const efeitos: Efeito[] = [];
+  const effects: Effect[] = [];
   const db: SilenceSweepDb = {
     ...adapter,
     insertEnrollment: async (input) => {
-      efeitos.push({
+      effects.push({
         pointer_id: input.pointer_id,
         contact_id: input.contact_id,
         version_id: input.version_id,
@@ -141,12 +141,12 @@ function montarDb(pointers: unknown[], conversas: unknown[] = CONVERSAS) {
       return { inserted: true };
     },
   };
-  return { db, efeitos, consultas };
+  return { db, efeitos: effects, consultas: queriesLocal };
 }
 
-describe("#4311 — consulta de conversas: uma por organização, nunca uma por ponteiro", () => {
-  it("dentro da janela da varredura: 5 ponteiros da MESMA organização leem as conversas UMA vez (antes: 5)", async () => {
-    const { admin, consultas } = fakeAdmin({ conversations: CONVERSAS });
+describe("#4311 — one conversation query per organization, never per pointer", () => {
+  it("five SAME-organization pointers read conversations ONCE per sweep window", async () => {
+    const { admin, consultas: queriesLocal2 } = fakeAdmin({ conversations: CONVERSATIONS });
     const db = createSupabaseSilenceSweepDb(admin);
     db.iniciarVarreduraDaLeitura!();
 
@@ -156,11 +156,11 @@ describe("#4311 — consulta de conversas: uma por organização, nunca uma por 
     }
     db.encerrarVarreduraDaLeitura!();
 
-    expect(consultas("conversations")).toBe(1);
+    expect(queriesLocal2("conversations")).toBe(1);
   });
 
-  it("dentro da janela: ponteiros de DUAS organizações leem uma vez por organização (2 no total)", async () => {
-    const { admin, consultas } = fakeAdmin({ conversations: CONVERSAS });
+  it("TWO organizations read once each, twice total", async () => {
+    const { admin, consultas: queriesLocal3 } = fakeAdmin({ conversations: CONVERSATIONS });
     const db = createSupabaseSilenceSweepDb(admin);
     db.iniciarVarreduraDaLeitura!();
 
@@ -171,70 +171,70 @@ describe("#4311 — consulta de conversas: uma por organização, nunca uma por 
     await db.loadSilentContactIds(ORG_B, CUTOFF, [], undefined);
     db.encerrarVarreduraDaLeitura!();
 
-    expect(consultas("conversations")).toBe(2);
+    expect(queriesLocal3("conversations")).toBe(2);
   });
 
-  it("FORA da janela cada chamada lê o banco de agora — o contrato que o e2e mede", async () => {
-    const { admin, consultas } = fakeAdmin({ conversations: CONVERSAS });
+  it("OUTSIDE window reads current database per call, matching e2e contract", async () => {
+    const { admin, consultas: queriesLocal4 } = fakeAdmin({ conversations: CONVERSATIONS });
     const db = createSupabaseSilenceSweepDb(admin);
 
     await db.loadSilentContactIds(ORG, CUTOFF, [], undefined);
     await db.loadSilentContactIds(ORG, CUTOFF, [], undefined);
 
-    expect(consultas("conversations")).toBe(2);
+    expect(queriesLocal4("conversations")).toBe(2);
 
-    // E depois de uma varredura a janela fechou: volta a ler sempre.
+
     db.iniciarVarreduraDaLeitura!();
     await db.loadSilentContactIds(ORG, CUTOFF, [], undefined);
     await db.loadSilentContactIds(ORG, CUTOFF, [], undefined);
     db.encerrarVarreduraDaLeitura!();
     await db.loadSilentContactIds(ORG, CUTOFF, [], undefined);
-    expect(consultas("conversations")).toBe(4);
+    expect(queriesLocal4("conversations")).toBe(4);
   });
 
-  it("a varredura de 5 ponteiros da mesma org inscreve exatamente os MESMOS efeitos de antes, sem pular ponteiro", async () => {
-    // ANTES: uma varredura por ponteiro, adapter novo em cada uma — é o
-    // comportamento medido em produção (uma leitura de conversas por ponteiro).
-    const antes: Efeito[] = [];
-    let consultasAntes = 0;
-    for (const p of CINCO_PONTEIROS) {
-      const rodada = montarDb([p]);
-      const summary = await runSilenceSweep({ db: rodada.db, gateDb: GATE, clock: () => AGORA });
+  it("five-pointer sweep preserves SAME enrollment effects without skipping pointers", async () => {
+
+
+    const before: Effect[] = [];
+    let queriesBefore = 0;
+    for (const p of FIVE_POINTERS) {
+      const round = buildDb([p]);
+      const summary = await runSilenceSweep({ db: round.db, gateDb: GATE, clock: () => NOW });
       expect(summary.pointers_scanned).toBe(1);
       expect(summary.enrolled).toBe(1);
-      antes.push(...rodada.efeitos);
-      consultasAntes += rodada.consultas("conversations");
+      before.push(...round.efeitos);
+      queriesBefore += round.consultas("conversations");
     }
-    expect(consultasAntes).toBe(5);
+    expect(queriesBefore).toBe(5);
 
-    // DEPOIS: uma varredura, um adapter — a leitura sai uma vez e os cinco
-    // ponteiros continuam sendo avaliados.
-    const depois = montarDb(CINCO_PONTEIROS);
-    const summary = await runSilenceSweep({ db: depois.db, gateDb: GATE, clock: () => AGORA });
 
-    expect(depois.consultas("conversations")).toBe(1);
+
+    const after = buildDb(FIVE_POINTERS);
+    const summary = await runSilenceSweep({ db: after.db, gateDb: GATE, clock: () => NOW });
+
+    expect(after.consultas("conversations")).toBe(1);
     expect(summary.pointers_scanned).toBe(5);
     expect(summary.pointers_failed).toBe(0);
     expect(summary.enrolled).toBe(5);
 
-    const chave = (e: Efeito) => `${e.pointer_id}:${e.contact_id}:${e.version_id}:${e.agent_id}:${e.next_eval_at}`;
-    expect(depois.efeitos.map(chave).sort()).toEqual(antes.map(chave).sort());
-    // Nenhum ponteiro deixou de ser avaliado.
-    expect(new Set(depois.efeitos.map((e) => e.pointer_id))).toEqual(new Set(CINCO_PONTEIROS.map((p) => p.id)));
-    // E a janela de silêncio continua a mesma: só o silencioso entra.
-    expect(new Set(depois.efeitos.map((e) => e.contact_id))).toEqual(new Set(["c-silencioso"]));
+    const key = (e: Effect) => `${e.pointer_id}:${e.contact_id}:${e.version_id}:${e.agent_id}:${e.next_eval_at}`;
+    expect(after.efeitos.map(key).sort()).toEqual(before.map(key).sort());
+
+    expect(new Set(after.efeitos.map((e) => e.pointer_id))).toEqual(new Set(FIVE_POINTERS.map((p) => p.id)));
+
+    expect(new Set(after.efeitos.map((e) => e.contact_id))).toEqual(new Set(["c-silencioso"]));
   });
 
-  it("falha de leitura não fica memorizada: o próximo ponteiro da org tenta de novo", async () => {
-    let chamadas = 0;
+  it("failed reads are not memoized; next pointer retries", async () => {
+    let calls = 0;
     const chain: unknown = new Proxy(
       {},
       {
         get(_target, prop) {
           if (prop === "then") {
-            chamadas += 1;
+            calls += 1;
             return (resolve: (value: unknown) => unknown) =>
-              resolve(chamadas === 1 ? { data: null, error: { message: "timeout" } } : { data: [], error: null });
+              resolve(calls === 1 ? { data: null, error: { message: "timeout" } } : { data: [], error: null });
           }
           return () => chain;
         },
@@ -244,6 +244,6 @@ describe("#4311 — consulta de conversas: uma por organização, nunca uma por 
 
     await expect(db.loadSilentContactIds(ORG, CUTOFF, [], undefined)).rejects.toThrow("timeout");
     await expect(db.loadSilentContactIds(ORG, CUTOFF, [], undefined)).resolves.toEqual([]);
-    expect(chamadas).toBe(2);
+    expect(calls).toBe(2);
   });
 });

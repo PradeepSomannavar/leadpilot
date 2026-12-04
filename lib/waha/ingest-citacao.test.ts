@@ -1,12 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-// ingest.ts importa @/lib/audit (→ supabase/server → validação de env);
-// o mock corta a cadeia sem tocar no que está sob teste.
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 import { dispatchWahaEvent, type WahaEnvelope, type WahaPayload } from "@/lib/waha/ingest";
 
-interface LinhaMessage {
+interface RowMessage {
   id: string;
   organization_id: string;
   conversation_id?: string | null;
@@ -20,15 +18,14 @@ interface LinhaMessage {
   [k: string]: unknown;
 }
 
-interface Duplo {
+interface Double {
   admin: unknown;
-  messages: LinhaMessage[];
+  messages: RowMessage[];
   rpcs: Array<{ fn: string; args: Record<string, unknown> }>;
 }
 
-/** Admin de mentira com um "banco" em memória só de `messages`. */
-function bancoDeMentira(preexistentes: Array<Partial<LinhaMessage>> = []): Duplo {
-  const messages: LinhaMessage[] = preexistentes.map((m, i) => ({
+function databaseOfLie(preexistingItems: Array<Partial<RowMessage>> = []): Double {
+  const messages: RowMessage[] = preexistingItems.map((m, i) => ({
     id: `pre-${i + 1}`,
     organization_id: "org-1",
     external_id: null,
@@ -36,45 +33,43 @@ function bancoDeMentira(preexistentes: Array<Partial<LinhaMessage>> = []): Duplo
   }));
   const rpcs: Array<{ fn: string; args: Record<string, unknown> }> = [];
 
-  const consulta = (nome: string) => {
-    const filtros: Array<[string, unknown]> = [];
-    const diferentes: Array<[string, unknown]> = [];
-    // `%\_<bare>` → casa qualquer `external_id` que TERMINE com `_<bare>`
-    // (o LIKE de sufixo da resolução; ver `resolverMensagemCitada`).
-    let sufixo: string | null = null;
-    let externos: string[] | null = null;
+  const query = (name: string) => {
+    const filters: Array<[string, unknown]> = [];
+    const differentItems: Array<[string, unknown]> = [];
+    let suffix: string | null = null;
+    let externalItems: string[] | null = null;
 
-    const casam = () => {
-      if (nome !== "messages") return [];
+    const match = () => {
+      if (name !== "messages") return [];
       return messages.filter(
         (m) =>
-          filtros.every(([c, v]) => (Array.isArray(v) ? v.includes(m[c]) : (m[c] ?? null) === v)) &&
-          diferentes.every(([c, v]) => m[c] !== v) &&
-          (externos === null || (m.external_id !== null && externos.includes(m.external_id))) &&
-          (sufixo === null || (typeof m.external_id === "string" && m.external_id.endsWith(sufixo))),
+          filters.every(([c, v]) => (Array.isArray(v) ? v.includes(m[c]) : (m[c] ?? null) === v)) &&
+          differentItems.every(([c, v]) => m[c] !== v) &&
+          (externalItems === null || (m.external_id !== null && externalItems.includes(m.external_id))) &&
+          (suffix === null || (typeof m.external_id === "string" && m.external_id.endsWith(suffix))),
       );
     };
 
     const q = {
-      eq(coluna: string, valor: unknown) {
-        filtros.push([coluna, valor]);
+      eq(column: string, value: unknown) {
+        filters.push([column, value]);
         return q;
       },
-      in(coluna: string, valores: string[]) {
-        if (coluna === "external_id") externos = valores;
-        else filtros.push([coluna, valores]);
+      in(columnLocal: string, values: string[]) {
+        if (columnLocal === "external_id") externalItems = values;
+        else filters.push([columnLocal, values]);
         return q;
       },
-      is(coluna: string, valor: unknown) {
-        filtros.push([coluna, valor]);
+      is(columnLocal2: string, valueLocal: unknown) {
+        filters.push([columnLocal2, valueLocal]);
         return q;
       },
-      neq(coluna: string, valor: unknown) {
-        diferentes.push([coluna, valor]);
+      neq(columnLocal3: string, valueLocal2: unknown) {
+        differentItems.push([columnLocal3, valueLocal2]);
         return q;
       },
-      like(coluna: string, padrao: string) {
-        if (coluna === "external_id" && padrao.startsWith("%\\_")) sufixo = "_" + padrao.slice(3);
+      like(columnLocal4: string, defaultLocal: string) {
+        if (columnLocal4 === "external_id" && defaultLocal.startsWith("%\\_")) suffix = "_" + defaultLocal.slice(3);
         return q;
       },
       gte() {
@@ -87,53 +82,49 @@ function bancoDeMentira(preexistentes: Array<Partial<LinhaMessage>> = []): Duplo
         return q;
       },
       then(ok: (v: unknown) => unknown) {
-        // `ehEcoDeEnvioNosso` lê uma LISTA (sem `.maybeSingle()`) no caminho
-        // fromMe; responder no formato certo mantém o caminho inteiro exercido.
-        return Promise.resolve(ok({ data: casam(), error: null }));
+        return Promise.resolve(ok({ data: match(), error: null }));
       },
       async maybeSingle() {
-        return { data: casam()[0] ?? null, error: null };
+        return { data: match()[0] ?? null, error: null };
       },
     };
     return q;
   };
 
-  const tabela = (nome: string) => ({
-    select: () => consulta(nome),
-    insert: (linha: Record<string, unknown>) => ({
+  const table = (nameLocal: string) => ({
+    select: () => query(nameLocal),
+    insert: (row: Record<string, unknown>) => ({
       select: () => ({
         async maybeSingle() {
-          if (nome !== "messages") return { data: { id: "x" }, error: null };
-          const externo = linha.external_id as string | null;
-          const colide =
-            externo !== null &&
-            messages.some((m) => m.organization_id === linha.organization_id && m.external_id === externo);
-          if (colide) {
+          if (nameLocal !== "messages") return { data: { id: "x" }, error: null };
+          const external = row.external_id as string | null;
+          const collides =
+            external !== null &&
+            messages.some((m) => m.organization_id === row.organization_id && m.external_id === external);
+          if (collides) {
             return {
               data: null,
               error: { code: "23505", message: 'duplicate key value violates "messages_org_external_id_unique"' },
             };
           }
-          const nova = { id: `msg-${messages.length + 1}`, ...linha } as LinhaMessage;
-          messages.push(nova);
-          return { data: { id: nova.id }, error: null };
+          const newLocal = { id: `msg-${messages.length + 1}`, ...row } as RowMessage;
+          messages.push(newLocal);
+          return { data: { id: newLocal.id }, error: null };
         },
       }),
     }),
-    // Encadeável em qualquer profundidade/ordem — `pausarIaPorAtendimentoManual`
-    // (`lib/escalacao/atendimento-manual.ts`) faz `.update(...).eq().eq()`.
     update: () => {
-      const encadeavel: { error: null; eq: () => typeof encadeavel; in: () => typeof encadeavel } = {
+      const chainable: { error: null; eq: () => typeof chainable; in: () => typeof chainable } = {
         error: null,
-        eq: () => encadeavel,
-        in: () => encadeavel,
+        eq: () => chainable,
+        in: () => chainable,
       };
-      return encadeavel;
+      return chainable;
     },
   });
 
   const admin = {
-    from: (nome: string) => tabela(nome),
+    from: (nameLocal2: string) => table(nameLocal2),
     rpc: async (fn: string, args: Record<string, unknown>) => {
       rpcs.push({ fn, args });
       if (fn === "fn_upsert_wa_contact") return { data: "contato-1", error: null };
@@ -152,74 +143,66 @@ function envelope(payload: WahaPayload): WahaEnvelope {
 }
 
 const CHAT = "595981000111@c.us";
-// Ids "bare" com 20+ caracteres, como os reais do WhatsApp — o teto de 16 da
-// resolução por sufixo existe justamente porque os curtos casariam por acaso.
-const BOLHA_DA_IA = "3EB0B1A2C3D4E5F60718293A";
-const ANTIGA_DA_CLIENTE = "3EB0C9D8E7F605142332415A";
-const CLIENTE_ANTES = "3EB0D4C3B2A1908070605040";
-const NAO_EXISTE = "3EB0F0E1D2C3B4A596877869";
-const NOVA_DO_CELULAR = "3EB0A1B2C3D4E5F60718293B";
+const BUBBLE_OF_AI = "3EB0B1A2C3D4E5F60718293A";
+const OLD_OF_CUSTOMER = "3EB0C9D8E7F605142332415A";
+const CUSTOMER_BEFORE = "3EB0D4C3B2A1908070605040";
+const NOT_EXISTS = "3EB0F0E1D2C3B4A596877869";
+const NEW_OF_MOBILE = "3EB0A1B2C3D4E5F60718293B";
 
-/** Payload NOWEB medido (issue #2474): o cliente responde em cima de uma bolha da IA. */
-const RECEBIDA_CITANDO_IA: WahaPayload = {
+const RECEIVED_QUOTING_AI: WahaPayload = {
   id: `false_${CHAT}_3EB0RESPOSTA1`,
   from: CHAT,
   fromMe: false,
   body: "explica melhor isso aqui",
   timestamp: 1_760_000_000,
-  replyTo: { id: `true_${CHAT}_${BOLHA_DA_IA}`, body: "era o programa A ou B?" },
+  replyTo: { id: `true_${CHAT}_${BUBBLE_OF_AI}`, body: "era o programa A ou B?" },
 };
 
-/** A linha que a IA gravou ao enviar — `external_id` bare, como o envio grava. */
-const LINHA_DA_IA: Partial<LinhaMessage> = {
+const ROW_OF_AI: Partial<RowMessage> = {
   id: "msg-ia",
   conversation_id: "conversa-1",
-  external_id: BOLHA_DA_IA,
+  external_id: BUBBLE_OF_AI,
   direction: "outbound",
   body: "era o programa A ou B?",
 };
 
-const citadaGravada = (messages: LinhaMessage[], externalId: string) =>
+const quotedStored = (messages: RowMessage[], externalId: string) =>
   messages.find((m) => m.external_id === externalId);
 
-describe("a citação do cliente vira ponteiro na linha (issue #2474)", () => {
-  it("respondeu em cima de uma bolha da IA: grava `reply_to_message_id` e não copia o texto", async () => {
-    const { admin, messages } = bancoDeMentira([LINHA_DA_IA]);
+describe("Customer quotes become row pointers (issue #2474)", () => {
+  it("Replying to an AI bubble saves reply_to_message_id without copying text", async () => {
+    const { admin, messages } = databaseOfLie([ROW_OF_AI]);
 
-    await dispatchWahaEvent(admin as never, SESSION as never, envelope(RECEBIDA_CITANDO_IA), "req-1");
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(RECEIVED_QUOTING_AI), "req-1");
 
-    const linha = citadaGravada(messages, RECEBIDA_CITANDO_IA.id!);
-    expect(linha, "a mensagem do cliente nem entrou").toBeDefined();
-    expect(linha!.reply_to_message_id, "a bolha entra solta no inbox — é o defeito medido").toBe("msg-ia");
-    // Com a citada resolvida, o banco é a fonte da verdade: uma cópia do texto
-    // ficaria velha depois de uma edição da bolha original.
-    expect(Object.keys(linha!.metadata ?? {})).not.toContain("reply_to_body");
+    const rowLocal = quotedStored(messages, RECEIVED_QUOTING_AI.id!);
+    expect(rowLocal, "a mensagem do cliente nem entrou").toBeDefined();
+    expect(rowLocal!.reply_to_message_id, "a bolha entra solta no inbox — é o defeito medido").toBe("msg-ia");
+    expect(Object.keys(rowLocal!.metadata ?? {})).not.toContain("reply_to_body");
   });
 
-  it("a forma COMPOSTA legada da citada (`true_…`) também é encontrada", async () => {
-    // Linhas anteriores ao #1855 gravaram o composto; o `replyTo.id` de hoje
-    // pode chegar bare. Os candidatos de `wahaEchoExternalIds` cobrem os dois.
-    const { admin, messages } = bancoDeMentira([
-      { ...LINHA_DA_IA, external_id: `true_${CHAT}_${BOLHA_DA_IA}` },
+  it("Finds legacy compound true-prefixed quoted IDs too", async () => {
+    const { admin, messages } = databaseOfLie([
+      { ...ROW_OF_AI, external_id: `true_${CHAT}_${BUBBLE_OF_AI}` },
     ]);
 
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
-      envelope({ ...RECEBIDA_CITANDO_IA, replyTo: { id: BOLHA_DA_IA, body: "era o programa A ou B?" } }),
+      envelope({ ...RECEIVED_QUOTING_AI, replyTo: { id: BUBBLE_OF_AI, body: "era o programa A ou B?" } }),
       "req-1",
     );
 
-    const linha = citadaGravada(messages, RECEBIDA_CITANDO_IA.id!);
-    expect(linha!.reply_to_message_id).toBe("msg-ia");
+    const rowLocal2 = quotedStored(messages, RECEIVED_QUOTING_AI.id!);
+    expect(rowLocal2!.reply_to_message_id).toBe("msg-ia");
   });
 
-  it("a citada do PRÓPRIO cliente, com o outro formato de chat, cai no sufixo `_<bare>`", async () => {
-    const { admin, messages } = bancoDeMentira([
+  it("Customer-owned quotes using alternate chat format match the bare-ID suffix", async () => {
+    const { admin, messages } = databaseOfLie([
       {
         id: "msg-cliente",
         conversation_id: "conversa-1",
-        external_id: `false_${CHAT}_${ANTIGA_DA_CLIENTE}`,
+        external_id: `false_${CHAT}_${OLD_OF_CUSTOMER}`,
         direction: "inbound",
         body: "quanto custa?",
       },
@@ -229,30 +212,30 @@ describe("a citação do cliente vira ponteiro na linha (issue #2474)", () => {
       admin as never,
       SESSION as never,
       envelope({
-        ...RECEBIDA_CITANDO_IA,
-        replyTo: { id: `false_250302204792918@lid_${ANTIGA_DA_CLIENTE}`, body: "quanto custa?" },
+        ...RECEIVED_QUOTING_AI,
+        replyTo: { id: `false_250302204792918@lid_${OLD_OF_CUSTOMER}`, body: "quanto custa?" },
       }),
       "req-1",
     );
 
-    const linha = citadaGravada(messages, RECEBIDA_CITANDO_IA.id!);
-    expect(linha!.reply_to_message_id, "a citada do cliente ficou sem o fio").toBe("msg-cliente");
+    const rowLocal3 = quotedStored(messages, RECEIVED_QUOTING_AI.id!);
+    expect(rowLocal3!.reply_to_message_id, "a citada do cliente ficou sem o fio").toBe("msg-cliente");
   });
 
-  it("sem `replyTo`, o id cru do `contextInfo` (`stanzaId`) resolve", async () => {
-    const { admin, messages } = bancoDeMentira([LINHA_DA_IA]);
+  it("Without replyTo, raw contextInfo stanzaId resolves", async () => {
+    const { admin, messages } = databaseOfLie([ROW_OF_AI]);
 
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
       envelope({
-        ...RECEBIDA_CITANDO_IA,
+        ...RECEIVED_QUOTING_AI,
         replyTo: undefined,
         _data: {
           message: {
             extendedTextMessage: {
               contextInfo: {
-                stanzaId: `true_${CHAT}_${BOLHA_DA_IA}`,
+                stanzaId: `true_${CHAT}_${BUBBLE_OF_AI}`,
                 quotedMessage: { conversation: "era o programa A ou B?" },
               },
             },
@@ -262,42 +245,42 @@ describe("a citação do cliente vira ponteiro na linha (issue #2474)", () => {
       "req-1",
     );
 
-    const linha = citadaGravada(messages, RECEBIDA_CITANDO_IA.id!);
-    expect(linha!.reply_to_message_id, "o `stanzaId` não foi lido").toBe("msg-ia");
+    const rowLocal4 = quotedStored(messages, RECEIVED_QUOTING_AI.id!);
+    expect(rowLocal4!.reply_to_message_id, "o `stanzaId` não foi lido").toBe("msg-ia");
   });
 
-  it("citada fora do CRM: o texto do `replyTo` fica em `metadata.reply_to_body`", async () => {
-    const { admin, messages } = bancoDeMentira();
+  it("Quotes outside CRM retain replyTo text in metadata.reply_to_body", async () => {
+    const { admin, messages } = databaseOfLie();
 
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
       envelope({
-        ...RECEBIDA_CITANDO_IA,
-        replyTo: { id: `true_${CHAT}_${NAO_EXISTE}`, body: "texto que só existia no aparelho" },
+        ...RECEIVED_QUOTING_AI,
+        replyTo: { id: `true_${CHAT}_${NOT_EXISTS}`, body: "texto que só existia no aparelho" },
       }),
       "req-1",
     );
 
-    const linha = citadaGravada(messages, RECEBIDA_CITANDO_IA.id!);
-    expect(linha!.reply_to_message_id).toBeNull();
-    expect(linha!.metadata?.reply_to_body).toBe("texto que só existia no aparelho");
+    const rowLocal5 = quotedStored(messages, RECEIVED_QUOTING_AI.id!);
+    expect(rowLocal5!.reply_to_message_id).toBeNull();
+    expect(rowLocal5!.metadata?.reply_to_body).toBe("texto que só existia no aparelho");
   });
 
-  it("citada fora do CRM sem texto no `replyTo`: o `quotedMessage` supre", async () => {
-    const { admin, messages } = bancoDeMentira();
+  it("Quotes outside CRM without replyTo text use quotedMessage", async () => {
+    const { admin, messages } = databaseOfLie();
 
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
       envelope({
-        ...RECEBIDA_CITANDO_IA,
+        ...RECEIVED_QUOTING_AI,
         replyTo: undefined,
         _data: {
           message: {
             extendedTextMessage: {
               contextInfo: {
-                stanzaId: `false_${CHAT}_${NAO_EXISTE}`,
+                stanzaId: `false_${CHAT}_${NOT_EXISTS}`,
                 quotedMessage: { extendedTextMessage: { text: "citação rica sem linha no CRM" } },
               },
             },
@@ -307,47 +290,43 @@ describe("a citação do cliente vira ponteiro na linha (issue #2474)", () => {
       "req-1",
     );
 
-    const linha = citadaGravada(messages, RECEBIDA_CITANDO_IA.id!);
-    expect(linha!.reply_to_message_id).toBeNull();
-    expect(linha!.metadata?.reply_to_body).toBe("citação rica sem linha no CRM");
+    const rowLocal6 = quotedStored(messages, RECEIVED_QUOTING_AI.id!);
+    expect(rowLocal6!.reply_to_message_id).toBeNull();
+    expect(rowLocal6!.metadata?.reply_to_body).toBe("citação rica sem linha no CRM");
   });
 });
 
-describe("a citação NÃO atravessa a conversa (vazamento seria pior que o defeito)", () => {
-  const comTexto = { ...RECEBIDA_CITANDO_IA, replyTo: { id: `true_${CHAT}_${BOLHA_DA_IA}`, body: "era o programa A ou B?" } };
+describe("Quotes NEVER cross conversations because leakage is worse than the defect", () => {
+  const withText = { ...RECEIVED_QUOTING_AI, replyTo: { id: `true_${CHAT}_${BUBBLE_OF_AI}`, body: "era o programa A ou B?" } };
 
-  it("citada de OUTRA conversa não vincula — e o texto fica como fallback", async () => {
-    // A bolha renderiza a citada pelo texto: apontar para fora mostraria
-    // conteúdo de outro atendimento. A régua é a mesma do envio.
-    const { admin, messages } = bancoDeMentira([{ ...LINHA_DA_IA, conversation_id: "conversa-OUTRA" }]);
+  it("Another conversation's quote does not link and retains fallback text", async () => {
+    const { admin, messages } = databaseOfLie([{ ...ROW_OF_AI, conversation_id: "conversa-OUTRA" }]);
 
-    await dispatchWahaEvent(admin as never, SESSION as never, envelope(comTexto), "req-1");
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(withText), "req-1");
 
-    const linha = citadaGravada(messages, RECEBIDA_CITANDO_IA.id!);
-    expect(linha!.reply_to_message_id, "vinculou mensagem de outra conversa").toBeNull();
-    expect(linha!.metadata?.reply_to_body).toBe("era o programa A ou B?");
+    const rowLocal7 = quotedStored(messages, RECEIVED_QUOTING_AI.id!);
+    expect(rowLocal7!.reply_to_message_id, "vinculou mensagem de outra conversa").toBeNull();
+    expect(rowLocal7!.metadata?.reply_to_body).toBe("era o programa A ou B?");
   });
 
-  it("citada de OUTRA organização não vincula (service role bypassa RLS)", async () => {
-    const { admin, messages } = bancoDeMentira([{ ...LINHA_DA_IA, organization_id: "org-2" }]);
+  it("Another organization's quote does not link despite service-role RLS bypass", async () => {
+    const { admin, messages } = databaseOfLie([{ ...ROW_OF_AI, organization_id: "org-2" }]);
 
-    await dispatchWahaEvent(admin as never, SESSION as never, envelope(comTexto), "req-1");
+    await dispatchWahaEvent(admin as never, SESSION as never, envelope(withText), "req-1");
 
-    const linha = citadaGravada(messages, RECEBIDA_CITANDO_IA.id!);
-    expect(linha!.reply_to_message_id, "vazou citação entre tenants").toBeNull();
-    expect(linha!.metadata?.reply_to_body).toBe("era o programa A ou B?");
+    const rowLocal8 = quotedStored(messages, RECEIVED_QUOTING_AI.id!);
+    expect(rowLocal8!.reply_to_message_id, "vazou citação entre tenants").toBeNull();
+    expect(rowLocal8!.metadata?.reply_to_body).toBe("era o programa A ou B?");
   });
 });
 
-describe("a mensagem que o dono digita no celular também cita", () => {
-  it("responder em cima pelo celular grava o ponteiro", async () => {
-    // `handleOutboundFromUserPhone` é o irmão do inbound para `fromMe` — o
-    // "responder" do aplicativo é o mesmo gesto, e a linha cai como outbound.
-    const { admin, messages } = bancoDeMentira([
+describe("Owner-typed mobile messages can also quote", () => {
+  it("Mobile replies save the pointer", async () => {
+    const { admin, messages } = databaseOfLie([
       {
         id: "msg-cliente",
         conversation_id: "conversa-1",
-        external_id: `false_${CHAT}_${CLIENTE_ANTES}`,
+        external_id: `false_${CHAT}_${CUSTOMER_BEFORE}`,
         direction: "inbound",
         body: "quanto custa?",
       },
@@ -357,37 +336,37 @@ describe("a mensagem que o dono digita no celular também cita", () => {
       admin as never,
       SESSION as never,
       envelope({
-        id: `true_${CHAT}_${NOVA_DO_CELULAR}`,
+        id: `true_${CHAT}_${NEW_OF_MOBILE}`,
         from: CHAT,
         fromMe: true,
         body: "já te respondo por aqui",
         timestamp: 1_760_000_100,
-        replyTo: { id: `false_${CHAT}_${CLIENTE_ANTES}`, body: "quanto custa?" },
+        replyTo: { id: `false_${CHAT}_${CUSTOMER_BEFORE}`, body: "quanto custa?" },
       }),
       "req-1",
     );
 
-    const linha = citadaGravada(messages, NOVA_DO_CELULAR);
-    expect(linha, "a mensagem do celular nem entrou").toBeDefined();
-    expect(linha!.direction).toBe("outbound");
-    expect(linha!.reply_to_message_id, "resposta do celular entrou solta no fio").toBe("msg-cliente");
+    const rowLocal9 = quotedStored(messages, NEW_OF_MOBILE);
+    expect(rowLocal9, "a mensagem do celular nem entrou").toBeDefined();
+    expect(rowLocal9!.direction).toBe("outbound");
+    expect(rowLocal9!.reply_to_message_id, "resposta do celular entrou solta no fio").toBe("msg-cliente");
   });
 });
 
-describe("controle — sem citação, nada muda", () => {
-  it("mensagem sem `replyTo` continua entrando com o ponteiro nulo e sem `reply_to_body`", async () => {
-    const { admin, messages } = bancoDeMentira([LINHA_DA_IA]);
+describe("Control — no quote changes nothing", () => {
+  it("Without replyTo, messages retain null pointer and omit reply_to_body", async () => {
+    const { admin, messages } = databaseOfLie([ROW_OF_AI]);
 
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
-      envelope({ ...RECEBIDA_CITANDO_IA, replyTo: undefined, _data: undefined }),
+      envelope({ ...RECEIVED_QUOTING_AI, replyTo: undefined, _data: undefined }),
       "req-1",
     );
 
-    const linha = citadaGravada(messages, RECEBIDA_CITANDO_IA.id!);
-    expect(linha).toBeDefined();
-    expect(linha!.reply_to_message_id).toBeNull();
-    expect(Object.keys(linha!.metadata ?? {})).not.toContain("reply_to_body");
+    const rowLocal10 = quotedStored(messages, RECEIVED_QUOTING_AI.id!);
+    expect(rowLocal10).toBeDefined();
+    expect(rowLocal10!.reply_to_message_id).toBeNull();
+    expect(Object.keys(rowLocal10!.metadata ?? {})).not.toContain("reply_to_body");
   });
 });

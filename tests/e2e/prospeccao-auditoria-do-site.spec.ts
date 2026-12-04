@@ -22,34 +22,34 @@ const admin = createClient(URL_SUPABASE, env.SUPABASE_SERVICE_ROLE_KEY ?? "", {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-const EVIDENCIA = path.join(process.cwd(), "evidence", "prospeccao-auditoria-do-site");
-const NOME_CAMPANHA = "E2E Auditoria de site";
-const SUFIXO = "qa24";
+const EVIDENCE = path.join(process.cwd(), "evidence", "prospeccao-auditoria-do-site");
+const NAME_CAMPAIGN = "E2E Auditoria de site";
+const SUFFIX = "qa24";
 
-function dadosCandidato(
-  nome: string,
+function dateCandidate(
+  name: string,
   place: string,
-  telefone: string,
+  phone: string,
   nota: number | null,
-  avaliacoes: number,
+  reviews: number,
   site: Record<string, unknown>,
 ) {
   return {
     organization_id: "",
     campaign_id: "",
-    place_id: `${place}-${SUFIXO}`,
-    phone: telefone,
+    place_id: `${place}-${SUFFIX}`,
+    phone: phone,
     status: "new",
     data: {
-      key: `${place}-${SUFIXO}`,
-      name: nome,
-      phone: telefone,
+      key: `${place}-${SUFFIX}`,
+      name: name,
+      phone: phone,
       website: "https://vitta-qa.test/",
       category: "Clínica de estética",
       address: "Rua QA, 1",
       maps_url: null,
       rating: nota,
-      reviews: avaliacoes,
+      reviews: reviews,
       emails: [],
       socials: [],
       site,
@@ -57,7 +57,7 @@ function dadosCandidato(
   };
 }
 
-const SITE_QUENTE = {
+const SITE_HOT = {
   ver: 1,
   classe: "sem-site",
   problemas: [],
@@ -70,7 +70,7 @@ const SITE_QUENTE = {
   verificado_em: "2026-10-10T12:00:00.000Z",
 };
 
-const SITE_FRIO = {
+const SITE_COLD = {
   ver: 1,
   classe: "site-ok",
   problemas: [],
@@ -83,19 +83,19 @@ const SITE_FRIO = {
   verificado_em: "2026-10-10T12:00:00.000Z",
 };
 
-async function limparCampanha(orgId: string): Promise<void> {
-  const { data: campanhas } = await admin
+async function cleanCampaign(orgId: string): Promise<void> {
+  const { data: campaigns } = await admin
     .from("prospecting_campaigns")
     .select("id")
     .eq("organization_id", orgId)
-    .eq("name", NOME_CAMPANHA);
-  for (const c of campanhas ?? []) {
+    .eq("name", NAME_CAMPAIGN);
+  for (const c of campaigns ?? []) {
     await admin.from("prospecting_candidates").delete().eq("campaign_id", (c as { id: string }).id);
     await admin.from("prospecting_campaigns").delete().eq("id", (c as { id: string }).id);
   }
 }
 
-test.describe("Auditoria do site na fila de prospecção (#2703)", () => {
+test.describe("Website audit in the prospecting queue (#2703)", () => {
   test.beforeAll(async () => {
     if (!destinoEhLocal(URL_SUPABASE)) {
       throw new Error(`RECUSADO: ${URL_SUPABASE} não é loopback — esta spec não escreve fora do local.`);
@@ -103,33 +103,31 @@ test.describe("Auditoria do site na fila de prospecção (#2703)", () => {
     const creds = JSON.parse(fs.readFileSync(path.join(process.cwd(), ".e2e-creds.json"), "utf8")) as {
       org_id: string;
     };
-    await limparCampanha(creds.org_id);
-    const { data: campanha, error: erroCampanha } = await admin
+    await cleanCampaign(creds.org_id);
+    const { data: campaign, error: errorCampaign } = await admin
       .from("prospecting_campaigns")
       .insert({
         organization_id: creds.org_id,
         request_id: "00000000-0000-4000-8000-000000000024",
-        name: NOME_CAMPANHA,
+        name: NAME_CAMPAIGN,
         search: { niche: "clínica de estética", location: "Sorocaba, SP" },
         status: "paused",
         search_status: "succeeded",
       })
       .select("id")
       .single();
-    if (erroCampanha || !campanha) throw new Error(`semear campanha: ${erroCampanha?.message}`);
-    const fria = dadosCandidato("Clínica Fria QA", "place-fria", "+5511999990001", 4.2, 10, SITE_FRIO);
-    const quente = dadosCandidato("Clínica Vitta QA", "place-quente", "+5511999990002", 5.0, 120, SITE_QUENTE);
-    // Timestamps explícitos: a ordem padrão é `created_at desc`, e dois inserts
-    // no mesmo milissegundo deixariam a ordem inicial indefinida (flake).
-    for (const [candidato, criadoEm] of [
-      [fria, "2026-06-01T12:00:00.000Z"],
-      [quente, "2026-01-01T12:00:00.000Z"],
+    if (errorCampaign || !campaign) throw new Error(`semear campanha: ${errorCampaign?.message}`);
+    const cold = dateCandidate("Clínica Fria QA", "place-fria", "+5511999990001", 4.2, 10, SITE_COLD);
+    const hot = dateCandidate("Clínica Vitta QA", "place-quente", "+5511999990002", 5.0, 120, SITE_HOT);
+    for (const [candidate, createdIn] of [
+      [cold, "2026-06-01T12:00:00.000Z"],
+      [hot, "2026-01-01T12:00:00.000Z"],
     ] as const) {
       const { error } = await admin.from("prospecting_candidates").insert({
-        ...candidato,
-        created_at: criadoEm,
+        ...candidate,
+        created_at: createdIn,
         organization_id: creds.org_id,
-        campaign_id: (campanha as { id: string }).id,
+        campaign_id: (campaign as { id: string }).id,
       });
       if (error) throw new Error(`semear candidato: ${error.message}`);
     }
@@ -139,101 +137,90 @@ test.describe("Auditoria do site na fila de prospecção (#2703)", () => {
     const creds = JSON.parse(fs.readFileSync(path.join(process.cwd(), ".e2e-creds.json"), "utf8")) as {
       org_id: string;
     };
-    await limparCampanha(creds.org_id);
+    await cleanCampaign(creds.org_id);
   });
 
-  test("painel, score, KPI e ordenação com valores exatos", async ({ page }) => {
+  test("panel, score, KPI and ordering with exact values", async ({ page }) => {
     test.setTimeout(120_000);
     const creds = lerCreds();
     await loginComoAdmin(page, creds);
     await page.goto("/app/prospecting");
-    // O botão traz nome + status ("Pausada · 0 empresas"): casa por substring.
-    await page.getByRole("button", { name: new RegExp(NOME_CAMPANHA) }).click();
+    await page.getByRole("button", { name: new RegExp(NAME_CAMPAIGN) }).click();
 
-    const linhaQuente = page.getByRole("row", { name: /Clínica Vitta QA/ });
-    const linhaFria = page.getByRole("row", { name: /Clínica Fria QA/ });
+    const rowHot = page.getByRole("row", { name: /Clínica Vitta QA/ });
+    const rowCold = page.getByRole("row", { name: /Clínica Fria QA/ });
 
-    // 1. veredito + motivo do score no candidato certo (40+30+30=100).
-    await expect(linhaQuente.getByText("No website of their own", { exact: true })).toBeVisible();
-    await expect(linhaQuente.getByText("Score 100", { exact: true })).toBeVisible();
-    await expect(linhaQuente.getByText("nota alta + volume de avaliações", { exact: true })).toBeVisible();
-    await expect(linhaFria.getByText("Score 21", { exact: true })).toBeVisible();
+    await expect(rowHot.getByText("No website of their own", { exact: true })).toBeVisible();
+    await expect(rowHot.getByText("Score 100", { exact: true })).toBeVisible();
+    await expect(rowHot.getByText("nota alta + volume de avaliações", { exact: true })).toBeVisible();
+    await expect(rowCold.getByText("Score 21", { exact: true })).toBeVisible();
 
-    // 2. KPI é a média dos exibidos: (100+21)/2 = 60.5 → 61.
     await expect(page.getByText("Average score", { exact: true })).toBeVisible();
     await expect(page.getByText("61", { exact: true }).first()).toBeVisible();
 
-    // 3. ordenação por score põe o quente primeiro (antes: o frio, mais recente).
-    await expect(linhaFria).toBeVisible();
-    const ordemAntes = await page
+    await expect(rowCold).toBeVisible();
+    const orderBefore = await page
       .getByRole("row", { name: /Clínica (Vitta|Fria) QA/ })
       .allTextContents();
-    expect(ordemAntes[0]).toContain("Fria");
+    expect(orderBefore[0]).toContain("Fria");
     await page.getByLabel("Sort").selectOption("score");
-    // A troca dispara refetch (queryKey muda): espera as linhas voltarem.
     await expect(page.getByRole("row", { name: /Clínica (Vitta|Fria) QA/ }).first()).toBeVisible();
     await page.waitForFunction(() => {
-      const linhas = document.querySelectorAll("tbody tr");
-      return linhas.length >= 2;
+      const rows = document.querySelectorAll("tbody tr");
+      return rows.length >= 2;
     });
-    const ordemDepois = await page
+    const orderAfter = await page
       .getByRole("row", { name: /Clínica (Vitta|Fria) QA/ })
       .allTextContents();
-    expect(ordemDepois[0]).toContain("Vitta");
+    expect(orderAfter[0]).toContain("Vitta");
 
-    // 4. detalhe no modal: ações presentes (Reanalisar habilitada; a prévia depende de agente) (o clique faria
-    // rede/IA: fora do e2e).
-    await linhaQuente.getByRole("button", { name: "View details" }).click();
-    const dialogo = page.getByRole("dialog");
-    await expect(dialogo.getByRole("button", { name: "Reanalyze website" })).toBeEnabled();
-    await expect(dialogo.getByRole("button", { name: "Outreach preview" })).toBeDisabled();
-    await expect(dialogo.getByText("Choose the agent in step 2 to see the preview.")).toBeVisible();
-    await page.screenshot({ path: path.join(EVIDENCIA, "fila-com-auditoria.png"), fullPage: true });
+    await rowHot.getByRole("button", { name: "View details" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button", { name: "Reanalyze website" })).toBeEnabled();
+    await expect(dialog.getByRole("button", { name: "Outreach preview" })).toBeDisabled();
+    await expect(dialog.getByText("Choose the agent in step 2 to see the preview.")).toBeVisible();
+    await page.screenshot({ path: path.join(EVIDENCE, "fila-com-auditoria.png"), fullPage: true });
 
-    // 5. Configuração completa própria: a campanha antiga e seus controles não mudam.
-    // Modelo/canal controlados medem encadeamento; o aceite de modelo real é separado.
     const dbUrl = env.SUPABASE_DB_URL;
     expect(dbUrl && destinoEhLocal(dbUrl), "A fixture exige Postgres QA local explícito.").toBeTruthy();
     const pool = new pg.Pool({ connectionString: dbUrl, max: 2, statement_timeout: 5000, connectionTimeoutMillis: 5000 });
-    const pasta = fs.mkdtempSync(path.join(tmpdir(), "ofertas-qa-"));
+    const folder = fs.mkdtempSync(path.join(tmpdir(), "ofertas-qa-"));
     const evidencias = path.join(process.cwd(), "evidence", "prospeccao-ofertas");
     fs.mkdirSync(evidencias, { recursive: true });
     let fixture: FixtureDeOfertas | undefined;
-    let filho: ReturnType<typeof iniciarFilhoDoTurno> | undefined;
-    let limpeza = false;
+    let child: ReturnType<typeof iniciarFilhoDoTurno> | undefined;
+    let cleanup = false;
     let controles = false;
     try {
       await page.keyboard.press("Escape");
-      await expect(dialogo).toHaveCount(0);
+      await expect(dialog).toHaveCount(0);
       const { org_id } = JSON.parse(fs.readFileSync(path.join(process.cwd(), ".e2e-creds.json"), "utf8")) as { org_id: string };
-      // O turno exige a camada de plataforma, que numa instalação real o worker semeia ao subir.
       await seedPlatformPlaybook(pool);
       fixture = await criarFixtureDeOfertas(pool, org_id);
-      const abrirAuditoriaPropria = async () => {
+      const openAuditOwn = async () => {
         await page.reload();
         await page.getByRole("button", { name: new RegExp(fixture!.nome) }).click();
         await page.getByRole("row", { name: new RegExp(fixture!.nome) }).getByRole("button", { name: "View details" }).click();
-        await expect(dialogo.getByText(fixture!.nome, { exact: true })).toBeVisible();
+        await expect(dialog.getByText(fixture!.nome, { exact: true })).toBeVisible();
       };
-      await abrirAuditoriaPropria();
-      await expect(dialogo.getByText(COMPLEMENTO_TRES, { exact: true })).toBeVisible();
-      await expect(dialogo.getByRole("button", { name: "Outreach preview" })).toBeEnabled();
-      // Não clicar na prévia: primeira abordagem e fornecedor externo não são esta prova.
+      await openAuditOwn();
+      await expect(dialog.getByText(COMPLEMENTO_TRES, { exact: true })).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Outreach preview" })).toBeEnabled();
       await page.screenshot({ path: path.join(evidencias, "ofertas-tres.png"), fullPage: true });
 
-      const entrada = path.join(pasta, "entrada.json");
-      const reciboDoTurno = path.join(evidencias, "encadeamento-controlado.json");
+      const entrada = path.join(folder, "entrada.json");
+      const receiptOfShift = path.join(evidencias, "encadeamento-controlado.json");
       fs.writeFileSync(entrada, JSON.stringify({
         org: fixture.org, conversation: fixture.conversation, contact: fixture.contact,
         agent: fixture.agent, channel: fixture.channel, texto: TEXTO_DO_PAR,
       }));
-      filho = iniciarFilhoDoTurno([
+      child = iniciarFilhoDoTurno([
         "--max-old-space-size=768", "--import", "tsx", "tests/e2e/helpers/ofertas-no-turno.ts",
-        "--medir-ofertas-controladas", entrada, reciboDoTurno,
+        "--medir-ofertas-controladas", entrada, receiptOfShift,
       ], 30_000, { E2E_TURNO_DB_URL: dbUrl });
-      await filho.resultado;
-      const par: unknown = JSON.parse(fs.readFileSync(reciboDoTurno, "utf8"));
-      expect(par).toMatchObject({
+      await child.resultado;
+      const pair: unknown = JSON.parse(fs.readFileSync(receiptOfShift, "utf8"));
+      expect(pair).toMatchObject({
         tipo: "encadeamento-controlado", texto_cru: TEXTO_DO_PAR,
         mesma_conversa: true, consulta_direta: true, tool_vista_pelo_provider: true,
         ofertas: ["Professional website", "Support automation (CRM)", "Automations and integrations (N8N)"],
@@ -241,28 +228,28 @@ test.describe("Auditoria do site na fila de prospecção (#2703)", () => {
       });
 
       await mudarOfertas(pool, fixture, ["site"]);
-      await abrirAuditoriaPropria();
-      await expect(dialogo.getByText(COMPLEMENTO_TRES, { exact: true })).toHaveCount(0);
-      await expect(dialogo.getByText(COMPLEMENTO_SEM_SITE, { exact: true })).toHaveCount(0);
+      await openAuditOwn();
+      await expect(dialog.getByText(COMPLEMENTO_TRES, { exact: true })).toHaveCount(0);
+      await expect(dialog.getByText(COMPLEMENTO_SEM_SITE, { exact: true })).toHaveCount(0);
       await page.screenshot({ path: path.join(evidencias, "site-only.png"), fullPage: true });
 
       await mudarOfertas(pool, fixture, ["automacao_crm", "automacao_n8n"]);
-      await abrirAuditoriaPropria();
-      const complementar = dialogo.getByText(COMPLEMENTO_SEM_SITE, { exact: true });
+      await openAuditOwn();
+      const complementar = dialog.getByText(COMPLEMENTO_SEM_SITE, { exact: true });
       await expect(complementar).toBeVisible();
       await expect(complementar).not.toContainText("Além do site");
       await page.screenshot({ path: path.join(evidencias, "sem-site.png"), fullPage: true });
       controles = true;
     } finally {
       try {
-        if (filho) await filho.encerrar();
+        if (child) await child.encerrar();
         if (fixture) await limparFixtureDeOfertas(pool, fixture);
-        limpeza = true;
+        cleanup = true;
       } finally {
         await pool.end();
-        fs.rmSync(pasta, { recursive: true, force: true });
+        fs.rmSync(folder, { recursive: true, force: true });
         fs.writeFileSync(path.join(evidencias, "recibo-visual.json"), JSON.stringify({
-          controles, limpeza, variantes: ["tres-ofertas", "site-only", "sem-site"],
+          controles, limpeza: cleanup, variantes: ["tres-ofertas", "site-only", "sem-site"],
           modelo_real: false, semantica_aprovada: false,
           head: process.env.GITHUB_SHA ?? "checkout-local", run: process.env.GITHUB_RUN_ID ?? null,
         }, null, 2));

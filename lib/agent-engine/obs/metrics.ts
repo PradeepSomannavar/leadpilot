@@ -1,45 +1,36 @@
-/**
- * Observabilidade v1 (F2-16; blueprint 8.3) — métricas de 1ª classe persistidas
- * na tabela `metrics` (0009) + snapshot agregado servido em GET /metrics (main.ts).
- */
+
 import type pg from 'pg';
 
 import { MIN_TOKENS_DE_ENTRADA_PARA_CACHE } from '../../ai/cache-de-prompt';
 import { sessionHealthMetrics, type SessionHealthMetric } from '../edge/crm/session-watchdog';
 import type { JobRow, Queryable } from '../queue/queue';
 
-/** nome da métrica de 1ª classe do caching — âncora do alerta e dos testes */
+
 export const CACHE_RATIO_METRIC = 'run_cache_read_ratio';
 
-/**
- * Menor entrada que o provedor guarda em cache. Abaixo disto a chamada NUNCA
- * cacheia (é o caso dos classificadores), então ela não pode entrar nem no …
- */
+
 export const CACHEABLE_INPUT_TOKENS_MIN = MIN_TOKENS_DE_ENTRADA_PARA_CACHE;
 
-/** espera do job na fila até o claim (inclui debounce) — ver recordRunMetrics */
+
 export const QUEUE_WAIT_METRIC = 'run_queue_wait_ms';
 
-/** duração do job do claim ao fechamento, no relógio do banco */
+
 export const WALL_METRIC = 'run_wall_ms';
 
-/** discriminador do episódio do alerta em inbox_items.ref_kind (kind é CHECK da 0001) */
+
 export const CACHE_ALERT_REF_KIND = 'cache_hit_ratio';
 
-/** Knobs do alerta de cache (env CACHE_HIT_ALERT_* / METRICS_WINDOW_MS) — nunca constantes. */
+
 export interface CacheAlertKnobs {
-  /** janela de agregação (também a janela do snapshot /metrics) */
+
   windowMs: number;
-  /** média da janela abaixo disto → alerta (0..1; blueprint 8.3: 0.40) */
+
   cacheHitAlertThreshold: number;
-  /** mínimo de runs na janela antes de alertar — evita alarme com amostra rasa */
+
   cacheHitAlertMinRuns: number;
 }
 
-/**
- * Agrega as llm_calls do run recém-fechado em métricas `run_*` e grava os dois
- * tempos do job.
- */
+
 export async function recordRunMetrics(
   db: pg.Pool,
   job: Pick<JobRow, 'id' | 'organization_id' | 'contact_id' | 'kind' | 'created_at' | 'claim_acquired_at'>,
@@ -55,8 +46,8 @@ export async function recordRunMetrics(
     cost_cents: number | null;
     llm_latency_ms: number;
   }>(
-    // Os totais (custo, tokens, latência) são de TODAS as chamadas — é o que o run
-    // gastou.
+
+
     `select count(*)::int as calls,
             coalesce(sum(input_tokens), 0)::float8 as input_tokens,
             coalesce(sum(output_tokens), 0)::float8 as output_tokens,
@@ -87,17 +78,17 @@ export async function recordRunMetrics(
     push('run_input_tokens', agg.input_tokens);
     push('run_output_tokens', agg.output_tokens);
     push('run_cache_read_tokens', agg.cache_read_tokens);
-    // Sem chamada cacheável não há razão a gravar: 0 mentiria "cache péssimo" para
-    // um run que só fez classificação.
+
+
     if (agg.cacheable_calls > 0) {
       push(
         CACHE_RATIO_METRIC,
         agg.cacheable_input_tokens > 0 ? agg.cacheable_cache_read_tokens / agg.cacheable_input_tokens : 0,
       );
     }
-    // custo NULL = preço desconhecido (pricing.ts) — não gravar (0 mentiria "grátis")
+
     push('run_cost_cents', agg.cost_cents);
-    // soma das latências das chamadas LLM do run (não wall time do job)
+
     push('run_llm_latency_ms', agg.llm_latency_ms);
   }
   const claim = job.claim_acquired_at ?? null;
@@ -125,16 +116,16 @@ export async function recordRunMetrics(
 }
 
 export interface CacheAlertResult {
-  /** runs (métricas de ratio) na janela */
+
   runs: number;
-  /** razão cache_read/input das chamadas CACHEÁVEIS da janela — null sem amostra */
+
   avgRatio: number | null;
-  /** true = inseriu inbox_item NESTA avaliação (episódio novo) */
+
   alerted: boolean;
 }
 
-/** uma linha do recorte: chamadas cacheáveis de uma finalidade num provedor */
-interface RecorteDeCache {
+
+interface CacheSlice {
   purpose: string;
   provider: string;
   calls: number;
@@ -142,45 +133,42 @@ interface RecorteDeCache {
   cache_read_tokens: number;
 }
 
-interface RecorteAgregado {
+interface AggregatedSlice {
   nome: string;
   calls: number;
   input_tokens: number;
   cache_read_tokens: number;
 }
 
-const emPorcento = (cacheRead: number, input: number): string =>
+const inPercent = (cacheRead: number, input: number): string =>
   `${(input > 0 ? (cacheRead / input) * 100 : 0).toFixed(1)}%`;
 
-/** soma as linhas (purpose × provider) numa chave só, da maior entrada para a menor */
-function agregaPor(linhas: RecorteDeCache[], chave: 'purpose' | 'provider'): RecorteAgregado[] {
-  const mapa = new Map<string, RecorteAgregado>();
-  for (const linha of linhas) {
-    const nome = linha[chave];
-    const atual = mapa.get(nome) ?? { nome, calls: 0, input_tokens: 0, cache_read_tokens: 0 };
-    atual.calls += linha.calls;
-    atual.input_tokens += linha.input_tokens;
-    atual.cache_read_tokens += linha.cache_read_tokens;
-    mapa.set(nome, atual);
+
+function aggregateBy(rows: CacheSlice[], key: 'purpose' | 'provider'): AggregatedSlice[] {
+  const map = new Map<string, AggregatedSlice>();
+  for (const row of rows) {
+    const name = row[key];
+    const current = map.get(name) ?? { nome: name, calls: 0, input_tokens: 0, cache_read_tokens: 0 };
+    current.calls += row.calls;
+    current.input_tokens += row.input_tokens;
+    current.cache_read_tokens += row.cache_read_tokens;
+    map.set(name, current);
   }
-  return [...mapa.values()].sort((a, b) => b.input_tokens - a.input_tokens);
+  return [...map.values()].sort((a, b) => b.input_tokens - a.input_tokens);
 }
 
-/** "agent_turn 45.0% (10 chamadas) · checkpoint 0.2% (318 chamadas)" */
-function descreveRecorte(recorte: RecorteAgregado[]): string {
-  return recorte
+
+function describeSlice(slice: AggregatedSlice[]): string {
+  return slice
     .map(
       (r) =>
-        `${r.nome} ${emPorcento(r.cache_read_tokens, r.input_tokens)} ` +
+        `${r.nome} ${inPercent(r.cache_read_tokens, r.input_tokens)} ` +
         `(${r.calls} ${r.calls === 1 ? 'chamada' : 'chamadas'})`,
     )
     .join(' · ');
 }
 
-/**
- * Avalia o alerta de cache hit por JANELA (não por run) e dispara
- * inbox_items(kind='other', ref_kind='cache_hit_ratio') exatamente 1× por episódio …
- */
+
 export async function evaluateCacheHitAlert(
   db: pg.Pool,
   tenantId: string,
@@ -195,8 +183,8 @@ export async function evaluateCacheHitAlert(
   );
   const runs = runRows[0]?.runs ?? 0;
 
-  // Mesma janela do alerta, mesma régua do recordRunMetrics: só chamada cacheável.
-  const { rows } = await db.query<RecorteDeCache>(
+
+  const { rows } = await db.query<CacheSlice>(
     `select purpose, provider,
             count(*)::int as calls,
             coalesce(sum(input_tokens), 0)::float8 as input_tokens,
@@ -209,16 +197,16 @@ export async function evaluateCacheHitAlert(
      order by input_tokens desc, purpose, provider`,
     [tenantId, knobs.windowMs],
   );
-  const recorte: RecorteDeCache[] = rows.map((r) => ({
+  const slice: CacheSlice[] = rows.map((r) => ({
     purpose: r.purpose,
     provider: r.provider,
     calls: Number(r.calls),
     input_tokens: Number(r.input_tokens),
     cache_read_tokens: Number(r.cache_read_tokens),
   }));
-  const totalInput = recorte.reduce((t, r) => t + r.input_tokens, 0);
-  const totalCacheRead = recorte.reduce((t, r) => t + r.cache_read_tokens, 0);
-  // Nenhuma chamada cacheável na janela = nada medido; não se afirma nada.
+  const totalInput = slice.reduce((t, r) => t + r.input_tokens, 0);
+  const totalCacheRead = slice.reduce((t, r) => t + r.cache_read_tokens, 0);
+
   const avgRatio = totalInput > 0 ? totalCacheRead / totalInput : null;
 
   if (runs < knobs.cacheHitAlertMinRuns || avgRatio === null || avgRatio >= knobs.cacheHitAlertThreshold) {
@@ -236,7 +224,7 @@ export async function evaluateCacheHitAlert(
      )`,
     [
       tenantId,
-      `Cache ratio on cacheable calls (input ≥ ${CACHEABLE_INPUT_TOKENS_MIN} tokens) of the last ${runs} runs in the window = ${(avgRatio * 100).toFixed(1)}% (target ≥ ${(knobs.cacheHitAlertThreshold * 100).toFixed(0)}%). Breakdown by purpose: ${descreveRecorte(agregaPor(recorte, 'purpose'))}. Breakdown by provider: ${descreveRecorte(agregaPor(recorte, 'provider'))}. Calls with input below that minimum are left out of the count — no provider caches a prefix that size, so they say nothing about the prompt prefix. The breakdown above shows where the ratio drops; measure the cause before concluding (prompt prefix or volatile content before the last breakpoint — see CLAUDE.md rule 15).`,
+      `Cache ratio on cacheable calls (input ≥ ${CACHEABLE_INPUT_TOKENS_MIN} tokens) of the last ${runs} runs in the window = ${(avgRatio * 100).toFixed(1)}% (target ≥ ${(knobs.cacheHitAlertThreshold * 100).toFixed(0)}%). Breakdown by purpose: ${describeSlice(aggregateBy(slice, 'purpose'))}. Breakdown by provider: ${describeSlice(aggregateBy(slice, 'provider'))}. Calls with input below that minimum are left out of the count — no provider caches a prefix that size, so they say nothing about the prompt prefix. The breakdown above shows where the ratio drops; measure the cause before concluding (prompt prefix or volatile content before the last breakpoint — see CLAUDE.md rule 15).`,
       CACHE_ALERT_REF_KIND,
     ],
   );
@@ -245,30 +233,27 @@ export async function evaluateCacheHitAlert(
 
 export interface MetricsSnapshot {
   window_ms: number;
-  /** agregado dos runs da janela (todas as orgs — endpoint local de operação) */
+
   runs: {
     count: number;
     input_tokens: number;
     output_tokens: number;
     cache_read_tokens: number;
-    /** média do cache_read_ratio por run — a métrica de 1ª classe (alvo ≥ threshold) */
+
     cache_read_ratio_avg: number | null;
-    /** null = nenhum run com preço conhecido na janela */
+
     cost_cents: number | null;
     avg_llm_latency_ms: number | null;
   };
-  /** profundidade da fila (estado corrente, não janela) */
+
   queue: { pending: number; running: number; dead: number };
-  /** envios da janela por status do ledger — 'vetoed' = vetados (gates F2-13 somam aqui) */
+
   sends: { requested: number; accepted: number; queued: number; vetoed: number; failed: number };
-  /** saúde por sessão WAHA (F2-14) */
+
   sessions: SessionHealthMetric[];
 }
 
-/**
- * Fila viva para o `/healthz`, que o docker consulta a cada 30s. Cada subselect desce
- * pelo índice parcial do seu status (`idx_job_queue_claim`, `idx_job_queue_running`) …
- */
+
 export async function profundidadeDaFilaViva(
   db: Queryable,
 ): Promise<{ pending: number; running: number }> {
@@ -279,7 +264,7 @@ export async function profundidadeDaFilaViva(
   return { pending: rows[0]?.pending ?? 0, running: rows[0]?.running ?? 0 };
 }
 
-/** Snapshot agregado do GET /metrics — leitura pura, nada é mutado. */
+
 export async function metricsSnapshot(db: pg.Pool, windowMs: number): Promise<MetricsSnapshot> {
   const { rows: runRows } = await db.query<{
     count: number;

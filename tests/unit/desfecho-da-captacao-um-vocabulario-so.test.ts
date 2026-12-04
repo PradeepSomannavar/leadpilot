@@ -6,105 +6,105 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { DESFECHOS_DA_CAPTACAO } from "@/lib/schemas/lead-captures";
 
-const RAIZ = join(__dirname, "..", "..");
+const ROOT = join(__dirname, "..", "..");
 
-/** O `create table` desta tabela, em qualquer grafia de `create table`. */
-const CRIA_A_TABELA =
+
+const CREATES_TABLE =
   /create\s+table\s+(?:if\s+not\s+exists\s+)?public\.webhook_lead_captures\s*\(/gi;
 
-/** O `add constraint` nomeado, preso ao `alter table` DESTA tabela. */
-const ADICIONA_A_CONSTRAINT =
+
+const ADDS_CONSTRAINT =
   /alter\s+table\s+(?:if\s+exists\s+)?public\.webhook_lead_captures\s+add\s+constraint\s+webhook_lead_captures_outcome_check/gi;
 
-function semProsa(sql: string): string {
+function withoutProse(sql: string): string {
   return sql.replace(/^[ \t]*--.*$/gm, "");
 }
 
-/** O índice da ÚLTIMA ocorrência de `padrao` em `texto` (-1 se não houver). */
-function ultimoIndice(texto: string, padrao: RegExp): number {
-  let achado = -1;
-  for (const m of texto.matchAll(padrao)) achado = m.index ?? achado;
-  return achado;
+
+function lastIndex(text: string, pattern: RegExp): number {
+  let find = -1;
+  for (const m of text.matchAll(pattern)) find = m.index ?? find;
+  return find;
 }
 
-function valoresDoCheck(caminho = join(RAIZ, "supabase", "baseline.sql")): string[] {
-  const baseline = semProsa(readFileSync(caminho, "utf8"));
+function valuesDoCheck(path = join(ROOT, "supabase", "baseline.sql")): string[] {
+  const baseline = withoutProse(readFileSync(path, "utf8"));
 
-  // FORMA INLINE: o `check (outcome in (…))` DENTRO do bloco que cria esta
-  // tabela. O mesmo texto FORA dele é de outra tabela e não vale.
-  const tabela = ultimoIndice(baseline, CRIA_A_TABELA);
+
+
+  const table = lastIndex(baseline, CREATES_TABLE);
   let inline = -1;
-  if (tabela !== -1) {
-    const fecha = baseline.indexOf("\n);", tabela);
-    const corpo = baseline.slice(tabela, fecha === -1 ? undefined : fecha);
-    const noCorpo = corpo.lastIndexOf("check (outcome in (");
-    if (noCorpo !== -1) inline = tabela + noCorpo;
+  if (table !== -1) {
+    const closes = baseline.indexOf("\n);", table);
+    const body = baseline.slice(table, closes === -1 ? undefined : closes);
+    const inBody = body.lastIndexOf("check (outcome in (");
+    if (inBody !== -1) inline = table + inBody;
   }
 
-  // FORMA EXPLÍCITA: a constraint nomeada, presa ao `alter table` desta tabela.
-  const constraint = ultimoIndice(baseline, ADICIONA_A_CONSTRAINT);
 
-  const inicio = Math.max(inline, constraint);
+  const constraint = lastIndex(baseline, ADDS_CONSTRAINT);
+
+  const start = Math.max(inline, constraint);
   expect(
-    inicio,
+    start,
     "o baseline não define o CHECK de webhook_lead_captures.outcome",
   ).toBeGreaterThan(-1);
-  // O primeiro `)` fecha a lista (inline) ou o `any(...)` (array) — nos dois
-  // casos, os valores estão antes dele.
-  const trecho = baseline.slice(inicio, inicio + 400);
-  const fim = trecho.indexOf(")");
-  return [...trecho.slice(0, fim).matchAll(/'([a-z_]+)'/g)].map((m) => m[1]!);
+
+
+  const excerpt = baseline.slice(start, start + 400);
+  const end = excerpt.indexOf(")");
+  return [...excerpt.slice(0, end).matchAll(/'([a-z_]+)'/g)].map((m) => m[1]!);
 }
 
-describe("o vocabulário do desfecho é um só (#2316, migration 0683)", () => {
-  it("controle: a cerca achou os dois lados", () => {
+describe("the outcome vocabulary is one (#2316, migration 0683)", () => {
+  it("control: the fence found both sides", () => {
     expect(DESFECHOS_DA_CAPTACAO.length).toBeGreaterThanOrEqual(3);
-    expect(valoresDoCheck().length).toBeGreaterThanOrEqual(3);
+    expect(valuesDoCheck().length).toBeGreaterThanOrEqual(3);
   });
 
-  it("⭐ o banco aceita TODOS os desfechos que a rota pode gravar", () => {
-    const doBanco = new Set(valoresDoCheck());
-    const faltando = DESFECHOS_DA_CAPTACAO.filter((d) => !doBanco.has(d));
+  it("⭐ the bank accepts ALL outcomes that the route can record", () => {
+    const database = new Set(valuesDoCheck());
+    const missing = DESFECHOS_DA_CAPTACAO.filter((d) => !database.has(d));
     expect(
-      faltando,
-      `o CHECK da coluna não conhece ${faltando.join(", ")} — a rota grava um valor que o banco recusa`,
+      missing,
+      `o CHECK da coluna não conhece ${missing.join(", ")} — a rota grava um valor que o banco recusa`,
     ).toEqual([]);
   });
 
-  it("⭐ e a tela não conhece desfecho que o banco não tem", () => {
-    const daTela = new Set<string>(DESFECHOS_DA_CAPTACAO);
-    const sobrando = valoresDoCheck().filter((d) => !daTela.has(d));
+  it("⭐ and the screen does not know an outcome that the bank does not have", () => {
+    const ofScreen = new Set<string>(DESFECHOS_DA_CAPTACAO);
+    const sobrando = valuesDoCheck().filter((d) => !ofScreen.has(d));
     expect(
       sobrando,
       `o CHECK aceita ${sobrando.join(", ")}, que a tela não sabe mostrar`,
     ).toEqual([]);
   });
 
-  it("`atualizado` está nos dois lados — foi a migration que tirou a ponte de cena", () => {
-    // Se este caso ficar vermelho, o desfecho do card atualizado voltou a ser
-    // registrado com outro nome, e a tela volta a mentir sobre o que aconteceu.
-    expect(valoresDoCheck()).toContain("atualizado");
+  it("`atualizado` is on both sides — it was the migration that took the bridge out of the picture", () => {
+
+
+    expect(valuesDoCheck()).toContain("atualizado");
     expect(DESFECHOS_DA_CAPTACAO).toContain("atualizado");
   });
 
-  it("não há ponte de CHECK de volta em `registrarCaptacao`", () => {
-    const fonte = readFileSync(join(RAIZ, "lib", "webhooks", "captacao.ts"), "utf8");
+  it("there is no CHECK bridge back at `registrarCaptacao`", () => {
+    const source = readFileSync(join(ROOT, "lib", "webhooks", "captacao.ts"), "utf8");
     expect(
-      fonte.includes("23514"),
+      source.includes("23514"),
       "a ponte do CHECK voltou ao módulo: o banco e o vocabulário divergiram de novo",
     ).toBe(false);
   });
 });
 
-describe("a cerca lê a tabela certa, aconteça o que acontecer no fim do arquivo (#3826)", () => {
-  const pasta = mkdtempSync(join(tmpdir(), "cerca-do-desfecho-"));
+describe("fence reads the right table no matter what happens at the end of the file (#3826)", () => {
+  const folder = mkdtempSync(join(tmpdir(), "cerca-do-desfecho-"));
 
   afterAll(() => {
-    rmSync(pasta, { recursive: true, force: true });
+    rmSync(folder, { recursive: true, force: true });
   });
 
-  /** O bloco desta tabela, com o CHECK inline que o dump instala. */
-  const TABELA_DA_CAPTACAO = `create table if not exists public.webhook_lead_captures (
+
+  const TABLE_OF_CAPTURE = `create table if not exists public.webhook_lead_captures (
   id uuid primary key default gen_random_uuid(),
   source_name text not null,
   outcome text not null
@@ -113,8 +113,8 @@ describe("a cerca lê a tabela certa, aconteça o que acontecer no fim do arquiv
 );
 `;
 
-  /** O apêndice que troca o CHECK pela constraint nomeada, já com `atualizado`. */
-  const APENDICE_DA_CONSTRAINT = `do $$
+
+  const APPENDIX_OF_CONSTRAINT = `do $$
 begin
   alter table public.webhook_lead_captures
     drop constraint if exists webhook_lead_captures_outcome_check;
@@ -126,59 +126,59 @@ end $$;
 `;
 
   let n = 0;
-  /** Grava um baseline temporário e devolve o que a cerca leu dele. */
-  function ler(...pedacos: string[]): string[] {
-    const arquivo = join(pasta, `baseline-${++n}.sql`);
-    writeFileSync(arquivo, pedacos.join("\n"));
-    return valoresDoCheck(arquivo);
+
+  function read(...pieces: string[]): string[] {
+    const file = join(folder, `baseline-${++n}.sql`);
+    writeFileSync(file, pieces.join("\n"));
+    return valuesDoCheck(file);
   }
 
-  /** O que a cerca lê quando o arquivo termina nesta tabela e no seu apêndice. */
-  const ESPERADO = ["criado", "duplicado", "recusado", "atualizado"];
 
-  it("controle: a fixture sintética tem as duas formas, e a última vence", () => {
-    expect(ler(TABELA_DA_CAPTACAO, APENDICE_DA_CONSTRAINT)).toEqual(ESPERADO);
+  const EXPECTED = ["criado", "duplicado", "recusado", "atualizado"];
+
+  it("control: the synthetic fixture has both forms, and the last one wins", () => {
+    expect(read(TABLE_OF_CAPTURE, APPENDIX_OF_CONSTRAINT)).toEqual(EXPECTED);
   });
 
-  it("só a forma inline (dump recém-criado) é lida do bloco desta tabela", () => {
-    // Sem esta, a âncora da forma inline nunca é exercitada: a constraint
-    // nomeada venceria sempre, e um bloco procurado no lugar errado passaria.
-    expect(ler(TABELA_DA_CAPTACAO)).toEqual(["criado", "duplicado", "recusado"]);
+  it("only the inline form (newly created dump) is read from the block of this table", () => {
+
+
+    expect(read(TABLE_OF_CAPTURE)).toEqual(["criado", "duplicado", "recusado"]);
   });
 
-  it("CHECK de `outcome` de OUTRA tabela, no fim do arquivo, não muda a leitura", () => {
-    const outraTabela = `create table if not exists public.ai_router_decisions (
+  it("CHECKING `outcome` from ANOTHER table, at the end of the file, does not change the reading", () => {
+    const otherTable = `create table if not exists public.ai_router_decisions (
   id uuid primary key default gen_random_uuid(),
   outcome text not null
     check (outcome in ('classified', 'sticky', 'fallback', 'no_match'))
 );
 `;
-    const lido = ler(TABELA_DA_CAPTACAO, APENDICE_DA_CONSTRAINT, outraTabela);
-    expect(lido, "a cerca leu o CHECK de outra tabela — a âncora escorregou").toEqual(
-      ESPERADO,
+    const readLocal = read(TABLE_OF_CAPTURE, APPENDIX_OF_CONSTRAINT, otherTable);
+    expect(readLocal, "a cerca leu o CHECK de outra tabela — a âncora escorregou").toEqual(
+      EXPECTED,
     );
-    expect(lido).not.toContain("classified");
+    expect(readLocal).not.toContain("classified");
   });
 
-  it("CHECK de `outcome` de outra tabela em `= any (array[…])` também não muda", () => {
-    const outraTabela = `create table if not exists public.followup_runs (
+  it("CHECK of `outcome` from another table in `= any (array[…])` also does not change", () => {
+    const otherTable = `create table if not exists public.followup_runs (
   id uuid primary key default gen_random_uuid(),
   outcome text not null
     check (outcome = any (array['enviado'::text, 'pulado'::text]))
 );
 `;
-    expect(ler(TABELA_DA_CAPTACAO, APENDICE_DA_CONSTRAINT, outraTabela)).toEqual(ESPERADO);
+    expect(read(TABLE_OF_CAPTURE, APPENDIX_OF_CONSTRAINT, otherTable)).toEqual(EXPECTED);
   });
 
-  it("prosa de apêndice que CITA a constraint antiga não muda a leitura", () => {
-    const prosa = `-- antes desta migration o CHECK era
+  it("appendix prose that CITES the old constraint does not change the reading", () => {
+    const prose = `-- antes desta migration o CHECK era
 --     alter table public.webhook_lead_captures
 --       add constraint webhook_lead_captures_outcome_check
 --       check (outcome in ('criado', 'duplicado')),
 -- e o card atualizado caía na ponte do 23514.
 `;
-    const lido = ler(TABELA_DA_CAPTACAO, APENDICE_DA_CONSTRAINT, prosa);
-    expect(lido, "a cerca leu um COMENTÁRIO como se fosse definição").toEqual(ESPERADO);
-    expect(lido).toContain("atualizado");
+    const readLocal = read(TABLE_OF_CAPTURE, APPENDIX_OF_CONSTRAINT, prose);
+    expect(readLocal, "a cerca leu um COMENTÁRIO como se fosse definição").toEqual(EXPECTED);
+    expect(readLocal).toContain("atualizado");
   });
 });

@@ -1,7 +1,7 @@
-/** De ONDE o classificador auxiliar tira modelo, provider e credencial. */
+
 import type { LlmResolveOverride } from "../edge/llm/credentials";
 
-/** O que o turno sabe do agente publicado — só o que esta decisão consulta. */
+
 export interface AgenteParaAux {
   model?: string | undefined;
   provider: string;
@@ -15,15 +15,15 @@ export interface AuxModelArgs {
 
 export function auxModelArgs(
   configuredModel: string | undefined,
-  agente: AgenteParaAux | null,
+  agent: AgenteParaAux | null,
 ): AuxModelArgs {
   if (configuredModel !== undefined) return { model: configuredModel };
-  const agentModel = agente?.model;
+  const agentModel = agent?.model;
   if (agentModel === undefined) return {};
   return {
     model: agentModel,
-    ...(agente !== null
-      ? { llmOverride: { provider: agente.provider, credentialId: agente.credentialId } }
+    ...(agent !== null
+      ? { llmOverride: { provider: agent.provider, credentialId: agent.credentialId } }
       : {}),
   };
 }

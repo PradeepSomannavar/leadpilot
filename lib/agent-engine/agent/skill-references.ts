@@ -1,4 +1,4 @@
-/** Leitura de reference de skill instalável (Fase 2 do épico harness — Task 6). */
+
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { LoadedSkill } from './skills';
 
@@ -19,7 +19,7 @@ function referenceEntries(manifest: readonly unknown[]): ManifestEntry[] {
   );
 }
 
-/** Gate de disponibilidade da tool (inbound-turn.ts): só oferece quando há o que ler. */
+
 export function skillHasReferences(skill: LoadedSkill): boolean {
   return referenceEntries(skill.manifest).length > 0;
 }
@@ -28,10 +28,7 @@ export type ReadSkillReferenceResult =
   | { ok: true; skill_name: string; ref_path: string; content: string }
   | { ok: false; error: { code: string; message: string } };
 
-/**
- * `matchedSkills` é SEMPRE skillMatch.matched do turno corrente (closure de
- * inbound-turn.ts) — nunca todas as skills carregadas, por isso pedir uma skill …
- */
+
 export async function readSkillReference(
   deps: { admin: SupabaseClient },
   input: { organizationId: string; matchedSkills: readonly LoadedSkill[]; skillName: string; refPath: string },

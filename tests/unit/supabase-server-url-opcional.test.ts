@@ -12,14 +12,14 @@ import {
   urlDoSupabaseNoServidor,
 } from "@/lib/supabase/url-do-servidor";
 
-const PUBLICA = "https://abcxyz.supabase.co";
+const PUBLIC = "https://abcxyz.supabase.co";
 const PRIVADA = "http://kong:8000";
 
-/** O `env` que os módulos do produto leem — trocado por caso, nunca global. */
+
 function mockDoEnv(over: Record<string, string | undefined>) {
   return {
     env: {
-      NEXT_PUBLIC_SUPABASE_URL: PUBLICA,
+      NEXT_PUBLIC_SUPABASE_URL: PUBLIC,
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-de-teste",
       SUPABASE_SERVICE_ROLE_KEY: "service-de-teste",
       NEXT_PUBLIC_APP_URL: "https://crm.exemplo.com.br",
@@ -43,93 +43,93 @@ const MOCKADOS = [
 ];
 
 afterEach(() => {
-  for (const modulo of MOCKADOS) vi.doUnmock(modulo);
+  for (const mod of MOCKADOS) vi.doUnmock(mod);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-/* ─────────────────────────── AUSENTE: o default é o de sempre ─────────────── */
 
-describe("urlDoSupabaseNoServidor — AUSENTE devolve a URL pública, como antes", () => {
-  it('vazio (o que o .env de toda instalação gera) devolve a pública', () => {
-    expect(urlDoSupabaseNoServidor("", PUBLICA)).toBe(PUBLICA);
+
+describe("urlDoSupabaseNoServidor — AUSENTE returns the public URL, as before", () => {
+  it('empty (what the .env of every installation generates) returns the public', () => {
+    expect(urlDoSupabaseNoServidor("", PUBLIC)).toBe(PUBLIC);
   });
 
-  it("undefined devolve a pública — mock parcial de `env` nos testes", () => {
-    expect(urlDoSupabaseNoServidor(undefined, PUBLICA)).toBe(PUBLICA);
+  it("undefined returns public — partial mock of `env` in tests", () => {
+    expect(urlDoSupabaseNoServidor(undefined, PUBLIC)).toBe(PUBLIC);
   });
 
-  it("só espaços é ausente: é o `.env` escrito à mão com sobra", () => {
-    expect(urlDoSupabaseNoServidor("   ", PUBLICA)).toBe(PUBLICA);
+  it("only spaces are missing: it is `.env` written by hand with excess", () => {
+    expect(urlDoSupabaseNoServidor("   ", PUBLIC)).toBe(PUBLIC);
   });
 
-  /** A asserção é no VALOR, não na presença da chave. */
-  it("o schema do app publica a variável como string opcional (nunca obrigatória)", async () => {
+
+  it("the app's schema publishes the variable as an optional string (never mandatory)", async () => {
     const { env } = await import("@/lib/env");
     expect(env.SUPABASE_SERVER_URL).toBe("http://host.docker.internal:54321");
   });
 });
 
-/* ──────────────────────────── PRESENTE: o servidor muda de casa ──────────── */
 
-describe("urlDoSupabaseNoServidor — PRESENTE aponta o servidor para a URL nova", () => {
-  it("presente: devolve a URL de servidor, e não a pública", () => {
-    expect(urlDoSupabaseNoServidor(PRIVADA, PUBLICA)).toBe(PRIVADA);
+
+describe("urlDoSupabaseNoServidor — PRESENT points the server to the new URL", () => {
+  it("present: returns the server URL, not the public one", () => {
+    expect(urlDoSupabaseNoServidor(PRIVADA, PUBLIC)).toBe(PRIVADA);
   });
 
-  it("presente: o client de servidor pede à URL de servidor e fica na pública", async () => {
+  it("present: the server client asks for the server URL and remains public", async () => {
     vi.doMock("next/headers", () => ({
       cookies: async () => ({ getAll: () => [], set: () => {} }),
     }));
     vi.doMock("@/lib/env", () => mockDoEnv({ SUPABASE_SERVER_URL: PRIVADA }));
 
     const alvos: string[] = [];
-    vi.stubGlobal("fetch", (entrada: string | URL | Request) => {
-      alvos.push(String(entrada));
+    vi.stubGlobal("fetch", (entry: string | URL | Request) => {
+      alvos.push(String(entry));
       return Promise.resolve(new Response("{}", { status: 200 }));
     });
 
     const { createClient } = await import("@/lib/supabase/server");
     const client = await createClient();
 
-    // A BASE é a pública: é dela que o SDK monta os links que este cliente
-    // entrega a terceiros (signedUrl, `data.url`) — o defeito do PR #1786.
-    expect((client as unknown as { supabaseUrl: string }).supabaseUrl).toBe(PUBLICA);
-    // O TRANSPORTE continua sendo o de servidor: a requisição sai pelo caminho
-    // curto, como antes. Ver `lib/supabase/fetch-do-servidor.ts`.
+
+
+    expect((client as unknown as { supabaseUrl: string }).supabaseUrl).toBe(PUBLIC);
+
+
     await client.storage.from("b").createSignedUrl("p.png", 60);
     expect(alvos[0]).toBe(`${PRIVADA}/storage/v1/object/sign/b/p.png`);
   });
 
-  it("presente: o client admin pede à URL de servidor e fica na pública", async () => {
+  it("present: the admin client asks for the server URL and remains public", async () => {
     vi.doMock("@/lib/env", () => mockDoEnv({ SUPABASE_SERVER_URL: PRIVADA }));
 
     const alvos: string[] = [];
-    vi.stubGlobal("fetch", (entrada: string | URL | Request) => {
-      alvos.push(String(entrada));
+    vi.stubGlobal("fetch", (entry: string | URL | Request) => {
+      alvos.push(String(entry));
       return Promise.resolve(new Response("{}", { status: 200 }));
     });
 
     const { createAdminClient } = await import("@/lib/supabase/admin");
     const client = createAdminClient();
 
-    expect((client as unknown as { supabaseUrl: string }).supabaseUrl).toBe(PUBLICA);
+    expect((client as unknown as { supabaseUrl: string }).supabaseUrl).toBe(PUBLIC);
     await client.storage.from("b").createSignedUrl("p.png", 60);
     expect(alvos[0]).toBe(`${PRIVADA}/storage/v1/object/sign/b/p.png`);
   });
 
-  it("presente: o proxy valida a sessão contra a URL de servidor", async () => {
+  it("present: proxy validates the session against the server URL", async () => {
     const vistas: string[] = [];
-    const desvios: ((entrada: string) => Promise<Response>)[] = [];
+    const desvios: ((entry: string) => Promise<Response>)[] = [];
     vi.doMock("@/lib/env", () => mockDoEnv({ SUPABASE_SERVER_URL: PRIVADA }));
     vi.doMock("@supabase/ssr", async () => {
       const real = await vi.importActual<typeof Ssr>("@supabase/ssr");
       return {
         ...real,
-        createServerClient: (url: string, _key: string, _opts: unknown) => {
+        createServerClient: (url: string, key: string, opts: unknown) => {
           vistas.push(url);
-          const opcoes = _opts as { global?: { fetch?: (entrada: string) => Promise<Response> } };
-          if (opcoes.global?.fetch) desvios.push(opcoes.global.fetch);
+          const options = opts as { global?: { fetch?: (entry: string) => Promise<Response> } };
+          if (options.global?.fetch) desvios.push(options.global.fetch);
           return {
             auth: {
               getUser: async () => ({ data: { user: { id: "u1" } } }),
@@ -144,19 +144,19 @@ describe("urlDoSupabaseNoServidor — PRESENTE aponta o servidor para a URL nova
     const { NextRequest } = await import("next/server");
     await proxy(new NextRequest("https://crm.exemplo.com.br/app"));
 
-    expect(vistas).toEqual([PUBLICA]);
+    expect(vistas).toEqual([PUBLIC]);
 
     const alvos: string[] = [];
-    vi.stubGlobal("fetch", (entrada: string | URL | Request) => {
-      alvos.push(String(entrada));
+    vi.stubGlobal("fetch", (entry: string | URL | Request) => {
+      alvos.push(String(entry));
       return Promise.resolve(new Response("{}", { status: 200 }));
     });
-    const desviar = desvios[0] as (entrada: string) => Promise<Response>;
-    await desviar(`${PUBLICA}/auth/v1/user`);
+    const desviar = desvios[0] as (entry: string) => Promise<Response>;
+    await desviar(`${PUBLIC}/auth/v1/user`);
     expect(alvos).toEqual([`${PRIVADA}/auth/v1/user`]);
   });
 
-  it("presente: o health check pergunta ao endereço do servidor", async () => {
+  it("present: health check asks for server address", async () => {
     const alvos: string[] = [];
     vi.doMock("@/lib/env", () =>
       mockDoEnv({
@@ -166,8 +166,8 @@ describe("urlDoSupabaseNoServidor — PRESENTE aponta o servidor para a URL nova
         INTERNAL_SECRET: "segredo-de-teste-com-tamanho-suficiente-1234",
       }),
     );
-    vi.stubGlobal("fetch", (entrada: string | URL | Request) => {
-      alvos.push(String(typeof entrada === "string" ? entrada : (entrada as Request).url ?? entrada));
+    vi.stubGlobal("fetch", (entry: string | URL | Request) => {
+      alvos.push(String(typeof entry === "string" ? entry : (entry as Request).url ?? entry));
       return Promise.resolve(new Response("[]", { status: 200 }));
     });
 
@@ -175,14 +175,14 @@ describe("urlDoSupabaseNoServidor — PRESENTE aponta o servidor para a URL nova
     await GET(new (await import("next/server")).NextRequest("https://crm.exemplo.com.br/api/v1/health"));
 
     expect(alvos.some((a) => a.startsWith(`${PRIVADA}/rest/v1`))).toBe(true);
-    expect(alvos.some((a) => a.startsWith(`${PUBLICA}/rest/v1`))).toBe(false);
+    expect(alvos.some((a) => a.startsWith(`${PUBLIC}/rest/v1`))).toBe(false);
   });
 
-  it("presente: o worker do agente monta o client pela URL de servidor", async () => {
+  it("present: the agent worker mounts the client via the server URL", async () => {
     const vistas: string[] = [];
     vi.doMock("@/lib/agent-engine/env", () => ({
       loadEnv: () => ({
-        NEXT_PUBLIC_SUPABASE_URL: PUBLICA,
+        NEXT_PUBLIC_SUPABASE_URL: PUBLIC,
         SUPABASE_SERVER_URL: PRIVADA,
         SUPABASE_SERVICE_ROLE_KEY: "service-de-teste",
         INTERNAL_AGENT_RUN_STUB: "true",
@@ -202,142 +202,142 @@ describe("urlDoSupabaseNoServidor — PRESENTE aponta o servidor para a URL nova
     const { requestTurnDeps } = await import("@/lib/agent-engine/agent/request-deps");
     const deps = requestTurnDeps();
     expect(vistas).toEqual([PRIVADA]);
-    // E o client realmente saiu com a URL nova — presença de chamada não basta.
+
     expect((deps.crmCfg.supabase as unknown as { supabaseUrl: string }).supabaseUrl).toBe(PRIVADA);
   });
 
-  it("presente: o contrato do WORKER conhece a variável e ela chega inteira", async () => {
+  it("present: the WORKER contract knows the variable and it arrives in one piece", async () => {
     const { loadEnv } = await import("@/lib/agent-engine/env");
     const env = loadEnv({
       NODE_ENV: "test",
       SUPABASE_DB_URL: "postgresql://u:p@localhost:5432/db",
-      NEXT_PUBLIC_SUPABASE_URL: PUBLICA,
+      NEXT_PUBLIC_SUPABASE_URL: PUBLIC,
       SUPABASE_SERVER_URL: PRIVADA,
       SUPABASE_SERVICE_ROLE_KEY: "service-de-teste",
     });
 
     expect(env.SUPABASE_SERVER_URL).toBe(PRIVADA);
-    // E o MESMO resolvedor dos dois runtimes devolve a mesma coisa: o worker
-    // fala com o Kong pelo mesmo endereço que o app.
+
+
     expect(urlDoSupabaseNoServidor(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL)).toBe(PRIVADA);
   });
 
-  it("ausente no worker: o contrato dele não exige a variável", async () => {
-    // `required()` aqui derrubaria o boot de toda instalação que não conhece a
-    // variável — a definição de "quebra quem já instalou".
+  it("absent in the worker: its contract does not require the variable", async () => {
+
+
     const { loadEnv } = await import("@/lib/agent-engine/env");
     const env = loadEnv({
       NODE_ENV: "test",
       SUPABASE_DB_URL: "postgresql://u:p@localhost:5432/db",
-      NEXT_PUBLIC_SUPABASE_URL: PUBLICA,
+      NEXT_PUBLIC_SUPABASE_URL: PUBLIC,
       SUPABASE_SERVICE_ROLE_KEY: "service-de-teste",
     });
 
     expect(env.SUPABASE_SERVER_URL).toBeUndefined();
-    expect(urlDoSupabaseNoServidor(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL)).toBe(PUBLICA);
+    expect(urlDoSupabaseNoServidor(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL)).toBe(PUBLIC);
   });
 });
 
-/* ───────────────────────────────── FORMA DO VALOR ───────────────────────── */
 
-describe("urlDoSupabaseNoServidor — a grafia do `.env` não vira host diferente", () => {
-  it("barra final sai: `http://kong:8000/` e `http://kong:8000` são a mesma rota", () => {
-    expect(urlDoSupabaseNoServidor(`${PRIVADA}/`, PUBLICA)).toBe(PRIVADA);
+
+describe("urlDoSupabaseNoServidor — the spelling of `.env` does not become a different host", () => {
+  it("trailing slash comes out: `http://kong:8000/` and `http://kong:8000` are the same route", () => {
+    expect(urlDoSupabaseNoServidor(`${PRIVADA}/`, PUBLIC)).toBe(PRIVADA);
   });
 
-  it("barras finais repetidas saem todas", () => {
-    expect(urlDoSupabaseNoServidor(`${PRIVADA}///`, PUBLICA)).toBe(PRIVADA);
+  it("repeated trailing bars all come out", () => {
+    expect(urlDoSupabaseNoServidor(`${PRIVADA}///`, PUBLIC)).toBe(PRIVADA);
   });
 
-  it("espaço à direita sai — o Zod NÃO recusa esse caso", () => {
-    expect(urlDoSupabaseNoServidor(`${PRIVADA} `, PUBLICA)).toBe(PRIVADA);
+  it("trailing space comes out — Zod does NOT decline this case", () => {
+    expect(urlDoSupabaseNoServidor(`${PRIVADA} `, PUBLIC)).toBe(PRIVADA);
   });
 
-  it("https numa instalação com Kong reverso vale, e barra final também sai", () => {
-    expect(urlDoSupabaseNoServidor("https://sb-interno.exemplo.com.br///", PUBLICA)).toBe(
+  it("https in an installation with reverse Kong is valid, and trailing slash also comes out", () => {
+    expect(urlDoSupabaseNoServidor("https://sb-interno.exemplo.com.br///", PUBLIC)).toBe(
       "https://sb-interno.exemplo.com.br",
     );
   });
 });
 
-/* ────────────────────────────── VALOR RECUSADO ───────────────────────────── */
 
-describe("urlDoSupabaseNoServidor — o que não é endereço degrada, não derruba", () => {
-  it("endereço sem esquema é recusado e vale a pública", () => {
-    expect(urlDoSupabaseNoServidor("kong:8000", PUBLICA)).toBe(PUBLICA);
+
+describe("urlDoSupabaseNoServidor — what is not an address degrades, does not take down", () => {
+  it("address without a scheme is rejected and goes public", () => {
+    expect(urlDoSupabaseNoServidor("kong:8000", PUBLIC)).toBe(PUBLIC);
   });
 
-  it("esquema que não é http(s) é recusado", () => {
-    expect(urlDoSupabaseNoServidor("file:///etc/passwd", PUBLICA)).toBe(PUBLICA);
+  it("non-http(s) scheme is refused", () => {
+    expect(urlDoSupabaseNoServidor("file:///etc/passwd", PUBLIC)).toBe(PUBLIC);
   });
 
-  it("o valor recusado avisa UMA vez no log, e o aviso não leva o valor", () => {
-    const registro = vi.spyOn(console, "warn").mockImplementation(() => {});
-    urlDoSupabaseNoServidor("kong:8000", PUBLICA);
-    urlDoSupabaseNoServidor("outro-valor-invalido", PUBLICA);
+  it("the rejected value warns ONCE in the log, and the warning does not take the value", () => {
+    const record = vi.spyOn(console, "warn").mockImplementation(() => {});
+    urlDoSupabaseNoServidor("kong:8000", PUBLIC);
+    urlDoSupabaseNoServidor("outro-valor-invalido", PUBLIC);
 
-    // Um aviso por variável: o resolvedor roda em toda requisição de página e
-    // no health de 5 em 5 segundos. Um aviso por chamada enche o log da VPS.
-    expect(registro).toHaveBeenCalledTimes(1);
-    // O valor pode vir com credencial na authority; o log da instalação é
-    // log público. Só o NOME da variável pode aparecer.
-    const linha = registro.mock.calls[0]?.[0] ?? "";
-    expect(linha).not.toContain("kong:8000");
-  });
-});
 
-/* ──────────────── O QUE O SERVIDOR NÃO PODE ENTREGAR AO NAVEGADOR ────────── */
 
-describe("a URL de servidor não vaza para o browser", () => {
-  it("o payload público de <PublicEnvScript/> não cita a variável", () => {
-    const fonte = readFileSync("app/public-env-script.tsx", "utf8");
-    expect(fonte).not.toContain("SUPABASE_SERVER_URL");
-  });
+    expect(record).toHaveBeenCalledTimes(1);
 
-  it("o tipo do que o navegador recebe não declara a variável", () => {
-    const fonte = readFileSync("types/public-env.d.ts", "utf8");
-    expect(fonte).not.toContain("SUPABASE_SERVER_URL");
-  });
 
-  it("o client de browser continua lendo a URL pública", () => {
-    const fonte = readFileSync("lib/supabase/browser.ts", "utf8");
-    expect(fonte).not.toContain("SUPABASE_SERVER_URL");
-    // Controle positivo de VACUIDIDADE: o teste acima passaria com o arquivo
-    // inteiro deletado. A asserção abaixo é a que diz que ele é o lugar certo.
-    expect(fonte).toContain("NEXT_PUBLIC_SUPABASE_URL");
+    const row = record.mock.calls[0]?.[0] ?? "";
+    expect(row).not.toContain("kong:8000");
   });
 });
 
-/* ─────────────────────────── A LIGAÇÃO NOS PONTOS DE USO ────────────────── */
 
-describe("a variável é lida nos três pontos de servidor, e nowhere menos", () => {
-  const pontosDeLeitura = [
+
+describe("the server URL does not leak to the browser", () => {
+  it("the public payload of <PublicEnvScript/> does not quote the variable", () => {
+    const source = readFileSync("app/public-env-script.tsx", "utf8");
+    expect(source).not.toContain("SUPABASE_SERVER_URL");
+  });
+
+  it("the type of what the browser receives does not declare the variable", () => {
+    const source = readFileSync("types/public-env.d.ts", "utf8");
+    expect(source).not.toContain("SUPABASE_SERVER_URL");
+  });
+
+  it("the browser client continues reading the public URL", () => {
+    const source = readFileSync("lib/supabase/browser.ts", "utf8");
+    expect(source).not.toContain("SUPABASE_SERVER_URL");
+
+
+    expect(source).toContain("NEXT_PUBLIC_SUPABASE_URL");
+  });
+});
+
+
+
+describe("the variable is read at the three server points, and nowhere less", () => {
+  const pointsOfReading = [
     "lib/supabase/server.ts",
     "lib/supabase/admin.ts",
     "proxy.ts",
     "app/api/v1/health/route.ts",
   ];
 
-  it("cada um dos pontos de servidor passa pela mesma função", () => {
-    for (const arquivo of pontosDeLeitura) {
-      const fonte = readFileSync(arquivo, "utf8");
-      expect(fonte, `${arquivo} não resolve a URL do servidor`).toContain(
+  it("each of the server points goes through the same function", () => {
+    for (const file of pointsOfReading) {
+      const source = readFileSync(file, "utf8");
+      expect(source, `${file} não resolve a URL do servidor`).toContain(
         "urlDoSupabaseNoServidor(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL)",
       );
     }
   });
 
-  it("nenhum outro arquivo do produto passa a ler a variável", () => {
+  it("no other product file reads the variable", () => {
     const EXTRA = ["lib/agent-engine/agent/request-deps.ts", "workers/agent-worker/main.ts"];
-    const todos = [
+    const all = [
       "lib/supabase/server.ts",
       "lib/supabase/admin.ts",
       "proxy.ts",
       "app/api/v1/health/route.ts",
       ...EXTRA,
     ];
-    for (const arquivo of todos) {
-      expect(readFileSync(arquivo, "utf8"), arquivo).toContain("urlDoSupabaseNoServidor");
+    for (const file of all) {
+      expect(readFileSync(file, "utf8"), file).toContain("urlDoSupabaseNoServidor");
     }
   });
 });

@@ -12,28 +12,28 @@ const cand = (userId: string, lastAssignedAt: number | null, currentLoad = 0): R
   lastAssignedAt,
 });
 
-describe("selectRoundRobin (rodízio real)", () => {
-  it("nenhum elegível ⇒ null", () => {
+describe("selectRoundRobin — actual rotation", () => {
+  it("No eligible attendant returns null", () => {
     expect(selectRoundRobin([])).toBeNull();
   });
 
-  it("nunca-atribuído (null) tem prioridade sobre quem já recebeu", () => {
+  it("Never-assigned null timestamps take priority", () => {
     const picked = selectRoundRobin([cand("b", 1000), cand("a", null)]);
     expect(picked).toBe("a");
   });
 
-  it("entre atribuídos, o mais ANTIGO vem primeiro (rodízio)", () => {
+  it("The OLDEST assignment wins among assigned attendants", () => {
     const picked = selectRoundRobin([cand("recent", 5000), cand("old", 1000)]);
     expect(picked).toBe("old");
   });
 
-  it("empate determinístico por userId", () => {
+  it("Deterministic userId tie-break", () => {
     expect(selectRoundRobin([cand("z", null), cand("a", null)])).toBe("a");
   });
 });
 
-describe("decideRouting — os 5 cenários do acceptance", () => {
-  it("round_robin com elegível ⇒ assign ao elegível (nunca ao inelegível — já filtrado)", () => {
+describe("decideRouting — five acceptance scenarios", () => {
+  it("round_robin assigns an eligible attendant, never an already-filtered ineligible one", () => {
     const action = decideRouting({
       mode: "round_robin",
       alreadyAssigned: false,
@@ -45,7 +45,7 @@ describe("decideRouting — os 5 cenários do acceptance", () => {
     expect(action).toEqual({ kind: "assign", userId: "agent-eligible" });
   });
 
-  it("idempotência: conversa que JÁ tem dono ⇒ skip, nunca reatribui (acceptance 3)", () => {
+  it("Idempotency skips an ALREADY owned conversation without reassignment (acceptance 3)", () => {
     const action = decideRouting({
       mode: "round_robin",
       alreadyAssigned: true,
@@ -57,7 +57,7 @@ describe("decideRouting — os 5 cenários do acceptance", () => {
     expect(action).toEqual({ kind: "skip", reason: "already_assigned" });
   });
 
-  it("sem elegível ⇒ requeue com backoff futuro + attempts++ (acceptance 4)", () => {
+  it("No eligible attendant requeues with future backoff and attempts++ (acceptance 4)", () => {
     const action = decideRouting({
       mode: "round_robin",
       alreadyAssigned: false,
@@ -75,7 +75,7 @@ describe("decideRouting — os 5 cenários do acceptance", () => {
     }
   });
 
-  it("sem elegível após max_retries mantém retry lento e contador limitado", () => {
+  it("Past max_retries, keeps slow retries with a bounded counter", () => {
     const action = decideRouting({
       mode: "round_robin",
       alreadyAssigned: false,
@@ -91,7 +91,7 @@ describe("decideRouting — os 5 cenários do acceptance", () => {
     }
   });
 
-  it("modo manual ⇒ skip, worker não atribui (acceptance 5)", () => {
+  it("Manual mode skips without assignment (acceptance 5)", () => {
     const action = decideRouting({
       mode: "manual",
       alreadyAssigned: false,
@@ -103,7 +103,7 @@ describe("decideRouting — os 5 cenários do acceptance", () => {
     expect(action).toEqual({ kind: "skip", reason: "manual_mode" });
   });
 
-  it("modo desconhecido ⇒ skip defensivo, no-op (nunca roteia o que a tela não oferece)", () => {
+  it("Unknown mode defensively skips, never routing unsupported screen modes", () => {
     const action = decideRouting({
       mode: "telefone",
       alreadyAssigned: false,
@@ -116,10 +116,10 @@ describe("decideRouting — os 5 cenários do acceptance", () => {
   });
 });
 
-describe("modo load — roteia por menor carga (issue #1539)", () => {
+describe("Load mode routes to the lowest load (issue #1539)", () => {
   const configLoad = routingConfigSchema.parse({ mode: "load" });
 
-  const decidir = (eligibles: RoutingCandidate[]) =>
+  const decide = (eligibles: RoutingCandidate[]) =>
     decideRouting({
       mode: "load",
       alreadyAssigned: false,
@@ -129,27 +129,27 @@ describe("modo load — roteia por menor carga (issue #1539)", () => {
       now: NOW,
     });
 
-  it("o schema ACEITA o modo load (era o 'inalcançável' pós-MVP do G1-06b)", () => {
+  it("Schema ACCEPTS load mode, previously unreachable after G1-06b MVP", () => {
     expect(configLoad.mode).toBe("load");
   });
 
-  it("cargas 3 e 1 ⇒ a conversa vai para o de carga 1 (critério de aceite)", () => {
-    const action = decidir([cand("ana", 9000, 1), cand("bruno", null, 3)]);
+  it("Loads 3 and 1 route to load 1 (acceptance criterion)", () => {
+    const action = decide([cand("ana", 9000, 1), cand("bruno", null, 3)]);
     expect(action).toEqual({ kind: "assign", userId: "ana" });
   });
 
-  it("empate de carga ⇒ desempate pelo rodízio (quem há mais tempo sem receber)", () => {
-    const action = decidir([cand("recebeu-agora", 5000, 2), cand("sem-receber", 1000, 2)]);
+  it("Equal loads break ties by longest time since assignment", () => {
+    const action = decide([cand("recebeu-agora", 5000, 2), cand("sem-receber", 1000, 2)]);
     expect(action).toEqual({ kind: "assign", userId: "sem-receber" });
   });
 
-  it("três cargas distintas => o de MENOR carga ganha, mesmo sendo o último da lista", () => {
-    const action = decidir([cand("carga-3", null, 3), cand("folgado", null, 1), cand("carga-2", null, 2)]);
+  it("The LOWEST of three loads wins even last in the list", () => {
+    const action = decide([cand("carga-3", null, 3), cand("folgado", null, 1), cand("carga-2", null, 2)]);
     expect(action).toEqual({ kind: "assign", userId: "folgado" });
   });
 
-  it("sem elegível ⇒ requeue com backoff da config (mesma régua do round_robin)", () => {
-    const action = decidir([]);
+  it("No eligible attendant uses configured requeue backoff like round_robin", () => {
+    const action = decide([]);
     expect(action.kind).toBe("requeue");
     if (action.kind === "requeue") {
       expect(action.attempts).toBe(1);
@@ -158,95 +158,84 @@ describe("modo load — roteia por menor carga (issue #1539)", () => {
   });
 });
 
-describe("regras por número (#2331) — resolverRoteamentoPorNumero", () => {
-  // A organização distribui por CARGA. Os números abaixo discordam dela de
-  // propósito: é o caso "cada número faz uma coisa".
-  const daOrganizacao = routingConfigSchema.parse({ mode: "load" });
+describe("Per-number rules (#2331) — resolve routing by number", () => {
+  const ofOrganization = routingConfigSchema.parse({ mode: "load" });
 
-  it("canal com regra própria NÃO usa a regra da organização: dois números, modos diferentes, cada um respeitado", () => {
-    const numeroOficial = resolverRoteamentoPorNumero(daOrganizacao, {
+  it("Own channel rules override organization rules; two numbers respect distinct modes", () => {
+    const numberOfficial = resolverRoteamentoPorNumero(ofOrganization, {
       distribution_mode: "round_robin",
       default_assignee_user_id: null,
     });
-    const numeroDoSetor = resolverRoteamentoPorNumero(daOrganizacao, {
+    const numberOfSector = resolverRoteamentoPorNumero(ofOrganization, {
       distribution_mode: "manual",
       default_assignee_user_id: null,
     });
 
-    // Cada número com o SEU modo — e nenhum dos dois é o "load" da organização.
-    expect(numeroOficial.mode).toBe("round_robin");
-    expect(numeroDoSetor.mode).toBe("manual");
-    expect(numeroOficial.mode).not.toBe(daOrganizacao.mode);
-    expect(numeroDoSetor.mode).not.toBe(daOrganizacao.mode);
+    expect(numberOfficial.mode).toBe("round_robin");
+    expect(numberOfSector.mode).toBe("manual");
+    expect(numberOfficial.mode).not.toBe(ofOrganization.mode);
+    expect(numberOfSector.mode).not.toBe(ofOrganization.mode);
 
-    // E a decisão segue o modo do NÚMERO, não o da organização: a mesma conversa
-    // sem dono é distribuída no número oficial e deixada na fila no do setor.
-    const noOficial = decideRouting({
-      mode: numeroOficial.mode, alreadyAssigned: false, eligibles: [cand("ana", null)],
-      config: daOrganizacao, attempts: 0, now: NOW,
+    const inOfficial = decideRouting({
+      mode: numberOfficial.mode, alreadyAssigned: false, eligibles: [cand("ana", null)],
+      config: ofOrganization, attempts: 0, now: NOW,
     });
-    const noSetor = decideRouting({
-      mode: numeroDoSetor.mode, alreadyAssigned: false, eligibles: [cand("ana", null)],
-      config: daOrganizacao, attempts: 0, now: NOW,
+    const inSector = decideRouting({
+      mode: numberOfSector.mode, alreadyAssigned: false, eligibles: [cand("ana", null)],
+      config: ofOrganization, attempts: 0, now: NOW,
     });
-    expect(noOficial).toEqual({ kind: "assign", userId: "ana" });
-    expect(noSetor).toEqual({ kind: "skip", reason: "manual_mode" });
+    expect(inOfficial).toEqual({ kind: "assign", userId: "ana" });
+    expect(inSector).toEqual({ kind: "skip", reason: "manual_mode" });
   });
 
-  it("canal SEM regra (policy ausente) cai no comportamento da organização", () => {
-    const semPolicy = resolverRoteamentoPorNumero(daOrganizacao, null);
-    expect(semPolicy).toEqual({ mode: "load", defaultAssigneeUserId: null });
+  it("Missing channel policy falls back to organization behavior", () => {
+    const withoutPolicy = resolverRoteamentoPorNumero(ofOrganization, null);
+    expect(withoutPolicy).toEqual({ mode: "load", defaultAssigneeUserId: null });
 
-    // O outro estado real de "sem regra": a linha existe (o número tem
-    // responsáveis restritos), mas nenhuma das duas colunas foi preenchida.
-    const semModoProprio = resolverRoteamentoPorNumero(daOrganizacao, {
+    const withoutModeOwn = resolverRoteamentoPorNumero(ofOrganization, {
       distribution_mode: null,
       default_assignee_user_id: null,
     });
-    expect(semModoProprio).toEqual({ mode: "load", defaultAssigneeUserId: null });
+    expect(withoutModeOwn).toEqual({ mode: "load", defaultAssigneeUserId: null });
 
-    // E a organização MANUAL (o padrão do produto) continua sendo manual no
-    // número sem regra: a herança não inventa modo novo.
-    const organizacaoManual = routingConfigSchema.parse({ mode: "manual" });
-    expect(resolverRoteamentoPorNumero(organizacaoManual, null).mode).toBe("manual");
-    expect(resolverRoteamentoPorNumero(organizacaoManual, {
+    const organizationManual = routingConfigSchema.parse({ mode: "manual" });
+    expect(resolverRoteamentoPorNumero(organizationManual, null).mode).toBe("manual");
+    expect(resolverRoteamentoPorNumero(organizationManual, {
       distribution_mode: null, default_assignee_user_id: null,
     }).mode).toBe("manual");
   });
 
-  it("atendente de destino padrão do número manda mais que o modo (entrega direta)", () => {
-    // Caso real da issue: o segundo número conectado por QR Code entrega TUDO a
-    // uma pessoa específica, sem passar pela distribuição.
-    const doSegundoNumero = resolverRoteamentoPorNumero(daOrganizacao, {
+  it("A number's default attendant overrides mode through direct delivery", () => {
+    const ofSecondNumber = resolverRoteamentoPorNumero(ofOrganization, {
       distribution_mode: "round_robin",
       default_assignee_user_id: "bruno",
     });
-    expect(doSegundoNumero.defaultAssigneeUserId).toBe("bruno");
+    expect(ofSecondNumber.defaultAssigneeUserId).toBe("bruno");
 
     const action = decideRouting({
-      mode: doSegundoNumero.mode,
+      mode: ofSecondNumber.mode,
       alreadyAssigned: false,
       eligibles: [cand("ana", null, 1), cand("bruno", null, 7)],
-      config: daOrganizacao,
-      defaultAssigneeUserId: doSegundoNumero.defaultAssigneeUserId,
+      config: ofOrganization,
+      defaultAssigneeUserId: ofSecondNumber.defaultAssigneeUserId,
       attempts: 0,
       now: NOW,
     });
     expect(action).toEqual({ kind: "assign", userId: "bruno" });
   });
 
-  it("sem destino padrão o modo decide: nada de entrega direta por acidente", () => {
+  it("Without a default destination, mode decides without accidental direct delivery", () => {
     const action = decideRouting({
       mode: "round_robin", alreadyAssigned: false, eligibles: [cand("ana", null)],
-      config: daOrganizacao, defaultAssigneeUserId: null, attempts: 0, now: NOW,
+      config: ofOrganization, defaultAssigneeUserId: null, attempts: 0, now: NOW,
     });
     expect(action).toEqual({ kind: "assign", userId: "ana" });
   });
 
-  it("idempotência vence o destino padrão: conversa que já tem dono não é reatribuída", () => {
+  it("Idempotency overrides the default destination; owned conversations are not reassigned", () => {
     const action = decideRouting({
       mode: "round_robin", alreadyAssigned: true, eligibles: [],
-      config: daOrganizacao, defaultAssigneeUserId: "bruno", attempts: 0, now: NOW,
+      config: ofOrganization, defaultAssigneeUserId: "bruno", attempts: 0, now: NOW,
     });
     expect(action).toEqual({ kind: "skip", reason: "already_assigned" });
   });

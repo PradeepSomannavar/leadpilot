@@ -39,7 +39,7 @@ vi.mock("@/hooks/inbox/useCloseConversation", () => ({
   useCloseConversation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
-/** O filtro vira sonda: ele diz em que aba e com que etiqueta a tela abriu. */
+
 vi.mock("@/components/inbox/InboxFilters", () => ({
   InboxFilters: ({ value }: { value: { tab: string; tag?: string } }) => (
     <div data-testid="filtro">{`${value.tab}|${value.tag ?? "sem-etiqueta"}`}</div>
@@ -59,7 +59,7 @@ vi.mock("@/components/inbox/JanelaFechadaAviso", () => ({ JanelaFechadaAviso: ()
 
 import { InboxLayout } from "@/components/inbox/InboxLayout";
 
-function montar() {
+function build() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -68,38 +68,38 @@ function montar() {
   );
 }
 
-function pedidosDaLista(): URLSearchParams[] {
+function ordersOfList(): URLSearchParams[] {
   return get.mock.calls
     .map((c) => String(c[0] ?? ""))
     .filter((u) => u.startsWith("/api/v1/conversations?"))
     .map((u) => new URLSearchParams(u.split("?")[1]));
 }
 
-describe("inbox aberto pelo link do relatório Por etiqueta", () => {
+describe("inbox opened by report link By label", () => {
   beforeEach(() => {
     get.mockClear();
   });
 
-  it("?filter=all&tag=vip abre na aba Todas, sem recorte, pedindo só a etiqueta", async () => {
+  it("?filter=all&tag=vip opens in the All tab, without cropping, asking only for the tag", async () => {
     window.history.replaceState(null, "", "/app/inbox?filter=all&tag=vip");
-    montar();
+    build();
 
     expect(screen.getByTestId("filtro")).toHaveTextContent("all|vip");
-    await waitFor(() => expect(pedidosDaLista().length).toBeGreaterThan(0));
-    for (const qs of pedidosDaLista()) {
+    await waitFor(() => expect(ordersOfList().length).toBeGreaterThan(0));
+    for (const qs of ordersOfList()) {
       expect(qs.getAll("tag")).toEqual(["vip"]);
-      // A aba Todas não recorta: nem o comando da Fila, nem status.
+
       expect(qs.get("comando")).toBeNull();
       expect(qs.get("status")).toBeNull();
     }
   });
 
-  it("sem ?tag=, o pedido sai sem etiqueta, como antes", async () => {
+  it("without ?tag=, the order leaves without a tag, as before", async () => {
     window.history.replaceState(null, "", "/app/inbox?filter=all");
-    montar();
+    build();
 
     expect(screen.getByTestId("filtro")).toHaveTextContent("all|sem-etiqueta");
-    await waitFor(() => expect(pedidosDaLista().length).toBeGreaterThan(0));
-    for (const qs of pedidosDaLista()) expect(qs.getAll("tag")).toEqual([]);
+    await waitFor(() => expect(ordersOfList().length).toBeGreaterThan(0));
+    for (const qs of ordersOfList()) expect(qs.getAll("tag")).toEqual([]);
   });
 });

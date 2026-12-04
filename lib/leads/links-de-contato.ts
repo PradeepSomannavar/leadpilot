@@ -1,12 +1,9 @@
-/**
- * Links do CONTATO (Instagram, site, Google Meu Negócio…) — o que o funil
- * mostra ao lado de telefone e e-mail.
- */
+
 
 export const TIPOS_DE_LINK = [
   { id: "instagram", rotulo: "Instagram", curto: "IG" },
-  // O endereço que a empresa põe na bio do perfil (uma página de links, um
-  // catálogo, a agenda). Não é "Site":
+
+
   { id: "bio", rotulo: "Link in bio", curto: "Bio" },
   { id: "site", rotulo: "Website", curto: "Website" },
   { id: "google_meu_negocio", rotulo: "Google Business Profile", curto: "Google" },
@@ -19,10 +16,7 @@ export const TIPOS_DE_LINK = [
 
 export type TipoDeLink = (typeof TIPOS_DE_LINK)[number]["id"];
 
-/**
- * Um único exemplo, sem nome de rede nenhuma: o código que embarca na imagem do
- * cliente não hardcoda host de terceiro (`tests/unit/branding.test.ts`), e o …
- */
+
 export const EXEMPLO_DE_LINK = "https://…";
 
 export const PREFIXO_DA_CHAVE = "link_";
@@ -30,103 +24,97 @@ export const TAMANHO_MAXIMO_DO_LINK = 1000;
 
 export type LinksDoContato = Partial<Record<TipoDeLink, string>>;
 
-/** Um link já validado, pronto para virar `<a>`. */
+
 export interface LinkExibivel {
   tipo: TipoDeLink;
   href: string;
 }
 
-export function chaveDoLink(tipo: TipoDeLink): string {
-  return `${PREFIXO_DA_CHAVE}${tipo}`;
+export function chaveDoLink(type: TipoDeLink): string {
+  return `${PREFIXO_DA_CHAVE}${type}`;
 }
 
-/** O que o usuário digitou → uma URL http(s) segura, ou `null`. */
-export function normalizarLink(bruto: string | null | undefined): string | null {
-  const texto = (bruto ?? "").trim();
-  if (!texto || texto.length > TAMANHO_MAXIMO_DO_LINK) return null;
-  if (texto.startsWith("@")) return null;
 
-  // Sem esquema → https. Com QUALQUER esquema, ele é examinado abaixo: é o que
-  // faz `javascript:…` cair no protocolo em vez de virar "https://javascript:…".
-  const comEsquema = /^[a-z][a-z0-9+.-]*:/i.test(texto) ? texto : `https://${texto}`;
+export function normalizarLink(raw: string | null | undefined): string | null {
+  const text = (raw ?? "").trim();
+  if (!text || text.length > TAMANHO_MAXIMO_DO_LINK) return null;
+  if (text.startsWith("@")) return null;
+
+
+
+  const withSchema = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`;
   let url: URL;
   try {
-    url = new URL(comEsquema);
+    url = new URL(withSchema);
   } catch {
     return null;
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-  // "loja" sozinho não é endereço: exige ao menos um ponto no host.
+
   if (!url.hostname.includes(".")) return null;
   return url.href;
 }
 
-/** Os valores CRUS gravados (o que a pessoa digitou), por tipo. */
+
 export function lerLinks(customFields: Record<string, unknown> | null | undefined): LinksDoContato {
   const links: LinksDoContato = {};
   for (const { id } of TIPOS_DE_LINK) {
-    const valor = customFields?.[chaveDoLink(id)];
-    if (typeof valor === "string" && valor.trim()) links[id] = valor.trim();
+    const value = customFields?.[chaveDoLink(id)];
+    if (typeof value === "string" && value.trim()) links[id] = value.trim();
   }
   return links;
 }
 
-/** Só o que é exibível: valor gravado E válido, na ordem do catálogo. */
+
 export function linksParaExibir(
   customFields: Record<string, unknown> | null | undefined,
 ): LinkExibivel[] {
   const links = lerLinks(customFields);
-  const saida: LinkExibivel[] = [];
+  const output: LinkExibivel[] = [];
   for (const { id } of TIPOS_DE_LINK) {
     const href = normalizarLink(links[id]);
-    if (href) saida.push({ tipo: id, href });
+    if (href) output.push({ tipo: id, href });
   }
-  return saida;
+  return output;
 }
 
-/** Tipos cujo texto está preenchido mas NÃO vira link — para o formulário avisar. */
+
 export function tiposInvalidos(links: LinksDoContato): TipoDeLink[] {
   return TIPOS_DE_LINK.filter(({ id }) => {
-    const valor = (links[id] ?? "").trim();
-    return valor !== "" && normalizarLink(valor) === null;
+    const value = (links[id] ?? "").trim();
+    return value !== "" && normalizarLink(value) === null;
   }).map(({ id }) => id);
 }
 
-/**
- * O `custom_fields` NOVO: tudo o que não é link fica como estava; os links vêm
- * de `links`.
- */
+
 export function aplicarLinks(
   customFields: Record<string, unknown> | null | undefined,
   links: LinksDoContato,
 ): Record<string, unknown> {
-  const chavesNossas = new Set<string>(TIPOS_DE_LINK.map(({ id }) => chaveDoLink(id)));
-  const saida: Record<string, unknown> = {};
-  for (const [chave, valor] of Object.entries(customFields ?? {})) {
-    if (!chavesNossas.has(chave)) saida[chave] = valor;
+  const keysOurs = new Set<string>(TIPOS_DE_LINK.map(({ id }) => chaveDoLink(id)));
+  const output: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(customFields ?? {})) {
+    if (!keysOurs.has(key)) output[key] = value;
   }
   for (const { id } of TIPOS_DE_LINK) {
-    const valor = (links[id] ?? "").trim();
-    if (valor) saida[chaveDoLink(id)] = valor;
+    const value = (links[id] ?? "").trim();
+    if (value) output[chaveDoLink(id)] = value;
   }
-  return saida;
+  return output;
 }
 
-/**
- * O `custom_fields` NOVO tocando SÓ o link cujo texto mudou de `inicial` para
- * `editado`.
- */
+
 export function aplicarLinksAlterados(
   customFields: Record<string, unknown> | null | undefined,
-  inicial: LinksDoContato,
-  editado: LinksDoContato,
+  initial: LinksDoContato,
+  edited: LinksDoContato,
 ): Record<string, unknown> {
-  const saida: Record<string, unknown> = { ...(customFields ?? {}) };
+  const output: Record<string, unknown> = { ...(customFields ?? {}) };
   for (const { id } of TIPOS_DE_LINK) {
-    const novo = (editado[id] ?? "").trim();
-    if (novo === (inicial[id] ?? "").trim()) continue;
-    if (novo) saida[chaveDoLink(id)] = novo;
-    else delete saida[chaveDoLink(id)];
+    const newValue = (edited[id] ?? "").trim();
+    if (newValue === (initial[id] ?? "").trim()) continue;
+    if (newValue) output[chaveDoLink(id)] = newValue;
+    else delete output[chaveDoLink(id)];
   }
-  return saida;
+  return output;
 }

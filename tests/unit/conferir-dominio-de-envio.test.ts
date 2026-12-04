@@ -1,16 +1,16 @@
-/** Porta real da action; providers e DNS substituídos só neste teste unitário. */
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const { conferirNoDns, carregar, oficial, admin, loggerError } = vi.hoisted(() => ({
+const { conferirNoDns: checkInDns, carregar: load, oficial: official, admin, loggerError } = vi.hoisted(() => ({
   conferirNoDns: vi.fn(),
   carregar: vi.fn(),
   oficial: vi.fn(),
   admin: vi.fn(),
   loggerError: vi.fn(),
 }));
-vi.mock("@/lib/email/dominio-de-envio-dns", () => ({ conferirDominioDeEnvio: conferirNoDns }));
+vi.mock("@/lib/email/dominio-de-envio-dns", () => ({ conferirDominioDeEnvio: checkInDns }));
 vi.mock("@/lib/email/resend-da-organizacao", () => ({
-  carregarContaResend: carregar,
-  dominioOficialDaContaResend: oficial,
+  carregarContaResend: load,
+  dominioOficialDaContaResend: official,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: admin }));
 vi.mock("@/lib/auth/server", () => ({
@@ -26,9 +26,9 @@ import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
 import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { dominioOficial } from "@/tests/fixtures/email-dominio-oficial";
-const CONTA = { apiKey: "re_fixture_apenas_unit", fromEmail: "contato@lojadaana.com" };
+const ACCOUNT = { apiKey: "re_fixture_apenas_unit", fromEmail: "contato@lojadaana.com" };
 const DOMINIO = dominioOficial();
-const DIAGNOSTICO = {
+const DIAGNOSIS = {
   dominio: "lojadaana.com",
   registros: [],
   bloqueios: [],
@@ -45,74 +45,74 @@ beforeEach(() => {
   vi.mocked(mfaEmDivida).mockResolvedValue(false);
   vi.mocked(supportWriteError).mockReturnValue(null);
   admin.mockReturnValue({ fixture: "admin" });
-  carregar.mockResolvedValue(CONTA);
-  oficial.mockResolvedValue({ ok: true, dominio: DOMINIO });
-  conferirNoDns.mockResolvedValue({ ok: true, diagnostico: DIAGNOSTICO });
+  load.mockResolvedValue(ACCOUNT);
+  official.mockResolvedValue({ ok: true, dominio: DOMINIO });
+  checkInDns.mockResolvedValue({ ok: true, diagnostico: DIAGNOSIS });
 });
-describe("as portas vêm antes de credencial, provedor e DNS", () => {
-  it.each(["sessao", "suporte", "tenant", "papel", "mfa"] as const)("barra %s sem efeito", async (porta) => {
-    if (porta === "sessao") vi.mocked(loadAuthUser).mockResolvedValue(null as never);
-    if (porta === "suporte") vi.mocked(supportWriteError).mockReturnValue({ ok: false } as never);
-    if (porta === "tenant") vi.mocked(resolveActiveOrg).mockResolvedValue(null as never);
-    if (porta === "papel") vi.mocked(podeAdministrarEmpresa).mockReturnValue(false);
-    if (porta === "mfa") vi.mocked(mfaEmDivida).mockResolvedValue(true);
+describe("ports come before credential, provider and DNS", () => {
+  it.each(["sessao", "suporte", "tenant", "papel", "mfa"] as const)("bar %s no effect", async (port) => {
+    if (port === "sessao") vi.mocked(loadAuthUser).mockResolvedValue(null as never);
+    if (port === "suporte") vi.mocked(supportWriteError).mockReturnValue({ ok: false } as never);
+    if (port === "tenant") vi.mocked(resolveActiveOrg).mockResolvedValue(null as never);
+    if (port === "papel") vi.mocked(podeAdministrarEmpresa).mockReturnValue(false);
+    if (port === "mfa") vi.mocked(mfaEmDivida).mockResolvedValue(true);
     const error = {
       sessao: "unauthenticated",
       suporte: "forbidden_role",
       tenant: "forbidden_tenant",
       papel: "forbidden_role",
       mfa: "mfa_required",
-    }[porta];
+    }[port];
     expect(await conferirDominioDeEnvio()).toEqual({ ok: false, error });
     expect(admin).not.toHaveBeenCalled();
-    expect(carregar).not.toHaveBeenCalled();
-    expect(oficial).not.toHaveBeenCalled();
-    expect(conferirNoDns).not.toHaveBeenCalled();
-    if (porta === "papel") expect(mfaEmDivida).not.toHaveBeenCalled();
+    expect(load).not.toHaveBeenCalled();
+    expect(official).not.toHaveBeenCalled();
+    expect(checkInDns).not.toHaveBeenCalled();
+    if (port === "papel") expect(mfaEmDivida).not.toHaveBeenCalled();
   });
 });
-describe("a conta do tenant determina o domínio", () => {
-  it("argumentos extras não escolhem domínio nem organização", async () => {
+describe("the tenant account determines the domain", () => {
+  it("extra arguments do not choose domain or organization", async () => {
     const r = await Reflect.apply(conferirDominioDeEnvio, undefined, [
       "servidor.interno",
       "org-invasora",
     ]);
-    expect(carregar).toHaveBeenCalledWith({ fixture: "admin" }, "org-1");
-    expect(oficial).toHaveBeenCalledWith(CONTA);
-    expect(conferirNoDns).toHaveBeenCalledWith(DOMINIO);
-    expect(r).toEqual({ ok: true, diagnostico: DIAGNOSTICO });
-    expect(JSON.stringify(r)).not.toContain(CONTA.apiKey);
+    expect(load).toHaveBeenCalledWith({ fixture: "admin" }, "org-1");
+    expect(official).toHaveBeenCalledWith(ACCOUNT);
+    expect(checkInDns).toHaveBeenCalledWith(DOMINIO);
+    expect(r).toEqual({ ok: true, diagnostico: DIAGNOSIS });
+    expect(JSON.stringify(r)).not.toContain(ACCOUNT.apiKey);
   });
-  it("ausência de conta não consulta provider nem DNS", async () => {
-    carregar.mockResolvedValue(null);
+  it("absence of account does not consult provider or DNS", async () => {
+    load.mockResolvedValue(null);
     expect(await conferirDominioDeEnvio()).toEqual({ ok: false, error: "conta_nao_conectada" });
-    expect(oficial).not.toHaveBeenCalled();
-    expect(conferirNoDns).not.toHaveBeenCalled();
+    expect(official).not.toHaveBeenCalled();
+    expect(checkInDns).not.toHaveBeenCalled();
   });
-  it("conta ilegível é falha, sem consultar como se não estivesse configurada", async () => {
-    carregar.mockRejectedValue(new Error(CONTA.apiKey));
+  it("unreadable account is a failure, without consulting as if it was not configured", async () => {
+    load.mockRejectedValue(new Error(ACCOUNT.apiKey));
     const r = await conferirDominioDeEnvio();
     expect(r).toEqual({ ok: false, error: "conta_indisponivel" });
-    expect(oficial).not.toHaveBeenCalled();
-    expect(JSON.stringify(r)).not.toContain(CONTA.apiKey);
+    expect(official).not.toHaveBeenCalled();
+    expect(JSON.stringify(r)).not.toContain(ACCOUNT.apiKey);
   });
-  it("recusa oficial permanece nomeada e não faz DNS", async () => {
-    oficial.mockResolvedValue({ ok: false, motivo: "permissao_insuficiente" });
+  it("official refusal remains named and does not do DNS", async () => {
+    official.mockResolvedValue({ ok: false, motivo: "permissao_insuficiente" });
     expect(await conferirDominioDeEnvio()).toEqual({ ok: false, error: "permissao_insuficiente" });
-    expect(conferirNoDns).not.toHaveBeenCalled();
+    expect(checkInDns).not.toHaveBeenCalled();
   });
-  it("domínio inválido é recusa da camada própria", async () => {
-    conferirNoDns.mockResolvedValue({
+  it("invalid domain is refusal of the layer itself", async () => {
+    checkInDns.mockResolvedValue({
       ok: false,
       motivo: "dominio_invalido",
       bloqueios: ["domínio inválido"],
     });
     expect(await conferirDominioDeEnvio()).toEqual({ ok: false, error: "dominio_invalido" });
   });
-  it("exceção inesperada vira recusa sem logar a mensagem do transporte", async () => {
-    conferirNoDns.mockRejectedValue(new Error(CONTA.apiKey));
+  it("unexpected exception becomes refusal without logging the transport message", async () => {
+    checkInDns.mockRejectedValue(new Error(ACCOUNT.apiKey));
     expect(await conferirDominioDeEnvio()).toEqual({ ok: false, error: "consulta_indisponivel" });
     expect(loggerError).toHaveBeenCalled();
-    expect(JSON.stringify(loggerError.mock.calls)).not.toContain(CONTA.apiKey);
+    expect(JSON.stringify(loggerError.mock.calls)).not.toContain(ACCOUNT.apiKey);
   });
 });

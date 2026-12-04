@@ -1,7 +1,4 @@
-/**
- * Pessoa no comando na hora do TURNO do fluxo — a política de handoff aplicada
- * também quando ninguém emitiu `ai.handoff_triggered`.
- */
+
 import type pg from 'pg';
 
 import { isLeadInHandoff } from '@/lib/agent-engine/agent/human-handoff';
@@ -12,20 +9,17 @@ export type DesfechoDaPessoaNoComando = { kind: 'adiada'; ate: Date } | { kind: 
 
 export async function aplicarPessoaNoComandoAoTurno(
   pool: pg.Pool,
-  alvo: {
+  target: {
     organizationId: string;
     enrollmentId: string;
     nodeId: string;
     contactId: string;
-    /**
-     * O passo manda texto pronto (`fixed_body` ou modelo). Só ele aproveita a
-     * opção `send_when_assigned`:
-     */
+
     passoDeTexto: boolean;
   },
-  agora: Date,
+  now: Date,
 ): Promise<DesfechoDaPessoaNoComando> {
-  if (!(await isLeadInHandoff(pool, alvo.organizationId, alvo.contactId))) return null;
+  if (!(await isLeadInHandoff(pool, target.organizationId, target.contactId))) return null;
 
   const { rows } = await pool.query<{
     status: string;
@@ -42,27 +36,27 @@ export async function aplicarPessoaNoComandoAoTurno(
        from followup_enrollments e
        join followup_flow_pointers p on p.id = e.pointer_id and p.organization_id = e.organization_id
       where e.organization_id = $1 and e.id = $2`,
-    [alvo.organizationId, alvo.enrollmentId],
+    [target.organizationId, target.enrollmentId],
   );
-  const linha = rows[0];
-  if (!linha) return null;
-  if (linha.current_node_id !== alvo.nodeId) return null;
-  if (linha.status !== 'active' && linha.status !== 'waiting_reply') return null;
-  // Ausente vale `pause`, o default da coluna — a mesma leitura da varredura.
-  const politica = linha.handoff_policy === 'allow' || linha.handoff_policy === 'cancel' ? linha.handoff_policy : 'pause';
-  if (politica === 'allow') return null;
+  const row = rows[0];
+  if (!row) return null;
+  if (row.current_node_id !== target.nodeId) return null;
+  if (row.status !== 'active' && row.status !== 'waiting_reply') return null;
 
-  // #3974 — A OPÇÃO POR FLUXO VENCE A POSSE, NÃO O HANDOFF.
-  if (linha.send_when_assigned === true && alvo.passoDeTexto) {
-    const estado = await lerEstadoDoComando(pool, alvo);
-    if (opcaoLiberaEnvio(true, estado)) return null;
+  const policy = row.handoff_policy === 'allow' || row.handoff_policy === 'cancel' ? row.handoff_policy : 'pause';
+  if (policy === 'allow') return null;
+
+
+  if (row.send_when_assigned === true && target.passoDeTexto) {
+    const state = await lerEstadoDoComando(pool, target);
+    if (opcaoLiberaEnvio(true, state)) return null;
   }
 
-  if (politica === 'pause') {
-    const teto = agora.getTime() + ACTION_RECHECK_MAX_MS;
-    // Silêncio sem fim (`infinity`), já vencido ou ausente (a trava é `force_human`): confere de novo no teto.
-    const fim = linha.fim_do_silencio_ms ?? teto;
-    return { kind: 'adiada', ate: new Date(fim > agora.getTime() ? Math.min(fim, teto) : teto) };
+  if (policy === 'pause') {
+    const cap = now.getTime() + ACTION_RECHECK_MAX_MS;
+
+    const end = row.fim_do_silencio_ms ?? cap;
+    return { kind: 'adiada', ate: new Date(end > now.getTime() ? Math.min(end, cap) : cap) };
   }
 
   // O evento e a mudança de estado andam juntos: sem o evento (já aplicado
@@ -86,11 +80,11 @@ export async function aplicarPessoaNoComandoAoTurno(
       where organization_id = $1 and id = $2 and status in ('active', 'waiting_reply')
         and exists (select 1 from ev)`,
     [
-      alvo.organizationId,
-      alvo.enrollmentId,
-      linha.current_node_id,
-      `pessoa_no_comando:${linha.current_node_id}:${linha.steps_taken}`,
-      agora.toISOString(),
+      target.organizationId,
+      target.enrollmentId,
+      row.current_node_id,
+      `pessoa_no_comando:${row.current_node_id}:${row.steps_taken}`,
+      now.toISOString(),
     ],
   );
   return rowCount ? { kind: 'cancelada' } : null;

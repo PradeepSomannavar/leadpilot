@@ -1,7 +1,6 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-/** O QUE O AGENTE APRENDEU DESTE MATERIAL. */
 import { useQuery } from "@tanstack/react-query";
 
 import {
@@ -13,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api/client";
 
-interface Trecho {
+interface Excerpt {
   id: string;
   position: number;
   content: string;
@@ -21,9 +20,9 @@ interface Trecho {
   metadata: Record<string, unknown> | null;
 }
 
-interface Resposta {
+interface Response {
   nome: string;
-  trechos: Trecho[];
+  trechos: Excerpt[];
   total: number;
   truncado?: boolean;
 }
@@ -35,25 +34,25 @@ interface Props {
   onFechar: () => void;
 }
 
-export function TrechosDoMaterialDialog({ sourceId, nome, aberto, onFechar }: Props) {
+export function TrechosDoMaterialDialog({ sourceId, nome: name, aberto: openLocal, onFechar: onClose }: Props) {
   const t = useT();
   const { data, isLoading, isError } = useQuery({
     queryKey: ["ai", "knowledge", "trechos", sourceId],
     queryFn: async () => {
-      const res = await apiClient.get<{ data: Resposta }>(
+      const res = await apiClient.get<{ data: Response }>(
         `/api/v1/ai/knowledge/sources/${sourceId}/trechos`,
       );
       return res.data;
     },
-    enabled: aberto,
+    enabled: openLocal,
   });
 
   return (
-    <Dialog open={aberto} onOpenChange={(v) => !v && onFechar()}>
+    <Dialog open={openLocal} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>
-            {t("What the agent learned from")} “{nome}”
+            {t("What the agent learned from")} “{name}”
           </DialogTitle>
           <DialogDescription>
             {t(
@@ -74,18 +73,17 @@ export function TrechosDoMaterialDialog({ sourceId, nome, aberto, onFechar }: Pr
               )}
             </p>
           ) : null}
-          {/* `trecho`, e não `t`: o `t` do `useT()` já ocupa o nome neste escopo. */}
-          {data?.trechos.map((trecho) => (
-            <div key={trecho.id} className="rounded-md border border-border bg-surface p-3">
+          {data?.trechos.map((excerpt) => (
+            <div key={excerpt.id} className="rounded-md border border-border bg-surface p-3">
               <div className="mb-1 flex items-center justify-between text-xs text-text-muted">
                 <span>
-                  {t("Snippet")} {trecho.position + 1}
+                  {t("Snippet")} {excerpt.position + 1}
                 </span>
                 <span>
-                  {trecho.token_count} {t("tokens")}
+                  {excerpt.token_count} {t("tokens")}
                 </span>
               </div>
-              <p className="whitespace-pre-wrap break-words text-sm">{trecho.content}</p>
+              <p className="whitespace-pre-wrap break-words text-sm">{excerpt.content}</p>
             </div>
           ))}
           {data?.truncado ? (

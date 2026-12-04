@@ -1,14 +1,14 @@
-/** Fotografa as telas desta entrega para a evidência do PR. */
+
 import * as fs from "node:fs";
 import * as path from "node:path";
 
 import { chromium } from "@playwright/test";
 
 const APP = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
-const DESTINO = path.join(process.cwd(), "evidence", "webhooks-historico-e-ia");
+const DESTINATION = path.join(process.cwd(), "evidence", "webhooks-historico-e-ia");
 
 async function main(): Promise<void> {
-  fs.mkdirSync(DESTINO, { recursive: true });
+  fs.mkdirSync(DESTINATION, { recursive: true });
   const creds = JSON.parse(fs.readFileSync(".e2e-creds.json", "utf8")) as {
     password: string;
     users: Record<string, { email: string }>;
@@ -27,23 +27,23 @@ async function main(): Promise<void> {
 
   await page.getByRole("tab", { name: "Leads recebidos" }).click();
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: path.join(DESTINO, "01-leads-recebidos.png"), fullPage: false });
+  await page.screenshot({ path: path.join(DESTINATION, "01-leads-recebidos.png"), fullPage: false });
 
-  // O painel de uma captação: dados, hora, origem, IP.
-  const primeira = page.getByRole("row").nth(1).getByRole("button").first();
-  if (await primeira.count()) {
-    await primeira.click();
+
+  const firstLocal = page.getByRole("row").nth(1).getByRole("button").first();
+  if (await firstLocal.count()) {
+    await firstLocal.click();
     await page.waitForTimeout(800);
-    await page.screenshot({ path: path.join(DESTINO, "02-detalhe-da-captacao.png") });
+    await page.screenshot({ path: path.join(DESTINATION, "02-detalhe-da-captacao.png") });
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
   }
 
   await page.getByRole("tab", { name: "Atividade" }).click();
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: path.join(DESTINO, "03-atividade-diz-falhou.png") });
+  await page.screenshot({ path: path.join(DESTINATION, "03-atividade-diz-falhou.png") });
 
-  // O editor com a ação nova de IA.
+
   await page.getByRole("tab", { name: "Automações" }).click();
   await page.getByRole("button", { name: /Nova automação/ }).click();
   const editor = page.getByRole("dialog");
@@ -57,10 +57,10 @@ async function main(): Promise<void> {
       "Agradeça citando o segmento que a pessoa informou, mostre em uma frase como resolvemos a dificuldade que ela descreveu, e pergunte qual o melhor horário para conversar.",
     );
   await page.waitForTimeout(600);
-  await page.screenshot({ path: path.join(DESTINO, "04-acao-mensagem-pela-ia.png") });
+  await page.screenshot({ path: path.join(DESTINATION, "04-acao-mensagem-pela-ia.png") });
 
   await browser.close();
-  console.log(`evidência em ${DESTINO}`);
+  console.log(`evidência em ${DESTINATION}`);
 }
 
 void main().catch((err) => {

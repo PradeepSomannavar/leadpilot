@@ -26,32 +26,32 @@ import {
 } from "@/lib/mcp/servidor-externo/tempos-do-turno";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
-const OUTRA_ORG = "9e9e9e9e-0000-4000-8000-000000000002";
-const CONTATO = "4f1c2d3e-0000-4000-8000-00000000c0a1";
-const CONVERSA = "4f1c2d3e-0000-4000-8000-0000000c0a7a";
-const CHAVE = "chave-do-estoque-123";
-const FRASE = "Temos 3 Corollas 2021 a partir de R$ 119.900.";
+const OTHER_ORG = "9e9e9e9e-0000-4000-8000-000000000002";
+const CONTACT = "4f1c2d3e-0000-4000-8000-00000000c0a1";
+const CONVERSATION = "4f1c2d3e-0000-4000-8000-0000000c0a7a";
+const KEY = "chave-do-estoque-123";
+const PHRASE = "Temos 3 Corollas 2021 a partir de R$ 119.900.";
 
-const CATALOGO = ["crm_search_products", "crm_list_followups"];
+const CATALOG = ["crm_search_products", "crm_list_followups"];
 
 type Modo = "normal" | "500" | "travaNaChamada" | "travaNoHandshake";
 
 let http: Server;
 let base = "";
 let modo: Modo = "normal";
-const requisicoes: Array<{ metodo: string | undefined; cabecalhos: IncomingHttpHeaders; corpo: string }> = [];
-const chamadas: string[] = [];
+const requests: Array<{ metodo: string | undefined; cabecalhos: IncomingHttpHeaders; corpo: string }> = [];
+const calls: string[] = [];
 
-function responderA(mensagem: any): any | null {
-  // Notificação (`notifications/initialized`) não tem `id`: não há o que responder.
-  if (mensagem?.id === undefined || mensagem?.method === undefined) return null;
-  const { id, method, params } = mensagem;
+function responder(message: any): any | null {
+
+  if (message?.id === undefined || message?.method === undefined) return null;
+  const { id, method, params } = message;
   if (method === "initialize") {
     return {
       jsonrpc: "2.0",
       id,
       result: {
-        // Ecoa a versão pedida: devolver a própria faz o cliente recusar.
+
         protocolVersion: params?.protocolVersion ?? "2025-06-18",
         capabilities: { tools: {} },
         serverInfo: { name: "estoque-mcp-stub", version: "1.0.0" },
@@ -72,7 +72,7 @@ function responderA(mensagem: any): any | null {
               properties: { consulta: { type: "string" } },
               required: ["consulta"],
             },
-            // Declara leitura: é o que permite ao administrador marcar `leitura`.
+
             annotations: { readOnlyHint: true },
           },
           {
@@ -87,43 +87,43 @@ function responderA(mensagem: any): any | null {
   }
   if (method === "tools/call") {
     if (modo === "travaNaChamada") return null;
-    chamadas.push(String(params?.name));
-    return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: FRASE }] } };
+    calls.push(String(params?.name));
+    return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: PHRASE }] } };
   }
   return { jsonrpc: "2.0", id, error: { code: -32601, message: `desconhecido: ${method}` } };
 }
 
 beforeAll(async () => {
-  http = createServer((req, res) => {
-    const registro = { metodo: req.method, cabecalhos: req.headers, corpo: "" };
-    requisicoes.push(registro);
+  http = createServer((req, response) => {
+    const record = { metodo: req.method, cabecalhos: req.headers, corpo: "" };
+    requests.push(record);
     if (modo === "500") {
-      res.writeHead(500).end("boom");
+      response.writeHead(500).end("boom");
       return;
     }
     if (req.method === "GET") {
-      res.writeHead(405).end();
+      response.writeHead(405).end();
       return;
     }
     if (req.method === "DELETE") {
-      res.writeHead(200).end();
+      response.writeHead(200).end();
       return;
     }
-    req.on("data", (pedaco) => (registro.corpo += pedaco));
+    req.on("data", (piece) => (record.corpo += piece));
     req.on("end", () => {
-      let mensagens: any[] = [];
+      let messages: any[] = [];
       try {
-        const bruto = JSON.parse(registro.corpo || "[]");
-        mensagens = Array.isArray(bruto) ? bruto : [bruto];
+        const bruto = JSON.parse(record.corpo || "[]");
+        messages = Array.isArray(bruto) ? bruto : [bruto];
       } catch {
-        res.writeHead(400).end();
+        response.writeHead(400).end();
         return;
       }
-      if (modo === "travaNaChamada" && mensagens.some((m) => m?.method === "tools/call")) return;
+      if (modo === "travaNaChamada" && messages.some((m) => m?.method === "tools/call")) return;
       if (modo === "travaNoHandshake") return;
-      const respostas = mensagens.map(responderA).filter((r) => r !== null);
-      res.writeHead(200, { "content-type": "application/json", "mcp-session-id": "stub-1" });
-      res.end(JSON.stringify(respostas.length === 1 ? respostas[0] : respostas));
+      const responses = messages.map(responder).filter((r) => r !== null);
+      response.writeHead(200, { "content-type": "application/json", "mcp-session-id": "stub-1" });
+      response.end(JSON.stringify(responses.length === 1 ? responses[0] : responses));
     });
   });
   await new Promise<void>((ok) => http.listen(0, "127.0.0.1", ok));
@@ -131,74 +131,74 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  // `closeAllConnections`: as conexões do caso que trava ficam abertas de propósito.
+
   http.closeAllConnections?.();
   await new Promise<void>((ok) => http.close(() => ok()));
 });
 
 beforeEach(() => {
   modo = "normal";
-  requisicoes.length = 0;
-  chamadas.length = 0;
+  requests.length = 0;
+  calls.length = 0;
 });
 
 afterEach(() => {
   modo = "normal";
 });
 
-function banco(op: {
+function database(op: {
   registrado?: boolean;
   registradoEm?: string;
   contatoNaOrg?: string;
   endpoint?: string;
 }) {
-  const organizacao = op.registradoEm ?? ORG;
-  const donoDoContato = op.contatoNaOrg ?? ORG;
-  const consultas: string[] = [];
-  const cliente = {
-    from: (tabela: string) => {
-      consultas.push(tabela);
-      const filtros: Record<string, unknown> = {};
-      const cadeia: Record<string, unknown> = {
-        select: () => cadeia,
-        eq: (coluna: string, valor: unknown) => ((filtros[coluna] = valor), cadeia),
-        in: () => cadeia,
-        order: () => cadeia,
-        limit: () => cadeia,
-        insert: () => cadeia,
-        update: () => cadeia,
-        delete: () => cadeia,
+  const organization = op.registradoEm ?? ORG;
+  const ownerContact = op.contatoNaOrg ?? ORG;
+  const queries: string[] = [];
+  const customer = {
+    from: (table: string) => {
+      queries.push(table);
+      const filters: Record<string, unknown> = {};
+      const chain: Record<string, unknown> = {
+        select: () => chain,
+        eq: (column: string, value: unknown) => ((filters[column] = value), chain),
+        in: () => chain,
+        order: () => chain,
+        limit: () => chain,
+        insert: () => chain,
+        update: () => chain,
+        delete: () => chain,
         maybeSingle: async () => {
-          const daOrg = filtros.id === organizacao;
-          if (tabela === "organizations") {
-            if (op.registrado === false || !daOrg) return { data: { settings: {} }, error: null };
+          const ofOrg = filters.id === organization;
+          if (table === "organizations") {
+            if (op.registrado === false || !ofOrg) return { data: { settings: {} }, error: null };
             return {
               data: {
                 settings: { mcp_externo: { endpoint: op.endpoint ?? base } },
-                ...cifrarChaveMcpExterno(CHAVE),
+                ...cifrarChaveMcpExterno(KEY),
               },
               error: null,
             };
           }
-          if (tabela === "contacts") {
-            const casa =
-              filtros.id === CONTATO &&
-              filtros.organization_id === donoDoContato &&
-              typeof filtros.organization_id === "string";
-            return { data: casa ? { id: CONTATO, phone_number: "+5511987654321" } : null, error: null };
+          if (table === "contacts") {
+            const home =
+              filters.id === CONTACT &&
+              filters.organization_id === ownerContact &&
+              typeof filters.organization_id === "string";
+            return { data: home ? { id: CONTACT, phone_number: "+5511987654321" } : null, error: null };
           }
-          if (tabela === "conversations") {
-            const casa = filtros.id === CONVERSA && filtros.contact_id === CONTATO;
-            return { data: casa ? { channel: "whatsapp" } : null, error: null };
+          if (table === "conversations") {
+            const home = filters.id === CONVERSATION && filters.contact_id === CONTACT;
+            return { data: home ? { channel: "whatsapp" } : null, error: null };
           }
           return { data: null, error: null };
         },
         then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok),
       };
-      return cadeia;
+      return chain;
     },
   };
-  return { consultas, cliente: cliente as never };
+  return { consultas: queries, cliente: customer as never };
 }
 
 function agentConfig(toolIds: string[]) {
@@ -214,8 +214,8 @@ function agentConfig(toolIds: string[]) {
 
 const log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as never;
 
-/** O turno do Conversador: contato e conversa do atendimento, orçamento cheio. */
-function turno(
+
+function shift(
   op: {
     toolIds: string[];
     organizationId?: string;
@@ -225,14 +225,14 @@ function turno(
     endpoint?: string;
   },
 ) {
-  const bancoDoTurno = banco(op);
+  const databaseShift = database(op);
   return buildMcpTurnTools(
-    { supabase: bancoDoTurno.cliente },
+    { supabase: databaseShift.cliente },
     {
       organizationId: op.organizationId ?? ORG,
       jobId: "6a1c2d3e-0000-4000-8000-0000000003f8",
-      contactId: CONTATO,
-      conversationId: CONVERSA,
+      contactId: CONTACT,
+      conversationId: CONVERSATION,
     },
     agentConfig(op.toolIds),
     log,
@@ -240,151 +240,151 @@ function turno(
   );
 }
 
-const nomes = (mcp: { tools: Record<string, unknown> } | null) => Object.keys(mcp?.tools ?? {}).sort();
+const names = (mcp: { tools: Record<string, unknown> } | null) => Object.keys(mcp?.tools ?? {}).sort();
 
-/** Os POSTs que o stub recebeu — as notificações do handshake também são POST. */
-const posts = () => requisicoes.filter((r) => r.metodo === "POST");
 
-describe("o turno do engine liga e chama o servidor MCP externo (#3586)", () => {
-  it("leitura marcada + opção ligada: a ferramenta entra no turno e o `tools/call` sai com a identidade do contato", async () => {
-    const mcp = await turno({
-      toolIds: [...CATALOGO, toolIdRemoto("buscar_carros", "leitura")],
+const posts = () => requests.filter((r) => r.metodo === "POST");
+
+describe("engine turn turns on and calls external MCP server (#3586)", () => {
+  it("reading marked + option on: the tool enters the shift and the `tools/call` leaves with the contact's identity", async () => {
+    const mcp = await shift({
+      toolIds: [...CATALOG, toolIdRemoto("buscar_carros", "leitura")],
     });
 
-    // 1. O modelo VÊ a ferramenta, ao lado das compiladas (remota soma).
-    expect(nomes(mcp)).toEqual([...CATALOGO, "buscar_carros"].sort());
 
-    // 2. O modelo chama → `tools/call` no fio, uma vez, com o argumento dele.
-    const ferramenta = (mcp as any).tools.buscar_carros as {
+    expect(names(mcp)).toEqual([...CATALOG, "buscar_carros"].sort());
+
+
+    const tool = (mcp as any).tools.buscar_carros as {
       execute: (a: unknown) => Promise<unknown>;
     };
-    const resposta = await ferramenta.execute({ consulta: "corolla" });
+    const answer = await tool.execute({ consulta: "corolla" });
 
-    expect(chamadas).toEqual(["buscar_carros"]);
-    expect(resposta).toEqual({ texto: FRASE });
+    expect(calls).toEqual(["buscar_carros"]);
+    expect(answer).toEqual({ texto: PHRASE });
 
-    // 3. A resposta volta como observação do turno, e a requisição levou a
-    //    identidade do contato lida do banco + a chave do cadastro.
-    const daChamada = posts().at(-1)!;
-    expect(daChamada.corpo).toContain('"buscar_carros"');
-    expect(daChamada.cabecalhos[CABECALHOS_DO_CONTATO.id.toLowerCase()]).toBe(CONTATO);
-    expect(daChamada.cabecalhos.authorization).toBe(`Bearer ${CHAVE}`);
+
+
+    const ofCall = posts().at(-1)!;
+    expect(ofCall.corpo).toContain('"buscar_carros"');
+    expect(ofCall.cabecalhos[CABECALHOS_DO_CONTATO.id.toLowerCase()]).toBe(CONTACT);
+    expect(ofCall.cabecalhos.authorization).toBe(`Bearer ${KEY}`);
   });
 
-  it("a marca de ESCRITA não vira leitura: o turno lista, mas não chama o ERP (regra de escopo do turno)", async () => {
-    const mcp = await turno({
-      toolIds: [...CATALOGO, toolIdRemoto("resumo_estoque", "escrita")],
+  it("the WRITE mark does not become read: the shift lists, but does not call the ERP (shift scope rule)", async () => {
+    const mcp = await shift({
+      toolIds: [...CATALOG, toolIdRemoto("resumo_estoque", "escrita")],
     });
-    const ferramenta = (mcp as any).tools.resumo_estoque as {
+    const tool = (mcp as any).tools.resumo_estoque as {
       execute: (a: unknown) => Promise<unknown>;
     };
-    const resposta = (await ferramenta.execute({})) as { permitido?: boolean; motivo?: string };
+    const answer = (await tool.execute({})) as { permitido?: boolean; motivo?: string };
 
-    expect(chamadas).toEqual([]);
-    expect(resposta.permitido).toBe(false);
-    expect(resposta.motivo).toBeTruthy();
+    expect(calls).toEqual([]);
+    expect(answer.permitido).toBe(false);
+    expect(answer.motivo).toBeTruthy();
   });
 });
 
-describe("lado oposto: o terceiro fora do ar não derruba nem trava o turno", () => {
-  it("endpoint que recusa conexão: turno com o catálogo de hoje, nada remoto, zero requisição", async () => {
-    const mcp = await turno({
-      toolIds: [...CATALOGO, toolIdRemoto("buscar_carros", "leitura")],
-      // Porta 1 do loopback: conexão recusada na hora.
+describe("opposite side: the third one out of the air does not take down or stop the turn", () => {
+  it("endpoint that refuses connection: shift with today's catalog, nothing remote, zero requests", async () => {
+    const mcp = await shift({
+      toolIds: [...CATALOG, toolIdRemoto("buscar_carros", "leitura")],
+
       endpoint: "http://127.0.0.1:1/mcp",
     });
 
-    expect(nomes(mcp)).toEqual([...CATALOGO].sort());
-    expect(chamadas).toEqual([]);
+    expect(names(mcp)).toEqual([...CATALOG].sort());
+    expect(calls).toEqual([]);
   });
 
-  it("servidor que responde 500: turno segue igual, sem erro cru e sem ferramenta fantasma", async () => {
+  it("server that responds 500: shift remains the same, without gross error and without ghost tool", async () => {
     modo = "500";
-    const mcp = await turno({
-      toolIds: [...CATALOGO, toolIdRemoto("buscar_carros", "leitura")],
+    const mcp = await shift({
+      toolIds: [...CATALOG, toolIdRemoto("buscar_carros", "leitura")],
     });
 
-    expect(nomes(mcp)).toEqual([...CATALOGO].sort());
-    expect(chamadas).toEqual([]);
+    expect(names(mcp)).toEqual([...CATALOG].sort());
+    expect(calls).toEqual([]);
   });
 
   it(
-    "servidor que aceita a conexão e trava no HANDSHAKE: a descoberta corta em ~8 s e o turno nasce sem remota",
+    "server that accepts the connection and hangs on HANDSHAKE: discovery cuts in ~8 s and the turn starts without remote",
     { timeout: 30_000 },
     async () => {
       modo = "travaNoHandshake";
-      const comeco = Date.now();
-      const mcp = await turno({
-        toolIds: [...CATALOGO, toolIdRemoto("buscar_carros", "leitura")],
+      const start = Date.now();
+      const mcp = await shift({
+        toolIds: [...CATALOG, toolIdRemoto("buscar_carros", "leitura")],
       });
-      const gasto = Date.now() - comeco;
+      const gasto = Date.now() - start;
 
-      // `null` ou só o catálogo: sem descoberta não há ferramenta remota — e o
-      // turno segue, porque a carga devolve `null` em vez de lançar.
-      expect(mcp === null || nomes(mcp).every((n) => CATALOGO.includes(n))).toBe(true);
+
+
+      expect(mcp === null || names(mcp).every((n) => CATALOG.includes(n))).toBe(true);
       expect(gasto).toBeLessThan(TIMEOUT_DA_DESCOBERTA_NO_TURNO_MS + 4_000);
     },
   );
 
   it(
-    "servidor que ACEITA a conexão e trava na chamada: o turno corta em ~8 s e continua",
+    "server that ACCEPTS the connection and hangs on the call: the turn cuts off at ~8 s and continues",
     { timeout: 30_000 },
     async () => {
       modo = "travaNaChamada";
-      const mcp = await turno({
-        toolIds: [...CATALOGO, toolIdRemoto("buscar_carros", "leitura")],
+      const mcp = await shift({
+        toolIds: [...CATALOG, toolIdRemoto("buscar_carros", "leitura")],
       });
-      expect(nomes(mcp)).toContain("buscar_carros");
+      expect(names(mcp)).toContain("buscar_carros");
 
-      const ferramenta = (mcp as any).tools.buscar_carros as {
+      const tool = (mcp as any).tools.buscar_carros as {
         execute: (a: unknown) => Promise<unknown>;
       };
-      const comeco = Date.now();
-      // A promessa RESOLVE (o turno recebe texto/erro), não rejeita: uma remota
-      // que falha não pode matar o turno (`wrapMcpTool`).
-      const resposta = await ferramenta.execute({ consulta: "corolla" });
-      const gasto = Date.now() - comeco;
+      const start = Date.now();
 
-      expect(chamadas, "o stub travado não deveria registrar chamada").toEqual([]);
-      expect(resposta).toBeTruthy();
-      // O orçamento do turno: 8 s + folga de agendamento. O default do cliente
-      // seria 15 s por passo (connect + call) e este caso estouraria o teto.
+
+      const answer = await tool.execute({ consulta: "corolla" });
+      const gasto = Date.now() - start;
+
+      expect(calls, "o stub travado não deveria registrar chamada").toEqual([]);
+      expect(answer).toBeTruthy();
+
+
       expect(gasto).toBeLessThan(TIMEOUT_DA_CHAMADA_NO_TURNO_MS + 4_000);
     },
   );
 });
 
-describe("lado oposto: organização sem servidor e servidor de outra organização", () => {
-  it("organização sem servidor registrado: turno idêntico ao de hoje e zero requisição", async () => {
-    const semServidor = await turno({
-      toolIds: [...CATALOGO, toolIdRemoto("buscar_carros", "leitura")],
+describe("Opposite side: serverless organization and another organization's server", () => {
+  it("organization without registered server: shift identical to today and zero requests", async () => {
+    const withoutServer = await shift({
+      toolIds: [...CATALOG, toolIdRemoto("buscar_carros", "leitura")],
       registrado: false,
     });
-    const soCatalogo = await turno({ toolIds: [...CATALOGO], registrado: false });
+    const onlyCatalog = await shift({ toolIds: [...CATALOG], registrado: false });
 
-    expect(nomes(semServidor)).toEqual(nomes(soCatalogo));
-    expect(requisicoes, "abriu rede sem servidor registrado").toEqual([]);
+    expect(names(withoutServer)).toEqual(names(onlyCatalog));
+    expect(requests, "abriu rede sem servidor registrado").toEqual([]);
   });
 
-  it("servidor cadastrado em OUTRA organização: não é listado nem chamado no turno desta", async () => {
-    const mcp = await turno({
-      toolIds: [...CATALOGO, toolIdRemoto("buscar_carros", "leitura")],
-      // A linha do servidor pertence a OUTRA_ORG; o turno é da ORG.
-      registradoEm: OUTRA_ORG,
+  it("server registered in ANOTHER organization: is not listed or called on this shift", async () => {
+    const mcp = await shift({
+      toolIds: [...CATALOG, toolIdRemoto("buscar_carros", "leitura")],
+
+      registradoEm: OTHER_ORG,
     });
 
-    expect(nomes(mcp)).toEqual([...CATALOGO].sort());
-    expect(requisicoes, "o turno falou com o servidor de outra organização").toEqual([]);
+    expect(names(mcp)).toEqual([...CATALOG].sort());
+    expect(requests, "o turno falou com o servidor de outra organização").toEqual([]);
   });
 
-  it("contato de OUTRA organização: o servidor não carrega e nada é chamado (falha fechada)", async () => {
-    const mcp = await turno({
-      toolIds: [...CATALOGO, toolIdRemoto("buscar_carros", "leitura")],
-      contatoNaOrg: OUTRA_ORG,
+  it("contact from ANOTHER organization: server does not load and nothing is called (closed failure)", async () => {
+    const mcp = await shift({
+      toolIds: [...CATALOG, toolIdRemoto("buscar_carros", "leitura")],
+      contatoNaOrg: OTHER_ORG,
     });
 
-    expect(nomes(mcp)).toEqual([...CATALOGO].sort());
-    expect(requisicoes).toEqual([]);
-    expect(chamadas).toEqual([]);
+    expect(names(mcp)).toEqual([...CATALOG].sort());
+    expect(requests).toEqual([]);
+    expect(calls).toEqual([]);
   });
 });

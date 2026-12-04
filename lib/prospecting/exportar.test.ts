@@ -17,7 +17,7 @@ import {
   type ContatoDaLista,
 } from "@/lib/prospecting/exportar";
 
-function empresa(extra: Partial<CandidatoDaLista["data"]> = {}): CandidatoDaLista["data"] {
+function company(extra: Partial<CandidatoDaLista["data"]> = {}): CandidatoDaLista["data"] {
   return {
     name: "Padaria do Zé",
     phone: "+5511988887777",
@@ -30,37 +30,35 @@ function empresa(extra: Partial<CandidatoDaLista["data"]> = {}): CandidatoDaList
   };
 }
 
-function linha(extra: Partial<CandidatoDaLista> = {}): CandidatoDaLista {
-  return { status: "new", attempted_at: null, data: empresa(), ...extra };
+function row(extra: Partial<CandidatoDaLista> = {}): CandidatoDaLista {
+  return { status: "new", attempted_at: null, data: company(), ...extra };
 }
 
-describe("quem ainda pode ser abordado", () => {
-  it("só entra quem nunca teve tentativa e continua na fila", () => {
-    expect(naoAbordada(linha({ status: "new" }))).toBe(true);
-    expect(naoAbordada(linha({ status: "queued" }))).toBe(true);
-    // Já saiu mensagem (ou está saindo): não volta para outra campanha — o
-    // contato e o negócio existem, e a triagem recusaria.
+describe("Who remains eligible for outreach", () => {
+  it("Only never-attempted candidates still in the queue are eligible", () => {
+    expect(naoAbordada(row({ status: "new" }))).toBe(true);
+    expect(naoAbordada(row({ status: "queued" }))).toBe(true);
     for (const status of ["sending", "sent", "skipped", "failed"]) {
-      expect(naoAbordada(linha({ status }))).toBe(false);
+      expect(naoAbordada(row({ status }))).toBe(false);
     }
   });
 
-  it("tentativa registrada tira a empresa mesmo que o status tenha voltado para a fila", () => {
-    expect(naoAbordada(linha({ status: "queued", attempted_at: "2026-11-01T12:00:00Z" }))).toBe(false);
+  it("A recorded attempt excludes the company even if status returned to queued", () => {
+    expect(naoAbordada(row({ status: "queued", attempted_at: "2026-11-01T12:00:00Z" }))).toBe(false);
   });
 
-  it("número sem WhatsApp e linha sem telefone ficam de fora", () => {
-    expect(naoAbordada(linha({ data: empresa({ whatsapp: { existe: false } }) }))).toBe(false);
-    expect(naoAbordada(linha({ data: empresa({ phone: null }) }))).toBe(false);
+  it("Numbers without WhatsApp and rows without phones are excluded", () => {
+    expect(naoAbordada(row({ data: company({ whatsapp: { existe: false } }) }))).toBe(false);
+    expect(naoAbordada(row({ data: company({ phone: null }) }))).toBe(false);
   });
 
-  it("o resumo conta sobre a lista inteira da campanha", () => {
-    const resumo = resumoDaLista([
-      linha(),
-      linha({ status: "sent", attempted_at: "2026-11-01T12:00:00Z" }),
-      linha({ status: "queued" }),
+  it("Summary counts the entire campaign list", () => {
+    const summary = resumoDaLista([
+      row(),
+      row({ status: "sent", attempted_at: "2026-11-01T12:00:00Z" }),
+      row({ status: "queued" }),
     ]);
-    expect(resumo).toEqual({
+    expect(summary).toEqual({
       total: 3,
       nao_abordadas: 2,
       todas: 3,
@@ -69,42 +67,42 @@ describe("quem ainda pode ser abordado", () => {
   });
 });
 
-describe("o arquivo CSV", () => {
-  it("sai com BOM, `;` e as colunas do modelo de importação", () => {
-    const csv = csvDaLista([linha()]);
+describe("CSV file", () => {
+  it("Uses BOM, `;` and import-template columns", () => {
+    const csv = csvDaLista([row()]);
     expect(csv.startsWith("\uFEFF")).toBe(true);
-    const [cabecalho] = csv.replace("\uFEFF", "").split("\r\n");
-    expect(cabecalho).toBe("empresa;telefone;site;segmento;endereco;email;redes");
-    expect(cabecalho?.split(";")).toEqual([...COLUNAS_DA_LISTA]);
+    const [header] = csv.replace("\uFEFF", "").split("\r\n");
+    expect(header).toBe("empresa;telefone;site;segmento;endereco;email;redes");
+    expect(header?.split(";")).toEqual([...COLUNAS_DA_LISTA]);
     expect(csv).toContain("Padaria do Zé;+5511988887777;https://padaria.test/");
   });
 
-  it("telefone E.164 não leva `'` de fórmula (senão a reimportação recusa o número)", () => {
-    const csv = csvDaLista([linha()]);
+  it("E.164 phones have no formula apostrophe so reimport accepts them", () => {
+    const csv = csvDaLista([row()]);
     expect(csv).toContain(";+5511988887777;");
     expect(csv).not.toContain("'+55");
   });
 
-  it("neutraliza célula que começa com fórmula e protege o separador", () => {
+  it("Neutralizes formula-leading cells and protects the separator", () => {
     const csv = csvDaLista([
-      linha({ data: empresa({ name: "=HYPERLINK(\"x\")" }) }),
-      linha({ data: empresa({ name: "Silva; Filhos" }) }),
+      row({ data: company({ name: "=HYPERLINK(\"x\")" }) }),
+      row({ data: company({ name: "Silva; Filhos" }) }),
     ]);
     expect(csv).toContain("'=HYPERLINK");
     expect(csv).toContain('"Silva; Filhos"');
   });
 
-  it("lista vazia devolve só o cabeçalho", () => {
+  it("An empty list returns only the header", () => {
     expect(csvDaLista([]).replace("\uFEFF", "").trim()).toBe(COLUNAS_DA_LISTA.join(";"));
   });
 });
 
-describe("ida e volta pelo importador de planilha", () => {
-  it("o arquivo exportado é lido de volta com as mesmas empresas e telefones", async () => {
-    const candidatos = [
-      linha(),
-      linha({
-        data: empresa({
+describe("Spreadsheet importer round trip", () => {
+  it("Exported files import the same companies and phones", async () => {
+    const candidates = [
+      row(),
+      row({
+        data: company({
           name: "Mercado \"Central\"",
           phone: "+5521977776666",
           website: null,
@@ -114,79 +112,72 @@ describe("ida e volta pelo importador de planilha", () => {
         }),
       }),
     ];
-    const csv = csvDaLista(candidatos);
+    const csv = csvDaLista(candidates);
     const bytes = new TextEncoder().encode(csv).buffer as ArrayBuffer;
-    const lido = await parseImportFile(bytes, "lista.csv");
-    expect(lido.ok).toBe(true);
-    if (!lido.ok) return;
+    const read = await parseImportFile(bytes, "lista.csv");
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
 
-    const planilha = lerPlanilhaDeProspeccao(lido.sheet);
-    expect("erro" in planilha).toBe(false);
-    if ("erro" in planilha) return;
+    const spreadsheet = lerPlanilhaDeProspeccao(read.sheet);
+    expect("erro" in spreadsheet).toBe(false);
+    if ("erro" in spreadsheet) return;
 
-    expect(planilha.erros).toEqual([]);
-    expect(planilha.candidatos.map((c) => c.prospect.name)).toEqual([
+    expect(spreadsheet.erros).toEqual([]);
+    expect(spreadsheet.candidatos.map((c) => c.prospect.name)).toEqual([
       "Padaria do Zé",
       'Mercado "Central"',
     ]);
-    expect(planilha.candidatos.map((c) => c.prospect.phone)).toEqual([
+    expect(spreadsheet.candidatos.map((c) => c.prospect.phone)).toEqual([
       "+5511988887777",
       "+5521977776666",
     ]);
-    expect(planilha.candidatos[1]?.prospect.emails).toEqual(["a@x.test", "b@x.test"]);
+    expect(spreadsheet.candidatos[1]?.prospect.emails).toEqual(["a@x.test", "b@x.test"]);
   });
 });
 
-describe("a lista inteira da campanha concluída", () => {
-  const abordada = (nome: string, telefone: string, extra: Partial<CandidatoDaLista> = {}) =>
-    linha({
+describe("The complete finished-campaign list", () => {
+  const contacted = (nameLocal: string, phoneLocal: string, extra: Partial<CandidatoDaLista> = {}) =>
+    row({
       status: "sent",
       attempted_at: "2026-11-01T12:00:00Z",
-      phone: telefone,
-      data: empresa({ name: nome, phone: telefone }),
+      phone: phoneLocal,
+      data: company({ name: nameLocal, phone: phoneLocal }),
       ...extra,
     });
 
-  const CAMPANHA_CONCLUIDA: CandidatoDaLista[] = [
-    abordada("Sem Resposta", "+5511911110001"),
-    abordada("Respondeu Sim", "+5511911110002", { respondeu: true }),
-    abordada("Falhou Antes", "+5511911110003", { status: "failed", attempted_at: null }),
-    // Pediu PARAR: o contato da própria abordagem ficou bloqueado.
-    abordada("Pediu Parar", "+5511911110004", { contact_id: "c-bloqueado" }),
-    // Recusa de marketing gravada pela ficha (`granted: false`), sem vínculo:
-    // achada pelo telefone.
-    abordada("Recusou Marketing", "+5511911110005"),
-    // Contato pessoal achado pelo telefone EXTRA, na grafia sem o nono dígito.
-    abordada("Contato Pessoal", "+5511987650006"),
-    // Contato anonimizado pela LGPD.
-    abordada("Anonymized", "+5511911110007", { contact_id: "c-anonimo" }),
-    // Linha suprimida pela cascata: dados já trocados, só a marca sobra.
-    linha({ status: "skipped", suprimida: true, phone: null, data: empresa({ name: "Cliente Anonimizado #3", phone: null }) }),
+  const CAMPAIGN_COMPLETED: CandidatoDaLista[] = [
+    contacted("Sem Resposta", "+5511911110001"),
+    contacted("Respondeu Sim", "+5511911110002", { respondeu: true }),
+    contacted("Falhou Antes", "+5511911110003", { status: "failed", attempted_at: null }),
+    contacted("Pediu Parar", "+5511911110004", { contact_id: "c-bloqueado" }),
+    contacted("Recusou Marketing", "+5511911110005"),
+    contacted("Contato Pessoal", "+5511987650006"),
+    contacted("Anonymized", "+5511911110007", { contact_id: "c-anonimo" }),
+    row({ status: "skipped", suprimida: true, phone: null, data: company({ name: "Cliente Anonimizado #3", phone: null }) }),
   ];
-  const CONTATOS: ContatoDaLista[] = [
+  const CONTACTS: ContatoDaLista[] = [
     { id: "c-bloqueado", telefone: "+5511911110004", is_blocked: true },
     { id: "c-recusa", telefone: "+5511911110005", consent: { marketing: { granted: false } } },
     { id: "c-pessoal", telefone: "+551187650006", is_personal: true },
     { id: "c-anonimo", telefone: null, is_anonymized: true },
-    // Contato comum de quem respondeu: não tira ninguém do arquivo.
     { id: "c-ok", telefone: "+5511911110002" },
   ];
-  const ligados = ligarContatos(CAMPANHA_CONCLUIDA, CONTATOS);
+  const enabledItems = ligarContatos(CAMPAIGN_COMPLETED, CONTACTS);
 
-  it("devolve as M empresas que podem sair, e nenhuma das que nunca saem", () => {
-    const saem = ligados.filter(naLista);
-    expect(saem.map((c) => c.data.name)).toEqual(["Sem Resposta", "Respondeu Sim", "Falhou Antes"]);
+  it("Returns all M exportable companies and none that must never be exported", () => {
+    const leave = enabledItems.filter(naLista);
+    expect(leave.map((c) => c.data.name)).toEqual(["Sem Resposta", "Respondeu Sim", "Falhou Antes"]);
 
-    const csv = csvDaLista(saem, { comSituacao: true });
-    for (const vetado of ["Pediu Parar", "Recusou Marketing", "Contato Pessoal", "Anonymized", "Cliente Anonimizado"])
-      expect(csv).not.toContain(vetado);
-    for (const telefone of ["+5511911110004", "+5511911110005", "+5511987650006", "+5511911110007"])
-      expect(csv).not.toContain(telefone);
+    const csv = csvDaLista(leave, { comSituacao: true });
+    for (const vetoed of ["Pediu Parar", "Recusou Marketing", "Contato Pessoal", "Anonymized", "Cliente Anonimizado"])
+      expect(csv).not.toContain(vetoed);
+    for (const phoneLocal2 of ["+5511911110004", "+5511911110005", "+5511987650006", "+5511911110007"])
+      expect(csv).not.toContain(phoneLocal2);
   });
 
-  it("a lista das não abordadas é vazia, e o resumo conta quem ficou de fora por motivo", () => {
-    expect(ligados.filter((c) => entraNaLista(c, "nao_abordadas"))).toEqual([]);
-    expect(resumoDaLista(ligados)).toEqual({
+  it("The uncontacted list is empty and the summary counts exclusions by reason", () => {
+    expect(enabledItems.filter((c) => entraNaLista(c, "nao_abordadas"))).toEqual([]);
+    expect(resumoDaLista(enabledItems)).toEqual({
       total: 8,
       nao_abordadas: 0,
       todas: 3,
@@ -194,49 +185,44 @@ describe("a lista inteira da campanha concluída", () => {
     });
   });
 
-  it("quem pediu para parar também não sai na lista das não abordadas", () => {
-    const [nova] = ligarContatos(
-      [linha({ phone: "+5511911110009", data: empresa({ phone: "+5511911110009" }) })],
+  it("People requesting STOP are also excluded from the uncontacted list", () => {
+    const [newLocal] = ligarContatos(
+      [row({ phone: "+5511911110009", data: company({ phone: "+5511911110009" }) })],
       [{ id: "x", telefone: "+5511911110009", consent: { marketing: { declined_at: "2026-11-01T00:00:00Z" } } }],
     );
-    expect(naoAbordada(nova!)).toBe(true);
-    expect(motivoForaDaLista(nova!)).toBe("pediu_para_parar");
-    expect(entraNaLista(nova!, "nao_abordadas")).toBe(false);
+    expect(naoAbordada(newLocal!)).toBe(true);
+    expect(motivoForaDaLista(newLocal!)).toBe("pediu_para_parar");
+    expect(entraNaLista(newLocal!, "nao_abordadas")).toBe(false);
   });
 
-  it("a coluna `situacao` vem no fim e diz o que aconteceu com cada empresa", () => {
-    const csv = csvDaLista(ligados.filter(naLista), { comSituacao: true }).replace("\uFEFF", "");
-    const [cabecalho, ...linhas] = csv.trim().split("\r\n");
-    expect(cabecalho).toBe("empresa;telefone;site;segmento;endereco;email;redes;situacao");
-    // "Falhou Antes" falhou SEM tentativa: não foi abordada, mas também não está
-    // na fila — não é "não abordada" (o menu não a conta).
-    expect(linhas.map((l) => l.split(";").at(-1))).toEqual(["abordada", "respondeu", "out of the queue"]);
+  it("The final `situacao` column states each company's outcome", () => {
+    const csv = csvDaLista(enabledItems.filter(naLista), { comSituacao: true }).replace("\uFEFF", "");
+    const [headerLocal, ...rows] = csv.trim().split("\r\n");
+    expect(headerLocal).toBe("empresa;telefone;site;segmento;endereco;email;redes;situacao");
+    expect(rows.map((l) => l.split(";").at(-1))).toEqual(["abordada", "respondeu", "out of the queue"]);
   });
 
-  it("`abordada` só com envio confirmado: tentativa sem confirmação não é abordagem", () => {
-    const tentou = "2026-11-01T12:00:00Z";
-    expect(situacaoDaEmpresa(linha({ status: "sent", attempted_at: tentou }))).toBe("abordada");
-    // O worker grava `attempted_at` ANTES da guarda, da IA e da autorização: a
-    // linha que falhou num desses passos não recebeu mensagem nenhuma.
-    expect(situacaoDaEmpresa(linha({ status: "failed", attempted_at: tentou }))).toBe("send not confirmed");
-    expect(situacaoDaEmpresa(linha({ status: "sending", attempted_at: tentou }))).toBe("send not confirmed");
-    expect(situacaoDaEmpresa(linha({ status: "queued", attempted_at: tentou }))).toBe("send not confirmed");
-    expect(situacaoDaEmpresa(linha({ status: "sent", respondeu: true }))).toBe("respondeu");
+  it("Only confirmed sends count as contacted; attempts alone do not", () => {
+    const attempted = "2026-11-01T12:00:00Z";
+    expect(situacaoDaEmpresa(row({ status: "sent", attempted_at: attempted }))).toBe("abordada");
+    expect(situacaoDaEmpresa(row({ status: "failed", attempted_at: attempted }))).toBe("send not confirmed");
+    expect(situacaoDaEmpresa(row({ status: "sending", attempted_at: attempted }))).toBe("send not confirmed");
+    expect(situacaoDaEmpresa(row({ status: "queued", attempted_at: attempted }))).toBe("send not confirmed");
+    expect(situacaoDaEmpresa(row({ status: "sent", respondeu: true }))).toBe("respondeu");
   });
 
-  it("`não abordada` é a MESMA régua do arquivo das não abordadas e do número do menu", () => {
-    const campanha: CandidatoDaLista[] = [
-      linha({ status: "new" }),
-      linha({ status: "queued" }),
-      // A triagem pulou: já é contato do CRM, ou o número não tem WhatsApp.
-      linha({ status: "skipped" }),
-      linha({ status: "failed" }),
-      linha({ status: "new", data: empresa({ whatsapp: { existe: false } }) }),
-      linha({ status: "new", data: empresa({ phone: null }) }),
-      linha({ status: "sent", attempted_at: "2026-11-01T12:00:00Z" }),
+  it("Uncontacted uses the SAME rules as the uncontacted export and menu count", () => {
+    const campaign: CandidatoDaLista[] = [
+      row({ status: "new" }),
+      row({ status: "queued" }),
+      row({ status: "skipped" }),
+      row({ status: "failed" }),
+      row({ status: "new", data: company({ whatsapp: { existe: false } }) }),
+      row({ status: "new", data: company({ phone: null }) }),
+      row({ status: "sent", attempted_at: "2026-11-01T12:00:00Z" }),
     ];
-    const situacoes = campanha.map(situacaoDaEmpresa);
-    expect(situacoes).toEqual([
+    const statuses = campaign.map(situacaoDaEmpresa);
+    expect(statuses).toEqual([
       "not contacted",
       "not contacted",
       "out of the queue",
@@ -245,54 +231,54 @@ describe("a lista inteira da campanha concluída", () => {
       "out of the queue",
       "abordada",
     ]);
-    expect(situacoes.filter((s) => s === "not contacted")).toHaveLength(resumoDaLista(campanha).nao_abordadas);
+    expect(statuses.filter((s) => s === "not contacted")).toHaveLength(resumoDaLista(campaign).nao_abordadas);
   });
 
-  it("a situação pode sair no idioma da organização", () => {
-    const csv = csvDaLista([linha({ respondeu: true })], {
+  it("Status can use the organization language", () => {
+    const csv = csvDaLista([row({ respondeu: true })], {
       comSituacao: true,
       rotuloDaSituacao: (s) => (s === "respondeu" ? "respondió" : s),
     });
     expect(csv).toContain(";respondió\r\n");
   });
 
-  it("o arquivo completo volta pelo importador, com `situacao` como coluna ignorada", async () => {
-    const csv = csvDaLista(ligados.filter(naLista), { comSituacao: true });
+  it("The complete file reimports with `situacao` ignored", async () => {
+    const csv = csvDaLista(enabledItems.filter(naLista), { comSituacao: true });
     const bytes = new TextEncoder().encode(csv).buffer as ArrayBuffer;
-    const lido = await parseImportFile(bytes, "lista-completa.csv");
-    expect(lido.ok).toBe(true);
-    if (!lido.ok) return;
-    const planilha = lerPlanilhaDeProspeccao(lido.sheet);
-    if ("erro" in planilha) throw new Error(planilha.erro);
-    expect(planilha.erros).toEqual([]);
-    expect(planilha.colunasIgnoradas).toEqual(["situacao"]);
-    expect(planilha.candidatos.map((c) => c.prospect.phone)).toEqual([
+    const readLocal = await parseImportFile(bytes, "lista-completa.csv");
+    expect(readLocal.ok).toBe(true);
+    if (!readLocal.ok) return;
+    const spreadsheetLocal = lerPlanilhaDeProspeccao(readLocal.sheet);
+    if ("erro" in spreadsheetLocal) throw new Error(spreadsheetLocal.erro);
+    expect(spreadsheetLocal.erros).toEqual([]);
+    expect(spreadsheetLocal.colunasIgnoradas).toEqual(["situacao"]);
+    expect(spreadsheetLocal.candidatos.map((c) => c.prospect.phone)).toEqual([
       "+5511911110001",
       "+5511911110002",
       "+5511911110003",
     ]);
   });
 
-  it("sem contato nenhum, a empresa pode sair", () => {
-    expect(motivoForaDaLista(linha())).toBeNull();
-    expect(ligarContatos([linha()], [])[0]?.contatos).toEqual([]);
+  it("A company without any contact can be exported", () => {
+    expect(motivoForaDaLista(row())).toBeNull();
+    expect(ligarContatos([row()], [])[0]?.contatos).toEqual([]);
   });
 });
 
-describe("nome do arquivo", () => {
-  it("a lista inteira ganha outro nome, para não sobrescrever a das não abordadas", () => {
+describe("Filename", () => {
+  it("The complete list uses a different name to avoid overwriting the uncontacted list", () => {
     expect(nomeDoArquivoDaLista("Clínicas", new Date("2026-11-12T10:00:00Z"), "todas")).toBe(
       "lista-completa-clinicas-2026-11-12.csv",
     );
   });
 
-  it("vira slug com a data, sem acento, espaço nem aspas", () => {
+  it("Creates a dated slug without accents, spaces or quotes", () => {
     expect(nomeDoArquivoDaLista("Clínicas de Estética \"Sul\"", new Date("2026-11-12T10:00:00Z"))).toBe(
       "lista-clinicas-de-estetica-sul-2026-11-12.csv",
     );
   });
 
-  it("campanha sem letra nenhuma ainda gera nome válido", () => {
+  it("A campaign without letters still produces a valid filename", () => {
     expect(nomeDoArquivoDaLista("###", new Date("2026-11-12T10:00:00Z"))).toBe(
       "lista-prospeccao-2026-11-12.csv",
     );

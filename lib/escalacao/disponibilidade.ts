@@ -1,4 +1,4 @@
-/** Quem pode assumir AGORA, do lado do motor — e a frase que o agente lê. */
+
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { isAttendantEligible, OPEN_LOAD_STATUSES } from "@/lib/routing/eligibility";
 import { availabilityScheduleSchema } from "@/lib/schemas/routing";
@@ -6,13 +6,13 @@ import { availabilityScheduleSchema } from "@/lib/schemas/routing";
 import type { Queryable } from "../agent-engine/queue/queue";
 
 export interface QuemPodeAssumir {
-  /** Atendentes elegíveis AGORA: disponível ∧ com folga ∧ dentro do horário. */
+
   disponiveis: number;
-  /** Membros agent+ da organização, configurados ou não. */
+
   total: number;
 }
 
-interface LinhaDeDisponibilidade {
+interface AvailabilityRow {
   user_id: string;
   role: string;
   capacity: number | null;
@@ -20,16 +20,13 @@ interface LinhaDeDisponibilidade {
   carga: string;
 }
 
-/**
- * Uma query só: roster agent+ ⟕ disponibilidade ⟕ carga (conversas abertas
- * atribuídas).
- */
+
 export async function quemPodeAssumirAgora(
   db: Queryable,
   tenantId: string,
   now: Date,
 ): Promise<QuemPodeAssumir> {
-  const { rows } = await db.query<LinhaDeDisponibilidade>(
+  const { rows } = await db.query<AvailabilityRow>(
     `select uo.user_id,
             uo.role,
             aa.capacity,
@@ -49,14 +46,14 @@ export async function quemPodeAssumirAgora(
     [tenantId, OPEN_LOAD_STATUSES],
   );
 
-  // Viewer não é insumo de roteamento — mesmo corte do roster da API.
-  const atendentes = rows.filter(
+
+  const attendants = rows.filter(
     (r) => ROLE_RANK[r.role as Role] !== undefined && ROLE_RANK[r.role as Role] >= ROLE_RANK.agent,
   );
 
-  const disponiveis = atendentes.filter((r) => {
-    // capacity null = quem nunca configurou disponibilidade, ou está offline (o
-    // LEFT JOIN só traz a linha quando `is_available`).
+  const available = attendants.filter((r) => {
+
+
     if (r.capacity === null) return false;
     return isAttendantEligible(
       {
@@ -69,10 +66,10 @@ export async function quemPodeAssumirAgora(
     );
   }).length;
 
-  return { disponiveis, total: atendentes.length };
+  return { disponiveis: available, total: attendants.length };
 }
 
-/** A frase que vai para o MODELO junto com a confirmação da escalação. */
+
 export function fraseDeExpectativa(q: QuemPodeAssumir): string {
   if (q.total === 0) {
     return (
@@ -88,15 +85,15 @@ export function fraseDeExpectativa(q: QuemPodeAssumir): string {
   return `There are ${people} from the team who can take over now — you can tell the customer someone will continue the conversation shortly.`;
 }
 
-/** Leitura + frase, com rede de segurança. */
+
 export async function expectativaDeAtendimento(
   db: Queryable,
   tenantId: string,
   now: Date,
 ): Promise<{ quem: QuemPodeAssumir | null; frase: string }> {
   try {
-    const quem = await quemPodeAssumirAgora(db, tenantId, now);
-    return { quem, frase: fraseDeExpectativa(quem) };
+    const who = await quemPodeAssumirAgora(db, tenantId, now);
+    return { quem: who, frase: fraseDeExpectativa(who) };
   } catch {
     return {
       quem: null,

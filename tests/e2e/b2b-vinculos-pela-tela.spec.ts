@@ -8,58 +8,58 @@ import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
 
 test.describe.configure({ mode: "serial", timeout: 90_000 });
 
-const credenciais = credenciaisSupabaseDeTeste();
-const db = createClient(credenciais.url, credenciais.serviceRole, {
+const credentials = credenciaisSupabaseDeTeste();
+const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
 
-const CHAVE_MODULO = "MODULO_CRM_B2B";
-const ESPERA = 30_000;
-const EVIDENCIA = "evidence/2026-11-09-b2b-vinculos-pela-tela";
-const sufixo = Date.now().toString(36).slice(-5);
-const EMPRESA = `Família E2E ${sufixo}`;
-const PESSOA = `Ana Diretora ${sufixo}`;
-const CONTATO = `Ana WhatsApp ${sufixo}`;
-const EMAIL_DA_FICHA = `ana.${sufixo}@exemplo.test`;
-const TELEFONE = `+55169${Date.now().toString().slice(-8)}`;
-// Cadastro manual (empresa → pessoa → contato): nomes e dados que ainda não existem.
-const PESSOA_NOVA = `Carlos Novo ${sufixo}`;
-const DIGITOS_NOVOS = (Number(Date.now().toString().slice(-8)) + 1).toString().padStart(8, "0");
-const TELEFONE_NOVO = `+55169${DIGITOS_NOVOS}`;
-const EMAIL_NOVO = `carlos.${sufixo}@exemplo.test`;
+const KEY_MODULE = "MODULO_CRM_B2B";
+const WAIT = 30_000;
+const EVIDENCE = "evidence/2026-11-09-b2b-vinculos-pela-tela";
+const suffix = Date.now().toString(36).slice(-5);
+const COMPANY = `Família E2E ${suffix}`;
+const PERSON = `Ana Diretora ${suffix}`;
+const CONTACT = `Ana WhatsApp ${suffix}`;
+const EMAIL_OF_FICHA = `ana.${suffix}@exemplo.test`;
+const PHONE = `+55169${Date.now().toString().slice(-8)}`;
+
+const PERSON_NEW = `Carlos Novo ${suffix}`;
+const DIGITS_NEW = (Number(Date.now().toString().slice(-8)) + 1).toString().padStart(8, "0");
+const PHONE_NEW = `+55169${DIGITS_NEW}`;
+const EMAIL_NEW = `carlos.${suffix}@exemplo.test`;
 
 let creds: CredsE2E;
-// Um login só para as duas jornadas: o TOTP do admin não aceita o mesmo código
-// duas vezes, e logar de novo na mesma janela de 30 s derruba a segunda.
+
+
 let page: Page;
-let moduloAntes: string | null = null;
+let moduleBefore: string | null = null;
 let orgId: string;
-let empresaId: string;
-let pessoaId: string;
-let contatoId: string;
-let pessoaNovaId: string | undefined;
+let companyId: string;
+let personId: string;
+let contactId: string;
+let personNewId: string | undefined;
 let leadId: string | undefined;
 
-async function modulo(valor: "ligado" | "desligado") {
+async function module(value: "ligado" | "desligado") {
   const r = await db
     .from("platform_config")
     .upsert(
-      { chave: CHAVE_MODULO, valor, eh_segredo: false, semeado_do_env: false },
+      { chave: KEY_MODULE, valor: value, eh_segredo: false, semeado_do_env: false },
       { onConflict: "chave" },
     );
   if (r.error) throw r.error;
 }
 
 test.beforeAll(async ({ browser }, testInfo) => {
-  mkdirSync(EVIDENCIA, { recursive: true });
+  mkdirSync(EVIDENCE, { recursive: true });
   creds = lerCreds();
-  const atual = await db
+  const current = await db
     .from("platform_config")
     .select("valor")
-    .eq("chave", CHAVE_MODULO)
+    .eq("chave", KEY_MODULE)
     .maybeSingle();
-  if (atual.error) throw atual.error;
-  moduloAntes = (atual.data?.valor as string | null) ?? null;
+  if (current.error) throw current.error;
+  moduleBefore = (current.data?.valor as string | null) ?? null;
 
   const org = await db.from("organizations").select("id").eq("slug", "e2e-test-org").single();
   if (org.error ?? !org.data) throw org.error ?? new Error('organização "e2e-test-org" não encontrada');
@@ -67,34 +67,34 @@ test.beforeAll(async ({ browser }, testInfo) => {
 
   const e = await db
     .from("companies")
-    .insert({ organization_id: orgId, legal_name: `${EMPRESA} Ltda`, trade_name: EMPRESA })
+    .insert({ organization_id: orgId, legal_name: `${COMPANY} Ltda`, trade_name: COMPANY })
     .select("id")
     .single();
   if (e.error) throw e.error;
-  empresaId = e.data.id as string;
+  companyId = e.data.id as string;
 
   const p = await db
     .from("people")
     .insert({
       organization_id: orgId,
-      full_name: PESSOA,
-      normalized_name: PESSOA.toLowerCase(),
-      // E-mail só na ficha da pessoa: o "Juntar ao contato" o leva ao telefone.
-      email: EMAIL_DA_FICHA,
+      full_name: PERSON,
+      normalized_name: PERSON.toLowerCase(),
+
+      email: EMAIL_OF_FICHA,
     })
     .select("id")
     .single();
   if (p.error) throw p.error;
-  pessoaId = p.data.id as string;
+  personId = p.data.id as string;
 
-  // O contato como o WhatsApp o cria: sem pessoa.
+
   const c = await db
     .from("contacts")
-    .insert({ organization_id: orgId, phone_number: TELEFONE, display_name: CONTATO })
+    .insert({ organization_id: orgId, phone_number: PHONE, display_name: CONTACT })
     .select("id")
     .single();
   if (c.error) throw c.error;
-  contatoId = c.data.id as string;
+  contactId = c.data.id as string;
 
   page = await browser.newPage({
     baseURL: testInfo.project.use.baseURL,
@@ -110,213 +110,213 @@ test.afterAll(async () => {
   if (leadId) {
     const lead = await db.from("contacts").select("person_id").eq("id", leadId).maybeSingle();
     await db.from("contacts").delete().eq("id", leadId);
-    const pessoaDoLead = (lead.data as { person_id: string | null } | null)?.person_id;
-    if (pessoaDoLead) await db.from("people").delete().eq("id", pessoaDoLead);
+    const personOfLead = (lead.data as { person_id: string | null } | null)?.person_id;
+    if (personOfLead) await db.from("people").delete().eq("id", personOfLead);
   }
-  if (pessoaNovaId) {
-    await db.from("contacts").delete().eq("person_id", pessoaNovaId);
-    await db.from("company_people").delete().eq("person_id", pessoaNovaId);
-    await db.from("people").delete().eq("id", pessoaNovaId);
+  if (personNewId) {
+    await db.from("contacts").delete().eq("person_id", personNewId);
+    await db.from("company_people").delete().eq("person_id", personNewId);
+    await db.from("people").delete().eq("id", personNewId);
   }
-  await db.from("contacts").delete().eq("id", contatoId);
-  await db.from("company_people").delete().eq("person_id", pessoaId);
-  await db.from("people").delete().eq("id", pessoaId);
-  await db.from("companies").delete().eq("id", empresaId);
-  if (moduloAntes === null) {
-    await db.from("platform_config").delete().eq("chave", CHAVE_MODULO);
+  await db.from("contacts").delete().eq("id", contactId);
+  await db.from("company_people").delete().eq("person_id", personId);
+  await db.from("people").delete().eq("id", personId);
+  await db.from("companies").delete().eq("id", companyId);
+  if (moduleBefore === null) {
+    await db.from("platform_config").delete().eq("chave", KEY_MODULE);
   } else {
-    await modulo(moduloAntes as "ligado" | "desligado");
+    await module(moduleBefore as "ligado" | "desligado");
   }
 });
 
-test("módulo desligado: a ficha do contato fica como era, sem cartão nem chamada B2B", async () => {
-  await modulo("desligado");
-  const chamadasB2b: string[] = [];
+test("module turned off: the contact form remains as it was, without card or B2B call", async () => {
+  await module("desligado");
+  const callsB2B: string[] = [];
   page.on("request", (req) => {
     if (/\/api\/v1\/(contacts\/[^/]+\/person|people|companies|company-people)/.test(req.url())) {
-      chamadasB2b.push(req.url());
+      callsB2B.push(req.url());
     }
   });
 
-  await page.goto(`/app/contacts/${contatoId}`);
-  await expect(page.getByRole("heading", { name: CONTATO })).toBeVisible({ timeout: ESPERA });
-  // Dá tempo de qualquer efeito disparar antes de medir a ausência.
+  await page.goto(`/app/contacts/${contactId}`);
+  await expect(page.getByRole("heading", { name: CONTACT })).toBeVisible({ timeout: WAIT });
+
   await page.waitForLoadState("networkidle");
 
   await expect(page.getByRole("heading", { name: "Person", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Link to a person" })).toHaveCount(0);
-  expect(chamadasB2b).toEqual([]);
-  await page.screenshot({ path: `${EVIDENCIA}/1-contato-modulo-desligado.png`, fullPage: true });
+  expect(callsB2B).toEqual([]);
+  await page.screenshot({ path: `${EVIDENCE}/1-contato-modulo-desligado.png`, fullPage: true });
 });
 
-test("módulo ligado: liga contato e empresa pela ficha da pessoa e desfaz pela da empresa", async () => {
-  await modulo("ligado");
+test("connected module: connects contact and company using the person's profile and undoes it using the company's profile", async () => {
+  await module("ligado");
 
-  // 1. Ficha do contato: o cartão aparece, ainda sem pessoa.
-  await page.goto(`/app/contacts/${contatoId}`);
+
+  await page.goto(`/app/contacts/${contactId}`);
   await expect(page.getByText("This phone isn't linked to a person yet.")).toBeVisible({
-    timeout: ESPERA,
+    timeout: WAIT,
   });
-  await page.screenshot({ path: `${EVIDENCIA}/2-contato-sem-pessoa.png`, fullPage: true });
+  await page.screenshot({ path: `${EVIDENCE}/2-contato-sem-pessoa.png`, fullPage: true });
 
-  // 2. Ficha da pessoa: vincular o contato.
-  await page.goto(`/app/people/${pessoaId}`);
-  await expect(page.getByRole("heading", { name: PESSOA })).toBeVisible({ timeout: ESPERA });
+
+  await page.goto(`/app/people/${personId}`);
+  await expect(page.getByRole("heading", { name: PERSON })).toBeVisible({ timeout: WAIT });
   await page.getByRole("button", { name: "Link contact" }).click();
-  const dialogoContato = page.getByRole("dialog");
-  await dialogoContato.getByPlaceholder("Search contact by name or phone").fill(CONTATO);
-  await dialogoContato.getByRole("button", { name: new RegExp(CONTATO) }).click();
-  await dialogoContato.getByRole("button", { name: "Link", exact: true }).click();
-  await expect(dialogoContato).toHaveCount(0);
-  await expect(page.getByRole("link", { name: TELEFONE })).toBeVisible({ timeout: ESPERA });
+  const dialogContact = page.getByRole("dialog");
+  await dialogContact.getByPlaceholder("Search contact by name or phone").fill(CONTACT);
+  await dialogContact.getByRole("button", { name: new RegExp(CONTACT) }).click();
+  await dialogContact.getByRole("button", { name: "Link", exact: true }).click();
+  await expect(dialogContact).toHaveCount(0);
+  await expect(page.getByRole("link", { name: PHONE })).toBeVisible({ timeout: WAIT });
 
-  // 2b. O e-mail que só existia na ficha da pessoa vai para o contato do
-  //     telefone: vira clicável e o banco grava no contato.
+
+
   await expect(page.getByText("from the person's record")).toBeVisible();
   await page.getByRole("button", { name: "Merge into contact" }).click();
-  await expect(page.getByRole("link", { name: EMAIL_DA_FICHA })).toBeVisible({ timeout: ESPERA });
+  await expect(page.getByRole("link", { name: EMAIL_OF_FICHA })).toBeVisible({ timeout: WAIT });
   await expect(page.getByText("from the person's record")).toHaveCount(0);
-  const comEmail = await db.from("contacts").select("email").eq("id", contatoId).single();
-  expect(comEmail.data?.email).toBe(EMAIL_DA_FICHA);
+  const withEmail = await db.from("contacts").select("email").eq("id", contactId).single();
+  expect(withEmail.data?.email).toBe(EMAIL_OF_FICHA);
 
-  // 3. Ficha da pessoa: adicionar à empresa, com cargo e decisor.
+
   await page.getByRole("button", { name: "Add to a company" }).click();
-  const dialogoEmpresa = page.getByRole("dialog");
-  await dialogoEmpresa.getByPlaceholder("Search company by name or tax ID").fill(EMPRESA);
-  await dialogoEmpresa.getByRole("button", { name: new RegExp(EMPRESA) }).click();
-  await dialogoEmpresa.getByLabel("Job title").fill("Diretora financeira");
-  await dialogoEmpresa.getByRole("switch").click();
-  await page.screenshot({ path: `${EVIDENCIA}/3-pessoa-adicionar-empresa.png` });
-  await dialogoEmpresa.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialogoEmpresa).toHaveCount(0);
-  await expect(page.getByRole("link", { name: EMPRESA })).toBeVisible({ timeout: ESPERA });
+  const dialogCompany = page.getByRole("dialog");
+  await dialogCompany.getByPlaceholder("Search company by name or tax ID").fill(COMPANY);
+  await dialogCompany.getByRole("button", { name: new RegExp(COMPANY) }).click();
+  await dialogCompany.getByLabel("Job title").fill("Diretora financeira");
+  await dialogCompany.getByRole("switch").click();
+  await page.screenshot({ path: `${EVIDENCE}/3-pessoa-adicionar-empresa.png` });
+  await dialogCompany.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialogCompany).toHaveCount(0);
+  await expect(page.getByRole("link", { name: COMPANY })).toBeVisible({ timeout: WAIT });
   await expect(page.getByText("Diretora financeira")).toBeVisible();
-  await page.screenshot({ path: `${EVIDENCIA}/4-pessoa-ligada.png`, fullPage: true });
+  await page.screenshot({ path: `${EVIDENCE}/4-pessoa-ligada.png`, fullPage: true });
 
-  // O banco confirma o vínculo, com cargo e decisor, na organização certa.
-  const vinculos = await db
+
+  const links = await db
     .from("company_people")
     .select("organization_id, company_id, job_title, is_decision_maker")
-    .eq("person_id", pessoaId);
-  expect(vinculos.data).toEqual([
+    .eq("person_id", personId);
+  expect(links.data).toEqual([
     {
       organization_id: orgId,
-      company_id: empresaId,
+      company_id: companyId,
       job_title: "Diretora financeira",
       is_decision_maker: true,
     },
   ]);
-  const contato = await db.from("contacts").select("person_id").eq("id", contatoId).single();
-  expect(contato.data?.person_id).toBe(pessoaId);
+  const contact = await db.from("contacts").select("person_id").eq("id", contactId).single();
+  expect(contact.data?.person_id).toBe(personId);
 
-  // 4. Ficha do contato: agora mostra a pessoa e a empresa.
-  await page.goto(`/app/contacts/${contatoId}`);
-  await expect(page.getByRole("link", { name: PESSOA })).toBeVisible({ timeout: ESPERA });
-  await expect(page.getByRole("link", { name: EMPRESA })).toBeVisible();
-  await page.screenshot({ path: `${EVIDENCIA}/5-contato-com-pessoa.png`, fullPage: true });
 
-  // 5. Ficha da empresa: a pessoa aparece; "Remover" desfaz o vínculo.
-  await page.goto(`/app/companies/${empresaId}`);
-  // O nome aparece duas vezes: no cartão das pessoas e no grupo dos telefones.
-  await expect(page.getByRole("link", { name: PESSOA }).first()).toBeVisible({ timeout: ESPERA });
-  await page.screenshot({ path: `${EVIDENCIA}/6-empresa-com-pessoa.png`, fullPage: true });
+  await page.goto(`/app/contacts/${contactId}`);
+  await expect(page.getByRole("link", { name: PERSON })).toBeVisible({ timeout: WAIT });
+  await expect(page.getByRole("link", { name: COMPANY })).toBeVisible();
+  await page.screenshot({ path: `${EVIDENCE}/5-contato-com-pessoa.png`, fullPage: true });
+
+
+  await page.goto(`/app/companies/${companyId}`);
+
+  await expect(page.getByRole("link", { name: PERSON }).first()).toBeVisible({ timeout: WAIT });
+  await page.screenshot({ path: `${EVIDENCE}/6-empresa-com-pessoa.png`, fullPage: true });
   await page.getByRole("button", { name: "Remove" }).click();
-  await expect(page.getByText("No person linked.")).toBeVisible({ timeout: ESPERA });
+  await expect(page.getByText("No person linked.")).toBeVisible({ timeout: WAIT });
 
-  const depois = await db.from("company_people").select("id").eq("person_id", pessoaId);
-  expect(depois.data).toEqual([]);
-  // Desfazer o vínculo não apaga a pessoa nem a empresa.
-  const pessoa = await db.from("people").select("id").eq("id", pessoaId);
-  expect(pessoa.data).toHaveLength(1);
-  await page.screenshot({ path: `${EVIDENCIA}/7-empresa-desvinculada.png`, fullPage: true });
+  const after = await db.from("company_people").select("id").eq("person_id", personId);
+  expect(after.data).toEqual([]);
+
+  const person = await db.from("people").select("id").eq("id", personId);
+  expect(person.data).toHaveLength(1);
+  await page.screenshot({ path: `${EVIDENCE}/7-empresa-desvinculada.png`, fullPage: true });
 });
 
-test("cadastro manual: pessoa nova pela empresa, editar decisor e contato novo pela pessoa", async () => {
-  await modulo("ligado");
+test("manual registration: new person for the company, edit decision maker and new contact for the person", async () => {
+  await module("ligado");
 
-  // 1. Ficha da empresa: nome que não existe + cargo; o botão do RODAPÉ cria.
-  await page.goto(`/app/companies/${empresaId}`);
+
+  await page.goto(`/app/companies/${companyId}`);
   await page.getByRole("button", { name: "Add person", exact: true }).click();
-  const dialogo = page.getByRole("dialog");
-  await dialogo.getByPlaceholder("Search person by name or email").fill(PESSOA_NOVA);
-  await dialogo.getByLabel("Job title").fill("Gerente comercial");
-  const criar = dialogo.getByRole("button", { name: `Criar nova pessoa: ${PESSOA_NOVA}` });
-  await expect(criar).toBeEnabled({ timeout: ESPERA });
-  await page.screenshot({ path: `${EVIDENCIA}/8-empresa-criar-pessoa-pelo-rodape.png` });
-  await criar.click();
-  await expect(dialogo).toHaveCount(0);
-  await expect(page.getByRole("link", { name: PESSOA_NOVA }).first()).toBeVisible({ timeout: ESPERA });
+  const dialog = page.getByRole("dialog");
+  await dialog.getByPlaceholder("Search person by name or email").fill(PERSON_NEW);
+  await dialog.getByLabel("Job title").fill("Gerente comercial");
+  const create = dialog.getByRole("button", { name: `Criar nova pessoa: ${PERSON_NEW}` });
+  await expect(create).toBeEnabled({ timeout: WAIT });
+  await page.screenshot({ path: `${EVIDENCE}/8-empresa-criar-pessoa-pelo-rodape.png` });
+  await create.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("link", { name: PERSON_NEW }).first()).toBeVisible({ timeout: WAIT });
 
-  const criada = await db
+  const created = await db
     .from("people")
     .select("id")
     .eq("organization_id", orgId)
-    .eq("full_name", PESSOA_NOVA)
+    .eq("full_name", PERSON_NEW)
     .single();
-  expect(criada.error).toBeNull();
-  pessoaNovaId = (criada.data as { id: string }).id;
+  expect(created.error).toBeNull();
+  personNewId = (created.data as { id: string }).id;
 
-  // 2. Esqueceu o decisor: "Editar" corrige sem remover e ligar de novo.
-  await page.getByRole("button", { name: `Editar vínculo: ${PESSOA_NOVA}` }).click();
-  const edicao = page.getByRole("dialog");
-  await expect(edicao.getByLabel("Job title")).toHaveValue("Gerente comercial");
-  await edicao.getByRole("switch").click();
-  await edicao.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(edicao).toHaveCount(0);
-  const vinculo = await db
+
+  await page.getByRole("button", { name: `Editar vínculo: ${PERSON_NEW}` }).click();
+  const edit = page.getByRole("dialog");
+  await expect(edit.getByLabel("Job title")).toHaveValue("Gerente comercial");
+  await edit.getByRole("switch").click();
+  await edit.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(edit).toHaveCount(0);
+  const bond = await db
     .from("company_people")
     .select("job_title, is_decision_maker")
-    .eq("person_id", pessoaNovaId)
+    .eq("person_id", personNewId)
     .single();
-  expect(vinculo.data).toEqual({ job_title: "Gerente comercial", is_decision_maker: true });
-  await page.screenshot({ path: `${EVIDENCIA}/9-empresa-decisor-editado.png`, fullPage: true });
+  expect(bond.data).toEqual({ job_title: "Gerente comercial", is_decision_maker: true });
+  await page.screenshot({ path: `${EVIDENCE}/9-empresa-decisor-editado.png`, fullPage: true });
 
-  // 3. Ficha da pessoa: telefone que não existe abre "Novo contato" com ele já
-  //    preenchido; o e-mail entra no MESMO contato.
-  await page.getByRole("link", { name: PESSOA_NOVA }).first().click();
-  await expect(page.getByRole("heading", { name: PESSOA_NOVA })).toBeVisible({ timeout: ESPERA });
+
+
+  await page.getByRole("link", { name: PERSON_NEW }).first().click();
+  await expect(page.getByRole("heading", { name: PERSON_NEW })).toBeVisible({ timeout: WAIT });
   await page.getByRole("button", { name: "Link contact" }).click();
-  const busca = page.getByRole("dialog");
-  const digitado = `16 9${DIGITOS_NOVOS}`;
-  await busca.getByPlaceholder("Search contact by name or phone").fill(digitado);
-  await busca.getByRole("button", { name: `Criar contato: ${digitado}` }).click();
+  const search = page.getByRole("dialog");
+  const typed = `16 9${DIGITS_NEW}`;
+  await search.getByPlaceholder("Search contact by name or phone").fill(typed);
+  await search.getByRole("button", { name: `Criar contato: ${typed}` }).click();
 
-  const novo = page.getByRole("dialog", { name: "New contact" });
-  await expect(novo.getByLabel("Phone")).toHaveValue(digitado);
-  await novo.getByLabel("Email").fill(EMAIL_NOVO);
-  await page.screenshot({ path: `${EVIDENCIA}/10-pessoa-novo-contato-telefone-e-email.png` });
-  await novo.getByRole("button", { name: "Create contact", exact: true }).click();
-  await expect(novo).toHaveCount(0);
+  const newValue = page.getByRole("dialog", { name: "New contact" });
+  await expect(newValue.getByLabel("Phone")).toHaveValue(typed);
+  await newValue.getByLabel("Email").fill(EMAIL_NEW);
+  await page.screenshot({ path: `${EVIDENCE}/10-pessoa-novo-contato-telefone-e-email.png` });
+  await newValue.getByRole("button", { name: "Create contact", exact: true }).click();
+  await expect(newValue).toHaveCount(0);
 
-  await expect(page.getByRole("link", { name: TELEFONE_NOVO })).toBeVisible({ timeout: ESPERA });
-  await expect(page.getByText(EMAIL_NOVO, { exact: true })).toBeVisible();
-  await page.screenshot({ path: `${EVIDENCIA}/10b-pessoa-telefone-e-email.png`, fullPage: true });
+  await expect(page.getByRole("link", { name: PHONE_NEW })).toBeVisible({ timeout: WAIT });
+  await expect(page.getByText(EMAIL_NEW, { exact: true })).toBeVisible();
+  await page.screenshot({ path: `${EVIDENCE}/10b-pessoa-telefone-e-email.png`, fullPage: true });
 
-  const contatos = await db
+  const contacts = await db
     .from("contacts")
     .select("phone_number, email, name, organization_id")
-    .eq("person_id", pessoaNovaId);
-  expect(contatos.data).toEqual([
-    { phone_number: TELEFONE_NOVO, email: EMAIL_NOVO, name: PESSOA_NOVA, organization_id: orgId },
+    .eq("person_id", personNewId);
+  expect(contacts.data).toEqual([
+    { phone_number: PHONE_NEW, email: EMAIL_NEW, name: PERSON_NEW, organization_id: orgId },
   ]);
 
-  // 4. Ficha da empresa: o número e o e-mail aparecem no grupo da pessoa.
-  await page.goto(`/app/companies/${empresaId}`);
-  const grupo = page.getByRole("listitem", { name: `Telefones e e-mails: ${PESSOA_NOVA}` });
-  await expect(grupo.getByRole("link", { name: TELEFONE_NOVO })).toBeVisible({ timeout: ESPERA });
-  await expect(grupo.getByText(EMAIL_NOVO)).toBeVisible();
-  await page.screenshot({ path: `${EVIDENCIA}/10c-empresa-agrupada-por-pessoa.png`, fullPage: true });
+
+  await page.goto(`/app/companies/${companyId}`);
+  const group = page.getByRole("listitem", { name: `Telefones e e-mails: ${PERSON_NEW}` });
+  await expect(group.getByRole("link", { name: PHONE_NEW })).toBeVisible({ timeout: WAIT });
+  await expect(group.getByText(EMAIL_NEW)).toBeVisible();
+  await page.screenshot({ path: `${EVIDENCE}/10c-empresa-agrupada-por-pessoa.png`, fullPage: true });
 });
 
-test("lead do WhatsApp: a ficha do contato cria a pessoa com o nome dele e liga", async () => {
-  await modulo("ligado");
-  const nomeDoLead = `Bruna Lead ${sufixo}`;
+test("WhatsApp lead: the contact form creates the person with their name and calls", async () => {
+  await module("ligado");
+  const nameOfLead = `Bruna Lead ${suffix}`;
   const c = await db
     .from("contacts")
     .insert({
       organization_id: orgId,
-      phone_number: `+55169${(Number(DIGITOS_NOVOS) + 1).toString().padStart(8, "0")}`,
-      name: nomeDoLead,
+      phone_number: `+55169${(Number(DIGITS_NEW) + 1).toString().padStart(8, "0")}`,
+      name: nameOfLead,
     })
     .select("id")
     .single();
@@ -324,22 +324,22 @@ test("lead do WhatsApp: a ficha do contato cria a pessoa com o nome dele e liga"
   leadId = c.data.id as string;
 
   await page.goto(`/app/contacts/${leadId}`);
-  await page.getByRole("button", { name: "Link to a person" }).click({ timeout: ESPERA });
-  const dialogo = page.getByRole("dialog");
-  await expect(dialogo.getByPlaceholder("Search person by name or email")).toHaveValue(nomeDoLead);
-  const criar = dialogo.getByRole("button", { name: `Criar nova pessoa: ${nomeDoLead}` });
-  await expect(criar).toBeEnabled({ timeout: ESPERA });
-  await page.screenshot({ path: `${EVIDENCIA}/11-contato-criar-pessoa.png` });
-  await criar.click();
-  await expect(dialogo).toHaveCount(0);
-  await expect(page.getByRole("link", { name: nomeDoLead })).toBeVisible({ timeout: ESPERA });
+  await page.getByRole("button", { name: "Link to a person" }).click({ timeout: WAIT });
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByPlaceholder("Search person by name or email")).toHaveValue(nameOfLead);
+  const create = dialog.getByRole("button", { name: `Criar nova pessoa: ${nameOfLead}` });
+  await expect(create).toBeEnabled({ timeout: WAIT });
+  await page.screenshot({ path: `${EVIDENCE}/11-contato-criar-pessoa.png` });
+  await create.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("link", { name: nameOfLead })).toBeVisible({ timeout: WAIT });
 
   const lead = await db.from("contacts").select("person_id").eq("id", leadId).single();
-  const pessoa = await db
+  const person = await db
     .from("people")
     .select("full_name, organization_id")
     .eq("id", (lead.data as { person_id: string }).person_id)
     .single();
-  expect(pessoa.data).toEqual({ full_name: nomeDoLead, organization_id: orgId });
-  await page.screenshot({ path: `${EVIDENCIA}/12-contato-com-pessoa-criada.png`, fullPage: true });
+  expect(person.data).toEqual({ full_name: nameOfLead, organization_id: orgId });
+  await page.screenshot({ path: `${EVIDENCE}/12-contato-com-pessoa-criada.png`, fullPage: true });
 });

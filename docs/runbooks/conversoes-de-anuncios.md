@@ -1,145 +1,145 @@
-# Conversões de anúncios pelo CRM
+# Ad conversions via CRM
 
-O envio causal de **LeadSubmitted por clique CTWA recebido** da Feature A tem
-[contrato, configuração, evidências e limites próprios](../features/feature-a-leadsubmitted-ctwa.md).
-Ele não substitui Purchase nem o evento de etapa Meta chamado `LeadSubmitted` descrito abaixo.
+The causal sending of **LeadSubmitted per CTWA click received** from Feature A has
+[contract, configuration, evidence and own limits](../features/feature-a-leadsubmitted-ctwa.md).
+It does not replace Purchase or the Meta step event called `LeadSubmitted` described below.
 
-## Operação
+## Operation
 
-1. Em **Configurações → Conversões**, conecte a plataforma que trouxe o contato. Exceção: se a conversa do cliente passa por um canal intermediado que já liga o conjunto de dados da Meta ao número (configurado na tela do próprio provedor), a venda de um contato da Meta pode ir por esse canal quando a organização **não tem** conexão direta com a Meta — sem token nem dataset no CRM — **e** ligou a chave **Enviar vendas pelo canal da conversa** na mesma tela. A chave vem **desligada** (`organizations.settings.conversions.report_via_channel` ausente = desligado): o valor, a moeda, o telefone do cliente e a conversa só saem para o provedor do canal quando a empresa pede. Desligada, nem as conversas são lidas e a venda fica na pendência `sem_conexao` de sempre. Quem tem a conexão direta (ligada, desligada ou incompleta) segue por ela; a venda nunca sai pelos dois caminhos. Quem decide é a capacidade `reportConversion` do adapter do canal (`lib/channels/conversao-pelo-canal.ts`), não o nome do provedor.
-2. Configure a captura da origem. Anúncio direto para WhatsApp precisa fornecer o identificador real do clique; o caminho Google usa `gclid`, `gbraid` ou `wbraid` e referência na mensagem. UTMs de site permitem identificar campanha, mas não substituem o identificador aceito pela API de conversões.
-3. No funil, marque o negócio como ganho e preencha valor positivo e moeda. O consumidor `conversoes.venda` acompanha tanto `lead.won` quanto `lead.stage_changed`.
-4. A tela mostra vendas aceitas e pendências. Depois de corrigir uma pendência, clique **Verificar ou tentar novamente**. Esse comando emite `ad_conversion.retry_requested`; não repete eventos comerciais nem notificações de ganho.
+1. In **Settings → Conversions**, connect the platform that brought the contact. Exception: if the customer's conversation goes through an intermediated channel that already connects the Meta data set to the number (configured on the provider's own screen), the sale of a Meta contact can go through this channel when the organization **does not have** a direct connection with Meta — without token or dataset in the CRM — **and** turned on the **Send sales via conversation channel** switch on the same screen. The key is **off** (`organizations.settings.conversions.report_via_channel` absent = off): the amount, currency, customer telephone number and conversation are only sent to the channel provider when the company requests it. When turned off, not even the conversations are read and the sale remains pending `sem_conexao` as usual. Whoever has the direct connection (on, off or incomplete) follows it; the sale never goes both ways. What decides is the capacity `reportConversion` of the channel adapter (`lib/channels/conversao-pelo-canal.ts`), not the name of the provider.
+2. Configure source capture. Direct advertisement to WhatsApp must provide the actual click identifier; the path Google uses `gclid`, `gbraid` or `wbraid` and references in the message. Website UTMs allows you to identify campaigns, but does not replace the identifier accepted by the Conversions API.
+3. In the pipeline, mark the deal as won and fill in positive value and currency. Consumer `conversoes.venda` follows both `lead.won` and `lead.stage_changed`.
+4. The screen shows accepted and pending sales. After correcting an issue, click **Check or Retry**. This command issues `ad_conversion.retry_requested`; does not repeat commercial events or winning notifications.
 
-Falhas temporárias ficam visíveis e são tentadas novamente. No Data Manager, o protocolo fica no registro de envio: passagens seguintes consultam esse protocolo, sem repetir a ingestão. Após 24 horas sem conclusão, a pendência pede consulta manual. Reprocessar uma pendência com protocolo consulta novamente. Rejeição explícita de processamento libera uma nova tentativa após corrigir a causa.
+Temporary failures become visible and are tried again. In Data Manager, the protocol is in the sending record: subsequent passes consult this protocol, without repeating the ingestion. After 24 hours without completion, the pending issue requires manual consultation. Reprocess a pending issue with a query protocol again. Explicit processing rejection releases a retry after correcting the cause.
 
-Uma resposta HTTP de sucesso não basta: a Meta precisa confirmar `events_received`; no caminho Google anterior, o resultado por item precisa estar presente e sem falha parcial; no Data Manager, a consulta precisa confirmar `SUCCESS`. Isso comprova recebimento/processamento, **não** atribuição à campanha. Confira a atribuição no gerenciador de anúncios.
+A successful HTTP response is not enough: Meta needs to confirm `events_received`; in the previous Google path, the per-item result must be present and without partial failure; in Data Manager, the query needs to confirm `SUCCESS`. This proves receipt/processing, **not** attribution to the campaign. Check your attribution in your ads manager.
 
-Eventos enviados com código de teste da Meta ficam como pendência de teste e não elevam o contador de vendas aceitas. Desative o código e só reporte vendas reais verificadas.
+Events sent with a test code from Meta are pending testing and do not increase the accepted sales counter. Disable the code and only report actual verified sales.
 
-## Google: duas formas de conexão
+## Google: two connection ways
 
-- Conexões existentes permanecem na Google Ads API. O token de desenvolvedor continua necessário para esse caminho.
-- Novas autorizações usam Data Manager. Use o mesmo aplicativo OAuth configurado na instalação, habilite a Data Manager API no projeto Google Cloud e autorize o escopo `https://www.googleapis.com/auth/datamanager`. Não precisa de developer token para essa API.
-- A tela oferece **Autorizar nova integração do Google** para migrar uma conexão anterior de forma explícita. Conta e ação continuam sendo informadas pela tela. A escolha da API faz parte do `state` assinado; o callback grava a API junto do refresh token cifrado.
-- A conexão deve ter permissão sobre a conta/ação escolhida. Se ela for alterada enquanto houver protocolo pendente, restaure o destino original para consultar esse protocolo. Não há reenvio automático para outra conta.
+- Existing connections remain in the Google Ads API. The developer token is still required for this path.
+- New authorizations use Data Manager. Use the same OAuth application configured at installation, enable the Data Manager API in the Google Cloud project, and authorize the `https://www.googleapis.com/auth/datamanager` scope. You don't need a developer token for this API.
+- The screen offers **Authorize Google** new integration to explicitly migrate a previous connection. Account and action continue to be reported on the screen. The choice of API is part of the signed `state`; the callback writes the API along with the encrypted refresh token.
+- The connection must have permission on the chosen account/action. If it is changed while there is a pending protocol, restore the original target to query that protocol. There is no automatic resending to another account.
 
-Configuração de instalação já existente: `GOOGLE_ADS_OAUTH_CLIENT_ID` e `GOOGLE_ADS_OAUTH_CLIENT_SECRET`; `GOOGLE_ADS_DEVELOPER_TOKEN` é específico do caminho anterior. Não há variável nova obrigatória.
+Existing installation configuration: `GOOGLE_ADS_OAUTH_CLIENT_ID` and `GOOGLE_ADS_OAUTH_CLIENT_SECRET`; `GOOGLE_ADS_DEVELOPER_TOKEN` is specific to the previous path. There is no mandatory new variable.
 
-Fontes oficiais consultadas em 24/09/2026 UTC:
+Official sources consulted on 24/09/2026 UTC:
 
-- [Importação pela Google Ads API](https://developers.google.com/google-ads/api/docs/conversions/upload-offline): `partial_failure=true` e inspeção por item.
-- [Restrições de acesso a uploads antigos](https://developers.google.com/google-ads/api/docs/deprecations): a elegibilidade histórica depende do uso anterior do recurso.
-- [Ingestão Data Manager](https://developers.google.com/data-manager/api/reference/rest/v1/events/ingest) e [consulta do protocolo](https://developers.google.com/data-manager/api/reference/rest/v1/requestStatus/retrieve).
+- [Import via Google Ads API](https://developers.google.com/google-ads/api/docs/conversions/upload-offline): `partial_failure=true` and inspection per item.
+- [Access restrictions on old uploads](https://developers.google.com/google-ads/api/docs/deprecations): Historical eligibility depends on previous use of the resource.
+- [Ingestion Data Manager](https://developers.google.com/data-manager/api/reference/rest/v1/events/ingest) and [protocol query](https://developers.google.com/data-manager/api/reference/rest/v1/requestStatus/retrieve).
 
-## Escopo desta entrega
+## Scope of this delivery
 
-Correção e evolução da integração já distribuída no núcleo. Reutiliza contatos, funil, eventos e configuração por organização. Não cria outro CRM nem transforma o envio em requisito para o atendimento.
+Correction and evolution of the integration already distributed in the core. Reuses contacts, pipeline, events, and configuration per organization. It does not create another CRM or transform shipping into a requirement for service.
 
-Esta entrega usa a origem capturada no contato, os eventos de venda `Purchase`, as etapas configuradas do Google (`QualifiedLead` e `Etapa:<uuid>`, 0436) e as etapas configuradas da Meta (`MetaEtapa:<uuid>`, 0524 — seção abaixo). Captura web completa para Meta, atribuição por nova jornada de cliente antigo, conversões otimizadas por dados pessoais e painéis de ROAS são evoluções separadas. Não são anunciados como implementados.
+This delivery uses the source captured in the contact, the sales events `Purchase`, the configured steps from Google (`QualifiedLead` and `Etapa:<uuid>`, 0436), and the configured steps from Meta (`MetaEtapa:<uuid>`, 0524 — section below). Full web capture for Meta, attribution by new legacy customer journey, personal data-optimized conversions, and ROAS dashboards are separate evolutions. They are not announced as implemented.
 
-## Captura Google e qualificação por etapa
+## Capture Google and qualification per stage
 
-CONFIRMADO no código desta entrega:
+CONFIRMED in this delivery code:
 
-- **Captura de origem do Google Ads**, na mesma tela, configura WhatsApp, mensagem com `[ref:{token}]` e ativação do endereço. Funciona antes de conectar a API de conversões.
-- O botão do site deve repassar os parâmetros reais recebidos na página: `gclid`, `gbraid` ou `wbraid`. Copiar apenas a URL fixa não preserva esses identificadores. Macros não resolvidas e identificadores inválidos não fabricam atribuição; o visitante ainda recebe o destino WhatsApp.
-- A captura persiste os tipos de identificadores e somente UTMs permitidas da query. O código curto é associado ao contato pela ingestão existente. Remover o código da mensagem impede essa associação.
-- Em **Google Ads → Lead qualificado (opcional)**, escolha uma etapa aberta e o ID de uma ação de conversão diferente da compra. A conta e a autorização são as mesmas da conexão. Configure a categoria da ação e a participação na otimização no Google Ads; o CRM não cria nem altera essas propriedades remotamente.
-- A regra começa desligada. Salvar não percorre negócios antigos: apenas movimentos posteriores à configuração são elegíveis. Arrastar e mover em lote usam `lead.stage_changed`.
-- Qualificação envia uma vez por negócio, sem valor monetário; compra continua exigindo negócio ganho e valor positivo. Reentrada na etapa não gera uma segunda qualificação. Um novo negócio é outra conversão.
-- `QualifiedLead` é o nome interno do registro do Google, não um evento enviado à Meta. No Google, a ação escolhida define o resultado. A Meta tem regras de etapa próprias (seção seguinte).
+- **Source capture of Google Ads**, on the same screen, configure WhatsApp, message with `[ref:{token}]` and activate the address. It works before connecting the Conversions API.
+- The website button must pass on the actual parameters received on the page: `gclid`, `gbraid` or `wbraid`. Copying just the fixed URL does not preserve these identifiers. Unresolved macros and invalid identifiers do not manufacture attribution; the visitor still receives the destination WhatsApp.
+- Capture persists the types of identifiers and only UTMs allowed from the query. The short code is associated with the contact by existing intake. Removing the code from the message prevents this association.
+- In **Google Ads → Qualified Lead (optional)**, choose an open stage and the ID of a conversion action other than purchase. The account and authorization are the same as the connection. Configure the action category and participation in optimization in Google Ads; CRM does not create or change these properties remotely.
+- The rule starts off. Save does not cycle through old trades: only post-set moves are eligible. Batch drag and move use `lead.stage_changed`.
+- Qualification sends once per deal, with no monetary value; purchase continues to require won business and positive value. Re-entry into the stage does not generate a second qualification. A new business is another conversion.
+- `QualifiedLead` is the internal record name of Google, not an event sent to Meta. In Google, the chosen action defines the result. Meta has its own step rules (next section).
 
-## Eventos por etapa para a Meta (0524)
+## Events per stage for Meta (0524)
 
-- Em **Configurações › Conversões**, com a conexão da Meta configurada, o cartão **O que cada etapa do funil informa à Meta** liga, por etapa aberta, um evento padrão: `LeadSubmitted`, `QualifiedLead`, `InitiateCheckout`, `AddToCart` ou `ViewContent` (lista em `lib/conversoes/regras-meta.ts`, repetida no CHECK da tabela). Ganho é a compra e perda não é conversão: nenhuma das duas aparece ali.
-- Sem conexão direta, com a chave **Enviar vendas pelo canal da conversa** ligada e a conversa num canal com a capacidade `reportConversion`, os cinco eventos saem pelo canal (`EVENTOS_DE_ETAPA_NO_CANAL` em `lib/conversoes/regras-meta.ts`). `QualifiedLead` e `ViewContent` entraram nessa lista em 27/10/2026, quando o provedor do canal passou a aceitá-los; antes ficavam na pendência `evento_fora_do_canal`. Para conferir o que o canal repassa hoje: `grep -A8 'EVENTOS_DE_ETAPA_NO_CANAL = \[' lib/conversoes/regras-meta.ts`.
-- O consumidor é `conversoes.etapa_meta` (`lib/conversoes/etapa-meta.handler.ts`), em `lead.stage_changed` e `ad_conversion.retry_requested`. Envia uma vez por negócio, sem valor, e só quando a atribuição do contato é da Meta (clique-para-WhatsApp, ou página com `utm_source` da Meta). Lead do Google ou orgânico sai como `etapa_sem_origem_meta`/`sem_atribuicao`, sem linha no livro-razão.
-- A chave no livro-razão é `MetaEtapa:<uuid da etapa>`; o nome que sai no fio fica em `ad_conversion_dispatches.meta_event_name`, e é ele que o reprocessamento usa — trocar o evento da etapa depois não rebatiza o que já foi registrado.
-- Trava de retroatividade: só movimentos depois de ligar a regra (ou de trocar etapa/evento, ou de religar) enviam. Código de evento de teste vale para estes eventos como para a compra.
-- O livro de envios guarda data e ação originais da qualificação. Alterar uma regra não muda a ação de qualificações já registradas. Pendências mostram evento e permitem reprocessá-lo individualmente.
-- A origem do contato ainda segue primeiro toque; compras de clientes que retornam por outra campanha exigem a evolução de origem por jornada antes de afirmar atribuição correta nesse cenário.
+- In **Settings › Conversions**, with the Meta connection configured, the card **What each step of the pipeline tells Meta** links, per open step, to a standard event: `LeadSubmitted`, `QualifiedLead`, `InitiateCheckout`, `AddToCart` or `ViewContent` (list in `lib/conversoes/regras-meta.ts`, repeated in CHECK table). Gain is the purchase and loss is not conversion: neither appears there.
+- Without direct connection, with the **Send sales via conversation channel** switch turned on and the conversation on a channel with the capacity `reportConversion`, the five events go out through the channel (`EVENTOS_DE_ETAPA_NO_CANAL` in `lib/conversoes/regras-meta.ts`). `QualifiedLead` and `ViewContent` joined this list on 10/27/2026, when the channel provider started to accept them; before they were pending `evento_fora_do_canal`. To check out what the channel is sharing today: `grep -A8 'EVENTOS_DE_ETAPA_NO_CANAL = \[' lib/conversoes/regras-meta.ts`.
+- The consumer is `conversoes.etapa_meta` (`lib/conversoes/etapa-meta.handler.ts`), at `lead.stage_changed` and `ad_conversion.retry_requested`. Sends once per deal, without value, and only when the contact is assigned to Meta (click-to-WhatsApp, or page with `utm_source` from Meta). Lead from Google or organic comes out as `etapa_sem_origem_meta`/`sem_atribuicao`, with no line in the ledger.
+- The key in the ledger is `MetaEtapa:<uuid da etapa>`; the name that comes out in the thread is `ad_conversion_dispatches.meta_event_name`, and that is what the reprocessing uses — changing the event in the step later does not rename what has already been registered.
+- Retroactivity lock: only movements after turning on the rule (or changing stage/event, or turning it back on) are sent. Test event code is valid for these events as for the purchase.
+- The submission book keeps the original qualification date and action. Changing a rule does not change the action of already registered qualifications. To-do items show the event and allow you to reprocess it individually.
+- The origin of the contact still follows the first ring; Purchases from returning customers via another campaign require source evolution by journey before asserting correct attribution in this scenario.
 
-Fontes do contrato Google: [identificadores e evento Data Manager](https://developers.google.com/data-manager/api/reference/rest/v1/events/ingest), [envio de eventos](https://developers.google.com/data-manager/api/devguides/events/send-events).
+Contract sources Google: [identifiers and event Data Manager](https://developers.google.com/data-manager/api/reference/rest/v1/events/ingest), [event sending](https://developers.google.com/data-manager/api/devguides/events/send-events).
 
-Migration 0402 preserva conexões existentes e grants privados, acrescenta identificadores de clique, etapa opcional com FK composta por organização e snapshot de qualificação. A assinatura anterior da RPC de reenvio permanece compatível com compras.
+Migration 0402 preserves existing connections and private grants, adds click identifiers, optional step with FK consisting of organization and qualification snapshot. The previous resend RPC subscription remains compatible with purchases.
 
-Aceite do piloto: primeiro verificar captura real do identificador e da mensagem; depois mover um negócio elegível à etapa escolhida, conferir o evento de qualificação e seu diagnóstico; por fim ganhar o negócio com valor e conferir a compra. Designar um único emissor por evento durante a comparação com outro rastreador, evitando dupla contagem.
+Pilot acceptance: first check real capture of the identifier and message; then move an eligible business to the chosen stage, check the qualification event and its diagnosis; finally win the business with value and check the purchase. Designate a single emitter per event when comparing with another tracker, avoiding double counting.
 
-## Contratos e verificação
+## Contracts and verification
 
-Migration 0401 adiciona API da conexão e protocolo do envio, preserva RLS/grants existentes e impede rebaixar `sent` numa execução atrasada. A RPC de reprocessamento só é executável por `service_role`; a rota exige administrador, MFA pelo guard canônico e bloqueia suporte somente leitura. Organização vem da sessão. A RPC usa lock no registro e evita dois pedidos pendentes simultâneos.
+Migration 0401 adds connection API and sending protocol, preserves existing RLS/grants and prevents demoting `sent` in a delayed execution. Reprocessing RPC is only executable by `service_role`; route requires administrator, MFA by canonical guard and blocks read-only support. Organization comes from the session. RPC uses locking in the registry and prevents two simultaneous pending requests.
 
-- Unitários: `conversoes-entrega-confiavel`, `conversoes-de-anuncio`, `conversao-reprocessar-rota`, `google-ads-conversoes` e `google-ads-cartao-sem-credenciais`.
-- Banco: `tests/invariants/conversoes-reprocessamento-isolado.test.ts` e vocabulário banco/TypeScript.
-- Navegador: `tests/e2e/conversoes-reprocessamento.spec.ts`, registrado no CI. Exige Supabase local e app construído. Não faz chamada real a contas de anúncios.
-- Piloto externo necessário antes de ativar em uma instalação: clique real → mensagem recebida → negócio ganho → recibo/processamento → diagnóstico e atribuição na plataforma. Eventos e credenciais sintéticos dos testes não provam essa jornada externa.
+- Units: `conversoes-entrega-confiavel`, `conversoes-de-anuncio`, `conversao-reprocessar-rota`, `google-ads-conversoes` and `google-ads-cartao-sem-credenciais`.
+- Database: `tests/invariants/conversoes-reprocessamento-isolado.test.ts` and database/TypeScript vocabulary.
+- Browser: `tests/e2e/conversoes-reprocessamento.spec.ts`, registered with CI. Requires Supabase location and app built. Does not actually call ad accounts.
+- External pilot required before activating on an installation: actual click → message received → deal won → receipt/processing → diagnostics and attribution on the platform. Synthetic test events and credentials do not prove this external journey.
 
 ### Living System Checklist
 
-1. Entrada: captura pública Google configurada em `_formCapturaDeUtm`, eventos do funil e botão de reprocessamento.
-2. Saída: `qualificacao.handler.ts` e `envio.handler.ts` usam os transportes em `lib/plataformas-de-anuncio/`; sem conexão direta com a Meta e com a chave **Enviar vendas pelo canal da conversa** ligada, `envio.handler.ts` usa o canal da conversa quando ele tem a capacidade `reportConversion`.
-3. Registro: `ad_conversion_dispatches`, `event_log` e `ad_conversion.retry_requested` na auditoria.
-4. Tela: `/app/settings/conversoes`, origem, pendência e próximo passo.
-5. Porta: navegação existente de Configurações → Conversões.
-6. Recuperação: retentativa transitória, consulta de protocolo e ação manual após 24 horas.
-7. Configuração: `_formGoogle` escolhe etapa/ação e `_formCapturaDeUtm` configura o destino; formulários existentes, escolha explícita da nova autorização e explicação quando faltam credenciais.
-8. Continuidade: ganho pelo humano ou pelas capacidades existentes alimenta o mesmo consumidor; falha de anúncios não interfere no atendimento.
-9. Retorno: resultado altera o registro e a pendência; pedido manual volta ao mesmo consumidor, com a mesma identidade de venda.
-10. Mapa: `docs/architecture/conversoes-de-anuncios.architecture.json`.
+1. Input: public capture Google configured at `_formCapturaDeUtm`, pipeline events and reprocess button.
+2. Exit: `qualificacao.handler.ts` and `envio.handler.ts` use transport at `lib/plataformas-de-anuncio/`; without a direct connection to Meta and with the **Send sales via conversation channel** key turned on, `envio.handler.ts` uses the conversation channel when it has the `reportConversion` capability.
+3. Registration: `ad_conversion_dispatches`, `event_log` and `ad_conversion.retry_requested` in the audit.
+4. Screen: `/app/settings/conversoes`, origin, pending and next step.
+5. Port: Existing navigation of Settings → Conversions.
+6. Recovery: transient retry, protocol query and manual action after 24 hours.
+7. Configuration: `_formGoogle` chooses step/action and `_formCapturaDeUtm` configures the destination; existing forms, explicit choice of new authorization and explanation when credentials are missing.
+8. Continuity: gain by human or existing capabilities feeds the same consumer; Ad failure does not interfere with service.
+9. Return: result changes the record and pending; manual order returns to the same consumer, with the same sales identity.
+10. Map: `docs/architecture/conversoes-de-anuncios.architecture.json`.
 
-## Script para o site (captura v1)
+## Script for the website (capture v1)
 
-CONFIRMADO no código: depois de salvar e ligar uma captura, **Configurações → Conversões → Script para instalar no site** oferece um trecho para copiar. Instale uma vez em cada página, antes de fechar `head`, mantendo os links normais de WhatsApp. O domínio do script vem da instalação aberta no navegador; não contém chaves ou tokens de acesso. O site deve permitir esse domínio em sua política de scripts (CSP). Em um site HTTPS, use também HTTPS na instalação do CRM. Se alterar números ou quais capturas estão ligadas, copie novamente o trecho.
+CONFIRMED in code: After saving and linking a capture, **Settings → Conversions → Script to install on website** offers a snippet to copy. Install once on each page, before closing `head`, keeping the normal WhatsApp links. The script domain comes from the open installation in the browser; does not contain keys or access tokens. The site must allow this domain in its scripting policy (CSP). On an HTTPS site, also use HTTPS when installing the CRM. If you change numbers or which captures are linked, copy the snippet again.
 
-O arquivo `public/rastreio/v1.js` é servido anonimamente, inclusive no Docker que já copia `public`. Identificadores Google válidos escolhem a captura Google; UTMs/fbclid sem identificador Google usam a captura de site existente. Não configura o Pixel nem acrescenta envio de conversões web à Meta. Só modifica links `wa.me`, `api.whatsapp.com/send`, `web.whatsapp.com/send` e `whatsapp://send` cujo número corresponde à captura escolhida. Links abreviados, iframes, shadow DOM e botões que abrem WhatsApp por código próprio exigem adaptação.
+The file `public/rastreio/v1.js` is served anonymously, including Docker which already copies `public`. Valid Google identifiers choose capture Google; UTMs/fbclid without identifier Google use existing site capture. Does not configure Pixel or add web conversion delivery to Meta. Only modify links `wa.me`, `api.whatsapp.com/send`, `web.whatsapp.com/send` and `whatsapp://send` whose number corresponds to the chosen capture. Abbreviated links, iframes, shadow DOM and buttons that open WhatsApp by their own code require adaptation.
 
-- A origem é mantida no `sessionStorage`, por domínio do site, instalação e organização, para a navegação na mesma aba. Não há cookie nem persistência entre dispositivos/domínios. Uma nova entrada explícita substitui a anterior, sem misturar identificadores; parâmetros inválidos não recuperam um clique antigo.
-- `data-storage="none"` desliga leitura e gravação em storage: só os parâmetros da página atual são usados. Armazenamento bloqueado não impede o uso na página atual. A instalação deve respeitar as escolhas de armazenamento do site; se houver carregamento condicionado a consentimento, inclua o script depois dessa escolha.
-- `data-rastreio-ignorar` exclui um link. Elementos adicionados depois são observados. Cliques normais, teclado e nova aba preservam a navegação nativa; o script não usa `preventDefault`.
-- Só identificadores e chaves de campanha permitidos atravessam; não copia a query inteira, cookies, campos de formulários nem o texto original do botão. O texto e número finais são os salvos na captura do CRM.
-- Sem origem utilizável ou sem carregar o script, os links originais permanecem. Depois de um link apontar para a captura, a disponibilidade do CRM é necessária. O código curto é gerado apenas no clique, pelo servidor; remover o código da mensagem impede o casamento.
-- A atribuição do contato continua sendo de primeiro toque. A origem de uma visita nova não altera automaticamente um contato já atribuído.
+- The origin is maintained at `sessionStorage`, by site domain, installation and organization, for navigation in the same tab. There are no cookies and no persistence across devices/domains. A new explicit entry replaces the previous one, without mixing identifiers; invalid parameters do not recover an old click.
+- `data-storage="none"` turns off reading and writing to storage: only the parameters of the current page are used. Locked storage does not prevent use on the current page. The installation must respect the site's storage choices; If loading is conditional on consent, include the script after this choice.
+- `data-rastreio-ignorar` deletes a link. Elements added later are noted. Normal clicks, keyboard and new tab preserve native navigation; the script does not use `preventDefault`.
+- Only permitted identifiers and campaign keys pass through; does not copy the entire query, cookies, form fields or the original button text. The final text and number are those saved in the CRM capture.
+- Without usable source or without loading script, original links remain. Once a link points to capture, CRM availability is required. The short code is generated only on click, by the server; removing the code from the message prevents the marriage.
+- Contact assignment continues on a first-touch basis. The origin of a new visit does not automatically change an already assigned contact.
 
-Teste de instalação: abra o site com parâmetros de uma campanha, navegue para outra página, confira o destino do botão e envie a mensagem mantendo `[ref:XXXXXX]`. Confira a origem no contato antes de habilitar conversões reais. O teste de navegador automatizado usa campanha sintética e intercepta WhatsApp; não prova atribuição final por uma plataforma de anúncios.
+Installation test: open the website with campaign parameters, navigate to another page, check the button's destination and send the message while holding `[ref:XXXXXX]`. Check the source of the contact before enabling real conversions. Automated browser testing uses synthetic campaign and intercepts WhatsApp; does not prove final attribution by an ad platform.
 
-Living System Checklist do script: entrada = URL e capturas salvas; saída = rotas de captura e referência na mensagem; registro = click refs e origem do contato existentes; superfície/configuração = seção do script em Conversões; continuidade = mensagem normal no atendimento; falha = link original quando script/origem ausente, com roteiro de diagnóstico acima; retorno = ajustar configuração e repetir a visita de teste; mapa = site → script → captura → contato. O script não muda responsável, etapa ou decisão do agente.
+Living System Script Checklist: input = URL and saved captures; output = capture and reference routes in the message; record = existing click refs and contact origin; surface/configuration = script section in Conversions; continuity = normal message in service; failure = original link when script/source missing, with diagnostic script above; return = adjust configuration and repeat the test visit; map = site → script → capture → contact. The script does not change the person responsible, step or decision of the agent.
 
-## Links nomeados e script do site
+## Named links and site script
 
-Em **Configurações → Conversões → Links rastreáveis**, um administrador salva nome,
-telefone internacional, mensagem e origem. Cada link tem um UUID público; a rota
-`/api/v1/rastreio/[id]` resolve organização e telefone na linha persistida. Um link
-inativo responde como indisponível. Editar preserva o mesmo endereço; desativar
-preserva o histórico.
+In **Settings → Conversions → Trackable Links**, an admin saves name,
+international telephone number, message and origin. Each link has a public UUID; the route
+`/api/v1/rastreio/[id]` resolves organization and telephone on persisted line. A link
+inactive responds as unavailable. Editing preserves the same address; disable
+preserves the history.
 
-Para o site, copie o snippet gerado após salvar. `data-link-id` seleciona o link e
-`data-whatsapp` limita os botões que serão alterados. Use um único snippet por
-número na página, substituindo o snippet anterior desse número. Os atributos
+For the website, copy the generated snippet after saving. `data-link-id` selects the link and
+`data-whatsapp` limits the buttons that will be changed. Use a single snippet per
+number on the page, replacing the previous snippet of that number. The attributes
 anteriores `data-org`, `data-google-whatsapp` e `data-meta-whatsapp` continuam
-compatíveis. `data-storage="none"` e `data-rastreio-ignorar` continuam disponíveis.
+compatible. `data-storage="none"` and `data-rastreio-ignorar` are still available.
 
-**Verificar instalação** abre o site com um desafio no fragmento da URL. O script
-responde ao CRM pelo `postMessage` do navegador; o CRM exige a janela, origem,
-nonce e UUID esperados. Não há busca do servidor a uma URL arbitrária. Isso prova
-carregamento e botão reconhecido naquele instante, não entrega de uma conversão.
-Redirecionamento de domínio, popup bloqueado ou políticas que separam a janela
-podem impedir confirmação; o aviso orienta conferência manual e não afirma ausência.
+**Verify Installation** opens the site with a challenge in the URL fragment. The script
+responds to the CRM via the browser's `postMessage`; CRM requires the window, origin,
+expected nonce and UUID. There is no fetch from the server to an arbitrary URL. This proves
+loading and button recognized at that moment, not delivering a conversion.
+Domain redirection, blocked popup, or window separating policies
+may prevent confirmation; the notice guides manual checking and does not state absence.
 
-O código `[ref:...]` só faz o vínculo quando chega numa mensagem do visitante.
-No Google, preserve gclid/gbraid/wbraid via codificação automática; o sufixo de UTM
-é complementar. UTM sem identificador de clique informa origem no CRM e não cria
-identificador pago. Falha ao persistir clique mantém o WhatsApp sem ref.
+The code `[ref:...]` only makes the link when it arrives in a message from the visitor.
+In Google, preserve gclid/gbraid/wbraid via auto-coding; the UTM suffix
+is complementary. UTM without click identifier reports origin in CRM and does not create
+paid identifier. Failed to persist click keeps WhatsApp without ref.
 
-As métricas são agregadas por organização e link sobre os refs **ainda retidos**.
-Cliques são acessos gravados (inclusive repetidos), contatos e negócios são distintos
-por link. A retenção reduz as contagens; não são totais vitalícios nem pessoas únicas.
-A mesma pessoa pode aparecer em links diferentes. Não somar como audiência única.
+Metrics are aggregated by organization and link over refs **still retained**.
+Clicks are recorded accesses (including repeated ones), contacts and deals are different
+by link. Retention reduces counts; they are not lifetime totals or unique people.
+The same person may appear on different links. Do not add up as a single audience.
 
-Destino: **núcleo**, evolução do contrato de captura/conversões já distribuído.
-Sem configurar links, a operação comum e os endereços legados continuam inteiros.
-Entrada: cadastro/script; saída: refs → atribuição do contato → conversões existentes.
-Auditoria `ad_tracking_link.saved` aparece no histórico de auditoria. Falhas de leitura
-aparecem na aba; falhas de captura geram log sem parâmetros pessoais e preservam
-atendimento. O operador ajusta/desativa links pela mesma tela após observar resultados.
-Não há envio automático de mensagens ao criar/testar links.
+Destino: **core**, evolution of the capture/conversions contract already distributed.
+Without configuring links, common operation and legacy addresses remain intact.
+Entrada: registration/script; output: refs → contact attribution → existing conversions.
+Audit `ad_tracking_link.saved` appears in the audit history. Reading failures
+appear in the tab; capture failures generate log without personal parameters and preserve
+service. The operator adjusts/disables links from the same screen after observing results.
+There is no automatic sending of messages when creating/testing links.

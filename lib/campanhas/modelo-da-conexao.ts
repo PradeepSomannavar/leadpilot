@@ -1,4 +1,4 @@
-/** O modelo aprovado de uma campanha, lido do espelho NA CONEXÃO da campanha. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { linhaDoEspelho, modelosDaConexao } from "@/lib/channels/linha-do-espelho";
@@ -14,13 +14,13 @@ export interface DefinicaoDoModelo {
   category: string | null;
   components: unknown;
   parameterFormat: string | null;
-  /** Links de mídia guardados na aba de modelos — pré-preenchem o cabeçalho. */
+
   savedValues: Record<string, string>;
 }
 
-const COLUNAS = "name, language, status, category, components, parameter_format, saved_values";
+const COLUMNS = "name, language, status, category, components, parameter_format, saved_values";
 
-interface LinhaDoEspelho {
+interface MirrorRow {
   name: string;
   language: string;
   status: string;
@@ -30,11 +30,11 @@ interface LinhaDoEspelho {
   saved_values: unknown;
 }
 
-function paraDefinicao(l: LinhaDoEspelho): DefinicaoDoModelo {
-  const salvos: Record<string, string> = {};
+function toDefinition(l: MirrorRow): DefinicaoDoModelo {
+  const saved: Record<string, string> = {};
   if (l.saved_values && typeof l.saved_values === "object" && !Array.isArray(l.saved_values)) {
     for (const [k, v] of Object.entries(l.saved_values as Record<string, unknown>)) {
-      if (typeof v === "string") salvos[k] = v;
+      if (typeof v === "string") saved[k] = v;
     }
   }
   return {
@@ -44,7 +44,7 @@ function paraDefinicao(l: LinhaDoEspelho): DefinicaoDoModelo {
     category: l.category,
     components: l.components,
     parameterFormat: l.parameter_format,
-    savedValues: salvos,
+    savedValues: saved,
   };
 }
 
@@ -57,57 +57,54 @@ export function contratoDe(d: DefinicaoDoModelo): TemplateContract {
   });
 }
 
-/** As definições da conexão, aprovadas ou não — a tela mostra o estado de cada uma. */
+
 export async function listarModelosDaConexao(
   db: SupabaseClient,
-  chave: { organizationId: string; channelSessionId: string },
+  key: { organizationId: string; channelSessionId: string },
 ): Promise<DefinicaoDoModelo[]> {
-  const { data, error } = await modelosDaConexao<LinhaDoEspelho>(db, COLUNAS, chave);
+  const { data, error } = await modelosDaConexao<MirrorRow>(db, COLUMNS, key);
   if (error) throw new Error(`connection templates: ${error.message}`);
-  return data.map(paraDefinicao);
+  return data.map(toDefinition);
 }
 
 export async function definicaoDaCampanha(
   db: SupabaseClient,
-  chave: { organizationId: string; channelSessionId: string; name: string; language: string },
+  key: { organizationId: string; channelSessionId: string; name: string; language: string },
 ): Promise<DefinicaoDoModelo | null> {
-  const { data, error } = await linhaDoEspelho<LinhaDoEspelho>(db, COLUNAS, chave);
+  const { data, error } = await linhaDoEspelho<MirrorRow>(db, COLUMNS, key);
   if (error) throw new Error(`campaign template: ${error.message}`);
-  return data ? paraDefinicao(data) : null;
+  return data ? toDefinition(data) : null;
 }
 
 export type ConferenciaDoModelo =
   | { ok: true; definicao: DefinicaoDoModelo; contrato: TemplateContract }
   | { ok: false; codigo: "campanha_modelo_inexistente" | "campanha_modelo_nao_aprovado" | "campanha_modelo_variaveis"; mensagem: string };
 
-/**
- * O modelo existe NESTE número, está aprovado e toda variável tem origem que
- * serve? É a conferência de salvar, de preparar e de testar — a mesma nas três …
- */
+
 export async function conferirModeloDaCampanha(
   db: SupabaseClient,
-  chave: { organizationId: string; channelSessionId: string; name: string; language: string },
-  variaveis: VariaveisDaCampanha,
+  key: { organizationId: string; channelSessionId: string; name: string; language: string },
+  variables: VariaveisDaCampanha,
 ): Promise<ConferenciaDoModelo> {
-  const definicao = await definicaoDaCampanha(db, chave);
-  if (!definicao) {
+  const definition = await definicaoDaCampanha(db, key);
+  if (!definition) {
     return {
       ok: false,
       codigo: "campanha_modelo_inexistente",
-      mensagem: `The template "${chave.name}" (${chave.language}) doesn't exist on this number. Refresh the template list in Connections.`,
+      mensagem: `The template "${key.name}" (${key.language}) doesn't exist on this number. Refresh the template list in Connections.`,
     };
   }
-  if (!isStatusSendable(definicao.status)) {
+  if (!isStatusSendable(definition.status)) {
     return {
       ok: false,
       codigo: "campanha_modelo_nao_aprovado",
-      mensagem: `The template "${chave.name}" is ${definicao.status} on the platform — only an approved template can be sent.`,
+      mensagem: `The template "${key.name}" is ${definition.status} on the platform — only an approved template can be sent.`,
     };
   }
-  const contrato = contratoDe(definicao);
-  const problemas = problemasDoMapa(contrato, variaveis);
-  if (problemas.length > 0) {
-    return { ok: false, codigo: "campanha_modelo_variaveis", mensagem: problemas.join("; ") };
+  const contract = contratoDe(definition);
+  const problems = problemasDoMapa(contract, variables);
+  if (problems.length > 0) {
+    return { ok: false, codigo: "campanha_modelo_variaveis", mensagem: problems.join("; ") };
   }
-  return { ok: true, definicao, contrato };
+  return { ok: true, definicao: definition, contrato: contract };
 }

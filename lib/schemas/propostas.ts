@@ -1,9 +1,5 @@
 import { z } from "zod";
 
-/**
- * O CONTRATO DA PROPOSTA — um só, lido pela tela E pela rota (padrão
- * `lib/schemas/produtos.ts`, CLAUDE.md).
- */
 
 export const propostaItemSchema = z.object({
   id: z.string().uuid().optional(),

@@ -3,16 +3,16 @@ import { describe, expect, it } from "vitest";
 import { sql } from "./gov-helpers";
 
 const ORG = "19070000-6666-4000-8000-0000000000c1";
-const C_SEM = "19070000-5555-4000-8000-0000000000c1";
-const C_COM = "19070000-5555-4000-8000-0000000000c2";
+const CWITHOUT = "19070000-5555-4000-8000-0000000000c1";
+const C_WITH = "19070000-5555-4000-8000-0000000000c2";
 const C_VIZ = "19070000-5555-4000-8000-0000000000c3";
 const PIX = "19070000-4444-4000-8000-0000000000c1";
 
-function cascata(contato: string): string {
-  return sql(`select (public.fn_lgpd_cascade_redact_contact('${ORG}', '${contato}', gen_random_uuid()) -> 'counts')::text;`);
+function cascata(contact: string): string {
+  return sql(`select (public.fn_lgpd_cascade_redact_contact('${ORG}', '${contact}', gen_random_uuid()) -> 'counts')::text;`);
 }
 
-function tentar(script: string): string {
+function attemptOperation(script: string): string {
   try {
     return `OK:${sql(script)}`;
   } catch (e) {
@@ -20,48 +20,48 @@ function tentar(script: string): string {
   }
 }
 
-function auditado(contato: string): string {
+function audited(contact: string): string {
   return sql(`select (metadata -> 'cascaded_to')::text from public.api_audit_log
-                where action = 'lgpd.redact_executed' and resource_id = '${contato}'
+                where action = 'lgpd.redact_executed' and resource_id = '${contact}'
                 order by created_at desc limit 1;`);
 }
 
-describe("a cascata de LGPD conta as seções de módulo", () => {
-  it("SEM o módulo: nenhuma chave de seção e nenhum erro", () => {
+describe("LGPD cascade counts module sections", () => {
+  it("WITHOUT the module: no section key and no error", () => {
     sql(`
       insert into public.organizations (id, slug, legal_name, display_name)
         values ('${ORG}', 'tri-1907-cont', 'Tri 1907 cont', 'Tri 1907 cont') on conflict (id) do nothing;
       insert into public.contacts (id, organization_id, name) values
-        ('${C_SEM}', '${ORG}', 'Sem Modulo'),
-        ('${C_COM}', '${ORG}', 'Com Modulo'),
+        ('${CWITHOUT}', '${ORG}', 'Sem Modulo'),
+        ('${C_WITH}', '${ORG}', 'Com Modulo'),
         ('${C_VIZ}', '${ORG}', 'Vizinha')
         on conflict (id) do nothing;
     `);
     expect(sql(`select coalesce(to_regclass('public.sales')::text, 'ausente');`)).toBe("ausente");
-    const counts = JSON.parse(cascata(C_SEM)) as Record<string, number>;
+    const counts = JSON.parse(cascata(CWITHOUT)) as Record<string, number>;
     expect(counts.contacts, "controle: a cascata rodou").toBe(1);
     expect(counts).not.toHaveProperty("sales");
   });
 
-  it("COM o módulo: sales = todas as comandas do contato (3), como o passo 6c da main", () => {
+  it("WITH the module: sales = all commands from contact (3), like step 6c of main", () => {
     sql("select public.fn_financeiro_provisionar();");
     sql(`
       insert into public.payment_methods (id, organization_id, name) values ('${PIX}', '${ORG}', 'Pix');
       insert into public.sales (organization_id, number, contact_id, payment_method_id, status, total_cents, notes)
       values
-        ('${ORG}', 1, '${C_COM}', '${PIX}', 'finalized', 100, 'a'),
-        ('${ORG}', 2, '${C_COM}', null, 'cancelled', 200, null),
-        ('${ORG}', 3, '${C_COM}', '${PIX}', 'finalized', 300, 'c'),
+        ('${ORG}', 1, '${C_WITH}', '${PIX}', 'finalized', 100, 'a'),
+        ('${ORG}', 2, '${C_WITH}', null, 'cancelled', 200, null),
+        ('${ORG}', 3, '${C_WITH}', '${PIX}', 'finalized', 300, 'c'),
         ('${ORG}', 4, '${C_VIZ}', '${PIX}', 'finalized', 400, 'vizinha');
     `);
-    const counts = JSON.parse(cascata(C_COM)) as Record<string, number>;
+    const counts = JSON.parse(cascata(C_WITH)) as Record<string, number>;
     expect(counts.sales, "comandas do contato, sem a vizinha").toBe(3);
-    expect((JSON.parse(auditado(C_COM)) as Record<string, number>).sales, "a evidência no audit").toBe(3);
+    expect((JSON.parse(audited(C_WITH)) as Record<string, number>).sales, "a evidência no audit").toBe(3);
   });
 
-  it("seção com ligação vazia: o erro segue sendo o NOMEADO do gatilho (D8), não o do count", () => {
-    // Uma transação que aborta: a seção errada e a tabela-sonda não sobrevivem ao caso.
-    const r = tentar(`
+  it("section with empty link: the error is still the NAME of the trigger (D8), not the count", () => {
+
+    const r = attemptOperation(`
       begin;
       create table public.zz_sonda_1907 (organization_id uuid, contact_id uuid, t text);
       insert into public.modulo_secoes_lgpd (modulo, tabela, ligacao, colunas)

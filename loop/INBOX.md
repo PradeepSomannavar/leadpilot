@@ -1,22 +1,22 @@
-# INBOX.md — escalação pro humano (formato + regras)
+# INBOX.md — pro human lineup (format + rules)
 
-A inbox é o "escalate to human only what's stuck" do Loop Engineering: o loop
-resolve o que consegue, e o que não consegue chega ao dono **mastigado** — nunca
-um erro cru.
+The inbox is Loop Engineering's "escalate to human only what's stuck": the loop
+solve what you can, and what you can't achieve reaches its owner **chewed** - never
+a gross error.
 
-**Escopo**: esta inbox é EXCLUSIVA do **gov-loop** (loop de construção do épico de
-governança). Alertas de runtime do produto seguem os canais do próprio DeskcommCRM
-(Sentry, audit log) — misturar os dois canais é defeito.
+**Scope**: this inbox is EXCLUSIVE to **gov-loop** (epic construction loop of
+governance). Product runtime alerts follow DeskcommCRM's own channels
+(Sentry, audit log) — mixing the two channels is a defect.
 
-**Onde vive**: `loop/inbox.items.md` — não `loop/inbox.md`, porque em filesystem
-case-insensitive (o APFS default do macOS do dono) `loop/inbox.md` e
-`loop/INBOX.md` são o MESMO arquivo. É um arquivo **operacional, fora do git**
-(gitignored): a resposta do humano não pode sujar o working tree — a guarda de
-chão limpo do LOOP.md §0.6 stasharia a resposta como orphan. A auditabilidade vem
-da cópia dos itens abertos no relatório de checkpoint (regra 6) e do progress.md.
+**Where you live**: `loop/inbox.items.md` — not `loop/inbox.md`, because in filesystem
+case-insensitive (the default APFS of the owner's macOS) `loop/inbox.md` and
+`loop/INBOX.md` are the SAME file. It is an **operational file, outside of git**
+(gitignored): the human's response cannot dirty the working tree — the security guard
+LOOP.md clean floor §0.6 would stasharia the answer as orphan. Auditability comes
+copy of the open items in the checkpoint report (rule 6) and progress.md.
 Editam: o loop (abrir/incrementar/fechar) e o humano (responder).
 
-## Formato de item (append no fim de `loop/inbox.items.md`)
+## Item format (append at the end of `loop/inbox.items.md`)
 
 ```markdown
 ## [INBOX-003] G2-02 — papel de membro editável pós-convite
@@ -37,43 +37,43 @@ Editam: o loop (abrir/incrementar/fechar) e o humano (responder).
 - resposta do humano:     <!-- o dono escreve AQUI e muda status pra answered -->
 ```
 
-Campos obrigatórios: id sequencial, feature, status, tipo, opened, sessions_seen,
-bloqueio (1-3 linhas), tentei (o que foi feito de verdade, com refs de commit/
-findings), stash (a MENSAGEM do stash, se houver), preciso do humano (pergunta
-objetiva, idealmente com opções A/B).
+Mandatory fields: sequential id, feature, status, type, opened, sessions_seen,
+block (1-3 lines), tried (which was actually done, with commit refs/
+findings), stash (the MESSAGE of the stash, if any), need the human (question
+objective, ideally with A/B options).
 
-## Regras de operação
+## Operating rules
 
-1. **Feature com item `open` está CONGELADA** — nenhuma sessão a escolhe. O
-   congelamento é imediato para `needs_human` e `human_input`.
-2. **`transient`** (rede caiu, provider 429, docker indisponível, recurso
-   temporariamente fora): a PRÓXIMA sessão pode re-tentar UMA vez (e incrementa
-   `sessions_seen`). Esta é a exceção ÚNICA ao congelamento — e está escrita também
-   no LOOP.md §1.4, pra sessão que segue o prompt canônico à risca não deixar
+1. **Feature with item `open` is FROZEN** — no session chooses it. THE
+freezing is immediate for `needs_human` and `human_input`.
+2. **`transient`** (network down, provider 429, docker unavailable, resource
+temporarily out): the NEXT session can re-try ONCE (and increment
+`sessions_seen`). This is the ONLY exception to the freeze — and it is written too
+in LOOP.md §1.4, for the session that follows the canonical prompt to the letter, do not leave
    transients apodrecerem.
-3. **Anti-apodrecimento**: item com `sessions_seen > 2` (viu 3+ sessões passarem)
-   fica congelado INCONDICIONALMENTE — inclusive `transient`. O loop não re-tenta,
-   não "dá mais uma chance", não recria item duplicado pra mesma feature. Racional:
-   re-tentativa sem informação nova é o loop queimando orçamento pra falhar igual.
-   Cada sessão que abre a inbox e vê o item aberto incrementa `sessions_seen` (só isso).
-4. **Só o humano destrava**: escreve em `resposta do humano`, muda `status: answered`.
-   A próxima sessão que ler um item `answered` aplica a resposta —
-   **o gancho operacional está no LOOP.md §1.7**: ANTES de implementar, ler a
-   resposta do humano, recuperar o stash pela mensagem (`git stash list | grep
-   '<FEATURE-ID>'`), incorporar a instrução no briefing do gov-implementer, tentar
-   a feature de novo (com direito ao ciclo normal implementer→verifier) e, ao
-   concluir, mudar o item pra `status: closed` com uma linha de desfecho. Se a
-   resposta exigir mudança de acceptance → isso é ato humano (commit com
-   `DESKCOMM_GOV_PLAN_EDIT=1`), e o item fica `answered` até o features.json
-   refletir a mudança.
-5. **Um item por feature por bloqueio.** Bloqueio NOVO na mesma feature = item novo
-   referenciando o anterior.
-6. **Checkpoint lista a inbox**: todo relatório de fase COPIA os itens `open` —
-   a aprovação de fase é também o momento natural do dono zerar a inbox (e a cópia
-   no relatório é o registro auditável em git, já que a inbox é operacional).
-7. **PII nunca entra na inbox.** Os 7 eixos do backlog vieram de feedbacks reais já
-   abstraídos por tema — dado de usuário/contato é referenciado por caminho/id,
-   jamais colado (LGPD, restrição de 1ª ordem do repo).
-8. **Feature nova/alterada também passa por aqui**: o loop não muda o plano —
-   proposta vira item `needs_human`; o humano aprova e commita com
+3. **Anti-rot**: item with `sessions_seen > 2` (saw 3+ sessions pass)
+is frozen UNCONDITIONALLY — including `transient`. The loop does not retry,
+Don't "give it one more chance", don't recreate a duplicate item for the same feature. Rational:
+re-attempting without new information is the loop burning budget to fail the same.
+Each session that opens the inbox and sees the item open increments `sessions_seen` (that's all).
+4. **Only the human unlocks**: write to `resposta do humano`, change `status: answered`.
+The next session that reads an `answered` item applies the response —
+**the operational hook is at LOOP.md §1.7**: BEFORE implementing, read the
+human's response, retrieve the stash via the message (`git stash list | grep
+   '<FEATURE-ID>'`), incorporate the instruction into the gov-implementer's briefing, try
+the feature again (entitled to the normal implementer→verifier cycle) and, at the same time,
+conclude, change the item to `status: closed` with an ending line. If the
+response requires change of acceptance → this is a human act (commit with
+`DESKCOMM_GOV_PLAN_EDIT=1`), and the item is `answered` until features.json
+reflect the change.
+5. **One item per feature per lock.** NEW lock on the same feature = new item
+referencing the previous one.
+6. **Checkpoint lists the inbox**: every phase report COPIES the items `open` —
+phase approval is also the natural moment for the owner to reset the inbox (and the copy
+in the report it is the auditable record in git, since the inbox is operational).
+7. **PII never enters the inbox.** The 7 backlog axes came from real feedback already
+abstracted by theme — user/contact data is referenced by path/id,
+never pasted (LGPD, 1st order constraint of the repo).
+8. **New/changed feature also goes through here**: the loop does not change the plan —
+proposal becomes item `needs_human`; the human approves and commits to
    `DESKCOMM_GOV_PLAN_EDIT=1`.

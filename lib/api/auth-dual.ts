@@ -1,4 +1,4 @@
-/** Resolução de identidade para rotas que atendem NAVEGADOR e SERVIDOR. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type NextRequest } from "next/server";
 
@@ -26,23 +26,23 @@ export type AuthDual =
       actor: Actor;
       supabase: SupabaseClient;
       idioma?: Idioma;
-      /** Por onde a identidade entrou. Útil para audit e para decidir texto de erro. */
+
       via: "session" | "token";
-      /** Escopos do Bearer (`api_tokens.scopes`), só no modo token (#1613). */
+
       scopes?: string[];
-      /** Id da linha do token (`api_tokens.id`) — o `actor_api_token_id` do audit. */
+
       apiTokenId?: string;
     }
   | { ok: false; response: Response };
 
 export interface AuthDualOptions {
-  /** Correlaciona a resposta com o audit log. */
+
   requestId: string;
-  /** `resource_type` gravado no audit `authz.denied` (ex.: "messages"). */
+
   resource: string;
   /** Rank mínimo exigido nos DOIS modos (salvo `tokenRole`). */
   role: Role;
-  /** Scope exigido do token. Rotas de escrita usam `mcp:write`. */
+
   scope: string;
   /**
    * Rank mínimo do TOKEN, quando a tool MCP da mesma escrita exige mais que a
@@ -51,10 +51,7 @@ export interface AuthDualOptions {
   tokenRole?: Role;
 }
 
-/**
- * Aceita sessão OU token de servidor, devolvendo sempre a mesma forma para o
- * handler. O chamador não precisa saber por onde a identidade entrou.
- */
+
 export async function resolveAuthDual(
   req: NextRequest,
   { requestId, resource, role, scope, tokenRole }: AuthDualOptions,
@@ -117,34 +114,31 @@ export async function resolveAuthDual(
   };
 }
 
-/**
- * Teto de escrita POR TOKEN e agregado POR ORGANIZAÇÃO — os mesmos números de
- * `/api/v1/messages` e do MCP (`lib/mcp/rate-limit.ts`, #1491).
- */
+
 export async function tetoDeEscritaDoToken(
   authz: Extract<AuthDual, { ok: true }>,
-  recurso: string,
+  resource: string,
   requestId: string,
 ): Promise<Response | null> {
   if (authz.via !== "token") return null;
   const { actor, organizationId } = authz;
   const tokenId = actor.type === "ai_agent" ? (actor.api_token_id ?? actor.id) : actor.id;
 
-  // Sequencial de propósito: `checkRateLimit` INCREMENTA ao consultar, e a
-  // chamada já recusada pelo teto do token não deve gastar a cota da org.
-  const teto = await checkRateLimit(`${recurso}:tok:${tokenId}`, TETO_DE_ESCRITA, JANELA_SEGUNDOS);
-  if (!teto.allowed) {
+
+
+  const cap = await checkRateLimit(`${resource}:tok:${tokenId}`, TETO_DE_ESCRITA, JANELA_SEGUNDOS);
+  if (!cap.allowed) {
     return fail("rate_limited", "Too many requests.", 429, {
       requestId,
       headers: { "Retry-After": String(JANELA_SEGUNDOS) },
     });
   }
-  const tetoOrg = await checkRateLimit(
-    `${recurso}:org:${organizationId}`,
+  const orgCap = await checkRateLimit(
+    `${resource}:org:${organizationId}`,
     TETO_POR_ORGANIZACAO,
     JANELA_SEGUNDOS,
   );
-  if (!tetoOrg.allowed) {
+  if (!orgCap.allowed) {
     return fail("rate_limited", "Too many requests for organization.", 429, {
       requestId,
       headers: { "Retry-After": String(JANELA_SEGUNDOS) },

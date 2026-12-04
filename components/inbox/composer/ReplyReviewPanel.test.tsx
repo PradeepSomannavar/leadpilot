@@ -5,13 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const deps = vi.hoisted(() => ({ get: vi.fn() }));
 
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: deps.get, post: vi.fn() } }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 import { motivoDoVeto } from "@/lib/agent-engine/agent/sugestao-de-resposta";
 import { ReplyReviewPanel } from "./ReplyReviewPanel";
 
-const GENERICA = "Check the agent's settings and try generating again.";
-const REESCRITA = /Uma versão anterior desta sugestão foi barrada/;
+const GENERIC = "Check the agent's settings and try generating again.";
+const REWRITING = /Uma versão anterior desta sugestão foi barrada/;
 
 const draft = (extra: Record<string, unknown> = {}) => ({
   id: "d1",
@@ -24,7 +24,7 @@ const draft = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-function montar(drafts: unknown[]) {
+function mount(drafts: unknown[]) {
   deps.get.mockResolvedValue({ data: { drafts } });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -38,27 +38,27 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("o painel diz QUAL veto barrou a sugestão (issue #2975)", () => {
-  it("⭐ failed com código conhecido mostra a causa, não a frase genérica", async () => {
-    montar([draft({ error_code: "messaging_window_closed" })]);
+describe("The panel states WHICH veto blocked the suggestion (issue #2975)", () => {
+  it("⭐ failed with a known code shows the cause, not generic wording", async () => {
+    mount([draft({ error_code: "messaging_window_closed" })]);
 
     expect(await screen.findByText(/The 24-hour window with this contact has closed:/)).toBeTruthy();
-    expect(screen.queryByText(GENERICA)).toBeNull();
+    expect(screen.queryByText(GENERIC)).toBeNull();
   });
 
-  it("failed SEM código mantém o texto de sempre", async () => {
-    montar([draft({ error_code: null })]);
+  it("failed WITHOUT a code retains existing wording", async () => {
+    mount([draft({ error_code: null })]);
 
-    expect(await screen.findByText(GENERICA)).toBeTruthy();
+    expect(await screen.findByText(GENERIC)).toBeTruthy();
   });
 
-  it("failed com código DESCONHECIDO também cai no texto de sempre", async () => {
-    montar([draft({ error_code: "veto_novo_sem_par" })]);
+  it("failed with an UNKNOWN code also falls back to existing wording", async () => {
+    mount([draft({ error_code: "veto_novo_sem_par" })]);
 
-    expect(await screen.findByText(GENERICA)).toBeTruthy();
+    expect(await screen.findByText(GENERIC)).toBeTruthy();
   });
 
-  const FAMILIAS: Array<[string, string, RegExp, RegExp]> = [
+  const FAMILIES: Array<[string, string, RegExp, RegExp]> = [
     [
       "contato bloqueado (opt-out)",
       "contato_bloqueado",
@@ -83,30 +83,30 @@ describe("o painel diz QUAL veto barrou a sugestão (issue #2975)", () => {
     ["falha de geração", "generation_failed", /A geração da sugestão falhou/, /CONTRADIZ/],
   ];
 
-  it.each(FAMILIAS)(
-    "família %s: o painel mostra a frase dela, e não a da vizinha",
-    async (_familia, codigo, contem, naoContem) => {
-      montar([draft({ error_code: codigo })]);
+  it.each(FAMILIES)(
+    "Family %s: the panel shows its own wording, not a neighboring family's",
+    async (_family, code, contains, notContains) => {
+      mount([draft({ error_code: code })]);
 
-      const causa = await screen.findByText(contem);
-      expect(causa.textContent).not.toMatch(naoContem);
-      expect(screen.queryByText(GENERICA)).toBeNull();
+      const cause = await screen.findByText(contains);
+      expect(cause.textContent).not.toMatch(notContains);
+      expect(screen.queryByText(GENERIC)).toBeNull();
     },
   );
 
-  it("pendente com texto e código conta que uma versão anterior foi barrada, e por quê", async () => {
-    montar([draft({ status: "pending", original_body: "Oi", error_code: "messaging_window_closed" })]);
+  it("Pending with text and code explains that an earlier version was blocked and why", async () => {
+    mount([draft({ status: "pending", original_body: "Oi", error_code: "messaging_window_closed" })]);
 
     expect(await screen.findByText("Suggestion to review")).toBeTruthy();
-    const aviso = screen.getByText(REESCRITA);
-    expect(aviso.textContent).toMatch(/janela de 24 horas/);
-    expect(screen.queryByText(GENERICA)).toBeNull();
+    const notice = screen.getByText(REWRITING);
+    expect(notice.textContent).toMatch(/janela de 24 horas/);
+    expect(screen.queryByText(GENERIC)).toBeNull();
   });
 });
 
-describe("a sugestão que veio depois de uma versão barrada avisa no painel (doc 234, issue #2975)", () => {
-  it("⭐ afirmação sem apoio barrada e reescrita: o aviso traz o motivo da família certa", async () => {
-    montar([
+describe("A suggestion arriving after a blocked version warns in the panel (doc 234, issue #2975)", () => {
+  it("⭐ An unsupported claim blocked and rewritten: the notice uses the correct family reason", async () => {
+    mount([
       draft({
         status: "pending",
         original_body: "Temos o plano anual com desconto.",
@@ -114,22 +114,21 @@ describe("a sugestão que veio depois de uma versão barrada avisa no painel (do
       }),
     ]);
 
-    const aviso = await screen.findByText(REESCRITA);
-    expect(aviso.textContent).toMatch(/sem apoio no material de referência/);
-    expect(aviso.textContent).not.toMatch(/CONTRADIZ/);
-    // A sugestão continua oferecida: o aviso informa, não tira o botão.
+    const noticeLocal = await screen.findByText(REWRITING);
+    expect(noticeLocal.textContent).toMatch(/sem apoio no material de referência/);
+    expect(noticeLocal.textContent).not.toMatch(/CONTRADIZ/);
     expect(screen.getByRole("button", { name: "Approve and send" })).toBeTruthy();
   });
 
-  it("CONTROLE: pendente sem código não mostra aviso nenhum", async () => {
-    montar([draft({ status: "pending", original_body: "Oi", error_code: null })]);
+  it("CONTROL: pending without a code shows no notice", async () => {
+    mount([draft({ status: "pending", original_body: "Oi", error_code: null })]);
 
     expect(await screen.findByText("Suggestion to review")).toBeTruthy();
-    expect(screen.queryByText(REESCRITA)).toBeNull();
+    expect(screen.queryByText(REWRITING)).toBeNull();
   });
 
-  it("CONTROLE: pendente só com proposta (decidiu não responder) não fala em reescrita", async () => {
-    montar([
+  it("CONTROL: pending with only a proposal after deciding not to reply does not mention rewriting", async () => {
+    mount([
       draft({
         status: "pending",
         original_body: "",
@@ -139,51 +138,51 @@ describe("a sugestão que veio depois de uma versão barrada avisa no painel (do
     ]);
 
     expect(await screen.findByText("Suggestion to review")).toBeTruthy();
-    expect(screen.queryByText(REESCRITA)).toBeNull();
+    expect(screen.queryByText(REWRITING)).toBeNull();
   });
 
-  it("CONTROLE: ferramenta desconhecida na prévia não é versão barrada", async () => {
-    montar([draft({ status: "pending", original_body: "Oi, tudo bem?", error_code: "unknown_preview_tool" })]);
+  it("CONTROL: an unknown preview tool is not a blocked version", async () => {
+    mount([draft({ status: "pending", original_body: "Oi, tudo bem?", error_code: "unknown_preview_tool" })]);
 
     expect(await screen.findByText("Suggestion to review")).toBeTruthy();
-    expect(screen.queryByText(REESCRITA)).toBeNull();
+    expect(screen.queryByText(REWRITING)).toBeNull();
     expect(screen.queryByText(/ação que a prévia não reconhece/)).toBeNull();
   });
 
-  it("CONTROLE: código desconhecido em pendente não inventa motivo", async () => {
-    montar([draft({ status: "pending", original_body: "Oi", error_code: "veto_novo_sem_par" })]);
+  it("CONTROL: an unknown code while pending does not invent a reason", async () => {
+    mount([draft({ status: "pending", original_body: "Oi", error_code: "veto_novo_sem_par" })]);
 
     expect(await screen.findByText("Suggestion to review")).toBeTruthy();
-    expect(screen.queryByText(REESCRITA)).toBeNull();
+    expect(screen.queryByText(REWRITING)).toBeNull();
   });
 });
 
-describe("o aviso da versão barrada não manda agir nem afirma o que não sabe (doc 234)", () => {
+describe("The blocked-version notice neither instructs action nor asserts unknown facts (doc 234)", () => {
   it.each(["factual_claim_unsupported", "factual_claim_contradicted", "messaging_window_closed"])(
-    "%s: o aviso traz a causa curta e nenhuma instrução",
-    async (codigo) => {
-      montar([draft({ status: "pending", original_body: "Oi, tudo bem?", error_code: codigo })]);
+    "%s: the notice gives the short cause without instructions",
+    async (codeLocal) => {
+      mount([draft({ status: "pending", original_body: "Oi, tudo bem?", error_code: codeLocal })]);
 
-      const aviso = await screen.findByText(REESCRITA);
-      const causa = motivoDoVeto(codigo)!.causa!;
-      expect(aviso.textContent).toBe(
-        `An earlier version of this suggestion was blocked: ${causa}. Check it before sending.`,
+      const noticeLocal2 = await screen.findByText(REWRITING);
+      const causeLocal = motivoDoVeto(codeLocal)!.causa!;
+      expect(noticeLocal2.textContent).toBe(
+        `An earlier version of this suggestion was blocked: ${causeLocal}. Check it before sending.`,
       );
-      expect(aviso.textContent).not.toMatch(/gere de novo/i);
-      expect(aviso.textContent).not.toMatch(/nada foi enviado/i);
-      expect(aviso.textContent).not.toMatch(/é a reescrita/);
+      expect(noticeLocal2.textContent).not.toMatch(/gere de novo/i);
+      expect(noticeLocal2.textContent).not.toMatch(/nada foi enviado/i);
+      expect(noticeLocal2.textContent).not.toMatch(/é a reescrita/);
     },
   );
 
   it.each(["approved", "failed"])(
-    "CONTROLE: %s com texto e código de veto não mostra o aviso",
+    "CONTROL: %s with text and a veto code shows no notice",
     async (status) => {
-      montar([
+      mount([
         draft({ status, original_body: "Temos o plano anual.", error_code: "factual_claim_unsupported" }),
       ]);
 
       expect(await screen.findByText(/Reply approved: waiting to send/)).toBeTruthy();
-      expect(screen.queryByText(REESCRITA)).toBeNull();
+      expect(screen.queryByText(REWRITING)).toBeNull();
     },
   );
 });

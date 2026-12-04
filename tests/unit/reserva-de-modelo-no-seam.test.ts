@@ -9,13 +9,13 @@ vi.mock("@/lib/crypto/aes_gcm", () => ({
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const ENDERECO_DO_PONTO = "https://gateway.do-principal.exemplo/v1";
-const RESERVA = { provider: "anthropic", model: "claude-reserva-1" };
+const ADDRESS_DO_POINT = "https://gateway.do-principal.exemplo/v1";
+const RESERVE = { provider: "anthropic", model: "claude-reserva-1" };
 
-function poolFalso(opts: { enabledModels: string[] }) {
-  const consultas: Array<{ sql: string; params: unknown[] }> = [];
+function poolFalse(opts: { enabledModels: string[] }) {
+  const queries: Array<{ sql: string; params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
-    consultas.push({ sql, params });
+    queries.push({ sql, params });
     if (sql.includes("settings->'llm'")) {
       return {
         rows: [
@@ -38,7 +38,7 @@ function poolFalso(opts: { enabledModels: string[] }) {
             provider: "openrouter",
             credential_id: null,
             model_id: "acme/principal-1",
-            base_url: ENDERECO_DO_PONTO,
+            base_url: ADDRESS_DO_POINT,
             is_enabled: true,
           },
         ],
@@ -50,22 +50,22 @@ function poolFalso(opts: { enabledModels: string[] }) {
     if (sql.includes("insert into llm_calls")) return { rows: [{ id: "call-1" }] };
     return { rows: [] };
   });
-  return { pool: { query } as never, consultas };
+  return { pool: { query } as never, consultas: queries };
 }
 
-/** O principal (openrouter) estoura a cota; a reserva (anthropic) responde. */
+
 function registry() {
-  const chamadas: Array<{ provider: string; modelId: string; baseUrl: string | undefined }> = [];
-  const fabrica = (provider: string, falha: boolean) => (_apiKey: string, modelId: string, baseUrl?: string) => {
-    chamadas.push({ provider, modelId, baseUrl });
+  const calls: Array<{ provider: string; modelId: string; baseUrl: string | undefined }> = [];
+  const factory = (provider: string, failure: boolean) => (api_Key: string, modelId: string, baseUrl?: string) => {
+    calls.push({ provider, modelId, baseUrl });
     return {
       specificationVersion: "v3",
       provider,
       modelId,
       doGenerate: async () => {
-        if (falha) {
-          // Não retentável: o SDK não repete e o seam recebe o erro cru.
-          // O caso embrulhado (RetryError) está em reserva-de-modelo-erro-embrulhado.
+        if (failure) {
+
+
           throw new APICallError({
             message: "Rate limit exceeded",
             url: `${baseUrl ?? "https://api.exemplo"}/chat/completions`,
@@ -87,8 +87,8 @@ function registry() {
     } as never;
   };
   return {
-    chamadas,
-    registry: { openrouter: fabrica("openrouter", true), anthropic: fabrica("anthropic", false) },
+    chamadas: calls,
+    registry: { openrouter: factory("openrouter", true), anthropic: factory("anthropic", false) },
   };
 }
 
@@ -98,46 +98,46 @@ const cfg = {
   cacheTtl: "1h" as const,
 };
 
-function chamar(enabledModels: string[]) {
-  const { pool, consultas } = poolFalso({ enabledModels });
-  const { registry: reg, chamadas } = registry();
-  const execucao = runModelCall(
+function call(enabledModels: string[]) {
+  const { pool, consultas: queries } = poolFalse({ enabledModels });
+  const { registry: reg, chamadas: calls } = registry();
+  const execution = runModelCall(
     pool,
     cfg,
     {
       tenantId: ORG,
       purpose: "stage_classifier",
       messages: [{ role: "user", content: "oi" }],
-      llmOverride: { reservaDeModelo: RESERVA },
+      llmOverride: { reservaDeModelo: RESERVE },
     },
     { registry: reg, agora: new Date("2026-11-15T12:00:00.000Z") },
   );
-  return { execucao, consultas, chamadas };
+  return { execucao: execution, consultas: queries, chamadas: calls };
 }
 
-describe("a reserva de modelo no seam", () => {
-  it("o principal estoura a cota e a reserva responde com o modelo dela", async () => {
-    const { execucao, chamadas } = chamar([]);
-    const r = await execucao;
+describe("the template reservation in seam", () => {
+  it("the main exceeds the quota and the reserve responds with its model", async () => {
+    const { execucao: execution, chamadas: calls } = call([]);
+    const r = await execution;
     expect(r.result.text).toBe("resposta da reserva");
-    expect(chamadas.map((c) => c.provider)).toEqual(["openrouter", "anthropic"]);
-    expect(chamadas[1]!.modelId).toBe("claude-reserva-1");
-    // A linha de llm_calls e a tela de Execuções dizem de onde veio a resposta.
+    expect(calls.map((c) => c.provider)).toEqual(["openrouter", "anthropic"]);
+    expect(calls[1]!.modelId).toBe("claude-reserva-1");
+
     expect(r.provider).toBe("anthropic");
     expect(r.model).toBe("claude-reserva-1");
     expect(r.origem).toBe("reserva_do_modelo");
   });
 
-  it("a reserva NÃO herda o endereço do ponto do principal", async () => {
-    const { execucao, chamadas } = chamar([]);
-    await execucao;
-    expect(chamadas[0]!.baseUrl).toBe(ENDERECO_DO_PONTO);
-    expect(chamadas[1]!.baseUrl).not.toBe(ENDERECO_DO_PONTO);
+  it("the reserve does NOT inherit the address of the main point", async () => {
+    const { execucao: execution, chamadas: calls } = call([]);
+    await execution;
+    expect(calls[0]!.baseUrl).toBe(ADDRESS_DO_POINT);
+    expect(calls[1]!.baseUrl).not.toBe(ADDRESS_DO_POINT);
   });
 
-  it("reserva fora da lista de modelos liberados não é chamada, e o erro original sobe", async () => {
-    const { execucao, chamadas } = chamar(["acme/principal-1"]);
-    await expect(execucao).rejects.toThrow(/Rate limit exceeded/);
-    expect(chamadas.map((c) => c.provider)).toEqual(["openrouter"]);
+  it("reservation outside the list of released models is not called, and the original error goes up", async () => {
+    const { execucao: execution, chamadas: calls } = call(["acme/principal-1"]);
+    await expect(execution).rejects.toThrow(/Rate limit exceeded/);
+    expect(calls.map((c) => c.provider)).toEqual(["openrouter"]);
   });
 });

@@ -15,10 +15,10 @@ const pool = new Pool({
 });
 const query = (text: string, args: unknown[] = []) => pool.query(text, args);
 
-const OUTRA_ORG = "dddddddd-0000-4000-8000-000000000767";
-const OUTRO_USER = "dddddddd-1111-4000-8000-000000000767";
+const OTHER_ORG = "dddddddd-0000-4000-8000-000000000767";
+const OTHER_USER = "dddddddd-1111-4000-8000-000000000767";
 
-async function asUser(user: string, text: string, args: unknown[] = []) {
+async function userLocal(user: string, text: string, args: unknown[] = []) {
   const c = await pool.connect();
   try {
     await c.query("begin");
@@ -35,7 +35,7 @@ async function asUser(user: string, text: string, args: unknown[] = []) {
   }
 }
 
-async function criarSetor(organizationId: string, name: string): Promise<string> {
+async function createSetor(organizationId: string, name: string): Promise<string> {
   const r = await query(
     "insert into attendant_sectors(organization_id,name) values($1,$2) returning id",
     [organizationId, name],
@@ -47,93 +47,93 @@ beforeAll(async () => {
   seedGov();
   await query(
     "insert into auth.users(id,email) values($1,'setor-outra@invariant.test') on conflict(id) do nothing",
-    [OUTRO_USER],
+    [OTHER_USER],
   );
   await query(
     "insert into organizations(id,slug,legal_name,display_name) values($1,'setor-outra-0801','Setor Outra','Setor Outra') on conflict(id) do nothing",
-    [OUTRA_ORG],
+    [OTHER_ORG],
   );
   await query(
     "insert into user_organizations(user_id,organization_id,role,accepted_at) values($1,$2,'manager',now()) on conflict do nothing",
-    [OUTRO_USER, OUTRA_ORG],
+    [OTHER_USER, OTHER_ORG],
   );
 });
 afterAll(async () => {
-  await query("delete from attendant_sectors where organization_id = any($1)", [[org, OUTRA_ORG]]);
+  await query("delete from attendant_sectors where organization_id = any($1)", [[org, OTHER_ORG]]);
   await pool.end();
 });
 beforeEach(async () => {
-  await query("delete from attendant_sectors where organization_id = any($1)", [[org, OUTRA_ORG]]);
+  await query("delete from attendant_sectors where organization_id = any($1)", [[org, OTHER_ORG]]);
 });
 
-describe("setores de atendimento (0801)", () => {
-  it("cada org lê só os próprios setores e vínculos (com controle positivo)", async () => {
-    const suporte = await criarSetor(org, "Suporte");
-    await criarSetor(OUTRA_ORG, "Comercial");
-    await query("insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3)", [org, suporte, ana]);
+describe("service sectors (0801)", () => {
+  it("each org only reads its own sectors and links (with positive control)", async () => {
+    const support = await createSetor(org, "Suporte");
+    await createSetor(OTHER_ORG, "Comercial");
+    await query("insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3)", [org, support, ana]);
 
-    const daAna = await asUser(ana, "select organization_id from attendant_sectors");
-    expect(daAna.rows.map((r) => r.organization_id)).toEqual([org]);
-    const vinculosDaAna = await asUser(ana, "select count(*)::int n from attendant_sector_members");
-    expect(vinculosDaAna.rows[0].n).toBe(1);
+    const ofAna = await userLocal(ana, "select organization_id from attendant_sectors");
+    expect(ofAna.rows.map((r) => r.organization_id)).toEqual([org]);
+    const linksOfAna = await userLocal(ana, "select count(*)::int n from attendant_sector_members");
+    expect(linksOfAna.rows[0].n).toBe(1);
 
-    const daOutra = await asUser(OUTRO_USER, "select organization_id from attendant_sectors");
-    expect(daOutra.rows.map((r) => r.organization_id)).toEqual([OUTRA_ORG]);
-    const vinculosDaOutra = await asUser(OUTRO_USER, "select count(*)::int n from attendant_sector_members");
-    expect(vinculosDaOutra.rows[0].n).toBe(0);
+    const ofOther = await userLocal(OTHER_USER, "select organization_id from attendant_sectors");
+    expect(ofOther.rows.map((r) => r.organization_id)).toEqual([OTHER_ORG]);
+    const linksOfOther = await userLocal(OTHER_USER, "select count(*)::int n from attendant_sector_members");
+    expect(linksOfOther.rows[0].n).toBe(0);
   });
 
-  it("authenticated não escreve — nem o manager, nem o atendente sobre si mesmo", async () => {
-    const suporte = await criarSetor(org, "Suporte");
+  it("authenticated does not write — neither the manager nor the attendant about itself", async () => {
+    const support = await createSetor(org, "Suporte");
     await expect(
-      asUser(manager, "insert into attendant_sectors(organization_id,name) values($1,'Financeiro')", [org]),
+      userLocal(manager, "insert into attendant_sectors(organization_id,name) values($1,'Financeiro')", [org]),
     ).rejects.toThrow(/permission denied/);
     await expect(
-      asUser(ana, "insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3)", [org, suporte, ana]),
+      userLocal(ana, "insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3)", [org, support, ana]),
     ).rejects.toThrow(/permission denied/);
     await expect(
-      asUser(manager, "delete from attendant_sectors where id=$1", [suporte]),
+      userLocal(manager, "delete from attendant_sectors where id=$1", [support]),
     ).rejects.toThrow(/permission denied/);
   });
 
-  it("nome é único por org sem diferenciar caixa e espaço; outra org pode repetir", async () => {
-    await criarSetor(org, "Suporte");
-    await expect(criarSetor(org, "  suporte ")).rejects.toMatchObject({ code: "23505" });
-    await expect(criarSetor(OUTRA_ORG, "Suporte")).resolves.toBeTypeOf("string");
+  it("name is unique per org without differentiating box and space; another org can repeat", async () => {
+    await createSetor(org, "Suporte");
+    await expect(createSetor(org, "  suporte ")).rejects.toMatchObject({ code: "23505" });
+    await expect(createSetor(OTHER_ORG, "Suporte")).resolves.toBeTypeOf("string");
   });
 
-  it("nome vazio é recusado pelo CHECK", async () => {
-    await expect(criarSetor(org, "   ")).rejects.toMatchObject({ code: "23514" });
+  it("empty name is rejected by CHECK", async () => {
+    await expect(createSetor(org, "   ")).rejects.toMatchObject({ code: "23514" });
   });
 
-  it("o mesmo vínculo não se repete (N setores por atendente desde a 9062), e setor de outra org é recusado pela FK composta", async () => {
-    const suporte = await criarSetor(org, "Suporte");
-    const comercial = await criarSetor(org, "Comercial");
-    const deFora = await criarSetor(OUTRA_ORG, "Finance");
+  it("the same link is not repeated (N sectors per attendant since 9062), and a sector from another org is rejected by the composite FK", async () => {
+    const support = await createSetor(org, "Suporte");
+    const sales = await createSetor(org, "Comercial");
+    const ofOut = await createSetor(OTHER_ORG, "Finance");
 
-    await query("insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3)", [org, suporte, ana]);
-    // 9062 (doc 248 = A): a pessoa pode atender várias filas — a segunda entra…
-    await query("insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3)", [org, comercial, ana]);
-    // …mas o MESMO vínculo duas vezes continua recusado pela PK.
+    await query("insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3)", [org, support, ana]);
+
+    await query("insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3)", [org, sales, ana]);
+
     await expect(
-      query("insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3)", [org, comercial, ana]),
+      query("insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3)", [org, sales, ana]),
     ).rejects.toMatchObject({ code: "23505" });
     await expect(
-      query("insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3)", [org, deFora, bruno]),
+      query("insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3)", [org, ofOut, bruno]),
     ).rejects.toMatchObject({ code: "23503" });
-    // Usuário que não é membro da org também não entra.
+
     await expect(
-      query("insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3)", [org, suporte, OUTRO_USER]),
+      query("insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3)", [org, support, OTHER_USER]),
     ).rejects.toMatchObject({ code: "23503" });
   });
 
-  it("apagar o setor solta os atendentes e preserva a filiação", async () => {
-    const suporte = await criarSetor(org, "Suporte");
-    await query("insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3),($1,$2,$4)", [org, suporte, ana, bruno]);
-    await query("delete from attendant_sectors where id=$1", [suporte]);
+  it("deleting the sector releases the attendants and preserves membership", async () => {
+    const support = await createSetor(org, "Suporte");
+    await query("insert into attendant_sector_members(organization_id,sector_id,user_id) values($1,$2,$3),($1,$2,$4)", [org, support, ana, bruno]);
+    await query("delete from attendant_sectors where id=$1", [support]);
 
-    const vinculos = await query("select count(*)::int n from attendant_sector_members where organization_id=$1", [org]);
-    expect(vinculos.rows[0].n).toBe(0);
+    const links = await query("select count(*)::int n from attendant_sector_members where organization_id=$1", [org]);
+    expect(links.rows[0].n).toBe(0);
     const filiacoes = await query(
       "select count(*)::int n from user_organizations where organization_id=$1 and user_id = any($2)",
       [org, [ana, bruno]],

@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const deps = vi.hoisted(() => ({
-  executar: vi.fn(async (_ctx: unknown, _config: unknown) => ({ type: "x", status: "success" as const })),
+  executar: vi.fn(async (ctxLocal: unknown, configLocal: unknown) => ({ type: "x", status: "success" as const })),
   gravada: { id: "", trigger_event: "", actions: [] as Array<{ type: string; config: unknown }> },
   atualizou: false,
 }));
@@ -23,17 +23,17 @@ vi.mock("@/lib/auth/require-role", () => ({
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     from: () => {
-      const cadeia = {
-        select: () => cadeia,
-        eq: () => cadeia,
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
         update: () => {
           deps.atualizou = true;
-          return cadeia;
+          return chain;
         },
         maybeSingle: async () => ({ data: deps.gravada, error: null }),
         single: async () => ({ data: deps.gravada, error: null }),
       };
-      return cadeia;
+      return chain;
     },
   }),
 }));
@@ -48,70 +48,70 @@ import {
 } from "@/lib/schemas/webhooks";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const REGRA = "33333333-3333-4333-8333-333333333333";
+const RULE = "33333333-3333-4333-8333-333333333333";
 const LEAD = "44444444-4444-4444-8444-444444444444";
 const UUID = "55555555-5555-4555-8555-555555555555";
 
-const ATRIBUIR = { type: "assign_owner", config: { user_id: UUID } };
-const MOVER = { type: "create_or_move_lead", config: { pipeline_id: UUID, stage_id: UUID } };
-const AVISAR = { type: "call_webhook", config: { url: "https://erp.exemplo/ganho" } };
+const ASSIGN = { type: "assign_owner", config: { user_id: UUID } };
+const MOVE = { type: "create_or_move_lead", config: { pipeline_id: UUID, stage_id: UUID } };
+const WARN = { type: "call_webhook", config: { url: "https://erp.exemplo/ganho" } };
 
-function regra(trigger_event: string, actions: unknown[]) {
+function rule(trigger_event: string, actions: unknown[]) {
   return { name: "r", trigger_event, conditions: [], actions };
 }
 
-describe("schema: os gatilhos do trigger recusam as ações que regravam o lead", () => {
-  for (const gatilho of GATILHOS_DO_TRIGGER_DE_LEAD) {
-    for (const acao of [ATRIBUIR, MOVER]) {
-      if (gatilho === "lead.won" && acao === MOVER) continue;
-      it(`${gatilho} + ${acao.type} é recusado`, () => {
-        const r = createAutomationRuleSchema.safeParse(regra(gatilho, [AVISAR, acao]));
+describe("schema: trigger triggers refuse actions that rewrite the lead", () => {
+  for (const trigger of GATILHOS_DO_TRIGGER_DE_LEAD) {
+    for (const action of [ASSIGN, MOVE]) {
+      if (trigger === "lead.won" && action === MOVE) continue;
+      it(`${trigger} + ${action.type} is refused`, () => {
+        const r = createAutomationRuleSchema.safeParse(rule(trigger, [WARN, action]));
         expect(r.success).toBe(false);
       });
     }
   }
 
-  it("#2769 — lead.won + create_or_move_lead passa, e passa SÓ ele", () => {
+  it("#2769 — lead.won + create_or_move_lead passes, and passes ONLY him", () => {
     expect(
-      createAutomationRuleSchema.safeParse(regra("lead.won", [AVISAR, MOVER])).success,
+      createAutomationRuleSchema.safeParse(rule("lead.won", [WARN, MOVE])).success,
       "sem abrir a porta, a regra 'ganhou → pós-venda' é impossível de configurar e a #2769 não acontece",
     ).toBe(true);
 
-    for (const gatilho of GATILHOS_DO_TRIGGER_DE_LEAD) {
-      if (gatilho !== "lead.won") {
+    for (const trigger of GATILHOS_DO_TRIGGER_DE_LEAD) {
+      if (trigger !== "lead.won") {
         expect(
-          createAutomationRuleSchema.safeParse(regra(gatilho, [MOVER])).success,
-          `create_or_move_lead tem de seguir fora de ${gatilho}`,
+          createAutomationRuleSchema.safeParse(rule(trigger, [MOVE])).success,
+          `create_or_move_lead tem de seguir fora de ${trigger}`,
         ).toBe(false);
       }
       expect(
-        createAutomationRuleSchema.safeParse(regra(gatilho, [ATRIBUIR])).success,
-        `assign_owner tem de seguir fora de ${gatilho}`,
+        createAutomationRuleSchema.safeParse(rule(trigger, [ASSIGN])).success,
+        `assign_owner tem de seguir fora de ${trigger}`,
       ).toBe(false);
     }
   });
 
-  it("o PATCH que traz gatilho e ações juntos é recusado", () => {
-    expect(updateAutomationRuleSchema.safeParse({ trigger_event: "lead.assigned", actions: [ATRIBUIR] }).success).toBe(false);
+  it("the PATCH that brings trigger and actions together is refused", () => {
+    expect(updateAutomationRuleSchema.safeParse({ trigger_event: "lead.assigned", actions: [ASSIGN] }).success).toBe(false);
   });
 
-  // Controle: o veto não é um bloqueio geral.
-  it("lead.won + call_webhook passa", () => {
-    expect(createAutomationRuleSchema.safeParse(regra("lead.won", [AVISAR])).success).toBe(true);
+
+  it("lead.won + call_webhook passes", () => {
+    expect(createAutomationRuleSchema.safeParse(rule("lead.won", [WARN])).success).toBe(true);
   });
-  it("lead.stage_changed + assign_owner continua passando (o handler marca a causa)", () => {
-    expect(createAutomationRuleSchema.safeParse(regra("lead.stage_changed", [ATRIBUIR])).success).toBe(true);
+  it("lead.stage_changed + assign_owner keeps passing (handler marks the cause)", () => {
+    expect(createAutomationRuleSchema.safeParse(rule("lead.stage_changed", [ASSIGN])).success).toBe(true);
   });
 });
 
-describe("rota PATCH: o PATCH parcial é conferido contra a regra gravada", () => {
-  function patch(corpo: unknown) {
+describe("PATCH route: partial PATCH is checked against the recorded rule", () => {
+  function patch(body: unknown) {
     return PATCH(
-      new NextRequest(`https://crm.exemplo/api/v1/automation-rules/${REGRA}`, {
+      new NextRequest(`https://crm.exemplo/api/v1/automation-rules/${RULE}`, {
         method: "PATCH",
-        body: JSON.stringify(corpo),
+        body: JSON.stringify(body),
       }),
-      { params: Promise.resolve({ id: REGRA }) },
+      { params: Promise.resolve({ id: RULE }) },
     );
   }
 
@@ -119,63 +119,63 @@ describe("rota PATCH: o PATCH parcial é conferido contra a regra gravada", () =
     deps.atualizou = false;
   });
 
-  it("trocar só o gatilho de uma regra que atribui para lead.assigned é recusado", async () => {
-    deps.gravada = { id: REGRA, trigger_event: "lead.created", actions: [ATRIBUIR] };
-    const res = await patch({ trigger_event: "lead.assigned" });
-    expect(res.status).toBe(400);
+  it("changing only the trigger of a rule that assigns to lead.assigned is rejected", async () => {
+    deps.gravada = { id: RULE, trigger_event: "lead.created", actions: [ASSIGN] };
+    const response = await patch({ trigger_event: "lead.assigned" });
+    expect(response.status).toBe(400);
     expect(deps.atualizou).toBe(false);
   });
 
-  it("trocar só as ações de uma regra de lead.lost para mover é recusado", async () => {
-    // `lead.lost` fica: a exceção da #2769 é SÓ em `lead.won`, então mover a
-    // partir de um fechamento segue vetado na porta que só o banco completa.
-    deps.gravada = { id: REGRA, trigger_event: "lead.lost", actions: [AVISAR] };
-    const res = await patch({ actions: [MOVER] });
-    expect(res.status).toBe(400);
+  it("changing only the actions of a lead.lost rule to move is refused", async () => {
+
+
+    deps.gravada = { id: RULE, trigger_event: "lead.lost", actions: [WARN] };
+    const response = await patch({ actions: [MOVE] });
+    expect(response.status).toBe(400);
     expect(deps.atualizou).toBe(false);
   });
 
-  it("controle: renomear uma regra de lead.won que só avisa passa", async () => {
-    deps.gravada = { id: REGRA, trigger_event: "lead.won", actions: [AVISAR] };
-    const res = await patch({ name: "Avisa o ERP" });
-    expect(res.status).toBe(200);
+  it("control: rename a lead.won rule that only warns passes", async () => {
+    deps.gravada = { id: RULE, trigger_event: "lead.won", actions: [WARN] };
+    const response = await patch({ name: "Avisa o ERP" });
+    expect(response.status).toBe(200);
     expect(deps.atualizou).toBe(true);
   });
 });
 
-describe("motor: regra que chegou por fora do schema não regrava o lead", () => {
-  function bancoComRegra(trigger_event: string, actions: unknown[]) {
+describe("engine: rule that arrived outside the schema does not rewrite the lead", () => {
+  function databaseWithRule(trigger_event: string, actions: unknown[]) {
     const runs: Array<Record<string, unknown>> = [];
     const admin = {
-      from(tabela: string) {
+      from(table: string) {
         let inserida: Record<string, unknown> | null = null;
-        const dados = () =>
-          tabela === "automation_rules"
-            ? [{ id: REGRA, name: "r", conditions: [], actions, trigger_event, run_count: 0 }]
-            : tabela === "crm_leads"
+        const data = () =>
+          table === "automation_rules"
+            ? [{ id: RULE, name: "r", conditions: [], actions, trigger_event, run_count: 0 }]
+            : table === "crm_leads"
               ? [{ id: LEAD, organization_id: ORG, contact_id: null }]
               : [];
-        const cadeia = {
-          select: () => cadeia,
-          eq: () => cadeia,
-          order: () => cadeia,
-          update: () => cadeia,
-          insert: (linha: Record<string, unknown>) => {
-            inserida = { id: UUID, ...linha };
-            if (tabela === "automation_rule_runs") runs.push(inserida);
-            return cadeia;
+        const chain = {
+          select: () => chain,
+          eq: () => chain,
+          order: () => chain,
+          update: () => chain,
+          insert: (row: Record<string, unknown>) => {
+            inserida = { id: UUID, ...row };
+            if (table === "automation_rule_runs") runs.push(inserida);
+            return chain;
           },
-          maybeSingle: async () => ({ data: inserida ?? dados()[0] ?? null, error: null }),
-          single: async () => ({ data: inserida ?? dados()[0] ?? null, error: null }),
-          then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: dados(), error: null }).then(ok),
+          maybeSingle: async () => ({ data: inserida ?? data()[0] ?? null, error: null }),
+          single: async () => ({ data: inserida ?? data()[0] ?? null, error: null }),
+          then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: data(), error: null }).then(ok),
         };
-        return cadeia;
+        return chain;
       },
     };
     return { admin, runs };
   }
 
-  function evento(event_type: string): EventRow {
+  function event(event_type: string): EventRow {
     return {
       id: "66666666-6666-4666-8666-666666666666",
       organization_id: ORG,
@@ -192,19 +192,19 @@ describe("motor: regra que chegou por fora do schema não regrava o lead", () =>
     deps.executar.mockClear();
   });
 
-  it("lead.assigned → assign_owner é pulado, e a ação vizinha roda", async () => {
-    const { admin, runs } = bancoComRegra("lead.assigned", [ATRIBUIR, AVISAR]);
-    await runAutomationForEvent(admin as never, evento("lead.assigned"));
+  it("lead.assigned → assign_owner is skipped, and the neighboring action runs", async () => {
+    const { admin, runs } = databaseWithRule("lead.assigned", [ASSIGN, WARN]);
+    await runAutomationForEvent(admin as never, event("lead.assigned"));
     expect(deps.executar).toHaveBeenCalledTimes(1);
-    expect(deps.executar.mock.calls[0]?.[1]).toEqual(AVISAR.config);
-    const resultado = runs[0]?.actions_result as Array<{ type: string; status: string; error?: string }>;
-    expect(resultado[0]).toMatchObject({ type: "assign_owner", status: "skipped", error: "acao_fecharia_laco" });
+    expect(deps.executar.mock.calls[0]?.[1]).toEqual(WARN.config);
+    const result = runs[0]?.actions_result as Array<{ type: string; status: string; error?: string }>;
+    expect(result[0]).toMatchObject({ type: "assign_owner", status: "skipped", error: "acao_fecharia_laco" });
   });
 
-  it("#2769 — lead.won → create_or_move_lead RODA: é a continuação para o pós-venda", async () => {
-    const { admin } = bancoComRegra("lead.won", [MOVER]);
-    await runAutomationForEvent(admin as never, evento("lead.won"));
+  it("#2769 — lead.won → create_or_move_lead RODA: is the continuation for after-sales", async () => {
+    const { admin } = databaseWithRule("lead.won", [MOVE]);
+    await runAutomationForEvent(admin as never, event("lead.won"));
     expect(deps.executar, "a regra 'ganhou → pós-venda' tem de chegar à ação").toHaveBeenCalledTimes(1);
-    expect(deps.executar.mock.calls[0]?.[1]).toEqual(MOVER.config);
+    expect(deps.executar.mock.calls[0]?.[1]).toEqual(MOVE.config);
   });
 });

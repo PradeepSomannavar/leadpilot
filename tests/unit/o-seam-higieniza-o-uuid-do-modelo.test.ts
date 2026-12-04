@@ -1,19 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const NIL = "00000000-0000-0000-0000-000000000000";
-const BOM = "fb8061a5-27c0-4b13-9728-833b8f06828a";
+const GOOD = "fb8061a5-27c0-4b13-9728-833b8f06828a";
 
 vi.mock("@/lib/agenda/consulta", async (original) => {
   const real = await original<typeof import("@/lib/agenda/consulta")>();
   return { ...real, horariosLivresDaOrg: vi.fn() };
 });
-// O audit escreve no Supabase e não é o objeto desta medição.
+
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: vi.fn().mockResolvedValue(undefined) }));
 
-const { horariosLivresDaOrg } = await import("@/lib/agenda/consulta");
+const { horariosLivresDaOrg: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
 const { pickToolsFromMcp } = await import("@/lib/ai/runtime/tools");
 
-function montarTurno() {
+function buildShift() {
   return pickToolsFromMcp({
     toolIds: ["crm_find_free_slots"],
     auth: {
@@ -36,8 +36,8 @@ function montarTurno() {
   } as never);
 }
 
-async function executarComOwner(owner: string): Promise<Record<string, unknown> | undefined> {
-  vi.mocked(horariosLivresDaOrg).mockResolvedValue({
+async function runWithOwner(owner: string): Promise<Record<string, unknown> | undefined> {
+  vi.mocked(timesFreeOfOrg).mockResolvedValue({
     ok: true,
     slots: [],
     fusoDaRegra: "America/Sao_Paulo",
@@ -47,38 +47,38 @@ async function executarComOwner(owner: string): Promise<Record<string, unknown> 
     agendaExternaNuncaLida: false,
   } as never);
 
-  const tools = montarTurno();
-  const alvo = tools["crm_find_free_slots"] as unknown as {
+  const tools = buildShift();
+  const target = tools["crm_find_free_slots"] as unknown as {
     execute: (a: unknown) => Promise<unknown>;
   };
-  expect(alvo, "pickToolsFromMcp não montou crm_find_free_slots").toBeTruthy();
+  expect(target, "pickToolsFromMcp não montou crm_find_free_slots").toBeTruthy();
 
-  await alvo.execute({ event_type_slug: "hof-e-botox", dias_a_frente: 7, owner_user_id: owner });
+  await target.execute({ event_type_slug: "hof-e-botox", dias_a_frente: 7, owner_user_id: owner });
 
-  // O 3º argumento da coleta é o objeto de parâmetros — é lá que o dono chega.
-  return vi.mocked(horariosLivresDaOrg).mock.calls[0]?.[2] as Record<string, unknown> | undefined;
+
+  return vi.mocked(timesFreeOfOrg).mock.calls[0]?.[2] as Record<string, unknown> | undefined;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("o seam do agente higieniza o uuid inventado pelo modelo", () => {
-  it("o uuid de aterro NÃO chega à consulta — o dono do tipo volta a valer", async () => {
-    const params = await executarComOwner(NIL);
+describe("the agent seam sanitizes the uuid invented by the model", () => {
+  it("the landfill uuid DOES NOT arrive at the consultation — the owner of the type returns to value", async () => {
+    const params = await runWithOwner(NIL);
 
     expect(params, "a coleta não chegou a ser chamada").toBeTruthy();
-    // `null` é o que o handler passa quando a chave não veio, e é o que faz
-    // `?? tipo.default_owner_user_id` escolher o dono real do atendimento.
+
+
     expect(params?.ownerUserId).toBeNull();
     expect(params?.ownerUserId).not.toBe(NIL);
   });
 
-  it("um dono LEGÍTIMO atravessa intacto — a higiene não come dado bom", async () => {
-    // O controle. Sem ele, uma higiene que apagasse `owner_user_id` sempre
-    // satisfaria o caso acima e quebraria o agendamento com dono escolhido.
-    const params = await executarComOwner(BOM);
+  it("a LEGITIMATE owner passes through intact — hygiene is not good data", async () => {
 
-    expect(params?.ownerUserId).toBe(BOM);
+
+    const params = await runWithOwner(GOOD);
+
+    expect(params?.ownerUserId).toBe(GOOD);
   });
 });

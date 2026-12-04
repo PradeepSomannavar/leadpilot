@@ -28,7 +28,6 @@ export const conferenceSchema = z
       .optional(),
   })
   .passthrough();
-/** URL retornada, nunca derivada de conferenceId/htmlLink; credencial fica só no appointment. */
 export function meetVideoUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
   try {
@@ -67,8 +66,6 @@ export function observeMeeting(
   const received = c.createRequest?.requestId === requestId;
   if (!received && !adopt) return null;
   const status = c.createRequest?.status?.statusCode;
-  // Failure antigo permite uma nova intenção explícita; uma criação alheia
-  // ainda pending é incerta e não pode ser substituída por outro pedido.
   if (!received && status === "failure") return null;
   if (!received && status === "pending")
     return { state: "failed", received: false, url: null, error: "unknown" };
@@ -98,7 +95,6 @@ export const meetingDeliverySchema = z.object({
   settled_at: z.string().optional(),
 });
 
-/** DTO revela somente se a intenção antiga ainda pertence ao atendimento atual. */
 export function meetingAuthorizationCurrent(expected: ServiceBoundary | null, current: CurrentServiceBoundary | null): boolean {
   try { assertCurrentServiceBoundary(expected, current); return true; } catch { return false; }
 }

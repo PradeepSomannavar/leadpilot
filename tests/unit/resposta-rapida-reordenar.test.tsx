@@ -9,27 +9,27 @@ const h = vi.hoisted(() => ({
   guard: vi.fn(),
   apoio: vi.fn(),
   audit: vi.fn(),
-  /** O papel do chamador — é o que a RLS do dublê usa para deixar (ou não) escrever. */
+
   papel: { organizacao: "", usuario: "", podeCompartilhado: false },
-  /** As linhas da tabela, mutáveis: a listagem e a reordenação leem as MESMAS. */
-  linhas: [] as Linha[],
+
+  linhas: [] as Row[],
   capturado: { onDragEnd: null as ((r: unknown) => void) | null },
   put: vi.fn(),
-  /** A lista que a tela do arrasto enxerga (o `useMessageTemplates` dublado). */
+
   listaDaTela: [] as MessageTemplate[],
 }));
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.guard }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: h.apoio }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => banco() }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => database() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({
   apiClient: { put: h.put, get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
-// A tela recebe a lista pronta: o que este arquivo mede do arrasto é o que ele
-// MANDA no fio (`depois_de`, o vizinho), não o refetch — esse é o (1)-(3).
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
+
+
 vi.mock("@/hooks/inbox/useMessageTemplates", async () => {
   const real = await vi.importActual<typeof import("@/hooks/inbox/useMessageTemplates")>(
     "@/hooks/inbox/useMessageTemplates",
@@ -37,7 +37,7 @@ vi.mock("@/hooks/inbox/useMessageTemplates", async () => {
   return {
     ...real,
     useMessageTemplates: () => ({ data: h.listaDaTela, isLoading: false }),
-    // Sem grupo (#3245): a tela é a lista plana, que é o caminho medido aqui.
+
     useGruposDeRespostas: () => ({ data: [] }),
   };
 });
@@ -69,10 +69,10 @@ import { TemplatesClient } from "@/app/app/templates/_components/TemplatesClient
 import type { MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
 
 const ORG = "b7c30000-0000-4000-8000-000000000001";
-const OUTRA_ORG = "b7c30000-0000-4000-8000-0000000000ff";
+const OTHER_ORG = "b7c30000-0000-4000-8000-0000000000ff";
 const USER = "b7c30000-0000-4000-8000-000000000002";
 
-interface Linha {
+interface Row {
   id: string;
   organization_id: string;
   owner_user_id: string | null;
@@ -86,7 +86,7 @@ interface Linha {
   ordem: number;
 }
 
-function linha(id: string, ordem: number, extra: Partial<Linha> = {}): Linha {
+function row(id: string, order: number, extra: Partial<Row> = {}): Row {
   return {
     id,
     organization_id: ORG,
@@ -98,131 +98,131 @@ function linha(id: string, ordem: number, extra: Partial<Linha> = {}): Linha {
     created_by_user_id: USER,
     created_at: "2026-10-01T00:00:00.000Z",
     updated_at: "2026-10-01T00:00:00.000Z",
-    ordem,
+    ordem: order,
     ...extra,
   };
 }
 
-function banco() {
-  const visivel = (l: Linha) =>
+function database() {
+  const visible = (l: Row) =>
     l.organization_id === h.papel.organizacao &&
     (l.owner_user_id === null || l.owner_user_id === h.papel.usuario);
 
-  const escrevivel = (l: Linha) =>
+  const escrevivel = (l: Row) =>
     l.organization_id === h.papel.organizacao &&
     (l.owner_user_id === h.papel.usuario ||
       (l.owner_user_id === null && h.papel.podeCompartilhado));
 
-  function consulta() {
-    const filtros: Array<[string, unknown]> = [];
-    const ordem: Array<[string, boolean]> = [];
+  function query() {
+    const filters: Array<[string, unknown]> = [];
+    const order: Array<[string, boolean]> = [];
     let patch: Record<string, unknown> | null = null;
-    let novo: Record<string, unknown> | null = null;
-    let colunasDeVolta = "id";
-    let teto = Number.POSITIVE_INFINITY;
+    let newValue: Record<string, unknown> | null = null;
+    let columnsOfReturns = "id";
+    let ceiling = Number.POSITIVE_INFINITY;
 
-    const casam = (base: Linha[]) =>
-      base.filter((l) => filtros.every(([coluna, valor]) => coluna === "midias"
-        ? isDeepStrictEqual(l.midias, JSON.parse(String(valor)))
-        : l[coluna as keyof Linha] === valor));
+    const match = (base: Row[]) =>
+      base.filter((l) => filters.every(([column, value]) => column === "midias"
+        ? isDeepStrictEqual(l.midias, JSON.parse(String(value)))
+        : l[column as keyof Row] === value));
 
-    /** O efeito da consulta: escrita (insert/update) ou leitura ordenada. */
-    const executar = (): Array<Record<string, unknown>> => {
-      if (novo) {
-        const criada = linha(`n${h.linhas.length + 1}`, 0, {
+
+    const run = (): Array<Record<string, unknown>> => {
+      if (newValue) {
+        const created = row(`n${h.linhas.length + 1}`, 0, {
           updated_at: new Date().toISOString(),
-          ...(novo as Partial<Linha>),
+          ...(newValue as Partial<Row>),
         });
-        if (!escrevivel(criada)) return [];
-        h.linhas.push(criada);
-        return [somente(criada, colunasDeVolta)];
+        if (!escrevivel(created)) return [];
+        h.linhas.push(created);
+        return [only(created, columnsOfReturns)];
       }
       if (patch) {
-        const alvos = casam(h.linhas).filter(escrevivel);
-        for (const alvo of alvos) Object.assign(alvo, patch);
-        return alvos.map((l) => somente(l, colunasDeVolta));
+        const alvos = match(h.linhas).filter(escrevivel);
+        for (const target of alvos) Object.assign(target, patch);
+        return alvos.map((l) => only(l, columnsOfReturns));
       }
-      const lista = casam(h.linhas.filter(visivel));
-      lista.sort((a, b) => {
-        for (const [coluna, ascendente] of ordem) {
-          const x = a[coluna as keyof Linha] as never;
-          const y = b[coluna as keyof Linha] as never;
+      const list = match(h.linhas.filter(visible));
+      list.sort((a, b) => {
+        for (const [column, ascendente] of order) {
+          const x = a[column as keyof Row] as never;
+          const y = b[column as keyof Row] as never;
           if (x === y) continue;
           return ascendente ? (x < y ? -1 : 1) : x < y ? 1 : -1;
         }
         return 0;
       });
-      return lista.slice(0, teto).map((l) => somente(l, colunasDeVolta));
+      return list.slice(0, ceiling).map((l) => only(l, columnsOfReturns));
     };
 
     const builder = {
-      select: (colunas?: string) => {
-        if (colunas) colunasDeVolta = colunas;
+      select: (columns?: string) => {
+        if (columns) columnsOfReturns = columns;
         return builder;
       },
-      eq: (coluna: string, valor: unknown) => {
-        filtros.push([coluna, valor]);
+      eq: (column: string, value: unknown) => {
+        filters.push([column, value]);
         return builder;
       },
-      update: (valores: Record<string, unknown>) => {
-        patch = valores;
+      update: (values: Record<string, unknown>) => {
+        patch = values;
         return builder;
       },
-      insert: (valores: Record<string, unknown>) => {
-        novo = valores;
+      insert: (values: Record<string, unknown>) => {
+        newValue = values;
         return builder;
       },
-      order: (coluna: string, opcoes?: { ascending?: boolean }) => {
-        ordem.push([coluna, opcoes?.ascending ?? true]);
+      order: (column: string, options?: { ascending?: boolean }) => {
+        order.push([column, options?.ascending ?? true]);
         return builder;
       },
       limit: (n: number) => {
-        teto = n;
+        ceiling = n;
         return builder;
       },
       maybeSingle: async () => {
-        const linhas = executar();
-        return { data: linhas[0] ?? null, error: null, count: linhas.length };
+        const rows = run();
+        return { data: rows[0] ?? null, error: null, count: rows.length };
       },
       single: async () => {
-        const primeira = executar()[0];
-        return primeira
-          ? { data: primeira, error: null }
+        const first = run()[0];
+        return first
+          ? { data: first, error: null }
           : { data: null, error: { code: "PGRST116", message: "no rows" } };
       },
-      then: (aoResolver?: ((v: unknown) => unknown) | null) =>
-        Promise.resolve({ data: executar(), error: null }).then(aoResolver ?? ((v) => v)),
+      then: (toResolve?: ((v: unknown) => unknown) | null) =>
+        Promise.resolve({ data: run(), error: null }).then(toResolve ?? ((v) => v)),
     };
     return builder;
   }
 
-  return { from: (_tabela: string) => consulta() };
+  return { from: (table: string) => query() };
 }
 
-/** O que a coluna pedida devolve — `"id"` responde só o id, como o `select` da rota. */
-function somente(l: Linha, colunas: string): Record<string, unknown> {
-  if (colunas.trim() === "id") return { id: l.id };
-  const pedidas = colunas.split(",").map((c) => c.trim());
-  const saida: Record<string, unknown> = {};
-  for (const coluna of pedidas) saida[coluna] = l[coluna as keyof Linha];
-  return saida;
+
+function only(l: Row, columns: string): Record<string, unknown> {
+  if (columns.trim() === "id") return { id: l.id };
+  const requests = columns.split(",").map((c) => c.trim());
+  const output: Record<string, unknown> = {};
+  for (const column of requests) output[column] = l[column as keyof Row];
+  return output;
 }
 
-function requisicao(corpo: unknown): NextRequest {
+function request(body: unknown): NextRequest {
   return new NextRequest(`http://localhost/api/v1/message-templates/x/ordem`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
-const parametros = (id: string) => ({ params: Promise.resolve({ id }) });
+const parameters = (id: string) => ({ params: Promise.resolve({ id }) });
 
-/** A listagem de verdade, pelo handler do App Router. */
-async function listar(): Promise<MessageTemplate[]> {
-  const resposta = await GET(new NextRequest("http://localhost/api/v1/message-templates"));
-  const corpo = (await resposta.json()) as { data: MessageTemplate[] };
-  return corpo.data;
+
+async function listLocal(): Promise<MessageTemplate[]> {
+  const answer = await GET(new NextRequest("http://localhost/api/v1/message-templates"));
+  const body = (await answer.json()) as { data: MessageTemplate[] };
+  return body.data;
 }
 
 beforeEach(() => {
@@ -237,99 +237,99 @@ beforeEach(() => {
   h.apoio.mockResolvedValue(null);
 });
 
-describe("a listagem sai na ordem do operador, não na de edição", () => {
-  it("(1) reordenar salva a sequência: a listagem devolve a ordem escolhida", async () => {
+describe("the list comes out in the operator's order, not in the editing order", () => {
+  it("(1) reorder saves the sequence: the listing returns the chosen order", async () => {
     h.linhas = [
-      linha("a", 1000, { updated_at: "2026-10-01T10:00:00.000Z" }),
-      linha("b", 2000, { updated_at: "2026-10-01T11:00:00.000Z" }),
-      linha("c", 3000, { updated_at: "2026-10-01T12:00:00.000Z" }),
+      row("a", 1000, { updated_at: "2026-10-01T10:00:00.000Z" }),
+      row("b", 2000, { updated_at: "2026-10-01T11:00:00.000Z" }),
+      row("c", 3000, { updated_at: "2026-10-01T12:00:00.000Z" }),
     ];
-    expect((await listar()).map((t) => t.id)).toEqual(["a", "b", "c"]);
+    expect((await listLocal()).map((t) => t.id)).toEqual(["a", "b", "c"]);
 
-    // O operador solta `a` no fim: `depois_de` = o vizinho da esquerda (`c`).
-    const resposta = await PUT(requisicao({ depois_de: "c" }), parametros("a"));
-    expect(resposta.status).toBe(200);
 
-    expect((await listar()).map((t) => t.id)).toEqual(["b", "c", "a"]);
-    // A prova de que a ordem é a coluna, e não a data: `c` continua o mais
-    // recentemente editado e mesmo assim está no meio.
+    const answer = await PUT(request({ depois_de: "c" }), parameters("a"));
+    expect(answer.status).toBe(200);
+
+    expect((await listLocal()).map((t) => t.id)).toEqual(["b", "c", "a"]);
+
+
     expect(h.linhas.find((l) => l.id === "c")!.updated_at).toBe("2026-10-01T12:00:00.000Z");
   });
 
-  it("(2) recarregar a tela mantém a sequência (a segunda listagem é a mesma)", async () => {
-    h.linhas = [linha("a", 1000), linha("b", 2000), linha("c", 3000)];
-    await PUT(requisicao({ depois_de: null }), parametros("c"));
+  it("(2) reloading the screen maintains the sequence (the second listing is the same)", async () => {
+    h.linhas = [row("a", 1000), row("b", 2000), row("c", 3000)];
+    await PUT(request({ depois_de: null }), parameters("c"));
 
-    // "Recarregar" = uma leitura nova, sem cache nenhum: as duas listagens
-    // concordam porque a ordem mora na LINHA, não na memória da tela.
-    const primeira = (await listar()).map((t) => t.id);
-    const segunda = (await listar()).map((t) => t.id);
-    expect(primeira).toEqual(["c", "a", "b"]);
-    expect(segunda).toEqual(["c", "a", "b"]);
+
+
+    const first = (await listLocal()).map((t) => t.id);
+    const second = (await listLocal()).map((t) => t.id);
+    expect(first).toEqual(["c", "a", "b"]);
+    expect(second).toEqual(["c", "a", "b"]);
   });
 
-  it("(3) o slash-menu do Inbox lista na ordem definida", async () => {
-    h.linhas = [linha("a", 1000), linha("b", 2000), linha("c", 3000)];
-    await PUT(requisicao({ depois_de: null }), parametros("c"));
+  it("(3) the Inbox slash-menu lists in the defined order", async () => {
+    h.linhas = [row("a", 1000), row("b", 2000), row("c", 3000)];
+    await PUT(request({ depois_de: null }), parameters("c"));
 
-    // O menu recebe a saída da LISTAGEM — é o mesmo caminho do Composer
-    // (`useMessageTemplates` → `TemplateMenu`), sem ordenação própria.
-    const templates = await listar();
+
+
+    const templates = await listLocal();
     render(
       <TemplateMenu open query="" templates={templates} onPick={() => {}} onClose={() => {}} />,
     );
 
-    const titulos = screen
+    const titles = screen
       .getAllByRole("button")
-      .map((botao) => botao.querySelector("span")?.textContent ?? "")
-      .filter((texto) => texto.startsWith("Título "));
-    expect(titulos).toEqual(["Título c", "Título a", "Título b"]);
+      .map((button) => button.querySelector("span")?.textContent ?? "")
+      .filter((text) => text.startsWith("Título "));
+    expect(titles).toEqual(["Título c", "Título a", "Título b"]);
   });
 
-  it("(4) reordenar não muda conteúdo: título, corpo, atalho e mídias intactos", async () => {
-    const comMidia = linha("a", 1000, {
+  it("(4) reordering does not change content: title, body, shortcut and media intact", async () => {
+    const withMedia = row("a", 1000, {
       midias: [{ storage_path: `${ORG}/templates/a/x.png`, media_mime: "image/png", media_size_bytes: 10 }],
     });
-    h.linhas = [comMidia, linha("b", 2000)];
-    const antes = structuredClone(comMidia);
+    h.linhas = [withMedia, row("b", 2000)];
+    const before = structuredClone(withMedia);
 
-    await PUT(requisicao({ depois_de: "b" }), parametros("a"));
+    await PUT(request({ depois_de: "b" }), parameters("a"));
 
-    const depois = h.linhas.find((l) => l.id === "a")!;
-    expect(depois).toMatchObject({
-      title: antes.title,
-      body: antes.body,
-      shortcut: antes.shortcut,
-      midias: antes.midias,
-      updated_at: antes.updated_at,
+    const after = h.linhas.find((l) => l.id === "a")!;
+    expect(after).toMatchObject({
+      title: before.title,
+      body: before.body,
+      shortcut: before.shortcut,
+      midias: before.midias,
+      updated_at: before.updated_at,
     });
-    expect(depois.ordem).not.toBe(antes.ordem);
+    expect(after.ordem).not.toBe(before.ordem);
   });
 
-  it("(5) recusa vizinho de OUTRA organização (a régua de posse das mídias)", async () => {
-    h.linhas = [linha("a", 1000), linha("alheia", 2000, { organization_id: OUTRA_ORG })];
+  it("(5) neighbor refusal of ANOTHER organization (the rule of ownership of the media)", async () => {
+    h.linhas = [row("a", 1000), row("alheia", 2000, { organization_id: OTHER_ORG })];
 
-    const resposta = await PUT(requisicao({ depois_de: "alheia" }), parametros("a"));
+    const answer = await PUT(request({ depois_de: "alheia" }), parameters("a"));
 
-    expect(resposta.status).toBe(422);
-    expect((await resposta.json()).error.code).toBe("validation_failed");
-    // Nada foi escrito: a posição de `a` continua a de antes.
+    expect(answer.status).toBe(422);
+    expect((await answer.json()).error.code).toBe("validation_failed");
+
     expect(h.linhas.find((l) => l.id === "a")!.ordem).toBe(1000);
   });
 
-  it("(5b) recusa reordenar resposta que este papel não vê", async () => {
+  it("(5b) refuses to reorder answer that this paper does not see", async () => {
     h.papel = { organizacao: ORG, usuario: USER, podeCompartilhado: false };
-    h.linhas = [linha("a", 1000), linha("de-outro", 2000, { owner_user_id: "outro-usuario" })];
+    h.linhas = [row("a", 1000), row("de-outro", 2000, { owner_user_id: "outro-usuario" })];
 
-    const resposta = await PUT(requisicao({ depois_de: null }), parametros("de-outro"));
+    const answer = await PUT(request({ depois_de: null }), parameters("de-outro"));
 
-    expect(resposta.status).toBe(404);
+    expect(answer.status).toBe(404);
   });
 });
 
-describe("a escrita que a RLS recusa não vira sucesso", () => {
-  /** Um `agent`: escreve só as próprias; a compartilhada é de manager+. */
-  function comoAgente() {
+describe("the writing that RLS refuses does not become successful", () => {
+
+  function howAgent() {
     h.papel = { organizacao: ORG, usuario: USER, podeCompartilhado: false };
     h.guard.mockResolvedValue({
       ok: true,
@@ -338,106 +338,106 @@ describe("a escrita que a RLS recusa não vira sucesso", () => {
     });
   }
 
-  /** As três em `0` — empate, o caminho da renumeração. */
-  const empatadas = () => [
-    linha("p1", 0, { updated_at: "2026-10-01T12:00:00.000Z" }),
-    linha("s", 0, { owner_user_id: null, updated_at: "2026-10-01T11:00:00.000Z" }),
-    linha("p2", 0, { updated_at: "2026-10-01T10:00:00.000Z" }),
+
+  const tied = () => [
+    row("p1", 0, { updated_at: "2026-10-01T12:00:00.000Z" }),
+    row("s", 0, { owner_user_id: null, updated_at: "2026-10-01T11:00:00.000Z" }),
+    row("p2", 0, { updated_at: "2026-10-01T10:00:00.000Z" }),
   ];
-  const ordens = () => Object.fromEntries(h.linhas.map((l) => [l.id, l.ordem]));
+  const orders = () => Object.fromEntries(h.linhas.map((l) => [l.id, l.ordem]));
 
-  it("(P1) agent movendo resposta COMPARTILHADA: 403, sem audit e com a ordem intacta", async () => {
-    comoAgente();
-    h.linhas = [linha("a", 1000), linha("s", 2000, { owner_user_id: null })];
+  it("(P1) agent moving SHARED response: 403, without audit and with the order intact", async () => {
+    howAgent();
+    h.linhas = [row("a", 1000), row("s", 2000, { owner_user_id: null })];
 
-    const resposta = await PUT(requisicao({ depois_de: null }), parametros("s"));
+    const answer = await PUT(request({ depois_de: null }), parameters("s"));
 
-    expect(resposta.status).toBe(403);
-    expect((await resposta.json()).error.code).toBe("forbidden");
+    expect(answer.status).toBe(403);
+    expect((await answer.json()).error.code).toBe("forbidden");
     expect(h.audit).not.toHaveBeenCalled();
-    expect(ordens()).toEqual({ a: 1000, s: 2000 });
+    expect(orders()).toEqual({ a: 1000, s: 2000 });
   });
 
-  it("(P2, controle) admin com empate renumera a lista INTEIRA na ordem pedida", async () => {
-    h.linhas = empatadas();
+  it("(P2, control) admin with a tie renumbers the ENTIRE list in the requested order", async () => {
+    h.linhas = tied();
 
-    // Soltar p2 logo depois de p1: [p1, p2, s].
-    const resposta = await PUT(requisicao({ depois_de: "p1" }), parametros("p2"));
 
-    expect(resposta.status).toBe(200);
-    expect(ordens()).toEqual({ p1: 1000, p2: 2000, s: 3000 });
-    expect((await listar()).map((t) => t.id)).toEqual(["p1", "p2", "s"]);
+    const answer = await PUT(request({ depois_de: "p1" }), parameters("p2"));
+
+    expect(answer.status).toBe(200);
+    expect(orders()).toEqual({ p1: 1000, p2: 2000, s: 3000 });
+    expect((await listLocal()).map((t) => t.id)).toEqual(["p1", "p2", "s"]);
   });
 
-  it("(P2) agent com compartilhada na lista: 409 sem NENHUMA linha escrita", async () => {
-    comoAgente();
-    h.linhas = empatadas();
+  it("(P2) agent with shared in the list: 409 without ANY lines written", async () => {
+    howAgent();
+    h.linhas = tied();
 
-    const resposta = await PUT(requisicao({ depois_de: "p1" }), parametros("p2"));
+    const answer = await PUT(request({ depois_de: "p1" }), parameters("p2"));
 
-    expect(resposta.status).toBe(409);
-    expect(ordens()).toEqual({ p1: 0, s: 0, p2: 0 });
+    expect(answer.status).toBe(409);
+    expect(orders()).toEqual({ p1: 0, s: 0, p2: 0 });
     expect(h.audit).not.toHaveBeenCalled();
   });
 });
 
-describe("a resposta nova nasce no topo, sem empate", () => {
+describe("the new answer is born at the top, without a tie", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  /** O POST real da criação, sem `Idempotency-Key`. */
-  async function criar(titulo: string): Promise<string> {
-    const resposta = await POST(
+
+  async function create(titulo: string): Promise<string> {
+    const answer = await POST(
       new NextRequest("http://localhost/api/v1/message-templates", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title: titulo, body: `Corpo ${titulo}` }),
       }),
     );
-    expect(resposta.status).toBe(201);
-    return ((await resposta.json()) as { data: { id: string } }).data.id;
+    expect(answer.status).toBe(201);
+    return ((await answer.json()) as { data: { id: string } }).data.id;
   }
 
-  it("(P3) cria D e depois E, edita D: E continua acima de D", async () => {
-    // Só o relógio é falso: o `updated_at` de cada passo é um instante distinto.
+  it("(P3) creates D and then E, edits D: E continues above D", async () => {
+
     vi.useFakeTimers({ toFake: ["Date"] });
-    h.linhas = [linha("velha", 1000)];
+    h.linhas = [row("velha", 1000)];
 
     vi.setSystemTime(new Date("2026-10-22T10:00:00.000Z"));
-    const d = await criar("D");
-    expect((await listar()).map((t) => t.id)).toEqual([d, "velha"]);
+    const d = await create("D");
+    expect((await listLocal()).map((t) => t.id)).toEqual([d, "velha"]);
 
     vi.setSystemTime(new Date("2026-10-22T11:00:00.000Z"));
-    const e = await criar("AND");
-    expect((await listar()).map((t) => t.id)).toEqual([e, d, "velha"]);
+    const e = await create("AND");
+    expect((await listLocal()).map((t) => t.id)).toEqual([e, d, "velha"]);
 
-    // O PATCH de conteúdo carimba `updated_at` — e não pode mover D.
+
     vi.setSystemTime(new Date("2026-10-22T12:00:00.000Z"));
-    const editada = await PATCH(
+    const edited = await PATCH(
       new NextRequest(`http://localhost/api/v1/message-templates/${d}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ body: "Corpo novo" }),
       }),
-      parametros(d),
+      parameters(d),
     );
-    expect(editada.status).toBe(200);
+    expect(edited.status).toBe(200);
 
-    expect((await listar()).map((t) => t.id)).toEqual([e, d, "velha"]);
+    expect((await listLocal()).map((t) => t.id)).toEqual([e, d, "velha"]);
   });
 });
 
-describe("o arrasto da tela", () => {
-  const LISTA: MessageTemplate[] = [
+describe("screen drag", () => {
+  const LIST: MessageTemplate[] = [
     { id: "1", title: "Um", body: "b1", shortcut: null, owner_user_id: USER },
     { id: "2", title: "Dois", body: "b2", shortcut: null, owner_user_id: USER },
     { id: "3", title: "Três", body: "b3", shortcut: null, owner_user_id: USER },
   ];
 
-  /** Monta a tela com a lista que ela enxerga e com o dnd dublado. */
-  function montarTela(lista: MessageTemplate[], canShare: boolean) {
-    h.listaDaTela = lista;
+
+  function buildScreen(list: MessageTemplate[], canShare: boolean) {
+    h.listaDaTela = list;
     const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     return render(
       <QueryClientProvider client={qc}>
@@ -450,8 +450,8 @@ describe("o arrasto da tela", () => {
     h.put.mockResolvedValue({ data: { id: "1" } });
   });
 
-  it("(6) soltar na primeira posição manda `depois_de: null`", async () => {
-    montarTela(LISTA, true);
+  it("(6) releasing in the first position sends `depois_de: null`", async () => {
+    buildScreen(LIST, true);
     await waitFor(() => expect(h.capturado.onDragEnd).not.toBeNull());
 
     await act(async () => {
@@ -470,8 +470,8 @@ describe("o arrasto da tela", () => {
     );
   });
 
-  it("(7) soltar no meio manda o VIZINHO da esquerda, não o índice", async () => {
-    montarTela(LISTA, true);
+  it("(7) dropping in the middle sends the left NEIGHBOR, not the index", async () => {
+    buildScreen(LIST, true);
     await waitFor(() => expect(h.capturado.onDragEnd).not.toBeNull());
 
     await act(async () => {
@@ -490,10 +490,10 @@ describe("o arrasto da tela", () => {
     );
   });
 
-  it("(8) a alça de arrastar só existe no que este papel pode reordenar", () => {
-    montarTela(
+  it("(8) the drag handle only exists on what this role can reorder", () => {
+    buildScreen(
       [
-        LISTA[0]!,
+        LIST[0]!,
         { id: "9", title: "Da equipe", body: "b", shortcut: null, owner_user_id: null },
       ],
       false,

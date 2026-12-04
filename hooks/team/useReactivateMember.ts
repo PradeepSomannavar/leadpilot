@@ -9,7 +9,6 @@ import type { TeamMember } from "@/hooks/team/useTeamMembers";
 
 const MEMBERS_KEY = ["team", "members"] as const;
 
-/** Devolve o acesso de um membro revogado — o inverso de `useRevokeMember`. */
 export function useReactivateMember() {
   const qc = useQueryClient();
   const t = useT();
@@ -34,14 +33,10 @@ export function useReactivateMember() {
       return { previous };
     },
     onError: (err, _userId, context) => {
-      // Desfaz: sem isto a tela ficaria dizendo "ativo" para alguém que o
-      // servidor recusou reativar — pior que não ter atualizado.
       if (context?.previous) qc.setQueryData(MEMBERS_KEY, context.previous);
       showApiError(err);
     },
     onSuccess: () => {
-      // Revogar avisa; devolver nao avisava. Achado pela tela: quem clicava
-      // ficava sem confirmacao de que o clique valeu — e a acao e justamente …
       toast.success(t("Access restored."));
     },
     onSettled: () => {

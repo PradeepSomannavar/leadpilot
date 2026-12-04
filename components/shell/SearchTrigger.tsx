@@ -10,8 +10,6 @@ export function SearchTrigger() {
   const t = useT();
   const [open, setOpen] = useState(false);
 
-  // `enableOnFormTags`: o atalho precisa funcionar com o cursor dentro do
-  // composer do inbox, que é onde o operador passa o dia.
   useHotkeys("mod+k", () => setOpen(true), { preventDefault: true, enableOnFormTags: true });
 
   return (

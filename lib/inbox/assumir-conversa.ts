@@ -1,4 +1,4 @@
-/** Assume pela sessão e conserva os efeitos do botão Assumir (#3479). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
@@ -16,8 +16,8 @@ export async function assumirConversaComEfeitos(
     expectedAssignee?: string | null;
   },
 ): Promise<{ conversation: Conversation | null; error: { message: string } | null }> {
-  // Optimistic lock (spec 04 §9.2): expected null/omitido = só assume se livre;
-  // expected uuid = takeover consciente. UPDATE + evento na mesma transação.
+
+
   const { data, error } = await supabase.rpc("fn_conversation_assign", {
     p_organization_id: p.organizationId,
     p_conversation_id: p.conversationId,
@@ -59,8 +59,8 @@ export async function assumirConversaComEfeitos(
       if (emitErr) console.error("[conversation.claim] emit_event failed", emitErr.message);
     });
 
-  // A linha na TELA. O `emit_event` acima e o audit não são lidos por atendente
-  // nenhum;
+
+
   await registrarTrocaDeComando({
     supabase,
     organizationId: conv.organization_id,
@@ -68,8 +68,8 @@ export async function assumirConversaComEfeitos(
     contactId: conv.contact_id,
     tipo: "conversation_claimed",
     actor: p.actor,
-    // Canônico em português: quem traduz é a LEITURA (`t(item.reason)`). Ver o
-    // bloco "vocabulario de dominio persistido" em `lib/i18n/dicionario.ts`.
+
+
     motivo: "Took over support for this conversation",
   });
 

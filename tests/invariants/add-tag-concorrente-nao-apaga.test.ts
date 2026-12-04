@@ -13,50 +13,50 @@ const pool = new pg.Pool({
 });
 afterAll(() => pool.end());
 
-type Resultado = { data: unknown; error: { message: string; code?: string } | null };
+type Result = { data: unknown; error: { message: string; code?: string } | null };
 
-function adminDaTransacao(client: pg.PoolClient): ActionCtx["admin"] {
-  const builder = (tabela: string) => {
-    let colunas = "*";
-    let dados: Record<string, unknown> = {};
-    const filtros: Array<{ col: string; val: unknown }> = [];
-    const clausula = () =>
-      filtros.length ? ` where ${filtros.map((f, i) => `${f.col} = $${i + 1}`).join(" and ")}` : "";
-    const valores = () => filtros.map((f) => f.val);
+function adminOfTransaction(client: pg.PoolClient): ActionCtx["admin"] {
+  const builder = (table: string) => {
+    let columns = "*";
+    let date: Record<string, unknown> = {};
+    const filters: Array<{ col: string; val: unknown }> = [];
+    const clause = () =>
+      filters.length ? ` where ${filters.map((f, i) => `${f.col} = $${i + 1}`).join(" and ")}` : "";
+    const values = () => filters.map((f) => f.val);
 
     const api = {
       select: (cols: string) => {
-        colunas = cols;
+        columns = cols;
         return api;
       },
-      update: (novos: Record<string, unknown>) => {
-        dados = novos;
+      update: (newValues: Record<string, unknown>) => {
+        date = newValues;
         return api;
       },
       eq: (col: string, val: unknown) => {
-        filtros.push({ col, val });
+        filters.push({ col, val });
         return api;
       },
-      maybeSingle: async (): Promise<Resultado> => {
+      maybeSingle: async (): Promise<Result> => {
         const r = await client.query(
-          `select ${colunas} from public.${tabela}${clausula()}`,
-          valores(),
+          `select ${columns} from public.${table}${clause()}`,
+          values(),
         );
         return { data: r.rows[0] ?? null, error: null };
       },
-      // O builder do supabase é thenável: `await update(...).eq(...)` cai aqui.
-      then: (ok: (v: Resultado) => unknown, falha?: (e: unknown) => unknown) => {
-        const colunasDoPayload = Object.keys(dados);
-        const sets = colunasDoPayload.map((c, i) => `${c} = $${filtros.length + i + 1}`);
+
+      then: (ok: (v: Result) => unknown, failure?: (e: unknown) => unknown) => {
+        const columnsOfPayload = Object.keys(date);
+        const sets = columnsOfPayload.map((c, i) => `${c} = $${filters.length + i + 1}`);
         return Promise.resolve()
           .then(() =>
             client.query(
-              `update public.${tabela} set ${sets.join(", ")}${clausula()};`,
-              [...valores(), ...colunasDoPayload.map((c) => dados[c])],
+              `update public.${table} set ${sets.join(", ")}${clause()};`,
+              [...values(), ...columnsOfPayload.map((c) => date[c])],
             ),
           )
-          .then(() => ({ data: null, error: null }) as Resultado)
-          .then(ok, falha);
+          .then(() => ({ data: null, error: null }) as Result)
+          .then(ok, failure);
       },
     };
     return api;
@@ -64,19 +64,19 @@ function adminDaTransacao(client: pg.PoolClient): ActionCtx["admin"] {
 
   return {
     from: builder,
-    rpc: async (nome: string, params: Record<string, unknown>): Promise<Resultado> => {
+    rpc: async (name: string, params: Record<string, unknown>): Promise<Result> => {
       try {
-        if (nome === "fn_lead_adicionar_etiquetas" || nome === "fn_contato_adicionar_etiquetas") {
+        if (name === "fn_lead_adicionar_etiquetas" || name === "fn_contato_adicionar_etiquetas") {
           const id = String(
-            nome === "fn_lead_adicionar_etiquetas" ? params.p_lead : params.p_contato,
+            name === "fn_lead_adicionar_etiquetas" ? params.p_lead : params.p_contato,
           );
           const r = await client.query(
-            `select public.${nome}($1::uuid, $2::uuid, $3::text[]) as resposta;`,
+            `select public.${name}($1::uuid, $2::uuid, $3::text[]) as resposta;`,
             [params.p_org, id, params.p_etiquetas],
           );
           return { data: r.rows[0].resposta, error: null };
         }
-        if (nome === "emit_event") {
+        if (name === "emit_event") {
           await client.query(
             `select public.emit_event($1::text, $2::text, $3::uuid, $4::jsonb, $5::jsonb, $6::uuid);`,
             [
@@ -90,7 +90,7 @@ function adminDaTransacao(client: pg.PoolClient): ActionCtx["admin"] {
           );
           return { data: null, error: null };
         }
-        throw new Error(`dublê: rpc desconhecida ${nome}`);
+        throw new Error(`dublê: rpc desconhecida ${name}`);
       } catch (err) {
         return { data: null, error: { message: (err as Error).message } };
       }
@@ -98,13 +98,13 @@ function adminDaTransacao(client: pg.PoolClient): ActionCtx["admin"] {
   } as unknown as ActionCtx["admin"];
 }
 
-/** Um negócio, um contato e a org dona deles — nada compartilhado entre casos. */
-async function fixture(etiquetasDoNegocio: string[] = [], etiquetasDoContato: string[] = []) {
+
+async function fixture(labelsOfDeal: string[] = [], labelsOfContact: string[] = []) {
   const org = randomUUID();
   const pipeline = randomUUID();
   const stage = randomUUID();
   const lead = randomUUID();
-  const contato = randomUUID();
+  const contact = randomUUID();
   await pool.query(
     "insert into organizations(id,slug,legal_name,display_name) values($1::uuid,$1::text,'AddTag','AddTag')",
     [org],
@@ -117,42 +117,42 @@ async function fixture(etiquetasDoNegocio: string[] = [], etiquetasDoContato: st
     "insert into crm_stages(id,organization_id,pipeline_id,name,slug,position) values($1,$2,$3,'Entrada','entrada',1)",
     [stage, org, pipeline],
   );
-  // O contato ANTES do negócio: `crm_leads.contact_id` referencia `contacts`.
+
   await pool.query(
     "insert into contacts(id,organization_id,display_name,tags) values($1,$2,'Contato',$3)",
-    [contato, org, etiquetasDoContato],
+    [contact, org, labelsOfContact],
   );
   await pool.query(
     "insert into crm_leads(id,organization_id,pipeline_id,stage_id,title,contact_id,tags) values($1,$2,$3,$4,'Negócio',$5,$6)",
-    [lead, org, pipeline, stage, contato, etiquetasDoNegocio],
+    [lead, org, pipeline, stage, contact, labelsOfDeal],
   );
-  return { org, lead, contato };
+  return { org, lead, contato: contact };
 }
 
-/** Uma execução de `add_tag` — a forma de UM evento, com o SEU client. */
-function eventoDaRegra(
+
+function eventOfRule(
   f: { org: string; lead: string; contato: string },
   client: pg.PoolClient,
-  regra: string,
-  contexto: Record<string, unknown>,
+  rule: string,
+  context: Record<string, unknown>,
 ): ActionCtx {
   return {
-    admin: adminDaTransacao(client),
+    admin: adminOfTransaction(client),
     organizationId: f.org,
-    ruleId: regra,
-    ruleName: regra,
+    ruleId: rule,
+    ruleName: rule,
     event: { id: randomUUID() } as unknown as EventRow,
-    requestId: `rule:${regra}`,
-    context: contexto,
+    requestId: `rule:${rule}`,
+    context: context,
   } as ActionCtx;
 }
 
-const tagsDoNegocio = async (id: string) =>
+const tagsOfDeal = async (id: string) =>
   (await pool.query("select tags from crm_leads where id=$1", [id])).rows[0].tags as string[];
-const tagsDoContato = async (id: string) =>
+const tagsOfContact = async (id: string) =>
   (await pool.query("select tags from contacts where id=$1", [id])).rows[0].tags as string[];
 
-async function esperandoTrava(observer: pg.PoolClient, pid: number) {
+async function waitingLock(observer: pg.PoolClient, pid: number) {
   await expect
     .poll(
       async () => {
@@ -166,8 +166,8 @@ async function esperandoTrava(observer: pg.PoolClient, pid: number) {
     .toBe(true);
 }
 
-describe("dois eventos concorrentes sobre o mesmo alvo", () => {
-  it("⭐ negócio: a etiqueta do evento que chega DEPOIS não apaga a do primeiro", async () => {
+describe("two competing events on the same target", () => {
+  it("⭐ business: the label of the event that arrives LATER does not erase the label of the first", async () => {
     const f = await fixture();
     const a = await pool.connect();
     const b = await pool.connect();
@@ -177,40 +177,40 @@ describe("dois eventos concorrentes sobre o mesmo alvo", () => {
       await a.query("begin; set local statement_timeout='10s'");
       await b.query("begin; set local statement_timeout='10s'");
 
-      const regraA = randomUUID();
-      const regraB = randomUUID();
+      const ruleLocal = randomUUID();
+      const ruleB = randomUUID();
 
-      const pendenteA = getAction("add_tag")!.execute(
-        eventoDaRegra(f, a, regraA, { lead: { id: f.lead, contact_id: f.contato, tags: [] } }),
+      const pending = getAction("add_tag")!.execute(
+        eventOfRule(f, a, ruleLocal, { lead: { id: f.lead, contact_id: f.contato, tags: [] } }),
         { tags: ["produto-a"] },
       );
-      await pendenteA; // A gravou e SEGURA a linha (não confirmou ainda).
+      await pending;
 
-      const pendenteB = getAction("add_tag")!.execute(
-        eventoDaRegra(f, b, regraB, { lead: { id: f.lead, contact_id: f.contato, tags: [] } }),
+      const pendingB = getAction("add_tag")!.execute(
+        eventOfRule(f, b, ruleB, { lead: { id: f.lead, contact_id: f.contato, tags: [] } }),
         { tags: ["origem-web"] },
       );
-      await esperandoTrava(observer, bpid); // B está esperando a linha, não passou por cima.
+      await waitingLock(observer, bpid);
 
       await a.query("commit");
-      const resultadoB = await pendenteB;
+      const resultB = await pendingB;
       await b.query("commit");
 
-      // A promessa da issue: as DUAS sobrevivem.
-      expect(await tagsDoNegocio(f.lead)).toEqual(["produto-a", "origem-web"]);
-      expect(resultadoB.status).toBe("success");
-      // E a ação anuncia o que o RETURNING devolveu — a lista JÁ com a etiqueta
-      // do outro evento, não a foto que ela leu antes.
-      expect(resultadoB.detail).toMatchObject({ added: ["origem-web"] });
 
-      const doEventoB = (
+      expect(await tagsOfDeal(f.lead)).toEqual(["produto-a", "origem-web"]);
+      expect(resultB.status).toBe("success");
+
+
+      expect(resultB.detail).toMatchObject({ added: ["origem-web"] });
+
+      const ofEventB = (
         await pool.query(
           "select payload from event_log where entity_id=$1 and metadata->>'caused_by_rule'=$2",
-          [f.lead, regraB],
+          [f.lead, ruleB],
         )
       ).rows;
-      expect(doEventoB).toHaveLength(1);
-      expect(doEventoB[0].payload).toMatchObject({
+      expect(ofEventB).toHaveLength(1);
+      expect(ofEventB[0].payload).toMatchObject({
         added_tags: ["origem-web"],
         tags: ["produto-a", "origem-web"],
       });
@@ -223,7 +223,7 @@ describe("dois eventos concorrentes sobre o mesmo alvo", () => {
     }
   });
 
-  it("⭐ contato: mesma corrida, mesmo desfecho — `destino: contato` não perde etiqueta", async () => {
+  it("⭐ contact: same race, same outcome — `destino: contato` does not lose tag", async () => {
     const f = await fixture([], []);
     const a = await pool.connect();
     const b = await pool.connect();
@@ -233,23 +233,23 @@ describe("dois eventos concorrentes sobre o mesmo alvo", () => {
       await a.query("begin; set local statement_timeout='10s'");
       await b.query("begin; set local statement_timeout='10s'");
 
-      const pendenteA = getAction("add_tag")!.execute(
-        eventoDaRegra(f, a, randomUUID(), { contact: { id: f.contato, tags: [] } }),
+      const pending = getAction("add_tag")!.execute(
+        eventOfRule(f, a, randomUUID(), { contact: { id: f.contato, tags: [] } }),
         { tags: ["cliente"] },
       );
-      await pendenteA;
+      await pending;
 
-      const pendenteB = getAction("add_tag")!.execute(
-        eventoDaRegra(f, b, randomUUID(), { contact: { id: f.contato, tags: [] } }),
+      const pendingB = getAction("add_tag")!.execute(
+        eventOfRule(f, b, randomUUID(), { contact: { id: f.contato, tags: [] } }),
         { tags: ["inbox"] },
       );
-      await esperandoTrava(observer, bpid);
+      await waitingLock(observer, bpid);
 
       await a.query("commit");
-      await pendenteB;
+      await pendingB;
       await b.query("commit");
 
-      expect(await tagsDoContato(f.contato)).toEqual(["cliente", "inbox"]);
+      expect(await tagsOfContact(f.contato)).toEqual(["cliente", "inbox"]);
     } finally {
       await a.query("rollback").catch(() => undefined);
       await b.query("rollback").catch(() => undefined);
@@ -259,60 +259,60 @@ describe("dois eventos concorrentes sobre o mesmo alvo", () => {
     }
   });
 
-  it("o mesmo evento (duas regras, uma execução depois da outra) continua como o #2864 deixou", async () => {
+  it("the same event (two rules, one execution after the other) continues as #2864 left", async () => {
     const f = await fixture();
     const client = await pool.connect();
     try {
-      // Sem transação aberta à mão: é o caminho de sempre, um depois do outro.
-      const regra1 = randomUUID();
-      const regra2 = randomUUID();
-      const foto = { lead: { id: f.lead, contact_id: f.contato, tags: [] as string[] } };
 
-      await getAction("add_tag")!.execute(eventoDaRegra(f, client, regra1, structuredClone(foto)), {
+      const rule1 = randomUUID();
+      const rule2 = randomUUID();
+      const photo = { lead: { id: f.lead, contact_id: f.contato, tags: [] as string[] } };
+
+      await getAction("add_tag")!.execute(eventOfRule(f, client, rule1, structuredClone(photo)), {
         tags: ["produto-a"],
       });
-      await getAction("add_tag")!.execute(eventoDaRegra(f, client, regra2, structuredClone(foto)), {
+      await getAction("add_tag")!.execute(eventOfRule(f, client, rule2, structuredClone(photo)), {
         tags: ["origem-web", "formulario"],
       });
 
-      expect(await tagsDoNegocio(f.lead)).toEqual(["produto-a", "origem-web", "formulario"]);
+      expect(await tagsOfDeal(f.lead)).toEqual(["produto-a", "origem-web", "formulario"]);
     } finally {
       client.release();
     }
   });
 });
 
-describe("quem alcança a função", () => {
-  it("nem anon nem authenticated executam a junção — só service_role", async () => {
+describe("who achieves the role", () => {
+  it("neither anon nor authenticated perform the join — only service_role", async () => {
     const f = await fixture();
-    const chamada = "select public.fn_lead_adicionar_etiquetas($1::uuid,$2::uuid,$3::text[])";
-    for (const papel of ["anon", "authenticated"]) {
+    const call = "select public.fn_lead_adicionar_etiquetas($1::uuid,$2::uuid,$3::text[])";
+    for (const role of ["anon", "authenticated"]) {
       const c = await pool.connect();
       try {
         await c.query("begin");
-        await c.query(`set local role ${papel}`);
+        await c.query(`set local role ${role}`);
         await expect(
-          c.query(chamada, [f.org, f.lead, ["invasor"]]),
+          c.query(call, [f.org, f.lead, ["invasor"]]),
         ).rejects.toMatchObject({ code: "42501" });
       } finally {
         await c.query("rollback");
         c.release();
       }
     }
-    expect(await tagsDoNegocio(f.lead)).toEqual([]);
+    expect(await tagsOfDeal(f.lead)).toEqual([]);
   });
 
-  it("negócio de OUTRA organização devolve nulo e não grava nada", async () => {
-    const dono = await fixture(["intacto"]);
-    const outra = await fixture();
+  it("business from ANOTHER organization returns null and records nothing", async () => {
+    const owner = await fixture(["intacto"]);
+    const other = await fixture();
 
     const r = await pool.query("select public.fn_lead_adicionar_etiquetas($1::uuid,$2::uuid,$3::text[])", [
-      outra.org,
-      dono.lead,
+      other.org,
+      owner.lead,
       ["invasor"],
     ]);
 
     expect(r.rows[0].fn_lead_adicionar_etiquetas).toBeNull();
-    expect(await tagsDoNegocio(dono.lead)).toEqual(["intacto"]);
+    expect(await tagsOfDeal(owner.lead)).toEqual(["intacto"]);
   });
 });

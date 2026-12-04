@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const corpoDoMotor = vi.hoisted(() => ({ valor: null as string | null }));
-const enviarPeloCrm = vi.fn();
+const bodyOfEngine = vi.hoisted(() => ({ valor: null as string | null }));
+const sendByCrm = vi.fn();
 
 vi.mock("@/lib/agent-engine/guardrails/before-send", () => ({
   runBeforeSend: vi.fn(async (args: { body: string }) => {
-    corpoDoMotor.valor = args.body;
+    bodyOfEngine.valor = args.body;
     return { status: "sent", outcome: { kind: "sent" }, trace: [] };
   }),
 }));
@@ -13,7 +13,7 @@ vi.mock("@/lib/escalacao/disponibilidade", () => ({
   expectativaDeAtendimento: vi.fn(async () => ({ quem: null, frase: "" })),
 }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({
-  sendMessageHandler: (...args: unknown[]) => enviarPeloCrm(...args),
+  sendMessageHandler: (...args: unknown[]) => sendByCrm(...args),
 }));
 vi.mock("@/lib/escalacao/atendentes", () => ({
   carregarRosterDeAtendimento: vi.fn(async () => []),
@@ -29,12 +29,12 @@ import { motivoDoAviso, textoDoAviso } from "@/lib/escalacao/aviso-ao-lead";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const LEAD = "22222222-2222-4222-8222-222222222222";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
 
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 
-/** `pg.Pool` de mentira: só a leitura do idioma importa aqui. */
-function poolComIdioma(locale: string | null | Error) {
+
+function poolWithIdioma(locale: string | null | Error) {
   return {
     query: vi.fn(async (sql: string) => {
       if (/from organizations/.test(sql)) {
@@ -46,10 +46,10 @@ function poolComIdioma(locale: string | null | Error) {
   };
 }
 
-function avisaPeloMotor(pool: ReturnType<typeof poolComIdioma>) {
+function warnsByEngine(pool: ReturnType<typeof poolWithIdioma>) {
   return avisarLeadDaEscalacao(
     pool as never,
-    { tenantId: ORG, leadId: LEAD, conversationId: CONVERSA, channelSessionId: "sessao", jobId: "job" },
+    { tenantId: ORG, leadId: LEAD, conversationId: CONVERSATION, channelSessionId: "sessao", jobId: "job" },
     {
       motivo: "pediu_humano",
       channel: {} as never,
@@ -60,88 +60,88 @@ function avisaPeloMotor(pool: ReturnType<typeof poolComIdioma>) {
   );
 }
 
-function adminComIdioma(locale: string | null | Error) {
+function adminWithIdioma(locale: string | null | Error) {
   return {
-    from: (tabela: string) => {
-      if (tabela === "messages") {
-        const falas = { data: [{ metadata: null, created_at: new Date().toISOString() }], error: null };
-        const cadeia = {
-          select: () => cadeia,
-          eq: () => cadeia,
-          order: () => cadeia,
-          limit: async () => falas,
+    from: (table: string) => {
+      if (table === "messages") {
+        const speeches = { data: [{ metadata: null, created_at: new Date().toISOString() }], error: null };
+        const chain = {
+          select: () => chain,
+          eq: () => chain,
+          order: () => chain,
+          limit: async () => speeches,
         };
-        return cadeia;
+        return chain;
       }
-      if (tabela !== "organizations") throw new Error(`tabela inesperada: ${tabela}`);
+      if (table !== "organizations") throw new Error(`tabela inesperada: ${table}`);
       if (locale instanceof Error) throw locale;
-      const cadeia = {
-        select: () => cadeia,
-        eq: () => cadeia,
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
         maybeSingle: async () => ({ data: { locale }, error: null }),
       };
-      return cadeia;
+      return chain;
     },
   };
 }
 
-function avisaPeloCrm(admin: ReturnType<typeof adminComIdioma>) {
+function warnsByCrm(admin: ReturnType<typeof adminWithIdioma>) {
   return avisarLeadDoCrm(admin as never, {
     organizationId: ORG,
-    conversationId: CONVERSA,
+    conversationId: CONVERSATION,
     contactId: LEAD,
     reason: "requested_human",
   });
 }
 
-function corpoEnviadoPeloCrm(): string {
-  const chamada = enviarPeloCrm.mock.calls.at(-1);
-  return (chamada?.[2] as { body: string }).body;
+function bodySentByCrm(): string {
+  const call = sendByCrm.mock.calls.at(-1);
+  return (call?.[2] as { body: string }).body;
 }
 
 beforeEach(() => {
-  corpoDoMotor.valor = null;
-  enviarPeloCrm.mockReset();
-  enviarPeloCrm.mockResolvedValue({ status: "sent", error_code: null });
+  bodyOfEngine.valor = null;
+  sendByCrm.mockReset();
+  sendByCrm.mockResolvedValue({ status: "sent", error_code: null });
 });
 
-describe("motor de conversa (`avisarLeadDaEscalacao`)", () => {
-  it("organização em espanhol: o cliente recebe a frase em espanhol", async () => {
-    const desfecho = await avisaPeloMotor(poolComIdioma("es"));
-    expect(desfecho).toEqual({ avisado: true });
-    expect(corpoDoMotor.valor).toBe(textoDoAviso("pediu_humano", null, LEAD, "es"));
-    expect(corpoDoMotor.valor).not.toBe(textoDoAviso("pediu_humano", null, LEAD));
+describe("conversation engine (`avisarLeadDaEscalacao`)", () => {
+  it("organization in Spanish: the customer receives the phrase in Spanish", async () => {
+    const outcome = await warnsByEngine(poolWithIdioma("es"));
+    expect(outcome).toEqual({ avisado: true });
+    expect(bodyOfEngine.valor).toBe(textoDoAviso("pediu_humano", null, LEAD, "es"));
+    expect(bodyOfEngine.valor).not.toBe(textoDoAviso("pediu_humano", null, LEAD));
   });
 
-  it("organização em português: a frase de sempre", async () => {
-    await avisaPeloMotor(poolComIdioma("pt-BR"));
-    expect(corpoDoMotor.valor).toBe(textoDoAviso("pediu_humano", null, LEAD));
+  it("organization in Portuguese: the usual phrase", async () => {
+    await warnsByEngine(poolWithIdioma("pt-BR"));
+    expect(bodyOfEngine.valor).toBe(textoDoAviso("pediu_humano", null, LEAD));
   });
 
-  it("leitura do idioma que falha não cancela o aviso: sai em português", async () => {
-    const desfecho = await avisaPeloMotor(poolComIdioma(new Error("conexão caiu")));
-    expect(desfecho).toEqual({ avisado: true });
-    expect(corpoDoMotor.valor).toBe(textoDoAviso("pediu_humano", null, LEAD));
+  it("reading the language that fails does not cancel the warning: it comes out in Portuguese", async () => {
+    const outcome = await warnsByEngine(poolWithIdioma(new Error("conexão caiu")));
+    expect(outcome).toEqual({ avisado: true });
+    expect(bodyOfEngine.valor).toBe(textoDoAviso("pediu_humano", null, LEAD));
   });
 });
 
-describe("lado do CRM (`avisarLeadDoCrm`)", () => {
-  // Sem atendente cadastrado (o roster de mentira é vazio): o fecho é o de
-  // "sem equipe", nos dois idiomas.
-  const SEM_EQUIPE = { total: 0, disponiveis: 0 };
+describe("CRM side (`avisarLeadDoCrm`)", () => {
 
-  it("organização em espanhol: o cliente recebe a frase em espanhol", async () => {
-    const desfecho = await avisaPeloCrm(adminComIdioma("es"));
-    expect(desfecho).toEqual({ avisado: true });
-    expect(corpoEnviadoPeloCrm()).toBe(
-      textoDoAviso(motivoDoAviso("requested_human"), SEM_EQUIPE, LEAD, "es"),
+
+  const WITHOUT_TEAM = { total: 0, disponiveis: 0 };
+
+  it("organization in Spanish: the customer receives the phrase in Spanish", async () => {
+    const outcome = await warnsByCrm(adminWithIdioma("es"));
+    expect(outcome).toEqual({ avisado: true });
+    expect(bodySentByCrm()).toBe(
+      textoDoAviso(motivoDoAviso("requested_human"), WITHOUT_TEAM, LEAD, "es"),
     );
   });
 
-  it("leitura do idioma que falha não cancela o aviso: sai em português", async () => {
-    const desfecho = await avisaPeloCrm(adminComIdioma(new Error("PostgREST fora")));
-    expect(desfecho).toEqual({ avisado: true });
-    expect(enviarPeloCrm).toHaveBeenCalledTimes(1);
-    expect(corpoEnviadoPeloCrm()).toBe(textoDoAviso(motivoDoAviso("requested_human"), SEM_EQUIPE, LEAD));
+  it("reading the language that fails does not cancel the warning: it comes out in Portuguese", async () => {
+    const outcome = await warnsByCrm(adminWithIdioma(new Error("PostgREST fora")));
+    expect(outcome).toEqual({ avisado: true });
+    expect(sendByCrm).toHaveBeenCalledTimes(1);
+    expect(bodySentByCrm()).toBe(textoDoAviso(motivoDoAviso("requested_human"), WITHOUT_TEAM, LEAD));
   });
 });

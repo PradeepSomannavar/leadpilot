@@ -18,18 +18,18 @@ export type PushSubRow = {
   auth: string;
 };
 
-type Inscricao = PushSubRow & { user_id: string };
+type Enrollment = PushSubRow & { user_id: string };
 
-const NADA = { sent: 0, gone: 0 } as const;
+const NOTHING = { sent: 0, gone: 0 } as const;
 
 /**
  * Quem tem vínculo ativo na organização — e, com `papelMinimo`, o papel que o
  * alcança. `null` quando a leitura falha: ninguém recebe.
  */
-async function membrosAtivos(
+async function activeMembers(
   admin: Admin,
   organizationId: string,
-  papelMinimo?: Role,
+  roleMinimum?: Role,
 ): Promise<Set<string> | null> {
   const { data, error } = await admin
     .from("user_organizations")
@@ -40,9 +40,9 @@ async function membrosAtivos(
     logger.warn("push_membros_ativos_falhou", { detail: error.message });
     return null;
   }
-  const membros = (data ?? []) as Array<{ user_id: string; role: string | null }>;
+  const members = (data ?? []) as Array<{ user_id: string; role: string | null }>;
   return new Set(
-    membros.filter((m) => !papelMinimo || roleAtLeast(m.role, papelMinimo)).map((m) => m.user_id),
+    members.filter((m) => !roleMinimum || roleAtLeast(m.role, roleMinimum)).map((m) => m.user_id),
   );
 }
 
@@ -50,16 +50,16 @@ async function membrosAtivos(
  * As inscrições da organização que calaram este tipo de aviso
  * (`push_subscriptions.tipos_calados`).
  */
-async function inscricoesQueCalaram(
+async function enrollmentsThatSilenced(
   admin: Admin,
   organizationId: string,
-  tipo: NonNullable<PushPayload["tipo"]>,
+  type: NonNullable<PushPayload["tipo"]>,
 ): Promise<Set<string>> {
   const { data, error } = await admin
     .from("push_subscriptions")
     .select("id")
     .eq("organization_id", organizationId)
-    .contains("tipos_calados", [tipo]);
+    .contains("tipos_calados", [type]);
   if (error) {
     logger.warn("push_tipos_calados_falhou", { detail: error.message });
     return new Set();
@@ -71,23 +71,23 @@ async function inscricoesQueCalaram(
  * O FUNIL: todo push do produto sai daqui, e só daqui (vigiado por
  * `tests/unit/push-sai-so-pelo-funil.test.ts`).
  */
-async function enviarAsInscricoes(
+async function sendAtEnrollments(
   admin: Admin,
   organizationId: string,
-  inscricoes: Inscricao[],
+  enrollments: Enrollment[],
   payload: PushPayload,
-  papelMinimo?: Role,
+  roleMinimum?: Role,
 ): Promise<{ sent: number; gone: number }> {
-  const conhecidas = inscricoes.filter((i) => ehServicoDePushConhecido(i.endpoint));
-  if (conhecidas.length === 0) return NADA;
-  const membros = await membrosAtivos(admin, organizationId, papelMinimo);
-  if (!membros) return NADA;
-  const caladas = payload.tipo ? await inscricoesQueCalaram(admin, organizationId, payload.tipo) : null;
-  const rows = conhecidas.filter((i) => membros.has(i.user_id) && !caladas?.has(i.id));
-  if (rows.length === 0) return NADA;
+  const known = enrollments.filter((i) => ehServicoDePushConhecido(i.endpoint));
+  if (known.length === 0) return NOTHING;
+  const members = await activeMembers(admin, organizationId, roleMinimum);
+  if (!members) return NOTHING;
+  const silenced = payload.tipo ? await enrollmentsThatSilenced(admin, organizationId, payload.tipo) : null;
+  const rows = known.filter((i) => members.has(i.user_id) && !silenced?.has(i.id));
+  if (rows.length === 0) return NOTHING;
 
-  const { modo, idioma } = await lerTelaBloqueada(admin, organizationId);
-  const body = JSON.stringify(redigirParaATelaBloqueada(payload, modo, idioma));
+  const { modo: mode, idioma: language } = await lerTelaBloqueada(admin, organizationId);
+  const body = JSON.stringify(redigirParaATelaBloqueada(payload, mode, language));
 
   webpush.setVapidDetails(await vapidSubject(), vapidPublica()!, env.VAPID_PRIVATE_KEY.trim());
 
@@ -132,28 +132,28 @@ export type DestinoDoPush = {
 export async function enviarPushDaOrg(
   organizationId: string,
   payload: PushPayload,
-  quem: DestinoDoPush = {},
+  who: DestinoDoPush = {},
   admin: Admin = createAdminClient(),
 ): Promise<{ sent: number; gone: number }> {
-  if (!vapidPronto()) return NADA;
+  if (!vapidPronto()) return NOTHING;
 
   let query = admin
     .from("push_subscriptions")
     .select("id, user_id, endpoint, p256dh, auth")
     .eq("organization_id", organizationId);
-  if (quem.soUsuario) query = query.eq("user_id", quem.soUsuario);
-  if (quem.soUsuarios) query = query.in("user_id", [...quem.soUsuarios]);
+  if (who.soUsuario) query = query.eq("user_id", who.soUsuario);
+  if (who.soUsuarios) query = query.in("user_id", [...who.soUsuarios]);
   const { data, error } = await query;
   if (error) {
     logger.warn("push_subscriptions_list_failed", { detail: error.message });
-    return NADA;
+    return NOTHING;
   }
   // `excetoUsuario` existe para não repetir o aviso a quem já recebeu um texto
   // PRÓPRIO no mesmo evento (o dono do negócio ganho, que tem a soma dele).
-  const linhas = quem.excetoUsuario
-    ? ((data ?? []) as Inscricao[]).filter((l) => l.user_id !== quem.excetoUsuario)
-    : ((data ?? []) as Inscricao[]);
-  return enviarAsInscricoes(admin, organizationId, linhas, payload, quem.papelMinimo);
+  const rowsLocal = who.excetoUsuario
+    ? ((data ?? []) as Enrollment[]).filter((l) => l.user_id !== who.excetoUsuario)
+    : ((data ?? []) as Enrollment[]);
+  return sendAtEnrollments(admin, organizationId, rowsLocal, payload, who.papelMinimo);
 }
 
 export async function enviarPushAoUsuario(
@@ -169,26 +169,26 @@ export async function enviarPushAQuemVeAConversa(
   organizationId: string,
   conversationId: string,
   payload: PushPayload,
-  soUsuarios?: ReadonlyArray<string>,
+  onlyUsers?: ReadonlyArray<string>,
   admin: Admin = createAdminClient(),
 ): Promise<{ sent: number; gone: number }> {
-  if (!vapidPronto() || soUsuarios?.length === 0) return NADA;
+  if (!vapidPronto() || onlyUsers?.length === 0) return NOTHING;
   const { data, error } = await admin.rpc("fn_push_inscricoes_que_veem_a_conversa", {
     p_org: organizationId,
     p_conversation: conversationId,
   });
   if (error) {
     logger.warn("push_subscriptions_visible_list_failed", { detail: error.message });
-    return NADA;
+    return NOTHING;
   }
   // O admin client não é tipado pelo schema: a forma vem de `lib/database.types.ts`.
-  const visiveis: Inscricao[] = data ?? [];
-  const linhas = visiveis.filter((l) => !soUsuarios || soUsuarios.includes(l.user_id));
-  return enviarAsInscricoes(admin, organizationId, linhas, payload);
+  const visible: Enrollment[] = data ?? [];
+  const rowsLocal = visible.filter((l) => !onlyUsers || onlyUsers.includes(l.user_id));
+  return sendAtEnrollments(admin, organizationId, rowsLocal, payload);
 }
 
 /** A inscrição de quem vê o negócio, com a LARGURA do que a pessoa vê. */
-type InscricaoQueVeONegocio = Inscricao & { ampla: boolean };
+type broadEnrollment = Enrollment & { ampla: boolean };
 
 /**
  * Os textos do push da etapa que avisa, um por régua de visibilidade — o mesmo
@@ -207,53 +207,53 @@ export type TextosDaEtapa = {
 export async function enviarPushDaEtapaAQuemVeONegocio(
   organizationId: string,
   leadId: string,
-  textos: TextosDaEtapa,
-  papelMinimo: Role,
+  texts: TextosDaEtapa,
+  roleMinimum: Role,
   admin: Admin = createAdminClient(),
 ): Promise<{ sent: number; gone: number }> {
-  if (!vapidPronto()) return NADA;
+  if (!vapidPronto()) return NOTHING;
   const { data, error } = await admin.rpc("fn_push_inscricoes_que_veem_o_negocio", {
     p_org: organizationId,
     p_lead: leadId,
   });
   if (error) {
     logger.warn("push_inscricoes_que_veem_o_negocio_falhou", { detail: error.message });
-    return enviarPushDaOrg(organizationId, textos.semValor, { papelMinimo }, admin);
+    return enviarPushDaOrg(organizationId, texts.semValor, { papelMinimo: roleMinimum }, admin);
   }
-  const veem = (data ?? []) as InscricaoQueVeONegocio[];
-  const daGestao = await enviarAsInscricoes(
+  const see = (data ?? []) as broadEnrollment[];
+  const ofManagement = await sendAtEnrollments(
     admin,
     organizationId,
-    veem.filter((l) => l.ampla),
-    textos.ampla,
-    papelMinimo,
+    see.filter((l) => l.ampla),
+    texts.ampla,
+    roleMinimum,
   );
-  const daCarteira = await enviarAsInscricoes(
+  const ofPortfolio = await sendAtEnrollments(
     admin,
     organizationId,
-    veem.filter((l) => !l.ampla),
-    textos.daCarteira,
-    papelMinimo,
+    see.filter((l) => !l.ampla),
+    texts.daCarteira,
+    roleMinimum,
   );
 
   // O resto da audiência: quem não vê o negócio. A lista sai da MESMA tabela de
   // inscrições e é só o complemento de quem viu — nunca uma segunda régua.
-  const { data: todas, error: erroDaLista } = await admin
+  const { data: all, error: errorOfList } = await admin
     .from("push_subscriptions")
     .select("id, user_id, endpoint, p256dh, auth")
     .eq("organization_id", organizationId);
-  if (erroDaLista) {
+  if (errorOfList) {
     // Sem saber quem sobrou, o aviso não sai para eles — a direção segura é a
     // que não manda valor a ninguém; os de cima já receberam o texto certo.
-    logger.warn("push_subscriptions_list_failed", { detail: erroDaLista.message });
-    return { sent: daGestao.sent + daCarteira.sent, gone: daGestao.gone + daCarteira.gone };
+    logger.warn("push_subscriptions_list_failed", { detail: errorOfList.message });
+    return { sent: ofManagement.sent + ofPortfolio.sent, gone: ofManagement.gone + ofPortfolio.gone };
   }
-  const idsQueVeem = new Set(veem.map((l) => l.user_id));
-  const naoVeem = ((todas ?? []) as Inscricao[]).filter((l) => !idsQueVeem.has(l.user_id));
-  const fixo = await enviarAsInscricoes(admin, organizationId, naoVeem, textos.semValor, papelMinimo);
+  const idsThatSee = new Set(see.map((l) => l.user_id));
+  const notSee = ((all ?? []) as Enrollment[]).filter((l) => !idsThatSee.has(l.user_id));
+  const fixed = await sendAtEnrollments(admin, organizationId, notSee, texts.semValor, roleMinimum);
 
   return {
-    sent: daGestao.sent + daCarteira.sent + fixo.sent,
-    gone: daGestao.gone + daCarteira.gone + fixo.gone,
+    sent: ofManagement.sent + ofPortfolio.sent + fixed.sent,
+    gone: ofManagement.gone + ofPortfolio.gone + fixed.gone,
   };
 }

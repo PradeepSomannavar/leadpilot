@@ -11,18 +11,18 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const AGENTE = "11111111-1111-4111-8111-111111111111";
+const AGENT = "11111111-1111-4111-8111-111111111111";
 
 let updatePayload: Record<string, unknown> | null = null;
 
-function adminStub(agente: { kind: string; is_default: boolean; archived_at: string | null }) {
+function adminStub(agent: { kind: string; is_default: boolean; archived_at: string | null }) {
   const chainUpdate = {
     eq: () => chainUpdate,
     then: (r: (v: { error: null }) => unknown) => r({ error: null }),
   };
   const chainSelect: Record<string, unknown> = {
     eq: () => chainSelect,
-    maybeSingle: async () => ({ data: { id: AGENTE, ...agente }, error: null }),
+    maybeSingle: async () => ({ data: { id: AGENT, ...agent }, error: null }),
   };
   return {
     from: () => ({
@@ -41,12 +41,12 @@ describe("archiveAgentAction", () => {
     vi.clearAllMocks();
   });
 
-  it("arquiva o rag_bot legado de verdade: carimba a data e tira do ar", async () => {
+  it("archive the legacy rag_bot for real: stamp the date and take it offline", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       adminStub({ kind: "rag_bot", is_default: false, archived_at: null }) as never,
     );
     const { archiveAgentAction } = await import("@/app/app/ai/agents/_actions");
-    const res = await archiveAgentAction(AGENTE);
+    const res = await archiveAgentAction(AGENT);
 
     expect(res.ok, JSON.stringify(res)).toBe(true);
     expect(updatePayload, "nada foi gravado").not.toBeNull();
@@ -64,23 +64,23 @@ describe("archiveAgentAction", () => {
     ).toHaveProperty("is_active", false);
   });
 
-  it("arquiva o mcp_agent como antes", async () => {
+  it("archive mcp_agent as before", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       adminStub({ kind: "mcp_agent", is_default: false, archived_at: null }) as never,
     );
     const { archiveAgentAction } = await import("@/app/app/ai/agents/_actions");
-    await archiveAgentAction(AGENTE);
+    await archiveAgentAction(AGENT);
 
     expect(updatePayload?.archived_at).toEqual(expect.any(String));
     expect(updatePayload).toHaveProperty("published_version_id", null);
   });
 
-  it("recusa arquivar o agente padrão, em qualquer kind", async () => {
+  it("refuses to archive the default agent, in any kind", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       adminStub({ kind: "rag_bot", is_default: true, archived_at: null }) as never,
     );
     const { archiveAgentAction } = await import("@/app/app/ai/agents/_actions");
-    const res = await archiveAgentAction(AGENTE);
+    const res = await archiveAgentAction(AGENT);
     expect(res.ok).toBe(false);
     expect(updatePayload, "gravou mesmo recusando").toBeNull();
   });

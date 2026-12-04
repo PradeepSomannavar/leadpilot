@@ -10,37 +10,37 @@ import { duplicateAgentWithVersion, modeloDoCadastroDaCopia } from "@/lib/ai/age
 import { modeloEmVigor } from "@/app/app/ai/agents/_components/AgentCard";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 
-const origem = { model: "anthropic/claude-sonnet-4-6" };
+const origin = { model: "anthropic/claude-sonnet-4-6" };
 
-describe("duplicar agente — o cadastro da cópia diz o modelo da versão copiada", () => {
-  it("usa provedor/modelo da versão, não o cadastro velho da origem", () => {
-    expect(modeloDoCadastroDaCopia(origem, { provider: "openai", model: "gpt-5.1" })).toBe(
+describe("duplicate agent — the copy record says the model of the copied version", () => {
+  it("uses the version provider/model, not the old origin registration", () => {
+    expect(modeloDoCadastroDaCopia(origin, { provider: "openai", model: "gpt-5.1" })).toBe(
       "openai/gpt-5.1",
     );
   });
 
-  it("o cartão da cópia (sem versão publicada) anuncia o modelo da versão", () => {
-    const model = modeloDoCadastroDaCopia(origem, { provider: "openai", model: "gpt-5.1" });
-    const copia = { model, versao_publicada: null } as unknown as AgentRow;
-    expect(modeloEmVigor(copia)).toBe("openai · gpt-5.1");
+  it("the copy card (no published version) announces the version model", () => {
+    const model = modeloDoCadastroDaCopia(origin, { provider: "openai", model: "gpt-5.1" });
+    const copy = { model, versao_publicada: null } as unknown as AgentRow;
+    expect(modeloEmVigor(copy)).toBe("openai · gpt-5.1");
   });
 
-  it("sem versão (ou versão sem provedor/modelo) mantém o cadastro da origem", () => {
-    expect(modeloDoCadastroDaCopia(origem, null)).toBe(origem.model);
-    expect(modeloDoCadastroDaCopia(origem, { provider: "openai", model: "" })).toBe(origem.model);
-    expect(modeloDoCadastroDaCopia(origem, { provider: null, model: "gpt-5.1" })).toBe(origem.model);
+  it("without version (or version without provider/model) maintains the origin registration", () => {
+    expect(modeloDoCadastroDaCopia(origin, null)).toBe(origin.model);
+    expect(modeloDoCadastroDaCopia(origin, { provider: "openai", model: "" })).toBe(origin.model);
+    expect(modeloDoCadastroDaCopia(origin, { provider: null, model: "gpt-5.1" })).toBe(origin.model);
   });
 });
 
-function bancoDeMentira(origem: { agente: Record<string, unknown>; versao: Record<string, unknown> }) {
-  const inseridos: Record<string, Record<string, unknown>[]> = {};
-  const from = (tabela: string) => {
+function databaseOfLie(origin: { agente: Record<string, unknown>; versao: Record<string, unknown> }) {
+  const inserted: Record<string, Record<string, unknown>[]> = {};
+  const from = (table: string) => {
     let modo: "ler" | "inserir" = "ler";
-    let colunas = "";
-    let linha: Record<string, unknown> = {};
+    let columns = "";
+    let row: Record<string, unknown> = {};
     const q = {
       select: (c?: string) => {
-        if (modo === "ler") colunas = c ?? "";
+        if (modo === "ler") columns = c ?? "";
         return q;
       },
       eq: () => q,
@@ -49,27 +49,27 @@ function bancoDeMentira(origem: { agente: Record<string, unknown>; versao: Recor
       update: () => q,
       insert: (l: Record<string, unknown>) => {
         modo = "inserir";
-        linha = { id: `${tabela}-novo`, ...l };
-        (inseridos[tabela] ??= []).push(l);
+        row = { id: `${table}-novo`, ...l };
+        (inserted[table] ??= []).push(l);
         return q;
       },
       maybeSingle: async () => ({
-        data: tabela === "ai_agents" ? origem.agente : origem.versao,
+        data: table === "ai_agents" ? origin.agente : origin.versao,
         error: null,
       }),
-      single: async () => ({ data: linha, error: null }),
-      // `select("name")` sem terminal: a lista de nomes ocupados.
+      single: async () => ({ data: row, error: null }),
+
       then: (ok: (v: unknown) => unknown) =>
-        ok({ data: modo === "ler" && colunas === "name" ? [{ name: origem.agente.name }] : null, error: null }),
+        ok({ data: modo === "ler" && columns === "name" ? [{ name: origin.agente.name }] : null, error: null }),
     };
     return q;
   };
-  return { admin: { from } as unknown as SupabaseClient, inseridos };
+  return { admin: { from } as unknown as SupabaseClient, inseridos: inserted };
 }
 
-describe("duplicar agente — a GRAVAÇÃO usa o modelo da versão", () => {
-  it("a linha inserida em ai_agents leva provedor/modelo da versão copiada", async () => {
-    const { admin, inseridos } = bancoDeMentira({
+describe("duplicate agent — RECORDING uses the version template", () => {
+  it("the line inserted in ai_agents takes provider/model from the copied version", async () => {
+    const { admin, inseridos: inserted } = databaseOfLie({
       agente: { id: "a1", name: "Sales", kind: "mcp_agent", model: "anthropic/claude-sonnet-4-6" },
       versao: { id: "v1", provider: "openai", model: "gpt-5.1", status: "draft" },
     });
@@ -82,8 +82,8 @@ describe("duplicar agente — a GRAVAÇÃO usa o modelo da versão", () => {
     });
 
     expect(r.ok).toBe(true);
-    expect(inseridos.ai_agents?.[0]?.name).toBe("Sales (copy)");
-    expect(inseridos.ai_agents?.[0]?.model).toBe("openai/gpt-5.1");
-    expect(inseridos.ai_agent_versions?.[0]?.model).toBe("gpt-5.1");
+    expect(inserted.ai_agents?.[0]?.name).toBe("Sales (copy)");
+    expect(inserted.ai_agents?.[0]?.model).toBe("openai/gpt-5.1");
+    expect(inserted.ai_agent_versions?.[0]?.model).toBe("gpt-5.1");
   });
 });

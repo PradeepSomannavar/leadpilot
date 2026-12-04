@@ -1,12 +1,12 @@
-# Banco externo MySQL pela tela — instalação real (19/10/2026)
+# MySQL external database via screen — actual installation (10/19/2026)
 
-**Tipo:** HISTÓRICA (captura manual pela tela, recortada só na área da funcionalidade).
+**Type:** HISTORY (manual screen capture, cropped only in the functionality area).
 
-**Contra qual código:** imagem construída a partir do head do #2639, `208e55ad4` (traz #2638 e #2640 embaixo), rodando numa VPS com o `baseline.sql` desse commit aplicado. Banco do outro lado: MySQL 8.4 descartável, com dados fictícios (`loja_teste`: 3 produtos, 2 pedidos).
+**Against which code:** image built from the head of #2639, `208e55ad4` (brings #2638 and #2640 below), running on a VPS with the `baseline.sql` of this commit applied. Database on the other side: MySQL 8.4 disposable, with dummy data (`loja_teste`: 3 products, 2 orders).
 
-| Arquivo | O que prova |
+| Archive | What proves |
 |---|---|
-| `grade-le-o-mysql.png` | Depois de salvar a conexão MySQL e liberar só `produtos`, a grade lê as linhas do MySQL (acento correto em "Boné"). |
-| `aviso-de-usuario-que-escreve.png` | "Testar" com um usuário que tem INSERT/UPDATE: selos "Conectada" e "MySQL" e o aviso de que o usuário pode escrever. |
+| `grade-le-o-mysql.png` | After saving the MySQL connection and releasing only `produtos`, the grid reads the MySQL lines (correct accent on "Cap"). |
+| `aviso-de-usuario-que-escreve.png` | "Test" with a user who has INSERT/UPDATE: "Connected" and "MySQL" badges and the warning that the user can write. |
 
-**Não medido pela tela:** o agente consultando o MySQL numa conversa. Isso é coberto pelo teste contra MySQL 8 de verdade do #2640.
+**Not measured by screen:** the agent querying MySQL in a conversation. This is covered by #2640's test against real MySQL 8.

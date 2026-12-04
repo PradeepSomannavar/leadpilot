@@ -32,49 +32,37 @@ interface Props {
   onOpenChange: (v: boolean) => void;
 }
 
-/**
- * "Sincronizar agenda do celular" (#2736): importa para o CRM os contatos
- * salvos na agenda do aparelho pareado.
- */
 export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
   const t = useT();
-  const canais = useChannelSessions({ enabled: open });
-  const sincronizar = useSyncPhoneContacts();
-  const [escolhido, setEscolhido] = useState<string | null>(null);
-  const [resumo, setResumo] = useState<ResumoDaAgenda | null>(null);
-  /**
-   * O cursor deste clique: começa em zero e passa a ser o `proximo_offset` que
-   * o resumo devolveu.
-   */
-  const [retomada, setRetomada] = useState(0);
-  /** A ÚLTIMA FALHA, na tela e não só no toast (#4102). */
-  const [falha, setFalha] = useState<{ mensagem: string; acervo: boolean } | null>(null);
+  const channels = useChannelSessions({ enabled: open });
+  const sync = useSyncPhoneContacts();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [summary, setSummary] = useState<ResumoDaAgenda | null>(null);
+  const [resumption, setResumption] = useState(0);
+  const [failure, setFailure] = useState<{ mensagem: string; acervo: boolean } | null>(null);
 
-  // A pergunta é de CAPABILITY, não de provider — a tela não tem adapter em
-  // mãos, então pergunta o que o canal PERMITE ("tem agenda do aparelho para …
-  const conectados = (canais.data ?? []).filter(
+  const connectedItems = (channels.data ?? []).filter(
     (c) =>
       transportaMensagem(c.provider) &&
       capabilitiesOf((c.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider).phonebook &&
       c.status === "WORKING",
   );
-  const numero = escolhido ?? conectados[0]?.id ?? null;
+  const number = chosen ?? connectedItems[0]?.id ?? null;
 
   function reset() {
-    setEscolhido(null);
-    setResumo(null);
-    setRetomada(0);
-    setFalha(null);
+    setChosen(null);
+    setSummary(null);
+    setResumption(0);
+    setFailure(null);
   }
 
-  /** Um clique = UMA passada da agenda, a partir de `retomada`. */
-  async function sincronizarAgora() {
-    if (!numero || sincronizar.isPending) return;
+  async function syncNow() {
+    if (!number || sync.isPending) return;
     try {
-      const r = await sincronizar.mutateAsync({ channelSessionId: numero, offset: retomada });
-      setFalha(null);
-      setResumo(r);
-      setRetomada(r.proximo_offset ?? 0);
+      const r = await sync.mutateAsync({ channelSessionId: number, offset: resumption });
+      setFailure(null);
+      setSummary(r);
+      setResumption(r.proximo_offset ?? 0);
       if (r.importados > 0) toast.success(`${r.importados} ${t("contact(s) synced")}`);
       if (r.ja_existentes > 0) toast.info(`${r.ja_existentes} ${t("contact(s) already existing — nothing duplicated")}`);
       if (r.erros > 0) toast.warning(`${r.erros} ${t("contact(s) with a save error")}`);
@@ -83,21 +71,17 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
         err instanceof Error && err.message
           ? t(err.message)
           : t("We couldn't read the phone's contacts.");
-      // O código é o que diz se há CAMINHO a oferecer: só o acervo desligado se
-      // resolve numa tela do próprio sistema (Conexões). Um timeout não.
-      setFalha({ mensagem: msg, acervo: err instanceof ApiError && err.code === "channel_acervo_desligado" });
+      setFailure({ mensagem: msg, acervo: err instanceof ApiError && err.code === "channel_acervo_desligado" });
       toast.error(msg);
     }
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    await sincronizarAgora();
+    await syncNow();
   }
 
-  // Há próximo clique quando a passada cortou E disse de onde retomar. Quem
-  // escolhe o número de novo (ou "Sincronizar de novo") recomeça do zero:
-  const continuar = resumo?.truncado === true && resumo.proximo_offset !== null;
+  const continueLocal = summary?.truncado === true && summary.proximo_offset !== null;
 
   return (
     <Dialog
@@ -117,15 +101,15 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
           </DialogDescription>
         </DialogHeader>
 
-        {falha && (
+        {failure && (
           <div
             role="alert"
             className="flex items-start gap-2 rounded-md border border-error-fg/30 bg-error-bg p-3 text-sm"
           >
             <Warning size={18} weight="duotone" aria-hidden className="mt-0.5 shrink-0 text-error-fg" />
             <div className="space-y-1">
-              <p>{falha.mensagem}</p>
-              {falha.acervo && (
+              <p>{failure.mensagem}</p>
+              {failure.acervo && (
                 <Link href="/app/connections" className="underline">
                   {t("Open Connections")}
                 </Link>
@@ -134,33 +118,32 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
           </div>
         )}
 
-        {!resumo && (
+        {!summary && (
           <form onSubmit={onSubmit} className="space-y-4">
-            {canais.isLoading ? (
+            {channels.isLoading ? (
               <Skeleton className="h-9 w-full" />
-            ) : canais.isError ? (
+            ) : channels.isError ? (
               <p className="text-sm text-error-fg">{t("We couldn't load your connected numbers.")}</p>
-            ) : conectados.length === 0 ? (
+            ) : connectedItems.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t("No connected number. Connect a number in Connections to sync contacts.")}
               </p>
             ) : (
               <>
-                {conectados.length > 1 && (
+                {connectedItems.length > 1 && (
                   <Select
-                    value={numero ?? undefined}
+                    value={number ?? undefined}
                     onValueChange={(v) => {
-                      // Outro número, outra agenda: o cursor do anterior não vale.
-                      setEscolhido(v);
-                      setRetomada(0);
-                      setFalha(null);
+                      setChosen(v);
+                      setResumption(0);
+                      setFailure(null);
                     }}
                   >
                     <SelectTrigger className="w-full">
                       <SelectValue placeholder={t("Choose the number")} />
                     </SelectTrigger>
                     <SelectContent>
-                      {conectados.map((c) => (
+                      {connectedItems.map((c) => (
                         <SelectItem key={c.id} value={c.id}>
                           {channelLabel(c, t)}
                         </SelectItem>
@@ -168,17 +151,13 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
                     </SelectContent>
                   </Select>
                 )}
-                {conectados.length === 1 && (
+                {connectedItems.length === 1 && (
                   <p className="text-sm text-muted-foreground">
-                    {t("Number")} {channelLabel(conectados[0]!, t)}
+                    {t("Number")} {channelLabel(connectedItems[0]!, t)}
                   </p>
                 )}
               </>
             )}
-            {/* Decisão do doc 158: a agenda do celular da empresa traz também
-                família, fornecedores e gente que nunca falou com a empresa. A
-                planilha exige exportar de propósito; aqui é um clique, então o
-                aviso fica no caminho do clique, não escondido na descrição. */}
             <div
               role="note"
               className="flex items-start gap-2 rounded-md border border-warning-fg/30 bg-warning-bg p-3 text-sm"
@@ -191,41 +170,41 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
               </p>
             </div>
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={sincronizar.isPending}>
+              <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={sync.isPending}>
                 {t("Cancel")}
               </Button>
-              <Button type="submit" disabled={!numero || sincronizar.isPending || canais.isLoading}>
+              <Button type="submit" disabled={!number || sync.isPending || channels.isLoading}>
                 <ArrowsClockwise size={16} weight="bold" aria-hidden />
-                <span>{sincronizar.isPending ? t("Syncing…") : t("Sync")}</span>
+                <span>{sync.isPending ? t("Syncing…") : t("Sync")}</span>
               </Button>
             </DialogFooter>
           </form>
         )}
 
-        {resumo && (
+        {summary && (
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2 text-sm">
               <span className="rounded-md bg-surface px-2 py-1">
-                {resumo.lidos} {t("read from the device")}
+                {summary.lidos} {t("read from the device")}
               </span>
               <span className="rounded-md px-2 py-1 font-medium">
-                {resumo.importados} {t("imported")}
+                {summary.importados} {t("imported")}
               </span>
-              {resumo.ja_existentes > 0 && (
+              {summary.ja_existentes > 0 && (
                 <span className="rounded-md bg-surface px-2 py-1">
-                  {resumo.ja_existentes} {t("already existing")}
+                  {summary.ja_existentes} {t("already existing")}
                 </span>
               )}
-              {resumo.ignorados > 0 && (
+              {summary.ignorados > 0 && (
                 <span className="rounded-md bg-surface px-2 py-1">
-                  {resumo.ignorados} {t("skipped")}
+                  {summary.ignorados} {t("skipped")}
                 </span>
               )}
-              {resumo.erros > 0 && (
-                <span className="rounded-md px-2 py-1 font-medium">{resumo.erros} {t("with error")}</span>
+              {summary.erros > 0 && (
+                <span className="rounded-md px-2 py-1 font-medium">{summary.erros} {t("with error")}</span>
               )}
             </div>
-            {resumo.truncado && (
+            {summary.truncado && (
               <p className="text-sm text-muted-foreground">
                 {t(
                   "The sync hit the cap for one pass. Click Continue where it left off to resume from the next contact — what's already in won't be duplicated.",
@@ -233,15 +212,15 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
               </p>
             )}
             <DialogFooter>
-              {continuar ? (
+              {continueLocal ? (
                 <>
                   <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
                     {t("Finish")}
                   </Button>
-                  <Button type="button" onClick={sincronizarAgora} disabled={sincronizar.isPending}>
+                  <Button type="button" onClick={syncNow} disabled={sync.isPending}>
                     <ArrowsClockwise size={16} weight="bold" aria-hidden />
                     <span>
-                      {sincronizar.isPending ? t("Syncing…") : t("Continue where it left off")}
+                      {sync.isPending ? t("Syncing…") : t("Continue where it left off")}
                     </span>
                   </Button>
                 </>

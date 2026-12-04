@@ -19,9 +19,9 @@ const BINDING = {
   credential_id: "cred-1",
   base_url: null as string | null,
 };
-let bindingDaVez: typeof BINDING | null = BINDING;
+let bindingOfTime: typeof BINDING | null = BINDING;
 
-let linhaDaMensagem = {
+let rowOfMessage = {
   id: "msg1",
   organization_id: "org1",
   type: "image" as string,
@@ -32,22 +32,22 @@ let linhaDaMensagem = {
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      const linha =
-        tabela === "ai_purpose_bindings" ? bindingDaVez : tabela === "agent_inbox_items" ? null : linhaDaMensagem;
+    from: (table: string) => {
+      const rowLocal =
+        table === "ai_purpose_bindings" ? bindingOfTime : table === "agent_inbox_items" ? null : rowOfMessage;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const terminais: any = {
-        maybeSingle: async () => ({ data: linha, error: null }),
+        maybeSingle: async () => ({ data: rowLocal, error: null }),
         insert: async (row: Record<string, unknown>) => {
-          if (tabela === "llm_calls") llmCallsInsertMock(row);
-          if (tabela === "agent_inbox_items") avisoInsertMock(row);
+          if (table === "llm_calls") llmCallsInsertMock(row);
+          if (table === "agent_inbox_items") noticeInsertMock(row);
           return { error: null };
         },
         update: () => ({ eq: () => ({ eq: async () => ({ error: null }) }) }),
       };
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const chain: any = new Proxy(terminais, {
-        get: (alvo, prop) => (prop in alvo ? alvo[prop as keyof typeof alvo] : () => chain),
+        get: (target, prop) => (prop in target ? target[prop as keyof typeof target] : () => chain),
       });
       return chain;
     },
@@ -59,12 +59,12 @@ vi.mock("@/lib/messaging/media/derive", () => ({
   deriveMediaText: vi.fn(async () => "derivado de mentira"),
 }));
 
-// O teto armado: modo bloquear, carência vencida, já avisado neste mês, gasto
-// acima do teto — o único estado em que `decidirOrcamento` devolve `bloquear`.
-const orcamento = vi.hoisted(() => ({
+
+
+const budget = vi.hoisted(() => ({
   daConfig: { modo: "off", tetoCents: 0, efetivoEm: null, limiarPct: 80 } as Record<string, unknown>,
 }));
-const TETO_ESTOURADO = {
+const CEILING_EXCEEDED = {
   teto: 1000,
   modo: "bloquear",
   efetivo_em: new Date("2026-01-01T00:00:00Z"),
@@ -73,28 +73,28 @@ const TETO_ESTOURADO = {
   avisado_antes: true,
 };
 const poolQueryMock = vi.fn(async (sql: string) => ({
-  rows: sql.includes("fn_gasto_de_ia_do_mes") ? [TETO_ESTOURADO] : [],
+  rows: sql.includes("fn_gasto_de_ia_do_mes") ? [CEILING_EXCEEDED] : [],
 }));
 vi.mock("@/lib/agent-engine/db/pool", () => ({
   createPool: () => ({ query: poolQueryMock }),
 }));
 
-const credencial = vi.hoisted(() => ({
+const credential = vi.hoisted(() => ({
   origemDaChave: "credencial_da_organizacao" as "credencial_da_organizacao" | "chave_da_instalacao",
-  /** Preenchido = conversa Google com `audio` e sem chave OpenAI: degrau 4 da escada. */
+
   conversaGoogle: null as string | null,
 }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
-  resolveOrgLlmConfig: vi.fn(async (_db: unknown, _cfg: unknown, _org: string, override?: { provider?: string }) => {
-    if (credencial.conversaGoogle && override?.provider === "openai") throw new Error("sem credencial openai");
+  resolveOrgLlmConfig: vi.fn(async (db: unknown, cfg: unknown, org: string, override?: { provider?: string }) => {
+    if (credential.conversaGoogle && override?.provider === "openai") throw new Error("sem credencial openai");
     return {
-      provider: credencial.conversaGoogle ? "google" : "anthropic",
+      provider: credential.conversaGoogle ? "google" : "anthropic",
       apiKey: "chave-do-binding",
-      origemDaChave: credencial.origemDaChave,
-      defaultModel: credencial.conversaGoogle ?? "claude-haiku-4-5",
+      origemDaChave: credential.origemDaChave,
+      defaultModel: credential.conversaGoogle ?? "claude-haiku-4-5",
       params: {},
       enabledModels: [],
-      orcamento: orcamento.daConfig,
+      orcamento: budget.daConfig,
       orcamentoIndisponivelPorque: null,
     };
   }),
@@ -107,8 +107,8 @@ vi.mock("@/lib/agent-engine/edge/llm/providers", () => ({
     openrouter: factoryMock,
     google: factoryMock,
   }),
-  // A escada lê estes dois para o degrau OpenRouter (#3382); o mock tem de
-  // exportá-los, senão o import do worker morre antes de qualquer caso.
+
+
   OPENROUTER_ENDPOINT: "https://openrouter.ai/api/v1",
   cabecalhosDeAtribuicaoOpenRouter: () => undefined,
 }));
@@ -133,17 +133,17 @@ vi.mock("@/lib/messaging/media/transcription", async (importOriginal) => ({
   apiTranscriptionProvider: () => ({ transcribe: transcribeDoSvcMock }),
 }));
 
-const transcricaoDoEnv = vi.hoisted(() => ({ apiKey: "", baseUrl: "" }));
+const transcriptionDoEnv = vi.hoisted(() => ({ apiKey: "", baseUrl: "" }));
 vi.mock("@/lib/env", async (importOriginal) => {
   const real = await importOriginal<{ env: Env }>();
   return {
     env: {
       ...real.env,
       get TRANSCRIPTION_API_KEY() {
-        return transcricaoDoEnv.apiKey;
+        return transcriptionDoEnv.apiKey;
       },
       get TRANSCRIPTION_BASE_URL() {
-        return transcricaoDoEnv.baseUrl;
+        return transcriptionDoEnv.baseUrl;
       },
       AI_BUDGET_ENFORCEMENT: "on",
       TRANSCRIPTION_MODEL: "",
@@ -160,7 +160,7 @@ import { deriveMediaText, type DeriveDeps } from "@/lib/messaging/media/derive";
 import { generateText } from "ai";
 import type { Env } from "@/lib/env";
 
-const avisoInsertMock = vi.fn();
+const noticeInsertMock = vi.fn();
 
 function eventRow() {
   return {
@@ -176,14 +176,14 @@ function eventRow() {
   };
 }
 
-function depsDaChamada(): DeriveDeps {
+function depsOfCall(): DeriveDeps {
   const deps = vi.mocked(deriveMediaText).mock.calls[0]?.[3];
   if (!deps) throw new Error("deriveMediaText não recebeu deps: a derivação parou antes");
   return deps;
 }
 
-function armarTeto(): void {
-  orcamento.daConfig = {
+function armCeiling(): void {
+  budget.daConfig = {
     modo: "bloquear",
     tetoCents: 1000,
     efetivoEm: new Date("2026-01-01T00:00:00Z"),
@@ -191,24 +191,24 @@ function armarTeto(): void {
   };
 }
 
-/** Os statements que o gate mandou ao banco, pela tabela que cada um toca. */
-function statementsDoGate(trecho: string): Array<{ sql: string; params: unknown[] }> {
+
+function statementsDoGate(excerpt: string): Array<{ sql: string; params: unknown[] }> {
   return poolQueryMock.mock.calls
     .map((c) => ({ sql: String(c[0]), params: (c as unknown as [string, unknown[]])[1] ?? [] }))
-    .filter((q) => q.sql.includes(trecho));
+    .filter((q) => q.sql.includes(excerpt));
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   esquecerDestinosInternos();
   dns.resposta = [{ address: "93.184.216.34", family: 4 }];
-  credencial.origemDaChave = "credencial_da_organizacao";
-  credencial.conversaGoogle = null;
-  orcamento.daConfig = { modo: "off", tetoCents: 0, efetivoEm: null, limiarPct: 80 };
-  bindingDaVez = BINDING;
-  transcricaoDoEnv.apiKey = "";
-  transcricaoDoEnv.baseUrl = "";
-  linhaDaMensagem = {
+  credential.origemDaChave = "credencial_da_organizacao";
+  credential.conversaGoogle = null;
+  budget.daConfig = { modo: "off", tetoCents: 0, efetivoEm: null, limiarPct: 80 };
+  bindingOfTime = BINDING;
+  transcriptionDoEnv.apiKey = "";
+  transcriptionDoEnv.baseUrl = "";
+  rowOfMessage = {
     id: "msg1",
     organization_id: "org1",
     type: "image",
@@ -219,99 +219,99 @@ beforeEach(() => {
   downloadMock.mockResolvedValue({ data: { arrayBuffer: async () => new ArrayBuffer(8) }, error: null });
 });
 
-describe("a visão de imagem respeita o teto de gasto", () => {
-  it("teto armado e estourado: a foto não sai, a mídia fica como não lida e a Central diz por quê", async () => {
-    armarTeto();
+describe("the image vision respects the spending ceiling", () => {
+  it("roof reinforced and burst: the photo doesn't come out, the media remains unread and the Center says why", async () => {
+    armCeiling();
 
     await deriveMessageMedia(eventRow());
-    const texto = await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
+    const text = await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
 
-    expect(texto).toBe(MARCADOR_NAO_LIDA);
+    expect(text).toBe(MARCADOR_NAO_LIDA);
     expect(generateText).not.toHaveBeenCalled();
     expect(factoryMock).not.toHaveBeenCalled();
-    // Nenhuma linha de CUSTO: a recusa é gravada pelo gate, não pela rota de custo.
+
     expect(llmCallsInsertMock).not.toHaveBeenCalled();
 
-    expect(avisoInsertMock).toHaveBeenCalledTimes(1);
-    const aviso = avisoInsertMock.mock.calls[0]![0] as Record<string, string>;
-    expect(aviso.kind).toBe("midia_nao_lida");
-    expect(aviso.body).toContain("this month's AI spending limit was reached and the AI is set to stop at it, so the photo wasn't sent to the provider");
-    expect(aviso.body).toContain("To fix it, raise the limit or turn off the stop in AI Usage › Budget.");
-    expect(aviso.body).not.toContain("Agente de IA → Provedores");
+    expect(noticeInsertMock).toHaveBeenCalledTimes(1);
+    const notice = noticeInsertMock.mock.calls[0]![0] as Record<string, string>;
+    expect(notice.kind).toBe("midia_nao_lida");
+    expect(notice.body).toContain("this month's AI spending limit was reached and the AI is set to stop at it, so the photo wasn't sent to the provider");
+    expect(notice.body).toContain("To fix it, raise the limit or turn off the stop in AI Usage › Budget.");
+    expect(notice.body).not.toContain("Agente de IA → Provedores");
   });
 
-  it("a recusa deixa o mesmo rastro do seam: budget_exceeded na Central e orcamento_esgotado em Execuções", async () => {
-    armarTeto();
+  it("the refusal leaves the same seam trail: budget_exceeded in Central and budget_exceeded in Executions", async () => {
+    armCeiling();
 
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
+    await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
 
     expect(statementsDoGate("fn_gasto_de_ia_do_mes")).toHaveLength(1);
     expect(statementsDoGate("'budget_exceeded', 'critical'")).toHaveLength(1);
-    const [recusa] = statementsDoGate("insert into llm_calls");
-    expect(recusa).toBeDefined();
-    expect(recusa!.params).toEqual(
+    const [refusal] = statementsDoGate("insert into llm_calls");
+    expect(refusal).toBeDefined();
+    expect(refusal!.params).toEqual(
       expect.arrayContaining(["org1", PONTO_VISAO_DE_IMAGEM, "anthropic", "claude-haiku-4-5", "orcamento_esgotado"]),
     );
   });
 
-  it("sem teto, a visão segue igual e o gate nem consulta o banco", async () => {
+  it("Without a roof, the vision remains the same and the gate doesn't even consult the bank", async () => {
     await deriveMessageMedia(eventRow());
-    const texto = await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
+    const text = await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
 
-    expect(texto).toBe("descrição de mentira");
+    expect(text).toBe("descrição de mentira");
     expect(generateText).toHaveBeenCalledTimes(1);
     expect(poolQueryMock).not.toHaveBeenCalled();
-    expect(avisoInsertMock).not.toHaveBeenCalled();
+    expect(noticeInsertMock).not.toHaveBeenCalled();
   });
 
-  it("o degrau 4 da transcrição (modelo da organização) é LLM pago: com o teto estourado o áudio não sai", async () => {
-    armarTeto();
-    credencial.conversaGoogle = "gemini-2.5-flash";
-    bindingDaVez = null;
-    linhaDaMensagem = { ...linhaDaMensagem, type: "audio", media_mime: "audio/ogg", media_storage_path: "org1/conv1/msg1.ogg" };
+  it("step 4 of the transcript (organization model) is paid LLM: with the roof blown the audio does not come out", async () => {
+    armCeiling();
+    credential.conversaGoogle = "gemini-2.5-flash";
+    bindingOfTime = null;
+    rowOfMessage = { ...rowOfMessage, type: "audio", media_mime: "audio/ogg", media_storage_path: "org1/conv1/msg1.ogg" };
 
     await deriveMessageMedia(eventRow());
-    const texto = await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+    const text = await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
-    expect(texto).toBe(MARCADOR_NAO_LIDA);
+    expect(text).toBe(MARCADOR_NAO_LIDA);
     expect(generateText).not.toHaveBeenCalled();
     expect(factoryMock).not.toHaveBeenCalled();
     expect(transcribeDoSvcMock).not.toHaveBeenCalled();
     expect(llmCallsInsertMock).not.toHaveBeenCalled();
-    const [recusa] = statementsDoGate("insert into llm_calls");
-    expect(recusa!.params).toEqual(
+    const [refusal] = statementsDoGate("insert into llm_calls");
+    expect(refusal!.params).toEqual(
       expect.arrayContaining(["org1", PONTO_TRANSCRICAO_DE_AUDIO, "google", "gemini-2.5-flash", "orcamento_esgotado"]),
     );
-    expect(avisoInsertMock).toHaveBeenCalledTimes(1);
-    const aviso = avisoInsertMock.mock.calls[0]![0] as Record<string, string>;
-    expect(aviso.kind).toBe("midia_nao_lida");
-    expect(aviso.title).toContain("audio");
-    expect(aviso.body).toContain("o áudio não foi enviado ao provedor");
-    expect(aviso.body).toContain("Uso de IA › Orçamento");
+    expect(noticeInsertMock).toHaveBeenCalledTimes(1);
+    const notice = noticeInsertMock.mock.calls[0]![0] as Record<string, string>;
+    expect(notice.kind).toBe("midia_nao_lida");
+    expect(notice.title).toContain("audio");
+    expect(notice.body).toContain("o áudio não foi enviado ao provedor");
+    expect(notice.body).toContain("Uso de IA › Orçamento");
   });
 
-  it("o degrau 4 sem teto segue igual: o áudio vai ao modelo", async () => {
-    credencial.conversaGoogle = "gemini-2.5-flash";
-    bindingDaVez = null;
-    linhaDaMensagem = { ...linhaDaMensagem, type: "audio", media_mime: "audio/ogg", media_storage_path: "org1/conv1/msg1.ogg" };
+  it("step 4 without a roof remains the same: the audio goes to the model", async () => {
+    credential.conversaGoogle = "gemini-2.5-flash";
+    bindingOfTime = null;
+    rowOfMessage = { ...rowOfMessage, type: "audio", media_mime: "audio/ogg", media_storage_path: "org1/conv1/msg1.ogg" };
 
     await deriveMessageMedia(eventRow());
-    const texto = await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+    const text = await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
-    expect(texto).toBe("descrição de mentira");
+    expect(text).toBe("descrição de mentira");
     expect(generateText).toHaveBeenCalledTimes(1);
-    expect(avisoInsertMock).not.toHaveBeenCalled();
+    expect(noticeInsertMock).not.toHaveBeenCalled();
   });
 
-  it("os degraus 1 e 2 da transcrição ficam fora do gate: com o teto estourado o áudio ainda vira texto", async () => {
-    armarTeto();
-    linhaDaMensagem = { ...linhaDaMensagem, type: "audio", media_mime: "audio/ogg", media_storage_path: "org1/conv1/msg1.ogg" };
+  it("steps 1 and 2 of the transcription are outside the gate: with the ceiling blown the audio still becomes text", async () => {
+    armCeiling();
+    rowOfMessage = { ...rowOfMessage, type: "audio", media_mime: "audio/ogg", media_storage_path: "org1/conv1/msg1.ogg" };
 
     await deriveMessageMedia(eventRow());
-    const texto = await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+    const text = await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
-    expect(texto).toBe("transcrição de mentira");
+    expect(text).toBe("transcrição de mentira");
     expect(transcribeDoSvcMock).toHaveBeenCalledTimes(1);
     expect(statementsDoGate("fn_gasto_de_ia_do_mes")).toHaveLength(0);
   });

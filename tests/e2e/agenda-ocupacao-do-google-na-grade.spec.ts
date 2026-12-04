@@ -9,31 +9,31 @@ import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
 import { irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
 
-const blocoDoGoogle = (page: Page) => page.locator('[data-origem="google_sync"]');
+const blockOfGoogle = (page: Page) => page.locator('[data-origem="google_sync"]');
 
-const chipDoGoogleNoMes = (page: Page) =>
+const chipOfGoogleNomonth = (page: Page) =>
   page.locator('[data-testid^="chip-mes-"][data-origem="google_sync"]');
 
-const RAIZ = path.resolve(__dirname, "../..");
+const root = path.resolve(__dirname, "../..");
 
-const TITULO_SIGILOSO = "Sessao de terapia QUARTA 15h consultorio";
-const EMAIL_DA_CONTA = "agenda-pessoal-qa@gmail.com";
+const TITULOSIGILOSO = "Sessao de terapia QUARTA 15h consultorio";
+const EMAILDAaccount = "agenda-pessoal-qa@gmail.com";
 
-interface Creds {
+interface credentials {
   password: string;
   org_id: string;
   users: Record<string, { id: string; email: string } | undefined>;
   agenda?: { tipo_id: string; tipo_nome: string; contato_id: string };
 }
 
-function lerCreds(): Creds {
-  const p = path.join(RAIZ, ".e2e-creds.json");
+function readcredentials(): credentials {
+  const p = path.join(root, ".e2e-creds.json");
   if (!fs.existsSync(p))
     throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
-  let c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
+  let c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   if (!c.agenda) {
-    execFileSync("npx", ["tsx", "scripts/seed-e2e-agenda.ts"], { stdio: "inherit", cwd: RAIZ });
-    c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
+    execFileSync("npx", ["tsx", "scripts/seed-e2e-agenda.ts"], { stdio: "inherit", cwd: root });
+    c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   }
   if (!c.agenda) throw new Error("seed-e2e-agenda não gravou o bloco `agenda`");
   return c;
@@ -44,287 +44,270 @@ function admin() {
   return createClient(c.url, c.serviceRole, { auth: { persistSession: false } });
 }
 
-async function entrar(page: Page, creds: Creds) {
-  // `manager`, como as irmãs: o admin do seed tem desafio de MFA e esta spec não
-  // é sobre login.
-  const usuario = creds.users.manager;
-  if (!usuario) throw new Error(".e2e-creds.json sem o usuário `manager`");
+async function signIn(page: Page, credentialsLocal1: credentials) {
+  const user = credentialsLocal1.users.manager;
+  if (!user) throw new Error(".e2e-creds.json sem o usuário `manager`");
   await page.goto("/login");
-  await page.getByLabel(/e-?mail/i).fill(usuario.email);
-  await page.getByLabel(/senha/i).fill(creds.password);
+  await page.getByLabel(/e-?mail/i).fill(user.email);
+  await page.getByLabel(/senha/i).fill(credentialsLocal1.password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
   await page.goto("/app/agenda");
   await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 25_000 });
 }
 
-/** A conexão do Google que o evento externo pendura. Idempotente. */
-async function conexaoDoGoogle(orgId: string, userId: string): Promise<string> {
+async function connectionOfGoogle(orgId: string, userId: string): Promise<string> {
   const db = admin();
-  const { data: existente } = await db
+  const { data: existing } = await db
     .from("calendar_connections")
     .select("id")
     .eq("organization_id", orgId)
     .eq("user_id", userId)
-    .eq("account_email", EMAIL_DA_CONTA)
+    .eq("account_email", EMAILDAaccount)
     .maybeSingle();
-  if (existente) return (existente as { id: string }).id;
-  const { data, error } = await db
+  if (existing) return (existing as { id: string }).id;
+  const { data: date, error: errorr } = await db
     .from("calendar_connections")
     .insert({
       organization_id: orgId,
       user_id: userId,
       provider: "google_calendar",
-      account_email: EMAIL_DA_CONTA,
+      account_email: EMAILDAaccount,
       status: "healthy",
     } as never)
     .select("id")
     .single();
-  if (error) throw new Error(`calendar_connections: ${error.message}`);
-  return (data as { id: string }).id;
+  if (errorr) throw new Error(`calendar_connections: ${errorr.message}`);
+  return (date as { id: string }).id;
 }
 
-async function instanteNoDia(page: Page, dia: string, hora: number): Promise<string> {
+async function instanteNoday(page: Page, day: string, hour: number): Promise<string> {
   return page.evaluate(
     ([d, h]) => {
-      const [ano, mes, diaDoMes] = (d as string).split("-").map(Number);
-      return new Date(ano!, mes! - 1, diaDoMes!, h as number, 0, 0, 0).toISOString();
+      const [year, month, dayDomonth] = (d as string).split("-").map(Number);
+      return new Date(year!, month! - 1, dayDomonth!, h as number, 0, 0, 0).toISOString();
     },
-    [dia, hora] as [string, number],
+    [day, hour] as [string, number],
   );
 }
 
-test.describe("a ocupação do Google na grade da agenda", () => {
-  test("é desenhada, diz apenas «Ocupado», e não vaza o título do evento", async ({ page }) => {
-    const creds = lerCreds();
-    const dono = creds.users.agent!;
-    await entrar(page, creds);
+test.describe("Google's occupation of the calendar grid", () => {
+  test("is designed, just says “Busy”, and does not leak the title of the event", async ({ page }) => {
+    const credentialsLocal1 = readcredentials();
+    const owner = credentialsLocal1.users.agent!;
+    await signIn(page, credentialsLocal1);
 
-    // 1ª passada: descobrir QUE dias a semana seguinte desenha.
-    const dias = await irParaASemanaSeguinte(page);
-    const alvo = dias[3]!; // quarta-feira da semana desenhada
-    const comeca = await instanteNoDia(page, alvo, 15);
-    const termina = await instanteNoDia(page, alvo, 16);
+    const days = await irParaASemanaSeguinte(page);
+    const target = days[3]!;
+    const starts = await instanteNoday(page, target, 15);
+    const ends = await instanteNoday(page, target, 16);
 
-    const conexaoId = await conexaoDoGoogle(creds.org_id, dono.id);
+    const connectionId = await connectionOfGoogle(credentialsLocal1.org_id, owner.id);
     const db = admin();
     await db
       .from("calendar_external_events")
       .delete()
-      .eq("organization_id", creds.org_id)
+      .eq("organization_id", credentialsLocal1.org_id)
       .eq("external_event_id", "qa-visual-ocupacao");
-    const { data: evento, error } = await db
+    const { data: event, error: errorr } = await db
       .from("calendar_external_events")
       .insert({
-        organization_id: creds.org_id,
-        connection_id: conexaoId,
+        organization_id: credentialsLocal1.org_id,
+        connection_id: connectionId,
         external_calendar_id: "primary",
         external_event_id: "qa-visual-ocupacao",
-        title: TITULO_SIGILOSO,
-        starts_at: comeca,
-        ends_at: termina,
+        title: TITULOSIGILOSO,
+        starts_at: starts,
+        ends_at: ends,
         status: "confirmed",
         transparency: "opaque",
       } as never)
       .select("id")
       .single();
-    if (error) throw new Error(`calendar_external_events: ${error.message}`);
-    const eventoId = (evento as { id: string }).id;
-    expect(eventoId, "o evento externo não ganhou id").toBeTruthy();
+    if (errorr) throw new Error(`calendar_external_events: ${errorr.message}`);
+    const eventId = (event as { id: string }).id;
+    expect(eventId, "o evento externo não ganhou id").toBeTruthy();
 
-    // 2ª passada: RECARREGA e navega de novo. Depois disto a semente do servidor
-    // não cobre mais a semana em tela — o que estiver desenhado veio da rota.
     await page.reload();
     await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 25_000 });
-    const diasDepois = await irParaASemanaSeguinte(page);
-    expect(diasDepois, "a semana desenhada mudou entre as duas passadas").toContain(alvo);
+    const daysafter = await irParaASemanaSeguinte(page);
+    expect(daysafter, "a semana desenhada mudou entre as duas passadas").toContain(target);
 
-    const bloco = blocoDoGoogle(page);
+    const block = blockOfGoogle(page);
     await expect(
-      bloco,
+      block,
       "a ocupação vinda do Google não foi desenhada na grade depois do refetch",
     ).toBeVisible({ timeout: 20_000 });
 
-    // ── GEOMETRIA POR FERRAMENTA ──────────────────────────────────────────────
-    const caixa = await bloco.evaluate((el) => {
+    const box = await block.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { w: r.width, h: r.height, top: r.top };
     });
-    expect(caixa.w, "o bloco tem largura zero — está no DOM e não na tela").toBeGreaterThan(20);
-    // 1h de evento × 48px/hora, menos os 2px de respiro.
-    expect(caixa.h, "a altura do bloco não corresponde a uma hora de grade").toBeGreaterThan(40);
+    expect(box.w, "o bloco tem largura zero — está no DOM e não na tela").toBeGreaterThan(20);
+    expect(box.h, "a altura do bloco não corresponde a uma hora de grade").toBeGreaterThan(40);
 
-    // ── O RÓTULO, E O SEGREDO ────────────────────────────────────────────────
-    await expect(bloco).toContainText(/ocupado/i);
-    await expect(bloco).toHaveAttribute("data-origem", "google_sync");
+    await expect(block).toContainText(/ocupado/i);
+    await expect(block).toHaveAttribute("data-origem", "google_sync");
     expect(
       await page.content(),
       "o título do evento do Google VAZOU para o DOM da tela de trabalho",
-    ).not.toContain(TITULO_SIGILOSO);
-    const rotulo = (await bloco.getAttribute("aria-label")) ?? "";
-    expect(rotulo, "o rótulo acessível não avisa que a origem é o Google").toMatch(
+    ).not.toContain(TITULOSIGILOSO);
+    const label = (await block.getAttribute("aria-label")) ?? "";
+    expect(label, "o rótulo acessível não avisa que a origem é o Google").toMatch(
       /ocupado na agenda do google/i,
     );
-    expect(rotulo, "o rótulo acessível carrega o título do evento").not.toContain(TITULO_SIGILOSO);
+    expect(label, "o rótulo acessível carrega o título do evento").not.toContain(TITULOSIGILOSO);
 
-    // ── NÃO ABRE, NÃO ARRASTA ────────────────────────────────────────────────
-    await expect(bloco, "o bloco do Google aceita clique").toBeDisabled();
-    await expect(bloco).toHaveAttribute("data-arrastavel", "false");
+    await expect(block, "o bloco do Google aceita clique").toBeDisabled();
+    await expect(block).toHaveAttribute("data-arrastavel", "false");
 
     await page.screenshot({
-      path: path.join(RAIZ, "evidence/agenda-ocupacao-google-desenhada.png"),
+      path: path.join(root, "evidence/agenda-ocupacao-google-desenhada.png"),
       fullPage: false,
     });
   });
 
-  test("sobrevive à troca de semana e à visão Mês", async ({ page }) => {
-    const creds = lerCreds();
-    const dono = creds.users.agent!;
-    await entrar(page, creds);
+  test("survives week switch and month view", async ({ page }) => {
+    const credentialsLocal1 = readcredentials();
+    const owner = credentialsLocal1.users.agent!;
+    await signIn(page, credentialsLocal1);
 
-    const dias = await irParaASemanaSeguinte(page);
-    const alvo = dias[3]!;
-    const comeca = await instanteNoDia(page, alvo, 15);
-    const termina = await instanteNoDia(page, alvo, 16);
-    const conexaoId = await conexaoDoGoogle(creds.org_id, dono.id);
+    const days = await irParaASemanaSeguinte(page);
+    const target = days[3]!;
+    const starts = await instanteNoday(page, target, 15);
+    const ends = await instanteNoday(page, target, 16);
+    const connectionId = await connectionOfGoogle(credentialsLocal1.org_id, owner.id);
     const db = admin();
     await db
       .from("calendar_external_events")
       .delete()
-      .eq("organization_id", creds.org_id)
+      .eq("organization_id", credentialsLocal1.org_id)
       .eq("external_event_id", "qa-visual-ocupacao");
-    const { data: evento, error } = await db
+    const { data: event, error: errorr } = await db
       .from("calendar_external_events")
       .insert({
-        organization_id: creds.org_id,
-        connection_id: conexaoId,
+        organization_id: credentialsLocal1.org_id,
+        connection_id: connectionId,
         external_calendar_id: "primary",
         external_event_id: "qa-visual-ocupacao",
-        title: TITULO_SIGILOSO,
-        starts_at: comeca,
-        ends_at: termina,
+        title: TITULOSIGILOSO,
+        starts_at: starts,
+        ends_at: ends,
         status: "confirmed",
         transparency: "opaque",
       } as never)
       .select("id")
       .single();
-    if (error) throw new Error(`calendar_external_events: ${error.message}`);
-    const eventoId = (evento as { id: string }).id;
-    expect(eventoId, "o evento externo não ganhou id").toBeTruthy();
+    if (errorr) throw new Error(`calendar_external_events: ${errorr.message}`);
+    const eventId = (event as { id: string }).id;
+    expect(eventId, "o evento externo não ganhou id").toBeTruthy();
 
     await page.reload();
     await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 25_000 });
     await irParaASemanaSeguinte(page);
-    await expect(blocoDoGoogle(page)).toBeVisible({ timeout: 20_000 });
+    await expect(blockOfGoogle(page)).toBeVisible({ timeout: 20_000 });
 
-    // Vai para a semana +2 e VOLTA. O `useAgendamentos` refaz a busca a cada
-    // troca de recorte — é exatamente aqui que a semente do servidor morria.
     await page.getByTestId("periodo-seguinte").click();
-    await expect(blocoDoGoogle(page)).toHaveCount(0, { timeout: 15_000 });
+    await expect(blockOfGoogle(page)).toHaveCount(0, { timeout: 15_000 });
     await page.getByTestId("periodo-anterior").click();
     await expect(
-      blocoDoGoogle(page),
+      blockOfGoogle(page),
       "o bloco do Google sumiu ao voltar para a semana dele — o refetch o apagou",
     ).toBeVisible({ timeout: 20_000 });
 
-    // Visão MÊS: outro recorte, outra busca. Aqui nem a semente do servidor
-    // chegava, porque `naJanelaDoServidor` vira falso.
     await page.getByTestId("visao-mes").click();
     await expect(
-      chipDoGoogleNoMes(page),
+      chipOfGoogleNomonth(page),
       "a ocupação do Google não aparece na visão Mês",
     ).toBeVisible({ timeout: 20_000 });
-    await expect(chipDoGoogleNoMes(page)).toContainText(/ocupado/i);
+    await expect(chipOfGoogleNomonth(page)).toContainText(/ocupado/i);
     expect(
       await page.content(),
       "o título do evento do Google VAZOU na visão Mês",
-    ).not.toContain(TITULO_SIGILOSO);
+    ).not.toContain(TITULOSIGILOSO);
 
     await page.screenshot({
-      path: path.join(RAIZ, "evidence/agenda-ocupacao-google-mes.png"),
+      path: path.join(root, "evidence/agenda-ocupacao-google-mes.png"),
       fullPage: false,
     });
   });
 
-  test("não estraga o nosso agendamento, que continua vivo na mesma tela", async ({ page }) => {
-    const creds = lerCreds();
-    const dono = creds.users.agent!;
-    await entrar(page, creds);
+  test("It doesn't ruin our schedule, which is still alive on the same screen", async ({ page }) => {
+    const credentialsLocal1 = readcredentials();
+    const owner = credentialsLocal1.users.agent!;
+    await signIn(page, credentialsLocal1);
 
-    const dias = await irParaASemanaSeguinte(page);
-    const alvo = dias[3]!;
+    const days = await irParaASemanaSeguinte(page);
+    const target = days[3]!;
     const db = admin();
-    const conexaoId = await conexaoDoGoogle(creds.org_id, dono.id);
+    const connectionId = await connectionOfGoogle(credentialsLocal1.org_id, owner.id);
 
     await db
       .from("calendar_external_events")
       .delete()
-      .eq("organization_id", creds.org_id)
+      .eq("organization_id", credentialsLocal1.org_id)
       .eq("external_event_id", "qa-visual-ocupacao");
-    const { data: evento } = await db
+    const { data: event } = await db
       .from("calendar_external_events")
       .insert({
-        organization_id: creds.org_id,
-        connection_id: conexaoId,
+        organization_id: credentialsLocal1.org_id,
+        connection_id: connectionId,
         external_calendar_id: "primary",
         external_event_id: "qa-visual-ocupacao",
-        title: TITULO_SIGILOSO,
-        starts_at: await instanteNoDia(page, alvo, 15),
-        ends_at: await instanteNoDia(page, alvo, 16),
+        title: TITULOSIGILOSO,
+        starts_at: await instanteNoday(page, target, 15),
+        ends_at: await instanteNoday(page, target, 16),
         status: "confirmed",
         transparency: "opaque",
       } as never)
       .select("id")
       .single();
-    expect((evento as { id: string } | null)?.id, "o evento externo não ganhou id").toBeTruthy();
+    expect((event as { id: string } | null)?.id, "o evento externo não ganhou id").toBeTruthy();
 
     await db
       .from("calendar_appointments")
       .delete()
-      .eq("organization_id", creds.org_id)
+      .eq("organization_id", credentialsLocal1.org_id)
       .eq("title", "Compromisso nosso QA");
-    const { data: nosso, error: erroNosso } = await db
+    const { data: our, error: errorrour } = await db
       .from("calendar_appointments")
       .insert({
-        organization_id: creds.org_id,
-        event_type_id: creds.agenda!.tipo_id,
+        organization_id: credentialsLocal1.org_id,
+        event_type_id: credentialsLocal1.agenda!.tipo_id,
         title: "Compromisso nosso QA",
-        starts_at: await instanteNoDia(page, alvo, 10),
-        ends_at: await instanteNoDia(page, alvo, 11),
+        starts_at: await instanteNoday(page, target, 10),
+        ends_at: await instanteNoday(page, target, 11),
         time_zone: "America/Sao_Paulo",
         status: "confirmed",
-        owner_user_id: dono.id,
-        contact_id: creds.agenda!.contato_id,
+        owner_user_id: owner.id,
+        contact_id: credentialsLocal1.agenda!.contato_id,
       } as never)
       .select("id")
       .single();
-    if (erroNosso) throw new Error(`calendar_appointments: ${erroNosso.message}`);
-    const nossoId = (nosso as { id: string }).id;
+    if (errorrour) throw new Error(`calendar_appointments: ${errorrour.message}`);
+    const ourId = (our as { id: string }).id;
 
     await page.reload();
     await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 25_000 });
     await irParaASemanaSeguinte(page);
 
-    // A ocupação do Google pela ORIGEM; o NOSSO agendamento pelo id, que ele
-    // tem de verdade — e é esse contraste que o caso mede.
-    const doGoogle = blocoDoGoogle(page);
-    const meu = page.getByTestId(`agendamento-${nossoId}`);
-    await expect(doGoogle).toBeVisible({ timeout: 20_000 });
-    await expect(meu, "o nosso agendamento sumiu da grade").toBeVisible({ timeout: 20_000 });
+    const ofGoogle = blockOfGoogle(page);
+    const my = page.getByTestId(`agendamento-${ourId}`);
+    await expect(ofGoogle).toBeVisible({ timeout: 20_000 });
+    await expect(my, "o nosso agendamento sumiu da grade").toBeVisible({ timeout: 20_000 });
 
-    // O CONTRASTE, na mesma tela e no mesmo instante.
-    await expect(doGoogle).toBeDisabled();
-    await expect(meu, "o nosso agendamento nasceu inerte junto com o do Google").toBeEnabled();
-    await expect(meu).toHaveAttribute("data-origem", "ui");
+    await expect(ofGoogle).toBeDisabled();
+    await expect(my, "o nosso agendamento nasceu inerte junto com o do Google").toBeEnabled();
+    await expect(my).toHaveAttribute("data-origem", "ui");
     await expect(
-      meu,
+      my,
       "o nosso agendamento perdeu o arraste — a origem contaminou o que era nosso",
     ).toHaveAttribute("data-arrastavel", "true");
-    await expect(doGoogle).toHaveAttribute("data-arrastavel", "false");
-    await expect(meu).toContainText(/compromisso nosso qa/i);
+    await expect(ofGoogle).toHaveAttribute("data-arrastavel", "false");
+    await expect(my).toContainText(/compromisso nosso qa/i);
 
     await page.screenshot({
-      path: path.join(RAIZ, "evidence/agenda-nosso-x-google.png"),
+      path: path.join(root, "evidence/agenda-nosso-x-google.png"),
       fullPage: false,
     });
   });

@@ -12,143 +12,143 @@ import {
 } from "@/lib/channels/assinatura-das-entregas";
 import type { ComportamentoDaInstalacao } from "@/lib/instalacao/comportamento";
 
-const T1 = "2026-10-05T10:00:00.000Z";
-const T2 = "2026-10-05T11:00:00.000Z";
-const T3 = "2026-10-05T12:00:00.000Z";
+const T_1 = "2026-10-05T10:00:00.000Z";
+const T_2 = "2026-10-05T11:00:00.000Z";
+const T_3 = "2026-10-05T12:00:00.000Z";
 
-describe("a regra do sim", () => {
-  it("só assinadas na janela: sim", () => {
+describe("the yes rule", () => {
+  it("only signed on the window: yes", () => {
     expect(
-      responderAssinatura({ primeiraAssinadaEm: T1, ultimaAssinadaEm: T3, ultimaSemAssinaturaEm: null }).assinadas,
+      responderAssinatura({ primeiraAssinadaEm: T_1, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: null }).assinadas,
     ).toBe(true);
   });
 
-  it("só sem assinatura: não", () => {
+  it("only without signature: no", () => {
     expect(
-      responderAssinatura({ primeiraAssinadaEm: null, ultimaAssinadaEm: null, ultimaSemAssinaturaEm: T3 }).assinadas,
+      responderAssinatura({ primeiraAssinadaEm: null, ultimaAssinadaEm: null, ultimaSemAssinaturaEm: T_3 }).assinadas,
     ).toBe(false);
   });
 
-  it("nenhuma entrega: não opina", () => {
+  it("no delivery: no opinion", () => {
     expect(
       responderAssinatura({ primeiraAssinadaEm: null, ultimaAssinadaEm: null, ultimaSemAssinaturaEm: null }).assinadas,
     ).toBeNull();
   });
 
-  it("as sem assinatura são todas de ANTES da primeira assinada (quem atualizou): sim", () => {
+  it("the ones without signature are all from BEFORE the first one signed (who updated): yes", () => {
     expect(
-      responderAssinatura({ primeiraAssinadaEm: T2, ultimaAssinadaEm: T3, ultimaSemAssinaturaEm: T1 }).assinadas,
+      responderAssinatura({ primeiraAssinadaEm: T_2, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: T_1 }).assinadas,
     ).toBe(true);
   });
 
-  it("chegou sem assinatura DEPOIS da primeira assinada, mesmo antes da última (dois números): não", () => {
+  it("arrived without signature AFTER the first signed, even before the last (two numbers): no", () => {
     expect(
-      responderAssinatura({ primeiraAssinadaEm: T1, ultimaAssinadaEm: T3, ultimaSemAssinaturaEm: T2 }).assinadas,
+      responderAssinatura({ primeiraAssinadaEm: T_1, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: T_2 }).assinadas,
     ).toBe(false);
   });
 });
 
-/** Um cliente que grava os filtros de cada consulta e devolve o que o teste mandar. */
-function clienteFalso(respostas: Array<{ data: unknown; error: unknown }>) {
-  const consultas: Array<Array<[string, ...unknown[]]>> = [];
+
+function customerFalse(responses: Array<{ data: unknown; error: unknown }>) {
+  const queries: Array<Array<[string, ...unknown[]]>> = [];
   const admin = {
-    from(tabela: string) {
-      const chamadas: Array<[string, ...unknown[]]> = [["from", tabela]];
-      consultas.push(chamadas);
-      const resposta = respostas[consultas.length - 1];
+    from(table: string) {
+      const calls: Array<[string, ...unknown[]]> = [["from", table]];
+      queries.push(calls);
+      const answer = responses[queries.length - 1];
       const q: Record<string, (...a: unknown[]) => unknown> = {};
       for (const m of ["select", "eq", "gte", "is", "order", "limit"]) {
         q[m] = (...a: unknown[]) => {
-          chamadas.push([m, ...a]);
+          calls.push([m, ...a]);
           return q;
         };
       }
-      q.maybeSingle = async () => resposta;
+      q.maybeSingle = async () => answer;
       return q;
     },
   };
-  return { admin: admin as never, consultas };
+  return { admin: admin as never, consultas: queries };
 }
 
-describe("a leitura das entregas", () => {
-  const agora = new Date("2026-10-06T12:00:00.000Z");
+describe("reading deliveries", () => {
+  const now = new Date("2026-10-06T12:00:00.000Z");
 
-  it("lê só o transporte do interruptor, na janela, pelo índice parcial — e responde", async () => {
-    const { admin, consultas } = clienteFalso([
-      { data: { received_at: T2 }, error: null },
-      { data: { received_at: T3 }, error: null },
-      { data: { received_at: T1 }, error: null },
+  it("reads only the transport of the switch, in the window, by the partial index — and responds", async () => {
+    const { admin, consultas: queries } = customerFalse([
+      { data: { received_at: T_2 }, error: null },
+      { data: { received_at: T_3 }, error: null },
+      { data: { received_at: T_1 }, error: null },
     ]);
-    const r = await lerAssinaturaDasEntregas(admin, agora);
-    expect(r).toEqual({ assinadas: true, ultimaAssinadaEm: T3, ultimaSemAssinaturaEm: T1 });
+    const r = await lerAssinaturaDasEntregas(admin, now);
+    expect(r).toEqual({ assinadas: true, ultimaAssinadaEm: T_3, ultimaSemAssinaturaEm: T_1 });
 
-    const desde = new Date(agora.getTime() - JANELA_DAS_ENTREGAS_EM_DIAS * 86_400_000).toISOString();
-    expect(consultas).toHaveLength(3);
-    for (const c of consultas) {
+    const since = new Date(now.getTime() - JANELA_DAS_ENTREGAS_EM_DIAS * 86_400_000).toISOString();
+    expect(queries).toHaveLength(3);
+    for (const c of queries) {
       expect(c).toContainEqual(["from", "webhook_events_log"]);
       expect(c).toContainEqual(["eq", "provider", "waha"]);
-      expect(c).toContainEqual(["gte", "received_at", desde]);
+      expect(c).toContainEqual(["gte", "received_at", since]);
       expect(c).toContainEqual(["is", "archived_at", null]);
     }
-    expect(consultas[0]).toContainEqual(["eq", "valid_signature", true]);
-    expect(consultas[0]).toContainEqual(["order", "received_at", { ascending: true }]);
-    expect(consultas[1]).toContainEqual(["eq", "valid_signature", true]);
-    expect(consultas[1]).toContainEqual(["order", "received_at", { ascending: false }]);
-    expect(consultas[2]).toContainEqual(["eq", "valid_signature", false]);
-    expect(consultas[2]).toContainEqual(["order", "received_at", { ascending: false }]);
+    expect(queries[0]).toContainEqual(["eq", "valid_signature", true]);
+    expect(queries[0]).toContainEqual(["order", "received_at", { ascending: true }]);
+    expect(queries[1]).toContainEqual(["eq", "valid_signature", true]);
+    expect(queries[1]).toContainEqual(["order", "received_at", { ascending: false }]);
+    expect(queries[2]).toContainEqual(["eq", "valid_signature", false]);
+    expect(queries[2]).toContainEqual(["order", "received_at", { ascending: false }]);
   });
 
-  it("leitura recusada não vira 'sem entregas': devolve null, e a tela cala", async () => {
-    const { admin } = clienteFalso([
+  it("rejected reading does not become 'no deliveries': returns null, and the screen goes silent", async () => {
+    const { admin } = customerFalse([
       { data: null, error: { message: "permission denied" } },
       { data: null, error: null },
       { data: null, error: null },
     ]);
-    expect(await lerAssinaturaDasEntregas(admin, agora)).toBeNull();
+    expect(await lerAssinaturaDasEntregas(admin, now)).toBeNull();
   });
 });
 
-const DESLIGADO: ComportamentoDaInstalacao = {
+const DISABLED: ComportamentoDaInstalacao = {
   orcamento_de_ia: "on",
   exigir_assinatura_no_webhook: false,
   divulgacao_de_pagamento: "inject",
   promessa_semantica: false,
 };
-const SIM: AssinaturaNaTela = { assinadas: true, ultimaAssinada: "06/10/2026, 09:00", ultimaSemAssinatura: null };
+const YES: AssinaturaNaTela = { assinadas: true, ultimaAssinada: "06/10/2026, 09:00", ultimaSemAssinatura: null };
 
-describe("a tela, ao lado do interruptor", () => {
+describe("the screen, next to the switch", () => {
   afterEach(cleanup);
 
-  it("sim + interruptor desligado: diz quando foi a última e sugere ligar", () => {
-    render(<FormularioDeComportamento inicial={DESLIGADO} assinatura={SIM} />);
-    const bloco = screen.getByTestId("assinatura-das-entregas").textContent;
-    expect(bloco).toContain("The latest WhatsApp deliveries arrived signed: yes (last one on 06/10/2026, 09:00).");
-    expect(bloco).toContain("You can turn it on: WhatsApp already signs.");
+  it("yes + switch off: tells you when it was last and suggests turning it on", () => {
+    render(<FormularioDeComportamento inicial={DISABLED} assinatura={YES} />);
+    const block = screen.getByTestId("assinatura-das-entregas").textContent;
+    expect(block).toContain("The latest WhatsApp deliveries arrived signed: yes (last one on 06/10/2026, 09:00).");
+    expect(block).toContain("You can turn it on: WhatsApp already signs.");
   });
 
-  it("sim + interruptor já ligado: não sugere", () => {
+  it("yes + switch already connected: no suggest", () => {
     render(
-      <FormularioDeComportamento inicial={{ ...DESLIGADO, exigir_assinatura_no_webhook: true }} assinatura={SIM} />,
+      <FormularioDeComportamento inicial={{ ...DISABLED, exigir_assinatura_no_webhook: true }} assinatura={YES} />,
     );
     expect(screen.getByTestId("assinatura-das-entregas").textContent).not.toContain("Pode ligar");
   });
 
-  it("não: diz não, mostra as duas datas e não sugere", () => {
+  it("no: says no, shows both dates and does not suggest", () => {
     render(
       <FormularioDeComportamento
-        inicial={DESLIGADO}
+        inicial={DISABLED}
         assinatura={{ assinadas: false, ultimaAssinada: "05/10/2026, 08:00", ultimaSemAssinatura: "06/10/2026, 10:00" }}
       />,
     );
-    const bloco = screen.getByTestId("assinatura-das-entregas").textContent;
-    expect(bloco).toContain("The latest WhatsApp deliveries arrived signed: no.");
-    expect(bloco).toContain("Last signed: 05/10/2026, 08:00.");
-    expect(bloco).toContain("Last unsigned: 06/10/2026, 10:00.");
-    expect(bloco).not.toContain("Pode ligar");
+    const block = screen.getByTestId("assinatura-das-entregas").textContent;
+    expect(block).toContain("The latest WhatsApp deliveries arrived signed: no.");
+    expect(block).toContain("Last signed: 05/10/2026, 08:00.");
+    expect(block).toContain("Last unsigned: 06/10/2026, 10:00.");
+    expect(block).not.toContain("Pode ligar");
   });
 
-  it("leitura falhou: a tela não diz nada", () => {
-    render(<FormularioDeComportamento inicial={DESLIGADO} assinatura={null} />);
+  it("reading failed: the screen says nothing", () => {
+    render(<FormularioDeComportamento inicial={DISABLED} assinatura={null} />);
     expect(screen.queryByTestId("assinatura-das-entregas")).toBeNull();
   });
 });

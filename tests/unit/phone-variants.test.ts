@@ -3,107 +3,107 @@ import { describe, expect, it } from "vitest";
 
 import { canonicalPhoneBR, phoneForDisplay, phoneLookupVariants, samePhone } from "@/lib/channels/phone-variants";
 
-/** Payloads REAIS capturados da WABA de teste em 2026-07-29. */
+/** REAL payloads captured from the test WABA on 2026-07-29. */
 const INBOUND = JSON.parse(
   readFileSync("tests/fixtures/meta/inbound-webhooks.json", "utf8"),
 ) as Array<{ entry: Array<{ changes: Array<{ value: { contacts?: Array<{ wa_id: string }> } }> }> }>;
 
 const waIdReal = INBOUND[0]!.entry[0]!.changes[0]!.value.contacts![0]!.wa_id;
 
-describe("o caso que motivou o módulo — medido, não suposto", () => {
-  it("o `wa_id` real do inbound tem 12 dígitos", () => {
-    // Se esta asserção quebrar, a Meta mudou o formato e todo o resto precisa ser
-    // re-medido antes de confiar.
+describe("the case that motivated the module — measured, not supposed", () => {
+  it("the real inbound `wa_id` has 12 digits", () => {
+
+
     expect(waIdReal).toBe("553198966398");
     expect(waIdReal).toHaveLength(12);
   });
 
-  it("o número para o qual ENVIAMOS tem 13 — e é a mesma pessoa", () => {
+  it("the number we SEND to has 13 — and is the same person", () => {
     expect(samePhone(waIdReal, "5531998966398")).toBe(true);
   });
 
-  it("sem o módulo, os dois seriam contatos diferentes", () => {
-    // A prova de que o problema existe: comparação crua diz que não é a mesma pessoa.
+  it("without the module, the two would be different contacts", () => {
+
     expect(`+${waIdReal}`).not.toBe("+5531998966398");
   });
 });
 
 describe("phoneLookupVariants", () => {
-  it("celular de 12 dígitos ganha a variante COM o nono", () => {
+  it("12-digit cell phone gets the ninth COM variant", () => {
     expect(phoneLookupVariants("553198966398")).toEqual(["+553198966398", "+5531998966398"]);
   });
 
-  it("celular de 13 dígitos ganha a variante SEM o nono", () => {
+  it("13-digit cell phone gets the variant WITHOUT the ninth", () => {
     expect(phoneLookupVariants("5531998966398")).toEqual(["+5531998966398", "+553198966398"]);
   });
 
-  it("a original vem SEMPRE primeiro — a busca tenta o que chegou antes do palpite", () => {
+  it("the original ALWAYS comes first — the search tries what arrived before the guess", () => {
     expect(phoneLookupVariants("553198966398")[0]).toBe("+553198966398");
     expect(phoneLookupVariants("5531998966398")[0]).toBe("+5531998966398");
   });
 
-  it("FIXO de 12 dígitos NÃO ganha variante — fundir dois contatos não tem volta", () => {
-    // 3xxx é fixo em BH. Adicionar um 9 criaria um celular inexistente e poderia
-    // casar com o número de outra pessoa.
+  it("12-digit landline does NOT get a variant — merging two contacts has no way back", () => {
+
+
     expect(phoneLookupVariants("553132345678")).toEqual(["+553132345678"]);
     expect(phoneLookupVariants("551123456789")).toEqual(["+551123456789"]);
   });
 
-  it("número de fora do Brasil sai com variante única", () => {
-    // O número de teste da própria WABA é americano.
+  it("number from outside Brazil comes out with a single variant", () => {
+
     expect(phoneLookupVariants("15556320979")).toEqual(["+15556320979"]);
     expect(phoneLookupVariants("351912345678")).toEqual(["+351912345678"]);
   });
 
-  it("estrangeiro com FORMATO parecido com BR não ganha variante", () => {
+  it("foreigner with a FORMAT similar to BR does not get a variant", () => {
     expect(phoneLookupVariants("123498765432")).toEqual(["+123498765432"]);
   });
 
-  it("aceita formatação humana e devolve E.164", () => {
+  it("accepts human formatting and returns E.164", () => {
     expect(phoneLookupVariants("+55 (31) 99896-6398")).toEqual([
       "+5531998966398",
       "+553198966398",
     ]);
   });
 
-  it("DDD inválido não gera palpite", () => {
+  it("Invalid DDD does not generate guess", () => {
     expect(phoneLookupVariants("550198966398")).toEqual(["+550198966398"]);
   });
 
-  it("vazio devolve lista vazia, não `+`", () => {
+  it("empty returns empty list, not `+`", () => {
     expect(phoneLookupVariants("")).toEqual([]);
     expect(phoneLookupVariants("abc")).toEqual([]);
   });
 
-  it("13 dígitos que NÃO começam em 9 no local ficam sozinhos", () => {
-    // Não é o padrão de celular brasileiro; remover o primeiro dígito seria chute.
+  it("13 digits that do NOT start with 9 in place stand alone", () => {
+
     expect(phoneLookupVariants("5531812345678")).toEqual(["+5531812345678"]);
   });
 });
 
-describe("canonicalPhoneBR — o CRM guarda e mostra COM o nono", () => {
-  it("o caso que o operador lê como dois números é um só, com o 9", () => {
+describe("canonicalPhoneBR — CRM saves and shows WITH the ninth", () => {
+  it("the case that the operator reads as two numbers is one, with 9", () => {
     expect(canonicalPhoneBR("+553284793302")).toBe("+5532984793302");
     expect(canonicalPhoneBR("+5532984793302")).toBe("+5532984793302");
     expect(samePhone("+553284793302", "+5532984793302")).toBe(true);
   });
 
-  it("celular de 12 dígitos ganha o nono; o de 13 já está canônico", () => {
+  it("12-digit cell phone wins ninth; 13 is already canon", () => {
     expect(canonicalPhoneBR("553198966398")).toBe("+5531998966398");
     expect(canonicalPhoneBR("+55 (31) 99896-6398")).toBe("+5531998966398");
   });
 
-  it("FIXO não ganha 9 — fundir com um celular inventado não tem volta", () => {
+  it("FIXO does not win 9 — merging with an invented cell phone there is no turning back", () => {
     expect(canonicalPhoneBR("553132345678")).toBe("+553132345678");
     expect(canonicalPhoneBR("551123456789")).toBe("+551123456789");
   });
 
-  it("fora do Brasil não inventa regra", () => {
+  it("Outside Brazil, no rule is invented", () => {
     expect(canonicalPhoneBR("+595991733685")).toBe("+595991733685");
     expect(canonicalPhoneBR("15556320979")).toBe("+15556320979");
   });
 
-  it("phoneForDisplay vazio continua vazio", () => {
+  it("empty phoneForDisplay remains empty", () => {
     expect(phoneForDisplay(null)).toBe("");
     expect(phoneForDisplay("  ")).toBe("");
     expect(phoneForDisplay("+553284793302")).toBe("+5532984793302");
@@ -111,17 +111,17 @@ describe("canonicalPhoneBR — o CRM guarda e mostra COM o nono", () => {
 });
 
 describe("samePhone", () => {
-  it("é simétrico", () => {
+  it("is symmetrical", () => {
     expect(samePhone("553198966398", "5531998966398")).toBe(true);
     expect(samePhone("5531998966398", "553198966398")).toBe(true);
   });
 
-  it("pessoas diferentes continuam diferentes", () => {
+  it("different people remain different", () => {
     expect(samePhone("5531998966398", "5531998966399")).toBe(false);
     expect(samePhone("553198966398", "553198966399")).toBe(false);
   });
 
-  it("fixo e celular com dígitos parecidos NÃO se confundem", () => {
+  it("landline and cell phone with similar digits DO NOT get confused", () => {
     expect(samePhone("553132345678", "5531932345678")).toBe(false);
   });
 });

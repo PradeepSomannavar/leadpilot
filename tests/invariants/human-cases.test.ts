@@ -24,11 +24,11 @@ const pool = new pg.Pool({
   max: 2,
 });
 
-const ORG_A = "cccccccc-0000-4000-8000-000000000001";
-const CONTACT_A = "cccccccc-0000-4000-8000-000000000002";
-const SESSION_A = "cccccccc-0000-4000-8000-000000000003";
-const CONV_A = "cccccccc-0000-4000-8000-000000000004";
-const ACTOR_A = "cccccccc-0000-4000-8000-000000000005";
+const ORG = "cccccccc-0000-4000-8000-000000000001";
+const CONTACT = "cccccccc-0000-4000-8000-000000000002";
+const SESSION = "cccccccc-0000-4000-8000-000000000003";
+const CONV = "cccccccc-0000-4000-8000-000000000004";
+const ACTOR = "cccccccc-0000-4000-8000-000000000005";
 
 const ORG_B = "cccccccc-0000-4000-8000-000000000011";
 const CONTACT_B = "cccccccc-0000-4000-8000-000000000012";
@@ -78,11 +78,11 @@ async function seedExtraConversation(convId: string, contactId: string, org: str
 }
 
 beforeAll(async () => {
-  await seedTenant(ORG_A, CONTACT_A, SESSION_A, CONV_A);
+  await seedTenant(ORG, CONTACT, SESSION, CONV);
   await seedTenant(ORG_B, CONTACT_B, SESSION_B, CONV_B);
   await pool.query(
     `insert into auth.users (id, email) values ($1, 'atendente@prova.test') on conflict (id) do nothing`,
-    [ACTOR_A],
+    [ACTOR],
   );
 });
 
@@ -90,9 +90,9 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("wave 2 — human-cases repositório", () => {
-  it("openCase cria agent_cases(status='awaiting_human') + 1 evento 'opened'", async () => {
-    const result = await openCase(pool, ids(ORG_A, CONV_A), {
+describe("wave 2 — human-cases repository", () => {
+  it("openCase creates agent_cases(status='awaiting_human') + 1 'opened' event", async () => {
+    const result = await openCase(pool, ids(ORG, CONV), {
       title: "Lead pediu desconto fora da política",
       summary: "Lead quer 40% de desconto; política permite até 15%.",
       blocker: "Preciso de aprovação humana para o desconto.",
@@ -114,24 +114,24 @@ describe("wave 2 — human-cases repositório", () => {
     expect(events.rows[0]).toMatchObject({ kind: "opened", actor_kind: "agent" });
   });
 
-  it("hasOpenCaseForContact reflete o ciclo de vida do caso", async () => {
-    expect(await hasOpenCaseForContact(pool, ORG_A, CONV_A)).toBe(true);
+  it("hasOpenCaseForContact reflects the case lifecycle", async () => {
+    expect(await hasOpenCaseForContact(pool, ORG, CONV)).toBe(true);
 
-    // outra conversa (contato diferente), mesma org — nenhum caso aberto ainda
+
     const otherConv = "cccccccc-0000-4000-8000-000000000099";
     const otherContact = "cccccccc-0000-4000-8000-000000000199";
-    await seedExtraConversation(otherConv, otherContact, ORG_A, SESSION_A);
-    expect(await hasOpenCaseForContact(pool, ORG_A, otherConv)).toBe(false);
+    await seedExtraConversation(otherConv, otherContact, ORG, SESSION);
+    expect(await hasOpenCaseForContact(pool, ORG, otherConv)).toBe(false);
 
-    const { rows } = await pool.query(`select id from agent_cases where conversation_id = $1`, [CONV_A]);
+    const { rows } = await pool.query(`select id from agent_cases where conversation_id = $1`, [CONV]);
     const caseId = rows[0].id as string;
 
-    await resolveCaseFromHuman(pool, ORG_A, caseId, ACTOR_A, "Aprovei o desconto de 20%.");
-    expect(await hasOpenCaseForContact(pool, ORG_A, CONV_A)).toBe(false);
+    await resolveCaseFromHuman(pool, ORG, caseId, ACTOR, "Aprovei o desconto de 20%.");
+    expect(await hasOpenCaseForContact(pool, ORG, CONV)).toBe(false);
   });
 
-  it("provideCaseUpdate só transiciona awaiting_lead->awaiting_human", async () => {
-    const opened = await openCase(pool, ids(ORG_A, CONV_A), {
+  it("provideCaseUpdate only transitions awaiting_lead->awaiting_human", async () => {
+    const opened = await openCase(pool, ids(ORG, CONV), {
       title: "Precisa do CPF do lead",
       summary: "Lead ainda não informou o CPF para emitir a nota.",
       blocker: "Sem CPF não emite nota.",
@@ -139,18 +139,18 @@ describe("wave 2 — human-cases repositório", () => {
     if (!opened.ok) throw new Error("setup falhou");
     const caseId = opened.caseId;
 
-    // de awaiting_human -> rejeita (estado errado)
-    const rejected = await provideCaseUpdate(pool, ids(ORG_A, CONV_A), {
+
+    const rejected = await provideCaseUpdate(pool, ids(ORG, CONV), {
       caseId,
       info: "CPF: 000.000.000-00",
     });
     expect(rejected).toMatchObject({ ok: false, error: { code: "invalid_case_state" } });
 
-    await markAwaitingLead(pool, ORG_A, caseId, ACTOR_A, "Qual é o seu CPF?");
+    await markAwaitingLead(pool, ORG, caseId, ACTOR, "Qual é o seu CPF?");
     const afterAsk = await pool.query(`select status from agent_cases where id = $1`, [caseId]);
     expect(afterAsk.rows[0]).toMatchObject({ status: "awaiting_lead" });
 
-    const provided = await provideCaseUpdate(pool, ids(ORG_A, CONV_A), {
+    const provided = await provideCaseUpdate(pool, ids(ORG, CONV), {
       caseId,
       info: "CPF: 000.000.000-00",
     });
@@ -166,12 +166,12 @@ describe("wave 2 — human-cases repositório", () => {
     expect(events.rows.map((r) => r.kind)).toEqual(["opened", "human_replied", "lead_asked", "lead_provided"]);
     expect(events.rows[3]).toMatchObject({ actor_kind: "lead" });
 
-    // limpa esse caso para não interferir no teste de isolamento a seguir
-    await escalateCase(pool, ORG_A, caseId, ACTOR_A, "sem resposta após 2 tentativas");
+
+    await escalateCase(pool, ORG, caseId, ACTOR, "sem resposta após 2 tentativas");
   });
 
-  it("resolveCaseFromHuman: awaiting_human->resolved, closed_at setado, não pisa em já-resolvido", async () => {
-    const opened = await openCase(pool, ids(ORG_A, CONV_A), {
+  it("resolveCaseFromHuman: awaiting_human->resolved, closed_at set, do not step on already-resolved", async () => {
+    const opened = await openCase(pool, ids(ORG, CONV), {
       title: "Dúvida sobre garantia",
       summary: "Lead quer saber se o produto tem garantia estendida.",
       blocker: "Preciso confirmar política de garantia com o time.",
@@ -179,7 +179,7 @@ describe("wave 2 — human-cases repositório", () => {
     if (!opened.ok) throw new Error("setup falhou");
     const caseId = opened.caseId;
 
-    const first = await resolveCaseFromHuman(pool, ORG_A, caseId, ACTOR_A, "Sim, tem garantia de 1 ano.");
+    const first = await resolveCaseFromHuman(pool, ORG, caseId, ACTOR, "Sim, tem garantia de 1 ano.");
     expect(first).toBe(true);
     const row = await pool.query(`select status, closed_at from agent_cases where id = $1`, [caseId]);
     expect(row.rows[0].status).toBe("resolved");
@@ -192,7 +192,7 @@ describe("wave 2 — human-cases repositório", () => {
     expect(events.rows.map((r) => r.kind)).toEqual(["opened", "human_replied", "resolved"]);
     expect(events.rows[1]).toMatchObject({ human_action: "resolved" });
 
-    const second = await resolveCaseFromHuman(pool, ORG_A, caseId, ACTOR_A, "tentativa duplicada");
+    const second = await resolveCaseFromHuman(pool, ORG, caseId, ACTOR, "tentativa duplicada");
     expect(second).toBe(false);
     const eventsAfter = await pool.query(`select count(*)::int as n from agent_case_events where case_id = $1`, [
       caseId,
@@ -200,8 +200,8 @@ describe("wave 2 — human-cases repositório", () => {
     expect(eventsAfter.rows[0].n).toBe(3);
   });
 
-  it("escalateCase transiciona awaiting_human->escalated com closed_at", async () => {
-    const opened = await openCase(pool, ids(ORG_A, CONV_A), {
+  it("escalateCase transitions awaiting_human->escalated with closed_at", async () => {
+    const opened = await openCase(pool, ids(ORG, CONV), {
       title: "Reclamação grave",
       summary: "Lead ameaça processar a empresa.",
       blocker: "Precisa de decisão jurídica.",
@@ -209,7 +209,7 @@ describe("wave 2 — human-cases repositório", () => {
     if (!opened.ok) throw new Error("setup falhou");
     const caseId = opened.caseId;
 
-    await escalateCase(pool, ORG_A, caseId, ACTOR_A, "risco jurídico — fora do escopo do time de suporte");
+    await escalateCase(pool, ORG, caseId, ACTOR, "risco jurídico — fora do escopo do time de suporte");
     const row = await pool.query(`select status, closed_at from agent_cases where id = $1`, [caseId]);
     expect(row.rows[0].status).toBe("escalated");
     expect(row.rows[0].closed_at).not.toBeNull();
@@ -222,18 +222,18 @@ describe("wave 2 — human-cases repositório", () => {
     expect(events.rows[1]).toMatchObject({ human_action: "escalate" });
   });
 
-  it("openCase recusa 2º caso aberto para a mesma conversa (dedup fail-safe)", async () => {
+  it("openCase refuses 2nd open case for the same conversation (dedup fail-safe)", async () => {
     const conv = "cccccccc-0000-4000-8000-000000000098";
     const contact = "cccccccc-0000-4000-8000-000000000198";
-    await seedExtraConversation(conv, contact, ORG_A, SESSION_A);
-    const first = await openCase(pool, ids(ORG_A, conv), {
+    await seedExtraConversation(conv, contact, ORG, SESSION);
+    const first = await openCase(pool, ids(ORG, conv), {
       title: "Primeiro caso",
       summary: "Primeiro bloqueio.",
       blocker: "Primeiro motivo.",
     });
     expect(first.ok).toBe(true);
 
-    const second = await openCase(pool, ids(ORG_A, conv), {
+    const second = await openCase(pool, ids(ORG, conv), {
       title: "Segundo caso",
       summary: "Segundo bloqueio.",
       blocker: "Segundo motivo.",
@@ -241,7 +241,7 @@ describe("wave 2 — human-cases repositório", () => {
     expect(second).toMatchObject({ ok: false, error: { code: "case_already_open" } });
   });
 
-  it("whitelist: openHumanCaseInputSchema rejeita campo extra", () => {
+  it("whitelist: openHumanCaseInputSchema rejects extra field", () => {
     const parsed = openHumanCaseInputSchema.safeParse({
       title: "x",
       summary: "y",
@@ -251,15 +251,15 @@ describe("wave 2 — human-cases repositório", () => {
     expect(parsed.success).toBe(false);
   });
 
-  it("buildCaseSummary formata título + resumo + bloqueio", () => {
+  it("buildCaseSummary formats title + summary + lock", () => {
     const summary = buildCaseSummary({ title: "T", summary: "S", blocker: "B" });
     expect(summary).toContain("T");
     expect(summary).toContain("S");
     expect(summary).toContain("B");
   });
 
-  it("isolamento: tenantId de outra org não enxerga nem afeta o caso", async () => {
-    const opened = await openCase(pool, ids(ORG_A, CONV_A), {
+  it("isolation: tenantId from another org does not see or affect the case", async () => {
+    const opened = await openCase(pool, ids(ORG, CONV), {
       title: "Caso isolado",
       summary: "Resumo isolado.",
       blocker: "Bloqueio isolado.",
@@ -267,18 +267,18 @@ describe("wave 2 — human-cases repositório", () => {
     if (!opened.ok) throw new Error("setup falhou");
     const caseId = opened.caseId;
 
-    // ORG_B não enxerga o caso aberto de ORG_A na mesma conversa (ids diferentes,
-    // mas a checagem cruzada de tenant é o que importa: conversation_id de A sob org B)
-    expect(await hasOpenCaseForContact(pool, ORG_B, CONV_A)).toBe(false);
 
-    // tentar resolver o caso de A usando o tenantId de B não deve afetar nada —
-    // e o false devolvido impede a rota de responder 200 a um no-op cross-tenant
-    const crossTenantResolve = await resolveCaseFromHuman(pool, ORG_B, caseId, ACTOR_A, "tentativa cross-tenant");
-    expect(crossTenantResolve).toBe(false);
+
+    expect(await hasOpenCaseForContact(pool, ORG_B, CONV)).toBe(false);
+
+
+
+    const crossTenantResolves = await resolveCaseFromHuman(pool, ORG_B, caseId, ACTOR, "tentativa cross-tenant");
+    expect(crossTenantResolves).toBe(false);
     const row = await pool.query(`select status from agent_cases where id = $1`, [caseId]);
     expect(row.rows[0].status).toBe("awaiting_human");
 
-    // idem para provideCaseUpdate com ids de B
+
     const crossTenant = await provideCaseUpdate(pool, ids(ORG_B, CONV_B), {
       caseId,
       info: "não deveria valer",

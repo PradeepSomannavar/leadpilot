@@ -2,7 +2,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const espiao = vi.hoisted(() => ({
+const spy = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   del: vi.fn(),
@@ -10,17 +10,17 @@ const espiao = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api/client", () => ({
-  apiClient: { get: espiao.get, post: espiao.post, delete: espiao.del },
+  apiClient: { get: spy.get, post: spy.post, delete: spy.del },
 }));
 vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
-  useRealtimeChannel: (opcoes: { enabled?: boolean }) => {
-    espiao.realtime(opcoes);
+  useRealtimeChannel: (options: { enabled?: boolean }) => {
+    spy.realtime(options);
     return { status: "SUBSCRIBED" };
   },
 }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
-// O AuthProvider real renderiza `<Providers>` (react-query, tema…) e instancia o
-// client do browser. Nada disso participa da decisão que está sob teste.
+// The real AuthProvider renders `<Providers>` (react-query, theme…) and instantiates the
+
 vi.mock("@/app/providers", () => ({
   Providers: ({ children }: { children: ReactNode }) => children,
 }));
@@ -35,7 +35,7 @@ import { useVoiceCallSession } from "@/hooks/voice/useVoiceCallSession";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-function usuario(support?: AuthUser["support"]): AuthUser {
+function userLocal(support?: AuthUser["support"]): AuthUser {
   return {
     id: "22222222-2222-4222-8222-222222222222",
     email: "quem@exemplo.com",
@@ -52,7 +52,7 @@ function org(role: Role): ActiveOrg {
   return { orgId: ORG, name: "Org de teste", role };
 }
 
-function montar(user: AuthUser, activeOrg: ActiveOrg) {
+function build(user: AuthUser, activeOrg: ActiveOrg) {
   const ref = { current: null };
   return renderHook(() => useVoiceCallSession(ref), {
     wrapper: ({ children }: { children: ReactNode }) => (
@@ -63,39 +63,39 @@ function montar(user: AuthUser, activeOrg: ActiveOrg) {
   });
 }
 
-/** Só as assinaturas LIGADAS contam: o hook sempre chama o hook de realtime. */
-function assinaturasLigadas(): number {
-  return espiao.realtime.mock.calls.filter((c) => (c[0] as { enabled?: boolean })?.enabled).length;
+
+function signaturesConnected(): number {
+  return spy.realtime.mock.calls.filter((c) => (c[0] as { enabled?: boolean })?.enabled).length;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  espiao.get.mockResolvedValue({ data: [] });
+  spy.get.mockResolvedValue({ data: [] });
 });
 
-describe("a sessão de chamada de voz só existe para quem pode atender", () => {
-  it("atendente sonda o histórico e assina a tabela", async () => {
-    const { unmount } = montar(usuario(), org("agent"));
-    await waitFor(() => expect(espiao.get).toHaveBeenCalledTimes(1));
-    expect(espiao.get.mock.calls[0]?.[0]).toContain("/api/v1/voice/calls/history");
-    expect(assinaturasLigadas()).toBeGreaterThan(0);
+describe("the voice call session only exists for those who can answer", () => {
+  it("attendant checks the history and signs the table", async () => {
+    const { unmount } = build(userLocal(), org("agent"));
+    await waitFor(() => expect(spy.get).toHaveBeenCalledTimes(1));
+    expect(spy.get.mock.calls[0]?.[0]).toContain("/api/v1/voice/calls/history");
+    expect(signaturesConnected()).toBeGreaterThan(0);
     unmount();
   });
 
-  it("somente-leitura da organização não sonda nem assina", async () => {
-    const { unmount } = montar(usuario(), org("viewer"));
-    // Espera ativa: o efeito de boot roda no primeiro commit; se ele fosse
-    // disparar, já teria disparado quando a assinatura foi avaliada.
-    await waitFor(() => expect(espiao.realtime).toHaveBeenCalled());
-    expect(espiao.get).not.toHaveBeenCalled();
-    expect(assinaturasLigadas()).toBe(0);
+  it("organization read-only does not probe or sign", async () => {
+    const { unmount } = build(userLocal(), org("viewer"));
+
+
+    await waitFor(() => expect(spy.realtime).toHaveBeenCalled());
+    expect(spy.get).not.toHaveBeenCalled();
+    expect(signaturesConnected()).toBe(0);
     unmount();
   });
 
-  it("acompanhamento administrativo somente-leitura não sonda nem assina", async () => {
-    // É exatamente a sessão do e2e de suporte: o ator é rebaixado a `viewer` em
-    // `resolveActiveOrg`, mesmo sendo admin FÍSICO da organização observada.
-    const suporte = {
+  it("Read-only administrative tracking does not probe or sign", async () => {
+
+
+    const supportLocal = {
       id: "33333333-3333-4333-8333-333333333333",
       organization_id: ORG,
       actor_user_id: "22222222-2222-4222-8222-222222222222",
@@ -107,15 +107,15 @@ describe("a sessão de chamada de voz só existe para quem pode atender", () => 
       access_mode: "support_readonly",
       status: "active",
     } as NonNullable<AuthUser["support"]>;
-    const { unmount } = montar(usuario(suporte), org("viewer"));
-    await waitFor(() => expect(espiao.realtime).toHaveBeenCalled());
-    expect(espiao.get).not.toHaveBeenCalled();
-    expect(assinaturasLigadas()).toBe(0);
+    const { unmount } = build(userLocal(supportLocal), org("viewer"));
+    await waitFor(() => expect(spy.realtime).toHaveBeenCalled());
+    expect(spy.get).not.toHaveBeenCalled();
+    expect(signaturesConnected()).toBe(0);
     unmount();
   });
 
-  it("administrador de plataforma DENTRO de um acompanhamento não escapa pelo bypass", async () => {
-    const base = usuario({
+  it("platform administrator WITHIN a follow-up does not escape through the bypass", async () => {
+    const base = userLocal({
       id: "33333333-3333-4333-8333-333333333333",
       organization_id: ORG,
       actor_user_id: "22222222-2222-4222-8222-222222222222",
@@ -127,17 +127,17 @@ describe("a sessão de chamada de voz só existe para quem pode atender", () => 
       access_mode: "support_readonly",
       status: "active",
     } as NonNullable<AuthUser["support"]>);
-    const { unmount } = montar({ ...base, is_platform_admin: true }, org("viewer"));
-    await waitFor(() => expect(espiao.realtime).toHaveBeenCalled());
-    expect(espiao.get).not.toHaveBeenCalled();
+    const { unmount } = build({ ...base, is_platform_admin: true }, org("viewer"));
+    await waitFor(() => expect(spy.realtime).toHaveBeenCalled());
+    expect(spy.get).not.toHaveBeenCalled();
     unmount();
   });
 
-  it("quem não pode ligar também não consegue iniciar uma chamada", async () => {
-    const { result, unmount } = montar(usuario(), org("viewer"));
-    await waitFor(() => expect(espiao.realtime).toHaveBeenCalled());
+  it("Those who cannot call also cannot initiate a call", async () => {
+    const { result, unmount } = build(userLocal(), org("viewer"));
+    await waitFor(() => expect(spy.realtime).toHaveBeenCalled());
     await result.current.startCall("55555555-5555-4555-8555-555555555555");
-    expect(espiao.post).not.toHaveBeenCalled();
+    expect(spy.post).not.toHaveBeenCalled();
     unmount();
   });
 });

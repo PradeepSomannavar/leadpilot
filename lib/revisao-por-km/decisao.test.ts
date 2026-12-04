@@ -4,7 +4,7 @@ import { armarProximaRevisao, mexeuNaQuilometragem } from "@/lib/revisao-por-km/
 import { casaNaData } from "@/lib/automation/gatilho-de-data-do-funil";
 import { configuracaoDeRevisaoPorKm, somarDias } from "@/lib/revisao-por-km/conta";
 
-const CAMPOS_DO_FUNIL = [
+const FIELDS_OF_PIPELINE = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },
   { key: "km_atual", label: "Km atual", type: "number" },
   { key: "proxima_revisao", label: "Próxima revisão", type: "date" },
@@ -13,7 +13,7 @@ const CAMPOS_DO_FUNIL = [
 ] as const;
 
 const SETTINGS = {
-  fields: CAMPOS_DO_FUNIL,
+  fields: FIELDS_OF_PIPELINE,
   revisao_por_km: {
     campo_retirada: "data_retirada",
     campo_km: "km_atual",
@@ -26,42 +26,39 @@ const SETTINGS = {
   },
 };
 
-/** A data de 3.000 km em 90 dias, no marco de 10 mil (ver `revisao-por-km.test.ts`). */
-const DATA_PROJETADA = "2026-10-28";
+const PROJECTED_DATE = "2026-10-28";
 
-describe("armarProximaRevisao", () => {
-  it("grava a data prevista no campo de saída e o gatilho de 30 dias a alcança", async () => {
-    const gravar = vi.fn(async () => true);
+describe("Schedule next review", () => {
+  it("Saves projected date in the output field reached by the 30-day trigger", async () => {
+    const save = vi.fn(async () => true);
 
-    const resultado = await armarProximaRevisao(
+    const result = await armarProximaRevisao(
       {
         settings: SETTINGS,
         campos: { data_retirada: "2026-01-01", km_atual: "3000" },
         hoje: "2026-04-01",
       },
-      gravar,
+      save,
     );
 
-    expect(resultado).toMatchObject({
+    expect(result).toMatchObject({
       status: "armada",
-      data: DATA_PROJETADA,
+      data: PROJECTED_DATE,
       campo: "proxima_revisao",
       dia_do_aviso: "2026-09-28",
     });
-    expect(gravar).toHaveBeenCalledTimes(1);
-    const [camposGravados] = gravar.mock.calls[0] as unknown as [Record<string, unknown>];
-    expect(camposGravados).toEqual({ proxima_revisao: DATA_PROJETADA });
+    expect(save).toHaveBeenCalledTimes(1);
+    const [fieldsStoredItems] = save.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect(fieldsStoredItems).toEqual({ proxima_revisao: PROJECTED_DATE });
 
-    // O gatilho só emite no dia EXATO (`casaNaData`): com `dias: 30`, a regra
-    // dispara 30 dias antes da data gravada — e só naquele dia.
-    expect(casaNaData(DATA_PROJETADA, "2026-09-28", 30)).toBe(true);
-    expect(casaNaData(DATA_PROJETADA, "2026-09-27", 30)).toBe(false);
+    expect(casaNaData(PROJECTED_DATE, "2026-09-28", 30)).toBe(true);
+    expect(casaNaData(PROJECTED_DATE, "2026-09-27", 30)).toBe(false);
   });
 
-  it("BORDA km decrescente: não grava nada e a data já armada fica como está", async () => {
-    const gravar = vi.fn(async () => true);
+  it("BOUNDARY decreasing mileage writes nothing and preserves the scheduled date", async () => {
+    const saveLocal = vi.fn(async () => true);
 
-    const resultado = await armarProximaRevisao(
+    const resultLocal = await armarProximaRevisao(
       {
         settings: SETTINGS,
         campos: {
@@ -73,73 +70,72 @@ describe("armarProximaRevisao", () => {
         },
         hoje: "2026-05-01",
       },
-      gravar,
+      saveLocal,
     );
 
-    expect(resultado).toEqual({ status: "nenhuma_escrita", motivo: "km_sem_avanco" });
-    expect(gravar).not.toHaveBeenCalled();
+    expect(resultLocal).toEqual({ status: "nenhuma_escrita", motivo: "km_sem_avanco" });
+    expect(saveLocal).not.toHaveBeenCalled();
   });
 
-  it("BORDA sem data de retirada: nenhuma escrita, e o motivo é explícito", async () => {
-    const gravar = vi.fn(async () => true);
+  it("BOUNDARY missing pickup date writes nothing with an explicit reason", async () => {
+    const saveLocal2 = vi.fn(async () => true);
 
-    const resultado = await armarProximaRevisao(
+    const resultLocal2 = await armarProximaRevisao(
       { settings: SETTINGS, campos: { km_atual: 8_000 }, hoje: "2026-05-01" },
-      gravar,
+      saveLocal2,
     );
 
-    expect(resultado).toEqual({ status: "nenhuma_escrita", motivo: "sem_data_de_retirada" });
-    expect(gravar).not.toHaveBeenCalled();
+    expect(resultLocal2).toEqual({ status: "nenhuma_escrita", motivo: "sem_data_de_retirada" });
+    expect(saveLocal2).not.toHaveBeenCalled();
   });
 
-  it("BORDA cliente que roda muito: a data gravada é hoje + 30, então o aviso sai hoje", async () => {
-    const gravar = vi.fn(async () => true);
+  it("BOUNDARY high-mileage customer saves today + 30 so the warning sends today", async () => {
+    const saveLocal3 = vi.fn(async () => true);
 
-    const resultado = await armarProximaRevisao(
+    const resultLocal3 = await armarProximaRevisao(
       {
         settings: SETTINGS,
         campos: { data_retirada: "2026-01-01", km_atual: "38000" },
         hoje: "2026-11-12",
       },
-      gravar,
+      saveLocal3,
     );
 
-    expect(resultado).toMatchObject({ status: "armada", data: "2026-12-12" });
-    const [camposGravados] = gravar.mock.calls[0] as unknown as [Record<string, unknown>];
-    // Nenhuma data no passado: o aviso que "venceria" sai HOJE.
-    expect(casaNaData(camposGravados.proxima_revisao, "2026-11-12", 30)).toBe(true);
+    expect(resultLocal3).toMatchObject({ status: "armada", data: "2026-12-12" });
+    const [fieldsStoredItemsLocal] = saveLocal3.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect(casaNaData(fieldsStoredItemsLocal.proxima_revisao, "2026-11-12", 30)).toBe(true);
   });
 
-  it("data igual à do card não gera escrita (um PATCH de título não rearma o aviso)", async () => {
-    const gravar = vi.fn(async () => true);
+  it("An unchanged card date does not write or rearm reminders after a title PATCH", async () => {
+    const saveLocal4 = vi.fn(async () => true);
 
-    const resultado = await armarProximaRevisao(
+    const resultLocal4 = await armarProximaRevisao(
       {
         settings: SETTINGS,
-        campos: { data_retirada: "2026-01-01", km_atual: "3000", proxima_revisao: DATA_PROJETADA },
+        campos: { data_retirada: "2026-01-01", km_atual: "3000", proxima_revisao: PROJECTED_DATE },
         hoje: "2026-04-01",
       },
-      gravar,
+      saveLocal4,
     );
 
-    expect(resultado).toEqual({ status: "nenhuma_escrita", motivo: "ja_gravada", detalhe: DATA_PROJETADA });
-    expect(gravar).not.toHaveBeenCalled();
+    expect(resultLocal4).toEqual({ status: "nenhuma_escrita", motivo: "ja_gravada", detalhe: PROJECTED_DATE });
+    expect(saveLocal4).not.toHaveBeenCalled();
   });
 
-  it("funil sem a configuração não escreve — a régua não foi pedida ali", async () => {
-    const gravar = vi.fn(async () => true);
+  it("An unconfigured pipeline writes nothing because rules were not requested", async () => {
+    const saveLocal5 = vi.fn(async () => true);
 
-    const resultado = await armarProximaRevisao(
-      { settings: { fields: CAMPOS_DO_FUNIL }, campos: { km_atual: 1 }, hoje: "2026-04-01" },
-      gravar,
+    const resultLocal5 = await armarProximaRevisao(
+      { settings: { fields: FIELDS_OF_PIPELINE }, campos: { km_atual: 1 }, hoje: "2026-04-01" },
+      saveLocal5,
     );
 
-    expect(resultado).toEqual({ status: "nenhuma_escrita", motivo: "sem_configuracao" });
-    expect(gravar).not.toHaveBeenCalled();
+    expect(resultLocal5).toEqual({ status: "nenhuma_escrita", motivo: "sem_configuracao" });
+    expect(saveLocal5).not.toHaveBeenCalled();
   });
 
-  it("escrita recusada pelo banco (card fechado/sumiu) não vira sucesso", async () => {
-    const resultado = await armarProximaRevisao(
+  it("A rejected write for a closed/missing card is not success", async () => {
+    const resultLocal6 = await armarProximaRevisao(
       {
         settings: SETTINGS,
         campos: { data_retirada: "2026-01-01", km_atual: "3000" },
@@ -148,41 +144,41 @@ describe("armarProximaRevisao", () => {
       async () => false,
     );
 
-    expect(resultado).toEqual({ status: "falhou", motivo: "gravacao_recusada" });
+    expect(resultLocal6).toEqual({ status: "falhou", motivo: "gravacao_recusada" });
   });
 });
 
-describe("mexeuNaQuilometragem", () => {
-  const leitura = configuracaoDeRevisaoPorKm(SETTINGS);
-  if (!leitura.ok) throw new Error("configuração de teste inválida");
-  const config = leitura.config;
+describe("Mileage changed", () => {
+  const read = configuracaoDeRevisaoPorKm(SETTINGS);
+  if (!read.ok) throw new Error("configuração de teste inválida");
+  const config = read.config;
 
-  it("km novo recalcula", () => {
+  it("New mileage recalculates", () => {
     expect(mexeuNaQuilometragem(config, { km_atual: "3000" }, { km_atual: "6000" })).toBe(true);
   });
 
-  it("campo que não é km não recalcula", () => {
+  it("Nonmileage fields do not recalculate", () => {
     expect(mexeuNaQuilometragem(config, { km_atual: "3000" }, { km_atual: "3000" })).toBe(false);
   });
 
-  it("sem leitura anterior a conta é feita", () => {
+  it("Without a previous reading, calculates", () => {
     expect(mexeuNaQuilometragem(config, undefined, { km_atual: "3000" })).toBe(true);
   });
 });
 
-describe("a data projetada cai num dia de calendário válido", () => {
-  it("o dia do aviso é sempre 30 dias antes da data, inclusive na virada do ano", async () => {
-    const gravar = vi.fn(async () => true);
-    const resultado = await armarProximaRevisao(
+describe("Projected date is a valid calendar day", () => {
+  it("Warning day is always 30 days before the date, including year rollover", async () => {
+    const saveLocal6 = vi.fn(async () => true);
+    const resultLocal7 = await armarProximaRevisao(
       {
         settings: SETTINGS,
         campos: { data_retirada: "2026-01-15", km_atual: "2900" },
         hoje: "2026-12-20",
       },
-      gravar,
+      saveLocal6,
     );
-    expect(resultado.status).toBe("armada");
-    if (resultado.status !== "armada") return;
-    expect(resultado.dia_do_aviso).toBe(somarDias(resultado.data, -30));
+    expect(resultLocal7.status).toBe("armada");
+    if (resultLocal7.status !== "armada") return;
+    expect(resultLocal7.dia_do_aviso).toBe(somarDias(resultLocal7.data, -30));
   });
 });

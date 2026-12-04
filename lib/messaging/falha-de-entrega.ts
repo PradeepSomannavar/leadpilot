@@ -1,13 +1,13 @@
-/** A falha de ENTREGA deixa de ser muda (#1614). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-/** O que o integrador precisa ler sem fazer segunda consulta. */
+
 export interface FalhaDeEntrega {
   message_id: string;
   conversation_id: string | null;
-  /** `messages.contact_id` — é dele que o motor hidrata `contact.*` nas condições. */
+
   contact_id: string | null;
   /**
    * O contato em forma que o sistema de fora já conhece (o telefone), porque a
@@ -15,11 +15,11 @@ export interface FalhaDeEntrega {
    */
   contact: string | null;
   sent_via: string | null;
-  /** `codigo` é o que se compara; `titulo` é o que se LÊ. */
+
   erro: { codigo: string; titulo: string | null };
 }
 
-/** O embed `contacts:contact_id(phone_number)` como pode chegar. */
+
 export type EmbedDoContato =
   | { phone_number: string | null }
   | { phone_number: string | null }[]
@@ -31,14 +31,14 @@ export type EmbedDoContato =
  * OBJETO (a FK aponta para uma linha só), mas a tipagem gerada diz lista — ler …
  */
 export function telefoneDoEmbed(embed: EmbedDoContato): string | null {
-  const contato = Array.isArray(embed) ? embed[0] : embed;
-  return contato?.phone_number ?? null;
+  const contact = Array.isArray(embed) ? embed[0] : embed;
+  return contact?.phone_number ?? null;
 }
 
 export interface EmitirFalhaArgs {
   organizationId: string;
   falha: FalhaDeEntrega;
-  /** De onde veio a falha — fica no `metadata` e é o que distingue os dois caminhos. */
+
   source: string;
   requestId?: string;
 }

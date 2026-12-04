@@ -3,27 +3,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PACING_DEFAULTS, type PacingKnobs } from "@/lib/agent-engine/pacing/defaults";
 import type * as Capabilities from "@/lib/channels/capabilities";
 
-const { OFICIAL_DO_TESTE } = vi.hoisted(() => ({ OFICIAL_DO_TESTE: "oficial-do-teste" }));
+const { OFICIAL_DO_TESTE: OFFICIAL_OF_TEST } = vi.hoisted(() => ({ OFICIAL_DO_TESTE: "oficial-do-teste" }));
 
-const mundo = vi.hoisted(() => ({
+const world = vi.hoisted(() => ({
   knobs: null as unknown as PacingKnobs,
-  /** O `pacing_ledger` em memória: o que `recordSend` grava, `loadPacingState` lê. */
+
   ledger: new Map<string, Date[]>(),
   envios: [] as string[],
-  /** O corpo de cada envio, na ordem — os balões da campanha dividida (#3329). */
+
   corpos: [] as string[],
 }));
 
 vi.mock("@/lib/logger", () => ({ logger: { info: () => undefined, warn: () => undefined, error: () => undefined } }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/agent-engine/pacing/store", () => ({
-  loadChannelKnobs: async () => ({ knobs: mundo.knobs, numberActivatedAt: null }),
+  loadChannelKnobs: async () => ({ knobs: world.knobs, numberActivatedAt: null }),
   loadPacingState: async (_pool: unknown, _org: string, sessionId: string) => {
-    const envios = mundo.ledger.get(sessionId) ?? [];
-    return { lastSentAt: envios.at(-1) ?? null, sentToday: envios.length, numberActivatedAt: null };
+    const sends = world.ledger.get(sessionId) ?? [];
+    return { lastSentAt: sends.at(-1) ?? null, sentToday: sends.length, numberActivatedAt: null };
   },
-  recordSend: async (_pool: unknown, _org: string, sessionId: string, quando: Date) => {
-    mundo.ledger.set(sessionId, [...(mundo.ledger.get(sessionId) ?? []), quando]);
+  recordSend: async (_pool: unknown, _org: string, sessionId: string, when: Date) => {
+    world.ledger.set(sessionId, [...(world.ledger.get(sessionId) ?? []), when]);
   },
 }));
 vi.mock("@/lib/channels/capabilities", async (original) => {
@@ -31,12 +31,12 @@ vi.mock("@/lib/channels/capabilities", async (original) => {
   return {
     ...real,
     canalTemRiscoDeBanimento: (provider: string | null | undefined) =>
-      provider === OFICIAL_DO_TESTE ? false : real.canalTemRiscoDeBanimento(provider),
+      provider === OFFICIAL_OF_TEST ? false : real.canalTemRiscoDeBanimento(provider),
   };
 });
 vi.mock("@/lib/atendimento/origem", () => ({
-  beginServiceAtOrigin: async (_admin: unknown, _org: string, contato: string, sessionId: string) => ({
-    conversation_id: `conv:${contato}:${sessionId}`,
+  beginServiceAtOrigin: async (_admin: unknown, _org: string, contact: string, sessionId: string) => ({
+    conversation_id: `conv:${contact}:${sessionId}`,
   }),
 }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({
@@ -45,54 +45,54 @@ vi.mock("@/app/api/v1/messages/_handler", () => ({
     ctx: { serviceBoundary: { conversation_id: string } },
     input: { body?: string },
   ) => {
-    mundo.envios.push(ctx.serviceBoundary.conversation_id);
-    mundo.corpos.push(input.body ?? "");
-    return { id: `msg-${mundo.envios.length}`, status: "queued" };
+    world.envios.push(ctx.serviceBoundary.conversation_id);
+    world.corpos.push(input.body ?? "");
+    return { id: `msg-${world.envios.length}`, status: "queued" };
   },
 }));
 
 import { NUMEROS_POR_RODADA, rodarUmaRodadaDeCampanha } from "@/lib/campanhas/rodada";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-const AGORA = new Date("2026-10-20T14:00:00.000Z"); // terça, 11h em São Paulo
+const NOW = new Date("2026-10-20T14:00:00.000Z");
 
-/** PostgREST em memória: só `eq`, `in`, `gte`, `not is null`, `limit`, `update` e `maybeSingle`. */
-function fakeAdmin(tabelas: Record<string, Linha[]>) {
-  const de = (tabela: string) => {
-    const filtros: Array<(l: Linha) => boolean> = [];
-    let limite = Infinity;
-    let patch: Linha | null = null;
-    const resolver = () => {
-      const linhas = (tabelas[tabela] ?? []).filter((l) => filtros.every((f) => f(l))).slice(0, limite);
-      if (patch) for (const l of linhas) Object.assign(l, patch);
-      return { data: linhas, error: null, count: linhas.length };
+
+function fakeAdmin(tables: Record<string, Row[]>) {
+  const from = (table: string) => {
+    const filters: Array<(l: Row) => boolean> = [];
+    let limit = Infinity;
+    let patch: Row | null = null;
+    const resolve = () => {
+      const rows = (tables[table] ?? []).filter((l) => filters.every((f) => f(l))).slice(0, limit);
+      if (patch) for (const l of rows) Object.assign(l, patch);
+      return { data: rows, error: null, count: rows.length };
     };
     const b: Record<string, unknown> = new Proxy(
       {},
       {
-        get(_alvo, metodo) {
-          switch (metodo) {
+        get(_target, method) {
+          switch (method) {
             case "then":
-              return (ok: (v: unknown) => unknown) => Promise.resolve(resolver()).then(ok);
+              return (ok: (v: unknown) => unknown) => Promise.resolve(resolve()).then(ok);
             case "maybeSingle":
-              return async () => ({ data: resolver().data[0] ?? null, error: null });
+              return async () => ({ data: resolve().data[0] ?? null, error: null });
             case "update":
-              return (p: Linha) => ((patch = p), b);
+              return (p: Row) => ((patch = p), b);
             case "eq":
-              return (coluna: string, valor: unknown) => {
-                if (coluna === "organizations.status") filtros.push((l) => (l.organizations as Linha).status === valor);
-                else filtros.push((l) => l[coluna] === valor);
+              return (column: string, value: unknown) => {
+                if (column === "organizations.status") filters.push((l) => (l.organizations as Row).status === value);
+                else filters.push((l) => l[column] === value);
                 return b;
               };
             case "in":
-              return (coluna: string, valores: unknown[]) => (filtros.push((l) => valores.includes(l[coluna])), b);
+              return (column: string, values: unknown[]) => (filters.push((l) => values.includes(l[column])), b);
             case "gte":
-              return (coluna: string, valor: string) => (filtros.push((l) => String(l[coluna] ?? "") >= valor), b);
+              return (column: string, value: string) => (filters.push((l) => String(l[column] ?? "") >= value), b);
             case "not":
-              return (coluna: string) => (filtros.push((l) => l[coluna] != null), b);
+              return (column: string) => (filters.push((l) => l[column] != null), b);
             case "limit":
-              return (n: number) => ((limite = n), b);
+              return (n: number) => ((limit = n), b);
             default:
               return () => b;
           }
@@ -101,13 +101,13 @@ function fakeAdmin(tabelas: Record<string, Linha[]>) {
     );
     return b;
   };
-  return { from: de } as never;
+  return { from: from } as never;
 }
 
-const campanha = (id: string, principal: string, startedAt: string): Linha => ({
+const campaign = (id: string, primary: string, startedAt: string): Row => ({
   id,
   organization_id: "org-1",
-  channel_session_id: principal,
+  channel_session_id: primary,
   name: id,
   message_body: "oi",
   content_version: 1,
@@ -121,19 +121,19 @@ const campanha = (id: string, principal: string, startedAt: string): Linha => ({
   organizations: { status: "active" },
 });
 
-const pendente = (id: string, campanhaId: string, contato: string): Linha => ({
+const pending = (id: string, campaignId: string, contact: string): Row => ({
   id,
-  campaign_id: campanhaId,
+  campaign_id: campaignId,
   status: "pending",
   sent_at: null,
-  contact_id: contato,
+  contact_id: contact,
   recipient_address: null,
   rendered_body: null,
   contacts: {
-    id: contato,
-    name: contato,
+    id: contact,
+    name: contact,
     display_name: null,
-    phone_number: `+55819999${contato.length}0000`,
+    phone_number: `+55819999${contact.length}0000`,
     is_blocked: false,
     is_personal: false,
     is_anonymized: false,
@@ -141,7 +141,7 @@ const pendente = (id: string, campanhaId: string, contato: string): Linha => ({
   },
 });
 
-const canal = (id: string, status: string): Linha => ({
+const channel = (id: string, status: string): Row => ({
   id,
   organization_id: "org-1",
   status,
@@ -149,280 +149,280 @@ const canal = (id: string, status: string): Linha => ({
 });
 
 beforeEach(() => {
-  mundo.ledger.clear();
-  mundo.envios.length = 0;
-  mundo.corpos.length = 0;
+  world.ledger.clear();
+  world.envios.length = 0;
+  world.corpos.length = 0;
 });
 
-describe("rodada: duas campanhas de principais diferentes dividindo um número vinculado", () => {
+describe("round: campaigns with different primary numbers share a linked number", () => {
   beforeEach(() => {
-    mundo.knobs = { ...PACING_DEFAULTS, throttleMs: 0, jitterMaxMs: 0 };
+    world.knobs = { ...PACING_DEFAULTS, throttleMs: 0, jitterMaxMs: 0 };
   });
 
-  function cenario() {
+  function scenario() {
     return fakeAdmin({
       campaigns: [
-        campanha("camp-a", "principal-a", "2026-10-20T11:00:00.000Z"),
-        campanha("camp-b", "principal-b", "2026-10-20T11:00:05.000Z"),
+        campaign("camp-a", "principal-a", "2026-10-20T11:00:00.000Z"),
+        campaign("camp-b", "principal-b", "2026-10-20T11:00:05.000Z"),
       ],
-      campaign_recipients: [pendente("r-a", "camp-a", "ana"), pendente("r-b", "camp-b", "bia")],
-      // Os dois principais fora do ar: o único número que fala é o vinculado comum.
+      campaign_recipients: [pending("r-a", "camp-a", "ana"), pending("r-b", "camp-b", "bia")],
+
       campaign_channel_sessions: [
         { organization_id: "org-1", campaign_id: "camp-a", channel_session_id: "vinculado" },
         { organization_id: "org-1", campaign_id: "camp-b", channel_session_id: "vinculado" },
       ],
-      channel_sessions: [canal("principal-a", "STOPPED"), canal("principal-b", "STOPPED"), canal("vinculado", "WORKING")],
+      channel_sessions: [channel("principal-a", "STOPPED"), channel("principal-b", "STOPPED"), channel("vinculado", "WORKING")],
     });
   }
 
-  it("⭐ o vinculado manda UMA na rodada, e a segunda campanha espera", async () => {
-    const r = await rodarUmaRodadaDeCampanha(cenario(), AGORA);
-    expect(mundo.ledger.get("vinculado")).toHaveLength(1);
-    expect(mundo.envios).toEqual(["conv:ana:vinculado"]);
+  it("⭐ linked number sends ONCE per round and the second campaign waits", async () => {
+    const r = await rodarUmaRodadaDeCampanha(scenario(), NOW);
+    expect(world.ledger.get("vinculado")).toHaveLength(1);
+    expect(world.envios).toEqual(["conv:ana:vinculado"]);
     expect(r.enviadas).toBe(1);
     expect(r.detalhe).toContain("camp-a:enviado:");
     expect(r.detalhe).toContain("camp-b:canal:sem_numero_livre");
   });
 });
 
-describe("rodada: número cujo pacing só falta o intervalo (allow com waitMs > 0)", () => {
+describe("round: pacing allows only after its remaining interval (allow with waitMs > 0)", () => {
   beforeEach(() => {
-    mundo.knobs = { ...PACING_DEFAULTS, throttleMs: 5_000, jitterMaxMs: 0 };
+    world.knobs = { ...PACING_DEFAULTS, throttleMs: 5_000, jitterMaxMs: 0 };
   });
 
-  function cenario() {
+  function scenario() {
     return fakeAdmin({
-      campaigns: [campanha("camp-a", "principal", "2026-10-20T11:00:00.000Z")],
-      campaign_recipients: [pendente("r-a", "camp-a", "ana")],
+      campaigns: [campaign("camp-a", "principal", "2026-10-20T11:00:00.000Z")],
+      campaign_recipients: [pending("r-a", "camp-a", "ana")],
       campaign_channel_sessions: [],
-      channel_sessions: [canal("principal", "WORKING")],
+      channel_sessions: [channel("principal", "WORKING")],
     });
   }
 
-  it("⭐ o agente mandou há 2s e o intervalo é 5s: a campanha não sai por esse número agora", async () => {
-    mundo.ledger.set("principal", [new Date(AGORA.getTime() - 2_000)]);
-    const r = await rodarUmaRodadaDeCampanha(cenario(), AGORA);
-    expect(mundo.envios).toEqual([]);
+  it("⭐ agent sent 2s ago with a 5s interval: campaign cannot use this number now", async () => {
+    world.ledger.set("principal", [new Date(NOW.getTime() - 2_000)]);
+    const r = await rodarUmaRodadaDeCampanha(scenario(), NOW);
+    expect(world.envios).toEqual([]);
     expect(r.enviadas).toBe(0);
     expect(r.detalhe).toContain("camp-a:canal:sem_numero_livre");
   });
 
-  it("controle: com o intervalo cumprido (10s atrás), ela sai", async () => {
-    mundo.ledger.set("principal", [new Date(AGORA.getTime() - 10_000)]);
-    const r = await rodarUmaRodadaDeCampanha(cenario(), AGORA);
-    expect(mundo.envios).toEqual(["conv:ana:principal"]);
+  it("control: elapsed interval after 10s allows sending", async () => {
+    world.ledger.set("principal", [new Date(NOW.getTime() - 10_000)]);
+    const r = await rodarUmaRodadaDeCampanha(scenario(), NOW);
+    expect(world.envios).toEqual(["conv:ana:principal"]);
     expect(r.enviadas).toBe(1);
   });
 });
 
-describe("rodada: o número que falou por uma campanha é o PRINCIPAL de outra", () => {
+describe("round: a number used by one campaign is another campaign's PRIMARY", () => {
   beforeEach(() => {
-    mundo.knobs = { ...PACING_DEFAULTS };
+    world.knobs = { ...PACING_DEFAULTS };
   });
 
-  it("⭐ em 3 rodadas, B sai por X nas 3 e V nunca manda 2 na mesma rodada", async () => {
+  it("⭐ across 3 rounds, B uses X all 3 times and V never sends twice in one round", async () => {
     const admin = fakeAdmin({
       campaigns: [
-        campanha("camp-a", "pa", "2026-10-20T11:00:00.000Z"),
-        campanha("camp-b", "V", "2026-10-20T11:00:05.000Z"),
+        campaign("camp-a", "pa", "2026-10-20T11:00:00.000Z"),
+        campaign("camp-b", "V", "2026-10-20T11:00:05.000Z"),
       ],
       campaign_recipients: [
-        pendente("r-a1", "camp-a", "ana"),
-        pendente("r-a2", "camp-a", "ana2"),
-        pendente("r-a3", "camp-a", "ana3"),
-        pendente("r-b1", "camp-b", "bia"),
-        pendente("r-b2", "camp-b", "bia2"),
-        pendente("r-b3", "camp-b", "bia3"),
+        pending("r-a1", "camp-a", "ana"),
+        pending("r-a2", "camp-a", "ana2"),
+        pending("r-a3", "camp-a", "ana3"),
+        pending("r-b1", "camp-b", "bia"),
+        pending("r-b2", "camp-b", "bia2"),
+        pending("r-b3", "camp-b", "bia3"),
       ],
       campaign_channel_sessions: [
         { organization_id: "org-1", campaign_id: "camp-a", channel_session_id: "V" },
         { organization_id: "org-1", campaign_id: "camp-b", channel_session_id: "X" },
       ],
-      channel_sessions: [canal("pa", "STOPPED"), canal("V", "WORKING"), canal("X", "WORKING")],
+      channel_sessions: [channel("pa", "STOPPED"), channel("V", "WORKING"), channel("X", "WORKING")],
     });
 
-    for (let rodada = 0; rodada < 3; rodada++) {
-      const antesV = mundo.ledger.get("V")?.length ?? 0;
-      await rodarUmaRodadaDeCampanha(admin, new Date(AGORA.getTime() + rodada * 60_000));
-      expect((mundo.ledger.get("V")?.length ?? 0) - antesV).toBeLessThanOrEqual(1);
+    for (let run = 0; run < 3; run++) {
+      const beforeV = world.ledger.get("V")?.length ?? 0;
+      await rodarUmaRodadaDeCampanha(admin, new Date(NOW.getTime() + run * 60_000));
+      expect((world.ledger.get("V")?.length ?? 0) - beforeV).toBeLessThanOrEqual(1);
     }
-    expect(mundo.envios.filter((c) => c.startsWith("conv:bia"))).toEqual([
+    expect(world.envios.filter((c) => c.startsWith("conv:bia"))).toEqual([
       "conv:bia:X",
       "conv:bia2:X",
       "conv:bia3:X",
     ]);
-    expect(mundo.ledger.get("V")).toHaveLength(3);
+    expect(world.ledger.get("V")).toHaveLength(3);
   });
 });
 
-describe("rodada: o teto de números por rodada conta campanhas, não a união com os vinculados", () => {
-  const SETE = 7;
+describe("round: number limit counts campaigns, not the union with linked numbers", () => {
+  const SEVEN = 7;
 
-  function cenario(n: number, principal: (i: number) => Linha, vinculado: (i: number) => Linha) {
+  function scenario(n: number, primary: (i: number) => Row, linked: (i: number) => Row) {
     const ids = Array.from({ length: n }, (_, i) => i);
     return fakeAdmin({
-      campaigns: ids.map((i) => campanha(`camp-${i}`, `p${i}`, `2026-10-20T11:00:${String(i).padStart(2, "0")}.000Z`)),
+      campaigns: ids.map((i) => campaign(`camp-${i}`, `p${i}`, `2026-10-20T11:00:${String(i).padStart(2, "0")}.000Z`)),
       campaign_recipients: ids.flatMap((i) =>
-        [0, 1, 2].map((k) => pendente(`r-${i}-${k}`, `camp-${i}`, `c${i}x${k}`)),
+        [0, 1, 2].map((k) => pending(`r-${i}-${k}`, `camp-${i}`, `c${i}x${k}`)),
       ),
       campaign_channel_sessions: ids.map((i) => ({
         organization_id: "org-1",
         campaign_id: `camp-${i}`,
         channel_session_id: `v${i}`,
       })),
-      channel_sessions: ids.flatMap((i) => [principal(i), vinculado(i)]),
+      channel_sessions: ids.flatMap((i) => [primary(i), linked(i)]),
     });
   }
 
-  async function tresRodadas(admin: ReturnType<typeof fakeAdmin>) {
-    for (let rodada = 0; rodada < 3; rodada++) {
-      const antes = new Map([...mundo.ledger].map(([n, e]) => [n, e.length]));
-      await rodarUmaRodadaDeCampanha(admin, new Date(AGORA.getTime() + rodada * 60_000));
-      for (const [numero, envios] of mundo.ledger) {
-        expect(envios.length - (antes.get(numero) ?? 0), `${numero} na rodada ${rodada}`).toBeLessThanOrEqual(1);
+  async function threeRuns(admin: ReturnType<typeof fakeAdmin>) {
+    for (let run = 0; run < 3; run++) {
+      const before = new Map([...world.ledger].map(([n, e]) => [n, e.length]));
+      await rodarUmaRodadaDeCampanha(admin, new Date(NOW.getTime() + run * 60_000));
+      for (const [number, sends] of world.ledger) {
+        expect(sends.length - (before.get(number) ?? 0), `${number} na rodada ${run}`).toBeLessThanOrEqual(1);
       }
     }
-    return Array.from({ length: SETE }, (_, i) => mundo.envios.filter((c) => c.startsWith(`conv:c${i}x`)).length);
+    return Array.from({ length: SEVEN }, (_, i) => world.envios.filter((c) => c.startsWith(`conv:c${i}x`)).length);
   }
 
-  for (const [nome, knobs] of [
+  for (const [name, knobs] of [
     ["PACING_DEFAULTS", { ...PACING_DEFAULTS }],
     ["throttle 0", { ...PACING_DEFAULTS, throttleMs: 0, jitterMaxMs: 0 }],
   ] as const) {
-    describe(nome, () => {
+    describe(name, () => {
       beforeEach(() => {
-        mundo.knobs = knobs;
+        world.knobs = knobs;
       });
 
-      it("⭐ 7 campanhas com o principal fora do ar: todas mandam 3 em 3 rodadas", async () => {
-        const admin = cenario(SETE, (i) => canal(`p${i}`, "STOPPED"), (i) => canal(`v${i}`, "WORKING"));
-        expect(await tresRodadas(admin)).toEqual(Array(SETE).fill(3));
+      it("⭐ 7 campaigns with offline primary numbers all send 3 times across 3 rounds", async () => {
+        const admin = scenario(SEVEN, (i) => channel(`p${i}`, "STOPPED"), (i) => channel(`v${i}`, "WORKING"));
+        expect(await threeRuns(admin)).toEqual(Array(SEVEN).fill(3));
       });
 
-      it("⭐ 7 campanhas com o principal no ar sem limite e o vinculado com limite: todas mandam 3", async () => {
-        // `escolherNumero` põe a folga nula por último: todas saem pelo vN.
-        const admin = cenario(
-          SETE,
-          (i) => canal(`p${i}`, "WORKING"),
-          (i) => ({ ...canal(`v${i}`, "WORKING"), daily_message_limit: 200 }),
+      it("⭐ 7 campaigns with unlimited online primaries and limited linked numbers all send 3 times", async () => {
+
+        const admin = scenario(
+          SEVEN,
+          (i) => channel(`p${i}`, "WORKING"),
+          (i) => ({ ...channel(`v${i}`, "WORKING"), daily_message_limit: 200 }),
         );
-        expect(await tresRodadas(admin)).toEqual(Array(SETE).fill(3));
-        expect([...mundo.ledger.keys()].every((n) => n.startsWith("v"))).toBe(true);
+        expect(await threeRuns(admin)).toEqual(Array(SEVEN).fill(3));
+        expect([...world.ledger.keys()].every((n) => n.startsWith("v"))).toBe(true);
       });
 
-      it("controle do teto: com NUMEROS_POR_RODADA + 1 campanhas, a última espera a rodada", async () => {
+      it("limit control: with NUMEROS_POR_RODADA + 1 campaigns, the last waits", async () => {
         const n = NUMEROS_POR_RODADA + 1;
-        const admin = cenario(n, (i) => canal(`p${i}`, "STOPPED"), (i) => canal(`v${i}`, "WORKING"));
-        const r = await rodarUmaRodadaDeCampanha(admin, AGORA);
+        const admin = scenario(n, (i) => channel(`p${i}`, "STOPPED"), (i) => channel(`v${i}`, "WORKING"));
+        const r = await rodarUmaRodadaDeCampanha(admin, NOW);
         expect(r.enviadas).toBe(NUMEROS_POR_RODADA);
         expect(r.detalhe).not.toContain(`camp-${n - 1}`);
-        expect(mundo.envios.some((c) => c.startsWith(`conv:c${n - 1}x`))).toBe(false);
+        expect(world.envios.some((c) => c.startsWith(`conv:c${n - 1}x`))).toBe(false);
       });
     });
   }
 });
 
-describe("rodada: a campanha RÁPIDA fala em rajada, e o número dela sai do rodízio das seguintes", () => {
+describe("round: FAST campaign bursts and its number leaves subsequent campaigns' rotation", () => {
   beforeEach(() => {
-    mundo.knobs = { ...PACING_DEFAULTS, throttleMs: 0, jitterMaxMs: 0 };
+    world.knobs = { ...PACING_DEFAULTS, throttleMs: 0, jitterMaxMs: 0 };
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(AGORA);
+    vi.setSystemTime(NOW);
   });
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  const comModelo = (id: string, campanhaId: string, contato: string): Linha => ({
-    ...pendente(id, campanhaId, contato),
-    variables: { modelo: { "1": contato } },
+  const withTemplate = (id: string, campaignId: string, contact: string): Row => ({
+    ...pending(id, campaignId, contact),
+    variables: { modelo: { "1": contact } },
   });
 
-  function cenario(vinculadoDaGradual: string) {
+  function scenario(linkedOfGradual: string) {
     return fakeAdmin({
       campaigns: [
         {
-          ...campanha("camp-r", "pr", "2026-10-20T11:00:00.000Z"),
+          ...campaign("camp-r", "pr", "2026-10-20T11:00:00.000Z"),
           message_mode: "template",
           provider_template_name: "promo",
           provider_template_language: "pt_BR",
           velocidade: "rapida",
         },
-        campanha("camp-g", "pg", "2026-10-20T11:00:05.000Z"),
+        campaign("camp-g", "pg", "2026-10-20T11:00:05.000Z"),
       ],
       campaign_recipients: [
-        comModelo("r-r1", "camp-r", "rui"),
-        comModelo("r-r2", "camp-r", "rui2"),
-        comModelo("r-r3", "camp-r", "rui3"),
-        pendente("r-g1", "camp-g", "gil"),
+        withTemplate("r-r1", "camp-r", "rui"),
+        withTemplate("r-r2", "camp-r", "rui2"),
+        withTemplate("r-r3", "camp-r", "rui3"),
+        pending("r-g1", "camp-g", "gil"),
       ],
       campaign_channel_sessions: [
         { organization_id: "org-1", campaign_id: "camp-r", channel_session_id: "V" },
-        { organization_id: "org-1", campaign_id: "camp-g", channel_session_id: vinculadoDaGradual },
+        { organization_id: "org-1", campaign_id: "camp-g", channel_session_id: linkedOfGradual },
       ],
       channel_sessions: [
-        canal("pr", "STOPPED"),
-        canal("pg", "STOPPED"),
-        { ...canal("V", "WORKING"), provider: OFICIAL_DO_TESTE },
-        { ...canal("X", "WORKING"), provider: OFICIAL_DO_TESTE },
+        channel("pr", "STOPPED"),
+        channel("pg", "STOPPED"),
+        { ...channel("V", "WORKING"), provider: OFFICIAL_OF_TEST },
+        { ...channel("X", "WORKING"), provider: OFFICIAL_OF_TEST },
       ],
     });
   }
 
-  it("⭐ a rápida manda as 3 por V na mesma rodada, e a gradual que divide V espera", async () => {
-    const r = await rodarUmaRodadaDeCampanha(cenario("V"), AGORA);
-    expect(mundo.envios).toEqual(["conv:rui:V", "conv:rui2:V", "conv:rui3:V"]);
+  it("⭐ fast campaign sends all 3 through V in one round; gradual campaign sharing V waits", async () => {
+    const r = await rodarUmaRodadaDeCampanha(scenario("V"), NOW);
+    expect(world.envios).toEqual(["conv:rui:V", "conv:rui2:V", "conv:rui3:V"]);
     expect(r.detalhe).toContain("camp-g:canal:sem_numero_livre");
   });
 
-  it("controle: com outro vinculado livre, a gradual sai na mesma rodada", async () => {
-    const r = await rodarUmaRodadaDeCampanha(cenario("X"), AGORA);
-    expect(mundo.envios).toEqual(["conv:rui:V", "conv:rui2:V", "conv:rui3:V", "conv:gil:X"]);
+  it("control: with another linked number free, gradual sends in the same round", async () => {
+    const r = await rodarUmaRodadaDeCampanha(scenario("X"), NOW);
+    expect(world.envios).toEqual(["conv:rui:V", "conv:rui2:V", "conv:rui3:V", "conv:gil:X"]);
     expect(r.enviadas).toBe(4);
   });
 });
 
-describe("rodada: campanha de texto em balões (#3329)", () => {
+describe("round: text campaigns in bubbles (#3329)", () => {
   beforeEach(() => {
-    mundo.knobs = { ...PACING_DEFAULTS, throttleMs: 0, jitterMaxMs: 0 };
+    world.knobs = { ...PACING_DEFAULTS, throttleMs: 0, jitterMaxMs: 0 };
   });
 
-  function cenario(dividir: boolean, tetoDoNumero: number | null) {
+  function scenario(divide: boolean, numberLimit: number | null) {
     return fakeAdmin({
       campaigns: [
-        { ...campanha("camp-a", "principal", "2026-10-20T11:00:00.000Z"), message_body: "A\n\nB\n\nC", split_messages: dividir },
+        { ...campaign("camp-a", "principal", "2026-10-20T11:00:00.000Z"), message_body: "A\n\nB\n\nC", split_messages: divide },
       ],
-      campaign_recipients: [pendente("r-a", "camp-a", "ana")],
+      campaign_recipients: [pending("r-a", "camp-a", "ana")],
       campaign_channel_sessions: [],
-      channel_sessions: [{ ...canal("principal", "WORKING"), daily_message_limit: tetoDoNumero }],
+      channel_sessions: [{ ...channel("principal", "WORKING"), daily_message_limit: numberLimit }],
     });
   }
 
-  it("⭐ ligada: três balões em ordem, e cada um conta no ledger do número", async () => {
-    const r = await rodarUmaRodadaDeCampanha(cenario(true, null), AGORA);
-    expect(mundo.corpos).toEqual(["A", "B", "C"]);
-    expect(mundo.ledger.get("principal")).toHaveLength(3);
+  it("⭐ enabled: three ordered bubbles, each counted in the number ledger", async () => {
+    const r = await rodarUmaRodadaDeCampanha(scenario(true, null), NOW);
+    expect(world.corpos).toEqual(["A", "B", "C"]);
+    expect(world.ledger.get("principal")).toHaveLength(3);
     expect(r.enviadas).toBe(1);
   });
 
-  it("⭐ cada balão entra no ledger no instante em que saiu: o throttle do próximo envio conta do último", async () => {
-    // Mede o ledger e a espera, sem depender do arredondamento entre o timer
-    // do host e Date.now() (o CI já observou 29 ms num setTimeout de 30 ms).
+  it("⭐ each bubble enters the ledger at send time: next-send throttle counts from the last", async () => {
+
+
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-    vi.setSystemTime(AGORA);
+    vi.setSystemTime(NOW);
     try {
-      mundo.knobs = { ...PACING_DEFAULTS, throttleMs: 30, jitterMaxMs: 0 };
-      const rodada = rodarUmaRodadaDeCampanha(cenario(true, null), AGORA);
+      world.knobs = { ...PACING_DEFAULTS, throttleMs: 30, jitterMaxMs: 0 };
+      const run = rodarUmaRodadaDeCampanha(scenario(true, null), NOW);
       await vi.advanceTimersByTimeAsync(0);
-      expect(mundo.ledger.get("principal")).toHaveLength(1);
+      expect(world.ledger.get("principal")).toHaveLength(1);
       await vi.advanceTimersByTimeAsync(29);
-      expect(mundo.ledger.get("principal")).toHaveLength(1);
+      expect(world.ledger.get("principal")).toHaveLength(1);
       await vi.advanceTimersByTimeAsync(1);
-      expect(mundo.ledger.get("principal")).toHaveLength(2);
+      expect(world.ledger.get("principal")).toHaveLength(2);
       await vi.advanceTimersByTimeAsync(29);
-      expect(mundo.ledger.get("principal")).toHaveLength(2);
+      expect(world.ledger.get("principal")).toHaveLength(2);
       await vi.advanceTimersByTimeAsync(1);
-      await rodada;
-      const ledger = (mundo.ledger.get("principal") ?? []).map((d) => d.getTime() - AGORA.getTime());
+      await run;
+      const ledger = (world.ledger.get("principal") ?? []).map((d) => d.getTime() - NOW.getTime());
       expect(ledger).toHaveLength(3);
       expect(ledger[0]).toBe(0);
       expect(ledger[1]).toBeGreaterThanOrEqual(30);
@@ -432,23 +432,23 @@ describe("rodada: campanha de texto em balões (#3329)", () => {
     }
   });
 
-  it("desligada: um balão só, com o texto inteiro", async () => {
-    await rodarUmaRodadaDeCampanha(cenario(false, null), AGORA);
-    expect(mundo.corpos).toEqual(["A\n\nB\n\nC"]);
-    expect(mundo.ledger.get("principal")).toHaveLength(1);
+  it("disabled: one bubble containing the full text", async () => {
+    await rodarUmaRodadaDeCampanha(scenario(false, null), NOW);
+    expect(world.corpos).toEqual(["A\n\nB\n\nC"]);
+    expect(world.ledger.get("principal")).toHaveLength(1);
   });
 
-  it("⭐ o teto do número é conferido para os 3 balões: com 2 de folga, não começa", async () => {
-    mundo.ledger.set("principal", [new Date(AGORA.getTime() - 3_600_000), new Date(AGORA.getTime() - 3_000_000), new Date(AGORA.getTime() - 2_000_000)]);
-    const r = await rodarUmaRodadaDeCampanha(cenario(true, 5), AGORA);
-    expect(mundo.corpos).toEqual([]);
+  it("⭐ number limit covers all 3 bubbles: with capacity for 2, does not start", async () => {
+    world.ledger.set("principal", [new Date(NOW.getTime() - 3_600_000), new Date(NOW.getTime() - 3_000_000), new Date(NOW.getTime() - 2_000_000)]);
+    const r = await rodarUmaRodadaDeCampanha(scenario(true, 5), NOW);
+    expect(world.corpos).toEqual([]);
     expect(r.detalhe).toContain("camp-a:canal:sem_numero_livre");
   });
 
-  it("controle: com 3 de folga, os 3 saem e o número chega ao teto", async () => {
-    mundo.ledger.set("principal", [new Date(AGORA.getTime() - 3_600_000), new Date(AGORA.getTime() - 3_000_000)]);
-    await rodarUmaRodadaDeCampanha(cenario(true, 5), AGORA);
-    expect(mundo.corpos).toEqual(["A", "B", "C"]);
-    expect(mundo.ledger.get("principal")).toHaveLength(5);
+  it("control: with capacity for 3, all send and the number reaches its limit", async () => {
+    world.ledger.set("principal", [new Date(NOW.getTime() - 3_600_000), new Date(NOW.getTime() - 3_000_000)]);
+    await rodarUmaRodadaDeCampanha(scenario(true, 5), NOW);
+    expect(world.corpos).toEqual(["A", "B", "C"]);
+    expect(world.ledger.get("principal")).toHaveLength(5);
   });
 });

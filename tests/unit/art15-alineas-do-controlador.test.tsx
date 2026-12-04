@@ -15,38 +15,38 @@ import {
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-// `useT` real exige o provider de idioma; aqui o que se mede é o TEXTO na tela
-// e o payload do PATCH, não a tradução — essa é da cerca de i18n.
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+
+
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 const cli = vi.hoisted(() => ({
-  patch: vi.fn(async (_path: string, _body: unknown): Promise<unknown> => undefined),
+  patch: vi.fn(async (path: string, body: unknown): Promise<unknown> => undefined),
 }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { patch: cli.patch } }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const estado: { settings: Record<string, unknown>; erroDeLeitura: boolean; updates: unknown[] } = {
+const state: { settings: Record<string, unknown>; erroDeLeitura: boolean; updates: unknown[] } = {
   settings: {},
   erroDeLeitura: false,
   updates: [],
 };
 
-// O mesmo cliente-admin dublê de `assinatura-rota.test.ts`: `select().eq()`
-// para a leitura e `update().eq()` para a escrita, com o estado em `estado`.
+
+
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => ({
       select: () => ({
         eq: () => ({
           maybeSingle: async () =>
-            estado.erroDeLeitura
+            state.erroDeLeitura
               ? { data: null, error: { message: "falhou" } }
-              : { data: { settings: estado.settings }, error: null },
+              : { data: { settings: state.settings }, error: null },
         }),
       }),
       update: (patch: { settings: Record<string, unknown> }) => ({
         eq: async () => {
-          estado.updates.push(patch);
-          estado.settings = patch.settings;
+          state.updates.push(patch);
+          state.settings = patch.settings;
           return { error: null };
         },
       }),
@@ -57,7 +57,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 const { PATCH } = await import("@/app/api/v1/settings/art15/route");
 const { Art15Form } = await import("@/app/app/settings/tenant/_art15");
 
-function sessao(role: Role) {
+function session(role: Role) {
   const user: AuthUser = {
     id: "22222222-2222-4222-8222-222222222222",
     email: "a@example.com",
@@ -74,49 +74,49 @@ function sessao(role: Role) {
   );
 }
 
-const patch = (corpo: unknown) =>
+const patch = (bodyLocal: unknown) =>
   PATCH(
     new NextRequest("http://localhost/api/v1/settings/art15", {
       method: "PATCH",
-      body: JSON.stringify(corpo),
+      body: JSON.stringify(bodyLocal),
       headers: { "content-type": "application/json" },
     }),
   );
 
-const CHEIO = {
+const FULL = {
   finalidades: "Atendimento ao cliente, gestão de pedidos e faturação.",
   destinatarios: "Prestadores de alojamento e de e-mail, dentro da UE.",
   prazo_conservacao: "5 anos depois do último contato.",
 };
 
 beforeEach(() => {
-  estado.settings = { routing: { mode: "round_robin" }, campanhas: { x: 1 } };
-  estado.erroDeLeitura = false;
-  estado.updates = [];
+  state.settings = { routing: { mode: "round_robin" }, campanhas: { x: 1 } };
+  state.erroDeLeitura = false;
+  state.updates = [];
   vi.mocked(audit).mockClear();
   cli.patch.mockClear();
 });
 
-describe("/api/v1/settings/art15 — a entrada que faltava", () => {
-  it("grava settings.art15 SEM apagar as outras chaves, e audita org.art15_updated", async () => {
-    sessao("admin");
-    const res = await patch(CHEIO);
+describe("/api/v1/settings/art15 — the missing entry", () => {
+  it("writes settings.art15 WITHOUT deleting the other keys, and audits org.art15_updated", async () => {
+    session("admin");
+    const res = await patch(FULL);
     expect(res.status).toBe(200);
-    expect(estado.settings).toEqual({
+    expect(state.settings).toEqual({
       routing: { mode: "round_robin" },
       campanhas: { x: 1 },
-      art15: CHEIO,
+      art15: FULL,
     });
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({ action: "org.art15_updated", organizationId: ORG }),
     );
-    // O que a tela devolve é o que o relatório lê: a MESMA função do PDF.
-    expect(art15DoControlador(estado.settings)).toEqual(CHEIO);
+
+    expect(art15DoControlador(state.settings)).toEqual(FULL);
     expect(NAO_INFORMADO_PELO_CONTROLADOR).toBe("not provided by the controller");
   });
 
-  it("o campo em branco vira null — o documento segue dizendo que não foi informado", async () => {
-    sessao("admin");
+  it("the blank field becomes null — the document continues saying that it was not informed", async () => {
+    session("admin");
     expect(
       (
         await patch({
@@ -126,15 +126,15 @@ describe("/api/v1/settings/art15 — a entrada que faltava", () => {
         })
       ).status,
     ).toBe(200);
-    expect(estado.settings.art15).toEqual({
+    expect(state.settings.art15).toEqual({
       finalidades: null,
       destinatarios: null,
       prazo_conservacao: null,
     });
-    const lido = art15DoControlador(estado.settings);
-    expect(lido.finalidades).toBeNull();
-    expect(lido.destinatarios).toBeNull();
-    expect(lido.prazo_conservacao).toBeNull();
+    const read = art15DoControlador(state.settings);
+    expect(read.finalidades).toBeNull();
+    expect(read.destinatarios).toBeNull();
+    expect(read.prazo_conservacao).toBeNull();
   });
 
   it.each([
@@ -143,59 +143,59 @@ describe("/api/v1/settings/art15 — a entrada que faltava", () => {
     ["prazo acima de 500", { prazo_conservacao: "x".repeat(501) }],
     ["nada no corpo", null],
     ["tipo errado", { finalidades: 42 }],
-  ])("%s: 422 do próprio schema e nada gravado", async (_rotulo, corpo) => {
-    sessao("admin");
-    expect((await patch(corpo)).status).toBe(422);
-    expect(estado.updates).toHaveLength(0);
+  ])("%s: 422 from the schema itself and nothing recorded", async (label, bodyLocal) => {
+    session("admin");
+    expect((await patch(bodyLocal)).status).toBe(422);
+    expect(state.updates).toHaveLength(0);
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 
-  it("leitura que falhou NÃO vira gravação (regravaria o settings só com esta chave)", async () => {
-    sessao("admin");
-    estado.erroDeLeitura = true;
-    expect((await patch(CHEIO)).status).toBe(500);
-    expect(estado.updates).toHaveLength(0);
+  it("Failed reading does NOT become recording (I would rewrite the settings only with this key)", async () => {
+    session("admin");
+    state.erroDeLeitura = true;
+    expect((await patch(FULL)).status).toBe(500);
+    expect(state.updates).toHaveLength(0);
   });
 
-  it("manager não declara alíneas perante a autoridade de supervisão (403)", async () => {
-    sessao("manager");
-    expect((await patch(CHEIO)).status).toBe(403);
-    expect(estado.updates).toHaveLength(0);
+  it("manager does not declare items before the supervisory authority (403)", async () => {
+    session("manager");
+    expect((await patch(FULL)).status).toBe(403);
+    expect(state.updates).toHaveLength(0);
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 });
 
-describe("o cartão de Configurações › Empresa", () => {
-  it("existe fora do Brasil e não existe no Brasil (LGPD não tem esta seção)", () => {
+describe("the Settings › Company card", () => {
+  it("exists outside Brazil and does not exist in Brazil (LGPD does not have this section)", () => {
     expect(alineasDoArt15Visiveis("PT")).toBe(true);
     expect(alineasDoArt15Visiveis("ES")).toBe(true);
     expect(alineasDoArt15Visiveis("BR")).toBe(false);
-    // `null` de país É Brasil (migration 0277) — a mesma convenção do seletor.
+
     expect(alineasDoArt15Visiveis(null)).toBe(false);
   });
 
-  it("renderiza exatamente as três alíneas da issue, com os limites do schema", () => {
+  it("renders exactly the three paragraphs of the issue, with the limits of the schema", () => {
     render(
       <Art15Form pais="PT" initial={{ finalidades: "", destinatarios: "", prazo_conservacao: "" }} />,
     );
-    const campos = screen.getAllByRole("textbox") as HTMLTextAreaElement[];
-    expect(campos, "a tela precisa ter exatamente os três campos pedidos").toHaveLength(3);
-    expect(campos.map((c) => c.maxLength)).toEqual([2000, 2000, 500]);
-    expect(campos.map((c) => c.id)).toEqual([
+    const fields = screen.getAllByRole("textbox") as HTMLTextAreaElement[];
+    expect(fields, "a tela precisa ter exatamente os três campos pedidos").toHaveLength(3);
+    expect(fields.map((c) => c.maxLength)).toEqual([2000, 2000, 500]);
+    expect(fields.map((c) => c.id)).toEqual([
       "art15-finalidades",
       "art15-destinatarios",
       "art15-prazo_conservacao",
     ]);
-    const rotulos = [...document.querySelectorAll("label")].map((l) => l.textContent ?? "");
-    for (const letra of ["Purposes of processing (point (a))", "Data recipients (point (c))", "Data retention period (point (d))"]) {
-      expect(rotulos.join(" ")).toContain(letra);
+    const labels = [...document.querySelectorAll("label")].map((l) => l.textContent ?? "");
+    for (const letter of ["Purposes of processing (point (a))", "Data recipients (point (c))", "Data retention period (point (d))"]) {
+      expect(labels.join(" ")).toContain(letter);
     }
-    // A tela e o PDF devem explicar o mesmo resultado para campos vazios.
+
     expect(screen.getByText(/«not provided by the controller»/)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/controlador|responsável pelo tratamento/i);
   });
 
-  it("salvar manda os três textos para /api/v1/settings/art15", async () => {
+  it("saving sends the three texts to /api/v1/settings/art15", async () => {
     render(
       <Art15Form
         pais="PT"

@@ -33,7 +33,7 @@ function store(prior: "nenhum" | "requested" | "accepted" | "vetoed" | "failed")
   };
 }
 
-function fakeDb(respostas: Array<Record<string, unknown>[]>): Queryable & { sqls: string[]; params: unknown[][] } {
+function fakeDb(responses: Array<Record<string, unknown>[]>): Queryable & { sqls: string[]; params: unknown[][] } {
   const sqls: string[] = [];
   const params: unknown[][] = [];
   return {
@@ -42,36 +42,36 @@ function fakeDb(respostas: Array<Record<string, unknown>[]>): Queryable & { sqls
     query: vi.fn(async (sql: string, p?: unknown[]) => {
       sqls.push(sql);
       params.push(p ?? []);
-      return { rows: respostas.shift() ?? [], rowCount: 0 };
+      return { rows: responses.shift() ?? [], rowCount: 0 };
     }) as unknown as Queryable["query"],
   };
 }
 
-describe("sendWithLedger só procura a mensagem no replay", () => {
-  it("chave nova (create ok) não consulta messages e envia com id = chave", async () => {
+describe("sendWithLedger only looks for the message in replay", () => {
+  it("new key (create ok) does not query messages and sends with id = key", async () => {
     const db = store("nenhum");
-    const send = vi.fn(async (_k: string, id: string) => ({ id, status: "sent" }));
+    const send = vi.fn(async (k: string, id: string) => ({ id, status: "sent" }));
     expect((await sendWithLedger(db, intent, send)).kind).toBe("sent");
     expect(db.message).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledWith("ledger-novo", "ledger-novo");
   });
 
-  it("rotate (falha anterior) gera chave nova e também não consulta messages", async () => {
+  it("rotate (previous failure) generates new key and also does not consult messages", async () => {
     const db = store("failed");
-    const send = vi.fn(async (_k: string, id: string) => ({ id, status: "sent" }));
+    const send = vi.fn(async (k: string, id: string) => ({ id, status: "sent" }));
     expect((await sendWithLedger(db, intent, send)).kind).toBe("sent");
     expect(db.message).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledWith("ledger-rodado", "ledger-rodado");
   });
 
-  it("23505 em requested consulta messages pela chave antiga (o replay que reconcilia)", async () => {
+  it("23505 in requested query messages for the old key (the replay that reconciles)", async () => {
     const db = store("requested");
-    const send = vi.fn(async (_k: string, id: string) => ({ id, status: "sent" }));
+    const send = vi.fn(async (k: string, id: string) => ({ id, status: "sent" }));
     await sendWithLedger(db, intent, send);
     expect(db.message).toHaveBeenCalledWith("org", "ledger-original");
   });
 
-  it("already_sent e vetoed seguem sem transporte e sem consulta", async () => {
+  it("already_sent and vetoed continue without transport and without consultation", async () => {
     for (const [prior, kind] of [["accepted", "already_sent"], ["vetoed", "blocked"]] as const) {
       const db = store(prior);
       const send = vi.fn();
@@ -82,8 +82,8 @@ describe("sendWithLedger só procura a mensagem no replay", () => {
   });
 });
 
-describe("store.message busca pela PK e só cai no metadata se a PK não achar", () => {
-  it("pg: achou pela PK → uma query só, sem metadata", async () => {
+describe("store.message searches for the PK and only ends up in the metadata if the PK doesn't find it", () => {
+  it("pg: found via PK → just one query, without metadata", async () => {
     const db = fakeDb([[{ id: "k", status: "sent" }]]);
     expect(await pgSendLedger(db).message("org", "k")).toEqual({ id: "k", status: "sent" });
     expect(db.sqls).toHaveLength(1);
@@ -92,76 +92,76 @@ describe("store.message busca pela PK e só cai no metadata se a PK não achar",
     expect(db.params[0]).toEqual(["org", "k"]);
   });
 
-  it("pg: PK vazia → reserva pelo metadata (linha anterior à convenção)", async () => {
+  it("pg: empty PK → reservation by metadata (line before convention)", async () => {
     const db = fakeDb([[], [{ id: "antiga", status: "queued" }]]);
     expect(await pgSendLedger(db).message("org", "k")).toEqual({ id: "antiga", status: "queued" });
     expect(db.sqls[1]).toContain("metadata->>'idempotency_key'");
   });
 
-  it("supabase: achou pela PK → não consulta metadata", async () => {
-    const filtros: Array<Array<[string, unknown]>> = [];
-    const respostas = [{ data: { id: "k", status: "sent" }, error: null }];
+  it("supabase: found by PK → does not query metadata", async () => {
+    const filters: Array<Array<[string, unknown]>> = [];
+    const responses = [{ data: { id: "k", status: "sent" }, error: null }];
     const from = vi.fn(() => {
       const eqs: Array<[string, unknown]> = [];
-      filtros.push(eqs);
+      filters.push(eqs);
       const q = {
         select: () => q,
         eq: (c: string, v: unknown) => (eqs.push([c, v]), q),
         limit: () => q,
-        maybeSingle: async () => respostas.shift() ?? { data: null, error: null },
+        maybeSingle: async () => responses.shift() ?? { data: null, error: null },
       };
       return q;
     });
     const sb = { from } as unknown as SupabaseClient;
     expect(await supabaseSendLedger(sb).message("org", "k")).toEqual({ id: "k", status: "sent" });
-    expect(filtros).toEqual([[["organization_id", "org"], ["id", "k"]]]);
+    expect(filters).toEqual([[["organization_id", "org"], ["id", "k"]]]);
   });
 });
 
-describe("pacing: sem varrer o histórico do número", () => {
-  it("dois subselects pelo índice, mesmo lastSentAt/sentToday", async () => {
-    const ultimo = new Date("2026-10-02T13:00:00Z");
-    const db = fakeDb([[{ last_sent_at: ultimo, sent_today: "3" }]]);
-    const estado = await loadPacingState(db, "org", "sess", {
+describe("pacing: without scanning number history", () => {
+  it("two subselects by index, same lastSentAt/sentToday", async () => {
+    const last = new Date("2026-10-02T13:00:00Z");
+    const db = fakeDb([[{ last_sent_at: last, sent_today: "3" }]]);
+    const state = await loadPacingState(db, "org", "sess", {
       now: new Date("2026-10-02T15:00:00Z"),
       timezone: "America/Sao_Paulo",
       numberActivatedAt: null,
     });
-    expect(estado).toEqual({ lastSentAt: ultimo, sentToday: 3, numberActivatedAt: null });
+    expect(state).toEqual({ lastSentAt: last, sentToday: 3, numberActivatedAt: null });
     const sql = (db.sqls[0] ?? "").replace(/\s+/g, " ");
     expect(sql).not.toMatch(/filter|max\(/i);
     expect(sql).toContain("order by sent_at desc limit 1");
-    // Resposta não gasta o teto do dia (9061): a contagem exclui a coluna `resposta`.
+
     expect(sql).toMatch(/and sent_at >= \$3 and not resposta\) as sent_today/);
-    // Meia-noite de São Paulo = 03:00Z: o início do dia vem do `now` injetado.
+
     expect(db.params[0]).toEqual(["org", "sess", new Date("2026-10-02T03:00:00Z")]);
   });
 
-  it("número sem envio nenhum continua lastSentAt null e sentToday 0", async () => {
+  it("number without sending none remains lastSentAt null and sentToday 0", async () => {
     const db = fakeDb([[{ last_sent_at: null, sent_today: "0" }]]);
-    const estado = await loadPacingState(db, "org", "sess", {
+    const state = await loadPacingState(db, "org", "sess", {
       now: new Date(),
       timezone: "America/Sao_Paulo",
       numberActivatedAt: null,
     });
-    expect(estado).toMatchObject({ lastSentAt: null, sentToday: 0 });
+    expect(state).toMatchObject({ lastSentAt: null, sentToday: 0 });
   });
 });
 
-describe("disclosure: primeiro outbound pergunta se existe, não conta", () => {
-  it("exists no lugar de count; 0 só quando não há aceito", async () => {
-    const com = fakeDb([[{ existe: true }]]);
-    expect(await countPriorAcceptedSends(com, "org", "contact")).toBe(1);
-    expect(com.sqls[0]).toMatch(/select exists\(/);
-    expect(com.sqls[0]).not.toMatch(/count\(/);
-    expect(com.params[0]).toEqual(["org", "contact"]);
-    const sem = fakeDb([[{ existe: false }]]);
-    expect(await countPriorAcceptedSends(sem, "org", "contact")).toBe(0);
+describe("disclosure: first outbound asks if it exists, it doesn’t count", () => {
+  it("exists instead of count; 0 only when there is no acceptance", async () => {
+    const withValue = fakeDb([[{ existe: true }]]);
+    expect(await countPriorAcceptedSends(withValue, "org", "contact")).toBe(1);
+    expect(withValue.sqls[0]).toMatch(/select exists\(/);
+    expect(withValue.sqls[0]).not.toMatch(/count\(/);
+    expect(withValue.params[0]).toEqual(["org", "contact"]);
+    const without = fakeDb([[{ existe: false }]]);
+    expect(await countPriorAcceptedSends(without, "org", "contact")).toBe(0);
   });
 });
 
-describe("/healthz: só a fila viva, pelos índices parciais", () => {
-  it("duas contagens por status, sem group by", async () => {
+describe("/healthz: only the live queue, based on partial indexes", () => {
+  it("two counts per status, no group by", async () => {
     const db = fakeDb([[{ pending: 4, running: 1 }]]);
     expect(await profundidadeDaFilaViva(db)).toEqual({ pending: 4, running: 1 });
     expect(db.sqls[0]).not.toMatch(/group by/i);
@@ -169,19 +169,19 @@ describe("/healthz: só a fila viva, pelos índices parciais", () => {
     expect(db.sqls[0]).toContain("where status = 'running'");
   });
 
-  it("o handler do worker usa a função, não o group by antigo", () => {
-    // O handler do `/healthz` mora em `healthz.ts` desde a #2505.
+  it("the worker handler uses the function, not the old group by", () => {
+
     const main = readFileSync(join(process.cwd(), "workers", "agent-worker", "healthz.ts"), "utf8");
     expect(main).toContain("await profundidadeDaFilaViva(pool)");
-    const inicio = main.indexOf("const uptime_s");
-    // O fim procurado DEPOIS do início: há um `respond(res, 503` antes dele (a
-    // checagem do banco), e com ele o recorte saía vazio e a asserção passava sem ler nada.
-    const healthz = main.slice(inicio, main.indexOf("respond(res, 503", inicio));
+    const start = main.indexOf("const uptime_s");
+
+
+    const healthz = main.slice(start, main.indexOf("respond(res, 503", start));
     expect(healthz).toContain("profundidadeDaFilaViva(pool)");
     expect(healthz).not.toMatch(/group by/i);
   });
 
-  it("os índices de que as queries dependem existem no baseline", () => {
+  it("the indices that the queries depend on exist in the baseline", () => {
     const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
     expect(baseline).toMatch(/idx_job_queue_claim on job_queue \(status, run_after\) where status = 'pending'/);
     expect(baseline).toMatch(/idx_job_queue_running\s+on job_queue \(status\) where status = 'running'/);

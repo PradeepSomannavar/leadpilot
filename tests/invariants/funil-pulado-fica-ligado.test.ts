@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { sql, lastLine } from "./gov-helpers";
 
-/** Um tenant com o funil que `trg_seed_default_pipeline_for_org` semeia. */
-function criarTenant(slug: string): { org: string; pipeline: string } {
+
+function createTenant(slug: string): { org: string; pipeline: string } {
   const out = sql(`
     insert into public.organizations (slug, display_name, legal_name, status)
     values ('${slug}', '${slug}', '${slug}', 'active')
@@ -17,7 +17,7 @@ function criarTenant(slug: string): { org: string; pipeline: string } {
   return { org: org ?? "", pipeline: pipeline ?? "" };
 }
 
-function pularOPassoDoFunil(org: string): void {
+function skipStepOfPipeline(org: string): void {
   sql(`
     update public.organizations
        set onboarding_state = coalesce(onboarding_state, '{}'::jsonb)
@@ -26,8 +26,8 @@ function pularOPassoDoFunil(org: string): void {
   `);
 }
 
-/** `total|quantas_com_hint` — a mesma régua da 0156. */
-function quadro(pipeline: string): string {
+
+function board(pipeline: string): string {
   return lastLine(
     sql(`
       select count(*)::text || '|' ||
@@ -37,16 +37,16 @@ function quadro(pipeline: string): string {
   );
 }
 
-describe("2451 · quem pula o passo do funil não fica com o agente mudo", () => {
-  it("a organização que pulou termina com as etapas semeadas ligadas", () => {
-    const { org, pipeline } = criarTenant("inv-2451-pulado");
+describe("2451 · whoever skips the funnel step does not get the mute agent", () => {
+  it("the skipped organization ends with the seeded steps linked", () => {
+    const { org, pipeline } = createTenant("inv-2451-pulado");
 
-    // A precondição do defeito: nasce mudo, como a medição da 0156.
-    expect(quadro(pipeline)).toBe("8|0");
 
-    pularOPassoDoFunil(org);
+    expect(board(pipeline)).toBe("8|0");
 
-    // O pulo fica registrado (sem isto o caso mediria "não fez nada").
+    skipStepOfPipeline(org);
+
+
     expect(
       lastLine(
         sql(`select coalesce(onboarding_state->'funil'->>'skipped', '(ausente)')
@@ -54,29 +54,29 @@ describe("2451 · quem pula o passo do funil não fica com o agente mudo", () =>
       ),
     ).toBe("true");
 
-    // E o funil semeado nasce ligado: 8 colunas, 3 com passo do agente.
-    expect(quadro(pipeline)).toBe("8|3");
+
+    expect(board(pipeline)).toBe("8|3");
   });
 
-  it("liga o passo que a coluna significa, e só esse", () => {
-    const { org, pipeline } = criarTenant("inv-2451-mapeamento");
-    pularOPassoDoFunil(org);
+  it("connects the step that the column means, and only that", () => {
+    const { org, pipeline } = createTenant("inv-2451-mapeamento");
+    skipStepOfPipeline(org);
 
-    const estado = lastLine(
+    const state = lastLine(
       sql(`
         select string_agg(name || '/' || coalesce(agent_stage_hint, '-'), ', '
                          order by position)
           from public.crm_stages where pipeline_id = '${pipeline}'::uuid;
       `),
     );
-    expect(estado).toBe(
+    expect(state).toBe(
       "Carrinho abandonado/-, Aguardando pagamento/negotiating, Pago/won, " +
         "Em separação/-, Enviado/-, Entregue/-, Pós-venda/-, Cancelado/lost",
     );
 
-    // A régua que a tela do agente lê (`coberturaDoFunil`): com 'negotiating'
-    // apontado, `mudo` vira false — é o alarme que tinha de sumir.
-    const cobertura = lastLine(
+
+
+    const coverage = lastLine(
       sql(`
         select count(*) filter (
                  where agent_stage_hint in ('new','contacted','qualifying',
@@ -85,27 +85,27 @@ describe("2451 · quem pula o passo do funil não fica com o agente mudo", () =>
           from public.crm_stages where pipeline_id = '${pipeline}'::uuid;
       `),
     );
-    expect(cobertura).toBe("1");
+    expect(coverage).toBe("1");
   });
 
-  it("o funil de quem NÃO pulou continua como a 0156 deixou — e é só dele", () => {
-    // Isolamento de tenant: o pular de A não pode mexer em B, que ainda está
-    // no caminho normal do wizard.
-    const a = criarTenant("inv-2451-isol-a");
-    const b = criarTenant("inv-2451-isol-b");
+  it("the funnel of those who DIDN’T jump continues as 0156 left it — and it’s just theirs", () => {
 
-    pularOPassoDoFunil(a.org);
 
-    expect(quadro(a.pipeline)).toBe("8|3");
-    expect(quadro(b.pipeline)).toBe("8|0");
+    const a = createTenant("inv-2451-isol-a");
+    const b = createTenant("inv-2451-isol-b");
+
+    skipStepOfPipeline(a.org);
+
+    expect(board(a.pipeline)).toBe("8|3");
+    expect(board(b.pipeline)).toBe("8|0");
   });
 
-  it("pular de novo é idempotente: nada muda e nada duplica", () => {
-    const { org, pipeline } = criarTenant("inv-2451-idempotente");
-    pularOPassoDoFunil(org);
-    pularOPassoDoFunil(org);
+  it("jumping again is idempotent: nothing changes and nothing duplicates", () => {
+    const { org, pipeline } = createTenant("inv-2451-idempotente");
+    skipStepOfPipeline(org);
+    skipStepOfPipeline(org);
 
-    expect(quadro(pipeline)).toBe("8|3");
+    expect(board(pipeline)).toBe("8|3");
     expect(
       lastLine(
         sql(`select count(*)::text from public.crm_stages
@@ -115,23 +115,23 @@ describe("2451 · quem pula o passo do funil não fica com o agente mudo", () =>
   });
 });
 
-describe("2451 · o pulo não reescreve o que alguém já mapeou", () => {
-  it("hint manual na própria etapa é preservado", () => {
-    const { org, pipeline } = criarTenant("tri-2663-manual");
+describe("2451 · the jump does not rewrite what someone has already mapped", () => {
+  it("manual hint in the step itself is preserved", () => {
+    const { org, pipeline } = createTenant("tri-2663-manual");
     sql(`update public.crm_stages set agent_stage_hint = 'qualified'
           where pipeline_id = '${pipeline}'::uuid and slug = 'aguardando_pagamento';`);
-    pularOPassoDoFunil(org);
+    skipStepOfPipeline(org);
     expect(
       lastLine(sql(`select string_agg(slug || '/' || coalesce(agent_stage_hint,'-'), ',' order by position)
                      from public.crm_stages where pipeline_id = '${pipeline}'::uuid;`)),
     ).toBe("carrinho_abandonado/-,aguardando_pagamento/qualified,pago/won,em_separacao/-,enviado/-,entregue/-,pos_venda/-,cancelado/lost");
   });
 
-  it("passo já ocupado por outra etapa: o pulo não levanta erro e não duplica", () => {
-    const { org, pipeline } = criarTenant("tri-2663-colisao");
+  it("step already occupied by another step: the jump does not raise an error and does not double", () => {
+    const { org, pipeline } = createTenant("tri-2663-colisao");
     sql(`update public.crm_stages set agent_stage_hint = 'negotiating'
           where pipeline_id = '${pipeline}'::uuid and slug = 'enviado';`);
-    pularOPassoDoFunil(org);
+    skipStepOfPipeline(org);
     expect(
       lastLine(sql(`select coalesce(onboarding_state->'funil'->>'skipped','(ausente)') from public.organizations where id='${org}'::uuid;`)),
     ).toBe("true");
@@ -141,11 +141,11 @@ describe("2451 · o pulo não reescreve o que alguém já mapeou", () => {
     ).toBe("carrinho_abandonado/-,aguardando_pagamento/-,pago/won,em_separacao/-,enviado/negotiating,entregue/-,pos_venda/-,cancelado/lost");
   });
 
-  it("Pago que deixou de ser etapa de ganho não recebe won", () => {
-    const { org, pipeline } = criarTenant("tri-2663-semganho");
+  it("Payment that is no longer an earning stage does not receive a won", () => {
+    const { org, pipeline } = createTenant("tri-2663-semganho");
     sql(`update public.crm_stages set is_won = false
           where pipeline_id = '${pipeline}'::uuid and slug = 'pago';`);
-    pularOPassoDoFunil(org);
-    expect(quadro(pipeline)).toBe("8|2");
+    skipStepOfPipeline(org);
+    expect(board(pipeline)).toBe("8|2");
   });
 });

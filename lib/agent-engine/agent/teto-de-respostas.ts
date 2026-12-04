@@ -1,4 +1,4 @@
-/** TETO DE RESPOSTAS AUTOMÁTICAS POR CONVERSA NUMA JANELA (#4590). */
+
 import type pg from 'pg';
 
 import { instanteDoBanco } from '@/lib/tempo/agora';
@@ -9,52 +9,43 @@ import type { Gate, GateContext, GateVerdict } from '../guardrails/before-send';
 
 type Queryable = Pick<pg.Pool, 'query'>;
 
-const MS_POR_MINUTO = 60_000;
+const MS_BY_MINUTE = 60_000;
 
-/** Código do veto — rótulo fechado: vai ao modelo, ao log e a `before_send_traces`. */
+
 export const CODIGO_DO_TETO_DE_RESPOSTAS = 'teto_de_respostas';
 
-/** N padrão — mensagens da IA por conversa dentro da janela. */
+
 export const TETO_DE_RESPOSTAS_PADRAO = 20;
 
-/** W padrão — largura da janela, em minutos (1 h). */
+
 export const JANELA_DO_TETO_DE_RESPOSTAS_MINUTOS_PADRAO = 60;
 
 export interface TetoDeRespostasKnobs {
-  /** N — quantas respostas automáticas cabem na janela, por conversa. */
+
   porConversa: number;
-  /** W — largura da janela, em minutos. */
+
   janelaMinutos: number;
 }
 
-/**
- * O que o turno arma: os dois números e a CONVERSA. Carregar o id junto não é
- * conveniência — é o que impede meio-argumento (contagem armada sem saber de …
- */
+
 export interface TetoDeRespostasArmado extends TetoDeRespostasKnobs {
   conversationId: string;
 }
 
-/** O que os gates enxergam — ver `GateContext.tetoDeRespostas`. */
+
 export interface RespostasDaConversa extends TetoDeRespostasKnobs {
-  /**
-   * Quantas respostas a IA já mandou nesta conversa dentro da janela.
-   * `null` = a leitura falhou (o gate passa, com o motivo no trace).
-   */
+
   naJanela: number | null;
-  /** Carimbo da resposta mais antiga AINDA dentro da janela — base do `nextAllowedAt`. */
+
   maisAntigaEm: Date | null;
 }
 
-/**
- * Os knobs com os defaults deste arquivo. Número inválido (zero, negativo, NaN
- * vindo de um env digitado à mão) cai no padrão:
- */
+
 export function knobsDoTetoDeRespostas(
-  parcial?: Partial<TetoDeRespostasKnobs> | null,
+  partial?: Partial<TetoDeRespostasKnobs> | null,
 ): TetoDeRespostasKnobs {
-  const n = parcial?.porConversa;
-  const w = parcial?.janelaMinutos;
+  const n = partial?.porConversa;
+  const w = partial?.janelaMinutos;
   return {
     porConversa:
       typeof n === 'number' && Number.isFinite(n) && n >= 1
@@ -67,7 +58,7 @@ export function knobsDoTetoDeRespostas(
   };
 }
 
-/** Conta as respostas automáticas desta conversa na janela que termina em `now`. */
+
 export async function contarRespostasAutomaticas(
   db: Queryable,
   input: {
@@ -77,7 +68,7 @@ export async function contarRespostasAutomaticas(
     janelaMinutos: number;
   },
 ): Promise<{ naJanela: number; maisAntigaEm: Date | null } | null> {
-  const desde = new Date(input.now.getTime() - input.janelaMinutos * MS_POR_MINUTO);
+  const since = new Date(input.now.getTime() - input.janelaMinutos * MS_BY_MINUTE);
   try {
     const { rows } = await db.query<{ na_janela: number; mais_antiga: Date | string | null }>(
       `select count(*)::int as na_janela, min(m.sent_at) as mais_antiga
@@ -88,26 +79,23 @@ export async function contarRespostasAutomaticas(
           and m.sent_via = 'ai'
           and m.status <> 'failed'
           and m.sent_at >= $3`,
-      [input.organizationId, input.conversationId, desde],
+      [input.organizationId, input.conversationId, since],
     );
-    const linha = rows[0];
-    const bruto = linha?.mais_antiga ?? null;
-    // `min(m.sent_at)` chega em DUAS formas, como toda coluna de data lida do
-    // banco:
-    const maisAntiga = instanteDoBanco(bruto);
+    const row = rows[0];
+    const raw = row?.mais_antiga ?? null;
+
+
+    const moreOldest = instanteDoBanco(raw);
     return {
-      naJanela: linha?.na_janela ?? 0,
-      maisAntigaEm: maisAntiga === null ? null : new Date(maisAntiga),
+      naJanela: row?.na_janela ?? 0,
+      maisAntigaEm: moreOldest === null ? null : new Date(moreOldest),
     };
   } catch {
     return null;
   }
 }
 
-/**
- * A leitura do turno, já no formato do contexto dos gates. `undefined` = o
- * chamador NÃO armou o teto (follow-up, resposta aprovada, template):
- */
+
 export async function carregarRespostasDaConversa(
   db: Queryable,
   input: {
@@ -117,63 +105,60 @@ export async function carregarRespostasDaConversa(
     log?: Logger;
   },
 ): Promise<RespostasDaConversa> {
-  const { porConversa, janelaMinutos } = knobsDoTetoDeRespostas(input.armado);
-  const contagem = await contarRespostasAutomaticas(db, {
+  const { porConversa: byConversation, janelaMinutos: windowMinutes } = knobsDoTetoDeRespostas(input.armado);
+  const count = await contarRespostasAutomaticas(db, {
     organizationId: input.organizationId,
     conversationId: input.armado.conversationId,
     now: input.now,
-    janelaMinutos,
+    janelaMinutos: windowMinutes,
   });
-  if (contagem === null) {
-    // Uma linha por envio é caro num número movimentado; o evento é raro (banco
-    // fora/DDL) e sem ele o "por que não barrou" ficaria invisível.
+  if (count === null) {
+
+
     input.log?.warn('teto de respostas por conversa: contagem não lida — envio segue', {
       conversation_id: input.armado.conversationId,
     });
-    return { porConversa, janelaMinutos, naJanela: null, maisAntigaEm: null };
+    return { porConversa: byConversation, janelaMinutos: windowMinutes, naJanela: null, maisAntigaEm: null };
   }
-  return { porConversa, janelaMinutos, ...contagem };
+  return { porConversa: byConversation, janelaMinutos: windowMinutes, ...count };
 }
 
-/**
- * O GATE. Puro/síncrono como os irmãos da cadeia: a contagem chega pronta no
- * contexto (lida sob o lock do número por `carregarRespostasDaConversa`).
- */
+
 export const tetoDeRespostasGate: Gate = {
   name: 'teto_de_respostas',
   evaluate(ctx: GateContext): GateVerdict {
-    const estado = ctx.tetoDeRespostas;
-    if (estado === undefined) return { pass: true };
-    if (estado.naJanela === null) return { pass: true, skipped: 'nao_conferido' };
-    if (estado.naJanela < estado.porConversa) return { pass: true };
+    const state = ctx.tetoDeRespostas;
+    if (state === undefined) return { pass: true };
+    if (state.naJanela === null) return { pass: true, skipped: 'nao_conferido' };
+    if (state.naJanela < state.porConversa) return { pass: true };
 
-    // O carimbo da mais antiga + a janela é quando a conta volta a caber.
+
     const nextAllowedAt =
-      estado.maisAntigaEm === null
+      state.maisAntigaEm === null
         ? undefined
-        : new Date(estado.maisAntigaEm.getTime() + estado.janelaMinutos * MS_POR_MINUTO);
+        : new Date(state.maisAntigaEm.getTime() + state.janelaMinutos * MS_BY_MINUTE);
 
     return {
       pass: false,
       code: CODIGO_DO_TETO_DE_RESPOSTAS,
-      // Texto de GENTE e do MODELO: diz o número, a janela e o que fazer.
+
       reason:
-        `this conversation has already received ${estado.naJanela} automatic reply(ies) in ${estado.janelaMinutos} min (cap: ${estado.porConversa}). Don't rewrite the message — the limit is on quantity, not content. End the turn and leave the conversation to a person.`,
+        `this conversation has already received ${state.naJanela} automatic reply(ies) in ${state.janelaMinutos} min (cap: ${state.porConversa}). Don't rewrite the message — the limit is on quantity, not content. End the turn and leave the conversation to a person.`,
       detail: {
-        na_janela: estado.naJanela,
-        teto: estado.porConversa,
-        janela_minutos: estado.janelaMinutos,
+        na_janela: state.naJanela,
+        teto: state.porConversa,
+        janela_minutos: state.janelaMinutos,
       },
       ...(nextAllowedAt !== undefined ? { nextAllowedAt } : {}),
     };
   },
 };
 
-/** Título FIXO: é parte da chave do dedupe (`kind_ref_e_titulo`) — mudar o texto reabre avisos. */
+
 export const TITULO_DO_AVISO_DO_TETO_DE_RESPOSTAS =
   'The AI stopped replying to this conversation: too many replies in a short time';
 
-/** Avisa a equipe na Central que o teto vetou uma resposta nesta conversa. */
+
 export async function avisarEquipeDoTetoDeRespostas(
   db: Queryable,
   input: {

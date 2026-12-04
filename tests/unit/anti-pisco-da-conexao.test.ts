@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const SEGREDO = "segredo-do-anti-pisco";
+const SECRET = "segredo-do-anti-pisco";
 
 vi.mock("@/lib/env", () => ({
-  env: { INTERNAL_CRON_SECRET: SEGREDO, INTERNAL_SECRET: "" },
+  env: { INTERNAL_CRON_SECRET: SECRET, INTERNAL_SECRET: "" },
 }));
 
 vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
@@ -29,66 +29,66 @@ vi.mock("@/lib/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-let linhas: Array<Record<string, unknown>> = [];
+let rows: Array<Record<string, unknown>> = [];
 const updates: Array<{ tabela: string; patch: Record<string, unknown> }> = [];
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      const cadeia: Record<string, unknown> = {};
-      for (const m of ["select", "is", "eq"]) cadeia[m] = () => cadeia;
-      cadeia.update = (patch: Record<string, unknown>) => {
-        updates.push({ tabela, patch });
-        return cadeia;
+    from: (table: string) => {
+      const chain: Record<string, unknown> = {};
+      for (const m of ["select", "is", "eq"]) chain[m] = () => chain;
+      chain.update = (patch: Record<string, unknown>) => {
+        updates.push({ tabela: table, patch });
+        return chain;
       };
-      cadeia.limit = async () => ({ data: linhas, error: null });
-      cadeia.maybeSingle = async () => ({ data: null, error: null });
-      return cadeia;
+      chain.limit = async () => ({ data: rows, error: null });
+      chain.maybeSingle = async () => ({ data: null, error: null });
+      return chain;
     },
   }),
 }));
 
 import { CONFIRMACOES_PARA_QUEDA, julgarQueda } from "@/lib/channels/health";
 
-const DE_PE = { reachable: true, status: "WORKING", detail: null };
+const OF_PE = { reachable: true, status: "WORKING", detail: null };
 const CAIDO = { reachable: true, status: "STOPPED", detail: null };
-const NAO_SEI = { reachable: false, status: null, detail: "ECONNRESET" };
+const NOT_KNOW = { reachable: false, status: null, detail: "ECONNRESET" };
 
-describe("a regra: o pisco não vira queda", () => {
-  it("a PRIMEIRA observação ruim não confirma nada", () => {
+describe("the rule: the pisco does not turn into a fall", () => {
+  it("the FIRST bad observation confirms nothing", () => {
     const r = julgarQueda(CAIDO, 0);
     expect(r.confirmada, "acreditou na queda na primeira tentativa").toBe(false);
     expect(r.contador).toBe(1);
   });
 
-  it("a segunda seguida confirma — o limiar é o declarado", () => {
+  it("the second one in a row confirms — the threshold is the declared one", () => {
     expect(julgarQueda(CAIDO, 1).confirmada).toBe(true);
     expect(julgarQueda(CAIDO, CONFIRMACOES_PARA_QUEDA - 1).confirmada).toBe(true);
     expect(julgarQueda(CAIDO, CONFIRMACOES_PARA_QUEDA - 2).confirmada).toBe(false);
-    // O contador para no teto: a sessão caída não paga um UPDATE por rodada.
+
     expect(julgarQueda(CAIDO, CONFIRMACOES_PARA_QUEDA)).toEqual({ confirmada: true, contador: CONFIRMACOES_PARA_QUEDA });
   });
 
-  it("uma observação BOA zera o contador na hora — a volta não espera confirmação", () => {
-    // Sem isto, dois piscos separados por horas somariam e derrubariam o canal.
-    expect(julgarQueda(DE_PE, 1)).toEqual({ confirmada: false, contador: 0 });
-    expect(julgarQueda(DE_PE, 5).contador).toBe(0);
+  it("a GOOD observation resets the counter immediately — the return does not wait for confirmation", () => {
+
+    expect(julgarQueda(OF_PE, 1)).toEqual({ confirmada: false, contador: 0 });
+    expect(julgarQueda(OF_PE, 5).contador).toBe(0);
   });
 
-  it("'não deu para perguntar' conta como ruim", () => {
-    // Do lado de quem atende, provedor que não responde e canal caído são a
-    // mesma coisa: ninguém recebe mensagem. O que muda é o texto do aviso.
-    expect(julgarQueda(NAO_SEI, 0).contador).toBe(1);
-    expect(julgarQueda(NAO_SEI, 1).confirmada).toBe(true);
+  it("'I couldn't ask' counts as bad", () => {
+
+
+    expect(julgarQueda(NOT_KNOW, 0).contador).toBe(1);
+    expect(julgarQueda(NOT_KNOW, 1).confirmada).toBe(true);
   });
 
-  it("status que não está na lista de alarme não conta como ruim", () => {
-    // `STARTING` é o estado normal de todo boot; contá-lo faria cada reinício
-    // caminhar em direção a um aviso de queda.
+  it("status that is not in the alarm list does not count as bad", () => {
+
+
     expect(julgarQueda({ reachable: true, status: "STARTING", detail: null }, 1).contador).toBe(0);
   });
 });
 
-function sessao(over: Record<string, unknown> = {}): Record<string, unknown> {
+function session(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: "sess-oficial",
     organization_id: "org-1",
@@ -107,8 +107,8 @@ function sessao(over: Record<string, unknown> = {}): Record<string, unknown> {
   };
 }
 
-/** A sonda do elo: `disconnected` é queda (o adapter devolve FAILED); `connected`, de pé. */
-function sonda(status: "connected" | "disconnected") {
+
+function probe(status: "connected" | "disconnected") {
   return vi.fn(async () =>
     new Response(
       JSON.stringify({
@@ -121,66 +121,66 @@ function sonda(status: "connected" | "disconnected") {
   );
 }
 
-async function rodar(): Promise<Record<string, unknown>> {
+async function run(): Promise<Record<string, unknown>> {
   const { GET } = await import("@/app/api/v1/cron/channel-health/route");
-  const res = await GET({ headers: new Headers({ authorization: `Bearer ${SEGREDO}` }) } as never);
+  const res = await GET({ headers: new Headers({ authorization: `Bearer ${SECRET}` }) } as never);
   expect(res.status).toBe(200);
   return ((await res.json()) as { data: Record<string, unknown> }).data;
 }
 
-const escritas = (coluna: string) =>
-  updates.filter((u) => u.tabela === "channel_sessions" && coluna in u.patch).map((u) => u.patch[coluna]);
+const writes = (column: string) =>
+  updates.filter((u) => u.tabela === "channel_sessions" && column in u.patch).map((u) => u.patch[column]);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  linhas = [];
+  rows = [];
   updates.length = 0;
 });
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("a fiação no vigia, pela rota", () => {
-  it("⭐ primeira sonda ruim: o contador sobe, mas nem o status muda nem o aviso é pedido", async () => {
-    linhas = [sessao()];
-    vi.stubGlobal("fetch", sonda("disconnected"));
+describe("the wiring in the lookout, by the route", () => {
+  it("⭐ bad first probe: the counter goes up, but neither the status changes nor the warning is requested", async () => {
+    rows = [session()];
+    vi.stubGlobal("fetch", probe("disconnected"));
 
-    const corpo = await rodar();
+    const body = await run();
 
-    expect(escritas("consecutive_health_fails")).toEqual([1]);
-    expect(escritas("status"), "o pisco virou queda no banco").toEqual([]);
+    expect(writes("consecutive_health_fails")).toEqual([1]);
+    expect(writes("status"), "o pisco virou queda no banco").toEqual([]);
     expect(sincronizou, "o pisco abriu aviso de queda").not.toHaveBeenCalled();
-    expect(corpo.aguardando_confirmacao).toBe(1);
+    expect(body.aguardando_confirmacao).toBe(1);
   });
 
-  it("⭐ segunda sonda ruim seguida: a queda vale — status no banco e aviso pedido", async () => {
-    linhas = [sessao({ consecutive_health_fails: 1 })];
-    vi.stubGlobal("fetch", sonda("disconnected"));
+  it("⭐ second bad probe in a row: the drop is worth it — status at the bank and notice requested", async () => {
+    rows = [session({ consecutive_health_fails: 1 })];
+    vi.stubGlobal("fetch", probe("disconnected"));
 
-    await rodar();
+    await run();
 
-    expect(escritas("consecutive_health_fails")).toEqual([2]);
-    expect(escritas("status")).toEqual(["FAILED"]);
+    expect(writes("consecutive_health_fails")).toEqual([2]);
+    expect(writes("status")).toEqual(["FAILED"]);
     expect(sincronizou).toHaveBeenCalledOnce();
   });
 
-  it("a volta não espera: uma sonda boa depois de um pisco zera o contador e segue o caminho normal", async () => {
-    linhas = [sessao({ consecutive_health_fails: 1 })];
-    vi.stubGlobal("fetch", sonda("connected"));
+  it("the return doesn't wait: a good probe after a blink resets the counter and follows the normal path", async () => {
+    rows = [session({ consecutive_health_fails: 1 })];
+    vi.stubGlobal("fetch", probe("connected"));
 
-    await rodar();
+    await run();
 
-    expect(escritas("consecutive_health_fails")).toEqual([0]);
+    expect(writes("consecutive_health_fails")).toEqual([0]);
     expect(sincronizou).toHaveBeenCalledOnce();
   });
 
-  it("controle: de pé e sem pisco anterior — nenhuma escrita de contador (a rodada comum não paga UPDATE)", async () => {
-    linhas = [sessao()];
-    vi.stubGlobal("fetch", sonda("connected"));
+  it("control: standing and no previous blink — no counter writing (common round does not pay UPDATE)", async () => {
+    rows = [session()];
+    vi.stubGlobal("fetch", probe("connected"));
 
-    await rodar();
+    await run();
 
-    expect(escritas("consecutive_health_fails")).toEqual([]);
+    expect(writes("consecutive_health_fails")).toEqual([]);
     expect(sincronizou).toHaveBeenCalledOnce();
   });
 });

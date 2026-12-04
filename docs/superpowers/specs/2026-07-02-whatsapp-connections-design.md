@@ -1,71 +1,71 @@
-# Design — Central de Conexões WhatsApp + Alternador de Canais no Inbox
+# Design — Connection Center WhatsApp + Channel Switcher in Inbox
 
-Data: 2026-07-02 · Autor: terminal QA "Assistente e Testes" (Lina)
+Data: 2026-07-02 · Author: QA terminal "Assistant and Tests" (Lina)
 
-## Problema
+## Problem
 
-Quando uma conexão WhatsApp cai, não há área fácil de encontrar para reconectar,
-e só é possível gerenciar **um** canal. O Inbox mistura conversas de todos os números.
+When a WhatsApp connection drops, there is no easy-to-find area to reconnect,
+and you can only manage **one** channel. Inbox mixes conversations from all numbers.
 
-## Critérios de aceite
+## Acceptance criteria
 
-1. Usuário tem uma área de fácil acesso para verificar a saúde das conexões,
-   reconectar e conectar novos números WhatsApp.
-2. O Inbox tem um alternador de canais; ao alternar, a lista mostra **só** as
-   conversas do número selecionado — sem misturar.
+1. User has an easy access area to check the health of connections,
+   reconnect and connect new WhatsApp numbers.
+2. Inbox has a channel switcher; when switching, the list shows **only** the
+   conversations from the selected number — without mixing.
 
-## Descobertas do codebase (estado atual)
+## Codebase findings (current state)
 
-- Schema já suporta multi-número: `channel_sessions` (1 linha = 1 número WAHA),
-  `conversations.channel_session_id` e `messages.channel_session_id` são `NOT NULL`.
-  **Nenhuma migração é necessária.**
-- Filtro por canal no backend do inbox **já existe** ponta a ponta (Zod → route →
-  handler `.eq("channel_session_id")` → hook). Falta só a UI.
-- `waha_session_name` está hardcoded como `org_<8chars>` — assume 1 número/org.
-- Cliente WAHA (`lib/waha/client.ts`) só tem start/getStatus/send — falta stop.
-- Fluxo de QR + polling do onboarding (`app/onboarding/connect-whatsapp/_client.tsx`)
-  é reaproveitável.
-- Sem cron de health; `last_health_check_at` nunca é escrito (coluna morta).
+- Schema already supports multi-number: `channel_sessions` (1 line = 1 number WAHA),
+  `conversations.channel_session_id` and `messages.channel_session_id` are `NOT NULL`.
+  **No migration required.**
+- Filter by channel in the inbox backend **already exists** end-to-end (Zod → route →
+  handler `.eq("channel_session_id")` → hook). Only the UI is missing.
+- `waha_session_name` is hardcoded as `org_<8chars>` — assumes 1 number/org.
+- Client WAHA (`lib/waha/client.ts`) only has start/getStatus/send — no stop.
+- QR flow + onboarding polling (`app/onboarding/connect-whatsapp/_client.tsx`)
+  it is reusable.
+- No health cron; `last_health_check_at` is never written (dead column).
 
-## Solução
+## Solution
 
-### Parte 1 — Central de Conexões (`/app/connections`)
-- Rota dedicada na **sidebar** (item "Conexões" com **sinal de saúde** verde/amarelo/vermelho).
-- Um card por número: badge de status (`WORKING`→verde, `SCAN_QR_CODE`/`STARTING`→amarelo,
-  `FAILED`/`STOPPED`→vermelho), telefone, última verificação.
-- Botão **Reconectar** (stop+start no WAHA; se deslogado, reabre QR).
-- Botão **+ Conectar novo WhatsApp** → dialog com QR (parear novo número).
-- Health ao vivo: ao abrir/atualizar, consulta o WAHA por sessão e grava
-  `status` + `last_health_check_at` (preenche a coluna morta).
-- Gate: admin (segue o padrão de `settings/tenant/*`).
+### Part 1 — Connection Center (`/app/connections`)
+- Dedicated route in **sidebar** ("Connections" item with green/yellow/red **health sign**).
+- One card per number: status badge (`WORKING`→green, `SCAN_QR_CODE`/`STARTING`→yellow,
+  `FAILED`/`STOPPED`→red), phone, last check.
+- **Reconnect** button (stop+start at WAHA; if logged out, reopens QR).
+- Button **+ Connect new WhatsApp** → dialog with QR (pair new number).
+- Health live: when opening/updating, consults WAHA per session and records
+  `status` + `last_health_check_at` (fills the dead column).
+- Gate: admin (follows the pattern of `settings/tenant/*`).
 
-### Parte 2 — Alternador no Inbox
-- `<Select>` de canais no topo da lista (`InboxFilters`): "Todos os números" + um por canal.
-- Alternar injeta `channel_session_id` nos filtros → a lista já filtra (backend pronto).
-- Envio outbound **não muda** (número é herdado da conversa). Alternador é só de visão.
+### Part 2 — Switcher in Inbox
+- `<Select>` of channels at the top of the list (`InboxFilters`): "All numbers" + one per channel.
+- Toggle injects `channel_session_id` into the filters → the list already filters (backend ready).
+- Outbound sending **does not change** (number is inherited from the conversation). Alternator is for vision only.
 
-## Superfície de API (nova, sob `/api/v1/`)
+## API surface (new, under `/api/v1/`)
 
-| Método | Rota | Função |
+| Method | Route | Function |
 |---|---|---|
-| GET | `/channel-sessions` | Lista canais da org (DB). Usada por inbox, sidebar, central. |
-| POST | `/channel-sessions` | Cria novo canal (nome único) + inicia no WAHA. |
-| GET | `/channel-sessions/[id]` | Status ao vivo do WAHA + grava health no DB. |
+| GET | `/channel-sessions` | List of org channels (DB). Used by inbox, sidebar, center. |
+| POST | `/channel-sessions` | Create new channel (unique name) + start at WAHA. |
+| GET | `/channel-sessions/[id]` | WAHA live status + writes health to DB. |
 | POST | `/channel-sessions/[id]/reconnect` | stop + start no WAHA. |
-| GET | `/channel-sessions/[id]/qr` | Proxy do QR por sessão (`<img src>`). |
+| GET | `/channel-sessions/[id]/qr` | QR proxy per session (`<img src>`). |
 
-Cliente WAHA: adicionar `stopSession(name)`. Reconnect = stop + `startSession` (idempotente).
-Nome de sessão para novos canais: `org_<8chars>_<rand6>` (único, salvo no DB).
+WAHA client: add `stopSession(name)`. Reconnect = stop + `startSession` (idempotent).
+Session name for new channels: `org_<8chars>_<rand6>` (unique, saved in DB).
 
-## Fora de escopo (YAGNI)
+## Out of scope (YAGNI)
 
-- Cron de reconciliação de health (health on-demand cobre o critério).
-- Seleção de número no envio (herdado da conversa por design).
-- Deletar/arquivar canal (só conectar/reconectar por ora).
+- Health reconciliation cron (health on-demand covers criteria).
+- Number selection on send (inherited from conversation by design).
+- Delete/archive channel (just connect/reconnect for now).
 
-## Testes
+## Tests
 
 - Typecheck + lint zerados.
-- Isolamento RLS (canais de org B não vazam para org A) — endpoint filtra `organization_id`.
-- E2E: abrir central, ver saúde; alternar canal no inbox e confirmar que conversas
-  não se misturam.
+- RLS isolation (channels from org B do not leak to org A) — endpoint filters `organization_id`.
+- E2E: open central, see health; switch channel in inbox and confirm that conversations
+they don't mix.

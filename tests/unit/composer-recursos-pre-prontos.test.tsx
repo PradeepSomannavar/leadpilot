@@ -8,17 +8,17 @@ const getMock = vi.fn();
 const fetchMock = vi.fn();
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const TEXTO_ID = "aaaaaaaa-1111-4111-8111-111111111111";
+const TEXT_ID = "aaaaaaaa-1111-4111-8111-111111111111";
 const AUDIO_ID = "bbbbbbbb-2222-4222-8222-222222222222";
-const IMAGEM_ID = "cccccccc-3333-4333-8333-333333333333";
-const ATALHO_ID = "dddddddd-4444-4444-8444-444444444444";
-/** Os caminhos que a rota de upload gera: `<org>/templates/<template>/<uuid>.<ext>`. */
-const AUDIO_PATH = `${ORG}/templates/${AUDIO_ID}/0a0b0c0d-0000-4000-8000-000000000001.ogg`;
-const IMAGEM_PATH = `${ORG}/templates/${IMAGEM_ID}/0a0b0c0d-0000-4000-8000-000000000002.jpg`;
+const IMAGE_ID = "cccccccc-3333-4333-8333-333333333333";
+const SHORTCUT_ID = "dddddddd-4444-4444-8444-444444444444";
 
-const RECURSOS = [
+const AUDIO_PATH = `${ORG}/templates/${AUDIO_ID}/0a0b0c0d-0000-4000-8000-000000000001.ogg`;
+const IMAGE_PATH = `${ORG}/templates/${IMAGE_ID}/0a0b0c0d-0000-4000-8000-000000000002.jpg`;
+
+const RESOURCES = [
   {
-    id: TEXTO_ID,
+    id: TEXT_ID,
     title: "Boas vindas",
     body: "Hi {{primeiro_nome}}, how are you?",
     shortcut: null,
@@ -34,19 +34,19 @@ const RECURSOS = [
     midias: [{ storage_path: AUDIO_PATH, media_mime: "audio/ogg", media_size_bytes: 1234 }],
   },
   {
-    // O caso do defeito: recurso COM IMAGEM. No caminho próprio (o que saiu) a
-    // imagem ficava para trás e só o texto chegava ao campo.
-    id: IMAGEM_ID,
+
+
+    id: IMAGE_ID,
     title: "Tabela de preços",
     body: "Olha a tabela, {{primeiro_nome}}",
     shortcut: null,
     owner_user_id: null,
-    midias: [{ storage_path: IMAGEM_PATH, media_mime: "image/jpeg", media_size_bytes: 48213 }],
+    midias: [{ storage_path: IMAGE_PATH, media_mime: "image/jpeg", media_size_bytes: 48213 }],
   },
   {
-    // A MARCAÇÃO DESLIGADA (#3282): este NÃO sai na barra do Inbox, mas continua
-    // no atalho `/`. É o caso que a sabotagem do filtro da barra deixa vermelho.
-    id: ATALHO_ID,
+
+
+    id: SHORTCUT_ID,
     title: "Só por atalho",
     body: "Modelo que ninguém escolhe à mão",
     shortcut: null,
@@ -66,9 +66,9 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
   useUploadMedia: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
-  // Sem grupo (#3245): a barra e o slash-menu são os de antes dos grupos.
+
   useGruposDeRespostas: () => ({ data: [] }),
-  useMessageTemplates: () => ({ data: RECURSOS, isLoading: false }),
+  useMessageTemplates: () => ({ data: RESOURCES, isLoading: false }),
 }));
 vi.mock("@/hooks/inbox/useDraftReply", () => ({
   useDraftReply: () => ({ mutate: vi.fn(), isPending: false }),
@@ -81,7 +81,7 @@ vi.mock("@/lib/api/client", () => ({
 }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
-  // A escolha de contato do Composer lê o país da organização (o exemplo do telefone); sem organização, o Brasil.
+
   usePaisDaOrgAtiva: () => null,
 }));
 
@@ -98,9 +98,9 @@ import {
 } from "@/lib/inbox/barra-de-respostas";
 
 const CONV = "aaaaaaaa-3333-4000-8000-000000000001";
-const texto = RECURSOS[0] as unknown as Recurso;
-const audio = RECURSOS[1] as unknown as Recurso;
-const imagem = RECURSOS[2] as unknown as Recurso;
+const text = RESOURCES[0] as unknown as Recurso;
+const audio = RESOURCES[1] as unknown as Recurso;
+const image = RESOURCES[2] as unknown as Recurso;
 
 function renderComposer(props: Record<string, unknown> = {}) {
   const qc = new QueryClient();
@@ -113,12 +113,12 @@ function renderComposer(props: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // O recolhimento da barra lembra por usuário no `localStorage` (#3282): cada
-  // caso começa sem memória, senão um abriria a barra do outro.
+
+
   window.localStorage.clear();
   getMock.mockResolvedValue({ data: [], meta: { has_more: false } });
-  // Só a rota de mídia do template é chamada: os BYTES de cada entrada de
-  // `midias`, pela própria origem — o caminho que o `/` já usava.
+
+
   fetchMock.mockResolvedValue({
     ok: true,
     blob: async () => new Blob([new Uint8Array([1, 2, 3])], { type: "application/octet-stream" }),
@@ -126,8 +126,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 
-describe("a régua do tipo (ex-`ehRecursoDeAudio`, #3009)", () => {
-  it("quem decide é o CAMINHO, não o `media_mime` da linha", () => {
+describe("the type ruler (ex-`ehRecursoDeAudio`, #3009)", () => {
+  it("who decides is the PATH, not the `media_mime` of the line", () => {
     expect(
       lerRespostaRapidaGravada({
         body: "",
@@ -137,67 +137,67 @@ describe("a régua do tipo (ex-`ehRecursoDeAudio`, #3009)", () => {
     expect(
       lerRespostaRapidaGravada({
         body: "Olha a tabela",
-        midias: [{ storage_path: IMAGEM_PATH, media_mime: "audio/ogg", media_size_bytes: 1 }],
+        midias: [{ storage_path: IMAGE_PATH, media_mime: "audio/ogg", media_size_bytes: 1 }],
       }),
     ).toMatchObject({ ok: true, tipo: "texto+imagem", audios: 0, imagens: 1 });
   });
 });
 
 describe("BarraDeRecursos", () => {
-  it("um botão por título e o clique escolhe o recurso", () => {
-    const onEscolher = vi.fn();
-    render(<BarraDeRecursos recursos={[texto, audio, imagem]} onEscolher={onEscolher} />);
+  it("one button per title and click chooses the resource", () => {
+    const onChoose = vi.fn();
+    render(<BarraDeRecursos recursos={[text, audio, image]} onEscolher={onChoose} />);
     fireEvent.click(screen.getByRole("button", { name: /boas vindas/i }));
-    expect(onEscolher).toHaveBeenCalledWith(expect.objectContaining({ id: TEXTO_ID }));
+    expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ id: TEXT_ID }));
   });
 });
 
-describe("Composer + recursos pré-prontos", () => {
-  it("(a) recurso SÓ DE TEXTO põe o texto NO CAMPO, editável, e NÃO envia sozinho", () => {
+describe("Composer + pre-made resources", () => {
+  it("(a) TEXT ONLY feature puts the text IN THE FIELD, editable, and DOES NOT send it alone", () => {
     renderComposer();
 
     fireEvent.click(screen.getByRole("button", { name: /boas vindas/i }));
 
-    const campo = screen.getByLabelText(/Message/i);
-    expect(campo).toHaveValue("Hi Ana, how are you?");
-    // Editável: o operador ainda decide o que sai.
-    expect(campo).not.toBeDisabled();
-    // O critério central da issue: nenhum envio no clique.
+    const field = screen.getByLabelText(/Message/i);
+    expect(field).toHaveValue("Hi Ana, how are you?");
+
+    expect(field).not.toBeDisabled();
+
     expect(sendMock).not.toHaveBeenCalled();
-    // Sem mídia não há fila: nenhum diálogo de anexo abre.
+
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("(b) recurso de ÁUDIO põe a mídia na FILA DE ANEXOS, sem enviar no clique", async () => {
+  it("(b) AUDIO resource puts the media in the ATTACHMENT QUEUE, without sending on click", async () => {
     renderComposer();
 
     fireEvent.click(screen.getByRole("button", { name: /áudio preço/i }));
 
-    // A fila de anexos que já existia — com prévia — e não mais a barra de
-    // "anexo-de-recurso-pendente" do caminho próprio (essa saiu).
-    const fila = await screen.findByRole("dialog");
-    expect(within(fila).getByText(AUDIO_PATH.split("/").pop() as string)).toBeInTheDocument();
+
+
+    const queue = await screen.findByRole("dialog");
+    expect(within(queue).getByText(AUDIO_PATH.split("/").pop() as string)).toBeInTheDocument();
     expect(screen.queryByTestId("anexo-de-recurso-pendente")).toBeNull();
-    // Os bytes vieram da MESMA rota do `/`.
+
     expect(fetchMock).toHaveBeenCalledWith(`/api/v1/message-templates/${AUDIO_ID}/midias/0`);
-    // Armar não envia.
+
     expect(sendMock).not.toHaveBeenCalled();
   });
 
-  it("(d) ⭐ recurso COM IMAGEM: a imagem chega à FILA com prévia e o texto vira LEGENDA", async () => {
+  it("(d) ⭐ feature WITH IMAGE: the image arrives in the QUEUE with a preview and the text becomes a CAPTION", async () => {
     renderComposer();
 
     fireEvent.click(screen.getByRole("button", { name: /tabela de preços/i }));
 
-    const fila = await screen.findByRole("dialog");
-    // A prévia da imagem — exatamente o que o caminho próprio PERDIA.
-    expect(within(fila).getByRole("img")).toBeInTheDocument();
-    // O corpo interpolado entra como LEGENDA, não no campo: o texto não pode
-    // estar nos dois lugares, senão a mensagem sairia duplicada.
-    expect(within(fila).getByLabelText("Caption")).toHaveValue("Olha a tabela, Ana");
+    const queue = await screen.findByRole("dialog");
+
+    expect(within(queue).getByRole("img")).toBeInTheDocument();
+
+
+    expect(within(queue).getByLabelText("Caption")).toHaveValue("Olha a tabela, Ana");
     expect(screen.getByLabelText(/Message/i)).toHaveValue("");
-    expect(fetchMock).toHaveBeenCalledWith(`/api/v1/message-templates/${IMAGEM_ID}/midias/0`);
-    // E o clique não enviou nada.
+    expect(fetchMock).toHaveBeenCalledWith(`/api/v1/message-templates/${IMAGE_ID}/midias/0`);
+
     expect(sendMock).not.toHaveBeenCalled();
   });
 
@@ -210,12 +210,12 @@ describe("Composer + recursos pré-prontos", () => {
         fireEvent.click(within(screen.getByRole("listbox")).getByText("Áudio preço"));
       },
     ],
-  ])("(f) depois de um recurso de áudio escolhido %s, o próximo `/` abre o menu", async (_, escolher) => {
+  ])("(f) after a chosen audio resource %s, the next `/` opens the menu", async (_, choose) => {
     renderComposer();
 
-    escolher();
-    const fila = await screen.findByRole("dialog");
-    fireEvent.click(within(fila).getByRole("button", { name: "Cancel" }));
+    choose();
+    const queue = await screen.findByRole("dialog");
+    fireEvent.click(within(queue).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
 
     fireEvent.change(screen.getByLabelText(/Message/i), { target: { value: "/boas" } });
@@ -223,8 +223,8 @@ describe("Composer + recursos pré-prontos", () => {
   });
 });
 
-/** Oito respostas: duas a mais que a linha recolhida. */
-const MUITAS = Array.from({ length: 8 }, (_, i) => ({
+
+const MANY = Array.from({ length: 8 }, (_, i) => ({
   id: `rrrrrrrr-0000-4000-8000-00000000000${i}`,
   title: `Resposta ${i + 1}`,
   body: "",
@@ -233,231 +233,231 @@ const MUITAS = Array.from({ length: 8 }, (_, i) => ({
   midias: [],
 })) as unknown as Recurso[];
 
-describe("recursosDaBarra — a marcação desligada sai da barra, não da resposta", () => {
-  const comChave = (mostrar_na_barra: boolean | null | undefined, id: string): Recurso =>
-    ({ id, title: id, body: "", midias: [], mostrar_na_barra }) as unknown as Recurso;
+describe("resourcesOfBar — ticking off leaves the bar, not the response", () => {
+  const withKey = (show_in_bar: boolean | null | undefined, id: string): Recurso =>
+    ({ id, title: id, body: "", midias: [], mostrar_na_barra: show_in_bar }) as unknown as Recurso;
 
-  it("desmarcada (`false` EXPLÍCITO) sai da barra", () => {
-    const daBarra = recursosDaBarra([
-      comChave(true, "ligada"),
-      comChave(false, "desligada"),
-      comChave(null, "sem-valor"),
-      comChave(undefined, "sem-chave"),
+  it("unchecked (`false` EXPLICIT) leaves the bar", () => {
+    const ofBar = recursosDaBarra([
+      withKey(true, "ligada"),
+      withKey(false, "desligada"),
+      withKey(null, "sem-valor"),
+      withKey(undefined, "sem-chave"),
     ]);
-    expect(daBarra.map((r) => r.id)).toEqual(["ligada", "sem-valor", "sem-chave"]);
+    expect(ofBar.map((r) => r.id)).toEqual(["ligada", "sem-valor", "sem-chave"]);
   });
 
-  it("marcação AUSENTE ou null aparece: padrão ligado para quem nunca mexeu", () => {
-    // O caso da organização anterior à migration 0742: a linha chega SEM a
-    // coluna, e a barra tem de mostrar TUDO, como antes da issue.
-    const antigas = [
+  it("ABSENT or null marking appears: default on for those who have never touched", () => {
+
+
+    const old = [
       { id: "a", title: "a", body: "" },
       { id: "b", title: "b", body: "", mostrar_na_barra: null },
     ] as unknown as Recurso[];
-    expect(recursosDaBarra(antigas)).toHaveLength(2);
+    expect(recursosDaBarra(old)).toHaveLength(2);
   });
 });
 
-describe("recursosVisiveis — a contagem do recolhimento", () => {
-  it("recolhida com mais que uma linha: mostra a linha e conta o resto", () => {
-    const { visiveis, restantes } = recursosVisiveis(MUITAS, false);
-    expect(visiveis).toHaveLength(RECURSOS_VISIVEIS_RECOLHIDA);
-    expect(restantes).toBe(MUITAS.length - RECURSOS_VISIVEIS_RECOLHIDA);
+describe("Visible resources — the collection count", () => {
+  it("collected with more than one line: shows the line and counts the rest", () => {
+    const { visiveis: visible, restantes } = recursosVisiveis(MANY, false);
+    expect(visible).toHaveLength(RECURSOS_VISIVEIS_RECOLHIDA);
+    expect(restantes).toBe(MANY.length - RECURSOS_VISIVEIS_RECOLHIDA);
   });
 
-  it("aberta mostra todas e não sobra nada a contar", () => {
-    const { visiveis, restantes } = recursosVisiveis(MUITAS, true);
-    expect(visiveis).toHaveLength(MUITAS.length);
+  it("open shows them all and there is nothing left to tell", () => {
+    const { visiveis: visible, restantes } = recursosVisiveis(MANY, true);
+    expect(visible).toHaveLength(MANY.length);
     expect(restantes).toBe(0);
   });
 
-  it("cabe na linha: nada a abrir — evita o 'mais (0)'", () => {
-    const { visiveis, restantes } = recursosVisiveis(MUITAS.slice(0, 3), false);
-    expect(visiveis).toHaveLength(3);
+  it("fits the line: nothing to open — avoids 'more (0)'", () => {
+    const { visiveis: visible, restantes } = recursosVisiveis(MANY.slice(0, 3), false);
+    expect(visible).toHaveLength(3);
     expect(restantes).toBe(0);
   });
 });
 
-describe("BarraDeRecursos — marcação e recolhimento na tela (#3282)", () => {
-  it("desmarcada some da barra e CONTINUA no atalho /", () => {
+describe("BarraDeRecursos — marking and collection on the screen (#3282)", () => {
+  it("unchecked disappears from the bar and CONTINUES in the shortcut /", () => {
     renderComposer();
 
-    const barra = screen.getByTestId("barra-de-recursos");
-    // Some da barra...
-    expect(within(barra).queryByRole("button", { name: /só por atalho/i })).toBeNull();
-    // ...e as marcadas seguem ali.
-    expect(within(barra).getByRole("button", { name: /boas vindas/i })).toBeInTheDocument();
+    const bar = screen.getByTestId("barra-de-recursos");
 
-    // ...mas o `/` continua listando TODAS — inclusive a desmarcada.
+    expect(within(bar).queryByRole("button", { name: /só por atalho/i })).toBeNull();
+
+    expect(within(bar).getByRole("button", { name: /boas vindas/i })).toBeInTheDocument();
+
+
     fireEvent.change(screen.getByLabelText(/Message/i), { target: { value: "/" } });
     const menu = screen.getByRole("listbox");
     expect(within(menu).getByText("Só por atalho")).toBeInTheDocument();
     expect(within(menu).getByText("Boas vindas")).toBeInTheDocument();
   });
 
-  it("recolhida mostra uma linha com 'mais (N)', e o aberto sobrevive ao recarregar para o MESMO usuário", () => {
+  it("collapsed shows a line with 'more (N)', and the open survives on reload for the SAME user", () => {
     const { unmount } = render(
-      <BarraDeRecursos recursos={MUITAS} onEscolher={vi.fn()} usuarioId="u-1" />,
+      <BarraDeRecursos recursos={MANY} onEscolher={vi.fn()} usuarioId="u-1" />,
     );
-    const barra = screen.getByTestId("barra-de-recursos");
-    // Uma linha: RECURSOS_VISIVEIS_RECOLHIDA botões + o "mais (N)".
-    expect(within(barra).getAllByRole("button")).toHaveLength(RECURSOS_VISIVEIS_RECOLHIDA + 1);
-    const mais = within(barra).getByRole("button", { name: "more (2)" });
-    expect(within(barra).queryByRole("button", { name: /Resposta 8/i })).toBeNull();
+    const bar = screen.getByTestId("barra-de-recursos");
 
-    // Abrir mostra o resto.
-    fireEvent.click(mais);
-    const aberta = screen.getByTestId("barra-de-recursos");
-    expect(within(aberta).getByRole("button", { name: /Resposta 8/i })).toBeInTheDocument();
-    expect(within(aberta).queryByRole("button", { name: /mais \(/i })).toBeNull();
+    expect(within(bar).getAllByRole("button")).toHaveLength(RECURSOS_VISIVEIS_RECOLHIDA + 1);
+    const more = within(bar).getByRole("button", { name: "more (2)" });
+    expect(within(bar).queryByRole("button", { name: /Resposta 8/i })).toBeNull();
 
-    // "Recarregar a página" do mesmo usuário: a barra volta ABERTA.
+
+    fireEvent.click(more);
+    const open = screen.getByTestId("barra-de-recursos");
+    expect(within(open).getByRole("button", { name: /Resposta 8/i })).toBeInTheDocument();
+    expect(within(open).queryByRole("button", { name: /mais \(/i })).toBeNull();
+
+
     unmount();
-    render(<BarraDeRecursos recursos={MUITAS} onEscolher={vi.fn()} usuarioId="u-1" />);
+    render(<BarraDeRecursos recursos={MANY} onEscolher={vi.fn()} usuarioId="u-1" />);
     const recarregada = screen.getByTestId("barra-de-recursos");
     expect(within(recarregada).getByRole("button", { name: /Resposta 8/i })).toBeInTheDocument();
     expect(within(recarregada).queryByRole("button", { name: /mais \(/i })).toBeNull();
   });
 
-  it("a memória do recolhimento é POR usuário", () => {
-    // O colega que entra no MESMO navegador não herda o aberto do outro.
+  it("pickup memory is PER user", () => {
+
     gravarBarraAberta(window.localStorage, chaveDaBarra("u-1"), true);
     expect(lerBarraAberta(window.localStorage, chaveDaBarra("u-1"))).toBe(true);
     expect(lerBarraAberta(window.localStorage, chaveDaBarra("u-2"))).toBe(false);
   });
 });
 
-describe("Composer + recursos pré-prontos: o rascunho que já está no campo (#3354)", () => {
-  const RASCUNHO = "Oi Ana, já confirmo o horário com a equipe";
-  const DICA_DE_SEMPRE = "Prepares in the composer — you review and send";
+describe("Composer + pre-made resources: the draft that is already in the field (#3354)", () => {
+  const DRAFT = "Oi Ana, já confirmo o horário com a equipe";
+  const HINT_OF_ALWAYS = "Prepares in the composer — you review and send";
 
-  function escrever(valor: string) {
-    const campo = screen.getByLabelText(/Message/i);
-    fireEvent.change(campo, { target: { value: valor } });
-    return campo;
+  function write(value: string) {
+    const field = screen.getByLabelText(/Message/i);
+    fireEvent.change(field, { target: { value: value } });
+    return field;
   }
 
-  it("(g) recurso de TEXTO com rascunho: o rascunho fica, e o botão diz por que está desligado", () => {
+  it("(g) TEXT with draft feature: the draft stays on, and the button tells you why it is off", () => {
     renderComposer();
-    const campo = escrever(RASCUNHO);
+    const field = write(DRAFT);
 
-    const botao = screen.getByRole("button", { name: /boas vindas/i });
-    fireEvent.click(botao);
+    const button = screen.getByRole("button", { name: /boas vindas/i });
+    fireEvent.click(button);
 
-    // O que importa a quem atende: a frase escrita continua ali.
-    expect(campo).toHaveValue(RASCUNHO);
-    expect(botao).toBeDisabled();
-    expect(botao).toHaveAttribute("title", expect.stringContaining("replaces the text in the field"));
 
-    // Enviou ou apagou o rascunho: a barra volta a valer.
-    escrever("");
-    expect(botao).toBeEnabled();
+    expect(field).toHaveValue(DRAFT);
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("title", expect.stringContaining("replaces the text in the field"));
+
+
+    write("");
+    expect(button).toBeEnabled();
   });
 
   it.each([
     ["IMAGEM", /tabela de preços/i],
     ["Audio", /áudio preço/i],
   ])(
-    "(h) recurso de %s com rascunho: o campo não é zerado e nada entra na fila",
-    async (_, nome) => {
+    "(h) %s feature with draft: the field is not reset and nothing enters the queue",
+    async (_, name) => {
       renderComposer();
-      const campo = escrever(RASCUNHO);
+      const field = write(DRAFT);
 
-      fireEvent.click(screen.getByRole("button", { name: nome }));
-      // A mídia chega depois do `fetch` dos bytes: dá a vez a ele antes de olhar.
+      fireEvent.click(screen.getByRole("button", { name: name }));
+
       await act(async () => {
-        await new Promise((resolver) => setTimeout(resolver, 0));
+        await new Promise((resolve) => setTimeout(resolve, 0));
       });
 
-      expect(campo).toHaveValue(RASCUNHO);
+      expect(field).toHaveValue(DRAFT);
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining("/midias/"));
     },
   );
 
-  it("(i) campo vazio ou só com o `/` em curso: a barra segue ligada e troca o comando, como o menu", () => {
+  it("(i) empty field or with only `/` in progress: the bar remains on and changes the command, such as the menu", () => {
     renderComposer();
-    const botao = screen.getByRole("button", { name: /boas vindas/i });
-    expect(botao).toBeEnabled();
+    const button = screen.getByRole("button", { name: /boas vindas/i });
+    expect(button).toBeEnabled();
 
-    escrever("/boa");
-    expect(botao).toBeEnabled();
-    fireEvent.click(botao);
+    write("/boa");
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
     expect(screen.getByLabelText(/Message/i)).toHaveValue("Hi Ana, how are you?");
   });
 
-  it("(j) resposta barrada com texto no campo: a dica não manda apagar o que o campo travado não deixa", () => {
-    // O texto sugerido por integração (#1611) entra pelo `initialDraft`, e a
-    // janela de 24h pode estar fechada: o campo nasce travado, com texto.
-    renderComposer({ janelaFechada: "Janela de 24h fechada", initialDraft: RASCUNHO });
+  it("(j) blocked answer with text in the field: the tip does not tell you to delete what the blocked field does not leave", () => {
 
-    const botao = screen.getByRole("button", { name: /boas vindas/i });
+
+    renderComposer({ janelaFechada: "Janela de 24h fechada", initialDraft: DRAFT });
+
+    const button = screen.getByRole("button", { name: /boas vindas/i });
     expect(screen.getByLabelText(/Message/i)).toBeDisabled();
-    expect(botao).toBeDisabled();
-    // O motivo é a janela, não o rascunho: a dica continua a de sempre.
-    expect(botao).toHaveAttribute("title", DICA_DE_SEMPRE);
+    expect(button).toBeDisabled();
+
+    expect(button).toHaveAttribute("title", HINT_OF_ALWAYS);
   });
 });
 
-describe("Composer + recursos: o clique injeta, e o operador decide o resto (#2833)", () => {
-  function campo() {
+describe("Composer + features: click injects, operator decides the rest (#2833)", () => {
+  function field() {
     return screen.getByLabelText(/Message/i) as HTMLTextAreaElement;
   }
 
-  it("(e) digitar por cima do texto injetado: o Enviar leva o texto EDITADO, e nada sai antes", () => {
+  it("(e) typing over the injected text: Send takes the EDITED text, and nothing comes out before", () => {
     renderComposer();
 
     fireEvent.click(screen.getByRole("button", { name: /boas vindas/i }));
-    expect(campo().value).toBe("Hi Ana, how are you?");
+    expect(field().value).toBe("Hi Ana, how are you?");
 
-    // O atendente completa a frase como faria escrevendo do zero.
-    const editado = `${campo().value} O horário é 14h.`;
-    fireEvent.change(campo(), { target: { value: editado } });
-    expect(campo().value).toBe(editado);
-    // Editar não é enviar: quem manda é o botão, um clique humano depois.
+
+    const edited = `${field().value} O horário é 14h.`;
+    fireEvent.change(field(), { target: { value: edited } });
+    expect(field().value).toBe(edited);
+
     expect(sendMock).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
     expect(sendMock).toHaveBeenCalledTimes(1);
-    // O corpo é o do CAMPO, não o do recurso: o ajuste do operador é o que sai.
-    expect(sendMock.mock.calls[0]?.[0]).toMatchObject({ body: editado, type: "text" });
+
+    expect(sendMock.mock.calls[0]?.[0]).toMatchObject({ body: edited, type: "text" });
   });
 
-  it("(k) áudio: cancelar a prévia não envia, não sobe byte e libera a próxima escolha", async () => {
+  it("(k) audio: canceling the preview does not send, does not increase bytes and releases the next choice", async () => {
     renderComposer();
 
     fireEvent.click(screen.getByRole("button", { name: /áudio preço/i }));
-    const fila = await screen.findByRole("dialog");
-    fireEvent.click(within(fila).getByRole("button", { name: "Cancel" }));
+    const queue = await screen.findByRole("dialog");
+    fireEvent.click(within(queue).getByRole("button", { name: "Cancel" }));
 
-    // Desistir fecha a prévia sem mandar nada — nem mensagem, nem upload.
+
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(sendMock).not.toHaveBeenCalled();
     expect(postMock).not.toHaveBeenCalled();
 
-    // E a fila não ficou presa: o mesmo recurso abre de novo.
+
     fireEvent.click(screen.getByRole("button", { name: /áudio preço/i }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(sendMock).not.toHaveBeenCalled();
   });
 
-  it("(l) ⭐ controle: o `/` e a barra entregam o MESMO texto para o mesmo contato", () => {
+  it("(l) ⭐ control: the `/` and slash deliver the SAME text to the same contact", () => {
     renderComposer();
 
     fireEvent.click(screen.getByRole("button", { name: /boas vindas/i }));
-    const pelaBarra = campo().value;
+    const byBar = field().value;
 
-    // Mesmo recurso pelo atalho `/`, com o campo limpo antes.
-    fireEvent.change(campo(), { target: { value: "" } });
-    fireEvent.change(campo(), { target: { value: "/boas" } });
+
+    fireEvent.change(field(), { target: { value: "" } });
+    fireEvent.change(field(), { target: { value: "/boas" } });
     fireEvent.click(within(screen.getByRole("listbox")).getByText("Boas vindas"));
-    const peloMenu = campo().value;
+    const byMenu = field().value;
 
-    // Um caminho só de interpolação: `{{primeiro_nome}}` virou "Ana" nos dois,
-    // e a barra não tem regra própria que possa divergir do `/`.
-    expect(pelaBarra).toBe("Hi Ana, how are you?");
-    expect(peloMenu).toBe(pelaBarra);
+
+
+    expect(byBar).toBe("Hi Ana, how are you?");
+    expect(byMenu).toBe(byBar);
     expect(sendMock).not.toHaveBeenCalled();
   });
 });

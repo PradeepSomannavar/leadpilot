@@ -1,15 +1,9 @@
-/** Schemas do vocabulário de etiquetas (issue #852, fatia S4; cor: #1271, S6). */
 import { z } from "zod";
 
 import { corDeEtiquetaValida, normalizarCorDeEtiqueta } from "@/lib/tags/cor-da-etiqueta";
 
-/**
- * O teto é o mesmo do editor de etiquetas do Inbox (`conversationTagSchema`),
- * de propósito:
- */
 export const TAG_MAX = 60;
 
-/** Ações do vocabulário. Cada uma é uma operação atômica do banco. */
 export const ACOES_DE_VOCABULARIO = ["renomear", "juntar", "excluir", "definir_cor"] as const;
 export type AcaoDeVocabulario = (typeof ACOES_DE_VOCABULARIO)[number];
 
@@ -19,17 +13,12 @@ export const tagSchema = z
   .min(1, "tag_obrigatoria")
   .max(TAG_MAX, "tag_longa_demais");
 
-/** A cor, na forma que o banco aceita: normalizada para `#rrggbb` minúsculo. */
 export const corDeEtiquetaSchema = z
   .string({ error: "cor_invalida" })
   .trim()
-  .refine((valor) => corDeEtiquetaValida(valor), { error: "cor_invalida" })
-  .transform((valor) => normalizarCorDeEtiqueta(valor) as string);
+  .refine((value) => corDeEtiquetaValida(value), { error: "cor_invalida" })
+  .transform((valueLocal) => normalizarCorDeEtiqueta(valueLocal) as string);
 
-/**
- * Renomear só a caixa também é operação (#3507): a função de banco conserva a
- * grafia pedida onde ela é exibida e normaliza as colunas que exigem minúscula. …
- */
 export const vocabularioDeTagsSchema = z
   .object({
     acao: z.enum(ACOES_DE_VOCABULARIO, {
@@ -39,20 +28,16 @@ export const vocabularioDeTagsSchema = z
     destino: tagSchema.nullish(),
     cor: corDeEtiquetaSchema.nullish(),
   })
-  .superRefine((valor, ctx) => {
-    if (valor.acao === "definir_cor") {
-      // Presente-e-nula é pedido legítimo ("tirar a cor"); AUSENTE é erro de
-      // quem chamou:
-      if (valor.cor === undefined) {
+  .superRefine((valueLocal2, ctx) => {
+    if (valueLocal2.acao === "definir_cor") {
+      if (valueLocal2.cor === undefined) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["cor"],
           message: "cor_obrigatoria",
         });
       }
-      if (valor.destino != null) {
-        // `definir_cor` não renomeia: aceitar um destino aqui faria a tela
-        // prometer duas coisas e a função fazer uma.
+      if (valueLocal2.destino != null) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["destino"],
@@ -61,9 +46,7 @@ export const vocabularioDeTagsSchema = z
       }
       return;
     }
-    if (valor.cor != null) {
-      // Renomear/juntar/excluir não falam de cor. Ignorar em silêncio deixaria a
-      // tela acreditar que mandou uma cor junto.
+    if (valueLocal2.cor != null) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["cor"],
@@ -71,8 +54,8 @@ export const vocabularioDeTagsSchema = z
       });
       return;
     }
-    if (valor.acao === "excluir") return;
-    if (!valor.destino) {
+    if (valueLocal2.acao === "excluir") return;
+    if (!valueLocal2.destino) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["destino"],
@@ -81,10 +64,9 @@ export const vocabularioDeTagsSchema = z
       return;
     }
     if (
-      valor.acao === "renomear" &&
-      valor.destino === valor.tag
+      valueLocal2.acao === "renomear" &&
+      valueLocal2.destino === valueLocal2.tag
     ) {
-      // Depois de aparar, o nome exatamente igual não muda nada.
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["destino"],
@@ -95,7 +77,6 @@ export const vocabularioDeTagsSchema = z
 
 export type VocabularioDeTagsInput = z.infer<typeof vocabularioDeTagsSchema>;
 
-/** Uma linha do vocabulário, como a função de leitura devolve. */
 export type LinhaDeVocabulario = {
   tag: string;
   uso_em_contatos: number;

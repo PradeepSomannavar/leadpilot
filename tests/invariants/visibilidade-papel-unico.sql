@@ -1,4 +1,4 @@
--- Somente laboratório descartável. DDL de spies é transacional e reverte.
+-- Disposable lab only. Spy DDL is transactional and rolls back.
 BEGIN;
 CREATE TEMP SEQUENCE visibility_role_calls;
 CREATE TEMP TABLE visibility_results(label text, passed boolean);
@@ -13,7 +13,7 @@ SELECT coalesce(nullif(current_setting('test.visibility_master',true),'')::boole
 $$;
 DO $$BEGIN PERFORM set_config('request.jwt.claims','{"sub":"11111111-1111-4111-8111-111111111111"}',true); END;$$;
 SELECT set_config('test.visibility_master','false',true);
--- Papel inexistente não lê a organização; agent próprio não precisa de settings.
+-- A nonexistent role does not read the organization; an agent viewing their own record needs no settings.
 SELECT set_config('test.visibility_role','',true);
 INSERT INTO visibility_results SELECT 'lead sem membership',not public.fn_can_view_lead('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',null);
 INSERT INTO visibility_results SELECT 'conversa sem membership',not public.fn_can_view_conversation('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',null);
@@ -30,7 +30,7 @@ BEGIN
    FOREACH mode_name IN ARRAY ARRAY['own','own_and_unassigned','all'] LOOP
    UPDATE public.organizations SET settings=jsonb_build_object('visibility_mode',mode_name) WHERE id='a3882000-0000-4000-8000-000000000001';
    FOREACH owner_id IN ARRAY ARRAY[null::uuid,'11111111-1111-4111-8111-111111111111'::uuid,'22222222-2222-4222-8222-222222222222'::uuid] LOOP
-    -- Organização sintética: compara os três modos sem ler dados reais.
+    -- Synthetic organization: compares all three modes without reading real data.
     expected := CASE WHEN role_name='' THEN false WHEN role_name IN('viewer','manager','admin') THEN true WHEN owner_id='11111111-1111-4111-8111-111111111111' THEN true ELSE CASE mode_name WHEN 'all' THEN true WHEN 'own_and_unassigned' THEN owner_id IS NULL ELSE false END END;
     EXECUTE format('SELECT public.%I($1,$2)',helper) INTO actual USING 'a3882000-0000-4000-8000-000000000001'::uuid,owner_id;
     INSERT INTO visibility_results VALUES(helper||':'||mode_name||':'||role_name||':'||coalesce(owner_id::text,'null'),actual IS NOT DISTINCT FROM expected);
@@ -42,7 +42,7 @@ BEGIN
   EXECUTE format('SELECT public.%I($1,$2)',helper) INTO actual USING 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,'11111111-1111-4111-8111-111111111111'::uuid;
   SELECT last_value INTO n FROM visibility_role_calls;
   INSERT INTO visibility_results VALUES(helper||':papel uma vez',n=1);
-  -- Master não chama helper de papel nem quando o papel não existe.
+  -- Master does not call the role helper even when the role does not exist.
   PERFORM set_config('test.visibility_master','true',true);
   ALTER SEQUENCE visibility_role_calls RESTART WITH 1;
   EXECUTE format('SELECT public.%I($1,$2)',helper) INTO actual USING 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,null::uuid;

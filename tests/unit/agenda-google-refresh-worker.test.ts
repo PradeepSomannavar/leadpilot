@@ -9,59 +9,59 @@ vi.mock("@/lib/webhooks/secrets", () => ({
   decryptWebhookSecret: vi.fn(async () => "1//refresh-guardado"),
 }));
 
-const AMBIENTE = {
+const ENVIRONMENT = {
   GOOGLE_CALENDAR_CLIENT_ID: "123.apps.googleusercontent.com",
   GOOGLE_CALENDAR_CLIENT_SECRET: "GOCSPX-segredo",
   NEXT_PUBLIC_APP_URL: "https://crm.exemplo",
 };
 
-async function carregarWorker(sobrescreve: Record<string, string> = {}) {
+async function loadWorker(overwrites: Record<string, string> = {}) {
   vi.resetModules();
-  for (const [k, v] of Object.entries({ ...AMBIENTE, ...sobrescreve })) process.env[k] = v;
+  for (const [k, v] of Object.entries({ ...ENVIRONMENT, ...overwrites })) process.env[k] = v;
   return import("@/app/api/v1/cron/agenda-google-refresh/route");
 }
 
-const AGORA = new Date("2026-08-26T12:00:00.000Z");
+const NOW = new Date("2026-08-26T12:00:00.000Z");
 
-/** As atualizações que a rodada mandou ao banco, por id de conexão. */
-let atualizacoes: Array<{ id: string; campos: Record<string, unknown> }> = [];
-let linhas: Array<Record<string, unknown>> = [];
-/** Vínculos de `user_organizations`: por padrão a pessoa é membro ATIVO. */
-let vinculos: Record<string, unknown>[] = [{ organization_id: "org-1", user_id: "user-1", revoked_at: null }];
+
+let updates: Array<{ id: string; campos: Record<string, unknown> }> = [];
+let rows: Array<Record<string, unknown>> = [];
+
+let links: Record<string, unknown>[] = [{ organization_id: "org-1", user_id: "user-1", revoked_at: null }];
 
 function admin() {
   return {
-    from: (tabela: string) => {
-      // `user_organizations` responde quem ainda é membro ATIVO — é o filtro que
-      // impede a agenda de um ex-funcionário de continuar sendo lida.
-      if (tabela === "user_organizations") {
+    from: (table: string) => {
+
+
+      if (table === "user_organizations") {
         const c: Record<string, unknown> = {
           select: () => c,
           in: () => c,
-          then: (r: (v: unknown) => void) => r({ data: vinculos, error: null }),
+          then: (r: (v: unknown) => void) => r({ data: links, error: null }),
         };
         return c;
       }
-      const consulta = {
-        select: () => consulta,
-        in: () => consulta,
-        not: () => consulta,
-        lte: () => consulta,
-        order: () => consulta,
-        limit: async () => ({ data: linhas, error: null }),
-        update: (campos: Record<string, unknown>) => ({
-          eq: async (_coluna: string, id: string) => {
-            atualizacoes.push({ id, campos });
+      const query = {
+        select: () => query,
+        in: () => query,
+        not: () => query,
+        lte: () => query,
+        order: () => query,
+        limit: async () => ({ data: rows, error: null }),
+        update: (fields: Record<string, unknown>) => ({
+          eq: async (column: string, id: string) => {
+            updates.push({ id, campos: fields });
             return { error: null };
           },
         }),
       };
-      return consulta;
+      return query;
     },
   } as never;
 }
 
-function conexao(sobrescreve: Record<string, unknown> = {}) {
+function connection(overwrites: Record<string, unknown> = {}) {
   return {
     id: "conn-1",
     organization_id: "org-1",
@@ -72,18 +72,18 @@ function conexao(sobrescreve: Record<string, unknown> = {}) {
     oauth_access_token_encrypted: "\\xVELHO",
     oauth_refresh_token_encrypted: "\\xREFRESH",
     scopes: ["https://www.googleapis.com/auth/calendar.events"],
-    ...sobrescreve,
+    ...overwrites,
   };
 }
 
-function respostaHttp(corpo: unknown, status = 200): Response {
-  return { ok: status >= 200 && status < 300, status, json: async () => corpo } as unknown as Response;
+function answerHttp(body: unknown, status = 200): Response {
+  return { ok: status >= 200 && status < 300, status, json: async () => body } as unknown as Response;
 }
 
 beforeEach(() => {
-  atualizacoes = [];
-  linhas = [];
-  vinculos = [{ organization_id: "org-1", user_id: "user-1", revoked_at: null }];
+  updates = [];
+  rows = [];
+  links = [{ organization_id: "org-1", user_id: "user-1", revoked_at: null }];
   vi.stubGlobal("fetch", vi.fn());
   vi.mocked(audit).mockClear();
   vi.mocked(decryptWebhookSecret).mockResolvedValue("1//refresh-guardado");
@@ -92,120 +92,120 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("renovarAgendasDoGoogle", () => {
-  it("QUEM SAIU DA EMPRESA para de ter a agenda renovada", async () => {
-    linhas = [conexao()];
-    vinculos = [{ organization_id: "org-1", user_id: "user-1", revoked_at: "2026-08-01T00:00:00.000Z" }];
+  it("THOSE WHO LEFT THE COMPANY no longer have their schedule renewed", async () => {
+    rows = [connection()];
+    links = [{ organization_id: "org-1", user_id: "user-1", revoked_at: "2026-08-01T00:00:00.000Z" }];
 
-    const { renovarAgendasDoGoogle } = await carregarWorker();
-    const r = await renovarAgendasDoGoogle(admin(), { agora: AGORA });
-
-    expect(r.examinadas).toBe(0);
-    expect(atualizacoes).toEqual([]);
-  });
-
-  it("CONTROLE: sem o vínculo confirmado, NADA é renovado — falha fechada", async () => {
-    // A leitura de `user_organizations` falhando não pode virar "sincroniza todo mundo":
-    // uma queda de rede viraria vazamento de agenda pessoal.
-    linhas = [conexao()];
-    vinculos = [];
-
-    const { renovarAgendasDoGoogle } = await carregarWorker();
-    const r = await renovarAgendasDoGoogle(admin(), { agora: AGORA });
+    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const r = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
     expect(r.examinadas).toBe(0);
+    expect(updates).toEqual([]);
   });
 
-  it("renova quem está para vencer e grava o novo vencimento", async () => {
-    linhas = [conexao()];
-    vi.mocked(fetch).mockResolvedValue(respostaHttp({ access_token: "ya29.novo", expires_in: 3599 }));
+  it("CONTROL: without the link confirmed, NOTHING is renewed — failure closed", async () => {
 
-    const { renovarAgendasDoGoogle } = await carregarWorker();
-    const resumo = await renovarAgendasDoGoogle(admin(), { agora: AGORA });
 
-    expect(resumo).toMatchObject({ examinadas: 1, renovadas: 1, falhas: 0 });
-    expect(atualizacoes[0]?.campos).toMatchObject({
+    rows = [connection()];
+    links = [];
+
+    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const r = await renewSchedulesOfGoogle(admin(), { agora: NOW });
+
+    expect(r.examinadas).toBe(0);
+  });
+
+  it("renew who is about to expire and record the new due date", async () => {
+    rows = [connection()];
+    vi.mocked(fetch).mockResolvedValue(answerHttp({ access_token: "ya29.novo", expires_in: 3599 }));
+
+    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
+
+    expect(summary).toMatchObject({ examinadas: 1, renovadas: 1, falhas: 0 });
+    expect(updates[0]?.campos).toMatchObject({
       oauth_access_token_encrypted: "\\xNOVO",
       token_expires_at: "2026-08-26T12:59:59.000Z",
       status: "healthy",
     });
   });
 
-  it("NUNCA escreve na coluna do refresh — é ela que faz a conexão sobreviver", async () => {
-    linhas = [conexao()];
-    vi.mocked(fetch).mockResolvedValue(respostaHttp({ access_token: "ya29.novo", expires_in: 3599 }));
+  it("NEVER write in the refresh column — it is what makes the connection survive", async () => {
+    rows = [connection()];
+    vi.mocked(fetch).mockResolvedValue(answerHttp({ access_token: "ya29.novo", expires_in: 3599 }));
 
-    const { renovarAgendasDoGoogle } = await carregarWorker();
-    await renovarAgendasDoGoogle(admin(), { agora: AGORA });
+    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
-    expect(atualizacoes[0]?.campos).not.toHaveProperty("oauth_refresh_token_encrypted");
-    // Controle positivo: a atualização ACONTECEU, então a ausência acima é
-    // omissão deliberada e não rodada que não gravou nada.
-    expect(atualizacoes[0]?.campos).toHaveProperty("token_expires_at");
+    expect(updates[0]?.campos).not.toHaveProperty("oauth_refresh_token_encrypted");
+
+
+    expect(updates[0]?.campos).toHaveProperty("token_expires_at");
   });
 
-  it("`invalid_grant` marca para reconectar — não fica tentando para sempre", async () => {
-    linhas = [conexao()];
-    vi.mocked(fetch).mockResolvedValue(respostaHttp({ error: "invalid_grant" }, 400));
+  it("`invalid_grant` checks to reconnect — doesn't keep trying forever", async () => {
+    rows = [connection()];
+    vi.mocked(fetch).mockResolvedValue(answerHttp({ error: "invalid_grant" }, 400));
 
-    const { renovarAgendasDoGoogle } = await carregarWorker();
-    const resumo = await renovarAgendasDoGoogle(admin(), { agora: AGORA });
+    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
-    expect(resumo.reautenticar).toBe(1);
-    expect(atualizacoes[0]?.campos).toMatchObject({ status: "token_expired" });
+    expect(summary.reautenticar).toBe(1);
+    expect(updates[0]?.campos).toMatchObject({ status: "token_expired" });
   });
 
-  it("uma conexão que falha NÃO leva as outras junto", async () => {
-    // Um timeout numa agenda não pode deixar as demais sem renovar — é o motivo
-    // de `renovarToken` e `classificarErroDoGoogle` não lançarem.
-    linhas = [conexao({ id: "conn-1" }), conexao({ id: "conn-2" }), conexao({ id: "conn-3" })];
+  it("a failed connection does NOT take the others with it", async () => {
+
+
+    rows = [connection({ id: "conn-1" }), connection({ id: "conn-2" }), connection({ id: "conn-3" })];
     vi.mocked(fetch)
       .mockRejectedValueOnce(new Error("fetch failed"))
-      .mockResolvedValue(respostaHttp({ access_token: "ya29.novo", expires_in: 3599 }));
+      .mockResolvedValue(answerHttp({ access_token: "ya29.novo", expires_in: 3599 }));
 
-    const { renovarAgendasDoGoogle } = await carregarWorker();
-    const resumo = await renovarAgendasDoGoogle(admin(), { agora: AGORA });
+    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
-    expect(resumo.examinadas).toBe(3);
-    expect(resumo.renovadas).toBe(2);
-    expect(atualizacoes.map((a) => a.id)).toContain("conn-3");
+    expect(summary.examinadas).toBe(3);
+    expect(summary.renovadas).toBe(2);
+    expect(updates.map((a) => a.id)).toContain("conn-3");
   });
 
-  it("conexão sem chave guardada vai direto para reconectar, sem chamar o Google", async () => {
-    linhas = [conexao({ oauth_refresh_token_encrypted: null })];
-    const { renovarAgendasDoGoogle } = await carregarWorker();
-    const resumo = await renovarAgendasDoGoogle(admin(), { agora: AGORA });
+  it("connection without saved key goes straight to reconnect, without calling Google", async () => {
+    rows = [connection({ oauth_refresh_token_encrypted: null })];
+    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
-    expect(resumo.reautenticar).toBe(1);
+    expect(summary.reautenticar).toBe(1);
     expect(fetch).not.toHaveBeenCalled();
-    expect(atualizacoes[0]?.campos).toMatchObject({ status: "token_expired" });
+    expect(updates[0]?.campos).toMatchObject({ status: "token_expired" });
   });
 
-  it("cifra indisponível NÃO rebaixa a conexão — o problema é do servidor", async () => {
-    linhas = [conexao()];
+  it("cipher unavailable DOES NOT downgrade the connection — the problem is with the server", async () => {
+    rows = [connection()];
     vi.mocked(decryptWebhookSecret).mockResolvedValue(null);
 
-    const { renovarAgendasDoGoogle } = await carregarWorker();
-    const resumo = await renovarAgendasDoGoogle(admin(), { agora: AGORA });
+    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
 
-    expect(resumo.falhas).toBe(1);
-    expect(resumo.reautenticar).toBe(0);
-    expect(atualizacoes).toEqual([]);
+    expect(summary.falhas).toBe(1);
+    expect(summary.reautenticar).toBe(0);
+    expect(updates).toEqual([]);
   });
 
-  it("rodada VAZIA não audita — cron que não fez nada não é mutação", async () => {
-    // Esta base já pagou 51.840 linhas/mês de batida vazia de cron.
-    linhas = [];
-    const { renovarAgendasDoGoogle } = await carregarWorker();
-    const resumo = await renovarAgendasDoGoogle(admin(), { agora: AGORA });
-    expect(resumo.examinadas).toBe(0);
+  it("EMPTY round does not audit — cron that did nothing is not a mutation", async () => {
+
+    rows = [];
+    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
+    expect(summary.examinadas).toBe(0);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("rodada COM efeito audita, com a contagem dentro", async () => {
-    linhas = [conexao()];
-    vi.mocked(fetch).mockResolvedValue(respostaHttp({ access_token: "ya29.novo", expires_in: 3599 }));
-    const { renovarAgendasDoGoogle } = await carregarWorker();
-    await renovarAgendasDoGoogle(admin(), { agora: AGORA });
+  it("round WITH audit effect, with the count within", async () => {
+    rows = [connection()];
+    vi.mocked(fetch).mockResolvedValue(answerHttp({ access_token: "ya29.novo", expires_in: 3599 }));
+    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker();
+    await renewSchedulesOfGoogle(admin(), { agora: NOW });
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "agenda.google.renovacao_executada",
@@ -214,36 +214,36 @@ describe("renovarAgendasDoGoogle", () => {
     );
   });
 
-  it("instalação sem app OAuth não faz nada e não audita", async () => {
-    // É o estado de quem nunca conectou o Google — não é falha.
-    const { renovarAgendasDoGoogle } = await carregarWorker({ GOOGLE_CALENDAR_CLIENT_ID: "" });
-    const resumo = await renovarAgendasDoGoogle(admin(), { agora: AGORA });
-    expect(resumo.semAppOAuth).toBe(true);
+  it("installation without OAuth app does nothing and does not audit", async () => {
+
+    const { renovarAgendasDoGoogle: renewSchedulesOfGoogle } = await loadWorker({ GOOGLE_CALENDAR_CLIENT_ID: "" });
+    const summary = await renewSchedulesOfGoogle(admin(), { agora: NOW });
+    expect(summary.semAppOAuth).toBe(true);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("quando o `kind` existir no banco, o worker TEM de abrir o aviso na Central", async () => {
+  it("when `kind` exists in the bank, the worker MUST open the notice in Central", async () => {
     const { readFileSync } = await import("node:fs");
     const path = await import("node:path");
     const baseline = readFileSync(path.join(process.cwd(), "supabase/baseline.sql"), "utf8");
-    const rota = readFileSync(
+    const route = readFileSync(
       path.join(process.cwd(), "app/api/v1/cron/agenda-google-refresh/route.ts"),
       "utf8",
     );
 
-    const kindNoBanco = baseline.includes("'agenda_google_desconectada'");
-    const workerEscreve = rota.includes("agent_inbox_items");
+    const kindInDatabase = baseline.includes("'agenda_google_desconectada'");
+    const workerWrites = route.includes("agent_inbox_items");
 
     expect(baseline.includes("'midia_nao_lida'")).toBe(true);
 
-    if (!kindNoBanco) {
-      // Dívida ainda aberta, e declarada: nada a exigir do worker enquanto não
-      // há valor válido para gravar.
-      expect(workerEscreve).toBe(false);
+    if (!kindInDatabase) {
+
+
+      expect(workerWrites).toBe(false);
       return;
     }
 
-    // O kind chegou. A partir daqui a ausência do aviso é defeito, não pendência.
-    expect(workerEscreve).toBe(true);
+
+    expect(workerWrites).toBe(true);
   });
 });

@@ -7,31 +7,31 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn().mockResolvedValue(undefined) }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const CONV = "44444444-4444-4444-8444-444444444444";
-const CONTATO = "55555555-5555-4555-8555-555555555555";
-const NEGOCIO = "66666666-6666-4666-8666-666666666666";
-const ATENDENTE = "11111111-1111-4111-8111-111111111111";
-const CHAMADO = "33333333-3333-4333-8333-333333333333";
+const CONTACT = "55555555-5555-4555-8555-555555555555";
+const DEAL = "66666666-6666-4666-8666-666666666666";
+const ATTENDANT = "11111111-1111-4111-8111-111111111111";
+const CALLED = "33333333-3333-4333-8333-333333333333";
 
-const USUARIO: Actor = { type: "user", id: ATENDENTE, role: "manager" };
+const USER: Actor = { type: "user", id: ATTENDANT, role: "manager" };
 
-interface Escrita {
+interface Write {
   tabela: string;
   valores: Record<string, unknown>;
 }
 
-interface Captura {
-  updates: Escrita[];
-  inserts: Escrita[];
+interface Capture {
+  updates: Write[];
+  inserts: Write[];
   rpc: Array<{ fn: string; args: Record<string, unknown> }>;
 }
 
-interface CenarioBanco {
-  /** null = conversa não encontrada / de outra org. */
+interface ScenarioDatabase {
+
   conversa: Record<string, unknown> | null;
   contato?: Record<string, unknown> | null;
-  /** Falha na LEITURA do contato — a retomada tem de recusar sem escrever nada. */
+
   erroAoLerContato?: { message: string } | null;
-  /** 0 linhas no UPDATE da conversa = alguém assumiu na corrida. */
+
   updateDaConversaCasa?: boolean;
   chamados?: Array<Record<string, unknown>>;
   eventosDeChamado?: Array<Record<string, unknown>>;
@@ -39,73 +39,73 @@ interface CenarioBanco {
   checkpointAnterior?: Record<string, unknown> | null;
   negocios?: Array<Record<string, unknown>>;
   erroDoEmitEvent?: { message: string } | null;
-  /** Falha no UPDATE de `contacts.force_human` — a primeira escrita de `retomada.ts`. */
+
   erroAoLimparForceHuman?: { message: string } | null;
   marcaNaEscrita?: boolean;
 }
 
-function fazerSupabase(cenario: CenarioBanco, cap: Captura) {
-  const from = (tabela: string) => {
-    let ehUpdate = false;
-    const filtros: Array<[string, unknown]> = [];
+function doSupabase(scenario: ScenarioDatabase, cap: Capture) {
+  const from = (table: string) => {
+    let isUpdate = false;
+    const filters: Array<[string, unknown]> = [];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: any = {
       select: () => chain,
-      eq: (coluna: string, valor: unknown) => {
-        filtros.push([coluna, valor]);
+      eq: (column: string, value: unknown) => {
+        filters.push([column, value]);
         return chain;
       },
       is: () => chain,
       in: () => chain,
       order: () => chain,
       limit: () => chain,
-      update: (valores: Record<string, unknown>) => {
-        ehUpdate = true;
-        cap.updates.push({ tabela, valores });
+      update: (values: Record<string, unknown>) => {
+        isUpdate = true;
+        cap.updates.push({ tabela: table, valores: values });
         return chain;
       },
-      insert: (valores: Record<string, unknown>) => {
-        cap.inserts.push({ tabela, valores });
+      insert: (values: Record<string, unknown>) => {
+        cap.inserts.push({ tabela: table, valores: values });
         return Promise.resolve({ data: null, error: null });
       },
       maybeSingle: () => {
-        if (ehUpdate && tabela === "contacts") {
-          if (cenario.erroAoLimparForceHuman) {
-            return Promise.resolve({ data: null, error: cenario.erroAoLimparForceHuman });
+        if (isUpdate && table === "contacts") {
+          if (scenario.erroAoLimparForceHuman) {
+            return Promise.resolve({ data: null, error: scenario.erroAoLimparForceHuman });
           }
-          const condicionado = filtros.some(([c, v]) => c === "ai_opt_out" && v === false);
-          const casa = !(condicionado && cenario.marcaNaEscrita === true);
-          return Promise.resolve({ data: casa ? { id: CONTATO } : null, error: null });
+          const conditioning = filters.some(([c, v]) => c === "ai_opt_out" && v === false);
+          const home = !(conditioning && scenario.marcaNaEscrita === true);
+          return Promise.resolve({ data: home ? { id: CONTACT } : null, error: null });
         }
-        if (ehUpdate) {
-          const casa = cenario.updateDaConversaCasa ?? true;
-          return Promise.resolve({ data: casa ? { id: CONV } : null, error: null });
+        if (isUpdate) {
+          const home = scenario.updateDaConversaCasa ?? true;
+          return Promise.resolve({ data: home ? { id: CONV } : null, error: null });
         }
-        if (tabela === "conversations") {
-          return Promise.resolve({ data: cenario.conversa, error: null });
+        if (table === "conversations") {
+          return Promise.resolve({ data: scenario.conversa, error: null });
         }
-        if (tabela === "contacts") {
+        if (table === "contacts") {
           return Promise.resolve({
-            data: cenario.contato ?? null,
-            error: cenario.erroAoLerContato ?? null,
+            data: scenario.contato ?? null,
+            error: scenario.erroAoLerContato ?? null,
           });
         }
-        if (tabela === "lead_checkpoints") {
-          return Promise.resolve({ data: cenario.checkpointAnterior ?? null, error: null });
+        if (table === "lead_checkpoints") {
+          return Promise.resolve({ data: scenario.checkpointAnterior ?? null, error: null });
         }
-        if (tabela === "crm_pipelines") {
+        if (table === "crm_pipelines") {
           return Promise.resolve({ data: { id: "pipe-1" }, error: null });
         }
         return Promise.resolve({ data: null, error: null });
       },
-      then: (res: (v: unknown) => unknown) => {
-        const listas: Record<string, unknown[]> = {
-          agent_cases: cenario.chamados ?? [],
-          agent_case_events: cenario.eventosDeChamado ?? [],
-          conversation_notes: cenario.notas ?? [],
-          crm_leads: cenario.negocios ?? [],
+      then: (response: (v: unknown) => unknown) => {
+        const lists: Record<string, unknown[]> = {
+          agent_cases: scenario.chamados ?? [],
+          agent_case_events: scenario.eventosDeChamado ?? [],
+          conversation_notes: scenario.notas ?? [],
+          crm_leads: scenario.negocios ?? [],
         };
-        return Promise.resolve({ data: listas[tabela] ?? [], error: null }).then(res);
+        return Promise.resolve({ data: lists[table] ?? [], error: null }).then(response);
       },
     };
     return chain;
@@ -116,27 +116,27 @@ function fazerSupabase(cenario: CenarioBanco, cap: Captura) {
     rpc: (fn: string, args: Record<string, unknown>) => {
       cap.rpc.push({ fn, args });
       if (fn === "emit_event") {
-        return Promise.resolve({ data: null, error: cenario.erroDoEmitEvent ?? null });
+        return Promise.resolve({ data: null, error: scenario.erroDoEmitEvent ?? null });
       }
       return Promise.resolve({ data: [{ id: CONV }], error: null });
     },
   };
 }
 
-function conversaPassadaAHumano(over: Record<string, unknown> = {}) {
+function conversationPastHuman(over: Record<string, unknown> = {}) {
   return {
     id: CONV,
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     status: "claimed",
-    assigned_to_user_id: ATENDENTE,
+    assigned_to_user_id: ATTENDANT,
     assignee_kind: "user",
     bot_silenced_until: "infinity",
     ...over,
   };
 }
 
-const NEGOCIO_ABERTO = {
-  id: NEGOCIO,
+const DEAL_OPEN = {
+  id: DEAL,
   organization_id: ORG,
   pipeline_id: "pipe-1",
   status: "open",
@@ -144,66 +144,66 @@ const NEGOCIO_ABERTO = {
   created_at: "2026-07-30T10:00:00Z",
 };
 
-const DECISAO_HUMANA = {
-  case_id: CHAMADO,
+const DECISION_HUMAN = {
+  case_id: CALLED,
   human_action: "resolved",
   body: "Aprovei 15% de desconto, prazo de entrega segue 5 dias.",
   created_at: "2026-08-04T12:00:00Z",
 };
 
-function cenarioComAtendimentoHumano(over: Partial<CenarioBanco> = {}): CenarioBanco {
+function scenarioWithServiceHuman(over: Partial<ScenarioDatabase> = {}): ScenarioDatabase {
   return {
-    conversa: conversaPassadaAHumano(),
+    conversa: conversationPastHuman(),
     chamados: [
       {
-        id: CHAMADO,
+        id: CALLED,
         title: "Desconto acima da alçada",
         status: "resolved",
         opened_at: "2026-08-04T11:00:00Z",
         closed_at: "2026-08-04T12:00:00Z",
       },
     ],
-    eventosDeChamado: [DECISAO_HUMANA],
+    eventosDeChamado: [DECISION_HUMAN],
     notas: [],
-    negocios: [NEGOCIO_ABERTO],
+    negocios: [DEAL_OPEN],
     ...over,
   };
 }
 
-function novaCaptura(): Captura {
+function newCapture(): Capture {
   return { updates: [], inserts: [], rpc: [] };
 }
 
-async function retomar(
-  cenario: CenarioBanco,
-  cap: Captura,
-  actor: Actor = USUARIO,
-  origem?: OrigemDaRetomada,
+async function resume(
+  scenario: ScenarioDatabase,
+  cap: Capture,
+  actor: Actor = USER,
+  origin?: OrigemDaRetomada,
 ) {
   return devolverAtendimentoAoAgente(
     {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      supabase: fazerSupabase(cenario, cap) as any,
+      supabase: doSupabase(scenario, cap) as any,
       organizationId: ORG,
       actor,
       requestId: "req-1",
     },
-    { conversationId: CONV, origem },
+    { conversationId: CONV, origem: origin },
   );
 }
 
-describe("devolver o atendimento ao agente", () => {
-  it("limpa force_human do contato — a trava que ninguém soltava", async () => {
-    const cap = novaCaptura();
-    const res = await retomar(cenarioComAtendimentoHumano(), cap);
+describe("return service to the agent", () => {
+  it("cleans force_human from contact — the lock that no one released", async () => {
+    const cap = newCapture();
+    const response = await resume(scenarioWithServiceHuman(), cap);
 
-    expect(res.ok).toBe(true);
-    const noContato = cap.updates.filter((u) => u.tabela === "contacts");
+    expect(response.ok).toBe(true);
+    const inContact = cap.updates.filter((u) => u.tabela === "contacts");
     expect(
-      noContato,
+      inContact,
       "sem esta escrita o agente continua morto nos três guards (worker nativo, harness e before-send)",
     ).toContainEqual({ tabela: "contacts", valores: { force_human: false } });
-    expect(noContato).toContainEqual(
+    expect(inContact).toContainEqual(
       expect.objectContaining({
         tabela: "contacts",
         valores: expect.objectContaining({ ai_authorized_reason: "retomada_manual" }),
@@ -211,12 +211,12 @@ describe("devolver o atendimento ao agente", () => {
     );
   });
 
-  it("devolve o comando da conversa: silêncio some, marca de passagem some, dono vira a IA", async () => {
-    const cap = novaCaptura();
-    await retomar(cenarioComAtendimentoHumano(), cap);
+  it("returns the command of the conversation: silence disappears, passing mark disappears, owner becomes the AI", async () => {
+    const cap = newCapture();
+    await resume(scenarioWithServiceHuman(), cap);
 
-    const naConversa = cap.updates.find((u) => u.tabela === "conversations");
-    expect(naConversa?.valores).toMatchObject({
+    const inConversation = cap.updates.find((u) => u.tabela === "conversations");
+    expect(inConversation?.valores).toMatchObject({
       bot_silenced_until: null,
       last_handoff_at: null,
       last_handoff_reason: null,
@@ -225,9 +225,9 @@ describe("devolver o atendimento ao agente", () => {
     });
   });
 
-  it("solta o dono humano pela regra que já existe, em vez de escrever a coluna na mão", async () => {
-    const cap = novaCaptura();
-    await retomar(cenarioComAtendimentoHumano(), cap);
+  it("release the human owner according to the rule that already exists, instead of writing the column by hand", async () => {
+    const cap = newCapture();
+    await resume(scenarioWithServiceHuman(), cap);
 
     expect(cap.rpc.filter((r) => r.fn === "fn_conversation_assign")).toEqual([
       {
@@ -242,27 +242,27 @@ describe("devolver o atendimento ao agente", () => {
         },
       },
     ]);
-    // A coluna do dono NUNCA é escrita direto: quem escreve é a função, que grava
-    // o evento de atribuição na mesma transação.
-    const naConversa = cap.updates.find((u) => u.tabela === "conversations");
-    expect(Object.keys(naConversa?.valores ?? {})).not.toContain("assigned_to_user_id");
+
+
+    const inConversation = cap.updates.find((u) => u.tabela === "conversations");
+    expect(Object.keys(inConversation?.valores ?? {})).not.toContain("assigned_to_user_id");
   });
 
-  it("conversa sem dono humano não gera release inútil", async () => {
-    const cap = novaCaptura();
-    await retomar(
-      cenarioComAtendimentoHumano({
-        conversa: conversaPassadaAHumano({ assigned_to_user_id: null, assignee_kind: null }),
+  it("conversation without human owner does not generate useless release", async () => {
+    const cap = newCapture();
+    await resume(
+      scenarioWithServiceHuman({
+        conversa: conversationPastHuman({ assigned_to_user_id: null, assignee_kind: null }),
       }),
       cap,
     );
     expect(cap.rpc.filter((r) => r.fn === "fn_conversation_assign")).toEqual([]);
   });
 
-  it("grava o que a pessoa decidiu no checkpoint — é de onde o próximo turno lê", async () => {
-    const cap = novaCaptura();
-    const res = await retomar(
-      cenarioComAtendimentoHumano({
+  it("records what the person decided at the checkpoint — that's where the next turn reads it from", async () => {
+    const cap = newCapture();
+    const response = await resume(
+      scenarioWithServiceHuman({
         checkpointAnterior: {
           commitments: ["enviar proposta"],
           objections: ["achou caro"],
@@ -273,26 +273,26 @@ describe("devolver o atendimento ao agente", () => {
       cap,
     );
 
-    expect(res.ok).toBe(true);
+    expect(response.ok).toBe(true);
     const checkpoint = cap.inserts.find((i) => i.tabela === "lead_checkpoints");
     expect(checkpoint, "sem checkpoint o agente volta cego").toBeDefined();
 
-    const resumo = String(checkpoint!.valores.rolling_summary);
-    // O acumulado ANTERIOR sobrevive: sobrescrever apagaria o histórico da
-    // conversa justamente para contar um pedaço dela.
-    expect(resumo).toContain("Cliente pediu orçamento de 200 unidades.");
-    // E o que a pessoa decidiu entra com o TEXTO dela, não com um rótulo.
-    expect(resumo).toContain("Aprovei 15% de desconto");
-    expect(resumo).toContain("Desconto acima da alçada");
+    const summary = String(checkpoint!.valores.rolling_summary);
+
+
+    expect(summary).toContain("Cliente pediu orçamento de 200 unidades.");
+
+    expect(summary).toContain("Aprovei 15% de desconto");
+    expect(summary).toContain("Desconto acima da alçada");
     expect(checkpoint!.valores.commitments).toEqual(["enviar proposta"]);
   });
 
-  it("pedido feito ao cliente vira a próxima ação do agente", async () => {
-    const cap = novaCaptura();
-    await retomar(
-      cenarioComAtendimentoHumano({
+  it("order made to the customer becomes the agent's next action", async () => {
+    const cap = newCapture();
+    await resume(
+      scenarioWithServiceHuman({
         eventosDeChamado: [
-          { ...DECISAO_HUMANA, human_action: "need_lead_info", body: "Confirmar o CNPJ da empresa." },
+          { ...DECISION_HUMAN, human_action: "need_lead_info", body: "Confirmar o CNPJ da empresa." },
         ],
       }),
       cap,
@@ -301,124 +301,124 @@ describe("devolver o atendimento ao agente", () => {
     expect(checkpoint!.valores.next_action).toBe("Confirmar o CNPJ da empresa.");
   });
 
-  it("sem rastro humano nenhum não inventa checkpoint de retomada", async () => {
-    const cap = novaCaptura();
-    const res = await retomar(
-      cenarioComAtendimentoHumano({ chamados: [], eventosDeChamado: [], notas: [] }),
+  it("without any human trace, do not invent a resumption checkpoint", async () => {
+    const cap = newCapture();
+    const response = await resume(
+      scenarioWithServiceHuman({ chamados: [], eventosDeChamado: [], notas: [] }),
       cap,
     );
-    expect(res.ok).toBe(true);
+    expect(response.ok).toBe(true);
     expect(cap.inserts.find((i) => i.tabela === "lead_checkpoints")).toBeUndefined();
-    if (res.ok) expect(res.continuidade.houveAtendimentoHumano).toBe(false);
+    if (response.ok) expect(response.continuidade.houveAtendimentoHumano).toBe(false);
   });
 
-  it("a volta aparece na linha do tempo do negócio", async () => {
-    const cap = novaCaptura();
-    await retomar(cenarioComAtendimentoHumano(), cap);
+  it("the return appears on the business timeline", async () => {
+    const cap = newCapture();
+    await resume(scenarioWithServiceHuman(), cap);
 
-    const atividade = cap.inserts.find((i) => i.tabela === "crm_lead_activities");
-    expect(atividade, "a ida emitia atividade e a volta não emitia nada").toBeDefined();
-    expect(atividade!.valores).toMatchObject({
+    const activity = cap.inserts.find((i) => i.tabela === "crm_lead_activities");
+    expect(activity, "a ida emitia atividade e a volta não emitia nada").toBeDefined();
+    expect(activity!.valores).toMatchObject({
       organization_id: ORG,
-      lead_id: NEGOCIO,
+      lead_id: DEAL,
       type: "handoff_resolved",
       actor_kind: "user",
-      performed_by_user_id: ATENDENTE,
+      performed_by_user_id: ATTENDANT,
     });
   });
 
-  it("devolução automática (prazo vencido): o rastro diz que foi o prazo, não uma pessoa", async () => {
-    const cap = novaCaptura();
+  it("automatic return (deadline passed): the trail says it was the deadline, not a person", async () => {
+    const cap = newCapture();
     const cron: Actor = { type: "webhook_source", id: "cron:handoff-devolucao" };
-    const res = await retomar(cenarioComAtendimentoHumano(), cap, cron, { automatica: { minutos: 60 } });
-    expect(res.ok).toBe(true);
+    const response = await resume(scenarioWithServiceHuman(), cap, cron, { automatica: { minutos: 60 } });
+    expect(response.ok).toBe(true);
 
-    // A autorização do contato entra como REGRA DE AUTOMAÇÃO, não como
-    // "retomada_manual": quem investiga por que a IA voltou a falar lê daqui.
+
+
     expect(cap.updates.filter((u) => u.tabela === "contacts")).toContainEqual(
       expect.objectContaining({
         valores: expect.objectContaining({ ai_authorized_reason: "automacao:devolucao_apos_prazo" }),
       }),
     );
-    // As três travas saem do mesmo jeito que no clique.
+
     expect(cap.updates.find((u) => u.tabela === "conversations")?.valores).toMatchObject({
       bot_silenced_until: null,
       assignee_kind: "ai",
     });
-    // E a linha do tempo diz o prazo, como ato do sistema.
-    const atividade = cap.inserts.find((i) => i.tabela === "crm_lead_activities");
-    expect(atividade?.valores).toMatchObject({ type: "handoff_resolved", actor_kind: "system" });
-    expect(JSON.stringify(atividade?.valores)).toContain("Conversation returned to the agent automatically after 60 min without a reply from the team");
+
+    const activity = cap.inserts.find((i) => i.tabela === "crm_lead_activities");
+    expect(activity?.valores).toMatchObject({ type: "handoff_resolved", actor_kind: "system" });
+    expect(JSON.stringify(activity?.valores)).toContain("Conversation returned to the agent automatically after 60 min without a reply from the team");
   });
 
-  it("negócio ambíguo não vira atividade no card errado", async () => {
-    const cap = novaCaptura();
-    // Dois negócios abertos tocados no MESMO instante: adivinhar moveria o card
-    // do cliente errado (resolveActiveLeadForContact recusa de propósito).
-    const res = await retomar(
-      cenarioComAtendimentoHumano({
+  it("ambiguous business does not become an activity on the wrong card", async () => {
+    const cap = newCapture();
+
+
+    const response = await resume(
+      scenarioWithServiceHuman({
         negocios: [
-          NEGOCIO_ABERTO,
-          { ...NEGOCIO_ABERTO, id: "77777777-7777-4777-8777-777777777777" },
+          DEAL_OPEN,
+          { ...DEAL_OPEN, id: "77777777-7777-4777-8777-777777777777" },
         ],
       }),
       cap,
     );
-    expect(res.ok).toBe(true);
+    expect(response.ok).toBe(true);
     expect(cap.inserts.find((i) => i.tabela === "crm_lead_activities")).toBeUndefined();
   });
 
-  it("emite o sinal de retomada do acompanhamento e falha alto se ele não sair", async () => {
-    const cap = novaCaptura();
-    const res = await retomar(cenarioComAtendimentoHumano(), cap);
+  it("emits the follow-up resume signal and fails loudly if it doesn't leave", async () => {
+    const cap = newCapture();
+    const response = await resume(scenarioWithServiceHuman(), cap);
     expect(cap.rpc.some((r) => r.fn === "emit_event")).toBe(true);
 
-    const capFalha = novaCaptura();
-    const falhou = await retomar(
-      cenarioComAtendimentoHumano({ erroDoEmitEvent: { message: "boom" } }),
-      capFalha,
+    const capFailure = newCapture();
+    const failed = await resume(
+      scenarioWithServiceHuman({ erroDoEmitEvent: { message: "boom" } }),
+      capFailure,
     );
-    // Único produtor do sinal que retoma um acompanhamento pausado — engolir aqui
-    // órfã o agendamento para sempre.
-    expect(falhou).toMatchObject({ ok: false, erro: "resume_signal_failed" });
-    expect(res.ok).toBe(true);
+
+
+    expect(failed).toMatchObject({ ok: false, erro: "resume_signal_failed" });
+    expect(response.ok).toBe(true);
   });
 
-  it("conversa de outra organização não é encontrada", async () => {
-    const cap = novaCaptura();
-    const res = await retomar({ conversa: null }, cap);
-    expect(res).toMatchObject({ ok: false, erro: "conversation_not_found" });
+  it("conversation from another organization is not found", async () => {
+    const cap = newCapture();
+    const response = await resume({ conversa: null }, cap);
+    expect(response).toMatchObject({ ok: false, erro: "conversation_not_found" });
     expect(cap.updates).toEqual([]);
   });
 
-  it("alguém assumiu na corrida: reporta conflito SEM detalhe — é esse o discriminador", async () => {
-    const cap = novaCaptura();
-    const res = await retomar(
-      cenarioComAtendimentoHumano({
+  it("someone took over in the race: reports conflict WITHOUT details — that's the discriminator", async () => {
+    const cap = newCapture();
+    const response = await resume(
+      scenarioWithServiceHuman({
         updateDaConversaCasa: false,
-        contato: { id: CONTATO, ai_opt_out: false, force_human: true },
+        contato: { id: CONTACT, ai_opt_out: false, force_human: true },
       }),
       cap,
     );
-    expect(res).toMatchObject({ ok: false, erro: "assignment_conflict" });
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.detalhe).toBeUndefined();
+    expect(response).toMatchObject({ ok: false, erro: "assignment_conflict" });
+    expect(response.ok).toBe(false);
+    if (!response.ok) expect(response.detalhe).toBeUndefined();
     expect(cap.updates.filter((u) => u.tabela === "contacts")).toEqual([
       { tabela: "contacts", valores: { force_human: false } },
       { tabela: "contacts", valores: { force_human: true } },
     ]);
   });
 
-  it("erro ao limpar force_human volta como conflito COM detalhe — não é corrida, é defeito", async () => {
-    const cap = novaCaptura();
-    const res = await retomar(
-      cenarioComAtendimentoHumano({ erroAoLimparForceHuman: { message: "deadlock detected" } }),
+  it("error when cleaning force_human returns as conflict WITH detail — it's not a race, it's a defect", async () => {
+    const cap = newCapture();
+    const response = await resume(
+      scenarioWithServiceHuman({ erroAoLimparForceHuman: { message: "deadlock detected" } }),
       cap,
     );
-    expect(res).toMatchObject({ ok: false, erro: "assignment_conflict" });
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.detalhe).toBe("deadlock detected");
-    // É a PRIMEIRA escrita: falhando, a conversa não sai da fila humana.
+    expect(response).toMatchObject({ ok: false, erro: "assignment_conflict" });
+    expect(response.ok).toBe(false);
+    if (!response.ok) expect(response.detalhe).toBe("deadlock detected");
+
     expect(cap.updates.filter((u) => u.tabela === "conversations")).toEqual([]);
     expect(cap.rpc).toEqual([]);
     expect(cap.updates.filter((u) => u.tabela === "contacts")).toContainEqual({
@@ -427,11 +427,11 @@ describe("devolver o atendimento ao agente", () => {
     });
   });
 
-  it("é idempotente: repetir com a conversa já no agente segue devolvendo ok", async () => {
-    const cap = novaCaptura();
-    const res = await retomar(
-      cenarioComAtendimentoHumano({
-        conversa: conversaPassadaAHumano({
+  it("is idempotent: repeating the conversation with the agent continues returning ok", async () => {
+    const cap = newCapture();
+    const response = await resume(
+      scenarioWithServiceHuman({
+        conversa: conversationPastHuman({
           assigned_to_user_id: null,
           assignee_kind: "ai",
           bot_silenced_until: null,
@@ -440,136 +440,136 @@ describe("devolver o atendimento ao agente", () => {
       }),
       cap,
     );
-    expect(res.ok).toBe(true);
-    if (res.ok) expect(res.jaEstavaComOAgente).toBe(true);
+    expect(response.ok).toBe(true);
+    if (response.ok) expect(response.jaEstavaComOAgente).toBe(true);
   });
 
-  it("conversa encerrada não é reaberta pela volta", async () => {
-    const cap = novaCaptura();
-    await retomar(
-      cenarioComAtendimentoHumano({
-        conversa: conversaPassadaAHumano({ status: "closed", assigned_to_user_id: null }),
+  it("closed conversation is not reopened when you return", async () => {
+    const cap = newCapture();
+    await resume(
+      scenarioWithServiceHuman({
+        conversa: conversationPastHuman({ status: "closed", assigned_to_user_id: null }),
       }),
       cap,
     );
-    const naConversa = cap.updates.find((u) => u.tabela === "conversations");
-    expect(naConversa?.valores.status).toBe("closed");
+    const inConversation = cap.updates.find((u) => u.tabela === "conversations");
+    expect(inConversation?.valores.status).toBe("closed");
   });
 
-  it("contato com a trava permanente NÃO é devolvido à IA: recusa sem tocar em nada", async () => {
-    const cap = novaCaptura();
-    const res = await retomar(
-      cenarioComAtendimentoHumano({ contato: { id: CONTATO, ai_opt_out: true } }),
+  it("contact with the permanent lock is NOT returned to the AI: refuses without touching anything", async () => {
+    const cap = newCapture();
+    const response = await resume(
+      scenarioWithServiceHuman({ contato: { id: CONTACT, ai_opt_out: true } }),
       cap,
     );
 
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.erro).toBe("contato_sempre_humano");
-    // NADA escrito: nem a conversa (que voltaria para a IA), nem o contato (que
-    // perderia force_human), nem a autorização do allowlist.
+    expect(response.ok).toBe(false);
+    if (!response.ok) expect(response.erro).toBe("contato_sempre_humano");
+
+
     expect(cap.updates, "escreveu estado com a trava ligada").toEqual([]);
     expect(cap.inserts).toEqual([]);
     expect(cap.rpc.map((c) => c.fn), "emitiu sinal de retomada").toEqual([]);
   });
 
-  it("devolução AUTOMÁTICA (cron) respeita a MESMA trava — é o caminho que a issue mediu", async () => {
-    const cap = novaCaptura();
+  it("AUTOMATIC return (cron) respects the SAME lock — it is the path that the issue measured", async () => {
+    const cap = newCapture();
     const cron: Actor = { type: "webhook_source", id: "cron:handoff-devolucao" };
-    const res = await retomar(
-      cenarioComAtendimentoHumano({ contato: { id: CONTATO, ai_opt_out: true } }),
+    const response = await resume(
+      scenarioWithServiceHuman({ contato: { id: CONTACT, ai_opt_out: true } }),
       cap,
       cron,
       { automatica: { minutos: 60 } },
     );
 
-    // O cron chama a MESMA função — o conserto é um só para os dois caminhos.
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.erro).toBe("contato_sempre_humano");
+
+    expect(response.ok).toBe(false);
+    if (!response.ok) expect(response.erro).toBe("contato_sempre_humano");
     expect(cap.updates).toEqual([]);
     expect(cap.rpc).toEqual([]);
   });
 
-  it("contato SEM a trava permanente continua sendo devolvido — o controle do mesmo cenário", async () => {
-    const cap = novaCaptura();
-    const res = await retomar(
-      cenarioComAtendimentoHumano({ contato: { id: CONTATO, ai_opt_out: false } }),
+  it("contact WITHOUT the permanent lock continues to be returned — control of the same scenario", async () => {
+    const cap = newCapture();
+    const response = await resume(
+      scenarioWithServiceHuman({ contato: { id: CONTACT, ai_opt_out: false } }),
       cap,
     );
 
-    expect(res.ok).toBe(true);
+    expect(response.ok).toBe(true);
     expect(cap.updates.filter((u) => u.tabela === "contacts")).toContainEqual({
       tabela: "contacts",
       valores: { force_human: false },
     });
   });
 
-  it("marca ligada ENTRE a leitura e a escrita: a escrita confere a marca e nada é devolvido", async () => {
-    const cap = novaCaptura();
-    const res = await retomar(
-      cenarioComAtendimentoHumano({
-        // A leitura viu o contato sem a marca; quando a escrita chega, ela está ligada.
-        contato: { id: CONTATO, ai_opt_out: false, force_human: true },
+  it("mark linked BETWEEN reading and writing: writing checks the mark and nothing is returned", async () => {
+    const cap = newCapture();
+    const response = await resume(
+      scenarioWithServiceHuman({
+
+        contato: { id: CONTACT, ai_opt_out: false, force_human: true },
         marcaNaEscrita: true,
       }),
       cap,
     );
 
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.erro).toBe("contato_sempre_humano");
-    // A única escrita tentada é a condicionada (casou 0 linhas no banco). Dono,
-    // silêncio, autorização, sinal e linha do tempo ficam intocados.
+    expect(response.ok).toBe(false);
+    if (!response.ok) expect(response.erro).toBe("contato_sempre_humano");
+
+
     expect(cap.updates).toEqual([{ tabela: "contacts", valores: { force_human: false } }]);
     expect(cap.inserts).toEqual([]);
     expect(cap.rpc).toEqual([]);
   });
 
-  it("leitura do contato falhando: fail-closed — recusa sem escrever nada", async () => {
-    const cap = novaCaptura();
-    const res = await retomar(
-      cenarioComAtendimentoHumano({ erroAoLerContato: { message: "conexao caiu" } }),
+  it("contact reading failing: fail-closed — refuses without writing anything", async () => {
+    const cap = newCapture();
+    const response = await resume(
+      scenarioWithServiceHuman({ erroAoLerContato: { message: "conexao caiu" } }),
       cap,
     );
 
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.erro).toBe("contact_state_unreadable");
+    expect(response.ok).toBe(false);
+    if (!response.ok) expect(response.erro).toBe("contact_state_unreadable");
     expect(cap.updates).toEqual([]);
   });
 
-  it("conversa já encerrada: a devolução solta a trava e NÃO reabre o atendimento", async () => {
-    const cap = novaCaptura();
-    const res = await retomar(
-      cenarioComAtendimentoHumano({
-        conversa: conversaPassadaAHumano({ status: "closed", assigned_to_user_id: null }),
-        contato: { id: CONTATO, ai_opt_out: false },
+  it("conversation already closed: the return releases the lock and DOES NOT reopen the service", async () => {
+    const cap = newCapture();
+    const response = await resume(
+      scenarioWithServiceHuman({
+        conversa: conversationPastHuman({ status: "closed", assigned_to_user_id: null }),
+        contato: { id: CONTACT, ai_opt_out: false },
       }),
       cap,
     );
 
-    expect(res.ok).toBe(true);
+    expect(response.ok).toBe(true);
     expect(cap.updates.filter((u) => u.tabela === "contacts")).toContainEqual({
       tabela: "contacts",
       valores: { force_human: false },
     });
-    const naConversa = cap.updates.find((u) => u.tabela === "conversations");
-    expect(naConversa?.valores).toMatchObject({
+    const inConversation = cap.updates.find((u) => u.tabela === "conversations");
+    expect(inConversation?.valores).toMatchObject({
       status: "closed",
       bot_silenced_until: null,
       assignee_kind: "ai",
     });
   });
 
-  it("fechar com o contato marcado 'sempre atendimento humano': segue com a equipe, nada é escrito", async () => {
-    const cap = novaCaptura();
-    const res = await retomar(
-      cenarioComAtendimentoHumano({
-        conversa: conversaPassadaAHumano({ status: "closed", assigned_to_user_id: null }),
-        contato: { id: CONTATO, ai_opt_out: true },
+  it("close with the contact marked 'always human service': continue with the team, nothing is written", async () => {
+    const cap = newCapture();
+    const response = await resume(
+      scenarioWithServiceHuman({
+        conversa: conversationPastHuman({ status: "closed", assigned_to_user_id: null }),
+        contato: { id: CONTACT, ai_opt_out: true },
       }),
       cap,
     );
 
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.erro).toBe("contato_sempre_humano");
+    expect(response.ok).toBe(false);
+    if (!response.ok) expect(response.erro).toBe("contato_sempre_humano");
     expect(cap.updates, "a conversa fechou e a trava CONTINUA — é isso que a tela conta").toEqual([]);
     expect(cap.rpc).toEqual([]);
   });

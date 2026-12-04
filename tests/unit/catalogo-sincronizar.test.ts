@@ -7,7 +7,7 @@ import {
   type ModeloExistente,
 } from "@/lib/ai/catalogo/sincronizar";
 
-const linha = (model_id: string): LinhaDeCatalogo => ({
+const row = (model_id: string): LinhaDeCatalogo => ({
   provider: "openrouter",
   model_id,
   display_name: model_id,
@@ -20,51 +20,51 @@ const linha = (model_id: string): LinhaDeCatalogo => ({
   source: "openrouter",
 });
 
-const existente = (model_id: string, deprecated = false): ModeloExistente => ({
+const existing = (model_id: string, deprecated = false): ModeloExistente => ({
   model_id,
   deprecated_at: deprecated ? "2026-01-01T00:00:00Z" : null,
 });
 
-describe("o caminho normal", () => {
-  it("grava tudo que veio da origem", () => {
-    const p = planejarSincronizacao([linha("a"), linha("b")], [existente("a")]);
+describe("the normal way", () => {
+  it("records everything that came from the origin", () => {
+    const p = planejarSincronizacao([row("a"), row("b")], [existing("a")]);
     expect(p.paraGravar.map((l) => l.model_id)).toEqual(["a", "b"]);
   });
 
-  it("deprecia o que sumiu da origem", () => {
-    const p = planejarSincronizacao([linha("a"), linha("b")], [existente("a"), existente("b"), existente("c")]);
+  it("depreciates what has disappeared from the origin", () => {
+    const p = planejarSincronizacao([row("a"), row("b")], [existing("a"), existing("b"), existing("c")]);
     expect(p.paraDepreciar).toEqual(["c"]);
   });
 
-  it("ressuscita o que voltou", () => {
-    const p = planejarSincronizacao([linha("a"), linha("c")], [existente("a"), existente("c", true)]);
+  it("resurrect what has returned", () => {
+    const p = planejarSincronizacao([row("a"), row("c")], [existing("a"), existing("c", true)]);
     expect(p.paraRessuscitar).toEqual(["c"]);
     expect(p.paraDepreciar).toEqual([]);
   });
 
-  it("não deprecia quem já estava depreciado e continua fora", () => {
-    // Depreciar de novo reescreveria `deprecated_at` a cada rodada, e a data
-    // deixaria de significar "quando saiu do catálogo".
-    const p = planejarSincronizacao([linha("a")], [existente("a"), existente("z", true)]);
+  it("does not depreciate those who were already depreciated and remain outside", () => {
+
+
+    const p = planejarSincronizacao([row("a")], [existing("a"), existing("z", true)]);
     expect(p.paraDepreciar).toEqual([]);
     expect(p.paraRessuscitar).toEqual([]);
   });
 });
 
-describe("o piso de sanidade", () => {
-  it("recusa a rodada quando a origem devolve muito menos que o conhecido", () => {
-    const noBanco = Array.from({ length: 400 }, (_, i) => existente(`m${i}`));
-    expect(() => planejarSincronizacao([linha("m0"), linha("m1")], noBanco)).toThrow(
+describe("the health floor", () => {
+  it("refuses the round when the origin returns much less than the known", () => {
+    const inDatabase = Array.from({ length: 400 }, (_, i) => existing(`m${i}`));
+    expect(() => planejarSincronizacao([row("m0"), row("m1")], inDatabase)).toThrow(
       CatalogoSuspeitoError,
     );
   });
 
-  it("a mensagem do erro diz os DOIS números", () => {
-    // Um erro que só diz "abortado" manda o operador adivinhar. Os dois números
-    // dizem se foi soluço da origem ou mudança real de catálogo.
-    const noBanco = Array.from({ length: 100 }, (_, i) => existente(`m${i}`));
+  it("the error message says BOTH numbers", () => {
+
+
+    const inDatabase = Array.from({ length: 100 }, (_, i) => existing(`m${i}`));
     try {
-      planejarSincronizacao([linha("m0")], noBanco);
+      planejarSincronizacao([row("m0")], inDatabase);
       expect.unreachable("deveria ter recusado");
     } catch (e) {
       expect(String((e as Error).message)).toContain("the source returned 1 models against 100 already known — below the floor of 50%; round aborted so as not to deprecate the catalog in bulk");
@@ -72,41 +72,41 @@ describe("o piso de sanidade", () => {
     }
   });
 
-  it("aceita redução DENTRO do piso — catálogo encolhe de verdade às vezes", () => {
-    // Se qualquer redução abortasse, uma limpeza legítima da origem travaria a
-    // sincronização para sempre, e ninguém entenderia por que parou.
-    const noBanco = Array.from({ length: 10 }, (_, i) => existente(`m${i}`));
-    const daOrigem = Array.from({ length: 6 }, (_, i) => linha(`m${i}`));
-    const p = planejarSincronizacao(daOrigem, noBanco);
+  it("accepts reduction INSIDE the floor — catalog actually shrinks sometimes", () => {
+
+
+    const inDatabase = Array.from({ length: 10 }, (_, i) => existing(`m${i}`));
+    const ofOrigin = Array.from({ length: 6 }, (_, i) => row(`m${i}`));
+    const p = planejarSincronizacao(ofOrigin, inDatabase);
     expect(p.paraDepreciar.sort()).toEqual(["m6", "m7", "m8", "m9"]);
   });
 
-  it("a PRIMEIRA execução parte de zero e nunca é recusada", () => {
-    expect(() => planejarSincronizacao([linha("a")], [])).not.toThrow();
+  it("the FIRST execution starts from zero and is never rejected", () => {
+    expect(() => planejarSincronizacao([row("a")], [])).not.toThrow();
   });
 
-  it("o piso só conta os ATIVOS, não os depreciados", () => {
-    // Um banco com 400 depreciados e 3 ativos não pode exigir 200 da origem —
-    // o histórico não é catálogo vigente.
-    const noBanco = [
-      ...Array.from({ length: 400 }, (_, i) => existente(`velho${i}`, true)),
-      existente("a"),
-      existente("b"),
-      existente("c"),
+  it("the floor only counts ASSETS, not depreciated ones", () => {
+
+
+    const inDatabase = [
+      ...Array.from({ length: 400 }, (_, i) => existing(`velho${i}`, true)),
+      existing("a"),
+      existing("b"),
+      existing("c"),
     ];
-    expect(() => planejarSincronizacao([linha("a"), linha("b")], noBanco)).not.toThrow();
+    expect(() => planejarSincronizacao([row("a"), row("b")], inDatabase)).not.toThrow();
   });
 
-  it("origem vazia com catálogo cheio é sempre recusada", () => {
-    // O caso extremo e o mais provável num incidente de rede.
-    const noBanco = Array.from({ length: 10 }, (_, i) => existente(`m${i}`));
-    expect(() => planejarSincronizacao([], noBanco)).toThrow(CatalogoSuspeitoError);
+  it("empty source with full catalog is always rejected", () => {
+
+    const inDatabase = Array.from({ length: 10 }, (_, i) => existing(`m${i}`));
+    expect(() => planejarSincronizacao([], inDatabase)).toThrow(CatalogoSuspeitoError);
   });
 });
 
-describe("o plano nunca manda apagar", () => {
-  it("não existe caminho que produza DELETE", () => {
-    const p = planejarSincronizacao([linha("a")], [existente("b")]);
+describe("the plan never says to be deleted", () => {
+  it("there is no path that produces DELETE", () => {
+    const p = planejarSincronizacao([row("a")], [existing("b")]);
     expect(Object.keys(p).sort()).toEqual(["paraDepreciar", "paraGravar", "paraRessuscitar"]);
   });
 });

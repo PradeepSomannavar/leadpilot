@@ -1,4 +1,4 @@
-/** O SEAM DO PONTO — onde o System One encosta no resto do sistema. */
+
 import { allowlistedFetch, buildAllowlist } from "@/lib/agent-engine/edge/egress";
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 import { logger } from "@/lib/logger";
@@ -9,7 +9,7 @@ import { lerConfigDoJev, type IdDaTarefa } from "./config";
 import { ORIGEM_PADRAO, provedorDaCredencial, type OrigemDoJev } from "./origem";
 import { estadoEfetivoDaTarefa, TAREFAS_DO_JEV, type TarefaDoJev } from "./tarefas";
 
-interface EntradaComum {
+interface CommonInput {
   organizationId: string;
   estado: string | Record<string, unknown> | ReadonlyArray<unknown>;
   tetoMs?: number;
@@ -19,7 +19,7 @@ interface EntradaComum {
  * A chamada declara de quais TAREFAS são as perguntas dela — é sobre elas que a
  * guarda de `chaveDasTarefas` vale:
  */
-export type EntradaDoPonto = EntradaComum &
+export type EntradaDoPonto = CommonInput &
   (
     | { ponto: string; perguntas: Record<string, Pergunta> }
     | { ponto?: undefined; perguntas: { [tarefa in IdDaTarefa]?: Pergunta } }
@@ -28,10 +28,7 @@ export type EntradaDoPonto = EntradaComum &
 export interface DependenciasDoPonto {
   /** Resolve a chave do fornecedor PARA AQUELA organização. `null` = não configurado. */
   buscarChave?: (organizationId: string) => Promise<string | null>;
-  /**
-   * Como `buscarChave`, mas com a ORIGEM junto (`./origem`). Quem TEM a tarefa em
-   * mãos usa esta (`./campo-do-negocio`, `./urgencia`) e recebe base, modelo e …
-   */
+
   buscarDestino?: (organizationId: string) => Promise<DestinoDaChave | null>;
   fetchImpl?: typeof fetch;
   /** Base da API. Default: `baseDaApiDoJev(origem)`. A allowlist deriva dela. */
@@ -40,18 +37,18 @@ export interface DependenciasDoPonto {
   hostsPermitidos?: readonly string[];
 }
 
-/** A chave do Jev e de onde ele responde com ela — as duas coisas andam juntas. */
+
 export interface DestinoDaChave {
   chave: string;
   origem: OrigemDoJev;
 }
 
-/** A chave do Jev DAQUELA organização, e a ORIGEM que a acompanha: */
+
 export async function destinoDasTarefas(
   organizationId: string,
-  tarefas: readonly TarefaDoJev[],
+  tasks: readonly TarefaDoJev[],
 ): Promise<DestinoDaChave | null> {
-  if (tarefas.length === 0) return null;
+  if (tasks.length === 0) return null;
   try {
     // Admin client passa por cima da RLS: o filtro por organização é
     // PROGRAMÁTICO e obrigatório (CLAUDE.md, anti-pattern 10).
@@ -63,14 +60,14 @@ export async function destinoDasTarefas(
       .maybeSingle();
     if (orgErr) throw orgErr;
     const config = lerConfigDoJev(org?.settings);
-    if (tarefas.some((t) => estadoEfetivoDaTarefa(config, t) === "desligada")) return null;
-    const origem = config.origem;
+    if (tasks.some((t) => estadoEfetivoDaTarefa(config, t) === "desligada")) return null;
+    const origin = config.origem;
 
     const { data, error } = await admin
       .from("ai_provider_credentials")
       .select("api_key_encrypted, api_key_iv, api_key_tag")
       .eq("organization_id", organizationId)
-      .eq("provider", provedorDaCredencial(origem))
+      .eq("provider", provedorDaCredencial(origin))
       .eq("is_active", true)
       .not("validated_at", "is", null)
       .order("created_at", { ascending: false })
@@ -84,109 +81,97 @@ export async function destinoDasTarefas(
         iv: byteaToBuffer(data.api_key_iv),
         tag: byteaToBuffer(data.api_key_tag),
       }),
-      origem,
+      origem: origin,
     };
-  } catch (erro) {
+  } catch (error) {
     logger.warn("chave do Jev não pôde ser lida; seguindo pelo caminho de sempre", {
       organizationId,
-      erro: erro instanceof Error ? erro.name : typeof erro,
+      erro: error instanceof Error ? error.name : typeof error,
     });
     return null;
   }
 }
 
-/**
- * Só a CHAVE (`destinoDasTarefas` sem a origem). Para quem não precisa saber de
- * onde o Jev responde — e o caminho de sempre continua sendo o default.
- */
+
 export async function chaveDasTarefas(
   organizationId: string,
-  tarefas: readonly TarefaDoJev[],
+  tasks: readonly TarefaDoJev[],
 ): Promise<string | null> {
-  return (await destinoDasTarefas(organizationId, tarefas))?.chave ?? null;
+  return (await destinoDasTarefas(organizationId, tasks))?.chave ?? null;
 }
 
-/** A chave para a tarefa daquele ponto — `chaveDasTarefas` com ela só. */
-export function chaveDaOrganizacao(organizationId: string, ponto: string): Promise<string | null> {
-  return chaveDasTarefas(organizationId, TAREFAS_DO_JEV.filter((t) => t.ponto === ponto));
+
+export function chaveDaOrganizacao(organizationId: string, point: string): Promise<string | null> {
+  return chaveDasTarefas(organizationId, TAREFAS_DO_JEV.filter((t) => t.ponto === point));
 }
 
-/**
- * As tarefas das perguntas de uma chamada sem ponto — `null` quando alguma
- * pergunta não é de uma tarefa SEM ponto do Jev (a com ponto passa pelo ponto).
- */
-function tarefasDasPerguntas(perguntas: Readonly<Record<string, unknown>>): TarefaDoJev[] | null {
-  const tarefas: TarefaDoJev[] = [];
-  for (const id of Object.keys(perguntas)) {
-    const tarefa = TAREFAS_DO_JEV.find((t) => t.id === id && t.ponto === undefined);
-    if (!tarefa) return null;
-    tarefas.push(tarefa);
+
+function questionTasks(questions: Readonly<Record<string, unknown>>): TarefaDoJev[] | null {
+  const tasks: TarefaDoJev[] = [];
+  for (const id of Object.keys(questions)) {
+    const task = TAREFAS_DO_JEV.find((t) => t.id === id && t.ponto === undefined);
+    if (!task) return null;
+    tasks.push(task);
   }
-  return tarefas;
+  return tasks;
 }
 
-/** A busca da chave que não voltou dentro do teto. */
-const CHAVE_ATRASADA = Symbol("chave_atrasada");
 
-/**
- * O teto (`tetoMs`, ou `TETO_PADRAO_MS` do cliente) é UM prazo para a busca da
- * chave e a chamada ao fornecedor juntas. Antes ele cobria só a chamada:
- */
+const DELAYED_KEY = Symbol("chave_atrasada");
+
+
 export async function decidirNoPonto(
-  entrada: EntradaDoPonto,
+  input: EntradaDoPonto,
   deps: DependenciasDoPonto = {},
 ): Promise<ResultadoDaDecisao> {
-  const perguntas: Record<string, Pergunta> = {};
-  for (const [id, pergunta] of Object.entries(entrada.perguntas)) {
-    if (pergunta !== undefined) perguntas[id] = pergunta;
+  const questions: Record<string, Pergunta> = {};
+  for (const [id, question] of Object.entries(input.perguntas)) {
+    if (question !== undefined) questions[id] = question;
   }
-  const { ponto } = entrada;
-  /**
-   * A chave DESTA chamada, com a origem junto (base, modelo e provedor da
-   * credencial saem dela).
-   */
-  const destinoDaChamada = (org: string): Promise<DestinoDaChave | null> => {
-    // Com ponto, a tarefa dele E toda pergunta cuja chave é id de uma tarefa do
-    // Jev:
-    if (ponto !== undefined) {
+  const { ponto: point } = input;
+
+  const callDestination = (org: string): Promise<DestinoDaChave | null> => {
+
+
+    if (point !== undefined) {
       return destinoDasTarefas(
         org,
-        TAREFAS_DO_JEV.filter((t) => t.ponto === ponto || Object.hasOwn(perguntas, t.id)),
+        TAREFAS_DO_JEV.filter((t) => t.ponto === point || Object.hasOwn(questions, t.id)),
       );
     }
-    const tarefas = tarefasDasPerguntas(perguntas);
-    return tarefas === null ? Promise.resolve(null) : destinoDasTarefas(org, tarefas);
+    const tasks = questionTasks(questions);
+    return tasks === null ? Promise.resolve(null) : destinoDasTarefas(org, tasks);
   };
-  // A chave injetada é do caminho de sempre a menos que quem a injetou diga a
-  // origem; `buscarDestino` traz as duas coisas e vence.
-  const buscarDestino: (org: string) => Promise<DestinoDaChave | null> =
+
+
+  const fetchDestination: (org: string) => Promise<DestinoDaChave | null> =
     deps.buscarDestino ??
     (deps.buscarChave
       ? (org) =>
           deps.buscarChave!(org).then((c) =>
             c === null || c.trim() === "" ? null : { chave: c, origem: ORIGEM_PADRAO },
           )
-      : destinoDaChamada);
-  const teto = entrada.tetoMs ?? TETO_PADRAO_MS;
-  const inicio = Date.now();
-  let relogio: ReturnType<typeof setTimeout> | undefined;
-  const prazo = new Promise<typeof CHAVE_ATRASADA>((resolver) => {
-    relogio = setTimeout(() => resolver(CHAVE_ATRASADA), teto);
+      : callDestination);
+  const cap = input.tetoMs ?? TETO_PADRAO_MS;
+  const start = Date.now();
+  let clock: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<typeof DELAYED_KEY>((resolveValue) => {
+    clock = setTimeout(() => resolveValue(DELAYED_KEY), cap);
   });
-  // `destinoDasTarefas` nunca rejeita; a injetada, no teste, pode — e rejeitada
-  // ela é "sem chave", como uma leitura que falha.
-  const destino = await Promise.race([buscarDestino(entrada.organizationId).catch(() => null), prazo]);
-  clearTimeout(relogio);
-  if (destino === CHAVE_ATRASADA) {
+
+
+  const destination = await Promise.race([fetchDestination(input.organizationId).catch(() => null), deadline]);
+  clearTimeout(clock);
+  if (destination === DELAYED_KEY) {
     return { ok: false, motivo: "provedor_indisponivel", exigeAcao: false, defeitoNosso: false, status: null };
   }
-  if (destino === null || destino.chave.trim() === "") {
+  if (destination === null || destination.chave.trim() === "") {
     return { ok: false, motivo: "sem_credencial", exigeAcao: false, defeitoNosso: false, status: null };
   }
 
-  const base = deps.baseUrl ?? baseDaApiDoJev(destino.origem);
+  const base = deps.baseUrl ?? baseDaApiDoJev(destination.origem);
   const allowlist = buildAllowlist([...(deps.hostsPermitidos ?? [base])]);
-  const fetchContido: typeof fetch = (input, init) =>
+  const containedFetch: typeof fetch = (input, init) =>
     allowlistedFetch(
       typeof input === "string" || input instanceof URL ? input : input.url,
       init,
@@ -195,13 +180,13 @@ export async function decidirNoPonto(
 
   return decidir(
     {
-      chave: destino.chave,
-      estado: entrada.estado,
-      perguntas,
-      origem: destino.origem,
-      // O que sobrou do prazo — o turno espera, no máximo, o teto inteiro.
-      tetoMs: Math.max(1, teto - (Date.now() - inicio)),
+      chave: destination.chave,
+      estado: input.estado,
+      perguntas: questions,
+      origem: destination.origem,
+
+      tetoMs: Math.max(1, cap - (Date.now() - start)),
     },
-    { fetchImpl: fetchContido, baseUrl: base },
+    { fetchImpl: containedFetch, baseUrl: base },
   );
 }

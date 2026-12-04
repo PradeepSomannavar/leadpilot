@@ -17,50 +17,50 @@ vi.mock("ai", async (importOriginal) => ({
   generateText: generateTextMock,
 }));
 
-// A escada lê o trio da transcrição pela régua `env` (`lib/env.ts`), nunca
-// pelo `process.env` cru (#855/#964) — `vi.stubEnv` não alcança esse caminho.
-const transcricaoDoEnv = vi.hoisted(() => ({ apiKey: "", baseUrl: "", model: "", languages: "" }));
+
+
+const transcriptionDoEnv = vi.hoisted(() => ({ apiKey: "", baseUrl: "", model: "", languages: "" }));
 vi.mock("@/lib/env", async (importOriginal) => {
   const real = await importOriginal<typeof ModuloDeEnv>();
   return {
     env: {
       ...real.env,
       get TRANSCRIPTION_API_KEY() {
-        return transcricaoDoEnv.apiKey;
+        return transcriptionDoEnv.apiKey;
       },
       get TRANSCRIPTION_BASE_URL() {
-        return transcricaoDoEnv.baseUrl;
+        return transcriptionDoEnv.baseUrl;
       },
       get TRANSCRIPTION_MODEL() {
-        return transcricaoDoEnv.model;
+        return transcriptionDoEnv.model;
       },
       get TRANSCRIPTION_LANGUAGES() {
-        return transcricaoDoEnv.languages;
+        return transcriptionDoEnv.languages;
       },
     },
   };
 });
 
-/** Toda chamada que sai: destino, método, cabeçalho e o corpo em FormData. */
-interface Chamada {
+
+interface Call {
   url: string;
   init: RequestInit;
 }
-let chamadas: Chamada[] = [];
+let calls: Call[] = [];
 
-function ultimaChamada(): Chamada {
-  const c = chamadas.at(-1);
+function lastCall(): Call {
+  const c = calls.at(-1);
   if (!c) throw new Error("nenhuma chamada de transcrição saiu");
   return c;
 }
 
 beforeEach(() => {
-  chamadas = [];
+  calls = [];
   vi.clearAllMocks();
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
-      chamadas.push({ url: String(input), init });
+      calls.push({ url: String(input), init });
       return new Response(JSON.stringify({ text: "bom dia" }), {
         status: 200,
         headers: { "content-type": "application/json" },
@@ -77,153 +77,153 @@ afterEach(() => {
 
 import { decidirTranscricao } from "@/lib/messaging/media/escada-de-transcricao";
 
-/** Chaves de CONTROLE: valor inventado, nunca um segredo de verdade. */
-const CHAVE_ORG = "chave-openrouter-de-controle";
+
+const KEY_ORG = "chave-openrouter-de-controle";
 const BEARER = "Bea" + "rer";
 
-/** A conversa da organização da issue: OpenRouter como provedor único. */
-const CONVERSA_OPENROUTER = {
+
+const CONVERSATION_OPENROUTER = {
   provider: "openrouter",
-  apiKey: CHAVE_ORG,
-  // Um modelo que a capacidade `audio` ACEITA (prefixo `google/`): é o caso em
-  // que a escada antiga escolhia o degrau do modelo de conversa.
+  apiKey: KEY_ORG,
+
+
   modelId: "google/gemini-2.5-flash",
 } as const;
 
-describe("#3382 — o áudio audio/ogg com conversa OpenRouter vai para /audio/transcriptions do próprio OpenRouter", () => {
-  it("e NUNCA pelo modelo de conversa: sem o conserto, o degrau errado é este", async () => {
-    transcricaoDoEnv.apiKey = ""; transcricaoDoEnv.baseUrl = "";
-    transcricaoDoEnv.model = "";
-    transcricaoDoEnv.languages = "pt";
+describe("#3382 — the audio/ogg audio with OpenRouter conversation goes to /audio/transcriptions from OpenRouter itself", () => {
+  it("and NEVER by the conversation model: without the repair, the wrong step is this", async () => {
+    transcriptionDoEnv.apiKey = ""; transcriptionDoEnv.baseUrl = "";
+    transcriptionDoEnv.model = "";
+    transcriptionDoEnv.languages = "pt";
 
-    const decisao = await decidirTranscricao({
-      conversa: CONVERSA_OPENROUTER,
+    const decision = await decidirTranscricao({
+      conversa: CONVERSATION_OPENROUTER,
       chaveOpenai: async () => null,
     });
 
     expect(
-      decisao.origem,
+      decision.origem,
       "o áudio foi parar no degrau do modelo de conversa, que a OpenRouter recusa",
     ).toBe("padrao_openrouter");
-    expect(decisao.motivo).toMatch(/OpenRouter/);
+    expect(decision.motivo).toMatch(/OpenRouter/);
 
-    // A tela anuncia o degrau que RODA (#2190): o provedor da conversa e o
-    // modelo de transcrição deles — não `whisper-1`, que não existe lá.
-    expect(decisao.anuncio).toEqual({
+
+
+    expect(decision.anuncio).toEqual({
       provider: "openrouter",
       modelId: "openai/whisper-large-v3",
     });
 
-    const texto = await decisao.transcriber!.transcribe(Buffer.from("ogg"), "audio/ogg");
-    expect(texto).toBe("bom dia");
+    const text = await decision.transcriber!.transcribe(Buffer.from("ogg"), "audio/ogg");
+    expect(text).toBe("bom dia");
     expect(
       generateTextMock,
       "o áudio chegou ao modelo de conversa — o caminho que recusa audio/ogg",
     ).not.toHaveBeenCalled();
 
-    expect(chamadas, "a transcrição não saiu para a OpenRouter").toHaveLength(1);
-    const { url, init } = ultimaChamada();
+    expect(calls, "a transcrição não saiu para a OpenRouter").toHaveLength(1);
+    const { url, init } = lastCall();
     expect(new URL(url).pathname).toBe("/api/v1/audio/transcriptions");
     expect(init.method).toBe("POST");
-    expect((init.headers as Record<string, string>).Authorization).toBe(BEARER + " " + CHAVE_ORG);
+    expect((init.headers as Record<string, string>).Authorization).toBe(BEARER + " " + KEY_ORG);
     const form = init.body as FormData;
     expect(form.get("model")).toBe("openai/whisper-large-v3");
-    // O idioma do `.env` chega ao serviço, como chega nos degraus 1 e 2.
+
     expect(form.get("language")).toBe("pt");
     expect((form.get("file") as File).name).toBe("audio.ogg");
   });
 });
 
-describe("controles — os degraus de antes não mudaram de lugar", () => {
+describe("controls — the steps from before have not moved", () => {
   beforeEach(() => {
-    transcricaoDoEnv.apiKey = ""; transcricaoDoEnv.baseUrl = "";
-    transcricaoDoEnv.model = "";
-    transcricaoDoEnv.languages = "";
+    transcriptionDoEnv.apiKey = ""; transcriptionDoEnv.baseUrl = "";
+    transcriptionDoEnv.model = "";
+    transcriptionDoEnv.languages = "";
   });
 
-  it("organização OpenRouter COM chave OpenAI continua no whisper-1 da OpenAI — ninguém troca de fornecedor numa atualização", async () => {
-    const decisao = await decidirTranscricao({
-      conversa: CONVERSA_OPENROUTER,
+  it("OpenRouter organization WITH OpenAI key remains in OpenAI whisper-1 — no one changes supplier in an update", async () => {
+    const decision = await decidirTranscricao({
+      conversa: CONVERSATION_OPENROUTER,
       chaveOpenai: async () => "chave-openai-de-controle",
     });
-    expect(decisao.origem).toBe("padrao_openai_compativel");
-    expect(decisao.anuncio.modelId).toBe("whisper-1");
+    expect(decision.origem).toBe("padrao_openai_compativel");
+    expect(decision.anuncio.modelId).toBe("whisper-1");
   });
 
-  it("o serviço de transcrição da instalação continua ANTES de tudo (#2171)", async () => {
-    transcricaoDoEnv.apiKey = "chave-do-servico-da-instalacao";
-    transcricaoDoEnv.model = "whisper-large-v3";
-    const decisao = await decidirTranscricao({
-      conversa: CONVERSA_OPENROUTER,
+  it("installation transcription service continues BEFORE everything else (#2171)", async () => {
+    transcriptionDoEnv.apiKey = "chave-do-servico-da-instalacao";
+    transcriptionDoEnv.model = "whisper-large-v3";
+    const decision = await decidirTranscricao({
+      conversa: CONVERSATION_OPENROUTER,
       chaveOpenai: async () => null,
     });
-    expect(decisao.origem).toBe("servico_da_instalacao");
-    // A escada SÓ ESCOLHE: a chamada sai quando o worker transcreve.
-    await decisao.transcriber!.transcribe(Buffer.from("ogg"), "audio/ogg");
-    expect(ultimaChamada().url).toContain("api.openai.com");
+    expect(decision.origem).toBe("servico_da_instalacao");
+
+    await decision.transcriber!.transcribe(Buffer.from("ogg"), "audio/ogg");
+    expect(lastCall().url).toContain("api.openai.com");
   });
 
-  it("a conversa Google com `audio` continua transcrevendo pelo próprio modelo (#2171)", async () => {
-    const decisao = await decidirTranscricao({
+  it("the Google conversation with `audio` continues to be transcribed by the model itself (#2171)", async () => {
+    const decision = await decidirTranscricao({
       conversa: { provider: "google", apiKey: "chave-google-de-controle", modelId: "gemini-3.5-flash" },
       chaveOpenai: async () => null,
     });
-    expect(decisao.origem).toBe("modelo_da_organizacao");
-    await decisao.transcriber!.transcribe(Buffer.from("ogg"), "audio/ogg");
+    expect(decision.origem).toBe("modelo_da_organizacao");
+    await decision.transcriber!.transcribe(Buffer.from("ogg"), "audio/ogg");
     expect(generateTextMock).toHaveBeenCalledTimes(1);
-    expect(chamadas, "o degrau do modelo não fala com /audio/transcriptions").toHaveLength(0);
+    expect(calls, "o degrau do modelo não fala com /audio/transcriptions").toHaveLength(0);
   });
 
-  it("conversa OpenRouter SEM modelo de áudio também transcreve — antes era `nada` com nota de falha", async () => {
-    const decisao = await decidirTranscricao({
-      conversa: { ...CONVERSA_OPENROUTER, modelId: "mistralai/mistral-7b" },
+  it("OpenRouter conversation WITHOUT audio model also transcribes — previously it was `nada` with failure note", async () => {
+    const decision = await decidirTranscricao({
+      conversa: { ...CONVERSATION_OPENROUTER, modelId: "mistralai/mistral-7b" },
       chaveOpenai: async () => null,
     });
-    expect(decisao.origem).toBe("padrao_openrouter");
-    expect(await decisao.transcriber!.transcribe(Buffer.from("ogg"), "audio/ogg")).toBe("bom dia");
+    expect(decision.origem).toBe("padrao_openrouter");
+    expect(await decision.transcriber!.transcribe(Buffer.from("ogg"), "audio/ogg")).toBe("bom dia");
   });
 });
 
-describe("a instalação muda o destino e a atribuição, como no resto do produto", () => {
-  it("OPENROUTER_BASE_URL aponta a transcrição para o gateway da variável", async () => {
+describe("installation changes the destination and attribution, as with the rest of the product", () => {
+  it("OPENROUTER_BASE_URL points the transcript to the variable gateway", async () => {
     vi.stubEnv("OPENROUTER_BASE_URL", "https://meu-gateway.example.com/v1");
     vi.resetModules();
-    const { decidirTranscricao: decidirDeNovo } = await import(
+    const { decidirTranscricao: decideOfNew } = await import(
       "@/lib/messaging/media/escada-de-transcricao"
     );
 
-    const decisao = await decidirDeNovo({
-      conversa: CONVERSA_OPENROUTER,
+    const decision = await decideOfNew({
+      conversa: CONVERSATION_OPENROUTER,
       chaveOpenai: async () => null,
     });
-    await decisao.transcriber!.transcribe(Buffer.from("ogg"), "audio/ogg");
+    await decision.transcriber!.transcribe(Buffer.from("ogg"), "audio/ogg");
 
-    expect(new URL(ultimaChamada().url).host).toBe("meu-gateway.example.com");
+    expect(new URL(lastCall().url).host).toBe("meu-gateway.example.com");
   });
 
-  it("os cabeçalhos de atribuição da OpenRouter saem da INSTALAÇÃO, nunca literais", async () => {
-    // A mesma atribuição do caminho de chat (`openrouter-atribuicao.test.ts`):
-    // sem env, nenhum header; com env, o valor de quem instalou.
-    const decisao = await decidirTranscricao({
-      conversa: CONVERSA_OPENROUTER,
+  it("OpenRouter assignment headers come out of INSTALLATION, never literals", async () => {
+
+
+    const decision = await decidirTranscricao({
+      conversa: CONVERSATION_OPENROUTER,
       chaveOpenai: async () => null,
     });
-    await decisao.transcriber!.transcribe(Buffer.from("ogg"), "audio/ogg");
-    expect(ultimaChamada().init.headers).not.toHaveProperty("HTTP-Referer");
-    expect(ultimaChamada().init.headers).not.toHaveProperty("X-Title");
+    await decision.transcriber!.transcribe(Buffer.from("ogg"), "audio/ogg");
+    expect(lastCall().init.headers).not.toHaveProperty("HTTP-Referer");
+    expect(lastCall().init.headers).not.toHaveProperty("X-Title");
 
     vi.stubEnv("OPENROUTER_APP_URL", "https://crm.exemplo.com.br");
     vi.stubEnv("OPENROUTER_APP_TITLE", "CRM da Exemplo");
     vi.resetModules();
-    const { decidirTranscricao: decidirDeNovo } = await import(
+    const { decidirTranscricao: decideOfNew } = await import(
       "@/lib/messaging/media/escada-de-transcricao"
     );
-    const deNovo = await decidirDeNovo({
-      conversa: CONVERSA_OPENROUTER,
+    const ofNew = await decideOfNew({
+      conversa: CONVERSATION_OPENROUTER,
       chaveOpenai: async () => null,
     });
-    await deNovo.transcriber!.transcribe(Buffer.from("ogg"), "audio/ogg");
-    expect(ultimaChamada().init.headers).toMatchObject({
+    await ofNew.transcriber!.transcribe(Buffer.from("ogg"), "audio/ogg");
+    expect(lastCall().init.headers).toMatchObject({
       "HTTP-Referer": "https://crm.exemplo.com.br",
       "X-Title": "CRM da Exemplo",
     });

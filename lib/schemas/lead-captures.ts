@@ -1,4 +1,3 @@
-/** Contrato de `GET /api/v1/lead-captures` — o histórico de leads captados. */
 import { z } from "zod";
 
 /** Espelha o CHECK de `webhook_lead_captures.outcome` (migration 0683). */
@@ -7,7 +6,6 @@ export const DESFECHOS_DA_CAPTACAO = ["criado", "duplicado", "atualizado", "recu
 export const leadCapturesQuerySchema = z.object({
   source_id: z.string().uuid().optional(),
   outcome: z.enum(DESFECHOS_DA_CAPTACAO).optional(),
-  /** Busca por nome, telefone ou e-mail do que foi captado. */
   q: z.string().min(1).max(120).optional(),
   from: z.string().datetime().optional(),
   to: z.string().datetime().optional(),

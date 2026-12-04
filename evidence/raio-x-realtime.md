@@ -1,106 +1,106 @@
-# Raio-X do silêncio — o que o usuário vê quando o tempo real morre
+# X-ray of silence — what the user sees when real time dies
 
-> Medido em 25/07, commits `c3b6259` (raio) e `f8bcec4` (relógio).
-> Sonda: `tests/prova-raio-do-silencio.ts`.
+> Measured on 7/25, commits `c3b6259` (radius) and `f8bcec4` (clock).
+> Probe: `tests/prova-raio-do-silencio.ts`.
 
-## A pergunta
+## The question
 
-Hoje ficou provado que a entrega de `postgres_changes` pode morrer enquanto o
-canal continua se declarando `SUBSCRIBED`. Isso torna urgente uma pergunta que é
-de **produto** e sobrevive a qualquer conserto daquela raiz: com a entrega morta,
-a tela avisa? Ela se recupera sozinha? Ou fica mostrando dado velho com cara de
-saudável?
+Today it was proven that the delivery of `postgres_changes` can die while the
+channel continues declaring itself `SUBSCRIBED`. This makes a question urgent that is
+of **product** and survives any repair of that root: with dead delivery,
+Does the screen warn? Does she recover on her own? Or does it show old data that looks like a
+healthy?
 
-O estado que falta é o **terceiro**. Não é "ao vivo" contra "morto": é ao vivo,
-morto e **não sei**. Uma tela que só sabe dizer "conectado" transforma o não sei
-em saudável — e é o pior dos três, porque some sem deixar rastro.
+The missing state is the **third**. It's not "live" versus "dead": it's live,
+dead and **don't know**. A screen that only knows how to say "connected" transforms the I don't know
+in healthy — and it is the worst of the three, because it disappears without leaving a trace.
 
-## Como a entrega foi morta sem derrubar o canal
+## How the delivery was killed without taking down the channel
 
-Um proxy de WebSocket engole **apenas** os quadros de dados e deixa passar join,
-`phx_reply` e heartbeat. O canal continua confirmando e o app continua achando
-que está vivo. Fechar o socket seria outro defeito — visível — e mediria a tela
-errada.
+A WebSocket proxy swallows **only** the data frames and passes join,
+`phx_reply` and heartbeat. The channel continues to confirm and the app continues to find
+that is alive. Closing the socket would be another defect — visible — and would measure the screen
+wrong.
 
-Tudo rodou no pipeline **saudável**: medir no funil quebrado empilharia as duas
-mortes e a rodada de controle não teria como passar.
+Everything ran in the **healthy** pipeline: measuring in the broken pipeline would stack the two
+deaths and the control round would not be able to pass.
 
-## O par, em cada superfície
+## The pair, on each surface
 
-Cada superfície roda duas vezes com o mesmo proxy no caminho: uma repassando
-tudo (controle positivo), outra engolindo os dados. Sem a rodada transparente,
-"nada apareceu" não distinguiria "a entrega morreu" de "o proxy quebrou a
-página" nem de "o gatilho não produziu nada".
+Each surface runs twice with the same proxy in the path: once passing
+everything (positive control), another swallowing the data. Without the transparent round,
+"nothing appeared" would not distinguish "the delivery died" from "the proxy broke the
+page" nor "the trigger produced nothing".
 
 ### Board
 
-| controle vivo | entrega morta |
+| live control | dead delivery |
 |---|---|
-| ![board com a entrega viva](raio-board-controle.png) | ![board com a entrega morta](raio-board-MORTO.png) |
+| ![board with live delivery](raio-board-controle.png) | ![board with dead delivery](raio-board-MORTO.png) |
 
-Controle: muda em ~2-4s. Morta: **3/3 nunca em 30s**, e não volta nem ao
-retornar para a aba.
+Controle: changes in ~2-4s. Dead: **3/3 never within 30s**, and does not return even to the
+return to the tab.
 
-### Dossiê
+### Dossier
 
-| controle vivo | entrega morta |
+| live control | dead delivery |
 |---|---|
-| ![dossiê com a entrega viva](raio-dossie-controle.png) | ![dossiê com a entrega morta](raio-dossie-MORTO.png) |
+| ![dossier with live delivery](raio-dossie-controle.png) | ![dossier with dead delivery](raio-dossie-MORTO.png) |
 
-Controle: muda em ~2s. Morta: **3/3 nunca em 30s**, idem no retorno à aba.
+Controle: changes in ~2s. Dead: **3/3 never in 30s**, same when returning to the flap.
 
 ### Inbox
 
-| controle vivo | entrega morta |
+| live control | dead delivery |
 |---|---|
-| ![inbox com a entrega viva](raio-inbox-controle.png) | ![inbox com a entrega morta](raio-inbox-MORTO.png) |
+| ![inbox with live delivery](raio-inbox-controle.png) | ![inbox with dead delivery](raio-inbox-MORTO.png) |
 
-Controle: muda em ~2s. Morta: **quatro rodadas idênticas deram três resultados
-diferentes** — 2/4 nunca, 1/4 só ao voltar para a aba, 1/4 sozinha em ~4s.
+Controle: changes in ~2s. Dead: **four identical rounds gave three results
+different** — 2/4 never, 1/4 only when returning to the flap, 1/4 alone in ~4s.
 
-## O que as imagens mostram
+## What the images show
 
-> Escrevi aqui, antes de olhar, que "não há diferença visível entre as colunas".
-> Era falso — e o que as capturas mostram é pior do que eu tinha suposto.
+> I wrote here, before looking, that "there is no visible difference between the columns".
+> It was false — and what the captures show is worse than I had supposed.
 
-**O dossiê não fica em branco: ele afirma.** Com a entrega viva, a linha do tempo
-traz a nota nova ("Anotação · agora"). Com a entrega morta, o mesmo painel diz
-**"Nada aconteceu com este negócio ainda."** Aconteceu. A tela não está omitindo
-uma informação que não tem — está declarando uma que está errada, e com a
-confiança de um estado vazio legítimo.
+**The dossier is not blank: it states.** With live delivery, the timeline
+brings up the new note ("Note · now"). With dead delivery, the same panel says
+**"Nothing has happened with this deal yet."** It has. The screen is not omitting
+information that you don’t have — you are declaring information that is wrong, and with
+trust of a legitimate empty state.
 
-**O board parece intacto.** A captura com a entrega morta é um funil normal,
-colunas contadas, cards no lugar. Nada distingue aquela tela de uma saudável.
+**The board appears intact.** The catch with the dead delivery is a normal hopper,
+columns counted, cards in place. Nothing distinguishes that screen from a healthy one.
 
-**O inbox se contradiz sozinho.** A captura veio da rodada em que a conversa se
-recuperou: a mensagem nova aparece na thread, e a MESMA tela, na lista à
-esquerda, continua dizendo "Sem mensagens" para aquela conversa. Os dois painéis
-discordam entre si, na mesma foto.
+**The inbox contradicts itself.** The capture came from the round in which the conversation
+recuperou: the new message appears in the thread, and the SAME screen, in the list to the left
+left, it keeps saying "No messages" for that conversation. The two panels
+disagree with each other, in the same photo.
 
-- **Aviso ao usuário: nenhum**, em nenhuma superfície e em nenhuma rodada. O
-  critério foi "a tela diz *alguma* coisa" — vocabulário largo de propósito
-  (offline, sem conexão, desatualizado, reconectando, pausado) — e não "a tela
-  diz do meu jeito".
-- **O estado exposto mente.** Board e dossiê publicam `data-realtime-status` e
-  ele diz `subscribed` com a entrega morta, porque descreve a **assinatura**, não
-  a **entrega**.
-- **Não há refetch de segurança** em board e dossiê: nem por tempo, nem ao voltar
-  para a aba.
+- **User warning: none**, on any surface and in any round. O
+  criterion was "the screen says *something*" — large vocabulary on purpose
+  (offline, no connection, out of date, reconnecting, paused) — not "the screen
+  Say it my way."
+- **The exposed state lies.** Board and dossier publish `data-realtime-status` and
+  he says `subscribed` with the dead delivery, because it describes the **signature**, not
+  the **delivery**.
+- **There is no security refetch** on board and dossier: neither for a while nor upon return
+  to the tab.
 
-## A consequência que muda o encaminhamento
+## The consequence that changes the direction
 
-A dívida antiga dizia "7 de 9 consumidores ignoram o status", e o conserto
-implícito era fazê-los ler. Medindo: são **10 usos**, 8 descartam o status e os 2
-que capturam depositam num atributo que existe para teste — **zero mostram
-qualquer coisa a um humano**.
+The old debt said "7 out of 9 consumers ignore the status", and the repair
+implicit was to make them read. Measuring: there are **10 uses**, 8 discard the status and the 2
+that they capture deposit in an attribute that exists for testing — **zero show
+anything to a human**.
 
-Mas exibir o valor disponível seria **pior**: trocaria ausência de informação por
-afirmação confiante e errada. O conserto real é **produzir o sinal que falta**
-(houve entrega recente?), não distribuir melhor o que já existe.
+But displaying the available value would be **worse**: it would exchange absence of information for
+confident and wrong statement. The real fix is to **produce the missing signal**
+(was there a recent delivery?), not better distributing what already exists.
 
-## E o caso real
+## And the real case
 
-Isto não é hipótese de laboratório. O funil "CRM Vivo — Clínica" ficou mudo por
-pelo menos 2h32 no mesmo dia, com **9 atividades e 6 mudanças de negócio**
-escritas nesse intervalo, nenhuma entregue ao vivo — e, pelas medições acima,
-nenhum usuário teria como saber.
+This is not a laboratory hypothesis. The "CRM Vivo — Clínica" pipeline was silent for
+at least 2h32 on the same day, with **9 activities and 6 business changes**
+written in that interval, none delivered live — and, by the measurements above,
+no user would have any way of knowing.

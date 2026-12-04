@@ -18,16 +18,16 @@ const pool = new pg.Pool({
 const db = pgComoSupabase(pool);
 
 const ORG = "7e707e00-0000-4000-8000-000000000001";
-let contatoNoFunilDele = "";
-let contatoNoFunilAlheio = "";
-let funilDele = "";
-let funilAlheio = "";
+let contactInPipelineHis = "";
+let contactInPipelineAlheio = "";
+let pipelineHis = "";
+let pipelineAlheio = "";
 
-/** Um funil com duas etapas mapeadas para passos do agente. */
-async function criarFunil(nome: string, slug: string): Promise<{ id: string; primeira: string }> {
+
+async function createPipeline(name: string, slug: string): Promise<{ id: string; primeira: string }> {
   const { rows: p } = await pool.query<{ id: string }>(
     `insert into crm_pipelines (organization_id, name, slug, position) values ($1, $2, $3, 100) returning id`,
-    [ORG, nome, slug],
+    [ORG, name, slug],
   );
   const { rows: s1 } = await pool.query<{ id: string }>(
     `insert into crm_stages (organization_id, pipeline_id, name, slug, position, agent_stage_hint)
@@ -42,15 +42,15 @@ async function criarFunil(nome: string, slug: string): Promise<{ id: string; pri
   return { id: p[0]!.id, primeira: s1[0]!.id };
 }
 
-async function criarContatoComNegocio(nome: string, funil: { id: string; primeira: string }): Promise<string> {
+async function createContactWithDeal(name: string, pipeline: { id: string; primeira: string }): Promise<string> {
   const { rows: c } = await pool.query<{ id: string }>(
     `insert into contacts (organization_id, display_name, source) values ($1, $2, 'whatsapp') returning id`,
-    [ORG, nome],
+    [ORG, name],
   );
   await pool.query(
     `insert into crm_leads (organization_id, pipeline_id, stage_id, contact_id, title, status)
      values ($1, $2, $3, $4, $5, 'open')`,
-    [ORG, funil.id, funil.primeira, c[0]!.id, `Negócio de ${nome}`],
+    [ORG, pipeline.id, pipeline.primeira, c[0]!.id, `Negócio de ${name}`],
   );
   return c[0]!.id;
 }
@@ -61,12 +61,12 @@ beforeAll(async () => {
      values ($1, 'org-veto-escopo', 'Veto LTDA', 'Veto') on conflict (id) do nothing`,
     [ORG],
   );
-  const dele = await criarFunil("Suporte - IA", "suporte-ia");
-  const alheio = await criarFunil("Comercial - Andrea", "comercial-andrea");
-  funilDele = dele.id;
-  funilAlheio = alheio.id;
-  contatoNoFunilDele = await criarContatoComNegocio("Cliente do Suporte", dele);
-  contatoNoFunilAlheio = await criarContatoComNegocio("Cliente da Andrea", alheio);
+  const his = await createPipeline("Suporte - IA", "suporte-ia");
+  const alheio = await createPipeline("Comercial - Andrea", "comercial-andrea");
+  pipelineHis = his.id;
+  pipelineAlheio = alheio.id;
+  contactInPipelineHis = await createContactWithDeal("Cliente do Suporte", his);
+  contactInPipelineAlheio = await createContactWithDeal("Cliente da Andrea", alheio);
 });
 
 afterAll(async () => {
@@ -74,10 +74,10 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("o negócio de um funil que o assistente NÃO cuida", () => {
-  it("controle: o cenário tem dois funis com etapas mapeadas", async () => {
-    // Sem mapeamento, o motivo seria `sem_mapeamento` e o teste passaria por
-    // um caminho que não é o que se quer medir.
+describe("the thing about a funnel that the assistant DOESN'T take care of", () => {
+  it("control: the scenario has two funnels with mapped steps", async () => {
+
+
     const { rows } = await pool.query<{ n: string }>(
       "select count(*) as n from crm_stages where organization_id = $1 and agent_stage_hint is not null",
       [ORG],
@@ -85,36 +85,36 @@ describe("o negócio de um funil que o assistente NÃO cuida", () => {
     expect(Number(rows[0]!.n)).toBe(4);
   });
 
-  it("NÃO é movido, e o motivo é `fora_do_escopo`", async () => {
+  it("It is NOT moved, and the reason is `fora_do_escopo`", async () => {
     const r = await sincronizaEstagioDoAgente(db, {
       organizationId: ORG,
-      contactId: contatoNoFunilAlheio,
+      contactId: contactInPipelineAlheio,
       passo: "qualifying",
-      escopoDeFunis: [funilDele], // cuida do Suporte, não do Comercial
+      escopoDeFunis: [pipelineHis],
     });
     expect(r.moveu).toBe(false);
     expect(r.motivo).toBe("fora_do_escopo");
   });
 
-  it("o motivo NÃO é `sem_negocio` — o negócio existe, o que falta é permissão", async () => {
+  it("the reason is NOT `sem_negocio` — the business exists, what is missing is permission", async () => {
     const r = await sincronizaEstagioDoAgente(db, {
       organizationId: ORG,
-      contactId: contatoNoFunilAlheio,
+      contactId: contactInPipelineAlheio,
       passo: "qualifying",
-      escopoDeFunis: [funilDele],
+      escopoDeFunis: [pipelineHis],
     });
     expect(r.motivo).not.toBe("sem_negocio");
     expect(r.motivo).not.toBe("sem_mapeamento");
-    // E aponta QUAL negócio, para o aviso poder linkar.
+
     expect(r.leadId).toBeTruthy();
   });
 
-  it("com escopo VAZIO o motivo é o mesmo, mas o detalhe distingue os dois casos", async () => {
-    // "nenhum funil liberado" e "funil de outro time" pedem ações diferentes de
-    // quem lê o aviso: marcar um funil, ou não fazer nada.
+  it("with EMPTY scope the reason is the same, but the detail distinguishes the two cases", async () => {
+
+
     const r = await sincronizaEstagioDoAgente(db, {
       organizationId: ORG,
-      contactId: contatoNoFunilAlheio,
+      contactId: contactInPipelineAlheio,
       passo: "qualifying",
       escopoDeFunis: [],
     });
@@ -123,49 +123,49 @@ describe("o negócio de um funil que o assistente NÃO cuida", () => {
   });
 });
 
-describe("o negócio de um funil que ele CUIDA", () => {
-  it("continua sendo movido — senão o gate seria só um jeito caro de desligar a IA", async () => {
+describe("the business of a funnel that he TAKES CARE OF", () => {
+  it("continues to be moved — otherwise the gate would just be an expensive way to turn off the AI", async () => {
     const r = await sincronizaEstagioDoAgente(db, {
       organizationId: ORG,
-      contactId: contatoNoFunilDele,
+      contactId: contactInPipelineHis,
       passo: "qualifying",
-      escopoDeFunis: [funilDele],
+      escopoDeFunis: [pipelineHis],
     });
     expect(r.moveu, `esperava mover, veio ${JSON.stringify(r)}`).toBe(true);
     expect(r.stageName).toBe("Qualificando");
   });
 
-  it("e o card FICOU na etapa nova — a prova é o estado, não o retorno", async () => {
+  it("and the card STAYED in the new stage — the proof is the state, not the return", async () => {
     const { rows } = await pool.query<{ name: string }>(
       `select s.name from crm_leads l join crm_stages s on s.id = l.stage_id
         where l.organization_id = $1 and l.contact_id = $2`,
-      [ORG, contatoNoFunilDele],
+      [ORG, contactInPipelineHis],
     );
     expect(rows[0]!.name).toBe("Qualificando");
   });
 });
 
-describe("migração", () => {
-  it("chamador que NÃO informa escopo segue como antes", async () => {
+describe("migration", () => {
+  it("caller who does NOT inform scope continues as before", async () => {
     const { rows: c } = await pool.query<{ id: string }>(
       `insert into contacts (organization_id, display_name, source) values ($1, 'Sem Escopo', 'whatsapp') returning id`,
       [ORG],
     );
     const { rows: s } = await pool.query<{ id: string }>(
       "select id from crm_stages where pipeline_id = $1 and agent_stage_hint = 'new'",
-      [funilAlheio],
+      [pipelineAlheio],
     );
     await pool.query(
       `insert into crm_leads (organization_id, pipeline_id, stage_id, contact_id, title, status)
        values ($1, $2, $3, $4, 'Negócio legado', 'open')`,
-      [ORG, funilAlheio, s[0]!.id, c[0]!.id],
+      [ORG, pipelineAlheio, s[0]!.id, c[0]!.id],
     );
 
     const r = await sincronizaEstagioDoAgente(db, {
       organizationId: ORG,
       contactId: c[0]!.id,
       passo: "qualifying",
-      // escopoDeFunis ausente de propósito
+
     });
     expect(r.moveu, "sem escopo informado, o comportamento antigo continua").toBe(true);
   });

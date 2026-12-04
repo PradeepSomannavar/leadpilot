@@ -1,24 +1,24 @@
-# Medição do acervo do WhatsApp (memória e disco) — issue #3377
+# Measuring the WhatsApp collection (memory and disk) — issue #3377
 
-## O que é
+## What is it
 
-Quando uma conexão do WhatsApp tem "Guardar o histórico anterior à vinculação"
+When a connection from WhatsApp has "Save pre-connection history"
 ligado (`noweb.store.enabled = true`, `fullSync = true`), o motor NOWEB do WAHA
-guarda as conversas antigas do número dentro do contêiner do WAHA
+stores old conversations from the number inside the WAHA container
 (`/app/.sessions`, volume `waha-data`). O CRM importa esse acervo em lotes
-(#3194). Ninguém sabia quanto isso custa num servidor com histórico grande —
-este doc traz a régua e o que ela significa para os limites do compose.
+(#3194). Nobody knew how much this costs on a server with a long history —
+This doc brings the ruler and what it means for compose limits.
 
-O programa `scripts/medir-acervo-waha.ts` só lê: faz GET no WAHA, lê o disco
-e, se houver `docker` onde ele roda, chama `docker ps`/`docker stats`.
+The program `scripts/medir-acervo-waha.ts` only reads: does GET on WAHA, reads the disk
+and, if there is `docker` where it runs, call `docker ps`/`docker stats`.
 
-## Como medir numa VPS do kit
+## How to measure on a VPS kit
 
-O host do kit não tem Node, e o WAHA só é alcançável dentro da rede do
-compose. A receita roda o programa num contêiner `node` descartável que
-**compartilha a rede do WAHA** (`--network container:`) e **monta o volume do
-store só-leitura** (`--volumes-from ...:ro`). Rode como root, na pasta onde o kit
-instalou (`/opt/deskcommcrm` por padrão):
+The kit host does not have a Node, and WAHA is only reachable within the kit's network.
+compose. The recipe runs the program in a disposable `node` container that
+**shares the WAHA** (`--network container:`) network and **mounts the volume of
+store read-only** (`--volumes-from ...:ro`). Run as root, in the folder where the kit
+installed (`/opt/deskcommcrm` by default):
 
 ```bash
 cd /opt/deskcommcrm
@@ -36,14 +36,14 @@ docker stats --no-stream --format '{{.Name}}: {{.MemUsage}}' "$W"
 echo "exit=$?"
 ```
 
-O passo 2 avisa `docker indisponível aqui: memória do WAHA NÃO medida` — é
-esperado: dentro do contêiner `node` não há Docker, e a memória vem do passo 1.
-A chave é lida do `.env` e passada por variável de ambiente; ela não aparece na
-saída.
+Step 2 prompts `docker indisponível aqui: memória do WAHA NÃO medida` — this is
+esperado: inside the container `node` there is no Docker, and the memory comes from step 1.
+The key is read from `.env` and passed through an environment variable; she doesn't appear in
+exit.
 
-**Exit 1 quer dizer que a medição está incompleta**, e o stderr diz o quê. O
-programa não transforma consulta que falhou em contagem zero. Exemplo real,
-provado na VPS de aulas com uma sessão caída:
+**Exit 1 means the measurement is incomplete**, and stderr says what. THE
+program does not transform failed query into zero count. Real example,
+proven in VPS classes with a dropped session:
 
 ```text
 FALHA: GET /api/<sessão>/chats: HTTP 422: {"error":"Session status is not as expected. ...","status":"FAILED","expected":["WORKING"]}
@@ -51,64 +51,64 @@ store: 4 arquivo(s), 201769 bytes | waha 2026.7.2: 1 sessão(ões) · 0 mensagem
 contagem INCOMPLETA: 1 consulta(s) falharam
 ```
 
-Esse `0 mensagem(ns)` não é medida: a sessão precisa estar `WORKING`.
+This `0 mensagem(ns)` is not a measurement: the session needs to be `WORKING`.
 
-A contagem pagina **todos** os chats e mensagens de cada sessão, de 100 em 100.
-Num acervo grande isso é carga de leitura no WAHA de produção; rode fora do
-horário de atendimento. `--max-chats N` e `--max-msgs-por-chat N` limitam a
-varredura, e quando o teto é atingido o programa avisa que a contagem é um piso.
+The count lists **all** chats and messages for each session, from 100 to 100.
+In a large collection, this is a reading load on the production WAHA; run outside the
+opening hours. `--max-chats N` and `--max-msgs-por-chat N` limit the
+scan, and when the ceiling is reached the program warns that the count is a floor.
 
-### Fora do kit
+### Outside the kit
 
-Com Node no lugar, o programa roda direto (e acha sozinho o contêiner do WAHA
-pelo rótulo do compose, se houver Docker):
+With Node in place, the program runs directly (and finds the WAHA container on its own
+by the compose label, if there is Docker):
 
 ```bash
 WAHA_API_BASE_URL=http://localhost:3000 WAHA_API_KEY=... WAHA_STORE_DIR=/caminho/do/store \
   pnpm medir:acervo-waha
 ```
 
-Variáveis: `WAHA_API_BASE_URL` (sem ela o modo é só-disco, e isso é dito),
-`WAHA_API_KEY`, `WAHA_STORE_DIR` (padrão `/app/.sessions`; também aceita a pasta
-como argumento), `WAHA_CONTAINER` (quando há mais de um WAHA) e `WAHA_PID` (mede
-um processo por `/proc/<pid>/statm` em vez do contêiner).
+Variables: `WAHA_API_BASE_URL` (without it the mode is disk-only, and that is what is said),
+`WAHA_API_KEY`, `WAHA_STORE_DIR` (default `/app/.sessions`; also accepts the folder
+as argument), `WAHA_CONTAINER` (when there is more than one WAHA) and `WAHA_PID` (measures
+a process by `/proc/<pid>/statm` instead of the container).
 
-## O que sai
+## What comes out
 
-Um JSON em stdout: `completa` e `falhas`, `store.{arquivos,bytes}`,
+A JSON on stdout: `completa` and `falhas`, `store.{arquivos,bytes}`,
 `memoria.{bytes,limiteBytes,origem}`, `waha.{versao,sessoes,mensagens,porSessao}`
 e `crescimentoPor1000Mensagens.bytes` (= `store.bytes / mensagens * 1000`).
 
 ## Medido
 
-Nenhuma medição de acervo grande foi feita ainda: a VPS de aulas onde a receita
-foi provada tem uma sessão sem histórico e caída. A tabela fica vazia —
-**não inventar número**. Preencha rodando a receita numa instalação real com
-histórico ligado e a sessão `WORKING`, com exit 0.
+No large collection measurements have been made yet: the VPS of classes where revenue
+has been proven to have a session with no history and crashed. The table is empty —
+**do not invent numbers**. Complete by running the recipe in a real installation with
+history linked and the session `WORKING`, with exit 0.
 
-| Grandeza                            | Valor medido | Comando que produziu |
+| Greatness | Measured value | Command that produced |
 | ----------------------------------- | ------------ | -------------------- |
-| Memória do contêiner WAHA           | (vazio)      | passo 1 |
-| Tamanho do diretório do store       | (vazio)      | passo 2, `store.bytes` |
-| Número de sessões (números)         | (vazio)      | passo 2, `waha.sessoes` |
-| Número de mensagens guardadas       | (vazio)      | passo 2, `waha.mensagens` |
-| Crescimento por 1000 mensagens      | (vazio)      | passo 2, `crescimentoPor1000Mensagens.bytes` |
+| Container memory WAHA | (empty) | step 1 |
+| Store directory size | (empty) | step 2, `store.bytes` |
+| Number of sessions (numbers) | (empty) | step 2, `waha.sessoes` |
+| Number of messages saved | (empty) | step 2, `waha.mensagens` |
+| Growth per 1000 messages | (empty) | step 2, `crescimentoPor1000Mensagens.bytes` |
 
-## O que isso significa para os limites do compose
+## What does this mean for compose limits
 
-Os `mem_limit` vêm de `docker-compose.prod.yml` (confira na fonte:
+The `mem_limit` come from `docker-compose.prod.yml` (check the source:
 `grep -n mem_limit docker-compose.prod.yml`): `waha` 1280 MiB, `app` 768 MiB,
 `worker` 512 MiB.
 
-- O acervo mora no contêiner do **WAHA** (disco em `/app/.sessions` e memória
-  do processo NOWEB). A memória do passo 1 se compara com os 1280 MiB do `waha`.
-- O importe do histórico em lotes (#3194) roda no **`app`** (768 MiB), não no
-  `worker`: é a rota `api/v1/cron/historico-import`, que o `scheduler` chama a
-  cada minuto em `http://app:3000` (`docker/scheduler/entrypoint.sh`). Lotes
+- The collection lives in the **WAHA** container (disk at `/app/.sessions` and memory
+process NOWEB). The memory of step 1 compares with the 1280 MiB of `waha`.
+- Batch history import (#3194) runs on **`app`** (768 MiB), not
+`worker`: is the route `api/v1/cron/historico-import`, which `scheduler` calls the
+every minute at `http://app:3000` (`docker/scheduler/entrypoint.sh`). Lots
   grandes pressionam o `app`.
-- O disco do store cresce com o histórico e não tem teto no compose (só o
+- The store disk grows with history and has no ceiling in compose (only the
   volume `waha-data`); `crescimentoPor1000Mensagens.bytes * (mensagens/1000)`
-  é a régua para dimensionar o espaço livre.
+is the ruler to size the free space.
 
-Sem o número, mantém-se a decisão atual: histórico **desligado por padrão** por
-conexão, e quem ligar assume o custo acima.
+Without the number, the current decision remains: history **off by default** by
+connection, and whoever calls assumes the above cost.

@@ -12,21 +12,21 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), message: v
 
 import { AgentForm } from "@/app/app/ai/agents/[id]/_components/AgentForm";
 
-const PROMPT_BOM = "# QUEM VOCÊ É\n\nVocê é a Vitória, da recepção da Clínica Vitalis.";
+const PROMPT_GOOD = "# QUEM VOCÊ É\n\nVocê é a Vitória, da recepção da Clínica Vitalis.";
 const PROMPT_PADRAO = "You are a support agent. Respond politely and clearly, in English.";
 
-const CREDENCIAIS = [
+const CREDENTIALS = [
   { id: "11111111-1111-4111-8111-111111111111", provider: "anthropic", label: "chave", is_active: true },
 ];
-const SESSOES = [{ id: "22222222-2222-4222-8222-222222222222", label: "WhatsApp", status: "WORKING" }];
+const SESSIONS = [{ id: "22222222-2222-4222-8222-222222222222", label: "WhatsApp", status: "WORKING" }];
 
-const AGENTE = {
+const AGENT = {
   id: "a1",
   organization_id: "org-1",
   name: "Vitoria",
   description: null,
   model: "claude-sonnet-5",
-  system_prompt: PROMPT_BOM,
+  system_prompt: PROMPT_GOOD,
   is_active: false,
   is_default: false,
   config: {},
@@ -39,7 +39,7 @@ const AGENTE = {
   updated_at: "2026-01-01T00:00:00Z",
 };
 
-function versao(n: number, status: string, prompt: string) {
+function version(n: number, status: string, prompt: string) {
   return {
     id: `v${n}`,
     organization_id: "org-1",
@@ -49,9 +49,9 @@ function versao(n: number, status: string, prompt: string) {
     system_prompt: prompt,
     provider: "anthropic",
     model: "claude-sonnet-5",
-    credential_id: CREDENCIAIS[0]!.id,
+    credential_id: CREDENTIALS[0]!.id,
     tool_ids: [],
-    channel_session_id: SESSOES[0]!.id,
+    channel_session_id: SESSIONS[0]!.id,
     max_steps: 10,
     token_budget: 50000,
     cost_budget_cents: 50,
@@ -75,22 +75,22 @@ function versao(n: number, status: string, prompt: string) {
   };
 }
 
-type Versao = ReturnType<typeof versao>;
+type Version = ReturnType<typeof version>;
 
-function textoDoPrompt(props: {
-  draft: Versao | null;
-  published: Versao | null;
-  base: Versao | null;
-  draftObsoleto: Versao | null;
+function textOfPrompt(props: {
+  draft: Version | null;
+  published: Version | null;
+  base: Version | null;
+  draftObsoleto: Version | null;
 }): string {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
       <AgentForm
         mode="edit"
-        agent={AGENTE as never}
-        credentials={CREDENCIAIS as never}
-        channelSessions={SESSOES as never}
+        agent={AGENT as never}
+        credentials={CREDENTIALS as never}
+        channelSessions={SESSIONS as never}
         draft={props.draft as never}
         published={props.published as never}
         base={props.base as never}
@@ -98,46 +98,46 @@ function textoDoPrompt(props: {
       />
     </QueryClientProvider>,
   );
-  const campo = screen
+  const field = screen
     .getAllByRole("textbox")
     .find((el) => el.tagName === "TEXTAREA" && el.className.includes("font-mono"));
-  if (!campo) throw new Error("não achei o campo de instruções");
-  return (campo as HTMLTextAreaElement).value;
+  if (!field) throw new Error("não achei o campo de instruções");
+  return (field as HTMLTextAreaElement).value;
 }
 
-describe("o editor abre a versão que a regra escolheu", () => {
-  it("com rascunho OBSOLETO e publicada boa, abre a publicada", () => {
-    // O caso do relato, com os papéis já resolvidos pela regra: `draft` chega
-    // null (foi superado) e `base` aponta para a publicada.
-    const texto = textoDoPrompt({
+describe("the editor opens the version the rule chose", () => {
+  it("with OBSOLETE draft and published good, open the published", () => {
+
+
+    const text = textOfPrompt({
       draft: null,
-      published: versao(7, "published", PROMPT_BOM),
-      base: versao(7, "published", PROMPT_BOM),
-      draftObsoleto: versao(6, "draft", PROMPT_PADRAO),
+      published: version(7, "published", PROMPT_GOOD),
+      base: version(7, "published", PROMPT_GOOD),
+      draftObsoleto: version(6, "draft", PROMPT_PADRAO),
     });
-    expect(texto, "a tela abriu o rascunho velho por cima da publicada").toContain("Vitória");
-    expect(texto).not.toBe(PROMPT_PADRAO);
+    expect(text, "a tela abriu o rascunho velho por cima da publicada").toContain("Vitória");
+    expect(text).not.toBe(PROMPT_PADRAO);
   });
 
-  it("agente PAUSADO abre a última versão, não o texto padrão", () => {
-    // Sem rascunho e sem publicada — o estado de todo agente pausado. É aqui que
-    // o prompt "sumia" e um salvamento gravava o padrão por cima do trabalho.
-    const texto = textoDoPrompt({
+  it("PAUSED agent opens the latest version, not the default text", () => {
+
+
+    const text = textOfPrompt({
       draft: null,
       published: null,
-      base: versao(5, "superseded", PROMPT_BOM),
+      base: version(5, "superseded", PROMPT_GOOD),
       draftObsoleto: null,
     });
-    expect(texto, "o prompt sumiu num agente pausado").toContain("Vitória");
+    expect(text, "o prompt sumiu num agente pausado").toContain("Vitória");
   });
 
-  it("com rascunho vigente, abre o rascunho", () => {
-    const texto = textoDoPrompt({
-      draft: versao(8, "draft", "rascunho novo em andamento"),
-      published: versao(7, "published", PROMPT_BOM),
-      base: versao(8, "draft", "rascunho novo em andamento"),
+  it("with a current draft, open the draft", () => {
+    const text = textOfPrompt({
+      draft: version(8, "draft", "rascunho novo em andamento"),
+      published: version(7, "published", PROMPT_GOOD),
+      base: version(8, "draft", "rascunho novo em andamento"),
       draftObsoleto: null,
     });
-    expect(texto).toBe("rascunho novo em andamento");
+    expect(text).toBe("rascunho novo em andamento");
   });
 });

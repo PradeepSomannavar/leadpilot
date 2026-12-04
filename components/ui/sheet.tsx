@@ -22,8 +22,6 @@ const SheetOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Overlay
     className={cn(
-      // `ds-cortina` no lugar de `animate-in`/`fade-in-0`: aquelas classes vêm
-      // do plugin `tailwindcss-animate`, que NUNCA foi instalado neste repo, e …
       "ds-cortina fixed inset-0 z-50 bg-black/80",
       className,
     )}
@@ -33,10 +31,6 @@ const SheetOverlay = React.forwardRef<
 ));
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName;
 
-/**
- * As que havia — `animate-in`, `animate-out`, `slide-in-from-left` e as outras
- * seis irmãs — vêm do plugin `tailwindcss-animate`, que nunca foi instalado …
- */
 const sheetVariants = cva("ds-gaveta fixed z-50 gap-4 bg-background p-6 shadow-lg", {
   variants: {
     side: {
@@ -66,36 +60,10 @@ const SheetContent = React.forwardRef<
       <SheetOverlay />
       <SheetPrimitive.Content
         ref={ref}
-        /*
-         * `data-lado` é o que diz ao CSS de onde a gaveta vem. Atributo, e não
-         * quatro pares de keyframes:
-         */
         data-lado={side}
         className={cn(sheetVariants({ side }), className)}
         {...props}
       >
-        {/*
-          44px DE ALVO SEM MOVER O ÍCONE UM PIXEL.
-
-          Este é o botão de fechar de TODA gaveta do produto, e no celular ele
-          era um alvo de 16px encostado na borda da tela — onde o dedo tem menos
-          precisão. O piso é 44px (Apple HIG), adotado pelo princípio 4 de
-          `docs/design-system/screen-flow/07-responsive-strategy.md`.
-
-          O truque é `p-3.5` com `-m-3.5` por cima: 14px de preenchimento em
-          volta de um ícone de 16px dá uma caixa de 44px, e os -14px de margem
-          puxam a caixa de volta, então a borda do ÍCONE continua a 16px do
-          canto, exatamente onde estava. Crescer a caixa sem compensar moveria o
-          X uns 14px para dentro em todas as gavetas — conserto de alvo de toque
-          não precisa mexer no desenho.
-
-          `lg:m-0 lg:p-0` devolve o desktop idêntico ao que era.
-
-          `z-20`: o X vem ANTES do conteúdo no DOM, então qualquer faixa
-          `sticky z-10` do conteúdo (a da lateral do Inbox, #3585) pintava por
-          cima dele e engolia o toque. Acima das faixas, abaixo do próprio
-          Sheet (z-50).
-        */}
         <SheetPrimitive.Close className="absolute top-4 right-4 z-20 -m-3.5 rounded-sm p-3.5 opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-secondary lg:m-0 lg:p-0">
           <X className="h-4 w-4" />
           <span className="sr-only">{t("Close")}</span>

@@ -3,42 +3,42 @@ import { join, posix } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
-const PORTA = "/api/internal/agents/run";
+const ROOT = process.cwd();
+const PORT = "/api/internal/agents/run";
 
-const REMOVIDOS = [
+const REMOVED = [
   "app/api/internal/agents/run/route.ts",
   "lib/ai/dispatcher/index.ts",
   "lib/ai/dispatcher/triggers.ts",
 ];
 
 const RAIZES = ["app", "lib", "workers", "components", "hooks", "scripts", "docker"] as const;
-const ARQUIVOS_DE_PROXY = ["Caddyfile", "Caddyfile.single-server", "docker-compose.prod.yml"];
+const FILES_OF_PROXY = ["Caddyfile", "Caddyfile.single-server", "docker-compose.prod.yml"];
 
-function arquivos(dir: string): string[] {
-  if (!existsSync(join(RAIZ, dir))) return [];
-  const saida: string[] = [];
-  for (const entrada of readdirSync(join(RAIZ, dir), { withFileTypes: true })) {
-    const rel = posix.join(dir, entrada.name);
-    if (entrada.isDirectory()) saida.push(...arquivos(rel));
-    else if (/\.(ts|tsx|mjs|js|sh)$/.test(rel) && !/\.test\.(ts|tsx)$/.test(rel)) saida.push(rel);
+function files(dir: string): string[] {
+  if (!existsSync(join(ROOT, dir))) return [];
+  const output: string[] = [];
+  for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+    const rel = posix.join(dir, entry.name);
+    if (entry.isDirectory()) output.push(...files(rel));
+    else if (/\.(ts|tsx|mjs|js|sh)$/.test(rel) && !/\.test\.(ts|tsx)$/.test(rel)) output.push(rel);
   }
-  return saida;
+  return output;
 }
 
-describe("o runner legado não tem porta de entrada HTTP", () => {
-  it("a rota interna e o dispatcher que a chamava não existem", () => {
-    for (const caminho of REMOVIDOS) {
-      expect(existsSync(join(RAIZ, caminho)), `${caminho} voltou`).toBe(false);
+describe("legacy runner has no HTTP gateway", () => {
+  it("the internal route and the dispatcher that called it do not exist", () => {
+    for (const path of REMOVED) {
+      expect(existsSync(join(ROOT, path)), `${path} voltou`).toBe(false);
     }
   });
 
-  it("nenhum código nem arquivo de proxy aponta para a rota", () => {
-    const varridos = [...RAIZES.flatMap((r) => arquivos(r)), ...ARQUIVOS_DE_PROXY];
-    // Guarda de vacuidade: uma varredura que não lê nada passaria sem examinar coisa alguma.
+  it("no code or proxy file points to the route", () => {
+    const varridos = [...RAIZES.flatMap((r) => files(r)), ...FILES_OF_PROXY];
+
     expect(varridos.length).toBeGreaterThan(500);
     const citam = varridos.filter(
-      (f) => existsSync(join(RAIZ, f)) && readFileSync(join(RAIZ, f), "utf8").includes(PORTA),
+      (f) => existsSync(join(ROOT, f)) && readFileSync(join(ROOT, f), "utf8").includes(PORT),
     );
     expect(citam).toEqual([]);
   });

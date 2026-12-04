@@ -5,60 +5,52 @@ import { useCallback, useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
 
-/** O TETO DE ESPERA das telas de autenticação. */
 export const TETO_DA_ESPERA_MS = 20_000;
 
-/**
- * `redirect()` numa Server Action sinaliza por EXCEÇÃO, com `digest` começando
- * em "NEXT_REDIRECT" — é assim que o sucesso navega para `/app`.
- */
-export function ehRedirecionamentoDoServidor(erro: unknown): boolean {
-  const digest = (erro as { digest?: unknown } | null)?.digest;
+export function ehRedirecionamentoDoServidor(error: unknown): boolean {
+  const digest = (error as { digest?: unknown } | null)?.digest;
   return typeof digest === "string" && digest.startsWith("NEXT_REDIRECT");
 }
 
-/** A promessa com teto. O temporizador é limpo quando a ação responde antes. */
-export function comTetoDeEspera<T>(promessa: Promise<T>): Promise<T> {
-  let temporizador: ReturnType<typeof setTimeout> | undefined;
-  const teto = new Promise<never>((_, rejeita) => {
-    temporizador = setTimeout(() => rejeita(new Error("tempo_esgotado")), TETO_DA_ESPERA_MS);
+export function comTetoDeEspera<T>(promise: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, rejects) => {
+    timer = setTimeout(() => rejects(new Error("tempo_esgotado")), TETO_DA_ESPERA_MS);
   });
-  return Promise.race([promessa, teto]).finally(() => clearTimeout(temporizador));
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }
 
-/** O envio com teto — a forma que todo formulário de autenticação usa. */
 export function useEnvioComTeto() {
-  const [pendente, setPendente] = useState(false);
-  const [semResposta, setSemResposta] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [withoutResponse, setWithoutResponse] = useState(false);
 
-  const enviar = useCallback(
+  const send = useCallback(
     async <T,>(
-      acao: () => Promise<T>,
-      aoResponder: (res: T) => void,
-      aoFicarSemResposta?: () => void,
+      action: () => Promise<T>,
+      onReply: (res: T) => void,
+      onStayWithoutResponse?: () => void,
     ) => {
-      setPendente(true);
-      setSemResposta(false);
+      setPending(true);
+      setWithoutResponse(false);
       let res: T;
       try {
-        res = await comTetoDeEspera(acao());
-      } catch (erro) {
-        if (ehRedirecionamentoDoServidor(erro)) return;
-        setPendente(false);
-        setSemResposta(true);
-        aoFicarSemResposta?.();
+        res = await comTetoDeEspera(action());
+      } catch (errorLocal) {
+        if (ehRedirecionamentoDoServidor(errorLocal)) return;
+        setPending(false);
+        setWithoutResponse(true);
+        onStayWithoutResponse?.();
         return;
       }
-      setPendente(false);
-      aoResponder(res);
+      setPending(false);
+      onReply(res);
     },
     [],
   );
 
-  return { pendente, semResposta, enviar };
+  return { pendente: pending, semResposta: withoutResponse, enviar: send };
 }
 
-/** O que a tela diz quando a resposta não chegou no teto. */
 export function AvisoSemResposta() {
   const t = useT();
   return (

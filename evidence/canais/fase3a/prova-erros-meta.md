@@ -1,29 +1,29 @@
-# Prova empírica dos dois erros de parâmetro da Meta
+# Empirical proof of the two Meta parameter errors
 
-Medido contra a Graph API real em 2026-07-28. WABA de teste `2434045433735175`,
-número `+1 555-632-0979` (`1103328999528818`), destinatário registrado.
+Measured against the real Graph API on 2026-07-28. WABA test `2434045433735175`,
+number `+1 555-632-0979` (`1103328999528818`), registered recipient.
 
-Contexto: valida o desenho de `lib/channels/meta/template-contract.ts` e a
-"regra que mata o mismatch" em `docs/doctrine/restricao-de-canal.md`.
+Contexto: validates the design of `lib/channels/meta/template-contract.ts` and the
+"rule that kills mismatch" in `docs/doctrine/restricao-de-canal.md`.
 
-| # | Envio | Resultado |
+| # | Shipping | Result |
 |---|---|---|
-| 1 | `jaspers_market_image_cta_v1` (header IMAGE) **sem** `components` | **132012** — `header: Format mismatch, expected IMAGE, received UNKNOWN` |
+| 1 | `jaspers_market_image_cta_v1` (header IMAGE) **without** `components` | **132012** — `header: Format mismatch, expected IMAGE, received UNKNOWN` |
 | 2 | `jaspers_market_order_confirmation_v1` (3 params) com **2** | **132000** — `body: number of localizable_params (2) does not match the expected number of params (3)` |
-| 3 | idem com os **3** corretos | **OK** — `wamid.HBgMNTUzMTk4OTY2Mzk4…` (mensagem entregue de verdade) |
+| 3 | ditto with the correct **3** | **OK** — `wamid.HBgMNTUzMTk4OTY2Mzk4…` (message actually delivered) |
 
-## O que isto prova
+## What does this prove
 
-1. **Header de mídia É parâmetro obrigatório**, mesmo sem `{{n}}` no template. Era
-   inferência estrutural até aqui; o experimento 1 a confirmou.
-2. **São dois erros distintos, com códigos distintos** — contagem (132000) e formato
-   (132012). Tratá-los como um só produz mensagem de erro errada ao operador.
-3. **Contar `{{n}}` previne só o 132000.** É cego ao 132012 por construção: não há
-   placeholder para contar num header `format: IMAGE`. Nos 5 templates reais desta
-   WABA, a contagem ingênua acha 3 parâmetros; a derivação acha 6.
+1. **Media header It is a mandatory parameter**, even without `{{n}}` in the template. Was
+structural inference so far; experiment 1 confirmed it.
+2. **There are two different errors, with different codes** — count (132000) and format
+(132012). Treating them as one produces the wrong error message to the operator.
+3. **Counting `{{n}}` only prevents 132000.** It is blind to 132012 by construction: there is no
+placeholder to count in a `format: IMAGE` header. In the 5 real templates of this
+WABA, naive counting finds 3 parameters; the derivation finds 6.
 
-## Como reproduzir
+## How to reproduce
 
-`pnpm exec tsx scripts/spike-template-contract.ts` imprime o contrato derivado dos 5
-templates (fixture real em `tests/fixtures/meta/message-templates.json`).
-Os testes vivem em `tests/unit/meta-template-contract.test.ts`.
+`pnpm exec tsx scripts/spike-template-contract.ts` prints the contract derived from the 5
+templates (actual fixture in `tests/fixtures/meta/message-templates.json`).
+Tests live in `tests/unit/meta-template-contract.test.ts`.

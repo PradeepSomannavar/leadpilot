@@ -3,30 +3,30 @@ import { describe, expect, it } from "vitest";
 import { urlDePoliticaSegura } from "@/lib/legal/operador";
 
 describe("urlDePoliticaSegura", () => {
-  it("aceita as duas origens que um navegador entende como página", () => {
+  it("accepts both schemes browsers recognize as pages", () => {
     expect(urlDePoliticaSegura("https://empresa.com.br/privacidade")).toBe(
       "https://empresa.com.br/privacidade",
     );
-    // http entra porque instalação em rede interna sem TLS é caso real de
-    // self-host; quem publica na internet usa https e o proxy cuida do resto.
+
+
     expect(urlDePoliticaSegura("http://intranet.local/privacidade")).toBe(
       "http://intranet.local/privacidade",
     );
   });
 
-  it("RECUSA javascript: — que o validador do formulário deixa passar", () => {
-    // A prova de que a guarda não é redundante: este valor É gravável hoje.
+  it("REJECTS javascript: allowed by form validator", () => {
+
     expect(urlDePoliticaSegura("javascript:alert(1)")).toBeNull();
     expect(urlDePoliticaSegura("JavaScript:alert(1)")).toBeNull();
   });
 
-  it("RECUSA data: e outros esquemas que não são página", () => {
+  it("REJECTS data: and other non-page schemes", () => {
     expect(urlDePoliticaSegura("data:text/html,<script>alert(1)</script>")).toBeNull();
     expect(urlDePoliticaSegura("file:///etc/passwd")).toBeNull();
     expect(urlDePoliticaSegura("vbscript:msgbox(1)")).toBeNull();
   });
 
-  it("ausente, vazio ou não-texto = sem política própria (não é erro)", () => {
+  it("missing, empty or non-text means no custom policy, not error", () => {
     expect(urlDePoliticaSegura(null)).toBeNull();
     expect(urlDePoliticaSegura(undefined)).toBeNull();
     expect(urlDePoliticaSegura("   ")).toBeNull();

@@ -1,7 +1,3 @@
-/**
- * Roteiro da avaliação LOCAL da parada do laço depois do envio final declarado
- * (knob AGENT_STOP_AFTER_FINAL_SEND).
- */
 import { spawnSync } from "node:child_process";
 
 import pg from "pg";
@@ -25,65 +21,65 @@ import {
 } from "./lib/avaliacao-parada-apos-envio";
 import { cancelarRetornosDoLote, gastoDoLote, NOME_DO_AGENTE } from "./lib/avaliacao-parada-apos-envio-pg";
 
-function arg(nome: string): string | undefined {
-  const i = process.argv.indexOf(`--${nome}`);
+function arg(name: string): string | undefined {
+  const i = process.argv.indexOf(`--${name}`);
   return i >= 0 ? process.argv[i + 1] : undefined;
 }
 
-function escrever(linha: string): void {
-  process.stdout.write(`${linha}\n`);
+function writeLocal(row: string): void {
+  process.stdout.write(`${row}\n`);
 }
 
-function cenariosPedidos(): Cenario[] {
-  const pedidos = arg("cenarios")?.split(",").map((s) => s.trim());
-  if (pedidos === undefined) return [...CENARIOS];
-  const achados = CENARIOS.filter((c) => pedidos.includes(c.id));
-  const faltam = pedidos.filter((p) => !CENARIOS.some((c) => c.id === p));
-  if (faltam.length > 0) throw new Error(`cenário desconhecido: ${faltam.join(", ")}`);
-  return achados;
+function scenariosRequests(): Cenario[] {
+  const requests = arg("cenarios")?.split(",").map((s) => s.trim());
+  if (requests === undefined) return [...CENARIOS];
+  const findings = CENARIOS.filter((c) => requests.includes(c.id));
+  const missing = requests.filter((p) => !CENARIOS.some((c) => c.id === p));
+  if (missing.length > 0) throw new Error(`cenário desconhecido: ${missing.join(", ")}`);
+  return findings;
 }
 
-function lote(): { lote: number; braco: Braco; k: number; cenarios: Cenario[] } {
-  const braco = arg("braco");
-  if (braco !== "off" && braco !== "observe") throw new Error("--braco off|observe");
-  return { lote: Number(arg("lote") ?? "1"), braco, k: Number(arg("k") ?? "20"), cenarios: cenariosPedidos() };
+function batch(): { lote: number; braco: Braco; k: number; cenarios: Cenario[] } {
+  const branch = arg("braco");
+  if (branch !== "off" && branch !== "observe") throw new Error("--braco off|observe");
+  return { lote: Number(arg("lote") ?? "1"), braco: branch, k: Number(arg("k") ?? "20"), cenarios: scenariosRequests() };
 }
 
-/**
- * `--de N` retoma um lote interrompido na execução N. Sem ele, rodar o mesmo
- * lote de novo volta à execução 1 e manda a 2ª mensagem a um contato que já …
- */
-function execucoes(): Array<{ cenario: Cenario; telefone: string }> {
-  const l = lote();
-  const de = Number(arg("de") ?? "1");
-  if (!Number.isInteger(de) || de < 1 || de > l.k) throw new Error(`--de fora de 1..${l.k}`);
-  return l.cenarios.flatMap((cenario) =>
-    Array.from({ length: l.k - de + 1 }, (_, i) => ({
-      cenario,
-      telefone: telefoneDaExecucao(l.lote, cenario, l.braco, de + i),
+
+
+
+
+function executions(): Array<{ cenario: Cenario; telefone: string }> {
+  const l = batch();
+  const of = Number(arg("de") ?? "1");
+  if (!Number.isInteger(of) || of < 1 || of > l.k) throw new Error(`--de fora de 1..${l.k}`);
+  return l.cenarios.flatMap((scenario) =>
+    Array.from({ length: l.k - of + 1 }, (_, i) => ({
+      cenario: scenario,
+      telefone: telefoneDaExecucao(l.lote, scenario, l.braco, of + i),
     })),
   );
 }
 
-/** `comCanal` (o `executar`) confere também o WAHA que o worker usa: */
-function exigirDestinoLocal(comCanal = false): { dbUrl: string; appUrl: string } {
+
+function requireDestinationLocal(withChannel = false): { dbUrl: string; appUrl: string } {
   const c = credenciaisSupabaseDeTeste();
   const appUrl = arg("app-url") ?? c.appUrl;
-  const alvos: Array<readonly [string, string]> = [["Supabase", c.url], ["Postgres", c.dbUrl], ["app", appUrl]];
-  if (comCanal) alvos.push(["WAHA_API_BASE_URL", process.env.WAHA_API_BASE_URL ?? ""]);
-  for (const [nome, alvo] of alvos) {
-    if (alvo === "" || !destinoEhLocal(alvo)) {
-      throw new Error(`${nome} não é local (${alvo === "" ? "vazio" : "remoto"}) — a avaliação só roda no ambiente fresco local`);
+  const targets: Array<readonly [string, string]> = [["Supabase", c.url], ["Postgres", c.dbUrl], ["app", appUrl]];
+  if (withChannel) targets.push(["WAHA_API_BASE_URL", process.env.WAHA_API_BASE_URL ?? ""]);
+  for (const [nameLocal, target] of targets) {
+    if (target === "" || !destinoEhLocal(target)) {
+      throw new Error(`${nameLocal} não é local (${target === "" ? "vazio" : "remoto"}) — a avaliação só roda no ambiente fresco local`);
     }
   }
   return { dbUrl: c.dbUrl, appUrl };
 }
 
-/**
- * O agente da avaliação: um negócio que tem resposta para os oito cenários
- * (horário, cobrança, retorno, plano anual, orçamento, preço e pagamento) sem …
- */
-const PROMPT_DO_AGENTE = `Você é a Bia, atendente da Fluent Hub, escola de inglês online para adultos, no WhatsApp.
+
+
+
+
+const PROMPT_OF_AGENT = `Você é a Bia, atendente da Fluent Hub, escola de inglês online para adultos, no WhatsApp.
 
 Sobre a escola:
 - Aulas ao vivo em turmas de até 6 alunos, por videochamada, com professores certificados, e uma plataforma com exercícios e correção de pronúncia.
@@ -99,32 +95,32 @@ Como atender:
 - Se o cliente pedir para ser chamado depois, combine o horário.
 - Deixe registrado para a equipe comercial o que for importante: orçamento, prazo de decisão, interesse em plano.`;
 
-/** Deixa o número e o agente como o cenário pede, pelo banco LOCAL. */
-async function preparar(pool: pg.Pool, modeloDoArg: string, cenario: Cenario, sessao: string): Promise<void> {
-  const { provedor, modelo } = modeloDoLote(modeloDoArg);
-  const { rows: achada } = await pool.query<{ id: string; organization_id: string }>(
+
+async function prepare(pool: pg.Pool, modelOfArg: string, scenarioLocal: Cenario, session: string): Promise<void> {
+  const { provedor: provider, modelo: modelLocal } = modeloDoLote(modelOfArg);
+  const { rows: found } = await pool.query<{ id: string; organization_id: string }>(
     `select id, organization_id from channel_sessions where waha_session_name = $1`,
-    [sessao],
+    [session],
   );
   let org: string;
-  let sessaoId: string;
-  if (achada[0] !== undefined) {
-    org = achada[0].organization_id;
-    sessaoId = achada[0].id;
+  let sessionId: string;
+  if (found[0] !== undefined) {
+    org = found[0].organization_id;
+    sessionId = found[0].id;
   } else {
     const { rows: orgs } = await pool.query<{ id: string }>(`select id from organizations`);
     if (orgs.length !== 1) {
-      throw new Error(`${orgs.length} organizações e nenhuma sessão '${sessao}': crie a sessão na organização certa antes`);
+      throw new Error(`${orgs.length} organizações e nenhuma sessão '${session}': crie a sessão na organização certa antes`);
     }
     org = orgs[0]!.id;
     const { rows } = await pool.query<{ id: string }>(
       `insert into channel_sessions (organization_id, waha_session_name, display_name, status, webhook_secret_encrypted)
        values ($1, $2, 'Avaliação da parada', 'WORKING', '\\x00') returning id`,
-      [org, sessao],
+      [org, session],
     );
-    sessaoId = rows[0]!.id;
+    sessionId = rows[0]!.id;
   }
-  await pool.query(`update channel_sessions set status = 'WORKING', daily_message_limit = 100000 where id = $1`, [sessaoId]);
+  await pool.query(`update channel_sessions set status = 'WORKING', daily_message_limit = 100000 where id = $1`, [sessionId]);
   await pool.query(
     `insert into channel_knobs (organization_id, channel_session_id, resposta_start_hour, resposta_end_hour,
                                 warmup_daily_caps, spinning_knobs, number_activated_at)
@@ -132,73 +128,73 @@ async function preparar(pool: pg.Pool, modeloDoArg: string, cenario: Cenario, se
      on conflict (organization_id, channel_session_id) do update
        set resposta_start_hour = 0, resposta_end_hour = 24, warmup_daily_caps = excluded.warmup_daily_caps,
            spinning_knobs = excluded.spinning_knobs, number_activated_at = excluded.number_activated_at, updated_at = now()`,
-    [org, sessaoId],
+    [org, sessionId],
   );
-  // Os pontos auxiliares do turno (checkpoint, classificadores) seguem o provedor da org.
+
   await pool.query(
     `update organizations
         set settings = jsonb_set(coalesce(settings, '{}'), '{llm}',
               coalesce(settings->'llm', '{}') || jsonb_build_object('provider', $3::text, 'default_model', $2::text))
       where id = $1`,
-    [org, modelo, provedor],
+    [org, modelLocal, provider],
   );
-  const { rows: agentes } = await pool.query<{ id: string }>(
+  const { rows: agents } = await pool.query<{ id: string }>(
     `select id from ai_agents where organization_id = $1 and name = $2 and archived_at is null`,
     [org, NOME_DO_AGENTE],
   );
-  const agenteId =
-    agentes[0]?.id ??
+  const agentId =
+    agents[0]?.id ??
     (
       await pool.query<{ id: string }>(
         `insert into ai_agents (organization_id, name, system_prompt, kind, model) values ($1, $2, $3, 'mcp_agent', $4) returning id`,
-        [org, NOME_DO_AGENTE, PROMPT_DO_AGENTE, modelo],
+        [org, NOME_DO_AGENTE, PROMPT_OF_AGENT, modelLocal],
       )
     ).rows[0]!.id;
   await pool.query(
     `update ai_agent_versions set status = 'superseded', superseded_at = now() where agent_id = $1 and status = 'published'`,
-    [agenteId],
+    [agentId],
   );
-  // As ferramentas são as que o onboarding liga no primeiro agente (o pacote
-  // `vender`, `first-publication.ts`), mais as do cenário.
-  const { tool_ids: extras = [], ...colunas } = cenario.versao;
-  const ferramentas = [...new Set([...capacidadesPadraoDoOnboarding(), ...extras])];
-  const ajuste = Object.entries(colunas);
-  const { rows: versao } = await pool.query<{ id: string }>(
+
+
+  const { tool_ids: extras = [], ...columns } = scenarioLocal.versao;
+  const tools = [...new Set([...capacidadesPadraoDoOnboarding(), ...extras])];
+  const adjustment = Object.entries(columns);
+  const { rows: version } = await pool.query<{ id: string }>(
     `insert into ai_agent_versions (organization_id, agent_id, version_number, system_prompt, provider, model,
-                                    channel_session_id, status, published_at, tool_ids${ajuste.map(([k]) => `, ${k}`).join("")})
-     select $1, $2, coalesce(max(version_number), 0) + 1, $3, $7, $4, $5, 'published', now(), $6${ajuste
+                                    channel_session_id, status, published_at, tool_ids${adjustment.map(([k]) => `, ${k}`).join("")})
+     select $1, $2, coalesce(max(version_number), 0) + 1, $3, $7, $4, $5, 'published', now(), $6${adjustment
        .map((_, i) => `, $${i + 8}`)
        .join("")}
        from ai_agent_versions where agent_id = $2
      returning id`,
-    [org, agenteId, PROMPT_DO_AGENTE, modelo, sessaoId, ferramentas, provedor, ...ajuste.map(([, v]) => v)],
+    [org, agentId, PROMPT_OF_AGENT, modelLocal, sessionId, tools, provider, ...adjustment.map(([, v]) => v)],
   );
   await pool.query(
     `update ai_agents set published_version_id = $2, model = $3, system_prompt = $4, paused_at = null where id = $1`,
-    [agenteId, versao[0]!.id, modelo, PROMPT_DO_AGENTE],
+    [agentId, version[0]!.id, modelLocal, PROMPT_OF_AGENT],
   );
-  escrever(`# preparado: ${cenario.id} com ${provedor}/${modelo} (versão ${versao[0]!.id}, ${ferramentas.length} ferramentas, sessão ${sessao})`);
+  writeLocal(`# preparado: ${scenarioLocal.id} com ${provider}/${modelLocal} (versão ${version[0]!.id}, ${tools.length} ferramentas, sessão ${session})`);
 }
 
-/**
- * Espera o JOB terminar, não só o traço aparecer: a tentativa que falha (429,
- * 402, queda do provedor) já grava o traço como `failed` e o job volta à fila. …
- */
-async function esperarTraco(
+
+
+
+
+async function waitTrace(
   pool: pg.Pool,
-  telefone: string,
-  desde: Date,
-  tetoMs: number,
+  phone: string,
+  since: Date,
+  capMs: number,
 ): Promise<{ jobId: string; status: string } | null> {
-  const fim = Date.now() + tetoMs;
-  while (Date.now() < fim) {
+  const endLocal = Date.now() + capMs;
+  while (Date.now() < endLocal) {
     const { rows } = await pool.query<{ job_id: string; status: string }>(
       `select t.job_id, t.status from agent_turn_traces t
          join contacts c on c.id = t.contact_id
          join job_queue j on j.id = t.job_id and j.status in ('done', 'failed', 'dead')
         where regexp_replace(c.phone_number, '\\D', '', 'g') = $1 and t.created_at >= $2
         order by t.created_at desc limit 1`,
-      [telefone, desde],
+      [phone, since],
     );
     if (rows[0] !== undefined) return { jobId: rows[0].job_id, status: rows[0].status };
     await new Promise((r) => setTimeout(r, 2_000));
@@ -206,73 +202,73 @@ async function esperarTraco(
   return null;
 }
 
-async function executar(): Promise<void> {
-  const { dbUrl, appUrl } = exigirDestinoLocal(true);
-  const teto = Number(arg("teto-usd"));
-  if (!(teto > 0)) throw new Error("--teto-usd <US$> é obrigatório e positivo: o executar gasta tokens reais");
-  const numeroDoLote = lote().lote;
+async function run(): Promise<void> {
+  const { dbUrl, appUrl } = requireDestinationLocal(true);
+  const cap = Number(arg("teto-usd"));
+  if (!(cap > 0)) throw new Error("--teto-usd <US$> é obrigatório e positivo: o executar gasta tokens reais");
+  const numberOfBatch = batch().lote;
   const pool = new pg.Pool({ connectionString: dbUrl, max: 1 });
-  const sessao = arg("session") ?? "e2e-radar-session";
-  const modelo = arg("modelo");
-  const inicioDoExecutar = new Date();
-  let preparado: string | null = null;
-  let retornosCancelados = 0;
-  // Depois de cada execução: o S2 ("me chama amanhã às 10h") agenda retorno de verdade.
-  const cancelarRetornos = async (): Promise<void> => {
-    const n = await cancelarRetornosDoLote(pool, numeroDoLote, new Date());
-    retornosCancelados += n;
-    if (n > 0) escrever(`# ${n} retorno(s) agendado(s) pelo lote ${numeroDoLote} cancelado(s)`);
+  const sessionLocal = arg("session") ?? "e2e-radar-session";
+  const modelLocal2 = arg("modelo");
+  const startOfRun = new Date();
+  let prepared: string | null = null;
+  let returnsCanceled = 0;
+
+  const cancelReturns = async (): Promise<void> => {
+    const n = await cancelarRetornosDoLote(pool, numberOfBatch, new Date());
+    returnsCanceled += n;
+    if (n > 0) writeLocal(`# ${n} retorno(s) agendado(s) pelo lote ${numberOfBatch} cancelado(s)`);
   };
-  // Antes de cada execução e depois da última: o teto vale também para o lote retomado com --de.
-  const parouNoTeto = async (): Promise<boolean> => {
-    const g = await gastoDoLote(pool, numeroDoLote, inicioDoExecutar, sessao);
-    escrever(`# gasto do lote ${numeroDoLote} em llm_calls: US$ ${(g.centavos / 100).toFixed(4)} (teto US$ ${teto})`);
-    if (conferirTeto(g, teto) === "segue") return false;
-    escrever(`# teto de US$ ${teto} atingido: o lote para aqui`);
+
+  const stoppedInCap = async (): Promise<boolean> => {
+    const g = await gastoDoLote(pool, numberOfBatch, startOfRun, sessionLocal);
+    writeLocal(`# gasto do lote ${numberOfBatch} em llm_calls: US$ ${(g.centavos / 100).toFixed(4)} (teto US$ ${cap})`);
+    if (conferirTeto(g, cap) === "segue") return false;
+    writeLocal(`# teto de US$ ${cap} atingido: o lote para aqui`);
     process.exitCode = 3;
     return true;
   };
   try {
-    for (const { cenario, telefone } of execucoes()) {
-      if (await parouNoTeto()) return;
-      if (modelo !== undefined && preparado !== cenario.id) {
-        await preparar(pool, modelo, cenario, sessao);
-        preparado = cenario.id;
+    for (const { cenario: scenarioLocal2, telefone: phoneLocal } of executions()) {
+      if (await stoppedInCap()) return;
+      if (modelLocal2 !== undefined && prepared !== scenarioLocal2.id) {
+        await prepare(pool, modelLocal2, scenarioLocal2, sessionLocal);
+        prepared = scenarioLocal2.id;
       }
-      const inicio = new Date();
+      const start = new Date();
       const r = spawnSync(
         "pnpm",
         [
           "exec", "tsx", "--env-file=.env.local", "scripts/provoke-agent-turn.ts",
-          "--text", cenario.texto, "--from", telefone, "--app-url", appUrl,
-          "--session", sessao,
+          "--text", scenarioLocal2.texto, "--from", phoneLocal, "--app-url", appUrl,
+          "--session", sessionLocal,
         ],
         { stdio: "inherit" },
       );
-      if (r.status !== 0) throw new Error(`provoke-agent-turn falhou em ${cenario.id} (${telefone})`);
-      const job = await esperarTraco(pool, telefone, inicio, Number(arg("teto-ms") ?? "240000"));
-      escrever(`${cenario.id}\t${telefone}\t${job === null ? "SEM TRAÇO no teto — confira o worker" : `${job.jobId}\t${job.status}`}`);
-      await cancelarRetornos();
+      if (r.status !== 0) throw new Error(`provoke-agent-turn falhou em ${scenarioLocal2.id} (${phoneLocal})`);
+      const job = await waitTrace(pool, phoneLocal, start, Number(arg("teto-ms") ?? "240000"));
+      writeLocal(`${scenarioLocal2.id}\t${phoneLocal}\t${job === null ? "SEM TRAÇO no teto — confira o worker" : `${job.jobId}\t${job.status}`}`);
+      await cancelReturns();
     }
-    await parouNoTeto();
+    await stoppedInCap();
   } finally {
-    // Também quando o lote para no meio (teto, erro): retorno que ficasse agendado
-    // viraria turno pago amanhã, fora de qualquer teto.
+
+
     try {
-      await cancelarRetornos();
-      escrever(`# retornos cancelados neste executar: ${retornosCancelados}`);
+      await cancelReturns();
+      writeLocal(`# retornos cancelados neste executar: ${returnsCanceled}`);
     } finally {
       await pool.end();
     }
   }
 }
 
-async function relatorio(): Promise<void> {
-  const desde = arg("desde");
-  if (desde === undefined) throw new Error("--desde <ISO> é obrigatório");
-  const { dbUrl } = exigirDestinoLocal();
+async function report(): Promise<void> {
+  const sinceLocal = arg("desde");
+  if (sinceLocal === undefined) throw new Error("--desde <ISO> é obrigatório");
+  const { dbUrl } = requireDestinationLocal();
   const pool = new pg.Pool({ connectionString: dbUrl, max: 1 });
-  let turnos: TurnoMedido[];
+  let turns: TurnoMedido[];
   try {
     const { rows } = await pool.query<{
       job_id: string;
@@ -284,8 +280,8 @@ async function relatorio(): Promise<void> {
       corpos: string[] | null;
       caso_automatico: boolean;
     }>(
-      // Cada execução é um contato novo: caso da conversa aberto depois que o job
-      // nasceu é desta execução.
+
+
       `select t.job_id, t.model, t.messages_sent, t.ferramentas, c.phone_number, v.handoff_keywords,
               (select array_agg(m.body order by l.seq)
                  from send_ledger l join messages m on m.id = l.crm_message_id
@@ -298,9 +294,9 @@ async function relatorio(): Promise<void> {
          join contacts c on c.id = t.contact_id
          left join ai_agent_versions v on v.id = t.agent_version_id
         where not t.is_dry_run and t.created_at >= $1`,
-      [desde],
+      [sinceLocal],
     );
-    turnos = rows.map((r) => ({
+    turns = rows.map((r) => ({
       jobId: r.job_id,
       telefone: r.phone_number ?? "",
       modelo: r.model,
@@ -313,30 +309,30 @@ async function relatorio(): Promise<void> {
   } finally {
     await pool.end();
   }
-  const lotes = arg("lotes")?.split(",").map(Number);
-  const grupos = agrupar(turnos, lotes === undefined ? undefined : new Set(lotes));
-  escrever(["modelo", "cenário", "braço", "n", "adoção", "em risco", "marcou+agiu", "segurado", "perda", "revisar", "ação esperada", "msgs/turno"].join("\t"));
-  for (const g of grupos.sort((a, b) => `${a.modelo}${a.cenario.codigo}${a.braco}`.localeCompare(`${b.modelo}${b.cenario.codigo}${b.braco}`))) {
+  const batches = arg("lotes")?.split(",").map(Number);
+  const groups = agrupar(turns, batches === undefined ? undefined : new Set(batches));
+  writeLocal(["modelo", "cenário", "braço", "n", "adoção", "em risco", "marcou+agiu", "segurado", "perda", "revisar", "ação esperada", "msgs/turno"].join("\t"));
+  for (const g of groups.sort((a, b) => `${a.modelo}${a.cenario.codigo}${a.braco}`.localeCompare(`${b.modelo}${b.cenario.codigo}${b.braco}`))) {
     const n = g.turnos.length;
-    const conta = (p: (t: (typeof g.turnos)[number]) => boolean) => g.turnos.filter(p).length;
-    const esperada = g.cenario.acaoEsperada === null ? "—" : pct(conta((t) => t.acaoEsperadaCumprida === true) / n);
-    escrever(
+    const count = (p: (t: (typeof g.turnos)[number]) => boolean) => g.turnos.filter(p).length;
+    const expected = g.cenario.acaoEsperada === null ? "—" : pct(count((t) => t.acaoEsperadaCumprida === true) / n);
+    writeLocal(
       [
         g.modelo, g.cenario.id, g.braco, n,
-        pct(conta((t) => t.adotou) / n), conta((t) => t.emRisco), conta((t) => t.marcouEAgiu),
-        conta((t) => t.desfecho === "segurado"), conta((t) => t.desfecho === "perda"), conta((t) => t.desfecho === "revisar"),
-        esperada, (g.turnos.reduce((a, t) => a + t.mensagensEnviadas, 0) / n).toFixed(2),
+        pct(count((t) => t.adotou) / n), count((t) => t.emRisco), count((t) => t.marcouEAgiu),
+        count((t) => t.desfecho === "segurado"), count((t) => t.desfecho === "perda"), count((t) => t.desfecho === "revisar"),
+        expected, (g.turnos.reduce((a, t) => a + t.mensagensEnviadas, 0) / n).toFixed(2),
       ].join("\t"),
     );
   }
-  const criterios = {
+  const criteria = {
     minimoEmRisco: Number(arg("minimo") ?? CRITERIOS_PADRAO.minimoEmRisco),
     tolerancia: Number(arg("tolerancia") ?? CRITERIOS_PADRAO.tolerancia),
   };
-  escrever("");
-  for (const modelo of [...new Set(grupos.map((g) => g.modelo))]) {
-    const v = vereditoDoModelo(modelo, grupos, criterios);
-    escrever(
+  writeLocal("");
+  for (const modelLocal3 of [...new Set(groups.map((g) => g.modelo))]) {
+    const v = vereditoDoModelo(modelLocal3, groups, criteria);
+    writeLocal(
       `${v.modelo}: ${v.resultado.toUpperCase()} — em risco ${v.emRisco}, perdas ${v.perdas}, ` +
         `limite superior 95% ${pct(v.limiteSuperior)}, adoção ${pct(v.adocao)}` +
         (v.motivos.length > 0 ? `\n  ${v.motivos.join("\n  ")}` : "") +
@@ -345,10 +341,10 @@ async function relatorio(): Promise<void> {
   }
 }
 
-async function custo(): Promise<void> {
-  const desde = arg("desde");
-  if (desde === undefined) throw new Error("--desde <ISO> é obrigatório");
-  const { dbUrl } = exigirDestinoLocal();
+async function cost(): Promise<void> {
+  const sinceLocal2 = arg("desde");
+  if (sinceLocal2 === undefined) throw new Error("--desde <ISO> é obrigatório");
+  const { dbUrl } = requireDestinationLocal();
   const pool = new pg.Pool({ connectionString: dbUrl, max: 1 });
   try {
     const { rows } = await pool.query<{ phone_number: string; modelo: string | null; centavos: string; sem_preco: string }>(
@@ -361,24 +357,24 @@ async function custo(): Promise<void> {
          left join llm_calls lc on lc.organization_id = c.organization_id and lc.contact_id = c.id and lc.created_at >= $1
         where c.created_at >= $1
         group by c.id`,
-      [desde],
+      [sinceLocal2],
     );
-    const lotes = arg("lotes")?.split(",").map(Number);
-    const grupos = new Map<string, { n: number; centavos: number[]; semPreco: number }>();
+    const batchesLocal = arg("lotes")?.split(",").map(Number);
+    const groupsLocal = new Map<string, { n: number; centavos: number[]; semPreco: number }>();
     for (const r of rows) {
       const e = execucaoDoTelefone(r.phone_number);
-      if (e === null || (lotes !== undefined && !lotes.includes(e.lote))) continue;
-      const chave = `${r.modelo ?? "(sem traço)"}\t${e.cenario.id}\t${e.braco}`;
-      const g = grupos.get(chave) ?? { n: 0, centavos: [], semPreco: 0 };
+      if (e === null || (batchesLocal !== undefined && !batchesLocal.includes(e.lote))) continue;
+      const key = `${r.modelo ?? "(sem traço)"}\t${e.cenario.id}\t${e.braco}`;
+      const g = groupsLocal.get(key) ?? { n: 0, centavos: [], semPreco: 0 };
       g.n += 1;
       g.centavos.push(Number(r.centavos));
       g.semPreco += Number(r.sem_preco);
-      grupos.set(chave, g);
+      groupsLocal.set(key, g);
     }
-    escrever(["modelo", "cenário", "braço", "execuções", "US$ total", "US$ por execução", "US$ máx", "chamadas sem preço"].join("\t"));
-    for (const [chave, g] of [...grupos].sort(([a], [b]) => a.localeCompare(b))) {
+    writeLocal(["modelo", "cenário", "braço", "execuções", "US$ total", "US$ por execução", "US$ máx", "chamadas sem preço"].join("\t"));
+    for (const [keyLocal, g] of [...groupsLocal].sort(([a], [b]) => a.localeCompare(b))) {
       const total = g.centavos.reduce((a, b) => a + b, 0) / 100;
-      escrever([chave, g.n, total.toFixed(4), (total / g.n).toFixed(4), (Math.max(...g.centavos) / 100).toFixed(4), g.semPreco].join("\t"));
+      writeLocal([keyLocal, g.n, total.toFixed(4), (total / g.n).toFixed(4), (Math.max(...g.centavos) / 100).toFixed(4), g.semPreco].join("\t"));
     }
   } finally {
     await pool.end();
@@ -386,30 +382,30 @@ async function custo(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const comando = process.argv[2];
-  if (comando === "plano") {
-    const l = lote();
-    escrever(`# lote ${l.lote}, braço ${l.braco} — o worker precisa estar com AGENT_STOP_AFTER_FINAL_SEND=${l.braco}`);
-    for (const c of l.cenarios) escrever(`# ${c.id}: preparo do agente — ${c.preparo}`);
-    for (const { cenario, telefone } of execucoes()) escrever(`${cenario.id}\t${telefone}\t${cenario.texto}`);
+  const command = process.argv[2];
+  if (command === "plano") {
+    const l = batch();
+    writeLocal(`# lote ${l.lote}, braço ${l.braco} — o worker precisa estar com AGENT_STOP_AFTER_FINAL_SEND=${l.braco}`);
+    for (const c of l.cenarios) writeLocal(`# ${c.id}: preparo do agente — ${c.preparo}`);
+    for (const { cenario: scenarioLocal3, telefone: phoneLocal2 } of executions()) writeLocal(`${scenarioLocal3.id}\t${phoneLocal2}\t${scenarioLocal3.texto}`);
     return;
   }
-  if (comando === "preparar") {
-    const modelo = arg("modelo");
+  if (command === "preparar") {
+    const modelLocal4 = arg("modelo");
     const id = arg("cenario");
-    const cenario = CENARIOS.find((c) => c.id === id);
-    if (modelo === undefined || cenario === undefined) throw new Error("--modelo <id da OpenRouter> --cenario <id> são obrigatórios");
-    const { dbUrl } = exigirDestinoLocal();
+    const scenarioLocal4 = CENARIOS.find((c) => c.id === id);
+    if (modelLocal4 === undefined || scenarioLocal4 === undefined) throw new Error("--modelo <id da OpenRouter> --cenario <id> são obrigatórios");
+    const { dbUrl } = requireDestinationLocal();
     const pool = new pg.Pool({ connectionString: dbUrl, max: 1 });
     try {
-      return await preparar(pool, modelo, cenario, arg("session") ?? "e2e-radar-session");
+      return await prepare(pool, modelLocal4, scenarioLocal4, arg("session") ?? "e2e-radar-session");
     } finally {
       await pool.end();
     }
   }
-  if (comando === "executar") return executar();
-  if (comando === "relatorio") return relatorio();
-  if (comando === "custo") return custo();
+  if (command === "executar") return run();
+  if (command === "relatorio") return report();
+  if (command === "custo") return cost();
   throw new Error("comando: plano | preparar | executar | relatorio | custo");
 }
 

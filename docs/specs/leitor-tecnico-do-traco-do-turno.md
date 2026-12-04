@@ -1,55 +1,55 @@
-# Retenção e leitor técnico do traço do turno
+# Retention and shift trace technical reader
 
-Entrega parcial da [issue #3201](https://github.com/melgarafael/DeskcommCRM/issues/3201), originada no PR #3516 de @webtecnica. A decisão 218 aprovou reutilizar a configuração da telemetria e integrar primeiro a API. A tela, sua localização e sua prova visual continuam pendentes na issue; esta entrega não a encerra.
+Partial delivery of [issue #3201](https://github.com/melgarafael/DeskcommCRM/issues/3201), originating from PR #3516 of @webtecnica. Decision 218 approved reusing the telemetry configuration and integrating the API first. The screen, its location and its visual proof remain pending in the issue; this delivery does not end it.
 
-## Retenção
+## Retention
 
-`AI_TELEMETRY_RETENTION_DAYS` já existe: padrão 400 dias, piso 100, validação por `interpretarRetencao`. Não há variável nova. A migration inédita do contribuidor foi reconciliada para `20261027013000_9021_o_traco_do_turno_tem_prazo.sql`; o corpo da função permanece igual à fonte. A migration aplicada 0721 e seu bloco de tabela/permissões permanecem intactos, embora o bloco do baseline tenha sido deslocado pela contribuição para existir antes da nova função.
+`AI_TELEMETRY_RETENTION_DAYS` already exists: default 400 days, floor 100, validation by `interpretarRetencao`. There is no new variable. Contributor's unreleased migration has been reconciled to `20261027013000_9021_o_traco_do_turno_tem_prazo.sql`; the body of the function remains the same as the source. The applied migration 0721 and its table/permissions block remain intact, although the baseline block has been shifted by the contribution to exist before the new function.
 
-`fn_expurgar_traco_do_turno_vencido` recebe somente prazo e tamanho do lote, sem seletor de organização ou linha. O piso está no corpo; só `service_role` executa. O cron reutiliza o laço existente, isola falhas por poda e audita quando houve efeito. A limpeza é por `created_at`, não por `updated_at`.
+`fn_expurgar_traco_do_turno_vencido` receives only deadline and batch size, without an organization or line selector. The floor is in the body; only `service_role` executes. Cron reuses the existing loop, isolates failures by pruning and audits when there was an effect. Cleaning is by `created_at`, not `updated_at`.
 
 ## GET `/api/v1/ai/turn-traces`
 
-Autenticação por cookie, papel `manager` ou superior. A organização vem do guard e da sessão, com filtro explícito na consulta e RLS. Um parâmetro `organization_id` não redireciona a leitura. A RLS herdada da 0721 isola memberships; a restrição de gerente é desta API, não uma nova restrição global do armazenamento.
+Authentication by cookie, role `manager` or higher. The organization comes from the guard and the session, with explicit filtering in the query and RLS. A `organization_id` parameter does not redirect the reading. The RLS inherited from 0721 isolates memberships; the manager constraint is from this API, not a new global storage constraint.
 
-| Filtro                                    | Contrato                                                                |
+| Filter | Contract |
 | ----------------------------------------- | ----------------------------------------------------------------------- |
-| `conversation_id`, `contact_id`, `job_id` | UUID opcional                                                           |
-| `status`                                  | `completed`, `failed` ou `aborted`                                      |
-| `tipo`                                    | `real` ou `previa`                                                      |
-| `desde`, `ate`                            | Datas existentes no calendário, `YYYY-MM-DD`, dias civis UTC inclusivos |
-| `limite`                                  | Inteiro entre 1 e 200; padrão 50                                        |
+| `conversation_id`, `contact_id`, `job_id` | Optional UUID |
+| `status` | `completed`, `failed` or `aborted` |
+| `tipo` | `real` or `previa` |
+| `desde`, `ate` | Existing dates on the calendar, `YYYY-MM-DD`, UTC calendar days inclusive |
+| `limite` | Integer between 1 and 200; default 50 |
 
-Sem datas, consulta sete dias civis terminando hoje em UTC. Com `ate` omitido, o fim é hoje. Datas impossíveis ou início posterior ao fim retornam 422 canônico antes da consulta dos traços.
+No dates, query seven calendar days ending today in UTC. With `ate` omitted, the end is today. Impossible dates or start later than end return 422 canonical before traces are queried.
 
-A consulta usa início inclusivo e o início do dia seguinte como fim exclusivo, preservando a precisão nativa dos timestamps no fim do dia. O início nunca recua além de `agora - retenção`, inclusive quando o corte cai no meio do dia. Um pedido inteiramente anterior ao corte retorna vazio sem consultar backlog vencido.
+The query uses inclusive start and the start of the next day as exclusive end, preserving the native precision of end-of-day timestamps. The start never goes back beyond `agora - retenção`, even when the cutoff falls in the middle of the day. An order entirely prior to the cutoff returns empty without consulting the expired backlog.
 
-A resposta mantém `tracos`, `total`, `janela`, `retencao_dias`, `truncado_pela_retencao` e `motivo_do_vazio`, acrescentando `corte_retencao_em` com o instante ISO usado na leitura. `total` é a quantidade devolvida, limitada por `limite`; não é uma contagem global. `janela.de`/`ate` são datas UTC, e `dias` conta os dias civis alcançados. Uma janela sem interseção tem zero dias e datas normalizadas no dia do corte.
+The response keeps `tracos`, `total`, `janela`, `retencao_dias`, `truncado_pela_retencao` and `motivo_do_vazio`, adding `corte_retencao_em` with the ISO instant used in the reading. `total` is the quantity returned, limited by `limite`; it is not a global count. `janela.de`/`ate` are UTC dates, and `dias` counts the calendar days reached. A non-intersecting window has zero days and normalized dates on the cutoff day.
 
-| `motivo_do_vazio`        | Significado                           |
+| `motivo_do_vazio` | Meaning |
 | ------------------------ | ------------------------------------- |
-| `null`                   | Há recibos na resposta                |
-| `nenhum_turno_na_janela` | Nenhum resultado na parte consultável |
-| `fora_da_retencao`       | O pedido inteiro precede a retenção   |
+| `null` | There are receipts in the answer |
+| `nenhum_turno_na_janela` | No results in queryable part |
+| `fora_da_retencao` | Entire order precedes hold |
 
-Não há inferência de que linhas existiram ou foram apagadas. O enum não usa `purgado_pela_retencao`.
+There is no inference as to which lines existed or were deleted. The enum does not use `purgado_pela_retencao`.
 
-## Conteúdo do recibo
+## Receipt content
 
-O leitor não seleciona `error_message`. Projeta campos individualmente; não espalha a linha nem seus JSONs. Mantém IDs, estado, contadores, custo, latência, datas e identificadores técnicos de provedor/modelo. Identificadores rejeitados pelo formato, pelos padrões compartilhados de PII ou por prefixos de chave ficam nulos; isto não promete anonimizar todo identificador configurável arbitrário.
+The reader does not select `error_message`. Design fields individually; does not spread the line or its JSONs. Maintains IDs, state, counters, cost, latency, dates, and provider/model technical identifiers. Identifiers rejected by format, shared PII standards, or key prefixes are null; this does not promise to anonymize every arbitrary configurable identifier.
 
-Erros são códigos canônicos ou nomes técnicos conhecidos de exceções; valores desconhecidos tornam-se `internal_error`. Motivos de aborto são um conjunto fechado; os demais ficam nulos. Erros de consulta e exceções inesperadas retornam `fail` genérico, sem ecoar mensagens do banco.
+Errors are canonical codes or well-known technical names for exceptions; unknown values become `internal_error`. Reasons for abortion are a closed set; the rest are null. Query errors and unexpected exceptions return generic `fail`, without echoing database messages.
 
-`ferramentas` devolve apenas nome reconhecido do catálogo/nativo, estado conhecido, código técnico de erro e duração numérica. Nomes/estados desconhecidos ficam nulos. Não devolve argumentos, texto livre de erro ou chaves extras. `skills` devolve somente `versao_id`; `kb_sources`, somente IDs/versão, hash hexadecimal e o indicador `ligada`.
+`ferramentas` returns only recognized catalog/native name, known state, technical error code and numeric duration. Unknown names/states are null. Does not return arguments, error-free text or extra keys. `skills` returns only `versao_id`; `kb_sources`, only IDs/version, hexadecimal hash and the indicator `ligada`.
 
-A gravação legada pode conter mensagens livres e não foi reescrita nesta entrega. Esta projeção protege o novo leitor; não anuncia higienização retroativa, mudança de RLS ou nova cascata LGPD.
+The legacy recording may contain free messages and was not rewritten in this delivery. This projection protects the new reader; does not announce retroactive sanitization, RLS change, or new LGPD cascade.
 
-## Verificação
+## Verification
 
-Testes novos reproduzem datas inválidas/invertidas, fronteira no meio do dia, backlog vencido e conteúdo pessoal/segredo sintéticos nos erros e JSONs. O invariante autoral permanece byte a byte igual à fonte; provas adicionais usam arquivo próprio.
+New tests reproduce invalid/inverted dates, mid-day border, expired backlog, and synthetic personal/secret content in errors and JSONs. The authorial invariant remains byte-for-byte the same as the source; additional tests use their own file.
 
-O [recibo de banco e tipos](../../evidence/tracos-3516/typegen-e-banco.json) registra o baseline aplicado em instalação e atualização com erro alto, dois brutos iguais do CLI 2.122.0 e cópia integral após formatação das duas saídas. No PG17.11, os dez casos autorais e três adicionais passaram: isolamento entre dois tenants, fronteira SQL antes/igual/depois do corte e conteúdo pessoal sintético realmente guardado no legado sem saída pelo recibo. Todos os contratos da main permanecem idênticos; os tipos acrescentam somente a função de expurgo. Contêiner e porta próprios foram removidos.
+The [bank receipt and types](../../evidence/tracos-3516/typegen-e-banco.json) records the baseline applied in installation and update with high error, two equal raw files from CLI 2.122.0 and full copy after formatting the two outputs. In PG17.11, the ten copyright and three additional cases passed: isolation between two tenants, SQL border before/equal/after cut, and synthetic personal content actually stored in legacy with no way out by receipt. All main contracts remain identical; types add only the purge function. Own container and port were removed.
 
-A main `790b592fbaa79ebf682625637d752aff368ad94d` foi incorporada depois da bancada local. Sua migration 9017 altera o corpo de `fn_conversation_assign`, mantendo assinatura, retorno e os tipos da main idênticos aos da base anterior. O arquivo inteiro gerado continua válido para esse contrato. **A prova local de instalação/atualização permanece restrita ao hash anterior declarado no recibo; o baseline integrado será provado pelos checks de banco do head final.** Não foi repetida a bancada para uma interface inalterada.
+Main `790b592fbaa79ebf682625637d752aff368ad94d` was incorporated after the local bench. Its migration 9017 changes the body of `fn_conversation_assign`, keeping the signature, return and types of main identical to those of the previous base. The entire generated file remains valid for this contract. **Local proof of installation/upgrade remains restricted to the previous hash declared on the receipt; the integrated baseline will be proven by bench checks from the final head.** The bench was not repeated for an unchanged interface.
 
-A prova HTTP entre dois tenants segue pendente do CI oficial. A coleção local do Playwright prepara um caso com sessões reais de gerente A/B, viewer e anônimo; coleção não é execução do endpoint nem prova de tela. Nenhuma captura visual é alegada nesta fatia de API.
+The HTTP test between two tenants remains pending from the official CI. The Playwright local collection prepares a case with real A/B manager, viewer and anonymous sessions; collection is not endpoint execution nor screen proofing. No visual capture is claimed in this API slice.

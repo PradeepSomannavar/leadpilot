@@ -1,12 +1,11 @@
 "use client";
 import { useCallback, useMemo, useState } from "react";
 
-/** O estado da seleção múltipla na lista de contatos (#2484, fatia F3). */
 export function useSelecaoEmLote() {
-  const [selecionados, setSelecionados] = useState<Set<string>>(() => new Set());
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
 
-  const alternar = useCallback((id: string) => {
-    setSelecionados((prev) => {
+  const toggle = useCallback((id: string) => {
+    setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -14,27 +13,27 @@ export function useSelecaoEmLote() {
     });
   }, []);
 
-  const selecionarTodos = useCallback((ids: string[]) => {
-    setSelecionados((prev) => {
+  const selectAll = useCallback((ids: string[]) => {
+    setSelected((prev) => {
       const next = new Set(prev);
       for (const id of ids) next.add(id);
       return next;
     });
   }, []);
 
-  const limpar = useCallback(() => setSelecionados(new Set()), []);
+  const clear = useCallback(() => setSelected(new Set()), []);
 
-  const ehSelecionado = useCallback((id: string) => selecionados.has(id), [selecionados]);
+  const isSelected = useCallback((id: string) => selected.has(id), [selected]);
 
   return useMemo(
     () => ({
-      selecionados,
-      quantidade: selecionados.size,
-      alternar,
-      selecionarTodos,
-      limpar,
-      ehSelecionado,
+      selecionados: selected,
+      quantidade: selected.size,
+      alternar: toggle,
+      selecionarTodos: selectAll,
+      limpar: clear,
+      ehSelecionado: isSelected,
     }),
-    [selecionados, alternar, selecionarTodos, limpar, ehSelecionado],
+    [selected, toggle, selectAll, clear, isSelected],
   );
 }

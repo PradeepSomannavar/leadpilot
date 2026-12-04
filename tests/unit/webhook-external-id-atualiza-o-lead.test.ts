@@ -4,29 +4,29 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   registrar: vi.fn(async () => undefined),
   criarLead: vi.fn(),
-  atualizarLead: vi.fn(async (..._args: unknown[]) => ({ id: "lead-1" })),
-  moverLead: vi.fn(async (..._args: unknown[]) => ({ id: "lead-1" })),
-  /** Respostas por tabela. Cada LEITURA desloca a primeira; a última repete. */
+  atualizarLead: vi.fn(async (...args: unknown[]) => ({ id: "lead-1" })),
+  moverLead: vi.fn(async (...args: unknown[]) => ({ id: "lead-1" })),
+
   leituras: new Map<string, Array<Record<string, unknown>>>(),
 }));
 
-function cadeia(tabela: string): unknown {
-  const proxima = (): Record<string, unknown> => {
-    const fila = h.leituras.get(tabela) ?? [];
-    if (fila.length === 0) return { data: null, error: null };
-    if (fila.length > 1) return fila.shift() as Record<string, unknown>;
-    return fila[0] as Record<string, unknown>;
+function chain(table: string): unknown {
+  const next = (): Record<string, unknown> => {
+    const queue = h.leituras.get(table) ?? [];
+    if (queue.length === 0) return { data: null, error: null };
+    if (queue.length > 1) return queue.shift() as Record<string, unknown>;
+    return queue[0] as Record<string, unknown>;
   };
   const proxy: unknown = new Proxy(() => undefined, {
-    get(_alvo, prop) {
-      if (prop === "then") return (ok: (v: unknown) => unknown) => ok(proxima());
+    get(target, prop) {
+      if (prop === "then") return (ok: (v: unknown) => unknown) => ok(next());
       return () => proxy;
     },
   });
   return proxy;
 }
 
-const FONTE = {
+const SOURCE = {
   id: "fonte-1",
   name: "Integração do diagnóstico",
   organization_id: "org-1",
@@ -41,11 +41,11 @@ const FONTE = {
   update_existing_lead_on_capture: true,
 };
 
-/** O card que a pessoa JÁ tem — o primeiro evento (cadastro) que entrou. */
+
 const CARD = {
   id: "lead-1",
   contact_id: "contato-1",
-  // A fonte que criou o card: a régua só atualiza o card DESTA fonte.
+
   webhook_source_id: "fonte-1",
   title: "Joana",
   custom_fields: { valor_pago: "100", area_ha: "2" },
@@ -53,14 +53,14 @@ const CARD = {
   stage_id: "stage-1",
 };
 
-const ETAPAS = [
+const STAGES = [
   { id: "stage-1", name: "Sign-up", position: 1 },
   { id: "stage-2", name: "Pagou", position: 2 },
   { id: "stage-3", name: "Primeiro talhão", position: 3 },
 ];
 
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => ({ from: cadeia, rpc: async () => ({ data: {}, error: null }) }),
+  createAdminClient: () => ({ from: chain, rpc: async () => ({ data: {}, error: null }) }),
 }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
   checkRateLimit: async () => ({ allowed: true }),
@@ -82,17 +82,17 @@ import { POST } from "@/app/api/v1/webhooks/in/[token]/route";
 
 const TOKEN = "token-da-fonte-0001";
 
-async function enviar(corpo: Record<string, unknown>): Promise<Response | Error> {
+async function send(body: Record<string, unknown>): Promise<Response | Error> {
   const req = new NextRequest(`http://localhost/api/v1/webhooks/in/${TOKEN}`, {
     method: "POST",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
   return POST(req, { params: Promise.resolve({ token: TOKEN }) }).catch((e: Error) => e);
 }
 
-/** O patch que foi de fato mandado ao `updateLeadHandler`, se houver. */
-function patchEnviado(): Record<string, unknown> | undefined {
+
+function patchSent(): Record<string, unknown> | undefined {
   return h.atualizarLead.mock.calls[0]?.[3] as Record<string, unknown> | undefined;
 }
 
@@ -102,19 +102,19 @@ beforeEach(() => {
   h.atualizarLead.mockClear();
   h.moverLead.mockClear();
   h.leituras.clear();
-  h.leituras.set("webhook_sources", [{ data: FONTE, error: null }]);
-  h.leituras.set("crm_stages", [{ data: ETAPAS, error: null }]);
+  h.leituras.set("webhook_sources", [{ data: SOURCE, error: null }]);
+  h.leituras.set("crm_stages", [{ data: STAGES, error: null }]);
 });
 
-describe("external_id que já existe com dado DIFERENTE (#2316)", () => {
+describe("external_id that already exists with DIFFERENT data (#2316)", () => {
   beforeEach(() => {
     h.leituras.set("crm_leads", [{ data: CARD, error: null }]);
   });
 
-  it("⭐ o card é atualizado com o campo novo, e o desfecho é atualizado", async () => {
-    // O evento "pagou": o mesmo external_id, agora com o valor REAL. `area_ha`
-    // vem igual ao que já está gravado — reenviar o mesmo valor não é dado novo.
-    const res = await enviar({
+  it("⭐ the card is updated with the new field, and the outcome is updated", async () => {
+
+
+    const response = await send({
       external_id: "ext-1",
       nome: "Joana",
       telefone: "+5511999990000",
@@ -123,18 +123,18 @@ describe("external_id que já existe com dado DIFERENTE (#2316)", () => {
     });
 
     expect(h.criarLead, "card novo para alguém que já tem card").not.toHaveBeenCalled();
-    expect(patchEnviado()).toEqual({ custom_fields: { valor_pago: "250" } });
+    expect(patchSent()).toEqual({ custom_fields: { valor_pago: "250" } });
     expect(h.registrar).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ outcome: "atualizado", leadId: "lead-1", contactId: "contato-1" }),
     );
-    expect(res).toBeInstanceOf(Response);
-    expect((res as Response).status).toBe(200);
-    expect(await (res as Response).json()).toEqual({ data: { lead_id: "lead-1" } });
+    expect(response).toBeInstanceOf(Response);
+    expect((response as Response).status).toBe(200);
+    expect(await (response as Response).json()).toEqual({ data: { lead_id: "lead-1" } });
   });
 
-  it("external_id e stage NUNCA viram campo personalizado no card", async () => {
-    await enviar({
+  it("external_id and stage NEVER saw a custom field on the card", async () => {
+    await send({
       external_id: "ext-1",
       stage: "Primeiro talhão",
       nome: "Joana",
@@ -142,13 +142,13 @@ describe("external_id que já existe com dado DIFERENTE (#2316)", () => {
       valor_pago: "250",
     });
 
-    const campos = (patchEnviado()?.custom_fields ?? {}) as Record<string, unknown>;
-    expect(Object.keys(campos)).not.toContain("external_id");
-    expect(Object.keys(campos)).not.toContain("stage");
+    const fields = (patchSent()?.custom_fields ?? {}) as Record<string, unknown>;
+    expect(Object.keys(fields)).not.toContain("external_id");
+    expect(Object.keys(fields)).not.toContain("stage");
   });
 
-  it("o envio pede etapa MAIS À FRENTE: o card anda e o desfecho é atualizado", async () => {
-    const res = await enviar({
+  it("the sending requires a FURTHER step: the card progresses and the outcome is updated", async () => {
+    const response = await send({
       external_id: "ext-1",
       nome: "Joana",
       telefone: "+5511999990000",
@@ -162,13 +162,13 @@ describe("external_id que já existe com dado DIFERENTE (#2316)", () => {
       expect.anything(),
       expect.objectContaining({ outcome: "atualizado", leadId: "lead-1", contactId: "contato-1" }),
     );
-    expect((res as Response).status).toBe(200);
+    expect((response as Response).status).toBe(200);
   });
 
-  it("etapa pedida para TRÁS não puxa o card: o envio vira reenvio comum", async () => {
+  it("step requested BACK does not pull the card: the sending becomes a common resending", async () => {
     h.leituras.set("crm_leads", [{ data: { ...CARD, stage_id: "stage-3" }, error: null }]);
 
-    const res = await enviar({
+    const response = await send({
       external_id: "ext-1",
       nome: "Joana",
       telefone: "+5511999990000",
@@ -181,11 +181,11 @@ describe("external_id que já existe com dado DIFERENTE (#2316)", () => {
       expect.anything(),
       expect.objectContaining({ outcome: "duplicado", leadId: "lead-1" }),
     );
-    expect((res as Response).status).toBe(200);
+    expect((response as Response).status).toBe(200);
   });
 
-  it("etapa pedida que não existe no funil: o resto do envio atualiza, sem mover", async () => {
-    const res = await enviar({
+  it("requested step that does not exist in the funnel: the rest of the send updates, without moving", async () => {
+    const response = await send({
       external_id: "ext-1",
       nome: "Joana",
       telefone: "+5511999990000",
@@ -194,29 +194,29 @@ describe("external_id que já existe com dado DIFERENTE (#2316)", () => {
     });
 
     expect(h.moverLead).not.toHaveBeenCalled();
-    expect(patchEnviado()).toEqual({ custom_fields: { valor_pago: "250" } });
+    expect(patchSent()).toEqual({ custom_fields: { valor_pago: "250" } });
     expect(h.registrar).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ outcome: "atualizado" }),
     );
-    expect((res as Response).status).toBe(200);
+    expect((response as Response).status).toBe(200);
   });
 
-  it("o card não pôde ser atualizado (handler recusou): o envio NÃO vira loop de retry", async () => {
+  it("the card could not be updated (handler refused): the sending DOES NOT become a retry loop", async () => {
     h.atualizarLead.mockRejectedValueOnce(
       new ApiError(422, "required_fields_missing", undefined, "req-1"),
     );
 
-    const res = await enviar({
+    const response = await send({
       external_id: "ext-1",
       nome: "Joana",
       telefone: "+5511999990000",
       valor_pago: "250",
     });
 
-    expect(res).toBeInstanceOf(Response);
-    expect((res as Response).status).toBe(200);
-    expect(await (res as Response).json()).toEqual({ data: { lead_id: "lead-1" } });
+    expect(response).toBeInstanceOf(Response);
+    expect((response as Response).status).toBe(200);
+    expect(await (response as Response).json()).toEqual({ data: { lead_id: "lead-1" } });
     expect(h.registrar).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ outcome: "atualizado", leadId: "lead-1" }),
@@ -224,13 +224,13 @@ describe("external_id que já existe com dado DIFERENTE (#2316)", () => {
   });
 });
 
-describe("external_id que já existe com payload IDÊNTICO (#2316)", () => {
+describe("external_id that already exists with IDENTICAL payload (#2316)", () => {
   beforeEach(() => {
     h.leituras.set("crm_leads", [{ data: CARD, error: null }]);
   });
 
-  it("⭐ nada muda: sem escrita, 200 com o lead existente e desfecho duplicado", async () => {
-    const res = await enviar({
+  it("⭐ nothing changes: no writing, 200 with the existing lead and duplicate outcome", async () => {
+    const response = await send({
       external_id: "ext-1",
       nome: "Joana",
       telefone: "+5511999990000",
@@ -245,16 +245,16 @@ describe("external_id que já existe com payload IDÊNTICO (#2316)", () => {
       expect.anything(),
       expect.objectContaining({ outcome: "duplicado", leadId: "lead-1", contactId: "contato-1" }),
     );
-    expect((res as Response).status).toBe(200);
-    expect(await (res as Response).json()).toEqual({ data: { lead_id: "lead-1" } });
+    expect((response as Response).status).toBe(200);
+    expect(await (response as Response).json()).toEqual({ data: { lead_id: "lead-1" } });
   });
 
-  it("mesmo valor com outro tipo (100 gravado, '100' reenviado) é o MESMO dado", async () => {
+  it("same value with another type (100 written, '100' resent) is the SAME data", async () => {
     h.leituras.set("crm_leads", [
       { data: { ...CARD, custom_fields: { valor_pago: 100 } }, error: null },
     ]);
 
-    await enviar({
+    await send({
       external_id: "ext-1",
       nome: "Joana",
       telefone: "+5511999990000",
@@ -269,12 +269,12 @@ describe("external_id que já existe com payload IDÊNTICO (#2316)", () => {
   });
 });
 
-describe("corrida do retry: o índice único derruba o segundo INSERT (#2316)", () => {
-  it("⭐ o vencedor passa pela MESMA régua: dado novo atualiza, desfecho atualizado", async () => {
+describe("retry race: unique index drops second INSERT (#2316)", () => {
+  it("⭐ the winner passes by the SAME ruler: new data updates, outcome updated", async () => {
     h.leituras.set("crm_leads", [
-      // fast-path: ninguém ainda — os dois POSTs simultâneos passam por aqui.
+
       { data: null, error: null },
-      // o vencedor da corrida, com o dado do OUTRO envio.
+
       { data: { ...CARD, custom_fields: { valor_pago: "100" } }, error: null },
     ]);
     h.criarLead.mockRejectedValue(
@@ -287,25 +287,25 @@ describe("corrida do retry: o índice único derruba o segundo INSERT (#2316)", 
       ),
     );
 
-    const res = await enviar({
+    const response = await send({
       external_id: "ext-1",
       nome: "Joana",
       telefone: "+5511999990000",
       valor_pago: "300",
     });
 
-    expect(patchEnviado()).toEqual({ custom_fields: { valor_pago: "300" } });
+    expect(patchSent()).toEqual({ custom_fields: { valor_pago: "300" } });
     expect(h.registrar).toHaveBeenCalledWith(
       expect.anything(),
-      // O vínculo do CONTATO DESTE ENVIO (resolvido acima) é o que o gatilho de
-      // anonimização alcança; o do vencedor é o plano B.
+
+
       expect.objectContaining({ outcome: "atualizado", leadId: "lead-1" }),
     );
-    expect((res as Response).status).toBe(200);
-    expect(await (res as Response).json()).toEqual({ data: { lead_id: "lead-1" } });
+    expect((response as Response).status).toBe(200);
+    expect(await (response as Response).json()).toEqual({ data: { lead_id: "lead-1" } });
   });
 
-  it("corrida com payload IDÊNTICO continua idempotente", async () => {
+  it("race with IDENTICAL payload remains idempotent", async () => {
     h.leituras.set("crm_leads", [
       { data: CARD, error: null },
       { data: CARD, error: null },
@@ -320,7 +320,7 @@ describe("corrida do retry: o índice único derruba o segundo INSERT (#2316)", 
       ),
     );
 
-    const res = await enviar({
+    const response = await send({
       external_id: "ext-1",
       nome: "Joana",
       telefone: "+5511999990000",
@@ -333,6 +333,6 @@ describe("corrida do retry: o índice único derruba o segundo INSERT (#2316)", 
       expect.anything(),
       expect.objectContaining({ outcome: "duplicado", leadId: "lead-1" }),
     );
-    expect((res as Response).status).toBe(200);
+    expect((response as Response).status).toBe(200);
   });
 });

@@ -1,4 +1,4 @@
-/** AS TAREFAS DO JEV — o que ele faz, e em que estado cada coisa está. */
+
 import type { CamadaSemantica } from "@/lib/agent-engine/guardrails/camadas-da-org";
 
 import {
@@ -11,51 +11,36 @@ import {
   type TarefaGravada,
 } from "./config";
 
-interface ComumDaTarefa {
+interface CommonTaskFields {
   id: IdDaTarefa;
-  /** A pergunta que o Jev responde — com ponto, a mesma do `decisaoRapida` dele. */
+
   primitiva: "score" | "choice" | "noul";
-  /** O que sai para o fornecedor. Maior que o aceite ⇒ desligada. */
+
   alcance: Alcance;
   /**
    * A camada de segurança que ela ACOMPANHA, quando há uma: desligada para a
    * organização, o turno não pergunta nem à IA de sempre nem ao Jev, e a tarefa …
    */
   camada?: CamadaSemantica;
-  /**
-   * Para quem não é engenheiro: vão à tela por `t()`. O `rotulo` é o nome do que
-   * o JEV faz, e pode diferir do nome do ponto;
-   */
+
   rotulo: string;
   oQueFaz: string;
 }
 
-/**
- * Onde ela mora. Com ponto (`lib/ai/pontos/registro.ts`), o cartão do ponto
- * fala dela sobre o modelo que mostra logo abaixo (`aoDecidirNoPonto`).
- */
-type OndeMora = { ponto: string; aoDecidirNoPonto: string } | { ponto?: undefined; aoDecidirNoPonto?: undefined };
 
-/** A tarefa que pode decidir — e o que decidir muda nela. */
-interface PodeDecidir {
-  /**
-   * O que muda quando ela DECIDE, dito ao leigo no cartão do Jev. É por tarefa,
-   * e não pela família:
-   */
+type Location = { ponto: string; aoDecidirNoPonto: string } | { ponto?: undefined; aoDecidirNoPonto?: undefined };
+
+
+interface CanDecide {
+
   aoDecidir: string;
-  /**
-   * O que o diálogo de "Deixar o Jev decidir" (na cascata, "Avisar a equipe")
-   * diz ANTES do clique valer:
-   */
+
   aoConfirmarDecidir: string;
   soObserva?: undefined;
 }
 
-/**
- * A tarefa que, nesta versão, SÓ OBSERVA: o cartão não oferece "Deixar o Jev
- * decidir", a rota recusa `decidindo` (`jev_tarefa_so_observa`) e o estado …
- */
-interface SoObserva {
+
+interface ObserveOnly {
   ponto: string;
   soObserva: string;
   aoDecidir?: undefined;
@@ -63,11 +48,8 @@ interface SoObserva {
   aoDecidirNoPonto?: undefined;
 }
 
-/**
- * Como ela convive com o que já existe, e o que o cartão mostra enquanto ela
- * observa:
- */
-type ComoConvive =
+
+type Coexistence =
   | {
       familia: "substitui" | "soma" | "novo";
       concordancia: { antes: string; depois: string };
@@ -75,24 +57,21 @@ type ComoConvive =
     }
   | { familia: "cascata"; percebidos: { nenhuma: string; uma: string; varias: string }; concordancia?: undefined };
 
-export type TarefaDoJev = ComumDaTarefa & ((PodeDecidir & OndeMora) | SoObserva) & ComoConvive;
+export type TarefaDoJev = CommonTaskFields & ((CanDecide & Location) | ObserveOnly) & Coexistence;
 
-/**
- * O clima: a única tarefa da onda 1, e a única cujo estado também se chama
- * `modo` (ver `./config.ts`). Os textos são os do ponto `sentiment_classify`.
- */
+
 export const TAREFA_DO_CLIMA = {
   id: "clima",
   ponto: "sentiment_classify",
   primitiva: "score",
   alcance: "mensagem",
   familia: "substitui",
-  // A IA de sempre só é chamada quando o Jev falha (`workers/ai-sentiment-worker.ts`).
+
   aoDecidir: "Jev measures first; your usual AI only steps in if it doesn’t respond.",
   aoDecidirNoPonto: "Jev measures first; the model below is the backup.",
   aoConfirmarDecidir:
     "From now on, it’s Jev that notices the upset client and calls a person; your usual AI only steps in if it fails.",
-  // A régua do clima é o corte da passagem para humano (`app/api/v1/ai/jev/route.ts`).
+
   concordancia: {
     antes: "days, Jev and your usual AI reached the same conclusion in",
     depois: "messages — both would call, or not, a person to the conversation.",
@@ -102,45 +81,36 @@ export const TAREFA_DO_CLIMA = {
     "Detects, usually in under a second, whether the client is upset — and flags it to hand the conversation to a person.",
 } as const satisfies TarefaDoJev;
 
-/**
- * A manipulação (`./manipulacao.ts`): a mesma pergunta do classificador
- * anti-manipulação do turno, com os mesmos três níveis.
- */
+
 export const TAREFA_DA_MANIPULACAO = {
   id: "manipulacao",
   ponto: "jailbreak_detect",
   primitiva: "choice",
   alcance: "mensagem",
   familia: "soma",
-  // Sem "a sua IA segue decidindo" ao lado do selo "Decide": o verbo era o
-  // mesmo para os dois, e o leigo não sabia o que tinha ligado.
+
+
   aoDecidir:
     "Jev’s alert now counts alongside your usual AI’s: the stronger of the two counts, and Jev never clears its.",
   aoDecidirNoPonto: "The model below decides; Jev adds its signal, without ever clearing the model’s.",
   aoConfirmarDecidir: "Jev’s alert now adds to your AI’s — it never clears an alert from it.",
-  // A régua é o nível exato (nenhum, leve, forte) — e o cartão mostra junto
-  // quantas vezes só o Jev daria o forte, que é o que decidir muda.
+
+
   concordancia: {
     antes: "days, Jev and your usual AI gave the same alert (none, mild, or strong) in",
     depois: "messages.",
   },
   camada: "jailbreak",
-  // O nome do ponto ("Barrar…") é o do classificador; o Jev não barra nada —
-  // percebe e soma o sinal. Dizer "barrar" ao leigo prometeria um bloqueio.
+
+
   rotulo: "Detect manipulation attempts",
   oQueFaz:
     "Detects, in the client's message, who's trying to trick the agent into breaking its rules — and adds that signal to your regular AI's, without ever overriding it.",
 } as const satisfies TarefaDoJev;
 
-/**
- * O roteador (`./roteador.ts`): qual agente atende, entre os membros do
- * roteador de intenção do número. É `substitui`:
- */
+
 export const ROTEADOR_SOB_DEMANDA = "Jev chooses first. The usual AI only steps in on failure, low confidence or an invalid intent.";
-/**
- * Por que o Jev não roteia sozinho nesta empresa (decisão B do doc 89, R2 do
- * DEC-012): a mesma frase na recusa do PATCH e no cartão.
- */
+
 export const ROTEADOR_SOB_DEMANDA_SEM_IA =
   "Without your usual AI, Jev doesn't choose the agent on its own: the usual AI covers when Jev fails or is unsure. Add an AI key in AI Agents › Credentials to use this mode. Until then, comparison applies.";
 
@@ -150,14 +120,14 @@ export const TAREFA_DO_ROTEADOR = {
   primitiva: "choice",
   alcance: "mensagem",
   familia: "substitui",
-  // Texto do modo comparação. Sob demanda, a tela usa ROTEADOR_SOB_DEMANDA.
+
   aoDecidir:
     "Your usual AI keeps being asked on every message, at the same time as Jev, and keeps costing: Jev’s choice counts, and its choice steps in when Jev doesn’t respond. Without your usual AI’s response, the previous agent or the router’s “Fallback agent” counts — never Jev alone.",
   aoDecidirNoPonto:
     "Jev’s choice counts, but the model below keeps being called on every message: it’s the backup when Jev doesn’t respond, and without it Jev doesn’t choose alone.",
   aoConfirmarDecidir:
     "It’s Jev that chooses the agent for each message; your usual AI keeps being asked at the same time and takes over if it fails.",
-  // A régua é o MESMO AGENTE FINAL (`./roteador.ts`), não a mesma intenção.
+
   concordancia: {
     antes: "days, Jev and your usual AI would have taken the client to the same agent in",
     depois: "messages.",
@@ -167,10 +137,7 @@ export const TAREFA_DO_ROTEADOR = {
     "Reads the client's last message on its own, and chooses which agent should handle it among your router's intents.",
 } as const satisfies TarefaDoJev;
 
-/**
- * O pedido para falar com uma pessoa (`./pedidos.ts`). A regra de hoje é a do
- * turno do agente:
- */
+
 export const TAREFA_DO_PEDIDO_DE_HUMANO = {
   id: "humano",
   primitiva: "noul",
@@ -192,10 +159,7 @@ export const TAREFA_DO_PEDIDO_DE_HUMANO = {
     "Reads the client's message, on its own, when today's rule didn't see a request to talk to a person in it — and counts the messages with that request that the rule didn't recognize. It never hands off the conversation by itself.",
 } as const satisfies TarefaDoJev;
 
-/**
- * O pedido para parar de receber mensagens (`./pedidos.ts`). A regra de hoje é
- * `lib/opt-out/deteccao.ts` — a que bloqueia, na entrada da mensagem, e a que o …
- */
+
 export const TAREFA_DO_PEDIDO_PARA_PARAR = {
   id: "opt_out",
   primitiva: "noul",
@@ -217,10 +181,7 @@ export const TAREFA_DO_PEDIDO_PARA_PARAR = {
     "Reads the client's message, on its own, when today's rule didn't see a request to stop receiving messages in it — and counts the messages with that request that the rule didn't recognize. Only today's rule blocks the contact, when the client themselves sends STOP.",
 } as const satisfies TarefaDoJev;
 
-/**
- * A resposta ao follow-up (`./followup.ts`): em qual das saídas do nó
- * "Classificar (IA)" do fluxo a resposta do cliente se encaixa — as classes que …
- */
+
 export const TAREFA_DO_FOLLOWUP = {
   id: "followup",
   ponto: "followup_classify",
@@ -229,11 +190,11 @@ export const TAREFA_DO_FOLLOWUP = {
   familia: "substitui",
   soObserva:
     "In this version, Jev only observes this task: the flow output is always chosen by your usual AI, and there is no way to let Jev decide. The chosen output changes the client's path through the flow, so first we measure, with real replies, how often the two agree.",
-  // A régua é a MESMA SAÍDA: a classe dele contra a da IA de sempre, ao pé da letra.
+
   concordancia: {
     antes: "days, Jev and your usual AI put the client's reply in the same flow output in",
-    // "mensagens", como no "Ainda não há mensagens medidas" do mesmo lugar: a
-    // unidade não muda entre o cartão vazio e o com número.
+
+
     depois: "messages.",
   },
   rotulo: "Read the follow-up reply",
@@ -241,10 +202,7 @@ export const TAREFA_DO_FOLLOWUP = {
     "Reads the client's reply to the follow-up message, on its own, and says which of the outputs you created in the flow it fits.",
 } as const satisfies TarefaDoJev;
 
-/**
- * A conferência de campo personalizado do negócio (#2234): antes de a IA gravar
- * um campo do funil na ficha, conferir nas mensagens do CLIENTE se foi ele quem …
- */
+
 export const TAREFA_DA_CONFERENCIA_DE_CAMPO = {
   id: "campo_do_negocio",
   primitiva: "noul",
@@ -263,7 +221,7 @@ export const TAREFA_DA_CONFERENCIA_DE_CAMPO = {
     "Reads what the client said in the turn's still-unanswered messages and checks whether the value the AI wants to save in the deal's custom field was given by the client.",
 } as const satisfies TarefaDoJev;
 
-/** O sinal de urgência que a regra não viu (#2232, `./urgencia.ts`). */
+
 export const TAREFA_DA_URGENCIA = {
   id: "sinal_de_urgencia",
   primitiva: "noul",
@@ -285,10 +243,7 @@ export const TAREFA_DA_URGENCIA = {
     "Reads the customer's last message when the sending cap delayed the reply, only if today's urgency rule didn't see a safety or health risk in it — and counts the messages with that risk it didn't recognize. It never hands off the conversation or replies.",
 } as const satisfies TarefaDoJev;
 
-/**
- * A chamada da conferência de fato (#2231): afirmação de fato da RESPOSTA do
- * assistente, conferida contra a evidência consultada no turno.
- */
+
 export const AFIRMACAO_DE_FATO = {
   purpose: "afirmacao_de_fato",
   rotulo: "Check factual claims in the reply",
@@ -325,18 +280,12 @@ export const TAREFAS_DO_JEV: readonly TarefaDoJev[] = [
   TAREFA_DA_AFIRMACAO_DE_FATO,
 ];
 
-/**
- * A tarefa pode deixar o Jev decidir (na cascata, avisar a equipe)? A que só
- * observa, não: o cartão não oferece o botão, e a rota recusa `decidindo`.
- */
-export function tarefaPodeDecidir(tarefa: Pick<TarefaDoJev, "soObserva">): boolean {
-  return tarefa.soObserva === undefined;
+
+export function tarefaPodeDecidir(task: Pick<TarefaDoJev, "soObserva">): boolean {
+  return task.soObserva === undefined;
 }
 
-/**
- * A chamada da conferência de campo (#2234): também sem ponto no registro — o
- * degrau 2 do `crm_update_lead` é quem pergunta, e as perguntas são por CAMPO …
- */
+
 export const CONFERENCIA_DE_CAMPO = {
   purpose: "jev_campo_do_negocio",
   rotulo: "Check the field before the AI saves it",
@@ -345,10 +294,7 @@ export const CONFERENCIA_DE_CAMPO = {
   porQueNaFalha: "Jev didn't reply: the field was saved as before, without the check.",
 } as const;
 
-/**
- * A chamada que pergunta os dois pedidos (`./pedidos.ts`) precisa de um
- * `purpose` na linha dela em `llm_calls`. Não é um ponto do registro:
- */
+
 export const PEDIDOS_DO_CLIENTE = {
   purpose: "jev_pedidos",
   rotulo: "Detect client requests",
@@ -356,10 +302,7 @@ export const PEDIDOS_DO_CLIENTE = {
   porQueNaFalha: "Jev didn't reply: only today's rule applied.",
 } as const;
 
-/**
- * A chamada que pergunta o sinal de urgência da mensagem represada
- * (`./urgencia.ts`), também sem ponto no registro:
- */
+
 export const SINAL_DE_URGENCIA = {
   purpose: "jev_sinal_de_urgencia",
   rotulo: "Detect a safety risk in the held message",
@@ -368,10 +311,7 @@ export const SINAL_DE_URGENCIA = {
   porQueNaFalha: "Jev didn't respond: only today's urgency rule applied.",
 } as const;
 
-/**
- * O nome de gente da chamada do Jev com este `purpose`: o da tarefa daquele
- * ponto, ou o dos pedidos. `null` quando não é chamada do Jev.
- */
+
 export function rotuloDaChamadaDoJev(purpose: string): string | null {
   if (purpose === CONFERENCIA_DE_CAMPO.purpose) return CONFERENCIA_DE_CAMPO.rotulo;
   if (purpose === PEDIDOS_DO_CLIENTE.purpose) return PEDIDOS_DO_CLIENTE.rotulo;
@@ -379,101 +319,77 @@ export function rotuloDaChamadaDoJev(purpose: string): string | null {
   return TAREFAS_DO_JEV.find((t) => t.ponto === purpose)?.rotulo ?? null;
 }
 
-/**
- * O estado que a EMPRESA escolheu para a tarefa, sem olhar o interruptor nem o
- * aceite. `undefined` = ninguém escolheu ainda (tarefa nova).
- */
+
 export function estadoGravadoDaTarefa(config: ConfigDoJev, id: string): EstadoDaTarefa | undefined {
-  const gravadas: Partial<Record<string, TarefaGravada>> = config.tarefas ?? {};
-  const gravada = gravadas[id];
-  if (gravada !== undefined) return gravada.estado;
+  const storedItems: Partial<Record<string, TarefaGravada>> = config.tarefas ?? {};
+  const stored = storedItems[id];
+  if (stored !== undefined) return stored.estado;
   if (id === TAREFA_DO_CLIMA.id) return ESTADO_DO_MODO[config.modo];
   return undefined;
 }
 
-/**
- * Só o que a regra lê de uma tarefa. O `id` é `string` para a regra valer
- * também para a tarefa que ainda não existe — é assim que o teste prova o …
- */
-type TarefaNaRegra = Pick<TarefaDoJev, "alcance"> & { id: string; soObserva?: string };
 
-/** Itens 2 a 5 do cabeçalho, com o Jev ligado sob o aceite `aceito`. */
-function estadoSobOAceite(config: ConfigDoJev, tarefa: TarefaNaRegra, aceito: Alcance): EstadoDaTarefa {
-  if (ALCANCES.indexOf(tarefa.alcance) > ALCANCES.indexOf(aceito)) return "desligada";
-  const gravado = estadoGravadoDaTarefa(config, tarefa.id);
-  // Um `decidindo` que outra versão gravou (uma que deixe decidir, revertida)
-  // vale aqui o que o worker DESTA faz com ele: observar.
-  if (gravado === "decidindo" && tarefa.soObserva !== undefined) return "observando";
-  return gravado ?? (tarefa.alcance === "mensagem" ? "observando" : "desligada");
+type TaskRule = Pick<TarefaDoJev, "alcance"> & { id: string; soObserva?: string };
+
+
+function stateUnderConsent(config: ConfigDoJev, task: TaskRule, accepted: Alcance): EstadoDaTarefa {
+  if (ALCANCES.indexOf(task.alcance) > ALCANCES.indexOf(accepted)) return "desligada";
+  const recorded = estadoGravadoDaTarefa(config, task.id);
+
+
+  if (recorded === "decidindo" && task.soObserva !== undefined) return "observando";
+  return recorded ?? (task.alcance === "mensagem" ? "observando" : "desligada");
 }
 
-/** O estado que vale agora — ver o cabeçalho. */
-export function estadoEfetivoDaTarefa(config: ConfigDoJev, tarefa: TarefaNaRegra): EstadoDaTarefa {
+
+export function estadoEfetivoDaTarefa(config: ConfigDoJev, task: TaskRule): EstadoDaTarefa {
   if (!config.ligado || config.aceite === null) return "desligada";
-  return estadoSobOAceite(config, tarefa, config.aceite.alcance ?? "mensagem");
+  return stateUnderConsent(config, task, config.aceite.alcance ?? "mensagem");
 }
 
-/**
- * O estado em que a tarefa fica se o Jev for ligado AGORA — o que o "pronto
- * para ligar" promete. Sem aceite ainda, vale o que a tela pede:
- */
-export function estadoAoLigar(config: ConfigDoJev, tarefa: TarefaNaRegra): EstadoDaTarefa {
-  return estadoSobOAceite(config, tarefa, config.aceite?.alcance ?? "mensagem");
+
+export function estadoAoLigar(config: ConfigDoJev, task: TaskRule): EstadoDaTarefa {
+  return stateUnderConsent(config, task, config.aceite?.alcance ?? "mensagem");
 }
 
-/** Começou sozinha e ninguém escolheu nada ainda: é o selo "Novo" do cartão. */
-export function tarefaEhNova(config: ConfigDoJev, tarefa: TarefaNaRegra): boolean {
-  return estadoGravadoDaTarefa(config, tarefa.id) === undefined && estadoEfetivoDaTarefa(config, tarefa) !== "desligada";
+
+export function tarefaEhNova(config: ConfigDoJev, task: TaskRule): boolean {
+  return estadoGravadoDaTarefa(config, task.id) === undefined && estadoEfetivoDaTarefa(config, task) !== "desligada";
 }
 
-/**
- * A tarefa acompanha uma camada que está desligada para a organização? Então ela
- * não roda:
- */
+
 export function tarefaSemCamada(
-  tarefa: TarefaDoJev,
-  camadas: Readonly<Record<CamadaSemantica, boolean>>,
+  task: TarefaDoJev,
+  layers: Readonly<Record<CamadaSemantica, boolean>>,
 ): boolean {
-  return tarefa.camada !== undefined && !camadas[tarefa.camada];
+  return task.camada !== undefined && !layers[task.camada];
 }
 
-/** O fornecedor aceita até 255 opções numa escolha, e uma delas é "nenhuma". */
+
 export const MEMBROS_NO_MAXIMO = 254;
 
-/**
- * Um roteador com esta quantidade de intenções pode ser perguntado ao Jev? Sem
- * nenhuma, ou com mais do que cabe numa escolha, a pergunta não sai …
- */
-export function roteadorCabeNaPergunta(intencoes: number): boolean {
-  return intencoes >= 1 && intencoes <= MEMBROS_NO_MAXIMO;
+
+export function roteadorCabeNaPergunta(intents: number): boolean {
+  return intents >= 1 && intents <= MEMBROS_NO_MAXIMO;
 }
 
-/**
- * Das linhas de `ai_routers` ativos lidas com `intencoes:ai_router_members(count)`
- * (o PostgREST devolve `[{ count }]`), alguma pode ser perguntada ao Jev?
- */
-export function algumRoteadorQuePergunta(roteadores: ReadonlyArray<{ intencoes?: unknown }>): boolean {
-  return roteadores.some((r) => {
-    const [contagem] = Array.isArray(r.intencoes) ? (r.intencoes as Array<{ count?: unknown }>) : [];
-    return typeof contagem?.count === "number" && roteadorCabeNaPergunta(contagem.count);
+
+export function algumRoteadorQuePergunta(routers: ReadonlyArray<{ intencoes?: unknown }>): boolean {
+  return routers.some((r) => {
+    const [count] = Array.isArray(r.intencoes) ? (r.intencoes as Array<{ count?: unknown }>) : [];
+    return typeof count?.count === "number" && roteadorCabeNaPergunta(count.count);
   });
 }
 
-/**
- * A tarefa do roteador numa organização sem um roteador de intenção ativo que o
- * Jev possa perguntar:
- */
-export function tarefaSemRoteador(tarefa: Pick<TarefaDoJev, "id">, temRoteadorQuePergunta: boolean): boolean {
-  return tarefa.id === TAREFA_DO_ROTEADOR.id && !temRoteadorQuePergunta;
+
+export function tarefaSemRoteador(task: Pick<TarefaDoJev, "id">, hasQuestioningRouter: boolean): boolean {
+  return task.id === TAREFA_DO_ROTEADOR.id && !hasQuestioningRouter;
 }
 
-/** O fornecedor aceita até 255 opções numa escolha — e na do follow-up não há "nenhuma". */
+
 export const SAIDAS_NO_MAXIMO = 255;
 
-/**
- * As saídas de um passo "Classificar (IA)" podem ser perguntadas ao Jev
- * (`perguntaDoFollowup`, `./followup.ts`)? De 2 a `SAIDAS_NO_MAXIMO`, nenhuma …
- */
+
 export function saidasCabemNaPergunta(classes: readonly unknown[]): boolean {
   return (
     classes.length >= 2 &&
@@ -483,23 +399,17 @@ export function saidasCabemNaPergunta(classes: readonly unknown[]): boolean {
   );
 }
 
-/**
- * Os status em que a inscrição já não anda (`followup_enrollments.status`), no
- * formato do filtro `in` do PostgREST.
- */
+
 export const INSCRICAO_ENCERRADA = "(completed,cancelled,dead)";
 
-/**
- * Das versões lidas com o grafo (`{ versao: { graph } }`) — a ativa de cada
- * follow-up publicado, e a de cada inscrição que ainda anda (fora de …
- */
-export function algumFluxoQueClassifica(fluxos: ReadonlyArray<{ versao?: unknown }>): boolean {
-  return fluxos.some((f) => {
-    const versao = f.versao as { graph?: { nodes?: unknown } } | null | undefined;
-    const nos = versao?.graph?.nodes;
+
+export function algumFluxoQueClassifica(flows: ReadonlyArray<{ versao?: unknown }>): boolean {
+  return flows.some((f) => {
+    const version = f.versao as { graph?: { nodes?: unknown } } | null | undefined;
+    const inItems = version?.graph?.nodes;
     return (
-      Array.isArray(nos) &&
-      nos.some((n) => {
+      Array.isArray(inItems) &&
+      inItems.some((n) => {
         const no = n as { type?: unknown; config?: { classes?: unknown } } | null;
         const classes: unknown = no?.type === "ai_classify" ? no.config?.classes : undefined;
         return Array.isArray(classes) && saidasCabemNaPergunta(classes);
@@ -508,24 +418,15 @@ export function algumFluxoQueClassifica(fluxos: ReadonlyArray<{ versao?: unknown
   });
 }
 
-/**
- * A tarefa do follow-up numa organização em que nenhum follow-up publicado tem
- * o passo "Classificar (IA)" com duas saídas ou mais, e nenhuma inscrição que …
- */
-export function tarefaSemFluxo(tarefa: Pick<TarefaDoJev, "id">, temFluxoQueClassifica: boolean): boolean {
-  return tarefa.id === TAREFA_DO_FOLLOWUP.id && !temFluxoQueClassifica;
+
+export function tarefaSemFluxo(task: Pick<TarefaDoJev, "id">, hasClassifyingFlow: boolean): boolean {
+  return task.id === TAREFA_DO_FOLLOWUP.id && !hasClassifyingFlow;
 }
 
-/**
- * Por que o atendimento automático não roda em NENHUM número da organização —
- * e com ele a regra de hoje:
- */
+
 export type SemAtendente = "externo" | "ninguem_no_ar";
 
-/**
- * As tarefas em cascata só são perguntadas onde o turno rodaria
- * (`./pedidos.ts`, `turnoRodaria`):
- */
-export function tarefaSemAtendente(tarefa: Pick<TarefaDoJev, "familia">, motivo: SemAtendente | null): SemAtendente | null {
-  return tarefa.familia === "cascata" ? motivo : null;
+
+export function tarefaSemAtendente(task: Pick<TarefaDoJev, "familia">, reason: SemAtendente | null): SemAtendente | null {
+  return task.familia === "cascata" ? reason : null;
 }

@@ -7,7 +7,7 @@ import {
   lerEscolhaNoEnvio,
   type EscolhaNoEnvio,
 } from "@/lib/agenda/escolha-no-envio";
-/** Ação `send_ai_message` — "Mensagem escrita pela IA". */
+
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import { serviceForAutomation } from "@/lib/atendimento/origem-automacao";
@@ -34,13 +34,10 @@ import {
 } from "@/lib/escalacao/assunto-comercial";
 import { triggerHandoff } from "@/lib/ai/handoff/orchestrator";
 
-const TIPO = "send_ai_message";
+const TYPE = "send_ai_message";
 
-/**
- * O cliente escreveu e ainda não foi respondido? É a mesma pergunta que o turno
- * do agente faz (`temMensagemDoClienteSemResposta`):
- */
-async function clienteEsperaResposta(ctx: ActionCtx, conversationId: string): Promise<boolean> {
+
+async function customerWaitResponse(ctx: ActionCtx, conversationId: string): Promise<boolean> {
   try {
     const { data, error } = await ctx.admin
       .from("messages")
@@ -57,32 +54,32 @@ async function clienteEsperaResposta(ctx: ActionCtx, conversationId: string): Pr
   }
 }
 
-/** #3813 — o pulo por compromisso é `skipped` COM MOTIVO, não falha. */
-function puloPorAgenda(err: unknown): ActionResultDetail | null {
+
+function skipByCalendar(err: unknown): ActionResultDetail | null {
   if (!(err instanceof AgendaPuladoError)) return null;
   return {
-    type: TIPO,
+    type: TYPE,
     status: "skipped",
     detail: { reason: MOTIVO_DO_PULO, appointment_id: err.protection.appointment_id },
   };
 }
 
 async function postponeUntil(ctx: ActionCtx, config: Record<string, unknown>): Promise<string | null> {
-  const escolha = lerEscolhaNoEnvio(config);
-  const contato = checarGuardasDeContato(ctx);
-  // A GUARDA VEM ANTES DA ESPERA (#4365) — a irmã `send_whatsapp_message` tem o
-  // mesmo conserto e o mesmo motivo:
-  if (!contato.ok) return null;
-  const protection = (await protecaoAgendaSupabase(ctx.admin, ctx.organizationId, [contato.contact.id])).get(contato.contact.id)!;
+  const choice = lerEscolhaNoEnvio(config);
+  const contactLocal = checarGuardasDeContato(ctx);
+
+
+  if (!contactLocal.ok) return null;
+  const protection = (await protecaoAgendaSupabase(ctx.admin, ctx.organizationId, [contactLocal.contact.id])).get(contactLocal.contact.id)!;
   if (protection.motivo === "leitura_indisponivel") throw new Error("agenda_read_failed");
-  // #3813 — `enviar`/`nao_enviar` não adiam o evento; só o padrão adia.
-  const decisao = decidirNoEnvio(protection, escolha);
-  if (decisao.acao === "adiar") return decisao.reavaliar_em;
-  if (decisao.acao === "pular") ctx.anotarPuloPelaAgenda?.(decisao.appointment_id);
+
+  const decision = decidirNoEnvio(protection, choice);
+  if (decision.acao === "adiar") return decision.reavaliar_em;
+  if (decision.acao === "pular") ctx.anotarPuloPelaAgenda?.(decision.appointment_id);
   const sessionId = typeof config.channel_session_id === "string" ? config.channel_session_id : null;
   if (!sessionId) return null;
-  const foraDaJanela = await adiarAteAJanelaAbrir(ctx.admin, ctx.organizationId, sessionId);
-  if (foraDaJanela) return foraDaJanela;
+  const outsideOfWindow = await adiarAteAJanelaAbrir(ctx.admin, ctx.organizationId, sessionId);
+  if (outsideOfWindow) return outsideOfWindow;
   const daily = await checkDailyLimit(ctx.admin, ctx.organizationId, sessionId);
   return daily.allowed ? null : (daily.retry_at ?? null);
 }
@@ -90,24 +87,25 @@ async function postponeUntil(ctx: ActionCtx, config: Record<string, unknown>): P
 async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise<ActionResultDetail> {
   const sessionId = typeof config.channel_session_id === "string" ? config.channel_session_id : null;
   const agentId = typeof config.agent_id === "string" ? config.agent_id : null;
-  const instrucao = typeof config.instruction === "string" ? config.instruction.trim() : "";
-  if (!sessionId || !agentId || !instrucao) {
-    return { type: TIPO, status: "failed", error: "missing_config" };
+  const instruction = typeof config.instruction === "string" ? config.instruction.trim() : "";
+  if (!sessionId || !agentId || !instruction) {
+    return { type: TYPE, status: "failed", error: "missing_config" };
   }
 
-  // Guardas compartilhadas com send_whatsapp_message — ver guarda-do-contato.ts
-  // (esta ação nasceu sem o gate de consentimento que a irmã recebeu em …
+
+
+  // Source-inspected names are declared in motivo-de-parada-tem-frase.test.ts.
   const guarda = checarGuardasDeContato(ctx);
-  if (!guarda.ok) return { type: TIPO, status: "skipped", detail: { reason: guarda.reason } };
+  if (!guarda.ok) return { type: TYPE, status: "skipped", detail: { reason: guarda.reason } };
   const contact = guarda.contact;
 
-  // #3813 — a escolha do passo da regra, no MESMO objeto para a guarda daqui e
-  // para a do handler de envio (escolha que vale só na primeira é desfeita pela …
-  const escolha: EscolhaNoEnvio = lerEscolhaNoEnvio(config);
-  const contextoDeEnvio = { organizationId: ctx.organizationId, contactId: contact.id, escolhaNoEnvio: escolha };
 
-  // Esta ação abre um primeiro contato e por isso ainda não tem conversa para
-  // passar pelo gate comum.
+
+  const choice: EscolhaNoEnvio = lerEscolhaNoEnvio(config);
+  const contextOfSending = { organizationId: ctx.organizationId, contactId: contact.id, escolhaNoEnvio: choice };
+
+
+
   try {
     const acesso = await decidirPreGoLiveDoCanalViaSupabase(ctx.admin, {
       organizationId: ctx.organizationId,
@@ -115,11 +113,11 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
       contactPhoneNumber: contact.phone_number,
     });
     if (!acesso.permite) {
-      return { type: TIPO, status: "skipped", detail: { reason: acesso.motivo } };
+      return { type: TYPE, status: "skipped", detail: { reason: acesso.motivo } };
     }
   } catch (err) {
     return {
-      type: TIPO,
+      type: TYPE,
       status: "skipped",
       detail: {
         reason: "elegibilidade_indeterminada",
@@ -128,98 +126,98 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     };
   }
 
-  // ─── O texto ───────────────────────────────────────────────────────────────
+
   //
   let pool;
   try {
     pool = getRequestPool();
   } catch {
-    // `SUPABASE_DB_URL` ausente. É config da instalação, não erro deste lead —
-    // a frase precisa dizer isso para quem lê a aba Atividade.
-    return { type: TIPO, status: "failed", error: "ia_indisponivel", detail: { reason: "ia_indisponivel" } };
+
+
+    return { type: TYPE, status: "failed", error: "ia_indisponivel", detail: { reason: "ia_indisponivel" } };
   }
 
-  const { dados, origem, origemDaAbordagem } = await dadosDoFormularioDoContexto(ctx);
+  const { dados: dataLocal, origem: origin, origemDaAbordagem: originOfApproach } = await dadosDoFormularioDoContexto(ctx);
 
   let boundary: ServiceBoundary;
   try { boundary = await serviceForAutomation(ctx, contact.id, sessionId); }
-  catch (error) { return { type: TIPO, status: "failed", error: mensagemDeErro(error) }; }
-  // Decisão de pular congelada na primeira avaliação do evento (ver send-whatsapp.ts).
+  catch (error) { return { type: TYPE, status: "failed", error: mensagemDeErro(error) }; }
+
   if (ctx.puloCongeladoPelaAgenda) {
     return {
-      type: TIPO,
+      type: TYPE,
       status: "skipped",
       detail: { reason: MOTIVO_DO_PULO, appointment_id: ctx.puloCongeladoPelaAgenda.appointment_id },
     };
   }
-  let texto: string;
+  let text: string;
   try {
-    await assertAgendaEffectSupabase(ctx.admin, contextoDeEnvio);
+    await assertAgendaEffectSupabase(ctx.admin, contextOfSending);
     const gerado = await gerarAbordagemDeFormulario(pool, llmEdgeConfigFromEnv(env), {
       tenantId: ctx.organizationId,
       agentId,
       leadId: contact.id,
-      instrucao,
-      origem,
-      dados,
-      origemDaAbordagem,
+      instrucao: instruction,
+      origem: origin,
+      dados: dataLocal,
+      origemDaAbordagem: originOfApproach,
     });
     if (!gerado.ok) {
-      return { type: TIPO, status: "failed", error: gerado.reason, detail: { reason: gerado.reason } };
+      return { type: TYPE, status: "failed", error: gerado.reason, detail: { reason: gerado.reason } };
     }
-    texto = gerado.texto;
+    text = gerado.texto;
   } catch (err) {
-    // #3813 — pulo por compromisso (escolha `nao_enviar`) antes da causa genérica.
-    const pulo = puloPorAgenda(err);
-    if (pulo) return pulo;
-    // Teto de gasto atingido, credencial inválida, provider fora.
-    const causa = mensagemDeErro(err);
+
+    const skip = skipByCalendar(err);
+    if (skip) return skip;
+
+    const cause = mensagemDeErro(err);
     logger.error("[automation.send_ai_message] a IA não conseguiu escrever", {
       organizationId: ctx.organizationId,
       ruleId: ctx.ruleId,
       agentId,
-      causa,
+      causa: cause,
     });
-    return { type: TIPO, status: "failed", error: causa };
+    return { type: TYPE, status: "failed", error: cause };
   }
 
-  // ─── O envio ───────────────────────────────────────────────────────────────
+
   try {
     const conversationId = boundary.conversation_id;
     await assertServiceBoundarySupabase(ctx.admin, boundary);
-    // ELEGIBILIDADE: a IA vai FALAR com este contato agora, por decisão de uma
-    // regra de automação (tipicamente o `lead.created` de um formulário).
+
+
     await autorizarContatoParaIA(ctx.admin, {
       organizationId: ctx.organizationId,
       contactId: contact.id,
       reason: `automacao:${ctx.ruleId}`,
     });
 
-    // Esta ação escreve com IA e entrega por `sendMessageHandler` sem atravessar
-    // a cadeia `before_send`.
-    const barra = (corpo: string) =>
+
+
+    const bar = (body: string) =>
       restricaoComercialBarra(
-        corpo,
+        body,
         () => comercialExigeHumanoViaSupabase(ctx.admin, ctx.organizationId),
-        (mensagem, contexto) =>
-          logger.warn(`[automation.send_ai_message] ${mensagem}`, {
+        (messageLocal, context) =>
+          logger.warn(`[automation.send_ai_message] ${messageLocal}`, {
             organizationId: ctx.organizationId,
             ruleId: ctx.ruleId,
-            ...contexto,
+            ...context,
           }),
       );
-    let vetoAnterior: { texto_barrado: string; trecho: string | null } | null = null;
-    if (await barra(texto)) {
-      // `message.received` também dispara automação: ali o cliente PERGUNTOU, e
-      // reescrever sem passar à equipe o deixaria sem resposta e sem ninguém …
-      if (await clienteEsperaResposta(ctx, conversationId)) {
+    let previousVeto: { texto_barrado: string; trecho: string | null } | null = null;
+    if (await bar(text)) {
+
+
+      if (await customerWaitResponse(ctx, conversationId)) {
         logger.info("[automation.send_ai_message] mensagem não enviada — restrição comercial, cliente esperando resposta", {
           organizationId: ctx.organizationId,
           ruleId: ctx.ruleId,
           conversationId,
         });
         const lead = ctx.context.lead as { id?: string } | undefined;
-        const passagem = await triggerHandoff({
+        const handoff = await triggerHandoff({
           serviceBoundary: boundary,
           conversationId,
           organizationId: ctx.organizationId,
@@ -227,14 +225,14 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
           origem: "runtime_nativo",
           motivoTexto: "Commercial reply blocked; amounts and negotiation are exclusive to the team.",
           leadId: lead?.id ?? null,
-          metadata: { source: "automation_rule", acao: TIPO, rule_id: ctx.ruleId },
+          metadata: { source: "automation_rule", acao: TYPE, rule_id: ctx.ruleId },
         });
-        // O motivo diz o que ACONTECEU: se o orquestrador recusou a passagem, a
-        // mensagem também não saiu e ninguém foi avisado por esta execução.
+
+
         return {
-          type: TIPO,
+          type: TYPE,
           status: "skipped",
-          detail: passagem.triggered
+          detail: handoff.triggered
             ? { reason: "commercial_requires_human", conversation_id: conversationId, passagem_para_a_equipe: true }
             : {
                 reason: "commercial_requires_human_sem_passagem",
@@ -243,7 +241,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
               },
         };
       }
-      const primeira = { texto, trecho: trechoComercialNaSaida(texto) };
+      const first = { texto: text, trecho: trechoComercialNaSaida(text) };
       logger.info("[automation.send_ai_message] texto barrado pela restrição comercial — escrevendo de novo", {
         organizationId: ctx.organizationId,
         ruleId: ctx.ruleId,
@@ -255,34 +253,34 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
           tenantId: ctx.organizationId,
           agentId,
           leadId: contact.id,
-          instrucao,
-          origem,
-          dados,
-          origemDaAbordagem,
-          tentativaBarrada: primeira,
+          instrucao: instruction,
+          origem: origin,
+          dados: dataLocal,
+          origemDaAbordagem: originOfApproach,
+          tentativaBarrada: first,
         });
       } catch (err) {
-        const pulo = puloPorAgenda(err);
-        if (pulo) return pulo;
-        return { type: TIPO, status: "failed", error: mensagemDeErro(err) };
+        const skip = skipByCalendar(err);
+        if (skip) return skip;
+        return { type: TYPE, status: "failed", error: mensagemDeErro(err) };
       }
       if (!gerado.ok) {
-        return { type: TIPO, status: "failed", error: gerado.reason, detail: { reason: gerado.reason } };
+        return { type: TYPE, status: "failed", error: gerado.reason, detail: { reason: gerado.reason } };
       }
-      if (await barra(gerado.texto)) {
+      if (await bar(gerado.texto)) {
         return {
-          type: TIPO,
+          type: TYPE,
           status: "skipped",
           detail: {
             reason: "commercial_requires_human_duas_tentativas",
             conversation_id: conversationId,
-            textos_barrados: [primeira.texto, gerado.texto],
+            textos_barrados: [first.texto, gerado.texto],
             trecho: trechoComercialNaSaida(gerado.texto),
           },
         };
       }
-      vetoAnterior = { texto_barrado: primeira.texto, trecho: primeira.trecho };
-      texto = gerado.texto;
+      previousVeto = { texto_barrado: first.texto, trecho: first.trecho };
+      text = gerado.texto;
     }
 
     await espacarEnvio(sessionId);
@@ -291,8 +289,8 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
       {
         organization_id: ctx.organizationId,
         serviceBoundary: boundary,
-        proactiveContext: contextoDeEnvio,
-        // Disparada por regra, ESCRITA pela IA: o carimbo segue a autoria (#652).
+        proactiveContext: contextOfSending,
+
         actor: {
           type: "webhook_source",
           id: ctx.ruleId,
@@ -301,33 +299,33 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
         },
         requestId: `rule:${ctx.ruleId}`,
       },
-      { conversation_id: conversationId, type: "text", body: texto } as Parameters<
+      { conversation_id: conversationId, type: "text", body: text } as Parameters<
         typeof sendMessageHandler
       >[2],
     );
-    const desfecho = await reportarEnvio(
+    const outcome = await reportarEnvio(
       ctx,
-      TIPO,
+      TYPE,
       message as unknown as MensagemEnviada,
       conversationId,
     );
-    // O texto gerado entra no detalhe: sem ele, quem lê a Atividade não tem como
-    // saber SE a instrução que escreveu produziu a mensagem que queria — e …
-    desfecho.detail = {
-      ...(desfecho.detail ?? {}),
-      texto_gerado: texto,
-      ...(vetoAnterior !== null ? { veto_anterior: vetoAnterior } : {}),
+
+
+    outcome.detail = {
+      ...(outcome.detail ?? {}),
+      texto_gerado: text,
+      ...(previousVeto !== null ? { veto_anterior: previousVeto } : {}),
     };
-    return desfecho;
+    return outcome;
   } catch (err) {
-    const pulo = puloPorAgenda(err);
-    if (pulo) return pulo;
+    const skip = skipByCalendar(err);
+    if (skip) return skip;
     return {
-      type: TIPO,
+      type: TYPE,
       status: "failed",
       error: mensagemDeErro(err),
     };
   }
 }
 
-registerAction({ type: TIPO, postponeUntil, execute });
+registerAction({ type: TYPE, postponeUntil, execute });

@@ -55,7 +55,7 @@ export class OrgNaoOperanteError extends ApiError {
 export async function idsDeOrgsParadas(admin: SupabaseClient): Promise<string[]> {
   const { data, error } = await admin.from("organizations").select("id").neq("status", STATUS_OPERANTE);
   if (error) throw new Error(`idsDeOrgsParadas: ${error.message}`);
-  return ((data ?? []) as Array<{ id: string }>).map((linha) => linha.id);
+  return ((data ?? []) as Array<{ id: string }>).map((row) => row.id);
 }
 
 /**
@@ -63,10 +63,10 @@ export async function idsDeOrgsParadas(admin: SupabaseClient): Promise<string[]>
  * PostgREST devolve objeto ou array conforme a cardinalidade inferida, e quem lê …
  */
 export function statusDaOrgEmbutida(
-  embutida: { status?: string | null } | Array<{ status?: string | null }> | null | undefined,
+  embedded: { status?: string | null } | Array<{ status?: string | null }> | null | undefined,
 ): string | null | undefined {
-  if (!embutida) return undefined;
-  return Array.isArray(embutida) ? embutida[0]?.status : embutida.status;
+  if (!embedded) return undefined;
+  return Array.isArray(embedded) ? embedded[0]?.status : embedded.status;
 }
 
 /** Lança `OrgNaoOperanteError` se a org não opera (inclusive se não aparece). Erro de leitura lança erro comum. */

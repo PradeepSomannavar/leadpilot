@@ -24,19 +24,19 @@ vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({
 }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
-const chamadas = vi.hoisted(
+const calls = vi.hoisted(
   () =>
     [] as {
       url: string;
-      resolver: (resposta: unknown) => void;
-      recusar: (erro: unknown) => void;
+      resolver: (answer: unknown) => void;
+      recusar: (error: unknown) => void;
     }[],
 );
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
     get: (url: string) =>
-      new Promise((resolver, recusar) => {
-        chamadas.push({ url, resolver, recusar });
+      new Promise((resolve, refuse) => {
+        calls.push({ url, resolver: resolve, recusar: refuse });
       }),
   },
 }));
@@ -45,27 +45,27 @@ const { ConversationList } = await import("@/components/inbox/ConversationList")
 const { useConversationsRealtime } = await import("@/hooks/inbox/useConversationsRealtime");
 type ConversationsFilters = import("@/hooks/inbox/useConversationsRealtime").ConversationsFilters;
 
-/** Uma linha de resposta — só o que a lista lê. */
-function pagina(ids: string[]) {
+
+function page(ids: string[]) {
   return {
     data: ids.map((id) => ({ id })),
     meta: { has_more: false, cursor: null },
   };
 }
 
-// O Skeleton deixou a classe `animate-pulse` no #2411: a âncora é `data-esqueleto`, como em inbox-media-image.
+
 function esqueleto(): number {
   return document.querySelectorAll("[data-esqueleto]").length;
 }
 
-/** A tela real: hook real alimentando o componente real, mais o estado exposto. */
-function Tela({ filtros }: { filtros: ConversationsFilters }) {
-  const q = useConversationsRealtime(filtros, "org-1");
+
+function Screen({ filtros: filters }: { filtros: ConversationsFilters }) {
+  const q = useConversationsRealtime(filters, "org-1");
   return (
     <>
       <ConversationList
         listQuery={q}
-        filters={filtros}
+        filters={filters}
         selectedId={null}
         onSelect={() => undefined}
       />
@@ -80,112 +80,112 @@ function Tela({ filtros }: { filtros: ConversationsFilters }) {
   );
 }
 
-function montar(filtros: ConversationsFilters) {
+function build(filters: ConversationsFilters) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const arvore = (f: ConversationsFilters) => (
+  const tree = (f: ConversationsFilters) => (
     <QueryClientProvider client={qc}>
-      <Tela filtros={f} />
+      <Screen filtros={f} />
     </QueryClientProvider>
   );
-  const utils = render(arvore(filtros));
-  return { qc, ...utils, pintar: (f: ConversationsFilters) => utils.rerender(arvore(f)) };
+  const utils = render(tree(filters));
+  return { qc, ...utils, pintar: (f: ConversationsFilters) => utils.rerender(tree(f)) };
 }
 
-/** A busca na fila — e ela DIZ qual posição faltou, em vez de virar `undefined`. */
-function busca(indice: number) {
-  const chamada = chamadas[indice];
-  if (!chamada) {
-    throw new Error(`nenhum GET na posição ${indice} — a fila tem ${chamadas.length}`);
+
+function search(index: number) {
+  const call = calls[index];
+  if (!call) {
+    throw new Error(`nenhum GET na posição ${index} — a fila tem ${calls.length}`);
   }
-  return chamada;
+  return call;
 }
 
-async function entregar(indice: number, ids: string[]) {
-  const chamada = busca(indice);
+async function deliver(index: number, ids: string[]) {
+  const call = search(index);
   await act(async () => {
-    chamada.resolver(pagina(ids));
+    call.resolver(page(ids));
   });
 }
 
-async function falhar(indice: number) {
-  const chamada = busca(indice);
+async function fail(index: number) {
+  const call = search(index);
   await act(async () => {
-    chamada.recusar(new Error("rede fora"));
+    call.recusar(new Error("rede fora"));
   });
 }
 
-function estado() {
+function state() {
   return screen.getByTestId("estado").dataset;
 }
 
 beforeEach(() => {
-  chamadas.length = 0;
+  calls.length = 0;
 });
 afterEach(() => cleanup());
 
-describe("a lista do inbox não volta ao skeleton num refetch (#2366)", () => {
-  it("primeira carga: MOSTRA o skeleton — é o único momento em que ele diz algo", async () => {
-    montar({ comando: ["aguardando"] });
-    await waitFor(() => expect(chamadas).toHaveLength(1));
+describe("the inbox list does not return to the skeleton in a refetch (#2366)", () => {
+  it("first load: SHOWS the skeleton — this is the only time it says anything", async () => {
+    build({ comando: ["aguardando"] });
+    await waitFor(() => expect(calls).toHaveLength(1));
 
-    expect(estado().carregando).toBe("true");
+    expect(state().carregando).toBe("true");
     expect(esqueleto()).toBeGreaterThan(0);
     expect(screen.queryByTestId("linha")).not.toBeInTheDocument();
   });
 
-  it("⭐ a troca de chave (automatico-ativo responde) mantém a lista anterior na tela", async () => {
-    const { pintar } = montar({ comando: ["aguardando"] });
-    await entregar(0, ["c1", "c2"]);
+  it("⭐ key exchange (automatic-active responds) keeps the previous list on the screen", async () => {
+    const { pintar } = build({ comando: ["aguardando"] });
+    await deliver(0, ["c1", "c2"]);
     await waitFor(() => expect(screen.getByText("c1")).toBeInTheDocument());
     expect(esqueleto()).toBe(0);
 
-    // A resposta do automatico-ativo muda a chave: um SEGUNDO GET sai e fica
-    // em voo. Enquanto ele não volta, a lista tem de continuar na tela.
+
+
     pintar({ comando: ["aguardando", "automatico"] });
-    await waitFor(() => expect(chamadas).toHaveLength(2));
+    await waitFor(() => expect(calls).toHaveLength(2));
 
     expect(screen.getByText("c1")).toBeInTheDocument();
     expect(screen.getByText("c2")).toBeInTheDocument();
     expect(esqueleto(), "a lista não pode cair no skeleton enquanto a chave nova responde").toBe(0);
-    expect(estado().buscando).toBe("true");
+    expect(state().buscando).toBe("true");
 
-    // E a resposta da chave nova entra por cima, ainda sem passar pelo skeleton.
-    await entregar(1, ["c1", "c2", "c3"]);
+
+    await deliver(1, ["c1", "c2", "c3"]);
     await waitFor(() => expect(screen.getByText("c3")).toBeInTheDocument());
     expect(screen.getByText("c1")).toBeInTheDocument();
     expect(esqueleto()).toBe(0);
   });
 
-  it("refetch em voo na MESMA chave: a lista anterior fica visível até a resposta chegar", async () => {
-    const { qc } = montar({ comando: ["aguardando"] });
-    await entregar(0, ["c1"]);
+  it("in-flight refetch on the SAME key: the previous list is visible until the response arrives", async () => {
+    const { qc } = build({ comando: ["aguardando"] });
+    await deliver(0, ["c1"]);
     await waitFor(() => expect(screen.getByText("c1")).toBeInTheDocument());
 
     await act(async () => {
       void qc.refetchQueries({ queryKey: ["conversations"] });
     });
-    await waitFor(() => expect(chamadas).toHaveLength(2));
+    await waitFor(() => expect(calls).toHaveLength(2));
 
     expect(screen.getByText("c1")).toBeInTheDocument();
     expect(esqueleto()).toBe(0);
 
-    await entregar(1, ["c1", "c2"]);
+    await deliver(1, ["c1", "c2"]);
     await waitFor(() => expect(screen.getByText("c2")).toBeInTheDocument());
     expect(esqueleto()).toBe(0);
   });
 
-  it("⭐ refetch que FALHA com dado na tela: a lista é preservada, o erro não a substitui", async () => {
-    montar({ comando: ["aguardando"] });
-    await entregar(0, ["c1", "c2"]);
+  it("⭐ refetch that FAILS with data on the screen: the list is preserved, the error does not replace it", async () => {
+    build({ comando: ["aguardando"] });
+    await deliver(0, ["c1", "c2"]);
     await waitFor(() => expect(screen.getByText("c1")).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole("button", { name: "recarregar" }));
-    await waitFor(() => expect(chamadas).toHaveLength(2));
-    await falhar(1);
+    await waitFor(() => expect(calls).toHaveLength(2));
+    await fail(1);
 
-    // A prova de que o refetch MESMO falhou — sem isto o teste passaria antes
-    // de a falha chegar e não estaria testando nada.
-    await waitFor(() => expect(estado().erro).toBe("true"));
+
+
+    await waitFor(() => expect(state().erro).toBe("true"));
 
     expect(screen.getByText("c1")).toBeInTheDocument();
     expect(screen.getByText("c2")).toBeInTheDocument();
@@ -193,17 +193,17 @@ describe("a lista do inbox não volta ao skeleton num refetch (#2366)", () => {
     expect(esqueleto()).toBe(0);
   });
 
-  it("refetch sem nada de novo: a tela não muda — nem skeleton, nem lista vazia", async () => {
-    const { qc } = montar({ comando: ["aguardando"] });
-    await entregar(0, ["c1", "c2"]);
+  it("refetch without anything new: the screen does not change — neither skeleton nor empty list", async () => {
+    const { qc } = build({ comando: ["aguardando"] });
+    await deliver(0, ["c1", "c2"]);
     await waitFor(() => expect(screen.getByText("c1")).toBeInTheDocument());
 
     await act(async () => {
       void qc.refetchQueries({ queryKey: ["conversations"] });
     });
-    await waitFor(() => expect(chamadas).toHaveLength(2));
-    // O realtime pediu a recarga e o servidor não tinha nada novo.
-    await entregar(1, ["c1", "c2"]);
+    await waitFor(() => expect(calls).toHaveLength(2));
+
+    await deliver(1, ["c1", "c2"]);
     await act(async () => {
       await Promise.resolve();
     });
@@ -212,36 +212,36 @@ describe("a lista do inbox não volta ao skeleton num refetch (#2366)", () => {
     expect(screen.getByText("c2")).toBeInTheDocument();
     expect(screen.queryByText(/Sem conversas por aqui/)).not.toBeInTheDocument();
     expect(esqueleto()).toBe(0);
-    expect(estado().carregando).toBe("false");
+    expect(state().carregando).toBe("false");
   });
 });
 
-describe("troca de aba ou de busca NÃO reaproveita a lista anterior (#2366)", () => {
-  it("Todas → Fila: enquanto a Fila carrega, volta o skeleton e as linhas de Todas saem", async () => {
-    const { pintar } = montar({});
-    await entregar(0, ["todas-1", "todas-2"]);
+describe("switching tabs or searching DOES NOT reuse the previous list (#2366)", () => {
+  it("All → Fila: while the Fila loads, the skeleton returns and the All lines exit", async () => {
+    const { pintar } = build({});
+    await deliver(0, ["todas-1", "todas-2"]);
     await waitFor(() => expect(screen.getByText("todas-1")).toBeInTheDocument());
 
     pintar({ comando: ["aguardando"] });
-    await waitFor(() => expect(chamadas).toHaveLength(2));
+    await waitFor(() => expect(calls).toHaveLength(2));
 
     expect(screen.queryByText("todas-1"), "linha da aba anterior na aba nova").not.toBeInTheDocument();
     expect(esqueleto()).toBeGreaterThan(0);
 
-    await entregar(1, ["fila-1"]);
+    await deliver(1, ["fila-1"]);
     await waitFor(() => expect(screen.getByText("fila-1")).toBeInTheDocument());
     expect(screen.queryByText("todas-1")).not.toBeInTheDocument();
   });
 
-  it("busca nova DENTRO da Fila: o resultado da busca anterior não fica na tela", async () => {
-    // Os dois lados são a Fila e o `comando` é o mesmo: só a busca mudou. É o
-    // caso que separa "é a Fila" de "só o automático mudou".
-    const { pintar } = montar({ comando: ["aguardando"], search: "maria" });
-    await entregar(0, ["maria-1"]);
+  it("new search INSIDE the Queue: the result of the previous search does not remain on the screen", async () => {
+
+
+    const { pintar } = build({ comando: ["aguardando"], search: "maria" });
+    await deliver(0, ["maria-1"]);
     await waitFor(() => expect(screen.getByText("maria-1")).toBeInTheDocument());
 
     pintar({ comando: ["aguardando"], search: "joao" });
-    await waitFor(() => expect(chamadas).toHaveLength(2));
+    await waitFor(() => expect(calls).toHaveLength(2));
 
     expect(screen.queryByText("maria-1"), "resultado da busca anterior").not.toBeInTheDocument();
     expect(esqueleto()).toBeGreaterThan(0);

@@ -1,8 +1,8 @@
-/** A LINHA VEIO DO ACERVO IMPORTADO? (issue #3427) */
+
 export function veioDoHistoricoImportado(metadata: unknown): boolean {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return false;
-  const marca = (metadata as Record<string, unknown>).historico_importado;
-  return marca === "true" || marca === true;
+  const brand = (metadata as Record<string, unknown>).historico_importado;
+  return brand === "true" || brand === true;
 }
 
 export function shouldNotifyInbound(input: {
@@ -11,7 +11,7 @@ export function shouldNotifyInbound(input: {
   openConversationId?: string | null;
   tabFocused: boolean;
   tipo?: unknown;
-  /** `messages.metadata` da linha do realtime; a marca do acervo cala o aviso. */
+
   metadata?: unknown;
 }): boolean {
   if (input.tipo === "reassinado") return false;

@@ -8,14 +8,14 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
-/** O mapa do chip é lido por `/api/v1/tags/cores` — contar as leituras é a
- * assinatura visível de "o mapa foi invalidado e buscado de novo". */
+
+
 const gets = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: (...args: unknown[]) => gets(...args), post: vi.fn(), patch: vi.fn() },
 }));
 
-/** O provider precisa da organização ATIVA (`useAuth`), como na tela real. */
+
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ activeOrg: { orgId: "org-1", role: "manager" } }),
 }));
@@ -25,7 +25,7 @@ import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas
 import { CHAVES_COM_NOME_DE_ETIQUETA, PainelDeTags } from "@/app/app/settings/tags/_painel";
 import { SeletorDeCorDaEtiqueta } from "@/components/tags/SeletorDeCorDaEtiqueta";
 
-const OBRA: LinhaDeVocabulario = {
+const WORK: LinhaDeVocabulario = {
   tag: "obra",
   uso_em_contatos: 3,
   uso_em_leads: 0,
@@ -36,11 +36,11 @@ const OBRA: LinhaDeVocabulario = {
   no_vocabulario: true,
 };
 
-/** O que o banco devolve para o mapa do chip: antes e depois do rename. */
-let renomeado = false;
+
+let renamed = false;
 let invalidadas: MockInstance<QueryClient["invalidateQueries"]>;
 
-const leiturasDeCores = () =>
+const readingsOfColors = () =>
   gets.mock.calls.filter(([url]) => url === "/api/v1/tags/cores").length;
 
 const pintado = (el: HTMLElement) => (el.getAttribute("style") ?? "").replace(/\s/g, "");
@@ -49,19 +49,19 @@ beforeEach(() => {
   toast.success.mockReset();
   toast.error.mockReset();
   gets.mockReset();
-  renomeado = false;
+  renamed = false;
   gets.mockImplementation(async (url: string) =>
     url === "/api/v1/tags/cores"
-      ? { data: renomeado ? [{ tag: "obra-nova", cor: "#0091ff" }] : [{ tag: "obra", cor: "#0091ff" }] }
+      ? { data: renamed ? [{ tag: "obra-nova", cor: "#0091ff" }] : [{ tag: "obra", cor: "#0091ff" }] }
       : { data: [] },
   );
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (_url: string, init?: { body?: string }) => {
-      const corpo = JSON.parse(init?.body ?? "{}") as { acao?: string };
-      // O rename já aconteceu no SERVIDOR quando a resposta sai: é o instante
-      // em que o mapa precisa ser lido de novo.
-      if (corpo.acao === "renomear") renomeado = true;
+    vi.fn(async (urlLocal: string, init?: { body?: string }) => {
+      const body = JSON.parse(init?.body ?? "{}") as { acao?: string };
+
+
+      if (body.acao === "renomear") renamed = true;
       return new Response(
         JSON.stringify({ data: { alterou: true, contatos: 1, leads: 0, conversas: 0, regras: 0 } }),
         { status: 200 },
@@ -75,14 +75,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function montar(tags: LinhaDeVocabulario[] = [OBRA]) {
+function build(tags: LinhaDeVocabulario[] = [WORK]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   invalidadas = vi.spyOn(client, "invalidateQueries");
   render(
     <QueryClientProvider client={client}>
       <ProvedorDeCoresDasEtiquetas>
-        {/* O chip da LISTA, com o nome que o contato vai ter depois do rename.
-            Ele é quem lê o mapa — é ele que fica cinza sem a invalidação. */}
+        { }
         <ChipDeEtiqueta tag="obra-nova" />
         <PainelDeTags tags={tags} idioma="en" />
       </ProvedorDeCoresDasEtiquetas>
@@ -90,63 +89,63 @@ function montar(tags: LinhaDeVocabulario[] = [OBRA]) {
   );
 }
 
-function renomearPara(novoNome: string) {
+function renameTo(newName: string) {
   fireEvent.click(screen.getByRole("button", { name: "Rename" }));
-  fireEvent.change(screen.getByLabelText("New name"), { target: { value: novoNome } });
+  fireEvent.change(screen.getByLabelText("New name"), { target: { value: newName } });
   fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 }
 
-describe("renomear uma etiqueta colorida (#2771)", () => {
-  it("⭐ depois do rename a cor CONTINUA na etiqueta nova, sem F5", async () => {
-    montar();
-    // O mapa só responde depois desta leitura — sem ela, a asserção seguinte
-    // passaria antes de existir mapa nenhum (verde vácuo).
-    await waitFor(() => expect(leiturasDeCores()).toBe(1));
+describe("rename a colored label (#2771)", () => {
+  it("⭐ after the rename, the color CONTINUES on the new label, without F5", async () => {
+    build();
+
+
+    await waitFor(() => expect(readingsOfColors()).toBe(1));
 
     const chip = screen.getByText("obra-nova");
     expect(pintado(chip)).not.toContain("background-color");
 
-    renomearPara("obra-nova");
+    renameTo("obra-nova");
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
 
-    // O mapa é invalidado, BUSCADO DE NOVO e o chip volta a exibir o mesmo tom.
-    await waitFor(() => expect(leiturasDeCores()).toBeGreaterThan(1), { timeout: 4000 });
+
+    await waitFor(() => expect(readingsOfColors()).toBeGreaterThan(1), { timeout: 4000 });
     await waitFor(
       () => expect(pintado(screen.getByText("obra-nova"))).toMatch(/rgb\(0,\s*145,\s*255\)|#0091ff/i),
       { timeout: 4000 },
     );
   });
 
-  it("excluir também tira o verbete do mapa — mesma invalidação", async () => {
-    montar();
-    await waitFor(() => expect(leiturasDeCores()).toBe(1));
+  it("deleting also removes the entry from the map — same invalidation", async () => {
+    build();
+    await waitFor(() => expect(readingsOfColors()).toBe(1));
 
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
 
-    await waitFor(() => expect(leiturasDeCores()).toBeGreaterThan(1), { timeout: 4000 });
+    await waitFor(() => expect(readingsOfColors()).toBeGreaterThan(1), { timeout: 4000 });
   });
 });
 
-describe("renomear/juntar/excluir relê todo cache que guarda o nome da etiqueta", () => {
-  const chavesInvalidadas = () =>
-    invalidadas.mock.calls.map(([filtro]) => JSON.stringify(filtro?.queryKey));
+describe("rename/merge/delete relay all cache that stores the tag name", () => {
+  const keysInvalidadas = () =>
+    invalidadas.mock.calls.map(([filter]) => JSON.stringify(filter?.queryKey));
 
-  it.each(["Rename", "Merge", "Delete"])("%s invalida conversas, contatos, vocabulários e funil", async (botao) => {
-    // `juntar` precisa de um destino existente na lista.
-    montar([OBRA, { ...OBRA, tag: "casa", cor: null }]);
-    fireEvent.click(screen.getAllByRole("button", { name: botao })[0]!);
-    if (botao === "Rename") {
+  it.each(["Rename", "Merge", "Delete"])("%s invalidates conversations, contacts, vocabularies and funnel", async (button) => {
+
+    build([WORK, { ...WORK, tag: "casa", cor: null }]);
+    fireEvent.click(screen.getAllByRole("button", { name: button })[0]!);
+    if (button === "Rename") {
       fireEvent.change(screen.getByLabelText("New name"), { target: { value: "obra-nova" } });
     }
-    if (botao === "Merge") {
+    if (button === "Merge") {
       fireEvent.change(screen.getByLabelText("Target tag"), { target: { value: "casa" } });
     }
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
 
-    for (const chave of [
+    for (const key of [
       ["conversations"],
       ["conversation"],
       ["conversation-tag-vocabulary"],
@@ -155,14 +154,14 @@ describe("renomear/juntar/excluir relê todo cache que guarda o nome da etiqueta
       ["contact-tag-vocabulary"],
       ["board"],
     ]) {
-      expect(chavesInvalidadas()).toContain(JSON.stringify(chave));
+      expect(keysInvalidadas()).toContain(JSON.stringify(key));
     }
     expect(CHAVES_COM_NOME_DE_ETIQUETA).toHaveLength(7);
   });
 });
 
-describe("gatilho da cor no editor", () => {
-  it("é 28x28 no desktop (o `lg:h-8` do size=sm não sobrevive) e 44x44 abaixo de `lg`, como o toque pede", () => {
+describe("color trigger in the editor", () => {
+  it("it's 28x28 on the desktop (size=sm's `lg:h-8` doesn't survive) and 44x44 below `lg`, as the touch asks", () => {
     render(<SeletorDeCorDaEtiqueta cor={null} onChange={() => {}} />);
     const classes = screen.getByRole("button", { name: "Tag color" }).className.split(/\s+/);
     expect(classes).toContain("lg:h-7");
@@ -173,22 +172,22 @@ describe("gatilho da cor no editor", () => {
   });
 });
 
-describe("o aviso de junção antes do clique (#2801)", () => {
-  const AVISO =
+describe("the join warning before click (#2801)", () => {
+  const NOTICE =
     "This name already exists in the vocabulary — confirming will merge the two tags into one.";
-  const VIP: LinhaDeVocabulario = { ...OBRA, tag: "vip", cor: null };
+  const VIP: LinhaDeVocabulario = { ...WORK, tag: "vip", cor: null };
 
-  it("mudar só a caixa da própria etiqueta NÃO avisa junção; o nome de OUTRA avisa", () => {
-    montar([OBRA, VIP]);
+  it("changing just the box on the label itself DOES NOT warn of the junction; the name of ANOTHER warns", () => {
+    build([WORK, VIP]);
     fireEvent.click(screen.getAllByRole("button", { name: "Rename" })[0]!);
-    const campo = screen.getByLabelText("New name");
+    const field = screen.getByLabelText("New name");
 
-    // "obra" → "OBRA" é renome: a lista de comparação não inclui a própria etiqueta.
-    fireEvent.change(campo, { target: { value: "OBRA" } });
-    expect(screen.queryByText(AVISO)).toBeNull();
 
-    // "obra" → "VIP" junta com a outra linha: o aviso aparece antes de confirmar.
-    fireEvent.change(campo, { target: { value: "VIP" } });
-    expect(screen.getByText(AVISO)).toBeTruthy();
+    fireEvent.change(field, { target: { value: "OBRA" } });
+    expect(screen.queryByText(NOTICE)).toBeNull();
+
+
+    fireEvent.change(field, { target: { value: "VIP" } });
+    expect(screen.getByText(NOTICE)).toBeTruthy();
   });
 });

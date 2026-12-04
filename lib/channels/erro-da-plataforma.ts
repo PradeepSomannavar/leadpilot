@@ -1,95 +1,74 @@
-/** O QUE UMA FALHA DE ENVIO PELO NÚMERO OFICIAL QUER DIZER — E DE QUEM ELA É. */
 
-/** Códigos que valem para o ENVIO INTEIRO: insistir só repete a falha. */
-const DO_ENVIO_INTEIRO = new Set([
-  // Modelo pausado ou desativado por qualidade.
+const OF_SENDING_WHOLE = new Set([
   "132015",
   "132016",
-  // Modelo inexistente, parâmetros fora do contrato, formato recusado.
   "132000",
   "132001",
   "132005",
   "132007",
   "132012",
-  // Número restrito por spam, conta bloqueada, pagamento, marketing desligado na API.
   "131048",
   "131031",
   "368",
   "131042",
   "131063",
   "131064",
-  // Recusas do parceiro antes de sair (nada foi enviado) e cota de mensagens dele.
   "INVALID_TEMPLATE_PARAMS",
   "INVALID_TEMPLATE_HEADER",
   "INVALID_TEMPLATE_BUTTON_PARAM",
   "TEMPLATE_REQUIRED",
   "message_allowance_exceeded",
-  // Recusa do pré-voo deste sistema (`conferirDefinicao`).
   "template_not_approved",
 ]);
 
-const CODIGO_MARCADO = /\[plataforma:([A-Za-z0-9_]+)\]/;
-const CODIGO_NO_COMECO = /^\s*(\d{2,6})\b/;
-const CODIGO_DEPOIS_DO_CANAL = /^\s*[a-z]+_(\d{1,6}):/;
-const CODIGO_DO_PARCEIRO =
+const CODE_MARKED = /\[plataforma:([A-Za-z0-9_]+)\]/;
+const CODE_IN_BEGINNING = /^\s*(\d{2,6})\b/;
+const CODE_AFTER_OF_CHANNEL = /^\s*[a-z]+_(\d{1,6}):/;
+const CODE_OF_PARTNER =
   /\b(INVALID_TEMPLATE_PARAMS|INVALID_TEMPLATE_HEADER|INVALID_TEMPLATE_BUTTON_PARAM|TEMPLATE_REQUIRED|message_allowance_exceeded)\b/;
-const CODIGO_DO_PRE_VOO = /^(template_not_approved|template_missing_values)\b/;
+const CODE_OF_PRE_FLIGHT = /^(template_not_approved|template_missing_values)\b/;
 
-/** O código que explica a falha, ou `null` quando ela não traz nenhum. */
 export function codigoDaPlataforma(
   errorCode: string | null | undefined,
   errorMessage: string | null | undefined,
 ): string | null {
-  const codigo = (errorCode ?? "").trim();
-  if (/^\d{2,6}$/.test(codigo)) return codigo;
-  const texto = errorMessage ?? "";
-  const marcado = CODIGO_MARCADO.exec(texto);
-  if (marcado) return marcado[1]!;
-  const preVoo = CODIGO_DO_PRE_VOO.exec(texto);
-  if (preVoo) return preVoo[1]!;
-  const doParceiro = CODIGO_DO_PARCEIRO.exec(texto);
-  if (doParceiro) return doParceiro[1]!;
-  const depoisDoCanal = CODIGO_DEPOIS_DO_CANAL.exec(texto);
-  if (depoisDoCanal) return depoisDoCanal[1]!;
-  const noComeco = CODIGO_NO_COMECO.exec(texto);
-  if (noComeco) return noComeco[1]!;
+  const code = (errorCode ?? "").trim();
+  if (/^\d{2,6}$/.test(code)) return code;
+  const text = errorMessage ?? "";
+  const marked = CODE_MARKED.exec(text);
+  if (marked) return marked[1]!;
+  const preFlight = CODE_OF_PRE_FLIGHT.exec(text);
+  if (preFlight) return preFlight[1]!;
+  const ofPartner = CODE_OF_PARTNER.exec(text);
+  if (ofPartner) return ofPartner[1]!;
+  const afterOfChannel = CODE_AFTER_OF_CHANNEL.exec(text);
+  if (afterOfChannel) return afterOfChannel[1]!;
+  const inBeginning = CODE_IN_BEGINNING.exec(text);
+  if (inBeginning) return inBeginning[1]!;
   return null;
 }
 
-/**
- * A recusa do envio como o adapter oficial a grava, debaixo do código genérico
- * dele: `<prefixo do canal>_<código>: <texto do provedor>`.
- */
-const RECUSA_DO_MODELO = /^(?:[a-z]+_(\d{1,6}|erro)|(template_missing|template_stale)):\s*/;
+const REJECTION_OF_TEMPLATE = /^(?:[a-z]+_(\d{1,6}|erro)|(template_missing|template_stale)):\s*/;
 
 export function recusaDoEnvioDeModelo(
   errorMessage: string | null | undefined,
 ): { codigo: string; textoDoProvedor: string } | null {
-  const texto = (errorMessage ?? "").trim();
-  const achado = RECUSA_DO_MODELO.exec(texto);
-  if (!achado) return null;
-  return { codigo: (achado[1] ?? achado[2])!, textoDoProvedor: texto.slice(achado[0].length).slice(0, 300) };
+  const textLocal = (errorMessage ?? "").trim();
+  const found = REJECTION_OF_TEMPLATE.exec(textLocal);
+  if (!found) return null;
+  return { codigo: (found[1] ?? found[2])!, textoDoProvedor: textLocal.slice(found[0].length).slice(0, 300) };
 }
 
-/** `true` quando a falha vale para todos os envios seguintes, não só para esta pessoa. */
-export function falhaDoEnvioInteiro(codigo: string | null): boolean {
-  return codigo !== null && DO_ENVIO_INTEIRO.has(codigo);
+export function falhaDoEnvioInteiro(codeLocal: string | null): boolean {
+  return codeLocal !== null && OF_SENDING_WHOLE.has(codeLocal);
 }
 
-/**
- * O provedor ou a plataforma pediram para DESACELERAR: a mensagem não saiu e
- * não tem defeito nenhum — sai de novo daqui a pouco.
- */
-export function ehLimiteDeVelocidade(codigo: string | null, mensagem: string | null | undefined): boolean {
-  if (codigo === "130429") return true;
-  const texto = mensagem ?? "";
-  return /\brate_limited\b/i.test(texto) || /^zernio_[a-z_]+: 429\b/.test(texto);
+export function ehLimiteDeVelocidade(codeLocal2: string | null, message: string | null | undefined): boolean {
+  if (codeLocal2 === "130429") return true;
+  const textLocal2 = message ?? "";
+  return /\brate_limited\b/i.test(textLocal2) || /^zernio_[a-z_]+: 429\b/.test(textLocal2);
 }
 
-/**
- * A frase para quem opera, por código. Em português: a tela traduz na borda
- * (`t()`), como todo texto do produto.
- */
 export const FRASES_DA_PLATAFORMA: Record<string, string> = {
   "131050": "The person turned off this company's marketing messages on WhatsApp. Don't try again.",
   "131049":
@@ -121,42 +100,36 @@ export const FRASES_DA_PLATAFORMA: Record<string, string> = {
     "The number provider's monthly message quota ran out. Add a payment method there.",
   template_not_approved: "The template isn't approved on the platform right now.",
   template_missing_values: "A template variable's value is missing for this contact.",
-  // A conferência contra o espelho (`send-template-for-session.ts`), não a plataforma.
   template_missing: "This template isn't in the number's template list. Sync it in Connections, on the Templates tab.",
   template_stale: "The template changed on the platform after it was configured. Configure the sending again.",
-  // Acesso e limite da aplicação: a recusa do envio (`<canal>_190: …`) traz estes
-  // códigos, e aqui a conexão está de fato quebrada — a frase manda a Conexões.
   "190": "Access to the Official WhatsApp expired or was revoked. Reconnect the number in Connections.",
   "10": "Permission for this send is missing on the Official WhatsApp. Review the number's permissions in Connections.",
   "200": "Permission for this send is missing on the Official WhatsApp. Review the number's permissions in Connections.",
   "4": "The connection with the Official WhatsApp reached its request limit for now. Try again later.",
 };
 
-export function fraseDaFalha(codigo: string | null, textoCru: string | null | undefined): string | null {
-  if (codigo !== null && Object.hasOwn(FRASES_DA_PLATAFORMA, codigo)) return FRASES_DA_PLATAFORMA[codigo]!;
-  const cru = (textoCru ?? "").trim();
-  return cru === "" ? null : cru.slice(0, 300);
+export function fraseDaFalha(codeLocal3: string | null, textRaw: string | null | undefined): string | null {
+  if (codeLocal3 !== null && Object.hasOwn(FRASES_DA_PLATAFORMA, codeLocal3)) return FRASES_DA_PLATAFORMA[codeLocal3]!;
+  const raw = (textRaw ?? "").trim();
+  return raw === "" ? null : raw.slice(0, 300);
 }
 
-/** A ESPERA QUE O CANAL PEDIU antes de tentar de novo. */
-const MARCA_DE_ESPERA = /\[espera:(\d{1,6})s\]/;
+const BRAND_OF_WAIT = /\[espera:(\d{1,6})s\]/;
 
-export function marcaDeEspera(segundos: number | null): string {
-  return segundos !== null && Number.isFinite(segundos) && segundos > 0 ? ` [espera:${Math.ceil(segundos)}s]` : "";
+export function marcaDeEspera(seconds: number | null): string {
+  return seconds !== null && Number.isFinite(seconds) && seconds > 0 ? ` [espera:${Math.ceil(seconds)}s]` : "";
 }
 
-/** Em milissegundos; `null` quando o canal não pediu espera nenhuma. */
-export function esperaPedidaPeloCanal(erro: string | null | undefined): number | null {
-  const achado = MARCA_DE_ESPERA.exec(erro ?? "");
-  return achado ? Number(achado[1]) * 1000 : null;
+export function esperaPedidaPeloCanal(error: string | null | undefined): number | null {
+  const foundLocal = BRAND_OF_WAIT.exec(error ?? "");
+  return foundLocal ? Number(foundLocal[1]) * 1000 : null;
 }
 
-/** `Retry-After` em segundos — número ou data HTTP. `null` quando ausente ou ilegível. */
-export function segundosDoRetryAfter(valor: string | null | undefined, agora: number = Date.now()): number | null {
-  const bruto = (valor ?? "").trim();
-  if (bruto === "") return null;
-  if (/^\d+$/.test(bruto)) return Number(bruto);
-  const quando = Date.parse(bruto);
-  if (Number.isNaN(quando)) return null;
-  return Math.max(0, Math.ceil((quando - agora) / 1000));
+export function segundosDoRetryAfter(value: string | null | undefined, nowLocal: number = Date.now()): number | null {
+  const rawLocal = (value ?? "").trim();
+  if (rawLocal === "") return null;
+  if (/^\d+$/.test(rawLocal)) return Number(rawLocal);
+  const when = Date.parse(rawLocal);
+  if (Number.isNaN(when)) return null;
+  return Math.max(0, Math.ceil((when - nowLocal) / 1000));
 }

@@ -29,8 +29,6 @@ vi.mock("@/hooks/contacts/useTornarTelefonePrincipal", () => ({
   useTornarTelefonePrincipal: () => deps.tornar(),
 }));
 
-// Polyfills que o Radix Select exige e o jsdom não tem (mesmo padrão de
-// components/contacts/BarraDeContatosEmLote.test.tsx).
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
@@ -43,7 +41,7 @@ globalThis.ResizeObserver = class {
 
 import { TelefonesDaFicha } from "./TelefonesDaFicha";
 
-function ficha(comRotulo = false): Contact {
+function record(withLabel = false): Contact {
   return {
     id: "c1",
     organization_id: "o1",
@@ -60,7 +58,7 @@ function ficha(comRotulo = false): Contact {
         phone_number: "+351913333444",
         type: "fixo",
         whatsapp: "nao_sei",
-        label: comRotulo ? "casa" : null,
+        label: withLabel ? "casa" : null,
         origin: "manual",
         created_at: "2026-11-01T00:00:00Z",
       },
@@ -68,30 +66,30 @@ function ficha(comRotulo = false): Contact {
   } as unknown as Contact;
 }
 
-function mutacao(mutateAsync = vi.fn()) {
+function mutation(mutateAsync = vi.fn()) {
   return { mutateAsync, isPending: false };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  deps.adicionar.mockReturnValue(mutacao(vi.fn().mockResolvedValue({ id: "p-novo" })));
-  deps.editarExtra.mockReturnValue(mutacao());
-  deps.editarPrincipal.mockReturnValue(mutacao());
-  deps.remover.mockReturnValue(mutacao());
-  deps.tornar.mockReturnValue(mutacao(vi.fn().mockResolvedValue({})));
+  deps.adicionar.mockReturnValue(mutation(vi.fn().mockResolvedValue({ id: "p-novo" })));
+  deps.editarExtra.mockReturnValue(mutation());
+  deps.editarPrincipal.mockReturnValue(mutation());
+  deps.remover.mockReturnValue(mutation());
+  deps.tornar.mockReturnValue(mutation(vi.fn().mockResolvedValue({})));
 });
 
-async function adicionarNumero(numero: string) {
+async function addNumber(number: string) {
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Add phone" }));
-  await user.type(screen.getByLabelText("Number"), numero);
+  await user.type(screen.getByLabelText("Number"), number);
   await user.click(screen.getByRole("button", { name: "Save" }));
 }
 
-describe("TelefonesDaFicha — a mensagem do servidor chega à tela (#4242)", () => {
-  it("422 com a frase do E.164 aparece como veio, sem 'DDD'", async () => {
+describe("TelefonesDaFicha — server message reaches the screen (#4242)", () => {
+  it("422 with E.164 wording appears unchanged without an area-code message", async () => {
     deps.adicionar.mockReturnValue(
-      mutacao(
+      mutation(
         vi
           .fn()
           .mockRejectedValue(
@@ -106,55 +104,55 @@ describe("TelefonesDaFicha — a mensagem do servidor chega à tela (#4242)", ()
       ),
     );
 
-    render(<TelefonesDaFicha contato={ficha()} podeEditar />);
-    await adicionarNumero("912345678");
+    render(<TelefonesDaFicha contato={record()} podeEditar />);
+    await addNumber("912345678");
 
-    const alerta = screen.getByRole("alert");
-    expect(alerta.textContent).toContain("Phone must be in E.164 format (+351912345678)");
-    expect(alerta.textContent).not.toContain("DDD");
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("Phone must be in E.164 format (+351912345678)");
+    expect(alert.textContent).not.toContain("DDD");
   });
 
-  it("resposta sem mensagem cai no texto local, que não fala em DDD", async () => {
+  it("A response without a message uses local text that does not mention area codes", async () => {
     deps.adicionar.mockReturnValue(
-      mutacao(
+      mutation(
         vi.fn().mockRejectedValue(new ApiError(422, "invalid_phone", undefined, "req-2")),
       ),
     );
 
-    render(<TelefonesDaFicha contato={ficha()} podeEditar />);
-    await adicionarNumero("912345678");
+    render(<TelefonesDaFicha contato={record()} podeEditar />);
+    await addNumber("912345678");
 
-    const alerta = screen.getByRole("alert");
-    expect(alerta.textContent).toContain("Enter the phone in E.164 format, with the country code.");
-    expect(alerta.textContent).not.toContain("DDD");
+    const alertLocal = screen.getByRole("alert");
+    expect(alertLocal.textContent).toContain("Enter the phone in E.164 format, with the country code.");
+    expect(alertLocal.textContent).not.toContain("DDD");
   });
 });
 
-describe("TelefonesDaFicha — 'Tornar principal' com rótulo (#4242)", () => {
-  it("troca direto, sem aviso de descarte: o rótulo acompanha o número", async () => {
-    const tornar = vi.fn().mockResolvedValue({});
-    deps.tornar.mockReturnValue(mutacao(tornar));
+describe("TelefonesDaFicha — make-primary action with label (#4242)", () => {
+  it("Switches directly without a discard notice: the label follows the number", async () => {
+    const make = vi.fn().mockResolvedValue({});
+    deps.tornar.mockReturnValue(mutation(make));
 
-    render(<TelefonesDaFicha contato={ficha(true)} podeEditar />);
+    render(<TelefonesDaFicha contato={record(true)} podeEditar />);
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "Make primary" }));
 
-    expect(tornar).toHaveBeenCalledWith("p-casa");
+    expect(make).toHaveBeenCalledWith("p-casa");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByText(/descartad/)).toBeNull();
   });
 });
 
-describe("TelefonesDaFicha — caminho feliz intacto (#4242)", () => {
-  it("adiciona o número com tipo, WhatsApp e rótulo e fecha o formulário", async () => {
-    const adicionar = vi.fn().mockResolvedValue({ id: "p-novo" });
-    deps.adicionar.mockReturnValue(mutacao(adicionar));
+describe("TelefonesDaFicha — happy path unchanged (#4242)", () => {
+  it("Adds the number with type, WhatsApp and label, then closes the form", async () => {
+    const add = vi.fn().mockResolvedValue({ id: "p-novo" });
+    deps.adicionar.mockReturnValue(mutation(add));
 
-    render(<TelefonesDaFicha contato={ficha()} podeEditar />);
-    await adicionarNumero("+5511999998888");
+    render(<TelefonesDaFicha contato={record()} podeEditar />);
+    await addNumber("+5511999998888");
 
-    expect(adicionar).toHaveBeenCalledWith({
+    expect(add).toHaveBeenCalledWith({
       phone_number: "+5511999998888",
       type: "celular",
       whatsapp: "nao_sei",

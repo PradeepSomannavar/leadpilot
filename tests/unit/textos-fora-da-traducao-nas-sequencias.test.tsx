@@ -37,58 +37,58 @@ afterEach(() => {
   h.lista = [];
 });
 
-const textoDaTela = (el: HTMLElement) => (el.textContent ?? "").replace(/\s+/g, " ");
+const textOfScreen = (el: HTMLElement) => (el.textContent ?? "").replace(/\s+/g, " ");
 
-function noIdioma(idioma: Idioma, filho: ReactNode) {
+function inIdioma(idioma: Idioma, child: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={client}>
-      <IdiomaProvider locale={idioma}>{filho}</IdiomaProvider>
+      <IdiomaProvider locale={idioma}>{child}</IdiomaProvider>
     </QueryClientProvider>
   );
 }
 
-const FLUXO = {
+const FLOW = {
   id: "11111111-1111-4111-8111-111111111111", name: "Recuperar carrito", status: "active",
   active_version_id: "22222222-2222-4222-8222-222222222222", handoff_policy: "pause", updated_at: "2026-10-19T12:00:00Z",
 } as FollowupFlowPointerRow;
 
-describe("criar fluxo", () => {
+describe("create flow", () => {
 
-  it("em português, como antes", () => {
-    render(noIdioma("en", <NewFlowDialog open onOpenChange={() => {}} />));
+  it("in Portuguese, as before", () => {
+    render(inIdioma("en", <NewFlowDialog open onOpenChange={() => {}} />));
     expect(screen.getByLabelText("Name")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Create flow" })).toBeTruthy();
   });
 });
 
-describe("excluir fluxo", () => {
+describe("delete stream", () => {
 });
 
-describe("o cartão da lista", () => {
+describe("the list card", () => {
 
-  it("em português: « Atualizado em » e « Pausar », sem o valor cru", () => {
-    h.lista = [FLUXO];
-    const { container } = render(noIdioma("en", <FlowsList initialData={[FLUXO]} canWrite />));
-    const tela = textoDaTela(container);
-    expect(tela).toContain("Handoff");
-    expect(tela).toMatch(/Updated on/);
-    expect(tela).toContain("Pause");
-    expect(tela).not.toMatch(/\bpause\b/);
+  it("in Portuguese: « Updated in » and « Pause », without the raw value", () => {
+    h.lista = [FLOW];
+    const { container } = render(inIdioma("en", <FlowsList initialData={[FLOW]} canWrite />));
+    const screenLocal = textOfScreen(container);
+    expect(screenLocal).toContain("Handoff");
+    expect(screenLocal).toMatch(/Updated on/);
+    expect(screenLocal).toContain("Pause");
+    expect(screenLocal).not.toMatch(/\bpause\b/);
   });
 });
 
-describe("os modelos prontos", () => {
+describe("ready-made models", () => {
 
-  it("em português, como antes: « acompanha por 12 dias »", () => {
-    render(noIdioma("en", <ModelosDialog open onOpenChange={() => {}} nomesExistentes={[]} />));
-    expect(textoDaTela(document.body)).toMatch(/acompanha por \d+ dias/);
+  it("in Portuguese, as before: « accompanies for 12 days »", () => {
+    render(inIdioma("en", <ModelosDialog open onOpenChange={() => {}} nomesExistentes={[]} />));
+    expect(textOfScreen(document.body)).toMatch(/acompanha por \d+ dias/);
   });
 });
 
-describe("a aba « Fila » da página", () => {
-  // Limite conhecido: lê a FONTE em vez de renderizar. A página é server component async que consulta o Supabase, e
-  // renderizá-la aqui pediria dublê do banco inteiro. O caso fecha o defeito da #3104 (a aba fora de t()), não o
-  // layout: o que a tela mostra de fato é conferido na prova pela tela.
+describe("the « Queue » tab on the page", () => {
+
+
+
 });

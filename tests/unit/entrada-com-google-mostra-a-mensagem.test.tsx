@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/supabase/server", () => ({ createClientDeEntradaComGoogle: vi.fn() }));
 
-const signInWithOAuth = vi.fn();
+const signInWithAuth = vi.fn();
 const URL_GOOGLE = "https://accounts.google.com/o/oauth2/v2/auth?client_id=x";
 const assign = vi.fn();
 const original = window.location;
@@ -31,17 +31,17 @@ function stubSettings(google: boolean) {
 }
 
 beforeEach(() => {
-  signInWithOAuth.mockReset().mockResolvedValue({
+  signInWithAuth.mockReset().mockResolvedValue({
     data: { url: URL_GOOGLE },
     error: null,
   });
   vi.mocked(redirect).mockClear();
   vi.mocked(audit).mockClear();
   assign.mockReset();
-  // `window.location.assign` não é substituível direto no jsdom.
+
   Object.defineProperty(window, "location", { configurable: true, value: { ...original, assign } });
   vi.mocked(createClientDeEntradaComGoogle).mockResolvedValue({
-    auth: { signInWithOAuth },
+    auth: { signInWithOAuth: signInWithAuth },
   } as never);
 });
 
@@ -50,47 +50,47 @@ afterEach(() => {
   Object.defineProperty(window, "location", { configurable: true, value: original });
 });
 
-async function clicar() {
+async function click() {
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: /Sign in with Google/i }));
 }
 
-describe("Entrar com Google com o provedor desligado", () => {
-  it("⭐ a pessoa fica na tela e vê a mensagem da issue, sem sair para o JSON cru", async () => {
+describe("Sign in with Google with the provider turned off", () => {
+  it("⭐ the person stays on the screen and sees the issue message, without going to raw JSON", async () => {
     stubSettings(false);
 
     render(<EntrarComGoogle />);
 
-    await clicar();
+    await click();
 
-    const aviso = await screen.findByText(/Google isn't enabled on this installation\./i);
-    expect(aviso).toBeInTheDocument();
-    // Nada de navegador para fora: nem o /authorize montado, nem a navegação.
+    const notice = await screen.findByText(/Google isn't enabled on this installation\./i);
+    expect(notice).toBeInTheDocument();
+
     expect(redirect).not.toHaveBeenCalled();
     expect(assign).not.toHaveBeenCalled();
-    expect(signInWithOAuth).not.toHaveBeenCalled();
-    // E a frase genérica de "não foi possível falar com o Google" não pode
-    // roubar o lugar da mensagem que diz ONDE está o conserto.
+    expect(signInWithAuth).not.toHaveBeenCalled();
+
+
     expect(screen.queryByText(/Não foi possível falar com o Google agora/i)).toBeNull();
   });
 
-  it("⭐ provedor LIGADO: a tela sai para o Google por carga completa, sem redirect() do roteador", async () => {
+  it("⭐ provider ON: the screen goes to Google on full load, without redirect() from the router", async () => {
     stubSettings(true);
 
     render(<EntrarComGoogle />);
 
-    await clicar();
+    await click();
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(URL_GOOGLE));
     expect(assign).toHaveBeenCalledTimes(1);
     expect(redirect).not.toHaveBeenCalled();
-    expect(signInWithOAuth).toHaveBeenCalledTimes(1);
-    // Enquanto o navegador troca de página, o botão não volta a ficar clicável.
+    expect(signInWithAuth).toHaveBeenCalledTimes(1);
+
     expect(screen.getByRole("button", { name: /Opening Google/i })).toBeDisabled();
     expect(screen.queryByText(/O Google não está habilitado/i)).toBeNull();
   });
 
-  it("CONTROLE — leitura falha: o clique continua tentando o fluxo de sempre", async () => {
+  it("CONTROL — reading fails: the click continues to try the usual flow", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -100,7 +100,7 @@ describe("Entrar com Google com o provedor desligado", () => {
 
     render(<EntrarComGoogle />);
 
-    await clicar();
+    await click();
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(URL_GOOGLE));
     expect(screen.queryByText(/O Google não está habilitado/i)).toBeNull();

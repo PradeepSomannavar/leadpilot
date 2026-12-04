@@ -21,9 +21,9 @@ vi.mock("@/hooks/inbox/useMarcarComoExemplo", () => ({
 
 const { ConversationList } = await import("@/components/inbox/ConversationList");
 
-function listaFalsa({ itens = [], hasNextPage = false }: { itens?: unknown[]; hasNextPage?: boolean }) {
+function listFalse({ itens: items = [], hasNextPage = false }: { itens?: unknown[]; hasNextPage?: boolean }) {
   return {
-    data: { pages: [{ data: itens, meta: { has_more: hasNextPage } }] },
+    data: { pages: [{ data: items, meta: { has_more: hasNextPage } }] },
     isLoading: false,
     isError: false,
     hasNextPage,
@@ -33,10 +33,10 @@ function listaFalsa({ itens = [], hasNextPage = false }: { itens?: unknown[]; ha
   } as never;
 }
 
-function montar(filters: ConversationsFilters, hasNextPage = false) {
+function build(filters: ConversationsFilters, hasNextPage = false) {
   return render(
     <ConversationList
-      listQuery={listaFalsa({ itens: [], hasNextPage })}
+      listQuery={listFalse({ itens: [], hasNextPage })}
       filters={filters}
       selectedId={null}
       onSelect={() => undefined}
@@ -46,13 +46,13 @@ function montar(filters: ConversationsFilters, hasNextPage = false) {
 
 afterEach(() => cleanup());
 
-describe("quais filtros a tela nomeia", () => {
-  it("a ABA não entra — ela é onde o operador está, não algo a limpar", () => {
+describe("what filters does the screen name", () => {
+  it("the TAB doesn't come in — it's where the operator is, not something to clean", () => {
     expect(filtrosAuxiliaresAtivos({ comando: ["aguardando"] } as ConversationsFilters)).toEqual([]);
     expect(filtrosAuxiliaresAtivos({ exclude_finished: true } as ConversationsFilters)).toEqual([]);
   });
 
-  it("os quatro auxiliares entram, e só quando ligados", () => {
+  it("the four auxiliaries enter, and only when connected", () => {
     expect(filtrosAuxiliaresAtivos({} as ConversationsFilters)).toEqual([]);
     expect(filtrosAuxiliaresAtivos({ unread: true } as ConversationsFilters)).toEqual(["Unread"]);
     expect(
@@ -61,29 +61,29 @@ describe("quais filtros a tela nomeia", () => {
   });
 });
 
-describe("o vazio por FILTRO não se disfarça de caixa vazia", () => {
-  it("sem filtro e sem conversa: diz que a caixa está vazia", () => {
-    montar({} as ConversationsFilters);
+describe("the void for FILTER is not disguised as an empty box", () => {
+  it("no filter and no conversation: says the box is empty", () => {
+    build({} as ConversationsFilters);
     expect(screen.getByText(/No conversations here yet/i)).toBeInTheDocument();
   });
 
-  it("COM filtro e sem resultado: NÃO diz que a caixa está vazia, e nomeia o filtro", () => {
-    montar({ unread: true } as ConversationsFilters);
+  it("WITH filter and without result: does NOT say that the box is empty, and names the filter", () => {
+    build({ unread: true } as ConversationsFilters);
     expect(screen.queryByText(/No conversations here yet/i)).not.toBeInTheDocument();
     expect(screen.getByText(/No conversations with these filters/i)).toBeInTheDocument();
     expect(screen.getByText(/Unread/i)).toBeInTheDocument();
   });
 
-  it("⭐ COM filtro, sem resultado e com próxima página: o 'Carregar mais' CONTINUA lá", () => {
-    // O defeito original em uma frase: o `return` do vazio vinha ANTES do bloco do
-    // botão. Este é o caso que a sabotagem tem de derrubar.
-    montar({ unread: true } as ConversationsFilters, true);
+  it("⭐ WITH filter, without results and with next page: 'Load more' is STILL there", () => {
+
+
+    build({ unread: true } as ConversationsFilters, true);
     expect(screen.getByRole("button", { name: /Load more/i })).toBeInTheDocument();
   });
 
-  it("CONTROLE: sem filtro e sem conversa, o 'Carregar mais' não é oferecido", () => {
-    // Sem este caso, desenhar o botão SEMPRE passaria no de cima.
-    montar({} as ConversationsFilters, false);
+  it("CONTROL: No filter and no chat, 'Load more' is not offered", () => {
+
+    build({} as ConversationsFilters, false);
     expect(screen.queryByRole("button", { name: /Load more/i })).not.toBeInTheDocument();
   });
 });

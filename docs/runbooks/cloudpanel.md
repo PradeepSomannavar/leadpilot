@@ -1,60 +1,60 @@
-# Runbook — DeskcommCRM em VPS com CloudPanel (Nginx)
+# Runbook — DeskcommCRM on VPS with CloudPanel (Nginx)
 
-> Cenário: VPS com **CloudPanel** já instalado, com o Nginx dele ocupando as
-> portas 80 e 443. O instalador do CRM sobe um Caddy nessas mesmas portas, então
-> os dois não cabem — este runbook põe o CRM **atrás do Nginx do CloudPanel**.
+> Scenario: VPS with **CloudPanel** already installed, with its Nginx occupying the
+> ports 80 and 443. The CRM installer uploads a Caddy to these same ports, then
+> the two don't fit — this runbook puts CRM **behind CloudPanel**'s Nginx.
 >
-> Testado em: Ubuntu 22.04, CloudPanel v2, Docker 27, 8 GB RAM.
+> Tested on: Ubuntu 22.04, CloudPanel v2, Docker 27, 8 GB RAM.
 
 ---
 
-## Pré-requisitos
+## Prerequisites
 
-| Item | Detalhe |
+| Item | Detail |
 |---|---|
-| VPS | Ubuntu 20.04+ com CloudPanel v2 instalado |
+| VPS | Ubuntu 20.04+ with CloudPanel v2 installed |
 | Docker | Instalado (`docker compose version` ≥ 2.x) |
-| Domínio | DNS apontando para o IP da VPS (registro A, proxy da Cloudflare **desligado**) |
-| Supabase | Projeto criado em supabase.com (free tier serve) |
+| Domain | DNS pointing to the VPS IP (A record, Cloudflare proxy **off**) |
+| Supabase | Project created at supabase.com (free tier serves) |
 | IA | Chave OpenRouter (gratuita) ou Anthropic/OpenAI |
 
 ---
 
-## O que muda quando já existe um proxy na frente
+## What changes when there is already a proxy in front
 
-O kit tem um modo para exatamente isto — chame-o de **proxy externo**. Ele é
-ligado por uma linha no `.env`:
+The kit has a mode for exactly this — call it **external proxy**. He is
+connected by a line at `.env`:
 
 ```dotenv
 REVERSE_PROXY=traefik
 ```
 
-O nome da variável diz `traefik` porque foi o primeiro caso que apareceu
-(Hostinger, Coolify, Dokploy), mas o que ela liga não tem nada de específico:
-todo `docker compose` do kit passa pela função `dc()`
-(`hostgator-setup-kit/_common.sh`), e com essa linha ela **deixa de subir o
-Caddy** e publica o app numa rede Docker que o proxy de fora alcança. Um Nginx
-de host é um proxy de fora como qualquer outro.
+The variable name says `traefik` because it was the first case that appeared
+(Hostinger, Coolify, Dokploy), but what it calls has nothing specific:
+every `docker compose` in the kit goes through function `dc()`
+(`hostgator-setup-kit/_common.sh`), and with this line it stops raising the
+Caddy** and publishes the app on a Docker network that the outside proxy reaches. An Nginx
+host is an outside proxy like any other.
 
-**Ligue a linha ANTES de rodar o instalador.** Sem ela, o instalador varre as
-portas 80/443, encontra o Nginx do CloudPanel e **para ali** — e "ali" é cedo:
+**Connect the line BEFORE running the installer.** Without it, the installer scans the
+ports 80/443, finds Nginx from CloudPanel and **stops there** — and "there" is early:
 
-| Ordem real do `install.sh` | |
+| Royal order of `install.sh` | |
 |---|---|
-| §766 | varredura das portas 80/443 ← **para aqui sem a linha** |
-| §1168 | gera os segredos |
+| §766 | scan ports 80/443 ← **goes here without the line** |
+| §1168 | generates the secrets |
 | §1188 | escreve o `.env` |
-| §1532 | aplica o schema no Supabase |
-| §1617 | cria o primeiro admin |
-| §1675 | sobe os containers |
+| §1532 | applies the schema to Supabase |
+| §1617 | create the first admin |
+| §1675 | lift the containers |
 
-Ou seja: parar na varredura não deixa "quase pronto" — deixa sem segredo, sem
-schema e sem conta para entrar. Subir os containers à mão depois disso produz um
-CRM que abre a tela de login e não deixa ninguém entrar.
+In other words: stopping the scan doesn't leave it "almost ready" — it leaves no secret, no
+schema and no account to log in. Lifting the containers by hand after that produces a
+CRM that opens the login screen and doesn't let anyone in.
 
 ---
 
-## Passo 1 — Clonar e preparar o `.env`
+## Step 1 — Clone and prepare `.env`
 
 ```bash
 cd /var/www
@@ -64,7 +64,7 @@ cp .env.hostgator.example .env
 nano .env
 ```
 
-Preencha os campos obrigatórios:
+Fill in the required fields:
 
 ```dotenv
 DOMAIN=cloud.seudominio.com.br
@@ -80,47 +80,47 @@ OWNER_EMAIL=voce@seudominio.com.br
 OWNER_PASSWORD=senha-forte-aqui
 ```
 
-E **descomente estas duas** (elas já vêm no arquivo de exemplo, comentadas):
+And **uncomment these two** (they are already in the example file, commented):
 
 ```dotenv
 REVERSE_PROXY=traefik
 TRAEFIK_NETWORK=deskcommcrm_proxy
 ```
 
-`deskcommcrm_proxy` não é um nome livre: é `<nome do projeto compose>_proxy`, e
-o nome do projeto é o da pasta em minúsculas. Clonando em `/var/www/DeskcommCRM`
-como acima, é `deskcommcrm` — logo, `deskcommcrm_proxy`. Clonou em outra pasta?
+`deskcommcrm_proxy` is not a free name: it is `<nome do projeto compose>_proxy`, and
+the project name is the folder name in lowercase. Cloning to `/var/www/DeskcommCRM`
+as above, it is `deskcommcrm` — therefore, `deskcommcrm_proxy`. Did you clone it to another folder?
 Rode `basename "$PWD" | tr '[:upper:]' '[:lower:]'` e acrescente `_proxy`.
 
-> **Por que a segunda linha é obrigatória.** Com `REVERSE_PROXY=traefik` o
-> instalador tenta descobrir a rede sozinho procurando um contêiner Traefik. Aqui
-> não há nenhum — ele não acha, e para pedindo justamente esta variável. Dizer o
-> nome de antemão evita a viagem: `deskcommcrm_proxy` é o nome que o próprio kit
-> reserva para este projeto, e ele **cria a rede** quando ela não existe.
+> **Why the second line is mandatory.** With `REVERSE_PROXY=traefik` the
+> installer tries to discover the network alone by searching for a Traefik container. Here
+> there is none — he doesn't think so, and stops asking for just this variable. Say the
+> name in advance avoids the trip: `deskcommcrm_proxy` is the name that the kit itself
+> reserves for this project, and it **creates the network** when it doesn't exist.
 
 ---
 
-## Passo 2 — Rodar o instalador (até o fim, sem Ctrl+C)
+## Step 2 — Run the installer (until the end, without Ctrl+C)
 
 ```bash
 cd /var/www/DeskcommCRM
 bash hostgator-setup-kit/install.sh --yes
 ```
 
-Com a linha do proxy externo no lugar, o instalador vai até o fim: gera os
+With the external proxy line in place, the installer goes all the way: it generates the
 segredos, escreve o `.env`, cria a rede `deskcommcrm_proxy`, aplica o schema,
-cria o primeiro admin e sobe os containers — **sem** Caddy e **sem** tocar nas
+create the first admin and upload the containers — **without** Caddy and **without** touching the
 portas 80/443.
 
-Duas coisas normais que assustam:
+Two normal things that can seem alarming:
 
-- **"o A-record ainda não aponta pra cá"** — em `--yes` isso é só um aviso; o
-  certificado quem emite aqui é o CloudPanel, no passo 5.
-- **o schema demora 3–5 minutos sem nada na tela** — é latência com o Supabase.
-  Se quiser conferir que está andando, abra o dashboard do Supabase e veja as
-  tabelas aparecendo. Não cancele.
+- **"the A-record doesn't point here yet"** — at `--yes` this is just a warning; the
+CloudPanel issues the certificate here, in step 5.
+- **the schema takes 3–5 minutes with nothing on the screen** — that's latency with Supabase.
+If you want to check that you are walking, open the Supabase dashboard and see the
+tables appearing. Don't cancel.
 
-No fim, confira que a stack subiu (o `caddy` **não** deve aparecer):
+At the end, check that the stack has increased (the `caddy` **should not** appear):
 
 ```bash
 docker compose -f docker-compose.prod.yml -f docker-compose.traefik.yml \
@@ -129,15 +129,15 @@ docker compose -f docker-compose.prod.yml -f docker-compose.traefik.yml \
 
 ---
 
-## Passo 3 — Dar ao Nginx um endereço fixo para o app
+## Step 3 — Give Nginx a fixed address for the app
 
-O Nginx do CloudPanel roda no host, e o host não fala o DNS do Docker: ele não
-consegue resolver `app`. Sobra o IP do contêiner — que **muda** toda vez que o
-contêiner é recriado, o que acontece em toda atualização. Um `proxy_pass` com IP
-fixo no vhost derruba o site na próxima `update.sh`, sem erro nenhum na tela.
+CloudPanel's Nginx runs on the host, and the host doesn't speak Docker's DNS: it doesn't
+can solve `app`. That leaves the container IP — which **changes** every time the
+container is recreated, which happens every update. An `proxy_pass` with IP
+fixed on vhost brings down the site at the next `update.sh`, without any errors on the screen.
 
-A saída é uma ponte de 4 MB que fica escutando num endereço estável do host e
-repassa para o contêiner **resolvendo o nome a cada conexão**:
+The output is a 4 MB bridge that listens on a stable host address and
+forwards it to the container **resolving the name with each connection**:
 
 ```bash
 docker run -d --name deskcomm-nginx-bridge --restart unless-stopped \
@@ -145,40 +145,40 @@ docker run -d --name deskcomm-nginx-bridge --restart unless-stopped \
   alpine/socat tcp-listen:3000,fork,reuseaddr tcp-connect:app:3000
 ```
 
-Confirme que o app responde pelo endereço fixo:
+Confirm that the app responds to the fixed address:
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/api/v1/health
 ```
 
-`200` (ou `503`, se algum serviço opcional ainda não foi configurado) significa
-que a ponte está de pé. `000` significa que ela não subiu — veja
+`200` (or `503`, if an optional service has not yet been configured) means
+that the bridge is standing. `000` means it didn't go up - see
 `docker logs deskcomm-nginx-bridge`.
 
-> **Medido** (Docker 28.3.2): com o contêiner do app recriado e recebendo um IP
-> diferente (`172.21.0.2` → `172.21.0.4`), a resposta pelo mesmo
-> `127.0.0.1:3000` continuou chegando, sem tocar em nada. É por isso que o
-> `proxy_pass` abaixo aponta para o loopback e não para um IP de contêiner.
+> **Measured** (Docker 28.3.2): with the app container recreated and given an IP
+> different (`172.21.0.2` → `172.21.0.4`), the answer by the same
+> `127.0.0.1:3000` kept coming, without touching anything. That's why the
+> `proxy_pass` below points to the loopback and not a container IP.
 
-A ponte publica **só em `127.0.0.1`**: quem está fora da VPS não alcança essa
-porta, e o único caminho de entrada continua sendo o Nginx com HTTPS.
+The bridge publishes **only at `127.0.0.1`**: anyone outside the VPS cannot reach this
+port, and the only inbound path remains Nginx with HTTPS.
 
 ---
 
-## Passo 4 — Criar o site no CloudPanel e emitir o SSL
+## Step 4 — Create the website on CloudPanel and issue the SSL
 
-1. Acesse `https://SEU-IP:8443`
+1. Go to `https://SEU-IP:8443`
 2. **Sites → Add Site** → Domain: `cloud.seudominio.com.br`
 3. **SSL/TLS → Actions → New Let's Encrypt Certificate** → **Create and Install**
 
-Emitir o certificado antes de trocar o vhost é de propósito: a validação do
-Let's Encrypt usa o vhost padrão do CloudPanel, que já está pronto para ela.
+Issuing the certificate before changing the vhost is on purpose: validating the
+Let's Encrypt uses CloudPanel's default vhost, which is already ready for it.
 
 ---
 
-## Passo 5 — Apontar o vhost para o app
+## Step 5 — Point the vhost to the app
 
-Em **Sites → cloud.seudominio.com.br → Vhost**, substitua o conteúdo por:
+In **Sites → cloud.yourdomain.com.br → Vhost**, replace the content with:
 
 ```nginx
 server {
@@ -252,17 +252,17 @@ server {
 }
 ```
 
-> Mantenha as variáveis `{{ssl_certificate_key}}`, `{{ssl_certificate}}`,
+> Keep the variables `{{ssl_certificate_key}}`, `{{ssl_certificate}}`,
 > `{{root}}`, `{{nginx_access_log}}`, `{{nginx_error_log}}` e `{{settings}}` —
-> são templates do CloudPanel.
+> are CloudPanel templates.
 
 ---
 
-## Verificação final
+## Final check
 
-Estas três respostas, nesta ordem, são o que prova que a instalação está de pé.
-São comandos e não capturas de tela de propósito: a forma da resposta do
-`/api/v1/health` já mudou uma vez, e um exemplo colado envelhece calado.
+These three responses, in this order, are what prove that the installation is standing.
+These are commands and not screenshots on purpose: the form of the
+`/api/v1/health` has already changed once, and a pasted example ages silently.
 
 ```bash
 # 1. o domínio chega ao app (esperado: 200; 503 = serviço opcional faltando)
@@ -278,39 +278,39 @@ curl -s -o /dev/null -w 'webhook global: %{http_code}\n' \
   -X POST https://cloud.seudominio.com.br/api/v1/webhooks/waha
 ```
 
-`degraded` no item 2 é normal enquanto o WhatsApp não estiver pareado — abra
-**Configurações → WhatsApp** e conecte o número.
+`degraded` in item 2 is normal as long as WhatsApp is not paired — open
+**Settings → WhatsApp** and connect the number.
 
 ---
 
-## Atualizações futuras
+## Future updates
 
 ```bash
 cd /var/www/DeskcommCRM
 bash hostgator-setup-kit/update.sh
 ```
 
-Funciona sem nenhum passo extra **porque o `.env` tem `REVERSE_PROXY=traefik`**:
-o `update.sh` lê essa linha e não tenta recriar o Caddy. E como o `proxy_pass`
-aponta para `127.0.0.1:3000`, o IP novo do contêiner recriado não quebra nada.
+It works without any extra steps **because `.env` has `REVERSE_PROXY=traefik`**:
+`update.sh` reads this line and does not attempt to recreate the Caddy. And like `proxy_pass`
+points to `127.0.0.1:3000`, the new IP of the recreated container doesn't break anything.
 
-> Não edite `docker-compose.prod.yml` nem os outros arquivos versionados. O
-> `update.sh` troca de versão com `git checkout`, e uma alteração local nesses
-> arquivos faz o comando recusar: *"Não consegui trocar para a versão … parece
-> haver mudanças locais"*. Tudo o que este runbook pede fica **fora** do
-> versionado: o `.env`, o vhost do CloudPanel e o contêiner-ponte.
+> Do not edit `docker-compose.prod.yml` or other versioned files. THE
+> `update.sh` version swap with `git checkout`, and a local change in these
+> arquivos makes the command refuse: *"I couldn't change to the version... it seems
+> there are local changes"*. Everything this runbook asks for is **outside** of the
+> versioned: the `.env`, the CloudPanel vhost and the bridge container.
 
 ---
 
 ## Troubleshooting
 
-| Sintoma | Causa | O que fazer |
+| Symptom | Cause | What to do |
 |---|---|---|
-| Instalador para na varredura de portas | falta `REVERSE_PROXY=traefik` no `.env` | Passo 1 — e rode o instalador de novo do zero |
-| *"Não consegui descobrir a rede Docker do seu Traefik"* | `REVERSE_PROXY=traefik` sem `TRAEFIK_NETWORK` | acrescente `TRAEFIK_NETWORK=deskcommcrm_proxy` |
+| Installer for port scanning | missing `REVERSE_PROXY=traefik` `.env` | Step 1 — and run the installer again from scratch |
+| *"I couldn't discover your Traefik's network Docker"* | `REVERSE_PROXY=traefik` without `TRAEFIK_NETWORK` | add `TRAEFIK_NETWORK=deskcommcrm_proxy` |
 | *"network deskcommcrm_proxy declared as external, but could not be found"* | a rede sumiu (`docker network prune`) | `docker network create deskcommcrm_proxy` |
-| Schema trava sem output por minutos | latência com o Supabase | aguarde 5 min; confira as tabelas no dashboard |
-| Let's Encrypt falha na validação | DNS ainda não propagou | aguarde 1–2 min e tente de novo |
+| Schema hangs without output for minutes | latency with Supabase | wait 5 minutes; check the tables on the dashboard |
+| Let's Encrypt fails validation | DNS has not yet propagated | wait 1–2 min and try again |
 | `502` no navegador | a ponte caiu | `docker start deskcomm-nginx-bridge` e veja `docker logs` |
-| `status: degraded` no health | WhatsApp sem sessão pareada | normal — conecte em Configurações → WhatsApp |
-| `curl` do item 3 devolve algo ≠ 403 | o `location = ...` não entrou no vhost | reveja o Passo 5; é bloco de rota **exata** (`=`) |
+| `status: degraded` no health | WhatsApp no paired session | normal — connect to Settings → WhatsApp |
+| `curl` of item 3 returns something ≠ 403 | `location = ...` did not enter the vhost | review Step 5; is **exact** route block (`=`) |

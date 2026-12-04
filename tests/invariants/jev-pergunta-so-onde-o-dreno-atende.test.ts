@@ -28,27 +28,27 @@ const DRAIN_KNOBS = {
   reapTimeoutMs: 300_000,
 };
 
-/** Um cenário completo e isolado: uma sessão de canal só dele. */
-interface Cenario {
+
+interface Scenario {
   session: string;
   conv: string;
   msg: string;
 }
 
 let seq = 0;
-function proximoId(): string {
+function nextId(): string {
   seq += 1;
   return `cca00426-0000-4000-8000-${String(seq).padStart(12, "0")}`;
 }
 
-async function montarCenario(nome: string): Promise<Cenario> {
-  const session = proximoId();
-  const conv = proximoId();
-  const msg = proximoId();
+async function buildScenario(name: string): Promise<Scenario> {
+  const session = nextId();
+  const conv = nextId();
+  const msg = nextId();
   await pool.query(
     `insert into channel_sessions (id, organization_id, waha_session_name, status, webhook_secret_encrypted)
      values ($1, $2, $3, 'WORKING', '\\x00'::bytea)`,
-    [session, ORG, `jev-cap-${nome}`],
+    [session, ORG, `jev-cap-${name}`],
   );
   await pool.query(
     `insert into conversations (id, organization_id, contact_id, channel_session_id, status, is_group)
@@ -64,24 +64,24 @@ async function montarCenario(nome: string): Promise<Cenario> {
   return { session, conv, msg };
 }
 
-async function criarAgente(
+async function createAgent(
   sessionId: string,
   opts: { publicado: boolean; nome: string; palavras?: string[] },
 ): Promise<string> {
-  const agent = proximoId();
-  const version = proximoId();
+  const agent = nextId();
+  const version = nextId();
   await pool.query(
     `insert into ai_agents (id, organization_id, name, system_prompt, kind)
      values ($1, $2, $3, 'você é um atendente', 'mcp_agent')`,
     [agent, ORG, `Agente Portão ${opts.nome}`],
   );
-  // As palavras de passagem entram no insert: versão publicada é imutável.
-  // Sem `palavras`, vale o default da coluna.
-  const palavras = opts.palavras === undefined ? "" : ", handoff_keywords";
+
+
+  const words = opts.palavras === undefined ? "" : ", handoff_keywords";
   await pool.query(
     `insert into ai_agent_versions (id, organization_id, agent_id, version_number, system_prompt,
-                                    provider, model, channel_session_id, status, published_at${palavras})
-     values ($1, $2, $3, 1, 'você é um atendente', 'anthropic', 'claude-sonnet-4-6', $4, $5, now()${palavras ? ", $6" : ""})`,
+                                    provider, model, channel_session_id, status, published_at${words})
+     values ($1, $2, $3, 1, 'você é um atendente', 'anthropic', 'claude-sonnet-4-6', $4, $5, now()${words ? ", $6" : ""})`,
     [version, ORG, agent, sessionId, opts.publicado ? "published" : "superseded", ...(opts.palavras ? [opts.palavras] : [])],
   );
   if (opts.publicado) {
@@ -90,11 +90,11 @@ async function criarAgente(
   return agent;
 }
 
-async function criarRouter(
+async function createRouter(
   sessionId: string,
   opts: { fallback?: string | null; membro?: string | null },
 ): Promise<string> {
-  const router = proximoId();
+  const router = nextId();
   await pool.query(
     `insert into ai_routers (id, organization_id, name, channel_session_id, is_active, fallback_agent_id)
      values ($1, $2, 'Roteador Portão', $3, true, $4)`,
@@ -110,15 +110,15 @@ async function criarRouter(
   return router;
 }
 
-async function portao(c: Cenario): Promise<boolean> {
-  const doJev = await haQuemAtendaASessao(pool, ORG, c.session);
-  const doDreno = await drenaEGeraJob(c);
-  expect(doJev, "o worker do Jev e o dreno discordam sobre quem atende").toBe(doDreno);
-  return doDreno;
+async function portao(c: Scenario): Promise<boolean> {
+  const ofJev = await haQuemAtendaASessao(pool, ORG, c.session);
+  const ofDreno = await drenaEGeneratesJob(c);
+  expect(ofJev, "o worker do Jev e o dreno discordam sobre quem atende").toBe(ofDreno);
+  return ofDreno;
 }
 
-/** Drena o evento do cenário e responde: nasceu job? */
-async function drenaEGeraJob(c: Cenario): Promise<boolean> {
+
+async function drenaEGeneratesJob(c: Scenario): Promise<boolean> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into event_log (organization_id, event_type, entity_kind, entity_id, payload, status)
      values ($1::uuid, 'ai_agent.dispatch_requested', 'message', $2::uuid,
@@ -158,81 +158,81 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("o dreno e o worker do Jev respondem igual: há quem atenda o número?", () => {
-  it("agente publicado no número: os dois dizem que sim", async () => {
-    const c = await montarCenario("publicado");
-    await criarAgente(c.session, { publicado: true, nome: "publicado" });
+describe("Jev's drain and worker respond the same: is there anyone who meets the number?", () => {
+  it("agent published in the number: they both say yes", async () => {
+    const c = await buildScenario("publicado");
+    await createAgent(c.session, { publicado: true, nome: "publicado" });
     expect(await portao(c)).toBe(true);
   });
 
-  it("agente PAUSADO e sem roteador: os dois dizem que não", async () => {
-    const c = await montarCenario("pausado");
-    await criarAgente(c.session, { publicado: false, nome: "pausado" });
+  it("PAUSED agent and no router: both say no", async () => {
+    const c = await buildScenario("pausado");
+    await createAgent(c.session, { publicado: false, nome: "pausado" });
     expect(await portao(c)).toBe(false);
   });
 
-  it("agente ARQUIVADO com versão publicada: os dois dizem que não", async () => {
-    const c = await montarCenario("arquivado");
-    const agente = await criarAgente(c.session, { publicado: true, nome: "arquivado" });
-    await pool.query(`update ai_agents set archived_at = now() where id = $1`, [agente]);
+  it("ARCHIVED agent with published version: both say no", async () => {
+    const c = await buildScenario("arquivado");
+    const agentLocal = await createAgent(c.session, { publicado: true, nome: "arquivado" });
+    await pool.query(`update ai_agents set archived_at = now() where id = $1`, [agentLocal]);
     expect(await portao(c)).toBe(false);
   });
 
-  it("o único agente da empresa, publicado em OUTRO número: os dois dizem que não aqui — e que sim lá", async () => {
-    const outro = await montarCenario("outro-numero-a");
-    await criarAgente(outro.session, { publicado: true, nome: "outro-numero" });
-    const c = await montarCenario("outro-numero-b");
+  it("the company's sole agent, published in ANOTHER issue: they both say no here — and yes there", async () => {
+    const other = await buildScenario("outro-numero-a");
+    await createAgent(other.session, { publicado: true, nome: "outro-numero" });
+    const c = await buildScenario("outro-numero-b");
     expect(await portao(c)).toBe(false);
-    expect(await portao(outro), "no número dele, atende (controle)").toBe(true);
+    expect(await portao(other), "no número dele, atende (controle)").toBe(true);
   });
 
-  it("roteador ativo com os membros todos pausados: os dois dizem que não", async () => {
-    const c = await montarCenario("membros-pausados");
-    const membro = await criarAgente(c.session, { publicado: false, nome: "membro-pausado" });
-    await criarRouter(c.session, { membro });
+  it("active router with all members paused: both say no", async () => {
+    const c = await buildScenario("membros-pausados");
+    const member = await createAgent(c.session, { publicado: false, nome: "membro-pausado" });
+    await createRouter(c.session, { membro: member });
     expect(await portao(c)).toBe(false);
   });
 
-  it("roteador ativo só com o fallback publicado (em outro número): os dois dizem que sim", async () => {
-    const longe = await montarCenario("so-fallback-longe");
-    const fallback = await criarAgente(longe.session, { publicado: true, nome: "so-fallback" });
-    const c = await montarCenario("so-fallback");
-    await criarRouter(c.session, { fallback });
+  it("active router only with the fallback published (in another issue): both say yes", async () => {
+    const longe = await buildScenario("so-fallback-longe");
+    const fallback = await createAgent(longe.session, { publicado: true, nome: "so-fallback" });
+    const c = await buildScenario("so-fallback");
+    await createRouter(c.session, { fallback });
     expect(await portao(c)).toBe(true);
   });
 });
 
-describe("palavras de passagem de quem pode atender a conversa", () => {
-  const comPalavras = (sessao: string, nome: string, palavra: string, publicado = true): Promise<string> =>
-    criarAgente(sessao, { publicado, nome, palavras: [palavra] });
+describe("words of passage from those who can attend the conversation", () => {
+  const withWords = (sessionLocal: string, name: string, word: string, published = true): Promise<string> =>
+    createAgent(sessionLocal, { publicado: published, nome: name, palavras: [word] });
 
-  it("junta o do número, o do roteador (membro e fallback) e o da campanha; deixa de fora o pausado, o de fora e o de roteador inativo", async () => {
-    const c = await montarCenario("palavras");
-    const fora = await montarCenario("palavras-fora");
-    const longe = await montarCenario("palavras-longe");
-    await comPalavras(c.session, "palavras-no-numero", "no-numero");
-    await comPalavras(c.session, "palavras-pausado", "pausado", false);
-    const membro = await comPalavras(fora.session, "palavras-membro", "membro");
-    const fallback = await comPalavras(fora.session, "palavras-fallback", "fallback");
-    const daCampanha = await comPalavras(longe.session, "palavras-campanha", "campanha");
-    await comPalavras(fora.session, "palavras-de-fora", "de-fora");
-    const doInativo = await comPalavras(fora.session, "palavras-inativo", "roteador-inativo");
+  it("joins the number, the router (member and fallback) and the campaign; Leave out the paused, the outside and the inactive router", async () => {
+    const c = await buildScenario("palavras");
+    const outside = await buildScenario("palavras-fora");
+    const longe = await buildScenario("palavras-longe");
+    await withWords(c.session, "palavras-no-numero", "no-numero");
+    await withWords(c.session, "palavras-pausado", "pausado", false);
+    const member = await withWords(outside.session, "palavras-membro", "membro");
+    const fallback = await withWords(outside.session, "palavras-fallback", "fallback");
+    const ofCampaign = await withWords(longe.session, "palavras-campanha", "campanha");
+    await withWords(outside.session, "palavras-de-fora", "de-fora");
+    const ofInactive = await withWords(outside.session, "palavras-inativo", "roteador-inativo");
 
-    // Um roteador ativo por número (índice único): o inativo nasce e desliga antes.
-    const inativo = await criarRouter(c.session, { membro: doInativo });
-    await pool.query(`update ai_routers set is_active = false where id = $1`, [inativo]);
-    await criarRouter(c.session, { membro, fallback });
 
-    const campanha = proximoId();
+    const inactive = await createRouter(c.session, { membro: ofInactive });
+    await pool.query(`update ai_routers set is_active = false where id = $1`, [inactive]);
+    await createRouter(c.session, { membro: member, fallback });
+
+    const campaign = nextId();
     await pool.query(
       `insert into campaigns (id, organization_id, name, channel_session_id, base_legal, lia_ref, agent_id)
        values ($1, $2, 'Campanha das palavras', $3, 'legitimate_interest', 'LIA-PALAVRAS', $4)`,
-      [campanha, ORG, fora.session, daCampanha],
+      [campaign, ORG, outside.session, ofCampaign],
     );
     await pool.query(
       `insert into campaign_recipients (organization_id, campaign_id, contact_id, conversation_id, recipient_address, rendered_body)
        values ($1, $2, $3, $4, '+5511900000099', 'oi')`,
-      [ORG, campanha, CONTACT, c.conv],
+      [ORG, campaign, CONTACT, c.conv],
     );
 
     expect((await palavrasDeQuemPodeAtender(pool, ORG, c.session, c.conv)).sort()).toEqual([
@@ -241,9 +241,9 @@ describe("palavras de passagem de quem pode atender a conversa", () => {
       "membro",
       "no-numero",
     ]);
-    // No número de fora, conta quem está publicado LÁ; a campanha é da outra
-    // conversa, e o agente dela, publicado num terceiro número, não entra.
-    expect((await palavrasDeQuemPodeAtender(pool, ORG, fora.session, fora.conv)).sort()).toEqual([
+
+
+    expect((await palavrasDeQuemPodeAtender(pool, ORG, outside.session, outside.conv)).sort()).toEqual([
       "de-fora",
       "fallback",
       "membro",

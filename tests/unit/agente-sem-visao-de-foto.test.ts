@@ -12,8 +12,8 @@ import {
   textoDoClienteNaUltimaMensagem,
 } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
-const DESCRICAO = "tênis vermelho tamanho 42";
-const foto = (body: string | null, derivado: string | null = DESCRICAO) => ({
+const DESCRIPTION = "tênis vermelho tamanho 42";
+const photo = (body: string | null, derivado: string | null = DESCRIPTION) => ({
   type: "image",
   body,
   media_url: "u",
@@ -21,95 +21,95 @@ const foto = (body: string | null, derivado: string | null = DESCRICAO) => ({
   media_derived_text: derivado,
 });
 
-describe("corpoDaMensagem — quem não vê imagens", () => {
-  it("foto JÁ descrita: o aviso, sem a descrição", () => {
-    const corpo = corpoDaMensagem(foto(null), false);
-    expect(corpo).toBe(MARCADOR_IMAGEM_NAO_VISTA);
-    expect(corpo).not.toContain("tênis");
+describe("corporalOfMessage — who doesn't see images", () => {
+  it("photo ALREADY described: the warning, without the description", () => {
+    const bodyLocal = corpoDaMensagem(photo(null), false);
+    expect(bodyLocal).toBe(MARCADOR_IMAGEM_NAO_VISTA);
+    expect(bodyLocal).not.toContain("tênis");
   });
 
-  it("a legenda que o cliente digitou continua, depois do aviso", () => {
-    expect(corpoDaMensagem(foto("quero esse"), false)).toBe(`${MARCADOR_IMAGEM_NAO_VISTA}\nCustomer's caption: quero esse`);
+  it("the caption that the customer typed continues after the warning", () => {
+    expect(corpoDaMensagem(photo("quero esse"), false)).toBe(`${MARCADOR_IMAGEM_NAO_VISTA}\nCustomer's caption: quero esse`);
   });
 
-  it("foto sem descrição: o aviso, nunca o [image] cru", () => {
-    expect(corpoDaMensagem(foto(null, null), false)).toBe(MARCADOR_IMAGEM_NAO_VISTA);
+  it("photo without description: warning, never raw [image]", () => {
+    expect(corpoDaMensagem(photo(null, null), false)).toBe(MARCADOR_IMAGEM_NAO_VISTA);
   });
 
-  it.each(["audio", "document", "video"])("controle: %s não muda com a opção", (tipo) => {
-    const m = { ...foto(null), type: tipo };
+  it.each(["audio", "document", "video"])("control: %s does not change with the option", (type) => {
+    const m = { ...photo(null), type: type };
     expect(corpoDaMensagem(m, false)).toBe(corpoDaMensagem(m, true));
-    expect(corpoDaMensagem(m, false)).toContain(DESCRICAO);
+    expect(corpoDaMensagem(m, false)).toContain(DESCRIPTION);
   });
 
-  it("a foto que NÓS mandamos não vira o aviso: a legenda é nossa, nunca 'do cliente'", () => {
-    const nossa = { ...foto("Segue o boleto do pedido 123", null), direction: "outbound" };
-    expect(corpoDaMensagem(nossa, false)).toBe("Segue o boleto do pedido 123");
-    expect(corpoDaMensagem({ ...nossa, direction: "inbound" }, false), "controle: a recebida vira").toContain(
+  it("the photo that WE sent does not become a warning: the caption is ours, never 'the client's'", () => {
+    const our = { ...photo("Segue o boleto do pedido 123", null), direction: "outbound" };
+    expect(corpoDaMensagem(our, false)).toBe("Segue o boleto do pedido 123");
+    expect(corpoDaMensagem({ ...our, direction: "inbound" }, false), "controle: a recebida vira").toContain(
       MARCADOR_IMAGEM_NAO_VISTA,
     );
   });
 
-  it("controle: quem vê imagens lê a descrição, como sempre (e o padrão é ver)", () => {
-    expect(corpoDaMensagem(foto(null), true)).toContain(DESCRICAO);
-    expect(corpoDaMensagem(foto(null))).toContain(DESCRICAO);
+  it("control: whoever sees images reads the description, as always (and the default is view)", () => {
+    expect(corpoDaMensagem(photo(null), true)).toContain(DESCRIPTION);
+    expect(corpoDaMensagem(photo(null))).toContain(DESCRIPTION);
   });
 });
 
-describe("o aviso", () => {
-  it("diz que chegou uma imagem e que o agente não sabe o que ela mostra", () => {
+describe("the warning", () => {
+  it("says an image arrived and the agent doesn't know what it shows", () => {
     expect(MARCADOR_IMAGEM_NAO_VISTA).toContain("an image");
     expect(MARCADOR_IMAGEM_NAO_VISTA).toMatch(/ they sent an image and you don't see images, so you don't know what it shows\./);
     expect(MARCADOR_IMAGEM_NAO_VISTA).toContain("NEVER describe or guess its content");
   });
 
-  it("não promete ao cliente o que ninguém vai fazer (a mesma régua de MARCADOR_NAO_LIDA)", () => {
+  it("does not promise the customer what no one will do (the same rule as MARCADOR_NAO_LIDA)", () => {
     expect(MARCADOR_IMAGEM_NAO_VISTA.toLowerCase()).not.toMatch(/later|soon|analy[sz]e|i(?:'ll| will) /);
   });
 
-  it("não dispara a passagem para pessoa: nem palavra cadastrada com cara de pedido de pessoa, nem a regra fixa", () => {
-    // A detecção de passagem busca por TRECHO no corpo da recebida, e o aviso é
-    // esse corpo. "atendimento" cadastrado já mandou toda foto para a fila.
-    const palavras = palavrasDePassagem([
+  it("does not trigger the ticket for a person: neither a registered word that looks like a person's request, nor the fixed rule", () => {
+
+
+    const words = palavrasDePassagem([
       "talk to a human", "atendente", "pessoa real", "atendimento", "agente", "humano", "pessoa", "gerente", "suporte",
     ]);
-    expect(matchesHandoffKeyword(MARCADOR_IMAGEM_NAO_VISTA, palavras)).toBe(false);
+    expect(matchesHandoffKeyword(MARCADOR_IMAGEM_NAO_VISTA, words)).toBe(false);
     expect(matchesHandoffKeyword(MARCADOR_IMAGEM_NAO_VISTA, palavrasDePassagem(["image"])), "controle").toBe(true);
     expect(detectHumanHandoffRequest(MARCADOR_IMAGEM_NAO_VISTA)).toBe(false);
   });
 
-  it("não sai para fora como texto que o cliente digitou (moldura de mídia)", () => {
-    const ultima = { direction: "inbound" as const, body: MARCADOR_IMAGEM_NAO_VISTA, sent_at: "t" };
-    expect(textoDoClienteNaUltimaMensagem([ultima])).toBe("");
+  it("does not come out as text that the customer typed (media frame)", () => {
+    const last = { direction: "inbound" as const, body: MARCADOR_IMAGEM_NAO_VISTA, sent_at: "t" };
+    expect(textoDoClienteNaUltimaMensagem([last])).toBe("");
   });
 });
 
-describe("o histórico do agente", () => {
+describe("the agent's history", () => {
   const base = {
     lead_id: "l1",
     contact: { name: "x", phone: null, email: null, tags: [], is_blocked: false },
     conversation_id: "c1",
     last_human_decision: null,
   };
-  const linha = {
+  const row = {
     direction: "inbound" as const,
-    ...foto(null),
+    ...photo(null),
     media_mime: "image/jpeg",
     sent_at: new Date("2026-07-22T10:00:00Z"),
     metadata: null,
   };
 
-  it("fitToBudget sem visão: a foto vira o aviso", () => {
-    expect(__test_fitToBudget(base, [linha], 100000, "UTC", false).messages[0]!.body).toBe(MARCADOR_IMAGEM_NAO_VISTA);
-    expect(__test_fitToBudget(base, [linha], 100000, "UTC").messages[0]!.body).toContain(DESCRICAO);
+  it("fitToBudget without vision: the photo becomes the warning", () => {
+    expect(__test_fitToBudget(base, [row], 100000, "UTC", false).messages[0]!.body).toBe(MARCADOR_IMAGEM_NAO_VISTA);
+    expect(__test_fitToBudget(base, [row], 100000, "UTC").messages[0]!.body).toContain(DESCRIPTION);
   });
 
-  it("fitToBudget sem visão: a foto que nós enviamos fica com a nossa legenda", () => {
-    const nossa = { ...linha, direction: "outbound" as const, body: "Segue o boleto do pedido 123", media_derived_text: null };
-    expect(__test_fitToBudget(base, [nossa], 100000, "UTC", false).messages[0]!.body).toBe("Segue o boleto do pedido 123");
+  it("fitToBudget without vision: the photo we sent has our caption", () => {
+    const our = { ...row, direction: "outbound" as const, body: "Segue o boleto do pedido 123", media_derived_text: null };
+    expect(__test_fitToBudget(base, [our], 100000, "UTC", false).messages[0]!.body).toBe("Segue o boleto do pedido 123");
   });
 
-  it("getLeadContext obedece ao knob verImagens (o caminho do turno e da prévia)", async () => {
+  it("getLeadContext obeys the seeImages knob (the turn and preview path)", async () => {
     const db = {
       query: async (sql: string) => {
         if (sql.includes("from contacts"))
@@ -121,27 +121,27 @@ describe("o histórico do agente", () => {
               },
             ],
           };
-        if (sql.includes("media_derived_text")) return { rows: [linha] };
+        if (sql.includes("media_derived_text")) return { rows: [row] };
         return { rows: [] };
       },
     };
-    const entrada = { tenantId: "org-1", leadId: "contato-1", conversationId: "c1", fuso: "UTC" };
-    const sem = await getLeadContext(db as never, {} as never, entrada, { historyLimit: 20, maxTokens: 100000, verImagens: false });
-    const com = await getLeadContext(db as never, {} as never, entrada, { historyLimit: 20, maxTokens: 100000 });
-    if (!sem.ok || !com.ok) throw new Error("contexto não lido");
-    expect(sem.context.messages[0]!.body).toBe(MARCADOR_IMAGEM_NAO_VISTA);
-    expect(com.context.messages[0]!.body, "ausente = vê (follow-up, classificador)").toContain(DESCRICAO);
+    const entry = { tenantId: "org-1", leadId: "contato-1", conversationId: "c1", fuso: "UTC" };
+    const without = await getLeadContext(db as never, {} as never, entry, { historyLimit: 20, maxTokens: 100000, verImagens: false });
+    const withValue = await getLeadContext(db as never, {} as never, entry, { historyLimit: 20, maxTokens: 100000 });
+    if (!without.ok || !withValue.ok) throw new Error("contexto não lido");
+    expect(without.context.messages[0]!.body).toBe(MARCADOR_IMAGEM_NAO_VISTA);
+    expect(withValue.context.messages[0]!.body, "ausente = vê (follow-up, classificador)").toContain(DESCRIPTION);
   });
 
-  it("a linha que o turno responde (loadInboundForJob) também vira o aviso", async () => {
-    const db = { query: async () => ({ rows: [{ ...foto(null), metadata: null }] }) };
-    const entrada = { tenantId: "org-1", conversationId: "c1", inboundMessageId: "m1" };
-    expect((await loadInboundForJob(db as never, entrada, false))?.body).toBe(MARCADOR_IMAGEM_NAO_VISTA);
-    expect((await loadInboundForJob(db as never, entrada))?.body).toContain(DESCRICAO);
+  it("the line that the shift responds to (loadInboundForJob) also becomes the warning", async () => {
+    const db = { query: async () => ({ rows: [{ ...photo(null), metadata: null }] }) };
+    const entry = { tenantId: "org-1", conversationId: "c1", inboundMessageId: "m1" };
+    expect((await loadInboundForJob(db as never, entry, false))?.body).toBe(MARCADOR_IMAGEM_NAO_VISTA);
+    expect((await loadInboundForJob(db as never, entry))?.body).toContain(DESCRIPTION);
   });
 });
 
-describe("a imagem nativa (multimodal) também respeita a opção", () => {
+describe("the native image (multimodal) also respects the option", () => {
   const admin = {
     storage: {
       from: () => ({
@@ -152,21 +152,21 @@ describe("a imagem nativa (multimodal) também respeita a opção", () => {
   const img = { direction: "inbound" as const, body: "x", sent_at: "t", type: "image", media_storage_path: "o/c/m.jpg", media_mime: "image/jpeg" };
   const pdf = { ...img, type: "document", media_storage_path: "o/c/m.pdf", media_mime: "application/pdf" };
 
-  it("sem visão: nenhuma imagem vai ao modelo", async () => {
+  it("no view: no image goes to model", async () => {
     const parts = await buildNativeMediaParts({
       messages: [img], provider: "anthropic", model: "claude-sonnet-4-6", multimodalInput: true, verImagens: false, admin: admin as never,
     });
     expect(parts).toEqual([]);
   });
 
-  it("controle: com visão, a imagem vai", async () => {
+  it("control: with vision, the image will", async () => {
     const parts = await buildNativeMediaParts({
       messages: [img], provider: "anthropic", model: "claude-sonnet-4-6", multimodalInput: true, verImagens: true, admin: admin as never,
     });
     expect(parts).toHaveLength(1);
   });
 
-  it("controle: o PDF não muda com a opção", async () => {
+  it("control: PDF does not change with the option", async () => {
     const parts = await buildNativeMediaParts({
       messages: [pdf], provider: "google", model: "gemini-2.5-pro", multimodalInput: true, verImagens: false, admin: admin as never,
     });

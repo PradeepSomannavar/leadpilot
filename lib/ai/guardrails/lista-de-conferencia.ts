@@ -1,35 +1,23 @@
-/**
- * O QUE O SISTEMA CONFERE ANTES DE UMA MENSAGEM SAIR — em linguagem de quem
- * configura.
- */
 
-/** Uma conferência, como ela se apresenta a quem configura o agente. */
+
+
 export interface ConferenciaDeSaida {
-  /** O `name` do gate na cadeia — a chave que casa esta lista com o runtime. */
+
   nome: string;
   rotulo: string;
-  /** O que se perde se ela não existisse. Uma frase, sem jargão. */
+
   oQueProtege: string;
-  /**
-   * `null` = não se desliga, e o texto diz por quê.
-   * Objeto = há escolha real, e o que ela custa vai na tela.
-   */
+
   escolha: { custo: string; consultaModelo: boolean } | null;
-  /** Por que não se desliga. Vazio quando há escolha. */
+
   porQueNaoSeDesliga: string;
-  /**
-   * Sem interruptor NESTA tela, mas com escolha em outra (a conferência de fato
-   * liga no cartão do Jev).
-   */
+
   escolhaEmOutraTela?: string;
-  /** A chave da camada em `org_guardrail_layers`, quando há escolha. */
+
   camada: "promessa_semantica" | "jailbreak" | "afirmacao_clinica" | "restricao_comercial" | null;
 }
 
-/**
- * Na MESMA ORDEM em que rodam. A ordem é informação: a primeira que veta
- * interrompe a cadeia, então quem lê entende por que uma mensagem barrada no …
- */
+
 export const CONFERENCIAS_DE_SAIDA: readonly ConferenciaDeSaida[] = [
   {
     nome: "stop",
@@ -214,7 +202,7 @@ export const CONFERENCIAS_DE_SAIDA: readonly ConferenciaDeSaida[] = [
   },
 ];
 
-/** A conferência de ENTRADA, que não está na cadeia de saída. */
+
 export const CONFERENCIA_DE_ENTRADA: ConferenciaDeSaida = {
   nome: "jailbreak_detect",
   rotulo: "Detect attempts to manipulate the assistant",

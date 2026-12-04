@@ -14,53 +14,53 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const org = "11111111-1111-4111-8111-111111111111";
 const id = "22222222-2222-4222-8222-222222222222";
 
-type Resposta = { data?: unknown; error?: unknown };
+type Answer = { data?: unknown; error?: unknown };
 type Fake = { from: (table: string) => unknown };
 
-/** Um `.from(tabela)` feito pela rota — com o que ele filtrou de verdade. */
-interface Registro {
+
+interface RecordLocal {
   table: string;
   op: string;
   filtros: Record<string, unknown>;
   limit: number;
 }
 
-function fakeAdmin(config: Record<string, Resposta>, registros: Registro[]): Fake {
+function fakeAdmin(config: Record<string, Answer>, records: RecordLocal[]): Fake {
   return {
     from(table: string) {
-      const registro: Registro = { table, op: "select", filtros: {}, limit: 0 };
-      registros.push(registro);
+      const record: RecordLocal = { table, op: "select", filtros: {}, limit: 0 };
+      records.push(record);
       const respond = () =>
-        config[`${table}:${registro.op}`] ?? config[table] ?? { data: null, error: null };
+        config[`${table}:${record.op}`] ?? config[table] ?? { data: null, error: null };
       const chain: Record<string, unknown> = {
         select: () => chain,
-        eq: (campo: string, valor: unknown) => {
-          registro.filtros[campo] = valor;
+        eq: (field: string, value: unknown) => {
+          record.filtros[field] = value;
           return chain;
         },
-        in: (campo: string, valor: unknown) => {
-          registro.filtros[campo] = valor;
+        in: (field: string, value: unknown) => {
+          record.filtros[field] = value;
           return chain;
         },
-        not: (campo: string, _op: string, valor: unknown) => {
-          registro.filtros[`${campo}:not`] = valor;
+        not: (field: string, op: string, value: unknown) => {
+          record.filtros[`${field}:not`] = value;
           return chain;
         },
         order: () => chain,
         limit: () => {
-          registro.limit += 1;
+          record.limit += 1;
           return chain;
         },
         update: () => {
-          registro.op = "update";
+          record.op = "update";
           return chain;
         },
         insert: () => {
-          registro.op = "insert";
+          record.op = "insert";
           return chain;
         },
         delete: () => {
-          registro.op = "delete";
+          record.op = "delete";
           return chain;
         },
         maybeSingle: async () => respond(),
@@ -80,7 +80,7 @@ const cred = {
   api_key_last4: "abcd",
 };
 
-function versao(over: {
+function version(over: {
   id?: string;
   status?: string;
   version_number?: number;
@@ -101,12 +101,12 @@ function versao(over: {
   };
 }
 
-let registros: Registro[] = [];
+let records: RecordLocal[] = [];
 
-function montar(config: Record<string, Resposta>) {
-  registros = [];
+function build(config: Record<string, Answer>) {
+  records = [];
   vi.mocked(createAdminClient).mockReturnValue(
-    fakeAdmin(config, registros) as unknown as ReturnType<typeof createAdminClient>,
+    fakeAdmin(config, records) as unknown as ReturnType<typeof createAdminClient>,
   );
 }
 
@@ -116,15 +116,15 @@ function invocar() {
   });
 }
 
-/** O SELECT de uso da pré-checagem — o único que toca `ai_agent_versions`. */
-function consultaDeUso(): Registro {
-  const r = registros.find((x) => x.table === "ai_agent_versions");
+
+function queryOfUse(): RecordLocal {
+  const r = records.find((x) => x.table === "ai_agent_versions");
   expect(r).toBeDefined();
-  return r as Registro;
+  return r as RecordLocal;
 }
 
-function deleteEmitido(): boolean {
-  return registros.some((x) => x.table === "ai_provider_credentials" && x.op === "delete");
+function deleteEmitted(): boolean {
+  return records.some((x) => x.table === "ai_provider_credentials" && x.op === "delete");
 }
 
 beforeEach(() => {
@@ -136,56 +136,56 @@ beforeEach(() => {
   } as Awaited<ReturnType<typeof requireRole>>);
 });
 
-describe("a pré-checagem do DELETE enxerga o mesmo conjunto da FK", () => {
-  it("filtra só credential_id e organization_id — sem status, sem published_version_id, sem limit", async () => {
-    montar({
+describe("DELETE pre-check sees the same FK set", () => {
+  it("filters only credential_id and organization_id — no status, no published_version_id, no limit", async () => {
+    build({
       "ai_provider_credentials:select": { data: cred, error: null },
       "ai_agent_versions:select": {
-        data: [versao({ status: "superseded", nome: "Triagem" })],
+        data: [version({ status: "superseded", nome: "Triagem" })],
         error: null,
       },
     });
 
-    const res = await invocar();
+    const response = await invocar();
 
-    const uso = consultaDeUso();
-    expect(uso.op).toBe("select");
-    expect(Object.keys(uso.filtros).sort()).toEqual(["credential_id", "organization_id"]);
-    expect(uso.filtros.credential_id).toBe(id);
-    expect(uso.filtros.organization_id).toBe(org);
-    // Um `limit` truncaria a leitura: a pré-checagem veria subconjunto da FK.
-    expect(uso.limit).toBe(0);
-    // E o conjunto que ela viu é mesmo o da FK: a recusa saiu.
-    expect(res.status).toBe(409);
+    const use = queryOfUse();
+    expect(use.op).toBe("select");
+    expect(Object.keys(use.filtros).sort()).toEqual(["credential_id", "organization_id"]);
+    expect(use.filtros.credential_id).toBe(id);
+    expect(use.filtros.organization_id).toBe(org);
+
+    expect(use.limit).toBe(0);
+
+    expect(response.status).toBe(409);
   });
 
-  it("qualquer referência: 409 e o .delete() NEM É EMITIDO — a API não promete o que a FK recusa", async () => {
-    montar({
+  it("any reference: 409 and .delete() IS NOT EMITTED — the API does not promise what FK refuses", async () => {
+    build({
       "ai_provider_credentials:select": { data: cred, error: null },
       "ai_agent_versions:select": {
-        data: [versao({ id: "v3", version_number: 3, status: "superseded", nome: "Triagem" })],
+        data: [version({ id: "v3", version_number: 3, status: "superseded", nome: "Triagem" })],
         error: null,
       },
-      // Se a rota chegasse aqui, o banco diria 23503 — e era exatamente a
-      // promessa mentirosa da #1142.
+
+
       "ai_provider_credentials:delete": { error: { code: "23503", message: "violates" } },
     });
 
-    const res = await invocar();
-    const body = await res.json();
+    const response = await invocar();
+    const body = await response.json();
 
-    expect(res.status).toBe(409);
+    expect(response.status).toBe(409);
     expect(body.error.code).toBe("credential_in_use");
-    expect(deleteEmitido()).toBe(false);
+    expect(deleteEmitted()).toBe(false);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("versão de agente ARQUIVADO também trava — arquivar não apaga versão e a FK não pergunta", async () => {
-    montar({
+  it("ARCHIVED agent version also crashes — archiving does not delete version and FK does not ask", async () => {
+    build({
       "ai_provider_credentials:select": { data: cred, error: null },
       "ai_agent_versions:select": {
         data: [
-          versao({
+          version({
             id: "v2",
             version_number: 2,
             status: "superseded",
@@ -197,37 +197,37 @@ describe("a pré-checagem do DELETE enxerga o mesmo conjunto da FK", () => {
       },
     });
 
-    const res = await invocar();
-    const body = await res.json();
+    const response = await invocar();
+    const body = await response.json();
 
-    expect(res.status).toBe(409);
+    expect(response.status).toBe(409);
     expect(body.error.code).toBe("credential_in_use");
     expect(body.error.message).toContain("Triagem antiga v2");
-    expect(deleteEmitido()).toBe(false);
+    expect(deleteEmitted()).toBe(false);
   });
 
-  it("sem nenhuma referência: 200, a linha sai (delete filtrado por id e org) e audita", async () => {
-    montar({
+  it("without any reference: 200, the line exits (delete filtered by id and org) and audit", async () => {
+    build({
       "ai_provider_credentials:select": { data: cred, error: null },
       "ai_agent_versions:select": { data: [], error: null },
       "ai_provider_credentials:delete": { error: null },
     });
 
-    const res = await invocar();
-    const body = await res.json();
+    const response = await invocar();
+    const body = await response.json();
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(body.data).toEqual({ id, deleted: true, jev_desligado: false });
-    const del = registros.find((x) => x.table === "ai_provider_credentials" && x.op === "delete");
-    expect(del).toBeDefined();
-    expect((del as Registro).filtros).toMatchObject({ id, organization_id: org });
+    const ofThe = records.find((x) => x.table === "ai_provider_credentials" && x.op === "delete");
+    expect(ofThe).toBeDefined();
+    expect((ofThe as RecordLocal).filtros).toMatchObject({ id, organization_id: org });
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "ai.credential_deleted", resourceId: id }),
     );
   });
 
-  it("o banco recusa na corrida (23503): 409 credential_in_use, nunca 500 e nunca 'Remova as versões'", async () => {
-    montar({
+  it("bank refuses on run (23503): 409 credential_in_use, never 500 and never 'Remove versions'", async () => {
+    build({
       "ai_provider_credentials:select": { data: cred, error: null },
       "ai_agent_versions:select": { data: [], error: null },
       "ai_provider_credentials:delete": {
@@ -235,13 +235,13 @@ describe("a pré-checagem do DELETE enxerga o mesmo conjunto da FK", () => {
       },
     });
 
-    const res = await invocar();
-    const body = await res.json();
+    const response = await invocar();
+    const body = await response.json();
 
-    expect(res.status).toBe(409);
+    expect(response.status).toBe(409);
     expect(body.error.code).toBe("credential_in_use");
     expect(body.error.message).not.toContain("Remova as versões");
-    // A saída que EXISTE continua sendo a da #1142: editar no lugar.
+
     expect(body.error.message).toContain("Edit credential");
     expect(audit).not.toHaveBeenCalled();
   });

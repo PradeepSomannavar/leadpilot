@@ -1,98 +1,98 @@
-# Coolify 4.4.6 e o botão "Atualizar agora" atrás do Coolify (14/10/2026)
+# Coolify 4.4.6 and the "Update Now" button behind Coolify (10/14/2026)
 
-Medição feita numa VPS de teste da HostGator (4 vCPU, 8 GB), com um domínio de teste do
-tipo sslip.io. O IP e o domínio foram trocados por `<dominio-de-teste>` nos arquivos de texto.
-Ela completa a de 07/10 ([`../2026-10-07-coolify-consumo/`](../2026-10-07-coolify-consumo/README.md)),
-feita com o Coolify 4.3.23 e o CRM 1.76.0.
+Measurement performed on a test VPS from HostGator (4 vCPU, 8 GB), with a test domain of
+like sslip.io. The IP and domain were changed to `<dominio-de-teste>` in the text files.
+It completes the one on 10/07 ([`../2026-10-07-coolify-consumo/`](../2026-10-07-coolify-consumo/README.md)),
+made with Coolify 4.3.23 and CRM 1.76.0.
 
-## 1. O comando fixado em 4.3.23 quebrou
+## 1. Command fixed in 4.3.23 broke
 
-- O `versions.json` do Coolify dizia `v4 = 4.4.6`. O `install.sh` entregue pelo site é
-  sempre o mais novo e baixa os arquivos de configuração da 4.4. Nessa versão, o tempo real
-  roda dentro do contêiner `coolify`, e o healthcheck consulta `127.0.0.1:6001/up`.
-- `AUTOUPDATE=false bash coolify-install.sh 4.3.23` subiu a imagem 4.3.23 com essa
-  configuração. O resultado foi
-  `ERROR: Coolify container is not healthy after 60s. Status: starting`, o contêiner
-  `coolify` (unhealthy), nenhum `coolify-realtime`, e o servidor `localhost` com
+- Coolify's `versions.json` said `v4 = 4.4.6`. The `install.sh` delivered by the website is
+  always the newest and download the 4.4 configuration files. In this version, real time
+  runs inside the container `coolify`, and healthcheck queries `127.0.0.1:6001/up`.
+- `AUTOUPDATE=false bash coolify-install.sh 4.3.23` uploaded image 4.3.23 with this
+  configuration. The result was
+  `ERROR: Coolify container is not healthy after 60s. Status: starting`, the container
+  `coolify` (unhealthy), none `coolify-realtime`, and the server `localhost` with
   `reachable=false`.
-- Sem número de versão, o mesmo comando instalou a 4.4.6 em 41 s e terminou com
+- Without version number, the same command installed 4.4.6 in 41 s and ended with
   `Coolify is ready!  Installed in 40.8s`.
-- O Docker não foi reiniciado em nenhuma das duas instalações: o `daemon.json` já tinha o
-  pool e a rotação de log que o instalador grava.
+- Docker was not restarted in either installation: `daemon.json` already had the
+  pool and log rotation that the installer writes.
 
-## 2. As telas da 4.4.6 (substituem `docs/saas/coolify-01` … `05`)
+## 2. The 4.4.6 screens (replace `docs/saas/coolify-01` … `05`)
 
-- Registro: os mesmos campos (Name, Email, Password, Password again), com um aviso novo,
-  "Full instance access", e a regra de senha "at least 8 characters with uppercase,
+- Registration: the same fields (Name, Email, Password, Password again), with a new warning,
+  "Full instance access", and the password rule "at least 8 characters with uppercase,
   lowercase, number, and symbol".
-- Assistente: Continue → This machine → caixa "Server is not reachable" com Port 22 →
-  22022 e Check Again → Server e Connection marcados, tela "Project Setup" com
-  Create "My First Project" e Skip setup.
-- Skip setup leva ao painel, com o aviso "No notifications enabled"
+- Assistant: Continue → This machine → "Server is not reachable" box with Port 22 →
+  22022 and Check Again → Server and Connection checked, "Project Setup" screen with
+  Create "My First Project" and Skip setup.
+- Skip setup takes you to the dashboard, with the warning "No notifications enabled"
   (`06-coolify-446-painel-depois-do-skip.png`).
-- O `coolify-proxy` subiu sozinho cerca de 1 min 30 s depois do Check Again e ficou
-  `(healthy)` 5 s depois.
-- O bloco de fechamento do painel do guia deu `3` e `3`. De fora, as portas 8000, 6001 e
-  6002 ficaram sem resposta.
-- A 4.4.6 publica também a porta 8080 do proxy. De fora ela não respondeu (`000`), e o
-  proxy roda com `--api.insecure=false`.
-- Em repouso, numa única leitura, os contêineres do Coolify somaram cerca de 216 MiB.
+- `coolify-proxy` went up alone about 1 min 30 s after Check Again and stayed
+  `(healthy)` 5 s later.
+- The closing block of the guide panel gave `3` and `3`. From the outside, ports 8000, 6001 and
+  6002 remained unanswered.
+- 4.4.6 also publishes proxy port 8080. From outside she did not respond (`000`), and the
+  proxy runs with `--api.insecure=false`.
+- At rest, in a single read, the Coolify containers totaled around 216 MiB.
 
-## 3. Instalação do CRM (clone da tag v1.79.0, bloco do Passo 5)
+## 3. CRM installation (clone of tag v1.79.0, block from Step 5)
 
-- O kit instalou as imagens **1.80.0**, a última release, mesmo com o clone na v1.79.0.
-- O primeiro pedido de certificado ao Let's Encrypt falhou com
-  `acme: error … connection … Error getting validation data`. A porta 80 respondia de fora
-  logo depois.
-- Como o health do app falhou com `tls_recusado`, o instalador terminou com
-  "Quase lá — falta o app responder" e mandou procurar chave no `.env`, que estava certo.
-  O bloco de "Credenciais iniciais" não apareceu, mas o arquivo `.runtime/admin-credentials`
-  existia.
-- Depois de um restart do `coolify-proxy`, o certificado saiu cerca de 3 min depois do
-  primeiro pedido e o health passou a `healthy`. Não se sabe se o restart foi necessário.
-- Rodar o mesmo bloco de novo, com o certificado já emitido, terminou em 21 s com
-  "✓ app no ar e saudável" e as "Credenciais iniciais". O dono não foi duplicado: 1
-  organização e 1 usuário antes e depois.
+- The kit installed the **1.80.0** images, the latest release, even with the clone in v1.79.0.
+- First certificate request to Let's Encrypt failed with
+  `acme: error … connection … Error getting validation data`. Port 80 responded from outside
+  soon after.
+- As the app's health failed with `tls_recusado`, the installer ended with
+  "Almost there — the app just needs to respond" and he told `.env` to look for a key, which was correct.
+  The "Initial Credentials" block did not appear, but the file `.runtime/admin-credentials`
+  existed.
+- After restarting `coolify-proxy`, the certificate came out about 3 minutes after the
+  first request and health became `healthy`. It is not known whether the restart was necessary.
+- Running the same block again, with the certificate already issued, ended in 21 s with
+  "✓ live and healthy app" and "Initial credentials". Owner was not duplicated: 1
+  organization and 1 user before and after.
 
-## 4. O botão "Atualizar agora" (1.79.0 → 1.80.0)
+## 4. The "Update Now" button (1.79.0 → 1.80.0)
 
-A instalação foi levada à 1.79.0 com `update.sh --to v1.79.0 --force` (101 s, saudável).
-Depois disso:
+The installation was pushed to 1.79.0 with `update.sh --to v1.79.0 --force` (101 s, healthy).
+After that:
 
-| Hora (UTC) | O que aconteceu |
+| Time (UTC) | What happened |
 |---|---|
-| 19:55:40 | O rodapé mostra "Nova versão · 1.80.0"; a tela mostra "Versão 1.80.0 disponível" (`01-versao-disponivel.png`) |
-| 19:56:34 | Clique em **Atualizar agora**: "Pedido enviado — esperando o servidor pegar" (`02-pedido-enviado.png`) |
-| 20:00:00 | O agente do kit (cron a cada 5 min) roda `update.sh --to v1.80.0` |
-| 20:00:42 | A tela mostra "Atualizando para a versão 1.80.0", com os passos (`03-atualizando.png`) |
-| 20:00:37–20:01:03 | `/api/v1/health` responde `503`: cerca de 30 s fora do ar (`vigia-health.log`, uma leitura a cada 5 s) |
-| 20:01:08 | `healthy`, versão 1.80.0 |
-| 20:01:13 | "A atualização para a versão 1.80.0 terminou", ainda sem a confirmação do servidor (`04-terminou.png`) |
-| 20:05:14 | "Você está na versão 1.80.0" (`05-na-versao-nova.png`) |
+| 19:55:40 | The footer shows "New version · 1.80.0"; the screen shows "Version 1.80.0 available" (`01-versao-disponivel.png`) |
+| 19:56:34 | Click **Update Now**: "Order sent — waiting for server to pick up" (`02-pedido-enviado.png`) |
+| 20:00:00 | The kit agent (cron every 5 min) runs `update.sh --to v1.80.0` |
+| 20:00:42 | The screen shows "Updating to version 1.80.0", with the steps (`03-atualizando.png`) |
+| 20:00:37–20:01:03 | `/api/v1/health` responds `503`: about 30 s off air (`vigia-health.log`, one reading every 5 s) |
+| 20:01:08 | `healthy`, version 1.80.0 |
+| 20:01:13 | "The update to version 1.80.0 has finished", still without confirmation from the server (`04-terminou.png`) |
+| 20:05:14 | "You are on version 1.80.0" (`05-na-versao-nova.png`) |
 
-Conferido depois:
+Checked later:
 
-- as três imagens ficaram em `:1.80.0`;
-- `API_GW_HTTP_PORT=8001` no `.env` do Supabase;
+- the three images were `:1.80.0`;
+- `API_GW_HTTP_PORT=8001` on `.env` on Supabase;
 - o `api-gw` ficou nas redes `coolify`, `<projeto>-supabase_default` e `<projeto>_supabase`;
-- o app ficou com `traefik.docker.network=coolify`;
-- 1 organização e 1 usuário, como antes;
-- `api/v1/cron/cobranca` no crontab do scheduler: 1;
-- um backup novo em `backups/`.
+- the app was left with `traefik.docker.network=coolify`;
+- 1 organization and 1 user, as before;
+- `api/v1/cron/cobranca` in the scheduler crontab: 1;
+- a new backup at `backups/`.
 
-## 5. A raiz do domínio responde 200
+## 5. Domain root responds 200
 
-Desde 07/10/2026 (commit `3d9274e31`), `/` é a página inicial pública e responde
-`HTTP/2 200`. O sinal de que o CRM está no ar é `/app`, que responde `HTTP/2 307` para o
-login. O guia e o instalador passaram a usar `/app`.
+As of 10/7/2026 (commit `3d9274e31`), `/` is the public home page and responds
+`HTTP/2 200`. The signal that the CRM is on air is `/app`, which responds `HTTP/2 307` to the
+login. The guide and installer now use `/app`.
 
-## 6. Reversão
+## 6. Reversal
 
-A VPS de teste voltou à linha de base guardada antes da medição:
+The test VPS returned to the baseline saved before measurement:
 
-- `authorized_keys` com o mesmo sha;
+- `authorized_keys` with the same sha;
 - nenhuma regra `ctorigdstport` no `DOCKER-USER`;
-- crontab igual;
-- nenhum contêiner, rede ou volume do Coolify ou do CRM;
-- só as imagens desta medição removidas, por lista;
-- logs com senha de teste apagados com `shred`.
+- unchanged crontab;
+- no Coolify or CRM containers, networks, or volumes;
+- only the images from this measurement removed, by list;
+- logs with test password cleared with `shred`.

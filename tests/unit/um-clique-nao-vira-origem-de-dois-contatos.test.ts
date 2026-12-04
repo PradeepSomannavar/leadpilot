@@ -11,78 +11,78 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-type Linha = Record<string, unknown>;
-type Filtro = (linha: Linha) => boolean;
+type Row = Record<string, unknown>;
+type Filter = (row: Row) => boolean;
 
 const ORG = "org-1";
-const NUMERO = "+5511988887777";
+const NUMBER = "+5511988887777";
 
-let tabelas: Record<string, Linha[]> = {};
+let tables: Record<string, Row[]> = {};
 
-/** `coluna` ou `coluna->>chave` (o caminho jsonb que o PostgREST aceita). */
-function valorDe(linha: Linha, coluna: string): unknown {
-  const [col, chave] = coluna.split("->>");
-  const valor = linha[col!];
-  if (chave === undefined) return valor;
-  const dentro = (valor as Linha | null | undefined)?.[chave];
-  return dentro == null ? null : String(dentro);
+
+function functionvalueOfnativecode(row: Row, column: string): unknown {
+  const [col, key] = column.split("->>");
+  const value = row[col!];
+  if (key === undefined) return value;
+  const inside = (value as Row | null | undefined)?.[key];
+  return inside == null ? null : String(inside);
 }
 
-function consulta(tabela: string, tipo: "select" | "update", payload?: Linha) {
-  const filtros: Filtro[] = [];
-  let limite = Infinity;
-  const executar = () => {
-    const casadas = (tabelas[tabela] ?? []).filter((l) => filtros.every((f) => f(l)));
-    if (tipo === "update") for (const l of casadas) Object.assign(l, structuredClone(payload));
-    return casadas.slice(0, limite).map((l) => structuredClone(l));
+function query(table: string, type: "select" | "update", payload?: Row) {
+  const filters: Filter[] = [];
+  let limit = Infinity;
+  const run = () => {
+    const matched = (tables[table] ?? []).filter((l) => filters.every((f) => f(l)));
+    if (type === "update") for (const l of matched) Object.assign(l, structuredClone(payload));
+    return matched.slice(0, limit).map((l) => structuredClone(l));
   };
-  const cadeia: Record<string, unknown> = {
-    eq: (c: string, v: unknown) => (filtros.push((l) => valorDe(l, c) === v), cadeia),
-    is: (c: string, v: unknown) => (filtros.push((l) => (valorDe(l, c) ?? null) === v), cadeia),
-    not: (c: string, _op: string, v: unknown) => (
-      filtros.push((l) => (valorDe(l, c) ?? null) !== v), cadeia
+  const chain: Record<string, unknown> = {
+    eq: (c: string, v: unknown) => (filters.push((l) => functionvalueOfnativecode(l, c) === v), chain),
+    is: (c: string, v: unknown) => (filters.push((l) => (functionvalueOfnativecode(l, c) ?? null) === v), chain),
+    not: (c: string, op: string, v: unknown) => (
+      filters.push((l) => (functionvalueOfnativecode(l, c) ?? null) !== v), chain
     ),
-    gte: (c: string, v: string) => (filtros.push((l) => String(valorDe(l, c)) >= v), cadeia),
-    in: (c: string, vs: unknown[]) => (filtros.push((l) => vs.includes(valorDe(l, c))), cadeia),
-    order: () => cadeia,
-    limit: (n: number) => ((limite = n), cadeia),
-    select: () => cadeia,
+    gte: (c: string, v: string) => (filters.push((l) => String(functionvalueOfnativecode(l, c)) >= v), chain),
+    in: (c: string, vs: unknown[]) => (filters.push((l) => vs.includes(functionvalueOfnativecode(l, c))), chain),
+    order: () => chain,
+    limit: (n: number) => ((limit = n), chain),
+    select: () => chain,
     maybeSingle: async () => {
-      const linhas = executar();
-      return { data: linhas[0] ?? null, count: linhas.length, error: null };
+      const rows = run();
+      return { data: rows[0] ?? null, count: rows.length, error: null };
     },
     then: (resolve: (v: unknown) => void) =>
-      Promise.resolve({ data: executar(), error: null }).then(resolve),
+      Promise.resolve({ data: run(), error: null }).then(resolve),
   };
-  return cadeia;
+  return chain;
 }
 
 const admin = {
-  from: (tabela: string) => ({
-    select: () => consulta(tabela, "select"),
-    update: (payload: Linha) => consulta(tabela, "update", payload),
+  from: (table: string) => ({
+    select: () => query(table, "select"),
+    update: (payload: Row) => query(table, "update", payload),
   }),
-  /** A `fn_estampar_atribuicao_de_anuncio` do baseline: merge, primeiro toque, organização. */
-  async rpc(nome: string, args: Linha) {
-    if (nome !== "fn_estampar_atribuicao_de_anuncio") return { error: { message: nome } };
-    for (const c of tabelas.contacts ?? []) {
-      const meta = c.source_metadata as Linha;
+
+  async rpc(name: string, args: Row) {
+    if (name !== "fn_estampar_atribuicao_de_anuncio") return { error: { message: name } };
+    for (const c of tables.contacts ?? []) {
+      const meta = c.source_metadata as Row;
       if (c.id !== args.p_contact || c.organization_id !== args.p_org || meta.ad_platform != null)
         continue;
       c.source = args.p_platform;
-      c.source_metadata = { ...meta, ...(args.p_metadata as Linha) };
+      c.source_metadata = { ...meta, ...(args.p_metadata as Row) };
     }
     return { error: null };
   },
 } as never;
 
-const contato = (id: string) => tabelas.contacts!.find((c) => c.id === id)!;
-const clique = () => tabelas.meta_ads_click_refs![0]!;
+const contact = (id: string) => tables.contacts!.find((c) => c.id === id)!;
+const click = () => tables.meta_ads_click_refs![0]!;
 
 beforeEach(() => {
   esquecerChaveDaOrigemPorHorario();
   const UTM = { utm_source: "site", utm_campaign: "Landing · Verão" };
-  tabelas = {
+  tables = {
     organizations: [{ id: ORG, settings: { conversions: { site_origin_by_click_time: true } } }],
     meta_ads_click_refs: [
       {
@@ -96,8 +96,8 @@ beforeEach(() => {
         contact_id: null,
       },
     ],
-    ad_tracking_links: [{ id: "link-1", organization_id: ORG, whatsapp_e164: NUMERO }],
-    channel_sessions: [{ id: "sessao-1", organization_id: ORG, phone_number: NUMERO }],
+    ad_tracking_links: [{ id: "link-1", organization_id: ORG, whatsapp_e164: NUMBER }],
+    channel_sessions: [{ id: "sessao-1", organization_id: ORG, phone_number: NUMBER }],
     messages: [
       { id: "msg-y", organization_id: ORG, contact_id: "y", direction: "inbound" },
       { id: "msg-x", organization_id: ORG, contact_id: "x", direction: "inbound" },
@@ -112,17 +112,17 @@ beforeEach(() => {
   };
 });
 
-/** O passo 2: Y escreve sem código, e o card dele nasce copiando a origem. */
-async function yDeduzOClique() {
+
+async function yDeduzClick() {
   await casarOrigemPorHorario(admin, {
     organizationId: ORG,
     contactId: "y",
     messageId: "msg-y",
     channelSessionId: "sessao-1",
   });
-  // O que `garantirLeadDaConversa` faz com contato `source = "site"`.
-  const y = contato("y");
-  tabelas.crm_leads!.push({
+
+  const y = contact("y");
+  tables.crm_leads!.push({
     id: "card-y",
     organization_id: ORG,
     contact_id: "y",
@@ -132,8 +132,8 @@ async function yDeduzOClique() {
   });
 }
 
-/** O passo 3: X chega com o `[ref:]` — o mesmo caminho de `guardarOrigemDaPagina`. */
-async function xProvaOClique() {
+
+async function xProofClick() {
   const casado = await casarClickRef(admin, ORG, "K7M2P9", "x");
   expect(casado, "o código de X não casou").not.toBeNull();
   await estamparOrigemDaPagina(admin, ORG, "x", {
@@ -142,55 +142,55 @@ async function xProvaOClique() {
   });
 }
 
-describe("Y deduz o clique pelo horário, depois X o prova com o [ref:]", () => {
-  it("a premissa: a dedução deu o clique e a origem do site a Y", async () => {
-    await yDeduzOClique();
+describe("Y deduces the click from the time, then X proves it with [ref:]", () => {
+  it("the premise: the deduction gave the click and the origin of the website to Y", async () => {
+    await yDeduzClick();
 
-    expect(clique().contact_id).toBe("y");
-    expect(clique().matched_at).toBeNull();
-    expect(contato("y").source).toBe("site");
-    expect(contato("y").source_metadata).toMatchObject({
+    expect(click().contact_id).toBe("y");
+    expect(click().matched_at).toBeNull();
+    expect(contact("y").source).toBe("site");
+    expect(contact("y").source_metadata).toMatchObject({
       origem_inferida_por: "horario",
       utm_campaign: "Landing · Verão",
     });
   });
 
-  it("no fim, só X tem a origem daquele clique", async () => {
-    await yDeduzOClique();
-    await xProvaOClique();
+  it("In the end, only X has the origin of that click", async () => {
+    await yDeduzClick();
+    await xProofClick();
 
-    expect(clique().contact_id).toBe("x");
-    expect(clique().matched_at).not.toBeNull();
-    expect(contato("x").source).toBe("site");
-    expect(contato("x").source_metadata).toMatchObject({ utm_campaign: "Landing · Verão" });
+    expect(click().contact_id).toBe("x");
+    expect(click().matched_at).not.toBeNull();
+    expect(contact("x").source).toBe("site");
+    expect(contact("x").source_metadata).toMatchObject({ utm_campaign: "Landing · Verão" });
 
-    // Y volta a ser o que era: sem origem, sem UTM, com o que já tinha antes.
-    expect(contato("y").source).toBe("whatsapp");
-    expect(contato("y").source_metadata).toEqual({ waha_chat_id: "y@c.us" });
+
+    expect(contact("y").source).toBe("whatsapp");
+    expect(contact("y").source_metadata).toEqual({ waha_chat_id: "y@c.us" });
   });
 
-  it("o card de Y, que copiou a origem ao nascer, também a perde", async () => {
-    await yDeduzOClique();
-    await xProvaOClique();
+  it("Y's card, which copied its origin at birth, also loses it", async () => {
+    await yDeduzClick();
+    await xProofClick();
 
-    const card = tabelas.crm_leads!.find((l) => l.id === "card-y")!;
+    const card = tables.crm_leads!.find((l) => l.id === "card-y")!;
     expect(card.source).toBe("whatsapp");
     expect(card.source_metadata).toEqual({ waha_chat_id: "y@c.us" });
     expect(card.tags).toEqual([]);
   });
 
-  it("origem PROVADA de outro contato nunca é desfeita por este caminho", async () => {
-    // Y tem origem do site por código (sem `origem_inferida_por`) e, por
-    // qualquer razão, aparece como dono do clique: nada dele é tocado.
-    const y = contato("y");
+  it("PROVEN origin of another contact is never undone by this path", async () => {
+
+
+    const y = contact("y");
     y.source = "site";
     y.source_metadata = { ad_platform: "site", origem: "site", utm_campaign: "Other" };
-    clique().contact_id = "y";
+    click().contact_id = "y";
 
-    await xProvaOClique();
+    await xProofClick();
 
-    expect(contato("y").source).toBe("site");
-    expect(contato("y").source_metadata).toEqual({
+    expect(contact("y").source).toBe("site");
+    expect(contact("y").source_metadata).toEqual({
       ad_platform: "site",
       origem: "site",
       utm_campaign: "Other",

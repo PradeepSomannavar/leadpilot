@@ -5,71 +5,71 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_SESSION, lastLine, seedGov, sql } from "./gov-helpers";
 
-const MARCADOR_INICIO = "-- ---- Índice de Atrito + DEMANDAS";
-/** Todo rótulo de bloco do apêndice tem esta forma; o próximo encerra o nosso. */
-const MARCADOR_PROXIMO = "\n-- ---- ";
+const MARCADOR_START = "-- ---- Índice de Atrito + DEMANDAS";
 
-/** O bloco do apêndice que o `update.sh` re-aplica, lido do arquivo de verdade. */
-function blocoDoApendice(): string {
+const MARCADOR_NEXT = "\n-- ---- ";
+
+
+function blockOfAppendix(): string {
   const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
-  const inicio = baseline.indexOf(MARCADOR_INICIO);
-  if (inicio < 0) {
-    throw new Error(`marcador ${MARCADOR_INICIO} não encontrado em supabase/baseline.sql`);
+  const start = baseline.indexOf(MARCADOR_START);
+  if (start < 0) {
+    throw new Error(`marcador ${MARCADOR_START} não encontrado em supabase/baseline.sql`);
   }
-  const fim = baseline.indexOf(MARCADOR_PROXIMO, inicio + MARCADOR_INICIO.length);
-  const bloco = fim < 0 ? baseline.slice(inicio) : baseline.slice(inicio, fim);
-  if (!/delete from public\.demandas d/.test(bloco)) {
+  const end = baseline.indexOf(MARCADOR_NEXT, start + MARCADOR_START.length);
+  const block = end < 0 ? baseline.slice(start) : baseline.slice(start, end);
+  if (!/delete from public\.demandas d/.test(block)) {
     throw new Error("bloco extraído não contém a auto-cura (extração quebrada)");
   }
-  return bloco;
+  return block;
 }
 
-// Namespace pela migration (0392); `dddd` para não colidir com o arquivo irmão.
-const CASOS = [
+
+const CASES = [
   { caso: "controle", ct: "0392dddd-0000-4000-8000-000000000001", cv: "0392dddd-1111-4000-8000-000000000001", dup: "0392dddd-2222-4000-8000-000000000001" },
   { caso: "vigente", ct: "0392dddd-0000-4000-8000-000000000002", cv: "0392dddd-1111-4000-8000-000000000002", dup: "0392dddd-2222-4000-8000-000000000002" },
   { caso: "mensagem", ct: "0392dddd-0000-4000-8000-000000000003", cv: "0392dddd-1111-4000-8000-000000000003", dup: "0392dddd-2222-4000-8000-000000000003" },
   { caso: "checkpoint", ct: "0392dddd-0000-4000-8000-000000000004", cv: "0392dddd-1111-4000-8000-000000000004", dup: "0392dddd-2222-4000-8000-000000000004" },
 ] as const;
-const [CONTROLE, VIGENTE, MENSAGEM, CHECKPOINT] = CASOS;
-const REFERENCIADAS = [VIGENTE, MENSAGEM, CHECKPOINT];
+const [CONTROL, CURRENT, MESSAGE, CHECKPOINT] = CASES;
+const REFERENCIADAS = [CURRENT, MESSAGE, CHECKPOINT];
 
-/** Re-aplica o bloco numa transação revertida e devolve quantas demandas o contato tem depois. */
-function demandasDepoisDeReaplicar(contato: string): number {
-  const saida = sql(`
+
+function requestsAfterOfReaplicar(contact: string): number {
+  const output = sql(`
     begin;
-    ${blocoDoApendice()}
-    select count(*) from public.demandas where contact_id = '${contato}';
+    ${blockOfAppendix()}
+    select count(*) from public.demandas where contact_id = '${contact}';
     rollback;
   `);
-  const numeros = saida
+  const numbers = output
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => /^\d+$/.test(l));
-  const ultimo = numeros[numeros.length - 1];
-  if (ultimo === undefined) throw new Error(`nenhuma contagem na saída do psql: ${saida}`);
-  return Number(ultimo);
+  const last = numbers[numbers.length - 1];
+  if (last === undefined) throw new Error(`nenhuma contagem na saída do psql: ${output}`);
+  return Number(last);
 }
 
-function contar(consulta: string): number {
-  return Number(lastLine(sql(consulta)));
+function count(query: string): number {
+  return Number(lastLine(sql(query)));
 }
 
 beforeAll(() => {
   seedGov();
-  const contatos = CASOS.map((c) => `'${c.ct}'`).join(", ");
-  const conversas = CASOS.map((c) => `'${c.cv}'`).join(", ");
+  const contacts = CASES.map((c) => `'${c.ct}'`).join(", ");
+  const conversations = CASES.map((c) => `'${c.cv}'`).join(", ");
   sql(`
-    delete from public.lead_checkpoints where contact_id in (${contatos});
-    delete from public.demanda_conversas where conversation_id in (${conversas});
-    delete from public.demandas where contact_id in (${contatos});
-    delete from public.messages where conversation_id in (${conversas});
-    delete from public.conversations where id in (${conversas});
-    delete from public.contacts where id in (${contatos});
+    delete from public.lead_checkpoints where contact_id in (${contacts});
+    delete from public.demanda_conversas where conversation_id in (${conversations});
+    delete from public.demandas where contact_id in (${contacts});
+    delete from public.messages where conversation_id in (${conversations});
+    delete from public.conversations where id in (${conversations});
+    delete from public.contacts where id in (${contacts});
   `);
-  // A 'inbound' vem do trigger da entrada, pelo caminho de produção; a
-  // duplicata nasce DEPOIS, como o `update.sh` antigo a criava.
-  for (const c of CASOS) {
+
+
+  for (const c of CASES) {
     sql(`
       insert into public.contacts (id, organization_id, display_name)
         values ('${c.ct}', '${GOV_ORG}', 'Cura poupa referenciada - ${c.caso}');
@@ -88,44 +88,44 @@ beforeAll(() => {
         values ('${GOV_ORG}', '${c.dup}', '${c.cv}');
     `);
   }
-  // O que o passo 2 e o passo 4 da 0222 fazem quando a duplicata vence, e o
-  // checkpoint do turno que o agente grava com a demanda vigente.
+
+
   sql(`
-    update public.conversations set current_demanda_id = '${VIGENTE.dup}' where id = '${VIGENTE.cv}';
-    update public.messages set demanda_id = '${MENSAGEM.dup}' where conversation_id = '${MENSAGEM.cv}';
+    update public.conversations set current_demanda_id = '${CURRENT.dup}' where id = '${CURRENT.cv}';
+    update public.messages set demanda_id = '${MESSAGE.dup}' where conversation_id = '${MESSAGE.cv}';
     insert into public.lead_checkpoints (organization_id, contact_id, conversation_id, demanda_id)
       values ('${GOV_ORG}', '${CHECKPOINT.ct}', '${CHECKPOINT.cv}', '${CHECKPOINT.dup}');
   `);
 });
 
-describe("a auto-cura da 0392 poupa a duplicata que já é referência", () => {
-  it("precondição: cada contato tem a 'inbound' do trigger e a duplicata", () => {
-    for (const c of CASOS) {
-      expect(contar(`select count(*) from public.demandas where contact_id = '${c.ct}';`)).toBe(2);
+describe("the self-healing of 0392 saves the duplicate that is already a reference", () => {
+  it("precondition: each contact has the 'inbound' trigger and the duplicate", () => {
+    for (const c of CASES) {
+      expect(count(`select count(*) from public.demandas where contact_id = '${c.ct}';`)).toBe(2);
     }
-    // Nenhuma referência à duplicata do controle: é ele que prova que a cura roda.
+
     expect(
-      contar(`
-        select (select count(*) from public.conversations where current_demanda_id = '${CONTROLE.dup}')
-             + (select count(*) from public.messages where demanda_id = '${CONTROLE.dup}');
+      count(`
+        select (select count(*) from public.conversations where current_demanda_id = '${CONTROL.dup}')
+             + (select count(*) from public.messages where demanda_id = '${CONTROL.dup}');
       `),
     ).toBe(0);
   });
 
-  it("controle: a duplicata que ninguém referencia sai", () => {
-    expect(demandasDepoisDeReaplicar(CONTROLE.ct)).toBe(1);
+  it("control: the duplicate that no one references leaves", () => {
+    expect(requestsAfterOfReaplicar(CONTROL.ct)).toBe(1);
   });
 
-  it.each(REFERENCIADAS)("a duplicata referenciada fica ($caso)", ({ ct, dup }) => {
-    // A referência plantada está lá — sem ela o caso fica verde por vácuo.
+  it.each(REFERENCIADAS)("the referenced duplicate is ($case)", ({ ct, dup }) => {
+
     expect(
-      contar(`
+      count(`
         select (select count(*) from public.conversations where current_demanda_id = '${dup}')
              + (select count(*) from public.messages where demanda_id = '${dup}')
              + (select count(*) from public.lead_checkpoints where demanda_id = '${dup}');
       `),
     ).toBeGreaterThan(0);
-    // Apagada, a referência viraria NULL por `on delete set null`.
-    expect(demandasDepoisDeReaplicar(ct)).toBe(2);
+
+    expect(requestsAfterOfReaplicar(ct)).toBe(2);
   });
 });

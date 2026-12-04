@@ -1,72 +1,72 @@
 #!/usr/bin/env bash
-# test-update-com-dados.sh — o `update.sh` do cliente roda sobre um banco COM
-# DADOS, e nada neste repo exercitava isso.
+# test-update-com-dados.sh — the customer's `update.sh` runs against a database WITH
+# DATA, and nothing in this repo exercised that.
 #
-# ## O que este script prova, e por que nenhum outro prova
+# ## What this script proves, and why no other proves it
 #
-# `pnpm test:db` aplica o `baseline.sql` duas vezes num Postgres efêmero e
-# VAZIO. Isso mede idempotência de DDL — e o próprio `CLAUDE.md` diz que não é a
-# mesma coisa que idempotência de DDL SOBRE DADOS:
+# `pnpm test:db` applies `baseline.sql` twice to an ephemeral and
+# EMPTY Postgres. This measures DDL idempotence — and `CLAUDE.md`
+# himself says that it is not the same thing as DDL idempotence OVER DATA:
 #
 #   "pnpm test:db aplica o baseline num banco VAZIO. Ele mede idempotência de
 #    DDL, não de DDL sobre dados. Constraint que só quebra com linha existente
 #    NÃO é pega ali."
 #
-# O caminho real do cliente é outro: o `update.sh` re-aplica o `baseline.sql`
-# num banco que já atende gente. Uma constraint nova que os dados dele violem,
-# um `add column not null` sem default, um `drop column` sobre coluna
-# preenchida — nada disso aparece no banco vazio, e tudo aparece no dele.
+# The customer's real path is different: `update.sh` re-applies `baseline.sql`
+# to a database that already serves people. A new constraint that his data
+# violates, a `add column not null` without default, a `drop column` on a filled
+# column — none of this appears in the empty database, and everything appears in his.
 #
-# Este script fecha essa lacuna: aplica o baseline (install), SEMEIA dados que
-# exercitam as constraints, e re-aplica (update) com ON_ERROR_STOP=1.
+# This script closes this gap: applies the baseline (install), SEEDS data
+# that exercises the constraints, and re-applies (update) with ON_ERROR_STOP=1.
 #
-# ⚠️ A flag na segunda passada é o ponto inteiro. O `update.sh` real roda SEM
-# ela e filtra erro por texto — então lá um erro fora da lista passa despercebido.
-# Aqui a flag transforma "re-aplicar terminou" em "re-aplicar não errou", que é
-# a diferença que a issue #184 mediu (301 erros dentro de um verde).
+# ⚠️ The flag on the second pass is the whole point. The real `update.sh` runs
+# WITHOUT it and filters error by text — so an error outside the list goes
+# unnoticed. Here the flag transforms "re-aplicar terminou" into "re-aplicar não
+# errou", which is the difference that issue #184 measured (301 errors within a green one).
 #
-# ## O ESTADO do objeto entre as duas passadas (issue #1086)
+# ## The STATE of the object between the two passes (issue #1086)
 #
-# Desde a #1086 ele também mede o estado de um objeto, e não só o texto do
-# baseline: o `pg_class.oid` da view `calendar_selected_external_events`. O que a
-# view tem na forma alvo (`create or replace view`) PRESERVA o OID; o `drop` +
-# `create` que os blocos 0225/0261 faziam a cada passada trocava — o objeto era
-# apagado e recriado a cada `update.sh`. A prova da ida (clone antigo, com
-# `select e.*` e o `title`, continua migrando) mora aqui pelo mesmo motivo que a
-# da volta: é o único lugar que re-aplica o arquivo inteiro sobre um banco que já
-# tem objeto e dado.
+# Since #1086 it also measures the state of an object, and not just the baseline
+# text: the `pg_class.oid` of the `calendar_selected_external_events` view. What
+# the view has in the target form (`create or replace view`) PRESERVES the OID;
+# the `drop` + `create` that the 0225/0261 blocks made with each pass was
+# exchanged — the object was erased and recreated with each `update.sh`. The proof
+# for the outward journey (old clone, with `select e.*` and `title`, continues to
+# migrate) lives here for the same reason as the one for the return: it is the only
+# place that re-applies the entire file to a database that already has an object and data.
 #
-# ## Como esta lacuna foi descoberta
+# ## How this gap was discovered
 #
-# Por acidente, em 2026-08-27: para gerar `database.types.ts` de uma fonte fiel,
-# alguém precisou aplicar o baseline atual num Supabase com dados. Deu exit 0 —
-# o que é ótimo, e o problema é que ninguém sabia, porque ninguém tinha rodado.
+# By accident, in 2026-08-27: to generate `database.types.ts` from a faithful
+# source, someone needed to apply the current baseline to a Supabase with data. It
+# exited 0 — which is great, and the problem is that no one knew, because no one had run it.
 #
-# ## O que ele NÃO prova
+# ## What it DOESN’T prove
 #
-# Não sobe um Supabase completo: usa o `pgvector/pgvector` na major do piso,
-# com o mesmo prelude de stubs do `scripts/test-db.sh`. O que faltava ao
-# `test:db` eram os DADOS, não o `storage` — e trocar o container por um stack
-# inteiro custaria minutos e brigaria por porta com quem estiver trabalhando.
-# Se um dia a diferença virar o `storage`, este script precisa mudar de base.
+# Don't go up a complete Supabase: use `pgvector/pgvector` in the floor
+# major, with the same stub prelude as `scripts/test-db.sh`. What `test:db`
+# was missing was DATA, not `storage` — and changing the container for an
+# entire stack would cost minutes and fight over the port with whoever was
+# working. If one day the difference becomes `storage`, this script needs to change base.
 #
-# ## Quem chama
+# ## Who calls
 #
-# O job `invariants` do CI (`pnpm test:db:update`), nas DUAS majors da matriz
-# (pg15 e pg17) — a variável de major é a mesma dos dois scripts.
+# The CI job `invariants` (`pnpm test:db:update`), in the TWO majors of the
+# matrix (pg15 and pg17) — the major variable is the same in both scripts.
 #
-# Uso:  pnpm test:db:update          (= bash scripts/test-update-com-dados.sh)
-#       TEST_DB_IMAGE=pgvector/pgvector:pg17 pnpm test:db:update   # outra major
-# Requisito: Docker rodando. Não toca no seu banco nem nos seus contêineres.
+# Usage: pnpm test:db:update (= bash scripts/test-update-com-dados.sh)
+#       TEST_DB_IMAGE=pgvector/pgvector:pg17 pnpm test:db:update   # another major version
+# Requirement: Docker running. It doesn't touch your database or your containers.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BASELINE="$ROOT/supabase/baseline.sql"
 CONTAINER="deskcomm-update-dados-$$"
-# A major, pelo mesmo mecanismo do `scripts/test-db.sh` (o comentário longo
-# está lá): quem PEDE escolhe, quem não pede fica no PISO. Assim o mesmo script
-# serve às duas pontas — a versão que prometemos suportar (pg15, padrão) e a que
-# gerou o `pg_dump` do baseline (pg17, o que a matriz do CI passa).
+# The major one, through the same mechanism as `scripts/test-db.sh` (the long
+# comment is there): whoever ASKS chooses, whoever doesn't ask stays on the FLOOR. So
+# the same script serves both ends — the version we promised to support (pg15, default)
+# and the one that generated the baseline `pg_dump` (pg17, what the CI matrix passes).
 IMAGE="${TEST_DB_IMAGE:-pgvector/pgvector:pg15}"
 
 [ -f "$BASELINE" ] || { echo "FATAL: $BASELINE não encontrado" >&2; exit 1; }
@@ -97,10 +97,10 @@ done
 
 psql_stop() { docker exec -i "$CONTAINER" psql -U postgres -d postgres -q -v ON_ERROR_STOP=1 -f -; }
 
-# ── instrumentos da view de ocupação (issue #1086) ───────────────────────────
-# Os três leem o ESTADO do banco, e é isso que os faz valer: `create or replace
-# view` preserva `pg_class.oid`, `drop` + `create` troca. Sem OID medido, "a view
-# não foi recriada" seria relato sobre o texto do baseline, não prova.
+# ── occupancy view instruments (issue #1086) ───────────────────────────
+# The three read the STATE of the database, and that's what makes them count: `create
+# or replace view` preserves `pg_class.oid`, `drop` + `create` exchanges. Without OID
+# measured, "a view não foi recriada" would be reporting on the baseline text, not proof.
 oid_da_view() {
   docker exec "$CONTAINER" psql -U postgres -d postgres -tAc "
     select c.oid from pg_class c
@@ -118,10 +118,10 @@ colunas_da_view() {
        and a.attnum > 0 and not a.attisdropped;"
 }
 
-# A view expõe a coluna `title`? É o que separa a forma antiga (`select e.*`, da
-# v1.26.0) da forma alvo, e o que a guarda de forma dos blocos 0225/0261 lê para
-# decidir se derruba. Vírgula nos dois lados: casa a coluna inteira, não pedaço de
-# nome.
+# Does the view expose the `title` column? It's what separates the old
+# shape (`select e.*`, from v1.26.0) from the target shape, and what
+# the shape guard of 0225/0261 blocks reads to decide whether to drop
+# it. Comma on both sides: matches the entire column, not part of the name.
 tem_title() {
   case ",$(colunas_da_view)," in
     *,title,*) return 0 ;;
@@ -130,26 +130,26 @@ tem_title() {
 }
 
 echo "==> prelude (os stubs que um Postgres cru não tem)"
-# Extraído do scripts/test-db.sh em vez de duplicado: prelude que diverge do
-# harness mediria um mundo que o gate obrigatório não conhece.
-# O primeiro bloco literal é o prelude. Blocos posteriores gravam o recibo do
-# harness; concatená-los faria o update executar SQL/linhas de shell fora dele.
+# Extracted from scripts/test-db.sh instead of duplicated: prelude that diverges
+# from the harness would measure a world that the mandatory gate does not know
+# about. The first literal block is the prelude. Later blocks record the harness
+# receipt; concatenating them would make the update execute SQL/shell lines outside of it.
 prelude=$(awk -v marco="psql_install <<'SQL'" '$0 == marco { captura=1; next } captura && $0 == "SQL" { exit } captura { print }' "$ROOT/scripts/test-db.sh")
-# Guarda de instrumento: se a extração falhar (o test-db.sh muda de forma), o
-# prelude sai VAZIO e o install falha longe daqui, com um erro que não menciona
-# prelude nenhum. Aconteceu ao escrever este script: o regex sem o apóstrofo
-# final extraiu zero linhas e o sintoma foi `type public.vector does not exist`.
+# Instrument guard: if the extraction fails (the test-db.sh changes shape), the prelude
+# comes out EMPTY and the install fails far from here, with an error that does not
+# mention any prelude. It happened when writing this script: the regex without the trailing
+# apostrophe extracted zero lines and the symptom was `type public.vector does not exist`.
 if [ "$(grep -c 'create extension' <<<"$prelude")" -lt 3 ]; then
   echo "FATAL: a extração do prelude de scripts/test-db.sh falhou (sem 'create extension')." >&2
   echo "       O formato daquele arquivo mudou — conserte o recorte aqui, e não duplique o prelude." >&2
   exit 1
 fi
-# A guarda acima só olha `create extension`, e `alter default privileges` é outra
-# coisa que o prelude carrega e que se perde do mesmo jeito (issue #887). A perda
-# não tem sintoma na hora: o `update` roda, o baseline aplica, e as tabelas do
-# corpo nascem sem o privilégio padrão do Supabase — que é precisamente o mundo
-# em que "o papel X não tem o privilégio Y" fica verde por construção. Uma família
-# por linha, e as três: funções, tabelas e sequences.
+# The guard above only looks at `create extension`, and `alter default privileges`
+# is another thing that the prelude carries and that is lost in the same way
+# (issue #887). The loss has no symptoms at the time: `update` runs, the baseline
+# applies, and the body tables are born without the default privilege of Supabase —
+# which is precisely the world in which "o papel X não tem o privilégio Y" is green
+# by construction. One family per line, and the three: functions, tables and sequences.
 for familia in functions tables sequences; do
   if ! grep -qiE "^alter default privileges .* on ${familia} " <<<"$prelude"; then
     echo "FATAL: a extração do prelude perdeu 'alter default privileges … on ${familia}'." >&2
@@ -228,37 +228,37 @@ linhas=$(docker exec "$CONTAINER" psql -U postgres -d postgres -tAc "
        + (select count(*) from public.calendar_event_types);")
 echo "    ✓ $linhas linhas semeadas (event_types vêm do trigger da 0185)"
 
-# Guarda de vacuidade: um seed que falhasse em silêncio faria o passo seguinte
-# medir exatamente o que o test:db já mede — um banco vazio.
+# Empty guard: a seed that failed silently would make the next step
+# measure exactly what test:db already measures — an empty database.
 [ "${linhas:-0}" -ge 5 ] || {
   echo "FATAL: o seed não produziu dado suficiente ($linhas). Sem dados, este script" >&2
   echo "       vira uma cópia cara do test:db e passa verde sem medir nada novo." >&2
   exit 1
 }
 
-# A IDENTIDADE DO QUE JÁ ESTAVA CERTO (issue #1041).
+# THE IDENTITY OF WHAT WAS ALREADY RIGHT (issue #1041).
 #
-# "A re-aplicação não errou e não perdeu dado" não diz se ela REFEZ trabalho.
-# Um bloco que derruba e recria uma coluna gerada reescreve a tabela inteira sob
-# trava exclusiva, com o app no ar, e termina no mesmo estado: as duas checagens
-# acima continuam verdes. O que denuncia o trabalho refeito é o catálogo:
+# "A re-aplicação não errou e não perdeu dado" doesn't say whether she REDONE
+# work. A block that drops and recreates a generated column rewrites the entire
+# table under exclusive lock, with the app live, and ends in the same state: the
+# two checks above remain green. What betrays the redone work is the catalogue:
 #
-#   - reescrita de tabela troca o `relfilenode`;
-#   - coluna derrubada e recriada gasta um número de coluna (`attnum`) que não
-#     volta, e o Postgres conta coluna apagada no teto de 1600;
-#   - índice, constraint ou view derrubados e recriados ganham OID novo.
+#   - table rewriting changes `relfilenode`;
+#   - Column dropped and recreated uses a column number (`attnum`) that does not
+#     comes back, and the Postgres counts an unlit column on the ceiling of 1600;
+#   - index, constraint or view dropped and recreated gain new OID.
 #
-# Nada disso depende do volume de dados, então a sonda vale no banco pequeno
-# daqui.
+# None of this depends on the volume of data, so
+# the probe is valid in the small database here.
 #
-# ⚠️ É uma LISTA FIXA dos objetos que a #1041 guardou, não uma varredura do
-# arquivo: um bloco novo que derrube e recrie algo fora desta lista nasce
-# invisível aqui, e o verde não afirma nada sobre ele. O apêndice ainda tem
-# outros pares "derruba e recria" — dezenas de CHECK e FK (que revalidam sem
-# reescrever a tabela), policies e gatilhos. (A view
-# `calendar_selected_external_events` tem sonda própria neste script, a da
-# issue #1086.) Para virar catraca, esta sonda teria de varrer o catálogo
-# inteiro, e não é o que ela faz.
+# ⚠️ It's a FIXED LIST of the objects that #1041 has saved, not a scan
+# of the archive: a new block that drops and recreates something outside
+# this list is born invisible here, and the green says nothing about it.
+# The appendix also has other "derruba e recria" pairs — dozens of CHECK
+# and FK (which revalidate without rewriting the table), policies and
+# triggers. (View `calendar_selected_external_events` has its own probe
+# in this script, the one from issue #1086.) To become a ratchet, this
+# probe would have to scan the entire catalog, and that's not what it does.
 identidade() {
   docker exec "$CONTAINER" psql -U postgres -d postgres -tA -c "
     with alvo(item, rel) as (values
@@ -283,8 +283,8 @@ identidade() {
     order by 1;"
 }
 identidade_antes=$(identidade)
-# Guarda de vacuidade: um objeto que não existisse antes compararia AUSENTE com
-# AUSENTE e passaria verde sem medir nada.
+# Emptiness guard: an object that didn't exist before would
+# compare ABSENT with ABSENT and turn green without measuring anything.
 if grep -q 'AUSENTE' <<<"$identidade_antes"; then
   echo "FATAL: a sonda de identidade não achou um dos objetos que ela vigia:" >&2
   grep 'AUSENTE' <<<"$identidade_antes" >&2
@@ -296,8 +296,8 @@ fi
   exit 1
 }
 
-# Guarda de vacuidade do caso #1998: sem os dois provedores e sem preço, o
-# update abaixo passaria verde sem exercitar o backfill 0068.
+# Emptiness guard for the #1998 case: without the two providers and without
+# price, the update below would be green without exercising the 0068 backfill.
 caso_1998=$(docker exec "$CONTAINER" psql -U postgres -d postgres -tAc "
   select (select count(*) from public.ai_models
            where model_id = 'openai/gpt-4o-mini' and deprecated_at is null)
@@ -310,9 +310,9 @@ caso_1998=$(docker exec "$CONTAINER" psql -U postgres -d postgres -tAc "
 }
 
 echo "==> UPDATE: re-aplicando baseline.sql SOBRE OS DADOS, com ON_ERROR_STOP=1"
-# O OID é lido ANTES da passada que o aceite da issue #1086 mede: este banco já
-# está no estado final (o install acabou de rodar), então a view não pode ser
-# derrubada nem recriada daqui em diante.
+# The OID is read BEFORE the pass that the acceptance of issue #1086
+# measures: this database is already in the final state (the install
+# has just run), so the view cannot be dropped or recreated from now on.
 oid_antes=$(oid_da_view)
 [ -n "$oid_antes" ] || {
   echo "FATAL: a view calendar_selected_external_events não existe depois do install." >&2
@@ -375,14 +375,14 @@ fi
 echo "    ✓ $(wc -l <<<"$identidade_depois" | tr -d ' ') objetos com a mesma identidade antes e depois"
 
 echo "==> clone antigo: a view da v1.26.0 (select e.*, com title) tem de continuar migrando"
-# O estado da v1.26.0, no banco: a view com `e.*`. É o ÚNICO caminho em que a
-# guarda derruba a view — de propósito, e uma vez só. Sem ela, `create or replace
-# view` sobre essa forma responde `cannot drop columns from view` e o update do
-# cliente PARA.
+# The status of v1.26.0, in the database: the view with `e.*`. It
+# is the ONLY way in which the guard drops the view — on purpose,
+# and only once. Without it, `create or replace view` thus responds
+# to `cannot drop columns from view` and the client stops updating.
 #
-# Montado à mão em vez de re-aplicar um baseline antigo: o que a guarda lê é a
-# FORMA da view, e é a forma que esta sonda monta. O resto do banco já está no
-# estado final, que é o pior caso para ela (só a view destoa).
+# Assembled by hand instead of re-applying an old baseline: what the guard reads is the
+# SHAPE of the view, and that's the shape this probe assembles. The rest of the database
+# is already in the final state, which is the worst case for it (only the view clashes).
 psql_stop <<'SQL' >/dev/null
 drop view public.calendar_selected_external_events;
 create view public.calendar_selected_external_events with (security_invoker = true) as
@@ -391,8 +391,8 @@ create view public.calendar_selected_external_events with (security_invoker = tr
      and public.fn_google_counts_for_conflicts(e.organization_id, e.connection_id, e.external_calendar_id);
 SQL
 
-# Controle positivo: sem o `title` esta sonda mediria uma view que JÁ estava na
-# forma alvo, e o passo abaixo passaria verde sem exercitar a guarda nenhuma vez.
+# Positive control: without `title` this probe would measure a view that was ALREADY in
+# the target shape, and the step below would turn green without exercising the guard once.
 if ! tem_title; then
   echo "FATAL: a view do clone de teste não expõe a coluna title." >&2
   echo "       Ela não é a forma antiga, então este passo não mede migração nenhuma." >&2

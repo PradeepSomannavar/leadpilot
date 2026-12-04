@@ -1,4 +1,4 @@
-/** A CRIAÇÃO DO CARD NO OUTRO FUNIL — com os anexos (#4544). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createLeadHandler } from "@/app/api/v1/leads/_handler";
@@ -13,32 +13,29 @@ export interface CloneComAnexos {
 }
 
 export interface OpcoesDoClone {
-  /**
-   * Ajustes no payload do clone DEPOIS do `montaPayloadDoClone` — hoje só o
-   * `lead.won`, que anula `retomado_de_lead_id` (a continuação do pós-venda não …
-   */
+
   ajustes?: Record<string, unknown>;
-  /** Injetado no teste; em produção a cópia é sempre pelo cliente de serviço. */
+
   copiarObjeto?: CopiarObjetoDoStorage;
 }
 
 export async function criarCloneNoFunil(
   db: SupabaseClient,
   ctx: HandlerCtx,
-  origem: OrigemParaClonar,
-  etapa: EtapaDoFunil,
-  opcoes: OpcoesDoClone = {},
+  source: OrigemParaClonar,
+  stage: EtapaDoFunil,
+  options: OpcoesDoClone = {},
 ): Promise<CloneComAnexos> {
-  const payload = { ...montaPayloadDoClone(origem, etapa), ...(opcoes.ajustes ?? {}) };
+  const payload = { ...montaPayloadDoClone(source, stage), ...(options.ajustes ?? {}) };
   const clone = await createLeadHandler(db, ctx, payload);
-  const anexos = await copiarAnexosDoClone(
+  const attachments = await copiarAnexosDoClone(
     db,
     {
       organizationId: ctx.organization_id,
-      origemLeadId: origem.id,
+      origemLeadId: source.id,
       destinoLeadId: String(clone.id),
     },
-    opcoes.copiarObjeto ?? copiarObjetoPeloAdmin(),
+    options.copiarObjeto ?? copiarObjetoPeloAdmin(),
   );
-  return { clone, anexos };
+  return { clone, anexos: attachments };
 }

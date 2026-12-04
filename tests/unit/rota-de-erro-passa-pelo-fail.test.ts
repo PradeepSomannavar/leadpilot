@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-const RAIZ = join(__dirname, "..", "..");
+const ROOT = join(__dirname, "..", "..");
 
-const AINDA_A_MAO = [
+const STILL_HAND = [
   "app/api/v1/admin/platform-admins/route.ts",
   "app/api/v1/anuncios/google/[org]/route.ts",
   "app/api/v1/anuncios/meta/[org]/route.ts",
@@ -23,44 +23,44 @@ const AINDA_A_MAO = [
   "app/email-templates/[modelo]/route.ts",
 ];
 
-/** Todos os `route.ts` sob `app/`. */
-function rotas(dir = join(RAIZ, "app")): string[] {
-  const saida: string[] = [];
-  for (const entrada of readdirSync(dir, { withFileTypes: true })) {
-    const caminho = join(dir, entrada.name);
-    if (entrada.isDirectory()) saida.push(...rotas(caminho));
-    else if (entrada.name === "route.ts") saida.push(caminho);
+
+function routes(dir = join(ROOT, "app")): string[] {
+  const output: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) output.push(...routes(path));
+    else if (entry.name === "route.ts") output.push(path);
   }
-  return saida;
+  return output;
 }
 
-function respostasDeErroAMao(fonte: string): number {
-  const construtor = /(NextResponse\.json|new NextResponse|new Response)\(/g;
+function responsesOfErrorHand(source: string): number {
+  const functionObjectnativecode = /(NextResponse\.json|new NextResponse|new Response)\(/g;
   let total = 0;
-  for (let m = construtor.exec(fonte); m; m = construtor.exec(fonte)) {
-    const trecho = fonte.slice(m.index, m.index + 400);
-    if (/status:\s*[45]\d\d/.test(trecho)) total++;
+  for (let m = functionObjectnativecode.exec(source); m; m = functionObjectnativecode.exec(source)) {
+    const excerpt = source.slice(m.index, m.index + 400);
+    if (/status:\s*[45]\d\d/.test(excerpt)) total++;
   }
   return total;
 }
 
-describe("resposta de erro passa pelo fail()", () => {
-  it("nenhuma rota NOVA responde erro por fora do fail()", () => {
-    const fora = rotas()
+describe("error response goes through fail()", () => {
+  it("no NEW route responds to error outside of fail()", () => {
+    const out = routes()
       .map((p) => ({
-        arquivo: relative(RAIZ, p).split(sep).join("/"),
-        n: respostasDeErroAMao(readFileSync(p, "utf8")),
+        arquivo: relative(ROOT, p).split(sep).join("/"),
+        n: responsesOfErrorHand(readFileSync(p, "utf8")),
       }))
       .filter((r) => r.n > 0)
       .map((r) => r.arquivo)
-      .filter((a) => !AINDA_A_MAO.includes(a))
+      .filter((a) => !STILL_HAND.includes(a))
       .sort();
 
-    expect(fora).toEqual([]);
+    expect(out).toEqual([]);
   });
 
-  it("a lista de dívida não envelhece: entrada migrada sai da lista", () => {
-    const migradas = AINDA_A_MAO.filter((a) => respostasDeErroAMao(readFileSync(join(RAIZ, a), "utf8")) === 0);
+  it("the debt list does not age: migrated entry leaves the list", () => {
+    const migradas = STILL_HAND.filter((a) => responsesOfErrorHand(readFileSync(join(ROOT, a), "utf8")) === 0);
 
     expect(migradas).toEqual([]);
   });

@@ -55,63 +55,63 @@ owner: Rafael Melgaço
 
 # EPIC-02 — Tenant Onboarding
 
-> **Para o epic-executor**: leia este arquivo inteiro antes de qualquer wave. Stories em ordem de dependência. Cada story = 1 wave. `Deps:` é lei.
+> **For epic-executor**: read this entire file before any wave. Stories in order of dependency. Each story = 1 wave. `Deps:` is law.
 
 ## 1. Objetivo
 
-Conduzir o admin recém-criado por um wizard de 5 passos (welcome → WhatsApp QR → Nuvemshop OAuth → AI agent default → invite team → done) com state persistente em `organizations.onboarding_state jsonb`, permitindo drop-off/resume em qualquer step. Ao final, o tenant está operacional (canal WORKING, loja conectada, agente AI default ativo, time convidado) e cai em `/app/inbox`.
+Guide the newly created admin through a 5-step wizard (welcome → WhatsApp QR → Nuvemshop OAuth → AI agent default → invite team → done) with persistent state at `organizations.onboarding_state jsonb`, allowing drop-off/resume at any step. At the end, the tenant is operational (WORKING channel, connected store, active default AI agent, guest team) and falls at `/app/inbox`.
 
 ## 2. Resultado esperado (Definition of Done do Epic)
 
-- [ ] Migration `0008_tenant_onboarding_state` aplicada com coluna `onboarding_state jsonb` (default `'{}'`) e `onboarded_at timestamptz` em `organizations`
+- [ ] Migration `0008_tenant_onboarding_state` applied with column `onboarding_state jsonb` (default `'{}'`) and `onboarded_at timestamptz` in `organizations`
 - [ ] Layout `app/(onboarding)/layout.tsx` exibe progress stepper de 5 steps + skip-to-end em DEV (`NODE_ENV !== 'production'`)
 - [ ] Step 1 `/onboarding/welcome` aceita termos, define timezone e display_name → grava `onboarding_state.welcome = { accepted_at, timezone, display_name }`
-- [ ] Step 2 `/onboarding/connect-whatsapp` cria `channel_sessions` row, mostra QR com auto-refresh e atinge status WORKING via polling (R-03 do Spec 03)
-- [ ] Step 3 `/onboarding/connect-nuvemshop` chama Server Action `connectNuvemshop` (R-05 reconciliação) → OAuth → callback marca step done
-- [ ] Step 4 `/onboarding/setup-ai` cria `ai_agents` default (`is_default = true`) com prompt template selecionado
+- [ ] Step 2 `/onboarding/connect-whatsapp` creates `channel_sessions` row, shows QR with auto-refresh and reaches WORKING status via polling (R-03 of Spec 03)
+- [ ] Step 3 `/onboarding/connect-nuvemshop` calls Server Action `connectNuvemshop` (R-05 reconciliation) → OAuth → callback marks step done
+- [ ] Step 4 `/onboarding/setup-ai` creates `ai_agents` default (`is_default = true`) with template prompt selected
 - [ ] Step 5 `/onboarding/invite-team` envia 1+ convites via `inviteMember` Server Action
-- [ ] `/onboarding/done` atualiza `organizations.onboarded_at = now()` e redireciona pra `/app/inbox`
-- [ ] Drop-off em qualquer step → ao re-logar, middleware redireciona pro step incompleto correto
-- [ ] Onboarding completo p95 < 30min em fluxo feliz (métrica do Jornada 4)
+- [ ] `/onboarding/done` updates `organizations.onboarded_at = now()` and redirects to `/app/inbox`
+- [ ] Drop-off at any step → when re-logging, middleware redirects to the correct incomplete step
+- [ ] Complete onboarding p95 < 30min in happy flow (Jornada 4 metric)
 
-## 3. Pré-requisitos
+## 3. Prerequisites
 
-- EPIC-00 e EPIC-01 completos
-- Migrations 0001–0007 aplicadas
-- Variáveis de env: `NUVEMSHOP_CLIENT_ID`, `NUVEMSHOP_APP_ID`, `OAUTH_STATE_SECRET`, `WAHA_BASE_URL`, `WAHA_WEBHOOK_PUBLIC_BASE_URL`, `RESEND_API_KEY` (invites)
-- Dev server em `localhost:3001`
-- Playwright MCP conectado pra QA
+- EPIC-00 and EPIC-01 complete
+- Migrations 0001–0007 applied
+- Env variables: `NUVEMSHOP_CLIENT_ID`, `NUVEMSHOP_APP_ID`, `OAUTH_STATE_SECRET`, `WAHA_BASE_URL`, `WAHA_WEBHOOK_PUBLIC_BASE_URL`, `RESEND_API_KEY` (invites)
+- Dev server at `localhost:3001`
+- Playwright MCP connected to QA
 
 ## 4. Architecture Contracts
 
-### 4.1 Contracts consumidos (de epics anteriores)
+### 4.1 Contracts consumed (from previous epics)
 
-| Contract ID | Tipo | Origem | Como usar |
+| Contract ID | Type | Origin | How to use |
 |---|---|---|---|
 | `auth.user-session` | session | EPIC-01 | `requireAuth()` / `requireOrgAdmin()` |
 | `db.organizations` | db_table | migration 0001 | `RLS via fn_user_org_ids()` |
-| `db.channel_sessions` | db_table | migration 0004 | criada pelo step 2 |
-| `db.ai_agents` | db_table | migration 0007 | criada pelo step 4 |
+| `db.channel_sessions` | db_table | migration 0004 | created by step 2 |
+| `db.ai_agents` | db_table | migration 0007 | created by step 4 |
 | `db.organization_members` | db_table | migration 0001 | invites step 5 |
-| `middleware.ts` | middleware | EPIC-01 | redireciona não-onboarded pra `/onboarding/welcome` |
-| `lib.toast` | infra | EPIC-00 | toasts de erro/sucesso |
-| `infra.tanstack-query` | infra | EPIC-00 | polling do QR status |
+| `middleware.ts` | middleware | EPIC-01 | redirects non-onboarded to `/onboarding/welcome` |
+| `lib.toast` | below | EPIC-00 | error/success toasts |
+| `infra.tanstack-query` | below | EPIC-00 | QR status polling |
 
-### 4.2 Contracts expostos (consumíveis por epics futuros)
+### 4.2 Exposed Contracts (consumable by future epics)
 
-| Contract ID | Tipo | Wave que expõe | Descrição pra consumidores |
+| Contract ID | Type | Wave exposing | Description for consumers |
 |---|---|---|---|
 | `db.organizations.onboarding_state` | db_column | S-02.01 | jsonb `{ welcome?, whatsapp?, nuvemshop?, ai?, team? }` |
-| `db.organizations.onboarded_at` | db_column | S-02.01 | timestamptz; null = ainda em onboarding |
-| `route./onboarding/*` | route_group | S-02.02 | rotas protegidas por auth + redirecionadoras |
+| `db.organizations.onboarded_at` | db_column | S-02.01 | timestamptz; null = still onboarding |
+| `route./onboarding/*` | route_group | S-02.02 | auth-protected routes + redirectors |
 | `ui.<OnboardingStepper>` | react_component | S-02.02 | `props: { steps: 5, current: 1..5 }` |
 | `action.acceptTerms` | server_action | S-02.03 | `(input) => { ok }` grava welcome state |
 | `action.setActiveAgent` | server_action | S-02.06 | `(agentId)` marca ai_agent como default |
 | `action.inviteMember` | server_action | S-02.07 | `(email, role)` cria invite + envia email |
 | `action.connectNuvemshop` | server_action | S-02.05 | reusa contract de Spec 06 §4.2 (R-05) |
-| `event.tenant.onboarded` | domain_event | S-02.08 | emitido em `event_log` quando `onboarded_at` é setado |
+| `event.tenant.onboarded` | domain_event | S-02.08 | issued at `event_log` when `onboarded_at` is set |
 
-## 5. Stories (em ordem de dependência)
+## 5. Stories (in order of dependence)
 
 ---
 
@@ -120,23 +120,23 @@ Conduzir o admin recém-criado por um wizard de 5 passos (welcome → WhatsApp Q
 **Points**: 2 | **Priority**: P0 | **Deps**: (none) | **FR refs**: Spec 01 §9, Jornada 4 (drop-off/resume)
 
 #### Contexto
-Adicionar suporte de state machine persistente ao onboarding. Coluna `onboarding_state jsonb` (default `'{}'`) acumula progresso; `onboarded_at timestamptz` marca conclusão. Schema do jsonb é validado via Zod no Server Action de cada step (não via CHECK no DB — flexibilidade pra evolução).
+Add persistent state machine support to onboarding. Column `onboarding_state jsonb` (default `'{}'`) accumulates progress; `onboarded_at timestamptz` marks completion. jsonb schema is validated via Zod in the Server Action of each step (not via CHECK in the DB — flexibility for evolution).
 
 #### Files to create
-- `supabase/migrations/0008_tenant_onboarding_state.sql` — adiciona colunas + índice parcial
-- `lib/onboarding/state-schema.ts` — Zod schema do `onboarding_state` jsonb
+- `supabase/migrations/0008_tenant_onboarding_state.sql` — add columns + partial index
+- `lib/onboarding/state-schema.ts` — Zod schema from `onboarding_state` jsonb
 
 #### Files to modify
-- `supabase/migrations/MANIFEST.md` — adicionar 0008
+- `supabase/migrations/MANIFEST.md` — add 0008
 - `types/database.ts` (gerado) — regenerar via `mcp__plugin_supabase_supabase__generate_typescript_types`
 
 #### Implementation steps (sequential)
-1. Criar SQL: `alter table public.organizations add column onboarding_state jsonb not null default '{}'::jsonb;`
+1. Create SQL: `alter table public.organizations add column onboarding_state jsonb not null default '{}'::jsonb;`
 2. `alter table public.organizations add column onboarded_at timestamptz;`
-3. Índice parcial: `create index organizations_pending_onboarding_idx on public.organizations (id) where onboarded_at is null;`
+3. Partial index: `create index organizations_pending_onboarding_idx on public.organizations (id) where onboarded_at is null;`
 4. Aplicar migration via `mcp__plugin_supabase_supabase__apply_migration`
 5. Regenerar types
-6. Criar Zod schema em `lib/onboarding/state-schema.ts` com `welcome`, `whatsapp`, `nuvemshop`, `ai`, `team` opcionais
+6. Create Zod schema in `lib/onboarding/state-schema.ts` with `welcome`, `whatsapp`, `nuvemshop`, `ai`, `team` optional
 
 #### Acceptance Criteria
 
@@ -157,12 +157,12 @@ And onboarded_at é NULL
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | db | Migration aplica idempotente | rodar 2× sem erro |
-| t2 | db | Default `'{}'` em rows existentes | UPDATE sem set, depois SELECT |
-| t3 | rls | RLS preexistente segue ativa | SELECT como user de outro org → 0 rows |
-| t4 | types | TS types regenerados expõem novos campos | `import type { Database }` |
+| t1 | db | Migration applies idempotent | run 2× without error |
+| t2 | db | Default `'{}'` in existing rows | UPDATE without set, then SELECT |
+| t3 | rls | Pre-existing RLS remains active | SELECT as user from another org → 0 rows |
+| t4 | types | Regenerated TS types expose new fields | `import type { Database }` |
 
 #### Architecture contracts emitted
 
@@ -181,7 +181,7 @@ exposes:
 
 #### Definition of Done
 - [ ] Migration aplicada via Supabase MCP
-- [ ] Types regenerados, typecheck passa
+- [ ] Types regenerated, typecheck passes
 - [ ] Lint zero erros novos
 - [ ] Commit `feat(EPIC-02): migration onboarding_state [wave 1]`
 
@@ -192,26 +192,26 @@ exposes:
 **Points**: 3 | **Priority**: P0 | **Deps**: S-02.01 | **FR refs**: Jornada 4 §5 (stepper), Spec 09 (App Router patterns)
 
 #### Contexto
-Route group `(onboarding)` com layout próprio (sem sidebar/topbar do app shell). Layout valida auth, lê `onboarding_state`, e exibe `<OnboardingStepper>` no topo. Em DEV, mostra botão "Skip to end" que chama Server Action de stub completando todos os steps com defaults seguros — produtividade sem hack em prod.
+Route group `(onboarding)` with its own layout (without shell app sidebar/topbar). Layout validates auth, reads `onboarding_state`, and displays `<OnboardingStepper>` at the top. In DEV, it shows a "Skip to end" button that calls a stub Server Action, completing all steps with safe defaults — productivity without a hack in prod.
 
 #### Files to create
-- `app/(onboarding)/layout.tsx` — Server Component, lê org + redireciona se já onboarded
+- `app/(onboarding)/layout.tsx` — Server Component, reads org + redirects if already onboarded
 - `app/(onboarding)/_components/OnboardingStepper.tsx` — progress stepper 5 steps
-- `app/(onboarding)/_components/SkipToEndButton.tsx` — só renderiza se `process.env.NODE_ENV !== 'production'`
+- `app/(onboarding)/_components/SkipToEndButton.tsx` — only renders if `process.env.NODE_ENV !== 'production'`
 - `app/(onboarding)/_actions/skip-to-end.ts` — Server Action DEV-only (early return em prod)
 - `lib/onboarding/get-current-step.ts` — pure fn `(state) => 'welcome' | 'whatsapp' | ...`
 
 #### Files to modify
-- `middleware.ts` — se user logado e `onboarded_at IS NULL`, redirecionar pra `/onboarding/${getCurrentStep(state)}` (exceto se já em `/onboarding/*`)
+- `middleware.ts` — if user logged in and `onboarded_at IS NULL`, redirect to `/onboarding/${getCurrentStep(state)}` (unless already at `/onboarding/*`)
 
 #### Implementation steps (sequential)
-1. Criar `lib/onboarding/get-current-step.ts` com regra: primeiro step incompleto
-2. Criar layout que carrega `organization` da sessão + `onboarding_state`
+1. Create `lib/onboarding/get-current-step.ts` with the rule: first incomplete step
+2. Create layout that loads session `organization` + `onboarding_state`
 3. Se `onboarded_at IS NOT NULL` → `redirect('/app/inbox')`
 4. Renderizar `<OnboardingStepper current={...}>` + `{children}`
-5. Renderizar `<SkipToEndButton>` no canto inferior se DEV
-6. Implementar `skipToEnd` action: marca todos os steps como done com stubs + setta `onboarded_at`
-7. Atualizar `middleware.ts` pra redirecionar pendentes
+5. Render `<SkipToEndButton>` in bottom corner if DEV
+6. Implement `skipToEnd` action: marks all steps as done with stubs + arrow `onboarded_at`
+7. Update `middleware.ts` to redirect users with incomplete onboarding
 
 #### Acceptance Criteria
 
@@ -241,12 +241,12 @@ Then redireciona pra "/app/inbox"
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | ui | Stepper mostra 5 steps com current correto | Playwright: `getByRole("list", { name: /onboarding steps/ })` |
-| t2 | a11y | Stepper tem aria-current="step" no atual | inspeção ARIA |
+| t1 | ui | Stepper shows 5 steps with the correct current step | Playwright: `getByRole("list", { name: /onboarding steps/ })` |
+| t2 | a11y | Stepper has aria-current="step" in current | ARIA inspection |
 | t3 | router | Middleware redireciona pendente | Playwright: login + GET `/app/inbox` → 307 → `/onboarding/welcome` |
-| t4 | env | Skip button gated por NODE_ENV | build em prod local + verificar DOM |
+| t4 | env | Skip button gated by NODE_ENV | local prod build + inspect DOM |
 
 #### Architecture contracts emitted
 
@@ -263,9 +263,9 @@ exposes:
 ```
 
 #### Definition of Done
-- [ ] Stepper acessível (axe-core sem violações)
+- [ ] Accessible stepper (axe-core without violations)
 - [ ] Middleware redirect testado em Playwright
-- [ ] Skip button ausente em build de prod
+- [ ] Skip button missing in prod build
 - [ ] Commit `feat(EPIC-02): onboarding layout + stepper [wave 2]`
 
 ---
@@ -275,20 +275,20 @@ exposes:
 **Points**: 3 | **Priority**: P0 | **Deps**: S-02.02 | **FR refs**: Jornada 4 §5, Spec 01 §9.1
 
 #### Contexto
-Primeiro step do wizard. Form com 3 campos: checkbox de aceite de termos, select de timezone (default `America/Sao_Paulo`), input `display_name`. Submit chama Server Action `acceptTerms` que grava `onboarding_state.welcome = { accepted_at, timezone, display_name }` e atualiza `organizations.timezone` e `display_name`. Redireciona pra `/onboarding/connect-whatsapp`.
+First step of the wizard. Form with 3 fields: terms acceptance box, timezone select (default `America/Sao_Paulo`), input `display_name`. Submit calls Server Action `acceptTerms` which writes `onboarding_state.welcome = { accepted_at, timezone, display_name }` and updates `organizations.timezone` and `display_name`. Redirects to `/onboarding/connect-whatsapp`.
 
 #### Files to create
-- `app/(onboarding)/welcome/page.tsx` — Server Component pré-popula form
+- `app/(onboarding)/welcome/page.tsx` — Server Component pre-populates form
 - `app/(onboarding)/welcome/_components/WelcomeForm.tsx` — Client Component (react-hook-form + zod)
 - `app/(onboarding)/welcome/_actions/accept-terms.ts` — Server Action `acceptTerms`
-- `lib/onboarding/timezones.ts` — lista canônica IANA (BR foco)
+- `lib/onboarding/timezones.ts` — IANA canonical list (BR focus)
 
 #### Implementation steps (sequential)
-1. Server Action `acceptTerms({ accepted, timezone, display_name })` valida com Zod
-2. Em transação: `update organizations set timezone = $, display_name = $, onboarding_state = onboarding_state || jsonb_build_object('welcome', ...)`
-3. Emitir `event_log` `onboarding.welcome_completed`
-4. `revalidatePath('/onboarding')` + redirect pro próximo step
-5. Form: checkbox obrigatório, link pros termos abre `/legal/terms` em nova aba
+1. Server Action `acceptTerms({ accepted, timezone, display_name })` validates with Zod
+2. In transaction: `update organizations set timezone = $, display_name = $, onboarding_state = onboarding_state || jsonb_build_object('welcome', ...)`
+3. Emit `event_log` `onboarding.welcome_completed`
+4. `revalidatePath('/onboarding')` + redirect to next step
+5. Form: mandatory checkbox, link to terms opens `/legal/terms` in a new tab
 
 #### Acceptance Criteria
 
@@ -310,12 +310,12 @@ And nenhuma chamada de rede sai
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | Form renderiza 3 campos | Playwright |
-| t2 | api | acceptTerms grava state | DB query pós-submit |
-| t3 | rls | User não consegue alterar org de outro tenant | Server Action chamada com `organizationId` forjado → falha |
-| t4 | resume | F5 após submit não regrava | re-render mostra step 2 |
+| t2 | api | acceptTerms writes state | DB query post-submit |
+| t3 | rls | User cannot change another tenant's org | Server Action call with forged `organizationId` → fails |
+| t4 | summarize | F5 after submit does not rewrite | re-render shows step 2 |
 
 #### Architecture contracts emitted
 
@@ -328,7 +328,7 @@ exposes:
 ```
 
 #### Definition of Done
-- [ ] Form com validação client + server (Zod)
+- [ ] Form with client + server validation (Zod)
 - [ ] Tests Playwright passam
 - [ ] Commit `feat(EPIC-02): step welcome [wave 3]`
 
@@ -339,23 +339,23 @@ exposes:
 **Points**: 5 | **Priority**: P0 | **Deps**: S-02.03 | **FR refs**: Spec 03 §5 QR connect flow
 
 #### Contexto
-Step crítico. Cria `channel_sessions` via Server Action que chama API canônica `POST /api/wa/sessions` (Spec 03 §5.1). UI mostra QR retornado pela WAHA, com auto-refresh a cada 30s, e faz polling (`useQuery` com `refetchInterval: 3000`) em `GET /api/wa/sessions/:id/status` até receber `WORKING`. Quando WORKING, grava `onboarding_state.whatsapp = { session_id, phone_number, connected_at }` e redireciona.
+Critical step. Creates `channel_sessions` via Server Action that calls canonical API `POST /api/wa/sessions` (Spec 03 §5.1). UI shows QR returned by WAHA, with auto-refresh every 30s, and polls (`useQuery` with `refetchInterval: 3000`) on `GET /api/wa/sessions/:id/status` until receiving `WORKING`. When WORKING, writes `onboarding_state.whatsapp = { session_id, phone_number, connected_at }` and redirects.
 
 #### Files to create
-- `app/(onboarding)/connect-whatsapp/page.tsx` — pré-cria sessão se ainda não existe
+- `app/(onboarding)/connect-whatsapp/page.tsx` — pre-create session if it doesn't already exist
 - `app/(onboarding)/connect-whatsapp/_components/QRCodePanel.tsx` — Client, auto-refresh
 - `app/(onboarding)/connect-whatsapp/_components/StatusPoller.tsx` — Client, useQuery
 - `app/(onboarding)/connect-whatsapp/_actions/create-session.ts` — Server Action wrapper
-- `app/(onboarding)/connect-whatsapp/_actions/finalize-whatsapp-step.ts` — marca state quando WORKING
+- `app/(onboarding)/connect-whatsapp/_actions/finalize-whatsapp-step.ts` — sets state when WORKING
 - `hooks/useChannelSessionStatus.ts` — TanStack Query hook
 
 #### Implementation steps (sequential)
-1. Server Action `createSession` chama internamente lib WAHA (mesma do Spec 03 §5.1) — reusar, não duplicar
+1. Server Action `createSession` internally calls lib WAHA (same as Spec 03 §5.1) — reuse, don't duplicate
 2. Page renderiza QR + countdown + spinner "Aguardando scan"
 3. Hook `useChannelSessionStatus(sessionId)` polla `GET /api/wa/sessions/:id/status` 3s
-4. Quando status === 'WORKING' → chama `finalizeWhatsappStep({ session_id })` → grava state + redirect
-5. QR expira a cada 30s → refetch via Server Action `refreshQr({ sessionId })`
-6. Erro `FAILED` → toast erro + botão "Recriar sessão"
+4. When status === 'WORKING' → call `finalizeWhatsappStep({ session_id })` → write state + redirect
+5. QR expires every 30s → refetch via Server Action `refreshQr({ sessionId })`
+6. Error `FAILED` → toast error + "Recreate session" button
 
 #### Acceptance Criteria
 
@@ -389,13 +389,13 @@ And status volta a STARTING
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | QR renderiza | Playwright `getByAltText(/QR Code/)` |
-| t2 | api | Polling roda a cada 3s | network tab Playwright |
+| t2 | api | Polling runs every 3s | network tab Playwright |
 | t3 | flow | Mock webhook WORKING → redirect | injetar update direto no DB + esperar redirect |
-| t4 | resume | F5 não cria sessão duplicada | DB conta apenas 1 row STARTING |
-| t5 | error | FAILED mostra retry | mock erro WAHA |
+| t4 | summarize | F5 does not create duplicate session | DB counts only 1 row STARTING |
+| t5 | error | FAILED shows retry | mock error WAHA |
 
 #### Architecture contracts emitted
 
@@ -411,39 +411,39 @@ exposes:
     schema: "{ session_id, phone_number, connected_at }"
 ```
 
-#### Decisões a registrar
-- Polling 3s no onboarding (não realtime ainda, simplicidade) — refatorar pra realtime se EPIC-03 já estiver pronto
+#### Decisions to record
+- Polling 3s on onboarding (not realtime yet, simplicity) — refactor to realtime if EPIC-03 is already ready
 
 #### Definition of Done
-- [ ] Mock E2E com WORKING simulado passa
-- [ ] Sem regressão na Spec 03 (channel_sessions canon intacto)
+- [ ] Mock E2E with simulated WORKING passes
+- [ ] No regression in Spec 03 (channel_sessions canon intact)
 - [ ] Commit `feat(EPIC-02): step connect-whatsapp [wave 4]`
 
 ---
 
 ### S-02.05 — Step 3 `/onboarding/connect-nuvemshop` (OAuth via Server Action)
 
-**Points**: 4 | **Priority**: P0 | **Deps**: S-02.04 | **FR refs**: Spec 06 §4 (R-05 reconciliação)
+**Points**: 4 | **Priority**: P0 | **Deps**: S-02.04 | **FR refs**: Spec 06 §4 (R-05 reconciliation)
 
 #### Contexto
-Step usa o contract canônico R-05: Server Action `connectNuvemshop` (Spec 06 §4.2) que internamente faz `redirect()` pra Nuvemshop authorize URL. Callback `GET /api/v1/integrations/nuvemshop/callback` (já existente em Spec 06 §4.3) passa a também atualizar `onboarding_state.nuvemshop = { store_id, connected_at }` quando o `state` token contém flag `from_onboarding`. Em caso de retorno com `?status=success`, página mostra banner + auto-avança.
+Step uses the canonical contract R-05: Server Action `connectNuvemshop` (Spec 06 §4.2) which internally does `redirect()` to Nuvemshop authorize URL. Callback `GET /api/v1/integrations/nuvemshop/callback` (already existing in Spec 06 §4.3) now also updates `onboarding_state.nuvemshop = { store_id, connected_at }` when the `state` token contains flag `from_onboarding`. In case of return with `?status=success`, page shows banner + auto-advance.
 
 #### Files to create
-- `app/(onboarding)/connect-nuvemshop/page.tsx` — botão "Conectar loja" + handler de retorno
-- `app/(onboarding)/connect-nuvemshop/_components/NuvemshopConnectButton.tsx` — Client, chama Server Action
-- `app/(onboarding)/connect-nuvemshop/_components/PostConnectBanner.tsx` — exibe status pós-callback
+- `app/(onboarding)/connect-nuvemshop/page.tsx` — "Connect store" button + return handler
+- `app/(onboarding)/connect-nuvemshop/_components/NuvemshopConnectButton.tsx` — Client, calls Server Action
+- `app/(onboarding)/connect-nuvemshop/_components/PostConnectBanner.tsx` — displays post-callback status
 
 #### Files to modify
-- `lib/oauth/state.ts` — adicionar campo opcional `from_onboarding: boolean` no payload
-- `app/api/v1/integrations/nuvemshop/callback/route.ts` — se `from_onboarding`, append em `onboarding_state.nuvemshop` e redirecionar pra `/onboarding/connect-nuvemshop?status=success` (em vez de `/app/integrations/nuvemshop`)
+- `lib/oauth/state.ts` — add optional `from_onboarding: boolean` field in payload
+- `app/api/v1/integrations/nuvemshop/callback/route.ts` — if `from_onboarding`, append to `onboarding_state.nuvemshop` and redirect to `/onboarding/connect-nuvemshop?status=success` (instead of `/app/integrations/nuvemshop`)
 
 #### Implementation steps (sequential)
-1. Botão chama `connectNuvemshop({ from_onboarding: true })` (extender assinatura existente)
+1. Button calls `connectNuvemshop({ from_onboarding: true })` (extend existing subscription)
 2. Server Action embute flag no `state` JWT
-3. Callback detecta flag e roteia destino + grava state
-4. Page lê searchParams e exibe banner sucesso/erro
-5. Em sucesso, auto-avança em 2s pra `/onboarding/setup-ai` (com botão "Continuar agora")
-6. Em erro, mostra mensagem acionável + botão "Tentar novamente"
+3. Callback detects flag and routes destination + writes state
+4. Page reads searchParams and displays success/error banner
+5. On success, auto-advances in 2s to `/onboarding/setup-ai` (with "Continue now" button)
+6. On error, show actionable message + "Try again" button
 
 #### Acceptance Criteria
 
@@ -470,12 +470,12 @@ And UI mostra erro + botão retry
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | flow | OAuth flow completo (sandbox Nuvemshop) | Playwright manual |
 | t2 | unit | state JWT carrega from_onboarding | unit test |
-| t3 | reconciliation | R-05 não quebra fluxo legacy de `/app/integrations/nuvemshop` | rota /app continua funcionando |
-| t4 | error | state expirado → erro acionável | clock skew |
+| t3 | reconciliation | R-05 does not break `/app/integrations/nuvemshop` legacy flow | route /app continues to work |
+| t4 | error | state expired → actionable error | clock skew |
 
 #### Architecture contracts emitted
 
@@ -491,8 +491,8 @@ consumes:
 ```
 
 #### Definition of Done
-- [ ] R-05 reconciliação respeitada (não duplicar Server Action)
-- [ ] Callback retro-compatível com fluxo `/app/integrations/nuvemshop`
+- [ ] R-05 reconciliation respected (do not duplicate Server Action)
+- [ ] Backwards compatible callback with `/app/integrations/nuvemshop` flow
 - [ ] Commit `feat(EPIC-02): step connect-nuvemshop [wave 5]`
 
 ---
@@ -502,22 +502,22 @@ consumes:
 **Points**: 3 | **Priority**: P0 | **Deps**: S-02.05 | **FR refs**: Spec 05 §3.1 (`ai_agents`), Jornada 4 §12
 
 #### Contexto
-Cria primeiro `ai_agents` row do tenant com `is_default = true`. Usuário escolhe entre 2-3 templates de prompt (ex: "Atendimento e-commerce padrão", "Suporte técnico", "Vendas consultivas") e o agente é criado com o `system_prompt` + `config` defaults da Spec 05. Trigger `fn_ai_agents_enforce_single_default` garante unicidade.
+First create `ai_agents` tenant row with `is_default = true`. User chooses between 2-3 prompt templates (e.g. "Standard e-commerce service", "Technical support", "Consultative sales") and the agent is created with the `system_prompt` + `config` defaults from Spec 05. Trigger `fn_ai_agents_enforce_single_default` guarantees uniqueness.
 
 #### Files to create
 - `app/(onboarding)/setup-ai/page.tsx` — lista templates
 - `app/(onboarding)/setup-ai/_components/PromptTemplateSelector.tsx` — radio cards
 - `app/(onboarding)/setup-ai/_actions/create-default-agent.ts` — Server Action
 - `app/(onboarding)/setup-ai/_actions/set-active-agent.ts` — Server Action `setActiveAgent`
-- `lib/ai/prompt-templates.ts` — biblioteca canônica de templates
+- `lib/ai/prompt-templates.ts` — canonical template library
 
 #### Implementation steps (sequential)
 1. `prompt-templates.ts` exporta array `[{ id, name, description, system_prompt }]`
 2. Page renderiza radios + preview do prompt selecionado
-3. Server Action `createDefaultAgent({ template_id })` faz INSERT em `ai_agents` com `is_default=true`, `is_active=true`, `name='Agente Principal'`, `system_prompt` do template, `config` default da Spec 05
-4. `setActiveAgent(agentId)` UPDATE com `is_default=true` (trigger garante unicidade)
-5. Grava `onboarding_state.ai = { agent_id, template_id, configured_at }`
-6. Redireciona pra `/onboarding/invite-team`
+3. Server Action `createDefaultAgent({ template_id })` does INSERT in `ai_agents` with `is_default=true`, `is_active=true`, `name='Agente Principal'`, `system_prompt` from the template, `config` default from Spec 05
+4. `setActiveAgent(agentId)` UPDATE with `is_default=true` (trigger guarantees uniqueness)
+5. Write `onboarding_state.ai = { agent_id, template_id, configured_at }`
+6. Redirect to `/onboarding/invite-team`
 
 #### Acceptance Criteria
 
@@ -537,12 +537,12 @@ Then trigger fn_ai_agents_enforce_single_default mantém apenas 1 default
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | 3 templates renderizam | Playwright |
-| t2 | db | Agente criado com defaults Spec 05 | SELECT pós-submit |
-| t3 | rls | User de outro org não vê | RLS test |
-| t4 | trigger | Single-default garantido | INSERT manual de 2º default → SELECT mostra apenas 1 |
+| t2 | db | Agent created with Spec 05 defaults | SELECT post-submit |
+| t3 | rls | User from another org does not see | RLS test |
+| t4 | trigger | Single-default guaranteed | INSERT manual from 2nd default → SELECT shows only 1 |
 
 #### Architecture contracts emitted
 
@@ -560,7 +560,7 @@ exposes:
 ```
 
 #### Definition of Done
-- [ ] Defaults da Spec 05 §3.1 batem 1:1 com config gravada
+- [ ] Spec 05 §3.1 defaults beat 1:1 with saved config
 - [ ] Commit `feat(EPIC-02): step setup-ai [wave 6]`
 
 ---
@@ -570,7 +570,7 @@ exposes:
 **Points**: 4 | **Priority**: P0 | **Deps**: S-02.06 | **FR refs**: Jornada 4 §15-16, Spec 01 (invites)
 
 #### Contexto
-Form repeater pra convidar 1+ membros (email + role: `agent` | `manager`). Server Action `inviteMember` cria `organization_invites` row + envia email com link assinado (TTL 24h). Validações: email único por org pendente, role válido, mínimo 0 (skippable) máximo 10 nesta tela. Skip permitido (sai como `team.skipped: true`).
+Form repeater to invite 1+ members (email + role: `agent` | `manager`). Server Action `inviteMember` creates `organization_invites` row + sends email with signed link (TTL 24h). Validations: single email per pending org, valid role, minimum 0 (skippable) maximum 10 on this screen. Skip allowed (comes out as `team.skipped: true`).
 
 #### Files to create
 - `app/(onboarding)/invite-team/page.tsx`
@@ -582,13 +582,13 @@ Form repeater pra convidar 1+ membros (email + role: `agent` | `manager`). Serve
 - `lib/email/send-invite.ts` — wrapper Resend
 
 #### Implementation steps (sequential)
-1. Form com `useFieldArray` (1+ rows {email, role})
-2. Submit chama `inviteMember(email, role)` em loop (com idempotency: skip se invite pending pra mesmo email)
-3. Cada invite gera token JWT TTL 24h e dispara email via Resend
-4. UI mostra lista de pendentes com badge "enviado" / "erro"
-5. Botões "Pular" e "Concluir" → `finalizeTeamStep({ skipped: bool })`
+1. Form with `useFieldArray` (1+ rows {email, role})
+2. Submit calls `inviteMember(email, role)` in a loop (with idempotency: skip if invite pending for the same email)
+3. Each invitation generates a JWT token with TTL 24h and sends an email via Resend
+4. UI shows pending list with "sent" / "error" badge
+5. "Skip" and "Finish" buttons → `finalizeTeamStep({ skipped: bool })`
 6. Grava `onboarding_state.team = { invited_count, skipped, finished_at }`
-7. Redireciona pra `/onboarding/done`
+7. Redirect to `/onboarding/done`
 
 #### Acceptance Criteria
 
@@ -615,12 +615,12 @@ Then mostra erro inline "Convite já enviado" e não duplica
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | ui | Adicionar/remover linhas do form | Playwright |
-| t2 | api | inviteMember idempotente | chamar 2× mesmo email |
-| t3 | email | Resend recebe payload correto | mock Resend |
-| t4 | rls | User de outro org não invida | Server Action com orgId forjado falha |
+| t1 | ui | Add/remove form rows | Playwright |
+| t2 | api | inviteMember is idempotent | call 2× with the same email |
+| t3 | email | Resend receives the correct payload | mock Resend |
+| t4 | rls | User from another org does not invite | Server Action with forged orgId fails |
 
 #### Architecture contracts emitted
 
@@ -640,12 +640,12 @@ exposes:
 
 ---
 
-### S-02.08 — `/onboarding/done` + finalização
+### S-02.08 — `/onboarding/done` + completion
 
 **Points**: 2 | **Priority**: P0 | **Deps**: S-02.07 | **FR refs**: Jornada 4 §17-18
 
 #### Contexto
-Página de celebração. Mostra checklist com tudo concluído, CTA "Ir pra Inbox". No mount, Server Action `finalizeOnboarding` setta `organizations.onboarded_at = now()` e emite `event_log` `tenant.onboarded`. Redirect automático em 3s ou via clique. Confetti opcional via `canvas-confetti`.
+Celebration page. Shows checklist with everything completed, CTA "Go to Inbox". On the mount, Server Action `finalizeOnboarding` sets `organizations.onboarded_at = now()` and issues `event_log` `tenant.onboarded`. Automatic redirect in 3s or via click. Optional confetti via `canvas-confetti`.
 
 #### Files to create
 - `app/(onboarding)/done/page.tsx`
@@ -653,12 +653,12 @@ Página de celebração. Mostra checklist com tudo concluído, CTA "Ir pra Inbox
 - `app/(onboarding)/done/_actions/finalize-onboarding.ts` — Server Action
 
 #### Implementation steps (sequential)
-1. Page Server Component verifica que todos os steps anteriores estão completos (else → redirect pro pendente)
-2. Renderiza `<OnboardingDone>` com checklist 5/5 verde
-3. Client Component, no mount, chama `finalizeOnboarding()`
+1. Page Server Component checks that all previous steps are complete (else → redirect pro pending)
+2. Render `<OnboardingDone>` with a green 5/5 checklist
+3. Client Component, on mount, calls `finalizeOnboarding()`
 4. Server Action: `update organizations set onboarded_at = now() where id = $`, `insert into event_log (...) values ('tenant.onboarded', ...)`
-5. Em sucesso, schedule redirect 3s pra `/app/inbox` (ou imediato no clique do CTA)
-6. Confetti dispara 1× no mount (não em reload)
+5. On success, schedule redirect 3s to `/app/inbox` (or immediately on CTA click)
+6. Confetti fires 1× on mount (not on reload)
 
 #### Acceptance Criteria
 
@@ -686,13 +686,13 @@ Then redireciona pra /app/inbox imediato (sem re-emitir evento)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | Checklist 5/5 + CTA | Playwright |
-| t2 | api | onboarded_at setado | DB pós-mount |
-| t3 | event | event_log tem `tenant.onboarded` 1× | SELECT count |
-| t4 | guard | Force-URL com step pendente redireciona | Playwright nav direto |
-| t5 | idempotency | Re-visita não duplica evento | SELECT count = 1 |
+| t2 | api | onboarded_at set | DB post-mount |
+| t3 | event | event_log has `tenant.onboarded` 1× | SELECT count |
+| t4 | guard | Direct URL with an incomplete step redirects | Playwright direct navigation |
+| t5 | idempotency | Re-visit does not duplicate event | SELECT count = 1 |
 
 #### Architecture contracts emitted
 
@@ -707,42 +707,42 @@ exposes:
 
 #### Definition of Done
 - [ ] Auto-redirect 3s funciona
-- [ ] Idempotency: re-visita não duplica evento
+- [ ] Idempotency: re-visit does not duplicate event
 - [ ] Confetti respeita `prefers-reduced-motion`
 - [ ] Commit `feat(EPIC-02): step done + finalize [wave 8]`
 
 ---
 
-## 6. Regression Suite Cumulativo (esperado ao final)
+## 6. Regression Suite Cumulative (expected at the end)
 
-| Categoria | # de tests | Origem |
+| Category | # of tests | Origin |
 |---|---|---|
 | UI rendering (5 steps + done + layout) | 7 | S-02.02..S-02.08 |
-| Server Actions (acceptTerms, createSession, connectNuvemshop, createDefaultAgent, setActiveAgent, inviteMember, finalizeOnboarding) | 7 | idem |
-| RLS isolation (cross-tenant em cada step) | 5 | idem |
-| Resume / drop-off (F5 em cada step preserva estado) | 5 | idem |
+| Server Actions (acceptTerms, createSession, connectNuvemshop, createDefaultAgent, setActiveAgent, inviteMember, finalizeOnboarding) | 7 | ditto |
+| RLS isolation (cross-tenant at each step) | 5 | ditto |
+| Resume / drop-off (F5 in each step preserves state) | 5 | ditto |
 | OAuth flow Nuvemshop (R-05) | 1 | S-02.05 |
 | QR polling → WORKING | 1 | S-02.04 |
 | Migration 0008 sanity | 1 | S-02.01 |
 | **Total** | **27** | |
 
-## 7. Riscos & Mitigações específicos do epic
+## 7. Epic-Specific Risks & Mitigations
 
-| Risco | Severidade | Mitigação |
+| Risk | Severity | Mitigation |
 |---|---|---|
-| Drop-off no QR (WhatsApp não conecta) | Alta | Auto-refresh QR + botão "Recriar sessão" + mensagem clara |
-| OAuth Nuvemshop falha intermitente | Média | Retry button + erro acionável + log do `state` JWT em Sentry |
-| User pula etapa via URL forjada | Média | Layout valida `getCurrentStep(state)` e redireciona |
-| State jsonb cresce sem schema | Média | Zod schema `OnboardingStateSchema` enforce server-side |
-| R-05 fluxo de reconexão regride | Alta | Tests garantem que callback ainda atende `/app/integrations/nuvemshop` legacy |
-| Email invite parar (Resend down) | Baixa | Falha não bloqueia step (UI mostra retry) + invite pode ser reenviado em EPIC-09 |
+| Drop-off on QR (WhatsApp does not connect) | High | Auto-refresh QR + "Recreate session" button + clear message |
+| OAuth Nuvemshop intermittent fault | Average | Retry button + actionable error + `state` JWT log in Sentry |
+| User skips step via forged URL | Average | Layout validates `getCurrentStep(state)` and redirects |
+| State jsonb grows without schema | Average | Zod scheme `OnboardingStateSchema` enforce server-side |
+| R-05 reconnection flow regresses | High | Tests ensure that callback still meets `/app/integrations/nuvemshop` legacy |
+| Email invite to stop (Resend down) | Low | Failure does not block step (UI shows retry) + invite can be resent in EPIC-09 |
 
-## 8. Decisões arquiteturais novas que este epic introduz
+## 8. New architectural decisions this epic introduces
 
-- **ADR-09 (proposto)**: `onboarding_state jsonb` é canon pra wizards multi-step (não criar tabelas separadas pra cada wizard futuro)
-- **ADR-10 (proposto)**: Server Actions canônicas do onboarding ficam em `app/(onboarding)/<step>/_actions/` (colocadas com a UI), não em `app/_actions` global — co-location é regra
+- **ADR-09 (proposed)**: `onboarding_state jsonb` is canon for multi-step wizards (do not create separate tables for each future wizard)
+- **ADR-10 (proposed)**: Onboarding canonical Server Actions are in `app/(onboarding)/<step>/_actions/` (placed with the UI), not in global `app/_actions` — co-location is the rule
 - **ADR-11 (proposto)**: Skip-to-end DEV-only via `process.env.NODE_ENV` check + early-return server-side (defesa em profundidade contra bundling acidental)
-- **R-05 reforçado**: `connectNuvemshop` Server Action é o único caminho UI; `GET /connect` é fallback server-to-server
+- **R-05 hardened**: `connectNuvemshop` Server Action is the only UI path; `GET /connect` is server-to-server fallback
 
 ## 9. Anexos
 

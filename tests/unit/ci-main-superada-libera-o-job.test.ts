@@ -9,21 +9,21 @@ const ALVOS = [
   ["perf.yml", "build-and-size"],
 ] as const;
 
-function politica(arquivo: string, job: string) {
-  const yaml = readFileSync(`.github/workflows/${arquivo}`, "utf8");
-  const inicio = yaml.indexOf(`\n  ${job}:\n`);
-  if (inicio < 0) throw new Error(`Job ausente: ${job}`);
-  const resto = yaml.slice(inicio + 1);
-  const fim = resto.slice(1).search(/\n  [\w-]+:\n/);
-  const bloco = fim < 0 ? resto : resto.slice(0, fim + 1);
-  const grupo = bloco.match(/^ {6}group: (.+)$/m)?.[1];
-  const cancela = bloco.match(/^ {6}cancel-in-progress: (.+)$/m)?.[1];
+function policy(file: string, job: string) {
+  const yaml = readFileSync(`.github/workflows/${file}`, "utf8");
+  const start = yaml.indexOf(`\n  ${job}:\n`);
+  if (start < 0) throw new Error(`Job ausente: ${job}`);
+  const rest = yaml.slice(start + 1);
+  const end = rest.slice(1).search(/\n  [\w-]+:\n/);
+  const block = end < 0 ? rest : rest.slice(0, end + 1);
+  const group = block.match(/^ {6}group: (.+)$/m)?.[1];
+  const cancels = block.match(/^ {6}cancel-in-progress: (.+)$/m)?.[1];
   const workflow = yaml.match(/^name: (.+)$/m)?.[1];
-  if (!grupo || !cancela || !workflow) throw new Error(`Política ausente: ${job}`);
-  return { grupo, cancela, workflow };
+  if (!group || !cancels || !workflow) throw new Error(`Política ausente: ${job}`);
+  return { grupo: group, cancela: cancels, workflow };
 }
 
-type Contexto = {
+type Context = {
   evento: string;
   ref: string;
   workflow: string;
@@ -35,11 +35,11 @@ type Contexto = {
   arquitetura: string;
 };
 
-// Mesmo subconjunto de expressões do controle de publicação existente. Fonte:
-// arquivos versionados, sem input HTTP. Tokens/contextos não suportados falham.
-function interpolar(modelo: string, c: Contexto): string {
-  return modelo.replace(/\$\{\{ (.+?) \}\}/g, (_, expressao: string) => {
-    const js = expressao
+
+
+function interpolar(template: string, c: Context): string {
+  return template.replace(/\$\{\{ (.+?) \}\}/g, (_, expression: string) => {
+    const js = expression
       .replace(/github\.event\.pull_request\.number/g, "c.pr")
       .replace(/github\.event\.pull_request\.head\.sha/g, "c.head")
       .replace(/github\.sha\b/g, "c.head")
@@ -52,13 +52,13 @@ function interpolar(modelo: string, c: Contexto): string {
       .replace(/matrix\.arch\b/g, "c.arquitetura")
       .replace(/==/g, "===")
       .replace(/!=/g, "!==");
-    const format = (modelo: string, ...args: unknown[]) =>
-      modelo.replace(/\{(\d+)\}/g, (_, i: string) => String(args[Number(i)]));
+    const format = (template: string, ...args: unknown[]) =>
+      template.replace(/\{(\d+)\}/g, (_, i: string) => String(args[Number(i)]));
     return String(new Function("c", "format", `return (${js});`)(c, format));
   });
 }
 
-function contexto(workflow: string, alteracoes: Partial<Contexto> = {}): Contexto {
+function context(workflow: string, changes: Partial<Context> = {}): Context {
   return {
     evento: "push",
     ref: "refs/heads/main",
@@ -68,99 +68,99 @@ function contexto(workflow: string, alteracoes: Partial<Contexto> = {}): Context
     perna: "1",
     imagem: "deskcommcrm",
     arquitetura: "amd64",
-    ...alteracoes,
+    ...changes,
   };
 }
 
-describe.each(ALVOS)("%s::%s — revisão superada não ocupa o job atual", (arquivo, job) => {
-  const p = politica(arquivo, job);
-  const grupo = (c: Contexto) => interpolar(p.grupo, c).toLowerCase();
-  const cancela = (chegando: Contexto, anterior: Contexto) =>
-    grupo(chegando) === grupo(anterior) && interpolar(p.cancela, chegando) === "true";
-  const main = contexto(p.workflow);
-  const pr = contexto(p.workflow, { evento: "pull_request", ref: "refs/pull/42/merge", pr: 42 });
+describe.each(ALVOS)("%s::%s — outdated revision does not occupy the current job", (file, job) => {
+  const p = policy(file, job);
+  const group = (c: Context) => interpolar(p.grupo, c).toLowerCase();
+  const cancels = (arriving: Context, previous: Context) =>
+    group(arriving) === group(previous) && interpolar(p.cancela, arriving) === "true";
+  const main = context(p.workflow);
+  const pr = context(p.workflow, { evento: "pull_request", ref: "refs/pull/42/merge", pr: 42 });
 
-  it("uma primeira tentativa nova da main pode substituir a anterior no mesmo job", () => {
-    const velha = { ...main, head: "antigo" };
-    expect(grupo(main)).toBe(grupo(velha));
-    expect(cancela(main, velha)).toBe(true);
+  it("a first new attempt from main can replace the previous one in the same job", () => {
+    const old = { ...main, head: "antigo" };
+    expect(group(main)).toBe(group(old));
+    expect(cancels(main, old)).toBe(true);
   });
 
-  it("reentrada de main antiga não expulsa a nova; reruns do mesmo head dividem grupo", () => {
-    const velha = { ...main, head: "antigo", tentativa: "2" };
-    expect(grupo(velha)).not.toBe(grupo(main));
-    expect(cancela(velha, main)).toBe(false);
-    expect(grupo(velha)).not.toBe(grupo({ ...main, tentativa: "2" }));
-    expect(grupo(velha)).toBe(grupo({ ...velha, tentativa: "3" }));
-    expect(grupo(velha)).toContain("antigo");
+  it("re-entry of the old main does not expel the new one; reruns from the same head share a group", () => {
+    const old = { ...main, head: "antigo", tentativa: "2" };
+    expect(group(old)).not.toBe(group(main));
+    expect(cancels(old, main)).toBe(false);
+    expect(group(old)).not.toBe(group({ ...main, tentativa: "2" }));
+    expect(group(old)).toBe(group({ ...old, tentativa: "3" }));
+    expect(group(old)).toContain("antigo");
   });
 
-  it("PR mantém cancelamento normal e a proteção contra aprovação/rerun do head antigo", () => {
-    const velha = { ...pr, head: "antigo" };
-    expect(cancela(pr, velha)).toBe(true);
-    expect(grupo({ ...velha, tentativa: "2" })).not.toBe(grupo(pr));
-    expect(cancela({ ...velha, tentativa: "2" }, pr)).toBe(false);
-    expect(grupo({ ...velha, tentativa: "2" })).not.toBe(grupo({ ...pr, tentativa: "2" }));
-    expect(grupo({ ...pr, tentativa: "2" })).toBe(grupo({ ...pr, tentativa: "3" }));
+  it("PR maintains normal cancellation and protection against approval/rerun of the old head", () => {
+    const old = { ...pr, head: "antigo" };
+    expect(cancels(pr, old)).toBe(true);
+    expect(group({ ...old, tentativa: "2" })).not.toBe(group(pr));
+    expect(cancels({ ...old, tentativa: "2" }, pr)).toBe(false);
+    expect(group({ ...old, tentativa: "2" })).not.toBe(group({ ...pr, tentativa: "2" }));
+    expect(group({ ...pr, tentativa: "2" })).toBe(group({ ...pr, tentativa: "3" }));
   });
 
-  it("fontes, workflows, jobs e pernas independentes não se cancelam", () => {
-    expect(cancela({ ...pr, pr: 43, ref: "refs/pull/43/merge" }, pr)).toBe(false);
-    expect(cancela(pr, contexto(p.workflow, { ref: "refs/heads/42" }))).toBe(false);
-    expect(cancela({ ...main, workflow: `${p.workflow}-outro` }, main)).toBe(false);
-    if (job !== "build-and-size") expect(cancela({ ...main, perna: "2" }, main)).toBe(false);
-    for (const [outroArquivo, outroJob] of ALVOS) {
-      if (outroArquivo === arquivo && outroJob === job) continue;
-      const outra = politica(outroArquivo, outroJob);
-      expect(grupo(main)).not.toBe(interpolar(outra.grupo, contexto(outra.workflow)).toLowerCase());
+  it("sources, workflows, jobs and independent legs do not cancel each other", () => {
+    expect(cancels({ ...pr, pr: 43, ref: "refs/pull/43/merge" }, pr)).toBe(false);
+    expect(cancels(pr, context(p.workflow, { ref: "refs/heads/42" }))).toBe(false);
+    expect(cancels({ ...main, workflow: `${p.workflow}-outro` }, main)).toBe(false);
+    if (job !== "build-and-size") expect(cancels({ ...main, perna: "2" }, main)).toBe(false);
+    for (const [otherFile, otherJob] of ALVOS) {
+      if (otherFile === file && otherJob === job) continue;
+      const other = policy(otherFile, otherJob);
+      expect(group(main)).not.toBe(interpolar(other.grupo, context(other.workflow)).toLowerCase());
     }
-    for (const publicacao of [
+    for (const publication of [
       "build-and-push",
       "juntar-manifestos",
       "imagem-do-app-sobe",
       "imagens-de-fundo-sobem",
     ]) {
-      const outra = politica("publish-image.yml", publicacao);
-      expect(grupo(main)).not.toBe(interpolar(outra.grupo, contexto(outra.workflow)).toLowerCase());
+      const other = policy("publish-image.yml", publication);
+      expect(group(main)).not.toBe(interpolar(other.grupo, context(other.workflow)).toLowerCase());
     }
   });
 
-  it("tags, dispatch e outras branches nunca ganham cancelamento in-progress", () => {
-    for (const alteracao of [
+  it("tags, dispatch and other branches never receive in-progress cancellation", () => {
+    for (const change of [
       { ref: "refs/tags/v1.92.0" },
       { ref: "refs/heads/release/v1.92" },
       { evento: "workflow_dispatch" },
     ])
-      expect(interpolar(p.cancela, contexto(p.workflow, alteracao))).toBe("false");
-    expect(grupo(contexto(p.workflow, { ref: "refs/tags/v1.92.0" }))).not.toBe(grupo(main));
-    expect(grupo(contexto(p.workflow, { ref: "refs/tags/v1.93.0" }))).not.toBe(
-      grupo(contexto(p.workflow, { ref: "refs/tags/v1.92.0" })),
+      expect(interpolar(p.cancela, context(p.workflow, change))).toBe("false");
+    expect(group(context(p.workflow, { ref: "refs/tags/v1.92.0" }))).not.toBe(group(main));
+    expect(group(context(p.workflow, { ref: "refs/tags/v1.93.0" }))).not.toBe(
+      group(context(p.workflow, { ref: "refs/tags/v1.92.0" })),
     );
   });
 });
 
-it("verify executa sua asserção real: cancelado/skipped/failure não são prova", () => {
-  const linhas = readFileSync(".github/workflows/ci.yml", "utf8").split("\n");
-  const inicio = linhas.indexOf("  verify:");
-  const run = linhas.findIndex((linha, i) => i > inicio && /^ +run: \|$/.test(linha));
-  const primeira = linhas[run + 1];
-  if (inicio < 0 || run < 0 || !primeira) throw new Error("Agregador verify ausente.");
-  const indent = primeira.length - primeira.trimStart().length;
-  const corpo: string[] = [];
-  for (const linha of linhas.slice(run + 1)) {
-    if (linha.trim() && linha.length - linha.trimStart().length < indent) break;
-    corpo.push(linha.slice(indent));
+it("verify executes your real assertion: cancelled/skipped/failure are not proof", () => {
+  const rows = readFileSync(".github/workflows/ci.yml", "utf8").split("\n");
+  const start = rows.indexOf("  verify:");
+  const run = rows.findIndex((row, i) => i > start && /^ +run: \|$/.test(row));
+  const first = rows[run + 1];
+  if (start < 0 || run < 0 || !first) throw new Error("Agregador verify ausente.");
+  const indent = first.length - first.trimStart().length;
+  const body: string[] = [];
+  for (const row of rows.slice(run + 1)) {
+    if (row.trim() && row.length - row.trimStart().length < indent) break;
+    body.push(row.slice(indent));
   }
-  const script = corpo.join("\n");
+  const script = body.join("\n");
   expect(script).toContain("needs.verify-parte.result");
-  for (const resultado of ["success", "failure", "skipped", "cancelled"]) {
-    const concreto = script.replace(/\$\{\{ needs\.verify-parte\.result \}\}/g, resultado);
-    const filho = spawnSync("bash", ["-e", "-c", concreto], {
+  for (const result of ["success", "failure", "skipped", "cancelled"]) {
+    const concrete = script.replace(/\$\{\{ needs\.verify-parte\.result \}\}/g, result);
+    const child = spawnSync("bash", ["-e", "-c", concrete], {
       encoding: "utf8",
       env: { PATH: process.env.PATH, NODE_ENV: "test" },
       timeout: 5000,
     });
-    expect(filho.error).toBeUndefined();
-    expect(filho.status === 0).toBe(resultado === "success");
+    expect(child.error).toBeUndefined();
+    expect(child.status === 0).toBe(result === "success");
   }
 });

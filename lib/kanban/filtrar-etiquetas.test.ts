@@ -2,31 +2,31 @@ import { describe, expect, it } from "vitest";
 
 import { filtrarEtiquetas } from "./filtrar-etiquetas";
 
-const ETIQUETAS = ["Promoção", "vip", "Objeção de preço", "Cliente novo"];
+const TAGS = ["Promoção", "vip", "Objeção de preço", "Cliente novo"];
 
-describe('Funil: "promocao" sugere "Promoção" (#4166)', () => {
-  it("sem acento, a etiqueta existente continua sugerida", () => {
-    expect(filtrarEtiquetas(ETIQUETAS, "promocao")).toEqual(["Promoção"]);
+describe("Pipeline: \"promocao\" suggests \"Promoção\" (#4166)", () => {
+  it("existing accented tag is still suggested without accent", () => {
+    expect(filtrarEtiquetas(TAGS, "promocao")).toEqual(["Promoção"]);
   });
 
-  it("em maiúsculas sem acento também acha", () => {
-    expect(filtrarEtiquetas(ETIQUETAS, "PROMOCAO")).toEqual(["Promoção"]);
+  it("uppercase without accent also matches", () => {
+    expect(filtrarEtiquetas(TAGS, "PROMOCAO")).toEqual(["Promoção"]);
   });
 
-  it("com o acento digitado, o resultado é o mesmo", () => {
-    expect(filtrarEtiquetas(ETIQUETAS, "promoção")).toEqual(["Promoção"]);
+  it("typing the accent gives the same result", () => {
+    expect(filtrarEtiquetas(TAGS, "promoção")).toEqual(["Promoção"]);
   });
 
-  it("acha etiqueta acentuada no meio da palavra", () => {
-    expect(filtrarEtiquetas(ETIQUETAS, "objecao")).toEqual(["Objeção de preço"]);
+  it("finds accented tag in the middle of a word", () => {
+    expect(filtrarEtiquetas(TAGS, "objecao")).toEqual(["Objeção de preço"]);
   });
 
-  it("termo que não existe não sugere nada", () => {
-    expect(filtrarEtiquetas(ETIQUETAS, "inverno")).toEqual([]);
+  it("unknown term suggests nothing", () => {
+    expect(filtrarEtiquetas(TAGS, "inverno")).toEqual([]);
   });
 
-  it("termo vazio devolve a lista inteira, na mesma referência", () => {
-    expect(filtrarEtiquetas(ETIQUETAS, "")).toBe(ETIQUETAS);
-    expect(filtrarEtiquetas(ETIQUETAS, "  ")).toBe(ETIQUETAS);
+  it("empty term returns entire list with same reference", () => {
+    expect(filtrarEtiquetas(TAGS, "")).toBe(TAGS);
+    expect(filtrarEtiquetas(TAGS, "  ")).toBe(TAGS);
   });
 });

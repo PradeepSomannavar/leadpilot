@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Testes sem efeitos colaterais para a porta de entrada de produção.
+# Side-effect-free testing for the production gateway.
 
 set -uo pipefail
 

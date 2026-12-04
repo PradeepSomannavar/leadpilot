@@ -4,40 +4,40 @@ import { describe, expect, it } from "vitest";
 
 import { rodadaDoBancoDaLinha, textoDaRodadaDoBanco } from "../../lib/system/update-run";
 
-describe("o que a tela conta da rodada de banco", () => {
-  it("não conta nada quando ninguém mediu", () => {
+describe("what does the screen tell from the bank round", () => {
+  it("it doesn't count anything when no one measured it", () => {
     expect(textoDaRodadaDoBanco(null)).toBeNull();
     expect(textoDaRodadaDoBanco(undefined)).toBeNull();
   });
 
-  it("fechou de primeira: diz que foi de uma vez", () => {
-    const texto = textoDaRodadaDoBanco({ disputa: false, retentativas: 0, passada: 1 });
+  it("it closed the first time: it says it happened all at once", () => {
+    const text = textoDaRodadaDoBanco({ disputa: false, retentativas: 0, passada: 1 });
 
-    expect(texto).not.toBeNull();
-    expect(texto).toContain("The database updated in one go, on the first pass, without contention with the live system.");
-    expect(texto).not.toContain("retentativa");
+    expect(text).not.toBeNull();
+    expect(text).toContain("The database updated in one go, on the first pass, without contention with the live system.");
+    expect(text).not.toContain("retentativa");
   });
 
-  it("disputa com retentativa: conta o banco ocupado e em qual passada fechou", () => {
-    const texto = textoDaRodadaDoBanco({ disputa: true, retentativas: 1, passada: 2 });
+  it("dispute with retry: counts the bank occupied and in which pass it closed", () => {
+    const text = textoDaRodadaDoBanco({ disputa: true, retentativas: 1, passada: 2 });
 
-    expect(texto).toContain("The database was in contention with the live system:");
-    expect(texto).toContain("two passes");
-    expect(texto).toContain("one retry");
+    expect(text).toContain("The database was in contention with the live system:");
+    expect(text).toContain("two passes");
+    expect(text).toContain("one retry");
   });
 
-  it("mais de uma retentativa: conta o número certo de passadas e retentativas", () => {
-    const texto = textoDaRodadaDoBanco({ disputa: true, retentativas: 2, passada: 3 });
+  it("more than one retry: counts the right number of passes and reattempts", () => {
+    const text = textoDaRodadaDoBanco({ disputa: true, retentativas: 2, passada: 3 });
 
-    expect(texto).toContain("3 passes");
-    expect(texto).toContain("2 retries");
+    expect(text).toContain("3 passes");
+    expect(text).toContain("2 retries");
   });
 
-  it("retentativa SEM disputa é estado que ninguém produz: silêncio, não uma frase para um caso que não existe", () => {
+  it("retry WITHOUT dispute is a state that no one produces: silence, not a sentence for a case that does not exist", () => {
     expect(textoDaRodadaDoBanco({ disputa: false, retentativas: 1, passada: 2 })).toBeNull();
   });
 
-  it("número impossível vira silêncio, não mentira", () => {
+  it("impossible number becomes silence, not a lie", () => {
     expect(textoDaRodadaDoBanco({ disputa: true, retentativas: 5, passada: 2 })).toBeNull();
     expect(textoDaRodadaDoBanco({ disputa: false, retentativas: -1, passada: 1 })).toBeNull();
     expect(textoDaRodadaDoBanco({ disputa: false, retentativas: 0, passada: 0 })).toBeNull();
@@ -45,8 +45,8 @@ describe("o que a tela conta da rodada de banco", () => {
   });
 });
 
-describe("a leitura da linha do banco não inventa o que falta", () => {
-  it("linha ausente ou sem as três colunas é 'não medido'", () => {
+describe("reading the bank line does not invent what is missing", () => {
+  it("Missing row or missing all three columns is 'not measured'", () => {
     expect(rodadaDoBancoDaLinha(null)).toBeNull();
     expect(rodadaDoBancoDaLinha(undefined)).toBeNull();
     expect(rodadaDoBancoDaLinha({})).toBeNull();
@@ -59,7 +59,7 @@ describe("a leitura da linha do banco não inventa o que falta", () => {
     ).toBeNull();
   });
 
-  it("linha medida vira o estado que a tela conta", () => {
+  it("measured line becomes the state that the screen tells", () => {
     expect(
       rodadaDoBancoDaLinha({
         disputa_de_banco: true,
@@ -70,36 +70,36 @@ describe("a leitura da linha do banco não inventa o que falta", () => {
   });
 });
 
-describe("as colunas da rodada existem nos três lugares", () => {
-  const colunas = ["disputa_de_banco", "retentativas_do_banco", "passada_do_banco"];
-  const raiz = process.cwd();
+describe("round columns exist in all three places", () => {
+  const columns = ["disputa_de_banco", "retentativas_do_banco", "passada_do_banco"];
+  const root = process.cwd();
 
-  it("migration versionada + apêndice idempotente do baseline + tipos gerados", () => {
-    const migrations = readdirSync(join(raiz, "supabase", "migrations")).filter((nome) =>
-      nome.includes("_0276_"),
+  it("versioned migration + idempotent baseline appendix + generated types", () => {
+    const migrations = readdirSync(join(root, "supabase", "migrations")).filter((name) =>
+      name.includes("_0276_"),
     );
     expect(migrations).toHaveLength(1);
 
-    const [arquivo] = migrations;
-    expect(arquivo).toBeTruthy();
+    const [file] = migrations;
+    expect(file).toBeTruthy();
 
     const migration = readFileSync(
-      join(raiz, "supabase", "migrations", arquivo ?? ""),
+      join(root, "supabase", "migrations", file ?? ""),
       "utf8",
     );
-    const baseline = readFileSync(join(raiz, "supabase", "baseline.sql"), "utf8");
-    const tipos = readFileSync(join(raiz, "lib", "database.types.ts"), "utf8");
+    const baseline = readFileSync(join(root, "supabase", "baseline.sql"), "utf8");
+    const types = readFileSync(join(root, "lib", "database.types.ts"), "utf8");
 
-    for (const coluna of colunas) {
-      expect(migration).toContain(coluna);
-      expect(baseline).toContain(coluna);
-      expect(tipos).toContain(coluna);
+    for (const column of columns) {
+      expect(migration).toContain(column);
+      expect(baseline).toContain(column);
+      expect(types).toContain(column);
     }
   });
 
-  it("o MANIFEST carrega a rodada como carga, não como opcional", () => {
+  it("the MANIFEST carries the round as a load, not as an option", () => {
     const manifest = readFileSync(
-      join(raiz, "supabase", "migrations", "MANIFEST.md"),
+      join(root, "supabase", "migrations", "MANIFEST.md"),
       "utf8",
     );
 
@@ -108,32 +108,32 @@ describe("as colunas da rodada existem nos três lugares", () => {
   });
 });
 
-describe("o fio entre o kit e a rota fala a MESMA língua", () => {
-  const raiz = process.cwd();
-  const nomesDaRota = ["disputa_de_banco", "retentativas_do_banco", "passada_do_banco"];
+describe("the wire between the kit and the route speaks the SAME language", () => {
+  const root = process.cwd();
+  const namesOfRoute = ["disputa_de_banco", "retentativas_do_banco", "passada_do_banco"];
 
-  it("o kit imprime as três chaves com os nomes da rota, planas", () => {
-    const comum = readFileSync(join(raiz, "hostgator-setup-kit", "_common.sh"), "utf8");
+  it("the kit prints the three keys with the route names, flat", () => {
+    const common = readFileSync(join(root, "hostgator-setup-kit", "_common.sh"), "utf8");
 
-    for (const nome of nomesDaRota) expect(comum).toContain(nome);
-    // O objeto aninhado era exatamente o que a rota descartava.
-    expect(comum).not.toContain('{"disputa":');
+    for (const name of namesOfRoute) expect(common).toContain(name);
+
+    expect(common).not.toContain('{"disputa":');
   });
 
-  it("o agent.sh manda o corpo PLANO — nenhum `rodada_do_banco` aninhado", () => {
-    const agente = readFileSync(join(raiz, "hostgator-setup-kit", "agent.sh"), "utf8");
+  it("agent.sh sends the PLAN body — no nested `rodada_do_banco`", () => {
+    const agent = readFileSync(join(root, "hostgator-setup-kit", "agent.sh"), "utf8");
 
-    expect(agente).toContain("${RODADA_DO_BANCO}");
-    const corpoDoRunResult = agente.split("\n").find((l) => l.includes("run_result")) ?? "";
-    expect(corpoDoRunResult).not.toContain("rodada_do_banco");
+    expect(agent).toContain("${RODADA_DO_BANCO}");
+    const bodyOfRunResult = agent.split("\n").find((l) => l.includes("run_result")) ?? "";
+    expect(bodyOfRunResult).not.toContain("rodada_do_banco");
   });
 
-  it("a rota lê exatamente esses três nomes", () => {
-    const rota = readFileSync(
-      join(raiz, "app", "api", "v1", "system", "agent", "route.ts"),
+  it("the route reads exactly these three names", () => {
+    const route = readFileSync(
+      join(root, "app", "api", "v1", "system", "agent", "route.ts"),
       "utf8",
     );
 
-    for (const nome of nomesDaRota) expect(rota).toContain(`${nome}:`);
+    for (const name of namesOfRoute) expect(route).toContain(`${name}:`);
   });
 });

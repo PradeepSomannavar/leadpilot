@@ -1,17 +1,11 @@
-/** DE ONDE VEIO a conexão do canal oficial — Embedded Signup ou token colado à mão. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-/** O vocabulário gravado em `channel_sessions.meta_connection_origin` (9328). */
 export const ORIGENS_DA_CONEXAO_OFICIAL = ["embedded_signup", "token_manual"] as const;
 
 export type OrigemDaConexaoOficial = (typeof ORIGENS_DA_CONEXAO_OFICIAL)[number];
 
-/**
- * As duas portas, nomeadas para quem grava. A rota manual usa a constante dela —
- * origem vinda do corpo do request NÃO é aceita em lugar nenhum:
- */
 export const ORIGEM_DO_EMBEDDED_SIGNUP: OrigemDaConexaoOficial = "embedded_signup";
 export const ORIGEM_DO_TOKEN_MANUAL: OrigemDaConexaoOficial = "token_manual";
 
@@ -25,21 +19,19 @@ export type LeituraDaOrigem =
       ok: true;
       origem: OrigemDaConexaoOficial;
       rotulo: string;
-      /** `true` só para linha anterior à coluna — nunca para valor lido. */
       inferida: boolean;
     }
   | { ok: false; motivo: "origem_desconhecida" | "coluna_ausente" | "falha_de_leitura" };
 
-function ehOrigem(valor: unknown): valor is OrigemDaConexaoOficial {
+function isSource(value: unknown): value is OrigemDaConexaoOficial {
   return (
-    typeof valor === "string" &&
-    (ORIGENS_DA_CONEXAO_OFICIAL as readonly string[]).includes(valor)
+    typeof value === "string" &&
+    (ORIGENS_DA_CONEXAO_OFICIAL as readonly string[]).includes(value)
   );
 }
 
-/** O que a coluna gravada significa. */
-export function origemGravada(valor: unknown): LeituraDaOrigem {
-  if (valor === null || valor === undefined) {
+export function origemGravada(valueLocal: unknown): LeituraDaOrigem {
+  if (valueLocal === null || valueLocal === undefined) {
     return {
       ok: true,
       origem: ORIGEM_DO_TOKEN_MANUAL,
@@ -47,19 +39,17 @@ export function origemGravada(valor: unknown): LeituraDaOrigem {
       inferida: true,
     };
   }
-  if (!ehOrigem(valor)) return { ok: false, motivo: "origem_desconhecida" };
-  return { ok: true, origem: valor, rotulo: ROTULOS_DA_ORIGEM[valor], inferida: false };
+  if (!isSource(valueLocal)) return { ok: false, motivo: "origem_desconhecida" };
+  return { ok: true, origem: valueLocal, rotulo: ROTULOS_DA_ORIGEM[valueLocal], inferida: false };
 }
 
-/** O patch de UPDATE da coluna — e a recusa de qualquer coisa fora do vocabulário. */
 export function patchDaOrigem(
-  origem: unknown,
+  source: unknown,
 ): { ok: true; patch: { meta_connection_origin: OrigemDaConexaoOficial } } | { ok: false; motivo: "origem_invalida" } {
-  if (!ehOrigem(origem)) return { ok: false, motivo: "origem_invalida" };
-  return { ok: true, patch: { meta_connection_origin: origem } };
+  if (!isSource(source)) return { ok: false, motivo: "origem_invalida" };
+  return { ok: true, patch: { meta_connection_origin: source } };
 }
 
-/** Grava a origem na sessão que ACABOU de ser conectada. */
 export async function registrarOrigemDaConexao(
   admin: SupabaseClient,
   input: { organizationId: string; channelSessionId: string; origem: unknown },
@@ -77,10 +67,8 @@ export async function registrarOrigemDaConexao(
       .eq("organization_id", organizationId)
       .eq("id", channelSessionId);
     if (!error) return { gravada: true };
-    // Coluna ausente neste banco (migration 9328 não aplicada). No UPDATE o
-    // PostgREST recusa pelo cache de schema, com PGRST204, antes de o Postgres …
-    const codigo = (error as { code?: string }).code;
-    if (codigo === "42703" || codigo === "PGRST204") {
+    const codeLocal = (error as { code?: string }).code;
+    if (codeLocal === "42703" || codeLocal === "PGRST204") {
       return { gravada: false, motivo: "coluna_ausente" };
     }
     logger.warn("[meta.origem] não gravou a origem da conexão", {
@@ -95,7 +83,6 @@ export async function registrarOrigemDaConexao(
   }
 }
 
-/** Lê a origem da sessão para a tela. */
 export async function lerOrigemDaConexao(
   admin: SupabaseClient,
   input: { organizationId: string; channelSessionId: string },
@@ -118,7 +105,6 @@ export async function lerOrigemDaConexao(
     }
     return origemGravada((data as { meta_connection_origin?: unknown } | null)?.meta_connection_origin);
   } catch {
-    // Leitura desta coluna nunca quebra a tela do canal.
     return { ok: false, motivo: "falha_de_leitura" };
   }
 }

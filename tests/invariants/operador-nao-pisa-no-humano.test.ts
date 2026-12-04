@@ -29,11 +29,11 @@ const STAGE = "0be7a70b-0000-4000-8000-000000000008";
 const LEAD = "0be7a70b-0000-4000-8000-000000000009";
 const CONV_B = "0be7a70b-0000-4000-8000-00000000000a";
 const SESSION_B = "0be7a70b-0000-4000-8000-00000000000b";
-/** O job do turno do Conversador — o MESMO valor que `job().payload.origin_job_id`. */
+
 const ORIGIN_JOB = "0be7a70b-0000-4000-8000-0000000000bb";
 
-/** A declaração que o Conversador deixou: uma promessa, com prazo. */
-const DECLARACAO = {
+
+const DECLARATION = {
   intencoes: [{ o_que: "quer remarcar a consulta", evidencia: "pode ser na terça?" }],
   promessas: [{ o_que: "vou confirmar o horário e te retorno", prazo: "2026-08-11" }],
   nada_a_declarar: false,
@@ -96,7 +96,7 @@ function job(): JobRow {
   };
 }
 
-async function avisosAbertos(): Promise<number> {
+async function noticesAbertos(): Promise<number> {
   const { rows } = await pool.query<{ n: string }>(
     `select count(*)::text as n from agent_inbox_items
       where organization_id = $1 and kind = 'promise_unfulfilled'`,
@@ -105,10 +105,10 @@ async function avisosAbertos(): Promise<number> {
   return Number(rows[0]?.n ?? "0");
 }
 
-async function rodarOperador(conversa = CONV): Promise<ReturnType<typeof fakeLogger>> {
+async function runOperador(conversation = CONV): Promise<ReturnType<typeof fakeLogger>> {
   const log = fakeLogger();
   const j = job();
-  j.payload = { ...(j.payload as Record<string, unknown>), conversation_id: conversa };
+  j.payload = { ...(j.payload as Record<string, unknown>), conversation_id: conversation };
   await createOperatorTurnHandler(fakeDeps(log))(j, pool, { workerId: "test-worker" });
   return log;
 }
@@ -158,7 +158,7 @@ beforeAll(async () => {
   await pool.query(
     `insert into lead_checkpoints (organization_id, contact_id, job_id, rolling_summary, declaracao)
      values ($1, $2, $3, 'quer remarcar', $4::jsonb)`,
-    [ORG, CONTACT, ORIGIN_JOB, JSON.stringify(DECLARACAO)],
+    [ORG, CONTACT, ORIGIN_JOB, JSON.stringify(DECLARATION)],
   );
 
   await pool.query(
@@ -188,8 +188,8 @@ beforeAll(async () => {
     [CONV_B, ORG, CONTACT, SESSION_B],
   );
 
-  // Controle positivo do pool: no banco errado as contagens viriam zeradas e
-  // pareceriam medição.
+
+
   const { rows } = await pool.query<{ n: string }>(
     `select count(*)::text as n from lead_checkpoints where organization_id = $1 and declaracao is not null`,
     [ORG],
@@ -210,56 +210,56 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("o Operador respeita o humano que assumiu", () => {
-  it("GUARDA DE VACUIDADE — sem handoff, este mesmo cenário escreve na Central", async () => {
-    // Sem este caso, os dois abaixo passariam por a fixture não fazer nada.
-    const log = await rodarOperador();
-    expect(await avisosAbertos(), "a fixture não chegou a produzir o aviso — os casos de handoff abaixo não medem nada").toBe(1);
+describe("the Operator respects the human who took over", () => {
+  it("VACUITY GUARD — without handoff, this same scenario writes to Central", async () => {
+
+    const log = await runOperador();
+    expect(await noticesAbertos(), "a fixture não chegou a produzir o aviso — os casos de handoff abaixo não medem nada").toBe(1);
     expect(log.entries.some((e) => e.msg.includes("operador rodou"))).toBe(true);
   });
 
-  it("com force_human no contato, não escreve nada e diz por quê", async () => {
+  it("with force_human in contact, it doesn't write anything and says why", async () => {
     await pool.query(`update contacts set force_human = true where id = $1`, [CONTACT]);
 
-    const log = await rodarOperador();
+    const log = await runOperador();
 
-    expect(await avisosAbertos(), "o Operador escreveu na Central depois de um humano assumir").toBe(0);
-    const pulou = log.entries.find((e) => e.fields?.porque === "handoff_humano");
-    expect(pulou, "pulou sem registrar o motivo — return mudo").toBeTruthy();
-    expect(pulou?.fields?.desfecho).toBe("pulado");
-    // Não basta não agir: o caminho não pode nem ter chegado a rodar o papel.
+    expect(await noticesAbertos(), "o Operador escreveu na Central depois de um humano assumir").toBe(0);
+    const skipped = log.entries.find((e) => e.fields?.porque === "handoff_humano");
+    expect(skipped, "pulou sem registrar o motivo — return mudo").toBeTruthy();
+    expect(skipped?.fields?.desfecho).toBe("pulado");
+
     expect(log.entries.some((e) => e.msg.includes("operador rodou"))).toBe(false);
   });
 
-  it("com a conversa silenciada (bot_silenced_until no futuro), também não escreve", async () => {
-    // O outro braço do `or` de isLeadInHandoff. Cobrir só o force_human deixaria
-    // passar um conserto que checasse uma fonte e esquecesse a outra.
+  it("with the conversation muted (bot_silenced_until in the future), it also doesn't write", async () => {
+
+
     await pool.query(
       `update conversations set bot_silenced_until = now() + interval '1 hour' where id = $1`,
       [CONV],
     );
 
-    const log = await rodarOperador();
+    const log = await runOperador();
 
-    expect(await avisosAbertos()).toBe(0);
+    expect(await noticesAbertos()).toBe(0);
     expect(log.entries.some((e) => e.fields?.porque === "handoff_humano")).toBe(true);
   });
 
-  it("silêncio VENCIDO não é handoff — o papel volta a operar sozinho", async () => {
+  it("silence WON is not a handoff — the role returns to operating alone", async () => {
     await pool.query(
       `update conversations set bot_silenced_until = now() - interval '1 hour' where id = $1`,
       [CONV],
     );
 
-    await rodarOperador();
+    await runOperador();
 
-    expect(await avisosAbertos(), "handoff vencido continuou barrando o papel").toBe(1);
+    expect(await noticesAbertos(), "handoff vencido continuou barrando o papel").toBe(1);
   });
 
 });
 
-describe("o desfecho do Operador vira registro", () => {
-  async function eventosDoOperador(): Promise<Array<Record<string, unknown>>> {
+describe("the Operator's outcome becomes a record", () => {
+  async function eventsOfOperador(): Promise<Array<Record<string, unknown>>> {
     const { rows } = await pool.query<{ payload: Record<string, unknown> }>(
       `select payload from event_log
         where organization_id = $1 and event_type = 'agent.operator_turn'
@@ -269,17 +269,17 @@ describe("o desfecho do Operador vira registro", () => {
     return rows.map((r) => r.payload);
   }
 
-  it("toda execução deixa uma linha em event_log — inclusive a que não age", async () => {
+  it("every execution leaves a line in event_log — including the one that does not act", async () => {
     await pool.query(`update contacts set force_human = true where id = $1`, [CONTACT]);
-    await rodarOperador();
-    const eventos = await eventosDoOperador();
-    expect(eventos).toHaveLength(1);
-    expect(eventos[0]!.desfecho).toBe("pulado");
-    expect(eventos[0]!.porque).toBe("handoff_humano");
+    await runOperador();
+    const events = await eventsOfOperador();
+    expect(events).toHaveLength(1);
+    expect(events[0]!.desfecho).toBe("pulado");
+    expect(events[0]!.porque).toBe("handoff_humano");
   });
 
-  it("a promessa sem responsável aparece na TIMELINE do negócio, não só no banco", async () => {
-    await rodarOperador();
+  it("the promise without responsible appears in the business TIMELINE, not just in the bank", async () => {
+    await runOperador();
     const { rows } = await pool.query<{ type: string; payload: Record<string, unknown> }>(
       `select a.type, a.payload from crm_lead_activities a
         where a.organization_id = $1 and a.type = 'promise_unowned'`,
@@ -289,43 +289,43 @@ describe("o desfecho do Operador vira registro", () => {
     expect(rows[0]!.payload.porque).toBe("operador_sem_ferramentas");
   });
 
-  it("o MESMO problema aberto não abre um segundo aviso", async () => {
-    // Dedup por (kind, ref). N cópias do mesmo item enterram o item que pedia
-    // decisão — alarme repetido treina o dono a ignorar o alarme certo.
-    await rodarOperador();
-    await rodarOperador();
-    expect(await avisosAbertos()).toBe(1);
+  it("the SAME open issue does not open a second warning", async () => {
+
+
+    await runOperador();
+    await runOperador();
+    expect(await noticesAbertos()).toBe(1);
   });
 
-  it("mas OUTRA conversa abre o seu — a chave não é cega", async () => {
-    await rodarOperador(CONV);
-    await rodarOperador(CONV_B);
-    expect(await avisosAbertos()).toBe(2);
+  it("but ANOTHER conversation opens yours — the key is not dull", async () => {
+    await runOperador(CONV);
+    await runOperador(CONV_B);
+    expect(await noticesAbertos()).toBe(2);
   });
 
-  it("o aviso NÃO afirma cumprimento — nem no título, nem no corpo", async () => {
-    // A regra de escrita, cobrada onde o texto de fato chega ao banco: o teste de
-    // unidade guarda a função, este guarda a linha que a Central vai ler.
-    await rodarOperador();
+  it("the notice does NOT assert compliance — neither in the title nor in the body", async () => {
+
+
+    await runOperador();
     const { rows } = await pool.query<{ title: string; body: string }>(
       `select title, body from agent_inbox_items
         where organization_id = $1 and kind = 'promise_unfulfilled'`,
       [ORG],
     );
     expect(rows).toHaveLength(1);
-    const texto = `${rows[0]!.title} ${rows[0]!.body}`.toLowerCase();
-    for (const proibido of ["cumpriu", "cumprida", "cumprimento"]) {
-      expect(texto, `o aviso voltou a afirmar cumprimento ("${proibido}")`).not.toContain(proibido);
+    const text = `${rows[0]!.title} ${rows[0]!.body}`.toLowerCase();
+    for (const prohibited of ["cumpriu", "cumprida", "cumprimento"]) {
+      expect(text, `o aviso voltou a afirmar cumprimento ("${prohibited}")`).not.toContain(prohibited);
     }
-    expect(texto).toContain("responsável");
+    expect(text).toContain("responsável");
   });
 
-  it("com um humano na conversa, registra o desfecho e NÃO abre aviso", async () => {
-    // A exceção declarada: a Central é para o que ninguém está olhando. Quem
-    // acabou de assumir está com a conversa aberta na frente.
+  it("with a human in the conversation, records the outcome and DOES NOT open a notice", async () => {
+
+
     await pool.query(`update contacts set force_human = true where id = $1`, [CONTACT]);
-    await rodarOperador();
-    expect(await avisosAbertos()).toBe(0);
-    expect(await eventosDoOperador()).toHaveLength(1);
+    await runOperador();
+    expect(await noticesAbertos()).toBe(0);
+    expect(await eventsOfOperador()).toHaveLength(1);
   });
 });

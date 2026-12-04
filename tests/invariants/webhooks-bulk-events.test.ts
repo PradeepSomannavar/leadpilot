@@ -48,7 +48,7 @@ function sqlLiteral(v: unknown): string {
 
 type QResult = { data: unknown; error: { message: string } | null };
 
-/** Double genérico de PostgrestQueryBuilder (select/insert/update/eq/in/order/maybeSingle/then). */
+
 class FakeQB implements PromiseLike<QResult> {
   private mode: "select" | "insert" | "update" = "select";
   private cols = "*";
@@ -65,14 +65,14 @@ class FakeQB implements PromiseLike<QResult> {
     this.cols = cols;
     return this;
   }
-  insert(data: Record<string, unknown>): this {
+  insert(date: Record<string, unknown>): this {
     this.mode = "insert";
-    this.mutationData = data;
+    this.mutationData = date;
     return this;
   }
-  update(data: Record<string, unknown>): this {
+  update(date: Record<string, unknown>): this {
     this.mode = "update";
-    this.mutationData = data;
+    this.mutationData = date;
     return this;
   }
   eq(col: string, val: unknown): this {
@@ -90,9 +90,9 @@ class FakeQB implements PromiseLike<QResult> {
   }
 
   async maybeSingle(): Promise<QResult> {
-    const { data, error } = await this.execute();
+    const { data: date, error } = await this.execute();
     if (error) return { data: null, error };
-    const rows = (data as unknown[] | null) ?? [];
+    const rows = (date as unknown[] | null) ?? [];
     return { data: rows[0] ?? null, error: null };
   }
 
@@ -255,16 +255,16 @@ function emitRealEvent(eventType: string, entityKind: string, entityId: string, 
   return lastLine(out);
 }
 
-// Namespace próprio ('ffffffff-') — org DEDICADA (não reusa GOV_ORG: as
-// automation_rules R1-R6 de automation-engine.test.ts escutam GOV_ORG/ORG_2).
+
+
 const ORG = "ffffffff-b000-4000-8000-000000000001";
 const PIPELINE = "ffffffff-b500-4000-8000-000000000001";
-const STAGE_A = "ffffffff-b550-4000-8000-000000000001";
+const STAGE = "ffffffff-b550-4000-8000-000000000001";
 const STAGE_B = "ffffffff-b550-4000-8000-000000000002";
-const LEAD_M1 = "ffffffff-b600-4000-8000-000000000001";
-const LEAD_M2 = "ffffffff-b600-4000-8000-000000000002";
-const LEAD_T1 = "ffffffff-b600-4000-8000-000000000003";
-const LEAD_T2 = "ffffffff-b600-4000-8000-000000000004";
+const LEAD_M_1 = "ffffffff-b600-4000-8000-000000000001";
+const LEAD_M_2 = "ffffffff-b600-4000-8000-000000000002";
+const LEAD_T_1 = "ffffffff-b600-4000-8000-000000000003";
+const LEAD_T_2 = "ffffffff-b600-4000-8000-000000000004";
 const RULE_UNKNOWN = "ffffffff-b700-4000-8000-000000000001";
 const FAKE_USER_ID = "ffffffff-b100-4000-8000-000000000001";
 
@@ -288,15 +288,15 @@ beforeAll(() => {
       on conflict do nothing;
     insert into public.crm_stages (id, organization_id, pipeline_id, name, slug, position)
       values
-        ('${STAGE_A}', '${ORG}', '${PIPELINE}', 'Stage A', 'bulkev-a', 1000),
+        ('${STAGE}', '${ORG}', '${PIPELINE}', 'Stage A', 'bulkev-a', 1000),
         ('${STAGE_B}', '${ORG}', '${PIPELINE}', 'Stage B', 'bulkev-b', 2000)
       on conflict do nothing;
     insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, title, tags)
       values
-        ('${LEAD_M1}', '${ORG}', '${PIPELINE}', '${STAGE_A}', 'BulkEv move lead 1', '{}'::text[]),
-        ('${LEAD_M2}', '${ORG}', '${PIPELINE}', '${STAGE_A}', 'BulkEv move lead 2', '{}'::text[]),
-        ('${LEAD_T1}', '${ORG}', '${PIPELINE}', '${STAGE_A}', 'BulkEv tag lead 1', '{}'::text[]),
-        ('${LEAD_T2}', '${ORG}', '${PIPELINE}', '${STAGE_A}', 'BulkEv tag lead 2', ARRAY['vip']::text[])
+        ('${LEAD_M_1}', '${ORG}', '${PIPELINE}', '${STAGE}', 'BulkEv move lead 1', '{}'::text[]),
+        ('${LEAD_M_2}', '${ORG}', '${PIPELINE}', '${STAGE}', 'BulkEv move lead 2', '{}'::text[]),
+        ('${LEAD_T_1}', '${ORG}', '${PIPELINE}', '${STAGE}', 'BulkEv tag lead 1', '{}'::text[]),
+        ('${LEAD_T_2}', '${ORG}', '${PIPELINE}', '${STAGE}', 'BulkEv tag lead 2', ARRAY['vip']::text[])
       on conflict do nothing;
     insert into public.automation_rules (id, organization_id, name, trigger_event, conditions, actions, is_active)
       values ('${RULE_UNKNOWN}', '${ORG}', 'BulkEv unknown action', 'lead.created', '[]'::jsonb,
@@ -320,42 +320,42 @@ function postReq(body: Record<string, unknown>) {
   });
 }
 
-describe("POST /api/v1/leads/bulk — eventos por-lead (Fix 1)", () => {
-  it("bulk move de 2 leads emite 2 lead.stage_changed com from/to corretos + mantém o agregado", async () => {
+describe("POST /api/v1/leads/bulk — per-lead events (Fix 1)", () => {
+  it("bulk move of 2 leads emits 2 lead.stage_changed with correct from/to + keeps the aggregate", async () => {
     const { POST } = await import("@/app/api/v1/leads/bulk/route");
     const res = await POST(
       postReq({
         action: "move",
-        lead_ids: [LEAD_M1, LEAD_M2],
+        lead_ids: [LEAD_M_1, LEAD_M_2],
         params: { stage_id: STAGE_B, position_in_stage: 3000 },
       }),
     );
     expect(res.status).toBe(200);
 
-    const rows = eventRows("lead.stage_changed", "crm_lead", [LEAD_M1, LEAD_M2]);
+    const rows = eventRows("lead.stage_changed", "crm_lead", [LEAD_M_1, LEAD_M_2]);
     expect(rows.length).toBe(2);
     for (const row of rows) {
       expect(row.payload.pipeline_id).toBe(PIPELINE);
-      expect(row.payload.from_stage_id).toBe(STAGE_A);
+      expect(row.payload.from_stage_id).toBe(STAGE);
       expect(row.payload.to_stage_id).toBe(STAGE_B);
     }
     expect(aggregateEventCount("lead.bulk_moved", ORG)).toBe(1);
   });
 
-  it("bulk tag em 2 leads (1 já tinha a tag) emite só 1 lead.tag_added novo (only-when-added)", async () => {
+  it("bulk tag on 2 leads (1 already had the tag) emits only 1 new lead.tag_added (only-when-added)", async () => {
     const { POST } = await import("@/app/api/v1/leads/bulk/route");
     const res = await POST(
       postReq({
         action: "tag",
-        lead_ids: [LEAD_T1, LEAD_T2],
+        lead_ids: [LEAD_T_1, LEAD_T_2],
         params: { add: ["vip"] },
       }),
     );
     expect(res.status).toBe(200);
 
-    const rows = eventRows("lead.tag_added", "crm_lead", [LEAD_T1, LEAD_T2]);
+    const rows = eventRows("lead.tag_added", "crm_lead", [LEAD_T_1, LEAD_T_2]);
     expect(rows.length).toBe(1);
-    expect(rows[0]!.entity_id).toBe(LEAD_T1);
+    expect(rows[0]!.entity_id).toBe(LEAD_T_1);
     expect(rows[0]!.payload.added_tags).toEqual(["vip"]);
     expect(rows[0]!.payload.tags).toEqual(["vip"]);
     expect(aggregateEventCount("lead.bulk_tagged", ORG)).toBe(1);
@@ -363,13 +363,13 @@ describe("POST /api/v1/leads/bulk — eventos por-lead (Fix 1)", () => {
 });
 
 describe("runAutomationForEvent — audit de run falho (Fix 2)", () => {
-  it("action type desconhecido → run 'failed' + 1 linha automation.rule_executed auditada", async () => {
-    const eventId = emitRealEvent("lead.created", "crm_lead", LEAD_T1, ORG);
+  it("unknown action type → run 'failed' + 1 audited automation.rule_executed line", async () => {
+    const eventId = emitRealEvent("lead.created", "crm_lead", LEAD_T_1, ORG);
     const row = baseEventRow({
       id: eventId,
       event_type: "lead.created",
       entity_kind: "crm_lead",
-      entity_id: LEAD_T1,
+      entity_id: LEAD_T_1,
       organization_id: ORG,
     });
 
@@ -386,5 +386,5 @@ describe("runAutomationForEvent — audit de run falho (Fix 2)", () => {
   });
 });
 
-// Auth de request é um seam nesta prova SQL; a cerca real tem suíte própria.
+
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));

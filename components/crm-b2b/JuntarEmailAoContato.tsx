@@ -17,48 +17,44 @@ export interface ContatoSemEmail {
   rotulo: string;
 }
 
-/**
- * O e-mail que está só na ficha da PESSOA não é um contato: não abre ficha e
- * não recebe mensagem.
- */
 export function JuntarEmailAoContato({
   email,
-  candidatos,
-  onFeito,
-  onCriarContato,
-  onErro,
+  candidatos: candidates,
+  onFeito: onDone,
+  onCriarContato: onCreateContact,
+  onErro: onError,
 }: {
   email: string;
   candidatos: ContatoSemEmail[];
   onFeito: () => void;
   onCriarContato: () => void;
-  onErro: (mensagem: string | null) => void;
+  onErro: (message: string | null) => void;
 }) {
   const t = useT();
-  const [escolhendo, setEscolhendo] = useState(false);
-  const [salvando, setSalvando] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  async function juntar(contatoId: string) {
-    setSalvando(true);
-    onErro(null);
-    const res = await fetch(`/api/v1/contacts/${contatoId}`, {
+  async function merge(contactId: string) {
+    setSaving(true);
+    onError(null);
+    const res = await fetch(`/api/v1/contacts/${contactId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email }),
     });
-    const falha = await mensagemDeErro(res, t("Couldn't save."));
-    setSalvando(false);
-    setEscolhendo(false);
-    if (falha) {
-      onErro(falha);
+    const failure = await mensagemDeErro(res, t("Couldn't save."));
+    setSaving(false);
+    setChoosing(false);
+    if (failure) {
+      onError(failure);
       return;
     }
-    onFeito();
+    onDone();
   }
 
-  if (candidatos.length === 0) {
+  if (candidates.length === 0) {
     return (
-      <Button size="sm" variant="ghost" onClick={onCriarContato}>
+      <Button size="sm" variant="ghost" onClick={onCreateContact}>
         {t("Create contact")}
       </Button>
     );
@@ -69,27 +65,27 @@ export function JuntarEmailAoContato({
       <Button
         size="sm"
         variant="ghost"
-        disabled={salvando}
+        disabled={saving}
         onClick={() =>
-          candidatos.length === 1 ? void juntar(candidatos[0]!.id) : setEscolhendo(true)
+          candidates.length === 1 ? void merge(candidates[0]!.id) : setChoosing(true)
         }
       >
-        {salvando ? t("Saving…") : t("Merge into contact")}
+        {saving ? t("Saving…") : t("Merge into contact")}
       </Button>
-      <Dialog open={escolhendo} onOpenChange={setEscolhendo}>
+      <Dialog open={choosing} onOpenChange={setChoosing}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("Merge the email into which contact?")}</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">{email}</p>
           <ul className="space-y-1">
-            {candidatos.map((c) => (
+            {candidates.map((c) => (
               <li key={c.id}>
                 <Button
                   variant="outline"
                   className="w-full justify-start font-mono"
-                  disabled={salvando}
-                  onClick={() => void juntar(c.id)}
+                  disabled={saving}
+                  onClick={() => void merge(c.id)}
                 >
                   {c.rotulo}
                 </Button>
@@ -97,7 +93,7 @@ export function JuntarEmailAoContato({
             ))}
           </ul>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEscolhendo(false)}>
+            <Button variant="outline" onClick={() => setChoosing(false)}>
               {t("Cancel")}
             </Button>
           </DialogFooter>

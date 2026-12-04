@@ -1,33 +1,24 @@
-/**
- * Texto fictício das fotografias, separado dos rótulos traduzidos pelo produto.
- * O catálogo copia apenas as traduções necessárias ao CRM:
- */
 import catalogo from "./espanhol-demonstracao.json";
 import { idiomaDaCaptura } from "./configuracao";
 
-/** Consulta independente do idioma para seletores de dados semeados. */
-export function traducaoDaDemonstracao(texto: string): string | undefined {
-  return Object.prototype.hasOwnProperty.call(catalogo, texto)
-    ? (catalogo as Readonly<Record<string, string>>)[texto]
+export function traducaoDaDemonstracao(text: string): string | undefined {
+  return Object.prototype.hasOwnProperty.call(catalogo, text)
+    ? (catalogo as Readonly<Record<string, string>>)[text]
     : undefined;
 }
 
-/** Em ES, uma frase nova precisa de tradução explícita antes de aparecer na foto. */
-export function textoDaDemonstracao(texto: string): string {
-  if (idiomaDaCaptura() === "pt-BR") return texto;
-  const traduzido = traducaoDaDemonstracao(texto);
-  if (traduzido !== undefined) return traduzido;
-  // Nomes próprios já estão declarados no catálogo; só números e códigos puros
-  // podem passar sem entrada. Prosa desconhecida nunca cai silenciosamente em PT.
+export function textoDaDemonstracao(text: string): string {
+  if (idiomaDaCaptura() === "pt-BR") return text;
+  const translated = traducaoDaDemonstracao(text);
+  if (translated !== undefined) return translated;
   if (
-    !texto.trim() ||
-    /^[\d\s.,:/+()—–%-]+$/u.test(texto) ||
-    /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/u.test(texto) ||
-    /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu.test(texto)
+    !text.trim() ||
+    /^[\d\s.,:/+()—–%-]+$/u.test(text) ||
+    /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/u.test(text) ||
+    /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu.test(text)
   )
-    return texto;
+    return text;
   throw new Error(
-    // o texto vai junto: sem ele, quem falha (às vezes um `limpar` de outro módulo) não aparece no erro
-    `texto demonstrativo sem tradução em espanhol; acrescente a entrada no catálogo do curso: ${JSON.stringify(texto.slice(0, 120))}`,
+    `texto demonstrativo sem tradução em espanhol; acrescente a entrada no catálogo do curso: ${JSON.stringify(text.slice(0, 120))}`,
   );
 }

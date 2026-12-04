@@ -7,23 +7,23 @@ import {
   recortaEncerradosAntigos,
 } from "@/lib/kanban/recorte-de-encerrados";
 
-const AGORA = new Date("2026-10-23T12:00:00.000Z");
-const DIA = 24 * 60 * 60 * 1000;
-const ha = (dias: number) => new Date(AGORA.getTime() - dias * DIA).toISOString();
+const NOW = new Date("2026-10-23T12:00:00.000Z");
+const DAY = 24 * 60 * 60 * 1000;
+const has = (days: number) => new Date(NOW.getTime() - days * DAY).toISOString();
 
-const negocio = (id: string, patch: Record<string, unknown>) =>
+const deal = (id: string, patch: Record<string, unknown>) =>
   ({ id, status: "open", closed_at: null, ...patch }) as unknown as {
     id: string;
     status: "open" | "won" | "lost";
     closed_at: string | null;
   };
 
-describe("diasDeRecorte — o que o funil tem no settings", () => {
-  it("lê o número configurado", () => {
+describe("diasDeRecorte — pipeline settings", () => {
+  it("reads configured number", () => {
     expect(diasDeRecorte({ ocultar_encerrados_dias: 30 })).toBe(30);
   });
 
-  it("chave ausente, `0`, negativo, fracionado e texto são DESLIGADO", () => {
+  it("missing key, `0`, negative, fractional and text values are DISABLED", () => {
     expect(diasDeRecorte({})).toBeNull();
     expect(diasDeRecorte(null)).toBeNull();
     expect(diasDeRecorte(undefined)).toBeNull();
@@ -33,7 +33,7 @@ describe("diasDeRecorte — o que o funil tem no settings", () => {
     expect(diasDeRecorte({ ocultar_encerrados_dias: "30" })).toBeNull();
   });
 
-  it("acima do teto também é DESLIGADO — o teto existe para o corte não virar infinito", () => {
+  it("above cap is also DISABLED: prevents infinite cutoffs", () => {
     expect(diasDeRecorte({ ocultar_encerrados_dias: DIAS_MAXIMO_DO_RECORTE })).toBe(
       DIAS_MAXIMO_DO_RECORTE,
     );
@@ -41,47 +41,47 @@ describe("diasDeRecorte — o que o funil tem no settings", () => {
   });
 });
 
-describe("recortaEncerradosAntigos — as três réguas", () => {
-  const quadro = [
-    negocio("ganho-40", { status: "won", closed_at: ha(40) }),
-    negocio("ganho-2", { status: "won", closed_at: ha(2) }),
-    negocio("perdido-90", { status: "lost", closed_at: ha(90) }),
-    negocio("sem-data", { status: "lost", closed_at: null }),
-    negocio("data-torta", { status: "won", closed_at: "ontem" }),
-    negocio("aberto-400", { status: "open", closed_at: null }),
+describe("recortaEncerradosAntigos — three rules", () => {
+  const board = [
+    deal("ganho-40", { status: "won", closed_at: has(40) }),
+    deal("ganho-2", { status: "won", closed_at: has(2) }),
+    deal("perdido-90", { status: "lost", closed_at: has(90) }),
+    deal("sem-data", { status: "lost", closed_at: null }),
+    deal("data-torta", { status: "won", closed_at: "ontem" }),
+    deal("aberto-400", { status: "open", closed_at: null }),
   ];
 
-  const ids = (dias: number | null) =>
-    recortaEncerradosAntigos(quadro, dias, AGORA).map((l) => l.id);
+  const ids = (days: number | null) =>
+    recortaEncerradosAntigos(board, days, NOW).map((l) => l.id);
 
-  it("esconde só o que está encerrado E datado além do corte", () => {
+  it("hides only closed items dated beyond cutoff", () => {
     expect(ids(30)).toEqual(["ganho-2", "sem-data", "data-torta", "aberto-400"]);
   });
 
-  it("desligado (nulo) devolve a lista inteira, na ordem original", () => {
-    expect(ids(null)).toEqual(quadro.map((l) => l.id));
-    expect(ids(0)).toEqual(quadro.map((l) => l.id));
+  it("disabled (null) returns entire list in original order", () => {
+    expect(ids(null)).toEqual(board.map((l) => l.id));
+    expect(ids(0)).toEqual(board.map((l) => l.id));
   });
 
-  it("o dia EXATO do corte ainda fica — a opção diz 'há MAIS de N dias'", () => {
-    const exato = [negocio("no-dia", { status: "won", closed_at: ha(30) })];
-    expect(recortaEncerradosAntigos(exato, 30, AGORA).map((l) => l.id)).toEqual(["no-dia"]);
+  it("EXACT cutoff day remains: option says 'MORE than N days'", () => {
+    const exact = [deal("no-dia", { status: "won", closed_at: has(30) })];
+    expect(recortaEncerradosAntigos(exact, 30, NOW).map((l) => l.id)).toEqual(["no-dia"]);
   });
 
-  it("1 dia já esconde o ganho de ontem — o piso é válido", () => {
+  it("1 day already hides yesterday's win: minimum is valid", () => {
     expect(ids(DIAS_MINIMO_DO_RECORTE)).not.toContain("ganho-40");
     expect(ids(DIAS_MINIMO_DO_RECORTE)).not.toContain("ganho-2");
   });
 
-  it("o negócio pedido pelo link (`manter`) fica mesmo encerrado há muito tempo", () => {
-    const ficam = recortaEncerradosAntigos(quadro, 30, AGORA, "perdido-90").map((l) => l.id);
-    expect(ficam).toContain("perdido-90");
-    expect(ficam).not.toContain("ganho-40");
+  it("link-requested deal (`manter`) remains even if closed long ago", () => {
+    const remain = recortaEncerradosAntigos(board, 30, NOW, "perdido-90").map((l) => l.id);
+    expect(remain).toContain("perdido-90");
+    expect(remain).not.toContain("ganho-40");
   });
 
-  it("devolve CÓPIA quando não recorta — quem chama não vê a lista mutar", () => {
-    const devolvida = recortaEncerradosAntigos(quadro, null, AGORA);
-    expect(devolvida).not.toBe(quadro);
-    expect(devolvida).toEqual(quadro);
+  it("returns COPY without filtering: caller does not see list mutation", () => {
+    const returned = recortaEncerradosAntigos(board, null, NOW);
+    expect(returned).not.toBe(board);
+    expect(returned).toEqual(board);
   });
 });

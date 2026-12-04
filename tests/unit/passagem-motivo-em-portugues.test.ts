@@ -10,13 +10,13 @@ import {
   MOTIVOS_DO_AVISO,
 } from "@/lib/escalacao/passagem";
 
-const RAIZ = join(__dirname, "..", "..");
+const ROOT = join(__dirname, "..", "..");
 
-function separadorPosix(relativo: string): string {
+function separatorPosix(relativo: string): string {
   return relativo.replaceAll("\\", "/");
 }
 
-const USO_COMO_CHAVE: Array<{ arquivo: string; codigo: string; razao: string }> = [
+const USE_HOW_KEY: Array<{ arquivo: string; codigo: string; razao: string }> = [
   {
     arquivo: "components/connections/ChannelAiAccess.tsx",
     codigo: "pre_go_live",
@@ -37,99 +37,99 @@ const USO_COMO_CHAVE: Array<{ arquivo: string; codigo: string; razao: string }> 
   },
 ];
 
-/** Os arquivos de tela, onde um código cru vira texto no rosto de quem opera. */
-function arquivosDeTela(): string[] {
+
+function filesOfScreen(): string[] {
   const achados: string[] = [];
   const visitar = (dir: string): void => {
-    for (const entrada of readdirSync(dir, { withFileTypes: true })) {
-      const caminho = join(dir, entrada.name);
-      if (entrada.isDirectory()) {
-        if (entrada.name === "node_modules" || entrada.name === "api") continue;
-        visitar(caminho);
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === "node_modules" || entry.name === "api") continue;
+        visitar(path);
         continue;
       }
-      if (/\.tsx?$/.test(entrada.name) && !/\.test\.tsx?$/.test(entrada.name)) achados.push(caminho);
+      if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) achados.push(path);
     }
   };
-  for (const pasta of ["app", "components", "hooks"]) visitar(join(RAIZ, pasta));
+  for (const folder of ["app", "components", "hooks"]) visitar(join(ROOT, folder));
   return achados;
 }
 
-describe("o motivo da passagem tem frase em português", () => {
-  it("CONTROLE DE VACUIDADE: os dois vocabulários não estão vazios", () => {
-    // Uma tupla esvaziada faria todos os `for` abaixo passarem sem medir nada —
-    // o verde vácuo que este repo já pagou várias vezes.
+describe("the reason for the passage has a sentence in Portuguese", () => {
+  it("EMPTY CONTROL: both vocabularies are not empty", () => {
+
+
     expect(MOTIVOS_DA_PASSAGEM.length).toBeGreaterThanOrEqual(9);
     expect(MOTIVOS_DO_AVISO.length).toBeGreaterThanOrEqual(6);
   });
 
-  it("todo motivo tem frase, e nenhuma frase é vazia nem o próprio código", () => {
-    for (const motivo of MOTIVOS_DA_PASSAGEM) {
-      const frase = FRASE_DO_MOTIVO[motivo];
-      expect(frase, `motivo sem frase: ${motivo}`).toBeTruthy();
-      expect(frase.trim().length, `frase vazia para ${motivo}`).toBeGreaterThan(10);
-      // "requested_human" como frase satisfaria o tipo e não traduziria nada.
-      expect(frase).not.toContain(motivo);
-      expect(frase).not.toMatch(/_/u);
+  it("every reason has a phrase, and no phrase is empty, not even the code itself", () => {
+    for (const reason of MOTIVOS_DA_PASSAGEM) {
+      const phrase = FRASE_DO_MOTIVO[reason];
+      expect(phrase, `motivo sem frase: ${reason}`).toBeTruthy();
+      expect(phrase.trim().length, `frase vazia para ${reason}`).toBeGreaterThan(10);
+
+      expect(phrase).not.toContain(reason);
+      expect(phrase).not.toMatch(/_/u);
     }
   });
 
-  it("todo motivo de AVISO tem frase — é o que a tela diz quando o cliente não foi avisado", () => {
-    for (const motivo of MOTIVOS_DO_AVISO) {
-      const frase = FRASE_DO_MOTIVO_DO_AVISO[motivo];
-      expect(frase, `motivo de aviso sem frase: ${motivo}`).toBeTruthy();
-      expect(frase).not.toContain(motivo);
-      expect(frase).not.toMatch(/_/u);
+  it("Every reason for WARNING has a phrase — that's what the screen says when the customer has not been warned", () => {
+    for (const reason of MOTIVOS_DO_AVISO) {
+      const phrase = FRASE_DO_MOTIVO_DO_AVISO[reason];
+      expect(phrase, `motivo de aviso sem frase: ${reason}`).toBeTruthy();
+      expect(phrase).not.toContain(reason);
+      expect(phrase).not.toMatch(/_/u);
     }
   });
 
 
-  it("CONTROLE DE PLATAFORMA: o par arquivo→código é o mesmo no Windows e no Linux", () => {
-    const raizWindows = "C:\\deskcomm";
-    const raizLinux = "/srv/deskcomm";
-    const esperado = "components/connections/ChannelAiAccess.tsx";
+  it("PLATFORM CONTROL: the file→code pair is the same on Windows and Linux", () => {
+    const rootWindows = "C:\\deskcomm";
+    const rootLinux = "/srv/deskcomm";
+    const expected = "components/connections/ChannelAiAccess.tsx";
 
-    const parWindows = separadorPosix(
-      win32.relative(raizWindows, win32.join(raizWindows, "components", "connections", "ChannelAiAccess.tsx")),
+    const pairWindows = separatorPosix(
+      win32.relative(rootWindows, win32.join(rootWindows, "components", "connections", "ChannelAiAccess.tsx")),
     );
-    const parLinux = separadorPosix(
-      relative(raizLinux, join(raizLinux, "components", "connections", "ChannelAiAccess.tsx")),
+    const pairLinux = separatorPosix(
+      relative(rootLinux, join(rootLinux, "components", "connections", "ChannelAiAccess.tsx")),
     );
 
-    const liberados = new Set(USO_COMO_CHAVE.map((u) => `${u.arquivo} → ${u.codigo}`));
-    expect(parWindows, "o par do Windows precisa casar com o literal da allowlist").toBe(esperado);
-    expect(parLinux, "o par do Linux não pode ter mudado de forma").toBe(esperado);
+    const released = new Set(USE_HOW_KEY.map((u) => `${u.arquivo} → ${u.codigo}`));
+    expect(pairWindows, "o par do Windows precisa casar com o literal da allowlist").toBe(expected);
+    expect(pairLinux, "o par do Linux não pode ter mudado de forma").toBe(expected);
     expect(
-      liberados.has(`${parWindows} → pre_go_live`),
+      released.has(`${pairWindows} → pre_go_live`),
       "o uso legítimo tem de ser liberado com o par do Windows",
     ).toBe(true);
     expect(
-      liberados.has(`${parLinux} → pre_go_live`),
+      released.has(`${pairLinux} → pre_go_live`),
       "o uso legítimo tem de ser liberado com o par do Linux",
     ).toBe(true);
-    // NEGATIVO: sem normalizar, o par do Windows não entraria na allowlist e o
-    // caso acima acusaria vazamento falso.
+
+
     expect(
-      win32.relative(raizWindows, win32.join(raizWindows, "components", "connections", "ChannelAiAccess.tsx")),
+      win32.relative(rootWindows, win32.join(rootWindows, "components", "connections", "ChannelAiAccess.tsx")),
       "controle negativo: se isto casasse, a normalização seria inútil e o defeito voltaria",
-    ).not.toBe(esperado);
+    ).not.toBe(expected);
   });
 
-  it("nenhum código cru do vocabulário aparece em `app/`, `components/` ou `hooks/`", () => {
-    const arquivos = arquivosDeTela();
-    // Sem esta guarda, um erro de caminho devolveria lista vazia e o caso
-    // passaria afirmando que nada vaza sobre zero arquivo lido.
-    expect(arquivos.length, "a varredura não leu arquivo nenhum de tela").toBeGreaterThan(100);
+  it("no raw vocabulary codes appear in `app/`, `components/` or `hooks/`", () => {
+    const files = filesOfScreen();
 
-    const codigos = [...MOTIVOS_DA_PASSAGEM, ...MOTIVOS_DO_AVISO];
-    const liberados = new Set(USO_COMO_CHAVE.map((u) => `${u.arquivo} → ${u.codigo}`));
+
+    expect(files.length, "a varredura não leu arquivo nenhum de tela").toBeGreaterThan(100);
+
+    const codes = [...MOTIVOS_DA_PASSAGEM, ...MOTIVOS_DO_AVISO];
+    const released = new Set(USE_HOW_KEY.map((u) => `${u.arquivo} → ${u.codigo}`));
     const vazamentos: string[] = [];
-    for (const arquivo of arquivos) {
-      const fonte = readFileSync(arquivo, "utf8");
-      for (const codigo of codigos) {
-        if (!new RegExp(`\\b${codigo}\\b`, "u").test(fonte)) continue;
-        const par = `${separadorPosix(relative(RAIZ, arquivo))} → ${codigo}`;
-        if (!liberados.has(par)) vazamentos.push(par);
+    for (const file of files) {
+      const source = readFileSync(file, "utf8");
+      for (const code of codes) {
+        if (!new RegExp(`\\b${code}\\b`, "u").test(source)) continue;
+        const pair = `${separatorPosix(relative(ROOT, file))} → ${code}`;
+        if (!released.has(pair)) vazamentos.push(pair);
       }
     }
     expect(
@@ -141,15 +141,15 @@ describe("o motivo da passagem tem frase em português", () => {
     ).toEqual([]);
   });
 
-  it("a allowlist não sobrevive ao arquivo que a motivou", () => {
-    const mortas = USO_COMO_CHAVE.filter((u) => {
-      let fonte: string;
+  it("the allowlist does not survive the file that caused it", () => {
+    const mortas = USE_HOW_KEY.filter((u) => {
+      let source: string;
       try {
-        fonte = readFileSync(join(RAIZ, u.arquivo), "utf8");
+        source = readFileSync(join(ROOT, u.arquivo), "utf8");
       } catch {
         return true;
       }
-      return !new RegExp(`\\b${u.codigo}\\b`, "u").test(fonte);
+      return !new RegExp(`\\b${u.codigo}\\b`, "u").test(source);
     }).map((u) => `${u.arquivo} → ${u.codigo}`);
     expect(mortas, "entrada de USO_COMO_CHAVE que não corresponde mais a nada — apague").toEqual([]);
   });

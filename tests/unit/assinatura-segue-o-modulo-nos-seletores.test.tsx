@@ -21,11 +21,11 @@ import { AgentForm, provedorInicial } from "@/app/app/ai/agents/[id]/_components
 import { InteligenciaDele } from "@/app/onboarding/setup-ai/_inteligencia";
 import { IDS_DE_PROVEDOR, PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
 
-const ROTULO = "OpenAI through the subscription (ChatGPT)";
-const COM_ELA: readonly string[] = IDS_DE_PROVEDOR;
-const SEM_ELA: readonly string[] = IDS_DE_PROVEDOR.filter((id) => id !== PROVEDOR_POR_ASSINATURA);
+const LABEL = "OpenAI through the subscription (ChatGPT)";
+const WITH_SHE: readonly string[] = IDS_DE_PROVEDOR;
+const WITHOUT_SHE: readonly string[] = IDS_DE_PROVEDOR.filter((id) => id !== PROVEDOR_POR_ASSINATURA);
 
-async function opcoesDoEditor(provedoresOferecidos?: readonly string[]) {
+async function optionsOfEditor(provedoresOffered?: readonly string[]) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { container } = render(
     <QueryClientProvider client={qc}>
@@ -33,19 +33,19 @@ async function opcoesDoEditor(provedoresOferecidos?: readonly string[]) {
         mode="create"
         credentials={[] as never}
         channelSessions={[] as never}
-        provedoresOferecidos={provedoresOferecidos}
+        provedoresOferecidos={provedoresOffered}
       />
     </QueryClientProvider>,
   );
   const user = userEvent.setup();
   await user.click(container.querySelector("#provider") as HTMLElement);
-  const lista = await screen.findByRole("listbox");
-  return within(lista)
+  const list = await screen.findByRole("listbox");
+  return within(list)
     .getAllByRole("option")
     .map((o) => o.textContent);
 }
 
-function opcoesDoOnboarding() {
+function optionsOfOnboarding() {
   const { container } = render(
     <InteligenciaDele
       inicial={{ origem: "nenhuma", provedor: "anthropic", rotulo: "Anthropic (Claude)", final: null }}
@@ -55,34 +55,34 @@ function opcoesDoOnboarding() {
   return Array.from(select.options).map((o) => o.textContent);
 }
 
-describe("editor do agente", () => {
-  it("módulo desligado: a assinatura não é oferecida, os outros sim", async () => {
-    const opcoes = await opcoesDoEditor(SEM_ELA);
-    expect(opcoes).not.toContain(ROTULO);
-    expect(opcoes).toContain("Anthropic (Claude)");
+describe("agent editor", () => {
+  it("module off: subscription is not offered, others are", async () => {
+    const options = await optionsOfEditor(WITHOUT_SHE);
+    expect(options).not.toContain(LABEL);
+    expect(options).toContain("Anthropic (Claude)");
   });
 
-  it("sem a lista do servidor: falha fechada, sem a assinatura", async () => {
-    expect(await opcoesDoEditor(undefined)).not.toContain(ROTULO);
+  it("without server list: failure closed, without signature", async () => {
+    expect(await optionsOfEditor(undefined)).not.toContain(LABEL);
   });
 
-  it("módulo ligado: a assinatura aparece, como antes", async () => {
-    expect(await opcoesDoEditor(COM_ELA)).toContain(ROTULO);
+  it("module connected: signature appears, as before", async () => {
+    expect(await optionsOfEditor(WITH_SHE)).toContain(LABEL);
   });
 
-  it("o agente novo não herda a assinatura como padrão com o módulo desligado", () => {
-    expect(provedorInicial(PROVEDOR_POR_ASSINATURA, SEM_ELA)).toBe("anthropic");
+  it("the new agent does not inherit the signature by default with the module turned off", () => {
+    expect(provedorInicial(PROVEDOR_POR_ASSINATURA, WITHOUT_SHE)).toBe("anthropic");
     expect(provedorInicial(PROVEDOR_POR_ASSINATURA)).toBe("anthropic");
-    expect(provedorInicial(PROVEDOR_POR_ASSINATURA, COM_ELA)).toBe(PROVEDOR_POR_ASSINATURA);
+    expect(provedorInicial(PROVEDOR_POR_ASSINATURA, WITH_SHE)).toBe(PROVEDOR_POR_ASSINATURA);
   });
 });
 
-// O passo pede uma chave COLADA, e a assinatura não se cola: ela se conecta pelo
-// login em Credenciais. Por isso ela não é oferecida aqui nem com o módulo ligado.
-describe("onboarding — o cérebro dele", () => {
-  it("a assinatura nunca é oferecida no campo de colar chave; os outros sim", () => {
-    const opcoes = opcoesDoOnboarding();
-    expect(opcoes).not.toContain(ROTULO);
-    expect(opcoes).toContain("Anthropic (Claude)");
+
+
+describe("onboarding — his brain", () => {
+  it("subscription is never offered in the key paste field; the others yes", () => {
+    const options = optionsOfOnboarding();
+    expect(options).not.toContain(LABEL);
+    expect(options).toContain("Anthropic (Claude)");
   });
 });

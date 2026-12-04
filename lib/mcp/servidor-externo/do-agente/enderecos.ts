@@ -11,8 +11,8 @@ function base(): string {
   return (env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
 }
 
-export function urlDoCallbackMcp(servidorId: string): string {
-  return `${base()}${CAMINHO_DO_CALLBACK_MCP}/${encodeURIComponent(servidorId)}`;
+export function urlDoCallbackMcp(serverId: string): string {
+  return `${base()}${CAMINHO_DO_CALLBACK_MCP}/${encodeURIComponent(serverId)}`;
 }
 
 export function urlDeInicioMcp(state: string): string {

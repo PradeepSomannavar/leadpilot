@@ -14,16 +14,16 @@ const pool = new pg.Pool({
 
 const ORG = "d1596000-0000-4000-8000-000000000001";
 
-async function contato(id: string, socialIdentity: string | null, nome: string | null = null) {
+async function contact(id: string, socialIdentity: string | null, name: string | null = null) {
   await pool.query(
     "insert into contacts (id, organization_id, name, social_identity) values ($1, $2, $3, $4)",
-    [id, ORG, nome, socialIdentity],
+    [id, ORG, name, socialIdentity],
   );
   return id;
 }
 
-async function mesclar(principal: string, secundarios: string[]) {
-  await pool.query("select public.fn_mesclar_contatos($1, $2, $3)", [ORG, principal, secundarios]);
+async function merge(primary: string, secundarios: string[]) {
+  await pool.query("select public.fn_mesclar_contatos($1, $2, $3)", [ORG, primary, secundarios]);
 }
 
 beforeAll(async () => {
@@ -39,12 +39,12 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("fn_mesclar_contatos — a identidade social segue o vencedor", () => {
-  it("o perdedor entrega a identidade e a próxima DM acha a ficha viva", async () => {
-    const vencedor = await contato("d1596001-0000-4000-8000-000000000001", null, "Maria");
-    const perdedor = await contato("d1596001-0000-4000-8000-000000000002", "instagram:account:1596001");
+describe("fn_merge_contatos — social identity follows the winner", () => {
+  it("the loser hands over the ID and the next DM finds the chip alive", async () => {
+    const vencedor = await contact("d1596001-0000-4000-8000-000000000001", null, "Maria");
+    const perdedor = await contact("d1596001-0000-4000-8000-000000000002", "instagram:account:1596001");
 
-    await mesclar(vencedor, [perdedor]);
+    await merge(vencedor, [perdedor]);
 
     const { rows } = await pool.query<{ id: string }>(
       `select id from contacts
@@ -54,18 +54,18 @@ describe("fn_mesclar_contatos — a identidade social segue o vencedor", () => {
     expect(rows.map((r) => r.id)).toEqual([vencedor]);
   });
 
-  it("a identidade que o vencedor já tinha NÃO é sobrescrita", async () => {
-    const vencedor = await contato(
+  it("the identity that the winner already had is NOT overwritten", async () => {
+    const vencedor = await contact(
       "d1596002-0000-4000-8000-000000000001",
       "instagram:account:1596002-vencedor",
       "Ana",
     );
-    const perdedor = await contato(
+    const perdedor = await contact(
       "d1596002-0000-4000-8000-000000000002",
       "instagram:account:1596002-perdedor",
     );
 
-    await mesclar(vencedor, [perdedor]);
+    await merge(vencedor, [perdedor]);
 
     const { rows } = await pool.query<{ social_identity: string }>(
       "select social_identity from contacts where id = $1",

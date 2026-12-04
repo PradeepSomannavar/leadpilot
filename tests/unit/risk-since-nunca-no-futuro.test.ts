@@ -3,49 +3,49 @@ import { describe, expect, it } from "vitest";
 import { classifyRisk } from "@/lib/leads/risk-radar";
 import { sinceDoBucket } from "@/lib/leads/risk-since";
 
-const JANELA = { coldHours: 72, criticalHours: 168 };
-const AGORA = new Date("2026-09-12T22:00:00Z");
-const TOCADO_HA_UMA_HORA = new Date("2026-09-12T21:00:00Z");
+const WINDOW = { coldHours: 72, criticalHours: 168 };
+const NOW = new Date("2026-09-12T22:00:00Z");
+const TOUCHED_AGO_ONE_HOUR = new Date("2026-09-12T21:00:00Z");
 
-describe("since nunca nasce no futuro", () => {
-  it("⛔ adiamento na agenda, negócio ATIVO", () => {
+describe("since is never born in the future", () => {
+  it("⛔ postponement on the agenda, ACTIVE business", () => {
     const r = classifyRisk({
-      lastActivityAt: TOCADO_HA_UMA_HORA,
-      now: AGORA,
+      lastActivityAt: TOUCHED_AGO_ONE_HOUR,
+      now: NOW,
       inFlight: false,
-      window: JANELA,
+      window: WINDOW,
       agenda: { adiar: true },
     } as never);
     expect(r.bucket).toBe("em_voo");
     expect(
-      sinceDoBucket(r.bucket, TOCADO_HA_UMA_HORA, JANELA, AGORA).getTime(),
-    ).toBeLessThanOrEqual(AGORA.getTime());
+      sinceDoBucket(r.bucket, TOUCHED_AGO_ONE_HOUR, WINDOW, NOW).getTime(),
+    ).toBeLessThanOrEqual(NOW.getTime());
   });
 
-  it("⛔ presença vencida, negócio ATIVO", () => {
+  it("⛔ presence expired, ACTIVE business", () => {
     const r = classifyRisk({
-      lastActivityAt: TOCADO_HA_UMA_HORA,
-      now: AGORA,
+      lastActivityAt: TOUCHED_AGO_ONE_HOUR,
+      now: NOW,
       inFlight: false,
-      window: JANELA,
+      window: WINDOW,
       agenda: { motivo: "presenca_vencida" },
     } as never);
     expect(r.bucket).toBe("critico");
     expect(
-      sinceDoBucket(r.bucket, TOCADO_HA_UMA_HORA, JANELA, AGORA).getTime(),
-    ).toBeLessThanOrEqual(AGORA.getTime());
+      sinceDoBucket(r.bucket, TOUCHED_AGO_ONE_HOUR, WINDOW, NOW).getTime(),
+    ).toBeLessThanOrEqual(NOW.getTime());
   });
 
-  it("⛔ CONTROLE: negócio realmente frio mantém o instante do CRUZAMENTO", () => {
-    const frio = new Date("2026-09-01T22:00:00Z");
-    const since = sinceDoBucket("critico", frio, JANELA, AGORA);
+  it("⛔ CONTROL: really cold business keeps the CROSSING instant", () => {
+    const cold = new Date("2026-09-01T22:00:00Z");
+    const since = sinceDoBucket("critico", cold, WINDOW, NOW);
     expect(since.toISOString()).toBe("2026-09-08T22:00:00.000Z");
-    expect(since.getTime()).toBeLessThan(AGORA.getTime());
+    expect(since.getTime()).toBeLessThan(NOW.getTime());
   });
 
-  it("CONTROLE: `em_dia` continua sendo a última interação", () => {
-    expect(sinceDoBucket("em_dia", TOCADO_HA_UMA_HORA, JANELA, AGORA)).toEqual(
-      TOCADO_HA_UMA_HORA,
+  it("CONTROL: `em_dia` remains the last interaction", () => {
+    expect(sinceDoBucket("em_dia", TOUCHED_AGO_ONE_HOUR, WINDOW, NOW)).toEqual(
+      TOUCHED_AGO_ONE_HOUR,
     );
   });
 });

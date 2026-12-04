@@ -4,52 +4,52 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/** A view que só o módulo da ocupação pode ler. */
+
 const VIEW = "calendar_selected_external_events";
 
-/** O ÚNICO arquivo do alcance autorizado a nomear a view. */
-const DONO = "lib/agenda/ocupacao-externa.ts";
 
-/** Os consumidores que precisam continuar chamando a leitura única. */
+const OWNER = "lib/agenda/ocupacao-externa.ts";
+
+
 const CONSUMIDORES = ["app/app/agenda/page.tsx", "app/api/v1/agenda/agendamentos/route.ts"];
 
-const raiz = process.cwd();
+const root = process.cwd();
 
-function arquivosDoAlcance(): string[] {
-  const saida = execFileSync(
+function filesDoRange(): string[] {
+  const output = execFileSync(
     "git",
     ["ls-files", "--", "app/*.ts", "app/*.tsx", "lib/agenda/*.ts", "lib/agenda/*.tsx"],
-    { cwd: raiz, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+    { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
   );
-  return saida.split("\n").filter(Boolean);
+  return output.split("\n").filter(Boolean);
 }
 
-describe("a ocupação do Google tem UMA leitura, e ela é lib/agenda/ocupacao-externa.ts", () => {
-  it("nenhum arquivo de app/ ou lib/agenda/ além do dono nomeia a view", () => {
-    const alcance = arquivosDoAlcance();
-    // Controle de instrumento: uma lista vazia deixaria o `for` abaixo passar
-    // sem medir nada, e o verde leria como "ninguém nomeia a view".
-    expect(alcance.length, "git ls-files não devolveu arquivo nenhum do alcance").toBeGreaterThan(
+describe("Google occupation has ONE reading, and it is lib/agenda/ocupacao-externa.ts", () => {
+  it("no app/ or lib/agenda/ file other than the owner names the view", () => {
+    const range = filesDoRange();
+
+
+    expect(range.length, "git ls-files não devolveu arquivo nenhum do alcance").toBeGreaterThan(
       50,
     );
-    expect(alcance, "o próprio dono precisa estar no alcance varrido").toContain(DONO);
+    expect(range, "o próprio dono precisa estar no alcance varrido").toContain(OWNER);
 
-    const infratores = alcance.filter(
-      (arquivo) => arquivo !== DONO && readFileSync(join(raiz, arquivo), "utf8").includes(VIEW),
+    const infratores = range.filter(
+      (file) => file !== OWNER && readFileSync(join(root, file), "utf8").includes(VIEW),
     );
     expect(
       infratores,
-      `só ${DONO} pode ler "${VIEW}" — uma segunda consulta é a divergência da #525 de volta`,
+      `só ${OWNER} pode ler "${VIEW}" — uma segunda consulta é a divergência da #525 de volta`,
     ).toEqual([]);
   });
 
-  it("CONTROLE: o dono realmente nomeia a view — senão o caso acima passa por vacuidade", () => {
-    expect(readFileSync(join(raiz, DONO), "utf8")).toContain(VIEW);
+  it("CONTROL: the owner actually names the view — otherwise the case above passes for emptiness", () => {
+    expect(readFileSync(join(root, OWNER), "utf8")).toContain(VIEW);
   });
 
-  it("a tela e a rota continuam PEDINDO a leitura única", () => {
-    for (const arquivo of CONSUMIDORES) {
-      expect(readFileSync(join(raiz, arquivo), "utf8"), arquivo).toContain("lerOcupacaoExterna(");
+  it("the screen and route continue ASKING for a single reading", () => {
+    for (const file of CONSUMIDORES) {
+      expect(readFileSync(join(root, file), "utf8"), file).toContain("lerOcupacaoExterna(");
     }
   });
 });

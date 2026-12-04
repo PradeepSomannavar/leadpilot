@@ -1,41 +1,35 @@
-/** O AVISO DE QUE A TROCA DE MODO AINDA NÃO CHEGOU AO GOTRUE — issue #1668. */
+
 import { lerConfigPublicaDoGoTrue, type ConfigPublicaDoGoTrue } from "@/lib/auth/convite-no-gotrue";
 import type { ModoDeCadastro } from "@/lib/auth/politica-de-cadastro";
 
-/** O `disable_signup` que o GoTrue DEVERIA estar aplicando para este modo. */
-export function disableSignupEsperado(modo: ModoDeCadastro): boolean {
-  return modo === "so_convite";
+
+export function disableSignupEsperado(mode: ModoDeCadastro): boolean {
+  return mode === "so_convite";
 }
 
-/** Mesmo tamanho do prazo de `estadoDoProvedorGoogle` (#1652). */
-const PRAZO_MS = 4_000;
 
-/**
- * Lê as settings do GoTrue com prazo; o que não vier em `PRAZO_MS` vira
- * `null`, que é o mesmo "não sei" de uma leitura que falhou.
- */
-function lerComPrazo(): Promise<ConfigPublicaDoGoTrue | null> {
-  return new Promise((resolver) => {
-    const relogio = setTimeout(() => resolver(null), PRAZO_MS);
+const DEADLINE_MS = 4_000;
+
+
+function readWithDeadline(): Promise<ConfigPublicaDoGoTrue | null> {
+  return new Promise((resolveValue) => {
+    const clock = setTimeout(() => resolveValue(null), DEADLINE_MS);
     lerConfigPublicaDoGoTrue().then(
       (config) => {
-        clearTimeout(relogio);
-        resolver(config);
+        clearTimeout(clock);
+        resolveValue(config);
       },
       () => {
-        clearTimeout(relogio);
-        resolver(null);
+        clearTimeout(clock);
+        resolveValue(null);
       },
     );
   });
 }
 
-/**
- * `/admin/cadastro` precisa contar esta troca? `false` também é a resposta
- * certa quando o GoTrue está igual OU quando não deu para perguntar a ele.
- */
-export async function haAvisoDeTrocaDeModo(modo: ModoDeCadastro): Promise<boolean> {
-  const config = await lerComPrazo();
+
+export async function haAvisoDeTrocaDeModo(mode: ModoDeCadastro): Promise<boolean> {
+  const config = await readWithDeadline();
   if (config === null) return false;
-  return config.disable_signup !== disableSignupEsperado(modo);
+  return config.disable_signup !== disableSignupEsperado(mode);
 }

@@ -13,16 +13,16 @@ import {
 } from "@/lib/agent-engine/agent/inbound-turn";
 import { buildHandoffSummary } from "@/lib/agent-engine/agent/human-handoff";
 
-describe("declaração do turno — o contrato", () => {
-  describe("ausente ≠ vazia (a distinção que justifica o campo)", () => {
-    it("checkpoint SEM declaração deixa o campo undefined — não inventa um objeto vazio", () => {
+describe("shift statement — the contract", () => {
+  describe("absent ≠ empty (the distinction that justifies the field)", () => {
+    it("checkpoint WITHOUT declaration leaves the field undefined — does not create an empty object", () => {
       const c = parseCheckpointText(
         '{"commitments":[],"objections":[],"next_action":null,"rolling_summary":"oi"}',
       );
       expect(c.declaracao).toBeUndefined();
     });
 
-    it("nada_a_declarar:true é um valor PRESENTE — a avaliação ficou registrada", () => {
+    it("nada_a_declarar:true is a PRESENT value — the evaluation was recorded", () => {
       const c = parseCheckpointText(
         '{"commitments":[],"objections":[],"next_action":null,"rolling_summary":"",' +
           '"declaracao":{"intencoes":[],"promessas":[],"nada_a_declarar":true}}',
@@ -31,17 +31,17 @@ describe("declaração do turno — o contrato", () => {
       expect(c.declaracao?.nada_a_declarar).toBe(true);
     });
 
-    it("os dois estados NÃO são iguais — é a asserção que a coluna nullable existe para sustentar", () => {
-      const naoDeclarou = parseCheckpointText('{"rolling_summary":"x"}');
-      const declarouVazio = parseCheckpointText(
+    it("the two states are NOT equal — it is the assertion that the nullable column exists to support", () => {
+      const notDeclared = parseCheckpointText('{"rolling_summary":"x"}');
+      const declaredEmpty = parseCheckpointText(
         '{"rolling_summary":"x","declaracao":{"nada_a_declarar":true}}',
       );
-      expect(naoDeclarou.declaracao).not.toEqual(declarouVazio.declaracao);
+      expect(notDeclared.declaracao).not.toEqual(declaredEmpty.declaracao);
     });
   });
 
-  describe("validação", () => {
-    it("campo extra é REJEITADO — o modelo inventar estrutura vira erro de ensino, não strip silencioso", () => {
+  describe("validation", () => {
+    it("extra field is REJECTED — the model inventing structure becomes a teaching error, not a silent strip", () => {
       const r = declaracaoDoTurnoSchema.safeParse({
         intencoes: [],
         promessas: [],
@@ -51,14 +51,14 @@ describe("declaração do turno — o contrato", () => {
       expect(r.success).toBe(false);
     });
 
-    it("intenção sem evidência é rejeitada — sem trecho que sustente, é invenção", () => {
+    it("intention without evidence is rejected — without supporting excerpt, it is invention", () => {
       const r = declaracaoDoTurnoSchema.safeParse({
         intencoes: [{ o_que: "quer remarcar", evidencia: "" }],
       });
       expect(r.success).toBe(false);
     });
 
-    it("promessa sem prazo é VÁLIDA — 'te retorno assim que souber' é promessa real", () => {
+    it("promise without deadline is VALID — 'I'll get back to you as soon as I know' is a real promise", () => {
       const r = declaracaoDoTurnoSchema.safeParse({
         promessas: [{ o_que: "vou verificar e te aviso" }],
       });
@@ -66,22 +66,22 @@ describe("declaração do turno — o contrato", () => {
       expect(r.success && r.data.promessas[0]!.prazo).toBeNull();
     });
 
-    it("checkpoint com declaração malformada reprova o fechamento inteiro", () => {
-      // O turno re-tenta pela fila. Aceitar um checkpoint com declaração quebrada
-      // gravaria lixo na fronteira que a próxima camada vai consumir.
+    it("checkpoint with malformed declaration fails the entire closure", () => {
+
+
       expect(() =>
         parseCheckpointText('{"rolling_summary":"x","declaracao":{"intencoes":"nao é lista"}}'),
       ).toThrow();
     });
   });
 
-  describe("a instrução que o Conversador lê", () => {
-    it("a declaração entra na instrução de fechamento — que o runtime IMPÕE", () => {
-      // Se saísse daqui para uma tool, dependeria de o modelo lembrar de chamá-la.
+  describe("the instruction that the Conversator reads", () => {
+    it("the statement goes into the closing statement — which the runtime ENFORCES", () => {
+
       expect(CHECKPOINT_INSTRUCTION).toContain(DECLARACAO_INSTRUCTION);
     });
 
-    it("não carrega vocabulário de sistema — é o defeito que a spec 16 existe para matar", () => {
+    it("does not load system vocabulary — this is the defect that spec 16 exists to kill", () => {
       const proibidos = [
         "crm_",
         "lead_state",
@@ -92,14 +92,14 @@ describe("declaração do turno — o contrato", () => {
         "stage",
         "jsonb",
       ];
-      const texto = DECLARACAO_INSTRUCTION.toLowerCase();
-      const achados = proibidos.filter((t) => texto.includes(t));
+      const text = DECLARACAO_INSTRUCTION.toLowerCase();
+      const achados = proibidos.filter((t) => text.includes(t));
       expect(achados, `vocabulário interno na instrução do Conversador: ${achados.join(", ")}`).toEqual([]);
     });
   });
 
-  describe("o segundo leitor — o humano que assume a conversa", () => {
-    const declaracao: DeclaracaoDoTurno = {
+  describe("the second reader — the human who takes over the conversation", () => {
+    const declaration: DeclaracaoDoTurno = {
       intencoes: [{ o_que: "quer remarcar para a semana que vem", evidencia: "não vou poder terça" }],
       promessas: [
         { o_que: "confirmar o novo horário", prazo: "2026-08-07T14:00:00Z" },
@@ -108,70 +108,70 @@ describe("declaração do turno — o contrato", () => {
       nada_a_declarar: false,
     };
 
-    it("o handoff entrega o que a pessoa quer e o que foi prometido — não a conversa crua", () => {
-      const resumo = buildHandoffSummary({
+    it("the handoff delivers what the person wants and what was promised — not the raw conversation", () => {
+      const summary = buildHandoffSummary({
         commitments: [],
         objections: [],
         next_action: null,
         rolling_summary: "paciente da clínica",
-        declaracao,
+        declaracao: declaration,
       });
-      expect(resumo).toContain("quer remarcar para a semana que vem");
-      expect(resumo).toContain("confirmar o novo horário");
+      expect(summary).toContain("quer remarcar para a semana que vem");
+      expect(summary).toContain("confirmar o novo horário");
     });
 
-    it("promessa COM prazo mostra o prazo colado — quem assume precisa do 'até quando'", () => {
-      const resumo = buildHandoffSummary({
+    it("promise WITH deadline shows the deadline attached — whoever assumes needs the 'until when'", () => {
+      const summary = buildHandoffSummary({
         commitments: [],
         objections: [],
         next_action: null,
         rolling_summary: "",
-        declaracao,
+        declaracao: declaration,
       });
-      expect(resumo).toContain("What they were promised: confirmar o novo horário (by 2026-08-07T14:00:00Z)");
-      // A sem prazo aparece inteira e SEM parêntese órfão — "(até null)" na tela
-      // de quem assume é pior que não mostrar prazo nenhum.
-      expect(resumo).toContain("verificar se o convênio cobre");
-      expect(resumo).not.toContain("(by null)");
-      // Exatamente uma das duas promessas tem prazo: o marcador não vaza para a outra.
-      expect(resumo.match(/\(by /g)).toHaveLength(1);
+      expect(summary).toContain("What they were promised: confirmar o novo horário (by 2026-08-07T14:00:00Z)");
+
+
+      expect(summary).toContain("verificar se o convênio cobre");
+      expect(summary).not.toContain("(by null)");
+
+      expect(summary.match(/\(by /g)).toHaveLength(1);
     });
 
-    it("a declaração vem ANTES de compromissos/objeções — é o que decide a próxima frase", () => {
-      const resumo = buildHandoffSummary({
+    it("the declaration comes BEFORE commitments/objections — this is what decides the next sentence", () => {
+      const summary = buildHandoffSummary({
         commitments: ["enviar orçamento"],
         objections: ["achou caro"],
         next_action: null,
         rolling_summary: "",
-        declaracao,
+        declaracao: declaration,
       });
-      expect(resumo.indexOf("quer remarcar")).toBeLessThan(resumo.indexOf("Commitments:"));
+      expect(summary.indexOf("quer remarcar")).toBeLessThan(summary.indexOf("Commitments:"));
     });
 
-    it("sem declaração, o handoff degrada para o resumo de hoje — nunca quebra", () => {
-      // Chamador antigo e checkpoint gravado antes da coluna existir.
-      const resumo = buildHandoffSummary({
+    it("without declaration, handoff degrades to today's summary — never breaks", () => {
+
+      const summary = buildHandoffSummary({
         commitments: ["enviar orçamento"],
         objections: [],
         next_action: "ligar amanhã",
         rolling_summary: "conversa em andamento",
       });
-      expect(resumo).toContain("conversa em andamento");
-      expect(resumo).toContain("Commitments: enviar orçamento");
+      expect(summary).toContain("conversa em andamento");
+      expect(summary).toContain("Commitments: enviar orçamento");
     });
 
-    it("declaração vazia não imprime cabeçalho órfão", () => {
-      const vazia: DeclaracaoDoTurno = { intencoes: [], promessas: [], nada_a_declarar: true };
-      expect(renderDeclaracaoParaHumano(vazia)).toBe("");
+    it("empty declaration does not print orphan header", () => {
+      const empty: DeclaracaoDoTurno = { intencoes: [], promessas: [], nada_a_declarar: true };
+      expect(renderDeclaracaoParaHumano(empty)).toBe("");
     });
   });
 
-  describe("promessas em aberto — o ponto único do cálculo", () => {
-    it("sem declaração, não há promessa a quitar", () => {
+  describe("open promises — the single point of the calculation", () => {
+    it("without a declaration, there is no promise to pay", () => {
       expect(promessasEmAberto(null)).toEqual([]);
     });
 
-    it("promessa declarada entra na lista de quem tem de quitá-la", () => {
+    it("declared promise is included in the list of those who have to fulfill it", () => {
       const d: DeclaracaoDoTurno = {
         intencoes: [],
         promessas: [{ o_que: "vou confirmar com a equipe", prazo: null }],

@@ -9,35 +9,35 @@ import {
   situacaoDaLinha,
 } from "@/lib/conversoes/historico";
 
-const ETAPA = "11111111-1111-4111-8111-111111111111";
+const STAGE = "11111111-1111-4111-8111-111111111111";
 
-/** Grava cada chamada da cadeia do PostgREST, e responde por tabela. */
-function adminGravador(respostas: Record<string, unknown>) {
-  const chamadas: Array<{ tabela: string; metodo: string; args: unknown[] }> = [];
+
+function adminGravador(responses: Record<string, unknown>) {
+  const calls: Array<{ tabela: string; metodo: string; args: unknown[] }> = [];
   return {
-    chamadas,
+    chamadas: calls,
     admin: {
-      from(tabela: string) {
+      from(table: string) {
         const q: Record<string, unknown> = {};
-        const registrar =
+        const record =
           (metodo: string) =>
           (...args: unknown[]) => {
-            chamadas.push({ tabela, metodo, args });
+            calls.push({ tabela: table, metodo, args });
             return q;
           };
         for (const m of ["select", "eq", "gte", "in", "not", "ilike", "order", "range", "limit"])
-          q[m] = registrar(m);
-        const resposta = respostas[tabela] ?? { data: [], error: null, count: 0 };
-        q.maybeSingle = async () => resposta;
-        q.then = (ok: (v: unknown) => unknown) => Promise.resolve(resposta).then(ok);
+          q[m] = record(m);
+        const answer = responses[table] ?? { data: [], error: null, count: 0 };
+        q.maybeSingle = async () => answer;
+        q.then = (ok: (v: unknown) => unknown) => Promise.resolve(answer).then(ok);
         return q;
       },
     },
   };
 }
 
-describe("filtros do histórico vindos da URL", () => {
-  it("valor desconhecido cai no padrão e a busca perde o que não é texto", () => {
+describe("history filters coming from the URL", () => {
+  it("unknown value falls into the pattern and the search misses what is not text", () => {
     expect(
       lerFiltros({
         periodo: "ano",
@@ -56,36 +56,36 @@ describe("filtros do histórico vindos da URL", () => {
       pagina: 1,
     });
   });
-  it("aceita os eventos do livro-razão", () => {
-    expect(lerFiltros({ evento: `Etapa:${ETAPA}` }).evento).toBe(`Etapa:${ETAPA}`);
+  it("accepts ledger events", () => {
+    expect(lerFiltros({ evento: `Etapa:${STAGE}` }).evento).toBe(`Etapa:${STAGE}`);
     expect(lerFiltros({ evento: "QualifiedLead" }).evento).toBe("QualifiedLead");
   });
 });
 
-describe("situação de uma linha", () => {
-  it("separa o que espera a plataforma do que espera a pessoa", () => {
+describe("one line situation", () => {
+  it("separates what awaits the platform from what awaits the person", () => {
     expect(situacaoDaLinha("sent", null)).toBe("entregue");
     expect(situacaoDaLinha("error", "recusado_pela_plataforma")).toBe("falha");
     expect(situacaoDaLinha("skipped", "aguardando_processamento")).toBe("aguardando");
     expect(situacaoDaLinha("skipped", "sem_valor")).toBe("nao_enviado");
   });
-  it("período relativo ao agora", () => {
-    const agora = new Date("2026-09-27T12:00:00Z");
-    expect(inicioDoPeriodo("24h", agora)).toBe("2026-09-26T12:00:00.000Z");
-    expect(inicioDoPeriodo("7d", agora)).toBe("2026-09-20T12:00:00.000Z");
-    expect(inicioDoPeriodo("tudo", agora)).toBeNull();
+  it("period relative to now", () => {
+    const now = new Date("2026-09-27T12:00:00Z");
+    expect(inicioDoPeriodo("24h", now)).toBe("2026-09-26T12:00:00.000Z");
+    expect(inicioDoPeriodo("7d", now)).toBe("2026-09-20T12:00:00.000Z");
+    expect(inicioDoPeriodo("tudo", now)).toBeNull();
   });
-  it("rótulo do evento usa o nome da regra", () => {
-    const regras = [{ eventName: `Etapa:${ETAPA}`, label: "Quote sent" }];
-    expect(rotuloDoEvento("Purchase", regras)).toBe("Purchase");
-    expect(rotuloDoEvento(`Etapa:${ETAPA}`, regras)).toBe("Quote sent");
+  it("event label uses rule name", () => {
+    const rules = [{ eventName: `Etapa:${STAGE}`, label: "Quote sent" }];
+    expect(rotuloDoEvento("Purchase", rules)).toBe("Purchase");
+    expect(rotuloDoEvento(`Etapa:${STAGE}`, rules)).toBe("Quote sent");
     expect(rotuloDoEvento("QualifiedLead", [])).toBe("Qualified lead");
   });
 });
 
-describe("leitura do histórico", () => {
-  it("sempre filtra a organização e aplica cada filtro escolhido", async () => {
-    const { admin, chamadas } = adminGravador({
+describe("reading history", () => {
+  it("always filters the organization and applies each chosen filter", async () => {
+    const { admin, chamadas: calls } = adminGravador({
       ad_conversion_dispatches: {
         data: [
           {
@@ -118,17 +118,17 @@ describe("leitura do histórico", () => {
     );
     expect(r.total).toBe(51);
     expect(r.linhas[0]).toMatchObject({ tituloDoLead: "Maria", eventoId: "l1:Purchase" });
-    const eq = chamadas.filter((c) => c.metodo === "eq").map((c) => c.args);
+    const eq = calls.filter((c) => c.metodo === "eq").map((c) => c.args);
     expect(eq).toContainEqual(["organization_id", "org"]);
     expect(eq).toContainEqual(["crm_leads.organization_id", "org"]);
     expect(eq).toContainEqual(["status", "error"]);
     expect(eq).toContainEqual(["platform", "google_ads"]);
-    expect(chamadas).toContainEqual(
+    expect(calls).toContainEqual(
       expect.objectContaining({ metodo: "ilike", args: ["crm_leads.title", "%Maria%"] }),
     );
-    expect(chamadas).toContainEqual(expect.objectContaining({ metodo: "range", args: [50, 99] }));
+    expect(calls).toContainEqual(expect.objectContaining({ metodo: "range", args: [50, 99] }));
   });
-  it("falha de leitura lança (a tela mostra o aviso, não uma lista vazia mentirosa)", async () => {
+  it("read failure throws (the screen shows the warning, not a lying empty list)", async () => {
     const { admin } = adminGravador({
       ad_conversion_dispatches: { data: null, error: { message: "x" }, count: null },
     });
@@ -136,7 +136,7 @@ describe("leitura do histórico", () => {
   });
 });
 
-describe("diagnóstico do Google", () => {
+describe("Google diagnostics", () => {
   const base = {
     instalacaoConfigurada: true,
     habilitada: true,
@@ -145,7 +145,7 @@ describe("diagnóstico do Google", () => {
     temAcaoDeVenda: true,
     etapasAbertas: 4,
   };
-  it("falha de leitura nunca vira diagnóstico saudável", async () => {
+  it("reading failure never becomes a healthy diagnosis", async () => {
     const { admin } = adminGravador({
       ad_conversion_dispatches: { data: null, error: { message: "unavailable" }, count: null },
     });
@@ -153,30 +153,30 @@ describe("diagnóstico do Google", () => {
       "Couldn't read the conversions diagnosis.",
     );
   });
-  it("instalação sem credenciais é o primeiro problema, e diz o que configurar", async () => {
+  it("installation without credentials is the first problem, and tells you what to configure", async () => {
     const { admin } = adminGravador({});
-    const itens = await lerDiagnosticoGoogle(admin as never, "org", {
+    const items = await lerDiagnosticoGoogle(admin as never, "org", {
       ...base,
       instalacaoConfigurada: false,
     });
-    expect(itens[0]).toMatchObject({ chave: "conexao", saude: "problema" });
-    expect(itens[0]!.detalhe).toContain("GOOGLE_ADS_OAUTH_CLIENT_ID");
+    expect(items[0]).toMatchObject({ chave: "conexao", saude: "problema" });
+    expect(items[0]!.detalhe).toContain("GOOGLE_ADS_OAUTH_CLIENT_ID");
   });
-  it("último envio antigo e falhas recentes acendem os cartões certos", async () => {
+  it("last old submission and recent failures light up the right cards", async () => {
     const { admin } = adminGravador({
       ad_conversion_dispatches: { data: { attempted_at: "2026-09-01T00:00:00Z" }, error: null, count: 2 },
       google_ads_conversion_rules: { data: [], error: null },
     });
-    const itens = await lerDiagnosticoGoogle(
+    const items = await lerDiagnosticoGoogle(
       admin as never,
       "org",
       base,
       new Date("2026-09-27T00:00:00Z"),
     );
-    const por = Object.fromEntries(itens.map((i) => [i.chave, i]));
-    expect(por.conexao!.saude).toBe("ok");
-    expect(por.chegando).toMatchObject({ saude: "atencao", detalhe: expect.stringContaining("26 days ago") });
-    expect(por.falhas!.saude).toBe("problema");
-    expect(por.cobertura!.titulo).toContain("1 of 5");
+    const by = Object.fromEntries(items.map((i) => [i.chave, i]));
+    expect(by.conexao!.saude).toBe("ok");
+    expect(by.chegando).toMatchObject({ saude: "atencao", detalhe: expect.stringContaining("26 days ago") });
+    expect(by.falhas!.saude).toBe("problema");
+    expect(by.cobertura!.titulo).toContain("1 of 5");
   });
 });

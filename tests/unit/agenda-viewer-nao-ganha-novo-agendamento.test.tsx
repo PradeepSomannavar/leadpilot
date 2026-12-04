@@ -38,11 +38,11 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u1" }, activeOrg: { id: "o1", role: "agent" } }),
 }));
 
-const traduzir = Object.assign((texto: string) => texto, { t: (texto: string) => texto });
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => traduzir }));
+const translate = Object.assign((text: string) => text, { t: (text: string) => text });
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => translate }));
 
-// O `Locale` do date-fns é OBJETO: devolver a etiqueta "pt-BR" aqui derrubava
-// o render dentro do `format()` do date-fns.
+
+
 vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   const { ptBR } = await import("date-fns/locale");
   return { useLocaleDeData: () => ptBR, useTagDeIdioma: () => "pt-BR" };
@@ -74,18 +74,18 @@ vi.mock("@/hooks/agenda/usePessoasDaAgenda", () => ({
   usePessoasDaAgenda: () => ({ data: [], isError: false, isLoading: false }),
 }));
 
-const registrarVinculoDaRota = vi.fn(() => false);
+const recordBondOfRoute = vi.fn(() => false);
 vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
   useVinculoDaMarcacao: () => ({
     vinculo: { contact: null, conversation: null },
-    registrarRota: registrarVinculoDaRota,
+    registrarRota: recordBondOfRoute,
     reiniciar: vi.fn(),
     escolher: vi.fn(),
     escolherVinculo: vi.fn(),
   }),
 }));
 
-const TIPOS = [
+const TYPES = [
   {
     id: "tipo-1",
     nome: "Consultation",
@@ -96,68 +96,68 @@ const TIPOS = [
   },
 ];
 
-function montar({
-  podeMarcar,
-  tipos = TIPOS,
+function build({
+  podeMarcar: canMark,
+  tipos: types = TYPES,
 }: {
   podeMarcar: boolean;
-  tipos?: typeof TIPOS;
+  tipos?: typeof TYPES;
 }) {
-  const cliente = new QueryClient({
+  const customer = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
-    <QueryClientProvider client={cliente}>
+    <QueryClientProvider client={customer}>
       <AgendaClient
         fusoDaAgenda="America/Sao_Paulo"
         fusoDeApresentacao="America/Sao_Paulo"
         hojeNaOrganizacao="2026-09-16"
         googleConfigurado={false}
         faltaNoGoogle={[]}
-        tiposIniciais={tipos}
+        tiposIniciais={types}
         agendamentosIniciais={[]}
-        // #896: a tela passou a exigir quem está logado (o rótulo "Você" é de
-        // quem lê). Este teste mede o piso de escrita, que não depende do id.
+
+
         usuarioId="u-atendente"
-        podeMarcar={podeMarcar}
+        podeMarcar={canMark}
       />
     </QueryClientProvider>,
   );
 }
 
-describe("Agenda — o papel de leitura não ganha 'Novo agendamento'", () => {
-  it("viewer: sem botão e sem motivo, mas a tela continua de pé", () => {
-    montar({ podeMarcar: false });
+describe("Agenda — reading paper does not get 'New Schedule'", () => {
+  it("viewer: no button and no reason, but the screen is still up", () => {
+    build({ podeMarcar: false });
     expect(screen.getByTestId("tela-agenda")).toBeTruthy();
     expect(screen.getByTestId("grade-da-agenda")).toBeTruthy();
     expect(screen.queryByTestId("novo-agendamento")).toBeNull();
     expect(screen.queryByTestId("motivo-novo-agendamento")).toBeNull();
   });
 
-  it("viewer sem tipo cadastrado: nem o motivo aparece — o gate é o papel, não a configuração", () => {
-    montar({ podeMarcar: false, tipos: [] });
+  it("viewer without registered type: the reason doesn't even appear — the gate is the role, not the configuration", () => {
+    build({ podeMarcar: false, tipos: [] });
     expect(screen.queryByTestId("motivo-novo-agendamento")).toBeNull();
     expect(screen.queryByTestId("novo-agendamento")).toBeNull();
   });
 
-  it("agent: vê o botão e não vê motivo nenhum", () => {
-    montar({ podeMarcar: true });
+  it("agent: sees the button and sees no reason", () => {
+    build({ podeMarcar: true });
     expect(screen.getByTestId("novo-agendamento")).toBeTruthy();
     expect(screen.queryByTestId("motivo-novo-agendamento")).toBeNull();
   });
 
-  it("agent sem tipo cadastrado: vê o motivo — a ação faz sentido, falta configuração", () => {
-    montar({ podeMarcar: true, tipos: [] });
+  it("agent without registered type: see why — the action makes sense, it lacks configuration", () => {
+    build({ podeMarcar: true, tipos: [] });
     expect(screen.getByTestId("motivo-novo-agendamento")).toBeTruthy();
   });
 
-  it("viewer: a grade é só leitura, sem bloco clicável", () => {
-    const { container } = montar({ podeMarcar: false });
+  it("viewer: grid is read-only, no clickable block", () => {
+    const { container } = build({ podeMarcar: false });
     expect(container.querySelectorAll('[data-testid^="bloco-"]')).toHaveLength(0);
   });
 
-  it("agent: a grade oferece bloco clicável — o oposto do viewer, na mesma tela", () => {
-    const { container } = montar({ podeMarcar: true });
+  it("agent: the grid offers a clickable block — the opposite of the viewer, on the same screen", () => {
+    const { container } = build({ podeMarcar: true });
     expect(container.querySelectorAll('[data-testid^="bloco-"]').length).toBeGreaterThan(0);
   });
 });

@@ -2,54 +2,54 @@ import { describe, expect, it } from "vitest";
 
 import { isRespondiPayload, mapRespondiPayload } from "@/lib/webhooks/respondi";
 
-/** Um payload Respondi mínimo, com as respostas que o caso precisa. */
+
 function payload(answers: Record<string, string>) {
   const p = {
     form: { id: "f1", title: "Formulário" },
     respondent: { respondent_id: "r1", answers },
   };
-  // Guarda de vacuidade: se a forma mudar, o teste não pode passar por não
-  // exercitar nada — `mapRespondiPayload` só é chamada se o guard aceitar.
+
+
   expect(isRespondiPayload(p), "o payload de teste deixou de ser reconhecido").toBe(true);
   return p as Parameters<typeof mapRespondiPayload>[0];
 }
 
-function chavesDeSlug(m: { custom_fields?: Record<string, unknown> }): string[] {
+function keysOfSlug(m: { custom_fields?: Record<string, unknown> }): string[] {
   return Object.keys(m.custom_fields ?? {}).filter((k) => k.startsWith("respondi_q_"));
 }
 
-const PREFIXO = "Qual e a sua expectativa de investimento para este imovel no"; // 60 chars de slug
+const PREFIX = "Qual e a sua expectativa de investimento para este imovel no";
 
-describe("pergunta longa não some por colisão de slug", () => {
-  it("duas perguntas com os mesmos 60 primeiros caracteres geram chaves DIFERENTES", () => {
+describe("Long question doesn't disappear due to slug collision", () => {
+  it("two questions with the same first 60 characters generate DIFFERENT keys", () => {
     const m = mapRespondiPayload(
       payload({
-        [`${PREFIXO} bairro Centro`]: "R$ 300 mil",
-        [`${PREFIXO} bairro Jardins`]: "R$ 900 mil",
+        [`${PREFIX} bairro Centro`]: "R$ 300 mil",
+        [`${PREFIX} bairro Jardins`]: "R$ 900 mil",
       }),
     );
-    const chaves = chavesDeSlug(m);
-    expect(chaves, "as duas perguntas colidiram numa chave só").toHaveLength(2);
-    const valores = chaves.map((k) => m.custom_fields?.[k]);
-    expect(new Set(valores).size, "uma resposta sobrescreveu a outra").toBe(2);
+    const keys = keysOfSlug(m);
+    expect(keys, "as duas perguntas colidiram numa chave só").toHaveLength(2);
+    const values = keys.map((k) => m.custom_fields?.[k]);
+    expect(new Set(values).size, "uma resposta sobrescreveu a outra").toBe(2);
   });
 
-  it("o limiar: divergir no caractere 61 ainda produz duas chaves", () => {
-    // Antes do conserto, este era exatamente o caso que colidia — divergir DEPOIS
-    // do corte. Divergir antes do 60 nunca colidiu, então não prova nada.
+  it("the threshold: diverging at character 61 still produces two keys", () => {
+
+
     const base = "a".repeat(60);
     const m = mapRespondiPayload(payload({ [`${base}X`]: "um", [`${base}Y`]: "dois" }));
-    expect(chavesDeSlug(m)).toHaveLength(2);
+    expect(keysOfSlug(m)).toHaveLength(2);
   });
 
-  it("CONTROLE: pergunta CURTA mantém o slug limpo, sem sufixo", () => {
-    // Sem este caso, sufixar TUDO passaria nos dois acima e mudaria o nome de
-    // toda chave existente — quebrando quem já lê `respondi_q_orcamento`.
+  it("CONTROL: SHORT question keeps the slug clean, without suffix", () => {
+
+
     const m = mapRespondiPayload(payload({ "Qual seu orçamento?": "R$ 500 mil" }));
-    expect(chavesDeSlug(m)).toEqual(["respondi_q_qual_seu_orcamento"]);
+    expect(keysOfSlug(m)).toEqual(["respondi_q_qual_seu_orcamento"]);
   });
 
-  it("CONTROLE: o valor da resposta chega inteiro", () => {
+  it("CONTROL: the response value arrives in full", () => {
     const m = mapRespondiPayload(payload({ "Observações do cliente": "quer mudar em janeiro" }));
     expect(m.custom_fields?.respondi_q_observacoes_do_cliente).toBe("quer mudar em janeiro");
   });

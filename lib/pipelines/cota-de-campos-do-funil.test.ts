@@ -11,18 +11,18 @@ import {
   comNovoCampo,
 } from "@/lib/webhooks/campo-da-captacao";
 
-/** Campos do NEGÓCIO: sem `escopo`, como toda definição que já existe. */
-function doNegocio(quantidade: number, prefixo = "n"): CustomFieldDef[] {
-  return Array.from({ length: quantidade }, (_, i) => ({
-    key: `${prefixo}${i}`,
+
+function ofDeal(quantity: number, prefix = "n"): CustomFieldDef[] {
+  return Array.from({ length: quantity }, (_, i) => ({
+    key: `${prefix}${i}`,
     label: `Negócio ${i}`,
     type: "text" as const,
   }));
 }
 
-/** Campos do CONTATO: `escopo: "contato"` (a marca que a #2791 trouxe). */
-function doContato(quantidade: number): CustomFieldDef[] {
-  return Array.from({ length: quantidade }, (_, i) => ({
+
+function ofContact(quantity: number): CustomFieldDef[] {
+  return Array.from({ length: quantity }, (_, i) => ({
     key: `c${i}`,
     label: `Contato ${i}`,
     type: "text" as const,
@@ -30,67 +30,67 @@ function doContato(quantidade: number): CustomFieldDef[] {
   }));
 }
 
-function validar(fields: CustomFieldDef[]) {
+function validate(fields: CustomFieldDef[]) {
   return pipelineConfigPatchSchema.safeParse({ fields });
 }
 
-function mensagens(resultado: ReturnType<typeof validar>): string {
-  return resultado.success ? "" : resultado.error.issues.map((i) => i.message).join(" · ");
+function messages(result: ReturnType<typeof validate>): string {
+  return result.success ? "" : result.error.issues.map((i) => i.message).join(" · ");
 }
 
-describe("cota de campos do funil (#3111)", () => {
-  it("aceita o teto de 50 campos do NEGÓCIO com campos do CONTATO junto", () => {
-    // O caso do autor: o funil cheio do negócio ainda cabe os campos do contato.
-    const r = validar([...doNegocio(MAX_CAMPOS_DO_NEGOCIO), ...doContato(20)]);
+describe("cota of fields of the funil (#3111)", () => {
+  it("aceita the teto of 50 fields of the NEGÓCIO with fields of the contact junto", () => {
+
+    const r = validate([...ofDeal(MAX_CAMPOS_DO_NEGOCIO), ...ofContact(20)]);
     expect(r.success).toBe(true);
   });
 
-  it("recusa 51 campos do NEGÓCIO com mensagem legível", () => {
-    const r = validar(doNegocio(MAX_CAMPOS_DO_NEGOCIO + 1));
+  it("rejection 51 fields of the NEGÓCIO with message legível", () => {
+    const r = validate(ofDeal(MAX_CAMPOS_DO_NEGOCIO + 1));
     expect(r.success).toBe(false);
-    expect(mensagens(r)).toContain(MENSAGEM_DO_TETO_DE_CAMPOS_DO_NEGOCIO);
-    // A frase diz o número e o que não entra na conta — é ela que o servidor devolve.
-    expect(mensagens(r)).toContain("50");
-    expect(mensagens(r)).toMatch(/deal/i);
-    expect(mensagens(r)).toContain("Contact fields");
-    // E diz QUANTO chegou, para a pessoa saber o que tirar.
-    expect(mensagens(r)).toContain("Received 51");
+    expect(messages(r)).toContain(MENSAGEM_DO_TETO_DE_CAMPOS_DO_NEGOCIO);
+
+    expect(messages(r)).toContain("50");
+    expect(messages(r)).toMatch(/deal/i);
+    expect(messages(r)).toContain("Contact fields");
+
+    expect(messages(r)).toContain("Received 51");
   });
 
-  it("o campo do CONTATO não consome a cota do negócio", () => {
-    // 40 do negócio + 30 do contato = 70 no array: acima de 50 no total, mas só
-    // 40 do negócio. Antes do conserto isto era recusado; agora passa.
-    expect(validar([...doNegocio(40), ...doContato(30)]).success).toBe(true);
-    // E o teto do contato não existe: 50 do negócio + 100 do contato.
-    expect(validar([...doNegocio(MAX_CAMPOS_DO_NEGOCIO), ...doContato(100)]).success).toBe(true);
-    // A recusa segue sendo do NEGÓCIO: 51 do negócio cai MESMO com contato junto.
-    expect(validar([...doNegocio(MAX_CAMPOS_DO_NEGOCIO + 1), ...doContato(5)]).success).toBe(false);
+  it("the field of the contact nãthe consome the cota of the negócio", () => {
+
+
+    expect(validate([...ofDeal(40), ...ofContact(30)]).success).toBe(true);
+
+    expect(validate([...ofDeal(MAX_CAMPOS_DO_NEGOCIO), ...ofContact(100)]).success).toBe(true);
+
+    expect(validate([...ofDeal(MAX_CAMPOS_DO_NEGOCIO + 1), ...ofContact(5)]).success).toBe(false);
   });
 
-  it("CONTROLE: a régua antiga do negócio segue inteira (teto e ausência de escopo)", () => {
-    // 50 exatos passam; 51 não — o teto do negócio não afrouxou.
-    expect(validar(doNegocio(MAX_CAMPOS_DO_NEGOCIO)).success).toBe(true);
-    expect(validar(doNegocio(MAX_CAMPOS_DO_NEGOCIO + 1)).success).toBe(false);
-    // A ausência de `escopo` é `negocio` (toda definição que já existe): 50 sem
-    // escopo + 1 do contato passa, 51 sem escopo não.
-    expect(validar([...doNegocio(MAX_CAMPOS_DO_NEGOCIO), ...doContato(1)]).success).toBe(true);
-    // Um array só de contato não tem teto nenhum do lado do negócio.
-    expect(validar(doContato(200)).success).toBe(true);
+  it("CONTROLE: the régua antiga of the negócio continues inteira (teto and ausência of escopo)", () => {
+
+    expect(validate(ofDeal(MAX_CAMPOS_DO_NEGOCIO)).success).toBe(true);
+    expect(validate(ofDeal(MAX_CAMPOS_DO_NEGOCIO + 1)).success).toBe(false);
+
+
+    expect(validate([...ofDeal(MAX_CAMPOS_DO_NEGOCIO), ...ofContact(1)]).success).toBe(true);
+
+    expect(validate(ofContact(200)).success).toBe(true);
   });
 });
 
-describe("captação de campo do funil (#3111)", () => {
-  it("a captação não trava com o funil cheio de campo do CONTATO", () => {
-    // 20 do negócio + 30 do contato = 50 no array: a captação acrescenta um campo
+describe("captaçãthe of field of the funil (#3111)", () => {
+  it("the captaçãthe nãthe trava with the funil cheio of field of the contact", () => {
+
     // do NEGÓCIO e isto passa (antes do conserto era recusado como "limite").
-    const misto = [...doNegocio(20), ...doContato(30)];
-    const r = comNovoCampo(misto, "novo", "New", "text");
+    const mixed = [...ofDeal(20), ...ofContact(30)];
+    const r = comNovoCampo(mixed, "novo", "New", "text");
     expect(r.ok).toBe(true);
   });
 
-  it("a captação segue recusando quando os 50 campos do NEGÓCIO estão cheios", () => {
-    const cheio = [...doNegocio(MAX_CAMPOS_DO_FUNIL), ...doContato(10)];
-    expect(comNovoCampo(cheio, "novo", "New", "text")).toEqual({
+  it("the captaçãthe continues recusando when the 50 fields of the NEGÓCIO estãthe cheios", () => {
+    const full = [...ofDeal(MAX_CAMPOS_DO_FUNIL), ...ofContact(10)];
+    expect(comNovoCampo(full, "novo", "New", "text")).toEqual({
       ok: false,
       motivo: "limite",
     });

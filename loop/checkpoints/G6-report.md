@@ -1,123 +1,123 @@
-# Checkpoint G6 — Contrato externo MCP + hardening (a fase final do épico) — 2026-07-18
-Status: COMPLETO
+# Checkpoint G6 — External contract MCP + hardening (the final phase of the epic) — 2026-07-18
+Status: COMPLETE
 
-> **O `.approved` desta fase é o gatilho da fase FG do Vendaval.** Aprovar a G6
-> fecha o épico de Governança de Atendimento (G1→G6) inteiro.
+> **The `.approved` of this phase is the trigger for the FG phase of Vendaval.** Approve G6
+> closes the entire Customer Service Governance epic (G1→G6).
 
-## 1. Entregue nesta fase
+## 1. Delivered at this stage
 
-| Feature | Título | Commit | Verificação |
+| Feature | Title | Commit | Verification |
 |---|---|---|---|
-| G6-00 | Pré-G6: RLS por role em crm_lead_activities/links (INB-10) | f121724 | gov-verifier PASS 2026-07-18 (1ª rodada) |
-| G6-05 | Forward-fix: agent-dispatcher status inválido no event_log (INB-13) | 3d68c4d | gov-verifier PASS 2026-07-18 (1ª rodada) |
-| G6-06 | RLS de user_organizations: SELECT org-wide para manager+ (INB-14) | ee908ed | gov-verifier PASS 2026-07-18 (1ª rodada) |
-| G6-01 | MCP tools de governança (assign/tags/queue + handoff v2) | d60c068 | gov-verifier PASS 2026-07-18 (re-verificado após falso-positivo de hash externo) |
-| G6-02 | ai_dispatch_mode respeitado pelo dispatcher nativo | 80664d4 | gov-verifier PASS 2026-07-18 (1ª rodada) |
-| G6-03 | Tools de leitura expõem governança | ddcc511 | gov-verifier PASS 2026-07-18 (1ª rodada) |
-| G6-04 | Contrato de governança para agentes externos (spec 14) | f25cd3e | gov-verifier PASS 2026-07-18 (1ª rodada) |
+| G6-00 | Pre-G6: RLS by role in crm_lead_activities/links (INB-10) | f121724 | gov-verifier PASS 2026-07-18 (1st round) |
+| G6-05 | Forward-fix: invalid agent-dispatcher status on event_log (INB-13) | 3d68c4d | gov-verifier PASS 2026-07-18 (1st round) |
+| G6-06 | RLS from user_organizations: SELECT org-wide for manager+ (INB-14) | ee908ed | gov-verifier PASS 2026-07-18 (1st round) |
+| G6-01 | MCP governance tools (assign/tags/queue + handoff v2) | d60c068 | gov-verifier PASS 2026-07-18 (re-verified after external hash false positive) |
+| G6-02 | ai_dispatch_mode respected by native dispatcher | 80664d4 | gov-verifier PASS 2026-07-18 (1st round) |
+| G6-03 | Reading tools expose governance | ddcc511 | gov-verifier PASS 2026-07-18 (1st round) |
+| G6-04 | Governance contract for external agents (spec 14) | f25cd3e | gov-verifier PASS 2026-07-18 (1st round) |
 
-3 mini-features de correção (G6-00/05/06 — os INB-10/13/14 que o dono aprovou),
-depois o núcleo MCP (G6-01/02/03) e o contrato (G6-04).
+3 correction mini-features (G6-00/05/06 — the INB-10/13/14 that the owner approved),
+then the core MCP (G6-01/02/03) and the contract (G6-04).
 
-## 2. Evidências (prova, não afirmação) — gates da fase G6
+## 2. Evidence (proof, not assertion) — G6 phase gates
 
-**Gate "MCP tools de governança + handoff ciente de fila/horário"** — G6-01: 3 tools
-novas (crm_assign_conversation com idempotência sob CORRIDA provada evento=1 e
-não-clobber de transfer concorrente; crm_manage_tags conv|contact|lead com o
-normalizador da G3-05; crm_get_queue_status read-only documentado), todas no
-catalog.ts (sanity 1:1) + audit em toda escrita. Handoff v2 usa o roteamento G5
-(target opcional, fallback fila+posição, retorno estruturado). **INB-12 fechado**:
-os dois round-robins divergentes unificados — `loadEligibleAttendants` extraído,
-compartilhado por worker+handoff+queue, um algoritmo só.
+**Gate "MCP governance tools + queue/time aware handoff"** — G6-01: 3 tools
+new (crm_assign_conversation with idempotence under RACE proven event=1 and
+non-clobber of concurrent transfer; crm_manage_tags conv|contact|lead with
+G3-05 standardizer; crm_get_queue_status read-only documented), all in the
+catalog.ts (sanity 1:1) + audit on all writing. Handoff v2 uses G5 routing
+(optional target, queue+position fallback, structured return). **INB-12 closed**:
+the two unified divergent round-robins — `loadEligibleAttendants` extracted,
+shared by worker+handoff+queue, a single algorithm.
 
-**Gate "ai_dispatch_mode respeitado pelo dispatcher"** — G6-02: auditoria provou a
-flag AUSENTE em código (só docs/plano). Implementada em organizations.settings jsonb
-(Zod enum native|external, `.catch('native')` fail-safe duplo). O dispatcher pula
-org 'external' ANTES do claim (continue puro — status='pending', consumed_by intacto)
-→ o Vendaval consome. skipped_external é o único skip não-consumidor. Native inalterado.
+**Gate "ai_dispatch_mode respected by dispatcher"** — G6-02: audit proved the
+flag ABSENT in code (docs/plan only). Implemented in organizations.settings jsonb
+(Zod enum native|external, `.catch('native')` double fail-safe). The dispatcher skips
+org 'external' BEFORE claim (remain pure — status='pending', consumed_by intact)
+→ Gale consumes. skipped_external is the only non-consumer skip. Native unchanged.
 
-**Gate "tools de leitura expõem assignee/tags/stage/queue"** — G6-03: as 4 read
-tools ganham campos aditivos (assignee_kind, assigned_to_user_name, tags,
-queue_position / owner_user_name, stage, tags), teste de shape provando que
-consumidores atuais não quebram. queue_position usa a MESMA ordenação da fila do
-inbox (G5-03), com teste de coerência tool↔inbox. LGPD: só id+nome, zero email/phone.
+**Gate "read tools expose assignee/tags/stage/queue"** — G6-03: as 4 read
+tools gain additive fields (assignee_kind, assigned_to_user_name, tags,
+queue_position / owner_user_name, stage, tags), shape test proving that
+Current consumers don't go bankrupt. queue_position uses the SAME queue ordering as
+inbox (G5-03), with tool↔inbox coherence test. LGPD: only id+name, zero email/phone.
 
-**Gate "spec 14 publicada com refs arquivo:linha verificadas"** — G6-04:
-`docs/specs/14-contrato-governanca-agentes-externos.md` (estilo edge-contract,
-cabeçalho "Verificado em 2026-07-18 contra gov/G6 @ ddcc511"). Documenta as 8 tools
-de governança com I/O exatos dos schemas reais, assignee_kind, handoff, visibility_mode
-+ o que o agente externo lê, ai_dispatch_mode, e as proibições (cross-org,
-is_blocked, force_human, bot_silenced_until — 4 mecanismos distintos). Seção
-"mudanças requeridas em consumidores" = insumo do FG-01. Cobertura BIDIRECIONAL
-verificada (TOOL_CATALOG=16, as 8 de governança todas na spec, nenhuma omitida);
-~20 refs arquivo:linha abertas e conferidas 1 a 1.
+**Gate "spec 14 published with file:line refs checked"** — G6-04:
+`docs/specs/14-contrato-governanca-agentes-externos.md` (edge-contract style,
+header "Verified on 2026-07-18 against gov/G6 @ddcc511"). Document the 8 tools
+governance with exact I/O of real schemas, assignee_kind, handoff, visibility_mode
++ what the external agent reads, ai_dispatch_mode, and prohibitions (cross-org,
+is_blocked, force_human, bot_silenced_until — 4 distinct mechanisms). Section
+"changes required in consumers" = FG-01 input. TWO-DIRECTIONAL COVERAGE
+verified (TOOL_CATALOG=16, all 8 governance options in the spec, none omitted);
+~20 file:line refs opened and checked 1 by 1.
 
-**Pré-condições fechadas (as 3 mini-features do dono):**
-- G6-00 (migration 0042): activities/links de lead só visíveis a quem vê o lead
-  (EXISTS + fn_can_view_lead), FOR ALL de links dropada — pré-condição da G6-03
-  (o MCP não expõe payload de lead invisível). Write org-scope preservado (a
-  timeline polimórfica escrita por service role/IA não quebrou).
-- G6-05: dispatcher gravava status inválido no event_log (violava a constraint em
-  runtime, evento preso em pending). Corrigido (processed→done, failed→dead), com
-  invariante provando a violação com os valores antigos.
-- G6-06 (migration 0044): manager voltou a ler a equipe inteira (era só a própria
-  linha). fn_role_at_least SECURITY DEFINER — sem recursão. Write inalterado.
+**Pre-conditions closed (the owner's 3 mini-features):**
+- G6-00 (migration 0042): activities/lead links only visible to those who see the lead
+  (EXISTS + fn_can_view_lead), FOR ALL of links dropped — precondition of G6-03
+  (MCP does not expose invisible lead payload). Write org-scope preserved (a
+  polymorphic timeline written by service role/IA didn't break).
+- G6-05: dispatcher wrote invalid status to event_log (violated the constraint on
+runtime, event stuck in pending). Fixed (processed→done, failed→dead), with
+  invariant proving the violation with the old values.
+- G6-06 (migration 0044): manager read the entire team again (it was just the team itself)
+  line). fn_role_at_least SECURITY DEFINER — no recursion. Write unchanged.
 
-Invariantes ao fim da fase: suíte unit **282 verdes**; test:db verde (install+update);
-novos invariantes gov-5e (lead children), dispatcher-event-status, gov-1b (team
-manager read) + as suítes MCP (governance, read-governance). 3 migrations em tripla
-(0042, 0044) + a spec 14.
+Invariants at the end of the phase: suite unit **282 green**; test:db green (install+update);
+new invariants gov-5e (lead children), dispatcher-event-status, gov-1b (team
+manager read) + the MCP suites (governance, read-governance). 3 migrations in triple
+(0042, 0044) + spec 14.
 
-## 3. Pendências (cópia auditável da inbox operacional)
+## 3. Pending issues (auditable copy of the operational inbox)
 
-Todos **open**, `proposal`/follow-up **não-vetantes** — nenhum bloqueou a fase.
-Os que a fase G6 ENDEREÇOU (INB-10/12/13/14) já estão fechados.
+All **open**, `proposal`/follow-up **non-vetants** — none locked the phase.
+Those that phase G6 ADDRESSED (INB-10/12/13/14) are already closed.
 
-- **INB-03 (G2-01)** — onboarding/whatsapp/session POST sem gate de role. Recomendo admin.
-- **INB-04 (G2-02)** — race no guard de último admin (check-then-write). Recomendo constraint.
-- **INB-05 (G2-03)** — api_audit_log SELECT segue admin-only. Recomendo manter + corrigir a nota da spec.
-- **INB-08 (G3-03)** — view de lista de leads não existe (kanban é a superfície). Escopo de produto.
-- **INB-11 (G5-01)** — bloco attendant_availability duplicado no baseline (idempotente, inócuo). Dedup em forward-fix.
-- **INB-15 (G6-05)** — test:db colide entre terminais (porta/nome fixos em test-db.sh). Sufixo por PID resolve. Recomendo (deixa o loop confiável com 2+ terminais).
-- **INB-16 (G6-04)** — console.error em messages.ts:110 (anti-pattern 14, pré-existente). Forward-fix TS trivial.
+- **INB-03 (G2-01)** — onboarding/whatsapp/session POST without role gate. I recommend admin.
+- **INB-04 (G2-02)** — race on last admin guard (check-then-write). I recommend constraint.
+- **INB-05 (G2-03)** — api_audit_log SELECT follows admin-only. I recommend keeping + correcting the spec note.
+- **INB-08 (G3-03)** — lead list view does not exist (kanban is the surface). Product scope.
+- **INB-11 (G5-01)** — block attendant_availability duplicated in the baseline (idempotent, innocuous). Dedup in forward-fix.
+- **INB-15 (G6-05)** — test:db collides between endpoints (port/name fixed at test-db.sh). Suffix by PID resolves. I recommend it (leave the reliable loop with 2+ terminals).
+- **INB-16 (G6-04)** — console.error at messages.ts:110 (anti-pattern 14, pre-existing). Forward-fix TS trivial.
 
-## 4. Riscos observados na construção
+## 4. Risks observed in construction
 
-- **Worktree compartilhado** (o maior atrito da fase): o trabalho do Vendaval/webhooks
-  ficou NESTE checkout (.claude/worktrees/, app/page.tsx, graphify-out/, AGENTS.md/
-  GEMINI.md que regeneram). Causou: sessão de reparo do vitest (fase G5), 2
-  falso-positivos de hash-check (G5-03, G6-01), colisões de NNNN (usei 0039/0042/0044
-  contornando 0038/0041/0043 do colega), colisão de porta no test:db (INB-15), e um
-  hook PreToolUse `graphify` de outro terminal que injeta a cada comando (ignorado
-  por doutrina — ferramenta de outro orquestrador). **Mitigado**: o Maestro adicionou
-  os arquivos regeneráveis ao `.git/info/exclude` (hash estável daí em diante) e `git
-  add` por caminho explícito protegeu todos os commits. **Recomendação: o trabalho de
-  outros terminais deve ficar FORA deste checkout** (worktrees siblings).
-- **INB-15** (colisão de test:db) merece o forward-fix pra o loop rodar confiável com
-  o time compartilhando a máquina.
-- **Higiene de disco/Docker**: resolvida na G5 (volume prune) e mantida (prune no
-  teardown). O `Docker.raw` de 51G segue como risco de médio prazo (decisão do dono).
+- **Shared Worktree** (the biggest friction of the phase): Vendaval/webhooks work
+  it was in THIS checkout (.claude/worktrees/, app/page.tsx, graphify-out/, AGENTS.md/
+  GEMINI.md that regenerate). Caused: vitest repair session (phase G5), 2
+  hash-check false positives (G5-03, G6-01), NNNN collisions (I used 0039/0042/0044
+  bypassing colleague's 0038/0041/0043), port collision in test:db (INB-15), and a
+  hook PreToolUse `graphify` from another terminal that injects every command (ignored
+  by doctrine — another orchestrator’s tool). **Mitigated**: Maestro added
+  the files regenerable to `.git/info/exclude` (stable hash from then on) and `git
+  add` by explicit path protected all commits. **Recommendation: the work of
+  other terminals must be OUTSIDE this checkout** (worktrees siblings).
+- **INB-15** (test:db collision) deserves the forward-fix for the loop to run reliably with
+  the team sharing the machine.
+- **Disk hygiene/Docker**: resolved in G5 (prune volume) and maintained (prune no
+  teardown). The `Docker.raw` of 51G remains a medium-term risk (owner's decision).
 
-## 5. O que a PRÓXIMA fase (FG do Vendaval) precisa
+## 5. What the NEXT phase (FG do Vendaval) needs
 
-- **Aprovação deste checkpoint (`loop/checkpoints/G6.approved`) — que É o gatilho da FG.**
-- A spec 14 (`docs/specs/14-contrato-governanca-agentes-externos.md`) é o insumo
-  direto do FG-01: a seção §7 lista o que o Vendaval faz do lado dele (setar
-  ai_dispatch_mode='external', consumir event_log pending, handoff v2, respeitar as
-  proibições).
-- Decisões do dono nos 7 INB abertos — nenhum bloqueia a FG, mas INB-15 (test:db)
-  e INB-16 (console.error) são forward-fixes baratos; INB-04 (race do último admin)
-  é o de maior valor de robustez.
+- **Approval of this checkpoint (`loop/checkpoints/G6.approved`) — which IS the FG trigger.**
+- Spec 14 (`docs/specs/14-contrato-governanca-agentes-externos.md`) is the input
+  straight from FG-01: section §7 lists what Vendaval does on his side (set
+  ai_dispatch_mode='external', consume event_log pending, handoff v2, respect the
+  prohibitions).
+- Owner decisions in the 7 open INBs — none block the FG, but INB-15 (test:db)
+  and INB-16 (console.error) are cheap forward-fixes; INB-04 (last admin's race)
+  is the one with the highest robustness value.
 
-## 6. Custo da fase / do épico
+## 6. Stage/epic cost
 
-- **Fase G6**: 8 sessões (7 features + o checkpoint), 2026-07-18. Todas com PASS.
-  1 rodada de reparo (nenhuma — todas as 7 passaram na 1ª; a G6-01 teve re-verificação
-  por falso-positivo de hash externo, não por finding). 3 migrations em tripla.
-- **Épico inteiro (G1→G6)**: 6 fases, ~30+ features, todas por maker≠checker sob
-  hash-check. Provas de valor: um vazamento de dados cross-tenant pego e fechado
-  dentro do loop (G3-02); 3 achados de segurança/bug do próprio loop virando features
-  aprovadas pelo dono (INB-07→G4-00, INB-10→G6-00, INB-13→G6-05, INB-14→G6-06); o
-  isolamento por atendente inteiro (G4); o roteamento completo (G5); e o contrato
-  externo (G6) que destrava o Vendaval. Recuperação de ~8 incidentes de infra sem
-  perder um commit (sessões descartáveis, estado durável no disco).
+- **Phase G6**: 8 sessions (7 features + checkpoint), 2026-07-18. All with PASS.
+1 round of repair (none — all 7 passed 1st; G6-01 had re-check
+by false positive of external hash, not by finding). 3 migrations in triple.
+- **Integer epic (G1→G6)**: 6 phases, ~30+ features, all by maker≠checker under
+hash-check. Proofs of Value: A Cross-Tenant Data Leak Caught and Closed
+inside the loop (G3-02); 3 security/bug findings from the loop itself becoming features
+  approved by the owner (INB-07→G4-00, INB-10→G6-00, INB-13→G6-05, INB-14→G6-06); the
+isolation per entire attendant (G4); complete routing (G5); and the contract
+external (G6) that unlocks Gale. Recovery of ~8 wireless infra incidents
+losing a commit (disposable sessions, durable state on disk).

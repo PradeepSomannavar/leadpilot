@@ -11,21 +11,12 @@ import {
 } from "@/lib/prospecting/rodape-de-saida";
 import { normalizarTags, TAMANHO_MAXIMO_DA_TAG } from "@/lib/contacts/tag-normalizada";
 
-/**
- * Os dois números do RITMO da campanha, com os mesmos limites no início e no
- * ajuste.
- */
-const LIMITE_DIARIO = z.number().int().min(1).max(50);
-const INTERVALO_MINUTOS = z.number().int().min(5).max(1440);
+const LIMIT_DAILY = z.number().int().min(1).max(50);
+const INTERVAL_MINUTES = z.number().int().min(5).max(1440);
 
-/**
- * O tamanho do texto que a campanha leva para cada conversa — instrução e
- * critérios. Fonte única:
- */
 export const TAMANHO_MINIMO_DO_BRIEFING = 10;
 export const TAMANHO_MAXIMO_DO_BRIEFING = 2000;
 
-/** O que a campanha vende, em prioridade. Default = comportamento atual. */
 export const OFERTAS_DA_CAMPANHA = ["site", "automacao_crm", "automacao_n8n"] as const;
 export const ofertasDaCampanhaSchema = z
   .array(z.enum(OFERTAS_DA_CAMPANHA))
@@ -33,7 +24,6 @@ export const ofertasDaCampanhaSchema = z
   .max(3)
   .default(["site"]);
 
-/** O que se edita numa campanha já iniciada e pausada: o texto e as ofertas. */
 export const briefingDaCampanhaSchema = z
   .object({
     instruction: z
@@ -46,49 +36,31 @@ export const briefingDaCampanhaSchema = z
       .trim()
       .min(TAMANHO_MINIMO_DO_BRIEFING)
       .max(TAMANHO_MAXIMO_DO_BRIEFING),
-    // Sem `.default()`: numa EDIÇÃO, oferta omitida não pode voltar silenciosamente
-    // para "site" e trocar o que a campanha vende sem ninguém pedir.
     ofertas: z.array(z.enum(OFERTAS_DA_CAMPANHA)).min(1).max(3),
   })
   .strict();
 export type OfertaDaCampanha = (typeof OFERTAS_DA_CAMPANHA)[number];
 
-/**
- * Rótulos de tela de cada oferta. Fonte única: a tela da campanha (com `t()`), o
- * contexto que o agente lê em cada turno e a ferramenta de auditoria usam estes …
- */
 export const ROTULOS_DAS_OFERTAS = {
   site: "Professional website",
   automacao_crm: "Support automation (CRM)",
   automacao_n8n: "Automations and integrations (N8N)",
 } as const satisfies Record<OfertaDaCampanha, string>;
 
-/**
- * Etiquetas que a campanha põe no CONTATO antes da primeira mensagem (spec 27). Até 5, na
- * mesma forma que o CRM guarda (`normalizarTags`). Sem `.default()`:
- */
 export const CONTACT_TAGS_MAXIMO = 5;
 const contactTagsSchema = z
   .array(z.string().max(TAMANHO_MAXIMO_DA_TAG))
   .max(CONTACT_TAGS_MAXIMO)
   .transform((tags) => normalizarTags(tags));
 
-/**
- * Por que o texto do campo de etiquetas não pode ser gravado; `null` quando pode. Existe para a
- * tela AVISAR em vez de cortar:
- */
-export function problemaNasEtiquetas(texto: string): "demais" | "longa" | null {
-  const partes = texto.split(",").map((parte) => parte.trim());
-  if (partes.some((parte) => parte.length > TAMANHO_MAXIMO_DA_TAG)) return "longa";
-  return normalizarTags(partes).length > CONTACT_TAGS_MAXIMO ? "demais" : null;
+export function problemaNasEtiquetas(text: string): "demais" | "longa" | null {
+  const parts = text.split(",").map((part) => part.trim());
+  if (parts.some((partLocal) => partLocal.length > TAMANHO_MAXIMO_DA_TAG)) return "longa";
+  return normalizarTags(parts).length > CONTACT_TAGS_MAXIMO ? "demais" : null;
 }
 
-/**
- * As etiquetas que o nicho da busca sugere, ou nenhuma quando ele não cabe. O nicho aceita 120
- * caracteres e a etiqueta 40:
- */
-export function etiquetasDoNicho(nicho: string): string[] {
-  return problemaNasEtiquetas(nicho) === null ? normalizarTags(nicho.split(",")) : [];
+export function etiquetasDoNicho(nicheLocal: string): string[] {
+  return problemaNasEtiquetas(nicheLocal) === null ? normalizarTags(nicheLocal.split(",")) : [];
 }
 
 export const campaignConfigSchema = z
@@ -109,17 +81,11 @@ export const campaignConfigSchema = z
       .min(TAMANHO_MINIMO_DO_BRIEFING)
       .max(TAMANHO_MAXIMO_DO_BRIEFING),
     ofertas: ofertasDaCampanhaSchema,
-    daily_limit: LIMITE_DIARIO.default(10),
-    interval_minutes: INTERVALO_MINUTOS.default(15),
+    daily_limit: LIMIT_DAILY.default(10),
+    interval_minutes: INTERVAL_MINUTES.default(15),
     legal_basis_ref: z.string().trim().min(3).max(500),
-    // QUANDO a empresa entra no CRM. `on_start`: contato, negócio e conversa de TODA a fila
-    // nascem ao iniciar (o comportamento de sempre). `on_send`:
     funnel_entry: z.enum(["on_start", "on_send"]).default("on_start"),
-    // QUANDO a saída ("responda PARAR") é oferecida — depende da estratégia de abordagem.
-    // `first_message`: na abertura (o padrão, o de sempre). `second_message`:
     exit_offer: z.enum(["first_message", "second_message"]).default("first_message"),
-    // TEXTO PRÓPRIO DA SAÍDA (#4370) — opcional, escrito pelo DONO da campanha e
-    // nunca pelo modelo:
     texto_da_saida: z
       .string()
       .trim()
@@ -127,18 +93,13 @@ export const campaignConfigSchema = z
         TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA,
         `The stop option's text has up to ${TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA} characters.`,
       )
-      .refine((texto) => problemaNoTextoDaSaida(texto) === null, {
+      .refine((textLocal) => problemaNoTextoDaSaida(textLocal) === null, {
         message:
           "The stop option's text must contain the word the person replies with to opt out (PARAR, BAJA or STOP) and can't have a link.",
       })
       .optional(),
-    // Etiquetas do contato na abordagem (spec 27). Ausente = a campanha não etiqueta ninguém.
     contact_tags: contactTagsSchema.optional(),
-    // MARCADOR DE ARQUIVAMENTO (#4359): quando presente, a campanha saiu da lista
-    // principal SEM perder nada — nenhum negócio, conversa, candidato ou custo é …
     arquivada_em: z.string().datetime().optional(),
-    // A MÍDIA FIXA DA PRIMEIRA ABORDAGEM (#4581) — imagem, vídeo ou PDF que sai
-    // JUNTO da primeira mensagem, igual para todos os candidatos da campanha.
     midia_da_abordagem: z
       .object({
         storage_path: z.string().trim().min(1).max(500),
@@ -146,13 +107,11 @@ export const campaignConfigSchema = z
         media_size_bytes: z.number().int().positive(),
       })
       .strict()
-      .superRefine((midia, ctx) => {
-        const motivo = problemaNaMidiaDaAbordagem(midia);
-        if (motivo) ctx.addIssue({ code: z.ZodIssueCode.custom, message: motivo });
+      .superRefine((media, ctx) => {
+        const reason = problemaNaMidiaDaAbordagem(media);
+        if (reason) ctx.addIssue({ code: z.ZodIssueCode.custom, message: reason });
       })
       .optional(),
-    // CARIMBO DA ÚLTIMA EDIÇÃO DO TEXTO (#4570, doc 358 › 1A). Gravado só por
-    // `editBriefing`.
     briefing_editado_em: z.string().datetime().optional(),
   })
   .strict();
@@ -164,8 +123,6 @@ export const searchSchema = z
     limit: z.number().int().min(1).max(100).default(20),
     budget_usd: z.number().min(0.5).max(10).default(1),
     enrich: z.boolean().default(true),
-    // Preparo automático (B2) — ver `opcoes-do-preparo.ts`. Ligados por padrão NA BUSCA
-    // NOVA (que grava as duas chaves); campanha antiga, sem a chave, não gera prévia.
     avaliar_site: z.boolean().default(true),
     gerar_previa: z.boolean().default(true),
   })
@@ -182,14 +139,12 @@ export const prospectingInputSchema = z.discriminatedUnion("action", [
     .strict(),
   z.object({ action: z.literal("pause"), id: z.string().uuid() }).strict(),
   z.object({ action: z.literal("resume"), id: z.string().uuid() }).strict(),
-  // O ÚNICO pedaço da configuração que se edita depois de iniciada. Estrito: conexão,
-  // agente, funil, base legal e instrução não passam por aqui, e um campo a mais é 422.
   z
     .object({
       action: z.literal("adjust_pace"),
       id: z.string().uuid(),
-      daily_limit: LIMITE_DIARIO,
-      interval_minutes: INTERVALO_MINUTOS,
+      daily_limit: LIMIT_DAILY,
+      interval_minutes: INTERVAL_MINUTES,
     })
     .strict(),
   z
@@ -200,8 +155,6 @@ export const prospectingInputSchema = z.discriminatedUnion("action", [
       selected: z.boolean(),
     })
     .strict(),
-  // Marcar e desmarcar DEPOIS de iniciada, com a campanha pausada. Ação própria e não uma
-  // ampliação do `select`:
   z
     .object({
       action: z.literal("select_in_queue"),
@@ -210,8 +163,6 @@ export const prospectingInputSchema = z.discriminatedUnion("action", [
       selected: z.boolean(),
     })
     .strict(),
-  // Trocar as etiquetas de contato DEPOIS de iniciada, com a campanha pausada (spec 27). Só vale
-  // para os contatos criados dali em diante; quem já foi abordado não é reescrito.
   z
     .object({
       action: z.literal("adjust_tags"),
@@ -220,8 +171,6 @@ export const prospectingInputSchema = z.discriminatedUnion("action", [
     })
     .strict(),
   z.object({ action: z.literal("discard_unselected"), id: z.string().uuid() }).strict(),
-  // Editar a INSTRUÇÃO, os CRITÉRIOS e as OFERTAS de uma campanha já iniciada (#4570).
-  // Mesma régua de `adjust_pace`/`adjust_tags`:
   z
     .object({
       action: z.literal("edit_briefing"),
@@ -231,8 +180,6 @@ export const prospectingInputSchema = z.discriminatedUnion("action", [
       ofertas: briefingDaCampanhaSchema.shape.ofertas,
     })
     .strict(),
-  // Reanálise manual da auditoria (spec 24): reescreve `data.site` na hora.
-  // Fechada a token (fora de ACOES_ABERTAS_AO_TOKEN): exige sessão.
   z
     .object({
       action: z.literal("reanalisar_site"),
@@ -240,8 +187,8 @@ export const prospectingInputSchema = z.discriminatedUnion("action", [
       candidate_ids: z.array(z.string().uuid()).min(1).max(50),
     })
     .strict(),
-  // Prévia da abordagem (spec 24): gera a copy SEM enviar. Somente leitura —
-  // não audita (sem mutação); o custo aparece em `llm_calls`. Fora da allowlist.
+// Outreach preview (spec 24): generates copy WITHOUT sending. Read-only —
+// no audit (no mutation); the cost appears in `llm_calls`. Outside the allowlist.
   z
     .object({
       action: z.literal("prever_abordagem"),
@@ -249,28 +196,16 @@ export const prospectingInputSchema = z.discriminatedUnion("action", [
       candidate_id: z.string().uuid(),
     })
     .strict(),
-  // Verificação de site sob demanda (spec 24): enriquece o próximo lote da
-  // campanha AGORA, em vez de esperar o tick. Fechada a token:
   z.object({ action: z.literal("verificar_sites"), id: z.string().uuid() }).strict(),
-  // "Completar fichas" (spec 26 §3.3): acrescenta à ficha dos contatos JÁ EXISTENTES
-  // da campanha o link que falta (o que a pessoa digitou fica).
   z.object({ action: z.literal("completar_fichas"), id: z.string().uuid() }).strict(),
-  // ARQUIVAR (#4359): tira a campanha que falhou ou veio zerada da lista principal,
-  // SEM apagar nada do que ela já criou.
   z.object({ action: z.literal("arquivar"), id: z.string().uuid() }).strict(),
   z.object({ action: z.literal("desarquivar"), id: z.string().uuid() }).strict(),
 ]);
 export type CampaignConfig = z.infer<typeof campaignConfigSchema>;
 export type CampaignPace = Pick<CampaignConfig, "daily_limit" | "interval_minutes">;
-/** O pedaço da configuração que se edita com a campanha iniciada e pausada (#4570). */
 export type CampaignBriefing = Pick<CampaignConfig, "instruction" | "qualification" | "ofertas">;
 export type SearchInput = z.infer<typeof searchSchema>;
-/**
- * O que a campanha importada de planilha guarda em `prospecting_campaigns.search` (jsonb).
- * `avaliar_site`/`gerar_previa` são as mesmas chaves da busca (`opcoesDoPreparo`);
- */
 export interface BuscaDaPlanilha {
-  /** Marca a campanha como IMPORTADA (#3724) — não houve busca no Maps nem engine. */
   origem: "importacao";
   name: string;
   niche: string;
@@ -280,21 +215,18 @@ export interface BuscaDaPlanilha {
   avaliar_site: boolean;
   gerar_previa: boolean;
 }
-const CAIXA_DO_FORMULARIO = z
+const BOX_OF_FORM = z
   .enum(["true", "false"])
   .default("true")
   .transform((v) => v === "true");
-/** Os campos de TEXTO do formulário multipart da importação (o arquivo vai à parte). Estrito: */
 export const importarPlanilhaCamposSchema = z
   .object({
     request_id: z.string().uuid(),
     name: z.string().trim().min(2).max(120),
     niche: z.string().trim().min(2).max(120),
     origem_da_lista: z.string().trim().min(3).max(500),
-    avaliar_site: CAIXA_DO_FORMULARIO,
-    gerar_previa: CAIXA_DO_FORMULARIO,
-    // `previa` só CONFERE: devolve o que entra e o que fica de fora (com o motivo de cada
-    // linha) e não cria campanha nenhuma.
+    avaliar_site: BOX_OF_FORM,
+    gerar_previa: BOX_OF_FORM,
     previa: z
       .enum(["true", "false"])
       .default("false")
@@ -303,19 +235,10 @@ export const importarPlanilhaCamposSchema = z
   .strict()
   .transform((c) => ({ ...c, gerar_previa: c.avaliar_site && c.gerar_previa }));
 export type ImportarPlanilhaCampos = z.output<typeof importarPlanilhaCamposSchema>;
-/** Motivo gravado quando o operador desmarca uma empresa na preparação da campanha. */
 export const RAZAO_NAO_SELECIONADA = "Not selected by the operator.";
-/**
- * Decisão da ativação: um candidato que o operador não marcou nunca entra na
- * fila — vai direto para "Não abordado", com o motivo descritivo.
- */
 export function razaoDeAbordarSelecionado(selected: boolean): string | null {
   return selected ? null : RAZAO_NAO_SELECIONADA;
 }
-/**
- * O que fica gravado em `prospecting_candidates.data.whatsapp` (`lib/prospecting/whatsapp.ts`).
- * Mora AQUI, e não lá, de propósito:
- */
 export interface VereditoWhatsapp {
   existe: boolean;
   verificado_em: string;
@@ -332,26 +255,12 @@ export interface Prospect {
   reviews: number | null;
   emails: string[];
   socials: string[];
-  /** Veredito do enriquecimento de site (spec 24). Ausente = pendente. */
   site?: SiteEnrichment | null;
-  /**
-   * A prévia da abordagem que a tela gerou e guardou (B1). Só vale enquanto a
-   * auditoria em que ela se apoiou continuar de pé (`previaValida`);
-   */
   previa?: PreviaSalva | null;
-  /**
-   * O telefone tem WhatsApp? Resposta do canal (`numeroTemConta`, via
-   * `lib/prospecting/whatsapp.ts`).
-   */
   whatsapp?: VereditoWhatsapp | null;
-  /**
-   * O texto com que a abordagem COMEÇOU (#4570, doc 358 › 1A), gravado por
-   * `editBriefing` em quem já foi abordado quando a campanha é editada.
-   */
   briefing?: Partial<CampaignBriefing> | null;
 }
 
-/** Telefone do candidato em E.164, ou `null`. */
 export function normalizeProspectPhone(raw: string): string | null {
   let digits = raw.replace(/\D/g, "");
   if (!raw.startsWith("+") && [10, 11].includes(digits.length)) digits = `55${digits}`;
@@ -409,7 +318,6 @@ export const siteEnrichmentSchema = z.object({
   checklist: z.object({
     tem: z.array(z.string().max(30)).max(12),
     falta: z.array(z.string().max(30)).max(12),
-    // Página montada por JavaScript: o checklist não pôde ser medido (#3723).
     inconclusivo: z.boolean().optional(),
   }),
   final_url: z.string().max(500).nullable(),
@@ -424,8 +332,6 @@ export const siteEnrichmentSchema = z.object({
     })
     .nullable(),
   verificado_em: z.string().max(40),
-  // Com default para as linhas escritas antes do campo existir: ausência =
-  // definitivo antigo, nunca provisório fantasma.
   provisorio: z.boolean().default(false),
   tentativas: z.number().int().min(0).max(99).default(0),
 });

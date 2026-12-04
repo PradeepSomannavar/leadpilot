@@ -5,7 +5,7 @@ import { loadActiveRouter } from "@/lib/agent-engine/agent/router-config";
 import { classifyIntent } from "@/lib/agent-engine/agent/intent-classifier";
 import { decidirBinding } from "@/lib/ai/pontos/resolver";
 
-function poolDoRoteador(config: Record<string, unknown>): pg.Pool {
+function poolRouter(config: Record<string, unknown>): pg.Pool {
   const query = vi
     .fn()
     .mockResolvedValueOnce({ rows: [{ id: "r1", name: "R", config, fallback_agent_id: null }] })
@@ -15,8 +15,8 @@ function poolDoRoteador(config: Record<string, unknown>): pg.Pool {
   return { query } as unknown as pg.Pool;
 }
 
-async function modeloDecidido(config: Record<string, unknown>) {
-  const router = await loadActiveRouter(poolDoRoteador(config), "org1", "cs1");
+async function templateDecided(config: Record<string, unknown>) {
+  const router = await loadActiveRouter(poolRouter(config), "org1", "cs1");
   const runModelCall = vi.fn().mockResolvedValue({ result: { text: '{"intent":"none","confidence":0}' } });
   await classifyIntent(
     {} as never,
@@ -25,7 +25,7 @@ async function modeloDecidido(config: Record<string, unknown>) {
     { log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never, runModelCall } as never,
   );
   const input = runModelCall.mock.calls[0]![2] as { model?: string };
-  // Mesma entrada que `decidirParaOSeam` monta quando não há override de agente.
+
   return decidirBinding({
     pontoId: "intent_router",
     binding: null,
@@ -35,20 +35,20 @@ async function modeloDecidido(config: Record<string, unknown>) {
   });
 }
 
-describe("roteador em Automático", () => {
-  it("numa organização só-OpenAI, classifica com o modelo padrão DELA — nunca com um id da Anthropic", async () => {
-    const d = await modeloDecidido({ classifier_model: null, classifier_provider: null });
+describe("router in Automatic", () => {
+  it("in an OpenAI-only organization, classify with the HER standard model — never with an Anthropic id", async () => {
+    const d = await templateDecided({ classifier_model: null, classifier_provider: null });
     expect(d.provider).toBe("openai");
     expect(d.modelId).toBe("gpt-5-mini");
   });
 
-  it("config sem a chave do modelo (roteador antigo) também cai no padrão da organização", async () => {
-    const d = await modeloDecidido({});
+  it("config without model key (old router) also falls under organization standard", async () => {
+    const d = await templateDecided({});
     expect(d.modelId).toBe("gpt-5-mini");
   });
 
-  it("modelo escolhido na tela continua valendo", async () => {
-    const d = await modeloDecidido({ classifier_model: "gpt-5.4-mini", classifier_provider: "openai" });
+  it("model chosen on screen remains valid", async () => {
+    const d = await templateDecided({ classifier_model: "gpt-5.4-mini", classifier_provider: "openai" });
     expect(d.modelId).toBe("gpt-5.4-mini");
   });
 });

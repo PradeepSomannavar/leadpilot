@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Uma VAGA do executor próprio: pede ao GitHub uma credencial de uso único
-# (runner JIT, que executa no máximo um job e some), sobe um contêiner limpo com
-# ela, espera o job terminar e repete. Roda como serviço systemd
-# `deskcomm-vaga@N` (N = número da vaga), instalado por instalar.sh.
+# A VACANCY of the executor itself: asks GitHub for a single-use credential
+# (JIT runner, which runs at most one job and disappears), uploads a clean
+# container with it, waits for the job to finish and repeats. Runs as
+# systemd service `deskcomm-vaga@N` (N = vacancy number), installed by instalar.sh.
 #
-# Uma vaga = um job por vez. As vagas não colidem entre si mesmo com portas
-# fixas (o e2e sobe o Supabase em 54321/54322, o teste de imagem usa :3000)
-# porque cada contêiner tem o próprio Docker e a própria rede.
+# One vacancy = one job at a time. Vacancies do not collide with each other
+# even with fixed ports (e2e raises the Supabase in 54321/54322, the image
+# test uses :3000) because each container has its own Docker and its own network.
 set -uo pipefail
 
 VAGA="${1:?uso: vaga.sh <número da vaga>}"
@@ -36,8 +36,8 @@ while true; do
   cfg=$(printf '%s' "$resposta" | jq -r '.encoded_jit_config // empty')
   [ -n "$cfg" ] || { echo "vaga ${VAGA}: resposta sem encoded_jit_config — nova tentativa em 60s" >&2; sleep 60; continue; }
 
-  # Contêiner que sobrou de rodada anterior (queda de energia, kill) faria o
-  # `--name` fixo falhar na hora — e cada volta queimaria uma credencial nova.
+  # Containers left over from the previous round (power outage, kill) would cause the
+  # fixed `--name` to fail immediately — and each round would burn a new credential.
   docker rm -f "deskcomm-vaga-${VAGA}" >/dev/null 2>&1 || true
 
   echo "vaga ${VAGA}: ${nome} pronto, esperando job"

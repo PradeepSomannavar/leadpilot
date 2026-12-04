@@ -5,191 +5,191 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { VideoCallButton } from "@/components/inbox/VideoCallButton";
 
 const sendMock = vi.hoisted(() => vi.fn());
-const copiarMock = vi.hoisted(() => vi.fn());
+const copyMock = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/inbox/useSendMessage", () => ({
   useSendMessage: () => ({ mutate: sendMock, isPending: false }),
 }));
-// O componente usa o helper (regra do repo: cliente nunca chama
-// navigator.clipboard na mão — em http://IP não existe isSecureContext).
+
+
 vi.mock("@/lib/clipboard", () => ({
-  copyToClipboard: (texto: string) => copiarMock(texto) as Promise<boolean>,
+  copyToClipboard: (text: string) => copyMock(text) as Promise<boolean>,
 }));
 
-const CONVERSA = "3f1d2b7c-9a44-4e11-8f21-5b6c7d8e9f00";
+const CONVERSATION = "3f1d2b7c-9a44-4e11-8f21-5b6c7d8e9f00";
 
-/** Canal com hetero-restrição (`freeformOutsideWindow: false`) — é o que a
- *  janela de 24h alcança de verdade. `waha` seria `sem_restricao` e não testava nada. */
-const CANAL_COM_JANELA = "meta_cloud";
 
-function injetaServidor(valor: string | undefined) {
+
+const CHANNEL_WITH_WINDOW = "meta_cloud";
+
+function injetaServer(value: string | undefined) {
   if (typeof window !== "undefined") {
-    window.__PUBLIC_ENV__ = { ...(window.__PUBLIC_ENV__ ?? {}), JITSI_SERVER_URL: valor };
+    window.__PUBLIC_ENV__ = { ...(window.__PUBLIC_ENV__ ?? {}), JITSI_SERVER_URL: value };
   }
 }
 
-/** O cliente escreveu `horasAtras` — a janela segue aberta se < 24h. */
-function ultimaMensagem(horasAtras: number) {
-  return new Date(Date.now() - horasAtras * 3_600_000).toISOString();
+
+function lastMessage(hoursBehind: number) {
+  return new Date(Date.now() - hoursBehind * 3_600_000).toISOString();
 }
 
-function abrirDialog() {
+function openDialog() {
   return userEvent.setup().click(screen.getByTestId("btn-videochamada"));
 }
 
-function linkDaSala(): HTMLAnchorElement {
-  const no = screen.getByTestId("btn-abrir-sala");
-  return (no.tagName === "A" ? no : no.querySelector("a")) as HTMLAnchorElement;
+function linkOfRoom(): HTMLAnchorElement {
+  const inValue = screen.getByTestId("btn-abrir-sala");
+  return (inValue.tagName === "A" ? inValue : inValue.querySelector("a")) as HTMLAnchorElement;
 }
 
 describe("VideoCallButton", () => {
   beforeEach(() => {
     sendMock.mockReset();
-    copiarMock.mockReset();
-    copiarMock.mockResolvedValue(true);
-    sendMock.mockImplementation((_args: unknown, cb?: { onSuccess?: () => void }) => {
+    copyMock.mockReset();
+    copyMock.mockResolvedValue(true);
+    sendMock.mockImplementation((args: unknown, cb?: { onSuccess?: () => void }) => {
       cb?.onSuccess?.();
     });
-    injetaServidor(undefined);
+    injetaServer(undefined);
   });
 
-  it("sem JITSI_SERVER_URL o botão não renderiza (esconde, nunca erro)", () => {
+  it("without JITSI_SERVER_URL the button does not render (hides, never error)", () => {
     const { container } = render(
       <VideoCallButton
-        conversationId={CONVERSA}
-        provider={CANAL_COM_JANELA}
-        lastInboundAt={ultimaMensagem(1)}
+        conversationId={CONVERSATION}
+        provider={CHANNEL_WITH_WINDOW}
+        lastInboundAt={lastMessage(1)}
       />,
     );
     expect(screen.queryByTestId("btn-videochamada")).toBeNull();
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("a sala vai numa NOVA ABA — iframe não recebe câmera nem microfone", async () => {
-    injetaServidor("https://meet.jit.si");
+  it("the room goes to a NEW TAB — iframe does not receive camera or microphone", async () => {
+    injetaServer("https://meet.jit.si");
     render(
       <VideoCallButton
-        conversationId={CONVERSA}
-        provider={CANAL_COM_JANELA}
-        lastInboundAt={ultimaMensagem(1)}
+        conversationId={CONVERSATION}
+        provider={CHANNEL_WITH_WINDOW}
+        lastInboundAt={lastMessage(1)}
       />,
     );
-    await abrirDialog();
+    await openDialog();
 
-    // Sem iframe algum: é o ponto 1 do review. Se aparecer um, falhe aqui.
+
     expect(screen.queryByTestId("iframe-videochamada")).toBeNull();
     expect(document.querySelector("iframe")).toBeNull();
 
-    const a = linkDaSala();
+    const a = linkOfRoom();
     expect(a.getAttribute("target")).toBe("_blank");
-    // `noopener`: sem ela a sala aberta recebe window.opener e manipula a
-    // tela do atendimento de quem abriu.
+
+
     expect(a.getAttribute("rel") ?? "").toContain("noopener");
-    // `noreferrer`: a URL do atendimento não vai como Referer para o Jitsi.
+
     expect(a.getAttribute("rel") ?? "").toContain("noreferrer");
     expect(a.getAttribute("href")).toMatch(/^https:\/\/meet\.jit\.si\/sala-/);
-    // Origem fora de http(s) não pode virar href (Zod já barra; isto é a rede).
+
     expect(a.getAttribute("href")).not.toMatch(/^javascript:/i);
   });
 
-  it("a sala é aleatória por abertura — fechar e reabrir não é a mesma chamada", async () => {
-    injetaServidor("https://meet.jit.si");
+  it("the room is randomized by opening — closing and reopening are not the same call", async () => {
+    injetaServer("https://meet.jit.si");
     const user = userEvent.setup();
     render(
       <VideoCallButton
-        conversationId={CONVERSA}
-        provider={CANAL_COM_JANELA}
-        lastInboundAt={ultimaMensagem(1)}
+        conversationId={CONVERSATION}
+        provider={CHANNEL_WITH_WINDOW}
+        lastInboundAt={lastMessage(1)}
       />,
     );
 
     await user.click(screen.getByTestId("btn-videochamada"));
-    const primeira = linkDaSala().getAttribute("href");
-    expect(primeira).toMatch(/^https:\/\/meet\.jit\.si\/sala-/);
+    const first = linkOfRoom().getAttribute("href");
+    expect(first).toMatch(/^https:\/\/meet\.jit\.si\/sala-/);
 
-    // Fechar e reabrir = OUTRA chamada: a anterior deixa de valer.
+
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByTestId("btn-abrir-sala")).toBeNull());
 
     await user.click(screen.getByTestId("btn-videochamada"));
-    const segunda = linkDaSala().getAttribute("href");
-    expect(segunda).not.toBe(primeira);
+    const second = linkOfRoom().getAttribute("href");
+    expect(second).not.toBe(first);
 
-    // E nada do id da conversa vaza para fora (o motivo da troca do formato).
-    expect(segunda).not.toContain(CONVERSA);
+
+    expect(second).not.toContain(CONVERSATION);
   });
 
-  it("'Enviar link na conversa' manda a URL como mensagem desta conversa", async () => {
-    injetaServidor("https://meet.jit.si");
+  it("'Send link in conversation' sends the URL as a message for this conversation", async () => {
+    injetaServer("https://meet.jit.si");
     render(
       <VideoCallButton
-        conversationId={CONVERSA}
-        provider={CANAL_COM_JANELA}
-        lastInboundAt={ultimaMensagem(1)}
+        conversationId={CONVERSATION}
+        provider={CHANNEL_WITH_WINDOW}
+        lastInboundAt={lastMessage(1)}
       />,
     );
-    await abrirDialog();
-    const href = linkDaSala().getAttribute("href")!;
+    await openDialog();
+    const href = linkOfRoom().getAttribute("href")!;
 
     await userEvent.click(screen.getByTestId("btn-enviar-link-video"));
     await waitFor(() => {
       expect(sendMock).toHaveBeenCalledWith(
-        { conversation_id: CONVERSA, body: href },
+        { conversation_id: CONVERSATION, body: href },
         expect.anything(),
       );
     });
     expect(sendMock.mock.calls.length).toBe(1);
   });
 
-  it("'Copiar link' não toca na API: é só clipboard", async () => {
-    injetaServidor("https://meet.jit.si");
+  it("'Copy link' doesn't touch the API: it's just clipboard", async () => {
+    injetaServer("https://meet.jit.si");
     render(
       <VideoCallButton
-        conversationId={CONVERSA}
-        provider={CANAL_COM_JANELA}
-        lastInboundAt={ultimaMensagem(1)}
+        conversationId={CONVERSATION}
+        provider={CHANNEL_WITH_WINDOW}
+        lastInboundAt={lastMessage(1)}
       />,
     );
-    await abrirDialog();
-    const href = linkDaSala().getAttribute("href")!;
+    await openDialog();
+    const href = linkOfRoom().getAttribute("href")!;
 
     await userEvent.click(screen.getByTestId("btn-copiar-link-video"));
-    await waitFor(() => expect(copiarMock).toHaveBeenCalledWith(href));
+    await waitFor(() => expect(copyMock).toHaveBeenCalledWith(href));
     expect(sendMock).not.toHaveBeenCalled();
   });
 
-  it("janela fechada: o envio desliga e o MOTIVO fica à vista", async () => {
-    injetaServidor("https://meet.jit.si");
+  it("window closed: sending turns off and the REASON is visible", async () => {
+    injetaServer("https://meet.jit.si");
     render(
       <VideoCallButton
-        conversationId={CONVERSA}
-        provider={CANAL_COM_JANELA}
-        // 48h atrás = janela fechada (o cliente não escreve desde ontem).
-        lastInboundAt={ultimaMensagem(48)}
+        conversationId={CONVERSATION}
+        provider={CHANNEL_WITH_WINDOW}
+
+        lastInboundAt={lastMessage(48)}
       />,
     );
-    await abrirDialog();
+    await openDialog();
 
-    const botao = screen.getByTestId("btn-enviar-link-video");
-    expect(botao).toBeDisabled();
-    // A trava não some: sem isto o operador só descobre a regra pelo erro da
-    // plataforma (o 131047 silencioso da #1614).
+    const button = screen.getByTestId("btn-enviar-link-video");
+    expect(button).toBeDisabled();
+
+
     expect(screen.getByTestId("video-bloqueio").textContent).toContain(
       "Time since the 24-hour window closed:",
     );
-    // O resto continua de pé: abrir e copiar não dependem do canal.
+
     expect(screen.getByTestId("btn-abrir-sala")).toBeTruthy();
     expect(screen.getByTestId("btn-copiar-link-video")).toBeEnabled();
 
-    await userEvent.click(botao);
+    await userEvent.click(button);
     expect(sendMock).not.toHaveBeenCalled();
   });
 
-  it("cliente nunca escreveu: janela nunca abriu, e o texto diz isso (não inventa duração)", async () => {
-    injetaServidor("https://meet.jit.si");
+  it("client never wrote: window never opened, and the text says this (does not invent duration)", async () => {
+    injetaServer("https://meet.jit.si");
     render(
-      <VideoCallButton conversationId={CONVERSA} provider={CANAL_COM_JANELA} lastInboundAt={null} />,
+      <VideoCallButton conversationId={CONVERSATION} provider={CHANNEL_WITH_WINDOW} lastInboundAt={null} />,
     );
-    await abrirDialog();
+    await openDialog();
 
     expect(screen.getByTestId("btn-enviar-link-video")).toBeDisabled();
     expect(screen.getByTestId("video-bloqueio").textContent).toContain(
@@ -197,67 +197,67 @@ describe("VideoCallButton", () => {
     );
   });
 
-  it("canal sem restrição (provider desconhecido / sem sessão) não trava nada", async () => {
-    injetaServidor("https://meet.jit.si");
-    render(<VideoCallButton conversationId={CONVERSA} provider={null} lastInboundAt={null} />);
-    await abrirDialog();
+  it("unrestricted channel (unknown provider / no session) doesn't crash anything", async () => {
+    injetaServer("https://meet.jit.si");
+    render(<VideoCallButton conversationId={CONVERSATION} provider={null} lastInboundAt={null} />);
+    await openDialog();
 
-    // `sem_restricao`: não há relógio a mostrar, então travar aqui seria
-    // impedir um envio que sairia sem problema.
+
+
     expect(screen.getByTestId("btn-enviar-link-video")).toBeEnabled();
     expect(screen.queryByTestId("video-bloqueio")).toBeNull();
   });
 
-  it("bloqueio vindo do header trava igual (contato bloqueado, conversa encerrada…)", async () => {
-    injetaServidor("https://meet.jit.si");
+  it("blocking coming from the header locks the same (contact blocked, conversation closed…)", async () => {
+    injetaServer("https://meet.jit.si");
     render(
       <VideoCallButton
-        conversationId={CONVERSA}
-        provider={CANAL_COM_JANELA}
-        lastInboundAt={ultimaMensagem(1)}
+        conversationId={CONVERSATION}
+        provider={CHANNEL_WITH_WINDOW}
+        lastInboundAt={lastMessage(1)}
         bloqueio="Contact blocked — sending messages disabled."
       />,
     );
-    await abrirDialog();
+    await openDialog();
 
     expect(screen.getByTestId("btn-enviar-link-video")).toBeDisabled();
     expect(screen.getByTestId("video-bloqueio").textContent).toContain("Contact blocked — sending messages disabled.");
   });
 
-  it("rede sem modelo aprovado (zernio_social): o texto é o do composer, não oferece modelo", async () => {
-    injetaServidor("https://meet.jit.si");
+  it("network without approved model (zernio_social): the text is that of the composer, does not offer a model", async () => {
+    injetaServer("https://meet.jit.si");
     render(
       <VideoCallButton
-        conversationId={CONVERSA}
+        conversationId={CONVERSATION}
         provider="zernio_social"
-        lastInboundAt={ultimaMensagem(48)}
+        lastInboundAt={lastMessage(48)}
       />,
     );
-    await abrirDialog();
+    await openDialog();
 
     expect(screen.getByTestId("btn-enviar-link-video")).toBeDisabled();
-    const motivo = screen.getByTestId("video-bloqueio").textContent ?? "";
-    expect(motivo).toBe(
+    const reason = screen.getByTestId("video-bloqueio").textContent ?? "";
+    expect(reason).toBe(
       "Wait for a new message from the client to reopen support on this network.",
     );
-    expect(motivo).not.toContain("modelo aprovado");
+    expect(reason).not.toContain("modelo aprovado");
   });
 
-  it("conversa encerrada: o envio desliga sem texto inventado, como o composer", async () => {
-    injetaServidor("https://meet.jit.si");
+  it("conversation ended: send hangs up without made-up text like composer", async () => {
+    injetaServer("https://meet.jit.si");
     render(
       <VideoCallButton
-        conversationId={CONVERSA}
-        provider={CANAL_COM_JANELA}
-        lastInboundAt={ultimaMensagem(1)}
+        conversationId={CONVERSATION}
+        provider={CHANNEL_WITH_WINDOW}
+        lastInboundAt={lastMessage(1)}
         encerrada
       />,
     );
-    await abrirDialog();
+    await openDialog();
 
     expect(screen.getByTestId("btn-enviar-link-video")).toBeDisabled();
-    // O composer só faz `disabled` em conversa encerrada; um texto só do vídeo
-    // seria a segunda voz para a mesma trava.
+
+
     expect(screen.queryByTestId("video-bloqueio")).toBeNull();
     expect(screen.getByTestId("btn-copiar-link-video")).toBeEnabled();
   });

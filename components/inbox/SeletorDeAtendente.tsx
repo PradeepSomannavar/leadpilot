@@ -13,32 +13,25 @@ import {
 } from "@/components/ui/select";
 import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 
-/**
- * Filtro "por atendente" do Inbox (gerente para cima). Mora num componente
- * próprio de propósito:
- */
 export function SeletorDeAtendente(props: {
   value: string | undefined;
-  onChange: (atendente: string | undefined) => void;
+  onChange: (attendant: string | undefined) => void;
 }) {
-  // Sem o provedor de consultas (telas montadas isoladas) não há de onde ler a
-  // equipe: o seletor simplesmente não aparece, em vez de derrubar a tela.
-  const temProvedor = useContext(QueryClientContext) !== undefined;
-  return temProvedor ? <SeletorComEquipe {...props} /> : null;
+  const hasProvider = useContext(QueryClientContext) !== undefined;
+  return hasProvider ? <SelectorWithTeam {...props} /> : null;
 }
 
-function SeletorComEquipe({
+function SelectorWithTeam({
   value,
   onChange,
 }: {
   value: string | undefined;
-  onChange: (atendente: string | undefined) => void;
+  onChange: (attendantLocal: string | undefined) => void;
 }) {
   const t = useT();
   const { data } = useAssignableMembers(true);
-  // A resposta pode vir vazia ou malformada: o seletor degrada para "só Todos".
-  const membros = Array.isArray(data) ? data : [];
-  const foraDaLista = value != null && !membros.some((m) => m.user_id === value);
+  const members = Array.isArray(data) ? data : [];
+  const outsideOfList = value != null && !members.some((m) => m.user_id === value);
 
   return (
     <Select value={value ?? "all"} onValueChange={(v) => onChange(v === "all" ? undefined : v)}>
@@ -53,10 +46,10 @@ function SeletorComEquipe({
       </SelectTrigger>
       <SelectContent>
         <SelectItem value="all">{t("All agents")}</SelectItem>
-        {foraDaLista && value != null && (
+        {outsideOfList && value != null && (
           <SelectItem value={value}>{t("Agent removed")}</SelectItem>
         )}
-        {membros.map((m) => (
+        {members.map((m) => (
           <SelectItem key={m.user_id} value={m.user_id}>
             {rotuloDoMembro(m, t)}
           </SelectItem>

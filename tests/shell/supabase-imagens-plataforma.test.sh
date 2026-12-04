@@ -83,8 +83,8 @@ case "$before" in
 esac
 echo '✓ sonda antecede .runtime, rede e setup oficial'
 
-# Execução real do instalador numa árvore descartável: a 11ª imagem não tem
-# ARM64. A recusa deve vir antes de criar .runtime, rede ou credenciais.
+# Actual execution of the installer on a throwaway tree: 11th image does not have
+# ARM64. The opt-out must come before creating .runtime, network or credentials.
 mkdir -p "$TMP/instalador/hostgator-setup-kit"
 cp "$ROOT/hostgator-setup-kit/install-single-server.sh" \
   "$ROOT/hostgator-setup-kit/_common.sh" \
@@ -126,9 +126,9 @@ test ! -e "$TMP/instalador/.env" || { echo '✗ criou credenciais antes da recus
 grep -qF 'Supabase images incomplete for' "$TMP/instalador-out" || { echo '✗ recusa não explicou Supabase'; exit 1; }
 echo '✓ instalador recusa em árvore limpa sem criar estado'
 
-# A ref do Supabase é conferida quando ela MUDA (a pinagem exata está em
-# single-server-installer.test.sh), nunca na promoção de `stable`: ali uma falha
-# de rede ou uma imagem upstream sem arm64 seguraria a release de todos.
+# The ref of Supabase is checked when it CHANGES (the exact pinout is at
+# single-server-installer.test.sh), never when promoting `stable`: there a
+# network failure or an upstream image without arm64 would hold up everyone's release.
 workflow="$(<"$ROOT/.github/workflows/publish-image.yml")"
 case "$workflow" in
   *'preflight_supabase_da_ref'*) echo '✗ a release depende da sonda de rede do Supabase'; exit 1 ;;

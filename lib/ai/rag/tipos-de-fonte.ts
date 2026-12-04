@@ -1,8 +1,8 @@
-/** OS TIPOS DE MATERIAL QUE O AGENTE SABE LER — a lista que substituiu o CHECK. */
 
-/** Como o material entra no sistema. É o que decide o caminho de ingestão. */
+
+
 export type ComoSePreenche =
-  /** A pessoa cola pares pergunta/resposta na tela. */
+
   | "texto_colado"
   /**
    * A pessoa envia um arquivo OU cola um texto corrido.
@@ -18,12 +18,12 @@ export type ComoSePreenche =
 
 export interface TipoDeFonte {
   id: string;
-  /** Nome como o dono do negócio conhece. */
+
   rotulo: string;
-  /** O que é, em uma frase, para quem não é engenheiro. */
+
   oQueE: string;
   comoSePreenche: ComoSePreenche;
-  /** Frase que a tela mostra no cartão vazio de um tipo `automatico`. */
+
   comoChega?: string;
 }
 
@@ -60,12 +60,12 @@ export const TIPOS_DE_FONTE = [
       "Added automatically: products come from syncing with your store, not from content typed here.",
   },
 ] as const satisfies readonly TipoDeFonte[];
-// `as const satisfies` e não anotação de tipo: a anotação apagaria os literais e
-// `TipoDeFonteId` viraria `string`, deixando o compilador aceitar qualquer texto …
+
+
 
 export type TipoDeFonteId = (typeof TIPOS_DE_FONTE)[number]["id"];
 
-/** Só os ids, na forma que o `z.enum` exige (tupla não-vazia de literais). */
+
 export const IDS_DE_TIPO_DE_FONTE = TIPOS_DE_FONTE.map((t) => t.id) as unknown as readonly [
   TipoDeFonteId,
   ...TipoDeFonteId[],
@@ -75,9 +75,9 @@ export const TIPO_DE_FONTE_POR_ID: ReadonlyMap<string, TipoDeFonte> = new Map(
   TIPOS_DE_FONTE.map((t) => [t.id, t]),
 );
 
-/** Traduz os valores legados para o vocabulário de hoje. */
-export function canonizarTipoDeFonte(bruto: string): TipoDeFonteId | null {
-  const t = bruto.trim().toLowerCase();
+
+export function canonizarTipoDeFonte(raw: string): TipoDeFonteId | null {
+  const t = raw.trim().toLowerCase();
   switch (t) {
     case "faq":
       return "faq";
@@ -97,28 +97,28 @@ export function canonizarTipoDeFonte(bruto: string): TipoDeFonteId | null {
   }
 }
 
-/** Rótulo em português para mensagem de erro que alguém lê na tela. */
+
 export function rotuloDoTipo(id: string): string {
   return TIPO_DE_FONTE_POR_ID.get(id)?.rotulo ?? id;
 }
 
-/** O tipo aceita conteúdo digitado/colado pela pessoa? */
+
 export function aceitaTextoColado(id: string): boolean {
   const c = TIPO_DE_FONTE_POR_ID.get(id)?.comoSePreenche;
   return c === "texto_colado" || c === "arquivo_ou_texto";
 }
 
-/** O conteúdo colado é uma lista de pergunta/resposta (e não texto corrido)? */
+
 export function ePerguntaEResposta(id: string): boolean {
   return TIPO_DE_FONTE_POR_ID.get(id)?.comoSePreenche === "texto_colado";
 }
 
-/** O tipo aceita arquivo enviado pela pessoa? */
+
 export function aceitaArquivo(id: string): boolean {
   return TIPO_DE_FONTE_POR_ID.get(id)?.comoSePreenche === "arquivo_ou_texto";
 }
 
-/** A pessoa alimenta este material, ou uma rotina alimenta sozinha? */
+
 export function ePreenchidoPorRotina(id: string): boolean {
   return TIPO_DE_FONTE_POR_ID.get(id)?.comoSePreenche === "automatico";
 }

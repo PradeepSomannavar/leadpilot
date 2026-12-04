@@ -15,48 +15,48 @@ function sql(script: string): string {
   ).trim();
 }
 
-/** Roda como `authenticated` com o JWT do usuário e devolve a ÚLTIMA linha da saída. */
-function comoUsuario(userId: string, comando: string): string {
+
+function user(userId: string, command: string): string {
   const out = sql(`
     set role authenticated;
     select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);
-    ${comando}
+    ${command}
   `);
   return out.split("\n").at(-1) ?? "";
 }
 
 const ORG = "cccccccc-0000-4000-8000-000000003202";
-const OUTRA = "dddddddd-0000-4000-8000-000000003202";
+const OTHER = "dddddddd-0000-4000-8000-000000003202";
 const ADMIN = "cccccccc-1111-4000-8000-000000003202";
-const AGENTE = "cccccccc-2222-4000-8000-000000003202";
-const DE_FORA = "dddddddd-1111-4000-8000-000000003202";
-const SESSAO = "cccccccc-3333-4000-8000-000000003202";
+const AGENT = "cccccccc-2222-4000-8000-000000003202";
+const OF_OUT = "dddddddd-1111-4000-8000-000000003202";
+const SESSION = "cccccccc-3333-4000-8000-000000003202";
 
 beforeAll(() => {
-  // Sem PII real: e-mails e nomes sintéticos (LGPD).
+
   sql(`
     insert into auth.users (id, email) values
       ('${ADMIN}', 'cs3202-admin@invariant.test'),
-      ('${AGENTE}', 'cs3202-agente@invariant.test'),
-      ('${DE_FORA}', 'cs3202-fora@invariant.test')
+      ('${AGENT}', 'cs3202-agente@invariant.test'),
+      ('${OF_OUT}', 'cs3202-fora@invariant.test')
       on conflict (id) do nothing;
     insert into public.organizations (id, slug, legal_name, display_name) values
       ('${ORG}', 'cs3202-org', 'CS 3202 Org', 'CS 3202'),
-      ('${OUTRA}', 'cs3202-outra', 'CS 3202 Outra', 'CS 3202 Outra')
+      ('${OTHER}', 'cs3202-outra', 'CS 3202 Outra', 'CS 3202 Outra')
       on conflict (id) do nothing;
     insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
       ('${ADMIN}', '${ORG}', 'admin', now()),
-      ('${AGENTE}', '${ORG}', 'agent', now()),
-      ('${DE_FORA}', '${OUTRA}', 'admin', now())
+      ('${AGENT}', '${ORG}', 'agent', now()),
+      ('${OF_OUT}', '${OTHER}', 'admin', now())
       on conflict do nothing;
     insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
-      values ('${SESSAO}', '${ORG}', 'cs3202-sessao', '\\x00'::bytea)
+      values ('${SESSION}', '${ORG}', 'cs3202-sessao', '\\x00'::bytea)
       on conflict (id) do nothing;
   `);
 });
 
-describe("#3202 channel_sessions: a regra de escrita não roda na leitura", () => {
-  it("nenhuma regra que vale para SELECT chama fn_role_at_least", () => {
+describe("#3202 channel_sessions: the writing rule does not run when reading", () => {
+  it("no rule that applies to SELECT calls fn_role_at_least", () => {
     const n = sql(`
       select count(*) from pg_policy
        where polrelid = 'public.channel_sessions'::regclass
@@ -66,7 +66,7 @@ describe("#3202 channel_sessions: a regra de escrita não roda na leitura", () =
     expect(n).toBe("0");
   });
 
-  it("a escrita continua exigindo admin: insert, update e delete têm a regra", () => {
+  it("writing continues to require admin: insert, update and delete have the rule", () => {
     const cmds = sql(`
       select string_agg(polcmd::text, '' order by polcmd::text) from pg_policy
        where polrelid = 'public.channel_sessions'::regclass
@@ -76,20 +76,20 @@ describe("#3202 channel_sessions: a regra de escrita não roda na leitura", () =
     expect(cmds).toBe("adw");
   });
 
-  it("o agent da organização LÊ a conexão, mas não a altera", () => {
-    expect(comoUsuario(AGENTE, `select count(*) from public.channel_sessions where id = '${SESSAO}';`)).toBe("1");
+  it("the organization's agent READS the connection, but does not change it", () => {
+    expect(user(AGENT, `select count(*) from public.channel_sessions where id = '${SESSION}';`)).toBe("1");
     expect(
-      comoUsuario(AGENTE, `with u as (update public.channel_sessions set display_name = 'x' where id = '${SESSAO}' returning 1) select count(*) from u;`),
+      user(AGENT, `with u as (update public.channel_sessions set display_name = 'x' where id = '${SESSION}' returning 1) select count(*) from u;`),
     ).toBe("0");
   });
 
-  it("o admin da organização altera a conexão", () => {
+  it("the organization admin changes the connection", () => {
     expect(
-      comoUsuario(ADMIN, `with u as (update public.channel_sessions set display_name = 'cs3202' where id = '${SESSAO}' returning 1) select count(*) from u;`),
+      user(ADMIN, `with u as (update public.channel_sessions set display_name = 'cs3202' where id = '${SESSION}' returning 1) select count(*) from u;`),
     ).toBe("1");
   });
 
-  it("o admin de OUTRA organização nem vê a conexão", () => {
-    expect(comoUsuario(DE_FORA, `select count(*) from public.channel_sessions where id = '${SESSAO}';`)).toBe("0");
+  it("the admin from ANOTHER organization doesn't even see the connection", () => {
+    expect(user(OF_OUT, `select count(*) from public.channel_sessions where id = '${SESSION}';`)).toBe("0");
   });
 });

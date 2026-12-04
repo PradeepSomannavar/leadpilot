@@ -4,27 +4,27 @@ import type { DepsDaOperacao } from "@/lib/operacao/entradas-automaticas";
 
 import { listarRegrasAutomaticas } from "./regras-automaticas";
 
-/** A cadeia do PostgREST que `listarRegrasAutomaticas` percorre, até o `await`. */
-function bancoCom(linhas: Array<Record<string, unknown>>): DepsDaOperacao["supabase"] {
-  const cadeia = {
-    select: () => cadeia,
-    eq: () => cadeia,
-    order: () => cadeia,
-    then: (resolver: (valor: unknown) => unknown) =>
-      Promise.resolve({ data: linhas, error: null }).then(resolver),
+
+function databaseWith(rows: Array<Record<string, unknown>>): DepsDaOperacao["supabase"] {
+  const chain = {
+    select: () => chain,
+    eq: () => chain,
+    order: () => chain,
+    then: (resolve: (value: unknown) => unknown) =>
+      Promise.resolve({ data: rows, error: null }).then(resolve),
   };
-  return { from: () => cadeia } as unknown as DepsDaOperacao["supabase"];
+  return { from: () => chain } as unknown as DepsDaOperacao["supabase"];
 }
 
-const deps = (linhas: Array<Record<string, unknown>>) =>
+const deps = (rows: Array<Record<string, unknown>>) =>
   ({
-    supabase: bancoCom(linhas),
+    supabase: databaseWith(rows),
     organizationId: "org-1",
     actor: { type: "user", id: "u-1" },
     requestId: "req-1",
   }) as unknown as DepsDaOperacao;
 
-const REGRA = (conditions: unknown) => ({
+const RULE = (conditions: unknown) => ({
   id: "r1",
   name: "Regra 1",
   is_active: true,
@@ -37,20 +37,20 @@ const REGRA = (conditions: unknown) => ({
   last_change_at: null,
 });
 
-const contagem = async (conditions: unknown) => {
-  const regras = await listarRegrasAutomaticas(deps([REGRA(conditions)]));
-  return regras[0]!.quantidade_de_condicoes;
+const count = async (conditions: unknown) => {
+  const rules = await listarRegrasAutomaticas(deps([RULE(conditions)]));
+  return rules[0]!.quantidade_de_condicoes;
 };
 
 describe("quantidade_de_condicoes (#2727)", () => {
-  it("conta a lista simples como sempre contou", async () => {
-    expect(await contagem([])).toBe(0);
-    expect(await contagem([{ field: "a", op: "eq", value: "1" }])).toBe(1);
+  it("conta the lista simples how sempre contou", async () => {
+    expect(await count([])).toBe(0);
+    expect(await count([{ field: "a", op: "eq", value: "1" }])).toBe(1);
   });
 
-  it("conta 2 num grupo `{any:[…]}` — antes devolvia 0", async () => {
+  it("conta 2 num grupo `{any:[…]}` — before devolvia 0", async () => {
     expect(
-      await contagem({
+      await count({
         any: [
           { field: "a", op: "eq", value: "1" },
           { field: "b", op: "gte", value: "5" },
@@ -59,9 +59,9 @@ describe("quantidade_de_condicoes (#2727)", () => {
     ).toBe(2);
   });
 
-  it("conta as folhas de um grupo `{all:[…]}`", async () => {
+  it("conta the folhas of the grupo `{all:[…]}`", async () => {
     expect(
-      await contagem({
+      await count({
         all: [
           { field: "a", op: "is_empty", value: "" },
           { field: "b", op: "eq", value: "2" },
@@ -71,9 +71,9 @@ describe("quantidade_de_condicoes (#2727)", () => {
     ).toBe(3);
   });
 
-  it("o que não é lista nem grupo conta 0, sem estourar a listagem", async () => {
-    expect(await contagem(null)).toBe(0);
-    expect(await contagem(undefined)).toBe(0);
-    expect(await contagem("lixo")).toBe(0);
+  it("what nãthe é lista nem grupo conta 0, without estourar the listagem", async () => {
+    expect(await count(null)).toBe(0);
+    expect(await count(undefined)).toBe(0);
+    expect(await count("lixo")).toBe(0);
   });
 });

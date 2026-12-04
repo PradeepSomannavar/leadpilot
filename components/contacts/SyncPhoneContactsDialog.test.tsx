@@ -9,8 +9,6 @@ import { SyncPhoneContactsDialog } from "./SyncPhoneContactsDialog";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), info: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
-// O seletor de número é dublado (a lista de canais tem testes próprios); o
-// `channelLabel` vem do mesmo módulo, então o dublê precisa dos dois.
 vi.mock("@/hooks/channels/useChannelSessions", async () => {
   const { DEFAULT_CHANNEL_PROVIDER } = await vi.importActual<
     typeof import("@/lib/channels/capabilities")
@@ -33,8 +31,7 @@ vi.mock("@/hooks/channels/useChannelSessions", async () => {
   };
 });
 
-/** Corpo que a rota devolve — o MESMO contrato de `ResumoDaAgenda`. */
-function resumo(parcial: Partial<ResumoDaAgenda>): ResumoDaAgenda {
+function summary(partial: Partial<ResumoDaAgenda>): ResumoDaAgenda {
   return {
     lidos: 0,
     importados: 0,
@@ -43,22 +40,21 @@ function resumo(parcial: Partial<ResumoDaAgenda>): ResumoDaAgenda {
     erros: 0,
     truncado: false,
     proximo_offset: null,
-    ...parcial,
+    ...partial,
   };
 }
 
 const fetchMock = vi.fn();
 
-function respostaDaRota(data: ResumoDaAgenda) {
+function responseOfRoute(data: ResumoDaAgenda) {
   return Promise.resolve(new Response(JSON.stringify({ data }), { status: 200 }));
 }
 
-/** O corpo que a tela mandou em cada clique. */
-function corposEnviados(): Array<{ channel_session_id: string; offset: number }> {
+function bodiesSentItems(): Array<{ channel_session_id: string; offset: number }> {
   return fetchMock.mock.calls.map(([, init]) => JSON.parse(String((init as RequestInit).body)));
 }
 
-function montar() {
+function mount() {
   const qc = new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -76,109 +72,97 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("SyncPhoneContactsDialog — retomada", () => {
-  it("o clique seguinte manda o `proximo_offset` que o resumo devolveu", async () => {
-    const usuario = userEvent.setup();
+describe("SyncPhoneContactsDialog — resumption", () => {
+  it("The next click sends the `proximo_offset` returned by the summary", async () => {
+    const user = userEvent.setup();
     fetchMock
-      // 1º clique: bateu no teto de importação e disse de onde continuar.
       .mockReturnValueOnce(
-        respostaDaRota(
-          resumo({ lidos: 1000, importados: 500, ja_existentes: 500, truncado: true, proximo_offset: 500 }),
+        responseOfRoute(
+          summary({ lidos: 1000, importados: 500, ja_existentes: 500, truncado: true, proximo_offset: 500 }),
         ),
       )
-      // 2º clique: a agenda acabou.
-      .mockReturnValueOnce(respostaDaRota(resumo({ lidos: 500, importados: 500 })));
+      .mockReturnValueOnce(responseOfRoute(summary({ lidos: 500, importados: 500 })));
 
-    montar();
-    await usuario.click(await screen.findByRole("button", { name: "Sync" }));
+    mount();
+    await user.click(await screen.findByRole("button", { name: "Sync" }));
 
-    // A tela mostra o resumo da passada e oferece CONTINUAR (não recomeçar).
     expect(await screen.findByText("1000 read from the device")).toBeInTheDocument();
     expect(screen.getByText("500 imported")).toBeInTheDocument();
-    const continuar = await screen.findByRole("button", { name: "Continue where it left off" });
-    // Enquanto há cursor, "Sincronizar de novo" (que volta ao zero) não aparece.
+    const continueLocal = await screen.findByRole("button", { name: "Continue where it left off" });
     expect(screen.queryByRole("button", { name: "Sync again" })).toBeNull();
 
-    await usuario.click(continuar);
+    await user.click(continueLocal);
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    // O QUE IMPORTA: os dois cliques, no fio. O primeiro começa do zero; o
-    // segundo começa na linha 500 — o cursor devolvido, não o zero de novo.
-    expect(corposEnviados()).toEqual([
+    expect(bodiesSentItems()).toEqual([
       { channel_session_id: "canal-1", offset: 0 },
       { channel_session_id: "canal-1", offset: 500 },
     ]);
 
-    // A agenda acabou: some o aviso de teto e volta o "Sincronizar de novo".
     expect(await screen.findByRole("button", { name: "Sync again" })).toBeInTheDocument();
     expect(screen.queryByText(/hit the cap/i)).toBeNull();
     expect(screen.queryByRole("button", { name: "Continue where it left off" })).toBeNull();
   });
 
-  it("agenda que cabe numa passada resolve no primeiro clique, sem cursor pendente", async () => {
-    const usuario = userEvent.setup();
-    fetchMock.mockReturnValueOnce(respostaDaRota(resumo({ lidos: 12, importados: 12 })));
+  it("An address book fitting one pass resolves on the first click without a pending cursor", async () => {
+    const userLocal = userEvent.setup();
+    fetchMock.mockReturnValueOnce(responseOfRoute(summary({ lidos: 12, importados: 12 })));
 
-    montar();
-    await usuario.click(await screen.findByRole("button", { name: "Sync" }));
+    mount();
+    await userLocal.click(await screen.findByRole("button", { name: "Sync" }));
 
     expect(await screen.findByText("12 imported")).toBeInTheDocument();
     expect(screen.queryByText(/hit the cap/i)).toBeNull();
     expect(screen.queryByRole("button", { name: "Continue where it left off" })).toBeNull();
     expect(screen.getByRole("button", { name: "Sync again" })).toBeInTheDocument();
-    expect(corposEnviados()).toEqual([{ channel_session_id: "canal-1", offset: 0 }]);
+    expect(bodiesSentItems()).toEqual([{ channel_session_id: "canal-1", offset: 0 }]);
   });
 });
 
-/** O envelope de erro da rota — o mesmo `{ error: { code, message, request_id } }`. */
-function erroDaRota(status: number, code: string, message: string) {
+function errorOfRoute(status: number, code: string, message: string) {
   return Promise.resolve(
     new Response(JSON.stringify({ error: { code, message, request_id: "req-1" } }), { status }),
   );
 }
 
-describe("SyncPhoneContactsDialog — o motivo da falha (#4102)", () => {
-  it("acervo desligado aparece como o PROBLEMA DA OPÇÃO, com o caminho para ligá-la", async () => {
-    const usuario = userEvent.setup();
+describe("SyncPhoneContactsDialog — failure reason (#4102)", () => {
+  it("Disabled archive appears as the OPTION'S PROBLEM with the path to enable it", async () => {
+    const userLocal2 = userEvent.setup();
     fetchMock.mockReturnValueOnce(
-      erroDaRota(
+      errorOfRoute(
         409,
         "channel_acervo_desligado",
         "The phone's contacts can't be read: turn on the 'Keep history from before linking' option in Connections and connect the number again. Without this option the device doesn't deliver the contacts.",
       ),
     );
 
-    montar();
-    await usuario.click(await screen.findByRole("button", { name: "Sync" }));
+    mount();
+    await userLocal2.click(await screen.findByRole("button", { name: "Sync" }));
 
-    // O aviso fica na TELA (não só no toast): é o que a pessoa lê para destravar.
-    const aviso = await screen.findByRole("alert");
-    expect(aviso).toHaveTextContent("Keep history from before linking");
-    // O dano do relato era justamente a frase de número fora do ar.
-    expect(aviso).not.toHaveTextContent(/didn't respond/i);
-    expect(aviso).not.toHaveTextContent(/it's connected/i);
-    // E o caminho: um atalho para a tela onde a opção mora.
+    const notice = await screen.findByRole("alert");
+    expect(notice).toHaveTextContent("Keep history from before linking");
+    expect(notice).not.toHaveTextContent(/didn't respond/i);
+    expect(notice).not.toHaveTextContent(/it's connected/i);
     expect(screen.getByRole("link", { name: "Open Connections" })).toHaveAttribute("href", "/app/connections");
-    // O toast também conta a causa certa — e não a de conexão.
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith(expect.stringContaining("Keep history from before linking"));
   });
 
-  it("timeout real continua dizendo que o WhatsApp não respondeu, sem prometer opção nenhuma", async () => {
-    const usuario = userEvent.setup();
+  it("A real timeout still reports unresponsive WhatsApp without promising an option", async () => {
+    const userLocal3 = userEvent.setup();
     fetchMock.mockReturnValueOnce(
-      erroDaRota(
+      errorOfRoute(
         504,
         "channel_timeout",
         "This number's WhatsApp didn't respond. Check that it's connected and try again.",
       ),
     );
 
-    montar();
-    await usuario.click(await screen.findByRole("button", { name: "Sync" }));
+    mount();
+    await userLocal3.click(await screen.findByRole("button", { name: "Sync" }));
 
-    const aviso = await screen.findByRole("alert");
-    expect(aviso).toHaveTextContent("didn't respond");
-    expect(aviso).not.toHaveTextContent(/Keep history from before linking/i);
+    const noticeLocal = await screen.findByRole("alert");
+    expect(noticeLocal).toHaveTextContent("didn't respond");
+    expect(noticeLocal).not.toHaveTextContent(/Keep history from before linking/i);
     expect(screen.queryByRole("link", { name: "Open Connections" })).toBeNull();
   });
 });

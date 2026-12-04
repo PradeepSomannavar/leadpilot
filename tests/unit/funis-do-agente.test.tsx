@@ -6,155 +6,155 @@ import { FunisDoAgente } from "@/app/app/ai/agents/[id]/_components/FunisDoAgent
 import type { FunilDaResposta } from "@/hooks/pipelines/usePipelines";
 import { NAV_DESTINATIONS, NAV_GROUPS } from "@/lib/navigation/registry";
 
-function funil(id: string, name: string, is_default = false): FunilDaResposta {
+function pipeline(id: string, name: string, is_default = false): FunilDaResposta {
   return { id, name, slug: name.toLowerCase(), description: null, position: 1, is_default, is_client_pipeline: false };
 }
 
-const PEDIDOS = funil("11111111-1111-4111-8111-111111111111", "Orders", true);
-const ANDREA = funil("22222222-2222-4222-8222-222222222222", "Comercial - Andrea");
-const SUPORTE = funil("33333333-3333-4333-8333-333333333333", "Suporte - IA");
-const TODOS = [PEDIDOS, ANDREA, SUPORTE];
+const ORDERS = pipeline("11111111-1111-4111-8111-111111111111", "Orders", true);
+const ANDREA = pipeline("22222222-2222-4222-8222-222222222222", "Comercial - Andrea");
+const SUPPORT = pipeline("33333333-3333-4333-8333-333333333333", "Suporte - IA");
+const ALL = [ORDERS, ANDREA, SUPPORT];
 
-describe("a marcação", () => {
-  it("lista os funis da organização e marca só os escolhidos", () => {
-    render(<FunisDoAgente funis={TODOS} value={[ANDREA.id]} onChange={() => {}} />);
+describe("the marking", () => {
+  it("lists the organization's funnels and marks only the chosen ones", () => {
+    render(<FunisDoAgente funis={ALL} value={[ANDREA.id]} onChange={() => {}} />);
     expect(screen.getByLabelText("Comercial - Andrea")).toBeChecked();
     expect(screen.getByLabelText("Orders")).not.toBeChecked();
     expect(screen.getByLabelText("Suporte - IA")).not.toBeChecked();
   });
 
-  it("marcar ACRESCENTA sem apagar o que já estava", async () => {
-    // O bug clássico de um seletor múltiplo: o clique substitui em vez de somar,
-    // e o dono perde a marcação anterior sem perceber.
+  it("mark ADD without deleting what was already there", async () => {
+
+
     const onChange = vi.fn();
-    render(<FunisDoAgente funis={TODOS} value={[ANDREA.id]} onChange={onChange} />);
+    render(<FunisDoAgente funis={ALL} value={[ANDREA.id]} onChange={onChange} />);
     await userEvent.click(screen.getByLabelText("Suporte - IA"));
-    expect(onChange).toHaveBeenCalledWith(expect.arrayContaining([ANDREA.id, SUPORTE.id]));
+    expect(onChange).toHaveBeenCalledWith(expect.arrayContaining([ANDREA.id, SUPPORT.id]));
     expect((onChange.mock.calls[0]?.[0] as string[]).length).toBe(2);
   });
 
-  it("desmarcar REMOVE só aquele", async () => {
+  it("uncheck REMOVE only that one", async () => {
     const onChange = vi.fn();
-    render(<FunisDoAgente funis={TODOS} value={[ANDREA.id, SUPORTE.id]} onChange={onChange} />);
+    render(<FunisDoAgente funis={ALL} value={[ANDREA.id, SUPPORT.id]} onChange={onChange} />);
     await userEvent.click(screen.getByLabelText("Comercial - Andrea"));
-    expect(onChange).toHaveBeenCalledWith([SUPORTE.id]);
+    expect(onChange).toHaveBeenCalledWith([SUPPORT.id]);
   });
 
-  it("em modo leitura, nada é clicável", () => {
-    render(<FunisDoAgente funis={TODOS} value={[]} onChange={() => {}} disabled />);
+  it("in reading mode, nothing is clickable", () => {
+    render(<FunisDoAgente funis={ALL} value={[]} onChange={() => {}} disabled />);
     expect(screen.getByLabelText("Orders")).toBeDisabled();
   });
 });
 
-describe("o que a tela EXPLICA", () => {
-  it("nenhum funil marcado é explicado, não deixado em branco", () => {
-    // Estado legítimo (é o default e é falha fechada), mas silêncio aqui faria
-    // o dono concluir que a configuração quebrou.
-    render(<FunisDoAgente funis={TODOS} value={[]} onChange={() => {}} />);
-    const aviso = screen.getByTestId("agente-sem-funil");
-    expect(aviso.textContent).toMatch(/With no pipeline checked, it talks with clients normally, but doesn't touch any deals at all — it doesn't move, close, or tag them\./i);
-    expect(aviso.textContent).toMatch(/With no pipeline checked, it talks with clients normally, but doesn't touch any deals at all — it doesn't move, close, or tag them\./i);
+describe("WHAT THE SCREEN EXPLAINS", () => {
+  it("any funnels marked are explained, not left blank", () => {
+
+
+    render(<FunisDoAgente funis={ALL} value={[]} onChange={() => {}} />);
+    const notice = screen.getByTestId("agente-sem-funil");
+    expect(notice.textContent).toMatch(/With no pipeline checked, it talks with clients normally, but doesn't touch any deals at all — it doesn't move, close, or tag them\./i);
+    expect(notice.textContent).toMatch(/With no pipeline checked, it talks with clients normally, but doesn't touch any deals at all — it doesn't move, close, or tag them\./i);
   });
 
-  it("AVISA quando o funil de entrada ficou de fora — o caso silencioso", () => {
-    render(<FunisDoAgente funis={TODOS} value={[ANDREA.id]} onChange={() => {}} />);
-    const aviso = screen.getByTestId("agente-entrada-de-fora");
-    expect(aviso.textContent).toContain("Orders");
-    expect(aviso.textContent).toMatch(/The assistant will respond and deals will pile up there without it being able to organize them\./i);
+  it("NOTIFIES when the intake funnel has been left out — the silent case", () => {
+    render(<FunisDoAgente funis={ALL} value={[ANDREA.id]} onChange={() => {}} />);
+    const notice = screen.getByTestId("agente-entrada-de-fora");
+    expect(notice.textContent).toContain("Orders");
+    expect(notice.textContent).toMatch(/The assistant will respond and deals will pile up there without it being able to organize them\./i);
   });
 
-  it("NÃO avisa quando o funil de entrada está marcado", () => {
-    render(<FunisDoAgente funis={TODOS} value={[PEDIDOS.id]} onChange={() => {}} />);
+  it("DOES NOT notify you when the input funnel is marked", () => {
+    render(<FunisDoAgente funis={ALL} value={[ORDERS.id]} onChange={() => {}} />);
     expect(screen.queryByTestId("agente-entrada-de-fora")).toBeNull();
   });
 
-  it("NÃO avisa quando nada foi marcado — um aviso de cada vez", () => {
-    // Com escopo vazio o problema é outro (e já tem sua própria frase). Mostrar
-    // os dois juntos daria duas instruções conflitantes para o mesmo estado.
-    render(<FunisDoAgente funis={TODOS} value={[]} onChange={() => {}} />);
+  it("DOES NOT notify you when nothing has been marked — one warning at a time", () => {
+
+
+    render(<FunisDoAgente funis={ALL} value={[]} onChange={() => {}} />);
     expect(screen.queryByTestId("agente-entrada-de-fora")).toBeNull();
   });
 
-  it("diz QUAL funil recebe as conversas novas", () => {
-    render(<FunisDoAgente funis={TODOS} value={[]} onChange={() => {}} />);
+  it("tells WHICH funnel receives new conversations", () => {
+    render(<FunisDoAgente funis={ALL} value={[]} onChange={() => {}} />);
     expect(screen.getByText(/\(this is where new conversations go\)/i)).toBeInTheDocument();
   });
 
-  it("organização sem nenhum funil recebe instrução, não uma lista vazia", () => {
+  it("organization without any funnel receives instruction, not an empty list", () => {
     render(<FunisDoAgente funis={[]} value={[]} onChange={() => {}} />);
     expect(screen.getByText(/Create one in Deal boards to enable the assistant\./i)).toBeInTheDocument();
   });
 });
 
 describe("linguagem", () => {
-  it("nenhum jargão técnico aparece na tela", () => {
-    // Mesmo gate que o painel do Operador já aplica: o dono de uma clínica lê
-    // esta tela, e "escopo"/"pipeline_ids" não significam nada para ele.
+  it("no technical jargon appears on screen", () => {
+
+
     const { container } = render(
-      <FunisDoAgente funis={TODOS} value={[ANDREA.id]} onChange={() => {}} />,
+      <FunisDoAgente funis={ALL} value={[ANDREA.id]} onChange={() => {}} />,
     );
-    const texto = container.textContent ?? "";
-    for (const proibida of ["escopo", "pipeline_ids", "uuid", "array", "permission"]) {
-      expect(texto.toLowerCase(), `a palavra "${proibida}" vazou para a tela`).not.toContain(
-        proibida,
+    const text = container.textContent ?? "";
+    for (const forbidden of ["escopo", "pipeline_ids", "uuid", "array", "permission"]) {
+      expect(text.toLowerCase(), `a palavra "${forbidden}" vazou para a tela`).not.toContain(
+        forbidden,
       );
     }
   });
 
-  it("o texto principal diz o que ACONTECE, não o nome do campo", () => {
-    const { container } = render(<FunisDoAgente funis={TODOS} value={[]} onChange={() => {}} />);
-    const texto = container.textContent ?? "";
-    expect(texto).toMatch(/It can talk to any customer, but only move, edit, or close deals on the boards you select\./i);
+  it("the main text says what HAPPENS, not the field name", () => {
+    const { container } = render(<FunisDoAgente funis={ALL} value={[]} onChange={() => {}} />);
+    const text = container.textContent ?? "";
+    expect(text).toMatch(/It can talk to any customer, but only move, edit, or close deals on the boards you select\./i);
   });
 });
 
-describe("a lacuna de tradução (passo 4)", () => {
+describe("the translation gap (step 4)", () => {
   const MUDO = { [ANDREA.id]: { traduzidos: 0, total: 5, mudo: true } };
-  const TRADUZIDO = { [ANDREA.id]: { traduzidos: 5, total: 5, mudo: false } };
+  const TRANSLATED = { [ANDREA.id]: { traduzidos: 5, total: 5, mudo: false } };
 
-  it("funil MARCADO que o assistente não sabe percorrer é sinalizado", () => {
-    // Medido na produção: 3 dos 4 funis com ZERO tradução, e a única forma de
-    // descobrir isso era entrar funil por funil na tela de configuração.
+  it("MARKED funnel that the assistant does not know how to navigate is flagged", () => {
+
+
     render(
-      <FunisDoAgente funis={TODOS} value={[ANDREA.id]} onChange={() => {}} cobertura={MUDO} />,
+      <FunisDoAgente funis={ALL} value={[ANDREA.id]} onChange={() => {}} cobertura={MUDO} />,
     );
     expect(screen.getByTestId(`funil-mudo-${ANDREA.id}`)).toBeInTheDocument();
-    const bloco = screen.getByTestId("agente-funis-mudos");
-    expect(bloco.textContent).toContain("Comercial - Andrea");
-    // Diz a CONSEQUÊNCIA, não o nome da configuração que falta.
-    expect(bloco.textContent).toMatch(/, but nobody told the assistant what each stage of that pipeline means — it will respond and leave deals stuck where they are\./i);
+    const block = screen.getByTestId("agente-funis-mudos");
+    expect(block.textContent).toContain("Comercial - Andrea");
+
+    expect(block.textContent).toMatch(/, but nobody told the assistant what each stage of that pipeline means — it will respond and leave deals stuck where they are\./i);
   });
 
-  it("o aviso aponta o caminho que EXISTE no menu, e leva até ele", () => {
-    const etapas = NAV_DESTINATIONS.find((d) => d.href === "/app/settings/tenant/pipelines");
-    const grupo = NAV_GROUPS.find((g) => g.id === etapas?.group);
-    expect(etapas && grupo?.hub).toBeTruthy();
+  it("the warning points to the path that EXISTS in the menu, and leads to it", () => {
+    const stages = NAV_DESTINATIONS.find((d) => d.href === "/app/settings/tenant/pipelines");
+    const group = NAV_GROUPS.find((g) => g.id === stages?.group);
+    expect(stages && group?.hub).toBeTruthy();
     render(
-      <FunisDoAgente funis={TODOS} value={[ANDREA.id]} onChange={() => {}} cobertura={MUDO} />,
+      <FunisDoAgente funis={ALL} value={[ANDREA.id]} onChange={() => {}} cobertura={MUDO} />,
     );
-    const caminho = screen.getByTestId("agente-funis-mudos-caminho");
-    expect(caminho.textContent).toBe(`${grupo!.label} › ${grupo!.hub!.label} › ${etapas!.label}`);
-    expect(caminho.getAttribute("href")).toBe(etapas!.href);
+    const path = screen.getByTestId("agente-funis-mudos-caminho");
+    expect(path.textContent).toBe(`${group!.label} › ${group!.hub!.label} › ${stages!.label}`);
+    expect(path.getAttribute("href")).toBe(stages!.href);
     expect(screen.getByTestId("agente-funis-mudos").textContent).not.toContain("Settings");
   });
 
-  it("funil NÃO marcado com a mesma lacuna fica quieto", () => {
-    render(<FunisDoAgente funis={TODOS} value={[]} onChange={() => {}} cobertura={MUDO} />);
+  it("funnel NOT marked with the same gap is quiet", () => {
+    render(<FunisDoAgente funis={ALL} value={[]} onChange={() => {}} cobertura={MUDO} />);
     expect(screen.queryByTestId(`funil-mudo-${ANDREA.id}`)).toBeNull();
     expect(screen.queryByTestId("agente-funis-mudos")).toBeNull();
   });
 
-  it("funil marcado E traduzido não gera aviso nenhum", () => {
+  it("funnel marked AND translated does not generate any warning", () => {
     render(
-      <FunisDoAgente funis={TODOS} value={[ANDREA.id]} onChange={() => {}} cobertura={TRADUZIDO} />,
+      <FunisDoAgente funis={ALL} value={[ANDREA.id]} onChange={() => {}} cobertura={TRANSLATED} />,
     );
     expect(screen.queryByTestId("agente-funis-mudos")).toBeNull();
   });
 
-  it("sem dado de cobertura, a tela CALA sobre tradução", () => {
-    // Melhor calar que exibir "não sabe organizar" para todo funil só porque o
-    // dado não chegou — seria alarme falso na primeira renderização.
-    render(<FunisDoAgente funis={TODOS} value={[ANDREA.id]} onChange={() => {}} />);
+  it("without coverage data, the CALA screen on translation", () => {
+
+
+    render(<FunisDoAgente funis={ALL} value={[ANDREA.id]} onChange={() => {}} />);
     expect(screen.queryByTestId("agente-funis-mudos")).toBeNull();
   });
 });

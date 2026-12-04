@@ -23,47 +23,47 @@ import {
 } from "../../scripts/lib/automacoes-de-demonstracao";
 
 const ORG = "87500000-0000-4000-8000-000000000001";
-const GERENTE = "87500000-0000-4000-8000-000000000002";
-const CONTATO = "87500000-0000-4000-8000-000000000003";
+const MANAGER = "87500000-0000-4000-8000-000000000002";
+const CONTACT = "87500000-0000-4000-8000-000000000003";
 const LEAD = "87500000-0000-4000-8000-000000000004";
 const PIPELINE = "87500000-0000-4000-8000-000000000005";
-const ETAPA = "87500000-0000-4000-8000-000000000006";
+const STAGE = "87500000-0000-4000-8000-000000000006";
 
-const COM_FUNIL = regrasDeDemonstracao({ pipelineId: PIPELINE, stageId: ETAPA, managerId: GERENTE });
+const WITH_PIPELINE = regrasDeDemonstracao({ pipelineId: PIPELINE, stageId: STAGE, managerId: MANAGER });
 
-function regra(nome: string): RegraDeDemonstracao {
-  const r = COM_FUNIL.find((x) => x.name === nome);
-  if (!r) throw new Error(`regra "${nome}" sumiu das regras de demonstração`);
+function rule(name: string): RegraDeDemonstracao {
+  const r = WITH_PIPELINE.find((x) => x.name === name);
+  if (!r) throw new Error(`regra "${name}" sumiu das regras de demonstração`);
   return r;
 }
 
-function banco(linhas: Record<string, Record<string, unknown> | null>): SupabaseClient {
-  const tabela = (nome: string) => {
-    const cadeia: Record<string, unknown> = {};
-    for (const m of ["select", "update", "eq", "neq", "in", "is", "order", "limit"]) cadeia[m] = () => cadeia;
-    cadeia.maybeSingle = async () => ({ data: linhas[nome] ?? null, error: null });
-    cadeia.then = (resolve: (v: { error: null }) => unknown) => resolve({ error: null });
-    return cadeia;
+function database(rows: Record<string, Record<string, unknown> | null>): SupabaseClient {
+  const table = (name: string) => {
+    const chain: Record<string, unknown> = {};
+    for (const m of ["select", "update", "eq", "neq", "in", "is", "order", "limit"]) chain[m] = () => chain;
+    chain.maybeSingle = async () => ({ data: rows[name] ?? null, error: null });
+    chain.then = (resolves: (v: { error: null }) => unknown) => resolves({ error: null });
+    return chain;
   };
-  return { from: tabela } as unknown as SupabaseClient;
+  return { from: table } as unknown as SupabaseClient;
 }
 
-/** A linha que `fn_emit_message_event` grava para mensagem de entrada. */
-function eventoDeMensagem(corpo: string): EventRow {
+
+function eventOfMessage(body: string): EventRow {
   return {
     id: "87500000-1111-4000-8000-000000000001",
     organization_id: ORG,
     event_type: "message.received",
     entity_kind: ENTIDADE_ESPERADA_POR_GATILHO["message.received"],
     entity_id: "87500000-1111-4000-8000-000000000002",
-    payload: { contact_id: CONTATO, direction: "inbound", type: "text", body_preview: corpo },
+    payload: { contact_id: CONTACT, direction: "inbound", type: "text", body_preview: body },
     metadata: {},
     consumed_by: [],
     attempts: 0,
   };
 }
 
-function eventoDeLeadCriado(): EventRow {
+function eventOfLeadCreated(): EventRow {
   return {
     id: "87500000-1111-4000-8000-000000000003",
     organization_id: ORG,
@@ -77,210 +77,210 @@ function eventoDeLeadCriado(): EventRow {
   };
 }
 
-const CONTATO_LINHA = { id: CONTATO, organization_id: ORG, name: "Contact", tags: [] };
+const CONTACT_ROW = { id: CONTACT, organization_id: ORG, name: "Contact", tags: [] };
 
-function mundoNoBanco(mundo: MundoDaExecucao): SupabaseClient {
-  const linhas: Record<string, Record<string, unknown> | null> = {
-    crm_leads: mundo.lead ? { id: LEAD, organization_id: ORG, contact_id: null, tags: mundo.lead.tags } : null,
-    contacts: CONTATO_LINHA,
-    user_organizations: mundo.gerenteNaOrganizacao ? { user_id: GERENTE, role: "manager" } : null,
+function worldInDatabase(world: MundoDaExecucao): SupabaseClient {
+  const rows: Record<string, Record<string, unknown> | null> = {
+    crm_leads: world.lead ? { id: LEAD, organization_id: ORG, contact_id: null, tags: world.lead.tags } : null,
+    contacts: CONTACT_ROW,
+    user_organizations: world.gerenteNaOrganizacao ? { user_id: MANAGER, role: "manager" } : null,
   };
-  const escrita = { error: mundo.escritaFalhou ? { message: mundo.escritaFalhou } : null };
-  const tabela = (nome: string) => {
+  const write = { error: world.escritaFalhou ? { message: world.escritaFalhou } : null };
+  const table = (name: string) => {
     let escrevendo = false;
-    const cadeia: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "neq", "in", "is", "order", "limit"]) cadeia[m] = () => cadeia;
-    cadeia.update = () => {
+    const chain: Record<string, unknown> = {};
+    for (const m of ["select", "eq", "neq", "in", "is", "order", "limit"]) chain[m] = () => chain;
+    chain.update = () => {
       escrevendo = true;
-      return cadeia;
+      return chain;
     };
-    cadeia.maybeSingle = async () => ({ data: linhas[nome] ?? null, error: null });
-    cadeia.then = (resolve: (v: unknown) => unknown) => resolve(escrevendo ? escrita : { error: null });
-    return cadeia;
+    chain.maybeSingle = async () => ({ data: rows[name] ?? null, error: null });
+    chain.then = (resolves: (v: unknown) => unknown) => resolves(escrevendo ? write : { error: null });
+    return chain;
   };
-  // `add_tag` grava pela função de junção (#2888, migration 0682): a escrita que
-  // falha neste mundo falha AQUI, e o que volta é o que o `RETURNING` devolveria.
+
+
   const rpc = async (fn: string, args: Record<string, unknown>) => {
     if (fn !== "fn_lead_adicionar_etiquetas" && fn !== "fn_contato_adicionar_etiquetas") return { error: null };
-    if (mundo.escritaFalhou) return { data: null, error: { message: mundo.escritaFalhou } };
-    const linha = linhas[fn === "fn_lead_adicionar_etiquetas" ? "crm_leads" : "contacts"];
-    if (!linha) return { data: null, error: null };
-    const antes = (linha.tags as string[] | undefined) ?? [];
-    const adicionadas = [...new Set(args.p_etiquetas as string[])].filter((t) => !antes.includes(t));
-    return { data: { tags: [...antes, ...adicionadas], adicionadas }, error: null };
+    if (world.escritaFalhou) return { data: null, error: { message: world.escritaFalhou } };
+    const row = rows[fn === "fn_lead_adicionar_etiquetas" ? "crm_leads" : "contacts"];
+    if (!row) return { data: null, error: null };
+    const before = (row.tags as string[] | undefined) ?? [];
+    const added = [...new Set(args.p_etiquetas as string[])].filter((t) => !before.includes(t));
+    return { data: { tags: [...before, ...added], adicionadas: added }, error: null };
   };
-  return { from: tabela, rpc } as unknown as SupabaseClient;
+  return { from: table, rpc } as unknown as SupabaseClient;
 }
 
-describe("regras de demonstração", () => {
-  it("todas passam pelo createAutomationRuleSchema da API — com e sem o funil do CRM Vivo", () => {
-    const semFunil = regrasDeDemonstracao({ pipelineId: null, stageId: null, managerId: GERENTE });
-    expect(semFunil.length, "sem funil a regra de aniversário sai").toBe(COM_FUNIL.length - 1);
-    for (const r of COM_FUNIL) {
+describe("demo rules", () => {
+  it("all go through the API's createAutomationRuleSchema — with and without the Vivo CRM funnel", () => {
+    const withoutPipeline = regrasDeDemonstracao({ pipelineId: null, stageId: null, managerId: MANAGER });
+    expect(withoutPipeline.length, "sem funil a regra de aniversário sai").toBe(WITH_PIPELINE.length - 1);
+    for (const r of WITH_PIPELINE) {
       const v = createAutomationRuleSchema.safeParse(r);
       expect(v.success ? null : JSON.stringify(v.error.issues), `"${r.name}"`).toBeNull();
     }
   });
 
-  it("o campo da regra de orçamento é uma chave que o gatilho de mensagem EMITE", () => {
-    // O dublê do evento acima é escrito à mão; isto amarra a chave ao emissor
-    // real, o trigger SQL que o self-host aplica.
+  it("the budget rule field is a key that the message trigger ISSUES", () => {
+
+
     const baseline = readFileSync(path.join(process.cwd(), "supabase/baseline.sql"), "utf8");
     const emissor = /FUNCTION "public"\."fn_emit_message_event"\(\)[\s\S]*?\$\$;/.exec(baseline)?.[0] ?? "";
     expect(emissor, "fn_emit_message_event não encontrada no baseline").toContain("'message.received'");
-    const campo = regra(REGRA_ORCAMENTO).conditions[0]!.field;
-    expect(campo.startsWith("event."), "condição de mensagem lê o payload, que mora em `event`").toBe(true);
-    expect(emissor).toContain(`'${campo.slice("event.".length)}'`);
+    const field = rule(REGRA_ORCAMENTO).conditions[0]!.field;
+    expect(field.startsWith("event."), "condição de mensagem lê o payload, que mora em `event`").toBe(true);
+    expect(emissor).toContain(`'${field.slice("event.".length)}'`);
   });
 
-  it("a regra de orçamento CASA com a mensagem que pede orçamento, e só com ela", async () => {
-    const admin = banco({ contacts: CONTATO_LINHA });
-    const pede = await buildContext(admin, eventoDeMensagem("Oi! Queria um orçamento do pacote completo"));
-    const naoPede = await buildContext(admin, eventoDeMensagem("Bom dia, tudo bem?"));
+  it("the CASA budget rule with the message that requests a budget, and only with it", async () => {
+    const admin = database({ contacts: CONTACT_ROW });
+    const ask = await buildContext(admin, eventOfMessage("Oi! Queria um orçamento do pacote completo"));
+    const notAsk = await buildContext(admin, eventOfMessage("Bom dia, tudo bem?"));
 
-    expect(evaluateConditions(regra(REGRA_ORCAMENTO).conditions, pede)).toBe(true);
-    expect(evaluateConditions(regra(REGRA_ORCAMENTO).conditions, naoPede)).toBe(false);
+    expect(evaluateConditions(rule(REGRA_ORCAMENTO).conditions, ask)).toBe(true);
+    expect(evaluateConditions(rule(REGRA_ORCAMENTO).conditions, notAsk)).toBe(false);
 
-    expect(evaluateConditions([{ field: "direction", op: "eq" as const, value: "inbound" }], pede)).toBe(false);
+    expect(evaluateConditions([{ field: "direction", op: "eq" as const, value: "inbound" }], ask)).toBe(false);
   });
 
-  it("a regra VIP casa com o lead que nasce com a etiqueta, e não com os outros", async () => {
+  it("the VIP rule matches the lead that is born with the tag, and not the others", async () => {
     const vip = await buildContext(
-      banco({ crm_leads: { id: LEAD, organization_id: ORG, contact_id: null, tags: ["vip"] } }),
-      eventoDeLeadCriado(),
+      database({ crm_leads: { id: LEAD, organization_id: ORG, contact_id: null, tags: ["vip"] } }),
+      eventOfLeadCreated(),
     );
-    const comum = await buildContext(
-      banco({ crm_leads: { id: LEAD, organization_id: ORG, contact_id: null, tags: ["novo"] } }),
-      eventoDeLeadCriado(),
+    const common = await buildContext(
+      database({ crm_leads: { id: LEAD, organization_id: ORG, contact_id: null, tags: ["novo"] } }),
+      eventOfLeadCreated(),
     );
-    expect(evaluateConditions(regra(REGRA_VIP).conditions, vip)).toBe(true);
-    expect(evaluateConditions(regra(REGRA_VIP).conditions, comum)).toBe(false);
+    expect(evaluateConditions(rule(REGRA_VIP).conditions, vip)).toBe(true);
+    expect(evaluateConditions(rule(REGRA_VIP).conditions, common)).toBe(false);
   });
 
-  it("assign_owner funciona no gatilho da regra VIP — e, desde o #3974, também no de mensagem COM negócio", async () => {
+  it("assign_owner works in the VIP rule trigger — and, since #3974, also in the business WITH message trigger", async () => {
     const executor = getAction("assign_owner");
     expect(executor, "assign_owner não registrado").toBeDefined();
-    const config = regra(REGRA_VIP).actions.find((a) => a.type === "assign_owner")!.config;
-    const admin = banco({
+    const config = rule(REGRA_VIP).actions.find((a) => a.type === "assign_owner")!.config;
+    const admin = database({
       crm_leads: { id: LEAD, organization_id: ORG, contact_id: null, tags: ["vip"] },
-      contacts: CONTATO_LINHA,
-      user_organizations: { user_id: GERENTE, role: "manager" },
+      contacts: CONTACT_ROW,
+      user_organizations: { user_id: MANAGER, role: "manager" },
     });
 
-    const ctxCom = (adminDoCaso: SupabaseClient) => async (evento: EventRow): Promise<ActionCtx> => ({
-      admin: adminDoCaso,
+    const ctxWith = (adminOfCase: SupabaseClient) => async (event: EventRow): Promise<ActionCtx> => ({
+      admin: adminOfCase,
       serviceBoundaries: new Map(),
       organizationId: ORG,
       ruleId: "regra",
       ruleName: REGRA_VIP,
-      event: evento,
-      context: await buildContext(adminDoCaso, evento),
-      requestId: evento.id,
+      event: event,
+      context: await buildContext(adminOfCase, event),
+      requestId: event.id,
     });
 
-    expect((await executor!.execute(await ctxCom(admin)(eventoDeLeadCriado()), config)).status).toBe("success");
+    expect((await executor!.execute(await ctxWith(admin)(eventOfLeadCreated()), config)).status).toBe("success");
 
-    const adminComNegocio = banco({
-      contacts: CONTATO_LINHA,
-      crm_leads: { id: LEAD, organization_id: ORG, contact_id: CONTATO, status: "open", tags: [] },
-      user_organizations: { user_id: GERENTE, role: "manager" },
+    const adminWithDeal = database({
+      contacts: CONTACT_ROW,
+      crm_leads: { id: LEAD, organization_id: ORG, contact_id: CONTACT, status: "open", tags: [] },
+      user_organizations: { user_id: MANAGER, role: "manager" },
     });
     expect(
-      (await executor!.execute(await ctxCom(adminComNegocio)(eventoDeMensagem("orçamento")), config)).status,
+      (await executor!.execute(await ctxWith(adminWithDeal)(eventOfMessage("orçamento")), config)).status,
     ).toBe("success");
 
-    // E a guarda continua de pé: mensagem de contato SEM negócio segue pulando —
-    // a correção não transformou "sem entrada" em sucesso por atacado.
-    const adminSemNegocio = banco({ contacts: CONTATO_LINHA, user_organizations: { user_id: GERENTE, role: "manager" } });
+
+
+    const adminWithoutDeal = database({ contacts: CONTACT_ROW, user_organizations: { user_id: MANAGER, role: "manager" } });
     expect(
-      await executor!.execute(await ctxCom(adminSemNegocio)(eventoDeMensagem("orçamento")), config),
+      await executor!.execute(await ctxWith(adminWithoutDeal)(eventOfMessage("orçamento")), config),
     ).toMatchObject({ status: "skipped", detail: { reason: "missing_input" } });
   });
 });
 
-describe("histórico de demonstração", () => {
-  const historico = historicoDeDemonstracao(GERENTE);
+describe("demo history", () => {
+  const history = historicoDeDemonstracao(MANAGER);
 
-  it("traz os três desfechos da aba Atividade", () => {
-    expect(new Set(historico.map((h) => h.status))).toEqual(new Set(["success", "partial", "failed"]));
+  it("brings the three outcomes of the Activity tab", () => {
+    expect(new Set(history.map((h) => h.status))).toEqual(new Set(["success", "partial", "failed"]));
   });
 
-  it("cada execução descreve AS AÇÕES DA SUA regra: uma por ação, na ordem, e só da regra que existe sempre", () => {
-    const semFunil = regrasDeDemonstracao({ pipelineId: null, stageId: null, managerId: GERENTE });
-    for (const h of historico) {
-      const dona = semFunil.find((r) => r.name === h.regra);
-      expect(dona, `a execução aponta para "${h.regra}", que não existe sem o funil`).toBeDefined();
+  it("each execution describes THE ACTIONS OF ITS rule: one per action, in order, and only of the rule that always exists", () => {
+    const withoutPipeline = regrasDeDemonstracao({ pipelineId: null, stageId: null, managerId: MANAGER });
+    for (const h of history) {
+      const owner = withoutPipeline.find((r) => r.name === h.regra);
+      expect(owner, `a execução aponta para "${h.regra}", que não existe sem o funil`).toBeDefined();
       expect(h.actions_result.map((a) => a.type), `"${h.regra}" (${h.status})`).toEqual(
-        dona!.actions.map((a) => a.type),
+        owner!.actions.map((a) => a.type),
       );
     }
   });
 
-  it("o status da execução é o que o motor agregaria dos resultados das ações", () => {
-    for (const h of historico) {
-      const naoFeitas = h.actions_result.filter((a) => a.status === "failed" || a.status === "skipped").length;
-      const esperado = naoFeitas === 0 ? "success" : naoFeitas === h.actions_result.length ? "failed" : "partial";
-      expect(h.status, `execução de "${h.regra}"`).toBe(esperado);
+  it("the execution status is what the engine would aggregate from the results of the actions", () => {
+    for (const h of history) {
+      const notFeitas = h.actions_result.filter((a) => a.status === "failed" || a.status === "skipped").length;
+      const expected = notFeitas === 0 ? "success" : notFeitas === h.actions_result.length ? "failed" : "partial";
+      expect(h.status, `execução de "${h.regra}"`).toBe(expected);
     }
   });
 
-  it("cada execução é POSSÍVEL: a regra casa com o mundo dela, e as ações de verdade devolvem o que ela grava", async () => {
-    for (const h of historico) {
-      const dona = regra(h.regra);
-      const evento =
-        dona.trigger_event === "lead.created"
-          ? eventoDeLeadCriado()
-          : dona.trigger_event === "message.received"
-            ? eventoDeMensagem(h.mundo.mensagem ?? "")
+  it("each execution is POSSIBLE: the rule matches its world, and real actions return what it records", async () => {
+    for (const h of history) {
+      const owner = rule(h.regra);
+      const event =
+        owner.trigger_event === "lead.created"
+          ? eventOfLeadCreated()
+          : owner.trigger_event === "message.received"
+            ? eventOfMessage(h.mundo.mensagem ?? "")
             : null;
-      if (!evento) throw new Error(`gatilho "${dona.trigger_event}" sem evento de teste`);
+      if (!event) throw new Error(`gatilho "${owner.trigger_event}" sem evento de teste`);
 
-      const admin = mundoNoBanco(h.mundo);
-      const context = await buildContext(admin, evento);
+      const admin = worldInDatabase(h.mundo);
+      const context = await buildContext(admin, event);
       expect(
-        evaluateConditions(dona.conditions, context),
+        evaluateConditions(owner.conditions, context),
         `"${h.regra}" (${h.status}): a condição não casa no mundo desta execução — o motor nem a executaria`,
       ).toBe(true);
 
-      const resultados = [];
-      for (const acao of dona.actions) {
-        const executor = getAction(acao.type);
-        expect(executor, `${acao.type} não registrado`).toBeDefined();
-        resultados.push(
+      const results = [];
+      for (const action of owner.actions) {
+        const executor = getAction(action.type);
+        expect(executor, `${action.type} não registrado`).toBeDefined();
+        results.push(
           await executor!.execute(
             {
               admin,
               serviceBoundaries: new Map(),
               organizationId: ORG,
               ruleId: "regra",
-              ruleName: dona.name,
-              event: evento,
+              ruleName: owner.name,
+              event: event,
               context,
-              requestId: evento.id,
+              requestId: event.id,
             },
-            acao.config,
+            action.config,
           ),
         );
       }
-      expect(resultados, `"${h.regra}" (${h.status}): o motor gravaria outra coisa neste mundo`).toEqual(
+      expect(results, `"${h.regra}" (${h.status}): o motor gravaria outra coisa neste mundo`).toEqual(
         h.actions_result,
       );
     }
   });
 
-  it("todo código de erro ou motivo é um que a ação de verdade devolve", () => {
-    for (const h of historico) {
+  it("every error code or reason is one that the actual action returns", () => {
+    for (const h of history) {
       for (const a of h.actions_result) {
-        const codigo = a.error ?? (a.detail?.reason as string | undefined);
-        if (codigo === undefined) continue;
-        // A mensagem que o BANCO devolveu não é código da ação: ela a repassa
-        // (`error: error.message`). Quem prova que ela chega assim é o caso acima.
-        if (codigo === h.mundo.escritaFalhou) continue;
-        const fonte = readFileSync(
+        const code = a.error ?? (a.detail?.reason as string | undefined);
+        if (code === undefined) continue;
+
+
+        if (code === h.mundo.escritaFalhou) continue;
+        const source = readFileSync(
           path.join(process.cwd(), "lib/automation/actions", `${a.type.replaceAll("_", "-")}.ts`),
           "utf8",
         );
-        expect(fonte, `${a.type} nunca devolve "${codigo}"`).toContain(`"${codigo}"`);
+        expect(source, `${a.type} nunca devolve "${code}"`).toContain(`"${code}"`);
       }
     }
   });

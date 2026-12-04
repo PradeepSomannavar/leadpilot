@@ -1,4 +1,3 @@
-/** GUARDAR O TRUNK SIP DE UMA ORGANIZAÇÃO — o miolo, sem HTTP. */
 import { audit } from "@/lib/audit";
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 import type { createAdminClient } from "@/lib/supabase/admin";
@@ -18,14 +17,13 @@ export interface PedidoDeGuardarTrunk {
   host: string;
   port: number;
   username: string;
-  /** Plaintext, opcional numa atualização (mantém a senha já cifrada se omitida). Obrigatório na primeira vez. */
   password?: string;
   fromDomain: string | null;
   isActive: boolean;
 }
 
 export async function guardarTrunk(p: PedidoDeGuardarTrunk): Promise<ResultadoDeGuardarTrunk> {
-  const { data: existente, error: fetchErr } = await p.admin
+  const { data: existing, error: fetchErr } = await p.admin
     .from("voip_trunk_settings")
     .select("organization_id")
     .eq("organization_id", p.orgId)
@@ -35,11 +33,11 @@ export async function guardarTrunk(p: PedidoDeGuardarTrunk): Promise<ResultadoDe
     return { ok: false, motivo: "banco", detalhe: fetchErr.message };
   }
 
-  if (!existente && !p.password) {
+  if (!existing && !p.password) {
     return { ok: false, motivo: "senha_obrigatoria_na_criacao" };
   }
 
-  const camposComuns = {
+  const fieldsCommon = {
     organization_id: p.orgId,
     host: p.host,
     port: p.port,
@@ -50,7 +48,7 @@ export async function guardarTrunk(p: PedidoDeGuardarTrunk): Promise<ResultadoDe
     updated_by: p.userId,
   };
 
-  let camposDeSenha = {};
+  let fieldsOfPassword = {};
   if (p.password) {
     let encrypted;
     try {
@@ -58,7 +56,7 @@ export async function guardarTrunk(p: PedidoDeGuardarTrunk): Promise<ResultadoDe
     } catch (err) {
       return { ok: false, motivo: "cifragem", detalhe: err instanceof Error ? err.message : undefined };
     }
-    camposDeSenha = {
+    fieldsOfPassword = {
       password_encrypted: bufToBytea(encrypted.ciphertext),
       password_iv: bufToBytea(encrypted.iv),
       password_tag: bufToBytea(encrypted.tag),
@@ -68,14 +66,14 @@ export async function guardarTrunk(p: PedidoDeGuardarTrunk): Promise<ResultadoDe
 
   const { error } = await p.admin
     .from("voip_trunk_settings")
-    .upsert({ ...camposComuns, ...camposDeSenha }, { onConflict: "organization_id" });
+    .upsert({ ...fieldsCommon, ...fieldsOfPassword }, { onConflict: "organization_id" });
 
   if (error) {
     return { ok: false, motivo: "banco", detalhe: error.message };
   }
 
   await audit({
-    action: existente ? "voip_trunk.updated" : "voip_trunk.created",
+    action: existing ? "voip_trunk.updated" : "voip_trunk.created",
     actorUserId: p.userId,
     organizationId: p.orgId,
     resourceType: "voip_trunk_settings",

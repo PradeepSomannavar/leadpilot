@@ -47,12 +47,9 @@ export async function requireCurrentServiceBoundary(
       : null,
   );
 }
-/**
- * Roda `acao` fora do turno em curso, para um efeito que pertence a OUTRO contato:
- * o agente cancela o compromisso de um cliente e a vaga é oferecida a outro.
- */
-export function foraDaFronteira<T>(acao: () => Promise<T>): Promise<T> {
-  return execution.exit(acao);
+
+export function foraDaFronteira<T>(action: () => Promise<T>): Promise<T> {
+  return execution.exit(action);
 }
 export function currentExecutionBoundary(): ServiceBoundary | null {
   return execution.getStore()?.boundary ?? null;
@@ -115,7 +112,7 @@ export async function guardServiceEffect(): Promise<void> {
   }
   await guardAgendaEffect();
 }
-/** Continuação sem job (ex.: decisão humana sobre um caso já existente). */
+
 export async function withServiceBoundary<T>(
   db: Queryable,
   boundary: ServiceBoundary | null,
@@ -124,7 +121,7 @@ export async function withServiceBoundary<T>(
   await requireCurrentServiceBoundary(db, boundary);
   return execution.run({ db, boundary }, action);
 }
-/** Trabalho legado é stale. Flywheel/watchdog sem contato não são atendimento. */
+
 export async function withServiceJob<T>(
   db: Queryable,
   job: JobRow,
@@ -178,14 +175,14 @@ export function guardServiceTools(tools: ToolSet | undefined): ToolSet | undefin
     "get_lead_note",
     "search_knowledge",
     "read_skill_reference",
-    // Leitura do banco externo (Fase 5): não toca o CRM, então não há efeito a
-    // proteger com a fronteira de atendimento — o SELECT já corre em transação …
+
+
     "crm_describe_external_data",
     "crm_query_external_data",
   ]);
   // As guardas das chamadas paralelas de um passo correm em fila: cada `execute`
   // começa na ordem em que o modelo escreveu as chamadas, não na ordem em que a …
-  let guardaAnterior: Promise<unknown> = Promise.resolve();
+  let previousGuard: Promise<unknown> = Promise.resolve();
   return Object.fromEntries(
     Object.entries(tools).map(([name, definition]) => {
       if (reads.has(name) || !definition.execute) return [name, definition];
@@ -195,9 +192,9 @@ export function guardServiceTools(tools: ToolSet | undefined): ToolSet | undefin
         {
           ...definition,
           execute: (...args: Parameters<typeof execute>) => {
-            const guarda = guardaAnterior.then(() => guardServiceEffect());
-            guardaAnterior = guarda.catch(() => undefined);
-            return guarda.then(() => execute(...args));
+            const guard = previousGuard.then(() => guardServiceEffect());
+            previousGuard = guard.catch(() => undefined);
+            return guard.then(() => execute(...args));
           },
         },
       ];

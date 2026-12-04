@@ -1,62 +1,57 @@
 import { ehUuid } from "@/lib/inbox/rascunho-sugerido";
 
-/** CONVIDADOS DA EQUIPE — as réguas que não dependem de banco (#4006). */
 export const MAXIMO_DE_CONVIDADOS_DA_EQUIPE = 20;
 
-/** A lista canônica: só UUID, sem repetidos, com teto. */
 export function normalizarConvidadosDaEquipe(
   ids: readonly string[] | null | undefined,
 ): string[] {
-  const vistos = new Set<string>();
-  const saida: string[] = [];
-  for (const bruto of ids ?? []) {
-    const id = typeof bruto === "string" ? bruto.trim().toLowerCase() : "";
-    if (!ehUuid(id) || vistos.has(id)) continue;
-    vistos.add(id);
-    saida.push(id);
-    if (saida.length >= MAXIMO_DE_CONVIDADOS_DA_EQUIPE) break;
+  const seen = new Set<string>();
+  const output: string[] = [];
+  for (const raw of ids ?? []) {
+    const id = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+    if (!ehUuid(id) || seen.has(id)) continue;
+    seen.add(id);
+    output.push(id);
+    if (output.length >= MAXIMO_DE_CONVIDADOS_DA_EQUIPE) break;
   }
-  return saida;
+  return output;
 }
 
-/** Separa o que pode virar convite do que não pode. */
 export function separarConvidadosDaEquipe(
   ids: readonly string[] | null | undefined,
-  membrosDaOrganizacao: ReadonlySet<string>,
+  organizationMembers: ReadonlySet<string>,
 ): { aceitos: string[]; recusados: string[] } {
-  const aceitos: string[] = [];
-  const recusados: string[] = [];
+  const accepted: string[] = [];
+  const refused: string[] = [];
   for (const id of normalizarConvidadosDaEquipe(ids)) {
-    if (membrosDaOrganizacao.has(id)) aceitos.push(id);
-    else recusados.push(id);
+    if (organizationMembers.has(id)) accepted.push(id);
+    else refused.push(id);
   }
-  return { aceitos, recusados };
+  return { aceitos: accepted, recusados: refused };
 }
 
-/** A lista que VAI no corpo do PATCH: `undefined` quando não houve edição. */
 export function equipeParaSalvar(
-  anteriores: readonly string[] | null | undefined,
-  escolhidos: readonly string[] | null | undefined,
-  pessoasDaOrganizacao?: readonly string[],
+  previous: readonly string[] | null | undefined,
+  chosen: readonly string[] | null | undefined,
+  organizationPeople?: readonly string[],
 ): string[] | undefined {
-  const antes = normalizarConvidadosDaEquipe(anteriores);
-  const depois = normalizarConvidadosDaEquipe(escolhidos);
-  if (antes.length === depois.length) {
-    const conjunto = new Set(antes);
-    if (depois.every((id) => conjunto.has(id))) return undefined;
+  const before = normalizarConvidadosDaEquipe(previous);
+  const after = normalizarConvidadosDaEquipe(chosen);
+  if (before.length === after.length) {
+    const set = new Set(before);
+    if (after.every((id) => set.has(id))) return undefined;
   }
-  if (!pessoasDaOrganizacao || pessoasDaOrganizacao.length === 0) return depois;
-  const presentes = new Set(pessoasDaOrganizacao);
-  return depois.filter((id) => presentes.has(id));
+  if (!organizationPeople || organizationPeople.length === 0) return after;
+  const present = new Set(organizationPeople);
+  return after.filter((id) => present.has(id));
 }
 
-/** A agenda de uma pessoa é o que ela atende E aquilo a que foi chamada: */
 export function estaNaAgendaDe(
-  compromisso: { responsavelId?: string | null; convidadosDaEquipe?: string[] },
-  pessoaId: string,
+  appointment: { responsavelId?: string | null; convidadosDaEquipe?: string[] },
+  personId: string,
 ): boolean {
   return (
-    compromisso.responsavelId === pessoaId ||
-    (compromisso.convidadosDaEquipe ?? []).includes(pessoaId)
+    appointment.responsavelId === personId ||
+    (appointment.convidadosDaEquipe ?? []).includes(personId)
   );
 }

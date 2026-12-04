@@ -1,26 +1,26 @@
 ---
-title: Spec Técnica 06 — Integração Nuvemshop + LGPD
+title: Technical Spec 06 — Integration Nuvemshop + LGPD
 parent: 06-prd-nuvemshop-lgpd.md
 depends_on: 01-spec-platform-base.md, 02-spec-customer-360.md
 version: 0.1
-status: em revisão
+status: under review
 date: 2026-04-28
 owner: Rafael Melgaço
 referencia_arquitetural: docs/research/reference-synthesis.md
 business_rules: L-01, L-02, L-03, L-04, L-05, L-06, L-07, L-08, L-09, L-10, B-05
 ---
 
-# Spec Técnica 06 — Integração Nuvemshop + LGPD
+# Technical Spec 06 — Integration Nuvemshop + LGPD
 
-> Tradução engenheirística do Sub-PRD 06. Fixa: o adapter `EcommercePlatformAdapter` e a impl `NuvemshopAdapter`, o schema SQL completo das tabelas `tenant_integrations`, `orders`, `nuvemshop_products` e o reuso de `webhook_events_log` (definida na Spec 03), o fluxo OAuth 2.0 com tokens encrypted-at-rest, os 8 receivers de webhook (5 operacionais + 3 LGPD), os workers de sync inicial e o pipeline LGPD reativo. Toda decisão diverge do bundle herdado **somente quando explicitamente justificada**.
+> Engineering translation of Sub-PRD 06. Fixed: the adapter `EcommercePlatformAdapter` and the impl `NuvemshopAdapter`, the complete SQL schema of the tables `tenant_integrations`, `orders`, `nuvemshop_products` and the reuse of `webhook_events_log` (defined in Spec 03), the flow OAuth 2.0 with encrypted-at-rest tokens, the 8 webhook receivers (5 operational + 3 LGPD), the initial sync workers and the reactive LGPD pipeline. Every decision diverges from the inherited bundle **only when explicitly justified**.
 
 ---
 
-## 1. Visão Geral
+## 1. Overview
 
 ### 1.1 Objetivo
 
-Conectar o DeskcommCRM ao backend de e-commerce do tenant (Nuvemshop no MVP) de forma **plugável**, **resiliente** e **LGPD-compliant**. Tudo o que entra ou sai pra um provedor e-commerce passa por uma camada de abstração (`EcommercePlatformAdapter`) que isola o domínio (`crm_leads`, `contacts`, `orders`) de qualquer mudança contratual ou substituição de provedor.
+Connect DeskcommCRM to the tenant's e-commerce backend (Nuvemshop in MVP) in a **pluggable**, **resilient** and **LGPD-compliant** way. Everything that enters or leaves an e-commerce provider goes through an abstraction layer (`EcommercePlatformAdapter`) that isolates the domain (`crm_leads`, `contacts`, `orders`) from any contractual change or provider replacement.
 
 ### 1.2 Componentes
 
@@ -53,27 +53,27 @@ Conectar o DeskcommCRM ao backend de e-commerce do tenant (Nuvemshop no MVP) de 
                               └──────────────────┘
 ```
 
-### 1.3 Princípios não-negociáveis
+### 1.3 Non-negotiable principles
 
-1. **Adapter stateless.** Estado vive em `tenant_integrations`, `webhook_events_log`, `orders`, `event_log`. O adapter é uma função de transformação.
-2. **Trigger nunca faz HTTP.** Toda fan-out é via `event_log` consumido por worker (regra herdada).
-3. **Pagar HMAC primeiro, pensar depois.** Rejeitar antes de logar conteúdo se HMAC inválido — mas log mínimo (sem payload) sempre.
-4. **Idempotência forte.** `unique (organization_id, external_provider, external_event_id)` em `webhook_events_log`; `unique (organization_id, external_provider, external_id)` em `orders`.
-5. **Tokens encrypted-at-rest com chave separada.** L-09. `pgcrypto` com `NUVEMSHOP_OAUTH_ENCRYPTION_KEY` distinto de `CPF_ENCRYPTION_KEY`.
-6. **200 imediato.** Receiver retorna em <300ms p95; processamento downstream é assíncrono.
-7. **LGPD é caminho feliz.** Os 3 webhooks LGPD têm pipeline próprio com auditoria reforçada e callback de confirmação à Nuvemshop.
+1. **Adapter stateless.** State lives at `tenant_integrations`, `webhook_events_log`, `orders`, `event_log`. The adapter is a transformation function.
+2. **Trigger never does HTTP.** All fan-out is via `event_log` consumed by worker (inherited rule).
+3. **Pay HMAC first, think later.** Reject before logging content if HMAC invalid — but minimum log (no payload) always.
+4. **Strong idempotency.** `unique (organization_id, external_provider, external_event_id)` in `webhook_events_log`; `unique (organization_id, external_provider, external_id)` into `orders`.
+5. **Tokens encrypted-at-rest with separate key.** L-09. `pgcrypto` with `NUVEMSHOP_OAUTH_ENCRYPTION_KEY` distinct from `CPF_ENCRYPTION_KEY`.
+6. **200 immediate.** Receiver returns in <300ms p95; Downstream processing is asynchronous.
+7. **LGPD is a happy path.** The 3 webhooks LGPD have their own pipeline with reinforced auditing and confirmation callback to Nuvemshop.
 
-### 1.4 Decisões fixadas nesta Spec
+### 1.4 Decisions set out in this Spec
 
-| Decisão | Escolha | Justificativa |
+| Decision | Choose | Justification |
 |---|---|---|
-| App embedded vs External | **External** | Mais flexibilidade de UI custom (admin DeskcommCRM tem UX própria); evita iframe sandbox; consent renderizado no domínio Nuvemshop é suficiente |
-| Lib Nuvemshop | **Wrapper próprio em `lib/nuvemshop/`** | SDK oficial PT-BR é incompleto pra webhooks LGPD; wrapper fino sobre `fetch` permite tipagem rigorosa e telemetria custom |
-| Worker runtime | ~~**Vercel Cron + Upstash QStash** pra jobs longos (>30s); Edge Functions pros receivers~~ — **superado**: os serviços `worker` e `scheduler` do `docker-compose.prod.yml` (Spec 07) | A justificativa original ("mantém stack Vercel-only") caiu junto com a premissa: o produto é distribuído como self-host, sem teto de plano serverless; retry e dedupe vivem no `event_log` |
-| Particionamento `webhook_events_log` | **Por mês (`PARTITION BY RANGE (received_at)`)** | Hot 90 dias acessível; partições antigas detacháveis pra cold S3 |
-| Roteamento receiver | **`/api/v1/webhooks/nuvemshop/<event>?t=<webhook_path_token>`** | Token por tenant gerado no onboarding (Spec 01); evita subdomínio dinâmico |
-| Mapeamento status | Tabela canônica + override em `tenant_integrations.store_metadata.stage_mapping` | Configurável por tenant (PRD §3.10) |
-| Política retry | 8 tentativas, backoff `2^n` minutos (1, 2, 4, 8, 16, 32, 64, 128) com jitter ±20% | Total ~4h; depois DLQ |
+| App embedded vs External | **External** | More custom UI flexibility (admin DeskcommCRM has its own UX); avoid iframe sandbox; consent rendered on domain Nuvemshop is sufficient |
+| Lib Nuvemshop | **Own wrapper at `lib/nuvemshop/`** | Official PT-BR SDK is incomplete for webhooks LGPD; Thin wrapper over `fetch` allows strict typing and custom telemetry |
+| Worker runtime | ~~**Vercel Cron + Upstash QStash** for long jobs (>30s); Edge Functions for receivers~~ — **outperformed**: `worker` and `scheduler` services from `docker-compose.prod.yml` (Spec 07) | The original justification ("maintains Vercel-only stack") fell apart with the premise: the product is distributed as a self-host, with no serverless plan ceiling; retry and dedupe live at `event_log` |
+| Partitioning `webhook_events_log` | **Per month (`PARTITION BY RANGE (received_at)`)** | Hot 90 days affordable; old partitions detachable for cold S3 |
+| Receiver routing | **`/api/v1/webhooks/nuvemshop/<event>?t=<webhook_path_token>`** | Token per tenant generated during onboarding (Spec 01); avoid dynamic subdomain |
+| Status mapping | Canonical table + override at `tenant_integrations.store_metadata.stage_mapping` | Configurable per tenant (PRD §3.10) |
+| Retry policy | 8 attempts, backoff `2^n` minutes (1, 2, 4, 8, 16, 32, 64, 128) with jitter ±20% | Total ~4h; then DLQ |
 
 ---
 
@@ -238,11 +238,11 @@ export class AdapterError extends Error {
 }
 ```
 
-Camada de domínio só lida com `AdapterError.code`; nunca importa client-specific.
+Domain layer only deals with `AdapterError.code`; never matters client-specific.
 
-### 2.3 Implementação `NuvemshopAdapter`
+### 2.3 Implementation `NuvemshopAdapter`
 
-`lib/nuvemshop/adapter.ts` (esqueleto canônico — endpoints exatos seguem doc oficial Nuvemshop API v1):
+`lib/nuvemshop/adapter.ts` (canonical skeleton — exact endpoints follow official doc Nuvemshop API v1):
 
 ```typescript
 const NS_API_BASE = 'https://api.nuvemshop.com.br/v1';
@@ -391,9 +391,9 @@ export async function loadContext(integrationId: string): Promise<AdapterContext
 
 ---
 
-## 3. Schema SQL
+## 3. SQL schema
 
-Migrations vivem em `supabase/migrations/`. Toda tabela tenant-aware tem `organization_id uuid not null` e RLS via `fn_user_org_ids()` (helper definido na Spec 01).
+Migrations live in `supabase/migrations/`. Every tenant-aware table has `organization_id uuid not null` and RLS via `fn_user_org_ids()` (helper defined in Spec 01).
 
 ### 3.1 `tenant_integrations`
 
@@ -453,7 +453,7 @@ create policy tenant_integrations_admin_write on public.tenant_integrations
   );
 ```
 
-**Funções de criptografia** (env-only; chave nunca em DB):
+**Encryption functions** (env-only; key never in DB):
 
 ```sql
 -- Wrapper que usa pgsodium (preferido) ou pgcrypto + chave de env via Vault
@@ -488,7 +488,7 @@ grant execute on function fn_encrypt_oauth(text) to service_role;
 grant execute on function fn_decrypt_oauth(bytea) to service_role;
 ```
 
-A chave é injetada via `ALTER DATABASE ... SET app.nuvemshop_oauth_key = '...'` no provisioning (ou em `set_config()` por sessão de service_role). **Nunca** em SQL versionado.
+The key is injected via `ALTER DATABASE ... SET app.nuvemshop_oauth_key = '...'` in provisioning (or `set_config()` per service_role session). **Never** in versioned SQL.
 
 ### 3.2 `orders`
 
@@ -540,11 +540,11 @@ create policy orders_tenant_write on public.orders
   with check (organization_id in (select fn_user_org_ids()));
 ```
 
-**Linkagem com `crm_leads`:** insert em `crm_lead_links` com `target_kind='order'`, `target_id=orders.id` (Sub-PRD 02).
+**Linking to `crm_leads`:** insert into `crm_lead_links` with `target_kind='order'`, `target_id=orders.id` (Sub-PRD 02).
 
 ### 3.3 `nuvemshop_products`
 
-Cache local pra alimentar o RAG (Sub-PRD 05). Não duplica preço de pedido — produto evolui independentemente.
+Local cache to feed the RAG (Sub-PRD 05). Does not double order price — product evolves independently.
 
 ```sql
 create table public.nuvemshop_products (
@@ -586,7 +586,7 @@ create policy nuvemshop_products_tenant on public.nuvemshop_products
 
 ### 3.4 `webhook_events_log` (reuso da Spec 03)
 
-A tabela canônica é definida na Spec 03 (WhatsApp). Pra Nuvemshop reutilizamos com `provider='nuvemshop'`. Schema relevante (referência):
+The canonical table is defined in Spec 03 (WhatsApp). For Nuvemshop we reuse it with `provider='nuvemshop'`. Relevant schema (reference):
 
 ```sql
 -- DEFINIDA EM 03-spec-whatsapp-waha.md; aqui apenas índices/constraints suplementares
@@ -603,36 +603,36 @@ create index if not exists webhook_events_log_dlq_idx
   where status = 'dead_letter';
 ```
 
-Campos esperados (contrato com Spec 03): `id`, `organization_id`, `provider`, `event_type`, `external_event_id`, `received_at`, `headers_sanitized jsonb`, `payload_sanitized jsonb`, `payload_raw_hash text`, `valid_signature bool`, `is_lgpd bool`, `status` (`received | processing | processed | failed | dead_letter`), `attempt_count int`, `last_attempt_at`, `last_error`, `processed_at`, `unique (organization_id, provider, external_event_id)`.
+Expected fields (contract with Spec 03): `id`, `organization_id`, `provider`, `event_type`, `external_event_id`, `received_at`, `headers_sanitized jsonb`, `payload_sanitized jsonb`, `payload_raw_hash text`, `valid_signature bool`, `is_lgpd bool`, `status` (`received | processing | processed | failed | dead_letter`), `attempt_count int`, `last_attempt_at`, `last_error`, `processed_at`, `unique (organization_id, provider, external_event_id)`.
 
-### 3.5 RLS — sumário
+### 3.5 RLS — summary
 
-| Tabela | SELECT | INSERT/UPDATE/DELETE |
+| Table | SELECT | INSERT/UPDATE/DELETE |
 |---|---|---|
-| `tenant_integrations` | membros do org | admin/manager do org |
+| `tenant_integrations` | org members | org admin/manager |
 | `orders` | membros do org | service_role + members (via API, role-checked acima) |
 | `nuvemshop_products` | membros do org | service_role |
 | `webhook_events_log` | super-admin + admin do org | service_role only |
 
 ### 3.6 Indexes consolidados
 
-Já listados inline. Critério: cada query do hot path tem index dedicado.
+Already listed inline. Criteria: each hot path query has a dedicated index.
 
 ---
 
 ## 4. OAuth Flow Nuvemshop
 
-### 4.1 Decisão: External app
+### 4.1 Decision: External app
 
-**External** (não embedded). Justificativa:
-- UI custom no admin DeskcommCRM (sem iframe Nuvemshop sandbox)
-- Permite callback em domínio próprio com cookie de sessão DeskcommCRM
-- Mantém scopes mínimos visíveis ao admin antes do consent
-- Fluxo idêntico pra reconexão (caso de primeira classe — PRD §3.3)
+**External** (not embedded). Justification:
+- custom UI in admin DeskcommCRM (without iframe Nuvemshop sandbox)
+- Allows callback in own domain with session cookie DeskcommCRM
+- Keeps minimum scopes visible to admin before consent
+- Identical flow for reconnection (first class case — PRD §3.3)
 
-### 4.2 `connectNuvemshop` — Server Action canônica
+### 4.2 `connectNuvemshop` — Canonical Server Action
 
-> **Nota canônica (RECONCILIATION-LOG vs Spec 09 ADR-02)**: a forma idiomática Next.js 15 pra iniciar OAuth é uma **Server Action** chamada do botão "Conectar Nuvemshop", que internamente faz o `redirect()` pra Nuvemshop authorize URL. Mantém o mesmo `state` token (HMAC-protected) e o mesmo callback `/api/v1/integrations/nuvemshop/callback`. A rota `GET /api/v1/integrations/nuvemshop/connect` abaixo continua existindo como fallback pra clients server-to-server (ex: testes) mas o caminho default da UI é a Server Action.
+> **Canonical note (RECONCILIATION-LOG vs Spec 09 ADR-02)**: the idiomatic form Next.js 15 to start OAuth is a **Server Action** called from the "Connect Nuvemshop" button, which internally does the `redirect()` to Nuvemshop authorize URL. Keeps the same `state` token (HMAC-protected) and the same `/api/v1/integrations/nuvemshop/callback` callback. The `GET /api/v1/integrations/nuvemshop/connect` route below continues to exist as a fallback for server-to-server clients (e.g. tests) but the default UI path is the Server Action.
 
 ```ts
 // app/(app)/integrations/nuvemshop/_actions.ts
@@ -651,7 +651,7 @@ export async function connectNuvemshop() {
 }
 ```
 
-Resto da seção descreve a rota REST `GET /connect` legacy/fallback:
+Rest of the section describes the `GET /connect` legacy/fallback REST route:
 
 ### 4.2.1 `GET /api/v1/integrations/nuvemshop/connect` (fallback)
 
@@ -683,7 +683,7 @@ export async function GET(req: NextRequest) {
 }
 ```
 
-`state` é JWT (HS256 com `OAUTH_STATE_SECRET`) com TTL 10min — protege CSRF e amarra o callback ao tenant que iniciou.
+`state` is JWT (HS256 with `OAUTH_STATE_SECRET`) with TTL 10min — protects CSRF and ties the callback to the tenant that initiated it.
 
 ### 4.3 `GET /api/v1/integrations/nuvemshop/callback?code=...&state=...`
 
@@ -753,7 +753,7 @@ export async function GET(req: NextRequest) {
 }
 ```
 
-### 4.6 Auto-subscribe nos 8 webhooks
+### 4.6 Auto-subscribe to 8 webhooks
 
 Worker `nuvemshop.post_connect` (QStash):
 
@@ -795,8 +795,8 @@ export async function postConnect({ integrationId, organizationId }: PostConnect
 
 ### 4.7 Refresh token rotation worker
 
-Cron `*/15 * * * *` **previsto** para o serviço `scheduler` — é planejamento: nenhuma rota de refresh
-existe hoje, confira com `ls app/api/v1/cron` — varrendo `tenant_integrations` com `expires_at < now() + interval '30 minutes'`:
+Cron `*/15 * * * *` **planned** for service `scheduler` — is planning: no refresh route
+exists today, check with `ls app/api/v1/cron` — scanning `tenant_integrations` with `expires_at < now() + interval '30 minutes'`:
 
 ```typescript
 export async function refreshExpiringTokens() {
@@ -834,7 +834,7 @@ export async function refreshExpiringTokens() {
 
 ## 5. 8 Webhook Receivers
 
-Todos compartilham o mesmo middleware (`processWebhook`) que cumpre o pipeline canônico do PRD §3.6. Sufixo de path corresponde ao evento Nuvemshop com `/` substituído por `-`.
+They all share the same middleware (`processWebhook`) that fulfills the PRD §3.6 canonical pipeline. Path suffix matches event Nuvemshop with `/` replaced by `-`.
 
 ### 5.0 Middleware comum
 
@@ -990,7 +990,7 @@ async function handleOrderCreated(ev: Event) {
 
 ### 5.2 `order/paid`
 
-Move pra stage "Pago" (configurável). Atualiza `orders.status='paid'`, registra activity `nuvemshop_order_paid`. Se lead não existe ainda (race com `order/created`), cria-o (a query é a mesma do 5.1, com stage diferente). Idempotência protege.
+Move to "Paid" stage (configurable). Update `orders.status='paid'`, register activity `nuvemshop_order_paid`. If lead does not exist yet (race with `order/created`), create it (the query is the same as in 5.1, with a different stage). Idempotence protects.
 
 ### 5.3 `order/cancelled`
 
@@ -1018,19 +1018,19 @@ async function handleOrderCancelled(ev: Event) {
 
 ### 5.4 `order/fulfilled`
 
-Lê `payload.fulfillment_status` ou `payload.shipping_status` da Nuvemshop. Mapeamento:
+Reads `payload.fulfillment_status` or `payload.shipping_status` from Nuvemshop. Mapping:
 
 | Nuvemshop | Stage CRM (default) |
 |---|---|
-| `packed` | "Em separação" |
-| `shipped` | "Enviado" |
-| `delivered` | "Entregue" |
+| `packed` | "In Separation" |
+| `shipped` | "Sent" |
+| `delivered` | "Delivered" |
 
-Atualiza `orders.fulfillment_status` + `orders.tracking_code`. Move lead. Activity `nuvemshop_order_fulfilled` com `fulfillment_status` no payload.
+Update `orders.fulfillment_status` + `orders.tracking_code`. Move the lead. Activity `nuvemshop_order_fulfilled` with `fulfillment_status` in the payload.
 
 ### 5.5 `cart/abandoned`
 
-Cria lead em stage "Carrinho abandonado" (pipeline "Pedidos"). Não cria row em `orders` (carrinho não é pedido); cria activity `nuvemshop_cart_abandoned` com snapshot do carrinho (items, valor estimado). Target de recovery do chatbot RAG (Sub-PRD 05) e do operador.
+Creates lead in "Abandoned cart" stage ("Orders" pipeline). Does not create row in `orders` (cart is not requested); creates activity `nuvemshop_cart_abandoned` with cart snapshot (items, estimated value). Recovery target for the RAG chatbot (Sub-PRD 05) and the operator.
 
 ### 5.6 `customer/redact` (LGPD)
 
@@ -1088,7 +1088,7 @@ async function handleCustomerDataRequest(ev: Event) {
 }
 ```
 
-Worker gera export (vide §7.2). SLA D+7 (L-02).
+The worker generates the export (see §7.2). SLA D+7 (L-02).
 
 ### 5.8 `store/redact` (LGPD massivo)
 
@@ -1122,26 +1122,26 @@ async function handleStoreRedact(ev: Event) {
 
 Worker `lgpd.execute_store_redact` (vide §7.3).
 
-### 5.9 Fluxo comum (resumo)
+### 5.9 Common flow (summary)
 
-Já implementado em `processWebhook` §5.0:
+Already implemented in `processWebhook` §5.0:
 
-1. Validate HMAC (rejeita 401 se inválido, mas grava log mínimo)
+1. Validate HMAC (reject 401 if invalid, but write minimal log)
 2. Log raw em `webhook_events_log`
 3. Resolver tenant via `webhook_path_token`
-4. Idempotência check (constraint UNIQUE)
+4. Idempotence check (UNIQUE constraint)
 5. Emit `nuvemshop.<event>` em `event_log`
 6. Retornar 200 imediato
 
-Workers consumidores fazem (5) resolver/criar contact + (6) aplicar mudança no domínio.
+Workers consumers do (5) resolve/create contact + (6) apply change to the domain.
 
 ---
 
-## 6. Workers de Sync Inicial
+## 6. Initial Sync Workers
 
 ### 6.1 `syncProducts(integrationId)`
 
-Cumpre B-05. Paginação cursor com respeito a `X-Rate-Limit-Remaining`.
+Complies with B-05. Cursor pagination with respect to `X-Rate-Limit-Remaining`.
 
 ```typescript
 export async function syncProducts(integrationId: string) {
@@ -1190,7 +1190,7 @@ export async function syncProducts(integrationId: string) {
 
 ### 6.2 `syncCustomers(integrationId)`
 
-Mesmo padrão. Cada customer roda identity resolution determinística (Sub-PRD 02). Conflito → `merge_queue`.
+Same pattern. Each customer runs deterministic identity resolution (Sub-PRD 02). Conflict → `merge_queue`.
 
 ```typescript
 for (const c of page.items) {
@@ -1236,7 +1236,7 @@ export async function syncOrders(integrationId: string, sinceDays = 90) {
 
 ### 6.4 Progress tracking
 
-Tabela auxiliar:
+Auxiliary table:
 
 ```sql
 create table public.sync_progress (
@@ -1260,7 +1260,7 @@ create policy sync_progress_tenant on public.sync_progress
   );
 ```
 
-UI admin lê `items_synced / items_total` + ETA computado por taxa observada (rolling 5 min).
+UI admin reads `items_synced / items_total` + ETA computed by observed rate (rolling 5 min).
 
 ### 6.5 Re-sync manual
 
@@ -1269,7 +1269,7 @@ POST /api/v1/integrations/nuvemshop/resync
 body: { mode: 'all' | 'customers' | 'products' | 'last_7d_orders' }
 ```
 
-Apenas role `admin`. Enfileira jobs correspondentes (mesmo código de §6.1–6.3 reutilizado, com `sinceDays=7` para o último modo).
+Just roll `admin`. Queues matching jobs (same code from §6.1–6.3 reused, with `sinceDays=7` for last mode).
 
 ---
 
@@ -1356,7 +1356,7 @@ export async function executeRedact(job: RedactJob) {
 }
 ```
 
-Cron de monitoramento dispara alarme em `alarmAt` se job ainda não foi processado.
+Monitoring cron triggers alarm at `alarmAt` if job has not yet been processed.
 
 ### 7.2 Pipeline `customer/data_request`
 
@@ -1413,7 +1413,7 @@ export async function executeDataRequest(job: DataRequestJob) {
 
 ### 7.3 Pipeline `store/redact`
 
-Operação grande. Worker `lgpd.execute_store_redact`:
+Big operation. Worker `lgpd.execute_store_redact`:
 
 ```typescript
 export async function executeStoreRedact(job: StoreRedactJob) {
@@ -1465,7 +1465,7 @@ export async function executeStoreRedact(job: StoreRedactJob) {
 }
 ```
 
-### 7.4 Confirmation callback à Nuvemshop
+### 7.4 Confirmation callback Nuvemshop
 
 ```typescript
 async function confirmRedactToNuvemshop(integrationId: string, customerExternalId: string) {
@@ -1480,18 +1480,18 @@ async function confirmRedactToNuvemshop(integrationId: string, customerExternalI
 
 ### 7.5 Audit log denso
 
-Eventos canônicos emitidos no `api_audit_log` (formato Spec 01):
+Canonical events emitted in `api_audit_log` (Spec 01 format):
 
 - `lgpd.redact_executed` — `{ contact_id, customer_external_id, mode, cascaded_to, source_webhook_log_id, confirmed_at }`
 - `lgpd.data_request_completed` — `{ contact_id, customer_external_id, sha256, delivered_at, deadline, files }`
 - `lgpd.store_redact_executed` — `{ integration_id, cascaded_to, emergency, completed_at }`
 - `lgpd.redact_alarm_d10`, `lgpd.data_request_alarm_d5` — disparados quando SLA aproxima
 
-Retenção 5 anos (L-10).
+Retention 5 years (L-10).
 
-### 7.6 Layout do export
+### 7.6 Export layout
 
-**JSON schema** (`docs/specs/06-export-schema.json` referenciado):
+**JSON schema** (`docs/specs/06-export-schema.json` referenced):
 
 ```json
 {
@@ -1532,7 +1532,7 @@ Retenção 5 anos (L-10).
 }
 ```
 
-**PDF template** (`templates/lgpd-export.pdf.hbs`): cabeçalho com logo + tenant, sumário tabular (totais por categoria), seção por dataset (orders/conversations/messages/activities) renderizadas como tabelas, rodapé com hash SHA-256 do JSON anexado e assinatura PAdES (chave em `LGPD_SIGNING_KEY`).
+**PDF template** (`templates/lgpd-export.pdf.hbs`): header with logo + tenant, tabular summary (totals by category), section by dataset (orders/conversations/messages/activities) rendered as tables, footer with SHA-256 hash of the JSON attached and PAdES signature (key in `LGPD_SIGNING_KEY`).
 
 ---
 
@@ -1540,32 +1540,32 @@ Retenção 5 anos (L-10).
 
 ### 8.1 `customer.email/phone/identification` → `contacts`
 
-| Campo Nuvemshop | Campo DeskcommCRM | Notas |
+| Field Nuvemshop | Field DeskcommCRM | Notes |
 |---|---|---|
 | `customer.email` | `contacts.email` | Normalizar lowercase |
 | `customer.phone` | `contacts.phone_number` | Normalizar E.164 (default BR +55) |
 | `customer.identification` | `contacts.cpf_encrypted` | L-07: pgcrypto, chave `CPF_ENCRYPTION_KEY` |
 | `customer.first_name` / `last_name` | idem | trim |
-| `customer.id` | `contact_external_ids (provider='nuvemshop')` | tabela definida em Sub-PRD 02 |
-| `customer.created_at` | `contacts.first_seen_at` | só se < atual |
+| `customer.id` | `contact_external_ids (provider='nuvemshop')` | table defined in Sub-PRD 02 |
+| `customer.created_at` | `contacts.first_seen_at` | only if < current |
 
 ### 8.2 `order` → `crm_lead` + `orders` + `crm_lead_links`
 
 1 pedido = 1 row em `orders` + 1 lead em `crm_leads` linkados via `crm_lead_links (target_kind='order', target_id=orders.id)`.
 
-`crm_leads.value_cents = orders.total_cents`. Status segue mapping configurável (§8.6).
+`crm_leads.value_cents = orders.total_cents`. Status follows configurable mapping (§8.6).
 
-### 8.3 `cart` → `crm_lead` (sem `orders`)
+### 8.3 `cart` → `crm_lead` (without `orders`)
 
-Carrinho não vira `orders` (não é pedido). Vira lead em pipeline "Pedidos", stage "Carrinho abandonado", com snapshot do carrinho em `crm_lead_activities[type='nuvemshop_cart_abandoned'].payload.cart`.
+Cart does not turn into `orders` (not requested). Turns into a lead in the "Orders" pipeline, "Abandoned cart" stage, with cart snapshot at `crm_lead_activities[type='nuvemshop_cart_abandoned'].payload.cart`.
 
 ### 8.4 `product` → `nuvemshop_products` + chunks RAG
 
-Worker de ingestão RAG (Sub-PRD 05) seleciona linhas com `rag_indexed_at IS NULL`, gera embeddings (title + description + price formatado), upsert em `rag_chunks`, atualiza `rag_indexed_at = now()` e `rag_chunk_count`.
+RAG ingestion worker (Sub-PRD 05) selects lines with `rag_indexed_at IS NULL`, generates embeddings (formatted title + description + price), upserts `rag_chunks`, updates `rag_indexed_at = now()` and `rag_chunk_count`.
 
 ### 8.5 `payment_method` → tag/custom_field
 
-Configurável por tenant via `tenant_integrations.store_metadata.payment_method_mapping`:
+Configurable per tenant via `tenant_integrations.store_metadata.payment_method_mapping`:
 
 ```jsonb
 {
@@ -1577,11 +1577,11 @@ Configurável por tenant via `tenant_integrations.store_metadata.payment_method_
 }
 ```
 
-Worker de `order/paid` lê esse mapeamento e aplica.
+Worker from `order/paid` reads this mapping and applies it.
 
-### 8.6 Stage mapping configurável
+### 8.6 Configurable stage mapping
 
-Default em código:
+Default in code:
 
 ```typescript
 const DEFAULT_STAGE_MAPPING = {
@@ -1595,7 +1595,7 @@ const DEFAULT_STAGE_MAPPING = {
 };
 ```
 
-Override em `tenant_integrations.store_metadata.stage_mapping`. UI admin (§10.5) edita esse JSON. Mudanças aplicam-se prospectivamente (eventos passados não são reprocessados).
+Override at `tenant_integrations.store_metadata.stage_mapping`. UI admin (§10.5) edits this JSON. Changes apply prospectively (past events are not reprocessed).
 
 ---
 
@@ -1622,11 +1622,11 @@ async function callWithRetry<T>(fn: () => Promise<T>, attempts = 5): Promise<T> 
 
 ### 9.2 Worker respeita `X-Rate-Limit-Remaining`
 
-Workers de sync (§6) já checam `page.rateLimit.remaining < 5` e dormem `retryAfterSeconds`.
+Sync workers (§6) already check `page.rateLimit.remaining < 5` and sleep `retryAfterSeconds`.
 
-### 9.3 Dead-letter queue após 8 tentativas
+### 9.3 Dead-letter queue after 8 attempts
 
-Cron `*/2 * * * *` consome `webhook_events_log` com `status='received'` e `processed_at IS NULL`:
+Cron `*/2 * * * *` consumes `webhook_events_log` with `status='received'` and `processed_at IS NULL`:
 
 ```sql
 update webhook_events_log set
@@ -1637,7 +1637,7 @@ update webhook_events_log set
 where id = $id;
 ```
 
-Worker reenfileira em `event_log` com delay `2^attempt_count` minutos. Após 8 (≈4h cumulativos), entra em DLQ e dispara alerta.
+Worker requeues at `event_log` with delay `2^attempt_count` minutes. After 8 (≈4 cumulative hours), it enters DLQ and triggers an alert.
 
 ### 9.4 Re-processamento manual via admin UI
 
@@ -1645,61 +1645,61 @@ Worker reenfileira em `event_log` com delay `2^attempt_count` minutos. Após 8 (
 POST /api/v1/integrations/nuvemshop/webhooks/{webhook_log_id}/retry
 ```
 
-Reset `status='received'`, `attempt_count=0`. Worker pega no próximo tick.
+Reset `status='received'`, `attempt_count=0`. Worker picks up on the next tick.
 
 ---
 
-## 10. UI de Configuração
+## 10. Configuration UI
 
-Rotas no app admin (`/admin/integrations/nuvemshop`).
+Routes in the admin app (`/admin/integrations/nuvemshop`).
 
-### 10.1 Botão "Conectar Nuvemshop"
+### 10.1 "Connect Nuvemshop" button
 
 Quando `tenant_integrations` row inexistente ou `status='disconnected'`. Click → `GET /api/v1/integrations/nuvemshop/connect` → redirect.
 
 ### 10.2 Status
 
-Card com:
-- Badge: `healthy` (verde) / `token_expired` (amarelo) / `scope_missing` (laranja) / `disconnected` (cinza) / `error` (vermelho)
+Card with:
+- Badge: `healthy` (green) / `token_expired` (yellow) / `scope_missing` (orange) / `disconnected` (gray) / `error` (red)
 - `last_health_check_at`, `last_sync_at`
 - Webhook count last 24h (query em `webhook_events_log`)
-- Botão "Reconectar" se status ≠ healthy
+- "Reconnect" button if status ≠ healthy
 
 ### 10.3 Re-sync manual
 
-4 botões: "Tudo" / "Clientes" / "Produtos" / "Pedidos últimos 7d". Cada um POSTa em `/resync`. Mostra barra de progresso (lê `sync_progress`).
+4 buttons: "All" / "Customers" / "Products" / "Orders last 7d". Each POSTa in `/resync`. Shows progress bar (reads `sync_progress`).
 
 ### 10.4 Logs recentes
 
-Tabela com últimos 50 webhooks (query `webhook_events_log` `where provider='nuvemshop' order by received_at desc limit 50`). Colunas: timestamp, event_type, status, valid_signature, attempt_count. Click abre drawer com payload sanitizado.
+Table with the last 50 webhooks (query `webhook_events_log` `where provider='nuvemshop' order by received_at desc limit 50`). Columns: timestamp, event_type, status, valid_signature, attempt_count. Click opens drawer with sanitized payload.
 
-Botão "Reprocessar" se `status in ('failed','dead_letter')`.
+"Reprocess" button if `status in ('failed','dead_letter')`.
 
 ### 10.5 Stage mapping editor
 
-UI tabular: linhas = eventos canônicos; coluna = stage CRM (select sourcing `crm_stages where pipeline.slug='pedidos'`). Submit faz `PATCH /api/v1/integrations/nuvemshop` com `store_metadata.stage_mapping`.
+Tabular UI: lines = canonical events; column = stage CRM (select sourcing `crm_stages where pipeline.slug='pedidos'`). Submit does `PATCH /api/v1/integrations/nuvemshop` with `store_metadata.stage_mapping`.
 
 ---
 
 ## 11. Eventos emitidos no `event_log`
 
-| Tipo | Quando | Payload |
+| Type | When | Payload |
 |---|---|---|
-| `nuvemshop.order_created` | Receiver após log raw | `{integrationId, webhookLogId, externalEventId, data}` |
-| `nuvemshop.order_paid` | idem | idem |
-| `nuvemshop.order_cancelled` | idem | idem |
-| `nuvemshop.order_fulfilled` | idem | idem |
-| `nuvemshop.cart_abandoned` | idem | idem |
-| `nuvemshop.customer_redact` | idem | `{integrationId, webhookLogId, customerExternalId}` |
-| `nuvemshop.customer_data_request` | idem | idem |
-| `nuvemshop.store_redact` | idem | `{integrationId, webhookLogId, emergency: true}` |
+| `nuvemshop.order_created` | Receiver after log raw | `{integrationId, webhookLogId, externalEventId, data}` |
+| `nuvemshop.order_paid` | ditto | ditto |
+| `nuvemshop.order_cancelled` | ditto | ditto |
+| `nuvemshop.order_fulfilled` | ditto | ditto |
+| `nuvemshop.cart_abandoned` | ditto | ditto |
+| `nuvemshop.customer_redact` | ditto | `{integrationId, webhookLogId, customerExternalId}` |
+| `nuvemshop.customer_data_request` | ditto | ditto |
+| `nuvemshop.store_redact` | ditto | `{integrationId, webhookLogId, emergency: true}` |
 | `nuvemshop.products_synced` | Worker §6.1 | `{total}` |
 | `nuvemshop.customers_synced` | Worker §6.2 | `{total, mergeQueueAdded}` |
 | `nuvemshop.orders_synced` | Worker §6.3 | `{total, sinceDays}` |
 | `integration.connected` | OAuth callback | `{provider, actor}` |
-| `integration.disconnected` | store/redact ou ação manual | `{provider, reason}` |
+| `integration.disconnected` | store/redact or manual action | `{provider, reason}` |
 | `integration.token_refreshed` | Worker §4.7 | `{integrationId}` |
-| `integration.token_expired` | Worker §4.7 falha | `{integrationId, reason}` |
+| `integration.token_expired` | Worker §4.7 fails | `{integrationId, reason}` |
 | `lgpd.redact_executed` | Worker §7.1 | `{contactId, cascadedTo}` |
 | `lgpd.data_request_completed` | Worker §7.2 | `{contactId, files, sha256}` |
 | `lgpd.store_redact_executed` | Worker §7.3 | `{integrationId, cascadedTo, emergency}` |
@@ -1708,56 +1708,56 @@ UI tabular: linhas = eventos canônicos; coluna = stage CRM (select sourcing `cr
 
 ---
 
-## 12. Plano de Validação
+## 12. Validation Plan
 
-### 12.1 Testes unitários (Vitest)
+### 12.1 Unit tests (Vitest)
 
-- `NuvemshopAdapter` com `fetch` mockado: cada método cobre happy path + cada `AdapterError.code`
-- `mapOrder`, `mapCustomer`, `mapProduct` com fixtures reais salvas em `tests/fixtures/nuvemshop/`
-- `processWebhook` middleware: HMAC válido, HMAC inválido, replay (skew >5min), idempotência (mesmo `external_event_id`), payload corrompido
-- `executeRedact` em DB de teste: cascade conta certo; `is_anonymized` em todas tabelas; orders preservadas
-- `executeDataRequest`: JSON respeita schema (`ajv` valida); PDF é assinado (verificação PAdES)
+- `NuvemshopAdapter` with `fetch` mocked: each method covers happy path + each `AdapterError.code`
+- `mapOrder`, `mapCustomer`, `mapProduct` with real fixtures saved in `tests/fixtures/nuvemshop/`
+- `processWebhook` middleware: valid HMAC, invalid HMAC, replay (skew >5min), idempotence (same `external_event_id`), corrupt payload
+- `executeRedact` in test DB: cascade counts right; `is_anonymized` in all tables; orders preserved
+- `executeDataRequest`: JSON respects schema (`ajv` validates); PDF is signed (PAdES verification)
 
-### 12.2 Testes de integração
+### 12.2 Integration tests
 
-- E2E OAuth: stub do servidor Nuvemshop devolve `code` → callback persiste tokens criptografados → `fn_decrypt_oauth` retorna plaintext
-- Re-conexão preserva `tenant_integrations.id` (não duplica)
-- Sync de 1000 produtos com mock de rate limit (429 a cada 100): worker pausa e retoma; total final correto
-- Webhook DLQ: forçar 8 falhas consecutivas → row em `status='dead_letter'`; retry manual via API → row volta a `received` → processa OK
+- E2E OAuth: server stub Nuvemshop returns `code` → callback persists encrypted tokens → `fn_decrypt_oauth` returns plaintext
+- Reconnection preserves `tenant_integrations.id` (does not duplicate)
+- Sync of 1000 products with rate limit mock (429 every 100): worker pauses and resumes; correct final total
+- Webhook DLQ: force 8 consecutive failures → row at `status='dead_letter'`; manual retry via API → row returns to `received` → processes OK
 
-### 12.3 Testes de RLS
+### 12.3 RLS Tests
 
-- Tenant A não enxerga `tenant_integrations`, `orders`, `nuvemshop_products`, `webhook_events_log` de tenant B (auth.jwt forjado)
-- Service role bypassa RLS pra workers
+- Tenant A does not see `tenant_integrations`, `orders`, `nuvemshop_products`, `webhook_events_log` of tenant B (forged auth.jwt)
+- Service role bypass RLS for workers
 
-### 12.4 Testes de contrato Nuvemshop
+### 12.4 Contract Tests Nuvemshop
 
-CI agendado (semanal) roda contra sandbox Nuvemshop com loja de teste:
-- OAuth flow completo
+Scheduled CI (weekly) runs against sandbox Nuvemshop with test store:
+- OAuth complete flow
 - Subscribe/unsubscribe webhooks
-- Receive de cada um dos 8 eventos com payload real
-- Verificar que `mapOrder`/`mapCustomer` ainda decodificam payload v atual
+- Receive each of the 8 events with real payload
+- Check that `mapOrder`/`mapCustomer` still decode current payload v
 
-### 12.5 Testes de carga
+### 12.5 Load Tests
 
-- 1000 webhooks/min por 10 min: receiver p95 <300ms; nenhum perdido (idempotência)
-- Sync inicial 50k pedidos: ≤6h; respeita rate limit (zero 429 não-tratado)
+- 1000 webhooks/min for 10 min: receiver p95 <300ms; none lost (idempotency)
+- Initial Sync 50k requests: ≤6h; respects rate limit (zero 429 untreated)
 
-### 12.6 Testes LGPD
+### 12.6 Tests LGPD
 
-- `customer/redact` end-to-end: webhook → cascade → audit → confirm callback. Verifica que tentativa subsequente de UPDATE em contact retorna 403 `lgpd_anonymization_irreversible` (L-04)
-- `customer/data_request` em D-2: SLA monitor não dispara alarme; em D-5: dispara
-- `store/redact` em tenant com 10k contacts: completa em <2h batch; super-admin notificado em <1min do receipt
+- `customer/redact` end-to-end: webhook → cascade → audit → confirm callback. Check that a subsequent UPDATE attempt on the contact returns 403 `lgpd_anonymization_irreversible` (L-04)
+- `customer/data_request` in D-2: SLA monitor does not trigger an alarm; in D-5: fire
+- `store/redact` in tenant with 10k contacts: complete in <2h batch; super-admin notified within <1min of receipt
 
-### 12.7 Critérios de pronto
+### 12.7 Ready criteria
 
-Os 14 ACs do PRD §5 verdes em CI verde por 7 dias consecutivos com smoke test em produção.
+The 14 ACs of PRD §5 green in CI green for 7 consecutive days with smoke test in production.
 
 ---
 
 ## 13. Migrations
 
-Ordem de execução:
+Execution order:
 
 ```
 2026XXXX01_create_tenant_integrations.sql      -- §3.1
@@ -1770,19 +1770,19 @@ Ordem de execução:
 2026XXXX08_audit_event_types_seed.sql          -- §11 (tipos canônicos)
 ```
 
-Pré-requisitos:
+Prerequisites:
 - Spec 01 aplicada (`organizations`, `fn_user_org_ids`, `api_audit_log`, `event_log`, `pgcrypto`)
 - Spec 02 aplicada (`contacts`, `crm_leads`, `crm_lead_activities`, `crm_lead_links`, `contact_external_ids`, `merge_queue`)
 - Spec 03 aplicada (`webhook_events_log` base; `messages.is_anonymized`; `conversations.is_anonymized`)
 - Env vars: `NUVEMSHOP_CLIENT_ID`, `NUVEMSHOP_CLIENT_SECRET`, `NUVEMSHOP_APP_ID`, `NUVEMSHOP_OAUTH_ENCRYPTION_KEY`, `OAUTH_STATE_SECRET`, `LGPD_SIGNING_KEY`, `PUBLIC_BASE_URL`, `QSTASH_TOKEN`
 
-Rollback: `down.sql` por migration; em produção, `tenant_integrations` é destrutivo (perde tokens) — exigir double confirmation.
+Rollback: `down.sql` by migration; in production, `tenant_integrations` is destructive (loses tokens) — require double confirmation.
 
 ---
 
 ## Anexos
 
-- `docs/prd/06-prd-nuvemshop-lgpd.md` — PRD origem
+- `docs/prd/06-prd-nuvemshop-lgpd.md` — source PRD
 - `docs/specs/01-spec-platform-base.md` — auth, RLS, audit, event_log, framework LGPD
 - `docs/specs/02-spec-customer-360.md` — contacts, leads, identity resolution, merge_queue
 - `docs/specs/03-spec-whatsapp-waha.md` — `webhook_events_log` base

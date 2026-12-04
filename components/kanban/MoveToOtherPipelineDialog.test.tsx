@@ -5,8 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MoveToOtherPipelineDialog } from "@/components/kanban/MoveToOtherPipelineDialog";
 
-// Polyfills que o Radix Select exige e o jsdom não tem (mesmo padrão de
-// app/app/settings/tenant/pipelines/_stages.test.tsx).
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 window.HTMLElement.prototype.setPointerCapture = vi.fn();
@@ -26,7 +24,7 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: v
 const LEAD_ID = "l-1";
 const PIPELINE_ID = "p-origem";
 
-const DESTINOS = [
+const DESTINATIONS = [
   {
     id: "p-destino-1",
     name: "Suporte",
@@ -67,29 +65,27 @@ function renderDialog(onOpenChange = vi.fn()) {
   };
 }
 
-/** Escolhe o funil no primeiro seletor e devolve o segundo (etapa) já montado. */
-async function escolherFunil(user: ReturnType<typeof userEvent.setup>, nome: string) {
-  await escolherSoOFunil(user, nome);
+async function choosePipeline(user: ReturnType<typeof userEvent.setup>, nameLocal: string) {
+  await chooseOnlyOPipeline(user, nameLocal);
   return screen.findByRole("combobox", { name: "Entry stage" });
 }
 
-/** Escolhe o funil sem supor que a etapa monta (funil sem etapa aberta não monta). */
-async function escolherSoOFunil(user: ReturnType<typeof userEvent.setup>, nome: string) {
+async function chooseOnlyOPipeline(user: ReturnType<typeof userEvent.setup>, nameLocal2: string) {
   await user.click(await screen.findByRole("combobox", { name: "Destination pipeline" }));
-  await user.click(await screen.findByRole("option", { name: nome }));
+  await user.click(await screen.findByRole("option", { name: nameLocal2 }));
 }
 
 beforeEach(() => {
   get.mockReset();
   post.mockReset();
-  get.mockResolvedValue({ data: { pipelines: DESTINOS } });
+  get.mockResolvedValue({ data: { pipelines: DESTINATIONS } });
   post.mockResolvedValue({
     data: { lead: { id: "clone-1" }, origem: { id: LEAD_ID, status: "lost" } },
   });
 });
 
 describe("MoveToOtherPipelineDialog", () => {
-  it("busca os destinos em /clone (GET) e lista os funis — sem o de origem, que a rota já exclui", async () => {
+  it("Fetches destinations through /clone GET and lists pipelines without the source already excluded by the route", async () => {
     const user = userEvent.setup();
     renderDialog();
 
@@ -99,20 +95,19 @@ describe("MoveToOtherPipelineDialog", () => {
     expect(get).toHaveBeenCalledWith(`/api/v1/leads/${LEAD_ID}/clone`);
   });
 
-  it("confirmar sem escolher destino não envia nada — botão fica desabilitado", () => {
+  it("Confirming without selecting a destination sends nothing and leaves the button disabled", () => {
     renderDialog();
     expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
-    // E a etapa nem existe antes de haver funil: a lista dela é a do funil.
     expect(screen.queryByRole("combobox", { name: "Entry stage" })).toBeNull();
     expect(post).not.toHaveBeenCalled();
   });
 
-  it("sem escolher etapa, o corpo é o de HOJE: só `pipeline_id` (o servidor escolhe a primeira aberta)", async () => {
+  it("Without a selected stage, the body remains unchanged: only `pipeline_id`; the server chooses the first open stage", async () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
     renderDialog(onOpenChange);
 
-    await escolherFunil(user, "Suporte");
+    await choosePipeline(user, "Suporte");
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     await waitFor(() =>
@@ -123,12 +118,12 @@ describe("MoveToOtherPipelineDialog", () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
 
-  it("funil + etapa escolhida: manda o `stage_id` daquela etapa (#3643)", async () => {
+  it("Pipeline + selected stage sends that stage's `stage_id` (#3643)", async () => {
     const user = userEvent.setup();
     renderDialog();
 
-    const etapa = await escolherFunil(user, "Suporte");
-    await user.click(etapa);
+    const stage = await choosePipeline(user, "Suporte");
+    await user.click(stage);
     await user.click(await screen.findByRole("option", { name: "Negociando" }));
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
@@ -140,12 +135,12 @@ describe("MoveToOtherPipelineDialog", () => {
     );
   });
 
-  it("o seletor de etapa só oferece etapa ABERTA do funil escolhido — sem ganho e sem perda", async () => {
+  it("The stage selector offers only OPEN stages of the chosen pipeline, without won or lost", async () => {
     const user = userEvent.setup();
     renderDialog();
 
-    const etapa = await escolherFunil(user, "Suporte");
-    await user.click(etapa);
+    const stageLocal = await choosePipeline(user, "Suporte");
+    await user.click(stageLocal);
 
     expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual([
       "Triagem",
@@ -155,21 +150,20 @@ describe("MoveToOtherPipelineDialog", () => {
     expect(screen.queryByRole("option", { name: "Lost" })).toBeNull();
   });
 
-  it("trocar de funil LIMPA a etapa escolhida — a etapa é do funil anterior", async () => {
+  it("Switching pipelines CLEARS the selected stage belonging to the previous pipeline", async () => {
     const user = userEvent.setup();
     renderDialog();
 
-    const etapaDoSuporte = await escolherFunil(user, "Suporte");
-    await user.click(etapaDoSuporte);
+    const stageOfSupport = await choosePipeline(user, "Suporte");
+    await user.click(stageOfSupport);
     await user.click(await screen.findByRole("option", { name: "Negociando" }));
     expect(screen.getByRole("combobox", { name: "Entry stage" }).textContent).toContain(
       "Negociando",
     );
 
-    const etapaDaCobranca = await escolherFunil(user, "Billing");
-    // Voltou ao padrão: nenhuma etapa escolhida, placeholder no lugar do nome.
-    expect(etapaDaCobranca.textContent).toContain("First open stage (default)");
-    expect(etapaDaCobranca.textContent).not.toContain("Negociando");
+    const stageOfBilling = await choosePipeline(user, "Billing");
+    expect(stageOfBilling.textContent).toContain("First open stage (default)");
+    expect(stageOfBilling.textContent).not.toContain("Negociando");
 
     await user.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() =>
@@ -179,7 +173,7 @@ describe("MoveToOtherPipelineDialog", () => {
     );
   });
 
-  it("funil sem etapa aberta explica na tela e não confirma — em vez de 422 no toast", async () => {
+  it("A pipeline without open stages explains on screen and does not confirm instead of showing a 422 toast", async () => {
     get.mockResolvedValue({
       data: {
         pipelines: [
@@ -197,7 +191,7 @@ describe("MoveToOtherPipelineDialog", () => {
     const user = userEvent.setup();
     renderDialog();
 
-    await escolherSoOFunil(user, "Só desfechos");
+    await chooseOnlyOPipeline(user, "Só desfechos");
 
     expect(
       await screen.findByText(
@@ -209,7 +203,7 @@ describe("MoveToOtherPipelineDialog", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it("sem outro funil (instalação nova), explica em vez de abrir uma lista vazia", async () => {
+  it("Without another pipeline in a new installation, explains instead of opening an empty list", async () => {
     get.mockResolvedValue({ data: { pipelines: [] } });
     renderDialog();
 
@@ -222,7 +216,7 @@ describe("MoveToOtherPipelineDialog", () => {
     expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
   });
 
-  it("cancelar fecha sem chamar a API", async () => {
+  it("Canceling closes without calling the API", async () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
     renderDialog(onOpenChange);

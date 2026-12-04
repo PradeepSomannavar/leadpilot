@@ -8,7 +8,7 @@ import {
 import { escolhaDaCamadaSchema } from "@/lib/schemas/agenda";
 import type { FunilComDatas } from "@/lib/agenda/datas-dos-negocios";
 
-const FUNIS: FunilComDatas[] = [
+const PIPELINES: FunilComDatas[] = [
   {
     id: "p-viagens",
     nome: "Viagens",
@@ -24,53 +24,53 @@ const FUNIS: FunilComDatas[] = [
   },
 ];
 
-/** O metadata como o Supabase devolve: o objeto inteiro, não a chave. */
-function metadataCom(cru: unknown): Record<string, unknown> {
-  return { full_name: "Ana", locale: "pt-BR", [CHAVE_DA_CAMADA]: cru };
+
+function metadataWith(raw: unknown): Record<string, unknown> {
+  return { full_name: "Ana", locale: "pt-BR", [CHAVE_DA_CAMADA]: raw };
 }
 
-describe("lerEscolhaDaCamada — leitura tolerante da escolha guardada", () => {
-  it("sem nada guardado: o padrão é desligada, sem funil e sem campo", () => {
-    expect(lerEscolhaDaCamada(undefined, FUNIS)).toEqual({
+describe("readLayerChoice — tolerant reading of the saved choice", () => {
+  it("with nothing saved: the default is off, without funnel and without field", () => {
+    expect(lerEscolhaDaCamada(undefined, PIPELINES)).toEqual({
       ligada: false,
       funilId: null,
       campo: null,
       campoFim: null,
     });
-    expect(lerEscolhaDaCamada(metadataCom(undefined), FUNIS)).toEqual(escolhaPadraoDaCamada());
-    // O metadata pode chegar nulo (sessão sem `user_metadata`).
-    expect(lerEscolhaDaCamada(null, FUNIS)).toEqual(escolhaPadraoDaCamada());
+    expect(lerEscolhaDaCamada(metadataWith(undefined), PIPELINES)).toEqual(escolhaPadraoDaCamada());
+
+    expect(lerEscolhaDaCamada(null, PIPELINES)).toEqual(escolhaPadraoDaCamada());
   });
 
-  it("escolha válida volta como foi gravada — ligada, funil, campo e campo-fim", () => {
-    const escolha = {
+  it("valid choice returns as it was recorded — connected, funnel, field and end-field", () => {
+    const choice = {
       ligada: true,
       funilId: "p-viagens",
       campo: "data_inicio",
       campoFim: "data_fim",
     };
-    expect(lerEscolhaDaCamada(metadataCom(escolha), FUNIS)).toEqual(escolha);
+    expect(lerEscolhaDaCamada(metadataWith(choice), PIPELINES)).toEqual(choice);
   });
 
-  it("metadata torto NÃO lança: string, array, número e a chave em formato inesperado caem no padrão", () => {
+  it("crooked metadata DOES NOT launch: string, array, number and key in unexpected format fall into pattern", () => {
     for (const lixo of ["ligada", 42, ["p-viagens"], true, { ...escolhaPadraoDaCamada() }]) {
-      expect(() => lerEscolhaDaCamada(lixo, FUNIS)).not.toThrow();
-      expect(lerEscolhaDaCamada(lixo, FUNIS)).toEqual(escolhaPadraoDaCamada());
+      expect(() => lerEscolhaDaCamada(lixo, PIPELINES)).not.toThrow();
+      expect(lerEscolhaDaCamada(lixo, PIPELINES)).toEqual(escolhaPadraoDaCamada());
     }
     for (const lixo of ["{}", 7, [], null]) {
-      expect(lerEscolhaDaCamada(metadataCom(lixo), FUNIS)).toEqual(escolhaPadraoDaCamada());
+      expect(lerEscolhaDaCamada(metadataWith(lixo), PIPELINES)).toEqual(escolhaPadraoDaCamada());
     }
   });
 
-  it("funil ARQUIVADO (fora da lista que o servidor resolveu): funil, campo e campo-fim voltam ao padrão", () => {
-    const escolha = {
+  it("ARCHIVED funnel (outside the list that the server resolved): funnel, field and end-field return to default", () => {
+    const choice = {
       ligada: true,
       funilId: "p-arquivado",
       campo: "data_inicio",
       campoFim: "data_fim",
     };
-    expect(lerEscolhaDaCamada(metadataCom(escolha), FUNIS)).toEqual({
-      // A intenção de ter a camada ligada é da pessoa; o resto não existe mais.
+    expect(lerEscolhaDaCamada(metadataWith(choice), PIPELINES)).toEqual({
+
       ligada: true,
       funilId: null,
       campo: null,
@@ -78,41 +78,41 @@ describe("lerEscolhaDaCamada — leitura tolerante da escolha guardada", () => {
     });
   });
 
-  it("campo que sumiu do funil cai sozinho: o funil fica, o campo volta ao padrão", () => {
-    const escolha = {
+  it("field that disappeared from the funnel falls alone: the funnel stays, the field returns to default", () => {
+    const choice = {
       ligada: true,
       funilId: "p-viagens",
       campo: "campo_apagado",
       campoFim: "data_fim",
     };
-    expect(lerEscolhaDaCamada(metadataCom(escolha), FUNIS)).toEqual({
+    expect(lerEscolhaDaCamada(metadataWith(choice), PIPELINES)).toEqual({
       ligada: true,
       funilId: "p-viagens",
       campo: null,
-      // Sem o campo principal não há "segundo campo" a que pertencer.
+
       campoFim: null,
     });
   });
 
-  it("campo do OUTRO funil não vale: casar por chave alheia abriria a camada quebrada", () => {
-    const escolha = {
+  it("field of the OTHER funnel is not valid: marrying with someone else's key would open the broken layer", () => {
+    const choice = {
       ligada: true,
       funilId: "p-viagens",
       campo: "revisao",
       campoFim: null,
     };
-    expect(lerEscolhaDaCamada(metadataCom(escolha), FUNIS).campo).toBeNull();
+    expect(lerEscolhaDaCamada(metadataWith(choice), PIPELINES).campo).toBeNull();
   });
 
-  it("segundo campo igual ao primeiro, ou que sumiu, cai sozinho — o campo principal fica", () => {
+  it("second field equal to the first, or that disappeared, falls alone — the main field remains", () => {
     const igual = lerEscolhaDaCamada(
-      metadataCom({
+      metadataWith({
         ligada: true,
         funilId: "p-viagens",
         campo: "data_inicio",
         campoFim: "data_inicio",
       }),
-      FUNIS,
+      PIPELINES,
     );
     expect(igual).toEqual({
       ligada: true,
@@ -121,67 +121,67 @@ describe("lerEscolhaDaCamada — leitura tolerante da escolha guardada", () => {
       campoFim: null,
     });
 
-    const sumiu = lerEscolhaDaCamada(
-      metadataCom({ ligada: true, funilId: "p-viagens", campo: "data_inicio", campoFim: "sumiu" }),
-      FUNIS,
+    const vanished = lerEscolhaDaCamada(
+      metadataWith({ ligada: true, funilId: "p-viagens", campo: "data_inicio", campoFim: "sumiu" }),
+      PIPELINES,
     );
-    expect(sumiu.campoFim).toBeNull();
-    expect(sumiu.campo).toBe("data_inicio");
+    expect(vanished.campoFim).toBeNull();
+    expect(vanished.campo).toBe("data_inicio");
   });
 
-  it("id inválido não é funil: nada de casar por prefixo nem por índice", () => {
-    for (const funilId of ["p-viage", "0", "1", " ", "p-VIAGENS"]) {
-      const escolha = { ligada: true, funilId, campo: null, campoFim: null };
-      expect(lerEscolhaDaCamada(metadataCom(escolha), FUNIS).funilId).toBeNull();
+  it("Invalid id is not a funnel: no matching by prefix or index", () => {
+    for (const pipelineId of ["p-viage", "0", "1", " ", "p-VIAGENS"]) {
+      const choice = { ligada: true, funilId: pipelineId, campo: null, campoFim: null };
+      expect(lerEscolhaDaCamada(metadataWith(choice), PIPELINES).funilId).toBeNull();
     }
   });
 
-  it("sem funil nenhum a escolha guardada não inventa um: tudo no padrão, menos `ligada`", () => {
+  it("without any funnel, the saved choice does not create one: everything is standard except `ligada`", () => {
     expect(
       lerEscolhaDaCamada(
-        metadataCom({ ligada: true, funilId: "p-viagens", campo: "data_inicio" }),
+        metadataWith({ ligada: true, funilId: "p-viagens", campo: "data_inicio" }),
         [],
       ),
     ).toEqual({ ligada: true, funilId: null, campo: null, campoFim: null });
   });
 
-  it("campo-fim sem campo principal não existe: cai, sem tocar em `ligada`", () => {
+  it("end-field without main field does not exist: falls, without touching `ligada`", () => {
     expect(
       lerEscolhaDaCamada(
-        metadataCom({ ligada: false, funilId: "p-viagens", campo: null, campoFim: "data_fim" }),
-        FUNIS,
+        metadataWith({ ligada: false, funilId: "p-viagens", campo: null, campoFim: "data_fim" }),
+        PIPELINES,
       ),
     ).toEqual({ ligada: false, funilId: "p-viagens", campo: null, campoFim: null });
   });
 
-  it("`ligada` que não é booleano vira o padrão do produto (desligada)", () => {
-    for (const ligada of ["true", 1, null, {}, "sim"]) {
+  it("`ligada` which is not boolean becomes the product default (off)", () => {
+    for (const enabled of ["true", 1, null, {}, "sim"]) {
       expect(
         lerEscolhaDaCamada(
-          metadataCom({ ligada, funilId: "p-viagens", campo: "data_inicio" }),
-          FUNIS,
+          metadataWith({ ligada: enabled, funilId: "p-viagens", campo: "data_inicio" }),
+          PIPELINES,
         ).ligada,
       ).toBe(false);
     }
   });
 });
 
-describe("escolhaDaCamadaSchema — o que a action aceita", () => {
-  it("aceita a escolha completa e a escolha vazia (desligada, sem funil)", () => {
-    const completa = {
+describe("choseFromLayerSchema — what the action accepts", () => {
+  it("accepts full choice and empty choice (off, no funnel)", () => {
+    const complete = {
       ligada: true,
       funilId: "3f1c2a9e-7b1d-4a55-9c2f-6e8b0d1a2c34",
       campo: "data_inicio",
       campoFim: null,
     };
-    expect(escolhaDaCamadaSchema.safeParse(completa).success).toBe(true);
+    expect(escolhaDaCamadaSchema.safeParse(complete).success).toBe(true);
     expect(escolhaDaCamadaSchema.safeParse(escolhaPadraoDaCamada()).success).toBe(true);
   });
 
-  it("recusa tipo errado, funilId que não é id e chave de campo fora da régua do funil", () => {
+  it("wrong type refusal, funnelId that is not an id and field key outside the funnel ruler", () => {
     expect(escolhaDaCamadaSchema.safeParse({ ligada: "true" }).success).toBe(false);
-    // A MESMA régua da rota que lê as datas: id é uuid, e chave de campo segue
-    // `chaveDeCampoDoFunilSchema`. O que a consulta recusaria não é gravado.
+
+
     expect(
       escolhaDaCamadaSchema.safeParse({ ligada: true, funilId: "", campo: null, campoFim: null })
         .success,

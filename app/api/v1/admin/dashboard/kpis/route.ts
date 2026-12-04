@@ -54,7 +54,7 @@ export async function GET(_req: NextRequest) {
   const admin = createAdminClient();
 
   // "LGPD at risk": the KPI and the alerts filter `due_at` by THIS cutoff alone.
-  const riskCutoff = corteDaJanela(new Date(Date.now()), RISK_WINDOW_DAYS).toISOString();
+  const corteDeRisco = corteDaJanela(new Date(Date.now()), RISK_WINDOW_DAYS).toISOString();
   // ── KPI counts in parallel ────────────────────────────────────────────────
   const [
     tenantsRes,
@@ -84,7 +84,7 @@ export async function GET(_req: NextRequest) {
       .from("lgpd_requests")
       .select("*", { count: "exact", head: true })
       .not("status", "in", "(completed,failed)")
-      .lte("due_at", riskCutoff), // expires within 5 days: see `corteDaJanela`
+      .lte("due_at", corteDeRisco), // expires within 5 days: see `corteDaJanela`
   ]);
 
   // The budget KPI now counts the SAME rows that feed the alerts below.
@@ -135,7 +135,7 @@ export async function GET(_req: NextRequest) {
         organizations!inner(display_name)
       `)
       .not("status", "in", "(completed,failed)")
-      .lte("due_at", riskCutoff) // the SAME cutoff and operator as the KPI
+      .lte("due_at", corteDeRisco) // the SAME cutoff and operator as the KPI
       .order("due_at", { ascending: true })
       .limit(20),
 

@@ -6,78 +6,78 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({ useActiveOrg: () => ({ country: "B
 
 import { FormPessoaComContato } from "@/components/crm-b2b/FormPessoaComContato";
 
-const fetchFalso = vi.fn();
+const fetchFalse = vi.fn();
 
-function resposta(status: number, corpo: unknown) {
-  return { ok: status < 400, status, json: async () => corpo } as Response;
+function answer(status: number, body: unknown) {
+  return { ok: status < 400, status, json: async () => body } as Response;
 }
 
-function montar() {
-  const onSalvo = vi.fn();
-  const onSecundario = vi.fn();
+function build() {
+  const onSaved = vi.fn();
+  const onSecondary = vi.fn();
   render(
     <FormPessoaComContato
       empresaId="emp-1"
       rotuloSecundario="Skip for now"
-      onSecundario={onSecundario}
-      onSalvo={onSalvo}
+      onSecundario={onSecondary}
+      onSalvo={onSaved}
     />,
   );
-  return { onSalvo, onSecundario };
+  return { onSalvo: onSaved, onSecundario: onSecondary };
 }
 
 beforeEach(() => {
-  fetchFalso.mockReset();
-  vi.stubGlobal("fetch", fetchFalso);
+  fetchFalse.mockReset();
+  vi.stubGlobal("fetch", fetchFalse);
 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("FormPessoaComContato", () => {
-  it("grava pela rota da empresa e avisa quem chamou", async () => {
-    fetchFalso.mockResolvedValue(resposta(201, { data: {} }));
-    const { onSalvo } = montar();
+  it("records the company route and notifies who called", async () => {
+    fetchFalse.mockResolvedValue(answer(201, { data: {} }));
+    const { onSalvo: onSaved } = build();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ana Souza" } });
     fireEvent.change(screen.getByLabelText("Phone / WhatsApp"), { target: { value: "11999998888" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(onSalvo).toHaveBeenCalledTimes(1));
-    const [url, init] = fetchFalso.mock.calls[0] as [string, RequestInit];
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    const [url, init] = fetchFalse.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/v1/companies/emp-1/contatos");
     expect(JSON.parse(init.body as string)).toMatchObject({ full_name: "Ana Souza", phone_number: "11999998888" });
   });
 
-  it("validação recusada: mostra a frase do campo, não o texto genérico", async () => {
-    fetchFalso.mockResolvedValue(
-      resposta(422, {
+  it("validation refused: shows the field phrase, not the generic text", async () => {
+    fetchFalse.mockResolvedValue(
+      answer(422, {
         error: {
           message: "Invalid data.",
           details: { issues: [{ message: "Telefone deve ter DDD + número." }] },
         },
       }),
     );
-    const { onSalvo } = montar();
+    const { onSalvo: onSaved } = build();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ana" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Telefone deve ter DDD + número.");
-    expect(onSalvo).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it("telefone repetido (409): mostra a mensagem do servidor e não conclui", async () => {
-    fetchFalso.mockResolvedValue(resposta(409, { error: { message: "A contact with this phone number already exists." } }));
-    const { onSalvo } = montar();
+  it("telephone repeated (409): shows the message from the server and does not complete", async () => {
+    fetchFalse.mockResolvedValue(answer(409, { error: { message: "A contact with this phone number already exists." } }));
+    const { onSalvo: onSaved } = build();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ana" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("A contact with this phone number already exists.");
-    expect(onSalvo).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it("o botão secundário não grava nada e sem nome o Salvar fica desligado", () => {
-    const { onSecundario } = montar();
+  it("the secondary button doesn't record anything and without a name the Save is turned off", () => {
+    const { onSecundario: onSecondary } = build();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
-    expect(onSecundario).toHaveBeenCalledTimes(1);
-    expect(fetchFalso).not.toHaveBeenCalled();
+    expect(onSecondary).toHaveBeenCalledTimes(1);
+    expect(fetchFalse).not.toHaveBeenCalled();
   });
 });

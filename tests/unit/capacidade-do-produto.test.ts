@@ -8,7 +8,7 @@ import { produtoCreateSchema, produtoPatchSchema, type Produto } from "@/lib/sch
 
 const BASE = { codigo: "PRD-00001", nome: "iPhone 17 Pro Max", preco_cents: 999900 };
 
-const PRODUTO: Produto = {
+const PRODUCT: Produto = {
   id: "11111111-1111-4111-8111-111111111111",
   codigo: "PRD-00001",
   nome: "iPhone 17 Pro Max",
@@ -28,16 +28,16 @@ const PRODUTO: Produto = {
   updated_at: "2026-10-26T12:00:00Z",
 };
 
-function ctxCom(produtos: Array<Record<string, unknown>>, capacidadeLigada = true): McpContext {
+function ctxWith(products: Array<Record<string, unknown>>, capacityEnabled = true): McpContext {
   const query = {
     select: () => query,
     eq: () => query,
     in: async () => ({ data: [], error: null }),
     limit: async () => ({ data: [], error: null }),
     order: () => query,
-    range: async () => ({ data: produtos, error: null, count: produtos.length }),
+    range: async () => ({ data: products, error: null, count: products.length }),
     maybeSingle: async () => ({
-      data: { settings: { catalogo: { capacidade: capacidadeLigada } } },
+      data: { settings: { catalogo: { capacidade: capacityEnabled } } },
       error: null,
     }),
   };
@@ -52,110 +52,110 @@ function ctxCom(produtos: Array<Record<string, unknown>>, capacidadeLigada = tru
   } as McpContext;
 }
 
-describe("capacidade — schema da API", () => {
-  it("aceita e apara a capacidade", () => {
+describe("capability — API schema", () => {
+  it("accepts and trims capacity", () => {
     const r = produtoCreateSchema.safeParse({ ...BASE, capacidade: " 256GB " });
     expect(r.success && r.data.capacidade).toBe("256GB");
   });
 
-  it("é opcional: sem ela o produto entra igual", () => {
+  it("It is optional: without it the product is the same", () => {
     const r = produtoCreateSchema.safeParse(BASE);
     expect(r.success).toBe(true);
     expect(r.success && "capacidade" in r.data).toBe(false);
   });
 
-  it("recusa acima de 60 caracteres, na criação e no PATCH", () => {
+  it("refuses more than 60 characters, in creation and PATCH", () => {
     expect(produtoCreateSchema.safeParse({ ...BASE, capacidade: "x".repeat(61) }).success).toBe(false);
     expect(produtoPatchSchema.safeParse({ capacidade: "x".repeat(61) }).success).toBe(false);
     expect(produtoPatchSchema.safeParse({ capacidade: "x".repeat(60) }).success).toBe(true);
   });
 });
 
-describe("capacidade — edição pela tela", () => {
+describe("capability — on-screen editing", () => {
   const t = (s: string) => s;
 
-  it("só manda a capacidade quando ela mudou, e limpar manda vazio", () => {
-    const rascunho = rascunhoDaEdicao(PRODUTO);
-    expect(rascunho.capacidade).toBe("256GB");
-    expect(corpoDaEdicao(rascunho, PRODUTO, t)).toEqual({ corpo: {} });
-    expect(corpoDaEdicao({ ...rascunho, capacidade: "512GB" }, PRODUTO, t)).toEqual({
+  it("only sends the capacity when it has changed, and clearing sends it empty", () => {
+    const draft = rascunhoDaEdicao(PRODUCT);
+    expect(draft.capacidade).toBe("256GB");
+    expect(corpoDaEdicao(draft, PRODUCT, t)).toEqual({ corpo: {} });
+    expect(corpoDaEdicao({ ...draft, capacidade: "512GB" }, PRODUCT, t)).toEqual({
       corpo: { capacidade: "512GB" },
     });
-    expect(corpoDaEdicao({ ...rascunho, capacidade: "" }, PRODUTO, t)).toEqual({
+    expect(corpoDaEdicao({ ...draft, capacidade: "" }, PRODUCT, t)).toEqual({
       corpo: { capacidade: "" },
     });
   });
 });
 
-describe("capacidade — planilha", () => {
-  const LIGADA = { capacidade: true };
+describe("capacity — spreadsheet", () => {
+  const ENABLED = { capacidade: true };
 
-  it("lê a coluna quando ela existe; célula vazia vira null", () => {
-    const r = lerPlanilha("codigo,nome,preco,capacidade\nA,iPhone,10,256GB\nB,Capa,5,\n", undefined, LIGADA);
+  it("reads the column when it exists; empty cell becomes null", () => {
+    const r = lerPlanilha("codigo,nome,preco,capacidade\nA,iPhone,10,256GB\nB,Capa,5,\n", undefined, ENABLED);
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos.map((p) => p.capacidade)).toEqual(["256GB", null]);
   });
 
-  it("sem a coluna, a chave some — reimportar planilha antiga não apaga a capacidade", () => {
-    const r = lerPlanilha("codigo,nome,preco\nA,iPhone,10\n", undefined, LIGADA);
+  it("without the column, the key disappears — reimporting the old spreadsheet does not erase the capacity", () => {
+    const r = lerPlanilha("codigo,nome,preco\nA,iPhone,10\n", undefined, ENABLED);
     if ("erro" in r) throw new Error(r.erro);
     expect("capacidade" in r.produtos[0]!).toBe(false);
   });
 
-  it("desligada na empresa, a coluna é só uma coluna que não usei", () => {
+  it("disconnected in the company, the column is just a column that I didn't use", () => {
     const r = lerPlanilha("codigo,nome,preco,capacidade\nA,iPhone,10,256GB\n");
     if ("erro" in r) throw new Error(r.erro);
     expect("capacidade" in r.produtos[0]!).toBe(false);
     expect(r.colunasIgnoradas).toEqual(["capacidade"]);
   });
 
-  it("60 caracteres entram inteiros; 61 recusam a linha com o motivo, sem cortar", () => {
-    const de60 = "x".repeat(60);
+  it("60 characters enter integers; 61 refuse the line with the reason, without cutting", () => {
+    const of60 = "x".repeat(60);
     const r = lerPlanilha(
-      `codigo,nome,preco,capacidade\nA,iPhone,10,${de60}\nB,Capa,5,${de60}y\nC,Fone,7,1TB\n`,
+      `codigo,nome,preco,capacidade\nA,iPhone,10,${of60}\nB,Capa,5,${of60}y\nC,Fone,7,1TB\n`,
       undefined,
-      LIGADA,
+      ENABLED,
     );
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos.map((p) => [p.codigo, p.capacidade])).toEqual([
-      ["A", de60],
+      ["A", of60],
       ["C", "1TB"],
     ]);
     expect(r.erros).toEqual([{ linha: 3, motivo: "capacity longer than 60 characters" }]);
   });
 });
 
-describe("capacidade — o agente enxerga", () => {
-  it("devolve a capacidade e acha 256GB mesmo sem ela no nome", async () => {
-    const outro = { ...PRODUTO, id: "55555555-5555-4555-8555-555555555555", capacidade: "512GB" };
-    const resultado = (await crmSearchProducts.handler(
+describe("capacity — the agent sees", () => {
+  it("returns the capacity and finds 256GB even without it in the name", async () => {
+    const other = { ...PRODUCT, id: "55555555-5555-4555-8555-555555555555", capacidade: "512GB" };
+    const result = (await crmSearchProducts.handler(
       { termo: "iphone 256gb", limite: 8, somente_disponiveis: true },
-      ctxCom([{ ...PRODUTO }, outro]),
+      ctxWith([{ ...PRODUCT }, other]),
     )) as { produtos: Array<{ capacidade?: string }> };
 
-    expect(resultado.produtos.map((p) => p.capacidade)).toEqual(["256GB"]);
+    expect(result.produtos.map((p) => p.capacidade)).toEqual(["256GB"]);
   });
 
-  it("desligada na empresa, o valor guardado não pontua nem sai na resposta", async () => {
+  it("disconnected from the company, the value saved does not score or appear in the response", async () => {
     const r = (await crmSearchProducts.handler(
       { termo: "iphone", limite: 8, somente_disponiveis: true },
-      ctxCom([{ ...PRODUTO }], false),
+      ctxWith([{ ...PRODUCT }], false),
     )) as { produtos: Array<Record<string, unknown>> };
     expect(r.produtos[0]).not.toHaveProperty("capacidade");
 
-    const porCapacidade = (await crmSearchProducts.handler(
+    const byCapacity = (await crmSearchProducts.handler(
       { termo: "256gb", limite: 8, somente_disponiveis: true },
-      ctxCom([{ ...PRODUTO }], false),
+      ctxWith([{ ...PRODUCT }], false),
     )) as { produtos: Array<Record<string, unknown>> };
-    expect(porCapacidade.produtos).toEqual([]);
+    expect(byCapacity.produtos).toEqual([]);
   });
 
-  it("produto sem capacidade não ganha o campo", async () => {
-    const resultado = (await crmSearchProducts.handler(
+  it("product without capacity does not win the field", async () => {
+    const result = (await crmSearchProducts.handler(
       { termo: "iphone", limite: 8, somente_disponiveis: true },
-      ctxCom([{ ...PRODUTO, capacidade: null }]),
+      ctxWith([{ ...PRODUCT, capacidade: null }]),
     )) as { produtos: Array<Record<string, unknown>> };
 
-    expect(resultado.produtos[0]).not.toHaveProperty("capacidade");
+    expect(result.produtos[0]).not.toHaveProperty("capacidade");
   });
 });

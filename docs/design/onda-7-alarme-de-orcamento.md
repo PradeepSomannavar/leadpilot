@@ -1,167 +1,167 @@
-# Onda 7 — Alarme de orçamento de IA: medição, risco e desenho da ligação
+# Wave 7 — AI Budget Alarm: Measurement, Risk, and Link Design
 
-> **Régua desta medição.** Worktree `/Users/rafaelmelgaco/DeskcommCRM-marca`,
-> branch `feat/marca-o-que-faltou`, SHA `8c7a8dc6`, working tree limpo no início
-> da sessão. Tudo abaixo é leitura estática de código (grep/read).
+> **Ruler for this measurement.** Worktree `/Users/rafaelmelgaco/DeskcommCRM-marca`,
+> branch `feat/marca-o-que-faltou`, SHA `8c7a8dc6`, working tree cleared at start
+> of the session. Everything below is static code reading (grep/read).
 >
-> **Alvo em movimento, declarado:** durante a redação a branch avançou para
-> `a875faa7`. `git diff --name-only 8c7a8dc6..a875faa7` devolve **um** arquivo,
-> `HANDOFF-marca-propria.md` — nenhum arquivo medido nesta página mudou, e as
-> citações de `HANDOFF-marca-propria.md:1038-1043` foram reconferidas no HEAD
-> novo (seguem nessas linhas). A medição vale para os dois SHAs. Também apareceu
-> `M tests/invariants/marca-logo.test.ts` no working tree, de outra sessão; não
-> foi tocado aqui.
-> **NÃO MEDIDO em banco:** nenhuma query foi executada, nenhum teste rodado — o
-> daemon do Docker está fora do ar (é a mesma razão pela qual a onda 7 não foi
-> feita). Toda afirmação sobre *comportamento em runtime* nesta página é
-> inferência a partir do código lido, e está marcada como tal onde importa.
+> **Moving target, declared:** during writing the branch advanced to
+> `a875faa7`. `git diff --name-only 8c7a8dc6..a875faa7` returns **a** file,
+> `HANDOFF-marca-propria.md` — no measured files on this page have changed, and the
+> quotes from `HANDOFF-marca-propria.md:1038-1043` were rechecked in HEAD
+> novo (follow these lines). The measurement is valid for both SHAs. Also appeared
+> `M tests/invariants/marca-logo.test.ts` in the working tree, from another session; no
+> was played here.
+> **NOT MEASURED in database:** no query was executed, no test was run — o
+> daemon from Docker is down (it's the same reason why wave 7 wasn't
+> done). Every statement about *runtime behavior* on this page is
+> inference from the read code, and is marked as such where it matters.
 
 ---
 
-## (a) O que medi
+## (a) What I measured
 
-### a.1 — A função morta e o que ela faz
+### a.1 — The dead function and what it does
 
-`runBudgetChecker()` está em
+`runBudgetChecker()` is in
 `/Users/rafaelmelgaco/DeskcommCRM-marca/workers/ai-budget-checker.cron.ts:114`.
 
-Ela faz **duas coisas distintas**, e a distinção é o eixo do desenho:
+It does **two distinct things**, and the distinction is the axis of the design:
 
-| # | O quê | Onde | Efeito |
+| # | What | Where | Effect |
 |---|---|---|---|
-| 1 | **Avisa** | `ai-budget-checker.cron.ts:147-198` | Emite `ai.budget_warning` no `event_log`, carimba `last_alarm_sent_at` (cooldown 24h, `:39` + `:145`) e dispara e-mail aos admins via `sendEmail` (`:179`) com o template `lib/email/templates/ai-budget-alarm` (`:20`) |
-| 2 | **Bloqueia** | `ai-budget-checker.cron.ts:201-226` | Em `pct >= 100`, escreve `is_throttled: true` **ou** `is_disabled: true` conforme `action_at_100pct` (`:202-204`), e emite `ai.budget_throttled` |
+| 1 | **Notifies** | `ai-budget-checker.cron.ts:147-198` | Emits `ai.budget_warning` in `event_log`, stamps `last_alarm_sent_at` (24h cooldown, `:39` + `:145`) and emails admins via `sendEmail` (`:179`) with template `lib/email/templates/ai-budget-alarm` (`:20`) |
+| 2 | **Blocks** | `ai-budget-checker.cron.ts:201-226` | At `pct >= 100`, writes `is_throttled: true` **or** `is_disabled: true` according to `action_at_100pct` (`:202-204`), and emits `ai.budget_throttled` |
 
-Portanto: **avisa E bloqueia**, e o bloqueio é uma escrita de flag — não uma
-recusa direta. Quem nega serviço é quem *lê* a flag. Isso é medido em a.3.
+Portanto: **warns AND blocks**, and blocking is a flag write — not a
+direct refusal. The person who denies service is the one who *reads* the flag. This is measured in a.3.
 
-Confirmação de que não há chamador: `grep -rn "runBudgetChecker"` devolve apenas
-a definição (`:114`), o comentário do cabeçalho (`:12`), duas chamadas em
-`scripts/qa-wave-11.ts:404` e `:441`, e a linha de dívida em
-`tests/unit/branding.test.ts:280`. Não há diretório em `app/api/v1/cron/` nem
-linha em `docker/scheduler/entrypoint.sh`.
+Confirmation that there is no caller: `grep -rn "runBudgetChecker"` returns only
+the definition (`:114`), the header comment (`:12`), two calls in
+`scripts/qa-wave-11.ts:404` and `:441`, and the debt line in
+`tests/unit/branding.test.ts:280`. There is no directory in `app/api/v1/cron/` nor
+line at `docker/scheduler/entrypoint.sh`.
 
-### a.2 — Quem grava o contador de gasto (a pergunta que decide tudo)
+### a.2 — Who records the expense counter (the question that decides everything)
 
-**O contador NÃO está travado em 0.** Ele é alimentado por gatilho Postgres,
-e desde 2026-07-30 alcança o runtime que realmente gasta.
+**Counter is NOT locked at 0.** It is powered by trigger Postgres,
+and since 2026-07-30 it reaches the runtime it actually spends.
 
-- Função do gatilho: `public.fn_update_budget_consumption()` —
-  `supabase/migrations/20260429140000_0022_ai_budget_trigger.sql:37-53`, hoje em
-  `supabase/baseline.sql:747-761`. Corpo: `insert ... on conflict do update set
+- Trigger function: `public.fn_update_budget_consumption()` —
+`supabase/migrations/20260429140000_0022_ai_budget_trigger.sql:37-53`, today in
+`supabase/baseline.sql:747-761`. Body: `insert ... on conflict do update set
   current_month_consumed_cents = current_month_consumed_cents + coalesce(NEW.cost_cents, 0)`.
-- Pendurada em `ai_invocations` (0022, `:57-61`) **e** em `llm_calls`
+- Hanging on `ai_invocations` (0022, `:57-61`) **and** on `llm_calls`
   (`supabase/migrations/20260730180000_0095_budget_conta_llm_calls.sql:15-18`,
-  espelhada em `baseline.sql:8640-8643`).
-- A 0095 existe exatamente porque **antes dela** o contador ficava em zero: o
-  gatilho só existia em `ai_invocations`, e o consumidor padrão
-  (`AGENT_DISPATCH_CONSUMER=engine`) grava em `llm_calls`. Está escrito na
-  própria migration, `0095:3-10`.
+mirrored in `baseline.sql:8640-8643`).
+- A 0095 exists exactly because **before it** the counter was at zero: the
+trigger only existed in `ai_invocations`, and the default consumer
+(`AGENT_DISPATCH_CONSUMER=engine`) writes to `llm_calls`. It is written in
+migration itself, `0095:3-10`.
 
-**Mas o contador não tem virada de mês.** Três medições, juntas:
+**But the counter doesn't have a month turn.** Three measurements, together:
 
-1. O gatilho **soma e nunca zera**, e não olha data —
-   `baseline.sql:751-760`. A 0140 diz isso com todas as letras:
+1. The trigger **adds up and never resets**, and doesn't look at the date —
+`baseline.sql:751-760`. 0140 says it clearly:
    `supabase/migrations/20260808050000_0140_orcamento_nao_conta_backfill.sql:6-9`
-   — *"soma `NEW.cost_cents` … **sem olhar a data da linha**"*.
-2. Quem deveria virar o mês é `runBudgetReset()`, em
-   `workers/ai-budget-reset.cron.ts:48` — que zera o contador (`:70`), avança
+— *"sum `NEW.cost_cents` … **without looking at the date on the line**"*.
+2. The one who should turn the month is `runBudgetReset()`, in
+`workers/ai-budget-reset.cron.ts:48` — which resets the counter (`:70`), advances
    `current_period_start` (`:71`) e baixa `is_throttled` (`:72`).
-   **`runBudgetReset()` também está morto**: `grep -rn "runBudgetReset"` só
-   encontra a definição e `scripts/qa-wave-11.ts:470`. Sem rota, sem linha no
+**`runBudgetReset()` is also dead**: `grep -rn "runBudgetReset"` only
+finds the definition and `scripts/qa-wave-11.ts:470`. No route, no line in
    scheduler.
-3. O único recomputo que roda em produção é o **apêndice do baseline** da 0140
-   (`supabase/baseline.sql:10304-10318`), que **atribui** (não soma) o gasto real
-   do mês corrente. Ele roda no `install.sh` e em **todo** `update.sh`.
+3. The only recomputation that runs in production is the **baseline appendix** of 0140
+(`supabase/baseline.sql:10304-10318`), which **attributes** (does not add) the actual expense
+of the current month. It runs on `install.sh` and **todo** `update.sh`.
 
-Logo, a semântica real de `current_month_consumed_cents` hoje é:
+Therefore, the real semantics of `current_month_consumed_cents` today is:
 
-> *gasto do mês corrente medido no instante do último `update.sh`, **mais** tudo
-> o que o gatilho somou desde então — atravessando viradas de mês sem zerar.*
+> *spending for the current month measured at the time of the last `update.sh`, **plus** everything
+> what the trigger has added since then — going through monthly turns without resetting.*
 
-Ele é exato logo depois de um `update.sh` e **deriva para cima** com o tempo.
-Quanto mais antiga a instalação, mais o número mente para mais.
+It is exact just after a `update.sh` and **drifts upward** with time.
+The older the installation, the more the number lies higher.
 
-`current_period_start` é pior: seu valor vem do DEFAULT da coluna no INSERT da
-linha (`baseline.sql:1057`), e o recomputo da 0140 atualiza **apenas**
-`current_month_consumed_cents` e `updated_at` (`baseline.sql:10315-10318`) —
-nunca o period_start. Como o reset está morto, **`current_period_start` fica
-congelado no mês em que a linha nasceu, para sempre.** A tela mostra esse valor
-cru: `components/ai/BudgetCard.tsx:68-70`, *"Período iniciado em
+`current_period_start` is worse: its value comes from the DEFAULT of the column in the INSERT of the
+line (`baseline.sql:1057`), and the recomputation of 0140 updates **only**
+`current_month_consumed_cents` and `updated_at` (`baseline.sql:10315-10318`) —
+never the period_start. Since reset is dead, **`current_period_start` is
+frozen in the month the line was born, forever.** The screen shows this value
+cru: `components/ai/BudgetCard.tsx:68-70`, *"Period starting in
 {status.current_period_start}"*.
 
-### a.3 — Quem LÊ `is_throttled` / `is_disabled` (o eixo do risco)
+### a.3 — Who READS `is_throttled` / `is_disabled` (the risk axis)
 
-Quatro leitores. **Três estão mortos ou depreciados; o quarto é a tela.**
+Four readers. **Three are dead or depreciated; the fourth is the screen.**
 
-| Leitor | Onde | Está vivo? | Medição |
+| Reader | Where | Are you alive? | Measurement |
 |---|---|---|---|
-| `checkTenantBudget` | `lib/ai/dispatcher/budget.ts:20`, chamado só em `lib/ai/dispatcher/index.ts:280` | **NÃO** | `lib/ai/dispatcher/index.ts:1-4` é `@deprecated … fora do caminho quente`. A rota que o acionava, `app/api/v1/cron/agent-dispatcher/route.ts:41-43`, é **no-op permanente** e devolve `ok({ skipped: true, deprecated: true })` |
-| `workers/ai-response-worker.ts:413` (`skip("budget_throttled")`) | worker legado | **NÃO** | `processMessageReceived` é importado **apenas** por testes (`tests/unit/ai-response-worker-*.test.ts`, `tests/unit/ai-response-bot-veto.test.ts`, `tests/unit/telemetria-diz-o-modelo-do-painel.test.ts`) e por `scripts/qa-wave-11.ts:499`. Nenhum chamador de produção |
-| `isBudgetExhausted` | `lib/ai/budget/check.ts:52` | **NÃO** | **Zero chamadores.** O único outro hit do grep é a string dentro de um regex em `scripts/qa-wave-11.ts:524` |
-| `BudgetCard` (badges) | `components/ai/BudgetCard.tsx:74-80` | **SIM** | Renderiza `<Badge>Desabilitado</Badge>` e `<Badge>Pausado</Badge>` a partir das flags, em `/app/ai/usage` |
+| `checkTenantBudget` | `lib/ai/dispatcher/budget.ts:20`, called only on `lib/ai/dispatcher/index.ts:280` | **NO** | `lib/ai/dispatcher/index.ts:1-4` is `@deprecated … fora do caminho quente`. The route that triggered it, `app/api/v1/cron/agent-dispatcher/route.ts:41-43`, is **permanent no-op** and returns `ok({ skipped: true, deprecated: true })` |
+| `workers/ai-response-worker.ts:413` (`skip("budget_throttled")`) | legacy worker | **NO** | `processMessageReceived` is imported **only** by tests (`tests/unit/ai-response-worker-*.test.ts`, `tests/unit/ai-response-bot-veto.test.ts`, `tests/unit/telemetria-diz-o-modelo-do-painel.test.ts`) and by `scripts/qa-wave-11.ts:499`. No production callers |
+| `isBudgetExhausted` | `lib/ai/budget/check.ts:52` | **NO** | **Zero callers.** The only other grep hit is the string inside a regex in `scripts/qa-wave-11.ts:524` |
+| `BudgetCard` (badges) | `components/ai/BudgetCard.tsx:74-80` | **YES** | Renders `<Badge>Desabilitado</Badge>` and `<Badge>Pausado</Badge>` from the flags, in `/app/ai/usage` |
 
-O runtime de produção é o agent-engine: `AGENT_DISPATCH_CONSUMER` faz default
-para `engine` (`.env.example:174`, `.env.hostgator.example:197`), e o cron nativo
-é no-op **em qualquer valor** (`app/api/v1/cron/agent-dispatcher/route.test.ts:5`).
+The production runtime is the agent-engine: `AGENT_DISPATCH_CONSUMER` defaults
+to `engine` (`.env.example:174`, `.env.hostgator.example:197`), and the native cron
+is no-op **at any value** (`app/api/v1/cron/agent-dispatcher/route.test.ts:5`).
 
-### a.4 — O enforcement que EXISTE e é vivo (sistema paralelo)
+### a.4 — Enforcement that EXISTS and is alive (parallel system)
 
-Há um **segundo** sistema de orçamento, independente do `ai_budgets`, e é ele
-que de fato pausa a IA hoje:
+There is a **second** budget system, independent of `ai_budgets`, and it is
+which actually pauses AI today:
 
 `lib/agent-engine/edge/llm/run-model-call.ts:116-142` — `assertBudget()`:
 
-- **Teto:** `organizations.settings.llm.monthly_budget_cents`
-  (`credentials.ts:102`, `:199`). O default é **`null`** (`credentials.ts:110`),
-  e `null` significa **sem limite**: `run-model-call.ts:117-119` retorna cedo.
-- **Gasto:** recomputado a cada chamada, direto da fonte —
+- **Ceiling:** `organizations.settings.llm.monthly_budget_cents`
+  (`credentials.ts:102`, `:199`). The default is **`null`** (`credentials.ts:110`),
+  and `null` means **no limit**: `run-model-call.ts:117-119` returns early.
+- **Spent:** recomputed with each call, direct from the source —
   `select coalesce(sum(cost_cents),0) from llm_calls where organization_id = $1
-  and created_at >= date_trunc('month', now())` (`:121-124`). **Sem estado, sem
-  deriva, sempre o mês corrente.**
-- **Bloqueio:** lança `LlmBudgetExceededError` **antes de qualquer byte ao
+  and created_at >= date_trunc('month', now())` (`:121-124`). **No status, no
+  drift, always the current month.**
+- **Block:** throws `LlmBudgetExceededError` **before any byte next
   provider** (`:141`).
-- **Aviso:** insere `agent_inbox_items` kind `budget_exceeded`, severity
-  `critical`, deduplicado por item aberto (`:130-140`).
+- **Warning:** enter `agent_inbox_items` kind `budget_exceeded`, severity
+  `critical`, deduplicated per open item (`:130-140`).
 
-Ou seja: os dois sistemas discordam em **tudo** — teto diferente, fonte de gasto
-diferente, default oposto (`null` = ilimitado vs `5000` = R$ 50).
+In other words: the two systems disagree on **everything** — different ceiling, source of expenditure
+different, opposite default (`null` = unlimited vs `5000` = R$50).
 
-### a.5 — `monthly_limit_cents`: definição, default e UI
+### a.5 — `monthly_limit_cents`: definition, default and UI
 
-- Coluna: `supabase/baseline.sql:1053` —
-  `"monthly_limit_cents" integer DEFAULT 5000 NOT NULL`. **Default R$ 50,00,
-  NOT NULL.** Ninguém "preenche" esse campo para ele existir: ele já vem
-  preenchido.
-- **Toda organização ganha uma linha** em `ai_budgets`: os blocos do apêndice
-  fazem `insert into public.ai_budgets ... select o.id from public.organizations o`
-  (`baseline.sql:8653-8657` e `:10304-10310`), no install **e** em todo update.
-- O scan do checker é `.gt("monthly_limit_cents", 0)`
-  (`ai-budget-checker.cron.ts:127`). Como o default é 5000 > 0, **toda
-  organização está no escopo do alarme por construção.**
-- UI: `/app/ai/usage` (`app/app/ai/usage/page.tsx`, gate `manager+` em `:26`) →
+- Column: `supabase/baseline.sql:1053` —
+  `"monthly_limit_cents" integer DEFAULT 5000 NOT NULL`. **Default R$50.00,
+  NOT NULL.** Nobody "fills in" this field for it to exist: it already comes
+  filled.
+- **Every organization gets a line** in `ai_budgets`: the appendix blocks
+  do `insert into public.ai_budgets ... select o.id from public.organizations o`
+  (`baseline.sql:8653-8657` and `:10304-10310`), do not install **e** in every update.
+- The checker scan is `.gt("monthly_limit_cents", 0)`
+  (`ai-budget-checker.cron.ts:127`). As the default is 5000 > 0, **all
+  organization is in scope of the construction alarm.**
+- UI: `/app/ai/usage` (`app/app/ai/usage/page.tsx`, gate `manager+` into `:26`) →
   `components/ai/BudgetCard.tsx` → `EditBudgetDialog` (`:80`) →
   `PATCH /api/v1/ai/budget` (`app/api/v1/ai/budget/route.ts:44`, gate `admin`
-  em `:46`). O schema aceita `monthly_limit_cents`, `alarm_threshold_pct` e
+  at `:46`). The schema accepts `monthly_limit_cents`, `alarm_threshold_pct` and
   `action_at_100pct` (`:21-32`).
-- Porta na navegação: `lib/navigation/registry.ts:338` → `/app/ai/usage`.
-  A Central de avisos tem porta própria: `registry.ts:305` → `/app/ai/inbox`.
+- Port in navigation: `lib/navigation/registry.ts:338` → `/app/ai/usage`.
+  The Notice Center has its own door: `registry.ts:305` → `/app/ai/inbox`.
 
-**Consequência medida:** a tela do tenant edita `ai_budgets.monthly_limit_cents`,
-que **nenhum caminho vivo lê para decidir**; o enforcement vivo lê
-`organizations.settings.llm.monthly_budget_cents`, que **não tem UI nenhuma** —
-o único escritor é `scripts/smoke-llm.ts:168`. O próprio repo está confuso sobre
-qual é canônico: `app/api/v1/admin/tenants/[id]/health/route.ts:184` comenta
-*"`monthly_budget_cents` → `monthly_limit_cents`: mesmo dado, nome real"* e lê a
-tabela.
+**Measured consequence:** tenant screen edits `ai_budgets.monthly_limit_cents`,
+that **no living path reads to decide**; live enforcement reads
+`organizations.settings.llm.monthly_budget_cents`, which **has no UI** —
+the only writer is `scripts/smoke-llm.ts:168`. The repo itself is confused about
+which is canonical: `app/api/v1/admin/tenants/[id]/health/route.ts:184` comments
+*"`monthly_budget_cents` → `monthly_limit_cents`: same data, real name"* and reads the
+table.
 
-### a.6 — Convenções de `app/api/v1/cron/` e do scheduler
+### a.6 — `app/api/v1/cron/` and scheduler conventions
 
-- São 16 rotas. **Não existe helper de auth compartilhado** — o guard é
-  copiado inline em todas, em 3 variantes sintáticas. As env vars são
-  `lib/env.ts:47` (`INTERNAL_SECRET`, obrigatória) e `:49`
+- There are 16 routes. **There is no shared auth helper** — guard is
+copied inline in all, in 3 syntactic variants. The env vars are
+`lib/env.ts:47` (`INTERNAL_SECRET`, mandatory) and `:49`
   (`INTERNAL_CRON_SECRET`, opcional, default `""`).
-- Guard canônico (variante majoritária, 10 rotas), verbatim de
+- Canonical Guard (majority variant, 10 routes), verbatim of
   `app/api/v1/cron/risk-watcher/route.ts:52-57`:
   ```ts
   const auth = req.headers.get("authorization") ?? "";
@@ -171,285 +171,285 @@ tabela.
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
   ```
-- Todas as 16 declaram `export const dynamic = "force-dynamic"`; **nenhuma**
-  declara `runtime`. Todas usam `ok()`/`fail()` de `lib/api/wrappers.ts` com
+- All 16 declare `export const dynamic = "force-dynamic"`; **none**
+  declares `runtime`. They all use `ok()`/`fail()` of `lib/api/wrappers.ts` with
   `requestId = randomUUID()`.
-- Padrão de robustez (`risk-watcher/route.ts:82-108`): teto de lote em
-  constante de módulo, `try/catch` **por item** para que um tenant ruim não
-  derrube a passada, contadores devolvidos no `ok()`, nunca `throw`.
-- Middleware: `lib/auth/public-paths.ts:16` já isenta `/^\/api\/v1\/cron\//` por
-  prefixo — rota nova não exige mudança lá.
-- **Agendamento é obrigatório e vigiado, sem allowlist.**
-  `tests/unit/cron-routes-scheduled.test.ts:58-66` compara *todo diretório* de
-  `app/api/v1/cron/` com os literais `api/v1/cron/<rota>` de
-  `docker/scheduler/entrypoint.sh`, nos dois sentidos. Não há mecanismo de
-  exceção. `tests/shell/scheduler-entrypoint.test.sh:59-62` repete a checagem
-  **contra o crontab gerado** (`pnpm test:shell`, gate `ci.yml:49-50`).
-  Precedente: cada feature com cron ganha também um caso "está agendado" no seu
-  próprio teste (`tests/unit/cron-contact-phones.test.ts:217-222`,
+- Robustness standard (`risk-watcher/route.ts:82-108`): batch ceiling in
+  module constant, `try/catch` **per item** so that a bad tenant cannot
+  drop the stride, counters returned at `ok()`, never `throw`.
+- Middleware: `lib/auth/public-paths.ts:16` already exempts `/^\/api\/v1\/cron\//` for
+  prefix — new route does not require change there.
+- **Scheduling is mandatory and supervised, without allowlist.**
+  `tests/unit/cron-routes-scheduled.test.ts:58-66` compares *every directory* of
+  `app/api/v1/cron/` with the literals `api/v1/cron/<rota>` of
+  `docker/scheduler/entrypoint.sh`, both ways. There is no mechanism for
+  exception. `tests/shell/scheduler-entrypoint.test.sh:59-62` repeats the check
+  **against the generated crontab** (`pnpm test:shell`, gate `ci.yml:49-50`).
+  Precedente: each feature with cron also gets a "is scheduled" case in its
+  test itself (`tests/unit/cron-contact-phones.test.ts:217-222`,
   `tests/unit/channel-health-aviso.test.ts:229-240`).
 
-### a.7 — `agent_inbox_items`: o precedente que existe
+### a.7 — `agent_inbox_items`: the precedent that exists
 
-- Vocabulário com `CHECK` reconstruído **num bloco único** —
-  `supabase/baseline.sql:9100-9140+`. O comentário em `:9124-9130` explica por
-  que é um bloco só: reconstruir a mesma constraint em N blocos quebra o
-  `update.sh` de clones (issue #159).
-- Espelho obrigatório em TypeScript: `lib/agent-engine/db/repository.ts:26-45`
-  (`InboxKind`), vigiado por
-  `tests/invariants/vocabulario-banco-x-typescript.test.ts` contra Postgres real
+- Vocabulary with `CHECK` reconstructed **in a single block** —
+  `supabase/baseline.sql:9100-9140+`. The comment at `:9124-9130` explains why
+  which is just one block: rebuilding the same constraint in N blocks breaks the
+  `update.sh` of clones (issue #159).
+- Mandatory mirror in TypeScript: `lib/agent-engine/db/repository.ts:26-45`
+  (`InboxKind`), watched by
+  `tests/invariants/vocabulario-banco-x-typescript.test.ts` against real Postgres
   (`repository.ts:16-19`).
-- Rótulo leigo obrigatório: `lib/ai/agent-inbox-copy.ts:20` — `KIND_LABEL` é
-  `satisfies Record<InboxKind, string>`, então **kind novo sem rótulo = erro de
+- Mandatory lay label: `lib/ai/agent-inbox-copy.ts:20` — `KIND_LABEL` is
+  `satisfies Record<InboxKind, string>`, then **kind new without label = error
   build** (`:12-19`).
-- **`budget_exceeded` já existe** (`baseline.sql:9108`, `repository.ts:30`) com
-  o rótulo *"O orçamento de IA foi atingido"* (`agent-inbox-copy.ts:24`). É
-  escrito hoje, em produção, por `assertBudget`. **Não existe** um kind de
-  *aviso* (80%) — só o de estouro.
-- Padrão de dedup do repo: `insert ... select ... where not exists (select 1
+- **`budget_exceeded` already exists** (`baseline.sql:9108`, `repository.ts:30`) with
+  the label *"AI budget has been reached"* (`agent-inbox-copy.ts:24`). It is
+  written today, in production, by `assertBudget`. **There is** a kind of
+  *warning* (80%) — only the overflow.
+- Repo dedup pattern: `insert ... select ... where not exists (select 1
   ... where kind = 'X' and status = 'open')` (`run-model-call.ts:130-140`).
 
-### a.8 — Eventos e o gate de consumidor
+### a.8 — Events and the consumer gate
 
-`ai.budget_warning`, `ai.budget_throttled` e `ai.budget_reset` **não têm nenhum
-leitor** fora de `scripts/qa-wave-11.ts`. Isso *não* reprova o gate:
-`tests/unit/evento-comando-tem-consumidor.test.ts:20-30` só exige consumidor para
-a família `*_requested` (comandos); estes são fatos. Mas pela doutrina do Sistema
-Vivo (invariante 3), fato que ninguém lê e que não chega à tela é estoque morto —
-tratado no desenho.
+`ai.budget_warning`, `ai.budget_throttled` and `ai.budget_reset` **do not have any
+reader** outside `scripts/qa-wave-11.ts`. This does *not* fail the gate:
+`tests/unit/evento-comando-tem-consumidor.test.ts:20-30` only requires consumer to
+the `*_requested` family (commands); these are facts. But by the doctrine of the System
+Alive (invariant 3), a fact that no one reads and that doesn't reach the screen is dead stock —
+treated in the drawing.
 
-*Achado lateral, fora do escopo, registrado para não se perder:* o KPI do painel
-de plataforma chama `admin.rpc("fn_admin_ai_budget_warning_count")`
-(`app/api/v1/admin/dashboard/kpis/route.ts:93-96`), e **essa função não existe em
-lugar nenhum do repositório** (grep global: 1 hit, a própria chamada). O código
-tem fallback silencioso (`:98-102`).
-
----
-
-## (b) O risco: o que se confirma e o que se desmente
-
-O risco herdado (`HANDOFF-marca-propria.md:1038-1043`) diz:
-
-> *"Numa instalação em que alguém preencheu `monthly_limit_cents` há meses — com
-> o contador travado em 0 — o primeiro tick estrangula a IA da organização, e o
-> cliente descobre por um agente que parou de responder no WhatsApp."*
-
-Três afirmações. Medindo uma a uma:
-
-### ❌ DESMENTIDO — "o contador travado em 0"
-
-Falso desde a migration 0095 (2026-07-30). O gatilho alimenta o contador a partir
-de `llm_calls`, que é a tabela do runtime de produção (a.2). O erro é **oposto**:
-o contador **não zera na virada do mês** e **deriva para cima**. Uma instalação
-que não roda `update.sh` há três meses compara ~três meses de gasto contra um
-teto **mensal**.
-
-Isso não torna o risco menor — torna-o **maior**, e por outra razão. A premissa
-"o contador é 0, então nada dispara" levaria a subestimar o primeiro tick. O
-número real é o que mais provavelmente está **acima** de 100%.
-
-### ❌ DESMENTIDO — "alguém preencheu `monthly_limit_cents`"
-
-Ninguém precisa preencher. `DEFAULT 5000 NOT NULL` (`baseline.sql:1053`), e todo
-`install.sh`/`update.sh` cria a linha para **toda** organização
-(`baseline.sql:10304-10310`). O escopo do alarme não é "quem configurou": é
-**todo mundo**, contra um teto de R$ 50/mês que ninguém escolheu.
-
-Um alarme a 80% de um número que o usuário nunca digitou é falso alarme **por
-construção**. Esta é a restrição de desenho mais importante desta página.
-
-### ❌ DESMENTIDO — "estrangula a IA / o agente para de responder no WhatsApp"
-
-Como consequência do primeiro tick, **não acontece**. Escrever `is_throttled`
-não nega serviço a ninguém numa instalação padrão: os três leitores que
-transformavam a flag em recusa estão mortos ou depreciados (a.3). O agente
-continua respondendo.
-
-**Mas o dano real não é menor — é outro, e em parte é pior:**
-
-1. **A tela passa a mentir.** `BudgetCard.tsx:76-77` pinta o badge **"Pausado"**
-   a partir de `is_throttled`. O primeiro tick escreve "Pausado" na tela do
-   tenant enquanto o agente atende normalmente. É o inverso do controle
-   decorativo: um *estado* decorativo — e um estado falso é pior que ausente,
-   porque quem o lê age sobre ele.
-2. **O estado não tem saída.** O **único** escritor de `is_throttled: false` em
-   todo o repositório é `workers/ai-budget-reset.cron.ts:72` — que também está
-   morto. O apêndice do baseline não toca a flag. Logo: **ligar o checker sem
-   ligar o reset cria um estado permanente do qual nada, nem o `update.sh`,
-   tira a instalação.** Este é o achado que mais muda a decisão.
-3. **E-mail crítico para todos os admins**, disparado de um contador que
-   super-conta, contra um teto que ninguém escolheu (`:179`).
-4. **Mina de efeito retardado.** No dia em que alguém reanimar
-   `ai-response-worker` ou `lib/ai/dispatcher`, a flag — travada em `true`
-   desde o primeiro tick — vira negação de serviço real e instantânea, sem que
-   nenhuma mudança daquele PR pareça tocar em orçamento.
-
-### Veredito
-
-O risco é **real e merece o rótulo de maior do plano**, mas a causa declarada
-está errada em todos os três termos. Corrigido:
-
-> Ligar `runBudgetChecker()` como está escreveria, na primeira passada, um estado
-> **permanente e falso** ("Pausado") na tela de praticamente toda organização —
-> a partir de um contador que super-conta e de um teto que ninguém escolheu —
-> sem nenhum caminho de volta, e deixando armada uma negação de serviço para
-> quem reanimar qualquer um dos três leitores hoje mortos.
-
-E há um defeito **pré-existente**, que a onda 7 não causou mas não pode ignorar
-(a.5): a tela de orçamento do tenant já é decorativa — ela edita um teto que
-nenhum caminho vivo consulta, enquanto o teto que realmente pausa a IA não tem
-UI. Alarmar sobre o teto errado só aprofundaria isso.
+*Side finding, outside the scope, recorded so as not to get lost:* the panel's KPI
+platform calls `admin.rpc("fn_admin_ai_budget_warning_count")`
+(`app/api/v1/admin/dashboard/kpis/route.ts:93-96`), and **this function does not exist in
+nowhere in the repository** (global grep: 1 hit, the call itself). The code
+has silent fallback (`:98-102`).
 
 ---
 
-## (c) O desenho escolhido
+## (b) The risk: what is confirmed and what is denied
 
-### c.0 — O princípio da escolha
+Inherited risk (`HANDOFF-marca-propria.md:1038-1043`) says:
 
-Duas frases guiam tudo:
+> *"In a facility where someone filled out `monthly_limit_cents` months ago — with
+> the counter stuck at 0 — the first tick strangles the organization's AI, and the
+> customer finds out from an agent that he has stopped responding on WhatsApp."*
 
-> **O que já está vivo e correto não se duplica: `assertBudget` já bloqueia, e
-> bloqueia certo. O que falta não é bloqueio — é aviso ANTES, e um número
-> honesto na tela.**
+Three statements. Measuring one by one:
 
-> **Não se agenda uma escrita que só pode produzir um estado falso e sem saída.**
+### ❌ DENIED — "the counter stuck at 0"
 
-### c.1 — A decisão central: o alarme NÃO escreve `is_throttled`/`is_disabled`
+False since migration 0095 (2026-07-30). The trigger powers the counter from
+from `llm_calls`, which is the production runtime table (a.2). The error is **opposite**:
+the counter **does not reset at the turn of the month** and **drifts upwards**. An installation
+who hasn't run `update.sh` in three months compares ~three months of spending against one
+**monthly ceiling**.
 
-O bloco `ai-budget-checker.cron.ts:201-226` **sai**, não é agendado.
+This doesn't make the risk smaller — it makes it **bigger**, and for another reason. The premise
+"the counter is 0 so nothing fires" would lead to underestimating the first tick. O
+real number is the one most likely to be **above** 100%.
 
-Defesa: uma escrita de flag só tem valor se alguém a lê para decidir. Medido
-(a.3): ninguém lê. O que a escrita produz hoje é exatamente e apenas (i) um badge
-falso e (ii) um estado sem volta. Agendá-la seria pagar o pior custo do
-bloqueio sem colher nenhum benefício dele. E o benefício pretendido — não estourar
-a fatura — **já existe e é melhor**: `assertBudget` recusa antes de qualquer byte
-ao provider, com gasto recomputado da fonte.
+### ❌ DENIED — "someone filled in `monthly_limit_cents`"
 
-Isto responde a pergunta do briefing "modo só observa numa primeira fase": sim,
-observa-only — mas não como fase tímida de um bloqueio que virá. É a forma
-**correta e final** desta peça, porque o bloqueio é responsabilidade de outra
-peça que já o exerce.
+Nobody needs to fill it out. `DEFAULT 5000 NOT NULL` (`baseline.sql:1053`), and all
+`install.sh`/`update.sh` creates the line for **every** organization
+(`baseline.sql:10304-10310`). The scope of the alarm is not "who configured it": it is
+**everyone**, against a ceiling of R$50/month that no one chose.
 
-### c.2 — A peça: um cron `ai-budget-watcher`, que também é o reset
+An alarm at 80% of a number that the user has never entered is a false alarm **because
+construction**. This is the most important design constraint on this page.
 
-Rota nova: `app/api/v1/cron/ai-budget-watcher/route.ts`, no padrão medido em a.6
-(`dynamic = "force-dynamic"`, guard inline fail-closed, `ok()/fail()` com
-`requestId`, teto de lote em constante, `try/catch` por organização, contadores
-no `ok()`).
+### ❌ DENIED — "strangles the AI / the agent stops responding on WhatsApp"
 
-Cada passada, por organização:
+As a consequence of the first tick, **does not happen**. Write `is_throttled`
+does not deny service to anyone in a standard installation: the three readers that
+they transformed the flag into refusal are dead or depreciated (a.3). The agent
+continues to respond.
 
-1. **Recomputa o gasto do mês da FONTE**, com exatamente a mesma query que o
-   enforcement vivo usa (`run-model-call.ts:121-124`):
+**But the real damage is not less — it is different, and in part it is worse:**
+
+1. **The screen starts to lie.** `BudgetCard.tsx:76-77` paints the badge **"Paused"**
+   from `is_throttled`. The first tick writes "Paused" on the screen.
+   tenant while the agent serves normally. It is the reverse of control
+   decorativo: a decorative *state* — and a false state is worse than absent,
+because whoever reads it acts on it.
+2. **The state has no way out.** `is_throttled: false`'s **only** writer in
+   the entire repository is `workers/ai-budget-reset.cron.ts:72` — which is also
+   dead. The baseline appendage does not touch the flag. Logo: **turn on the checker without
+   turning on reset creates a permanent state from which nothing, not even `update.sh`,
+   remove the installation.** This is the finding that most changes the decision.
+3. **Critical email to all admins**, triggered by a counter that
+   super-count, against a ceiling that no one chose (`:179`).
+4. **Delayed effect mine.** The day someone revives
+   `ai-response-worker` or `lib/ai/dispatcher`, the flag — stuck at `true`
+   from the first tick — becomes real and instantaneous denial of service, without
+   No change to that PR seems to affect the budget.
+
+### Verdict
+
+The risk is **real and deserves the label of greatest in the plan**, but the declared cause
+is wrong on all three counts. Fixed:
+
+> Call `runBudgetChecker()` as is would write, on the first pass, a status
+> **permanent and false** ("Paused") on the screen of virtually every organization —
+> from an accountant who overcounts and a roof that no one chose —
+> without any way back, and leaving a denial of service armed for
+> whoever revives any of the three readers who died today.
+
+And there is a **pre-existing** defect, which wave 7 did not cause but cannot ignore
+(a.5): the tenant's budget screen is already decorative — it edits a ceiling that
+no living path queries, while the ceiling that actually pauses the AI has no
+UI. Alarming about the wrong ceiling would only deepen this.
+
+---
+
+## (c) The chosen design
+
+### c.0 — The principle of choice
+
+Two phrases guide everything:
+
+> **What is already alive and correct is not duplicated: `assertBudget` already blocks, and
+> blocks right. What's missing is not blocking — it's warning BEFORE, and a number
+> honest on screen.**
+
+> **Do not schedule a write that can only produce a false and dead-end state.**
+
+### c.1 — The central decision: the alarm does NOT write `is_throttled`/`is_disabled`
+
+The block `ai-budget-checker.cron.ts:201-226` **exits**, is not scheduled.
+
+Defesa: a flag writing only has value if someone reads it to decide. Measured
+(a.3): nobody reads. What writing produces today is exactly and only (i) a badge
+false and (ii) a state of no return. To schedule it would be to pay the worst cost of the year.
+blockade without reaping any benefit from it. And the intended benefit — not bursting
+the invoice — **already exists and is better**: `assertBudget` refuses before any byte
+to the provider, with expenses recomputed from the source.
+
+This answers the question from the briefing "only observe mode in the first phase": yes,
+observe-only — but not as a timid phase of a coming lockdown. It's the shape
+**correct and final** of this piece, because blocking is someone else's responsibility
+piece that already exercises it.
+
+### c.2 — The part: a cron `ai-budget-watcher`, which is also the reset
+
+New route: `app/api/v1/cron/ai-budget-watcher/route.ts`, in the pattern measured in a.6
+(`dynamic = "force-dynamic"`, inline fail-closed guard, `ok()/fail()` with
+`requestId`, constant batch ceiling, `try/catch` per organization, counters
+at `ok()`).
+
+Each pass, by organization:
+
+1. **Recomputes the month's expense from the SOURCE**, with exactly the same query as the
+   active enforcement uses (`run-model-call.ts:121-124`):
    `sum(cost_cents) from llm_calls where organization_id = $1 and created_at >= date_trunc('month', now())`.
-2. **Grava** o resultado em `current_month_consumed_cents` e ajusta
-   `current_period_start` para `date_trunc('month', now())`.
-3. **Decide o aviso** comparando com o teto (regra em c.3).
-4. **Nunca** toca `is_throttled` / `is_disabled` — exceto uma vez, na migration
-   de saneamento (c.6).
+2. **Write** the result to `current_month_consumed_cents` and adjust
+   `current_period_start` to `date_trunc('month', now())`.
+3. **Decides the warning** compared to the ceiling (rule in c.3).
+4. **Never** plays `is_throttled` / `is_disabled` — except once, during migration
+   of sanitation (c.6).
 
-Por que o recomputo substitui o reset em vez de agendar `runBudgetReset()`:
-`ai-budget-reset.cron.ts:70` zera o contador **incondicionalmente**. Rodando pela
-primeira vez no meio de um mês (que é o caso de toda instalação existente, já que
-`current_period_start` está congelado no mês da instalação — a.2), ele
-**descartaria o gasto do mês em curso** e passaria a sub-contar. Trocar um erro
-para-mais por um erro para-menos não é conserto. O recomputo derivado não tem
-virada de mês para errar: ele é sempre o mês corrente.
+Why does recompute override reset instead of scheduling `runBudgetReset()`:
+`ai-budget-reset.cron.ts:70` resets the counter **unconditionally**. Rolling around
+first time in the middle of a month (which is the case with every existing installation, as
+`current_period_start` is frozen in the month of installation — a.2), it
+**I would discard the current month's expense** and start undercounting. Swap an error
+an overestimate for an underestimate is not a fix. The derived recomputation does not have
+change of month to make a mistake: it is always the current month.
 
-Efeito colateral bom: o gatilho continua somando entre os ticks, **sobre uma base
-correta**, então o número fica certo entre passadas e se re-ancora a cada tick. A
-deriva de virada de mês fica limitada à cadência do cron.
+Nice side effect: trigger keeps adding up between ticks, **on a
+correct**, so the number stays right between passes and re-anchors itself with each tick. A
+month turn drift is limited to the cron cadence.
 
-`workers/ai-budget-reset.cron.ts` é **apagado** no mesmo commit. Deixá-lo seria
-manter um segundo worker morto com semântica conflitante — a exata condição que
-produziu esta onda.
+`workers/ai-budget-reset.cron.ts` is **deleted** in the same commit. Leaving him would be
+keep a second worker dead with conflicting semantics — the exact condition that
+produced this wave.
 
-**Cadência:** `23 * * * *` (de hora em hora, minuto deslocado para não competir
-com os crons de minuto). Justificativa: o teto de deriva de virada de mês passa
-a ser 1 hora, e a "regra do tempo" da doutrina não pede realtime aqui — não há
-ação irreversível, só observação.
+**Cadence:** `23 * * * *` (hourly, minute offset to not compete
+with minute crons). Justification: the month-end drift ceiling passes
+to be 1 hour, and the doctrine's "time rule" does not call for realtime here — there is no
+irreversible action, observation only.
 
-**Elegância considerada e recusada:** a solução mais bonita seria tornar
-`current_month_consumed_cents` puramente derivada — `getBudgetStatus`
-(`lib/ai/budget/check.ts:64`) recomputando na leitura, e a coluna deixando de
-existir. Recusada nesta onda porque alcançaria três caminhos de leitura
+**Elegance considered and rejected:** the most beautiful solution would be to make
+`current_month_consumed_cents` purely derived — `getBudgetStatus`
+(`lib/ai/budget/check.ts:64`) recomputing on reading, and the column no longer
+exist. Refused in this wave because it would reach three reading paths
 (`app/app/ai/usage/page.tsx:7`, `app/api/v1/admin/dashboard/kpis/route.ts:210`,
-`app/api/v1/admin/tenants/[id]/health/route.ts:185`) e um invariante
-(`tests/invariants/orcamento-apos-backfill.test.ts`), trocando um raio de
-impacto pequeno por um grande. Fica declarado como o passo seguinte natural, não
-como dívida oculta.
+`app/api/v1/admin/tenants/[id]/health/route.ts:185`) and an invariant
+(`tests/invariants/orcamento-apos-backfill.test.ts`), changing a radius of
+small impact for a big one. It is declared as the natural next step, not
+as hidden debt.
 
-### c.3 — O teto: alarme só sobre limite DELIBERADO
+### c.3 — The ceiling: alarm only on DELIBERATE limit
 
-Este é o ponto que impede o falso alarme em massa.
+This is the point that prevents mass false alarm.
 
-**Regra:** o watcher só avisa quando a organização **escolheu** um teto. Como
-`DEFAULT 5000 NOT NULL` torna "escolhido" e "nunca tocado" indistinguíveis pelo
-valor, a escolha vira um fato explícito:
+**Rule:** the watcher only warns when the organization **chose** a ceiling. How
+`DEFAULT 5000 NOT NULL` makes "chosen" and "never touched" indistinguishable by the
+value, the choice becomes an explicit fact:
 
-- Coluna nova `ai_budgets.limit_set_at timestamptz null`.
-- Escrita **apenas** por `PATCH /api/v1/ai/budget`
-  (`app/api/v1/ai/budget/route.ts:69-70`), quando `monthly_limit_cents` vem no
-  payload — isto é, quando um `admin` salvou o valor pela tela.
-- `limit_set_at is null` → **o watcher recomputa o gasto e não avisa nada.**
+- New column `ai_budgets.limit_set_at timestamptz null`.
+- Written **only** by `PATCH /api/v1/ai/budget`
+  (`app/api/v1/ai/budget/route.ts:69-70`), when `monthly_limit_cents` comes in
+  payload — that is, when a `admin` saved the value across the screen.
+- `limit_set_at is null` → **the watcher recomputes the expense and does not notify anything.**
 
-Alternativa considerada e recusada: usar o teto que já vincula
-(`organizations.settings.llm.monthly_budget_cents`, default `null` = exatamente
-"ninguém escolheu"). É mais elegante e resolveria o opt-in sem migration — mas
-esse campo **não tem UI** (a.5), então o alarme falaria de um número que o
-usuário não consegue ver nem mudar, violando o invariante 6. Reconciliar os dois
-tetos é trabalho real e arriscado (fazer `assertBudget` ler
-`monthly_limit_cents`, cujo default é R$ 50, ligaria negação de serviço de
-verdade para todo mundo — exatamente a catástrofe temida). Fica **declarado como
-item próprio**, fora desta onda, em c.7.
+Alternative considered and rejected: using the ceiling that already binds
+(`organizations.settings.llm.monthly_budget_cents`, default `null` = exactly
+"no one chose"). It's more elegant and would solve opt-in without migration — but
+this field **does not have a UI** (a.5), so the alarm would speak of a number that the
+user can neither see nor change, violating invariant 6. Reconcile the two
+ceilings is real and risky work (make `assertBudget` read
+`monthly_limit_cents`, which defaults to R$50, would trigger denial of service
+true for everyone — exactly the catastrophe feared). It is **declared as
+own item**, outside this wave, in c.7.
 
-Portanto o alarme desta onda é honestamente **advisory**: *"você passou de X% do
-teto que você definiu"*. Isso tem valor sozinho — o teto existe para evitar
-surpresa na fatura, e avisar já evita a surpresa.
+So the alarm for this wave is honestly **advisory**: *"you've passed X% of
+ceiling you set"*. This has value alone — the ceiling exists to prevent
+surprise on the invoice, and warning already avoids the surprise.
 
-### c.4 — O destino do aviso: a Central, não o e-mail
+### c.4 — The destination of the notice: the Center, not the email
 
-Ordem de prioridade deliberada, seguindo a doutrina de QA Visual (envs opcionais
-ausentes é o estado real de um primeiro deploy — `RESEND_API_KEY` não existe):
+Deliberate priority order, following Visual QA doctrine (optional envs
+missing is the actual state of a first deployment — `RESEND_API_KEY` does not exist):
 
-1. **`agent_inbox_items`, kind novo `budget_warning`** — o destino primário.
-   Severity `warn` (não `critical`: nada parou).
-   - Dedup pelo padrão do repo: `insert ... where not exists (... kind =
-     'budget_warning' and status = 'open')` (`run-model-call.ts:130-140`). Isso
-     **substitui** o cooldown de 24h por `last_alarm_sent_at`
-     (`ai-budget-checker.cron.ts:39`, `:145`) — um item aberto já é o estado
-     "esta org já foi avisada", e é o padrão que o engine usa.
-   - Corpo carrega os números (gasto, teto, pct, período) para o humano decidir
-     sem ir cavar.
-   - Contrato do vocabulário (a.7): entra no bloco **único** do CHECK em
-     `baseline.sql:9104`, em `InboxKind` (`repository.ts:26`) e em `KIND_LABEL`
-     (`agent-inbox-copy.ts:20`) na **mesma** mudança.
-   - Rótulo proposto: `budget_warning: "O gasto de IA passou do aviso que você
-     definiu"` — diz o que aconteceu, não que algo parou (contraste deliberado
-     com `budget_exceeded: "O orçamento de IA foi atingido"`).
+1. **`agent_inbox_items`, new kind `budget_warning`** — the primary target.
+   Severity `warn` (not `critical`: nothing stopped).
+   - Dedup by repo default: `insert ... where not exists (... kind =
+     'budget_warning' and status = 'open')` (`run-model-call.ts:130-140`). This
+     **replaces** the 24h cooldown with `last_alarm_sent_at`
+     (`ai-budget-checker.cron.ts:39`, `:145`) — an open item is already in the state
+     "this org has already been warned", and is the default that the engine uses.
+   - Body carries the numbers (spending, ceiling, pct, period) for the human to decide
+     without going digging.
+   - Vocabulary contract (a.7): enters the **single** CHECK block in
+`baseline.sql:9104`, `InboxKind` (`repository.ts:26`) and `KIND_LABEL`
+(`agent-inbox-copy.ts:20`) in the **same** change.
+   - Proposed label: `budget_warning: "O gasto de IA passou do aviso que você
+     definiu"` — says what happened, not that something stopped (deliberate contrast
+with `budget_exceeded: "O orçamento de IA foi atingido"`).
 2. **E-mail**, best-effort, reaproveitando `lib/email/templates/ai-budget-alarm`
-   e o `try/catch` que já existe (`ai-budget-checker.cron.ts:190-195`). Falha de
-   e-mail **nunca** derruba a passada. Agendar esta rota é o que retira a entrada
-   de dívida em `tests/unit/branding.test.ts:280` — a allowlist só encolhe.
-3. **`event_log` `ai.budget_warning`**, mantido para auditoria/realtime.
+and the `try/catch` that already exists (`ai-budget-checker.cron.ts:190-195`). Failure of
+email **never** breaks stride. Scheduling this route is what takes the entry away
+of debt at `tests/unit/branding.test.ts:280` — the allowlist only shrinks.
+3. **`event_log` `ai.budget_warning`**, retained for auditing/realtime.
 
-### c.5 — O laço se fecha: quem FECHA o aviso
+### c.5 — The loop closes: whoever CLOSES the warning
 
-Sem isto o item seria uma demanda sem próximo passo (invariante 4). Na mesma
-passada, para cada org com item `budget_warning` **aberto** cujo `pct` recomputado
+Without this, the item would be a demand with no next step (invariant 4). In the same
+passed, for each org with item `budget_warning` **open** whose `pct` recomputed
 caiu **abaixo** do `alarm_threshold_pct`, o watcher:
 
-- fecha o item (`status` → resolvido, pelo mesmo caminho que a Central usa), e
+- closes the item (`status` → resolved, using the same path that the Center uses), and
 - emite `ai.budget_recovered`.
 
-Isso acontece naturalmente na virada do mês (o recomputo devolve o gasto do novo
-mês) e quando o admin **aumenta o teto** pela tela. O aviso, portanto, se
-retrata sozinho e a retratação é visível.
+This happens naturally at the turn of the month (the recomputation returns the expense of the new
+month) and when the admin **raises the ceiling** on the screen. The warning, therefore, if
+portrays alone and the retraction is visible.
 
-### c.6 — Saneamento único: desarmar a mina
+### c.6 — Single sanitation: disarm the mine
 
-Uma migration versionada + apêndice idempotente no baseline, que roda uma vez em
-todo clone:
+A versioned migration + idempotent appendix in the baseline, which runs once in
+every clone:
 
 ```sql
 -- Nenhum caminho vivo lê estas flags, e o ÚNICO escritor de `false`
@@ -459,55 +459,55 @@ todo clone:
 update public.ai_budgets set is_throttled = false where is_throttled;
 ```
 
-`is_disabled` **não** é tocado: ele significa "um admin desligou", e é o próprio
-`runBudgetReset` que se recusava a limpá-lo (`ai-budget-reset.cron.ts:6-7`).
-Limpá-lo religaria IA que alguém desligou de propósito.
+`is_disabled` **not** is played: it means "an admin has hung up", and it is the
+`runBudgetReset` who refused to clean it (`ai-budget-reset.cron.ts:6-7`).
+Cleaning it would turn back on AI that someone turned off on purpose.
 
-A mesma migration adiciona `limit_set_at` (c.3) e o kind `budget_warning` (c.4),
-com backfill deliberado: `limit_set_at` nasce `null` para todos — inclusive para
-quem tem `monthly_limit_cents` diferente de 5000. **Escolha consciente:** inferir
-"deliberado" de "≠ default" reintroduz o palpite que este desenho existe para
-eliminar, e o custo do erro é assimétrico (um alarme a menos é silêncio; um
-alarme a mais numa primeira impressão é abandono). Quem quiser o aviso salva o
-teto uma vez na tela — e a tela pode dizer isso.
+The same migration adds `limit_set_at` (c.3) and the kind `budget_warning` (c.4),
+with deliberate backfill: `limit_set_at` is born `null` for everyone — including
+who has `monthly_limit_cents` different from 5000. **Conscious choice:** infer
+"deliberate" of "≠ default" reintroduces the guess that this design exists to
+eliminate, and the error cost is asymmetric (one less alarm is silence; one less
+too much alarm on a first impression is abandonment). Anyone who wants the warning saves the
+ceiling once on the screen — and the screen can tell you that.
 
-### c.7 — Kill switch, e o que aparece quando falta
+### c.7 — Kill switch, and what appears when it is missing
 
 - `AI_BUDGET_ALARM_ENABLED`, default **`"true"`**. Em `lib/env.ts`,
-  `.env.example` e `.env.hostgator.example` (DoD 9). Default que não quebra
-  `.env` antigo (doutrina de packaging).
-- Quando `false`: a rota **ainda responde 200**, com
+`.env.example` and `.env.hostgator.example` (DoD 9). Default that doesn't break
+  an old `.env` (packaging doctrine).
+- When `false`: the route **still responds 200**, with
   `ok({ skipped: true, reason: "disabled" })` — precedente literal em
-  `app/api/v1/cron/agent-dispatcher/route.ts:43`. Um cron que passa a dar 4xx
-  parece quebrado no log do operador.
-- **O que aparece quando falta:** o `ok()` de toda passada devolve `enabled`,
-  `scanned`, `recomputed`, `avisados`, `fechados` e `sem_teto_deliberado`. O
-  operador vê o estado da chave na resposta do próprio cron, sem precisar
+`app/api/v1/cron/agent-dispatcher/route.ts:43`. A cron that starts giving 4xx
+appears broken in the operator log.
+- **What appears when missing:** the `ok()` of every pass returns `enabled`,
+`scanned`, `recomputed`, `avisados`, `fechados` and `sem_teto_deliberado`. THE
+operator sees the state of the key in the cron response itself, without needing to
   adivinhar.
-- Deliberadamente **não** existe um modo `bloqueia`. Oferecer a opção enquanto
-  nenhum consumidor vivo lê a flag seria um controle decorativo — o defeito que
-  este desenho inteiro existe para não repetir.
+- There is deliberately **not** a `bloqueia` mode. Offer the option while
+no living consumer reads the flag would be a decorative control — the defect that
+This entire drawing exists not to be repeated.
 
-**O que promoveria para bloqueio, escrito para não virar promessa vaga:** (i) um
-consumidor vivo e nomeado que leia a decisão no caminho quente; (ii) o teto da
-tela e o teto que vincula reconciliados num só campo, com opt-in explícito;
-(iii) o caminho de volta (desbloqueio na virada do mês) provado em `pnpm test:db`
-**antes** do caminho de ida. Enquanto (i) não existir, promover é construir a
-mina de novo.
+**What would you promote for blocking, written so as not to become a vague promise:** (i) a
+living and named consumer who reads the decision in the hot path; (ii) the ceiling of
+screen and the ceiling that connects reconciled in a single field, with explicit opt-in;
+(iii) the way back (unlocking at the turn of the month) proven in `pnpm test:db`
+**before** the outward journey. As long as (i) does not exist, promoting is building the
+mine again.
 
-### c.8 — Itens declarados, fora desta onda
+### c.8 — Items declared, outside this wave
 
-Não são dívida oculta; são defeitos medidos que esta onda não conserta:
+They are not hidden debt; These are measured defects that this wave does not fix:
 
-1. **Dois tetos divergentes** (a.5): a tela edita `ai_budgets.monthly_limit_cents`
-   (sem efeito); o enforcement lê `organizations.settings.llm.monthly_budget_cents`
-   (sem UI). Reconciliar exige decidir qual sobrevive e migrar dados — e a direção
-   ingênua liga negação de serviço para todo mundo.
-2. **Badge "Pausado"/"Desabilitado" sem produtor vivo**
-   (`BudgetCard.tsx:74-80`). Depois de c.6 o badge fica corretamente apagado,
-   mas continua ligado a uma flag que nada escreve. O certo é apontá-lo para o
-   que o caminho vivo produz: um `budget_exceeded` aberto.
-3. **`fn_admin_ai_budget_warning_count` não existe** (a.8).
+1. **Two divergent ceilings** (a.5): the screen edits `ai_budgets.monthly_limit_cents`
+(no effect); enforcement reads `organizations.settings.llm.monthly_budget_cents`
+(no UI). Reconciling requires deciding which survives and migrating data — and the direction
+naively turns on denial of service for everyone.
+2. **"Pausado"/"Desabilitado" badge without an active producer**
+(`BudgetCard.tsx:74-80`). After c.6 the badge is correctly erased,
+but it remains linked to a flag that writes nothing. The right thing to do is point it to the
+that the living path produces: an open `budget_exceeded`.
+3. **`fn_admin_ai_budget_warning_count` does not exist** (a.8).
 
 ---
 
@@ -517,173 +517,173 @@ Não são dívida oculta; são defeitos medidos que esta onda não conserta:
 Living System Checklist — cron ai-budget-watcher (alarme de orçamento de IA)
 ```
 
-**1. Quem me alimenta?**
-Três fontes reais, nomeadas:
-(i) `public.llm_calls` — linhas gravadas pelo agent-engine em
-`lib/agent-engine/edge/llm/run-model-call.ts` após cada chamada ao provider; é a
-**mesma** tabela e o **mesmo** recorte que `assertBudget` já agrega
+**1. Who feeds me?**
+Three real sources, named:
+(i) `public.llm_calls` — lines written by the agent-engine in
+`lib/agent-engine/edge/llm/run-model-call.ts` after each call to the provider; is the
+**same** table and the **same** cutout that `assertBudget` already adds
 (`run-model-call.ts:120-125`).
 (ii) `ai_budgets.monthly_limit_cents` / `alarm_threshold_pct` / `limit_set_at` —
 escritos por `PATCH /api/v1/ai/budget` (`app/api/v1/ai/budget/route.ts:69-74`),
-acionado por `EditBudgetDialog` em `components/ai/BudgetCard.tsx:155`.
+triggered by `EditBudgetDialog` in `components/ai/BudgetCard.tsx:155`.
 (iii) O disparo: a linha `23 * * * *|60|api/v1/cron/ai-budget-watcher` no
-`CRONS` de `docker/scheduler/entrypoint.sh:43-60`, executada pelo busybox crond
-do serviço `scheduler`.
+`CRONS` by `docker/scheduler/entrypoint.sh:43-60`, run by busybox crond
+of the service `scheduler`.
 
-**2. Quem eu alimento?**
+**2. Who do I feed?**
 (i) `agent_inbox_items` (kind `budget_warning`) → consumido pela Central de
-avisos em `app/app/ai/inbox/page.tsx`, rotulado por `KIND_LABEL` em
+warnings in `app/app/ai/inbox/page.tsx`, labeled by `KIND_LABEL` in
 `lib/ai/agent-inbox-copy.ts:20`.
 (ii) `ai_budgets.current_month_consumed_cents` + `current_period_start` → lidos
-por `getBudgetStatus` (`lib/ai/budget/check.ts:64`) → renderizados por
-`components/ai/BudgetCard.tsx:57-58` e `:68-70`; e por
+by `getBudgetStatus` (`lib/ai/budget/check.ts:64`) → rendered by
+`components/ai/BudgetCard.tsx:57-58` and `:68-70`; and for
 `app/api/v1/admin/dashboard/kpis/route.ts:210` e
 `app/api/v1/admin/tenants/[id]/health/route.ts:185`.
-(iii) `sendEmail` (`lib/email/resend.ts`) com `lib/email/templates/ai-budget-alarm`.
+(iii) `sendEmail` (`lib/email/resend.ts`) with `lib/email/templates/ai-budget-alarm`.
 (iv) `event_log`, via a RPC `emit_event` (`ai-budget-checker.cron.ts:98-104`).
 
-**3. Que registro eu emito?**
+**3. What registration do I issue?**
 `event_log`: `ai.budget_warning` e `ai.budget_recovered` (fatos — isentos do gate
-de `tests/unit/evento-comando-tem-consumidor.test.ts:20-30`, que só cobra
-consumidor de `*_requested`). `logger.warn`/`logger.error` com `requestId`, no
-padrão de `risk-watcher/route.ts:102-106`. E os contadores no corpo do `ok()`
-(c.7), que é o que o operador lê no log do scheduler.
+from `tests/unit/evento-comando-tem-consumidor.test.ts:20-30`, which only charges
+consumer of `*_requested`). `logger.warn`/`logger.error` with `requestId`, in
+default to `risk-watcher/route.ts:102-106`. And the counters on `ok()`'s body
+(c.7), which is what the operator reads in the scheduler log.
 
-**4. Onde eu apareço na tela?**
-Duas telas reais, hoje existentes: `/app/ai/inbox` (a Central), onde o item
-aparece com o rótulo de `KIND_LABEL`; e `/app/ai/usage`, onde a barra e o texto
-"Período iniciado em" de `components/ai/BudgetCard.tsx:68-70` passam a ser
-verdadeiros **pela primeira vez** — hoje o período está congelado no mês da
-instalação (a.2).
+**4. Where do I appear on screen?**
+Two real screens that already exist: `/app/ai/inbox` (the Notice Center), where the item
+appears with the label `KIND_LABEL`; and `/app/ai/usage`, where the slash and text
+"Period starting in" from `components/ai/BudgetCard.tsx:68-70` becomes
+true **for the first time** — today the period is frozen in the month of
+installation (a.2).
 
-**5. Por qual porta se chega?**
-Portas já declaradas, nenhuma nova: `lib/navigation/registry.ts:305` →
+**5. Which door do you get to?**
+Ports already declared, no new ones: `lib/navigation/registry.ts:305` →
 `/app/ai/inbox`; `lib/navigation/registry.ts:338` → `/app/ai/usage`. Nada a
 acrescentar em `tests/unit/navegacao-completude.test.ts`.
 
-**6. Qual meu anti-morte?**
-O próprio cron é o anti-morte do orçamento: antes dele, "ninguém avisou" era
-indistinguível de "ninguém passou do teto" — o modo de falha silencioso descrito
-em `risk-watcher/route.ts:26-32`. A garantia de que ele roda é mecânica, não
+**6. What's my anti-death?**
+Cron itself is the anti-death of the budget: before it, "no one warned" was
+indistinguishable from "no one passed the ceiling" — the silent failure mode described
+at `risk-watcher/route.ts:26-32`. The guarantee that it runs is mechanical, not
 documental: `tests/unit/cron-routes-scheduled.test.ts:58-66` reprova o CI se a
-rota existir sem linha no crontab, sem allowlist (a.6).
-Para o **item** de aviso, o anti-morte é c.5: o watcher fecha o item quando o pct
-cai, então ele não fica aberto para sempre nem exige gesto humano para sumir.
+route exists without line in crontab, without allowlist (a.6).
+For the warning **item**, the anti-death is c.5: the watcher closes the item when the pct
+falls, so it doesn't stay open forever nor does it require a human gesture to disappear.
 
-**7. Onde se configura?**
-Teto e limiar: `/app/ai/usage` → `EditBudgetDialog` → `PATCH /api/v1/ai/budget`
-(admin, `route.ts:46`). Ver e mudar, na mesma tela.
-Chave geral: `AI_BUDGET_ALARM_ENABLED` em `lib/env.ts`, `.env.example` e
+**7. Where is it configured?**
+Ceiling and threshold: `/app/ai/usage` → `EditBudgetDialog` → `PATCH /api/v1/ai/budget`
+(admin, `route.ts:46`). See and change, on the same screen.
+General key: `AI_BUDGET_ALARM_ENABLED` in `lib/env.ts`, `.env.example` and
 `.env.hostgator.example`.
-Falha visível: o `ok()` de cada passada devolve `enabled` e
-`sem_teto_deliberado`, então "não recebo aviso" tem resposta observável em vez
-de virar mistério. É a correção direta do controle decorativo descrito em
+Visible failure: the `ok()` of each pass returns `enabled` and
+`sem_teto_deliberado`, so "I get no warning" has observable response instead
+to become a mystery. It is the direct correction of the decorative control described in
 `docker/scheduler/entrypoint.sh:29-33`.
 
-**8. Qual a continuidade?**
-IA→humano: o item da Central entrega **contexto pronto** — gasto, teto, pct e
-período no corpo —, não um ping que obriga o humano a ir procurar. É a diferença
-que o invariante 2 nomeia (transferir contexto, não custo).
-Humano→IA: o admin responde pela tela, e a resposta é estruturada, não texto —
-aumentar o teto em `PATCH /api/v1/ai/budget` faz a passada seguinte fechar o item
-sozinha (c.5). Resolver o item na Central é o "eu já sei", e como o dedup é por
-item **aberto**, resolver reabilita um aviso futuro.
+**8. What is the continuity?**
+AI→human: the Central item delivers **ready context** — expense, ceiling, pct and
+period in the body —, not a ping that forces the human to go look for it. It's the difference
+that invariant 2 names (transfer context, not cost).
+Human→AI: the admin responds via screen, and the response is structured, not text —
+increasing the ceiling by `PATCH /api/v1/ai/budget` makes the next pass close the item
+alone (c.5). Solving the item in the Central is "I already know", and as the dedup is by
+item **open**, resolve reactivates a future warning.
 
-**9. Qual meu laço de retorno? (o que muda quando eu erro)**
-Dois modos de erro, com retorno concreto em cada:
+**9. What is my return loop? (which changes when I make a mistake)**
+Two error modes, with concrete feedback in each:
 
-- **Aviso errado (avisei e o gasto estava bom).** A causa possível é um número
-  ruim no banco. O retorno é estrutural, não humano: a passada seguinte
-  **sobrescreve** `current_month_consumed_cents` com o recomputo da fonte
-  (c.2) — o número que produziu o alarme falso não sobrevive ao próprio erro —
-  e, com o pct abaixo do limiar, o item é fechado e sai `ai.budget_recovered`
-  (c.5). Um alarme errado se retrata sozinho, e a retratação aparece na mesma
-  tela em que o alarme apareceu. É a diferença entre este desenho e o worker
-  original, cujo `is_throttled = true` (`ai-budget-checker.cron.ts:204`) **não
-  tinha escritor de volta** e portanto não tinha como se retratar.
-- **Aviso que faltou (passou do teto e nada disparou).** A assinatura observável
-  é o contador `sem_teto_deliberado` no `ok()` da rota: uma org acima do limiar
-  com `limit_set_at is null`. Se esse número for alto de forma persistente, o
-  que está errado não é a org — é o opt-in de c.3 ou o default de R$ 50
-  (`baseline.sql:1053`), e o próprio contador é a evidência que reabre essa
-  decisão. Ou seja: a regra que eu uso para decidir é medida pela minha própria
-  saída.
+- **Wrong warning (I warned and the expense was fine).** The possible cause is a number
+  bad at the bank. The return is structural, not human: the next step
+  **overwrites** `current_month_consumed_cents` with source recomputation
+  (c.2) — the number that produced the false alarm does not survive the error itself —
+  and, with the pct below the threshold, the item is closed and leaves `ai.budget_recovered`
+  (c.5). An erroneous alarm retracts itself, and the retraction appears in the same
+  screen on which the alarm appeared. It's the difference between this drawing and the worker
+  original, whose `is_throttled = true` (`ai-budget-checker.cron.ts:204`) **does not
+  the writer was back** and therefore there was no way to recant.
+- **Notice that was missed (it went above the ceiling and nothing went off).** The observable signature
+  is the counter `sem_teto_deliberado` in `ok()` of the route: an org above the threshold
+  with `limit_set_at is null`. If this number is persistently high, the
+  What's wrong isn't the org — it's the opt-in of c.3 or the default of R$50
+  (`baseline.sql:1053`), and the accountant himself is the evidence that reopens this
+  decision. In other words: the rule I use to decide is measured by my own
+  exit.
 
-Declaro o que **não** é laço: este cron não aprende sozinho e não ajusta teto
-nem limiar. Ajustar é decisão do dono do negócio, e é por isso que a saída dele é
-um número que sustenta a decisão, não uma mudança automática.
+I declare what is **not** a loop: this cron does not learn by itself and does not adjust the ceiling
+no threshold. Adjusting is the business owner's decision, and that's why his exit is
+a number that supports the decision, not an automatic change.
 
-**10. Atualizei o mapa?**
-`docs/architecture/` (11 mapas hoje, `README.md` como índice). A peça entra com
-**≥2 arestas** em cada ponta, todas nomeadas em (1) e (2): entrada
-`llm_calls` + `PATCH /api/v1/ai/budget` + crontab; saída `agent_inbox_items` +
-`ai_budgets` + `event_log` + e-mail. Como o alarme cruza IA, Central e cobrança,
-o lugar natural é um bloco no mapa de IA existente
-(`docs/architecture/ia-360-retencao.architecture.json`) ou um
-`orcamento-de-ia.architecture.json` próprio — decisão de quem implementar, mas
-**não opcional**: DoD 13.
+**10. Did I update the map?**
+`docs/architecture/` (11 maps today, `README.md` as index). The piece comes with
+**≥2 edges** at each end, all named in (1) and (2): input
+`llm_calls` + `PATCH /api/v1/ai/budget` + crontab; output `agent_inbox_items` +
+`ai_budgets` + `event_log` + email. As the alarm crosses AI, Central and billing,
+the natural place is a block on the existing AI map
+(`docs/architecture/ia-360-retencao.architecture.json`) or a
+`orcamento-de-ia.architecture.json` own — decision of who to implement, but
+**not optional**: DoD 13.
 
 ---
 
-## (e) O que só se prova com banco — e o que não precisa
+## (e) What can only be tested with a bank — and what you don’t need
 
-**Régua:** nada abaixo foi executado. Docker fora do ar.
+**Ruler:** nothing below was executed. Docker off the air.
 
-### Prova SEM banco (dá para fazer já, e o CI cobra)
+### Test WITHOUT a bank (you can do it now, and CI charges)
 
-| O quê | Como | Gate |
+| What | How | Gate |
 |---|---|---|
-| A rota está agendada | comparação diretório × crontab | `tests/unit/cron-routes-scheduled.test.ts:58-66` (`pnpm test:unit`) |
-| O crontab **gerado** tem a linha | paridade de contagem no arquivo escrito | `tests/shell/scheduler-entrypoint.test.sh:59-62` (`pnpm test:shell`) |
-| Guard fail-closed (401/403 sem segredo) | teste de rota com `Request` sintético, no padrão de `app/api/v1/cron/agent-dispatcher/route.test.ts` | `pnpm test:unit` |
-| Kill switch desligado devolve 200 + `skipped` | idem | `pnpm test:unit` |
-| `KIND_LABEL` cobre o kind novo | `satisfies Record<InboxKind, string>` (`agent-inbox-copy.ts:20`) | `pnpm typecheck` |
-| A dívida de marca some | a entrada de `tests/unit/branding.test.ts:280` deixa de valer | `pnpm test:unit` |
-| Aritmética de pct/limiar/dedup | função pura extraída, testada com tabela de casos | `pnpm test:unit` |
+| The route is scheduled | directory × crontab comparison | `tests/unit/cron-routes-scheduled.test.ts:58-66` (`pnpm test:unit`) |
+| The **generated** crontab has the line | count parity in written file | `tests/shell/scheduler-entrypoint.test.sh:59-62` (`pnpm test:shell`) |
+| Guard fail-closed (401/403 without secret) | route test with synthetic `Request`, in the `app/api/v1/cron/agent-dispatcher/route.test.ts` pattern | `pnpm test:unit` |
+| Kill switch off returns 200 + `skipped` | ditto | `pnpm test:unit` |
+| `KIND_LABEL` covers the new kind | `satisfies Record<InboxKind, string>` (`agent-inbox-copy.ts:20`) | `pnpm typecheck` |
+| Brand debt disappears | `tests/unit/branding.test.ts:280`'s entry is no longer valid | `pnpm test:unit` |
+| pct/threshold/dedup arithmetic | pure function extracted, tested with case table | `pnpm test:unit` |
 
-### Só se prova COM banco (`pnpm test:db`, Postgres real)
+### Can only be tested WITH bank (`pnpm test:db`, Postgres real)
 
-1. **O CHECK novo de `agent_inbox_items.kind` aceita `budget_warning`** e o
-   apêndice do baseline continua reconstruindo a constraint **num bloco só** —
-   a armadilha do issue #159 documentada em `baseline.sql:9124-9130`.
-2. **`tests/invariants/vocabulario-banco-x-typescript.test.ts`**: o CHECK e o
-   tipo `InboxKind` (`repository.ts:26`) dizem o mesmo conjunto. Este invariante
-   compara contra Postgres real por design — não há atalho.
-3. **Baseline em modo `install` (fresh, `ON_ERROR_STOP=1`) e `update`
-   (re-aplicação, sem a flag)**, ambos verdes, com o apêndice novo. É o que o
-   `install.sh`/`update.sh` do self-hoster realmente aplica.
-4. **Idempotência do saneamento** (c.6): re-aplicar não pode reverter um
-   `is_disabled` legítimo nem re-zerar nada duas vezes.
-5. **A equivalência que sustenta o desenho inteiro:** o recomputo do watcher
-   (c.2) devolve **o mesmo número** que `assertBudget`
-   (`run-model-call.ts:121-124`) para a mesma org e o mesmo mês. Se divergirem,
-   a tela e o bloqueio voltam a contar histórias diferentes — que é o defeito
+1. **New CHECK from `agent_inbox_items.kind` accepts `budget_warning`** and the
+   baseline appendix continues rebuilding the constraint **in a single block** —
+   the issue #159 trap documented in `baseline.sql:9124-9130`.
+2. **`tests/invariants/vocabulario-banco-x-typescript.test.ts`**: CHECK and
+   like `InboxKind` (`repository.ts:26`) say the same set. This invariant
+   compares against actual Postgres by design — there is no shortcut.
+3. **Baseline in `install` (fresh, `ON_ERROR_STOP=1`) and `update` mode
+   (re-application, without the flag)**, both green, with the new appendix. That's what the
+   `install.sh`/`update.sh` of the self-hoster actually applies.
+4. **Sanitation idempotence** (c.6): re-applying cannot reverse a
+   `is_disabled` legit nor reset anything twice.
+5. **The equivalence that supports the entire design:** the watcher's recomputation
+   (c.2) returns **the same number** as `assertBudget`
+   (`run-model-call.ts:121-124`) for the same org and the same month. If they diverge,
+   the screen and the lock tell different stories again — which is the defect
    original.
-6. **A deriva de virada de mês desaparece:** fixture com gasto em dois meses,
-   provar que depois de uma passada o contador reflete **só** o mês corrente.
-   Esta é a prova que a 0140 já ensaia em
-   `tests/invariants/orcamento-apos-backfill.test.ts` — o caso novo é o irmão
-   dela.
-7. **RLS/isolamento:** o watcher usa admin client (service role bypassa RLS), e o
-   `organization_id` vem do scan, nunca de body. Provar não-vazamento com 2
-   tenants, como manda o CLAUDE.md.
-8. **O laço fecha (c.5):** org acima do limiar → item aberto; teto aumentado →
-   passada seguinte fecha o item e emite `ai.budget_recovered`. Sem esta prova,
-   o invariante 7 está afirmado e não medido.
+6. **The month-turn drift disappears:** fixture with expenditure in two months,
+   prove that after one pass the counter reflects **only** the current month.
+   This is the proof that 0140 is already rehearsing in
+   `tests/invariants/orcamento-apos-backfill.test.ts` — the new case is the brother
+   her.
+7. **RLS/isolation:** the watcher uses admin client (service role bypassa RLS), and the
+   `organization_id` comes from the scan, never from the body. Prove non-leak with 2
+   tenants, as ordered by CLAUDE.md.
+8. **Loop closes (c.5):** org above threshold → open item; increased ceiling →
+   next pass closes the item and outputs `ai.budget_recovered`. Without this proof,
+   invariant 7 is asserted and not measured.
 
-### Só se prova PELA TELA (DoD 12, ambiente fresco estilo VPS)
+### You can only try it ON THE SCREEN (DoD 12, cool VPS style environment)
 
-Playwright em banco `baseline.sql` + `bootstrap-owner.ts`, **sem
-`RESEND_API_KEY`** (é o estado real de um primeiro deploy):
+Playwright in bank `baseline.sql` + `bootstrap-owner.ts`, **without
+`RESEND_API_KEY`** (this is the real state of a first deploy):
 
-9. `/app/ai/usage` mostra "Período iniciado em" com o **mês corrente**, e o
-   badge "Pausado" **não** aparece.
-10. Salvar um teto pela `EditBudgetDialog`, forçar gasto acima dele, rodar o cron
-    pelo endpoint, e ver o aviso **na Central** com o rótulo leigo — e sumir
-    quando o teto sobe.
+9. `/app/ai/usage` shows "Period starting in" with the **current month**, and the
+   "Paused" badge **doesn't** appear.
+10. Save a ceiling by `EditBudgetDialog`, force spending above it, run cron
+    via the endpoint, and see the warning **in Central** with the layman label — and it disappears
+    when the ceiling rises.
 
-### Afirmação que NÃO faço
+### Statement I DO NOT make
 
-Não afirmo que o desenho funciona. Nada foi executado. O que está medido é o
-**estado atual do código** (seção a), com caminho e linha; o resto desta página é
-desenho, e o que o promove a "pronto" é a lista (e).
+I do not claim that the design works. Nothing was executed. What is measured is the
+**current state of the code** (section a), with path and line; the rest of this page is
+drawing, and what promotes it to "ready" is the list (e).

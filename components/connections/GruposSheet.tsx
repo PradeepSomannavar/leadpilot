@@ -1,5 +1,4 @@
 "use client";
-/** Conexões › Grupos: quais grupos deste número aparecem na inbox. */
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -14,54 +13,45 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 
-interface Grupo {
+interface Group {
   chatId: string;
   subject: string | null;
   enabled: boolean;
   enabledAt: string | null;
   presente: boolean;
-  /**
-   * #2729 — a chave POR GRUPO "Permitir que a IA responda neste grupo".
-   * Opcional de propósito:
-   */
   iaResponde?: boolean;
 }
 
-const AVISO_DE_VOLUME =
+const NOTICE_OF_VOLUME =
   "From now on, this number's WhatsApp will send messages from every group to the system. Only enabled groups appear in the chat; the others are discarded.";
 
-const AVISO_DE_DESLIGAR_TODOS =
+const NOTICE_OF_DISABLE_ALL =
   "All enabled groups for this number will stop appearing in the chat, and the number will stop receiving group messages.";
 
-const AVISO_DE_FAMILIA_AO_LIGAR_TODOS =
+const NOTICE_OF_FAMILY_ON_ENABLE_ALL =
   "Personal and family groups in this list will also appear in the chat. Use the search to select only client groups before confirming.";
 
-/**
- * O PUT sequencial de "Desligar todos"/"Ligar todos" — mesmo loop para os
- * dois, extraído para não duplicar a regra:
- */
-async function executarPutEmLote(
+async function executePutInBatch(
   channelId: string,
-  alvos: Grupo[],
+  targets: Group[],
   enabled: boolean,
-  onProgresso: (atual: number, total: number) => void,
-): Promise<{ concluidos: number; falhou: Grupo | null }> {
-  let concluidos = 0;
-  for (const g of alvos) {
-    onProgresso(concluidos + 1, alvos.length);
+  onProgress: (current: number, total: number) => void,
+): Promise<{ concluidos: number; falhou: Group | null }> {
+  let completed = 0;
+  for (const g of targets) {
+    onProgress(completed + 1, targets.length);
     const res = await fetch(`/api/v1/channel-sessions/${channelId}/groups`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ group_chat_id: g.chatId, subject: g.subject, enabled }),
     });
-    if (!res.ok) return { concluidos, falhou: g };
-    concluidos++;
+    if (!res.ok) return { concluidos: completed, falhou: g };
+    completed++;
   }
-  return { concluidos, falhou: null };
+  return { concluidos: completed, falhou: null };
 }
 
-/** Busca insensível a maiúscula/minúscula e a acento: "grupo sao" acha "Grupo São". */
-function normalizarBusca(s: string): string {
+function normalizeSearch(s: string): string {
   return s
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -76,156 +66,142 @@ export function GruposSheet({
   onClose: () => void;
 }) {
   const t = useT();
-  const [grupos, setGrupos] = useState<Grupo[] | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
-  const [pendente, setPendente] = useState<Grupo | null>(null);
-  const [salvando, setSalvando] = useState<string | null>(null);
-  const [busca, setBusca] = useState("");
-  const [confirmarDesligarTodos, setConfirmarDesligarTodos] = useState(false);
-  const [confirmarLigarTodos, setConfirmarLigarTodos] = useState<{
-    alvos: Grupo[];
+  const [groups, setGroups] = useState<Group[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<Group | null>(null);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [confirmDisableAll, setConfirmDisableAll] = useState(false);
+  const [confirmEnableAll, setConfirmEnableAll] = useState<{
+    alvos: Group[];
     mostrarAvisoDeVolume: boolean;
   } | null>(null);
-  const [progresso, setProgresso] = useState<{
+  const [progress, setProgress] = useState<{
     atual: number;
     total: number;
     acao: "ligar" | "desligar";
   } | null>(null);
 
-  const carregar = useCallback(async () => {
-    setErro(null);
+  const load = useCallback(async () => {
+    setError(null);
     const res = await fetch(`/api/v1/channel-sessions/${channelId}/groups`);
-    const j = (await res.json().catch(() => null)) as { data?: Grupo[] } | null;
+    const j = (await res.json().catch(() => null)) as { data?: Group[] } | null;
     if (!res.ok || !j?.data) {
-      setErro(
+      setError(
         res.status === 502
           ? t("This number's WhatsApp didn't respond. Check that it's connected and try again.")
           : t("I couldn't read this number's groups."),
       );
       return;
     }
-    setGrupos(j.data);
+    setGroups(j.data);
   }, [channelId, t]);
 
   useEffect(() => {
-    void carregar();
-  }, [carregar]);
+    void load();
+  }, [load]);
 
-  async function gravar(g: Grupo, enabled: boolean) {
-    setSalvando(g.chatId);
-    setErro(null);
+  async function save(g: Group, enabled: boolean) {
+    setSaving(g.chatId);
+    setError(null);
     const res = await fetch(`/api/v1/channel-sessions/${channelId}/groups`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ group_chat_id: g.chatId, subject: g.subject, enabled }),
     });
-    setSalvando(null);
+    setSaving(null);
     if (!res.ok) {
-      setErro(
+      setError(
         res.status === 502
           ? t("WhatsApp didn't confirm the change. Nothing was changed; try again.")
           : t("Couldn't save."),
       );
       return;
     }
-    setGrupos((atual) => atual?.map((x) => (x.chatId === g.chatId ? { ...x, enabled } : x)) ?? null);
+    setGroups((currentLocal) => currentLocal?.map((x) => (x.chatId === g.chatId ? { ...x, enabled } : x)) ?? null);
   }
 
-  function alternar(g: Grupo, enabled: boolean) {
-    const nenhumLigado = !(grupos ?? []).some((x) => x.enabled);
-    if (enabled && nenhumLigado) {
-      setPendente(g);
+  function toggle(g: Group, enabled: boolean) {
+    const noneEnabled = !(groups ?? []).some((x) => x.enabled);
+    if (enabled && noneEnabled) {
+      setPending(g);
       return;
     }
-    void gravar(g, enabled);
+    void save(g, enabled);
   }
 
-  /**
-   * #2729 — a segunda chave, a da IA. Mesmo PUT da rota de grupos, mas o body
-   * traz `ia_responde` e NUNCA `enabled`:
-   */
-  async function alternarIa(g: Grupo, iaResponde: boolean) {
-    setSalvando(g.chatId);
-    setErro(null);
+  async function toggleAi(g: Group, aiResponds: boolean) {
+    setSaving(g.chatId);
+    setError(null);
     const res = await fetch(`/api/v1/channel-sessions/${channelId}/groups`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ group_chat_id: g.chatId, subject: g.subject, ia_responde: iaResponde }),
+      body: JSON.stringify({ group_chat_id: g.chatId, subject: g.subject, ia_responde: aiResponds }),
     });
-    setSalvando(null);
+    setSaving(null);
     if (!res.ok) {
-      setErro(
+      setError(
         res.status === 502
           ? t("WhatsApp didn't confirm the change. Nothing was changed; try again.")
           : t("Couldn't save."),
       );
       return;
     }
-    setGrupos((atual) => atual?.map((x) => (x.chatId === g.chatId ? { ...x, iaResponde } : x)) ?? null);
+    setGroups((currentLocal2) => currentLocal2?.map((x) => (x.chatId === g.chatId ? { ...x, iaResponde: aiResponds } : x)) ?? null);
   }
 
-  /**
-   * Desliga todos os grupos ligados. Sempre recarrega a lista do GET no fim,
-   * sucesso ou não — a mensagem de falha (se houver) é só ARMADA antes do …
-   */
-  async function desligarTodos() {
-    const alvos = (grupos ?? []).filter((g) => g.enabled);
-    setConfirmarDesligarTodos(false);
-    setErro(null);
-    setProgresso({ atual: 0, total: alvos.length, acao: "desligar" });
-    let mensagemDeFalha: string | null = null;
+  async function disableAll() {
+    const targetsLocal = (groups ?? []).filter((g) => g.enabled);
+    setConfirmDisableAll(false);
+    setError(null);
+    setProgress({ atual: 0, total: targetsLocal.length, acao: "desligar" });
+    let messageOfFailure: string | null = null;
     try {
-      const { concluidos, falhou } = await executarPutEmLote(channelId, alvos, false, (atual, total) =>
-        setProgresso({ atual, total, acao: "desligar" }),
+      const { concluidos: completedLocal, falhou: failed } = await executePutInBatch(channelId, targetsLocal, false, (currentLocal3, total) =>
+        setProgress({ atual: currentLocal3, total, acao: "desligar" }),
       );
-      if (falhou) {
-        const rotulo = falhou.subject ?? t("Unnamed group");
-        mensagemDeFalha = `${t("Could not turn off all groups.")} ${t("Failed at")} "${rotulo}" ${t("after turning off")} ${concluidos}.`;
+      if (failed) {
+        const label = failed.subject ?? t("Unnamed group");
+        messageOfFailure = `${t("Could not turn off all groups.")} ${t("Failed at")} "${label}" ${t("after turning off")} ${completedLocal}.`;
       }
     } finally {
-      setProgresso(null);
-      await carregar();
-      if (mensagemDeFalha) setErro(mensagemDeFalha);
+      setProgress(null);
+      await load();
+      if (messageOfFailure) setError(messageOfFailure);
     }
   }
 
-  /**
-   * Liga todos os grupos VISÍVEIS (respeitando a busca) que ainda estão
-   * desligados — nunca os já ligados nem os que a busca escondeu.
-   */
-  async function ligarTodos(alvos: Grupo[]) {
-    setConfirmarLigarTodos(null);
-    setErro(null);
-    setProgresso({ atual: 0, total: alvos.length, acao: "ligar" });
-    let mensagemDeFalha: string | null = null;
+  async function enableAll(targetsLocal2: Group[]) {
+    setConfirmEnableAll(null);
+    setError(null);
+    setProgress({ atual: 0, total: targetsLocal2.length, acao: "ligar" });
+    let messageOfFailureLocal: string | null = null;
     try {
-      const { concluidos, falhou } = await executarPutEmLote(channelId, alvos, true, (atual, total) =>
-        setProgresso({ atual, total, acao: "ligar" }),
+      const { concluidos: completedLocal2, falhou: failedLocal } = await executePutInBatch(channelId, targetsLocal2, true, (currentLocal4, total) =>
+        setProgress({ atual: currentLocal4, total, acao: "ligar" }),
       );
-      if (falhou) {
-        const rotulo = falhou.subject ?? t("Unnamed group");
-        mensagemDeFalha = `${t("Could not turn on all groups.")} ${t("Failed at")} "${rotulo}" ${t("after turning on")} ${concluidos}.`;
+      if (failedLocal) {
+        const labelLocal = failedLocal.subject ?? t("Unnamed group");
+        messageOfFailureLocal = `${t("Could not turn on all groups.")} ${t("Failed at")} "${labelLocal}" ${t("after turning on")} ${completedLocal2}.`;
       }
     } finally {
-      setProgresso(null);
-      await carregar();
-      if (mensagemDeFalha) setErro(mensagemDeFalha);
+      setProgress(null);
+      await load();
+      if (messageOfFailureLocal) setError(messageOfFailureLocal);
     }
   }
 
-  const ligados = (grupos ?? []).filter((g) => g.enabled).length;
-  const total = grupos?.length ?? 0;
+  const enabledItems = (groups ?? []).filter((g) => g.enabled).length;
+  const total = groups?.length ?? 0;
 
-  const filtrados = useMemo(() => {
-    const alvo = normalizarBusca(busca);
-    return (grupos ?? []).filter((g) =>
-      normalizarBusca(g.subject ?? t("Unnamed group")).includes(alvo),
+  const filtered = useMemo(() => {
+    const targetLocal = normalizeSearch(search);
+    return (groups ?? []).filter((g) =>
+      normalizeSearch(g.subject ?? t("Unnamed group")).includes(targetLocal),
     );
-  }, [grupos, busca, t]);
+  }, [groups, search, t]);
 
-  // "Ligar todos" age sempre sobre os VISÍVEIS (respeitando a busca) que
-  // ainda estão desligados — nunca sobre um já ligado nem sobre um que a …
-  const alvosParaLigar = useMemo(() => filtrados.filter((g) => !g.enabled), [filtrados]);
+  const targetsToEnable = useMemo(() => filtered.filter((g) => !g.enabled), [filtered]);
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -241,34 +217,34 @@ export function GruposSheet({
 
         <div className="flex flex-col gap-2 pb-2 pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button variant="outline" size="sm" onClick={() => void carregar()}>
+            <Button variant="outline" size="sm" onClick={() => void load()}>
               {t("Refresh list")}
             </Button>
             <div className="flex flex-wrap items-center gap-2">
-              {alvosParaLigar.length > 0 && (
+              {targetsToEnable.length > 0 && (
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={progresso !== null}
+                  disabled={progress !== null}
                   onClick={() =>
-                    setConfirmarLigarTodos({ alvos: alvosParaLigar, mostrarAvisoDeVolume: ligados === 0 })
+                    setConfirmEnableAll({ alvos: targetsToEnable, mostrarAvisoDeVolume: enabledItems === 0 })
                   }
                 >
-                  {busca === "" ? (
+                  {search === "" ? (
                     t("Turn on all")
                   ) : (
                     <>
-                      {t("Turn on the")} {alvosParaLigar.length} {t("in the filter")}
+                      {t("Turn on the")} {targetsToEnable.length} {t("in the filter")}
                     </>
                   )}
                 </Button>
               )}
-              {ligados >= 1 && (
+              {enabledItems >= 1 && (
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={progresso !== null}
-                  onClick={() => setConfirmarDesligarTodos(true)}
+                  disabled={progress !== null}
+                  onClick={() => setConfirmDisableAll(true)}
                 >
                   {t("Turn off all")}
                 </Button>
@@ -276,83 +252,83 @@ export function GruposSheet({
             </div>
           </div>
 
-          {grupos && (
+          {groups && (
             <p className="text-sm text-muted-foreground">
-              {ligados} {t("of")} {total} {t("enabled")}
+              {enabledItems} {t("of")} {total} {t("enabled")}
             </p>
           )}
 
-          {progresso && (
+          {progress && (
             <p className="text-xs text-muted-foreground" role="status">
-              {progresso.acao === "ligar" ? t("Turning on") : t("Turning off")} {progresso.atual}{" "}
-              {t("of")} {progresso.total}
+              {progress.acao === "ligar" ? t("Turning on") : t("Turning off")} {progress.atual}{" "}
+              {t("of")} {progress.total}
             </p>
           )}
 
-          {erro && (
+          {error && (
             <p role="alert" className="text-sm text-destructive">
-              {erro}
+              {error}
             </p>
           )}
 
-          {pendente && (
+          {pending && (
             <div role="alertdialog" className="rounded-md border p-3 text-sm">
-              <p>{t(AVISO_DE_VOLUME)}</p>
+              <p>{t(NOTICE_OF_VOLUME)}</p>
               <div className="mt-2 flex gap-2">
                 <Button
                   size="sm"
                   onClick={() => {
-                    const g = pendente;
-                    setPendente(null);
-                    void gravar(g, true);
+                    const g = pending;
+                    setPending(null);
+                    void save(g, true);
                   }}
                 >
                   {t("Turn on anyway")}
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => setPendente(null)}>
+                <Button size="sm" variant="outline" onClick={() => setPending(null)}>
                   {t("Cancel")}
                 </Button>
               </div>
             </div>
           )}
 
-          {confirmarDesligarTodos && (
+          {confirmDisableAll && (
             <div role="alertdialog" className="rounded-md border p-3 text-sm">
-              <p>{t(AVISO_DE_DESLIGAR_TODOS)}</p>
+              <p>{t(NOTICE_OF_DISABLE_ALL)}</p>
               <div className="mt-2 flex gap-2">
-                <Button size="sm" onClick={() => void desligarTodos()}>
+                <Button size="sm" onClick={() => void disableAll()}>
                   {t("Turn off all anyway")}
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => setConfirmarDesligarTodos(false)}>
+                <Button size="sm" variant="outline" onClick={() => setConfirmDisableAll(false)}>
                   {t("Cancel")}
                 </Button>
               </div>
             </div>
           )}
 
-          {confirmarLigarTodos && (
+          {confirmEnableAll && (
             <div role="alertdialog" className="rounded-md border p-3 text-sm">
               <p>
-                {confirmarLigarTodos.alvos.length} {t("groups will turn on and appear in the chat.")}
+                {confirmEnableAll.alvos.length} {t("groups will turn on and appear in the chat.")}
               </p>
-              <p>{t(AVISO_DE_FAMILIA_AO_LIGAR_TODOS)}</p>
-              {confirmarLigarTodos.mostrarAvisoDeVolume && <p>{t(AVISO_DE_VOLUME)}</p>}
+              <p>{t(NOTICE_OF_FAMILY_ON_ENABLE_ALL)}</p>
+              {confirmEnableAll.mostrarAvisoDeVolume && <p>{t(NOTICE_OF_VOLUME)}</p>}
               <div className="mt-2 flex gap-2">
-                <Button size="sm" onClick={() => void ligarTodos(confirmarLigarTodos.alvos)}>
+                <Button size="sm" onClick={() => void enableAll(confirmEnableAll.alvos)}>
                   {t("Turn on all anyway")}
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => setConfirmarLigarTodos(null)}>
+                <Button size="sm" variant="outline" onClick={() => setConfirmEnableAll(null)}>
                   {t("Cancel")}
                 </Button>
               </div>
             </div>
           )}
 
-          {grupos && grupos.length > 0 && (
+          {groups && groups.length > 0 && (
             <Input
               type="search"
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
               placeholder={t("Search group")}
               aria-label={t("Search group")}
             />
@@ -361,7 +337,7 @@ export function GruposSheet({
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           <ul className="space-y-2">
-            {filtrados.map((g) => (
+            {filtered.map((g) => (
               <li key={g.chatId} className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
@@ -375,23 +351,17 @@ export function GruposSheet({
                   <Switch
                     aria-label={g.subject ?? t("Unnamed group")}
                     checked={g.enabled}
-                    disabled={salvando === g.chatId || progresso !== null}
-                    onCheckedChange={(v) => alternar(g, v)}
+                    disabled={saving === g.chatId || progress !== null}
+                    onCheckedChange={(v) => toggle(g, v)}
                   />
                 </div>
-                {/* #2729 — a segunda chave, a da IA, só em grupo LIGADO: fora
-                    da fila não há mensagem nossa na inbox, logo não há nada
-                    para a IA responder — uma chave que não liga nada seria
-                    mentira na tela (e o servidor recusa com 409
-                    `grupo_desligado`). O texto fica ao lado para as duas
-                    chaves da linha não parecerem uma só. */}
                 {g.enabled && (
                   <div className="flex items-center gap-2 pl-1">
                     <Switch
                       aria-label={t("Allow the AI to reply in this group")}
                       checked={g.iaResponde === true}
-                      disabled={salvando === g.chatId || progresso !== null}
-                      onCheckedChange={(v) => void alternarIa(g, v)}
+                      disabled={saving === g.chatId || progress !== null}
+                      onCheckedChange={(v) => void toggleAi(g, v)}
                     />
                     <span className="text-xs text-muted-foreground">
                       {t("Allow the AI to reply in this group")}
@@ -401,12 +371,12 @@ export function GruposSheet({
               </li>
             ))}
           </ul>
-          {grupos?.length === 0 && (
+          {groups?.length === 0 && (
             <p className="text-sm text-muted-foreground">
               {t("This number isn't in any group.")}
             </p>
           )}
-          {grupos && grupos.length > 0 && filtrados.length === 0 && (
+          {groups && groups.length > 0 && filtered.length === 0 && (
             <p className="text-sm text-muted-foreground">{t("No group found")}</p>
           )}
         </div>

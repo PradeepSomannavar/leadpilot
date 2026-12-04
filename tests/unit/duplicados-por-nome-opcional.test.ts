@@ -8,7 +8,7 @@ import {
 } from "@/lib/contacts/duplicados";
 import { duplicadosPorNomeLigado } from "@/lib/schemas/settings";
 
-function contato(id: string, campos: Partial<ContatoParaDeduplicar> = {}): ContatoParaDeduplicar {
+function contact(id: string, fields: Partial<ContatoParaDeduplicar> = {}): ContatoParaDeduplicar {
   return {
     id,
     name: null,
@@ -24,14 +24,14 @@ function contato(id: string, campos: Partial<ContatoParaDeduplicar> = {}): Conta
     source_metadata: null,
     created_at: "2026-01-01T00:00:00.000Z",
     last_activity_at: null,
-    ...campos,
+    ...fields,
   };
 }
 
-describe("#4138 · a opção da empresa", () => {
-  it("1. ausente, false, a string \"true\" e lixo são DESLIGADO; só o booleano true liga", () => {
-    // Sabotagem: trocar a régua por `Boolean(...)` ligaria a string "true" e o 1,
-    // e a tela passaria a sugerir nome em organização que nunca pediu.
+describe("#4138 · the company option", () => {
+  it("1. missing, false, the string \"true\" and garbage are OFF; only the boolean true turns on", () => {
+
+
     expect(duplicadosPorNomeLigado(undefined)).toBe(false);
     expect(duplicadosPorNomeLigado({})).toBe(false);
     expect(duplicadosPorNomeLigado({ crm: {} })).toBe(false);
@@ -42,9 +42,9 @@ describe("#4138 · a opção da empresa", () => {
     expect(duplicadosPorNomeLigado({ crm: { duplicados_por_nome: true } })).toBe(true);
   });
 
-  it("2. a opção convive com as outras regras de CRM sem apagar nenhuma", () => {
-    // Sabotagem: trocar a mescla por um objeto novo (em vez de espalhar o `crm`)
-    // apagaria `cliente_pela_agenda` de quem ligou a sugestão por nome.
+  it("2. the option coexists with other CRM rules without deleting any", () => {
+
+
     const settings = {
       crm: { cliente_pela_agenda: true, duplicados_por_nome: true, pos_venda_dias: 7 },
     };
@@ -53,13 +53,13 @@ describe("#4138 · a opção da empresa", () => {
   });
 });
 
-describe("#4138 · identidade forte que se contradiz", () => {
-  it("3. ⭐ telefone diferente nos dois lados: o nome AINDA forma par (fixo e celular)", () => {
-    const pares = encontrarParecidosPorNome([
-      contato("a", { name: "Clínica Santos Odontologia", phone_number: "+553****0010" }),
-      contato("b", { name: "Santos Odontologia Clínica", phone_number: "+553****0020" }),
+describe("#4138 · strong identity that contradicts itself", () => {
+  it("3. ⭐ different phone number on both sides: the name STILL forms a pair (landline and cell phone)", () => {
+    const pairs = encontrarParecidosPorNome([
+      contact("a", { name: "Clínica Santos Odontologia", phone_number: "+553****0010" }),
+      contact("b", { name: "Santos Odontologia Clínica", phone_number: "+553****0020" }),
     ]);
-    expect(pares).toHaveLength(1);
+    expect(pairs).toHaveLength(1);
     expect(
       identidadeForteConflita(
         { phone_number: "+553****0010", cpf_hash: null },
@@ -68,64 +68,64 @@ describe("#4138 · identidade forte que se contradiz", () => {
     ).toBe(false);
   });
 
-  it("4. ⭐ CPF diferente nos dois lados: dois documentos, dois cadastros — não sugere", () => {
-    // Sabotagem: comparar só o telefone deixa o par de mesma pessoa? Não — dois
-    // hashes diferentes são duas pessoas, e o par aparece sem esta régua.
-    const pares = encontrarParecidosPorNome([
-      contato("a", { name: "Clínica Santos Odontologia", cpf_hash: "hash-do-cpf-de-a" }),
-      contato("b", { name: "Santos Odontologia Clínica", cpf_hash: "hash-do-cpf-de-b" }),
+  it("4. ⭐ Different CPF on both sides: two documents, two registrations — does not suggest", () => {
+
+
+    const pairs = encontrarParecidosPorNome([
+      contact("a", { name: "Clínica Santos Odontologia", cpf_hash: "hash-do-cpf-de-a" }),
+      contact("b", { name: "Santos Odontologia Clínica", cpf_hash: "hash-do-cpf-de-b" }),
     ]);
-    expect(pares).toEqual([]);
+    expect(pairs).toEqual([]);
   });
 
-  it("5. o par ÚTIL continua: nome parecido e só um lado com telefone (ficha do WhatsApp)", () => {
-    // É o caso B1/B7 da spec 31: a segunda ficha nasceu do WhatsApp e não tem
-    // número. Sem esta garantia, a régua de conflito mataria a sugestão inteira.
-    const pares = encontrarParecidosPorNome([
-      contato("a", { name: "Guarnieri Materiais", phone_number: "+5531911110010" }),
-      contato("b", { name: "Comercial - Guarnieri Materiais" }),
+  it("5. the USEFUL pair continues: similar name and only one side with a phone number (WhatsApp record)", () => {
+
+
+    const pairs = encontrarParecidosPorNome([
+      contact("a", { name: "Guarnieri Materiais", phone_number: "+5531911110010" }),
+      contact("b", { name: "Comercial - Guarnieri Materiais" }),
     ]);
-    expect(pares).toHaveLength(1);
-    expect(pares[0]!.contatos.map((c) => c.id)).toEqual(["a", "b"]);
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0]!.contatos.map((c) => c.id)).toEqual(["a", "b"]);
   });
 
-  it("6. o par ÚTIL continua com CPF de um lado só", () => {
-    const pares = encontrarParecidosPorNome([
-      contato("a", { name: "Guarnieri Materiais", cpf_hash: "hash-de-a" }),
-      contato("b", { name: "Comercial - Guarnieri Materiais" }),
+  it("6. the USEFUL pair continues with CPF on one side", () => {
+    const pairs = encontrarParecidosPorNome([
+      contact("a", { name: "Guarnieri Materiais", cpf_hash: "hash-de-a" }),
+      contact("b", { name: "Comercial - Guarnieri Materiais" }),
     ]);
-    expect(pares).toHaveLength(1);
+    expect(pairs).toHaveLength(1);
   });
 
-  it("7. não afrouxa o motivo FORTE: mesmo telefone segue no grupo forte, e não vira par de nome", () => {
-    const a = contato("a", { name: "Clínica Santos Odontologia", phone_number: "+5531911116398" });
-    const b = contato("b", { name: "Santos Odontologia Clínica", phone_number: "+5531911116398" });
+  it("7. does not loosen the STRONG motif: the same phone remains in the strong group, and does not become a name pair", () => {
+    const a = contact("a", { name: "Clínica Santos Odontologia", phone_number: "+5531911116398" });
+    const b = contact("b", { name: "Santos Odontologia Clínica", phone_number: "+5531911116398" });
     expect(identidadeForteConflita(a, b)).toBe(false);
     expect(encontrarParecidosPorNome([a, b])).toEqual([]);
-    const fortes = encontrarContatosDuplicados([a, b]);
-    expect(fortes).toHaveLength(1);
-    expect(fortes[0]!.motivos).toEqual(["telefone"]);
+    const strong = encontrarContatosDuplicados([a, b]);
+    expect(strong).toHaveLength(1);
+    expect(strong[0]!.motivos).toEqual(["telefone"]);
   });
 });
 
-describe("#4138 · normalização do nome", () => {
-  it("8. acento, caixa e espaço sobrando não impedem o par", () => {
-    // Sabotagem: comparar o nome cru deixa "JOSÉ" ≠ "jose" e "  Clínica   " com
-    // palavras vazias — o par some.
-    const pares = encontrarParecidosPorNome([
-      contato("a", { name: "  JOSÉ   Confeitaria Doce " }),
-      contato("b", { name: "jose confeitaria doce lar" }),
+describe("#4138 · name normalization", () => {
+  it("8. accent, box and spare space do not impede the pair", () => {
+
+
+    const pairs = encontrarParecidosPorNome([
+      contact("a", { name: "  JOSÉ   Confeitaria Doce " }),
+      contact("b", { name: "jose confeitaria doce lar" }),
     ]);
-    expect(pares).toHaveLength(1);
+    expect(pairs).toHaveLength(1);
   });
 
-  it("9. espaço a mais no meio e no fim não cria palavra falsa", () => {
-    // Uma palavra vazia ('') não pode entrar no índice e casar com toda ficha
-    // que também tenha espaço sobrando.
+  it("9. extra space in the middle and at the end does not create a false word", () => {
+
+
     expect(
       encontrarParecidosPorNome([
-        contato("a", { name: "Padaria   Central    Norte" }),
-        contato("b", { name: "Padaria Central Norte " }),
+        contact("a", { name: "Padaria   Central    Norte" }),
+        contact("b", { name: "Padaria Central Norte " }),
       ]),
     ).toHaveLength(1);
   });

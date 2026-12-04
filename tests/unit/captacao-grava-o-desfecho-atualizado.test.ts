@@ -1,41 +1,41 @@
 // @vitest-environment node
-//
-// O DESFECHO `atualizado` É GRAVADO COMO ELE É (#2316, migration 0683).
-//
-// Enquanto o CHECK de `webhook_lead_captures.outcome` não conhecia o valor novo,
-// `registrarCaptacao` tinha uma PONTE: um `23514` vindo do CHECK repetia a
-// inserção como `duplicado` para a linha não sumir da tela "Leads recebidos".
-// A migration 0683 alargou o vocabulário e a ponte saiu — o que estes casos
-// fixam é que a captação grava UMA linha, com o desfecho verdadeiro, e continua
-// cumprindo a promessa escrita no cabeçalho do módulo: NUNCA LANÇAR.
+
+
+
+
+
+
+
+
+
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   linhas: [] as Array<Record<string, unknown>>,
-  /** one-shot: devolvido só na primeira inserção que o receber. */
+
   erro: null as { code: string; message: string } | null,
 }));
 
 import { registrarCaptacao } from "@/lib/webhooks/captacao";
 
-type AdminDoTeste = Parameters<typeof registrarCaptacao>[0];
+type AdminTest = Parameters<typeof registrarCaptacao>[0];
 
-/** O cliente mínimo que `registrarCaptacao` usa: um `from().insert()`. */
-function cliente(): AdminDoTeste {
+
+function customer(): AdminTest {
   return {
     from: () => ({
-      insert: async (linha: Record<string, unknown>) => {
-        h.linhas.push(linha);
-        const erro = h.erro;
+      insert: async (row: Record<string, unknown>) => {
+        h.linhas.push(row);
+        const error = h.erro;
         h.erro = null;
-        return { error: erro };
+        return { error: error };
       },
     }),
-  } as unknown as AdminDoTeste;
+  } as unknown as AdminTest;
 }
 
-const CAPTACAO = {
+const CAPTURE = {
   organizationId: "org-1",
   webhookSourceId: "fonte-1",
   sourceName: "Integração do diagnóstico",
@@ -48,34 +48,34 @@ beforeEach(() => {
   h.erro = null;
 });
 
-describe("o desfecho atualizado chega ao banco pelo caminho direto (#2316)", () => {
-  it("⭐ UMA inserção, já com `atualizado` — não há mais ponte para `duplicado`", async () => {
-    await registrarCaptacao(cliente(), { ...CAPTACAO, outcome: "atualizado" });
+describe("the updated outcome reaches the bank via the direct route (#2316)", () => {
+  it("⭐ ONE insertion, already with `atualizado` — there is no longer a bridge to `duplicado`", async () => {
+    await registrarCaptacao(customer(), { ...CAPTURE, outcome: "atualizado" });
 
     expect(h.linhas.map((l) => l.outcome)).toEqual(["atualizado"]);
     expect(h.linhas[0]).toMatchObject({ lead_id: "lead-1", contact_id: "contato-1" });
   });
 
-  it("os outros desfechos seguem numa inserção só, com o vínculo do contato", async () => {
+  it("the other outcomes follow in a single insertion, with the contact link", async () => {
     for (const outcome of ["criado", "duplicado", "recusado"] as const) {
       h.linhas.length = 0;
-      await registrarCaptacao(cliente(), { ...CAPTACAO, outcome });
+      await registrarCaptacao(customer(), { ...CAPTURE, outcome });
       expect(h.linhas.map((l) => l.outcome)).toEqual([outcome]);
       expect(h.linhas[0]).toMatchObject({ contact_id: "contato-1" });
     }
   });
 
-  it("recusa do banco não lança e não é reescrita com outro desfecho", async () => {
+  it("bank refusal does not launch and is not rewritten with another outcome", async () => {
     h.erro = { code: "42501", message: "permission denied" };
 
     await expect(
-      registrarCaptacao(cliente(), { ...CAPTACAO, outcome: "atualizado" }),
+      registrarCaptacao(customer(), { ...CAPTURE, outcome: "atualizado" }),
     ).resolves.toBeUndefined();
 
     expect(h.linhas.map((l) => l.outcome), "sem ponte: uma linha só").toEqual(["atualizado"]);
   });
 
-  it("violação de CHECK (23514) também não vira segunda linha nem exception", async () => {
+  it("CHECK violation (23514) also does not become a second line or exception", async () => {
     h.erro = {
       code: "23514",
       message:
@@ -83,7 +83,7 @@ describe("o desfecho atualizado chega ao banco pelo caminho direto (#2316)", () 
     };
 
     await expect(
-      registrarCaptacao(cliente(), { ...CAPTACAO, outcome: "atualizado" }),
+      registrarCaptacao(customer(), { ...CAPTURE, outcome: "atualizado" }),
     ).resolves.toBeUndefined();
 
     expect(h.linhas.map((l) => l.outcome)).toEqual(["atualizado"]);

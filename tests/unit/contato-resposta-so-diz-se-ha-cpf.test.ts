@@ -20,25 +20,25 @@ vi.mock("@/lib/legal/perfil-do-pais", async () => {
 });
 
 const ORG = "c9f00000-0000-4000-8000-000000000001";
-const USUARIO = "c9f00000-0000-4000-8000-0000000000a1";
-const COM_CPF = "c9f00000-0000-4000-8000-0000000000c1";
-const SEM_CPF = "c9f00000-0000-4000-8000-0000000000c2";
+const USER = "c9f00000-0000-4000-8000-0000000000a1";
+const WITH_CPF = "c9f00000-0000-4000-8000-0000000000c1";
+const WITHOUT_CPF = "c9f00000-0000-4000-8000-0000000000c2";
 const CPF = "52998224725";
 const HASH = hashCpf(CPF);
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   papel: "viewer" as string,
   buscas: [] as string[],
   decifrou: 0,
-  /** Toda menção de `cpf_hash` feita pelo cliente da SESSÃO: tem de ficar vazia. */
+
   sessaoPediuOHash: [] as string[],
-  /** O que o cliente do SERVIDOR comparou com a coluna. */
+
   servidorComparou: [] as unknown[],
-  /** A organização pela qual o cliente do SERVIDOR filtrou. */
+
   servidorFiltrou: [] as unknown[],
 }));
 
-function linha(id: string, hash: string | null): Record<string, unknown> {
+function row(id: string, hash: string | null): Record<string, unknown> {
   return {
     id,
     organization_id: ORG,
@@ -55,69 +55,69 @@ function linha(id: string, hash: string | null): Record<string, unknown> {
   };
 }
 
-const CONTATOS = [linha(COM_CPF, HASH), linha(SEM_CPF, null)];
+const CONTACTS = [row(WITH_CPF, HASH), row(WITHOUT_CPF, null)];
 
-/** Só as colunas pedidas, como o banco devolveria; `*` devolve a linha inteira. */
-function projetar(linhaCheia: Record<string, unknown>, colunas: string): Record<string, unknown> {
-  if (colunas === "*") return linhaCheia;
-  const nomes = colunas.split(",").map((c) => c.trim());
-  return Object.fromEntries(Object.entries(linhaCheia).filter(([k]) => nomes.includes(k)));
+
+function projetar(rowFull: Record<string, unknown>, columns: string): Record<string, unknown> {
+  if (columns === "*") return rowFull;
+  const names = columns.split(",").map((c) => c.trim());
+  return Object.fromEntries(Object.entries(rowFull).filter(([k]) => names.includes(k)));
 }
 
-function cadeia(tabela: string, quem: "sessao" | "servidor"): unknown {
-  let colunas = "*";
-  let hashPedido: unknown;
-  const anotarDaSessao = (trecho: string) => {
-    if (quem === "sessao" && trecho.includes("cpf_hash")) estado.sessaoPediuOHash.push(trecho);
+function chain(table: string, who: "sessao" | "servidor"): unknown {
+  let columns = "*";
+  let hashOrder: unknown;
+  const writeOfSession = (excerpt: string) => {
+    if (who === "sessao" && excerpt.includes("cpf_hash")) state.sessaoPediuOHash.push(excerpt);
   };
-  let alvo: Record<string, unknown> = CONTATOS[0] as Record<string, unknown>;
-  const umaLinha = () => {
-    if (tabela === "user_organizations") return { role: estado.papel };
-    return tabela === "contacts" ? projetar(alvo, colunas) : null;
+  let target: Record<string, unknown> = CONTACTS[0] as Record<string, unknown>;
+  const oneRow = () => {
+    if (table === "user_organizations") return { role: state.papel };
+    return table === "contacts" ? projetar(target, columns) : null;
   };
   const proxy: unknown = new Proxy(
     {},
     {
-      get(_alvo, metodo) {
+      get(targetLocal, metodo) {
         if (metodo === "select") {
           return (c?: string) => {
-            colunas = c ?? "*";
-            anotarDaSessao(colunas);
+            columns = c ?? "*";
+            writeOfSession(columns);
             return proxy;
           };
         }
         if (metodo === "eq") {
-          return (coluna: string, valor: unknown) => {
-            anotarDaSessao(coluna);
-            if (quem === "servidor" && coluna === "organization_id") estado.servidorFiltrou.push(valor);
-            if (coluna === "cpf_hash") {
-              hashPedido = valor;
-              if (quem === "servidor") estado.servidorComparou.push(valor);
+          return (column: string, value: unknown) => {
+            writeOfSession(column);
+            if (who === "servidor" && column === "organization_id") state.servidorFiltrou.push(value);
+            if (column === "cpf_hash") {
+              hashOrder = value;
+              if (who === "servidor") state.servidorComparou.push(value);
             }
-            if (coluna === "id") {
-              alvo = CONTATOS.find((c) => c.id === valor) ?? alvo;
+            if (column === "id") {
+              target = CONTACTS.find((c) => c.id === value) ?? target;
             }
             return proxy;
           };
         }
         if (metodo === "or") {
-          return (filtro: string) => {
-            anotarDaSessao(filtro);
-            estado.buscas.push(filtro);
+          return (filter: string) => {
+            writeOfSession(filter);
+            state.buscas.push(filter);
             return proxy;
           };
         }
         if (metodo === "single" || metodo === "maybeSingle") {
-          return async () => ({ data: umaLinha(), error: null });
+          return async () => ({ data: oneRow(), error: null });
         }
         if (metodo === "then") {
-          const lista =
-            tabela === "contacts"
-              ? CONTATOS.filter((c) => hashPedido === undefined || c.cpf_hash === hashPedido).map((c) =>
-                  projetar(c, colunas),
+          const list =
+            table === "contacts"
+              ? CONTACTS.filter((c) => hashOrder === undefined || c.cpf_hash === hashOrder).map((c) =>
+                  projetar(c, columns),
                 )
               : [];
-          return (resolver: (v: unknown) => unknown) => resolver({ data: lista, error: null });
+          return (resolve: (v: unknown) => unknown) => resolve({ data: list, error: null });
         }
         return () => proxy;
       },
@@ -126,59 +126,59 @@ function cadeia(tabela: string, quem: "sessao" | "servidor"): unknown {
   return proxy;
 }
 
-const clienteFalso = {
-  auth: { getUser: async () => ({ data: { user: { id: USUARIO } }, error: null }) },
-  from: (tabela: string) => cadeia(tabela, "sessao"),
-  rpc: async (funcao: string) => {
-    if (funcao === "decrypt_cpf") estado.decifrou += 1;
+const customerFalse = {
+  auth: { getUser: async () => ({ data: { user: { id: USER } }, error: null }) },
+  from: (table: string) => chain(table, "sessao"),
+  rpc: async (functionValue: string) => {
+    if (functionValue === "decrypt_cpf") state.decifrou += 1;
     return {
-      data: funcao === "encrypt_cpf" ? new Uint8Array([1]) : funcao === "decrypt_cpf" ? CPF : null,
+      data: functionValue === "encrypt_cpf" ? new Uint8Array([1]) : functionValue === "decrypt_cpf" ? CPF : null,
       error: null,
     };
   },
 };
 
-vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => clienteFalso) }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => customerFalse) }));
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: vi.fn(() => ({ from: (tabela: string) => cadeia(tabela, "servidor") })),
+  createAdminClient: vi.fn(() => ({ from: (table: string) => chain(table, "servidor") })),
 }));
 
-function usuario() {
-  return { id: USUARIO, idioma: "pt-BR" as const };
+function user() {
+  return { id: USER, idioma: "pt-BR" as const };
 }
-vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(async () => usuario()) }));
+vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(async () => user()) }));
 vi.mock("@/lib/auth/require-role", () => ({
-  // A régua de verdade sobre o papel da vez: o `min` é o que a ROTA declara.
+
   requireRole: vi.fn(async (min: Role) =>
-    roleAtLeast(estado.papel, min)
+    roleAtLeast(state.papel, min)
       ? {
           ok: true,
-          user: usuario(),
-          org: { orgId: ORG, name: "Org", role: estado.papel },
+          user: user(),
+          org: { orgId: ORG, name: "Org", role: state.papel },
         }
       : { ok: false, response: new Response(null, { status: 403 }) },
   ),
   orgAtivaDaApi: vi.fn(async () => ({
     ok: true,
-    org: { orgId: ORG, name: "Org", role: estado.papel },
+    org: { orgId: ORG, name: "Org", role: state.papel },
   })),
 }));
 
 const BASE = "https://crm.exemplo/api/v1/contacts";
 
-async function listar(busca = ""): Promise<Response> {
+async function listLocal(search = ""): Promise<Response> {
   const { GET } = await import("@/app/api/v1/contacts/route");
-  return GET(new NextRequest(`${BASE}${busca}`));
+  return GET(new NextRequest(`${BASE}${search}`));
 }
 
-async function detalhar(id: string, cabecalhos: Record<string, string> = {}): Promise<Response> {
+async function detalhar(id: string, headers: Record<string, string> = {}): Promise<Response> {
   const { GET } = await import("@/app/api/v1/contacts/[id]/route");
-  return GET(new NextRequest(`${BASE}/${id}`, { headers: cabecalhos }), {
+  return GET(new NextRequest(`${BASE}/${id}`, { headers: headers }), {
     params: Promise.resolve({ id }),
   });
 }
 
-async function criar(): Promise<Response> {
+async function create(): Promise<Response> {
   const { POST } = await import("@/app/api/v1/contacts/route");
   return POST(
     new NextRequest(BASE, {
@@ -189,125 +189,125 @@ async function criar(): Promise<Response> {
   );
 }
 
-async function editar(): Promise<Response> {
+async function edit(): Promise<Response> {
   const { PATCH } = await import("@/app/api/v1/contacts/[id]/route");
   return PATCH(
-    new NextRequest(`${BASE}/${COM_CPF}`, {
+    new NextRequest(`${BASE}/${WITH_CPF}`, {
       method: "PATCH",
       body: JSON.stringify({ name: "Ana Maria" }),
       headers: { "content-type": "application/json" },
     }),
-    { params: Promise.resolve({ id: COM_CPF }) },
+    { params: Promise.resolve({ id: WITH_CPF }) },
   );
 }
 
-/** O corpo inteiro como texto: o valor não pode aparecer em chave nenhuma. */
-async function corpoSemOValor(res: Response): Promise<{ data: Record<string, unknown> }> {
-  const texto = await res.text();
-  expect(texto).not.toContain(HASH);
-  expect(texto).not.toContain("cpf_hash");
-  expect(texto).not.toContain("cpf_encrypted");
-  return JSON.parse(texto);
+
+async function bodyWithoutValue(response: Response): Promise<{ data: Record<string, unknown> }> {
+  const text = await response.text();
+  expect(text).not.toContain(HASH);
+  expect(text).not.toContain("cpf_hash");
+  expect(text).not.toContain("cpf_encrypted");
+  return JSON.parse(text);
 }
 
 afterEach(() => {
-  // Vale para cada caso deste arquivo: lista, detalhe, criação, edição e busca.
-  expect(estado.sessaoPediuOHash).toEqual([]);
+
+  expect(state.sessaoPediuOHash).toEqual([]);
 });
 
 beforeEach(() => {
-  estado.sessaoPediuOHash = [];
-  estado.servidorComparou = [];
-  estado.servidorFiltrou = [];
-  estado.papel = "viewer";
-  estado.buscas.length = 0;
-  estado.decifrou = 0;
+  state.sessaoPediuOHash = [];
+  state.servidorComparou = [];
+  state.servidorFiltrou = [];
+  state.papel = "viewer";
+  state.buscas.length = 0;
+  state.decifrou = 0;
 });
 
-describe.each(["viewer", "agent"])("leitura com o papel %s", (papel) => {
+describe.each(["viewer", "agent"])("reading with paper %s", (role) => {
   beforeEach(() => {
-    estado.papel = papel;
+    state.papel = role;
   });
 
-  it("a lista diz quem tem CPF, e só isso", async () => {
-    const res = await listar();
-    expect(res.status).toBe(200);
-    const { data } = await corpoSemOValor(res);
-    const fichas = data as unknown as Array<{ id: string; cpf_available: boolean }>;
-    expect(fichas.map((f) => [f.id, f.cpf_available])).toEqual([
-      [COM_CPF, true],
-      [SEM_CPF, false],
+  it("the list says who has a CPF, and that's it", async () => {
+    const response = await listLocal();
+    expect(response.status).toBe(200);
+    const { data } = await bodyWithoutValue(response);
+    const records = data as unknown as Array<{ id: string; cpf_available: boolean }>;
+    expect(records.map((f) => [f.id, f.cpf_available])).toEqual([
+      [WITH_CPF, true],
+      [WITHOUT_CPF, false],
     ]);
   });
 
-  it("o detalhe diz se há CPF, e só isso", async () => {
-    const res = await detalhar(COM_CPF);
-    expect(res.status).toBe(200);
-    const { data } = await corpoSemOValor(res);
+  it("the detail says if there is a CPF, and that's it", async () => {
+    const response = await detalhar(WITH_CPF);
+    expect(response.status).toBe(200);
+    const { data } = await bodyWithoutValue(response);
     expect(data.cpf_available).toBe(true);
     expect(data.cpf_decrypted).toBeNull();
 
-    const semCpf = await corpoSemOValor(await detalhar(SEM_CPF));
-    expect(semCpf.data.cpf_available).toBe(false);
+    const withoutCpf = await bodyWithoutValue(await detalhar(WITHOUT_CPF));
+    expect(withoutCpf.data.cpf_available).toBe(false);
   });
 
-  it("pedir o CPF decifrado segue recusado abaixo de manager", async () => {
-    const res = await detalhar(COM_CPF, { "x-decrypt-purpose": "conferir" });
-    const { data } = await corpoSemOValor(res);
+  it("requesting the deciphered CPF remains refused below manager", async () => {
+    const response = await detalhar(WITH_CPF, { "x-decrypt-purpose": "conferir" });
+    const { data } = await bodyWithoutValue(response);
     expect(data.cpf_decrypted).toBeNull();
     expect(data.cpf_decrypt_denied).toBe(true);
-    expect(estado.decifrou).toBe(0);
+    expect(state.decifrou).toBe(0);
   });
 });
 
 describe("escrita", () => {
   beforeEach(() => {
-    estado.papel = "agent";
+    state.papel = "agent";
   });
 
-  it("a criação 201 diz que há CPF, sem o valor", async () => {
-    const res = await criar();
-    expect(res.status).toBe(201);
-    const { data } = await corpoSemOValor(res);
+  it("creation 201 says that there is a CPF, without the value", async () => {
+    const response = await create();
+    expect(response.status).toBe(201);
+    const { data } = await bodyWithoutValue(response);
     const { contact } = data as unknown as { contact: { cpf_available: boolean } };
     expect(contact.cpf_available).toBe(true);
   });
 
-  it("a edição 200 diz que há CPF, sem o valor", async () => {
-    const res = await editar();
-    expect(res.status).toBe(200);
-    const { data } = await corpoSemOValor(res);
+  it("edition 200 says that there is a CPF, without the value", async () => {
+    const response = await edit();
+    expect(response.status).toBe(200);
+    const { data } = await bodyWithoutValue(response);
     expect(data.cpf_available).toBe(true);
   });
 
-  it("controle: a régua do papel está viva — viewer não cria", async () => {
-    estado.papel = "viewer";
-    expect((await criar()).status).toBe(403);
+  it("control: the paper ruler is alive — viewer does not create", async () => {
+    state.papel = "viewer";
+    expect((await create()).status).toBe(403);
   });
 });
 
-describe("o que é interno segue funcionando", () => {
-  it("manager decifra com finalidade declarada", async () => {
-    estado.papel = "manager";
-    const { data } = await corpoSemOValor(
-      await detalhar(COM_CPF, { "x-decrypt-purpose": "conferir" }),
+describe("what is internal continues to work", () => {
+  it("manager decrypts with declared purpose", async () => {
+    state.papel = "manager";
+    const { data } = await bodyWithoutValue(
+      await detalhar(WITH_CPF, { "x-decrypt-purpose": "conferir" }),
     );
     expect(data.cpf_decrypted).toBe(CPF);
-    expect(estado.decifrou).toBe(1);
+    expect(state.decifrou).toBe(1);
   });
 
-  it("buscar pelo CPF acha a ficha, e quem compara é o servidor", async () => {
-    await listar(`?search=${CPF}`);
-    expect(estado.servidorComparou).toEqual([HASH]);
-    expect(estado.servidorFiltrou).toEqual([ORG]);
-    expect(estado.buscas.join(",")).toContain(`id.in.(${COM_CPF})`);
-    expect(estado.buscas.join(",")).not.toContain(HASH);
+  it("searching for the CPF finds the form, and the server is the one who compares", async () => {
+    await listLocal(`?search=${CPF}`);
+    expect(state.servidorComparou).toEqual([HASH]);
+    expect(state.servidorFiltrou).toEqual([ORG]);
+    expect(state.buscas.join(",")).toContain(`id.in.(${WITH_CPF})`);
+    expect(state.buscas.join(",")).not.toContain(HASH);
   });
 
-  it("CPF que ninguém tem não vira filtro de id, e a busca segue pelo resto", async () => {
-    await listar(`?search=11144477735`);
-    expect(estado.servidorComparou).toHaveLength(1);
-    expect(estado.buscas.join(",")).not.toContain("id.in.");
-    expect(estado.buscas.join(",")).toContain("busca_sem_acento.like.");
+  it("CPF that no one has does not become an ID filter, and the search continues for the rest", async () => {
+    await listLocal(`?search=11144477735`);
+    expect(state.servidorComparou).toHaveLength(1);
+    expect(state.buscas.join(",")).not.toContain("id.in.");
+    expect(state.buscas.join(",")).toContain("busca_sem_acento.like.");
   });
 });

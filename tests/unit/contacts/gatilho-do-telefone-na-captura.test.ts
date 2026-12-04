@@ -1,115 +1,115 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const auditSpy = vi.fn(async (_entrada: unknown) => undefined);
+const auditSpy = vi.fn(async (entry: unknown) => undefined);
 vi.mock("@/lib/audit", () => ({
   audit: auditSpy,
   isServiceRoleConfigured: () => false,
   hashEmail: (e: string) => e,
 }));
 
-/** Ordem GLOBAL das escritas observadas: o UPDATE e o emit caem aqui em sequência. */
-let ordem: string[];
-/** Cada `emit_event` mandado pelos dois caminhos, com o payload — o que se afirma. */
+
+let order: string[];
+
 let emitidos: Array<Record<string, unknown>>;
 
-const adminFalso = {
+const adminFalse = {
   rpc: (fn: string, args: Record<string, unknown>) => {
     expect(fn).toBe("emit_event");
-    ordem.push("emit:" + String(args.p_event_type));
+    order.push("emit:" + String(args.p_event_type));
     emitidos.push(args);
     return { then: (r: (v: unknown) => unknown) => r({ error: null }) };
   },
 };
 
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => adminFalso,
+  createAdminClient: () => adminFalse,
 }));
 
 const ORG = "9a0b7e00-0000-4000-8000-000000000001";
-const CONTATO = "b1a0b7e0-0000-4000-8000-000000000002";
-const USUARIO = "b1a0b7e0-0000-4000-8000-0000000000a1";
-/** O negócio ABERTO da pessoa — onde o rastro do telefone é pendurado. */
+const CONTACT = "b1a0b7e0-0000-4000-8000-000000000002";
+const USER = "b1a0b7e0-0000-4000-8000-0000000000a1";
+
 const LEAD = "c2b0b7e0-0000-4000-8000-000000000003";
 const PIPELINE = "d3b0b7e0-0000-4000-8000-000000000004";
 
-/** O E.164 do número que a captura grava — o MESMO literal dos dois caminhos. */
-const TELEFONE = "+5511911112222";
 
-type Linha = Record<string, unknown>;
+const PHONE = "+5511911112222";
 
-/** Os eventos de telefone emitidos, na ordem em que saíram. */
-const telefoneEmitidos = () =>
+type Row = Record<string, unknown>;
+
+
+const phoneEmitidos = () =>
   emitidos.filter((e) => e.p_event_type === "contact.phone_added");
 
 beforeEach(() => {
   auditSpy.mockClear();
-  ordem = [];
+  order = [];
   emitidos = [];
 });
 
-function dbDaCaptura(
-  contato: Linha,
-  opcao: {
+function dbOfCapture(
+  contact: Row,
+  option: {
     linhasAtualizadas?: number;
     erroNoUpdate?: { code?: string; message: string };
     settings?: unknown;
   } = {},
 ) {
-  const atualizacoes: Array<{ patch: Linha; filtros: Record<string, unknown> }> = [];
-  const inseridas: Linha[] = [];
+  const updates: Array<{ patch: Row; filtros: Record<string, unknown> }> = [];
+  const inseridas: Row[] = [];
 
   const db = {
-    from(tabela: string) {
-      if (tabela === "contacts") {
+    from(table: string) {
+      if (table === "contacts") {
         return {
           select: () => {
-            const cadeia = {
-              eq: () => cadeia,
-              maybeSingle: async () => ({ data: contato, error: null }),
+            const chain = {
+              eq: () => chain,
+              maybeSingle: async () => ({ data: contact, error: null }),
             };
-            return cadeia;
+            return chain;
           },
-          update: (patch: Linha) => {
-            const filtros: Record<string, unknown> = {};
-            const cadeia = {
-              eq: (coluna: string, valor: unknown) => {
-                filtros[coluna] = valor;
-                return cadeia;
+          update: (patch: Row) => {
+            const filters: Record<string, unknown> = {};
+            const chain = {
+              eq: (column: string, value: unknown) => {
+                filters[column] = value;
+                return chain;
               },
-              is: (coluna: string, valor: unknown) => {
-                filtros[`${coluna} IS`] = valor;
-                return cadeia;
+              is: (column: string, value: unknown) => {
+                filters[`${column} IS`] = value;
+                return chain;
               },
               select: async () => {
-                ordem.push("update:contacts");
-                atualizacoes.push({ patch, filtros });
-                if (opcao.erroNoUpdate) return { data: null, error: opcao.erroNoUpdate };
-                const travou = filtros["phone_number IS"] === null;
-                const linhas = travou ? (opcao.linhasAtualizadas ?? 1) : 0;
-                return { data: linhas > 0 ? [{ id: contato.id }] : [], error: null };
+                order.push("update:contacts");
+                updates.push({ patch, filtros: filters });
+                if (option.erroNoUpdate) return { data: null, error: option.erroNoUpdate };
+                const locked = filters["phone_number IS"] === null;
+                const rows = locked ? (option.linhasAtualizadas ?? 1) : 0;
+                return { data: rows > 0 ? [{ id: contact.id }] : [], error: null };
               },
             };
-            return cadeia;
+            return chain;
           },
         };
       }
-      if (tabela === "organizations") {
+      if (table === "organizations") {
         return {
           select: () => {
-            const cadeia = {
-              eq: () => cadeia,
-              maybeSingle: async () => ({ data: { settings: opcao.settings ?? null }, error: null }),
+            const chain = {
+              eq: () => chain,
+              maybeSingle: async () => ({ data: { settings: option.settings ?? null }, error: null }),
             };
-            return cadeia;
+            return chain;
           },
         };
       }
-      if (tabela === "crm_leads") {
+      if (table === "crm_leads") {
         return {
           select: () => {
-            const cadeia = {
-              // O roteamento contato→negócio é aguardado DIRETO (`Promise.all`),
-              // sem `maybeSingle`: o último `eq` devolve a promessa de verdade.
+            const chain = {
+
+
               eq: () => ({
                 eq: async () => ({
                   data: [
@@ -126,28 +126,28 @@ function dbDaCaptura(
                 }),
               }),
             };
-            return cadeia;
+            return chain;
           },
         };
       }
-      if (tabela === "crm_pipelines") {
+      if (table === "crm_pipelines") {
         return {
           select: () => {
-            const cadeia = {
-              eq: () => cadeia,
-              limit: () => cadeia,
+            const chain = {
+              eq: () => chain,
+              limit: () => chain,
               maybeSingle: async () => ({ data: { id: PIPELINE }, error: null }),
             };
-            return cadeia;
+            return chain;
           },
         };
       }
-      if (tabela === "crm_lead_activities") {
+      if (table === "crm_lead_activities") {
         return { insert: async () => ({ error: null }) };
       }
       return {
-        insert: (linha: Linha) => {
-          inseridas.push(linha);
+        insert: (row: Row) => {
+          inseridas.push(row);
           return {
             select: () => ({ single: async () => ({ data: { id: "proposta-1" }, error: null }) }),
           };
@@ -155,11 +155,11 @@ function dbDaCaptura(
       };
     },
   };
-  return { db: db as never, atualizacoes, inseridas };
+  return { db: db as never, atualizacoes: updates, inseridas };
 }
 
-const FICHA_VAZIA: Linha = {
-  id: CONTATO,
+const RECORD_EMPTY: Row = {
+  id: CONTACT,
   is_anonymized: false,
   email: null,
   name: null,
@@ -168,167 +168,167 @@ const FICHA_VAZIA: Linha = {
   consent: {},
 };
 
-/** O `settings` de quem LIGOU a opção — o único estado em que a captura grava. */
-const OPCAO_LIGADA = { crm: { telefone_de_ficha_vazia: true } };
+
+const OPTION_ENABLED = { crm: { telefone_de_ficha_vazia: true } };
 
 async function capturar(
-  valor = "(11) 91111-2222",
-  opcao: Parameters<typeof dbDaCaptura>[1] = { settings: OPCAO_LIGADA },
-  contato: Linha = FICHA_VAZIA,
+  value = "(11) 91111-2222",
+  option: Parameters<typeof dbOfCapture>[1] = { settings: OPTION_ENABLED },
+  contact: Row = RECORD_EMPTY,
 ) {
-  const { proporDadoDoContato } = await import("@/lib/contacts/proposta-de-dado");
-  const falso = dbDaCaptura({ ...contato }, opcao);
-  const r = await proporDadoDoContato(falso.db, {
+  const { proporDadoDoContato: proporDadoOfContact } = await import("@/lib/contacts/proposta-de-dado");
+  const falseValue = dbOfCapture({ ...contact }, option);
+  const r = await proporDadoOfContact(falseValue.db, {
     organizationId: ORG,
-    contactId: CONTATO,
+    contactId: CONTACT,
     campo: "phone_number",
-    valor,
-    trecho: `meu número é ${valor}`,
+    valor: value,
+    trecho: `meu número é ${value}`,
   });
-  return { r, ...falso };
+  return { r, ...falseValue };
 }
 
-describe("captura automática — o gatilho que faltava (#3283)", () => {
-  it("o instrumento está vivo — sem isto, todo caso abaixo passa medindo nada", async () => {
+describe("auto capture — the missing trigger (#3283)", () => {
+  it("the instrument is alive — without it, every case below goes by measuring nothing", async () => {
     await capturar();
-    expect(telefoneEmitidos().length, "nenhum emit foi observado").toBeGreaterThan(0);
+    expect(phoneEmitidos().length, "nenhum emit foi observado").toBeGreaterThan(0);
   });
 
-  it("⭐ a ficha sem número que a captura grava → emite UMA vez, com o número no payload", async () => {
+  it("⭐ the unnumbered token that the capture records → issues ONCE, with the number in the payload", async () => {
     const { r } = await capturar();
 
-    // O desfecho da ESCRITA continua o mesmo: gravou sozinho, não virou fila.
-    expect(r).toEqual({ criada: false, motivo: "aplicado_automaticamente", telefone: TELEFONE });
 
-    const eventos = telefoneEmitidos();
-    expect(eventos).toHaveLength(1);
-    expect(eventos[0]).toMatchObject({
+    expect(r).toEqual({ criada: false, motivo: "aplicado_automaticamente", telefone: PHONE });
+
+    const events = phoneEmitidos();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
       p_event_type: "contact.phone_added",
       p_entity_kind: "contact",
-      p_entity_id: CONTATO,
-      p_payload: { phone_number: TELEFONE },
+      p_entity_id: CONTACT,
+      p_payload: { phone_number: PHONE },
       p_organization_id: ORG,
     });
-    // O PAYLOAD é o do PATCH, chave por chave: a regra escrita numa tela lê o
-    // mesmo `{{phone_number}}` nos dois caminhos.
-    expect(Object.keys(eventos[0]!.p_payload as Linha)).toEqual(["phone_number"]);
-    // O ATOR diz que quem gravou foi a captura automática — não uma pessoa e
-    // não uma regra.
-    expect(eventos[0]!.p_metadata).toMatchObject({
+
+
+    expect(Object.keys(events[0]!.p_payload as Row)).toEqual(["phone_number"]);
+
+
+    expect(events[0]!.p_metadata).toMatchObject({
       actor_kind: "system",
       source: "telefone-de-ficha-vazia",
     });
   });
 
-  it("⭐ o evento sai DEPOIS do UPDATE que grava o número", async () => {
+  it("⭐ the event comes out AFTER the UPDATE that records the number", async () => {
     await capturar();
 
-    expect(ordem).toContain("update:contacts");
-    expect(ordem).toContain("emit:contact.phone_added");
+    expect(order).toContain("update:contacts");
+    expect(order).toContain("emit:contact.phone_added");
     expect(
-      ordem.indexOf("update:contacts"),
+      order.indexOf("update:contacts"),
       "o emit veio ANTES da gravação — a regra leria a ficha ainda sem o número, e `checarGuardasDeContato` a mataria com `no_phone`",
-    ).toBeLessThan(ordem.indexOf("emit:contact.phone_added"));
+    ).toBeLessThan(order.indexOf("emit:contact.phone_added"));
   });
 
-  it("o evento NÃO leva `caused_by_rule`: a regra que ele acorda tem de rodar", async () => {
+  it("the event does NOT take `caused_by_rule`: the rule it wakes up to has to run", async () => {
     await capturar();
 
-    const evento = telefoneEmitidos()[0]!;
-    const metadata = evento.p_metadata as Linha;
+    const event = phoneEmitidos()[0]!;
+    const metadata = event.p_metadata as Row;
     expect(metadata.caused_by_rule).toBeUndefined();
     expect(String(metadata.request_id ?? "").startsWith("rule:")).toBe(false);
   });
 
-  it("a corrida perdida (0 linhas) NÃO emite — e a informação vira proposta", async () => {
-    const { r, inseridas, atualizacoes } = await capturar("(11) 91111-2222", {
-      settings: OPCAO_LIGADA,
+  it("the lost race (0 lines) DOES NOT issue — and the information becomes a proposal", async () => {
+    const { r, inseridas, atualizacoes: updates } = await capturar("(11) 91111-2222", {
+      settings: OPTION_ENABLED,
       linhasAtualizadas: 0,
     });
 
-    expect(atualizacoes).toHaveLength(1);
-    expect(telefoneEmitidos(), "anunciar uma gravação que o banco recusou").toHaveLength(0);
+    expect(updates).toHaveLength(1);
+    expect(phoneEmitidos(), "anunciar uma gravação que o banco recusou").toHaveLength(0);
     expect(r.criada, JSON.stringify(r)).toBe(true);
     expect(inseridas).toHaveLength(1);
   });
 
-  it("o erro de banco no UPDATE NÃO emite", async () => {
+  it("the bank error in UPDATE DOES NOT issue", async () => {
     const { r } = await capturar("(11) 91111-2222", {
-      settings: OPCAO_LIGADA,
+      settings: OPTION_ENABLED,
       erroNoUpdate: { code: "23505", message: "duplicate key value violates unique constraint" },
     });
 
-    expect(telefoneEmitidos(), "o número é de OUTRO contato — nada foi gravado aqui").toHaveLength(0);
+    expect(phoneEmitidos(), "o número é de OUTRO contato — nada foi gravado aqui").toHaveLength(0);
     expect(r.criada, JSON.stringify(r)).toBe(true);
   });
 
-  it("com a opção DESLIGADA nem se grava nem se emite", async () => {
-    const { atualizacoes } = await capturar("(11) 91111-2222", { settings: {} });
+  it("with the option OFF neither recording nor broadcasting", async () => {
+    const { atualizacoes: updates } = await capturar("(11) 91111-2222", { settings: {} });
 
-    expect(atualizacoes, "desligada, o cadastro não pode ser tocado").toHaveLength(0);
-    expect(telefoneEmitidos()).toHaveLength(0);
+    expect(updates, "desligada, o cadastro não pode ser tocado").toHaveLength(0);
+    expect(phoneEmitidos()).toHaveLength(0);
   });
 
-  it("quem JÁ tinha número não passou pela captura — e nada é emitido", async () => {
-    await capturar("(11) 91111-2222", { settings: OPCAO_LIGADA }, {
-      ...FICHA_VAZIA,
+  it("anyone who ALREADY had a number did not go through capture — and nothing is issued", async () => {
+    await capturar("(11) 91111-2222", { settings: OPTION_ENABLED }, {
+      ...RECORD_EMPTY,
       phone_number: "+5511933334444",
     });
 
-    expect(telefoneEmitidos()).toHaveLength(0);
+    expect(phoneEmitidos()).toHaveLength(0);
   });
 });
 
-/** O contato como ele está no banco ANTES do PATCH. */
-let estadoAtual: Linha;
 
-function clienteDoPatch(): unknown {
+let stateCurrent: Row;
+
+function customerOfPatch(): unknown {
   return {
     from: () => ({
       select: () => {
-        const cadeia = {
-          eq: () => cadeia,
-          maybeSingle: async () => ({ data: estadoAtual, error: null }),
-          // A pergunta "a ficha tem telefone extra?" (Spec 31 B2) antes de
-          // aceitar o principal vazio: aqui, nenhuma.
+        const chain = {
+          eq: () => chain,
+          maybeSingle: async () => ({ data: stateCurrent, error: null }),
+
+
           limit: async () => ({ data: [], error: null }),
         };
-        return cadeia;
+        return chain;
       },
-      update: (patch: Linha) => {
-        const cadeia = {
-          eq: () => cadeia,
-          select: () => cadeia,
+      update: (patch: Row) => {
+        const chain = {
+          eq: () => chain,
+          select: () => chain,
           maybeSingle: async () => {
-            ordem.push("update:contacts");
-            return { data: { ...estadoAtual, ...patch }, error: null };
+            order.push("update:contacts");
+            return { data: { ...stateCurrent, ...patch }, error: null };
           },
         };
-        return cadeia;
+        return chain;
       },
     }),
-    rpc: (_fn: string, args: Record<string, unknown>) => {
-      ordem.push("emit:" + String(args.p_event_type));
+    rpc: (fnLocal: string, args: Record<string, unknown>) => {
+      order.push("emit:" + String(args.p_event_type));
       emitidos.push(args);
       return { then: (r: (v: unknown) => unknown) => r({ error: null }) };
     },
   };
 }
 
-async function patch(input: Linha): Promise<Linha> {
+async function patch(input: Row): Promise<Row> {
   const { patchContactHandler } = await import("@/app/api/v1/contacts/_handler");
   return (await patchContactHandler(
-    clienteDoPatch() as never,
-    { organization_id: ORG, actor: { type: "user", id: USUARIO }, requestId: "req-1" },
-    CONTATO,
+    customerOfPatch() as never,
+    { organization_id: ORG, actor: { type: "user", id: USER }, requestId: "req-1" },
+    CONTACT,
     input as never,
-  )) as unknown as Linha;
+  )) as unknown as Row;
 }
 
-describe("o PATCH da ficha segue emitindo o MESMO gatilho", () => {
+describe("the PATCH on the token continues issuing the SAME trigger", () => {
   beforeEach(() => {
-    estadoAtual = {
-      id: CONTATO,
+    stateCurrent = {
+      id: CONTACT,
       organization_id: ORG,
       is_anonymized: false,
       tags: [],
@@ -340,39 +340,39 @@ describe("o PATCH da ficha segue emitindo o MESMO gatilho", () => {
     };
   });
 
-  it("⭐ ficha sem número que ganha um → emite UMA vez, com o payload do PATCH (sem campo novo)", async () => {
-    await patch({ phone_number: TELEFONE });
+  it("⭐ token without number that earns one → issues ONCE, with the PATCH payload (no new field)", async () => {
+    await patch({ phone_number: PHONE });
 
-    const eventos = telefoneEmitidos();
-    expect(eventos).toHaveLength(1);
-    expect(eventos[0]).toMatchObject({
+    const events = phoneEmitidos();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
       p_event_type: "contact.phone_added",
       p_entity_kind: "contact",
-      p_entity_id: CONTATO,
-      p_payload: { phone_number: TELEFONE },
+      p_entity_id: CONTACT,
+      p_payload: { phone_number: PHONE },
       p_organization_id: ORG,
     });
-    // A MESMA régua do caminho da captura: um payload só com `phone_number`.
-    expect(Object.keys(eventos[0]!.p_payload as Linha)).toEqual(["phone_number"]);
-    // O ator do PATCH é o de sempre — pessoa, com o request do turno.
-    expect(eventos[0]!.p_metadata).toMatchObject({ actor_type: "user", request_id: "req-1" });
+
+    expect(Object.keys(events[0]!.p_payload as Row)).toEqual(["phone_number"]);
+
+    expect(events[0]!.p_metadata).toMatchObject({ actor_type: "user", request_id: "req-1" });
   });
 
-  it("⭐ o evento do PATCH também sai DEPOIS do UPDATE", async () => {
-    await patch({ phone_number: TELEFONE });
+  it("⭐ the PATCH event also comes out AFTER the UPDATE", async () => {
+    await patch({ phone_number: PHONE });
 
-    expect(ordem).toContain("update:contacts");
-    expect(ordem.indexOf("update:contacts")).toBeLessThan(
-      ordem.indexOf("emit:contact.phone_added"),
+    expect(order).toContain("update:contacts");
+    expect(order.indexOf("update:contacts")).toBeLessThan(
+      order.indexOf("emit:contact.phone_added"),
     );
   });
 
-  it("quem JÁ tinha número (troca) e quem PERDE o número → NADA sai", async () => {
-    estadoAtual.phone_number = "+5511933334444";
-    await patch({ phone_number: TELEFONE });
-    expect(telefoneEmitidos()).toHaveLength(0);
+  it("those who ALREADY had a number (exchange) and those who LOSE the number → NOTHING comes out", async () => {
+    stateCurrent.phone_number = "+5511933334444";
+    await patch({ phone_number: PHONE });
+    expect(phoneEmitidos()).toHaveLength(0);
 
     await patch({ phone_number: null });
-    expect(telefoneEmitidos()).toHaveLength(0);
+    expect(phoneEmitidos()).toHaveLength(0);
   });
 });

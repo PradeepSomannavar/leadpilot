@@ -5,16 +5,12 @@ import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 import { estruturaDeEmail } from "./estrutura";
 import { preencher } from "./texto";
 
-/**
- * Os dois e-mails de ACESSO — confirmar conta e redefinir senha — no formato
- * que o GoTrue renderiza.
- */
 
 export type ModeloDeAcesso = "confirmation" | "recovery";
 
 export const MODELOS_DE_ACESSO: readonly ModeloDeAcesso[] = ["confirmation", "recovery"];
 
-interface CopiaDoModelo {
+interface CopyOfTemplate {
   assunto: string;
   titulo: string;
   corpo: string;
@@ -22,11 +18,10 @@ interface CopiaDoModelo {
   rodape: string;
 }
 
-/** O texto de cada modelo, já traduzido e com a marca aplicada. */
-function copiaDoModelo(modelo: ModeloDeAcesso, marca: MarcaDeSaida, idioma: Idioma): CopiaDoModelo {
-  const t = (texto: string) => preencher(traduzir(texto, idioma), { marca: marca.nome });
+function copyOfTemplate(template: ModeloDeAcesso, brand: MarcaDeSaida, language: Idioma): CopyOfTemplate {
+  const t = (text: string) => preencher(traduzir(text, language), { marca: brand.nome });
 
-  if (modelo === "confirmation") {
+  if (template === "confirmation") {
     return {
       assunto: t("Confirm your email · {marca}"),
       titulo: t("Confirm your email"),
@@ -50,26 +45,24 @@ function copiaDoModelo(modelo: ModeloDeAcesso, marca: MarcaDeSaida, idioma: Idio
 }
 
 export function assuntoDoModelo(
-  modelo: ModeloDeAcesso,
-  marca: MarcaDeSaida,
-  idioma: Idioma = IDIOMA_PADRAO,
+  templateLocal: ModeloDeAcesso,
+  brandLocal: MarcaDeSaida,
+  languageLocal: Idioma = IDIOMA_PADRAO,
 ): string {
-  return copiaDoModelo(modelo, marca, idioma).assunto;
+  return copyOfTemplate(templateLocal, brandLocal, languageLocal).assunto;
 }
 
-/** O molde, com a marca da INSTALAÇÃO já aplicada. */
 export function montarTemplateDeAcesso(
-  modelo: ModeloDeAcesso,
-  marca: MarcaDeSaida,
-  idioma: Idioma = IDIOMA_PADRAO,
+  templateLocal2: ModeloDeAcesso,
+  brandLocal2: MarcaDeSaida,
+  languageLocal2: Idioma = IDIOMA_PADRAO,
 ): string {
-  const t = copiaDoModelo(modelo, marca, idioma);
+  const t = copyOfTemplate(templateLocal2, brandLocal2, languageLocal2);
 
-  // As chaves duplas ficam CRUAS de propósito: o GoTrue as substitui.
-  const destino = "{{ .RedirectTo }}&token_hash={{ .TokenHash }}";
+  const destination = "{{ .RedirectTo }}&token_hash={{ .TokenHash }}";
 
   return estruturaDeEmail(
-    marca,
+    brandLocal2,
     `    <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:${NEUTROS_DE_SAIDA.texto}">
       ${escapeHtml(t.titulo)}
     </h1>
@@ -77,18 +70,18 @@ export function montarTemplateDeAcesso(
       ${escapeHtml(t.corpo)}
     </p>
     <p style="margin:24px 0">
-      <a href="${destino}" style="display:inline-block;padding:12px 24px;background:${marca.accent};color:${marca.accentFg};border-radius:6px;text-decoration:none;font-weight:600">
+      <a href="${destination}" style="display:inline-block;padding:12px 24px;background:${brandLocal2.accent};color:${brandLocal2.accentFg};border-radius:6px;text-decoration:none;font-weight:600">
         ${escapeHtml(t.botao)}
       </a>
     </p>
     <p style="margin:0 0 8px;font-size:13px;color:${NEUTROS_DE_SAIDA.suave}">
-      ${escapeHtml(traduzir("Or copy and paste this link into your browser:", idioma))}<br>
-      <span style="word-break:break-all;color:${marca.accent}">${destino}</span>
+      ${escapeHtml(traduzir("Or copy and paste this link into your browser:", languageLocal2))}<br>
+      <span style="word-break:break-all;color:${brandLocal2.accent}">${destination}</span>
     </p>
     <p style="margin:24px 0 0;font-size:13px;color:${NEUTROS_DE_SAIDA.suave}">
       ${escapeHtml(t.rodape)}
     </p>`,
-    idioma,
+    languageLocal2,
   );
 }
 

@@ -9,10 +9,7 @@ export type MotivoDeAutorizacao =
   | `automacao:${string}`
   | "retomada_manual";
 
-/**
- * Carimba `contacts.ai_authorized_at = now()` + `ai_authorized_reason`.
- * Best-effort:
- */
+
 export async function autorizarContatoParaIA(
   supabase: SupabaseClient,
   input: {
@@ -23,8 +20,8 @@ export async function autorizarContatoParaIA(
   },
 ): Promise<{ ok: boolean; autorizou: boolean }> {
   try {
-    // A marca PERMANENTE "sempre atendimento humano" (issue 2379) vale AQUI
-    // também:
+
+
     let q = supabase
       .from("contacts")
       .update({
@@ -41,8 +38,8 @@ export async function autorizarContatoParaIA(
 
     const { data, error } = await q.select("id").maybeSingle();
     if (data == null && !error) {
-      // Nenhuma linha casou: ou o contato não existe nesta org, ou a marca
-      // permanente barrou.
+
+
       logger.info("[elegibilidade] autorização de IA não concedida", {
         organization_id: input.organizationId,
         contact_id: input.contactId,

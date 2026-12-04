@@ -10,109 +10,109 @@ import type { Agendamento, SituacaoDoAgendamento } from "@/components/agenda/tip
 
 afterEach(cleanup);
 
-/** Quarta-feira, 14h37 — o mesmo instante fixo do teste irmão da repartição. */
-const AGORA = new Date("2026-08-26T14:37:00.000Z");
 
-function instante(minutos: number): string {
-  return new Date(AGORA.getTime() + minutos * 60_000).toISOString();
+const NOW = new Date("2026-08-26T14:37:00.000Z");
+
+function instante(minutes: number): string {
+  return new Date(NOW.getTime() + minutes * 60_000).toISOString();
 }
 
-function ag(id: string, situacao: SituacaoDoAgendamento, comecaEmMinutos = 120): Agendamento {
+function ag(id: string, status: SituacaoDoAgendamento, startsInMinutes = 120): Agendamento {
   return {
     id,
     titulo: "Consultation",
     quemSeraAtendido: `Paciente ${id}`,
     responsavelId: "ana",
-    comeca: instante(comecaEmMinutos),
-    termina: instante(comecaEmMinutos + 30),
+    comeca: instante(startsInMinutes),
+    termina: instante(startsInMinutes + 30),
     tipo: "Consultation",
     origem: "mcp",
-    situacao,
+    situacao: status,
   };
 }
 
-function montar(agendamentos: Agendamento[], onConfirmar?: (id: string) => void) {
+function build(appointments: Agendamento[], onConfirm?: (id: string) => void) {
   return render(
     <HistoricoDaAgenda
-      agendamentos={agendamentos}
+      agendamentos={appointments}
       pessoas={PESSOAS}
-      agora={AGORA}
+      agora={NOW}
       fuso="America/Sao_Paulo"
-      {...(onConfirmar ? { onConfirmar } : {})}
+      {...(onConfirm ? { onConfirmar: onConfirm } : {})}
     />,
   );
 }
 
-/** Abre a aba antes de procurar: só a ativa desenha lista. */
-function abrir(aba: AbaDoHistorico) {
-  fireEvent.click(screen.getByTestId(`aba-${aba}`));
+
+function open(tab: AbaDoHistorico) {
+  fireEvent.click(screen.getByTestId(`aba-${tab}`));
 }
 
-describe("confirmar um pedido de horário pela tela", () => {
-  it("a aba Aguardando oferece Confirmar, e o clique entrega o id daquela linha", () => {
-    const confirmou = vi.fn();
-    montar([ag("pedido", "pending")], confirmou);
+describe("confirm a time request on the screen", () => {
+  it("the Waiting tab offers Confirm, and the click delivers the id of that line", () => {
+    const confirmed = vi.fn();
+    build([ag("pedido", "pending")], confirmed);
 
-    abrir("aguardando");
-    const botao = screen.getByTestId("confirmar-pedido");
+    open("aguardando");
+    const button = screen.getByTestId("confirmar-pedido");
     expect(
-      botao,
+      button,
       "botão cinza é o mesmo que botão ausente para quem precisa aprovar",
     ).not.toBeDisabled();
 
-    fireEvent.click(botao);
-    expect(confirmou).toHaveBeenCalledWith("pedido");
-    expect(confirmou, "um clique, uma confirmação").toHaveBeenCalledTimes(1);
+    fireEvent.click(button);
+    expect(confirmed).toHaveBeenCalledWith("pedido");
+    expect(confirmed, "um clique, uma confirmação").toHaveBeenCalledTimes(1);
   });
 
-  it("sem escritor ligado, o botão nasce DESABILITADO em vez de mentir", () => {
-    // O molde de `onRealizado`/`onFaltou`: a tela que não recebeu o handler não
-    // pode aceitar o clique e não fazer nada.
-    montar([ag("pedido", "pending")]);
-    abrir("aguardando");
+  it("without a writer connected, the button appears DISABLED instead of lying", () => {
+
+
+    build([ag("pedido", "pending")]);
+    open("aguardando");
     expect(screen.getByTestId("confirmar-pedido")).toBeDisabled();
   });
 
-  it("as outras abas NÃO oferecem Confirmar", () => {
-    montar(
+  it("the other tabs DO NOT offer Confirm", () => {
+    build(
       [ag("futuro", "confirmed"), ag("cancelado", "cancelled"), ag("ja-foi", "confirmed", -120)],
       vi.fn(),
     );
 
-    for (const [aba, id] of [
+    for (const [tab, id] of [
       ["proximos", "futuro"],
       ["cancelados", "cancelado"],
       ["passados", "ja-foi"],
     ] as const) {
-      abrir(aba);
+      open(tab);
       expect(
         screen.getByTestId(`linha-${id}`),
         "controle: a linha tem que estar nesta aba",
       ).toBeTruthy();
       expect(
         screen.queryByTestId(`confirmar-${id}`),
-        `a aba ${aba} não pode oferecer Confirmar`,
+        `a aba ${tab} não pode oferecer Confirmar`,
       ).toBeNull();
     }
   });
 });
 
-describe("a página liga o botão ao PATCH certo", () => {
-  const fonte = readFileSync("app/app/agenda/_client.tsx", "utf8");
+describe("the page links the button to the right PATCH", () => {
+  const source = readFileSync("app/app/agenda/_client.tsx", "utf8");
 
-  it("onConfirmar manda status confirmed com a revision da linha", () => {
-    const inicio = fonte.indexOf("onConfirmar={(id)");
-    expect(inicio, "a página parou de ligar o botão — ele volta a nascer cinza").toBeGreaterThan(
+  it("onConfirm sends status confirmed with the line revision", () => {
+    const start = source.indexOf("onConfirmar={(id)");
+    expect(start, "a página parou de ligar o botão — ele volta a nascer cinza").toBeGreaterThan(
       -1,
     );
-    const bloco = fonte.slice(inicio, fonte.indexOf("onRealizado={", inicio));
-    expect(bloco).toContain('status: "confirmed"');
-    expect(bloco, "PATCH sem revision perde a corrida com quem mexeu na linha").toContain(
+    const block = source.slice(start, source.indexOf("onRealizado={", start));
+    expect(block).toContain('status: "confirmed"');
+    expect(block, "PATCH sem revision perde a corrida com quem mexeu na linha").toContain(
       "revision",
     );
   });
 
-  it("o painel de detalhe também confirma, e só quando o pedido está pendente", () => {
+  it("the detail panel also confirms, and only when the order is pending", () => {
     const detalhe = readFileSync("components/agenda/DetalheDoCompromisso.tsx", "utf8");
     expect(detalhe).toContain('decide({ status: "confirmed" })');
     expect(

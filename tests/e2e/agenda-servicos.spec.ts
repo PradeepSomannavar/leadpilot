@@ -23,10 +23,10 @@ async function fixture() {
   const user = result.data.user.id; users.push(user);
   const org = await insert("organizations", { slug: `services-${randomUUID()}`, legal_name: "Serviços fictícios", display_name: "Serviços fictícios", onboarded_at: new Date().toISOString() }); orgs.push(org);
   await insert("user_organizations", { organization_id: org, user_id: user, role: "admin", accepted_at: new Date().toISOString() });
-  const contact = await insert("contacts", { organization_id: org, name: "Responsável fictício", display_name: "Responsável fictício" });
+  const accountct = await insert("contacts", { organization_id: org, name: "Responsável fictício", display_name: "Responsável fictício" });
   const session = await insert("channel_sessions", { organization_id: org, waha_session_name: `synthetic-${randomUUID()}`, status: "WORKING", webhook_secret_encrypted: "\\x00" });
-  const conversation = await insert("conversations", { organization_id: org, contact_id: contact, channel_session_id: session, status: "ai_handling", is_group: false });
-  return { org, user, email, contact, conversation };
+  const conversation = await insert("conversations", { organization_id: org, contact_id: accountct, channel_session_id: session, status: "ai_handling", is_group: false });
+  return { org, user, email, contact: accountct, conversation };
 }
 async function login(page: Page, email: string) {
   await page.context().clearCookies(); await page.goto("/login");
@@ -41,7 +41,7 @@ test.afterAll(async () => {
   for (const org of orgs) { const result = await db.from("organizations").delete().eq("id", org); if (result.error) throw result.error; }
   for (const user of users) { const result = await db.auth.admin.deleteUser(user); if (result.error) throw result.error; }
 });
-test("configuração por Bearer chega ao handler, exige gerente e conserva o isolamento da organização", async ({ request }) => {
+test("configuration by Bearer reaches the handler, requires a manager and maintains the isolation of the organization", async ({ request }) => {
   const f = await fixture(), other = await fixture();
   const type = await insert("calendar_event_types", { organization_id: f.org, name: "Serviço fictício por integração", slug: "integration", duration_minutes: 40, service_enabled: true, is_active: false });
   const foreign = await insert("calendar_event_types", { organization_id: other.org, name: "Serviço da outra organização", slug: "other-integration", duration_minutes: 40, service_enabled: true, is_active: false });
@@ -51,26 +51,24 @@ test("configuração por Bearer chega ao handler, exige gerente e conserva o iso
     return { id, headers: { Authorization: `Bearer ${plaintext}` } };
   }
   const config = { event_type_id: type, expected_revision: 1, service_enabled: true, is_active: true, requires_confirmation: false, booking_mode: "collective_unlimited", service_timezone: "America/Sao_Paulo", service_publication_mode: "none", professionals: [], resources: [], calendar_sources: [], schedule: [{ weekday: 2, timing_kind: "fixed", start_minute: 840, duration_minutes: 40, capacity_rule: "inherit" }] };
-  const url = "/api/v1/agenda/servicos", data = { action: "configure", config };
-  expect((await request.post(url, { data })).status()).toBe(401);
+  const url = "/api/v1/agenda/servicos", date = { action: "configure", config };
+  expect((await request.post(url, { data: date })).status()).toBe(401);
   const viewer = await token("viewer"), manager = await token("manager");
-  expect((await request.post(url, { data, headers: viewer.headers })).status()).toBe(403);
-  // O body não pode redirecionar a organização resolvida da linha do token.
-  const crossOrg = await request.post(url, { data: { action: "configure", config: { ...config, event_type_id: foreign, organization_id: other.org } }, headers: manager.headers });
-  expect(crossOrg.status(), await crossOrg.text()).toBe(404);
+  expect((await request.post(url, { data: date, headers: viewer.headers })).status()).toBe(403);
+  const crossorg = await request.post(url, { data: { action: "configure", config: { ...config, event_type_id: foreign, organization_id: other.org } }, headers: manager.headers });
+  expect(crossorg.status(), await crossorg.text()).toBe(404);
   const unchanged = await db.from("calendar_event_types").select("service_revision,is_active").eq("organization_id", other.org).eq("id", foreign).single();
   expect(unchanged.error).toBeNull(); expect(Number(unchanged.data?.service_revision)).toBe(1); expect(unchanged.data?.is_active).toBe(false);
-  const configured = await request.post(url, { data, headers: manager.headers });
+  const configured = await request.post(url, { data: date, headers: manager.headers });
   expect(configured.status(), await configured.text()).toBe(200);
   const saved = await db.from("calendar_event_types").select("service_revision,is_active").eq("organization_id", f.org).eq("id", type).single();
   expect(saved.error).toBeNull(); expect(Number(saved.data?.service_revision)).toBe(2); expect(saved.data?.is_active).toBe(true);
   const revoked = await db.from("api_tokens").update({ revoked_at: new Date().toISOString() }).eq("organization_id", f.org).eq("id", manager.id);
   expect(revoked.error).toBeNull();
   expect((await request.post(url, { data: { action: "configure", config: { ...config, expected_revision: 2 } }, headers: manager.headers })).status()).toBe(401);
-  // A entrada exata não torna irmãos ou caminhos novos acessíveis por carona.
-  expect((await request.post(`${url}/novo-caminho`, { data, headers: viewer.headers })).status()).toBe(401);
+  expect((await request.post(`${url}/novo-caminho`, { data: date, headers: viewer.headers })).status()).toBe(401);
 });
-test("painel configura, bloqueia e reserva três pessoas pela conversa; publicação e comunicação permanecem distintas", async ({ page }, info) => {
+test("panel configures, blocks and reserves three people for the conversation; publishing and communication remain distinct", async ({ page }, info) => {
   const f = await fixture(); const day = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
   const weekday = String(new Date(`${day}T12:00:00Z`).getUTCDay());
   await login(page, f.email); await page.goto("/app/settings/tenant/agenda");
@@ -121,7 +119,6 @@ test("painel configura, bloqueia e reserva três pessoas pela conversa; publica�
   await page.setViewportSize({ width: 390, height: 844 }); await page.screenshot({ path: info.outputPath("programacao-mobile.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2)).toBe(true);
   await page.setViewportSize({ width: 1440, height: 1000 }); await page.goto(`/app/inbox?id=${f.conversation}`);
-  // #3003: "Reservar serviço" saiu da barra e virou item do menu ⋯.
   await page.getByTestId("menu-de-acoes").click();
   await page.getByRole("menuitem", { name: "Book service", exact: true }).click();
   const sheet = page.getByRole("dialog"); await sheet.getByLabel("Date", { exact: true }).fill(day);
@@ -140,14 +137,14 @@ test("painel configura, bloqueia e reserva três pessoas pela conversa; publica�
   await expect(page.getByText("Pessoa fictícia A · Confirmada", { exact: false })).toBeVisible();
 });
 
-test("Google compartilhado preserva identidade em retry, remarcação e cancelamento; edições incompatíveis viram conflito", async () => {
+test("Shared Google preserves identity in retry, rebooking and cancellation; incompatible editions become conflict", async () => {
   const f = await fixture();
-  const ownerEmail = `shared-${randomUUID()}@example.test`;
-  const owner = await db.auth.admin.createUser({ email: ownerEmail, password, email_confirm: true });
+  const owneremail = `shared-${randomUUID()}@example.test`;
+  const owner = await db.auth.admin.createUser({ email: owneremail, password, email_confirm: true });
   if (owner.error || !owner.data.user) throw owner.error;
   users.push(owner.data.user.id);
   await insert("user_organizations", { organization_id: f.org, user_id: owner.data.user.id, role: "agent", accepted_at: new Date().toISOString() });
-  const connection = await insert("calendar_connections", { organization_id: f.org, user_id: owner.data.user.id, provider: "google_calendar", status: "healthy", account_email: ownerEmail });
+  const connection = await insert("calendar_connections", { organization_id: f.org, user_id: owner.data.user.id, provider: "google_calendar", status: "healthy", account_email: owneremail });
   const calendar = await insert("calendar_connection_calendars", { organization_id: f.org, connection_id: connection, external_calendar_id: "shared-fictitious-calendar", name: "Compartilhada fictícia", access_role: "owner", available: true });
   const type = await insert("calendar_event_types", { organization_id: f.org, name: "Atividade fictícia", slug: `shared-${randomUUID()}`, duration_minutes: 40, minimum_notice_minutes: 0, booking_window_days: 90, requires_confirmation: false, service_enabled: true, booking_mode: "collective_unlimited", service_publication_mode: "service", destination_calendar_id: calendar });
   const day = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
@@ -162,7 +159,6 @@ test("Google compartilhado preserva identidade em retry, remarcação e cancelam
   const row = async () => { const r = await db.from("calendar_appointments").select("*").eq("organization_id", f.org).eq("id", id).single(); if (r.error) throw r.error; return r.data; };
   let remote: Record<string, unknown> | null = null, version = 0, loseFirstResponse = true;
   const requests: string[] = [];
-  // O receptor controla só HTTP; toda identidade, lease, intenção e decisão é do núcleo real.
   const transport: typeof fetch = async (url, init) => {
     const path = new URL(String(url)).pathname, method = init?.method ?? "GET"; requests.push(method);
     if (!path.includes("/events")) return new Response("{}", { status: 200 });
@@ -197,7 +193,6 @@ test("Google compartilhado preserva identidade em retry, remarcação e cancelam
   expect(Date.parse(stored.ends_at) - Date.parse(stored.starts_at)).toBe(40 * 60000);
   await googleRpc(auth, "fn_google_resolve", { p_org: f.org, p_id: id, p_revision: String(stored.revision), p_local_revision: String(stored.google_local_revision), p_etag: stored.google_etag, p_choice: "local" });
   await run(); stored = await row(); expect(reciboDoServico(stored).google_publication).toBe("synced");
-  // Mesmo bloqueada para novas entradas, uma reserva existente pode ser cancelada no Google.
   await insert("calendar_service_blocks", { organization_id: f.org, scope_kind: "service", event_type_id: type, starts_at: start, ends_at: `${day}T17:40:00Z`, reason: "Bloqueio fictício", operation_key: randomUUID() });
   remote = { ...remote, status: "cancelled", etag: `"v${++version}"` };
   expect(await run()).toBe("processed"); stored = await row();
@@ -206,7 +201,7 @@ test("Google compartilhado preserva identidade em retry, remarcação e cancelam
 });
 
 
-test("responsáveis da agenda usam nome ou e-mail, mantêm IDs e isolam membros ativos", async ({ page }) => {
+test("agenda holders use name or email, maintain IDs and isolate active members", async ({ page }) => {
   const f = await fixture(), other = await fixture();
   async function member(label: unknown, revoked = false) {
     const email = `identity-${randomUUID()}@example.test`;
@@ -235,7 +230,6 @@ test("responsáveis da agenda usam nome ou e-mail, mantêm IDs e isolam membros 
   await owner.selectOption(unnamed.id); await expect(owner).toHaveValue(unnamed.id);
   expect(await owner.locator("option").allTextContents()).not.toContain(other.email);
   await page.screenshot({ path: "evidence/agenda-responsaveis-seletor.png", fullPage: true });
-  // Só leitura/rascunho: sair não salva o formulário nem muda o responsável do serviço.
   await page.goto("/app/settings/tenant/agenda");
   await page.getByRole("button", { name: "Configurar Serviço de identidade fictício", exact: true }).click();
   await page.getByText("Opções adicionais · 0 profissionais · 0 recursos", { exact: true }).click();
@@ -248,7 +242,6 @@ test("responsáveis da agenda usam nome ou e-mail, mantêm IDs e isolam membros 
   await page.screenshot({ path: "evidence/agenda-responsaveis-agenda.png", fullPage: true });
   const unchanged = await db.from("calendar_event_types").select("default_owner_user_id, is_active").eq("id", type).single();
   expect(unchanged.error).toBeNull(); expect(unchanged.data).toEqual({ default_owner_user_id: unnamed.id, is_active: false });
-  // Mesmas permissões da rota: agent lê; viewer continua recusado.
   for (const [role, status] of [["agent", 200], ["viewer", 403]] as const) {
     const change = await db.from("user_organizations").update({ role }).eq("organization_id", f.org).eq("user_id", f.user);
     expect(change.error).toBeNull(); expect((await page.request.get("/api/v1/agenda/pessoas")).status()).toBe(status);

@@ -27,29 +27,21 @@ import type {
   WhatsappDoTelefone,
 } from "@/lib/types/contacts";
 
-/**
- * Um extra como a API o devolve no GET da ficha, com o `id` que as rotas de
- * editar, remover e tornar principal usam no caminho.
- */
 export type TelefoneExtraDaFicha = TelefoneExtra & { id: string };
 
-/**
- * Rótulos do tipo e do WhatsApp de um telefone (Spec 31, B1). Cada ramo traz o
- * `t("...")` LITERAL:
- */
 export function textoDoTipoDoTelefone(
-  tipo: string | null | undefined,
-  t: (texto: string) => string,
+  typeLocal: string | null | undefined,
+  t: (text: string) => string,
 ): string | null {
-  if (tipo === "fixo") return t("Flat");
-  if (tipo === "celular") return t("Mobile");
-  if (tipo === "outro") return t("Other");
+  if (typeLocal === "fixo") return t("Flat");
+  if (typeLocal === "celular") return t("Mobile");
+  if (typeLocal === "outro") return t("Other");
   return null;
 }
 
 export function textoDoWhatsappDoTelefone(
   whatsapp: string | null | undefined,
-  t: (texto: string) => string,
+  t: (textLocal: string) => string,
 ): string | null {
   if (whatsapp === "sim") return t("Has WhatsApp");
   if (whatsapp === "nao") return t("No WhatsApp");
@@ -57,13 +49,10 @@ export function textoDoWhatsappDoTelefone(
   return null;
 }
 
-/** A mensagem que a API manda, na tela — e ela vem PRIMEIRO (#4242). */
-export function mensagemDeErro(err: unknown, t: (texto: string) => string): string {
+export function mensagemDeErro(err: unknown, t: (textLocal2: string) => string): string {
   if (err instanceof ApiError) {
-    const doServidor = err.message?.trim();
-    // Sem `t()`: a frase já veio no idioma de quem opera (o servidor traduz com
-    // `user.idioma`) e pode citar o exemplo E.164 do país — traduzir de novo por …
-    if (doServidor && doServidor !== err.code) return doServidor;
+    const ofServer = err.message?.trim();
+    if (ofServer && ofServer !== err.code) return ofServer;
     if (err.code === "phone_in_use") return t("This number is already on another record.");
     if (err.code === "primary_phone_has_extras")
       return t("Make another number primary before removing this one.");
@@ -74,20 +63,20 @@ export function mensagemDeErro(err: unknown, t: (texto: string) => string): stri
   return t("Unexpected error. Please try again.");
 }
 
-type Edicao = { modo: "adicionar" } | { modo: "principal" } | { modo: "extra"; id: string };
+type Editing = { modo: "adicionar" } | { modo: "principal" } | { modo: "extra"; id: string };
 
-interface Rascunho {
+interface Draft {
   numero: string;
   tipo: TipoDeTelefone;
   whatsapp: WhatsappDoTelefone;
   rotulo: string;
 }
 
-const RASCUNHO_VAZIO: Rascunho = { numero: "", tipo: "celular", whatsapp: "nao_sei", rotulo: "" };
+const DRAFT_EMPTY: Draft = { numero: "", tipo: "celular", whatsapp: "nao_sei", rotulo: "" };
 
-function SeletorDeTipo({
+function SelectorOfType({
   id,
-  valor,
+  valor: valueLocal,
   onChange,
 }: {
   id: string;
@@ -96,7 +85,7 @@ function SeletorDeTipo({
 }) {
   const t = useT();
   return (
-    <Select value={valor} onValueChange={(v) => onChange(v as TipoDeTelefone)}>
+    <Select value={valueLocal} onValueChange={(v) => onChange(v as TipoDeTelefone)}>
       <SelectTrigger id={id} aria-label={t("Type")} className="w-full sm:w-36">
         <SelectValue />
       </SelectTrigger>
@@ -109,9 +98,9 @@ function SeletorDeTipo({
   );
 }
 
-function SeletorDeWhatsapp({
+function SelectorOfWhatsapp({
   id,
-  valor,
+  valor: valueLocal2,
   onChange,
 }: {
   id: string;
@@ -120,7 +109,7 @@ function SeletorDeWhatsapp({
 }) {
   const t = useT();
   return (
-    <Select value={valor} onValueChange={(v) => onChange(v as WhatsappDoTelefone)}>
+    <Select value={valueLocal2} onValueChange={(v) => onChange(v as WhatsappDoTelefone)}>
       <SelectTrigger id={id} aria-label={t("WhatsApp")} className="w-full sm:w-52">
         <SelectValue />
       </SelectTrigger>
@@ -133,179 +122,171 @@ function SeletorDeWhatsapp({
   );
 }
 
-/**
- * O bloco de telefones da ficha (Spec 31, B2, tela). Sem extra mostra a linha
- * "Telefone" de sempre, com o tipo ao lado do número;
- */
 export function TelefonesDaFicha({
-  contato,
-  podeEditar,
+  contato: contact,
+  podeEditar: canEdit,
 }: {
   contato: Contact;
   podeEditar: boolean;
 }) {
   const t = useT();
-  const contactId = contato.id;
-  const extras = (contato.additional_phones ?? []) as TelefoneExtraDaFicha[];
-  const temExtra = extras.length > 0;
+  const contactId = contact.id;
+  const extras = (contact.additional_phones ?? []) as TelefoneExtraDaFicha[];
+  const hasExtra = extras.length > 0;
 
-  const adicionar = useAdicionarTelefone(contactId);
-  const editarExtra = useEditarTelefone(contactId);
-  const editarPrincipal = useEditarTelefonePrincipal(contactId);
-  const removerExtra = useRemoverTelefone(contactId);
-  const tornarPrincipal = useTornarTelefonePrincipal(contactId);
+  const add = useAdicionarTelefone(contactId);
+  const editExtra = useEditarTelefone(contactId);
+  const editPrimary = useEditarTelefonePrincipal(contactId);
+  const removeExtra = useRemoverTelefone(contactId);
+  const makePrimary = useTornarTelefonePrincipal(contactId);
 
-  const [edicao, setEdicao] = useState<Edicao | null>(null);
-  const [rascunho, setRascunho] = useState<Rascunho>(RASCUNHO_VAZIO);
-  const [erro, setErro] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [draft, setDraft] = useState<Draft>(DRAFT_EMPTY);
+  const [error, setError] = useState<string | null>(null);
 
-  const ocupado =
-    adicionar.isPending ||
-    editarExtra.isPending ||
-    editarPrincipal.isPending ||
-    removerExtra.isPending ||
-    tornarPrincipal.isPending;
+  const busy =
+    add.isPending ||
+    editExtra.isPending ||
+    editPrimary.isPending ||
+    removeExtra.isPending ||
+    makePrimary.isPending;
 
-  function fecharEdicao() {
-    setEdicao(null);
-    setRascunho(RASCUNHO_VAZIO);
-    setErro(null);
+  function closeEditing() {
+    setEditing(null);
+    setDraft(DRAFT_EMPTY);
+    setError(null);
   }
 
-  function abrirAdicionar() {
-    setErro(null);
-    setRascunho(RASCUNHO_VAZIO);
-    setEdicao({ modo: "adicionar" });
+  function openAdd() {
+    setError(null);
+    setDraft(DRAFT_EMPTY);
+    setEditing({ modo: "adicionar" });
   }
 
-  function abrirEdicaoDoPrincipal() {
-    setErro(null);
-    setRascunho({
+  function openEditingOfPrimary() {
+    setError(null);
+    setDraft({
       numero: "",
-      tipo: (contato.phone_type ?? "celular") as TipoDeTelefone,
-      whatsapp: (contato.phone_whatsapp ?? "nao_sei") as WhatsappDoTelefone,
+      tipo: (contact.phone_type ?? "celular") as TipoDeTelefone,
+      whatsapp: (contact.phone_whatsapp ?? "nao_sei") as WhatsappDoTelefone,
       rotulo: "",
     });
-    setEdicao({ modo: "principal" });
+    setEditing({ modo: "principal" });
   }
 
-  function abrirEdicaoDoExtra(extra: TelefoneExtraDaFicha) {
-    setErro(null);
-    setRascunho({
+  function openEditingOfExtra(extra: TelefoneExtraDaFicha) {
+    setError(null);
+    setDraft({
       numero: "",
       tipo: extra.type,
       whatsapp: extra.whatsapp,
       rotulo: extra.label ?? "",
     });
-    setEdicao({ modo: "extra", id: extra.id });
+    setEditing({ modo: "extra", id: extra.id });
   }
 
-  async function salvar() {
-    if (!edicao) return;
-    setErro(null);
+  async function save() {
+    if (!editing) return;
+    setError(null);
     try {
-      if (edicao.modo === "adicionar") {
-        if (!rascunho.numero.trim()) {
-          setErro(t("Enter the phone number."));
+      if (editing.modo === "adicionar") {
+        if (!draft.numero.trim()) {
+          setError(t("Enter the phone number."));
           return;
         }
-        await adicionar.mutateAsync({
-          phone_number: rascunho.numero.trim(),
-          type: rascunho.tipo,
-          whatsapp: rascunho.whatsapp,
-          label: rascunho.rotulo.trim() || undefined,
+        await add.mutateAsync({
+          phone_number: draft.numero.trim(),
+          type: draft.tipo,
+          whatsapp: draft.whatsapp,
+          label: draft.rotulo.trim() || undefined,
         });
-      } else if (edicao.modo === "extra") {
-        await editarExtra.mutateAsync({
-          phoneId: edicao.id,
-          type: rascunho.tipo,
-          whatsapp: rascunho.whatsapp,
-          label: rascunho.rotulo.trim() || null,
+      } else if (editing.modo === "extra") {
+        await editExtra.mutateAsync({
+          phoneId: editing.id,
+          type: draft.tipo,
+          whatsapp: draft.whatsapp,
+          label: draft.rotulo.trim() || null,
         });
       } else {
-        await editarPrincipal.mutateAsync({
-          phone_type: rascunho.tipo,
-          phone_whatsapp: rascunho.whatsapp,
+        await editPrimary.mutateAsync({
+          phone_type: draft.tipo,
+          phone_whatsapp: draft.whatsapp,
         });
       }
-      fecharEdicao();
+      closeEditing();
     } catch (err) {
-      setErro(mensagemDeErro(err, t));
+      setError(mensagemDeErro(err, t));
     }
   }
 
-  async function remover(id: string) {
-    setErro(null);
+  async function remove(id: string) {
+    setError(null);
     try {
-      await removerExtra.mutateAsync(id);
+      await removeExtra.mutateAsync(id);
     } catch (err) {
-      setErro(mensagemDeErro(err, t));
+      setError(mensagemDeErro(err, t));
     }
   }
 
-  /**
-   * "Tornar principal" de um extra troca direto: desde a 9354 o rótulo acompanha
-   * o número nos dois sentidos (`contacts.phone_label`), então não há perda …
-   */
-  async function tornarPrincipalDoExtra(id: string) {
-    setErro(null);
+  async function makePrimaryOfExtra(id: string) {
+    setError(null);
     try {
-      await tornarPrincipal.mutateAsync(id);
+      await makePrimary.mutateAsync(id);
     } catch (err) {
-      setErro(mensagemDeErro(err, t));
+      setError(mensagemDeErro(err, t));
     }
   }
 
-  function formulario(modo: Edicao["modo"]) {
-    const comRotulo = modo !== "principal";
+  function form(mode: Editing["modo"]) {
+    const withLabel = mode !== "principal";
     return (
       <div className="mt-2 flex w-full flex-col gap-3 rounded-md border border-border p-3">
-        {modo === "adicionar" && (
+        {mode === "adicionar" && (
           <div className="flex flex-col gap-1">
             <Label htmlFor="telefone-novo-numero">{t("Number")}</Label>
             <Input
               id="telefone-novo-numero"
               type="tel"
               autoComplete="tel"
-              value={rascunho.numero}
-              onChange={(e) => setRascunho({ ...rascunho, numero: e.target.value })}
+              value={draft.numero}
+              onChange={(e) => setDraft({ ...draft, numero: e.target.value })}
             />
           </div>
         )}
         <div className="flex flex-wrap gap-3">
           <div className="flex flex-col gap-1">
             <Label htmlFor="telefone-tipo">{t("Type")}</Label>
-            <SeletorDeTipo
+            <SelectorOfType
               id="telefone-tipo"
-              valor={rascunho.tipo}
-              onChange={(tipo) => setRascunho({ ...rascunho, tipo })}
+              valor={draft.tipo}
+              onChange={(typeLocal2) => setDraft({ ...draft, tipo: typeLocal2 })}
             />
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="telefone-whatsapp">{t("WhatsApp")}</Label>
-            <SeletorDeWhatsapp
+            <SelectorOfWhatsapp
               id="telefone-whatsapp"
-              valor={rascunho.whatsapp}
-              onChange={(whatsapp) => setRascunho({ ...rascunho, whatsapp })}
+              valor={draft.whatsapp}
+              onChange={(whatsapp) => setDraft({ ...draft, whatsapp })}
             />
           </div>
         </div>
-        {comRotulo && (
+        {withLabel && (
           <div className="flex flex-col gap-1">
             <Label htmlFor="telefone-rotulo">{t("Label (optional)")}</Label>
             <Input
               id="telefone-rotulo"
               maxLength={60}
-              value={rascunho.rotulo}
-              onChange={(e) => setRascunho({ ...rascunho, rotulo: e.target.value })}
+              value={draft.rotulo}
+              onChange={(e) => setDraft({ ...draft, rotulo: e.target.value })}
             />
           </div>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" onClick={salvar} disabled={ocupado}>
+          <Button type="button" size="sm" onClick={save} disabled={busy}>
             {t("Save")}
           </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={fecharEdicao} disabled={ocupado}>
+          <Button type="button" size="sm" variant="ghost" onClick={closeEditing} disabled={busy}>
             {t("Cancel")}
           </Button>
         </div>
@@ -313,37 +294,36 @@ export function TelefonesDaFicha({
     );
   }
 
-  const tituloDoBloco = temExtra ? t("Phone numbers") : t("Phone");
+  const titleOfBlock = hasExtra ? t("Phone numbers") : t("Phone");
 
   return (
     <div className="md:col-span-2">
-      <dt className="text-xs uppercase text-muted-foreground">{tituloDoBloco}</dt>
+      <dt className="text-xs uppercase text-muted-foreground">{titleOfBlock}</dt>
       <dd className="mt-1">
         <ul className="flex flex-col gap-2">
-          {contato.phone_number && (
+          {contact.phone_number && (
             <li className="flex flex-wrap items-center gap-2">
-              <span>{phoneForDisplay(contato.phone_number)}</span>
-              {temExtra && <Badge variant="secondary">{t("Primary")}</Badge>}
-              {textoDoTipoDoTelefone(contato.phone_type, t) && (
+              <span>{phoneForDisplay(contact.phone_number)}</span>
+              {hasExtra && <Badge variant="secondary">{t("Primary")}</Badge>}
+              {textoDoTipoDoTelefone(contact.phone_type, t) && (
                 <span className="text-xs text-muted-foreground">
-                  {textoDoTipoDoTelefone(contato.phone_type, t)}
+                  {textoDoTipoDoTelefone(contact.phone_type, t)}
                 </span>
               )}
-              {textoDoWhatsappDoTelefone(contato.phone_whatsapp, t) && (
+              {textoDoWhatsappDoTelefone(contact.phone_whatsapp, t) && (
                 <span className="text-xs text-muted-foreground">
-                  {textoDoWhatsappDoTelefone(contato.phone_whatsapp, t)}
+                  {textoDoWhatsappDoTelefone(contact.phone_whatsapp, t)}
                 </span>
               )}
-              {/* #4242, item 2: o rótulo que veio do extra promovido. */}
-              {contato.phone_label && (
-                <span className="text-xs text-muted-foreground">{contato.phone_label}</span>
+              {contact.phone_label && (
+                <span className="text-xs text-muted-foreground">{contact.phone_label}</span>
               )}
-              {podeEditar && edicao?.modo !== "principal" && (
-                <Button type="button" size="sm" variant="ghost" onClick={abrirEdicaoDoPrincipal} disabled={ocupado}>
+              {canEdit && editing?.modo !== "principal" && (
+                <Button type="button" size="sm" variant="ghost" onClick={openEditingOfPrimary} disabled={busy}>
                   {t("Edit")}
                 </Button>
               )}
-              {podeEditar && temExtra && (
+              {canEdit && hasExtra && (
                 <>
                   <Button
                     type="button"
@@ -359,7 +339,7 @@ export function TelefonesDaFicha({
                   </p>
                 </>
               )}
-              {edicao?.modo === "principal" && formulario("principal")}
+              {editing?.modo === "principal" && form("principal")}
             </li>
           )}
           {extras.map((extra) => (
@@ -379,35 +359,35 @@ export function TelefonesDaFicha({
               {extra.origin === "fusao" && (
                 <span className="text-xs text-muted-foreground">{t("Came from merging records")}</span>
               )}
-              {podeEditar && edicao?.modo !== "extra" && (
+              {canEdit && editing?.modo !== "extra" && (
                 <>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => abrirEdicaoDoExtra(extra)} disabled={ocupado}>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => openEditingOfExtra(extra)} disabled={busy}>
                     {t("Edit")}
                   </Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => tornarPrincipalDoExtra(extra.id)} disabled={ocupado}>
+                  <Button type="button" size="sm" variant="outline" onClick={() => makePrimaryOfExtra(extra.id)} disabled={busy}>
                     {t("Make primary")}
                   </Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => remover(extra.id)} disabled={ocupado}>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => remove(extra.id)} disabled={busy}>
                     {t("Remove")}
                   </Button>
                 </>
               )}
-              {edicao?.modo === "extra" && edicao.id === extra.id && formulario("extra")}
+              {editing?.modo === "extra" && editing.id === extra.id && form("extra")}
             </li>
           ))}
         </ul>
-        {!contato.phone_number && !temExtra && <span>—</span>}
+        {!contact.phone_number && !hasExtra && <span>—</span>}
 
-        {podeEditar && edicao?.modo !== "adicionar" && (
-          <Button type="button" size="sm" variant="outline" className="mt-2" onClick={abrirAdicionar} disabled={ocupado}>
+        {canEdit && editing?.modo !== "adicionar" && (
+          <Button type="button" size="sm" variant="outline" className="mt-2" onClick={openAdd} disabled={busy}>
             {t("Add phone")}
           </Button>
         )}
-        {edicao?.modo === "adicionar" && formulario("adicionar")}
+        {editing?.modo === "adicionar" && form("adicionar")}
 
-        {erro && (
+        {error && (
           <p role="alert" className="mt-2 text-sm text-destructive">
-            {erro}
+            {error}
           </p>
         )}
       </dd>

@@ -1,18 +1,14 @@
-/**
- * Semente do módulo Inbox (Admin): duas empresas de exemplo na instalação, com
- * conversas próprias, para a lista do Admin misturar empresas diferentes.
- */
 import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
 
 const ORG = {
   sorriso: "ab100000-0000-4000-8000-000000000001",
   nutri: "ab100000-0000-4000-8000-000000000002",
 };
-const contato = (n: number) => `ab200000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const conversaDoAdmin = (n: number) => `ab300000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const contact = (n: number) => `ab200000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const adminConversation = (n: number) => `ab300000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 type Msg = { min: number; de: "cliente" | "ia"; texto: string };
-const CONVERSAS: Array<{
+const CONVERSATIONS: Array<{
   n: number; org: keyof typeof ORG; nome: string; telefone: string; email?: string;
   status: "open" | "ai_handling" | "closed"; naoLidas: number; msgs: Msg[];
 }> = [
@@ -55,35 +51,34 @@ export async function semear(c: Contexto) {
     "empresas de exemplo",
   );
 
-  const sessao: Record<keyof typeof ORG, string> = { sorriso: "", nutri: "" };
-  for (const [chave, nome, sessaoNome, fone] of [
+  const session: Record<keyof typeof ORG, string> = { sorriso: "", nutri: "" };
+  for (const [key, name, sessionName, phone] of [
     ["sorriso", "Central Sorriso Pleno", "sorrisopleno-central", "+551130457700"],
     ["nutri", "NutriVida Atendimento", "nutrivida-atendimento", "+551130458800"],
   ] as const) {
-    sessao[chave] = (exigir(
+    session[key] = (exigir(
       await c.db.from("channel_sessions").insert({
-        organization_id: ORG[chave], provider: "waha", waha_session_name: sessaoNome, webhook_secret_encrypted: "\\x00",
-        status: "WORKING", phone_number: fone, display_name: nome,
+        organization_id: ORG[key], provider: "waha", waha_session_name: sessionName, webhook_secret_encrypted: "\\x00",
+        status: "WORKING", phone_number: phone, display_name: name,
       }).select("id").single(),
-      `número ${nome}`,
+      `número ${name}`,
     ) as { id: string }).id;
   }
 
-  for (const cv of CONVERSAS) {
-    const org = ORG[cv.org], ses = sessao[cv.org], ct = contato(cv.n), id = conversaDoAdmin(cv.n);
+  for (const cv of CONVERSATIONS) {
+    const org = ORG[cv.org], ses = session[cv.org], ct = contact(cv.n), id = adminConversation(cv.n);
     semErro(await c.db.from("contacts").insert({ id: ct, organization_id: org, name: cv.nome, phone_number: cv.telefone, email: cv.email ?? null }), `contato ${cv.nome}`);
     semErro(await c.db.from("conversations").insert({ id, organization_id: org, contact_id: ct, channel_session_id: ses, status: "open" }), `conversa ${cv.nome}`);
-    // mensagens ANTES do status: uma recebida reabre conversa fechada
     for (const m of cv.msgs) {
-      const em = ha(m.min), recebida = m.de === "cliente";
+      const at = ha(m.min), received = m.de === "cliente";
       semErro(await c.db.from("messages").insert({
         organization_id: org, conversation_id: id, channel_session_id: ses, contact_id: ct,
-        type: "text", body: m.texto, direction: recebida ? "inbound" : "outbound",
-        status: recebida ? "received" : "read", sent_via: recebida ? "external_device" : "ai",
-        sent_at: em, created_at: em, ...(recebida ? {} : { metadata: { ai_generated: true } }),
+        type: "text", body: m.texto, direction: received ? "inbound" : "outbound",
+        status: received ? "received" : "read", sent_via: received ? "external_device" : "ai",
+        sent_at: at, created_at: at, ...(received ? {} : { metadata: { ai_generated: true } }),
       }), `mensagem de ${cv.nome}`);
       semErro(await c.db.rpc("fn_mark_conversation_message", {
-        p_conv: id, p_direction: recebida ? "inbound" : "outbound", p_preview: m.texto, p_at: em,
+        p_conv: id, p_direction: received ? "inbound" : "outbound", p_preview: m.texto, p_at: at,
       }), `carimbo de ${cv.nome}`);
     }
     semErro(await c.db.from("conversations").update({ status: cv.status, unread_count_for_assignee: cv.naoLidas }).eq("id", id), `estado de ${cv.nome}`);

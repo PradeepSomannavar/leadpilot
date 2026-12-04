@@ -1,72 +1,60 @@
-/** O PREÇO DO MODELO QUE A TABELA ESTÁTICA NÃO CONHECE VEM DO CATÁLOGO DA INSTALAÇÃO. */
+
 
 import type pg from "pg";
 
 import type { Logger } from "../../obs/logger";
 import type { TokenUsage } from "./pricing";
 
-/** O mínimo que este módulo precisa do pool — o seam passa o `pg.Pool` inteiro. */
+
 export type DbDePreco = Pick<pg.Pool, "query">;
 
-/** Uma linha de preço achada no banco, já em CENTAVOS por milhão de tokens. */
+
 export interface PrecoDaInstalacao {
   entradaCentsPorMilhao: number;
   saidaCentsPorMilhao: number;
-  /** De qual das duas tabelas a linha veio. Vai para o log da chamada: */
+
   origem: "catalogo" | "tabela_de_preco";
 }
 
-/** TTL do memo — o mesmo dos irmãos (`lib/ai/cost.ts`, `lib/ai/runtime/cost.ts`). */
+
 const TTL_MS = 5 * 60_000;
 
-interface Guardado {
+interface Stored {
   lidoEm: number;
   preco: PrecoDaInstalacao | null;
 }
 
-/**
- * Memo por (provedor, modelo): sem ele, o id desconhecido pagaria uma ida ao
- * banco em TODO turno — e o ausente é memoizado também, que é o caso do modelo …
- */
-const memo = new Map<string, Guardado>();
 
-/**
- * Uma linha por (provedor, modelo) já avisada. `null` de custo passa a ser
- * VISÍVEL;
- */
-const avisados = new Set<string>();
+const memo = new Map<string, Stored>();
 
-/** Só para teste — zera o memo e a dedup dos avisos. */
+
+const warned = new Set<string>();
+
+
 export function _esquecerPrecosDoCatalogoParaTestes(): void {
   memo.clear();
-  avisados.clear();
+  warned.clear();
 }
 
-/**
- * As formas do id que o banco pode ter: o id completo, sem o sufixo de data do
- * vendor (`-20250805`, `-2024-08-06`) e o recorte sem o prefixo `provider/` …
- */
+
 export function candidatosDeId(model: string): string[] {
-  const semPrefixo = model.includes("/") ? model.slice(model.indexOf("/") + 1) : model;
-  const semData = (id: string) => id.replace(/-\d{8}$/, "").replace(/-\d{4}-\d{2}-\d{2}$/, "");
-  const comHifen = (id: string) => id.replace(/\./g, "-");
+  const withoutPrefix = model.includes("/") ? model.slice(model.indexOf("/") + 1) : model;
+  const withoutDate = (id: string) => id.replace(/-\d{8}$/, "").replace(/-\d{4}-\d{2}-\d{2}$/, "");
+  const withHyphen = (id: string) => id.replace(/\./g, "-");
   return [
     ...new Set([
       model,
-      semData(model),
-      semPrefixo,
-      semData(semPrefixo),
-      comHifen(semPrefixo),
-      semData(comHifen(semPrefixo)),
-      comHifen(model),
+      withoutDate(model),
+      withoutPrefix,
+      withoutDate(withoutPrefix),
+      withHyphen(withoutPrefix),
+      withoutDate(withHyphen(withoutPrefix)),
+      withHyphen(model),
     ]),
   ].filter((id) => id !== "");
 }
 
-/**
- * O preço, em uma ida ao banco: `ai_models` (o catálogo que a tela mostra, o que
- * o cron diário reescreve) e `ai_pricing` (a tabela do orçamento, derivada do …
- */
+
 const SQL = `
 with candidatos_de_preco as (
   select id, ordem
@@ -95,7 +83,7 @@ select c.id,
    and p.superseded_at is null
 `;
 
-interface LinhaDePrecoDoBanco {
+interface DatabasePriceRow {
   id: string;
   ordem: number;
   provider: string | null;
@@ -104,124 +92,115 @@ interface LinhaDePrecoDoBanco {
   origem: string;
 }
 
-function numero(valor: string | number | null): number {
-  if (valor === null || valor === undefined) return 0;
-  const n = Number(valor);
+function number(value: string | number | null): number {
+  if (value === null || value === undefined) return 0;
+  const n = Number(value);
   return Number.isFinite(n) ? n : 0;
 }
 
-/**
- * Qual linha do banco vale para este id. PURA e exportada: é aqui que mora a
- * decisão (ordem dos candidatos, catálogo × tabela, empate de provedor), e é o …
- */
+
 export function escolherPrecoDaLinha(
-  linhas: readonly LinhaDePrecoDoBanco[],
-  candidatos: readonly string[],
+  rows: readonly DatabasePriceRow[],
+  candidateItems: readonly string[],
   provider: string,
 ): PrecoDaInstalacao | null {
-  for (const id of candidatos) {
-    const doId = linhas.filter((l) => l.id === id);
-    if (doId.length === 0) continue;
+  for (const id of candidateItems) {
+    const fromId = rows.filter((l) => l.id === id);
+    if (fromId.length === 0) continue;
 
-    // O catálogo é a linha VIVA (o cron diário a reescreve com o preço publicado
-    // hoje); `ai_pricing` é a cópia derivada dele. Havendo as duas, a viva manda.
-    const doCatalogo = doId.filter((l) => l.origem === "catalogo");
-    const candidatas = doCatalogo.length > 0 ? doCatalogo : doId;
 
-    const comPreco = candidatas.filter((l) => l.entrada !== null || l.saida !== null);
-    if (comPreco.length === 0) return null;
 
-    // O MESMO id pode estar em mais de um provedor do catálogo (OpenRouter e
-    // Requesty servem `openai/gpt-oss-120b` com preços próprios) — limite de …
-    const escolhida =
-      comPreco.find((l) => l.provider === provider) ??
-      [...comPreco].sort((a, b) => (a.provider ?? "").localeCompare(b.provider ?? ""))[0]!;
+    const fromCatalog = fromId.filter((l) => l.origem === "catalogo");
+    const candidates = fromCatalog.length > 0 ? fromCatalog : fromId;
+
+    const withPrice = candidates.filter((l) => l.entrada !== null || l.saida !== null);
+    if (withPrice.length === 0) return null;
+
+
+
+    const chosen =
+      withPrice.find((l) => l.provider === provider) ??
+      [...withPrice].sort((a, b) => (a.provider ?? "").localeCompare(b.provider ?? ""))[0]!;
 
     return {
-      entradaCentsPorMilhao: numero(escolhida.entrada),
-      saidaCentsPorMilhao: numero(escolhida.saida),
-      origem: escolhida.origem === "catalogo" ? "catalogo" : "tabela_de_preco",
+      entradaCentsPorMilhao: number(chosen.entrada),
+      saidaCentsPorMilhao: number(chosen.saida),
+      origem: chosen.origem === "catalogo" ? "catalogo" : "tabela_de_preco",
     };
   }
   return null;
 }
 
-/** A leitura do banco falhou — distinto de "o banco não tem preço". */
-const FALHOU = Symbol("leitura_do_preco_falhou");
 
-async function lerPreco(
+const FAILED = Symbol("leitura_do_preco_falhou");
+
+async function readPrice(
   db: DbDePreco,
   model: string,
   provider: string,
-  agora: number,
+  now: number,
   log?: Logger,
-): Promise<PrecoDaInstalacao | null | typeof FALHOU> {
-  const chave = `${provider}|${model}`;
-  const guardado = memo.get(chave);
-  if (guardado !== undefined && agora - guardado.lidoEm < TTL_MS) return guardado.preco;
+): Promise<PrecoDaInstalacao | null | typeof FAILED> {
+  const key = `${provider}|${model}`;
+  const stored = memo.get(key);
+  if (stored !== undefined && now - stored.lidoEm < TTL_MS) return stored.preco;
 
   try {
-    const candidatos = candidatosDeId(model);
-    // Só `$1`: o provedor desempata em JS (`escolherPrecoDaLinha`).
-    const { rows } = await db.query<LinhaDePrecoDoBanco>(SQL, [candidatos]);
-    const preco = escolherPrecoDaLinha(rows ?? [], candidatos, provider);
-    memo.set(chave, { lidoEm: agora, preco });
-    return preco;
-  } catch (erro) {
-    // Catálogo fora do ar NÃO pode derrubar uma chamada já paga: o custo volta a
-    // ser desconhecido, que é exatamente o estado de antes desta frente.
+    const candidateItems = candidatosDeId(model);
+
+    const { rows } = await db.query<DatabasePriceRow>(SQL, [candidateItems]);
+    const price = escolherPrecoDaLinha(rows ?? [], candidateItems, provider);
+    memo.set(key, { lidoEm: now, preco: price });
+    return price;
+  } catch (error) {
+
+
     log?.warn("llm: leitura do preço do catálogo falhou — a chamada grava custo nulo", {
       provider,
       model,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: error instanceof Error ? error.message : String(error),
     });
-    return FALHOU;
+    return FAILED;
   }
 }
 
-/**
- * O preço da instalação para um id que a tabela estática do motor não conhece.
- * Memoizado por (provedor, modelo); leitura que falha devolve `null`.
- */
+
 export async function precoDaInstalacao(
   db: DbDePreco,
   model: string,
   provider: string,
-  agora = Date.now(),
+  now = Date.now(),
 ): Promise<PrecoDaInstalacao | null> {
-  const preco = await lerPreco(db, model, provider, agora);
-  return preco === FALHOU ? null : preco;
+  const price = await readPrice(db, model, provider, now);
+  return price === FAILED ? null : price;
 }
 
-/** O custo em centavos (fracionário) pela tarifa que a instalação cadastrou. */
-export function custoComPrecoDaInstalacao(preco: PrecoDaInstalacao, usage: TokenUsage): number {
+
+export function custoComPrecoDaInstalacao(price: PrecoDaInstalacao, usage: TokenUsage): number {
   return (
-    (usage.inputTokens * preco.entradaCentsPorMilhao +
-      usage.outputTokens * preco.saidaCentsPorMilhao) /
+    (usage.inputTokens * price.entradaCentsPorMilhao +
+      usage.outputTokens * price.saidaCentsPorMilhao) /
     1_000_000
   );
 }
 
-/**
- * O QUE O SEAM CHAMA quando `costCents` devolveu `null`: custo em centavos pela
- * linha que a instalação tem, ou `null` com aviso no log quando não há preço em …
- */
+
 export async function custoDoModeloForaDoMotor(
   db: DbDePreco,
   input: { model: string; provider: string; usage: TokenUsage; log?: Logger; agora?: number },
 ): Promise<number | null> {
-  const preco = await lerPreco(
+  const price = await readPrice(
     db,
     input.model,
     input.provider,
     input.agora ?? Date.now(),
     input.log,
   );
-  if (preco === FALHOU) return null;
-  if (preco === null) {
-    const chave = `${input.provider}|${input.model}`;
-    if (!avisados.has(chave)) {
-      avisados.add(chave);
+  if (price === FAILED) return null;
+  if (price === null) {
+    const key = `${input.provider}|${input.model}`;
+    if (!warned.has(key)) {
+      warned.add(key);
       input.log?.warn(
         "llm: modelo sem preço no motor nem no catálogo — a chamada grava custo nulo",
         {
@@ -232,5 +211,5 @@ export async function custoDoModeloForaDoMotor(
     }
     return null;
   }
-  return custoComPrecoDaInstalacao(preco, input.usage);
+  return custoComPrecoDaInstalacao(price, input.usage);
 }

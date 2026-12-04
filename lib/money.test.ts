@@ -13,35 +13,33 @@ import {
 } from "./money";
 
 describe("parseReaisToCents", () => {
-  it("lê ponto como decimal quando o grupo final não é de milhar", () => {
-    // O defeito que originou este arquivo: "249.90" virava 2499000 centavos
-    // (R$ 24.990,00) porque todo ponto era descartado como separador de milhar.
+  it("Reads dots as decimal unless the final group is thousands", () => {
     expect(parseReaisToCents("249.90")).toBe(24990);
     expect(parseReaisToCents("1234.5")).toBe(123450);
     expect(parseReaisToCents("0.99")).toBe(99);
   });
 
-  it("lê vírgula como decimal (pt-BR)", () => {
+  it("Reads decimal commas for pt-BR", () => {
     expect(parseReaisToCents("249,90")).toBe(24990);
     expect(parseReaisToCents("1.234,56")).toBe(123456);
     expect(parseReaisToCents("1.234.567,89")).toBe(123456789);
   });
 
-  it("trata ponto seguido de 3 dígitos como milhar", () => {
+  it("Treats dots followed by 3 digits as thousands", () => {
     expect(parseReaisToCents("1.234")).toBe(123400);
     expect(parseReaisToCents("1.234.567")).toBe(123456700);
   });
 
-  it("aceita o formato en quando o último separador é o ponto", () => {
+  it("Accepts English format when the last separator is dot", () => {
     expect(parseReaisToCents("1,234.56")).toBe(123456);
   });
 
-  it("lê número simples", () => {
+  it("Reads simple numbers", () => {
     expect(parseReaisToCents("250")).toBe(25000);
     expect(parseReaisToCents(" 250 ")).toBe(25000);
   });
 
-  it("devolve null para o que não é valor", () => {
+  it("Returns null for nonvalues", () => {
     expect(parseReaisToCents("")).toBeNull();
     expect(parseReaisToCents("abc")).toBeNull();
     expect(parseReaisToCents("R$ 10")).toBeNull();
@@ -49,57 +47,55 @@ describe("parseReaisToCents", () => {
   });
 });
 
-describe("parseReaisToCents — o separador vem da MOEDA da organização (#3331)", () => {
-  it("⭐ dólar: '1,300' são mil e trezentos, não um e trinta", () => {
+describe("parseReaisToCents — separators follow organization CURRENCY (#3331)", () => {
+  it("⭐ Dollars: 1,300 is one thousand three hundred, not one point three", () => {
     expect(parseReaisToCents("1,300", "USD")).toBe(130000);
   });
 
-  it("dólar: '1,234.56' são mil duzentos e trinta e quatro e cinquenta e seis", () => {
+  it("Dollars: 1,234.56 means one thousand two hundred thirty-four and fifty-six cents", () => {
     expect(parseReaisToCents("1,234.56", "USD")).toBe(123456);
   });
 
-  it("real: '1.300' continua mil e trezentos (nada muda para quem já usa)", () => {
+  it("Reais: 1.300 still means one thousand three hundred without changes", () => {
     expect(parseReaisToCents("1.300", "BRL")).toBe(130000);
   });
 
-  it("real: '1.234,56' continua mil duzentos e trinta e quatro e cinquenta e seis", () => {
+  it("Reais: 1.234,56 still means one thousand two hundred thirty-four and fifty-six cents", () => {
     expect(parseReaisToCents("1.234,56", "BRL")).toBe(123456);
   });
 
-  it("⭐ a mesma string muda de leitura conforme a moeda", () => {
+  it("⭐ The same string is interpreted differently by currency", () => {
     expect(parseReaisToCents("1.300", "BRL")).toBe(130000);
     expect(parseReaisToCents("1.300", "USD")).toBe(130);
     expect(parseReaisToCents("1,300", "USD")).toBe(130000);
   });
 
-  it("euro (pt-PT): o ponto também é milhar, e a vírgula é decimal", () => {
+  it("Euro pt-PT also uses dot thousands and decimal comma", () => {
     expect(parseReaisToCents("1.300", "EUR")).toBe(130000);
     expect(parseReaisToCents("1,300", "EUR")).toBe(130);
   });
 
-  it("⭐ ambiguidade declarada: '1,30' em dólar é decimal (e o eco mostra isso)", () => {
+  it("⭐ Declared ambiguity: 1,30 in dollars is decimal and the echo shows it", () => {
     expect(parseReaisToCents("1,30", "USD")).toBe(130);
-    // No real nada muda: três casas depois da vírgula não existem em real, e a
-    // vírgula é o decimal da moeda — "1,300" segue sendo um e trinta.
     expect(parseReaisToCents("1,30", "BRL")).toBe(130);
     expect(parseReaisToCents("1,300", "BRL")).toBe(130);
   });
 
-  it("sem moeda, a régua é a de sempre (o padrão é o real)", () => {
+  it("Without currency, retains existing real-default rules", () => {
     expect(parseReaisToCents("1.234")).toBe(123400);
     expect(parseReaisToCents("249,90")).toBe(24990);
     expect(parseReaisToCents("1,234.56")).toBe(123456);
     expect(MOEDA_PADRAO).toBe("BRL");
   });
 
-  it("sinal repetido é sempre milhar, em qualquer moeda", () => {
+  it("Repeated separators always mean thousands in any currency", () => {
     expect(parseReaisToCents("1.234.567", "USD")).toBe(123456700);
     expect(parseReaisToCents("1,234,567", "USD")).toBe(123456700);
     expect(parseReaisToCents("1.234.567", "BRL")).toBe(123456700);
     expect(parseReaisToCents("1,234,567", "BRL")).toBe(123456700);
   });
 
-  it("moeda que o Intl recusa cai na régua do padrão, sem lançar", () => {
+  it("Intl-rejected currencies fall back to default rules without throwing", () => {
     expect(() => parseReaisToCents("1.300", "BR")).not.toThrow();
     expect(parseReaisToCents("1.300", "BR")).toBe(130000);
     expect(parseReaisToCents("1.300", "")).toBe(130000);
@@ -107,159 +103,156 @@ describe("parseReaisToCents — o separador vem da MOEDA da organização (#3331
 });
 
 describe("formatCentsBRL", () => {
-  it("mostra em reais o que está guardado em centavos", () => {
+  it("Displays stored cents in reais", () => {
     expect(formatCentsBRL(24990).replace(/ /g, " ")).toBe("R$ 249,90");
     expect(formatCentsBRL(0).replace(/ /g, " ")).toBe("R$ 0,00");
   });
 });
 
-/** Os espaços que o `Intl` emite são NBSP (U+00A0) ou narrow NBSP (U+202F). */
-const semNbsp = (s: string) => s.replace(/[\u00A0\u202F]/g, " ");
+const withoutNbsp = (s: string) => s.replace(/[\u00A0\u202F]/g, " ");
 
 describe("formatCents", () => {
-  it("formata cada moeda na convenção de quem a usa", () => {
-    expect(semNbsp(formatCents(24990, "BRL"))).toBe("R$ 249,90");
-    expect(semNbsp(formatCents(24990, "MXN"))).toBe("$249.90");
-    expect(semNbsp(formatCents(24990, "USD"))).toBe("$249.90");
-    expect(semNbsp(formatCents(24990, "AOA"))).toBe("249,90 Kz");
-    expect(semNbsp(formatCents(24990, "EUR"))).toBe("249,90 €");
-    expect(semNbsp(formatCents(149700, "EUR"))).toBe("1497,00 €");
+  it("Formats each currency using its users' convention", () => {
+    expect(withoutNbsp(formatCents(24990, "BRL"))).toBe("R$ 249,90");
+    expect(withoutNbsp(formatCents(24990, "MXN"))).toBe("$249.90");
+    expect(withoutNbsp(formatCents(24990, "USD"))).toBe("$249.90");
+    expect(withoutNbsp(formatCents(24990, "AOA"))).toBe("249,90 Kz");
+    expect(withoutNbsp(formatCents(24990, "EUR"))).toBe("249,90 €");
+    expect(withoutNbsp(formatCents(149700, "EUR"))).toBe("1497,00 €");
   });
 
-  it("toda moeda servida sai formatada, nenhuma cai no ramo de degradação", () => {
-    for (const moeda of MOEDAS_SERVIDAS) {
-      expect(semNbsp(formatCents(24990, moeda))).not.toBe(`${moeda} 249.90`);
+  it("Every supported currency formats without degradation", () => {
+    for (const currency of MOEDAS_SERVIDAS) {
+      expect(withoutNbsp(formatCents(24990, currency))).not.toBe(`${currency} 249.90`);
     }
   });
 
-  it("respeita as unidades menores da moeda, que nem sempre são 2", () => {
-    expect(semNbsp(formatCents(25000, "JPY"))).toBe("￥25,000");
-    expect(semNbsp(formatCents(25000, "CLP"))).toBe("$25.000");
-    expect(semNbsp(formatCents(25000, "BRL"))).toBe("R$ 250,00");
+  it("Respects currency minor units, not always 2", () => {
+    expect(withoutNbsp(formatCents(25000, "JPY"))).toBe("￥25,000");
+    expect(withoutNbsp(formatCents(25000, "CLP"))).toBe("$25.000");
+    expect(withoutNbsp(formatCents(25000, "BRL"))).toBe("R$ 250,00");
   });
 
 
-  it("não lança para moeda ruim — mostra o número em vez de derrubar a tela", () => {
+  it("Invalid currencies show the number without throwing or crashing the screen", () => {
     expect(() => formatCents(24990, "")).not.toThrow();
     expect(() => formatCents(24990, "BR")).not.toThrow();
     expect(() => formatCents(24990, undefined as unknown as string)).not.toThrow();
     expect(() => formatCents(24990, null as unknown as string)).not.toThrow();
 
-    // O fallback precisa continuar informativo — o número certo, não "—" nem "".
     expect(formatCents(24990, "")).toContain("249");
   });
 });
-describe("MOEDAS_SERVIDAS — a lista que a tela oferece", () => {
-  it("serve o kwanza, e continua servindo as três de antes", () => {
+describe("MOEDAS_SERVIDAS — currencies offered by the screen", () => {
+  it("Supports kwanza while preserving the previous three currencies", () => {
     expect(MOEDAS_SERVIDAS).toContain("AOA");
     expect(MOEDAS_SERVIDAS).toContain("BRL");
     expect(MOEDAS_SERVIDAS).toContain("MXN");
     expect(MOEDAS_SERVIDAS).toContain("USD");
   });
 
-  it("serve o euro, com o símbolo que o seletor mostra", () => {
+  it("Supports euro with the selector's symbol", () => {
     expect(MOEDAS_SERVIDAS).toContain("EUR");
     expect(simboloDaMoeda("EUR")).toBe("€");
   });
 
-  it("e o padrão de quem não escolheu segue sendo o real", () => {
+  it("Without a choice, default remains real", () => {
     expect(MOEDA_PADRAO).toBe("BRL");
   });
 });
 
-describe("formatValorDoNegocio — a régua do negócio é ×100 em qualquer moeda", () => {
-  const semNbsp = (t: string) => t.replace(/[\u00a0\u202f]/g, " ");
+describe("Deal amount formatting uses ×100 in every currency", () => {
+  const withoutNbspLocal = (t: string) => t.replace(/[\u00a0\u202f]/g, " ");
 
-  it("⭐ guarani: 12.500.000 no negócio é ₲125.000, não cem vezes mais", () => {
-    expect(semNbsp(formatValorDoNegocio(12_500_000, "PYG"))).toBe("Gs. 125.000");
-    expect(semNbsp(formatValorDoNegocio(25_000_000, "PYG"))).toBe("Gs. 250.000");
+  it("⭐ Guarani: deal value 12.500.000 means ₲125.000, not a hundred times more", () => {
+    expect(withoutNbspLocal(formatValorDoNegocio(12_500_000, "PYG"))).toBe("Gs. 125.000");
+    expect(withoutNbspLocal(formatValorDoNegocio(25_000_000, "PYG"))).toBe("Gs. 250.000");
   });
 
-  it("em moeda de duas casas coincide com formatCents", () => {
-    expect(semNbsp(formatValorDoNegocio(24990, "BRL"))).toBe(semNbsp(formatCents(24990, "BRL")));
+  it("Two-decimal currencies match formatCents", () => {
+    expect(withoutNbspLocal(formatValorDoNegocio(24990, "BRL"))).toBe(withoutNbspLocal(formatCents(24990, "BRL")));
   });
 
-  it("sem centavos é o formato do card: real continua como sempre foi", () => {
-    expect(semNbsp(formatValorDoNegocio(125_000, "BRL", { semCentavos: true }))).toBe("R$ 1.250");
-    expect(semNbsp(formatValorDoNegocio(12_500_000, "PYG", { semCentavos: true }))).toBe("Gs. 125.000");
+  it("Card format without cents keeps real formatting unchanged", () => {
+    expect(withoutNbspLocal(formatValorDoNegocio(125_000, "BRL", { semCentavos: true }))).toBe("R$ 1.250");
+    expect(withoutNbspLocal(formatValorDoNegocio(12_500_000, "PYG", { semCentavos: true }))).toBe("Gs. 125.000");
   });
 });
 
-describe("somaPorMoeda — cada moeda no seu balde (#1531)", () => {
+describe("Sum by currency — separate buckets (#1531)", () => {
   type Item = { cents: number | null; moeda: string };
-  const somar = (itens: Item[]) =>
+  const sum = (items: Item[]) =>
     somaPorMoeda(
-      itens,
+      items,
       (i) => i.cents,
       (i) => i.moeda,
     );
 
-  it("soma dentro da moeda e nunca entre moedas", () => {
-    const soma = somar([
+  it("Sums within currencies, never across them", () => {
+    const sumLocal = sum([
       { cents: 100, moeda: "BRL" },
       { cents: 200, moeda: "EUR" },
       { cents: 300, moeda: "BRL" },
     ]);
-    expect([...soma]).toEqual([
+    expect([...sumLocal]).toEqual([
       ["BRL", 400],
       ["EUR", 200],
     ]);
   });
 
-  it("sem valor não entra nem cria a moeda; zero cria", () => {
-    const soma = somar([
+  it("Missing values do not create currency entries; zero does", () => {
+    const sumLocal2 = sum([
       { cents: null, moeda: "USD" },
       { cents: 0, moeda: "BRL" },
     ]);
-    expect(soma.has("USD")).toBe(false);
-    expect(soma.get("BRL")).toBe(0);
+    expect(sumLocal2.has("USD")).toBe(false);
+    expect(sumLocal2.get("BRL")).toBe(0);
   });
 });
 
-describe("formatSomaPorMoeda", () => {
-  it("com uma moeda só é exatamente o formatador", () => {
-    const soma = new Map([["BRL", 24990]]);
-    expect(formatSomaPorMoeda(soma, formatValorDoNegocio)).toBe(formatValorDoNegocio(24990, "BRL"));
+describe("Format sum by currency", () => {
+  it("One currency matches the formatter exactly", () => {
+    const sumLocal3 = new Map([["BRL", 24990]]);
+    expect(formatSomaPorMoeda(sumLocal3, formatValorDoNegocio)).toBe(formatValorDoNegocio(24990, "BRL"));
   });
 
-  it("a régua é de quem chama: o mesmo guarani sai certo ou 100× conforme o formatador", () => {
-    const soma = new Map([["PYG", 12_500_000]]);
-    expect(semNbsp(formatSomaPorMoeda(soma, formatValorDoNegocio))).toBe("Gs. 125.000");
-    expect(semNbsp(formatSomaPorMoeda(soma, formatCents))).toBe("Gs. 12.500.000");
+  it("Caller chooses formatting rules; the same guarani is correct or 100× depending on formatter", () => {
+    const sumLocal4 = new Map([["PYG", 12_500_000]]);
+    expect(withoutNbsp(formatSomaPorMoeda(sumLocal4, formatValorDoNegocio))).toBe("Gs. 125.000");
+    expect(withoutNbsp(formatSomaPorMoeda(sumLocal4, formatCents))).toBe("Gs. 12.500.000");
   });
 
-  it("ordem: `primeira` e depois as demais em ordem alfabética", () => {
-    const soma = new Map([
+  it("Order: primeira first, then the others alphabetically", () => {
+    const sumLocal5 = new Map([
       ["USD", 10000],
       ["EUR", 10000],
       ["BRL", 10000],
     ]);
-    expect(semNbsp(formatSomaPorMoeda(soma, formatCents, { primeira: "USD" }))).toBe(
+    expect(withoutNbsp(formatSomaPorMoeda(sumLocal5, formatCents, { primeira: "USD" }))).toBe(
       "$100.00 + R$ 100,00 + 100,00 €",
     );
-    // `primeira` fora da soma é ignorada — não inventa uma parcela zerada.
-    expect(semNbsp(formatSomaPorMoeda(soma, formatCents, { primeira: "MXN" }))).toBe(
+    expect(withoutNbsp(formatSomaPorMoeda(sumLocal5, formatCents, { primeira: "MXN" }))).toBe(
       "R$ 100,00 + 100,00 € + $100.00",
     );
   });
 
-  it("⭐ símbolo repetido leva o código; símbolo único não", () => {
-    const pesoEDolar = new Map([
+  it("⭐ Repeated symbols include the code; unique symbols do not", () => {
+    const weightAndDollar = new Map([
       ["MXN", 150000],
       ["USD", 10000],
     ]);
-    expect(semNbsp(formatSomaPorMoeda(pesoEDolar, formatCents))).toBe(
+    expect(withoutNbsp(formatSomaPorMoeda(weightAndDollar, formatCents))).toBe(
       "$1,500.00 MXN + $100.00 USD",
     );
 
-    const realEEuro = new Map([
+    const brlAndEur = new Map([
       ["BRL", 10000],
       ["EUR", 10000],
     ]);
-    expect(semNbsp(formatSomaPorMoeda(realEEuro, formatCents))).toBe("R$ 100,00 + 100,00 €");
+    expect(withoutNbsp(formatSomaPorMoeda(brlAndEur, formatCents))).toBe("R$ 100,00 + 100,00 €");
   });
 
-  it("soma vazia é texto vazio", () => {
+  it("An empty sum is empty text", () => {
     expect(formatSomaPorMoeda(new Map(), formatCents)).toBe("");
   });
 });

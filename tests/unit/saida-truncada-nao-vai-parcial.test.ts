@@ -3,96 +3,96 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const ler = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
-const seam = ler("lib/agent-engine/edge/llm/run-model-call.ts");
-const turno = ler("lib/agent-engine/agent/inbound-turn.ts");
+const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+const seam = read("lib/agent-engine/edge/llm/run-model-call.ts");
+const shift = read("lib/agent-engine/agent/inbound-turn.ts");
 
-describe("seam: finishReason chega nos dois ramos", () => {
-  it("o tipo do seam EXIGE finishReason (tirar vira erro de tipo na hora)", () => {
+describe("seam: finishReason arrives in both branches", () => {
+  it("the seam type REQUIRES finishReason (removing turns into a type error immediately)", () => {
     expect(seam).toMatch(
       /'text' \| 'usage' \| 'response' \| 'responseMessages' \| 'steps' \| 'toolCalls' \| 'finishReason'/,
     );
   });
 
-  it("o ramo de assinatura captura streamed.finishReason no Promise.all e o repassa no resultado", () => {
-    // Sem isto o campo FALTARIA no runtime só nesse ramo — a detecção cegaria
-    // exatamente onde o resultado é montado à mão (lição da #2657).
+  it("the subscription branch captures streamed.finishReason in Promise.all and passes it in the result", () => {
+
+
     expect(seam).toMatch(/\[text, usage, response, steps, responseMessages, toolCalls, finishReason\] = await Promise\.all\(\[/);
     expect(seam).toMatch(/streamed\.finishReason,/);
     expect(seam).toMatch(/toolCalls,\s*\n\s*finishReason,\s*\n\s*\} satisfies ResultadoDoModeloDoSeam/);
   });
 });
 
-describe("turno: detecção, retry limitado e falha terminal visível", () => {
-  it("detecta truncamento pelo finishReason === 'length' com log distinto", () => {
-    expect(turno).toContain("const saidaTruncada = turn.result.finishReason === 'length';");
-    expect(turno).toMatch(/runLog\.warn\('output_truncated — resposta do modelo cortada no teto de tokens'/);
+describe("shift: detection, limited retry and visible terminal failure", () => {
+  it("detect truncation by finishReason === 'length' with distinct log", () => {
+    expect(shift).toContain("const saidaTruncada = turn.result.finishReason === 'length';");
+    expect(shift).toMatch(/runLog\.warn\('output_truncated — resposta do modelo cortada no teto de tokens'/);
   });
 
-  it("a falha terminal exige truncamento SEM nenhuma mensagem despachada", () => {
-    const i = turno.indexOf("output_truncated_recovered_failed");
+  it("terminal failure requires truncation WITHOUT any message dispatched", () => {
+    const i = shift.indexOf("output_truncated_recovered_failed");
     expect(i).toBeGreaterThan(-1);
-    const bloco = turno.slice(i - 700, i);
-    expect(bloco).toContain("saidaTruncada");
-    expect(bloco).toContain("outcomes.length === 0");
-    expect(bloco).toContain("seq === 0");
-    expect(bloco).toContain("!vetoIrrevogavel");
+    const block = shift.slice(i - 700, i);
+    expect(block).toContain("saidaTruncada");
+    expect(block).toContain("outcomes.length === 0");
+    expect(block).toContain("seq === 0");
+    expect(block).toContain("!vetoIrrevogavel");
   });
 
-  it("isenta toda razão LEGÍTIMA de silêncio — só o trucamento sobra", () => {
-    const i = turno.indexOf("output_truncated_recovered_failed");
-    const bloco = turno.slice(i - 900, i);
-    expect(bloco).toContain("!turnoDescartado");
-    expect(bloco).toContain("!passouParaAEquipe");
-    expect(bloco).toContain("!capDeEnvioAtingido()");
-    // Só o veto IRREVOGÁVEL (opt-out, contato interno, LGPD) isenta: o veto de
-    // ensino não entregou nada ao cliente (turno-mudo.ts, 2026-10-25).
-    expect(bloco).toContain("!vetoIrrevogavel");
-    // Preview nunca abre caso humano real.
-    expect(bloco).toContain("!preview");
+  it("exempts every LEGITIMATE reason for silence — only the trickery remains", () => {
+    const i = shift.indexOf("output_truncated_recovered_failed");
+    const block = shift.slice(i - 900, i);
+    expect(block).toContain("!turnoDescartado");
+    expect(block).toContain("!passouParaAEquipe");
+    expect(block).toContain("!capDeEnvioAtingido()");
+
+
+    expect(block).toContain("!vetoIrrevogavel");
+
+    expect(block).toContain("!preview");
   });
 
-  it("o desfecho terminal abre caso humano visível com causa própria", () => {
-    // A condição única de escala vem logo acima do desfecho.
-    expect(turno).toContain(
+  it("the terminal outcome opens a visible human case with its own cause", () => {
+
+    expect(shift).toContain(
       "if (silencioSemRazaoLegitima && (saidaTruncada || correcaoTruncou || correcaoTentouEnviar || tetoNaCorrecao)) {",
     );
-    const i = turno.indexOf("output_truncated_recovered_failed");
-    // Até o marco seguinte, não um número de caracteres: cada causa nova traz o
-    // próprio texto para a tela do time, e a janela fixa deixava `kind` de fora.
-    const fim = turno.indexOf("ROTEIRO: a pergunta pendente", i);
-    expect(fim).toBeGreaterThan(i);
-    const bloco = turno.slice(i, fim);
-    expect(bloco).toContain("openCase(");
-    // `kind` vem de TIPOS_DE_CASO ('problema') — senão a tela do time mostra "Outro".
-    expect(bloco).toContain("kind: 'problema'");
-    // blocker/summary são exibidos ao time ("Por que a IA travou"/"O que o
-    // cliente precisa") — português simples, sem código de máquina neles.
-    expect(bloco).not.toContain("saida_truncada");
-    expect(bloco).not.toContain("finish_reason=length");
-    expect(bloco).toContain("source: 'guardrail_autofallback'");
-    // Falha do openCase também fica visível (não engole o erro).
-    expect(turno).toContain("`${desfechoTerminal} — openCase lançou`");
+    const i = shift.indexOf("output_truncated_recovered_failed");
+
+
+    const end = shift.indexOf("ROTEIRO: a pergunta pendente", i);
+    expect(end).toBeGreaterThan(i);
+    const block = shift.slice(i, end);
+    expect(block).toContain("openCase(");
+
+    expect(block).toContain("kind: 'problema'");
+
+
+    expect(block).not.toContain("saida_truncada");
+    expect(block).not.toContain("finish_reason=length");
+    expect(block).toContain("source: 'guardrail_autofallback'");
+
+    expect(shift).toContain("`${desfechoTerminal} — openCase lançou`");
   });
 
-  it("o retry é a UMA correção do turno mudo — não há segundo loop de recuperação", () => {
-    // O único retry é o bloco existente do turno mudo (UMA correção). O bloco
-    // terminal não re-tenta envio: só registra e abre caso.
-    const i = turno.indexOf("output_truncated_recovered_failed");
-    const bloco = turno.slice(i, i + 1600);
-    expect(bloco).not.toContain("runModelCall");
-    expect(bloco).not.toContain("runBeforeSend");
+  it("retry is the ONE fix for the mute shift — there is no second recovery loop", () => {
+
+
+    const i = shift.indexOf("output_truncated_recovered_failed");
+    const block = shift.slice(i, i + 1600);
+    expect(block).not.toContain("runModelCall");
+    expect(block).not.toContain("runBeforeSend");
   });
 });
 
-describe("nunca parcial: o schema barra corpo/argumento cortado antes de executar", () => {
-  it("send_message exige corpo não-vazio (min(1)) — tool arg cortado nem executa", async () => {
+describe("never partial: the schema cuts body/argument before executing", () => {
+  it("send_message requires non-empty body (min(1)) — tool arg cut off does not execute", async () => {
     const { AGENT_TOOL_DEFS } = await import("@/lib/agent-engine/agent/inbound-turn");
-    const corpo = AGENT_TOOL_DEFS.send_message.inputSchema.safeParse({ body: "" });
-    expect(corpo.success).toBe(false);
+    const body = AGENT_TOOL_DEFS.send_message.inputSchema.safeParse({ body: "" });
+    expect(body.success).toBe(false);
     const ok = AGENT_TOOL_DEFS.send_message.inputSchema.safeParse({ body: "oi" });
     expect(ok.success).toBe(true);
-    // O import de inbound-turn é pesado (pg/AI SDK/supabase no grafo) — timeout
-    // folgado porque o boot do arquivo sob carga concorrente passa de 15s.
+
+
   }, 120000);
 });

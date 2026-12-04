@@ -17,54 +17,52 @@ import {
   type FunilExportavel,
 } from "@/lib/templates/blueprint-de-funis";
 
-const FUNIL = "c7d40000-0000-4000-8000-0000000000f1";
-const OUTRO_FUNIL = "c7d40000-0000-4000-8000-0000000000f2";
+const PIPELINE = "c7d40000-0000-4000-8000-0000000000f1";
+const OTHER_PIPELINE = "c7d40000-0000-4000-8000-0000000000f2";
 
-const FUNIS: FunilExportavel[] = [
-  { id: FUNIL, name: "Clínica", description: "Entrada da recepção" },
-  { id: OUTRO_FUNIL, name: "Follow-up", description: null },
+const PIPELINES: FunilExportavel[] = [
+  { id: PIPELINE, name: "Clínica", description: "Entrada da recepção" },
+  { id: OTHER_PIPELINE, name: "Follow-up", description: null },
 ];
 
-const ETAPAS: EtapaExportavel[] = [
-  // Fora de ordem de propósito: quem manda é a ordem que a rota leu.
-  { pipeline_id: FUNIL, name: "In progress", color: "#00aa88", is_won: false, is_lost: false },
-  { pipeline_id: FUNIL, name: "New", color: null, is_won: false, is_lost: false },
-  { pipeline_id: FUNIL, name: "Won", color: "#22c55e", is_won: true, is_lost: false },
-  { pipeline_id: FUNIL, name: "Lost", color: null, is_won: false, is_lost: true },
-  { pipeline_id: OUTRO_FUNIL, name: "Waiting", color: null, is_won: false, is_lost: false },
+const STAGES: EtapaExportavel[] = [
+  { pipeline_id: PIPELINE, name: "In progress", color: "#00aa88", is_won: false, is_lost: false },
+  { pipeline_id: PIPELINE, name: "New", color: null, is_won: false, is_lost: false },
+  { pipeline_id: PIPELINE, name: "Won", color: "#22c55e", is_won: true, is_lost: false },
+  { pipeline_id: PIPELINE, name: "Lost", color: null, is_won: false, is_lost: true },
+  { pipeline_id: OTHER_PIPELINE, name: "Waiting", color: null, is_won: false, is_lost: false },
 ];
 
-/** O corpo do arquivo como ele atravessa a rede: JSON, não objeto vivo. */
-function idaEVolta(bruto: unknown): unknown {
-  return JSON.parse(JSON.stringify(bruto));
+function outboundAndReturn(raw: unknown): unknown {
+  return JSON.parse(JSON.stringify(raw));
 }
 
-describe("blueprintDeFunis", () => {
-  it("monta o MESMO envelope, com tipo próprio e etapas na ordem lida", () => {
-    const arquivo = blueprintDeFunis(FUNIS, ETAPAS, new Date("2026-11-08T12:00:00.000Z"));
+describe("Pipeline blueprint", () => {
+  it("Builds the SAME envelope with its own type and stages in read order", () => {
+    const file = blueprintDeFunis(PIPELINES, STAGES, new Date("2026-11-08T12:00:00.000Z"));
 
-    expect(arquivo.formato).toBe(FORMATO_DO_BLUEPRINT);
-    expect(arquivo.versao).toBe(VERSAO_DO_BLUEPRINT);
-    expect(arquivo.tipo).toBe(TIPO_FUNIS);
-    expect(arquivo.gerado_em).toBe("2026-11-08T12:00:00.000Z");
+    expect(file.formato).toBe(FORMATO_DO_BLUEPRINT);
+    expect(file.versao).toBe(VERSAO_DO_BLUEPRINT);
+    expect(file.tipo).toBe(TIPO_FUNIS);
+    expect(file.gerado_em).toBe("2026-11-08T12:00:00.000Z");
 
-    expect(arquivo.itens.map((item) => item.nome)).toEqual(["Clínica", "Follow-up"]);
-    expect(arquivo.itens[0]!.descricao).toBe("Entrada da recepção");
-    expect(arquivo.itens[0]!.etapas.map((etapa) => etapa.nome)).toEqual([
+    expect(file.itens.map((item) => item.nome)).toEqual(["Clínica", "Follow-up"]);
+    expect(file.itens[0]!.descricao).toBe("Entrada da recepção");
+    expect(file.itens[0]!.etapas.map((stage) => stage.nome)).toEqual([
       "In progress",
       "New",
       "Won",
       "Lost",
     ]);
-    expect(arquivo.itens[1]!.descricao).toBeNull();
-    expect(arquivo.itens[1]!.etapas.map((etapa) => etapa.nome)).toEqual(["Waiting"]);
+    expect(file.itens[1]!.descricao).toBeNull();
+    expect(file.itens[1]!.etapas.map((stageLocal) => stageLocal.nome)).toEqual(["Waiting"]);
   });
 
-  it("não deixa vazar id, slug nem posição numérica", () => {
-    const arquivo = blueprintDeFunis(FUNIS, ETAPAS);
+  it("Leaks no IDs, slugs or numeric positions", () => {
+    const fileLocal = blueprintDeFunis(PIPELINES, STAGES);
 
-    expect(Object.keys(arquivo.itens[0]!).sort()).toEqual(["descricao", "etapas", "nome"]);
-    expect(Object.keys(arquivo.itens[0]!.etapas[0]!).sort()).toEqual([
+    expect(Object.keys(fileLocal.itens[0]!).sort()).toEqual(["descricao", "etapas", "nome"]);
+    expect(Object.keys(fileLocal.itens[0]!.etapas[0]!).sort()).toEqual([
       "cor",
       "is_lost",
       "is_won",
@@ -73,22 +71,22 @@ describe("blueprintDeFunis", () => {
   });
 });
 
-describe("lerBlueprintDeFunis", () => {
-  it("round-trip: o que o export escreve é o que o import lê, na mesma ordem", () => {
-    const arquivo = idaEVolta(blueprintDeFunis(FUNIS, ETAPAS));
+describe("Read pipeline blueprint", () => {
+  it("Round trip: exported data imports in identical order", () => {
+    const fileLocal2 = outboundAndReturn(blueprintDeFunis(PIPELINES, STAGES));
 
-    const lido = lerBlueprintDeFunis(arquivo);
+    const read = lerBlueprintDeFunis(fileLocal2);
 
-    expect(lido.ok).toBe(true);
-    if (!lido.ok) return;
-    expect(lido.itens.map((item) => item.nome)).toEqual(["Clínica", "Follow-up"]);
-    expect(lido.itens[0]!.etapas.map((etapa) => etapa.nome)).toEqual([
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.itens.map((item) => item.nome)).toEqual(["Clínica", "Follow-up"]);
+    expect(read.itens[0]!.etapas.map((stageLocal2) => stageLocal2.nome)).toEqual([
       "In progress",
       "New",
       "Won",
       "Lost",
     ]);
-    expect(lido.itens[0]!.etapas[2]).toEqual({
+    expect(read.itens[0]!.etapas[2]).toEqual({
       nome: "Won",
       cor: "#22c55e",
       is_won: true,
@@ -96,32 +94,31 @@ describe("lerBlueprintDeFunis", () => {
     });
   });
 
-  it("arquivo de RESPOSTAS RÁPIDAS é recusado por tipo, não aplicado", () => {
-    const deRespostas = idaEVolta(
+  it("QUICK REPLIES files reject by type instead of being applied", () => {
+    const ofResponses = outboundAndReturn(
       blueprintDasRespostasRapidas([{ title: "Boas-vindas", body: "Olá", shortcut: null }])
         .blueprint,
     );
 
-    const lido = lerBlueprintDeFunis(deRespostas);
+    const readLocal = lerBlueprintDeFunis(ofResponses);
 
-    // O formato e a versão casam — só o tipo separa os dois arquivos.
-    expect(lido).toEqual({ ok: false, motivo: "tipo" });
+    expect(readLocal).toEqual({ ok: false, motivo: "tipo" });
   });
 
-  it("formato errado, versão diferente e corpo que não é objeto são recusados pelo motivo certo", () => {
-    const arquivo = idaEVolta(blueprintDeFunis(FUNIS, ETAPAS)) as Record<string, unknown>;
+  it("Wrong format/version and nonobject bodies reject with correct reasons", () => {
+    const fileLocal3 = outboundAndReturn(blueprintDeFunis(PIPELINES, STAGES)) as Record<string, unknown>;
 
-    expect(lerBlueprintDeFunis({ ...arquivo, formato: "outra-coisa" })).toEqual({
+    expect(lerBlueprintDeFunis({ ...fileLocal3, formato: "outra-coisa" })).toEqual({
       ok: false,
       motivo: "formato",
     });
-    expect(lerBlueprintDeFunis({ ...arquivo, versao: 2 })).toEqual({ ok: false, motivo: "versao" });
+    expect(lerBlueprintDeFunis({ ...fileLocal3, versao: 2 })).toEqual({ ok: false, motivo: "versao" });
     expect(lerBlueprintDeFunis(null)).toEqual({ ok: false, motivo: "formato" });
     expect(lerBlueprintDeFunis({ itens: [] })).toEqual({ ok: false, motivo: "formato" });
   });
 
-  it("recusa o funil sem etapa: arquivo não pode gerar quadro morto", () => {
-    const lido = lerBlueprintDeFunis({
+  it("Rejects pipelines without stages to prevent dead boards", () => {
+    const readLocal2 = lerBlueprintDeFunis({
       formato: FORMATO_DO_BLUEPRINT,
       versao: VERSAO_DO_BLUEPRINT,
       tipo: TIPO_FUNIS,
@@ -129,12 +126,12 @@ describe("lerBlueprintDeFunis", () => {
       itens: [{ nome: "Vazio", etapas: [] }],
     });
 
-    expect(lido.ok).toBe(false);
-    if (lido.ok) return;
-    expect(lido.motivo).toBe("itens");
+    expect(readLocal2.ok).toBe(false);
+    if (readLocal2.ok) return;
+    expect(readLocal2.motivo).toBe("itens");
   });
 
-  it("recusa etapa de ganho E de perda, e duas etapas de ganho no mesmo funil", () => {
+  it("Rejects stages marked both won/lost and multiple won stages", () => {
     const base = {
       formato: FORMATO_DO_BLUEPRINT,
       versao: VERSAO_DO_BLUEPRINT,
@@ -142,128 +139,127 @@ describe("lerBlueprintDeFunis", () => {
       gerado_em: "2026-11-08T12:00:00.000Z",
     };
 
-    const asDuas = lerBlueprintDeFunilCom(base, [
+    const both = readBlueprintOfPipelineWith(base, [
       { nome: "Closed", is_won: true, is_lost: true },
     ]);
-    expect(asDuas.ok).toBe(false);
+    expect(both.ok).toBe(false);
 
-    const doisGanhos = lerBlueprintDeFunilCom(base, [
+    const twoWon = readBlueprintOfPipelineWith(base, [
       { nome: "Ganho 1", is_won: true },
       { nome: "Ganho 2", is_won: true },
     ]);
-    expect(doisGanhos.ok).toBe(false);
-    if (doisGanhos.ok) return;
-    expect(doisGanhos.motivo).toBe("itens");
-    expect(JSON.stringify(doisGanhos.detalhes)).toContain("The pipeline has more than one won stage.");
+    expect(twoWon.ok).toBe(false);
+    if (twoWon.ok) return;
+    expect(twoWon.motivo).toBe("itens");
+    expect(JSON.stringify(twoWon.detalhes)).toContain("The pipeline has more than one won stage.");
   });
 
-  it("recusa lista vazia e lista acima do teto pelo motivo `itens`", () => {
+  it("Rejects empty and oversized lists with itens reason", () => {
     const base = {
       formato: FORMATO_DO_BLUEPRINT,
       versao: VERSAO_DO_BLUEPRINT,
       tipo: TIPO_FUNIS,
       gerado_em: "2026-11-08T12:00:00.000Z",
     };
-    const funil = (i: number) => ({
+    const pipeline = (i: number) => ({
       nome: `Funil ${i}`,
       etapas: [{ nome: "New" }],
     });
 
     expect(lerBlueprintDeFunis({ ...base, itens: [] }).ok).toBe(false);
 
-    const acimaDoTeto = lerBlueprintDeFunis({
+    const aboveOfLimit = lerBlueprintDeFunis({
       ...base,
-      itens: Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT + 1 }, (_, i) => funil(i)),
+      itens: Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT + 1 }, (_, i) => pipeline(i)),
     });
-    expect(acimaDoTeto.ok).toBe(false);
-    if (acimaDoTeto.ok) return;
-    expect(acimaDoTeto.motivo).toBe("itens");
+    expect(aboveOfLimit.ok).toBe(false);
+    if (aboveOfLimit.ok) return;
+    expect(aboveOfLimit.motivo).toBe("itens");
   });
 });
 
-/** Cabeçalho válido + etapas do caso, para variar só o que o caso mede. */
-function lerBlueprintDeFunilCom(
+function readBlueprintOfPipelineWith(
   base: Record<string, unknown>,
-  etapas: Array<Record<string, unknown>>,
+  stages: Array<Record<string, unknown>>,
 ) {
   return lerBlueprintDeFunis({
     ...base,
-    itens: [{ nome: "Clínica", etapas: etapas.map((etapa) => ({ cor: null, ...etapa })) }],
+    itens: [{ nome: "Clínica", etapas: stages.map((stageLocal3) => ({ cor: null, ...stageLocal3 })) }],
   });
 }
 
-describe("nomeDeCopia — import nunca sobrescreve", () => {
-  it("nome livre fica como está", () => {
+describe("Copy name — import never overwrites", () => {
+  it("Available names remain unchanged", () => {
     expect(nomeDeCopia("Clínica", [])).toBe("Clínica");
     expect(nomeDeCopia("Clínica", ["Follow-up"])).toBe("Clínica");
   });
 
-  it("nome ocupado ganha o sufixo; o sufixo ocupado ganha número", () => {
+  it("Occupied names gain a suffix; occupied suffixes gain a number", () => {
     expect(nomeDeCopia("Clínica", ["Clínica"])).toBe("Clínica (importado)");
     expect(nomeDeCopia("Clínica", ["Clínica", "Clínica (importado)"])).toBe(
       "Clínica (importado 2)",
     );
   });
 
-  it("a régua é a MESMA do funil: caixa, acento e espaço não distinguem", () => {
+  it("Uses the SAME pipeline rules ignoring case, accents and spaces", () => {
     expect(nomeDeCopia("clinica", ["Clínica"])).toBe("clinica (importado)");
     expect(nomeDeCopia("  Clínica  ", ["clinica"])).toBe("Clínica (importado)");
   });
 
-  it("respeita o teto de 80 do POST, sem sobrar espaço antes do sufixo", () => {
-    const longo = "F".repeat(80);
-    const copia = nomeDeCopia(longo, [longo]);
+  it("Respects the POST 80-character cap without trailing spaces before suffixes", () => {
+    const long = "F".repeat(80);
+    const copy = nomeDeCopia(long, [long]);
 
-    expect(copia.length).toBeLessThanOrEqual(80);
-    expect(copia.endsWith("(importado)")).toBe(true);
-    expect(copia).not.toContain("  (importado)");
+    expect(copy.length).toBeLessThanOrEqual(80);
+    expect(copy.endsWith("(importado)")).toBe(true);
+    expect(copy).not.toContain("  (importado)");
   });
 });
 
-describe("funilJaAplicado — reaplicar não duplica", () => {
-  const etapas = [
+describe("Pipeline already applied — reapplying never duplicates", () => {
+  const stagesLocal = [
     { nome: "Novo", cor: "#22C55E", is_won: false, is_lost: false },
     { nome: "Won", cor: null, is_won: true, is_lost: false },
   ];
-  const item = { nome: "Clínica", descricao: null, etapas };
+  const item = { nome: "Clínica", descricao: null, etapas: stagesLocal };
 
-  it("mesmo nome e mesmas etapas: já aplicado (nome e cor na régua da tela)", () => {
-    const noDestino = [
+  it("Same name and stages count as applied using screen name/color rules", () => {
+    const inDestination = [
       { nome: "novo", cor: "#22c55e", is_won: false, is_lost: false },
       { nome: "Won", cor: null, is_won: true, is_lost: false },
     ];
-    expect(funilJaAplicado(item, [{ name: "clinica", is_archived: false, etapas: noDestino }])).toBe(
+    expect(funilJaAplicado(item, [{ name: "clinica", is_archived: false, etapas: inDestination }])).toBe(
       true,
     );
   });
 
-  it("a cópia `(importado N)` de um import anterior também conta", () => {
-    const outro = [{ nome: "Recepção", cor: null, is_won: false, is_lost: false }];
+  it("An imported-N copy from an earlier import also counts", () => {
+    const other = [{ nome: "Recepção", cor: null, is_won: false, is_lost: false }];
     expect(
       funilJaAplicado(item, [
-        { name: "Clínica", is_archived: false, etapas: outro },
-        { name: "Clínica (importado)", is_archived: false, etapas: outro },
-        { name: "Clínica (importado 2)", is_archived: false, etapas },
+        { name: "Clínica", is_archived: false, etapas: other },
+        { name: "Clínica (importado)", is_archived: false, etapas: other },
+        { name: "Clínica (importado 2)", is_archived: false, etapas: stagesLocal },
       ]),
     ).toBe(true);
   });
 
-  it("etapa diferente, ordem diferente ou funil arquivado: não está aplicado", () => {
+  it("Different stages/order or an archived pipeline do not count as applied", () => {
     expect(
       funilJaAplicado(item, [
-        { name: "Clínica", is_archived: false, etapas: [etapas[0]!, { ...etapas[1]!, nome: "Closed" }] },
+        { name: "Clínica", is_archived: false, etapas: [stagesLocal[0]!, { ...stagesLocal[1]!, nome: "Closed" }] },
       ]),
     ).toBe(false);
     expect(
-      funilJaAplicado(item, [{ name: "Clínica", is_archived: false, etapas: [...etapas].reverse() }]),
+      funilJaAplicado(item, [{ name: "Clínica", is_archived: false, etapas: [...stagesLocal].reverse() }]),
     ).toBe(false);
-    expect(funilJaAplicado(item, [{ name: "Clínica", is_archived: true, etapas }])).toBe(false);
+    expect(funilJaAplicado(item, [{ name: "Clínica", is_archived: true, etapas: stagesLocal }])).toBe(false);
     expect(funilJaAplicado(item, [])).toBe(false);
   });
 });
 
-describe("nomeDoArquivoDeFunis", () => {
-  it("é funis-AAAA-MM-DD.json, o mesmo desenho do export de respostas", () => {
+describe("Pipeline export filename", () => {
+  it("Uses funis-AAAA-MM-DD.json like quick-reply exports", () => {
     expect(nomeDoArquivoDeFunis(new Date("2026-11-08T12:00:00.000Z"))).toBe(
       "funis-2026-11-08.json",
     );

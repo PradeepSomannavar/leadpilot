@@ -6,86 +6,86 @@ import { describe, expect, it } from "vitest";
 
 import { arquivosDeCodigo, caminhoRelativo, RAIZ_DO_REPO } from "./helpers/varrer-codigo";
 
-/** A agulha é montada em pedaços: ESTE arquivo tem de poder nomear o que
- * proíbe sem passar a ser ele próprio uma referência que a varredura encontre. */
-const AGULHA = ["confidence", "_threshold"].join("");
-const ROTULO_MORTO = "Confidence threshold";
-const PROMESSA_MORTA = "escala para humano";
 
-/** Código que o produto EXECUTA — `arquivosDeCodigo` já descarta `.test.`. */
+
+const NEEDLE = ["confidence", "_threshold"].join("");
+const LABEL_MORTO = "Confidence threshold";
+const PROMISE_MORTA = "escala para humano";
+
+
 const RAIZES = ["lib", "components", "app", "workers", "scripts", "hooks"] as const;
 
 const EDITOR = path.join(RAIZ_DO_REPO, "components", "ai", "AgentEditor.tsx");
 const SCHEMA = path.join(RAIZ_DO_REPO, "lib", "ai", "guardrails-schema.ts");
 const WORKER = path.join(RAIZ_DO_REPO, "workers", "ai-response-worker.ts");
 
-function ondeAparece(agulha: string): string[] {
+function whereAppears(needle: string): string[] {
   return arquivosDeCodigo(RAIZES)
-    .filter((arquivo) => readFileSync(arquivo, "utf8").includes(agulha))
+    .filter((file) => readFileSync(file, "utf8").includes(needle))
     .map(caminhoRelativo);
 }
 
-function ler(caminho: string): string {
-  return readFileSync(caminho, "utf8");
+function read(pathLocal: string): string {
+  return readFileSync(pathLocal, "utf8");
 }
 
-describe("a varredura enxerga o código (controle do instrumento)", () => {
-  it("acha o editor, o schema e o worker — e acha a agulha quando ela existe", () => {
-    const fontes = arquivosDeCodigo(RAIZES);
+describe("scan sees code (instrument control)", () => {
+  it("finds the editor, the schema and the worker — and finds the needle when it exists", () => {
+    const sources = arquivosDeCodigo(RAIZES);
     expect(
-      fontes.length,
+      sources.length,
       "varredura devolveu poucos arquivos — instrumento morto?",
     ).toBeGreaterThan(200);
-    const relativos = new Set(fontes.map(caminhoRelativo));
+    const relativos = new Set(sources.map(caminhoRelativo));
     expect(relativos).toContain("components/ai/AgentEditor.tsx");
     expect(relativos).toContain("lib/ai/guardrails-schema.ts");
     expect(relativos).toContain("workers/ai-response-worker.ts");
 
-    // Sem isto, uma agulha mal montada passaria a afirmar ausência sem nunca
-    // ter sido capaz de achar a presença.
-    expect(`config: { ${AGULHA}: 0 }`.includes(AGULHA)).toBe(true);
 
-    const vivas = ondeAparece(["rag", "_similarity_threshold"].join(""));
-    expect(vivas, "a varredura não acha nem uma chave que está no produto").toContain(
+
+    expect(`config: { ${NEEDLE}: 0 }`.includes(NEEDLE)).toBe(true);
+
+    const live = whereAppears(["rag", "_similarity_threshold"].join(""));
+    expect(live, "a varredura não acha nem uma chave que está no produto").toContain(
       "components/ai/AgentEditor.tsx",
     );
-    expect(vivas).toContain("lib/ai/guardrails-schema.ts");
+    expect(live).toContain("lib/ai/guardrails-schema.ts");
   });
 });
 
-describe("o controle Confidence threshold sumiu do código que o produto executa", () => {
-  it("nenhum código de produção nem script lê ou escreve a chave", () => {
+describe("the Confidence threshold control disappeared from the code that the product executes", () => {
+  it("no production code or script reads or writes the key", () => {
     expect(
-      ondeAparece(AGULHA),
+      whereAppears(NEEDLE),
       "referência órfã: a chave não tem mais formulário nem leitor vivo — " +
         "quem a lê agora lê uma configuração que ninguém consegue configurar",
     ).toEqual([]);
   });
 
-  it("o editor não oferece o campo nem o rótulo em inglês", () => {
-    const editor = ler(EDITOR);
-    expect(editor).not.toContain(AGULHA);
-    expect(editor).not.toContain(ROTULO_MORTO);
+  it("the editor does not offer the field or label in English", () => {
+    const editor = read(EDITOR);
+    expect(editor).not.toContain(NEEDLE);
+    expect(editor).not.toContain(LABEL_MORTO);
   });
 
-  it("o schema do formulário não declara a chave (nem defaults, nem patch)", () => {
-    expect(ler(SCHEMA)).not.toContain(AGULHA);
+  it("the form schema does not declare the key (neither defaults nor patch)", () => {
+    expect(read(SCHEMA)).not.toContain(NEEDLE);
   });
 
-  it("a aba RAG não promete mais escalar para humano", () => {
-    // O rótulo some, mas a PROMESSA é o que engana: é ela que fica se alguém
-    // apagar só o input e deixar a frase de ajuda.
-    expect(ler(EDITOR)).not.toContain(PROMESSA_MORTA);
+  it("the RAG tab no longer promises to scale to human", () => {
+
+
+    expect(read(EDITOR)).not.toContain(PROMISE_MORTA);
   });
 });
 
-describe("o que tinha de continuar, continua", () => {
+describe("what had to continue, continues", () => {
 
-  it("o worker legado mantém o skip que impede o envio órfão", () => {
-    const worker = ler(WORKER);
+  it("the legacy worker maintains the skip which prevents orphan submission", () => {
+    const worker = read(WORKER);
     expect(worker).toContain("if (!elegivelParaWorkerLegado(ctx.agent))");
     expect(worker).toContain("legacy_recovery_required");
-    // E o G3 continua existindo como gate — só sem ler uma chave fantasma.
+
     expect(worker).toContain("checkG3({");
   });
 });

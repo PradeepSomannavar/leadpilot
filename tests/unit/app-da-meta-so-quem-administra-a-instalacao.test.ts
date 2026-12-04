@@ -1,40 +1,40 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const USUARIO = "11111111-1111-4111-8111-111111111111";
-const SEGREDO = "0123456789abcdef0123456789abcdef";
+const USER = "11111111-1111-4111-8111-111111111111";
+const SECRET = "0123456789abcdef0123456789abcdef";
 
-/** A linha de `platform_admins` que a sessão enxerga — `null` é "não é admin da instalação". */
-let linhaDeAdmin: Record<string, unknown> | null = null;
-const tabelasDaSessao: string[] = [];
-const tabelasDoServiceRole: string[] = [];
+
+let rowOfAdmin: Record<string, unknown> | null = null;
+const tablesOfSession: string[] = [];
+const tablesOfServiceRole: string[] = [];
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: {
-      getUser: async () => ({ data: { user: { id: USUARIO } }, error: null }),
+      getUser: async () => ({ data: { user: { id: USER } }, error: null }),
       mfa: {
         getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: "aal2" }, error: null }),
         listFactors: async () => ({ data: { totp: [] }, error: null }),
       },
     },
-    from: (tabela: string) => {
-      tabelasDaSessao.push(tabela);
-      if (tabela !== "platform_admins") throw new Error(`[dublê] a sessão não lê ${tabela}`);
-      const cadeia = {
-        select: () => cadeia,
-        eq: () => cadeia,
-        is: () => cadeia,
-        maybeSingle: async () => ({ data: linhaDeAdmin, error: null }),
+    from: (table: string) => {
+      tablesOfSession.push(table);
+      if (table !== "platform_admins") throw new Error(`[dublê] a sessão não lê ${table}`);
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        is: () => chain,
+        maybeSingle: async () => ({ data: rowOfAdmin, error: null }),
       };
-      return cadeia;
+      return chain;
     },
   }),
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      tabelasDoServiceRole.push(tabela);
+    from: (table: string) => {
+      tablesOfServiceRole.push(table);
       return {
         select: () => ({
           eq: () => ({
@@ -52,86 +52,86 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/webhooks/secrets", () => ({
-  encryptWebhookSecret: async (_admin: unknown, valor: string) => `cifra(${valor})`,
+  encryptWebhookSecret: async (admin: unknown, value: string) => `cifra(${value})`,
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 beforeEach(() => {
-  linhaDeAdmin = null;
-  tabelasDaSessao.length = 0;
-  tabelasDoServiceRole.length = 0;
+  rowOfAdmin = null;
+  tablesOfSession.length = 0;
+  tablesOfServiceRole.length = 0;
 });
 
-async function acoes() {
+async function actions() {
   return import("@/app/actions/settings/updateMetaApp");
 }
 
-/** O `redirect` real lança um erro cujo `digest` carrega o destino. */
-function destinoDoRedirect(erro: unknown): string | null {
-  const digest = (erro as { digest?: unknown } | null)?.digest;
+
+function destinationOfRedirect(error: unknown): string | null {
+  const digest = (error as { digest?: unknown } | null)?.digest;
   if (typeof digest !== "string" || !digest.startsWith("NEXT_REDIRECT")) return null;
   return digest.split(";")[2] ?? null;
 }
 
-async function recusa(chamada: () => Promise<unknown>): Promise<string | null> {
+async function refusal(call: () => Promise<unknown>): Promise<string | null> {
   try {
-    await chamada();
-  } catch (erro) {
-    return destinoDoRedirect(erro);
+    await call();
+  } catch (error) {
+    return destinationOfRedirect(error);
   }
   return "(a action terminou sem redirecionar)";
 }
 
-const ADMIN_DA_INSTALACAO = {
-  user_id: USUARIO,
+const ADMIN_OF_INSTALLATION = {
+  user_id: USER,
   scope: "full",
   mfa_required: false,
   revoked_at: null,
 };
 
-describe("updateMetaApp — o gate da instalação", () => {
-  it("support_readonly TEM a linha e mesmo assim não grava: a escrita exige scope full", async () => {
-    linhaDeAdmin = { ...ADMIN_DA_INSTALACAO, scope: "support_readonly" };
-    const { updateMetaApp } = await acoes();
-    // A recusa VOLTA como resultado (a tela diz "somente leitura"), não lança ao error boundary.
-    await expect(updateMetaApp({ app_secret: SEGREDO })).resolves.toEqual({ ok: false, error: "forbidden_scope" });
-    expect(tabelasDoServiceRole).toEqual([]);
+describe("updateMetaApp — the installation gate", () => {
+  it("support_readonly HAS the line and still doesn't write it: writing requires scope full", async () => {
+    rowOfAdmin = { ...ADMIN_OF_INSTALLATION, scope: "support_readonly" };
+    const { updateMetaApp: updateGoalApp } = await actions();
+
+    await expect(updateGoalApp({ app_secret: SECRET })).resolves.toEqual({ ok: false, error: "forbidden_scope" });
+    expect(tablesOfServiceRole).toEqual([]);
   });
 
-  it("⭐ sessão SEM linha em platform_admins é mandada para /admin/forbidden antes de tocar o banco", async () => {
-    const { updateMetaApp } = await acoes();
+  it("⭐ session WITHOUT a line in platform_admins is sent to /admin/forbidden before touching the bank", async () => {
+    const { updateMetaApp: updateGoalApp } = await actions();
 
-    expect(await recusa(() => updateMetaApp({ app_secret: SEGREDO }))).toBe("/admin/forbidden");
-    // Controle do próprio dublê: a sessão FOI consultada. Sem isto, um redirect
-    // vindo de outro lugar passaria por esta recusa.
-    expect(tabelasDaSessao).toEqual(["platform_admins"]);
-    expect(tabelasDoServiceRole, "a action leu ou gravou o app da Meta para quem não administra a instalação").toEqual([]);
+    expect(await refusal(() => updateGoalApp({ app_secret: SECRET }))).toBe("/admin/forbidden");
+
+
+    expect(tablesOfSession).toEqual(["platform_admins"]);
+    expect(tablesOfServiceRole, "a action leu ou gravou o app da Meta para quem não administra a instalação").toEqual([]);
   });
 
-  it("CONTROLE: com a linha em platform_admins, a mesma chamada chega ao banco da instalação", async () => {
-    linhaDeAdmin = ADMIN_DA_INSTALACAO;
-    const { updateMetaApp } = await acoes();
+  it("CONTROL: with the line in platform_admins, the same call reaches the installation database", async () => {
+    rowOfAdmin = ADMIN_OF_INSTALLATION;
+    const { updateMetaApp: updateGoalApp } = await actions();
 
-    expect(await updateMetaApp({ app_secret: SEGREDO })).toEqual({ ok: true });
-    expect(tabelasDoServiceRole).toContain("platform_meta_app");
+    expect(await updateGoalApp({ app_secret: SECRET })).toEqual({ ok: true });
+    expect(tablesOfServiceRole).toContain("platform_meta_app");
   });
 });
 
-describe("rotacionarVerifyTokenDaMeta — o gate da instalação", () => {
-  it("⭐ sessão SEM linha em platform_admins é mandada para /admin/forbidden antes de tocar o banco", async () => {
-    const { rotacionarVerifyTokenDaMeta } = await acoes();
+describe("rotateVerifyTokenDaMeta — the installation gate", () => {
+  it("⭐ session WITHOUT a line in platform_admins is sent to /admin/forbidden before touching the bank", async () => {
+    const { rotacionarVerifyTokenDaMeta: rotacionarVerifyTokenOfGoal } = await actions();
 
-    expect(await recusa(() => rotacionarVerifyTokenDaMeta())).toBe("/admin/forbidden");
-    expect(tabelasDaSessao).toEqual(["platform_admins"]);
-    expect(tabelasDoServiceRole, "a rotação gerou token para quem não administra a instalação").toEqual([]);
+    expect(await refusal(() => rotacionarVerifyTokenOfGoal())).toBe("/admin/forbidden");
+    expect(tablesOfSession).toEqual(["platform_admins"]);
+    expect(tablesOfServiceRole, "a rotação gerou token para quem não administra a instalação").toEqual([]);
   });
 
-  it("CONTROLE: com a linha em platform_admins, a rotação chega ao banco da instalação", async () => {
-    linhaDeAdmin = ADMIN_DA_INSTALACAO;
-    const { rotacionarVerifyTokenDaMeta } = await acoes();
+  it("CONTROL: with the line in platform_admins, the rotation reaches the installation bank", async () => {
+    rowOfAdmin = ADMIN_OF_INSTALLATION;
+    const { rotacionarVerifyTokenDaMeta: rotacionarVerifyTokenOfGoal } = await actions();
 
-    const r = await rotacionarVerifyTokenDaMeta();
+    const r = await rotacionarVerifyTokenOfGoal();
     expect(r.ok).toBe(true);
-    expect(tabelasDoServiceRole).toContain("platform_meta_app");
+    expect(tablesOfServiceRole).toContain("platform_meta_app");
   });
 });

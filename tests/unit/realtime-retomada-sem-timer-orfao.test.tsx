@@ -22,30 +22,30 @@ beforeEach(() => {
   mock.callbacks = [];
   mock.prepare.mockResolvedValue(undefined);
   mock.channel.mockImplementation(() => {
-    const indice = mock.callbacks.length;
-    const canal = {
-      indice,
-      on: vi.fn(() => canal),
+    const index = mock.callbacks.length;
+    const channel = {
+      indice: index,
+      on: vi.fn(() => channel),
       subscribe: vi.fn((cb: Callback) => {
-        mock.callbacks[indice] = cb;
-        return canal;
+        mock.callbacks[index] = cb;
+        return channel;
       }),
     };
-    return canal;
+    return channel;
   });
-  // Calibrado contra a biblioteca real: remover dispara CLOSED antes de retornar.
-  mock.remove.mockImplementation((canal: { indice: number }) => {
-    mock.callbacks[canal.indice]?.("CLOSED");
+
+  mock.remove.mockImplementation((channel: { indice: number }) => {
+    mock.callbacks[channel.indice]?.("CLOSED");
     return Promise.resolve("ok");
   });
 });
 
 afterEach(() => vi.useRealTimers());
 
-it("queda → retomada → canal saudável: nenhum segundo canal nasce depois", async () => {
-  const entregas: unknown[] = [];
+it("fall → rebound → healthy channel: no second channel is born after", async () => {
+  const deliveries: unknown[] = [];
   const { unmount } = renderHook(() =>
-    useRealtimeChannel({ name: "voice-calls", onChange: (p) => entregas.push(p) }),
+    useRealtimeChannel({ name: "voice-calls", onChange: (p) => deliveries.push(p) }),
   );
   await act(async () => {});
   expect(mock.channel).toHaveBeenCalledTimes(1);
@@ -53,7 +53,7 @@ it("queda → retomada → canal saudável: nenhum segundo canal nasce depois", 
   await act(async () => mock.callbacks[0]!("SUBSCRIBED"));
   await act(async () => mock.callbacks[0]!("CHANNEL_ERROR"));
 
-  // 1 s de recuo: retomada — remove o velho, monta o novo.
+
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1_000);
   });
@@ -61,9 +61,9 @@ it("queda → retomada → canal saudável: nenhum segundo canal nasce depois", 
   expect(mock.remove).toHaveBeenCalledTimes(1);
 
   await act(async () => mock.callbacks[1]!("SUBSCRIBED"));
-  expect(entregas).toEqual([{ tipo: "reassinado" }]);
+  expect(deliveries).toEqual([{ tipo: "reassinado" }]);
 
-  // Um minuto de canal saudável: não pode aparecer terceiro canal nem remoção.
+
   await act(async () => {
     await vi.advanceTimersByTimeAsync(60_000);
   });

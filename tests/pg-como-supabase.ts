@@ -1,18 +1,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type pg from "pg";
 
-interface ErroPg {
+interface ErrorPg {
   message: string;
   code?: string;
 }
 
 export interface RespostaFalsa<T> {
   data: T | null;
-  error: ErroPg | null;
+  error: ErrorPg | null;
   count?: number | null;
 }
 
-function naoImplementado(metodo: string): never {
+function notImplemented(metodo: string): never {
   throw new Error(
     `[pg-como-supabase] '${metodo}' não está implementado. ` +
       "Implemente-o (com caso no teste do adaptador) em vez de contornar — " +
@@ -20,50 +20,50 @@ function naoImplementado(metodo: string): never {
   );
 }
 
-function erroDe(e: unknown): ErroPg {
+function errorOf(e: unknown): ErrorPg {
   const bruto = e as { message?: string; code?: string };
   return { message: bruto?.message ?? String(e), code: bruto?.code };
 }
 
-function literalDeIs(valor: unknown): string {
-  if (valor === null || valor === undefined) return "null";
-  if (valor === true) return "true";
-  if (valor === false) return "false";
-  return naoImplementado(`is(${JSON.stringify(valor)})`);
+function literalOfIs(value: unknown): string {
+  if (value === null || value === undefined) return "null";
+  if (value === true) return "true";
+  if (value === false) return "false";
+  return notImplemented(`is(${JSON.stringify(value)})`);
 }
 
-function listaDoPostgrest(bruto: unknown): string[] {
+function listDoPostgrest(bruto: unknown): string[] {
   if (Array.isArray(bruto)) return bruto.map((x) => String(x));
-  const texto = String(bruto ?? "").trim();
-  const dentro = texto.startsWith("(") && texto.endsWith(")") ? texto.slice(1, -1) : texto;
-  if (dentro.trim() === "") return [];
-  return fatiarNoTopo(dentro).map((v) => v.trim().replace(/^"(.*)"$/, "$1"));
+  const text = String(bruto ?? "").trim();
+  const inside = text.startsWith("(") && text.endsWith(")") ? text.slice(1, -1) : text;
+  if (inside.trim() === "") return [];
+  return fatiarInTop(inside).map((v) => v.trim().replace(/^"(.*)"$/, "$1"));
 }
 
-/** Aspas em cada coluna: `slug`, `position` e afins são palavras vivas no SQL. */
-function colunasSql(colunas: string): string {
-  if (colunas.trim() === "*") return "*";
-  return fatiarNoTopo(colunas)
+
+function columnsSql(columns: string): string {
+  if (columns.trim() === "*") return "*";
+  return fatiarInTop(columns)
     .map((c) => `"${c.trim()}"`)
     .join(", ");
 }
 
-function fatiarNoTopo(lista: string): string[] {
-  const partes: string[] = [];
-  let profundidade = 0;
-  let atual = "";
-  for (const ch of lista) {
-    if (ch === "(") profundidade += 1;
-    if (ch === ")") profundidade -= 1;
-    if (ch === "," && profundidade === 0) {
-      partes.push(atual);
-      atual = "";
+function fatiarInTop(list: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let current = "";
+  for (const ch of list) {
+    if (ch === "(") depth += 1;
+    if (ch === ")") depth -= 1;
+    if (ch === "," && depth === 0) {
+      parts.push(current);
+      current = "";
       continue;
     }
-    atual += ch;
+    current += ch;
   }
-  if (atual.trim() !== "") partes.push(atual);
-  return partes;
+  if (current.trim() !== "") parts.push(current);
+  return parts;
 }
 
 interface Embed {
@@ -72,14 +72,14 @@ interface Embed {
   colunas: string;
 }
 
-function lerEmbed(pedaco: string): Embed | null {
-  const m = /^\s*([A-Za-z0-9_]+)\s*:\s*([A-Za-z0-9_]+)\s*\(([^]*)\)\s*$/.exec(pedaco);
+function readEmbed(piece: string): Embed | null {
+  const m = /^\s*([A-Za-z0-9_]+)\s*:\s*([A-Za-z0-9_]+)\s*\(([^]*)\)\s*$/.exec(piece);
   if (!m) return null;
   return { alias: m[1]!, colunaFk: m[2]!, colunas: m[3]! };
 }
 
 function embedSql(e: Embed, aliasExterno: string): string {
-  const cols = fatiarNoTopo(e.colunas)
+  const cols = fatiarInTop(e.colunas)
     .map((c) => `"${c.trim()}"`)
     .join(", ");
   return (
@@ -88,29 +88,29 @@ function embedSql(e: Embed, aliasExterno: string): string {
   );
 }
 
-function projecaoSql(colunas: string, aliasExterno: string): { sql: string; temEmbed: boolean } {
-  if (colunas.trim() === "*") return { sql: "*", temEmbed: false };
-  let temEmbed = false;
-  const sql = fatiarNoTopo(colunas)
-    .map((pedaco) => {
-      const embed = lerEmbed(pedaco);
-      if (!embed) return `"${pedaco.trim()}"`;
-      temEmbed = true;
+function projectionSql(columns: string, aliasExterno: string): { sql: string; temEmbed: boolean } {
+  if (columns.trim() === "*") return { sql: "*", temEmbed: false };
+  let hasEmbed = false;
+  const sql = fatiarInTop(columns)
+    .map((piece) => {
+      const embed = readEmbed(piece);
+      if (!embed) return `"${piece.trim()}"`;
+      hasEmbed = true;
       return embedSql(embed, aliasExterno);
     })
     .join(", ");
-  return { sql, temEmbed };
+  return { sql, temEmbed: hasEmbed };
 }
 
-/** Forma temporal usada pelos claims antigos: a condição continua no SQL. */
-function ouTemporal(expressao: string): { coluna: string; operador: string; valor: string } {
-  const m = /^([a-z_][a-z0-9_]*)\.is\.null,\1\.(lt|lte)\.(.+)$/.exec(expressao);
-  if (!m) return naoImplementado(`or(${expressao})`);
+
+function ouTemporal(expression: string): { coluna: string; operador: string; valor: string } {
+  const m = /^([a-z_][a-z0-9_]*)\.is\.null,\1\.(lt|lte)\.(.+)$/.exec(expression);
+  if (!m) return notImplemented(`or(${expression})`);
   return { coluna: m[1]!, operador: m[2] === "lt" ? "<" : "<=", valor: m[3]! };
 }
 
-class ConsultaPg<T> implements PromiseLike<RespostaFalsa<T[]>> {
-  /** [operador, coluna, valor] — o operador entra porque `.lt`/`.gt` existem. */
+class QueryPg<T> implements PromiseLike<RespostaFalsa<T[]>> {
+
   private filtros: Array<[string, string, unknown]> = [];
   private ordem: { coluna: string; asc: boolean } | null = null;
   private teto: number | null = null;
@@ -123,56 +123,56 @@ class ConsultaPg<T> implements PromiseLike<RespostaFalsa<T[]>> {
     private readonly opcoes?: { count?: "exact"; head?: boolean },
   ) {}
 
-  eq(coluna: string, valor: unknown): this {
-    this.filtros.push(["=", coluna, valor]);
+  eq(column: string, value: unknown): this {
+    this.filtros.push(["=", column, value]);
     return this;
   }
 
-  or(expressao: string): this { this.ou = ouTemporal(expressao); return this; }
+  or(expression: string): this { this.ou = ouTemporal(expression); return this; }
 
-  is(coluna: string, valor: unknown): this {
-    this.filtros.push(["is", coluna, valor]);
+  is(column: string, value: unknown): this {
+    this.filtros.push(["is", column, value]);
     return this;
   }
 
-  not(coluna: string, operador: string, valor: unknown): this {
-    if (operador === "in") {
-      this.filtros.push(["not = any", coluna, listaDoPostgrest(valor)]);
+  not(column: string, operator: string, value: unknown): this {
+    if (operator === "in") {
+      this.filtros.push(["not = any", column, listDoPostgrest(value)]);
       return this;
     }
-    if (operador === "eq") {
-      this.filtros.push(["<>", coluna, valor]);
+    if (operator === "eq") {
+      this.filtros.push(["<>", column, value]);
       return this;
     }
-    if (operador === "is") {
-      this.filtros.push(["is not", coluna, valor]);
+    if (operator === "is") {
+      this.filtros.push(["is not", column, value]);
       return this;
     }
-    return naoImplementado(`not(${operador})`);
+    return notImplemented(`not(${operator})`);
   }
 
-  lt(coluna: string, valor: unknown): this {
-    this.filtros.push(["<", coluna, valor]);
+  lt(column: string, value: unknown): this {
+    this.filtros.push(["<", column, value]);
     return this;
   }
 
-  gt(coluna: string, valor: unknown): this {
-    this.filtros.push([">", coluna, valor]);
+  gt(column: string, value: unknown): this {
+    this.filtros.push([">", column, value]);
     return this;
   }
 
-  gte(coluna: string, valor: unknown): this {
-    this.filtros.push([">=", coluna, valor]);
+  gte(column: string, value: unknown): this {
+    this.filtros.push([">=", column, value]);
     return this;
   }
 
-  lte(coluna: string, valor: unknown): this {
-    this.filtros.push(["<=", coluna, valor]);
+  lte(column: string, value: unknown): this {
+    this.filtros.push(["<=", column, value]);
     return this;
   }
 
-  order(coluna: string, opts?: { ascending?: boolean }): this {
-    this.ordem = { coluna, asc: opts?.ascending !== false };
+  order(column: string, opts?: { ascending?: boolean }): this {
+    this.ordem = { coluna: column, asc: opts?.ascending !== false };
     return this;
   }
 
@@ -181,55 +181,55 @@ class ConsultaPg<T> implements PromiseLike<RespostaFalsa<T[]>> {
     return this;
   }
 
-  in(coluna: string, valores: readonly unknown[]): this {
-    this.filtros.push(["= any", coluna, [...valores]]);
+  in(column: string, values: readonly unknown[]): this {
+    this.filtros.push(["= any", column, [...values]]);
     return this;
   }
 
-  /** Presentes para ESTOURAR: o código que os usar precisa de implementação real. */
+
   neq(): never {
-    return naoImplementado("neq");
+    return notImplemented("neq");
   }
 
-  private montar(contagem = false): { texto: string; valores: unknown[] } {
-    const valores: unknown[] = [];
-    const onde = this.filtros.map(([op, c, v]) => {
-      // `is` não gasta placeholder: a palavra entra inline.
-      if (op === "is") return `"${c}" is ${literalDeIs(v)}`;
-      if (op === "is not") return `"${c}" is not ${literalDeIs(v)}`;
-      valores.push(v);
-      // `= any` recebe o array inteiro num placeholder só; os demais operadores
-      // são infixos comuns.
-      if (op === "= any") return `"${c}" = any($${valores.length})`;
-      if (op === "not = any") return `not ("${c}" = any($${valores.length}))`;
-      return `"${c}" ${op} $${valores.length}`;
+  private montar(countLocal = false): { texto: string; valores: unknown[] } {
+    const values: unknown[] = [];
+    const where = this.filtros.map(([op, c, v]) => {
+
+      if (op === "is") return `"${c}" is ${literalOfIs(v)}`;
+      if (op === "is not") return `"${c}" is not ${literalOfIs(v)}`;
+      values.push(v);
+
+
+      if (op === "= any") return `"${c}" = any($${values.length})`;
+      if (op === "not = any") return `not ("${c}" = any($${values.length}))`;
+      return `"${c}" ${op} $${values.length}`;
     });
     if (this.ou) {
-      valores.push(this.ou.valor);
-      onde.push(`("${this.ou.coluna}" is null or "${this.ou.coluna}" ${this.ou.operador} $${valores.length})`);
+      values.push(this.ou.valor);
+      where.push(`("${this.ou.coluna}" is null or "${this.ou.coluna}" ${this.ou.operador} $${values.length})`);
     }
-    const projecao = projecaoSql(this.colunas, "linha");
-    let texto = `select ${contagem ? "count(*)::int as quantidade" : projecao.sql} from public."${this.tabela}"`;
-    // O alias só entra quando há embed: a subquery precisa apontar para a
-    // coluna de FK DA LINHA EXTERNA, e sem alias a referência seria ambígua.
-    if (projecao.temEmbed) texto += " linha";
-    if (onde.length > 0) texto += ` where ${onde.join(" and ")}`;
-    if (this.ordem && !contagem) texto += ` order by "${this.ordem.coluna}" ${this.ordem.asc ? "asc" : "desc"}`;
-    if (this.teto !== null && !contagem) texto += ` limit ${this.teto}`;
-    return { texto, valores };
+    const projection = projectionSql(this.colunas, "linha");
+    let text = `select ${countLocal ? "count(*)::int as quantidade" : projection.sql} from public."${this.tabela}"`;
+
+
+    if (projection.temEmbed) text += " linha";
+    if (where.length > 0) text += ` where ${where.join(" and ")}`;
+    if (this.ordem && !countLocal) text += ` order by "${this.ordem.coluna}" ${this.ordem.asc ? "asc" : "desc"}`;
+    if (this.teto !== null && !countLocal) text += ` limit ${this.teto}`;
+    return { texto: text, valores: values };
   }
 
-  private async linhas(): Promise<{ rows: T[]; error: ErroPg | null }> {
-    const { texto, valores } = this.montar();
+  private async linhas(): Promise<{ rows: T[]; error: ErrorPg | null }> {
+    const { texto: text, valores: values } = this.montar();
     try {
-      const r = await this.pool.query(texto, valores);
+      const r = await this.pool.query(text, values);
       return { rows: r.rows as T[], error: null };
     } catch (e) {
-      return { rows: [], error: erroDe(e) };
+      return { rows: [], error: errorOf(e) };
     }
   }
 
-  /** Zero linhas → `data: null` SEM erro. Mais de uma → ERRO, como o PostgREST. */
+
   async maybeSingle(): Promise<RespostaFalsa<T>> {
     const { rows, error } = await this.linhas();
     if (error) return { data: null, error };
@@ -242,7 +242,7 @@ class ConsultaPg<T> implements PromiseLike<RespostaFalsa<T[]>> {
     return { data: rows[0] ?? null, error: null };
   }
 
-  /** Exige exatamente uma. Zero também é erro — a diferença para `maybeSingle`. */
+
   async single(): Promise<RespostaFalsa<T>> {
     const { rows, error } = await this.linhas();
     if (error) return { data: null, error };
@@ -255,11 +255,11 @@ class ConsultaPg<T> implements PromiseLike<RespostaFalsa<T[]>> {
     return { data: rows[0]!, error: null };
   }
 
-  then<R1 = RespostaFalsa<T[]>, R2 = never>(
-    aoResolver?: ((v: RespostaFalsa<T[]>) => R1 | PromiseLike<R1>) | null,
-    aoRejeitar?: ((r: unknown) => R2 | PromiseLike<R2>) | null,
-  ): PromiseLike<R1 | R2> {
-    const executar = async (): Promise<RespostaFalsa<T[]>> => {
+  then<R_1 = RespostaFalsa<T[]>, R_2 = never>(
+    toResolve?: ((v: RespostaFalsa<T[]>) => R_1 | PromiseLike<R_1>) | null,
+    toReject?: ((r: unknown) => R_2 | PromiseLike<R_2>) | null,
+  ): PromiseLike<R_1 | R_2> {
+    const run = async (): Promise<RespostaFalsa<T[]>> => {
       try {
         let count: number | undefined;
         if (this.opcoes?.count === "exact") {
@@ -271,33 +271,33 @@ class ConsultaPg<T> implements PromiseLike<RespostaFalsa<T[]>> {
         }
         const { rows, error } = await this.linhas();
         return { data: error ? null : rows, error, ...(count === undefined ? {} : { count }) };
-      } catch (error) { return { data: null, error: erroDe(error), count: null }; }
+      } catch (error) { return { data: null, error: errorOf(error), count: null }; }
     };
-    return executar().then(aoResolver, aoRejeitar);
+    return run().then(toResolve, toReject);
   }
 }
 
-/** O driver pg codifica [] como array SQL. Só colunas JSON recebem JSON.stringify. */
-async function valoresDeEscrita(pool: pg.Pool, tabela: string, linha: Record<string, unknown>): Promise<unknown[]> {
-  const chaves = Object.keys(linha);
-  const arrays = chaves.filter((k) => Array.isArray(linha[k]));
+
+async function valuesOfWrite(pool: pg.Pool, table: string, row: Record<string, unknown>): Promise<unknown[]> {
+  const keys = Object.keys(row);
+  const arrays = keys.filter((k) => Array.isArray(row[k]));
   const json = new Set<string>();
   if (arrays.length > 0) {
-    const tipos = await pool.query<{ attname: string }>(
+    const types = await pool.query<{ attname: string }>(
       `select a.attname from pg_attribute a join pg_class c on c.oid=a.attrelid
        join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname=$1
        and a.attname=any($2::text[]) and a.atttypid in ('json'::regtype,'jsonb'::regtype) and not a.attisdropped`,
-      [tabela, arrays],
+      [table, arrays],
     );
-    for (const r of tipos.rows) json.add(r.attname);
+    for (const r of types.rows) json.add(r.attname);
   }
-  return chaves.map((k) => {
-    const v = linha[k];
+  return keys.map((k) => {
+    const v = row[k];
     return v !== null && typeof v === "object" && (!Array.isArray(v) || json.has(k)) ? JSON.stringify(v) : v;
   });
 }
 
-class InsercaoPg<T> implements PromiseLike<RespostaFalsa<null>> {
+class InsertionPg<T> implements PromiseLike<RespostaFalsa<null>> {
   private colunasDeVolta: string | null = null;
 
   constructor(
@@ -306,28 +306,28 @@ class InsercaoPg<T> implements PromiseLike<RespostaFalsa<null>> {
     private readonly linha: Record<string, unknown>,
   ) {}
 
-  select(colunas = "*"): this {
-    this.colunasDeVolta = colunas;
+  select(columns = "*"): this {
+    this.colunasDeVolta = columns;
     return this;
   }
 
   private async montar(): Promise<{ texto: string; valores: unknown[] }> {
-    const chaves = Object.keys(this.linha);
-    const valores = await valoresDeEscrita(this.pool, this.tabela, this.linha);
-    const marcas = chaves.map((_, i) => `$${i + 1}`).join(", ");
-    const texto =
-      `insert into public."${this.tabela}" (${chaves.map((k) => `"${k}"`).join(", ")}) values (${marcas})` +
-      (this.colunasDeVolta ? ` returning ${colunasSql(this.colunasDeVolta)}` : "");
-    return { texto, valores };
+    const keys = Object.keys(this.linha);
+    const values = await valuesOfWrite(this.pool, this.tabela, this.linha);
+    const brands = keys.map((_, i) => `$${i + 1}`).join(", ");
+    const text =
+      `insert into public."${this.tabela}" (${keys.map((k) => `"${k}"`).join(", ")}) values (${brands})` +
+      (this.colunasDeVolta ? ` returning ${columnsSql(this.colunasDeVolta)}` : "");
+    return { texto: text, valores: values };
   }
 
   async single(): Promise<RespostaFalsa<T>> {
     try {
-      const { texto, valores } = await this.montar();
-      const r = await this.pool.query(texto, valores);
+      const { texto: text, valores: values } = await this.montar();
+      const r = await this.pool.query(text, values);
       return { data: (r.rows[0] ?? null) as T, error: null };
     } catch (e) {
-      return { data: null, error: erroDe(e) };
+      return { data: null, error: errorOf(e) };
     }
   }
 
@@ -335,21 +335,21 @@ class InsercaoPg<T> implements PromiseLike<RespostaFalsa<null>> {
     return this.single();
   }
 
-  then<R1 = RespostaFalsa<null>, R2 = never>(
-    aoResolver?: ((v: RespostaFalsa<null>) => R1 | PromiseLike<R1>) | null,
-    aoRejeitar?: ((r: unknown) => R2 | PromiseLike<R2>) | null,
-  ): PromiseLike<R1 | R2> {
+  then<R_1 = RespostaFalsa<null>, R_2 = never>(
+    toResolve?: ((v: RespostaFalsa<null>) => R_1 | PromiseLike<R_1>) | null,
+    toReject?: ((r: unknown) => R_2 | PromiseLike<R_2>) | null,
+  ): PromiseLike<R_1 | R_2> {
     return this.montar()
-      .then(({ texto, valores }) => this.pool.query(texto, valores))
+      .then(({ texto: text, valores: values }) => this.pool.query(text, values))
       .then(() => ({ data: null, error: null }) as RespostaFalsa<null>)
-      .catch((e: unknown) => ({ data: null, error: erroDe(e) }) as RespostaFalsa<null>)
-      .then(aoResolver, aoRejeitar);
+      .catch((e: unknown) => ({ data: null, error: errorOf(e) }) as RespostaFalsa<null>)
+      .then(toResolve, toReject);
   }
 }
 
 
-class AtualizacaoPg<T> implements PromiseLike<RespostaFalsa<unknown>> {
-  /** [operador, coluna, valor] — mesmo contrato do `ConsultaPg`. */
+class UpdatePg<T> implements PromiseLike<RespostaFalsa<unknown>> {
+
   private filtros: Array<[string, string, unknown]> = [];
   private colunasDeVolta: string | null = null;
   private ou: ReturnType<typeof ouTemporal> | null = null;
@@ -360,72 +360,72 @@ class AtualizacaoPg<T> implements PromiseLike<RespostaFalsa<unknown>> {
     private readonly patch: Record<string, unknown>,
   ) {}
 
-  eq(coluna: string, valor: unknown): this {
-    this.filtros.push(["=", coluna, valor]);
+  eq(column: string, value: unknown): this {
+    this.filtros.push(["=", column, value]);
     return this;
   }
 
-  lte(coluna: string, valor: unknown): this { this.filtros.push(["<=", coluna, valor]); return this; }
-  or(expressao: string): this { this.ou = ouTemporal(expressao); return this; }
+  lte(column: string, value: unknown): this { this.filtros.push(["<=", column, value]); return this; }
+  or(expression: string): this { this.ou = ouTemporal(expression); return this; }
 
-  is(coluna: string, valor: unknown): this {
-    this.filtros.push(["is", coluna, valor]);
+  is(column: string, value: unknown): this {
+    this.filtros.push(["is", column, value]);
     return this;
   }
 
-  /** `.not(coluna, operador, valor)` — a negação textual do PostgREST. */
-  not(coluna: string, operador: string, valor: unknown): this {
-    if (operador === "in") {
-      this.filtros.push(["not = any", coluna, listaDoPostgrest(valor)]);
+
+  not(column: string, operator: string, value: unknown): this {
+    if (operator === "in") {
+      this.filtros.push(["not = any", column, listDoPostgrest(value)]);
       return this;
     }
-    if (operador === "eq") {
-      this.filtros.push(["<>", coluna, valor]);
+    if (operator === "eq") {
+      this.filtros.push(["<>", column, value]);
       return this;
     }
-    if (operador === "is") {
-      this.filtros.push(["is not", coluna, valor]);
+    if (operator === "is") {
+      this.filtros.push(["is not", column, value]);
       return this;
     }
-    return naoImplementado(`not(${operador})`);
+    return notImplemented(`not(${operator})`);
   }
 
-  select(colunas = "*"): this {
-    this.colunasDeVolta = colunas;
+  select(columns = "*"): this {
+    this.colunasDeVolta = columns;
     return this;
   }
 
   private async montar(): Promise<{ texto: string; valores: unknown[] }> {
-    const valores = await valoresDeEscrita(this.pool, this.tabela, this.patch);
+    const values = await valuesOfWrite(this.pool, this.tabela, this.patch);
     const sets = Object.keys(this.patch).map((k, i) => `"${k}" = $${i + 1}`);
-    const onde = this.filtros.map(([op, c, v]) => {
-      // `is` não gasta placeholder: a palavra entra inline.
-      if (op === "is") return `"${c}" is ${literalDeIs(v)}`;
-      if (op === "is not") return `"${c}" is not ${literalDeIs(v)}`;
-      valores.push(v);
-      if (op === "not = any") return `not ("${c}" = any($${valores.length}))`;
-      return `"${c}" ${op} $${valores.length}`;
+    const where = this.filtros.map(([op, c, v]) => {
+
+      if (op === "is") return `"${c}" is ${literalOfIs(v)}`;
+      if (op === "is not") return `"${c}" is not ${literalOfIs(v)}`;
+      values.push(v);
+      if (op === "not = any") return `not ("${c}" = any($${values.length}))`;
+      return `"${c}" ${op} $${values.length}`;
     });
     if (this.ou) {
-      valores.push(this.ou.valor);
-      onde.push(`("${this.ou.coluna}" is null or "${this.ou.coluna}" ${this.ou.operador} $${valores.length})`);
+      values.push(this.ou.valor);
+      where.push(`("${this.ou.coluna}" is null or "${this.ou.coluna}" ${this.ou.operador} $${values.length})`);
     }
-    let texto = `update public."${this.tabela}" set ${sets.join(", ")}`;
-    if (onde.length > 0) texto += ` where ${onde.join(" and ")}`;
-    if (this.colunasDeVolta) texto += ` returning ${colunasSql(this.colunasDeVolta)}`;
-    return { texto, valores };
+    let text = `update public."${this.tabela}" set ${sets.join(", ")}`;
+    if (where.length > 0) text += ` where ${where.join(" and ")}`;
+    if (this.colunasDeVolta) text += ` returning ${columnsSql(this.colunasDeVolta)}`;
+    return { texto: text, valores: values };
   }
 
   async maybeSingle(): Promise<RespostaFalsa<T>> {
     try {
-      const { texto, valores } = await this.montar();
-      const r = await this.pool.query(texto, valores);
+      const { texto: text, valores: values } = await this.montar();
+      const r = await this.pool.query(text, values);
       if (r.rows.length > 1) {
         return { data: null, error: { message: "multiple rows returned", code: "PGRST116" } };
       }
       return { data: (r.rows[0] ?? null) as T, error: null };
     } catch (e) {
-      return { data: null, error: erroDe(e) };
+      return { data: null, error: errorOf(e) };
     }
   }
 
@@ -438,52 +438,52 @@ class AtualizacaoPg<T> implements PromiseLike<RespostaFalsa<unknown>> {
     return r;
   }
 
-  then<R1 = RespostaFalsa<unknown>, R2 = never>(
-    aoResolver?: ((v: RespostaFalsa<unknown>) => R1 | PromiseLike<R1>) | null,
-    aoRejeitar?: ((r: unknown) => R2 | PromiseLike<R2>) | null,
-  ): PromiseLike<R1 | R2> {
-    const pediuRetorno = this.colunasDeVolta !== null;
+  then<R_1 = RespostaFalsa<unknown>, R_2 = never>(
+    toResolve?: ((v: RespostaFalsa<unknown>) => R_1 | PromiseLike<R_1>) | null,
+    toReject?: ((r: unknown) => R_2 | PromiseLike<R_2>) | null,
+  ): PromiseLike<R_1 | R_2> {
+    const pediuReturn = this.colunasDeVolta !== null;
     return this.montar()
-      .then(({ texto, valores }) => this.pool.query(texto, valores))
+      .then(({ texto: text, valores: values }) => this.pool.query(text, values))
       .then(
         (r) =>
-          ({ data: pediuRetorno ? r.rows : null, error: null }) as RespostaFalsa<unknown>,
+          ({ data: pediuReturn ? r.rows : null, error: null }) as RespostaFalsa<unknown>,
       )
-      .catch((e: unknown) => ({ data: null, error: erroDe(e) }) as RespostaFalsa<unknown>)
-      .then(aoResolver, aoRejeitar);
+      .catch((e: unknown) => ({ data: null, error: errorOf(e) }) as RespostaFalsa<unknown>)
+      .then(toResolve, toReject);
   }
 }
 
-async function chamarRpc(
+async function callRpc(
   pool: pg.Pool,
-  nome: string,
+  name: string,
   args: Record<string, unknown>,
 ): Promise<RespostaFalsa<unknown>> {
-  const chaves = Object.keys(args);
-  const valores = chaves.map((k) => {
+  const keys = Object.keys(args);
+  const values = keys.map((k) => {
     const v = args[k];
     return v !== null && typeof v === "object" && !Array.isArray(v) ? JSON.stringify(v) : v;
   });
-  const nomeados = chaves.map((k, i) => `${k} => $${i + 1}`).join(", ");
+  const nomeados = keys.map((k, i) => `${k} => $${i + 1}`).join(", ");
   try {
-    const r = await pool.query(`select public."${nome}"(${nomeados}) as valor`, valores);
+    const r = await pool.query(`select public."${name}"(${nomeados}) as valor`, values);
     return { data: (r.rows[0] as { valor: unknown } | undefined)?.valor ?? null, error: null };
   } catch (e) {
-    return { data: null, error: erroDe(e) };
+    return { data: null, error: errorOf(e) };
   }
 }
 
 export function pgComoSupabase(pool: pg.Pool): SupabaseClient {
   return {
-    from(tabela: string) {
+    from(table: string) {
       return {
-        select: (colunas = "*", opcoes?: { count?: "exact"; head?: boolean }) => new ConsultaPg(pool, tabela, colunas, opcoes),
-        insert: (linha: Record<string, unknown>) => new InsercaoPg(pool, tabela, linha),
-        update: (patch: Record<string, unknown>) => new AtualizacaoPg(pool, tabela, patch),
-        delete: () => naoImplementado("delete"),
-        upsert: () => naoImplementado("upsert"),
+        select: (columns = "*", options?: { count?: "exact"; head?: boolean }) => new QueryPg(pool, table, columns, options),
+        insert: (row: Record<string, unknown>) => new InsertionPg(pool, table, row),
+        update: (patch: Record<string, unknown>) => new UpdatePg(pool, table, patch),
+        delete: () => notImplemented("delete"),
+        upsert: () => notImplemented("upsert"),
       };
     },
-    rpc: (nome: string, args: Record<string, unknown> = {}) => chamarRpc(pool, nome, args),
+    rpc: (name: string, args: Record<string, unknown> = {}) => callRpc(pool, name, args),
   } as unknown as SupabaseClient;
 }

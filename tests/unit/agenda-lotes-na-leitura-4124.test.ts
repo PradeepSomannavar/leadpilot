@@ -5,10 +5,10 @@ import { IDS_POR_LOTE } from "@/lib/supabase/em-lotes";
 import { logger } from "@/lib/logger";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
-const OUTRA_ORG = "22222222-2222-2222-2222-222222222222";
-const AGORA = new Date("2026-11-05T12:00:00.000Z");
+const OTHER_ORG = "22222222-2222-2222-2222-222222222222";
+const NOW = new Date("2026-11-05T12:00:00.000Z");
 
-type Agendamento = {
+type Appointment = {
   id: string;
   organization_id: string;
   contact_id: string | null;
@@ -19,112 +19,112 @@ type Agendamento = {
 };
 
 const uuid = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
-const dentroDeUmaHora = (n: number) => ({
-  starts_at: new Date(AGORA.getTime() + 30 * 60_000).toISOString(),
-  ends_at: new Date(AGORA.getTime() + 60 * 60_000).toISOString(),
+const insideOfOneHour = (n: number) => ({
+  starts_at: new Date(NOW.getTime() + 30 * 60_000).toISOString(),
+  ends_at: new Date(NOW.getTime() + 60 * 60_000).toISOString(),
   status: "confirmed",
   revision: 1,
   __n: n,
 });
 
-function agendamento(contactId: string, n: number, org = ORG): Agendamento {
+function appointment(contactId: string, n: number, org = ORG): Appointment {
   return {
     id: String(n).padStart(6, "0"),
     organization_id: org,
     contact_id: contactId,
-    ...dentroDeUmaHora(n),
+    ...insideOfOneHour(n),
   };
 }
 
-type Consulta = { tabela: string; org: string | null; ids: string[]; depois: string | null };
+type Query = { tabela: string; org: string | null; ids: string[]; depois: string | null };
 
-function bancoFalso(config: {
-  agendamentos?: Agendamento[];
+function databaseFalse(config: {
+  agendamentos?: Appointment[];
   settings?: unknown;
   capa?: number;
   falharLote?: (ids: string[]) => boolean;
 }) {
-  const consultas: Consulta[] = [];
-  let emVoo = 0;
+  const queries: Query[] = [];
+  let inVoo = 0;
   let pico = 0;
-  const agendamentos = config.agendamentos ?? [];
+  const appointments = config.agendamentos ?? [];
 
   const db = {
-    from(tabela: string) {
-      const filtros: { org: string | null; ids: string[]; status: string[] } = {
+    from(table: string) {
+      const filters: { org: string | null; ids: string[]; status: string[] } = {
         org: null,
         ids: [],
         status: [],
       };
-      let depois: string | null = null;
-      const cadeia = {
-        select: () => cadeia,
-        eq: (coluna: string, valor: unknown) => {
-          if (coluna === "organization_id") filtros.org = String(valor);
-          return cadeia;
+      let after: string | null = null;
+      const chain = {
+        select: () => chain,
+        eq: (column: string, value: unknown) => {
+          if (column === "organization_id") filters.org = String(value);
+          return chain;
         },
-        in: (coluna: string, valores: unknown[]) => {
-          if (coluna === "contact_id") filtros.ids = valores as string[];
-          if (coluna === "status") filtros.status = valores as string[];
-          return cadeia;
+        in: (column: string, values: unknown[]) => {
+          if (column === "contact_id") filters.ids = values as string[];
+          if (column === "status") filters.status = values as string[];
+          return chain;
         },
-        order: () => cadeia,
-        limit: () => cadeia,
-        gt: (_coluna: string, valor: string) => {
-          depois = valor;
-          return cadeia;
+        order: () => chain,
+        limit: () => chain,
+        gt: (columnLocal: string, value: string) => {
+          after = value;
+          return chain;
         },
         single: async () => ({ data: { settings: config.settings ?? {} }, error: null }),
-        then: (resolve: (v: unknown) => unknown) => {
-          if (tabela === "organizations") {
+        then: (resolves: (v: unknown) => unknown) => {
+          if (table === "organizations") {
             return Promise.resolve({ data: { settings: config.settings ?? {} }, error: null }).then(
-              resolve,
+              resolves,
             );
           }
-          consultas.push({ tabela, org: filtros.org, ids: [...filtros.ids], depois });
-          emVoo += 1;
-          pico = Math.max(pico, emVoo);
-          const deveFalhar = config.falharLote?.(filtros.ids) ?? false;
-          const linhas = agendamentos
-            .filter((a) => a.organization_id === filtros.org)
-            .filter((a) => a.contact_id !== null && filtros.ids.includes(a.contact_id))
-            .filter((a) => filtros.status.length === 0 || filtros.status.includes(a.status))
-            .filter((a) => depois === null || a.id > depois)
+          queries.push({ tabela: table, org: filters.org, ids: [...filters.ids], depois: after });
+          inVoo += 1;
+          pico = Math.max(pico, inVoo);
+          const shouldFail = config.falharLote?.(filters.ids) ?? false;
+          const rows = appointments
+            .filter((a) => a.organization_id === filters.org)
+            .filter((a) => a.contact_id !== null && filters.ids.includes(a.contact_id))
+            .filter((a) => filters.status.length === 0 || filters.status.includes(a.status))
+            .filter((a) => after === null || a.id > after)
             .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
             .slice(0, config.capa ?? 500);
-          // Um tick de verdade para as consultas conviverem: o teto de lotes em
-          // voo só é observável se o `await` não resolver na mesma microtask.
+
+
           return new Promise((r) => setTimeout(r, 1))
             .then(() => {
-              emVoo -= 1;
-              return deveFalhar
+              inVoo -= 1;
+              return shouldFail
                 ? { data: null, error: { message: "lote indisponível" } }
-                : { data: linhas, error: null };
+                : { data: rows, error: null };
             })
-            .then(resolve);
+            .then(resolves);
         },
       };
-      return cadeia;
+      return chain;
     },
   };
 
   return {
     db: db as never,
-    consultas: () => consultas,
-    consultasDaAgenda: () => consultas.filter((c) => c.tabela === "calendar_appointments"),
+    consultas: () => queries,
+    consultasDaAgenda: () => queries.filter((c) => c.tabela === "calendar_appointments"),
     picoEmVoo: () => pico,
   };
 }
 
-/** O que a leitura deveria devolver, contato a contato, sem lote nenhum. */
-function esperado(contatos: string[], agendamentos: Agendamento[], settings: unknown = {}) {
+
+function expected(contacts: string[], appointments: Appointment[], settings: unknown = {}) {
   return new Map(
-    contatos.map((id) => [
+    contacts.map((id) => [
       id,
       protecaoDaAgenda(
-        agendamentos.filter((a) => a.contact_id === id),
+        appointments.filter((a) => a.contact_id === id),
         settings,
-        AGORA,
+        NOW,
       ),
     ]),
   );
@@ -134,89 +134,89 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("protecaoAgendaSupabase — .in() em lotes (#4124)", () => {
+describe("protecaoAgendaSupabase — .in() in batches (#4124)", () => {
   it.each([430, 1000, 5000])(
-    "%i contatos: nenhuma consulta leva mais que IDS_POR_LOTE ids e ninguém fica de fora",
+    "%i contacts: no query takes more than IDS_PER_LOTE ids and no one is left out",
     async (volume) => {
-      const contatos = Array.from({ length: volume }, (_, n) => uuid(n));
-      const agendamentos = contatos.map((c, n) => agendamento(c, n + 1));
-      const banco = bancoFalso({ agendamentos });
-      const protecoes = await protecaoAgendaSupabase(banco.db, ORG, contatos, AGORA);
+      const contacts = Array.from({ length: volume }, (_, n) => uuid(n));
+      const appointments = contacts.map((c, n) => appointment(c, n + 1));
+      const database = databaseFalse({ agendamentos: appointments });
+      const protections = await protecaoAgendaSupabase(database.db, ORG, contacts, NOW);
 
-      const consultas = banco.consultasDaAgenda();
-      // Uma consulta por LOTE (mais a página vazia que prova o fim de cada
-      // lote), não uma por contato (N+1) nem uma com todos.
-      const lotes = new Set(consultas.map((c) => c.ids.join(",")));
-      expect(lotes.size).toBe(Math.ceil(volume / IDS_POR_LOTE));
-      expect(consultas.length).toBeLessThanOrEqual(2 * lotes.size);
-      for (const consulta of consultas) {
-        expect(consulta.ids.length).toBeLessThanOrEqual(IDS_POR_LOTE);
+      const queries = database.consultasDaAgenda();
+
+
+      const batches = new Set(queries.map((c) => c.ids.join(",")));
+      expect(batches.size).toBe(Math.ceil(volume / IDS_POR_LOTE));
+      expect(queries.length).toBeLessThanOrEqual(2 * batches.size);
+      for (const query of queries) {
+        expect(query.ids.length).toBeLessThanOrEqual(IDS_POR_LOTE);
       }
-      // Cobertura exata: cada contato em UM lote, sem repetir e sem sobrar.
-      const vistos = [...new Set(consultas.flatMap((c) => c.ids))];
-      expect(vistos).toHaveLength(volume);
-      expect(new Set(vistos)).toEqual(new Set(contatos));
-      // O resultado é o de sempre, contato a contato.
-      expect(protecoes).toEqual(esperado(contatos, agendamentos));
-      expect([...protecoes.values()].every((p) => p.adiar)).toBe(true);
+
+      const seen = [...new Set(queries.flatMap((c) => c.ids))];
+      expect(seen).toHaveLength(volume);
+      expect(new Set(seen)).toEqual(new Set(contacts));
+
+      expect(protections).toEqual(expected(contacts, appointments));
+      expect([...protections.values()].every((p) => p.adiar)).toBe(true);
     },
   );
 
-  it("a URL de cada lote cabe no teto com folga (modelo medido: 249 B fixos + 39 B por uuid)", () => {
+  it("the URL of each lot fits into the ceiling with ease (measured model: 249 B fixed + 39 B per uuid)", () => {
     const bytes = 249 + 39 * IDS_POR_LOTE;
     expect(bytes).toBeLessThan(8_192);
     expect(bytes).toBeLessThan(16_384);
   });
 
-  it("10 contatos (caminho comum): duas consultas de agenda (a página + a prova de fim), como antes", async () => {
-    const contatos = Array.from({ length: 10 }, (_, n) => uuid(n));
-    const agendamentos = contatos.map((c, n) => agendamento(c, n + 1));
-    const banco = bancoFalso({ agendamentos });
+  it("10 contacts (common path): two calendar queries (the page + the end proof), as before", async () => {
+    const contacts = Array.from({ length: 10 }, (_, n) => uuid(n));
+    const appointments = contacts.map((c, n) => appointment(c, n + 1));
+    const database = databaseFalse({ agendamentos: appointments });
 
-    const protecoes = await protecaoAgendaSupabase(banco.db, ORG, contatos, AGORA);
+    const protections = await protecaoAgendaSupabase(database.db, ORG, contacts, NOW);
 
-    // Exatamente o que a versão de antes fazia para uma lista pequena: a
-    // primeira página com TODOS os ids e a segunda, vazia, fechando o keyset.
-    expect(banco.consultasDaAgenda()).toHaveLength(2);
-    expect(banco.consultasDaAgenda()[0]!.ids).toEqual(contatos);
-    expect(banco.consultasDaAgenda()[1]!.depois).toBe("000010");
-    expect(protecoes).toEqual(esperado(contatos, agendamentos));
+
+
+    expect(database.consultasDaAgenda()).toHaveLength(2);
+    expect(database.consultasDaAgenda()[0]!.ids).toEqual(contacts);
+    expect(database.consultasDaAgenda()[1]!.depois).toBe("000010");
+    expect(protections).toEqual(expected(contacts, appointments));
   });
 
-  it("lista vazia não faz requisição nenhuma", async () => {
-    const banco = bancoFalso({});
-    const protecoes = await protecaoAgendaSupabase(banco.db, ORG, [], AGORA);
-    expect(protecoes.size).toBe(0);
-    expect(banco.consultas()).toHaveLength(0);
+  it("empty list does not make any requests", async () => {
+    const database = databaseFalse({});
+    const protections = await protecaoAgendaSupabase(database.db, ORG, [], NOW);
+    expect(protections.size).toBe(0);
+    expect(database.consultas()).toHaveLength(0);
   });
 
-  it("lote que falha adia QUEM ESTAVA NELE e não contamina os outros lotes", async () => {
+  it("batch that fails postpones WHO WAS IN IT and does not contaminate the other batches", async () => {
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
-    const contatos = Array.from({ length: 250 }, (_, n) => uuid(n));
-    const agendamentos = contatos.map((c, n) => agendamento(c, n + 1));
-    const doLoteQueFalha = contatos.slice(100, 200);
-    const banco = bancoFalso({
-      agendamentos,
-      falharLote: (ids) => ids.includes(doLoteQueFalha[0]!),
+    const contacts = Array.from({ length: 250 }, (_, n) => uuid(n));
+    const appointments = contacts.map((c, n) => appointment(c, n + 1));
+    const ofBatchThatFailure = contacts.slice(100, 200);
+    const database = databaseFalse({
+      agendamentos: appointments,
+      falharLote: (ids) => ids.includes(ofBatchThatFailure[0]!),
     });
 
-    const protecoes = await protecaoAgendaSupabase(banco.db, ORG, contatos, AGORA);
+    const protections = await protecaoAgendaSupabase(database.db, ORG, contacts, NOW);
 
-    // O risco real desta mudança: falha de LEITURA virando liberação de envio.
-    for (const id of doLoteQueFalha) {
-      expect(protecoes.get(id)).toMatchObject({ adiar: true, motivo: "leitura_indisponivel" });
+
+    for (const id of ofBatchThatFailure) {
+      expect(protections.get(id)).toMatchObject({ adiar: true, motivo: "leitura_indisponivel" });
     }
-    // Nenhum contato do lote que falhou pode ser lido como "sem compromisso".
+
     expect(
-      doLoteQueFalha.some((id) => protecoes.get(id)?.motivo === "sem_compromisso"),
+      ofBatchThatFailure.some((id) => protections.get(id)?.motivo === "sem_compromisso"),
     ).toBe(false);
-    // Os outros dois lotes seguem com a proteção de verdade.
-    const esperadoSemFalha = esperado(contatos, agendamentos);
-    for (const id of [...contatos.slice(0, 100), ...contatos.slice(200)]) {
-      expect(protecoes.get(id)).toEqual(esperadoSemFalha.get(id));
-      expect(protecoes.get(id)).toMatchObject({ adiar: true, motivo: "agendado" });
+
+    const expectedWithoutFailure = expected(contacts, appointments);
+    for (const id of [...contacts.slice(0, 100), ...contacts.slice(200)]) {
+      expect(protections.get(id)).toEqual(expectedWithoutFailure.get(id));
+      expect(protections.get(id)).toMatchObject({ adiar: true, motivo: "agendado" });
     }
-    // Um aviso por leitura (com a causa), não 100 linhas iguais.
+
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(
       "[agenda] proteção indisponível; cobrança adiada",
@@ -224,56 +224,56 @@ describe("protecaoAgendaSupabase — .in() em lotes (#4124)", () => {
     );
   });
 
-  it("outra organização fica intacta: o filtro de org vai em cada lote", async () => {
-    const contatos = Array.from({ length: 150 }, (_, n) => uuid(n));
-    const meus = contatos.map((c, n) => agendamento(c, n + 1));
-    // Mesmos contact_id, mas de OUTRA organização: não podem proteger ninguém.
-    const alheios = contatos.map((c, n) => agendamento(c, n + 1001, OUTRA_ORG));
-    const banco = bancoFalso({ agendamentos: [...meus, ...alheios] });
+  it("other org stays intact: org filter goes on each batch", async () => {
+    const contacts = Array.from({ length: 150 }, (_, n) => uuid(n));
+    const my = contacts.map((c, n) => appointment(c, n + 1));
 
-    const protecoes = await protecaoAgendaSupabase(banco.db, ORG, contatos, AGORA);
+    const alheios = contacts.map((c, n) => appointment(c, n + 1001, OTHER_ORG));
+    const database = databaseFalse({ agendamentos: [...my, ...alheios] });
 
-    expect(banco.consultasDaAgenda().every((c) => c.org === ORG)).toBe(true);
-    expect(protecoes).toEqual(esperado(contatos, meus));
-    // Cada contato tem UM compromisso protetor: o da minha org, contado uma vez.
-    expect([...protecoes.values()].filter((p) => p.adiar)).toHaveLength(150);
+    const protections = await protecaoAgendaSupabase(database.db, ORG, contacts, NOW);
+
+    expect(database.consultasDaAgenda().every((c) => c.org === ORG)).toBe(true);
+    expect(protections).toEqual(expected(contacts, my));
+
+    expect([...protections.values()].filter((p) => p.adiar)).toHaveLength(150);
   });
 
-  it("página truncada é lida até vazio DENTRO do lote (keyset preservado)", async () => {
-    const contatos = Array.from({ length: 150 }, (_, n) => uuid(n));
-    const doSegundoLote = contatos[140]!;
-    const agendamentos = [
-      ...contatos.map((c, n) => agendamento(c, n + 1)),
-      // 300 compromissos antigos do mesmo contato: só a página VAZIA prova o fim.
+  it("truncated page is read until empty WITHIN the batch (keyset preserved)", async () => {
+    const contacts = Array.from({ length: 150 }, (_, n) => uuid(n));
+    const ofSecondBatch = contacts[140]!;
+    const appointments = [
+      ...contacts.map((c, n) => appointment(c, n + 1)),
+
       ...Array.from({ length: 300 }, (_, n) => ({
-        ...agendamento(doSegundoLote, 2000 + n),
-        starts_at: new Date(AGORA.getTime() - 48 * 60 * 60_000).toISOString(),
-        ends_at: new Date(AGORA.getTime() - 47 * 60 * 60_000).toISOString(),
+        ...appointment(ofSecondBatch, 2000 + n),
+        starts_at: new Date(NOW.getTime() - 48 * 60 * 60_000).toISOString(),
+        ends_at: new Date(NOW.getTime() - 47 * 60 * 60_000).toISOString(),
         status: "confirmed",
       })),
     ];
-    const banco = bancoFalso({ agendamentos, capa: 127 });
+    const database = databaseFalse({ agendamentos: appointments, capa: 127 });
 
-    const protecoes = await protecaoAgendaSupabase(banco.db, ORG, contatos, AGORA);
+    const protections = await protecaoAgendaSupabase(database.db, ORG, contacts, NOW);
 
-    const doLoteTruncado = banco
+    const ofBatchTruncado = database
       .consultasDaAgenda()
-      .filter((c) => c.ids.includes(doSegundoLote));
-    // 301 linhas com teto de 127 por página: 127 + 127 + 47 + vazia.
-    expect(doLoteTruncado).toHaveLength(4);
-    expect(protecoes.get(doSegundoLote)).toEqual(
-      esperado([doSegundoLote], agendamentos).get(doSegundoLote),
+      .filter((c) => c.ids.includes(ofSecondBatch));
+
+    expect(ofBatchTruncado).toHaveLength(4);
+    expect(protections.get(ofSecondBatch)).toEqual(
+      expected([ofSecondBatch], appointments).get(ofSecondBatch),
     );
   });
 
-  it("lotes em paralelo com teto: 5.000 contatos não disparam 50 consultas de uma vez", async () => {
-    const contatos = Array.from({ length: 5000 }, (_, n) => uuid(n));
-    const banco = bancoFalso({ agendamentos: [] });
+  it("batches in parallel with ceiling: 5,000 contacts do not trigger 50 queries at once", async () => {
+    const contacts = Array.from({ length: 5000 }, (_, n) => uuid(n));
+    const database = databaseFalse({ agendamentos: [] });
 
-    await protecaoAgendaSupabase(banco.db, ORG, contatos, AGORA);
+    await protecaoAgendaSupabase(database.db, ORG, contacts, NOW);
 
-    expect(banco.consultasDaAgenda()).toHaveLength(50);
-    expect(banco.picoEmVoo()).toBeGreaterThan(1); // não é sequencial
-    expect(banco.picoEmVoo()).toBeLessThanOrEqual(4); // e não é uma rajada de 50
+    expect(database.consultasDaAgenda()).toHaveLength(50);
+    expect(database.picoEmVoo()).toBeGreaterThan(1);
+    expect(database.picoEmVoo()).toBeLessThanOrEqual(4);
   });
 });

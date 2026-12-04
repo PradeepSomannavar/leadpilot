@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Precisa existir ANTES de qualquer import: `lib/env.ts` lê o processo no
-// carregamento do módulo, e é ele que entrega a chave de cifragem ao AES.
+
+
 vi.hoisted(() => {
   process.env.AI_CRED_AES_KEY = "iBc1Z2gYaAH4rEHs1dHQ2dvNQ6t4OfrdE1/Y6OSvtZY=";
 });
@@ -26,13 +26,13 @@ import type { TokensDoCodex } from "@/lib/ai/pontos/pkce-da-assinatura";
 
 import { FakeSupabase } from "./helpers/fake-ai-credentials";
 
-const estado = vi.hoisted(() => ({ fake: null as unknown, modulo: true }));
+const state = vi.hoisted(() => ({ fake: null as unknown, modulo: true }));
 const org = "11111111-1111-4111-8111-111111111111";
 const user = "33333333-3333-4333-8333-333333333333";
 const credId = "22222222-2222-4222-8222-222222222222";
 
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => estado.fake,
+  createAdminClient: () => state.fake,
   isServiceRoleConfigured: () => true,
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
@@ -41,7 +41,7 @@ vi.mock("@/lib/ai/provider-validators", () => ({
 }));
 vi.mock("@/lib/instalacao/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
-  moduloLigado: vi.fn(async () => estado.modulo),
+  moduloLigado: vi.fn(async () => state.modulo),
 }));
 
 function admin() {
@@ -56,12 +56,12 @@ const tokens: TokensDoCodex = {
 };
 
 beforeEach(() => {
-  estado.modulo = true;
+  state.modulo = true;
   vi.mocked(validateProviderKey).mockClear();
 });
 
-describe("gravar a conta da empresa (itens 3 e 4)", () => {
-  it("a gravação nasce com validated_at e o last4 é o do access_token", async () => {
+describe("record the company account (items 3 and 4)", () => {
+  it("the recording is born with validated_at and the last4 is the access_token", async () => {
     const fake = admin();
     const r = await guardarCredencialDoLogin({
       admin: fake as never,
@@ -72,18 +72,18 @@ describe("gravar a conta da empresa (itens 3 e 4)", () => {
     });
     expect(r.ok).toBe(true);
     expect(fake.linha!.provider).toBe(PROVEDOR_POR_ASSINATURA);
-    const linha = fake.linha!;
-    expect(typeof linha.validated_at).toBe("string");
-    expect(linha.validated_at).not.toBeNull();
-    expect(linha.api_key_last4).toBe("7890");
-    // O login não tem endpoint de chave para pingar: validar em segundo plano
-    // zeraria o `validated_at` que a troca do código acabou de provar.
+    const row = fake.linha!;
+    expect(typeof row.validated_at).toBe("string");
+    expect(row.validated_at).not.toBeNull();
+    expect(row.api_key_last4).toBe("7890");
+
+
     expect(validateProviderKey).not.toHaveBeenCalled();
-    // E o segredo nunca vai em claro.
-    expect(String(linha.api_key_encrypted)).not.toContain("rt-9876543210");
+
+    expect(String(row.api_key_encrypted)).not.toContain("rt-9876543210");
   });
 
-  it("o cadastro genérico recusa a assinatura e não grava nada", async () => {
+  it("the generic registration refuses the signature and does not record anything", async () => {
     const fake = admin();
     const r = await guardarCredencial({
       admin: fake as never,
@@ -97,7 +97,7 @@ describe("gravar a conta da empresa (itens 3 e 4)", () => {
     expect(fake.linha).toBeNull();
   });
 
-  it("o cadastro genérico segue gravando os outros provedores, sem marca de validada", async () => {
+  it("the generic registration continues to record other providers, without a validated mark", async () => {
     const fake = admin();
     const r = await guardarCredencial({
       admin: fake as never,
@@ -112,7 +112,7 @@ describe("gravar a conta da empresa (itens 3 e 4)", () => {
     expect(fake.linha!.validated_at ?? null).toBeNull();
   });
 
-  it("rotacionar o par de tokens CONFIRMA o login em vez de zerar o validated_at", async () => {
+  it("rotating the token pair CONFIRMS login instead of clearing validated_at", async () => {
     const fake = admin();
     fake.linha = {
       id: credId,
@@ -135,7 +135,7 @@ describe("gravar a conta da empresa (itens 3 e 4)", () => {
     expect(validateProviderKey).not.toHaveBeenCalled();
   });
 
-  it("reconectar (pode ser outra conta) zera a lista de modelos", async () => {
+  it("reconnecting (may be another account) resets the model list", async () => {
     const fake = admin();
     fake.linha = {
       id: credId,
@@ -158,8 +158,8 @@ describe("gravar a conta da empresa (itens 3 e 4)", () => {
     expect(fake.linha!.models_available).toBeNull();
   });
 
-  it("com o módulo da instalação desligado, nada é gravado", async () => {
-    estado.modulo = false;
+  it("with the installation module turned off, nothing is recorded", async () => {
+    state.modulo = false;
     const fake = admin();
     const r = await guardarLoginCodex({ admin: fake as never, orgId: org, userId: user, tokens });
     expect(r).toEqual({ ok: false, motivo: "modulo_desligado" });
@@ -167,8 +167,8 @@ describe("gravar a conta da empresa (itens 3 e 4)", () => {
   });
 });
 
-describe("nenhum leitor genérico usa o JSON dos tokens como chave (item 9)", () => {
-  it("loadCredential recusa a linha do login com not_found", async () => {
+describe("no generic reader uses the tokens' JSON as a key (item 9)", () => {
+  it("loadCredential refuses login line with not_found", async () => {
     const fake = admin();
     fake.linha = {
       id: credId,
@@ -181,12 +181,12 @@ describe("nenhum leitor genérico usa o JSON dos tokens como chave (item 9)", ()
       api_key_iv: bufToBytea(encryptKey(JSON.stringify(tokens)).iv),
       api_key_tag: bufToBytea(encryptKey(JSON.stringify(tokens)).tag),
     };
-    estado.fake = fake;
+    state.fake = fake;
     await expect(loadCredential(credId, org)).rejects.toBeInstanceOf(CredentialUnavailableError);
     await expect(loadCredential(credId, org)).rejects.toMatchObject({ reason: "not_found" });
   });
 
-  it("resolveOrgLlmConfig filtra o provider nos DOIS caminhos, inclusive por credentialId", async () => {
+  it("resolveOrgLlmConfig filters the provider in BOTH paths, including by credentialId", async () => {
     const sqls: string[] = [];
     const db = {
       query: async (sql: string) => {
@@ -217,18 +217,18 @@ describe("nenhum leitor genérico usa o JSON dos tokens como chave (item 9)", ()
     await resolveOrgLlmConfig(db as never, cfg, org);
     await resolveOrgLlmConfig(db as never, cfg, org, { credentialId: credId });
 
-    const dasCredenciais = sqls.filter((s) => s.includes("ai_provider_credentials"));
-    expect(dasCredenciais.length).toBe(2);
-    for (const sql of dasCredenciais) {
+    const ofCredentials = sqls.filter((s) => s.includes("ai_provider_credentials"));
+    expect(ofCredentials.length).toBe(2);
+    for (const sql of ofCredentials) {
       expect(sql).toContain(`provider <> '${PROVEDOR_POR_ASSINATURA}'`);
     }
-    // Controle: a query de orçamento não carrega o filtro (não tem a tabela).
+
     expect(sqls.filter((s) => s.includes("ai_budgets"))).toHaveLength(2);
   });
 });
 
-describe("a trava de renovação está NO BANCO (item 8)", () => {
-  function linhaCifrada() {
+describe("the renewal lock is ON THE BANK (item 8)", () => {
+  function rowEncrypted() {
     const c = encryptKey(JSON.stringify(tokens));
     return {
       id: credId,
@@ -244,77 +244,77 @@ describe("a trava de renovação está NO BANCO (item 8)", () => {
     };
   }
 
-  it("dois processos ao mesmo tempo: UM só chama o provedor, o outro espera", async () => {
+  it("two processes at the same time: ONE just calls the provider, the other waits", async () => {
     const fake = admin();
-    fake.linha = linhaCifrada();
-    let chamadas = 0;
-    const renovar = async (atuais: TokensDoCodex): Promise<TokensDoCodex> => {
-      chamadas += 1;
+    fake.linha = rowEncrypted();
+    let calls = 0;
+    const renew = async (current: TokensDoCodex): Promise<TokensDoCodex> => {
+      calls += 1;
       await new Promise((r) => setTimeout(r, 5));
-      return { ...atuais, access_token: "at-rotacionado", refresh_token: "rt-rotacionado" };
+      return { ...current, access_token: "at-rotacionado", refresh_token: "rt-rotacionado" };
     };
 
     const [a, b] = await Promise.all([
-      renovarComTravaDeBanco({ admin: fake as never, orgId: org, credentialId: credId, userId: null, renovar }),
-      renovarComTravaDeBanco({ admin: fake as never, orgId: org, credentialId: credId, userId: null, renovar }),
+      renovarComTravaDeBanco({ admin: fake as never, orgId: org, credentialId: credId, userId: null, renovar: renew }),
+      renovarComTravaDeBanco({ admin: fake as never, orgId: org, credentialId: credId, userId: null, renovar: renew }),
     ]);
 
-    expect(chamadas).toBe(1);
+    expect(calls).toBe(1);
     expect([a, b].filter((r) => r.ok)).toHaveLength(1);
     expect([a, b].filter((r) => !r.ok && r.motivo === "em_curso")).toHaveLength(1);
-    // O vencedor regravou o par na mesma linha.
-    const linha = fake.linha!;
-    expect(String(linha.api_key_encrypted)).not.toContain("rt-9876543210");
+
+    const row = fake.linha!;
+    expect(String(row.api_key_encrypted)).not.toContain("rt-9876543210");
   });
 
-  it("com o módulo desligado, a renovação nem sai do lugar", async () => {
-    estado.modulo = false;
+  it("with the module turned off, the renewal doesn’t even move", async () => {
+    state.modulo = false;
     const fake = admin();
-    fake.linha = linhaCifrada();
-    let chamadas = 0;
+    fake.linha = rowEncrypted();
+    let calls = 0;
     const r = await renovarComTravaDeBanco({
       admin: fake as never,
       orgId: org,
       credentialId: credId,
       userId: null,
-      renovar: async (atuais) => {
-        chamadas += 1;
-        return atuais;
+      renovar: async (current) => {
+        calls += 1;
+        return current;
       },
     });
     expect(r).toEqual({ ok: false, motivo: "modulo_desligado" });
-    expect(chamadas).toBe(0);
+    expect(calls).toBe(0);
     expect(fake.linha!.updated_at).toBe(new Date(fake.linha!.updated_at as string).toISOString());
   });
 
-  it("a auditoria leva quem pediu; a renovação automática leva null, nunca um texto", async () => {
-    // `actor_user_id` é uuid: o "sistema" de antes fazia o registro falhar a
-    // cada revalidação, calado, porque a falha de audit não bloqueia.
+  it("the audit takes those who asked; automatic renewal takes null, never a text", async () => {
+
+
     for (const userId of [user, null]) {
       vi.mocked(audit).mockClear();
       const fake = admin();
-      fake.linha = linhaCifrada();
+      fake.linha = rowEncrypted();
       const r = await renovarComTravaDeBanco({
         admin: fake as never,
         orgId: org,
         credentialId: credId,
         userId,
-        renovar: async (atuais) => ({ ...atuais, access_token: "at-novo" }),
+        renovar: async (current) => ({ ...current, access_token: "at-novo" }),
       });
       expect(r.ok).toBe(true);
       expect(vi.mocked(audit).mock.calls.map(([e]) => e.actorUserId)).toEqual([userId]);
     }
   });
 
-  it("a renovação automática mantém a lista de modelos da conta (senão todo Publicar dá model_not_found)", async () => {
+  it("auto-renew keeps the account's model list (otherwise every Post gives model_not_found)", async () => {
     const fake = admin();
-    fake.linha = { ...linhaCifrada(), models_available: ["gpt-6-luna", "gpt-6"] };
+    fake.linha = { ...rowEncrypted(), models_available: ["gpt-6-luna", "gpt-6"] };
     const r = await renovarComTravaDeBanco({
       admin: fake as never,
       orgId: org,
       credentialId: credId,
       userId: null,
-      renovar: async (atuais) => ({ ...atuais, access_token: "at-renovado" }),
+      renovar: async (current) => ({ ...current, access_token: "at-renovado" }),
     });
     expect(r.ok).toBe(true);
     expect(fake.linha!.models_available).toEqual(["gpt-6-luna", "gpt-6"]);
@@ -322,8 +322,8 @@ describe("a trava de renovação está NO BANCO (item 8)", () => {
   });
 });
 
-describe("lerLoginCodex: o módulo desligado cala a leitura", () => {
-  function linhaValida() {
+describe("readLoginCodex: the disconnected module stops reading", () => {
+  function rowValidates() {
     const c = encryptKey(JSON.stringify(tokens));
     return {
       id: credId,
@@ -337,16 +337,16 @@ describe("lerLoginCodex: o módulo desligado cala a leitura", () => {
     };
   }
 
-  it("ligado, devolve o par gravado (controle: a linha é legível)", async () => {
+  it("on, returns the recorded pair (control: the line is readable)", async () => {
     const fake = admin();
-    fake.linha = linhaValida();
+    fake.linha = rowValidates();
     expect(await lerLoginCodex({ admin: fake as never, orgId: org })).toEqual(tokens);
   });
 
-  it("desligado, devolve null com a MESMA linha no banco", async () => {
-    estado.modulo = false;
+  it("off, returns null with the SAME line in the bank", async () => {
+    state.modulo = false;
     const fake = admin();
-    fake.linha = linhaValida();
+    fake.linha = rowValidates();
     expect(await lerLoginCodex({ admin: fake as never, orgId: org })).toBeNull();
   });
 });

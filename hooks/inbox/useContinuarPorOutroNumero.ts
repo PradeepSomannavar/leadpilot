@@ -14,7 +14,6 @@ interface Args {
   channel_session_id: string;
 }
 
-/** Continua o atendimento do MESMO contato por outro número da organização. */
 export function useContinuarPorOutroNumero() {
   const qc = useQueryClient();
   const t = useT();
@@ -22,11 +21,11 @@ export function useContinuarPorOutroNumero() {
 
   return useMutation({
     mutationFn: async (args: Args): Promise<string> => {
-      const aberta = await apiClient.post<{ data: { conversation_id: string } }>(
+      const open = await apiClient.post<{ data: { conversation_id: string } }>(
         "/api/v1/conversations/open-with-contact",
         args,
       );
-      const id = aberta.data.conversation_id;
+      const id = open.data.conversation_id;
       try {
         await apiClient.post(`/api/v1/conversations/${id}/claim`, { expected_assignee: null });
         toast.success(t("Support continues on the other number."));
@@ -35,16 +34,16 @@ export function useContinuarPorOutroNumero() {
           showApiError(err);
           return id;
         }
-        const conversa = await apiClient
+        const conversation = await apiClient
           .get<{ data: ConversationWithContact }>(`/api/v1/conversations/${id}`)
           .then((r) => r.data)
           .catch(() => null);
-        if (conversa?.assigned_to_user_id === user.id) {
+        if (conversation?.assigned_to_user_id === user.id) {
           toast.success(t("Support continues on the other number."));
         } else {
           toast.info(
             `${t("The conversation on this number is with")} ${
-              conversa?.assigned_to_user_name ?? t("another agent")
+              conversation?.assigned_to_user_name ?? t("another agent")
             }.`,
           );
         }

@@ -5,39 +5,39 @@ import { avancarEnrollmentAtivo, type AdminClient } from "../../lib/followup/eng
 import type { EnrollmentRow } from "../../lib/followup/node-handlers";
 import type { FlowGraph, FlowNode } from "../../lib/followup/graph-schema";
 
-/** Identificadores SINTÉTICOS. Fixture nunca copia id do banco — ver `tests/unit/sem-identificador-de-producao.test.ts`. */
-const FUNIL_VENDAS = "22222222-2222-4222-8222-222222222222";
-const FUNIL_CAPTACAO = "11111111-1111-4111-8111-111111111111";
-const ETAPA_INTERESSADO = "44444444-4444-4444-8444-444444444444";
-const ETAPA_AGUARDANDO = "33333333-3333-4333-8333-333333333333";
+
+const PIPELINE_SALES = "22222222-2222-4222-8222-222222222222";
+const PIPELINE_CAPTURE = "11111111-1111-4111-8111-111111111111";
+const STAGE_INTERESTED = "44444444-4444-4444-8444-444444444444";
+const STAGE_WAITING = "33333333-3333-4333-8333-333333333333";
 
 describe("funilUnicoDasEtapas", () => {
-  it("todas as etapas no mesmo funil → é ele", () => {
-    expect(funilUnicoDasEtapas([FUNIL_VENDAS, FUNIL_VENDAS])).toBe(FUNIL_VENDAS);
+  it("all stages in the same funnel → that’s it", () => {
+    expect(funilUnicoDasEtapas([PIPELINE_SALES, PIPELINE_SALES])).toBe(PIPELINE_SALES);
   });
 
-  it("etapas de funis diferentes → null (não há como eleger um sem adivinhar)", () => {
-    expect(funilUnicoDasEtapas([FUNIL_VENDAS, FUNIL_CAPTACAO])).toBeNull();
+  it("different funnel stages → null (there is no way to choose one without guessing)", () => {
+    expect(funilUnicoDasEtapas([PIPELINE_SALES, PIPELINE_CAPTURE])).toBeNull();
   });
 
-  it("nenhuma etapa → null (o grafo não fala de etapa)", () => {
+  it("no step → null (the graph does not mention steps)", () => {
     expect(funilUnicoDasEtapas([])).toBeNull();
   });
 
-  it("nulos não contam como funil", () => {
-    expect(funilUnicoDasEtapas([null, FUNIL_VENDAS, undefined, ""])).toBe(FUNIL_VENDAS);
+  it("nulls do not count as a funnel", () => {
+    expect(funilUnicoDasEtapas([null, PIPELINE_SALES, undefined, ""])).toBe(PIPELINE_SALES);
     expect(funilUnicoDasEtapas([null, null])).toBeNull();
   });
 
-  it("DEGRADA em vez de lançar com resposta que não é lista (falso de Proxy)", () => {
+  it("DEGRADE instead of launching with a response that is not a list (fake Proxy)", () => {
     expect(funilUnicoDasEtapas(null)).toBeNull();
     expect(funilUnicoDasEtapas(undefined)).toBeNull();
     expect(funilUnicoDasEtapas("vendas")).toBeNull();
   });
 });
 
-describe("idsDeEtapaCitados — a âncora do funil", () => {
-  it("colhe o stage_id de condição por etapa, sem repetir", () => {
+describe("idsDeEtapaCitados — the funnel anchor", () => {
+  it("collect the condition stage_id per stage, without repeating", () => {
     const nodes = [
       {
         id: "c1",
@@ -45,17 +45,17 @@ describe("idsDeEtapaCitados — a âncora do funil", () => {
         config: {
           combinator: "and",
           checks: [
-            { field: "lead_stage", op: "eq", value: ETAPA_INTERESSADO },
-            { field: "lead_stage", op: "eq", value: ETAPA_INTERESSADO },
+            { field: "lead_stage", op: "eq", value: STAGE_INTERESTED },
+            { field: "lead_stage", op: "eq", value: STAGE_INTERESTED },
             { field: "tag", op: "eq", value: "vip" },
           ],
         },
       },
     ] as unknown as FlowNode[];
-    expect(idsDeEtapaCitados(nodes)).toEqual([ETAPA_INTERESSADO]);
+    expect(idsDeEtapaCitados(nodes)).toEqual([STAGE_INTERESTED]);
   });
 
-  it("nome digitado à mão (não-uuid) não é consultável e fica de fora", () => {
+  it("name typed by hand (non-uuid) is not queryable and is left out", () => {
     const nodes = [
       {
         id: "c1",
@@ -69,7 +69,7 @@ describe("idsDeEtapaCitados — a âncora do funil", () => {
 
 const NOW = new Date("2026-10-15T12:00:00.000Z");
 
-/** `TickDeps` completo: o nó de condição não enfileira turno, mas o tipo o exige. */
+
 function deps(db: AdminClient) {
   return { db, clock: () => NOW, enqueueJob: async () => {} };
 }
@@ -98,7 +98,7 @@ function enrollment(): EnrollmentRow {
   };
 }
 
-function grafo(etapa: string): FlowGraph {
+function graph(stage: string): FlowGraph {
   return {
     nodes: [
       {
@@ -106,7 +106,7 @@ function grafo(etapa: string): FlowGraph {
         type: "condition",
         label: "Está na etapa?",
         position: { x: 0, y: 0 },
-        config: { combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: etapa }] },
+        config: { combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: stage }] },
       },
       { id: "sim", type: "end", label: "Yes", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
       { id: "nao", type: "end", label: "No", position: { x: 0, y: 0 }, config: { outcome: "exhausted" } },
@@ -118,11 +118,11 @@ function grafo(etapa: string): FlowGraph {
   } as unknown as FlowGraph;
 }
 
-function bancoFalso(opts: { funis?: (string | null)[]; comMetodo?: boolean }) {
-  const loadLeadFacts = vi.fn(async () => ({ lead_stage: ETAPA_INTERESSADO, tags: [] }));
-  const loadFunisDasEtapas = vi.fn(async () => opts.funis ?? []);
+function databaseFalse(opts: { funis?: (string | null)[]; comMetodo?: boolean }) {
+  const loadLeadFacts = vi.fn(async () => ({ lead_stage: STAGE_INTERESTED, tags: [] }));
+  const loadPipelinesOfStages = vi.fn(async () => opts.funis ?? []);
   const db: Record<string, unknown> = {
-    loadFlowGraph: async () => grafo(ETAPA_INTERESSADO),
+    loadFlowGraph: async () => graph(STAGE_INTERESTED),
     loadLeadFacts,
     loadEnrollmentEvents: async () => [],
     loadLastInboundBody: async () => null,
@@ -134,34 +134,34 @@ function bancoFalso(opts: { funis?: (string | null)[]; comMetodo?: boolean }) {
     assertAgenda: async () => {},
     retornoQueSeguraOFluxo: async () => null,
   };
-  if (opts.comMetodo !== false) db.loadFunisDasEtapas = loadFunisDasEtapas;
-  return { db: db as unknown as AdminClient, loadLeadFacts, loadFunisDasEtapas };
+  if (opts.comMetodo !== false) db.loadFunisDasEtapas = loadPipelinesOfStages;
+  return { db: db as unknown as AdminClient, loadLeadFacts, loadFunisDasEtapas: loadPipelinesOfStages };
 }
 
-describe("o motor recorta a oportunidade pelo funil do fluxo", () => {
-  it("grafo cita etapa de Vendas → loadLeadFacts recebe o funil de Vendas", async () => {
-    const { db, loadLeadFacts, loadFunisDasEtapas } = bancoFalso({ funis: [FUNIL_VENDAS] });
+describe("the engine cuts the opportunity through the flow funnel", () => {
+  it("graph cites Sales stage → loadLeadFacts receives the Sales funnel", async () => {
+    const { db, loadLeadFacts, loadFunisDasEtapas: loadPipelinesOfStages } = databaseFalse({ funis: [PIPELINE_SALES] });
 
     await avancarEnrollmentAtivo(deps(db), enrollment());
 
-    expect(loadFunisDasEtapas).toHaveBeenCalledWith("org-1", [ETAPA_INTERESSADO]);
-    expect(loadLeadFacts).toHaveBeenCalledWith("org-1", "contato-1", FUNIL_VENDAS);
+    expect(loadPipelinesOfStages).toHaveBeenCalledWith("org-1", [STAGE_INTERESTED]);
+    expect(loadLeadFacts).toHaveBeenCalledWith("org-1", "contato-1", PIPELINE_SALES);
   });
 
-  it("etapas de funis diferentes → sem recorte (comportamento de antes)", async () => {
-    const { db, loadLeadFacts } = bancoFalso({ funis: [FUNIL_VENDAS, FUNIL_CAPTACAO] });
+  it("different funnel steps → no clipping (previous behavior)", async () => {
+    const { db, loadLeadFacts } = databaseFalse({ funis: [PIPELINE_SALES, PIPELINE_CAPTURE] });
 
     await avancarEnrollmentAtivo(deps(db), enrollment());
 
     expect(loadLeadFacts).toHaveBeenCalledWith("org-1", "contato-1", null);
   });
 
-  it("adaptador sem o método → sem recorte, e sem quebrar", async () => {
-    const { db, loadLeadFacts, loadFunisDasEtapas } = bancoFalso({ comMetodo: false });
+  it("adapter without method → without cutting, and without breaking", async () => {
+    const { db, loadLeadFacts, loadFunisDasEtapas: loadPipelinesOfStages } = databaseFalse({ comMetodo: false });
 
     await avancarEnrollmentAtivo(deps(db), enrollment());
 
-    expect(loadFunisDasEtapas).not.toHaveBeenCalled();
+    expect(loadPipelinesOfStages).not.toHaveBeenCalled();
     expect(loadLeadFacts).toHaveBeenCalledWith("org-1", "contato-1", null);
   });
 });

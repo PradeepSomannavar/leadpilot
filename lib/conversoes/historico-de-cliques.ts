@@ -10,7 +10,6 @@ export interface LinhaDeClique {
   attemptedAt: string | null;
 }
 
-/** Leitura server-only, explicitamente limitada ao tenant e aos 20 cliques recentes. */
 export async function lerHistoricoDeCliques(
   admin: SupabaseClient,
   organizationId: string,

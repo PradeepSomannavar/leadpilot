@@ -11,7 +11,7 @@ import {
 } from "./lib/gate-ativacao";
 import type { CampanhaWhatsapp } from "../lib/ai/elegibilidade/campanha";
 
-const DIA = 86_400_000;
+const DAY = 86_400_000;
 
 function camp(over: Partial<CampanhaWhatsapp> & { valor: string; tipo?: "contains" | "starts_with" }): CampanhaWhatsapp {
   return {
@@ -22,32 +22,32 @@ function camp(over: Partial<CampanhaWhatsapp> & { valor: string; tipo?: "contain
 }
 
 describe("campanhaPerigosa", () => {
-  it("frase específica e longa → segura", () => {
+  it("a specific long phrase is safe", () => {
     expect(campanhaPerigosa(camp({ valor: "Quero saber mais sobre marketing para incorporadoras" }))).toBeNull();
   });
-  it("'contains' com frase curta → perigosa", () => {
+  it("'contains' with a short phrase is dangerous", () => {
     expect(campanhaPerigosa(camp({ valor: "bom dia" }))).toMatch(/casa conversa comum/);
   });
-  it("'contains' com só 2 palavras → perigosa", () => {
+  it("'contains' with only two words is dangerous", () => {
     expect(campanhaPerigosa(camp({ valor: "quero orçamento" }))).toMatch(/palavra/);
   });
-  it("'contains' longa mas toda de palavras genéricas → perigosa", () => {
+  it("a long 'contains' made entirely of generic words is dangerous", () => {
     expect(campanhaPerigosa(camp({ valor: "quero saber mais informações sobre orçamento" }))).toMatch(/genéricas/);
   });
-  it("'starts_with' com prefixo específico → segura", () => {
+  it("'starts_with' with a specific prefix is safe", () => {
     expect(campanhaPerigosa(camp({ tipo: "starts_with", valor: "Campanha Meta Incorporadoras 2026" }))).toBeNull();
   });
-  it("'starts_with' com prefixo curto → perigosa", () => {
+  it("'starts_with' with a short prefix is dangerous", () => {
     expect(campanhaPerigosa(camp({ tipo: "starts_with", valor: "oi tudo" }))).toMatch(/prefixo de/);
   });
 });
 
 // ── pool falso ────────────────────────────────────────────────────────────
 
-function poolFake(rotas: Array<{ casa: RegExp; rows: Array<Record<string, unknown>> }>): ConsultaPg {
+function poolFake(routes: Array<{ casa: RegExp; rows: Array<Record<string, unknown>> }>): ConsultaPg {
   return {
-    query: async (texto: string) => {
-      for (const r of rotas) if (r.casa.test(texto)) return { rows: r.rows };
+    query: async (text: string) => {
+      for (const r of routes) if (r.casa.test(text)) return { rows: r.rows };
       return { rows: [] };
     },
   };
@@ -60,7 +60,7 @@ function ctx(pool: ConsultaPg, over: Partial<CtxAtivacao> = {}): CtxAtivacao {
     channelSessionId: "chan-1",
     channelMetadata: {},
     raiz: "/nao-existe",
-    ttlMs: 21 * DIA,
+    ttlMs: 21 * DAY,
     alvoModo: "allowlist",
     rollback: false,
     opcoes: { permitirSemAgente: false, campanhasPerigosasOk: false, tamAmostra: 25 },
@@ -69,12 +69,12 @@ function ctx(pool: ConsultaPg, over: Partial<CtxAtivacao> = {}): CtxAtivacao {
 }
 
 describe("checkSchema0203", () => {
-  it("colunas ausentes → FAIL", async () => {
+  it("missing columns → FAIL", async () => {
     const r = await checkSchema0203(ctx(poolFake([{ casa: /information_schema/, rows: [] }])));
     expect(r.status).toBe("FAIL");
     expect(r.detalhe).toMatch(/migration 0203/);
   });
-  it("colunas certas → PASS", async () => {
+  it("correct columns → PASS", async () => {
     const r = await checkSchema0203(
       ctx(
         poolFake([
@@ -90,7 +90,7 @@ describe("checkSchema0203", () => {
     );
     expect(r.status).toBe("PASS");
   });
-  it("coluna com NOT NULL ou default → FAIL", async () => {
+  it("NOT NULL column or default → FAIL", async () => {
     const r = await checkSchema0203(
       ctx(
         poolFake([
@@ -109,59 +109,59 @@ describe("checkSchema0203", () => {
 });
 
 describe("checkCampanhas", () => {
-  const rota = (c: unknown) => poolFake([{ casa: /campanhas_whatsapp/, rows: [{ c }] }]);
-  it("sem campanhas → INFO (não bloqueia)", async () => {
-    expect((await checkCampanhas(ctx(rota(null)))).status).toBe("INFO");
+  const route = (c: unknown) => poolFake([{ casa: /campanhas_whatsapp/, rows: [{ c }] }]);
+  it("no campaigns → INFO (nonblocking)", async () => {
+    expect((await checkCampanhas(ctx(route(null)))).status).toBe("INFO");
   });
-  it("campanha genérica → FAIL", async () => {
-    const r = await checkCampanhas(ctx(rota([{ id: "x", match: { tipo: "contains", valor: "bom dia" } }])));
+  it("generic campaign → FAIL", async () => {
+    const r = await checkCampanhas(ctx(route([{ id: "x", match: { tipo: "contains", valor: "bom dia" } }])));
     expect(r.status).toBe("FAIL");
   });
-  it("campanha genérica + flag → WARN", async () => {
+  it("generic campaign plus flag → WARN", async () => {
     const r = await checkCampanhas(
-      ctx(rota([{ id: "x", match: { tipo: "contains", valor: "bom dia" } }]), {
+      ctx(route([{ id: "x", match: { tipo: "contains", valor: "bom dia" } }]), {
         opcoes: { permitirSemAgente: false, campanhasPerigosasOk: true, tamAmostra: 25 },
       }),
     );
     expect(r.status).toBe("WARN");
   });
-  it("campanha genérica presa a OUTRO canal → não bloqueia este", async () => {
+  it("a generic campaign bound to ANOTHER channel does not block this one", async () => {
     const r = await checkCampanhas(
-      ctx(rota([{ id: "x", channel_session_id: "00000000-0000-4000-8000-0000000000ff", match: { tipo: "contains", valor: "bom dia" } }])),
+      ctx(route([{ id: "x", channel_session_id: "00000000-0000-4000-8000-0000000000ff", match: { tipo: "contains", valor: "bom dia" } }])),
     );
     expect(r.status).toBe("PASS");
   });
-  it("campanha específica → PASS", async () => {
+  it("specific campaign → PASS", async () => {
     const r = await checkCampanhas(
-      ctx(rota([{ id: "incorp", match: { tipo: "contains", valor: "marketing para incorporadoras premium" } }])),
+      ctx(route([{ id: "incorp", match: { tipo: "contains", valor: "marketing para incorporadoras premium" } }])),
     );
     expect(r.status).toBe("PASS");
   });
-  it("valor não-array → FAIL", async () => {
-    expect((await checkCampanhas(ctx(rota({ foo: 1 })))).status).toBe("FAIL");
+  it("non-array value → FAIL", async () => {
+    expect((await checkCampanhas(ctx(route({ foo: 1 })))).status).toBe("FAIL");
   });
 });
 
 describe("checkPlanoDeEscrita", () => {
-  it("descreve a única escrita e afirma que NÃO toca contacts", () => {
+  it("describes the only write and confirms contacts are NOT touched", () => {
     const r = checkPlanoDeEscrita(ctx(poolFake([]), { channelMetadata: {} }));
     expect(r.linhas?.join("\n")).toMatch(/update channel_sessions/);
     expect(r.linhas?.join("\n")).toMatch(/ZERO autorização em massa/);
     expect(r.linhas?.join("\n")).not.toMatch(/update contacts/);
   });
-  it("gate já em allowlist → WARN (no-op)", () => {
+  it("gate already uses allowlist → WARN (no-op)", () => {
     const r = checkPlanoDeEscrita(ctx(poolFake([]), { channelMetadata: { ai_gate: "allowlist" } }));
     expect(r.status).toBe("WARN");
   });
 });
 
 describe("checkDenyByDefault", () => {
-  it("autorização rebelde (reason fora do vocabulário) → FAIL", async () => {
+  it("unauthorized reason outside the vocabulary → FAIL", async () => {
     const r = await checkDenyByDefault(ctx(poolFake([{ casa: /count\(\*\)/, rows: [{ n: 3 }] }])));
     expect(r.status).toBe("FAIL");
     expect(r.detalhe).toMatch(/fora do produto/);
   });
-  it("contato antigo sem autorização → não autorizado, PASS", async () => {
+  it("old contact without authorization → unauthorized, PASS", async () => {
     const r = await checkDenyByDefault(
       ctx(
         poolFake([

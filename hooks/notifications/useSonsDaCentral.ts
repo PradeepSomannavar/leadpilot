@@ -1,8 +1,4 @@
 "use client";
-/**
- * Toca o som da organização quando um aviso NOVO entra na Central: a etapa
- * que avisa e o pedido de pessoa (ver `lib/notifications/sons-da-org.ts`).
- */
 import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -11,38 +7,38 @@ import { apiClient } from "@/lib/api/client";
 import { playSound } from "@/lib/notifications/sounds";
 import { SOM_PADRAO, sonsNovos, type TipoDeSom } from "@/lib/notifications/sons-da-org";
 
-type UrlsDosSons = Record<TipoDeSom, string | null>;
+type SoundUrls = Record<TipoDeSom, string | null>;
 
-function tocar(tipo: TipoDeSom, url: string | null): void {
+function play(type: TipoDeSom, url: string | null): void {
   if (!url) {
-    playSound(SOM_PADRAO[tipo]);
+    playSound(SOM_PADRAO[type]);
     return;
   }
   try {
     const audio = new Audio(url);
-    void audio.play().catch(() => playSound(SOM_PADRAO[tipo]));
+    void audio.play().catch(() => playSound(SOM_PADRAO[type]));
   } catch {
-    playSound(SOM_PADRAO[tipo]);
+    playSound(SOM_PADRAO[type]);
   }
 }
 
-export function useSonsDaCentral(avisos: ReadonlyArray<AgentInboxItem> | undefined): void {
-  const vistos = useRef<Set<string> | null>(null);
+export function useSonsDaCentral(notices: ReadonlyArray<AgentInboxItem> | undefined): void {
+  const seen = useRef<Set<string> | null>(null);
   const { data: urls } = useQuery({
     queryKey: ["settings-sons"],
-    queryFn: () => apiClient.get<{ data: UrlsDosSons }>("/api/v1/settings/sons").then((r) => r.data),
+    queryFn: () => apiClient.get<{ data: SoundUrls }>("/api/v1/settings/sons").then((r) => r.data),
     staleTime: 45 * 60_000,
     refetchInterval: 45 * 60_000,
   });
-  const urlsRef = useRef<UrlsDosSons | undefined>(urls);
+  const urlsRef = useRef<SoundUrls | undefined>(urls);
   useEffect(() => {
     urlsRef.current = urls;
   }, [urls]);
 
   useEffect(() => {
-    if (!avisos) return;
-    const tipos = sonsNovos(vistos.current, avisos);
-    vistos.current = new Set([...(vistos.current ?? []), ...avisos.map((a) => a.id)]);
-    for (const tipo of tipos) tocar(tipo, urlsRef.current?.[tipo] ?? null);
-  }, [avisos]);
+    if (!notices) return;
+    const types = sonsNovos(seen.current, notices);
+    seen.current = new Set([...(seen.current ?? []), ...notices.map((a) => a.id)]);
+    for (const type of types) play(type, urlsRef.current?.[type] ?? null);
+  }, [notices]);
 }

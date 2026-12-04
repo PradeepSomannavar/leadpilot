@@ -53,22 +53,22 @@ const DEFAULT_MODEL = "whisper-1";
  * O modelo que transcreve de verdade: o de `TRANSCRIPTION_MODEL` quando a
  * instalação o define, senão `whisper-1`.
  */
-export function modeloDeTranscricaoEmVigor(doAmbiente: {
+export function modeloDeTranscricaoEmVigor(ofEnvironment: {
   model: string | undefined;
   apiKey: string | undefined;
   baseUrl: string | undefined;
 }): string {
-  const m = (doAmbiente.model ?? "").trim();
-  const modeloDeOutroServico = (doAmbiente.baseUrl ?? "").trim() !== "" && (doAmbiente.apiKey ?? "").trim() === "";
-  return m === "" || modeloDeOutroServico ? DEFAULT_MODEL : m;
+  const m = (ofEnvironment.model ?? "").trim();
+  const templateOfOtherService = (ofEnvironment.baseUrl ?? "").trim() !== "" && (ofEnvironment.apiKey ?? "").trim() === "";
+  return m === "" || templateOfOtherService ? DEFAULT_MODEL : m;
 }
 
 /**
  * `TRANSCRIPTION_LANGUAGES` ("es" ou "pt,es") → lista de códigos. Tolerante de
  * propósito:
  */
-export function idiomasDaTranscricao(bruto: string | undefined): string[] {
-  return (bruto ?? "")
+export function idiomasDaTranscricao(raw: string | undefined): string[] {
+  return (raw ?? "")
     .split(",")
     .map((x) => x.trim().toLowerCase())
     .filter((x) => /^[a-z]{2,3}$/.test(x));
@@ -103,7 +103,7 @@ export function apiTranscriptionProvider(
   const rawBase = (creds.baseUrl ?? DEFAULT_BASE).trim().replace(/\/+$/, "");
   const base = rawBase.replace(/\/v1$/, "");
   const model = creds.model ?? DEFAULT_MODEL;
-  const transcrever = async (audio: Buffer, mime: string) => {
+  const transcribeLocal = async (audio: Buffer, mime: string) => {
     if (creds.maxAudioBytes !== undefined && audio.byteLength > creds.maxAudioBytes) {
       throw new TranscriptionTooLargeError(creds.maxAudioBytes);
     }
@@ -114,7 +114,7 @@ export function apiTranscriptionProvider(
       new Blob([new Uint8Array(audio)], { type: mime.split(";")[0]!.trim() }),
       `audio.${extFor(mime)}`,
     );
-    for (const [campo, valor] of camposDeIdioma(model, creds.languages ?? [])) form.append(campo, valor);
+    for (const [field, value] of camposDeIdioma(model, creds.languages ?? [])) form.append(field, value);
     const res = await fetchImpl(`${base}/v1/audio/transcriptions`, {
       method: "POST",
       headers: { ...creds.headers, Authorization: `Bearer ${creds.apiKey}` },
@@ -124,16 +124,16 @@ export function apiTranscriptionProvider(
     const json = (await res.json()) as { text?: string; usage?: { cost?: unknown; seconds?: unknown } };
     // `usage.cost` só no contrato que o declara em USD (OpenRouter): outro servidor
     // compatível poderia devolver `cost` noutra unidade.
-    const custoEmUsd = creds.medirCustoEmUsd ? json.usage?.cost : undefined;
-    const informado = typeof custoEmUsd === "number" && Number.isFinite(custoEmUsd) && custoEmUsd >= 0
-      && Number.isFinite(custoEmUsd * 100) ? custoEmUsd * 100 : null;
+    const costAtUsd = creds.medirCustoEmUsd ? json.usage?.cost : undefined;
+    const provided = typeof costAtUsd === "number" && Number.isFinite(costAtUsd) && costAtUsd >= 0
+      && Number.isFinite(costAtUsd * 100) ? costAtUsd * 100 : null;
     // O preço da OpenAI só vale para pedido que FOI à OpenAI: um servidor
     // compatível (Groq, local) que aceite o nome `whisper-1` cobra outra coisa.
-    const porDuracao = base === DEFAULT_BASE ? custoDeAudioCents(model, json.usage?.seconds) : null;
-    return { texto: json.text ?? "", uso: null, custoCents: informado ?? porDuracao };
+    const byDuration = base === DEFAULT_BASE ? custoDeAudioCents(model, json.usage?.seconds) : null;
+    return { texto: json.text ?? "", uso: null, custoCents: provided ?? byDuration };
   };
   return {
-    transcribe: async (audio, mime) => (await transcrever(audio, mime)).texto,
-    transcribeMedindo: transcrever,
+    transcribe: async (audio, mime) => (await transcribeLocal(audio, mime)).texto,
+    transcribeMedindo: transcribeLocal,
   };
 }

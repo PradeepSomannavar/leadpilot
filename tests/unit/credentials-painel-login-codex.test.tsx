@@ -5,16 +5,16 @@ import userEvent from "@testing-library/user-event";
 
 import { PainelDeLoginCodex } from "@/app/app/ai/credentials/_components/PainelDeLoginCodex";
 
-const conectar = vi.hoisted(() => vi.fn(async (_entrada: unknown) => ({ ok: true } as const)));
-const desconectar = vi.hoisted(() => vi.fn(async () => ({ ok: true } as const)));
+const connect = vi.hoisted(() => vi.fn(async (entry: unknown) => ({ ok: true } as const)));
+const disconnect = vi.hoisted(() => vi.fn(async () => ({ ok: true } as const)));
 
 vi.mock("@/app/actions/settings/conectarLoginCodex", () => ({
-  conectarLoginCodex: conectar,
-  desconectarLoginCodexAgora: desconectar,
+  conectarLoginCodex: connect,
+  desconectarLoginCodexAgora: disconnect,
 }));
 
-describe("o painel de conexão da empresa", () => {
-  it("mostra o aviso SIWC, o campo de colagem e o estado da conta", () => {
+describe("the company connection panel", () => {
+  it("shows SIWC notice, paste field and account status", () => {
     render(
       <PainelDeLoginCodex url="https://auth.openai.com/api/accounts/authorize?x=1" codeVerifier={"v".repeat(60)} conectado={false} validada={false} siwcAutorizado={false} />,
     );
@@ -29,7 +29,7 @@ describe("o painel de conexão da empresa", () => {
     cleanup();
   });
 
-  it("diz que a conta conectada é DA EMPRESA e oferece desconectar", () => {
+  it("says that the connected account belongs to the COMPANY and offers to disconnect", () => {
     render(
       <PainelDeLoginCodex url="u" codeVerifier={"v".repeat(60)} conectado={true} validada={true} siwcAutorizado={true} />,
     );
@@ -40,7 +40,7 @@ describe("o painel de conexão da empresa", () => {
     cleanup();
   });
 
-  it("identifica um login legado que precisa ser reconectado com SIWC", () => {
+  it("identifies a legacy login that needs to be reconnected with SIWC", () => {
     render(
       <PainelDeLoginCodex url="u" codeVerifier={"v".repeat(60)} conectado={true} validada={true} siwcAutorizado={false} />,
     );
@@ -50,41 +50,41 @@ describe("o painel de conexão da empresa", () => {
     cleanup();
   });
 
-  it("conecta com o código colado e desconecta pela mesma ação da empresa", async () => {
+  it("connects with the pasted code and disconnects using the same company action", async () => {
     render(
       <PainelDeLoginCodex url="u" codeVerifier={"v".repeat(60)} conectado={true} validada={true} siwcAutorizado={true} />,
     );
     await userEvent.type(screen.getByLabelText("Address where the browser stopped"), "abc");
     await userEvent.click(screen.getByRole("button", { name: "Connect" }));
-    await vi.waitFor(() => expect(conectar).toHaveBeenCalled());
-    const chamada = conectar.mock.calls[0]![0] as { codeVerifier: string };
-    expect(chamada.codeVerifier).toHaveLength(60);
+    await vi.waitFor(() => expect(connect).toHaveBeenCalled());
+    const call = connect.mock.calls[0]![0] as { codeVerifier: string };
+    expect(call.codeVerifier).toHaveLength(60);
 
     await userEvent.click(screen.getByRole("button", { name: "Disconnect" }));
-    await vi.waitFor(() => expect(desconectar).toHaveBeenCalled());
+    await vi.waitFor(() => expect(disconnect).toHaveBeenCalled());
     cleanup();
   });
 });
 
-describe("onde o painel e o interruptor moram (#1672, itens 1 e 6)", () => {
+describe("where the panel and switch live (#1672, items 1 and 6)", () => {
   const admin = readFileSync("app/admin/(protected)/sistema/page.tsx", "utf8");
   const creds = readFileSync("app/app/ai/credentials/page.tsx", "utf8");
   const form = readFileSync("app/admin/(protected)/sistema/_form.tsx", "utf8");
 
-  it("o interruptor do módulo continua em /admin/sistema", () => {
+  it("the module switch remains in /admin/system", () => {
     expect(form).toContain('modulo: "login_codex"');
     expect(form).toContain("When on, each company sees in Credentials the panel to connect its own Codex account.");
   });
 
-  it("o painel SAIU de /admin/sistema", () => {
+  it("the panel is LEFT from /admin/system", () => {
     expect(admin).not.toContain("PainelDeLoginCodex");
     expect(admin).not.toContain("criarSessaoPkce");
   });
 
-  it("o painel ENTROU em Credenciais, atrás do módulo da instalação", () => {
+  it("the ENTER panel under Credentials, behind the installation module", () => {
     expect(creds).toContain("PainelDeLoginCodex");
     expect(creds).toContain('moduloLigado(createAdminClient(), "login_codex")');
-    // A linha do login não é chave: some da lista de chaves e vai ao painel.
+
     expect(creds).toContain("PROVEDOR_POR_ASSINATURA");
   });
 });

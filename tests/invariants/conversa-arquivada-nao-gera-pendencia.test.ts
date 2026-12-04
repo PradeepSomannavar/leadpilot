@@ -5,107 +5,107 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_SESSION, seedGov, sql } from "./gov-helpers";
 
-const MARCADOR_INICIO = "-- ---- Índice de Atrito + DEMANDAS";
-/** Todo rótulo de bloco do apêndice tem esta forma; o próximo encerra o nosso. */
-const MARCADOR_PROXIMO = "\n-- ---- ";
+const MARCADOR_START = "-- ---- Índice de Atrito + DEMANDAS";
 
-/** O bloco do apêndice que o `update.sh` re-aplica, lido do arquivo de verdade. */
-function blocoDoApendice(): string {
+const MARCADOR_NEXT = "\n-- ---- ";
+
+
+function blockOfAppendix(): string {
   const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
-  const inicio = baseline.indexOf(MARCADOR_INICIO);
-  if (inicio < 0) {
+  const start = baseline.indexOf(MARCADOR_START);
+  if (start < 0) {
     throw new Error(
-      `marcador ${MARCADOR_INICIO} não encontrado em supabase/baseline.sql — ` +
+      `marcador ${MARCADOR_START} não encontrado em supabase/baseline.sql — ` +
         "a extração não pode devolver bloco vazio em silêncio",
     );
   }
-  const fim = baseline.indexOf(MARCADOR_PROXIMO, inicio + MARCADOR_INICIO.length);
-  const bloco = fim < 0 ? baseline.slice(inicio) : baseline.slice(inicio, fim);
-  // Sem estas conferências, um bloco truncado passaria como "não derivou nada".
-  if (!/insert into public\.demandas/.test(bloco)) {
+  const end = baseline.indexOf(MARCADOR_NEXT, start + MARCADOR_START.length);
+  const block = end < 0 ? baseline.slice(start) : baseline.slice(start, end);
+
+  if (!/insert into public\.demandas/.test(block)) {
     throw new Error("bloco extraído não contém o insert de demandas (extração quebrada)");
   }
-  if (!/'derivada'/.test(bloco)) {
+  if (!/'derivada'/.test(block)) {
     throw new Error("bloco extraído não contém o backfill R2 (extração quebrada)");
   }
-  return bloco;
+  return block;
 }
 
-const SESSAO_2 = "2822aaaa-2222-4000-8000-000000000002";
+const SESSION_2 = "2822aaaa-2222-4000-8000-000000000002";
 const CT_OPEN = "2822aaaa-0000-4000-8000-000000000001";
 const CT_CLAIMED = "2822aaaa-0000-4000-8000-000000000002";
 const CT_CLOSED = "2822aaaa-0000-4000-8000-000000000003";
 const CT_RESOLVED = "2822aaaa-0000-4000-8000-000000000004";
-/** Conversa archived SEM demanda anterior: o caso vermelho sem a mudança. */
-const CT_ARQUIVADA = "2822aaaa-0000-4000-8000-000000000005";
-/** Contato cuja demanda nasceu na fala dos DOIS canais e foi arquivada depois. */
+
+const CT_ARCHIVED = "2822aaaa-0000-4000-8000-000000000005";
+
 const CT_COMPART = "2822aaaa-0000-4000-8000-000000000006";
 const CV_OPEN = "2822aaaa-1111-4000-8000-000000000001";
 const CV_CLAIMED = "2822aaaa-1111-4000-8000-000000000002";
 const CV_CLOSED = "2822aaaa-1111-4000-8000-000000000003";
 const CV_RESOLVED = "2822aaaa-1111-4000-8000-000000000004";
-const CV_ARQUIVADA = "2822aaaa-1111-4000-8000-000000000005";
+const CV_ARCHIVED = "2822aaaa-1111-4000-8000-000000000005";
 const CV_COMPART_1 = "2822aaaa-1111-4000-8000-000000000006";
 const CV_COMPART_2 = "2822aaaa-1111-4000-8000-000000000007";
 const MSG_COMPART_1 = "2822aaaa-3333-4000-8000-000000000001";
 const MSG_COMPART_2 = "2822aaaa-3333-4000-8000-000000000002";
-const MSG_REABERTA = "2822aaaa-3333-4000-8000-000000000003";
+const MSG_REOPENED = "2822aaaa-3333-4000-8000-000000000003";
 
 const CONTROLES: ReadonlyArray<readonly [string, string, string, string]> = [
-  // [contato, conversa, estado esperado da derivada, desfecho esperado]
+
   [CT_OPEN, CV_OPEN, "aberta", ""],
   [CT_CLAIMED, CV_CLAIMED, "aberta", ""],
   [CT_CLOSED, CV_CLOSED, "encerrada", "resolvida"],
   [CT_RESOLVED, CV_RESOLVED, "resolvida", "resolvida"],
 ];
-const CONTATOS_CONTROLE = CONTROLES.map(([ct]) => `'${ct}'`).join(", ");
-const TODOS_CONTATOS = `${CONTATOS_CONTROLE}, '${CT_ARQUIVADA}', '${CT_COMPART}'`;
-const TODAS_CONVERSAS = `'${CV_OPEN}', '${CV_CLAIMED}', '${CV_CLOSED}', '${CV_RESOLVED}', '${CV_ARQUIVADA}', '${CV_COMPART_1}', '${CV_COMPART_2}'`;
+const CONTACTS_CONTROL = CONTROLES.map(([ct]) => `'${ct}'`).join(", ");
+const ALL_CONTACTS = `${CONTACTS_CONTROL}, '${CT_ARCHIVED}', '${CT_COMPART}'`;
+const ALL_CONVERSATIONS = `'${CV_OPEN}', '${CV_CLAIMED}', '${CV_CLOSED}', '${CV_RESOLVED}', '${CV_ARCHIVED}', '${CV_COMPART_1}', '${CV_COMPART_2}'`;
 
-function medir(rotina: { antes?: string; depois: string }): Record<string, string> {
-  const bloco = blocoDoApendice();
-  const saida = sql(`
+function measure(routine: { antes?: string; depois: string }): Record<string, string> {
+  const block = blockOfAppendix();
+  const output = sql(`
     begin;
-    ${rotina.antes ?? ""}
-    ${bloco}
-    ${rotina.depois}
+    ${routine.antes ?? ""}
+    ${block}
+    ${routine.depois}
     rollback;
   `);
-  const medidas: Record<string, string> = {};
-  for (const linha of saida.split("\n")) {
-    const [chave, ...resto] = linha.split("|");
-    // Hífen entra na chave: os rótulos dos controles embutem o UUID do contato.
-    if (chave !== undefined && resto.length > 0 && /^[a-z0-9_-]+$/.test(chave.trim())) {
-      medidas[chave.trim()] = resto.join("|").trim();
+  const measurements: Record<string, string> = {};
+  for (const row of output.split("\n")) {
+    const [key, ...rest] = row.split("|");
+
+    if (key !== undefined && rest.length > 0 && /^[a-z0-9_-]+$/.test(key.trim())) {
+      measurements[key.trim()] = rest.join("|").trim();
     }
   }
-  return medidas;
+  return measurements;
 }
 
-/** Contagem de demandas do contato, sem transação (estado comprometido do seed). */
-function demandasAgora(contato: string): number {
-  const out = sql(`select count(*) from public.demandas where contact_id = '${contato}';`);
-  const ultima = out.split("\n").pop() ?? "";
-  if (!/^\d+$/.test(ultima.trim())) throw new Error(`contagem inesperada: ${out}`);
-  return Number(ultima.trim());
+
+function requestsNow(contact: string): number {
+  const out = sql(`select count(*) from public.demandas where contact_id = '${contact}';`);
+  const last = out.split("\n").pop() ?? "";
+  if (!/^\d+$/.test(last.trim())) throw new Error(`contagem inesperada: ${out}`);
+  return Number(last.trim());
 }
 
 beforeAll(() => {
   seedGov();
   sql(`
-    delete from public.messages where conversation_id in (${TODAS_CONVERSAS});
-    delete from public.demanda_conversas where conversation_id in (${TODAS_CONVERSAS});
-    delete from public.demandas where contact_id in (${TODOS_CONTATOS});
-    delete from public.conversations where id in (${TODAS_CONVERSAS});
-    delete from public.contacts where id in (${TODOS_CONTATOS});
-    delete from public.channel_sessions where id = '${SESSAO_2}';
+    delete from public.messages where conversation_id in (${ALL_CONVERSATIONS});
+    delete from public.demanda_conversas where conversation_id in (${ALL_CONVERSATIONS});
+    delete from public.demandas where contact_id in (${ALL_CONTACTS});
+    delete from public.conversations where id in (${ALL_CONVERSATIONS});
+    delete from public.contacts where id in (${ALL_CONTACTS});
+    delete from public.channel_sessions where id = '${SESSION_2}';
 
     insert into public.contacts (id, organization_id, display_name) values
       ('${CT_OPEN}', '${GOV_ORG}', '2822 controle open'),
       ('${CT_CLAIMED}', '${GOV_ORG}', '2822 controle claimed'),
       ('${CT_CLOSED}', '${GOV_ORG}', '2822 controle closed'),
       ('${CT_RESOLVED}', '${GOV_ORG}', '2822 controle resolved'),
-      ('${CT_ARQUIVADA}', '${GOV_ORG}', '2822 arquivada sem demanda'),
+      ('${CT_ARCHIVED}', '${GOV_ORG}', '2822 arquivada sem demanda'),
       ('${CT_COMPART}', '${GOV_ORG}', '2822 demanda compartilhada');
 
     -- DO + exception (não ON CONFLICT): channel_sessions tem unique DEFERRABLE
@@ -113,7 +113,7 @@ beforeAll(() => {
     -- seedGov.
     do $gov$ begin
       insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
-        values ('${SESSAO_2}', '${GOV_ORG}', 'gov-inv-2822', '\\x00'::bytea);
+        values ('${SESSION_2}', '${GOV_ORG}', 'gov-inv-2822', '\\x00'::bytea);
     exception when unique_violation then null; end $gov$;
 
     -- Todas nascem 'open'; os estados terminais chegam pelo MESMO comando
@@ -126,9 +126,9 @@ beforeAll(() => {
       ('${CV_CLAIMED}', '${GOV_ORG}', '${CT_CLAIMED}', '${GOV_SESSION}', 'open'),
       ('${CV_CLOSED}', '${GOV_ORG}', '${CT_CLOSED}', '${GOV_SESSION}', 'open'),
       ('${CV_RESOLVED}', '${GOV_ORG}', '${CT_RESOLVED}', '${GOV_SESSION}', 'open'),
-      ('${CV_ARQUIVADA}', '${GOV_ORG}', '${CT_ARQUIVADA}', '${GOV_SESSION}', 'open'),
+      ('${CV_ARCHIVED}', '${GOV_ORG}', '${CT_ARCHIVED}', '${GOV_SESSION}', 'open'),
       ('${CV_COMPART_1}', '${GOV_ORG}', '${CT_COMPART}', '${GOV_SESSION}', 'open'),
-      ('${CV_COMPART_2}', '${GOV_ORG}', '${CT_COMPART}', '${SESSAO_2}', 'open');
+      ('${CV_COMPART_2}', '${GOV_ORG}', '${CT_COMPART}', '${SESSION_2}', 'open');
 
     -- A demanda compartilhada nasce pelo caminho NATIVO: a mensagem no canal 1
     -- dispara trg_demanda_abre_no_inbound → fn_service_inbound, que cria a
@@ -157,29 +157,29 @@ beforeAll(() => {
     insert into public.messages
       (id, organization_id, conversation_id, channel_session_id, contact_id,
        type, direction, status, sent_via, body, sent_at)
-    values ('${MSG_COMPART_2}', '${GOV_ORG}', '${CV_COMPART_2}', '${SESSAO_2}', '${CT_COMPART}',
+    values ('${MSG_COMPART_2}', '${GOV_ORG}', '${CV_COMPART_2}', '${SESSION_2}', '${CT_COMPART}',
             'text', 'inbound', 'received', 'ai', 'mudei de canal, sigo no mesmo pedido', clock_timestamp());
 
     select public.fn_service_status('${GOV_ORG}', '${CV_CLAIMED}', 'claimed', null);
     select public.fn_service_status('${GOV_ORG}', '${CV_CLOSED}', 'closed', null);
     select public.fn_service_status('${GOV_ORG}', '${CV_RESOLVED}', 'resolved', null);
-    select public.fn_service_status('${GOV_ORG}', '${CV_ARQUIVADA}', 'archived', null);
+    select public.fn_service_status('${GOV_ORG}', '${CV_ARCHIVED}', 'archived', null);
     select public.fn_service_status('${GOV_ORG}', '${CV_COMPART_1}', 'archived', null);
     select public.fn_service_status('${GOV_ORG}', '${CV_COMPART_2}', 'archived', null);
   `);
 });
 
-describe("o backfill do baseline não transforma conversa arquivada em pendência", () => {
-  it("precondição: o cenário está montado como a teste supõe", () => {
-    // Sem isto, fixture que não semeou nada faria as asserções seguintes
-    // passarem com 0 == 0 — verde por não medir.
+describe("baseline backfill does not transform archived conversation into pending", () => {
+  it("precondition: the scenario is set up as the test assumes", () => {
+
+
     for (const [ct] of CONTROLES) {
-      expect(demandasAgora(ct), `controle ${ct} não pode ter demanda antes do backfill`).toBe(0);
+      expect(requestsNow(ct), `controle ${ct} não pode ter demanda antes do backfill`).toBe(0);
     }
-    expect(demandasAgora(CT_ARQUIVADA), "a arquivada já tinha demanda antes do backfill").toBe(0);
-    // A compartilhada: UMA demanda nativa, dois vínculos, arquivada nos dois
-    // canais — a foto que o backfill vai encontrar.
-    expect(demandasAgora(CT_COMPART)).toBe(1);
+    expect(requestsNow(CT_ARCHIVED), "a arquivada já tinha demanda antes do backfill").toBe(0);
+
+
+    expect(requestsNow(CT_COMPART)).toBe(1);
     expect(
       Number(
         sql(`select count(*) from public.demanda_conversas dc
@@ -192,8 +192,8 @@ describe("o backfill do baseline não transforma conversa arquivada em pendênci
     ).toEqual(["archived", "archived"]);
   });
 
-  it("1. controle: open/claimed/closed/resolved SEM demanda anterior continuam virando demanda", () => {
-    const m = medir({
+  it("1. control: open/claimed/closed/resolved WITHOUT previous demand continues to become demand", () => {
+    const m = measure({
       depois: CONTROLES.map(
         ([ct]) => `
           select 'qtd_${ct}', count(*)::text from public.demandas where contact_id = '${ct}';
@@ -203,23 +203,23 @@ describe("o backfill do baseline não transforma conversa arquivada em pendênci
         `,
       ).join("\n"),
     });
-    for (const [ct, , estado, desfecho] of CONTROLES) {
-      expect(m[`qtd_${ct}`], `conversa ${estado} do controle ${ct} ficou sem demanda`).toBe("1");
-      expect(m[`estado_${ct}`]).toBe(estado);
-      // Desfecho NULL vira 'sem-demanda' no coalesce do select — separar
-      // "não tinha desfecho" de "a contagem não achou linha nenhuma".
-      expect(m[`desfecho_${ct}`]).toBe(desfecho === "" ? "sem-demanda" : desfecho);
+    for (const [ct, , state, outcome] of CONTROLES) {
+      expect(m[`qtd_${ct}`], `conversa ${state} do controle ${ct} ficou sem demanda`).toBe("1");
+      expect(m[`estado_${ct}`]).toBe(state);
+
+
+      expect(m[`desfecho_${ct}`]).toBe(outcome === "" ? "sem-demanda" : outcome);
       expect(m[`origem_${ct}`]).toBe("derivada");
     }
   });
 
-  it("2. o guard: conversa archived SEM demanda anterior NÃO vira pendência", () => {
-    const m = medir({
+  it("2. the guard: archived conversation WITHOUT previous demand DOES NOT become pending", () => {
+    const m = measure({
       depois: `
-        select 'qtd', count(*)::text from public.demandas where contact_id = '${CT_ARQUIVADA}';
+        select 'qtd', count(*)::text from public.demandas where contact_id = '${CT_ARCHIVED}';
         select 'vinculos', count(*)::text from public.demanda_conversas dc
           join public.demandas d on d.id = dc.demanda_id
-         where d.contact_id = '${CT_ARQUIVADA}';
+         where d.contact_id = '${CT_ARCHIVED}';
       `,
     });
     expect(
@@ -229,86 +229,86 @@ describe("o backfill do baseline não transforma conversa arquivada em pendênci
     expect(m.vinculos).toBe("0");
   });
 
-  it("3. reaplicar o backfill (o update.sh de todo clone) não muda nada", () => {
-    const bloco = blocoDoApendice();
-    const saida = sql(`
+  it("3. reapplying the backfill (the update.sh of every clone) doesn't change anything", () => {
+    const block = blockOfAppendix();
+    const output = sql(`
       begin;
-      ${bloco}
+      ${block}
       select 'primeira_' || x.rotulo, x.v from (
-        select 'total' rotulo, count(*)::text v from public.demandas where contact_id in (${CONTATOS_CONTROLE})
+        select 'total' rotulo, count(*)::text v from public.demandas where contact_id in (${CONTACTS_CONTROL})
         union all
-        select 'arquivada', count(*)::text from public.demandas where contact_id = '${CT_ARQUIVADA}'
+        select 'arquivada', count(*)::text from public.demandas where contact_id = '${CT_ARCHIVED}'
         union all
         select 'compart', count(*)::text from public.demandas where contact_id = '${CT_COMPART}'
       ) x;
-      ${bloco}
+      ${block}
       select 'segunda_' || x.rotulo, x.v from (
-        select 'total' rotulo, count(*)::text v from public.demandas where contact_id in (${CONTATOS_CONTROLE})
+        select 'total' rotulo, count(*)::text v from public.demandas where contact_id in (${CONTACTS_CONTROL})
         union all
-        select 'arquivada', count(*)::text from public.demandas where contact_id = '${CT_ARQUIVADA}'
+        select 'arquivada', count(*)::text from public.demandas where contact_id = '${CT_ARCHIVED}'
         union all
         select 'compart', count(*)::text from public.demandas where contact_id = '${CT_COMPART}'
       ) x;
       rollback;
     `);
-    const medidas: Record<string, string> = {};
-    for (const linha of saida.split("\n")) {
-      const [chave, valor] = linha.split("|");
-      if (chave && valor !== undefined && /^[a-z0-9_-]+$/.test(chave.trim())) {
-        medidas[chave.trim()] = valor.trim();
+    const measurements: Record<string, string> = {};
+    for (const row of output.split("\n")) {
+      const [key, value] = row.split("|");
+      if (key && value !== undefined && /^[a-z0-9_-]+$/.test(key.trim())) {
+        measurements[key.trim()] = value.trim();
       }
     }
-    expect(medidas.primeira_total, "a primeira passada derivou as 4 demandas dos controles").toBe("4");
-    expect(medidas.segunda_total, "reaplicar dobrou as demandas dos controles").toBe(medidas.primeira_total);
-    expect(medidas.segunda_arquivada, "reaplicar derivou demanda para a arquivada").toBe(medidas.primeira_arquivada);
-    expect(medidas.primeira_arquivada).toBe("0");
-    expect(medidas.segunda_compart, "reaplicar mexeu na demanda compartilhada").toBe(medidas.primeira_compart);
-    expect(medidas.primeira_compart).toBe("1");
+    expect(measurements.primeira_total, "a primeira passada derivou as 4 demandas dos controles").toBe("4");
+    expect(measurements.segunda_total, "reaplicar dobrou as demandas dos controles").toBe(measurements.primeira_total);
+    expect(measurements.segunda_arquivada, "reaplicar derivou demanda para a arquivada").toBe(measurements.primeira_arquivada);
+    expect(measurements.primeira_arquivada).toBe("0");
+    expect(measurements.segunda_compart, "reaplicar mexeu na demanda compartilhada").toBe(measurements.primeira_compart);
+    expect(measurements.primeira_compart).toBe("1");
   });
 
-  it("4. a demanda ANTERIOR compartilhada em 2 canais + card fica intacta", () => {
-    const snapshot = (prefixo: string) => `
-      select '${prefixo}_qtd', count(*)::text from public.demandas where contact_id = '${CT_COMPART}';
-      select '${prefixo}_id', coalesce(min(d.id::text), 'nenhuma') from public.demandas d where d.contact_id = '${CT_COMPART}';
-      select '${prefixo}_estado', coalesce(min(d.estado), 'nenhuma') from public.demandas d where d.contact_id = '${CT_COMPART}';
-      select '${prefixo}_proximo', coalesce(min(d.proximo_passo), 'nulo') from public.demandas d where d.contact_id = '${CT_COMPART}';
-      select '${prefixo}_vinculos', count(*)::text from public.demanda_conversas dc
+  it("4. the PREVIOUS demand shared on 2 channels + card remains intact", () => {
+    const snapshot = (prefix: string) => `
+      select '${prefix}_qtd', count(*)::text from public.demandas where contact_id = '${CT_COMPART}';
+      select '${prefix}_id', coalesce(min(d.id::text), 'nenhuma') from public.demandas d where d.contact_id = '${CT_COMPART}';
+      select '${prefix}_estado', coalesce(min(d.estado), 'nenhuma') from public.demandas d where d.contact_id = '${CT_COMPART}';
+      select '${prefix}_proximo', coalesce(min(d.proximo_passo), 'nulo') from public.demandas d where d.contact_id = '${CT_COMPART}';
+      select '${prefix}_vinculos', count(*)::text from public.demanda_conversas dc
         join public.demandas d on d.id = dc.demanda_id
        where d.contact_id = '${CT_COMPART}';
-      select '${prefixo}_card1', coalesce(max(current_demanda_id::text), 'nulo') from public.conversations where id = '${CV_COMPART_1}';
-      select '${prefixo}_card2', coalesce(max(current_demanda_id::text), 'nulo') from public.conversations where id = '${CV_COMPART_2}';
-      select '${prefixo}_msg1', coalesce(max(demanda_id::text), 'nulo') from public.messages where id = '${MSG_COMPART_1}';
-      select '${prefixo}_msg2', coalesce(max(demanda_id::text), 'nulo') from public.messages where id = '${MSG_COMPART_2}';
+      select '${prefix}_card1', coalesce(max(current_demanda_id::text), 'nulo') from public.conversations where id = '${CV_COMPART_1}';
+      select '${prefix}_card2', coalesce(max(current_demanda_id::text), 'nulo') from public.conversations where id = '${CV_COMPART_2}';
+      select '${prefix}_msg1', coalesce(max(demanda_id::text), 'nulo') from public.messages where id = '${MSG_COMPART_1}';
+      select '${prefix}_msg2', coalesce(max(demanda_id::text), 'nulo') from public.messages where id = '${MSG_COMPART_2}';
     `;
-    const m = medir({ antes: snapshot("antes"), depois: snapshot("depois") });
-    for (const campo of ["qtd", "id", "estado", "proximo", "vinculos", "card1", "card2", "msg1", "msg2"]) {
+    const m = measure({ antes: snapshot("antes"), depois: snapshot("depois") });
+    for (const field of ["qtd", "id", "estado", "proximo", "vinculos", "card1", "card2", "msg1", "msg2"]) {
       expect(
-        m[`depois_${campo}`],
-        `o backfill reescreveu '${campo}' da demanda compartilhada — o conserto é na origem, não em dado que já existia`,
-      ).toBe(m[`antes_${campo}`]);
+        m[`depois_${field}`],
+        `o backfill reescreveu '${field}' da demanda compartilhada — o conserto é na origem, não em dado que já existia`,
+      ).toBe(m[`antes_${field}`]);
     }
     expect(m.depois_qtd).toBe("1");
     expect(m.depois_vinculos).toBe("2");
   });
 
-  it("5. mensagem nova na arquivada reabre pelo caminho nativo e nasce no tenant certo", () => {
-    const m = medir({
+  it("5. new message in the archive reopens via the native path and is created in the right tenant", () => {
+    const m = measure({
       depois: `
         insert into public.messages
           (id, organization_id, conversation_id, channel_session_id, contact_id,
            type, direction, status, sent_via, body, sent_at)
-        values ('${MSG_REABERTA}', '${GOV_ORG}', '${CV_ARQUIVADA}', '${GOV_SESSION}', '${CT_ARQUIVADA}',
+        values ('${MSG_REOPENED}', '${GOV_ORG}', '${CV_ARCHIVED}', '${GOV_SESSION}', '${CT_ARCHIVED}',
                 'text', 'inbound', 'received', 'ai', 'voltei, preciso disso de novo', clock_timestamp());
-        select 'status', status from public.conversations where id = '${CV_ARQUIVADA}';
-        select 'org_conversa', organization_id::text from public.conversations where id = '${CV_ARQUIVADA}';
-        select 'qtd', count(*)::text from public.demandas where contact_id = '${CT_ARQUIVADA}';
-        select 'derivadas', count(*)::text from public.demandas where contact_id = '${CT_ARQUIVADA}' and origem = 'derivada';
+        select 'status', status from public.conversations where id = '${CV_ARCHIVED}';
+        select 'org_conversa', organization_id::text from public.conversations where id = '${CV_ARCHIVED}';
+        select 'qtd', count(*)::text from public.demandas where contact_id = '${CT_ARCHIVED}';
+        select 'derivadas', count(*)::text from public.demandas where contact_id = '${CT_ARCHIVED}' and origem = 'derivada';
         select 'inbound_id', id::text from public.demandas
-         where contact_id = '${CT_ARQUIVADA}' and origem = 'inbound';
+         where contact_id = '${CT_ARCHIVED}' and origem = 'inbound';
         select 'inbound_org', organization_id::text from public.demandas
-         where contact_id = '${CT_ARQUIVADA}' and origem = 'inbound';
-        select 'card', coalesce(max(current_demanda_id::text), 'nulo') from public.conversations where id = '${CV_ARQUIVADA}';
-        select 'msg', coalesce(max(demanda_id::text), 'nulo') from public.messages where id = '${MSG_REABERTA}';
+         where contact_id = '${CT_ARCHIVED}' and origem = 'inbound';
+        select 'card', coalesce(max(current_demanda_id::text), 'nulo') from public.conversations where id = '${CV_ARCHIVED}';
+        select 'msg', coalesce(max(demanda_id::text), 'nulo') from public.messages where id = '${MSG_REOPENED}';
       `,
     });
     expect(m.status, "a reabertura nativa não tirou a conversa do archived").toBe("open");

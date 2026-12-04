@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { lerJornadaDoBanco, RECUSA_PARA_O_CLIENTE } from "@/lib/agenda/jornada";
 
-describe("o que o banco devolve de verdade", () => {
-  it("`{}` — o DEFAULT da coluna — vira jornada válida sem horário publicado", () => {
+describe("what the bank actually returns", () => {
+  it("`{}` — the DEFAULT of the column — becomes a valid journey without a published time", () => {
     const r = lerJornadaDoBanco({});
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -11,7 +11,7 @@ describe("o que o banco devolve de verdade", () => {
     expect(r.publicouHorarios).toBe(false);
   });
 
-  it("`windows` ausente não explode, e o fuso NÃO vem da máquina", () => {
+  it("`windows` absent does not explode, and the spindle does NOT come from the machine", () => {
     const r = lerJornadaDoBanco({ timezone: "America/Manaus" });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -19,7 +19,7 @@ describe("o que o banco devolve de verdade", () => {
     expect(r.jornada.windows).toEqual([]);
   });
 
-  it("TIMEZONE AUSENTE cai no padrão declarado, e nunca no fuso do processo", () => {
+  it("TIMEZONE MISSING falls in the declared pattern, and never in the process zone", () => {
     const r = lerJornadaDoBanco({ windows: [{ dow: 1, start: "09:00", end: "18:00" }] });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -31,92 +31,92 @@ describe("o que o banco devolve de verdade", () => {
     );
   });
 
-  it("publicouHorarios distingue 'não publiquei' de 'não tenho vaga'", () => {
-    const vazia = lerJornadaDoBanco({});
-    expect(vazia.ok && vazia.publicouHorarios).toBe(false);
-    const cheia = lerJornadaDoBanco({ windows: [{ dow: 1, start: "09:00", end: "18:00" }] });
-    expect(cheia.ok && cheia.publicouHorarios).toBe(true);
+  it("publishedHorarios distinguishes 'I didn't publish' from 'I don't have a vacancy'", () => {
+    const empty = lerJornadaDoBanco({});
+    expect(empty.ok && empty.publicouHorarios).toBe(false);
+    const full = lerJornadaDoBanco({ windows: [{ dow: 1, start: "09:00", end: "18:00" }] });
+    expect(full.ok && full.publicouHorarios).toBe(true);
   });
 });
 
-describe("o que o banco pode devolver e NÃO pode passar", () => {
-  it("`windows: null` é recusado, e com motivo legível", () => {
-    // É representável no jsonb, e um `parse` viraria 500 na rota.
+describe("what the bank can return and CANNOT pass", () => {
+  it("`windows: null` is refused, and with a legible reason", () => {
+
     const r = lerJornadaDoBanco({ timezone: "UTC", windows: null });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.motivoParaOperador).toMatch(/array/i);
   });
 
-  it("fuso com acento é recusado — o erro que já custou um bug a esta base", () => {
+  it("zone with accent is rejected — the error that already caused this database a bug", () => {
     const r = lerJornadaDoBanco({ timezone: "America/Asunción", windows: [] });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.motivoParaOperador).toMatch(/invalid time zone \(e\.g\.:/i);
   });
 
-  it("janela invertida é recusada", () => {
+  it("inverted window is refused", () => {
     const r = lerJornadaDoBanco({ timezone: "UTC", windows: [{ dow: 1, start: "18:00", end: "09:00" }] });
     expect(r.ok).toBe(false);
   });
 
-  it("recusa NUNCA vira lista vazia silenciosa — o motivo sempre acompanha", () => {
-    for (const ruim of [{ windows: null }, { timezone: "X/Y", windows: [] }, { timezone: "UTC", windows: [{ dow: 9, start: "09:00", end: "10:00" }] }]) {
-      const r = lerJornadaDoBanco(ruim);
+  it("refusal NEVER becomes a silent empty list — the reason always follows", () => {
+    for (const bad of [{ windows: null }, { timezone: "X/Y", windows: [] }, { timezone: "UTC", windows: [{ dow: 9, start: "09:00", end: "10:00" }] }]) {
+      const r = lerJornadaDoBanco(bad);
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.motivoParaOperador.length).toBeGreaterThan(0);
     }
   });
 
-  it("null e undefined — a linha que não existe — são recusados sem explodir", () => {
+  it("null and undefined — the line that doesn't exist — are rejected without exploding", () => {
     expect(lerJornadaDoBanco(null).ok).toBe(false);
     expect(lerJornadaDoBanco(undefined).ok).toBe(false);
   });
 
-  it("a linha ausente diz ONDE configurar, e não vaza o jargão do Zod", () => {
-    for (const semLinha of [lerJornadaDoBanco(null), lerJornadaDoBanco(undefined)]) {
-      expect(semLinha.ok).toBe(false);
-      if (semLinha.ok) continue;
-      expect(semLinha.motivoParaOperador).toMatch(/Team/i);
-      expect(semLinha.motivoParaOperador).toContain("Team → Service");
-      expect(semLinha.motivoParaOperador).not.toMatch(/expected|received|\bundefined\b/i);
+  it("missing line tells WHERE to configure, and doesn't leak Zod jargon", () => {
+    for (const withoutRow of [lerJornadaDoBanco(null), lerJornadaDoBanco(undefined)]) {
+      expect(withoutRow.ok).toBe(false);
+      if (withoutRow.ok) continue;
+      expect(withoutRow.motivoParaOperador).toMatch(/Team/i);
+      expect(withoutRow.motivoParaOperador).toContain("Team → Service");
+      expect(withoutRow.motivoParaOperador).not.toMatch(/expected|received|\bundefined\b/i);
     }
   });
 
-  it("'ainda não configurou' e 'configurou errado' não podem virar a mesma frase", () => {
-    const semLinha = lerJornadaDoBanco(undefined);
+  it("'has not yet configured' and 'configured incorrectly' cannot become the same sentence", () => {
+    const withoutRow = lerJornadaDoBanco(undefined);
     const corrompida = lerJornadaDoBanco({ windows: null });
-    expect(semLinha.ok).toBe(false);
+    expect(withoutRow.ok).toBe(false);
     expect(corrompida.ok).toBe(false);
-    if (semLinha.ok || corrompida.ok) return;
-    expect(semLinha.motivoParaOperador).not.toBe(corrompida.motivoParaOperador);
-    expect(semLinha.motivoParaOperador).not.toMatch(/is misconfigured:/i);
+    if (withoutRow.ok || corrompida.ok) return;
+    expect(withoutRow.motivoParaOperador).not.toBe(corrompida.motivoParaOperador);
+    expect(withoutRow.motivoParaOperador).not.toMatch(/is misconfigured:/i);
     expect(corrompida.motivoParaOperador).toMatch(/is misconfigured:/i);
   });
 });
 
-describe("o erro tem duas plateias, e elas não podem receber a mesma frase", () => {
-  it("o operador recebe o campo; o cliente final, não", () => {
+describe("the error has two audiences, and they cannot receive the same sentence", () => {
+  it("the operator receives the field; the end customer, not", () => {
     const r = lerJornadaDoBanco({ timezone: "America/Asunción", windows: [] });
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    // Quem vai corrigir precisa saber ONDE.
+
     expect(r.motivoParaOperador).toMatch(/timezone/);
-    // Quem está do outro lado do WhatsApp não pode receber nome de coluna.
+
     expect(r.motivoParaCliente).not.toMatch(/timezone|windows|zod|schema/i);
     expect(r.motivoParaCliente.length).toBeGreaterThan(0);
   });
 
-  it("NENHUM motivo para cliente vaza nome de campo, em nenhuma recusa", () => {
-    // Um comentário pedindo cuidado não é vigiado por ninguém; isto é.
-    for (const ruim of [
+  it("NO reason for client to leak field name, no refusal", () => {
+
+    for (const bad of [
       { windows: null },
       { timezone: "X/Y", windows: [] },
       { timezone: "UTC", windows: [{ dow: 9, start: "09:00", end: "10:00" }] },
       null,
       "nem objeto é",
     ]) {
-      const r = lerJornadaDoBanco(ruim);
+      const r = lerJornadaDoBanco(bad);
       expect(r.ok).toBe(false);
       if (!r.ok) {
         expect(r.motivoParaCliente).not.toMatch(
@@ -127,51 +127,51 @@ describe("o erro tem duas plateias, e elas não podem receber a mesma frase", ()
   });
 });
 
-describe("fusoSuposto — a distinção que o parse apaga", () => {
-  it("quem NUNCA configurou e quem ESCOLHEU São Paulo são indistinguíveis DEPOIS do parse", () => {
-    // Medido: os dois devolvem {timezone:"America/Sao_Paulo", windows:[]}.
-    // Por isso a marca é capturada antes, e não derivada do resultado.
-    const nunca = lerJornadaDoBanco({});
-    const escolheu = lerJornadaDoBanco({ timezone: "America/Sao_Paulo" });
-    expect(nunca.ok && escolheu.ok).toBe(true);
-    if (!nunca.ok || !escolheu.ok) return;
-    expect(nunca.jornada).toEqual(escolheu.jornada);
-    // …e mesmo assim o motor sabe qual é qual:
-    expect(nunca.fusoSuposto).toBe(true);
-    expect(escolheu.fusoSuposto).toBe(false);
+describe("fusoSupposed — the distinction that parse erases", () => {
+  it("those who NEVER configured it and those who CHOSE São Paulo are indistinguishable AFTER parse", () => {
+
+
+    const never = lerJornadaDoBanco({});
+    const chose = lerJornadaDoBanco({ timezone: "America/Sao_Paulo" });
+    expect(never.ok && chose.ok).toBe(true);
+    if (!never.ok || !chose.ok) return;
+    expect(never.jornada).toEqual(chose.jornada);
+
+    expect(never.fusoSuposto).toBe(true);
+    expect(chose.fusoSuposto).toBe(false);
   });
 
-  it("fuso em BRANCO é recusado, e não vira 'suposto' — medido, não suposto por mim", () => {
+  it("spindle in WHITE is rejected, and does not become 'assumed' — measured, not assumed by me", () => {
     const r = lerJornadaDoBanco({ timezone: "   ", windows: [] });
     expect(r.ok).toBe(false);
   });
 
-  it("a chave AUSENTE é o caso real da suposição", () => {
+  it("the ABSENT key is the real case of the assumption", () => {
     const r = lerJornadaDoBanco({ windows: [{ dow: 1, start: "09:00", end: "18:00" }] });
     expect(r.ok && r.fusoSuposto).toBe(true);
   });
 
-  it("quem escolheu OUTRO fuso obviamente não é suposição", () => {
+  it("whoever chose ANOTHER time zone is obviously not an assumption", () => {
     const r = lerJornadaDoBanco({ timezone: "America/Manaus", windows: [] });
     expect(r.ok && r.fusoSuposto).toBe(false);
   });
 });
 
-describe("a recusa para o cliente diz o que FAZER, não só o que não dá", () => {
-  it("proíbe as três saídas ruins que uma recusa apenas informativa deixaria à mão", () => {
+describe("refusal tells the client what to DO, not just what cannot be done", () => {
+  it("prohibits the three bad outcomes that an informational-only refusal would leave at hand", () => {
     expect(RECUSA_PARA_O_CLIENTE).toMatch(/Don't offer times and don't say it's fully booked — let them know someone from the team will confirm the time\./i);
     expect(RECUSA_PARA_O_CLIENTE).toMatch(/Don't offer times and don't say it's fully booked — let them know someone from the team will confirm the time\./i);
     expect(RECUSA_PARA_O_CLIENTE).toContain("someone from the team will confirm the time");
   });
 
-  it("é a MESMA frase que a leitura devolve — uma fonte, não uma cópia por consumidor", () => {
+  it("is the SAME sentence that the reading returns — one source, not one copy per consumer", () => {
     const r = lerJornadaDoBanco({ windows: null });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.motivoParaCliente).toBe(RECUSA_PARA_O_CLIENTE);
   });
 
-  it("e continua sem vazar nome de campo", () => {
+  it("and still without leaking field name", () => {
     expect(RECUSA_PARA_O_CLIENTE).not.toMatch(/\btimezone\b|\bwindows\b|`/i);
   });
 });

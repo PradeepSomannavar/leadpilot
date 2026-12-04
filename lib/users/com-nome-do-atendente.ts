@@ -1,4 +1,3 @@
-/** Acrescenta `assigned_to_user_name` às conversas que saem pela borda HTTP. */
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Conversation } from "@/lib/types/messaging";
@@ -11,27 +10,24 @@ export type ConversationComAtendente = Conversation & {
 
 export async function comNomeDoAtendente<
   T extends { assigned_to_user_id: string | null; assigned_to_user_name?: string | null },
->(orgId: string, conversas: T[]): Promise<Array<T & { assigned_to_user_name: string | null }>> {
-  // A coluna só sai para quem tem ou teve vínculo com a organização — a mesma
-  // regra de `nomesDosAtendentes`, numa consulta só para a página inteira. …
-  const ids = [...new Set(conversas.map((c) => c.assigned_to_user_id).filter((id): id is string => Boolean(id)))];
-  const membros =
+>(orgId: string, conversations: T[]): Promise<Array<T & { assigned_to_user_name: string | null }>> {
+  const ids = [...new Set(conversations.map((c) => c.assigned_to_user_id).filter((id): id is string => Boolean(id)))];
+  const members =
     ids.length > 0 && isServiceRoleConfigured()
       ? await membrosDaOrganizacao(createAdminClient(), orgId, ids)
       : new Set<string>();
 
-  // Só os casos inconsistentes (id sem nome) pagam o lookup — nunca a página inteira.
-  const inconsistentes = conversas
-    .filter((c) => c.assigned_to_user_id && membros.has(c.assigned_to_user_id) && !c.assigned_to_user_name)
+  const inconsistentItems = conversations
+    .filter((c) => c.assigned_to_user_id && members.has(c.assigned_to_user_id) && !c.assigned_to_user_name)
     .map((c) => c.assigned_to_user_id);
-  const nomesDeFallback =
-    inconsistentes.length > 0 ? await nomesDosAtendentes(orgId, inconsistentes) : new Map<string, string | null>();
+  const namesOfFallback =
+    inconsistentItems.length > 0 ? await nomesDosAtendentes(orgId, inconsistentItems) : new Map<string, string | null>();
 
-  return conversas.map((c) => ({
+  return conversations.map((c) => ({
     ...c,
     assigned_to_user_name:
-      c.assigned_to_user_id && membros.has(c.assigned_to_user_id)
-        ? (c.assigned_to_user_name ?? nomesDeFallback.get(c.assigned_to_user_id) ?? null)
+      c.assigned_to_user_id && members.has(c.assigned_to_user_id)
+        ? (c.assigned_to_user_name ?? namesOfFallback.get(c.assigned_to_user_id) ?? null)
         : null,
   }));
 }

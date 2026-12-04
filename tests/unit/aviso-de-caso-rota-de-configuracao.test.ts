@@ -30,10 +30,10 @@ const { POST: TESTE } = await import("@/app/api/v1/ai/cases/alerta/teste/route")
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const USER = "22222222-2222-4222-8222-222222222222";
-const CANAL = "33333333-3333-4333-8333-333333333333";
-const TELEFONE = "+5531998966398";
+const CHANNEL = "33333333-3333-4333-8333-333333333333";
+const PHONE = "+5531998966398";
 
-const ESTADO_VAZIO = {
+const STATE_EMPTY = {
   config: null,
   conexoes: [],
   avisos: [],
@@ -46,7 +46,7 @@ const ESTADO_VAZIO = {
   },
 };
 
-function sessao(role: Role = "admin") {
+function session(role: Role = "admin") {
   const user: AuthUser = {
     id: USER,
     email: "a@example.com",
@@ -64,8 +64,8 @@ function sessao(role: Role = "admin") {
   });
 }
 
-/** O client de sessão: um `rpc` que devolve o que o caso mandar, e um `from`. */
-function clienteDeSessao(opts: {
+
+function customerOfSession(opts: {
   rpc?: { data?: unknown; error?: { message: string } | null };
   config?: {
     channel_session_id: string | null;
@@ -96,34 +96,34 @@ function put(body: unknown) {
   });
 }
 
-const CORPO_OK = {
-  channel_session_id: CANAL,
-  telefone: TELEFONE,
+const BODY_OK = {
+  channel_session_id: CHANNEL,
+  telefone: PHONE,
   rotulo: "Ana's on-call shift",
   ligado: true,
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  sessao();
-  vi.mocked(lerEstadoDaTelaDeAviso).mockResolvedValue(ESTADO_VAZIO as never);
+  session();
+  vi.mocked(lerEstadoDaTelaDeAviso).mockResolvedValue(STATE_EMPTY as never);
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true, limit: 3, count: 1 } as never);
 });
 
-describe("GET — o estado da tela", () => {
-  it("exige admin", async () => {
-    sessao("manager");
+describe("GET — the state of the screen", () => {
+  it("requires admin", async () => {
+    session("manager");
     const r = await GET(new NextRequest("http://localhost/api/v1/ai/cases/alerta"));
     expect(r.status).toBe(403);
     expect(lerEstadoDaTelaDeAviso).not.toHaveBeenCalled();
   });
 
-  it("devolve o estado inteiro numa consulta só", async () => {
-    clienteDeSessao({});
+  it("returns the entire state in a single query", async () => {
+    customerOfSession({});
     const r = await GET(new NextRequest("http://localhost/api/v1/ai/cases/alerta"));
     expect(r.status).toBe(200);
-    const corpo = (await r.json()) as { data: typeof ESTADO_VAZIO };
-    expect(Object.keys(corpo.data).sort()).toEqual([
+    const bodyLocal = (await r.json()) as { data: typeof STATE_EMPTY };
+    expect(Object.keys(bodyLocal.data).sort()).toEqual([
       "avisos",
       "conexoes",
       "config",
@@ -134,28 +134,28 @@ describe("GET — o estado da tela", () => {
   });
 });
 
-describe("PUT — salvar a configuração", () => {
-  it("exige admin", async () => {
-    sessao("manager");
-    expect((await PUT(put(CORPO_OK))).status).toBe(403);
+describe("PUT — save the configuration", () => {
+  it("requires admin", async () => {
+    session("manager");
+    expect((await PUT(put(BODY_OK))).status).toBe(403);
   });
 
-  it("recusa corpo inválido antes de tocar o banco", async () => {
-    const { rpc } = clienteDeSessao({});
-    const r = await PUT(put({ ...CORPO_OK, telefone: "31998966398" }));
+  it("refuses invalid body before touching the bench", async () => {
+    const { rpc } = customerOfSession({});
+    const r = await PUT(put({ ...BODY_OK, telefone: "31998966398" }));
     expect(r.status).toBe(422);
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("chama o RPC pelo client de SESSÃO — ele lê `auth.uid()`", async () => {
-    const { rpc } = clienteDeSessao({});
-    await PUT(put(CORPO_OK));
+  it("calls RPC from the SESSION client — it reads `auth.uid()`", async () => {
+    const { rpc } = customerOfSession({});
+    await PUT(put(BODY_OK));
     expect(rpc).toHaveBeenCalledWith(
       "fn_definir_aviso_de_caso",
       expect.objectContaining({
         p_org: ORG,
-        p_channel: CANAL,
-        p_telefone: TELEFONE,
+        p_channel: CHANNEL,
+        p_telefone: PHONE,
         p_ligado: true,
         p_confirma_contato: false,
         p_resposta_whatsapp_habilitada: false,
@@ -163,129 +163,129 @@ describe("PUT — salvar a configuração", () => {
     );
   });
 
-  it("a chave `whatsapp` AUSENTE atravessa o corpo intacta (#3935)", async () => {
-    const MEMBRO = "44444444-4444-4444-8444-444444444444";
-    const { rpc } = clienteDeSessao({});
+  it("key `whatsapp` ABSENT passes through the body intact (#3935)", async () => {
+    const MEMBER = "44444444-4444-4444-8444-444444444444";
+    const { rpc } = customerOfSession({});
     await PUT(
       put({
-        ...CORPO_OK,
+        ...BODY_OK,
         destino_modo: "responsavel",
-        responsaveis: [{ user_id: MEMBRO }],
+        responsaveis: [{ user_id: MEMBER }],
       }),
     );
 
     const params = rpc.mock.calls[0] as unknown as [string, { p_responsaveis: unknown }];
-    expect(params[1].p_responsaveis).toEqual([{ user_id: MEMBRO }]);
-    // A auditoria conta quem RECEBEU número nesta gravação: a chave ausente não
-    // gravou nada, e contá-la mentiria num log append-only.
-    const auditado = vi.mocked(audit).mock.calls.at(-1)![0] as { metadata: Record<string, unknown> };
-    expect(auditado.metadata.membros_com_whatsapp).toBe(0);
-    // E o caminho explícito continua explícito: `null` chega como `null`.
-    const segundo = clienteDeSessao({});
+    expect(params[1].p_responsaveis).toEqual([{ user_id: MEMBER }]);
+
+
+    const audited = vi.mocked(audit).mock.calls.at(-1)![0] as { metadata: Record<string, unknown> };
+    expect(audited.metadata.membros_com_whatsapp).toBe(0);
+
+    const second = customerOfSession({});
     await PUT(
       put({
-        ...CORPO_OK,
+        ...BODY_OK,
         destino_modo: "responsavel",
-        responsaveis: [{ user_id: MEMBRO, whatsapp: null }],
+        responsaveis: [{ user_id: MEMBER, whatsapp: null }],
       }),
     );
-    const params2 = segundo.rpc.mock.calls[0] as unknown as [string, { p_responsaveis: unknown }];
-    expect(params2[1].p_responsaveis).toEqual([{ user_id: MEMBRO, whatsapp: null }]);
+    const params2 = second.rpc.mock.calls[0] as unknown as [string, { p_responsaveis: unknown }];
+    expect(params2[1].p_responsaveis).toEqual([{ user_id: MEMBER, whatsapp: null }]);
   });
 
-  it("a auditoria leva o número MASCARADO, e nunca o telefone inteiro", async () => {
-    clienteDeSessao({ rpc: { data: { trocou_numero: true, antes_ligado: false }, error: null } });
-    await PUT(put(CORPO_OK));
+  it("the audit takes the MASKED number, and never the entire phone", async () => {
+    customerOfSession({ rpc: { data: { trocou_numero: true, antes_ligado: false }, error: null } });
+    await PUT(put(BODY_OK));
 
-    const entrada = vi.mocked(audit).mock.calls[0]![0] as {
+    const entry = vi.mocked(audit).mock.calls[0]![0] as {
       action: string;
       metadata: Record<string, unknown>;
     };
-    expect(entrada.action).toBe("ai.case_alert_settings_changed");
-    expect(entrada.metadata.destino_mascarado).toBe("••••6398");
-    expect(entrada.metadata).toMatchObject({ trocou_numero: true, antes_ligado: false, depois_ligado: true });
-    // `api_audit_log` é append-only e a cascata de LGPD não o alcança: o que
-    // entra ali fica para sempre.
-    expect(JSON.stringify(entrada.metadata)).not.toContain("998966398");
+    expect(entry.action).toBe("ai.case_alert_settings_changed");
+    expect(entry.metadata.destino_mascarado).toBe("••••6398");
+    expect(entry.metadata).toMatchObject({ trocou_numero: true, antes_ligado: false, depois_ligado: true });
+
+
+    expect(JSON.stringify(entry.metadata)).not.toContain("998966398");
   });
 
-  it("a auditoria diz QUAL regra autorizou o destino (#3900)", async () => {
-    const ler = () =>
+  it("the audit says WHICH rule authorized the target (#3900)", async () => {
+    const read = () =>
       (vi.mocked(audit).mock.calls[0]![0] as { metadata: Record<string, unknown> }).metadata;
 
-    clienteDeSessao({
+    customerOfSession({
       rpc: { data: { trocou_numero: true, antes_ligado: true, destino_e_de_membro: true }, error: null },
     });
-    await PUT(put(CORPO_OK));
-    expect(ler().autorizacao_do_destino).toBe("membro_da_equipe");
+    await PUT(put(BODY_OK));
+    expect(read().autorizacao_do_destino).toBe("membro_da_equipe");
 
     vi.mocked(audit).mockClear();
-    clienteDeSessao({
+    customerOfSession({
       rpc: { data: { trocou_numero: true, antes_ligado: true, destino_e_de_membro: false }, error: null },
     });
-    await PUT(put({ ...CORPO_OK, confirma_contato: true }));
-    expect(ler().autorizacao_do_destino).toBe("confirmacao_explicita");
+    await PUT(put({ ...BODY_OK, confirma_contato: true }));
+    expect(read().autorizacao_do_destino).toBe("confirmacao_explicita");
   });
 
-  it("o número que já é de um cliente vira PERGUNTA, com código próprio", async () => {
-    clienteDeSessao({ rpc: { error: { message: "aviso_de_caso_numero_de_cliente" } } });
-    const r = await PUT(put(CORPO_OK));
+  it("the number that already belongs to a customer becomes a QUESTION, with its own code", async () => {
+    customerOfSession({ rpc: { error: { message: "aviso_de_caso_numero_de_cliente" } } });
+    const r = await PUT(put(BODY_OK));
     expect(r.status).toBe(422);
-    const corpo = (await r.json()) as { error: { code: string; message: string } };
-    expect(corpo.error.code).toBe("aviso_numero_de_cliente");
-    expect(corpo.error.message).toContain("If you continue, their messages stop reaching the CRM.");
-    // Pergunta não é efeito: nada foi salvo, e nada é auditado.
+    const bodyLocal = (await r.json()) as { error: { code: string; message: string } };
+    expect(bodyLocal.error.code).toBe("aviso_numero_de_cliente");
+    expect(bodyLocal.error.message).toContain("If you continue, their messages stop reaching the CRM.");
+
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("confirmado, o mesmo corpo passa com `p_confirma_contato`", async () => {
-    const { rpc } = clienteDeSessao({});
-    await PUT(put({ ...CORPO_OK, confirma_contato: true }));
+  it("confirmed, the same body passes with `p_confirma_contato`", async () => {
+    const { rpc } = customerOfSession({});
+    await PUT(put({ ...BODY_OK, confirma_contato: true }));
     expect(rpc).toHaveBeenCalledWith(
       "fn_definir_aviso_de_caso",
       expect.objectContaining({ p_confirma_contato: true }),
     );
   });
 
-  it("cada exceção do RPC tem um código e um status PRÓPRIOS", async () => {
-    const casos = [
+  it("each RPC exception has its own code and status", async () => {
+    const cases = [
       ["aviso_de_caso_forbidden", 403, "forbidden_role"],
       ["aviso_de_caso_mfa_required", 403, "mfa_required"],
       ["aviso_de_caso_telefone_invalido", 422, "validation_failed"],
       ["aviso_de_caso_canal_invalido", 422, "aviso_canal_invalido"],
       ["aviso_de_caso_numero_da_propria_org", 422, "aviso_numero_da_propria_org"],
     ] as const;
-    for (const [excecao, status, code] of casos) {
+    for (const [exception, status, code] of cases) {
       vi.clearAllMocks();
-      sessao();
-      clienteDeSessao({ rpc: { error: { message: `erro: ${excecao}` } } });
-      const r = await PUT(put(CORPO_OK));
-      expect(r.status, excecao).toBe(status);
-      expect(((await r.json()) as { error: { code: string } }).error.code, excecao).toBe(code);
+      session();
+      customerOfSession({ rpc: { error: { message: `erro: ${exception}` } } });
+      const r = await PUT(put(BODY_OK));
+      expect(r.status, exception).toBe(status);
+      expect(((await r.json()) as { error: { code: string } }).error.code, exception).toBe(code);
     }
   });
 
-  it("exceção desconhecida vira 500 genérico — nunca o texto cru do Postgres", async () => {
-    clienteDeSessao({ rpc: { error: { message: 'relation "x" does not exist' } } });
-    const r = await PUT(put(CORPO_OK));
+  it("unknown exception becomes generic 500 — never the raw Postgres text", async () => {
+    customerOfSession({ rpc: { error: { message: 'relation "x" does not exist' } } });
+    const r = await PUT(put(BODY_OK));
     expect(r.status).toBe(500);
-    const corpo = (await r.json()) as { error: { message: string } };
-    expect(corpo.error.message).not.toContain("relation");
+    const bodyLocal = (await r.json()) as { error: { message: string } };
+    expect(bodyLocal.error.message).not.toContain("relation");
   });
 });
 
-describe("POST /teste — o botão que manda de verdade", () => {
+describe("POST /test — the button that really sends", () => {
   const req = () => new NextRequest("http://localhost/api/v1/ai/cases/alerta/teste", { method: "POST" });
 
-  it("exige admin", async () => {
-    sessao("manager");
+  it("requires admin", async () => {
+    session("manager");
     expect((await TESTE(req())).status).toBe(403);
     expect(enviarAvisoDeTeste).not.toHaveBeenCalled();
   });
 
-  it("tem balde PRÓPRIO — cinco conferências consomem um quarto do dia do número", async () => {
+  it("has OWN bucket — five conferences consume a quarter of the number's day", async () => {
     vi.mocked(checkRateLimit).mockResolvedValue({ allowed: false, limit: 3, count: 4 } as never);
-    clienteDeSessao({ config: { channel_session_id: CANAL, telefone_destino: TELEFONE } });
+    customerOfSession({ config: { channel_session_id: CHANNEL, telefone_destino: PHONE } });
     const r = await TESTE(req());
     expect(r.status).toBe(429);
     expect(r.headers.get("Retry-After")).toBe("3600");
@@ -293,17 +293,17 @@ describe("POST /teste — o botão que manda de verdade", () => {
     expect(enviarAvisoDeTeste).not.toHaveBeenCalled();
   });
 
-  it("sem configuração SALVA não manda nada, e diz o que falta", async () => {
-    clienteDeSessao({ config: null });
+  it("without configuration SAVE does not send anything, and says what is missing", async () => {
+    customerOfSession({ config: null });
     const r = await TESTE(req());
     expect(r.status).toBe(422);
     expect(((await r.json()) as { error: { code: string } }).error.code).toBe("aviso_nao_configurado");
     expect(enviarAvisoDeTeste).not.toHaveBeenCalled();
   });
 
-  it("usa a configuração SALVA, não um corpo do cliente", async () => {
-    clienteDeSessao({
-      config: { channel_session_id: CANAL, telefone_destino: TELEFONE, resposta_whatsapp_habilitada: true },
+  it("uses the SAVED configuration, not a client body", async () => {
+    customerOfSession({
+      config: { channel_session_id: CHANNEL, telefone_destino: PHONE, resposta_whatsapp_habilitada: true },
     });
     vi.mocked(enviarAvisoDeTeste).mockResolvedValue({
       enviado: true,
@@ -313,41 +313,41 @@ describe("POST /teste — o botão que manda de verdade", () => {
     await TESTE(req());
     expect(vi.mocked(enviarAvisoDeTeste).mock.calls[0]![1]).toEqual({
       organizationId: ORG,
-      channelSessionId: CANAL,
-      telefone: TELEFONE,
+      channelSessionId: CHANNEL,
+      telefone: PHONE,
       respostaWhatsappHabilitada: true,
     });
   });
 
-  it("a recusa volta 200 com o motivo — ela É a resposta que o botão pediu", async () => {
-    clienteDeSessao({ config: { channel_session_id: CANAL, telefone_destino: TELEFONE } });
+  it("the refusal returns 200 with the reason — it is the answer that the button asked for", async () => {
+    customerOfSession({ config: { channel_session_id: CHANNEL, telefone_destino: PHONE } });
     vi.mocked(enviarAvisoDeTeste).mockResolvedValue({
       enviado: false,
       codigo: "teto_diario_do_numero",
     });
     const r = await TESTE(req());
-    // Num 4xx o motivo cairia no envelope de erro e a tela o trocaria por "erro
-    // inesperado", apagando a única informação que o clique produzia.
+
+
     expect(r.status).toBe(200);
     expect(((await r.json()) as { data: { codigo: string } }).data.codigo).toBe(
       "teto_diario_do_numero",
     );
   });
 
-  it("audita nos DOIS desfechos, com o número mascarado e o motivo", async () => {
-    clienteDeSessao({ config: { channel_session_id: CANAL, telefone_destino: TELEFONE } });
+  it("audits BOTH outcomes, with the number masked and the reason", async () => {
+    customerOfSession({ config: { channel_session_id: CHANNEL, telefone_destino: PHONE } });
     vi.mocked(enviarAvisoDeTeste).mockResolvedValue({ enviado: false, codigo: "canal_desconectado" });
     await TESTE(req());
-    const entrada = vi.mocked(audit).mock.calls[0]![0] as {
+    const entry = vi.mocked(audit).mock.calls[0]![0] as {
       action: string;
       metadata: Record<string, unknown>;
     };
-    expect(entrada.action).toBe("ai.case_alert_test_sent");
-    expect(entrada.metadata).toMatchObject({
+    expect(entry.action).toBe("ai.case_alert_test_sent");
+    expect(entry.metadata).toMatchObject({
       destino_mascarado: "••••6398",
       enviado: false,
       motivo: "canal_desconectado",
     });
-    expect(JSON.stringify(entrada.metadata)).not.toContain("998966398");
+    expect(JSON.stringify(entry.metadata)).not.toContain("998966398");
   });
 });

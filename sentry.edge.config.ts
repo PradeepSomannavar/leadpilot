@@ -10,9 +10,9 @@ const sentryDsn = resolveSentryDsn(process.env.SENTRY_DSN);
 Sentry.init({
   dsn: sentryDsn,
 
-  // No Sentry da comunidade, só erro (issue #100). Ver isCommunityDsn().
+
   tracesSampleRate: isCommunityDsn(sentryDsn) ? 0 : 1,
 
-  // Coleta restrita + scrub, num ponto só (Sentry 11 coleta amplo por default).
+
   ...opcoesDePrivacidade,
 });

@@ -7,16 +7,16 @@ vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() })
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
-// A tradução não é o assunto aqui: a chave em português é o texto.
+
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { ProdutosClient } from "@/app/app/products/_client";
 import { formatCents } from "@/lib/money";
 import type { Produto } from "@/lib/schemas/produtos";
 
-const TEXTOS = { titulo: "Products", subtitulo: "", vazio: "vazio", vazioDica: "" };
+const TEXTS = { titulo: "Products", subtitulo: "", vazio: "vazio", vazioDica: "" };
 
-function produto(over: Partial<Produto> = {}): Produto {
+function product(over: Partial<Produto> = {}): Produto {
   return {
     id: "11111111-1111-4111-8111-111111111111",
     codigo: "IP15",
@@ -39,7 +39,7 @@ function produto(over: Partial<Produto> = {}): Produto {
   };
 }
 
-function tela(p: Produto, podeEditar = true) {
+function screenLocal(p: Produto, canEdit = true) {
   return render(
     <ProdutosClient
       inicial={[p]}
@@ -48,28 +48,28 @@ function tela(p: Produto, podeEditar = true) {
       porPagina={1}
       buscaInicial=""
       urlsDasFotos={{}}
-      podeEditar={podeEditar}
-      textos={TEXTOS}
+      podeEditar={canEdit}
+      textos={TEXTS}
     />,
   );
 }
 
-function linha(): HTMLElement {
+function row(): HTMLElement {
   return screen.getByTestId("produto-IP15").firstElementChild as HTMLElement;
 }
 
-/** O grupo das ações: o pai do botão «Desativar». */
-function acoes(): HTMLElement {
+
+function actions(): HTMLElement {
   return screen.getByTestId("alternar-IP15").parentElement as HTMLElement;
 }
 
-/** As classes de um elemento, sem repetição nem vazio. */
+
 function classes(el: Element): string[] {
   return [...new Set(el.className.split(/\s+/).filter(Boolean))];
 }
 
-/** O que vale de `md` para cima: o que sobra tirando os tokens `max-md:`. */
-function semACelular(tokens: string[]): string[] {
+
+function withoutPhone(tokens: string[]): string[] {
   return tokens.filter((c) => !c.startsWith("max-md:"));
 }
 
@@ -77,80 +77,80 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("a linha do produto quebra em vez de transbordar no celular", () => {
-  it("abaixo de md a linha aceita quebrar — sem isso o nome é espremido a 0 px", () => {
-    tela(produto());
+describe("the product line breaks instead of overflowing on the cell phone", () => {
+  it("below md the line accepts breaking — otherwise the name is squeezed to 0 px", () => {
+    screenLocal(product());
 
-    const tokens = classes(linha());
+    const tokens = classes(row());
     expect(tokens).toContain("max-md:flex-wrap");
-    // Duas fileiras no celular não pedem o `gap-4` de 16 px do computador: o
-    // respiro entre elas é outro, e é declarado.
+
+
     expect(tokens).toEqual(expect.arrayContaining(["max-md:gap-x-3", "max-md:gap-y-1"]));
   });
 
-  it("as ações descem como grupo inteiro e, se ainda faltar espaço, quebram entre si", () => {
-    tela(produto());
+  it("the shares descend as a whole group and, if there is still space left, they break between themselves", () => {
+    screenLocal(product());
 
-    const grupo = acoes();
-    // No defeito, «Desativar» era item solto da linha: preço, Editar, Fotos e
-    // Desativar disputavam a mesma fileira e o último saía cortado.
-    expect(grupo).not.toBe(linha());
-    expect(classes(grupo)).toEqual(
+    const group = actions();
+
+
+    expect(group).not.toBe(row());
+    expect(classes(group)).toEqual(
       expect.arrayContaining(["max-md:w-full", "max-md:flex-wrap", "max-md:justify-end"]),
     );
 
-    // As três ações continuam lá, dentro do grupo.
-    for (const rotulo of ["Edit", "Photos (0)", "Disable"]) {
-      expect(screen.getByRole("button", { name: rotulo })).toBeInTheDocument();
-      expect(grupo.contains(screen.getByRole("button", { name: rotulo }))).toBe(true);
+
+    for (const label of ["Edit", "Photos (0)", "Disable"]) {
+      expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
+      expect(group.contains(screen.getByRole("button", { name: label }))).toBe(true);
     }
   });
 
-  it("o nome e o preço continuam na primeira fileira, com o nome em coluna flexível", () => {
-    const p = produto();
-    tela(p);
+  it("the name and price remain in the first row, with the name in a flexible column", () => {
+    const p = product();
+    screenLocal(p);
 
-    // O nome é texto renderizado, não espaço vazio: é ele que sumia com a
-    // coluna em 0 px.
-    const nome = screen.getByText(p.nome);
-    // A coluna do nome: `min-w-0 flex-1` — encolhe (com reticências) em vez de
-    // empurrar preço e ações para fora da linha.
-    const coluna = nome.parentElement as HTMLElement;
-    expect(classes(coluna)).toEqual(expect.arrayContaining(["min-w-0", "flex-1"]));
-    expect(coluna.parentElement).toBe(linha());
-    expect(nome).toHaveClass("truncate");
 
-    // O preço é irmão da coluna do nome, não filho: continua na fileira de cima.
-    const esperado = formatCents(p.preco_cents, p.moeda).replace(/\s/g, " ");
-    const preco = screen.getByText(
+
+    const name = screen.getByText(p.nome);
+
+
+    const column = name.parentElement as HTMLElement;
+    expect(classes(column)).toEqual(expect.arrayContaining(["min-w-0", "flex-1"]));
+    expect(column.parentElement).toBe(row());
+    expect(name).toHaveClass("truncate");
+
+
+    const expected = formatCents(p.preco_cents, p.moeda).replace(/\s/g, " ");
+    const price = screen.getByText(
       (_, el) =>
-        el?.tagName === "SPAN" && (el.textContent ?? "").replace(/\u00a0/g, " ") === esperado,
+        el?.tagName === "SPAN" && (el.textContent ?? "").replace(/\u00a0/g, " ") === expected,
     );
-    expect(preco.parentElement).toBe(linha());
-    expect(classes(preco)).toContain("shrink-0");
+    expect(price.parentElement).toBe(row());
+    expect(classes(price)).toContain("shrink-0");
   });
 
-  it("de md para cima a linha é exatamente a de antes: nada de coluna única no desktop", () => {
-    tela(produto());
+  it("from md upwards the line is exactly the same as before: no single column on the desktop", () => {
+    screenLocal(product());
 
-    // Tudo o que o conserto acrescentou está sob `max-md:`. Tirando esses
-    // tokens, sobra a linha original, palavra por palavra — o desktop não muda.
-    expect(semACelular(classes(linha()))).toEqual(["flex", "items-center", "gap-4", "p-3"]);
-    expect(semACelular(classes(acoes()))).toEqual(["flex", "items-center", "gap-4"]);
-    // E nenhum `flex-col`/`w-full` sem condição, que é como um conserto de
-    // celular viraria coluna única no computador.
-    for (const token of [...classes(linha()), ...classes(acoes())]) {
+
+
+    expect(withoutPhone(classes(row()))).toEqual(["flex", "items-center", "gap-4", "p-3"]);
+    expect(withoutPhone(classes(actions()))).toEqual(["flex", "items-center", "gap-4"]);
+
+
+    for (const token of [...classes(row()), ...classes(actions())]) {
       expect(["flex-col", "w-full", "flex-wrap", "justify-end", "gap-y-1"]).not.toContain(token);
     }
   });
 
-  it("sem permissão de edição a linha não ganha grupo de ações — mas continua quebrando", () => {
-    tela(produto(), false);
+  it("without editing permission, the line does not gain an action group — but it continues to break", () => {
+    screenLocal(product(), false);
 
     expect(screen.queryByRole("button", { name: "Disable" })).toBeNull();
-    // O 0 px do nome não era culpa do botão: com ou sem ações, a linha quebra.
-    expect(classes(linha())).toContain("max-md:flex-wrap");
-    // Sem ações, a linha tem só dois filhos: a coluna do nome e o preço.
-    expect(linha().children).toHaveLength(2);
+
+    expect(classes(row())).toContain("max-md:flex-wrap");
+
+    expect(row().children).toHaveLength(2);
   });
 });

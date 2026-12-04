@@ -12,19 +12,19 @@ import type * as CanaisModule from "@/hooks/channels/useChannelSessions";
 
 const orgRef: { current: ActiveOrg | null } = { current: null };
 
-const servidor = {
+const server = {
   naoLidas: 3,
   naVisao: 8,
   consultas: [] as string[],
 };
 
-const URL_DA_CONTAGEM = "/api/v1/conversations/counts";
+const URL_OF_COUNT = "/api/v1/conversations/counts";
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u-1", support: null }, activeOrg: orgRef.current }),
 }));
-// Só a listagem de números é dublada: `channelLabel` do módulo real é quem
-// resolve o rótulo das opções do alternador e não tem nada a ver com o defeito.
+
+
 vi.mock("@/hooks/channels/useChannelSessions", async (original) => {
   const real = await original<typeof CanaisModule>();
   return { ...real, useChannelSessions: () => ({ data: [] }) };
@@ -36,61 +36,61 @@ vi.mock("@/lib/api/client", () => ({
   apiClient: {
     get: (url: string) => {
       if (url.startsWith("/api/v1/contact-tags")) return Promise.resolve({ data: [] });
-      servidor.consultas.push(url);
-      const n = url.includes("unread=true") ? servidor.naoLidas : servidor.naVisao;
+      server.consultas.push(url);
+      const n = url.includes("unread=true") ? server.naoLidas : server.naVisao;
       return Promise.resolve({
         data: { fila: n, automatico: 0, unassigned: n, mine: n, all: n, closed: 0 },
       });
     },
     post: (url: string) => {
-      servidor.consultas.push(url);
-      if (url.endsWith("/mark-read")) servidor.naoLidas -= 1;
+      server.consultas.push(url);
+      if (url.endsWith("/mark-read")) server.naoLidas -= 1;
       return Promise.resolve({ data: {} });
     },
   },
 }));
 
-/** A tela do inbox: o hook que marca a leitura em cima, a barra de abas embaixo. */
-function Tela({
-  conversa,
-  naoLidas,
-  barra,
+
+function Screen({
+  conversa: conversation,
+  naoLidas: notRead,
+  barra: bar,
 }: {
   conversa: string | null;
   naoLidas: number;
   barra: InboxFiltersValue;
 }) {
-  useMarkAsRead(conversa, naoLidas);
-  return <InboxFilters value={barra} onChange={() => {}} />;
+  useMarkAsRead(conversation, notRead);
+  return <InboxFilters value={bar} onChange={() => {}} />;
 }
 
-const BARRA_SO_NAO_LIDAS: InboxFiltersValue = { tab: "all", search: "", onlyUnread: true };
-const BARRA_SEM_FILTRO: InboxFiltersValue = { tab: "all", search: "", onlyUnread: false };
+const BAR_ONLY_NOT_READ: InboxFiltersValue = { tab: "all", search: "", onlyUnread: true };
+const BAR_WITHOUT_FILTER: InboxFiltersValue = { tab: "all", search: "", onlyUnread: false };
 
-function montar(barra: InboxFiltersValue) {
+function build(bar: InboxFiltersValue) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <Tela conversa="conversa-1" naoLidas={1} barra={barra} />
+      <Screen conversa="conversa-1" naoLidas={1} barra={bar} />
     </QueryClientProvider>,
   );
 }
 
-/** O número que o operador vê na aba "Todas" — o badge é o `<span>` da aba. */
-function contadorDaAbaTodas(): string | null {
-  const aba = screen.getByRole("tab", { name: /All/ });
-  return aba.querySelector("span")?.textContent ?? null;
+
+function counterOfTabAll(): string | null {
+  const tab = screen.getByRole("tab", { name: /All/ });
+  return tab.querySelector("span")?.textContent ?? null;
 }
 
-function perguntasDe(url: string): string[] {
-  return servidor.consultas.filter((u) => u === url);
+function questionsOf(url: string): string[] {
+  return server.consultas.filter((u) => u === url);
 }
 
 beforeEach(() => {
   orgRef.current = { orgId: "org-1", name: "Org", role: "manager", visibility_mode: "all" };
-  servidor.naoLidas = 3;
-  servidor.naVisao = 8;
-  servidor.consultas = [];
+  server.naoLidas = 3;
+  server.naVisao = 8;
+  server.consultas = [];
 });
 
 afterEach(() => {
@@ -98,44 +98,44 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("#998 — o contador de não lidas acompanha a leitura", () => {
-  it("derruba o número do topo quando a leitura da conversa sai", { timeout: 20_000 }, async () => {
-    montar(BARRA_SO_NAO_LIDAS);
+describe("#998 — unread counter tracks read", () => {
+  it("drops the top number when reading the conversation exits", { timeout: 20_000 }, async () => {
+    build(BAR_ONLY_NOT_READ);
 
-    // A barra desenha a contagem da visão de não lidos: 3.
-    await waitFor(() => expect(contadorDaAbaTodas()).toBe("3"));
 
-    await waitFor(() => expect(contadorDaAbaTodas()).toBe("2"), { timeout: 8_000 });
+    await waitFor(() => expect(counterOfTabAll()).toBe("3"));
+
+    await waitFor(() => expect(counterOfTabAll()).toBe("2"), { timeout: 8_000 });
   });
 
-  it("não mexe no número que a leitura de fato não muda", { timeout: 20_000 }, async () => {
-    montar(BARRA_SEM_FILTRO);
+  it("Don't change the number as the reading doesn't actually change", { timeout: 20_000 }, async () => {
+    build(BAR_WITHOUT_FILTER);
 
-    await waitFor(() => expect(contadorDaAbaTodas()).toBe("8"));
+    await waitFor(() => expect(counterOfTabAll()).toBe("8"));
 
-    // A leitura acontece de verdade (o POST some da fila) e o número continua 8.
-    await waitFor(() => expect(perguntasDe(URL_DA_CONTAGEM).length).toBeGreaterThan(0));
+
+    await waitFor(() => expect(questionsOf(URL_OF_COUNT).length).toBeGreaterThan(0));
     await waitFor(
-      () => expect(servidor.consultas.some((u) => u.endsWith("/mark-read"))).toBe(true),
+      () => expect(server.consultas.some((u) => u.endsWith("/mark-read"))).toBe(true),
       { timeout: 8_000 },
     );
-    expect(contadorDaAbaTodas()).toBe("8");
+    expect(counterOfTabAll()).toBe("8");
   });
 
-  it("repergunta TODA contagem da família, não só o sufixo que estava na tela", { timeout: 20_000 }, async () => {
-    montar(BARRA_SEM_FILTRO);
+  it("asks ALL family counts, not just the suffix that was on the screen", { timeout: 20_000 }, async () => {
+    build(BAR_WITHOUT_FILTER);
 
-    await waitFor(() => expect(contadorDaAbaTodas()).toBe("8"));
-    expect(perguntasDe(URL_DA_CONTAGEM)).toHaveLength(1);
+    await waitFor(() => expect(counterOfTabAll()).toBe("8"));
+    expect(questionsOf(URL_OF_COUNT)).toHaveLength(1);
 
-    await waitFor(() => expect(perguntasDe(URL_DA_CONTAGEM)).toHaveLength(2), { timeout: 8_000 });
-    expect(contadorDaAbaTodas()).toBe("8");
+    await waitFor(() => expect(questionsOf(URL_OF_COUNT)).toHaveLength(2), { timeout: 8_000 });
+    expect(counterOfTabAll()).toBe("8");
   });
 });
 
-describe("#998 (irmão do par) — retomar a IA também move o número do bucket", () => {
+describe("#998 (sibling of pair) — resume AI also moves bucket number", () => {
   it(
-    "repergunta a contagem da família quando a conversa volta ao automático",
+    "asks the family count when the conversation returns to automatic",
     { timeout: 20_000 },
     async () => {
       const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -143,18 +143,18 @@ describe("#998 (irmão do par) — retomar a IA também move o número do bucket
         <QueryClientProvider client={qc}>{children}</QueryClientProvider>
       );
 
-      const contagem = renderHook(() => useConversationCounts("org-1", { unread: true }), {
+      const count = renderHook(() => useConversationCounts("org-1", { unread: true }), {
         wrapper,
       });
-      await waitFor(() => expect(contagem.result.current.data).toBeTruthy());
+      await waitFor(() => expect(count.result.current.data).toBeTruthy());
 
-      const pergunta = `${URL_DA_CONTAGEM}?unread=true`;
-      expect(perguntasDe(pergunta)).toHaveLength(1);
+      const question = `${URL_OF_COUNT}?unread=true`;
+      expect(questionsOf(question)).toHaveLength(1);
 
-      const retomada = renderHook(() => useResumeAiAttendance(), { wrapper });
-      await retomada.result.current.mutateAsync({ conversation_id: "conversa-1" });
+      const resume = renderHook(() => useResumeAiAttendance(), { wrapper });
+      await resume.result.current.mutateAsync({ conversation_id: "conversa-1" });
 
-      await waitFor(() => expect(perguntasDe(pergunta).length).toBeGreaterThan(1), {
+      await waitFor(() => expect(questionsOf(question).length).toBeGreaterThan(1), {
         timeout: 8_000,
       });
     },

@@ -28,8 +28,8 @@ vi.mock("@/lib/leads/activity-write-failure", () => ({
   registraFalhaDeAtividade: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/mcp/conferencia-de-campos", () => ({
-  conferirCamposPersonalizados: vi.fn(async (_ctx: unknown, _alvo: unknown, campos: unknown) => ({
-    custom_fields: campos,
+  conferirCamposPersonalizados: vi.fn(async (ctxLocal: unknown, target: unknown, fieldsLocal: unknown) => ({
+    custom_fields: fieldsLocal,
     recusados: [],
   })),
 }));
@@ -41,11 +41,11 @@ import { MENSAGEM_DE_FORA_DA_LISTA } from "@/lib/leads/opcao-do-campo-no-servido
 import { crmCreateLead, crmUpdateLead } from "@/lib/mcp/tools/leads";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const FUNIL = "44444444-4444-4444-8444-444444444444";
-const ETAPA = "55555555-5555-4555-8555-555555555555";
-const USUARIO = "11111111-1111-4111-8111-111111111111";
+const PIPELINE = "44444444-4444-4444-8444-444444444444";
+const STAGE = "55555555-5555-4555-8555-555555555555";
+const USER = "11111111-1111-4111-8111-111111111111";
 
-const CAMPO_ESTADO = {
+const FIELD_STATE = {
   key: "estado",
   label: "Status",
   type: "select",
@@ -55,7 +55,7 @@ const CAMPO_ESTADO = {
   ],
 };
 
-const CAMPO_INTERESSES = {
+const FIELD_INTERESSES = {
   key: "interesses",
   label: "Interesses",
   type: "multiselect",
@@ -65,116 +65,116 @@ const CAMPO_INTERESSES = {
   ],
 };
 
-/** O campo `select` SEM lista — o de sempre, que aceita o que vier. */
-const CAMPO_LIVRE = { key: "estado", label: "Status", type: "select" };
+
+const FIELD_FREE = { key: "estado", label: "Status", type: "select" };
 
 const ctx: HandlerCtx = {
   organization_id: ORG,
-  actor: { type: "user", id: USUARIO },
+  actor: { type: "user", id: USER },
   requestId: "req-1",
   idioma: "en",
 };
 
-/** As opções que a ROTA de captação passa — copiadas de propósito. */
-const COMO_A_CAPTACAO = {
+
+const HOW_CAPTURE = {
   exigirCamposDaEtapa: false,
   exigirPadraoDoCampo: false,
   manterForaDaLista: true,
 };
 
-const CRIAR = {
-  pipeline_id: FUNIL,
-  stage_id: ETAPA,
+const CREATE = {
+  pipeline_id: PIPELINE,
+  stage_id: STAGE,
   title: "Aluguel em São Paulo",
   tags: [],
   source: "manual",
 };
 
-// ── O banco falso dos LEADS ──────────────────────────────────────────────────
 
-function banco(fields: unknown[], opcoes: { gravados?: Record<string, unknown> } = {}) {
+
+function database(fields: unknown[], options: { gravados?: Record<string, unknown> } = {}) {
   const inserts: Array<Record<string, unknown>> = [];
   const updates: Array<Record<string, unknown>> = [];
-  const gravado: Record<string, unknown> = {
+  const recorded: Record<string, unknown> = {
     id: "lead-1",
     organization_id: ORG,
-    pipeline_id: FUNIL,
-    stage_id: ETAPA,
+    pipeline_id: PIPELINE,
+    stage_id: STAGE,
     title: "Rent",
     tags: [],
-    custom_fields: (opcoes.gravados ?? {}) as Record<string, unknown>,
+    custom_fields: (options.gravados ?? {}) as Record<string, unknown>,
     updated_at: "2026-10-27T12:00:00.000Z",
     contact_id: null,
   };
 
-  const from = (tabela: string) => {
-    let escrita: Record<string, unknown> | null = null;
+  const from = (table: string) => {
+    let write: Record<string, unknown> | null = null;
     const q: Record<string, unknown> = {};
-    const mesmo = () => q;
-    for (const nome of ["select", "eq", "neq", "is", "order", "limit"]) q[nome] = mesmo;
-    q.insert = (linha: Record<string, unknown>) => {
-      escrita = linha;
-      inserts.push(linha);
+    const same = () => q;
+    for (const name of ["select", "eq", "neq", "is", "order", "limit"]) q[name] = same;
+    q.insert = (row: Record<string, unknown>) => {
+      write = row;
+      inserts.push(row);
       return q;
     };
-    q.update = (linha: Record<string, unknown>) => {
-      escrita = linha;
-      updates.push(linha);
+    q.update = (row: Record<string, unknown>) => {
+      write = row;
+      updates.push(row);
       return q;
     };
-    const linha = () => {
-      if (tabela !== "crm_leads") return null;
-      if (!escrita) return { ...gravado };
-      return { ...gravado, ...escrita };
+    const row = () => {
+      if (table !== "crm_leads") return null;
+      if (!write) return { ...recorded };
+      return { ...recorded, ...write };
     };
     q.maybeSingle = async () => {
-      if (tabela === "crm_stages")
-        return { data: { id: ETAPA, pipeline_id: FUNIL, organization_id: ORG }, error: null };
-      if (tabela === "crm_pipelines") return { data: { settings: { fields } }, error: null };
-      if (tabela === "organizations")
+      if (table === "crm_stages")
+        return { data: { id: STAGE, pipeline_id: PIPELINE, organization_id: ORG }, error: null };
+      if (table === "crm_pipelines") return { data: { settings: { fields } }, error: null };
+      if (table === "organizations")
         return { data: { currency: "BRL", settings: { currency: "BRL" } }, error: null };
-      return { data: linha(), error: null };
+      return { data: row(), error: null };
     };
     q.single = async () => ({
       data:
-        tabela === "crm_leads"
-          ? { ...(escrita ?? {}), id: "lead-1", pipeline_id: FUNIL, stage_id: ETAPA, title: "Rent" }
+        table === "crm_leads"
+          ? { ...(write ?? {}), id: "lead-1", pipeline_id: PIPELINE, stage_id: STAGE, title: "Rent" }
           : null,
       error: null,
     });
-    q.then = (ok: (v: unknown) => unknown, ruim?: (e: unknown) => unknown) =>
-      Promise.resolve({ data: null, error: null }).then(ok, ruim);
+    q.then = (ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) =>
+      Promise.resolve({ data: null, error: null }).then(ok, bad);
     return q;
   };
 
-  const cliente = {
+  const customer = {
     from,
     rpc: async () => ({ data: null, error: null }),
   } as unknown as never;
 
-  return { cliente, inserts, updates };
+  return { cliente: customer, inserts, updates };
 }
 
-async function recusa(promise: Promise<unknown>): Promise<ApiError> {
-  const erro = await promise.then(
+async function refusal(promise: Promise<unknown>): Promise<ApiError> {
+  const error = await promise.then(
     () => null,
     (e: unknown) => e,
   );
-  expect(erro, "a escrita deveria ter sido recusada").toBeInstanceOf(ApiError);
-  return erro as ApiError;
+  expect(error, "a escrita deveria ter sido recusada").toBeInstanceOf(ApiError);
+  return error as ApiError;
 }
 
-const anotacoes = () => h.rpcAdmin.filter((r) => r.fn === "fn_lead_anotar_campos");
+const notes = () => h.rpcAdmin.filter((r) => r.fn === "fn_lead_anotar_campos");
 
-/** O `McpContext` mínimo das tools — o banco é o de mentira de cima. */
-function ctxMcp(cliente: unknown) {
+
+function ctxMcp(customer: unknown) {
   return {
     organizationId: ORG,
     role: "manager",
-    actor: { type: "agent", id: USUARIO },
+    actor: { type: "agent", id: USER },
     apiTokenId: "token-1",
     requestId: "req-mcp",
-    supabase: cliente,
+    supabase: customer,
   } as never;
 }
 
@@ -183,16 +183,16 @@ beforeEach(() => {
   h.rpcAdmin.length = 0;
 });
 
-// ── 1. API REST ──────────────────────────────────────────────────────────────
 
-describe("API REST (POST /api/v1/leads) — a opção casa e grava o `value`", () => {
-  it("as três grafias de São Paulo chegam ao banco como `sp`", async () => {
-    const { cliente, inserts } = banco([CAMPO_ESTADO]);
 
-    for (const entrada of ["sao paulo", "SÃO PAULO", "SP"]) {
-      await createLeadHandler(cliente, ctx, {
-        ...(CRIAR as object),
-        custom_fields: { estado: entrada },
+describe("REST API (POST /api/v1/leads) — the option matches and writes the `value`", () => {
+  it("the three spellings of São Paulo arrive at the database as `sp`", async () => {
+    const { cliente: customer, inserts } = database([FIELD_STATE]);
+
+    for (const entry of ["sao paulo", "SÃO PAULO", "SP"]) {
+      await createLeadHandler(customer, ctx, {
+        ...(CREATE as object),
+        custom_fields: { estado: entry },
       } as never);
     }
 
@@ -203,57 +203,57 @@ describe("API REST (POST /api/v1/leads) — a opção casa e grava o `value`", (
     ]);
   });
 
-  it("multiselect com vírgula vira a LISTA de opções", async () => {
-    const { cliente, inserts } = banco([CAMPO_INTERESSES]);
+  it("multiselect with comma becomes the LIST of options", async () => {
+    const { cliente: customer, inserts } = database([FIELD_INTERESSES]);
 
-    await createLeadHandler(cliente, ctx, {
-      ...(CRIAR as object),
+    await createLeadHandler(customer, ctx, {
+      ...(CREATE as object),
       custom_fields: { interesses: "casa, apartamento" },
     } as never);
 
     expect(inserts[0]).toMatchObject({ custom_fields: { interesses: ["casa", "apto"] } });
   });
 
-  it("valor fora da lista: 422 `custom_field_value_not_in_list` e NADA é gravado", async () => {
-    const { cliente, inserts } = banco([CAMPO_ESTADO]);
+  it("value outside the list: 422 `custom_field_value_not_in_list` and NOTHING is written", async () => {
+    const { cliente: customer, inserts } = database([FIELD_STATE]);
 
-    const erro = await recusa(
-      createLeadHandler(cliente, ctx, {
-        ...(CRIAR as object),
+    const error = await refusal(
+      createLeadHandler(customer, ctx, {
+        ...(CREATE as object),
         custom_fields: { estado: "Bahia" },
       } as never),
     );
 
-    expect(erro.status).toBe(422);
-    expect(erro.code).toBe("custom_field_value_not_in_list");
-    expect(erro.details).toEqual({
+    expect(error.status).toBe(422);
+    expect(error.code).toBe("custom_field_value_not_in_list");
+    expect(error.details).toEqual({
       recusas: [{ campo: "estado", motivo: "fora_da_lista", valor: "Bahia" }],
     });
-    // A frase traduzível MAIS o campo e o valor: é só a mensagem que o agente
-    // de IA recebe (o servidor MCP devolve `err.message`, não `details`).
-    expect(erro.message).toContain(MENSAGEM_DE_FORA_DA_LISTA);
-    expect(erro.message).toContain('"estado"');
-    expect(erro.message).toContain('"Bahia"');
+
+
+    expect(error.message).toContain(MENSAGEM_DE_FORA_DA_LISTA);
+    expect(error.message).toContain('"estado"');
+    expect(error.message).toContain('"Bahia"');
     expect(inserts, "nada foi gravado torto").toHaveLength(0);
   });
 
 
-  it("CONTROLE: campo `select` SEM opções cadastradas segue gravando como veio", async () => {
-    const { cliente, inserts } = banco([CAMPO_LIVRE]);
+  it("CONTROL: field `select` WITHOUT registered options continues recording as it came", async () => {
+    const { cliente: customer, inserts } = database([FIELD_FREE]);
 
-    await createLeadHandler(cliente, ctx, {
-      ...(CRIAR as object),
+    await createLeadHandler(customer, ctx, {
+      ...(CREATE as object),
       custom_fields: { estado: "Bahia" },
     } as never);
 
     expect(inserts[0]).toMatchObject({ custom_fields: { estado: "Bahia" } });
   });
 
-  it("CONTROLE: tipo que não guarda opção (`text`) passa byte a byte", async () => {
-    const { cliente, inserts } = banco([{ key: "estado", label: "Status", type: "text" }]);
+  it("CONTROL: type that does not store an option (`text`) passes byte by byte", async () => {
+    const { cliente: customer, inserts } = database([{ key: "estado", label: "Status", type: "text" }]);
 
-    await createLeadHandler(cliente, ctx, {
-      ...(CRIAR as object),
+    await createLeadHandler(customer, ctx, {
+      ...(CREATE as object),
       custom_fields: { estado: "sao paulo" },
     } as never);
 
@@ -261,90 +261,90 @@ describe("API REST (POST /api/v1/leads) — a opção casa e grava o `value`", (
   });
 });
 
-// ── 2. MCP ───────────────────────────────────────────────────────────────────
 
-describe("MCP (crm_create_lead / crm_update_lead) — os mesmos handlers, a mesma régua", () => {
-  it("crm_create_lead grava o `value` da opção", async () => {
-    const { cliente, inserts } = banco([CAMPO_ESTADO]);
+
+describe("MCP (crm_create_lead / crm_update_lead) — same handlers, same ruler", () => {
+  it("crm_create_lead writes the `value` of the option", async () => {
+    const { cliente: customer, inserts } = database([FIELD_STATE]);
 
     await crmCreateLead.handler(
       {
-        pipeline_id: FUNIL,
-        stage_id: ETAPA,
+        pipeline_id: PIPELINE,
+        stage_id: STAGE,
         title: "Aluguel em Minas",
         custom_fields: { estado: "minas gerais" },
       } as never,
-      ctxMcp(cliente),
+      ctxMcp(customer),
     );
 
     expect(inserts[0]).toMatchObject({ custom_fields: { estado: "mg" } });
   });
 
-  it("crm_update_lead manda o `value` no merge atômico", async () => {
-    const { cliente } = banco([CAMPO_ESTADO]);
+  it("crm_update_lead sends `value` in atomic merge", async () => {
+    const { cliente: customer } = database([FIELD_STATE]);
 
     await crmUpdateLead.handler(
       { lead_id: "11111111-2222-4333-8444-555555555555", custom_fields: { estado: "São Paulo" } } as never,
-      ctxMcp(cliente),
+      ctxMcp(customer),
     );
 
-    expect(anotacoes()).toHaveLength(1);
-    expect(anotacoes()[0]).toMatchObject({ args: { p_campos: { estado: "sp" } } });
+    expect(notes()).toHaveLength(1);
+    expect(notes()[0]).toMatchObject({ args: { p_campos: { estado: "sp" } } });
   });
 
-  it("crm_update_lead recusa o que não casa, e o merge não roda", async () => {
-    const { cliente } = banco([CAMPO_ESTADO]);
+  it("crm_update_lead rejects what doesn't match, and the merge doesn't run", async () => {
+    const { cliente: customer } = database([FIELD_STATE]);
 
-    const erro = await recusa(
+    const error = await refusal(
       crmUpdateLead.handler(
         { lead_id: "11111111-2222-4333-8444-555555555555", custom_fields: { estado: "Bahia" } } as never,
-        ctxMcp(cliente),
+        ctxMcp(customer),
       ),
     );
 
-    expect(erro.status).toBe(422);
-    expect(erro.code).toBe("custom_field_value_not_in_list");
-    expect(anotacoes()).toHaveLength(0);
+    expect(error.status).toBe(422);
+    expect(error.code).toBe("custom_field_value_not_in_list");
+    expect(notes()).toHaveLength(0);
   });
 });
 
-// ── 3. Captação por webhook ─────────────────────────────────────────────────
 
-describe("captação por webhook — com as opções que a ROTA passa", () => {
-  it("'sao paulo' vira `sp` mesmo sem exigir padrão nem campos da etapa", async () => {
-    const { cliente, inserts } = banco([CAMPO_ESTADO]);
+
+describe("capture via webhook — with the options that ROTA provides", () => {
+  it("'sao paulo' becomes `sp` even without requiring a pattern or step fields", async () => {
+    const { cliente: customer, inserts } = database([FIELD_STATE]);
 
     await createLeadHandler(
-      cliente,
+      customer,
       ctx,
-      { ...(CRIAR as object), custom_fields: { estado: "sao paulo" } } as never,
-      COMO_A_CAPTACAO,
+      { ...(CREATE as object), custom_fields: { estado: "sao paulo" } } as never,
+      HOW_CAPTURE,
     );
 
     expect(inserts[0]).toMatchObject({ custom_fields: { estado: "sp" } });
   });
 
-  it("multiselect do formulário com vírgula vira a lista de `value`", async () => {
-    const { cliente, inserts } = banco([CAMPO_INTERESSES]);
+  it("multiselect form with comma becomes the list of `value`", async () => {
+    const { cliente: customer, inserts } = database([FIELD_INTERESSES]);
 
     await createLeadHandler(
-      cliente,
+      customer,
       ctx,
-      { ...(CRIAR as object), custom_fields: { interesses: "casa, apartamento" } } as never,
-      COMO_A_CAPTACAO,
+      { ...(CREATE as object), custom_fields: { interesses: "casa, apartamento" } } as never,
+      HOW_CAPTURE,
     );
 
     expect(inserts[0]).toMatchObject({ custom_fields: { interesses: ["casa", "apto"] } });
   });
 
-  it("fora da lista: o lead NASCE com o texto cru (recusar perderia o lead)", async () => {
-    const { cliente, inserts } = banco([CAMPO_ESTADO]);
+  it("off the list: the lead is BORN with the raw text (refusing would lose the lead)", async () => {
+    const { cliente: customer, inserts } = database([FIELD_STATE]);
 
     const lead = await createLeadHandler(
-      cliente,
+      customer,
       ctx,
-      { ...(CRIAR as object), custom_fields: { estado: "Bahia" } } as never,
-      COMO_A_CAPTACAO,
+      { ...(CREATE as object), custom_fields: { estado: "Bahia" } } as never,
+      HOW_CAPTURE,
     );
 
     expect(inserts).toHaveLength(1);
@@ -352,51 +352,51 @@ describe("captação por webhook — com as opções que a ROTA passa", () => {
     expect(lead.id).toBe("lead-1");
   });
 
-  it("a atualização do card (reenvio/adoção) também não é barrada pela lista", async () => {
-    const { cliente } = banco([CAMPO_ESTADO]);
+  it("updating the card (resending/adopting) is also not blocked by the list", async () => {
+    const { cliente: customer } = database([FIELD_STATE]);
 
     await updateLeadHandler(
-      cliente,
+      customer,
       ctx,
       "lead-1",
       { custom_fields: { estado: "Bahia" } },
       { manterForaDaLista: true },
     );
 
-    expect(anotacoes()).toHaveLength(1);
-    expect(anotacoes()[0]).toMatchObject({ args: { p_campos: { estado: "Bahia" } } });
+    expect(notes()).toHaveLength(1);
+    expect(notes()[0]).toMatchObject({ args: { p_campos: { estado: "Bahia" } } });
   });
 
-  it("SEM a opção, o MESMO valor é recusado — a exceção é da captação, não da régua", async () => {
-    const { cliente } = banco([CAMPO_ESTADO]);
+  it("WITHOUT the option, the SAME value is rejected — the exception is the capture, not the ruler", async () => {
+    const { cliente: customer } = database([FIELD_STATE]);
 
-    const erro = await recusa(
-      updateLeadHandler(cliente, ctx, "lead-1", { custom_fields: { estado: "Bahia" } }),
+    const error = await refusal(
+      updateLeadHandler(customer, ctx, "lead-1", { custom_fields: { estado: "Bahia" } }),
     );
 
-    expect(erro.code).toBe("custom_field_value_not_in_list");
-    expect(anotacoes()).toHaveLength(0);
+    expect(error.code).toBe("custom_field_value_not_in_list");
+    expect(notes()).toHaveLength(0);
   });
 });
 
-// ── A edição: só o que MUDOU é julgado ──────────────────────────────────────
 
-describe("PATCH /api/v1/leads/{id} — o diff contra o que está gravado", () => {
-  it("o `value` que casa chega ao merge", async () => {
-    const { cliente } = banco([CAMPO_ESTADO]);
 
-    await updateLeadHandler(cliente, ctx, "lead-1", { custom_fields: { estado: "minas gerais" } });
+describe("PATCH /api/v1/leads/{id} — the diff against what is recorded", () => {
+  it("the `value` that house arrives at the merge", async () => {
+    const { cliente: customer } = database([FIELD_STATE]);
 
-    expect(anotacoes()).toHaveLength(1);
-    expect(anotacoes()[0]).toMatchObject({ args: { p_campos: { estado: "mg" } } });
+    await updateLeadHandler(customer, ctx, "lead-1", { custom_fields: { estado: "minas gerais" } });
+
+    expect(notes()).toHaveLength(1);
+    expect(notes()[0]).toMatchObject({ args: { p_campos: { estado: "mg" } } });
   });
 
-  it("valor torto JÁ gravado e INALTERADO não barra a edição de outro campo", async () => {
-    // A ficha manda o formulário inteiro a cada salvamento (#2814): julgar tudo
-    // recusaria a troca de título por causa de um dado antigo que ninguém tocou.
-    const { cliente, updates } = banco([CAMPO_ESTADO], { gravados: { estado: "sao paulo" } });
+  it("crooked value ALREADY recorded and UNCHANGED does not bar the editing of another field", async () => {
 
-    await updateLeadHandler(cliente, ctx, "lead-1", {
+
+    const { cliente: customer, updates } = database([FIELD_STATE], { gravados: { estado: "sao paulo" } });
+
+    await updateLeadHandler(customer, ctx, "lead-1", {
       title: "Novo título",
       custom_fields: { estado: "sao paulo" },
     });

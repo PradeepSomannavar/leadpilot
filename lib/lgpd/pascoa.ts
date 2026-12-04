@@ -1,10 +1,10 @@
-/** O Domingo de Páscoa no calendário gregoriano — Meeus/Jones/Butcher. */
 
-/** Mês (1–12) e dia do Domingo de Páscoa do ano. */
-export function pascoaDoAno(ano: number): { mes: number; dia: number } {
-  const a = ano % 19;
-  const b = Math.floor(ano / 100);
-  const c = ano % 100;
+
+
+export function pascoaDoAno(year: number): { mes: number; dia: number } {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
   const d = Math.floor(b / 4);
   const e = b % 4;
   const f = Math.floor((b + 8) / 25);
@@ -14,16 +14,16 @@ export function pascoaDoAno(ano: number): { mes: number; dia: number } {
   const k = c % 4;
   const l = (32 + 2 * e + 2 * i - h - k) % 7;
   const m = Math.floor((a + 11 * h + 22 * l) / 451);
-  const mes = Math.floor((h + l - 7 * m + 114) / 31);
-  const dia = ((h + l - 7 * m + 114) % 31) + 1;
-  return { mes, dia };
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return { mes: month, dia: day };
 }
 
-/** `YYYY-MM-DD` de `dias` depois da Páscoa (negativo = antes). */
-export function diaEmTornoDaPascoa(ano: number, dias: number): string {
-  const { mes, dia } = pascoaDoAno(ano);
-  const alvo = new Date(Date.UTC(ano, mes - 1, dia) + dias * 86_400_000);
-  const mm = String(alvo.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(alvo.getUTCDate()).padStart(2, "0");
-  return `${alvo.getUTCFullYear()}-${mm}-${dd}`;
+
+export function diaEmTornoDaPascoa(year: number, days: number): string {
+  const { mes: month, dia: day } = pascoaDoAno(year);
+  const target = new Date(Date.UTC(year, month - 1, day) + days * 86_400_000);
+  const mm = String(target.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(target.getUTCDate()).padStart(2, "0");
+  return `${target.getUTCFullYear()}-${mm}-${dd}`;
 }

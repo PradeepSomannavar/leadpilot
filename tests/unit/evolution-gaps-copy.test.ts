@@ -4,8 +4,8 @@ import { boaNoticia, montaLacunas } from "@/components/ai/EvolutionGaps";
 import { descricaoResultado, taxaDeAjuda } from "@/app/app/ai/evolution/_client";
 import { aggregateEvolution, type EvolutionInput } from "@/lib/ai/evolution/aggregate";
 
-describe("boaNoticia — cada afirmação precisa da sua própria evidência", () => {
-  it("sem busca na base, NÃO afirma que as perguntas foram respondidas", () => {
+describe("boaNoticia — each statement needs its own evidence", () => {
+  it("no search in the base, does NOT claim that the questions were answered", () => {
     const t = boaNoticia(0, 12, 3);
     expect(t).not.toContain("every question found an answer in your materials");
     expect(t).toContain("every conversation found where to go");
@@ -13,22 +13,22 @@ describe("boaNoticia — cada afirmação precisa da sua própria evidência", (
     expect(t).toContain("nobody looked up your knowledge base");
   });
 
-  it("sem encaminhamento, NÃO afirma que as conversas acharam destino", () => {
+  it("without forwarding, DOES NOT state that the conversations found their destination", () => {
     const t = boaNoticia(30, 0, 3);
     expect(t).toContain("every question found an answer in your materials");
     expect(t).not.toContain("every conversation found where to go");
     expect(t).toContain("no conversation was routed");
   });
 
-  it("sem funil montado, NÃO elogia funis que não existem", () => {
-    // Instalação fresca: o instalador não provisiona pipeline nenhum, então zero
-    // funis ⇒ zero lacunas ⇒ a lista fica vazia sem que nada esteja certo.
+  it("without a funnel fitted, DO NOT praise funnels that do not exist", () => {
+
+
     const t = boaNoticia(30, 12, 0);
     expect(t).not.toContain("every step of the conversation has a pipeline stage that receives it");
     expect(t).toContain("you don't have any pipeline set up yet");
   });
 
-  it("sem evidência nenhuma, abre pelo motivo e não pela boa notícia", () => {
+  it("without any evidence, open for the reason and not for the good news", () => {
     const t = boaNoticia(0, 0, 0);
     expect(t).toContain("It's not possible to say yet whether anything is stuck:");
     expect(t).not.toContain("Nothing stuck in this period:");
@@ -37,7 +37,7 @@ describe("boaNoticia — cada afirmação precisa da sua própria evidência", (
     expect(t).not.toContain("every step of the conversation has a pipeline stage that receives it");
   });
 
-  it("com as três evidências, afirma tudo e sem ressalva", () => {
+  it("with the three pieces of evidence, it affirms everything and without reservation", () => {
     const t = boaNoticia(30, 12, 3);
     expect(t).toContain("Nothing stuck in this period:");
     expect(t).toContain("every question found an answer in your materials");
@@ -47,56 +47,56 @@ describe("boaNoticia — cada afirmação precisa da sua própria evidência", (
   });
 });
 
-describe("lacuna de funil — o botão fecha o ciclo, e o ciclo tem guarda", () => {
-  const semFuniz = {
+describe("funnel gap — the button closes the cycle, and the cycle has guard", () => {
+  const withoutFuniz = {
     pipelines_evaluated: 1,
     knowledge_near_misses: 0,
     knowledge_empty: 0,
     router_no_match: 0,
     router_failed: 0,
   };
-  const lacunaDe = (steps: string[]) =>
+  const gapOf = (steps: string[]) =>
     montaLacunas({
-      ...semFuniz,
+      ...withoutFuniz,
       unmapped_agent_steps: [{ pipeline_name: "Orders", steps }],
     })[0]!;
 
-  it("aponta para a tela que conserta, não para o quadro", () => {
-    const l = lacunaDe(["new"]);
+  it("points to the screen that fixes it, not the board", () => {
+    const l = gapOf(["new"]);
     expect(l.href).toBe("/app/settings/tenant/pipelines");
     expect(l.href).not.toBe("/app/kanban");
   });
 
-  it("o verbo do botão é de ação, não de observação", () => {
-    const l = lacunaDe(["new"]);
+  it("the button verb is of action, not observation", () => {
+    const l = gapOf(["new"]);
     expect(l.cta).toBe("Choose the stage for each step");
     expect(l.cta).not.toMatch(/^View/);
   });
 
-  it("nomeia os passos com o MESMO vocabulário da tela de destino", () => {
-    // `ROTULO_DO_PASSO` é a fonte única. Se este arquivo voltar a ter a sua
-    // própria tradução, o usuário lê um nome aqui e procura outro lá.
-    const l = lacunaDe(["new", "qualifying"]);
+  it("names the steps with the SAME vocabulary as the target screen", () => {
+
+
+    const l = gapOf(["new", "qualifying"]);
     expect(l.texto).toContain("New lead");
     expect(l.texto).toContain("Qualifying");
     expect(l.texto).not.toContain("contato novo");
     expect(l.texto).not.toContain("entendendo o que ele precisa");
   });
 
-  it("promete «você mesmo escolhe» sem ressalva quando dá para escolher", () => {
-    const l = lacunaDe(["new", "contacted"]);
+  it("promises “you choose yourself” without reservations when you can choose", () => {
+    const l = gapOf(["new", "contacted"]);
     expect(l.texto).toContain("you choose, step by step");
     expect(l.texto).not.toContain("that's for whoever installed the system");
   });
 
-  it("ressalva ganho/perda, porque a tela pode não ter o que oferecer", () => {
-    const l = lacunaDe(["new", "won", "lost"]);
+  it("gain/loss caveat, because the screen may not have anything to offer", () => {
+    const l = gapOf(["new", "won", "lost"]);
     expect(l.texto).toContain("«Won» and «Lost» are exceptions");
     expect(l.texto).toContain("that's for whoever installed the system");
   });
 });
 
-describe("descricaoResultado — 'houve atendimento' é mensagem recebida, não custo", () => {
+describe("descriptionResult — 'there was service' is a message received, not a cost", () => {
   const base = {
     stage_transitions: 0,
     won: 0,
@@ -106,20 +106,20 @@ describe("descricaoResultado — 'houve atendimento' é mensagem recebida, não 
     messages_received: 0,
   };
 
-  it("custo alto e ZERO mensagens ainda diz que não houve atendimento", () => {
+  it("high cost and ZERO messages still says there was no service", () => {
     const t = descricaoResultado({ ...base, cost_cents: 1200, handoff_rate: 0.5 });
     expect(t).toContain("There was no activity in this period, so the zeros below mean \"nothing happened,\" not \"it went badly.\" Change the dates above to a period with activity.");
   });
 
-  it("uma mensagem recebida já basta para a descrição normal", () => {
+  it("a message received is enough for the normal description", () => {
     const t = descricaoResultado({ ...base, messages_received: 1 });
     expect(t).not.toContain("Não houve atendimento");
     expect(t).toContain("To see if it improved, change the dates above and compare with the previous month.");
   });
 });
 
-describe("aggregateEvolution expõe o fato exato no payload", () => {
-  const vazio: EvolutionInput = {
+describe("aggregateEvolution exposes the exact fact in the payload", () => {
+  const empty: EvolutionInput = {
     range: { from: new Date("2026-01-01T00:00:00Z"), to: new Date("2026-01-02T00:00:00Z") },
     memoryEntries: [],
     proposalsApplied: [],
@@ -134,34 +134,34 @@ describe("aggregateEvolution expõe o fato exato no payload", () => {
     pipelines: [],
   };
 
-  it("messages_received vem de inboundCount, e não de nenhum substituto", () => {
-    expect(aggregateEvolution({ ...vazio, inboundCount: 42, costCents: 999 }).outcome.messages_received).toBe(42);
-    expect(aggregateEvolution({ ...vazio, costCents: 999 }).outcome.messages_received).toBe(0);
+  it("messages_received comes from inboundCount, not any substitute", () => {
+    expect(aggregateEvolution({ ...empty, inboundCount: 42, costCents: 999 }).outcome.messages_received).toBe(42);
+    expect(aggregateEvolution({ ...empty, costCents: 999 }).outcome.messages_received).toBe(0);
   });
 
-  it("pipelines_evaluated distingue 'tudo mapeado' de 'não há funil'", () => {
-    expect(aggregateEvolution(vazio).gaps.pipelines_evaluated).toBe(0);
-    const comFunil = aggregateEvolution({
-      ...vazio,
+  it("pipelines_evaluated distinguishes 'all mapped' from 'no pipeline'", () => {
+    expect(aggregateEvolution(empty).gaps.pipelines_evaluated).toBe(0);
+    const withPipeline = aggregateEvolution({
+      ...empty,
       pipelines: [{ name: "Clínica", hints: ["new", "contacted", "qualifying", "qualified", "negotiating", "won", "lost"] }],
     });
-    expect(comFunil.gaps.pipelines_evaluated).toBe(1);
-    expect(comFunil.gaps.unmapped_agent_steps).toEqual([]);
+    expect(withPipeline.gaps.pipelines_evaluated).toBe(1);
+    expect(withPipeline.gaps.unmapped_agent_steps).toEqual([]);
   });
 });
 
-describe("taxaDeAjuda — o zero tem que ser zero de verdade", () => {
-  it("zero real é 0", () => {
+describe("taxaDeAjuda — zero has to be real zero", () => {
+  it("real zero is 0", () => {
     expect(taxaDeAjuda(0)).toBe("0");
   });
 
-  it("1 pedido em 5.000 mensagens NÃO vira 0", () => {
-    // 0,02 a cada 100. Com uma casa decimal o formatador diria "0", e a tela
-    // afirmaria que a IA nunca precisou de gente.
+  it("1 order in 5,000 messages does NOT become 0", () => {
+
+
     expect(taxaDeAjuda(1 / 5000)).toBe("less than 0.1 per 100");
   });
 
-  it("acima de 0,1 mostra o número", () => {
+  it("above 0.1 shows the number", () => {
     expect(taxaDeAjuda(0.059)).toBe("5,9 per 100");
   });
 });

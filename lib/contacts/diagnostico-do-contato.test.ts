@@ -16,13 +16,12 @@ import {
   type TextosDoDiagnostico,
 } from "./diagnostico-do-contato";
 
-const AGENTE = "11111111-1111-4111-8111-111111111111";
-const USUARIO = "22222222-2222-4222-8222-222222222222";
-/** CNPJ numérico de exemplo com DV válido. */
+const AGENT = "11111111-1111-4111-8111-111111111111";
+const USER = "22222222-2222-4222-8222-222222222222";
 const CNPJ = "11222333000181";
-const AGORA = new Date("2026-11-14T15:00:00.000Z");
+const NOW = new Date("2026-11-14T15:00:00.000Z");
 
-const VAZIO: TextosDoDiagnostico = {
+const EMPTY: TextosDoDiagnostico = {
   segmento: "",
   cnpj: "",
   resumo: "",
@@ -30,8 +29,8 @@ const VAZIO: TextosDoDiagnostico = {
   observacoes: "",
 };
 
-describe("as chaves moram em custom_fields, com os nomes combinados", () => {
-  it("congela os nomes: a ferramenta do agente e a 1ª mensagem leem os mesmos", () => {
+describe("Keys live in custom_fields with agreed names", () => {
+  it("Freezes names because the agent tool and first message read the same keys", () => {
     expect(CHAVES_DO_DIAGNOSTICO).toEqual({
       segmento: "segmento",
       cnpj: "documento_cnpj",
@@ -44,32 +43,30 @@ describe("as chaves moram em custom_fields, com os nomes combinados", () => {
   });
 });
 
-describe("lerDiagnostico — leitura tolerante", () => {
-  it("lê os textos, a autoria e a data", () => {
-    const lido = lerDiagnostico({
+describe("lerDiagnostico — tolerant reading", () => {
+  it("Reads text, authorship and date", () => {
+    const read = lerDiagnostico({
       segmento: "  Clínica odontológica ",
       documento_cnpj: CNPJ,
       diag_resumo: "Agenda cheia de buracos.",
       diag_oferta: "Lembrete de consulta.",
       diag_observacoes: "Falar com a Bia.",
-      diag_por: autoriaDoAgente(AGENTE),
-      diag_em: AGORA.toISOString(),
+      diag_por: autoriaDoAgente(AGENT),
+      diag_em: NOW.toISOString(),
     });
-    expect(lido).toEqual({
+    expect(read).toEqual({
       segmento: "Clínica odontológica",
       cnpj: CNPJ,
       resumo: "Agenda cheia de buracos.",
       oferta: "Lembrete de consulta.",
       observacoes: "Falar com a Bia.",
-      por: `agente:${AGENTE}`,
-      em: AGORA.toISOString(),
+      por: `agente:${AGENT}`,
+      em: NOW.toISOString(),
     });
   });
 
-  it("⭐ valor fora do formato não aparece e não derruba a leitura", () => {
-    // `segmento` e `documento_cnpj` podem ser campos próprios da organização,
-    // com outro tipo. O resto do diagnóstico continua legível.
-    const lido = lerDiagnostico({
+  it("⭐ An invalidly formatted value is omitted without crashing reading", () => {
+    const readLocal = lerDiagnostico({
       segmento: ["varejo", "atacado"],
       documento_cnpj: "11.222.333/0001-00",
       diag_resumo: 42,
@@ -78,21 +75,21 @@ describe("lerDiagnostico — leitura tolerante", () => {
       diag_por: "robô",
       diag_em: "ontem",
     });
-    expect(lido).toEqual({ observacoes: "Ok." });
+    expect(readLocal).toEqual({ observacoes: "Ok." });
   });
 
-  it("aceita custom_fields ausente", () => {
+  it("Accepts missing custom_fields", () => {
     expect(lerDiagnostico(null)).toEqual({});
     expect(diagnosticoVazio(lerDiagnostico(undefined))).toBe(true);
   });
 
-  it("CNPJ com máscara e o alfanumérico são aceitos; guardado sem máscara", () => {
+  it("Masked and alphanumeric CNPJ values are accepted and stored unmasked", () => {
     expect(lerDiagnostico({ documento_cnpj: "11.222.333/0001-81" }).cnpj).toBe(CNPJ);
     expect(lerDiagnostico({ documento_cnpj: "12.ABC.345/01DE-35" }).cnpj).toBe("12ABC34501DE35");
     expect(textosDoDiagnostico({ cnpj: CNPJ }).cnpj).toBe("11.222.333/0001-81");
   });
 
-  it("cnpjInvalido: vazio não é erro, DV errado é", () => {
+  it("cnpjInvalido: empty is not an error; an incorrect check digit is", () => {
     expect(cnpjInvalido("")).toBe(false);
     expect(cnpjInvalido("11.222.333/0001-81")).toBe(false);
     expect(cnpjInvalido("11.222.333/0001-00")).toBe(true);
@@ -100,204 +97,201 @@ describe("lerDiagnostico — leitura tolerante", () => {
   });
 });
 
-describe("o selo Escrito pela IA", () => {
-  it("⭐ só quando diag_por é de um agente", () => {
-    expect(escritoPelaIA(lerDiagnostico({ diag_por: autoriaDoAgente(AGENTE) }))).toBe(true);
-    expect(escritoPelaIA(lerDiagnostico({ diag_por: autoriaDoUsuario(USUARIO) }))).toBe(false);
+describe("AI authorship badge", () => {
+  it("⭐ Only when diag_por belongs to an agent", () => {
+    expect(escritoPelaIA(lerDiagnostico({ diag_por: autoriaDoAgente(AGENT) }))).toBe(true);
+    expect(escritoPelaIA(lerDiagnostico({ diag_por: autoriaDoUsuario(USER) }))).toBe(false);
     expect(escritoPelaIA(lerDiagnostico({}))).toBe(false);
-    // "agente" sem id válido não é autoria: sem selo.
     expect(escritoPelaIA(lerDiagnostico({ diag_por: "agente:qualquer" }))).toBe(false);
   });
 });
 
-describe("aplicarDiagnostico — o objeto completo que o PATCH vai trocar", () => {
-  it("⭐ preserva os link_* e os campos da organização", () => {
-    const antes = {
+describe("aplicarDiagnostico — complete replacement object for PATCH", () => {
+  it("⭐ Preserves link_* and organization fields", () => {
+    const before = {
       link_instagram: "instagram.com/loja",
       link_bio: "paginadelinks.exemplo.com/loja",
       convenio: "Unimed",
       numero_de_filiais: 3,
     };
-    const novo = aplicarDiagnostico(
-      antes,
-      VAZIO,
-      { ...VAZIO, segmento: "Padaria", resumo: "Sem cardápio online." },
-      autoriaDoUsuario(USUARIO),
-      AGORA,
+    const newLocal = aplicarDiagnostico(
+      before,
+      EMPTY,
+      { ...EMPTY, segmento: "Padaria", resumo: "Sem cardápio online." },
+      autoriaDoUsuario(USER),
+      NOW,
     );
-    expect(novo).toEqual({
-      ...antes,
+    expect(newLocal).toEqual({
+      ...before,
       segmento: "Padaria",
       diag_resumo: "Sem cardápio online.",
-      diag_por: `usuario:${USUARIO}`,
-      diag_em: AGORA.toISOString(),
+      diag_por: `usuario:${USER}`,
+      diag_em: NOW.toISOString(),
     });
   });
 
-  it("⭐ só a chave que MUDOU é tocada — o campo homônimo ilegível da organização fica", () => {
-    const antes = { segmento: ["varejo"], diag_observacoes: "antiga" };
-    const inicial = textosDoDiagnostico(lerDiagnostico(antes));
-    expect(inicial.segmento).toBe("");
-    const novo = aplicarDiagnostico(
-      antes,
-      inicial,
-      { ...inicial, observacoes: "nova" },
-      autoriaDoUsuario(USUARIO),
-      AGORA,
+  it("⭐ Touches only the CHANGED key; an unreadable same-name organization field remains", () => {
+    const beforeLocal = { segmento: ["varejo"], diag_observacoes: "antiga" };
+    const initial = textosDoDiagnostico(lerDiagnostico(beforeLocal));
+    expect(initial.segmento).toBe("");
+    const newLocal2 = aplicarDiagnostico(
+      beforeLocal,
+      initial,
+      { ...initial, observacoes: "nova" },
+      autoriaDoUsuario(USER),
+      NOW,
     );
-    expect(novo).toEqual({ segmento: ["varejo"], diag_observacoes: "nova" });
+    expect(newLocal2).toEqual({ segmento: ["varejo"], diag_observacoes: "nova" });
   });
 
-  it("vazio apaga a chave; sem diagnóstico nem oferta, autoria e data saem junto", () => {
-    const antes = {
+  it("Empty removes the key; without diagnosis or offer, removes authorship and date too", () => {
+    const beforeLocal2 = {
       diag_resumo: "x",
-      diag_por: autoriaDoAgente(AGENTE),
-      diag_em: AGORA.toISOString(),
+      diag_por: autoriaDoAgente(AGENT),
+      diag_em: NOW.toISOString(),
       link_site: "exemplo.com.br",
     };
-    const inicial = textosDoDiagnostico(lerDiagnostico(antes));
-    const novo = aplicarDiagnostico(antes, inicial, { ...inicial, resumo: "  " }, autoriaDoUsuario(USUARIO));
-    expect(novo).toEqual({ link_site: "exemplo.com.br" });
+    const initialLocal = textosDoDiagnostico(lerDiagnostico(beforeLocal2));
+    const newLocal3 = aplicarDiagnostico(beforeLocal2, initialLocal, { ...initialLocal, resumo: "  " }, autoriaDoUsuario(USER));
+    expect(newLocal3).toEqual({ link_site: "exemplo.com.br" });
   });
 
-  it("editar o texto da IA tira o selo; anotar só a observação não tira", () => {
-    const antes = { diag_resumo: "da IA", diag_por: autoriaDoAgente(AGENTE), diag_em: "2026-11-01T10:00:00.000Z" };
-    const inicial = textosDoDiagnostico(lerDiagnostico(antes));
+  it("Editing AI text removes its badge; adding only an observation does not", () => {
+    const beforeLocal3 = { diag_resumo: "da IA", diag_por: autoriaDoAgente(AGENT), diag_em: "2026-11-01T10:00:00.000Z" };
+    const initialLocal2 = textosDoDiagnostico(lerDiagnostico(beforeLocal3));
 
-    const soObservacao = aplicarDiagnostico(antes, inicial, { ...inicial, observacoes: "ligar terça" }, autoriaDoUsuario(USUARIO), AGORA);
-    expect(soObservacao.diag_por).toBe(`agente:${AGENTE}`);
-    expect(soObservacao.diag_em).toBe("2026-11-01T10:00:00.000Z");
+    const onlyObservation = aplicarDiagnostico(beforeLocal3, initialLocal2, { ...initialLocal2, observacoes: "ligar terça" }, autoriaDoUsuario(USER), NOW);
+    expect(onlyObservation.diag_por).toBe(`agente:${AGENT}`);
+    expect(onlyObservation.diag_em).toBe("2026-11-01T10:00:00.000Z");
 
-    const editado = aplicarDiagnostico(antes, inicial, { ...inicial, resumo: "revisado" }, autoriaDoUsuario(USUARIO), AGORA);
-    expect(editado.diag_por).toBe(`usuario:${USUARIO}`);
-    expect(escritoPelaIA(lerDiagnostico(editado))).toBe(false);
+    const edited = aplicarDiagnostico(beforeLocal3, initialLocal2, { ...initialLocal2, resumo: "revisado" }, autoriaDoUsuario(USER), NOW);
+    expect(edited.diag_por).toBe(`usuario:${USER}`);
+    expect(escritoPelaIA(lerDiagnostico(edited))).toBe(false);
   });
 
-  it("CNPJ válido é guardado sem máscara; inválido não é gravado", () => {
-    const valido = aplicarDiagnostico({}, VAZIO, { ...VAZIO, cnpj: "11.222.333/0001-81" }, autoriaDoUsuario(USUARIO));
-    expect(valido).toEqual({ documento_cnpj: CNPJ });
-    const invalido = aplicarDiagnostico(
+  it("Valid CNPJ is stored unmasked; invalid CNPJ is not saved", () => {
+    const valid = aplicarDiagnostico({}, EMPTY, { ...EMPTY, cnpj: "11.222.333/0001-81" }, autoriaDoUsuario(USER));
+    expect(valid).toEqual({ documento_cnpj: CNPJ });
+    const invalid = aplicarDiagnostico(
       { documento_cnpj: CNPJ },
       textosDoDiagnostico({ cnpj: CNPJ }),
-      { ...VAZIO, cnpj: "11.222.333/0001-00" },
-      autoriaDoUsuario(USUARIO),
+      { ...EMPTY, cnpj: "11.222.333/0001-00" },
+      autoriaDoUsuario(USER),
     );
-    expect(invalido).toEqual({ documento_cnpj: CNPJ });
+    expect(invalid).toEqual({ documento_cnpj: CNPJ });
   });
 
-  it("nada mudou: devolve o mesmo conteúdo", () => {
-    const antes = { diag_resumo: "x", link_site: "exemplo.com.br" };
-    const inicial = textosDoDiagnostico(lerDiagnostico(antes));
-    expect(aplicarDiagnostico(antes, inicial, inicial, autoriaDoUsuario(USUARIO))).toEqual(antes);
+  it("Nothing changed: returns identical content", () => {
+    const beforeLocal4 = { diag_resumo: "x", link_site: "exemplo.com.br" };
+    const initialLocal3 = textosDoDiagnostico(lerDiagnostico(beforeLocal4));
+    expect(aplicarDiagnostico(beforeLocal4, initialLocal3, initialLocal3, autoriaDoUsuario(USER))).toEqual(beforeLocal4);
   });
 });
 
-describe("segmentoDoContatoNovo — a categoria da prospecção vira segmento", () => {
-  it("copia a categoria, sem espaços nas pontas", () => {
+describe("segmentoDoContatoNovo — prospecting category becomes segment", () => {
+  it("Copies the category with trimmed edges", () => {
     expect(segmentoDoContatoNovo(" Dentista ")).toEqual({ segmento: "Dentista" });
   });
 
-  it("sem categoria, nada", () => {
+  it("Without a category, nothing", () => {
     expect(segmentoDoContatoNovo(null)).toEqual({});
     expect(segmentoDoContatoNovo("   ")).toEqual({});
   });
 
-  it("categoria longa é cortada no teto, não descartada", () => {
+  it("A long category is truncated at the limit, not discarded", () => {
     expect(segmentoDoContatoNovo("a".repeat(500)).segmento).toHaveLength(120);
   });
 });
 
-describe("segmentoDoContatoNovo — o campo próprio da organização manda", () => {
-  it("⭐ a organização tem campo de contato `segmento`: a categoria do Maps não entra", () => {
+describe("segmentoDoContatoNovo — the organization's own field takes precedence", () => {
+  it("⭐ An organization contact field named `segmento` excludes the Maps category", () => {
     expect(segmentoDoContatoNovo("Dentista", ["convenio", "segmento"])).toEqual({});
   });
 
-  it("campos de outros nomes não mudam nada", () => {
+  it("Fields with other names change nothing", () => {
     expect(segmentoDoContatoNovo("Dentista", ["convenio", "segmento_antigo"])).toEqual({
       segmento: "Dentista",
     });
   });
 });
 
-describe("podeEditarDiagnostico — quem edita a aba", () => {
-  const vivo = { is_anonymized: false };
-  const comum = { support: null };
+describe("podeEditarDiagnostico — who edits the tab", () => {
+  const live = { is_anonymized: false };
+  const common = { support: null };
 
-  it("⭐ atendente e acima editam", () => {
-    expect(podeEditarDiagnostico(vivo, comum, "agent")).toBe(true);
-    expect(podeEditarDiagnostico(vivo, comum, "manager")).toBe(true);
-    expect(podeEditarDiagnostico(vivo, comum, "admin")).toBe(true);
+  it("⭐ Attendants and higher roles can edit", () => {
+    expect(podeEditarDiagnostico(live, common, "agent")).toBe(true);
+    expect(podeEditarDiagnostico(live, common, "manager")).toBe(true);
+    expect(podeEditarDiagnostico(live, common, "admin")).toBe(true);
   });
 
-  it("⭐ quem só lê (viewer), sem papel ou com papel desconhecido, não edita", () => {
-    expect(podeEditarDiagnostico(vivo, comum, "viewer")).toBe(false);
-    expect(podeEditarDiagnostico(vivo, comum, undefined)).toBe(false);
-    expect(podeEditarDiagnostico(vivo, comum, "dono")).toBe(false);
+  it("⭐ Read-only viewers, missing roles and unknown roles cannot edit", () => {
+    expect(podeEditarDiagnostico(live, common, "viewer")).toBe(false);
+    expect(podeEditarDiagnostico(live, common, undefined)).toBe(false);
+    expect(podeEditarDiagnostico(live, common, "dono")).toBe(false);
   });
 
-  it("⭐ contato anonimizado não é editável, nem por quem administra", () => {
-    expect(podeEditarDiagnostico({ is_anonymized: true }, comum, "admin")).toBe(false);
+  it("⭐ An anonymized contact cannot be edited even by administrators", () => {
+    expect(podeEditarDiagnostico({ is_anonymized: true }, common, "admin")).toBe(false);
   });
 
-  it("⭐ suporte só-leitura não edita, mesmo com papel de administrador", () => {
+  it("⭐ Read-only support cannot edit even with an administrator role", () => {
     expect(
-      podeEditarDiagnostico(vivo, { support: { access_mode: "support_readonly" } }, "admin"),
+      podeEditarDiagnostico(live, { support: { access_mode: "support_readonly" } }, "admin"),
     ).toBe(false);
   });
 });
 
-describe("gravacaoDaAba — a diferença aplicada sobre a ficha RELIDA", () => {
-  const inicial = { ...VAZIO };
+describe("gravacaoDaAba — changes applied to the REREAD record", () => {
+  const initialLocal4 = { ...EMPTY };
 
-  it("⭐ o que outro caminho gravou depois da leitura sobrevive", () => {
-    // A aba abriu sem site e sem diagnóstico. Enquanto a pessoa escrevia, o
-    // "Completar fichas" gravou link_site e a IA gravou o diagnóstico.
-    const relido = {
+  it("⭐ Data saved elsewhere after the initial read survives", () => {
+    const reread = {
       link_site: "exemplo.com.br",
       diag_resumo: "Texto da IA.",
-      diag_por: autoriaDoAgente(AGENTE),
+      diag_por: autoriaDoAgente(AGENT),
       convenio: "Unimed",
     };
-    const novo = gravacaoDaAba(relido, {
-      inicial,
-      editado: { ...inicial, observacoes: "Ligar depois das 14h." },
+    const newLocal4 = gravacaoDaAba(reread, {
+      inicial: initialLocal4,
+      editado: { ...initialLocal4, observacoes: "Ligar depois das 14h." },
       linksIniciais: {},
       linksEditados: {},
-      autor: autoriaDoUsuario(USUARIO),
-      agora: AGORA,
+      autor: autoriaDoUsuario(USER),
+      agora: NOW,
     });
-    expect(novo).toEqual({ ...relido, diag_observacoes: "Ligar depois das 14h." });
+    expect(newLocal4).toEqual({ ...reread, diag_observacoes: "Ligar depois das 14h." });
   });
 
-  it("⭐ editar um link não apaga o link_* ilegível que já estava lá", () => {
-    const relido = { link_site: 42, convenio: "Unimed" };
-    const novo = gravacaoDaAba(relido, {
-      inicial,
-      editado: inicial,
+  it("⭐ Editing a link does not remove an unreadable existing link_*", () => {
+    const rereadLocal = { link_site: 42, convenio: "Unimed" };
+    const newLocal5 = gravacaoDaAba(rereadLocal, {
+      inicial: initialLocal4,
+      editado: initialLocal4,
       linksIniciais: {},
       linksEditados: { bio: "paginadelinks.exemplo.com/loja" },
-      autor: autoriaDoUsuario(USUARIO),
-      agora: AGORA,
+      autor: autoriaDoUsuario(USER),
+      agora: NOW,
     });
-    expect(novo).toEqual({ ...relido, link_bio: "paginadelinks.exemplo.com/loja" });
+    expect(newLocal5).toEqual({ ...rereadLocal, link_bio: "paginadelinks.exemplo.com/loja" });
   });
 
-  it("na mesma chave vale a gravação desta pessoa", () => {
-    const novo = gravacaoDaAba(
-      { diag_resumo: "Texto da IA.", diag_por: autoriaDoAgente(AGENTE) },
+  it("For the same key, the current person's write wins", () => {
+    const newLocal6 = gravacaoDaAba(
+      { diag_resumo: "Texto da IA.", diag_por: autoriaDoAgente(AGENT) },
       {
-        inicial,
-        editado: { ...inicial, resumo: "Texto da equipe." },
+        inicial: initialLocal4,
+        editado: { ...initialLocal4, resumo: "Texto da equipe." },
         linksIniciais: {},
         linksEditados: {},
-        autor: autoriaDoUsuario(USUARIO),
-        agora: AGORA,
+        autor: autoriaDoUsuario(USER),
+        agora: NOW,
       },
     );
-    expect(novo).toEqual({
+    expect(newLocal6).toEqual({
       diag_resumo: "Texto da equipe.",
-      diag_por: autoriaDoUsuario(USUARIO),
-      diag_em: AGORA.toISOString(),
+      diag_por: autoriaDoUsuario(USER),
+      diag_em: NOW.toISOString(),
     });
   });
 });

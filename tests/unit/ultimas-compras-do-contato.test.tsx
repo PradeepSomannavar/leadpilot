@@ -15,22 +15,22 @@ import {
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
 
-/* ------- a regra pura ------- */
+/* ------- the pure rule ------- */
 
-/** As definições de campo que a organização pode escolher vêm do funil (negócio). */
-const FUNIL_VIAGENS = {
+
+const PIPELINE_TRAVEL = {
   settings: {
     fields: [
       { key: "destino", label: "Destino", type: "text" },
       { key: "hospedagem", label: "Hospedagem", type: "text" },
-      // Campo do CONTATO: não pode ser oferecido para a linha da compra.
+
       { key: "cpf", label: "CPF", type: "text", escopo: "contato" },
     ],
   },
 };
-const FUNIL_PACOTES = { settings: { fields: [{ key: "destino", label: "Destino", type: "text" }] } };
+const PIPELINE_PACKAGES = { settings: { fields: [{ key: "destino", label: "Destino", type: "text" }] } };
 
-const ganhaMaceio: LeadGanhoRow = {
+const gainsMaceio: LeadGanhoRow = {
   id: "l-maceio",
   pipeline_id: "p-viagens",
   title: "Pacote Maceió",
@@ -39,11 +39,11 @@ const ganhaMaceio: LeadGanhoRow = {
   currency: "BRL",
   closed_at: "2026-05-10T12:00:00Z",
   custom_fields: { destino: "Maceió", hospedagem: "Hotel Ponta Verde" },
-  crm_pipelines: FUNIL_VIAGENS,
+  crm_pipelines: PIPELINE_TRAVEL,
 };
 
-/** Segundo funil: a compra do cliente não é do mesmo quadro da primeira. */
-const ganhaNatal: LeadGanhoRow = {
+
+const gainsNatal: LeadGanhoRow = {
   id: "l-natal",
   pipeline_id: "p-pacotes",
   title: "Pacote Natal",
@@ -52,10 +52,10 @@ const ganhaNatal: LeadGanhoRow = {
   currency: "BRL",
   closed_at: "2026-08-01T12:00:00Z",
   custom_fields: { destino: "Natal" },
-  crm_pipelines: FUNIL_PACOTES,
+  crm_pipelines: PIPELINE_PACKAGES,
 };
 
-const emAndamento: LeadGanhoRow = {
+const inProgress: LeadGanhoRow = {
   id: "l-aberto",
   pipeline_id: "p-viagens",
   title: "Orçamento Chapada",
@@ -64,10 +64,10 @@ const emAndamento: LeadGanhoRow = {
   currency: "BRL",
   closed_at: null,
   custom_fields: { destino: "Chapada" },
-  crm_pipelines: FUNIL_VIAGENS,
+  crm_pipelines: PIPELINE_TRAVEL,
 };
 
-const perdida: LeadGanhoRow = {
+const lost: LeadGanhoRow = {
   id: "l-perdida",
   pipeline_id: "p-viagens",
   title: "Orçamento Recife",
@@ -76,37 +76,37 @@ const perdida: LeadGanhoRow = {
   currency: "BRL",
   closed_at: "2026-07-01T12:00:00Z",
   custom_fields: { destino: "Recife" },
-  crm_pipelines: FUNIL_VIAGENS,
+  crm_pipelines: PIPELINE_TRAVEL,
 };
 
-describe("a regra: só negócio GANHO é compra", () => {
-  it("lista os ganhos de DOIS funis, do mais recente para o mais antigo", () => {
-    const ids = somenteCompras([ganhaMaceio, emAndamento, ganhaNatal, perdida]).map((r) => r.id);
+describe("the rule: the only WIN business is purchase", () => {
+  it("Lists earnings from TWO funnels, from most recent to oldest", () => {
+    const ids = somenteCompras([gainsMaceio, inProgress, gainsNatal, lost]).map((r) => r.id);
     expect(ids).toEqual(["l-natal", "l-maceio"]);
   });
 
-  it("CONTROLE: em andamento e perdido não entram", () => {
-    const ids = somenteCompras([ganhaMaceio, emAndamento, ganhaNatal, perdida]).map((r) => r.id);
+  it("CONTROL: in progress and lost do not enter", () => {
+    const ids = somenteCompras([gainsMaceio, inProgress, gainsNatal, lost]).map((r) => r.id);
     expect(ids).not.toContain("l-aberto");
     expect(ids).not.toContain("l-perdida");
   });
 
-  it("sem escolha salva, o padrão: nenhum campo extra na linha", () => {
-    const compras = montarCompras([ganhaMaceio, ganhaNatal]);
-    expect(compras).toHaveLength(2);
-    expect(compras.every((c) => c.campos.length === 0)).toBe(true);
+  it("no choice saved, default: no extra fields on line", () => {
+    const purchases = montarCompras([gainsMaceio, gainsNatal]);
+    expect(purchases).toHaveLength(2);
+    expect(purchases.every((c) => c.campos.length === 0)).toBe(true);
   });
 
-  it("com escolha salva, os campos aparecem com rótulo do funil e valor do negócio", () => {
-    // Campo escolhido SEM valor no negócio some (não vira "—").
-    const [primeira] = montarCompras([ganhaNatal], ["destino", "hospedagem"]);
-    expect(primeira!.campos).toEqual([{ chave: "destino", rotulo: "Destino", valor: "Natal" }]);
-    const [comDois] = montarCompras([ganhaMaceio], ["destino", "hospedagem"]);
-    expect(comDois!.campos.map((c) => c.rotulo)).toEqual(["Destino", "Hospedagem"]);
+  it("with a saved choice, the fields appear with the funnel label and business value", () => {
+
+    const [first] = montarCompras([gainsNatal], ["destino", "hospedagem"]);
+    expect(first!.campos).toEqual([{ chave: "destino", rotulo: "Destino", valor: "Natal" }]);
+    const [withTwo] = montarCompras([gainsMaceio], ["destino", "hospedagem"]);
+    expect(withTwo!.campos.map((c) => c.rotulo)).toEqual(["Destino", "Hospedagem"]);
   });
 
-  it("campo de opções mostra o LABEL da opção, não o value gravado", () => {
-    const funil = {
+  it("options field shows the LABEL of the option, not the recorded value", () => {
+    const pipeline = {
       settings: {
         fields: [
           {
@@ -116,7 +116,7 @@ describe("a regra: só negócio GANHO é compra", () => {
             options: [{ value: "ouro", label: "Pacote Ouro" }],
           },
           {
-            // Foi o tipo que falhou na prova pela tela (lista pesquisável).
+
             key: "cidade",
             label: "City",
             type: "searchable_select",
@@ -134,68 +134,68 @@ describe("a regra: só negócio GANHO é compra", () => {
         ],
       },
     };
-    const [compra] = montarCompras(
-      [{ ...ganhaNatal, custom_fields: { pacote: "ouro", cidade: "maceio-al", extras: ["seguro", "removida"] }, crm_pipelines: funil }],
+    const [purchase] = montarCompras(
+      [{ ...gainsNatal, custom_fields: { pacote: "ouro", cidade: "maceio-al", extras: ["seguro", "removida"] }, crm_pipelines: pipeline }],
       ["pacote", "cidade", "extras"],
     );
-    expect(compra!.campos).toEqual([
+    expect(purchase!.campos).toEqual([
       { chave: "pacote", rotulo: "Pacote", valor: "Pacote Ouro" },
       { chave: "cidade", rotulo: "City", valor: "Maceió - AL" },
-      // Opção apagada do funil depois do ganho: o value cru segue visível.
+
       { chave: "extras", rotulo: "Extras", valor: "Seguro viagem, removida" },
     ]);
   });
 
-  it("valorLegivel trata lista, booleano e vazio", () => {
+  it("legiblevalue treats list, boolean and empty", () => {
     expect(valorLegivel(["A", "B"])).toBe("A, B");
     expect(valorLegivel(true)).toBe("Yes");
     expect(valorLegivel("   ")).toBeNull();
     expect(valorLegivel(null)).toBeNull();
   });
 
-  it("a lista oferece só os campos do NEGÓCIO, sem repetir chave entre funis", () => {
-    const chaves = camposDoNegocioDosFunis([FUNIL_VIAGENS, FUNIL_PACOTES]).map((c) => c.key);
-    expect(chaves).toEqual(["destino", "hospedagem"]);
-    expect(chaves).not.toContain("cpf");
+  it("the list offers only the BUSINESS fields, without repeating keys between funnels", () => {
+    const keys = camposDoNegocioDosFunis([PIPELINE_TRAVEL, PIPELINE_PACKAGES]).map((c) => c.key);
+    expect(keys).toEqual(["destino", "hospedagem"]);
+    expect(keys).not.toContain("cpf");
   });
 });
 
-describe("a seção desenhada", () => {
-  const compras = montarCompras([ganhaMaceio, emAndamento, ganhaNatal, perdida], ["destino", "hospedagem"]);
+describe("the drawn section", () => {
+  const purchases = montarCompras([gainsMaceio, inProgress, gainsNatal, lost], ["destino", "hospedagem"]);
 
-  it("mostra as duas compras com data do ganho, título e valor", () => {
-    render(<UltimasCompras compras={compras} />);
+  it("shows both purchases with date of purchase, title and value", () => {
+    render(<UltimasCompras compras={purchases} />);
     expect(screen.getByTestId("compra-l-natal")).toHaveTextContent("Pacote Natal");
     expect(screen.getByTestId("compra-l-maceio")).toHaveTextContent("Pacote Maceió");
-    // Data do ganho (recorte do quadro clínico em UTC-3).
+
     expect(screen.getByTestId("compra-l-natal").textContent).toContain("01/08/2026");
     expect(screen.getByTestId("compra-l-maceio").textContent).toContain("10/05/2026");
     expect(screen.getByTestId("compra-l-natal").textContent).toContain("R$");
-    // CONTROLE: o negócio em andamento não tem linha nenhuma.
+
     expect(screen.queryByTestId("compra-l-aberto")).toBeNull();
   });
 
-  it("os campos escolhidos pela organização aparecem na linha", () => {
-    render(<UltimasCompras compras={compras} />);
-    const linha = screen.getByTestId("compra-l-maceio");
-    expect(linha.textContent).toContain("Destino:");
-    expect(linha.textContent).toContain("Maceió");
-    expect(linha.textContent).toContain("Hospedagem:");
-    expect(linha.textContent).toContain("Hotel Ponta Verde");
+  it("the fields chosen by the organization appear on the line", () => {
+    render(<UltimasCompras compras={purchases} />);
+    const row = screen.getByTestId("compra-l-maceio");
+    expect(row.textContent).toContain("Destino:");
+    expect(row.textContent).toContain("Maceió");
+    expect(row.textContent).toContain("Hospedagem:");
+    expect(row.textContent).toContain("Hotel Ponta Verde");
   });
 
-  it("o atalho aponta para a ROTA ESTÁVEL do negócio", () => {
-    render(<UltimasCompras compras={compras} />);
+  it("the shortcut points to the STABLE ROUTE of the business", () => {
+    render(<UltimasCompras compras={purchases} />);
     expect(screen.getByTestId("compra-abrir-l-natal")).toHaveAttribute("href", "/app/leads/l-natal");
     expect(screen.getByTestId("compra-abrir-l-maceio")).toHaveAttribute("href", "/app/leads/l-maceio");
   });
 
-  it("CONTROLE: contato sem compra ganha não desenha a seção", () => {
-    render(<UltimasCompras compras={montarCompras([emAndamento, perdida])} />);
+  it("CONTROL: contact without purchase wins does not draw the section", () => {
+    render(<UltimasCompras compras={montarCompras([inProgress, lost])} />);
     expect(screen.queryByTestId("ultimas-compras")).toBeNull();
   });
 
-  it("leitura que FALHA não vira 'sem compras'", () => {
+  it("reading that FAILS does not become 'no purchases'", () => {
     render(<UltimasCompras compras={[]} erro onTentarDeNovo={() => {}} />);
     expect(screen.getByTestId("ultimas-compras").textContent).toMatch(/I couldn't read the purchases/);
   });
@@ -203,7 +203,7 @@ describe("a seção desenhada", () => {
 
 const CONTACT_ID = "c0000000-0000-4000-8000-000000000001";
 
-const RESUMO = { leads: [], orders: [], activities: [], demandas: [] };
+const SUMMARY = { leads: [], orders: [], activities: [], demandas: [] };
 
 const get = vi.fn();
 vi.mock("@/lib/api/client", () => ({
@@ -220,7 +220,7 @@ vi.mock("@/hooks/inbox/useConversationTags", () => ({
 vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({ useContactTagVocabulary: () => ({ data: [] }) }));
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({ useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }) }));
 
-/** Dublês da FICHA (o painel não os usa). */
+
 vi.mock("@/hooks/contacts/useContact", () => ({
   useContact: () => ({
     isLoading: false,
@@ -252,8 +252,8 @@ vi.mock("@/hooks/contacts/useContact", () => ({
     },
   }),
 }));
-// A seção de tarefas do painel (#4630) aparece em toda conversa com contato e tem
-// testes próprios (tarefa-da-demanda-no-inbox, tarefas-da-demanda-no-painel).
+
+
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
@@ -281,7 +281,7 @@ vi.mock("@/components/contacts/AnonymizeDialog", () => ({ AnonymizeDialog: () =>
 vi.mock("@/components/modulos/FichasDoModulo", () => ({ FichasDoModulo: () => null }));
 vi.mock("@/components/voice/DialButton", () => ({ DialButton: () => null }));
 
-const conversa = {
+const conversation = {
   id: "cv-1",
   organization_id: "org-1",
   contact_id: CONTACT_ID,
@@ -289,7 +289,7 @@ const conversa = {
   contacts: { id: CONTACT_ID, display_name: "Fulana", name: null, phone_number: "5511999", tags: [] },
 } as unknown as React.ComponentProps<typeof CRMSidePanel>["conversation"];
 
-function comProvider(node: React.ReactNode) {
+function withProvider(node: React.ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={qc}>{node}</QueryClientProvider>);
 }
@@ -298,35 +298,35 @@ beforeEach(() => {
   get.mockReset();
   get.mockImplementation((url: string) => {
     if (String(url).includes("/compras")) {
-      return Promise.resolve({ data: { compras: montarCompras([ganhaMaceio, ganhaNatal], ["destino"]) } });
+      return Promise.resolve({ data: { compras: montarCompras([gainsMaceio, gainsNatal], ["destino"]) } });
     }
-    return Promise.resolve({ data: RESUMO });
+    return Promise.resolve({ data: SUMMARY });
   });
 });
 
-describe("painel do Inbox", () => {
-  it("monta a seção com as compras do contato", async () => {
-    comProvider(<CRMSidePanel conversation={conversa} />);
+describe("Inbox panel", () => {
+  it("Create a section with the contact's purchases", async () => {
+    withProvider(<CRMSidePanel conversation={conversation} />);
     await waitFor(() => expect(screen.getByTestId("ultimas-compras")).toBeTruthy());
     expect(screen.getByTestId("compra-l-maceio")).toHaveTextContent("Pacote Maceió");
     expect(screen.getByTestId("compra-abrir-l-natal")).toHaveAttribute("href", "/app/leads/l-natal");
   });
 
-  it("CONTROLE: sem compra ganha, a seção não aparece", async () => {
+  it("CONTROL: without a won purchase, the section does not appear", async () => {
     get.mockImplementation((url: string) => {
       if (String(url).includes("/compras")) return Promise.resolve({ data: { compras: [] } });
-      return Promise.resolve({ data: RESUMO });
+      return Promise.resolve({ data: SUMMARY });
     });
-    comProvider(<CRMSidePanel conversation={conversa} />);
+    withProvider(<CRMSidePanel conversation={conversation} />);
     await waitFor(() => expect(screen.getByTestId("inbox-campos-lead")).toBeTruthy());
     expect(screen.queryByTestId("ultimas-compras")).toBeNull();
   });
 });
 
-describe("ficha do contato", () => {
-  it("monta a mesma seção na Visão geral", async () => {
+describe("contact sheet", () => {
+  it("mounts the same section in the Overview", async () => {
     const { ContactDetailClient } = await import("@/app/app/contacts/[id]/_client");
-    comProvider(<ContactDetailClient contactId={CONTACT_ID} />);
+    withProvider(<ContactDetailClient contactId={CONTACT_ID} />);
     await waitFor(() => expect(screen.getByTestId("ultimas-compras")).toBeTruthy());
     expect(screen.getByTestId("compra-l-maceio")).toHaveTextContent("Pacote Maceió");
     expect(screen.getByTestId("compra-abrir-l-maceio")).toHaveAttribute("href", "/app/leads/l-maceio");

@@ -13,8 +13,8 @@ import { nomeDaFerramentaDeAcesso, nomeParaOModelo, slugDoNome } from "./do-agen
 const S1 = "11111111-0000-4000-8000-000000000001";
 const S2 = "22222222-0000-4000-8000-000000000002";
 
-describe("ids com servidor do agente", () => {
-  it("ida e volta, e o formato antigo continua sendo do servidor compartilhado", () => {
+describe("ids with server of the agent", () => {
+  it("ida and volta, and the formato antigo continues being of the server compartilhado", () => {
     expect(lerToolIdRemoto(toolIdRemoto("buscar", "leitura", S1))).toEqual({ nome: "buscar", leitura: true, servidorId: S1 });
     expect(lerToolIdRemoto(toolIdRemoto("buscar", "escrita"))).toEqual({ nome: "buscar", leitura: false });
     expect(lerToolIdRemoto("mcp_externo:nao-uuid:leitura:x")).toBeNull();
@@ -22,7 +22,7 @@ describe("ids com servidor do agente", () => {
     expect(toolIdAceito(toolIdRemoto("x", "leitura", S1), new Set())).toBe(true);
   });
 
-  it("o mesmo nome em servidores diferentes são escolhas diferentes, e o compartilhado não as vê", () => {
+  it("the same name in servidores diferentes sãthe escolhas diferentes, and the compartilhado nãthe the vê", () => {
     const ids = [toolIdRemoto("buscar", "leitura", S1), toolIdRemoto("buscar", "escrita", S2), toolIdRemoto("buscar", "leitura")];
     expect(escolhasDoServidor(ids, S1)).toEqual([{ nome: "buscar", leitura: true, servidorId: S1 }]);
     expect(escolhasDoServidor(ids, S2)).toEqual([{ nome: "buscar", leitura: false, servidorId: S2 }]);
@@ -30,19 +30,19 @@ describe("ids com servidor do agente", () => {
     expect([...servidoresEscolhidos(ids)].sort()).toEqual([S1, S2]);
   });
 
-  it("marcar/desmarcar num servidor não toca as escolhas de outro nem do compartilhado", () => {
+  it("marcar/desmarcar num server nãthe toca the escolhas of outro nem of the compartilhado", () => {
     const ids = [toolIdRemoto("buscar", "leitura"), toolIdRemoto("buscar", "leitura", S2), "crm_search_products"];
-    const marcado = marcarRemota(ids, "buscar", "escrita", S1);
-    expect(marcaDaRemota(marcado, "buscar", S1)).toBe("escrita");
-    expect(marcaDaRemota(marcado, "buscar", S2)).toBe("leitura");
-    expect(marcaDaRemota(marcado, "buscar")).toBe("leitura");
-    expect(desmarcarRemota(marcado, "buscar", S1)).toEqual(ids);
-    expect(desmarcarServidor(marcado, S2)).toEqual([toolIdRemoto("buscar", "leitura"), "crm_search_products", toolIdRemoto("buscar", "escrita", S1)]);
+    const booked = marcarRemota(ids, "buscar", "escrita", S1);
+    expect(marcaDaRemota(booked, "buscar", S1)).toBe("escrita");
+    expect(marcaDaRemota(booked, "buscar", S2)).toBe("leitura");
+    expect(marcaDaRemota(booked, "buscar")).toBe("leitura");
+    expect(desmarcarRemota(booked, "buscar", S1)).toEqual(ids);
+    expect(desmarcarServidor(booked, S2)).toEqual([toolIdRemoto("buscar", "leitura"), "crm_search_products", toolIdRemoto("buscar", "escrita", S1)]);
     // As órfãs do compartilhado nunca levam escolha de servidor do agente.
-    expect(removerRemotasOrfas(marcado, [])).toEqual([toolIdRemoto("buscar", "leitura", S2), "crm_search_products", toolIdRemoto("buscar", "escrita", S1)]);
+    expect(removerRemotasOrfas(booked, [])).toEqual([toolIdRemoto("buscar", "leitura", S2), "crm_search_products", toolIdRemoto("buscar", "escrita", S1)]);
   });
 
-  it("nomes que o modelo vê: namespaced, dentro do protocolo, e a ferramenta de acesso", () => {
+  it("nomes that the model vê: namespaced, dentro of the protocolo, and the tool of acesso", () => {
     expect(slugDoNome("Minha Casa — Ação!")).toBe("minhacasaacao");
     expect(slugDoNome("!!!")).toBe("mcp");
     expect(nomeParaOModelo("casa", "ligar_luz")).toBe("casa__ligar_luz");

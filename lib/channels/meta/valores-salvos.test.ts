@@ -3,9 +3,7 @@ import { describe, expect, it } from "vitest";
 import { deriveTemplateContract } from "./template-contract";
 import { mesclarValoresSalvos } from "./valores-salvos";
 
-// Cabeçalho de imagem + `{{1}}` no corpo: as duas `key` são "1" e só o
-// endereço separa — é o caso que prova que a chave é a do slot.
-const contrato = deriveTemplateContract({
+const contract = deriveTemplateContract({
   name: "aviso_debriefing_adv",
   language: "pt_BR",
   components: [
@@ -14,44 +12,44 @@ const contrato = deriveTemplateContract({
   ],
 });
 
-describe("mesclarValoresSalvos", () => {
-  it("salva o link da mídia na chave do endereço", () => {
+describe("Merge stored values", () => {
+  it("Saves the media link under the address key", () => {
     expect(
-      mesclarValoresSalvos(contrato, {}, { "header:1": " https://exemplo.com/capa.jpg " }),
+      mesclarValoresSalvos(contract, {}, { "header:1": " https://exemplo.com/capa.jpg " }),
     ).toEqual({ ok: true, valores: { "header:1": "https://exemplo.com/capa.jpg" } });
   });
 
-  it("recusa guardar o valor do corpo, que costuma ser o nome do cliente", () => {
-    expect(mesclarValoresSalvos(contrato, {}, { "1": "Maria" })).toEqual({
+  it("Refuses to store body values, usually customer names", () => {
+    expect(mesclarValoresSalvos(contract, {}, { "1": "Maria" })).toEqual({
       ok: false,
       motivo: "chave_nao_e_midia",
       chave: "1",
     });
   });
 
-  it("recusa link que a plataforma não consegue baixar", () => {
-    for (const ruim of ["http://exemplo.com/a.jpg", "capa.jpg", "https://"]) {
-      expect(mesclarValoresSalvos(contrato, {}, { "header:1": ruim })).toMatchObject({
+  it("Rejects links the platform cannot download", () => {
+    for (const bad of ["http://exemplo.com/a.jpg", "capa.jpg", "https://"]) {
+      expect(mesclarValoresSalvos(contract, {}, { "header:1": bad })).toMatchObject({
         ok: false,
         motivo: "link_invalido",
       });
     }
   });
 
-  it("valor vazio esquece o link salvo", () => {
+  it("An empty value forgets the stored link", () => {
     expect(
-      mesclarValoresSalvos(contrato, { "header:1": "https://exemplo.com/velha.jpg" }, { "header:1": "" }),
+      mesclarValoresSalvos(contract, { "header:1": "https://exemplo.com/velha.jpg" }, { "header:1": "" }),
     ).toEqual({ ok: true, valores: {} });
   });
 
-  it("descarta o salvo de um slot que deixou de ser mídia", () => {
-    const soTexto = deriveTemplateContract({
+  it("Discards a stored value for a slot no longer containing media", () => {
+    const onlyText = deriveTemplateContract({
       name: "aviso_debriefing_adv",
       language: "pt_BR",
       components: [{ type: "HEADER", format: "TEXT", text: "Alert" }],
     });
     expect(
-      mesclarValoresSalvos(soTexto, { "header:1": "https://exemplo.com/capa.jpg" }, {}),
+      mesclarValoresSalvos(onlyText, { "header:1": "https://exemplo.com/capa.jpg" }, {}),
     ).toEqual({ ok: true, valores: {} });
   });
 });

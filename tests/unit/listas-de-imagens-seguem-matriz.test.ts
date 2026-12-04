@@ -3,99 +3,99 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
-const publish = readFileSync(join(RAIZ, ".github/workflows/publish-image.yml"), "utf8");
-const common = readFileSync(join(RAIZ, "hostgator-setup-kit/_common.sh"), "utf8");
-const manifestos = readFileSync(join(RAIZ, "hostgator-setup-kit/_manifestos.sh"), "utf8");
-const tagSoNasceDaMain = readFileSync(join(RAIZ, "tests/unit/tag-so-nasce-da-main.test.ts"), "utf8");
-const packaging = readFileSync(join(RAIZ, "tests/unit/packaging-artefato-do-cliente.test.ts"), "utf8");
+const ROOT = process.cwd();
+const publish = readFileSync(join(ROOT, ".github/workflows/publish-image.yml"), "utf8");
+const common = readFileSync(join(ROOT, "hostgator-setup-kit/_common.sh"), "utf8");
+const manifestos = readFileSync(join(ROOT, "hostgator-setup-kit/_manifestos.sh"), "utf8");
+const tagOnlyIsbornOfMain = readFileSync(join(ROOT, "tests/unit/tag-so-nasce-da-main.test.ts"), "utf8");
+const packaging = readFileSync(join(ROOT, "tests/unit/packaging-artefato-do-cliente.test.ts"), "utf8");
 
-function job(yml: string, nome: string): string {
-  const linhas = yml.split("\n");
-  const iJobs = linhas.findIndex((linha) => /^jobs:\s*$/.test(linha));
+function job(yml: string, name: string): string {
+  const rows = yml.split("\n");
+  const iJobs = rows.findIndex((row) => /^jobs:\s*$/.test(row));
   if (iJobs === -1) return "";
-  const inicio = linhas.findIndex((linha, i) => i > iJobs && linha === `  ${nome}:`);
-  if (inicio === -1) return "";
-  const fim = linhas.findIndex(
-    (linha, i) => i > inicio && /^ {2}[A-Za-z0-9_-]+:\s*$/.test(linha),
+  const start = rows.findIndex((row, i) => i > iJobs && row === `  ${name}:`);
+  if (start === -1) return "";
+  const end = rows.findIndex(
+    (row, i) => i > start && /^ {2}[A-Za-z0-9_-]+:\s*$/.test(row),
   );
-  return linhas.slice(inicio, fim === -1 ? undefined : fim).join("\n");
+  return rows.slice(start, end === -1 ? undefined : end).join("\n");
 }
 
-function imagensDaMatriz(yml = publish): string[] {
-  const corpo = job(yml, "build-and-push");
-  const bloco = /matrix:\s*\n\s+include:\s*\n([\s\S]*?)(?=\n {4}steps:)/.exec(corpo)?.[1] ?? "";
-  return [...bloco.matchAll(/^\s*-\s+name:\s*([A-Za-z0-9._-]+)\s*$/gm)]
+function imagesOfMatriz(yml = publish): string[] {
+  const body = job(yml, "build-and-push");
+  const block = /matrix:\s*\n\s+include:\s*\n([\s\S]*?)(?=\n {4}steps:)/.exec(body)?.[1] ?? "";
+  return [...block.matchAll(/^\s*-\s+name:\s*([A-Za-z0-9._-]+)\s*$/gm)]
     .map((match) => match[1]!)
     .sort();
 }
 
-function palavrasDaLista(texto: string): string[] {
-  return texto
+function wordsOfList(text: string): string[] {
+  return text
     .trim()
     .split(/\s+/)
     .filter(Boolean)
     .sort();
 }
 
-function stringsDoArray(texto: string): string[] {
-  return [...texto.matchAll(/["']([^"']+)["']/g)].map((match) => match[1]!).sort();
+function stringsDoArray(text: string): string[] {
+  return [...text.matchAll(/["']([^"']+)["']/g)].map((match) => match[1]!).sort();
 }
 
-function imagensDoKit(): string[] {
-  const corpo = /trio_publicado\(\)\s*\{([\s\S]*?)\n\}/.exec(common)?.[1] ?? "";
-  const lista = /for\s+i\s+in\s+([^;]+);\s*do/.exec(corpo)?.[1] ?? "";
-  return palavrasDaLista(lista);
+function imagesDoKit(): string[] {
+  const body = /trio_publicado\(\)\s*\{([\s\S]*?)\n\}/.exec(common)?.[1] ?? "";
+  const list = /for\s+i\s+in\s+([^;]+);\s*do/.exec(body)?.[1] ?? "";
+  return wordsOfList(list);
 }
 
-// O pré-voo ARM64 tem a sua própria lista (sonda o índice OCI, não só o HTTP 200).
-function imagensDoPreflightArm(): string[] {
-  const corpo = /preflight_imagens_crm\(\)\s*\{([\s\S]*?)\n\}/.exec(manifestos)?.[1] ?? "";
-  const lista = /for\s+img\s+in\s+([^;]+);\s*do/.exec(corpo)?.[1] ?? "";
-  return palavrasDaLista(lista);
+
+function imagesDoPreflightArm(): string[] {
+  const body = /preflight_imagens_crm\(\)\s*\{([\s\S]*?)\n\}/.exec(manifestos)?.[1] ?? "";
+  const list = /for\s+img\s+in\s+([^;]+);\s*do/.exec(body)?.[1] ?? "";
+  return wordsOfList(list);
 }
 
-function imagensDoTesteDaTag(): string[] {
-  const lista = /for\s*\(const\s+img\s+of\s+\[([^\]]+)\]\)/.exec(tagSoNasceDaMain)?.[1] ?? "";
-  return stringsDoArray(lista);
+function imagesTestOfTag(): string[] {
+  const list = /for\s*\(const\s+img\s+of\s+\[([^\]]+)\]\)/.exec(tagOnlyIsbornOfMain)?.[1] ?? "";
+  return stringsDoArray(list);
 }
 
-function imagensDoTesteDePackaging(): string[] {
-  const lista = /for\s*\(const\s+imagem\s+of\s+\[([^\]]+)\]\)/.exec(packaging)?.[1] ?? "";
-  return stringsDoArray(lista);
+function imagesTestOfPackaging(): string[] {
+  const list = /for\s*\(const\s+imagem\s+of\s+\[([^\]]+)\]\)/.exec(packaging)?.[1] ?? "";
+  return stringsDoArray(list);
 }
 
-const IMAGENS = imagensDaMatriz();
+const IMAGES = imagesOfMatriz();
 
-describe("listas de imagens Docker seguem a matriz de publicação", () => {
-  it("o instrumento está vivo e encontra a fonte de verdade", () => {
+describe("Docker image lists follow publishing matrix", () => {
+  it("the instrument is alive and finds the source of truth", () => {
     expect(job(publish, "build-and-push"), "o job build-and-push sumiu").not.toBe("");
-    expect(IMAGENS.length, "não consegui extrair imagens da matriz build-and-push").toBeGreaterThan(0);
-    expect(new Set(IMAGENS).size, "a matriz contém nomes duplicados").toBe(IMAGENS.length);
+    expect(IMAGES.length, "não consegui extrair imagens da matriz build-and-push").toBeGreaterThan(0);
+    expect(new Set(IMAGES).size, "a matriz contém nomes duplicados").toBe(IMAGES.length);
   });
 
-  it("o kit confere exatamente todas as imagens publicadas", () => {
+  it("the kit exactly matches all published images", () => {
     expect(
-      imagensDoKit(),
+      imagesDoKit(),
       "trio_publicado() divergiu da matriz: uma imagem pode ficar invisível para install/update",
-    ).toEqual(IMAGENS);
+    ).toEqual(IMAGES);
     expect(
-      imagensDoPreflightArm(),
+      imagesDoPreflightArm(),
       "preflight_imagens_crm() divergiu da matriz: o pré-voo ARM64 deixaria uma imagem sem sonda",
-    ).toEqual(IMAGENS);
+    ).toEqual(IMAGES);
   });
 
-  it("a guarda de criação de tag usa exatamente as imagens publicadas", () => {
+  it("tag creation guard uses exactly the published images", () => {
     expect(
-      imagensDoTesteDaTag(),
+      imagesTestOfTag(),
       "tag-so-nasce-da-main ficou com uma cópia diferente da matriz de imagens",
-    ).toEqual(IMAGENS);
+    ).toEqual(IMAGES);
   });
 
-  it("a guarda do artefato do cliente usa exatamente as imagens publicadas", () => {
+  it("customer artifact safekeeping uses exactly the published images", () => {
     expect(
-      imagensDoTesteDePackaging(),
+      imagesTestOfPackaging(),
       "packaging-artefato-do-cliente ficou com uma cópia diferente da matriz de imagens",
-    ).toEqual(IMAGENS);
+    ).toEqual(IMAGES);
   });
 });

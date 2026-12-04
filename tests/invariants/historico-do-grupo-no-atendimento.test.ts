@@ -12,10 +12,10 @@ const pool = new pg.Pool({
   max: 3,
 });
 
-const DONA = { name: "Dona", phone: "+5511999990000", lid: null };
-const CLIENTE = { name: "Client", phone: "+5511888880000", lid: null };
+const OWNER = { name: "Dona", phone: "+5511999990000", lid: null };
+const CUSTOMER = { name: "Client", phone: "+5511888880000", lid: null };
 
-async function cenario(isGroup: boolean) {
+async function scenario(isGroup: boolean) {
   const ct = randomUUID();
   const conv = randomUUID();
   await pool.query("insert into contacts(id,organization_id,display_name) values($1,$2,$3)", [
@@ -31,8 +31,8 @@ async function cenario(isGroup: boolean) {
   const msg = async (
     direction: "inbound" | "outbound",
     body: string,
-    segundosAtras: number,
-    remetente: typeof DONA | null,
+    secondsBehind: number,
+    remetente: typeof OWNER | null,
   ) => {
     await pool.query(
       `insert into messages(organization_id,conversation_id,channel_session_id,contact_id,type,direction,status,sent_via,body,sent_at,metadata)
@@ -45,7 +45,7 @@ async function cenario(isGroup: boolean) {
         direction,
         direction === "inbound" ? "delivered" : "sent",
         body,
-        segundosAtras,
+        secondsBehind,
         {
           raw_type: "chat",
           ...(isGroup && direction === "inbound" && remetente !== null
@@ -55,9 +55,9 @@ async function cenario(isGroup: boolean) {
       ],
     );
   };
-  await msg("inbound", "SONDA_PRIMEIRA", 120, DONA);
+  await msg("inbound", "SONDA_PRIMEIRA", 120, OWNER);
   await msg("outbound", "SONDA_RESPOSTA", 60, null);
-  await msg("inbound", "SONDA_ATUAL", 0, CLIENTE);
+  await msg("inbound", "SONDA_ATUAL", 0, CUSTOMER);
   const r = await getLeadContext(
     pool,
     {} as never,
@@ -73,9 +73,9 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("#2729 — histórico do grupo no atendimento", () => {
-  it("controle 1:1: o turno vê as três mensagens", async () => {
-    const ctx = await cenario(false);
+describe("#2729 — group history in service", () => {
+  it("1:1 control: shift sees all three messages", async () => {
+    const ctx = await scenario(false);
     expect(ctx.messages.map((m) => m.body)).toEqual([
       "SONDA_PRIMEIRA",
       "SONDA_RESPOSTA",
@@ -83,8 +83,8 @@ describe("#2729 — histórico do grupo no atendimento", () => {
     ]);
   });
 
-  it("grupo liberado: o turno vê as três mensagens (as duas causas consertadas)", async () => {
-    const ctx = await cenario(true);
+  it("group released: shift sees the three messages (both causes fixed)", async () => {
+    const ctx = await scenario(true);
     expect(ctx.messages.map((m) => m.body)).toEqual([
       "SONDA_PRIMEIRA",
       "SONDA_RESPOSTA",
@@ -93,25 +93,25 @@ describe("#2729 — histórico do grupo no atendimento", () => {
   });
 });
 
-describe("#2729 — cada recebida do grupo chega ao modelo com quem a escreveu", () => {
-  it("grupo: as duas recebidas trazem o participante, e a enviada não inventa um", async () => {
-    const ctx = await cenario(true);
-    const recebidas = ctx.messages.filter((m) => m.direction === "inbound");
-    expect(recebidas.map((m) => m.sender)).toEqual([
-      { name: DONA.name, phone: DONA.phone },
-      { name: CLIENTE.name, phone: CLIENTE.phone },
+describe("#2729 — each message received from the group reaches the model with whom it was written", () => {
+  it("group: the two received bring the participant, and the sent one does not invent a", async () => {
+    const ctx = await scenario(true);
+    const received = ctx.messages.filter((m) => m.direction === "inbound");
+    expect(received.map((m) => m.sender)).toEqual([
+      { name: OWNER.name, phone: OWNER.phone },
+      { name: CUSTOMER.name, phone: CUSTOMER.phone },
     ]);
-    const enviada = ctx.messages.find((m) => m.direction === "outbound");
-    expect(enviada).toBeDefined();
-    expect(enviada!.sender).toEqual({ name: "Mobile", phone: null });
+    const sent = ctx.messages.find((m) => m.direction === "outbound");
+    expect(sent).toBeDefined();
+    expect(sent!.sender).toEqual({ name: "Mobile", phone: null });
   });
 
-  it("controle 1:1: a recebida não carrega participante — o autor é o contato da ficha", async () => {
-    const ctx = await cenario(false);
-    const recebidas = ctx.messages.filter((m) => m.direction === "inbound");
-    expect(recebidas.every((m) => !("sender" in m))).toBe(true);
-    // A enviada também tem autor aqui, e é o mesmo rótulo da tela (#4580).
-    const enviada = ctx.messages.find((m) => m.direction === "outbound");
-    expect(enviada!.sender).toEqual({ name: "Mobile", phone: null });
+  it("1:1 control: the received one does not carry a participant — the author is the contact of the form", async () => {
+    const ctx = await scenario(false);
+    const received = ctx.messages.filter((m) => m.direction === "inbound");
+    expect(received.every((m) => !("sender" in m))).toBe(true);
+
+    const sent = ctx.messages.find((m) => m.direction === "outbound");
+    expect(sent!.sender).toEqual({ name: "Mobile", phone: null });
   });
 });

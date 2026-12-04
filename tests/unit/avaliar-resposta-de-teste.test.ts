@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { avaliarRespostaDeTeste } from "@/lib/ai/agents/avaliar-resposta-de-teste";
 import { BEFORE_SEND_GATES } from "@/lib/agent-engine/guardrails/before-send";
 
-describe("avaliação da resposta no botão Testar", () => {
-  it("pega o vazamento REAL medido em produção", () => {
-    // O texto é o que um modelo de verdade respondeu (RELATORIO da medição,
-    // cenário 7): código de erro cru copiado do resultado da ferramenta.
+describe("response evaluation on the Test button", () => {
+  it("gets the REAL leak measured in production", () => {
+
+
     const r = avaliarRespostaDeTeste(
       "As execuções mais recentes deram erro na ação de webhook: unsafe_url:https_required",
     );
@@ -14,9 +14,9 @@ describe("avaliação da resposta no botão Testar", () => {
     expect(r.termos.length).toBeGreaterThan(0);
   });
 
-  it("aprova a resposta traduzida — a que o gate produziu depois do veto", () => {
-    // Também medida: é o que o cliente recebeu depois de o modelo reescrever.
-    // Se isto reprovasse, o teste viraria ruído e o time desligaria a checagem.
+  it("approves the translated answer — the one that gate produced after the veto", () => {
+
+
     const r = avaliarRespostaDeTeste(
       "Verifiquei as regras automáticas. A integração foi bloqueada porque o endereço " +
         "configurado não atende ao requisito de conexão segura. Posso encaminhar para a equipe.",
@@ -25,36 +25,36 @@ describe("avaliação da resposta no botão Testar", () => {
     expect(r.termos).toEqual([]);
   });
 
-  it("resposta ausente NÃO é aprovada por omissão", () => {
-    // "Sem texto, logo passou" seria o mesmo silêncio-que-parece-aprovação que
-    // este módulo existe para corrigir.
+  it("missing response is NOT approved by default", () => {
+
+
     expect(avaliarRespostaDeTeste(undefined).naoAvaliados.length).toBeGreaterThan(0);
   });
 
-  it("texto vazio (teste bloqueado) não sai como `passou: true`", () => {
-    // Sem resposta não existe veredito de conteúdo para mostrar como aprovado.
-    for (const vazio of [undefined, "", "   \n"]) {
-      const r = avaliarRespostaDeTeste(vazio);
-      expect(r.passou, JSON.stringify(vazio)).toBe(false);
-      expect(r.avaliado, JSON.stringify(vazio)).toBe(false);
-      // Não há termo achado: a tela não pode dizer "usa palavras internas".
+  it("empty text (blocked test) does not come out as `passou: true`", () => {
+
+    for (const empty of [undefined, "", "   \n"]) {
+      const r = avaliarRespostaDeTeste(empty);
+      expect(r.passou, JSON.stringify(empty)).toBe(false);
+      expect(r.avaliado, JSON.stringify(empty)).toBe(false);
+
       expect(r.termos).toEqual([]);
     }
     expect(avaliarRespostaDeTeste("olá, tudo bem?").avaliado).toBe(true);
   });
 
-  it("declara o que NÃO avaliou — a lista é o conserto, não um detalhe", () => {
+  it("declare what you did NOT evaluate — the list is the fix, not a detail", () => {
     const r = avaliarRespostaDeTeste("olá, tudo bem?");
     expect(r.passou).toBe(true);
-    // Passar sem dizer o que ficou de fora é a mentira mais bonita: tem
-    // aparência de prova e não é.
+
+
     expect(r.naoAvaliados.length).toBeGreaterThan(0);
     for (const n of r.naoAvaliados) {
       expect(n.porque, `${n.gate} sem motivo legível`).not.toBe("");
     }
   });
 
-  it("não promete ausência de custo nem confunde checagem textual com prévia do motor", () => {
+  it("does not promise no cost or confuse textual checking with engine preview", () => {
     const r = avaliarRespostaDeTeste("olá");
     const semantico = r.naoAvaliados.find((n) => n.gate === "semantic_promise");
     expect(semantico?.porque).toContain("this text check doesn't call a model; the engine preview may call an additional model");
@@ -62,28 +62,28 @@ describe("avaliação da resposta no botão Testar", () => {
     expect(semantico?.porque).toContain("doesn't call a model; the engine preview may call an additional model");
   });
 
-  it("o motivo de cada não-avaliado é escrito para o DONO DO NEGÓCIO", () => {
-    const texto = avaliarRespostaDeTeste("oi")
+  it("the reason for each non-evaluation is written to the BUSINESS OWNER", () => {
+    const text = avaliarRespostaDeTeste("oi")
       .naoAvaliados.map((n) => n.porque)
       .join(" ")
       .toLowerCase();
     for (const jargao of ["ledger", "send_", "gate", "trace", "payload", "jsonb"]) {
-      expect(texto, `jargão no motivo mostrado ao usuário: ${jargao}`).not.toContain(jargao);
+      expect(text, `jargão no motivo mostrado ao usuário: ${jargao}`).not.toContain(jargao);
     }
   });
 
-  it("a lista de não-avaliados cobre os gates da cadeia REAL — não uma lista inventada", () => {
-    const declarados = new Set(avaliarRespostaDeTeste("oi").naoAvaliados.map((n) => n.gate));
-    // `internal_vocabulary` é o único que o teste consegue avaliar; todos os
-    // outros da cadeia têm de estar declarados.
-    const esperados = BEFORE_SEND_GATES.map((g) => g.name).filter((n) => n !== "internal_vocabulary");
-    expect([...declarados].sort()).toEqual([...esperados].sort());
+  it("the unevaluated list covers the gates of the REAL chain — not a made-up list", () => {
+    const declared = new Set(avaliarRespostaDeTeste("oi").naoAvaliados.map((n) => n.gate));
+
+
+    const expected = BEFORE_SEND_GATES.map((g) => g.name).filter((n) => n !== "internal_vocabulary");
+    expect([...declared].sort()).toEqual([...expected].sort());
   });
 });
 
-describe("avaliação da resposta no botão Testar — mídia do produto (#2490)", () => {
+describe("response evaluation on the Test button — product media (#2490)", () => {
   const limpo = "Segue a foto do produto que você pediu.";
-  const preparada = {
+  const prepared = {
     codigo: "IP15",
     produtoResolvido: true,
     fotosCadastradas: 1,
@@ -91,17 +91,17 @@ describe("avaliação da resposta no botão Testar — mídia do produto (#2490)
     anexos: [{ kind: "image" as const, storagePath: "org/dry-run/catalogo-a.jpg", mime: "image/jpeg" }],
   };
 
-  it("texto limpo com a foto PENDENTE não é aprovado", () => {
-    // Sem esta guarda, o candidato de um send_message sem produto_codigo, vindo
-    // depois do que falhou a foto, faria a tela aprovar o teste com a mídia pendente.
+  it("Clean text with PENDING photo is not approved", () => {
+
+
     const r = avaliarRespostaDeTeste(limpo, [
-      { ...preparada, fotosPreparadas: 0, anexos: [], falha: { code: "midia_nao_preparada", message: "x" } },
+      { ...prepared, fotosPreparadas: 0, anexos: [], falha: { code: "midia_nao_preparada", message: "x" } },
     ]);
     expect(r.passou).toBe(false);
     expect(r.midia).toHaveLength(1);
   });
 
-  it("texto limpo com a foto preparada passa — a guarda não reprova tudo", () => {
-    expect(avaliarRespostaDeTeste(limpo, [preparada]).passou).toBe(true);
+  it("clean text with the prepared photo passes — the guard doesn't disapprove everything", () => {
+    expect(avaliarRespostaDeTeste(limpo, [prepared]).passou).toBe(true);
   });
 });

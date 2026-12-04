@@ -1,4 +1,4 @@
-/** PROVEDOR SEM SALDO — a resposta ESPERA a recarga, em vez de morrer. */
+
 import type pg from 'pg';
 
 import { traduzir } from '@/lib/i18n/dicionario';
@@ -7,111 +7,102 @@ import { normalizarIdioma } from '@/lib/i18n/idiomas';
 import { insertInboxItem } from '../db/repository';
 import { rescheduleJob, type JobRow, type Queryable } from './queue';
 
-/** Teto da espera, contado da criação do job. */
+
 export const JANELA_DA_ESPERA_MS = 6 * 60 * 60_000;
 
-/** Marca no `last_error` do job que está esperando saldo (é o que o distingue na volta). */
+
 export const PREFIXO_DA_ESPERA = 'waiting for AI provider credit: ';
 
-/** Título do aviso na Central, em português — a chave do dicionário. */
+
 export const TITULO_DO_AVISO = 'The AI is out of balance with the provider';
 
-const CORPO_DO_AVISO =
+const WARNING_BODY =
   'Replies to clients are on hold. Top up the balance in the provider\'s account: they\'ll go out on their own once the balance is back, for up to 6 hours. After that, the conversation that wasn\'t answered appears here in the Notification center.';
 
-/**
- * As frases com que cada provedor diz "sem crédito". São frases e não o status
- * HTTP porque o status não distingue:
- */
-const FRASES_DE_SEM_SALDO: ReadonlyArray<{ padrao: RegExp; provedor: 'anthropic' | 'openai' }> = [
+
+const INSUFFICIENT_BALANCE_PHRASES: ReadonlyArray<{ padrao: RegExp; provedor: 'anthropic' | 'openai' }> = [
   { padrao: /credit balance is too low/i, provedor: 'anthropic' },
-  // "You have no credits remaining. Add credits to continue using the API…" —
-  // a frase que a OpenAI devolveu numa VPS em set/2026 (5–10/09 e 21/09).
+
+
   { padrao: /insufficient_quota|exceeded your current quota|no credits remaining/i, provedor: 'openai' },
 ];
 
-/** As mensagens do erro e das causas (o SDK às vezes embrulha o erro do provedor). */
-function mensagens(err: unknown): string[] {
-  const saida: string[] = [];
-  let atual: unknown = err;
-  for (let i = 0; i < 4 && atual !== undefined && atual !== null; i += 1) {
-    saida.push(atual instanceof Error ? atual.message : String(atual));
-    atual = typeof atual === 'object' ? (atual as { cause?: unknown }).cause : undefined;
+
+function messages(err: unknown): string[] {
+  const output: string[] = [];
+  let current: unknown = err;
+  for (let i = 0; i < 4 && current !== undefined && current !== null; i += 1) {
+    output.push(current instanceof Error ? current.message : String(current));
+    current = typeof current === 'object' ? (current as { cause?: unknown }).cause : undefined;
   }
-  return saida;
+  return output;
 }
 
-/** De qual provedor é a falta de saldo — `null` quando o erro é outro. */
+
 export function provedorSemSaldo(err: unknown): 'anthropic' | 'openai' | null {
-  for (const texto of mensagens(err)) {
-    for (const f of FRASES_DE_SEM_SALDO) if (f.padrao.test(texto)) return f.provedor;
+  for (const text of messages(err)) {
+    for (const f of INSUFFICIENT_BALANCE_PHRASES) if (f.padrao.test(text)) return f.provedor;
   }
   return null;
 }
 
-/** O job deve esperar a recarga? Só se o erro é falta de saldo e o teto não venceu. */
+
 export function deveEsperarSaldo(
   job: Pick<JobRow, 'created_at'>,
   err: unknown,
-  agora: number = Date.now(),
+  now: number = Date.now(),
 ): boolean {
   if (provedorSemSaldo(err) === null) return false;
-  return agora - new Date(job.created_at).getTime() < JANELA_DA_ESPERA_MS;
+  return now - new Date(job.created_at).getTime() < JANELA_DA_ESPERA_MS;
 }
 
-/**
- * Quanto esperar até a próxima tentativa: 2 min na primeira meia hora (quem
- * recarrega logo é respondido logo), 10 min depois (sem encher `llm_calls` de …
- */
-export function intervaloDaEspera(job: Pick<JobRow, 'created_at'>, agora: number = Date.now()): number {
-  const esperando = agora - new Date(job.created_at).getTime();
-  return esperando < 30 * 60_000 ? 2 * 60_000 : 10 * 60_000;
+
+export function intervaloDaEspera(job: Pick<JobRow, 'created_at'>, now: number = Date.now()): number {
+  const waiting = now - new Date(job.created_at).getTime();
+  return waiting < 30 * 60_000 ? 2 * 60_000 : 10 * 60_000;
 }
 
-/** Este job voltou de uma espera de saldo? */
+
 export function esperouPorSaldo(job: Pick<JobRow, 'last_error'>): boolean {
   return job.last_error?.startsWith(PREFIXO_DA_ESPERA) ?? false;
 }
 
-/** Devolve o job à fila sem gastar tentativa, marcado como "esperando saldo". */
+
 export async function adiarAteORecarregar(
   db: Queryable,
   job: Pick<JobRow, 'id' | 'created_at'>,
   workerId: string,
   err: unknown,
   acquiredAt?: string,
-  agora: number = Date.now(),
+  now: number = Date.now(),
 ): Promise<JobRow | null> {
-  const motivo = (mensagens(err)[0] ?? '').split('\n', 1)[0] ?? '';
+  const reason = (messages(err)[0] ?? '').split('\n', 1)[0] ?? '';
   return rescheduleJob(db, job.id, workerId, {
-    delayMs: intervaloDaEspera(job, agora),
-    reason: PREFIXO_DA_ESPERA + motivo,
+    delayMs: intervaloDaEspera(job, now),
+    reason: PREFIXO_DA_ESPERA + reason,
     acquiredAt,
   });
 }
 
-/**
- * Alguém do nosso lado já falou com o cliente depois da última mensagem dele?
- * Vale só para `inbound_turn`:
- */
+
 export async function jaNaoHaOQueResponder(
   db: Queryable,
   job: Pick<JobRow, 'kind' | 'organization_id' | 'payload'>,
 ): Promise<boolean> {
   if (job.kind !== 'inbound_turn') return false;
-  const conversa = job.payload.conversation_id;
-  if (typeof conversa !== 'string') return false;
+  const conversation = job.payload.conversation_id;
+  if (typeof conversation !== 'string') return false;
   const { rows } = await db.query<{ respondida: boolean }>(
     `select (last_outbound_at is not null
              and (last_inbound_at is null or last_outbound_at >= last_inbound_at)) as respondida
        from conversations
       where id = $1 and organization_id = $2`,
-    [conversa, job.organization_id],
+    [conversation, job.organization_id],
   );
   return rows[0]?.respondida === true;
 }
 
-async function idiomaDaOrganizacao(db: Queryable, orgId: string) {
+async function organizationLanguage(db: Queryable, orgId: string) {
   const { rows } = await db.query<{ locale: string | null }>(
     'select locale from organizations where id = $1',
     [orgId],
@@ -119,47 +110,44 @@ async function idiomaDaOrganizacao(db: Queryable, orgId: string) {
   return normalizarIdioma(rows[0]?.locale ?? null);
 }
 
-/** Abre o aviso na Central — um por organização enquanto estiver aberto. */
+
 export async function avisarFaltaDeSaldo(
   db: Pick<pg.Pool, 'query'>,
   orgId: string,
   err: unknown,
 ): Promise<void> {
-  const provedor = provedorSemSaldo(err);
-  const idioma = await idiomaDaOrganizacao(db, orgId);
+  const provider = provedorSemSaldo(err);
+  const language = await organizationLanguage(db, orgId);
   const { rows } = await db.query<{ id: string }>(
     `select id from ai_provider_credentials
       where organization_id = $1 and provider = $2 and is_active
       order by updated_at desc
       limit 1`,
-    [orgId, provedor],
+    [orgId, provider],
   );
-  const credencial = rows[0]?.id;
+  const credential = rows[0]?.id;
   await insertInboxItem(
     db,
     orgId,
     {
       kind: 'other',
       severity: 'critical',
-      title: traduzir(TITULO_DO_AVISO, idioma),
-      body: `${traduzir(CORPO_DO_AVISO, idioma)}${provedor ? `\n${traduzir('Provider', idioma)}: ${provedor}` : ''}`,
-      ...(credencial ? { refKind: 'ai_provider_credential', refId: credencial } : {}),
+      title: traduzir(TITULO_DO_AVISO, language),
+      body: `${traduzir(WARNING_BODY, language)}${provider ? `\n${traduzir('Provider', language)}: ${provider}` : ''}`,
+      ...(credential ? { refKind: 'ai_provider_credential', refId: credential } : {}),
     },
     'kind_e_titulo',
   );
 }
 
-/**
- * O saldo voltou: a primeira resposta que esperava saiu. O aviso se fecha
- * sozinho — deixá-lo aberto diria ao dono que ainda falta recarregar.
- */
+
 export async function encerrarAvisoDeFaltaDeSaldo(db: Queryable, orgId: string): Promise<number> {
-  const idioma = await idiomaDaOrganizacao(db, orgId);
+  const language = await organizationLanguage(db, orgId);
   const { rowCount } = await db.query(
     `update agent_inbox_items
         set status = 'resolved', resolved_at = now()
       where organization_id = $1 and kind = 'other' and status = 'open' and title = $2`,
-    [orgId, traduzir(TITULO_DO_AVISO, idioma)],
+    [orgId, traduzir(TITULO_DO_AVISO, language)],
   );
   return rowCount ?? 0;
 }

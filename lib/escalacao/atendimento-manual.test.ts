@@ -12,33 +12,33 @@ import {
 import { decidirElegibilidade, normalizarInstante } from "@/lib/ai/elegibilidade/gate";
 import { logger } from "@/lib/logger";
 
-function arquivosDeIngestao(): string[] {
-  const raiz = join(process.cwd(), "lib");
-  const achados: string[] = [];
-  const considerar = (rel: string) => {
-    if (existsSync(join(raiz, rel))) achados.push(join("lib", rel));
+function filesOfIngestion(): string[] {
+  const root = join(process.cwd(), "lib");
+  const found: string[] = [];
+  const consider = (rel: string) => {
+    if (existsSync(join(root, rel))) found.push(join("lib", rel));
   };
-  for (const direto of readdirSync(raiz, { withFileTypes: true })) {
-    if (!direto.isDirectory()) continue;
-    considerar(join(direto.name, "ingest.ts"));
-    for (const filho of readdirSync(join(raiz, direto.name), { withFileTypes: true })) {
-      if (filho.isDirectory()) considerar(join(direto.name, filho.name, "ingest.ts"));
+  for (const direct of readdirSync(root, { withFileTypes: true })) {
+    if (!direct.isDirectory()) continue;
+    consider(join(direct.name, "ingest.ts"));
+    for (const child of readdirSync(join(root, direct.name), { withFileTypes: true })) {
+      if (child.isDirectory()) consider(join(direct.name, child.name, "ingest.ts"));
     }
   }
-  return achados;
+  return found;
 }
 
-const ler = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
+const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const CONV = "22222222-2222-4222-8222-222222222222";
 
-const T0 = new Date("2026-09-03T14:00:00.000Z");
+const T_0 = new Date("2026-09-03T14:00:00.000Z");
 
 function adminStub(
   silencedUntil: string | null,
-  falhas: { leitura?: string; escrita?: string } = {},
-  linhasAfetadas = 1,
+  failures: { leitura?: string; escrita?: string } = {},
+  rowsAffected = 1,
 ) {
   const updates: Array<Record<string, unknown>> = [];
   const chain = {
@@ -50,27 +50,27 @@ function adminStub(
     eq: () => chain,
     maybeSingle: () =>
       Promise.resolve(
-        falhas.leitura
-          ? { data: null, error: { message: falhas.leitura } }
+        failures.leitura
+          ? { data: null, error: { message: failures.leitura } }
           : { data: { bot_silenced_until: silencedUntil }, error: null },
       ),
     then: (r: (v: unknown) => unknown) =>
       Promise.resolve({
-        data: falhas.escrita
+        data: failures.escrita
           ? null
-          : Array.from({ length: linhasAfetadas }, (_, i) => ({ id: `linha-${i}` })),
-        error: falhas.escrita ? { message: falhas.escrita } : null,
+          : Array.from({ length: rowsAffected }, (_, i) => ({ id: `linha-${i}` })),
+        error: failures.escrita ? { message: failures.escrita } : null,
       }).then(r),
   };
   return { admin: { from: vi.fn(() => chain) } as never, updates };
 }
 
 /** O instante que a chamada gravou em `bot_silenced_until`. */
-function silenciadaAte(patch: Record<string, unknown>): Date {
+function mutedUntil(patch: Record<string, unknown>): Date {
   return new Date(String(patch.bot_silenced_until));
 }
 
-function iaCaladaEm(ate: Date, quando: Date): boolean {
+function aiSilencedIn(until: Date, when: Date): boolean {
   const d = decidirElegibilidade({
     orgStatus: "active",
     canalDesativado: false,
@@ -80,142 +80,142 @@ function iaCaladaEm(ate: Date, quando: Date): boolean {
     // #3534: contato comum; a régua da equipe não participa deste isolamento.
     contatoDaEquipe: false,
     aiOptOut: false,
-    botSilencedUntil: normalizarInstante(ate.toISOString()),
+    botSilencedUntil: normalizarInstante(until.toISOString()),
     assigneeKind: null,
     iaComDono: false,
     aiAuthorizedAt: null,
     preGoLiveAtivo: false,
     numeroDeTesteAutorizado: false,
-    agora: quando,
+    agora: when,
     ttlMs: 21 * 24 * 60 * 60 * 1000,
   });
   return !d.permite && d.motivo === "conversa_silenciada";
 }
 
-describe("pausarIaPorAtendimentoManual — as duas pontas do prazo", () => {
-  it("PONTA A: logo depois da fala humana, a conversa ESTÁ silenciada", async () => {
+describe("pausarIaPorAtendimentoManual — both deadline boundaries", () => {
+  it("boundary A: conversation IS silenced immediately after human speech", async () => {
     const { admin, updates } = adminStub(null);
-    const pausou = await pausarIaPorAtendimentoManual(admin, {
+    const paused = await pausarIaPorAtendimentoManual(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: T0,
+      agora: T_0,
     });
 
-    expect(pausou).toBe(true);
+    expect(paused).toBe(true);
     expect(updates).toHaveLength(1);
-    // Um segundo depois da fala humana o motor ainda vê a conversa calada.
-    const umSegundoDepois = new Date(T0.getTime() + 1000);
-    expect(iaCaladaEm(silenciadaAte(updates[0]!), umSegundoDepois)).toBe(true);
+
+    const oneSecondAfter = new Date(T_0.getTime() + 1000);
+    expect(aiSilencedIn(mutedUntil(updates[0]!), oneSecondAfter)).toBe(true);
   });
 
-  it("PONTA B: passado o prazo, o silêncio ACABA e a IA volta sozinha", async () => {
+  it("boundary B: silence EXPIRES and AI resumes automatically", async () => {
     const { admin, updates } = adminStub(null);
     await pausarIaPorAtendimentoManual(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: T0,
+      agora: T_0,
     });
 
-    const umSegundoAntesDeVencer = new Date(T0.getTime() + PRAZO_DO_SILENCIO_MS - 1000);
-    const umSegundoDepoisDeVencer = new Date(T0.getTime() + PRAZO_DO_SILENCIO_MS + 1000);
-    expect(iaCaladaEm(silenciadaAte(updates[0]!), umSegundoAntesDeVencer)).toBe(true);
-    expect(iaCaladaEm(silenciadaAte(updates[0]!), umSegundoDepoisDeVencer)).toBe(false);
+    const oneSecondBeforeOfExpire = new Date(T_0.getTime() + PRAZO_DO_SILENCIO_MS - 1000);
+    const oneSecondAfterOfExpire = new Date(T_0.getTime() + PRAZO_DO_SILENCIO_MS + 1000);
+    expect(aiSilencedIn(mutedUntil(updates[0]!), oneSecondBeforeOfExpire)).toBe(true);
+    expect(aiSilencedIn(mutedUntil(updates[0]!), oneSecondAfterOfExpire)).toBe(false);
   });
 
-  it("o prazo gravado é EXATAMENTE agora + PRAZO_DO_SILENCIO_MS — nunca 'infinity'", async () => {
+  it("persists EXACTLY now + PRAZO_DO_SILENCIO_MS, never infinity", async () => {
     const { admin, updates } = adminStub(null);
     await pausarIaPorAtendimentoManual(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: T0,
+      agora: T_0,
     });
 
     expect(updates[0]!.bot_silenced_until).not.toBe("infinity");
-    expect(silenciadaAte(updates[0]!).getTime()).toBe(T0.getTime() + PRAZO_DO_SILENCIO_MS);
+    expect(mutedUntil(updates[0]!).getTime()).toBe(T_0.getTime() + PRAZO_DO_SILENCIO_MS);
   });
 });
 
-describe("pausarIaPorAtendimentoManual — cada fala humana RENOVA o prazo", () => {
-  it("segunda mensagem 30 min depois empurra o vencimento para 30 min + o prazo", async () => {
-    // Silêncio em vigor: gravado em T0, vence em T0 + PRAZO.
-    const primeiroVencimento = new Date(T0.getTime() + PRAZO_DO_SILENCIO_MS);
-    const trintaMinDepois = new Date(T0.getTime() + 30 * 60 * 1000);
+describe("pausarIaPorAtendimentoManual — every human message RENEWS silence", () => {
+  it("a second message after 30 minutes extends expiry by 30 minutes", async () => {
 
-    const { admin, updates } = adminStub(primeiroVencimento.toISOString());
-    const renovou = await pausarIaPorAtendimentoManual(admin, {
+    const firstExpiry = new Date(T_0.getTime() + PRAZO_DO_SILENCIO_MS);
+    const thirtyMinAfter = new Date(T_0.getTime() + 30 * 60 * 1000);
+
+    const { admin, updates } = adminStub(firstExpiry.toISOString());
+    const renewed = await pausarIaPorAtendimentoManual(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: trintaMinDepois,
+      agora: thirtyMinAfter,
     });
 
-    expect(renovou).toBe(true);
+    expect(renewed).toBe(true);
     expect(updates).toHaveLength(1);
-    expect(silenciadaAte(updates[0]!).getTime()).toBe(
-      trintaMinDepois.getTime() + PRAZO_DO_SILENCIO_MS,
+    expect(mutedUntil(updates[0]!).getTime()).toBe(
+      thirtyMinAfter.getTime() + PRAZO_DO_SILENCIO_MS,
     );
-    // O que a renovação COMPRA: no instante em que o silêncio antigo venceria, a
-    // conversa continua calada — a IA não volta no meio do atendimento humano.
-    expect(iaCaladaEm(silenciadaAte(updates[0]!), primeiroVencimento)).toBe(true);
+
+
+    expect(aiSilencedIn(mutedUntil(updates[0]!), firstExpiry)).toBe(true);
   });
 
-  it("o rastro de handoff acompanha a renovação (last_handoff_at = a ÚLTIMA fala)", async () => {
-    const trintaMinDepois = new Date(T0.getTime() + 30 * 60 * 1000);
-    const { admin, updates } = adminStub(new Date(T0.getTime() + PRAZO_DO_SILENCIO_MS).toISOString());
+  it("handoff trace follows renewal; last_handoff_at is the LATEST speech", async () => {
+    const thirtyMinAfterLocal = new Date(T_0.getTime() + 30 * 60 * 1000);
+    const { admin, updates } = adminStub(new Date(T_0.getTime() + PRAZO_DO_SILENCIO_MS).toISOString());
     await pausarIaPorAtendimentoManual(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: trintaMinDepois,
+      agora: thirtyMinAfterLocal,
     });
 
-    expect(updates[0]!.last_handoff_at).toBe(trintaMinDepois.toISOString());
+    expect(updates[0]!.last_handoff_at).toBe(thirtyMinAfterLocal.toISOString());
     expect(String(updates[0]!.last_handoff_reason)).toMatch(/Manual support through the channel \(reply outside the CRM\)/);
   });
 });
 
-describe("pausarIaPorAtendimentoManual — nunca ENCURTA um silêncio maior", () => {
-  it("'infinity' (handoff formal, alguém clicou em assumir) NUNCA é encurtado", async () => {
+describe("pausarIaPorAtendimentoManual — never SHORTENS longer silence", () => {
+  it("formal infinity handoff is NEVER shortened", async () => {
     const { admin, updates } = adminStub("infinity");
-    const pausou = await pausarIaPorAtendimentoManual(admin, {
+    const pausedLocal = await pausarIaPorAtendimentoManual(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: T0,
+      agora: T_0,
     });
-    expect(pausou).toBe(false);
+    expect(pausedLocal).toBe(false);
     expect(updates).toHaveLength(0);
   });
 
-  it("janela mais longa já em vigor (ex.: 6h) não regride para o prazo padrão", async () => {
-    const daquiA6h = new Date(T0.getTime() + 6 * 60 * 60 * 1000).toISOString();
-    const { admin, updates } = adminStub(daquiA6h);
-    const pausou = await pausarIaPorAtendimentoManual(admin, {
+  it("an existing longer window, e.g. 6h, never regresses to default", async () => {
+    const fromNowA6h = new Date(T_0.getTime() + 6 * 60 * 60 * 1000).toISOString();
+    const { admin, updates } = adminStub(fromNowA6h);
+    const pausedLocal2 = await pausarIaPorAtendimentoManual(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: T0,
+      agora: T_0,
     });
-    expect(pausou).toBe(false);
+    expect(pausedLocal2).toBe(false);
     expect(updates).toHaveLength(0);
   });
 
-  it("silêncio já VENCIDO é estendido de novo (é o caso do dia seguinte)", async () => {
-    const jaPassou = new Date(T0.getTime() - 60_000).toISOString();
-    const { admin, updates } = adminStub(jaPassou);
-    const pausou = await pausarIaPorAtendimentoManual(admin, {
+  it("EXPIRED silence is extended again on the next day", async () => {
+    const alreadyPassed = new Date(T_0.getTime() - 60_000).toISOString();
+    const { admin, updates } = adminStub(alreadyPassed);
+    const pausedLocal3 = await pausarIaPorAtendimentoManual(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: T0,
+      agora: T_0,
     });
-    expect(pausou).toBe(true);
-    expect(silenciadaAte(updates[0]!).getTime()).toBe(T0.getTime() + PRAZO_DO_SILENCIO_MS);
+    expect(pausedLocal3).toBe(true);
+    expect(mutedUntil(updates[0]!).getTime()).toBe(T_0.getTime() + PRAZO_DO_SILENCIO_MS);
   });
 });
 
-describe("pausarIaPorAtendimentoManual — o que NÃO grava, e o que não derruba", () => {
-  it("NÃO toca ai_authorized_at / force_human / status / assignee_kind", async () => {
+describe("pausarIaPorAtendimentoManual — no-op and failure cases", () => {
+  it("does NOT modify ai_authorized_at / force_human / status / assignee_kind", async () => {
     const { admin, updates } = adminStub(null);
     await pausarIaPorAtendimentoManual(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: T0,
+      agora: T_0,
     });
     const patch = updates[0] ?? {};
     expect(patch).not.toHaveProperty("ai_authorized_at");
@@ -225,7 +225,7 @@ describe("pausarIaPorAtendimentoManual — o que NÃO grava, e o que não derrub
     expect(patch).not.toHaveProperty("assignee_kind");
   });
 
-  it("conversa inexistente → não faz nada", async () => {
+  it("missing conversation does nothing", async () => {
     const chain = {
       select: () => chain,
       update: () => chain,
@@ -233,42 +233,42 @@ describe("pausarIaPorAtendimentoManual — o que NÃO grava, e o que não derrub
       maybeSingle: () => Promise.resolve({ data: null, error: null }),
     };
     const admin = { from: vi.fn(() => chain) } as never;
-    const pausou = await pausarIaPorAtendimentoManual(admin, {
+    const pausedLocal4 = await pausarIaPorAtendimentoManual(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: T0,
+      agora: T_0,
     });
-    expect(pausou).toBe(false);
+    expect(pausedLocal4).toBe(false);
   });
 
-  it("falha de LEITURA não lança — best-effort, a ingestão não pode cair", async () => {
+  it("READ failure never throws or crashes ingestion", async () => {
     const { admin, updates } = adminStub(null, { leitura: "boom" });
     await expect(
-      pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T0 }),
+      pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 }),
     ).resolves.toBe(false);
     expect(updates).toHaveLength(0);
   });
 
-  it("falha de ESCRITA não lança — best-effort, a ingestão não pode cair", async () => {
+  it("WRITE failure never throws or crashes ingestion", async () => {
     const { admin } = adminStub(null, { escrita: "boom" });
     await expect(
-      pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T0 }),
+      pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 }),
     ).resolves.toBe(false);
   });
 });
 
-describe("pausarIaPorAtendimentoManual — a pausa precisa ser OBSERVÁVEL (#534)", () => {
-  it("update sem linha afetada NÃO é pausa: warn com rows 0 e devolve false", async () => {
+describe("pausarIaPorAtendimentoManual — pause must be OBSERVABLE (#534)", () => {
+  it("zero updated rows are NOT a pause: warns with rows 0 and returns false", async () => {
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
     try {
       const { admin, updates } = adminStub(null, {}, 0);
-      const pausou = await pausarIaPorAtendimentoManual(admin, {
+      const pausedLocal5 = await pausarIaPorAtendimentoManual(admin, {
         organizationId: ORG,
         conversationId: CONV,
-        agora: T0,
+        agora: T_0,
       });
 
-      expect(pausou).toBe(false);
+      expect(pausedLocal5).toBe(false);
       expect(updates).toHaveLength(2);
       expect(updates[1]).toEqual(updates[0]);
       expect(warn).toHaveBeenCalledWith(
@@ -280,36 +280,36 @@ describe("pausarIaPorAtendimentoManual — a pausa precisa ser OBSERVÁVEL (#534
     }
   });
 
-  it("uma linha afetada é pausa de verdade: grava e devolve true", async () => {
+  it("one updated row is a real pause: writes and returns true", async () => {
     const { admin, updates } = adminStub(null, {}, 1);
-    const pausou = await pausarIaPorAtendimentoManual(admin, {
+    const pausedLocal6 = await pausarIaPorAtendimentoManual(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: T0,
+      agora: T_0,
     });
 
-    expect(pausou).toBe(true);
+    expect(pausedLocal6).toBe(true);
     expect(updates).toHaveLength(1);
   });
 });
 
-function adminComAjuste(org: { settings?: unknown; erro?: string; lanca?: boolean }) {
+function adminWithAdjustment(org: { settings?: unknown; erro?: string; lanca?: boolean }) {
   const updates: Array<Record<string, unknown>> = [];
-  const conversa = {
-    select: () => conversa,
+  const conversation = {
+    select: () => conversation,
     update: (patch: Record<string, unknown>) => {
       updates.push(patch);
-      return conversa;
+      return conversation;
     },
-    eq: () => conversa,
+    eq: () => conversation,
     maybeSingle: () => Promise.resolve({ data: { bot_silenced_until: null }, error: null }),
-    // O UPDATE termina com `select("id")`: uma linha afetada é a pausa gravada.
+
     then: (r: (v: unknown) => unknown) =>
       Promise.resolve({ data: [{ id: CONV }], error: null }).then(r),
   };
-  const organizacao = {
-    select: () => organizacao,
-    eq: () => organizacao,
+  const organization = {
+    select: () => organization,
+    eq: () => organization,
     maybeSingle: () => {
       if (org.lanca) throw new Error("rede caiu");
       return Promise.resolve(
@@ -320,53 +320,53 @@ function adminComAjuste(org: { settings?: unknown; erro?: string; lanca?: boolea
     },
   };
   const admin = {
-    from: vi.fn((tabela: string) => (tabela === "organizations" ? organizacao : conversa)),
+    from: vi.fn((table: string) => (table === "organizations" ? organization : conversation)),
   } as never;
   return { admin, updates };
 }
 
-describe("pausarIaPorAtendimentoManual — o prazo é o da EMPRESA (#2005)", () => {
-  it("empresa com 15 min grava agora + 15 min, e a IA volta depois disso", async () => {
-    const { admin, updates } = adminComAjuste({
+describe("pausarIaPorAtendimentoManual — deadline belongs to the COMPANY (#2005)", () => {
+  it("company with 15-minute preference persists now + 15 minutes; AI resumes afterward", async () => {
+    const { admin, updates } = adminWithAdjustment({
       settings: { routing: { manual_reply_silence_minutes: 15 } },
     });
-    await pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T0 });
-    const ate = silenciadaAte(updates[0]!);
-    expect(ate.getTime()).toBe(T0.getTime() + 15 * 60 * 1000);
-    expect(iaCaladaEm(ate, new Date(T0.getTime() + 14 * 60 * 1000))).toBe(true);
-    expect(iaCaladaEm(ate, new Date(T0.getTime() + 16 * 60 * 1000))).toBe(false);
+    await pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 });
+    const untilLocal = mutedUntil(updates[0]!);
+    expect(untilLocal.getTime()).toBe(T_0.getTime() + 15 * 60 * 1000);
+    expect(aiSilencedIn(untilLocal, new Date(T_0.getTime() + 14 * 60 * 1000))).toBe(true);
+    expect(aiSilencedIn(untilLocal, new Date(T_0.getTime() + 16 * 60 * 1000))).toBe(false);
   });
 
-  it("empresa sem ajuste fica com o padrão de 60 min", async () => {
-    const { admin, updates } = adminComAjuste({ settings: { routing: { mode: "manual" } } });
-    await pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T0 });
-    expect(silenciadaAte(updates[0]!).getTime()).toBe(T0.getTime() + PRAZO_DO_SILENCIO_MS);
+  it("unconfigured company uses the 60-minute default", async () => {
+    const { admin, updates } = adminWithAdjustment({ settings: { routing: { mode: "manual" } } });
+    await pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 });
+    expect(mutedUntil(updates[0]!).getTime()).toBe(T_0.getTime() + PRAZO_DO_SILENCIO_MS);
   });
 
-  it("leitura do ajuste com ERRO não impede a pausa — vale o padrão", async () => {
-    const { admin, updates } = adminComAjuste({ erro: "permission denied" });
+  it("preference read ERROR still pauses using default", async () => {
+    const { admin, updates } = adminWithAdjustment({ erro: "permission denied" });
     await expect(
-      pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T0 }),
+      pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 }),
     ).resolves.toBe(true);
-    expect(silenciadaAte(updates[0]!).getTime()).toBe(T0.getTime() + PRAZO_DO_SILENCIO_MS);
+    expect(mutedUntil(updates[0]!).getTime()).toBe(T_0.getTime() + PRAZO_DO_SILENCIO_MS);
   });
 
-  it("leitura do ajuste que LANÇA não impede a pausa — vale o padrão", async () => {
-    const { admin, updates } = adminComAjuste({ lanca: true });
+  it("THROWING preference read still pauses using default", async () => {
+    const { admin, updates } = adminWithAdjustment({ lanca: true });
     await expect(
-      pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T0 }),
+      pausarIaPorAtendimentoManual(admin, { organizationId: ORG, conversationId: CONV, agora: T_0 }),
     ).resolves.toBe(true);
-    expect(silenciadaAte(updates[0]!).getTime()).toBe(T0.getTime() + PRAZO_DO_SILENCIO_MS);
+    expect(mutedUntil(updates[0]!).getTime()).toBe(T_0.getTime() + PRAZO_DO_SILENCIO_MS);
   });
 
-  it("pausa durável (#off) nem consulta o ajuste: grava 'infinity'", async () => {
-    const { admin, updates } = adminComAjuste({
+  it("durable pause (#off) skips preference reads and stores infinity", async () => {
+    const { admin, updates } = adminWithAdjustment({
       settings: { routing: { manual_reply_silence_minutes: 15 } },
     });
     await pausarIaPorAtendimentoManual(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: T0,
+      agora: T_0,
       duravel: true,
     });
     expect(updates[0]!.bot_silenced_until).toBe("infinity");
@@ -376,11 +376,11 @@ describe("pausarIaPorAtendimentoManual — o prazo é o da EMPRESA (#2005)", () 
   });
 });
 
-function adminComCorrida(opts: { linhasPorEscrita: number[]; existencia?: boolean[] }) {
+function adminWithRace(opts: { linhasPorEscrita: number[]; existencia?: boolean[] }) {
   const updates: Array<Record<string, unknown>> = [];
-  /** Só as leituras de `conversations` — a de `organizations` é outra pergunta. */
-  const leituras: number[] = [];
-  let escrita = 0;
+
+  const reads: number[] = [];
+  let write = 0;
   const chain = {
     select: () => chain,
     update: (patch: Record<string, unknown>) => {
@@ -389,119 +389,119 @@ function adminComCorrida(opts: { linhasPorEscrita: number[]; existencia?: boolea
     },
     eq: () => chain,
     maybeSingle: () => {
-      leituras.push(1);
-      const existe = opts.existencia?.[leituras.length - 1] ?? true;
+      reads.push(1);
+      const exists = opts.existencia?.[reads.length - 1] ?? true;
       return Promise.resolve({
-        data: existe ? { bot_silenced_until: null } : null,
+        data: exists ? { bot_silenced_until: null } : null,
         error: null,
       });
     },
-    // O UPDATE termina com `select("id")`: a resposta traz as LINHAS afetadas.
+
     then: (r: (v: unknown) => unknown) => {
-      const linhas = opts.linhasPorEscrita[escrita++] ?? 0;
+      const rowsLocal = opts.linhasPorEscrita[write++] ?? 0;
       return Promise.resolve({
-        data: Array.from({ length: linhas }, (_, i) => ({ id: `linha-${i}` })),
+        data: Array.from({ length: rowsLocal }, (_, i) => ({ id: `linha-${i}` })),
         error: null,
       }).then(r);
     },
   };
-  // `prazoDoSilencioDaEmpresaMs` também faz um `maybeSingle` — em `organizations`.
-  const organizacao = {
-    select: () => organizacao,
-    eq: () => organizacao,
+
+  const organizationLocal = {
+    select: () => organizationLocal,
+    eq: () => organizationLocal,
     maybeSingle: () => Promise.resolve({ data: { settings: {} }, error: null }),
   };
   const admin = {
-    from: vi.fn((tabela: string) => (tabela === "organizations" ? organizacao : chain)),
+    from: vi.fn((tableLocal: string) => (tableLocal === "organizations" ? organizationLocal : chain)),
   } as never;
-  return { admin, updates, leituras };
+  return { admin, updates, leituras: reads };
 }
 
-describe("pausarIaPorAtendimentoManualDetalhado — 0 linhas: corrida × conversa inexistente (#534)", () => {
-  it("(a) 0 linhas e sucesso na repetição: pausa GRAVADA com UMA nova escrita", async () => {
-    const { admin, updates, leituras } = adminComCorrida({ linhasPorEscrita: [0, 1] });
+describe("pausarIaPorAtendimentoManualDetalhado — zero rows: race versus missing conversation (#534)", () => {
+  it("(a) zero rows then successful retry: records pause with ONE extra write", async () => {
+    const { admin, updates, leituras: readsLocal } = adminWithRace({ linhasPorEscrita: [0, 1] });
 
-    const resultado = await pausarIaPorAtendimentoManualDetalhado(admin, {
+    const result = await pausarIaPorAtendimentoManualDetalhado(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: T0,
+      agora: T_0,
     });
 
-    expect(resultado).toEqual({ pausada: true, gravada: true });
-    // Duas escritas no total: a que não casou e a repetição. Nada além disso.
+    expect(result).toEqual({ pausada: true, gravada: true });
+
     expect(updates).toHaveLength(2);
     expect(updates[1]).toEqual(updates[0]);
-    // Leitura inicial + releitura que separou corrida de inexistente.
-    expect(leituras).toHaveLength(2);
+
+    expect(readsLocal).toHaveLength(2);
   });
 
-  it("(b) 0 linhas DUAS vezes com a conversa existente: falha com o motivo da CORRIDA", async () => {
-    const { admin, updates } = adminComCorrida({ linhasPorEscrita: [0, 0] });
+  it("(b) zero rows TWICE for an existing conversation: reports race failure", async () => {
+    const { admin, updates } = adminWithRace({ linhasPorEscrita: [0, 0] });
 
-    const resultado = await pausarIaPorAtendimentoManualDetalhado(admin, {
+    const resultLocal = await pausarIaPorAtendimentoManualDetalhado(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: T0,
+      agora: T_0,
     });
 
-    expect(resultado).toEqual({ pausada: false, motivo: "corrida_persistente" });
-    // Repetiu UMA vez e parou: nada de laço.
+    expect(resultLocal).toEqual({ pausada: false, motivo: "corrida_persistente" });
+
     expect(updates).toHaveLength(2);
   });
 
-  it("(c) conversa inexistente: motivo próprio, SEM repetir a escrita", async () => {
-    const { admin, updates, leituras } = adminComCorrida({
+  it("(c) missing conversation: distinct reason without retrying writes", async () => {
+    const { admin, updates, leituras: readsLocal2 } = adminWithRace({
       linhasPorEscrita: [],
       existencia: [false, false],
     });
 
-    const resultado = await pausarIaPorAtendimentoManualDetalhado(admin, {
+    const resultLocal2 = await pausarIaPorAtendimentoManualDetalhado(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: T0,
+      agora: T_0,
     });
 
-    expect(resultado).toEqual({ pausada: false, motivo: "conversa_inexistente" });
-    // Nenhuma escrita: repetir nunca resolveria organização errada.
+    expect(resultLocal2).toEqual({ pausada: false, motivo: "conversa_inexistente" });
+
     expect(updates).toHaveLength(0);
-    // A releitura que decidiu aconteceu.
-    expect(leituras).toHaveLength(2);
+
+    expect(readsLocal2).toHaveLength(2);
   });
 
-  it("(f) leitura não achou e a RELEITURA achou: é corrida de leitura, grava UMA vez", async () => {
-    const { admin, updates } = adminComCorrida({
+  it("(f) reread finds missing conversation: read race, ONE write", async () => {
+    const { admin, updates } = adminWithRace({
       linhasPorEscrita: [1],
       existencia: [false, true],
     });
 
-    const resultado = await pausarIaPorAtendimentoManualDetalhado(admin, {
+    const resultLocal3 = await pausarIaPorAtendimentoManualDetalhado(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: T0,
+      agora: T_0,
     });
 
-    expect(resultado).toEqual({ pausada: true, gravada: true });
+    expect(resultLocal3).toEqual({ pausada: true, gravada: true });
     expect(updates).toHaveLength(1);
   });
 
-  it("(d) o chamador que recebe falha NÃO segue como se a IA estivesse pausada", async () => {
-    const avisos: FalhaDaPausa[] = [];
-    const { admin } = adminComCorrida({ linhasPorEscrita: [0, 0] });
+  it("(d) callers receiving failure must NOT assume AI paused", async () => {
+    const notices: FalhaDaPausa[] = [];
+    const { admin } = adminWithRace({ linhasPorEscrita: [0, 0] });
 
-    const pausou = await pausarIaPorAtendimentoManual(admin, {
+    const pausedLocal7 = await pausarIaPorAtendimentoManual(admin, {
       organizationId: ORG,
       conversationId: CONV,
       canal: "teste",
-      agora: T0,
-      avisar: (falha) => {
-        avisos.push(falha);
+      agora: T_0,
+      avisar: (failure) => {
+        notices.push(failure);
       },
     });
 
-    expect(pausou).toBe(false);
-    // O aviso é a porta que impede o `false` anônimo de virar "segue o baile".
-    expect(avisos).toHaveLength(1);
-    expect(avisos[0]).toMatchObject({
+    expect(pausedLocal7).toBe(false);
+
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatchObject({
       organizationId: ORG,
       conversationId: CONV,
       canal: "teste",
@@ -509,55 +509,54 @@ describe("pausarIaPorAtendimentoManualDetalhado — 0 linhas: corrida × convers
     });
   });
 
-  it("(d2) conversa inexistente também avisa, com o motivo PRÓPRIO", async () => {
-    const avisos: FalhaDaPausa[] = [];
-    const { admin } = adminComCorrida({ linhasPorEscrita: [], existencia: [false, false] });
+  it("(d2) missing conversation also warns with its OWN reason", async () => {
+    const noticesLocal: FalhaDaPausa[] = [];
+    const { admin } = adminWithRace({ linhasPorEscrita: [], existencia: [false, false] });
 
-    const pausou = await pausarIaPorAtendimentoManual(admin, {
+    const pausedLocal8 = await pausarIaPorAtendimentoManual(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: T0,
-      avisar: (falha) => {
-        avisos.push(falha);
+      agora: T_0,
+      avisar: (failureLocal) => {
+        noticesLocal.push(failureLocal);
       },
     });
 
-    expect(pausou).toBe(false);
-    expect(avisos.map((a) => a.motivo)).toEqual(["conversa_inexistente"]);
+    expect(pausedLocal8).toBe(false);
+    expect(noticesLocal.map((a) => a.motivo)).toEqual(["conversa_inexistente"]);
   });
 
-  it("(d3) no caminho feliz NÃO há aviso — aviso é sinal de falha, não ruído", async () => {
-    const avisos: FalhaDaPausa[] = [];
-    const { admin } = adminComCorrida({ linhasPorEscrita: [1] });
+  it("(d3) happy path emits NO warning; warnings indicate failures", async () => {
+    const noticesLocal2: FalhaDaPausa[] = [];
+    const { admin } = adminWithRace({ linhasPorEscrita: [1] });
 
-    const pausou = await pausarIaPorAtendimentoManual(admin, {
+    const pausedLocal9 = await pausarIaPorAtendimentoManual(admin, {
       organizationId: ORG,
       conversationId: CONV,
-      agora: T0,
-      avisar: (falha) => {
-        avisos.push(falha);
+      agora: T_0,
+      avisar: (failureLocal2) => {
+        noticesLocal2.push(failureLocal2);
       },
     });
 
-    expect(pausou).toBe(true);
-    expect(avisos).toHaveLength(0);
+    expect(pausedLocal9).toBe(true);
+    expect(noticesLocal2).toHaveLength(0);
   });
 
-  it("(d4) TODA chamada da ingestão passa um aviso — nenhuma engole o false", () => {
-    const comPausa = arquivosDeIngestao().filter((rel) =>
-      /pausarIa(PorAtendimentoManual|Duravelmente)\(/.test(ler(rel)),
+  it("(d4) EVERY ingestion call supplies a warning; none ignores false", () => {
+    const withPause = filesOfIngestion().filter((rel) =>
+      /pausarIa(PorAtendimentoManual|Duravelmente)\(/.test(read(rel)),
     );
-    expect(comPausa.length, "nenhum ponto de chamada encontrado na ingestão").toBeGreaterThanOrEqual(3);
-    for (const rel of comPausa) {
-      const texto = ler(rel);
-      const chamadas = texto.match(/pausarIa(PorAtendimentoManual|Duravelmente)\(/g) ?? [];
-      const avisos = texto.match(/avisar:/g) ?? [];
-      expect(chamadas.length, `${rel} não chama a pausa?`).toBeGreaterThan(0);
-      // Uma chamada sem `avisar` é uma falha da pausa que ninguém vê.
-      expect(avisos.length, `${rel}: chamada de pausa sem aviso`).toBe(chamadas.length);
-      // O aviso é durável: audit, não log.
-      expect(texto, rel).toContain("ai.pausa_nao_gravada");
+    expect(withPause.length, "nenhum ponto de chamada encontrado na ingestão").toBeGreaterThanOrEqual(3);
+    for (const rel of withPause) {
+      const text = read(rel);
+      const calls = text.match(/pausarIa(PorAtendimentoManual|Duravelmente)\(/g) ?? [];
+      const noticesLocal3 = text.match(/avisar:/g) ?? [];
+      expect(calls.length, `${rel} não chama a pausa?`).toBeGreaterThan(0);
+
+      expect(noticesLocal3.length, `${rel}: chamada de pausa sem aviso`).toBe(calls.length);
+
+      expect(text, rel).toContain("ai.pausa_nao_gravada");
     }
   });
 });
-

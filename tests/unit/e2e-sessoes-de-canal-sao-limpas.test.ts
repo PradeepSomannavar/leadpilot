@@ -5,15 +5,15 @@ import { describe, expect, it } from "vitest";
 
 import { NOMES_DE_SESSAO_E2E, ehNomeDeSessaoE2E } from "@/lib/channels/sessoes-e2e";
 
-const RAIZ = process.cwd();
-const ler = (p: string) => readFileSync(join(RAIZ, p), "utf8");
+const ROOT = process.cwd();
+const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
-const CONFIG = ler("playwright.config.ts");
-const TEARDOWN = ler("tests/e2e/global-teardown.ts");
-const CLEANUP = ler("scripts/cleanup-e2e-channel-sessions.ts");
+const CONFIG = read("playwright.config.ts");
+const TEARDOWN = read("tests/e2e/global-teardown.ts");
+const CLEANUP = read("scripts/cleanup-e2e-channel-sessions.ts");
 
-describe("sessões de canal criadas pelo E2E", () => {
-  it("mantém os três nomes legados reconhecíveis", () => {
+describe("channel sessions created by E2E", () => {
+  it("retains the three recognizable legacy names", () => {
     expect(NOMES_DE_SESSAO_E2E).toEqual([
       "e2e-queue-session",
       "e2e-radar-session",
@@ -22,23 +22,23 @@ describe("sessões de canal criadas pelo E2E", () => {
     expect(ehNomeDeSessaoE2E("canal-real")).toBe(false);
   });
 
-  it("o Playwright chama a limpeza mesmo quando uma spec falha", () => {
+  it("Playwright calls cleanup even when a spec fails", () => {
     expect(CONFIG).toContain('globalTeardown: "./tests/e2e/global-teardown.ts"');
     expect(TEARDOWN).toContain("limparSessoesDeCanalE2E");
   });
 
-  it("a limpeza recusa destino remoto e remove dependências antes da sessão", () => {
-    const apagaConversas = /from\("conversations"\)\s*\.delete\(\)/;
-    const apagaSessoes = /from\("channel_sessions"\)\s*\.delete\(\)/;
+  it("cleanup refuses remote target and removes dependencies before session", () => {
+    const clearsConversations = /from\("conversations"\)\s*\.delete\(\)/;
+    const clearsSessions = /from\("channel_sessions"\)\s*\.delete\(\)/;
 
     expect(CLEANUP).toContain("destinoEhLocal(credenciais.url)");
-    expect(CLEANUP).toMatch(apagaConversas);
+    expect(CLEANUP).toMatch(clearsConversations);
     expect(CLEANUP).toContain('from("channel_session_health")');
-    expect(CLEANUP).toMatch(apagaSessoes);
+    expect(CLEANUP).toMatch(clearsSessions);
 
-    const conversas = CLEANUP.search(apagaConversas);
-    const sessoes = CLEANUP.search(apagaSessoes);
-    expect(conversas).toBeGreaterThan(-1);
-    expect(sessoes).toBeGreaterThan(conversas);
+    const conversations = CLEANUP.search(clearsConversations);
+    const sessions = CLEANUP.search(clearsSessions);
+    expect(conversations).toBeGreaterThan(-1);
+    expect(sessions).toBeGreaterThan(conversations);
   });
 });

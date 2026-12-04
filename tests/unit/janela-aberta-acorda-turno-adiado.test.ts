@@ -21,43 +21,43 @@ vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: vi.fn() }
 import { PUT as putPacing } from "@/app/api/v1/ai/pacing/route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
 
-/** Cliente que responde por TABELA; toda cadeia devolve a si mesma. */
-function cliente(porTabela: Record<string, unknown>) {
+
+function customer(byTable: Record<string, unknown>) {
   return {
     auth: { getUser: async () => ({ data: { user: { id: "u" } }, error: null }) },
-    from: (tabela: string) => {
-      const resposta = { data: porTabela[tabela] ?? null, error: null };
-      const cadeia: unknown = new Proxy(
+    from: (table: string) => {
+      const answer = { data: byTable[table] ?? null, error: null };
+      const chain: unknown = new Proxy(
         {},
         {
-          get: (_alvo, chave) =>
-            chave === "then"
-              ? (ok: (v: unknown) => unknown) => Promise.resolve(resposta).then(ok)
-              : chave === "maybeSingle"
-                ? async () => resposta
-                : () => cadeia,
+          get: (target, key) =>
+            key === "then"
+              ? (ok: (v: unknown) => unknown) => Promise.resolve(answer).then(ok)
+              : key === "maybeSingle"
+                ? async () => answer
+                : () => chain,
         },
       );
-      return cadeia;
+      return chain;
     },
   } as never;
 }
 
-/** Pool falso: leitura de knobs (`k.resposta_start_hour`) e escrita na fila. */
-function poolFalso(row: unknown) {
-  const chamadas: { sql: string; values?: unknown[] }[] = [];
+
+function poolFalse(row: unknown) {
+  const calls: { sql: string; values?: unknown[] }[] = [];
   const query = vi.fn().mockImplementation((sql: string, values?: unknown[]) => {
-    chamadas.push({ sql, values });
+    calls.push({ sql, values });
     if (sql.includes("k.resposta_start_hour")) return { rows: row === null ? [] : [row], rowCount: 1 };
     if (sql.includes("update job_queue")) return { rows: [{ id: "job-adiado" }], rowCount: 1 };
     return { rows: [], rowCount: 0 };
   });
-  return { pool: { query } as never, chamadas };
+  return { pool: { query } as never, chamadas: calls };
 }
 
-const KNOBS_COM_JANELA_ABERTA = {
+const KNOBS_WITH_WINDOW_OPEN = {
   throttle_ms: null,
   jitter_max_ms: null,
   window_start_hour: null,
@@ -86,77 +86,77 @@ beforeEach(() => {
   vi.mocked(loadAuthUser).mockResolvedValue({ idioma: "pt-BR" } as never);
   vi.mocked(orgAtivaSemPortao).mockResolvedValue({ orgId: ORG, org_status: "active" } as never);
   vi.mocked(createAdminClient).mockReturnValue(
-    cliente({
-      channel_sessions: { id: CANAL },
-      channel_knobs: KNOBS_COM_JANELA_ABERTA,
+    customer({
+      channel_sessions: { id: CHANNEL },
+      channel_knobs: KNOBS_WITH_WINDOW_OPEN,
       organizations: { timezone: "America/Sao_Paulo" },
     }),
   );
 });
 
-describe("PUT /api/v1/ai/pacing — a janela muda agora, não no próximo contato", () => {
-  it("abrir para 0h–24h acorda os turnos já adiados da conexão (cenário C)", async () => {
-    const { pool, chamadas } = poolFalso(KNOBS_COM_JANELA_ABERTA);
+describe("PUT /api/v1/ai/pacing — window changes now, not on next contact", () => {
+  it("opening to 0h–24h wakes up already postponed connection shifts (scenario C)", async () => {
+    const { pool, chamadas: calls } = poolFalse(KNOBS_WITH_WINDOW_OPEN);
     vi.mocked(getRequestPool).mockReturnValue(pool as never);
 
-    const res = await putPacing(
+    const response = await putPacing(
       new NextRequest("http://localhost/api/v1/ai/pacing", {
         method: "PUT",
         body: JSON.stringify({
-          channel_session_id: CANAL,
+          channel_session_id: CHANNEL,
           resposta_start_hour: 0,
           resposta_end_hour: 24,
         }),
       }),
     );
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
 
-    const update = chamadas.find((c) => c.sql.includes("update job_queue"));
+    const update = calls.find((c) => c.sql.includes("update job_queue"));
     expect(update, "sem o update o job adiado continua dormindo até as 7h").toBeTruthy();
     expect(update?.sql).toContain("run_after = now()");
     expect(update?.sql).toContain("status = 'pending'");
     expect(update?.sql).toContain("adiado_por_janela");
-    expect(update?.values).toEqual([ORG, CANAL]);
-    // O MESMO job é reagendado — nunca um insert, que seria um segundo turno.
+    expect(update?.values).toEqual([ORG, CHANNEL]);
+
     expect(update?.sql).not.toContain("insert");
-    // A janela é LIDA aqui (o par que o PUT acabou de gravar) antes de mexer.
-    expect(chamadas.findIndex((c) => c.sql.includes("k.resposta_start_hour"))).toBeLessThan(
-      chamadas.findIndex((c) => c.sql.includes("update job_queue")),
+
+    expect(calls.findIndex((c) => c.sql.includes("k.resposta_start_hour"))).toBeLessThan(
+      calls.findIndex((c) => c.sql.includes("update job_queue")),
     );
   });
 
-  it("PUT sem campo de janela (só teto diário) não reavalia nada", async () => {
-    const { pool, chamadas } = poolFalso(KNOBS_COM_JANELA_ABERTA);
+  it("PUT without window field (only daily ceiling) does not reevaluate anything", async () => {
+    const { pool, chamadas: calls } = poolFalse(KNOBS_WITH_WINDOW_OPEN);
     vi.mocked(getRequestPool).mockReturnValue(pool as never);
 
-    const res = await putPacing(
+    const response = await putPacing(
       new NextRequest("http://localhost/api/v1/ai/pacing", {
         method: "PUT",
-        body: JSON.stringify({ channel_session_id: CANAL, daily_message_limit: 200 }),
+        body: JSON.stringify({ channel_session_id: CHANNEL, daily_message_limit: 200 }),
       }),
     );
 
-    expect(res.status).toBe(200);
-    expect(chamadas.some((c) => c.sql.includes("update job_queue"))).toBe(false);
+    expect(response.status).toBe(200);
+    expect(calls.some((c) => c.sql.includes("update job_queue"))).toBe(false);
   });
 
-  it("pool indisponível não derruba o PUT — knobs salvos, aviso no log", async () => {
+  it("unavailable pool does not drop the PUT — knobs saved, warning in the log", async () => {
     vi.mocked(getRequestPool).mockImplementation(() => {
       throw new Error("SUPABASE_DB_URL ausente");
     });
 
-    const res = await putPacing(
+    const response = await putPacing(
       new NextRequest("http://localhost/api/v1/ai/pacing", {
         method: "PUT",
         body: JSON.stringify({
-          channel_session_id: CANAL,
+          channel_session_id: CHANNEL,
           resposta_start_hour: 0,
           resposta_end_hour: 24,
         }),
       }),
     );
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
   });
 });

@@ -5,68 +5,68 @@ import type { Role } from "@/lib/auth/types";
 import { combinarInterfaces, destinosDaInterface } from "@/lib/navigation/interface";
 
 const basicos = ["/app/inbox", "/app/kanban", "/app/contacts"];
-const equipe = "/app/team";
-const casos = "/app/ai/cases";
+const team = "/app/team";
+const cases = "/app/ai/cases";
 const montagem = ["/app/ai/agents", "/app/ai/knowledge/sources"];
-const etapas = "/app/settings/tenant/pipelines";
-const conexoes = "/app/connections";
-const instalacao = "/app/settings/atualizacao";
+const stages = "/app/settings/tenant/pipelines";
+const connections = "/app/connections";
+const installation = "/app/settings/atualizacao";
 
-function blocos(role: Role, settings?: unknown, plataforma = false, suporte = false) {
+function blocks(role: Role, settings?: unknown, platform = false, support = false) {
   return blocosVisiveis(
-    plataforma,
-    destinosDaInterface(settings, plataforma && !suporte, role, [], []),
+    platform,
+    destinosDaInterface(settings, platform && !support, role, [], []),
   );
 }
 function hrefs(value: ReturnType<typeof blocosVisiveis>) {
-  return value.flatMap((bloco) => bloco.itens.map((item) => item.href)).sort();
+  return value.flatMap((block) => block.itens.map((item) => item.href)).sort();
 }
 
-describe("Ajuda respeita a mesma interface do menu", () => {
+describe("Help respects the same interface as the menu", () => {
   it.each([
-    ["viewer", [...basicos, equipe]],
-    ["agent", [...basicos, equipe, casos]],
-    ["manager", [...basicos, equipe, casos, ...montagem, etapas]],
-    ["admin", [...basicos, equipe, casos, ...montagem, etapas, conexoes]],
-  ] as const)("%s recebe só os atalhos permitidos pelo catálogo", (role, esperados) => {
-    expect(hrefs(blocos(role))).toEqual([...esperados].sort());
+    ["viewer", [...basicos, team]],
+    ["agent", [...basicos, team, cases]],
+    ["manager", [...basicos, team, cases, ...montagem, stages]],
+    ["admin", [...basicos, team, cases, ...montagem, stages, connections]],
+  ] as const)("%s receives only the shortcuts allowed by the catalog", (role, expected) => {
+    expect(hrefs(blocks(role))).toEqual([...expected].sort());
   });
 
-  it("a escolha da empresa e do vínculo continua sendo interseção", () => {
+  it("the choice of company and relationship continues to be an intersection", () => {
     const settings = combinarInterfaces(
       { preset: "completa", destinos: ["/app/ajuda", "/app/inbox", "/app/contacts"] },
       { preset: "completa", destinos: ["/app/ajuda", "/app/inbox", "/app/kanban"] },
     );
-    expect(hrefs(blocos("agent", settings))).toEqual(["/app/inbox"]);
+    expect(hrefs(blocks("agent", settings))).toEqual(["/app/inbox"]);
   });
 
-  it("uma escolha explícita não reabre a configuração escondida para o manager", () => {
-    expect(hrefs(blocos("manager", {
+  it("an explicit choice does not reopen the hidden configuration for the manager", () => {
+    expect(hrefs(blocks("manager", {
       preset: "completa", destinos: ["/app/ajuda", "/app/contacts"],
     }))).toEqual(["/app/contacts"]);
   });
 
-  it("uma seleção sem atalhos da Ajuda é vazia legítima, sem bloco vazio", () => {
-    expect(blocos("viewer", { preset: "completa", destinos: ["/app/ajuda"] })).toEqual([]);
+  it("a selection without Help shortcuts is legitimate empty, no empty block", () => {
+    expect(blocks("viewer", { preset: "completa", destinos: ["/app/ajuda"] })).toEqual([]);
   });
 
-  it("o bloco de IA desaparece quando nenhum dos seus destinos é visível", () => {
-    expect(blocos("viewer").map((bloco) => bloco.titulo)).toEqual([
+  it("the AI block disappears when none of its targets are visible", () => {
+    expect(blocks("viewer").map((block) => block.titulo)).toEqual([
       "Start using", "Your company",
     ]);
   });
 
-  it("admin de tenant não ganha a porta da instalação", () => {
-    expect(hrefs(blocos("admin"))).not.toContain(instalacao);
+  it("tenant admin does not get installation port", () => {
+    expect(hrefs(blocks("admin"))).not.toContain(installation);
   });
 
-  it("a porta de instalação preserva o gate próprio de plataforma", () => {
-    expect(hrefs(blocos("viewer", undefined, true))).toContain(instalacao);
+  it("the installation port preserves the platform's own gate", () => {
+    expect(hrefs(blocks("viewer", undefined, true))).toContain(installation);
   });
 
-  it("suporte usa o papel do vínculo para atalhos e mantém a leitura de instalação existente", () => {
-    expect(hrefs(blocos("viewer", undefined, true, true))).toEqual([
-      ...basicos, equipe, instalacao,
+  it("support uses the link role for shortcuts and keeps the existing installation reading", () => {
+    expect(hrefs(blocks("viewer", undefined, true, true))).toEqual([
+      ...basicos, team, installation,
     ].sort());
   });
 });

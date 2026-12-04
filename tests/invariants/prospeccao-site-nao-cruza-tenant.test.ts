@@ -23,12 +23,12 @@ const pool = new pg.Pool({
 const db = pgComoSupabase(pool);
 afterAll(() => pool.end());
 
-function siteGravado(classe: string) {
+function siteRecorded(classValue: string) {
   return {
     ver: 1,
-    classe,
-    // `fora-do-ar` sem `dns-morto` é lido como `nao-medido` (#3723): a prova de queda vai junto.
-    problemas: classe === "fora-do-ar" ? ["dns-morto"] : [],
+    classe: classValue,
+
+    problemas: classValue === "fora-do-ar" ? ["dns-morto"] : [],
     checklist: { tem: [], falta: [] },
     final_url: null,
     http_status: null,
@@ -41,21 +41,21 @@ function siteGravado(classe: string) {
   };
 }
 
-async function organizacaoComCandidato(classe: string) {
+async function organizationWithCandidate(classValue: string) {
   const org = randomUUID();
-  const contato = randomUUID();
-  const campanha = randomUUID();
+  const contact = randomUUID();
+  const campaign = randomUUID();
   await pool.query(
     "insert into organizations(id,slug,legal_name,display_name) values($1,$2,'Análise','Análise')",
     [org, `site-${org.slice(0, 8)}`],
   );
   await pool.query(
     "insert into contacts(id,organization_id,name,phone_number) values($1,$2,'Contato',$3)",
-    [contato, org, `+55119${Math.floor(10000000 + Math.random() * 89999999)}`],
+    [contact, org, `+55119${Math.floor(10000000 + Math.random() * 89999999)}`],
   );
   await pool.query(
     "insert into prospecting_campaigns(id,organization_id,request_id,name,search,config,status) values($1,$2,$3,'c',$4,'{}','paused')",
-    [campanha, org, randomUUID(), JSON.stringify({ niche: "Clínicas" })],
+    [campaign, org, randomUUID(), JSON.stringify({ niche: "Clínicas" })],
   );
   await pool.query(
     `insert into prospecting_candidates(id,organization_id,campaign_id,place_id,data,status,contact_id)
@@ -63,44 +63,44 @@ async function organizacaoComCandidato(classe: string) {
     [
       randomUUID(),
       org,
-      campanha,
+      campaign,
       `place-${org.slice(0, 8)}`,
-      JSON.stringify({ name: "Business", website: "https://x.com.br", site: siteGravado(classe) }),
-      contato,
+      JSON.stringify({ name: "Business", website: "https://x.com.br", site: siteRecorded(classValue) }),
+      contact,
     ],
   );
-  return { org, contato };
+  return { org, contato: contact };
 }
 
-function ctxDe(org: string, contatoDoTurno: string): McpContext {
+function ctxOf(org: string, contactOfShift: string): McpContext {
   return {
     organizationId: org,
-    contatoDoTurno,
+    contatoDoTurno: contactOfShift,
     supabase: db,
   } as unknown as McpContext;
 }
 
-describe("crm_get_prospecting_site_audit — isolamento entre organizações", () => {
-  it("a organização A, com o contato da B forjado no turno, não lê a auditoria da B", async () => {
-    const a = await organizacaoComCandidato("sem-site");
-    const b = await organizacaoComCandidato("fora-do-ar");
+describe("crm_get_prospecting_site_audit — isolation between organizations", () => {
+  it("organization A, with B's contact forged on shift, does not read B's audit", async () => {
+    const a = await organizationWithCandidate("sem-site");
+    const b = await organizationWithCandidate("fora-do-ar");
 
-    const r = await crmGetProspectingSiteAudit.handler({}, ctxDe(a.org, b.contato));
+    const r = await crmGetProspectingSiteAudit.handler({}, ctxOf(a.org, b.contato));
 
-    // A B tem auditoria "fora-do-ar". Se o filtro de organização faltasse, a
-    // resposta seria disponível com esse tipo.
+
+
     expect(r).toEqual({ disponivel: false, motivo: "sem_auditoria" });
   });
 
-  it("controle: a própria organização lê a sua auditoria (o caso não é vazio)", async () => {
-    const a = await organizacaoComCandidato("sem-site");
-    const r = await crmGetProspectingSiteAudit.handler({}, ctxDe(a.org, a.contato));
+  it("control: the organization itself reads your audit (the case is not empty)", async () => {
+    const a = await organizationWithCandidate("sem-site");
+    const r = await crmGetProspectingSiteAudit.handler({}, ctxOf(a.org, a.contato));
     expect(r).toMatchObject({ disponivel: true, classe_do_site: "sem-site" });
   });
 
-  it("controle: a B lê a auditoria da B, com o tipo dela", async () => {
-    const b = await organizacaoComCandidato("fora-do-ar");
-    const r = await crmGetProspectingSiteAudit.handler({}, ctxDe(b.org, b.contato));
+  it("control: B reads B's audit, with its type", async () => {
+    const b = await organizationWithCandidate("fora-do-ar");
+    const r = await crmGetProspectingSiteAudit.handler({}, ctxOf(b.org, b.contato));
     expect(r).toMatchObject({ disponivel: true, tipo_do_site: "Website down" });
   });
 });

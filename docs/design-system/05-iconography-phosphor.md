@@ -2,19 +2,19 @@
 
 > **Source of truth:** `@phosphor-icons/react`, peso default `duotone`.
 
-## Por que Phosphor
+## Why Phosphor
 
-A iconografia canônica do DeskcommCRM é **Phosphor Icons** com peso **duotone** como default, **regular** como secundário.
+DeskcommCRM's canonical iconography is **Phosphor Icons** with **duotone** weight as default, **regular** as secondary.
 
-Razões:
+Reasons:
 
-- **Diferenciação de mercado.** ~80% dos CRMs SaaS atuais usam Lucide (Feather fork). Lucide é correto e neutro, mas previsível. Phosphor diverge sem custo de qualidade — pelo contrário, é mais expressivo.
-- **Duotone tem peso visual sem ruído.** A camada secundária (preenchimento ~20% opacity) dá presença sem competir com o texto. Regular fica pra contextos onde duotone seria excessivo (sidebar densa).
-- **5 weights disponíveis.** `thin`, `light`, `regular`, `bold`, `duotone`, `fill`. Permite hierarquia dentro do mesmo set sem trocar família.
-- **Cobertura grande e consistente.** ~9000 ícones. Cobre todos os domínios do produto (chat, comércio, dados, IA, gestão).
-- **Família humanista.** Curvas suaves combinam com Atkinson Hyperlegible. Lucide é mais geométrico, Heroicons é mais "clean SaaS"; Phosphor cabe no soft-tech.
+- **Market differentiation.** ~80% of CRMs today's SaaS use Lucide (Feather fork). Lucide is correct and neutral, but predictable. Phosphor diverges without the cost of quality — on the contrary, it is more expressive.
+- **Duotone has visual weight without noise.** The secondary layer (fill ~20% opacity) gives presence without competing with the text. Regular is for contexts where duotone would be excessive (dense sidebar).
+- **5 weights available.** `thin`, `light`, `regular`, `bold`, `duotone`, `fill`. Allows hierarchy within the same set without changing families.
+- **Large, consistent coverage.** ~9000 icons. Covers all product domains (chat, commerce, data, AI, management).
+- **Humanistic family.** Soft curves suit Atkinson Hyperlegible. Lucide is more geometric, Heroicons is more "clean SaaS"; Phosphor fits into soft-tech.
 
-## Instalação
+## Installation
 
 ```bash
 pnpm add @phosphor-icons/react
@@ -26,22 +26,22 @@ import { ChatCircle, Kanban, UserCircle } from "@phosphor-icons/react";
 <ChatCircle weight="duotone" size={20} />
 ```
 
-## Tamanhos canônicos
+## Canonical sizes
 
-Quatro tamanhos. Não invente intermediários.
+Four sizes. Don't invent intermediaries.
 
 | Tamanho | px | Uso |
 |---------|----|----|
-| `xs` | 16 | Inline em texto (parágrafo, badge), trailing em link |
-| `sm` | 20 | Sidebar nav, toolbar action, leading em botão |
-| `md` | 24 | **Default UI** — header actions, list-item leading, empty-state primário |
-| `lg` | 32 | Hero, empty state grande, feature card |
+| `xs` | 16 | Inline in text (paragraph, badge), trailing in link |
+| `sm` | 20 | Sidebar nav, toolbar action, leading in button |
+| `md` | 24 | **Default UI** — header actions, list-item leading, empty-state primary |
+| `lg` | 32 | Hero, large empty state, feature card |
 
-Acima de 32 → use ilustração, não ícone.
+Above 32 → use illustration, not icon.
 
 ## Cor
 
-Ícones consomem `currentColor` ou variáveis específicas. **Nunca** hardcode cor.
+Icons consume `currentColor` or specific variables. **Never** hardcoded color.
 
 ```tsx
 // Default — herda do parent
@@ -62,94 +62,94 @@ CSS:
 .icon-on-bg   { color: var(--ds-accent-fg); }  /* sobre bg accent */
 ```
 
-**Duotone:** o peso secundário (preenchimento) usa automaticamente `currentColor` em opacidade reduzida. Não há config extra.
+**Duotone:** secondary weight (fill) automatically uses `currentColor` at reduced opacity. There is no extra config.
 
-## Mapeamento canônico — função → ícone
+## Canonical mapping — function → icon
 
-Use **estes ícones** para estas funções. Se não está na lista e parece não ter um óbvio, abra RFC antes de escolher.
+Use **these icons** for these functions. If it's not on the list and doesn't seem to have an obvious one, open RFC before choosing.
 
-### Navegação principal
+### Main navigation
 
-| Função | Ícone Phosphor | Notas |
+| Function | Phosphor icon | Notes |
 |--------|----------------|-------|
-| Inbox / conversas | `ChatCircle` | duotone, default da home |
-| Kanban / pedidos | `Kanban` | duotone |
-| Clientes / CRM | `UsersThree` | duotone — não use `User` solo |
-| Catálogo / produtos | `ShoppingBag` | duotone |
-| Relatórios / analytics | `ChartLine` | duotone (não `ChartBar`) |
-| Configurações | `Gear` | regular (não duotone — fica menos formal) |
-| Notificações | `Bell` | duotone, com badge se houver pending |
+| Inbox / conversations | `ChatCircle` | duotone, home default |
+| Kanban / orders | `Kanban` | duotone |
+| Customers / CRM | `UsersThree` | duotone — don't use `User` solo |
+| Catalog / products | `ShoppingBag` | duotone |
+| Reports / analytics | `ChartLine` | duotone (not `ChartBar`) |
+| Settings | `Gear` | regular (not duotone — less formal) |
+| Notifications | `Bell` | duotone, with badge if pending |
 
-### Ações
+### Actions
 
-| Função | Ícone | Notas |
+| Function | Icon | Notes |
 |--------|-------|-------|
-| Buscar | `MagnifyingGlass` | regular |
-| Adicionar / criar | `Plus` | bold (peso compensa o tamanho pequeno) |
-| Editar | `PencilSimple` | regular (não `Pencil` — tem texturas) |
-| Apagar | `Trash` | regular, com cor `error` em ações destrutivas |
-| Mais opções | `DotsThree` | regular |
-| Filtrar | `Funnel` | regular |
-| Ordenar | `ArrowsDownUp` | regular |
-| Atribuir / owner | `UserCircle` | duotone |
-| Tag / etiqueta | `Tag` | regular |
-| Fechar / dismiss | `X` | regular |
-| Voltar | `ArrowLeft` | regular |
-| Avançar | `ArrowRight` | regular ou bold em CTA |
-| Expandir | `CaretDown` | regular |
-| Marcar como resolvido | `CheckCircle` | duotone, cor `success` |
-| Reabrir conversa | `ArrowCounterClockwise` | regular |
+| Search | `MagnifyingGlass` | regular |
+| Add/Create | `Plus` | bold (weight compensates for small size) |
+| Edit | `PencilSimple` | regular (not `Pencil` — has textures) |
+| Delete | `Trash` | regular, with color `error` in destructive actions |
+| More options | `DotsThree` | regular |
+| Filter | `Funnel` | regular |
+| Sort | `ArrowsDownUp` | regular |
+| Assign / owner | `UserCircle` | duotone |
+| Tag / label | `Tag` | regular |
+| Close / dismiss | `X` | regular |
+| Back | `ArrowLeft` | regular |
+| Next | `ArrowRight` | regular or bold in CTA |
+| Expand | `CaretDown` | regular |
+| Mark as resolved | `CheckCircle` | duotone, color `success` |
+| Reopen conversation | `ArrowCounterClockwise` | regular |
 
-### Estado e status
+### Status and status
 
-| Função | Ícone | Notas |
+| Function | Icon | Notes |
 |--------|-------|-------|
-| Sucesso / OK | `CheckCircle` | duotone, cor `success` |
-| Aviso | `Warning` | duotone, cor `warning` (não `WarningCircle` — visual diferente) |
-| Erro / urgente | `WarningOctagon` | duotone, cor `error` |
-| Info / dica | `Info` | duotone, cor `info` |
-| Loading | `CircleNotch` (com spin) | regular |
-| Skeleton placeholder | sem ícone | use `<Skeleton>` shadcn |
+| Success / OK | `CheckCircle` | duotone, color `success` |
+| Notice | `Warning` | duotone, color `warning` (not `WarningCircle` — different look) |
+| Error / urgent | `WarningOctagon` | duotone, color `error` |
+| Info / tip | `Info` | duotone, color `info` |
+| Loading | `CircleNotch` (with spin) | regular |
+| Skeleton placeholder | no icon | use `<Skeleton>` shadcn |
 
-### Mensagens (chat)
+### Messages (chat)
 
-| Função | Ícone | Notas |
+| Function | Icon | Notes |
 |--------|-------|-------|
-| Anexar arquivo | `Paperclip` | regular |
-| Imagem | `Image` | regular |
-| Áudio | `Microphone` | regular |
-| Enviar | `PaperPlaneRight` | bold |
+| Attach file | `Paperclip` | regular |
+| Image | `Image` | regular |
+| Audio | `Microphone` | regular |
+| Send | `PaperPlaneRight` | bold |
 | Emoji | `Smiley` | regular |
-| Template / shortcut | `Lightning` | duotone (uso operacional, **não usar pra IA**) |
-| Ack: enviado | `Check` | regular, text-muted |
-| Ack: entregue | `Checks` | regular, text-muted |
-| Ack: lido | `Checks` | regular, text-accent (cor pra diferenciar) |
+| Template/shortcut | `Lightning` | duotone (operational use, **do not use for AI**) |
+| Ack: sent | `Check` | regular, text-muted |
+| Ack: delivered | `Checks` | regular, text-muted |
+| Ack: read | `Checks` | regular, text-accent (color to differentiate) |
 
-### IA / automação
+### AI / automation
 
-| Função | Ícone | Notas |
+| Function | Icon | Notes |
 |--------|-------|-------|
-| IA respondendo | `Brain` ou `Sparkle` | duotone — **`Sparkle` apenas** se tom for de "sugestão criativa"; `Brain` pra "processamento" |
-| Sugestão automática | `MagicWand` | duotone (raro) |
+| AI responding | `Brain` or `Sparkle` | duotone — **`Sparkle` only** if the tone is "creative suggestion"; `Brain` for "processing" |
+| Auto-suggest | `MagicWand` | duotone (rare) |
 
-> ⚠️ **Não use `Lightning` para IA.** Lightning é reservado pra "shortcuts/templates" do atendente. Trocar gera ambiguidade.
+> ⚠️ **Do not use `Lightning` for AI.** Lightning is reserved for the attendant's "shortcuts/templates". Switching creates ambiguity.
 
-### Comércio
+### Commerce
 
-| Função | Ícone | Notas |
+| Function | Icon | Notes |
 |--------|-------|-------|
 | Pedido / sacola | `ShoppingBag` | duotone |
 | Pagamento | `CreditCard` | duotone |
 | Frete / envio | `Truck` | duotone |
-| Produto único | `Package` | regular |
+| Unique product | `Package` | regular |
 | Cupom / desconto | `TicketDiscount` | duotone |
 
-## Quando NÃO usar ícone
+## When NOT to use icon
 
-- **Em label puramente verbal** onde o texto é mais claro. Ex: botão `Salvar` não precisa de ícone; `Marcar como resolvido` precisa de `CheckCircle` porque o texto é longo.
-- **Em estados onde a cor já comunica.** Badge `success` verde com texto "Pago" não precisa de ícone — economiza espaço.
-- **Em ícone redundante.** Não coloque `MagnifyingGlass` antes de um input com placeholder "Buscar conversas".
-- **Decoração pura.** Toda ocorrência de ícone deve ter função (affordance, status, navegação).
+- **In purely verbal label** where the text is clearer. Ex: button `Salvar` does not need an icon; `Marcar como resolvido` needs `CheckCircle` because the text is long.
+- **In states where the color already communicates.** Badge `success` green with "Paid" text does not need an icon — saves space.
+- **In redundant icon.** Do not place `MagnifyingGlass` before an input with a "Search conversations" placeholder.
+- **Pure decoration.** Every icon instance must have a function (affordance, status, navigation).
 
 ## Acessibilidade
 
@@ -173,7 +173,7 @@ Use **estes ícones** para estas funções. Se não está na lista e parece não
 ```
 
 **Regras:**
-- Icon-only button → `aria-label` obrigatório.
-- Ícone + texto → `aria-hidden="true"` no ícone.
-- Ícone de status → ou role/aria-label, ou texto adjacente sempre presente (mesmo que sr-only).
-- Phosphor renderiza como `<svg>`, então ele já é tratável por screen readers conforme attrs.
+- Icon-only button → `aria-label` required.
+- Icon + text → `aria-hidden="true"` on icon.
+- Status icon → or role/aria-label, or adjacent text always present (even if sr-only).
+- Phosphor renders as `<svg>`, so it is already tractable by screen readers according to attrs.

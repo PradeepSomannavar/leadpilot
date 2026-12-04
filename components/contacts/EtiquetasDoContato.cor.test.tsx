@@ -11,17 +11,15 @@ import { EtiquetasDoContato } from "@/components/contacts/EtiquetasDoContato";
 import { NewContactDialog } from "@/components/contacts/NewContactDialog";
 import type { Contact } from "@/lib/types/contacts";
 
-/** O que o diálogo de novo contato entrega à criação (o payload da rota). */
-const mutateCriar = vi.hoisted(() => vi.fn(async () => ({ data: { contact: null } })));
+const mutateCreate = vi.hoisted(() => vi.fn(async () => ({ data: { contact: null } })));
 
-/** O papel de quem edita — lido pelos dois hooks de auth que a ficha usa. */
-const estado = vi.hoisted(() => ({ papel: "manager" as string }));
+const state = vi.hoisted(() => ({ papel: "manager" as string }));
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useAuth: () => ({ activeOrg: { orgId: "org-1", role: estado.papel } }),
+  useAuth: () => ({ activeOrg: { orgId: "org-1", role: state.papel } }),
   useActiveOrg: () => ({
     orgId: "org-1",
-    role: estado.papel,
+    role: state.papel,
     name: "Organização de teste",
     currency: "BRL",
     country: null,
@@ -33,12 +31,10 @@ vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/contacts/useCreateContact", () => ({
-  useCreateContact: () => ({ mutateAsync: mutateCriar, isPending: false }),
+  useCreateContact: () => ({ mutateAsync: mutateCreate, isPending: false }),
 }));
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
-    // O cliente devolve o CORPO já parseado, e cada rota tem a sua forma: o
-    // vocabulário de sugestões sai lista crua, a de cores sai `{tag, cor}`.
     get: vi.fn(async (url: unknown) => {
       if (String(url).includes("/api/v1/tags/cores")) {
         return {
@@ -56,20 +52,17 @@ vi.mock("@/lib/api/client", () => ({
   },
 }));
 
-const AZUL = "#0091ff";
-const ROXO = "#ab4aba";
+const BLUE = "#0091ff";
+const PURPLE = "#ab4aba";
 
-/** A cor de FUNDO aplicada, comparada no MESMO formato que o navegador usa. */
-function mesmaCor(el: HTMLElement | null, hex: string): boolean {
+function sameColor(el: HTMLElement | null, hex: string): boolean {
   if (!el) return false;
-  // Sem amostra no DOM: fora do documento o jsdom 31 (como o navegador) não computa estilo, e
-  // inserir a amostra dentro do waitFor dispara o observador dele e reentra sem fim.
   const n = Number.parseInt(hex.replace("#", ""), 16);
-  const esperado = `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
-  return window.getComputedStyle(el).backgroundColor === esperado;
+  const expected = `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+  return window.getComputedStyle(el).backgroundColor === expected;
 }
 
-function envolver(ui: ReactNode) {
+function wrap(ui: ReactNode) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -80,26 +73,24 @@ function envolver(ui: ReactNode) {
   );
 }
 
-/** O campo da ficha, com espiões para o que ele entrega a quem o monta. */
-function renderarCampo(props: Partial<Parameters<typeof EtiquetasDoContato>[0]> = {}) {
+function renderField(props: Partial<Parameters<typeof EtiquetasDoContato>[0]> = {}) {
   const onChange = vi.fn();
-  const onDefinirCor = vi.fn();
-  envolver(
+  const onSetColor = vi.fn();
+  wrap(
     <EtiquetasDoContato
       value={[]}
       onChange={onChange}
-      onDefinirCor={onDefinirCor}
+      onDefinirCor={onSetColor}
       {...props}
     />,
   );
-  return { onChange, onDefinirCor };
+  return { onChange, onDefinirCor: onSetColor };
 }
 
-const campo = () => screen.getByLabelText("Add tag");
-/** A confirmação da paleta — o rodapé do `DialogoDeNovaEtiqueta`. */
-const confirmarPaleta = () => screen.getByRole("button", { name: "Add tag" });
+const field = () => screen.getByLabelText("Add tag");
+const confirmPalette = () => screen.getByRole("button", { name: "Add tag" });
 
-const CONTATO = {
+const CONTACT = {
   id: "ct-3235",
   organization_id: "org-1",
   name: "Joana Prado",
@@ -129,7 +120,7 @@ const CONTATO = {
 } satisfies Contact;
 
 beforeEach(() => {
-  estado.papel = "manager";
+  state.papel = "manager";
   vi.clearAllMocks();
 });
 
@@ -137,38 +128,33 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("EtiquetasDoContato — a cor na ficha (issue #3235)", () => {
-  it("a sugestão sai pintada com o tom do vocabulário, e continua tracejada", async () => {
-    renderarCampo({ vocabulario: ["vip", "fornecedor"] });
+describe("EtiquetasDoContato — color in the record (issue #3235)", () => {
+  it("The suggestion uses its vocabulary tone and remains dashed", async () => {
+    renderField({ vocabulario: ["vip", "fornecedor"] });
 
     const vip = await screen.findByTestId("sugestao-vip");
-    await waitFor(() => expect(mesmaCor(vip, AZUL)).toBe(true));
-    expect(mesmaCor(screen.getByTestId("sugestao-fornecedor"), "#cf3716")).toBe(true);
-    // O tracejado é o que distingue "ainda não está no contato" do chip sólido.
+    await waitFor(() => expect(sameColor(vip, BLUE)).toBe(true));
+    expect(sameColor(screen.getByTestId("sugestao-fornecedor"), "#cf3716")).toBe(true);
     expect(vip.className).toContain("border-dashed");
     expect(vip).toHaveTextContent("vip");
   });
 
-  it("etiqueta sem cor continua como era: nenhuma pintura inventada", async () => {
-    renderarCampo({ vocabulario: ["vip", "sem-cor"] });
+  it("An uncolored tag stays unchanged: no invented color", async () => {
+    renderField({ vocabulario: ["vip", "sem-cor"] });
 
-    // A espera é do MAPA chegar (provada na sugestão que tem cor); só então a
-    // ausência de pintura na outra diz alguma coisa.
     const vip = await screen.findByTestId("sugestao-vip");
-    await waitFor(() => expect(mesmaCor(vip, AZUL)).toBe(true));
+    await waitFor(() => expect(sameColor(vip, BLUE)).toBe(true));
     expect(screen.getByTestId("sugestao-sem-cor").getAttribute("style")).toBeNull();
   });
 
-  it("clicar na sugestão abre a paleta com o tom ATUAL marcado, e trocar grava definir_cor na mesma grafia", async () => {
+  it("Clicking a suggestion opens the palette with its CURRENT tone selected; changing saves definir_cor with identical spelling", async () => {
     const user = userEvent.setup();
-    const { onChange, onDefinirCor } = renderarCampo({ vocabulario: ["VIP"] });
+    const { onChange, onDefinirCor: onSetColorLocal } = renderField({ vocabulario: ["VIP"] });
 
-    const sugestao = await screen.findByTestId("sugestao-vip");
-    await waitFor(() => expect(mesmaCor(sugestao, AZUL)).toBe(true));
-    await user.click(sugestao);
+    const suggestion = await screen.findByTestId("sugestao-vip");
+    await waitFor(() => expect(sameColor(suggestion, BLUE)).toBe(true));
+    await user.click(suggestion);
 
-    // A paleta abre com o tom que a etiqueta JÁ tem: confirmar sem mexer nele
-    // não pode apagar a cor que estava lá (#2771).
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Blue" })).toHaveAttribute(
         "aria-pressed",
@@ -176,55 +162,55 @@ describe("EtiquetasDoContato — a cor na ficha (issue #3235)", () => {
       ),
     );
     await user.click(screen.getByRole("button", { name: "Purple" }));
-    await user.click(confirmarPaleta());
+    await user.click(confirmPalette());
 
     expect(onChange).toHaveBeenCalledWith(["VIP"]);
-    expect(onDefinirCor).toHaveBeenCalledWith("VIP", ROXO);
+    expect(onSetColorLocal).toHaveBeenCalledWith("VIP", PURPLE);
   });
 
-  it("confirmar a paleta sem trocar o tom não regrava cor", async () => {
+  it("Confirming the palette without changing tone does not save color again", async () => {
     const user = userEvent.setup();
-    const { onChange, onDefinirCor } = renderarCampo({ vocabulario: ["VIP"] });
+    const { onChange, onDefinirCor: onSetColorLocal2 } = renderField({ vocabulario: ["VIP"] });
 
-    const sugestao = await screen.findByTestId("sugestao-vip");
-    await waitFor(() => expect(mesmaCor(sugestao, AZUL)).toBe(true));
-    await user.click(sugestao);
+    const suggestionLocal = await screen.findByTestId("sugestao-vip");
+    await waitFor(() => expect(sameColor(suggestionLocal, BLUE)).toBe(true));
+    await user.click(suggestionLocal);
     await user.click(await screen.findByRole("button", { name: "Blue" }));
-    await user.click(confirmarPaleta());
+    await user.click(confirmPalette());
 
     expect(onChange).toHaveBeenCalledWith(["VIP"]);
-    expect(onDefinirCor).not.toHaveBeenCalled();
+    expect(onSetColorLocal2).not.toHaveBeenCalled();
   });
 
-  it("a etiqueta NOVA criada pela ficha passa pela paleta antes de entrar na lista", async () => {
+  it("A NEW tag created through the record passes through the palette before joining the list", async () => {
     const user = userEvent.setup();
-    const { onChange, onDefinirCor } = renderarCampo({ vocabulario: ["vip"] });
+    const { onChange, onDefinirCor: onSetColorLocal3 } = renderField({ vocabulario: ["vip"] });
 
-    await user.type(campo(), "cliente diamante");
+    await user.type(field(), "cliente diamante");
     await user.click(screen.getByTestId("criar-etiqueta"));
     await user.click(await screen.findByRole("button", { name: "Purple" }));
-    await user.click(confirmarPaleta());
+    await user.click(confirmPalette());
 
     expect(onChange).toHaveBeenCalledWith(["cliente diamante"]);
-    expect(onDefinirCor).toHaveBeenCalledWith("cliente diamante", ROXO);
+    expect(onSetColorLocal3).toHaveBeenCalledWith("cliente diamante", PURPLE);
   });
 
-  it("“Sem cor” escolhido de propósito não grava cor nenhuma", async () => {
+  it("Explicitly choosing no color saves no color", async () => {
     const user = userEvent.setup();
-    const { onChange, onDefinirCor } = renderarCampo({ vocabulario: ["vip"] });
+    const { onChange, onDefinirCor: onSetColorLocal4 } = renderField({ vocabulario: ["vip"] });
 
-    await user.type(campo(), "cliente diamante");
+    await user.type(field(), "cliente diamante");
     await user.click(screen.getByTestId("criar-etiqueta"));
     await user.click(await screen.findByRole("button", { name: "No color" }));
-    await user.click(confirmarPaleta());
+    await user.click(confirmPalette());
 
     expect(onChange).toHaveBeenCalledWith(["cliente diamante"]);
-    expect(onDefinirCor).not.toHaveBeenCalled();
+    expect(onSetColorLocal4).not.toHaveBeenCalled();
   });
 
-  it("sem permissão de vocabulário o campo é o de antes: sem gatilho e criando direto", async () => {
+  it("Without vocabulary permission the field is unchanged: no trigger and direct creation", async () => {
     const user = userEvent.setup();
-    const { onChange, onDefinirCor } = renderarCampo({
+    const { onChange, onDefinirCor: onSetColorLocal5 } = renderField({
       value: ["vip"],
       vocabulario: ["vip"],
       onDefinirCor: undefined,
@@ -232,19 +218,18 @@ describe("EtiquetasDoContato — a cor na ficha (issue #3235)", () => {
 
     expect(screen.queryByRole("button", { name: "Cor da etiqueta vip" })).toBeNull();
 
-    await user.type(campo(), "cliente diamante{Enter}");
-    // O Enter grava direto, sem paleta — o comportamento de sempre.
+    await user.type(field(), "cliente diamante{Enter}");
     expect(onChange).toHaveBeenCalledWith(["vip", "cliente diamante"]);
-    expect(onDefinirCor).not.toHaveBeenCalled();
+    expect(onSetColorLocal5).not.toHaveBeenCalled();
   });
 });
 
-describe("EditContactDialog — a ficha entrega a paleta a quem pode mexer no vocabulário", () => {
-  it("manager: o gatilho de cor existe e o POST sai com o corpo que a rota espera", async () => {
+describe("EditContactDialog — the record provides the palette to vocabulary editors", () => {
+  it("manager: the color trigger exists and POST sends the body expected by the route", async () => {
     const user = userEvent.setup();
-    envolver(
+    wrap(
       <EditContactDialog
-        contact={CONTATO}
+        contact={CONTACT}
         open
         onOpenChange={vi.fn()}
         vocabulario={["VIP"]}
@@ -259,17 +244,17 @@ describe("EditContactDialog — a ficha entrega a paleta a quem pode mexer no vo
         acao: "definir_cor",
         tag: "VIP",
         destino: null,
-        cor: ROXO,
+        cor: PURPLE,
       }),
     );
   });
 
-  it("agent: sem gatilho de cor, e a sugestão entra direto no contato", async () => {
-    estado.papel = "agent";
+  it("agent: no color trigger and the suggestion enters the contact directly", async () => {
+    state.papel = "agent";
     const user = userEvent.setup();
-    envolver(
+    wrap(
       <EditContactDialog
-        contact={{ ...CONTATO, tags: [] }}
+        contact={{ ...CONTACT, tags: [] }}
         open
         onOpenChange={vi.fn()}
         vocabulario={["VIP"]}
@@ -279,60 +264,57 @@ describe("EditContactDialog — a ficha entrega a paleta a quem pode mexer no vo
     expect(screen.queryByRole("button", { name: /^Tag color/ })).toBeNull();
 
     await user.click(await screen.findByTestId("sugestao-vip"));
-    // Sem paleta: o chip entra na ficha, que é o comportamento de antes.
     expect(await screen.findByRole("button", { name: "Remove tag VIP" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add tag" })).toBeNull();
     expect(apiClient.post).not.toHaveBeenCalled();
   });
 });
 
-describe("NewContactDialog — o contato novo também nasce com etiqueta colorida", () => {
-  it("a sugestão sai pintada e a etiqueta escolhida entra no payload da criação", async () => {
+describe("NewContactDialog — a new contact also starts with a colored tag", () => {
+  it("The suggestion is colored and the selected tag enters the creation payload", async () => {
     const user = userEvent.setup();
-    envolver(<NewContactDialog open onOpenChange={vi.fn()} />);
+    wrap(<NewContactDialog open onOpenChange={vi.fn()} />);
 
     await user.type(screen.getByLabelText("Email"), "joana@exemplo.com");
-    const sugestao = await screen.findByTestId("sugestao-vip");
-    await waitFor(() => expect(mesmaCor(sugestao, AZUL)).toBe(true));
+    const suggestionLocal2 = await screen.findByTestId("sugestao-vip");
+    await waitFor(() => expect(sameColor(suggestionLocal2, BLUE)).toBe(true));
 
-    await user.click(sugestao);
+    await user.click(suggestionLocal2);
     await user.click(await screen.findByRole("button", { name: "Purple" }));
-    await user.click(confirmarPaleta());
+    await user.click(confirmPalette());
     await user.click(screen.getByRole("button", { name: "Create contact" }));
 
     await waitFor(() =>
-      expect(mutateCriar).toHaveBeenCalledWith(expect.objectContaining({ tags: ["vip"] })),
+      expect(mutateCreate).toHaveBeenCalledWith(expect.objectContaining({ tags: ["vip"] })),
     );
     expect(apiClient.post).toHaveBeenCalledWith("/api/v1/tags/vocabulario", {
       acao: "definir_cor",
       tag: "vip",
       destino: null,
-      cor: ROXO,
+      cor: PURPLE,
     });
   });
 
-  it("agent: a etiqueta digitada e não confirmada com Enter entra na criação", async () => {
-    estado.papel = "agent";
+  it("agent: a typed tag not confirmed with Enter enters creation", async () => {
+    state.papel = "agent";
     const user = userEvent.setup();
-    envolver(<NewContactDialog open onOpenChange={vi.fn()} />);
+    wrap(<NewContactDialog open onOpenChange={vi.fn()} />);
 
     await user.type(screen.getByLabelText("Email"), "joana@exemplo.com");
-    await user.type(campo(), "recompra");
+    await user.type(field(), "recompra");
     await user.click(screen.getByRole("button", { name: "Create contact" }));
 
     await waitFor(() =>
-      expect(mutateCriar).toHaveBeenCalledWith(expect.objectContaining({ tags: ["recompra"] })),
+      expect(mutateCreate).toHaveBeenCalledWith(expect.objectContaining({ tags: ["recompra"] })),
     );
   });
 
-  it("fechar sem criar descarta a etiqueta digitada: ela não vaza para o próximo contato", async () => {
-    estado.papel = "agent";
+  it("Closing without creating discards typed tags instead of leaking them to the next contact", async () => {
+    state.papel = "agent";
     const user = userEvent.setup();
-    const { rerender } = envolver(<NewContactDialog open onOpenChange={vi.fn()} />);
-    // O MESMO tipo de árvore na mesma posição: o diálogo segue montado e só o
-    // `open` muda, como na tela de contatos.
+    const { rerender } = wrap(<NewContactDialog open onOpenChange={vi.fn()} />);
     const qc = new QueryClient();
-    const remontar = (open: boolean) =>
+    const remount = (open: boolean) =>
       rerender(
         <QueryClientProvider client={qc}>
           <ProvedorDeCoresDasEtiquetas>
@@ -341,13 +323,13 @@ describe("NewContactDialog — o contato novo também nasce com etiqueta colorid
         </QueryClientProvider>,
       );
 
-    await user.type(campo(), "recompra");
-    remontar(false);
-    remontar(true);
+    await user.type(field(), "recompra");
+    remount(false);
+    remount(true);
     await user.type(screen.getByLabelText("Email"), "joana@exemplo.com");
     await user.click(screen.getByRole("button", { name: "Create contact" }));
 
-    await waitFor(() => expect(mutateCriar).toHaveBeenCalled());
-    expect(mutateCriar).toHaveBeenCalledWith(expect.not.objectContaining({ tags: expect.anything() }));
+    await waitFor(() => expect(mutateCreate).toHaveBeenCalled());
+    expect(mutateCreate).toHaveBeenCalledWith(expect.not.objectContaining({ tags: expect.anything() }));
   });
 });

@@ -15,12 +15,12 @@ export async function marcaDaOrganizacaoParaPdf(
   organizationId: string,
 ): Promise<MarcaDaOrganizacaoParaPdf> {
   const { data } = await db.from("organizations").select("settings").eq("id", organizationId).maybeSingle();
-  const marca = marcaDaOrganizacaoDeSettings((data as { settings?: unknown } | null)?.settings);
-  if (!marca) return { appName: null, accentHex: null, logoUrl: null };
-  const hex = (marca.accent_hex ?? "").trim();
+  const brand = marcaDaOrganizacaoDeSettings((data as { settings?: unknown } | null)?.settings);
+  if (!brand) return { appName: null, accentHex: null, logoUrl: null };
+  const hex = (brand.accent_hex ?? "").trim();
   return {
-    appName: marca.app_name ?? null,
+    appName: brand.app_name ?? null,
     accentHex: hex.length > 0 ? hex : null,
-    logoUrl: logoDaCamada(marca.logo_path, null),
+    logoUrl: logoDaCamada(brand.logo_path, null),
   };
 }

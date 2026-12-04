@@ -13,13 +13,13 @@ import {
   GATILHO_DE_DATA_DO_FUNIL,
 } from "@/lib/automation/gatilho-de-data-do-funil";
 
-describe("o gatilho de data do funil", () => {
-  it("é o nome que o resto do produto procura", () => {
+describe("the funnel date trigger", () => {
+  it("is the name that the rest of the product looks for", () => {
     expect(GATILHO_DE_DATA_DO_FUNIL).toBe("lead.date_field_due");
   });
 
-  it("soma e subtrai dias no calendário, sem fuso no meio", () => {
-    // Valor conferido fora do código: 10/10/2026 menos 240 dias é 12/02/2026.
+  it("adds and subtracts days on the calendar, without a time zone in between", () => {
+
     expect(somarDias("2026-10-10", -240)).toBe("2026-02-12");
     expect(somarDias("2026-02-12", 240)).toBe("2026-10-10");
     expect(somarDias("2026-10-10", 60)).toBe("2026-12-09");
@@ -28,67 +28,67 @@ describe("o gatilho de data do funil", () => {
   });
 });
 
-describe("o caso do ateliê", () => {
-  const casamento = "2026-10-10";
+describe("the case of the studio", () => {
+  const matching = "2026-10-10";
 
-  it("240 dias antes avisa, e só nesse dia", () => {
-    // `dias` conta quanto FALTA até a data: o ateliê pede 240, não -240.
-    const diaDoAviso = "2026-02-12";
-    expect(casaNaData(casamento, diaDoAviso, 240)).toBe(true);
-    // O dia anterior e o seguinte não valem: a regra é de UM dia, não de uma faixa.
-    expect(casaNaData(casamento, "2026-02-11", 240)).toBe(false);
-    expect(casaNaData(casamento, "2026-02-13", 240)).toBe(false);
+  it("240 days in advance, and only on that day", () => {
+
+    const dayDoNotice = "2026-02-12";
+    expect(casaNaData(matching, dayDoNotice, 240)).toBe(true);
+
+    expect(casaNaData(matching, "2026-02-11", 240)).toBe(false);
+    expect(casaNaData(matching, "2026-02-13", 240)).toBe(false);
   });
 
-  it("60 dias antes é outra regra, no MESMO par data/lead", () => {
-    const diaDoAviso = "2026-08-11";
-    expect(casaNaData(casamento, diaDoAviso, 60)).toBe(true);
-    // A regra de 240 não dispara de novo aqui — quem separa as duas é o `dias`.
-    expect(casaNaData(casamento, diaDoAviso, 240)).toBe(false);
+  it("60 days before is another rule, in the SAME date/lead pair", () => {
+    const dayDoNotice = "2026-08-11";
+    expect(casaNaData(matching, dayDoNotice, 60)).toBe(true);
+
+    expect(casaNaData(matching, dayDoNotice, 240)).toBe(false);
   });
 
-  it("a confirmação depois do casamento é o mesmo `dias`, com sinal trocado", () => {
-    expect(casaNaData(casamento, "2026-12-09", -60)).toBe(true);
-    expect(casaNaData(casamento, "2026-12-09", 60)).toBe(false);
+  it("confirmation after the wedding is the same `dias`, with changed sign", () => {
+    expect(casaNaData(matching, "2026-12-09", -60)).toBe(true);
+    expect(casaNaData(matching, "2026-12-09", 60)).toBe(false);
   });
 
-  it("o dia de hoje + N é o dia que o cron persegue", () => {
-    expect(diaAlvo("2026-02-12", 240)).toBe(casamento);
-    expect(diaAlvo("2026-10-10", 0)).toBe(casamento);
-    // Regra de -60 (sessenta dias DEPOIS): o alvo é a data 60 dias antes de hoje.
+  it("today + N is the day that cron is chasing", () => {
+    expect(diaAlvo("2026-02-12", 240)).toBe(matching);
+    expect(diaAlvo("2026-10-10", 0)).toBe(matching);
+
     expect(diaAlvo("2026-10-10", -60)).toBe("2026-08-11");
-    expect(diaAlvo("2026-12-09", -60)).toBe(casamento);
+    expect(diaAlvo("2026-12-09", -60)).toBe(matching);
   });
 
-  it("o zero é o próprio dia da data", () => {
-    expect(casaNaData(casamento, casamento, 0)).toBe(true);
-    expect(casaNaData(casamento, "2026-10-11", 0)).toBe(false);
+  it("zero is the day of the date itself", () => {
+    expect(casaNaData(matching, matching, 0)).toBe(true);
+    expect(casaNaData(matching, "2026-10-11", 0)).toBe(false);
   });
 });
 
-describe("o que a data do lead pode ser", () => {
-  it("aceita o ISO que o formulário grava, o timestamp e o dd/mm/aaaa", () => {
+describe("what the lead date can be", () => {
+  it("accepts the ISO that the form records, the timestamp and dd/mm/yyyy", () => {
     expect(casaNaData("2026-10-10", "2026-10-10", 0)).toBe(true);
     expect(casaNaData("2026-10-10T00:00:00.000Z", "2026-10-10", 0)).toBe(true);
-    // Regra de importação/CSV: a mesma data escrita à brasileira.
+
     expect(casaNaData("10/10/2026", "2026-10-10", 0)).toBe(true);
   });
 
-  it("campo vazio, nulo ou lixo não casa com nada", () => {
-    for (const valor of ["", "   ", null, undefined, "sem data", "2026-13-45", "10/2026"]) {
-      expect(casaNaData(valor, "2026-10-10", 0)).toBe(false);
+  it("empty, null or garbage field does not match anything", () => {
+    for (const value of ["", "   ", null, undefined, "sem data", "2026-13-45", "10/2026"]) {
+      expect(casaNaData(value, "2026-10-10", 0)).toBe(false);
     }
   });
 });
 
-describe("N é assinado", () => {
-  it("negativo olha para DEPOIS da data", () => {
+describe("N is signed", () => {
+  it("negative looks at AFTER date", () => {
     expect(casaNaData("2026-05-04", "2026-05-07", -3)).toBe(true);
     expect(casaNaData("2026-05-04", "2026-05-04", -3)).toBe(false);
     expect(casaNaData("2026-05-04", "2026-05-01", -3)).toBe(false);
   });
 
-  it("o limite de dez anos para cada lado barra o absurdo", () => {
+  it("the ten-year limit for each side bars the absurdity", () => {
     expect(configDoGatilhoDeData({ pipeline_id: "p", campo: "c", dias: DIAS_MIN })).not.toBeNull();
     expect(configDoGatilhoDeData({ pipeline_id: "p", campo: "c", dias: DIAS_MAX })).not.toBeNull();
     expect(configDoGatilhoDeData({ pipeline_id: "p", campo: "c", dias: DIAS_MIN - 1 })).toBeNull();
@@ -96,57 +96,57 @@ describe("N é assinado", () => {
   });
 });
 
-describe("o fuso é o da organização", () => {
-  const instante = new Date("2026-05-04T12:00:00Z"); // 09:00 em São Paulo
+describe("the axis is that of the organization", () => {
+  const instant = new Date("2026-05-04T12:00:00Z");
 
-  it("o dia local é o da organização, não o do servidor", () => {
-    expect(diaLocal(instante, "America/Sao_Paulo")).toBe("2026-05-04");
-    expect(diaLocal(instante, "Asia/Tokyo")).toBe("2026-05-04");
-    // 02:00Z do dia 5 ainda é dia 4 em São Paulo — a madrugada é do dia anterior.
+  it("the local day is that of the organization, not the server", () => {
+    expect(diaLocal(instant, "America/Sao_Paulo")).toBe("2026-05-04");
+    expect(diaLocal(instant, "Asia/Tokyo")).toBe("2026-05-04");
+
     expect(diaLocal(new Date("2026-05-05T02:00:00Z"), "America/Sao_Paulo")).toBe("2026-05-04");
     expect(diaLocal(new Date("2026-05-05T02:00:00Z"), "Asia/Tokyo")).toBe("2026-05-05");
   });
 
-  it("a varredura só age às 9h de quem manda o evento", () => {
-    expect(eHoraDaVarredura(instante, "America/Sao_Paulo")).toBe(true);
+  it("the scan only takes effect at 9am from whoever sends the event", () => {
+    expect(eHoraDaVarredura(instant, "America/Sao_Paulo")).toBe(true);
     expect(eHoraDaVarredura(new Date("2026-05-04T13:00:00Z"), "America/Sao_Paulo")).toBe(false);
-    // A mesma hora UTC é outra hora em Tóquio: quem decide é o fuso da organização.
-    expect(eHoraDaVarredura(instante, "Asia/Tokyo")).toBe(false);
+
+    expect(eHoraDaVarredura(instant, "Asia/Tokyo")).toBe(false);
   });
 });
 
-describe("uma vez por lead, por regra", () => {
-  it("a chave separa a regra do lead", () => {
+describe("once per lead, per rule", () => {
+  it("the key separates the rule from the lead", () => {
     expect(chaveDeDisparo("r1", "l1")).toBe("r1:l1");
     expect(chaveDeDisparo("r1", "l1")).not.toBe(chaveDeDisparo("r2", "l1"));
     expect(chaveDeDisparo("r1", "l1")).not.toBe(chaveDeDisparo("r1", "l2"));
   });
 
-  it("no dia seguinte não repete — a data alvo mudou", () => {
-    const casamento = "2026-10-10";
-    const diaDoAviso = "2026-02-12";
-    expect(casaNaData(casamento, diaDoAviso, 240)).toBe(true);
-    expect(casaNaData(casamento, somarDias(diaDoAviso, 1), 240)).toBe(false);
+  it("the next day does not repeat — target date has changed", () => {
+    const matching = "2026-10-10";
+    const dayDoNotice = "2026-02-12";
+    expect(casaNaData(matching, dayDoNotice, 240)).toBe(true);
+    expect(casaNaData(matching, somarDias(dayDoNotice, 1), 240)).toBe(false);
   });
 
-  it("nem na mesma rodada, se o cron rodar de novo", () => {
-    const jaEmitido = new Set([chaveDeDisparo("r1", "l1")]);
-    // l1 e l3 são do MESMO par regra+lead e ficam de fora; l2 é outro lead.
-    expect(naoDisparados(["l1", "l2", "l3"], jaEmitido, "r1")).toEqual(["l2", "l3"]);
+  it("not even in the same round, if cron runs again", () => {
+    const alreadyEmitted = new Set([chaveDeDisparo("r1", "l1")]);
+
+    expect(naoDisparados(["l1", "l2", "l3"], alreadyEmitted, "r1")).toEqual(["l2", "l3"]);
     expect(naoDisparados(["l1"], new Set([chaveDeDisparo("r1", "l1")]), "r1")).toEqual([]);
   });
 
-  it("outra regra não bloqueia o mesmo lead", () => {
-    const jaEmitido = new Set([chaveDeDisparo("r2", "l1")]);
-    expect(naoDisparados(["l1"], jaEmitido, "r1")).toEqual(["l1"]);
+  it("another rule does not block the same lead", () => {
+    const alreadyEmitted = new Set([chaveDeDisparo("r2", "l1")]);
+    expect(naoDisparados(["l1"], alreadyEmitted, "r1")).toEqual(["l1"]);
   });
 });
 
-describe("a configuração que a regra guarda", () => {
-  const valida = { pipeline_id: "funil-1", campo: "data_do_casamento", dias: -240 };
+describe("the configuration that the rule stores", () => {
+  const validates = { pipeline_id: "funil-1", campo: "data_do_casamento", dias: -240 };
 
-  it("exige o funil E o campo — o campo pertence a um funil", () => {
-    expect(configDoGatilhoDeData(valida)).toEqual(valida);
+  it("requires the funnel AND the field — the field belongs to a funnel", () => {
+    expect(configDoGatilhoDeData(validates)).toEqual(validates);
     expect(configDoGatilhoDeData({ campo: "data_do_casamento", dias: -240 })).toBeNull();
     expect(configDoGatilhoDeData({ pipeline_id: "funil-1", dias: -240 })).toBeNull();
     expect(configDoGatilhoDeData({ pipeline_id: "funil-1", campo: "  ", dias: -240 })).toBeNull();
@@ -155,9 +155,9 @@ describe("a configuração que a regra guarda", () => {
     expect(configDoGatilhoDeData("{}")).toBeNull();
   });
 
-  it("`dias` é número inteiro — string de formulário não passa por acidente", () => {
-    expect(configDoGatilhoDeData({ ...valida, dias: "-240" })).toBeNull();
-    expect(configDoGatilhoDeData({ ...valida, dias: 1.5 })).toBeNull();
-    expect(configDoGatilhoDeData({ ...valida, dias: Number.NaN })).toBeNull();
+  it("`dias` is integer — form string does not pass by accident", () => {
+    expect(configDoGatilhoDeData({ ...validates, dias: "-240" })).toBeNull();
+    expect(configDoGatilhoDeData({ ...validates, dias: 1.5 })).toBeNull();
+    expect(configDoGatilhoDeData({ ...validates, dias: Number.NaN })).toBeNull();
   });
 });

@@ -1,30 +1,30 @@
-/** O diagnóstico da marca traduzido para a língua de quem usa o sistema. */
+
 
 import type { CodigoDeMotivo, Tema } from "@/lib/branding/contraste";
 import type { CodigoDoCss } from "@/lib/branding/css";
 import type { CodigoDaResolucao } from "@/lib/branding/resolve";
 
-/** Todo código que o motor da marca sabe emitir, nas três camadas. */
+
 export type CodigoDaMarca = CodigoDaResolucao | CodigoDeMotivo | CodigoDoCss;
 
 export type Tom = "informativo" | "atencao" | "problema";
 
-/** Uma linha pronta para a tela. Nunca carrega código, nunca carrega jargão. */
+
 export type Aviso = { readonly tom: Tom; readonly texto: string };
 
 export type Traducao =
   | { readonly modo: "frase"; readonly tom: Tom; readonly texto: string }
-  /** A frase depende de contexto (tema, sentido, agrupamento) e é montada em `avisosDaMarca`. */
+
   | { readonly modo: "com_contexto"; readonly porque: string }
-  /** Deliberadamente mudo — outra frase já cobre o mesmo fato. */
+
   | { readonly modo: "silencio"; readonly porque: string };
 
-/** A mesma frase serve aos três códigos da serialização: para quem lê, o fato é um só. */
-const BARRADO_NA_SEGURANCA =
+
+const BLOCKED_IN_SECURITY =
   "The security check blocked the result before it reached the screen, and the brand wasn't applied.";
 
 export const TRADUCOES: Record<CodigoDaMarca, Traducao> = {
-  // ── resolução: o que a camada de configuração achou do que estava gravado ──
+
   cor_ausente: {
     modo: "silencio",
     porque:
@@ -74,7 +74,7 @@ export const TRADUCOES: Record<CodigoDaMarca, Traducao> = {
       "The dark mode color is a neutral tone (gray, black or white), and a color like that doesn't highlight anything on screen. In dark mode, buttons keep the system's default color.",
   },
 
-  // ── derivação: o que o sistema fez com a cor para ela caber na interface ──
+
   marca_acromatica: {
     modo: "frase",
     tom: "atencao",
@@ -103,10 +103,10 @@ export const TRADUCOES: Record<CodigoDaMarca, Traducao> = {
       "it's the extreme case of the previous one (no separation is possible) and goes into the same grouped sentence",
   },
 
-  // ── serialização: a última porta antes de a cor virar pixel ──
-  nome_de_token_invalido: { modo: "frase", tom: "problema", texto: BARRADO_NA_SEGURANCA },
-  valor_fora_da_allowlist: { modo: "frase", tom: "problema", texto: BARRADO_NA_SEGURANCA },
-  saida_suspeita: { modo: "frase", tom: "problema", texto: BARRADO_NA_SEGURANCA },
+
+  nome_de_token_invalido: { modo: "frase", tom: "problema", texto: BLOCKED_IN_SECURITY },
+  valor_fora_da_allowlist: { modo: "frase", tom: "problema", texto: BLOCKED_IN_SECURITY },
+  saida_suspeita: { modo: "frase", tom: "problema", texto: BLOCKED_IN_SECURITY },
   token_nao_serializado: {
     modo: "silencio",
     porque:
@@ -114,134 +114,125 @@ export const TRADUCOES: Record<CodigoDaMarca, Traducao> = {
   },
 };
 
-/** Como o dono da instalação chama cada cor de estado do sistema. */
-const NOME_DA_COR_DE_ALERTA: Record<string, string> = {
+
+const ALERT_COLOR_NAME: Record<string, string> = {
   success: "sucesso",
   warning: "atenção",
   error: "erro",
   info: "informação",
 };
 
-function ehCodigoConhecido(codigo: string): codigo is CodigoDaMarca {
-  return Object.hasOwn(TRADUCOES, codigo);
+function isKnownCode(code: string): code is CodigoDaMarca {
+  return Object.hasOwn(TRADUCOES, code);
 }
 
-/** "a" · "a e b" · "a, b e c" */
-function listar(itens: readonly string[]): string {
-  if (itens.length <= 1) return itens[0] ?? "";
-  return `${itens.slice(0, -1).join(", ")} e ${itens[itens.length - 1] ?? ""}`;
+
+function list(items: readonly string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} e ${items[items.length - 1] ?? ""}`;
 }
 
-/**
- * Dedup por TEXTO, não por código: três códigos distintos da serialização dizem
- * a mesma frase de propósito, e `accent_sem_contraste_possivel` sai uma vez por …
- */
-function semRepetir(avisos: readonly Aviso[]): Aviso[] {
-  const vistos = new Set<string>();
-  return avisos.filter((a) => {
-    if (vistos.has(a.texto)) return false;
-    vistos.add(a.texto);
+
+function withoutRepeat(notices: readonly Aviso[]): Aviso[] {
+  const seen = new Set<string>();
+  return notices.filter((a) => {
+    if (seen.has(a.texto)) return false;
+    seen.add(a.texto);
     return true;
   });
 }
 
-/** A forma mínima que as três camadas de motivo compartilham. */
+
 export type MotivoLido = {
   readonly codigo: CodigoDaMarca;
   readonly tema?: Tema | null;
   readonly alvo?: string | null;
 };
 
-/** Onde o tom dos botões caiu em relação à COR DA PESSOA, por modo. */
+
 export type DistanciaAteSuaCor = {
   readonly claro: number | null;
   readonly escuro: number | null;
 };
 
-/** A lista de frases que a tela mostra sob "o que o sistema fez com esta cor". */
+
 export function avisosDaMarca(
-  motivos: readonly MotivoLido[],
-  distancia: DistanciaAteSuaCor,
+  reasons: readonly MotivoLido[],
+  distance: DistanciaAteSuaCor,
 ): Aviso[] {
-  const avisos: Aviso[] = [];
-  const coresDeAlerta = new Set<string>();
-  let saiuDaSuaCor = false;
+  const notices: Aviso[] = [];
+  const colorsOfAlert = new Set<string>();
+  let leftOfYourColor = false;
 
-  /**
-   * `null` nos dois modos significa que a cor da pessoa NÃO está na escala em
-   * uso — a interface segue com a do produto.
-   */
-  const suaCorPinta = distancia.claro !== null || distancia.escuro !== null;
 
-  for (const motivo of motivos) {
-    const traducao = TRADUCOES[motivo.codigo];
-    if (traducao.modo === "silencio") continue;
-    if (traducao.modo === "frase") {
-      avisos.push({ tom: traducao.tom, texto: traducao.texto });
+  const yourColorPaints = distance.claro !== null || distance.escuro !== null;
+
+  for (const reason of reasons) {
+    const translation = TRADUCOES[reason.codigo];
+    if (translation.modo === "silencio") continue;
+    if (translation.modo === "frase") {
+      notices.push({ tom: translation.tom, texto: translation.texto });
       continue;
     }
 
-    if (motivo.codigo === "accent_deslocado") {
-      const noEscuro = motivo.tema === "escuro";
-      const degraus = noEscuro ? distancia.escuro : distancia.claro;
-      // Ver `suaCorPinta`: comparar com "a sua cor" apontaria para uma cor que
-      // não está em degrau nenhum da escala mostrada.
-      if (degraus === null) continue;
-      const modo = noEscuro ? "dark" : "light";
-      if (degraus === 0) {
-        // O sistema mexeu na escala, mas o botão pousou na cor dela.
-        avisos.push({
+    if (reason.codigo === "accent_deslocado") {
+      const inDark = reason.tema === "escuro";
+      const steps = inDark ? distance.escuro : distance.claro;
+
+
+      if (steps === null) continue;
+      const mode = inDark ? "dark" : "light";
+      if (steps === 0) {
+
+        notices.push({
           tom: "informativo",
           texto:
-            `In ${modo} mode, buttons use exactly your color — the system checked that the text on top of it stays readable.`,
+            `In ${mode} mode, buttons use exactly your color — the system checked that the text on top of it stays readable.`,
         });
         continue;
       }
-      saiuDaSuaCor = true;
-      avisos.push({
+      leftOfYourColor = true;
+      notices.push({
         tom: "informativo",
         texto:
-          `In ${modo} mode, buttons use a shade ${degraus > 0 ? "darker" : "lighter"} than your color — that's what keeps the text on top of them readable.`,
+          `In ${mode} mode, buttons use a shade ${steps > 0 ? "darker" : "lighter"} than your color — that's what keeps the text on top of them readable.`,
       });
       continue;
     }
 
-    const nome = NOME_DA_COR_DE_ALERTA[motivo.alvo ?? ""];
-    if (nome && suaCorPinta) coresDeAlerta.add(nome);
+    const name = ALERT_COLOR_NAME[reason.alvo ?? ""];
+    if (name && yourColorPaints) colorsOfAlert.add(name);
   }
 
-  // Só quando o botão de fato NÃO é a cor dela: senão a frase consolaria de uma
-  // perda que não houve, e frase de consolo desnecessária é o que faz alguém …
-  if (saiuDaSuaCor) {
-    avisos.push({
+
+
+  if (leftOfYourColor) {
+    notices.push({
       tom: "informativo",
       texto: "Your original color is still in the logo and the highlights.",
     });
   }
-  if (coresDeAlerta.size > 0) {
-    avisos.push({
+  if (colorsOfAlert.size > 0) {
+    notices.push({
       tom: "atencao",
       texto:
-        `Your color ended up similar to the one the system uses to indicate ${listar([...coresDeAlerta].sort())}. In this version it doesn't yet move those shades apart on its own — it's worth checking that warnings are still easy to tell apart.`,
+        `Your color ended up similar to the one the system uses to indicate ${list([...colorsOfAlert].sort())}. In this version it doesn't yet move those shades apart on its own — it's worth checking that warnings are still easy to tell apart.`,
     });
   }
 
-  return semRepetir(avisos);
+  return withoutRepeat(notices);
 }
 
-/**
- * Traduz `platform_branding.fallback_reason` — a coluna que diz por que a marca
- * PAROU de ser aplicada.
- */
-export function motivosDoFallback(motivo: string | null): Aviso[] {
-  const avisos: Aviso[] = [];
-  for (const parte of (motivo ?? "").split(",")) {
-    const codigo = (parte.split("@")[0] ?? "").trim();
-    if (codigo.length === 0) continue;
-    const traducao = ehCodigoConhecido(codigo) ? TRADUCOES[codigo] : null;
-    avisos.push(
-      traducao?.modo === "frase"
-        ? { tom: "problema", texto: traducao.texto }
+
+export function motivosDoFallback(reason: string | null): Aviso[] {
+  const notices: Aviso[] = [];
+  for (const part of (reason ?? "").split(",")) {
+    const code = (part.split("@")[0] ?? "").trim();
+    if (code.length === 0) continue;
+    const translation = isKnownCode(code) ? TRADUCOES[code] : null;
+    notices.push(
+      translation?.modo === "frase"
+        ? { tom: "problema", texto: translation.texto }
         : {
             tom: "problema",
             texto:
@@ -249,5 +240,5 @@ export function motivosDoFallback(motivo: string | null): Aviso[] {
           },
     );
   }
-  return semRepetir(avisos);
+  return withoutRepeat(notices);
 }

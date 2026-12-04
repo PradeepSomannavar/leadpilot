@@ -27,132 +27,132 @@ owner: Rafael Melgaço
 
 # EPIC-06 — AI Agent + RAG + Sentiment + Handoff
 
-> **Para o epic-executor**: leia este arquivo inteiro antes de qualquer wave. As stories estão em ordem de dependência. Cada story = 1 wave. Não pular ordem mesmo que pareça independente — `Deps:` é lei. Toda chamada LLM passa por **Vercel AI Gateway com strings de modelo** (Spec 05 §2.1) — nunca importar `@anthropic-ai/sdk`. Toda query no `pgvector` filtra `organization_id` em camada programática **e** RLS (defesa em profundidade — Spec 05 §5.3).
+> **For epic-executor**: read this entire file before any wave. The stories are in order of dependency. Each story = 1 wave. Don't skip orders even if they seem independent — `Deps:` is the law. Every LLM call goes through **Vercel AI Gateway with template strings** (Spec 05 §2.1) — never import `@anthropic-ai/sdk`. Every query in `pgvector` filters `organization_id` in programmatic layer **and** RLS (defense in depth — Spec 05 §5.3).
 
 ## 1. Objetivo
 
-Entregar a camada de IA conversacional do DeskcommCRM: bot que responde inbounds via Sonnet 4.6 com contexto RAG (4 fontes), sentiment classifier paralelo via Haiku 4.5, orquestrador de handoff com 4 gatilhos OR-lógicos (IA-05), pipeline de ingestão versionado para FAQ/Policy/Catálogo Nuvemshop/Conversas resolvidas, UI de configuração de agents/knowledge/usage e enforcement de orçamento mensal por tenant (alarme 80%, throttle 100%). Ao final, um inbound em conversation com bot ativo recebe resposta IA em <3s p95 ou um handoff registrado em activity, com custo rateado por tenant em `ai_invocations`.
+Deliver the DeskcommCRM conversational AI layer: bot that responds inbounds via Sonnet 4.6 with RAG context (4 sources), parallel sentiment classifier via Haiku 4.5, handoff orchestrator with 4 OR-logical triggers (IA-05), versioned ingestion pipeline for FAQ/Policy/Catalog Nuvemshop/Resolved conversations, agents/knowledge/usage configuration UI and monthly budget enforcement per tenant (alarm 80%, throttle 100%). In the end, an inbound conversation with an active bot receives an AI response in <3s p95 or a handoff registered in activity, with a cost prorated per tenant at `ai_invocations`.
 
 ## 2. Resultado esperado (Definition of Done do Epic)
 
-- [ ] Inbound em conversation com `force_human=false`, `is_blocked=false`, dentro da janela 24h, agent ativo e budget OK → bot responde via WhatsApp com `messages.metadata.ai_generated=true` e `citations[]` populado quando RAG hit
-- [ ] Sentiment score persistido em `messages.metadata.sentiment_score` (0-1) para todo inbound com body texto
-- [ ] G1 (regex pedido humano), G2 (`sentiment_score < threshold`), G3 (`confidence < threshold` ou marcador de incerteza), G4 (regex jurídico OU `stage.requires_human=true`) disparam handoff: `conversations.status='pending'`, activity `handoff_triggered`, evento `ai.handoff_triggered`, broadcast realtime
-- [ ] Bot **não reassume** após handoff (IA-06) até atendente clicar "Passar pra IA"
-- [ ] Re-indexação automática <30s p95 após `nuvemshop.product_synced` (IA-11) ou `knowledge_source.updated`
-- [ ] Pipelines de ingestão funcionando: FAQ markdown via UI, Policy PDF/MD via upload, Catálogo Nuvemshop via event consumer, Conversas resolvidas opt-in com anonymizer (CPF/email/phone/CEP/nome) — todos versionados em `ai_knowledge_versions` com swap atômico
+- [ ] Inbound in conversation with `force_human=false`, `is_blocked=false`, within the 24h window, active agent and budget OK → bot responds via WhatsApp with `messages.metadata.ai_generated=true` and `citations[]` populated when RAG hit
+- [ ] Sentiment score persisted at `messages.metadata.sentiment_score` (0-1) for all inbound with body text
+- [ ] G1 (human request regex), G2 (`sentiment_score < threshold`), G3 (`confidence < threshold` or uncertainty marker), G4 (legal regex OR `stage.requires_human=true`) trigger handoff: `conversations.status='pending'`, activity `handoff_triggered`, event `ai.handoff_triggered`, broadcast realtime
+- [ ] Bot **does not resume** after handoff (IA-06) until attendant clicks "Pass to IA"
+- [ ] Automatic re-indexing <30s p95 after `nuvemshop.product_synced` (IA-11) or `knowledge_source.updated`
+- [ ] Ingestion pipelines working: FAQ markdown via UI, Policy PDF/MD via upload, Catalog Nuvemshop via event consumer, Conversations resolved opt-in with anonymizer (CPF/email/phone/CEP/name) — all versioned in `ai_knowledge_versions` with atomic swap
 - [ ] Pages `/app/ai/agents`, `/app/ai/agents/[id]`, `/app/ai/knowledge/sources`, `/app/ai/usage` funcionais
-- [ ] Trigger em `ai_invocations` mantém `ai_budgets.current_month_consumed_cents` atualizado; cron horário emite `ai.budget_warning` em 80% e `ai.budget_throttled` em 100% com `is_throttled=true`
-- [ ] Citations debug toggle exibe `metadata.citations[]` no `ChatThread` para mensagens IA-generated
-- [ ] Cross-tenant isolation auditado: tenant A nunca recebe chunk/invocation/budget de B (RLS + filtro programático em `retrieve_top_k_chunks`)
+- [ ] Trigger at `ai_invocations` keeps `ai_budgets.current_month_consumed_cents` updated; cron emits `ai.budget_warning` at 80% and `ai.budget_throttled` at 100% with `is_throttled=true`
+- [ ] Citations debug toggle displays `metadata.citations[]` in `ChatThread` for AI-generated messages
+- [ ] Cross-tenant isolation audited: tenant A never receives chunk/invocation/budget from B (RLS + programmatic filter on `retrieve_top_k_chunks`)
 - [ ] Regression suite cobre 4 workers + 5 API routes + UI + budget enforcement
 
-## 3. Pré-requisitos
+## 3. Prerequisites
 
 - Epics anteriores completos: `EPIC-00`, `EPIC-01`, `EPIC-03`
-- Migrations Supabase aplicadas: 0001-0007 + nova migration deste epic com tabelas `ai_agents`, `ai_knowledge_sources`, `ai_chunks`, `ai_knowledge_versions`, `ai_invocations`, `ai_pricing`, `ai_budgets` (Spec 05 §3)
-- Extensions Postgres: `vector`, `pg_trgm`, `pgcrypto` habilitadas
-- Variáveis de env: `AI_GATEWAY_API_KEY`, `AI_GATEWAY_BASE_URL`, `OPENAI_API_KEY` (fallback embedding), `SUPABASE_SERVICE_ROLE_KEY` (o `EVENT_LOG_WORKER_ENABLED` que esta linha pedia foi removido em 2026-08-25 — nunca teve leitor, e o laço dos handlers hoje vive no worker, com ritmo em `EVENT_LOG_DRAIN_*`)
+- Supabase migrations applied: 0001-0007 + a new migration for this epic with tables `ai_agents`, `ai_knowledge_sources`, `ai_chunks`, `ai_knowledge_versions`, `ai_invocations`, `ai_pricing`, `ai_budgets` (Spec 05 §3)
+- Postgres extensions: `vector`, `pg_trgm`, `pgcrypto` enabled
+- Env variables: `AI_GATEWAY_API_KEY`, `AI_GATEWAY_BASE_URL`, `OPENAI_API_KEY` (fallback embedding), `SUPABASE_SERVICE_ROLE_KEY` (the `EVENT_LOG_WORKER_ENABLED` that this line requested was removed on 2026-08-25 — it never had a reader, and the handlers loop today lives in the worker, with rhythm at `EVENT_LOG_DRAIN_*`)
 - Buckets Storage: `ai-policy/` (privado), `ai-logs/` (privado, 90d hot)
-- Dev server rodando em `localhost:3001`
-- Playwright MCP conectado pra QA
-- Vercel AI SDK v6 instalado (`ai`, `@ai-sdk/openai` opcional pra embeddings)
+- Dev server running on `localhost:3001`
+- Playwright MCP connected for QA
+- Vercel AI SDK v6 installed (`ai`, `@ai-sdk/openai` optional for embeddings)
 
 ## 4. Architecture Contracts
 
 ### 4.1 Contracts consumidos (de epics anteriores)
 
-| Contract ID | Tipo | Origem | Como usar |
+| Contract ID | Type | Origin | How to use |
 |---|---|---|---|
-| `auth.user-session` | session | EPIC-01 | `useAuth()` em pages /app/ai/* |
-| `db.organizations` | db_table | EPIC-00 mig 0001 | FK em todas tabelas `ai_*` |
-| `db.fn_user_org_ids` | db_function | EPIC-00 | Base das policies RLS `ai_*` |
-| `db.event_log` | db_table | EPIC-00 | Workers consomem `message.received`, `nuvemshop.product_synced`, `knowledge_source.updated` |
-| `db.conversations` | db_table | EPIC-03 | Worker atualiza `status`, `last_handoff_at`, `bot_silenced_until` |
-| `db.messages` | db_table | EPIC-03 | Worker insere outbound bot + grava `metadata.sentiment_score`/`citations` |
-| `db.contacts` | db_table | EPIC-05 (lookup via EPIC-03) | Bot lê `is_blocked`, `force_human`, `tags` |
-| `db.crm_lead_activities` | db_table | EPIC-04 | Activity polimórfica `ai_responded`, `handoff_triggered` |
-| `db.crm_stages` | db_table | EPIC-04 | G4 lê `stage.requires_human` |
-| `event.message.received` | domain_event | EPIC-03 | Trigger principal de bot + sentiment |
-| `event.message.send_requested` | domain_event | EPIC-03 | Bot emite pra dispatcher WAHA enviar |
-| `event.nuvemshop.product_synced` | domain_event | EPIC-07 (stub no MVP-B se ainda não pronto) | Re-indexa catálogo |
+| `auth.user-session` | session | EPIC-01 | `useAuth()` in pages /app/ai/* |
+| `db.organizations` | db_table | EPIC-00 mig 0001 | FK on all tables `ai_*` |
+| `db.fn_user_org_ids` | db_function | EPIC-00 | Base of RLS policies `ai_*` |
+| `db.event_log` | db_table | EPIC-00 | Workers consume `message.received`, `nuvemshop.product_synced`, `knowledge_source.updated` |
+| `db.conversations` | db_table | EPIC-03 | Worker updates `status`, `last_handoff_at`, `bot_silenced_until` |
+| `db.messages` | db_table | EPIC-03 | Worker inserts outbound bot + writes `metadata.sentiment_score`/`citations` |
+| `db.contacts` | db_table | EPIC-05 (lookup via EPIC-03) | Bot reads `is_blocked`, `force_human`, `tags` |
+| `db.crm_lead_activities` | db_table | EPIC-04 | Polymorphic Activity `ai_responded`, `handoff_triggered` |
+| `db.crm_stages` | db_table | EPIC-04 | G4 reads `stage.requires_human` |
+| `event.message.received` | domain_event | EPIC-03 | Bot main trigger + sentiment |
+| `event.message.send_requested` | domain_event | EPIC-03 | Bot sends dispatcher WAHA to send |
+| `event.nuvemshop.product_synced` | domain_event | EPIC-07 (stub on MVP-B if not ready yet) | Re-indexes catalog |
 | `realtime.org-{org_id}` | realtime_channel | EPIC-01 | Broadcast `handoff_pending` |
 
-### 4.2 Contracts expostos (consumíveis por epics futuros)
+### 4.2 Exposed Contracts (consumable by future epics)
 
-| Contract ID | Tipo | Wave que expõe | Descrição pra consumidores |
+| Contract ID | Type | Wave exposing | Description for consumers |
 |---|---|---|---|
-| `db.ai_agents` | db_table | S-06.01 | Config do bot por tenant |
-| `db.ai_knowledge_sources` | db_table | S-06.04 | 4 fontes RAG |
-| `db.ai_chunks` | db_table | S-06.04 | Vetores pgvector(1536) |
-| `db.ai_invocations` | db_table | S-06.01 | Log de toda chamada LLM |
-| `db.ai_budgets` | db_table | S-06.11 | Orçamento + estado runtime |
-| `worker.ai-response-worker` | worker | S-06.01 | Consome `message.received`, produz outbound |
-| `worker.ai-sentiment-worker` | worker | S-06.02 | Consome `message.received`, grava score |
-| `worker.handoff-orchestrator` | worker | S-06.03 | 4 gatilhos OR-lógicos |
-| `worker.rag-indexer` | worker | S-06.04 | Consome `nuvemshop.product_synced`, `knowledge_source.updated` |
+| `db.ai_agents` | db_table | S-06.01 | Bot config per tenant |
+| `db.ai_knowledge_sources` | db_table | S-06.04 | 4 RAG fonts |
+| `db.ai_chunks` | db_table | S-06.04 | Vectors pgvector(1536) |
+| `db.ai_invocations` | db_table | S-06.01 | Log of every LLM call |
+| `db.ai_budgets` | db_table | S-06.11 | Budget + runtime status |
+| `worker.ai-response-worker` | worker | S-06.01 | Consumes `message.received`, produces outbound |
+| `worker.ai-sentiment-worker` | worker | S-06.02 | Consumes `message.received`, writes score |
+| `worker.handoff-orchestrator` | worker | S-06.03 | 4 OR-logical triggers |
+| `worker.rag-indexer` | worker | S-06.04 | Consumes `nuvemshop.product_synced`, `knowledge_source.updated` |
 | `api.POST /api/v1/ai/agents` | api_route | S-06.08 | CRUD agents |
 | `api.POST /api/v1/ai/knowledge/sources` | api_route | S-06.05/06/07 | Upload FAQ/Policy/conversations opt-in |
-| `api.POST /api/v1/ai/knowledge/sources/:id/reindex` | api_route | S-06.09 | Re-indexação manual |
-| `api.GET /api/v1/ai/usage` | api_route | S-06.10 | Métricas custo/tokens/latência/handoff |
+| `api.POST /api/v1/ai/knowledge/sources/:id/reindex` | api_route | S-06.09 | Manual re-indexing |
+| `api.GET /api/v1/ai/usage` | api_route | S-06.10 | Cost/tokens/latency/handoff metrics |
 | `api.GET /api/v1/ai/budget` | api_route | S-06.11 | Status budget |
-| `realtime.ai-budget-{org_id}` | realtime_channel | S-06.11 | Alarmes 80%/100% |
-| `event.ai.responded` | domain_event | S-06.01 | Bot enviou resposta |
-| `event.ai.handoff_triggered` | domain_event | S-06.03 | Handoff ocorreu (qualquer gatilho) |
-| `event.ai.sentiment_alert` | domain_event | S-06.02 | Sentiment baixo detectado |
-| `event.ai.budget_warning` | domain_event | S-06.11 | 80% atingido |
-| `event.ai.budget_throttled` | domain_event | S-06.11 | 100% — bot pausado |
-| `hook.useAgent` | react_hook | S-06.08 | Carrega/edita agent config |
-| `hook.useKnowledgeSources` | react_hook | S-06.09 | Lista fontes + status indexação |
-| `hook.useAiUsage` | react_hook | S-06.10 | Time-series de custo/tokens |
-| `hook.useAiBudget` | react_hook | S-06.11 | Subscribe a `realtime.ai-budget-{org_id}` |
-| `ui.<GuardrailsEditor>` | react_component | S-06.08 | jsonb editor com schema |
+| `realtime.ai-budget-{org_id}` | realtime_channel | S-06.11 | Alarms 80%/100% |
+| `event.ai.responded` | domain_event | S-06.01 | Bot sent response |
+| `event.ai.handoff_triggered` | domain_event | S-06.03 | Handoff occurred (any trigger) |
+| `event.ai.sentiment_alert` | domain_event | S-06.02 | Low sentiment detected |
+| `event.ai.budget_warning` | domain_event | S-06.11 | 80% achieved |
+| `event.ai.budget_throttled` | domain_event | S-06.11 | 100% — bot paused |
+| `hook.useAgent` | react_hook | S-06.08 | Load/edit agent config |
+| `hook.useKnowledgeSources` | react_hook | S-06.09 | Source list + indexing status |
+| `hook.useAiUsage` | react_hook | S-06.10 | Cost/token time series |
+| `hook.useAiBudget` | react_hook | S-06.11 | Subscribe to `realtime.ai-budget-{org_id}` |
+| `ui.<GuardrailsEditor>` | react_component | S-06.08 | jsonb editor with schema |
 | `ui.<KnowledgeSourceCard>` | react_component | S-06.09 | Status + reindex |
-| `ui.<UsageChart>` | react_component | S-06.10 | Recharts custo/dia |
-| `ui.<CitationsPanel>` | react_component | S-06.12 | Debug toggle no ChatThread |
+| `ui.<UsageChart>` | react_component | S-06.10 | Recharts cost/day |
+| `ui.<CitationsPanel>` | react_component | S-06.12 | Debug toggle on ChatThread |
 
-## 5. Stories (em ordem de dependência)
+## 5. Stories (in order of dependence)
 
-> Cada story abaixo vira UMA wave do epic-executor. Wave 1 = primeira story; wave 12 = última. Deps internos respeitados pela ordem.
+> Each story below becomes ONE wave of the epic-executor. Wave 1 = first story; wave 12 = last. Internal deps respected by order.
 
 ---
 
-### S-06.01 — Worker `ai-response-worker` (bot pipeline base)
+### S-06.01 — Worker `ai-response-worker` (base pipeline bot)
 
-**Points**: 6 | **Priority**: P0 | **Deps**: (none — primeira) | **FR refs**: Spec 05 §5, IA-01, IA-02, IA-03
+**Points**: 6 | **Priority**: P0 | **Deps**: (none — first) | **FR refs**: Spec 05 §5, IA-01, IA-02, IA-03
 
-#### Contexto
+#### Context
 
-Story-coração do epic. Cria a migration completa das tabelas `ai_*` (Spec 05 §3.1–3.8), o RPC `retrieve_top_k_chunks` (Spec 05 §5.3), a tabela `ai_pricing` com seed de preços abr/2026, e o worker que consome `message.received` do `event_log` (push handler, Spec 07). Para cada inbound: monta contexto (últimas 20 msgs + perfil contact + lead vocabulary + RAG top-K=5 com threshold 0.72), invoca Sonnet 4.6 via Vercel AI Gateway com `streamText`, detecta violação mid-stream, computa confidence, persiste outbound `status='sending'` com `metadata.ai_generated=true`, emite `message.send_requested` pro dispatcher WAHA (EPIC-03). Insert em `ai_invocations` é fire-and-forget. **Decisões já lockadas**: pgvector (não Supabase Vector), text-embedding-3-small 1536-dim, ivfflat lists=100. Handoff cases (G1/G3/G4 base) ficam stubs neste wave; lógica detalhada em S-06.03.
+Epic story-heart. Creates the complete migration of the tables `ai_*` (Spec 05 §3.1–3.8), the RPC `retrieve_top_k_chunks` (Spec 05 §5.3), the table `ai_pricing` with seed prices Apr/2026, and the worker that consumes `message.received` from `event_log` (push handler, Spec 07). For each inbound: sets up context (last 20 msgs + contact profile + lead vocabulary + RAG top-K=5 with threshold 0.72), invokes Sonnet 4.6 via Vercel AI Gateway with `streamText`, detects mid-stream violation, computes confidence, persists outbound `status='sending'` with `metadata.ai_generated=true`, issues `message.send_requested` to the dispatcher WAHA (EPIC-03). Insert in `ai_invocations` is fire-and-forget. **Decisions already locked**: pgvector (not Supabase Vector), text-embedding-3-small 1536-dim, ivfflat lists=100. Handoff cases (G1/G3/G4 base) are stubs in this wave; logic detailed in S-06.03.
 
 #### Files to create
 
-- `supabase/migrations/0008_ai_rag_schema.sql` — todas tabelas `ai_*`, indexes, RLS policies, RPC `retrieve_top_k_chunks`, RPC `activate_kb_version`, seed `ai_pricing`
-- `lib/ai/gateway.ts` — wrapper sobre `streamText`/`generateText`/`generateObject`/`embed` com headers `X-AI-Gateway-Tenant-Id`, `X-AI-Gateway-Zero-Retention`
+- `supabase/migrations/0008_ai_rag_schema.sql` — all tables `ai_*`, indexes, RLS policies, RPC `retrieve_top_k_chunks`, RPC `activate_kb_version`, seeds `ai_pricing`
+- `lib/ai/gateway.ts` — wrapper over `streamText`/`generateText`/`generateObject`/`embed` with headers `X-AI-Gateway-Tenant-Id`, `X-AI-Gateway-Zero-Retention`
 - `lib/ai/embed.ts` — `embedText(content)` via `openai/text-embedding-3-small`, batched
-- `lib/ai/cost.ts` — `computeCost(model, promptTokens, completionTokens)` lendo `ai_pricing`
-- `lib/ai/log-invocation.ts` — fire-and-forget insert em `ai_invocations`
+- `lib/ai/cost.ts` — `computeCost(model, promptTokens, completionTokens)` reading `ai_pricing`
+- `lib/ai/log-invocation.ts` — fire-and-forget insert into `ai_invocations`
 - `workers/ai-response-worker.ts` — handler principal (`buildContext`, `invokeBot`, `postProcess` parcial, `persistAndDispatch`)
 - `workers/ai-response-worker.handler.ts` — registro do consumer no event-log dispatcher (EPIC-00 contract)
-- `lib/ai/render-system-prompt.ts` — template renderer com placeholders (Spec 05 §11.1)
+- `lib/ai/render-system-prompt.ts` — template renderer with placeholders (Spec 05 §11.1)
 - `lib/ai/types.ts` — `BotContext`, `BotResponse`, `RagHit`, `Citation`, `PostProcessResult`
 
 #### Files to modify
 
 - `lib/event-log/dispatcher.ts` — registrar `message.received` → `ai-response-worker.handler`
-- `package.json` — adicionar `ai@^6`, `@ai-sdk/openai` (embeddings), `gpt-tokenizer`, `zod`
+- `package.json` — add `ai@^6`, `@ai-sdk/openai` (embeddings), `gpt-tokenizer`, `zod`
 
 #### Implementation steps (sequential)
 
-1. Migration 0008: criar 7 tabelas + extensions (`vector`, `pg_trgm`, `pgcrypto`) + indexes (incluindo ivfflat) + RLS policies + RPCs + seed pricing + bucket `ai-logs` privado
-2. `lib/ai/gateway.ts`: factory que lê `AI_GATEWAY_API_KEY`/`AI_GATEWAY_BASE_URL` e injeta headers de tenant
+1. Migration 0008: create 7 tables + extensions (`vector`, `pg_trgm`, `pgcrypto`) + indexes (including ivfflat) + RLS policies + RPCs + seed pricing + private `ai-logs` bucket
+2. `lib/ai/gateway.ts`: factory that reads `AI_GATEWAY_API_KEY`/`AI_GATEWAY_BASE_URL` and injects tenant headers
 3. `lib/ai/embed.ts`: `embedText` chamando `embed({ model: "openai/text-embedding-3-small", value })`
-4. Worker: implementa `buildContext` com guards (`is_blocked`, `force_human`, `isOutsideWindow24h`, `isBudgetExhausted`, `last_handoff_at` recente → skip por IA-06)
-5. Retrieval: chama RPC `retrieve_top_k_chunks(p_organization_id, p_kb_version_id, p_embedding, p_k, p_threshold)` — **filtro programático de `organization_id` é mandatório**
-6. `invokeBot` com `streamText`, abort on mid-stream guardrail violation (regex output block do agent)
-7. `postProcess` parcial: extrai citations de RAG hits, computa confidence (heurística composta Spec 05 §7.3); flag `low_confidence` retorna stub `action: "handoff"` que será conectado em S-06.03
-8. `persistAndDispatch`: insert em `messages` com `status='sending'` + `metadata.ai_generated=true`, activity `ai_responded`, emit `message.send_requested` e `ai.responded`
-9. `logInvocation` em `queueMicrotask` — nunca bloqueia path crítico
+4. Worker: implement `buildContext` with guards (`is_blocked`, `force_human`, `isOutsideWindow24h`, `isBudgetExhausted`, recent `last_handoff_at` → skip per IA-06)
+5. Retrieval: calls RPC `retrieve_top_k_chunks(p_organization_id, p_kb_version_id, p_embedding, p_k, p_threshold)` — **programmatic filter of `organization_id` is mandatory**
+6. `invokeBot` with `streamText`, abort on mid-stream guardrail violation (agent's regex output block)
+7. `postProcess` partial: extracts citations from RAG hits, computes confidence (Spec 05 §7.3 composite heuristic); flag `low_confidence` returns stub `action: "handoff"` that will be connected to S-06.03
+8. `persistAndDispatch`: insert into `messages` with `status='sending'` + `metadata.ai_generated=true`, activity `ai_responded`, emit `message.send_requested` and `ai.responded`
+9. `logInvocation` in `queueMicrotask` — never blocks critical path
 10. Smoke test local: enviar inbound mock via SQL `event_log` insert → verificar outbound message inserida + `ai_invocations` row
 
 #### Acceptance Criteria
@@ -191,12 +191,12 @@ And nenhum vector de A vaza para B
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | db | Migration 0008 aplica + extension `vector` ativa | `mcp__plugin_supabase_supabase__list_extensions` mostra vector |
-| t2 | rls | `ai_chunks` RLS bloqueia cross-tenant | SQL como user A: `select * from ai_chunks where organization_id = 'B-uuid'` retorna 0 |
-| t3 | worker | Inbound com agent ativo gera outbound em <3s | Insert mock em `event_log` + poll `messages` table |
-| t4 | api | `ai_invocations` registra cost_cents calculado de `ai_pricing` | Verificar `cost_cents = (prompt_tokens * 300 + completion_tokens * 1500) / 1e6` para Sonnet |
+| t1 | db | Migration 0008 applies + `vector` extension enabled | `mcp__plugin_supabase_supabase__list_extensions` shows vector |
+| t2 | rls | `ai_chunks` RLS blocks cross-tenant access | SQL as user A: `select * from ai_chunks where organization_id = 'B-uuid'` returns 0 |
+| t3 | worker | Inbound with active agent generates outbound in <3s | Insert mock in `event_log` + poll `messages` table |
+| t4 | api | `ai_invocations` records cost_cents calculated from `ai_pricing` | Verify `cost_cents = (prompt_tokens * 300 + completion_tokens * 1500) / 1e6` for Sonnet |
 | t5 | guard | `is_blocked=true` skipa bot | SQL set `contacts.is_blocked=true`, emit event, verificar zero outbounds |
 | t6 | rag | Top-K respeita `rag_top_k` do agent.config | Set `rag_top_k=3`, verificar `ai_invocations.citations.length <= 3` |
 
@@ -227,15 +227,15 @@ exposes:
     payload: "{ message_id, conversation_id, agent_id, confidence, citations[] }"
 ```
 
-#### Decisões a registrar
+#### Decisions to record
 
-- **Strings de modelo, nunca imports**: `"anthropic/claude-sonnet-4-6"` resolve via Gateway. PR com `import Anthropic from "@anthropic-ai/sdk"` é rejeitado.
-- **Filtro programático de `organization_id` em todo retrieval** mesmo quando RLS aplicada (defesa em profundidade).
-- `ivfflat lists=100` é decisão MVP; revisitar HNSW quando algum tenant passar 100k chunks.
+- **Template strings, never imports**: `"anthropic/claude-sonnet-4-6"` resolves via Gateway. PR with `import Anthropic from "@anthropic-ai/sdk"` is rejected.
+- **Programmatic `organization_id` filter on every retrieval** even when RLS applied (defense in depth).
+- `ivfflat lists=100` is an MVP decision; revisit HNSW when some tenant passes 100k chunks.
 
 #### Definition of Done
 
-- [ ] Todos os ACs passam
+- [ ] All ACs pass
 - [ ] Migration 0008 aplicada no Supabase remote
 - [ ] Typecheck/lint zero novos erros
 - [ ] Smoke test: inbound mock → outbound IA gerado em <3s p95 local
@@ -250,7 +250,7 @@ exposes:
 
 #### Contexto
 
-Segundo consumer do mesmo `message.received`, paralelo ao bot. Usa `generateObject` do AI SDK com Zod schema `{ sentiment_score: z.number().min(0).max(1), reasoning_short: z.string().max(100) }` chamando `anthropic/claude-haiku-4-5`. Persiste em `messages.metadata.sentiment_score` (merge com metadata existente). Custo ~10× menor que Sonnet, latência <1s p95. Falha graceful: timeout/erro loga warning e segue (G2 simplesmente não dispara aquele inbound). G2 trigger fica stub aqui — orquestração em S-06.03.
+Second consumer of the same `message.received`, parallel to the bot. Uses `generateObject` from the AI SDK with Zod schema `{ sentiment_score: z.number().min(0).max(1), reasoning_short: z.string().max(100) }` calling `anthropic/claude-haiku-4-5`. Persists `messages.metadata.sentiment_score` (merges with existing metadata). Cost ~10× lower than Sonnet, latency <1s p95. Graceful failure: timeout/error logs warning and continues (G2 simply does not trigger that inbound). G2 trigger is stub here — orchestration in S-06.03.
 
 #### Files to create
 
@@ -265,11 +265,11 @@ Segundo consumer do mesmo `message.received`, paralelo ao bot. Usa `generateObje
 #### Implementation steps (sequential)
 
 1. Prompt PT-BR retornando 0 (muito negativo) a 1 (muito positivo); 0.5 neutro
-2. Worker chama `generateObject({ model: "anthropic/claude-haiku-4-5", schema, system, prompt: msg.body, temperature: 0, maxTokens: 80 })`
+2. Worker calls `generateObject({ model: "anthropic/claude-haiku-4-5", schema, system, prompt: msg.body, temperature: 0, maxTokens: 80 })`
 3. Update `messages.metadata = jsonb_set(metadata, '{sentiment_score}', $1) || jsonb_build_object('sentiment_latency_ms', $2)`
-4. `logInvocation` com `invocation_kind='sentiment_classify'`
-5. Se score < `agent.config.sentiment_threshold` (default 0.3, IA-04) → emit `ai.sentiment_alert` (handoff em S-06.03 consome)
-6. Try/catch global: erro só loga warn
+4. `logInvocation` with `invocation_kind='sentiment_classify'`
+5. If score < `agent.config.sentiment_threshold` (default 0.3, IA-04) → emit `ai.sentiment_alert` (consumed by handoff in S-06.03)
+6. Try/catch global: error only logs warn
 
 #### Acceptance Criteria
 
@@ -296,10 +296,10 @@ Then retorna early sem chamar LLM
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | worker | Score <0.3 em mensagem hostil | Insert mock + poll `messages.metadata->>'sentiment_score'` |
-| t2 | worker | Falha de Gateway não quebra bot | Mock fetch 500, verificar bot ainda respondeu |
+| t2 | worker | Gateway failure does not break bot | Mock fetch 500, check bot still responded |
 | t3 | api | `ai_invocations.invocation_kind='sentiment_classify'` | DB query |
 
 #### Architecture contracts emitted
@@ -318,43 +318,43 @@ exposes:
 #### Definition of Done
 
 - [ ] ACs passam
-- [ ] Falha de Gateway não regride S-06.01
+- [ ] Gateway failure does not resolve S-06.01
 - [ ] Commit `feat(EPIC-06): sentiment classifier worker [wave 2]`
 
 ---
 
-### S-06.03 — Handoff orchestrator (4 gatilhos OR-lógicos)
+### S-06.03 — Handoff orchestrator (4 OR-logical triggers)
 
 **Points**: 4 | **Priority**: P0 | **Deps**: S-06.01, S-06.02 | **FR refs**: Spec 05 §7, IA-05, IA-06, IA-07, IA-08, IA-09
 
 #### Contexto
 
-Centraliza os 4 gatilhos em um único orchestrator chamado por: (a) triagem síncrona pré-bot (G1, G4 jurídico) — adiciona step antes de `ai-response-worker.invokeBot`; (b) pós-resposta do bot (G3 confidence/uncertainty markers, G4 stage.requires_human); (c) consumer de `ai.sentiment_alert` (G2). Ação canônica: `conversations.status='pending'` + `last_handoff_at=now()` + `bot_silenced_until='infinity'` (IA-06) + activity `handoff_triggered` + emit `ai.handoff_triggered` + broadcast realtime `org:{org_id}:queue` event `handoff_pending`. Gatilhos não se anulam (IA-05); G1/G3 always-on, G2/G4 podem ser desativados via `agent.config`.
+Centralizes the 4 triggers in a single orchestrator called by: (a) pre-bot synchronous triage (G1, G4 legal) — adds step before `ai-response-worker.invokeBot`; (b) bot post-response (G3 confidence/uncertainty markers, G4 stage.requires_human); (c) consumer of `ai.sentiment_alert` (G2). Canonical action: `conversations.status='pending'` + `last_handoff_at=now()` + `bot_silenced_until='infinity'` (IA-06) + activity `handoff_triggered` + emit `ai.handoff_triggered` + broadcast realtime `org:{org_id}:queue` event `handoff_pending`. Triggers do not cancel each other (IA-05); G1/G3 always-on, G2/G4 can be disabled via `agent.config`.
 
 #### Files to create
 
 - `lib/ai/handoff/orchestrator.ts` — `triggerHandoff({ conversation_id, reason, metadata, organization_id, lead_id })`
-- `lib/ai/handoff/triggers.ts` — `checkG1`, `checkG3` (uncertainty markers + confidence threshold), `checkG4` (regex jurídico + stage.requires_human)
+- `lib/ai/handoff/triggers.ts` — `checkG1`, `checkG3` (uncertainty markers + confidence threshold), `checkG4` (legal regex + stage.requires_human)
 - `lib/ai/handoff/regex.ts` — `G1_REGEX`, `G4_LEGAL_REGEX`, `UNCERTAINTY_MARKERS`
 - `workers/ai-handoff-from-sentiment.handler.ts` — consumer de `ai.sentiment_alert`
-- `app/api/v1/conversations/[id]/reactivate-bot/route.ts` — endpoint pra atendente passar pra IA (audit + reset `bot_silenced_until`)
+- `app/api/v1/conversations/[id]/reactivate-bot/route.ts` — endpoint for a human agent to hand back to AI (audit + reset `bot_silenced_until`)
 
 #### Files to modify
 
-- `workers/ai-response-worker.ts` — chamar `checkG1`/`checkG4` no início de `buildContext`; chamar `checkG3` em `postProcess`; chamar `triggerHandoff` em todos os caminhos de handoff
-- `supabase/migrations/0008_ai_rag_schema.sql` — adicionar coluna `conversations.bot_silenced_until timestamptz` e `last_handoff_at timestamptz`, `last_handoff_reason text` se não existirem em EPIC-03 (validar)
+- `workers/ai-response-worker.ts` — call `checkG1`/`checkG4` at the beginning of `buildContext`; call `checkG3` on `postProcess`; call `triggerHandoff` on all handoff paths
+- `supabase/migrations/0008_ai_rag_schema.sql` — add column `conversations.bot_silenced_until timestamptz` and `last_handoff_at timestamptz`, `last_handoff_reason text` if they do not exist in EPIC-03 (validate)
 
 #### Implementation steps (sequential)
 
-1. Implementar `triggerHandoff` idempotente (guard: se `last_handoff_at` foi <5s atrás com mesmo reason, skip — evita duplicata em race entre G2 e G3)
-2. `checkG1` no triage síncrono (regex local <50ms) — bypassa bot
-3. `checkG4 jurídico` no triage síncrono (regex Spec 05 §7.4)
-4. `checkG4 stage`: query `crm_leads → crm_stages` antes de invocar LLM
-5. `checkG3`: chamado em `postProcess` após resposta — `containsUncertaintyMarkers` + `computeConfidence < threshold`
-6. Consumer `ai.sentiment_alert` chama `triggerHandoff(reason='low_sentiment')`
+1. Implement `triggerHandoff` idempotent (guard: if `last_handoff_at` was <5s ago with the same reason, skip — avoids duplicates in race between G2 and G3)
+2. `checkG1` in synchronous triage (local regex <50ms) — bypassa bot
+3. `checkG4 jurídico` in synchronous triage (regex Spec 05 §7.4)
+4. `checkG4 stage`: query `crm_leads → crm_stages` before invoking the LLM
+5. `checkG3`: called `postProcess` after response — `containsUncertaintyMarkers` + `computeConfidence < threshold`
+6. Consumer `ai.sentiment_alert` calls `triggerHandoff(reason='low_sentiment')`
 7. `bot_silenced_until='infinity'` — em `buildContext` checar `if (conv.bot_silenced_until > now()) skip="bot_silenced"`
 8. Endpoint `POST /api/v1/conversations/:id/reactivate-bot`: requer role >= agent, audita `ai_reactivated_by_agent`, set `bot_silenced_until=null`
-9. Realtime broadcast em `org:{org_id}:queue` com `event: 'handoff_pending'`
+9. Realtime broadcast on `org:{org_id}:queue` with `event: 'handoff_pending'`
 
 #### Acceptance Criteria
 
@@ -398,14 +398,14 @@ And audit log registra ai_reactivated_by_agent
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | worker | G1 regex em PT-BR | Inbound "quero atendimento humano" → handoff sem LLM call |
-| t2 | worker | G2 dispara após sentiment | Mock score=0.1 → poll activities |
+| t1 | worker | G1 regex in PT-BR | Inbound "quero atendimento humano" → handoff without an LLM call |
+| t2 | worker | G2 soars after sentiment | Mock score=0.1 → poll activities |
 | t3 | worker | G3 confidence | Mock RAG score baixo → handoff |
-| t4 | worker | G4 stage critical | Lead em stage com `requires_human=true` → handoff |
+| t4 | worker | G4 stage critical | Lead in a stage with `requires_human=true` → handoff |
 | t5 | rt | Broadcast handoff_pending recebido | Subscribe channel, emit event, verificar |
-| t6 | guard | Bot não reassume | 2 inbounds seguidos pós-handoff, segundo é skipado |
+| t6 | save | Bot does not resume | 2 inbounds followed post-handoff, second is skipped |
 | t7 | api | Reactivate endpoint requer role agent+ | curl como `viewer` → 403 |
 
 #### Architecture contracts emitted
@@ -429,8 +429,8 @@ exposes:
 
 #### Definition of Done
 
-- [ ] Todos 4 gatilhos testados em isolamento e em combinação
-- [ ] IA-06 verificado (bot não reassume sem ação humana)
+- [ ] All 4 triggers tested in isolation and in combination
+- [ ] IA-06 verified (bot does not resume without human action)
 - [ ] Commit `feat(EPIC-06): handoff orchestrator 4 triggers [wave 3]`
 
 ---
@@ -441,16 +441,16 @@ exposes:
 
 #### Contexto
 
-Worker idempotente que consome `nuvemshop.product_synced` e `knowledge_source.updated` (genérico). Cria nova `ai_knowledge_versions` (staging), processa em batches, faz `upsert` em `ai_chunks` com `content_hash` pra dedup, e ao final chama RPC `activate_kb_version` (swap atômico). Debounce 30s via Redis SET com TTL — coalesce múltiplos eventos do mesmo source. Falha de batch marca versão como `failed`, mantém versão anterior ativa. IA-11 exige re-indexação ≤30s p95 após `nuvemshop.product_synced`.
+Idempotent worker that consumes `nuvemshop.product_synced` and `knowledge_source.updated` (generic). Creates a new `ai_knowledge_versions` (staging), processes it in batches, makes `upsert` into `ai_chunks` with `content_hash` for dedup, and at the end calls RPC `activate_kb_version` (atomic swap). Debounce 30s via Redis SET with TTL — coalesces multiple events from the same source. Batch failure marks version as `failed`, keeps previous version active. IA-11 requires re-indexing ≤30s p95 after `nuvemshop.product_synced`.
 
 #### Files to create
 
 - `workers/rag-indexer.ts` — handler principal
 - `workers/rag-indexer.handler.ts` — registro no dispatcher
 - `lib/ai/rag/chunker.ts` — `chunkText` semantic-aware (Spec 05 §4.5)
-- `lib/ai/rag/version.ts` — `createKnowledgeVersion`, `activateVersion` (chama RPC)
+- `lib/ai/rag/version.ts` — `createKnowledgeVersion`, `activateVersion` (calls RPC)
 - `lib/ai/rag/debounce.ts` — Redis-backed debouncer
-- `lib/ai/rag/format-product.ts` — template de catálogo (1 produto = 1 chunk)
+- `lib/ai/rag/format-product.ts` — catalog template (1 product = 1 chunk)
 
 #### Files to modify
 
@@ -458,13 +458,13 @@ Worker idempotente que consome `nuvemshop.product_synced` e `knowledge_source.up
 
 #### Implementation steps (sequential)
 
-1. Debouncer: `SET rag:debounce:{agent_id}:{source_type} 1 EX 30 NX` — se já existe, skip; processa após TTL
-2. Para `nuvemshop.product_synced`: fetch produto via API, formata via `formatProductForRag`, embed, upsert em `ai_chunks` com `metadata.product_id` na onConflict key
-3. Para `knowledge_source.updated`: re-indexa source inteira (chama story-specific pipelines de S-06.05/06/07)
-4. `createKnowledgeVersion` com `version_number = max + 1` por agent
-5. `activateVersion` via RPC `activate_kb_version` — swap atômico
-6. Em erro: `markVersionFailed`, mantém versão anterior ativa, emite Sentry
-7. Lag monitor: alarme Sentry se lag entre evento e indexação >5min (IA-11)
+1. Debouncer: `SET rag:debounce:{agent_id}:{source_type} 1 EX 30 NX` — if it already exists, skip; processes after TTL
+2. For `nuvemshop.product_synced`: fetch product via API, format via `formatProductForRag`, embed, upsert on `ai_chunks` with `metadata.product_id` on onConflict key
+3. To `knowledge_source.updated`: re-index entire source (calls story-specific pipelines from S-06.05/06/07)
+4. `createKnowledgeVersion` with `version_number = max + 1` per agent
+5. `activateVersion` via RPC `activate_kb_version` — atomic swap
+6. In error: `markVersionFailed`, keeps previous version active, issues Sentry
+7. Lag monitor: Sentry alarm if lag between event and indexing >5min (IA-11)
 
 #### Acceptance Criteria
 
@@ -491,12 +491,12 @@ Then apenas 1 ciclo de indexação roda (após TTL 30s)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | worker | Re-index <30s p95 | Bench script emit 100 events, mede p95 |
-| t2 | db | Swap atômico não tem janela inconsistente | Race test: query `is_active` durante swap, sempre exatamente 1 |
+| t2 | db | Atomic swap has no inconsistent window | Race test: query `is_active` during swap, always exactly 1 |
 | t3 | worker | Debouncer coalesce eventos | Emit 5 events, verificar 1 ciclo |
-| t4 | worker | Falha mantém versão anterior | Mock embedding 500, verificar rollback |
+| t4 | worker | Failure keeps previous version | Mock embedding 500, check rollback |
 
 #### Architecture contracts emitted
 
@@ -519,28 +519,28 @@ exposes:
 
 ---
 
-### S-06.05 — Pipeline ingestão FAQ markdown
+### S-06.05 — Pipeline ingestion FAQ markdown
 
 **Points**: 3 | **Priority**: P0 | **Deps**: S-06.04 | **FR refs**: Spec 05 §4.1
 
 #### Contexto
 
-Admin cola markdown estruturado (cada item delimitado por `## Pergunta` / `## Resposta` ou frontmatter YAML). Endpoint `POST /api/v1/ai/knowledge/sources` com `source_type='faq'` persiste em `ai_knowledge_sources` + tabela auxiliar `ai_faq_items`, emite `knowledge_source.updated` (consumido por S-06.04). Chunker: 1 item = 1 chunk no formato `Pergunta: ...\nResposta: ...\nTags: ...` (sem overlap, FAQ é auto-contida).
+Admin pastes structured markdown (each item delimited by `## Pergunta` / `## Resposta` or YAML frontmatter). Endpoint `POST /api/v1/ai/knowledge/sources` with `source_type='faq'` persists in `ai_knowledge_sources` + auxiliary table `ai_faq_items`, emits `knowledge_source.updated` (consumed by S-06.04). Chunker: 1 item = 1 chunk in the format `Pergunta: ...\nResposta: ...\nTags: ...` (no overlap, FAQ is self-contained).
 
 #### Files to create
 
-- `app/api/v1/ai/knowledge/sources/route.ts` — POST/GET genérico
+- `app/api/v1/ai/knowledge/sources/route.ts` — generic POST/GET
 - `app/api/v1/ai/knowledge/sources/[id]/route.ts` — PATCH/DELETE
 - `lib/ai/rag/ingest/faq.ts` — parser markdown + chunker FAQ
-- `supabase/migrations/0008_ai_rag_schema.sql` — extender com `ai_faq_items` (id, source_id, question, answer, tags[], locale, position)
+- `supabase/migrations/0008_ai_rag_schema.sql` — extend with `ai_faq_items` (id, source_id, question, answer, tags[], locale, position)
 
 #### Implementation steps (sequential)
 
-1. Migration extend com `ai_faq_items` + RLS
+1. Migration extends with `ai_faq_items` + RLS
 2. Endpoint POST aceita `{ agent_id, source_type:'faq', items: [{question, answer, tags, locale}] }` ou `markdown_blob`
-3. Parser markdown: split por `## Pergunta:`/`## Resposta:` ou frontmatter YAML
-4. Persiste items + emite `knowledge_source.updated`
-5. `ingest/faq.ts` carrega items, gera chunks 1:1, retorna pra rag-indexer
+3. Markdown parser: split by `## Pergunta:`/`## Resposta:` or YAML front matter
+4. Persist items + emit `knowledge_source.updated`
+5. `ingest/faq.ts` loads items, generates chunks 1:1, returns them to rag-indexer
 
 #### Acceptance Criteria
 
@@ -561,11 +561,11 @@ And nada é persistido
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | POST FAQ válido cria source + items | curl + verifica db |
-| t2 | rls | FAQ items isolated cross-tenant | Tenant A não vê items de B |
-| t3 | worker | RAG retrieval encontra FAQ chunk | embed query similar, verifica top-K inclui faq |
+| t1 | api | POST valid FAQ creates source + items | curl + check db |
+| t2 | rls | FAQ items isolated cross-tenant | Tenant A does not see items from B |
+| t3 | worker | RAG retrieval finds a FAQ chunk | embed a similar query, verify top-K includes faq |
 
 #### Architecture contracts emitted
 
@@ -585,33 +585,33 @@ exposes:
 
 ---
 
-### S-06.06 — Pipeline ingestão policy PDF/Markdown
+### S-06.06 — Pipeline ingestion policy PDF/Markdown
 
 **Points**: 3 | **Priority**: P0 | **Deps**: S-06.05 | **FR refs**: Spec 05 §4.2
 
 #### Contexto
 
-Admin upload PDF/MD via UI (multipart), arquivo vai pra Storage `ai-policy/{org}/{uuid}.pdf` (privado). `pdfjs-dist` extrai texto — engine única desde a issue #238, sem fallback: se ela falhar, a extração falha. Chunker 400 tokens overlap 50, semantic-aware por heading markdown (`#`, `##`). Emite `knowledge_source.updated`. Versão registrada em `source_metadata.version` + `uploaded_by`.
+Admin upload PDF/MD via UI (multipart), file goes to Storage `ai-policy/{org}/{uuid}.pdf` (private). `pdfjs-dist` extracts text — single engine since issue #238, no fallback: if it fails, the extraction fails. Chunker 400 tokens overlap 50, semantic-aware by heading markdown (`#`, `##`). Outputs `knowledge_source.updated`. Version registered to `source_metadata.version` + `uploaded_by`.
 
 #### Files to create
 
 - `app/api/v1/ai/knowledge/sources/upload/route.ts` — multipart handler
 - `lib/ai/rag/ingest/policy.ts` — extract + chunk
-- `lib/ai/rag/extractors/pdf.ts` — `pdfjs-dist` (engine única desde a issue #238)
+- `lib/ai/rag/extractors/pdf.ts` — `pdfjs-dist` (single engine since issue #238)
 - `lib/ai/rag/extractors/markdown.ts` — leitura raw
 
 #### Files to modify
 
-- `package.json` — `pdfjs-dist` (o `pdf-parse` foi REMOVIDO na issue #238; o `unified`/`remark-parse` desta lista nunca chegou a ser instalado — o extractor de markdown lê raw). Para saber o que está instalado hoje: `grep pdf package.json`
+- `package.json` — `pdfjs-dist` (`pdf-parse` was REMOVED in issue #238; `unified`/`remark-parse` from this list was never installed — the markdown extractor reads raw). To find out what is installed today: `grep pdf package.json`
 
 #### Implementation steps (sequential)
 
 1. Endpoint multipart valida `Content-Type` (pdf/md), max 20MB
-2. Upload pra `ai-policy/{org_id}/{uuid}.{ext}` privado
-3. Extract: `extractPdfText(buffer)` — uma tentativa, pdfjs-dist; se falhar, lança `PdfExtractError` (→ 422). Não há segunda engine (issue #238)
-4. Chunker 400/50 com `splitOnHeadings=true`
-5. Insere `ai_knowledge_sources` com `source_metadata={filename, version, uploaded_by, blob_path}`
-6. Emite `knowledge_source.updated`
+2. Upload to private `ai-policy/{org_id}/{uuid}.{ext}`
+3. Extract: `extractPdfText(buffer)` — one try, pdfjs-dist; if it fails, cast `PdfExtractError` (→ 422). There is no second engine (issue #238)
+4. Chunker 400/50 with `splitOnHeadings=true`
+5. Insert `ai_knowledge_sources` with `source_metadata={filename, version, uploaded_by, blob_path}`
+6. Emit `knowledge_source.updated`
 
 #### Acceptance Criteria
 
@@ -633,11 +633,11 @@ Then retorna 422 + mensagem clara
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | api | Upload PDF cria source | curl multipart |
-| t2 | storage | Bucket `ai-policy` é privado | unauthenticated GET retorna 403 |
-| t3 | rls | Policy de tenant A não acessível por B | Signed URL gerada por B falha |
+| t2 | storage | Bucket `ai-policy` is private | unauthenticated GET returns 403 |
+| t3 | rls | Tenant A policy not accessible by B | Signed URL generated by B fails |
 
 #### Architecture contracts emitted
 
@@ -658,13 +658,13 @@ exposes:
 
 ---
 
-### S-06.07 — Pipeline ingestão conversas resolvidas (opt-in + anonymizer)
+### S-06.07 — Conversation ingestion pipeline resolved (opt-in + anonymizer)
 
 **Points**: 3 | **Priority**: P0 | **Deps**: S-06.06 | **FR refs**: Spec 05 §4.4, A11
 
 #### Contexto
 
-Atendente marca `conversations.usable_for_rag=true` na UI. Cron `kb-conversations-batch` (diário 03h) processa novas marcadas. Anonymizer com regex CPF/phone/email/CEP + heurística nomes próprios PT-BR (~5k nomes). Validador automático: se `hits.length===0` em conversa de 10+ msgs → flagga pra revisão manual. Chunker agrupa turnos em janelas ~400 tokens. **Crítico LGPD** (L-08): nenhum CPF/email/phone vai pro embedding.
+Attendant dials `conversations.usable_for_rag=true` on the UI. Cron `kb-conversations-batch` (daily 03h) processes new appointments. Anonymizer with regex CPF/phone/email/CEP + PT-BR first name heuristic (~5k names). Automatic validator: if `hits.length===0` in a conversation of 10+ msgs → flag for manual review. Chunker groups shifts into ~400 token windows. **Critical LGPD** (L-08): no CPF/email/phone goes to embedding.
 
 #### Files to create
 
@@ -676,15 +676,15 @@ Atendente marca `conversations.usable_for_rag=true` na UI. Cron `kb-conversation
 
 #### Files to modify
 
-- `supabase/migrations/0008_ai_rag_schema.sql` — adicionar `conversations.usable_for_rag boolean default false` e `usable_for_rag_marked_at`, `usable_for_rag_marked_by`
+- `supabase/migrations/0008_ai_rag_schema.sql` — add `conversations.usable_for_rag boolean default false` and `usable_for_rag_marked_at`, `usable_for_rag_marked_by`
 
 #### Implementation steps (sequential)
 
-1. Migration: 3 colunas em conversations + audit trigger
+1. Migration: 3 columns in conversations + audit trigger
 2. Endpoint toggle: requer role >= agent, audita
-3. Anonymizer com 4 regex + dicionário nomes
-4. Validador: `hits.length===0 && msgs >=10` → flag pra `pending_review`, NÃO ingere
-5. Cron diário: select conversations marcadas + anonimiza + chunkeriza + embed + upsert
+3. Anonymizer with 4 regex + names dictionary
+4. Validator: `hits.length===0 && msgs >=10` → flag for `pending_review`, DO NOT ingest
+5. Daily Cron: select marked conversations + anonymize + chunkerize + embed + upsert
 6. `ai_chunks.metadata.anonymized=true, conversation_id, resolved_at`
 
 #### Acceptance Criteria
@@ -712,11 +712,11 @@ And evento knowledge_source.updated emitido
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | unit | Anonymizer cobre 4 PII types + nome | snapshot test com fixtures |
-| t2 | lgpd | Zero CPF residual em chunks | grep regex CPF em `ai_chunks.content` retorna 0 |
-| t3 | cron | Cron processa só marcadas | Insert mix marcadas/não-marcadas, verificar |
+| t1 | unit | Anonymizer covers 4 PII types + name | snapshot test with fixtures |
+| t2 | lgpd | Zero CPF residual in chunks | grep regex CPF in `ai_chunks.content` returns 0 |
+| t3 | cron | Cron processes only checked | Insert mix marked/unmarked, check |
 
 #### Architecture contracts emitted
 
@@ -743,28 +743,28 @@ exposes:
 
 #### Contexto
 
-UI de configuração do agent. Lista em `/app/ai/agents` mostra agents do tenant (no MVP só 1 default). Editor `/app/ai/agents/[id]` tem 4 abas: **Geral** (name, description, is_active), **Modelo** (model dropdown, system_prompt textarea com placeholders helper, temperature/max_tokens/context_message_window), **RAG** (rag_top_k, rag_similarity_threshold, confidence_threshold), **Guardrails** (jsonb editor com schema validation Zod do formato Spec 05 §8.1). Save é otimista (TanStack Query mutation) com rollback. Mudanças são auditadas via `trg_ai_agents_audit`.
+Agent configuration UI. List in `/app/ai/agents` shows tenant agents (in MVP only 1 default). Editor `/app/ai/agents/[id]` has 4 tabs: **General** (name, description, is_active), **Model** (model dropdown, system_prompt textarea with placeholders helper, temperature/max_tokens/context_message_window), **RAG** (rag_top_k, rag_similarity_threshold, confidence_threshold), **Guardrails** (jsonb editor with schema validation Zod of Spec 05 §8.1 format). Save is optimistic (TanStack Query mutation) with rollback. Changes are audited via `trg_ai_agents_audit`.
 
 #### Files to create
 
 - `app/(app)/ai/agents/page.tsx` — lista
-- `app/(app)/ai/agents/[id]/page.tsx` — editor com tabs
+- `app/(app)/ai/agents/[id]/page.tsx` — editor with tabs
 - `app/api/v1/ai/agents/route.ts` — GET/POST
 - `app/api/v1/ai/agents/[id]/route.ts` — GET/PATCH/DELETE
 - `hooks/useAgent.ts` — query + mutation
 - `components/ai/AgentEditor.tsx` — shell tabs
-- `components/ai/GuardrailsEditor.tsx` — jsonb editor com Zod schema visual
-- `components/ai/SystemPromptEditor.tsx` — textarea com placeholder helper sidebar
-- `lib/ai/guardrails-schema.ts` — Zod schema dos 5 kinds (regex_output_block, rag_must_hit, regex_input_block, window_check, contact_flag)
+- `components/ai/GuardrailsEditor.tsx` — jsonb editor with Zod schema visual
+- `components/ai/SystemPromptEditor.tsx` — textarea with a placeholder helper sidebar
+- `lib/ai/guardrails-schema.ts` — Zod schema for the 5 kinds (regex_output_block, rag_must_hit, regex_input_block, window_check, contact_flag)
 
 #### Implementation steps (sequential)
 
-1. APIs CRUD com Zod validation
-2. `useAgent` hook com TanStack Query
-3. `GuardrailsEditor` com array editor + Zod runtime validation antes de save
-4. `SystemPromptEditor` com lista lateral de placeholders disponíveis (`{tenant_name}`, `{vocabulary}`, `{rag_chunks}`, etc)
-5. Save dispara mutation otimista; rollback toast em erro
-6. Audit verificado: alterar `system_prompt` cria row em audit log
+1. CRUD APIs with Zod validation
+2. `useAgent` hook with TanStack Query
+3. `GuardrailsEditor` with array editor + Zod runtime validation before save
+4. `SystemPromptEditor` with side list of available placeholders (`{tenant_name}`, `{vocabulary}`, `{rag_chunks}`, etc)
+5. Save triggers optimistic mutation; rollback toast in error
+6. Audit checked: changing `system_prompt` creates row in audit log
 
 #### Acceptance Criteria
 
@@ -797,12 +797,12 @@ Then 403 ou view-only mode
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | Tabs renderizam | Playwright getByRole tab |
-| t2 | api | PATCH agent valida guardrails Zod | curl com guardrail malformado → 400 |
-| t3 | rls | User de tenant A não vê agent de B | login B, GET id de A → 404/403 |
-| t4 | audit | Mudança em system_prompt audita | verifica audit_log |
+| t2 | api | PATCH agent validates guardrails with Zod | curl with a malformed guardrail → 400 |
+| t3 | rls | User from tenant A does not see agent from B | login B, GET id from A → 404/403 |
+| t4 | audit | Change in system_prompt audit | check audit_log |
 
 #### Architecture contracts emitted
 
@@ -834,21 +834,21 @@ exposes:
 
 #### Contexto
 
-Lista as 4 fontes do agent ativo: FAQ, Policy, Catálogo Nuvemshop, Conversas opt-in. Cada source mostra `last_indexed_at`, `last_index_status` (success/partial/failed), `chunks_count`, badge de status, botão **"Re-indexar"** (chama `POST /api/v1/ai/knowledge/sources/:id/reindex` que emite `knowledge_source.updated`). FAQ tem botão "Editar markdown"; Policy tem "Upload novo arquivo" + lista de versões; Catálogo mostra "Conectado a Nuvemshop loja X" + lag indicator; Conversas mostra "X conversas opt-in pendentes".
+Lists the 4 active agent sources: FAQ, Policy, Catalog Nuvemshop, Opt-in conversations. Each source shows `last_indexed_at`, `last_index_status` (success/partial/failed), `chunks_count`, status badge, **"Re-index"** button (calls `POST /api/v1/ai/knowledge/sources/:id/reindex` which outputs `knowledge_source.updated`). FAQ has "Edit markdown" button; Policy has "Upload new file" + version list; Catalog shows "Connected to Nuvemshop store X" + lag indicator; Conversations shows "X pending opt-in conversations".
 
 #### Files to create
 
 - `app/(app)/ai/knowledge/sources/page.tsx` — lista
 - `app/api/v1/ai/knowledge/sources/[id]/reindex/route.ts` — POST trigger
 - `hooks/useKnowledgeSources.ts` — query
-- `components/ai/KnowledgeSourceCard.tsx` — card com status + actions
+- `components/ai/KnowledgeSourceCard.tsx` — card with status + actions
 
 #### Implementation steps (sequential)
 
-1. Page agrega 4 sources do agent default; se source não existe ainda, mostra CTA "Configurar"
-2. `KnowledgeSourceCard` mostra ícone tipo + status badge + métricas + botões
-3. Endpoint reindex emite `knowledge_source.updated` (consumido por S-06.04)
-4. Status de indexação realtime via subscribe a updates em `ai_knowledge_sources`
+1. Page aggregates 4 sources of the default agent; if source does not exist yet, show CTA "Configure"
+2. `KnowledgeSourceCard` shows type icon + status badge + metrics + buttons
+3. Reindex endpoint emits `knowledge_source.updated` (consumed by S-06.04)
+4. Realtime indexing status via subscribe to updates at `ai_knowledge_sources`
 
 #### Acceptance Criteria
 
@@ -867,11 +867,11 @@ And status do card muda pra "Indexando..." → "Sucesso" em <60s
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | 4 cards renderizam | Playwright |
-| t2 | api | Reindex endpoint emite evento | poll event_log |
-| t3 | rt | Status atualiza realtime | subscribe + emit |
+| t2 | api | Reindex endpoint emits an event | poll event_log |
+| t3 | rt | Status updates in realtime | subscribe + emit |
 
 #### Architecture contracts emitted
 
@@ -898,21 +898,21 @@ exposes:
 
 #### Contexto
 
-Dashboard de observability. Time-series com Recharts: custo R$/dia (últimos 30d), tokens/dia, latência p50/p95, taxa de handoff (handoffs / inbounds), top-K usage histogram. Filtros: agent, invocation_kind, range de datas. Endpoint `GET /api/v1/ai/usage` agrega `ai_invocations` por dia.
+Observability dashboard. Time-series with Recharts: cost R$/day (last 30d), tokens/day, p50/p95 latency, handoff rate (handoffs / inbounds), top-K usage histogram. Filters: agent, invocation_kind, date range. Endpoint `GET /api/v1/ai/usage` adds `ai_invocations` per day.
 
 #### Files to create
 
 - `app/(app)/ai/usage/page.tsx` — dashboard
-- `app/api/v1/ai/usage/route.ts` — GET com filtros
+- `app/api/v1/ai/usage/route.ts` — GET with filters
 - `hooks/useAiUsage.ts` — query
 - `components/ai/UsageChart.tsx` — Recharts wrapper
 - `lib/ai/usage/aggregate.ts` — SQL aggregator (date_trunc + sum)
 
 #### Implementation steps (sequential)
 
-1. SQL aggregator agrupa por `date_trunc('day', created_at)` + filters
-2. Endpoint retorna `{ series: { cost_cents[], total_tokens[], p50_latency[], p95_latency[], handoff_rate[] } }`
-3. UsageChart com 4 sub-charts (Recharts AreaChart/BarChart)
+1. SQL aggregator groups by `date_trunc('day', created_at)` + filters
+2. Endpoint returns `{ series: { cost_cents[], total_tokens[], p50_latency[], p95_latency[], handoff_rate[] } }`
+3. UsageChart with 4 sub-charts (Recharts AreaChart/BarChart)
 4. Filtros via URL search params
 
 #### Acceptance Criteria
@@ -931,11 +931,11 @@ Then charts atualizam mostrando só bot (sem sentiment)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | Charts renderizam | Playwright |
-| t2 | api | Aggregator agrupa por dia corretamente | seed 100 rows, verifica buckets |
-| t3 | rls | Tenant A não vê uso de B | API call cross-tenant retorna vazio |
+| t2 | api | Aggregator groups by day correctly | seed 100 rows, verify buckets |
+| t3 | rls | Tenant A sees no use for B | API call cross-tenant returns empty |
 
 #### Architecture contracts emitted
 
@@ -963,34 +963,34 @@ exposes:
 
 #### Contexto
 
-Trigger Postgres `trg_ai_invocations_budget` after insert em `ai_invocations` faz `update ai_budgets set current_month_consumed_cents = current_month_consumed_cents + NEW.cost_cents` (transação atômica). Cron horário `ai-budget-checker`: para cada tenant, calcula `pct = consumed / monthly_limit`. Se `pct >= alarm_threshold_pct` (default 80) e `last_alarm_sent_at` >24h → emite `ai.budget_warning` + envia email admin. Se `pct >= 100`: se `action_at_100pct='throttle'` → set `is_throttled=true`, emite `ai.budget_throttled`; se `disable` → `is_disabled=true`. Bot worker (S-06.01) já checa `isBudgetExhausted` antes de invocar. Reset mensal: cron mensal zera `current_month_consumed_cents` no dia 1. Realtime: channel `realtime.ai-budget-{org_id}` recebe broadcast em mudanças de status. **Importante**: throttle pausa bot mas **handoff continua funcionando** (cliente sempre tem humano — IA-10).
+Trigger Postgres `trg_ai_invocations_budget` after insert in `ai_invocations` does `update ai_budgets set current_month_consumed_cents = current_month_consumed_cents + NEW.cost_cents` (atomic transaction). Cron time `ai-budget-checker`: for each tenant, calculates `pct = consumed / monthly_limit`. If `pct >= alarm_threshold_pct` (default 80) and `last_alarm_sent_at` >24h → send `ai.budget_warning` + send admin email. If `pct >= 100`: if `action_at_100pct='throttle'` → set `is_throttled=true`, output `ai.budget_throttled`; if `disable` → `is_disabled=true`. Bot worker (S-06.01) already checks `isBudgetExhausted` before invoking. Monthly reset: monthly cron resets to `current_month_consumed_cents` on day 1. Realtime: channel `realtime.ai-budget-{org_id}` receives broadcast on status changes. **Important**: throttle pauses bot but **handoff continues to work** (client always has human — IA-10).
 
 #### Files to create
 
-- `supabase/migrations/0008_ai_rag_schema.sql` — extender com trigger `trg_ai_invocations_budget` + função `fn_update_budget_consumption`
-- `workers/ai-budget-checker.cron.ts` — cron horário
+- `supabase/migrations/0008_ai_rag_schema.sql` — extend with trigger `trg_ai_invocations_budget` + function `fn_update_budget_consumption`
+- `workers/ai-budget-checker.cron.ts` — time clock
 - `workers/ai-budget-reset.cron.ts` — cron mensal (dia 1, 00:05)
 - `lib/ai/budget/check.ts` — `isBudgetExhausted(org_id)`, `currentBudgetStatus(org_id)`
 - `app/api/v1/ai/budget/route.ts` — GET status + PATCH config (monthly_limit_cents, action_at_100pct, alarm_threshold_pct)
 - `hooks/useAiBudget.ts` — query + realtime subscribe
-- `components/ai/BudgetCard.tsx` — card com gauge + edit modal
+- `components/ai/BudgetCard.tsx` — card with gauge + edit modal
 - `lib/email/templates/ai-budget-alarm.tsx` — react-email template
 
 #### Files to modify
 
-- `app/(app)/ai/usage/page.tsx` — adicionar `<BudgetCard>` no topo
-- `workers/ai-response-worker.ts` — `isBudgetExhausted` guard antes de invocar (já stub em S-06.01, agora real)
+- `app/(app)/ai/usage/page.tsx` — add `<BudgetCard>` at the top
+- `workers/ai-response-worker.ts` — `isBudgetExhausted` guard before invoking (already stub in S-06.01, now real)
 
 #### Implementation steps (sequential)
 
-1. Migration: trigger after insert ai_invocations atualiza ai_budgets atomicamente
-2. Cron horário: scan ai_budgets, calcula pct, dispara warning/throttle conforme thresholds; debounce alarme via `last_alarm_sent_at >24h`
-3. Cron mensal: reset `current_month_consumed_cents=0`, `current_period_start=current_date`, `is_throttled=false` (mantém `is_disabled` se admin setou)
-4. Email template react-email; envio via Resend/SES (decisão herdada EPIC-00)
-5. Realtime broadcast em `realtime.ai-budget-{org_id}` quando status muda
-6. Endpoint GET retorna estado runtime; PATCH valida (admin only) e audita
-7. `BudgetCard` exibe gauge + status + botão "Editar limite"
-8. Bot guard real: `isBudgetExhausted` retorna `is_throttled || is_disabled`
+1. Migration: trigger after insert ai_invocations updates ai_budgets atomically
+2. Time schedule: scan ai_budgets, calculates pct, triggers warning/throttle according to thresholds; debounce alarm via `last_alarm_sent_at >24h`
+3. Monthly cron: reset `current_month_consumed_cents=0`, `current_period_start=current_date`, `is_throttled=false` (keeps `is_disabled` if admin set)
+4. Email template react-email; sending via Resend/SES (legacy decision EPIC-00)
+5. Realtime broadcast on `realtime.ai-budget-{org_id}` when status changes
+6. GET endpoint returns runtime state; PATCH validates (admin only) and audits
+7. `BudgetCard` displays gauge + status + "Edit limit" button
+8. Bot real guard: `isBudgetExhausted` returns `is_throttled || is_disabled`
 
 #### Acceptance Criteria
 
@@ -1027,13 +1027,13 @@ And é o único role que vê botão "Editar limite"
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | db | Trigger atualiza ai_budgets atomicamente | insert ai_invocations, verifica delta |
-| t2 | cron | 80% emite warning uma vez/24h | seed 80%, run cron 2× em 1h, verificar 1 alarme |
-| t3 | worker | Throttle skipa bot mas handoff funciona | set is_throttled=true, emit message.received com G1 → handoff ainda dispara |
-| t4 | cron | Reset mensal zera | mock data dia 1, verifica reset |
-| t5 | rt | Realtime broadcast recebido | subscribe + simular mudança |
+| t1 | db | Trigger updates ai_budgets atomically | insert ai_invocations, verify delta |
+| t2 | cron | 80% emits a warning once/24h | seed 80%, run cron 2× in 1h, verify 1 alarm |
+| t3 | worker | Throttle skips the bot but handoff works | set is_throttled=true, emit message.received with G1 → handoff still triggers |
+| t4 | cron | Monthly reset clears the value | mock the date as day 1, verify reset |
+| t5 | rt | Realtime broadcast received | subscribe + simulate change |
 | t6 | email | Email admin enviado | mock Resend, verificar payload |
 
 #### Architecture contracts emitted
@@ -1066,10 +1066,10 @@ exposes:
     id: "useAiBudget"
 ```
 
-#### Decisões a registrar
+#### Decisions to record
 
-- Throttle pausa bot mas **nunca pausa handoff** — cliente sempre tem caminho pra humano (IA-10).
-- Debounce de alarme 24h pra evitar spam de email.
+- Throttle pauses bot but **never pauses handoff** — client always has path to human (IA-10).
+- 24-hour alarm debounce to prevent email spam.
 
 #### Definition of Done
 
@@ -1084,25 +1084,25 @@ exposes:
 
 #### Contexto
 
-Citations já são extraídas em `postProcess` (S-06.01) e persistidas em `messages.metadata.citations[]` + `ai_invocations.citations`. Esta story conecta a UI: no `ChatThread` (EPIC-03), mensagens com `metadata.ai_generated=true` ganham botão "i" que abre `<CitationsPanel>` lateral mostrando lista de chunks com `score`, `source_type`, `source_anchor`, link pra source. Toggle global de debug em user preferences (`/app/settings/preferences`) controla se ícone aparece (default: visível só pra admin/agent).
+Citations are already extracted in `postProcess` (S-06.01) and persisted in `messages.metadata.citations[]` + `ai_invocations.citations`. This story connects the UI: in `ChatThread` (EPIC-03), messages with `metadata.ai_generated=true` get an "i" button that opens `<CitationsPanel>` on the side showing a list of chunks with `score`, `source_type`, `source_anchor`, link to the source. Global debug toggle in user preferences (`/app/settings/preferences`) controls whether the icon appears (default: visible only to admin/agent).
 
 #### Files to create
 
-- `components/ai/CitationsPanel.tsx` — drawer lateral com lista
-- `components/ai/CitationButton.tsx` — botão "i" no MessageBubble
-- `hooks/useDebugToggle.ts` — leitura de user preferences
+- `components/ai/CitationsPanel.tsx` — side drawer with list
+- `components/ai/CitationButton.tsx` — "i" button on MessageBubble
+- `hooks/useDebugToggle.ts` — reading user preferences
 
 #### Files to modify
 
 - `components/inbox/MessageBubble.tsx` (EPIC-03) — renderizar `<CitationButton>` se `message.metadata.ai_generated && debugToggle && metadata.citations?.length`
-- `app/(app)/settings/preferences/page.tsx` (EPIC-10 ou stub se ainda não existe) — toggle "Mostrar citações IA"
+- `app/(app)/settings/preferences/page.tsx` (EPIC-10 or stub if it doesn't exist yet) — toggle "Show IA citations"
 
 #### Implementation steps (sequential)
 
-1. `CitationButton` ícone Phosphor `Info` discreto no canto da bubble
-2. Click abre `CitationsPanel` (Sheet shadcn) com lista dos chunks
-3. Cada item: badge tipo (FAQ/Policy/Catalog/Conv), score (%), `metadata.source_anchor`, snippet 200 chars, link "Ver fonte"
-4. `useDebugToggle` lê de `user_preferences.show_ai_citations` (default true pra admin/agent, false pra viewer)
+1. `CitationButton` Phosphor icon `Info` discreet in the corner of the bubble
+2. Click opens `CitationsPanel` (Sheet shadcn) with list of chunks
+3. Each item: type badge (FAQ/Policy/Catalog/Conv), score (%), `metadata.source_anchor`, 200-char snippet, "Ver fonte" link
+4. `useDebugToggle` reads from `user_preferences.show_ai_citations` (default true for admin/agent, false for viewer)
 
 #### Acceptance Criteria
 
@@ -1126,11 +1126,11 @@ Then ícone "i" também aparece mas painel mostra "Resposta sem RAG hits"
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | ui | Ícone aparece em bubble IA-generated | Playwright |
-| t2 | ui | Painel exibe N citations | seed message com citations |
-| t3 | ui | Toggle off esconde ícone | preferences false → 0 ícones |
+| t1 | ui | Icon appears in IA-generated bubble | Playwright |
+| t2 | ui | Panel displays N citations | seed message with citations |
+| t3 | ui | Toggle off hide icon | preferences false → 0 icons |
 
 #### Architecture contracts emitted
 
@@ -1146,18 +1146,18 @@ exposes:
 #### Definition of Done
 
 - [ ] AC passam
-- [ ] Não regride EPIC-03 (ChatThread continua funcionando sem flag)
+- [ ] Does not regress EPIC-03 (ChatThread continues to work without flag)
 - [ ] Commit `feat(EPIC-06): citations capture + debug toggle [wave 12]`
 
 ---
 
-## 6. Regression Suite Cumulativo (esperado ao final)
+## 6. Regression Suite Cumulative (expected at the end)
 
-| Categoria | # de tests | Origem |
+| Category | # of tests | Origin |
 |---|---|---|
 | UI rendering (4 pages + components) | 12 | S-06.08, S-06.09, S-06.10, S-06.11, S-06.12 |
 | API contracts (5 routes + reindex + reactivate-bot + budget) | 14 | S-06.01, S-06.05, S-06.06, S-06.08, S-06.09, S-06.10, S-06.11 |
-| Worker behavior (4 workers + 2 crons) | 18 | todas |
+| Worker behavior (4 workers + 2 crons) | 18 | all |
 | RLS isolation (7 tabelas ai_*) | 7 | S-06.01 |
 | Realtime (handoff_pending + budget alarms) | 4 | S-06.03, S-06.11 |
 | Guardrails (5 kinds + post-process) | 6 | S-06.01, S-06.03, S-06.08 |
@@ -1166,39 +1166,39 @@ exposes:
 | Budget enforcement (warning/throttle/reset) | 5 | S-06.11 |
 | **Total** | **~77** | |
 
-## 7. Riscos & Mitigações específicos do epic
+## 7. Epic-Specific Risks & Mitigations
 
-| Risco | Severidade | Mitigação |
+| Risk | Severity | Mitigation |
 |---|---|---|
-| Latência p95 do bot > 3s estoura SLA | Alta | streamText com early-detect guardrail; AI Gateway fallback Anthropic→OpenAI; medir em S-06.10; budget de prompt size em context_message_window |
-| Vector store retorna chunks de outro tenant | Crítico | Filtro programático `organization_id` em RPC + RLS policy + test t2 em S-06.01 |
-| PII vaza pra embedding em conversas opt-in | Crítico (LGPD) | Anonymizer obrigatório + validador `hits.length===0` flagga revisão |
-| Re-indexação trava com erro mid-batch | Média | Versionamento atômico; falha mantém versão anterior ativa |
-| Bot promete reembolso (IA-07) | Alta | Guardrail dual: prompt + regex pós-resposta; teste em S-06.03 |
-| Custo IA estoura sem alarme | Alta | Trigger DB + cron horário + email + realtime broadcast |
-| Tenant em 100% perde acesso a humano | Crítico | Throttle pausa bot mas handoff continua (IA-10 + teste t3 S-06.11) |
-| Cliente fica preso com bot ruim sem opção | Alta | G1 regex always-on + handoff sempre disponível |
-| Mid-stream guardrail violation desperdiça tokens | Baixa | `result.controller.abort()` no momento do detect |
-| Lag de re-indexação >5min (IA-11) | Média | Sentry alarme; debouncer 30s; medir p95 |
+| Bot p95 latency > 3s overflows SLA | High | streamText with early-detect guardrail; AI Gateway fallback Anthropic→OpenAI; measure in S-06.10; prompt size budget at context_message_window |
+| Vector store returns chunks from another tenant | Critical | Programmatic filter `organization_id` in RPC + RLS policy + test t2 in S-06.01 |
+| PII leaks for embedding in opt-in conversations | Critic (LGPD) | Mandatory anonymizer + validator `hits.length===0` flagga review |
+| Re-indexing crashes with mid-batch error | Average | Atomic versioning; failure keeps previous version active |
+| Bot promises refund (IA-07) | High | Guardrail dual: prompt + post-response regex; test in S-06.03 |
+| AI cost explodes without alarm | High | Trigger DB + time cron + email + realtime broadcast |
+| Tenant at 100% loses access to human | Critical | Throttle pauses bot but handoff continues (IA-10 + test t3 S-06.11) |
+| Customer gets stuck with bad bot with no option | High | G1 regex always-on + handoff always available |
+| Mid-stream guardrail violation wastes tokens | Low | `result.controller.abort()` at the time of detect |
+| Re-indexing lag >5min (IA-11) | Average | Sentry alarm; debouncer 30s; measure p95 |
 
-## 8. Decisões arquiteturais novas que este epic introduz
+## 8. New architectural decisions this epic introduces
 
-- **ADR-EPIC06-01**: pgvector (não Supabase Vector) — RLS unificada, joins triviais, sem lock-in
+- **ADR-EPIC06-01**: pgvector (not Supabase Vector) — Unified RLS, trivial joins, no lock-in
 - **ADR-EPIC06-02**: Strings de modelo via Vercel AI Gateway — `"anthropic/claude-sonnet-4-6"`, nunca `import Anthropic`
-- **ADR-EPIC06-03**: Embeddings text-embedding-3-small 1536-dim — fixado por migration; mudança exige re-embed total
-- **ADR-EPIC06-04**: Defesa em profundidade — guardrails como prompt + validador programático; filtro org_id programático + RLS
-- **ADR-EPIC06-05**: Versionamento atômico de KB com swap RPC — rollback em <2s
-- **ADR-EPIC06-06**: Bot não reassume após handoff (IA-06) — `bot_silenced_until='infinity'` até endpoint reactivate
-- **ADR-EPIC06-07**: Throttle pausa bot mas nunca handoff — cliente sempre tem caminho humano (IA-10)
-- **ADR-EPIC06-08**: Citations são snapshot (jsonb), não FK — preserva histórico após purge de chunks de versões antigas
-- **ADR-EPIC06-09**: Insert em `ai_invocations` é fire-and-forget via `queueMicrotask` — log nunca bloqueia path crítico
-- **ADR-EPIC06-10**: ivfflat lists=100 default — migrar HNSW quando algum tenant passar 100k chunks
+- **ADR-EPIC06-03**: Embeddings text-embedding-3-small 1536-dim — fixed by migration; change requires total re-embed
+- **ADR-EPIC06-04**: Defense in depth — guardrails as prompt + programmatic validator; org_id programmatic filter + RLS
+- **ADR-EPIC06-05**: Atomic KB versioning with RPC swap — rollback in <2s
+- **ADR-EPIC06-06**: Bot does not resume after handoff (IA-06) — `bot_silenced_until='infinity'` until endpoint reactivate
+- **ADR-EPIC06-07**: Throttle pauses bot but never handoff — client always has human path (IA-10)
+- **ADR-EPIC06-08**: Citations are snapshot (jsonb), not FK — preserves history after purging chunks from old versions
+- **ADR-EPIC06-09**: Insert in `ai_invocations` is fire-and-forget via `queueMicrotask` — log never blocks critical path
+- **ADR-EPIC06-10**: ivfflat lists=100 default — migrate to HNSW when any tenant exceeds 100k chunks
 
 ## 9. Anexos
 
-- Spec ref principal: `docs/specs/05-spec-ai-rag-handoff.md` (todas seções §1–§11)
+- Spec main ref: `docs/specs/05-spec-ai-rag-handoff.md` (all sections §1–§11)
 - Spec eventos/workers: `docs/specs/07-spec-events-workers.md` (push handler pattern, dispatcher)
 - Business rules: IA-01 a IA-11, L-08 (PII em logs/embeddings), L-09 (token Nuvemshop), B-02 (custo rateado)
-- Reconciliation log: R-04 (RAG cross-tenant filter), R-08 (model strings) se aplicáveis
+- Reconciliation log: R-04 (RAG cross-tenant filter), R-08 (model strings) if applicable
 - Screen flow: `docs/design-system/screen-flow/03-screen-inventory.md` rotas `/app/ai/agents`, `/app/ai/agents/[id]`, `/app/ai/knowledge/sources`, `/app/ai/usage`
 - Design system: `docs/design-system/components/` (cards, tabs, drawer/sheet, charts wrappers)

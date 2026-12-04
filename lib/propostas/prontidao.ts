@@ -1,4 +1,4 @@
-/** Prontidão da proposta (spec de modelos §7.8/§13) — cálculo PURO. */
+
 export interface EntradaDeProntidao {
   temContato: boolean;
   temEscopo: boolean;
@@ -26,21 +26,21 @@ export interface Prontidao {
   checklist: ChecklistDeProntidao;
 }
 
-export function calcularProntidao(entrada: EntradaDeProntidao): Prontidao {
+export function calcularProntidao(entry: EntradaDeProntidao): Prontidao {
   const checklist: ChecklistDeProntidao = {
-    cliente: entrada.temContato,
-    escopo: entrada.temEscopo,
-    prazo: entrada.temPrazo,
-    investimento: entrada.temPrecoDefinido,
-    pagamento: entrada.temPagamento,
-    validade: entrada.temValidade,
-    conteudo: entrada.temConteudoCompleto,
+    cliente: entry.temContato,
+    escopo: entry.temEscopo,
+    prazo: entry.temPrazo,
+    investimento: entry.temPrecoDefinido,
+    pagamento: entry.temPagamento,
+    validade: entry.temValidade,
+    conteudo: entry.temConteudoCompleto,
   };
 
-  const basico = checklist.cliente && checklist.escopo;
-  const tudo = Object.values(checklist).every(Boolean);
+  const basic = checklist.cliente && checklist.escopo;
+  const all = Object.values(checklist).every(Boolean);
 
-  const status: StatusDeProntidao = !basico ? "incompleta" : tudo ? "pronta_para_envio" : "pronta_para_revisao";
+  const status: StatusDeProntidao = !basic ? "incompleta" : all ? "pronta_para_envio" : "pronta_para_revisao";
 
   return { status, checklist };
 }

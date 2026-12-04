@@ -16,321 +16,321 @@ vi.mock("@/lib/audit", () => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/impersonate/support")>()),
   requireSupportWrite: vi.fn(async () => null),
   authenticatedSessionId: vi.fn(async () => "f2200000-0000-4000-8000-000000000099"),
 }));
 
-const RAIZ = join(__dirname, "..", "..");
-const ROTA_TIPOS = join(RAIZ, "app", "api", "v1", "agenda", "tipos", "route.ts");
-const ROTA_REATIVAR = join(RAIZ, "app", "api", "v1", "agenda", "tipos", "reativar", "route.ts");
-const TELA = join(RAIZ, "app", "app", "settings", "tenant", "agenda", "_client.tsx");
+const ROOT = join(__dirname, "..", "..");
+const ROUTE_TYPES = join(ROOT, "app", "api", "v1", "agenda", "tipos", "route.ts");
+const ROUTE_REACTIVATE = join(ROOT, "app", "api", "v1", "agenda", "tipos", "reativar", "route.ts");
+const SCREEN = join(ROOT, "app", "app", "settings", "tenant", "agenda", "_client.tsx");
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const ANA = "11111111-1111-4111-8111-111111111111";
-const TIPO = "33333333-3333-4333-8333-333333333333";
-const OUTRA_ORG_TIPO = "44444444-4444-4444-8444-444444444444";
+const TYPE = "33333333-3333-4333-8333-333333333333";
+const OTHER_ORG_TYPE = "44444444-4444-4444-8444-444444444444";
 
-/** O que a rota gravou, em que tabela, e sob quais filtros. */
-let tabelaAlvo: string | null = null;
-let atualizacao: Record<string, unknown> | null = null;
-let filtros: Record<string, unknown> = {};
-/** A linha que o banco devolve — `null` simula tipo inexistente nesta organização. */
-let linha: { id: string } | null = null;
 
-function pedido(corpo?: unknown): NextRequest {
+let tableTarget: string | null = null;
+let update: Record<string, unknown> | null = null;
+let filters: Record<string, unknown> = {};
+
+let row: { id: string } | null = null;
+
+function order(body?: unknown): NextRequest {
   return new NextRequest("https://crm.exemplo/api/v1/agenda/tipos/reativar", {
     method: "POST",
-    ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  tabelaAlvo = null;
-  atualizacao = null;
-  filtros = {};
-  linha = { id: TIPO };
+  tableTarget = null;
+  update = null;
+  filters = {};
+  row = { id: TYPE };
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: ANA } as never,
     org: { orgId: ORG } as never,
   });
   vi.mocked(createAdminClient).mockReturnValue({
-    from: (tabela: string) => ({
-      update: (valores: Record<string, unknown>) => {
-        tabelaAlvo = tabela;
-        atualizacao = valores;
-        const cadeia = {
-          eq: (coluna: string, valor: unknown) => {
-            filtros[coluna] = valor;
-            return cadeia;
+    from: (table: string) => ({
+      update: (values: Record<string, unknown>) => {
+        tableTarget = table;
+        update = values;
+        const chain = {
+          eq: (column: string, value: unknown) => {
+            filters[column] = value;
+            return chain;
           },
-          select: () => cadeia,
-          maybeSingle: async () => ({ data: linha, error: null }),
+          select: () => chain,
+          maybeSingle: async () => ({ data: row, error: null }),
         };
-        return cadeia;
+        return chain;
       },
     }),
   } as never);
 });
 
-describe("POST /api/v1/agenda/tipos/reativar — comportamento", () => {
-  it("liga o tipo de volta, na tabela certa", async () => {
+describe("POST /api/v1/agenda/tipos/reactivate — behavior", () => {
+  it("turn the type back on, in the right table", async () => {
     const { POST } = await import("@/app/api/v1/agenda/tipos/reativar/route");
-    const r = await POST(pedido({ id: TIPO }));
+    const r = await POST(order({ id: TYPE }));
     expect(r.status).toBe(200);
-    expect(tabelaAlvo).toBe("calendar_event_types");
+    expect(tableTarget).toBe("calendar_event_types");
     expect(
-      atualizacao,
+      update,
       "a rota respondeu 200 sem gravar nada — que é exatamente o que o botão " +
         "antigo fazia, só que com 422 em vez de 200",
     ).toEqual({ is_active: true });
   });
 
-  it("o tenant vem da SESSÃO — sem isto a service role reativa tipo de outra casa", async () => {
+  it("the tenant comes from the SESSION — without this the service role reactivates type of other house", async () => {
     const { POST } = await import("@/app/api/v1/agenda/tipos/reativar/route");
-    await POST(pedido({ id: OUTRA_ORG_TIPO }));
-    expect(filtros.organization_id).toBe(ORG);
-    expect(filtros.id).toBe(OUTRA_ORG_TIPO);
+    await POST(order({ id: OTHER_ORG_TYPE }));
+    expect(filters.organization_id).toBe(ORG);
+    expect(filters.id).toBe(OTHER_ORG_TYPE);
   });
 
-  it("audita com verbo PRÓPRIO, e não como uma alteração de campo qualquer", async () => {
+  it("audit with its own verb, and not as a change in any field", async () => {
     const { POST } = await import("@/app/api/v1/agenda/tipos/reativar/route");
-    await POST(pedido({ id: TIPO }));
+    await POST(order({ id: TYPE }));
     expect(audit).toHaveBeenCalledTimes(1);
     expect(vi.mocked(audit).mock.calls[0]?.[0]).toMatchObject({
       action: "agenda.tipo_reativado",
       organizationId: ORG,
       resourceType: "calendar_event_types",
-      resourceId: TIPO,
+      resourceId: TYPE,
       actorUserId: ANA,
     });
   });
 
-  it("não diz que reativou o que não existe", async () => {
-    // 404 e não 200: dizer "reativei" sobre o que não há é a mesma família de
-    // mentira que o `DELETE` da rota irmã recusa do outro lado.
-    linha = null;
+  it("does not say that he reactivated what does not exist", async () => {
+
+
+    row = null;
     const { POST } = await import("@/app/api/v1/agenda/tipos/reativar/route");
-    const r = await POST(pedido({ id: TIPO }));
+    const r = await POST(order({ id: TYPE }));
     expect(r.status).toBe(404);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("corpo sem `id` é recusado ANTES de qualquer escrita", async () => {
+  it("body without `id` is rejected BEFORE any writing", async () => {
     const { POST } = await import("@/app/api/v1/agenda/tipos/reativar/route");
-    const r = await POST(pedido({}));
+    const r = await POST(order({}));
     expect(r.status).toBe(422);
-    expect(atualizacao, "a validação falhou e a rota gravou mesmo assim").toBeNull();
+    expect(update, "a validação falhou e a rota gravou mesmo assim").toBeNull();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("reativar exige `manager` — e a recusa de papel para antes da escrita", async () => {
+  it("reactivation requires `manager` — and paper refusal stops before writing", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: new Response(null, { status: 403 }) as never,
     } as never);
     const { POST } = await import("@/app/api/v1/agenda/tipos/reativar/route");
-    const r = await POST(pedido({ id: TIPO }));
+    const r = await POST(order({ id: TYPE }));
     expect(r.status).toBe(403);
-    expect(atualizacao).toBeNull();
+    expect(update).toBeNull();
   });
 
-  it("CONTROLE: o dublê só registra quando a rota escreve", () => {
-    expect(atualizacao).toBeNull();
-    expect(filtros).toEqual({});
+  it("CONTROL: the stuntman only records when the route writes", () => {
+    expect(update).toBeNull();
+    expect(filters).toEqual({});
   });
 });
 
-function ast(caminho: string): ts.SourceFile {
-  const fonte = readFileSync(caminho, "utf8");
+function ast(path: string): ts.SourceFile {
+  const source = readFileSync(path, "utf8");
   return ts.createSourceFile(
-    caminho,
-    fonte,
+    path,
+    source,
     ts.ScriptTarget.Latest,
     true,
-    caminho.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
 }
 
-function percorre(no: ts.Node, visita: (n: ts.Node) => void): void {
-  visita(no);
-  no.forEachChild((filho) => percorre(filho, visita));
+function traverses(inValue: ts.Node, visit: (n: ts.Node) => void): void {
+  visit(inValue);
+  inValue.forEachChild((child) => traverses(child, visit));
 }
 
-/** Os nomes declarados em `const <nome> = { … }` no arquivo dado. */
-function chavesDaConstante(arquivo: ts.SourceFile, nome: string): string[] {
+
+function keysOfConstante(file: ts.SourceFile, name: string): string[] {
   let achadas: string[] | null = null;
-  percorre(arquivo, (no) => {
+  traverses(file, (inValue) => {
     if (
-      ts.isVariableDeclaration(no) &&
-      ts.isIdentifier(no.name) &&
-      no.name.text === nome &&
-      no.initializer &&
-      ts.isObjectLiteralExpression(no.initializer)
+      ts.isVariableDeclaration(inValue) &&
+      ts.isIdentifier(inValue.name) &&
+      inValue.name.text === name &&
+      inValue.initializer &&
+      ts.isObjectLiteralExpression(inValue.initializer)
     ) {
-      achadas = no.initializer.properties.flatMap((p) =>
+      achadas = inValue.initializer.properties.flatMap((p) =>
         p.name && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) ? [p.name.text] : [],
       );
     }
   });
-  if (achadas === null) throw new Error(`não achei \`const ${nome} = { … }\` — a rota mudou de forma`);
+  if (achadas === null) throw new Error(`não achei \`const ${name} = { … }\` — a rota mudou de forma`);
   return achadas;
 }
 
-function desembrulha(no: ts.Expression): ts.Expression {
-  let atual = no;
+function desembrulha(inValue: ts.Expression): ts.Expression {
+  let current = inValue;
   for (;;) {
-    if (ts.isAsExpression(atual) || ts.isSatisfiesExpression(atual) || ts.isTypeAssertionExpression(atual)) {
-      atual = atual.expression;
+    if (ts.isAsExpression(current) || ts.isSatisfiesExpression(current) || ts.isTypeAssertionExpression(current)) {
+      current = current.expression;
       continue;
     }
-    if (ts.isParenthesizedExpression(atual)) {
-      atual = atual.expression;
+    if (ts.isParenthesizedExpression(current)) {
+      current = current.expression;
       continue;
     }
-    return atual;
+    return current;
   }
 }
 
-function chavesEnviadas(arquivo: ts.SourceFile, metodo: string, caminho: string): string[] {
-  const chaves = new Set<string>();
-  let achouChamada = false;
+function keysSent(file: ts.SourceFile, metodo: string, path: string): string[] {
+  const keys = new Set<string>();
+  let foundCall = false;
 
-  const colhe = (obj: ts.ObjectLiteralExpression): void => {
+  const collects = (obj: ts.ObjectLiteralExpression): void => {
     for (const prop of obj.properties) {
       if (ts.isSpreadAssignment(prop)) {
-        percorre(prop.expression, (n) => {
-          if (ts.isObjectLiteralExpression(n)) colhe(n);
+        traverses(prop.expression, (n) => {
+          if (ts.isObjectLiteralExpression(n)) collects(n);
         });
         continue;
       }
       if (prop.name && (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name))) {
-        chaves.add(prop.name.text);
+        keys.add(prop.name.text);
       }
     }
   };
 
-  percorre(arquivo, (no) => {
-    if (!ts.isCallExpression(no)) return;
-    const alvo = no.expression;
-    if (!ts.isPropertyAccessExpression(alvo)) return;
-    if (!ts.isIdentifier(alvo.expression) || alvo.expression.text !== "apiClient") return;
-    if (alvo.name.text !== metodo) return;
-    const primeiro = no.arguments[0];
-    if (!primeiro || !ts.isStringLiteral(primeiro) || primeiro.text !== caminho) return;
-    achouChamada = true;
-    const corpo = no.arguments[1];
-    if (!corpo) return;
-    const nu = desembrulha(corpo);
-    if (ts.isObjectLiteralExpression(nu)) colhe(nu);
+  traverses(file, (inValue) => {
+    if (!ts.isCallExpression(inValue)) return;
+    const target = inValue.expression;
+    if (!ts.isPropertyAccessExpression(target)) return;
+    if (!ts.isIdentifier(target.expression) || target.expression.text !== "apiClient") return;
+    if (target.name.text !== metodo) return;
+    const first = inValue.arguments[0];
+    if (!first || !ts.isStringLiteral(first) || first.text !== path) return;
+    foundCall = true;
+    const body = inValue.arguments[1];
+    if (!body) return;
+    const nu = desembrulha(body);
+    if (ts.isObjectLiteralExpression(nu)) collects(nu);
   });
 
-  if (!achouChamada) {
-    throw new Error(`não achei \`apiClient.${metodo}("${caminho}", …)\` na tela — a chamada mudou de forma`);
+  if (!foundCall) {
+    throw new Error(`não achei \`apiClient.${metodo}("${path}", …)\` na tela — a chamada mudou de forma`);
   }
-  return [...chaves];
+  return [...keys];
 }
 
-function chavesDoExtend(arquivo: ts.SourceFile, nome: string): string[] {
+function keysOfExtend(file: ts.SourceFile, name: string): string[] {
   let achadas: string[] | null = null;
-  percorre(arquivo, (no) => {
+  traverses(file, (inValue) => {
     if (
-      ts.isVariableDeclaration(no) &&
-      ts.isIdentifier(no.name) &&
-      no.name.text === nome &&
-      no.initializer
+      ts.isVariableDeclaration(inValue) &&
+      ts.isIdentifier(inValue.name) &&
+      inValue.name.text === name &&
+      inValue.initializer
     ) {
-      percorre(no.initializer, (dentro) => {
+      traverses(inValue.initializer, (inside) => {
         if (
-          ts.isCallExpression(dentro) &&
-          ts.isPropertyAccessExpression(dentro.expression) &&
-          dentro.expression.name.text === "extend" &&
-          dentro.arguments.length === 1 &&
-          ts.isObjectLiteralExpression(dentro.arguments[0]!)
+          ts.isCallExpression(inside) &&
+          ts.isPropertyAccessExpression(inside.expression) &&
+          inside.expression.name.text === "extend" &&
+          inside.arguments.length === 1 &&
+          ts.isObjectLiteralExpression(inside.arguments[0]!)
         ) {
-          achadas = (dentro.arguments[0] as ts.ObjectLiteralExpression).properties.flatMap((pr) =>
+          achadas = (inside.arguments[0] as ts.ObjectLiteralExpression).properties.flatMap((pr) =>
             pr.name && (ts.isIdentifier(pr.name) || ts.isStringLiteral(pr.name)) ? [pr.name.text] : [],
           );
         }
       });
     }
   });
-  if (achadas === null) throw new Error(`não achei \`const ${nome} = … .extend({ … })\` — a rota mudou de forma`);
+  if (achadas === null) throw new Error(`não achei \`const ${name} = … .extend({ … })\` — a rota mudou de forma`);
   return achadas;
 }
 
-describe("travessia tela → rota: a tela não manda campo que a rota descarta", () => {
-  const rota = ast(ROTA_TIPOS);
-  const tela = ast(TELA);
-  const camposDoTipo = chavesDaConstante(rota, "camposDoTipo");
-  const soNoPatch = chavesDoExtend(rota, "alterarSchema");
-  const soNaCriacao = chavesDoExtend(rota, "criarComRascunhoSchema");
+describe("crossing screen → route: the screen does not send a field that the route discards", () => {
+  const route = ast(ROUTE_TYPES);
+  const screen = ast(SCREEN);
+  const fieldsOfType = keysOfConstante(route, "camposDoTipo");
+  const onlyInPatch = keysOfExtend(route, "alterarSchema");
+  const onlyInCreation = keysOfExtend(route, "criarComRascunhoSchema");
 
-  it("CONTROLE: as duas pontas foram realmente lidas", () => {
-    expect(camposDoTipo.length, "camposDoTipo veio vazio — o leitor de AST cegou").toBeGreaterThan(5);
-    expect(camposDoTipo).toContain("duration_minutes");
+  it("CONTROL: both ends were actually read", () => {
+    expect(fieldsOfType.length, "camposDoTipo veio vazio — o leitor de AST cegou").toBeGreaterThan(5);
+    expect(fieldsOfType).toContain("duration_minutes");
     expect(
-      camposDoTipo,
+      fieldsOfType,
       "`is_active` entrou em camposDoTipo — então o PATCH voltou a poder DESLIGAR " +
         "um tipo, e a trilha perdeu a distinção entre alterar e desativar",
     ).not.toContain("is_active");
   });
 
-  it("CONTROLE: o `.extend` do alterarSchema foi lido, e não trouxe `is_active`", () => {
-    expect(soNoPatch, "`.extend` do alterarSchema veio vazio — o leitor de AST cegou").toContain("id");
-    expect(soNoPatch).not.toContain("is_active");
+  it("CONTROL: alterSchema's `.extend` was read, and did not bring `is_active`", () => {
+    expect(onlyInPatch, "`.extend` do alterarSchema veio vazio — o leitor de AST cegou").toContain("id");
+    expect(onlyInPatch).not.toContain("is_active");
   });
 
-  it("PATCH: toda chave enviada é aceita pelo `alterarSchema`", () => {
-    // `alterarSchema` é `criarSchema.partial().extend({ … })` — os campos do
-    // `.extend` são lidos do fonte, não supostos.
-    const aceitas = new Set([...camposDoTipo, ...soNoPatch]);
-    const enviadas = chavesEnviadas(tela, "patch", "/api/v1/agenda/tipos");
-    expect(enviadas.length).toBeGreaterThan(1);
+  it("PATCH: every key sent is accepted by `alterarSchema`", () => {
+
+
+    const accepted = new Set([...fieldsOfType, ...onlyInPatch]);
+    const sent = keysSent(screen, "patch", "/api/v1/agenda/tipos");
+    expect(sent.length).toBeGreaterThan(1);
     expect(
-      enviadas.filter((c) => !aceitas.has(c)),
+      sent.filter((c) => !accepted.has(c)),
       "Zod descarta chave desconhecida em SILÊNCIO: o campo some do corpo, o " +
         "`update` chega vazio e quem clicou recebe 422 sem saber por quê. Foi " +
         "assim que o botão Reativar passou a vida inteira sem funcionar.",
     ).toEqual([]);
   });
 
-  it("POST: toda chave enviada na criação é aceita pelo `criarSchema`", () => {
-    const aceitas = new Set([...camposDoTipo, ...soNaCriacao]);
-    const enviadas = chavesEnviadas(tela, "post", "/api/v1/agenda/tipos");
-    expect(enviadas.length).toBeGreaterThan(1);
-    expect(enviadas.filter((c) => !aceitas.has(c))).toEqual([]);
+  it("POST: every key sent upon creation is accepted by `criarSchema`", () => {
+    const accepted = new Set([...fieldsOfType, ...onlyInCreation]);
+    const sent = keysSent(screen, "post", "/api/v1/agenda/tipos");
+    expect(sent.length).toBeGreaterThan(1);
+    expect(sent.filter((c) => !accepted.has(c))).toEqual([]);
   });
 
-  it("rascunho é aceito apenas na criação efetivamente usada, sem liberar is_active no PATCH", () => {
-    expect(soNaCriacao).toContain("service_draft");
-    expect(soNaCriacao).not.toContain("is_active");
-    expect([...camposDoTipo, ...soNoPatch]).not.toContain("service_draft");
-    expect(readFileSync(ROTA_TIPOS, "utf8")).toContain("criarComRascunhoSchema.safeParse");
+  it("draft is only accepted in actually used creation, without releasing is_active in PATCH", () => {
+    expect(onlyInCreation).toContain("service_draft");
+    expect(onlyInCreation).not.toContain("is_active");
+    expect([...fieldsOfType, ...onlyInPatch]).not.toContain("service_draft");
+    expect(readFileSync(ROUTE_TYPES, "utf8")).toContain("criarComRascunhoSchema.safeParse");
   });
 
-  it("o botão Reativar aponta para uma rota que EXISTE", () => {
-    const enviadas = chavesEnviadas(tela, "post", "/api/v1/agenda/tipos/reativar");
-    expect(enviadas).toEqual(["id"]);
-    expect(existsSync(ROTA_REATIVAR), `sem arquivo em ${ROTA_REATIVAR}`).toBe(true);
-    expect(readFileSync(ROTA_REATIVAR, "utf8")).toMatch(/export async function POST/);
+  it("the Reactivate button points to a route that EXISTS", () => {
+    const sent = keysSent(screen, "post", "/api/v1/agenda/tipos/reativar");
+    expect(sent).toEqual(["id"]);
+    expect(existsSync(ROUTE_REACTIVATE), `sem arquivo em ${ROUTE_REACTIVATE}`).toBe(true);
+    expect(readFileSync(ROUTE_REACTIVATE, "utf8")).toMatch(/export async function POST/);
   });
 
-  it("nenhuma chamada da tela apaga o compilador com `as never`", () => {
+  it("no screen call clears the compiler with `as never`", () => {
     const infratoras: string[] = [];
-    percorre(tela, (no) => {
-      if (!ts.isCallExpression(no)) return;
-      const alvo = no.expression;
-      if (!ts.isPropertyAccessExpression(alvo)) return;
-      if (!ts.isIdentifier(alvo.expression) || alvo.expression.text !== "apiClient") return;
-      for (const arg of no.arguments) {
-        percorre(arg, (n) => {
+    traverses(screen, (inValue) => {
+      if (!ts.isCallExpression(inValue)) return;
+      const target = inValue.expression;
+      if (!ts.isPropertyAccessExpression(target)) return;
+      if (!ts.isIdentifier(target.expression) || target.expression.text !== "apiClient") return;
+      for (const arg of inValue.arguments) {
+        traverses(arg, (n) => {
           if (ts.isAsExpression(n) && n.type.kind === ts.SyntaxKind.NeverKeyword) {
-            infratoras.push(`apiClient.${alvo.name.text} — ${n.expression.getText().slice(0, 60)}`);
+            infratoras.push(`apiClient.${target.name.text} — ${n.expression.getText().slice(0, 60)}`);
           }
         });
       }

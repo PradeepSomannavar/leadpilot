@@ -11,148 +11,148 @@ import {
   type TrocaQuePedeAviso,
 } from '@/lib/agent-engine/agent/passagem-do-roteador';
 
-const FRASE = 'Só um instante: agora quem continua o atendimento é o time de suporte.';
+const PHRASE = 'Só um instante: agora quem continua o atendimento é o time de suporte.';
 
-function logDeTeste() {
-  const linhas: Array<{ nivel: string; msg: string; fields?: Record<string, unknown> }> = [];
+function logOfTest() {
+  const rows: Array<{ nivel: string; msg: string; fields?: Record<string, unknown> }> = [];
   return {
-    linhas,
+    linhas: rows,
     log: {
-      info: (msg: string, fields?: Record<string, unknown>) => linhas.push({ nivel: 'info', msg, fields }),
-      warn: (msg: string, fields?: Record<string, unknown>) => linhas.push({ nivel: 'warn', msg, fields }),
+      info: (msg: string, fields?: Record<string, unknown>) => rows.push({ nivel: 'info', msg, fields }),
+      warn: (msg: string, fields?: Record<string, unknown>) => rows.push({ nivel: 'warn', msg, fields }),
     },
   };
 }
 
-/** Contador de envios — a prova do "exatamente uma mensagem". */
-function enviador(desfecho: DesfechoDoEnvioDaPassagem = 'sent') {
-  const enviados: string[] = [];
+
+function sender(outcomeLocal: DesfechoDoEnvioDaPassagem = 'sent') {
+  const sent: string[] = [];
   return {
-    enviados,
-    enviar: async (texto: string) => {
-      enviados.push(texto);
-      return desfecho;
+    enviados: sent,
+    enviar: async (text: string) => {
+      sent.push(text);
+      return outcomeLocal;
     },
   };
 }
 
-function troca(over: Partial<TrocaQuePedeAviso> = {}): TrocaQuePedeAviso {
+function change(over: Partial<TrocaQuePedeAviso> = {}): TrocaQuePedeAviso {
   return {
     outcome: 'reclassified',
-    textoConfigurado: FRASE,
+    textoConfigurado: PHRASE,
     agenteAnteriorId: 'agent-vendas',
     agenteNovoId: 'agent-suporte',
     ...over,
   };
 }
 
-describe('a frase da passagem automática ao CLIENTE (#4363)', () => {
-  it('LIGADA + troca: envia exatamente UMA mensagem, e é a frase do roteador', async () => {
-    const { enviados, enviar } = enviador('sent');
-    const { log } = logDeTeste();
+describe('automatic handoff message to the CUSTOMER (#4363)', () => {
+  it('ENABLED + change: sends exactly ONE message using the router\'s phrase', async () => {
+    const { enviados: sentLocal, enviar: send } = sender('sent');
+    const { log } = logOfTest();
 
-    const desfecho = await avisarClienteDaTrocaDeAgente({ enviar, log }, troca());
+    const outcomeLocal2 = await avisarClienteDaTrocaDeAgente({ enviar: send, log }, change());
 
-    expect(enviados).toHaveLength(1);
-    expect(enviados[0]).toBe(FRASE);
-    expect(desfecho).toEqual({ enviado: true, desfecho: 'sent' });
+    expect(sentLocal).toHaveLength(1);
+    expect(sentLocal[0]).toBe(PHRASE);
+    expect(outcomeLocal2).toEqual({ enviado: true, desfecho: 'sent' });
   });
 
-  it('DESLIGADA (null, "", espaço): não envia nada — é o comportamento de antes', async () => {
-    for (const desligada of [null, undefined, '', '   '] as const) {
-      const { enviados, enviar } = enviador();
-      const { log } = logDeTeste();
-      const desfecho = await avisarClienteDaTrocaDeAgente(
-        { enviar, log },
-        troca({ textoConfigurado: desligada }),
+  it('DISABLED (null, "", whitespace): sends nothing, matching previous behavior', async () => {
+    for (const disabled of [null, undefined, '', '   '] as const) {
+      const { enviados: sentLocal2, enviar: sendLocal } = sender();
+      const { log } = logOfTest();
+      const outcomeLocal3 = await avisarClienteDaTrocaDeAgente(
+        { enviar: sendLocal, log },
+        change({ textoConfigurado: disabled }),
       );
-      expect(enviados, `textoConfigurado=${JSON.stringify(desligada)}`).toHaveLength(0);
-      expect(desfecho.enviado).toBe(false);
+      expect(sentLocal2, `textoConfigurado=${JSON.stringify(disabled)}`).toHaveLength(0);
+      expect(outcomeLocal3.enviado).toBe(false);
     }
   });
 
-  it('o RESPONSÁVEL não mudou: não envia (mesmo agente, ou conversa sem agente antes)', async () => {
+  it('RESPONSIBLE agent unchanged: sends nothing for the same agent or no previous agent', async () => {
     for (const over of [
       { agenteAnteriorId: 'agent-suporte', agenteNovoId: 'agent-suporte' },
       { agenteAnteriorId: null },
       { agenteNovoId: null },
     ]) {
-      const { enviados, enviar } = enviador();
-      const { log } = logDeTeste();
-      const desfecho = await avisarClienteDaTrocaDeAgente({ enviar, log }, troca(over));
-      expect(enviados, JSON.stringify(over)).toHaveLength(0);
-      expect(desfecho).toEqual({ enviado: false, motivo: 'mesmo_agente' });
+      const { enviados: sentLocal3, enviar: sendLocal2 } = sender();
+      const { log } = logOfTest();
+      const outcomeLocal4 = await avisarClienteDaTrocaDeAgente({ enviar: sendLocal2, log }, change(over));
+      expect(sentLocal3, JSON.stringify(over)).toHaveLength(0);
+      expect(outcomeLocal4).toEqual({ enviado: false, motivo: 'mesmo_agente' });
     }
   });
 
-  it('a passagem EXPLÍCITA (#3823) não é anunciada por aqui: sticky/classified não são troca', async () => {
+  it('EXPLICIT handoff (#3823) is not announced here: sticky/classified are not changes', async () => {
     for (const outcome of ['sticky', 'classified', 'fallback', 'no_match', 'classifier_failed']) {
-      const { enviados, enviar } = enviador();
-      const { log } = logDeTeste();
-      const desfecho = await avisarClienteDaTrocaDeAgente({ enviar, log }, troca({ outcome }));
-      expect(enviados, outcome).toHaveLength(0);
-      expect(desfecho).toEqual({ enviado: false, motivo: 'nao_e_troca' });
-      expect(textoDaPassagemAoCliente(troca({ outcome }))).toBeNull();
+      const { enviados: sentLocal4, enviar: sendLocal3 } = sender();
+      const { log } = logOfTest();
+      const outcomeLocal5 = await avisarClienteDaTrocaDeAgente({ enviar: sendLocal3, log }, change({ outcome }));
+      expect(sentLocal4, outcome).toHaveLength(0);
+      expect(outcomeLocal5).toEqual({ enviado: false, motivo: 'nao_e_troca' });
+      expect(textoDaPassagemAoCliente(change({ outcome }))).toBeNull();
     }
 
-    const fonteDaExplicita = readFileSync(
+    const sourceFromExplicit = readFileSync(
       join(process.cwd(), 'lib/agent-engine/agent/transferir-agente.ts'),
       'utf8',
     );
-    expect(fonteDaExplicita).not.toContain('passagem-do-roteador');
-    expect(fonteDaExplicita).not.toContain('avisarClienteDaTrocaDeAgente');
+    expect(sourceFromExplicit).not.toContain('passagem-do-roteador');
+    expect(sourceFromExplicit).not.toContain('avisarClienteDaTrocaDeAgente');
   });
 
-  it('a cadeia vetou ou o canal caiu: NÃO lança, e o desfecho é honesto', async () => {
-    const casos: Array<[DesfechoDoEnvioDaPassagem, string]> = [
+  it('chain veto or channel failure does NOT throw and reports an honest outcome', async () => {
+    const cases: Array<[DesfechoDoEnvioDaPassagem, string]> = [
       ['queued', 'na_fila'],
       ['blocked', 'contato_bloqueado'],
       ['failed', 'canal_falhou'],
       ['unavailable', 'canal_indisponivel'],
     ];
-    for (const [desfechoDoEnvio, motivo] of casos) {
-      const { enviar } = enviador(desfechoDoEnvio);
-      const { log } = logDeTeste();
-      const desfecho = await avisarClienteDaTrocaDeAgente({ enviar, log }, troca());
-      expect(desfecho).toEqual({ enviado: false, motivo });
+    for (const [outcomeOfSend, reason] of cases) {
+      const { enviar: sendLocal4 } = sender(outcomeOfSend);
+      const { log } = logOfTest();
+      const outcomeLocal6 = await avisarClienteDaTrocaDeAgente({ enviar: sendLocal4, log }, change());
+      expect(outcomeLocal6).toEqual({ enviado: false, motivo: reason });
     }
 
-    const { log } = logDeTeste();
-    const desfecho = await avisarClienteDaTrocaDeAgente(
+    const { log } = logOfTest();
+    const outcomeLocal7 = await avisarClienteDaTrocaDeAgente(
       { enviar: async () => { throw new Error('canal explodiu'); }, log },
-      troca(),
+      change(),
     );
-    expect(desfecho).toEqual({ enviado: false, motivo: 'canal_falhou' });
+    expect(outcomeLocal7).toEqual({ enviado: false, motivo: 'canal_falhou' });
   });
 
-  it('a frase vai como o dono escreveu, só sem as pontas', async () => {
-    const { enviados, enviar } = enviador();
-    const { log } = logDeTeste();
+  it('sends the owner\'s exact phrase with only outer whitespace trimmed', async () => {
+    const { enviados: sentLocal5, enviar: sendLocal5 } = sender();
+    const { log } = logOfTest();
     await avisarClienteDaTrocaDeAgente(
-      { enviar, log },
-      troca({ textoConfigurado: `\n  ${FRASE}  \n` }),
+      { enviar: sendLocal5, log },
+      change({ textoConfigurado: `\n  ${PHRASE}  \n` }),
     );
-    expect(enviados).toEqual([FRASE]);
+    expect(sentLocal5).toEqual([PHRASE]);
   });
 });
 
-describe('o bloco do AGENTE quando o cliente JÁ foi avisado (#4363)', () => {
-  const passagem = { agenteAnteriorId: 'agent-vendas', agenteAnteriorNome: 'Ana, do comercial' };
+describe('AGENT block when the customer has ALREADY been notified (#4363)', () => {
+  const handoff = { agenteAnteriorId: 'agent-vendas', agenteAnteriorNome: 'Ana, do comercial' };
 
-  it('desligada (padrão): o agente novo se apresenta, como antes', () => {
-    const bloco = montarBlocoDePassagemDoRoteador(passagem, 'en');
-    expect(bloco).toMatch(/The customer has NOT been told about the switch yet\./);
-    expect(bloco).toMatch(/- Introduce yourself to the customer by your name and say, in one sentence, that you'll continue the conversation\./);
+  it('disabled (default): new agent introduces itself as before', () => {
+    const block = montarBlocoDePassagemDoRoteador(handoff, 'en');
+    expect(block).toMatch(/The customer has NOT been told about the switch yet\./);
+    expect(block).toMatch(/- Introduce yourself to the customer by your name and say, in one sentence, that you'll continue the conversation\./);
   });
 
-  it('avisado: manda NÃO repetir o aviso — senão o cliente lê duas passagens', () => {
-    const bloco = montarBlocoDePassagemDoRoteador(passagem, 'en', true);
-    expect(bloco).toMatch(/The customer was ALREADY told about the switch by an automatic message from this number\./);
-    expect(bloco).not.toMatch(/ainda NÃO foi avisado/);
-    expect(bloco).not.toMatch(/Apresente-se ao cliente/);
-    expect(bloco).toMatch(/- DON'T introduce yourself again or repeat the switch notice:/);
-    // O resto do bloco continua valendo: continuidade e idioma da organização.
-    expect(bloco).toMatch(/NÃO recomece/);
-    expect(bloco).toMatch(/português/);
+  it('notified: instructs NOT to repeat the notice, preventing duplicate handoff messages', () => {
+    const blockLocal = montarBlocoDePassagemDoRoteador(handoff, 'en', true);
+    expect(blockLocal).toMatch(/The customer was ALREADY told about the switch by an automatic message from this number\./);
+    expect(blockLocal).not.toMatch(/ainda NÃO foi avisado/);
+    expect(blockLocal).not.toMatch(/Apresente-se ao cliente/);
+    expect(blockLocal).toMatch(/- DON'T introduce yourself again or repeat the switch notice:/);
+
+    expect(blockLocal).toMatch(/NÃO recomece/);
+    expect(blockLocal).toMatch(/português/);
   });
 });

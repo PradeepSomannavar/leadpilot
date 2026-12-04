@@ -21,7 +21,7 @@ const BRUNO = "99999999-9999-4999-8999-999999999999";
 const VIEWER = "77777777-7777-4777-8777-777777777777";
 const CARLA = "33333333-3333-4333-8333-333333333333";
 
-function sessao(papel: Role) {
+function session(role: Role) {
   const user: AuthUser = {
     id: ANA,
     email: "ana@example.com",
@@ -29,18 +29,18 @@ function sessao(papel: Role) {
     avatar_url: null,
     is_platform_admin: false,
     idioma: "en" as const,
-    organizations: [{ organization_id: ORG, organization_name: "Org", role: papel }],
+    organizations: [{ organization_id: ORG, organization_name: "Org", role: role }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) =>
-    ROLE_RANK[papel] >= ROLE_RANK[min]
-      ? { ok: true, user, org: { orgId: ORG, name: "Org", role: papel } }
+    ROLE_RANK[role] >= ROLE_RANK[min]
+      ? { ok: true, user, org: { orgId: ORG, name: "Org", role: role } }
       : { ok: false, response: fail("forbidden_role", `Requer role >= ${min}.`, 403, {}) },
   );
 }
 
-/** Dublê do admin client: responde por tabela e serve o auth.admin do nome. */
-function fazerAdmin(porTabela: Record<string, unknown[]>) {
-  const from = (tabela: string) => {
+
+function ofAdmin(byTable: Record<string, unknown[]>) {
+  const from = (table: string) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: any = {
       select: () => chain,
@@ -48,7 +48,7 @@ function fazerAdmin(porTabela: Record<string, unknown[]>) {
       is: () => chain,
       in: () => chain,
       then: (res: (v: unknown) => unknown) =>
-        Promise.resolve({ data: porTabela[tabela] ?? [], error: null }).then(res),
+        Promise.resolve({ data: byTable[table] ?? [], error: null }).then(res),
     };
     return chain;
   };
@@ -71,7 +71,7 @@ function fazerAdmin(porTabela: Record<string, unknown[]>) {
   };
 }
 
-const EQUIPE = {
+const TEAM = {
   user_organizations: [
     { user_id: ANA, role: "agent" },
     { user_id: BRUNO, role: "manager" },
@@ -85,7 +85,7 @@ const EQUIPE = {
       capacity: 5,
       schedule: { timezone: "America/Sao_Paulo", windows: [] },
       updated_at: "2026-08-04T12:00:00Z",
-      // Sinal de presença FRESCO: a Ana tem a tela aberta agora.
+
       last_heartbeat_at: new Date().toISOString(),
     },
     {
@@ -100,19 +100,19 @@ const EQUIPE = {
   conversations: [{ assigned_to_user_id: ANA }, { assigned_to_user_id: ANA }],
 };
 
-async function chamar() {
+async function call() {
   const { GET } = await import("@/app/api/v1/attendants/availability/route");
   return GET(new NextRequest("http://localhost/api/v1/attendants/availability"));
 }
 
 describe("GET /api/v1/attendants/availability", () => {
-  it("devolve exatamente os campos que o painel de atendimento consome", async () => {
-    sessao("agent");
+  it("returns exactly the fields that the service panel consumes", async () => {
+    session("agent");
     vi.mocked(createAdminClient).mockReturnValue(
-      fazerAdmin(EQUIPE) as unknown as ReturnType<typeof createAdminClient>,
+      ofAdmin(TEAM) as unknown as ReturnType<typeof createAdminClient>,
     );
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: Array<Record<string, unknown>> };
 
@@ -135,13 +135,13 @@ describe("GET /api/v1/attendants/availability", () => {
     );
   });
 
-  it("presença é derivada na leitura, e NÃO mexe na decisão de plantão", async () => {
-    sessao("agent");
+  it("presence is derived from the reading, and does NOT affect the on-call decision", async () => {
+    session("agent");
     vi.mocked(createAdminClient).mockReturnValue(
-      fazerAdmin(EQUIPE) as unknown as ReturnType<typeof createAdminClient>,
+      ofAdmin(TEAM) as unknown as ReturnType<typeof createAdminClient>,
     );
 
-    const body = (await (await chamar()).json()) as {
+    const body = (await (await call()).json()) as {
       data: Array<{
         user_id: string;
         present: boolean;
@@ -160,55 +160,55 @@ describe("GET /api/v1/attendants/availability", () => {
     expect(bruno?.is_available).toBe(true);
     expect(ana?.is_available).toBe(true);
 
-    // Quem nunca abriu a tela logado não tem carimbo nenhum: `null`, e não uma
-    // data inventada. A tela mostra isso como "sem sinal de tela".
+
+
     expect(carla?.last_heartbeat_at).toBeNull();
     expect(carla?.present).toBe(false);
   });
 
-  it("viewer não é atendente e some do roster; a carga é contada por dono", async () => {
-    sessao("agent");
+  it("viewer is not an attendant and disappears from the roster; the load is counted by owner", async () => {
+    session("agent");
     vi.mocked(createAdminClient).mockReturnValue(
-      fazerAdmin(EQUIPE) as unknown as ReturnType<typeof createAdminClient>,
+      ofAdmin(TEAM) as unknown as ReturnType<typeof createAdminClient>,
     );
 
-    const body = (await (await chamar()).json()) as {
+    const body = (await (await call()).json()) as {
       data: Array<{ user_id: string; current_load: number; capacity: number | null }>;
     };
     expect(body.data.map((r) => r.user_id).sort()).toEqual([ANA, BRUNO, CARLA].sort());
 
     const ana = body.data.find((r) => r.user_id === ANA);
     expect(ana?.current_load).toBe(2);
-    // Quem nunca configurou disponibilidade vem com capacidade null — é "não
-    // configurado", não "capacidade zero", e a tela mostra os dois diferente.
+
+
     expect(body.data.find((r) => r.user_id === CARLA)?.capacity).toBeNull();
   });
 
-  it("viewer é barrado antes de qualquer consulta", async () => {
-    sessao("viewer");
-    const admin = fazerAdmin(EQUIPE);
+  it("viewer is blocked before any query", async () => {
+    session("viewer");
+    const admin = ofAdmin(TEAM);
     vi.mocked(createAdminClient).mockReturnValue(
       admin as unknown as ReturnType<typeof createAdminClient>,
     );
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(403);
   });
 
-  it("sem service role em dev, degrada em vez de estourar", async () => {
-    sessao("agent");
+  it("without service role in dev, degrades instead of bursting", async () => {
+    session("agent");
     vi.mocked(isServiceRoleConfigured).mockReturnValueOnce(false);
     const { createClient } = await import("@/lib/supabase/server");
     vi.mocked(createClient).mockResolvedValue(
-      fazerAdmin({
-        attendant_availability: EQUIPE.attendant_availability,
+      ofAdmin({
+        attendant_availability: TEAM.attendant_availability,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       }) as any,
     );
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: Array<{ name: string | null }> };
-    // Degrada com nome nulo — o painel mostra a linha sem nome em vez de sumir.
+
     expect(body.data[0]?.name).toBeNull();
   });
 });

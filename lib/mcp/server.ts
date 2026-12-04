@@ -32,8 +32,8 @@ function summarizeResult(result: unknown): string | undefined {
 export function createMcpServer(
   auth: McpAuthResult,
   requestId: string,
-  modulosLigados: readonly ModuloOpcional[] = [],
-  capacidadesLigadas: readonly CapacidadeDaOrganizacao[] = [],
+  enabledModules: readonly ModuloOpcional[] = [],
+  capabilitiesEnabled: readonly CapacidadeDaOrganizacao[] = [],
   idempotencyKey?: string,
 ): McpServer {
   const server = new McpServer({
@@ -44,8 +44,8 @@ export function createMcpServer(
   const supabase = createAdminClient();
 
   for (const tool of allTools) {
-    if (deModuloDesligado(tool.name, modulosLigados)) continue;
-    if (deCapacidadeDesligada(tool.name, capacidadesLigadas)) continue;
+    if (deModuloDesligado(tool.name, enabledModules)) continue;
+    if (deCapacidadeDesligada(tool.name, capabilitiesEnabled)) continue;
     server.registerTool(
       tool.name,
       {
@@ -56,11 +56,11 @@ export function createMcpServer(
         const startedAt = Date.now();
         // A MESMA higiene do outro ingresso (`lib/ai/runtime/tools.ts`), pela
         // mesma razão:
-        const higiene = higienizarUuidsDeAterro(
+        const sanitization = higienizarUuidsDeAterro(
           tool.inputSchema as Record<string, z.ZodTypeAny>,
           (rawArgs ?? {}) as Record<string, unknown>,
         );
-        const args = higiene.limpos;
+        const args = sanitization.limpos;
         const argsAudit = tool.redigirParaAuditoria ? tool.redigirParaAuditoria(args) : args;
         const ctx: McpContext = {
           ...(idempotencyKey !== undefined ? { idempotencyKey } : {}),
@@ -94,31 +94,31 @@ export function createMcpServer(
           const durationMs = Date.now() - startedAt;
           // Mesma regra do ingresso do agente (`lib/ai/runtime/tools.ts`, #484):
           // o vazio que a tool declara não é sucesso.
-          const motivoDoVazio = tool.motivoDoVazio?.(result) ?? null;
+          const reasonOfEmpty = tool.motivoDoVazio?.(result) ?? null;
 
           // RECUSA TAMBÉM NÃO É SUCESSO (#4343). Medido na prova do #3328:
           // `crm_create_lead` recusou com `{ erro:
-          const recusa = recusaDaChamada(result);
+          const refusal = recusaDaChamada(result);
 
           await auditMcpToolCall({
             ctx,
             toolName: tool.name,
             args: argsAudit,
             durationMs,
-            success: motivoDoVazio === null && recusa === null,
+            success: reasonOfEmpty === null && refusal === null,
             resultSummary: summarizeResult(result),
             // Mede o texto de `content` (o que a ferramenta devolve ao modelo). O `structuredContent`,
             // mais abaixo, leva o mesmo objeto para o cliente que prefere dado estruturado e NÃO entra …
             resultBytes: tamanhoDoResultado(result),
-            ...(recusa !== null
+            ...(refusal !== null
               ? {
-                  errorMessage: rotuloDaRecusa(recusa),
+                  errorMessage: rotuloDaRecusa(refusal),
                   desfecho: "recusa" as const,
-                  ...(recusa.codigo === null ? {} : { motivo: recusa.codigo }),
+                  ...(refusal.codigo === null ? {} : { motivo: refusal.codigo }),
                 }
-              : motivoDoVazio === null
+              : reasonOfEmpty === null
                 ? {}
-                : { desfecho: "sem_resultado" as const, motivo: motivoDoVazio }),
+                : { desfecho: "sem_resultado" as const, motivo: reasonOfEmpty }),
           });
 
           return {

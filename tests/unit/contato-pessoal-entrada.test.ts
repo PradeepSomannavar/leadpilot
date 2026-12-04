@@ -3,50 +3,50 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EntradaDeMensagem } from "@/lib/channels/pos-entrada";
 
 const audit = vi.fn(async () => {});
-const garantirLeadDaConversa = vi.fn(
+const ensureLeadOfConversation = vi.fn(
   async () => ({ criado: true, leadId: "lead-1" }) as never,
 );
-const encerraDemanda = vi.fn(async () => ({ lead: {}, jaEstava: false }) as never);
-// O pós-entrada chama as duas metades do acelerador (#2337): o follow-up do
-// contato ANTES do despacho, o dreno DEPOIS. As duas contam como "gerar efeito".
-const acelerarFollowupDoInbound = vi.fn(async () => {});
-const drenarEventosDoInbound = vi.fn(async () => {});
+const closesRequest = vi.fn(async () => ({ lead: {}, jaEstava: false }) as never);
+
+
+const acelerarFollowUpInbound = vi.fn(async () => {});
+const drenarEventsInbound = vi.fn(async () => {});
 
 vi.mock("@/lib/audit", () => ({ audit: (...a: unknown[]) => audit(...(a as [])) }));
 vi.mock("@/lib/leads/encerramento", () => ({
-  encerraDemanda: (...a: unknown[]) => encerraDemanda(...(a as [])),
+  encerraDemanda: (...a: unknown[]) => closesRequest(...(a as [])),
 }));
 vi.mock("@/lib/leads/nascimento-do-lead", () => ({
-  garantirLeadDaConversa: (...a: unknown[]) => garantirLeadDaConversa(...(a as [])),
+  garantirLeadDaConversa: (...a: unknown[]) => ensureLeadOfConversation(...(a as [])),
 }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({
-  acelerarFollowupDoInbound: (...a: unknown[]) => acelerarFollowupDoInbound(...(a as [])),
-  drenarEventosDoInbound: (...a: unknown[]) => drenarEventosDoInbound(...(a as [])),
+  acelerarFollowupDoInbound: (...a: unknown[]) => acelerarFollowUpInbound(...(a as [])),
+  drenarEventosDoInbound: (...a: unknown[]) => drenarEventsInbound(...(a as [])),
 }));
 vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
   ehContatoDoNumeroInterno: vi.fn(async () => false),
 }));
 
-let contatoPessoal = false;
-let ultimoUpdate: Record<string, unknown> | null = null;
-let rpcChamadas: Array<{ nome: string; args: Record<string, unknown> }> = [];
+let contactPersonal = false;
+let lastUpdate: Record<string, unknown> | null = null;
+let rpcCalls: Array<{ nome: string; args: Record<string, unknown> }> = [];
 
-/** Elo encadeável mínimo do PostgREST, com o efeito no `await`/`maybeSingle`. */
+
 interface Elo {
-  eq(coluna: string, valor: unknown): Elo;
-  order(coluna: string, opcoes?: unknown): Elo;
+  eq(column: string, value: unknown): Elo;
+  order(column: string, options?: unknown): Elo;
   limit(n: number): Elo;
-  is(coluna: string, valor: unknown): Elo;
-  not(coluna: string, op: string, valor: unknown): Elo;
-  gte(coluna: string, valor: unknown): Elo;
+  is(column: string, value: unknown): Elo;
+  not(column: string, op: string, value: unknown): Elo;
+  gte(column: string, value: unknown): Elo;
   maybeSingle(): Promise<{ data: unknown; error: null }>;
   then(resolve: (v: { data: unknown[]; error: null }) => void): Promise<void>;
 }
 
-function consulta(tabela: string): Elo {
+function query(table: string): Elo {
   const q: Elo = {
     eq: () => q,
     order: () => q,
@@ -55,12 +55,12 @@ function consulta(tabela: string): Elo {
     not: () => q,
     gte: () => q,
     async maybeSingle() {
-      if (tabela === "contacts") return { data: { is_personal: contatoPessoal }, error: null };
-      if (tabela === "channel_sessions") return { data: { metadata: {} }, error: null };
+      if (table === "contacts") return { data: { is_personal: contactPersonal }, error: null };
+      if (table === "channel_sessions") return { data: { metadata: {} }, error: null };
       return { data: null, error: null };
     },
     then(resolve: (v: { data: unknown[]; error: null }) => void) {
-      // Leitura aguardada direto (negócios abertos de quem pediu para parar).
+
       return Promise.resolve({ data: [], error: null }).then(resolve);
     },
   };
@@ -68,10 +68,10 @@ function consulta(tabela: string): Elo {
 }
 
 const admin = {
-  from(tabela: string) {
+  from(table: string) {
     return {
       update(payload: Record<string, unknown>) {
-        ultimoUpdate = payload;
+        lastUpdate = payload;
         const q: Elo = {
           eq: () => q,
           order: () => q,
@@ -88,16 +88,16 @@ const admin = {
         };
         return q;
       },
-      select: () => consulta(tabela),
+      select: () => query(table),
     };
   },
-  async rpc(nome: string, args: Record<string, unknown>) {
-    rpcChamadas.push({ nome, args });
+  async rpc(name: string, args: Record<string, unknown>) {
+    rpcCalls.push({ nome: name, args });
     return { error: null };
   },
 } as never;
 
-const ENTRADA: EntradaDeMensagem = {
+const ENTRY: EntradaDeMensagem = {
   organizationId: "org-1",
   contactId: "contato-1",
   conversationId: "conversa-1",
@@ -109,68 +109,68 @@ const ENTRADA: EntradaDeMensagem = {
   origem: "canal_de_teste",
 };
 
-async function rodar(over: Partial<EntradaDeMensagem> = {}) {
-  const { aplicarEfeitosPosEntrada } = await import("@/lib/channels/pos-entrada");
-  await aplicarEfeitosPosEntrada(admin, { ...ENTRADA, ...over });
+async function run(over: Partial<EntradaDeMensagem> = {}) {
+  const { aplicarEfeitosPosEntrada: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
+  await applyEffectsPostEntry(admin, { ...ENTRY, ...over });
 }
 
 beforeEach(() => {
-  contatoPessoal = false;
-  ultimoUpdate = null;
-  rpcChamadas = [];
+  contactPersonal = false;
+  lastUpdate = null;
+  rpcCalls = [];
   audit.mockClear();
-  garantirLeadDaConversa.mockClear();
-  garantirLeadDaConversa.mockResolvedValue({ criado: true, leadId: "lead-1" } as never);
-  encerraDemanda.mockClear();
-  acelerarFollowupDoInbound.mockClear();
-  drenarEventosDoInbound.mockClear();
+  ensureLeadOfConversation.mockClear();
+  ensureLeadOfConversation.mockResolvedValue({ criado: true, leadId: "lead-1" } as never);
+  closesRequest.mockClear();
+  acelerarFollowUpInbound.mockClear();
+  drenarEventsInbound.mockClear();
 });
 
-describe("pós-entrada de contato pessoal não gera nada", () => {
-  it("não chama IA (fila e resposta), follow-up nem nascimento", async () => {
-    contatoPessoal = true;
-    await rodar();
+describe("post-input personal contact generates nothing", () => {
+  it("does not call AI (queue and response), follow-up or birth", async () => {
+    contactPersonal = true;
+    await run();
 
-    expect(garantirLeadDaConversa, "negócio não nasce de pessoal").not.toHaveBeenCalled();
-    expect(acelerarFollowupDoInbound, "follow-up quente não acorda").not.toHaveBeenCalled();
-    expect(drenarEventosDoInbound, "nem o dreno do inbound roda").not.toHaveBeenCalled();
+    expect(ensureLeadOfConversation, "negócio não nasce de pessoal").not.toHaveBeenCalled();
+    expect(acelerarFollowUpInbound, "follow-up quente não acorda").not.toHaveBeenCalled();
+    expect(drenarEventsInbound, "nem o dreno do inbound roda").not.toHaveBeenCalled();
     expect(
-      rpcChamadas.filter((c) => c.args.p_event_type === "ai_agent.dispatch_requested"),
+      rpcCalls.filter((c) => c.args.p_event_type === "ai_agent.dispatch_requested"),
       "nenhum turno é enfileirado",
     ).toHaveLength(0);
     expect(audit, "nem auditoria de efeito").not.toHaveBeenCalled();
   });
 
-  it("STOP de pessoal ainda bloqueia (opt-out continua na frente)", async () => {
-    contatoPessoal = true;
-    await rodar({ texto: "quero PARAR de receber" });
+  it("STAFF STOP still blocks (opt-out remains ahead)", async () => {
+    contactPersonal = true;
+    await run({ texto: "quero PARAR de receber" });
 
-    expect(ultimoUpdate).toMatchObject({ is_blocked: true, blocked_reason: "stop_keyword" });
+    expect(lastUpdate).toMatchObject({ is_blocked: true, blocked_reason: "stop_keyword" });
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "contact.blocked" }),
     );
-    // ...mas mesmo bloqueando, nada além disso acontece.
+
     expect(
-      rpcChamadas.filter((c) => c.args.p_event_type === "ai_agent.dispatch_requested"),
+      rpcCalls.filter((c) => c.args.p_event_type === "ai_agent.dispatch_requested"),
     ).toHaveLength(0);
-    expect(garantirLeadDaConversa).not.toHaveBeenCalled();
+    expect(ensureLeadOfConversation).not.toHaveBeenCalled();
   });
 
-  it("contato normal segue gerando tudo como antes", async () => {
-    contatoPessoal = false;
-    await rodar();
+  it("normal contact continues generating everything as before", async () => {
+    contactPersonal = false;
+    await run();
 
-    expect(garantirLeadDaConversa).toHaveBeenCalledTimes(1);
-    expect(acelerarFollowupDoInbound).toHaveBeenCalledTimes(1);
-    expect(drenarEventosDoInbound).toHaveBeenCalledTimes(1);
+    expect(ensureLeadOfConversation).toHaveBeenCalledTimes(1);
+    expect(acelerarFollowUpInbound).toHaveBeenCalledTimes(1);
+    expect(drenarEventsInbound).toHaveBeenCalledTimes(1);
     expect(
-      rpcChamadas.filter((c) => c.args.p_event_type === "ai_agent.dispatch_requested"),
+      rpcCalls.filter((c) => c.args.p_event_type === "ai_agent.dispatch_requested"),
     ).toHaveLength(1);
   });
 });
 
-describe("nascimento do lead recusa pessoal (segunda defesa)", () => {
-  function bancoDoNascimento(pessoal: boolean, bloqueado = false) {
+describe("birth of lead personal refusal (second defense)", () => {
+  function databaseBirth(personal: boolean, blocked = false) {
     return {
       from() {
         return {
@@ -180,8 +180,8 @@ describe("nascimento do lead recusa pessoal (segunda defesa)", () => {
                 async maybeSingle() {
                   return {
                     data: {
-                      is_blocked: bloqueado,
-                      is_personal: pessoal,
+                      is_blocked: blocked,
+                      is_personal: personal,
                       display_name: "Fulano",
                       name: null,
                       phone_number: "+5511999999999",
@@ -200,11 +200,11 @@ describe("nascimento do lead recusa pessoal (segunda defesa)", () => {
     } as never;
   }
 
-  it("pessoal devolve contato_pessoal (nunca contato_bloqueado)", async () => {
+  it("personal returns personal_contact (never blocked_contact)", async () => {
     const real = await vi.importActual<typeof import("@/lib/leads/nascimento-do-lead")>(
       "@/lib/leads/nascimento-do-lead",
     );
-    const r = await real.garantirLeadDaConversa(bancoDoNascimento(true), {
+    const r = await real.garantirLeadDaConversa(databaseBirth(true), {
       organizationId: "org-1",
       contactId: "contato-1",
       conversationId: "conversa-1",
@@ -213,11 +213,11 @@ describe("nascimento do lead recusa pessoal (segunda defesa)", () => {
     expect(r).toEqual({ criado: false, motivo: "contato_pessoal" });
   });
 
-  it("bloqueado continua devolvendo contato_bloqueado", async () => {
+  it("blocked keeps returning contact_blocked", async () => {
     const real = await vi.importActual<typeof import("@/lib/leads/nascimento-do-lead")>(
       "@/lib/leads/nascimento-do-lead",
     );
-    const r = await real.garantirLeadDaConversa(bancoDoNascimento(false, true), {
+    const r = await real.garantirLeadDaConversa(databaseBirth(false, true), {
       organizationId: "org-1",
       contactId: "contato-1",
       conversationId: "conversa-1",

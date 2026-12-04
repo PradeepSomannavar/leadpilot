@@ -1,7 +1,3 @@
-/**
- * Resolve a sessão WaCalls pareada de uma organização — helper compartilhado
- * pelas rotas `app/api/v1/voice/*`.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface WacallsSessionRow {

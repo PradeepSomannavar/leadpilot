@@ -14,121 +14,121 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const ANA = "11111111-1111-4111-8111-111111111111";
-const CONEXAO = "33333333-3333-4333-8333-333333333333";
+const CONNECTION = "33333333-3333-4333-8333-333333333333";
 
-/** Tabelas de que a rota APAGOU linhas, na ordem. */
-let apagadas: string[] = [];
-/** O que a rota gravou na conexão. */
-let atualizacao: Record<string, unknown> | null = null;
-/** Conexões que o banco devolve — vazio simula "não há o que desconectar". */
-let conexoes: Array<{ id: string; account_email: string }> = [];
 
-function pedido(corpo?: unknown): NextRequest {
+let deleted: string[] = [];
+
+let update: Record<string, unknown> | null = null;
+
+let connections: Array<{ id: string; account_email: string }> = [];
+
+function order(body?: unknown): NextRequest {
   return new NextRequest("https://crm.exemplo/api/v1/agenda/google/desconectar", {
     method: "DELETE",
-    ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  apagadas = [];
-  atualizacao = null;
-  conexoes = [{ id: CONEXAO, account_email: "ana@clinica.com.br" }];
+  deleted = [];
+  update = null;
+  connections = [{ id: CONNECTION, account_email: "ana@clinica.com.br" }];
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: ANA } as never,
     org: { orgId: ORG } as never,
   });
   vi.mocked(createAdminClient).mockReturnValue({
-    from: (tabela: string) => ({
+    from: (table: string) => ({
       select: () => {
-        const cadeia = {
-          eq: () => cadeia,
-          then: (r: (v: unknown) => unknown) => r({ data: conexoes, error: null }),
+        const chain = {
+          eq: () => chain,
+          then: (r: (v: unknown) => unknown) => r({ data: connections, error: null }),
         };
-        return cadeia;
+        return chain;
       },
       delete: () => {
-        apagadas.push(tabela);
-        const cadeia = {
-          eq: () => cadeia,
-          in: () => cadeia,
+        deleted.push(table);
+        const chain = {
+          eq: () => chain,
+          in: () => chain,
           then: (r: (v: unknown) => unknown) => r({ error: null }),
         };
-        return cadeia;
+        return chain;
       },
-      update: (linha: Record<string, unknown>) => {
-        atualizacao = linha;
-        const cadeia = {
-          eq: () => cadeia,
-          in: () => cadeia,
+      update: (row: Record<string, unknown>) => {
+        update = row;
+        const chain = {
+          eq: () => chain,
+          in: () => chain,
           then: (r: (v: unknown) => unknown) => r({ error: null }),
         };
-        return cadeia;
+        return chain;
       },
     }),
   } as never);
 });
 
 describe("DELETE /api/v1/agenda/google/desconectar", () => {
-  it("apaga os EVENTOS EXTERNOS — é o que o `status` sozinho não resolve", async () => {
+  it("erases EXTERNAL EVENTS — this is what `status` alone cannot solve", async () => {
     const { DELETE } = await import("@/app/api/v1/agenda/google/desconectar/route");
-    const r = await DELETE(pedido());
+    const r = await DELETE(order());
     expect(r.status).toBe(200);
     expect(
-      apagadas,
+      deleted,
       "sem apagar `calendar_external_events`, os compromissos pessoais de quem " +
         "desconectou seguem bloqueando horário para sempre — a consulta de ocupação " +
         "não filtra `status`",
     ).toContain("calendar_external_events");
   });
 
-  it("apaga os CALENDÁRIOS — senão o cron segue iterando conexão desligada", async () => {
+  it("delete the CALENDARS — otherwise cron continues iterating disconnected connection", async () => {
     const { DELETE } = await import("@/app/api/v1/agenda/google/desconectar/route");
-    await DELETE(pedido());
-    expect(apagadas).toContain("calendar_connection_calendars");
+    await DELETE(order());
+    expect(deleted).toContain("calendar_connection_calendars");
   });
 
-  it("apaga o REFRESH TOKEN, não só marca o status", async () => {
+  it("erases the REFRESH TOKEN, not only marks the status", async () => {
     const { DELETE } = await import("@/app/api/v1/agenda/google/desconectar/route");
-    await DELETE(pedido());
-    expect(atualizacao, "a rota não atualizou a conexão").not.toBeNull();
+    await DELETE(order());
+    expect(update, "a rota não atualizou a conexão").not.toBeNull();
     expect(
-      atualizacao?.oauth_refresh_token_encrypted,
+      update?.oauth_refresh_token_encrypted,
       "o refresh token é o que dá acesso contínuo à conta pessoal de alguém; " +
         "marcar `status` e deixar o segredo no banco é desconectar de mentira",
     ).toBeNull();
-    expect(atualizacao?.status).toBe("disconnected");
+    expect(update?.status).toBe("disconnected");
   });
 
-  it("CONTROLE: o dublê registra apagamento (senão os três casos acima passam vazios)", () => {
-    expect(apagadas).toEqual([]);
+  it("CONTROL: the stuntman registers deletion (otherwise the three cases above are empty)", () => {
+    expect(deleted).toEqual([]);
   });
 
-  it("não diz que desconectou o que não existe", async () => {
-    // 404 e não 200: dizer "desconectei" sobre o que não há é a mesma família de
-    // mentira que o "Marcado ✓" sem linha no banco, que esta entrega já pagou.
-    conexoes = [];
+  it("It doesn't say you disconnected what doesn't exist", async () => {
+
+
+    connections = [];
     const { DELETE } = await import("@/app/api/v1/agenda/google/desconectar/route");
-    const r = await DELETE(pedido());
+    const r = await DELETE(order());
     expect(r.status).toBe(404);
-    expect(apagadas, "não havia conexão e a rota apagou alguma coisa").toEqual([]);
+    expect(deleted, "não havia conexão e a rota apagou alguma coisa").toEqual([]);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("desconectar a agenda de OUTRA pessoa exige `manager`", async () => {
+  it("disconnecting ANOTHER person's calendar requires `manager`", async () => {
     const { DELETE } = await import("@/app/api/v1/agenda/google/desconectar/route");
     vi.mocked(requireRole)
       .mockResolvedValueOnce({ ok: true, user: { id: ANA } as never, org: { orgId: ORG } as never })
       .mockResolvedValueOnce({ ok: false, response: new Response(null, { status: 403 }) as never });
-    const r = await DELETE(pedido({ user_id: "44444444-4444-4444-8444-444444444444" }));
+    const r = await DELETE(order({ user_id: "44444444-4444-4444-8444-444444444444" }));
     expect(r.status).toBe(403);
-    expect(apagadas, "a checagem de papel falhou e a rota apagou mesmo assim").toEqual([]);
+    expect(deleted, "a checagem de papel falhou e a rota apagou mesmo assim").toEqual([]);
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

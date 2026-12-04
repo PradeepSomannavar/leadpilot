@@ -16,18 +16,18 @@ export type ArquivoRegistrado = { bucket: string; caminho: string; operacao: str
 export type OpcoesDoFalso = {
   orgDona: string;
   linhas?: Record<string, Record<string, unknown>[]>;
-  /** valor = o `data` devolvido; se for função, ela recebe os args e devolve `{ data, error }`. */
+
   rpc?: Record<string, unknown>;
-  /** tabelas SEM a coluna organization_id (conferidas no supabase/baseline.sql). */
+
   tabelasSemOrganizacao?: readonly string[];
 };
 
-type Linha = Record<string, unknown>;
-type Condicao = (linha: Linha) => boolean;
-type Resultado = { data: unknown; error: unknown; count: number | null; status: number };
+type Row = Record<string, unknown>;
+type Condition = (row: Row) => boolean;
+type Result = { data: unknown; error: unknown; count: number | null; status: number };
 
-type Contexto = {
-  linhas: Record<string, Linha[]>;
+type Context = {
+  linhas: Record<string, Row[]>;
   semOrganizacao: ReadonlySet<string>;
   cadeias: CadeiaRegistrada[];
   rpcs: RpcRegistrada[];
@@ -35,12 +35,12 @@ type Contexto = {
   rpc: Record<string, unknown>;
 };
 
-const ERRO_DE_UMA_LINHA = {
+const ERROR_OF_ONE_ROW = {
   code: "PGRST116",
   message: "a consulta não devolveu exatamente uma linha (cliente falso)",
 };
 
-const CHAVES_DE_INSPECAO = new Set([
+const KEYS_OF_INSPECTION = new Set([
   "then",
   "toJSON",
   "asymmetricMatch",
@@ -54,14 +54,14 @@ const CHAVES_DE_INSPECAO = new Set([
   "_isMockFunction",
 ]);
 
-/** O que o objeto não implementa lança ao ser CHAMADO, com o nome do método. */
-function blindar<T extends object>(alvo: T, onde: string): T {
-  return new Proxy(alvo, {
+
+function blindar<T extends object>(target: T, where: string): T {
+  return new Proxy(target, {
     get(obj, prop, receptor) {
       if (typeof prop === "symbol" || prop in obj) return Reflect.get(obj, prop, receptor);
-      if (CHAVES_DE_INSPECAO.has(prop)) return undefined;
+      if (KEYS_OF_INSPECTION.has(prop)) return undefined;
       return () => {
-        throw new Error(`método ${prop} não suportado pelo cliente falso (${onde})`);
+        throw new Error(`método ${prop} não suportado pelo cliente falso (${where})`);
       };
     },
   });
@@ -72,7 +72,7 @@ function igual(a: unknown, b: unknown): boolean {
   return String(a) === String(b);
 }
 
-function comparar(a: unknown, b: unknown): number | null {
+function compare(a: unknown, b: unknown): number | null {
   if (a === null || a === undefined || b === null || b === undefined) return null;
   if (typeof a === "number" && typeof b === "number") return a - b;
   const sa = String(a);
@@ -80,8 +80,8 @@ function comparar(a: unknown, b: unknown): number | null {
   return sa < sb ? -1 : sa > sb ? 1 : 0;
 }
 
-class Cadeia {
-  private readonly condicoes: Condicao[] = [];
+class Chain {
+  private readonly condicoes: Condition[] = [];
   private operacao: OperacaoDaCadeia | null = null;
   private payload: unknown = undefined;
   private devolveLinhas = false;
@@ -90,18 +90,18 @@ class Cadeia {
   private limite: number | null = null;
   private intervalo: [number, number] | null = null;
   private filtraOrganizacao = false;
-  private resultado: Promise<Resultado> | null = null;
+  private resultado: Promise<Result> | null = null;
 
   constructor(
-    private readonly ctx: Contexto,
+    private readonly ctx: Context,
     private readonly tabela: string,
     private readonly registro: CadeiaRegistrada,
   ) {}
 
-  private definir(operacao: OperacaoDaCadeia, payload?: unknown): this {
+  private definir(operation: OperacaoDaCadeia, payload?: unknown): this {
     if (this.operacao === null) {
-      this.operacao = operacao;
-      this.registro.operacao = operacao;
+      this.operacao = operation;
+      this.registro.operacao = operation;
       if (payload !== undefined) {
         this.payload = payload;
         this.registro.payload = payload;
@@ -112,94 +112,94 @@ class Cadeia {
     return this;
   }
 
-  select(_colunas?: string, opcoes?: { count?: string; head?: boolean }): this {
-    if (opcoes?.count) this.contagem = { head: opcoes.head === true };
+  select(columns?: string, options?: { count?: string; head?: boolean }): this {
+    if (options?.count) this.contagem = { head: options.head === true };
     return this.definir("select");
   }
-  insert(payload: unknown, _opcoes?: unknown): this {
+  insert(payload: unknown, optionsLocal?: unknown): this {
     return this.definir("insert", payload);
   }
-  upsert(payload: unknown, _opcoes?: unknown): this {
+  upsert(payload: unknown, optionsLocal?: unknown): this {
     return this.definir("upsert", payload);
   }
-  update(payload: unknown, _opcoes?: unknown): this {
+  update(payload: unknown, optionsLocal?: unknown): this {
     return this.definir("update", payload);
   }
-  delete(_opcoes?: unknown): this {
+  delete(optionsLocal?: unknown): this {
     return this.definir("delete");
   }
 
-  private filtrar(coluna: string, valor: unknown, condicao: Condicao | null): this {
-    this.registro.filtros.push([coluna, valor]);
-    if (condicao) this.condicoes.push(condicao);
+  private filtrar(column: string, value: unknown, condition: Condition | null): this {
+    this.registro.filtros.push([column, value]);
+    if (condition) this.condicoes.push(condition);
     return this;
   }
 
-  eq(coluna: string, valor: unknown): this {
-    if (coluna === "organization_id" || (this.tabela === "organizations" && coluna === "id")) {
+  eq(column: string, value: unknown): this {
+    if (column === "organization_id" || (this.tabela === "organizations" && column === "id")) {
       this.filtraOrganizacao = true;
     }
-    return this.filtrar(coluna, valor, (l) => igual(l[coluna], valor));
+    return this.filtrar(column, value, (l) => igual(l[column], value));
   }
-  neq(coluna: string, valor: unknown): this {
-    return this.filtrar(coluna, valor, (l) => !igual(l[coluna], valor));
+  neq(column: string, value: unknown): this {
+    return this.filtrar(column, value, (l) => !igual(l[column], value));
   }
-  in(coluna: string, valores: readonly unknown[]): this {
-    return this.filtrar(coluna, valores, (l) => valores.some((v) => igual(l[coluna], v)));
+  in(column: string, values: readonly unknown[]): this {
+    return this.filtrar(column, values, (l) => values.some((v) => igual(l[column], v)));
   }
-  is(coluna: string, valor: unknown): this {
-    return this.filtrar(coluna, valor, (l) =>
-      valor === null ? l[coluna] === null || l[coluna] === undefined : l[coluna] === valor,
+  is(column: string, value: unknown): this {
+    return this.filtrar(column, value, (l) =>
+      value === null ? l[column] === null || l[column] === undefined : l[column] === value,
     );
   }
-  match(valores: Record<string, unknown>): this {
-    for (const [coluna, valor] of Object.entries(valores)) this.eq(coluna, valor);
+  match(values: Record<string, unknown>): this {
+    for (const [column, value] of Object.entries(values)) this.eq(column, value);
     return this;
   }
-  gt(coluna: string, valor: unknown): this {
-    return this.filtrar(coluna, valor, (l) => (comparar(l[coluna], valor) ?? 0) > 0 && l[coluna] != null);
+  gt(column: string, value: unknown): this {
+    return this.filtrar(column, value, (l) => (compare(l[column], value) ?? 0) > 0 && l[column] != null);
   }
-  gte(coluna: string, valor: unknown): this {
-    return this.filtrar(coluna, valor, (l) => l[coluna] != null && (comparar(l[coluna], valor) ?? -1) >= 0);
+  gte(column: string, value: unknown): this {
+    return this.filtrar(column, value, (l) => l[column] != null && (compare(l[column], value) ?? -1) >= 0);
   }
-  lt(coluna: string, valor: unknown): this {
-    return this.filtrar(coluna, valor, (l) => l[coluna] != null && (comparar(l[coluna], valor) ?? 0) < 0);
+  lt(column: string, value: unknown): this {
+    return this.filtrar(column, value, (l) => l[column] != null && (compare(l[column], value) ?? 0) < 0);
   }
-  lte(coluna: string, valor: unknown): this {
-    return this.filtrar(coluna, valor, (l) => l[coluna] != null && (comparar(l[coluna], valor) ?? 1) <= 0);
-  }
-
-  // Registrados, não aplicados: a semântica deles não muda a pergunta do dublê
-  // (a cadeia filtra a organização?), e imitá-los mal daria falso verde.
-  like(coluna: string, valor: unknown): this {
-    return this.filtrar(coluna, valor, null);
-  }
-  ilike(coluna: string, valor: unknown): this {
-    return this.filtrar(coluna, valor, null);
-  }
-  contains(coluna: string, valor: unknown): this {
-    return this.filtrar(coluna, valor, null);
-  }
-  containedBy(coluna: string, valor: unknown): this {
-    return this.filtrar(coluna, valor, null);
-  }
-  overlaps(coluna: string, valor: unknown): this {
-    return this.filtrar(coluna, valor, null);
-  }
-  textSearch(coluna: string, valor: unknown, _opcoes?: unknown): this {
-    return this.filtrar(coluna, valor, null);
-  }
-  filter(coluna: string, operador: string, valor: unknown): this {
-    return this.filtrar(coluna, `${operador}.${String(valor)}`, null);
-  }
-  not(coluna: string, operador: string, valor: unknown): this {
-    return this.filtrar(coluna, { not: [operador, valor] }, null);
-  }
-  or(expressao: string, _opcoes?: unknown): this {
-    return this.filtrar("or", expressao, null);
+  lte(column: string, value: unknown): this {
+    return this.filtrar(column, value, (l) => l[column] != null && (compare(l[column], value) ?? 1) <= 0);
   }
 
-  order(_coluna?: string, _opcoes?: unknown): this {
+
+
+  like(column: string, value: unknown): this {
+    return this.filtrar(column, value, null);
+  }
+  ilike(column: string, value: unknown): this {
+    return this.filtrar(column, value, null);
+  }
+  contains(column: string, value: unknown): this {
+    return this.filtrar(column, value, null);
+  }
+  containedBy(column: string, value: unknown): this {
+    return this.filtrar(column, value, null);
+  }
+  overlaps(column: string, value: unknown): this {
+    return this.filtrar(column, value, null);
+  }
+  textSearch(column: string, value: unknown, optionsLocal?: unknown): this {
+    return this.filtrar(column, value, null);
+  }
+  filter(column: string, operador: string, value: unknown): this {
+    return this.filtrar(column, `${operador}.${String(value)}`, null);
+  }
+  not(column: string, operador: string, value: unknown): this {
+    return this.filtrar(column, { not: [operador, value] }, null);
+  }
+  or(expression: string, optionsLocal?: unknown): this {
+    return this.filtrar("or", expression, null);
+  }
+
+  order(columnLocal?: string, optionsLocal?: unknown): this {
     return this;
   }
   returns(): this {
@@ -208,18 +208,18 @@ class Cadeia {
   overrideTypes(): this {
     return this;
   }
-  abortSignal(_sinal?: unknown): this {
+  abortSignal(sign?: unknown): this {
     return this;
   }
   throwOnError(): this {
     return this;
   }
-  limit(n: number, _opcoes?: unknown): this {
+  limit(n: number, optionsLocal?: unknown): this {
     this.limite = n;
     return this;
   }
-  range(de: number, ate: number, _opcoes?: unknown): this {
-    this.intervalo = [de, ate];
+  range(ofValue: number, until: number, optionsLocal?: unknown): this {
+    this.intervalo = [ofValue, until];
     return this;
   }
   single(): this {
@@ -231,81 +231,81 @@ class Cadeia {
     return this;
   }
 
-  then<A = Resultado, B = never>(
-    aoCumprir?: ((valor: Resultado) => A | PromiseLike<A>) | null,
-    aoFalhar?: ((motivo: unknown) => B | PromiseLike<B>) | null,
+  then<A = Result, B = never>(
+    toFulfill?: ((value: Result) => A | PromiseLike<A>) | null,
+    toFail?: ((motivo: unknown) => B | PromiseLike<B>) | null,
   ): Promise<A | B> {
     this.resultado ??= Promise.resolve().then(() => this.executar());
-    return this.resultado.then(aoCumprir, aoFalhar);
+    return this.resultado.then(toFulfill, toFail);
   }
 
-  private tabelaViva(): Linha[] {
+  private tabelaViva(): Row[] {
     return (this.ctx.linhas[this.tabela] ??= []);
   }
 
-  /** Regra 4: sem `eq("organization_id", …)`, tabela com a coluna não alcança linha. */
-  private alcancadas(): Linha[] {
+
+  private alcancadas(): Row[] {
     if (!this.ctx.semOrganizacao.has(this.tabela) && !this.filtraOrganizacao) return [];
     return this.tabelaViva().filter((l) => this.condicoes.every((c) => c(l)));
   }
 
-  private gravar(substituir: boolean): Linha[] {
-    const payloads = (Array.isArray(this.payload) ? this.payload : [this.payload]) as Linha[];
-    const viva = this.tabelaViva();
+  private gravar(replace: boolean): Row[] {
+    const payloads = (Array.isArray(this.payload) ? this.payload : [this.payload]) as Row[];
+    const live = this.tabelaViva();
     return payloads.map((p) => {
-      const existente = substituir && p.id != null ? viva.find((l) => igual(l.id, p.id)) : undefined;
-      if (existente) return Object.assign(existente, p);
-      const linha: Linha = { ...p, id: p.id ?? randomUUID(), created_at: p.created_at ?? new Date().toISOString() };
-      viva.push(linha);
-      return linha;
+      const existing = replace && p.id != null ? live.find((l) => igual(l.id, p.id)) : undefined;
+      if (existing) return Object.assign(existing, p);
+      const row: Row = { ...p, id: p.id ?? randomUUID(), created_at: p.created_at ?? new Date().toISOString() };
+      live.push(row);
+      return row;
     });
   }
 
-  private executar(): Resultado {
-    let linhas: Linha[] = [];
+  private executar(): Result {
+    let rows: Row[] = [];
     let total = 0;
     switch (this.operacao ?? "select") {
       case "select": {
-        linhas = this.alcancadas();
-        total = linhas.length;
-        if (this.intervalo) linhas = linhas.slice(this.intervalo[0], this.intervalo[1] + 1);
-        if (this.limite !== null) linhas = linhas.slice(0, this.limite);
+        rows = this.alcancadas();
+        total = rows.length;
+        if (this.intervalo) rows = rows.slice(this.intervalo[0], this.intervalo[1] + 1);
+        if (this.limite !== null) rows = rows.slice(0, this.limite);
         if (this.contagem?.head) return { data: null, error: null, count: total, status: 200 };
         this.devolveLinhas = true;
         break;
       }
       case "insert":
-        linhas = this.gravar(false);
+        rows = this.gravar(false);
         break;
       case "upsert":
-        linhas = this.gravar(true);
+        rows = this.gravar(true);
         break;
       case "update":
-        linhas = this.alcancadas().map((l) => Object.assign(l, this.payload as Linha));
+        rows = this.alcancadas().map((l) => Object.assign(l, this.payload as Row));
         break;
       case "delete": {
-        linhas = this.alcancadas();
-        const viva = this.tabelaViva();
-        for (const l of linhas) viva.splice(viva.indexOf(l), 1);
+        rows = this.alcancadas();
+        const live = this.tabelaViva();
+        for (const l of rows) live.splice(live.indexOf(l), 1);
         break;
       }
     }
-    if (this.operacao !== "select" && this.operacao !== null) total = linhas.length;
-    const copias = linhas.map((l) => ({ ...l }));
+    if (this.operacao !== "select" && this.operacao !== null) total = rows.length;
+    const copias = rows.map((l) => ({ ...l }));
     const count = this.contagem ? total : null;
     if (this.modo === "lista") {
       return { data: this.devolveLinhas ? copias : null, error: null, count, status: 200 };
     }
     if (copias.length === 1) return { data: copias[0], error: null, count, status: 200 };
     if (copias.length === 0 && this.modo === "maybeSingle") return { data: null, error: null, count, status: 200 };
-    return { data: null, error: ERRO_DE_UMA_LINHA, count, status: 406 };
+    return { data: null, error: ERROR_OF_ONE_ROW, count, status: 406 };
   }
 }
 
-class ChamadaRpc {
-  private resultado: Promise<Resultado> | null = null;
+class CallRpc {
+  private resultado: Promise<Result> | null = null;
   constructor(
-    private readonly ctx: Contexto,
+    private readonly ctx: Context,
     private readonly nome: string,
     private readonly args: Record<string, unknown>,
   ) {}
@@ -341,69 +341,69 @@ class ChamadaRpc {
     return this;
   }
 
-  then<A = Resultado, B = never>(
-    aoCumprir?: ((valor: Resultado) => A | PromiseLike<A>) | null,
-    aoFalhar?: ((motivo: unknown) => B | PromiseLike<B>) | null,
+  then<A = Result, B = never>(
+    toFulfill?: ((value: Result) => A | PromiseLike<A>) | null,
+    toFail?: ((motivo: unknown) => B | PromiseLike<B>) | null,
   ): Promise<A | B> {
     this.resultado ??= Promise.resolve().then(() => {
-      const valor = this.ctx.rpc[this.nome];
-      if (typeof valor === "function") {
-        const r = (valor as (args: Record<string, unknown>) => { data?: unknown; error?: unknown })(this.args);
+      const value = this.ctx.rpc[this.nome];
+      if (typeof value === "function") {
+        const r = (value as (args: Record<string, unknown>) => { data?: unknown; error?: unknown })(this.args);
         return { data: r?.data ?? null, error: r?.error ?? null, count: null, status: r?.error ? 400 : 200 };
       }
-      return { data: valor ?? null, error: null, count: null, status: 200 };
+      return { data: value ?? null, error: null, count: null, status: 200 };
     });
-    return this.resultado.then(aoCumprir, aoFalhar);
+    return this.resultado.then(toFulfill, toFail);
   }
 }
 
-function balde(ctx: Contexto, bucket: string) {
-  const registrar = (caminho: string, operacao: string) =>
-    ctx.uploads.push({ bucket, caminho, operacao });
-  const url = (caminho: string) => `https://falso.local/${bucket}/${caminho}`;
+function bucketLocal(ctx: Context, bucket: string) {
+  const record = (pathLocal: string, operation: string) =>
+    ctx.uploads.push({ bucket, caminho: pathLocal, operacao: operation });
+  const url = (pathLocal: string) => `https://falso.local/${bucket}/${pathLocal}`;
   return blindar(
     {
-      async upload(caminho: string, _corpo?: unknown, _opcoes?: unknown) {
-        registrar(caminho, "upload");
-        return { data: { path: caminho, id: randomUUID(), fullPath: `${bucket}/${caminho}` }, error: null };
+      async upload(pathLocal: string, body?: unknown, optionsLocal?: unknown) {
+        record(pathLocal, "upload");
+        return { data: { path: pathLocal, id: randomUUID(), fullPath: `${bucket}/${pathLocal}` }, error: null };
       },
-      async download(caminho: string, _opcoes?: unknown) {
-        registrar(caminho, "download");
+      async download(pathLocal: string, optionsLocal?: unknown) {
+        record(pathLocal, "download");
         return { data: new Blob([new Uint8Array([1, 2, 3])]), error: null };
       },
-      async remove(caminhos: string[]) {
-        for (const c of caminhos) registrar(c, "remove");
-        return { data: caminhos.map((name) => ({ name })), error: null };
+      async remove(paths: string[]) {
+        for (const c of paths) record(c, "remove");
+        return { data: paths.map((name) => ({ name })), error: null };
       },
-      async createSignedUrl(caminho: string, _segundos?: number, _opcoes?: unknown) {
-        registrar(caminho, "createSignedUrl");
-        return { data: { signedUrl: url(caminho) }, error: null };
+      async createSignedUrl(pathLocal: string, seconds?: number, optionsLocal?: unknown) {
+        record(pathLocal, "createSignedUrl");
+        return { data: { signedUrl: url(pathLocal) }, error: null };
       },
-      async createSignedUrls(caminhos: string[], _segundos?: number, _opcoes?: unknown) {
-        for (const c of caminhos) registrar(c, "createSignedUrls");
-        return { data: caminhos.map((path) => ({ path, signedUrl: url(path), error: null })), error: null };
+      async createSignedUrls(paths: string[], seconds?: number, optionsLocal?: unknown) {
+        for (const c of paths) record(c, "createSignedUrls");
+        return { data: paths.map((path) => ({ path, signedUrl: url(path), error: null })), error: null };
       },
-      async createSignedUploadUrl(caminho: string, _opcoes?: unknown) {
-        registrar(caminho, "createSignedUploadUrl");
-        return { data: { signedUrl: url(caminho), token: "falso", path: caminho }, error: null };
+      async createSignedUploadUrl(pathLocal: string, optionsLocal?: unknown) {
+        record(pathLocal, "createSignedUploadUrl");
+        return { data: { signedUrl: url(pathLocal), token: "falso", path: pathLocal }, error: null };
       },
-      getPublicUrl(caminho: string, _opcoes?: unknown) {
-        registrar(caminho, "getPublicUrl");
-        return { data: { publicUrl: url(caminho) } };
+      getPublicUrl(pathLocal: string, optionsLocal?: unknown) {
+        record(pathLocal, "getPublicUrl");
+        return { data: { publicUrl: url(pathLocal) } };
       },
-      async list(prefixo?: string, _opcoes?: unknown) {
-        registrar(prefixo ?? "", "list");
+      async list(prefix?: string, optionsLocal?: unknown) {
+        record(prefix ?? "", "list");
         return { data: [], error: null };
       },
-      async move(origem: string, destino: string) {
-        registrar(origem, "move");
-        registrar(destino, "move");
+      async move(origin: string, destination: string) {
+        record(origin, "move");
+        record(destination, "move");
         return { data: { message: "ok" }, error: null };
       },
-      async copy(origem: string, destino: string) {
-        registrar(origem, "copy");
-        registrar(destino, "copy");
-        return { data: { path: destino }, error: null };
+      async copy(origin: string, destination: string) {
+        record(origin, "copy");
+        record(destination, "copy");
+        return { data: { path: destination }, error: null };
       },
     },
     `storage.from("${bucket}")`,
@@ -415,57 +415,57 @@ export function criarClienteAdminFalso(opts: OpcoesDoFalso): {
   cadeias: CadeiaRegistrada[];
   rpcs: RpcRegistrada[];
   uploads: ArquivoRegistrado[];
-  /** As linhas vivas, por tabela: o que a rota gravou aparece aqui. */
+
   linhas: Record<string, Record<string, unknown>[]>;
 } {
-  const linhas: Record<string, Linha[]> = {};
-  for (const [tabela, lista] of Object.entries(opts.linhas ?? {})) linhas[tabela] = lista.map((l) => ({ ...l }));
-  const ctx: Contexto = {
-    linhas,
+  const rows: Record<string, Row[]> = {};
+  for (const [table, list] of Object.entries(opts.linhas ?? {})) rows[table] = list.map((l) => ({ ...l }));
+  const ctx: Context = {
+    linhas: rows,
     semOrganizacao: new Set(opts.tabelasSemOrganizacao ?? []),
     cadeias: [],
     rpcs: [],
     uploads: [],
     rpc: opts.rpc ?? {},
   };
-  const cliente = blindar(
+  const customer = blindar(
     {
-      from(tabela: string) {
-        const registro: CadeiaRegistrada = { tabela, operacao: "select", filtros: [] };
-        ctx.cadeias.push(registro);
-        return blindar(new Cadeia(ctx, tabela, registro), `from("${tabela}")`);
+      from(table: string) {
+        const recordLocal: CadeiaRegistrada = { tabela: table, operacao: "select", filtros: [] };
+        ctx.cadeias.push(recordLocal);
+        return blindar(new Chain(ctx, table, recordLocal), `from("${table}")`);
       },
-      rpc(nome: string, args: Record<string, unknown> = {}, _opcoes?: unknown) {
-        ctx.rpcs.push({ nome, args: { ...args } });
-        return blindar(new ChamadaRpc(ctx, nome, args), `rpc("${nome}")`);
+      rpc(nameLocal: string, args: Record<string, unknown> = {}, optionsLocal?: unknown) {
+        ctx.rpcs.push({ nome: nameLocal, args: { ...args } });
+        return blindar(new CallRpc(ctx, nameLocal, args), `rpc("${nameLocal}")`);
       },
-      storage: blindar({ from: (bucket: string) => balde(ctx, bucket) }, "storage"),
+      storage: blindar({ from: (bucket: string) => bucketLocal(ctx, bucket) }, "storage"),
       auth: blindar({ admin: blindar({}, "auth.admin") }, "auth"),
     },
     "cliente",
   );
-  return { cliente, cadeias: ctx.cadeias, rpcs: ctx.rpcs, uploads: ctx.uploads, linhas };
+  return { cliente: customer, cadeias: ctx.cadeias, rpcs: ctx.rpcs, uploads: ctx.uploads, linhas: rows };
 }
 
 export function cadeiasForaDaOrganizacao(
   cadeias: CadeiaRegistrada[],
   org: string,
-  opcoes?: { tabelasSemOrganizacao?: readonly string[] },
+  options?: { tabelasSemOrganizacao?: readonly string[] },
 ): CadeiaRegistrada[] {
-  const semOrganizacao = new Set(opcoes?.tabelasSemOrganizacao ?? []);
-  const filtra = (c: CadeiaRegistrada, coluna: string) =>
-    c.filtros.some(([col, valor]) => col === coluna && igual(valor, org));
+  const withoutOrganization = new Set(options?.tabelasSemOrganizacao ?? []);
+  const filters = (c: CadeiaRegistrada, column: string) =>
+    c.filtros.some(([col, value]) => col === column && igual(value, org));
   return cadeias.filter((c) => {
-    if (semOrganizacao.has(c.tabela)) return false;
+    if (withoutOrganization.has(c.tabela)) return false;
     if (c.operacao === "insert" || c.operacao === "upsert") {
-      const payloads = (Array.isArray(c.payload) ? c.payload : [c.payload]) as Linha[];
+      const payloads = (Array.isArray(c.payload) ? c.payload : [c.payload]) as Row[];
       return payloads.some((p) => !p || !igual(p.organization_id, org));
     }
     if (c.operacao === "update") {
-      const p = c.payload as Linha | undefined;
+      const p = c.payload as Row | undefined;
       if (p && "organization_id" in p && !igual(p.organization_id, org)) return true;
     }
-    return !filtra(c, c.tabela === "organizations" ? "id" : "organization_id");
+    return !filters(c, c.tabela === "organizations" ? "id" : "organization_id");
   });
 }
 
@@ -473,18 +473,18 @@ export function cadeiasDeEscrita(cadeias: CadeiaRegistrada[]): CadeiaRegistrada[
   return cadeias.filter((c) => c.operacao !== "select");
 }
 
-const CHAVES_DE_ORGANIZACAO = ["p_org", "p_org_id", "p_organization_id", "organization_id"];
+const KEYS_OF_ORGANIZATION = ["p_org", "p_org_id", "p_organization_id", "organization_id"];
 
-/** Nome de toda RPC que recebeu uma organização diferente de `org`. */
+
 export function rpcsForaDaOrganizacao(rpcs: RpcRegistrada[], org: string): string[] {
   return rpcs
     .filter((r) =>
-      CHAVES_DE_ORGANIZACAO.some((k) => r.args[k] !== undefined && r.args[k] !== null && !igual(r.args[k], org)),
+      KEYS_OF_ORGANIZATION.some((k) => r.args[k] !== undefined && r.args[k] !== null && !igual(r.args[k], org)),
     )
     .map((r) => r.nome);
 }
 
-/** Todo arquivo cujo caminho não tem `org` como um dos segmentos. */
+
 export function arquivosForaDaOrganizacao(uploads: ArquivoRegistrado[], org: string): ArquivoRegistrado[] {
   return uploads.filter((u) => !u.caminho.split("/").includes(org));
 }

@@ -3,76 +3,76 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const ARQUIVO = join(process.cwd(), ".github/workflows/acolhida.yml");
-const LINHAS = readFileSync(ARQUIVO, "utf8").split("\n");
+const FILE = join(process.cwd(), ".github/workflows/acolhida.yml");
+const ROWS = readFileSync(FILE, "utf8").split("\n");
 
-const EFETIVAS = LINHAS.map((l) => (l.trimStart().startsWith("#") ? "" : l));
+const EFETIVAS = ROWS.map((l) => (l.trimStart().startsWith("#") ? "" : l));
 
-const recuo = (l: string) => l.length - l.trimStart().length;
+const indent = (l: string) => l.length - l.trimStart().length;
 
-function blocosRun(): { linha: number; conteudo: string[] }[] {
-  const blocos: { linha: number; conteudo: string[] }[] = [];
+function blocksRun(): { linha: number; conteudo: string[] }[] {
+  const blocks: { linha: number; conteudo: string[] }[] = [];
 
   for (let i = 0; i < EFETIVAS.length; i++) {
     const m = EFETIVAS[i]!.match(/^(\s*)(?:- )?run:(.*)$/);
     if (!m) continue;
 
-    const dentro = recuo(EFETIVAS[i]!);
-    const resto = m[2]!.trim();
+    const inside = indent(EFETIVAS[i]!);
+    const rest = m[2]!.trim();
 
-    // `run: comando` numa linha só — o conteúdo é o próprio resto.
-    if (resto !== "" && !/^[|>][-+]?$/.test(resto)) {
-      blocos.push({ linha: i + 1, conteudo: [resto] });
+
+    if (rest !== "" && !/^[|>][-+]?$/.test(rest)) {
+      blocks.push({ linha: i + 1, conteudo: [rest] });
       continue;
     }
 
-    // Escalar de bloco: vai até a próxima linha não-vazia com recuo <= o da chave.
-    const conteudo: string[] = [];
-    for (let j = i + 1; j < LINHAS.length; j++) {
-      const bruta = LINHAS[j]!;
+
+    const content: string[] = [];
+    for (let j = i + 1; j < ROWS.length; j++) {
+      const bruta = ROWS[j]!;
       if (bruta.trim() === "") {
-        conteudo.push(bruta);
+        content.push(bruta);
         continue;
       }
-      if (recuo(bruta) <= dentro) break;
-      conteudo.push(bruta);
+      if (indent(bruta) <= inside) break;
+      content.push(bruta);
     }
-    blocos.push({ linha: i + 1, conteudo });
+    blocks.push({ linha: i + 1, conteudo: content });
   }
 
-  return blocos;
+  return blocks;
 }
 
-/** As linhas do mapeamento aberto por `chave:` na coluna `col`, uma por entrada. */
-function mapeamento(chave: string, col: number): string[] {
-  const i = EFETIVAS.findIndex((l) => new RegExp(`^ {${col}}${chave}:\\s*$`).test(l));
+
+function mapping(key: string, col: number): string[] {
+  const i = EFETIVAS.findIndex((l) => new RegExp(`^ {${col}}${key}:\\s*$`).test(l));
   if (i === -1) return [];
-  const dentro: string[] = [];
+  const inside: string[] = [];
   for (let j = i + 1; j < EFETIVAS.length; j++) {
     const l = EFETIVAS[j]!;
     if (l.trim() === "") continue;
-    if (recuo(l) <= col) break;
-    dentro.push(l.trim());
+    if (indent(l) <= col) break;
+    inside.push(l.trim());
   }
-  return dentro;
+  return inside;
 }
 
-const runs = blocosRun();
-const textoDosRuns = runs.flatMap((b) => b.conteudo).join("\n");
+const runs = blocksRun();
+const textOfRuns = runs.flatMap((b) => b.conteudo).join("\n");
 
-describe("acolhida: um workflow privilegiado que não toca no código do fork", () => {
-  it("o instrumento está vivo: acha o job, o `run:` e as interpolações do arquivo", () => {
-    expect(LINHAS.length, "linhas lidas de acolhida.yml").toBeGreaterThan(50);
+describe("welcome: a privileged workflow that does not touch the fork code", () => {
+  it("the instrument is alive: finds the job, the `run:` and the interpolations of the file", () => {
+    expect(ROWS.length, "linhas lidas de acolhida.yml").toBeGreaterThan(50);
     expect(runs.length, "blocos `run:` recortados").toBe(1);
     expect(runs[0]!.conteudo.length, "linhas dentro do `run:`").toBeGreaterThan(20);
-    const emEnv = mapeamento("env", 8).filter((l) => l.includes("${{"));
-    expect(emEnv.length, "interpolações lidas no bloco `env:` do passo").toBeGreaterThanOrEqual(4);
+    const inEnv = mapping("env", 8).filter((l) => l.includes("${{"));
+    expect(inEnv.length, "interpolações lidas no bloco `env:` do passo").toBeGreaterThanOrEqual(4);
   });
 
-  it("não baixa uma linha de código: nenhum `uses:`, nenhum `ref:`", () => {
+  it("does not download a line of code: none `uses:`, none `ref:`", () => {
     const usos = EFETIVAS.map((l, i) => ({ l, i }))
       .filter(({ l }) => /^\s*(?:- )?uses:/.test(l))
-      .map(({ i }) => `acolhida.yml:${i + 1} — ${LINHAS[i]!.trim()}`);
+      .map(({ i }) => `acolhida.yml:${i + 1} — ${ROWS[i]!.trim()}`);
 
     expect(
       usos,
@@ -88,25 +88,25 @@ describe("acolhida: um workflow privilegiado que não toca no código do fork", 
       .map(({ i }) => `acolhida.yml:${i + 1}`);
     expect(refs, "`ref:` é a chave que aponta um checkout para o código do PR").toEqual([]);
 
-    const cabecaDoPr = EFETIVAS.map((l, i) => ({ l, i }))
+    const headOfPr = EFETIVAS.map((l, i) => ({ l, i }))
       .filter(({ l }) => /pull_request\.head\.(sha|ref)\b/.test(l))
       .map(({ i }) => `acolhida.yml:${i + 1}`);
-    // `head.repo.full_name` PODE aparecer — é a comparação que detecta fork, e
-    // comparar não é buscar. `head.sha`/`head.ref` só servem para ir buscar.
-    expect(cabecaDoPr, "`head.sha`/`head.ref` só existem para ir buscar o código do PR").toEqual(
+
+
+    expect(headOfPr, "`head.sha`/`head.ref` só existem para ir buscar o código do PR").toEqual(
       [],
     );
   });
 
-  it("a permissão é exatamente `pull-requests: write` — nada mais", () => {
-    const blocos = EFETIVAS.map((l, i) => ({ l, i })).filter(({ l }) => /^\s*permissions:/.test(l));
-    expect(blocos.length, "há exatamente um bloco `permissions:` (no topo do arquivo)").toBe(1);
-    expect(recuo(blocos[0]!.l), "o bloco fica no topo: job novo neste arquivo nasce restrito").toBe(
+  it("the permission is exactly `pull-requests: write` — nothing else", () => {
+    const blocks = EFETIVAS.map((l, i) => ({ l, i })).filter(({ l }) => /^\s*permissions:/.test(l));
+    expect(blocks.length, "há exatamente um bloco `permissions:` (no topo do arquivo)").toBe(1);
+    expect(indent(blocks[0]!.l), "o bloco fica no topo: job novo neste arquivo nasce restrito").toBe(
       0,
     );
 
     expect(
-      mapeamento("permissions", 0),
+      mapping("permissions", 0),
       [
         "O escopo deste token mudou. Declarar o bloco zera tudo que não está citado —",
         "então cada linha aqui é um privilégio novo dado a um evento que QUEM É DE FORA",
@@ -116,7 +116,7 @@ describe("acolhida: um workflow privilegiado que não toca no código do fork", 
     ).toEqual(["pull-requests: write"]);
   });
 
-  it("nenhum dado do PR entra em `run:` — nem dentro de comentário de shell", () => {
+  it("no PR data goes into `run:` — not even inside shell comments", () => {
     const interpoladas = runs.flatMap((b) =>
       b.conteudo
         .map((l, k) => ({ l, k }))
@@ -135,49 +135,49 @@ describe("acolhida: um workflow privilegiado que não toca no código do fork", 
     ).toEqual([]);
   });
 
-  it("dispara só em `opened`, e só em `pull_request_target`", () => {
-    expect(mapeamento("on", 0)).toEqual(["pull_request_target:", "types: [opened]"]);
+  it("fires only on `opened`, and only on `pull_request_target`", () => {
+    expect(mapping("on", 0)).toEqual(["pull_request_target:", "types: [opened]"]);
   });
 
-  it("só acolhe PR de fork, e não fala pelos forks deste repositório", () => {
-    const condicao = EFETIVAS.filter((l) => /^ {4}if:/.test(l)).join("");
-    expect(condicao).toContain(
+  it("only accepts fork PR, and does not speak for the forks of this repository", () => {
+    const condition = EFETIVAS.filter((l) => /^ {4}if:/.test(l)).join("");
+    expect(condition).toContain(
       "github.event.pull_request.head.repo.full_name != github.repository",
     );
-    // Este arquivo vai para a `main` de um produto self-host: sem a guarda de dono,
-    // o fork de cada pessoa herda um bot que fala pela gente no repositório dela.
-    expect(condicao).toContain("github.repository_owner == 'melgarafael'");
+
+
+    expect(condition).toContain("github.repository_owner == 'melgarafael'");
   });
 
-  it("lê os comentários e desiste se a conversa já começou — ANTES de postar", () => {
-    const conteudo = runs[0]!.conteudo;
-    const iLeitura = conteudo.findIndex((l) => /gh api .*\/comments/.test(l));
-    const iAncora = conteudo.findIndex((l) => /grep -qF 'triagem-de-pr:v1:'/.test(l));
-    const iPost = conteudo.findIndex((l) => /--method POST/.test(l));
+  it("read the comments and give up if the conversation has already started — BEFORE posting", () => {
+    const content = runs[0]!.conteudo;
+    const iReading = content.findIndex((l) => /gh api .*\/comments/.test(l));
+    const iAncora = content.findIndex((l) => /grep -qF 'triagem-de-pr:v1:'/.test(l));
+    const iPost = content.findIndex((l) => /--method POST/.test(l));
 
-    expect(iLeitura, "o job lista os comentários existentes").toBeGreaterThanOrEqual(0);
+    expect(iReading, "o job lista os comentários existentes").toBeGreaterThanOrEqual(0);
     expect(iAncora, "o job procura a âncora da triagem").toBeGreaterThanOrEqual(0);
     expect(iPost, "o job posta o comentário").toBeGreaterThanOrEqual(0);
 
-    // A ordem é a propriedade — ter as três chamadas não diz nada se o POST vier
-    // primeiro. Um humano pode ter acolhido (ou já ter dado o veredito) antes.
-    expect(iLeitura, "listar vem antes de procurar a âncora").toBeLessThan(iAncora);
+
+
+    expect(iReading, "listar vem antes de procurar a âncora").toBeLessThan(iAncora);
     expect(iAncora, "procurar a âncora vem antes de postar").toBeLessThan(iPost);
 
-    // E a âncora postada é a canônica da triagem — é ela que a própria releitura
-    // encontra na próxima execução, e é ela que um mantenedor reconhece.
-    expect(textoDosRuns).toContain("<!-- triagem-de-pr:v1:pass=1 -->");
+
+
+    expect(textOfRuns).toContain("<!-- triagem-de-pr:v1:pass=1 -->");
   });
 
-  it("a mensagem continua dizendo as três coisas, e nenhuma delas avalia o PR", () => {
+  it("the message keeps saying all three things, and none of them evaluate the PR", () => {
     expect(
-      textoDosRuns,
+      textOfRuns,
       "a mensagem diz onde olhar o CI: os checks `Required` do próprio PR",
     ).toMatch(/trava o merge[\s\S]*?Required/);
-    expect(textoDosRuns, "os workflows podem estar parados esperando liberação").toMatch(
+    expect(textOfRuns, "os workflows podem estar parados esperando liberação").toMatch(
       /esperando[\s\S]*?libera/,
     );
-    expect(textoDosRuns, "e quando vem o veredito — a promessa que este arquivo faz").toContain(
+    expect(textOfRuns, "e quando vem o veredito — a promessa que este arquivo faz").toContain(
       "um dia útil",
     );
   });

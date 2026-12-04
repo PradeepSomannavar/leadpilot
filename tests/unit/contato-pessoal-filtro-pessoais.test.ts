@@ -6,20 +6,20 @@ import { describe, expect, it } from "vitest";
 import { listContactsHandler } from "@/app/api/v1/contacts/_handler";
 import { contactListQuerySchema } from "@/lib/schemas/contacts";
 
-const RAIZ = process.cwd();
-const fonte = (...partes: string[]) => fs.readFileSync(path.join(RAIZ, ...partes), "utf8");
-const semComentarios = (src: string) =>
+const ROOT = process.cwd();
+const source = (...parts: string[]) => fs.readFileSync(path.join(ROOT, ...parts), "utf8");
+const withoutComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-function contato(id: string, pessoal: boolean) {
+function contact(id: string, personal: boolean) {
   return {
     id,
     organization_id: ORG,
     kind: "person",
     name: null,
-    display_name: pessoal ? "Mãe" : "Client",
+    display_name: personal ? "Mãe" : "Client",
     email: null,
     email_normalized: null,
     phone_number: "+5511999999999",
@@ -27,7 +27,7 @@ function contato(id: string, pessoal: boolean) {
     birthdate: null,
     is_blocked: false,
     blocked_reason: null,
-    is_personal: pessoal,
+    is_personal: personal,
     is_anonymized: false,
     anonymized_at: null,
     is_merged_into: null,
@@ -44,12 +44,12 @@ function contato(id: string, pessoal: boolean) {
   };
 }
 
-function banco() {
-  const linhas = [contato("ct-pessoal", true), contato("ct-livre", false)];
+function database() {
+  const rows = [contact("ct-pessoal", true), contact("ct-livre", false)];
   return {
-    from: (tabela: string) => ({
+    from: (table: string) => ({
       select: () => {
-        if (tabela === "conversations") {
+        if (table === "conversations") {
           const q: {
             eq: () => unknown;
             in: () => unknown;
@@ -61,9 +61,9 @@ function banco() {
           };
           return q;
         }
-        const filtros: Array<(r: Record<string, unknown>) => boolean> = [];
+        const filters: Array<(r: Record<string, unknown>) => boolean> = [];
         const q: {
-          eq: (coluna: string, valor: unknown) => unknown;
+          eq: (column: string, value: unknown) => unknown;
           is: () => unknown;
           or: () => unknown;
           contains: () => unknown;
@@ -71,8 +71,8 @@ function banco() {
           limit: () => unknown;
           then: (ok: (v: unknown) => unknown) => unknown;
         } = {
-          eq: (coluna, valor) => {
-            filtros.push((r) => r[coluna] === valor);
+          eq: (column, value) => {
+            filters.push((r) => r[column] === value);
             return q;
           },
           is: () => q,
@@ -82,8 +82,8 @@ function banco() {
           limit: () => q,
           then: (ok) =>
             Promise.resolve({
-              data: linhas.filter((r) =>
-                filtros.every((f) => f(r as unknown as Record<string, unknown>)),
+              data: rows.filter((r) =>
+                filters.every((f) => f(r as unknown as Record<string, unknown>)),
               ),
               error: null,
             }).then(ok),
@@ -102,50 +102,50 @@ function ctx() {
   } as never;
 }
 
-describe("lista padrão exclui; ?pessoais=true lista só pessoais", () => {
-  it("padrão: pessoal não aparece, o normal aparece", async () => {
-    const r = await listContactsHandler(banco(), ctx(), {});
+describe("default list excludes; ?personals=true personals-only list", () => {
+  it("default: personal does not appear, normal appears", async () => {
+    const r = await listContactsHandler(database(), ctx(), {});
     expect(r.contacts.map((c) => c.id)).toEqual(["ct-livre"]);
   });
 
-  it("pessoais=true: SÓ pessoais", async () => {
-    const r = await listContactsHandler(banco(), ctx(), { pessoais: true });
+  it("personal=true: personal ONLY", async () => {
+    const r = await listContactsHandler(database(), ctx(), { pessoais: true });
     expect(r.contacts.map((c) => c.id)).toEqual(["ct-pessoal"]);
   });
 
-  it("pessoais=false explícito comporta-se como o padrão", async () => {
-    const r = await listContactsHandler(banco(), ctx(), { pessoais: false });
+  it("personal=false explicit behaves like the default", async () => {
+    const r = await listContactsHandler(database(), ctx(), { pessoais: false });
     expect(r.contacts.map((c) => c.id)).toEqual(["ct-livre"]);
   });
 });
 
-describe("o schema entende os dois mundos (URL e MCP)", () => {
-  it("ausente = excluir (o padrão da lista e do MCP search)", () => {
+describe("the schema understands both worlds (URL and MCP)", () => {
+  it("missing = delete (the default for the list and MCP search)", () => {
     expect(contactListQuerySchema.parse({}).pessoais).toBe(false);
   });
 
-  it('"true"/"false" da URL decidem de verdade', () => {
+  it('"true"/"false" of the URL really decide', () => {
     expect(contactListQuerySchema.parse({ pessoais: "true" }).pessoais).toBe(true);
     expect(contactListQuerySchema.parse({ pessoais: "false" }).pessoais).toBe(false);
   });
 
-  it("boolean de verdade (MCP direto) também vale", () => {
+  it("real boolean (direct MCP) is also valid", () => {
     expect(contactListQuerySchema.parse({ pessoais: true }).pessoais).toBe(true);
   });
 
-  it("valor inventado é 422, não silêncio", () => {
+  it("invented value is 422, not silence", () => {
     expect(contactListQuerySchema.safeParse({ pessoais: "sim" }).success).toBe(false);
   });
 });
 
-describe("o parâmetro atravessa a rota e o hook", () => {
-  it("a rota GET repassa ?pessoais ao handler", () => {
-    const src = semComentarios(fonte("app", "api", "v1", "contacts", "route.ts"));
+describe("the parameter traverses the route and the hook", () => {
+  it("the GET route passes personal data to the handler", () => {
+    const src = withoutComments(source("app", "api", "v1", "contacts", "route.ts"));
     expect(src).toMatch(/pessoais/);
   });
 
-  it("o hook manda ?pessoais=true só quando ligado", () => {
-    const src = semComentarios(fonte("hooks", "contacts", "useContactList.ts"));
+  it("the hook sends ?personals=true only when connected", () => {
+    const src = withoutComments(source("hooks", "contacts", "useContactList.ts"));
     expect(src).toMatch(/pessoais/);
     expect(src).toMatch(/qs\.set\("pessoais", "true"\)/);
   });

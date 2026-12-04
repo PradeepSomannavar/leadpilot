@@ -8,7 +8,7 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: 
 
 import { LIMITE_DA_RECONCILIACAO, rodadaDaCobranca } from "./rodada";
 
-interface Mundo {
+interface World {
   reconciliaveis: Array<{ organization_id: string; relida_em: string | null; precisa_reler: boolean }>;
   todas: string[];
   planos: Array<{ id: string; teto_ia_usd_cents: number }>;
@@ -16,80 +16,80 @@ interface Mundo {
   orgs: Array<{ id: string; status: string; locale: string | null }>;
   gasto: Record<string, number>;
 }
-let m: Mundo;
-let banco: BancoFalso;
+let m: World;
+let database: BancoFalso;
 
-function responder(c: Cadeia): Resposta {
+function reply(c: Cadeia): Resposta {
   if (c.tabela === "cobranca_planos") return { data: m.planos };
   if (c.tabela === "organizations") return { data: m.orgs };
   if (valorDoFiltro(c, "in", "plano_id") !== undefined) return { data: m.assinaturasDePlano };
   return { data: m.todas.map((organization_id) => ({ organization_id })) };
 }
-function rpc(nome: string, args: Record<string, unknown>): Resposta {
-  if (nome === "fn_cobranca_reconciliaveis") return { data: m.reconciliaveis };
-  if (nome === "fn_gasto_de_ia_do_mes") return { data: m.gasto[String(args.p_org)] ?? 0 };
+function rpc(name: string, args: Record<string, unknown>): Resposta {
+  if (name === "fn_cobranca_reconciliaveis") return { data: m.reconciliaveis };
+  if (name === "fn_gasto_de_ia_do_mes") return { data: m.gasto[String(args.p_org)] ?? 0 };
   return { data: true };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   m = { reconciliaveis: [], todas: [], planos: [], assinaturasDePlano: [], orgs: [], gasto: {} };
-  banco = bancoFalso(responder, rpc);
+  database = bancoFalso(reply, rpc);
   h.sincronizar.mockResolvedValue({ tipo: "aplicada", estado: "ativa", mudou: false, acao: "nada" });
   h.aplicarRegua.mockResolvedValue("nada");
 });
 
-const rodar = () => rodadaDaCobranca(banco.cliente as never);
-const orgsSincronizadas = () => h.sincronizar.mock.calls.map((c) => c[1]);
+const run = () => rodadaDaCobranca(database.cliente as never);
+const orgsSynchronized = () => h.sincronizar.mock.calls.map((c) => c[1]);
 
-describe("rodadaDaCobranca", () => {
-  it("⭐ relê só quem precisa, nunca lida primeiro, no máximo 50", async () => {
+describe("Billing round", () => {
+  it("⭐ Rereads only necessary subscriptions, never-read first, at most 50", async () => {
     m.reconciliaveis = [
       ...Array.from({ length: 58 }, (_, i) => ({ organization_id: `lida-${i}`, relida_em: new Date(Date.UTC(2026, 9, 1, i)).toISOString(), precisa_reler: true })),
       { organization_id: "nunca", relida_em: null, precisa_reler: true },
       { organization_id: "fresca", relida_em: new Date().toISOString(), precisa_reler: false },
     ];
-    const r = await rodar();
-    expect(orgsSincronizadas()).toHaveLength(LIMITE_DA_RECONCILIACAO);
-    expect(orgsSincronizadas()[0]).toBe("nunca");
-    expect(orgsSincronizadas()[1]).toBe("lida-0");
-    expect(orgsSincronizadas()).not.toContain("fresca");
+    const r = await run();
+    expect(orgsSynchronized()).toHaveLength(LIMITE_DA_RECONCILIACAO);
+    expect(orgsSynchronized()[0]).toBe("nunca");
+    expect(orgsSynchronized()[1]).toBe("lida-0");
+    expect(orgsSynchronized()).not.toContain("fresca");
     expect(r.relidas).toBe(50);
   });
 
-  it("⭐ leitura que falha na reconciliação não deixa a régua rodar para essa empresa", async () => {
+  it("⭐ A failed reconciliation read prevents dunning for that company", async () => {
     m.reconciliaveis = [{ organization_id: "A", relida_em: null, precisa_reler: true }];
     m.todas = ["A", "B"];
     h.sincronizar.mockResolvedValue({ tipo: "falhou", erro: "provedor_fora", transitorio: true });
-    const r = await rodar();
+    const r = await run();
     expect(h.aplicarRegua.mock.calls.map((c) => c[1])).toEqual(["B"]);
     expect(r.falhas).toBe(1);
   });
 
-  it("régua só com o banco para quem não foi relido, e as contagens saem por ação", async () => {
+  it("Database-only dunning for companies not reread returns counts by action", async () => {
     m.reconciliaveis = [{ organization_id: "A", relida_em: null, precisa_reler: true }];
     m.todas = ["A", "B", "C", "D"];
     h.sincronizar.mockResolvedValue({ tipo: "aplicada", estado: "em_atraso", mudou: false, acao: "suspender" });
     h.aplicarRegua.mockImplementation(async (_db: unknown, org: string) => ({ B: "avisar", C: "reativar", D: "cancelar_no_provedor" })[org] ?? "nada");
-    expect(await rodar()).toEqual({ relidas: 1, falhas: 0, avisos: 1, suspensas: 1, reativadas: 1, canceladas: 1, avisosDeIa: 0 });
+    expect(await run()).toEqual({ relidas: 1, falhas: 0, avisos: 1, suspensas: 1, reativadas: 1, canceladas: 1, avisosDeIa: 0 });
   });
 
-  it("⭐ empresa sem provedor na fila: a ação da régua que sincronizar já executou entra no resumo", async () => {
+  it("⭐ A providerless queued company includes the dunning action already executed by synchronization in the summary", async () => {
     m.reconciliaveis = [{ organization_id: "A", relida_em: null, precisa_reler: true }];
     h.sincronizar.mockResolvedValue({ tipo: "sem_provedor", acao: "suspender" });
-    expect(await rodar()).toMatchObject({ relidas: 0, falhas: 0, suspensas: 1 });
+    expect(await run()).toMatchObject({ relidas: 0, falhas: 0, suspensas: 1 });
   });
 
-  it("a falha de uma empresa não derruba a rodada", async () => {
+  it("One company's failure does not abort the round", async () => {
     m.todas = ["A", "B"];
     h.aplicarRegua.mockImplementation(async (_db: unknown, org: string) => {
       if (org === "A") throw new Error("boom");
       return "avisar";
     });
-    expect(await rodar()).toMatchObject({ falhas: 1, avisos: 1 });
+    expect(await run()).toMatchObject({ falhas: 1, avisos: 1 });
   });
 
-  it("aviso de 80% da IA: só empresa operante, entre 80% e 100% do teto, com o gasto no texto", async () => {
+  it("80% AI notice: only operational companies between 80% and 100% of the cap, with spend in text", async () => {
     m.planos = [{ id: "p1", teto_ia_usd_cents: 1000 }];
     m.assinaturasDePlano = [
       { organization_id: "A", plano_id: "p1" },
@@ -102,10 +102,10 @@ describe("rodadaDaCobranca", () => {
       { id: "C", status: "active", locale: "pt-BR" },
     ];
     m.gasto = { A: 850, B: 900, C: 1000 };
-    const r = await rodar();
-    const avisos = banco.rpcs.filter((x) => x.nome === "fn_cobranca_avisar_teto_de_ia");
-    expect(avisos.map((a) => a.args.p_org)).toEqual(["A"]);
-    expect(String(avisos[0]?.args.p_corpo)).toContain("This month the company has already used US$ 8.50 of the US$ 10.00 included in the plan.");
+    const r = await run();
+    const notices = database.rpcs.filter((x) => x.nome === "fn_cobranca_avisar_teto_de_ia");
+    expect(notices.map((a) => a.args.p_org)).toEqual(["A"]);
+    expect(String(notices[0]?.args.p_corpo)).toContain("This month the company has already used US$ 8.50 of the US$ 10.00 included in the plan.");
     expect(r.avisosDeIa).toBe(1);
   });
 });

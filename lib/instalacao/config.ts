@@ -1,15 +1,15 @@
-/** A configuração da INSTALAÇÃO: banco primeiro, `.env` como piso. */
+
 import { byteaToBuffer, bufToBytea, decryptKey, encryptKey } from "@/lib/crypto/aes_gcm";
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { precisaSemear, resolver, type EstadoDaLinha, type Fonte } from "./config-resolve";
 
-// ⚠️ O nome da tabela é escrito por EXTENSO em cada `.from()`, e não numa
-// constante, de propósito.
 
-/** O que a linha traz do banco. O envelope só é aberto aqui dentro. */
-interface LinhaCrua {
+
+
+
+interface RawRow {
   chave: string;
   valor: string | null;
   ciphertext: string | null;
@@ -25,109 +25,103 @@ export interface ValorDaInstalacao {
   readonly fonte: Fonte;
 }
 
-/** O que a TELA pode ver. Note o que não está aqui: o valor. */
+
 export interface EstadoParaTela {
   readonly chave: string;
   readonly fonte: Fonte;
   readonly configurado: boolean;
   readonly last4: string | null;
   readonly ehSegredo: boolean;
-  /** Preenchido só para knob — segredo nunca devolve valor. */
+
   readonly valorVisivel: string | null;
 }
 
-function doAmbiente(chave: string): string | null {
-  const fonte = env as unknown as Record<string, unknown>;
-  const bruto = fonte[chave] ?? process.env[chave];
-  return typeof bruto === "string" ? bruto : null;
+function ofEnvironment(key: string): string | null {
+  const source = env as unknown as Record<string, unknown>;
+  const raw = source[key] ?? process.env[key];
+  return typeof raw === "string" ? raw : null;
 }
 
-function aviso(chave: string, o_que: string, erro: unknown) {
-  // Logger estruturado do projeto: nunca o valor, só a chave e o motivo.
+function notice(key: string, oThat: string, error: unknown) {
+
   console.warn(
-    `[instalacao/config] ${o_que} para "${chave}" — usando o .env. ` +
-      `${erro instanceof Error ? erro.message : String(erro)}`,
+    `[instalacao/config] ${oThat} para "${key}" — usando o .env. ` +
+      `${error instanceof Error ? error.message : String(error)}`,
   );
 }
 
-/**
- * Abre o envelope. Devolve `null` — nunca lança — quando a chave de cifra não
- * está configurada ou o envelope não abre.
- */
-function abrirEnvelope(linha: LinhaCrua): string | null {
-  if (!linha.ciphertext || !linha.iv || !linha.tag) return null;
+
+function openEnvelope(row: RawRow): string | null {
+  if (!row.ciphertext || !row.iv || !row.tag) return null;
   try {
     return decryptKey({
-      ciphertext: byteaToBuffer(linha.ciphertext),
-      iv: byteaToBuffer(linha.iv),
-      tag: byteaToBuffer(linha.tag),
+      ciphertext: byteaToBuffer(row.ciphertext),
+      iv: byteaToBuffer(row.iv),
+      tag: byteaToBuffer(row.tag),
     });
-  } catch (erro) {
-    aviso(linha.chave, "the stored secret didn't open", erro);
+  } catch (error) {
+    notice(row.chave, "the stored secret didn't open", error);
     return null;
   }
 }
 
-function emClaro(linha: LinhaCrua): EstadoDaLinha {
+function plaintext(row: RawRow): EstadoDaLinha {
   return {
-    valor: linha.eh_segredo ? abrirEnvelope(linha) : linha.valor,
-    semeadoDoEnv: linha.semeado_do_env,
+    valor: row.eh_segredo ? openEnvelope(row) : row.valor,
+    semeadoDoEnv: row.semeado_do_env,
   };
 }
 
-async function lerLinha(chave: string): Promise<LinhaCrua | null | "erro"> {
+async function readRow(key: string): Promise<RawRow | null | "erro"> {
   try {
     const { data, error } = await createAdminClient()
       .from("platform_config")
       .select("chave, valor, ciphertext, iv, tag, last4, eh_segredo, semeado_do_env")
-      .eq("chave", chave)
-      // Fora da deduplicação de `fetch` do Next dentro de um render: sem o `signal`,
-      // uma 2ª leitura do MESMO render, feita depois de uma escrita ter invalidado o
-      // memo, recebe a resposta de ANTES dela e a memoiza. O porquê inteiro está em
-      // `lerLinha` de `lib/branding/instalacao.ts` (#1218). Nunca é abortado.
+      .eq("chave", key)
+
+
+
+
       .abortSignal(new AbortController().signal)
       .maybeSingle();
     if (error) {
-      // `42P01` é o rollback pela outra ponta: imagem nova sobre schema velho,
-      // o que acontece quando o baseline ainda não foi aplicado. Degrada igual.
-      aviso(chave, "the database refused the read", error.message);
+
+
+      notice(key, "the database refused the read", error.message);
       return "erro";
     }
-    return (data as LinhaCrua | null) ?? null;
-  } catch (erro) {
-    aviso(chave, "reading the database failed", erro);
+    return (data as RawRow | null) ?? null;
+  } catch (error) {
+    notice(key, "reading the database failed", error);
     return "erro";
   }
 }
 
-/**
- * O valor em vigor para uma chave — o que o código deve chamar em vez de
- * `env.X` quando a chave é configurável pela tela.
- */
-export async function valorDaInstalacao(chave: string): Promise<ValorDaInstalacao> {
-  const linha = await lerLinha(chave);
-  if (linha === "erro") {
-    const doEnv = doAmbiente(chave);
-    return resolver(null, doEnv);
+
+export async function valorDaInstalacao(key: string): Promise<ValorDaInstalacao> {
+  const row = await readRow(key);
+  if (row === "erro") {
+    const ofEnv = ofEnvironment(key);
+    return resolver(null, ofEnv);
   }
-  return resolver(linha ? emClaro(linha) : null, doAmbiente(chave));
+  return resolver(row ? plaintext(row) : null, ofEnvironment(key));
 }
 
 /** O estado de uma chave para a tela — sem nunca devolver segredo. */
 export async function estadoParaTela(
-  chave: string,
-  ehSegredo: boolean,
+  key: string,
+  isSecret: boolean,
 ): Promise<EstadoParaTela> {
-  const linha = await lerLinha(chave);
-  const cru = linha === "erro" ? null : linha;
-  const { valor, fonte } = resolver(cru ? emClaro(cru) : null, doAmbiente(chave));
+  const row = await readRow(key);
+  const raw = row === "erro" ? null : row;
+  const { valor: value, fonte: source } = resolver(raw ? plaintext(raw) : null, ofEnvironment(key));
   return {
-    chave,
-    fonte,
-    configurado: valor !== null,
-    last4: cru?.last4 ?? (valor !== null && ehSegredo ? valor.slice(-4) : null),
-    ehSegredo,
-    valorVisivel: ehSegredo ? null : valor,
+    chave: key,
+    fonte: source,
+    configurado: value !== null,
+    last4: raw?.last4 ?? (value !== null && isSecret ? value.slice(-4) : null),
+    ehSegredo: isSecret,
+    valorVisivel: isSecret ? null : value,
   };
 }
 
@@ -135,123 +129,114 @@ export type ResultadoDaEscrita =
   | { ok: true }
   | { ok: false; motivo: "sem_chave_de_cifra" | "banco_recusou"; detalhe: string };
 
-/**
- * Grava pela tela. Zera `semeado_do_env` — a partir daqui o `.env` não
- * sobrescreve mais, inclusive se o valor for apagado depois.
- */
+
 export async function gravarPelaTela(
-  chave: string,
-  valor: string,
-  opcoes: { ehSegredo: boolean; ator: string | null },
+  key: string,
+  value: string,
+  options: { ehSegredo: boolean; ator: string | null },
 ): Promise<ResultadoDaEscrita> {
-  const linha: Record<string, unknown> = {
-    chave,
-    eh_segredo: opcoes.ehSegredo,
+  const row: Record<string, unknown> = {
+    chave: key,
+    eh_segredo: options.ehSegredo,
     semeado_do_env: false,
-    updated_by: opcoes.ator,
+    updated_by: options.ator,
     updated_at: new Date().toISOString(),
   };
 
-  if (opcoes.ehSegredo) {
+  if (options.ehSegredo) {
     try {
-      const envelope = encryptKey(valor);
-      linha.ciphertext = bufToBytea(envelope.ciphertext);
-      linha.iv = bufToBytea(envelope.iv);
-      linha.tag = bufToBytea(envelope.tag);
-      linha.last4 = envelope.last4;
-      linha.valor = null;
-    } catch (erro) {
+      const envelope = encryptKey(value);
+      row.ciphertext = bufToBytea(envelope.ciphertext);
+      row.iv = bufToBytea(envelope.iv);
+      row.tag = bufToBytea(envelope.tag);
+      row.last4 = envelope.last4;
+      row.valor = null;
+    } catch (error) {
       return {
         ok: false,
         motivo: "sem_chave_de_cifra",
-        detalhe: erro instanceof Error ? erro.message : String(erro),
+        detalhe: error instanceof Error ? error.message : String(error),
       };
     }
   } else {
-    linha.valor = valor;
-    linha.ciphertext = null;
-    linha.iv = null;
-    linha.tag = null;
-    linha.last4 = null;
+    row.valor = value;
+    row.ciphertext = null;
+    row.iv = null;
+    row.tag = null;
+    row.last4 = null;
   }
 
   try {
-    // `upsert` e nunca `update`: a linha pode não existir ainda, e um `update`
-    // que casa zero linhas devolve sucesso sem ter escrito nada — armadilha que …
-    const { error } = await createAdminClient().from("platform_config").upsert(linha, { onConflict: "chave" });
+
+
+    const { error } = await createAdminClient().from("platform_config").upsert(row, { onConflict: "chave" });
     if (error) return { ok: false, motivo: "banco_recusou", detalhe: error.message };
     return { ok: true };
-  } catch (erro) {
+  } catch (error) {
     return {
       ok: false,
       motivo: "banco_recusou",
-      detalhe: erro instanceof Error ? erro.message : String(erro),
+      detalhe: error instanceof Error ? error.message : String(error),
     };
   }
 }
 
-/**
- * Volta ao padrão: apaga a linha e deixa o `.env` responder de novo (e poder
- * semear outra vez). É por isso que `delete` está no grant da tabela.
- */
-export async function voltarAoAmbiente(chave: string): Promise<ResultadoDaEscrita> {
+
+export async function voltarAoAmbiente(key: string): Promise<ResultadoDaEscrita> {
   try {
-    const { error } = await createAdminClient().from("platform_config").delete().eq("chave", chave);
+    const { error } = await createAdminClient().from("platform_config").delete().eq("chave", key);
     if (error) return { ok: false, motivo: "banco_recusou", detalhe: error.message };
     return { ok: true };
-  } catch (erro) {
+  } catch (error) {
     return {
       ok: false,
       motivo: "banco_recusou",
-      detalhe: erro instanceof Error ? erro.message : String(erro),
+      detalhe: error instanceof Error ? error.message : String(error),
     };
   }
 }
 
-/**
- * Grava SÓ se a chave ainda não tem linha, e devolve o valor que ficou — o
- * gravado agora ou o que outra escrita pôs antes.
- */
+
 export async function gravarSeAusente(
-  chave: string,
-  valor: string,
-  opcoes: { ehSegredo: boolean },
+  key: string,
+  value: string,
+  options: { ehSegredo: boolean },
 ): Promise<string | null> {
-  const linha: Record<string, unknown> = {
-    chave,
-    eh_segredo: opcoes.ehSegredo,
+  const row: Record<string, unknown> = {
+    chave: key,
+    eh_segredo: options.ehSegredo,
     semeado_do_env: false,
   };
-  if (opcoes.ehSegredo) {
+  if (options.ehSegredo) {
     try {
-      const envelope = encryptKey(valor);
-      linha.ciphertext = bufToBytea(envelope.ciphertext);
-      linha.iv = bufToBytea(envelope.iv);
-      linha.tag = bufToBytea(envelope.tag);
-      linha.last4 = envelope.last4;
-    } catch (erro) {
-      aviso(chave, "no encryption key, nothing saved", erro);
+      const envelope = encryptKey(value);
+      row.ciphertext = bufToBytea(envelope.ciphertext);
+      row.iv = bufToBytea(envelope.iv);
+      row.tag = bufToBytea(envelope.tag);
+      row.last4 = envelope.last4;
+    } catch (error) {
+      notice(key, "no encryption key, nothing saved", error);
       return null;
     }
   } else {
-    linha.valor = valor;
+    row.valor = value;
   }
   try {
     const { error } = await createAdminClient()
       .from("platform_config")
-      .upsert(linha, { onConflict: "chave", ignoreDuplicates: true });
+      .upsert(row, { onConflict: "chave", ignoreDuplicates: true });
     if (error) {
-      aviso(chave, "the database refused the write", error.message);
+      notice(key, "the database refused the write", error.message);
       return null;
     }
-  } catch (erro) {
-    aviso(chave, "the write failed", erro);
+  } catch (error) {
+    notice(key, "the write failed", error);
     return null;
   }
-  const gravada = await lerLinha(chave);
-  if (gravada === null || gravada === "erro") return null;
-  return emClaro(gravada)?.valor ?? null;
+  const stored = await readRow(key);
+  if (stored === null || stored === "erro") return null;
+  return plaintext(stored)?.valor ?? null;
 }
 
-/** Reexportado para quem semeia a partir do `.env` na primeira leitura. */
+
 export { precisaSemear };

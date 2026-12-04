@@ -7,17 +7,17 @@ import type { ReactNode } from "react";
 const h = vi.hoisted(() => ({ post: vi.fn() }));
 
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: h.post } }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
-// O Link real exige contexto de roteador para prefetch; aqui interessa o
-// destino gravado no href, não a navegação.
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
+
+
 vi.mock("next/link", () => ({
   default: ({
     children,
     href,
     className,
-    ...resto
+    ...rest
   }: { children: ReactNode; href: string; className?: string } & Record<string, unknown>) => (
-    <a href={href} className={className} {...resto}>
+    <a href={href} className={className} {...rest}>
       {children}
     </a>
   ),
@@ -25,7 +25,7 @@ vi.mock("next/link", () => ({
 
 import { AcervoSearch } from "@/components/inbox/AcervoSearch";
 
-const TRECHO = {
+const EXCERPT = {
   chunk_id: "chunk-1",
   knowledge_source_id: "fonte-1",
   source_name: "Exchange policy",
@@ -33,16 +33,16 @@ const TRECHO = {
   similarity: 0.87,
 };
 
-const RESPOSTA = {
+const ANSWER = {
   data: {
-    trechos: [TRECHO],
+    trechos: [EXCERPT],
     melhorSimilaridade: 0.87,
     motivo: null,
     acervo: { fontes: 3, limiar: 0.4 },
   },
 };
 
-const VAZIO = {
+const EMPTY = {
   data: {
     trechos: [],
     melhorSimilaridade: null,
@@ -62,23 +62,23 @@ afterEach(() => {
   h.post.mockReset();
 });
 
-describe("consulta ao acervo pelo operador", () => {
-  it("pergunta pela rota que já existe e devolve o trecho com a fonte", async () => {
-    h.post.mockResolvedValue(RESPOSTA);
+describe("consultation of the collection by the operator", () => {
+  it("asks for the route that already exists and returns the section with the source", async () => {
+    h.post.mockResolvedValue(ANSWER);
 
     render(<AcervoSearch podeAbrirFonte />);
     perguntar();
 
     await waitFor(() => expect(screen.getByTestId("acervo-trechos")).toBeInTheDocument());
-    expect(screen.getByText(TRECHO.content)).toBeInTheDocument();
-    expect(screen.getByText(TRECHO.source_name)).toBeInTheDocument();
+    expect(screen.getByText(EXCERPT.content)).toBeInTheDocument();
+    expect(screen.getByText(EXCERPT.source_name)).toBeInTheDocument();
     expect(h.post).toHaveBeenCalledWith("/api/v1/ai/knowledge/busca", {
       pergunta: "posso trocar depois de 20 dias?",
     });
   });
 
-  it("quem pode abrir a biblioteca chega ao material pelo trecho", async () => {
-    h.post.mockResolvedValue(RESPOSTA);
+  it("whoever can open the library reaches the material through the section", async () => {
+    h.post.mockResolvedValue(ANSWER);
 
     render(<AcervoSearch podeAbrirFonte />);
     perguntar();
@@ -87,19 +87,19 @@ describe("consulta ao acervo pelo operador", () => {
     expect(link).toHaveAttribute("href", "/app/ai/knowledge/sources/fonte-1");
   });
 
-  it("quem só consulta vê o nome da fonte e NÃO um link que dá 403", async () => {
-    h.post.mockResolvedValue(RESPOSTA);
+  it("those who only consult see the name of the source and NOT a link that gives 403", async () => {
+    h.post.mockResolvedValue(ANSWER);
 
     render(<AcervoSearch />);
     perguntar();
 
     await screen.findByTestId("acervo-trechos");
-    expect(screen.getByTestId("acervo-fonte")).toHaveTextContent(TRECHO.source_name);
+    expect(screen.getByTestId("acervo-fonte")).toHaveTextContent(EXCERPT.source_name);
     expect(screen.queryByTestId("acervo-fonte-link")).toBeNull();
   });
 
-  it("vazio diz que a base não tem — não diz que deu erro", async () => {
-    h.post.mockResolvedValue(VAZIO);
+  it("empty says that the base does not have it — it does not say that there was an error", async () => {
+    h.post.mockResolvedValue(EMPTY);
 
     render(<AcervoSearch podeAbrirFonte />);
     perguntar();
@@ -110,7 +110,7 @@ describe("consulta ao acervo pelo operador", () => {
     expect(screen.queryByTestId("acervo-erro")).toBeNull();
   });
 
-  it("erro de leitura mostra o motivo que a rota deu, não um genérico", async () => {
+  it("reading error shows the reason the route gave, not a generic", async () => {
     h.post.mockRejectedValue(
       new ApiError(500, "internal_error", undefined, "req-1", "Could not read the library."),
     );
@@ -118,26 +118,26 @@ describe("consulta ao acervo pelo operador", () => {
     render(<AcervoSearch podeAbrirFonte />);
     perguntar();
 
-    const erro = await screen.findByTestId("acervo-erro");
-    expect(erro).toHaveTextContent("Could not read the library.");
-    // E sem resultado ao lado: "vazio" e "falhou" não podem chegar juntos.
+    const error = await screen.findByTestId("acervo-erro");
+    expect(error).toHaveTextContent("Could not read the library.");
+
     expect(screen.queryByTestId("acervo-motivo")).toBeNull();
   });
 
-  it("envelope sem frase (só o código) não vaza código cru para a tela", async () => {
+  it("envelope without phrase (just the code) does not leak raw code to the screen", async () => {
     h.post.mockRejectedValue(new ApiError(503, "unavailable", undefined, "req-2"));
 
     render(<AcervoSearch podeAbrirFonte />);
     perguntar();
 
-    const erro = await screen.findByTestId("acervo-erro");
-    expect(erro).toHaveTextContent("I couldn't query the library.");
-    expect(erro).not.toHaveTextContent("unavailable");
+    const error = await screen.findByTestId("acervo-erro");
+    expect(error).toHaveTextContent("I couldn't query the library.");
+    expect(error).not.toHaveTextContent("unavailable");
   });
 
-  it("resposta sem envelope (proxy, HTML de erro) não mostra o corpo cru nem o status", async () => {
-    // É assim que `lib/api/client.ts` monta o erro quando o corpo não é o
-    // envelope da casa: `message` vira o corpo ou `HTTP <status>`.
+  it("response without envelope (proxy, error HTML) does not show raw body or status", async () => {
+
+
     h.post.mockRejectedValue(
       new ApiError(502, "internal_error", undefined, "req-3", "HTTP 502", true),
     );
@@ -145,8 +145,8 @@ describe("consulta ao acervo pelo operador", () => {
     render(<AcervoSearch podeAbrirFonte />);
     perguntar();
 
-    const erro = await screen.findByTestId("acervo-erro");
-    expect(erro).toHaveTextContent("I couldn't query the library.");
-    expect(erro).not.toHaveTextContent("HTTP 502");
+    const error = await screen.findByTestId("acervo-erro");
+    expect(error).toHaveTextContent("I couldn't query the library.");
+    expect(error).not.toHaveTextContent("HTTP 502");
   });
 });

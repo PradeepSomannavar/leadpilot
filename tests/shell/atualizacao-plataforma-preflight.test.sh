@@ -40,10 +40,10 @@ grep -q 'devlikeapro/waha:noweb-arm-2026.7.2 linux/arm64' "$TMP/probes"
 test "$WAHA_IMAGE" = devlikeapro/waha:latest-2026.7.2
 reject 'canal móvel não é update versionado' preflight_plataforma_atualizacao stable linux/arm64
 
-# O updater decide no-op/downgrade antes do preflight. Uma atualização real
-# recusada em ARM64 não pode ter feito backup, checkout ou tocado no banco. O
-# cron do agente e o GoTrue (signup/SMTP) ficam no passo 0, antes da decisão de
-# versão, de propósito: o "só convite" tem de chegar mesmo quando o update recusa.
+# The updater decides no-op/downgrade before preflight. A real update declined
+# on ARM64 cannot have been backed up, checked out, or touched the database.
+# The agent's cron and GoTrue (signup/SMTP) are in step 0, before the version
+# decision, on purpose: "só convite" has to arrive even when the update refuses.
 updater="$(<"$ROOT/hostgator-setup-kit/update.sh")"
 before="${updater%%if \[ \"\$PLATAFORMA_HOST\" = linux/arm64 \] && *! preflight_plataforma_atualizacao *}"
 test "$before" != "$updater" || { echo '✗ update.sh não chama preflight_plataforma_atualizacao só no ARM64'; exit 1; }
@@ -62,9 +62,9 @@ case "$after" in
 esac
 echo '✓ update real em ARM64 consulta plataformas antes de efeitos'
 
-# O escape da #1955 (DESKCOMM_BUILD_LOCAL) não pode sumir no ARM64: com o
-# registro fora, é justamente ele que deixa atualizar. Roda o `if` REAL do
-# update.sh, com `refuse` trocado por uma saída que o teste enxerga.
+# The escape of #1955 (DESKCOMM_BUILD_LOCAL) cannot disappear in ARM64:
+# with the registry out, it is precisely it that lets it update. Runs the
+# REAL `if` of update.sh, with `refuse` replaced by an output that the test sees.
 guarda="$(sed -n '/^if \[ "\$PLATAFORMA_HOST" = linux\/arm64 \]/,/^fi$/p' "$ROOT/hostgator-setup-kit/update.sh")"
 [ -n "$guarda" ] || { echo '✗ não achei a guarda de plataforma no update.sh'; exit 1; }
 roda_guarda() ( refuse() { exit 3; }; PLATAFORMA_HOST=linux/arm64 TARGET_TAG=v1.66.1; eval "$guarda" )
@@ -113,10 +113,10 @@ cmp -s "$TMP/instalacao/.env" "$TMP/env-antes" || { echo '✗ bootstrap escreveu
 ! grep -q segredo-que-nao-pode-sair "$TMP/cli-out" || { echo '✗ segredo apareceu na saída'; exit 1; }
 echo '✓ bootstrap legado só lê e não divulga segredo'
 
-# O update.sh carrega estes arquivos juntos, e em bash a ÚLTIMA definição de um
-# nome vence sem aviso. O merge com a #1955 produziu exatamente isso: dois
-# `preflight_atualizacao` no _common.sh, e o do ARM64 (2 argumentos, motivo no
-# stderr) calou o preflight geral que o update.sh chama com 1 argumento.
+# update.sh loads these files together, and in bash the LAST definition of a
+# name expires without warning. The merge with #1955 produced exactly that: two
+# `preflight_atualizacao` in _common.sh, and the one in ARM64 (2 arguments, reason
+# in stderr) shut down the general preflight that update.sh calls with 1 argument.
 dup="$(cat "$ROOT"/hostgator-setup-kit/{_i18n,_manifestos,_common,_supabase-images,manutencao}.sh \
   | grep -oE '^[A-Za-z_][A-Za-z0-9_]*\(\)' | sort | uniq -d)"
 [ -z "$dup" ] || { echo "✗ função definida duas vezes no kit: $dup"; exit 1; }

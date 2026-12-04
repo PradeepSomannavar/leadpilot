@@ -47,37 +47,37 @@ describe("NavHub", () => {
     },
   };
 
-  it("apresenta a IA nas três etapas da jornada, na ordem", () => {
+  it("presents AI in the three stages of the journey, in order", () => {
     render(<NavHub modulosLigados={[]} group="ia" isPlatformAdmin role={null} title="AI agent" subtitle="" />);
-    const secoes = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.trim());
-    expect(secoes).toEqual(["Set up the agent", "Teach the agent", "Monitor the agent"]);
+    const sections = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.trim());
+    expect(sections).toEqual(["Set up the agent", "Teach the agent", "Monitor the agent"]);
   });
 
-  it("desenterra Conhecimento, que só existia atrás das abas", () => {
+  it("unearths Knowledge, which only existed behind the flaps", () => {
     render(<NavHub modulosLigados={[]} group="ia" isPlatformAdmin role={null} title="AI agent" subtitle="" />);
     const link = screen.getByRole("link", { name: /Knowledge/ });
     expect(link).toHaveAttribute("href", "/app/ai/knowledge/sources");
   });
 
-  it("cada card explica para que serve — é o que o sidebar não cabe dizer", () => {
+  it("each card explains what it is for — that's what the sidebar doesn't say", () => {
     render(<NavHub modulosLigados={[]} group="ia" isPlatformAdmin role={null} title="AI agent" subtitle="" />);
     const link = screen.getByRole("link", { name: /Knowledge/ });
     expect(link.textContent).toMatch(/The materials the agent checks before answering about your business\./i);
   });
 
-  it("mostra também o que já está no sidebar — é inventário, não sobra", () => {
+  it("It also shows what's already in the sidebar — it's inventory, there's no leftovers", () => {
     render(<NavHub modulosLigados={[]} group="ia" isPlatformAdmin role={null} title="AI agent" subtitle="" />);
     expect(screen.getByRole("link", { name: /Agents/ })).toBeTruthy();
   });
 
-  it("o viewer vê Extensões e Dados externos; a seção aparece filtrada, sem API Tokens nem LGPD", () => {
+  it("the viewer sees Extensions and External Data; the section appears filtered, without API Tokens or LGPD", () => {
     render(
       <NavHub modulosLigados={["banco_externo"]} group="organizacao" isPlatformAdmin={false} role="viewer" title="Org" subtitle="" />,
     );
-    const secoes = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.trim());
-    expect(secoes).toContain("Your account");
-    expect(secoes).toContain("Your company");
-    expect(secoes).toContain("Data and access");
+    const sections = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.trim());
+    expect(sections).toContain("Your account");
+    expect(sections).toContain("Your company");
+    expect(sections).toContain("Data and access");
     expect(screen.getByRole("link", { name: /Extensions/ })).toHaveAttribute(
       "href",
       "/app/extensions",
@@ -90,7 +90,7 @@ describe("NavHub", () => {
     expect(screen.queryByRole("link", { name: /LGPD/ })).toBeNull();
   });
 
-  it("a porta do banco externo só existe com o módulo ligado na instalação (doc 37)", () => {
+  it("the external seat door only exists with the module connected during installation (doc 37)", () => {
     render(
       <NavHub group="organizacao" isPlatformAdmin={false} role="admin" title="Org" subtitle="" modulosLigados={[]} />,
     );
@@ -101,8 +101,8 @@ describe("NavHub", () => {
     render(
       <NavHub group="organizacao" isPlatformAdmin={false} role="viewer" title="Org" subtitle="" modulosLigados={[]} />,
     );
-    const secoes = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.trim());
-    expect(secoes).not.toContain("Data and access");
+    const sections = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.trim());
+    expect(sections).not.toContain("Data and access");
     cleanup();
 
     render(
@@ -121,7 +121,7 @@ describe("NavHub", () => {
     );
   });
 
-  it("a porta de Propostas no hub do CRM some com a capacidade desligada e volta ligada", () => {
+  it("the Proposals port in the CRM hub disappears with the capacity turned off and comes back on", () => {
     render(
       <NavHub group="crm" isPlatformAdmin={false} role="admin" title="CRM" subtitle="" modulosLigados={[]} capacidadesLigadas={[]} />,
     );
@@ -142,17 +142,17 @@ describe("NavHub", () => {
     expect(screen.getByRole("link", { name: /Proposals/ })).toHaveAttribute("href", "/app/proposals");
   });
 
-  it("agrupa os cards sob a própria seção, não numa lista solta", () => {
+  it("groups cards under their own section, not in a loose list", () => {
     render(<NavHub modulosLigados={[]} group="ia" isPlatformAdmin role={null} title="AI agent" subtitle="" />);
-    const ensinar = screen.getByRole("region", { name: "Teach the agent" });
-    expect(within(ensinar).getByRole("link", { name: /Memory/ })).toBeTruthy();
-    expect(within(ensinar).queryByRole("link", { name: /Credentials/ })).toBeNull();
+    const teach = screen.getByRole("region", { name: "Teach the agent" });
+    expect(within(teach).getByRole("link", { name: /Memory/ })).toBeTruthy();
+    expect(within(teach).queryByRole("link", { name: /Credentials/ })).toBeNull();
   });
 
 
 
 
-  it("expõe falha de leitura das contribuições sem derrubar o hub do CRM", () => {
+  it("exposes failure to read contributions without bringing down the CRM hub", () => {
     render(
       <NavHub modulosLigados={[]}
         group="crm"

@@ -3,13 +3,13 @@ import { fail } from "@/lib/api/wrappers";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 
-interface Opcoes {
+interface Options {
   requestId: string;
   idioma?: Idioma;
   headers?: HeadersInit;
-  /** A recusa por tamanho no vocabulário da rota, JÁ traduzida. */
+
   acimaDoTeto?: string;
-  /** Código de erro do 413 quando a rota já tinha contrato próprio. */
+
   codigo?: string;
 }
 
@@ -17,70 +17,70 @@ export type CorpoComTeto = { ok: true; corpo: Response } | { ok: false; response
 
 export async function lerCorpoComTeto(
   req: Request,
-  teto: number,
-  opcoes: Opcoes,
+  cap: number,
+  options: Options,
 ): Promise<CorpoComTeto> {
-  const { requestId, headers } = opcoes;
-  const t = (texto: string) => traduzir(texto, opcoes.idioma ?? IDIOMA_PADRAO);
-  const recusa = (response: Response): CorpoComTeto => ({ ok: false, response });
-  const grande = () =>
-    recusa(
+  const { requestId, headers } = options;
+  const t = (text: string) => traduzir(text, options.idioma ?? IDIOMA_PADRAO);
+  const refusal = (response: Response): CorpoComTeto => ({ ok: false, response });
+  const large = () =>
+    refusal(
       fail(
-        opcoes.codigo ?? "payload_too_large",
-        opcoes.acimaDoTeto ?? t("The upload exceeds the maximum accepted size."),
+        options.codigo ?? "payload_too_large",
+        options.acimaDoTeto ?? t("The upload exceeds the maximum accepted size."),
         413,
         { requestId, headers },
       ),
     );
 
-  const bruto = req.headers.get("content-length");
-  let limite = teto;
-  if (bruto !== null) {
-    if (!/^\d+$/.test(bruto.trim())) {
-      return recusa(
+  const raw = req.headers.get("content-length");
+  let limit = cap;
+  if (raw !== null) {
+    if (!/^\d+$/.test(raw.trim())) {
+      return refusal(
         fail("invalid_request", t("The declared upload size is invalid."), 400, {
           requestId,
           headers,
         }),
       );
     }
-    limite = Number(bruto.trim());
-    if (limite > teto) return grande();
+    limit = Number(raw.trim());
+    if (limit > cap) return large();
   }
 
-  const partes: Uint8Array[] = [];
-  let lidos = 0;
+  const parts: Uint8Array[] = [];
+  let readValues = 0;
   if (req.body) {
-    const leitor = req.body.getReader();
+    const reader = req.body.getReader();
     try {
       while (true) {
-        const { done, value } = await leitor.read();
+        const { done, value } = await reader.read();
         if (done) break;
-        lidos += value.byteLength;
-        if (lidos > limite) {
-          await leitor.cancel().catch(() => undefined);
-          return grande();
+        readValues += value.byteLength;
+        if (readValues > limit) {
+          await reader.cancel().catch(() => undefined);
+          return large();
         }
-        partes.push(value);
+        parts.push(value);
       }
     } catch {
-      return recusa(
+      return refusal(
         fail("invalid_request", t("Failed to read the uploaded file."), 400, { requestId, headers }),
       );
     }
   }
 
-  const bytes = new Uint8Array(lidos);
-  let posicao = 0;
-  for (const parte of partes) {
-    bytes.set(parte, posicao);
-    posicao += parte.byteLength;
+  const bytes = new Uint8Array(readValues);
+  let position = 0;
+  for (const part of parts) {
+    bytes.set(part, position);
+    position += part.byteLength;
   }
-  const tipo = req.headers.get("content-type");
+  const type = req.headers.get("content-type");
   return {
     ok: true,
     corpo: new Response(bytes, {
-      headers: tipo ? { "content-type": tipo } : undefined,
+      headers: type ? { "content-type": type } : undefined,
     }),
   };
 }

@@ -3,20 +3,20 @@ import { describe, expect, it } from "vitest";
 import { arquivoDeFluxoSchema, problemasDoArquivo, zodNoIdioma } from "@/lib/followup/portabilidade";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
 
-const ARQUIVO_DE_OUTRO_FORMATO = { format: "outro", version: 1, flow: {} };
+const FILE_OF_OTHER_FORMATO = { format: "outro", version: 1, flow: {} };
 
-/** As palavras das mensagens genéricas do Zod sem locale (inglês). */
-const PALAVRA_EM_INGLES = /\b(Invalid|expected|received)\b/;
 
-describe("importar fluxo: os problemas saem no idioma de quem lê", () => {
-  it.each(IDIOMAS)("%s tem locale do Zod, e nenhuma linha fica em inglês", (idioma) => {
-    const r = arquivoDeFluxoSchema.safeParse(ARQUIVO_DE_OUTRO_FORMATO, zodNoIdioma(idioma));
+const WORD_IN_ENGLISH = /\b(Invalid|expected|received)\b/;
+
+describe("import flow: problems come out in the language of the reader", () => {
+  it.each(IDIOMAS)("%s has Zod locale, and no lines are in English", (idioma) => {
+    const r = arquivoDeFluxoSchema.safeParse(FILE_OF_OTHER_FORMATO, zodNoIdioma(idioma));
     expect(r.success).toBe(false);
     if (!r.success) {
-      const problemas = problemasDoArquivo(r.error);
-      expect(problemas.length).toBeGreaterThan(0);
-      // Em inglês, a mensagem genérica do Zod em inglês é a certa.
-      if (idioma !== "en") expect(problemas.filter((linha) => PALAVRA_EM_INGLES.test(linha))).toEqual([]);
+      const problems = problemasDoArquivo(r.error);
+      expect(problems.length).toBeGreaterThan(0);
+
+      if (idioma !== "en") expect(problems.filter((row) => WORD_IN_ENGLISH.test(row))).toEqual([]);
     }
   });
 });

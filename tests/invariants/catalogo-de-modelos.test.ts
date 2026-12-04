@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-interface LinhaDeModelo {
+interface RowOfTemplate {
   provider: string;
   model_id: string;
   entrada: number;
   saida: number;
 }
 
-function modelosDoCatalogo(): LinhaDeModelo[] {
+function templatesOfCatalog(): RowOfTemplate[] {
   const out = sql(
     `select provider || '|' || model_id || '|' ||
             coalesce(input_price_per_million_cents::text, 'null') || '|' ||
@@ -23,33 +23,33 @@ function modelosDoCatalogo(): LinhaDeModelo[] {
     .map((l) => l.trim())
     .filter(Boolean)
     .map((l) => {
-      const [provider, model_id, entrada, saida] = l.split("|");
+      const [provider, model_id, entry, output] = l.split("|");
       return {
         provider: provider!,
         model_id: model_id!,
-        entrada: Number(entrada),
-        saida: Number(saida),
+        entrada: Number(entry),
+        saida: Number(output),
       };
     });
 }
 
-describe("catálogo de modelos", () => {
-  it("não vem vazio (guarda de vacuidade)", () => {
-    expect(modelosDoCatalogo().length).toBeGreaterThan(0);
+describe("model catalog", () => {
+  it("does not come empty (vacuity guard)", () => {
+    expect(templatesOfCatalog().length).toBeGreaterThan(0);
   });
 
-  it("cada provedor tem EXATAMENTE um padrão", () => {
-    // O índice parcial UNIQUE garante "no máximo um". Zero também quebra: a tela
-    // abriria sem nada pré-selecionado e o self-hoster teria de adivinhar.
+  it("each provider has EXACTLY one standard", () => {
+
+
     const out = sql(
       `select provider || '=' || count(*) from public.ai_models
         where is_default_for_provider group by provider order by provider;`,
     );
-    const padroes = out.split("\n").map((l) => l.trim()).filter(Boolean);
-    expect(padroes.sort()).toEqual(["anthropic=1", "google=1", "openai=1"]);
+    const defaults = out.split("\n").map((l) => l.trim()).filter(Boolean);
+    expect(defaults.sort()).toEqual(["anthropic=1", "google=1", "openai=1"]);
   });
 
-  it("o padrão de cada provedor não está depreciado", () => {
+  it("each provider's default is not deprecated", () => {
     const out = sql(
       `select provider from public.ai_models
         where is_default_for_provider and deprecated_at is not null;`,
@@ -57,16 +57,16 @@ describe("catálogo de modelos", () => {
     expect(out.trim()).toBe("");
   });
 
-  it("todo modelo do catálogo tem preço nos dois lados", () => {
-    const semPreco = modelosDoCatalogo().filter(
+  it("every model in the catalog has a price on both sides", () => {
+    const withoutPrice = templatesOfCatalog().filter(
       (m) => !Number.isFinite(m.entrada) || !Number.isFinite(m.saida),
     );
-    expect(semPreco.map((m) => m.model_id)).toEqual([]);
+    expect(withoutPrice.map((m) => m.model_id)).toEqual([]);
   });
 
-  it("o preço da tela é o MESMO que a conta usa", () => {
-    // A divergência que este par existe para pegar: escolher na tela por um
-    // preço e ser cobrado por outro.
+  it("the price of the screen is the SAME as the account uses", () => {
+
+
     const out = sql(
       `select m.model_id || ': catalogo=' ||
               m.input_price_per_million_cents || '/' || m.output_price_per_million_cents ||
@@ -82,7 +82,7 @@ describe("catálogo de modelos", () => {
     expect(out.trim(), `divergência de preço entre ai_models e ai_pricing:\n${out}`).toBe("");
   });
 
-  it("o preço dos modelos do catálogo vem do catálogo, não da cura automática", () => {
+  it("the price of catalog models comes from the catalog, not from automatic curing", () => {
     const out = sql(
       `select m.model_id || ' (preço veio de: ' || coalesce(p.notes, '(sem linha)') || ')'
          from public.ai_models m
@@ -106,9 +106,9 @@ describe("catálogo de modelos", () => {
     ).toBe("");
   });
 
-  it("a geração corrente dos três provedores está no catálogo", () => {
-    const ids = new Set(modelosDoCatalogo().map((m) => m.model_id));
-    for (const esperado of [
+  it("the current generation of the three providers is in the catalog", () => {
+    const ids = new Set(templatesOfCatalog().map((m) => m.model_id));
+    for (const expected of [
       "claude-opus-5",
       "claude-sonnet-5",
       "claude-haiku-5-5",
@@ -124,11 +124,11 @@ describe("catálogo de modelos", () => {
       "gemini-3.5-flash",
       "gemini-3.5-flash-lite",
     ]) {
-      expect(ids.has(esperado), `${esperado} ausente do catálogo`).toBe(true);
+      expect(ids.has(expected), `${expected} ausente do catálogo`).toBe(true);
     }
   });
 
-  it("Gemini 3.5 Flash-Lite pode ser selecionado e validado para ferramentas e visão", () => {
+  it("Gemini 3.5 Flash-Lite can be selected and validated for tools and vision", () => {
     const out = sql(
       `select provider || '|' || model_id || '|' || supports_tools || '|' ||
               supports_vision || '|' || is_default_for_provider

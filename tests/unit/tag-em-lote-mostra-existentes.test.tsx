@@ -20,7 +20,7 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
-// ── Mocks só do caso do PONTO DE USO (a página do funil) ────────────────────
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   usePathname: () => "/app/pipelines/p-1",
@@ -49,7 +49,7 @@ vi.mock("@/components/kanban/KanbanBoard", () => ({
   },
 }));
 
-function renderBarra() {
+function renderBar() {
   return render(
     <BulkActionBar
       selectedIds={["l-1", "l-2"]}
@@ -61,21 +61,21 @@ function renderBarra() {
   );
 }
 
-const FUNIL_LEVE = {
+const PIPELINE_LIGHT = {
   id: "p-1",
   name: "Pipeline",
   vocabulary: null,
   settings: {},
 } as unknown as Pipeline;
-const ETAPAS = [
+const STAGES = [
   { id: "e-1", name: "Prospecting", position: 0, is_won: false, is_lost: false },
 ] as unknown as Stage[];
 
 beforeEach(() => mutate.mockReset());
 
-describe("BulkActionBar — tag em lote", () => {
-  it("o menu mostra as tags existentes e clicar aplica a escolhida aos selecionados", async () => {
-    renderBarra();
+describe("BulkActionBar — batch tag", () => {
+  it("the menu shows the existing tags and clicking applies the chosen one to the selected ones", async () => {
+    renderBar();
     await userEvent.click(screen.getByRole("button", { name: /tag/i }));
 
     const google = await screen.findByRole("menuitem", { name: "google" });
@@ -89,29 +89,29 @@ describe("BulkActionBar — tag em lote", () => {
     );
   });
 
-  it("digitar filtra as tags existentes", async () => {
-    renderBarra();
+  it("typing filters existing tags", async () => {
+    renderBar();
     await userEvent.click(screen.getByRole("button", { name: /tag/i }));
     await screen.findByRole("menuitem", { name: "vip" });
 
-    const campo = screen.getByPlaceholderText("new tag") as HTMLInputElement;
-    await userEvent.type(campo, "goo");
+    const field = screen.getByPlaceholderText("new tag") as HTMLInputElement;
+    await userEvent.type(field, "goo");
 
-    expect(campo.value).toBe("goo");
+    expect(field.value).toBe("goo");
     expect(screen.getByRole("menuitem", { name: "google" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "vip" })).toBeNull();
   });
 
-  it("⭐ digitar uma tag NOVA que começa como uma existente aplica a digitada, não a do menu", async () => {
-    renderBarra();
+  it("⭐ typing a NEW tag that starts as an existing one applies the one entered, not the one in the menu", async () => {
+    renderBar();
     await userEvent.click(screen.getByRole("button", { name: /tag/i }));
     await screen.findByRole("menuitem", { name: "vip" });
 
-    const campo = screen.getByPlaceholderText("new tag") as HTMLInputElement;
-    await userEvent.type(campo, "verão");
-    expect(campo.value).toBe("verão");
+    const field = screen.getByPlaceholderText("new tag") as HTMLInputElement;
+    await userEvent.type(field, "verão");
+    expect(field.value).toBe("verão");
 
-    await userEvent.type(campo, "{Enter}");
+    await userEvent.type(field, "{Enter}");
     expect(mutate).toHaveBeenCalledWith(
       { action: "tag", lead_ids: ["l-1", "l-2"], params: { add: ["verão"] } },
       expect.anything(),
@@ -119,8 +119,8 @@ describe("BulkActionBar — tag em lote", () => {
   });
 });
 
-describe("a página do funil ENTREGA as tags do quadro à barra", () => {
-  it("as tags dos leads do quadro chegam ao menu de tag em lote", async () => {
+describe("the funnel page DELIVERS the frame tags to the bar", () => {
+  it("board leads tags arrive in batch tag menu", async () => {
     const { PipelinePageClient } = await import("@/app/app/pipelines/[id]/_client");
     render(
       <PipelinePageClient
@@ -128,8 +128,8 @@ describe("a página do funil ENTREGA as tags do quadro à barra", () => {
         initialName="Pipeline"
         role="admin"
         funis={[]}
-        funilInicial={FUNIL_LEVE}
-        etapasIniciais={ETAPAS}
+        funilInicial={PIPELINE_LIGHT}
+        etapasIniciais={STAGES}
       />,
     );
 

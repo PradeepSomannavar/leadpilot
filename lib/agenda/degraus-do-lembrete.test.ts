@@ -9,35 +9,35 @@ import {
 } from "./degraus-do-lembrete";
 
 const H = 60 * 60_000;
-const COMECA = new Date("2026-11-10T17:00:00.000Z"); // 14h em São Paulo
-const MARCADO = new Date("2026-11-06T13:00:00.000Z");
-const DEGRAUS = [1440, 60];
+const STARTS = new Date("2026-11-10T17:00:00.000Z");
+const BOOKED = new Date("2026-11-06T13:00:00.000Z");
+const STEPS = [1440, 60];
 
-function degrau(agora: Date, ja: LembreteJaReivindicado[] = [], comeca = COMECA, marcadoEm: Date | null = MARCADO) {
-  return degrauDoDonoAgora({ agora, comeca, degraus: DEGRAUS, marcadoEm, jaReivindicados: ja });
+function step(now: Date, already: LembreteJaReivindicado[] = [], starts = STARTS, bookedAt: Date | null = BOOKED) {
+  return degrauDoDonoAgora({ agora: now, comeca: starts, degraus: STEPS, marcadoEm: bookedAt, jaReivindicados: already });
 }
 
-describe("linkDaReuniao", () => {
-  it("Meet pronto com https devolve o link", () => {
+describe("meeting link", () => {
+  it("ready Meet with https returns the link", () => {
     expect(
       linkDaReuniao({ location_kind: "google_meet", meeting_state: "ready", meeting_url: "https://meet.google.com/abc-defg-hij" }),
     ).toEqual({ estado: "pronto", url: "https://meet.google.com/abc-defg-hij" });
   });
 
-  it("Meet pendente NÃO promete a URL, mesmo que a coluna tenha alguma", () => {
+  it("pending Meet does NOT promise a URL even when the column contains one", () => {
     expect(
       linkDaReuniao({ location_kind: "google_meet", meeting_state: "pending", meeting_url: "https://meet.google.com/x" }),
     ).toEqual({ estado: "pendente", url: null });
   });
 
-  it("Meet que falhou ou foi cancelado fica indisponível", () => {
+  it("failed or cancelled Meet stays unavailable", () => {
     expect(linkDaReuniao({ location_kind: "google_meet", meeting_state: "failed", meeting_url: null }).estado).toBe("indisponivel");
     expect(linkDaReuniao({ location_kind: "google_meet", meeting_state: "cancelled", meeting_url: null }).estado).toBe(
       "indisponivel",
     );
   });
 
-  it("presencial não tem link; video_link com https é o próprio link", () => {
+  it("in-person has no link; video_link with https is the link itself", () => {
     expect(linkDaReuniao({ location_kind: "in_person", meeting_state: "not_requested", meeting_url: null })).toEqual({
       estado: "nao_e_meet",
       url: null,
@@ -48,76 +48,76 @@ describe("linkDaReuniao", () => {
     });
   });
 
-  it("URL sem https não vira link (nada de javascript: ou http cru na mensagem)", () => {
+  it("a non-https URL does not become a link (no javascript: or raw http in messages)", () => {
     expect(linkDaReuniao({ location_kind: "google_meet", meeting_state: "ready", meeting_url: "javascript:alert(1)" }).url).toBeNull();
   });
 });
 
-describe("esperaPeloLink", () => {
-  const pendente = { estado: "pendente" as const, url: null };
-  it("espera enquanto falta mais que o limite para começar", () => {
-    expect(esperaPeloLink(pendente, COMECA, new Date(COMECA.getTime() - H))).toBe(true);
+describe("wait for the link", () => {
+  const pending = { estado: "pendente" as const, url: null };
+  it("waits while the start is farther away than the limit", () => {
+    expect(esperaPeloLink(pending, STARTS, new Date(STARTS.getTime() - H))).toBe(true);
   });
   it(`a ${ESPERA_PELO_LINK_ATE_MIN} min do início sai mesmo sem link`, () => {
-    expect(esperaPeloLink(pendente, COMECA, new Date(COMECA.getTime() - ESPERA_PELO_LINK_ATE_MIN * 60_000))).toBe(false);
+    expect(esperaPeloLink(pending, STARTS, new Date(STARTS.getTime() - ESPERA_PELO_LINK_ATE_MIN * 60_000))).toBe(false);
   });
-  it("link pronto ou presencial nunca espera", () => {
-    expect(esperaPeloLink({ estado: "pronto", url: "https://meet.google.com/a" }, COMECA, MARCADO)).toBe(false);
-    expect(esperaPeloLink({ estado: "nao_e_meet", url: null }, COMECA, MARCADO)).toBe(false);
+  it("a ready link or in-person appointment never waits", () => {
+    expect(esperaPeloLink({ estado: "pronto", url: "https://meet.google.com/a" }, STARTS, BOOKED)).toBe(false);
+    expect(esperaPeloLink({ estado: "nao_e_meet", url: null }, STARTS, BOOKED)).toBe(false);
   });
 });
 
-describe("degrauDoDonoAgora", () => {
-  it("cedo demais: nenhum degrau", () => {
-    expect(degrau(new Date(COMECA.getTime() - 25 * H))).toBeNull();
+describe("owner reminder step due now", () => {
+  it("too early: no step", () => {
+    expect(step(new Date(STARTS.getTime() - 25 * H))).toBeNull();
   });
 
-  it("24 h antes sai o de 1 dia; 1 h antes sai o de 1 hora", () => {
-    expect(degrau(new Date(COMECA.getTime() - 24 * H))).toBe(1440);
-    expect(degrau(new Date(COMECA.getTime() - H))).toBe(60);
+  it("24 h before sends the day reminder; 1 h before sends the hour reminder", () => {
+    expect(step(new Date(STARTS.getTime() - 24 * H))).toBe(1440);
+    expect(step(new Date(STARTS.getTime() - H))).toBe(60);
   });
 
-  it("os dois vencidos juntos (cron parado) saem como UM: o mais próximo do início", () => {
-    expect(degrau(new Date(COMECA.getTime() - 30 * 60_000))).toBe(60);
+  it("both overdue together (stopped cron) send as ONE: the closest to the start", () => {
+    expect(step(new Date(STARTS.getTime() - 30 * 60_000))).toBe(60);
   });
 
-  it("depois do início não sai nada", () => {
-    expect(degrau(new Date(COMECA.getTime() + 60_000))).toBeNull();
+  it("nothing sends after the start", () => {
+    expect(step(new Date(STARTS.getTime() + 60_000))).toBeNull();
   });
 
-  it("marcada 3 h antes: a véspera venceu antes da marcação e não sai; a de 1 h sai", () => {
-    const marcado = new Date(COMECA.getTime() - 3 * H);
-    expect(degrau(new Date(COMECA.getTime() - 2 * H), [], COMECA, marcado)).toBeNull();
-    expect(degrau(new Date(COMECA.getTime() - H), [], COMECA, marcado)).toBe(60);
+  it("booked 3 h before: the previous-day step was due before booking and does not send; the 1 h step sends", () => {
+    const booked = new Date(STARTS.getTime() - 3 * H);
+    expect(step(new Date(STARTS.getTime() - 2 * H), [], STARTS, booked)).toBeNull();
+    expect(step(new Date(STARTS.getTime() - H), [], STARTS, booked)).toBe(60);
   });
 
-  it("depois de a véspera sair, a de 1 h continua saindo", () => {
-    const ja = [{ degrau: 1440, inicio: COMECA.toISOString(), status: "enviado", enviadoEm: new Date(COMECA.getTime() - 24 * H).toISOString() }];
-    expect(degrau(new Date(COMECA.getTime() - H), ja)).toBe(60);
+  it("after the previous-day reminder sends, the 1 h reminder still sends", () => {
+    const already = [{ degrau: 1440, inicio: STARTS.toISOString(), status: "enviado", enviadoEm: new Date(STARTS.getTime() - 24 * H).toISOString() }];
+    expect(step(new Date(STARTS.getTime() - H), already)).toBe(60);
   });
 
-  it("remarcação 30 min para frente depois da véspera: NÃO manda outra véspera logo em seguida (anti-rajada)", () => {
-    const enviadoEm = new Date(COMECA.getTime() - 24 * H);
-    const ja = [{ degrau: 1440, inicio: COMECA.toISOString(), status: "enviado", enviadoEm: enviadoEm.toISOString() }];
-    const novo = new Date(COMECA.getTime() + 30 * 60_000);
-    expect(degrau(new Date(enviadoEm.getTime() + 31 * 60_000), ja, novo, enviadoEm)).toBeNull();
+  it("rescheduling 30 min forward after the previous-day reminder does NOT send another immediately (burst prevention)", () => {
+    const sentAt = new Date(STARTS.getTime() - 24 * H);
+    const already = [{ degrau: 1440, inicio: STARTS.toISOString(), status: "enviado", enviadoEm: sentAt.toISOString() }];
+    const newValue = new Date(STARTS.getTime() + 30 * 60_000);
+    expect(step(new Date(sentAt.getTime() + 31 * 60_000), already, newValue, sentAt)).toBeNull();
   });
 
-  it("remarcação para outro dia: a data nova ganha a própria véspera", () => {
-    const enviadoEm = new Date(COMECA.getTime() - 24 * H);
-    const ja = [{ degrau: 1440, inicio: COMECA.toISOString(), status: "enviado", enviadoEm: enviadoEm.toISOString() }];
-    const novo = new Date(COMECA.getTime() + 48 * H);
-    const remarcadoEm = new Date(COMECA.getTime() - 20 * H);
-    expect(degrau(new Date(novo.getTime() - 24 * H), ja, novo, remarcadoEm)).toBe(1440);
+  it("rescheduling to another day gives the new date its own previous-day reminder", () => {
+    const sentAt = new Date(STARTS.getTime() - 24 * H);
+    const already = [{ degrau: 1440, inicio: STARTS.toISOString(), status: "enviado", enviadoEm: sentAt.toISOString() }];
+    const newValue = new Date(STARTS.getTime() + 48 * H);
+    const rescheduledAt = new Date(STARTS.getTime() - 20 * H);
+    expect(step(new Date(newValue.getTime() - 24 * H), already, newValue, rescheduledAt)).toBe(1440);
   });
 
-  it("degrau inválido do tipo (zero, negativo, repetido) é ignorado", () => {
+  it("ignores invalid type steps (zero, negative, duplicate)", () => {
     expect(
       degrauDoDonoAgora({
-        agora: new Date(COMECA.getTime() - H),
-        comeca: COMECA,
+        agora: new Date(STARTS.getTime() - H),
+        comeca: STARTS,
         degraus: [0, -5, 60, 60],
-        marcadoEm: MARCADO,
+        marcadoEm: BOOKED,
         jaReivindicados: [],
       }),
     ).toBe(60);

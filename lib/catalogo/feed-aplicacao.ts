@@ -4,9 +4,9 @@ import type { CamposDoProduto, PlanoDaRodada } from "@/lib/catalogo/feed";
 import { apagarDoBucket } from "@/lib/catalogo/fotos-no-bucket";
 import { guardarFotosPorUrl } from "@/lib/catalogo/fotos-por-url";
 
-/** APLICAR O PLANO — a única parte da sincronização que ESCREVE no catálogo. */
 
-/** O que a tabela `catalog_products` recebe de uma criação pelo feed. */
+
+
 export interface LinhaDoProduto {
   id: string;
   organization_id: string;
@@ -22,24 +22,21 @@ export interface LinhaDoProduto {
   quantidade?: number;
 }
 
-/** O que o UPDATE aceita. `ativo: true` = o produto voltou ao feed. */
+
 export interface CamposDoUpdate {
   nome?: string;
   descricao?: string;
   preco_cents?: number;
-  /** CAMINHOS no bucket — já baixados, nunca URLs. */
+
   fotos?: string[];
   quantidade?: number;
   ativo?: true;
 }
 
-/**
- * O mínimo que aplicar exige do banco. Cada método devolve `null` quando deu
- * certo e a MENSAGEM do erro quando não deu — o desfecho é por item, e a …
- */
+
 export interface BancoDoFeed {
-  criar(linha: LinhaDoProduto): Promise<string | null>;
-  atualizar(id: string, campos: CamposDoUpdate): Promise<string | null>;
+  criar(row: LinhaDoProduto): Promise<string | null>;
+  atualizar(id: string, fields: CamposDoUpdate): Promise<string | null>;
   desativar(ids: readonly string[]): Promise<string | null>;
 }
 
@@ -57,43 +54,43 @@ export interface ResultadoDaAplicacao {
 
 export interface ContextoDaAplicacao {
   orgId: string;
-  /** A moeda da ORGANIZAÇÃO, nunca a do feed: o feed de uma revenda não manda na moeda da loja. */
+
   moeda: string;
-  t: (texto: string) => string;
-  /** Só para o log de limpeza do bucket; a rota passa o `requestId`. */
+  t: (text: string) => string;
+
   requestId: string;
 }
 
 export async function aplicarPlano(
-  banco: BancoDoFeed,
-  plano: PlanoDaRodada,
+  database: BancoDoFeed,
+  plan: PlanoDaRodada,
   ctx: ContextoDaAplicacao,
 ): Promise<ResultadoDaAplicacao> {
-  const resultado: ResultadoDaAplicacao = { criados: [], atualizados: [], desativados: [], falhas: [] };
+  const result: ResultadoDaAplicacao = { criados: [], atualizados: [], desativados: [], falhas: [] };
 
-  /** Baixa as fotos e devolve os CAMINHOS, ou o motivo da recusa. */
-  const guardarFotos = async (
-    produtoId: string,
+
+  const storePhotos = async (
+    productId: string,
     urls: readonly string[],
   ): Promise<{ ok: true; caminhos: string[] } | { ok: false; motivo: string }> => {
-    const guardadas = await guardarFotosPorUrl({ orgId: ctx.orgId, produtoId, urls, t: ctx.t });
-    if (!guardadas.ok) return { ok: false, motivo: guardadas.motivo };
-    return { ok: true, caminhos: guardadas.caminhos };
+    const saved = await guardarFotosPorUrl({ orgId: ctx.orgId, produtoId: productId, urls, t: ctx.t });
+    if (!saved.ok) return { ok: false, motivo: saved.motivo };
+    return { ok: true, caminhos: saved.caminhos };
   };
 
-  for (const item of plano.criar) {
+  for (const item of plan.criar) {
     const id = randomUUID();
-    let caminhos: string[] | undefined;
+    let paths: string[] | undefined;
     if (item.fotos && item.fotos.length > 0) {
-      const fotos = await guardarFotos(id, item.fotos);
-      if (!fotos.ok) {
-        resultado.falhas.push({ referencia: item.id_externo, motivo: fotos.motivo });
+      const photos = await storePhotos(id, item.fotos);
+      if (!photos.ok) {
+        result.falhas.push({ referencia: item.id_externo, motivo: photos.motivo });
         continue;
       }
-      caminhos = fotos.caminhos;
+      paths = photos.caminhos;
     }
 
-    const erro = await banco.criar({
+    const error = await database.criar({
       id,
       organization_id: ctx.orgId,
       codigo: item.codigo,
@@ -104,66 +101,66 @@ export async function aplicarPlano(
       origem: "feed",
       id_externo: item.id_externo,
       ativo: true,
-      ...(caminhos && caminhos.length > 0 ? { fotos: caminhos } : {}),
+      ...(paths && paths.length > 0 ? { fotos: paths } : {}),
       ...(item.quantidade !== null ? { quantidade: item.quantidade } : {}),
     });
 
-    if (erro !== null) {
-      // Os arquivos já subiram e a linha não existe: sem esta limpeza, um código
-      // repetido deixaria fotos órfãs no bucket pagas por ninguém.
-      if (caminhos && caminhos.length > 0) {
-        await apagarDoBucket(ctx.orgId, id, caminhos, ctx.requestId);
+    if (error !== null) {
+
+
+      if (paths && paths.length > 0) {
+        await apagarDoBucket(ctx.orgId, id, paths, ctx.requestId);
       }
-      resultado.falhas.push({ referencia: item.id_externo, motivo: erro });
+      result.falhas.push({ referencia: item.id_externo, motivo: error });
       continue;
     }
-    resultado.criados.push(item.id_externo);
+    result.criados.push(item.id_externo);
   }
 
-  for (const item of plano.atualizar) {
-    const campos: CamposDoUpdate = {};
-    if (item.campos.nome !== undefined) campos.nome = item.campos.nome;
-    if (item.campos.descricao !== undefined) campos.descricao = item.campos.descricao;
-    if (item.campos.preco_cents !== undefined) campos.preco_cents = item.campos.preco_cents;
-    if (item.campos.quantidade !== undefined) campos.quantidade = item.campos.quantidade;
+  for (const item of plan.atualizar) {
+    const fields: CamposDoUpdate = {};
+    if (item.campos.nome !== undefined) fields.nome = item.campos.nome;
+    if (item.campos.descricao !== undefined) fields.descricao = item.campos.descricao;
+    if (item.campos.preco_cents !== undefined) fields.preco_cents = item.campos.preco_cents;
+    if (item.campos.quantidade !== undefined) fields.quantidade = item.campos.quantidade;
 
     if (item.campos.fotos !== undefined) {
-      const fotos = await guardarFotos(item.id, item.campos.fotos);
-      if (!fotos.ok) {
-        resultado.falhas.push({ referencia: item.id_externo, motivo: fotos.motivo });
+      const photos = await storePhotos(item.id, item.campos.fotos);
+      if (!photos.ok) {
+        result.falhas.push({ referencia: item.id_externo, motivo: photos.motivo });
         continue;
       }
-      if (fotos.caminhos.length > 0) campos.fotos = fotos.caminhos;
+      if (photos.caminhos.length > 0) fields.fotos = photos.caminhos;
     }
 
-    // `ativo` não está em `campos` do plano: quem sabe que o produto voltou é o
-    // desfecho (`mudou`), e é aqui que ele vira escrita.
-    const query: CamposDoUpdate = item.mudou.includes("ativo") ? { ...campos, ativo: true } : campos;
 
-    const erro = await banco.atualizar(item.id, query);
-    if (erro !== null) {
-      resultado.falhas.push({ referencia: item.id_externo, motivo: erro });
+
+    const query: CamposDoUpdate = item.mudou.includes("ativo") ? { ...fields, ativo: true } : fields;
+
+    const error = await database.atualizar(item.id, query);
+    if (error !== null) {
+      result.falhas.push({ referencia: item.id_externo, motivo: error });
       continue;
     }
-    resultado.atualizados.push(item.id_externo);
+    result.atualizados.push(item.id_externo);
   }
 
-  if (plano.desativar.length > 0) {
-    const ids = plano.desativar.map((item) => item.id);
-    const erro = await banco.desativar(ids);
-    if (erro !== null) {
-      for (const item of plano.desativar) {
-        resultado.falhas.push({ referencia: item.id_externo, motivo: erro });
+  if (plan.desativar.length > 0) {
+    const ids = plan.desativar.map((item) => item.id);
+    const error = await database.desativar(ids);
+    if (error !== null) {
+      for (const item of plan.desativar) {
+        result.falhas.push({ referencia: item.id_externo, motivo: error });
       }
     } else {
-      resultado.desativados.push(...plano.desativar.map((item) => item.id_externo));
+      result.desativados.push(...plan.desativar.map((item) => item.id_externo));
     }
   }
 
-  return resultado;
+  return result;
 }
 
-/** Os campos do produto que o plano toca — usado pelo teste para não repetir a lista. */
+
 export const CAMPOS_QUE_O_FEED_ESCREVE: (keyof CamposDoProduto)[] = [
   "nome",
   "descricao",

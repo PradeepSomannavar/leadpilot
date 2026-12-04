@@ -8,35 +8,35 @@ import {
 } from "@/lib/schemas/leads";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-const MOTIVO = "opted_out_of_messages";
-const raiz = path.resolve(__dirname, "../..");
-const baseline = readFileSync(path.join(raiz, "supabase/baseline.sql"), "utf8");
+const REASON = "opted_out_of_messages";
+const root = path.resolve(__dirname, "../..");
+const baseline = readFileSync(path.join(root, "supabase/baseline.sql"), "utf8");
 
-/** O array canônico da ÚLTIMA definição do trigger — a que vale num banco instalado. */
+
 function canonicosDoTrigger(sql: string): string[] {
-  const corte = sql.lastIndexOf("create or replace function public.fn_validate_lost_reason_required()");
-  expect(corte, "fn_validate_lost_reason_required não encontrada").toBeGreaterThan(-1);
-  const declaracao = /v_canonical text\[\] := array\[([\s\S]*?)\];/.exec(sql.slice(corte));
-  const lista = declaracao?.[1];
-  expect(lista, "array v_canonical não encontrado").toBeDefined();
-  return [...(lista ?? "").matchAll(/'([a-z_]+)'/g)].flatMap((m) => m[1] ?? []);
+  const cut = sql.lastIndexOf("create or replace function public.fn_validate_lost_reason_required()");
+  expect(cut, "fn_validate_lost_reason_required não encontrada").toBeGreaterThan(-1);
+  const declaration = /v_canonical text\[\] := array\[([\s\S]*?)\];/.exec(sql.slice(cut));
+  const list = declaration?.[1];
+  expect(list, "array v_canonical não encontrado").toBeDefined();
+  return [...(list ?? "").matchAll(/'([a-z_]+)'/g)].flatMap((m) => m[1] ?? []);
 }
 
-describe("motivo de perda de quem pediu para não receber mensagens", () => {
+describe("reason for loss of those who asked not to receive messages", () => {
 
-  it("o trigger do baseline aceita TODO motivo canônico do código", () => {
+  it("the baseline trigger accepts ALL canonical reasons from the code", () => {
     expect(canonicosDoTrigger(baseline).sort()).toEqual([...CANONICAL_LOST_REASONS].sort());
   });
 
-  it("a migration 0513 aceita o motivo e está no MANIFEST", () => {
-    const dir = path.join(raiz, "supabase/migrations");
-    const arquivo = readdirSync(dir).find((f) => f.includes("_0513_"));
-    expect(arquivo, "migration 0513 ausente").toBeDefined();
-    expect(canonicosDoTrigger(readFileSync(path.join(dir, arquivo!), "utf8"))).toContain(MOTIVO);
+  it("migration 0513 accepts the reason and is in the MANIFEST", () => {
+    const dir = path.join(root, "supabase/migrations");
+    const file = readdirSync(dir).find((f) => f.includes("_0513_"));
+    expect(file, "migration 0513 ausente").toBeDefined();
+    expect(canonicosDoTrigger(readFileSync(path.join(dir, file!), "utf8"))).toContain(REASON);
     expect(readFileSync(path.join(dir, "MANIFEST.md"), "utf8")).toContain("0513_motivo_de_perda_pediu_para_nao_receber");
   });
 
-  it("conta como perda: nenhuma métrica do baseline o exclui", () => {
+  it("counts as a loss: no baseline metric excludes it", () => {
     expect(baseline).not.toMatch(/lost_reason[^\n]*<>\s*'opted_out_of_messages'/);
   });
 });

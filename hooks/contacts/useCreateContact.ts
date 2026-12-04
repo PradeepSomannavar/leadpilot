@@ -5,7 +5,6 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { CreateContactResult } from "@/app/api/v1/contacts/_handler";
 import type { ContactCreate } from "@/lib/schemas/contacts";
 
-/** ⚠️ O ENVELOPE TEM DOIS ANDARES, E O DE DENTRO NÃO É O CONTATO. */
 export function useCreateContact(leadId?: string) {
   const qc = useQueryClient();
   return useMutation({

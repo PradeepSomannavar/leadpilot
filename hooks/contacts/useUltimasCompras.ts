@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { CompraDoContato } from "@/lib/leads/compras-do-contato";
 
-/** As compras ganhas do contato (issue #3179), lidas pela rota dedicada. */
 export function useUltimasCompras(contactId: string | null) {
   return useQuery({
     queryKey: ["ultimas-compras", contactId],

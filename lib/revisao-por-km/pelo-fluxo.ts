@@ -1,36 +1,28 @@
-/** A porta da CAPTURA DO ROTEIRO para a revisão por quilometragem (issue #4376). */
 import { diaLocal, fusoDaOrganizacao } from "@/lib/automation/cron-de-data";
 import { armarProximaRevisao, type ResultadoDaArmacao } from "@/lib/revisao-por-km/decisao";
 import { configuracaoDeRevisaoPorKm } from "@/lib/revisao-por-km/conta";
 import { revisaoPorKmLigadaComMemo } from "@/lib/revisao-por-km/modulo";
 
-/** O mínimo que a revisão precisa do pool — o teste injeta um dublê. */
 export interface BancoDaRevisao {
   query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }>;
 }
 
-interface LinhaDoNegocio {
+interface RowOfDeal {
   campos: unknown;
   settings: unknown;
   fuso: string | null;
 }
 
-function objeto(valor: unknown): Record<string, unknown> | null {
-  return valor !== null && typeof valor === "object" && !Array.isArray(valor)
-    ? (valor as Record<string, unknown>)
+function object(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
     : null;
 }
 
-/**
- * Depois de a resposta do roteiro ser gravada no card: se o campo gravado é o
- * km da configuração do funil, projeta e grava a data prevista.
- */
 export async function armarProximaRevisaoPeloFluxo(
   db: BancoDaRevisao,
   args: { organizationId: string; leadId: string; campoGravado?: string },
 ): Promise<ResultadoDaArmacao> {
-  // ANTES da leitura do negócio: sem isto, toda resposta de roteiro de toda
-  // instalação pagaria a consulta abaixo para um módulo que ninguém ligou.
   if (!(await revisaoPorKmLigadaComMemo())) {
     return { status: "nenhuma_escrita", motivo: "modulo_desligado" };
   }
@@ -44,38 +36,38 @@ export async function armarProximaRevisaoPeloFluxo(
       where l.organization_id = $1 and l.id = $2 and l.status = 'open'`,
     [args.organizationId, args.leadId],
   );
-  const linha = rows[0] as LinhaDoNegocio | undefined;
-  if (!linha) return { status: "nenhuma_escrita", motivo: "sem_km" };
+  const row = rows[0] as RowOfDeal | undefined;
+  if (!row) return { status: "nenhuma_escrita", motivo: "sem_km" };
 
-  const settings = objeto(linha.settings);
-  const campos = objeto(linha.campos) ?? {};
+  const settings = object(row.settings);
+  const fields = object(row.campos) ?? {};
 
-  const leitura = configuracaoDeRevisaoPorKm(settings);
-  if (!leitura.ok) {
-    return leitura.motivo === "ausente"
+  const read = configuracaoDeRevisaoPorKm(settings);
+  if (!read.ok) {
+    return read.motivo === "ausente"
       ? { status: "nenhuma_escrita", motivo: "sem_configuracao" }
-      : { status: "nenhuma_escrita", motivo: "configuracao_invalida", detalhe: leitura.motivo };
+      : { status: "nenhuma_escrita", motivo: "configuracao_invalida", detalhe: read.motivo };
   }
-  const config = leitura.config;
+  const config = read.config;
 
-  const chavesDeLeitura = [
+  const keysOfRead = [
     config.campo_km,
     config.campo_km_da_ultima_revisao ?? "",
     config.campo_da_ultima_revisao ?? "",
-  ].filter((chave) => chave !== "");
-  if (args.campoGravado !== undefined && !chavesDeLeitura.includes(args.campoGravado)) {
+  ].filter((key) => key !== "");
+  if (args.campoGravado !== undefined && !keysOfRead.includes(args.campoGravado)) {
     return { status: "nenhuma_escrita", motivo: "sem_km", detalhe: args.campoGravado };
   }
 
   return armarProximaRevisao(
-    { settings, campos, hoje: diaLocal(new Date(), fusoDaOrganizacao(linha.fuso)) },
-    async (camposParaGravar) => {
-      const escrita = await db.query(
+    { settings, campos: fields, hoje: diaLocal(new Date(), fusoDaOrganizacao(row.fuso)) },
+    async (fieldsToSave) => {
+      const writing = await db.query(
         `select fn_lead_anotar_campos($1::uuid, $2::uuid, $3::jsonb) as campos`,
-        [args.organizationId, args.leadId, JSON.stringify(camposParaGravar)],
+        [args.organizationId, args.leadId, JSON.stringify(fieldsToSave)],
       );
-      const gravado = (escrita.rows[0] as { campos?: unknown } | undefined)?.campos;
-      return gravado !== null && gravado !== undefined;
+      const stored = (writing.rows[0] as { campos?: unknown } | undefined)?.campos;
+      return stored !== null && stored !== undefined;
     },
   );
 }

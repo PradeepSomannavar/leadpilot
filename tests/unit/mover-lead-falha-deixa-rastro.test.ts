@@ -11,8 +11,8 @@ import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const ETAPA = "33333333-3333-4333-8333-333333333333";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const STAGE = "33333333-3333-4333-8333-333333333333";
 
 function enrollment(currentNodeId: string): EnrollmentRow {
   return {
@@ -20,7 +20,7 @@ function enrollment(currentNodeId: string): EnrollmentRow {
     organization_id: ORG,
     pointer_id: "p1",
     version_id: "v1",
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     conversation_id: null,
     current_node_id: currentNodeId,
     status: "active",
@@ -38,43 +38,43 @@ function enrollment(currentNodeId: string): EnrollmentRow {
   };
 }
 
-function grafo(): unknown {
-  const nos = [
+function graph(): unknown {
+  const inValue = [
     { id: "n1", type: "trigger", label: "nó n1", position: { x: 0, y: 0 }, config: {} },
-    { id: "n2", type: "move_lead", label: "nó n2", position: { x: 100, y: 0 }, config: { stage_id: ETAPA } },
+    { id: "n2", type: "move_lead", label: "nó n2", position: { x: 100, y: 0 }, config: { stage_id: STAGE } },
     { id: "fim", type: "end", label: "nó fim", position: { x: 200, y: 0 }, config: { outcome: "converted" } },
   ];
   return {
-    nodes: nos,
-    edges: nos.slice(0, -1).map((n, i) => ({
-      id: `e-${n.id}-${nos[i + 1]!.id}`,
+    nodes: inValue,
+    edges: inValue.slice(0, -1).map((n, i) => ({
+      id: `e-${n.id}-${inValue[i + 1]!.id}`,
       source: n.id,
-      target: nos[i + 1]!.id,
+      target: inValue[i + 1]!.id,
       condition: { type: "always" },
     })),
   };
 }
 
-type EventoGravado = {
+type EventRecorded = {
   event_type: string;
   node_id: string;
   payload: Record<string, unknown>;
   idempotency_key: string;
 };
 
-/** Cenário com o `moverLeadNoFunil` recusando e o insert observável por chave. */
-function cenario(falhaNoInsertDoRastro: boolean) {
-  const eventos: EventoGravado[] = [];
+
+function scenario(failureInInsertTrace: boolean) {
+  const events: EventRecorded[] = [];
   const patches: Array<Record<string, unknown>> = [];
   const jobs: FollowupJobRequest[] = [];
-  const fila = [enrollment("n2")];
+  const queue = [enrollment("n2")];
 
   const db: AdminClient = {
     async claimDueEnrollments() {
-      return fila.splice(0, fila.length);
+      return queue.splice(0, queue.length);
     },
     async loadFlowGraph() {
-      return flowGraphSchema.parse(grafo());
+      return flowGraphSchema.parse(graph());
     },
     async loadLeadFacts() {
       return { lead_stage: "etapa-a", tags: [], contact_name: null, custom_fields: {} };
@@ -83,10 +83,10 @@ function cenario(falhaNoInsertDoRastro: boolean) {
       return [];
     },
     async insertEnrollmentEvent(event) {
-      if (falhaNoInsertDoRastro && event.event_type === "move_lead_failed") {
+      if (failureInInsertTrace && event.event_type === "move_lead_failed") {
         throw new Error("banco fora do ar");
       }
-      eventos.push({
+      events.push({
         event_type: event.event_type,
         node_id: event.node_id,
         payload: event.payload,
@@ -94,7 +94,7 @@ function cenario(falhaNoInsertDoRastro: boolean) {
       });
       return { inserted: true };
     },
-    async updateEnrollment(_id, _org, patch) {
+    async updateEnrollment(id, org, patch) {
       patches.push(patch as Record<string, unknown>);
     },
     async moverLeadNoFunil() {
@@ -118,18 +118,18 @@ function cenario(falhaNoInsertDoRastro: boolean) {
     },
   };
 
-  return { deps, eventos, patches, jobs };
+  return { deps, eventos: events, patches, jobs };
 }
 
-describe("move_lead recusado deixa rastro na trilha", () => {
-  it("insere move_lead_failed com a mensagem, o código e chave própria", async () => {
-    const c = cenario(false);
+describe("move_lead refused leaves trace in the trail", () => {
+  it("insert move_lead_failed with the message, code and own key", async () => {
+    const c = scenario(false);
 
-    const resumo = await runFollowupTick(c.deps);
+    const summary = await runFollowupTick(c.deps);
 
-    // O avanço segue (o tick seguinte não tenta de novo), mas o rastro fica.
-    expect(resumo.failed).toBe(0);
-    expect(resumo.advanced).toBe(1);
+
+    expect(summary.failed).toBe(0);
+    expect(summary.advanced).toBe(1);
     expect(c.patches[0]).toMatchObject({ current_node_id: "fim", steps_taken: 1 });
     expect(c.eventos).toEqual([
       { event_type: "node_advanced", node_id: "n2", payload: { next_node_id: "fim" }, idempotency_key: "n2:0" },
@@ -142,13 +142,13 @@ describe("move_lead recusado deixa rastro na trilha", () => {
     ]);
   });
 
-  it("falha ao registrar o rastro não derruba o tick", async () => {
-    const c = cenario(true);
+  it("failure to register the trail does not drop the tick", async () => {
+    const c = scenario(true);
 
-    const resumo = await runFollowupTick(c.deps);
+    const summary = await runFollowupTick(c.deps);
 
-    expect(resumo.failed).toBe(0);
-    expect(resumo.advanced).toBe(1);
+    expect(summary.failed).toBe(0);
+    expect(summary.advanced).toBe(1);
     expect(c.patches[0]).toMatchObject({ current_node_id: "fim" });
     expect(c.eventos.map((e) => e.event_type)).toEqual(["node_advanced"]);
   });

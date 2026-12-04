@@ -1,4 +1,3 @@
-/** O RESOLVEDOR ÚNICO DE `{{variável}}` — uma conta, quatro telas. */
 import { valorComRotulo } from "@/lib/automation/campos-do-render";
 import { COLUNAS_DE_CPF_DO_CONTATO, resolveField } from "@/lib/automation/conditions";
 import { opcoesDoRender } from "@/lib/automation/opcoes-do-render";
@@ -10,88 +9,56 @@ import { RESERVA_DA_VARIAVEL } from "@/lib/texto/reserva-da-variavel";
 
 import { variavelDoCatalogo, type Resolvedor } from "./catalogo";
 
-/** A marcação `{{caminho}}`, `{{caminho|"reserva"}}` ou `{{caminho|data}}`: */
 export const MARCACAO_DE_VARIAVEL = new RegExp(
   String.raw`\{\{\s*([\w.]+)\s*${RESERVA_DA_VARIAVEL}${MODIFICADOR_DA_VARIAVEL}\}\}`,
   "g",
 );
 
-/** Os caminhos marcados no texto, na ordem em que aparecem, sem resolver nada. */
-export function marcacoesNoTexto(texto: string): string[] {
-  return [...texto.matchAll(MARCACAO_DE_VARIAVEL)].map((m) => (m[1] ?? "").toLowerCase());
+export function marcacoesNoTexto(text: string): string[] {
+  return [...text.matchAll(MARCACAO_DE_VARIAVEL)].map((m) => (m[1] ?? "").toLowerCase());
 }
 
-/** O que fazer com a variável CONHECIDA que ficou sem valor. */
 export type QuandoVazio = "vazio" | "literal" | "remover" | "pular";
 
-/** O instante do envio, no fuso do canal — nunca o do servidor. */
 export interface InstanteDoEnvio {
   instante: Date;
   fuso: string;
 }
 
 export interface OpcoesDaResolucao {
-  /** De onde a frase sai: decide o vocabulário pelo `disponivelEm` do catálogo. */
   fonte: Resolvedor;
-  /** Política para a variável conhecida sem valor. Padrão: `literal`. */
   quandoVazio?: QuandoVazio;
-  /** Instante do envio — sem ele `{{saudacao}}` fica literal. */
   agora?: InstanteDoEnvio;
-  /** Recebe cada VALOR já resolvido (quem renderiza HTML escapa). A reserva não passa aqui. */
-  formatarValor?: (valor: string) => string;
-  /**
-   * Marca `{` de cada valor para a segunda passada não reler o dado como token
-   * (campanha: o corpo é renderizado na preparação E no envio).
-   */
+  formatarValor?: (value: string) => string;
   blindarValores?: boolean;
-  /** Desfaz a blindagem no texto final (o envio da campanha). */
   desblindarValores?: boolean;
 }
 
 export interface ResultadoDaResolucao {
   texto: string;
-  /** Variáveis conhecidas que ficaram sem valor (e sem reserva). */
   vazias: string[];
-  /** Tokens que a fonte não resolve — ficam literais (ou vazios, pela política). */
   desconhecidas: string[];
-  /** `true` quando a política é `pular` e há ao menos uma vazia: a pessoa sai da lista. */
   pular: boolean;
 }
 
-/** O valor que a fonte lê para um nome — `null` quando não há valor utilizável. */
-interface Leitura {
+interface Read {
   valor: string | null;
-  /** A fonte tem regra para este nome (catálogo), mesmo sem valor. */
   conhecida: boolean;
-  /** Sem valor AGORA, mas por falta de instante — a política não se aplica. */
   pendente?: boolean;
-  /** Campo bloqueado de propósito: sai vazio SEMPRE, nem reserva o preenche. */
   bloqueada?: boolean;
 }
 
-/**
- * O contexto canônico. Cada adaptador preenche o que tem; o que não veio é
- * ausência declarada, nunca texto inventado.
- */
 export interface ContextoDeVariaveis extends Record<string, unknown> {
-  /** Nome de gente já resolvido (`nomeDoContato`). */
   nome?: string | null;
-  /** Atalho de telefone/e-mail de quem não tem a linha do contato (campanha). */
   telefone?: string | null;
   email?: string | null;
-  /** Saudação já calculada por quem montou o dado. */
   saudacao?: string | null;
-  /** Linha de `contacts` (automação). */
   contact?: ContatoNomeavel | null;
-  /** Linha de `crm_leads` (automação): colunas + `custom_fields`. */
   lead?: Record<string, unknown> | null;
-  /** Campos personalizados do NEGÓCIO (campanha, fluxo). */
   camposDoNegocio?: Record<string, unknown> | null;
-  /** Campos personalizados do CONTATO (campanha). */
   camposDoContato?: Record<string, unknown> | null;
 }
 
-/** Aliases do produto: o nome curto e a coluna que ele lê. */
 const ALIASES: Readonly<Record<string, string>> = {
   nome: "contact.name",
   primeiro_nome: "contact.name",
@@ -99,375 +66,305 @@ const ALIASES: Readonly<Record<string, string>> = {
   email: "contact.email",
 };
 
-/**
- * Campos do contato que SÓ A EQUIPE vê e que nenhuma mensagem renderiza, nem
- * pedidos pelo caminho (`{{contact.address_book_name}}`) — decisão do …
- */
-const SO_DA_EQUIPE: ReadonlySet<string> = new Set([
+const ONLY_OF_TEAM: ReadonlySet<string> = new Set([
   "contact.address_book_name",
-  // Colunas de CPF: mensagem nenhuma tem por que levá-las (main, #— CPF só no servidor).
   ...COLUNAS_DE_CPF_DO_CONTATO,
 ]);
 
-/** Propriedades do protótipo nunca são campo: um jsonb malformado não abre caminho. */
-const CHAVES_DE_PROTOTIPO: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
+const KEYS_OF_PROTOTYPE: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
 
-/** Marca invisível (word joiner) depois de `{` — a segunda passada não a lê como token. */
 export const CHAVE_BLINDADA = "{\u2060";
 
-/**
- * ABERTURA de bloco condicional: `{{#campo}}` (#4339). Sem grupo de reserva e
- * sem modificador de propósito — o bloco PERGUNTA se o campo tem valor;
- */
 export const ABERTURA_DE_BLOCO = /\{\{#\s*([\w.]+)\s*\}\}/;
 
-/**
- * O que fica no texto quando um bloco é apagado. Existe porque a linha inteira
- * (`\n` inclusive) some junto, e para saber se o bloco era o conteúdo da linha …
- */
-const BLOCO_REMOVIDO = "\u0000";
+const BLOCK_REMOVED = "\u0000";
 
-/** "Bom dia" / "Boa tarde" / "Boa noite" — no fuso do canal, nunca no do servidor. */
-export function saudacaoDaHora(agora: Date, fuso: string): string {
-  const hora = horaNoFuso(agora, fuso);
-  if (hora < 12) return "Good morning";
-  if (hora < 18) return "Good afternoon";
+export function saudacaoDaHora(now: Date, timezone: string): string {
+  const time = horaNoFuso(now, timezone);
+  if (time < 12) return "Good morning";
+  if (time < 18) return "Good afternoon";
   return "Good evening";
 }
 
-/**
- * A RESOLUÇÃO: troca cada marcação pelo valor que a fonte conhece, aplicando a
- * política pedida e devolvendo o que faltou. Função pura.
- */
 export function resolverVariaveis(
-  texto: string,
-  contexto: ContextoDeVariaveis,
-  opcoes: OpcoesDaResolucao,
+  textLocal: string,
+  context: ContextoDeVariaveis,
+  options: OpcoesDaResolucao,
 ): ResultadoDaResolucao {
-  const quandoVazio = opcoes.quandoVazio ?? "literal";
-  const vazias = new Set<string>();
-  const desconhecidas = new Set<string>();
-  let saida = "";
+  const whenEmpty = options.quandoVazio ?? "literal";
+  const emptyItems = new Set<string>();
+  const unknownItems = new Set<string>();
+  let output = "";
   let cursor = 0;
-  let removeu = false;
+  let removed = false;
 
-  // Os blocos são decididos ANTES das marcações: um bloco apagado não deve nem
-  // contar as variáveis do miolo (a linha não existe), e um bloco mantido …
-  const corpo = resolverBlocos(texto, contexto, opcoes);
+  const body = resolveBlocks(textLocal, context, options);
 
-  for (const marca of corpo.matchAll(MARCACAO_DE_VARIAVEL)) {
-    const inicio = marca.index ?? cursor;
-    saida += corpo.slice(cursor, inicio);
-    cursor = inicio + marca[0].length;
+  for (const brand of body.matchAll(MARCACAO_DE_VARIAVEL)) {
+    const start = brand.index ?? cursor;
+    output += body.slice(cursor, start);
+    cursor = start + brand[0].length;
 
-    const bruto = marca[1] ?? "";
-    const reserva = marca[2];
-    const modificador = marca[3];
-    const leitura = ler(bruto, contexto, opcoes);
+    const rawLocal = brand[1] ?? "";
+    const reservation = brand[2];
+    const modifier = brand[3];
+    const read = readLocal(rawLocal, context, options);
 
-    if (leitura.pendente) {
-      // Sem instante do envio: o token fica como o operador escreveu, nas
-      // quatro telas. Não é "falta" — a política não opina sobre ele.
-      saida += marca[0];
+    if (read.pendente) {
+      output += brand[0];
       continue;
     }
 
-    if (leitura.valor !== null) {
-      saida += prepararValor(comModificador(leitura.valor, modificador, contexto), opcoes);
+    if (read.valor !== null) {
+      output += prepareValue(withModifier(read.valor, modifier, context), options);
       continue;
     }
 
-    // Sem valor. A reserva de quem escreveu é a resposta EXPLÍCITA — vale nas
-    // variáveis que a fonte conhece e, na automação/follow-up (que sempre …
-    const reservaVale =
-      !leitura.bloqueada &&
-      (leitura.conhecida || quandoVazio === "vazio" || quandoVazio === "remover");
-    if (reserva !== undefined && reservaVale) {
-      saida += reserva;
+    const reservationValid =
+      !read.bloqueada &&
+      (read.conhecida || whenEmpty === "vazio" || whenEmpty === "remover");
+    if (reservation !== undefined && reservationValid) {
+      output += reservation;
       continue;
     }
 
-    const chave = bruto.toLowerCase();
-    if (!leitura.conhecida) desconhecidas.add(bruto);
-    else vazias.add(chave);
+    const key = rawLocal.toLowerCase();
+    if (!read.conhecida) unknownItems.add(rawLocal);
+    else emptyItems.add(key);
 
-    switch (quandoVazio) {
+    switch (whenEmpty) {
       case "vazio":
-        // automação: string vazia, como sempre foi
         break;
       case "remover":
-        // follow-up: some a marcação e o espaço que ficaria órfão à esquerda
-        saida = saida.replace(/\s+$/, "");
-        removeu = true;
+        output = output.replace(/\s+$/, "");
+        removed = true;
         break;
       case "literal":
       case "pular":
-        saida += marca[0];
+        output += brand[0];
         break;
     }
   }
 
-  saida += corpo.slice(cursor);
-  // Sem valor no INÍCIO da frase ("{{nome}} chegou"), o espaço do segundo
-  // pedaço também não pode sobrar — " chegou" não é frase.
-  if (removeu) saida = saida.replace(/^\s+/, "");
-  if (saida.includes(BLOCO_REMOVIDO)) saida = textoSemLinhaDoBlocoRemovido(saida);
-  if (opcoes.desblindarValores) saida = saida.replaceAll(CHAVE_BLINDADA, "{");
+  output += body.slice(cursor);
+  if (removed) output = output.replace(/^\s+/, "");
+  if (output.includes(BLOCK_REMOVED)) output = textWithoutRowOfBlockRemoved(output);
+  if (options.desblindarValores) output = output.replaceAll(CHAVE_BLINDADA, "{");
 
   return {
-    texto: saida,
-    vazias: [...vazias],
-    desconhecidas: [...desconhecidas],
-    pular: quandoVazio === "pular" && vazias.size > 0,
+    texto: output,
+    vazias: [...emptyItems],
+    desconhecidas: [...unknownItems],
+    pular: whenEmpty === "pular" && emptyItems.size > 0,
   };
 }
 
-function prepararValor(valor: string, opcoes: OpcoesDaResolucao): string {
-  const formatado = opcoes.formatarValor ? opcoes.formatarValor(valor) : valor;
-  return opcoes.blindarValores ? formatado.replaceAll("{", CHAVE_BLINDADA) : formatado;
+function prepareValue(valueLocal: string, optionsLocal: OpcoesDaResolucao): string {
+  const formatted = optionsLocal.formatarValor ? optionsLocal.formatarValor(valueLocal) : valueLocal;
+  return optionsLocal.blindarValores ? formatted.replaceAll("{", CHAVE_BLINDADA) : formatted;
 }
 
-/**
- * Troca cada bloco `{{#campo}}...{{/campo}}` pelo MIOLO (campo com valor) ou pela
- * marca de bloco apagado (#4339). O miolo resolvido sai daqui CRU:
- */
-function resolverBlocos(
-  texto: string,
-  contexto: ContextoDeVariaveis,
-  opcoes: OpcoesDaResolucao,
+function resolveBlocks(
+  textLocal2: string,
+  contextLocal: ContextoDeVariaveis,
+  optionsLocal2: OpcoesDaResolucao,
 ): string {
-  let saida = texto;
-  // Um laço por bloco: o primeiro que aparece é o mais externo, e o miolo dele
-  // (que pode trazer outros blocos) volta para a próxima volta.
-  for (let voltas = 0; voltas < 50; voltas += 1) {
-    const abre = ABERTURA_DE_BLOCO.exec(saida);
-    if (!abre || abre.index === undefined) return saida;
-    const nome = abre[1] ?? "";
-    if (nome === "") return saida;
-    const depoisDaAbertura = abre.index + abre[0].length;
-    const fecha = new RegExp(String.raw`\{\{\/\s*${nome}\s*\}\}`).exec(
-      saida.slice(depoisDaAbertura),
+  let outputLocal = textLocal2;
+  for (let passes = 0; passes < 50; passes += 1) {
+    const opens = ABERTURA_DE_BLOCO.exec(outputLocal);
+    if (!opens || opens.index === undefined) return outputLocal;
+    const name = opens[1] ?? "";
+    if (name === "") return outputLocal;
+    const afterOfOpening = opens.index + opens[0].length;
+    const closes = new RegExp(String.raw`\{\{\/\s*${name}\s*\}\}`).exec(
+      outputLocal.slice(afterOfOpening),
     );
-    // Sem fechamento, `{{#campo}}` é texto solto — o destino de todo token que
-    // o render não conhece. Não se apaga conteúdo de quem errou a sintaxe.
-    if (!fecha || fecha.index === undefined) return saida;
-    const miolo = saida.slice(depoisDaAbertura, depoisDaAbertura + fecha.index);
-    const depoisDoFechamento = depoisDaAbertura + fecha.index + fecha[0].length;
-    saida =
-      saida.slice(0, abre.index) +
-      (blocoFica(nome, contexto, opcoes) ? miolo : BLOCO_REMOVIDO) +
-      saida.slice(depoisDoFechamento);
+    if (!closes || closes.index === undefined) return outputLocal;
+    const core = outputLocal.slice(afterOfOpening, afterOfOpening + closes.index);
+    const afterOfClosing = afterOfOpening + closes.index + closes[0].length;
+    outputLocal =
+      outputLocal.slice(0, opens.index) +
+      (blockStays(name, contextLocal, optionsLocal2) ? core : BLOCK_REMOVED) +
+      outputLocal.slice(afterOfClosing);
   }
-  return saida;
+  return outputLocal;
 }
 
-/**
- * O bloco fica? "A variável produziu texto?" — e, sem valor, quem responde é a
- * política da tela: `vazio`/`remover` apagam o bloco;
- */
-function blocoFica(
-  nome: string,
-  contexto: ContextoDeVariaveis,
-  opcoes: OpcoesDaResolucao,
+function blockStays(
+  nameLocal: string,
+  contextLocal2: ContextoDeVariaveis,
+  optionsLocal3: OpcoesDaResolucao,
 ): boolean {
-  const leitura = ler(nome, contexto, opcoes);
-  if (leitura.pendente || leitura.valor !== null) return true;
-  const politica = opcoes.quandoVazio ?? "literal";
-  return politica === "literal" || politica === "pular";
+  const readLocal2 = readLocal(nameLocal, contextLocal2, optionsLocal3);
+  if (readLocal2.pendente || readLocal2.valor !== null) return true;
+  const policy = optionsLocal3.quandoVazio ?? "literal";
+  return policy === "literal" || policy === "pular";
 }
 
-/**
- * Apaga as LINHAS que ficaram só com a marca de bloco removido — é isto que faz
- * a linha do rótulo sumir em vez de virar buraco na mensagem (#4339).
- */
-function textoSemLinhaDoBlocoRemovido(texto: string): string {
-  const linhas = texto.split(/\r?\n/);
-  const mantidas: string[] = [];
-  for (const linha of linhas) {
-    if (linha.includes(BLOCO_REMOVIDO) && linha.replaceAll(BLOCO_REMOVIDO, "").trim() === "") {
+function textWithoutRowOfBlockRemoved(textLocal3: string): string {
+  const rows = textLocal3.split(/\r?\n/);
+  const retained: string[] = [];
+  for (const row of rows) {
+    if (row.includes(BLOCK_REMOVED) && row.replaceAll(BLOCK_REMOVED, "").trim() === "") {
       continue;
     }
-    mantidas.push(linha.replaceAll(BLOCO_REMOVIDO, ""));
+    retained.push(row.replaceAll(BLOCK_REMOVED, ""));
   }
-  return mantidas.join("\n");
+  return retained.join("\n");
 }
 
-/**
- * O valor com o MODIFICADOR da marcação aplicado — `{{campo|data}}` e
- * `{{campo|data:dd/mm/aaaa}}` (#4339) — ou intacto quando não há modificador.
- */
-function comModificador(
-  valor: string,
-  modificador: string | undefined,
-  contexto: ContextoDeVariaveis,
+function withModifier(
+  valueLocal2: string,
+  modifierLocal: string | undefined,
+  contextLocal3: ContextoDeVariaveis,
 ): string {
-  if (modificador === undefined) return valor;
-  return formatarValorComModificadorDeData(valor, modificador, opcoesDoRender(contexto));
+  if (modifierLocal === undefined) return valueLocal2;
+  return formatarValorComModificadorDeData(valueLocal2, modifierLocal, opcoesDoRender(contextLocal3));
 }
 
-/** O valor de UM nome para UMA fonte. */
-function ler(bruto: string, contexto: ContextoDeVariaveis, opcoes: OpcoesDaResolucao): Leitura {
-  const nome = bruto.toLowerCase();
-  const entrada = variavelDoCatalogo(nome);
-  const conhecida = entrada?.disponivelEm.includes(opcoes.fonte) ?? false;
+function readLocal(rawLocal2: string, contextLocal4: ContextoDeVariaveis, optionsLocal4: OpcoesDaResolucao): Read {
+  const nameLocal2 = rawLocal2.toLowerCase();
+  const entry = variavelDoCatalogo(nameLocal2);
+  const known = entry?.disponivelEm.includes(optionsLocal4.fonte) ?? false;
 
-  if (!conhecida) {
-    if (opcoes.fonte !== "automacao") return { valor: null, conhecida: false };
-    // A automação resolve QUALQUER chave que quem montou o contexto pôs nele —
-    // é assim que `{{resumo}}` (do e-mail, `send-email.ts`) e …
-    const doContexto = textoDeValor(resolveField(contexto, nome));
-    if (doContexto !== null) return { valor: doContexto, conhecida: false };
-    return { valor: atalhoDeCampoDoNegocio(contexto, nome), conhecida: false };
+  if (!known) {
+    if (optionsLocal4.fonte !== "automacao") return { valor: null, conhecida: false };
+    const ofContext = textOfValue(resolveField(contextLocal4, nameLocal2));
+    if (ofContext !== null) return { valor: ofContext, conhecida: false };
+    return { valor: shortcutOfFieldOfDeal(contextLocal4, nameLocal2), conhecida: false };
   }
 
-  switch (nome) {
+  switch (nameLocal2) {
     case "nome":
-      return { valor: nomeCompleto(contexto), conhecida };
+      return { valor: nameComplete(contextLocal4), conhecida: known };
     case "primeiro_nome": {
-      const primeiro = primeiroNome(nomeCompleto(contexto));
-      return { valor: primeiro, conhecida };
+      const first = firstName(nameComplete(contextLocal4));
+      return { valor: first, conhecida: known };
     }
     case "saudacao": {
-      if (opcoes.agora) {
-        return { valor: saudacaoDaHora(opcoes.agora.instante, opcoes.agora.fuso), conhecida };
+      if (optionsLocal4.agora) {
+        return { valor: saudacaoDaHora(optionsLocal4.agora.instante, optionsLocal4.agora.fuso), conhecida: known };
       }
-      const pronto = textoNaoVazio(contexto.saudacao);
-      return pronto !== null ? { valor: pronto, conhecida } : { valor: null, conhecida, pendente: true };
+      const ready = textNotEmpty(contextLocal4.saudacao);
+      return ready !== null ? { valor: ready, conhecida: known } : { valor: null, conhecida: known, pendente: true };
     }
     case "telefone":
       return {
         valor:
-          textoNaoVazio(resolveField(contexto, "contact.phone_number")) ??
-          textoNaoVazio(contexto.telefone),
-        conhecida,
+          textNotEmpty(resolveField(contextLocal4, "contact.phone_number")) ??
+          textNotEmpty(contextLocal4.telefone),
+        conhecida: known,
       };
     case "email":
       return {
         valor:
-          textoNaoVazio(resolveField(contexto, "contact.email")) ?? textoNaoVazio(contexto.email),
-        conhecida,
+          textNotEmpty(resolveField(contextLocal4, "contact.email")) ?? textNotEmpty(contextLocal4.email),
+        conhecida: known,
       };
     default:
-      return lerCaminho(nome, contexto, opcoes.fonte, conhecida);
+      return readPath(nameLocal2, contextLocal4, optionsLocal4.fonte, known);
   }
 }
 
-/** `lead.*`, `contato.*` e `contact.*` — cada raiz no dialeto da fonte. */
-function lerCaminho(
-  nome: string,
-  contexto: ContextoDeVariaveis,
-  fonte: Resolvedor,
-  conhecida: boolean,
-): Leitura {
-  if (SO_DA_EQUIPE.has(nome)) return { valor: null, conhecida, bloqueada: true };
+function readPath(
+  nameLocal3: string,
+  contextLocal5: ContextoDeVariaveis,
+  source: Resolvedor,
+  knownLocal: boolean,
+): Read {
+  if (ONLY_OF_TEAM.has(nameLocal3)) return { valor: null, conhecida: knownLocal, bloqueada: true };
 
-  const raiz = nome.slice(0, nome.indexOf("."));
-  if (raiz === "lead") {
-    if (fonte === "automacao") {
-      const valor = resolveField(contexto, nome);
-      // Campo de LISTA guarda o CÓDIGO da opção (`paris-franca`) e o cliente lê
-      // o rótulo (#3605) — só quando o funil declarou as opções.
-      const chave = chaveDoCampoPersonalizado(nome);
-      const legivel = chave === null ? valor : valorComRotulo(contexto, chave, valor);
-      return { valor: textoDeValor(legivel), conhecida };
+  const root = nameLocal3.slice(0, nameLocal3.indexOf("."));
+  if (root === "lead") {
+    if (source === "automacao") {
+      const valueLocal3 = resolveField(contextLocal5, nameLocal3);
+      const keyLocal = chaveDoCampoPersonalizado(nameLocal3);
+      const readable = keyLocal === null ? valueLocal3 : valorComRotulo(contextLocal5, keyLocal, valueLocal3);
+      return { valor: textOfValue(readable), conhecida: knownLocal };
     }
-    return { valor: lerMapa(contexto.camposDoNegocio ?? contexto.lead, nome), conhecida };
+    return { valor: readMap(contextLocal5.camposDoNegocio ?? contextLocal5.lead, nameLocal3), conhecida: knownLocal };
   }
-  if (raiz === "contato") {
-    return { valor: lerMapa(contexto.camposDoContato, nome), conhecida };
+  if (root === "contato") {
+    return { valor: readMap(contextLocal5.camposDoContato, nameLocal3), conhecida: knownLocal };
   }
   // contact.*
-  const valor = resolveField(contexto, nome);
-  const chave = chaveDoCampoPersonalizado(nome);
-  const legivel = chave === null ? valor : valorComRotulo(contexto, chave, valor);
-  return { valor: textoDeValor(legivel), conhecida };
+  const valueLocal4 = resolveField(contextLocal5, nameLocal3);
+  const keyLocal2 = chaveDoCampoPersonalizado(nameLocal3);
+  const readableLocal = keyLocal2 === null ? valueLocal4 : valorComRotulo(contextLocal5, keyLocal2, valueLocal4);
+  return { valor: textOfValue(readableLocal), conhecida: knownLocal };
 }
 
-/** `lead.custom_fields.x` e `lead.x` são o MESMO campo em quem lê mapa. */
-function nomeDoCampoNoMapa(caminho: string): string {
-  const depois = caminho.slice(caminho.indexOf(".") + 1);
-  return /^custom_fields\./i.test(depois) ? depois.slice("custom_fields.".length) : depois;
+function nameOfFieldInMap(path: string): string {
+  const after = path.slice(path.indexOf(".") + 1);
+  return /^custom_fields\./i.test(after) ? after.slice("custom_fields.".length) : after;
 }
 
-/**
- * O campo personalizado de um mapa jsonb — propriedade PRÓPRIA, nunca
- * protótipo. Lista sai separada por vírgula (como a pessoa leria);
- */
-function lerMapa(
-  mapa: Record<string, unknown> | null | undefined,
-  caminho: string,
+function readMap(
+  mapLocal: Record<string, unknown> | null | undefined,
+  pathLocal: string,
 ): string | null {
-  if (!mapa || typeof mapa !== "object") return null;
-  const campo = nomeDoCampoNoMapa(caminho);
-  if (campo === "" || CHAVES_DE_PROTOTIPO.has(campo)) return null;
-  const chave = Object.hasOwn(mapa, campo)
-    ? campo
-    : Object.hasOwn(mapa, campo.toLowerCase())
-      ? campo.toLowerCase()
+  if (!mapLocal || typeof mapLocal !== "object") return null;
+  const field = nameOfFieldInMap(pathLocal);
+  if (field === "" || KEYS_OF_PROTOTYPE.has(field)) return null;
+  const keyLocal3 = Object.hasOwn(mapLocal, field)
+    ? field
+    : Object.hasOwn(mapLocal, field.toLowerCase())
+      ? field.toLowerCase()
       : null;
-  if (chave === null) return null;
-  const texto = textoDeCampo(mapa[chave]);
-  return texto.trim() === "" ? null : texto;
+  if (keyLocal3 === null) return null;
+  const textLocal4 = textOfField(mapLocal[keyLocal3]);
+  return textLocal4.trim() === "" ? null : textLocal4;
 }
 
-function textoDeCampo(valor: unknown): string {
-  if (valor === null || valor === undefined) return "";
-  if (Array.isArray(valor)) {
-    return valor
+function textOfField(valueLocal5: unknown): string {
+  if (valueLocal5 === null || valueLocal5 === undefined) return "";
+  if (Array.isArray(valueLocal5)) {
+    return valueLocal5
       .filter((v) => v !== null && v !== undefined && typeof v !== "object")
       .map((v) => String(v))
       .join(", ");
   }
-  if (typeof valor === "object") return "";
-  return String(valor);
+  if (typeof valueLocal5 === "object") return "";
+  return String(valueLocal5);
 }
 
-/** Automação: `String(valor ?? "")`, como o `renderTemplate` sempre fez. */
-function textoDeValor(valor: unknown): string | null {
-  if (valor === undefined || valor === null) return null;
-  const texto = String(valor);
-  return texto.trim() === "" ? null : texto;
+function textOfValue(valueLocal6: unknown): string | null {
+  if (valueLocal6 === undefined || valueLocal6 === null) return null;
+  const textLocal5 = String(valueLocal6);
+  return textLocal5.trim() === "" ? null : textLocal5;
 }
 
-function nomeCompleto(contexto: ContextoDeVariaveis): string | null {
-  return nomeDoContato(contexto.contact) ?? textoNaoVazio(contexto.nome);
+function nameComplete(contextLocal6: ContextoDeVariaveis): string | null {
+  return nomeDoContato(contextLocal6.contact) ?? textNotEmpty(contextLocal6.nome);
 }
 
-function primeiroNome(nome: string | null): string | null {
-  if (nome === null) return null;
-  const primeiro = nome.trim().split(/\s+/)[0] ?? "";
-  return primeiro === "" ? null : primeiro;
+function firstName(nameLocal4: string | null): string | null {
+  if (nameLocal4 === null) return null;
+  const firstLocal = nameLocal4.trim().split(/\s+/)[0] ?? "";
+  return firstLocal === "" ? null : firstLocal;
 }
 
-function textoNaoVazio(valor: unknown): string | null {
-  if (typeof valor !== "string") return null;
-  const texto = valor.trim();
-  return texto === "" ? null : texto;
+function textNotEmpty(valueLocal7: unknown): string | null {
+  if (typeof valueLocal7 !== "string") return null;
+  const textLocal6 = valueLocal7.trim();
+  return textLocal6 === "" ? null : textLocal6;
 }
 
-/**
- * `{{servico}}` como atalho de `{{lead.custom_fields.servico}}`, só na
- * automação e só para nome SIMPLES:
- */
-function atalhoDeCampoDoNegocio(
-  contexto: ContextoDeVariaveis,
-  nome: string,
+function shortcutOfFieldOfDeal(
+  contextLocal7: ContextoDeVariaveis,
+  nameLocal5: string,
 ): string | null {
-  if (nome.includes(".") || ALIASES[nome] !== undefined) return null;
-  const campos = (contexto.lead as { custom_fields?: unknown } | null | undefined)?.custom_fields;
-  if (!campos || typeof campos !== "object" || Array.isArray(campos)) return null;
-  if (!Object.hasOwn(campos, nome)) return null;
-  const valor = (campos as Record<string, unknown>)[nome];
-  return textoDeValor(valorComRotulo(contexto, nome, valor));
+  if (nameLocal5.includes(".") || ALIASES[nameLocal5] !== undefined) return null;
+  const fields = (contextLocal7.lead as { custom_fields?: unknown } | null | undefined)?.custom_fields;
+  if (!fields || typeof fields !== "object" || Array.isArray(fields)) return null;
+  if (!Object.hasOwn(fields, nameLocal5)) return null;
+  const valueLocal8 = (fields as Record<string, unknown>)[nameLocal5];
+  return textOfValue(valorComRotulo(contextLocal7, nameLocal5, valueLocal8));
 }
 
-/**
- * A chave do campo personalizado que um caminho pede — `null` quando o caminho
- * não fala de campo personalizado. Três formas contam:
- */
-export function chaveDoCampoPersonalizado(caminho: string): string | null {
-  if (!caminho.includes(".")) return ALIASES[caminho] === undefined ? caminho : null;
-  const [raiz, meio, chave] = caminho.split(".");
-  if (!chave || meio !== "custom_fields") return null;
-  return raiz === "lead" || raiz === "contact" ? chave : null;
+export function chaveDoCampoPersonalizado(pathLocal2: string): string | null {
+  if (!pathLocal2.includes(".")) return ALIASES[pathLocal2] === undefined ? pathLocal2 : null;
+  const [rootLocal, middle, keyLocal4] = pathLocal2.split(".");
+  if (!keyLocal4 || middle !== "custom_fields") return null;
+  return rootLocal === "lead" || rootLocal === "contact" ? keyLocal4 : null;
 }

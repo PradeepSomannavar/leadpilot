@@ -1,6 +1,5 @@
 import type { SocialMessage } from "../social/parser";
 import { ehCanalDeConversa } from "@/lib/channels/canais-de-conversa";
-/** Ingestão do canal intermediado: webhook → contato, conversa, mensagem. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -36,31 +35,24 @@ export interface ZernioIngestResult {
   status: "ingested" | "duplicate" | "ignored" | "unknown_account";
   conversationId?: string;
   messageId?: string;
-  /** Por que foi ignorado — vai para o log, e é o que se lê quando "sumiu". */
   reason?: string;
-  /** A mensagem ENTROU, mas a pausa da IA não foi garantida (#534). */
   pausaDaIANaoGravada?: MotivoDaPausaNaoGravada;
 }
 
-/** Aviso durável de que a pausa da IA não foi garantida (#534). */
-function avisarPausaNaoGravada(falha: FalhaDaPausa): Promise<void> {
+function notifyPauseNotStored(failure: FalhaDaPausa): Promise<void> {
   return audit({
     action: "ai.pausa_nao_gravada",
-    organizationId: falha.organizationId,
+    organizationId: failure.organizationId,
     resourceType: "conversation",
-    resourceId: falha.conversationId,
+    resourceId: failure.conversationId,
     metadata: {
-      canal: falha.canal ?? "zernio",
-      motivo: falha.motivo,
-      detalhe: falha.detalhe ?? null,
+      canal: failure.canal ?? "zernio",
+      motivo: failure.motivo,
+      detalhe: failure.detalhe ?? null,
     },
   });
 }
 
-/**
- * Identidade → `wa_identity`, o mesmo vocabulário que o canal por QR já usa
- * (`phone:+E164` | `lid:<digits>`).
- */
 export function waIdentityFrom(identity: ZernioIdentity): string | null {
   if (!identity.anchor) return null;
   return identity.anchor.kind === "phone"
@@ -68,7 +60,6 @@ export function waIdentityFrom(identity: ZernioIdentity): string | null {
     : `lid:${identity.anchor.value}`;
 }
 
-/** Grava um evento já lido e autenticado. */
 export async function ingestZernioInbound(
   admin: SupabaseClient,
   input: {
@@ -76,21 +67,13 @@ export async function ingestZernioInbound(
     channelSessionId: string;
     payload: unknown;
     socialMessage?: SocialMessage;
-    /**
-     * Quem chama é o reprocessamento de uma entrada aceita: a linha do arquivo
-     * não terminou, então um `duplicate` pode ser ingestão interrompida depois …
-     */
     retomada?: boolean;
   },
 ): Promise<ZernioIngestResult> {
-  const lida = input.socialMessage ?? parseZernioInbound(input.payload);
-  if (!lida) return { status: "ignored", reason: "evento_sem_interesse" };
-  // O pino do WhatsApp traz as coordenadas no próprio evento (`metadata.location`);
-  // aqui ele só ganha o endereço aproximado.
-  const msg = input.socialMessage ? lida : await completarLocalizacao(admin, input.organizationId, lida);
+  const read = input.socialMessage ?? parseZernioInbound(input.payload);
+  if (!read) return { status: "ignored", reason: "evento_sem_interesse" };
+  const msg = input.socialMessage ? read : await completarLocalizacao(admin, input.organizationId, read);
 
-  // Evento de DESFECHO: a mensagem já existe (ou nem é nossa). Só atualiza o
-  // status — inserir aqui criaria uma segunda linha para a mesma mensagem, uma …
   if (msg.kind === "status") {
     const { data } = await admin
       .from("messages")
@@ -101,20 +84,15 @@ export async function ingestZernioInbound(
       .eq("organization_id", input.organizationId)
       .eq("channel_session_id", input.channelSessionId)
       .eq("external_id", msg.externalId)
-      // Não rebaixa: `read` chegando depois de `delivered` é progresso, mas um
-      // `delivered` atrasado depois de `read` voltaria o tique para trás. A
-      // ordem de entrega do webhook não é garantida.
       .not("status", "in", "(read)")
       .select("id");
-    const afetadas = (data ?? []).length;
-    await carimbarHoraDoDesfecho(admin, input, msg);
-    return afetadas > 0
+    const affected = (data ?? []).length;
+    await timestampTimeOfOutcome(admin, input, msg);
+    return affected > 0
       ? { status: "ingested", reason: `status_${msg.status}` }
       : { status: "ignored", reason: "mensagem_desconhecida" };
   }
 
-  // Antes da resolução pela thread E do upsert do contato — os DOIS caminhos
-  // criam conversa, e é o nascimento dela que dispara o pedido de rodízio pelo …
   if (
     await consumirRespostaDoSuporteNoWhatsApp(admin, {
       organizationId: input.organizationId,
@@ -132,20 +110,15 @@ export async function ingestZernioInbound(
     return { status: "ignored", reason: "numero_interno_de_aviso" };
   }
 
-  // O provider dá um id próprio à conversa. Se já existe uma com esse id, é a
-  // MESMA pessoa — ele acabou de dizer isso.
-  const existente = await conversaPelaThread(
+  const existingLocal = await conversationByThread(
     admin,
     input.organizationId,
     msg.conversationId,
     input.channelSessionId,
   );
-  if (existente) {
-    /** Preenchido quando a pausa da IA falhou — sobe no resultado (#534). */
-    let pausaDaIANaoGravada: MotivoDaPausaNaoGravada | undefined;
+  if (existingLocal) {
+    let pauseOfAiNotStored: MotivoDaPausaNaoGravada | undefined;
     if (input.socialMessage) {
-      // A plataforma vai CRUA para uma coluna com CHECK. Num clone cujo banco
-      // ainda não conhece esta rede, o INSERT volta 23514 — e como o provedor …
       if (!ehCanalDeConversa(input.socialMessage.platform)) {
         logger.error("zernio: rede sem canal correspondente no banco — conversa não atualizada", {
           organization_id: input.organizationId,
@@ -158,43 +131,42 @@ export async function ingestZernioInbound(
         .from("conversations")
         .update({ channel: input.socialMessage.platform })
         .eq("organization_id", input.organizationId)
-        .eq("id", existente.id);
+        .eq("id", existingLocal.id);
       if (error) throw new Error("social_conversation_update_failed");
     }
-    const ecoNaExistente = await ecoDeTransmissao(admin, input.organizationId, msg, existente.contact_id);
+    const echoInExisting = await echoOfBroadcast(admin, input.organizationId, msg, existingLocal.contact_id);
     const inseridaNaExistente = await insertMessage(admin, {
       organizationId: input.organizationId,
-      conversationId: existente.id,
-      contactId: existente.contact_id,
+      conversationId: existingLocal.id,
+      contactId: existingLocal.contact_id,
       channelSessionId: input.channelSessionId,
       msg,
-      eco: ecoNaExistente,
+      eco: echoInExisting,
     });
-    // O telefone pode chegar agora e faltar no contato — vale gravar.
     if (msg.identity.phone) {
-      const telefone = canonicalPhoneBR(msg.identity.phone);
-      const { data: afetadas } = await admin
+      const phoneLocal = canonicalPhoneBR(msg.identity.phone);
+      const { data: affectedLocal } = await admin
         .from("contacts")
-        .update({ phone_number: telefone })
-        .eq("id", existente.contact_id)
+        .update({ phone_number: phoneLocal })
+        .eq("id", existingLocal.contact_id)
         .is("phone_number", null)
         .select("id");
-      if (((afetadas as { id: string }[] | null) ?? []).length > 0) {
+      if (((affectedLocal as { id: string }[] | null) ?? []).length > 0) {
         await emitirTelefoneGanho(admin, {
           organizationId: input.organizationId,
-          contactId: existente.contact_id,
-          telefone,
+          contactId: existingLocal.contact_id,
+          telefone: phoneLocal,
           origem: "zernio.ingest.thread_existente",
         });
       }
     }
     if (inseridaNaExistente !== "duplicate") {
-      await marcarConversa(admin, input.organizationId, existente.id, msg);
+      await markConversation(admin, input.organizationId, existingLocal.id, msg);
       if (msg.attachments[0]?.url) {
         await pedirPersistenciaDaMidia(
           admin,
           input.organizationId,
-          existente.id,
+          existingLocal.id,
           inseridaNaExistente,
         );
       }
@@ -205,38 +177,37 @@ export async function ingestZernioInbound(
         admin,
         input,
         msg,
-        existente.contact_id,
-        existente.id,
+        existingLocal.contact_id,
+        existingLocal.id,
         inseridaNaExistente,
       );
-      if (ecoNaExistente) {
-        await ligarEcoAoDestinatario(admin, ecoNaExistente, {
+      if (echoInExisting) {
+        await ligarEcoAoDestinatario(admin, echoInExisting, {
           id: inseridaNaExistente,
-          conversationId: existente.id,
+          conversationId: existingLocal.id,
           enviadaEm: msg.sentAt,
         });
       }
-      if (input.socialMessage && msg.direction === "outbound" && !ehDeTransmissao(msg)) {
-        // #534: sem `avisar`, a falha da pausa viraria um `false` que ninguém lê.
+      if (input.socialMessage && msg.direction === "outbound" && !isOfBroadcast(msg)) {
         await pausarIaPorAtendimentoManual(admin, {
           organizationId: input.organizationId,
-          conversationId: existente.id,
+          conversationId: existingLocal.id,
           canal: "zernio",
-          avisar: (falha) => {
-            pausaDaIANaoGravada = falha.motivo;
-            return avisarPausaNaoGravada(falha);
+          avisar: (failureLocal) => {
+            pauseOfAiNotStored = failureLocal.motivo;
+            return notifyPauseNotStored(failureLocal);
           },
         });
       }
     }
     if (inseridaNaExistente === "duplicate") {
-      return desfechoDaDuplicata(admin, input, msg, existente.id);
+      return outcomeOfDuplicate(admin, input, msg, existingLocal.id);
     }
     return {
       status: "ingested",
-      conversationId: existente.id,
+      conversationId: existingLocal.id,
       messageId: inseridaNaExistente,
-      ...(pausaDaIANaoGravada ? { pausaDaIANaoGravada } : {}),
+      ...(pauseOfAiNotStored ? { pausaDaIANaoGravada: pauseOfAiNotStored } : {}),
     };
   }
 
@@ -244,8 +215,6 @@ export async function ingestZernioInbound(
     ? `${input.socialMessage.platform}:${msg.accountId}:${input.socialMessage.participantId}`
     : waIdentityFrom(msg.identity);
   if (!identity) {
-    // Evento sem âncora utilizável. Recusar é o certo: criar contato anônimo
-    // faria a próxima mensagem da MESMA pessoa virar um segundo contato.
     return { status: "ignored", reason: "sem_identidade_utilizavel" };
   }
 
@@ -262,8 +231,6 @@ export async function ingestZernioInbound(
   });
   if (!conversationId) return { status: "ignored", reason: "conversa_nao_resolvida" };
   if (input.socialMessage) {
-    // Mesma guarda do ramo acima: sem ela, rede nova = 23514 reentregue para
-    // sempre. Ver `lib/channels/canais-de-conversa.ts`.
     if (!ehCanalDeConversa(input.socialMessage.platform)) {
       logger.error("zernio: rede sem canal correspondente no banco — conversa não atualizada", {
         organization_id: input.organizationId,
@@ -280,19 +247,19 @@ export async function ingestZernioInbound(
     if (error) throw new Error("social_conversation_update_failed");
   }
 
-  const eco = await ecoDeTransmissao(admin, input.organizationId, msg, contactId);
+  const echo = await echoOfBroadcast(admin, input.organizationId, msg, contactId);
   const inserted = await insertMessage(admin, {
     organizationId: input.organizationId,
     conversationId,
     contactId,
     channelSessionId: input.channelSessionId,
     msg,
-    eco,
+    eco: echo,
   });
 
-  if (inserted === "duplicate") return desfechoDaDuplicata(admin, input, msg, conversationId);
+  if (inserted === "duplicate") return outcomeOfDuplicate(admin, input, msg, conversationId);
 
-  await marcarConversa(admin, input.organizationId, conversationId, msg);
+  await markConversation(admin, input.organizationId, conversationId, msg);
   if (msg.attachments[0]?.url) {
     await pedirPersistenciaDaMidia(admin, input.organizationId, conversationId, inserted);
   }
@@ -300,22 +267,19 @@ export async function ingestZernioInbound(
     await pedirNovaBuscaDoPino(admin, input.organizationId, inserted, msg);
   }
   await efeitosDaEntrada(admin, input, msg, contactId, conversationId, inserted);
-  if (eco) {
-    await ligarEcoAoDestinatario(admin, eco, { id: inserted, conversationId, enviadaEm: msg.sentAt });
+  if (echo) {
+    await ligarEcoAoDestinatario(admin, echo, { id: inserted, conversationId, enviadaEm: msg.sentAt });
   }
 
-  // SAÍDA feita por fora do CRM = uma pessoa respondeu o cliente à mão (celular,
-  // outra plataforma na mesma conta). A IA para nesta conversa.
-  let pausaDaIANaoGravada: MotivoDaPausaNaoGravada | undefined;
-  if (msg.direction === "outbound" && !ehDeTransmissao(msg)) {
-    // #534: sem `avisar`, a falha da pausa viraria um `false` que ninguém lê.
+  let pauseOfAiNotStoredLocal: MotivoDaPausaNaoGravada | undefined;
+  if (msg.direction === "outbound" && !isOfBroadcast(msg)) {
     await pausarIaPorAtendimentoManual(admin, {
       organizationId: input.organizationId,
       conversationId,
       canal: "zernio",
-      avisar: (falha) => {
-        pausaDaIANaoGravada = falha.motivo;
-        return avisarPausaNaoGravada(falha);
+      avisar: (failureLocal2) => {
+        pauseOfAiNotStoredLocal = failureLocal2.motivo;
+        return notifyPauseNotStored(failureLocal2);
       },
     });
   }
@@ -324,27 +288,23 @@ export async function ingestZernioInbound(
     status: "ingested",
     conversationId,
     messageId: inserted,
-    ...(pausaDaIANaoGravada ? { pausaDaIANaoGravada } : {}),
+    ...(pauseOfAiNotStoredLocal ? { pausaDaIANaoGravada: pauseOfAiNotStoredLocal } : {}),
   };
 }
 
-async function desfechoDaDuplicata(
+async function outcomeOfDuplicate(
   admin: SupabaseClient,
   input: { organizationId: string; channelSessionId: string; retomada?: boolean },
   msg: ZernioInboundMessage,
   conversationId: string,
 ): Promise<ZernioIngestResult> {
-  const retomou = input.retomada && (await retomarEfeitosDaEntrada(admin, input, msg));
-  return retomou
+  const resumed = input.retomada && (await resumeEffectsOfEntry(admin, input, msg));
+  return resumed
     ? { status: "duplicate", conversationId, reason: "efeitos_retomados" }
     : { status: "duplicate", conversationId };
 }
 
-/**
- * A mensagem gravada cuja ingestão parou no meio: o processo morreu depois do
- * INSERT, e o `23505` da repetição não diz se os efeitos rodaram.
- */
-async function retomarEfeitosDaEntrada(
+async function resumeEffectsOfEntry(
   admin: SupabaseClient,
   input: { organizationId: string; channelSessionId: string },
   msg: ZernioInboundMessage,
@@ -356,43 +316,39 @@ async function retomarEfeitosDaEntrada(
     .eq("external_id", msg.externalId)
     .maybeSingle();
   if (error) throw new Error(`zernio_retomada_failed: ${error.message}`);
-  const gravada = data as {
+  const stored = data as {
     id: string;
     conversation_id: string;
     contact_id: string;
     direction: string;
     sent_at: string;
   } | null;
-  if (gravada?.direction !== "inbound") return false;
+  if (stored?.direction !== "inbound") return false;
 
-  if (await despachoJaPedido(admin, input.organizationId, gravada.id)) return false;
+  if (await despachoJaPedido(admin, input.organizationId, stored.id)) return false;
 
-  const { data: conversa, error: erroDaConversa } = await admin
+  const { data: conversation, error: errorOfConversation } = await admin
     .from("conversations")
     .select("last_inbound_at")
     .eq("organization_id", input.organizationId)
-    .eq("id", gravada.conversation_id)
+    .eq("id", stored.conversation_id)
     .maybeSingle();
-  if (erroDaConversa) throw new Error(`zernio_retomada_failed: ${erroDaConversa.message}`);
-  const carimbo = (conversa as { last_inbound_at: string | null } | null)?.last_inbound_at ?? null;
-  if (carimbo === null || Date.parse(carimbo) < Date.parse(gravada.sent_at)) {
-    await marcarConversa(admin, input.organizationId, gravada.conversation_id, { ...msg, sentAt: gravada.sent_at });
+  if (errorOfConversation) throw new Error(`zernio_retomada_failed: ${errorOfConversation.message}`);
+  const timestamp = (conversation as { last_inbound_at: string | null } | null)?.last_inbound_at ?? null;
+  if (timestamp === null || Date.parse(timestamp) < Date.parse(stored.sent_at)) {
+    await markConversation(admin, input.organizationId, stored.conversation_id, { ...msg, sentAt: stored.sent_at });
   }
 
   if (msg.attachments[0]?.url) {
-    await pedirPersistenciaDaMidia(admin, input.organizationId, gravada.conversation_id, gravada.id);
+    await pedirPersistenciaDaMidia(admin, input.organizationId, stored.conversation_id, stored.id);
   }
   if (pinoFicouSemCoordenadas(msg)) {
-    await pedirNovaBuscaDoPino(admin, input.organizationId, gravada.id, msg);
+    await pedirNovaBuscaDoPino(admin, input.organizationId, stored.id, msg);
   }
-  await efeitosDaEntrada(admin, input, msg, gravada.contact_id, gravada.conversation_id, gravada.id);
+  await efeitosDaEntrada(admin, input, msg, stored.contact_id, stored.conversation_id, stored.id);
   return true;
 }
 
-/**
- * O marco de `retomarEfeitosDaEntrada`: esta mensagem já pediu o despacho do
- * agente? O reprocessamento usa a mesma régua na linha que passou da janela. …
- */
 export async function despachoJaPedido(
   admin: SupabaseClient,
   organizationId: string,
@@ -411,27 +367,22 @@ export async function despachoJaPedido(
   return data !== null;
 }
 
-/**
- * O contato já cadastrado desta mensagem, sem criar nada: pela thread, depois
- * pelo telefone. `null` = ninguém no CRM para esta pessoa.
- */
 export async function contatoConhecidoDaEntrada(
   admin: SupabaseClient,
   organizationId: string,
   channelSessionId: string | null,
   msg: ZernioInboundMessage,
 ): Promise<{ contactId: string; conversationId: string | null } | null> {
-  const conversa = channelSessionId
-    ? await conversaPelaThread(admin, organizationId, msg.conversationId, channelSessionId)
+  const conversationLocal = channelSessionId
+    ? await conversationByThread(admin, organizationId, msg.conversationId, channelSessionId)
     : null;
-  if (conversa) return { contactId: conversa.contact_id, conversationId: conversa.id };
-  const contato = msg.identity.phone
+  if (conversationLocal) return { contactId: conversationLocal.contact_id, conversationId: conversationLocal.id };
+  const contact = msg.identity.phone
     ? await encontrarContatoPorTelefone(admin, organizationId, msg.identity.phone)
     : null;
-  return contato ? { contactId: contato.id, conversationId: null } : null;
+  return contact ? { contactId: contact.id, conversationId: null } : null;
 }
 
-/** Os efeitos de negócio da mensagem que acabou de entrar. */
 async function efeitosDaEntrada(
   admin: SupabaseClient,
   input: {
@@ -447,10 +398,8 @@ async function efeitosDaEntrada(
 ): Promise<void> {
   if (msg.direction !== "inbound") return;
 
-  // O `referral` do webhook oficial é o caminho CONFIÁVEL de atribuição —
-  // documentado pela plataforma, ao contrário do best-effort do WAHA.
-  const atribuicao = extrairAtribuicaoMeta(msg.referral);
-  if (atribuicao) await estamparAtribuicaoDoContato(admin, input.organizationId, contactId, atribuicao);
+  const assignment = extrairAtribuicaoMeta(msg.referral);
+  if (assignment) await estamparAtribuicaoDoContato(admin, input.organizationId, contactId, assignment);
 
   await aplicarEfeitosPosEntrada(admin, {
     organizationId: input.organizationId,
@@ -462,14 +411,11 @@ async function efeitosDaEntrada(
     nomeDoContato: msg.identity.displayName,
     requestId: input.requestId,
     origem: "zernio_webhook",
-    // A rede é o canal que os dois ramos acima já gravaram em
-    // `conversations.channel`; sem ela o negócio nasce como WhatsApp.
     canal: input.socialMessage?.platform,
   });
 }
 
-/** Carimba a conversa com o que acabou de chegar. */
-async function marcarConversa(
+async function markConversation(
   admin: SupabaseClient,
   organizationId: string,
   conversationId: string,
@@ -480,15 +426,12 @@ async function marcarConversa(
     conversationId,
     direction: msg.direction,
     preview: (msg.text ?? "").slice(0, 200),
-    // `sentAt` do provider quando existe: a ordem da lista e o cálculo da janela
-    // têm que usar a hora em que o cliente ESCREVEU, não a hora em que o webhook …
     at: msg.sentAt ?? new Date().toISOString(),
     canal: "zernio",
   });
 
 }
 
-/** Pede a persistência dos bytes do anexo. */
 async function pedirPersistenciaDaMidia(
   admin: SupabaseClient,
   organizationId: string,
@@ -514,8 +457,7 @@ async function pedirPersistenciaDaMidia(
   }
 }
 
-/** A conversa que o provider já associou a esta thread, se houver. */
-async function conversaPelaThread(
+async function conversationByThread(
   admin: SupabaseClient,
   organizationId: string,
   providerConversationId: string,
@@ -528,8 +470,6 @@ async function conversaPelaThread(
     .eq("channel_session_id", channelSessionId)
     .eq("provider_conversation_id", providerConversationId)
     .maybeSingle();
-  // PGRST116 = mais de uma conversa nesta thread (o índice não é único): não é
-  // falha de banco, e a resolução pela âncora segue valendo.
   if (error && error.code !== "PGRST116") throw new Error(`zernio_thread_lookup_failed: ${error.message}`);
   const row = data as { id: string; contact_id: string | null } | null;
   return row?.contact_id ? { id: row.id, contact_id: row.contact_id } : null;
@@ -542,47 +482,42 @@ async function upsertContact(
   identity: string,
 ): Promise<string | null> {
   const kind = identity.startsWith("phone:") ? "phone" : "lid";
-  const valor = identity.slice(identity.indexOf(":") + 1);
-  const phoneBruto = kind === "phone" ? valor : msg.identity.phone;
-  const existente = phoneBruto
-    ? await encontrarContatoPorTelefone(admin, organizationId, phoneBruto)
+  const valueLocal = identity.slice(identity.indexOf(":") + 1);
+  const phoneRaw = kind === "phone" ? valueLocal : msg.identity.phone;
+  const existingLocal2 = phoneRaw
+    ? await encontrarContatoPorTelefone(admin, organizationId, phoneRaw)
     : null;
-  const phone = existente?.phone_number
-    ? canonicalPhoneBR(existente.phone_number)
-    : phoneBruto
-      ? canonicalPhoneBR(phoneBruto)
+  const phone = existingLocal2?.phone_number
+    ? canonicalPhoneBR(existingLocal2.phone_number)
+    : phoneRaw
+      ? canonicalPhoneBR(phoneRaw)
       : null;
 
-  // Reusa a RPC do canal por QR: ela já resolve a corrida de dois webhooks
-  // simultâneos numa transação, e escrever um segundo upsert seria criar um …
   const { data, error } = await admin.rpc("fn_upsert_wa_contact", {
     p_org: organizationId,
     p_kind: kind,
     p_phone: phone,
-    p_lid: kind === "lid" ? valor : null,
+    p_lid: kind === "lid" ? valueLocal : null,
     p_chat_id: msg.conversationId,
     p_notify: msg.identity.displayName ?? msg.identity.username ?? null,
   });
-  // Erro de banco LANÇA, como em `insertMessage`: devolver `null` faria a ingestão
-  // responder `ignored` e a mensagem aceita fechar como processada sem ter entrado.
   if (error) throw new Error(`zernio_contact_upsert_failed: ${error.message}`);
   const contactId = (data as string) ?? null;
   if (!contactId) return null;
 
-  // O telefone entra MESMO quando a âncora é o id opaco.
-  if (msg.identity.phone && !existente?.achado_pelo_extra) {
-    const telefone = canonicalPhoneBR(msg.identity.phone);
-    const { data: afetadas } = await admin
+  if (msg.identity.phone && !existingLocal2?.achado_pelo_extra) {
+    const phoneLocal2 = canonicalPhoneBR(msg.identity.phone);
+    const { data: affectedLocal2 } = await admin
       .from("contacts")
-      .update({ phone_number: telefone })
+      .update({ phone_number: phoneLocal2 })
       .eq("id", contactId)
       .is("phone_number", null)
       .select("id");
-    if (((afetadas as { id: string }[] | null) ?? []).length > 0) {
+    if (((affectedLocal2 as { id: string }[] | null) ?? []).length > 0) {
       await emitirTelefoneGanho(admin, {
         organizationId,
         contactId,
-        telefone,
+        telefone: phoneLocal2,
         origem: "zernio.ingest.upsert_contato",
       });
     }
@@ -609,7 +544,6 @@ async function upsertConversation(
   if (!data) return null;
   const conversationId = data as string;
 
-  // A thread do provider, que é o motivo deste módulo existir.
   await admin
     .from("conversations")
     .update({ provider_conversation_id: input.providerConversationId })
@@ -626,16 +560,13 @@ async function insertMessage(
     contactId: string;
     channelSessionId: string;
     msg: ZernioInboundMessage;
-    /** O eco de uma transmissão de campanha: a linha nasce como a da campanha. */
     eco?: EcoDaTransmissao | null;
   },
 ): Promise<string | "duplicate"> {
-  const { msg, eco } = input;
+  const { msg, eco: echoLocal } = input;
   const temAnexo = msg.attachments.length > 0;
   const primeiro = msg.attachments[0];
-  // O anúncio DESTA mensagem, quando ela nasceu de um clique. O contato guarda
-  // só o primeiro (primeiro toque, em `efeitosDaEntrada`);
-  const anuncio =
+  const ad =
     msg.direction === "inbound" ? metadataDoAnuncio(extrairAtribuicaoMeta(msg.referral)) : {};
 
   const { data, error } = await admin
@@ -646,20 +577,12 @@ async function insertMessage(
       contact_id: input.contactId,
       channel_session_id: input.channelSessionId,
       external_id: msg.externalId,
-      // A primeira versão descartava tudo que era `outgoing`, para não duplicar
-      // os envios do próprio CRM. O efeito colateral custou caro:
       direction: msg.direction,
-      // O default da coluna é `'crm'`, e ele mente aqui: quem passou por este
-      // arquivo chegou pelo webhook do provider, não pelo composer.
-      sent_via: eco ? "automation" : "external_device",
+      sent_via: echoLocal ? "automation" : "external_device",
       status: msg.direction === "outbound" ? (msg.status ?? "sent") : "delivered",
-      type: eco ? "template" : temAnexo ? tipoDoAnexo(primeiro?.type) : msg.location ? "location" : "text",
-      // O pino vira link do mapa no corpo: é o que o agente lê e o que a
-      // prévia da conversa mostra. As coordenadas ficam no metadata para a tela.
-      body: eco?.corpo ?? (msg.location ? corpoDaLocalizacao(msg.location) : msg.text),
-      ...(eco ? { template_name: eco.modelo, template_language: eco.idioma } : {}),
-      // A URL do anexo NÃO é pública: é endpoint autenticado do provider, e a
-      // plataforma descarta a mídia depois de um tempo.
+      type: echoLocal ? "template" : temAnexo ? typeOfAttachment(primeiro?.type) : msg.location ? "location" : "text",
+      body: echoLocal?.corpo ?? (msg.location ? corpoDaLocalizacao(msg.location) : msg.text),
+      ...(echoLocal ? { template_name: echoLocal.modelo, template_language: echoLocal.idioma } : {}),
       ...(temAnexo && primeiro?.url
         ? { media_url: primeiro.url, media_mime: mimeDoAnexo(primeiro.type) }
         : {}),
@@ -669,8 +592,8 @@ async function insertMessage(
           : msg.location
             ? { location: msg.location }
             : {}),
-        ...anuncio,
-        ...(eco ? metadataDoEco(eco) : {}),
+        ...ad,
+        ...(echoLocal ? metadataDoEco(echoLocal) : {}),
         ...(msg.direction === "inbound" ? ancoraCtwaDaMensagem(extrairAtribuicaoMeta(msg.referral)) : {}),
       },
       ...(msg.sentAt ? { sent_at: msg.sentAt } : {}),
@@ -678,21 +601,17 @@ async function insertMessage(
     .select("id")
     .maybeSingle();
 
-  // 23505 = unique violation em (organization_id, external_id). É o desfecho
-  // ESPERADO de uma reentrega, não um erro:
   if (error?.code === "23505") return "duplicate";
   if (error || !data) throw new Error(`zernio_ingest_insert_failed: ${error?.message ?? "no id"}`);
 
   return (data as { id: string }).id;
 }
 
-/** A saída veio de uma transmissão do provedor — de campanha ou do painel dele. */
-function ehDeTransmissao(msg: ZernioInboundMessage): boolean {
+function isOfBroadcast(msg: ZernioInboundMessage): boolean {
   return msg.direction === "outbound" && (msg.sentVia === "broadcast" || !!msg.broadcastId);
 }
 
-/** A campanha e o destinatário do eco, quando ele é de uma transmissão de campanha. */
-async function ecoDeTransmissao(
+async function echoOfBroadcast(
   admin: SupabaseClient,
   organizationId: string,
   msg: ZernioInboundMessage,
@@ -707,9 +626,8 @@ async function ecoDeTransmissao(
   });
 }
 
-/** Dica de mime a partir do tipo declarado no webhook. */
-function mimeDoAnexo(tipo: string | undefined): string | null {
-  switch (tipo) {
+function mimeDoAnexo(typeLocal: string | undefined): string | null {
+  switch (typeLocal) {
     case "image":
       return "image/jpeg";
     case "video":
@@ -721,9 +639,8 @@ function mimeDoAnexo(tipo: string | undefined): string | null {
   }
 }
 
-/** Tipo do anexo do provider → vocabulário de `messages.type`. */
-function tipoDoAnexo(tipo: string | undefined): string {
-  switch (tipo) {
+function typeOfAttachment(typeLocal2: string | undefined): string {
+  switch (typeLocal2) {
     case "image":
       return "image";
     case "video":
@@ -737,27 +654,25 @@ function tipoDoAnexo(tipo: string | undefined): string {
   }
 }
 
-/** Aplica a edição ou o apagamento numa mensagem que JÁ existe. */
 export async function aplicarEdicaoZernio(
   admin: SupabaseClient,
   organizationId: string,
-  edicao: { externalId: string; tipo: "edited" | "deleted"; body: string | null },
+  editing: { externalId: string; tipo: "edited" | "deleted"; body: string | null },
 ): Promise<"aplicado" | "sem_alvo"> {
-  const agora = new Date().toISOString();
+  const now = new Date().toISOString();
   const patch =
-    edicao.tipo === "deleted"
-      ? { revoked_at: agora }
-      : // Edição sem corpo novo não zera o texto: seria trocar a versão velha
-      // (útil) por um vazio (inútil), e o evento sem corpo é justamente o …
-        edicao.body !== null
-        ? { body: edicao.body, edited_at: agora }
-        : { edited_at: agora };
+    editing.tipo === "deleted"
+      ? { revoked_at: now }
+      :
+        editing.body !== null
+        ? { body: editing.body, edited_at: now }
+        : { edited_at: now };
 
   const { data } = await admin
     .from("messages")
     .update(patch)
     .eq("organization_id", organizationId)
-    .eq("external_id", edicao.externalId)
+    .eq("external_id", editing.externalId)
     .select("id");
 
   return (data ?? []).length > 0 ? "aplicado" : "sem_alvo";
@@ -770,8 +685,6 @@ async function upsertSocialContact(
   identity: string,
   name: string | null,
 ): Promise<string> {
-  // Contato FUNDIDO não é alvo: ele aponta para o vencedor da fusão, e
-  // escrever nele é escrever num cadastro que ninguém mais lê — o mesmo motivo …
   const { data: existing, error: readError } = await admin
     .from("contacts")
     .select("id")
@@ -798,9 +711,6 @@ async function upsertSocialContact(
       .select("id")
       .eq("organization_id", org)
       .eq("social_identity", identity)
-      // Mesma guarda da busca acima: quem perdeu a corrida procura o VIVO.
-      // O `.single()` reclama de zero e de duas — sem o filtro, uma ficha
-      // mesclada com a mesma identidade tornaria "duas" alcançável.
       .is("is_merged_into", null)
       .single();
     if (retryError || !winner) throw new Error("social_contact_race_failed");
@@ -810,32 +720,30 @@ async function upsertSocialContact(
   return data.id as string;
 }
 
-/** A HORA do desfecho — `delivered_at` e `read_at` — e não só o estado. */
-async function carimbarHoraDoDesfecho(
+async function timestampTimeOfOutcome(
   admin: SupabaseClient,
   input: { organizationId: string; channelSessionId: string },
   msg: ZernioInboundMessage,
 ): Promise<void> {
-  const colunas =
+  const columns =
     msg.status === "read" ? (["delivered_at", "read_at"] as const)
     : msg.status === "delivered" ? (["delivered_at"] as const)
     : [];
-  const quando = msg.statusAt ?? new Date().toISOString();
-  for (const coluna of colunas) {
+  const when = msg.statusAt ?? new Date().toISOString();
+  for (const column of columns) {
     const { error } = await admin
       .from("messages")
-      .update({ [coluna]: quando })
+      .update({ [column]: when })
       .eq("organization_id", input.organizationId)
       .eq("channel_session_id", input.channelSessionId)
       .eq("external_id", msg.externalId)
-      .is(coluna, null);
+      .is(column, null);
     if (error) {
       logger.warn("[zernio] hora do desfecho não gravada", {
         organization_id: input.organizationId,
-        coluna,
+        coluna: column,
         erro: error.message,
       });
     }
   }
 }
-

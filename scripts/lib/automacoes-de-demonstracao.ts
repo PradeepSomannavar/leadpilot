@@ -1,4 +1,4 @@
-/** As regras de automação e o histórico que o seed de demonstração grava. */
+
 
 export interface CondicaoDeDemonstracao {
   field: string;
@@ -22,30 +22,30 @@ export const REGRA_VIP = "Lead VIP ganha prioridade e cai com o gerente";
 export const REGRA_ORCAMENTO = "Quem pede orçamento ganha etiqueta";
 export const REGRA_ANIVERSARIO = "Aniversariante volta para o começo do funil";
 
-/**
- * As regras usam só vocabulário REAL: `trigger_event` de
- * `ENTIDADE_ESPERADA_POR_GATILHO`, `actions` do `actionSchema`, e campos de …
- */
-export function regrasDeDemonstracao(alvo: {
+
+
+
+
+export function regrasDeDemonstracao(target: {
   pipelineId: string | null;
   stageId: string | null;
   managerId: string;
 }): RegraDeDemonstracao[] {
-  const regras: RegraDeDemonstracao[] = [
+  const rules: RegraDeDemonstracao[] = [
     {
-      // `lead.created` hidrata o lead no contexto, que é o que `assign_owner`
-      // exige.
+
+
       name: REGRA_VIP,
       trigger_event: "lead.created",
       conditions: [{ field: "lead.tags", op: "contains", value: "vip" }],
       actions: [
         { type: "add_tag", config: { tags: ["prioridade"] } },
-        { type: "assign_owner", config: { user_id: alvo.managerId } },
+        { type: "assign_owner", config: { user_id: target.managerId } },
       ],
     },
     {
-      // Em mensagem o contexto tem o CONTATO (nunca o lead), e `add_tag` cai no
-      // contato quando não há lead.
+
+
       name: REGRA_ORCAMENTO,
       trigger_event: "message.received",
       conditions: [{ field: "event.body_preview", op: "contains", value: "orçamento" }],
@@ -53,19 +53,19 @@ export function regrasDeDemonstracao(alvo: {
     },
   ];
 
-  // Só entra se o pipeline do CRM Vivo existir: uma ação apontando para um
-  // estágio inexistente é uma regra que falha em toda execução, e uma demo que …
-  if (alvo.pipelineId && alvo.stageId) {
-    regras.push({
+
+
+  if (target.pipelineId && target.stageId) {
+    rules.push({
       name: REGRA_ANIVERSARIO,
       trigger_event: "contact.birthday",
       conditions: [],
       actions: [
-        { type: "create_or_move_lead", config: { pipeline_id: alvo.pipelineId, stage_id: alvo.stageId } },
+        { type: "create_or_move_lead", config: { pipeline_id: target.pipelineId, stage_id: target.stageId } },
       ],
     });
   }
-  return regras;
+  return rules;
 }
 
 export interface ResultadoDeAcao {
@@ -75,18 +75,18 @@ export interface ResultadoDeAcao {
   error?: string;
 }
 
-/**
- * O que o motor ENCONTROU quando aquela execução rodou. Não vai para o banco: é
- * a história que justifica a linha, e é contra ela que o teste roda o motor.
- */
+
+
+
+
 export interface MundoDaExecucao {
-  /** `lead.created`: as etiquetas do lead quando o motor montou o contexto. */
+
   lead?: { tags: string[] };
-  /** `message.received`: o texto da mensagem, que o gatilho grava em `body_preview`. */
+
   mensagem?: string;
-  /** O gerente da ação `assign_owner` ainda era membro ativo da organização. */
+
   gerenteNaOrganizacao: boolean;
-  /** O que a ESCRITA no banco devolveu, quando não foi aceita. */
+
   escritaFalhou?: string;
 }
 
@@ -98,10 +98,10 @@ export interface ExecucaoDeDemonstracao {
   mundo: MundoDaExecucao;
 }
 
-/**
- * Os TRÊS desfechos da aba Atividade, cada um POSSÍVEL: a condição da regra casa
- * com o mundo daquela execução, e o `actions_result` é o que as ações de verdade …
- */
+
+
+
+
 export function historicoDeDemonstracao(managerId: string): ExecucaoDeDemonstracao[] {
   return [
     {

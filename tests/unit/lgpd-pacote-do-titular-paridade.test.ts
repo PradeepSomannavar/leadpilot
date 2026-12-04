@@ -10,7 +10,7 @@ import type * as Saida from "@/lib/branding/saida";
 import type { ExportPayload } from "@/lib/lgpd/export-collector";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const PEDIDO = "22222222-2222-4222-8222-222222222222";
+const ORDER = "22222222-2222-4222-8222-222222222222";
 const ADMIN = "33333333-3333-4333-8333-333333333333";
 const TITULAR = "ana@exemplo.invalid";
 const BUCKET = "lgpd-exports";
@@ -45,11 +45,11 @@ vi.mock("@/lib/legal/perfil-do-pais", async (importOriginal) => {
   return { ...real, perfilDaOrganizacao: d.perfil };
 });
 
-/** O transporte de e-mail: é o que o titular recebe de fato. */
-const enviados = vi.hoisted(() => [] as Array<{ to: string; subject: string; html: string; text: string }>);
+
+const sent = vi.hoisted(() => [] as Array<{ to: string; subject: string; html: string; text: string }>);
 vi.mock("@/lib/email/roteador", () => ({
   sendEmail: async (msg: { to: string; subject: string; html: string; text: string }) => {
-    enviados.push(msg);
+    sent.push(msg);
     return { ok: true, id: "msg-do-teste" };
   },
 }));
@@ -57,17 +57,17 @@ vi.mock("@/lib/email/roteador", () => ({
 import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
 import { processLgpdExport } from "@/workers/lgpd-export-worker";
 
-type Pedido = Record<string, unknown>;
+type Order = Record<string, unknown>;
 
 interface Subida {
   path: string;
   bytes: Buffer;
 }
 
-function criarAdmin() {
-  const pedidos: Pedido[] = [
+function createAdmin() {
+  const orders: Order[] = [
     {
-      id: PEDIDO,
+      id: ORDER,
       organization_id: ORG,
       request_type: "data_request",
       status: "received",
@@ -79,21 +79,21 @@ function criarAdmin() {
       request_payload: { delivery: { method: "email", address: TITULAR } },
     },
   ];
-  const efeitos = { subidas: [] as Subida[], assinaturas: [] as Array<{ path: string; expires: number }>, rpcs: [] as string[] };
+  const effects = { subidas: [] as Subida[], assinaturas: [] as Array<{ path: string; expires: number }>, rpcs: [] as string[] };
 
-  const avaliarTermo = (p: Pedido, termo: string): boolean => {
-    const [col = "", op = "", ...resto] = termo.split(".");
-    const valor = resto.join(".");
-    if (op === "is" && valor === "null") return p[col] === null || p[col] === undefined;
-    if (op === "lt") return p[col] != null && String(p[col]) < valor;
-    throw new Error(`filtro não suportado no banco falso: ${termo}`);
+  const evaluateTerm = (p: Order, term: string): boolean => {
+    const [col = "", op = "", ...rest] = term.split(".");
+    const value = rest.join(".");
+    if (op === "is" && value === "null") return p[col] === null || p[col] === undefined;
+    if (op === "lt") return p[col] != null && String(p[col]) < value;
+    throw new Error(`filtro não suportado no banco falso: ${term}`);
   };
 
-  type Pred = (p: Pedido) => boolean;
+  type Pred = (p: Order) => boolean;
 
-  class Cadeia {
+  class Chain {
     ops: Pred[] = [];
-    patch: Pedido | null = null;
+    patch: Order | null = null;
 
     eq(col: string, val: unknown) {
       this.ops.push((p) => p[col] === val);
@@ -105,76 +105,76 @@ function criarAdmin() {
     }
     or(expr: string) {
       const termos = expr.split(",");
-      this.ops.push((p) => termos.some((t) => avaliarTermo(p, t.trim())));
+      this.ops.push((p) => termos.some((t) => evaluateTerm(p, t.trim())));
       return this;
     }
-    select(_colunas: string) {
+    select(columns: string) {
       return this;
     }
     private executar() {
-      const casadas = pedidos.filter((p) => this.ops.every((f) => f(p)));
-      if (this.patch) for (const p of casadas) Object.assign(p, this.patch);
-      return casadas;
+      const matched = orders.filter((p) => this.ops.every((f) => f(p)));
+      if (this.patch) for (const p of matched) Object.assign(p, this.patch);
+      return matched;
     }
     maybeSingle() {
-      const [primeira] = this.executar();
-      return Promise.resolve({ data: primeira ?? null, error: null });
+      const [first] = this.executar();
+      return Promise.resolve({ data: first ?? null, error: null });
     }
     then(onF?: (v: unknown) => unknown, onR?: (e: unknown) => unknown) {
-      const casadas = this.executar().map((p) => ({ id: p.id }));
-      return Promise.resolve({ data: casadas, error: null }).then(onF, onR);
+      const matched = this.executar().map((p) => ({ id: p.id }));
+      return Promise.resolve({ data: matched, error: null }).then(onF, onR);
     }
   }
 
   const admin = {
-    from(tabela: string) {
-      if (tabela !== "lgpd_requests") throw new Error(`tabela inesperada: ${tabela}`);
+    from(table: string) {
+      if (table !== "lgpd_requests") throw new Error(`tabela inesperada: ${table}`);
       return {
-        select: (_colunas: string) => new Cadeia(),
-        update: (patch: Pedido) => {
-          const c = new Cadeia();
+        select: (columns: string) => new Chain(),
+        update: (patch: Order) => {
+          const c = new Chain();
           c.patch = patch;
           return c;
         },
       };
     },
-    rpc: async (nome: string) => {
-      efeitos.rpcs.push(nome);
+    rpc: async (name: string) => {
+      effects.rpcs.push(name);
       return { data: null, error: null };
     },
     storage: {
       from: (bucket: string) => ({
         upload: async (path: string, body: unknown) => {
-          const pedacos: Buffer[] = [];
+          const pieces: Buffer[] = [];
           if (body && typeof (body as AsyncIterable<Buffer>)[Symbol.asyncIterator] === "function") {
-            for await (const pedaco of body as AsyncIterable<Buffer>) pedacos.push(Buffer.from(pedaco));
+            for await (const piece of body as AsyncIterable<Buffer>) pieces.push(Buffer.from(piece));
           } else {
-            pedacos.push(Buffer.from(body as Buffer));
+            pieces.push(Buffer.from(body as Buffer));
           }
-          efeitos.subidas.push({ path, bytes: Buffer.concat(pedacos) });
+          effects.subidas.push({ path, bytes: Buffer.concat(pieces) });
           return { data: { path }, error: null };
         },
         createSignedUrl: async (path: string, expires: number) => {
-          efeitos.assinaturas.push({ path, expires });
+          effects.assinaturas.push({ path, expires });
           return { data: { signedUrl: `https://storage.test/${bucket}/${path}?token=1` }, error: null };
         },
       }),
     },
   };
 
-  return { admin, efeitos, pedido: () => pedidos[0]! };
+  return { admin, efeitos: effects, pedido: () => orders[0]! };
 }
 
-/** O evento da aprovação — o único que exporta (doc 134). */
-function evento(): EventRow {
+
+function event(): EventRow {
   return {
     id: "evt-1",
     organization_id: ORG,
     event_type: "lgpd.data_request_received",
     entity_kind: "lgpd_request",
-    entity_id: PEDIDO,
+    entity_id: ORDER,
     payload: {
-      request_id: PEDIDO,
+      request_id: ORDER,
       manually_approved: true,
       approved_by: ADMIN,
       approved_reason: "conferido com o titular",
@@ -185,23 +185,23 @@ function evento(): EventRow {
   };
 }
 
-const PARIDADE = [
-  "Ana Souza", // contact.name
-  TITULAR, // contact.email
-  "+55 11 98888-7777", // contact.phone_number
-  "Campinas", // campo personalizado, impresso em "Respostas e campos personalizados"
-  "Quero remarcar a consulta de terça", // messages_recent[0].body
-  "whatsapp", // conversations[0].channel
-  "NV-4411", // orders[0].external_id
-  "Revisão do plano", // proposals[0].titulo
-  "Trocar para manhã", // appointments[0].notes
-  "marketing", // consents[0].scope
-  "Ação do suporte", // leads[0].title
+const PARITY = [
+  "Ana Souza",
+  TITULAR,
+  "+55 11 98888-7777",
+  "Campinas",
+  "Quero remarcar a consulta de terça",
+  "whatsapp",
+  "NV-4411",
+  "Revisão do plano",
+  "Trocar para manhã",
+  "marketing",
+  "Ação do suporte",
 ];
 
 function payloadRico(): ExportPayload {
   return {
-    request_id: PEDIDO,
+    request_id: ORDER,
     organization_id: ORG,
     organization_legal_name: "Clínica Bem Viver LTDA",
     organization_display_name: "Bem Viver",
@@ -339,21 +339,21 @@ function payloadRico(): ExportPayload {
   } as unknown as ExportPayload;
 }
 
-/** O payload do "nada a declarar": todas as seções vazias, sem contato. */
-function payloadVazio(): ExportPayload {
+
+function payloadEmpty(): ExportPayload {
   const base = payloadRico() as unknown as Record<string, unknown>;
-  const vazio: Record<string, unknown> = {};
-  for (const [chave, valor] of Object.entries(base)) {
-    vazio[chave] = Array.isArray(valor) ? [] : valor;
+  const empty: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(base)) {
+    empty[key] = Array.isArray(value) ? [] : value;
   }
-  vazio.contact = null;
-  vazio.no_local_footprint = true;
-  vazio.messages_count_total = 0;
-  return vazio as unknown as ExportPayload;
+  empty.contact = null;
+  empty.no_local_footprint = true;
+  empty.messages_count_total = 0;
+  return empty as unknown as ExportPayload;
 }
 
-/** Portugal: o bloco do art. 15.º é o que o PDF imprime e o arquivo leva. */
-function payloadDePortugal(): ExportPayload {
+
+function payloadOfPortugal(): ExportPayload {
   const base = payloadRico() as unknown as ExportPayload;
   return {
     ...base,
@@ -370,25 +370,25 @@ function payloadDePortugal(): ExportPayload {
   } as unknown as ExportPayload;
 }
 
-async function textoDoPdf(bytes: Buffer): Promise<string> {
-  const fontes =
+async function textDoPdf(bytes: Buffer): Promise<string> {
+  const sources =
     join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts") + sep;
-  const doc = await getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: fontes }).promise;
-  const paginas: string[] = [];
+  const doc = await getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: sources }).promise;
+  const pages: string[] = [];
   for (let n = 1; n <= doc.numPages; n++) {
-    const conteudo = await (await doc.getPage(n)).getTextContent();
-    paginas.push(conteudo.items.map((i) => ("str" in i ? i.str : "")).join(" "));
+    const content = await (await doc.getPage(n)).getTextContent();
+    pages.push(content.items.map((i) => ("str" in i ? i.str : "")).join(" "));
   }
-  return paginas.join("\n").replace(/\s+/g, " ");
+  return pages.join("\n").replace(/\s+/g, " ");
 }
 
-let banco: ReturnType<typeof criarAdmin>;
+let database: ReturnType<typeof createAdmin>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  enviados.length = 0;
-  banco = criarAdmin();
-  d.admin.valor = banco.admin;
+  sent.length = 0;
+  database = createAdmin();
+  d.admin.valor = database.admin;
   d.collectExportData.mockImplementation(async () => payloadRico());
   d.perfil.mockImplementation(async () => perfilDoPais("BR"));
   d.marca.mockImplementation(async () => ({
@@ -401,113 +401,113 @@ beforeEach(() => {
   d.instalacao.mockImplementation(async () => ({ valor: null }));
 });
 
-describe("o pacote do titular leva o data.json que o PDF resume (#2341)", () => {
-  it("⭐ o e-mail do titular leva DUAS ligações distintas, cada uma para o seu artefato", async () => {
-    const result = await processLgpdExport(evento());
+describe("the holder package takes the data.json that the PDF summarizes (#2341)", () => {
+  it("⭐ the holder's email takes TWO separate links, each one to their artifact", async () => {
+    const result = await processLgpdExport(event());
 
     expect(result.status, `o worker não concluiu: ${result.detail ?? ""}`).toBe("ok");
-    expect(banco.pedido().status).toBe("completed");
+    expect(database.pedido().status).toBe("completed");
 
-    const caminhos = banco.efeitos.subidas.map((s) => s.path).sort();
-    expect(caminhos).toEqual([`${ORG}/${PEDIDO}/data.json`, `${ORG}/${PEDIDO}/report.pdf`]);
+    const paths = database.efeitos.subidas.map((s) => s.path).sort();
+    expect(paths).toEqual([`${ORG}/${ORDER}/data.json`, `${ORG}/${ORDER}/report.pdf`]);
 
-    // As DUAS assinaturas, no MESMO prazo: o arquivo não pode vencer antes do
-    // relatório a que acompanha.
-    const assinaturas = banco.efeitos.assinaturas;
-    expect(assinaturas.map((a) => a.path).sort()).toEqual(caminhos);
-    expect(new Set(assinaturas.map((a) => a.expires)).size, "prazos diferentes nos dois links").toBe(1);
 
-    expect(enviados).toHaveLength(1);
-    const [email] = enviados;
+
+    const signatures = database.efeitos.assinaturas;
+    expect(signatures.map((a) => a.path).sort()).toEqual(paths);
+    expect(new Set(signatures.map((a) => a.expires)).size, "prazos diferentes nos dois links").toBe(1);
+
+    expect(sent).toHaveLength(1);
+    const [email] = sent;
     expect(email!.to).toBe(TITULAR);
-    const urlPdf = `https://storage.test/${BUCKET}/${ORG}/${PEDIDO}/report.pdf?token=1`;
-    const urlDados = `https://storage.test/${BUCKET}/${ORG}/${PEDIDO}/data.json?token=1`;
+    const urlPdf = `https://storage.test/${BUCKET}/${ORG}/${ORDER}/report.pdf?token=1`;
+    const urlData = `https://storage.test/${BUCKET}/${ORG}/${ORDER}/data.json?token=1`;
     expect(email!.text).toContain(urlPdf);
-    expect(email!.text, "o titular recebe o PDF e não recebe o arquivo").toContain(urlDados);
-    expect(email!.html).toContain(urlDados);
-    // O que fica registrado no pedido é o caminho do arquivo que a ligação
-    // aponta — não um caminho vizinho.
-    const resultado = banco.pedido().result as Record<string, unknown>;
-    expect(resultado.json_path).toBe(`${ORG}/${PEDIDO}/data.json`);
-    expect(resultado.pdf_path).toBe(`${ORG}/${PEDIDO}/report.pdf`);
+    expect(email!.text, "o titular recebe o PDF e não recebe o arquivo").toContain(urlData);
+    expect(email!.html).toContain(urlData);
+
+
+    const resultLocal = database.pedido().result as Record<string, unknown>;
+    expect(resultLocal.json_path).toBe(`${ORG}/${ORDER}/data.json`);
+    expect(resultLocal.pdf_path).toBe(`${ORG}/${ORDER}/report.pdf`);
   });
 
-  it("⭐ o arquivo que a ligação aponta é o que subiu, e ele parseia", async () => {
-    await processLgpdExport(evento());
+  it("⭐ the file that the link points to is the one that uploaded, and it parses", async () => {
+    await processLgpdExport(event());
 
-    const subida = banco.efeitos.subidas.find((s) => s.path.endsWith("/data.json"));
+    const subida = database.efeitos.subidas.find((s) => s.path.endsWith("/data.json"));
     expect(subida, "nada subiu como data.json").toBeDefined();
-    const arquivo = JSON.parse(subida!.bytes.toString("utf-8")) as Record<string, unknown>;
-    expect(arquivo.request_id).toBe(PEDIDO);
-    expect(arquivo.organization_id).toBe(ORG);
-    expect(arquivo.messages_count_total).toBe(7);
-    expect((arquivo.contact as Record<string, unknown>).name).toBe("Ana Souza");
-    // O valor BRUTO do CPF vive só aqui: é a cópia do titular, não o resumo.
-    expect(JSON.stringify(arquivo)).toContain("123.456.789-01");
+    const file = JSON.parse(subida!.bytes.toString("utf-8")) as Record<string, unknown>;
+    expect(file.request_id).toBe(ORDER);
+    expect(file.organization_id).toBe(ORG);
+    expect(file.messages_count_total).toBe(7);
+    expect((file.contact as Record<string, unknown>).name).toBe("Ana Souza");
+
+    expect(JSON.stringify(file)).toContain("123.456.789-01");
   });
 
-  it("⭐ paridade: o que o PDF imprime do titular está no arquivo, com o mesmo texto", async () => {
-    await processLgpdExport(evento());
+  it("⭐ parity: what the PDF prints from the holder is in the file, with the same text", async () => {
+    await processLgpdExport(event());
 
-    const pdfBytes = banco.efeitos.subidas.find((s) => s.path.endsWith("/report.pdf"))!.bytes;
-    const texto = await textoDoPdf(pdfBytes);
-    const arquivo = banco.efeitos.subidas.find((s) => s.path.endsWith("/data.json"))!.bytes.toString("utf-8");
+    const pdfBytes = database.efeitos.subidas.find((s) => s.path.endsWith("/report.pdf"))!.bytes;
+    const text = await textDoPdf(pdfBytes);
+    const file = database.efeitos.subidas.find((s) => s.path.endsWith("/data.json"))!.bytes.toString("utf-8");
 
-    for (const valor of PARIDADE) {
-      expect(texto, `o PDF deixou de imprimir "${valor}" — a lista desta prova envelheceu`).toContain(valor);
-      expect(arquivo, `o PDF imprime "${valor}" e o arquivo que o titular recebe não tem`).toContain(valor);
+    for (const value of PARITY) {
+      expect(text, `o PDF deixou de imprimir "${value}" — a lista desta prova envelheceu`).toContain(value);
+      expect(file, `o PDF imprime "${value}" e o arquivo que o titular recebe não tem`).toContain(value);
     }
 
-    expect(texto).toContain("***.***.*89-01");
-    expect(texto, "o PDF voltou a imprimir o CPF inteiro").not.toContain("123.456.789-01");
-    // E o ponteiro para o arquivo não voltou: o valor sai no documento.
-    expect(texto).not.toContain("valor no arquivo de dados");
+    expect(text).toContain("***.***.*89-01");
+    expect(text, "o PDF voltou a imprimir o CPF inteiro").not.toContain("123.456.789-01");
+
+    expect(text).not.toContain("valor no arquivo de dados");
   });
 
-  it("Portugal: o PDF promete o art. 15.º, n.º 3 e o e-mail entrega a ligação", async () => {
-    d.collectExportData.mockImplementation(async () => payloadDePortugal());
+  it("Portugal: the PDF promises art. 15th, no. 3 and the email delivers the link", async () => {
+    d.collectExportData.mockImplementation(async () => payloadOfPortugal());
     d.perfil.mockImplementation(async () => perfilDoPais("PT"));
 
-    const result = await processLgpdExport(evento());
+    const result = await processLgpdExport(event());
     expect(result.status).toBe("ok");
 
-    const pdfBytes = banco.efeitos.subidas.find((s) => s.path.endsWith("/report.pdf"))!.bytes;
-    const texto = await textoDoPdf(pdfBytes);
+    const pdfBytes = database.efeitos.subidas.find((s) => s.path.endsWith("/report.pdf"))!.bytes;
+    const text = await textDoPdf(pdfBytes);
     expect(
-      texto,
+      text,
       "o relatório deixou de citar a cópia do art. 15.º, n.º 3 — ou o texto mudou de país",
     ).toContain("no ficheiro data.json que acompanha este relatório");
 
-    const [email] = enviados;
+    const [email] = sent;
     expect(email!.text, "o PDF promete a cópia e o e-mail não leva a ligação").toContain(
-      `https://storage.test/${BUCKET}/${ORG}/${PEDIDO}/data.json?token=1`,
+      `https://storage.test/${BUCKET}/${ORG}/${ORDER}/data.json?token=1`,
     );
-    // pt-PT, sem LGPD: o mesmo pacote de um titular português.
+
     expect(email!.text).toContain("A cópia dos seus dados pessoais (data.json) está em:");
     expect(email!.text).not.toContain("LGPD");
   });
 
-  it("controle: payload VAZIO continua gerando um data.json válido, no mesmo pacote", async () => {
-    d.collectExportData.mockImplementation(async () => payloadVazio());
+  it("control: EMPTY payload continues generating a valid data.json, in the same package", async () => {
+    d.collectExportData.mockImplementation(async () => payloadEmpty());
 
-    const result = await processLgpdExport(evento());
+    const result = await processLgpdExport(event());
     expect(result.status).toBe("ok");
 
-    const subida = banco.efeitos.subidas.find((s) => s.path.endsWith("/data.json"));
+    const subida = database.efeitos.subidas.find((s) => s.path.endsWith("/data.json"));
     expect(subida, "sem dado, o arquivo deixou de existir — 'vazio' virou 'sem cópia'").toBeDefined();
-    const arquivo = JSON.parse(subida!.bytes.toString("utf-8")) as Record<string, unknown>;
-    expect(arquivo.contact).toBeNull();
-    expect(arquivo.messages_recent).toEqual([]);
-    // O envelope continua inteiro: o arquivo vazio não é um arquivo truncado.
-    for (const chave of ["request_id", "organization_id", "generated_at", "contact", "messages_recent", "consents"]) {
-      expect(arquivo, `o envelope perdeu "${chave}" no caminho vazio`).toHaveProperty([chave]);
+    const file = JSON.parse(subida!.bytes.toString("utf-8")) as Record<string, unknown>;
+    expect(file.contact).toBeNull();
+    expect(file.messages_recent).toEqual([]);
+
+    for (const key of ["request_id", "organization_id", "generated_at", "contact", "messages_recent", "consents"]) {
+      expect(file, `o envelope perdeu "${key}" no caminho vazio`).toHaveProperty([key]);
     }
 
-    const [email] = enviados;
-    expect(email!.text).toContain(`https://storage.test/${BUCKET}/${ORG}/${PEDIDO}/data.json?token=1`);
+    const [email] = sent;
+    expect(email!.text).toContain(`https://storage.test/${BUCKET}/${ORG}/${ORDER}/data.json?token=1`);
 
-    const pdfBytes = banco.efeitos.subidas.find((s) => s.path.endsWith("/report.pdf"))!.bytes;
-    const texto = await textoDoPdf(pdfBytes);
-    expect(texto).toContain("Nenhum consentimento registrado");
+    const pdfBytes = database.efeitos.subidas.find((s) => s.path.endsWith("/report.pdf"))!.bytes;
+    const text = await textDoPdf(pdfBytes);
+    expect(text).toContain("Nenhum consentimento registrado");
   });
 });

@@ -55,39 +55,39 @@ export const CATEGORIAS_DO_BRIEFING: readonly CategoriaDoBriefing[] = [
 
 export const CHAVES_DO_BRIEFING: readonly string[] = CATEGORIAS_DO_BRIEFING.map((c) => c.chave);
 
-export function rotuloDaCategoria(chave: string): string {
-  return CATEGORIAS_DO_BRIEFING.find((c) => c.chave === chave)?.rotulo ?? chave;
+export function rotuloDaCategoria(key: string): string {
+  return CATEGORIAS_DO_BRIEFING.find((c) => c.chave === key)?.rotulo ?? key;
 }
 
-const respostaDeCategoria = z.union([
+const responseOfCategory = z.union([
   z.string().min(1),
   z.literal("cliente_nao_sabe"),
   z.literal("nao_se_aplica"),
 ]);
 
-/** `briefing.nucleo`: as 7 chaves, cada uma com texto ou marca explícita de ausência. */
+
 export const nucleoDoBriefingSchema = z.object({
-  objetivo: respostaDeCategoria,
-  entregas: respostaDeCategoria,
-  o_que_o_cliente_tem: respostaDeCategoria,
-  responsabilidades: respostaDeCategoria,
-  prazo: respostaDeCategoria,
-  decisao_e_orcamento: respostaDeCategoria,
-  referencia: respostaDeCategoria,
+  objetivo: responseOfCategory,
+  entregas: responseOfCategory,
+  o_que_o_cliente_tem: responseOfCategory,
+  responsabilidades: responseOfCategory,
+  prazo: responseOfCategory,
+  decisao_e_orcamento: responseOfCategory,
+  referencia: responseOfCategory,
 });
 
 export type NucleoDoBriefing = z.infer<typeof nucleoDoBriefingSchema>;
 
-/** `briefing.confirmacao`: a frase exata com que o cliente confirmou o resumo. */
+
 export const confirmacaoDoBriefingSchema = z.object({
   frase_do_cliente: z.string().min(1),
 });
 
-function nucleoDe(briefing: unknown): Record<string, unknown> {
+function coreOf(briefing: unknown): Record<string, unknown> {
   if (!briefing || typeof briefing !== "object" || Array.isArray(briefing)) return {};
-  const nucleo = (briefing as Record<string, unknown>).nucleo;
-  if (!nucleo || typeof nucleo !== "object" || Array.isArray(nucleo)) return {};
-  return nucleo as Record<string, unknown>;
+  const core = (briefing as Record<string, unknown>).nucleo;
+  if (!core || typeof core !== "object" || Array.isArray(core)) return {};
+  return core as Record<string, unknown>;
 }
 
 /**
@@ -95,16 +95,16 @@ function nucleoDe(briefing: unknown): Record<string, unknown> {
  * contam como preenchidas — são a saída para a conversa nunca travar.
  */
 export function categoriasFaltando(briefing: unknown): string[] {
-  const nucleo = nucleoDe(briefing);
-  return CHAVES_DO_BRIEFING.filter((chave) => {
-    const valor = nucleo[chave];
-    return typeof valor !== "string" || valor.trim().length === 0;
+  const core = coreOf(briefing);
+  return CHAVES_DO_BRIEFING.filter((key) => {
+    const value = core[key];
+    return typeof value !== "string" || value.trim().length === 0;
   });
 }
 
-/** Minúsculas, sem acento, espaços colapsados, sem ponta. */
-export function normalizar(texto: string): string {
-  return texto
+
+export function normalizar(text: string): string {
+  return text
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -112,16 +112,13 @@ export function normalizar(texto: string): string {
     .trim();
 }
 
-/**
- * A frase confere quando é IGUAL a uma mensagem inteira recebida, ou quando
- * tem 12+ caracteres e está contida numa delas (tudo normalizado).
- */
-export function fraseConfere(frase: unknown, mensagensRecebidas: string[]): boolean {
-  if (typeof frase !== "string") return false;
-  const alvo = normalizar(frase);
-  if (alvo.length === 0) return false;
-  return mensagensRecebidas.some((mensagem) => {
-    const texto = normalizar(mensagem);
-    return texto === alvo || (alvo.length >= 12 && texto.includes(alvo));
+
+export function fraseConfere(sentence: unknown, messagesReceived: string[]): boolean {
+  if (typeof sentence !== "string") return false;
+  const target = normalizar(sentence);
+  if (target.length === 0) return false;
+  return messagesReceived.some((message) => {
+    const text = normalizar(message);
+    return text === target || (target.length >= 12 && text.includes(target));
   });
 }

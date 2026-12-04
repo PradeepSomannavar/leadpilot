@@ -1,4 +1,3 @@
-/** A LEITURA DO CONTEXTO DO NEGÓCIO PARA O EVENTO (#4006). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -11,12 +10,11 @@ import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
-function linkDoNegocio(leadId: string): string | null {
+function dealLink(leadId: string): string | null {
   const base = (env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/+$/, "");
   return base ? `${base}/app/leads/${leadId}` : null;
 }
 
-/** O contexto do negócio vinculado ao compromisso, ou `null` quando não há. */
 export async function carregarContextoDoNegocio(
   db: SupabaseClient,
   org: string,
@@ -24,37 +22,37 @@ export async function carregarContextoDoNegocio(
 ): Promise<ContextoDoNegocio | null> {
   if (typeof db.from !== "function") return null;
   try {
-    const { data: vinculo } = await db
+    const { data: link } = await db
       .from("crm_lead_links")
       .select("lead_id")
       .eq("organization_id", org)
       .eq("target_id", appointment.id)
       .eq("target_kind", "appointment")
       .limit(1);
-    const leadId = (vinculo ?? [])[0]?.lead_id;
+    const leadId = (link ?? [])[0]?.lead_id;
     if (!leadId) return null;
 
-    const [{ data: lead }, contato] = await Promise.all([
+    const [{ data: lead }, contact] = await Promise.all([
       db
         .from("crm_leads")
         .select("id,title,stage_id,crm_stages!crm_leads_stage_id_fkey(name)")
         .eq("organization_id", org)
         .eq("id", leadId)
         .maybeSingle(),
-      lerContato(db, org, appointment.contact_id),
+      readContact(db, org, appointment.contact_id),
     ]);
     if (!lead) return null;
 
-    const etapa = (lead as { crm_stages?: { name?: string | null } | { name?: string | null }[] | null })
+    const stage = (lead as { crm_stages?: { name?: string | null } | { name?: string | null }[] | null })
       .crm_stages;
-    const nomeDaEtapa = (Array.isArray(etapa) ? etapa[0]?.name : etapa?.name) ?? null;
+    const stageName = (Array.isArray(stage) ? stage[0]?.name : stage?.name) ?? null;
 
     return {
       negocio: { id: String(lead.id), titulo: String(lead.title ?? "").trim() },
-      etapa: nomeDaEtapa,
-      produtos: await itensDaPropostaVigente(db, org, String(leadId)),
-      cliente: contato,
-      link: linkDoNegocio(String(leadId)),
+      etapa: stageName,
+      produtos: await currentProposalItems(db, org, String(leadId)),
+      cliente: contact,
+      link: dealLink(String(leadId)),
     };
   } catch (e) {
     logger.warn("[agenda-contexto] leitura do negócio falhou; o evento sai sem o bloco", {
@@ -66,8 +64,7 @@ export async function carregarContextoDoNegocio(
   }
 }
 
-/** Nome pela régua do contato e telefone canônico. Anonimizado não leva nada. */
-async function lerContato(
+async function readContact(
   db: SupabaseClient,
   org: string,
   contactId: string | null,
@@ -80,59 +77,54 @@ async function lerContato(
     .eq("id", contactId)
     .maybeSingle();
   if (!data || data.is_anonymized) return null;
-  const nome = nomeDoContato(data);
-  const telefone = phoneForDisplay(data.phone_number);
-  if (!nome && !telefone) return null;
-  return { nome, telefone: telefone || null };
+  const name = nomeDoContato(data);
+  const phone = phoneForDisplay(data.phone_number);
+  if (!name && !phone) return null;
+  return { nome: name, telefone: phone || null };
 }
 
-/**
- * Os itens da proposta que vale: aceita primeiro; sem aceita, a enviada mais
- * recente. As outras situações não são "produto em jogo", são histórico.
- */
-async function itensDaPropostaVigente(
+async function currentProposalItems(
   db: SupabaseClient,
   org: string,
   leadId: string,
 ): Promise<ItemDaProposta[]> {
-  const { data: propostas } = await db
+  const { data: proposals } = await db
     .from("crm_proposals")
     .select("id,status,sent_at,created_at")
     .eq("organization_id", org)
     .eq("lead_id", leadId)
     .in("status", ["aceita", "enviada"]);
-  const lista = (propostas ?? []) as Array<{
+  const list = (proposals ?? []) as Array<{
     id: string;
     status: string;
     sent_at: string | null;
     created_at: string | null;
   }>;
-  const escolhida =
-    lista.find((p) => p.status === "aceita") ??
-    [...lista]
+  const chosen =
+    list.find((p) => p.status === "aceita") ??
+    [...list]
       .filter((p) => p.status === "enviada")
-      .sort((a, b) => instante(b) - instante(a))[0];
-  if (!escolhida) return [];
+      .sort((a, b) => instant(b) - instant(a))[0];
+  if (!chosen) return [];
 
-  const { data: itens } = await db
+  const { data: items } = await db
     .from("crm_proposal_items")
     .select("descricao,quantidade")
     .eq("organization_id", org)
-    .eq("proposal_id", escolhida.id)
+    .eq("proposal_id", chosen.id)
     .order("position", { ascending: true });
-  return ((itens ?? []) as Array<{ descricao: string; quantidade: number }>).map((i) => ({
+  return ((items ?? []) as Array<{ descricao: string; quantidade: number }>).map((i) => ({
     descricao: String(i.descricao ?? ""),
     quantidade: Number(i.quantidade ?? 1),
   }));
 }
 
-function instante(p: { sent_at: string | null; created_at: string | null }): number {
-  const bruto = p.sent_at ?? p.created_at;
-  const ms = bruto ? Date.parse(bruto) : Number.NaN;
+function instant(p: { sent_at: string | null; created_at: string | null }): number {
+  const raw = p.sent_at ?? p.created_at;
+  const ms = raw ? Date.parse(raw) : Number.NaN;
   return Number.isFinite(ms) ? ms : 0;
 }
 
-/** O bloco que a descrição do evento leva no fim, ou `""` quando não leva. */
 export async function blocoDoNegocioDoEvento(
   db: SupabaseClient,
   org: string,
@@ -143,17 +135,16 @@ export async function blocoDoNegocioDoEvento(
     starts_at: string;
     event_type_id: string | null;
   },
-  agora: Date = new Date(),
+  now: Date = new Date(),
 ): Promise<string> {
-  const futuro = Date.parse(appointment.starts_at) > agora.getTime();
-  if (!futuro) return "";
-  if (!(await levarDadosDoNegocio(db, org, appointment.event_type_id))) return "";
-  const contexto = await carregarContextoDoNegocio(db, org, appointment);
-  return montarBlocoDoNegocio(contexto);
+  const future = Date.parse(appointment.starts_at) > now.getTime();
+  if (!future) return "";
+  if (!(await carryDataOfDeal(db, org, appointment.event_type_id))) return "";
+  const context = await carregarContextoDoNegocio(db, org, appointment);
+  return montarBlocoDoNegocio(context);
 }
 
-/** O interruptor do tipo, com o default do banco (desligado). */
-async function levarDadosDoNegocio(
+async function carryDataOfDeal(
   db: SupabaseClient,
   org: string,
   eventTypeId: string | null,

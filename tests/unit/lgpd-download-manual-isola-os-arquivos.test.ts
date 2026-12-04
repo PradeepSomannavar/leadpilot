@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const PEDIDO = "22222222-2222-4222-8222-222222222222";
-const OUTRA_ORG = "33333333-3333-4333-8333-333333333333";
-const OUTRO_PEDIDO = "44444444-4444-4444-8444-444444444444";
-const PESSOAL = "titular-sintetico@example.test token=segredo-sintetico";
+const ORDER = "22222222-2222-4222-8222-222222222222";
+const OTHER_ORG = "33333333-3333-4333-8333-333333333333";
+const OTHER_ORDER = "44444444-4444-4444-8444-444444444444";
+const PERSONAL = "titular-sintetico@example.test token=segredo-sintetico";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   result: {} as Record<string, unknown>,
   status: "pending_review",
   negar: false,
@@ -22,54 +22,54 @@ const estado = vi.hoisted(() => ({
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/auth/require-role", () => ({
   requireRole: vi.fn(async () =>
-    estado.negar
+    state.negar
       ? { ok: false, response: new Response("negado", { status: 403 }) }
       : { ok: true, user: { idioma: "pt-BR" }, org: { orgId: ORG } },
   ),
 }));
 
-interface Resposta {
+interface Answer {
   data: Record<string, unknown> | unknown[] | null;
   error: { message: string } | null;
 }
-interface Consulta {
-  select: () => Consulta;
-  eq: (coluna: string, valor: unknown) => Consulta;
-  or: () => Consulta;
-  order: () => Consulta;
-  limit: () => Consulta;
-  maybeSingle: () => Promise<Resposta>;
-  then: (resolver: (resposta: Resposta) => unknown) => Promise<unknown>;
+interface Query {
+  select: () => Query;
+  eq: (column: string, value: unknown) => Query;
+  or: () => Query;
+  order: () => Query;
+  limit: () => Query;
+  maybeSingle: () => Promise<Answer>;
+  then: (resolve: (answer: Answer) => unknown) => Promise<unknown>;
 }
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string): Consulta => {
-      const resposta = (): Resposta =>
-        tabela === "lgpd_requests"
+    from: (table: string): Query => {
+      const answer = (): Answer =>
+        table === "lgpd_requests"
           ? {
               data: {
-                id: PEDIDO,
+                id: ORDER,
                 organization_id: ORG,
                 contact_id: null,
-                status: estado.status,
+                status: state.status,
                 request_payload: {},
-                result: estado.result,
+                result: state.result,
               },
-              error: estado.erroPedido,
+              error: state.erroPedido,
             }
-          : { data: [], error: estado.erroAudit };
-      const q: Consulta = {
+          : { data: [], error: state.erroAudit };
+      const q: Query = {
         select: () => q,
-        eq: (coluna, valor) => {
-          estado.filtros.push({ tabela, coluna, valor });
+        eq: (column, value) => {
+          state.filtros.push({ tabela: table, coluna: column, valor: value });
           return q;
         },
         or: () => q,
         order: () => q,
         limit: () => q,
-        maybeSingle: async () => resposta(),
-        then: (resolver) => Promise.resolve(resposta()).then(resolver),
+        maybeSingle: async () => answer(),
+        then: (resolve) => Promise.resolve(answer()).then(resolve),
       };
       return q;
     },
@@ -77,16 +77,16 @@ vi.mock("@/lib/supabase/admin", () => ({
       from: (bucket: string) => ({
         createSignedUrl: async (
           path: string,
-          segundos: number,
-          opcoes?: { download?: string | boolean },
+          seconds: number,
+          options?: { download?: string | boolean },
         ) => {
           expect(bucket).toBe("lgpd-exports");
-          estado.assinados.push({ path, segundos });
-          estado.opcoesAssinatura.push(opcoes);
-          const falha = estado.falhas[path];
-          if (falha === "throw") throw new Error(PESSOAL);
-          return falha === "error"
-            ? { data: null, error: { message: PESSOAL } }
+          state.assinados.push({ path, segundos: seconds });
+          state.opcoesAssinatura.push(options);
+          const failure = state.falhas[path];
+          if (failure === "throw") throw new Error(PERSONAL);
+          return failure === "error"
+            ? { data: null, error: { message: PERSONAL } }
             : {
                 data: { signedUrl: `https://storage.invalid/${path}?token=sintetico` },
                 error: null,
@@ -101,63 +101,63 @@ import { GET } from "@/app/api/v1/lgpd/requests/[id]/route";
 import { requireRole } from "@/lib/auth/require-role";
 import { logger } from "@/lib/logger";
 
-const pdf = `${ORG}/${PEDIDO}/report.pdf`;
-const json = `${ORG}/${PEDIDO}/data.json`;
-const pedir = () =>
-  GET(new NextRequest(`http://localhost/api/v1/lgpd/requests/${PEDIDO}`), {
-    params: Promise.resolve({ id: PEDIDO }),
+const pdf = `${ORG}/${ORDER}/report.pdf`;
+const json = `${ORG}/${ORDER}/data.json`;
+const ask = () =>
+  GET(new NextRequest(`http://localhost/api/v1/lgpd/requests/${ORDER}`), {
+    params: Promise.resolve({ id: ORDER }),
   });
 const urls = async () => {
-  const resposta = await pedir();
-  expect(resposta.status).toBe(200);
-  const corpo = await resposta.json();
-  return corpo.data as { signed_pdf_url: string | null; signed_json_url: string | null };
+  const answer = await ask();
+  expect(answer.status).toBe(200);
+  const bodyLocal = await answer.json();
+  return bodyLocal.data as { signed_pdf_url: string | null; signed_json_url: string | null };
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  estado.result = { pdf_path: pdf, json_path: json };
-  estado.status = "pending_review";
-  estado.negar = false;
-  estado.erroPedido = estado.erroAudit = null;
-  estado.filtros = [];
-  estado.assinados = [];
-  estado.opcoesAssinatura = [];
-  estado.falhas = {};
+  state.result = { pdf_path: pdf, json_path: json };
+  state.status = "pending_review";
+  state.negar = false;
+  state.erroPedido = state.erroAudit = null;
+  state.filtros = [];
+  state.assinados = [];
+  state.opcoesAssinatura = [];
+  state.falhas = {};
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("download manual de LGPD: duas assinaturas sem cruzar pedidos", () => {
+describe("manual download of LGPD: two signatures without crossing orders", () => {
   it.each(["pending_review", "completed"] as const)(
-    "%s pede download dos dois anexos com os nomes fixos do worker e prazo de72h",
+    "%s requests download of the two attachments with the fixed worker names and a deadline of 72 hours",
     async (status) => {
-      estado.status = status;
+      state.status = status;
       await urls();
-      expect(estado.assinados).toEqual([
+      expect(state.assinados).toEqual([
         { path: pdf, segundos: 259200 },
         { path: json, segundos: 259200 },
       ]);
-      expect(estado.opcoesAssinatura).toEqual([
+      expect(state.opcoesAssinatura).toEqual([
         { download: "report.pdf" },
         { download: "data.json" },
       ]);
     },
   );
 
-  it("controle: assina os dois arquivos emitidos pelo worker por72h, com filtro de organização e guard original", async () => {
+  it("control: signs the two files issued by the por72h worker, with organization filter and original guard", async () => {
     const r = await urls();
     expect(r.signed_pdf_url).toContain(pdf);
     expect(r.signed_json_url).toContain(json);
     expect(r.signed_pdf_url).not.toBe(r.signed_json_url);
-    expect(estado.assinados).toEqual([
+    expect(state.assinados).toEqual([
       { path: pdf, segundos: 259200 },
       { path: json, segundos: 259200 },
     ]);
-    expect(estado.filtros).toEqual(
+    expect(state.filtros).toEqual(
       expect.arrayContaining([
         { tabela: "lgpd_requests", coluna: "organization_id", valor: ORG },
-        { tabela: "lgpd_requests", coluna: "id", valor: PEDIDO },
+        { tabela: "lgpd_requests", coluna: "id", valor: ORDER },
         { tabela: "api_audit_log", coluna: "organization_id", valor: ORG },
       ]),
     );
@@ -171,18 +171,18 @@ describe("download manual de LGPD: duas assinaturas sem cruzar pedidos", () => {
   });
 
   it.each([
-    [`${OUTRA_ORG}/${PEDIDO}/data.json`, "json_path"],
-    [`${ORG}/${OUTRO_PEDIDO}/data.json`, "json_path"],
+    [`${OTHER_ORG}/${ORDER}/data.json`, "json_path"],
+    [`${ORG}/${OTHER_ORDER}/data.json`, "json_path"],
     [pdf, "json_path"],
-    [`${ORG}/${PEDIDO}/../${OUTRO_PEDIDO}/report.pdf`, "pdf_path"],
-  ])("recusa caminho fora da estrutura emitida pelo worker: %s", async (path, campo) => {
-    estado.result[campo] = path;
+    [`${ORG}/${ORDER}/../${OTHER_ORDER}/report.pdf`, "pdf_path"],
+  ])("refuses path outside the structure issued by the worker: %s", async (path, field) => {
+    state.result[field] = path;
     const r = await urls();
-    expect(estado.assinados.some((a) => a.path === path && a.path !== pdf)).toBe(false);
-    if (campo === "json_path") {
+    expect(state.assinados.some((a) => a.path === path && a.path !== pdf)).toBe(false);
+    if (field === "json_path") {
       expect(r.signed_json_url).toBeNull();
       expect(r.signed_pdf_url).toContain(pdf);
-      expect(estado.assinados).toEqual([{ path: pdf, segundos: 259200 }]);
+      expect(state.assinados).toEqual([{ path: pdf, segundos: 259200 }]);
     } else {
       expect(r.signed_pdf_url).toBeNull();
       expect(r.signed_json_url).toContain(json);
@@ -190,63 +190,63 @@ describe("download manual de LGPD: duas assinaturas sem cruzar pedidos", () => {
   });
 
   it.each(["error", "throw"] as const)(
-    "uma falha %s no PDF não impede assinar o JSON",
-    async (falha) => {
-      estado.falhas[pdf] = falha;
+    "a %s failure in the PDF does not prevent signing the JSON",
+    async (failure) => {
+      state.falhas[pdf] = failure;
       const r = await urls();
       expect(r.signed_pdf_url).toBeNull();
       expect(r.signed_json_url).toContain(json);
     },
   );
 
-  it.each(["error", "throw"] as const)("uma falha %s no JSON preserva o PDF", async (falha) => {
-    estado.falhas[json] = falha;
+  it.each(["error", "throw"] as const)("a %s fault in JSON preserves the PDF", async (failure) => {
+    state.falhas[json] = failure;
     const r = await urls();
     expect(r.signed_pdf_url).toContain(pdf);
     expect(r.signed_json_url).toBeNull();
   });
 
-  it("legado sem json_path continua com PDF e não inventa outro arquivo", async () => {
-    estado.result = { pdf_path: pdf };
+  it("legacy without json_path continues with PDF and does not create another file", async () => {
+    state.result = { pdf_path: pdf };
     const r = await urls();
     expect(r.signed_pdf_url).toContain(pdf);
     expect(r.signed_json_url).toBeNull();
-    expect(estado.assinados).toEqual([{ path: pdf, segundos: 259200 }]);
-    expect(estado.opcoesAssinatura).toEqual([{ download: "report.pdf" }]);
+    expect(state.assinados).toEqual([{ path: pdf, segundos: 259200 }]);
+    expect(state.opcoesAssinatura).toEqual([{ download: "report.pdf" }]);
   });
 
-  it("processing e acesso negado não assinam arquivo", async () => {
-    estado.status = "processing";
+  it("processing and access denied do not sign file", async () => {
+    state.status = "processing";
     expect(await urls()).toMatchObject({ signed_pdf_url: null, signed_json_url: null });
-    estado.negar = true;
-    expect((await pedir()).status).toBe(403);
-    expect(estado.assinados).toEqual([]);
+    state.negar = true;
+    expect((await ask()).status).toBe(403);
+    expect(state.assinados).toEqual([]);
   });
 
-  it("falha de assinatura é log técnico, sem mensagem, caminho ou URL", async () => {
-    estado.falhas[pdf] = "error";
+  it("subscription failure is technical log, without message, path or URL", async () => {
+    state.falhas[pdf] = "error";
     await urls();
     expect(logger.warn).toHaveBeenCalled();
     const logs = JSON.stringify(vi.mocked(logger.warn).mock.calls);
-    for (const valor of [PESSOAL, pdf, json, "https://"]) expect(logs).not.toContain(valor);
+    for (const value of [PERSONAL, pdf, json, "https://"]) expect(logs).not.toContain(value);
     expect(console.error).not.toHaveBeenCalled();
   });
 
-  it("erro não fatal da trilha mantém o pacote e também evita log bruto", async () => {
-    estado.erroAudit = { message: PESSOAL };
+  it("track non-fatal error keeps package and also avoids raw log", async () => {
+    state.erroAudit = { message: PERSONAL };
     expect((await urls()).signed_json_url).toContain(json);
     expect(logger.warn).toHaveBeenCalled();
-    expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain(PESSOAL);
+    expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain(PERSONAL);
     expect(console.error).not.toHaveBeenCalled();
   });
 
-  it("erro de leitura não entrega a mensagem do banco ao operador", async () => {
-    estado.erroPedido = { message: PESSOAL };
-    const r = await pedir();
+  it("reading error does not deliver the bank message to the operator", async () => {
+    state.erroPedido = { message: PERSONAL };
+    const r = await ask();
     expect(r.status).toBe(500);
     const body = await r.text();
     expect(body).toContain("internal_error");
-    expect(body).not.toContain(PESSOAL);
-    expect(estado.assinados).toEqual([]);
+    expect(body).not.toContain(PERSONAL);
+    expect(state.assinados).toEqual([]);
   });
 });

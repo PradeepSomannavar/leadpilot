@@ -1,8 +1,8 @@
-/** Cursores keyset validados antes de entrar na gramática do PostgREST. */
+
 import { z } from "zod";
 const cursorSchema = z.object({ instante: z.iso.datetime({ offset: true }), id: z.uuid() });
-export function codificarPagina(instante: string, id: string): string {
-  return Buffer.from(JSON.stringify({ instante, id })).toString("base64url");
+export function codificarPagina(instant: string, id: string): string {
+  return Buffer.from(JSON.stringify({ instante: instant, id })).toString("base64url");
 }
 export function lerPagina(cursor: string): z.infer<typeof cursorSchema> | null {
   try {

@@ -10,12 +10,12 @@ function poolSeq(responses: Array<{ rows: unknown[] }>): pg.Pool {
 }
 
 describe('loadActiveRouter', () => {
-  it('devolve null quando o canal não tem router ativo', async () => {
+  it('returns null when the channel has no active router', async () => {
     const router = await loadActiveRouter(poolSeq([{ rows: [] }]), 'org1', 'cs1');
     expect(router).toBeNull();
   });
 
-  it('monta router com membros ordenados por position', async () => {
+  it('builds router with members ordered by position', async () => {
     const pool = poolSeq([
       { rows: [{ id: 'r1', name: 'Support', config: { classifier_model: 'claude-haiku-4-5', sticky: true, min_confidence: 0.6 }, fallback_agent_id: 'a-fb' }] },
       { rows: [
@@ -32,21 +32,21 @@ describe('loadActiveRouter', () => {
     expect(router?.members.map((m) => m.intentName)).toEqual(['suporte', 'vendas']);
   });
 
-  it('config malformada cai nos defaults (modelo do seam, sticky, 0.6)', async () => {
+  it('malformed config uses defaults: seam model, sticky, 0.6', async () => {
     const pool = poolSeq([
       { rows: [{ id: 'r1', name: 'X', config: { min_confidence: 'muito' }, fallback_agent_id: null }] },
       { rows: [] },
     ]);
     const router = await loadActiveRouter(pool, 'org1', 'cs1');
-    // null = "Automático": quem decide é o seam, nunca um id fixo de provedor.
+
     expect(router?.classifierModel).toBeNull();
     expect(router?.sticky).toBe(true);
     expect(router?.minConfidence).toBe(0.6);
   });
 });
 
-describe('loadActiveRouter — provedor do classificador', () => {
-  it('lê classifier_provider da config', async () => {
+describe('loadActiveRouter — classifier provider', () => {
+  it('reads classifier_provider from config', async () => {
     const pool = poolSeq([
       { rows: [{ id: 'r1', name: 'X', config: { classifier_model: 'gpt-5-mini', classifier_provider: 'openai' }, fallback_agent_id: null }] },
       { rows: [] },
@@ -56,7 +56,7 @@ describe('loadActiveRouter — provedor do classificador', () => {
     expect(router?.classifierProvider).toBe('openai');
   });
 
-  it('sem classifier_provider → null (usa o provedor da organização, como antes)', async () => {
+  it('no classifier_provider → null; uses organization provider as before', async () => {
     const pool = poolSeq([
       { rows: [{ id: 'r1', name: 'X', config: { classifier_model: 'claude-haiku-4-5' }, fallback_agent_id: null }] },
       { rows: [] },
@@ -65,10 +65,10 @@ describe('loadActiveRouter — provedor do classificador', () => {
     expect(router?.classifierProvider).toBeNull();
   });
 
-  it('classifier_provider vazio ou não-string é ignorado — não vira provedor ""', async () => {
-    for (const valor of ['', '   ', 42, null, {}]) {
+  it('empty or non-string classifier_provider is ignored, never becomes provider ""', async () => {
+    for (const value of ['', '   ', 42, null, {}]) {
       const pool = poolSeq([
-        { rows: [{ id: 'r1', name: 'X', config: { classifier_provider: valor }, fallback_agent_id: null }] },
+        { rows: [{ id: 'r1', name: 'X', config: { classifier_provider: value }, fallback_agent_id: null }] },
         { rows: [] },
       ]);
       const router = await loadActiveRouter(pool, 'org1', 'cs1');

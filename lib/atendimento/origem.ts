@@ -96,7 +96,7 @@ export async function observeServiceOrigin(
     return { kind: "unavailable", reason: "origin_capture_failed" };
   }
 }
-/** Recibo do evento: resolução atômica compartilhada por consumers/retries. */
+
 export async function serviceForEvent(
   admin: SupabaseClient,
   org: string,

@@ -1,24 +1,23 @@
-/** Trabalhos de MINUTO para instalação sem agendador próprio. */
 export const TAREFAS_DO_RELOGIO = [
   {
     id: "event-log-drain",
     rotulo: "Read the event queue",
-    porque: "Wakes up automations and the follow-up when a message arrives.",
+  porque: "Wakes up automations and the follow-up when a message arrives.",
   },
   {
     id: "followup-flow-worker",
     rotulo: "Move the follow-ups along",
-    porque: "It's the step that sends the next question after the YES.",
+  porque: "It's the step that sends the next question after the YES.",
   },
   {
     id: "routing-worker",
     rotulo: "Distribuir conversas",
-    porque: "A new conversation without an owner goes into the right agent's queue.",
+  porque: "A new conversation without an owner goes into the right agent's queue.",
   },
   {
     id: "recover-stuck-messages",
     rotulo: "Unstick stalled sends",
-    porque: "A message stuck in «sending» stops faking progress.",
+  porque: "A message stuck in «sending» stops faking progress.",
   },
 ] as const;
 
@@ -31,7 +30,6 @@ export function comandoCurlDoRelogio(appUrl: string): string {
   return `curl -fsS -X POST -H "Authorization: Bearer $INTERNAL_SECRET" "${base}${CAMINHO_DO_TICK}"`;
 }
 
-/** URL absoluta do tick — para colar em cron-job.org / GitHub Actions. */
 export function urlDoTickDoRelogio(appUrl: string): string {
   return `${appUrl.replace(/\/$/, "")}${CAMINHO_DO_TICK}`;
 }

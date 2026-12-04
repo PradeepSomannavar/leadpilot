@@ -11,24 +11,24 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-const NOTA = "d0d0d0d0-0478-4000-8000-000000000040";
-/** Sondas de INSERT; apagadas no seed para o controle positivo contar 1 a cada rodada. */
-const SONDA_A = "d0d0d0d0-0478-4000-8000-000000000041";
-const SONDA_B = "d0d0d0d0-0478-4000-8000-000000000042";
-/** Admin de plataforma SEM vínculo com GOV_ORG. */
+const NOTE = "d0d0d0d0-0478-4000-8000-000000000040";
+
+const PROBE = "d0d0d0d0-0478-4000-8000-000000000041";
+const PROBE_B = "d0d0d0d0-0478-4000-8000-000000000042";
+
 const PLAT_ADMIN = "d0d0d0d0-0478-4000-8000-000000000050";
 
-const inserirNota = (id: string, autor: string) =>
+const insertNote = (id: string, author: string) =>
   `insert into public.conversation_notes (id, organization_id, conversation_id, body, created_by_user_id, created_by_name)
-     values ('${id}', '${GOV_ORG}', '${GOV_CONV_AGENT_B}', 'sonda de escrita', '${autor}', 'sonda')`;
+     values ('${id}', '${GOV_ORG}', '${GOV_CONV_AGENT_B}', 'sonda de escrita', '${author}', 'sonda')`;
 
 beforeAll(() => {
   seedGov();
   sql(`
-    delete from public.conversation_notes where id in ('${SONDA_A}', '${SONDA_B}');
+    delete from public.conversation_notes where id in ('${PROBE}', '${PROBE_B}');
     insert into public.conversation_notes
       (id, organization_id, conversation_id, body, created_by_user_id, created_by_name)
-      values ('${NOTA}', '${GOV_ORG}', '${GOV_CONV_AGENT_B}', 'nota na conversa do B', '${GOV_AGENT_B}', 'seed')
+      values ('${NOTE}', '${GOV_ORG}', '${GOV_CONV_AGENT_B}', 'nota na conversa do B', '${GOV_AGENT_B}', 'seed')
       on conflict (id) do update set body = excluded.body, created_by_user_id = '${GOV_AGENT_B}';
 
     insert into auth.users (id, email)
@@ -39,40 +39,40 @@ beforeAll(() => {
   `);
 });
 
-describe("0478 — a escrita acompanha a visibilidade da conversa", () => {
-  it("quem NÃO vê a conversa não insere nota nela", () => {
-    expect(writeCountAs(GOV_AGENT_A, inserirNota(SONDA_A, GOV_AGENT_A))).toBe(0);
+describe("0478 — writing follows the visibility of the conversation", () => {
+  it("anyone who DOESN'T see the conversation doesn't add a note to it", () => {
+    expect(writeCountAs(GOV_AGENT_A, insertNote(PROBE, GOV_AGENT_A))).toBe(0);
   });
 
-  it("quem NÃO vê a conversa não altera a nota dela", () => {
+  it("whoever DOESN'T see the conversation doesn't change its grade", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
-        `update public.conversation_notes set body = 'alterada' where id = '${NOTA}'`,
+        `update public.conversation_notes set body = 'alterada' where id = '${NOTE}'`,
       ),
     ).toBe(0);
   });
 
-  it("quem NÃO vê a conversa não apaga a nota dela", () => {
+  it("Anyone who DOESN'T see the conversation doesn't delete the note", () => {
     expect(
-      writeCountAs(GOV_AGENT_A, `delete from public.conversation_notes where id = '${NOTA}'`),
+      writeCountAs(GOV_AGENT_A, `delete from public.conversation_notes where id = '${NOTE}'`),
     ).toBe(0);
   });
 
-  it("CONTROLE POSITIVO: o dono da conversa insere e altera nota nela", () => {
-    expect(writeCountAs(GOV_AGENT_B, inserirNota(SONDA_B, GOV_AGENT_B))).toBe(1);
+  it("POSITIVE CONTROL: the owner of the conversation inserts and changes notes in it", () => {
+    expect(writeCountAs(GOV_AGENT_B, insertNote(PROBE_B, GOV_AGENT_B))).toBe(1);
     expect(
       writeCountAs(
         GOV_AGENT_B,
-        `update public.conversation_notes set body = 'nota na conversa do B' where id = '${NOTA}'`,
+        `update public.conversation_notes set body = 'nota na conversa do B' where id = '${NOTE}'`,
       ),
     ).toBe(1);
   });
 });
 
-describe("0478 — o admin de plataforma continua vendo", () => {
-  it("admin de plataforma sem vínculo com a org lê a nota", () => {
-    const contar = `select count(*) from public.conversation_notes where id = '${NOTA}';`;
-    expect(countAs(PLAT_ADMIN, contar)).toBe(1);
+describe("0478 — platform admin continues to see", () => {
+  it("platform admin not linked to the org reads the note", () => {
+    const count = `select count(*) from public.conversation_notes where id = '${NOTE}';`;
+    expect(countAs(PLAT_ADMIN, count)).toBe(1);
   });
 });

@@ -1,4 +1,3 @@
-/** Coletor com DNS sintético injetado: nada consulta a rede. */
 import { describe, expect, it, vi } from "vitest";
 import {
   conferirDominioDeEnvio,
@@ -7,9 +6,9 @@ import {
 } from "./dominio-de-envio-dns";
 import { diagnosticarDominioDeEnvio } from "./dominio-de-envio";
 import { DOMINIO, DKIM, SPF, MX, dominioOficial } from "@/tests/fixtures/email-dominio-oficial";
-const AGORA = () => new Date("2026-10-26T12:00:00.000Z");
+const NOW = () => new Date("2026-10-26T12:00:00.000Z");
 
-function resolvedorFake(mapa: {
+function resolverFake(mapLocal: {
   txt?: Record<string, string[][]>;
   mx?: Record<string, { exchange: string; priority: number }[]>;
   cname?: Record<string, string[]>;
@@ -19,24 +18,24 @@ function resolvedorFake(mapa: {
   mx: ReturnType<typeof vi.fn>;
   cname: ReturnType<typeof vi.fn>;
 } {
-  const falta = () =>
-    Object.assign(new Error("falha DNS sintética"), { code: mapa.erro ?? "ENODATA" });
+  const missing = () =>
+    Object.assign(new Error("falha DNS sintética"), { code: mapLocal.erro ?? "ENODATA" });
   return {
     txt: vi.fn(async (n: string) => {
-      if (!mapa.txt?.[n]) throw falta();
-      return mapa.txt[n]!;
+      if (!mapLocal.txt?.[n]) throw missing();
+      return mapLocal.txt[n]!;
     }),
     mx: vi.fn(async (n: string) => {
-      if (!mapa.mx?.[n]) throw falta();
-      return mapa.mx[n]!;
+      if (!mapLocal.mx?.[n]) throw missing();
+      return mapLocal.mx[n]!;
     }),
     cname: vi.fn(async (n: string) => {
-      if (!mapa.cname?.[n]) throw falta();
-      return mapa.cname[n]!;
+      if (!mapLocal.cname?.[n]) throw missing();
+      return mapLocal.cname[n]!;
     }),
   };
 }
-const MAPA = {
+const MAP = {
   txt: {
     [`send.${DOMINIO}`]: [[SPF]],
     [`resend._domainkey.${DOMINIO}`]: [[DKIM.slice(0, 20), DKIM.slice(20)]],
@@ -45,9 +44,9 @@ const MAPA = {
   mx: { [`send.${DOMINIO}`]: [{ priority: 10, exchange: MX + "." }] },
 };
 
-describe("respostasDnsDoDominio", () => {
-  it("consulta apenas os nomes oficiais e DMARC; junta TXT do mesmo registro", async () => {
-    const dns = resolvedorFake(MAPA);
+describe("Domain DNS responses", () => {
+  it("Queries only official names and DMARC, joining TXT chunks of the same record", async () => {
+    const dns = resolverFake(MAP);
     const r = await respostasDnsDoDominio(dominioOficial(), dns);
     expect(dns.txt.mock.calls.map((c) => c[0])).toEqual([
       `send.${DOMINIO}`,
@@ -58,9 +57,9 @@ describe("respostasDnsDoDominio", () => {
     expect(dns.cname).not.toHaveBeenCalled();
     expect(r?.consultas[1]?.valores).toEqual([DKIM]);
   });
-  it("preserva a prioridade e remove só o ponto final do hostname MX", async () => {
-    const dns = resolvedorFake({
-      ...MAPA,
+  it("Preserves MX priority and removes only the hostname's trailing dot", async () => {
+    const dns = resolverFake({
+      ...MAP,
       mx: {
         [`send.${DOMINIO}`]: [
           { priority: 20, exchange: MX + "." },
@@ -71,23 +70,23 @@ describe("respostasDnsDoDominio", () => {
     const r = await respostasDnsDoDominio(dominioOficial(), dns);
     expect(r?.consultas[2]?.valores).toEqual([`20 ${MX}`, "10 retorno.example"]);
   });
-  it("null MX atravessa o coletor com o ponto e não confere com o registro da conta", async () => {
-    const dns = resolvedorFake({
-      ...MAPA,
+  it("Null MX retains its dot through collection and does not match the account record", async () => {
+    const dns = resolverFake({
+      ...MAP,
       mx: { [`send.${DOMINIO}`]: [{ priority: 0, exchange: "." }] },
     });
     const r = await respostasDnsDoDominio(dominioOficial(), dns);
     expect(r?.consultas[2]?.valores).toEqual(["0 ."]);
-    const d = diagnosticarDominioDeEnvio(dominioOficial(), r!, AGORA().toISOString())!;
+    const d = diagnosticarDominioDeEnvio(dominioOficial(), r!, NOW().toISOString())!;
     expect(d.registros.find((r) => r.tipo === "mx")?.estado).toBe("conflitante");
     expect(d).not.toHaveProperty("prontoParaEnviar");
   });
-  it("SPF -all e MX de outro provedor não confirmam os registros esperados", async () => {
-    const dns = resolvedorFake({
-      txt: { ...MAPA.txt, [`send.${DOMINIO}`]: [["v=spf1 -all"]] },
+  it("SPF -all and another provider's MX do not confirm expected records", async () => {
+    const dns = resolverFake({
+      txt: { ...MAP.txt, [`send.${DOMINIO}`]: [["v=spf1 -all"]] },
       mx: { [`send.${DOMINIO}`]: [{ priority: 10, exchange: "outro.example" }] },
     });
-    const r = await conferirDominioDeEnvio(dominioOficial(), { resolvedor: dns, agora: AGORA });
+    const r = await conferirDominioDeEnvio(dominioOficial(), { resolvedor: dns, agora: NOW });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(
@@ -95,21 +94,21 @@ describe("respostasDnsDoDominio", () => {
     ).toEqual(["conflitante", "conflitante"]);
   });
   it.each(["ENODATA", "ENOTFOUND", "ETIMEOUT", "ESERVFAIL", "EACCES"])(
-    "%s distingue ausência de consulta inconclusiva",
-    async (erro) => {
+    "%s distinguishes absence from inconclusive lookup",
+    async (error) => {
       const r = await conferirDominioDeEnvio(dominioOficial(), {
-        resolvedor: resolvedorFake({ erro }),
-        agora: AGORA,
+        resolvedor: resolverFake({ erro: error }),
+        agora: NOW,
       });
       expect(r.ok).toBe(true);
       if (!r.ok) return;
-      const esperado = erro === "ENODATA" || erro === "ENOTFOUND" ? "ausente" : "indisponivel";
-      expect(r.diagnostico.registros.every((r) => r.estado === esperado)).toBe(true);
+      const expected = error === "ENODATA" || error === "ENOTFOUND" ? "ausente" : "indisponivel";
+      expect(r.diagnostico.registros.every((r) => r.estado === expected)).toBe(true);
       expect(r.diagnostico.bloqueios).toHaveLength(4);
     },
   );
-  it("Return-Path personalizado e dois CNAME SPF usam seus nomes reais", async () => {
-    const conta = dominioOficial({
+  it("Custom Return-Path and two SPF CNAMEs use their actual names", async () => {
+    const account = dominioOficial({
       records: [
         {
           record: "SPF",
@@ -137,15 +136,15 @@ describe("respostasDnsDoDominio", () => {
         },
       ],
     });
-    const dns = resolvedorFake({
-      txt: { [`_dmarc.${DOMINIO}`]: MAPA.txt[`_dmarc.${DOMINIO}`] },
+    const dns = resolverFake({
+      txt: { [`_dmarc.${DOMINIO}`]: MAP.txt[`_dmarc.${DOMINIO}`] },
       cname: {
         [`outbound.${DOMINIO}`]: ["spf1.provedor.example."],
         [`routbound.${DOMINIO}`]: ["spf2.provedor.example."],
         [`seletor._domainkey.${DOMINIO}`]: ["dkim.provedor.example."],
       },
     });
-    const r = await conferirDominioDeEnvio(conta, { resolvedor: dns, agora: AGORA });
+    const r = await conferirDominioDeEnvio(account, { resolvedor: dns, agora: NOW });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(dns.cname.mock.calls.map((c) => c[0])).toEqual([
@@ -156,11 +155,11 @@ describe("respostasDnsDoDominio", () => {
     expect(dns.mx).not.toHaveBeenCalled();
     expect(dns.txt).toHaveBeenCalledTimes(1);
     expect(r.diagnostico.registros.every((r) => r.estado === "ok")).toBe(true);
-    expect(r.diagnostico.conferidoEm).toBe(AGORA().toISOString());
+    expect(r.diagnostico.conferidoEm).toBe(NOW().toISOString());
   });
-  it("registro de recebimento não impõe MX raiz à verificação de envio", async () => {
-    const conta = dominioOficial();
-    conta.records.push({
+  it("A receiving record does not impose root MX on sending verification", async () => {
+    const accountLocal = dominioOficial();
+    accountLocal.records.push({
       record: "Receiving",
       type: "MX",
       name: "@",
@@ -169,12 +168,12 @@ describe("respostasDnsDoDominio", () => {
       status: "verified",
       ttl: "Auto",
     });
-    const dns = resolvedorFake(MAPA);
-    await respostasDnsDoDominio(conta, dns);
+    const dns = resolverFake(MAP);
+    await respostasDnsDoDominio(accountLocal, dns);
     expect(dns.mx.mock.calls.map((c) => c[0])).toEqual([`send.${DOMINIO}`]);
   });
-  it("nome de registro inválido não vira consulta arbitrária", async () => {
-    const conta = dominioOficial({
+  it("An invalid record name does not become an arbitrary query", async () => {
+    const accountLocal2 = dominioOficial({
       records: [
         {
           record: "SPF",
@@ -186,15 +185,15 @@ describe("respostasDnsDoDominio", () => {
         },
       ],
     });
-    const dns = resolvedorFake(MAPA);
-    const r = await conferirDominioDeEnvio(conta, { resolvedor: dns, agora: AGORA });
+    const dns = resolverFake(MAP);
+    const r = await conferirDominioDeEnvio(accountLocal2, { resolvedor: dns, agora: NOW });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.diagnostico.registros[0]?.estado).toBe("indisponivel");
     expect(dns.txt.mock.calls.map((c) => c[0])).toEqual([`_dmarc.${DOMINIO}`]);
   });
-  it("domínio inválido não consulta nada", async () => {
-    const dns = resolvedorFake(MAPA);
+  it("An invalid domain triggers no query", async () => {
+    const dns = resolverFake(MAP);
     expect(await respostasDnsDoDominio(dominioOficial({ name: "localhost" }), dns)).toBeNull();
     expect(dns.txt).not.toHaveBeenCalled();
     expect(dns.mx).not.toHaveBeenCalled();

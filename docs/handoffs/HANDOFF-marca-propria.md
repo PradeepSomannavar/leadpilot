@@ -1,580 +1,580 @@
-# HANDOFF — Marca Própria (whitelabel)
+# HANDOFF — Private Brand (whitelabel)
 
-> **LEIA ISTO ANTES DE QUALQUER COISA, EM TODA SESSÃO QUE TOCAR ESTE ÉPICO.**
-> E alimente este arquivo **a cada avanço** — não no fim, não "quando der".
-> Handoff atualizado depois é handoff que ninguém escreveu.
+> **READ THIS BEFORE ANYTHING, IN EVERY SESSION YOU PLAY THIS EPIC.**
+> And feed this file **every step forward** — not at the end, not "whenever".
+> Handoff updated later is a handoff that no one wrote.
 
 ---
 
-## Protocolo desta sessão (lei, não sugestão)
+## Protocol of this session (law, not suggestion)
 
-Imposto por Rafael em 2026-08-13, terceira repetição da mesma correção. Palavras dele:
+Imposed by Rafael on 2026-08-13, third repetition of the same correction. His words:
 
-> *"O Claude tem mania de assumir que só porque o código funciona em testes
-> automatizados o trabalho está concluído. Mas os bugs, gaps e lacunas de
-> usabilidade aparecem quando USAMOS a ferramenta, e são muitas; quando deixamos
-> para consertar só no fim, gasta-se um tempo 3x maior do que o de desenvolvimento
-> em investigação e correção."*
+> *"Claude has a habit of assuming that just because the code works in tests
+> automated the work is completed. But the bugs, gaps and gaps in
+> usability appear when we USE the tool, and there are many; when we leave
+> to fix it only at the end takes 3x more time than development
+> under investigation and correction."*
 
-**O ciclo, sem exceção:**
+**The cycle, without exception:**
 
 ```
 avanço → Playwright na tela como usuário → as 5 lentes → HANDOFF atualizado → próximo avanço
 ```
 
-**As 5 lentes de todo teste** (nenhuma substitui outra; teste automatizado verde cobre
-parte da primeira e mais nada):
+**The 5 lenses of every test** (none replaces another; green automated test covers
+part of the first and nothing else):
 
 | Lente | A pergunta |
 |---|---|
-| **Técnica** | a peça faz o que promete? |
-| **Funcional** | o fluxo completo entrega o resultado ao usuário? |
-| **Fundacional** | a base aguenta — schema, RLS, migration, baseline, update de clone? |
-| **Doutrinária** | respeita a lei do repo — Sistema Vivo, DIRC, migrations, tenancy? |
-| **Empírica** | a experiência real é BOA? um leigo entende? está claro? |
+| **Technique** | Does the piece do what it promises? |
+| **Functional** | Does the full flow deliver the result to the user? |
+| **Foundational** | Can the base handle it — schema, RLS, migration, baseline, clone update? |
+| **Doctrinal** | Does it respect the repo law — Sistema Vivo, DIRC, migrations, tenancy? |
+| **Empirical** | Is the actual experience GOOD? Does a layman understand? is it clear? |
 
-**Âncora de arquitetura:** o público-alvo principal instala o CRM numa **VPS da
-HostGator** pelo `hostgator-setup-kit/`, com **Supabase cloud**. Toda decisão se
-avalia contra isso primeiro — não contra uma hospedagem gerenciada, não contra o
-laptop. E a pergunta que quase sempre é esquecida: **como isto chega a um clone
-que JÁ RODA e vai atualizar?**
+**Architectural anchor:** the main target audience installs the CRM on a **VPS from
+HostGator** by `hostgator-setup-kit/`, with **Supabase cloud**. Every decision is
+evaluate against that first — not against managed hosting, not against the
+laptop. And the question that is almost always forgotten: **how does this get to a clone
+that ALREADY RUN and will update?**
 
 ---
 
-## Onde estou
+## Where am I
 
 | | |
 |---|---|
 | **Worktree** | `/Users/EXEMPLO/DeskcommCRM-marca` |
-| **Branch** | `feat/marca-propria`, criada de `origin/main` @ `f9abedd0` |
-| **Banco** | Supabase local `127.0.0.1:54321` — **compartilhado com outras sessões**, checar antes de DDL |
+| **Branch** | `feat/marca-propria`, created by `origin/main` @ `f9abedd0` |
+| **Database** | Local Supabase `127.0.0.1:54321` — **shared with other sessions**, check before DDL |
 | **Blueprint** | https://claude.ai/code/artifact/00000000-0000-4000-8000-000000000000 |
 
-> ⚠️ O worktree principal (`/Users/EXEMPLO/DeskcommCRM`) é de **outra sessão** —
-> mudou de `fix/alertas-de-seguranca-github` para `fix/issues-triadas` no meio desta.
-> Não commitar lá.
+> ⚠️ The main worktree (`/Users/EXEMPLO/DeskcommCRM`) is from **another session** —
+> changed from `fix/alertas-de-seguranca-github` to `fix/issues-triadas` in the middle of this.
+> Do not commit there.
 
 ---
 
-## Estado das fases
+## Phase status
 
-**A ordem mudou depois da reancoragem.** A antiga fazia sentido para uma hospedagem
-gerenciada, onde nada chega ao usuário sem deploy. Sob a âncora VPS, o valor chega
-antes por outro caminho: o que o comprador percebe primeiro não é upload de logo, é
-**a interface não parecer a nossa** — e cor é o eixo mais barato, mais visível, e o
-único que a doc de venda declara impossível hoje.
+**The order changed after re-anchoring.** The old one made sense for a lodging
+managed, where nothing reaches the user without deployment. Under the VPS anchor, the value arrives
+rather in another way: what the buyer notices first is not uploading a logo, it is
+**the interface doesn't look like ours** — and color is the cheapest, most visible axis, and the
+unique that the sales doc declares impossible today.
 
-> **A numeração divergiu no meio do épico, e esta tabela é a que vale.** A versão anterior
-> reservava a **Fase 3** para "upload de logo" e chamava a marca por organização de Fase 2 —
-> enquanto os commits, o plano de execução e as seções deste arquivo já usavam outra contagem
-> (Fase 2 = a tela `/admin/marca`, Fase 3 = marca por organização). Duas numerações para o mesmo
-> trabalho é como uma sessão conserta a fase errada. **O upload de logo saiu do épico** e virou
-> dívida declarada (D3 abaixo): o logo continua vindo do `.env`, e nenhuma tela o edita.
+> **The numbering diverged in the middle of the epic, and this table is the one that applies.** The previous version
+> reserved **Phase 3** for "logo upload" and called the brand by organization Phase 2 —
+> while the commits, execution plan and sections of this file already used another count
+> (Phase 2 = the `/admin/marca` screen, Phase 3 = mark per organization). Two numbers for the same
+> work is like a session fixing the wrong phase. **The logo upload left the epic** and became
+> declared debt (D3 below): the logo continues to come from `.env`, and no screen edits it.
 
-| # | Fase | Estado |
+| # | Phase | Status |
 |---|---|---|
-| **0** | **Encoding do `.env` — bloqueador medido** | ✅ `c3764437` |
-| **1** | Derivação de cor (rampa + contraste) e a cor da instalação chegando à tela | ✅ 1a `e318d1a7` · 1b `c4395adf` + `f619f23d` · 1c (tabela `platform_branding` + resolvedor) `0872214d` |
-| **2** | Tela `/admin/marca` — ver, mudar, e ver o estado quando a cor não pinta | ✅ `50c20179` |
-| **3** | Marca **por organização** (nome + cor), com tela própria e CSS escopado | ✅ `0513755c` · `032ba43a` · `a8ec1d99` · `55b6f6ea` · `6b33a258` |
-| **4** | As saídas **sem DOM** — e-mail, remetente, PDF de LGPD, autenticador, suporte | ✅ `a6acb9f1` |
-| **5** | Favicon em runtime, barra do navegador, e-mails de acesso do Supabase | ✅ `71616d78` + `741c4ec8` |
-| **6** | Documentação, mapa vivo, jornada, checklist e os números velhos de CI | ✅ *(esta sessão)* |
+| **0** | **`.env` encoding — measured blocker** | ✅ `c3764437` |
+| **1** | Color derivation (ramp + contrast) and the installation color arriving on the screen | ✅ 1a `e318d1a7` · 1b `c4395adf` + `f619f23d` · 1c (table `platform_branding` + resolver) `0872214d` |
+| **2** | Screen `/admin/marca` — see, change, and see the status when the color does not paint | ✅ `50c20179` |
+| **3** | Brand **by organization** (name + color), with its own screen and scoped CSS | ✅ `0513755c` · `032ba43a` · `a8ec1d99` · `55b6f6ea` · `6b33a258` |
+| **4** | Outputs **without DOM** — email, sender, PDF from LGPD, authenticator, support | ✅ `a6acb9f1` |
+| **5** | Favicon in runtime, browser bar, Supabase access emails | ✅ `71616d78` + `741c4ec8` |
+| **6** | Documentation, living map, journey, checklist and old CI numbers | ✅ *(this session)* |
 
-**Fora do épico, que ele expôs e outra frente resolveu:** dar `image:` ao worker (a atualização
-não alcançava o runtime do agente). Registrado em `docs/runbooks/remediar-worker-congelado.md`.
+**Outside of the epic, which he exposed and another front resolved:** give `image:` to the worker (the update
+did not reach the agent runtime). Registered at `docs/runbooks/remediar-worker-congelado.md`.
 
 ---
 
-## O que já foi MEDIDO (não presumido)
+## What has already been MEASURED (not assumed)
 
-Cada linha aqui foi verificada lendo o arquivo. Onde diz *(workflow)*, o número veio
-de um agente que rodou o cálculo — e está marcado de propósito.
+Every line here has been checked by reading the file. Where it says *(workflow)*, the number came from
+from an agent who ran the calculation — and it is marked on purpose.
 
-### A premissa do pedido estava parcialmente errada
+### The premise of the order was partially wrong
 
-- **`lib/branding.ts` já existe** — nome + logo por `.env`, lidos em runtime.
-  Deliberadamente **não** `NEXT_PUBLIC_*`: a imagem Docker é pré-buildada e a marca
-  do revendedor nunca apareceria. **8 call sites; 6 rodam sem organização resolvida.**
-- **`docs/white-label.md` já promete isso em público**, em 3 idiomas, e lista os
-  buracos exatos: *cores/fontes/tema não configuráveis*, *marca por instalação e não
-  por organização*, *textos e e-mails seguem o padrão do produto*.
-- **`docs/design-system/screen-flow/03-screen-inventory.md:149`** já inventariou a
-  rota `/app/settings/tenant/branding` com `<BrandingForm>`, prioridade P2.
-- **`app/design/lib/tokens.ts`** tem 5 paletas completas (sage/clay/mist/plum/olive),
-  accent de 11 stops, neutros light e dark **desenhados separadamente**.
+- **`lib/branding.ts` already exists** — name + logo by `.env`, read at runtime.
+  Deliberately **not** `NEXT_PUBLIC_*`: the image Docker is pre-built and the brand
+  from the dealer would never appear. **8 call sites; 6 run without resolved organization.**
+- **`docs/white-label.md` already promises this in public**, in 3 languages, and lists the
+  exact holes: *colors/fonts/theme not configurable*, *mark by installation and not
+  per organization*, *texts and emails follow the product standard*.
+- **`docs/design-system/screen-flow/03-screen-inventory.md:149`** has already inventoried the
+  route `/app/settings/tenant/branding` with `<BrandingForm>`, priority P2.
+- **`app/design/lib/tokens.ts`** has 5 complete palettes (sage/clay/mist/plum/olive),
+  11-stop accent, light and dark neutrals **drawn separately**.
 
-### Defeitos pré-existentes encontrados no caminho
+### Pre-existing defects found along the way
 
-| Defeito | Evidência | Fase que conserta |
+| Defect | Evidence | Phase that fixes |
 |---|---|---|
-| **Gate de marca verde enquanto a marca vaza** — `/Deskcomm/` case-**sensitive** | `tests/unit/branding.test.ts:90`; passam `support@deskcomm.com.br` (`app/account-suspended/page.tsx:17`), `suporte@deskcomm.app` (`app/app/settings/billing/page.tsx:26`), `deskcommcrm-recovery-codes.txt` (`components/auth/RecoveryCodesPanel.tsx:34`) | 1 |
-| **Colisão de cor Δ=0,0° no tema escuro** — `--color-success` é a mesma string de `--color-accent-400` | `app/globals.css:167` e `:193`, ambos `#82a077` | 1 |
-| **Corrida no `settings` jsonb** — SELECT→spread→UPDATE sem `.select()`; `visibility_mode` mora no mesmo jsonb | quem ainda faz assim: `git grep -n "update({ settings" -- app lib workers` (o `updateTenant.ts`, citado aqui até o PR #1209, deixou de escrever `settings`) | 3 |
-| **`[data-theme="light"]` não existe** — `:root` casa só `<html>`, então tema claro não é escopável em subárvore | `grep -c 'data-theme="light"' app/globals.css` = 0 | 1 |
+| **Branding gate passes while branding leaks** — `/Deskcomm/` case-**sensitive** | `tests/unit/branding.test.ts:90`; it allows `support@deskcomm.com.br` (`app/account-suspended/page.tsx:17`), `suporte@deskcomm.app` (`app/app/settings/billing/page.tsx:26`), `deskcommcrm-recovery-codes.txt` (`components/auth/RecoveryCodesPanel.tsx:34`) | 1 |
+| **Color collision Δ=0.0° in dark theme** — `--color-success` is the same string as `--color-accent-400` | `app/globals.css:167` and `:193`, both `#82a077` | 1 |
+| **Race on `settings` jsonb** — SELECT→spread→UPDATE without `.select()`; `visibility_mode` lives in the same jsonb | who still does it like this: `git grep -n "update({ settings" -- app lib workers` (the `updateTenant.ts`, mentioned here until the PR #1209, stopped writing `settings`) | 3 |
+| **`[data-theme="light"]` does not exist** — `:root` only matches `<html>`, so clear theme is not scalable in subtree | `grep -c 'data-theme="light"' app/globals.css` = 0 | 1 |
 
-### Topologia real do público-alvo
+### Actual target audience topology
 
-- **Supabase é cloud**, provisionado pela Management API (`hostgator-setup-kit/supabase-provision.sh`).
-  Storage não consome disco da VPS, mas consome **cota do plano do cliente**,
-  competindo com `whatsapp-media`. Plano grátis: 2 projetos por usuário.
-- **O scheduler da VPS agenda toda rota de `app/api/v1/cron/`** — o crontab mora em
-  `docker/scheduler/entrypoint.sh`, e quem mantém as duas listas iguais nas duas direções
-  é `tests/unit/cron-routes-scheduled.test.ts`. O anti-morte por cron **existe** para o
-  público principal.
-- Serviços do compose: `app`, `worker`, `waha`, `redis`, `srh`, `scheduler`, `caddy`.
-  **Dois processos Node** (app + worker), não N lambdas — isso muda a escolha de cache.
-- A única policy de escrita em `organizations` é `orgs_write_platform_admin`
-  (`supabase/baseline.sql:3415`, `FOR ALL`). Pelo client de sessão o UPDATE de um
-  admin de tenant casa **0 linhas e o PostgREST devolve sucesso**. O molde correto
-  (admin client + gate de papel + filtro explícito) está em `updateTenant.ts:31-50`.
-
----
+- **Supabase is cloud**, provisioned by the Management API (`hostgator-setup-kit/supabase-provision.sh`).
+Storage does not consume VPS disk, but it does consume **customer plan quota**,
+competing with `whatsapp-media`. Free plan: 2 projects per user.
+- **The VPS scheduler schedules the entire route of `app/api/v1/cron/`** — crontab lives in
+`docker/scheduler/entrypoint.sh`, and who keeps both lists the same in both directions
+is `tests/unit/cron-routes-scheduled.test.ts`. Cron anti-death **exists** for
+main audience.
+- Compose services: `app`, `worker`, `waha`, `redis`, `srh`, `scheduler`, `caddy`.
+**Two Node processes** (app + worker), not N lambdas — this changes the cache choice.
+- The only writing policy in `organizations` is `orgs_write_platform_admin`
+(`supabase/baseline.sql:3415`, `FOR ALL`). Through the session client the UPDATE of a
+tenant admin matches **0 lines and PostgREST returns success**. The correct mold
+(admin client + role gate + explicit filter) is at `updateTenant.ts:31-50`.
 
 ---
 
-## Fase 0 — o bloqueador, medido por mim
+---
+
+## Phase 0 — the blocker, measured by me
 
 ### O defeito
 
-`hostgator-setup-kit/install.sh:436` grava o `.env` com aspas simples e escape `'\''`.
-Para `APP_NAME = Sant'Ana Odontologia` isso produz `APP_NAME='Sant'\''Ana Odontologia'`,
-e o **Docker Compose recusa ler o arquivo inteiro**:
+`hostgator-setup-kit/install.sh:436` writes `.env` with single quotes and escapes `'\''`.
+For `APP_NAME = Sant'Ana Odontologia`, this produces `APP_NAME='Sant'\''Ana Odontologia'`,
+and **Docker Compose refuses to read the entire file**:
 
 ```
 failed to read .env: line 1: unexpected character "\" in variable name "\''Ana Odontologia'"
 docker compose config -> rc=1    ps -> rc=1    pull -> rc=1
 ```
 
-**Controle positivo:** o mesmo arquivo, uma variável mudada (sem apóstrofo) → rc=0.
-**Controles negativos:** cifrão e cerquilha passam (rc=0) — o defeito é específico do apóstrofo.
+**Positive control:** the same file, one variable changed (no apostrophe) → rc=0.
+**Negative controls:** dollar sign and pound sign pass (rc=0) — the defect is specific to the apostrophe.
 
-Onde morde: `APP_NAME` é a **última** pergunta da entrevista (`install.sh:996`), sem
-validador; o `.env` é escrito em `:1303`; o baseline é aplicado e o dono é criado por
-caminhos que **não usam compose** (passam) — e só então `dc pull`/`dc up -d` (`:1473`)
-morrem. O comprador fica com Supabase provisionado, schema aplicado, admin criado, e um
-erro sobre "variable name" que não aponta para nada que ele digitou. Como `dc()` não passa
-`--env-file`, **todo** comando do kit passa a falhar: `healthcheck.sh`, `update.sh`,
-`backup.sh`, e o agente de 5 em 5 minutos.
+Where it bites: `APP_NAME` is the **last** question of the interview (`install.sh:996`), without
+validator; `.env` is written in `:1303`; the baseline is applied and the owner is created by
+paths that **don't use compose** (pass) — and only then `dc pull`/`dc up -d` (`:1473`)
+they die. The buyer is left with Supabase provisioned, schema applied, admin created, and a
+error about "variable name" which doesn't point to anything he typed. Since `dc()` doesn't pass
+`--env-file`, **every** kit command fails: `healthcheck.sh`, `update.sh`,
+`backup.sh`, and the agent every 5 minutes.
 
-"Sant'Ana", "D'Ávila", "Espaço D'Or" são nomes de empresa brasileiros comuns. E vale para
-`OWNER_PASSWORD` com apóstrofo.
+"Sant'Ana", "D'Ávila", "Espaço D'Or" are common Brazilian company names. And it goes for
+`OWNER_PASSWORD` with apostrophe.
 
-### Por que nenhum gate pegava
+### Why didn't any gate work?
 
-O round-trip do `.env` em `test-validators.sh:303-325` exercita **só** o `load_env` do
-bash, e o fixture não tem apóstrofo interno. Nenhum teste do kit roda `docker compose`
-contra um `.env` gerado. Ponto cego em dois eixos ao mesmo tempo: o **consumidor** não
-coberto e o **caractere** não coberto.
+The `.env` round-trip on `test-validators.sh:303-325` exercises **only** the `load_env` of
+bash, and fixture has no internal apostrophe. No kit test runs `docker compose`
+against a generated `.env`. Blind spot on two axes at the same time: the **consumer** cannot
+covered and the **character** not covered.
 
-### São TRÊS consumidores, não dois
+### There are THREE consumers, not two
 
-1. `load_env` (`_common.sh:252-276`) — parsing manual com `printf -v`, **não** `source`.
+1. `load_env` (`_common.sh:252-276`) — manual parsing with `printf -v`, **not** `source`.
 2. `docker compose` via `env_file: .env` (`docker-compose.prod.yml:34,71`).
 3. `source .env && curl …` — receita real em `hostgator-setup-kit/README.md:143`.
 
-### A solução, escolhida por medição
+### The solution, chosen by measurement
 
-18 combinações (6 valores × 3 consumidores):
+18 combinations (6 values × 3 consumers):
 
-| encoding + leitor | `load_env` | `source` | contêiner |
+| encoding + reader | `load_env` | `source` | container |
 |---|---|---|---|
-| atual (aspas simples + `'\''`) | 6/6 | 6/6 | **4/6** |
-| aspas duplas + `load_env` atual | **3/6** | 6/6 | 6/6 |
-| **aspas duplas + `load_env` com patch** | **6/6** | **6/6** | **6/6** |
+| current (single quote + `'\''`) | 6/6 | 6/6 | **4/6** |
+| double quotes + `load_env` current | **3/6** | 6/6 | 6/6 |
+| **double quotes + patched `load_env`** | **6/6** | **6/6** | **6/6** |
 
-`envq` passa a usar aspas duplas escapando `` \ " $ ` ``, e o `load_env` desfaz esse
-escape. O ramo de aspas simples **fica** — clone que atualiza não reescreve o `.env`.
+`envq` starts using double quotes by escaping `` \ " $ ` ``, e o `load_env` undoes this
+escape. The single-quoted branch **stays** — clone that updates does not rewrite `.env`.
 
-> ⚠️ **Nota sobre o meu instrumento:** o contador automático de falhas do meu script
-> media só o contêiner (incrementava dentro de `$( )`, que é subshell). As linhas
-> individuais são a verdade; a tabela acima veio delas, não do contador.
+> ⚠️ **Note about my instrument:** my script's automatic failure counter
+> media only the container (incremented within `$( )`, which is a subshell). The lines
+> individuals are the truth; the table above came from them, not the accountant.
 
 ---
 
-## Achados fora do escopo, que o épico expôs
+## Findings outside the scope, which the epic exposed
 
-| Achado | Evidência | O que muda |
+| Found | Evidence | What changes |
 |---|---|---|
-| **O worker não tem `image:`, só `build:`** — único dos 7 serviços | `docker compose -f docker-compose.prod.yml config` resolvido pelo próprio Docker | `install.sh` roda `dc up -d` sem escopo → **a VPS compila**, contra o que `hostgator-setup-kit/README.md:91` promete. E `update.sh` (`dc pull` + `up -d` sem `--build`) → **o worker segue com código velho**. Consequência é inferência da semântica do Compose; falta observar numa VPS |
-| **Regra para o épico** | — | Trabalho agendado da marca vai em `app/api/v1/cron/*` batido pelo `scheduler`, **nunca** no worker — é o único componente que não recebe código novo |
-| **Apêndice do baseline: bucket chega, mudança de policy some** | Reprodução em Postgres descartável: `ERROR: policy already exists` e o statement seguinte entra | Todo bloco de policy do apêndice nasce com `drop policy if exists`. Todo bucket com `on conflict (id) do …` |
-| **Cota do Supabase é do cliente e ninguém a mede** | `docs/SETUP.md:76` (1 GB, e é a única ocorrência no repo — está no guia de **dev**) | O bucket de marca disputa 1 GB com toda a mídia de WhatsApp, que **não tem poda por idade** (`media_retention_days` é campo morto). Teto de upload **512 KB**, não 2 MB, e apagar o objeto anterior na troca |
-| **A organização sempre nasce "Minha Empresa"** | `install.sh:1441`, literal — logo depois de o instalador perguntar `APP_NAME` | O `install.sh` não ganha pergunta nova; passa a **usar** o que já tem |
-| **Não existe favicon** | `public/` só tem `llms.txt`; nenhum `app/icon.*` | A aba não tem marca nenhuma, nem a nossa |
+| **The worker does not have `image:`, only `build:`** — the only one of the 7 services | `docker compose -f docker-compose.prod.yml config` solved by Docker himself | `install.sh` runs `dc up -d` without scope → **the VPS compiles**, against what `hostgator-setup-kit/README.md:91` promises. And `update.sh` (`dc pull` + `up -d` without `--build`) → **the worker continues with old code**. Consequence is inference from Compose semantics; need to be observed on a VPS |
+| **Rule for epic** | — | The brand's scheduled work goes to `app/api/v1/cron/*` beaten by `scheduler`, **never** in the worker — it is the only component that does not receive new code |
+| **Baseline appendix: bucket arrives, policy change disappears** | Reproduction in disposable Postgres: `ERROR: policy already exists` and the following statement enters | Every policy block in the appendix is born with `drop policy if exists`. Every bucket with `on conflict (id) do …` |
+| **Quota for Supabase belongs to the client and no one measures it** | `docs/SETUP.md:76` (1 GB, and it's the only occurrence in the repo — it's in the **dev** guide) | The brand bucket competes for 1 GB with all media from WhatsApp, which **is not pruned by age** (`media_retention_days` is dead field). Upload ceiling **512 KB**, not 2 MB, and delete the previous object in the exchange |
+| **The organization is always born "My Company"** | `install.sh:1441`, literal — right after the installer asks `APP_NAME` | `install.sh` does not get a new question; start **using** what you already have |
+| **There is no favicon** | `public/` only has `llms.txt`; none `app/icon.*` | The flap has no brand, nor ours |
 
 ---
 
-## A doutrina do repo está velha em dois pontos (medido 2026-08-13)
+## Repo doctrine is old in two points (measured 2026-08-13)
 
-O `CLAUDE.md` é a lei deste repo, e ele mesmo avisa que um destes números "já apodreceu
-duas vezes". Apodreceu de novo:
+`CLAUDE.md` is the law of this repo, and he himself warns that one of these numbers "has already rotted
+twice." It rotted again:
 
-| O `CLAUDE.md` diz | Medido |
+| `CLAUDE.md` says | Measured |
 |---|---|
-| 4 checks obrigatórios na `main`: `verify, build-and-size, invariants, e2e` | **5** — `gh api …/branches/main/protection` devolve `verify, build-and-size, invariants, e2e, imagens-ok` |
-| "**37 das 39 specs**" Playwright | **45 specs no disco** (`ls tests/e2e/*.spec.ts \| wc -l`) |
+| 4 mandatory checks at `main`: `verify, build-and-size, invariants, e2e` | **5** — `gh api …/branches/main/protection` returns `verify, build-and-size, invariants, e2e, imagens-ok` |
+| "**37 of 39 specs**" Playwright | **45 specs on disk** (`ls tests/e2e/*.spec.ts \| wc -l`) |
 
-Não corrigi aqui: o `CLAUDE.md` é doutrina compartilhada e mexer nele no meio de um épico
-conflita com outras sessões. **Fica como item próprio.** E a régua honesta para "quantas
-rodam" não é contar à mão — é o gate `tests/unit/e2e-cobertura-completa.test.ts`, que
-está **verde**: toda spec do disco está declarada em alguma das três listas.
+I didn't correct it here: `CLAUDE.md` is a shared doctrine and changing it in the middle of an epic
+conflicts with other sessions. **It remains as its own item.** And the honest ruler for "how many
+rotam" is not counting by hand — it is the gate `tests/unit/e2e-cobertura-completa.test.ts`, which
+is **green**: every disk spec is declared in one of the three lists.
 
-> Tentei contar as listas com `sed` e obtive `SPECS_PARTE_1: 45` **e** `FORA_DO_CI: 45` —
-> impossível, o delimitador não casou. Não repasso número que não medi.
+> I tried counting the lists with `sed` and got `SPECS_PARTE_1: 45` **and** `FORA_DO_CI: 45` —
+> impossible, the delimiter did not match. I don't give a number that I haven't measured.
 
-## Uma armadilha da suíte e2e que vale além deste épico
+## An e2e suite trap that is worth more than this epic
 
-`scripts/seed-e2e-system-update.ts:52-68` **promove `e2e-admin@deskcomm.test` a
-`platform_admin`** — insere, e reativa se estiver revogado. **Nenhum seed do repo
-revoga**: o único `revoked_at` que existe é em `seed-e2e-agente-mcp.ts`, sobre tokens de
-API. Como as duas partes do job `e2e` compartilham o mesmo banco sem reset, **toda a
-parte 2 roda com esse admin já promovido**.
+`scripts/seed-e2e-system-update.ts:52-68` **promotes `e2e-admin@deskcomm.test` to
+`platform_admin`** — inserts, and reactivates if it is revoked. **No repo seeds
+revoke**: the only `revoked_at` that exists is in `seed-e2e-agente-mcp.ts`, on tokens
+API. Since both parts of the `e2e` job share the same database without a reset, **the entire
+part 2 runs with this admin already promoted**.
 
-Consequência para qualquer spec que queira provar comportamento de **admin de tenant**:
-usar o `e2e-admin` mede o produto errado e passa verde. Por isso a Fase 3 cria
-`e2e-marca-admin@deskcomm.test`, sem linha em `platform_admins`, e a spec **afirma a
-precondição** (zero linhas ativas) antes de medir — senão verde é resultado de
-instrumento morto.
+Consequence for any spec that wants to prove **tenant admin** behavior:
+using `e2e-admin` measures the wrong product and turns green. Therefore, Phase 3 creates
+`e2e-marca-admin@deskcomm.test`, no line in `platform_admins`, and the spec **states the
+precondition** (zero active lines) before measuring — otherwise green is the result of
+dead instrument.
 
 ---
 
-## Bugs achados executando
+## Bugs found by running
 
-### 🔴 BUG-01 — o anel de foco perde o contraste no tema escuro com marca escura
+### 🔴 BUG-01 — focus ring loses contrast in dark theme with dark mark
 
-**Achado na tela, não em teste.** Dev na 3111, `APP_ACCENT_HEX="#0f172a"` (navy), medido
-com `getComputedStyle` em `/login`:
+**Found on screen, not in test.** Dev on 3111, `APP_ACCENT_HEX="#0f172a"` (navy), measured
+with `getComputedStyle` in `/login`:
 
-| par | Sage (controle) | navy | piso |
+| pair | Sage (control) | navy | floor |
 |---|---|---|---|
-| claro: `accent-500` × bg | 3,79 | 10,77 | 3,0 ✅ |
-| claro: `accent-500` × surface-elevated | 3,60 | 10,22 | 3,0 ✅ |
-| **escuro: `accent-400` × bg** | 4,58 | **2,86** | 3,0 ❌ |
-| **escuro: `accent-400` × surface-elevated** | — | **2,37** | 3,0 ❌ |
+| clear: `accent-500` × bg | 3.79 | 10.77 | 3.0 ✅ |
+| clear: `accent-500` × surface-elevated | 3.60 | 10.22 | 3.0 ✅ |
+| **dark: `accent-400` × bg** | 4.58 | **2.86** | 3.0 ❌ |
+| **dark: `accent-400` × surface-elevated** | — | **2.37** | 3.0 ❌ |
 
-**Causa raiz:** `globals.css:376,381` — o anel de foco usa stops **fixos e diferentes por
-tema** (500 no claro, 400 no escuro), e esse stop não passa pela caminhada de contraste
-que governa o accent de ação. A rampa é única, então `accent-400` vale o mesmo nos dois
-temas e no escuro é comparado contra um fundo quase preto.
+**Root cause:** `globals.css:376,381` — the focus ring uses **fixed and different stops per
+theme** (500 in light, 400 in dark), and this stop does not go through the contrast walk
+which governs the action accent. The ramp is unique, so `accent-400` is worth the same for both
+themes and in the dark is compared against a nearly black background.
 
-**Por que nenhum teste pegou:** os testes exercitam a **função de derivação**, não os
-**pares que o produto realmente pinta**. É a diferença entre cobrir caminhos e cobrir o
+**Why no test caught:** the tests exercise the **derivation function**, not the
+**pairs that the product really paints**. It's the difference between covering the path and covering the
 call site.
 
-**Gravidade:** WCAG 1.4.11 é nível AA, e o indicador de foco é o exemplo canônico da
-norma. O produto **cumpria antes do épico** e deixaria de cumprir por causa dele.
+**Severity:** WCAG 1.4.11 is level AA, and the focus indicator is the canonical example of
+norm. The product **fulfilled before the epic** and would stop fulfilling because of it.
 
-**Estado:** conserto em execução, com a guarda que fecha a classe inteira (todos os pares
-papel × superfície × 16 sementes) e controle positivo de que a Sage não se move.
+**Status:** repair running, with the guard that closes the entire class (all pairs
+paper × surface × 16 seeds) and positive control that Sage does not move.
 
-### ⚪ BUG-02 — 12 chunks `/_next/static/` dão 403 no browser em dev
+### ⚪ BUG-02 — 12 chunks `/_next/static/` gives 403 in the browser in dev
 
-Aparece no **controle também**, então não é do épico. `curl` no mesmo chunk devolve
-**200**, e `/^\/_next\//` está em `PUBLIC_PATHS` — não é o proxy. Assinatura de Turbopack
-gerando chunk sob demanda. **A confirmar no build de produção**, onde os chunks são
-estáticos; se sumir lá, é artefato de dev e não vale conserto.
+It appears in **control too**, so it's not from the epic. `curl` in the same chunk returns
+**200**, and `/^\/_next\//` is in `PUBLIC_PATHS` — not the proxy. Turbopack Subscription
+generating chunk on demand. **To be confirmed in production build**, where chunks are
+static; If it disappears there, it is a dev artifact and not worth repairing.
 
 ---
 
-## Prova em tela — Fase 1b (dev, porta 3111)
+## Proof on screen — Phase 1b (dev, port 3111)
 
-| o que | controle (sem var) | navy `#0f172a` |
+| what | control (without var) | navy `#0f172a` |
 |---|---|---|
 | `/login` | HTTP 200 | HTTP 200 |
-| bloco de marca no `<head>` | — | **1 bloco com `--color-accent`** |
-| `--color-accent` claro | `#506d48` | **`#0f172a`** ← a semente sobrevive intacta |
-| `--color-accent` escuro | `#82a077` | `#828a9d` |
-| alternância de tema sobrevive | sim | **sim** |
-| alternância é reversível | sim | **sim** |
-| `[data-theme="light"]` escopa em subárvore | **sim** (`#faf9f6` sob root escuro) | sim |
-| colisão accent × success (escuro) | **COLIDE** | **ok** ← a reconciliação funciona |
-| accent × surface (claro) | 5,80 | 17,85 |
+| brand block on `<head>` | — | **1 block with `--color-accent`** |
+| `--color-accent` of course | `#506d48` | **`#0f172a`** ← the seed survives intact |
+| `--color-accent` dark | `#82a077` | `#828a9d` |
+| theme toggle survives | yes | **yes** |
+| alternation is reversible | yes | **yes** |
+| `[data-theme="light"]` scope in subtree | **yes** (`#faf9f6` under dark root) | yes |
+| collision accent × success (dark) | **COLLIDE** | **ok** ← reconciliation works |
+| accent × surface (light) | 5.80 | 17.85 |
 
-**Os dois resultados que mais importam:** a navy **permanece `#0f172a`** — é a ancoragem
-por papel funcionando na tela, não no papel — e a colisão accent/success do tema escuro,
-que o produto tem hoje, **passa a `ok`** quando a reconciliação roda.
+**The two results that matter most:** the navy **remains `#0f172a`** — is the anchoring
+by paper working on the screen, not the paper — and the accent/success collision of the dark theme,
+that the product has today, **becomes `ok`** when the reconciliation runs.
 
-### Instrumento meu que falhou três vezes nesta rodada (e o que aprendi)
+### Instrument of mine that failed three times this round (and what I learned)
 
-1. `import { chromium } from "playwright"` — o repo tem `@playwright/test`, não `playwright`.
-   ESM resolve a partir do diretório **do arquivo**, não do cwd.
-2. Parser de hex assumindo 6 dígitos — `--color-surface` no claro é `#fff` e
-   `--color-accent-soft` no escuro é `#82a07729`. Devolvia `None` em silêncio.
-3. **O mais grave:** medi o anel de foco com `accent-500` **nos dois temas**, quando o
-   produto usa 400 no escuro. O número que reportei primeiro (1,61) era de um token que o
-   produto não pinta. O defeito é real, mas o valor certo é **2,86**.
+1. `import { chromium } from "playwright"` — the repo has `@playwright/test`, not `playwright`.
+   ESM resolves from the **file** directory, not cwd.
+2. Hex parser assuming 6 digits — `--color-surface` in the clear is `#fff` and
+   `--color-accent-soft` in the dark is `#82a07729`. He returned `None` in silence.
+3. **The most serious:** I measured the focus ring with `accent-500` **on both subjects**, when the
+   product uses 400 in the dark. The number I reported first (1.61) was for a token that the
+   product does not paint. The defect is real, but the correct value is **2.86**.
 
-Todo número da tabela acima é de run posterior a essas correções.
+Every number in the table above is from a run after these corrections.
 
 ---
 
-## Fase 0 — ENTREGUE (`c3764437`)
+## Phase 0 — DELIVERED (`c3764437`)
 
-**O conserto.** `envq` passa a aspas duplas escapando `` \ " $ ` ``; o ramo de aspas
-duplas do `load_env` desfaz esse escape (sentinela `\001` para não reprocessar `\\`).
-O ramo de aspas simples **fica** — clone que atualiza não reescreve o `.env`.
+**The fix.** `envq` passes the double quote by escaping `` \ " $ ` ``; the quote branch
+doubles of `load_env` undoes this escape (sentinel `\001` to not reprocess `\\`).
+The single-quoted branch **stays** — clone that updates does not rewrite `.env`.
 
-**Prova que eu mesmo rodei**, com o `envq` real do disco (não uma cópia):
+**Proof that I ran it myself**, with the real `envq` on the disk (not a copy):
 
-| valor | linha gravada | `load_env` | `source` | contêiner |
+| value | engraved line | `load_env` | `source` | container |
 |---|---|---|---|---|
 | `Sant'Ana Odontologia` | `APP_NAME="Sant'Ana Odontologia"` | ok | ok | ok (rc=0) |
 | `Casa "Bela" #1` | `APP_NAME="Casa \"Bela\" #1"` | ok | ok | ok (rc=0) |
 | `se$nha P$ss` | `APP_NAME="se\$nha P\$ss"` | ok | ok | ok (rc=0) |
 
-`pnpm test:shell` medido por mim: **EXIT=0 · 232 ✓ · 0 ✗** (era 201). Os casos novos
-cobrem os três consumidores contra uma lista única de 8 valores, mais **controle
-positivo** (o formato antigo é recusado pelo Compose — é isso que prova que o teste
-vigia) e retrocompatibilidade com `.env` no formato velho.
+`pnpm test:shell` measured by me: **EXIT=0 · 232 ✓ · 0 ✗** (was 201). The new cases
+cover the three consumers against a single list of 8 values, plus **control
+positive** (the old format is rejected by Compose — this is what proves that the test
+lookout) and backwards compatibility with `.env` in the old format.
 
-Sabotagem, previsto vs medido: **9/9, 9/9, 1/1, 24/24** (a última é guarda de vacuidade).
+Sabotage, predicted vs measured: **9/9, 9/9, 1/1, 24/24** (the last one is void guard).
 
-**Residual conhecido e documentado:** o parser do Compose não desfaz `` \` `` dentro de
-aspas duplas, então valor com crase chega feio ao contêiner. Mantido de propósito — a
-alternativa é o `source .env` do README **executar** o que está entre crases.
+**Known and documented residual:** Compose parser does not undo `` \` `` inside
+double quotes, so the value with a backtick ends up in the container. Maintained on purpose — the
+alternative is `source .env` from the README **execute** what is between backticks.
 
-**Revisão que fiz do trabalho do subagente:** ele alterou 7 asserções pré-existentes.
-Conferi uma a uma — são todas troca de aspas na asserção (`grep -qx "X='v'"` →
-`grep -qx 'X="v"'`), acompanhando o formato novo, ainda ancoradas com `-qx`/`^`.
+**Review I made of the subagent's work:** he changed 7 pre-existing assertions.
+I checked one by one — they are all exchanges of quotation marks in the assertion (`grep -qx "X='v'"` →
+`grep -qx 'X="v"'`), following the new format, still anchored with `-qx`/`^`.
 Nenhuma afrouxada.
 
-> ⚠️ **Ainda não provado:** instalação real numa VPS. Isto cobre o encoding e seus três
-> leitores, não a jornada do comprador ponta a ponta.
+> ⚠️ **Not yet proven:** real installation on a VPS. This covers encoding and its three
+> readers, not the end-to-end buyer journey.
 
 ---
 
 ---
 
-## Decisões das 6 lentes novas (43 achados brutos → 6 aprovados)
+## Decisions on the 6 new lenses (43 gross findings → 6 approved)
 
-### PACKAGING: **NÃO.** Não vira monorepo, não vira pacote npm.
+### PACKAGING: **NO.** It doesn't become a monorepo, it doesn't become an npm package.
 
-Regra de extração é ≥2 consumidores independentes; medido **1** — os 8 importadores de
-`lib/branding` estão todos em `app/` e `components/`, e o worker não renderiza marca
-nenhuma. Custo do contrário: 2 Dockerfiles (`--frozen-lockfile` quebra em workspace),
-`output: "standalone"` (o artefato vira `.next/standalone/apps/web/server.js` e quebra o
-`COPY`/`CMD`), 2 tsconfig, 2 aliases de vitest, e **53 testes de arquitetura ancorados em
-caminho top-level cujo helper devolve `[]` em diretório inexistente** — ou seja, trocar
-risco de gate vacuamente verde por zero ganho.
+Extraction rule is ≥2 independent consumers; measured **1** — the 8 importers of
+`lib/branding` are all in `app/` and `components/`, and the worker does not render tag
+none. Cost otherwise: 2 Dockerfiles (`--frozen-lockfile` break in workspace),
+`output: "standalone"` (the artifact becomes `.next/standalone/apps/web/server.js` and breaks
+`COPY`/`CMD`), 2 tsconfig, 2 aliases of vitest, and **53 architecture tests anchored in
+top-level path whose helper returns `[]` in a non-existent directory** — that is, swap
+Vacuum green gate risk for zero gain.
 
-**O packaging que de fato falta é outro: um emissor de build-time multi-formato.** A marca
-atravessa 4 fronteiras de processo e **3 não consomem TypeScript**: o `StyleSheet` do
-`@react-pdf` (não lê CSS var), o HTML inline dos e-mails, e os templates Go do Supabase
-Auth. ~80 linhas + um teste que reprova quando o gerado diverge do commitado. Fase 4.
+**The packaging that is actually missing is another: a multi-format build-time emitter.** The brand
+crosses 4 process boundaries and **3 do not consume TypeScript**: the `StyleSheet` of
+`@react-pdf` (does not read CSS var), the inline HTML of emails, and the Go templates from Supabase
+Auth. ~80 lines + a test that fails when the generated differs from the committed. Phase 4.
 
-**Imagem Docker por marca fica proibida — agora com prova:** `update.sh:158-159` grava
-`APP_IMAGE` no `.env` **incondicionalmente**, e `set_env_var` faz `grep -v` + append sem
-merge. A imagem do revendedor seria substituída pela upstream num update de rotina, em
-silêncio. O desenho atual (imagem genérica + marca em runtime) está certo — o trabalho é
-**protegê-lo** com um caso em `update-guard.test.sh`.
+**Image Docker by brand is prohibited — now with proof:** `update.sh:158-159` records
+`APP_IMAGE` into `.env` **unconditionally**, and `set_env_var` does `grep -v` + append without
+merge. The reseller image would be replaced by the upstream one in a routine update, in
+silence. The current design (generic image + runtime branding) is right — the work is
+**protect you** with a case at `update-guard.test.sh`.
 
-### Os 6 ângulos aprovados
+### The 6 approved angles
 
-| # | Ângulo | Fase | Custo |
+| # | Angle | Phase | Cost |
 |---|---|---|---|
-| 1 | **Forma do que se grava** — jsonb guarda ENTRADA (`{format, algo, semente_hex}`), nunca saída; schema *loose com catchall* (exceção declarada ao `.strict()` do repo); resolvedor **nunca lança** | 1 | ~3h |
-| 2 | **O gate de derivação mede o token errado**, em 3 eixos | 1 | ~1,5d |
-| 3 | **A varredura de marca não alcança onde a marca sai** | 4 (parte na 1) | ~7h |
-| 4 | **Emissor multi-formato** (o packaging real) | 4 | ~2d |
-| 5 | **Diagnóstico emite FORMA, nunca IDENTIDADE** | 1 | ~3h |
-| 6 | **Billing entrega o cliente do revendedor para nós** | 0/1 | ~1d |
+| 1 | **Form of what is recorded** — jsonb stores INPUT (`{format, algo, semente_hex}`), never output; schema *loose with catchall* (exception declared at `.strict()` of the repo); resolver **never launches** | 1 | ~3h |
+| 2 | **Shunt gate measures the wrong token**, in 3 axes | 1 | ~1.5d |
+| 3 | **Brand scan does not reach where the brand exits** | 4 (part 1) | ~7h |
+| 4 | **Multi-format emitter** (the actual packaging) | 4 | ~2d |
+| 5 | **Diagnosis emits FORM, never IDENTITY** | 1 | ~3h |
+| 6 | **Billing delivers dealer customer to us** | 0/1 | ~1d |
 
-**Ângulo 1 — por que é irreversível.** Ninguém tinha medido o que o **código velho** faz
-com o jsonb do código novo. E o rollback põe código velho sobre schema novo *por
-construção*: `update.sh` aplica o baseline antes de puxar a imagem, e `agent.sh` reverte
-só `APP_IMAGE`. Com `.strict()`, chave desconhecida **lança** — e como `branding()` é
-chamado em `app/layout.tsx`, um throw ali é **500 em todas as telas**. O envelope
-`{format, algo}` nasce na Fase 1 mesmo sem tela de import/export: é a única superfície que
-atravessa instalações, e retrofit é impossível (sem ele, toda linha existente vira "algo
-desconhecido").
+**Angle 1 — why it is irreversible.** No one had measured what the **old code** does
+with the jsonb of the new code. And rollback puts old code on new schema *for
+construction*: `update.sh` applies the baseline before pulling the image, and `agent.sh` reverts
+just `APP_IMAGE`. With `.strict()`, unknown key **throws** — and as `branding()` is
+called at `app/layout.tsx`, a throw there is **500 on all screens**. The envelope
+`{format, algo}` is born in Phase 1 even without an import/export screen: it is the only surface that
+crosses installations, and retrofit is impossible (without it, every existing line becomes "something
+unknown").
 
-**Ângulo 2 — a régua ordena invertido.** Simulação de dicromacia (matrizes Machado 2009)
-reproduzida de forma independente:
+**Angle 2 — the ruler orders inverted.** Dichromacy simulation (Machado 2009 matrices)
+reproduced independently:
 
-| par | ΔH | ΔE deuteranopia |
+| pair | ΔH | ΔE deuteranopia |
 |---|---|---|
-| oliva `#7f8c3a` × warning | **44,7°** (passa com folga) | **0,0231** |
-| verde-água `#1abc9c` × success | **27,2°** (mal passa) | **0,1264** |
+| olive `#7f8c3a` × warning | **44.7°** (passes easily) | **0.0231** |
+| aqua-green `#1abc9c` × success | **27.2°** (barely passing) | **0.1264** |
 
-Maior ângulo, pior separação. Troca: **ΔE em OKLab sobre a cor simulada**, piso ≥ 0,05.
-Mais duas correções: **(b)** quem se move são as *nossas* semânticas, nunca o accent — a
-cor da marca é a única que não nos pertence; **(c)** o piso é por **papel × superfície**,
-não pela semente — medido na Sage, `accent-600` vs bg = 5,51 (o que o piso checa) mas o
-anel de foco usa `accent-500` e dá **3,79**; com a semente no piso de 3,0, o anel pousa em
-~2,07 **com o gate verde**. Por isso os pares saem extraídos do `globals.css`, nunca
-listados à mão.
+Bigger angle, worse separation. Exchange: **ΔE in OKLab on the simulated color**, floor ≥ 0.05.
+Two more corrections: **(b)** it is *our* semantics that move, never the accent — the
+brand color is the only one that does not belong to us; **(c)** the floor is made of **paper × surface**,
+not by the seed — measured in Sage, `accent-600` vs bg = 5.51 (which the floor checks) but the
+focus ring uses `accent-500` and gives **3.79**; with the seed on floor 3.0, the ring lands on
+~2.07 **with green gate**. That's why the pairs are extracted from `globals.css`, never
+listed by hand.
 
-### Os que NÃO valem (isto impede o épico de inchar)
+### Those that are NOT worth it (this stops the epic from swelling)
 
-Monorepo · `@deskcomm/tokens` no npm · Turborepo/Nx · style-dictionary · regra eslint de
-fronteira · **regressão visual por screenshot em qualquer volume** (não pega nenhum dos
-defeitos medidos, e custa 136 MB num repo cuja estratégia é otimizar para fork) · Percy /
-Chromatic / Argos (check pago = vermelho permanente em fork) · Storybook (os defeitos são
-de container e tema, não de componente) · `prefers-contrast` · domínio por organização ·
-DSN de Sentry por org · página de status pública · phone-home · cota de logo ·
-"remover o selo é pago" · **seletor de fonte** (Atkinson Hyperlegible foi escolhida pelo
-Braille Institute por legibilidade; trocá-la não muda percepção de marca e só piora a
-leitura do operador).
+Monorepo · `@deskcomm/tokens` on npm · Turborepo/Nx · style-dictionary · eslint rule
+border · **visual regression by screenshot on any volume** (does not take any of the
+measured defects, and costs 136 MB in a repo whose strategy is to optimize for fork) · Percy /
+Chromatic / Argos (check paid = permanent red in fork) · Storybook (defects are
+container and theme, not component) · `prefers-contrast` · domain per organization ·
+Sentry DSN by org · public status page · phone-home · logo quota ·
+"removing the badge is paid" · **font selector** (Atkinson Hyperlegible was chosen by
+Braille Institute for readability; changing it does not change brand perception and only worsens the
+operator reading).
 
-### Correção de um erro meu
+### Correction of my error
 
-**Eu afirmei que `app/design` é rota pública sem auth. É falso.** Minha sonda procurou em
-`middleware.ts`, que **não existe** — o Next 16 renomeou para `proxy.ts`, que existe e
-está na raiz. `/design` não está em `PUBLIC_PATHS` (`lib/auth/public-paths.ts:5-27`), e
-`proxy.ts:32` redireciona quem não bate na allowlist. A rota é **autenticada**; o
-problema real é vazamento cross-tenant, e o conserto é `notFound()` fora de dev (20 min),
-não remover da build. Grep sobre arquivo inexistente devolve vazio, indistinguível de
-"não achei" — [[feedback_instrumento_quebrado_devolve_zero]] outra vez.
+**I stated that `app/design` is a public route without auth. It's false.** My probe looked into
+`middleware.ts`, which **does not exist** — Next 16 renamed it to `proxy.ts`, which exists and
+it is at the root. `/design` is not in `PUBLIC_PATHS` (`lib/auth/public-paths.ts:5-27`), and
+`proxy.ts:32` redirects anyone who doesn't match the allowlist. The route is **authenticated**; the
+real problem is cross-tenant leak, and the fix is `notFound()` outside of dev (20 min),
+do not remove from the build. Grep on non-existent file returns empty, indistinguishable from
+"I didn't think so" — [[feedback_instrumento_quebrado_devolve_zero]] again.
 
-### A pergunta que ninguém tinha feito: **quantas identidades o produto precisa modelar?**
+### The question that no one had asked: **how many identities does the product need to model?**
 
-`lib/lgpd/pdf-renderer.tsx:277` imprime, no documento entregue ao **titular de dados**:
+`lib/lgpd/pdf-renderer.tsx:277` prints, in the document delivered to the **data subject**:
 
 > `DeskcommCRM · Relatório LGPD Art. 18 II · DPO: contato via canal oficial do controlador`
 
-Dois defeitos. O primeiro é o vazamento de marca (ângulo 3 pega). O segundo ninguém tocou:
-**o sistema já sabe o DPO e não o imprime** — `lib/env.ts:134` tem `LGPD_DPO_EMAIL` e
-`lib/lgpd/sla-alarm.ts:93` resolve `organizationDpoEmail || env.LGPD_DPO_EMAIL`.
+Two defects. The first is the brand leak (angle 3 grip). The second no one touched:
+**the system already knows the DPO and does not print it** — `lib/env.ts:134` has `LGPD_DPO_EMAIL` and
+`lib/lgpd/sla-alarm.ts:93` resolves to `organizationDpoEmail || env.LGPD_DPO_EMAIL`.
 
-E o buraco que o whitelabel abre: em toda outra superfície, marca = **quem vende**. No
-relatório de Art. 18, a identidade correta é o **controlador** — a empresa cujos dados
-são. Se a Fase 4 tratar esse rodapé como "mais uma saída sem DOM" e trocar o nome pela
-marca do revendedor, ela **piora** o defeito: nomeia o revendedor como controlador num
-documento que responde a um direito legal, quando o controlador é o cliente dele.
+And the hole that the whitelabel opens: on every other surface, brand = **who sells**. No
+Art. 18 report, the correct identity is the **controller** — the company whose data
+are. If Phase 4 treats this footer as "another output without a DOM" and changes the name to
+dealer's brand, it **worsens** the defect: it names the dealer as controller in a
+document that responds to a legal right, when the controller is his client.
 
-**DECIDIDO (2026-08-13): quatro papéis, três identidades de marca, zero campos novos.**
+**DECIDED (2026-08-13): four roles, three brand identities, zero new fields.**
 
-`organizations` **já** separa `legal_name` (NOT NULL) de `display_name` — medido no
-`baseline.sql`. A identidade jurídica já está modelada; ninguém a estava usando.
+`organizations` **already** separates `legal_name` (NOT NULL) from `display_name` — measured in
+`baseline.sql`. The legal identity is already modeled; no one was using it.
 
-| Papel | Onde vive | O que carrega |
+| Paper | Where do you live | What carries |
 |---|---|---|
-| Nós (o produto) | selo removível | só isso |
-| **Instalação** | `platform_branding` | marca visual pré-login |
-| **Organização — marca** | `display_name` + `settings.branding` | o que aparece na tela pós-login |
-| **Organização — controlador** | `legal_name` *(já existe)* | identidade jurídica no PDF de LGPD |
+| We (the product) | removable seal | that's all |
+| **Installation** | `platform_branding` | pre-login visual brand |
+| **Organization — brand** | `display_name` + `settings.branding` | what appears on the post-login screen |
+| **Organization — controller** | `legal_name` *(already exists)* | legal identity in the PDF of LGPD |
 
-**Por que `controlador` não é campo novo:** DIRC responde **I — Integrar**. O controlador
-de dados é a organização, e a organização já declara sua razão social. Criar
-`controlador_nome` seria duplicação sem source of truth (anti-pattern nº 2 do CLAUDE.md).
+**Why `controlador` is not a new field:** DIRC responds **I — Integrate**. The controller
+of data is the organization, and the organization already declares its corporate name. Create
+`controlador_nome` would be duplication without source of truth (anti-pattern nº 2 of CLAUDE.md).
 
-**Consequência para a Fase 4:** o rodapé do PDF de LGPD passa a imprimir `legal_name` +
-DPO resolvido (`organizationDpoEmail || env.LGPD_DPO_EMAIL`), **não** a marca. Trocar o
-nome pela marca do revendedor ali pioraria o defeito — nomearia o revendedor como
-controlador num documento que responde a um direito legal.
+**Consequence for Phase 4:** the PDF footer of LGPD starts to print `legal_name` +
+DPO resolved (`organizationDpoEmail || env.LGPD_DPO_EMAIL`), **not** the brand. Change the
+name by the dealer's brand there would make the defect worse — it would name the dealer as
+controller in a document that responds to a legal right.
 
-**O caso previsto:** revendedor hospeda para um cliente que atende sob outra razão social.
-Resolve-se com **uma organização por razão social**, que é o que a tenancy já modela — não
-com um campo a mais. Se algum dia uma organização precisar declarar controlador diferente
-da própria razão social, aí sim é campo novo, e a razão estará escrita aqui.
+**The expected case:** reseller hosts for a customer serving under another corporate name.
+It is resolved with **an organization by social reason**, which is what the tenancy already models — no
+with an extra field. If an organization ever needs to declare a different controller
+of the social reason itself, that is a new field, and the reason will be written here.
 
 ---
 
-## Achados novos confirmados por mim
+## New finds confirmed by me
 
-| Achado | Evidência |
+| Found | Evidence |
 |---|---|
-| **Todo projeto Supabase do revendedor nasce chamado "DeskcommCRM"** | `install.sh:918` usa `${APP_NAME:-DeskcommCRM}`; `APP_NAME` só é coletado em `:1024` — **106 linhas depois** |
-| **O primeiro e-mail que o cliente do revendedor recebe diz o nome do nosso produto** | `supabase/templates/confirmation.html:4` e `recovery.html:4`; e **nenhum script sobe esses templates** — só `config.toml` (Supabase local) e um teste |
-| **A tela de dinheiro entrega nosso contato ao cliente do revendedor** | `lib/navigation/registry.ts:453` (porta de 1ª classe, "Billing") → `app/app/settings/billing/page.tsx:26` mostra `suporte@deskcomm.app` |
+| **Every reseller's Supabase project is born called "DeskcommCRM"** | `install.sh:918` uses `${APP_NAME:-DeskcommCRM}`; `APP_NAME` is only collected at `:1024` — **106 lines later** |
+| **The first email the reseller customer receives says the name of our product** | `supabase/templates/confirmation.html:4` and `recovery.html:4`; and **no script uploads these templates** — just `config.toml` (Supabase local) and a test |
+| **Cash screen delivers our contact to dealer customer** | `lib/navigation/registry.ts:453` (1st class port, "Billing") → `app/app/settings/billing/page.tsx:26` shows `suporte@deskcomm.app` |
 
 ---
 
 ---
 
-## Fase 1a — ENTREGUE (`e318d1a7`): derivação de cor
+## Phase 1a — DELIVERED (`e318d1a7`): color derivation
 
-`lib/branding/rampa.ts` + `contraste.ts`, funções puras, zero dependência nova.
-37 testes. **Números que eu reproduzi de forma independente**, não repassei:
+`lib/branding/rampa.ts` + `contraste.ts`, pure functions, zero new dependencies.
+37 tests. **Numbers that I reproduced independently**, I did not pass on:
 
-| medição | subagente | eu |
+| measurement | subagent | me |
 |---|---|---|
-| `#0f172a` croma | 0,039824 | **0,039824** |
-| `#1a1f36` croma | 0,044430 | **0,044430** |
-| cinzas (`#808080`, `#000000`) | ~0 | **0,000000 exato** |
-| calibração Sage, Δ por canal | ≤ 2/255 | **Δmax=2**; stops 500/600/700/900/950 exatos |
+| `#0f172a` chroma | 0.039824 | **0.039824** |
+| `#1a1f36` chroma | 0.044430 | **0.044430** |
+| ash (`#808080`, `#000000`) | ~0 | **0.000000 exact** |
+| Sage calibration, Δ per channel | ≤ 2/255 | **Δmax=2**; stops 500/600/700/900/950 exact |
 
-Gates medidos por mim: `typecheck` 0 · `lint` 0 · `test:unit` **4182 passed (+37)**.
-As 5 falhas visíveis são de `lib/ai/dispatcher/rate-limit.test.ts` e são
-**pré-existentes** — provado removendo os arquivos novos do disco e rodando com a árvore
-limpa no HEAD: falha 5/5 igual.
+Gates measured by me: `typecheck` 0 · `lint` 0 · `test:unit` **4182 passed (+37)**.
+The 5 visible faults are `lib/ai/dispatcher/rate-limit.test.ts` and are
+**pre-existing** — proven by removing new files from disk and running with the tree
+clean on HEAD: fails 5/5 equal.
 
-### Dois números de croma, não um — e a diferença decide o épico
+### Two chroma numbers, not one — and the difference decides the epic
 
-`#0f172a` mede **0,039824** e `#1a1f36` mede **0,044430**: as duas navies caem em lados
-opostos de 0,04 por **0,0046**. Com um gatilho único em 0,04, a navy que motiva o épico
-inteiro perderia a marca e receberia Sage. Então `LIMIAR_ACROMATICO = 0,01` (cinza mede
-0,000000 exato — 40× de margem) é o **gatilho**; `PISO_DE_CROMA = 0,04` continua como
-**asserção** sobre o accent que resta.
+`#0f172a` measures **0.039824** and `#1a1f36` measures **0.044430**: the two ships fall on either side
+opposites of 0.04 by **0.0046**. With a unique trigger at 0.04, the navy that motivates the epic
+entire would lose the mark and receive Sage. Then `LIMIAR_ACROMATICO = 0,01` (gray measures
+0.000000 exact — 40× margin) is the **trigger**; `PISO_DE_CROMA = 0,04` continues as
+**assertion** about the remaining accent.
 
-### A sabotagem que reprovou menos rendeu mais que o teste
+### The sabotage that failed less yielded more than the test
 
-Previsto 4, medido 2 na sabotagem de `CURVA_C`. Investigado: o modelo mental era do
-autor, não do teste — a caminhada de contraste e a reconciliação são governadas por
-**lightness**, e `CURVA_C` só mexe em **croma**.
+Predicted 4, measured 2 at `CURVA_C` sabotage. Investigated: the mental model was
+author, not of the test—the walk of contrast and reconciliation are governed by
+**lightness**, and `CURVA_C` only changes **chroma**.
 
-E o achado maior: **a sabotagem da ancoragem NÃO é pega pela calibração Sage**, porque a
-semente Sage tem L exatamente igual a `ESCADA_L[6]` — ancorar por lightness dá o mesmo
-resultado ali. Por isso os testes de ancoragem existem separados; sem eles, a catraca
-principal daria falso verde justamente na regra mais importante.
+And the biggest finding: **anchor sabotage is NOT caught by the Sage calibration**, because the
+Sage seed has L exactly equal to `ESCADA_L[6]` — anchoring by lightness gives the same
+result there. That's why anchoring tests exist separately; without them, the turnstile
+main would give false green precisely in the most important rule.
 
-### Meu instrumento me traiu (de novo)
+### My instrument betrayed me (again)
 
-Escrevi um teste de verificação chutando o formato de retorno (`.stops`, `.croma`),
-recebi `NaN`/`undefined`, e teria concluído que o código estava errado. `Rampa` é uma
-**tupla de 11 strings**. Li a assinatura, refiz com controle negativo, e os números da
-tabela acima são do run correto.
+I wrote a verification test by guessing the return format (`.stops`, `.croma`),
+I received `NaN`/`undefined`, and would have concluded that the code was wrong. `Rampa` is a
+**tuple of 11 strings**. I read the signature, redid it with negative control, and the numbers of the
+table above are from the correct run.
 
-### Dívida declarada
+### Declared debt
 
-Nada consome esses módulos. **O invariante 1 (nada é ilha) NÃO está satisfeito** — está
-escrito no commit. A Fase 1b fecha isso.
+Nothing consumes these modules. **Invariant 1 (nothing is an island) is NOT satisfied** — it is
+written in the commit. Phase 1b wraps this up.
 
 ---
 
-## Defeitos pré-existentes anotados no caminho (fora do escopo, não esquecidos)
+## Pre-existing defects noted along the way (out of scope, not forgotten)
 
-| Defeito | Evidência |
+| Defect | Evidence |
 |---|---|
-| `lib/ai/dispatcher/rate-limit.test.ts` falha 5/5 por timeout de 15s | Reproduzido com árvore limpa no HEAD |
-| `--color-accent` usado como **texto** fora do CSS mede **4,02** no tema escuro (< 4,5 de WCAG 1.4.3) | `app/app/ai/followups/[id]/_components/nodes/nodeVisuals.ts:32` (`bg-accent-soft text-accent`) e `.ds-badge--accent`. Consertar move o accent escuro do produto de 400 para 300 — **decisão de design system, não deste épico** |
+| `lib/ai/dispatcher/rate-limit.test.ts` fails 5/5 due to 15s timeout | Reproduced with clean tree in HEAD |
+| `--color-accent` used as **text** outside of CSS measures **4.02** in dark theme (< 4.5 from WCAG 1.4.3) | `app/app/ai/followups/[id]/_components/nodes/nodeVisuals.ts:32` (`bg-accent-soft text-accent`) and `.ds-badge--accent`. Fix moves the product's dark accent from 400 to 300 — **design system decision, not this epic** |
 
 ---
 
-## Fase 1c — ENTREGUE (working tree, NÃO commitada): a marca sai do `.env` e vai para o banco
+## Phase 1c — DELIVERED (working tree, NOT committed): branding moves from `.env` to the database
 
-**Trio de migration completo** (a doutrina exige os três juntos):
+**Complete migration trio** (the doctrine requires all three together):
 
-| Artefato | Arquivo |
+| Artifact | Archive |
 |---|---|
 | migration | `supabase/migrations/20260813090000_0155_marca_da_instalacao_no_banco.sql` |
-| apêndice idempotente | `supabase/baseline.sql` (+95 linhas, **0 remoções**, antes do `notify pgrst` final) |
-| MANIFEST | `supabase/migrations/MANIFEST.md` (linha nova) |
+| idempotent appendix | `supabase/baseline.sql` (+95 lines, **0 deletions**, before the final `notify pgrst`) |
+| MANIFEST | `supabase/migrations/MANIFEST.md` (new line) |
 
-**Numeração, com a medição que a justifica** (as duas réguas são independentes):
+**Numbering, with the measurement that justifies it** (the two rulers are independent):
 
-- `NNNN = 0155` — maior existente **em TODAS as branches locais** é `0154`. Medido com o
-  mesmo laço do `loop/hooks/check-migration-triple.sh` (`git branch` × `git ls-tree`), não
-  só neste checkout: `0155` não aparece em branch nenhuma.
-- `timestamp = 20260813090000` — maior existente é `20260811210000`. A ordem de aplicação é
-  por timestamp, e ele **não** é monotônico com o `NNNN` neste repo (a `0119` tem timestamp
-  maior que a `0142`), então os dois se medem separado.
+- `NNNN = 0155` — largest existing **in ALL local branches** is `0154`. Measured with the
+  same loop as `loop/hooks/check-migration-triple.sh` (`git branch` × `git ls-tree`), no
+  only in this checkout: `0155` does not appear in any branch.
+- `timestamp = 20260813090000` — largest existing is `20260811210000`. The order of application is
+  by timestamp, and it is **not** monotonic with `NNNN` in this repo (`0119` has timestamp
+  greater than `0142`), then the two are measured separately.
 
-### Código
+### Code
 
-| Arquivo | O quê |
+| Archive | What |
 |---|---|
-| `lib/branding/instalacao.ts` | **novo** — leitura, semeadura, memo com TTL, estado do fallback |
-| `lib/branding/resolve.ts` | `camadaDaInstalacao()` ao lado de `camadaDoAmbiente()` — o resolvedor foi **estendido**, não reescrito |
-| `app/layout.tsx` | pilha `[banco, env]`; `generateMetadata` virou `async` e lê a marca resolvida |
+| `lib/branding/instalacao.ts` | **new** — read, seed, memo with TTL, fallback status |
+| `lib/branding/resolve.ts` | `camadaDaInstalacao()` next to `camadaDoAmbiente()` — the resolver was **extended**, not rewritten |
+| `app/layout.tsx` | stack `[banco, env]`; `generateMetadata` became `async` and reads the resolved mark |
 | `app/actions/settings/updateBranding.ts` | **nova** server action (gate `is_platform_admin`) |
 | `lib/schemas/settings.ts` | `platformBrandingSchema` |
-| `lib/audit/actions.ts` + `components/admin/audit/action-codes.ts` | `platform_branding.updated` nas **duas** listas |
-| `tests/unit/branding-instalacao.test.ts` | **novo** — 26 casos (decisões, sem I/O) |
-| `tests/invariants/marca-da-instalacao.test.ts` | **novo** — 14 casos (privilégio, comportamento, CHECK, trigger) |
+| `lib/audit/actions.ts` + `components/admin/audit/action-codes.ts` | `platform_branding.updated` in **both** lists |
+| `tests/unit/branding-instalacao.test.ts` | **new** — 26 cases (decisions, no I/O) |
+| `tests/invariants/marca-da-instalacao.test.ts` | **new** — 14 cases (privilege, behavior, CHECK, trigger) |
 
-### Prova em Postgres descartável (`pgvector/pgvector:pg17`, o harness do repo)
+### Proof on disposable Postgres (`pgvector/pgvector:pg17`, the repo harness)
 
 ```
 ==> modo INSTALL: aplicando baseline.sql com ON_ERROR_STOP=1
@@ -584,231 +584,231 @@ psql:<stdin>:4084: WARNING:  "wal_level" is insufficient to publish logical chan
     ✓ update ok (re-apply terminou; erros tolerados por contrato)
 ```
 
-O `update` emite **301** erros — todos do corpo do `pg_dump` (PK, índice, FK e policy
-"already exists"), que o harness tolera por contrato. Linhas do `update` citando
-`platform_branding`: **zero**, medido com
-`awk '/^==> modo UPDATE/,/update ok/' | grep -ci platform_branding`, não a olho.
+`update` issues **301** errors — all from the body of `pg_dump` (PK, index, FK and policy
+"already exists"), which the harness tolerates by contract. `update` lines quoting
+`platform_branding`: **zero**, measured with
+`awk '/^==> modo UPDATE/,/update ok/' | grep -ci platform_branding`, I don't look at it.
 
-**Como sei que o delta do meu bloco é 0 sem ter medido o HEAD:** a sabotagem 2 move a
-contagem de **301 → 302**, e a linha a mais é exatamente a que nomeia a tabela. O par
-"zero menções + a sabotagem produz uma" prende o número dos dois lados; a contagem no
-HEAD eu **não** rodei, e não a afirmo.
+**How do I know that the delta of my block is 0 without having measured the HEAD:** sabotage 2 moves the
+count from **301 → 302**, and the extra line is exactly the one that names the table. The pair
+"zero mentions + sabotage produces one" holds the number on both sides; the count in
+HEAD I **didn't** run, and I don't claim it.
 
-### Gates (medidos por mim, com o `.env.local` fora do disco)
+### Gates (measured by me, with the `.env.local` outside the disk)
 
-| Gate | Base | Depois |
+| Gate | Base | After |
 |---|---|---|
 | `pnpm typecheck` | 0 | **0** |
-| `pnpm lint` | *(não medi no HEAD)* | **0 erros / 241 warnings** no repo. A medição que vale é direta: `npx eslint` nos **13 arquivos criados/alterados** devolve **saída vazia** — 0 erro e 0 warning meus. Os 241 são dívida de estilo pré-existente; não afirmo que eram 241 antes porque não rodei no HEAD |
-| `pnpm test:unit` | 378 files / 4284 tests | **379 / 4310, EXIT=0** (+1 arquivo, +26 casos — bate exato) |
+| `pnpm lint` | *(I didn't measure in HEAD)* | **0 errors / 241 warnings** in the repo. The measurement that counts is direct: `npx eslint` in the **13 files created/changed** returns **empty output** — 0 errors and 0 warnings from me. The 241 is pre-existing style debt; I don't say there were 241 before because I didn't run HEAD |
+| `pnpm test:unit` | 378 files / 4284 tests | **379 / 4310, EXIT=0** (+1 file, +26 cases — exact match) |
 | `pnpm test:db` | — | **101 files / 732 passed · 1 expected fail · 1 skipped, EXIT=0** |
 
-### Sabotagem — previsto vs medido
+### Sabotage — predicted vs measured
 
-| # | O que sabotei | Previsto | Medido |
+| # | What I sabotaged | Expected | Measured |
 |---|---|---|---|
-| 1 | `revoke all … from anon, authenticated` fora do baseline | 5 | **5** |
-| 2 | `create table if not exists` → `create table` (idempotência) | 1 erro no `update`, **0** reprovações | **1 erro, 0 reprovações** (301 → 302) |
-| 3a | `precisaSemear` sempre `"nao"` | 2 | **2** |
-| 3b | guarda `if (!linha.seeded_from_env) return "nao"` removida | 1 | **1** |
-| 4 | filtro `CODIGOS_DE_RECUSA` do fallback removido | 5 | **5** |
+| 1 | `revoke all … from anon, authenticated` outside baseline | 5 | **5** |
+| 2 | `create table if not exists` → `create table` (idempotence) | 1 error in `update`, **0** failures | **1 error, 0 failures** (301 → 302) |
+| 3a | `precisaSemear` always `"nao"` | 2 | **2** |
+| 3b | guard `if (!linha.seeded_from_env) return "nao"` removed | 1 | **1** |
+| 4 | fallback filter `CODIGOS_DE_RECUSA` removed | 5 | **5** |
 
-**O que a sabotagem 1 mediu, e é o achado que justifica o bloco de comentário:** sem o
-`revoke`, `anon` fica com `DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE` na
-tabela — o `ALTER DEFAULT PRIVILEGES … GRANT ALL ON TABLES TO anon` do próprio baseline
-alcança toda tabela criada depois dele. E o caso **comportamental** reprovou com
-`erroSob` devolvendo `null`: `anon` LEU sem erro (a RLS devolve zero linha calada). É
-por isso que catálogo e comportamento são dois casos e não um — e a mensagem de falha
-foi melhorada (`esperaBarrado`) para dizer "a tabela está exposta" em vez de reclamar de
-`toContain` sobre `null`.
+**What sabotage 1 measured, and is the finding that justifies the comment block:** without the
+`revoke`, `anon` gets `DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE` in
+table — the `ALTER DEFAULT PRIVILEGES … GRANT ALL ON TABLES TO anon` of the baseline itself
+reaches every table created after it. And the **behavioral** case failed with
+`erroSob` returning `null`: `anon` READ without error (RLS returns zero blank lines). It is
+This is why catalog and behavior are two cases and not one — and the failure message
+has been improved (`esperaBarrado`) to say "the table is exposed" instead of complaining about
+`toContain` over `null`.
 
-### Um defeito MEU, pego por um gate que já existia
+### A defect of mine, caught by a gate that already existed
 
-`pnpm test:unit` reprovou `tests/unit/audit-resource-id-e-uuid.test.ts`: eu tinha escrito
-`resourceId: "1"` (a chave do singleton) e `api_audit_log.resource_id` é `uuid`. O INSERT
-do audit estouraria com 22P02 e — como audit é fire-and-forget por doutrina — a marca
-seria gravada, a tela diria "salvo" e a trilha ficaria **sem a linha, sem sintoma**.
-Corrigido para `resourceId: null` (a tabela tem uma linha; `resourceType` já a identifica).
+`pnpm test:unit` disapproved `tests/unit/audit-resource-id-e-uuid.test.ts`: I had written
+`resourceId: "1"` (the singleton key) and `api_audit_log.resource_id` is `uuid`. THE INSERT
+of the audit would burst with 22P02 and — as audit is fire-and-forget by doctrine — the brand
+would be recorded, the screen would say "saved" and the track would be **without the line, without symptoms**.
+Fixed to `resourceId: null` (the table has one row; `resourceType` already identifies it).
 
-### Achados que NÃO consertei (dívida alheia, registrada em vez de misturada)
+### Findings that I DIDN'T fix (other people's debt, recorded instead of mixed)
 
-1. **As duas listas de ação de auditoria já divergem em 120 códigos.** Medido em
-   2026-08-13, com a minha entrada já nas duas: **208** no union de `lib/audit/actions.ts`
-   contra **88** em `components/admin/audit/action-codes.ts`; o inverso é **0**. O
-   comentário do topo diz *"keep in sync manually"* e **não há gate nenhum**. O conserto
-   certo é derivar a lista do union, não copiá-la melhor — item próprio.
-2. **Apêndice não-idempotente não é pego por gate nenhum.** A sabotagem 2 provou:
-   `test:db` sai **0** e a suíte fica **14/14 verde** com o `create table` duplicando erro
-   no `update.sh` de todo clone, porque o modo update tolera erro **por contrato**. Quem
-   detecta é o diff de stderr, que hoje ninguém roda. Um gate barato seria comparar o
-   conjunto de erros do `update` contra uma lista congelada.
+1. **The two audit action lists already differ by 120 codes.** Measured in
+   2026-08-13, with my entry already in both: **208** in the union of `lib/audit/actions.ts`
+   against **88** in `components/admin/audit/action-codes.ts`; the inverse is **0**. O
+   top comment says *"keep in sync manually"* and **there is no gate**. The fix
+   The right thing to do is derive the list from the union, not copy it, better — own item.
+2. **Non-idempotent appendage is not caught by any gate.** Sabotage 2 proved:
+   `test:db` leaves **0** and the suite is **14/14 green** with `create table` duplicating error
+   in the `update.sh` of every clone, because update mode tolerates error **by contract**. Who
+   detects is the stderr diff, which no one runs today. A cheap gate would be to compare the
+   set of `update` errors against a frozen list.
 
-### O que ficou SEM cobertura (declarado, não escondido)
+### What was left UNcovered (declared, not hidden)
 
-- **Nada foi provado pela tela.** Esta fase não tem UI (a tela de marca é a Fase 2), e o
-  DoD 12 só morde quando há UI/fluxo. O que a tela mostraria — `<style id="marca-instalacao">`
-  — já foi provado na Fase 1b; o que mudou aqui é **de onde vem** o valor.
-- **A server action não tem chamador.** É a Entrada declarada da fase; a tela que a
-  aciona é a Fase 2. Enquanto isso, o único caminho para a tabela é a semeadura.
-- **`logo_url` e os 8 arquivos que ainda importam `branding()` continuam lendo o `.env`.**
-  Medido depois da mudança: `app/layout.tsx` saiu da lista (era 9, é 8) e `generateMetadata`
-  (título da aba, herdado por toda página via `template`) é o único consumidor do banco. Medido o motivo:
-  `tests/unit/branding.test.ts:71-72` fixa `APP_NAME:\s*env\.APP_NAME` dentro de
-  `app/public-env-script.tsx` — e converter o seam do cliente em massa deixaria uma linha
-  velha do banco atropelar o `.env` em TODO o produto antes de existir tela para
-  corrigir. Fase 2 fecha isso junto com a camada da organização, que precisa do mesmo seam.
-- **`lib/database.types.ts` não foi regenerado, e não precisou:** `createAdminClient()`
-  devolve `SupabaseClient` **sem** o genérico `Database` (`lib/supabase/admin.ts:24`),
-  então `.from("platform_branding")` não passa pelos tipos gerados. Precedente medido: a
-  tabela `org_guardrail_layers` (migration 0142) também **não** está lá — `grep -c` = 0.
-- **`fallback_at` não tem tela ainda.** É gravado e limpo pelo `app/layout.tsx`; quem lê
-  hoje é quem abre o banco. A tela da Fase 2 é a consumidora natural.
+- **Nothing has been proven by the screen.** This phase has no UI (the branded screen is Phase 2), and the
+  DoD 12 only bites when there is UI/flow. What the screen would show — `<style id="marca-instalacao">`
+  — has already been proven in Phase 1b; What has changed here is **where** the value comes from.
+- **The server action has no caller.** It is the declared Input of the phase; the screen that
+  triggers is Phase 2. In the meantime, the only path to the table is seeding.
+- **`logo_url` and the 8 files that still matter `branding()` continue reading `.env`.**
+  Measured after the change: `app/layout.tsx` left the list (was 9, is now 8) and `generateMetadata`
+  (tab title, inherited throughout the page via `template`) is the only database consumer. The reason was measured:
+  `tests/unit/branding.test.ts:71-72` sets `APP_NAME:\s*env\.APP_NAME` within
+  `app/public-env-script.tsx` — and converting the client seam to bulk would leave a line
+  old branding from the database override `.env` throughout the ENTIRE product before there is a screen to
+  correct. Phase 2 closes this together with the organization layer, which needs the same seam.
+- **`lib/database.types.ts` was not regenerated, and did not need it:** `createAdminClient()`
+  returns `SupabaseClient` **without** the generic `Database` (`lib/supabase/admin.ts:24`),
+  so `.from("platform_branding")` does not pass through the generated types. Measured precedent: a
+  table `org_guardrail_layers` (migration 0142) is also **not** there — `grep -c` = 0.
+- **`fallback_at` has no screen yet.** It is recorded and cleaned by `app/layout.tsx`; who reads
+  Today that means whoever opens the database. The Phase 2 screen is the natural consumer.
 
 ---
 
-## Fase 2 — ENTREGUE e PROVADA NA TELA (`0872214d` + `50c20179`)
+## Phase 2 — DELIVERED and TESTED ON SCREEN (`0872214d` + `50c20179`)
 
-`public.platform_branding` + tela `/admin/marca`. Ciclo completo medido no browser,
-com login MFA real, em build de produção:
+`public.platform_branding` + screen `/admin/marca`. Complete cycle measured in the browser,
+with real MFA login, in production build:
 
-| estado | swatches | `--color-accent` |
+| status | swatches | `--color-accent` |
 |---|---|---|
-| inicial | 1 | `#506d48` (Sage) |
-| digitando `#7a5cd6` | 15 | `#506d48` |
-| hex inválido | — | **Salvar desabilitado** |
-| salvo | 15 | **`#604aa6`** |
-| recarregado | 15 | **`#604aa6`** — persistiu |
+| initial | 1 | `#506d48` (Sage) |
+| typing `#7a5cd6` | 15 | `#506d48` |
+| invalid hex | — | **Save disabled** |
+| saved | 15 | **`#604aa6`** |
+| reloaded | 15 | **`#604aa6`** — persisted |
 
-`#604aa6` é exatamente o tom que a tela anunciou como "Botões no modo claro".
-**A tela não mentiu.** Banco após salvar: `accent_hex=#7a5cd6`, `seeded_from_env=f`.
-Zero jargão técnico, zero rolagem lateral.
+`#604aa6` is exactly the tone that the screen announced as "Buttons in light mode".
+**The screen did not lie.** Database after saving: `accent_hex=#7a5cd6`, `seeded_from_env=f`.
+Zero technical jargon, zero side scrolling.
 
-Cada imagem abaixo é lastro de uma afirmação desta seção:
+Each image below supports a statement in this section:
 
-| evidência | o que ela prova |
+| evidence | what does it prove |
 |---|---|
-| `evidence/marca-1-inicial.png` | estado inicial: sem cor definida, a tira **não** aparece e "De onde vem cada coisa" diz "padrão do sistema" nas três linhas |
-| `evidence/marca-2-digitado.png` | ao digitar `#7a5cd6` a tira acende com as três marcações e os contrastes 6,9:1 / 7,8:1 |
-| `evidence/marca-3-invalido.png` | hex inválido: borda de erro e **Salvar desabilitado** |
-| `evidence/marca-4-salvo.png` | o run que **reprovou**: `Could not find the table 'public.platform_branding' in the schema cache` — o banco local não tinha a migration |
-| `evidence/marca-5-recarregado.png` | depois de aplicar a 0155: sidebar e botão roxos, "Cor → definido nesta tela", cor persistida no reload |
+| `evidence/marca-1-inicial.png` | initial state: no color defined, the strip **doesn't** appear and "Where does everything come from" says "system default" on the three lines |
+| `evidence/marca-2-digitado.png` | when typing `#7a5cd6` the strip lights up with the three markings and the contrasts 6.9:1 / 7.8:1 |
+| `evidence/marca-3-invalido.png` | Invalid hex: error border and **Save disabled** |
+| `evidence/marca-4-salvo.png` | the run that **failed**: `Could not find the table 'public.platform_branding' in the schema cache` — the local database lacked the migration |
+| `evidence/marca-5-recarregado.png` | after applying 0155: purple sidebar and button, "Color → set on this screen", color persisted on reload |
 
-### O primeiro run REPROVOU, e o erro apareceu na tela
+### The first run FAILED, and the error appeared on the screen
 
-`Could not find the table 'public.platform_branding' in the schema cache`. Não era bug
-do código: o baseline fora provado num Postgres descartável, mas **o Supabase local
-nunca recebera a migration**. Aplicada a 0155 no banco local, o ciclo fechou. Sem
-dirigir o browser, isto teria virado "está pronto" com a feature morta.
+`Could not find the table 'public.platform_branding' in the schema cache`. It wasn't a bug
+of the code: the baseline was tested on a disposable Postgres, but **the local Supabase
+had never received the migration**. Applying 0155 to the local database closed the cycle. Without
+running the browser, this would have turned into "it's ready" with the feature dead.
 
-### Dois defeitos de PROSA — nenhum gate pega texto errado
+### Two PROSE defects — no gate catches wrong text
 
-1. A frase do ajuste citava o degrau errado: com `#f5c518` o modo escuro anda +2 e a
-   tela dizia *"um tom mais escuro da sua cor"* quando o botão pousa **exatamente na
-   cor da pessoa**.
-2. Com marca neutra (`#808080`) a tela dizia *"sua cor ficou parecida com sucesso"* —
-   sobre uma cor que não pinta nada. A colisão era entre o verde **do produto** e o
-   verde de sucesso **do produto**.
+1. The adjustment phrase mentioned the wrong step: with `#f5c518` the dark mode is +2 and the
+   screen said *"a darker shade of your color"* when the button lands **exactly on the
+   color of the person**.
+2. With a neutral brand (`#808080`) the screen said *"your color is successfully similar"* —
+   about a color that paints nothing. The collision was between the green **of the product** and the
+   green success **of the product**.
 
-### A regra que virou doutrina
+### The rule that became doctrine
 
-`baseline.sql` tem `ALTER DEFAULT PRIVILEGES … GRANT ALL ON TABLES TO anon`, e ele vale
-para **toda tabela criada depois dele** — todo apêndice novo. Sem `revoke`, `anon` fica
-com 7 privilégios. É o análogo, **para tabela**, da regra de `security definer` do item 9
-do CLAUDE.md. Medido na sabotagem: sem o revoke o **SELECT passa sem erro**, porque a RLS
-devolve zero linha calada — por isso o teste tem dois casos, catálogo e comportamento.
+`baseline.sql` has `ALTER DEFAULT PRIVILEGES … GRANT ALL ON TABLES TO anon`, and it is worth
+for **every table created after it** — every new appendix. Without `revoke`, `anon` remains
+with 7 privileges. It is the analogue, **for table**, of the `security definer` rule in item 9
+from CLAUDE.md. Measured in sabotage: without revoke, **SELECT passes without error**, because the RLS
+returns zero silent lines — that's why the test has two cases, catalog and behavior.
 
-### Higiene do ambiente compartilhado
+### Hygiene of the shared environment
 
-Durante a prova deixei `accent_hex=#7a5cd6` no Supabase local, que mudaria a cor do app
-para **qualquer outra sessão** no mesmo banco. Limpo (`null`/`null`). Spec temporária e
-`.env.e2e` removidos.
+During the test I left `accent_hex=#7a5cd6` in the Supabase location, which would change the color of the app
+for **any other session** on the same database. Cleared (`null`/`null`). Temporary spec and
+`.env.e2e` removed.
 
-### Dívida declarada
+### Declared debt
 
-- **Só o título da aba lê o banco.** Os 8 call sites de `branding()` continuam no `.env`
-  — a tela **diz isso** embaixo do campo, em vez de deixar o operador achar que quebrou.
-- Logo e `show_powered_by` não têm controle: `Sidebar.tsx:46` lê o logo do `.env`, e
-  `show_powered_by` tem **zero** consumidores. Campo que salva valor que ninguém mostra
-  seria controle decorativo.
-- `fallback_at` é inalcançável **pela UI** — três guardas, não uma: o botão Salvar
-  desabilitado (`app/admin/(protected)/marca/_form.tsx:313`), o `platformBrandingSchema`
-  na Server Action (`lib/schemas/settings.ts:172`) e o CHECK do banco. **Pelo `.env` é
-  alcançável**, e esse é o caminho que existe: `lib/env.ts:201` é
-  `z.string().optional().default("")`, sem formato — `APP_ACCENT_HEX=verde` desce por
-  `camadaDoAmbiente` e acende o alarme com `semente_invalida`. Coberto por
+- **Only the tab title reads the database.** The 8 call sites of `branding()` still use `.env`
+  — the screen **says that** under the field, instead of letting the operator think it's broken.
+- Logo and `show_powered_by` have no control: `Sidebar.tsx:46` reads `.env`'s logo, and
+  `show_powered_by` has **zero** consumers. Field that saves value that no one shows
+  it would be decorative control.
+- `fallback_at` is unreachable **from the UI** — three guards, not one: the Save button
+  disabled (`app/admin/(protected)/marca/_form.tsx:313`), the `platformBrandingSchema`
+  in the Server Action (`lib/schemas/settings.ts:172`) and the database CHECK. **Through `.env`, it is
+  achievable**, and this is the path that exists: `lib/env.ts:201` is
+  `z.string().optional().default("")`, no format — `APP_ACCENT_HEX=verde` goes down
+  `camadaDoAmbiente` and activates the alarm with `semente_invalida`. Covered by
   `tests/unit/branding-fallback-alcancavel.test.ts`.
-- **Spec e2e da marca é dívida:** a prova foi por spec temporária, removida porque suja
-  o banco compartilhado. Uma spec de verdade precisa de `afterAll` restaurando, e de ser
-  declarada em `.github/workflows/e2e.yml` (senão reprova o job **`verify`**, não o `e2e`).
+- **Spec e2e of the brand is debt:** the proof was by temporary spec, removed because dirty
+  the shared database. A real spec needs restoration in `afterAll`, and must be
+  declared in `.github/workflows/e2e.yml` (otherwise fail the job **`verify`**, not `e2e`).
 
-### Defeitos pré-existentes anotados (fora do escopo)
+### Pre-existing defects noted (out of scope)
 
-| Defeito | Evidência |
+| Defect | Evidence |
 |---|---|
-| `border-error-fg/30` **não gera CSS nenhum** no Tailwind 3.4 (opacidade sobre cor em `var()`) — 2 telas do repo estão sem borda | `app/app/contacts/[id]/_client.tsx:64`, `components/contacts/AnonymizeDialog.tsx:102` |
-| As duas listas de audit divergem em **120 códigos** (208 no union × 88 no painel) | `lib/audit/actions.ts` × `components/admin/audit/action-codes.ts`, que diz "keep in sync manually" e não tem gate |
-| Apêndice não-idempotente **não é pego por gate nenhum** — `test:db` fica verde | o modo update tolera erro por contrato; quem detectaria é um diff de stderr que nenhum job roda |
-| **E-mail pessoal do dono no User-Agent** de toda instalação self-host | `lib/nuvemshop/config.ts:13` → sai em `api-client.ts:68`. **Decisão do Rafael**: qual endereço de projeto usar |
+| `border-error-fg/30` **does not generate any CSS** in Tailwind 3.4 (opacity over color in `var()`) — 2 repo screens are borderless | `app/app/contacts/[id]/_client.tsx:64`, `components/contacts/AnonymizeDialog.tsx:102` |
+| The two audit lists differ by **120 codes** (208 in union × 88 in dashboard) | `lib/audit/actions.ts` × `components/admin/audit/action-codes.ts`, which says "keep in sync manually" and has no gate |
+| Non-idempotent appendix **is not caught by any gate** — `test:db` turns green | update mode tolerates errors by contract; who would detect is a stderr diff that no job runs |
+| **Personal email of the owner in the User-Agent** of every self-host installation | `lib/nuvemshop/config.ts:13` → exits at `api-client.ts:68`. **Rafael's decision**: which project address to use |
 
 ---
 
-## Fase 3 — ENTREGUE e PROVADA NA TELA
+## Phase 3 — DELIVERED and TESTED ON SCREEN
 
-Commits: `0513755c` (RPC atômica + invariante) · `032ba43a` (camada na pilha) ·
-`a8ec1d99` (CSS escopado + layout) · `55b6f6ea` (a tela).
+Commits: `0513755c` (atomic RPC + invariant) · `032ba43a` (layer on stack) ·
+`a8ec1d99` (scoped CSS + layout) · `55b6f6ea` (the screen).
 
-### O que a tela mediu, com admin de tenant PURO
+### What the screen measured, with PURE tenant admin
 
-**A precondição falhou primeiro, e era a armadilha prevista:** `e2e-admin@deskcomm.test`
-**era** `platform_admin` (`seed-e2e-system-update.ts:52-68` promove e nada revoga). Medi
-`count = 1`, revoguei, reafirmei `count = 0`, e só então testei. Sem isso o teste teria
-passado verde medindo o produto errado.
+**The precondition failed first, and it was the predicted trap:** `e2e-admin@deskcomm.test`
+**was** `platform_admin` (`seed-e2e-system-update.ts:52-68` promotes and revokes nothing). Measure
+`count = 1`, I revoked, I reaffirmed `count = 0`, and only then did I test it. Without this the test would have
+green past measuring the wrong product.
 
 | | `--color-accent` | `[data-marca-org]` | `#marca-organizacao` |
 |---|---|---|---|
-| `/app`, org sem marca | `#506d48` Sage | presente | **ausente** |
-| `/app`, depois de salvar `#b3261e` | **`#b3261e`** | presente | **presente** |
-| `/app`, tema escuro | **`#f16051`** | presente | presente |
-| `/login`, sem sessão | `#506d48` | **ausente** | **ausente** |
+| `/app`, org without branding | `#506d48` Sage | present | **absent** |
+| `/app`, after saving `#b3261e` | **`#b3261e`** | gift | **gift** |
+| `/app`, dark theme | **`#f16051`** | present | present |
+| `/login`, no session | `#506d48` | **absent** | **absent** |
 
-`persistido = #b3261e` depois do reload — **a issue #144 não se repetiu**: o RPC gravou
-de verdade sob um admin que não é platform admin. O bloco de estilo **só existe quando a
-org tem marca própria**, e no escuro o valor é outro (o claro não sobrevive por herança).
+`persistido = #b3261e` after reload — **issue #144 was not repeated**: RPC recorded
+really under an admin that is not a platform admin. The **style block only exists when the
+org has its own brand**, and in the dark the value is different (the light does not survive through inheritance).
 
-Evidência: `evidence/org-1-tela.png` (a tela), `evidence/org-2-digitado.png` (a tira
+Evidence: `evidence/org-1-tela.png` (the screen), `evidence/org-2-digitado.png` (the strip
 reagindo), `evidence/org-3-salvo.png` (o salvamento), `evidence/org-4-recarregado.png`
-(a persistência), `evidence/org-5-login.png` (o caso de volta, sem sessão).
+(the persistence), `evidence/org-5-login.png` (the back case, no session).
 
-### O ambiente compartilhado saturou no meio, e isso é registro honesto
+### The shared environment has saturated in the middle, and this is an honest record
 
-Depois das primeiras medições o login parou de completar. **Não era o produto:**
+After the first measurements, the login stopped completing. **It was not the product:**
 `auth.audit_log_entries` acusou **93 tentativas em 10 minutos** (teto: 60/IP/300s) e o
-**fator TOTP mudou de ID** — outra sessão re-semeou e invalidou o `.e2e-creds.json`.
+**TOTP factor changed ID** — another session re-seeded and invalidated `.e2e-creds.json`.
 
-Por isso o caso de volta foi medido **sem sessão**: `/login` é rota pública, e a
-comparação usa o `#b3261e` já medido em `/app`. Mesma propriedade, mesmo rigor, sem
-depender de um login que o ambiente não estava entregando.
+That's why the return case was measured **without session**: `/login` is a public route, and the
+comparison uses the `#b3261e` already measured in `/app`. Same property, same rigor, without
+depend on a login that the environment was not delivering.
 
-### Descoberta lateral — ~~correta~~ **REFUTADA por medição** (Onda 1, 2026-08-14)
+### Side discovery — ~~correct~~ **REFUTED by measurement** (Wave 1, 2026-08-14)
 
-> ~~**Revogar o `platform_admin` removeu a exigência de MFA** do usuário — o `mfa_required`
-> vinha de lá. O helper de login do repo trava esperando a tela de TOTP que deixa de
-> aparecer, e o sintoma lê como "MFA quebrou".~~
+> ~~**Revoking `platform_admin` removed the user's MFA** requirement — `mfa_required`
+> it came from there. Repo login helper hangs waiting for TOTP screen which stops
+> appears, and the symptom reads as "MFA broke".~~
 
-**Isto é falso, e agir sobre ele levaria a mexer no gate de MFA sem defeito nenhum.**
+**This is false, and acting on it would lead to tampering with the flawless MFA gate.**
 
-1. `lib/auth/server.ts:160` — `requiresMfa(role, isPlatformAdmin)` é
-   `isPlatformAdmin || role === "admin"`. `e2e-admin@deskcomm.test` tem role de
-   **tenant** `admin`, então a exigência continua de pé com ou sem a promoção.
-   `platform_admins.mfa_required` é uma coluna da tabela; não é ela que o produto lê
-   nesse caminho.
-2. A causa medida é **rotação do fator TOTP por outra sessão**, que este mesmo
-   documento já registrava duas seções acima ("o fator TOTP mudou de ID"). Medido de
-   novo hoje: `.e2e-creds.json` trazia `factor_id 49c64c17…` e o banco tinha
-   `81ee0438…` — o `seed-e2e-credentials.ts` rotacionou. Com o secret velho, o código
-   é recusado e o login fica preso em `/login/mfa`.
+1. `lib/auth/server.ts:160` — `requiresMfa(role, isPlatformAdmin)` is
+`isPlatformAdmin || role === "admin"`. `e2e-admin@deskcomm.test` has a role
+**tenant** `admin`, then the requirement still stands with or without the promotion.
+`platform_admins.mfa_required` is a table column; it is not what the product reads
+on this path.
+2. The measured cause is **rotation of the TOTP factor by another session**, which this same
+document already recorded two sections above ("TOTP factor changed ID"). Measured by
+new today: `.e2e-creds.json` had `factor_id 49c64c17…` and the database had
+`81ee0438…` — `seed-e2e-credentials.ts` has rotated. With the old secret, the code
+is refused and login is stuck at `/login/mfa`.
 
-Antes de tocar em código por causa deste sintoma, **meça**:
+Before touching code because of this symptom, **measure**:
 
 ```sql
 select count(*) from auth.mfa_factors
@@ -816,604 +816,604 @@ select count(*) from auth.mfa_factors
    and status = 'verified';
 ```
 
-### Estado deixado no banco local (compartilhado)
+### State left in the local database (shared)
 
-- `e2e-admin@deskcomm.test` segue **revogado** de `platform_admins`. É o estado correto do
-  seed base. ⚠️ **Atualizado na Onda 1:** a frase "quem precisa dele promovido é
-  `seed-e2e-system-update.ts`, que repromove ao rodar" **deixou de valer** — esse seed
-  agora promove o `e2e-dono@deskcomm.test` e **revoga** o `e2e-admin` a cada execução.
-  Rodá-lo é o conserto de um banco contaminado, não a recontaminação.
-- A marca da org de teste (`E2E Test Org`) ficou gravada com `#b3261e`.
+- `e2e-admin@deskcomm.test` is **revoked** from `platform_admins`. It is the correct state of
+seed base. ⚠️ **Updated in Wave 1:** the phrase "who needs him promoted is
+`seed-e2e-system-update.ts`, which repromotes when running" **no longer valid** — this seed
+now promotes `e2e-dono@deskcomm.test` and **revokes** `e2e-admin` on each run.
+Running it is repairing a contaminated bench, not recontamination.
+- The test org brand (`E2E Test Org`) was engraved with `#b3261e`.
 
-### Sem cobertura, declarado
+### No coverage, declared
 
-- **A spec e2e permanente não foi escrita** (commit 6 do plano): a prova foi por spec
-  temporária, removida porque suja banco compartilhado. Uma spec de verdade precisa de
-  seed próprio (`e2e-marca-admin`, sem `platform_admins`), `afterAll` restaurando, e
-  declaração em `.github/workflows/e2e.yml` — senão reprova o job **`verify`**, não o `e2e`.
-- **A captura no onboarding** (commit 5) não foi feita.
-- O caso do **portal Radix** (menu aberto herdando a cor da org) não foi medido em pixel —
-  é afirmação por construção, com o teste de fonte guardando o seletor.
+- **The permanent e2e spec was not written** (commit 6 of the plan): the proof was by spec
+temporary, removed because it dirty shared database. A real spec needs
+own seed (`e2e-marca-admin`, without `platform_admins`), `afterAll` restoring, and
+declaration in `.github/workflows/e2e.yml` — otherwise fail job **`verify`**, not `e2e`.
+- **Capture in onboarding** (commit 5) was not made.
+- The case of the **Radix portal** (open menu inheriting the color of the org) was not measured in pixels —
+it's assertion by construction, with the source test guarding the selector.
 
 ---
 
-## Fase 4 — ENTREGUE (`a6acb9f1`): a marca alcança quem não tem DOM
+## Phase 4 — DELIVER (`a6acb9f1`): the brand reaches those who do not have a GIFT
 
-O seam é `lib/branding/saida.ts`: `marcaDaSaida(orgId | null)` devolve **um hex e uma frente
-legível**, tema **claro sempre** (e-mail não tem tema, e `prefers-color-scheme` dentro de
-e-mail não é confiável). O piso vem **importado** de `regua-do-produto.ts`, nunca constante
-nova — seria a quarta cópia de um hex do produto. Contrato: **nunca lança**, porque quem chama
-é o e-mail de LGPD, que responde a direito legal com SLA de D+7.
+The seam is `lib/branding/saida.ts`: `marcaDaSaida(orgId | null)` returns **a hex and a front
+readable**, theme **clear always** (email has no theme, and `prefers-color-scheme` inside
+email is unreliable). The floor is **imported** from `regua-do-produto.ts`, never constant
+new — would be the fourth copy of a hex of the product. Contract: **never launches**, because whoever calls
+is the email from LGPD, which responds to legal law with an SLA of D+7.
 
-**O PDF de LGPD não leva marca nenhuma.** Imprime o **controlador** (`legal_name`) e o DPO
-resolvido. Nomear ali o revendedor — que é *operador* — inverteria papéis num documento
-jurídico. Consequência boa: o `StyleSheet` module-level do `@react-pdf` fica como está, e a
-armadilha de ele aceitar `var(--x)`/`oklch()` e descartar a cor **em silêncio** deixa de
-existir para nós.
+**The PDF from LGPD does not have any marks.** Prints the **controller** (`legal_name`) and the DPO
+resolved. Naming the reseller there — who is *operator* — would reverse roles in a document
+legal. Good consequence: the `StyleSheet` module-level of `@react-pdf` stays as it is, and the
+trap of him accepting `var(--x)`/`oklch()` and discarding the color **in silence** stops
+exist for us.
 
-**O remetente é do operador; o nome de exibição é da marca.** `RESEND_FROM_EMAIL` vazio passa a
-significar `not_configured`, não o nosso domínio — o fallback antigo fazia *todo* envio falhar
-na Resend do revendedor com mensagem opaca. Agora cai no caminho que já existia e já é bom.
+**The sender is from the operator; the display name is the brand.** Empty `RESEND_FROM_EMAIL` becomes
+mean `not_configured`, not our domain — the old fallback caused *every* send to fail
+in the reseller's Resend with an opaque message. Now fall on the path that already existed and is already good.
 
-8 das 9 dívidas da guarda resolvidas; a 9ª (`ai-budget-alarm`) foi **reclassificada** com
-motivo medido, e um caso novo trava o conjunto **pelo nome**, não pelo tamanho.
+8 of the 9 custody debts resolved; the 9th (`ai-budget-alarm`) was **reclassified** with
+measured reason, and a new case locks the set **by name**, not by size.
 Sabotagem: **1/1, 3/3, 1/1**. Gates: typecheck 0 · lint 0 · lint:channels 0 · test:unit
 386 files / 4399 · test:shell 253 ✓ / 0 ✗ · build 0.
 
-## Fase 5 — ENTREGUE (`71616d78` + `741c4ec8`): a aba, a barra e o primeiro e-mail
+## Phase 5 — DELIVER (`71616d78` + `741c4ec8`): the tab, the slash and the first email
 
-**Favicon.** `/favicon.ico` devolvia 404 (19.435 bytes, a `not-found.tsx` inteira) — para nós
-e para todo revendedor. `app/icon.tsx` gera em runtime com `next/og`, zero dependência nova,
-`force-dynamic` (sem isso o build congela o ícone dentro da imagem, defeito invisível em dev,
-em teste e na Vercel, e visível só na VPS). `/^\/icon$/` entrou em `PUBLIC_PATHS`, senão o
-ícone respondia **307 para `/login`** — justamente para quem ainda não entrou.
+**Favicon.** `/favicon.ico` returned 404 (19,435 bytes, the entire `not-found.tsx`) — to us
+and for every reseller. `app/icon.tsx` generates at runtime with `next/og`, zero new dependencies,
+`force-dynamic` (without this, the build freezes the icon within the image, an invisible defect in dev,
+in test and Vercel, and visible only on VPS). `/^\/icon$/` entered `PUBLIC_PATHS`, otherwise the
+icon responded **307 to `/login`** — precisely for those who haven't entered yet.
 
-**A barra do navegador não era defeito de whitelabel**, ao contrário do que a medição anterior
-dizia: `cssDaMarca` emite só `--color-brand` e a família do accent, **nunca `--color-bg`**. O
-defeito real era **duplicação** dos dois hexes em três arquivos. Provado por comportamento:
-com `accent_hex='#f2c94c'`, o ícone virou **V sobre `#6e5c28`** (o accent derivado) e o
-`theme-color` **não** mudou.
+**Browser bar was not whitelabel defect**, contrary to previous measurement
+dizia: `cssDaMarca` only emits `--color-brand` and the accent family, **never `--color-bg`**. O
+real defect was **duplication** of the two hexes in three files. Proven by behavior:
+with `accent_hex='#f2c94c'`, the icon became **V over `#6e5c28`** (the derived accent) and the
+`theme-color` **hasn't** changed.
 
-**E-mails de acesso.** `hostgator-setup-kit/marca-emails.sh` sobe assunto e corpo pela
-Management API. A medição que destravou a decisão: o `PATCH /config/auth` com
-`mailer_templates_*` **é aceito e persiste sem SMTP customizado**. Achado do rig: **projeto
-pausado responde 400 "Project is paused."** — modo de falha que um script confiando em 2xx
-reportaria como sucesso, e por isso o script **relê** o que gravou.
+**Access emails.** `hostgator-setup-kit/marca-emails.sh` upload subject and body via
+Management API. The measurement that unlocked the decision: the `PATCH /config/auth` with
+`mailer_templates_*` **is accepted and persists without custom SMTP**. Rig find: **project
+paused responds 400 "Project is paused."** — failure mode a script relying on 2xx
+would report as success, and therefore the script **rereads** what it recorded.
 
-Sabotagem: **oito, zero divergência**. Gates: typecheck 0 · lint 0 · lint:channels 0 ·
-test:unit **389 files / 4426** · test:shell **265 ✓ / 0 ✗** · build 0 com `/icon` dinâmico.
+Sabotagem: **eight, zero divergence**. Gates: typecheck 0 · lint 0 · lint:channels 0 ·
+test:unit **389 files / 4426** · test:shell **265 ✓ / 0 ✗** · build 0 with dynamic `/icon`.
 
-## Fase 6 — ENTREGUE (esta sessão): a documentação para de mentir
+## Phase 6 — DELIVER (this session): documentation stops lying
 
-- **`docs/white-label.md` reescrito.** As duas frases mais citadas dele eram falsas depois
-  deste épico ("cores, fontes e tema não são configuráveis" e "a marca é por instalação, não
-  por organização"). Entraram: as duas telas, o banco acima do `.env`, os e-mails (acesso,
-  convite, LGPD, suporte), e uma seção própria explicando por que **o PDF de LGPD não leva a
-  marca do revendedor**. O que **continua** não sendo configurável agora vem com a razão
-  medida: domínio por organização (zero coluna no schema, o desvio por host do `proxy.ts:27` é
-  NOOP declarado, e no Edge não há banco), fonte (`next/font` resolve em build e a imagem é
-  pré-buildada), tema e logo por organização.
-- **Mapa vivo** `docs/architecture/marca-propria.architecture.json` — 37 peças, 54 arestas, 6
-  faixas, com o **PDF declarado FORA da marca** e um caso no gate que reprova quem o ligar ao
-  resolvedor. Duas linhas entraram no `docs/architecture/README.md` (a da marca e a do
-  `indice-de-atrito`, que faltava). As **três** instruções "re-renderize com archify" —
-  `sistema-vivo.md` ×2 e a skill — foram corrigidas: o archify 2.11.0 recusa o formato.
-- **Jornada nova** no `docs/testing/user-journey-map.md`, com a persona que faltava (o
-  revendedor) e 8 casos. O TOTP **deixou de ter duas biografias**.
-- **Catraca nova** `tests/unit/audit-listas-nao-divergem-mais.test.ts` — nasce verde,
-  congela as 120 divergências e reprova acréscimo.
-- **Números de CI corrigidos** em quatro arquivos (ver abaixo).
+- **`docs/white-label.md` rewritten.** His two most quoted sentences were later false
+  of this epic ("colors, fonts and theme are not configurable" and "branding is by installation, not
+  per organization"). They entered: the two screens, the bench above `.env`, the emails (access,
+  invitation, LGPD, support), and its own section explaining why **LGPD's PDF does not lead to
+  dealer brand**. What **still** is not configurable now comes with the reason
+  measured: domain per organization (no column in the schema, host-based dispatch in `proxy.ts:27` is
+  a declared NOOP, and Edge has no database), font (`next/font` resolves at build time and the image is
+  pre-built), theme and logo by organization.
+- **Live map** `docs/architecture/marca-propria.architecture.json` — 37 pieces, 54 edges, 6
+  tracks, with the **PDF declared OFF the brand** and a case on the gate that reproaches anyone who connects it to the
+  resolver. Two lines entered `docs/architecture/README.md` (the brand and the
+  `indice-de-atrito`, which was missing). The **three** "re-render with archify" instructions —
+  `sistema-vivo.md` ×2 and the skill — have been fixed: archify 2.11.0 refuses the format.
+- **New journey** at `docs/testing/user-journey-map.md`, with the missing persona (the
+  dealer) and 8 cases. TOTP **no longer has two biographies**.
+- **New turnstile** `tests/unit/audit-listas-nao-divergem-mais.test.ts` — born green,
+  freezes the 120 divergences and rejects addition.
+- **Corrected CI numbers** in four files (see below).
 
-## Living System Checklist — marca própria (o épico inteiro)
+## Living System Checklist — private label (the entire epic)
 
-Régua: `docs/doctrine/sistema-vivo.md`. Resposta que não nomeia artefato concreto não vale.
+Ruler: `docs/doctrine/sistema-vivo.md`. An answer that does not name a concrete artifact is not valid.
 
-| # | Pergunta | Resposta, com o artefato |
+| # | Question | Answer, with the artifact |
 |---|---|---|
-| 1 | **Quem me alimenta?** | `hostgator-setup-kit/install.sh:1365-1379` grava a marca no `.env` → `sementeDoAmbiente()` (`lib/branding/instalacao.ts`) semeia `public.platform_branding` na primeira leitura. E a mão humana, por duas telas: `app/admin/(protected)/marca/_form.tsx` (instalação) e `app/app/settings/marca/_form.tsx` (organização) |
-| 2 | **Quem eu alimento?** | `app/layout.tsx` (`<EstiloDaMarca/>` + `generateMetadata`), `app/app/layout.tsx` (`<EstiloDaMarcaDaOrganizacao/>`), `app/icon.tsx`, e via `marcaDaSaida()`: `lib/email/templates/invite.ts`, `lib/lgpd/email-delivery.ts`, `lib/lgpd/sla-alarm.ts`, `app/actions/auth/enrollMfa.ts` (`issuer`), `lib/email/resend.ts` (nome do remetente). Fora do processo: `hostgator-setup-kit/marca-emails.sh` → GoTrue |
-| 3 | **Que atividade/log eu emito?** | `audit("platform_branding.updated")` em `app/actions/settings/updateBranding.ts:123` e `audit("org.branding_updated")` em `app/actions/settings/updateMarcaDaOrganizacao.ts:155` — as duas em `api_audit_log`, e **as duas presentes nas duas listas de código** (`lib/audit/actions.ts` e `components/admin/audit/action-codes.ts`). Mais `registrarEstadoDaMarca()`, que grava `fallback_at`/`fallback_reason` na própria tabela, e o `logger.warn` estruturado quando a cor é recusada. **Não há `event_log` de propósito:** nenhum handler consumiria o tipo (anti-pattern nº 3 — evento sem consumidor) |
-| 4 | **Onde apareço na tela?** | `/admin/marca` (valor gravado + `TiraDeTons` com os tons derivados + o estado do degrade em português), `/app/settings/marca`, `/admin/audit` (as duas ações), a aba do navegador (título + ícone), a barra lateral e o corpo de cada e-mail |
-| 5 | **Por qual porta se chega?** | `lib/navigation/registry.ts:453` — `/app/settings/marca`, grupo Configurações, `sidebar:false` (trocar a marca é tarefa de uma vez; o hub e o ⌘K garantem a descoberta). Vigiado por `tests/unit/navegacao-completude.test.ts`. `/admin/marca` é de platform admin e fica fora dessa varredura por construção |
-| 6 | **Mecanismo anti-morte?** | Três, e nenhum é promessa: (a) cor recusada **não apaga a camada de baixo** — `resolverMarca()` continua descendo até o padrão do produto; (b) `marcaDaInstalacao()` e `marcaDaSaida()` **nunca lançam** (um throw em `app/layout.tsx` é 500 em todas as telas; um throw no e-mail de LGPD é descumprimento de prazo legal); (c) tabela ausente (`42P01`) degrada para o `.env` com aviso, que é o estado de um clone que ainda não aplicou a migration |
-| 7 | **Onde se CONFIGURA?** | **Ver:** `/admin/marca` mostra o valor em vigor, de onde ele veio (banco, `.env` ou padrão) e **por que** foi recusado, se foi. **Mudar:** o formulário da mesma tela — e `/app/settings/marca` para a organização. **Faltando:** cai no padrão do produto com `fallback_reason` escrito, nunca num `return` mudo |
-| 8 | **Continuidade IA↔humano?** | **N/A justificado.** A marca não participa de handoff: é configuração de apresentação, não demanda de atendimento. Nenhum turno de agente lê ou escreve marca |
-| 9 | **Qual meu LAÇO DE RETORNO?** (invariante 7) | Quando a cor do operador **não** pinta, o sistema não fica calado: `app/layout.tsx` chama `registrarEstadoDaMarca(motivo)`, que grava `fallback_at` + `fallback_reason` **de volta** em `platform_branding`; `/admin/marca` lê e mostra; e o log estruturado nomeia o token e a forma recusada. É o que distingue "o produto ficou com a cor dele" de "a feature nunca foi instalada" — e é a única razão de isso ser **coluna**, não `logger.warn` |
-| 10 | **Atualizei o mapa vivo?** | `docs/architecture/marca-propria.architecture.json` (37 peças / 54 arestas), linha no `docs/architecture/README.md`, e caso concreto em `tests/unit/mapas-de-arquitetura.test.ts` cobrando **≥2 arestas** de 8 peças nomeadas. **Sem re-render:** o archify 2.11.0 recusa o formato `architecture` — a instrução contrária foi corrigida em três lugares |
+| 1 | **Who feeds me?** | `hostgator-setup-kit/install.sh:1365-1379` writes the mark to `.env` → `sementeDoAmbiente()` (`lib/branding/instalacao.ts`) sows `public.platform_branding` on the first reading. And the human hand, through two screens: `app/admin/(protected)/marca/_form.tsx` (installation) and `app/app/settings/marca/_form.tsx` (organization) |
+| 2 | **Who do I feed?** | `app/layout.tsx` (`<EstiloDaMarca/>` + `generateMetadata`), `app/app/layout.tsx` (`<EstiloDaMarcaDaOrganizacao/>`), `app/icon.tsx`, and via `marcaDaSaida()`: `lib/email/templates/invite.ts`, `lib/lgpd/email-delivery.ts`, `lib/lgpd/sla-alarm.ts`, `app/actions/auth/enrollMfa.ts` (`issuer`), `lib/email/resend.ts` (sender name). Out of process: `hostgator-setup-kit/marca-emails.sh` → GoTrue |
+| 3 | **What activity/log do I output?** | `audit("platform_branding.updated")` in `app/actions/settings/updateBranding.ts:123` and `audit("org.branding_updated")` in `app/actions/settings/updateMarcaDaOrganizacao.ts:155` — both in `api_audit_log`, and **both present in both code lists** (`lib/audit/actions.ts` and `components/admin/audit/action-codes.ts`). Plus `registrarEstadoDaMarca()`, which writes `fallback_at`/`fallback_reason` to the table itself, and `logger.warn` structured when the color is declined. **There is no `event_log` on purpose:** no handler would consume the type (anti-pattern #3 — event without consumer) |
+| 4 | **Where do I appear on screen?** | `/admin/marca` (recorded value + `TiraDeTons` with the derived tones + the gradient state in Portuguese), `/app/settings/marca`, `/admin/audit` (the two actions), the browser tab (title + icon), the sidebar and the body of each email |
+| 5 | **Which door do you arrive at?** | `lib/navigation/registry.ts:453` — `/app/settings/marca`, Settings group, `sidebar:false` (switching the brand is a one-time task; the hub and ⌘K ensure discovery). Watched by `tests/unit/navegacao-completude.test.ts`. `/admin/marca` is from platform admin and is excluded from this scan by construction |
+| 6 | **Anti-death mechanism?** | Three, and none are promises: (a) rejected color **does not erase the layer below** — `resolverMarca()` continues down to the product pattern; (b) `marcaDaInstalacao()` and `marcaDaSaida()` **never throw** (a throw at `app/layout.tsx` is 500 on all screens; a throw at LGPD's email is a failure to comply with the legal deadline); (c) missing table (`42P01`) degrades to `.env` with warning, which is the state of a clone that has not yet applied the migration |
+| 7 | **WHERE CAN I SET IT UP?** | **See:** `/admin/marca` shows the current value, where it came from (bank, `.env` or default) and **why** it was declined, if it was. **Change:** the form on the same screen — and `/app/settings/marca` for the organization. **Missing:** falls within the product standard with `fallback_reason` written, never a silent `return` |
+| 8 | **AI↔human continuity?** | **N/A justified.** The brand does not participate in handoffs: it is a presentation configuration, not a demand for service. No agent shift reads or writes tag |
+| 9 | **What is my RETURN LOOP?** (invariant 7) | When the operator's color **doesn't paint, the system doesn't stay silent: `app/layout.tsx` calls `registrarEstadoDaMarca(motivo)`, which writes `fallback_at` + `fallback_reason` **back** to `platform_branding`; `/admin/marca` reads and shows; and the structured log names the token and the refused form. It's what distinguishes "the product took its color" from "the feature was never installed" — and it's the only reason this is **column**, not `logger.warn` |
+| 10 | **Did I update the live map?** | `docs/architecture/marca-propria.architecture.json` (37 pieces / 54 edges), line at `docs/architecture/README.md`, and specific case at `tests/unit/mapas-de-arquitetura.test.ts` charging **≥2 edges** of 8 named pieces. **No re-rendering:** archify 2.11.0 refuses `architecture` format — statement to the contrary has been fixed in three places |
 
-## Números de CI corrigidos (2026-08-14 @ `741c4ec8`)
+## Corrected CI numbers (2026-08-14 @ `741c4ec8`)
 
-| Onde | Dizia | Medido |
+| Where | It said | Measured |
 |---|---|---|
-| `CLAUDE.md` (2 pontos) | "37 das 39 specs"; "Todos os **quatro**"; `imagens-ok` "ainda não é obrigatório" | **45 das 46**; **cinco**; `imagens-ok` **é** obrigatório |
-| `AGENTS.md` (4 pontos) | "os três são checks"; "28 das 32"; "não é obrigatório ainda"; 221 unitários / 67 invariantes / 32 specs | **cinco**; **45 das 46**; **obrigatório desde 2026-08-08**; **257** / **102** / **46** |
-| `docs/harness-audit.md` | "4 das 32 specs fora do CI, não-obrigatório" | **1 das 46**, obrigatório |
-| `docs/current-state.md` (3 pontos) | "28 das 32"; "e2e não é obrigatório"; "`imagens-ok` ainda não está na branch protection" | **45 das 46**; obrigatório; `imagens-ok` entrou |
+| `CLAUDE.md` (2 points) | "37 of 39 specs"; "All **four**"; `imagens-ok` "not yet mandatory" | **45 of 46**; **five**; `imagens-ok` **is** mandatory |
+| `AGENTS.md` (4 points) | "the three are checks"; "28 of 32"; "it is not mandatory yet"; 221 units / 67 invariants / 32 specs | **five**; **45 of 46**; **required since 2026-08-08**; **257** / **102** / **46** |
+| `docs/harness-audit.md` | "4 of 32 specs outside CI, non-mandatory" | **1 of 46**, mandatory |
+| `docs/current-state.md` (3 points) | "28 of 32"; "e2e is not required"; "`imagens-ok` is not yet in the protection branch" | **45 of 46**; mandatory; `imagens-ok` entered |
 
-Comandos: `ls tests/e2e/*.spec.ts | wc -l` → 46 · parse das listas do `e2e.yml` → 45 rodam, 1
-em `FORA_DO_CI` (`vps-fresh-onboarding`), soma == disco · `gh api …/branches/main/protection
+Comandos: `ls tests/e2e/*.spec.ts | wc -l` → 46 · parse of `e2e.yml` lists → 45 run, 1
+at `FORA_DO_CI` (`vps-fresh-onboarding`), sum == disk · `gh api …/branches/main/protection
 --jq '.required_status_checks.contexts|join(", ")'` → `verify, build-and-size, invariants,
 e2e, imagens-ok`.
 
-## Dívida declarada — depois do épico
+## Declared debt — after the epic
 
-| # | Dívida | Condição para sair |
+| # | Debt | Condition to leave |
 |---|---|---|
-| D1 | Marca no **alarme de orçamento de IA** (`fase: 7` na guarda) | **Condição reescrita em 2026-08-15** — a anterior apontava para `runBudgetChecker()`, função que deixou de existir: `workers/ai-budget-checker.cron.ts` foi apagado no épico do teto de orçamento (0159/0160) por nunca ter tido agendador. Depois disso `lib/email/templates/ai-budget-alarm.tsx` ficou **sem chamador nenhum**. Sai quando o alarme ganhar cron de verdade (rota em `app/api/v1/cron/` + linha no `docker/scheduler/entrypoint.sh` + um chamador) **ou** quando o template for apagado junto. Redação canônica em `tests/unit/branding.test.ts` (entrada `lib/email/templates/ai-budget-alarm.tsx`) e em `docs/architecture/marca-propria.architecture.json` — os três descrevem a MESMA dívida e agora dizem a mesma coisa. Hoje o efeito de consertar continua sendo **zero observável** |
-| D2 | `white-label.md` em **EN/ES** | Um gate que reprove tradução defasada. Sem ele, três cópias divergem no primeiro conserto seguinte, e guia comercial errado em inglês é pior que ausente |
-| D3 | **Upload de logo** (saiu do épico) e **fonte/tema** por tenant | Logo: bucket + policies + teto de 512 KB + delete-on-replace, com a cota do Supabase do cliente medida. Fonte/tema: exigiria `Font.register` e o arquivo dentro da imagem — o `next/font` resolve em build |
-| ~~D4~~ | ~~As 120 divergências entre `lib/audit/actions.ts` e o painel~~ | **RESOLVIDA** em `33ce8612`: a lista do painel passou a **derivar** do union e `action-codes.ts` foi apagado. Divergir deixou de ser possível, então a catraca que congelava os 120 foi apagada junto — gate que guarda classe inexistente é ruído. O filtro do painel foi de 89 para 209 códigos |
-| ~~D5~~ | ~~`docs/design-system/screen-flow/03-screen-inventory.md` — seção M diz "15 telas" e tem **17** linhas~~ | **RESOLVIDA** em 2026-08-14, `214f47f0`. A passada no inventário inteiro achou mais do que a dívida dizia: **9 dos 10 totais do doc estavam errados**, não um (C dizia 3/tinha 2; G dizia 10/tinha 11; M dizia 15/tinha 17; abertura "~70", Resumo "~74", P0 "~32", P1 "~30", P2 "~12", realtime "~22" — contra 94 linhas, 41, 46, 6 e 27). `/admin/marca` virou a linha #90 e o total foi a 95. O doc ganhou a seção "Reconciliação com o disco" (42 rotas planejadas e não construídas, 42 páginas construídas fora do plano, 3 que existem sem `page.tsx`), o instrumento `scripts/inventario-de-telas.ts` e o gate `tests/unit/inventario-de-telas.test.ts` |
-| D6 | `marca-emails.sh` não alcança quem instalou colando as 4 credenciais **sem** `SUPABASE_ACCESS_TOKEN` | Uma forma de o operador autorizar a Management API depois da instalação, sem guardar chave mestra no `.env` do cliente |
-| ~~D7~~ | ~~`fallback_at` é **inalcançável pela UI** — o CHECK do banco barra o hex corrompido antes~~ ~~Só aparece para quem edita o banco à mão ou vem de clone com valor legado~~ | **NÃO ERA DÍVIDA, E A RAZÃO ESCRITA ESTAVA ERRADA** (medido 2026-08-14, `214f47f0`). As duas saídas que a frase enumerava não existem: *editar o banco à mão* é barrado pelo próprio CHECK que ela cita (a constraint entrou na `create table` da 0155, não depois), e *clone com valor legado* é impossível pelo mesmo motivo — a coluna nunca existiu sem ela. O caminho que **funciona** ficou de fora: o `.env`. `lib/env.ts:201` é `z.string().optional().default("")`, sem formato; `APP_ACCENT_HEX=verde` acende `semente_invalida`. Agora é caso de teste (`tests/unit/branding-fallback-alcancavel.test.ts`, 5 casos), não dívida |
-| D8 | Prova de **instalação fresca ponta a ponta com marca de revendedor** | Mesma lacuna de `vps-fresh-onboarding`: nenhum job prova a jornada de quem compra. É onde eu apostaria o próximo defeito de marca |
+| D1 | Mark on **AI budget alarm** (`fase: 7` on guard) | **Condition rewritten on 2026-08-15** — the previous one pointed to `runBudgetChecker()`, a function that no longer exists: `workers/ai-budget-checker.cron.ts` was deleted in the budget ceiling epic (0159/0160) because it never had a scheduler. After that `lib/email/templates/ai-budget-alarm.tsx` was **without any callers**. Exits when the alarm actually starts cron (route at `app/api/v1/cron/` + line at `docker/scheduler/entrypoint.sh` + a caller) **or** when the template is deleted together. Canonical wording in `tests/unit/branding.test.ts` (entry `lib/email/templates/ai-budget-alarm.tsx`) and in `docs/architecture/marca-propria.architecture.json` — all three describe the SAME debt and now say the same thing. Today the effect of fixing continues to be **zero observable** |
+| D2 | `white-label.md` in **EN/ES** | A gate that rejects outdated translation. Without it, three copies differ in the first subsequent repair, and the wrong commercial guide in English is worse than missing |
+| D3 | **Logo upload** (out of epic) and **font/theme** by tenant | Logo: bucket + policies + 512 KB ceiling + delete-on-replace, with the client's Supabase quota measured. Font/theme: would require `Font.register` and the file inside the image — `next/font` resolves in build |
+| ~~D4~~ | ~~The 120 disagreements between `lib/audit/actions.ts` and the panel~~ | **SOLVED** in `33ce8612`: the panel list now **derives** from the union and `action-codes.ts` was deleted. Diverging was no longer possible, so the ratchet that froze the 120 was turned off together — the gate that guards non-existent class is noise. The panel filter went from 89 to 209 codes |
+| ~~D5~~ | ~~`docs/design-system/screen-flow/03-screen-inventory.md` — section M says "15 screens" and has **17** lines~~ | **RESOLVED** on 2026-08-14, `214f47f0`. Going through the entire inventory found more than the debt said: **9 of the doc's 10 totals were wrong**, not one (C said 3/had 2; G said 10/had 11; M said 15/had 17; opening "~70", Summary "~74", P0 "~32", P1 "~30", P2 "~12", realtime "~22" — versus 94 lines, 41, 46, 6 and 27). `/admin/marca` became the line #90 and the total was 95. The doc gained the "Reconciliation with the disk" section (42 planned and unbuilt routes, 42 pages built outside the plan, 3 that exist without `page.tsx`), the instrument `scripts/inventario-de-telas.ts` and the gate `tests/unit/inventario-de-telas.test.ts` |
+| D6 | `marca-emails.sh` does not reach those who installed it by pasting the 4 credentials **without** `SUPABASE_ACCESS_TOKEN` | A way for the operator to authorize the Management API after installation, without saving the master key in the client's `.env` |
+| ~~D7~~ | ~~`fallback_at` is **unreachable by the UI** — the bank CHECK blocks the corrupted hex before~~ ~~Only appears for those who edit the bank by hand or come from a clone with a legacy value~~ | **IT WAS NOT DEBT, AND THE WRITTEN REASON WAS WRONG** (measured 2026-08-14, `214f47f0`). The two outputs that the sentence listed do not exist: *editing the bank by hand* is blocked by the CHECK itself that it mentions (the constraint entered `create table` of 0155, not later), and *clone with legacy value* is impossible for the same reason — the column never existed without it. The path that **works** was left out: `.env`. `lib/env.ts:201` is `z.string().optional().default("")`, no format; `APP_ACCENT_HEX=verde` lights up `semente_invalida`. Now it's test case (`tests/unit/branding-fallback-alcancavel.test.ts`, 5 cases), not debt |
+| D8 | Proof of **dealer branded end-to-end fresh install** | Same gap as `vps-fresh-onboarding`: no job proves the buyer's journey. That's where I'd bet the next brand defect |
 
-## Próximo passo exato
+## Exact next step
 
-O épico está fechado no código e na documentação. Falta o que só o dono faz: **PR e merge na
-`main`** — autorizado explicitamente por Rafael em 2026-08-13. Ao abrir o PR, o `e2e` roda pela
-primeira vez a `tests/e2e/icone-da-marca.spec.ts`; se ela reprovar por ambiente, o lugar dela é
-`FORA_DO_CI` **com o motivo medido**, nunca uma exclusão preventiva.
+The epic is closed in code and documentation. What is missing is what only the owner does: **PR and merges into
+`main`** — explicitly authorized by Rafael on 2026-08-13. When opening the PR, `e2e` runs through
+first time `tests/e2e/icone-da-marca.spec.ts`; If she fails due to the environment, her place is
+`FORA_DO_CI` **with the reason measured**, never a preventive exclusion.
 ---
 
-## Alocação de migrations da continuação (medida 2026-08-14 @ `11d87a11`)
+## Allocation of continuation migrations (measure 2026-08-14 @ `11d87a11`)
 
-Três blocos de trabalho reivindicavam **0158** ao mesmo tempo. Colisão de número de
-migration **não** se resolve "cada um re-mede na hora": dois construtores medem o mesmo
-minuto e acham o mesmo número livre. A alocação é central e fica aqui.
+Three work blocks claimed **0158** at the same time. Number collision
+migration **doesn't** resolve "each one re-measures immediately": two constructors measure the same
+minute and find the same free number. The allocation is central and is here.
 
-| Número | Dono | Onda |
+| Number | Owner | Wave |
 |---|---|---|
 | **0158** | `logo_no_storage` — bucket + `logo_path` + RPC | 6 |
 | **0159** | `selo_dos_emails_de_acesso` | 8 |
 
-Medido em **todas** as refs locais e remotas (`git branch -a` × `git ls-tree`): o maior
-ocupado é **0157**. Reconte antes de usar.
+Measured across **all** local and remote refs (`git branch -a` × `git ls-tree`): largest
+busy is **0157**. Recount before use.
 
-**Uma migration foi CORTADA:** a que existiria só para trocar um `comment on table`.
-Preço desproporcional — arquivo + apêndice + MANIFEST + `test:db` obrigatório (~6 min de
-Docker) + consumir um número disputado, em troca de uma string em `pg_description` que
-ninguém lê em campo. **O comentário do banco fica desalinhado de propósito.** A mesma
-frase falsa está num arquivo que humanos leem — `hostgator-setup-kit/marca-emails.sh:105-109`,
-que o próximo mantenedor do kit lê antes de mexer em `ACCENT` —, e corrigir *essa* custa
-uma linha. Se alguém quiser alinhar o comentário do banco, que vá de carona numa migration
-que exista por outro motivo.
+**A migration was CUT:** the one that would exist just to change a `comment on table`.
+Disproportionate price — file + appendix + MANIFEST + `test:db` required (~6 min
+Docker) + consume a disputed number, in exchange for a string in `pg_description` that
+no one reads the field. **The database comment is deliberately out of sync.** The same
+false sentence is in a file that humans read — `hostgator-setup-kit/marca-emails.sh:105-109`,
+that the next kit maintainer reads before touching `ACCENT` —, and fixing *this* costs
+a row. To align the database comment, include the change in a migration
+that exists for another reason.
 
-### E a ordem no apêndice do `baseline.sql` — a premissa em circulação era falsa
+### And the order in the appendix of `baseline.sql` — the circulating premise was false
 
-"O bloco da varredura anon é o último do arquivo" é **falso**: medido, **quatro blocos
-vêm depois dela**. O que o guarda (`tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`)
-proíbe depois da linha da varredura são exatamente duas coisas: `create function` e
+"Anon scan block is last in file" is **false**: measured, **four blocks
+come after her**. What guards you (`tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`)
+prohibits after the scan line are exactly two things: `create function` and
 `grant … to … anon`.
 
-Consequência prática: a **0158 cria duas funções**, então é obrigatoriamente **antes** da
-varredura — e o plano original mandava colá-la "no fim do arquivo", o que teria deixado
-`pnpm test:unit` vermelho num teste que ele nunca citou.
+Practical consequence: **0158 creates two functions**, so it is mandatory **before** the
+scan — and the original plan called for pasting it "at the end of the file", which would have left
+`pnpm test:unit` red on a test he never mentioned.
 
 ---
 
-## Incidente de infraestrutura (2026-08-14) — e o que ele bloqueia
+## Infrastructure incident (2026-08-14) — and what it blocks
 
-O disco encheu no meio da execução (**166 MB livres, 100%**), com o `.env.local`
-temporariamente movido para `/tmp` por um gate. O arquivo foi recuperado íntegro
-(4361 bytes). Limpei **só o que é meu** — 7,0 GB e 1,3 GB em `/tmp/claude-501` são
-de **outras sessões** e não foram tocados (posse se mede, não se infere pela idade).
+The disk filled up in the middle of execution (**166 MB free, 100%**), with `.env.local`
+temporarily moved to `/tmp` by a gate. The file was recovered intact
+(4361 bytes). I cleaned **only what's mine** — 7.0 GB and 1.3 GB in `/tmp/claude-501` are
+from **other sessions** and were not touched (possession is measured, not inferred by age).
 
-Sequela: o **daemon do Docker travou** (`docker ps` pendura sem retorno) e o Postgres
-local caiu. Isso bloqueia, enquanto durar:
+Sequela: Docker's **daemon crashed** (`docker ps` hangs without returning) and Postgres
+went down locally. While this lasts, it blocks:
 
-- **prova em tela** de qualquer onda (precisa do Supabase local),
-- **`pnpm test:db`** (sobe `pgvector/pgvector:pg17` descartável),
+- **screen test** of any wave (needs Supabase location),
+- **`pnpm test:db`** (goes up `pgvector/pgvector:pg17` disposable),
 - **`pnpm test:e2e`**.
 
-**O que NÃO está bloqueado:** `typecheck`, `lint`, `lint:channels`, `test:unit`,
-`build` e `test:shell` — que é onde as ondas seguem correndo.
+**What is NOT blocked:** `typecheck`, `lint`, `lint:channels`, `test:unit`,
+`build` and `test:shell` — which is where the waves keep running.
 
-Registro para não virar afirmação otimista: **as ondas cuja prova em tela ficou
-pendente estão marcadas como tal**, e prova pendente por infra **não é** prova feita.
+Record so as not to turn into an optimistic statement: **the waves whose proof on screen remained
+pending are marked as such**, and proof pending below is **not** proof given.
 
 ---
 
-## Balanço da continuação (2026-08-14)
+## Continuation balance sheet (2026-08-14)
 
-| Onda | Entrega | Estado |
+| Wave | Delivery | Status |
 |---|---|---|
-| 0 | Alocação de migrations + números podres | ✅ `f424cf9b` |
-| 1 | Identidade do e2e (usuário dedicado, precondição, gate) | ✅ `1860a747` + `66924aad` |
-| 2 | O logo do banco chega à tela | ✅ `7934e0d4` |
-| 3 | `install.sh` pergunta e grava a cor | ✅ `25910ac6` |
-| 5 | A lista de audit do painel **deriva** do union | ✅ `33ce8612` + `a685f721` |
+| 0 | Migration allocation + bad numbers | ✅ `f424cf9b` |
+| 1 | e2e identity (dedicated user, precondition, gate) | ✅ `1860a747` + `66924aad` |
+| 2 | The database logo reaches the screen | ✅ `7934e0d4` |
+| 3 | `install.sh` asks and records the color | ✅ `25910ac6` |
+| 5 | The panel's audit list **derives** from the union | ✅ `33ce8612` + `a685f721` |
 | 6 | Upload de logo | ✅ `fea8483d` — **`test:db` pendente** |
-| 9 | Inventário de telas + `fallback_at` alcançável | ✅ `c8fc877d` |
-| 10 | `white-label` em EN/ES com selo | ✅ `590ed059` |
-| **4** | **Specs e2e da marca** | ⛔ **não feita** — ver abaixo |
-| **7** | **Alarme de orçamento de IA** | ⛔ **não feita** — ver abaixo |
-| **8** | **Selo dos e-mails de acesso** (migration 0159) | ⛔ **não feita** — ver abaixo |
+| 9 | Screen inventory + `fallback_at` achievable | ✅ `c8fc877d` |
+| 10 | `white-label` in EN/ES with seal | ✅ `590ed059` |
+| **4** | **Brand e2e Specs** | ⛔ **not done** — see below |
+| **7** | **AI Budget Alarm** | ⛔ **not done** — see below |
+| **8** | **Seal of access emails** (migration 0159) | ⛔ **not done** — see below |
 
-### Por que as três não foram feitas — e não é falta de tempo
+### Why weren't all three done — and it's not a lack of time
 
-**O daemon do Docker está fora do ar** desde que o disco encheu (`docker info`
-pendurou >10 min sem devolver byte). Isso derruba `test:db`, `e2e` e prova em tela.
+**Docker's daemon has been down** since the disk filled (`docker info`
+hung >10 min without returning byte). This drops `test:db`, `e2e` and proves it on screen.
 
-- **Onda 4 (specs e2e):** escrever spec que **nunca roda** é produzir `expect()` que
-  não executa — é exatamente o que o plano cortou no caso de `vps-fresh-onboarding`.
-  Escrevê-las agora só para "entregar" seria encenação.
-- **Onda 7 (alarme de orçamento):** é o **RISCO MAIOR** do plano inteiro, e por um
-  motivo só: ela **liga** algo hoje morto cujo efeito é **negar serviço**. Numa
-  instalação em que alguém preencheu `monthly_limit_cents` há meses — com o contador
-  travado em 0 — o primeiro tick **estrangula a IA da organização**, e o cliente
-  descobre por um agente que parou de responder no WhatsApp. Construir isso **sem
-  poder provar no banco** seria imprudência, não velocidade.
-- **Onda 8 (selo dos e-mails):** traz a migration **0159**, e migration sem `test:db`
-  não se merjeia — é o gate que exercita o `baseline.sql` que o self-hoster aplica.
+- **Wave 4 (specs e2e):** writing a spec that **never runs** is producing `expect()` that
+doesn't execute — that's exactly what the plan cut in the case of `vps-fresh-onboarding`.
+Writing them now just to "deliver" would be an act.
+- **Wave 7 (budget alarm):** is the **HIGHEST RISK** of the entire plan, and by one
+only reason: it **turns on** something now dead whose effect is to **deny service**. In a
+installation where someone filled in `monthly_limit_cents` months ago — with the accountant
+stuck at 0 — the first tick **throttles the organization's AI**, and the customer
+finds out from an agent that WhatsApp has stopped responding. Build this **without
+being able to prove it on the bench** would be recklessness, not speed.
+- **Wave 8 (email stamp):** brings migration **0159**, and migration without `test:db`
+it doesn't get messed up — it's the gate that exercises the `baseline.sql` that the self-hoster applies.
 
-### O que fica pendente de prova, nominalmente
+### What remains pending proof, nominally
 
-- `tests/invariants/marca-logo.test.ts` — **escrito e nunca executado**.
-- `install`/`update` do baseline **com a 0158** — não provados.
-- Prova em tela das ondas 2 e 6 (logo na sidebar, no `/login` deslogado, e a troca
-  entre camadas) — roteiro pronto no relatório da onda 6.
+- `tests/invariants/marca-logo.test.ts` — **written and never executed**.
+- `install`/`update` from baseline **with 0158** — not proven.
+- On-screen test of waves 2 and 6 (right in the sidebar, in `/login` logged out, and the exchange
+between layers) — ready script in the wave 6 report.
 
-**Nada disso é afirmado como feito em commit nenhum.** Prova pendente por infra não
-é prova feita.
+**None of this is stated as done in any commit.** Proof pending below
+it is proof done.
 
 ---
 
-## Próximo passo exato
+## Exact next step
 
-Com o Docker de volta: `pnpm test:db`, a prova em tela das ondas 2 e 6, e então as
-ondas 4, 7 e 8 — nessa ordem, a 7 com checkpoint próprio pelo risco declarado.
+With Docker back: `pnpm test:db`, the screen test of waves 2 and 6, and then the
+waves 4, 7 and 8 — in that order, 7 with its own checkpoint due to the declared risk.
 
 ---
 
 ## Merge da `main` (2026-08-14) — `587a494d`
 
-A `main` andou 39 commits enquanto esta branch existia, e uma parte deles é
-**marca própria mergeada por outra sessão**. Convergência independente é o caso
-em que o merge mais engana: os dois lados fizeram a mesma coisa e o git não
-acusa conflito nenhum.
+`main` made 39 commits while this branch existed, and some of them are
+**own brand merged by another session**. Independent convergence is the case
+where merge is most misleading: both sides did the same thing and git didn't
+indicates no conflict.
 
-### Três conflitos, e nenhum aceitava escolha de lado
+### Three conflicts, and none of them accepted a choice of side
 
-| Arquivo | `ours` perderia | `theirs` perderia | Resolução |
+| Archive | `ours` would lose | `theirs` would lose | Resolution |
 |---|---|---|---|
-| `lib/audit/actions.ts` | os 8 códigos novos da main | a derivação da onda 5 | **combinado**: 209 + 8 = 217 |
-| `components/admin/audit/action-codes.ts` | — | a deleção | **deleção mantida**, depois de conferir os 8 |
-| `.github/workflows/e2e.yml` | 2 specs da main | `marca-logo.spec.ts` | **combinado**, e rebalanceado |
+| `lib/audit/actions.ts` | the 8 new main codes | the derivation of wave 5 | **combined**: 209 + 8 = 217 |
+| `components/admin/audit/action-codes.ts` | — | the deletion | **deletion maintained**, after checking the 8 |
+| `.github/workflows/e2e.yml` | 2 main specs | `marca-logo.spec.ts` | **combined**, and rebalanced |
 
-A ordem importou: **conferi que os 8 códigos da main já estavam no union ANTES
-de manter a deleção**. Na ordem inversa eu teria apagado o arquivo e descoberto
-a perda quando o painel ficasse 8 códigos atrás — que é exatamente o defeito
-que a onda 5 existiu para matar, reintroduzido pelo conserto dele.
+The order mattered: **I checked that the 8 main codes were already in the union BEFORE
+to maintain the deletion**. In reverse order I would have deleted the file and discovered
+the loss when the panel was 8 codes behind — which is exactly the defect
+that wave 5 existed to kill, reintroduced by his fix.
 
-### O quarto, que não deu conflito
+### The fourth, which did not cause conflict
 
-`app/api/v1/marca/logo/route.ts` chamava `mfaEmDivida(org.role, is_platform_admin)`.
-A main mudou a função para **não receber mais papel**: com a verificação em duas
-etapas agora opcional, consultar a política antes de olhar a sessão faria o fator
-**voluntário** ser ignorado — quem ativasse por vontade própria teria o mesmo
-efeito de não ter ativado. A nova versão é mais estrita: quem TEM fator prova,
-sempre.
+`app/api/v1/marca/logo/route.ts` called `mfaEmDivida(org.role, is_platform_admin)`.
+Main changed the function to **no longer receive paper**: with two-way verification
+steps now optional, consulting the policy before looking at the session would factor
+**voluntary** be ignored — whoever activated it voluntarily would have the same
+effect of not having activated. The new version is stricter: whoever HAS the proof factor,
+always.
 
-Os dois lados mexeram em arquivos diferentes, então **não houve marcador**. Quem
-pegou foi o `typecheck` (TS2554 nas linhas 140 e 169). A irmã
-(`updateMarcaDaOrganizacao.ts`) já tinha sido corrigida pela sessão que mergeou
-na main; a minha ficou para trás porque **nasceu depois**, na onda 6. Vale
-registrar a assimetria: a classe foi tratada, e a instância nova escapou por ser
-nova — não por ser diferente.
+The two sides moved different files, so **there was no marker**. Who
+caught was `typecheck` (TS2554 on lines 140 and 169). The sister
+(`updateMarcaDaOrganizacao.ts`) had already been corrected by the merged session
+in main; mine was left behind because **it was born later**, in wave 6. It's worth
+register the asymmetry: the class was treated, and the new instance escaped because it was
+new — not because it is different.
 
-### Rebalanceamento do `e2e.yml`, e o número que estava errado
+### Rebalancing of `e2e.yml`, and the number that was wrong
 
-A divisão em `SPECS_PARTE_1`/`PARTE_2` existe por causa do teto de 60 logins por
-IP a cada 300s, compartilhado pela suíte inteira. Medido antes de escolher:
-**175 vs 132** chamadas de login. Como a minha spec tem 13 e a parte 1 era a mais
-carregada, ela foi para a **parte 2**: ficou **162 vs 145**.
+The division into `SPECS_PARTE_1`/`PARTE_2` exists because of the cap of 60 logins per
+IP every 300s, shared by the entire suite. Measured before choosing:
+**175 vs 132** login calls. As my spec has 13 and part 1 was the most
+loaded, it went to **part 2**: it was **162 vs 145**.
 
-⚠️ O número é **proxy** — regex sobre o texto das specs, não login de runtime.
-Serve para equilibrar; não promete que não estoura.
+⚠️ The number is **proxy** — regex over spec text, not runtime login.
+It serves to balance; It doesn't promise that it won't burst.
 
-O `CLAUDE.md` dizia **45 de 46**. Agora são **48 de 49** — e a causa do
-apodrecimento estava na própria receita que ele mandava usar:
+The `CLAUDE.md` said **45 of 46**. Now there are **48 of 49** — and the cause of
+rot was in the very recipe he ordered to use:
 
     grep -oE '[a-z0-9-]+\.spec\.ts' .github/workflows/e2e.yml | sort -u | wc -l
 
-devolve **49**, não 48, porque varre o arquivo inteiro e conta **menções em
-comentário** — inclusive a lista das que ficam de fora, documentada logo abaixo.
-Contava quem é **citado**, não quem é **invocado**, e errava **para cima**: quem
-seguisse a instrução publicaria um número inflado achando ter reconferido.
-Trocada por uma que lê só as `SPECS_PARTE_*`, com controle de sensibilidade
-provado (48 → 49 → 48 ao inserir e remover uma spec fantasma numa **cópia**).
+returns **49**, not 48, because it scans the entire file and counts **mentions in
+comment** — including the list of those left out, documented below.
+It counted who is **quoted**, not who is **invoked**, and was wrong **up**: who
+If he followed the instructions he would publish an inflated number thinking he had double checked.
+Replaced with one that reads only `SPECS_PARTE_*`, with sensitivity control
+proven (48 → 49 → 48 when inserting and removing a ghost spec in a **copy**).
 
-### Gates neste SHA
+### Gates in this SHA
 
-`typecheck` 0 · `lint` 0 erros · `lint:channels` 0 · `test:shell` 0 ·
-`test:unit` **5 falhas**, todas em `lib/ai/dispatcher/rate-limit.test.ts`.
+`typecheck` 0 · `lint` 0 errors · `lint:channels` 0 · `test:shell` 0 ·
+`test:unit` **5 failures**, all at `lib/ai/dispatcher/rate-limit.test.ts`.
 
-As 5 são **do disco local, não do merge**, e a medição é esta — uma variável só:
+The 5 are **from the local disk, not from the merge**, and the measurement is this — just one variable:
 
-| ambiente | resultado |
+| environment | result |
 |---|---|
-| com `.env.local` | 5 failed (timeout 15s cada) |
-| sem `.env.local` | 5 passed |
+| with `.env.local` | 5 failed (timeout 15s each) |
+| without `.env.local` | 5 passed |
 
-`.env.local` é gitignored: **o CI não o tem**. Nenhum commit desta branch toca
-esse teste. É defeito de DX **herdado**: a suíte prova o fallback em memória
-*para quando o Redis está INALCANÇÁVEL*, e quem tem `UPSTASH_*` de verdade no
-`.env.local` faz o código tentar a rede e estourar. Ou seja, o teste só passa
-para quem **não** configurou Redis — em metade dos ambientes ele mede o oposto
-do que o nome diz. **Registrado, não consertado**: não é escopo desta branch.
+`.env.local` is gitignored: **CI doesn't have it**. No commits from this branch touch
+this test. It is a **inherited** DX defect: the suite tests the fallback in memory
+*for when Redis is UNREACHABLE*, and who has a real `UPSTASH_*` in their
+`.env.local` makes the code try the network and crash. In other words, the test only passes
+for those who **didn't** configure Redis — in half the environments it measures the opposite
+than the name says. **Registered, not fixed**: not scope of this branch.
 
-### Precondição da `marca-logo.spec.ts` — conferida, e eu estava errado
+### Precondition of `marca-logo.spec.ts` — checked, and I was wrong
 
-Achei que a spec presumia o dono já promovido a `platform_admins` e que passaria
-**de carona** no estado deixado por `system-update.spec.ts`. Isso quebraria no
-CI, ainda mais depois de eu ter movido a minha para a outra parte.
+I thought the spec assumed the owner was already promoted to `platform_admins` and would pass
+**Hitchhiking** in the state left by `system-update.spec.ts`. This would break
+CI, even more so after I moved mine to the other part.
 
-Fui conferir: **ela já chama** `seed-e2e-system-update.ts` dentro de
-`loadCreds()`. Meu grep procurou `beforeAll|precondicao|garantir` e a spec faz
-isso no topo do módulo — **o ponto cego era do instrumento, não da spec**. A
-precondição está garantida e é independente da ordem entre as partes.
+I went to check: **she already calls** `seed-e2e-system-update.ts` inside
+`loadCreds()`. My grep looked for `beforeAll|precondicao|garantir` and the spec does
+this at the top of the module — **the blind spot was on the instrument, not on the spec**. A
+precondition is guaranteed and is independent of the order between the parties.
 
-Fica o registro porque a conclusão errada era a acionável: eu teria "consertado"
-uma spec correta.
+The record remains because the wrong conclusion was the actionable one: I would have "fixed it"
+a correct spec.
 
 ---
 
-## O CI como banco de provas (2026-08-14, PR #252)
+## CI as a test bench (2026-08-14, PR #252)
 
-O Docker desta máquina não sobe — o disco da VM corrompeu (`EXT4-fs error:
-Detected aborted journal`, `I/O error on dev vda1`), sequela de um disco cheio
-mais cedo. Consertar exige reset que apaga contêineres e volumes de outras
-sessões, então não foi feito.
+Docker on this machine will not start — the VM disk became corrupted (`EXT4-fs error:
+Detected aborted journal`, `I/O error on dev vda1`), a consequence of the disk filling up
+earlier. Fixing it requires a reset that erases containers and volumes belonging to other
+sessions, so it was not done.
 
-Isso parecia bloquear as quatro provas pendentes. **Não bloqueia:** os jobs
-`invariants` (que roda `pnpm test:db`) e `e2e` rodam no CI, com Docker do
-runner. O PR virou o ambiente de prova — e a `main` fica protegida porque os
-dois são checks **obrigatórios** na branch protection.
+This seemed to block the four pending tests. **It does not:** the
+`invariants` job (which runs `pnpm test:db`) and `e2e` run in CI, with Docker on the
+runner. The PR became the testing environment — and `main` is protected because
+both are **required** branch-protection checks.
 
-### O que a primeira execução real revelou
+### What the first real execution revealed
 
-**`tests/invariants/marca-logo.test.ts`: 21 de 22 passaram.** O que falhou foi
-a **guarda de vacuidade** — a que existe para provar que os outros 21 não passam
-à toa. Ela comparava `p.oid::regprocedure::text` com string literal; o cast de
-saída omite o `public.` quando `public` está no `search_path`, então a contagem
-dava 0 num banco onde a função existe.
+**`tests/invariants/marca-logo.test.ts`: 21 of 22 passed.** What failed was
+the **empty-result guard** — the one that proves the other 21 do not pass
+vacuously. It compared `p.oid::regprocedure::text` with a string literal; the output
+cast omits `public.` when `public` is in `search_path`, so the count
+was 0 in a database where the function exists.
 
-O sentido do erro é a lição: guarda de vacuidade falhando **lê-se como "o schema
-não chegou ao banco"**, e o passo natural é mexer na migration — que estava
-certa. Quem desmentiu foram os 21 casos do próprio arquivo que CHAMAM as
-funções e passaram. A explicação chata ("a função não está lá") tinha que ser
-descartada por medição antes de eu aceitar a interessante ("o teste está errado").
+The lesson lies in what the error implies: a failing empty-result guard **reads as "the schema
+did not reach the database"**, and the natural next step is to change the migration — which was
+correct. The counterevidence was the 21 cases in the same file that CALL the
+functions and passed. The boring explanation ("the function isn't there") had to be
+ruled out by measurement before I accepted the interesting one ("the test is wrong").
 
-### O que a revisão cética achou antes de o CI chegar lá
+### What the skeptical review found before CI reached it
 
-Um revisor mediu a `marca-logo.spec.ts` na fonte do Playwright 1.62.1 instalado
-e achou defeitos **confirmados**, três deles fatais:
+A reviewer checked `marca-logo.spec.ts` against the source of the installed Playwright 1.62.1
+and found **confirmed** defects, three of them fatal:
 
-| # | Defeito | Por que passa despercebido |
+| # | Defect | Why it goes unnoticed |
 |---|---|---|
-| 1 | testes (4) e (5) **nunca fazem login** | `page` é fixture de escopo de TESTE — cada `test` tem contexto novo. O comentário do arquivo afirmava "um login por papel no arquivo inteiro" |
-| 2 | restauração é um `test`, em modo serial | o comentário dizia que `afterAll` "não roda quando a spec estoura". **Medido: roda** — quem não roda são os testes seguintes. Foi escolhido o mecanismo pior para o modo de falha que o próprio comentário nomeia |
-| 3 | `getByText(/SVG não é aceito/i)` | casa o texto de AJUDA estático da tela, que está sempre visível. Passa em t=0 sem o toast existir |
-| 4 | `altura > 0` "prova o download" | `h-7` fixa 28px por CSS: imagem quebrada mede igual. A asserção passa no cenário exato que alega cobrir |
+| 1 | tests (4) and (5) **never log in** | `page` is TEST scope fixture — each `test` has new context. The file comment stated "one login per role for the entire file" |
+| 2 | restoration is a `test`, in serial mode | the comment said that `afterAll` "does not run when the spec overflows". **Measured: runs** — the following tests do not run. The worst mechanism was chosen for the failure mode that the comment itself names |
+| 3 | `getByText(/SVG não é aceito/i)` | matches the static HELP text on the screen, which is always visible. Passes at t=0 without toast existing |
+| 4 | `altura > 0` "try the download" | `h-7` fixed 28px by CSS: broken image measures the same. The assertion passes the exact scenario it claims to cover |
 
-Os três primeiros quebrariam o CI; o 4 é pior num aspecto — faz a spec **afirmar
-ter provado** o download do bucket, que é a razão declarada de ela existir em
-vez de um `curl`.
+The first three would break CI; 4 is worse in one respect — it makes the spec **claim
+to have proved** downloading from the bucket, the stated reason for using it
+instead of `curl`.
 
-### E o meu número, que estava errado nos dois sentidos
+### And my number, which was wrong both ways
 
-Rebalancei o `e2e.yml` medindo "carga de login por parte" com um regex que
-contava a **palavra** login — comentário, nome de helper, string. Real: a spec
-faz **3** logins, não 13. E por parte: **63 vs 82**, não 162 vs 145 — o proxy
-**inverteu o sinal**, e me fez mover a spec para a parte mais carregada
-acreditando fazer o contrário.
+I rebalanced `e2e.yml` by measuring "login load per party" with a regex that
+counted the **word** login — comment, helper name, string. Actual: spec
+does **3** logins, not 13. And per part: **63 vs 82**, not 162 vs 145 — the proxy
+**inverted the sign**, and made me move the spec to the most loaded part
+believing to do the opposite.
 
-Pior: o critério era irrelevante desde o começo. O próprio workflow define
-`AUTH_RATE_LIMIT_LOGIN_IP: "1000"`, que desliga o teto no CI. Eu otimizei uma
-restrição que não existe, com um instrumento que apontava para o lado errado.
+Worse: the criterion was irrelevant from the beginning. The workflow itself defines
+`AUTH_RATE_LIMIT_LOGIN_IP: "1000"`, which turns off the ceiling on the CI. I optimized a
+restriction that does not exist, with an instrument that pointed in the wrong direction.
 
-O que decide a posição é **contaminação**: as partes são passos do mesmo job,
-mesmo banco, sem reset. A spec agora é a **última** da PARTE_2 — se a
-restauração falhar, o resíduo alcança zero specs em vez de 23.
+What decides the position is **contamination**: the parts are steps of the same job,
+same database, without a reset. The spec is now **last** in PARTE_2 — if the
+restore fails, the residue reaches zero specs instead of 23.
 
-⚠️ E o comentário que explica isso mora **fora** do bloco `>-`: dentro dele `#`
-não é comentário, é conteúdo. Medido antes de commitar — a variável ia de 23
-para **205 tokens**, e cada palavra viraria argumento do `playwright test`.
+⚠️ And the comment that explains this lives **outside** the `>-` block: inside it `#`
+It's not a comment, it's content. Measured before committing — the variable was 23
+for **205 tokens**, and each word would become an argument for `playwright test`.
 
-### Onda 7: o risco herdado estava errado nos três termos
+### Wave 7: inherited risk was wrong in all three terms
 
-Está em `docs/design/onda-7-alarme-de-orcamento.md`. Resumo: o contador não está
-travado (gatilho vivo em `llm_calls` desde a 0095), ninguém precisa "preencher"
-o limite (`DEFAULT 5000 NOT NULL`, toda org tem), e não estrangula nada (os três
-leitores de `is_throttled` estão mortos). O primeiro tick escreveria **"Pausado"**
-na tela de quase toda org enquanto o agente atende normal.
+It is at `docs/design/onda-7-alarme-de-orcamento.md`. Summary: the counter is not
+stuck (trigger alive at `llm_calls` since 0095), no one needs to "fill in"
+the limit (`DEFAULT 5000 NOT NULL`, every org has it), and it doesn't throttle anything (the three
+`is_throttled` readers are dead). The first tick would read **"Paused"**
+on the screen of almost every org while the agent responds normally.
 
-A descoberta que decide o desenho não estava no plano: `runBudgetReset()`
-também estava morto e era o **único escritor** de `is_throttled: false`. Ligar o
-checker sem ele criaria estado permanente que nem o `update.sh` desfaz. O risco
-era real — por outro caminho, e pior.
+The discovery that decides the design was not in the plan: `runBudgetReset()`
+he was also dead and was the **sole writer** of `is_throttled: false`. Turn on the
+checker without it would create permanent state that not even `update.sh` can undo. The risk
+it was real — in another way, and worse.
 
-**Desfecho (2026-08-15):** os dois crons foram APAGADOS
-(`workers/ai-budget-checker.cron.ts`, `workers/ai-budget-reset.cron.ts`) no épico
-do teto de orçamento, e `is_throttled` foi saneado pela migration 0159. As duas
-funções não existem mais; o parágrafo acima é história do diagnóstico, não estado
-atual do disco.
+**Outcome (2026-08-15):** both crons were DELETED
+(`workers/ai-budget-checker.cron.ts`, `workers/ai-budget-reset.cron.ts`) in the budget
+ceiling epic, and `is_throttled` was removed by migration 0159. Both
+functions no longer exist; the paragraph above is diagnostic history, not the
+current state on disk.
 
-**Achado ativo hoje, fora do escopo:** `assertBudget` (o enforcement vivo) lê
-`settings.llm.monthly_budget_cents`, que **não tem UI**; a tela mostra
-`ai_budgets.monthly_limit_cents`, que ninguém aplica. A tela de orçamento do
-tenant é decorativa — o usuário mexe e o código ignora.
+**Finding still active today, out of scope:** `assertBudget` (live enforcement) reads
+`settings.llm.monthly_budget_cents`, which **has no UI**; the screen shows
+`ai_budgets.monthly_limit_cents`, which no one applies. The budget screen
+for the tenant is decorative — the user changes it and the code ignores it.
 
-### Duas pendências fecharam com prova (2º ciclo do CI, `e3f8d12a`)
+### Two pending items closed with evidence (2nd CI cycle, `e3f8d12a`)
 
-| Pendência | Antes | Agora |
+| Pending | Before | Now |
 |---|---|---|
-| `tests/invariants/marca-logo.test.ts` | escrito, **nunca executado** | **executado e verde**, 22 casos |
-| baseline `install`/`update` com a **0158** | não provado | **provado** — o job aplica com `ON_ERROR_STOP=1` e reaplica |
+| `tests/invariants/marca-logo.test.ts` | written, **never executed** | **executed and green**, 22 cases |
+| baseline `install`/`update` with **0158** | unproven | **proved** — the job applies it with `ON_ERROR_STOP=1` and reapplies it |
 
-`Test Files 104 passed (104)`, e os três arquivos de marca aparecem na lista
-executada. Confirmei o arquivo por nome, não só o total do job: "o job passou"
-não prova que o meu teste rodou.
+`Test Files 104 passed (104)`, and all three branding files appear in the list
+of executed files. I checked each file by name, not just the job total: "the job passed"
+does not prove that my test ran.
 
-O ciclo anterior tinha dado o defeito e este confirma o conserto — o CI serviu
-como o banco de provas que a máquina não podia ser.
+The previous cycle revealed the defect, and this one confirms the fix — CI served
+as the test bench that this machine could not be.
 
-### O #418 é regressão DESTA branch, e não está em produção
+### #418 is a regression in THIS branch, not in production
 
-Vale a distinção, porque "hydration mismatch na marca" soa como algo que já
-estaria na mão dos clientes:
+The distinction matters, because "hydration mismatch in branding" sounds like something
+already in customers' hands:
 
-| | `PublicEnvScript` injeta | servidor lê | resultado |
+| | `PublicEnvScript` injects | server reads | result |
 |---|---|---|---|
-| `main` | `env.APP_NAME` / `env.APP_LOGO_URL` | `process.env` | **mesma fonte** — concordam |
-| esta branch | marca **resolvida** (banco acima do `.env`) | `process.env` | **divergem → #418** |
+| `main` | `env.APP_NAME` / `env.APP_LOGO_URL` | `process.env` | **same source** — agree |
+| this branch | **resolved** branding (database above `.env`) | `process.env` | **diverge → #418** |
 
-A `main` tem a MESMA assimetria em `branding()` — servidor lê `process.env`,
-cliente lê `window.__PUBLIC_ENV__` — e mesmo assim não quebra, porque lá as duas
-pontas leem o `.env`. A divergência nasceu quando a onda 2 fez o cliente ver o
-banco: **consertou metade da fronteira**. Meia travessia é pior que nenhuma —
-sem a onda 2 o logo do banco não aparecia; com ela, aparece e quebra a
-hidratação de toda tela de `/app`.
+`main` has the SAME asymmetry as `branding()` — server reads `process.env`,
+client reads `window.__PUBLIC_ENV__` — and it still doesn't break, because there both
+ends read `.env`. The divergence was born when wave 2 made the client see the
+database: **it fixed half the boundary**. Half a crossing is worse than none —
+without wave 2, the database logo would not appear; with it, the logo appears and breaks
+hydration of the entire `/app` screen.
 
-Duas hipóteses caíram por medição antes desta, e não vale reabri-las:
-`collapsed` vem de cookie lido no servidor (`app/app/layout.tsx:122`), igual dos
-dois lados; e `activeOrg` chega como **prop do servidor**
-(`hooks/auth/AuthProvider.tsx:25-32`), sem fetch no cliente.
+Two hypotheses fell through measurement before this one, and it is not worth reopening them:
+`collapsed` comes from a cookie read on the server (`app/app/layout.tsx:122`), the same as
+two sides; and `activeOrg` arrives as **server prop**
+(`hooks/auth/AuthProvider.tsx:25-32`), without fetch on the client.
 
-### Correção: o que eu disse sobre as 5 falhas de `test:unit` estava errado
+### Correction: what I said about `test:unit`'s 5 failures was wrong
 
-Escrevi, no commit do merge e no corpo do PR:
+I wrote, in the merge commit and in the body of the PR:
 
-> "quem tem `UPSTASH_*` **de verdade** no `.env.local` faz o código tentar a rede
-> e estourar 15s"
+> "whoever has `UPSTASH_*` **for real** in `.env.local` makes the code try the network
+> and exceed 15s"
 
-**O `.env.local` deste worktree é cópia BYTE-IDÊNTICA do `.env.example`, com
-todos os valores VAZIOS.** Não há `UPSTASH_*` real nenhum. Medido:
-`cmp -s .env.local .env.example` → idêntico; `UPSTASH_REDIS_REST_URL=` vazio.
+**The `.env.local` of this worktree is a BYTE-IDENTICAL copy of `.env.example`, with
+all values EMPTY.** There are no real `UPSTASH_*`. Measured:
+`cmp -s .env.local .env.example` → identical; `UPSTASH_REDIS_REST_URL=` empty.
 
-E o mecanismo que inventei também não se sustenta: `lib/ai/dispatcher/rate-limit.ts:22`
-faz `if (!url || !token)` e cai no fallback — string vazia é falsy, então o
-código **não** tentaria a rede.
+And the mechanism I invented doesn't hold up either: `lib/ai/dispatcher/rate-limit.ts:22`
+does `if (!url || !token)` and falls into fallback — empty string is false, so the
+code would **not** attempt the network.
 
-O que continua medido, e é só isto:
+What remains measured, and that's all:
 
-| ambiente | resultado |
+| environment | result |
 |---|---|
-| com `.env.local` | falha |
-| sem `.env.local` | passa |
+| with `.env.local` | failure |
+| without `.env.local` | passes |
 
-O **mecanismo** fica como **NÃO MEDIDO**. A pista que sobra veio de outra
-medição: o `.env.local` com valores vazios derruba dezenas de arquivos de teste
-a menos que se exporte `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-e `SUPABASE_SERVICE_ROLE_KEY` — porque os placeholders do setup usam `??=`, que
-**não** sobrepõe string vazia (só `undefined`). Com as três exportadas — a
-condição do CI — a suíte fica em **1 falha / 4693 passam**, e a única é
-`messages-handler-canal-intermediado`, isolada pelo mesmo experimento de uma
-variável (com o arquivo: 1 falha; sem: 11 passam).
+The **mechanism** is left as **NOT MEASURED**. The remaining clue came from another
+measurement: `.env.local` with empty values drops dozens of test files
+unless you export `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+and `SUPABASE_SERVICE_ROLE_KEY` — because the setup placeholders use `??=`, which
+**does not** override empty string (only `undefined`). With the three exported — the
+CI condition — the suite is at **1 failure / 4693 pass**, and the only one is
+`messages-handler-canal-intermediado`, isolated by the same experiment from a
+variable (with file: 1 fail; without: 11 pass).
 
-O erro aqui não foi errar o palpite — foi **publicar o palpite com a forma de
-medição**. A frase dizia "de verdade", que é afirmação sobre o conteúdo de um
-arquivo que eu não tinha aberto. Bastava um `cmp`.
+The mistake here was not making a wrong guess — it was **publishing the guess as
+measurement**. The phrase said "for real", which is a statement about the content of a
+file that I had not opened. One `cmp` was enough.
 
-### ⚠️ O e2e NÃO prova o conserto do #418 — e quase creditei a ele
+### ⚠️ e2e does NOT prove the #418 fix — and I almost credited it
 
-Contagem de `Minified React error` nos logs dos três ciclos:
+Count of `Minified React error` in the logs of the three cycles:
 
-| ciclo | `marca-logo` está | conserto do `branding()` | ocorrências |
+| cycle | `marca-logo` is | `branding()` repair | occurrences |
 |---|---|---|---|
-| 1 | no TOPO da parte 2 | não | **14** |
-| 3 | no FIM da parte 2 | **não** | **0** |
-| 4 | no FIM da parte 2 | sim | **0** |
+| 1 | at the TOP of part 2 | no | **14** |
+| 3 | at the END of part 2 | **no** | **0** |
+| 4 | at the END of part 2 | yes | **0** |
 
-O erro desapareceu no ciclo **3**, um ciclo ANTES do conserto existir. Quem o
-eliminou foi a **reordenação**: com a spec por último, nenhuma tela roda com logo
-de instalação gravado, e sem logo no banco as duas pontas leem a mesma coisa —
-o mismatch não tem como acontecer.
+The error disappeared in cycle **3**, one cycle BEFORE the fix existed. What
+eliminated it was the **reordering**: with the spec last, no screen runs with the installation
+logo saved, and without a logo in the test environment, both ends read the same thing —
+mismatch cannot happen.
 
-Se eu tivesse olhado só o ciclo 4, a leitura natural seria "consertei e o CI
-confirma". Estaria errado. O verde de hoje vem da ordem das specs, não da
-correção — e a ordem é proteção frágil: basta a spec falhar no meio de novo para
-o logo ficar gravado.
+If I had only looked at cycle 4, the natural reading would be "I fixed it and CI
+confirms it." That would be wrong. Today's green comes from the order of the specs, not the
+fix — and ordering is fragile protection: the spec only has to fail midway again
+for the logo to remain saved.
 
-**O que sustenta o conserto, então:** a sabotagem (voltar a `branding()` deixa 8
-asserções vermelhas), a igualdade SSR-vs-cliente do HTML renderizado, e o
-`next build`. É prova de MECANISMO. Prova de comportamento — "as 7 telas não
-acusam mais #418 com logo gravado" — **não existe**, e só existirá quando alguma
-spec exercitar tela de `/app` com logo de instalação no banco.
+**What supports the repair, then:** sabotage (return to `branding()` leaves 8
+red assertions), the SSR-vs-client equality of the rendered HTML, and the
+`next build`. This is proof of MECHANISM. A behavior test — "the 7 screens no longer
+report #418 with a saved logo" — **does not exist**, and will only exist when a
+spec exercises an `/app` screen with an installation logo in the test environment.
 
-Isso é dívida declarada, não pendência esquecida: o caso que faltaria é
-"navegar em `/app/ai/*` depois de subir logo da instalação e conferir o console".
+This is a declared debt, not a forgotten debt: the missing case is
+"navigate to `/app/ai/*` after uploading the installation logo and check the console".
 
-### Retratação nº 2 sobre o #418 — e agora com o mecanismo medido
+### Retraction #2 about #418 — and now with the measured mechanism
 
-Registrei acima que o React #418 sumiu "por causa da reordenação, não do
-conserto". **Também estava errado.** A reordenação nunca teve efeito nenhum:
+I noted above that React #418 disappeared "because of the reordering, not the
+repair." **It was also wrong.** The reordering never had any effect:
 
-> **O Playwright ordena os arquivos por CAMINHO, não pela ordem em que são
-> passados na linha de comando.**
+> **Playwright sorts files by PATH, not the order in which they are
+> passed on the command line.**
 
-Medido no run 31838253496: `marca-logo.spec.ts` estava escrita por ÚLTIMO na
-`SPECS_PARTE_2` e executou em **15º de 23**. A linha de progresso do próprio
-run mostra 14 testes completando depois dela:
+Measured in run 31838253496: `marca-logo.spec.ts` was written LAST in
+`SPECS_PARTE_2` and executed in **15th of 23**. One's own line of progress
+run shows 14 tests completing after it:
 
-    ···F°°··············
+    ···F°°···············
 
-Então o que eliminou o #418 foi o **`test.afterAll`** que a revisão acrescentou:
-ele limpa as DUAS camadas de marca, e as 14 specs seguintes deixaram de ver logo
-gravado. O conserto de hidratação continua sem prova de comportamento — isso não
-muda —, mas o crédito agora tem dono certo.
+So what eliminated #418 was **`test.afterAll`** that the review added:
+it clears BOTH branding layers, and the next 14 specs stopped seeing saved
+branding. The hydration fix still lacks behavioral proof — that has not
+changed — but the credit now goes to the right mechanism.
 
-**O erro que se repete aqui não é o proxy ruim.** Foi:
+**The error that is repeated here is not the bad proxy.** It was:
 
-1. medir com um regex que contava a palavra "login" → número errado;
-2. ser corrigido, re-medir com outro instrumento → número certo;
-3. mover a spec com base nele **sem nunca perguntar se mover a spec faz alguma
-   coisa**.
+1. measure with a regex that counted the word "login" → wrong number;
+2. be corrected, re-measure with another instrument → correct number;
+3. move the spec based on it **without ever asking whether moving the spec does
+   anything**.
 
-Os passos 1 e 2 são sobre precisão. O passo 3 é a falha real: eu refinei a
-medição de uma grandeza que não tinha efeito no mundo. O comentário no
-`e2e.yml` afirmava "é a última de propósito" — uma frase sobre o comportamento
-do Playwright que eu nunca medi, escrita com a mesma confiança das que eu havia
-medido.
+Steps 1 and 2 are about accuracy. Step 3 is the real failure: I refined the
+measurement of a quantity that had no effect on the world. The comment on
+`e2e.yml` stated "it's the last one on purpose" — a sentence about behavior
+of Playwright that I never measured, written with the same confidence as those I had
+measured.
 
-### O caso (4): nada foi apagado, e o instrumento não sabia dizer o que viu
+### Case (4): nothing was erased, and the instrument couldn't say what it saw
 
-O vermelho dizia "a recusa apagou o logo — a gravação não foi atômica". É
-**impossível por construção**: a recusa por bytes sai da rota com 415 em
-`route.ts:399-406`, treze linhas antes da primeira leitura do banco e vinte
-antes do primeiro toque no storage.
+The red one said "refusal erased the logo — the recording was not atomic." It is
+**impossible by construction**: refusal by bytes leaves the route with 415 in
+`route.ts:399-406`, thirteen lines before the first database read and twenty
+before the first touch on the storage.
 
-O que de fato aconteceu, por cadeia de eliminação — cada elo medido:
+What actually happened, by chain of elimination — each link measured:
 
-| # | Fato | Como se sabe |
+| # | Fact | How do you know |
 |---|---|---|
-| a | os DOIS `logo_path` seguiam gravados ~6s depois | o `afterAll` clicou "Remover" nas duas camadas e recebeu 200 nas duas; o botão só existe quando a camada TEM logo |
-| b | `marcaDaInstalacao()` nunca degradou | zero ocorrências do aviso no log do run, e a sonda está viva |
-| c | `collapsed` era `false` | cookie inexistente em contexto novo |
-| d | com `logo` truthy a casca SEMPRE desenha `<img>` | `Sidebar.tsx:65,75-76` |
-| e | não houve exceção do servidor na janela | os dois `⨯` do log são de outros instantes |
+| to | BOTH `logo_path` were still recorded ~6s later | `afterAll` clicked "Remove" on both layers and received 200 on both; the button only exists when the layer HAS logo |
+| b | `marcaDaInstalacao()` never degraded | zero occurrences of the warning in the run log, and the probe is alive |
+| c | `collapsed` was `false` | cookie does not exist in new context |
+| d | with a truthy `logo`, the shell ALWAYS renders `<img>` | `Sidebar.tsx:65,75-76` |
+| and | there was no server exception in the window | the two `⨯` in the log are from other times |
 
-De (a)+(b)+(c)+(d): qualquer render de `/app` teria produzido `aside img`. Logo
-**o DOM medido não era a casca do app** — foi redirect ou troca de casca. Qual
-delas, **NÃO MEDIDO**.
+From (a)+(b)+(c)+(d): any render of `/app` would have produced `aside img`. Therefore,
+**the DOM measured was not the app's shell** — it was a redirect or shell change. Which
+of them, **NOT MEASURED**.
 
-E não dava para medir, por um detalhe de configuração que vale mais que este
-caso: `playwright.config.ts` tinha `trace: "on-first-retry"` com `retries: 0`.
-As duas linhas estão certas isoladamente e, juntas, significam **trace nunca
-gravado**. O único artefato do run era um `error-context.md` que fotografou a
-página do `afterAll`, não a que falhou.
+And it couldn't be measured, for a configuration detail that's worth more than this
+case: `playwright.config.ts` had `trace: "on-first-retry"` with `retries: 0`.
+Both lines are right in isolation and together they mean **trace never
+recorded**. The only artifact from the run was a `error-context.md` who photographed the
+`afterAll` page, not the one that failed.
 
-**Suspeito nº 1, não medido e fora do escopo:** `lib/auth/server.ts:34-38`
-descarta o erro de `supabase.auth.getUser()`. Qualquer falha transitória contra
-o GoTrue vira "não está logado" → `redirect("/login")` em silêncio — e `/login`
-põe o logo num `<div>`, não num `<aside>`. A MESMA função trata isso corretamente
-sessenta linhas abaixo, com o comentário "degradar permissão em silêncio é o
-pior desfecho possível". É a doutrina "falhar fechado na ação, **aberto na
-informação**" ferida no primeiro dos três pontos.
+**Suspect #1, unmeasured and out of scope:** `lib/auth/server.ts:34-38`
+discards the `supabase.auth.getUser()` error. Any transient fault against
+GoTrue becomes "not logged in" → `redirect("/login")` silent — and `/login`
+put the logo on `<div>`, not `<aside>`. The SAME function handles this correctly
+sixty lines below, with the comment "degrading permission in silence is the
+worst possible outcome". It is the doctrine "fail closed in action, **open in
+information**" wound in the first of the three points.
 
-**Amostra n=2, com resultados opostos:** no run anterior (`b804e207`) o caso (4)
-PASSOU e quem reprovou foi o (5); entre os dois SHAs há um único commit, e ele
-só toca documentação. Mesmo binário, vermelho diferente. Chamar de
-"determinístico" ou de "flake" com essa amostra seria afirmar sem medir — o que
-falta é o trace, e é o que este commit passa a produzir.
+**Sample n=2, with opposite results:** in the previous run (`b804e207`) case (4)
+PASSED and the one who failed was (5); between the two SHAs there is a single commit, and it
+it only touches documentation. Same binary, different red. Call
+"deterministic" or "flake" with this sample would be stating without measuring — what
+What's missing is the trace, and that's what this commit produces.

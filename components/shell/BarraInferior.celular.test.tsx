@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-const estado = {
+const state = {
   role: "admin" as string | null,
   caminho: "/app/inbox",
 };
@@ -11,7 +11,7 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
     user: { is_platform_admin: false, support: null },
     activeOrg: {
       orgId: "org-1",
-      role: estado.role,
+      role: state.role,
       interface_settings: undefined,
       modulos_ligados: [],
       capacidades_ligadas: [],
@@ -19,22 +19,18 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   }),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
-vi.mock("next/navigation", () => ({ usePathname: () => estado.caminho, useRouter: () => ({ prefetch: vi.fn() }) }));
-// Os contadores leem React Query; a presença deles tem teste próprio. Aqui
-// interessa que a barra os POSICIONE, então viram marcas visíveis.
+vi.mock("next/navigation", () => ({ usePathname: () => state.caminho, useRouter: () => ({ prefetch: vi.fn() }) }));
 vi.mock("@/components/shell/ContadorDaFila", () => ({
-  ContadorDaFila: ({ compacto }: { compacto: boolean }) => (
-    <span data-testid="contador-fila" data-compacto={String(compacto)} />
+  ContadorDaFila: ({ compacto: compact }: { compacto: boolean }) => (
+    <span data-testid="contador-fila" data-compacto={String(compact)} />
   ),
 }));
 vi.mock("@/components/shell/ContadorDeCasos", () => ({
   ContadorDeCasos: () => <span data-testid="contador-casos" />,
 }));
-// A gaveta arrasta o `SidebarContent` inteiro atrás de si. O que se prova dela
-// aqui é que a quinta vaga existe e pede a aparência de aba.
 vi.mock("@/components/shell/MobileSidebar", () => ({
-  GavetaDeNavegacao: ({ comoAba }: { comoAba?: boolean }) => (
-    <button type="button" data-testid="mais" data-como-aba={String(!!comoAba)}>
+  GavetaDeNavegacao: ({ comoAba: asTab }: { comoAba?: boolean }) => (
+    <button type="button" data-testid="mais" data-como-aba={String(!!asTab)}>
       Mais
     </button>
   ),
@@ -42,64 +38,56 @@ vi.mock("@/components/shell/MobileSidebar", () => ({
 
 import { BARRA_INFERIOR, BarraInferior } from "./BarraInferior";
 
-function montar() {
+function mount() {
   return render(<BarraInferior />);
 }
 
-describe("a barra de abas do celular", () => {
-  it("existe só abaixo de `md` — acima dela quem navega é a barra lateral", () => {
-    estado.role = "admin";
-    montar();
-    const barra = screen.getByRole("navigation", { name: "Quick navigation" });
-    expect(barra.className).toContain("md:hidden");
+describe("Mobile tab bar", () => {
+  it("Exists only below `md` — above it the sidebar handles navigation", () => {
+    state.role = "admin";
+    mount();
+    const bar = screen.getByRole("navigation", { name: "Quick navigation" });
+    expect(bar.className).toContain("md:hidden");
   });
 
-  it("cabem quatro abas mais o `Mais`, e não mais que isso", () => {
-    estado.role = "admin";
-    montar();
-    // Cinco vagas: quatro destinos e a gaveta. Numa tela de 360px cada vaga tem
-    // ~72px — a sexta aba não teria onde escrever o rótulo.
+  it("Fits four tabs plus more, and no additional tabs", () => {
+    state.role = "admin";
+    mount();
     expect(screen.getAllByRole("listitem")).toHaveLength(5);
     expect(screen.getByTestId("mais").getAttribute("data-como-aba")).toBe("true");
   });
 
-  it("a aba da conversa continua acesa dentro de `/app/inbox/[id]`", () => {
-    estado.role = "admin";
-    estado.caminho = "/app/inbox/abc-123";
-    montar();
+  it("The conversation tab stays active within `/app/inbox/[id]`", () => {
+    state.role = "admin";
+    state.caminho = "/app/inbox/abc-123";
+    mount();
     const inbox = screen.getByRole("link", { name: /Inbox/ });
-    // Igualdade de caminho apagaria a barra inteira justamente na tela de
-    // conversa, que é onde se passa mais tempo no celular.
     expect(inbox.getAttribute("aria-current")).toBe("page");
-    estado.caminho = "/app/inbox";
+    state.caminho = "/app/inbox";
   });
 
-  it("o contador do Inbox é um PONTO, não um número ao lado do rótulo", () => {
-    estado.role = "admin";
-    montar();
-    // `compacto` é o que troca o número por um ponto de 8px. Numa aba de ~72px o
-    // número não caberia junto do texto.
+  it("Inbox count is a DOT, not a number beside the label", () => {
+    state.role = "admin";
+    mount();
     expect(screen.getByTestId("contador-fila").getAttribute("data-compacto")).toBe("true");
   });
 
-  it("declara a ocupação do rodapé encostada na borda, e não um `bottom` próprio", () => {
+  it("Declares footer occupation against the edge, not its own `bottom`", () => {
     expect(BARRA_INFERIOR.distancia).toBe(0);
     expect(BARRA_INFERIOR.dono).toBe("components/shell/BarraInferior.tsx");
-    montar();
-    const barra = screen.getByRole("navigation", { name: "Quick navigation" });
-    expect(barra.style.bottom).toBe("0px");
+    mount();
+    const barLocal = screen.getByRole("navigation", { name: "Quick navigation" });
+    expect(barLocal.style.bottom).toBe("0px");
   });
 
-  it("NÃO declara piso de altura — senão o desktop reserva rodapé para uma barra invisível", () => {
+  it("Declares NO minimum height — otherwise desktop reserves footer for an invisible bar", () => {
     expect(BARRA_INFERIOR.altura).toBe(0);
   });
 
-  it("sem nenhuma aba visível, a barra não desenha nada", () => {
-    // Papel nulo: ninguém resolveu a organização ainda. Uma barra só com o
-    // "Mais" tomaria altura da tela para repetir o hambúrguer da barra de cima.
-    estado.role = null;
-    const { container } = montar();
+  it("Without visible tabs, the bar renders nothing", () => {
+    state.role = null;
+    const { container } = mount();
     expect(container.firstChild).toBeNull();
-    estado.role = "admin";
+    state.role = "admin";
   });
 });

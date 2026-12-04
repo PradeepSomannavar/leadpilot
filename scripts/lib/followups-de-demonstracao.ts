@@ -1,7 +1,7 @@
-/**
- * As inscrições de follow-up que o seed de demonstração grava — o estado de cada
- * uma e a TRILHA que levou a ele.
- */
+
+
+
+
 import {
   ESPERA_MS,
   NO_ESPERA,
@@ -12,19 +12,19 @@ import {
   PRAZO_DA_RESPOSTA_MS,
 } from "./grafo-de-demonstracao";
 
-/** O ponteiro do fluxo — a política de handoff decide o que um atendimento humano faz com a inscrição. */
+
 export const PONTEIRO_DE_DEMONSTRACAO = {
   name: "Contact follow-up (demo)",
   handoff_policy: "pause",
   trigger_config: { kind: "manual" },
 } as const;
 
-/**
- * Quem gravou o passo. Serve a quem lê (o dossiê distingue motor, pessoa e
- * cliente) e ao teste, que chama a porta real correspondente para reencená-lo.
- */
+
+
+
+
 export type OrigemDoPasso =
-  /** o tick do cron (`followup-flow-worker`, 1×/min) */
+
   | "motor"
   /** o worker que concluiu o envio da mensagem */
   | "envio"
@@ -54,24 +54,24 @@ export interface EstadoDaInscricao {
 export interface InscricaoDeDemonstracao {
   contato: { nome: string; telefone: string };
   estado: EstadoDaInscricao;
-  /** A trilha depende do id da inscrição: a chave de uma reação do motor o carrega. */
-  passos(inscricaoId: string): PassoDeDemonstracao[];
+
+  passos(enrollmentId: string): PassoDeDemonstracao[];
 }
 
-const MINUTO = 60_000;
-const HORA = 60 * MINUTO;
-/** O cron do scheduler bate a cada minuto: é o intervalo entre dois passos do motor. */
-const TICK = MINUTO;
-/** O worker pega o turno enfileirado e conclui o envio em segundos. */
-const ENVIO = 30_000;
+const MINUTE = 60_000;
+const TIME = 60 * MINUTE;
+
+const TICK = MINUTE;
+
+const SEND = 30_000;
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
-/** Monta a trilha passo a passo, no relógio do mundo em que ela aconteceu. */
-class Trilha {
+
+class Trail {
   private relogio: number;
   private dados = 0;
-  private readonly montadores: Array<(inscricaoId: string) => PassoDeDemonstracao> = [];
+  private readonly montadores: Array<(enrollmentIdLocal: string) => PassoDeDemonstracao> = [];
 
   constructor(readonly inicio: number) {
     this.relogio = inicio;
@@ -86,86 +86,86 @@ class Trilha {
   }
 
   passo(
-    origem: Exclude<OrigemDoPasso, "atendimento_humano">,
+    origin: Exclude<OrigemDoPasso, "atendimento_humano">,
     node_id: string,
     event_type: string,
-    depoisDe: number,
-    payload: (quando: number) => Record<string, unknown> = () => ({}),
+    afterOf: number,
+    payload: (when: number) => Record<string, unknown> = () => ({}),
   ): this {
-    this.relogio += depoisDe;
-    const quando = this.relogio;
+    this.relogio += afterOf;
+    const whenLocal = this.relogio;
     const idempotency_key = `${node_id}:${this.dados}`;
     this.dados += 1;
     this.montadores.push(() => ({
-      origem,
+      origem: origin,
       node_id,
       event_type,
-      payload: payload(quando),
+      payload: payload(whenLocal),
       idempotency_key,
-      created_at: iso(quando),
+      created_at: iso(whenLocal),
     }));
     return this;
   }
 
-  atendimentoHumano(node_id: string, depoisDe: number, idDoEvento: string, statusAnterior: string): this {
-    this.relogio += depoisDe;
-    const quando = this.relogio;
-    this.montadores.push((inscricaoId) => ({
+  atendimentoHumano(node_id: string, afterOfLocal: number, idOfEvent: string, statusPrevious: string): this {
+    this.relogio += afterOfLocal;
+    const whenLocal2 = this.relogio;
+    this.montadores.push((enrollmentIdLocal2) => ({
       origem: "atendimento_humano",
       node_id,
       event_type: "handoff_paused",
-      payload: { prior_status: statusAnterior },
-      idempotency_key: `reactivity:${idDoEvento}:${inscricaoId}:handoff_paused`,
-      created_at: iso(quando),
+      payload: { prior_status: statusPrevious },
+      idempotency_key: `reactivity:${idOfEvent}:${enrollmentIdLocal2}:handoff_paused`,
+      created_at: iso(whenLocal2),
     }));
     return this;
   }
 
-  passos(inscricaoId: string): PassoDeDemonstracao[] {
-    return this.montadores.map((montar) => montar(inscricaoId));
+  passos(enrollmentIdLocal3: string): PassoDeDemonstracao[] {
+    return this.montadores.map((build) => build(enrollmentIdLocal3));
   }
 }
 
-/** Início → espera começou. O comum de toda inscrição manual deste fluxo. */
-function comecaAEsperar(inicio: number): Trilha {
-  return new Trilha(inicio)
+
+function startWaiting(start: number): Trail {
+  return new Trail(start)
     .passo("motor", NO_INICIO, "node_advanced", TICK, () => ({ next_node_id: NO_ESPERA }))
     .passo("motor", NO_ESPERA, "wait_started", TICK, (t) => ({ next_eval_at: iso(t + ESPERA_MS) }));
 }
 
-/** ...espera venceu → mensagem enviada → esperando o cliente. */
-function mandaEEsperaResposta(trilha: Trilha): Trilha {
-  return trilha
+
+function sendAndWaitForReply(trail: Trail): Trail {
+  return trail
     .passo("motor", NO_ESPERA, "node_advanced", ESPERA_MS + TICK, () => ({ next_node_id: NO_MENSAGEM }))
     .passo("motor", NO_MENSAGEM, "turn_enqueued", TICK, () => ({
       purpose: "send_message",
       wake_status: "active",
     }))
-    .passo("envio", NO_MENSAGEM, "action_sent", ENVIO)
+    .passo("envio", NO_MENSAGEM, "action_sent", SEND)
     .passo("motor", NO_RESPOSTA, "wait_started", TICK, (t) => ({
       next_eval_at: iso(t + PRAZO_DA_RESPOSTA_MS),
       wake_status: "waiting_reply",
     }));
 }
 
-/** As quatro inscrições, uma por estado que a Fila distingue. */
-export function inscricoesDeDemonstracao(agoraMs: number, idDoEventoDeAtendimento: string): InscricaoDeDemonstracao[] {
-  // Aguardando o relógio: a espera começou há 18 h e vence daqui a ~6 h.
-  const relogio = comecaAEsperar(agoraMs - 18 * HORA);
 
-  // Esperando resposta: a mensagem saiu há ~8 h; o prazo do cliente vence em ~1 dia e meio.
-  const resposta = mandaEEsperaResposta(comecaAEsperar(agoraMs - ESPERA_MS - 8 * HORA));
+export function inscricoesDeDemonstracao(nowMs: number, idOfEventOfCustomerService: string): InscricaoDeDemonstracao[] {
 
-  // Pausado por atendimento: uma pessoa assumiu a conversa durante a espera.
-  const pausado = comecaAEsperar(agoraMs - 10 * HORA).atendimentoHumano(
+  const clock = startWaiting(nowMs - 18 * TIME);
+
+
+  const reply = sendAndWaitForReply(startWaiting(nowMs - ESPERA_MS - 8 * TIME));
+
+
+  const paused = startWaiting(nowMs - 10 * TIME).atendimentoHumano(
     NO_ESPERA,
-    7 * HORA,
-    idDoEventoDeAtendimento,
+    7 * TIME,
+    idOfEventOfCustomerService,
     "active",
   );
 
-  // Concluído: ninguém respondeu no prazo, e o fluxo acabou há ~6 h.
-  const concluido = mandaEEsperaResposta(comecaAEsperar(agoraMs - ESPERA_MS - PRAZO_DA_RESPOSTA_MS - 6 * HORA))
+
+  const completed = sendAndWaitForReply(startWaiting(nowMs - ESPERA_MS - PRAZO_DA_RESPOSTA_MS - 6 * TIME))
     .passo("motor", NO_RESPOSTA, "node_advanced", PRAZO_DA_RESPOSTA_MS + TICK, () => ({ next_node_id: NO_FIM }))
     .passo("motor", NO_FIM, "flow_completed", TICK, () => ({ outcome: "exhausted", cancel_reason: null }));
 
@@ -175,56 +175,56 @@ export function inscricoesDeDemonstracao(agoraMs: number, idDoEventoDeAtendiment
       estado: {
         status: "active",
         current_node_id: NO_ESPERA,
-        steps_taken: relogio.passosDados,
-        next_eval_at: iso(relogio.agora + ESPERA_MS),
+        steps_taken: clock.passosDados,
+        next_eval_at: iso(clock.agora + ESPERA_MS),
         outcome: null,
-        started_at: iso(relogio.inicio),
-        updated_at: iso(relogio.agora),
+        started_at: iso(clock.inicio),
+        updated_at: iso(clock.agora),
         completed_at: null,
       },
-      passos: (id) => relogio.passos(id),
+      passos: (id) => clock.passos(id),
     },
     {
       contato: { nome: "Follow-up · esperando resposta", telefone: "+5511970000102" },
       estado: {
         status: "waiting_reply",
         current_node_id: NO_RESPOSTA,
-        steps_taken: resposta.passosDados,
-        next_eval_at: iso(resposta.agora + PRAZO_DA_RESPOSTA_MS),
+        steps_taken: reply.passosDados,
+        next_eval_at: iso(reply.agora + PRAZO_DA_RESPOSTA_MS),
         outcome: null,
-        started_at: iso(resposta.inicio),
-        updated_at: iso(resposta.agora),
+        started_at: iso(reply.inicio),
+        updated_at: iso(reply.agora),
         completed_at: null,
       },
-      passos: (id) => resposta.passos(id),
+      passos: (id) => reply.passos(id),
     },
     {
       contato: { nome: "Follow-up · pausado por atendimento", telefone: "+5511970000103" },
       estado: {
         status: "paused_handoff",
         current_node_id: NO_ESPERA,
-        steps_taken: pausado.passosDados,
+        steps_taken: paused.passosDados,
         next_eval_at: null,
         outcome: null,
-        started_at: iso(pausado.inicio),
-        updated_at: iso(pausado.agora),
+        started_at: iso(paused.inicio),
+        updated_at: iso(paused.agora),
         completed_at: null,
       },
-      passos: (id) => pausado.passos(id),
+      passos: (id) => paused.passos(id),
     },
     {
       contato: { nome: "Follow-up · concluído", telefone: "+5511970000104" },
       estado: {
         status: "completed",
         current_node_id: NO_FIM,
-        steps_taken: concluido.passosDados,
+        steps_taken: completed.passosDados,
         next_eval_at: null,
         outcome: "exhausted",
-        started_at: iso(concluido.inicio),
-        updated_at: iso(concluido.agora),
-        completed_at: iso(concluido.agora),
+        started_at: iso(completed.inicio),
+        updated_at: iso(completed.agora),
+        completed_at: iso(completed.agora),
       },
-      passos: (id) => concluido.passos(id),
+      passos: (id) => completed.passos(id),
     },
   ];
 }

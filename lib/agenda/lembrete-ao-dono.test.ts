@@ -6,19 +6,18 @@ import type { AvisoDeAgendamentoDb, AvisoDeAgendamentoDeps, ConfigDoAvisoDeAgend
 import { aplicaLembretesAoDono, type CompromissoDoLembrete, type LembreteAoDonoDb } from "./lembrete-ao-dono";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
-const AG = "33333333-3333-4333-8333-333333333333";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
+const APPOINTMENT_ERROR = "33333333-3333-4333-8333-333333333333";
 const H = 60 * 60_000;
-/** Terça, 10/11/2026, 14h em São Paulo. */
-const INICIO = new Date("2026-11-10T17:00:00.000Z");
+const START = new Date("2026-11-10T17:00:00.000Z");
 const MEET = "https://meet.google.com/abc-defg-hij";
 
-type Entrega = EntregaDeAgendamento & { degrau: number; inicio: string; enviado_em: string | null };
+type Delivery = EntregaDeAgendamento & { degrau: number; inicio: string; enviado_em: string | null };
 
-interface Mundo {
+interface World {
   config: ConfigDoAvisoDeAgendamento | null;
   compromisso: CompromissoDoLembrete & { status: string };
-  entregas: Entrega[];
+  entregas: Delivery[];
   enviadas: string[];
   para: string[];
   anonimizado: boolean;
@@ -26,23 +25,23 @@ interface Mundo {
   pacing: DecisaoDePacing;
 }
 
-let mundo: Mundo;
+let world: World;
 let seq = 0;
 
-function novoMundo(): Mundo {
+function newWorld(): World {
   return {
     config: {
       organization_id: ORG,
-      channel_session_id: CANAL,
+      channel_session_id: CHANNEL,
       telefone_destino: "+5519971636881",
       grupo_destino: null,
       ligado: true,
       lembrar_antes: true,
     },
     compromisso: {
-      id: AG,
+      id: APPOINTMENT_ERROR,
       status: "confirmed",
-      starts_at: INICIO.toISOString(),
+      starts_at: START.toISOString(),
       created_at: "2026-11-06T13:00:00.000Z",
       starts_at_marked_at: null,
       contact_id: "c1",
@@ -57,58 +56,58 @@ function novoMundo(): Mundo {
     enviadas: [],
     para: [],
     anonimizado: false,
-    canal: { id: CANAL, status: "WORKING", archived_at: null, aceitaMensagemLivre: true },
+    canal: { id: CHANNEL, status: "WORKING", archived_at: null, aceitaMensagemLivre: true },
     pacing: { liberado: true },
   };
 }
 
-function dbDoAviso(agora: Date): AvisoDeAgendamentoDb {
-  const nada = async () => {
+function noticeDb(now: Date): AvisoDeAgendamentoDb {
+  const nothing = async () => {
     throw new Error("não usado pelo lembrete");
   };
   return {
-    carregaCanal: async () => mundo.canal,
+    carregaCanal: async () => world.canal,
     destinoEhDaPropriaOrganizacao: async () => false,
-    contatoAnonimizado: async () => mundo.anonimizado,
+    contatoAnonimizado: async () => world.anonimizado,
     nomeDoContato: async () => "Maria Souza",
     marcaDaOrganizacao: async () => ({ nome: "Ricardo Mendes", idioma: "en" }),
-    carregaConfig: async () => mundo.config,
+    carregaConfig: async () => world.config,
     fusoDaOrganizacao: async () => "America/Sao_Paulo",
-    carregaAgendamento: nada,
+    carregaAgendamento: nothing,
     nomeDoServico: async () => "Sales meeting",
     nomeDoProfissional: async () => null,
-    reivindicaAviso: nada,
-    reivindicaResumo: nada,
+    reivindicaAviso: nothing,
+    reivindicaResumo: nothing,
     atualizaEntrega: async (_o, id, patch) => {
-      const e = mundo.entregas.find((x) => x.id === id);
-      if (e) Object.assign(e, patch, { updated_at: agora.toISOString() });
+      const e = world.entregas.find((x) => x.id === id);
+      if (e) Object.assign(e, patch, { updated_at: now.toISOString() });
     },
-    cancelaPendentesDoAgendamento: nada,
-    houveAvisoEnviado: nada,
-    agendaEntre: nada,
-    represadasParaOResumo: nada,
-    marcaNoResumo: nada,
+    cancelaPendentesDoAgendamento: nothing,
+    houveAvisoEnviado: nothing,
+    agendaEntre: nothing,
+    represadasParaOResumo: nothing,
+    marcaNoResumo: nothing,
   };
 }
 
-function dbDoLembrete(agora: Date): LembreteAoDonoDb {
+function reminderDb(now: Date): LembreteAoDonoDb {
   return {
-    compromissosALembrar: async (_o, desde, ate) => {
-      const c = mundo.compromisso;
+    compromissosALembrar: async (_o, since, until) => {
+      const c = world.compromisso;
       const t = Date.parse(c.starts_at);
-      return c.status === "confirmed" && t > desde.getTime() && t <= ate.getTime() ? [c] : [];
+      return c.status === "confirmed" && t > since.getTime() && t <= until.getTime() ? [c] : [];
     },
-    lembretesDoCompromisso: async (_o, id, alvo) =>
-      mundo.entregas
-        .filter((e) => e.appointment_id === id && e.alvo === alvo)
+    lembretesDoCompromisso: async (_o, id, target) =>
+      world.entregas
+        .filter((e) => e.appointment_id === id && e.alvo === target)
         .map((e) => ({ degrau: e.degrau, inicio: e.inicio, status: e.status, enviadoEm: e.enviado_em })),
     reivindicaLembrete: async (e) => {
-      const ja = mundo.entregas.find(
+      const already = world.entregas.find(
         (x) => x.appointment_id === e.appointmentId && x.alvo === e.alvo && x.degrau === e.degrau && x.inicio === e.inicio,
       );
-      if (ja) return { criada: false, entrega: ja };
+      if (already) return { criada: false, entrega: already };
       seq += 1;
-      const nova: Entrega = {
+      const newValue: Delivery = {
         id: `e${seq}`,
         organization_id: ORG,
         appointment_id: e.appointmentId,
@@ -117,20 +116,20 @@ function dbDoLembrete(agora: Date): LembreteAoDonoDb {
         destino: e.destino,
         status: "pendente",
         tentativas: 0,
-        created_at: agora.toISOString(),
+        created_at: now.toISOString(),
         updated_at: "2000-01-01T00:00:00.000Z",
         degrau: e.degrau,
         inicio: e.inicio,
         enviado_em: null,
       };
-      mundo.entregas.push(nova);
-      return { criada: true, entrega: nova };
+      world.entregas.push(newValue);
+      return { criada: true, entrega: newValue };
     },
     cancelaLembretesOrfaos: async () => {
       let n = 0;
-      for (const e of mundo.entregas) {
+      for (const e of world.entregas) {
         if (e.status !== "pendente") continue;
-        const c = mundo.compromisso;
+        const c = world.compromisso;
         if (c.status !== "confirmed" || Date.parse(c.starts_at) !== Date.parse(e.inicio)) {
           e.status = "cancelado";
           n += 1;
@@ -141,161 +140,159 @@ function dbDoLembrete(agora: Date): LembreteAoDonoDb {
   };
 }
 
-function rodada(agora: Date) {
+function run(now: Date) {
   const deps: Omit<AvisoDeAgendamentoDeps, "origemDoDreno"> = {
-    db: dbDoAviso(agora),
+    db: noticeDb(now),
     transporte: {
       configurado: async () => true,
       resolveDestino: async (_o, _c, tel) => `${tel.replace("+", "")}@c.us`,
       envia: async (_o, _c, to, body) => {
-        mundo.enviadas.push(body);
-        mundo.para.push(to);
-        return { externalId: `x${mundo.enviadas.length}` };
+        world.enviadas.push(body);
+        world.para.push(to);
+        return { externalId: `x${world.enviadas.length}` };
       },
     },
-    pacing: { decide: async () => mundo.pacing, registraEnvio: async () => undefined },
-    clock: () => agora,
+    pacing: { decide: async () => world.pacing, registraEnvio: async () => undefined },
+    clock: () => now,
     audita: () => undefined,
   };
-  return aplicaLembretesAoDono(deps, dbDoLembrete(agora), ORG);
+  return aplicaLembretesAoDono(deps, reminderDb(now), ORG);
 }
 
 beforeEach(() => {
-  mundo = novoMundo();
+  world = newWorld();
 });
 
-describe("lembrete ao dono — 24 h e 1 h antes, com o link", () => {
-  it("24 h antes: sai UM lembrete para o número do aviso, com o link do Meet e a hora de São Paulo", async () => {
-    const r = await rodada(new Date(INICIO.getTime() - 24 * H + 5 * 60_000));
+describe("owner reminder — 24 h and 1 h before, with the link", () => {
+  it("24 h before: sends ONE reminder to the notice number with the Meet link and São Paulo time", async () => {
+    const r = await run(new Date(START.getTime() - 24 * H + 5 * 60_000));
     expect(r.enviados).toBe(1);
-    expect(mundo.para).toEqual(["5519971636881@c.us"]);
-    expect(mundo.enviadas[0]).toContain("appointment reminder in 1 day");
-    expect(mundo.enviadas[0]).toContain(`Meeting link: ${MEET}`);
-    expect(mundo.enviadas[0]).toContain("Maria");
-    // 17:00 UTC = 14:00 em São Paulo: o texto nunca mostra o UTC.
-    expect(mundo.enviadas[0]).toMatch(/14:00/);
+    expect(world.para).toEqual(["5519971636881@c.us"]);
+    expect(world.enviadas[0]).toContain("appointment reminder in 1 day");
+    expect(world.enviadas[0]).toContain(`Meeting link: ${MEET}`);
+    expect(world.enviadas[0]).toContain("Maria");
+    expect(world.enviadas[0]).toMatch(/14:00/);
   });
 
-  it("1 h antes: sai o segundo lembrete; a véspera não se repete", async () => {
-    await rodada(new Date(INICIO.getTime() - 24 * H + 5 * 60_000));
-    await rodada(new Date(INICIO.getTime() - 55 * 60_000));
-    expect(mundo.enviadas).toHaveLength(2);
-    expect(mundo.enviadas[1]).toContain("in 1 hour");
-    expect(mundo.enviadas[1]).toContain(MEET);
+  it("1 h before: sends the second reminder; the previous-day reminder does not repeat", async () => {
+    await run(new Date(START.getTime() - 24 * H + 5 * 60_000));
+    await run(new Date(START.getTime() - 55 * 60_000));
+    expect(world.enviadas).toHaveLength(2);
+    expect(world.enviadas[1]).toContain("in 1 hour");
+    expect(world.enviadas[1]).toContain(MEET);
   });
 
-  it("sem aviso em dobro: duas rodadas no mesmo degrau enviam UMA vez", async () => {
-    const agora = new Date(INICIO.getTime() - 50 * 60_000);
-    await rodada(agora);
-    await rodada(new Date(agora.getTime() + 10 * 60_000));
-    expect(mundo.enviadas).toHaveLength(1);
-    expect(mundo.entregas.filter((e) => e.status === "enviado")).toHaveLength(1);
+  it("no duplicate notice: two runs on the same step send ONCE", async () => {
+    const now = new Date(START.getTime() - 50 * 60_000);
+    await run(now);
+    await run(new Date(now.getTime() + 10 * 60_000));
+    expect(world.enviadas).toHaveLength(1);
+    expect(world.entregas.filter((e) => e.status === "enviado")).toHaveLength(1);
   });
 
-  it("os dois degraus vencidos juntos saem como UM lembrete (o de 1 h)", async () => {
-    mundo.compromisso.created_at = new Date(INICIO.getTime() - 26 * H).toISOString();
-    await rodada(new Date(INICIO.getTime() - 40 * 60_000));
-    await rodada(new Date(INICIO.getTime() - 30 * 60_000));
-    expect(mundo.enviadas).toHaveLength(1);
-    expect(mundo.enviadas[0]).toContain("in 1 hour");
+  it("both overdue steps send as ONE reminder (the 1 h step)", async () => {
+    world.compromisso.created_at = new Date(START.getTime() - 26 * H).toISOString();
+    await run(new Date(START.getTime() - 40 * 60_000));
+    await run(new Date(START.getTime() - 30 * 60_000));
+    expect(world.enviadas).toHaveLength(1);
+    expect(world.enviadas[0]).toContain("in 1 hour");
   });
 });
 
-describe("lembrete ao dono — desligado não envia", () => {
-  it("sem `lembrar_antes` nada sai, mesmo com o aviso de agendamento ligado", async () => {
-    mundo.config = { ...mundo.config!, lembrar_antes: false };
-    const r = await rodada(new Date(INICIO.getTime() - 55 * 60_000));
+describe("owner reminder — disabled does not send", () => {
+  it("without `lembrar_antes` nothing sends even with appointment notices enabled", async () => {
+    world.config = { ...world.config!, lembrar_antes: false };
+    const r = await run(new Date(START.getTime() - 55 * 60_000));
     expect(r.enviados).toBe(0);
     expect(r.desfechos.sem_configuracao).toBe(1);
-    expect(mundo.enviadas).toEqual([]);
+    expect(world.enviadas).toEqual([]);
   });
 
-  it("com o aviso de agendamento desligado nada sai", async () => {
-    mundo.config = { ...mundo.config!, ligado: false };
-    await rodada(new Date(INICIO.getTime() - 55 * 60_000));
-    expect(mundo.enviadas).toEqual([]);
+  it("with appointment notices disabled nothing sends", async () => {
+    world.config = { ...world.config!, ligado: false };
+    await run(new Date(START.getTime() - 55 * 60_000));
+    expect(world.enviadas).toEqual([]);
   });
 });
 
-describe("lembrete ao dono — link do Meet ainda pendente", () => {
-  it("espera o link sem reivindicar o degrau; quando fica pronto, sai COM o link", async () => {
-    mundo.compromisso.meeting_state = "pending";
-    mundo.compromisso.meeting_url = null;
-    const r = await rodada(new Date(INICIO.getTime() - 55 * 60_000));
+describe("owner reminder — Meet link still pending", () => {
+  it("waits for the link without claiming the step; once ready sends WITH the link", async () => {
+    world.compromisso.meeting_state = "pending";
+    world.compromisso.meeting_url = null;
+    const r = await run(new Date(START.getTime() - 55 * 60_000));
     expect(r.enviados).toBe(0);
-    expect(mundo.entregas).toHaveLength(0);
+    expect(world.entregas).toHaveLength(0);
 
-    mundo.compromisso.meeting_state = "ready";
-    mundo.compromisso.meeting_url = MEET;
-    await rodada(new Date(INICIO.getTime() - 45 * 60_000));
-    expect(mundo.enviadas).toHaveLength(1);
-    expect(mundo.enviadas[0]).toContain(MEET);
+    world.compromisso.meeting_state = "ready";
+    world.compromisso.meeting_url = MEET;
+    await run(new Date(START.getTime() - 45 * 60_000));
+    expect(world.enviadas).toHaveLength(1);
+    expect(world.enviadas[0]).toContain(MEET);
   });
 
-  it("a 15 min do início sai mesmo sem link, dizendo onde ele está", async () => {
-    mundo.compromisso.meeting_state = "pending";
-    mundo.compromisso.meeting_url = null;
-    await rodada(new Date(INICIO.getTime() - 14 * 60_000));
-    expect(mundo.enviadas).toHaveLength(1);
-    expect(mundo.enviadas[0]).toContain("The Google Meet link is still being created; it appears in the event on your Google Calendar.");
-    expect(mundo.enviadas[0]).not.toContain("https://");
+  it("15 min before start sends even without a link, stating where it is", async () => {
+    world.compromisso.meeting_state = "pending";
+    world.compromisso.meeting_url = null;
+    await run(new Date(START.getTime() - 14 * 60_000));
+    expect(world.enviadas).toHaveLength(1);
+    expect(world.enviadas[0]).toContain("The Google Meet link is still being created; it appears in the event on your Google Calendar.");
+    expect(world.enviadas[0]).not.toContain("https://");
   });
 });
 
-describe("lembrete ao dono — cancelamento e remarcação", () => {
-  it("compromisso cancelado não é lembrado, e o lembrete pendente dele é cancelado", async () => {
-    mundo.pacing = { liberado: false, motivo: "espacamento", liberaEm: new Date(INICIO.getTime()) } as DecisaoDePacing;
-    await rodada(new Date(INICIO.getTime() - 55 * 60_000));
-    expect(mundo.entregas[0]?.status).toBe("pendente");
+describe("owner reminder — cancellation and rescheduling", () => {
+  it("a cancelled appointment is not reminded and its pending reminder is cancelled", async () => {
+    world.pacing = { liberado: false, motivo: "espacamento", liberaEm: new Date(START.getTime()) } as DecisaoDePacing;
+    await run(new Date(START.getTime() - 55 * 60_000));
+    expect(world.entregas[0]?.status).toBe("pendente");
 
-    mundo.compromisso.status = "cancelled";
-    mundo.pacing = { liberado: true };
-    const r = await rodada(new Date(INICIO.getTime() - 45 * 60_000));
+    world.compromisso.status = "cancelled";
+    world.pacing = { liberado: true };
+    const r = await run(new Date(START.getTime() - 45 * 60_000));
     expect(r.desfechos.cancelados_por_mudanca).toBe(1);
-    expect(mundo.entregas[0]?.status).toBe("cancelado");
-    expect(mundo.enviadas).toEqual([]);
+    expect(world.entregas[0]?.status).toBe("cancelado");
+    expect(world.enviadas).toEqual([]);
   });
 
-  it("remarcado para outro dia: a data nova ganha os próprios lembretes", async () => {
-    await rodada(new Date(INICIO.getTime() - 24 * H + 5 * 60_000));
-    const novo = new Date(INICIO.getTime() + 48 * H);
-    mundo.compromisso.starts_at = novo.toISOString();
-    mundo.compromisso.starts_at_marked_at = new Date(INICIO.getTime() - 20 * H).toISOString();
-    await rodada(new Date(novo.getTime() - 24 * H + 5 * 60_000));
-    await rodada(new Date(novo.getTime() - 55 * 60_000));
-    expect(mundo.enviadas).toHaveLength(3);
-    expect(mundo.enviadas[1]).toMatch(/Thu, 11\/12/);
+  it("rescheduled to another day: the new date receives its own reminders", async () => {
+    await run(new Date(START.getTime() - 24 * H + 5 * 60_000));
+    const newValueLocal = new Date(START.getTime() + 48 * H);
+    world.compromisso.starts_at = newValueLocal.toISOString();
+    world.compromisso.starts_at_marked_at = new Date(START.getTime() - 20 * H).toISOString();
+    await run(new Date(newValueLocal.getTime() - 24 * H + 5 * 60_000));
+    await run(new Date(newValueLocal.getTime() - 55 * 60_000));
+    expect(world.enviadas).toHaveLength(3);
+    expect(world.enviadas[1]).toMatch(/Thu, 11\/12/);
   });
 
-  it("empurrado 30 min logo depois da véspera: não manda outra véspera em seguida", async () => {
-    const primeira = new Date(INICIO.getTime() - 24 * H + 5 * 60_000);
-    await rodada(primeira);
-    mundo.compromisso.starts_at = new Date(INICIO.getTime() + 30 * 60_000).toISOString();
-    mundo.compromisso.starts_at_marked_at = new Date(primeira.getTime() + 60_000).toISOString();
-    await rodada(new Date(primeira.getTime() + 40 * 60_000));
-    expect(mundo.enviadas).toHaveLength(1);
-  });
-});
-
-describe("lembrete ao dono — fuso e madrugada", () => {
-  it("na madrugada de São Paulo não reivindica nada; às 7h o lembrete ainda vencido sai", async () => {
-    // Reunião às 8h (11:00 UTC); o degrau de 1 h vence às 7h, o de 1 dia às 8h da véspera.
-    const cedo = new Date("2026-11-10T11:00:00.000Z");
-    mundo.compromisso.starts_at = cedo.toISOString();
-    mundo.compromisso.degraus = [120];
-    await rodada(new Date("2026-11-10T09:30:00.000Z")); // 6h30 em SP
-    expect(mundo.entregas).toHaveLength(0);
-    await rodada(new Date("2026-11-10T10:05:00.000Z")); // 7h05 em SP
-    expect(mundo.enviadas).toHaveLength(1);
-    expect(mundo.enviadas[0]).toMatch(/08:00/);
+  it("moved 30 min just after the previous-day reminder: does not immediately send another", async () => {
+    const first = new Date(START.getTime() - 24 * H + 5 * 60_000);
+    await run(first);
+    world.compromisso.starts_at = new Date(START.getTime() + 30 * 60_000).toISOString();
+    world.compromisso.starts_at_marked_at = new Date(first.getTime() + 60_000).toISOString();
+    await run(new Date(first.getTime() + 40 * 60_000));
+    expect(world.enviadas).toHaveLength(1);
   });
 });
 
-describe("lembrete ao dono — LGPD", () => {
-  it("titular anonimizado: a entrega é cancelada e nada sai", async () => {
-    mundo.anonimizado = true;
-    await rodada(new Date(INICIO.getTime() - 55 * 60_000));
-    expect(mundo.enviadas).toEqual([]);
-    expect(mundo.entregas[0]?.status).toBe("cancelado");
+describe("owner reminder — timezone and overnight period", () => {
+  it("claims nothing overnight in São Paulo; at 07:00 the still-due reminder sends", async () => {
+    const early = new Date("2026-11-10T11:00:00.000Z");
+    world.compromisso.starts_at = early.toISOString();
+    world.compromisso.degraus = [120];
+    await run(new Date("2026-11-10T09:30:00.000Z"));
+    expect(world.entregas).toHaveLength(0);
+    await run(new Date("2026-11-10T10:05:00.000Z"));
+    expect(world.enviadas).toHaveLength(1);
+    expect(world.enviadas[0]).toMatch(/08:00/);
+  });
+});
+
+describe("owner reminder — LGPD", () => {
+  it("anonymized data subject: cancels delivery and sends nothing", async () => {
+    world.anonimizado = true;
+    await run(new Date(START.getTime() - 55 * 60_000));
+    expect(world.enviadas).toEqual([]);
+    expect(world.entregas[0]?.status).toBe("cancelado");
   });
 });

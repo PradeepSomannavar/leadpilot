@@ -5,38 +5,32 @@ export interface NuvemshopProductVariant {
   sku?: string;
 }
 
-/**
- * A API de produtos da Nuvemshop devolve os textos por idioma da loja
- * (`{ "pt": "...", "es": "..." }`) — o nome E a descrição.
- */
-type TextoPorIdioma = string | Partial<Record<string, string | null>>;
+
+type TextByLanguage = string | Partial<Record<string, string | null>>;
 
 export interface NuvemshopProduct {
   id: string;
-  name: TextoPorIdioma;
-  description?: TextoPorIdioma | null;
+  name: TextByLanguage;
+  description?: TextByLanguage | null;
   price?: string;
   sku?: string;
   permalink?: string;
   variants?: NuvemshopProductVariant[];
-  categories?: Array<{ name: TextoPorIdioma }>;
+  categories?: Array<{ name: TextByLanguage }>;
 }
 
 function stripHtml(html: string): string {
   return html.replace(/<[^>]+>/g, " ").replace(/\s{2,}/g, " ").trim();
 }
 
-/**
- * Português primeiro; loja só em espanhol ou inglês cai no primeiro idioma
- * preenchido, em vez de sair vazia.
- */
-function resolveName(texto: TextoPorIdioma | null | undefined): string {
-  if (!texto) return "";
-  if (typeof texto === "string") return texto;
-  const pt = texto.pt;
+
+function resolveName(text: TextByLanguage | null | undefined): string {
+  if (!text) return "";
+  if (typeof text === "string") return text;
+  const pt = text.pt;
   if (typeof pt === "string" && pt.trim()) return pt;
-  for (const valor of Object.values(texto)) {
-    if (typeof valor === "string" && valor.trim()) return valor;
+  for (const value of Object.values(text)) {
+    if (typeof value === "string" && value.trim()) return value;
   }
   return "";
 }

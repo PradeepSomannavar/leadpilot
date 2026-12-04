@@ -32,7 +32,7 @@ function sql(script: string): string {
   ).trim();
 }
 
-function countAs(userId: string, countQuery: string): number {
+function count(userId: string, countQuery: string): number {
   const out = sql(`
     set role authenticated;
     select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);
@@ -46,17 +46,17 @@ function countAs(userId: string, countQuery: string): number {
   return Number(last);
 }
 
-// UUIDs próprios, para este arquivo e o rls-isolation não disputarem as mesmas
-// linhas quando rodarem na mesma base.
-const ORG_A = "ca1e0da2-0000-4000-8000-00000000000a";
+
+
+const ORG = "ca1e0da2-0000-4000-8000-00000000000a";
 const ORG_B = "ca1e0da2-0000-4000-8000-00000000000b";
-const AGENT_A = "ca1e0da2-1111-4000-8000-00000000000a";
-const VIEWER_A = "ca1e0da2-1111-4000-8000-00000000000c";
-const MANAGER_A = "ca1e0da2-1111-4000-8000-00000000000d";
+const AGENT = "ca1e0da2-1111-4000-8000-00000000000a";
+const VIEWER = "ca1e0da2-1111-4000-8000-00000000000c";
+const MANAGER = "ca1e0da2-1111-4000-8000-00000000000d";
 const AGENT_B = "ca1e0da2-1111-4000-8000-00000000000b";
 
-/** As tabelas tenant-aware da agenda. */
-const TABELAS_DA_AGENDA = [
+
+const TABLES_OF_CALENDAR = [
   "calendar_event_types",
   "calendar_appointments",
   "calendar_availability_exceptions",
@@ -75,21 +75,21 @@ beforeAll(() => {
 
   sql(`
     insert into auth.users (id, email) values
-      ('${AGENT_A}',   'agenda-agent-a@invariant.test'),
-      ('${VIEWER_A}',  'agenda-viewer-a@invariant.test'),
-      ('${MANAGER_A}', 'agenda-mgr-a@invariant.test'),
+      ('${AGENT}',   'agenda-agent-a@invariant.test'),
+      ('${VIEWER}',  'agenda-viewer-a@invariant.test'),
+      ('${MANAGER}', 'agenda-mgr-a@invariant.test'),
       ('${AGENT_B}',   'agenda-agent-b@invariant.test')
       on conflict (id) do nothing;
 
     insert into public.organizations (id, slug, legal_name, display_name) values
-      ('${ORG_A}', 'agenda-inv-a', 'Agenda Invariant A', 'Agenda A'),
+      ('${ORG}', 'agenda-inv-a', 'Agenda Invariant A', 'Agenda A'),
       ('${ORG_B}', 'agenda-inv-b', 'Agenda Invariant B', 'Agenda B')
       on conflict (id) do nothing;
 
     insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
-      ('${AGENT_A}',   '${ORG_A}', 'agent',   now()),
-      ('${VIEWER_A}',  '${ORG_A}', 'viewer',  now()),
-      ('${MANAGER_A}', '${ORG_A}', 'manager', now()),
+      ('${AGENT}',   '${ORG}', 'agent',   now()),
+      ('${VIEWER}',  '${ORG}', 'viewer',  now()),
+      ('${MANAGER}', '${ORG}', 'manager', now()),
       ('${AGENT_B}',   '${ORG_B}', 'agent',   now())
       on conflict do nothing;
 
@@ -98,20 +98,20 @@ beforeAll(() => {
     -- cada lado, de propósito: é o que prova que o dono lê a própria.
     insert into public.calendar_event_types (organization_id, name, slug, category, duration_minutes)
     select v.org, 'Consulta do invariante', 'consulta-invariante', 'consulta', 30
-      from (values ('${ORG_A}'::uuid, '${AGENT_A}'::uuid), ('${ORG_B}'::uuid, '${AGENT_B}'::uuid)) as v(org, dono)
+      from (values ('${ORG}'::uuid, '${AGENT}'::uuid), ('${ORG_B}'::uuid, '${AGENT_B}'::uuid)) as v(org, dono)
      where not exists (select 1 from public.calendar_event_types t where t.organization_id = v.org);
 
     insert into public.calendar_appointments
       (organization_id, title, starts_at, ends_at, owner_user_id, status)
     select v.org, 'Compromisso do invariante',
            now() + interval '2 days', now() + interval '2 days 30 minutes', v.dono, 'confirmed'
-      from (values ('${ORG_A}'::uuid, '${AGENT_A}'::uuid), ('${ORG_B}'::uuid, '${AGENT_B}'::uuid)) as v(org, dono)
+      from (values ('${ORG}'::uuid, '${AGENT}'::uuid), ('${ORG_B}'::uuid, '${AGENT_B}'::uuid)) as v(org, dono)
      where not exists (select 1 from public.calendar_appointments a where a.organization_id = v.org);
 
     insert into public.calendar_availability_exceptions
       (organization_id, user_id, exception_date, is_unavailable, reason)
     select v.org, v.dono, current_date + 3, true, 'feriado do invariante'
-      from (values ('${ORG_A}'::uuid, '${AGENT_A}'::uuid), ('${ORG_B}'::uuid, '${AGENT_B}'::uuid)) as v(org, dono)
+      from (values ('${ORG}'::uuid, '${AGENT}'::uuid), ('${ORG_B}'::uuid, '${AGENT_B}'::uuid)) as v(org, dono)
      where not exists (select 1 from public.calendar_availability_exceptions e where e.organization_id = v.org);
 
     insert into public.calendar_connections
@@ -119,14 +119,14 @@ beforeAll(() => {
        oauth_access_token_encrypted, token_expires_at)
     select v.org, v.dono, 'google_calendar', 'agenda-' || v.org || '@invariant.test', 'healthy',
            public.fn_encrypt_oauth('token-sintetico-do-invariante'), now() + interval '1 hour'
-      from (values ('${ORG_A}'::uuid, '${AGENT_A}'::uuid), ('${ORG_B}'::uuid, '${AGENT_B}'::uuid)) as v(org, dono)
+      from (values ('${ORG}'::uuid, '${AGENT}'::uuid), ('${ORG_B}'::uuid, '${AGENT_B}'::uuid)) as v(org, dono)
      where not exists (select 1 from public.calendar_connections c where c.organization_id = v.org);
 
     insert into public.calendar_connection_calendars
       (organization_id, connection_id, external_calendar_id, name, is_primary, is_destination)
     select c.organization_id, c.id, 'primary', 'Agenda principal', true, true
       from public.calendar_connections c
-     where c.organization_id in ('${ORG_A}', '${ORG_B}')
+     where c.organization_id in ('${ORG}', '${ORG_B}')
        and not exists (
          select 1 from public.calendar_connection_calendars k where k.connection_id = c.id
        );
@@ -138,101 +138,101 @@ beforeAll(() => {
            'Compromisso que veio de fora',
            now() + interval '3 days', now() + interval '3 days 1 hour'
       from public.calendar_connections c
-     where c.organization_id in ('${ORG_A}', '${ORG_B}')
+     where c.organization_id in ('${ORG}', '${ORG_B}')
        and not exists (
          select 1 from public.calendar_external_events x where x.connection_id = c.id
        );
 
     insert into public.calendar_locations (organization_id, address)
     select v.org, 'Sala do invariante'
-      from (values ('${ORG_A}'::uuid), ('${ORG_B}'::uuid)) as v(org)
+      from (values ('${ORG}'::uuid), ('${ORG_B}'::uuid)) as v(org)
      where not exists (select 1 from public.calendar_locations l where l.organization_id = v.org);
   `);
 });
 
-describe("agenda — isolamento entre organizações", () => {
-  // O controle positivo vem PRIMEIRO de propósito: sem ele, quebrar a feature
-  // inteira deixaria as asserções de isolamento verdes por ausência de dado.
+describe("agenda — isolation between organizations", () => {
+
+
   it.each(["calendar_event_types", "calendar_appointments", "calendar_availability_exceptions", "calendar_connection_calendars", "calendar_external_events", "calendar_locations"])(
-    "o agent da org A lê a própria org em %s (controle positivo)",
-    (tabela) => {
-      const proprias = countAs(
-        AGENT_A,
-        `select count(*) from public.${tabela} where organization_id = '${ORG_A}';`,
+    "the agent from org A reads its own org at %s (positive control)",
+    (table) => {
+      const own = count(
+        AGENT,
+        `select count(*) from public.${table} where organization_id = '${ORG}';`,
       );
-      expect(proprias).toBeGreaterThan(0);
+      expect(own).toBeGreaterThan(0);
     },
   );
 
-  it.each(TABELAS_DA_AGENDA)("o agent da org A lê ZERO linhas da org B em %s", (tabela) => {
-    const vizinha = countAs(
-      AGENT_A,
-      `select count(*) from public.${tabela} where organization_id = '${ORG_B}';`,
+  it.each(TABLES_OF_CALENDAR)("the agent from org A reads ZERO lines from org B in %s", (table) => {
+    const neighbor = count(
+      AGENT,
+      `select count(*) from public.${table} where organization_id = '${ORG_B}';`,
     );
-    expect(vizinha).toBe(0);
+    expect(neighbor).toBe(0);
   });
 
-  it.each(TABELAS_DA_AGENDA)("o agent da org B lê ZERO linhas da org A em %s", (tabela) => {
-    const vizinha = countAs(
+  it.each(TABLES_OF_CALENDAR)("the agent from org B reads ZERO lines from org A in %s", (table) => {
+    const neighbor = count(
       AGENT_B,
-      `select count(*) from public.${tabela} where organization_id = '${ORG_A}';`,
+      `select count(*) from public.${table} where organization_id = '${ORG}';`,
     );
-    expect(vizinha).toBe(0);
+    expect(neighbor).toBe(0);
   });
 });
 
-describe("calendar_connections — o gate de papel que as outras cinco não têm", () => {
-  it("o DONO da conexão lê a própria, mesmo sendo `agent`", () => {
-    const minhas = countAs(
-      AGENT_A,
+describe("calendar_connections — the paper gate that the other five don't have", () => {
+  it("the OWNER of the connection reads its own, even though it is `agent`", () => {
+    const my = count(
+      AGENT,
       `select count(*) from public.calendar_connections
-        where organization_id = '${ORG_A}' and user_id = '${AGENT_A}';`,
+        where organization_id = '${ORG}' and user_id = '${AGENT}';`,
     );
-    expect(minhas).toBeGreaterThan(0);
+    expect(my).toBeGreaterThan(0);
   });
 
-  it("o manager da org A lê a conexão de OUTRA pessoa da org", () => {
-    const doColega = countAs(
-      MANAGER_A,
+  it("the manager of org A reads the connection of ANOTHER person in org", () => {
+    const ofColleague = count(
+      MANAGER,
       `select count(*) from public.calendar_connections
-        where organization_id = '${ORG_A}' and user_id = '${AGENT_A}';`,
+        where organization_id = '${ORG}' and user_id = '${AGENT}';`,
     );
-    expect(doColega).toBeGreaterThan(0);
+    expect(ofColleague).toBeGreaterThan(0);
   });
 
-  it("o viewer da org A NÃO lê a conexão de outra pessoa — nem o e-mail da conta", () => {
-    const doColega = countAs(
-      VIEWER_A,
+  it("org A's viewer does NOT read someone else's connection — nor their account email", () => {
+    const ofColleague = count(
+      VIEWER,
       `select count(*) from public.calendar_connections
-        where organization_id = '${ORG_A}' and user_id = '${AGENT_A}';`,
+        where organization_id = '${ORG}' and user_id = '${AGENT}';`,
     );
-    expect(doColega).toBe(0);
+    expect(ofColleague).toBe(0);
   });
 
-  it("o viewer LÊ o resto da agenda da própria org — o gate é só da conexão", () => {
-    const agenda = countAs(
-      VIEWER_A,
-      `select count(*) from public.calendar_appointments where organization_id = '${ORG_A}';`,
+  it("the viewer READS the rest of the org's own agenda — the gate is only for the connection", () => {
+    const calendar = count(
+      VIEWER,
+      `select count(*) from public.calendar_appointments where organization_id = '${ORG}';`,
     );
-    expect(agenda).toBeGreaterThan(0);
+    expect(calendar).toBeGreaterThan(0);
   });
 });
 
-describe("agenda — o token nunca fica em claro", () => {
-  it("o access_token gravado NÃO contém o texto original", () => {
-    const emClaro = sql(`
+describe("agenda — the token is never clear", () => {
+  it("the recorded access_token does NOT contain the original text", () => {
+    const inLight = sql(`
       select count(*) from public.calendar_connections
-       where organization_id = '${ORG_A}'
+       where organization_id = '${ORG}'
          and position('token-sintetico-do-invariante' in encode(oauth_access_token_encrypted, 'escape')) > 0;
     `);
-    expect(Number(emClaro)).toBe(0);
+    expect(Number(inLight)).toBe(0);
   });
 
-  it("e ainda assim decifra de volta, com a chave (senão a cifra não serve)", () => {
+  it("and still decrypt it back, with the key (otherwise the cipher is useless)", () => {
     const devolta = sql(`
       select public.fn_decrypt_oauth(oauth_access_token_encrypted)
         from public.calendar_connections
-       where organization_id = '${ORG_A}' limit 1;
+       where organization_id = '${ORG}' limit 1;
     `);
     expect(devolta).toBe("token-sintetico-do-invariante");
   });

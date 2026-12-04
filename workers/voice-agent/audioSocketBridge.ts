@@ -5,81 +5,81 @@ import type { Socket } from "node:net";
 import { pcm16ToUlaw, ulawToPcm16 } from "@/lib/voip/ulaw";
 import { somarUsoDaResposta, usoVazio, type UsoDaSessao } from "./uso-da-sessao";
 import { esperaDaVez } from "./espera-da-vez";
-// Só TIPO: a ponte não importa o módulo da agenda em runtime.
+
 import type { AgendaDaVoz, PreparoDaVoz } from "./agenda-da-voz";
 
-// Fallback só pra quem ainda não configurou nada na aba Voz do agente
-// (config.voice_model) -- normalmente this.ctx.voiceModel já vem preenchido …
+
+
 const REALTIME_MODEL_FALLBACK = process.env.OPENAI_REALTIME_MODEL?.trim() || "gpt-realtime";
 
-// Quanto esperar antes de responder (ver ./espera-da-vez.ts). Padrão "low".
-const ESPERA_DA_VEZ = esperaDaVez(process.env.VOICE_VAD_EAGERNESS);
+
+const WAIT_OF_TIME = esperaDaVez(process.env.VOICE_VAD_EAGERNESS);
 
 const FRAME_TYPE = { HANGUP: 0x00, UUID: 0x01, DTMF: 0x03, AUDIO: 0x10 } as const;
 
-/**
- * Sem isto a ligação só termina quando o CLIENTE desliga — a IA nunca
- * desliga sozinha, mesmo tendo se despedido (ouvido ao vivo:
- */
-const ENCERRAR_CHAMADA_TOOL_NAME = "encerrar_chamada";
-const CONSULTAR_CONHECIMENTO_TOOL_NAME = "consultar_conhecimento";
 
-/**
- * A AGENDA NA LIGAÇÃO (#4221) — os nomes são os que o modelo vê, e são de
- * propósito diferentes dos do MCP do texto (`crm_*`):
- */
-const LISTAR_TIPOS_TOOL_NAME = "listar_tipos_de_atendimento";
-const ACHAR_HORARIO_TOOL_NAME = "achar_horario_livre";
-const LISTAR_COMPROMISSOS_TOOL_NAME = "listar_compromissos";
-const PREPARAR_AGENDAMENTO_TOOL_NAME = "preparar_agendamento";
-const CONFIRMAR_AGENDAMENTO_TOOL_NAME = "confirmar_agendamento";
 
-/** Nome de tool de agenda → true. Um só lugar para o despacho e o tools[]. */
-const NOMES_DE_AGENDA: ReadonlySet<string> = new Set([
-  LISTAR_TIPOS_TOOL_NAME,
-  ACHAR_HORARIO_TOOL_NAME,
-  LISTAR_COMPROMISSOS_TOOL_NAME,
-  PREPARAR_AGENDAMENTO_TOOL_NAME,
-  CONFIRMAR_AGENDAMENTO_TOOL_NAME,
+
+
+const CLOSE_CALL_TOOL_NAME = "encerrar_chamada";
+const QUERY_KNOWLEDGE_TOOL_NAME = "consultar_conhecimento";
+
+
+
+
+
+const LIST_TYPES_TOOL_NAME = "listar_tipos_de_atendimento";
+const FIND_SCHEDULE_TOOL_NAME = "achar_horario_livre";
+const LIST_APPOINTMENTS_TOOL_NAME = "listar_compromissos";
+const PREPARE_APPOINTMENT_TOOL_NAME = "preparar_agendamento";
+const CONFIRM_APPOINTMENT_TOOL_NAME = "confirmar_agendamento";
+
+
+const NAMES_OF_CALENDAR: ReadonlySet<string> = new Set([
+  LIST_TYPES_TOOL_NAME,
+  FIND_SCHEDULE_TOOL_NAME,
+  LIST_APPOINTMENTS_TOOL_NAME,
+  PREPARE_APPOINTMENT_TOOL_NAME,
+  CONFIRM_APPOINTMENT_TOOL_NAME,
 ]);
 
 
-const INSTRUCAO_ENCERRAR_CHAMADA = `
+const INSTRUCTION_CLOSE_CALL = `
 
 When the conversation reaches a natural conclusion (the customer said goodbye, the
 subject was resolved, or there's nothing else to handle), say the goodbye out
-loud and, in the same reply, call the function "${ENCERRAR_CHAMADA_TOOL_NAME}"
+loud and, in the same reply, call the function "${CLOSE_CALL_TOOL_NAME}"
 to hang up the call. Don't call it before you finish saying the goodbye.
 
 When the customer asks something specific about the company (price, policy,
 hours, procedure, catalog) that you're not sure about, call the function
-"${CONSULTAR_CONHECIMENTO_TOOL_NAME}" with the question before replying — don't
+"${QUERY_KNOWLEDGE_TOOL_NAME}" with the question before replying — don't
 make it up. If the search finds nothing, say you'll check and get back, don't
 state a fact without a source.`;
 
-/**
- * Ligação RECEBIDA: quem atende fala primeiro. Sem isto a IA ficava calada até
- * ouvir voz — o semantic_vad só cria resposta quando detecta fala — e quem …
- */
-const INSTRUCAO_FALA_PRIMEIRO = `
+
+
+
+
+const INSTRUCTION_SPEECH_FIRST = `
 
 This is a call the customer made to the company, and you just answered.
 Speak first, without waiting for the customer: greet them and introduce yourself in one short
 sentence, the way your instructions above ask, and ask how you can help.`;
 
-/**
- * A agenda, dita em voz. Entra na sessão SÓ quando o worker injeta
- * `ctx.agenda` — mesma disciplina do `consultar_conhecimento`, que só aparece …
- */
-const INSTRUCAO_AGENDA = `
+
+
+
+
+const INSTRUCTION_CALENDAR = `
 
 On this call you also take care of the company's calendar. Before offering a
-time, call "${ACHAR_HORARIO_TOOL_NAME}" — never offer a time that didn't
+time, call "${FIND_SCHEDULE_TOOL_NAME}" — never offer a time that didn't
 come from the tool, and since you don't know today's date use the
 dias_a_frente field instead of making up dates. To book, call
-"${PREPARAR_AGENDAMENTO_TOOL_NAME}" with the agreed type and time; it
+"${PREPARE_APPOINTMENT_TOOL_NAME}" with the agreed type and time; it
 returns a short summary with day and time. Read that summary out loud and
-ASK whether you can confirm. Only call "${CONFIRMAR_AGENDAMENTO_TOOL_NAME}"
+ASK whether you can confirm. Only call "${CONFIRM_APPOINTMENT_TOOL_NAME}"
 after the person says yes, passing the code that came from the preparation — don't say the
 code out loud, it's for the tool. Never say it's booked before
 the confirmation comes back with the time. If the confirmation is refused, offer
@@ -87,18 +87,18 @@ the alternative times it brings and don't repeat the refused time. If the
 person already has an appointment and wants another day, call the preparation with reschedule
 turned on — it's the SAME appointment changing time.`;
 
-/** As cinco tools de agenda como a Realtime API as recebe. */
-const AGENDA_TOOLS = [
+
+const CALENDAR_TOOLS = [
   {
     type: "function" as const,
-    name: LISTAR_TIPOS_TOOL_NAME,
+    name: LIST_TYPES_TOOL_NAME,
     description:
       "Lists the types of service the company books, with each one's duration. Use it before talking about times.",
     parameters: { type: "object", properties: {}, required: [] },
   },
   {
     type: "function" as const,
-    name: ACHAR_HORARIO_TOOL_NAME,
+    name: FIND_SCHEDULE_TOOL_NAME,
     description:
       "Shows up to three free times for a type of service. Use it BEFORE offering any time to the person.",
     parameters: {
@@ -116,7 +116,7 @@ const AGENDA_TOOLS = [
   },
   {
     type: "function" as const,
-    name: LISTAR_COMPROMISSOS_TOOL_NAME,
+    name: LIST_APPOINTMENTS_TOOL_NAME,
     description:
       "Lists the appointments this person already has booked. Use it before booking again or when they talk about an existing appointment.",
     parameters: {
@@ -129,7 +129,7 @@ const AGENDA_TOOLS = [
   },
   {
     type: "function" as const,
-    name: PREPARAR_AGENDAMENTO_TOOL_NAME,
+    name: PREPARE_APPOINTMENT_TOOL_NAME,
     description:
       "Prepares the booking (or rescheduling) and returns a summary with day and time for you to READ to the person and ask whether you can confirm. It doesn't save anything on its own.",
     parameters: {
@@ -146,7 +146,7 @@ const AGENDA_TOOLS = [
   },
   {
     type: "function" as const,
-    name: CONFIRMAR_AGENDAMENTO_TOOL_NAME,
+    name: CONFIRM_APPOINTMENT_TOOL_NAME,
     description:
       "Confirms what was prepared and saves it on the calendar. Call it ONLY after the person says yes, with the code that came from the preparation.",
     parameters: {
@@ -163,51 +163,51 @@ export interface AudioSocketCallContext {
   callId: string;
   organizationId: string;
   agentInstructions: string;
-  /** Voz da Realtime API (marin, cedar, alloy, ...) -- configuravel por
-   *  agente em Configuracoes > Agente > aba Voz. */
+
+
   voice: string;
-  /** 0.25-1.5, 1.0 = padrao do modelo. */
+
   voiceSpeed: number;
-  /** Modelo Realtime (gpt-realtime, gpt-realtime-2.1, ...) -- ver guardrails-schema.ts. */
+
   voiceModel?: string;
-  /** Chave da OpenAI pra esta org -- ver resolverChaveOpenAiDaVoz em lib/ai/agents.ts. */
+
   apiKey?: string;
   onTranscriptTurn: (turn: { speaker: "agent" | "customer"; text: string }) => void;
   onCallEnded: () => void;
-  /**
-   * true na ligação RECEBIDA: a IA abre a conversa assim que a sessão fica
-   * pronta (ver INSTRUCAO_FALA_PRIMEIRO). Ausente ou false:
-   */
+
+
+
+
   falaPrimeiro?: boolean;
-  /**
-   * Resolvida em PARALELO com a abertura deste WebSocket (index.ts dispara
-   * os dois ao mesmo tempo, não aguarda uma coisa antes da outra) — o …
-   */
+
+
+
+
   knowledgeSourceIdsPromise: Promise<string[]>;
-  /** Busca na base de conhecimento da org (mesmo acervo do agente de texto). */
-  searchKnowledge: (pergunta: string) => Promise<{
+
+  searchKnowledge: (question: string) => Promise<{
     trechos: Array<{ content: string; source_name?: string | null }>;
   }>;
-  /**
-   * A AGENDA desta ligação (#4221) — injetada pelo worker, do mesmo jeito que
-   * `searchKnowledge`.
-   */
+
+
+
+
   agenda?: AgendaDaVoz;
 }
 
-/** Leitura dos argumentos da agenda — CAMPO A CAMPO, de propósito. */
-function lerTexto(valor: unknown): string {
-  return typeof valor === "string" ? valor.trim() : "";
+
+function readText(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
 }
 
-function lerDias(valor: unknown): number | undefined {
-  const n = typeof valor === "number" ? valor : Number.NaN;
+function readDays(value: unknown): number | undefined {
+  const n = typeof value === "number" ? value : Number.NaN;
   if (!Number.isFinite(n)) return undefined;
-  const inteiro = Math.trunc(n);
-  return inteiro >= 1 ? inteiro : undefined;
+  const whole = Math.trunc(n);
+  return whole >= 1 ? whole : undefined;
 }
 
-/** Monta um frame AudioSocket (tipo + tamanho BE + payload). */
+
 function buildFrame(type: number, payload: Buffer): Buffer {
   const header = Buffer.alloc(3);
   header[0] = type;
@@ -216,63 +216,63 @@ function buildFrame(type: number, payload: Buffer): Buffer {
 }
 
 const FRAME_MS = 20;
-const FRAME_BYTES = 320; // 20ms @ 8kHz, PCM16 mono
+const FRAME_BYTES = 320;
 
 export class AudioSocketCallBridge {
   private realtimeWs: WebSocket;
   private recvBuffer = Buffer.alloc(0);
   private isTalkspurtStart = true;
   private closed = false;
-  /** setado quando o modelo chama a function de encerrar — a fila de
-   *  áudio pendente ainda drena normalmente antes do hangup de fato. */
+
+
   private endCallRequested = false;
-  /**
-   * call_id -> nome da function, preenchido em response.output_item.added
-   * (onde o nome chega) e consumido em response.function_call_arguments.done …
-   */
+
+
+
+
   private pendingFunctionCalls = new Map<string, string>();
 
-  /** O QUE FOI PREPARADO NESTA LIGAÇÃO (#4221), por código opaco. */
+
   private agendaPendente = new Map<
     string,
     {
       operacao: PreparoDaVoz["operacao"];
       args: Record<string, unknown>;
-      /** `falasDoCliente` quando o resumo foi entregue ao modelo. */
+
       falasNoPreparo: number;
     }
   >();
-  /**
-   * Turnos de fala do CLIENTE (`input_audio_buffer.committed`). A confirmação
-   * só grava se a pessoa falou DEPOIS do resumo:
-   */
+
+
+
+
   private falasDoCliente = 0;
-  /** Só o contador: o código é `prep-1`, `prep-2` — opaco, curto e nunca um UUID. */
+
   private agendaSeq = 0;
 
-  /**
-   * false até o session.update ser enviado com sucesso (ver setupRealtime,
-   * evento "open").
-   */
+
+
+
+
   private realtimeReady = false;
   private preOpenAudioBuffer: Buffer[] = [];
 
-  // Fila de PCM16 pendente pra mandar pro Asterisk + um pacer que dreia um
-  // frame de 320 bytes a cada 20ms — SEM isto, "response.output_audio.delta" …
+
+
   private outboundQueue = Buffer.alloc(0);
   private pacerTimer: NodeJS.Timeout | null = null;
 
   private readonly realtimeModel: string;
 
-  /**
-   * O uso medido da sessão, somado a cada `response.done` — vira a linha de
-   * `llm_calls` no fim da ligação (`index.ts`, `finalizeAudioSocketCall`).
-   */
+
+
+
+
   private uso: UsoDaSessao = usoVazio();
-  /** Handshake recusado pela OpenAI: a sessão nem abriu, e a linha sai como erro. */
+
   private erroDeAbertura: { message: string; status?: number } | null = null;
 
-  /** O que a ligação consumiu até agora, e se a sessão falhou ao abrir. */
+
   usoDaSessao(): { modelo: string; uso: UsoDaSessao; erro: { message: string; status?: number } | null } {
     return { modelo: this.realtimeModel, uso: this.uso, erro: this.erroDeAbertura };
   }
@@ -288,8 +288,8 @@ export class AudioSocketCallBridge {
       headers: { Authorization: `Bearer ${apiKey}` },
     });
 
-    // Sem isto o algoritmo de Nagle empaca nossos writes pequenos e
-    // frequentes (frames de 323 bytes a cada 20ms) esperando encher um …
+
+
     this.socket.setNoDelay(true);
 
     this.setupSocket();
@@ -298,7 +298,7 @@ export class AudioSocketCallBridge {
     this.pacerTimer = setInterval(() => this.pumpOutboundQueue(), FRAME_MS);
   }
 
-  /** Roda a cada 20ms — manda NO MÁXIMO um frame por tick, nunca a fila inteira de uma vez. */
+
   private pumpOutboundQueue() {
     if (this.socket.destroyed) return;
 
@@ -310,13 +310,13 @@ export class AudioSocketCallBridge {
       return;
     }
 
-    // Sem áudio cheio de 320 bytes pendente: só encerra se o modelo já
-    // pediu (endCallRequested) — a despedida some do meio da frase se a …
+
+
     if (!this.endCallRequested) return;
     if (this.outboundQueue.length > 0) {
       this.socket.write(buildFrame(FRAME_TYPE.AUDIO, this.outboundQueue));
       this.outboundQueue = Buffer.alloc(0);
-      return; // mais um tick de 20ms pro Asterisk tocar isto antes do hangup
+      return;
     }
     this.handleEnd("the AI ended the call");
   }
@@ -330,12 +330,12 @@ export class AudioSocketCallBridge {
     this.socket.on("error", (err) => console.error(`[audiosocket] call=${this.ctx.callId} erro no socket:`, err.message));
   }
 
-  /** Consome quantos frames completos já estiverem no buffer acumulado. */
+
   private drainFrames() {
     while (this.recvBuffer.length >= 3) {
       const type = this.recvBuffer[0];
       const len = this.recvBuffer.readUInt16BE(1);
-      if (this.recvBuffer.length < 3 + len) return; // frame incompleto, espera mais dados
+      if (this.recvBuffer.length < 3 + len) return;
 
       const payload = this.recvBuffer.subarray(3, 3 + len);
       this.recvBuffer = this.recvBuffer.subarray(3 + len);
@@ -345,8 +345,8 @@ export class AudioSocketCallBridge {
       } else if (type === FRAME_TYPE.HANGUP) {
         this.handleEnd("hangup frame");
       }
-      // UUID (0x01) já foi consumido por quem aceitou a conexão, antes de
-      // instanciar esta classe — DTMF (0x03) ignorado, sem uso ainda.
+
+
     }
   }
 
@@ -360,8 +360,8 @@ export class AudioSocketCallBridge {
 
   private setupRealtime() {
     this.realtimeWs.on("open", async () => {
-      // Roda em paralelo com o handshake deste WS (index.ts dispara os dois
-      // ao mesmo tempo) — só espera aqui, no momento em que já precisamos …
+
+
       const knowledgeSourceIds = await this.ctx.knowledgeSourceIdsPromise;
 
       console.info(`[realtime] call=${this.ctx.callId} websocket aberto, enviando session.update`);
@@ -374,23 +374,23 @@ export class AudioSocketCallBridge {
             output_modalities: ["audio"],
             instructions:
               this.ctx.agentInstructions +
-              INSTRUCAO_ENCERRAR_CHAMADA +
-              (this.ctx.agenda ? INSTRUCAO_AGENDA : "") +
-              (this.ctx.falaPrimeiro ? INSTRUCAO_FALA_PRIMEIRO : ""),
+              INSTRUCTION_CLOSE_CALL +
+              (this.ctx.agenda ? INSTRUCTION_CALENDAR : "") +
+              (this.ctx.falaPrimeiro ? INSTRUCTION_SPEECH_FIRST : ""),
             audio: {
               input: {
                 format: { type: "audio/pcmu" },
-                // server_vad com threshold alto ainda disparava com ruído de
-                // linha/eco de viva-voz -- ele julga só volume, sem saber se o …
-                turn_detection: { type: "semantic_vad", eagerness: ESPERA_DA_VEZ },
-                // Sem `language`, o Whisper detecta automaticamente a cada
-                // trecho -- e erra de vez em quando (ruído de linha, palavra …
+
+
+                turn_detection: { type: "semantic_vad", eagerness: WAIT_OF_TIME },
+
+
                 transcription: { model: "whisper-1", language: "pt" },
               },
               output: {
                 format: { type: "audio/pcmu" },
-                // Configuráveis por agente (Configurações > Agente > aba
-                // Voz) -- default "marin"/0.85, ver AGENT_CONFIG_DEFAULTS.
+
+
                 voice: this.ctx.voice,
                 speed: this.ctx.voiceSpeed,
               },
@@ -398,7 +398,7 @@ export class AudioSocketCallBridge {
             tools: [
               {
                 type: "function",
-                name: ENCERRAR_CHAMADA_TOOL_NAME,
+                name: CLOSE_CALL_TOOL_NAME,
                 description:
                   "Ends the call. Use it after saying the final goodbye to the customer, when the conversation reached a natural conclusion.",
                 parameters: { type: "object", properties: {}, required: [] },
@@ -407,7 +407,7 @@ export class AudioSocketCallBridge {
                 ? [
                     {
                       type: "function" as const,
-                      name: CONSULTAR_CONHECIMENTO_TOOL_NAME,
+                      name: QUERY_KNOWLEDGE_TOOL_NAME,
                       description:
                         "Searches the company's knowledge base (documents, FAQ, policies, catalog) for a specific customer question. Use it before answering something that depends on company information you're not sure about.",
                       parameters: {
@@ -423,22 +423,22 @@ export class AudioSocketCallBridge {
                     },
                   ]
                 : []),
-              // Agenda: declarada SÓ com `ctx.agenda` (ver INSTRUCAO_AGENDA).
-              ...(this.ctx.agenda ? AGENDA_TOOLS : []),
+
+              ...(this.ctx.agenda ? CALENDAR_TOOLS : []),
             ],
             tool_choice: "auto",
           },
         }),
       );
 
-      // Ligação recebida: a IA abre a conversa. Vai ANTES de drenar o áudio
-      // acumulado — se a fala do cliente fosse primeiro, o VAD poderia criar …
+
+
       if (this.ctx.falaPrimeiro) {
         console.info(`[realtime] call=${this.ctx.callId} ligação recebida: IA abre a conversa`);
         this.realtimeWs.send(JSON.stringify({ type: "response.create" }));
       }
 
-      // Sessão configurada — agora sim dá pra mandar áudio pra API.
+
       this.realtimeReady = true;
       for (const chunk of this.preOpenAudioBuffer) {
         this.realtimeWs.send(JSON.stringify({ type: "input_audio_buffer.append", audio: chunk.toString("base64") }));
@@ -461,24 +461,24 @@ export class AudioSocketCallBridge {
           this.sendAudioToAsterisk(Buffer.from(event.delta, "base64"));
           break;
         case "response.output_audio_transcript.done": {
-          // Visto ao vivo em 17/09: o modelo às vezes NARRA a function em vez
-          // de chamá-la de verdade -- duas variações JÁ vistas na mesma …
-          const narracaoDeEncerrar = new RegExp(ENCERRAR_CHAMADA_TOOL_NAME, "i").test(event.transcript);
-          if (narracaoDeEncerrar) {
+
+
+          const narrationClose = new RegExp(CLOSE_CALL_TOOL_NAME, "i").test(event.transcript);
+          if (narrationClose) {
             console.info(`[realtime] call=${this.ctx.callId} modelo narrou a function de encerrar em texto (fallback ativado)`);
             this.endCallRequested = true;
           }
-          // A limpeza tira qualquer trecho entre parênteses/chaves que
-          // mencione a tool, mais a forma solta sem wrapper nenhum -- não dá …
+
+
           const transcriptLimpo = event.transcript
-            .replace(new RegExp(`[\\(\\{][^)}]*${ENCERRAR_CHAMADA_TOOL_NAME}[^)}]*[\\)\\}]`, "gi"), "")
-            .replace(new RegExp(`functions?\\.${ENCERRAR_CHAMADA_TOOL_NAME}`, "gi"), "")
+            .replace(new RegExp(`[\\(\\{][^)}]*${CLOSE_CALL_TOOL_NAME}[^)}]*[\\)\\}]`, "gi"), "")
+            .replace(new RegExp(`functions?\\.${CLOSE_CALL_TOOL_NAME}`, "gi"), "")
             .trim();
           this.ctx.onTranscriptTurn({ speaker: "agent", text: transcriptLimpo });
           break;
         }
-        // Fim de um turno do cliente (o VAD fechou o áudio). Chega ANTES da
-        // resposta que esse turno dispara — a transcrição, não:
+
+
         case "input_audio_buffer.committed":
           this.falasDoCliente += 1;
           break;
@@ -493,22 +493,22 @@ export class AudioSocketCallBridge {
           break;
         }
         case "response.function_call_arguments.done": {
-          const nome = this.pendingFunctionCalls.get(event.call_id);
+          const name = this.pendingFunctionCalls.get(event.call_id);
           this.pendingFunctionCalls.delete(event.call_id);
-          if (nome === CONSULTAR_CONHECIMENTO_TOOL_NAME) {
+          if (name === QUERY_KNOWLEDGE_TOOL_NAME) {
             void this.handleKnowledgeQuery(event.call_id, event.arguments);
-          } else if (nome !== undefined && NOMES_DE_AGENDA.has(nome)) {
-            void this.handleAgendaCall(nome, event.call_id, event.arguments);
+          } else if (name !== undefined && NAMES_OF_CALENDAR.has(name)) {
+            void this.handleAgendaCall(name, event.call_id, event.arguments);
           }
           break;
         }
         case "response.done": {
           this.uso = somarUsoDaResposta(this.uso, event.response?.usage);
           const output = (event.response?.output ?? []) as Array<{ type?: string; name?: string }>;
-          const pediuEncerrar = output.some(
-            (item) => item.type === "function_call" && item.name === ENCERRAR_CHAMADA_TOOL_NAME,
+          const pediuClose = output.some(
+            (item) => item.type === "function_call" && item.name === CLOSE_CALL_TOOL_NAME,
           );
-          if (pediuEncerrar) {
+          if (pediuClose) {
             console.info(`[realtime] call=${this.ctx.callId} agente pediu pra encerrar a chamada`);
             this.endCallRequested = true;
           }
@@ -520,15 +520,15 @@ export class AudioSocketCallBridge {
       }
     });
 
-    this.realtimeWs.on("unexpected-response", (_req, res) => {
+    this.realtimeWs.on("unexpected-response", (req, response) => {
       let body = "";
-      res.on("data", (chunk) => (body += chunk));
-      res.on("end", () => {
+      response.on("data", (chunk) => (body += chunk));
+      response.on("end", () => {
         this.erroDeAbertura = {
           message: `handshake rejeitado: ${body}`.slice(0, 500),
-          ...(typeof res.statusCode === "number" ? { status: res.statusCode } : {}),
+          ...(typeof response.statusCode === "number" ? { status: response.statusCode } : {}),
         };
-        console.error(`[realtime] call=${this.ctx.callId} handshake rejeitado, HTTP ${res.statusCode}: ${body}`);
+        console.error(`[realtime] call=${this.ctx.callId} handshake rejeitado, HTTP ${response.statusCode}: ${body}`);
       });
     });
 
@@ -549,24 +549,24 @@ export class AudioSocketCallBridge {
     );
   }
 
-  /**
-   * Roda a busca, devolve o resultado como function_call_output e pede uma
-   * NOVA resposta (response.create) pro modelo continuar falando com a …
-   */
+
+
+
+
   private async handleKnowledgeQuery(callId: string, argsJson: string) {
-    let pergunta = "";
+    let question = "";
     try {
-      pergunta = (JSON.parse(argsJson) as { pergunta?: string }).pergunta ?? "";
+      question = (JSON.parse(argsJson) as { pergunta?: string }).pergunta ?? "";
     } catch {
-      // argumentos malformados -- segue com pergunta vazia, cai no "nada encontrado" abaixo
+
     }
 
     let output: string;
     try {
-      const resultado = pergunta.trim() === "" ? { trechos: [] } : await this.ctx.searchKnowledge(pergunta);
+      const result = question.trim() === "" ? { trechos: [] } : await this.ctx.searchKnowledge(question);
       output =
-        resultado.trechos.length > 0
-          ? resultado.trechos.map((t) => `[${t.source_name ?? "material"}] ${t.content}`).join("\n\n")
+        result.trechos.length > 0
+          ? result.trechos.map((t) => `[${t.source_name ?? "material"}] ${t.content}`).join("\n\n")
           : "Nothing found in the knowledge base for this question -- reply with what you already know and don't make up facts.";
     } catch (err) {
       console.error(
@@ -579,7 +579,7 @@ export class AudioSocketCallBridge {
     this.responderFunctionCall(callId, output);
   }
 
-  /** Devolve o resultado de QUALQUER function call e pede a resposta seguinte. */
+
   private responderFunctionCall(callId: string, output: string) {
     if (this.realtimeWs.readyState !== WebSocket.OPEN) return;
     this.realtimeWs.send(
@@ -591,25 +591,25 @@ export class AudioSocketCallBridge {
     this.realtimeWs.send(JSON.stringify({ type: "response.create" }));
   }
 
-  /** As cinco tools de agenda (#4221). */
-  private async handleAgendaCall(nome: string, callId: string, argsJson: string) {
-    const agenda = this.ctx.agenda;
-    if (!agenda) return;
+
+  private async handleAgendaCall(name: string, callId: string, argsJson: string) {
+    const calendar = this.ctx.agenda;
+    if (!calendar) return;
 
     let args: Record<string, unknown> = {};
     try {
       const bruto = JSON.parse(argsJson) as unknown;
       if (bruto !== null && typeof bruto === "object") args = bruto as Record<string, unknown>;
     } catch {
-      // argumentos malformados: cada branch trata o que falta como vazio
+
     }
 
     let output: string;
     try {
-      output = await this.executarAgenda(agenda, nome, args);
+      output = await this.executarAgenda(calendar, name, args);
     } catch (err) {
       console.error(
-        `[realtime] call=${this.ctx.callId} agenda (${nome}) falhou:`,
+        `[realtime] call=${this.ctx.callId} agenda (${name}) falhou:`,
         err instanceof Error ? err.message : err,
       );
       output =
@@ -618,68 +618,68 @@ export class AudioSocketCallBridge {
     this.responderFunctionCall(callId, output);
   }
 
-  /** Despacho de UMA tool de agenda → o texto que o modelo fala em seguida. */
+
   private async executarAgenda(
-    agenda: AgendaDaVoz,
-    nome: string,
+    calendar: AgendaDaVoz,
+    name: string,
     args: Record<string, unknown>,
   ): Promise<string> {
-    const tipo = lerTexto(args.tipo);
-    const dia = lerTexto(args.dia);
-    const diasAFrente = lerDias(args.dias_a_frente);
+    const typeLocal = readText(args.tipo);
+    const day = readText(args.dia);
+    const daysFront = readDays(args.dias_a_frente);
 
-    switch (nome) {
-      case LISTAR_TIPOS_TOOL_NAME:
-        return agenda.listarTipos();
+    switch (name) {
+      case LIST_TYPES_TOOL_NAME:
+        return calendar.listarTipos();
 
-      case ACHAR_HORARIO_TOOL_NAME:
-        return agenda.horariosLivres({
-          tipo,
-          ...(dia !== "" ? { dia } : {}),
-          ...(diasAFrente !== undefined ? { dias_a_frente: diasAFrente } : {}),
+      case FIND_SCHEDULE_TOOL_NAME:
+        return calendar.horariosLivres({
+          tipo: typeLocal,
+          ...(day !== "" ? { dia: day } : {}),
+          ...(daysFront !== undefined ? { dias_a_frente: daysFront } : {}),
         });
 
-      case LISTAR_COMPROMISSOS_TOOL_NAME:
-        return agenda.listarCompromissos({ ...(dia !== "" ? { dia } : {}) });
+      case LIST_APPOINTMENTS_TOOL_NAME:
+        return calendar.listarCompromissos({ ...(day !== "" ? { dia: day } : {}) });
 
-      case PREPARAR_AGENDAMENTO_TOOL_NAME: {
-        const preparo = await agenda.preparar({
-          tipo,
-          hora: lerTexto(args.hora),
-          ...(dia !== "" ? { dia } : {}),
-          ...(diasAFrente !== undefined ? { dias_a_frente: diasAFrente } : {}),
+      case PREPARE_APPOINTMENT_TOOL_NAME: {
+        const preparation = await calendar.preparar({
+          tipo: typeLocal,
+          hora: readText(args.hora),
+          ...(day !== "" ? { dia: day } : {}),
+          ...(daysFront !== undefined ? { dias_a_frente: daysFront } : {}),
           ...(args.remarcar === true ? { remarcar: true } : {}),
         });
-        if ("recusa" in preparo) return preparo.recusa;
+        if ("recusa" in preparation) return preparation.recusa;
 
         const id = `prep-${++this.agendaSeq}`;
         this.agendaPendente.set(id, {
-          operacao: preparo.operacao,
-          args: preparo.args,
+          operacao: preparation.operacao,
+          args: preparation.args,
           falasNoPreparo: this.falasDoCliente,
         });
         return (
-          `${preparo.resumo} Read this to the person and ask whether you can confirm; if they say yes, call "${CONFIRMAR_AGENDAMENTO_TOOL_NAME}" with the code ${id} — don't say the code out loud.`
+          `${preparation.resumo} Read this to the person and ask whether you can confirm; if they say yes, call "${CONFIRM_APPOINTMENT_TOOL_NAME}" with the code ${id} — don't say the code out loud.`
         );
       }
 
-      case CONFIRMAR_AGENDAMENTO_TOOL_NAME: {
-        const id = lerTexto(args.id);
-        const pendente = this.agendaPendente.get(id);
-        if (!pendente) {
-          // Código desconhecido (inventado, de outra ligação ou já usado):
-          // NADA é escrito. Uma preparação = uma confirmação:
+      case CONFIRM_APPOINTMENT_TOOL_NAME: {
+        const id = readText(args.id);
+        const pending = this.agendaPendente.get(id);
+        if (!pending) {
+
+
           return "I don't have anything prepared with that code, and nothing was booked. I can look at the times again.";
         }
-        if (this.falasDoCliente <= pendente.falasNoPreparo) {
-          // A pessoa ainda não respondeu ao resumo. O preparo FICA: depois do
-          // sim dela, o mesmo código confirma.
+        if (this.falasDoCliente <= pending.falasNoPreparo) {
+
+
           return (
-            `Nothing was booked: the person hasn't replied yet. Read the summary, ask whether you can confirm and only call "${CONFIRMAR_AGENDAMENTO_TOOL_NAME}" after they say yes.`
+            `Nothing was booked: the person hasn't replied yet. Read the summary, ask whether you can confirm and only call "${CONFIRM_APPOINTMENT_TOOL_NAME}" after they say yes.`
           );
         }
         this.agendaPendente.delete(id);
-        return agenda.executar(pendente.operacao, pendente.args);
+        return calendar.executar(pending.operacao, pending.args);
       }
 
       default:
@@ -689,7 +689,7 @@ export class AudioSocketCallBridge {
 
   private outboundFramesLogged = false;
 
-  /** NÃO escreve direto — só enfileira. Quem escreve é o pacer (pumpOutboundQueue), um frame por tick de 20ms. */
+
   private sendAudioToAsterisk(ulawChunk: Buffer) {
     if (!this.outboundFramesLogged) {
       this.outboundFramesLogged = true;
@@ -700,7 +700,7 @@ export class AudioSocketCallBridge {
 
   close() {
     if (this.pacerTimer) clearInterval(this.pacerTimer);
-    // O preparo morre com a ligação: código de uma chamada nunca confirma em outra.
+
     this.agendaPendente.clear();
     this.realtimeWs.close();
     if (!this.socket.destroyed) this.socket.end();

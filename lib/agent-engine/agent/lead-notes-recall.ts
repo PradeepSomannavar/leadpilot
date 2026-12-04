@@ -1,22 +1,19 @@
-/** Recall híbrido das notas do lead (F3-06; blueprint 1.6 / órgão 2). */
+
 import type { Queryable } from '../queue/queue';
 
-/**
- * Embedding em LOTE: recebe [query, ...textos de nota] e devolve os vetores na MESMA
- * ordem e comprimento.
- */
+
 export type EmbedFn = (texts: string[]) => Promise<number[][]>;
 
 export interface RecallConfig {
-  /** meia-vida do decay em dias (default doutrina: 30). */
+
   halfLifeDays: number;
-  /** λ do MMR em [0,1]: 1 = só relevância, 0 = só diversidade. */
+
   mmrLambda: number;
-  /** teto de notas retornadas. */
+
   topK: number;
-  /** peso do componente BM25 no score-base. */
+
   bm25Weight: number;
-  /** peso do componente vetorial no score-base. */
+
   vectorWeight: number;
 }
 
@@ -25,15 +22,15 @@ export interface RecalledNote {
   headline: string;
   body: string;
   createdAt: Date;
-  /** rank BM25 normalizado [0,1] (dividido pelo máximo do conjunto do lead). */
+
   bm25: number;
-  /** cosseno query×nota, clampado a [0,1]. */
+
   similarity: number;
   /** bm25Weight·bm25 + vectorWeight·similarity. */
   baseScore: number;
-  /** 0.5^(idadeDias/halfLifeDays), clampado a ≤1 (nota "futura" não ganha bônus). */
+
   decay: number;
-  /** relevância final usada pelo MMR: baseScore·decay. */
+
   score: number;
 }
 
@@ -48,23 +45,23 @@ interface CandidateRow {
 
 const MS_PER_DAY = 86_400_000;
 
-/** Cosseno; vetor nulo (ou dimensões incompatíveis) ⇒ 0, nunca NaN. */
+
 function cosine(a: readonly number[], b: readonly number[]): number {
   let dot = 0;
-  let na = 0;
+  let inValue = 0;
   let nb = 0;
   const n = Math.min(a.length, b.length);
   for (let i = 0; i < n; i += 1) {
     const av = a[i]!;
     const bv = b[i]!;
     dot += av * bv;
-    na += av * av;
+    inValue += av * av;
     nb += bv * bv;
   }
-  if (na === 0 || nb === 0) {
+  if (inValue === 0 || nb === 0) {
     return 0;
   }
-  return dot / (Math.sqrt(na) * Math.sqrt(nb));
+  return dot / (Math.sqrt(inValue) * Math.sqrt(nb));
 }
 
 function noteText(headline: string, body: string): string {
@@ -75,10 +72,7 @@ interface Scored extends RecalledNote {
   vector: number[];
 }
 
-/**
- * Recupera as notas mais relevantes do lead para `query`, já rerankeadas por MMR.
- * `now` é injetado (clock) para o decay ser determinístico nos testes.
- */
+
 export async function recallLeadNotes(
   db: Queryable,
   ids: { tenantId: string; leadId: string },
@@ -103,7 +97,7 @@ export async function recallLeadNotes(
     return [];
   }
 
-  // Embedding: query + notas ainda sem vetor persistido, numa única chamada em lote.
+
   const missing = rows.filter((r) => r.embedding === null);
   const texts = [query, ...missing.map((r) => noteText(r.headline, r.body))];
   const embedded = await embed(texts);
@@ -114,8 +108,8 @@ export async function recallLeadNotes(
   const freshByNoteId = new Map<string, number[]>();
   missing.forEach((r, i) => freshByNoteId.set(r.id, embedded[i + 1]!));
 
-  // Persiste os vetores recém-computados (write-once: notas não têm UPDATE de body,
-  // então o cache nunca fica stale). Escopado por (tenant, lead, id).
+
+
   for (const [noteId, vec] of freshByNoteId) {
     await db.query(
       `update lead_notes set embedding = $4
@@ -124,7 +118,7 @@ export async function recallLeadNotes(
     );
   }
 
-  // Normaliza o BM25 pelo máximo do conjunto do lead → [0,1] comparável ao cosseno.
+
   const maxBm25 = Math.max(0, ...rows.map((r) => r.bm25));
   const nowMs = now.getTime();
 
@@ -162,10 +156,7 @@ export async function recallLeadNotes(
   }));
 }
 
-/**
- * Maximal Marginal Relevance: escolhe iterativamente a nota que maximiza
- * λ·score − (1−λ)·max(cosseno com as já escolhidas). Determinístico:
- */
+
 function mmrSelect(items: Scored[], cfg: RecallConfig): Scored[] {
   const remaining = [...items];
   const selected: Scored[] = [];
@@ -175,9 +166,9 @@ function mmrSelect(items: Scored[], cfg: RecallConfig): Scored[] {
     let bestIdx = -1;
     for (let i = 0; i < remaining.length; i += 1) {
       const cand = remaining[i]!;
-      const maxSim =
+      const maxYes =
         selected.length === 0 ? 0 : Math.max(...selected.map((s) => cosine(cand.vector, s.vector)));
-      const mmr = cfg.mmrLambda * cand.score - (1 - cfg.mmrLambda) * maxSim;
+      const mmr = cfg.mmrLambda * cand.score - (1 - cfg.mmrLambda) * maxYes;
       if (best === null || betterThan(cand, mmr, best, bestMmr)) {
         best = cand;
         bestMmr = mmr;
@@ -190,7 +181,7 @@ function mmrSelect(items: Scored[], cfg: RecallConfig): Scored[] {
   return selected;
 }
 
-/** Ordem total determinística: MMR desc → score desc → mais recente → id asc. */
+
 function betterThan(a: Scored, aMmr: number, b: Scored, bMmr: number): boolean {
   if (aMmr !== bMmr) return aMmr > bMmr;
   if (a.score !== b.score) return a.score > b.score;
@@ -200,7 +191,7 @@ function betterThan(a: Scored, aMmr: number, b: Scored, bMmr: number): boolean {
   return a.id < b.id;
 }
 
-/** Monta a config de recall a partir do env validado (knobs, nunca constantes). */
+
 export function recallConfigFromEnv(env: {
   LEAD_RECALL_HALF_LIFE_DAYS: number;
   LEAD_RECALL_MMR_LAMBDA: number;

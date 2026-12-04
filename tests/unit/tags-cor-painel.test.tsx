@@ -20,19 +20,19 @@ const VIP: LinhaDeVocabulario = {
   descricao: null,
   no_vocabulario: true,
 };
-const OBRA: LinhaDeVocabulario = { ...VIP, tag: "obra", cor: "#0091ff", em_regras: 0 };
+const WORK: LinhaDeVocabulario = { ...VIP, tag: "obra", cor: "#0091ff", em_regras: 0 };
 
-function montar() {
+function build() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <PainelDeTags tags={[VIP, OBRA]} idioma="en" />
+      <PainelDeTags tags={[VIP, WORK]} idioma="en" />
     </QueryClientProvider>,
   );
 }
 
-/** O corpo que o painel mandou no último POST. */
-function corpoEnviado(): Record<string, unknown> {
+
+function bodySent(): Record<string, unknown> {
   const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
   const [, init] = fetchMock.mock.calls.at(-1) as [string, { body: string }];
   return JSON.parse(init.body) as Record<string, unknown>;
@@ -54,17 +54,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("painel de Tags — a cor (issue #1271)", () => {
-  it("⭐ escolher um tom manda `definir_cor` com a cor, sem destino", async () => {
-    montar();
+describe("Tag panel — color (issue #1271)", () => {
+  it("⭐ choosing a tone sends `definir_cor` with the color, without destination", async () => {
+    build();
 
-    // A fileira abre na etiqueta clicada — a PRIMEIRA linha é a sem cor.
+
     fireEvent.click(screen.getAllByRole("button", { name: "Color" })[0]!);
     fireEvent.click(screen.getByRole("button", { name: "Amber" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Tag color updated."));
-    expect(corpoEnviado()).toEqual({
+    expect(bodySent()).toEqual({
       acao: "definir_cor",
       tag: "vip",
       destino: null,
@@ -72,11 +72,11 @@ describe("painel de Tags — a cor (issue #1271)", () => {
     });
   });
 
-  it("'Sem cor' manda `cor: null` — limpar é um pedido, não um campo esquecido", async () => {
-    montar();
+  it("'No color' sends `cor: null` — clearing is a request, not a forgotten field", async () => {
+    build();
 
-    // A segunda linha JÁ tem cor: abrir precisa marcar a cor atual, senão
-    // confirmar sem escolher apagaria o que estava lá.
+
+
     fireEvent.click(screen.getAllByRole("button", { name: "Color" })[1]!);
     expect(screen.getByRole("button", { name: "Blue" }).getAttribute("aria-pressed")).toBe("true");
 
@@ -84,32 +84,32 @@ describe("painel de Tags — a cor (issue #1271)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Tag color updated."));
-    expect(corpoEnviado()).toEqual({ acao: "definir_cor", tag: "obra", destino: null, cor: null });
+    expect(bodySent()).toEqual({ acao: "definir_cor", tag: "obra", destino: null, cor: null });
   });
 
-  it("a lista mostra a cor que veio do SERVIDOR e a prévia mostra o tom escolhido", async () => {
-    montar();
+  it("the list shows the color that came from the SERVER and the preview shows the chosen tone", async () => {
+    build();
 
-    // A linha de "obra" chega com `cor` do servidor: pinta sem esperar nenhuma
-    // leitura de cache (é a tela concordando com o dado que ela acabou de ler).
-    const chipDaLista = screen.getAllByText("obra")[0]!;
-    expect(pintado(chipDaLista)).toContain("background-color");
+
+
+    const chipOfList = screen.getAllByText("obra")[0]!;
+    expect(pintado(chipOfList)).toContain("background-color");
 
     fireEvent.click(screen.getAllByRole("button", { name: "Color" })[0]!);
     fireEvent.click(screen.getByRole("button", { name: "Purple" }));
 
-    // A prévia é o chip do próprio "vip" com o tom ESCOLHIDO: escolher por
-    // paleta sem ver o resultado seria adivinhação.
-    const previa = screen.getAllByText("vip").at(-1)!;
-    await waitFor(() => expect(pintado(previa)).toContain("background-color"));
+
+
+    const preview = screen.getAllByText("vip").at(-1)!;
+    await waitFor(() => expect(pintado(preview)).toContain("background-color"));
   });
 
-  it("a recusa do servidor sai como erro em português, e não fecha o diálogo", async () => {
+  it("the server's refusal comes out as an error in Portuguese, and does not close the dialog", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(JSON.stringify({ error: { code: "validation_failed" } }), { status: 422 })),
     );
-    montar();
+    build();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Color" })[0]!);
     fireEvent.click(screen.getByRole("button", { name: "Amber" }));
@@ -119,7 +119,7 @@ describe("painel de Tags — a cor (issue #1271)", () => {
       expect(toast.error).toHaveBeenCalledWith("Check the tag, the new name, and the color."),
     );
     expect(toast.success).not.toHaveBeenCalled();
-    // O diálogo continua aberto para tentar de novo.
+
     expect(screen.getByRole("button", { name: "Confirm" })).toBeTruthy();
   });
 });

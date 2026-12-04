@@ -8,8 +8,8 @@ vi.mock("@/lib/legal/perfil-do-pais", async () => {
   const actual = await vi.importActual<typeof import("@/lib/legal/perfil-do-pais")>(
     "@/lib/legal/perfil-do-pais",
   );
-  // A organização deste teste é brasileira: quem responde pelo documento é o
-  // perfil BR, a MESMA régua que o formulário usa na tela.
+
+
   return { ...actual, perfilDaOrganizacao: vi.fn(async () => actual.perfilDoPais("BR")) };
 });
 vi.mock("@/app/api/v1/contacts/_handler", () => ({
@@ -23,7 +23,7 @@ import { createContactHandler } from "@/app/api/v1/contacts/_handler";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 
-function sessaoDeAgente(): void {
+function sessionOfAgent(): void {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: {
@@ -39,43 +39,43 @@ function sessaoDeAgente(): void {
   });
 }
 
-async function postar(corpo: Record<string, unknown>) {
+async function postar(bodyLocal: Record<string, unknown>) {
   const { POST } = await import("@/app/api/v1/contacts/route");
   const req = new NextRequest("http://localhost/api/v1/contacts", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(bodyLocal),
   });
-  const res = await POST(req);
-  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  const response = await POST(req);
+  return { status: response.status, body: (await response.json()) as Record<string, unknown> };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  sessaoDeAgente();
+  sessionOfAgent();
 });
 
-describe("POST /api/v1/contacts — o CPF que a tela deixar passar", () => {
-  it("dígito verificador errado → 422 com o erro no CAMPO cpf, sem gravar", async () => {
+describe("POST /api/v1/contacts — the CPF that the screen misses", () => {
+  it("wrong check digit → 422 with error in the cpf FIELD, without saving", async () => {
     const { status, body } = await postar({ name: "Ana", cpf: "123.456.789-00" });
 
     expect(status).toBe(422);
-    const erro = body.error as { code: string; details: { fieldErrors: Record<string, string[]> } };
-    expect(erro.code).toBe("validation_error");
-    expect(erro.details.fieldErrors.cpf).toContain("invalid CPF");
+    const error = body.error as { code: string; details: { fieldErrors: Record<string, string[]> } };
+    expect(error.code).toBe("validation_error");
+    expect(error.details.fieldErrors.cpf).toContain("invalid CPF");
     expect(createContactHandler).not.toHaveBeenCalled();
   });
 
-  it("onze dígitos repetidos → 422 (o mod-11 não aceita 111.111.111-11)", async () => {
+  it("eleven repeating digits → 422 (mod-11 does not accept 111,111,111-11)", async () => {
     const { status, body } = await postar({ name: "Ana", cpf: "11111111111" });
 
     expect(status).toBe(422);
-    const erro = body.error as { details: { fieldErrors: Record<string, string[]> } };
-    expect(erro.details.fieldErrors.cpf).toContain("invalid CPF");
+    const error = body.error as { details: { fieldErrors: Record<string, string[]> } };
+    expect(error.details.fieldErrors.cpf).toContain("invalid CPF");
     expect(createContactHandler).not.toHaveBeenCalled();
   });
 
-  it("válido COM máscara → 201, e o servidor recebe o documento como veio", async () => {
+  it("valid WITH mask → 201, and the server receives the document as it came", async () => {
     const { status } = await postar({ name: "Ana", cpf: "529.982.247-25" });
 
     expect(status).toBe(201);
@@ -84,13 +84,13 @@ describe("POST /api/v1/contacts — o CPF que a tela deixar passar", () => {
     });
   });
 
-  it("válido SEM máscara → 201, mesmo veredito da máscara", async () => {
+  it("valid WITHOUT mask → 201, same verdict as mask", async () => {
     const { status } = await postar({ name: "Ana", cpf: "52998224725" });
 
     expect(status).toBe(201);
   });
 
-  it("ausente continua opcional → 201", async () => {
+  it("absent remains optional → 201", async () => {
     const { status } = await postar({ name: "Ana" });
 
     expect(status).toBe(201);

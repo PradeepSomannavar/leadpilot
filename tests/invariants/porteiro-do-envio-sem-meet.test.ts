@@ -12,12 +12,12 @@ const pool = new pg.Pool({
 beforeAll(() => seedGov());
 afterAll(() => pool.end());
 
-/** Compromisso pronto para autorizar, no local e no estado de link pedidos. */
-async function compromisso(local: string, meetingState: string, url: string | null) {
+
+async function commitment(local: string, meetingState: string, url: string | null) {
   const org = randomUUID();
   const id = randomUUID();
   const contact = randomUUID();
-  const solicitacaoDeMeet = local === "google_meet" ? randomUUID() : null;
+  const requestOfMeet = local === "google_meet" ? randomUUID() : null;
   await pool.query(
     "insert into organizations(id,slug,legal_name,display_name) values($1::uuid,$1::text,'Porteiro','Porteiro')",
     [org],
@@ -35,13 +35,13 @@ async function compromisso(local: string, meetingState: string, url: string | nu
     `insert into calendar_appointments(id,organization_id,contact_id,conversation_id,owner_user_id,title,
        starts_at,ends_at,status,location_kind,meeting_state,meeting_url,meeting_request_id)
      values($1,$2,$3,$4,$5,'Compromisso',now()+interval '4 days',now()+interval '4 days 1 hour','confirmed',$6,$7,$8,$9)`,
-    [id, org, contact, boundary.conversation_id, GOV_AGENT_A, local, meetingState, url, solicitacaoDeMeet],
+    [id, org, contact, boundary.conversation_id, GOV_AGENT_A, local, meetingState, url, requestOfMeet],
   );
-  return { org, id, contact, boundary, solicitacaoDeMeet };
+  return { org, id, contact, boundary, solicitacaoDeMeet: requestOfMeet };
 }
 
-/** Autoriza como `fn_meet_action` autoriza, e deixa o gatilho enfileirar. */
-async function autorizarEEnfileirar(f: Awaited<ReturnType<typeof compromisso>>) {
+
+async function authorizeEEnfileirar(f: Awaited<ReturnType<typeof commitment>>) {
   await pool.query(
     `update calendar_appointments set meeting_delivery = jsonb_build_object(
         'state','waiting_for_link','generation',gen_random_uuid()::text,
@@ -57,54 +57,54 @@ async function autorizarEEnfileirar(f: Awaited<ReturnType<typeof compromisso>>) 
   return { job: rows[0].j as string | null, entrega: rows[0].d as Record<string, unknown> };
 }
 
-/** O que o worker faz antes de perguntar: pegar o job para si. */
-async function comoOWorkerPergunta(org: string, job: string): Promise<boolean> {
-  const trabalhador = `w-${randomUUID().slice(0, 8)}`;
+
+async function howWorkerQuestion(org: string, job: string): Promise<boolean> {
+  const worker = `w-${randomUUID().slice(0, 8)}`;
   const { rows } = await pool.query(
     "update job_queue set status='running',locked_by=$3,locked_at=now() where organization_id=$1 and id=$2 returning locked_at::text",
-    [org, job, trabalhador],
+    [org, job, worker],
   );
   const { rows: r } = await pool.query(
     "select fn_meet_delivery_current($1,$2,$3,$4::timestamptz) ok",
-    [org, job, trabalhador, rows[0].locked_at],
+    [org, job, worker, rows[0].locked_at],
   );
   return r[0].ok as boolean;
 }
 
-it("⛔ compromisso PRESENCIAL passa pelo porteiro — sem link, e isso não é falta", async () => {
-  const f = await compromisso("in_person", "not_requested", null);
+it("⛔ IN-PERSON appointment passes through the doorman — no link, and that is not a failure", async () => {
+  const f = await commitment("in_person", "not_requested", null);
   expect(
     f.solicitacaoDeMeet,
     "a fixture deu uma solicitação de Meet a um compromisso presencial — o caso deixa de medir o que existe",
   ).toBeNull();
-  const { job, entrega } = await autorizarEEnfileirar(f);
-  expect(entrega.state, "o gatilho não enfileirou — o defeito é antes do porteiro").toBe("queued");
+  const { job, entrega: delivery } = await authorizeEEnfileirar(f);
+  expect(delivery.state, "o gatilho não enfileirou — o defeito é antes do porteiro").toBe("queued");
   expect(job).toBeTruthy();
-  expect(await comoOWorkerPergunta(f.org, job!)).toBe(true);
+  expect(await howWorkerQuestion(f.org, job!)).toBe(true);
 });
 
-it("⛔ CONTROLE: com Meet e link NÃO pronto, o porteiro BARRA", async () => {
-  const f = await compromisso("google_meet", "pending", null);
-  const { entrega } = await autorizarEEnfileirar(f);
-  expect(entrega.state, "o gatilho enfileirou reunião sem link").toBe("waiting_for_link");
+it("⛔ CONTROL: with Meet and link NOT ready, the doorman BARRA", async () => {
+  const f = await commitment("google_meet", "pending", null);
+  const { entrega: delivery } = await authorizeEEnfileirar(f);
+  expect(delivery.state, "o gatilho enfileirou reunião sem link").toBe("waiting_for_link");
   const job = randomUUID();
   await pool.query(
     `insert into job_queue(id,organization_id,contact_id,kind,payload,run_after)
      values($1,$2,$3,'transactional_delivery',jsonb_build_object(
        'appointment_id',$4::uuid,'meeting_request_id',(select meeting_request_id from calendar_appointments where id=$4::uuid),
        'delivery_generation',$5::text,'service_boundary',$6::jsonb),now())`,
-    [job, f.org, f.contact, f.id, entrega.generation, JSON.stringify(f.boundary)],
+    [job, f.org, f.contact, f.id, delivery.generation, JSON.stringify(f.boundary)],
   );
   await pool.query(
     "update calendar_appointments set meeting_delivery_job_id=$2, meeting_delivery=meeting_delivery||'{\"state\":\"queued\"}' where id=$1",
     [f.id, job],
   );
-  expect(await comoOWorkerPergunta(f.org, job)).toBe(false);
+  expect(await howWorkerQuestion(f.org, job)).toBe(false);
 });
 
-it("⛔ CONTROLE: com Meet e link PRONTO, o porteiro deixa passar", async () => {
-  const f = await compromisso("google_meet", "ready", "https://meet.google.com/abc-defg-hij");
-  const { job, entrega } = await autorizarEEnfileirar(f);
-  expect(entrega.state).toBe("queued");
-  expect(await comoOWorkerPergunta(f.org, job!)).toBe(true);
+it("⛔ CONTROL: with Meet and link READY, the doorman lets it through", async () => {
+  const f = await commitment("google_meet", "ready", "https://meet.google.com/abc-defg-hij");
+  const { job, entrega: delivery } = await authorizeEEnfileirar(f);
+  expect(delivery.state).toBe("queued");
+  expect(await howWorkerQuestion(f.org, job!)).toBe(true);
 });

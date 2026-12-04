@@ -8,20 +8,20 @@ import { TETO_DE_MIDIA_MS } from "@/lib/waha/teto-de-midia";
 
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
-const conversa = "44444444-4444-4444-8444-444444444444";
+const conversation = "44444444-4444-4444-8444-444444444444";
 
-/** Um servidor que responde 200 só depois de `atrasoMs` — e respeita o abort. */
-function servidorQueDemora(atrasoMs: number) {
-  return vi.fn((_url: string, init: RequestInit) =>
+
+function serverThatDelay(delayMs: number) {
+  return vi.fn((url: string, init: RequestInit) =>
     new Promise<Response>((resolve, reject) => {
       const t = setTimeout(() => {
         resolve(
-          new Response(JSON.stringify({ data: { id: "m1", conversation_id: conversa } }), {
+          new Response(JSON.stringify({ data: { id: "m1", conversation_id: conversation } }), {
             status: 200,
             headers: { "Content-Type": "application/json" },
           }),
         );
-      }, atrasoMs);
+      }, delayMs);
       init.signal?.addEventListener("abort", () => {
         clearTimeout(t);
         reject(init.signal?.reason);
@@ -30,22 +30,22 @@ function servidorQueDemora(atrasoMs: number) {
   );
 }
 
-async function enviarEsperando(entrada: Record<string, unknown>, atrasoMs: number) {
+async function sendWaiting(entry: Record<string, unknown>, delayMs: number) {
   vi.useFakeTimers();
-  vi.stubGlobal("fetch", servidorQueDemora(atrasoMs));
+  vi.stubGlobal("fetch", serverThatDelay(delayMs));
   const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
   );
   const hook = renderHook(() => useSendMessage(), { wrapper });
-  let resultado: "enviou" | "desistiu" | null = null;
+  let result: "enviou" | "desistiu" | null = null;
   act(() => {
     hook.result.current
-      .mutateAsync({ conversation_id: conversa, ...entrada } as never)
-      .then(() => { resultado = "enviou"; }, () => { resultado = "desistiu"; });
+      .mutateAsync({ conversation_id: conversation, ...entry } as never)
+      .then(() => { result = "enviou"; }, () => { result = "desistiu"; });
   });
-  await act(async () => { await vi.advanceTimersByTimeAsync(atrasoMs + 1_000); });
-  return resultado;
+  await act(async () => { await vi.advanceTimersByTimeAsync(delayMs + 1_000); });
+  return result;
 }
 
 afterEach(() => {
@@ -53,13 +53,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("envio com mídia pelo inbox: o navegador espera o servidor", () => {
-  it("o prazo do navegador fica acima do teto do servidor", () => {
+describe("sending media via inbox: the browser waits for the server", () => {
+  it("browser deadline is above server ceiling", () => {
     expect(PRAZO_DO_ENVIO_DE_MIDIA_MS).toBeGreaterThan(TETO_DE_MIDIA_MS);
   });
 
-  it("vídeo cujo servidor responde no limite do teto chega como enviado, sem abort", async () => {
-    const resultado = await enviarEsperando(
+  it("video whose server responds at the ceiling limit arrives as sent, without abort", async () => {
+    const result = await sendWaiting(
       {
         type: "video",
         media_storage_path: "org/conv/video.mp4",
@@ -68,14 +68,14 @@ describe("envio com mídia pelo inbox: o navegador espera o servidor", () => {
       },
       TETO_DE_MIDIA_MS,
     );
-    expect(resultado, "o navegador desistiu antes do servidor e a tela convidaria a reenviar").toBe("enviou");
+    expect(result, "o navegador desistiu antes do servidor e a tela convidaria a reenviar").toBe("enviou");
   });
 
-  it("mídia por URL também espera", async () => {
-    const resultado = await enviarEsperando(
+  it("media by URL also expect", async () => {
+    const result = await sendWaiting(
       { type: "image", media_url: "https://exemplo.test/foto.jpg", media_mime: "image/jpeg" },
       40_000,
     );
-    expect(resultado).toBe("enviou");
+    expect(result).toBe("enviou");
   });
 });

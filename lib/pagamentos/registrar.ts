@@ -1,4 +1,4 @@
-/** REGISTRAR O RECEBIMENTO NA CONVERSA (issue #3509, degrau 1 — item 2). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -10,7 +10,7 @@ import { VALOR_MAXIMO_CENTS, type ProvedorDeRecebimento, type SituacaoDoRecebime
 export interface Recebimento {
   id: string;
   organization_id: string;
-  /** Nulo quando a conversa foi apagada depois do registro: o recebimento fica (migration 9312). */
+
   conversation_id: string | null;
   lead_id: string | null;
   provedor: string;
@@ -55,63 +55,63 @@ export type ResultadoDoRegistro =
 
 export async function registrarRecebimento(
   admin: SupabaseClient,
-  entrada: EntradaDoRegistro,
+  entry: EntradaDoRegistro,
 ): Promise<ResultadoDoRegistro> {
-  const moeda = (entrada.moeda ?? MOEDA_PADRAO).toUpperCase();
-  if (!Number.isInteger(entrada.valorCents) || entrada.valorCents <= 0 || entrada.valorCents > VALOR_MAXIMO_CENTS) {
-    return recusa("validation_failed", 422, "The amount must be greater than zero and within the limit.", {
+  const currency = (entry.moeda ?? MOEDA_PADRAO).toUpperCase();
+  if (!Number.isInteger(entry.valorCents) || entry.valorCents <= 0 || entry.valorCents > VALOR_MAXIMO_CENTS) {
+    return refusal("validation_failed", 422, "The amount must be greater than zero and within the limit.", {
       campo: "valor_cents",
       limite: VALOR_MAXIMO_CENTS,
     });
   }
 
-  const { data: conversaBruta, error: erroDaConversa } = await admin
+  const { data: conversationRaw, error: errorOfConversation } = await admin
     .from("conversations")
     .select("id, contact_id")
-    .eq("organization_id", entrada.organizationId)
-    .eq("id", entrada.conversationId)
+    .eq("organization_id", entry.organizationId)
+    .eq("id", entry.conversationId)
     .maybeSingle();
-  if (erroDaConversa) {
+  if (errorOfConversation) {
     logger.error("[pagamentos.registrar] conversa ilegível", {
-      organization_id: entrada.organizationId,
-      codigo: erroDaConversa.code ?? null,
+      organization_id: entry.organizationId,
+      codigo: errorOfConversation.code ?? null,
     });
-    return recusa("internal_error", 500, "Couldn't read the conversation.");
+    return refusal("internal_error", 500, "Couldn't read the conversation.");
   }
-  const conversa = conversaBruta as { id: string; contact_id: string | null } | null;
-  if (!conversa) return recusa("not_found", 404, "Conversation not found.");
+  const conversation = conversationRaw as { id: string; contact_id: string | null } | null;
+  if (!conversation) return refusal("not_found", 404, "Conversation not found.");
 
-  // O negócio aberto do CONTATO é o candidato a ser movido quando o pagamento
-  // confirmar. Nenhum ou mais de um:
-  const leadId = await negocioAbertoUnico(admin, entrada.organizationId, conversa.contact_id);
+
+
+  const leadId = await dealOpenUnique(admin, entry.organizationId, conversation.contact_id);
 
   const { token, hash } = novoTokenDoAviso();
-  const { data: inserido, error: erroDoInsert } = await admin
+  const { data: inserted, error: errorOfInsert } = await admin
     .from("pagamento_recebimentos")
     .insert({
-      organization_id: entrada.organizationId,
-      conversation_id: conversa.id,
+      organization_id: entry.organizationId,
+      conversation_id: conversation.id,
       lead_id: leadId,
-      provedor: entrada.provedor,
+      provedor: entry.provedor,
       aviso_token_hash: hash,
-      valor_cents: entrada.valorCents,
-      moeda,
+      valor_cents: entry.valorCents,
+      moeda: currency,
       status: "pendente",
     })
     .select(COLUNAS_DO_RECEBIMENTO)
     .single();
-  if (erroDoInsert || !inserido) {
+  if (errorOfInsert || !inserted) {
     logger.error("[pagamentos.registrar] recebimento não gravado", {
-      organization_id: entrada.organizationId,
-      provedor: entrada.provedor,
-      codigo: erroDoInsert?.code ?? null,
+      organization_id: entry.organizationId,
+      provedor: entry.provedor,
+      codigo: errorOfInsert?.code ?? null,
     });
-    return recusa("internal_error", 500, "Couldn't record the payment.");
+    return refusal("internal_error", 500, "Couldn't record the payment.");
   }
-  return { ok: true, recebimento: inserido as unknown as Recebimento, token };
+  return { ok: true, recebimento: inserted as unknown as Recebimento, token };
 }
 
-async function negocioAbertoUnico(
+async function dealOpenUnique(
   admin: SupabaseClient,
   organizationId: string,
   contactId: string | null,
@@ -125,8 +125,8 @@ async function negocioAbertoUnico(
     .eq("status", "open")
     .limit(2);
   if (error) {
-    // Sem o vínculo o registro continua válido: o aviso marca pago e o humano
-    // move. Perder a linha toda por causa do vínculo seria pior.
+
+
     logger.warn("[pagamentos.registrar] negócio aberto ilegível", {
       organization_id: organizationId,
       codigo: error.code ?? null,
@@ -137,7 +137,7 @@ async function negocioAbertoUnico(
   return ids.length === 1 ? ids[0]!.id : null;
 }
 
-function recusa(
+function refusal(
   code: "validation_failed" | "not_found" | "internal_error",
   status: 404 | 422 | 500,
   message: string,

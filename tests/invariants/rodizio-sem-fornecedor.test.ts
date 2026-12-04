@@ -22,8 +22,8 @@ const pool = new Pool({
 });
 const query = (text: string, args: unknown[] = []) => pool.query(text, args);
 
-/** RPC que exige papel de gestor: mesma sessão JWT que a rota usa (RLS real). */
-async function asUser(user: string, text: string, args: unknown[] = []) {
+
+async function userLocal(user: string, text: string, args: unknown[] = []) {
   const c = await pool.connect();
   try {
     await c.query("begin");
@@ -40,14 +40,14 @@ async function asUser(user: string, text: string, args: unknown[] = []) {
   }
 }
 
-const FORNECEDOR = "dddddddd-3333-4000-8000-000000000001";
-const CLIENTE = "dddddddd-3333-4000-8000-000000000002";
-const FORNECEDOR_PESSOAL = "dddddddd-3333-4000-8000-000000000003";
-const CONV_FORNECEDOR = "dddddddd-4444-4000-8000-000000000001";
-const CONV_CLIENTE = "dddddddd-4444-4000-8000-000000000002";
-const CONV_FORNECEDOR_PESSOAL = "dddddddd-4444-4000-8000-000000000003";
+const PROVIDER = "dddddddd-3333-4000-8000-000000000001";
+const CUSTOMER = "dddddddd-3333-4000-8000-000000000002";
+const PROVIDER_PERSONAL = "dddddddd-3333-4000-8000-000000000003";
+const CONV_PROVIDER = "dddddddd-4444-4000-8000-000000000001";
+const CONV_CUSTOMER = "dddddddd-4444-4000-8000-000000000002";
+const CONV_PROVIDER_PERSONAL = "dddddddd-4444-4000-8000-000000000003";
 
-const conversa = async (id: string) =>
+const conversation = async (id: string) =>
   (
     await query(
       "select assigned_to_user_id, assignee_kind, status from conversations where organization_id=$1 and id=$2",
@@ -55,7 +55,7 @@ const conversa = async (id: string) =>
     )
   ).rows[0] as { assigned_to_user_id: string | null; assignee_kind: string | null; status: string };
 
-const eventoDo = async (id: string) =>
+const eventOf = async (id: string) =>
   (
     await query(
       "select status, metadata from event_log where organization_id=$1 and entity_id=$2 and event_type='conversation.routing_requested' order by created_at desc limit 1",
@@ -63,21 +63,21 @@ const eventoDo = async (id: string) =>
     )
   ).rows[0] as { status: string; metadata: Record<string, unknown> } | undefined;
 
-/** Roda o worker REAL contra o Postgres do harness; falha se a ponte engolir erro. */
-async function rodarWorker() {
+
+async function runWorker() {
   const adapter = routingPgSupabase(pool);
   vi.mocked(createAdminClient).mockReturnValue(adapter.client as never);
-  const resultado = await runRoutingWorker({ now: new Date() });
+  const resultLocal = await runRoutingWorker({ now: new Date() });
   expect(adapter.errors).toEqual([]);
-  return resultado;
+  return resultLocal;
 }
 
 beforeAll(() => seedGov());
 afterAll(() => pool.end());
 
 beforeEach(async () => {
-  // Mesmo estado de partida do arquivo irmão (channel-routing.test.ts), para o
-  // único motivo de recusa possível ser a régua do contato — e não elegibilidade.
+
+
   await query("update user_organizations set revoked_at=null, role='agent' where organization_id=$1 and user_id=$2", [
     org,
     ana,
@@ -93,7 +93,7 @@ beforeEach(async () => {
        values($1,$2,true,4,'{}') on conflict(organization_id,user_id) do update set is_available=true,capacity=4,schedule='{}'`,
     [org, ana],
   );
-  await asUser(manager, "select public.fn_set_channel_routing($1,$2,$3,false)", [org, channel, [ana]]);
+  await userLocal(manager, "select public.fn_set_channel_routing($1,$2,$3,false)", [org, channel, [ana]]);
 
   await query(
     `insert into public.contacts (id, organization_id, display_name, contact_type, is_personal) values
@@ -101,7 +101,7 @@ beforeEach(async () => {
        ($2,$4,'Rodizio Cliente','cliente',false),
        ($3,$4,'Rodizio Fornecedor Pessoal','fornecedor',true)
      on conflict (id) do update set contact_type=excluded.contact_type, is_personal=excluded.is_personal`,
-    [FORNECEDOR, CLIENTE, FORNECEDOR_PESSOAL, org],
+    [PROVIDER, CUSTOMER, PROVIDER_PERSONAL, org],
   );
   await query(
     `insert into public.conversations (id, organization_id, contact_id, channel_session_id, status) values
@@ -110,75 +110,75 @@ beforeEach(async () => {
        ($3,$4,$8,$7,'open')
      on conflict (id) do update set contact_id=excluded.contact_id, assigned_to_user_id=null,
        assigned_at=null, assignee_kind=null, status='open', metadata='{}'::jsonb`,
-    [CONV_FORNECEDOR, CONV_CLIENTE, CONV_FORNECEDOR_PESSOAL, org, FORNECEDOR, CLIENTE, channel, FORNECEDOR_PESSOAL],
+    [CONV_PROVIDER, CONV_CUSTOMER, CONV_PROVIDER_PERSONAL, org, PROVIDER, CUSTOMER, channel, PROVIDER_PERSONAL],
   );
 
   await query("delete from event_log where organization_id=$1 and event_type='conversation.routing_requested'", [org]);
 });
 
-describe("rodízio não distribui contato do tipo fornecedor (#3937)", () => {
-  it("fornecedor: a conversa fica sem dono e o pedido fecha — não volta ao rodízio", async () => {
-    await query("select public.fn_request_channel_routing($1,$2)", [org, CONV_FORNECEDOR]);
-    expect((await eventoDo(CONV_FORNECEDOR))?.status).toBe("pending");
+describe("rotation does not distribute supplier type contact (#3937)", () => {
+  it("supplier: the conversation is left without an owner and the order closes — it does not return to the rotation", async () => {
+    await query("select public.fn_request_channel_routing($1,$2)", [org, CONV_PROVIDER]);
+    expect((await eventOf(CONV_PROVIDER))?.status).toBe("pending");
 
-    const resultado = await rodarWorker();
+    const resultLocal = await runWorker();
 
-    expect(await conversa(CONV_FORNECEDOR)).toMatchObject({
+    expect(await conversation(CONV_PROVIDER)).toMatchObject({
       assigned_to_user_id: null,
       assignee_kind: null,
       status: "open",
     });
-    expect(resultado.outcomes.assigned).toBe(0);
-    expect(resultado.outcomes.skipped_contato_fornecedor).toBe(1);
-    // O evento fecha com o motivo próprio: sem isso a conversa voltaria a cada
-    // tick do cron (1×/min) e continuaria consumindo a fila.
-    const evento = await eventoDo(CONV_FORNECEDOR);
-    expect(evento).toMatchObject({ status: "done" });
-    expect(evento?.metadata.outcome).toBe("skipped_contato_fornecedor");
+    expect(resultLocal.outcomes.assigned).toBe(0);
+    expect(resultLocal.outcomes.skipped_contato_fornecedor).toBe(1);
+
+
+    const event = await eventOf(CONV_PROVIDER);
+    expect(event).toMatchObject({ status: "done" });
+    expect(event?.metadata.outcome).toBe("skipped_contato_fornecedor");
   });
 
-  it("cliente: continua entrando no rodízio (a exclusão não é 'ninguém entra')", async () => {
-    await query("select public.fn_request_channel_routing($1,$2)", [org, CONV_CLIENTE]);
+  it("client: continues to enter the rotation (exclusion is not 'no one enters')", async () => {
+    await query("select public.fn_request_channel_routing($1,$2)", [org, CONV_CUSTOMER]);
 
-    const resultado = await rodarWorker();
+    const resultLocal = await runWorker();
 
-    expect(resultado.outcomes.assigned).toBe(1);
-    expect(resultado.outcomes.skipped_contato_fornecedor).toBe(0);
-    expect(await conversa(CONV_CLIENTE)).toMatchObject({
+    expect(resultLocal.outcomes.assigned).toBe(1);
+    expect(resultLocal.outcomes.skipped_contato_fornecedor).toBe(0);
+    expect(await conversation(CONV_CUSTOMER)).toMatchObject({
       assigned_to_user_id: ana,
       assignee_kind: "user",
       status: "claimed",
     });
   });
 
-  it("fornecedor E pessoal juntos: vale a régua de HOJE (pessoal), sem filtro duplo", async () => {
-    await query("select public.fn_request_channel_routing($1,$2)", [org, CONV_FORNECEDOR_PESSOAL]);
+  it("supplier AND staff together: TODAY's ruler applies (personal), without double filter", async () => {
+    await query("select public.fn_request_channel_routing($1,$2)", [org, CONV_PROVIDER_PERSONAL]);
 
-    const resultado = await rodarWorker();
+    const resultLocal = await runWorker();
 
-    expect(resultado.outcomes.skipped_contato_pessoal).toBe(1);
-    expect(resultado.outcomes.skipped_contato_fornecedor).toBe(0);
-    expect(await conversa(CONV_FORNECEDOR_PESSOAL)).toMatchObject({ assigned_to_user_id: null });
+    expect(resultLocal.outcomes.skipped_contato_pessoal).toBe(1);
+    expect(resultLocal.outcomes.skipped_contato_fornecedor).toBe(0);
+    expect(await conversation(CONV_PROVIDER_PERSONAL)).toMatchObject({ assigned_to_user_id: null });
   });
 
-  it("release não pede mais o rodízio, e a conversa de fornecedor fica sem dono (#3937)", async () => {
-    // Dá dono à conversa de fornecedor por escrita direta: é o estado de quem
-    // recebeu antes desta fatia.
+  it("release no longer asks for rotation, and the supplier conversation is left without an owner (#3937)", async () => {
+
+
     await query(
       "update conversations set assigned_to_user_id=$1, assignee_kind='user', status='claimed', assigned_at=now() where organization_id=$2 and id=$3",
-      [ana, org, CONV_FORNECEDOR],
+      [ana, org, CONV_PROVIDER],
     );
     await query("delete from event_log where organization_id=$1 and event_type='conversation.routing_requested'", [org]);
 
-    // "Liberar": exatamente o que a rota faz — `fn_conversation_assign` com
-    // `p_to_user_id` nulo e reason 'release' (release/route.ts:44-49).
-    await query("select public.fn_conversation_assign($1,$2,null,'release')", [org, CONV_FORNECEDOR]);
 
-    expect(await eventoDo(CONV_FORNECEDOR)).toBeUndefined();
 
-    const resultado = await rodarWorker();
+    await query("select public.fn_conversation_assign($1,$2,null,'release')", [org, CONV_PROVIDER]);
 
-    expect(resultado.batch_size).toBe(0);
-    expect(await conversa(CONV_FORNECEDOR)).toMatchObject({ assigned_to_user_id: null, status: "open" });
+    expect(await eventOf(CONV_PROVIDER)).toBeUndefined();
+
+    const resultLocal = await runWorker();
+
+    expect(resultLocal.batch_size).toBe(0);
+    expect(await conversation(CONV_PROVIDER)).toMatchObject({ assigned_to_user_id: null, status: "open" });
   });
 });

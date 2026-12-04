@@ -1,7 +1,4 @@
-/**
- * Flywheel vivo (Fase 2C/4B) — judge + distiller sobre turnos REAIS, como
- * módulo reutilizável:
- */
+
 import type pg from 'pg';
 
 import { extrairJsonDoTexto } from '@/lib/agent-engine/texto/extrair-json-do-texto';
@@ -10,8 +7,8 @@ import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
 import type { Logger } from '../obs/logger';
 import { aggregateFollowupOutcomes, type FlowOutcomeStat } from '../../followup/outcome-stats';
 
-// Os dois pontos do flywheel NÃO fixam modelo aqui. Fixavam `claude-haiku-4-5`,
-// e um id de modelo só é válido no vocabulário do provedor que a instalação usa …
+
+
 const DIMENSION = 'memory_hygiene';
 const DATASET = 'live';
 
@@ -27,8 +24,8 @@ interface TraceMaterial {
   rollingSummary: string;
 }
 
-/** O turno mais recente de cada contato, ainda sem veredito desta dimensão. */
-async function collectRecentTurns(pool: pg.Pool, limit: number, janelaMs: number | null): Promise<TurnRow[]> {
+
+async function collectRecentTurns(pool: pg.Pool, limit: number, windowMs: number | null): Promise<TurnRow[]> {
   const { rows } = await pool.query<TurnRow>(
     `select t.job_id, t.organization_id, t.contact_id
      from (
@@ -45,7 +42,7 @@ async function collectRecentTurns(pool: pg.Pool, limit: number, janelaMs: number
      )
      order by t.created_at desc
      limit $1`,
-    [limit, janelaMs === null ? null : janelaMs / 1000, DATASET, DIMENSION],
+    [limit, windowMs === null ? null : windowMs / 1000, DATASET, DIMENSION],
   );
   return rows;
 }
@@ -76,7 +73,7 @@ async function buildMaterial(pool: pg.Pool, turn: TurnRow): Promise<TraceMateria
   return { transcript, notesNow, rollingSummary: cp[0]?.rolling_summary ?? '(no checkpoint)' };
 }
 
-/** yes = higiene ok; no = fato durável perdido/mal consolidado; unknown = indecidível. */
+
 function judgePrompt(m: TraceMaterial, optionOrder: 'yes_first' | 'no_first'): string {
   const options =
     optionOrder === 'yes_first'
@@ -117,9 +114,9 @@ function distillerPrompt(missingFacts: string[]): string {
 }
 
 function parseJson<T>(text: string): T {
-  const valor = extrairJsonDoTexto(text);
-  if (valor === null) throw new Error('model output without JSON');
-  return valor as T;
+  const value = extrairJsonDoTexto(text);
+  if (value === null) throw new Error('model output without JSON');
+  return value as T;
 }
 
 
@@ -127,10 +124,7 @@ export interface FlywheelRunResult {
   runId: string;
   judged: number;
   proposals: number;
-  /**
-   * Task 8.2 — outcomes de follow-up (converted/replied/exhausted/opted_out/
-   * handoff/in_flight) por pointer+version, por org tocada nesta rodada …
-   */
+
   followupOutcomes: Array<{ organization_id: string; stats: FlowOutcomeStat[] }>;
 }
 
@@ -220,7 +214,7 @@ export async function runFlywheelOnce(
       log.info('flywheel: proposta do distiller gravada (gate humano pendente)', { job_id: turn.job_id });
     }
   }
-  // Task 8.2 — o sinal (followup_enrollments.outcome) já existe (Ondas 4/5);
+
   const orgIds = [...new Set(turns.map((t) => t.organization_id))];
   const followupOutcomes: FlywheelRunResult['followupOutcomes'] = [];
   for (const orgId of orgIds) {
@@ -233,7 +227,7 @@ export async function runFlywheelOnce(
   return { runId, judged, proposals, followupOutcomes };
 }
 
-/** Loop agendado do flywheel (4B) — intervalo por knob; erro nunca derruba o worker. */
+
 export async function runFlywheelLoop(
   pool: pg.Pool,
   llmCfg: LlmEdgeConfig,
@@ -241,8 +235,8 @@ export async function runFlywheelLoop(
   signal: AbortSignal,
 ): Promise<void> {
   while (!signal.aborted) {
-    // dorme PRIMEIRO: no boot os turnos recentes já foram julgados pela rodada
-    // anterior (o `not exists` de `collectRecentTurns`), e subir o worker não …
+
+
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, opts.intervalMs);
       signal.addEventListener('abort', () => {
@@ -252,8 +246,8 @@ export async function runFlywheelLoop(
     });
     if (signal.aborted) return;
     try {
-      // 2× o intervalo: a rodada cobre o que entrou desde a anterior, com folga
-      // para um atraso ou um reinício do worker, e nunca o histórico inteiro.
+
+
       const result = await runFlywheelOnce(pool, llmCfg, {
         limit: opts.limit,
         log: opts.log,

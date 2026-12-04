@@ -1,16 +1,16 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { toastFalso, fromDoBrowser, fetchFalso } = vi.hoisted(() => ({
+const { toastFalso: toastFalse, fromDoBrowser: fromOfBrowser, fetchFalso: fetchFalse } = vi.hoisted(() => ({
   toastFalso: vi.fn(),
   fromDoBrowser: vi.fn(),
   fetchFalso: vi.fn(),
 }));
 
-/** O canal é de fora: aqui só interessa a função que ele entrega o payload. */
-const canal = vi.hoisted(() => ({ onChange: null as ((p: unknown) => void) | null }));
 
-vi.mock("sonner", () => ({ toast: toastFalso }));
+const channel = vi.hoisted(() => ({ onChange: null as ((p: unknown) => void) | null }));
+
+vi.mock("sonner", () => ({ toast: toastFalse }));
 vi.mock("@/lib/notifications/emit", () => ({ emitNotification: vi.fn() }));
 vi.mock("@/lib/notifications/push_client", () => ({ syncPushSubscription: vi.fn() }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useActiveOrg: () => ({ orgId: "org-1" }) }));
@@ -19,23 +19,23 @@ vi.mock("@/hooks/notifications/OpenConversationContext", () => ({
 }));
 vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
   useRealtimeChannel: (opts: { onChange: (p: unknown) => void }) => {
-    canal.onChange = opts.onChange;
+    channel.onChange = opts.onChange;
     return { status: "subscribed", ultimaEntrega: { current: null } };
   },
 }));
 vi.mock("@/lib/supabase/browser", () => ({
   createClient: () => ({
-    from: (tabela: string) => {
-      fromDoBrowser(tabela);
-      const vazio = { data: null, error: null };
-      const consulta = {
-        select: () => consulta,
-        eq: () => consulta,
-        maybeSingle: async () => vazio,
-        single: async () => vazio,
-        then: (resolver: (v: unknown) => unknown) => Promise.resolve(vazio).then(resolver),
+    from: (table: string) => {
+      fromOfBrowser(table);
+      const empty = { data: null, error: null };
+      const query = {
+        select: () => query,
+        eq: () => query,
+        maybeSingle: async () => empty,
+        single: async () => empty,
+        then: (resolves: (v: unknown) => unknown) => Promise.resolve(empty).then(resolves),
       };
-      return consulta;
+      return query;
     },
   }),
   prepareRealtimeAuthentication: vi.fn(),
@@ -43,19 +43,19 @@ vi.mock("@/lib/supabase/browser", () => ({
 
 import { useInboundMessageAlerts } from "@/hooks/notifications/useInboundMessageAlerts";
 
-type RespostaFalsa = {
+type AnswerFalse = {
   ok: boolean;
   status: number;
   url: string;
   json: () => Promise<unknown>;
 };
 
-function resposta(ok: boolean, corpo?: unknown, url = "https://app.teste/api"): RespostaFalsa {
-  return { ok, status: ok ? 200 : 403, url, json: async () => corpo };
+function answer(ok: boolean, body?: unknown, url = "https://app.teste/api"): AnswerFalse {
+  return { ok, status: ok ? 200 : 403, url, json: async () => body };
 }
 
-/** Payload como o Supabase Realtime entrega: `new` é a linha de `messages`. */
-function mensagem(campos: Record<string, unknown> = {}) {
+
+function message(fields: Record<string, unknown> = {}) {
   return {
     new: {
       id: "msg-1",
@@ -64,18 +64,18 @@ function mensagem(campos: Record<string, unknown> = {}) {
       contact_id: "ct-1",
       type: "text",
       body: "  oi, tudo bem?  ",
-      ...campos,
+      ...fields,
     },
   };
 }
 
-/** Renderiza o hook, entrega o payload do realtime e devolve a chamada do toast. */
-async function avisa(payload: unknown) {
+
+async function warns(payload: unknown) {
   renderHook(() => useInboundMessageAlerts());
-  await waitFor(() => expect(canal.onChange).not.toBeNull());
-  canal.onChange!(payload);
-  await waitFor(() => expect(toastFalso).toHaveBeenCalled());
-  return toastFalso.mock.calls.at(-1)! as [
+  await waitFor(() => expect(channel.onChange).not.toBeNull());
+  channel.onChange!(payload);
+  await waitFor(() => expect(toastFalse).toHaveBeenCalled());
+  return toastFalse.mock.calls.at(-1)! as [
     string,
     {
       description?: string;
@@ -87,102 +87,102 @@ async function avisa(payload: unknown) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  canal.onChange = null;
-  vi.stubGlobal("fetch", fetchFalso);
+  channel.onChange = null;
+  vi.stubGlobal("fetch", fetchFalse);
 });
 
-describe("aviso de mensagem nova — quem mandou", () => {
-  it("a marca do canal vem do veredito da rota, sem um pedido a mais à conversa", async () => {
-    fetchFalso.mockImplementation(async (url: string) => {
+describe("new message notice - who sent it", () => {
+  it("the channel's brand comes from the route's verdict, without an additional request to the conversation", async () => {
+    fetchFalse.mockImplementation(async (url: string) => {
       if (url.includes("/aviso-de-mensagem")) {
-        return resposta(true, { data: { avisar: true, conteudo: "nome", canal: "instagram" } });
+        return answer(true, { data: { avisar: true, conteudo: "nome", canal: "instagram" } });
       }
-      if (url.includes("/avatar")) return resposta(false);
-      return resposta(true, { data: { display_name: "Maria Souza" } });
+      if (url.includes("/avatar")) return answer(false);
+      return answer(true, { data: { display_name: "Maria Souza" } });
     });
 
-    const [, opcoes] = await avisa(mensagem());
+    const [, options] = await warns(message());
 
-    expect(opcoes.style?.borderLeft).toBe("3px solid var(--color-canal-instagram)");
-    expect(fetchFalso).not.toHaveBeenCalledWith("/api/v1/conversations/conv-1", expect.anything());
+    expect(options.style?.borderLeft).toBe("3px solid var(--color-canal-instagram)");
+    expect(fetchFalse).not.toHaveBeenCalledWith("/api/v1/conversations/conv-1", expect.anything());
   });
 
-  it("veredito fora do ar: o aviso sai mesmo assim, com a marca neutra", async () => {
-    fetchFalso.mockImplementation(async (url: string) => {
-      if (url.includes("/aviso-de-mensagem") || url.includes("/avatar")) return resposta(false);
-      return resposta(true, { data: { display_name: "Maria Souza" } });
+  it("offline verdict: the warning goes out anyway, with a neutral brand", async () => {
+    fetchFalse.mockImplementation(async (url: string) => {
+      if (url.includes("/aviso-de-mensagem") || url.includes("/avatar")) return answer(false);
+      return answer(true, { data: { display_name: "Maria Souza" } });
     });
 
-    const [, opcoes] = await avisa(mensagem());
+    const [, options] = await warns(message());
 
-    expect(opcoes.style?.borderLeft).toBe("3px solid var(--color-text-muted)");
+    expect(options.style?.borderLeft).toBe("3px solid var(--color-text-muted)");
   });
 
-  it("mostra o nome que a ROTA autenticada devolveu, e não o literal de sempre", async () => {
-    fetchFalso.mockImplementation(async (url: string) => {
-      if (url.includes("/avatar")) return resposta(false);
-      return resposta(true, { data: { name: null, display_name: "Maria Souza" } });
+  it("shows the name that the authenticated ROUTE returned, not the usual literal", async () => {
+    fetchFalse.mockImplementation(async (url: string) => {
+      if (url.includes("/avatar")) return answer(false);
+      return answer(true, { data: { name: null, display_name: "Maria Souza" } });
     });
 
-    const [titulo, opcoes] = await avisa(mensagem());
+    const [titulo, options] = await warns(message());
 
     expect(titulo).toBe("Maria Souza");
-    expect(opcoes.description).toBe("oi, tudo bem?");
-    expect(opcoes.action?.label).toBe("Open conversation");
-    // A leitura do contato foi pela rota, COM a sessão — é isto que a RLS do
-    // browser não tinha como enxergar.
-    expect(fetchFalso).toHaveBeenCalledWith("/api/v1/contacts/ct-1", { credentials: "include" });
+    expect(options.description).toBe("oi, tudo bem?");
+    expect(options.action?.label).toBe("Open conversation");
+
+
+    expect(fetchFalse).toHaveBeenCalledWith("/api/v1/contacts/ct-1", { credentials: "include" });
   });
 
-  it("não consulta o client anônimo do browser — foi ele que zerou em silêncio", async () => {
-    fetchFalso.mockImplementation(async (url: string) =>
+  it("does not consult the browser's anonymous client — it was the one that reset silently", async () => {
+    fetchFalse.mockImplementation(async (url: string) =>
       url.includes("/avatar")
-        ? resposta(false)
-        : resposta(true, { data: { display_name: "Maria Souza" } }),
+        ? answer(false)
+        : answer(true, { data: { display_name: "Maria Souza" } }),
     );
 
-    await avisa(mensagem());
+    await warns(message());
 
-    expect(fromDoBrowser).not.toHaveBeenCalled();
+    expect(fromOfBrowser).not.toHaveBeenCalled();
   });
 
-  it("busca o contato da CONVERSA pela rota quando o payload não traz contact_id", async () => {
-    fetchFalso.mockImplementation(async (url: string) => {
+  it("searches for the CONVERSA contact via route when the payload does not contain contact_id", async () => {
+    fetchFalse.mockImplementation(async (url: string) => {
       if (url === "/api/v1/conversations/conv-1") {
-        return resposta(true, { data: { contact_id: "ct-2" } });
+        return answer(true, { data: { contact_id: "ct-2" } });
       }
-      if (url === "/api/v1/contacts/ct-2") return resposta(true, { data: { name: "Joana Ribeiro" } });
-      return resposta(false);
+      if (url === "/api/v1/contacts/ct-2") return answer(true, { data: { name: "Joana Ribeiro" } });
+      return answer(false);
     });
 
-    const [titulo] = await avisa(mensagem({ contact_id: undefined }));
+    const [titulo] = await warns(message({ contact_id: undefined }));
 
     expect(titulo).toBe("Joana Ribeiro");
-    expect(fetchFalso).toHaveBeenCalledWith("/api/v1/conversations/conv-1", {
+    expect(fetchFalse).toHaveBeenCalledWith("/api/v1/conversations/conv-1", {
       credentials: "include",
     });
-    expect(fromDoBrowser).not.toHaveBeenCalled();
+    expect(fromOfBrowser).not.toHaveBeenCalled();
   });
 
-  it("com a rota recusando (403), o aviso sai com o texto de sempre — não estoura", async () => {
-    fetchFalso.mockImplementation(async () =>
-      resposta(false, { error: { code: "forbidden", message: "Sem acesso." } }),
+  it("with the route refusing (403), the warning comes out with the usual text — it does not pop", async () => {
+    fetchFalse.mockImplementation(async () =>
+      answer(false, { error: { code: "forbidden", message: "Sem acesso." } }),
     );
 
-    const [titulo, opcoes] = await avisa(mensagem());
+    const [titulo, options] = await warns(message());
 
     expect(titulo).toBe("New message");
-    expect(opcoes.description).toBe("oi, tudo bem?");
+    expect(options.description).toBe("oi, tudo bem?");
   });
 
-  it("contato sem nome apresentável cai no texto de sempre, em vez de inventar nome", async () => {
-    fetchFalso.mockImplementation(async (url: string) =>
+  it("contact without a presentable name falls into the usual text, instead of inventing a name", async () => {
+    fetchFalse.mockImplementation(async (url: string) =>
       url.includes("/avatar")
-        ? resposta(false)
-        : resposta(true, { data: { name: null, display_name: null } }),
+        ? answer(false)
+        : answer(true, { data: { name: null, display_name: null } }),
     );
 
-    const [titulo] = await avisa(mensagem());
+    const [titulo] = await warns(message());
 
     expect(titulo).toBe("New message");
   });

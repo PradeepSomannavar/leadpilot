@@ -14,8 +14,8 @@ const pool = new pg.Pool({
 beforeAll(() => seedGov());
 afterAll(() => pool.end());
 
-/** Compromisso presencial com a entrega autorizada pela IA e o job já pego pelo worker. */
-async function entregaDaIaEmCurso(marca: boolean) {
+
+async function deliveryOfIaInCourse(brand: boolean) {
   const org = randomUUID();
   const id = randomUUID();
   const contact = randomUUID();
@@ -50,9 +50,9 @@ async function entregaDaIaEmCurso(marca: boolean) {
       where id=$1`,
     [id, JSON.stringify(boundary)],
   );
-  // A deriva: marca ligada, trava de passagem DESLIGADA. Depois de enfileirar,
-  // como aconteceria com a marca ligada a qualquer momento antes do envio.
-  if (marca) {
+
+
+  if (brand) {
     await pool.query("update contacts set ai_opt_out=true,force_human=false where id=$1", [contact]);
   }
   const job = (
@@ -60,8 +60,8 @@ async function entregaDaIaEmCurso(marca: boolean) {
   ).rows[0].j as string;
   expect(job, "o gatilho não enfileirou — o defeito é antes do porteiro").toBeTruthy();
   const worker = `w-${randomUUID().slice(0, 8)}`;
-  // `locked_at::text`: o porteiro compara por igualdade exata, e o `Date` do
-  // driver trunca os microssegundos.
+
+
   const { rows } = await pool.query(
     "update job_queue set status='running',locked_by=$3,locked_at=now() where organization_id=$1 and id=$2 returning locked_at::text",
     [org, job, worker],
@@ -73,8 +73,8 @@ async function entregaDaIaEmCurso(marca: boolean) {
   };
 }
 
-it("⛔ a política devolve a marca do contato", async () => {
-  const e = await entregaDaIaEmCurso(true);
+it("⛔ policy returns contact tag", async () => {
+  const e = await deliveryOfIaInCourse(true);
   const { rows } = await pool.query("select fn_meet_delivery_policy($1,$2,$3,$4::timestamptz) p", [
     e.org,
     e.contexto.jobId,
@@ -84,8 +84,8 @@ it("⛔ a política devolve a marca do contato", async () => {
   expect(rows[0].p).toMatchObject({ current: true, human_command: false, force_human: false, ai_opt_out: true });
 });
 
-it("⛔ marca ligada com force_human desligado: o porteiro recusa pela marca, e o acerto aceita o motivo", async () => {
-  const e = await entregaDaIaEmCurso(true);
+it("⛔ brand on with force_human off: the doorman refuses for the brand, and the hit accepts the reason", async () => {
+  const e = await deliveryOfIaInCourse(true);
   await expect(assertMeetingDeliveryPg(pool, e.contexto)).rejects.toMatchObject({ reason: "ai_opt_out" });
 
   const { rows } = await pool.query("select fn_meet_delivery_settle($1,$2,$3,$4::timestamptz,'blocked:ai_opt_out') ok", [
@@ -95,12 +95,12 @@ it("⛔ marca ligada com force_human desligado: o porteiro recusa pela marca, e 
     e.contexto.jobClaim.acquired_at,
   ]);
   expect(rows[0].ok).toBe(true);
-  const entrega = (await pool.query("select meeting_delivery d from calendar_appointments where id=$1", [e.id]))
+  const delivery = (await pool.query("select meeting_delivery d from calendar_appointments where id=$1", [e.id]))
     .rows[0].d;
-  expect(entrega).toMatchObject({ state: "blocked", error: "ai_opt_out" });
+  expect(delivery).toMatchObject({ state: "blocked", error: "ai_opt_out" });
 });
 
-it("CONTROLE: o mesmo compromisso sem a marca passa pelo porteiro", async () => {
-  const e = await entregaDaIaEmCurso(false);
+it("CONTROL: the same commitment without the brand goes through the gatekeeper", async () => {
+  const e = await deliveryOfIaInCourse(false);
   await expect(assertMeetingDeliveryPg(pool, e.contexto)).resolves.toMatchObject({ humanCommand: false });
 });

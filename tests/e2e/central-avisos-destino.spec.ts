@@ -12,9 +12,9 @@ const conversations: string[] = [], leads: string[] = [], contacts: string[] = [
 let channel = "";
 test.use({ trace: "on" });
 async function insert(table: string, value: Record<string, unknown>) {
-  const { data, error } = await db.from(table).insert(value).select("id").single();
+  const { data: date, error } = await db.from(table).insert(value).select("id").single();
   if (error) throw error;
-  return data.id as string;
+  return date.id as string;
 }
 async function login(page: Page, role: string) {
   const user = users.find(u => u.role === role)!;
@@ -45,9 +45,9 @@ async function evidence(page: Page, info: TestInfo, name: string) {
 test.beforeAll(async () => {
   for (const role of ["agent", "other", "manager", "admin", "viewer"]) {
     const email = `avisos-${role}-${randomUUID()}@invariant.test`;
-    const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true });
-    if (error || !data.user) throw error;
-    users.push({ id: data.user.id, email, role });
+    const { data: date, error } = await db.auth.admin.createUser({ email, password, email_confirm: true });
+    if (error || !date.user) throw error;
+    users.push({ id: date.user.id, email, role });
   }
   for (const n of [0, 1]) {
     const org = await insert("organizations", { slug: `avisos-${randomUUID()}`, legal_name: `Avisos ${n}`, display_name: `Avisos ${n}`, onboarded_at: new Date().toISOString(), settings: { visibility_mode: "own_and_unassigned" } });
@@ -80,12 +80,11 @@ test.beforeAll(async () => {
   ]) await insert("agent_inbox_items", { organization_id: orgs[0], kind, severity: "warn", title, ref_kind, ref_id });
 });
 test.afterAll(async () => {
-  // As páginas/contextos de cada teste já foram fechados pelo runner.
   for (const id of orgs) { const result = await db.from("organizations").delete().eq("id", id); if (result.error) throw result.error; }
   for (const u of users) { const result = await db.auth.admin.deleteUser(u.id); if (result.error) throw result.error; }
 });
 
-test("agent abre contexto, volta ainda aberto, resolve e reabre; RLS e menu oculto", async ({ page }, info) => {
+test("agent opens context, returns still open, resolves and reopens; RLS and hidden menu", async ({ page }, info) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await login(page, "agent"); await central(page);
@@ -124,14 +123,12 @@ test("agent abre contexto, volta ainda aberto, resolve e reabre; RLS e menu ocul
   await expect(page).toHaveURL(new RegExp(`/app/pipelines/[^?]+\\?lead=${leads[0]}`));
   await expect(page.getByRole("dialog").getByText("Negócio Avisos 0", { exact: true }).first()).toBeVisible();
   await page.goBack(); await expect(row(page, "Negócio própria")).toBeVisible();
-  // Mudança de política vem do banco, sem implementar cópia no catálogo.
   const changed = await db.from("organizations").update({ settings: { visibility_mode: "own" } }).eq("id", orgs[0]); if (changed.error) throw changed.error;
   await page.reload();
   for (const prefix of ["Conversation", "Deal"]) {
     await expect(row(page, `${prefix} própria`).getByRole("link")).toBeVisible();
     for (const suffix of ["sem responsável", "another agent", "outra organização"]) await expect(row(page, `${prefix} ${suffix}`).getByRole("link")).toHaveCount(0);
   }
-  // Pela tela: o idioma viaja no cache curto da autorização (#3696), e quem invalida é o `trocarIdioma`.
   await trocarIdiomaPelaTela(page, "es");
   await expect(row(page, "Conversa própria").getByRole("link", { name: "Abrir conversación" })).toBeVisible();
   await expect(row(page, "Referência removida")).toContainText("Este contexto no está disponible para ti");
@@ -139,7 +136,7 @@ test("agent abre contexto, volta ainda aberto, resolve e reabre; RLS e menu ocul
   await evidence(page, info, "mobile");
 });
 
-for (const role of ["manager", "admin"]) test(`${role}: destinos conforme papel efetivo`, async ({ page }) => {
+for (const role of ["manager", "admin"]) test(`${role}: destinations according to effective role`, async ({ page }) => {
   test.setTimeout(120_000); await login(page, role); await central(page);
   await expect(row(page, "Conversa outro atendente").getByRole("link")).toBeVisible();
   await expect(row(page, "Conversa outra organização").getByRole("link")).toHaveCount(0);
@@ -160,7 +157,7 @@ for (const role of ["manager", "admin"]) test(`${role}: destinos conforme papel 
     await expect(page.getByRole("heading", { name: /Conexões/ }).first()).toBeVisible();
   }
 });
-test("viewer continua sem acesso à API Central e bearer não autentica", async ({ page, playwright }) => {
+test("viewer still has no access to the Central API and bearer does not authenticate", async ({ page, playwright }) => {
   await login(page, "viewer");
   expect((await page.request.get("/api/v1/ai/inbox")).status()).toBe(403);
   const anonymous = await playwright.request.newContext();
@@ -168,67 +165,62 @@ test("viewer continua sem acesso à API Central e bearer não autentica", async 
   finally { await anonymous.dispose(); }
 });
 
-// Mesmo fixture, organização própria desta spec; nada muda na organização comum do CI.
-test("devolver ao automático recusa colega e respeita o CAS real do banco", async ({ page, browser }) => {
+test("returning to automatic refuses colleague and respects the bank's real CAS", async ({ page, browser }) => {
   test.setTimeout(180_000);
-  const evidencia = "evidence/atendimento-cercas";
-  mkdirSync(evidencia, { recursive: true });
+  const evidenceLocal = "evidence/atendimento-cercas";
+  mkdirSync(evidenceLocal, { recursive: true });
   const org = orgs[0]!;
-  const conversa = conversations[2]!;
-  const colega = users.find(u => u.role === "other")!;
-  const atendente = users.find(u => u.role === "agent")!;
+  const conversationLocal = conversations[2]!;
+  const colleague = users.find(u => u.role === "other")!;
+  const attendant = users.find(u => u.role === "agent")!;
   const preparar = async () => {
     expect((await db.from("contacts").update({ force_human: true }).eq("organization_id", org).eq("id", contacts[2]!)).error).toBeNull();
     expect((await db.from("conversations").update({
-      assigned_to_user_id: colega.id, assignee_kind: "user", status: "claimed", bot_silenced_until: "infinity",
-    }).eq("organization_id", org).eq("id", conversa)).error).toBeNull();
+      assigned_to_user_id: colleague.id, assignee_kind: "user", status: "claimed", bot_silenced_until: "infinity",
+    }).eq("organization_id", org).eq("id", conversationLocal)).error).toBeNull();
   };
-  const estado = async () => {
+  const state = async () => {
     const r = await db.from("conversations").select("assigned_to_user_id,assignee_kind,bot_silenced_until")
-      .eq("organization_id", org).eq("id", conversa).single();
+      .eq("organization_id", org).eq("id", conversationLocal).single();
     expect(r.error).toBeNull();
     return r.data;
   };
-  // all permite enxergar o colega; isso não concede o direito de liberar o dono.
   expect((await db.from("organizations").update({ settings: { visibility_mode: "all" } }).eq("id", org)).error).toBeNull();
-  const contexto = await browser.newContext();
-  contexto.on("page", esperarARevelacaoNasCargas);
+  const context = await browser.newContext();
+  context.on("page", esperarARevelacaoNasCargas);
   try {
     await preparar();
-    const conflito = await db.rpc("fn_conversation_assign", {
-      p_organization_id: org, p_conversation_id: conversa, p_to_user_id: null,
-      p_reason: "release", p_expected_assignee: atendente.id, p_enforce_expected: true,
+    const conflict = await db.rpc("fn_conversation_assign", {
+      p_organization_id: org, p_conversation_id: conversationLocal, p_to_user_id: null,
+      p_reason: "release", p_expected_assignee: attendant.id, p_enforce_expected: true,
     });
-    expect(conflito.error).toBeNull();
-    expect(conflito.data, "o CAS perdido é SETOF vazio, sem erro").toEqual([]);
-    expect(await estado()).toMatchObject({ assigned_to_user_id: colega.id, bot_silenced_until: "infinity" });
+    expect(conflict.error).toBeNull();
+    expect(conflict.data, "o CAS perdido é SETOF vazio, sem erro").toEqual([]);
+    expect(await state()).toMatchObject({ assigned_to_user_id: colleague.id, bot_silenced_until: "infinity" });
 
     await login(page, "agent");
-    await page.goto(`/app/inbox/${conversa}`);
-    // O idioma do agent fica gravado entre os testes deste arquivo (o da Central troca para es).
-    // Fixar aqui tira a dependência da ordem e faz a tela provar a recusa traduzida (#3436).
+    await page.goto(`/app/inbox/${conversationLocal}`);
     await trocarIdiomaPelaTela(page, "es");
-    const resposta = page.waitForResponse(r => r.url().endsWith(`/conversations/${conversa}/reactivate-bot`) && r.request().method() === "POST");
+    const response = page.waitForResponse(r => r.url().endsWith(`/conversations/${conversationLocal}/reactivate-bot`) && r.request().method() === "POST");
     await page.getByTestId("devolver-ao-automatico").click();
-    expect((await resposta).status()).toBe(403);
+    expect((await response).status()).toBe(403);
     await expect(page.getByText("Esta conversación es de otro atendente. Pídele a un gerente o asume la conversación.")).toBeVisible();
-    expect(await estado()).toMatchObject({ assigned_to_user_id: colega.id, bot_silenced_until: "infinity" });
-    await page.screenshot({ path: `${evidencia}/devolucao-colega-recusada.png`, fullPage: true });
+    expect(await state()).toMatchObject({ assigned_to_user_id: colleague.id, bot_silenced_until: "infinity" });
+    await page.screenshot({ path: `${evidenceLocal}/devolucao-colega-recusada.png`, fullPage: true });
 
-    // Controle pelo mesmo botão: a pessoa dona da conversa consegue devolver.
-    const propria = await contexto.newPage();
-    await login(propria, "other");
-    await propria.goto(`/app/inbox/${conversa}`);
-    const devolvida = propria.waitForResponse(r => r.url().endsWith(`/conversations/${conversa}/reactivate-bot`) && r.request().method() === "POST");
-    await propria.getByTestId("devolver-ao-automatico").click();
-    expect((await devolvida).status()).toBe(200);
-    await expect.poll(estado).toMatchObject({ assigned_to_user_id: null, assignee_kind: "ai", bot_silenced_until: null });
-    const contato = await db.from("contacts").select("force_human").eq("organization_id", org).eq("id", contacts[2]!).single();
-    expect(contato.error).toBeNull();
-    expect(contato.data!.force_human).toBe(false);
-    await propria.screenshot({ path: `${evidencia}/devolucao-pelo-dono.png`, fullPage: true });
+    const own = await context.newPage();
+    await login(own, "other");
+    await own.goto(`/app/inbox/${conversationLocal}`);
+    const returned = own.waitForResponse(r => r.url().endsWith(`/conversations/${conversationLocal}/reactivate-bot`) && r.request().method() === "POST");
+    await own.getByTestId("devolver-ao-automatico").click();
+    expect((await returned).status()).toBe(200);
+    await expect.poll(state).toMatchObject({ assigned_to_user_id: null, assignee_kind: "ai", bot_silenced_until: null });
+    const contactLocal = await db.from("contacts").select("force_human").eq("organization_id", org).eq("id", contacts[2]!).single();
+    expect(contactLocal.error).toBeNull();
+    expect(contactLocal.data!.force_human).toBe(false);
+    await own.screenshot({ path: `${evidenceLocal}/devolucao-pelo-dono.png`, fullPage: true });
   } finally {
-    await contexto.close();
+    await context.close();
     expect((await db.from("organizations").update({ settings: { visibility_mode: "own_and_unassigned" } }).eq("id", org)).error).toBeNull();
   }
 });

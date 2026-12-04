@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const ORG = "33333333-3333-4333-8333-333333333333";
 const PIPELINE = "ffffffff-0000-4000-8000-00000000000f";
 
-const ERRO_DA_LEITURA = {
+const ERROR_OF_READING = {
   code: "42501",
   message: 'permission denied for table "crm_pipelines"',
   details: null,
   hint: null,
 };
 
-const ERRO_DA_GRAVACAO = {
+const ERROR_OF_RECORDING = {
   code: "23514",
   message: 'new row for relation "crm_pipelines" violates check constraint "crm_pipelines_settings_check"',
   details: null,
@@ -35,7 +35,7 @@ vi.mock("@/lib/auth/server", () => ({
   mfaEmDivida: async () => false,
 }));
 
-/** A leitura e a gravação usam o MESMO client de sessão, encadeado. */
+
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     from: () => ({
@@ -47,10 +47,10 @@ vi.mock("@/lib/supabase/server", () => ({
           }),
         }),
       }),
-      update: (valores: Record<string, unknown>) => ({
+      update: (values: Record<string, unknown>) => ({
         eq: async () => {
           h.gravacoes += 1;
-          void valores;
+          void values;
           return { error: h.erroDaGravacao };
         },
       }),
@@ -60,10 +60,10 @@ vi.mock("@/lib/supabase/server", () => ({
 
 const VAZAMENTOS = ["error.message", "constraint", "relation", "violates"];
 
-function semVazamento(resultado: unknown, erro: { message: string } | null) {
-  const serializado = JSON.stringify(resultado);
-  for (const proibido of VAZAMENTOS) expect(serializado.toLowerCase()).not.toContain(proibido);
-  if (erro) expect(serializado).not.toContain(erro.message);
+function withoutLeak(result: unknown, error: { message: string } | null) {
+  const serializado = JSON.stringify(result);
+  for (const prohibited of VAZAMENTOS) expect(serializado.toLowerCase()).not.toContain(prohibited);
+  if (error) expect(serializado).not.toContain(error.message);
 }
 
 beforeEach(() => {
@@ -74,8 +74,8 @@ beforeEach(() => {
 });
 
 describe("updatePipelineConfig", () => {
-  it("⭐ falha na LEITURA: frase de permissão, sem o nome da tabela no toast", async () => {
-    h.erroDaLeitura = ERRO_DA_LEITURA;
+  it("⭐ READ failure: permission phrase, without table name in toast", async () => {
+    h.erroDaLeitura = ERROR_OF_READING;
 
     const { updatePipelineConfig } = await import("@/app/actions/settings/updatePipelineConfig");
     const r = await updatePipelineConfig(PIPELINE, {});
@@ -83,15 +83,15 @@ describe("updatePipelineConfig", () => {
     expect(r.ok).toBe(false);
     if (r.ok) throw new Error("esperava recusa");
     expect(r.error).toBe("Your account doesn't have permission to save this setting.");
-    semVazamento(r, ERRO_DA_LEITURA);
+    withoutLeak(r, ERROR_OF_READING);
 
     const log = vi.mocked(console.error).mock.calls.map((c) => String(c[0])).join("\n");
     expect(log).toContain("crm_pipelines");
     expect(log).toContain(PIPELINE);
   });
 
-  it("⭐ falha na GRAVAÇÃO: a violação de CHECK cai na frase genérica de valor inválido", async () => {
-    h.erroDaGravacao = ERRO_DA_GRAVACAO;
+  it("⭐ WRITE failure: CHECK violation falls into generic invalid value phrase", async () => {
+    h.erroDaGravacao = ERROR_OF_RECORDING;
 
     const { updatePipelineConfig } = await import("@/app/actions/settings/updatePipelineConfig");
     const r = await updatePipelineConfig(PIPELINE, { vocabulary: { lead: "Contact" } });
@@ -99,11 +99,11 @@ describe("updatePipelineConfig", () => {
     expect(r.ok).toBe(false);
     if (r.ok) throw new Error("esperava recusa");
     expect(r.error).toBe("One of the values sent isn't accepted by the server.");
-    semVazamento(r, ERRO_DA_GRAVACAO);
+    withoutLeak(r, ERROR_OF_RECORDING);
     expect(h.gravacoes).toBe(1);
   });
 
-  it("o caminho de sucesso continua devolvendo `{ ok: true }`", async () => {
+  it("the success path keeps returning `{ ok: true }`", async () => {
     const { updatePipelineConfig } = await import("@/app/actions/settings/updatePipelineConfig");
     const r = await updatePipelineConfig(PIPELINE, { vocabulary: { lead: "Contact" } });
 

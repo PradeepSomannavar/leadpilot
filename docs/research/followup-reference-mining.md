@@ -1,122 +1,122 @@
-# Fase 0 — Mineração de referências para o sistema de follow-up
+# Phase 0 — Mining references for the follow-up system
 
-> Insumo do design do sistema de follow-up inteligente (builder de fluxos + fila + seletor no agente).
-> Repos minerados: odysseus, hermes-agent, openclaw, tomikcrm (v1 real do builder).
-> Data: 2026-07-21.
+> Input for the design of the intelligent follow-up system (flow builder + queue + selector in the agent).
+> Repos mined: odysseus, hermes-agent, openclaw, tomikcrm (real builder v1).
+> Date: 2026-07-21.
 
 ## 1. Odysseus (`~/Downloads/odysseus`)
 
-**TL;DR:** scheduler completo e maduro em `src/task_scheduler.py` (classe `TaskScheduler`). Modelo híbrido: cron (croniter) + recorrência wall-clock daily/weekly/monthly + one-shot (`once`) + gatilho por contagem de eventos. Persistência SQLAlchemy, recuperação explícita de zumbis no boot. LLM agenda via tool `manage_tasks`.
+**TL;DR:** complete and mature scheduler in `src/task_scheduler.py` (class `TaskScheduler`). Hybrid model: cron (croniter) + recurrence wall-clock daily/weekly/monthly + one-shot (`once`) + trigger by event count. Persistence SQLAlchemy, explicit recovery from zombies on boot. LLM schedule via tool `manage_tasks`.
 
-### Padrões roubáveis
-1. **Datetime como mensagem user-role separada** para não invalidar prompt cache em jobs recorrentes (`task_scheduler.py:1578-1587`) — system prompt fica byte-idêntico. (O Deskcomm já faz o equivalente no `followup-turn.ts`: bloco temporal no sufixo.)
-2. **Recuperação de zumbis no boot**: runs deixadas em `running`/`queued` por crash viram `aborted`; `next_run` vencidos são empurrados para `now+60s` (`start()`, linhas 447-496) — evita rajada pós-restart.
-3. **Invariante de ouro: avançar `next_run` mesmo em erro/no-op/cancel** — task quebrada nunca busy-loopa o scheduler (4 caminhos distintos garantem isso).
-4. **Polling adaptativo**: sleep = distância ao próximo `next_run`, teto 60s, piso 1s — corrige o atraso clássico de tick fixo.
-5. **TaskDeferred com backoff** (20→40min) como mecanismo de adiamento distinto de erro.
-6. **Foreground gating**: tasks de background cedem passagem ao usuário ativo e se reagendam (+15min).
-7. **Recuperação em sessão DB nova quando o commit do error-path falha** — raro alguém cobrir esse caso.
-8. **Histórico por execução** (`TaskRun`: status, result, error, tokens, steps JSON, model) com cascade — observabilidade de cada disparo.
-9. **Encadeamento `then_task_id` com detecção de ciclo** (`_has_chain_cycle`).
+### Stealable patterns
+1. **Datetime as separate user-role message** to not invalidate prompt cache in recurring jobs (`task_scheduler.py:1578-1587`) — system prompt remains byte-identical. (Deskcomm already does the equivalent in `followup-turn.ts`: temporal block in the suffix.)
+2. **Zombie recovery at boot**: runs left at `running`/`queued` due to crash become `aborted`; `next_run` expired are pushed to `now+60s` (`start()`, lines 447-496) — prevents post-restart burst.
+3. **Golden invariant: advance `next_run` even on error/no-op/cancel** — broken task never busy-loops the scheduler (4 distinct paths guarantee this).
+4. **Adaptive Polling**: sleep = distance to next `next_run`, ceiling 60s, floor 1s — fixes classic fixed tick delay.
+5. **TaskDeferred with backoff** (20→40min) as a distinct error postponement mechanism.
+6. **Foreground gating**: background tasks give way to the active user and are rescheduled (+15min).
+7. **Recovery in new DB session when error-path commit fails** — rare for anyone to cover this case.
+8. **History per execution** (`TaskRun`: status, result, error, tokens, steps JSON, model) with cascade — observability of each shot.
+9. **Thread `then_task_id` with cycle detection** (`_has_chain_cycle`).
 
-### Armadilhas
-1. **Sem re-hidratação de contexto conversacional**: cada disparo monta as mensagens do zero; `session_id` é só destino de output. Estado entre execuções depende de tools (notes/memory). Pegadinha de expectativa.
-2. **Conversão de timezone delegada ao LLM** (`scheduled_time` deve chegar em UTC; o modelo converte) — modelo fraco = horário errado silencioso. Nós validamos server-side.
-3. **Dois subsistemas paralelos de agendamento** (ScheduledTask vs. Note.due_date/calendar) — fácil duplicar lembrete. Lição: UMA porta de entrada de agendamento.
-4. **Concorrência serial hard-coded** (Semaphore(1)) — task longa bloqueia a fila toda.
-5. **UTC-naive em todo o DB** — funciona porque é disciplina de um arquivo só; frágil fora dele.
-6. **Estado de ping em JSON no filesystem** — não sobrevive a container efêmero; um arquivo global chegou a vazar entre usuários.
+### Traps
+1. **No conversational context rehydration**: each shot assembles the messages from scratch; `session_id` is just an output destination. State between runs depends on tools (notes/memory). Expectation prank.
+2. **Timezone conversion delegated to LLM** (`scheduled_time` must arrive in UTC; the model converts) — weak model = silent wrong time. We validate server-side.
+3. **Two parallel scheduling subsystems** (ScheduledTask vs. Note.due_date/calendar) — easy to duplicate reminder. Lesson: ONE scheduling gateway.
+4. **Hard-coded serial competition** (Semaphore(1)) — long task blocks the entire queue.
+5. **UTC-naive throughout the DB** — works because it is a single-file discipline; fragile outside of it.
+6. **JSON ping status on filesystem** — does not survive ephemeral container; a global file was even leaked among users.
 
 Arquivos-chave: `src/task_scheduler.py`, `src/event_bus.py`, `src/tools/system.py`, `src/tool_schemas.py`, `core/database.py`.
 
 ## 2. Hermes-agent (`~/hermes-agent`)
 
-**TL;DR:** cron de 2 eixos — store/execução (`cron/jobs.py` + `cron/scheduler.py`) e trigger plugável (`cron/scheduler_provider.py`). Persistência em `~/.hermes/cron/jobs.json` (fsync + atomic_replace + flock, auto-repair de corrupção). Ticker de 60s. O agente cria os próprios crons via tool única `cronjob` (action-oriented). Semântica **at-most-once** deliberada.
+**TL;DR:** 2-axis cron — store/execution (`cron/jobs.py` + `cron/scheduler.py`) and pluggable trigger (`cron/scheduler_provider.py`). Persistence at `~/.hermes/cron/jobs.json` (fsync + atomic_replace + flock, corruption auto-repair). 60s ticker. The agent creates its own crons via the unique tool `cronjob` (action-oriented). Deliberate **at-most-once** semantics.
 
-### Padrões roubáveis
-1. **At-most-once via advance-before-run**: empurra `next_run_at` sob lock ANTES de executar — aceita perder 1 run num crash em vez de disparar rajada (o oposto exato do bug de burst pós-restart).
-2. **Claim com TTL derivado do timeout** (`run_claim`/`fire_claim` CAS) para dedup entre processos/máquinas sem coordenação externa; claim future-dated é tratado como stale (clock skew).
-3. **Collapse de backlog**: job atrasado dispara 1× e fast-forwarda para a próxima ocorrência futura — nunca acumula disparos.
-4. **Snapshot de provider/model no create** — job "unpinned" falha fechado se o default global mudar depois (drift-guard).
-5. **Delivery error separado de run error** (`last_delivery_error`) — falha de entrega não se confunde com falha do agente.
-6. **Session seeding / attach_to_session**: entrega de cron vira respondível — a resposta do usuário cai numa sessão que já contém o brief do follow-up. É a versão hermes do nosso problema "usuário responde o follow-up e o agente não sabe do que se trata".
-7. **Guard de foot-gun no create-time**: `lifecycle_guard` bane cron que reinicia o próprio gateway (loop SIGTERM-respawn); scan de prompt-injection em 2 tiers (strict no prompt do usuário, loose no prompt montado); scan anti-exfil de credenciais.
-8. **Origin payload**: o job guarda `{platform, chat_id, thread_id, user_id}` — roteamento de entrega de fonte confiável, capturado do runtime na criação (nunca do modelo). Mesmo princípio do nosso `schedule_followup`.
-9. **Guard anti-silêncio-perigoso**: recorrente cujo `compute_next_run` falha NÃO é desabilitado silenciosamente — vira `state="error"` mas continua enabled, visível.
+### Stealable patterns
+1. **At-most-once via advance-before-run**: pushes `next_run_at` under lock BEFORE executing — accepts losing 1 run in a crash instead of triggering burst (the exact opposite of the post-restart burst bug).
+2. **Claim with TTL derived from timeout** (`run_claim`/`fire_claim` CAS) for dedup between processes/machines without external coordination; claim future-dated is treated as stale (clock skew).
+3. **Backlog collapse**: delayed job triggers 1× and fast-forwards to the next future occurrence — never accumulates triggers.
+4. **Snapshot of provider/model in create** — "unpinned" job fails closed if the global default changes later (drift-guard).
+5. **Delivery error separated from run error** (`last_delivery_error`) — delivery failure cannot be confused with agent failure.
+6. **Session seeding / attach_to_session**: cron delivery becomes responsive — the user's response falls into a session that already contains the follow-up brief. It's the Hermes version of our "user responds to the follow-up and the agent doesn't know what it's about" problem.
+7. **Foot-gun guard at create-time**: `lifecycle_guard` bans cron that restarts the gateway itself (SIGTERM-respawn loop); prompt-injection scan in 2 tiers (strict on user prompt, loose on mounted prompt); Credentials anti-exfil scan.
+8. **Origin payload**: the job stores `{platform, chat_id, thread_id, user_id}` — trusted source delivery routing, captured from the runtime at creation (never from the model). Same principle as our `schedule_followup`.
+9. **Dangerous-anti-silence guard**: recurrent whose `compute_next_run` failure is NOT silently disabled — becomes `state="error"` but remains enabled, visible.
 
-### Armadilhas
-1. **Sem retry/backoff/dead-letter** — falha = registra e segue. (Nosso `cron_jobs` já tem attempts/backoff — manter.)
-2. **`parse_duration` só aceita m/h/d** — "me chama em 2 meses" não tem unidade; precisa virar horas ou ISO. Lição: aceitar ISO-8601 absoluto como formato canônico da tool (como nosso `promised_at` já faz).
-3. **Contexto isolado por default** — follow-up conversacional exige `attach_to_session=True` opt-in, fácil de esquecer. Nosso default deve ser o inverso: follow-up SEMPRE re-hidrata.
-4. **JSON único global** como store — blast-radius de corrupção; nós temos Postgres.
-5. **Recompute de TZ não distingue DST de migração de host** — pode pular ocorrência num boundary de DST (trade-off assumido).
+### Traps
+1. **No retry/backoff/dead-letter** — failure = log and follow. (Our `cron_jobs` already has attempts/backoff — keep.)
+2. **`parse_duration` only accepts m/h/d** — "call me in 2 months" has no unit; need to turn hours or ISO. Lesson: accept absolute ISO-8601 as the canonical format of the tool (as our `promised_at` already does).
+3. **Context isolated by default** — conversational follow-up requires `attach_to_session=True` opt-in, easy to forget. Our default should be the opposite: follow-up ALWAYS rehydrates.
+4. **Global single JSON** as store — corruption blast-radius; we have Postgres.
+5. **TZ recompute does not distinguish DST from host migration** — may skip occurrence on a DST boundary (trade-off assumed).
 
 Arquivos-chave: `cron/jobs.py`, `cron/scheduler.py`, `cron/scheduler_provider.py`, `tools/cronjob_tools.py`, `lifecycle_guard.py`.
 
 ## 3. OpenClaw (`~/Downloads/openclaw`)
 
-**TL;DR:** o cron mais sofisticado dos três. Vive em `src/cron/**` (contratos + runtime), SQLite como store, tool única `cron` com action discriminador via RPC ao gateway. Schedule e payload são **uniões discriminadas separadas** — "quando roda" (`at`/`every`/`cron`/`on-exit`) e "o que roda" (`systemEvent`/`agentTurn`/`command`/`script`) são eixos ortogonais. Todo run vira registro em `task_runs` (retenção 2000 rows/job).
+**TL;DR:** the most sophisticated cron of the three. Lives in `src/cron/**` (contracts + runtime), SQLite as store, single tool `cron` with discriminator action via RPC to the gateway. Schedule and payload are **separate discriminated unions** — "when it runs" (`at`/`every`/`cron`/`on-exit`) and "what it runs" (`systemEvent`/`agentTurn`/`command`/`script`) are orthogonal axes. Every run becomes a record at `task_runs` (retention 2000 rows/job).
 
-### Padrões roubáveis
-1. **Schedule ⊥ payload como uniões discriminadas** — evento não-temporal (`on-exit`) encaixa na mesma abstração retornando `nextRunAtMs=undefined`. Modelo mental direto pro nosso builder: nó de espera (quando) ≠ nó de ação (o quê).
-2. **Anti-double-fire em profundidade (3 camadas)**: reserva durável pré-admissão (`queuedAtMs` persistido com rollback), marker in-process com `generation`, cap de concorrência global (8). Sobrevive a restart E a reload de módulo.
-3. **Prompt de run unattended em camadas com contrato explícito**: "seu reply final É o deliverable, não um plano; responda `HEARTBEAT_OK` se nada a fazer; o scheduler é dono do retry". Resolve o agente que responde "ok, vou fazer" a um disparo agendado.
-4. **Fresh session que carrega preferências mas descarta contexto ambiente** — lista explícita de campos "quem sou eu" (thinking/model/label) vs "de onde vim" (channel routing, elevation). A lista É o design.
-5. **Classificação de retry estruturada** (`rate_limit|overloaded|network|timeout|server_error`) + backoff escalonado `[30s,60s,5m,15m,60m]` indexado por `consecutiveErrors`; transiente re-tenta, permanente desabilita; **retry só antes de `executionStarted`** (depois, tools podem ter side-effects não-idempotentes).
-6. **Auto-limitação de privilégio no create**: job criado pelo agente herda no máximo a allowlist de tools do criador; `command` payload nem é exposto à tool do agente (superfície operator-admin separada).
-7. **Startup-run-repair**: `runningAtMs` órfão no boot vira run falho (backoff/alerta); jobs overdue são **reagendados +2min**, não replayados na janela de connect; ledger durável vence write stale do store.
-8. **Failure alerts com threshold + cooldown + destino separado** do delivery de sucesso.
-9. **Pacing dinâmico**: o run pode propor `next_check in:"30m"` com clamp em `pacing.min/max` — a IA ajusta a própria cadência dentro de trilhos. **Peça central pro nosso "espera inteligente".**
-10. **Heartbeat ≠ cron**: batimento recorrente de baixa cerimônia na main session vs agendador durável de tarefas discretas com histórico; cron sempre defere heartbeat.
+### Stealable patterns
+1. **Schedule ⊥ payload as discriminated unions** — non-temporal event (`on-exit`) fits into the same abstraction returning `nextRunAtMs=undefined`. Direct mental model for our builder: wait node (when) ≠ action node (what).
+2. **In-depth anti-double-fire (3 layers)**: pre-admission durable reservation (`queuedAtMs` persisted with rollback), in-process marker with `generation`, global concurrency cap (8). Survives restart AND module reload.
+3. **Unattended run prompt in layers with explicit contract**: "your final reply IS the deliverable, not a plan; reply `HEARTBEAT_OK` if nothing to do; the scheduler owns the retry". Resolve the agent who responds "ok, I'll do it" to a scheduled shot.
+4. **Fresh session that loads preferences but discards ambient context** — explicit list of fields "who am I" (thinking/model/label) vs "where I came from" (channel routing, elevation). The list IS the design.
+5. **Structured retry classification** (`rate_limit|overloaded|network|timeout|server_error`) + staggered backoff `[30s,60s,5m,15m,60m]` indexed by `consecutiveErrors`; transient retry, permanent disable; **retry only before `executionStarted`** (afterwards, tools can have non-idempotent side-effects).
+6. **Auto-limitation of privileges in create**: job created by the agent inherits at most the allowlist of tools from the creator; `command` payload is not even exposed to the agent tool (separate operator-admin surface).
+7. **Startup-run-repair**: `runningAtMs` orphaned at boot turns into failed run (backoff/alert); overdue jobs are **rescheduled +2min**, not replayed in the connect window; durable ledger beats store write stale.
+8. **Failure alerts with threshold + cooldown + destination separated** from successful delivery.
+9. **Dynamic pacing**: the run can propose `next_check in:"30m"` with clamp at `pacing.min/max` — the AI adjusts its own cadence within tracks. **Centerpiece for our "smart wait".**
+10. **Heartbeat ≠ cron**: recurring heartbeat in main session vs durable scheduler of discrete tasks with history; cron always defers heartbeat.
 
-### Armadilhas
-1. **DOM/DOW em cron usam OR, não AND** (comportamento Vixie) — `0 9 15 * 1` dispara dia 15 E toda segunda.
-2. **Timezone com defaults divergentes**: cron sem tz = host, `at` sem tz = UTC. Fácil de errar; nós já forçamos tz explícita.
-3. **Regex de retry frouxo marcava "context limit 512" como HTTP 5xx retriável** — classificar erro estruturado > regex de mensagem.
-4. **Sessão isolada não infere idioma/canal** — precisa vir no payload.
-5. **Arquivar sessão desabilita jobs bound e restaurar NÃO reabilita.**
+### Traps
+1. **DOM/DOW in cron use OR, not AND** (Vixie behavior) — `0 9 15 * 1` fires on the 15th and every Monday.
+2. **Timezone with different defaults**: cron without tz = host, `at` without tz = UTC. Easy to make mistakes; we have already forced explicit tz.
+3. **Loose retry regex marked "context limit 512" as HTTP 5xx retryable** — classify structured error > message regex.
+4. **Isolated session does not infer language/channel** — it needs to be included in the payload.
+5. **Archiving session disables jobs bound and restoring DOES NOT re-enable it.**
 
 Arquivos-chave: `src/cron/types.ts`, `src/cron/service/timer.ts`, `src/cron/isolated-agent/run.ts`, `src/agents/tools/cron-tool.ts`, `docs/automation/cron-jobs.md`.
 
-## 4. TomikCRM (`~/Downloads/tomikcrm`) — a v1 real
+## 4. TomikCRM (`~/Downloads/tomikcrm`) — the real v1
 
-**TL;DR:** não existe UM sistema de follow-up no Tomik — existem TRÊS motores coexistindo (Flow Builder visual, Sequences lineares, Silence+Demand do agente), com três relógios (`next_eval_at`, `next_run_at`, `run_at`), três crons e três tabelas de estado. O Flow Builder delega envio às Sequences via RPC. Esse acoplamento triplo é o anti-padrão-raiz.
+**TL;DR:** there is no ONE follow-up system in Tomik — there are THREE engines coexisting (Visual Flow Builder, Linear Sequences, Agent Silence+Demand), with three clocks (`next_eval_at`, `next_run_at`, `run_at`), three crons and three status tables. Flow Builder delegates sending to Sequences via RPC. This triple coupling is the root anti-pattern.
 
-### O que a v1 acertou (promover no redesign)
-1. **Estado em linha + timestamp absoluto + polling por cron** (`followup_lead_executions.next_eval_at`, worker step-per-tick a cada 2 min) — o único modelo robusto a prazos longos por design. Uma espera de 90 dias é só um timestamp.
-2. **Enrollment idempotente por índice parcial único** (`(flow_id, lead_id) WHERE active`) — 1 execução ativa por lead/fluxo.
-3. **Log imutável de eventos de execução** (`followup_execution_events`) — auditoria do caminho percorrido.
-4. **Política de handoff por fluxo** (`pause|cancel|allow`) e **herança de janela em 3 níveis** (nó → step → sequência) — conceitos bons, execução furada.
+### What v1 got right (promote in redesign)
+1. **Line state + absolute timestamp + polling by cron** (`followup_lead_executions.next_eval_at`, worker step-per-tick every 2 min) — the only model robust to long timescales by design. A 90 day wait is just a timestamp.
+2. **Idempotent Enrollment by unique partial index** (`(flow_id, lead_id) WHERE active`) — 1 active execution per lead/flow.
+3. **Immutable log of execution events** (`followup_execution_events`) — audit of the path taken.
+4. **Handoff policy per flow** (`pause|cancel|allow`) and **3-level window inheritance** (node → step → sequence) — good concepts, flawed execution.
 
-### As 3 causas-raiz do "robótico e com erro em prazos longos"
-- **(a) Janela de 24h do WhatsApp ignorada no AGENDAMENTO.** A espera longa vence, mas a janela fechou: texto de sessão é **descartado silenciosamente** (`window_closed_text_not_allowed`) e mídia entra em **retry infinito de 5 em 5 min** "até a janela abrir" — que nunca abre para lead silencioso. Job órfão eterno.
-- **(b) Nó "IA Classifica" sem período de graça.** Se não há mensagem inbound no instante da avaliação, retorna `no_reply_fallback` imediatamente (confidence 1) — o lead é classificado como "sem resposta" segundos após o disparo, a menos que o autor lembre de pôr um nó Espera antes. Robótico por construção.
-- **(c) Estados presos sem consumidor.** Pausa por handoff seta `next_eval_at=null` com `cancel_reason='human_handoff_active'` — **que nenhum worker lê**. Humano fecha a conversa e o fluxo fica pausado para sempre. Idem: analyzer com OpenAI cronicamente fora = loop de retry sem teto.
+### The 3 root causes of "robotic and error in long deadlines"
+- **(a) WhatsApp 24-hour window ignored in SCHEDULING.** The long wait expires, but the window has closed: session text is **silently discarded** (`window_closed_text_not_allowed`) and media goes into **infinite retry every 5 min** "until the window opens" — which never opens for silent lead. Eternal orphan job.
+- **(b) "IA Classifies" node without grace period.** If there is no inbound message at the time of evaluation, returns `no_reply_fallback` immediately (confidence 1) — the lead is classified as "unanswered" seconds after triggering, unless the author remembers to put a Wait node first. Robotic by construction.
+- **(c) Stuck states without consumer.** Pause due to handoff arrow `next_eval_at=null` with `cancel_reason='human_handoff_active'` — **that no worker reads**. Human closes the conversation and the flow is paused forever. Ditto: analyzer with OpenAI chronically out = ceilingless retry loop.
 
-### Outras fragilidades documentadas
-- Schema do Flow Builder **fora de migrations** (arquivos `UPDATE-vNNN-CLIENTE-SQL.md` aplicados manualmente por cliente) → drift entre orgs; a causa estrutural de "dava erro em umas orgs e não em outras".
-- Demanda ("me chama em X dias"): parser regex determinístico razoável, mas **sem validação de horizonte máximo nem de data no passado**; duas âncoras de tempo diferentes no mesmo parser; `America/Sao_Paulo` hardcoded; fuso reimplementado à mão em 2 lugares.
-- Idempotência de ação por **SELECT no log de eventos** (janela de corrida) em vez de constraint; claim otimista por match de `updated_at` em vez de `FOR UPDATE SKIP LOCKED`; lease (5 min) > tick (2 min).
-- `isWithinBusinessHours` com `catch → return true` — **falha aberta**: fuso inválido dispara fora do horário.
-- `node_type`/`condition_type` como text livre **sem CHECK** — nó inválido só explode em runtime no worker.
-- `agent_scheduled_steps` sem índice de unicidade — aceita agendamentos duplicados.
+### Other documented weaknesses
+- Flow Builder Schema **outside migrations** (files `UPDATE-vNNN-CLIENTE-SQL.md` manually applied by client) → drift between orgs; the structural cause of "there was an error in some orgs and not in others".
+- Demand ("call me in X days"): reasonable deterministic regex parser, but **no maximum horizon or past date validation**; two different time anchors in the same parser; `America/Sao_Paulo`hardcoded; spindle re-implemented by hand in 2 places.
+- Idempotency of action by **SELECT in event log** (race window) instead of constraint; optimistic claim for matching `updated_at` instead of `FOR UPDATE SKIP LOCKED`; lease (5 min) > tick (2 min).
+- `isWithinBusinessHours` with `catch → return true` — **open fault**: invalid zone trips out of time.
+- `node_type`/`condition_type` as free text **without CHECK** — invalid node only explodes at runtime in the worker.
+- `agent_scheduled_steps` without unique index — accepts duplicate appointments.
 
-Arquivos-âncora: `supabase/functions/followup-flow-worker/`, `followup-sequence-engine/step-executor.ts`, `followup-response-analyzer/`, `tenant-mcp/index.ts:537-689,6895-7016`, `src/lib/followup-schedule-policy.ts`.
+Anchor files: `supabase/functions/followup-flow-worker/`, `followup-sequence-engine/step-executor.ts`, `followup-response-analyzer/`, `tenant-mcp/index.ts:537-689,6895-7016`, `src/lib/followup-schedule-policy.ts`.
 
-## Síntese para o design
+## Synthesis for design
 
-**O que o Deskcomm já tem que os 4 repos validam:** `cron_jobs` (at/every/cron + tz + stagger + backoff) ≅ união discriminada de schedule do openclaw; `schedule_followup` com janela mín/máx via knobs = a validação de horizonte que faltou no Tomik; `followup_turn` com bloco de re-entrada temporal = a re-hidratação que odysseus/hermes NÃO fazem; before-send guardrails + pacing = a consciência de janela que faltou no Tomik.
+**What Deskcomm already has that the 4 repos validate:** `cron_jobs` (at/every/cron + tz + stagger + backoff) ≅ discriminated union of openclaw schedule; `schedule_followup` with min/max window via knobs = the horizon validation that Tomik lacked; `followup_turn` with temporal re-entry block = the re-hydration that odysseus/hermes DO NOT do; before-send guardrails + pacing = the window awareness that Tomik was missing.
 
-**Decisões extraídas da mineração:**
-1. **UM motor, UM relógio.** Tudo (silêncio, demanda, fluxo) é o mesmo grafo com o mesmo enrollment; sem motores paralelos (anti-padrão-raiz do Tomik, ecoado no odysseus com seus 2 subsistemas).
-2. **Estado em linha + `next_eval_at` absoluto + polling** (padrão validado no Tomik flow-worker) com **`FOR UPDATE SKIP LOCKED`** no claim (corrige a fragilidade do claim otimista).
-3. **At-most-once para envio ao lead** (hermes: advance-before-run; openclaw: retry só antes de side-effects): mensagem duplicada de follow-up é pior que mensagem perdida — rajada = ban.
-4. **Backoff escalonado + dead-letter + alerta** (openclaw `[30s,60s,5m,15m,60m]` + failure alert com cooldown; nosso `agent_inbox_items` é o destino) — nunca retry infinito (Tomik) nem zero retry (hermes).
-5. **Consciência de janela de 24h NO AGENDAMENTO**: nó de espera que cruza a janela exige fallback declarado (template aprovado / copy de reentrada); validação no PUBLISH do fluxo, não no disparo.
-6. **Grace period estrutural no "IA Classifica"**: o nó espera resposta OU timeout explícito — nunca classifica no instante zero.
-7. **Todo estado pausado tem consumidor de retomada**: handoff resume por evento (fechamento da conversa → event_log → worker); zero estados órfãos.
-8. **Espera inteligente = pacing com clamp** (openclaw `next_check` + `pacing.min/max`): a IA propõe o momento dentro de trilhos configurados.
-9. **Zumbi-repair no boot/tick** (odysseus/openclaw): runs órfãs viram falha explícita; vencidos não fazem burst (collapse de backlog do hermes).
-10. **Fluxos versionados imutáveis** (`*_versions` + `*_pointers`, padrão do harness): lead em voo continua na versão em que entrou; `node_type` com CHECK; schema TODO em migrations (nunca o drift manual do Tomik).
-11. **Datetime fora do system prompt** (odysseus/nosso followup-turn): bloco temporal no sufixo, cache preservado.
-12. **Tool de agendamento valida server-side** (nunca delegar conversão de tz ao modelo — armadilha odysseus); ISO-8601 absoluto como formato canônico.
+**Decisions extracted from mining:**
+1. **ONE engine, ONE clock.** Everything (silence, demand, flow) is the same graph with the same enrollment; no parallel engines (Tomik's anti-root pattern, echoed in odysseus with its 2 subsystems).
+2. **Online status + absolute `next_eval_at` + polling** (standard validated in Tomik flow-worker) with **`FOR UPDATE SKIP LOCKED`** in the claim (corrects the weakness of the optimistic claim).
+3. **At-most-once for sending to lead** (hermes: advance-before-run; openclaw: retry only before side-effects): duplicate follow-up message is worse than lost message — burst = ban.
+4. **Scaled backoff + dead-letter + alert** (openclaw `[30s,60s,5m,15m,60m]` + failure alert with cooldown; our `agent_inbox_items` is the target) — never infinite retry (Tomik) nor zero retry (hermes).
+5. **24h window awareness ON SCHEDULE**: wait node that crosses window requires declared fallback (approved template / reentry copy); validation in the PUBLISH of the flow, not in the trigger.
+6. **Grace structural period in "IA Classifica"**: the node waits for response OR explicit timeout — never classifies at time zero.
+7. **Every paused state has a resume consumer**: handoff resumes by event (conversation closure → event_log → worker); zero orphan states.
+8. **Smart wait = clamp pacing** (openclaw `next_check` + `pacing.min/max`): the AI proposes the moment within configured tracks.
+9. **Zumbi-repair at boot/tick** (odysseus/openclaw): orphaned runs become explicit failure; expired items do not burst (hermes backlog collapse).
+10. **Immutable versioned flows** (`*_versions` + `*_pointers`, harness default): lead in flight remains in the version in which it entered; `node_type` with CHECK; TODO schema in migrations (never Tomik's manual drift).
+11. **Datetime outside system prompt** (odysseus/our followup-turn): time block in suffix, cache preserved.
+12. **Scheduling tool validates server-side** (never delegate tz conversion to the model — odysseus trap); Absolute ISO-8601 as canonical format.

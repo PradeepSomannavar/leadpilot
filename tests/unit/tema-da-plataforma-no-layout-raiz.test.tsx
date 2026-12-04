@@ -13,64 +13,64 @@ vi.mock("@/lib/extensions/tema-da-plataforma", () => ({
 
 import { EstiloDoTemaDaPlataforma } from "@/app/tema-da-plataforma";
 
-const CSS_DO_TEMA = `:root:root {
+const CSS_DO_THEME = `:root:root {
   --color-bg: #f6f6f4;
 }
 :root:root[data-theme="dark"] {
   --color-bg: #11151c;
 }`;
 
-/** O documento como o layout raiz monta: o `<head>` é onde o nó cai. */
-async function documento() {
+
+async function document() {
   return renderToStaticMarkup(
     <html lang="pt-BR" data-theme="light">
-      {/* eslint-disable-next-line @next/next/no-head-element -- o documento do teste É
-          o `<html>` do layout raiz; não é página do Next, e sim o SSR que ele faz. */}
+      {/* eslint-disable-next-line @next/next/no-head-element -- the test document IS
+          the root layout `<html>`; it is not a Next page, but the SSR it performs. */}
       <head>{await EstiloDoTemaDaPlataforma()}</head>
       <body />
     </html>,
   );
 }
 
-describe("tema da plataforma no layout raiz", () => {
+describe("platform theme in root layout", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.headers.mockResolvedValue(new Headers());
   });
 
-  it("com tema escolhido, o `<style>` existe no `<html>` e traz o escopo da instalação", async () => {
-    mocks.css.mockResolvedValue(CSS_DO_TEMA);
+  it("with a chosen theme, `<style>` exists in `<html>` and brings the scope of the installation", async () => {
+    mocks.css.mockResolvedValue(CSS_DO_THEME);
 
-    const html = await documento();
+    const html = await document();
 
     expect(html).toContain('<style id="tema-da-plataforma">');
     expect(html).toContain(":root:root {");
     expect(html.indexOf('<style id="tema-da-plataforma">')).toBeLessThan(html.indexOf("</head>"));
   });
 
-  it("sem escolha, NÃO existe `<style>` — nada muda para quem não usa", async () => {
+  it("without choice, there is NO `<style>` — nothing changes for those who don't use it", async () => {
     mocks.css.mockResolvedValue(null);
 
-    const html = await documento();
+    const html = await document();
 
     expect(html).not.toContain("<style");
     expect(html).not.toContain("tema-da-plataforma");
     expect(html).not.toContain("--color-bg");
   });
 
-  it("a leitura recebe a folha desligada quando a requisição traz `?sem_css=1`", async () => {
+  it("reading receives the sheet offline when the request brings `?sem_css=1`", async () => {
     mocks.css.mockResolvedValue(null);
     mocks.headers.mockResolvedValue(new Headers({ "x-sem-css-personalizado": "1" }));
 
-    await documento();
+    await document();
 
     expect(mocks.css).toHaveBeenCalledWith(true);
   });
 
-  it("a folha ligada é pedida como `false` — o interruptor só age quando alguém pede", async () => {
+  it("the connected sheet is requested as `false` — the switch only acts when someone asks", async () => {
     mocks.css.mockResolvedValue(null);
 
-    await documento();
+    await document();
 
     expect(mocks.css).toHaveBeenCalledWith(false);
   });

@@ -22,103 +22,103 @@ import {
   type RegraDeConversaoMeta,
 } from "@/lib/conversoes/regras-meta";
 
-const ETAPA: EtapaAberta = {
+const STAGE: EtapaAberta = {
   id: "et1",
   nome: "Quote sent",
   funil: "Comercial",
   primeira: false,
 };
 
-const FORA_DO_CANAL = "OrderCreated" as EventoDaMeta;
-/** O evento que o canal repassa — o caso que NÃO pode avisar. */
-const NO_CANAL: EventoDaMeta = "InitiateCheckout";
+const OUT_CHANNEL = "OrderCreated" as EventoDaMeta;
 
-const ID_DO_AVISO = `aviso-evento-fora-do-canal-${ETAPA.id}`;
+const IN_CHANNEL: EventoDaMeta = "InitiateCheckout";
 
-const regra = (metaEvent: EventoDaMeta, enabled = true): RegraDeConversaoMeta => ({
+const ID_DO_NOTICE = `aviso-evento-fora-do-canal-${STAGE.id}`;
+
+const rule = (goalEvent: EventoDaMeta, enabled = true): RegraDeConversaoMeta => ({
   id: "r1",
-  stageId: ETAPA.id,
-  eventName: `MetaEtapa:${ETAPA.id}`,
-  metaEvent,
+  stageId: STAGE.id,
+  eventName: `MetaEtapa:${STAGE.id}`,
+  metaEvent: goalEvent,
   enabled,
   configuredAt: "2026-01-01T00:00:00Z",
 });
 
-function abrir(metaEvent: EventoDaMeta, conexaoDireta: boolean, enabled = true) {
+function open(goalEvent: EventoDaMeta, connectionDirect: boolean, enabled = true) {
   return render(
     <RegrasDeConversaoMeta
-      etapas={[ETAPA]}
-      regras={[regra(metaEvent, enabled)]}
+      etapas={[STAGE]}
+      regras={[rule(goalEvent, enabled)]}
       idioma="en"
-      conexaoDireta={conexaoDireta}
+      conexaoDireta={connectionDirect}
     />,
   );
 }
 
-const aviso = () => screen.queryByTestId(ID_DO_AVISO);
+const notice = () => screen.queryByTestId(ID_DO_NOTICE);
 
-describe("Lead qualificado e Viu o conteúdo saem pelo canal (27/10/2026)", () => {
+describe("Qualified lead and saw the content come out through the channel (10/27/2026)", () => {
   it.each(["QualifiedLead", "ViewContent"] as const)(
-    "⭐ %s sem conexão direta: escolhido na tela, e nenhum aviso de que não sai",
-    (evento) => {
-      abrir(evento, false);
-      // Não vacuidade: a regra ligada está na tela com o evento escolhido.
-      expect(screen.getByLabelText("Event sent to Meta")).toHaveValue(evento);
-      expect(aviso(), `avisou que ${evento} não sai pelo canal, e ele sai`).toBeNull();
+    "⭐ %s without direct connection: chosen on the screen, and no warning that it does not go out",
+    (event) => {
+      open(event, false);
+
+      expect(screen.getByLabelText("Event sent to Meta")).toHaveValue(event);
+      expect(notice(), `avisou que ${event} não sai pelo canal, e ele sai`).toBeNull();
     },
   );
 });
 
-describe("o aviso do evento que não sai pelo canal (#2457)", () => {
-  it("fora do vocabulário e sem conexão direta: avisa NO ATO, com a lista do envio", () => {
-    abrir(FORA_DO_CANAL, false);
+describe("the event warning that does not go out through the channel (#2457)", () => {
+  it("out of vocabulary and without direct connection: notify IMMEDIATELY, with the shipping list", () => {
+    open(OUT_CHANNEL, false);
 
     expect(screen.getByTestId("regras-meta-por-etapa")).toBeInTheDocument();
     expect(screen.getByLabelText("Event sent to Meta")).toBeInTheDocument();
 
-    const caixa = aviso();
-    expect(caixa, "o aviso do evento fora do canal não foi desenhado").not.toBeNull();
-    expect(caixa).toHaveAttribute("role", "alert");
+    const box = notice();
+    expect(box, "o aviso do evento fora do canal não foi desenhado").not.toBeNull();
+    expect(box).toHaveAttribute("role", "alert");
 
-    const texto = caixa?.textContent ?? "";
-    // A frase: o evento não sai pelo canal, escolha um destes, ou configure a
-    // conexão direta.
-    expect(texto).toContain("This event is not relayed by the conversation channel.");
-    expect(texto).toContain("For this stage, pick one of these");
-    expect(texto).toContain("Meta direct connection");
-    // E a lista é a MESMA que o envio aceita, pelo rótulo que a tela mostra.
-    for (const evento of EVENTOS_DE_ETAPA_NO_CANAL) {
-      expect(texto).toContain(rotuloDoEventoDaMeta(evento));
+    const text = box?.textContent ?? "";
+
+
+    expect(text).toContain("This event is not relayed by the conversation channel.");
+    expect(text).toContain("For this stage, pick one of these");
+    expect(text).toContain("Meta direct connection");
+
+    for (const event of EVENTOS_DE_ETAPA_NO_CANAL) {
+      expect(text).toContain(rotuloDoEventoDaMeta(event));
     }
-    // A compra não é opção de etapa: oferecê-la seria uma saída que não existe.
-    expect(texto).not.toContain("Purchase");
+
+    expect(text).not.toContain("Purchase");
   });
 
-  it("o mesmo evento COM conexão direta configurada não avisa — o envio tem para onde sair", () => {
-    abrir(FORA_DO_CANAL, true);
-    expect(aviso(), "avisou de um evento que a conexão direta atende").toBeNull();
+  it("the same event WITH configured direct connection does not warn - the sending has somewhere to go", () => {
+    open(OUT_CHANNEL, true);
+    expect(notice(), "avisou de um evento que a conexão direta atende").toBeNull();
   });
 
-  it("evento do vocabulário do canal não avisa", () => {
-    abrir(NO_CANAL, false);
-    expect(aviso(), "avisou de um evento que o canal repassa").toBeNull();
+  it("channel vocabulary event does not notify", () => {
+    open(IN_CHANNEL, false);
+    expect(notice(), "avisou de um evento que o canal repassa").toBeNull();
   });
 
-  it("regra desligada não avisa — desligada, nada é enviado", () => {
-    abrir(FORA_DO_CANAL, false, false);
-    expect(aviso()).toBeNull();
+  it("rule off does not warn — off, nothing is sent", () => {
+    open(OUT_CHANNEL, false, false);
+    expect(notice()).toBeNull();
   });
 });
 
-describe("a decisão é a mesma lista que o envio usa", () => {
-  it("⭐ toda opção do seletor sai pelo canal, também sem conexão direta", () => {
-    for (const { valor } of EVENTOS_DA_META) {
-      expect(eventoDaEtapaTemSaida(valor, false), `o canal repassa ${valor}`).toBe(true);
+describe("the decision is the same list that shipping uses", () => {
+  it("⭐ every selector option goes through the channel, also without direct connection", () => {
+    for (const { valor: value } of EVENTOS_DA_META) {
+      expect(eventoDaEtapaTemSaida(value, false), `o canal repassa ${value}`).toBe(true);
     }
   });
 
-  it("o nome que o canal não conhece não tem saída sem conexão direta, e tem com ela", () => {
-    expect(eventoDaEtapaTemSaida(FORA_DO_CANAL, false)).toBe(false);
-    expect(eventoDaEtapaTemSaida(FORA_DO_CANAL, true)).toBe(true);
+  it("the name that the channel does not know has no way out without a direct connection, and it has", () => {
+    expect(eventoDaEtapaTemSaida(OUT_CHANNEL, false)).toBe(false);
+    expect(eventoDaEtapaTemSaida(OUT_CHANNEL, true)).toBe(true);
   });
 });

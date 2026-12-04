@@ -11,7 +11,7 @@ function trigger(id: string): FlowNode {
 function actionText(id: string): FlowNode {
   return { id, type: "action", label: `Enviar ${id}`, position: pos, config: { mode: "text", body: "oi" } };
 }
-function lembrete(id: string): FlowNode {
+function reminder(id: string): FlowNode {
   return {
     id,
     type: "internal_task",
@@ -35,20 +35,20 @@ function edge(source: string, target: string): FlowEdge {
   return { id: `e${seq}`, source, target, priority: 0, condition: { type: "always" } };
 }
 
-function graph(nodes: FlowNode[], edges: FlowEdge[], somenteInterno = true): FlowGraph {
-  return { nodes, edges, settings: { max_tentativas_pergunta: 3, somente_interno: somenteInterno } };
+function graph(nodes: FlowNode[], edges: FlowEdge[], onlyInternal = true): FlowGraph {
+  return { nodes, edges, settings: { max_tentativas_pergunta: 3, somente_interno: onlyInternal } };
 }
 
-describe("o fluxo somente interno", () => {
-  it("controle positivo: só lembrete interno publica", () => {
+describe("internal-only flows", () => {
+  it("positive control: internal reminders alone publish", () => {
     const g = graph(
-      [trigger("t1"), lembrete("n1"), end("e1")],
+      [trigger("t1"), reminder("n1"), end("e1")],
       [edge("t1", "n1"), edge("n1", "e1")],
     );
     expect(validateFlowForPublish(g)).toEqual({ ok: true });
   });
 
-  it("⭐ é RECUSADO quando tem nó de envio", () => {
+  it("⭐ sending nodes cause REJECTION", () => {
     const g = graph(
       [trigger("t1"), actionText("a1"), end("e1")],
       [edge("t1", "a1"), edge("a1", "e1")],
@@ -61,7 +61,7 @@ describe("o fluxo somente interno", () => {
     }
   });
 
-  it("o MESMO nó de envio publica quando a marca não está ligada", () => {
+  it("SAME sending node publishes without internal-only marker", () => {
     const g = graph(
       [trigger("t1"), actionText("a1"), end("e1")],
       [edge("t1", "a1"), edge("a1", "e1")],
@@ -70,18 +70,18 @@ describe("o fluxo somente interno", () => {
     expect(validateFlowForPublish(g)).toEqual({ ok: true });
   });
 
-  it("o nó internal_task é de follow-up (não cai em no_fora_da_superficie)", () => {
+  it("internal_task belongs to follow-up surface", () => {
     const g = graph(
-      [trigger("t1"), lembrete("n1"), end("e1")],
+      [trigger("t1"), reminder("n1"), end("e1")],
       [edge("t1", "n1"), edge("n1", "e1")],
     );
     const result = validateFlowForPublish(g, { surface: "crm_automation" });
     expect(result).toEqual({ ok: true });
   });
 
-  it("o nó internal_task NÃO é de roteiro de atendimento", () => {
+  it("internal_task does NOT belong to service scripts", () => {
     const g = graph(
-      [trigger("t1"), lembrete("n1"), end("e1")],
+      [trigger("t1"), reminder("n1"), end("e1")],
       [edge("t1", "n1"), edge("n1", "e1")],
       false,
     );

@@ -1,23 +1,23 @@
-# Evidência visual da bancada de extensões
+# Visual evidence of the extension bench
 
-Capturas de 14/set/2026, somente dados sintéticos. Extraídas da rodada final de cinco jornadas Playwright em Chromium e inspecionadas pelo agente principal. São provas da interface experimental; não mostram um marketplace ou a jornada de extensões integrada ao CRM.
+Captures from 14/Sep/2026, synthetic data only. Extracted from the final round of five Playwright journeys on Chromium and inspected by the main agent. These are proofs of the experimental interface; they do not show a marketplace or the extensions journey integrated into the CRM.
 
-O navegador iniciou as três provas reais, comparou o resultado exibido com o backend e o arquivo persistido, recarregou a tela e percorreu ambiente ausente, perda de conexão e resposta perdida depois do aceite. A revisão adicional conferiu os controles do processo e a reconciliação da solicitação. Resultados, limites e próximos passos no PROG-020 *(documento interno de decisão)*.
+The browser started the three real tests, compared the displayed result with the backend and the persisted file, reloaded the screen and went through missing environment, lost connection and lost response after acceptance. The additional review checked process controls and request reconciliation. Results, limits and next steps in PROG-020 *(internal decision document)*.
 
-## Três resultados reais na tela
+## Three real results on screen
 
-![Console em desktop com as três provas concluídas](bancada-desktop.png)
+![Desktop console with the three tests completed](bancada-desktop.png)
 
-Os detalhes ficam recolhidos, o resultado principal é legível e os limites de cada prova estão visíveis. O aviso superior identifica o alcance experimental.
+The details are collected, the main result is readable and the limits of each test are visible. The top warning identifies the experimental range.
 
-## Tela estreita
+## Narrow screen
 
-![Console em tela estreita, com botões e resultados acessíveis](bancada-mobile.png)
+![Console on a narrow screen, with accessible buttons and results](bancada-mobile.png)
 
-A inspeção não encontrou corte horizontal, botões ocultos ou texto sobreposto nesta captura. A navegação por teclado foi exercitada pelo navegador.
+Inspection found no horizontal cropping, hidden buttons, or overlapping text in this capture. Keyboard navigation was exercised by the browser.
 
-## Início aceito, resposta perdida
+## Start accepted, response lost
 
-![Aviso de confirmação incerta após perda da resposta de início](inicio-incerto.png)
+![Uncertain confirmation warning after loss of start response](inicio-incerto.png)
 
-A captura mostra o intervalo em que o backend já aceitou a solicitação e a tela ainda busca o recibo. Os resultados anteriores continuam identificados pela hora da rodada; os botões ficam indisponíveis enquanto a nova solicitação é reconciliada. O teste liberou a consulta e confirmou a chegada do resultado real, a retirada do aviso e o reenvio idempotente.
+The capture shows the interval in which the backend has already accepted the request and the screen is still searching for the receipt. Previous results are still identified by the time of the round; the buttons are unavailable while the new request is reconciled. The test released the consultation and confirmed the arrival of the real result, the removal of the warning and the idempotent resend.

@@ -1,4 +1,4 @@
-/** Agregador do catalogo de tools. */
+
 import type { ModuloOpcional } from "@/lib/instalacao/modulos";
 import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
 import { TOOLS_AGENDAMENTO } from "./agendamento";
@@ -35,19 +35,16 @@ export const TOOL_CATALOG: ReadonlyArray<McpToolCatalogEntry> = [
   ...TOOLS_RETENCAO,
 ];
 
-/**
- * Guarda de agregacao: dois dominios declarando o mesmo `name` e um acidente
- * provavel quando times trabalham em paralelo, e o sintoma seria uma tool …
- */
+
 if (process.env.NODE_ENV !== "production") {
-  const vistos = new Set<string>();
+  const seen = new Set<string>();
   for (const t of TOOL_CATALOG) {
-    if (vistos.has(t.name)) {
+    if (seen.has(t.name)) {
       throw new Error(
         `mcp/catalogo: tool "${t.name}" declared in more than one domain of lib/mcp/tools/catalogo/`,
       );
     }
-    vistos.add(t.name);
+    seen.add(t.name);
   }
 }
 
@@ -57,13 +54,10 @@ export function catalogEntry(name: string): McpToolCatalogEntry | undefined {
   return TOOL_CATALOG.find((t) => t.name === name);
 }
 
-/**
- * A capacidade e de um modulo opcional DESLIGADO nesta instalacao? Entao, aqui,
- * ela nao existe. `ligados` vem de `modulosLigados()`.
- */
-export function deModuloDesligado(name: string, ligados: readonly ModuloOpcional[]): boolean {
-  const modulo = catalogEntry(name)?.modulo;
-  return modulo !== undefined && !ligados.includes(modulo);
+
+export function deModuloDesligado(name: string, enabled: readonly ModuloOpcional[]): boolean {
+  const mod = catalogEntry(name)?.modulo;
+  return mod !== undefined && !enabled.includes(mod);
 }
 
 /**
@@ -72,8 +66,8 @@ export function deModuloDesligado(name: string, ligados: readonly ModuloOpcional
  */
 export function deCapacidadeDesligada(
   name: string,
-  ligadas: readonly CapacidadeDaOrganizacao[],
+  enabledLocal: readonly CapacidadeDaOrganizacao[],
 ): boolean {
-  const capacidade = catalogEntry(name)?.capacidade;
-  return capacidade !== undefined && !ligadas.includes(capacidade);
+  const capacity = catalogEntry(name)?.capacidade;
+  return capacity !== undefined && !enabledLocal.includes(capacity);
 }

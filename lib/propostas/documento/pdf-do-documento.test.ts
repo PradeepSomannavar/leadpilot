@@ -1,18 +1,18 @@
 // @vitest-environment node
-//
-// O ambiente é `node` (e não o jsdom da suíte) porque os casos do cabeçalho
-// precisam LER o texto de dentro do PDF: em jsdom o `pdfjs-dist` que o
-// `extractPdfText` usa abre o arquivo e devolve "no text" com
-// `Bad FCHECK in flate stream` — o mesmo motor que extrai o PDF do RAG na
-// produção. Nenhum caso deste arquivo toca DOM: o react-pdf renderiza igual
-// nos dois ambientes.
+
+
+
+
+
+
+
 import { describe, expect, it } from "vitest";
 
 import { extractPdfText } from "@/lib/ai/rag/extractors/pdf";
 
 import { blocosDoDocumento, renderDocumentoPdf, type DocumentoPdfInput } from "./pdf-do-documento";
 
-const secao = (id: string) => ({ id, title: id, body: `corpo ${id}`, faltantes: [] });
+const section = (id: string) => ({ id, title: id, body: `corpo ${id}`, faltantes: [] });
 
 const BASE: DocumentoPdfInput = {
   titulo: "Proposta de Teste",
@@ -20,7 +20,7 @@ const BASE: DocumentoPdfInput = {
   ano: 2026,
   versao: 1,
   destinatario: { nome: "Maria" },
-  secoes: [secao("summary"), secao("investment"), secao("terms")],
+  secoes: [section("summary"), section("investment"), section("terms")],
   itens: [{ descricao: "Website", quantidade: 1, precoUnitarioCents: 350000, descontoCents: 0, imagemUrl: null }],
   totalCents: 350000,
   moeda: "BRL",
@@ -30,7 +30,7 @@ const BASE: DocumentoPdfInput = {
 };
 
 describe("blocosDoDocumento", () => {
-  it("os itens entram logo depois da seção de investimento (§6.2 da spec de 21/09)", () => {
+  it("the itens entram logo after of the ifçãthe of investimento (§6.2 of the spec of 21/09)", () => {
     expect(blocosDoDocumento(BASE.secoes).map((b) => (b.tipo === "itens" ? "itens" : b.secao.id))).toEqual([
       "summary",
       "investment",
@@ -39,41 +39,41 @@ describe("blocosDoDocumento", () => {
     ]);
   });
 
-  it("modelo sem seção de investimento: itens no fim", () => {
-    expect(blocosDoDocumento([secao("a"), secao("b")]).map((b) => (b.tipo === "itens" ? "itens" : b.secao.id))).toEqual([
+  it("model without ifçãthe of investimento: itens in the fim", () => {
+    expect(blocosDoDocumento([section("a"), section("b")]).map((b) => (b.tipo === "itens" ? "itens" : b.secao.id))).toEqual([
       "a",
       "b",
       "itens",
     ]);
   });
 
-  it("zero seções: só os itens", () => {
+  it("zero ifções: só the itens", () => {
     expect(blocosDoDocumento([])).toEqual([{ tipo: "itens" }]);
   });
 });
 
 describe("renderDocumentoPdf", () => {
-  it("gera um PDF (buffer não vazio) com cabeçalho, seções e itens", async () => {
+  it("gera the PDF (buffer nãthe vazio) with cabeçalho, ifções and itens", async () => {
     const buf = await renderDocumentoPdf(BASE);
     expect(buf.byteLength).toBeGreaterThan(0);
   });
 
-  it("gera mesmo com ZERO seções e sem número (rascunho), sem lançar", async () => {
+  it("gera same with ZERO ifções and without número (rascunho), without lançar", async () => {
     const buf = await renderDocumentoPdf({ ...BASE, secoes: [], numero: null, ano: null, condicoes: null, validUntil: null });
     expect(buf.byteLength).toBeGreaterThan(0);
   });
 
-  it("previa: onde entraria 'Proposta 0000/AAAA' aparece 'Prévia — sem número'", async () => {
+  it("previa: where entraria 'Proposta 0000/AAAA' aparece 'Prévia — without número'", async () => {
     const buf = await renderDocumentoPdf({ ...BASE, numero: null, ano: null, previa: true });
-    const texto = await extractPdfText(buf);
-    expect(texto).toContain("Preview — no number");
-    expect(texto).not.toContain("Proposta 0012/2026");
+    const text = await extractPdfText(buf);
+    expect(text).toContain("Preview — no number");
+    expect(text).not.toContain("Proposta 0012/2026");
   });
 
-  it("sem prévia e sem número, o cabeçalho não inventa número nem aviso", async () => {
+  it("without prévia and without número, the cabeçalho nãthe inventa número nem aviso", async () => {
     const buf = await renderDocumentoPdf({ ...BASE, numero: null, ano: null });
-    const texto = await extractPdfText(buf);
-    expect(texto).not.toContain("Preview — no number");
-    expect(texto).not.toContain("Proposta 0000");
+    const text = await extractPdfText(buf);
+    expect(text).not.toContain("Preview — no number");
+    expect(text).not.toContain("Proposta 0000");
   });
 });

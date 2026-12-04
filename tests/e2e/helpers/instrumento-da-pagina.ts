@@ -1,49 +1,43 @@
 import type { Page } from "@playwright/test";
 
-/** Teto de mensagens por lista: instrumento que cresce sem limite vira o próprio vazamento. */
-const TETO_DE_MENSAGENS = 50;
+const CEILING_OF_MESSAGES = 50;
 
 export interface InstrumentoDaPagina {
-  /** Erros não tratados da página (`pageerror`) — o sinal de hidratação quebrada. */
   readonly erros: string[];
-  /** Mensagens de console, no formato `tipo: texto`. */
   readonly console: string[];
-  /** Libera os DOIS ouvintes. Idempotente: chamar duas vezes não estoura. */
   encerrar(): void;
 }
 
-export function instalarInstrumento(pagina: Page): InstrumentoDaPagina {
-  const erros: string[] = [];
+export function instalarInstrumento(page: Page): InstrumentoDaPagina {
+  const errors: string[] = [];
   const console: string[] = [];
-  const guardar = (lista: string[], texto: string): void => {
-    if (lista.length < TETO_DE_MENSAGENS) lista.push(texto);
+  const store = (list: string[], text: string): void => {
+    if (list.length < CEILING_OF_MESSAGES) list.push(text);
   };
 
-  const aoErro = (erro: unknown): void => {
-    guardar(erros, erro instanceof Error ? erro.message : String(erro));
+  const toError = (error: unknown): void => {
+    store(errors, error instanceof Error ? error.message : String(error));
   };
-  const aoConsole = (mensagem: unknown): void => {
-    // `ConsoleMessage` tem `type()`/`text()`; o duck-typing é o que deixa o
-    // dublê falso do teste de vazamento sem depender do Playwright de verdade.
-    const m = mensagem as { type?: () => string; text?: () => string };
-    const tipo = typeof m.type === "function" ? m.type() : "?";
-    const texto = typeof m.text === "function" ? m.text() : String(mensagem);
-    guardar(console, `${tipo}: ${texto}`);
+  const toConsole = (message: unknown): void => {
+    const m = message as { type?: () => string; text?: () => string };
+    const type = typeof m.type === "function" ? m.type() : "?";
+    const text = typeof m.text === "function" ? m.text() : String(message);
+    store(console, `${type}: ${text}`);
   };
 
-  pagina.on("pageerror", aoErro);
-  pagina.on("console", aoConsole);
+  page.on("pageerror", toError);
+  page.on("console", toConsole);
 
-  let aberto = true;
+  let open = true;
   return {
-    erros,
+    erros: errors,
     console,
     encerrar(): void {
-      if (!aberto) return;
-      aberto = false;
-      if (typeof pagina.removeListener === "function") {
-        pagina.removeListener("pageerror", aoErro);
-        pagina.removeListener("console", aoConsole);
+      if (!open) return;
+      open = false;
+      if (typeof page.removeListener === "function") {
+        page.removeListener("pageerror", toError);
+        page.removeListener("console", toConsole);
       }
     },
   };

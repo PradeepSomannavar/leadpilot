@@ -13,7 +13,7 @@ vi.mock("sonner", () => ({ toast }));
 import { useReactivateTenant } from "./useReactivateTenant";
 import { useSuspendTenant } from "./useSuspendTenant";
 
-function montar<T>(hook: () => T) {
+function build<T>(hook: () => T) {
   const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
@@ -21,70 +21,70 @@ function montar<T>(hook: () => T) {
   return renderHook(hook, { wrapper });
 }
 
-const PEDIDO = { id: "org-1", reason: "Motivo com mais de dez letras" };
+const REQUEST = { id: "org-1", reason: "Motivo com mais de dez letras" };
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("suspender", () => {
-  it("changed:true → sucesso", async () => {
+describe("suspend", () => {
+  it("changed:true → success", async () => {
     post.mockResolvedValue({ data: { changed: true } });
-    const { result } = montar(useSuspendTenant);
-    await act(async () => { await result.current.mutateAsync(PEDIDO); });
+    const { result } = build(useSuspendTenant);
+    await act(async () => { await result.current.mutateAsync(REQUEST); });
     expect(toast.success).toHaveBeenCalledWith("Tenant suspended successfully");
     expect(toast.info).not.toHaveBeenCalled();
   });
 
-  it("changed:false ja_suspensa → info com o motivo, nunca sucesso", async () => {
+  it("changed:false ja_suspensa → info with the reason, never success", async () => {
     post.mockResolvedValue({ data: { changed: false, motivo: "ja_suspensa" } });
-    const { result } = montar(useSuspendTenant);
-    await act(async () => { await result.current.mutateAsync(PEDIDO); });
+    const { result } = build(useSuspendTenant);
+    await act(async () => { await result.current.mutateAsync(REQUEST); });
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.info).toHaveBeenCalledWith("Nothing changed", {
       description: "This company was already suspended.",
     });
   });
 
-  it("changed:false org_encerrada → info com o motivo", async () => {
+  it("changed:false org_encerrada → info with the reason", async () => {
     post.mockResolvedValue({ data: { changed: false, motivo: "org_encerrada" } });
-    const { result } = montar(useSuspendTenant);
-    await act(async () => { await result.current.mutateAsync(PEDIDO); });
+    const { result } = build(useSuspendTenant);
+    await act(async () => { await result.current.mutateAsync(REQUEST); });
     expect(toast.info).toHaveBeenCalledWith("Nothing changed", {
       description: "This company was closed or anonymized and no longer operates.",
     });
   });
 });
 
-describe("reativar", () => {
-  it("changed:true → sucesso", async () => {
+describe("reactivate", () => {
+  it("changed:true → success", async () => {
     post.mockResolvedValue({ data: { changed: true } });
-    const { result } = montar(useReactivateTenant);
-    await act(async () => { await result.current.mutateAsync(PEDIDO); });
+    const { result } = build(useReactivateTenant);
+    await act(async () => { await result.current.mutateAsync(REQUEST); });
     expect(toast.success).toHaveBeenCalledWith("Tenant reactivated successfully");
   });
 
-  it("changed:false nao_suspensa → info com o motivo, nunca sucesso", async () => {
+  it("changed:false nao_suspensa → info with the reason, never success", async () => {
     post.mockResolvedValue({ data: { changed: false, motivo: "nao_suspensa" } });
-    const { result } = montar(useReactivateTenant);
-    await act(async () => { await result.current.mutateAsync(PEDIDO); });
+    const { result } = build(useReactivateTenant);
+    await act(async () => { await result.current.mutateAsync(REQUEST); });
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.info).toHaveBeenCalledWith("Nothing changed", {
       description: "This company was not suspended.",
     });
   });
 
-  it("changed:false suspensao_de_cobranca → aponta Dar prazo / Tornar isenta", async () => {
+  it("changed:false suspensao_de_cobranca → points to extending the deadline or exempting", async () => {
     post.mockResolvedValue({ data: { changed: false, motivo: "suspensao_de_cobranca" } });
-    const { result } = montar(useReactivateTenant);
-    await act(async () => { await result.current.mutateAsync(PEDIDO); });
+    const { result } = build(useReactivateTenant);
+    await act(async () => { await result.current.mutateAsync(REQUEST); });
     expect(toast.info).toHaveBeenCalledWith("Nothing changed", {
       description: "This suspension is for non-payment. Use Grant extension or Make exempt.",
     });
   });
 
-  it("motivo desconhecido → info sem descrição inventada", async () => {
+  it("unknown reason → info without an invented description", async () => {
     post.mockResolvedValue({ data: { changed: false, motivo: "algo_futuro" } });
-    const { result } = montar(useReactivateTenant);
-    await act(async () => { await result.current.mutateAsync(PEDIDO); });
+    const { result } = build(useReactivateTenant);
+    await act(async () => { await result.current.mutateAsync(REQUEST); });
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.info).toHaveBeenCalledWith("Nothing changed", { description: undefined });
   });

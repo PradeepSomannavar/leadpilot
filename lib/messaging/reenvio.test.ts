@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { reenvioDaMensagem, type MensagemDoReenvio } from "./reenvio";
 
-const AGORA = new Date("2026-10-21T12:00:00.000Z");
-const minutosAtras = (n: number) => new Date(AGORA.getTime() - n * 60_000).toISOString();
+const NOW = new Date("2026-10-21T12:00:00.000Z");
+const minutesAgo = (n: number) => new Date(NOW.getTime() - n * 60_000).toISOString();
 
 function msg(over: Partial<MensagemDoReenvio> = {}): MensagemDoReenvio {
   return {
@@ -18,16 +18,16 @@ function msg(over: Partial<MensagemDoReenvio> = {}): MensagemDoReenvio {
     error_code: "canal_x_error",
     media_storage_path: null,
     metadata: {},
-    updated_at: minutosAtras(1),
+    updated_at: minutesAgo(1),
     ...over,
   };
 }
 
-const agente = { userId: "eu", podeReenviarDeOutros: false };
+const agent = { userId: "eu", podeReenviarDeOutros: false };
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(AGORA);
+  vi.setSystemTime(NOW);
 });
 afterEach(() => vi.useRealTimers());
 
@@ -53,68 +53,68 @@ describe("reenvioDaMensagem", () => {
     ["send_timeout", "confirmar"],
     ["codigo_que_ninguem_conhece", "confirmar"],
     [null, "confirmar"],
-  ])("failed com %s dá %s", (codigo, esperado) => {
-    expect(reenvioDaMensagem(msg({ error_code: codigo }), agente)).toBe(esperado);
+  ])("failed com %s dá %s", (code, expected) => {
+    expect(reenvioDaMensagem(msg({ error_code: code }), agent)).toBe(expected);
   });
 
-  it("queued com motivo nunca chegou ao canal: seguro", () => {
-    expect(reenvioDaMensagem(msg({ status: "queued", error_code: null, metadata: { queued_reason: "channel_session_not_working" } }), agente)).toBe("seguro");
+  it("queued with reason NEVER chegou to the channel: seguro", () => {
+    expect(reenvioDaMensagem(msg({ status: "queued", error_code: null, metadata: { queued_reason: "channel_session_not_working" } }), agent)).toBe("seguro");
   });
 
-  it("queued sem motivo: em voo até 5 min pelo updated_at, depois pede confirmação", () => {
+  it("queued without reason: in voo até 5 min by the updated_at, after pede confirmaçãthe", () => {
     const base = { status: "queued", error_code: null } as const;
-    expect(reenvioDaMensagem(msg({ ...base, updated_at: minutosAtras(4) }), agente)).toBe("nenhum");
-    expect(reenvioDaMensagem(msg({ ...base, updated_at: minutosAtras(6) }), agente)).toBe("confirmar");
-    expect(reenvioDaMensagem(msg({ ...base, updated_at: null }), agente)).toBe("nenhum");
+    expect(reenvioDaMensagem(msg({ ...base, updated_at: minutesAgo(4) }), agent)).toBe("nenhum");
+    expect(reenvioDaMensagem(msg({ ...base, updated_at: minutesAgo(6) }), agent)).toBe("confirmar");
+    expect(reenvioDaMensagem(msg({ ...base, updated_at: null }), agent)).toBe("nenhum");
   });
 
-  it("o relógio é o updated_at, não o created_at", () => {
-    // Uma linha antiga que acabou de ser reenviada está em voo de novo.
-    const m = { ...msg({ status: "queued", error_code: null, updated_at: minutosAtras(1) }), created_at: minutosAtras(120) };
-    expect(reenvioDaMensagem(m, agente)).toBe("nenhum");
+  it("the relógio é the updated_at, nãthe the created_at", () => {
+
+    const m = { ...msg({ status: "queued", error_code: null, updated_at: minutesAgo(1) }), created_at: minutesAgo(120) };
+    expect(reenvioDaMensagem(m, agent)).toBe("nenhum");
   });
 
   it.each(["sending", "sent", "delivered", "read"])("%s está em voo ou saiu: nenhum", (status) => {
-    expect(reenvioDaMensagem(msg({ status, updated_at: minutosAtras(60) }), agente)).toBe("nenhum");
+    expect(reenvioDaMensagem(msg({ status, updated_at: minutesAgo(60) }), agent)).toBe("nenhum");
   });
 
-  it("mensagem de outro autor: nenhum para agent, seguro para manager", () => {
-    const alheia = msg({ sent_by_user_id: "colega", error_code: "channel_disabled" });
-    expect(reenvioDaMensagem(alheia, agente)).toBe("nenhum");
-    expect(reenvioDaMensagem(alheia, { userId: "eu", podeReenviarDeOutros: true })).toBe("seguro");
+  it("message of outro autor: none for agent, seguro for manager", () => {
+    const other = msg({ sent_by_user_id: "colega", error_code: "channel_disabled" });
+    expect(reenvioDaMensagem(other, agent)).toBe("nenhum");
+    expect(reenvioDaMensagem(other, { userId: "eu", podeReenviarDeOutros: true })).toBe("seguro");
   });
 
   it.each(["ai", "automation", "system", "external_device"] as const)("sent_via=%s: nenhum", (via) => {
     expect(reenvioDaMensagem(msg({ sent_via: via, error_code: "channel_disabled" }), { userId: "eu", podeReenviarDeOutros: true })).toBe("nenhum");
   });
 
-  it("recebida: nenhum", () => {
-    expect(reenvioDaMensagem(msg({ direction: "inbound" }), agente)).toBe("nenhum");
+  it("recebida: none", () => {
+    expect(reenvioDaMensagem(msg({ direction: "inbound" }), agent)).toBe("nenhum");
   });
 
-  it("mídia: só a do Storage e não expirada", () => {
-    const midia = { type: "image", body: null, error_code: "channel_disabled" };
-    expect(reenvioDaMensagem(msg({ ...midia, media_storage_path: "org/conv/a.jpg" }), agente)).toBe("seguro");
-    expect(reenvioDaMensagem(msg({ ...midia, media_storage_path: null }), agente)).toBe("nenhum");
-    expect(reenvioDaMensagem(msg({ ...midia, media_storage_path: "org/conv/a.jpg", metadata: { media_status: "expired" } }), agente)).toBe("nenhum");
+  it("míday: só the of the Storage and nãthe expirada", () => {
+    const media = { type: "image", body: null, error_code: "channel_disabled" };
+    expect(reenvioDaMensagem(msg({ ...media, media_storage_path: "org/conv/a.jpg" }), agent)).toBe("seguro");
+    expect(reenvioDaMensagem(msg({ ...media, media_storage_path: null }), agent)).toBe("nenhum");
+    expect(reenvioDaMensagem(msg({ ...media, media_storage_path: "org/conv/a.jpg", metadata: { media_status: "expired" } }), agent)).toBe("nenhum");
   });
 
-  it("mídia fora da pasta da conversa (ex.: PDF de proposta, `${orgId}/${propostaId}.pdf`): nenhum, porque o envio a recusaria", () => {
-    const midia = { type: "document", body: null, error_code: "channel_disabled" };
-    expect(reenvioDaMensagem(msg({ ...midia, media_storage_path: "org/proposta-1.pdf" }), agente)).toBe("nenhum");
-    expect(reenvioDaMensagem(msg({ ...midia, media_storage_path: "org/outra-conv/a.pdf" }), agente)).toBe("nenhum");
-    expect(reenvioDaMensagem(msg({ ...midia, media_storage_path: "org/conv/a.pdf" }), agente)).toBe("seguro");
+  it("míday fora of the pasta of the conversation (ex.: PDF of proposta, `${orgId}/${propostaId}.pdf`): none, porque the envio the recusaria", () => {
+    const media = { type: "document", body: null, error_code: "channel_disabled" };
+    expect(reenvioDaMensagem(msg({ ...media, media_storage_path: "org/proposta-1.pdf" }), agent)).toBe("nenhum");
+    expect(reenvioDaMensagem(msg({ ...media, media_storage_path: "org/outra-conv/a.pdf" }), agent)).toBe("nenhum");
+    expect(reenvioDaMensagem(msg({ ...media, media_storage_path: "org/conv/a.pdf" }), agent)).toBe("seguro");
   });
 
   it.each(["template", "contact", "location"])("tipo %s: nenhum", (type) => {
-    expect(reenvioDaMensagem(msg({ type, error_code: "channel_disabled" }), agente)).toBe("nenhum");
+    expect(reenvioDaMensagem(msg({ type, error_code: "channel_disabled" }), agent)).toBe("nenhum");
   });
 
-  it("texto vazio: nenhum", () => {
-    expect(reenvioDaMensagem(msg({ body: null, error_code: "channel_disabled" }), agente)).toBe("nenhum");
+  it("texto vazio: none", () => {
+    expect(reenvioDaMensagem(msg({ body: null, error_code: "channel_disabled" }), agent)).toBe("nenhum");
   });
 
-  it("sem saber quem lê: nenhum", () => {
+  it("without saber quem lê: none", () => {
     expect(reenvioDaMensagem(msg({ error_code: "channel_disabled" }), { userId: null, podeReenviarDeOutros: false })).toBe("nenhum");
   });
 });

@@ -4,7 +4,6 @@
  */
 
 export const TTL_MS = 30_000;
-/** Teto de entradas: uma instalação tem poucas conexões; isto só evita crescer sem fim. */
 export const MAX_ENTRADAS = 500;
 
 export interface LinhaDaSessao {
@@ -23,54 +22,52 @@ export interface SessaoComSegredo<T extends LinhaDaSessao = LinhaDaSessao> {
   segredo: string | null;
 }
 
-type Resultado<T extends LinhaDaSessao> =
+type Result<T extends LinhaDaSessao> =
   | { ok: true; valor: SessaoComSegredo<T> | null }
   | { ok: false; erro: string };
 
-const memoria = new Map<string, { valor: SessaoComSegredo; expiraEm: number }>();
+const memory = new Map<string, { valor: SessaoComSegredo; expiraEm: number }>();
 
 /**
  * Devolve a conexão + segredo da chave (`nome:<sessão>` ou `token:<token>`),
  * da memória quando ainda vale, do banco quando não.
  */
 export async function sessaoDoWebhook<T extends LinhaDaSessao>(
-  chave: string,
-  carregar: () => Promise<{ data: T | null; error: { message: string } | null }>,
-  decifrar: (cifrado: string | null) => Promise<string | null>,
-  agora: number = Date.now(),
-): Promise<Resultado<T>> {
-  const guardada = memoria.get(chave);
-  if (guardada && guardada.expiraEm > agora) {
-    return { ok: true, valor: guardada.valor as SessaoComSegredo<T> };
+  key: string,
+  load: () => Promise<{ data: T | null; error: { message: string } | null }>,
+  decrypt: (encrypted: string | null) => Promise<string | null>,
+  nowLocal: number = Date.now(),
+): Promise<Result<T>> {
+  const stored = memory.get(key);
+  if (stored && stored.expiraEm > nowLocal) {
+    return { ok: true, valor: stored.valor as SessaoComSegredo<T> };
   }
-  if (guardada) memoria.delete(chave);
+  if (stored) memory.delete(key);
 
-  const { data, error } = await carregar();
+  const { data, error } = await load();
   if (error) return { ok: false, erro: error.message };
   if (!data) return { ok: true, valor: null };
 
-  let segredo: string | null;
+  let secret: string | null;
   try {
-    segredo = await decifrar(data.webhook_secret_encrypted);
+    secret = await decrypt(data.webhook_secret_encrypted);
   } catch {
-    // Decifragem que falhou (erro do RPC) não vai para a memória: a próxima chamada tenta de novo.
     return { ok: true, valor: { session: data, segredo: null } };
   }
-  const valor: SessaoComSegredo<T> = { session: data, segredo };
-  if (memoria.size >= MAX_ENTRADAS) {
-    const maisAntiga = memoria.keys().next().value;
-    if (maisAntiga !== undefined) memoria.delete(maisAntiga);
+  const valueLocal: SessaoComSegredo<T> = { session: data, segredo: secret };
+  if (memory.size >= MAX_ENTRADAS) {
+    const moreOld = memory.keys().next().value;
+    if (moreOld !== undefined) memory.delete(moreOld);
   }
-  memoria.set(chave, { valor, expiraEm: agora + TTL_MS });
-  return { ok: true, valor };
+  memory.set(key, { valor: valueLocal, expiraEm: nowLocal + TTL_MS });
+  return { ok: true, valor: valueLocal };
 }
 
 /** Tira a chave da memória — chamado quando o HMAC falha com o segredo guardado. */
-export function esquecerSessaoDoWebhook(chave: string): void {
-  memoria.delete(chave);
+export function esquecerSessaoDoWebhook(keyLocal: string): void {
+  memory.delete(keyLocal);
 }
 
-/** Só para teste. */
 export function limparMemoriaDeSessoes(): void {
-  memoria.clear();
+  memory.clear();
 }

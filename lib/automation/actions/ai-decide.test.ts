@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/agent-engine/agent/decisao-de-acao", () => ({ decidirAcao: vi.fn() }));
-// A falha vira `failed` ⇒ o motor audita. Sem o mock o audit escapa para o
-// banco de verdade (e para fora da suíte) no único caso em que ele roda.
+
+
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
-// A ação-alvo `create_or_move_lead` de verdade, com o handler de mover no lugar
-// do banco: o que a trava de laço precisa ver é o `requestId` que ele recebe.
+
+
 vi.mock("@/app/api/v1/leads/_handler", () => ({
   moveLeadHandler: vi.fn(async (_sb: unknown, _ctx: unknown, id: string) => ({ id })),
   createLeadHandler: vi.fn(),
@@ -26,14 +26,14 @@ import "@/lib/automation/actions/add-tag";
 import "@/lib/automation/actions/ai-decide";
 import "@/lib/automation/actions/create-or-move-lead";
 
-const decidir = vi.mocked(decidirAcao);
-const mover = vi.mocked(moveLeadHandler);
+const decide = vi.mocked(decidirAcao);
+const move = vi.mocked(moveLeadHandler);
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const REGRA = "22222222-2222-4222-8222-222222222222";
+const RULE = "22222222-2222-4222-8222-222222222222";
 const LEAD = "33333333-3333-4333-8333-333333333333";
 
-/** O `ai_decide` gravável — o mesmo objeto do schema e do motor. */
+
 const AI_DECIDE = {
   type: "ai_decide",
   config: {
@@ -59,7 +59,7 @@ const AI_DECIDE = {
 
 const ADD_TAG = { type: "add_tag", config: { tags: ["avaliando"] } };
 
-function regra(actions: unknown[], triggerEvent = "message.received") {
+function rule(actions: unknown[], triggerEvent = "message.received") {
   return { name: "Regra de teste", trigger_event: triggerEvent, conditions: [], actions };
 }
 
@@ -67,15 +67,15 @@ function ctx(context: Record<string, unknown>, admin?: ActionCtx["admin"]): Acti
   return {
     admin: admin ?? ({} as ActionCtx["admin"]),
     organizationId: ORG,
-    ruleId: REGRA,
+    ruleId: RULE,
     ruleName: "Regra de teste",
     requestId: "evt-1",
-    event: evento(),
+    event: event(),
     context,
   };
 }
 
-function evento(): EventRow {
+function event(): EventRow {
   return {
     id: "evt-1",
     organization_id: ORG,
@@ -96,33 +96,33 @@ interface AdminFake {
   rpcs: Array<{ fn: string; args: Record<string, unknown> }>;
 }
 
-function adminFake(opcoes: { rules?: unknown[]; lead?: Record<string, unknown> | null } = {}): AdminFake {
-  const registro: AdminFake = { admin: null as unknown as ActionCtx["admin"], inserts: [], updates: [], rpcs: [] };
+function adminFake(options: { rules?: unknown[]; lead?: Record<string, unknown> | null } = {}): AdminFake {
+  const record: AdminFake = { admin: null as unknown as ActionCtx["admin"], inserts: [], updates: [], rpcs: [] };
 
-  const listar = (table: string, mode: string, data: Record<string, unknown> | null) => {
-    if (table === "automation_rules" && mode === "select") return { data: opcoes.rules ?? [], error: null };
+  const list = (table: string, mode: string, data: Record<string, unknown> | null) => {
+    if (table === "automation_rules" && mode === "select") return { data: options.rules ?? [], error: null };
     if (mode === "insert") {
-      registro.inserts.push({ table, data: data ?? {} });
+      record.inserts.push({ table, data: data ?? {} });
       return { error: null };
     }
     if (mode === "update") {
-      registro.updates.push({ table, data: data ?? {} });
+      record.updates.push({ table, data: data ?? {} });
       return { error: null };
     }
     return { data: [], error: null };
   };
 
-  const unico = (table: string, mode: string, data: Record<string, unknown> | null) => {
+  const unique = (table: string, mode: string, data: Record<string, unknown> | null) => {
     if (table === "automation_rule_runs" && mode === "insert") {
-      registro.inserts.push({ table, data: data ?? {} });
+      record.inserts.push({ table, data: data ?? {} });
       return { data: { id: "run-1" }, error: null };
     }
     if (table === "automation_rules" && mode === "select") return { data: { run_count: 7 }, error: null };
-    if (table === "crm_leads" && mode === "select") return { data: opcoes.lead ?? null, error: null };
+    if (table === "crm_leads" && mode === "select") return { data: options.lead ?? null, error: null };
     return { data: null, error: null };
   };
 
-  registro.admin = {
+  record.admin = {
     from(table: string) {
       let mode: "select" | "insert" | "update" = "select";
       let payload: Record<string, unknown> | null = null;
@@ -140,120 +140,120 @@ function adminFake(opcoes: { rules?: unknown[]; lead?: Record<string, unknown> |
       };
       builder.eq = () => builder;
       builder.order = () => builder;
-      builder.maybeSingle = async () => unico(table, mode, payload);
+      builder.maybeSingle = async () => unique(table, mode, payload);
       builder.then = (onF: (v: unknown) => unknown, onR: (e: unknown) => unknown) =>
-        Promise.resolve(listar(table, mode, payload)).then(onF, onR);
+        Promise.resolve(list(table, mode, payload)).then(onF, onR);
       return builder;
     },
     rpc: async (fn: string, args: Record<string, unknown>) => {
-      registro.rpcs.push({ fn, args });
-      // `add_tag` grava pela função de junção (#2888, migration 0682): sem lead,
-      // nulo; com lead, o que o `RETURNING` devolveria.
-      if (fn === "fn_lead_adicionar_etiquetas" && opcoes.lead) {
-        const antes = (opcoes.lead.tags as string[] | undefined) ?? [];
-        const adicionadas = [...new Set(args.p_etiquetas as string[])].filter((t) => !antes.includes(t));
-        return { data: { tags: [...antes, ...adicionadas], adicionadas }, error: null };
+      record.rpcs.push({ fn, args });
+
+
+      if (fn === "fn_lead_adicionar_etiquetas" && options.lead) {
+        const before = (options.lead.tags as string[] | undefined) ?? [];
+        const added = [...new Set(args.p_etiquetas as string[])].filter((t) => !before.includes(t));
+        return { data: { tags: [...before, ...added], adicionadas: added }, error: null };
       }
       return { data: null, error: null };
     },
   } as unknown as ActionCtx["admin"];
 
-  return registro;
+  return record;
 }
 
 const executor = () => getAction("ai_decide")!;
 
-const LEAD_HIDRATADO = { id: LEAD, contact_id: null, tags: [] as string[] };
+const HYDRATED_LEAD = { id: LEAD, contact_id: null, tags: [] as string[] };
 
 beforeEach(() => {
-  decidir.mockReset();
-  mover.mockClear();
+  decide.mockReset();
+  move.mockClear();
 });
 
-describe("schema: ai_decide é opcional e declarado", () => {
-  it("regra SEM ai_decide continua passando igual — a ação nova não muda o que já existia", () => {
-    const semIa = createAutomationRuleSchema.safeParse(regra([ADD_TAG]));
-    expect(semIa.success).toBe(true);
+describe("schema: ai_decide is optional and declared", () => {
+  it("rules WITHOUT ai_decide still pass unchanged", () => {
+    const withoutAi = createAutomationRuleSchema.safeParse(rule([ADD_TAG]));
+    expect(withoutAi.success).toBe(true);
 
-    // …e a mesma regra com a ação nova no meio também passa: as fixas seguem
-    // válidas lado a lado com a de decisão (convivência por org, da issue).
-    const comIa = createAutomationRuleSchema.safeParse(regra([ADD_TAG, AI_DECIDE]));
-    expect(comIa.success).toBe(true);
+
+
+    const withAi = createAutomationRuleSchema.safeParse(rule([ADD_TAG, AI_DECIDE]));
+    expect(withAi.success).toBe(true);
   });
 
-  it("custo de token só entra com registro EXPLÍCITO no schema", () => {
-    const semRegistro = structuredClone(AI_DECIDE);
-    delete (semRegistro.config as Record<string, unknown>).custo_de_token;
-    expect(createAutomationRuleSchema.safeParse(regra([semRegistro])).success).toBe(false);
+  it("token cost requires EXPLICIT acknowledgment in the schema", () => {
+    const withoutRecord = structuredClone(AI_DECIDE);
+    delete (withoutRecord.config as Record<string, unknown>).custo_de_token;
+    expect(createAutomationRuleSchema.safeParse(rule([withoutRecord])).success).toBe(false);
 
-    const registroFalso = structuredClone(AI_DECIDE);
-    (registroFalso.config as Record<string, unknown>).custo_de_token = false;
-    expect(createAutomationRuleSchema.safeParse(regra([registroFalso])).success).toBe(false);
+    const recordFake = structuredClone(AI_DECIDE);
+    (recordFake.config as Record<string, unknown>).custo_de_token = false;
+    expect(createAutomationRuleSchema.safeParse(rule([recordFake])).success).toBe(false);
 
-    expect(createAutomationRuleSchema.safeParse(regra([AI_DECIDE])).success).toBe(true);
+    expect(createAutomationRuleSchema.safeParse(rule([AI_DECIDE])).success).toBe(true);
   });
 
-  it("conjunto FINITO: de 2 a 6 opções, id único e UMA ação-alvo das fixas por opção", () => {
-    const comOpcoes = (opcoes: unknown[]) => {
-      const acao = structuredClone(AI_DECIDE);
-      (acao.config as Record<string, unknown>).opcoes = opcoes;
-      return createAutomationRuleSchema.safeParse(regra([acao])).success;
+  it("FINITE set: 2 to 6 options, unique IDs and ONE fixed target action per option", () => {
+    const withOptions = (options: unknown[]) => {
+      const action = structuredClone(AI_DECIDE);
+      (action.config as Record<string, unknown>).opcoes = options;
+      return createAutomationRuleSchema.safeParse(rule([action])).success;
     };
-    const uma = (n: number) =>
+    const one = (n: number) =>
       Array.from({ length: n }, (_, i) => ({
         id: `op-${i}`,
         rotulo: `Opção ${i}`,
         acao: { type: "add_tag", config: { tags: ["x"] } },
       }));
 
-    expect(comOpcoes(uma(1)), "uma opção não é decisão").toBe(false);
-    expect(comOpcoes(uma(6))).toBe(true);
-    expect(comOpcoes(uma(7)), "conjunto tem que ser finito").toBe(false);
+    expect(withOptions(one(1)), "uma opção não é decisão").toBe(false);
+    expect(withOptions(one(6))).toBe(true);
+    expect(withOptions(one(7)), "conjunto tem que ser finito").toBe(false);
 
-    const duplicada = [
-      ...uma(2).slice(0, 1),
+    const duplicate = [
+      ...one(2).slice(0, 1),
       { id: "op-0", rotulo: "Outra com o mesmo id", acao: { type: "add_tag", config: { tags: ["y"] } } },
     ];
-    expect(comOpcoes(duplicada), "id repetido executaria a opção errada").toBe(false);
+    expect(withOptions(duplicate), "id repetido executaria a opção errada").toBe(false);
 
-    const alvoDesconhecido = [
-      ...uma(1),
+    const targetUnknown = [
+      ...one(1),
       { id: "op-x", rotulo: "Ação inexistente", acao: { type: "explodir_tudo", config: {} } },
     ];
-    expect(comOpcoes(alvoDesconhecido), "só ação que o motor já conhece").toBe(false);
+    expect(withOptions(targetUnknown), "só ação que o motor já conhece").toBe(false);
 
-    const alvoRecursivo = [
-      ...uma(1),
+    const targetRecursive = [
+      ...one(1),
       { id: "op-y", rotulo: "Decidir de novo", acao: { type: "ai_decide", config: AI_DECIDE.config } },
     ];
-    expect(comOpcoes(alvoRecursivo), "ai_decide não pode escolher a si mesma").toBe(false);
+    expect(withOptions(targetRecursive), "ai_decide não pode escolher a si mesma").toBe(false);
   });
 });
 
-describe("execução: a escolha vira a ação-alvo", () => {
-  it("escolha válida dispara a ação-alvo da opção (add_tag de verdade, pelo registro)", async () => {
-    decidir.mockResolvedValue({ ok: true, escolha: "quente" });
+describe("execution: the choice becomes the target action", () => {
+  it("a valid choice runs the option's target action through the real add_tag registry", async () => {
+    decide.mockResolvedValue({ ok: true, escolha: "quente" });
     const fake = adminFake({ lead: { id: LEAD, contact_id: null, tags: [] } });
 
-    const resultado = await executor().execute(ctx({ lead: { id: LEAD, contact_id: null, tags: [] } }, fake.admin), AI_DECIDE.config);
+    const result = await executor().execute(ctx({ lead: { id: LEAD, contact_id: null, tags: [] } }, fake.admin), AI_DECIDE.config);
 
-    expect(resultado.type).toBe("ai_decide");
-    expect(resultado.status).toBe("success");
-    expect(resultado.detail).toMatchObject({ escolha: "quente", acao_alvo: "add_tag", added: ["quente"] });
-    // A prova de que a ação-alvo RODOU: a junção no lead e o evento emitido.
+    expect(result.type).toBe("ai_decide");
+    expect(result.status).toBe("success");
+    expect(result.detail).toMatchObject({ escolha: "quente", acao_alvo: "add_tag", added: ["quente"] });
+
     expect(
       fake.rpcs.some((r) => r.fn === "fn_lead_adicionar_etiquetas" && (r.args.p_etiquetas as string[]).includes("quente")),
     ).toBe(true);
     expect(fake.rpcs.some((r) => r.fn === "emit_event")).toBe(true);
   });
 
-  it("resposta INVÁLIDA não executa nada e registra o motivo", async () => {
-    decidir.mockResolvedValue({ ok: false, motivo: "escolha_fora_do_conjunto" });
+  it("an INVALID response executes nothing and records the reason", async () => {
+    decide.mockResolvedValue({ ok: false, motivo: "escolha_fora_do_conjunto" });
     const fake = adminFake({ lead: { id: LEAD, contact_id: null, tags: [] } });
 
-    const resultado = await executor().execute(ctx({ lead: { id: LEAD, contact_id: null, tags: [] } }, fake.admin), AI_DECIDE.config);
+    const result = await executor().execute(ctx({ lead: { id: LEAD, contact_id: null, tags: [] } }, fake.admin), AI_DECIDE.config);
 
-    expect(resultado).toEqual({
+    expect(result).toEqual({
       type: "ai_decide",
       status: "failed",
       error: "escolha_fora_do_conjunto",
@@ -263,56 +263,56 @@ describe("execução: a escolha vira a ação-alvo", () => {
     expect(fake.rpcs).toEqual([]);
   });
 
-  it("resposta ilegível (prosa sem JSON) também não executa nada", async () => {
-    // É o que um modelo fora do formato devolve de verdade — e por isso o
-    // motivo é `sem_json`, não "falha genérica": o run tem que dizer o PORQUÊ.
-    decidir.mockResolvedValue({ ok: false, motivo: "sem_json" });
+  it("an unreadable response without JSON also executes nothing", async () => {
+
+
+    decide.mockResolvedValue({ ok: false, motivo: "sem_json" });
     const fake = adminFake({ lead: { id: LEAD, contact_id: null, tags: [] } });
 
-    const resultado = await executor().execute(ctx({ lead: { id: LEAD, contact_id: null, tags: [] } }, fake.admin), AI_DECIDE.config);
+    const result = await executor().execute(ctx({ lead: { id: LEAD, contact_id: null, tags: [] } }, fake.admin), AI_DECIDE.config);
 
-    expect(resultado.status).toBe("failed");
-    expect(resultado.detail).toEqual({ reason: "sem_json" });
+    expect(result.status).toBe("failed");
+    expect(result.detail).toEqual({ reason: "sem_json" });
     expect(fake.rpcs).toEqual([]);
   });
 
-  it("erro do modelo (orçamento, provedor) não executa nada e leva a causa ao run", async () => {
-    decidir.mockRejectedValue(new Error("orçamento mensal de IA da organização atingido"));
+  it("model errors execute nothing and preserve the cause in the run", async () => {
+    decide.mockRejectedValue(new Error("orçamento mensal de IA da organização atingido"));
     const fake = adminFake({ lead: { id: LEAD, contact_id: null, tags: [] } });
 
-    const resultado = await executor().execute(ctx({ lead: { id: LEAD, contact_id: null, tags: [] } }, fake.admin), AI_DECIDE.config);
+    const result = await executor().execute(ctx({ lead: { id: LEAD, contact_id: null, tags: [] } }, fake.admin), AI_DECIDE.config);
 
-    expect(resultado.status).toBe("failed");
-    expect(resultado.error).toContain("orçamento mensal");
+    expect(result.status).toBe("failed");
+    expect(result.error).toContain("orçamento mensal");
     expect(fake.rpcs).toEqual([]);
   });
 
-  it("sem o registro do custo de token, a IA nem é perguntada", async () => {
-    const semCusto = structuredClone(AI_DECIDE);
-    delete (semCusto.config as Record<string, unknown>).custo_de_token;
+  it("without token-cost acknowledgment, the AI is not called", async () => {
+    const withoutCost = structuredClone(AI_DECIDE);
+    delete (withoutCost.config as Record<string, unknown>).custo_de_token;
 
-    // Client que responde: sem ele a leitura do interruptor da empresa (#2367)
-    // lança e o passo para em `ai_decide_interruptor_ilegivel`, antes do custo.
+
+
     const fake = adminFake({ lead: { id: LEAD, contact_id: null, tags: [] } });
-    const resultado = await executor().execute(ctx({ lead: { id: LEAD, contact_id: null, tags: [] } }, fake.admin), semCusto.config);
+    const result = await executor().execute(ctx({ lead: { id: LEAD, contact_id: null, tags: [] } }, fake.admin), withoutCost.config);
 
-    expect(resultado).toEqual({
+    expect(result).toEqual({
       type: "ai_decide",
       status: "skipped",
       detail: { reason: "custo_de_token_nao_registrado" },
     });
-    expect(decidir).not.toHaveBeenCalled();
+    expect(decide).not.toHaveBeenCalled();
   });
 });
 
-describe("motor: runAutomationForEvent", () => {
-  it("executa a escolha e grava o run com a escolha e a ação-alvo", async () => {
-    decidir.mockResolvedValue({ ok: true, escolha: "quente" });
-    const fake = adminFake({ rules: [{ id: REGRA, name: "Regra de teste", conditions: [], actions: [AI_DECIDE] }], lead: LEAD_HIDRATADO });
+describe("engine: runAutomationForEvent", () => {
+  it("executes the choice and records the run with the choice and target action", async () => {
+    decide.mockResolvedValue({ ok: true, escolha: "quente" });
+    const fake = adminFake({ rules: [{ id: RULE, name: "Regra de teste", conditions: [], actions: [AI_DECIDE] }], lead: HYDRATED_LEAD });
 
-    const resultado = await runAutomationForEvent(fake.admin, evento());
+    const result = await runAutomationForEvent(fake.admin, event());
 
-    expect(resultado.status).toBe("ok");
+    expect(result.status).toBe("ok");
     const run = fake.inserts.find((i) => i.table === "automation_rule_runs");
     expect(run, "o run não foi gravado").toBeDefined();
     expect(run!.data.status).toBe("success");
@@ -324,29 +324,29 @@ describe("motor: runAutomationForEvent", () => {
     expect(fake.rpcs.some((r) => r.fn === "emit_event"), "a ação-alvo não executou").toBe(true);
   });
 
-  it("regra SEM ai_decide roda igual no motor — o resultado é o da ação fixa, sem passe nenhum", async () => {
-    const fake = adminFake({ rules: [{ id: REGRA, name: "Regra de teste", conditions: [], actions: [ADD_TAG] }], lead: LEAD_HIDRATADO });
+  it("rules WITHOUT ai_decide run unchanged, returning the fixed action result", async () => {
+    const fake = adminFake({ rules: [{ id: RULE, name: "Regra de teste", conditions: [], actions: [ADD_TAG] }], lead: HYDRATED_LEAD });
 
-    const resultado = await runAutomationForEvent(fake.admin, evento());
+    const result = await runAutomationForEvent(fake.admin, event());
 
-    expect(resultado.status).toBe("ok");
+    expect(result.status).toBe("ok");
     const run = fake.inserts.find((i) => i.table === "automation_rule_runs");
     expect(run!.data.status).toBe("success");
     expect((run!.data.actions_result as Array<Record<string, unknown>>)[0]).toMatchObject({
       type: "add_tag",
       status: "success",
     });
-    expect(decidir, "regra fixa não pode chamar a IA").not.toHaveBeenCalled();
+    expect(decide, "regra fixa não pode chamar a IA").not.toHaveBeenCalled();
     expect(fake.rpcs.some((r) => r.fn === "emit_event")).toBe(true);
   });
 
-  it("escolha inválida no motor: nada executa e o run guarda o motivo", async () => {
-    decidir.mockResolvedValue({ ok: false, motivo: "escolha_fora_do_conjunto" });
-    const fake = adminFake({ rules: [{ id: REGRA, name: "Regra de teste", conditions: [], actions: [AI_DECIDE] }], lead: LEAD_HIDRATADO });
+  it("invalid engine choice: nothing executes and the run stores the reason", async () => {
+    decide.mockResolvedValue({ ok: false, motivo: "escolha_fora_do_conjunto" });
+    const fake = adminFake({ rules: [{ id: RULE, name: "Regra de teste", conditions: [], actions: [AI_DECIDE] }], lead: HYDRATED_LEAD });
 
-    const resultado = await runAutomationForEvent(fake.admin, evento());
+    const result = await runAutomationForEvent(fake.admin, event());
 
-    expect(resultado.status).toBe("ok"); // o consumidor processou; a REGRA é que falhou
+    expect(result.status).toBe("ok");
     const run = fake.inserts.find((i) => i.table === "automation_rule_runs");
     expect(run!.data.status).toBe("failed");
     expect((run!.data.actions_result as Array<Record<string, unknown>>)[0]).toMatchObject({
@@ -354,63 +354,63 @@ describe("motor: runAutomationForEvent", () => {
       status: "failed",
       detail: { reason: "escolha_fora_do_conjunto" },
     });
-    // O motor atualiza `automation_rules` (run_count) sempre; o que não pode
-    // existir é o update da ação-alvo no LEAD.
+
+
     expect(fake.updates.filter((u) => u.table === "crm_leads"), "a ação-alvo não pode ter rodado").toEqual([]);
     expect(fake.rpcs).toEqual([]);
   });
 });
 
-describe("trava contra laço infinito pelo passo novo (#1528)", () => {
-  const FUNIL = "44444444-4444-4444-8444-444444444444";
-  const ETAPA = "55555555-5555-4555-8555-555555555555";
-  /** A IA pode escolher MOVER o negócio — a opção que fecharia o laço. */
+describe("infinite-loop prevention for the new step (#1528)", () => {
+  const PIPELINE = "44444444-4444-4444-8444-444444444444";
+  const STAGE = "55555555-5555-4555-8555-555555555555";
+
   const AI_DECIDE_MOVE = {
     type: "ai_decide",
     config: {
       custo_de_token: true,
       instrucao: "Se quer parcelar, leva para Negociação; senão, etiqueta.",
       opcoes: [
-        { id: "mover", rotulo: "Levar para Negociação", acao: { type: "create_or_move_lead", config: { pipeline_id: FUNIL, stage_id: ETAPA } } },
+        { id: "mover", rotulo: "Levar para Negociação", acao: { type: "create_or_move_lead", config: { pipeline_id: PIPELINE, stage_id: STAGE } } },
         { id: "etiquetar", rotulo: "Etiquetar", acao: { type: "add_tag", config: { tags: ["esperando"] } } },
       ],
     },
   };
-  const LEAD_NO_FUNIL = { id: LEAD, contact_id: null, pipeline_id: FUNIL, stage_id: "outra", tags: [] as string[] };
-  const eventoDeLead = (eventType: string, metadata: Record<string, unknown> = {}): EventRow => ({
-    ...evento(),
+  const LEAD_IN_PIPELINE = { id: LEAD, contact_id: null, pipeline_id: PIPELINE, stage_id: "outra", tags: [] as string[] };
+  const eventOfLead = (eventType: string, metadata: Record<string, unknown> = {}): EventRow => ({
+    ...event(),
     event_type: eventType,
     metadata,
   });
 
-  it("negócio movido → a IA move: o movimento volta marcado e o motor NÃO roda a regra de novo", async () => {
-    decidir.mockResolvedValue({ ok: true, escolha: "mover" });
-    const regras = [{ id: REGRA, name: "Regra de teste", conditions: [], actions: [AI_DECIDE_MOVE] }];
+  it("deal moved → AI moves it: the marked event returns and the engine does NOT rerun the rule", async () => {
+    decide.mockResolvedValue({ ok: true, escolha: "mover" });
+    const rules = [{ id: RULE, name: "Regra de teste", conditions: [], actions: [AI_DECIDE_MOVE] }];
 
-    const primeira = adminFake({ rules: regras, lead: LEAD_NO_FUNIL });
-    await runAutomationForEvent(primeira.admin, eventoDeLead("lead.stage_changed"));
+    const first = adminFake({ rules: rules, lead: LEAD_IN_PIPELINE });
+    await runAutomationForEvent(first.admin, eventOfLead("lead.stage_changed"));
 
-    expect(mover, "a ação-alvo escolhida tem que ter movido o negócio").toHaveBeenCalledTimes(1);
-    const requestId = (mover.mock.calls[0]![1] as HandlerCtx).requestId;
-    expect(requestId).toBe(`rule:${REGRA}`);
+    expect(move, "a ação-alvo escolhida tem que ter movido o negócio").toHaveBeenCalledTimes(1);
+    const requestId = (move.mock.calls[0]![1] as HandlerCtx).requestId;
+    expect(requestId).toBe(`rule:${RULE}`);
 
-    // O `lead.stage_changed` que o mover emite carrega esse request_id em
-    // `metadata` (app/api/v1/leads/_handler.ts). Ele volta ao motor:
-    const segunda = adminFake({ rules: regras, lead: LEAD_NO_FUNIL });
-    const volta = await runAutomationForEvent(segunda.admin, eventoDeLead("lead.stage_changed", { request_id: requestId }));
 
-    expect(volta).toMatchObject({ status: "skipped", detail: "caused_by_rule" });
-    expect(decidir, "a volta não pode perguntar à IA de novo").toHaveBeenCalledTimes(1);
-    expect(mover, "a volta não pode mover de novo").toHaveBeenCalledTimes(1);
+
+    const second = adminFake({ rules: rules, lead: LEAD_IN_PIPELINE });
+    const returnValue = await runAutomationForEvent(second.admin, eventOfLead("lead.stage_changed", { request_id: requestId }));
+
+    expect(returnValue).toMatchObject({ status: "skipped", detail: "caused_by_rule" });
+    expect(decide, "a volta não pode perguntar à IA de novo").toHaveBeenCalledTimes(1);
+    expect(move, "a volta não pode mover de novo").toHaveBeenCalledTimes(1);
   });
 
   it.each(["lead.won", "lead.lost", "lead.reopened", "lead.assigned"])(
-    "gatilho %s (nasce do trigger, sem marca): mover dentro de uma opção é recusado na porta e no motor",
-    async (gatilho) => {
-      expect(createAutomationRuleSchema.safeParse(regra([AI_DECIDE_MOVE], gatilho)).success, "a porta").toBe(false);
+    "trigger %s (database trigger, unmarked): moving within an option is rejected at the boundary and engine",
+    async (trigger) => {
+      expect(createAutomationRuleSchema.safeParse(rule([AI_DECIDE_MOVE], trigger)).success, "a porta").toBe(false);
 
-      const fake = adminFake({ rules: [{ id: REGRA, name: "Regra de teste", conditions: [], actions: [AI_DECIDE_MOVE] }], lead: LEAD_NO_FUNIL });
-      await runAutomationForEvent(fake.admin, eventoDeLead(gatilho));
+      const fake = adminFake({ rules: [{ id: RULE, name: "Regra de teste", conditions: [], actions: [AI_DECIDE_MOVE] }], lead: LEAD_IN_PIPELINE });
+      await runAutomationForEvent(fake.admin, eventOfLead(trigger));
 
       const run = fake.inserts.find((i) => i.table === "automation_rule_runs");
       expect((run!.data.actions_result as Array<Record<string, unknown>>)[0]).toMatchObject({
@@ -418,16 +418,16 @@ describe("trava contra laço infinito pelo passo novo (#1528)", () => {
         status: "skipped",
         error: "acao_fecharia_laco",
       });
-      expect(decidir, "nem pergunta à IA").not.toHaveBeenCalled();
-      expect(mover).not.toHaveBeenCalled();
+      expect(decide, "nem pergunta à IA").not.toHaveBeenCalled();
+      expect(move).not.toHaveBeenCalled();
     },
   );
 });
 
-describe("pré-checagem do motor (postponeUntil)", () => {
-  it("adiar a ação-alvo adia a decisão inteira — o modelo não é consultado à toa", async () => {
-    // Registrado AGORA e sem clone: é o último teste do arquivo, e o registro
-    // de executores é por tipo (um mapa só, sem remoção).
+describe("engine precheck (postponeUntil)", () => {
+  it("postponing the target action postpones the entire decision without calling the model", async () => {
+
+
     const { registerAction } = await import("@/lib/automation/actions");
     const postpone = vi.fn(async () => "2026-10-04T09:00:00.000Z");
     registerAction({
@@ -436,10 +436,10 @@ describe("pré-checagem do motor (postponeUntil)", () => {
       execute: async () => ({ type: "create_task", status: "success" }),
     });
 
-    const ate = await executor().postponeUntil!(ctx({ lead: LEAD_HIDRATADO }), AI_DECIDE.config);
+    const until = await executor().postponeUntil!(ctx({ lead: HYDRATED_LEAD }), AI_DECIDE.config);
 
-    expect(ate).toBe("2026-10-04T09:00:00.000Z");
+    expect(until).toBe("2026-10-04T09:00:00.000Z");
     expect(postpone).toHaveBeenCalledWith(expect.anything(), AI_DECIDE.config.opcoes[1]!.acao.config);
-    expect(decidir, "adiado não pode gastar token").not.toHaveBeenCalled();
+    expect(decide, "adiado não pode gastar token").not.toHaveBeenCalled();
   });
 });

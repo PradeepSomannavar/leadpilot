@@ -5,59 +5,59 @@ import path from "node:path";
 import { comSaida, palavraDeSaida, rodapeDeSaida } from "@/lib/prospecting/rodape-de-saida";
 import { ehPedidoDeOptOut } from "@/lib/opt-out/deteccao";
 
-const RAIZ = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "../..");
 
-describe("a abordagem fria oferece uma saída", () => {
-  it("o rodapé sai em toda mensagem de abordagem, colado ao texto do modelo", () => {
-    const corpo = comSaida("Oi! Vi a padaria de vocês no mapa.", "pt-BR");
-    expect(corpo).toContain("Oi! Vi a padaria de vocês no mapa.");
-    expect(corpo).toContain("PARAR");
+describe("the cold approach offers a way out", () => {
+  it("the footer appears in every approach message, glued to the template text", () => {
+    const body = comSaida("Oi! Vi a padaria de vocês no mapa.", "pt-BR");
+    expect(body).toContain("Oi! Vi a padaria de vocês no mapa.");
+    expect(body).toContain("PARAR");
   });
 
-  it("não duplica quando o texto já termina com o rodapé", () => {
-    const uma = comSaida("Bom dia.", "pt-BR");
-    expect(comSaida(uma, "pt-BR")).toBe(uma);
+  it("does not duplicate when the text already ends with the footer", () => {
+    const one = comSaida("Bom dia.", "pt-BR");
+    expect(comSaida(one, "pt-BR")).toBe(one);
   });
 
-  it("segue o idioma da instalação — e não inventa idioma que não existe", () => {
+  it("follows the installation language — and doesn’t invent a language that doesn’t exist", () => {
     expect(rodapeDeSaida("es-AR")).toContain("BAJA");
     expect(rodapeDeSaida("en-US")).toContain("STOP");
-    // Idioma desconhecido cai no padrão do produto, COM rodapé. Ficar sem é o
-    // defeito que este módulo conserta.
+
+
     expect(rodapeDeSaida("de-DE")).toContain("PARAR");
     expect(rodapeDeSaida(null)).toContain("PARAR");
   });
 });
 
-describe("e a saída oferecida realmente funciona (a volta)", () => {
-  it("responder a palavra do rodapé é reconhecido como pedido de saída", () => {
+describe("and the offered exit actually works (the return)", () => {
+  it("responding to the word in the footer is recognized as an exit request", () => {
     for (const locale of ["pt-BR", "es-AR", "en-US"]) {
-      const palavra = palavraDeSaida(locale);
+      const word = palavraDeSaida(locale);
       expect(
-        ehPedidoDeOptOut(palavra),
-        `o rodapé de ${locale} promete responder "${palavra}", e o detector tem de reconhecer isso`,
+        ehPedidoDeOptOut(word),
+        `o rodapé de ${locale} promete responder "${word}", e o detector tem de reconhecer isso`,
       ).toBe(true);
-      // Como a pessoa realmente digita: minúscula, com pontuação, com espaço.
-      expect(ehPedidoDeOptOut(palavra.toLowerCase())).toBe(true);
-      expect(ehPedidoDeOptOut(` ${palavra.toLowerCase()}.`)).toBe(true);
+
+      expect(ehPedidoDeOptOut(word.toLowerCase())).toBe(true);
+      expect(ehPedidoDeOptOut(` ${word.toLowerCase()}.`)).toBe(true);
     }
   });
 
-  it("a promessa é verificada contra o detector em tempo de execução, não por convenção", () => {
-    // `palavraDeSaida` consulta `PALAVRAS_DE_OPT_OUT`. Se alguém remover a
-    // palavra do detector, isto LANÇA em vez de mandar promessa falsa.
-    const fonte = fs.readFileSync(
-      path.join(RAIZ, "lib/prospecting/rodape-de-saida.ts"),
+  it("the promise is checked against the detector at runtime, not by convention", () => {
+
+
+    const source = fs.readFileSync(
+      path.join(ROOT, "lib/prospecting/rodape-de-saida.ts"),
       "utf8",
     );
-    expect(fonte).toContain("PALAVRAS_DE_OPT_OUT");
-    expect(fonte).toMatch(/throw new Error/);
+    expect(source).toContain("PALAVRAS_DE_OPT_OUT");
+    expect(source).toMatch(/throw new Error/);
   });
 });
 
-describe("o caminho de envio usa o rodapé — e não o texto cru do modelo", () => {
-  it("o worker manda a 1ª bolha com `comSaida(...)`, não `generated.texto`", () => {
-    const worker = fs.readFileSync(path.join(RAIZ, "lib/prospecting/worker.ts"), "utf8");
+describe("the submission path uses the footer — not the raw template text", () => {
+  it("the worker sends the 1st bubble with `comSaida(...)`, not `generated.texto`", () => {
+    const worker = fs.readFileSync(path.join(ROOT, "lib/prospecting/worker.ts"), "utf8");
     expect(worker).toMatch(/splitForSend\(\s*generated\.texto/);
     expect(
       worker,

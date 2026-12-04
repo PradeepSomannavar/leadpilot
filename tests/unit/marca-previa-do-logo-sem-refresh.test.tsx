@@ -14,11 +14,11 @@ const URL_HERDADA = "http://127.0.0.1:54321/storage/v1/object/public/brand-logos
 
 const fetchMock = vi.fn();
 
-/** A resposta que a rota real devolve — copiada do corpo gravado no trace. */
-function respostaOk(corpo: unknown): Response {
+
+function answerOk(body: unknown): Response {
   return {
     ok: true,
-    json: async () => corpo,
+    json: async () => body,
   } as unknown as Response;
 }
 
@@ -35,20 +35,20 @@ function pintar(props: Partial<Parameters<typeof CampoDeLogo>[0]> = {}) {
   );
 }
 
-/** O `<img>` da prévia clara — o mesmo seletor que a spec e2e mede. */
-function previaClara(): HTMLImageElement | null {
+
+function previewLight(): HTMLImageElement | null {
   return document.querySelector<HTMLImageElement>("[data-previa-do-logo='claro'] img");
 }
 
-function escolherArquivo() {
-  const entrada = document.querySelector<HTMLInputElement>("#logo-instalacao")!;
-  const arquivo = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "logo.png", {
+function chooseFile() {
+  const entry = document.querySelector<HTMLInputElement>("#logo-instalacao")!;
+  const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "logo.png", {
     type: "image/png",
   });
-  fireEvent.change(entrada, { target: { files: [arquivo] } });
+  fireEvent.change(entry, { target: { files: [file] } });
 }
 
-describe("a prévia do logo não espera o router.refresh()", () => {
+describe("logo preview does not wait for router.refresh()", () => {
   beforeEach(() => {
     fetchMock.mockReset();
     refreshMock.mockReset();
@@ -59,48 +59,48 @@ describe("a prévia do logo não espera o router.refresh()", () => {
     vi.unstubAllGlobals();
   });
 
-  it("(1) mostra o logo subido mesmo quando o refresh nunca repõe as props", async () => {
+  it("(1) shows the logo raised even when the refresh never resets the props", async () => {
     fetchMock.mockResolvedValue(
-      respostaOk({ data: { logo_path: "platform/4f9c10de.png", logo_url: URL_SUBIDA } }),
+      answerOk({ data: { logo_path: "platform/4f9c10de.png", logo_url: URL_SUBIDA } }),
     );
     pintar({ logoDaCamada: { url: null }, logoHerdado: null });
 
-    // Estado de partida: sem logo em camada nenhuma, a prévia é o nome em texto.
-    expect(previaClara()).toBeNull();
 
-    escolherArquivo();
+    expect(previewLight()).toBeNull();
 
-    await waitFor(() => expect(previaClara()).not.toBeNull());
-    expect(previaClara()!.getAttribute("src")).toBe(URL_SUBIDA);
-    // O botão só existe quando ESTA camada tem logo próprio — e agora ela tem.
+    chooseFile();
+
+    await waitFor(() => expect(previewLight()).not.toBeNull());
+    expect(previewLight()!.getAttribute("src")).toBe(URL_SUBIDA);
+
     expect(screen.getByRole("button", { name: /^Remove$/i })).toBeInTheDocument();
-    // E o texto acima da prévia não pode dizer "sem logo próprio" com o logo à vista.
+
     expect(screen.queryByText(/Sem logo próprio/i)).toBeNull();
   });
 
-  it("(2) remover devolve a prévia ao herdado sem esperar o refresh", async () => {
-    fetchMock.mockResolvedValue(respostaOk({ data: { logo_path: null, logo_url: null } }));
+  it("(2) remove returns the preview to the inherited one without waiting for the refresh", async () => {
+    fetchMock.mockResolvedValue(answerOk({ data: { logo_path: null, logo_url: null } }));
     pintar({ logoDaCamada: { url: URL_SUBIDA }, logoHerdado: URL_HERDADA });
 
-    expect(previaClara()!.getAttribute("src")).toBe(URL_SUBIDA);
+    expect(previewLight()!.getAttribute("src")).toBe(URL_SUBIDA);
 
     fireEvent.click(screen.getByRole("button", { name: /^Remove$/i }));
 
-    await waitFor(() => expect(previaClara()!.getAttribute("src")).toBe(URL_HERDADA));
+    await waitFor(() => expect(previewLight()!.getAttribute("src")).toBe(URL_HERDADA));
     expect(screen.queryByRole("button", { name: /^Remove$/i })).toBeNull();
   });
 
-  it("(3) o servidor volta ao comando quando um render novo traz outra coisa", async () => {
+  it("(3) the server returns to command when a new render brings something else", async () => {
     fetchMock.mockResolvedValue(
-      respostaOk({ data: { logo_path: "platform/4f9c10de.png", logo_url: URL_SUBIDA } }),
+      answerOk({ data: { logo_path: "platform/4f9c10de.png", logo_url: URL_SUBIDA } }),
     );
     const { rerender } = pintar({ logoDaCamada: { url: null }, logoHerdado: null });
 
-    escolherArquivo();
-    await waitFor(() => expect(previaClara()?.getAttribute("src")).toBe(URL_SUBIDA));
+    chooseFile();
+    await waitFor(() => expect(previewLight()?.getAttribute("src")).toBe(URL_SUBIDA));
 
-    // O refresh chegou (ou a pessoa navegou, ou outra aba trocou o logo) e o
-    // servidor diz outra coisa. Quem manda é ele, não a memória do clique.
+
+
     rerender(
       <CampoDeLogo
         escopo="instalacao"
@@ -111,17 +111,17 @@ describe("a prévia do logo não espera o router.refresh()", () => {
       />,
     );
 
-    expect(previaClara()!.getAttribute("src")).toBe(URL_HERDADA);
+    expect(previewLight()!.getAttribute("src")).toBe(URL_HERDADA);
     expect(screen.queryByRole("button", { name: /^Remove$/i })).toBeNull();
   });
 
-  it("(4) o refresh continua sendo disparado — o resto da página ainda depende dele", async () => {
+  it("(4) the refresh continues to fire — the rest of the page still depends on it", async () => {
     fetchMock.mockResolvedValue(
-      respostaOk({ data: { logo_path: "platform/4f9c10de.png", logo_url: URL_SUBIDA } }),
+      answerOk({ data: { logo_path: "platform/4f9c10de.png", logo_url: URL_SUBIDA } }),
     );
     pintar({ logoDaCamada: { url: null }, logoHerdado: null });
 
-    escolherArquivo();
+    chooseFile();
 
     await waitFor(() => expect(refreshMock).toHaveBeenCalledTimes(1));
   });

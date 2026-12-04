@@ -12,18 +12,18 @@ const pool = new pg.Pool({
   max: 3,
 });
 
-const contatoInicial = randomUUID();
-/** Âncora no passado (relógio do BANCO), para a fronteira de fechamento real ficar depois. */
+const contactInitial = randomUUID();
+
 let base: Date;
 
-function t(minutos: number): string {
-  return new Date(base.getTime() + minutos * 60_000).toISOString();
+function t(minutes: number): string {
+  return new Date(base.getTime() + minutes * 60_000).toISOString();
 }
 
-/** O contato da conversa corrente — cada caso ganha o seu (ver acima). */
-let contact = contatoInicial;
 
-async function novaConversa(): Promise<string> {
+let contact = contactInitial;
+
+async function newConversation(): Promise<string> {
   const id = randomUUID();
   contact = randomUUID();
   await pool.query("insert into contacts(id,organization_id,display_name) values($1,$2,$3)", [
@@ -38,7 +38,7 @@ async function novaConversa(): Promise<string> {
   return id;
 }
 
-async function mensagem(conv: string, direction: "inbound" | "outbound", at: string) {
+async function message(conv: string, direction: "inbound" | "outbound", at: string) {
   await pool.query(
     `insert into messages(id,organization_id,conversation_id,channel_session_id,contact_id,type,direction,status,sent_via,body,sent_at)
      values($1,$2,$3,$4,$5,'text',$6,'received','ai','Mensagem de teste',$7::timestamptz)`,
@@ -46,9 +46,9 @@ async function mensagem(conv: string, direction: "inbound" | "outbound", at: str
   );
 }
 
-/** Caminho do webhook: a mensagem gravada + `fn_mark_conversation_message`. */
-async function marcar(conv: string, direction: "inbound" | "outbound", at: string) {
-  await mensagem(conv, direction, at);
+
+async function mark(conv: string, direction: "inbound" | "outbound", at: string) {
+  await message(conv, direction, at);
   await pool.query("select fn_mark_conversation_message($1,$2,'Mensagem de teste',$3::timestamptz)", [
     conv,
     direction,
@@ -56,7 +56,7 @@ async function marcar(conv: string, direction: "inbound" | "outbound", at: strin
   ]);
 }
 
-async function linha(conv: string) {
+async function row(conv: string) {
   const r = await pool.query(
     "select awaiting_since,last_inbound_at,last_outbound_at,service_closed_at from conversations where id=$1",
     [conv],
@@ -71,61 +71,61 @@ async function linha(conv: string) {
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
-function blocoDeBackfillDoApendice(): string {
+function blockOfBackfillOfAppendix(): string {
   const baseline = readFileSync(path.resolve(__dirname, "../../supabase/baseline.sql"), "utf8");
-  const marco = baseline.indexOf("(migration 0267) ----");
-  expect(marco, "apêndice da 0267 não encontrado no baseline.sql").toBeGreaterThan(-1);
-  const inicio = baseline.indexOf("update public.conversations c", marco);
-  const fim = baseline.indexOf("create or replace function public.fn_mark_conversation_message", marco);
-  expect(inicio).toBeGreaterThan(marco);
-  expect(fim).toBeGreaterThan(inicio);
-  return baseline.slice(inicio, fim);
+  const milestone = baseline.indexOf("(migration 0267) ----");
+  expect(milestone, "apêndice da 0267 não encontrado no baseline.sql").toBeGreaterThan(-1);
+  const start = baseline.indexOf("update public.conversations c", milestone);
+  const end = baseline.indexOf("create or replace function public.fn_mark_conversation_message", milestone);
+  expect(start).toBeGreaterThan(milestone);
+  expect(end).toBeGreaterThan(start);
+  return baseline.slice(start, end);
 }
 
-function colunasDoEnvioPeloCrm(): string[] {
-  const fonte = readFileSync(
+function columnsOfSendByCrm(): string[] {
+  const source = readFileSync(
     path.resolve(__dirname, "../../app/api/v1/messages/_handler.ts"),
     "utf8",
   );
-  const marco = fonte.indexOf("const conversationUpdate");
-  expect(marco, "`conversationUpdate` não existe mais em _handler.ts").toBeGreaterThan(-1);
-  const inicio = fonte.indexOf("} = {", marco);
-  expect(inicio, "objeto literal de `conversationUpdate` não encontrado").toBeGreaterThan(marco);
+  const milestone = source.indexOf("const conversationUpdate");
+  expect(milestone, "`conversationUpdate` não existe mais em _handler.ts").toBeGreaterThan(-1);
+  const start = source.indexOf("} = {", milestone);
+  expect(start, "objeto literal de `conversationUpdate` não encontrado").toBeGreaterThan(milestone);
 
-  const colunas: string[] = [];
-  let profundidade = 0;
-  for (const bruta of fonte.slice(inicio + 4).split("\n")) {
-    const linha = bruta.replace(/\/\/.*$/, "");
-    if (profundidade === 1) {
-      const nome = /^\s*([a-z_]+):/.exec(linha)?.[1];
-      if (nome) colunas.push(nome);
+  const columns: string[] = [];
+  let depth = 0;
+  for (const raw of source.slice(start + 4).split("\n")) {
+    const row = raw.replace(/\/\/.*$/, "");
+    if (depth === 1) {
+      const name = /^\s*([a-z_]+):/.exec(row)?.[1];
+      if (name) columns.push(name);
     }
-    profundidade += (linha.match(/[{[(]/g)?.length ?? 0) - (linha.match(/[}\])]/g)?.length ?? 0);
-    if (profundidade === 0 && colunas.length > 0) break;
+    depth += (row.match(/[{[(]/g)?.length ?? 0) - (row.match(/[}\])]/g)?.length ?? 0);
+    if (depth === 0 && columns.length > 0) break;
   }
-  expect(colunas.length, "nenhuma coluna lida de `conversationUpdate`").toBeGreaterThan(0);
-  return colunas;
+  expect(columns.length, "nenhuma coluna lida de `conversationUpdate`").toBeGreaterThan(0);
+  return columns;
 }
 
-/** O envio pelo CRM, com os valores que o handler daria a cada coluna que ele escreve. */
-async function enviarPeloCrm(conv: string, instante: string) {
-  const antes = await linha(conv);
-  const valores: Record<string, unknown> = {
-    last_outbound_at: instante,
-    last_message_at: instante,
+
+async function sendByCrm(conv: string, instant: string) {
+  const before = await row(conv);
+  const values: Record<string, unknown> = {
+    last_outbound_at: instant,
+    last_message_at: instant,
     last_message_preview: "resposta pelo CRM",
     unread_count_for_assignee: 0,
-    // O handler grava `c.last_inbound_at` — o valor LIDO antes do update.
-    awaiting_since: antes.last_inbound_at,
+
+    awaiting_since: before.last_inbound_at,
   };
-  const colunas = colunasDoEnvioPeloCrm();
+  const columns = columnsOfSendByCrm();
   expect(
-    colunas.filter((c) => !(c in valores)),
+    columns.filter((c) => !(c in values)),
     "_handler.ts passou a escrever coluna que este espelho não sabe traduzir",
   ).toEqual([]);
   await pool.query(
-    `update conversations set ${colunas.map((c, i) => `${c} = $${i + 2}`).join(", ")} where id = $1`,
-    [conv, ...colunas.map((c) => valores[c])],
+    `update conversations set ${columns.map((c, i) => `${c} = $${i + 2}`).join(", ")} where id = $1`,
+    [conv, ...columns.map((c) => values[c])],
   );
 }
 
@@ -144,73 +144,73 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("awaiting_since — a espera não recomeça a cada mensagem do cliente (0267)", () => {
-  it("(a) insistência: inbound 10h00 marca 10h00; inbound 10h10 mantém 10h00", async () => {
-    const conv = await novaConversa();
-    await marcar(conv, "inbound", t(0));
-    expect(iso((await linha(conv)).awaiting_since)).toBe(t(0));
-    await marcar(conv, "inbound", t(10));
-    const l = await linha(conv);
+describe("awaiting_since — waiting does not restart with each client message (0267)", () => {
+  it("(a) insistence: inbound 10:00 mark 10:00; inbound 10:10 maintains 10:00", async () => {
+    const conv = await newConversation();
+    await mark(conv, "inbound", t(0));
+    expect(iso((await row(conv)).awaiting_since)).toBe(t(0));
+    await mark(conv, "inbound", t(10));
+    const l = await row(conv);
     expect(iso(l.last_inbound_at)).toBe(t(10));
     expect(iso(l.awaiting_since)).toBe(t(0));
   });
 
-  it("(b) outbound pela função responde tudo: volta a last_inbound_at; inbound seguinte recomeça", async () => {
-    const conv = await novaConversa();
-    await marcar(conv, "inbound", t(0));
-    await marcar(conv, "inbound", t(10));
-    await marcar(conv, "outbound", t(15));
-    expect(iso((await linha(conv)).awaiting_since)).toBe(t(10));
-    await marcar(conv, "inbound", t(20));
-    expect(iso((await linha(conv)).awaiting_since)).toBe(t(20));
+  it("(b) outbound by the function responds all: returns to last_inbound_at; next inbound starts again", async () => {
+    const conv = await newConversation();
+    await mark(conv, "inbound", t(0));
+    await mark(conv, "inbound", t(10));
+    await mark(conv, "outbound", t(15));
+    expect(iso((await row(conv)).awaiting_since)).toBe(t(10));
+    await mark(conv, "inbound", t(20));
+    expect(iso((await row(conv)).awaiting_since)).toBe(t(20));
   });
 
-  it("(c) inbound atrasado (sent_at < last_outbound_at) não reabre a espera", async () => {
-    const conv = await novaConversa();
-    await marcar(conv, "inbound", t(0));
-    await marcar(conv, "outbound", t(15));
-    const antes = (await linha(conv)).awaiting_since;
-    expect(iso(antes)).toBe(t(0));
-    await marcar(conv, "inbound", t(12));
-    const l = await linha(conv);
+  it("(c) late inbound (sent_at < last_outbound_at) does not reopen the wait", async () => {
+    const conv = await newConversation();
+    await mark(conv, "inbound", t(0));
+    await mark(conv, "outbound", t(15));
+    const before = (await row(conv)).awaiting_since;
+    expect(iso(before)).toBe(t(0));
+    await mark(conv, "inbound", t(12));
+    const l = await row(conv);
     expect(l.awaiting_since!.getTime()).toBeLessThanOrEqual(l.last_outbound_at!.getTime());
     expect(iso(l.awaiting_since)).not.toBe(t(12));
   });
 
-  it("(d) fronteira: atendimento fechado depois da espera — o próximo inbound recomeça", async () => {
-    const conv = await novaConversa();
-    await marcar(conv, "inbound", t(0));
-    await marcar(conv, "outbound", t(15));
-    await marcar(conv, "inbound", t(20));
-    expect(iso((await linha(conv)).awaiting_since)).toBe(t(20));
+  it("(d) border: service closed after waiting — the next inbound starts again", async () => {
+    const conv = await newConversation();
+    await mark(conv, "inbound", t(0));
+    await mark(conv, "outbound", t(15));
+    await mark(conv, "inbound", t(20));
+    expect(iso((await row(conv)).awaiting_since)).toBe(t(20));
     await pool.query("select * from fn_service_status($1,$2,'closed',null)", [GOV_ORG, conv]);
-    const fechado = await linha(conv);
-    expect(fechado.service_closed_at).not.toBeNull();
-    expect(fechado.service_closed_at!.getTime()).toBeGreaterThan(new Date(t(20)).getTime());
-    const depois = (
+    const closed = await row(conv);
+    expect(closed.service_closed_at).not.toBeNull();
+    expect(closed.service_closed_at!.getTime()).toBeGreaterThan(new Date(t(20)).getTime());
+    const after = (
       await pool.query("select clock_timestamp() + interval '1 minute' as at")
     ).rows[0].at as Date;
-    await marcar(conv, "inbound", depois.toISOString());
-    expect(iso((await linha(conv)).awaiting_since)).toBe(depois.toISOString());
+    await mark(conv, "inbound", after.toISOString());
+    expect(iso((await row(conv)).awaiting_since)).toBe(after.toISOString());
   });
 
-  it("(e) backfill do apêndice: min dos inbound sem resposta; respondida herda last_inbound_at; reaplicar é no-op", async () => {
-    const bloco = blocoDeBackfillDoApendice();
+  it("(e) appendix backfill: min of inbound without response; answered inherits last_inbound_at; reapplying is no-op", async () => {
+    const block = blockOfBackfillOfAppendix();
 
-    // Esperando: in 10h00, out 10h05, in 10h10, in 10h20 → começo da espera 10h10.
-    const esperando = await novaConversa();
-    await mensagem(esperando, "inbound", t(0));
-    await mensagem(esperando, "outbound", t(5));
-    await mensagem(esperando, "inbound", t(10));
-    await mensagem(esperando, "inbound", t(20));
-    // Respondida: in 10h00, out 10h05 → não há espera, carrega last_inbound_at.
-    const respondida = await novaConversa();
-    await mensagem(respondida, "inbound", t(0));
-    await mensagem(respondida, "outbound", t(5));
-    // Nunca respondida, com atendimento fechado 9h30 no meio: in 9h00, in 9h40 → 9h40.
-    const fechada = await novaConversa();
-    await mensagem(fechada, "inbound", t(-60));
-    await mensagem(fechada, "inbound", t(-20));
+
+    const waiting = await newConversation();
+    await message(waiting, "inbound", t(0));
+    await message(waiting, "outbound", t(5));
+    await message(waiting, "inbound", t(10));
+    await message(waiting, "inbound", t(20));
+
+    const answered = await newConversation();
+    await message(answered, "inbound", t(0));
+    await message(answered, "outbound", t(5));
+
+    const closedLocal = await newConversation();
+    await message(closedLocal, "inbound", t(-60));
+    await message(closedLocal, "inbound", t(-20));
 
     await pool.query(
       `update conversations set
@@ -219,36 +219,36 @@ describe("awaiting_since — a espera não recomeça a cada mensagem do cliente 
          service_closed_at = case id when $3::uuid then $8::timestamptz else null end,
          awaiting_since = null
        where id in ($1,$2,$3)`,
-      [esperando, respondida, fechada, t(20), t(0), t(-20), t(5), t(-30)],
+      [waiting, answered, closedLocal, t(20), t(0), t(-20), t(5), t(-30)],
     );
 
-    await pool.query(bloco);
-    expect(iso((await linha(esperando)).awaiting_since)).toBe(t(10));
-    expect(iso((await linha(respondida)).awaiting_since)).toBe(t(0));
-    expect(iso((await linha(fechada)).awaiting_since)).toBe(t(-20));
+    await pool.query(block);
+    expect(iso((await row(waiting)).awaiting_since)).toBe(t(10));
+    expect(iso((await row(answered)).awaiting_since)).toBe(t(0));
+    expect(iso((await row(closedLocal)).awaiting_since)).toBe(t(-20));
 
-    const segunda = (await pool.query(bloco)) as unknown as pg.QueryResult[];
-    expect(segunda.map((r) => r.rowCount)).toEqual([0, 0]);
-    expect(iso((await linha(esperando)).awaiting_since)).toBe(t(10));
+    const second = (await pool.query(block)) as unknown as pg.QueryResult[];
+    expect(second.map((r) => r.rowCount)).toEqual([0, 0]);
+    expect(iso((await row(waiting)).awaiting_since)).toBe(t(10));
   });
 
-  it("(f) envio pelo CRM (update direto do _handler, sem a função) responde tudo: volta a last_inbound_at", async () => {
-    const conv = await novaConversa();
-    await marcar(conv, "inbound", t(0));
-    await marcar(conv, "inbound", t(10));
-    await mensagem(conv, "outbound", t(15));
-    await enviarPeloCrm(conv, t(15));
-    const l = await linha(conv);
+  it("(f) sent by CRM (direct update from the _handler, without the function) responds to everything: returns to last_inbound_at", async () => {
+    const conv = await newConversation();
+    await mark(conv, "inbound", t(0));
+    await mark(conv, "inbound", t(10));
+    await message(conv, "outbound", t(15));
+    await sendByCrm(conv, t(15));
+    const l = await row(conv);
     expect(iso(l.last_outbound_at)).toBe(t(15));
     expect(iso(l.awaiting_since)).toBe(iso(l.last_inbound_at));
   });
 
-  it("(f2) depois do envio pelo CRM, o inbound seguinte recomeça a espera", async () => {
-    const conv = await novaConversa();
-    await marcar(conv, "inbound", t(0));
-    await marcar(conv, "inbound", t(10));
-    await enviarPeloCrm(conv, t(15));
-    await marcar(conv, "inbound", t(20));
-    expect(iso((await linha(conv)).awaiting_since)).toBe(t(20));
+  it("(f2) after sending by CRM, the next inbound waits again", async () => {
+    const conv = await newConversation();
+    await mark(conv, "inbound", t(0));
+    await mark(conv, "inbound", t(10));
+    await sendByCrm(conv, t(15));
+    await mark(conv, "inbound", t(20));
+    expect(iso((await row(conv)).awaiting_since)).toBe(t(20));
   });
 });

@@ -44,7 +44,7 @@ async function main(){
   const claimed=await claimJobs(executionPool,{workerId:"catalog-restart",batchSize:1,maxConcurrency:running+1});
   const job=claimed.find(j=>j.id===jobId&&j.organization_id===org);
   if(!job)throw Error("fixture_job_not_claimed");
-  // Usado só para a alteração concorrente da fixture, nunca para autorizar.
+
   agentId=(job.catalog_presentation_snapshot as {agent_operation:{agentId:string}}).agent_operation.agentId;
   const handler=createInboundTurnHandler({
     crmCfg:{supabase:bridge.client},llmCfg:{},

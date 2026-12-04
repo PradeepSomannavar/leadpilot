@@ -1,4 +1,4 @@
-/** Cenário do ciclo agente ↔ pessoa (W3 do épico IA 360). */
+
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -11,14 +11,14 @@ import { montarBriefingDaPassagem } from "../lib/escalacao/briefing-da-passagem"
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-escalacao", credenciais);
+const credentials = credenciaisSupabaseDeTeste();
+anunciarDestino("seed-e2e-escalacao", credentials);
 const env = {
-  NEXT_PUBLIC_SUPABASE_URL: credenciais.url,
-  SUPABASE_SERVICE_ROLE_KEY: credenciais.serviceRole,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: credenciais.anonKey,
-  NEXT_PUBLIC_APP_URL: credenciais.appUrl,
-  SUPABASE_DB_URL: credenciais.dbUrl,
+  NEXT_PUBLIC_SUPABASE_URL: credentials.url,
+  SUPABASE_SERVICE_ROLE_KEY: credentials.serviceRole,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: credentials.anonKey,
+  NEXT_PUBLIC_APP_URL: credentials.appUrl,
+  SUPABASE_DB_URL: credentials.dbUrl,
 } as Record<string, string>;
 
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
@@ -27,19 +27,19 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 const pool = new pg.Pool({ connectionString: env.SUPABASE_DB_URL! });
 
 const CREDS = path.join(process.cwd(), ".e2e-creds.json");
-const TELEFONE = "+5531977776666";
-const NOME_CONTATO = "Escalação E2E";
-const TITULO_CHAMADO = "Desconto acima da alçada";
-const BLOQUEIO = "O cliente pede 20% e a política do agente vai até 10%.";
+const PHONE = "+5531977776666";
+const NAME_CONTACT = "Escalação E2E";
+const TITLE_TICKET = "Desconto acima da alçada";
+const BLOCK = "O cliente pede 20% e a política do agente vai até 10%.";
 
-const logMudo = {
+const logSilent = {
   debug: () => undefined,
   info: () => undefined,
   warn: () => undefined,
   error: () => undefined,
 } as unknown as Parameters<typeof performHumanHandoff>[2]["log"];
 
-async function idDe<T extends { id: string }>(
+async function idOf<T extends { id: string }>(
   p: PromiseLike<{ data: unknown; error: { message: string } | null }>,
   o: string,
 ): Promise<string> {
@@ -56,16 +56,16 @@ async function main(): Promise<void> {
   };
   const orgId = creds.org_id;
 
-  // Sessão de canal: qualquer uma da org serve (a conversa exige a FK).
-  const { data: sessao } = await admin
+
+  const { data: session } = await admin
     .from("channel_sessions")
     .select("id")
     .eq("organization_id", orgId)
     .limit(1)
     .maybeSingle();
-  const sessaoId = sessao
-    ? (sessao as { id: string }).id
-    : await idDe(
+  const sessionId = session
+    ? (session as { id: string }).id
+    : await idOf(
         admin
           .from("channel_sessions")
           .insert({
@@ -78,43 +78,43 @@ async function main(): Promise<void> {
         "channel_sessions",
       );
 
-  const { data: contatoExistente } = await admin
+  const { data: contactExisting } = await admin
     .from("contacts")
     .select("id")
     .eq("organization_id", orgId)
-    .eq("phone_number", TELEFONE)
+    .eq("phone_number", PHONE)
     .maybeSingle();
-  const contatoId = contatoExistente
-    ? (contatoExistente as { id: string }).id
-    : await idDe(
+  const contactId = contactExisting
+    ? (contactExisting as { id: string }).id
+    : await idOf(
         admin
           .from("contacts")
           .insert({
             organization_id: orgId,
-            phone_number: TELEFONE,
-            display_name: NOME_CONTATO,
-            name: NOME_CONTATO,
+            phone_number: PHONE,
+            display_name: NAME_CONTACT,
+            name: NAME_CONTACT,
           })
           .select("id")
           .single(),
         "contacts",
       );
 
-  const { data: convExistente } = await admin
+  const { data: convExisting } = await admin
     .from("conversations")
     .select("id")
     .eq("organization_id", orgId)
-    .eq("contact_id", contatoId)
+    .eq("contact_id", contactId)
     .maybeSingle();
-  const conversaId = convExistente
-    ? (convExistente as { id: string }).id
-    : await idDe(
+  const conversationIdLocal = convExisting
+    ? (convExisting as { id: string }).id
+    : await idOf(
         admin
           .from("conversations")
           .insert({
             organization_id: orgId,
-            contact_id: contatoId,
-            channel_session_id: sessaoId,
+            contact_id: contactId,
+            channel_session_id: sessionId,
             status: "ai_handling",
             assignee_kind: "ai",
             last_inbound_at: new Date().toISOString(),
@@ -124,7 +124,7 @@ async function main(): Promise<void> {
         "conversations",
       );
 
-  // Um negócio aberto para a atividade da volta ter onde pousar.
+
   const { data: pipeline } = await admin
     .from("crm_pipelines")
     .select("id")
@@ -134,9 +134,9 @@ async function main(): Promise<void> {
     .limit(1)
     .maybeSingle();
   const pipelineId = (pipeline as { id: string } | null)?.id ?? null;
-  let negocioId: string | null = null;
+  let dealId: string | null = null;
   if (pipelineId) {
-    const { data: estagio } = await admin
+    const { data: stage } = await admin
       .from("crm_stages")
       .select("id")
       .eq("organization_id", orgId)
@@ -144,25 +144,25 @@ async function main(): Promise<void> {
       .order("position", { ascending: true })
       .limit(1)
       .maybeSingle();
-    const { data: negocioExistente } = await admin
+    const { data: dealExisting } = await admin
       .from("crm_leads")
       .select("id")
       .eq("organization_id", orgId)
-      .eq("contact_id", contatoId)
+      .eq("contact_id", contactId)
       .eq("status", "open")
       .maybeSingle();
-    negocioId = negocioExistente
-      ? (negocioExistente as { id: string }).id
-      : estagio
-        ? await idDe(
+    dealId = dealExisting
+      ? (dealExisting as { id: string }).id
+      : stage
+        ? await idOf(
             admin
               .from("crm_leads")
               .insert({
                 organization_id: orgId,
                 pipeline_id: pipelineId,
-                stage_id: (estagio as { id: string }).id,
-                contact_id: contatoId,
-                title: `Pedido de ${NOME_CONTATO}`,
+                stage_id: (stage as { id: string }).id,
+                contact_id: contactId,
+                title: `Pedido de ${NAME_CONTACT}`,
                 status: "open",
               })
               .select("id")
@@ -172,54 +172,54 @@ async function main(): Promise<void> {
         : null;
   }
 
-  // --- reset do episódio: só o que ESTE seed cria ---
+
   await pool.query(`delete from agent_cases where organization_id = $1 and conversation_id = $2`, [
     orgId,
-    conversaId,
+    conversationIdLocal,
   ]);
   await pool.query(
     `delete from conversation_notes where organization_id = $1 and conversation_id = $2`,
-    [orgId, conversaId],
+    [orgId, conversationIdLocal],
   );
   await pool.query(`delete from lead_checkpoints where organization_id = $1 and contact_id = $2`, [
     orgId,
-    contatoId,
+    contactId,
   ]);
-  // OS DOIS `ref_kind`, e não só o novo. O aviso de passagem passou a nascer com
-  // `ref_kind='conversation'` (é o que dá o botão "Abrir conversa" na Central) …
+
+
   await pool.query(
     `delete from agent_inbox_items
       where organization_id = $1
         and ((ref_kind = 'contact' and ref_id = $2) or (ref_kind = 'conversation' and ref_id = $3))`,
-    [orgId, contatoId, conversaId],
+    [orgId, contactId, conversationIdLocal],
   );
-  // A passagem em si também entra no reset: ela é o FATO, e um fato de ontem na
-  // tela de hoje faria o cartão aparecer antes de esta corrida ter produzido …
+
+
   await pool.query(
     `delete from passagens_de_atendimento where organization_id = $1 and conversation_id = $2`,
-    [orgId, conversaId],
+    [orgId, conversationIdLocal],
   );
-  // As atividades TAMBÉM entram no reset, e antes de `performHumanHandoff`.
-  // Sem isto o E2E passaria com sobra da corrida anterior:
-  if (negocioId) {
+
+
+  if (dealId) {
     await pool.query(`delete from crm_lead_activities where organization_id = $1 and lead_id = $2`, [
       orgId,
-      negocioId,
+      dealId,
     ]);
   }
   await pool.query(
     `update conversations set assigned_to_user_id = null, assignee_kind = 'ai', status = 'ai_handling' where id = $1`,
-    [conversaId],
+    [conversationIdLocal],
   );
 
-  // O que o agente já sabia da conversa ANTES de travar — é este acumulado que a
-  // retomada não pode apagar ao acrescentar o que a pessoa fez.
+
+
   await pool.query(
     `insert into lead_checkpoints (organization_id, contact_id, job_id, commitments, objections, next_action, rolling_summary)
      values ($1, $2, null, $3::jsonb, $4::jsonb, $5, $6)`,
     [
       orgId,
-      contatoId,
+      contactId,
       JSON.stringify(["enviar a tabela de preços"]),
       JSON.stringify(["achou o frete caro"]),
       "confirmar o volume do pedido",
@@ -227,30 +227,30 @@ async function main(): Promise<void> {
     ],
   );
 
-  // O chamado, pela função real (o agente esbarrando na alçada).
-  const chamado = await openCase(
+
+  const ticket = await openCase(
     pool,
-    { tenantId: orgId, conversationId: conversaId },
+    { tenantId: orgId, conversationId: conversationIdLocal },
     {
-      title: TITULO_CHAMADO,
+      title: TITLE_TICKET,
       summary: "Cliente de 200 unidades pedindo 20% de desconto.",
-      blocker: BLOQUEIO,
+      blocker: BLOCK,
     },
   );
-  if (!chamado.ok) throw new Error(`openCase: ${chamado.error.code}`);
+  if (!ticket.ok) throw new Error(`openCase: ${ticket.error.code}`);
 
-  // E a passagem em si, pela função real — é ela que liga as três travas.
+
   await performHumanHandoff(
     pool,
-    { tenantId: orgId, leadId: contatoId, conversationId: conversaId },
+    { tenantId: orgId, leadId: contactId, conversationId: conversationIdLocal },
     {
       reason: "desconto acima da alçada",
       conversationSummary: "Cliente quer 200 unidades e pediu 20% de desconto.",
-      log: logMudo,
+      log: logSilent,
     },
   );
 
-  // Disponibilidade do atendente: sem ela, "quem pode assumir agora" é vazio.
+
   const agentUserId = creds.users.agent!.id;
   await pool.query(
     `insert into attendant_availability (organization_id, user_id, is_available, capacity, last_heartbeat_at)
@@ -260,45 +260,45 @@ async function main(): Promise<void> {
     [orgId, agentUserId],
   );
 
-  const { rows: estado } = await pool.query<{
+  const { rows: state } = await pool.query<{
     force_human: boolean;
     bot_silenced_until: string | null;
   }>(
     `select c.force_human, v.bot_silenced_until
        from conversations v join contacts c on c.id = v.contact_id where v.id = $1`,
-    [conversaId],
+    [conversationIdLocal],
   );
-  if (estado[0]?.force_human !== true || estado[0]?.bot_silenced_until === null) {
+  if (state[0]?.force_human !== true || state[0]?.bot_silenced_until === null) {
     throw new Error("as travas da passagem não ficaram ligadas — o cenário não vale");
   }
 
-  const passagem = await semearPassagemComContexto(orgId, sessaoId);
+  const handoff = await seedHandoffWithContext(orgId, sessionId);
 
-  const proximo = {
+  const next = {
     ...creds,
-    passagem,
+    passagem: handoff,
     escalacao: {
-      conversation_id: conversaId,
-      contact_id: contatoId,
-      contact_name: NOME_CONTATO,
-      lead_id: negocioId,
-      case_id: chamado.caseId,
-      case_title: TITULO_CHAMADO,
+      conversation_id: conversationIdLocal,
+      contact_id: contactId,
+      contact_name: NAME_CONTACT,
+      lead_id: dealId,
+      case_id: ticket.caseId,
+      case_title: TITLE_TICKET,
       attendant_user_id: agentUserId,
     },
   };
-  fs.writeFileSync(CREDS, JSON.stringify(proximo, null, 2));
+  fs.writeFileSync(CREDS, JSON.stringify(next, null, 2));
 
   console.info(
-    `[seed-escalacao] conversa=${conversaId} chamado=${chamado.caseId} negocio=${negocioId ?? "(nenhum)"} — travas ligadas`,
+    `[seed-escalacao] conversa=${conversationIdLocal} chamado=${ticket.caseId} negocio=${dealId ?? "(nenhum)"} — travas ligadas`,
   );
   await pool.end();
 }
 
-/** O CENÁRIO DA PASSAGEM COM CONTEXTO — contato PRÓPRIO, de propósito. */
-async function semearPassagemComContexto(
+
+async function seedHandoffWithContext(
   orgId: string,
-  sessaoId: string,
+  sessionIdLocal: string,
 ): Promise<{
   conversation_id: string;
   contact_id: string;
@@ -307,48 +307,48 @@ async function semearPassagemComContexto(
   fala_do_cliente: string;
   tentativa: string;
 }> {
-  const TELEFONE_DA_PASSAGEM = "+5531955554444";
-  const NOME_DA_PASSAGEM = "Passagem E2E";
-  const FALA_DO_CLIENTE = "Isso não está resolvendo, quero falar com um atendente de verdade.";
-  const TENTATIVA = "Ofereci o passo a passo do autoatendimento";
+  const PHONE_FROM_HANDOFF = "+5531955554444";
+  const NAME_FROM_HANDOFF = "Passagem E2E";
+  const SPEAKS_OF_CUSTOMER = "Isso não está resolvendo, quero falar com um atendente de verdade.";
+  const ATTEMPT = "Ofereci o passo a passo do autoatendimento";
 
-  const { data: contatoExistente } = await admin
+  const { data: contactExistingLocal } = await admin
     .from("contacts")
     .select("id")
     .eq("organization_id", orgId)
-    .eq("phone_number", TELEFONE_DA_PASSAGEM)
+    .eq("phone_number", PHONE_FROM_HANDOFF)
     .maybeSingle();
-  const contatoId = contatoExistente
-    ? (contatoExistente as { id: string }).id
-    : await idDe(
+  const contactIdLocal = contactExistingLocal
+    ? (contactExistingLocal as { id: string }).id
+    : await idOf(
         admin
           .from("contacts")
           .insert({
             organization_id: orgId,
-            phone_number: TELEFONE_DA_PASSAGEM,
-            display_name: NOME_DA_PASSAGEM,
-            name: NOME_DA_PASSAGEM,
+            phone_number: PHONE_FROM_HANDOFF,
+            display_name: NAME_FROM_HANDOFF,
+            name: NAME_FROM_HANDOFF,
           })
           .select("id")
           .single(),
         "contacts (passagem)",
       );
 
-  const { data: convExistente } = await admin
+  const { data: convExistingLocal } = await admin
     .from("conversations")
     .select("id")
     .eq("organization_id", orgId)
-    .eq("contact_id", contatoId)
+    .eq("contact_id", contactIdLocal)
     .maybeSingle();
-  const conversaId = convExistente
-    ? (convExistente as { id: string }).id
-    : await idDe(
+  const conversationIdLocal2 = convExistingLocal
+    ? (convExistingLocal as { id: string }).id
+    : await idOf(
         admin
           .from("conversations")
           .insert({
             organization_id: orgId,
-            contact_id: contatoId,
-            channel_session_id: sessaoId,
+            contact_id: contactIdLocal,
+            channel_session_id: sessionIdLocal,
             status: "ai_handling",
             assignee_kind: "ai",
             last_inbound_at: new Date().toISOString(),
@@ -358,31 +358,31 @@ async function semearPassagemComContexto(
         "conversations (passagem)",
       );
 
-  // Reset do episódio — só o que ESTE bloco cria.
+
   await pool.query(
     `delete from passagens_de_atendimento where organization_id = $1 and conversation_id = $2`,
-    [orgId, conversaId],
+    [orgId, conversationIdLocal2],
   );
   await pool.query(
     `delete from agent_inbox_items
       where organization_id = $1
         and ((ref_kind = 'contact' and ref_id = $2) or (ref_kind = 'conversation' and ref_id = $3))`,
-    [orgId, contatoId, conversaId],
+    [orgId, contactIdLocal, conversationIdLocal2],
   );
   await pool.query(
     `update conversations
         set assigned_to_user_id = null, assignee_kind = 'ai', status = 'ai_handling',
             bot_silenced_until = null
       where id = $1`,
-    [conversaId],
+    [conversationIdLocal2],
   );
-  await pool.query(`update contacts set force_human = false where id = $1`, [contatoId]);
+  await pool.query(`update contacts set force_human = false where id = $1`, [contactIdLocal]);
 
-  // O briefing, pela função REAL do motor.
+
   const briefing = montarBriefingDaPassagem({
     declaradoPeloModelo: {
       cliente_quer: "falar com uma pessoa sobre a troca do produto",
-      tentativas: [{ o_que: TENTATIVA, desfecho: "o cliente disse que já tinha tentado" }],
+      tentativas: [{ o_que: ATTEMPT, desfecho: "o cliente disse que já tinha tentado" }],
     },
     checkpoint: {
       rolling_summary: "Cliente comprou há 8 dias e quer trocar por outro tamanho.",
@@ -391,13 +391,13 @@ async function semearPassagemComContexto(
       next_action: "confirmar o endereço de coleta",
       declaracao: null,
     },
-    pendentesDoCliente: [FALA_DO_CLIENTE],
+    pendentesDoCliente: [SPEAKS_OF_CUSTOMER],
     motivo: { codigo: "requested_human", texto: "o cliente pediu atendimento humano" },
   });
 
   await performHumanHandoff(
     pool,
-    { tenantId: orgId, leadId: contatoId, conversationId: conversaId },
+    { tenantId: orgId, leadId: contactIdLocal, conversationId: conversationIdLocal2 },
     {
       reason: "o cliente pediu para falar com uma pessoa",
       conversationSummary: briefing.body,
@@ -406,14 +406,14 @@ async function semearPassagemComContexto(
         motivoCodigo: "requested_human",
         briefing,
       },
-      log: logMudo,
+      log: logSilent,
     },
   );
 
   const { rows } = await pool.query<{ n: string }>(
     `select count(*)::text as n from passagens_de_atendimento
       where organization_id = $1 and conversation_id = $2`,
-    [orgId, conversaId],
+    [orgId, conversationIdLocal2],
   );
   if (rows[0]?.n !== "1") {
     throw new Error(
@@ -422,12 +422,12 @@ async function semearPassagemComContexto(
   }
 
   return {
-    conversation_id: conversaId,
-    contact_id: contatoId,
-    contact_name: NOME_DA_PASSAGEM,
+    conversation_id: conversationIdLocal2,
+    contact_id: contactIdLocal,
+    contact_name: NAME_FROM_HANDOFF,
     motivo_frase: "O cliente pediu para falar com uma pessoa",
-    fala_do_cliente: FALA_DO_CLIENTE,
-    tentativa: TENTATIVA,
+    fala_do_cliente: SPEAKS_OF_CUSTOMER,
+    tentativa: ATTEMPT,
   };
 }
 

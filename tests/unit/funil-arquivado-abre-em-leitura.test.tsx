@@ -29,7 +29,7 @@ vi.mock("@/hooks/pipelines/usePipelines", () => ({
 }));
 vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({ ImportarLeads: () => null }));
 
-const ARQUIVADO: FunilDaLista = {
+const ARCHIVED: FunilDaLista = {
   id: "funil-velho",
   name: "Comercial 2025",
   slug: "comercial-2025",
@@ -38,7 +38,7 @@ const ARQUIVADO: FunilDaLista = {
   is_default: false,
 };
 
-function comQuery(ui: ReactNode) {
+function withQuery(ui: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
 }
@@ -47,30 +47,30 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("abrir um funil arquivado (#1298, item 1)", () => {
-  it("o nome do funil arquivado leva ao quadro dele, sem passar pelo arquivo", async () => {
+describe("open an archived funnel (#1298, item 1)", () => {
+  it("the name of the archived funnel leads to its board, without going through the archive", async () => {
     const user = userEvent.setup();
     render(
-      comQuery(<FunisClient funis={[]} arquivados={[ARQUIVADO]} podeGerenciar podeImportar />),
+      withQuery(<FunisClient funis={[]} arquivados={[ARCHIVED]} podeGerenciar podeImportar />),
     );
 
     await user.click(screen.getByTestId("arquivados-abrir"));
 
-    const link = screen.getByTestId(`abrir-arquivado-${ARQUIVADO.id}`);
+    const link = screen.getByTestId(`abrir-arquivado-${ARCHIVED.id}`);
     expect(link.tagName).toBe("A");
-    expect(link).toHaveAttribute("href", `/app/pipelines/${ARQUIVADO.id}`);
-    // Abrir é LEITURA: nenhuma das três escritas do caminho antigo sai do clique
-    // (desarquivar, arquivar de novo, trocar de padrão).
+    expect(link).toHaveAttribute("href", `/app/pipelines/${ARCHIVED.id}`);
+
+
     await user.click(link);
     expect(mocks.arquivar).not.toHaveBeenCalled();
     expect(mocks.editar).not.toHaveBeenCalled();
     expect(mocks.criar).not.toHaveBeenCalled();
   });
 
-  it("a gaveta diz que abrir é só leitura, para o clique não parecer desarquivar", async () => {
+  it("the drawer says that opening is read-only, so clicking doesn't appear to unarchive", async () => {
     const user = userEvent.setup();
     render(
-      comQuery(<FunisClient funis={[]} arquivados={[ARQUIVADO]} podeGerenciar podeImportar />),
+      withQuery(<FunisClient funis={[]} arquivados={[ARCHIVED]} podeGerenciar podeImportar />),
     );
 
     await user.click(screen.getByTestId("arquivados-abrir"));

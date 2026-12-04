@@ -7,14 +7,14 @@ import type { Agendamento } from "@/components/agenda/tipos";
 import type { AgendamentoListado } from "@/lib/agenda/consulta";
 import { ok } from "@/lib/api/wrappers";
 
-const getSpy = vi.fn(async (_url: string): Promise<unknown> => ({ data: [] }));
+const getSpy = vi.fn(async (urlLocal: string): Promise<unknown> => ({ data: [] }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: (url: string) => getSpy(url) } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useAgendamentos } from "@/hooks/agenda/useAgendamentos";
 
-const RECORTE = { de: "2026-09-01T03:00:00.000Z", ate: "2026-09-08T03:00:00.000Z" };
+const CROP = { de: "2026-09-01T03:00:00.000Z", ate: "2026-09-08T03:00:00.000Z" };
 
 const MARIA: AgendamentoListado = {
   id: "ag-1",
@@ -30,31 +30,31 @@ const MARIA: AgendamentoListado = {
   tipo: { id: "t-consulta", slug: "consulta", nome: "Consultation" },
 };
 
-/** O corpo EXATO do wire: `ok()` é o mesmo wrapper que a rota chama no `return`. */
-async function corpoDaRota(agendamentos: AgendamentoListado[]): Promise<unknown> {
-  return (await ok(agendamentos).json()) as unknown;
+
+async function bodyOfRoute(appointments: AgendamentoListado[]): Promise<unknown> {
+  return (await ok(appointments).json()) as unknown;
 }
 
-function novoWrapper() {
+function newWrapper() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return function Wrapper({ children }: { children: ReactNode }) {
     return createElement(QueryClientProvider, { client: qc }, children);
   };
 }
 
-function unico(lista: Agendamento[]): Agendamento {
+function unique(list: Agendamento[]): Agendamento {
   expect(
-    lista.length,
+    list.length,
     "a rota devolveu um compromisso e a grade recebeu outra coisa — sem este " +
       "corte, toda asserção abaixo mediria `undefined` e diria a consequência errada",
   ).toBe(1);
-  return lista[0] as Agendamento;
+  return list[0] as Agendamento;
 }
 
-/** O que a GRADE recebe quando a rota responde `corpo`. */
-async function oQueAGradeRecebe(corpo: unknown): Promise<Agendamento[]> {
-  getSpy.mockResolvedValueOnce(corpo);
-  const { result } = renderHook(() => useAgendamentos(RECORTE), { wrapper: novoWrapper() });
+
+async function thatGridReceives(body: unknown): Promise<Agendamento[]> {
+  getSpy.mockResolvedValueOnce(body);
+  const { result } = renderHook(() => useAgendamentos(CROP), { wrapper: newWrapper() });
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
   return result.current.data ?? [];
 }
@@ -63,82 +63,82 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("o compromisso atravessa a rota até a grade", () => {
-  it("todo campo que a consulta PRODUZ e a grade desenha chega com valor", async () => {
-    const bloco = unico(await oQueAGradeRecebe(await corpoDaRota([MARIA])));
+describe("the appointment crosses the route to the grid", () => {
+  it("every field that the query PRODUCES and the grid draws arrives with a value", async () => {
+    const block = unique(await thatGridReceives(await bodyOfRoute([MARIA])));
 
-    expect(bloco.id, "sem id a grade não sabe qual bloco foi clicado, e abrir um abre outro").toBe(
+    expect(block.id, "sem id a grade não sabe qual bloco foi clicado, e abrir um abre outro").toBe(
       "ag-1",
     );
-    expect(bloco.titulo, "bloco sem título na grade é um retângulo mudo").toBe("Consultation");
+    expect(block.titulo, "bloco sem título na grade é um retângulo mudo").toBe("Consultation");
     expect(
-      bloco.responsavelId,
+      block.responsavelId,
       "é o responsável que decide a COR e a coluna do bloco — sem ele todos " +
         "os compromissos do dia caem na mesma trilha e a agenda da equipe vira uma pilha",
     ).toBe("u-ana");
     expect(
-      bloco.convidadosDaEquipe,
+      block.convidadosDaEquipe,
       "sem a lista, 'ver só a agenda de' esconde o compromisso de quem foi convidado",
     ).toEqual(["u-bia"]);
     expect(
-      bloco.tipoId,
+      block.tipoId,
       "sem o tipo, remarcar depois de um refetch volta a usar o tipo selecionado na " +
         "grade, e remarcar um serviço manda duração e leva 422 (#4507)",
     ).toBe("t-consulta");
     expect(
-      bloco.comeca,
+      block.comeca,
       "sem início o bloco não tem onde pousar na grade e o horário some da tela",
     ).toBe("2026-09-02T13:00:00.000Z");
     expect(
-      bloco.termina,
+      block.termina,
       "sem fim a altura do bloco não existe: o horário parece livre e alguém marca por cima",
     ).toBe("2026-09-02T13:30:00.000Z");
     expect(
-      bloco.situacao,
+      block.situacao,
       "sem situação o cancelado é desenhado igual ao confirmado, e o paciente " +
         "cancelado continua ocupando o horário aos olhos de quem atende",
     ).toBe("confirmed");
   });
 
-  it("quemSeraAtendido ← contatoNome: a grade diz DE QUEM é o compromisso", async () => {
-    const bloco = unico(await oQueAGradeRecebe(await corpoDaRota([MARIA])));
+  it("QuemSeraAtendido ← contatoName: the grid says WHOSE appointment is", async () => {
+    const block = unique(await thatGridReceives(await bodyOfRoute([MARIA])));
 
     expect(
-      bloco.quemSeraAtendido,
+      block.quemSeraAtendido,
       'este é o campo que já se perdeu uma vez: sem ele o card diz "Consulta" e ' +
         "não diz com quem — quem atende abre a tela e não sabe quem vai chegar",
     ).toBe("Maria Ferraz");
   });
 
-  it("...e o PAR: sem contato, o campo fica AUSENTE — nunca 'null' escrito na tela", async () => {
-    // O outro lado. Sem ele, um `quemSeraAtendido` cravado passaria no caso
-    // acima e a cerca não valeria nada.
-    const bloco = unico(
-      await oQueAGradeRecebe(await corpoDaRota([{ ...MARIA, contatoId: null, contatoNome: null }])),
+  it("...and PAR: without contact, the field is ABSENT — never 'null' written on the screen", async () => {
+
+
+    const block = unique(
+      await thatGridReceives(await bodyOfRoute([{ ...MARIA, contatoId: null, contatoNome: null }])),
     );
 
     expect(
-      bloco.quemSeraAtendido,
+      block.quemSeraAtendido,
       'compromisso sem contato (bloqueio, reunião interna) precisa chegar ausente: ' +
         'a string "null" viraria o nome do paciente na grade',
     ).toBeUndefined();
   });
 });
 
-describe("controle de vacuidade — a sonda enxerga a divergência", () => {
-  it("nome de campo divergente: o valor SOME e ninguém é avisado", async () => {
-    const { contatoNome, ...semONome } = MARIA;
-    const corpoRenomeado = await corpoDaRota([
-      { ...semONome, contato_nome: contatoNome } as unknown as AgendamentoListado,
+describe("void control — the probe sees the divergence", () => {
+  it("divergent field name: SOME value and no one is warned", async () => {
+    const { contatoNome: contactName, ...withoutName } = MARIA;
+    const bodyRenamed = await bodyOfRoute([
+      { ...withoutName, contato_nome: contactName } as unknown as AgendamentoListado,
     ]);
 
-    const bloco = unico(await oQueAGradeRecebe(corpoRenomeado));
+    const block = unique(await thatGridReceives(bodyRenamed));
 
-    expect(bloco.id, "o compromisso continua chegando — é isso que torna a perda invisível").toBe(
+    expect(block.id, "o compromisso continua chegando — é isso que torna a perda invisível").toBe(
       "ag-1",
     );
     expect(
-      bloco.quemSeraAtendido,
+      block.quemSeraAtendido,
       "com o campo renomeado o nome evapora na travessia: é ESTE o desfecho que a " +
         "cerca existe para transformar em vermelho antes do merge",
     ).toBeUndefined();
@@ -149,19 +149,19 @@ describe("controle de vacuidade — a sonda enxerga a divergência", () => {
     ).not.toHaveBeenCalled();
   });
 
-  it("o corpo que os casos usam tem CONTEÚDO — não estou medindo lista vazia", async () => {
-    const corpo = (await corpoDaRota([MARIA])) as { data?: unknown[] };
-    expect(Array.isArray(corpo.data), "o wrapper `ok()` embrulha em `data` — é o que o hook lê").toBe(
+  it("the body that cases use has CONTENT — I'm not measuring empty list", async () => {
+    const body = (await bodyOfRoute([MARIA])) as { data?: unknown[] };
+    expect(Array.isArray(body.data), "o wrapper `ok()` embrulha em `data` — é o que o hook lê").toBe(
       true,
     );
-    expect(corpo.data?.length).toBe(1);
+    expect(body.data?.length).toBe(1);
   });
 });
 
-describe("envelope quebrado falha ALTO, nunca vira 'nada marcado'", () => {
-  it("resposta sem `data` derruba a query em vez de devolver lista vazia", async () => {
+describe("Broken envelope fails LOUD, never turns into 'nothing marked'", () => {
+  it("response without `data` drops the query instead of returning an empty list", async () => {
     getSpy.mockResolvedValueOnce({ resultado: [MARIA] });
-    const { result } = renderHook(() => useAgendamentos(RECORTE), { wrapper: novoWrapper() });
+    const { result } = renderHook(() => useAgendamentos(CROP), { wrapper: newWrapper() });
 
     await waitFor(() =>
       expect(

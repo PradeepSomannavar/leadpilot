@@ -1,34 +1,28 @@
-/** CONFIG CENTRAL DE CAMPANHA → elegibilidade da IA. */
+
 import { z } from "zod";
 
 export const CAMPANHA_MATCH_TIPOS = ["contains", "starts_with"] as const;
 
 export const campanhaWhatsappSchema = z.object({
-  /** id estável da campanha — entra em `ai_authorized_reason` como `campanha:<id>`. */
+
   id: z.string().min(1).max(64),
-  /** rótulo legível para a tela (a tela ainda não existe — hoje só documenta a config). */
+
   label: z.string().min(1).max(120).optional(),
   match: z.object({
     tipo: z.enum(CAMPANHA_MATCH_TIPOS),
-    /** a frase/prefixo identificador da campanha. */
+
     valor: z.string().min(3).max(400),
   }),
-  /**
-   * RESERVADO — ainda NÃO roteado. O match de campanha só torna o contato
-   * elegível (`ai_authorized_reason = campanha:<id>`);
-   */
+
   agent_id: z.string().uuid().optional(),
-  /** segmento/nicho, só para contexto e exibição (mesma pendência de tela do `label`). */
+
   segmento: z.string().min(1).max(64).optional(),
-  /** limita a campanha a um canal específico; ausente = qualquer canal da org. */
+
   channel_session_id: z.string().uuid().optional(),
 });
 export type CampanhaWhatsapp = z.infer<typeof campanhaWhatsappSchema>;
 
-/**
- * Lê a lista tolerando item malformado: um objeto inválido é DESCARTADO, não
- * derruba os demais (`z.array().catch([])` zeraria tudo por causa de um só).
- */
+
 export function parseCampanhas(raw: unknown): CampanhaWhatsapp[] {
   if (!Array.isArray(raw)) return [];
   const out: CampanhaWhatsapp[] = [];
@@ -39,12 +33,9 @@ export function parseCampanhas(raw: unknown): CampanhaWhatsapp[] {
   return out;
 }
 
-/**
- * Normaliza para comparar: minúsculas, sem acento, espaços colapsados. A mesma
- * normalização dos dois lados (mensagem e `match.valor`).
- */
-export function normalizarParaMatch(texto: string): string {
-  return texto
+
+export function normalizarParaMatch(text: string): string {
+  return text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -52,30 +43,27 @@ export function normalizarParaMatch(texto: string): string {
     .trim();
 }
 
-/**
- * A primeira campanha cuja condição casa a mensagem, ou `null`. `channelSessionId`
- * filtra campanhas presas a outro canal.
- */
+
 export function casarCampanha(
-  texto: string | null,
-  campanhas: CampanhaWhatsapp[],
+  text: string | null,
+  campaigns: CampanhaWhatsapp[],
   channelSessionId: string,
 ): CampanhaWhatsapp | null {
-  if (!texto || texto.trim() === "") return null;
-  const alvo = normalizarParaMatch(texto);
-  if (alvo === "") return null;
+  if (!text || text.trim() === "") return null;
+  const target = normalizarParaMatch(text);
+  if (target === "") return null;
 
-  for (const c of campanhas) {
+  for (const c of campaigns) {
     if (c.channel_session_id !== undefined && c.channel_session_id !== channelSessionId) continue;
-    const valor = normalizarParaMatch(c.match.valor);
-    if (valor === "") continue;
-    const casa = c.match.tipo === "starts_with" ? alvo.startsWith(valor) : alvo.includes(valor);
-    if (casa) return c;
+    const value = normalizarParaMatch(c.match.valor);
+    if (value === "") continue;
+    const matches = c.match.tipo === "starts_with" ? target.startsWith(value) : target.includes(value);
+    if (matches) return c;
   }
   return null;
 }
 
-/** Lê e valida a lista do `organizations.settings` (jsonb cru). */
+
 export function lerCampanhas(settings: unknown): CampanhaWhatsapp[] {
   const raw =
     settings !== null && typeof settings === "object"

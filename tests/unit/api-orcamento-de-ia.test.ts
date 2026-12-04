@@ -16,9 +16,9 @@ vi.mock("@/lib/ai/budget/check", () => ({ getBudgetStatus: vi.fn() }));
 const ORG = "22222222-2222-4222-8222-222222222222";
 const ADMIN = "11111111-1111-4111-8111-111111111111";
 
-const H72_MS = 72 * 60 * 60 * 1000;
+const H_72_MS = 72 * 60 * 60 * 1000;
 
-function sessao(papel: Role) {
+function session(role: Role) {
   const user: AuthUser = {
     id: ADMIN,
     email: "admin@example.com",
@@ -26,54 +26,54 @@ function sessao(papel: Role) {
     avatar_url: null,
     is_platform_admin: false,
     idioma: "en" as const,
-    organizations: [{ organization_id: ORG, organization_name: "Org", role: papel }],
+    organizations: [{ organization_id: ORG, organization_name: "Org", role: role }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) =>
-    ROLE_RANK[papel] >= ROLE_RANK[min]
-      ? { ok: true, user, org: { orgId: ORG, name: "Org", role: papel } }
+    ROLE_RANK[role] >= ROLE_RANK[min]
+      ? { ok: true, user, org: { orgId: ORG, name: "Org", role: role } }
       : { ok: false, response: fail("forbidden_role", `Requer role >= ${min}.`, 403, {}) },
   );
 }
 
-interface Escrita {
+interface Write {
   tabela: string;
   op: "update" | "insert";
   payload: Record<string, unknown>;
 }
 
-function fazerAdmin(opts: {
+function ofAdmin(opts: {
   linha: Record<string, unknown> | null;
   itensAbertos?: number;
 }) {
-  const escritas: Escrita[] = [];
-  /** Os filtros `.or()` aplicados — quem o retrato alcança mora aí. */
-  const filtrosOr: string[] = [];
-  const from = (tabela: string) => {
+  const writes: Write[] = [];
+
+  const filtersOr: string[] = [];
+  const from = (table: string) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: any = {
       select: () => chain,
       eq: () => chain,
       in: () => chain,
-      or: (filtro: string) => {
-        filtrosOr.push(filtro);
+      or: (filter: string) => {
+        filtersOr.push(filter);
         return chain;
       },
       maybeSingle: async () => ({
-        data: tabela === "ai_budgets" ? opts.linha : null,
+        data: table === "ai_budgets" ? opts.linha : null,
         error: null,
       }),
       update: (payload: Record<string, unknown>) => {
-        escritas.push({ tabela, op: "update", payload });
+        writes.push({ tabela: table, op: "update", payload });
         return chain;
       },
       insert: (payload: Record<string, unknown>) => {
-        escritas.push({ tabela, op: "insert", payload });
+        writes.push({ tabela: table, op: "insert", payload });
         return Promise.resolve({ data: null, error: null });
       },
       then: (res: (v: unknown) => unknown) =>
         Promise.resolve({
           data:
-            tabela === "agent_inbox_items"
+            table === "agent_inbox_items"
               ? Array.from({ length: opts.itensAbertos ?? 0 }, (_, i) => ({ id: `item-${i}` }))
               : null,
           error: null,
@@ -81,10 +81,10 @@ function fazerAdmin(opts: {
     };
     return chain;
   };
-  return { cliente: { from }, escritas, filtrosOr };
+  return { cliente: { from }, escritas: writes, filtrosOr: filtersOr };
 }
 
-function estadoDaTela(over: Partial<BudgetStatus> = {}): BudgetStatus {
+function stateOfScreen(over: Partial<BudgetStatus> = {}): BudgetStatus {
   return {
     organization_id: ORG,
     monthly_limit_cents: 5000,
@@ -114,7 +114,7 @@ async function patch(body: unknown): Promise<Response> {
   );
 }
 
-async function corpo(res: Response): Promise<{
+async function bodyLocal(res: Response): Promise<{
   data?: Record<string, unknown>;
   error?: { code: string; message: string; details?: unknown };
 }> {
@@ -123,17 +123,17 @@ async function corpo(res: Response): Promise<{
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(getBudgetStatus).mockResolvedValue(estadoDaTela());
+  vi.mocked(getBudgetStatus).mockResolvedValue(stateOfScreen());
 });
 
 describe("PATCH /api/v1/ai/budget", () => {
-  describe("quem pode mexer", () => {
-    for (const papel of ["viewer", "agent", "manager"] as const) {
-      it(`${papel} recebe 403 — mexer no teto é decisão de admin`, async () => {
-        sessao(papel);
-        const { cliente } = fazerAdmin({ linha: null });
+  describe("who can move", () => {
+    for (const role of ["viewer", "agent", "manager"] as const) {
+      it(`${role} receives 403 — changing the ceiling is an admin decision`, async () => {
+        session(role);
+        const { cliente: customer } = ofAdmin({ linha: null });
         vi.mocked(createAdminClient).mockReturnValue(
-          cliente as unknown as ReturnType<typeof createAdminClient>,
+          customer as unknown as ReturnType<typeof createAdminClient>,
         );
         const res = await patch({ monthly_limit_cents: 10_000 });
         expect(res.status).toBe(403);
@@ -141,10 +141,10 @@ describe("PATCH /api/v1/ai/budget", () => {
     }
   });
 
-  describe("a escada — a fase de aviso não é pulável", () => {
-    it("off → bloquear é 422, não 500 e não sucesso", async () => {
-      sessao("admin");
-      const { cliente, escritas } = fazerAdmin({
+  describe("the ladder — the warning phase is not skippable", () => {
+    it("off → block is 422, not 500 and not success", async () => {
+      session("admin");
+      const { cliente: customer, escritas: writes } = ofAdmin({
         linha: {
           monthly_limit_cents: 5000,
           alarm_threshold_pct: 80,
@@ -153,22 +153,22 @@ describe("PATCH /api/v1/ai/budget", () => {
         },
       });
       vi.mocked(createAdminClient).mockReturnValue(
-        cliente as unknown as ReturnType<typeof createAdminClient>,
+        customer as unknown as ReturnType<typeof createAdminClient>,
       );
 
       const res = await patch({ enforcement_mode: "bloquear" });
 
       expect(res.status).toBe(422);
-      expect((await corpo(res)).error?.code).toBe("invalid_state_transition");
-      // Recusar e gravar mesmo assim seria pior que aceitar: a tela mostraria o
-      // erro e o banco teria a parada armada.
-      expect(escritas).toEqual([]);
+      expect((await bodyLocal(res)).error?.code).toBe("invalid_state_transition");
+
+
+      expect(writes).toEqual([]);
       expect(vi.mocked(audit)).not.toHaveBeenCalled();
     });
 
-    it("avisar → bloquear grava a carência de 72h", async () => {
-      sessao("admin");
-      const { cliente, escritas } = fazerAdmin({
+    it("warn → block saves the 72-hour grace period", async () => {
+      session("admin");
+      const { cliente: customer, escritas: writes } = ofAdmin({
         linha: {
           monthly_limit_cents: 5000,
           alarm_threshold_pct: 80,
@@ -177,24 +177,24 @@ describe("PATCH /api/v1/ai/budget", () => {
         },
       });
       vi.mocked(createAdminClient).mockReturnValue(
-        cliente as unknown as ReturnType<typeof createAdminClient>,
+        customer as unknown as ReturnType<typeof createAdminClient>,
       );
 
-      const antes = Date.now();
+      const before = Date.now();
       const res = await patch({ enforcement_mode: "bloquear" });
       expect(res.status).toBe(200);
 
-      const escrita = escritas.find((e) => e.tabela === "ai_budgets");
-      expect(escrita?.op).toBe("update");
-      expect(escrita?.payload.enforcement_mode).toBe("bloquear");
-      const efetivo = new Date(String(escrita?.payload.enforcement_effective_at)).getTime();
-      expect(efetivo - antes).toBeGreaterThanOrEqual(H72_MS - 60_000);
-      expect(efetivo - antes).toBeLessThanOrEqual(H72_MS + 60_000);
+      const write = writes.find((e) => e.tabela === "ai_budgets");
+      expect(write?.op).toBe("update");
+      expect(write?.payload.enforcement_mode).toBe("bloquear");
+      const effective = new Date(String(write?.payload.enforcement_effective_at)).getTime();
+      expect(effective - before).toBeGreaterThanOrEqual(H_72_MS - 60_000);
+      expect(effective - before).toBeLessThanOrEqual(H_72_MS + 60_000);
     });
 
-    it("confirmar_imediato renuncia à carência — e é escolha explícita, não default", async () => {
-      sessao("admin");
-      const { cliente, escritas } = fazerAdmin({
+    it("confirm_immediate waives the grace period — and it is an explicit choice, not a default", async () => {
+      session("admin");
+      const { cliente: customer, escritas: writes } = ofAdmin({
         linha: {
           monthly_limit_cents: 5000,
           alarm_threshold_pct: 80,
@@ -203,23 +203,23 @@ describe("PATCH /api/v1/ai/budget", () => {
         },
       });
       vi.mocked(createAdminClient).mockReturnValue(
-        cliente as unknown as ReturnType<typeof createAdminClient>,
+        customer as unknown as ReturnType<typeof createAdminClient>,
       );
 
-      const antes = Date.now();
+      const before = Date.now();
       const res = await patch({ enforcement_mode: "bloquear", confirmar_imediato: true });
       expect(res.status).toBe(200);
 
-      const escrita = escritas.find((e) => e.tabela === "ai_budgets");
-      const efetivo = new Date(String(escrita?.payload.enforcement_effective_at)).getTime();
-      expect(efetivo - antes).toBeLessThan(60_000);
+      const write = writes.find((e) => e.tabela === "ai_budgets");
+      const effective = new Date(String(write?.payload.enforcement_effective_at)).getTime();
+      expect(effective - before).toBeLessThan(60_000);
     });
   });
 
-  describe("o piso — armado sem valor útil não passa pela porta da frente", () => {
-    it("armar com teto de US$ 0,50 é 422 e nomeia o piso", async () => {
-      sessao("admin");
-      const { cliente, escritas } = fazerAdmin({
+  describe("the floor — reinforced with no useful value does not fit through the front door", () => {
+    it("setting with a ceiling of US$0.50 is 422 and names the floor", async () => {
+      session("admin");
+      const { cliente: customer, escritas: writes } = ofAdmin({
         linha: {
           monthly_limit_cents: 5000,
           alarm_threshold_pct: 80,
@@ -228,21 +228,21 @@ describe("PATCH /api/v1/ai/budget", () => {
         },
       });
       vi.mocked(createAdminClient).mockReturnValue(
-        cliente as unknown as ReturnType<typeof createAdminClient>,
+        customer as unknown as ReturnType<typeof createAdminClient>,
       );
 
       const res = await patch({ enforcement_mode: "bloquear", monthly_limit_cents: 50 });
 
       expect(res.status).toBe(422);
-      const body = await corpo(res);
+      const body = await bodyLocal(res);
       expect(body.error?.code).toBe("unprocessable_entity");
       expect(body.error?.message).toContain("US$ 1,00");
-      expect(escritas).toEqual([]);
+      expect(writes).toEqual([]);
     });
 
-    it("quem JÁ está armado não consegue derrubar o teto abaixo do piso", async () => {
-      sessao("admin");
-      const { cliente, escritas } = fazerAdmin({
+    it("anyone who is ALREADY armed cannot bring down the ceiling below the floor", async () => {
+      session("admin");
+      const { cliente: customer, escritas: writes } = ofAdmin({
         linha: {
           monthly_limit_cents: 5000,
           alarm_threshold_pct: 80,
@@ -251,70 +251,70 @@ describe("PATCH /api/v1/ai/budget", () => {
         },
       });
       vi.mocked(createAdminClient).mockReturnValue(
-        cliente as unknown as ReturnType<typeof createAdminClient>,
+        customer as unknown as ReturnType<typeof createAdminClient>,
       );
 
       const res = await patch({ monthly_limit_cents: 0 });
 
       expect(res.status).toBe(422);
-      expect(escritas).toEqual([]);
+      expect(writes).toEqual([]);
     });
   });
 
-  describe("o limiar recusado pelo Zod, e não pelo CHECK do banco", () => {
+  describe("the threshold refused by Zod, not bank CHECK", () => {
     for (const pct of [30, 100]) {
-      it(`alarm_threshold_pct ${pct} é 422 de validação (não 500)`, async () => {
-        sessao("admin");
-        const { cliente, escritas } = fazerAdmin({ linha: null });
+      it(`alarm_threshold_pct ${pct} is 422 validation (not 500)`, async () => {
+        session("admin");
+        const { cliente: customer, escritas: writes } = ofAdmin({ linha: null });
         vi.mocked(createAdminClient).mockReturnValue(
-          cliente as unknown as ReturnType<typeof createAdminClient>,
+          customer as unknown as ReturnType<typeof createAdminClient>,
         );
 
         const res = await patch({ alarm_threshold_pct: pct });
 
         expect(res.status).toBe(422);
-        expect((await corpo(res)).error?.code).toBe("validation_failed");
-        expect(escritas).toEqual([]);
+        expect((await bodyLocal(res)).error?.code).toBe("validation_failed");
+        expect(writes).toEqual([]);
       });
     }
   });
 
-  describe("a linha que nasce pela tela não herda o DEFAULT 5000", () => {
-    it("organização sem linha grava o teto EXPLÍCITO que veio no payload", async () => {
-      sessao("admin");
-      const { cliente, escritas } = fazerAdmin({ linha: null });
+  describe("the line that appears on the screen does not inherit DEFAULT 5000", () => {
+    it("organization without line records the EXPLICIT ceiling that came in the payload", async () => {
+      session("admin");
+      const { cliente: customer, escritas: writes } = ofAdmin({ linha: null });
       vi.mocked(createAdminClient).mockReturnValue(
-        cliente as unknown as ReturnType<typeof createAdminClient>,
+        customer as unknown as ReturnType<typeof createAdminClient>,
       );
 
       const res = await patch({ enforcement_mode: "avisar", monthly_limit_cents: 2000 });
       expect(res.status).toBe(200);
 
-      const escrita = escritas.find((e) => e.tabela === "ai_budgets");
-      expect(escrita?.op).toBe("insert");
-      expect(escrita?.payload.monthly_limit_cents).toBe(2000);
+      const write = writes.find((e) => e.tabela === "ai_budgets");
+      expect(write?.op).toBe("insert");
+      expect(write?.payload.monthly_limit_cents).toBe(2000);
     });
 
-    it('sem teto no payload, a linha nasce em 0 ("sem teto") e nunca em 5000', async () => {
-      sessao("admin");
-      const { cliente, escritas } = fazerAdmin({ linha: null });
+    it('without a ceiling on the payload, the line starts at 0 ("no ceiling") and never at 5000', async () => {
+      session("admin");
+      const { cliente: customer, escritas: writes } = ofAdmin({ linha: null });
       vi.mocked(createAdminClient).mockReturnValue(
-        cliente as unknown as ReturnType<typeof createAdminClient>,
+        customer as unknown as ReturnType<typeof createAdminClient>,
       );
 
       const res = await patch({ alarm_threshold_pct: 90 });
       expect(res.status).toBe(200);
 
-      const escrita = escritas.find((e) => e.tabela === "ai_budgets");
-      expect(escrita?.op).toBe("insert");
-      expect(escrita?.payload.monthly_limit_cents).toBe(0);
+      const write = writes.find((e) => e.tabela === "ai_budgets");
+      expect(write?.op).toBe("insert");
+      expect(write?.payload.monthly_limit_cents).toBe(0);
     });
   });
 
-  describe("auditoria — mexer no teto deixa rastro", () => {
-    it("armar emite ai.budget_enforcement_armed com antes/depois", async () => {
-      sessao("admin");
-      const { cliente } = fazerAdmin({
+  describe("audit — touching the ceiling leaves a trace", () => {
+    it("arm issues ai.budget_enforcement_armed with before/after", async () => {
+      session("admin");
+      const { cliente: customer } = ofAdmin({
         linha: {
           monthly_limit_cents: 5000,
           alarm_threshold_pct: 80,
@@ -323,25 +323,25 @@ describe("PATCH /api/v1/ai/budget", () => {
         },
       });
       vi.mocked(createAdminClient).mockReturnValue(
-        cliente as unknown as ReturnType<typeof createAdminClient>,
+        customer as unknown as ReturnType<typeof createAdminClient>,
       );
 
       await patch({ enforcement_mode: "bloquear" });
 
       expect(vi.mocked(audit)).toHaveBeenCalledTimes(1);
-      const entrada = vi.mocked(audit).mock.calls[0]![0];
-      expect(entrada.action).toBe("ai.budget_enforcement_armed");
-      expect(entrada.actorUserId).toBe(ADMIN);
-      expect(entrada.organizationId).toBe(ORG);
-      expect(entrada.metadata?.enforcement_mode).toEqual({
+      const entry = vi.mocked(audit).mock.calls[0]![0];
+      expect(entry.action).toBe("ai.budget_enforcement_armed");
+      expect(entry.actorUserId).toBe(ADMIN);
+      expect(entry.organizationId).toBe(ORG);
+      expect(entry.metadata?.enforcement_mode).toEqual({
         antes: "avisar",
         depois: "bloquear",
       });
     });
 
-    it("desarmar emite ai.budget_enforcement_disarmed", async () => {
-      sessao("admin");
-      const { cliente } = fazerAdmin({
+    it("disarm issues ai.budget_enforcement_disarmed", async () => {
+      session("admin");
+      const { cliente: customer } = ofAdmin({
         linha: {
           monthly_limit_cents: 5000,
           alarm_threshold_pct: 80,
@@ -350,7 +350,7 @@ describe("PATCH /api/v1/ai/budget", () => {
         },
       });
       vi.mocked(createAdminClient).mockReturnValue(
-        cliente as unknown as ReturnType<typeof createAdminClient>,
+        customer as unknown as ReturnType<typeof createAdminClient>,
       );
 
       await patch({ enforcement_mode: "off" });
@@ -359,9 +359,9 @@ describe("PATCH /api/v1/ai/budget", () => {
       expect(vi.mocked(audit).mock.calls[0]![0].action).toBe("ai.budget_enforcement_disarmed");
     });
 
-    it("mudar só o teto emite ai.budget_limit_changed com os dois valores", async () => {
-      sessao("admin");
-      const { cliente } = fazerAdmin({
+    it("changing only the ceiling issues ai.budget_limit_changed with both values", async () => {
+      session("admin");
+      const { cliente: customer } = ofAdmin({
         linha: {
           monthly_limit_cents: 5000,
           alarm_threshold_pct: 80,
@@ -370,22 +370,22 @@ describe("PATCH /api/v1/ai/budget", () => {
         },
       });
       vi.mocked(createAdminClient).mockReturnValue(
-        cliente as unknown as ReturnType<typeof createAdminClient>,
+        customer as unknown as ReturnType<typeof createAdminClient>,
       );
 
       await patch({ monthly_limit_cents: 12_000 });
 
       expect(vi.mocked(audit)).toHaveBeenCalledTimes(1);
-      const entrada = vi.mocked(audit).mock.calls[0]![0];
-      expect(entrada.action).toBe("ai.budget_limit_changed");
-      expect(entrada.metadata?.monthly_limit_cents).toEqual({ antes: 5000, depois: 12_000 });
+      const entry = vi.mocked(audit).mock.calls[0]![0];
+      expect(entry.action).toBe("ai.budget_limit_changed");
+      expect(entry.metadata?.monthly_limit_cents).toEqual({ antes: 5000, depois: 12_000 });
     });
   });
 
-  describe("o laço de retorno — afrouxar fecha o alerta na hora", () => {
-    it("desarmar resolve os budget_exceeded/budget_warning abertos", async () => {
-      sessao("admin");
-      const { cliente, escritas, filtrosOr } = fazerAdmin({
+  describe("the loopback — loosening closes the alert immediately", () => {
+    it("disarming resolves the open budget_exceeded/budget_warning", async () => {
+      session("admin");
+      const { cliente: customer, escritas: writes, filtrosOr: filtersOr } = ofAdmin({
         linha: {
           monthly_limit_cents: 5000,
           alarm_threshold_pct: 80,
@@ -395,30 +395,30 @@ describe("PATCH /api/v1/ai/budget", () => {
         itensAbertos: 2,
       });
       vi.mocked(createAdminClient).mockReturnValue(
-        cliente as unknown as ReturnType<typeof createAdminClient>,
+        customer as unknown as ReturnType<typeof createAdminClient>,
       );
-      // Gasto ACIMA do limiar: sem o afrouxamento do modo, nada seria retratado
-      // — é o que separa "fechou porque afrouxei" de "fechou porque o mês virou".
+
+
       vi.mocked(getBudgetStatus).mockResolvedValue(
-        estadoDaTela({ current_month_consumed_cents: 9000, pct: 180, blocked_now: true }),
+        stateOfScreen({ current_month_consumed_cents: 9000, pct: 180, blocked_now: true }),
       );
 
       const res = await patch({ enforcement_mode: "avisar" });
       expect(res.status).toBe(200);
 
-      const fechamento = escritas.find((e) => e.tabela === "agent_inbox_items");
-      expect(fechamento?.op).toBe("update");
-      expect(fechamento?.payload).toEqual({ status: "resolved" });
-      // Afrouxar o orçamento da ORG não fecha o aviso do teto do PLANO (spec da
-      // cobrança §5): o retrato alcança só os itens da org e o legado sem ref.
-      expect(filtrosOr).toEqual(["ref_kind.is.null,ref_kind.eq.ai_budget"]);
-      // A tela não pode voltar do clique dizendo que a IA continua parada.
-      expect((await corpo(res)).data?.blocked_now).toBe(false);
+      const closing = writes.find((e) => e.tabela === "agent_inbox_items");
+      expect(closing?.op).toBe("update");
+      expect(closing?.payload).toEqual({ status: "resolved" });
+
+
+      expect(filtersOr).toEqual(["ref_kind.is.null,ref_kind.eq.ai_budget"]);
+
+      expect((await bodyLocal(res)).data?.blocked_now).toBe(false);
     });
 
-    it("apertar com gasto acima do limiar NÃO retrata aviso nenhum", async () => {
-      sessao("admin");
-      const { cliente, escritas } = fazerAdmin({
+    it("tightening with expenditure above the threshold does NOT represent any warning", async () => {
+      session("admin");
+      const { cliente: customer, escritas: writes } = ofAdmin({
         linha: {
           monthly_limit_cents: 5000,
           alarm_threshold_pct: 80,
@@ -428,53 +428,53 @@ describe("PATCH /api/v1/ai/budget", () => {
         itensAbertos: 1,
       });
       vi.mocked(createAdminClient).mockReturnValue(
-        cliente as unknown as ReturnType<typeof createAdminClient>,
+        customer as unknown as ReturnType<typeof createAdminClient>,
       );
       vi.mocked(getBudgetStatus).mockResolvedValue(
-        estadoDaTela({ current_month_consumed_cents: 9000, pct: 180 }),
+        stateOfScreen({ current_month_consumed_cents: 9000, pct: 180 }),
       );
 
       const res = await patch({ enforcement_mode: "avisar" });
       expect(res.status).toBe(200);
-      expect(escritas.some((e) => e.tabela === "agent_inbox_items")).toBe(false);
+      expect(writes.some((e) => e.tabela === "agent_inbox_items")).toBe(false);
     });
   });
 });
 
-describe("o piso guarda `avisar` também — o aviso permanente e falso", () => {
-  it("avisar com teto 0 é 422, sem escrita e sem auditoria", async () => {
-    sessao("admin");
-    const { cliente, escritas } = fazerAdmin({ linha: null });
+describe("the floor guards `avisar` too — the permanent and false warning", () => {
+  it("warn with ceiling 0 is 422, no writing and no audit", async () => {
+    session("admin");
+    const { cliente: customer, escritas: writes } = ofAdmin({ linha: null });
     vi.mocked(createAdminClient).mockReturnValue(
-      cliente as unknown as ReturnType<typeof createAdminClient>,
+      customer as unknown as ReturnType<typeof createAdminClient>,
     );
 
     const res = await patch({ enforcement_mode: "avisar", monthly_limit_cents: 0 });
 
     expect(res.status).toBe(422);
-    expect((await corpo(res)).error?.code).toBe("unprocessable_entity");
-    expect(escritas, "gravou o estado que produz o aviso permanente").toEqual([]);
+    expect((await bodyLocal(res)).error?.code).toBe("unprocessable_entity");
+    expect(writes, "gravou o estado que produz o aviso permanente").toEqual([]);
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 
-  it("avisar SEM teto no payload, em organização sem linha, também é 422", async () => {
-    sessao("admin");
-    const { cliente, escritas } = fazerAdmin({ linha: null });
+  it("warn WITHOUT a ceiling on the payload, in an organization without a line, it is also 422", async () => {
+    session("admin");
+    const { cliente: customer, escritas: writes } = ofAdmin({ linha: null });
     vi.mocked(createAdminClient).mockReturnValue(
-      cliente as unknown as ReturnType<typeof createAdminClient>,
+      customer as unknown as ReturnType<typeof createAdminClient>,
     );
 
     const res = await patch({ enforcement_mode: "avisar" });
 
     expect(res.status).toBe(422);
-    expect(escritas).toEqual([]);
+    expect(writes).toEqual([]);
   });
 
-  it("já em `avisar`, derrubar o teto para 0 depois também é 422", async () => {
-    // "Armado sem valor útil" renascendo pela porta de trás: mudar só o modo
-    // hoje e derrubar o teto amanhã.
-    sessao("admin");
-    const { cliente, escritas } = fazerAdmin({
+  it("already in `avisar`, dropping the ceiling to 0 afterwards is also 422", async () => {
+
+
+    session("admin");
+    const { cliente: customer, escritas: writes } = ofAdmin({
       linha: {
         monthly_limit_cents: 5000,
         alarm_threshold_pct: 80,
@@ -483,18 +483,18 @@ describe("o piso guarda `avisar` também — o aviso permanente e falso", () => 
       },
     });
     vi.mocked(createAdminClient).mockReturnValue(
-      cliente as unknown as ReturnType<typeof createAdminClient>,
+      customer as unknown as ReturnType<typeof createAdminClient>,
     );
 
     const res = await patch({ monthly_limit_cents: 0 });
 
     expect(res.status).toBe(422);
-    expect(escritas).toEqual([]);
+    expect(writes).toEqual([]);
   });
 
-  it("controle positivo: teto 0 com modo `off` continua aceito", async () => {
-    sessao("admin");
-    const { cliente, escritas } = fazerAdmin({
+  it("positive control: ceiling 0 with `off` mode remains accepted", async () => {
+    session("admin");
+    const { cliente: customer, escritas: writes } = ofAdmin({
       linha: {
         monthly_limit_cents: 5000,
         alarm_threshold_pct: 80,
@@ -503,22 +503,22 @@ describe("o piso guarda `avisar` também — o aviso permanente e falso", () => 
       },
     });
     vi.mocked(createAdminClient).mockReturnValue(
-      cliente as unknown as ReturnType<typeof createAdminClient>,
+      customer as unknown as ReturnType<typeof createAdminClient>,
     );
-    vi.mocked(getBudgetStatus).mockResolvedValue(estadoDaTela({ monthly_limit_cents: 0 }));
+    vi.mocked(getBudgetStatus).mockResolvedValue(stateOfScreen({ monthly_limit_cents: 0 }));
 
     const res = await patch({ enforcement_mode: "off", monthly_limit_cents: 0 });
 
     expect(res.status).toBe(200);
-    expect(escritas.some((e) => e.tabela === "ai_budgets")).toBe(true);
+    expect(writes.some((e) => e.tabela === "ai_budgets")).toBe(true);
   });
 });
 
-describe("desarmar devolve a carência inteira — a coluna NÃO fica pré-gasta", () => {
-  for (const destino of ["off", "avisar"] as const) {
-    it(`bloquear → ${destino} grava enforcement_effective_at: null`, async () => {
-      sessao("admin");
-      const { cliente, escritas } = fazerAdmin({
+describe("disarming returns the entire grace period — the column is NOT pre-spent", () => {
+  for (const destination of ["off", "avisar"] as const) {
+    it(`block → ${destination} writes enforcement_effective_at: null`, async () => {
+      session("admin");
+      const { cliente: customer, escritas: writes } = ofAdmin({
         linha: {
           monthly_limit_cents: 5000,
           alarm_threshold_pct: 80,
@@ -527,26 +527,26 @@ describe("desarmar devolve a carência inteira — a coluna NÃO fica pré-gasta
         },
       });
       vi.mocked(createAdminClient).mockReturnValue(
-        cliente as unknown as ReturnType<typeof createAdminClient>,
+        customer as unknown as ReturnType<typeof createAdminClient>,
       );
 
-      const res = await patch({ enforcement_mode: destino });
+      const res = await patch({ enforcement_mode: destination });
       expect(res.status).toBe(200);
 
-      const escrita = escritas.find((e) => e.tabela === "ai_budgets");
-      expect(escrita?.op).toBe("update");
+      const write = writes.find((e) => e.tabela === "ai_budgets");
+      expect(write?.op).toBe("update");
       expect(
-        Object.prototype.hasOwnProperty.call(escrita?.payload ?? {}, "enforcement_effective_at"),
+        Object.prototype.hasOwnProperty.call(write?.payload ?? {}, "enforcement_effective_at"),
         "desarmou e deixou a data antiga no banco — a próxima armada valeria no ato",
       ).toBe(true);
-      expect(escrita?.payload.enforcement_effective_at).toBeNull();
+      expect(write?.payload.enforcement_effective_at).toBeNull();
     });
   }
 
-  it("armar de novo, depois, volta a gravar as 72h inteiras", async () => {
-    // Controle positivo: zerar ao desarmar não pode virar "nunca mais grava".
-    sessao("admin");
-    const { cliente, escritas } = fazerAdmin({
+  it("arm again, then resume recording the entire 72 hours", async () => {
+
+    session("admin");
+    const { cliente: customer, escritas: writes } = ofAdmin({
       linha: {
         monthly_limit_cents: 5000,
         alarm_threshold_pct: 80,
@@ -555,23 +555,23 @@ describe("desarmar devolve a carência inteira — a coluna NÃO fica pré-gasta
       },
     });
     vi.mocked(createAdminClient).mockReturnValue(
-      cliente as unknown as ReturnType<typeof createAdminClient>,
+      customer as unknown as ReturnType<typeof createAdminClient>,
     );
 
-    const antes = Date.now();
+    const before = Date.now();
     const res = await patch({ enforcement_mode: "bloquear" });
     expect(res.status).toBe(200);
 
-    const escrita = escritas.find((e) => e.tabela === "ai_budgets");
-    const gravado = new Date(String(escrita?.payload.enforcement_effective_at)).getTime();
-    expect(gravado).toBeGreaterThanOrEqual(antes + H72_MS - 5_000);
+    const write = writes.find((e) => e.tabela === "ai_budgets");
+    const recorded = new Date(String(write?.payload.enforcement_effective_at)).getTime();
+    expect(recorded).toBeGreaterThanOrEqual(before + H_72_MS - 5_000);
   });
 
-  it("mexer só no teto de quem já está armado NÃO adia a parada", async () => {
-    // Senão bastaria salvar o diálogo para empurrar por mais 72h uma parada que
-    // já vale.
-    sessao("admin");
-    const { cliente, escritas } = fazerAdmin({
+  it("only touching the roof of those who are already armed DOES NOT postpone the stop", async () => {
+
+
+    session("admin");
+    const { cliente: customer, escritas: writes } = ofAdmin({
       linha: {
         monthly_limit_cents: 5000,
         alarm_threshold_pct: 80,
@@ -580,21 +580,21 @@ describe("desarmar devolve a carência inteira — a coluna NÃO fica pré-gasta
       },
     });
     vi.mocked(createAdminClient).mockReturnValue(
-      cliente as unknown as ReturnType<typeof createAdminClient>,
+      customer as unknown as ReturnType<typeof createAdminClient>,
     );
 
     const res = await patch({ monthly_limit_cents: 9000 });
     expect(res.status).toBe(200);
 
-    const escrita = escritas.find((e) => e.tabela === "ai_budgets");
+    const write = writes.find((e) => e.tabela === "ai_budgets");
     expect(
-      Object.prototype.hasOwnProperty.call(escrita?.payload ?? {}, "enforcement_effective_at"),
+      Object.prototype.hasOwnProperty.call(write?.payload ?? {}, "enforcement_effective_at"),
       "salvar o diálogo adiou uma parada que já valia",
     ).toBe(false);
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

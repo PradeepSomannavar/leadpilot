@@ -1,124 +1,124 @@
-# Mapas de arquitetura
+# Architecture maps
 
-- `continuidade-primeiro-pagamento.architecture.json`: cadastro com intenção assinada → Auth → primeiro pagamento → checkout nativo → confirmação financeira → onboarding; ajuda e LGPD preservadas.
+- `continuidade-primeiro-pagamento.architecture.json`: registration with signed intent → Auth → first payment → native checkout → financial confirmation → onboarding; help and LGPD preserved.
 
-## Regra única deste diretório: o JSON é a FONTE; o HTML é DERIVADO
+## Single rule of this directory: JSON is the SOURCE; HTML is DERIVED
 
-Cada mapa tem um `*.json` (fonte) e pode ter um `*.html` (render).
+Each map has a `*.json` (source) and can have a `*.html` (render).
 
-> **Se os dois divergirem, o HTML é que está errado.** Nunca edite o HTML à mão: regenere-o a partir do
+> **If the two diverge, the HTML is wrong.** Never edit HTML by hand: regenerate it from the
 > JSON.
 
-O motivo está aqui e não num handoff porque é aqui que a decisão errada seria tomada. O HTML é o
-formato mais fácil de abrir e editar — e **o formato mais fácil de editar é o que envelhece mentindo**:
-uma correção feita nele parece funcionar, some na próxima geração, e nesse intervalo a fonte deixou de
-ser fonte sem ninguém decidir isso.
+The reason is here and not in a handoff because this is where the wrong decision would be made. HTML is the
+easiest format to open and edit — and **the easiest format to edit is the one that ages by lying**:
+a correction made to it seems to work, disappears in the next generation, and in that interval the source stopped
+be a source without anyone deciding that.
 
-## Mapas
+## Maps
 
-| arquivo | escopo |
+| file | scope |
 |---|---|
-| `atendimento-alerta-humano-nome-informado.architecture.json` | aviso interno por episódio, reserva sem reenvio incerto, nome selecionado pela ferramenta com escopo inbound e ficha vazia; limites da timeline declarados |
-| `apresentacao-do-catalogo.architecture.json` | apresentação de produto pela IA, opcional por empresa: chave, seção, ferramenta no turno, snapshot, retomada e envio em ordem |
-| `catalogo-de-modelos.architecture.json` | descoberta diária de modelos nativos OpenAI/Anthropic via Models.dev, conciliação OpenRouter, seletores e auditoria |
-| `lista-de-espera.architecture.json` | módulo opcional da agenda: vaga que abre, oferta atômica, aviso pelo caminho proativo, aceite pela agenda, recusa e vencimento chamam o próximo |
-| `etiquetas-paginadas.architecture.json` | vocabulário paginado, busca e sugestões nos editores do Inbox |
-| `nomes-internos-das-conexoes.architecture.json` | renomeação interna dos canais — cartões de WhatsApp, parceiro e redes sociais → rota tenant-aware → `channel_sessions.display_name` → cartões e seletores, com auditoria e sem alterar o nome público no provedor |
-| `conversoes-de-anuncios.architecture.json` | Purchase, etapas e LeadSubmitted por clique CTWA; entrega, livro de cliques e reprocessamento |
-| `prospeccao-nativa.architecture.json` | busca comercial, fila gradual, configuração conversacional persistente, sandbox e assistente de voz opcional |
-| `pre-go-live-whatsapp.architecture.json` | modo de teste por canal (issue #573): configuração administrativa, gate compartilhado, releitura no envio e validação pelo Inbox |
-| `app-da-meta-da-instalacao.architecture.json` | App da Meta da instalação (issue #850, migration 0257) — 10 peças, 12 arestas; a tela `/admin/meta` que grava a chave e mostra o token uma vez, o resolvedor que serve o par inteiro de UMA fonte (banco, com o `.env` de reserva) e por que Conexões só mostra o token quando ele veio do `.env` |
-| `agenda-camada-datas-dos-negocios.architecture.json` | camada de leitura das datas do funil na Agenda: 10 peças, 13 arestas; desligada de fábrica, a data no `where` com ordem e teto, e as **não-ligações declaradas** (não vira compromisso, não grava a escolha, não escreve no negócio) |
-| `agenda-google-sync.architecture.json` | fontes/destino por dono, tupla estável, três vias, claim/CAS e cobertura de calendário; presença e LGPD integradas |
-| `encerramento-atendimento.architecture.json` | conversa/demanda independentes, mutex no inbound, origem imutável dos jobs, memória vigente e guardas antes dos efeitos |
-| `agent-turn.workflow.json` | Conversador e Operador, entregas determinísticas de Meet e respostas aprovadas; revisão humana ligada ao mesmo core e à cadeia de envio. O JSON é a fonte atual; o HTML é um render anterior |
-| `crm-vivo.architecture.json` | subsistema **CRM Vivo** — 24 peças, 44 arestas, 6 faixas |
-| `atualizacao-self-service.architecture.json` | botão de atualizar pela UI — `agent.sh`/`update.sh` (host) ↔ rota do agente ↔ tabelas de instância ↔ rodapé/tela |
-| `gestao-funis.architecture.json` | gestão de funis pela tela do Kanban — 18 peças, 30 arestas; as três dependências do funil e por que só uma o banco defende |
-| `ia-360-organizar.architecture.json` | IA 360 W4 — o agente organiza a operação: 18 peças, 24 arestas; uma regra por operação servindo REST e MCP, a autoria da configuração ao lado do estado, e **quatro não-ligações declaradas** (autoria não aponta para `ai_agents`; o agente não escreve regra automática, nem resposta pronta, nem o vocabulário canônico de marcadores) |
-| `ia-360-retencao.architecture.json` | pacote **Não perder o cliente** (IA 360 · wave 2) — 26 peças, 36 arestas; a regra única do retorno para o motor e para a capacidade configurável, e por que cancelado precisou deixar de ser igual a disparado |
-| `escalacao-ciclo-humano.architecture.json` | o ciclo agente ↔ pessoa — 30 peças, 38 arestas; as **três** travas da passagem (só uma era solta) e por onde a decisão da pessoa volta ao contexto do turno |
-| `central-avisos.architecture.json` | projeção em lote sob RLS, contexto real e resolver/reabrir independentes |
-| `followup-dossie.architecture.json` | dossiê do follow-up e intervenção humana — 20 peças, 30 arestas; as **duas metades** da corrida contra o motor (o tick reclamado e o turno em voo) e quatro não-ligações declaradas |
-| `followup-duplicar.architecture.json` | duplicar e renomear um fluxo — cópia sempre rascunho, nome único na org, o mesmo PATCH de nome agora com superfície na lista e no construtor |
-| `rodizio-de-atendentes.architecture.json` | rodízio de atendentes na ação Atribuir das Automações (#2041) — 8 peças, 8 arestas; a fila mora na regra, e uma função SQL trava por regra, escolhe, registra a vez e grava o dono numa transação só, para dois leads simultâneos não irem para a mesma pessoa |
-| `designer-de-automacoes.architecture.json` | designer de automações (fase 1) — 8 peças, 9 arestas; a mesma regra da aba Automações montada em caixas ligadas, validada pelo mesmo schema e gravada pela mesma rota, e por que o desenho em si não vai para o banco |
-| `followup-retorno.architecture.json` | gatilho Cliente voltou — inbound depois do silêncio, envio inline, turno do agente cede |
-| `indice-de-atrito.architecture.json` | índice de atrito — 24 peças, 31 arestas; a régua do atrito, o rádio que a lê e as demandas que entram nela |
-| `marca-propria.architecture.json` | marca própria (white-label) — 37 peças, 54 arestas, 6 faixas; a pilha org → instalação → `.env` → padrão, as saídas SEM DOM (`marcaDaSaida`) e a **não-ligação declarada** do PDF de LGPD, que imprime o CONTROLADOR e nunca a marca de quem revende |
-| `retencao-de-historico.architecture.json` | poda do histórico (issue #261) — 16 peças, 18 arestas, 6 faixas; o que sai (`done`/`failed`/`dead` velho), o que tem dono e **não** sai (`pending`/`running`, e `dead` com aviso ainda aberto), e por que o expurgo do audit é uma `security definer` sem seletor de linha em vez de uma porta |
-| `extensoes-declarativas.architecture.json` | perfil declarativo: catálogo de ensaio, admissão, recibos, arquivo local, ativação por organização, guia no CRM, as trocas de versão (atualizar e desfazer a última troca), a remoção da instalação e a auditoria da organização; o estado das provas fica no `contracts.status` do próprio mapa |
-| `banco-de-dados-externo.architecture.json` | banco externo (migration 0372, recorte do PR #1130 de @vgamkt) — 27 peças, 48 arestas, 5 faixas; o cadastro por admin e a leitura por todos, a view `_safe` como única superfície da tela, a guarda de rede revalidada a CADA abertura de pool, e a **não-ligação declarada**: as tools do agente ficaram no PR de origem e entram num segundo recorte |
-| `captacao-por-webhook.architecture.json` | captação por webhook — 17 peças, 26 arestas, 5 faixas; o adaptador por ferramenta (Respondi, RD Station, Elementor, genérico), o cadastro do campo que mora no funil e o laço em que a definição volta como rótulo no painel, no card do lead, nos botões da automação e na entrada da IA; **não-ligação declarada**: o rótulo que o Elementor manda não é guardado |
-| `suspensao-de-organizacao.architecture.json` | suspensão que suspende (PR 1 da cobrança do revendedor): 17 peças, 24 arestas; a régua única de "opera", a escrita do estado só por duas funções definer (e o gatilho que fecha o PostgREST), o hub `/account-suspended` e o laço de retorno pela Central até a Fila; as **não-ligações declaradas** (entrada de mensagens, landings, escrita pela RLS) estão no card do próprio mapa |
-| `cobranca-do-revendedor.architecture.json` | cobrança do revendedor, PR 2 (planos e limites): a chave da instalação acima de uma régua única de limite (`fn_limite_do_plano`), as travas no banco para pessoas e números, o teto de IA numa consulta separada do orçamento da org, o teste grátis na criação e a liberação ao desligar a chave. Cada nó que espelha outro mapa declara `espelho`, e o teste reprova quando a peça espelhada some; a PR 3a acrescenta o caminho do dinheiro (conexão, adaptador, aviso assinado, releitura, régua, cron, hub do suspenso) e o card lista o que ainda não liga; a PR 3b liga o Asaas (Pix e boleto recorrentes) no mesmo encaixe, com o dialeto /v3 no mesmo dublê |
-| `numero-oficial-do-provedor.architecture.json` | o número oficial pelo provedor parceiro de pé sozinho — 16 peças, 14 arestas; a saúde que vê o número que não recebe ou está com envio restrito (motivo no cartão de Conexões e aviso na Central), a nova tentativa na mesma linha quando o provedor pede calma, o pino lido do próprio webhook e os eventos de etapa que saem pela conversa |
-| `entrada-que-responde-antes.architecture.json` | a entrada do número oficial pelo provedor parceiro responde antes de processar — 11 peças, 14 arestas; o arquivo como caixa durável (sem a marca de aceita, 503), a ingestão no `after()` e no cron `webhook-replay` pela mesma função, e por que só mensagem nova entra por aqui |
-| `molde-de-ia.architecture.json` | molde de IA das empresas novas (migration 9096) — 17 peças, 23 arestas; a escolha em Recursos opcionais, a cópia por gatilho de `organizations` (o único ponto comum aos quatro caminhos de criação), o padrão decidido num lugar só (`fn_seed_org_llm_defaults`) e o laço de retorno: a auditoria da empresa nova aparece na página dela |
+| `atendimento-alerta-humano-nome-informado.architecture.json` | internal notice per episode, reservation without uncertain resend, name selected by the tool with inbound scope and empty record; declared timeline limits |
+| `apresentacao-do-catalogo.architecture.json` | product presentation by AI, optional per company: key, section, tool in turn, snapshot, resumption and sending in order |
+| `catalogo-de-modelos.architecture.json` | daily native model discovery OpenAI/Anthropic via Models.dev, reconciliation OpenRouter, selectors and auditing |
+| `lista-de-espera.architecture.json` | optional agenda module: vacancy that opens, atomic offer, notification via the proactive path, acceptance via the agenda, refusal and due date call the next person |
+| `etiquetas-paginadas.architecture.json` | paginated vocabulary, search and suggestions in Inbox editors |
+| `nomes-internos-das-conexoes.architecture.json` | internal renaming of channels — WhatsApp cards, partner and social networks → tenant-aware route → `channel_sessions.display_name` → cards and selectors, with auditing and without changing the public name on the provider |
+| `conversoes-de-anuncios.architecture.json` | Purchase, steps and LeadSubmitted per click CTWA; delivery, click book and reprocessing |
+| `prospeccao-nativa.architecture.json` | business search, gradual queue, persistent conversational configuration, sandbox and optional voice assistant |
+| `pre-go-live-whatsapp.architecture.json` | test mode per channel (issue #573): administrative configuration, shared gate, rereading upon sending and validation via Inbox |
+| `app-da-meta-da-instalacao.architecture.json` | Installation Meta app (issue #850, migration 0257) — 10 pieces, 12 edges; the `/admin/meta` screen that saves the key and shows the token once, the resolver that serves the entire pair from ONE source (the database, with `.env` as fallback) and why Connections only shows the token when it came from `.env` |
+| `agenda-camada-datas-dos-negocios.architecture.json` | pipeline dates reading layer in Agenda: 10 pieces, 13 edges; disconnected from the factory, the date at `where` with order and ceiling, and the **declared non-connections** (does not become a commitment, does not record the choice, does not write in the deal) |
+| `agenda-google-sync.architecture.json` | sources/destination by owner, stable tuple, three-way, claim/CAS and calendar coverage; integrated presence and LGPD |
+| `encerramento-atendimento.architecture.json` | independent conversation/demand, inbound mutex, immutable origin of jobs, current memory and guards before effects |
+| `agent-turn.workflow.json` | Chatter and Operator, deterministic Meet deliveries and approved responses; human review linked to the same core and submission chain. JSON is the current source; HTML is a previous render |
+| `crm-vivo.architecture.json` | subsystem **Vivo CRM** — 24 parts, 44 edges, 6 tracks |
+| `atualizacao-self-service.architecture.json` | update button via UI — `agent.sh`/`update.sh` (host) ↔ agent route ↔ instance tables ↔ footer/screen |
+| `gestao-funis.architecture.json` | pipeline management through the Kanban screen — 18 pieces, 30 edges; the pipeline's three dependencies and why the database only protects one |
+| `ia-360-organizar.architecture.json` | IA 360 W4 — the agent organizes the operation: 18 pieces, 24 edges; one rule per operation serving REST and MCP, configuration authorship alongside state, and **four declared non-bindings** (authorship does not point to `ai_agents`; the agent writes no automatic rule, no ready response, nor the canonical vocabulary of markers) |
+| `ia-360-retencao.architecture.json` | package **Don't lose the customer** (IA 360 · wave 2) — 26 pieces, 36 edges; the single rule of return to the engine and configurable capacity, and why canceled needed to stop being the same as fired |
+| `escalacao-ciclo-humano.architecture.json` | the agent ↔ person cycle — 30 pieces, 38 edges; the **three** locks on the passage (only one was loose) and where the person's decision returns to the context of the shift |
+| `central-avisos.architecture.json` | batch projection under RLS, real context and independent resolve/reopen |
+| `followup-dossie.architecture.json` | follow-up and human intervention dossier — 20 pieces, 30 edges; the **two halves** of the race against the engine (the claimed tick and the flight shift) and four declared non-starts |
+| `followup-duplicar.architecture.json` | duplicate and rename a flow — always draft copy, unique name in the org, the same name PATCH now with surface in the list and in the constructor |
+| `rodizio-de-atendentes.architecture.json` | rotation of attendants in the Assign action of Automations (#2041) — 8 pieces, 8 edges; the queue lives in the rule, and an SQL function locks by rule, chooses, registers the turn and records the owner in a single transaction, so that two simultaneous leads do not go to the same person |
+| `designer-de-automacoes.architecture.json` | automation designer (phase 1) — 8 parts, 9 edges; the same rule as the Automations tab assembled from connected boxes, validated by the same schema and saved through the same route, and why the drawing itself is not stored in the database |
+| `followup-retorno.architecture.json` | trigger Customer returned — inbound after silence, inline sending, agent shift gives way |
+| `indice-de-atrito.architecture.json` | friction index — 24 parts, 31 edges; the friction rule, the radio that reads it and the demands that enter into it |
+| `marca-propria.architecture.json` | white-label branding — 37 pieces, 54 edges, 6 lanes; the org → installation → `.env` → default stack, outputs WITHOUT A DOM (`marcaDaSaida`) and the **explicit lack of a branding link** in the LGPD PDF, which prints the CONTROLLER and never the reseller's brand |
+| `retencao-de-historico.architecture.json` | history pruning (issue #261) — 16 pieces, 18 edges, 6 tracks; what comes out (`done`/`failed`/`dead` old), what has an owner and **doesn't** come out (`pending`/`running`, and `dead` with warning still open), and why the audit purge is a `security definer` without a line selector instead of a port |
+| `extensoes-declarativas.architecture.json` | declarative profile: test catalogue, admission, receipts, local file, activation by organization, guide in CRM, version changes (update and undo the last change), removal of the installation and audit of the organization; the status of the tests is at `contracts.status` on the map itself |
+| `banco-de-dados-externo.architecture.json` | external bench (migration 0372, clipping from PR #1130 by @vgamkt) — 27 pieces, 48 edges, 5 stripes; registration by admin and reading by everyone, the view `_safe` as the only surface of the screen, the network guard revalidated at EACH pool opening, and the **declared non-connection**: the agent's tools remained in the original PR and enter a second cut |
+| `captacao-por-webhook.architecture.json` | webhook capture — 17 pieces, 26 edges, 5 tracks; the adapter per tool (Respondi, RD Station, Elementor, generic), the registration of the field that lives in the pipeline and the loop in which the definition returns as a label on the panel, on the lead card, on the automation buttons and on the AI input; **non-link declared**: the label that Elementor sends is not saved |
+| `suspensao-de-organizacao.architecture.json` | organization suspension (reseller billing PR 1): 17 pieces, 24 edges; the single "can operate" rule, state written by only two definer functions (and the trigger that blocks PostgREST), the `/account-suspended` hub and the feedback loop through the Notice Center to the Queue; the **declared non-connections** (incoming messages, landing pages, RLS-controlled writes) are on the map card itself |
+| `cobranca-do-revendedor.architecture.json` | reseller billing, PR 2 (plans and limits): the installation switch above a single limit rule (`fn_limite_do_plano`), database limits on people and numbers, the AI ceiling queried separately from the org budget, the free trial at creation and limits lifted when the switch is turned off. Each node that mirrors another map declares `espelho`, and the test fails when the mirrored piece disappears; PR 3a adds the payment path (connection, adapter, signed notification, reread, dunning schedule, cron, suspension hub) and the card lists what is not connected yet; PR 3b connects Asaas (Pix and recurring bank slips) through the same interface, with the /v3 dialect in the same test double |
+| `numero-oficial-do-provedor.architecture.json` | the official number by partner provider standing alone — 16 pieces, 14 edges; health that sees the number that does not receive or has restricted sending (reason on the Connections card and notice in the Center), the new attempt on the same line when the provider asks for calm, the pin read from the webhook itself and the stage events that come out through the conversation |
+| `entrada-que-responde-antes.architecture.json` | official number input by partner provider responds before processing — 11 pieces, 14 edges; the file as a durable box (without the accept mark, 503), the ingestion in `after()` and in cron `webhook-replay` by the same function, and why only new messages enter here |
+| `molde-de-ia.architecture.json` | New Enterprise AI template (migration 9096) — 17 parts, 23 edges; the choice in Optional resources, the trigger copy of `organizations` (the only point common to the four creation paths), the pattern decided in one place (`fn_seed_org_llm_defaults`) and the feedback loop: the new company's audit appears on its page |
 
-> **Esta tabela já apodreceu uma vez:** ela listava 8 mapas quando o disco tinha 9 — faltava
-> `indice-de-atrito`. Nenhum teste lê este README (o gate lê os `.json`), então mapa novo que
-> não ganhe linha aqui nasce invisível para quem lê antes de codar. Confira com
-> `ls docs/architecture/*.json` antes de confiar na lista.
+> **This table has already rotted once:** it listed 8 maps when the disc had 9 — it was missing
+> `indice-de-atrito`. No test reads this README (gate reads `.json`), so new map that
+> no line here is born invisible to those who read before coding. Check with
+> `ls docs/architecture/*.json` before trusting the list.
 
 
-### Aviso: só o `agent-turn.workflow.json` é renderizável hoje
+### Warning: only `agent-turn.workflow.json` is renderable today
 
-Medido com archify 2.11.0: os `*.architecture.json` deste diretório **não validam em nenhum
-dos dois modos**. Como `workflow` param no `diagram_type`; como `architecture` param na forma —
-aquele schema pede `components`, não `lanes`/`nodes`/`edges`. Trocar o `diagram_type` não
-resolve: os `node.type` que usamos (`api`, `service`, `table`, `lib`, `route`, `tool`,
-`config`) estão fora do enum do archify
-(`frontend|backend|database|cloud|security|messagebus|external`), vários `col` passam de 5, e
-os `dot` `sky`/`red`/`blue`/`green` não existem no enum de cards.
+Measured with archify 2.11.0: `*.architecture.json` in this directory **does not validate against any
+both ways**. How do `workflow` stop at `diagram_type`; as `architecture` stop in the form —
+that schema asks for `components`, not `lanes`/`nodes`/`edges`. Changing the `diagram_type` does not
+resolve: the `node.type` we use (`api`, `service`, `table`, `lib`, `route`, `tool`,
+`config`) are outside the archify enum
+(`frontend|backend|database|cloud|security|messagebus|external`), several `col` exceed 5, and
+the `dot` `sky`/`red`/`blue`/`green` do not exist in the card enum.
 
-A prova de que ninguém tentou renderizar está no próprio diretório: existe **um** `.html`, e é
-o do único arquivo que valida.
+The proof that no one tried to render is in the directory itself: there is **one** `.html`, and it is
+that of the only file that validates.
 
-Isto não invalida os outros mapas — eles seguem sendo a fonte da verdade em JSON, lida por
-gente e pelo `tests/unit/mapas-de-arquitetura.test.ts`. Mas o README dizia "re-renderize" como
-se fosse possível para todos, e não é: quem seguisse a instrução em qualquer um dos outros
-receberia um erro de schema e concluiria que estragou algo.
+This does not invalidate the other maps — they remain the source of truth in JSON, read by
+people and `tests/unit/mapas-de-arquitetura.test.ts`. But the README said "re-render" like
+if it were possible for everyone, and it is not: whoever followed the instruction in any of the others
+you would get a schema error and conclude that you messed up something.
 
-### `crm-vivo.architecture.json` é PLANTA, não fotografia
+### `crm-vivo.architecture.json` is PLAN, not photography
 
-Ele descreve o desenho **contratado** das oito waves do épico. As waves 6, 7 e 8 **ainda não existem em
-código** — quem procurar essas peças no repositório não vai achar, e **o mapa não está errado: está
-adiantado**.
+He describes the **contracted** design of the epic's eight waves. Waves 6, 7 and 8 **do not yet exist in
+code** — whoever looks for these parts in the repository will not find them, and **the map is not wrong: it is
+in advance**.
 
-Invariantes que a forma não mostra vivem nos `cards` do próprio JSON — inclusive as **não-ligações
-deliberadas** (ex.: o score fica **fora** da publicação de realtime, de propósito). *Ausência de aresta
-é indistinguível de aresta esquecida; por isso a não-ligação se **declara**, não se desenha.*
+Invariants that the form does not show live in the `cards` of JSON itself — including **non-links
+deliberate** (e.g. the score is left **out** of the realtime publication, on purpose). *Absence of edge
+it is indistinguishable from forgotten edge; That is why the non-connection is **declared**, it is not drawn.*
 
-## O pedágio do eixo CONTATO × NEGÓCIO
+## The axis toll CONTACT × BUSINESS
 
-Três peças diferentes pagaram o mesmo custo, e a quarta pagaria igual se isto
-não estivesse escrito:
+Three different pieces paid the same cost, and the fourth would pay the same if this
+it wasn't written:
 
-| onde | o que custou |
+| where | what it cost |
 |---|---|
-| **dossiê** (wave 6) | a timeline era indexada por `contact_id`; negócio sem contato ficava mudo — 25% dos leads, 64% das atividades |
-| **reativação** (wave 7) | `cron_jobs` é por contato; negócio sem contato não pode receber proposta de retomada — 26 de 68 abertos |
-| **funil do agente** (wave 8) | `lead_state.stage` é por contato e o card é por negócio; um contato com dois negócios exige decidir qual se move |
+| **dossier** (wave 6) | the timeline was indexed by `contact_id`; contactless business went silent — 25% of leads, 64% of activities |
+| **reactivation** (wave 7) | `cron_jobs` is by contact; contactless business cannot receive restart proposal — 26 of 68 open |
+| **agent pipeline** (wave 8) | `lead_state.stage` is per contact and the card is per business; a contact with two businesses requires deciding which one to move |
 
-**A aresta:** `contacts` ─(1:N)─ `crm_leads`, e quase todo mecanismo do agente
-vive do lado do CONTATO enquanto quase toda superfície do produto vive do lado
-do NEGÓCIO.
+**The edge:** `contacts` ─(1:N)─ `crm_leads`, and almost every agent mechanism
+lives on the CONTACT side while almost every surface of the product lives on the
+of BUSINESS.
 
-**A regra que sai daí:** toda peça nova que ligue um mecanismo do agente a uma
-superfície do CRM atravessa essa aresta, e precisa responder três perguntas
-**antes** de ser escrita:
+**The rule that follows from this:** any new part that connects an agent mechanism to a
+CRM surface crosses this edge, and needs to answer three questions
+**before** being written:
 
-1. e se o contato tiver **dois** negócios abertos? — reuse
-   `resolveActiveLeadForContact`, nunca escreva um segundo resolvedor;
-2. e se o negócio **não tiver** contato? — é 25% dos casos, não é canto;
-3. o que a peça faz quando não dá para decidir? — não agir e deixar rastro é
-   resposta; agir no negócio errado não é.
+1. what if the contact has **two** open deals? — reuse
+`resolveActiveLeadForContact`, never write a second resolver;
+2. what if the business **has** no contact? — it is 25% of cases, it is not singing;
+3. what does the play do when it can't decide? — not acting and leaving a trace is
+response; acting in the wrong business is not.
 
-As três vezes o custo foi o mesmo: descobrir a aresta **durante** a
-implementação, com a peça já meio pronta.
+The cost was the same three times: discovering the edge **during** the
+implementation, with the piece already half ready.
 
-- `carteiras-transferencia.architecture.json`: atribuição respeita o escopo da carteira sob lock.
-- `atendimento-comercial.architecture.json`: entrada, veto, briefing e configuração de atendimento comercial exclusivamente humano.
+- `carteiras-transferencia.architecture.json`: assignment respects the scope of the portfolio under lock.
+- `atendimento-comercial.architecture.json`: input, veto, briefing and configuration of exclusively human commercial service.
 
-`cadencias.architecture.json`: módulo oficial opcional do PR#1738; vitrine, decisão da empresa, fila, transporte, consentimento, descadastro e LGPD. Contrato em `docs/modulos/cadencias.md`.
+`cadencias.architecture.json`: optional official module of PR#1738; showcase, company decision, queue, transport, consent, unsubscribe and LGPD. Contract at `docs/modulos/cadencias.md`.

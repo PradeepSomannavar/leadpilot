@@ -26,26 +26,18 @@ import {
 import { FileUploadCustomField } from "@/components/kanban/FileUploadCustomField";
 import type { RecusaDeCampos } from "@/hooks/kanban/useMoveCard";
 
-/**
- * O DIAGNÓGICO EM FORMULÁRIO — o outro lado do 422 `required_fields_missing`
- * (issue #1536).
- */
-interface CamposObrigatoriosDialogProps {
+interface FieldsRequiredDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** A recusa que abriu este diálogo — argumentos originais + o que falta. */
   recusa: RecusaDeCampos | null;
-  /** Envia o move de novo, com os valores coletados na MESMA escrita. */
-  onConfirmar: (valores: { customFields: Record<string, unknown>; wonReason?: string }) => void;
-  /** Enquanto o reenvio não responde, o botão fica travado. */
+  onConfirmar: (values: { customFields: Record<string, unknown>; wonReason?: string }) => void;
   isPending?: boolean;
 }
 
-/** `won_reason` NÃO é campo do funil: sai como parâmetro próprio do move. */
-const CHAVE_DO_MOTIVO_DE_GANHO = "won_reason";
+const KEY_OF_REASON_OF_WON = "won_reason";
 
-function inputHtmlParaTipo(tipo: string | undefined): string {
-  switch (tipo) {
+function inputHtmlToType(typeLocal: string | undefined): string {
+  switch (typeLocal) {
     case "date":
       return "date";
     case "number":
@@ -66,37 +58,33 @@ function inputHtmlParaTipo(tipo: string | undefined): string {
 export function CamposObrigatoriosDialog({
   open,
   onOpenChange,
-  recusa,
-  onConfirmar,
+  recusa: rejection,
+  onConfirmar: onConfirm,
   isPending = false,
-}: CamposObrigatoriosDialogProps) {
+}: FieldsRequiredDialogProps) {
   const t = useT();
-  // O campo de moeda na moeda da organização, não em real fixo.
-  const moeda = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
-  const [valores, setValores] = useState<Record<string, string>>({});
+  const currency = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
+  const [valuesLocal, setValues] = useState<Record<string, string>>({});
 
-  // Troca de recusa zera o formulário: um diálogo reaproveitado com os valores
-  // do card anterior pediria ao operador para confirmar dados que não são dele.
   useEffect(() => {
-    if (open) setValores({});
-  }, [open, recusa]);
+    if (open) setValues({});
+  }, [open, rejection]);
 
-  if (!recusa) return null;
+  if (!rejection) return null;
 
-  const campos = recusa.faltando;
+  const fields = rejection.faltando;
 
-  const valido = campos.every((campo) => {
-    if (campo.tipo === "boolean") return true;
-    // Campo `file`: o valor aqui é só a CONTAGEM de anexos, para liberar o botão.
-    if (campo.tipo === "file") return Number(valores[campo.chave] ?? 0) > 0;
-    const valor = (valores[campo.chave] ?? "").trim();
-    if (valor.length === 0) return false;
-    if (campo.tipo === "number" && Number.isNaN(Number(valor))) return false;
-    if (campo.tipo === "currency" && lerCampoDeMoeda(valor, moeda) === null) return false;
-    if (campo.tipo === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor)) return false;
-    if (campo.tipo === "url") {
+  const valid = fields.every((field) => {
+    if (field.tipo === "boolean") return true;
+    if (field.tipo === "file") return Number(valuesLocal[field.chave] ?? 0) > 0;
+    const valueLocal = (valuesLocal[field.chave] ?? "").trim();
+    if (valueLocal.length === 0) return false;
+    if (field.tipo === "number" && Number.isNaN(Number(valueLocal))) return false;
+    if (field.tipo === "currency" && lerCampoDeMoeda(valueLocal, currency) === null) return false;
+    if (field.tipo === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valueLocal)) return false;
+    if (field.tipo === "url") {
       try {
-        new URL(valor);
+        new URL(valueLocal);
       } catch {
         return false;
       }
@@ -104,35 +92,33 @@ export function CamposObrigatoriosDialog({
     return true;
   });
 
-  const confirmar = () => {
-    if (!valido || isPending) return;
+  const confirm = () => {
+    if (!valid || isPending) return;
     const customFields: Record<string, unknown> = {};
     let wonReason: string | undefined;
-    for (const campo of campos) {
-      const bruto = valores[campo.chave] ?? "";
-      const valor = bruto.trim();
-      // O anexo já foi gravado em `crm_lead_attachments` pelo upload, e é lá que
-      // o servidor confere; ele nunca vai em `custom_fields`.
-      if (campo.tipo === "file") continue;
-      if (campo.tipo === "boolean") {
-        customFields[campo.chave] = bruto === "true";
+    for (const fieldLocal of fields) {
+      const raw = valuesLocal[fieldLocal.chave] ?? "";
+      const valueLocal2 = raw.trim();
+      if (fieldLocal.tipo === "file") continue;
+      if (fieldLocal.tipo === "boolean") {
+        customFields[fieldLocal.chave] = raw === "true";
         continue;
       }
-      if (campo.tipo === "number") {
-        customFields[campo.chave] = Number(valor);
+      if (fieldLocal.tipo === "number") {
+        customFields[fieldLocal.chave] = Number(valueLocal2);
         continue;
       }
-      if (campo.tipo === "currency") {
-        customFields[campo.chave] = (lerCampoDeMoeda(valor, moeda) ?? 0) / 100;
+      if (fieldLocal.tipo === "currency") {
+        customFields[fieldLocal.chave] = (lerCampoDeMoeda(valueLocal2, currency) ?? 0) / 100;
         continue;
       }
-      if (campo.chave === CHAVE_DO_MOTIVO_DE_GANHO) {
-        wonReason = valor;
+      if (fieldLocal.chave === KEY_OF_REASON_OF_WON) {
+        wonReason = valueLocal2;
         continue;
       }
-      customFields[campo.chave] = valor;
+      customFields[fieldLocal.chave] = valueLocal2;
     }
-    onConfirmar({ customFields, ...(wonReason !== undefined ? { wonReason } : {}) });
+    onConfirm({ customFields, ...(wonReason !== undefined ? { wonReason } : {}) });
   };
 
   return (
@@ -148,63 +134,63 @@ export function CamposObrigatoriosDialog({
         </DialogHeader>
 
         <div className="space-y-3">
-          {campos.map((campo) => {
-            const nome = campo.chave === "won_reason" ? t("Win reason") : campo.rotulo;
-            const rotuloCampo = `${nome}${campo.tipo === "boolean" ? "" : " *"}`;
-            if (campo.tipo === "boolean") {
+          {fields.map((fieldLocal2) => {
+            const name = fieldLocal2.chave === "won_reason" ? t("Win reason") : fieldLocal2.rotulo;
+            const labelField = `${name}${fieldLocal2.tipo === "boolean" ? "" : " *"}`;
+            if (fieldLocal2.tipo === "boolean") {
               return (
-                <div key={campo.chave} className="flex items-center gap-2">
+                <div key={fieldLocal2.chave} className="flex items-center gap-2">
                   <input
-                    id={`campo-${campo.chave}`}
+                    id={`campo-${fieldLocal2.chave}`}
                     type="checkbox"
                     className="checkbox"
-                    checked={(valores[campo.chave] ?? "") === "true"}
+                    checked={(valuesLocal[fieldLocal2.chave] ?? "") === "true"}
                     onChange={(e) =>
-                      setValores((v) => ({
+                      setValues((v) => ({
                         ...v,
-                        [campo.chave]: e.target.checked ? "true" : "false",
+                        [fieldLocal2.chave]: e.target.checked ? "true" : "false",
                       }))
                     }
                   />
-                  <Label htmlFor={`campo-${campo.chave}`} className="text-sm">
-                    {rotuloCampo}
+                  <Label htmlFor={`campo-${fieldLocal2.chave}`} className="text-sm">
+                    {labelField}
                   </Label>
                 </div>
               );
             }
-            if (campo.tipo === "file") {
+            if (fieldLocal2.tipo === "file") {
               return (
                 <FileUploadCustomField
-                  key={campo.chave}
-                  fieldKey={campo.chave}
-                  label={nome}
+                  key={fieldLocal2.chave}
+                  fieldKey={fieldLocal2.chave}
+                  label={name}
                   required
-                  leadId={recusa.args.leadId}
+                  leadId={rejection.args.leadId}
                   onChange={(files) =>
-                    setValores((v) => ({ ...v, [campo.chave]: String(files.length) }))
+                    setValues((v) => ({ ...v, [fieldLocal2.chave]: String(files.length) }))
                   }
                 />
               );
             }
             if (
-              (campo.tipo === "select" || campo.tipo === "searchable_select") &&
-              campo.opcoes &&
-              campo.opcoes.length > 0
+              (fieldLocal2.tipo === "select" || fieldLocal2.tipo === "searchable_select") &&
+              fieldLocal2.opcoes &&
+              fieldLocal2.opcoes.length > 0
             ) {
               return (
-                <div key={campo.chave} className="space-y-1">
-                  <Label className="text-xs">{rotuloCampo}</Label>
+                <div key={fieldLocal2.chave} className="space-y-1">
+                  <Label className="text-xs">{labelField}</Label>
                   <Select
-                    value={valores[campo.chave] ?? ""}
-                    onValueChange={(valor) => setValores((v) => ({ ...v, [campo.chave]: valor }))}
+                    value={valuesLocal[fieldLocal2.chave] ?? ""}
+                    onValueChange={(valueLocal3) => setValues((v) => ({ ...v, [fieldLocal2.chave]: valueLocal3 }))}
                   >
-                    <SelectTrigger aria-label={nome}>
+                    <SelectTrigger aria-label={name}>
                       <SelectValue placeholder={t("Select…")} />
                     </SelectTrigger>
                     <SelectContent>
-                      {campo.opcoes.map((opcao) => (
-                        <SelectItem key={opcao.value} value={opcao.value}>
-                          {opcao.label}
+                      {fieldLocal2.opcoes.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -212,28 +198,28 @@ export function CamposObrigatoriosDialog({
                 </div>
               );
             }
-            if (campo.tipo === "textarea") {
+            if (fieldLocal2.tipo === "textarea") {
               return (
-                <div key={campo.chave} className="space-y-1">
-                  <Label className="text-xs">{rotuloCampo}</Label>
+                <div key={fieldLocal2.chave} className="space-y-1">
+                  <Label className="text-xs">{labelField}</Label>
                   <Textarea
-                    aria-label={nome}
-                    value={valores[campo.chave] ?? ""}
-                    onChange={(e) => setValores((v) => ({ ...v, [campo.chave]: e.target.value }))}
+                    aria-label={name}
+                    value={valuesLocal[fieldLocal2.chave] ?? ""}
+                    onChange={(e) => setValues((v) => ({ ...v, [fieldLocal2.chave]: e.target.value }))}
                   />
                 </div>
               );
             }
             return (
-              <div key={campo.chave} className="space-y-1">
-                <Label className="text-xs">{rotuloCampo}</Label>
+              <div key={fieldLocal2.chave} className="space-y-1">
+                <Label className="text-xs">{labelField}</Label>
                 <Input
-                  aria-label={nome}
-                  type={inputHtmlParaTipo(campo.tipo)}
-                  inputMode={campo.tipo === "currency" ? "decimal" : undefined}
-                  placeholder={campo.tipo === "currency" ? exemploDoCampoDeMoeda(moeda, 1250) : undefined}
-                  value={valores[campo.chave] ?? ""}
-                  onChange={(e) => setValores((v) => ({ ...v, [campo.chave]: e.target.value }))}
+                  aria-label={name}
+                  type={inputHtmlToType(fieldLocal2.tipo)}
+                  inputMode={fieldLocal2.tipo === "currency" ? "decimal" : undefined}
+                  placeholder={fieldLocal2.tipo === "currency" ? exemploDoCampoDeMoeda(currency, 1250) : undefined}
+                  value={valuesLocal[fieldLocal2.chave] ?? ""}
+                  onChange={(e) => setValues((v) => ({ ...v, [fieldLocal2.chave]: e.target.value }))}
                 />
               </div>
             );
@@ -244,7 +230,7 @@ export function CamposObrigatoriosDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
             {t("Cancel")}
           </Button>
-          <Button onClick={confirmar} disabled={!valido || isPending}>
+          <Button onClick={confirm} disabled={!valid || isPending}>
             {isPending ? t("Saving…") : t("Move now")}
           </Button>
         </DialogFooter>

@@ -14,14 +14,14 @@ import "@/lib/automation/actions/create-or-move-lead";
 import type { ActionCtx } from "@/lib/automation/types";
 import { ORG_ID, PIPE, etapa, funilRow, makeDb } from "@/tests/helpers/stages-db-double";
 
-const ETAPA = etapa({ id: "novo", name: "New", position: 1000 });
+const STAGE = etapa({ id: "novo", name: "New", position: 1000 });
 
-async function tituloCriadoPara(contato: {
+async function tituloCreatedTo(contact: {
   name: string | null;
   display_name: string | null;
   phone_number: string | null;
 }): Promise<unknown> {
-  const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }], pipelines: [funilRow({ id: PIPE, name: "Pipeline" })], stages: [ETAPA], leads: [] });
+  const db = makeDb({ contacts: [{ id: "contato-1", organization_id: ORG_ID }], pipelines: [funilRow({ id: PIPE, name: "Pipeline" })], stages: [STAGE], leads: [] });
   const ctx: ActionCtx = {
     admin: db.client as unknown as ActionCtx["admin"],
     organizationId: ORG_ID,
@@ -29,33 +29,33 @@ async function tituloCriadoPara(contato: {
     ruleName: "First contact",
     event: {} as ActionCtx["event"],
     requestId: "req-1",
-    context: { contact: { id: "contato-1", ...contato } },
+    context: { contact: { id: "contato-1", ...contact } },
   };
-  const resultado = await getAction("create_or_move_lead")!.execute(ctx, { pipeline_id: PIPE, stage_id: "novo" });
-  expect(resultado.status).toBe("success");
+  const result = await getAction("create_or_move_lead")!.execute(ctx, { pipeline_id: PIPE, stage_id: "novo" });
+  expect(result.status).toBe("success");
   expect(db.tabelas.crm_leads).toHaveLength(1);
   return db.tabelas.crm_leads[0]?.title;
 }
 
-describe("a automação titula o negócio pelo nome escolhido", () => {
-  it("o nome da ficha vence o do perfil do WhatsApp", async () => {
-    expect(await tituloCriadoPara({ name: "Kaio Gomes", display_name: "🌸 Kaio", phone_number: "+5531988887777" })).toBe(
+describe("automation titles the business by the chosen name", () => {
+  it("the name on the record beats the name on the WhatsApp profile", async () => {
+    expect(await tituloCreatedTo({ name: "Kaio Gomes", display_name: "🌸 Kaio", phone_number: "+5531988887777" })).toBe(
       "Kaio Gomes",
     );
   });
 
-  it("identificador técnico não vira título: cai no telefone", async () => {
-    // O fallback de quem GRAVA o título é o telefone — melhor que um código
-    // interno do WhatsApp e melhor que o genérico "Lead da automação".
+  it("technical identifier does not become a title: it ends up on the phone", async () => {
+
+
     expect(
-      await tituloCriadoPara({ name: null, display_name: "Contato 543134@lid", phone_number: "+5531988887777" }),
+      await tituloCreatedTo({ name: null, display_name: "Contato 543134@lid", phone_number: "+5531988887777" }),
     ).toBe("+5531988887777");
   });
 });
 
-/** O banco como `listaAgendamentos` o lê: uma consulta a `calendar_appointments`, encadeada. */
-function agendaCom(contacts: unknown): SupabaseClient {
-  const linha = {
+
+function calendarWith(contacts: unknown): SupabaseClient {
+  const row = {
     id: "ag-1",
     title: "Consultation",
     starts_at: "2026-09-20T13:00:00.000Z",
@@ -77,28 +77,28 @@ function agendaCom(contacts: unknown): SupabaseClient {
     in: () => chain,
     gte: () => chain,
     lt: () => chain,
-    then: (res: (v: unknown) => unknown) => Promise.resolve({ data: [linha], error: null }).then(res),
+    then: (res: (v: unknown) => unknown) => Promise.resolve({ data: [row], error: null }).then(res),
   };
   return { from: () => chain } as unknown as SupabaseClient;
 }
 
-async function nomeNaAgenda(contacts: unknown): Promise<string | null> {
-  const r = await listaAgendamentos(agendaCom(contacts), ORG_ID, { contactId: "contato-1", limite: 20 });
+async function nameInCalendar(contacts: unknown): Promise<string | null> {
+  const r = await listaAgendamentos(calendarWith(contacts), ORG_ID, { contactId: "contato-1", limite: 20 });
   if (!r.ok) throw new Error(`a listagem recusou: ${r.codigo}`);
   expect(r.agendamentos).toHaveLength(1);
   return r.agendamentos[0]!.contatoNome;
 }
 
-describe("a agenda chama o contato pelo nome escolhido", () => {
-  it("embed como OBJETO: o nome da ficha vence o do perfil do WhatsApp", async () => {
-    expect(await nomeNaAgenda({ name: "Kaio Gomes", display_name: "🌸 Kaio" })).toBe("Kaio Gomes");
+describe("the calendar calls the contact by the chosen name", () => {
+  it("embed as OBJECT: the name of the record beats that of the WhatsApp profile", async () => {
+    expect(await nameInCalendar({ name: "Kaio Gomes", display_name: "🌸 Kaio" })).toBe("Kaio Gomes");
   });
 
-  it("embed como ARRAY: identificador técnico não vira nome de gente", async () => {
-    expect(await nomeNaAgenda([{ name: null, display_name: "Contato 543134@lid" }])).toBeNull();
+  it("embed as ARRAY: technical identifier does not become a person's name", async () => {
+    expect(await nameInCalendar([{ name: null, display_name: "Contato 543134@lid" }])).toBeNull();
   });
 
-  it("sem nome na ficha, o do perfil do WhatsApp aparece — não some", async () => {
-    expect(await nomeNaAgenda([{ name: null, display_name: "Kaio" }])).toBe("Kaio");
+  it("without a name on the file, the name on the WhatsApp profile appears — it doesn’t disappear", async () => {
+    expect(await nameInCalendar([{ name: null, display_name: "Kaio" }])).toBe("Kaio");
   });
 });

@@ -1,4 +1,3 @@
-/** Disparo de template pela Cloud API — **a saída do gate `messaging_window`**. */
 import { buildComponents, missingSlots, type MetaSendComponent } from "./build-components";
 import {
   bindingState,
@@ -13,26 +12,14 @@ export interface SendTemplateInput {
   phoneNumberId: string;
   token: string;
   graphVersion: string;
-  /**
-   * Base da API, quando o canal NÃO é a Meta direta. Um parceiro
-   * Graph-compatível usa a MESMA Cloud API com outro host/token;
-   */
   graphBase?: string;
-  /** Destinatário em dígitos E.164, sem `+` — é o que a Graph API aceita. */
   to: string;
   binding: TemplateBinding;
-  /** A linha do espelho local. `null` = template não existe mais na Meta. */
   current: (CurrentTemplate & { components: unknown; parameter_format?: string | null }) | null;
 }
 
-/**
- * `sent` só existe quando a mensagem saiu. Qualquer outro desfecho carrega o MOTIVO —
- * um `false` mudo obrigaria o chamador a adivinhar se reconfigura, se escala ao humano …
- */
 export type SendTemplateResult =
   | { sent: true; externalId: string | null }
-  // `ok` NUNCA é motivo de falha — excluí-lo torna o switch do tradutor exaustivo
-  // por construção, em vez de exigir um `default` que engoliria caso novo em silêncio.
   | { sent: false; reason: Exclude<BindingState, "ok"> }
   | { sent: false; reason: "missing_values"; missing: string[] }
   | { sent: false; reason: "api_error"; code: number | null; message: string };
@@ -43,39 +30,31 @@ interface GraphResponse {
 }
 
 export async function sendTemplate(input: SendTemplateInput): Promise<SendTemplateResult> {
-  // 1) O bind ainda vale? Template editado na Meta desde a configuração manda 2 de 3
-  //    parâmetros e falha com 132000 — no disparo, com o lead esperando.
-  const estado = bindingState(input.binding, input.current);
-  if (estado !== "ok") return { sent: false, reason: estado };
+  const state = bindingState(input.binding, input.current);
+  if (state !== "ok") return { sent: false, reason: state };
 
-  const contrato = deriveTemplateContract({
+  const contract = deriveTemplateContract({
     name: input.binding.name,
     language: input.binding.language,
-    // `parameter_format` do espelho (#2659): é ele que liga o `parameter_name`
-    // nos parâmetros textuais de um template NAMED.
     ...(input.current!.parameter_format
       ? { parameter_format: input.current!.parameter_format }
       : {}),
     components: input.current!.components as never,
   });
 
-  // 2) Valores completos? `buildComponents` lança se faltar; perguntar antes deixa a
-  //    lista de faltantes acionável em vez de virar uma exceção genérica.
-  const faltando = missingSlots(contrato, input.binding.values);
-  if (faltando.length > 0) {
+  const missingLocal = missingSlots(contract, input.binding.values);
+  if (missingLocal.length > 0) {
     return {
       sent: false,
       reason: "missing_values",
-      missing: faltando.map((s) => s.key),
+      missing: missingLocal.map((s) => s.key),
     };
   }
 
   let components: MetaSendComponent[];
   try {
-    components = buildComponents(contrato, input.binding.values);
+    components = buildComponents(contract, input.binding.values);
   } catch (err) {
-    // Chegar aqui com `missingSlots` vazio significa defeito NOSSO de derivação, não
-    // erro do operador — por isso não vira `missing_values`.
     return {
       sent: false,
       reason: "api_error",
@@ -99,8 +78,6 @@ export async function sendTemplate(input: SendTemplateInput): Promise<SendTempla
       template: {
         name: input.binding.name,
         language: { code: input.binding.language },
-        // Template sem parâmetro nenhum NÃO leva `components` — mandar um array
-        // vazio é recusado pela Meta.
         ...(components.length > 0 ? { components } : {}),
       },
     }),
@@ -112,8 +89,6 @@ export async function sendTemplate(input: SendTemplateInput): Promise<SendTempla
       sent: false,
       reason: "api_error",
       code: body.error?.code ?? res.status,
-      // O `details` da Meta é o que diz QUAL parâmetro divergiu; sem ele o operador
-      // recebe "Parameter format does not match" e nenhuma pista.
       message: body.error?.error_data?.details ?? body.error?.message ?? `http_${res.status}`,
     };
   }

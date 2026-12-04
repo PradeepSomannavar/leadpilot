@@ -12,98 +12,88 @@ import { perfilDoPais } from "@/lib/legal/perfil-do-pais";
 
 interface Props {
   empresaId: string;
-  /** Chamado depois de gravar com sucesso. */
   onSalvo: () => void;
-  /** Botão da esquerda ("Cancelar" no diálogo da empresa, "Pular por agora" no passo 2 do cadastro). */
   rotuloSecundario: string;
   onSecundario: () => void;
-  /** Avisa o diálogo de fora, para ele não fechar (Esc, X) no meio da gravação. */
-  onSalvandoChange?: (salvando: boolean) => void;
+  onSalvandoChange?: (saving: boolean) => void;
 }
 
-/**
- * Pessoa nova com o contato dela (telefone/e-mail), já ligada à empresa. Uma
- * chamada só (`POST /api/v1/companies/:id/contatos`):
- */
 export function FormPessoaComContato({
-  empresaId,
-  onSalvo,
-  rotuloSecundario,
-  onSecundario,
-  onSalvandoChange,
+  empresaId: companyId,
+  onSalvo: onSaved,
+  rotuloSecundario: labelSecondary,
+  onSecundario: onSecondary,
+  onSalvandoChange: onSavingChange,
 }: Props) {
   const t = useT();
-  const perfil = perfilDoPais(useActiveOrg()?.country);
-  const [nome, setNome] = useState("");
-  const [vinculo, setVinculo] = useState<Vinculo>(VINCULO_VAZIO);
-  const [telefone, setTelefone] = useState("");
+  const profile = perfilDoPais(useActiveOrg()?.country);
+  const [name, setName] = useState("");
+  const [link, setLink] = useState<Vinculo>(VINCULO_VAZIO);
+  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [salvando, setSalvando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
+  const [savingLocal, setSaving] = useState(false);
+  const [errorLocal, setError] = useState<string | null>(null);
 
-  function mudaSalvando(v: boolean) {
-    setSalvando(v);
-    onSalvandoChange?.(v);
+  function changesSaving(v: boolean) {
+    setSaving(v);
+    onSavingChange?.(v);
   }
 
-  async function salvar(e: FormEvent) {
+  async function save(e: FormEvent) {
     e.preventDefault();
-    if (salvando || !nome.trim()) return;
-    mudaSalvando(true);
-    setErro(null);
+    if (savingLocal || !name.trim()) return;
+    changesSaving(true);
+    setError(null);
     try {
-      const res = await fetch(`/api/v1/companies/${empresaId}/contatos`, {
+      const res = await fetch(`/api/v1/companies/${companyId}/contatos`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          full_name: nome.trim(),
-          job_title: vinculo.job_title.trim() || null,
-          is_decision_maker: vinculo.is_decision_maker,
-          phone_number: telefone.trim() || undefined,
+          full_name: name.trim(),
+          job_title: link.job_title.trim() || null,
+          is_decision_maker: link.is_decision_maker,
+          phone_number: phone.trim() || undefined,
           email: email.trim() || undefined,
         }),
       });
       if (!res.ok) {
         const json = await res.json().catch(() => null);
-        // A frase útil ("Telefone deve ter DDD + número…") vem em `issues`; `message` é o genérico.
-        const campo = json?.error?.details?.issues?.[0]?.message as string | undefined;
-        // O servidor responde em português. As duas frases que este formulário
-        // provoca de verdade (e-mail inválido, telefone repetido) saem traduzidas …
-        const doServidor = campo || json?.error?.message;
-        const traduzidas: Record<string, string> = {
+        const field = json?.error?.details?.issues?.[0]?.message as string | undefined;
+        const ofServer = field || json?.error?.message;
+        const translated: Record<string, string> = {
           "E-mail inválido.": t("Invalid email."),
           "Já existe um contato com este telefone.": t("A contact with this phone number already exists."),
         };
-        setErro(doServidor ? (traduzidas[doServidor] ?? doServidor) : t("Couldn't save."));
+        setError(ofServer ? (translated[ofServer] ?? ofServer) : t("Couldn't save."));
         return;
       }
-      onSalvo();
+      onSaved();
     } finally {
-      mudaSalvando(false);
+      changesSaving(false);
     }
   }
 
   return (
-    <form onSubmit={(e) => void salvar(e)} className="grid gap-3">
+    <form onSubmit={(e) => void save(e)} className="grid gap-3">
       <div className="grid gap-1.5">
         <Label htmlFor="pc-nome">{t("Name")}</Label>
         <Input
           id="pc-nome"
           autoFocus
-          value={nome}
+          value={name}
           maxLength={200}
-          onChange={(e) => setNome(e.target.value)}
+          onChange={(e) => setName(e.target.value)}
         />
       </div>
-      <CamposDoVinculo valor={vinculo} onChange={setVinculo} />
+      <CamposDoVinculo valor={link} onChange={setLink} />
       <div className="grid gap-1.5">
         <Label htmlFor="pc-telefone">{t("Phone / WhatsApp")}</Label>
         <Input
           id="pc-telefone"
           inputMode="tel"
-          placeholder={perfil.telefoneExemplo}
-          value={telefone}
-          onChange={(e) => setTelefone(e.target.value)}
+          placeholder={profile.telefoneExemplo}
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
         />
       </div>
       <div className="grid gap-1.5">
@@ -118,17 +108,17 @@ export function FormPessoaComContato({
       <p className="text-xs text-muted-foreground">
         {t("Without a phone or email, only the person is registered, linked to the company.")}
       </p>
-      {erro ? (
+      {errorLocal ? (
         <p className="text-sm text-destructive" role="alert">
-          {erro}
+          {errorLocal}
         </p>
       ) : null}
       <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" onClick={onSecundario} disabled={salvando}>
-          {rotuloSecundario}
+        <Button type="button" variant="outline" onClick={onSecondary} disabled={savingLocal}>
+          {labelSecondary}
         </Button>
-        <Button type="submit" disabled={salvando || !nome.trim()}>
-          {salvando ? t("Saving…") : t("Save")}
+        <Button type="submit" disabled={savingLocal || !name.trim()}>
+          {savingLocal ? t("Saving…") : t("Save")}
         </Button>
       </div>
     </form>

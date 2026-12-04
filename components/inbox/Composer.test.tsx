@@ -2,10 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-/** O que o `useT()` real devolve: uma função `texto -> string`. */
-type Tradutor = (texto: string) => string;
+type Translator = (textLocal: string) => string;
 
-const DICIONARIO: Record<string, { es: string }> = {
+const DICTIONARY: Record<string, { es: string }> = {
   Responder: { es: "Reply" },
   "Nota interna": { es: "Internal note" },
   Enviar: { es: "Send" },
@@ -25,25 +24,23 @@ const DICIONARIO: Record<string, { es: string }> = {
   "Atendente": { es: "Agent" },
 };
 
-function fazTradutor(idioma: "pt_BR" | "es"): Tradutor {
-  return (texto) => {
-    if (idioma === "pt_BR") return texto;
-    return DICIONARIO[texto]?.es ?? texto;
+function doesTranslator(language: "pt_BR" | "es"): Translator {
+  return (textLocal2) => {
+    if (language === "pt_BR") return textLocal2;
+    return DICTIONARY[textLocal2]?.es ?? textLocal2;
   };
 }
 
-// `vi.mock` é hoisted para o topo do arquivo: os spies têm de nascer no mesmo
-// escopo, senão a factory enxerga a const antes da inicialização.
 const { sendMutate, noteMutate, toastWarning } = vi.hoisted(() => ({
   sendMutate: vi.fn(),
   noteMutate: vi.fn(),
   toastWarning: vi.fn(),
 }));
 
-let idioma: "pt_BR" | "es" = "pt_BR";
+let languageLocal: "pt_BR" | "es" = "pt_BR";
 
 vi.mock("@/hooks/i18n/useT", () => ({
-  useT: () => fazTradutor(idioma),
+  useT: () => doesTranslator(languageLocal),
 }));
 
 vi.mock("@/hooks/inbox/useSendMessage", () => ({
@@ -68,8 +65,6 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
   useMessageTemplates: () => ({ data: [], isLoading: false }),
-  // Sem grupo (#3245): a barra e o slash-menu são os de antes dos grupos, que é
-  // o caminho que estes casos medem.
   useGruposDeRespostas: () => ({ data: [] }),
 }));
 
@@ -83,8 +78,8 @@ vi.mock("@/lib/inbox/clipboard-image", () => ({
 
 vi.mock("@/lib/notifications/mentions", () => ({
   embutirMencoes: vi.fn((body: string) => body),
-  podarMencoesDaEdicao: vi.fn((_antes: string, _depois: string, m: unknown) => m),
-  podarMencoes: vi.fn((_texto: string, m: unknown) => m),
+  podarMencoesDaEdicao: vi.fn((_before: string, _after: string, m: unknown) => m),
+  podarMencoes: vi.fn((_text: string, m: unknown) => m),
   resolverMencao: vi.fn(() => null),
 }));
 
@@ -92,8 +87,6 @@ vi.mock("@/lib/messaging/contact-card", () => ({
   resolveSharedContact: vi.fn(),
 }));
 
-// Os filhos do compositor são render de tela: o que este teste mede é o corpo que
-// SAI do `handleSubmit`, então cada um vira um placeholder sem comportamento.
 vi.mock("@/components/inbox/composer/ReplyReviewPanel", () => ({
   ReplyReviewPanel: () => null,
 }));
@@ -147,28 +140,28 @@ function renderComposer(opts?: {
   );
 }
 
-async function enviarDigitando(texto: string, via: "botao" | "enter" = "botao") {
-  const campo = screen.getByRole("textbox");
-  fireEvent.change(campo, { target: { value: texto } });
+async function sendTyping(textLocal3: string, via: "botao" | "enter" = "botao") {
+  const field = screen.getByRole("textbox");
+  fireEvent.change(field, { target: { value: textLocal3 } });
   if (via === "botao") {
     await userEvent.click(screen.getByRole("button", { name: /Send/i }));
   } else {
-    fireEvent.keyDown(campo, { key: "Enter" });
+    fireEvent.keyDown(field, { key: "Enter" });
   }
 }
 
 beforeEach(() => {
-  idioma = "pt_BR";
+  languageLocal = "pt_BR";
   sendMutate.mockReset();
   noteMutate.mockReset();
   toastWarning.mockReset();
 });
 
-describe("curinga DIGITADO interpola no envio (#2891)", () => {
-  it("pt_BR: {{primeiro_nome}} digitado sai resolvido no corpo do POST", async () => {
+describe("TYPED wildcard interpolates on send (#2891)", () => {
+  it("pt_BR: typed {{primeiro_nome}} is resolved in the POST body", async () => {
     renderComposer({ contactName: "Rafael Melgaço" });
 
-    await enviarDigitando("Hi {{primeiro_nome}}, how are you?");
+    await sendTyping("Hi {{primeiro_nome}}, how are you?");
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
     expect(sendMutate.mock.calls[0]![0]).toMatchObject({
@@ -178,82 +171,82 @@ describe("curinga DIGITADO interpola no envio (#2891)", () => {
     });
   });
 
-  it("es: o mesmo texto digitado sai resolvido no corpo do POST", async () => {
-    idioma = "es";
+  it("es: the same typed text is resolved in the POST body", async () => {
+    languageLocal = "es";
     renderComposer({ contactName: "Rafael Melgaço" });
 
-    await enviarDigitando("Hi {{primeiro_nome}}, how are you?");
+    await sendTyping("Hi {{primeiro_nome}}, how are you?");
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
     expect(sendMutate.mock.calls[0]![0]).toMatchObject({ body: "Hi Rafael, how are you?" });
   });
 
-  it("{{nome}} digitado sai como o nome completo", async () => {
+  it("Typed {{nome}} resolves to the full name", async () => {
     renderComposer({ contactName: "Rafael Melgaço" });
 
-    await enviarDigitando("Falo com {{nome}}?");
+    await sendTyping("Falo com {{nome}}?");
 
     expect(sendMutate.mock.calls[0]![0]).toMatchObject({ body: "Falo com Rafael Melgaço?" });
   });
 
-  it("espaços e case na chave digitada também interpolam", async () => {
+  it("Spaces and case in a typed key also interpolate", async () => {
     renderComposer({ contactName: "Ana Paula" });
 
-    await enviarDigitando("Oi {{ Primeiro_Nome }}!");
+    await sendTyping("Oi {{ Primeiro_Nome }}!");
 
     expect(sendMutate.mock.calls[0]![0]).toMatchObject({ body: "Oi Ana!" });
   });
 
-  it("fallback do CRM para o canal (#2744): sem `name`, `display_name` resolve", async () => {
+  it("CRM fallback for the channel (#2744): without `name`, `display_name` resolves", async () => {
     renderComposer({ contactName: null, contactDisplayName: "Rafael Melgaço" });
 
-    await enviarDigitando("Oi {{primeiro_nome}}!");
+    await sendTyping("Oi {{primeiro_nome}}!");
 
     expect(sendMutate.mock.calls[0]![0]).toMatchObject({ body: "Oi Rafael!" });
   });
 
-  it("a tecla Enter interpola do MESMO jeito que o botão", async () => {
+  it("Enter interpolates in the SAME way as the button", async () => {
     renderComposer({ contactName: "Rafael Melgaço" });
 
-    await enviarDigitando("Hi {{primeiro_nome}}, how are you?", "enter");
+    await sendTyping("Hi {{primeiro_nome}}, how are you?", "enter");
 
     expect(sendMutate.mock.calls[0]![0]).toMatchObject({ body: "Hi Rafael, how are you?" });
   });
 });
 
-describe("o que o conserto NÃO muda (preservado, medido)", () => {
-  it("chave desconhecida digitada segue literal — não é problema de nome", async () => {
+describe("What the fix does NOT change — preserved and measured", () => {
+  it("An unknown typed key stays literal — not a name problem", async () => {
     renderComposer({ contactName: "Rafael Melgaço" });
 
-    await enviarDigitando("Cupom {{codigo}}");
+    await sendTyping("Cupom {{codigo}}");
 
     expect(sendMutate.mock.calls[0]![0]).toMatchObject({ body: "Cupom {{codigo}}" });
   });
 
-  it("contato SEM nome: a faixa do #2844 continua barrando o envio digitado", async () => {
+  it("A contact WITHOUT a name: the #2844 banner still blocks typed sending", async () => {
     renderComposer({ contactName: null, contactDisplayName: null });
 
-    await enviarDigitando("Hi {{primeiro_nome}}, how are you?");
+    await sendTyping("Hi {{primeiro_nome}}, how are you?");
 
     expect(sendMutate).not.toHaveBeenCalled();
     expect(screen.getByTestId("aviso-curinga-literal")).toBeInTheDocument();
   });
 
-  it("sem curinga nenhum o texto sai digitado, sem faixa e sem toast", async () => {
+  it("Without wildcards, typed text sends unchanged without a banner or toast", async () => {
     renderComposer({ contactName: "Rafael Melgaço" });
 
-    await enviarDigitando("Oi, tudo bem?");
+    await sendTyping("Oi, tudo bem?");
 
     expect(sendMutate.mock.calls[0]![0]).toMatchObject({ body: "Oi, tudo bem?" });
     expect(screen.queryByTestId("aviso-curinga-literal")).not.toBeInTheDocument();
     expect(toastWarning).not.toHaveBeenCalled();
   });
 
-  it("o campo volta ao literal no restoreOnError — o que o atendente digitou é o que resta", async () => {
+  it("The field returns to the literal on restoreOnError — what the attendant typed remains", async () => {
     sendMutate.mockImplementation((_payload: unknown, opts: { onError: () => void }) => opts.onError());
     renderComposer({ contactName: "Rafael Melgaço" });
 
-    await enviarDigitando("Hi {{primeiro_nome}}, how are you?");
+    await sendTyping("Hi {{primeiro_nome}}, how are you?");
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
     expect((screen.getByLabelText("Message") as HTMLTextAreaElement).value).toBe(
@@ -261,7 +254,7 @@ describe("o que o conserto NÃO muda (preservado, medido)", () => {
     );
   });
 
-  it("nota interna não interpola — ela não vai ao cliente", async () => {
+  it("An internal note does not interpolate — it does not go to the customer", async () => {
     renderComposer({ contactName: "Rafael Melgaço" });
 
     await userEvent.click(screen.getByText("Internal note"));
@@ -278,7 +271,7 @@ describe("o que o conserto NÃO muda (preservado, medido)", () => {
     expect(sendMutate).not.toHaveBeenCalled();
   });
 
-  it("texto digitado numa conversa e enviado noutra leva o nome do contato de DESTINO", async () => {
+  it("Text typed in one conversation and sent in another uses the DESTINATION contact name", async () => {
     const { rerender } = renderComposer({ contactName: "Rafael Melgaço" });
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Oi {{primeiro_nome}}" } });
 
@@ -290,62 +283,62 @@ describe("o que o conserto NÃO muda (preservado, medido)", () => {
   });
 });
 
-describe("Enter no toque quebra linha; quem envia é o botão (F2)", () => {
+describe("Enter on touch inserts a newline; the button sends (F2)", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  function ponteiro(grosso: boolean) {
+  function pointer(coarse: boolean) {
     vi.stubGlobal(
       "matchMedia",
-      (q: string) => ({ matches: grosso && q.includes("coarse"), media: q }) as MediaQueryList,
+      (q: string) => ({ matches: coarse && q.includes("coarse"), media: q }) as MediaQueryList,
     );
   }
 
-  it("ponteiro grosso: Enter NÃO envia e não é cancelado (o navegador quebra a linha)", () => {
-    ponteiro(true);
+  it("Coarse pointer: Enter does NOT send and is not canceled — the browser inserts a newline", () => {
+    pointer(true);
     renderComposer({ contactName: "Rafael Melgaço" });
-    const campo = screen.getByRole("textbox");
-    fireEvent.change(campo, { target: { value: "linha 1" } });
-    const naoCancelado = fireEvent.keyDown(campo, { key: "Enter" });
-    expect(naoCancelado).toBe(true);
+    const fieldLocal = screen.getByRole("textbox");
+    fireEvent.change(fieldLocal, { target: { value: "linha 1" } });
+    const notCanceled = fireEvent.keyDown(fieldLocal, { key: "Enter" });
+    expect(notCanceled).toBe(true);
     expect(sendMutate).not.toHaveBeenCalled();
   });
 
-  it("ponteiro grosso + Ctrl+Enter ou Cmd+Enter envia", () => {
-    ponteiro(true);
+  it("Coarse pointer + Ctrl+Enter or Cmd+Enter sends", () => {
+    pointer(true);
     renderComposer({ contactName: "Rafael Melgaço" });
-    const campo = screen.getByRole("textbox");
-    fireEvent.change(campo, { target: { value: "oi" } });
-    fireEvent.keyDown(campo, { key: "Enter", ctrlKey: true });
-    fireEvent.change(campo, { target: { value: "de novo" } });
-    fireEvent.keyDown(campo, { key: "Enter", metaKey: true });
+    const fieldLocal2 = screen.getByRole("textbox");
+    fireEvent.change(fieldLocal2, { target: { value: "oi" } });
+    fireEvent.keyDown(fieldLocal2, { key: "Enter", ctrlKey: true });
+    fireEvent.change(fieldLocal2, { target: { value: "de novo" } });
+    fireEvent.keyDown(fieldLocal2, { key: "Enter", metaKey: true });
     expect(sendMutate).toHaveBeenCalledTimes(2);
   });
 
-  it("ponteiro fino: Enter continua enviando, como sempre", () => {
-    ponteiro(false);
+  it("Fine pointer: Enter still sends as before", () => {
+    pointer(false);
     renderComposer({ contactName: "Rafael Melgaço" });
-    const campo = screen.getByRole("textbox");
-    fireEvent.change(campo, { target: { value: "oi" } });
-    const naoCancelado = fireEvent.keyDown(campo, { key: "Enter" });
-    expect(naoCancelado).toBe(false);
+    const fieldLocal3 = screen.getByRole("textbox");
+    fireEvent.change(fieldLocal3, { target: { value: "oi" } });
+    const notCanceledLocal = fireEvent.keyDown(fieldLocal3, { key: "Enter" });
+    expect(notCanceledLocal).toBe(false);
     expect(sendMutate).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("campo e alvos pensados para o toque (F2)", () => {
-  it("o campo usa 16px abaixo do md (o iPhone não amplia a página) e 44px de altura", () => {
+describe("Field and targets designed for touch (F2)", () => {
+  it("The field uses 16px below md to prevent iPhone zoom and has 44px height", () => {
     renderComposer({ contactName: "Rafael Melgaço" });
-    const campo = screen.getByRole("textbox");
-    expect(campo.className).toMatch(/(^|\s)text-base(\s|$)/);
-    expect(campo.className).toContain("md:text-sm");
-    expect(campo.className).toMatch(/(^|\s)min-h-11(\s|$)/);
+    const fieldLocal4 = screen.getByRole("textbox");
+    expect(fieldLocal4.className).toMatch(/(^|\s)text-base(\s|$)/);
+    expect(fieldLocal4.className).toContain("md:text-sm");
+    expect(fieldLocal4.className).toMatch(/(^|\s)min-h-11(\s|$)/);
   });
 
-  it("o botão Enviar não fixa h-9: herda os 44px do size=icon abaixo do lg", () => {
+  it("The send button does not fix h-9: it inherits 44px from size=icon below lg", () => {
     renderComposer({ contactName: "Rafael Melgaço" });
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "oi" } });
-    const enviar = screen.getByRole("button", { name: /Send/i });
-    expect(enviar.className).not.toMatch(/(^|\s)h-9(\s|$)/);
-    expect(enviar.className).toContain("h-11");
+    const send = screen.getByRole("button", { name: /Send/i });
+    expect(send.className).not.toMatch(/(^|\s)h-9(\s|$)/);
+    expect(send.className).toContain("h-11");
   });
 });

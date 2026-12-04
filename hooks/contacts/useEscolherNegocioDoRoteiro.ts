@@ -4,7 +4,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 
-/** A ESCOLHA do negócio desta execução (#3363), feita por uma pessoa da equipe. */
 export function useEscolherNegocioDoRoteiro(contactId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -18,8 +17,6 @@ export function useEscolherNegocioDoRoteiro(contactId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["contact", contactId, "roteiros"] });
     },
-    // Quem não é gestor vê a escolha na ficha e no painel da conversa, e a rota
-    // é manager+: sem isto, o 403 (ou o 409 de roteiro que acabou) sumia calado.
     onError: showApiError,
   });
 }

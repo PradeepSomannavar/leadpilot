@@ -3,30 +3,30 @@ import { NextRequest } from "next/server";
 
 const SIGNED_URL = "https://storage.example/assinada?token=abc";
 
-let contatoRow: { avatar_storage_path: string | null; is_anonimizado: boolean } | null = null;
-let orgAtiva: { orgId: string; org_status: string } | null = { orgId: "org-1", org_status: "active" };
-let erroDeAssinatura: { message: string } | null = null;
+let contactRow: { avatar_storage_path: string | null; is_anonimizado: boolean } | null = null;
+let orgActive: { orgId: string; org_status: string } | null = { orgId: "org-1", org_status: "active" };
+let errorOfSignature: { message: string } | null = null;
 
-// A assinatura tipada importa: o teste do TTL lê o 2º argumento que o handler
-// passou, e com `vi.fn(async () => ...)` esse índice não existe no tipo.
-const createSignedUrl = vi.fn(async (_caminho: string, _ttlSegundos: number) =>
-  erroDeAssinatura
-    ? { data: null, error: erroDeAssinatura }
+
+
+const createSignedUrl = vi.fn(async (path: string, ttl_seconds: number) =>
+  errorOfSignature
+    ? { data: null, error: errorOfSignature }
     : { data: { signedUrl: SIGNED_URL }, error: null },
 );
 
-/** Imita o query builder do PostgREST: encadeável, resolve no `maybeSingle()`. */
+
 function chain(): Record<string, unknown> {
   const proxy: Record<string, unknown> = new Proxy(
     {},
     {
-      get(_t, prop) {
+      get(t, prop) {
         if (prop === "maybeSingle" || prop === "single") {
           return async () => ({
-            data: contatoRow
+            data: contactRow
               ? {
-                  avatar_storage_path: contatoRow.avatar_storage_path,
-                  is_anonymized: contatoRow.is_anonimizado,
+                  avatar_storage_path: contactRow.avatar_storage_path,
+                  is_anonymized: contactRow.is_anonimizado,
                 }
               : null,
             error: null,
@@ -42,10 +42,10 @@ function chain(): Record<string, unknown> {
 vi.mock("@/lib/auth/server", () => ({
   mfaEmDivida: vi.fn(async () => false),
   loadAuthUser: async () => ({ id: "user-1" }),
-  orgAtivaSemPortao: async () => orgAtiva,
+  orgAtivaSemPortao: async () => orgActive,
 }));
 
-// Cliente de sessão da nova conferência RLS; a autorização tem teste próprio na rota.
+
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ from: () => ({ select: () => chain() }) }),
 }));
@@ -59,7 +59,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 const { GET } = await import("@/app/api/v1/contacts/[id]/avatar/route");
 
-function chamar(id = "contato-1") {
+function call(id = "contato-1") {
   return GET(new NextRequest(`http://localhost/api/v1/contacts/${id}/avatar`), {
     params: Promise.resolve({ id }),
   });
@@ -67,69 +67,69 @@ function chamar(id = "contato-1") {
 
 describe("GET /api/v1/contacts/{id}/avatar — cache do redirect", () => {
   beforeEach(() => {
-    contatoRow = { avatar_storage_path: "org-1/avatars/contato-1.jpg", is_anonimizado: false };
-    orgAtiva = { orgId: "org-1", org_status: "active" };
-    erroDeAssinatura = null;
+    contactRow = { avatar_storage_path: "org-1/avatars/contato-1.jpg", is_anonimizado: false };
+    orgActive = { orgId: "org-1", org_status: "active" };
+    errorOfSignature = null;
     createSignedUrl.mockClear();
   });
 
-  it("responde 307 para a URL assinada", async () => {
-    const res = await chamar();
-    expect(res.status).toBe(307);
-    expect(res.headers.get("Location")).toBe(SIGNED_URL);
+  it("responds 307 to signed URL", async () => {
+    const response = await call();
+    expect(response.status).toBe(307);
+    expect(response.headers.get("Location")).toBe(SIGNED_URL);
   });
 
-  it("manda Cache-Control — sem isso a lista refaz a rota inteira por foto a cada render", async () => {
-    const res = await chamar();
-    const cc = res.headers.get("Cache-Control");
+  it("send Cache-Control — without this the list retraces the entire route per photo with each render", async () => {
+    const response = await call();
+    const cc = response.headers.get("Cache-Control");
 
     expect(cc, "o 307 precisa de Cache-Control ou o browser não guarda nada").toBeTruthy();
     expect(cc).toMatch(/max-age=\d+/);
     expect(Number(/max-age=(\d+)/.exec(cc ?? "")?.[1])).toBeGreaterThan(0);
   });
 
-  it("marca o cache como private — a autorização é por organização da sessão", async () => {
-    const res = await chamar();
-    const cc = res.headers.get("Cache-Control") ?? "";
+  it("marks the cache as private — authorization is by session organization", async () => {
+    const response = await call();
+    const cc = response.headers.get("Cache-Control") ?? "";
 
     expect(cc, "cache compartilhado serviria a foto de um tenant a outro").toContain("private");
     expect(cc).not.toContain("public");
   });
 
-  it("expira o cache ANTES da assinatura, senão o redirect guardado aponta pra URL vencida", async () => {
-    const res = await chamar();
-    const maxAge = Number(/max-age=(\d+)/.exec(res.headers.get("Cache-Control") ?? "")?.[1]);
+  it("the cache expires BEFORE signing, otherwise the saved redirect points to the expired URL", async () => {
+    const response = await call();
+    const maxAge = Number(/max-age=(\d+)/.exec(response.headers.get("Cache-Control") ?? "")?.[1]);
 
-    // A vida da assinatura é o argumento passado ao createSignedUrl pelo próprio
-    // handler — lido dele, não copiado, para o teste não descolar da constante.
-    const ttlAssinatura = createSignedUrl.mock.calls[0]?.[1];
 
-    expect(ttlAssinatura, "o handler precisa ter assinado a URL").toBeDefined();
-    expect(ttlAssinatura ?? 0).toBeGreaterThan(0);
-    expect(maxAge).toBeLessThan(ttlAssinatura ?? 0);
+
+    const ttlSignature = createSignedUrl.mock.calls[0]?.[1];
+
+    expect(ttlSignature, "o handler precisa ter assinado a URL").toBeDefined();
+    expect(ttlSignature ?? 0).toBeGreaterThan(0);
+    expect(maxAge).toBeLessThan(ttlSignature ?? 0);
   });
 
-  it("não cacheia o 404 de contato sem foto", async () => {
-    contatoRow = { avatar_storage_path: null, is_anonimizado: false };
-    const res = await chamar();
+  it("does not cache the 404 of contact without photo", async () => {
+    contactRow = { avatar_storage_path: null, is_anonimizado: false };
+    const response = await call();
 
-    expect(res.status).toBe(404);
-    expect(res.headers.get("Cache-Control") ?? "").not.toMatch(/max-age=[1-9]/);
+    expect(response.status).toBe(404);
+    expect(response.headers.get("Cache-Control") ?? "").not.toMatch(/max-age=[1-9]/);
   });
 
-  it("não cacheia o 404 de contato anonimizado — anonimização é irreversível", async () => {
-    contatoRow = { avatar_storage_path: "org-1/avatars/contato-1.jpg", is_anonimizado: true };
-    const res = await chamar();
+  it("does not cache the 404 of an anonymized contact — anonymization is irreversible", async () => {
+    contactRow = { avatar_storage_path: "org-1/avatars/contato-1.jpg", is_anonimizado: true };
+    const response = await call();
 
-    expect(res.status).toBe(404);
-    expect(res.headers.get("Cache-Control") ?? "").not.toMatch(/max-age=[1-9]/);
+    expect(response.status).toBe(404);
+    expect(response.headers.get("Cache-Control") ?? "").not.toMatch(/max-age=[1-9]/);
   });
 
-  it("não cacheia quando a assinatura falha", async () => {
-    erroDeAssinatura = { message: "storage indisponível" };
-    const res = await chamar();
+  it("does not cache when subscription fails", async () => {
+    errorOfSignature = { message: "storage indisponível" };
+    const response = await call();
 
-    expect(res.status).toBe(404);
-    expect(res.headers.get("Cache-Control") ?? "").not.toMatch(/max-age=[1-9]/);
+    expect(response.status).toBe(404);
+    expect(response.headers.get("Cache-Control") ?? "").not.toMatch(/max-age=[1-9]/);
   });
 });

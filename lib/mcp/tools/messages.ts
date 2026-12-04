@@ -79,8 +79,8 @@ export const crmSendWhatsappMessage: McpToolDefinition<typeof inputShape> = {
 
     // Freio anti-ban do número: o MCP é sempre token, e o teto de chamadas
     // (`lib/mcp/rate-limit.ts`) não sabe de warm-up nem de teto diário do número.
-    const ritmo = await depsDoRitmo(createAdminClient());
-    const segurado = await segurarEnvioPorToken(ritmo, {
+    const pacing = await depsDoRitmo(createAdminClient());
+    const reserved = await segurarEnvioPorToken(pacing, {
       organizationId: ctx.organizationId,
       conversationId: parsed.conversation_id,
       requestId: ctx.requestId,
@@ -95,7 +95,7 @@ export const crmSendWhatsappMessage: McpToolDefinition<typeof inputShape> = {
       },
       parsed,
     );
-    await registrarEnvioPorToken(ritmo, ctx.organizationId, segurado, message.status);
+    await registrarEnvioPorToken(pacing, ctx.organizationId, reserved, message.status);
 
     const response = {
       message_id: message.id,
@@ -177,7 +177,7 @@ export const crmSendMaterial: McpToolDefinition<typeof materialInputShape> = {
 
     // `agentId: null` — esta chamada é da ORGANIZAÇÃO (token), não de um agente
     // em turno: a lista `crm_materiais_do_agente` não se aplica a ela.
-    const preparado = await prepararMaterialDaEmpresa(
+    const prepared = await prepararMaterialDaEmpresa(
       pool,
       copiarMaterialNoStorage({
         warn: (msg, fields) => console.warn(`[mcp.send_material] ${msg}`, fields ?? {}),
@@ -196,10 +196,10 @@ export const crmSendMaterial: McpToolDefinition<typeof materialInputShape> = {
         clientePediu: true,
       },
     );
-    if (!preparado.ok) throw new Error(preparado.code);
+    if (!prepared.ok) throw new Error(prepared.code);
 
-    const ritmo = await depsDoRitmo(createAdminClient());
-    const segurado = await segurarEnvioPorToken(ritmo, {
+    const pacing = await depsDoRitmo(createAdminClient());
+    const reserved = await segurarEnvioPorToken(pacing, {
       organizationId: ctx.organizationId,
       conversationId: input.conversation_id,
       requestId: ctx.requestId,
@@ -215,24 +215,24 @@ export const crmSendMaterial: McpToolDefinition<typeof materialInputShape> = {
       },
       {
         conversation_id: input.conversation_id,
-        type: preparado.anexo.type,
-        media_storage_path: preparado.anexo.storagePath,
-        media_mime: preparado.anexo.mime,
-        ...(preparado.anexo.filename ? { media_filename: preparado.anexo.filename } : {}),
+        type: prepared.anexo.type,
+        media_storage_path: prepared.anexo.storagePath,
+        media_mime: prepared.anexo.mime,
+        ...(prepared.anexo.filename ? { media_filename: prepared.anexo.filename } : {}),
         ...(input.body ? { body: input.body } : {}),
         // O id no metadata é o que faz o freio de reenvio contar esta saída.
-        metadata: { material_id: preparado.material.id },
+        metadata: { material_id: prepared.material.id },
       },
     );
-    await registrarEnvioPorToken(ritmo, ctx.organizationId, segurado, message.status);
+    await registrarEnvioPorToken(pacing, ctx.organizationId, reserved, message.status);
 
     const response = {
       message_id: message.id,
       status: message.status,
       external_id: message.external_id,
       sent_at: message.sent_at,
-      material_id: preparado.material.id,
-      material_nome: preparado.material.nome,
+      material_id: prepared.material.id,
+      material_nome: prepared.material.nome,
     };
 
     if (input.idempotency_key) {

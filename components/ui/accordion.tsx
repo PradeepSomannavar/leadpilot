@@ -5,15 +5,14 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { CaretDown } from "@/lib/ui/icons";
 
-/** Acordeão de LISTA — um item aberto por vez. */
-interface ContextoDoAcordeao {
+interface ContextOfAccordion {
   aberto: string | null;
-  alternar: (valor: string) => void;
+  alternar: (valueLocal: string) => void;
 }
 
-const Ctx = React.createContext<ContextoDoAcordeao | null>(null);
+const Ctx = React.createContext<ContextOfAccordion | null>(null);
 
-function useAcordeao(): ContextoDoAcordeao {
+function useAccordion(): ContextOfAccordion {
   const ctx = React.useContext(Ctx);
   if (!ctx) throw new Error("<AccordionItem> must be inside <Accordion>");
   return ctx;
@@ -25,19 +24,18 @@ export function Accordion({
   className,
   children,
 }: {
-  /** O `value` do item aberto, ou `null` com todos fechados. */
   value: string | null;
-  onValueChange: (valor: string | null) => void;
+  onValueChange: (valueLocal2: string | null) => void;
   className?: string;
   children: React.ReactNode;
 }) {
-  const alternar = React.useCallback(
-    (valor: string) => onValueChange(value === valor ? null : valor),
+  const toggle = React.useCallback(
+    (valueLocal3: string) => onValueChange(value === valueLocal3 ? null : valueLocal3),
     [onValueChange, value],
   );
-  const contexto = React.useMemo(() => ({ aberto: value, alternar }), [alternar, value]);
+  const context = React.useMemo(() => ({ aberto: value, alternar: toggle }), [toggle, value]);
   return (
-    <Ctx.Provider value={contexto}>
+    <Ctx.Provider value={context}>
       <ul className={cn("flex flex-col gap-2", className)}>{children}</ul>
     </Ctx.Provider>
   );
@@ -50,29 +48,25 @@ export function AccordionItem({
   className,
   contentClassName,
 }: {
-  /** Identidade do item dentro do `Accordion` — o id da linha, não o índice. */
   value: string;
-  /** O que fica sempre visível no cabeçalho: título, selos, data. */
   summary: React.ReactNode;
   children: React.ReactNode;
   className?: string;
   contentClassName?: string;
 }) {
-  const { aberto, alternar } = useAcordeao();
-  // `useId` e não `${value}`: o id do DOM não pode colidir com outro acordeão
-  // na mesma página nem depender de o id de negócio ser válido em HTML.
-  const idDoBotao = React.useId();
-  const idDoPainel = React.useId();
-  const expandido = aberto === value;
+  const { aberto: open, alternar: toggleLocal } = useAccordion();
+  const idOfButton = React.useId();
+  const idOfPanel = React.useId();
+  const expanded = open === value;
 
   return (
     <li className={cn("rounded-md border border-border/60 text-sm", className)}>
       <button
         type="button"
-        id={idDoBotao}
-        aria-expanded={expandido}
-        aria-controls={idDoPainel}
-        onClick={() => alternar(value)}
+        id={idOfButton}
+        aria-expanded={expanded}
+        aria-controls={idOfPanel}
+        onClick={() => toggleLocal(value)}
         className="flex w-full items-start gap-2 rounded-md p-3 text-left hover:bg-accent-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{summary}</span>
@@ -80,15 +74,15 @@ export function AccordionItem({
           aria-hidden
           className={cn(
             "mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform",
-            expandido && "rotate-180",
+            expanded && "rotate-180",
           )}
         />
       </button>
-      {expandido ? (
+      {expanded ? (
         <div
-          id={idDoPainel}
+          id={idOfPanel}
           role="region"
-          aria-labelledby={idDoBotao}
+          aria-labelledby={idOfButton}
           className={cn("flex flex-col gap-2 border-t border-border/60 p-3", contentClassName)}
         >
           {children}

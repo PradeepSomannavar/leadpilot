@@ -11,39 +11,39 @@ import {
   lerDiagnostico,
 } from "@/lib/contacts/diagnostico-do-contato";
 
-const RAIZ = join(__dirname, "..", "..");
-const baseline = readFileSync(join(RAIZ, "supabase", "baseline.sql"), "utf8");
+const ROOT = join(__dirname, "..", "..");
+const baseline = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
 
-function ultimaDefinicao(cabeca: string, fim: string): string {
-  const i = baseline.toLowerCase().lastIndexOf(cabeca.toLowerCase());
-  expect(i, `não achei "${cabeca}" no baseline`).toBeGreaterThanOrEqual(0);
-  return baseline.slice(i, baseline.indexOf(fim, i) + fim.length);
+function lastDefinition(head: string, end: string): string {
+  const i = baseline.toLowerCase().lastIndexOf(head.toLowerCase());
+  expect(i, `não achei "${head}" no baseline`).toBeGreaterThanOrEqual(0);
+  return baseline.slice(i, baseline.indexOf(end, i) + end.length);
 }
 
-describe("a anonimização apaga o diagnóstico da ficha", () => {
-  it("⭐ a função do gatilho (última definição) troca o custom_fields INTEIRO por {}", () => {
-    const corpo = ultimaDefinicao(
+describe("anonymization erases the diagnosis from the record", () => {
+  it("⭐ the trigger function (last definition) exchanges the ENTIRE custom_fields for {}", () => {
+    const body = lastDefinition(
       "create or replace function public.fn_contato_anonimizado_limpa_campos_personalizados",
       "$$;",
     ).replace(/\s+/g, " ");
-    expect(corpo).toContain("new.custom_fields := '{}'::jsonb;");
-    // Um apagador por lista de chaves (`custom_fields - 'x'`) deixaria de fora
-    // toda chave que não estivesse na lista — o diagnóstico incluído.
-    expect(corpo).not.toMatch(/custom_fields\s*-\s*'/);
+    expect(body).toContain("new.custom_fields := '{}'::jsonb;");
+
+
+    expect(body).not.toMatch(/custom_fields\s*-\s*'/);
   });
 
-  it("o gatilho dispara quando o contato vira anonimizado", () => {
-    const gatilho = ultimaDefinicao(
+  it("the trigger fires when the contact becomes anonymized", () => {
+    const trigger = lastDefinition(
       "create trigger trg_contacts_anonimizado_limpa_custom_fields",
       ";",
     ).replace(/\s+/g, " ");
-    expect(gatilho).toContain("before update of is_anonymized on public.contacts");
-    expect(gatilho).toContain("new.is_anonymized = true");
-    expect(gatilho).toContain("fn_contato_anonimizado_limpa_campos_personalizados()");
+    expect(trigger).toContain("before update of is_anonymized on public.contacts");
+    expect(trigger).toContain("new.is_anonymized = true");
+    expect(trigger).toContain("fn_contato_anonimizado_limpa_campos_personalizados()");
   });
 
-  it("⭐ toda chave do diagnóstico é gravada DENTRO de custom_fields", () => {
-    const gravado = aplicarDiagnostico(
+  it("⭐ every diagnostic key is saved INSIDE custom_fields", () => {
+    const recorded = aplicarDiagnostico(
       {},
       { segmento: "", cnpj: "", resumo: "", oferta: "", observacoes: "" },
       {
@@ -55,18 +55,18 @@ describe("a anonimização apaga o diagnóstico da ficha", () => {
       },
       autoriaDoUsuario("22222222-2222-4222-8222-222222222222"),
     );
-    // Todas as chaves do esquema saem no objeto que vai para `custom_fields`.
-    expect(Object.keys(gravado).sort()).toEqual(Object.values(CHAVES_DO_DIAGNOSTICO).sort());
-    // E nenhuma delas é coluna: o baseline não declara nenhum desses nomes,
-    // nem no corpo do dump (`"nome" tipo`) nem num apêndice (`add column`).
-    for (const chave of Object.values(CHAVES_DO_DIAGNOSTICO)) {
-      expect(baseline, `"${chave}" virou coluna no baseline`).not.toMatch(
-        new RegExp(`(^\\s+"${chave}" |add column (if not exists )?"?${chave}"?\\s)`, "im"),
+
+    expect(Object.keys(recorded).sort()).toEqual(Object.values(CHAVES_DO_DIAGNOSTICO).sort());
+
+
+    for (const key of Object.values(CHAVES_DO_DIAGNOSTICO)) {
+      expect(baseline, `"${key}" virou coluna no baseline`).not.toMatch(
+        new RegExp(`(^\\s+"${key}" |add column (if not exists )?"?${key}"?\\s)`, "im"),
       );
     }
   });
 
-  it("o custom_fields de um anonimizado ({}) deixa a aba vazia", () => {
+  it("the custom_fields of an anonymized ({}) leaves the tab empty", () => {
     expect(diagnosticoVazio(lerDiagnostico({}))).toBe(true);
   });
 });

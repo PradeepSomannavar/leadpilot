@@ -1,26 +1,26 @@
 ---
-title: Spec Técnica 03 — Canal WhatsApp via WAHA Plus
+title: Technical Spec 03 — Channel WhatsApp via WAHA Plus
 parent: 03-prd-whatsapp-waha.md
 depends_on: 01-spec-platform-base.md, 02-spec-customer-360.md
 version: 0.1
-status: em revisão
+status: under review
 date: 2026-04-28
 owner: Rafael Melgaço
 referencia_arquitetural: docs/research/reference-synthesis.md
 related_rules: T-07, W-01, W-02, W-03, W-04, W-05, W-06, W-07, W-08, W-09, W-10, W-11, W-12, AT-07
 ---
 
-# Spec Técnica 03 — Canal WhatsApp via WAHA Plus
+# Technical Spec 03 — Channel WhatsApp via WAHA Plus
 
-> Especificação de implementação do canal WhatsApp. Toda decisão arquitetural já foi tomada nos PRDs; aqui virou DDL Postgres, código TypeScript, configuração de container, fluxo de cron e runbooks. Esse documento é o contrato técnico que o squad implementa sem precisar voltar pra discussão de produto.
+> Channel implementation specification WhatsApp. Every architectural decision has already been made in PRDs; here it became DDL Postgres, code TypeScript, container configuration, cron flow and runbooks. This document is the technical contract that the squad implements without having to return to the product discussion.
 
 ---
 
-## 1. Visão Geral
+## 1. Overview
 
-### 1.1 Posição na arquitetura
+### 1.1 Position in architecture
 
-Esta spec implementa o **Sub-PRD 03**. Materializa, em código e schema, as 12 regras de negócio do domínio WhatsApp (W-01 a W-12), mais T-07 (`webhook_path_token` único global) e AT-07 (chunking de texto >4096). Toda decisão diferida pra Spec na §9 do PRD-03 é resolvida aqui.
+This spec implements **Sub-PRD 03**. It materializes, in code and schema, the 12 business rules of the domain WhatsApp (W-01 to W-12), plus T-07 (`webhook_path_token` single global) and AT-07 (text chunking >4096). Any decision deferred to Spec in §9 of PRD-03 is resolved here.
 
 Componentes envolvidos:
 
@@ -49,20 +49,20 @@ Componentes envolvidos:
 └─────────────────────┘         └─────────────────────┘         
 ```
 
-### 1.2 Decisões fechadas nesta spec
+### 1.2 Closed decisions in this spec
 
-1. **Roteamento webhook**: path-token assinado (UUIDv4) em vez de subdomain — `POST /api/wa/webhook/:webhook_path_token`. Atende T-07 e isola tenant sem expor `session_name`.
-2. **Fila de outbound**: **pg_boss** (Postgres-backed) no MVP por simplicidade operacional (zero infra extra) e custo; migração pra Inngest fica trivial pós-MVP se throughput exigir.
-3. **Engine WAHA**: **NOWEB** default global. WEBJS opcional por feature (stickers animados, listas/botões) — flag por sessão `engine='WEBJS'`; revisitar se o catálogo de features WEBJS-only crescer.
-4. **Áudio OGG no Safari**: `<audio preload="none">` + botão "Baixar" como fallback inicial; **re-encode server-side** com ffmpeg fica como fast-follow se complaints de UX surgirem (cron `transcode-audio` opt-in por tenant).
-5. **Spinning de copy**: DSL inline `{a|b|c}` + variáveis `{{var}}` parseado server-side com gramática regex bem definida (vide §8.2).
-6. **Warm-up**: tabela auxiliar `channel_session_warmup` mantém contagens diárias (não calcula on-demand — performance sob carga).
-7. **Retenção `webhook_events_log`**: 30 dias hot + cold storage S3 lifecycle.
-8. **Hospedagem WAHA**: Railway no MVP; produção em **VPS Hostgator (plano Turing ou superior, mín. 2 vCPU / 4 GB RAM / 80 GB SSD, datacenter São Paulo, ~R$140/mês)** com Nginx + Let's Encrypt. Parceria comercial existente justifica preferência sobre alternativas mais baratas (ex.: Hetzner ~$5/mês).
+1. **Webhook routing**: signed path-token (UUIDv4) instead of a subdomain — `POST /api/wa/webhook/:webhook_path_token`. Meets T-07 and isolates the tenant without exposing `session_name`.
+2. **Outbound queue**: **pg_boss** (Postgres-backed) in MVP for operational simplicity (zero extra infrastructure) and cost; Migration to Inngest becomes trivial post-MVP if throughput is required.
+3. **Engine WAHA**: **NOWEB** global default. Optional WEBJS per feature (animated stickers, lists/buttons) — flag per session `engine='WEBJS'`; revisit if the WEBJS-only feature catalog grows.
+4. **OGG audio in Safari**: `<audio preload="none">` + "Download" button as initial fallback; **re-encode server-side** with ffmpeg becomes fast-follow if UX complaints arise (cron `transcode-audio` opt-in per tenant).
+5. **Copy Spinning**: inline DSL `{a|b|c}` + variables `{{var}}` parsed server-side with well-defined regex grammar (see §8.2).
+6. **Warm-up**: auxiliary table `channel_session_warmup` maintains daily counts (does not calculate on-demand — performance under load).
+7. **Retention `webhook_events_log`**: 30 days hot + cold storage S3 lifecycle.
+8. **WAHA hosting**: Railway for MVP; production on **VPS Hostgator (Turing plan or higher, min. 2 vCPU / 4 GB RAM / 80 GB SSD, São Paulo datacenter, ~R$140/month)** with Nginx + Let's Encrypt. The existing commercial partnership justifies preference over cheaper alternatives (e.g. Hetzner ~$5/month).
 
-### 1.3 Dependências externas
+### 1.3 External dependencies
 
-| Componente | Versão | Provisão |
+| Component | Version | Provision |
 |---|---|---|
 | `@supabase/supabase-js` | ^2.45 | npm |
 | `pg-boss` | ^10 | npm + Postgres extension |
@@ -73,11 +73,11 @@ Componentes envolvidos:
 
 ---
 
-## 2. Setup do WAHA Plus
+## 2. WAHA Plus Setup
 
 ### 2.1 `docker-compose.yml` (engine NOWEB)
 
-Arquivo `infra/waha/docker-compose.yml` no repo. Pinning de digest é obrigatório pra reprodutibilidade; tag `latest` apenas como referência.
+File `infra/waha/docker-compose.yml` in repo. Digest pinning is mandatory for reproducibility; tag `latest` for reference only.
 
 ```yaml
 version: "3.9"
@@ -150,9 +150,9 @@ volumes:
     driver: local
 ```
 
-### 2.2 Variáveis de ambiente
+### 2.2 Environment variables
 
-A `WAHA_API_KEY` do servidor é o **hash SHA512 hex (lowercase) do plaintext**. O backend DeskcommCRM guarda **só** o plaintext no `.env` da instalação (modo 0600, como o `install.sh` o grava); nunca a hash duplicada. Geração:
+The `WAHA_API_KEY` of the server is the **hash SHA512 hex (lowercase) of the plaintext**. The backend DeskcommCRM stores **only** the plaintext in `.env` of the installation (mode 0600, as `install.sh` records it); never duplicate the hash. Generation:
 
 ```bash
 # Gerar plaintext seguro (nunca commitar; guardar num gerenciador de senhas)
@@ -164,7 +164,7 @@ echo -n "$PLAINTEXT" | sha512sum | awk '{print $1}'
 # → cole o resultado em WAHA_API_KEY_SHA512 do compose
 ```
 
-`.env.production.example` (não commitar valores reais):
+`.env.production.example` (do not commit real values):
 
 ```dotenv
 # === WAHA server (no host do WAHA, NÃO no `.env` do app) ===
@@ -189,9 +189,9 @@ UPSTASH_REDIS_REST_TOKEN=...
 
 ### 2.3 Health check endpoint
 
-Internamente o WAHA expõe `GET /api/server/version` (não requer auth; usado pelo Docker healthcheck) e `GET /api/sessions/:name` (requer `X-Api-Key`; usado pelo cron `sync-sessions`).
+Internally WAHA exposes `GET /api/server/version` (does not require auth; used by Docker healthcheck) and `GET /api/sessions/:name` (requires `X-Api-Key`; used by cron `sync-sessions`).
 
-Exposição externa via `/api/wa/health` no Next.js (vide §10.1) — agrega WAHA + DB + Redis, com cache curto:
+External exposure via `/api/wa/health` in Next.js (see §10.1) — adds WAHA + DB + Redis, with short cache:
 
 ```ts
 // apps/web/app/api/wa/health/route.ts
@@ -211,13 +211,13 @@ export async function GET() {
 }
 ```
 
-### 2.4 Recovery & persistência
+### 2.4 Recovery & persistence
 
-- **Volume `/app/.sessions`** é a *crown jewel*: contém o estado de pareamento. Perdê-lo força re-scan de QR em todos os números (W-11). Backup obrigatório:
-  - Snapshot diário do volume (restic snapshot pra Backblaze B2 ou `restic` pra Backblaze B2).
-  - Retenção: 7 daily + 4 weekly.
-- **Restart policy** `unless-stopped` (não `always`) — em failure loop, container fica parado pra investigação manual em vez de rodar em loop infinito mascarando bug.
-- **Nginx upstream config** (produção) com timeouts longos pra acomodar pareamento:
+- **Volume `/app/.sessions`** is the *crown jewel*: it contains the pairing status. Losing it forces QR re-scan on all numbers (W-11). Mandatory backup:
+  - Daily snapshot of the volume (rest snapshot for Backblaze B2 or `restic` for Backblaze B2).
+  - Retention: 7 daily + 4 weekly.
+- **Restart policy** `unless-stopped` (not `always`) — in failure loop, container is stopped for manual investigation instead of running in an infinite loop masking bug.
+- **Nginx upstream config** (production) with long timeouts to accommodate pairing:
 
 ```nginx
 upstream waha_backend {
@@ -257,9 +257,9 @@ server {
 
 ---
 
-## 3. Schema SQL
+## 3. SQL schema
 
-DDL completo. Toda tabela é tenant-aware (T-01) com RLS via `fn_user_org_ids()`. Criação em migration única `2026XXXXXX_03_whatsapp.sql`. Pré-requisito: extensions `pgcrypto`, `uuid-ossp`, e tabelas de Sub-PRDs 01 e 02 já aplicadas.
+Complete DDL. Every table is tenant-aware (T-01) with RLS via `fn_user_org_ids()`. Creation in single migration `2026XXXXXX_03_whatsapp.sql`. Prerequisite: extensions `pgcrypto`, `uuid-ossp`, and Sub-PRDs tables 01 and 02 already applied.
 
 ### 3.1 `channel_sessions`
 
@@ -340,7 +340,7 @@ create trigger trg_channel_sessions_status_audit
   execute function public.fn_emit_channel_session_status_changed();
 ```
 
-Tabela auxiliar de warm-up:
+Auxiliary warm-up table:
 
 ```sql
 create table public.channel_session_warmup (
@@ -512,7 +512,7 @@ create trigger trg_messages_emit_event
 
 ### 3.4 `webhook_events_log`
 
-Append-only. Source of truth de inbound bruto. Retenção 30d hot + cold S3.
+Append-only. Raw inbound source of truth. 30d hot + cold retention S3.
 
 ```sql
 create table public.webhook_events_log (
@@ -563,9 +563,9 @@ create policy "webhook_events_log_tenant_read"
 revoke insert, update, delete on public.webhook_events_log from anon, authenticated;
 ```
 
-### 3.5 RLS — recap & policies extras
+### 3.5 RLS — recap & extra policies
 
-Toda tabela tenant-aware acima já tem `tenant_isolation_*_all`. Pra `messages` e `conversations`, RLS adicional pra `agent` (W2/W3): só pode `SELECT` conversations atribuídas + não-atribuídas; pode `INSERT message` apenas em conversation atribuída a si:
+Every tenant-aware table above already has `tenant_isolation_*_all`. For `messages` and `conversations`, additional RLS for `agent` (W2/W3): can only `SELECT` assigned + unassigned conversations; You can `INSERT message` only in conversations assigned to you:
 
 ```sql
 create policy "messages_agent_insert_own_conversation"
@@ -584,25 +584,25 @@ create policy "messages_agent_insert_own_conversation"
   );
 ```
 
-### 3.6 Indexes (resumo cross-tabela)
+### 3.6 Indexes (cross-table summary)
 
-| Tabela | Index | Justificativa |
+| Table | Index | Justification |
 |---|---|---|
 | `messages` | `(conversation_id, sent_at desc)` | Listagem de thread (UI) |
 | `messages` | `(organization_id, status, created_at) where status in ('sending','failed')` | Cron `recover-stuck` |
 | `messages` | `(organization_id, external_id) where external_id is not null` | Idempotency lookup |
 | `conversations` | `(organization_id, last_message_at desc nulls last)` | Inbox listing |
-| `conversations` | `(organization_id, last_inbound_at desc) where status='open' and assigned_to is null` | Fila de não-atribuídas |
+| `conversations` | `(organization_id, last_inbound_at desc) where status='open' and assigned_to is null` | Unassigned queue |
 | `channel_sessions` | `(last_health_check_at) where status='WORKING'` | Cron `sync-sessions` |
 | `webhook_events_log` | `(status, received_at) where status in ('received','error')` | Cron `webhook-replay` (o `process-pending-webhooks` desta spec) |
 
-> ⚠️ **`error` deixou de significar só "falhou, tente de novo" (issue #290).** Desde que a recusa de contrato passou a ser arquivada, uma linha `error` pode ser um corpo que **nunca** vai passar: o formato do fio mudou. O cron que reprocessa existe com outro nome — `app/api/v1/cron/webhook-replay` — e distingue os casos pelo começo do `error_message`: só relê linhas `transitoria:` (banco indisponível na ingestão, gravadas por `lib/waha/desfecho-do-webhook.ts`); `contrato_violado:` e `handler:` nunca voltam para a fila.
+> ⚠️ **`error` no longer just means "failed, try again" (issue #290).** Since the contract refusal started to be archived, a line `error` can be a body that **will never** pass: the shape of the thread has changed. The cron that reprocesses exists under another name — `app/api/v1/cron/webhook-replay` — and distinguishes cases by the beginning of `error_message`: it only rereads lines `transitoria:` (database unavailable at ingestion, written by `lib/waha/desfecho-do-webhook.ts`); `contrato_violado:` and `handler:` never return to the queue.
 
 ---
 
 ## 4. WAHA Client (TypeScript wrapper)
 
-Localização: `apps/web/src/server/waha/`. Cliente fino, fortemente tipado, com retry e classificação de erro próprios. Injetável (`getWahaClient()`).
+Location: `apps/web/src/server/waha/`. Thin, strongly typed client, with its own retry and error classification. Injectable (`getWahaClient()`).
 
 ### 4.1 Factory & tipos
 
@@ -642,7 +642,7 @@ export function getWahaClient(cfg?: Partial<WahaClientConfig>): WahaClient {
 }
 ```
 
-### 4.2 Implementação dos métodos
+### 4.2 Implementation of methods
 
 ```ts
 export class WahaClient {
@@ -809,17 +809,17 @@ export class WahaClient {
 
 ### 4.3 Auth headers
 
-`X-Api-Key` carrega o **plaintext** (a `WAHA_API_KEY` do server é o SHA512 do mesmo). Header `Content-Type: application/json` em todos os POSTs. Nenhuma rota suporta `Authorization: Bearer`.
+`X-Api-Key` loads the **plaintext** (the server's `WAHA_API_KEY` is its SHA512). Header `Content-Type: application/json` in all POSTs. No routes support `Authorization: Bearer`.
 
-### 4.4 Tratamento de erros
+### 4.4 Error handling
 
-`WahaError` carrega `code` semântico pra que callers decidam: retry (network/timeout/upstream_5xx) vs falha terminal (session_not_found/qr_not_available). O worker de envio (vide §7) usa essa classificação pra distinguir "retry com backoff" de "falha definitiva → mark message failed".
+`WahaError` carries `code` semantics for callers to decide: retry (network/timeout/upstream_5xx) vs terminal failure (session_not_found/qr_not_available). The sending worker (see §7) uses this classification to distinguish "retry with backoff" from "definite failure → mark message failed".
 
 ---
 
-## 5. Conexão de Sessão (Fluxo QR)
+## 5. Session Connection (QR Flow)
 
-### 5.1 Criação da sessão
+### 5.1 Session creation
 
 ```ts
 // apps/web/app/api/wa/sessions/route.ts
@@ -885,7 +885,7 @@ export async function POST(req: NextRequest) {
 }
 ```
 
-### 5.2 Polling do QR
+### 5.2 QR Polling
 
 ```ts
 // apps/web/app/api/wa/sessions/[id]/qr/route.ts
@@ -915,11 +915,11 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 }
 ```
 
-Frontend faz polling a cada 5s; força refresh do QR a cada 30s mesmo sem mudança (QR expira ~60s).
+Frontend polls every 5s; force QR refresh every 30s even without change (QR expires ~60s).
 
 ### 5.3 Webhook `session.status=WORKING`
 
-Quando WAHA emite `session.status` com `status='WORKING'`, payload inclui `me.id` (formato `5511999998888@c.us`). Handler extrai phone_number:
+When WAHA issues `session.status` with `status='WORKING'`, payload includes `me.id` (format `5511999998888@c.us`). Handler extracts phone_number:
 
 ```ts
 function handleSessionStatus(payload: any, csRow: any, db: Db) {
@@ -966,7 +966,7 @@ function handleSessionStatus(payload: any, csRow: any, db: Db) {
 
 ## 6. Webhook Receiver Inbound
 
-### 6.1 Handler completo
+### 6.1 Complete handler
 
 ```ts
 // apps/web/app/api/wa/webhook/[token]/route.ts
@@ -1080,7 +1080,7 @@ function verifyHmacSha512(rawBody: string, header: string, secret: string): bool
 }
 ```
 
-### 6.2 Dispatch por tipo
+### 6.2 Dispatch by type
 
 ```ts
 async function dispatchWahaEvent(ctx: {
@@ -1217,9 +1217,9 @@ async function handleInboundMessage(
 }
 ```
 
-### 6.3 Idempotência
+### 6.3 Idempotence
 
-A captura de `code === '23505'` ocorre em **dois lugares** (defesa em profundidade): (1) no insert direto e (2) no catch genérico. A constraint `messages_org_external_id_unique` é `deferrable initially deferred` pra suportar o fluxo de outbound (insert sem `external_id`, update após despacho).
+The capture of `code === '23505'` occurs in **two places** (defense in depth): (1) in direct insertion and (2) in generic catch. The constraint `messages_org_external_id_unique` is `deferrable initially deferred` to support the outbound flow (insert without `external_id`, update after dispatch).
 
 ### 6.4 Tipos suportados
 
@@ -1243,7 +1243,7 @@ function mapWahaType(t: string): MessageType {
 }
 ```
 
-Mensagens `revoked`/`edited` atualizam o registro original via `external_id` em vez de inserir nova linha; histórico vai pra `metadata.previous_text` / `metadata.is_revoked=true`.
+Messages `revoked`/`edited` update the original record via `external_id` instead of inserting a new line; history goes to `metadata.previous_text` / `metadata.is_revoked=true`.
 
 ---
 
@@ -1443,11 +1443,11 @@ export async function registerWahaSendWorker(boss: PgBoss) {
 
 ### 7.3 Send lock (rate limiter §8.1)
 
-Vide §8.1 — implementação completa do `acquireSendLock`.
+See §8.1 — complete implementation of `acquireSendLock`.
 
 ### 7.4 Retry exponencial
 
-pg_boss `retryLimit: 5` + `retryBackoff: true` produz delays 5s → 25s → 125s → 625s → 3125s. Após esgotar, mensagem fica `failed` e atendente vê retry manual na UI.
+pg_boss `retryLimit: 5` + `retryBackoff: true` produces delays 5s → 25s → 125s → 625s → 3125s. After running out, the message reads `failed` and the attendant sees manual retry in the UI.
 
 ### 7.5 Acks via webhook
 
@@ -1471,15 +1471,15 @@ async function handleMessageAck(payload: any, cs: ChannelSessionRow, db: Db) {
 }
 ```
 
-### 7.6 Mídia outbound
+### 7.6 Outbound media
 
-UI faz upload direto pro Storage (signed URL com `fileSizeLimit: 16MB`); backend recebe `storage_path` e gera signed URL com TTL ≤30min na hora do dispatch (refresh se retry após expirar).
+UI uploads directly to Storage (signed URL with `fileSizeLimit: 16MB`); backend receives `storage_path` and generates signed URL with TTL ≤30min at dispatch time (refresh if retry after expiration).
 
 ---
 
 ## 8. Anti-Banimento
 
-### 8.1 Rate limiter por sessão (W-01)
+### 8.1 Rate limiter per session (W-01)
 
 ```ts
 // apps/web/src/server/queues/send-lock.ts
@@ -1517,7 +1517,7 @@ export async function acquireSendLock(channelSessionId: string): Promise<void> {
 }
 ```
 
-### 8.2 Spinning de copy
+### 8.2 Copy spinning
 
 DSL: `Olá {oi|opa|e aí} {{first_name}}, viu o {pedido|seu pedido} #{{order_id}}?`
 
@@ -1581,9 +1581,9 @@ export async function consumeDailyQuota(
 }
 ```
 
-Chamado no worker antes de `acquireSendLock` apenas pra envios `automation`/`ai`; envios humanos (`crm`) ignoram (alertam mas não bloqueiam — decisão de produto).
+Called in the worker before `acquireSendLock` only for sending `automation`/`ai`; human submissions (`crm`) ignore (alert but not block — product decision).
 
-### 8.4 Janela horária (W-07)
+### 8.4 Hourly window (W-07)
 
 ```ts
 export function isWithinSendWindow(tenant: { timezone: string }, now = new Date()): boolean {
@@ -1659,7 +1659,7 @@ export function recommendDailyLimit(daysActive: number): number {
 }
 ```
 
-UI exibe alarmes: número novo enviou >50 no dia 1 → toast amarelo; dia 1 >100 → bloqueia novo envio automatizado.
+UI displays alarms: new number sent >50 on day 1 → yellow toast; day 1 >100 → blocks new automated sending.
 
 ---
 
@@ -1667,33 +1667,33 @@ UI exibe alarmes: número novo enviou >50 no dia 1 → toast amarelo; dia 1 >100
 
 ### 9.1 Subscribe `message.any`
 
-Configurado no `createSession` (§4.2) — `events: ["message.any", ...]`. Não usar `message` puro (perde outbound de outros devices).
+Configured in `createSession` (§4.2) — `events: ["message.any", ...]`. Do not use pure `message` (you lose outbound from other devices).
 
 ### 9.2 Tratar `fromMe=true`
 
-Na §6.2 — `direction='outbound'` + `sent_via='external_device'`. Se `external_id` já existe (CRM enviou e o eco voltou), `code === '23505'` cuida da idempotência.
+In §6.2 — `direction='outbound'` + `sent_via='external_device'`. If `external_id` already exists (CRM sent it and the echo came back), `code === '23505'` takes care of idempotence.
 
-### 9.3 Identificação do atendente
+### 9.3 Attendant identification
 
-WAHA não retorna qual device enviou. Estratégia:
+WAHA does not return which device sent it. Strategy:
 
-1. **Eco do CRM** — `messages.sent_by_user_id` foi setado no insert (§7.1). Eco webhook não atualiza esse campo.
-2. **Device externo** — `sent_by_user_id = null`, `sent_via = 'external_device'`, UI marca como "Enviado pelo celular do tenant" em cinza.
+1. **CRM Echo** — `messages.sent_by_user_id` was set in the insert (§7.1). Eco webhook does not update this field.
+2. **External device** — `sent_by_user_id = null`, `sent_via = 'external_device'`, UI marks as "Sent by tenant's cell phone" in gray.
 
-Pra distinguir múltiplos celulares vinculados, fora do escopo MVP (WAHA não expõe).
+To distinguish multiple linked cell phones, outside the MVP scope (WAHA does not expose).
 
 ---
 
 ## 10. Crons
 
-A cadência vigente não mora neste documento: ela vive em `docker/scheduler/entrypoint.sh` — o crontab do serviço `scheduler` do compose, que é quem bate as rotas no self-host e é a única lista de agendamento sob gate. `tests/unit/cron-routes-scheduled.test.ts` confere essa lista contra o diretório `app/api/v1/cron/` nas duas direções: reprova rota de cron sem agendamento e agendamento apontando para rota que não existe. Para ver a lista de hoje:
+The current cadence does not live in this document: it lives in `docker/scheduler/entrypoint.sh` — the crontab of the compose service `scheduler`, which is the one that handles the routes in the self-host and is the only scheduling list under gate. `tests/unit/cron-routes-scheduled.test.ts` checks this list against the `app/api/v1/cron/` directory in both directions: disapproves cron route without scheduling and scheduling pointing to route that does not exist. To see today's list:
 
 ```bash
 grep -oE 'api/v1/cron/[a-z0-9-]+' docker/scheduler/entrypoint.sh | sort -u
 ```
 
-O que esse comando devolve são os crons em vigor. **As subseções abaixo são planejamento, e nem toda
-rota nomeada nelas existe** — confira cada nome contra `ls app/api/v1/cron`. Toda rota de cron aceita `Authorization: Bearer <segredo>`, conferido contra `INTERNAL_CRON_SECRET` e `INTERNAL_SECRET`; parte delas usa o helper `autorizaCron()` (`lib/auth/cron-auth.ts`), que também aceita `x-cron-secret` — para ver quais, `grep -rl autorizaCron app/api/v1/cron/`.
+What this command returns are the current crons. **The subsections below are planning, and not all
+route named in them exists** — check each name against `ls app/api/v1/cron`. Every cron route accepts `Authorization: Bearer <segredo>`, checked against `INTERNAL_CRON_SECRET` and `INTERNAL_SECRET`; some of them use the helper `autorizaCron()` (`lib/auth/cron-auth.ts`), which also accepts `x-cron-secret` — to see which ones, `grep -rl autorizaCron app/api/v1/cron/`.
 
 ### 10.1 `sync-sessions`
 
@@ -1779,7 +1779,7 @@ export async function GET(req: NextRequest) {
 
 ### 10.3 `process-pending-webhooks`
 
-> **Implementado como `app/api/v1/cron/webhook-replay`**, e diferente deste esboço em três pontos: relê só `status='error'` com `error_message` começando por `transitoria:` (nunca `received`, que é o evento ainda em voo, nem recusa de contrato); desiste em 20 tentativas (não 3), porque a rodada é por minuto e o banco pode ficar fora por um reinício inteiro; e ao desistir abre aviso `event_dead` na Central com o título `MENSAGEM_QUE_NAO_ENTROU` (`lib/event-log/aviso-de-evento-morto.ts`). O esboço abaixo fica como registro do desenho.
+> **Implemented as `app/api/v1/cron/webhook-replay`**, and different from this draft in three points: it only relays `status='error'` with `error_message` starting with `transitoria:` (never `received`, which is the event still in flight, nor contract refusal); gives up in 20 attempts (not 3), because the round is per minute and the database can be out for an entire restart; and when you give up, notice `event_dead` opens in the Central with the title `MENSAGEM_QUE_NAO_ENTROU` (`lib/event-log/aviso-de-evento-morto.ts`). The sketch below remains as a record of the drawing.
 
 ```ts
 export async function GET(req: NextRequest) {
@@ -1845,15 +1845,15 @@ useEffect(() => {
 }, [status, id]);
 ```
 
-### 11.2 Sessão STARTING indefinido
+### 11.2 Session STARTING undefined
 
-`sync-sessions` (§10.1) emite alerta `session_starting_too_long` em >5min; runbook:
+`sync-sessions` (§10.1) emits a `session_starting_too_long` alert after >5min; runbook:
 
 1. Verificar logs WAHA (`docker logs deskcomm-waha --tail 500`).
-2. Se volume `/app/.sessions` corrompido: backup + `docker volume rm` + re-criar sessão (re-scan obrigatório).
+2. If volume `/app/.sessions` corrupted: backup + `docker volume rm` + re-create session (re-scan required).
 3. Documentar no incident log; super-admin notifica tenant.
 
-### 11.3 Mídia >50MB inbound
+### 11.3 Media >50MB inbound
 
 ```ts
 async function persistMediaFromWaha(
@@ -1876,11 +1876,11 @@ async function persistMediaFromWaha(
 }
 ```
 
-### 11.4 Áudio OGG no Safari
+### 11.4 OGG Audio in Safari
 
-MVP: `<audio preload="none">` + botão "Baixar" como fallback. Fast-follow opt-in: cron `transcode-audio` que roda ffmpeg (`-c:a aac -b:a 64k`) e adiciona `metadata.transcoded_url` na message; UI prefere transcoded em Safari.
+MVP: `<audio preload="none">` + "Download" button as fallback. Fast-follow opt-in: cron `transcode-audio` that runs ffmpeg (`-c:a aac -b:a 64k`) and adds `metadata.transcoded_url` to the message; UI prefers transcoded in Safari.
 
-### 11.5 Texto >4096 (AT-07)
+### 11.5 Text >4096 (AT-07)
 
 ```ts
 export function chunkText(text: string, max = 4000): string[] {
@@ -1903,11 +1903,11 @@ export function chunkText(text: string, max = 4000): string[] {
 
 ### 11.6 Grupos (W-09)
 
-`is_group=true` na conversation; lead/activity NÃO são criados (`if (!isGroup) await insertLeadActivity(...)` em §6.2).
+`is_group=true` in conversation; lead/activity are NOT created (`if (!isGroup) await insertLeadActivity(...)` in §6.2).
 
-### 11.7 Mensagem fora de ordem (W8)
+### 11.7 Message out of order (W8)
 
-UI sempre ordena por `sent_at desc` (não `created_at`). Re-render reativo via Supabase Realtime cobre o caso de mensagem chegar com `sent_at` anterior à última renderizada.
+UI always sorts by `sent_at desc` (not `created_at`). Reactive re-rendering via Supabase Realtime covers the case of a message arriving with `sent_at` before the last rendered one.
 
 ---
 
@@ -1915,103 +1915,103 @@ UI sempre ordena por `sent_at desc` (não `created_at`). Re-render reativo via S
 
 | `event_type` | Payload | Emitido em | Consumidores |
 |---|---|---|---|
-| `whatsapp.message_received` | `{conversation_id, contact_id, channel_session_id, external_id, body_preview, is_group}` | webhook handler (inbound) | Sub-PRD 04 (atribuição), Sub-PRD 05 (IA, sentiment) |
-| `whatsapp.message_sent_externally` | mesmo, `direction='outbound'` | webhook handler (`fromMe=true` novo) | Sub-PRD 04 (timeline) |
-| `message.sent` | `{message_id, conversation_id, external_id}` | worker após `status=sent` | analytics, billing |
-| `message.failed` | `{message_id, error_code, reason}` | cron stuck OU worker terminal | Sentry alert, atendente |
-| `contact.blocked` | `{contact_id, reason}` | detector STOP | Sub-PRD 04, Sub-PRD 05 (guardrail) |
+| `whatsapp.message_received` | `{conversation_id, contact_id, channel_session_id, external_id, body_preview, is_group}` | webhook handler (inbound) | Sub-PRD 04 (attribution), Sub-PRD 05 (IA, sentiment) |
+| `whatsapp.message_sent_externally` | same, `direction='outbound'` | webhook handler (`fromMe=true` new) | Sub-PRD 04 (timeline) |
+| `message.sent` | `{message_id, conversation_id, external_id}` | worker after `status=sent` | analytics, billing |
+| `message.failed` | `{message_id, error_code, reason}` | cron stuck OR worker terminal | Sentry alert, attendant |
+| `contact.blocked` | `{contact_id, reason}` | STOP detector | Sub-PRD 04, Sub-PRD 05 (guardrail) |
 | `channel_session.status_changed` | `{from, to, reason}` | trigger DB | dashboard health, alerting |
-| `channel_session.qr_expired` | `{}` | (futuro) cron QR refresh | UI notification |
+| `channel_session.qr_expired` | `{}` | (future) cron QR refresh | UI notification |
 
 ---
 
-## 13. Hospedagem WAHA
+## 13. Hosting WAHA
 
 ### 13.1 MVP — Railway
 
-- 1 service Docker rodando o `docker-compose` simplificado (apenas `waha`).
-- Variáveis de ambiente coladas do `.env.production`.
-- Volume persistente provisionado (Railway Volumes) montado em `/app/.sessions` — **crítico** marcar como persistente.
-- Domínio gerado pela Railway (`waha-deskcomm.up.railway.app`); usado em `WAHA_BASE_URL` (Vercel).
-- Custo: $5-10/mês.
+- 1 service Docker running the simplified `docker-compose` (just `waha`).
+- Environment variables pasted from `.env.production`.
+- Provisioned persistent volume (Railway Volumes) mounted on `/app/.sessions` — **critical** mark as persistent.
+- Domain generated by Railway (`waha-deskcomm.up.railway.app`); used in `WAHA_BASE_URL` (Vercel).
+- Cost: $5-10/month.
 
-### 13.2 Produção — VPS Hostgator (Turing)
+### 13.2 Production — VPS Hostgator (Turing)
 
-> Runbook operacional completo (passo-a-passo, troubleshooting, restore drill) em [`docs/runbooks/waha-hostgator.md`](../runbooks/waha-hostgator.md). Os parágrafos abaixo são referência rápida; o runbook é a fonte de verdade pra deploy/recuperação.
+> Complete operational runbook (step-by-step, troubleshooting, restore drill) at [`docs/runbooks/waha-hostgator.md`](../runbooks/waha-hostgator.md). The paragraphs below are quick reference; The runbook is the source of truth for deploy/recovery.
 
-- Plano Turing (ou superior): Ubuntu 22.04/24.04 LTS, mín. 2 vCPU, 4GB RAM, 80GB SSD.
-- Custo: ~R$140/mês (~$28/mês). Datacenter São Paulo (latência baixa pro WhatsApp BR).
-- Acesso root via cPanel/WHM ou SSH direto (escolher SSH-only após setup).
-- Hostgator **não** oferece Volume Snapshots nativos (diferente de cloud providers): backup/restore é responsabilidade nossa via `restic` → Backblaze B2.
-- Instalação:
+- Turing Plan (or higher): Ubuntu 22.04/24.04 LTS, min. 2 vCPU, 4GB RAM, 80GB SSD.
+- Cost: ~R$140/month (~$28/month). Datacenter São Paulo (low latency for WhatsApp BR).
+- Root access via cPanel/WHM or direct SSH (choose SSH-only after setup).
+- Hostgator **does not** offer native Volume Snapshots (different from cloud providers): backup/restore is our responsibility via `restic` → Backblaze B2.
+- Installation:
   ```bash
   apt-get update && apt-get install -y docker.io docker-compose-plugin nginx certbot python3-certbot-nginx ufw fail2ban restic
   ufw allow 22/tcp && ufw allow 443/tcp && ufw enable
   certbot --nginx -d waha.deskcomm.internal
   cd /opt/deskcomm-waha && docker compose up -d
   ```
-- Nginx config: vide §2.4.
-- Backup `restic` diário pra Backblaze B2 (volumes `/var/lib/docker/volumes/waha_sessions`).
-- Monitoramento: UptimeRobot apontando pra `/api/server/version` (5 min ping); alerta em PagerDuty.
-- **Egress allowlist**: Nginx só aceita conexões do range de IPs do Vercel (atualizado por cron diário consultando `https://api.vercel.com/v1/edge-config/...` ou hardcode atualizada manualmente).
+- Nginx config: see §2.4.
+- Backup `restic` diary for Backblaze B2 (volumes `/var/lib/docker/volumes/waha_sessions`).
+- Monitoring: UptimeRobot pointing to `/api/server/version` (5 min ping); alert at PagerDuty.
+- **Egress allowlist**: Nginx only accepts connections from the IPs range of Vercel (updated by daily cron querying `https://api.vercel.com/v1/edge-config/...` or manually updated hardcode).
 
-### 13.3 Migração Railway → Hostgator
+### 13.3 Railway Migration → Hostgator
 
-1. Criar VPS, configurar Nginx + TLS.
-2. Subir docker-compose com volumes vazios.
-3. Pause sessões (downtime planejado, ~5 min).
-4. `restic restore` ou `rsync` do volume `/app/.sessions` da Railway pro VPS.
-5. Atualizar `WAHA_BASE_URL` na Vercel.
-6. Re-criar webhooks (mesma URL pública; não re-scan).
+1. Create VPS, configure Nginx + TLS.
+2. Upload docker-compose with empty volumes.
+3. Pause sessions (planned downtime, ~5 min).
+4. `restic restore` or `rsync` of volume `/app/.sessions` of Railway pro VPS.
+5. Update `WAHA_BASE_URL` at Vercel.
+6. Re-create webhooks (same public URL; do not re-scan).
 
 ---
 
-## 14. Plano de validação
+## 14. Validation plan
 
-### 14.1 Testes de integração obrigatórios
+### 14.1 Mandatory integration tests
 
-| ID | Cenário | Ferramenta |
+| ID | Scenario | Tool |
 |---|---|---|
-| WA-IT-01 | Criar sessão → mockar QR → mockar `session.status=WORKING` → `phone_number` populado | Vitest + msw |
-| WA-IT-02 | Webhook HMAC inválido → 401, nenhum write em `messages`, log com `valid_signature=false` | Vitest |
-| WA-IT-03 | Webhook HMAC válido → contact + conversation + message + activity em <2s | Vitest + Postgres test container |
-| WA-IT-04 | Webhook duplicado mesmo `external_id` → 200, sem duplicata | Vitest |
-| WA-IT-05 | Webhook em grupo `@g.us` → message gravada `is_group=true`, sem activity | Vitest |
-| WA-IT-06 | Send text → `sending` → mock WAHA 200 → `sent` com `external_id` | Vitest |
+| WA-IT-01 | Create session → mock QR → mock `session.status=WORKING` → `phone_number` populated | Vitest + msw |
+| WA-IT-02 | Invalid HMAC webhook → 401, no write to `messages`, log with `valid_signature=false` | Vitest |
+| WA-IT-03 | Valid HMAC webhook → contact + conversation + message + activity in <2s | Vitest + Postgres test container |
+| WA-IT-04 | Webhook duplicated same `external_id` → 200, no duplicate | Vitest |
+| WA-IT-05 | Group webhook `@g.us` → message saved with `is_group=true`, no activity | Vitest |
+| WA-IT-06 | Send text → `sending` → mock WAHA 200 → `sent` with `external_id` | Vitest |
 | WA-IT-07 | 100 msgs em lote → tempo total ≥ 160s (rate limit) | Vitest |
 | WA-IT-08 | Inbound "PARAR" → `is_blocked=true` em <2s | Vitest |
 | WA-IT-09 | Cron `sync-sessions` detecta `STOPPED` em <2min | Vitest + time mock |
 | WA-IT-10 | Cron `recover-stuck-messages` em mensagem >5min → `failed` | Vitest |
-| WA-IT-11 | `message.any` com `fromMe=true` (eco do CRM) → no-op idempotente | Vitest |
-| WA-IT-12 | Texto 5000 chars → 2 messages com `metadata.chunk_*` corretos | Unit test |
-| WA-IT-13 | Spinning template <5 variações distintas → 422 | Unit test |
-| WA-IT-14 | Cross-tenant: webhook do tenant A NÃO aparece em queries do tenant B | Vitest + 2 RLS sessions |
+| WA-IT-11 | `message.any` with `fromMe=true` (CRM echo) → idempotent no-op | Vitest |
+| WA-IT-12 | Text of 5000 chars → 2 messages with correct `metadata.chunk_*` | Unit test |
+| WA-IT-13 | Spinning template <5 different variations → 422 | Unit test |
+| WA-IT-14 | Cross-tenant: tenant A's webhook does NOT appear in tenant B's queries | Vitest + 2 RLS sessions |
 
-### 14.2 Validação manual (E2E real)
+### 14.2 Manual validation (real E2E)
 
-1. Criar tenant + scan QR com número real teste.
-2. Mandar inbound de outro celular; ver chegar na inbox em <5s.
-3. Responder pelo CRM; conferir status `sending → sent → delivered → read`.
-4. Mandar imagem 5MB; conferir Storage path correto + thumbnail.
-5. Mandar áudio do celular do gerente; ver chegar como `external_device`.
+1. Create tenant + QR scan with real test number.
+2. Send inbound from another cell phone; see it arrive in your inbox in <5s.
+3. Reply through the CRM; check status `sending → sent → delivered → read`.
+4. Send a 5MB image; check the correct Storage path + thumbnail.
+5. Send audio from the manager's cell phone; see arrive as `external_device`.
 6. Mandar "PARAR"; tentar campanha; conferir bloqueio.
-7. Stop manual da sessão WAHA; conferir cron detecta + alerta em ≤2 min.
-8. Restart container WAHA; conferir auto-recovery (sem re-scan).
+7. Stop session manual WAHA; check cron detects + alert in ≤2 min.
+8. Restart the WAHA container; check automatic recovery (without rescanning).
 
-### 14.3 Critérios de Go-Live
+### 14.3 Go-Live Criteria
 
-- [ ] 14 testes WA-IT-* passando no CI
-- [ ] Validação manual completa em staging com 2 números reais
-- [ ] Backup `restic` configurado e restore testado em dry-run
-- [ ] Alertas Sentry/PagerDuty configurados pra sessão FAILED, dead-letter, cron failure
-- [ ] Runbook de troca-de-número documentado e revisado por 2 engenheiros
-- [ ] Quota Vercel Cron e pg_boss dimensionada pra 10x carga estimada
+- [ ] 14 WA-IT-* tests passing CI
+- [ ] Complete manual validation in staging with 2 real numbers
+- [ ] Backup `restic` configured and restore tested in dry-run
+- [ ] Sentry/PagerDuty alerts configured for session FAILED, dead-letter, cron failure
+- [ ] Number-change runbook documented and reviewed by 2 engineers
+- [ ] Vercel Cron and pg_boss quotas sized for 10x the estimated load
 
 ---
 
 ## 15. Migrations
 
-Ordem de aplicação (todas em `packages/db/migrations/`):
+Application order (all in `packages/db/migrations/`):
 
 ```
 2026XXXXXX_03_01_extensions.sql            -- pgcrypto, uuid-ossp (idempotente)
@@ -2027,7 +2027,7 @@ Ordem de aplicação (todas em `packages/db/migrations/`):
 2026XXXXXX_03_09_pgboss_schema.sql         -- pg_boss create schema
 ```
 
-Smoke-test pós-migration (`scripts/migrate-smoke-wa.sql`):
+Post-migration smoke-test (`scripts/migrate-smoke-wa.sql`):
 
 ```sql
 -- Sanity: RLS ativa em todas
@@ -2051,24 +2051,24 @@ select indexname from pg_indexes where schemaname = 'public'
 
 ---
 
-## Confirmação
+## Confirmation
 
-Spec 03 escrita em `/Users/rafaelmelgaco/DeskcommCRM/docs/specs/03-spec-whatsapp-waha.md`. Contém: schema SQL completo das 5 tabelas (channel_sessions + warmup, conversations, messages, webhook_events_log) com RLS e indexes; wrapper TypeScript do WAHA com classes de erro; handlers completos de criação de sessão, webhook receiver com HMAC-SHA512 timing-safe, send pipeline com optimistic UI e pg_boss; rate limiter Redis (1msg/1.2s + jitter), spinning de copy DSL, daily limit, janela horária, detector STOP, warm-up; 3 crons; 7 edge cases tratados; hospedagem Railway → Hostgator; 14 testes de integração mapeados; 9 migrations ordenadas. Todas as regras W-01 a W-12, T-07 e AT-07 estão materializadas em código. Pronto pra crítica e Epics.
+Spec 03 written in `/Users/rafaelmelgaco/DeskcommCRM/docs/specs/03-spec-whatsapp-waha.md`. Contains: complete SQL schema of 5 tables (channel_sessions + warmup, conversations, messages, webhook_events_log) with RLS and indexes; wrapper TypeScript of WAHA with error classes; complete session creation handlers, webhook receiver with HMAC-SHA512 timing-safe, send pipeline with optimistic UI and pg_boss; rate limiter Redis (1msg/1.2s + jitter), DSL copy spinning, daily limit, hourly window, STOP detector, warm-up; 3 crons; 7 edge cases treated; Railway accommodation → Hostgator; 14 mapped integration tests; 9 migrations ordered. All rules W-01 to W-12, T-07 and AT-07 are materialized in code. Ready for reviews and Epics.
 
-## Conexão por código de pareamento (extensão da sessão existente)
+## Connection by pairing code (extension of existing session)
 
-CONFIRMADO no código: `PairingOptions` é compartilhado por Conexões e onboarding.
-`POST /api/v1/channel-sessions/{id}/pairing-code` recebe `{phone_number}` e exige
-admin, prova MFA quando aplicável e suporte com permissão de escrita. O canal é
-resolvido por ID + organização autenticada. Arquivados e canais sem sessão são
-recusados. A camada `lib/channels/pairing-code.ts` consulta o estado remoto e só
-chama `POST /api/{session}/auth/request-code` em `SCAN_QR_CODE`; nunca faz logout
-ou restart. Usa credencial de servidor, timeout, validação da resposta e no-store.
+CONFIRMED in code: `PairingOptions` is shared by Connections and onboarding.
+`POST /api/v1/channel-sessions/{id}/pairing-code` receives `{phone_number}` and requires
+admin, MFA proof where applicable, and support with write permission. The channel is
+resolved by ID + authenticated organization. Archived and sessionless channels are
+refused. The `lib/channels/pairing-code.ts` layer queries the remote state and only
+calls `POST /api/{session}/auth/request-code` in `SCAN_QR_CODE`; never logs out
+or restart. Uses server credentials, timeout, response validation and no-store.
 
-Proteção escolhida: uma tentativa por canal em janela de 30 segundos, com o
-contador Redis existente (fallback por processo). Telefone e código não são
-gravados nem incluídos na auditoria. `channel.pairing_code_requested` aparece
-na auditoria administrativa. O polling já existente confirma `WORKING`; erro
-oferece nova tentativa ou QR. Pareamento real exige a confirmação no celular.
+Protection chosen: one attempt per channel in a 30-second window, with the
+existing Redis counter (per-process fallback). Telephone and code are not
+recorded nor included in the audit. `channel.pairing_code_requested` appears
+in administrative auditing. Existing polling confirms `WORKING`; error
+offers retry or QR. Actual pairing requires confirmation on your cell phone.
 
 Fonte do contrato: https://waha.devlike.pro/docs/how-to/sessions/#get-pairing-code

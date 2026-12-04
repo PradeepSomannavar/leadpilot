@@ -140,7 +140,7 @@ async function main() {
   await login(adminCtx, ADMIN_EMAIL);
   const adminApi = adminCtx.request;
 
-  // AC-API-1 needs manager — skip here, do later. Use admin for AC-API-3, AC-API-4 (negative w/ manager later), AC-API-5, AC-API-6.
+
 
   // AC-API-3 (PATCH admin)
   try {
@@ -222,8 +222,8 @@ async function main() {
       | null;
     const d = body?.data;
     const singleWrap = !!d && !("data" in (d as object));
-    // O contrato do GET mudou com a 0159: `is_throttled`/`is_disabled` perderam o
-    // escritor (o cron morto) e saíram do tipo, e `action_at_100pct` saiu porque …
+
+
     const requiredFields = [
       "organization_id",
       "monthly_limit_cents",
@@ -241,17 +241,17 @@ async function main() {
     ];
     const missing = requiredFields.filter((k) => !(d && k in (d as object)));
     const limitOk = d?.monthly_limit_cents === 5000;
-    // ⚠️ O GASTO NÃO VEM MAIS DA COLUNA SEMEADA. Ele vem de
-    // `fn_gasto_de_ia_do_mes`, que soma `llm_calls` do mês corrente — semear …
-    const consumido = Number(d?.current_month_consumed_cents ?? Number.NaN);
-    const consumedOk = Number.isFinite(consumido) && consumido >= 0;
-    const pctOk = d?.pct === Math.round((consumido * 10000) / 5000) / 100;
+
+
+    const consumed = Number(d?.current_month_consumed_cents ?? Number.NaN);
+    const consumptionOk = Number.isFinite(consumed) && consumed >= 0;
+    const pctOk = d?.pct === Math.round((consumed * 10000) / 5000) / 100;
     const pass =
       resp.status() === 200 &&
       singleWrap &&
       missing.length === 0 &&
       limitOk &&
-      consumedOk &&
+      consumptionOk &&
       pctOk;
     record(
       "AC-API-1 (GET manager+)",
@@ -292,14 +292,14 @@ async function main() {
     const shot = path.join(ARTIFACTS_DIR, "ac-ui-1-manager-budget.png");
     await page.screenshot({ path: shot, fullPage: true });
     const text = await page.locator("body").innerText();
-    const hasOrcamento = /Or[çc]amento mensal de IA/i.test(text);
+    const hasBudget = /Or[çc]amento mensal de IA/i.test(text);
     // Format: R$ 50,00 de R$ 100,00
     const hasAmounts = /R\$\s*50,00/.test(text) && /R\$\s*100,00/.test(text);
-    const pass = hasOrcamento && hasAmounts;
+    const pass = hasBudget && hasAmounts;
     record(
       "AC-UI-1 (BudgetCard renders)",
       pass,
-      `orcamento=${hasOrcamento} amounts=${hasAmounts} shot=${shot}`,
+      `orcamento=${hasBudget} amounts=${hasAmounts} shot=${shot}`,
     );
 
     // AC-UI-3 (manager hides Edit button)
@@ -382,8 +382,8 @@ async function main() {
   await adminCtx.close();
   await browser.close();
 
-  // ============== WORKER tests ==============
-  // AC-WORKER-1/2/3 SAÍRAM junto com os workers que exercitavam …
+
+
 
   // AC-IA-10 (handoff guard inspection — source review)
   try {

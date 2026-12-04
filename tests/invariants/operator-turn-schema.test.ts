@@ -39,8 +39,8 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("schema do turno do Operador", () => {
-  it("aceita kind 'operator_turn' com contato — o caminho que o runtime usa", async () => {
+describe("Operator shift schema", () => {
+  it("accepts kind 'operator_turn' with contact — the path the runtime uses", async () => {
     const { job } = await enqueueJob(pool, ORG, {
       leadId: CONTACT,
       kind: "operator_turn",
@@ -50,7 +50,7 @@ describe("schema do turno do Operador", () => {
     expect(job.contact_id).toBe(CONTACT);
   });
 
-  it("REJEITA 'operator_turn' sem contato — operar sem saber sobre quem é sem sentido", async () => {
+  it("REJECT contactless 'operator_turn' — operating without knowing about who is meaningless", async () => {
     await expect(
       pool.query(
         `insert into job_queue (organization_id, contact_id, kind, payload) values ($1, null, 'operator_turn', '{}')`,
@@ -59,27 +59,27 @@ describe("schema do turno do Operador", () => {
     ).rejects.toThrow(/job_queue_turn_needs_contact|violates check constraint/i);
   });
 
-  it("dedup por source_event_id: o mesmo turno do Conversador não gera dois Operadores", async () => {
-    const fonte = "0be7a70a-0000-4000-8000-00000000000f";
+  it("dedup by source_event_id: the same Conversator turn does not generate two Operators", async () => {
+    const source = "0be7a70a-0000-4000-8000-00000000000f";
     const a = await enqueueJob(pool, ORG, {
       leadId: CONTACT,
       kind: "operator_turn",
-      sourceEventId: fonte,
+      sourceEventId: source,
       payload: {},
     });
     const b = await enqueueJob(pool, ORG, {
       leadId: CONTACT,
       kind: "operator_turn",
-      sourceEventId: fonte,
+      sourceEventId: source,
       payload: {},
     });
     expect(b.deduped).toBe(true);
     expect(b.job.id).toBe(a.job.id);
   });
 
-  it("a config do papel existe na versão publicada, e nasce DESLIGADA", async () => {
-    // Uma migration não pode ligar sozinha um papel que gasta uma chamada de
-    // modelo por turno na chave do self-hoster.
+  it("the role config exists in the published version, and appears OFF", async () => {
+
+
     const { rows } = await pool.query<{ column_name: string; column_default: string | null; is_nullable: string }>(
       `select column_name, column_default, is_nullable
          from information_schema.columns
@@ -89,21 +89,21 @@ describe("schema do turno do Operador", () => {
     );
     expect(rows.map((r) => r.column_name)).toEqual(["operator_enabled", "operator_model"]);
     expect(rows[0]!.column_default).toContain("false");
-    // `operator_model` NULL = herda o modelo do agente; exigir escolha antes de
-    // poder experimentar seria fricção sem ganho.
+
+
     expect(rows[1]!.is_nullable).toBe("YES");
   });
 
-  it("os kinds antigos continuam aceitos — a lista CRESCE, nunca substitui", async () => {
-    // Um `check (kind in ('operator_turn'))` escrito por engano passaria em todos
-    // os casos acima e quebraria o produto inteiro.
+  it("old types are still accepted — the list GROWS, never replaces", async () => {
+
+
     const { job } = await enqueueJob(pool, ORG, {
       leadId: CONTACT,
       kind: "inbound_turn",
       payload: {},
     });
     expect(job.kind).toBe("inbound_turn");
-    const semContato = await enqueueJob(pool, ORG, { kind: "watchdog", payload: {} });
-    expect(semContato.job.kind).toBe("watchdog");
+    const withoutContact = await enqueueJob(pool, ORG, { kind: "watchdog", payload: {} });
+    expect(withoutContact.job.kind).toBe("watchdog");
   });
 });

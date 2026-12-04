@@ -21,19 +21,19 @@ vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: () => unde
 import { useConversationsRealtime } from "./useConversationsRealtime";
 import { useConversation } from "./useConversation";
 
-const FILTROS = {};
-const lista = () => fakes.get.mock.calls.filter(([u]) => String(u).startsWith("/api/v1/conversations?")).length;
-const aberta = () => fakes.get.mock.calls.filter(([u]) => u === "/api/v1/conversations/c1").length;
-const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const FILTERS = {};
+const list = () => fakes.get.mock.calls.filter(([u]) => String(u).startsWith("/api/v1/conversations?")).length;
+const open = () => fakes.get.mock.calls.filter(([u]) => u === "/api/v1/conversations/c1").length;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function montar() {
+function build() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
   );
   renderHook(
     () => {
-      useConversationsRealtime(FILTROS, "org-1");
+      useConversationsRealtime(FILTERS, "org-1");
       useConversation("c1", true);
     },
     { wrapper },
@@ -41,7 +41,7 @@ function montar() {
   return qc;
 }
 
-describe("recarga do inbox pedida pelo realtime", () => {
+describe("realtime-requested inbox reload", () => {
   beforeEach(() => {
     fakes.get.mockReset();
     fakes.get.mockImplementation(async (url: string) =>
@@ -49,34 +49,34 @@ describe("recarga do inbox pedida pelo realtime", () => {
     );
   });
 
-  it("uma rajada de eventos vira UMA busca da lista", async () => {
-    montar();
-    await waitFor(() => expect(lista()).toBe(1));
+  it("an event burst becomes ONE list fetch", async () => {
+    build();
+    await waitFor(() => expect(list()).toBe(1));
     for (let i = 0; i < 5; i++) fakes.onChange!({});
-    await esperar(400);
-    expect(lista()).toBe(2);
+    await wait(400);
+    expect(list()).toBe(2);
   });
 
-  it("recarrega também a conversa aberta, que nenhum evento alcançava", async () => {
-    montar();
-    await waitFor(() => expect(aberta()).toBe(1));
+  it("also reloads the open conversation that no event reached", async () => {
+    build();
+    await waitFor(() => expect(open()).toBe(1));
     fakes.onChange!({});
-    await waitFor(() => expect(aberta()).toBe(2));
+    await waitFor(() => expect(open()).toBe(2));
   });
 
-  it("não cancela a busca em voo: espera ela terminar e recarrega depois", async () => {
-    const qc = montar();
-    await waitFor(() => expect(lista()).toBe(1));
-    let soltar!: () => void;
+  it("does not cancel an in-flight fetch: waits for completion and reloads afterward", async () => {
+    const qc = build();
+    await waitFor(() => expect(list()).toBe(1));
+    let release!: () => void;
     fakes.get.mockImplementationOnce(
-      () => new Promise((r) => (soltar = () => r({ data: [] }))),
+      () => new Promise((r) => (release = () => r({ data: [] }))),
     );
     void qc.invalidateQueries({ queryKey: ["conversations"] });
-    await waitFor(() => expect(lista()).toBe(2));
+    await waitFor(() => expect(list()).toBe(2));
     fakes.onChange!({});
-    await esperar(400);
-    expect(lista(), "a busca em voo foi cancelada por uma nova").toBe(2);
-    soltar();
-    await waitFor(() => expect(lista()).toBe(3));
+    await wait(400);
+    expect(list(), "a busca em voo foi cancelada por uma nova").toBe(2);
+    release();
+    await waitFor(() => expect(list()).toBe(3));
   });
 });

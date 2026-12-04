@@ -1,155 +1,155 @@
 import type { TimelineItemView } from "@/lib/types/contacts";
 
-/** O agrupamento da timeline do dossiê. */
 
-/** Tipos que NUNCA colapsam: contêm decisão humana, não relato. */
-const NUNCA_COLAPSA = new Set([
+
+
+const NEVER_COLLAPSES = new Set([
   "next_action_approved",
   "next_action_dismissed",
-  // A reativação segue a mesma regra: são as linhas que registram alguém
-  // DECIDINDO.
+
+
   "reactivation_accepted",
   "reactivation_dismissed",
   "reactivation_expired",
-  // As quatro intervenções no follow-up (0145) entram pelo MESMO critério, e não
-  // por analogia:
+
+
   "followup_paused",
   "followup_resumed",
   "followup_snoozed",
   "followup_step_skipped",
 ]);
 
-/** Janela do agrupamento. O contrato fala em "mesmo minuto". */
-const JANELA_MS = 60_000;
+
+const WINDOW_MS = 60_000;
 
 export type BlocoDaTimeline =
   | { tipo: "item"; item: TimelineItemView; aoVivo: boolean }
   | {
       tipo: "grupo";
-      /** Quem agiu — o rótulo do bloco sai daqui. */
+
       actorKind: string;
       itens: TimelineItemView[];
     }
   | {
-      /** Bloco GROSSO: um dia inteiro. Só existe em timeline longa (ver `agrupaTimeline`). */
+
       tipo: "dia";
-      /** Chave estável do dia, para React e para testes. */
+
       dia: string;
       rotulo: string;
       itens: TimelineItemView[];
     };
 
-/** Acima de quantos blocos a lista deixa de informar e passa a ser parede. */
-const LIMITE_DE_BLOCOS = 12;
 
-function chaveDoAtor(item: TimelineItemView): string {
+const LIMIT_OF_BLOCKS = 12;
+
+function keyOfActor(item: TimelineItemView): string {
   return `${item.actor_kind ?? "desconhecido"}:${item.actor_agent_id ?? item.performed_by_user_id ?? ""}`;
 }
 
-function instante(item: TimelineItemView): number {
+function instant(item: TimelineItemView): number {
   return new Date(item.performed_at).getTime();
 }
 
-/** Agrupa a timeline já ordenada (mais recente primeiro, como a rota devolve). */
+
 export function agrupaTimeline(
-  itens: TimelineItemView[],
-  chegouAoVivo: Set<string> = new Set(),
-  // O idioma atravessa até `diaDe`, que é quem imprime "24 de jul.". Default
-  // para o padrão do produto: chamador que ainda não passa continua como antes.
-  idioma: string = "pt-BR",
+  items: TimelineItemView[],
+  reachedLive: Set<string> = new Set(),
+
+
+  language: string = "pt-BR",
 ): BlocoDaTimeline[] {
-  const fino = agrupaFino(itens, chegouAoVivo);
-  return fino.length <= LIMITE_DE_BLOCOS ? fino : agrupaPorDia(itens, chegouAoVivo, idioma);
+  const fine = groupFinely(items, reachedLive);
+  return fine.length <= LIMIT_OF_BLOCKS ? fine : groupByDay(items, reachedLive, language);
 }
 
-/** O dia do item no fuso de quem lê — "24 de jul." é o que a pessoa reconhece. */
-function diaDe(item: TimelineItemView, idioma: string): { chave: string; rotulo: string } {
+
+function dayOf(item: TimelineItemView, language: string): { chave: string; rotulo: string } {
   const d = new Date(item.performed_at);
-  const chave = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-  let rotulo: string;
+  const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  let label: string;
   try {
-    rotulo = new Intl.DateTimeFormat(idioma, {
+    label = new Intl.DateTimeFormat(language, {
       weekday: "long",
       day: "2-digit",
       month: "short",
     }).format(d);
   } catch {
-    rotulo = chave;
+    label = key;
   }
-  return { chave, rotulo };
+  return { chave: key, rotulo: label };
 }
 
-/** O agrupamento GROSSO — um bloco por dia. */
-function agrupaPorDia(
-  itens: TimelineItemView[],
-  chegouAoVivo: Set<string>,
-  idioma: string,
+
+function groupByDay(
+  items: TimelineItemView[],
+  reachedLive: Set<string>,
+  language: string,
 ): BlocoDaTimeline[] {
-  // `idioma` por PARÂMETRO, não por hook: este módulo é puro e roda também
-  // fora de componente.
-  const blocos: BlocoDaTimeline[] = [];
-  const porDia = new Map<string, BlocoDaTimeline & { tipo: "dia" }>();
-  for (const item of itens) {
-    const aoVivo = chegouAoVivo.has(item.id);
-    if (aoVivo || NUNCA_COLAPSA.has(item.type)) {
-      blocos.push({ tipo: "item", item, aoVivo });
+
+
+  const blocks: BlocoDaTimeline[] = [];
+  const byDay = new Map<string, BlocoDaTimeline & { tipo: "dia" }>();
+  for (const item of items) {
+    const live = reachedLive.has(item.id);
+    if (live || NEVER_COLLAPSES.has(item.type)) {
+      blocks.push({ tipo: "item", item, aoVivo: live });
       continue;
     }
-    const { chave, rotulo } = diaDe(item, idioma);
-    const existente = porDia.get(chave);
-    if (existente) {
-      existente.itens.push(item);
+    const { chave: key, rotulo: label } = dayOf(item, language);
+    const existing = byDay.get(key);
+    if (existing) {
+      existing.itens.push(item);
       continue;
     }
-    const novo = { tipo: "dia" as const, dia: chave, rotulo, itens: [item] };
-    porDia.set(chave, novo);
-    blocos.push(novo);
+    const newValue = { tipo: "dia" as const, dia: key, rotulo: label, itens: [item] };
+    byDay.set(key, newValue);
+    blocks.push(newValue);
   }
-  return blocos;
+  return blocks;
 }
 
-/** O agrupamento fino: por ator, dentro da mesma janela. */
-function agrupaFino(
-  itens: TimelineItemView[],
-  chegouAoVivo: Set<string>,
+
+function groupFinely(
+  items: TimelineItemView[],
+  reachedLive: Set<string>,
 ): BlocoDaTimeline[] {
-  const blocos: BlocoDaTimeline[] = [];
+  const blocks: BlocoDaTimeline[] = [];
 
-  for (const item of itens) {
-    const aoVivo = chegouAoVivo.has(item.id);
-    const isolado = aoVivo || NUNCA_COLAPSA.has(item.type);
+  for (const item of items) {
+    const live = reachedLive.has(item.id);
+    const isolated = live || NEVER_COLLAPSES.has(item.type);
 
-    if (isolado) {
-      blocos.push({ tipo: "item", item, aoVivo });
+    if (isolated) {
+      blocks.push({ tipo: "item", item, aoVivo: live });
       continue;
     }
 
-    const ultimo = blocos[blocos.length - 1];
-    const podeJuntar =
-      ultimo !== undefined &&
-      ultimo.tipo === "grupo" &&
-      ultimo.actorKind === chaveDoAtor(item) &&
-      Math.abs(instante(ultimo.itens[ultimo.itens.length - 1]!) - instante(item)) <= JANELA_MS;
+    const last = blocks[blocks.length - 1];
+    const canMerge =
+      last !== undefined &&
+      last.tipo === "grupo" &&
+      last.actorKind === keyOfActor(item) &&
+      Math.abs(instant(last.itens[last.itens.length - 1]!) - instant(item)) <= WINDOW_MS;
 
-    if (podeJuntar && ultimo.tipo === "grupo") {
-      ultimo.itens.push(item);
+    if (canMerge && last.tipo === "grupo") {
+      last.itens.push(item);
       continue;
     }
 
-    // Um item sozinho vira grupo de um; quem renderiza decide mostrar o bloco
-    // só a partir de dois.
-    blocos.push({ tipo: "grupo", actorKind: chaveDoAtor(item), itens: [item] });
+
+
+    blocks.push({ tipo: "grupo", actorKind: keyOfActor(item), itens: [item] });
   }
 
-  return blocos;
+  return blocks;
 }
 
-/** Um grupo só é apresentado como bloco quando tem mais de um item. */
+
 export function ehBlocoColapsavel(b: BlocoDaTimeline): boolean {
   return b.tipo === "grupo" && b.itens.length > 1;
 }
 
-/** Bloco de dia com um item só não vira bloco: vira a própria linha. */
+
 export function ehBlocoDeDia(b: BlocoDaTimeline): boolean {
   return b.tipo === "dia" && b.itens.length > 1;
 }

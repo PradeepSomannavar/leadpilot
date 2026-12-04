@@ -8,16 +8,11 @@ import type { EstadoDaChave } from "@/components/ai/ChaveDeConhecimento";
 
 export interface SourceRow {
   id: string;
-  /** HISTÓRICO desde a 0181: de qual assistente o material nasceu. Não é dono. */
   agent_id: string | null;
   organization_id: string;
   source_type: string;
   name: string;
   status: "ready" | "archived" | "failed" | "building" | string | null;
-  /**
-   * `indexando` e `sem_credencial` entraram na 0181: são os dois estados que o
-   * produto já produzia e a tela mostrava como "Não indexado", neutro.
-   */
   last_index_status:
     | "success"
     | "failed"
@@ -42,7 +37,6 @@ interface ListResponse {
 export const sourcesQueryKey = () => ["ai", "knowledge", "sources"] as const;
 export const chaveQueryKey = () => ["ai", "knowledge", "chave"] as const;
 
-/** Os materiais da ORGANIZAÇÃO. */
 export function useKnowledgeSources(opts?: { initialData?: SourceRow[] }) {
   return useQuery({
     queryKey: sourcesQueryKey(),
@@ -59,7 +53,6 @@ export function useKnowledgeSources(opts?: { initialData?: SourceRow[] }) {
   });
 }
 
-/** Dá para indexar? Com qual chave? É o que a tela precisa dizer ANTES do cadastro. */
 export function useEstadoDaChave(initial?: EstadoDaChave) {
   return useQuery({
     queryKey: chaveQueryKey(),
@@ -70,8 +63,8 @@ export function useEstadoDaChave(initial?: EstadoDaChave) {
     refetchInterval: (query) => {
       const d = query.state.data;
       if (!d) return false;
-      const esperandoValidacao = !d.pode_indexar && d.credenciais_embedding.length > 0;
-      return esperandoValidacao ? 2_000 : false;
+      const awaitingValidation = !d.pode_indexar && d.credenciais_embedding.length > 0;
+      return awaitingValidation ? 2_000 : false;
     },
     ...(initial ? { initialData: initial } : {}),
   });

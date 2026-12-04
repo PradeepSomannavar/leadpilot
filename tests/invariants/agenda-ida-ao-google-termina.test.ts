@@ -22,61 +22,61 @@ function sql(script: string): string {
 }
 
 const ORG = "aaaaaaaa-0200-4000-8000-000000000001";
-const DONO = "aaaaaaaa-0200-4000-8000-000000000002";
-const TIPO = "aaaaaaaa-0200-4000-8000-000000000003";
+const OWNER = "aaaaaaaa-0200-4000-8000-000000000002";
+const TYPE = "aaaaaaaa-0200-4000-8000-000000000003";
 
-/** Um compromisso novo, sempre em estado "nunca foi ao Google". */
-function marcar(id: string, quando: string): void {
+
+function mark(id: string, when: string): void {
   sql(`
     insert into public.calendar_appointments
       (id, organization_id, event_type_id, owner_user_id, title, starts_at, ends_at, time_zone, status)
-    values ('${id}', '${ORG}', '${TIPO}', '${DONO}', 'Compromisso ${id}',
-            '${quando}'::timestamptz, '${quando}'::timestamptz + interval '30 min',
+    values ('${id}', '${ORG}', '${TYPE}', '${OWNER}', 'Compromisso ${id}',
+            '${when}'::timestamptz, '${when}'::timestamptz + interval '30 min',
             'America/Sao_Paulo', 'confirmed');
   `);
 }
 
-function precisaIr(id: string): boolean {
+function needsIr(id: string): boolean {
   return sql(`select needs_google_push from public.calendar_appointments where id = '${id}';`) === "t";
 }
 
 beforeAll(() => {
   sql(`
-    insert into auth.users (id, email) values ('${DONO}', 'dono-0200@deskcomm.test')
+    insert into auth.users (id, email) values ('${OWNER}', 'dono-0200@deskcomm.test')
       on conflict (id) do nothing;
     insert into public.organizations (id, slug, display_name, legal_name)
       values ('${ORG}', 'org-0200', 'Org 0200', 'Org 0200')
       on conflict (id) do nothing;
     insert into public.user_organizations (user_id, organization_id, role, accepted_at)
-      values ('${DONO}', '${ORG}', 'admin', now())
+      values ('${OWNER}', '${ORG}', 'admin', now())
       on conflict do nothing;
     insert into public.calendar_event_types
       (id, organization_id, name, slug, duration_minutes, default_owner_user_id)
-      values ('${TIPO}', '${ORG}', 'Tipo 0200', 'tipo-0200', 30, '${DONO}')
+      values ('${TYPE}', '${ORG}', 'Tipo 0200', 'tipo-0200', 30, '${OWNER}')
       on conflict (id) do nothing;
     delete from public.calendar_appointments where organization_id = '${ORG}';
   `);
 });
 
-describe("needs_google_push: quem entra na fila do Google", () => {
-  it("a coluna derivada existe e é GERADA (ninguém a escreve à mão)", () => {
-    const gerada = sql(`
+describe("needs_google_push: who joins the Google queue", () => {
+  it("the derived column exists and is GENERATED (no one writes it by hand)", () => {
+    const generated = sql(`
       select is_generated from information_schema.columns
        where table_schema = 'public' and table_name = 'calendar_appointments'
          and column_name = 'needs_google_push';
     `);
-    expect(gerada, "needs_google_push não é GENERATED — derivado escrito à mão diverge").toBe("ALWAYS");
+    expect(generated, "needs_google_push não é GENERATED — derivado escrito à mão diverge").toBe("ALWAYS");
   });
 
-  it("compromisso que nunca foi ao Google ENTRA na fila", () => {
+  it("appointment that never went to Google GET in line", () => {
     const id = "bbbbbbbb-0200-4000-8000-000000000001";
-    marcar(id, "2030-03-10 14:00:00-03");
-    expect(precisaIr(id)).toBe(true);
+    mark(id, "2030-03-10 14:00:00-03");
+    expect(needsIr(id)).toBe(true);
   });
 
-  it("depois de sincronizar, a linha SAI da fila", () => {
+  it("after synchronizing, the line LEAVES the queue", () => {
     const id = "bbbbbbbb-0200-4000-8000-000000000002";
-    marcar(id, "2030-03-11 14:00:00-03");
+    mark(id, "2030-03-11 14:00:00-03");
     sql(`
       update public.calendar_appointments
          set google_event_id = 'evt_0200',
@@ -85,66 +85,66 @@ describe("needs_google_push: quem entra na fila do Google", () => {
        where id = '${id}';
     `);
     expect(
-      precisaIr(id),
+      needsIr(id),
       "a linha continuou na fila logo depois de sincronizar — é o LAÇO: o worker " +
         "reenviaria o mesmo evento ao Google a cada 5 minutos, para sempre. " +
         "O aceite precisa alcançar a revisão publicável capturada.",
     ).toBe(false);
   });
 
-  it("o carimbo é do BANCO, não de quem escreveu", () => {
+  it("the stamp belongs to the BANK, not the person who wrote it", () => {
     const id = "bbbbbbbb-0200-4000-8000-000000000003";
-    marcar(id, "2030-03-12 14:00:00-03");
+    mark(id, "2030-03-12 14:00:00-03");
     sql(`
       update public.calendar_appointments
          set google_synced_at = '2001-01-01 00:00:00-03'::timestamptz
        where id = '${id}';
     `);
-    const ano = sql(`
+    const year = sql(`
       select extract(year from google_synced_at)::int
         from public.calendar_appointments where id = '${id}';
     `);
-    expect(ano, "o banco aceitou o carimbo de quem escreveu em vez de pôr o dele").not.toBe("2001");
+    expect(year, "o banco aceitou o carimbo de quem escreveu em vez de pôr o dele").not.toBe("2001");
   });
 
-  it("editar depois de sincronizar RECOLOCA na fila", () => {
-    // O outro lado, e sem ele a coluna poderia estar sempre falsa e os casos
-    // acima passariam: uma alteração de verdade tem de voltar a pedir ida.
+  it("edit after sync RELOCA in queue", () => {
+
+
     const id = "bbbbbbbb-0200-4000-8000-000000000004";
-    marcar(id, "2030-03-13 14:00:00-03");
+    mark(id, "2030-03-13 14:00:00-03");
     sql(`update public.calendar_appointments set google_synced_at = now(), google_synced_local_revision = google_local_revision where id = '${id}';`);
-    expect(precisaIr(id), "a linha nem chegou a sair da fila — o caso anterior é quem cobre isso").toBe(false);
+    expect(needsIr(id), "a linha nem chegou a sair da fila — o caso anterior é quem cobre isso").toBe(false);
 
     sql(`update public.calendar_appointments set title = 'Retorno remarcado' where id = '${id}';`);
     expect(
-      precisaIr(id),
+      needsIr(id),
       "editei o compromisso e ele não voltou para a fila — a mudança nunca chegaria ao Google",
     ).toBe(true);
   });
 
-  it("retry rearma a próxima tentativa sem inventar edição; carimbo não é intenção", () => {
+  it("retry resets the next attempt without inventing editing; stamp is not intention", () => {
     const id = "bbbbbbbb-0200-4000-8000-000000000005";
-    marcar(id, "2030-03-14 14:00:00-03");
+    mark(id, "2030-03-14 14:00:00-03");
     sql(`update public.calendar_appointments set google_synced_at = now(), google_synced_local_revision = google_local_revision where id = '${id}';`);
-    expect(precisaIr(id)).toBe(false);
+    expect(needsIr(id)).toBe(false);
 
     sql(`update public.calendar_appointments set google_synced_at = null where id = '${id}';`);
-    expect(precisaIr(id), "zerar um diagnóstico não pode fabricar uma intenção nova").toBe(false);
+    expect(needsIr(id), "zerar um diagnóstico não pode fabricar uma intenção nova").toBe(false);
     const revision = sql(`select google_local_revision from public.calendar_appointments where id='${id}'`);
     sql(`update public.calendar_appointments set google_next_attempt_at=now() where id='${id}'`);
     expect(sql(`select google_local_revision from public.calendar_appointments where id='${id}'`)).toBe(revision);
     sql(`update public.calendar_appointments set title='Nova intenção' where id='${id}'`);
-    expect(precisaIr(id)).toBe(true);
+    expect(needsIr(id)).toBe(true);
     sql(`update public.calendar_appointments set google_synced_local_revision=${revision} where id='${id}'`);
-    expect(precisaIr(id), "aceite da revisão antiga não confirma a nova").toBe(true);
+    expect(needsIr(id), "aceite da revisão antiga não confirma a nova").toBe(true);
   });
 
-  it("o índice parcial do worker existe e casa o recorte que ele lê", () => {
-    const achou = sql(`
+  it("the worker's partial index exists and matches the clipping it reads", () => {
+    const found = sql(`
       select count(*) from pg_indexes
        where schemaname = 'public'
          and indexname = 'calendar_appointments_pendente_no_google_idx';
     `);
-    expect(achou, "sem o índice, o worker varre a tabela inteira a cada 5 minutos").toBe("1");
+    expect(found, "sem o índice, o worker varre a tabela inteira a cada 5 minutos").toBe("1");
   });
 });

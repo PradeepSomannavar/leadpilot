@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
 const fakes = vi.hoisted(() => ({
   tabela: [] as Array<Record<string, unknown>>,
@@ -14,35 +14,35 @@ const fakes = vi.hoisted(() => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (_tabela: string) => ({
-      insert: (linha: Linha) => {
-        const gravada = { id: `chamada-${fakes.tabela.length + 1}`, ...linha };
-        fakes.tabela.push(gravada);
-        const resultado = { data: gravada, error: null };
+    from: (table: string) => ({
+      insert: (row: Row) => {
+        const recorded = { id: `chamada-${fakes.tabela.length + 1}`, ...row };
+        fakes.tabela.push(recorded);
+        const result = { data: recorded, error: null };
         return {
-          select: () => ({ single: async () => resultado }),
-          then: (ok: (r: unknown) => unknown) => Promise.resolve(resultado).then(ok),
+          select: () => ({ single: async () => result }),
+          then: (ok: (r: unknown) => unknown) => Promise.resolve(result).then(ok),
         };
       },
-      update: (mudanca: Linha) => {
-        const filtros: Array<(l: Linha) => boolean> = [];
-        const consulta = {
-          in: (col: string, valores: unknown[]) => {
-            filtros.push((l) => valores.includes(l[col]));
-            return consulta;
+      update: (change: Row) => {
+        const filters: Array<(l: Row) => boolean> = [];
+        const query = {
+          in: (col: string, values: unknown[]) => {
+            filters.push((l) => values.includes(l[col]));
+            return query;
           },
-          eq: (col: string, valor: unknown) => {
-            filtros.push((l) => l[col] === valor);
-            return consulta;
+          eq: (col: string, value: unknown) => {
+            filters.push((l) => l[col] === value);
+            return query;
           },
-          select: () => consulta,
+          select: () => query,
           maybeSingle: async () => {
-            const alvo = fakes.tabela.filter((l) => filtros.every((f) => f(l)));
-            for (const l of alvo) Object.assign(l, mudanca);
-            return { data: alvo[0] ? { id: alvo[0].id } : null, error: null };
+            const target = fakes.tabela.filter((l) => filters.every((f) => f(l)));
+            for (const l of target) Object.assign(l, change);
+            return { data: target[0] ? { id: target[0].id } : null, error: null };
           },
         };
-        return consulta;
+        return query;
       },
     }),
     rpc: () => ({ single: async () => ({ data: fakes.roteamento, error: null }) }),
@@ -71,19 +71,19 @@ vi.mock("@/lib/organizacao/operante", () => ({ ehOperante: () => true }));
 
 import { handleChannelDestroyed, handleStasisStart } from "./index";
 
-/** O formato que o Asterisk usa de verdade no `channel.id` da entrada. */
-const CANAL_NATIVO = "1789081888.5";
+/** The format Asterisk actually uses in the inbound `channel.id`. */
+const CHANNEL_NATIVE = "1789081888.5";
 
 beforeEach(() => {
   fakes.tabela = [];
 });
 
-describe("fio: a recebida que cai antes da IA não fica tocando", () => {
-  it("o ChannelDestroyed do canal nativo encerra a linha que o StasisStart gravou", async () => {
+describe("wire: the received one that falls before the AI does not keep ringing", () => {
+  it("the native channel's ChannelDestroyed terminates the line that StasisStart recorded", async () => {
     await handleStasisStart({
       type: "StasisStart",
       channel: {
-        id: CANAL_NATIVO,
+        id: CHANNEL_NATIVE,
         dialplan: { exten: "552731912377" },
         caller: { number: "27992759009" },
       },
@@ -95,7 +95,7 @@ describe("fio: a recebida que cai antes da IA não fica tocando", () => {
     try {
       await handleChannelDestroyed({
         type: "ChannelDestroyed",
-        channel: { id: CANAL_NATIVO },
+        channel: { id: CHANNEL_NATIVE },
         cause_txt: "Normal Clearing",
       } as never);
     } finally {
@@ -106,19 +106,19 @@ describe("fio: a recebida que cai antes da IA não fica tocando", () => {
     expect(typeof fakes.tabela[0]!.ended_at).toBe("string");
   });
 
-  it("a feita (o id do canal É o asterisk_channel_id) continua sendo encerrada", async () => {
-    const canalDaFeita = "7aba2d23-3b56-494f-a486-952cb4a0071d";
+  it("the event (the channel id is asterisk_channel_id) continues to be closed", async () => {
+    const channelOfDone = "7aba2d23-3b56-494f-a486-952cb4a0071d";
     fakes.tabela.push({
       id: "feita",
       direction: "outbound",
       status: "ringing",
-      asterisk_channel_id: canalDaFeita,
+      asterisk_channel_id: channelOfDone,
     });
     const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
     try {
       await handleChannelDestroyed({
         type: "ChannelDestroyed",
-        channel: { id: canalDaFeita },
+        channel: { id: channelOfDone },
       } as never);
     } finally {
       info.mockRestore();
@@ -126,11 +126,11 @@ describe("fio: a recebida que cai antes da IA não fica tocando", () => {
     expect(fakes.tabela[0]).toMatchObject({ status: "ended", end_reason: "timeout" });
   });
 
-  it("a recebida que a IA atendeu (connected) não vira 'timeout' quando o canal some", async () => {
+  it("the received one that the AI answered (connected) does not become a 'timeout' when the channel disappears", async () => {
     await handleStasisStart({
       type: "StasisStart",
       channel: {
-        id: CANAL_NATIVO,
+        id: CHANNEL_NATIVE,
         dialplan: { exten: "552731912377" },
         caller: { number: "27992759009" },
       },
@@ -138,17 +138,17 @@ describe("fio: a recebida que cai antes da IA não fica tocando", () => {
     fakes.tabela[0]!.status = "connected";
     await handleChannelDestroyed({
       type: "ChannelDestroyed",
-      channel: { id: CANAL_NATIVO },
+      channel: { id: CHANNEL_NATIVE },
     } as never);
     expect(fakes.tabela[0]).toMatchObject({ status: "connected" });
     expect(fakes.tabela[0]!.end_reason).toBeUndefined();
   });
 
-  it("o canal de OUTRA ligação não encerra esta", async () => {
+  it("the OTHER connection channel does not terminate this", async () => {
     await handleStasisStart({
       type: "StasisStart",
       channel: {
-        id: CANAL_NATIVO,
+        id: CHANNEL_NATIVE,
         dialplan: { exten: "552731912377" },
         caller: { number: "27992759009" },
       },

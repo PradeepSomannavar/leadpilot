@@ -8,7 +8,7 @@ const credentials=credenciaisSupabaseDeTeste();
 const db=createClient(credentials.url,credentials.serviceRole,{auth:{persistSession:false}});
 const password=`Local-${randomUUID()}!`;
 async function insert(table:string,value:Record<string,unknown>) {
- const {data,error}=await db.from(table).insert(value).select("id").single(); if(error)throw error; return data.id as string;
+ const {data: date,error}=await db.from(table).insert(value).select("id").single(); if(error)throw error; return date.id as string;
 }
 async function login(page:Page,email:string){await page.goto("/login");await page.getByLabel(/e-?mail/i).fill(email);await page.getByLabel(/senha/i).fill(password);await page.getByRole("button",{name:"Log in",exact:true}).click();await page.waitForURL(/\/app(\/|$)/,{timeout:60000});}
 async function start(page:Page,org:string,readonly=false){
@@ -20,7 +20,7 @@ async function start(page:Page,org:string,readonly=false){
 }
 async function end(page:Page){await page.getByRole("button",{name:"Exit assist session"}).click();await page.waitForURL("**/app/inbox");await expect(page.getByRole("button",{name:"Exit assist session"})).toHaveCount(0);}
 
-test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/expiração/revogação são reais",async({page,browser})=>{
+test("support maintains identity, operates B and terminates without mixing A; readonly/expiration/revocation are real",async({page,browser})=>{
  test.setTimeout(240000);
  page.setDefaultTimeout(20000);
  const pendingMutations = new Set<Request>();
@@ -28,13 +28,10 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
  const knownServerActions = new Set<Request>();
  const mutatesFixture = (request: Request) => {
   if (!["GET", "HEAD", "OPTIONS"].includes(request.method())) return true;
-  // Estes GETs sincronizam saúde no banco; polls somente de leitura ficam fora.
   const path = new URL(request.url()).pathname;
   return request.method() === "GET" && (/^\/api\/v1\/channel-sessions\/[^/]+$/.test(path)
    || path === "/api/v1/onboarding/whatsapp/session");
  };
- // Mutação enviada que o NAVEGADOR abandonou: nunca terá desfecho observável,
- // mas o servidor pode seguir processando. Guarda quando foi abandonada.
  const abandonedMutations = new Map<Request, number>();
  const abandon = (request: Request) => { if (pendingMutations.delete(request)) abandonedMutations.set(request, Date.now()); };
  const observeRequests = (context: BrowserContext) => {
@@ -43,7 +40,6 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
    if(request.method()==="POST" && ["/login","/app/settings/tenant"].includes(new URL(request.url()).pathname)) knownServerActions.add(request);
   });
   context.on("requestfinished", request => { pendingMutations.delete(request); abandonedMutations.delete(request); });
-  // Cancelamento após envio não prova que a transação no servidor terminou.
   context.on("requestfailed", request => { if (blockedBeforeSend.has(request)) pendingMutations.delete(request); else abandon(request); });
   const watchDocuments = (target: Page) => target.on("domcontentloaded", () => {
    for (const request of pendingMutations) {
@@ -53,8 +49,6 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
   context.pages().forEach(watchDocuments); context.on("page", watchDocuments);
  };
  const acknowledgeKnownAction = async (target: Page, path: "/login" | "/app/settings/tenant") => {
-  // Chamar SOMENTE após a confirmação semântica específica abaixo. O stream
-  // RSC pode continuar aberto mesmo com a action já concluída no servidor.
   const matching=[...knownServerActions].filter(request=>request.method()==="POST"
    && new URL(request.url()).pathname===path && request.frame().page()===target);
   expect(matching,"A confirmação deve corresponder a uma action observada nesta página").toHaveLength(1);
@@ -71,7 +65,7 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
  const observeAuth=(target:Page)=>target.on("websocket",socket=>socket.on("framesent",frame=>{
   try {const p=JSON.parse(frame.payload.toString());const m=Array.isArray(p)?{topic:p[2],event:p[3],payload:p[4]}:p;
    if(m.event==="phx_join"&&m.payload?.config?.postgres_changes?.length){const token=m.payload.access_token;const claims=token?JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString()):{};joins.push({role:claims.role??"missing",topic:m.topic});}
-  }catch{/* só metadados, nunca guardar token */}
+  }catch{ }
  }));
  observeAuth(page);page.context().on("page",observeAuth);
  const suffix=randomUUID().slice(0,8); const email=`support-${suffix}@invariant.test`;
@@ -107,7 +101,7 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
  });
  const receiverUrl = new URL(process.env.WAHA_API_BASE_URL!);
  expect(receiverUrl.hostname).toBe("127.0.0.1");
- await new Promise<void>((resolve,reject) => {receiver.once("error",reject); receiver.listen(Number(receiverUrl.port),receiverUrl.hostname,resolve);});
+ await new Promise<void>((resolves,reject) => {receiver.once("error",reject); receiver.listen(Number(receiverUrl.port),receiverUrl.hostname,resolves);});
  mkdirSync("evidence/comunidade-360",{recursive:true});
  try{
   const contacts:string[]=[];const convs:string[]=[];const channels:string[]=[];
@@ -128,7 +122,6 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
   second=await browser.newContext();second.on("page",esperarARevelacaoNasCargas);observeRequests(second);const other=await second.newPage();observeAuth(other);await login(other,email);await acknowledgeKnownAction(other,"/login");
   await start(page,orgs[1]!);
   await expect(sameTab.getByTestId("tenant-switcher")).toContainText(`Suporte B ${suffix}`);
-  // A lista só aparece depois da recarga + dois GETs em série (a chave muda com o automatico-ativo); 5s do expect não cabem no CI (#2360).
   await expect(sameTab.locator("[data-conversation-id]").getByText(`Contato B ${suffix}`,{exact:true})).toBeVisible({timeout:20000});
   await expect(sameTab.locator("[data-conversation-id]").getByText(`Contato A ${suffix}`,{exact:true})).toHaveCount(0);
   await page.goto("/onboarding");await page.waitForURL("**/app/inbox");
@@ -154,7 +147,6 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
   const reconnect=await page.request.post(`/api/v1/channel-sessions/${channels[1]}/reconnect`,{data:{}});
   expect(reconnect.status()).toBe(200);
   expect(receiverHits.filter(hit=>hit.startsWith("POST ")).length).toBe(3);
-  // Formulário full já aberto não pode atravessar rebaixamento no servidor.
   await page.goto("/app/settings/tenant");
   await page.getByLabel("Display name").fill("Alteração que deve ser recusada");
   const downgrade=await db.from("platform_admins").update({scope:"support_readonly"}).eq("user_id",actor);if(downgrade.error)throw downgrade.error;
@@ -164,9 +156,7 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
   await acknowledgeKnownAction(page,"/app/settings/tenant");
   await db.from("platform_admins").update({scope:"full"}).eq("user_id",actor);
 
-  // Org A fresca não tem automático: a consulta final da fila inclui os três
-  // comandos depois de automatico-ativo resolver. Observa antes do reload.
-  const returnedToA=sameTab.waitForResponse(async response=>{
+  const returnedTo=sameTab.waitForResponse(async response=>{
    const url=new URL(response.url());
    if(response.request().method()!=="GET" || url.pathname!=="/api/v1/conversations"
     || url.searchParams.get("comando")!=="aguardando,ninguem,automatico" || response.status()!==200)return false;
@@ -174,21 +164,19 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
    return body?.data?.some(conversation=>conversation.organization_id===orgs[0]
     && conversation.contacts?.name===`Contato A ${suffix}`)===true;
   });
-  // Evita rejeição não observada se end falhar antes do await da resposta.
-  void returnedToA.catch(()=>{});
-  await end(page);await returnedToA;
+  void returnedTo.catch(()=>{});
+  await end(page);await returnedTo;
   await expect(page.getByTestId("tenant-switcher")).toContainText(`Suporte A ${suffix}`);
   await expect(sameTab.getByTestId("tenant-switcher")).toContainText(`Suporte A ${suffix}`);
   await expect(sameTab.locator("[data-conversation-id]").getByText(`Contato A ${suffix}`,{exact:true})).toBeVisible({timeout:20000});
   await expect(sameTab.locator("[data-conversation-id]").getByText(`Contato B ${suffix}`,{exact:true})).toHaveCount(0);
-  // Readonly prevalece inclusive depois de o ator ser admin FÍSICO em B.
   await insert("user_organizations",{organization_id:orgs[1],user_id:actor,role:"admin",accepted_at:new Date().toISOString()});
   await db.from("conversations").update({unread_count_for_assignee:2}).eq("id",convs[1]);
   let inboxSubscribed=false;
   let inboxPushed=false;
   const realtimeEvidence:unknown[]=[];
   page.on("websocket",socket=>socket.on("framereceived",frame=>{
-   try {const parsed=JSON.parse(frame.payload.toString());const message=Array.isArray(parsed)?{topic:parsed[2],event:parsed[3],payload:parsed[4]}:parsed;realtimeEvidence.push({topic:message.topic,event:message.event,status:message.payload?.status});if(message.topic?.startsWith(`realtime:inbox-${orgs[1]}::`)&&message.event==="postgres_changes")inboxPushed=true;if(message.topic?.startsWith(`realtime:inbox-${orgs[1]}::`)&&message.event==="phx_reply"&&message.payload?.status==="ok")inboxSubscribed=true;}catch{/* frames de controle não JSON */}
+   try {const parsed=JSON.parse(frame.payload.toString());const message=Array.isArray(parsed)?{topic:parsed[2],event:parsed[3],payload:parsed[4]}:parsed;realtimeEvidence.push({topic:message.topic,event:message.event,status:message.payload?.status});if(message.topic?.startsWith(`realtime:inbox-${orgs[1]}::`)&&message.event==="postgres_changes")inboxPushed=true;if(message.topic?.startsWith(`realtime:inbox-${orgs[1]}::`)&&message.event==="phx_reply"&&message.payload?.status==="ok")inboxSubscribed=true;}catch{/* control frames are not JSON */}
   }));
   const unexpectedDenials:string[]=[];
   page.on("response",response=>{if(response.status()===403)unexpectedDenials.push(response.url());});
@@ -203,7 +191,6 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
   expect(bannerBox?.y).toBe(0);expect(bannerBox?.height).toBeGreaterThan(30);expect(bannerBox?.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   expect((await db.from("conversations").select("unread_count_for_assignee").eq("id",convs[1]).single()).data?.unread_count_for_assignee).toBe(2);
   await expect.poll(()=>inboxSubscribed,{timeout:20000}).toBe(true).catch(()=>{throw new Error(`Assinatura B não confirmada: ${JSON.stringify(realtimeEvidence)}`);});
-  // O atendimento real continua: mudanças de outro ator em B chegam pela assinatura B.
   expect(joins.length).toBeGreaterThan(0);expect(joins.filter(join=>join.role!=="authenticated")).toEqual([]);
   const incoming=await db.from("conversations").update({last_message_preview:`Nova mensagem B ${suffix}`,last_message_at:new Date().toISOString()}).eq("id",convs[1]).select("last_message_preview").single();
   expect(incoming.error).toBeNull();expect(incoming.data?.last_message_preview).toBe(`Nova mensagem B ${suffix}`);
@@ -215,7 +202,6 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
   const forbiddenReconnect=await page.request.post(`/api/v1/channel-sessions/${channels[1]}/reconnect`,{data:{}});
   expect(forbiddenReconnect.status()).toBe(403);
   expect(receiverHits).toHaveLength(deliveredBefore);
-  // Outra sessão continua operando o transporte de A durante a observação de B.
   const otherReconnect=await other.request.post(`/api/v1/channel-sessions/${channels[0]}/reconnect`,{data:{}});
   expect(otherReconnect.status()).toBe(200);expect(receiverHits.slice(deliveredBefore).filter(hit=>hit.startsWith("POST "))).toHaveLength(3);
   const api=await page.request.patch(`/api/v1/contacts/${contacts[1]}`,{data:{name:"Forbidden"}});expect(api.status()).toBe(403);
@@ -235,8 +221,6 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
  }finally{
   try {
    const contexts=[page.context(),...(second ? [second] : [])];
-   // Bloqueia novas mutações ANTES de fechar páginas; só aborts interceptados
-   // antes do envio podem ser retirados sem esperar uma resposta do servidor.
    await Promise.all(contexts.map(context=>context.route("**/*",async route=>{
     const request=route.request();
     if(mutatesFixture(request)){
@@ -254,7 +238,7 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
    await expect.poll(()=>pendingMutations.size,{timeout:20000,
     message:"Mutações enviadas devem concluir antes de fechar contextos ou apagar fixtures"}).toBe(0);
    const settleMs = Math.max(0, ...[...abandonedMutations.values()].map(at => at + 10_000 - Date.now()));
-   await new Promise(resolve => setTimeout(resolve, settleMs));
+   await new Promise(resolves => setTimeout(resolves, settleMs));
    const closing = await Promise.allSettled([
     ...page.context().pages().map(ownedPage => ownedPage.close()),
     ...(second ? [second.close()] : []),
@@ -266,12 +250,10 @@ test("suporte mantém identidade, opera B e encerra sem misturar A; readonly/exp
    const platformDelete=await db.from("platform_admins").delete().eq("user_id",actor);if(platformDelete.error)throw platformDelete.error;
    const userDelete=await db.auth.admin.deleteUser(actor);if(userDelete.error)throw userDelete.error;
   } catch(cleanupError) {
-   // Não troca a causa original por erro de teardown. Sem prova de quiescência,
-   // conserva as fixtures para investigação em vez de apagar com writes em voo.
    test.info().annotations.push({type:"cleanup",description:`Cleanup incompleto; fixtures podem permanecer: ${orgs.join(",")}. Mutações pendentes: ${JSON.stringify(pendingMutationDescriptions())}.`});
    if(!scenarioFailure)throw cleanupError;
   } finally {
-   await new Promise<void>(resolve=>receiver.close(()=>resolve()));
+   await new Promise<void>(resolves=>receiver.close(()=>resolves()));
   }
  }
 });

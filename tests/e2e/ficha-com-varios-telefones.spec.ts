@@ -22,93 +22,87 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 
 let creds: Creds;
 
-const SUFIXO = `${Date.now()}`.slice(-8);
-/** `+55` + DDD 43 + nono dígito `9` + 8 dígitos: 13 dígitos, celular. */
-const numeroCom8 = (n: number) => `+55439${String(n % 100_000_000).padStart(8, "0")}`;
-const NUMERO_PRINCIPAL = numeroCom8(Number(SUFIXO));
-const NUMERO_EXTRA = numeroCom8(Number(SUFIXO) + 1);
-const NUMERO_DE_OUTRA_FICHA = numeroCom8(Number(SUFIXO) + 2);
-const ROTULO_EXTRA = `Trabalho ${SUFIXO}`;
-const NOME_FICHA = `Ficha Telefones ${SUFIXO}`;
-const NOME_OUTRA = `Ficha Telefones Outra ${SUFIXO}`;
+const SUFFIX = `${Date.now()}`.slice(-8);
+const numberWith8 = (n: number) => `+55439${String(n % 100_000_000).padStart(8, "0")}`;
+const NUMBER_MAIN = numberWith8(Number(SUFFIX));
+const NUMBER_EXTRA = numberWith8(Number(SUFFIX) + 1);
+const NUMBER_OF_OTHER_FICHA = numberWith8(Number(SUFFIX) + 2);
+const LABEL_EXTRA = `Trabalho ${SUFFIX}`;
+const NAME_FICHA = `Ficha Telefones ${SUFFIX}`;
+const NAME_OTHER = `Ficha Telefones Outra ${SUFFIX}`;
 
 let idFicha = "";
 
-async function login(page: Page, email: string, senha: string): Promise<void> {
+async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
+  await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
-/** Apaga as fichas deste spec por prefixo de nome (inclui restos de runs vermelhos). */
-async function limparFixtures(): Promise<void> {
-  const { data } = await admin
+async function cleanFixtures(): Promise<void> {
+  const { data: date } = await admin
     .from("contacts")
     .select("id")
     .eq("organization_id", creds.org_id)
     .like("display_name", "Ficha Telefones%");
-  const ids = ((data ?? []) as { id: string }[]).map((c) => c.id);
+  const ids = ((date ?? []) as { id: string }[]).map((c) => c.id);
   if (ids.length === 0) return;
   await admin.from("contacts").update({ is_merged_into: null }).in("id", ids);
   await admin.from("contacts").delete().in("id", ids);
 }
 
-async function criarContato(nome: string, telefone: string): Promise<string> {
-  const { data, error } = await admin
+async function createContact(name: string, phone: string): Promise<string> {
+  const { data: date, error } = await admin
     .from("contacts")
     .insert({
       organization_id: creds.org_id,
-      display_name: nome,
-      name: nome,
-      phone_number: telefone,
+      display_name: name,
+      name: name,
+      phone_number: phone,
     })
     .select("id")
     .single();
-  if (error) throw new Error(`contato ${nome}: ${error.message}`);
-  return (data as { id: string }).id;
+  if (error) throw new Error(`contato ${name}: ${error.message}`);
+  return (date as { id: string }).id;
 }
 
-/** Os telefones extras da ficha, lidos do BANCO filtrando pela organização. */
-async function extrasNoBanco(contatoId: string): Promise<{ phone_number: string; tipo: string; whatsapp: string; rotulo: string | null }[]> {
-  const { data, error } = await admin
+async function extrasInDatabase(contactId: string): Promise<{ phone_number: string; tipo: string; whatsapp: string; rotulo: string | null }[]> {
+  const { data: date, error } = await admin
     .from("contact_phones")
     .select("phone_number, tipo, whatsapp, rotulo")
     .eq("organization_id", creds.org_id)
-    .eq("contact_id", contatoId);
+    .eq("contact_id", contactId);
   if (error) throw new Error(`contact_phones: ${error.message}`);
-  return (data ?? []) as { phone_number: string; tipo: string; whatsapp: string; rotulo: string | null }[];
+  return (date ?? []) as { phone_number: string; tipo: string; whatsapp: string; rotulo: string | null }[];
 }
 
-/** O principal da ficha, lido do BANCO filtrando pela organização. */
-async function principalNoBanco(contatoId: string): Promise<string | null> {
-  const { data, error } = await admin
+async function mainInDatabase(contactId: string): Promise<string | null> {
+  const { data: date, error } = await admin
     .from("contacts")
     .select("phone_number")
     .eq("organization_id", creds.org_id)
-    .eq("id", contatoId)
+    .eq("id", contactId)
     .single();
   if (error) throw new Error(`contacts: ${error.message}`);
-  return (data as { phone_number: string | null }).phone_number;
+  return (date as { phone_number: string | null }).phone_number;
 }
 
-/** Só os dígitos: a tela formata o número, e o banco guarda o `+55…`. */
-function digitos(texto: string): string {
-  return texto.replace(/\D/g, "");
+function digits(text: string): string {
+  return text.replace(/\D/g, "");
 }
 
-/** Abre a ficha e espera o nome dela aparecer no título. */
-async function abrirFicha(page: Page, id: string): Promise<void> {
+async function openFicha(page: Page, id: string): Promise<void> {
   await page.goto(`/app/contacts/${id}`);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(NOME_FICHA, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(NAME_FICHA, { timeout: 30_000 });
 }
 
-function blocoDeTelefones(page: Page) {
+function blockOfPhones(page: Page) {
   return page.locator("dt", { hasText: /^Telefones?$/ }).locator("xpath=..");
 }
 
-test.describe("Ficha com vários telefones — editar pela tela", () => {
+test.describe("List with multiple phones — edit on screen", () => {
   test.describe.configure({ timeout: 240_000, mode: "serial" });
 
   test.beforeAll(async () => {
@@ -116,141 +110,128 @@ test.describe("Ficha com vários telefones — editar pela tela", () => {
       execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
     }
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-    await limparFixtures();
-    idFicha = await criarContato(NOME_FICHA, NUMERO_PRINCIPAL);
-    await criarContato(NOME_OUTRA, NUMERO_DE_OUTRA_FICHA);
+    await cleanFixtures();
+    idFicha = await createContact(NAME_FICHA, NUMBER_MAIN);
+    await createContact(NAME_OTHER, NUMBER_OF_OTHER_FICHA);
   });
 
   test.afterAll(async () => {
-    await limparFixtures();
+    await cleanFixtures();
   });
 
-  test("adicionar um celular com WhatsApp: o número aparece na ficha e fica gravado no banco", async ({
+  test("add a cell phone with WhatsApp: the number appears on the form and is recorded in the bank", async ({
     page,
   }) => {
     await login(page, creds.users.manager!.email, creds.password);
-    await abrirFicha(page, idFicha);
+    await openFicha(page, idFicha);
 
     await page.getByRole("button", { name: "Add phone", exact: true }).click();
-    await page.locator("#telefone-novo-numero").fill(NUMERO_EXTRA);
+    await page.locator("#telefone-novo-numero").fill(NUMBER_EXTRA);
     await page.locator("#telefone-tipo").click();
     await page.getByRole("option", { name: "Mobile", exact: true }).click();
     await page.locator("#telefone-whatsapp").click();
     await page.getByRole("option", { name: "Has WhatsApp", exact: true }).click();
-    await page.locator("#telefone-rotulo").fill(ROTULO_EXTRA);
+    await page.locator("#telefone-rotulo").fill(LABEL_EXTRA);
 
-    const resposta = page.waitForResponse(
+    const response = page.waitForResponse(
       (r) => r.url().includes(`/api/v1/contacts/${idFicha}/phones`) && r.request().method() === "POST",
     );
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    expect((await resposta).status()).toBeLessThan(300);
+    expect((await response).status()).toBeLessThan(300);
 
-    // Relido da tela depois de recarregar: a lista da ficha fica em cache.
     await page.reload();
     await expect(page.locator("dt", { hasText: /^Telefones$/ })).toBeVisible({ timeout: 20_000 });
-    const linhaDoExtra = blocoDeTelefones(page).getByRole("listitem").filter({ hasText: ROTULO_EXTRA });
-    await expect(linhaDoExtra).toBeVisible();
-    expect(digitos(await linhaDoExtra.innerText())).toContain(digitos(NUMERO_EXTRA));
-    await expect(linhaDoExtra).toContainText("Has WhatsApp");
+    const rowOfExtra = blockOfPhones(page).getByRole("listitem").filter({ hasText: LABEL_EXTRA });
+    await expect(rowOfExtra).toBeVisible();
+    expect(digits(await rowOfExtra.innerText())).toContain(digits(NUMBER_EXTRA));
+    await expect(rowOfExtra).toContainText("Has WhatsApp");
 
-    // Do banco: o extra existe, com o tipo e o WhatsApp escolhidos.
-    const extras = await extrasNoBanco(idFicha);
+    const extras = await extrasInDatabase(idFicha);
     expect(extras).toHaveLength(1);
-    expect(extras[0]).toMatchObject({ tipo: "celular", whatsapp: "sim", rotulo: ROTULO_EXTRA });
+    expect(extras[0]).toMatchObject({ tipo: "celular", whatsapp: "sim", rotulo: LABEL_EXTRA });
   });
 
-  test("tornar principal troca o extra e o principal antigo, nos dois sentidos, e a remoção do principal fica travada", async ({
+  test("make main swaps the extra and the old main, in both directions, and the removal of the main is blocked", async ({
     page,
   }) => {
     await login(page, creds.users.manager!.email, creds.password);
-    await abrirFicha(page, idFicha);
+    await openFicha(page, idFicha);
 
-    // Enquanto há extra, remover o principal está desabilitado e diz por quê.
-    const removerDoPrincipal = blocoDeTelefones(page)
+    const removesOfMain = blockOfPhones(page)
       .getByRole("listitem")
       .filter({ has: page.getByText("Primary", { exact: true }) })
       .getByRole("button", { name: "Remove", exact: true });
-    await expect(removerDoPrincipal).toBeDisabled();
+    await expect(removesOfMain).toBeDisabled();
     await expect(page.getByText("Make another number primary before removing this one.")).toBeVisible();
 
-    // O extra é a linha sem o selo "Principal". `hasNotText` não serve: ele não diferencia
-    // maiúscula e casaria com o botão "Tornar principal", que só o extra tem.
-    const linhaDoExtra = blocoDeTelefones(page)
+    const rowOfExtra = blockOfPhones(page)
       .getByRole("listitem")
       .filter({ hasNot: page.getByText("Primary", { exact: true }) });
-    const resposta = page.waitForResponse(
+    const response = page.waitForResponse(
       (r) => r.url().includes("/primary") && r.request().method() === "POST",
     );
-    // #4242 — desde a 9354 o rótulo acompanha o número: a troca é direta, sem aviso
-    // de descarte, e o rótulo aparece ao lado do principal.
-    await linhaDoExtra.getByRole("button", { name: "Make primary", exact: true }).click();
-    expect((await resposta).status()).toBeLessThan(300);
+    await rowOfExtra.getByRole("button", { name: "Make primary", exact: true }).click();
+    expect((await response).status()).toBeLessThan(300);
     await expect(
-      blocoDeTelefones(page)
+      blockOfPhones(page)
         .getByRole("listitem")
         .filter({ has: page.getByText("Primary", { exact: true }) }),
-    ).toContainText(ROTULO_EXTRA, { timeout: 20_000 });
+    ).toContainText(LABEL_EXTRA, { timeout: 20_000 });
 
-    // No banco: o principal agora é o número do extra; o antigo virou extra.
-    expect(digitos((await principalNoBanco(idFicha)) ?? "")).toBe(digitos(NUMERO_EXTRA));
-    const extras = await extrasNoBanco(idFicha);
-    expect(extras.map((e) => digitos(e.phone_number))).toContain(digitos(NUMERO_PRINCIPAL));
+    expect(digits((await mainInDatabase(idFicha)) ?? "")).toBe(digits(NUMBER_EXTRA));
+    const extras = await extrasInDatabase(idFicha);
+    expect(extras.map((e) => digits(e.phone_number))).toContain(digits(NUMBER_MAIN));
 
-    // Volta a troca: o número antigo volta a ser o principal, e o outro vira extra.
     await page.reload();
-    const linhaDoAntigo = blocoDeTelefones(page)
+    const rowOfOld = blockOfPhones(page)
       .getByRole("listitem")
       .filter({ hasNot: page.getByText("Primary", { exact: true }) });
-    await expect(linhaDoAntigo).toHaveCount(1, { timeout: 20_000 });
-    const resposta2 = page.waitForResponse(
+    await expect(rowOfOld).toHaveCount(1, { timeout: 20_000 });
+    const response2 = page.waitForResponse(
       (r) => r.url().includes("/primary") && r.request().method() === "POST",
     );
-    await linhaDoAntigo.getByRole("button", { name: "Make primary", exact: true }).click();
-    expect((await resposta2).status()).toBeLessThan(300);
-    expect(digitos((await principalNoBanco(idFicha)) ?? "")).toBe(digitos(NUMERO_PRINCIPAL));
+    await rowOfOld.getByRole("button", { name: "Make primary", exact: true }).click();
+    expect((await response2).status()).toBeLessThan(300);
+    expect(digits((await mainInDatabase(idFicha)) ?? "")).toBe(digits(NUMBER_MAIN));
   });
 
-  test("remover o extra faz ele sumir da lista e do banco", async ({ page }) => {
+  test("removing the extra makes it disappear from the list and bank", async ({ page }) => {
     await login(page, creds.users.manager!.email, creds.password);
-    await abrirFicha(page, idFicha);
+    await openFicha(page, idFicha);
 
-    // Depois das duas trocas o extra voltou a ser o número com rótulo: é a linha sem "Principal".
-    const linhaDoExtra = blocoDeTelefones(page)
+    const rowOfExtra = blockOfPhones(page)
       .getByRole("listitem")
       .filter({ hasNot: page.getByText("Primary", { exact: true }) });
-    await expect(linhaDoExtra).toHaveCount(1, { timeout: 20_000 });
-    const resposta = page.waitForResponse(
+    await expect(rowOfExtra).toHaveCount(1, { timeout: 20_000 });
+    const response = page.waitForResponse(
       (r) => r.url().includes("/phones/") && r.request().method() === "DELETE",
     );
-    await linhaDoExtra.getByRole("button", { name: "Remove", exact: true }).click();
-    expect((await resposta).status()).toBeLessThan(300);
+    await rowOfExtra.getByRole("button", { name: "Remove", exact: true }).click();
+    expect((await response).status()).toBeLessThan(300);
 
     await page.reload();
-    // Sem extra, o selo "Principal" some da lista (a linha volta a ser "Telefone").
-    await expect(blocoDeTelefones(page).getByText("Primary", { exact: true })).toHaveCount(0, {
+    await expect(blockOfPhones(page).getByText("Primary", { exact: true })).toHaveCount(0, {
       timeout: 20_000,
     });
-    expect(await extrasNoBanco(idFicha)).toHaveLength(0);
+    expect(await extrasInDatabase(idFicha)).toHaveLength(0);
   });
 
-  test("um número que já é de outra ficha é recusado na tela, com a mensagem da API", async ({
+  test("a number that is already from another record is rejected on the screen, with the API message", async ({
     page,
   }) => {
     await login(page, creds.users.manager!.email, creds.password);
-    // Pré-condição: a outra ficha tem o número. Ele entra como extra da ficha de teste.
-    await abrirFicha(page, idFicha);
+    await openFicha(page, idFicha);
 
     await page.getByRole("button", { name: "Add phone", exact: true }).click();
-    await page.locator("#telefone-novo-numero").fill(NUMERO_DE_OUTRA_FICHA);
-    const resposta = page.waitForResponse(
+    await page.locator("#telefone-novo-numero").fill(NUMBER_OF_OTHER_FICHA);
+    const response = page.waitForResponse(
       (r) => r.url().includes(`/api/v1/contacts/${idFicha}/phones`) && r.request().method() === "POST",
     );
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    expect((await resposta).status()).toBe(409);
+    expect((await response).status()).toBe(409);
 
-    await expect(blocoDeTelefones(page).getByRole("alert")).toContainText("This number is already on another record.");
-    // Nada foi gravado: a ficha de teste continua sem extra desse número.
-    const extras = await extrasNoBanco(idFicha);
-    expect(extras.map((e) => digitos(e.phone_number))).not.toContain(digitos(NUMERO_DE_OUTRA_FICHA));
+    await expect(blockOfPhones(page).getByRole("alert")).toContainText("This number is already on another record.");
+    const extras = await extrasInDatabase(idFicha);
+    expect(extras.map((e) => digits(e.phone_number))).not.toContain(digits(NUMBER_OF_OTHER_FICHA));
   });
 });

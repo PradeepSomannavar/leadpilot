@@ -14,17 +14,17 @@ const pool = new Pool({
 });
 const query = (text: string, args: unknown[] = []) => pool.query(text, args);
 
-/** Setor novo na org. Devolve o id. */
-async function criarFila(organizacao: string, nome: string): Promise<string> {
+
+async function createQueue(organization: string, name: string): Promise<string> {
   const r = await query(
     "insert into attendant_sectors (organization_id, name) values ($1,$2) returning id",
-    [organizacao, nome],
+    [organization, name],
   );
   return r.rows[0].id as string;
 }
 
-/** Deixa a conversa pronta para o claim: sem dono, aberta, na fila indicada. */
-async function prepararConversa(sectorId: string | null): Promise<void> {
+
+async function prepararConversation(sectorId: string | null): Promise<void> {
   await query(
     "update conversations set assigned_to_user_id=null, assignee_kind=null, status='open', sector_id=$3 where organization_id=$1 and id=$2",
     [org, conv, sectorId],
@@ -54,19 +54,19 @@ beforeEach(async () => {
     "update user_organizations set revoked_at=null, role='agent' where organization_id=$1 and user_id=any($2)",
     [org, [ana, bruno]],
   );
-  // A fila só manda com o módulo `setores` ligado (o banco nasce de cada
-  // arquivo a partir do molde, então ligar aqui não vaza para outro arquivo).
+
+
   await query("insert into platform_config (chave, valor) values ('MODULO_SETORES','ligado') on conflict (chave) do update set valor='ligado'");
 });
 
-describe("fila de atendimento: o destino e o horário (9062)", () => {
-  it("a mesma pessoa atende DUAS filas (o vínculo deixou de ser único por pessoa)", async () => {
-    const comercial = await criarFila(org, "Comercial");
-    const financeiro = await criarFila(org, "Finance");
+describe("service queue: destination and time (9062)", () => {
+  it("the same person serves TWO queues (the link is no longer unique per person)", async () => {
+    const sales = await createQueue(org, "Comercial");
+    const financial = await createQueue(org, "Finance");
 
     await query(
       "insert into attendant_sector_members (organization_id,user_id,sector_id) values ($1,$2,$3),($1,$2,$4)",
-      [org, ana, comercial, financeiro],
+      [org, ana, sales, financial],
     );
 
     const r = await query(
@@ -76,53 +76,53 @@ describe("fila de atendimento: o destino e o horário (9062)", () => {
     expect(r.rows[0].n).toBe(2);
   });
 
-  it("recusa conversa apontando para fila de OUTRA organização", async () => {
-    const outra = await query(
+  it("refuses conversation pointing to ANOTHER organization's queue", async () => {
+    const other = await query(
       "insert into organizations (id,slug,legal_name,display_name) values (gen_random_uuid(),'fila-outra-'||gen_random_uuid(),'Empresa Sintética','Empresa Sintética') returning id",
     ).then((r) => r.rows[0].id as string);
-    const filaAlheia = await criarFila(outra, "Comercial da outra");
+    const queueAlheia = await createQueue(other, "Comercial da outra");
 
     await expect(
       query("update conversations set sector_id=$3 where organization_id=$1 and id=$2", [
         org,
         conv,
-        filaAlheia,
+        queueAlheia,
       ]),
     ).rejects.toThrow(/conversations_sector_fk/);
 
-    // E a conversa continua sem fila: a recusa não deixa estado pela metade.
-    const depois = await query("select sector_id from conversations where organization_id=$1 and id=$2", [org, conv]);
-    expect(depois.rows[0].sector_id).toBeNull();
+
+    const after = await query("select sector_id from conversations where organization_id=$1 and id=$2", [org, conv]);
+    expect(after.rows[0].sector_id).toBeNull();
   });
 
-  it("apagar a fila SOLTA a conversa e não apaga a conversa", async () => {
-    const fila = await criarFila(org, "Suporte");
-    await query("update conversations set sector_id=$3 where organization_id=$1 and id=$2", [org, conv, fila]);
+  it("delete the queue LEAVES the conversation and does not delete the conversation", async () => {
+    const queue = await createQueue(org, "Suporte");
+    await query("update conversations set sector_id=$3 where organization_id=$1 and id=$2", [org, conv, queue]);
 
-    await query("delete from attendant_sectors where organization_id=$1 and id=$2", [org, fila]);
+    await query("delete from attendant_sectors where organization_id=$1 and id=$2", [org, queue]);
 
     const r = await query(
       "select id, organization_id, sector_id from conversations where organization_id=$1 and id=$2",
       [org, conv],
     );
     expect(r.rowCount).toBe(1);
-    // `on delete set null (sector_id)` com LISTA DE COLUNAS: sem ela, o padrão
-    // anularia `organization_id` também e este delete estouraria not-null.
+
+
     expect(r.rows[0]).toMatchObject({ organization_id: org, sector_id: null });
   });
 
-  it("a distribuição automática RECUSA quem não é da fila da conversa", async () => {
-    const fila = await criarFila(org, "Finance");
-    // Só o bruno atende esta fila.
+  it("automatic distribution REFUSES anyone who is not in the conversation queue", async () => {
+    const queue = await createQueue(org, "Finance");
+
     await query("insert into attendant_sector_members (organization_id,user_id,sector_id) values ($1,$2,$3)", [
       org,
       bruno,
-      fila,
+      queue,
     ]);
-    await prepararConversa(fila);
+    await prepararConversation(queue);
 
-    // A pessoa está disponível, dentro do horário e com folga — e mesmo assim
-    // não recebe: o que barra é a FILA, não a elegibilidade.
+
+
     expect(await claim(ana)).toBe("candidate_not_in_sector");
     expect(await claim(bruno)).toBe("assigned");
 
@@ -130,86 +130,86 @@ describe("fila de atendimento: o destino e o horário (9062)", () => {
     expect(r.rows[0].assigned_to_user_id).toBe(bruno);
   });
 
-  it("módulo desligado: a fila que ficou gravada na conversa NÃO restringe a distribuição", async () => {
-    // Quem liga Setores, usa e desliga fica com `sector_id` nas conversas e
-    // nenhuma tela que o mostre. Desligado, o claim volta a ser o de sempre.
-    const fila = await criarFila(org, "Finance");
+  it("module off: the queue that was recorded in the conversation DOES NOT restrict distribution", async () => {
+
+
+    const queue = await createQueue(org, "Finance");
     await query("insert into attendant_sector_members (organization_id,user_id,sector_id) values ($1,$2,$3)", [
       org,
       bruno,
-      fila,
+      queue,
     ]);
-    await prepararConversa(fila);
+    await prepararConversation(queue);
     await query("delete from platform_config where chave='MODULO_SETORES'");
 
     expect(await claim(ana)).toBe("assigned");
   });
 
-  it("sem fila, nada muda: a distribuição continua aceitando qualquer elegível", async () => {
-    await prepararConversa(null);
+  it("without a queue, nothing changes: the distribution continues to accept anyone eligible", async () => {
+    await prepararConversation(null);
     expect(await claim(ana)).toBe("assigned");
   });
 
-  it("o UPGRADE de uma instalação existente troca a PK e preserva os vínculos", async () => {
-    const arquivo = readFileSync(
+  it("UPGRADE an existing installation changes the PK and preserves the links", async () => {
+    const file = readFileSync(
       join(process.cwd(), "supabase/migrations/20261031180000_9062_fila_de_atendimento_destino_e_horario.sql"),
       "utf8",
     );
-    const comercial = await criarFila(org, "Comercial");
+    const sales = await createQueue(org, "Comercial");
     await query("insert into attendant_sector_members (organization_id,user_id,sector_id) values ($1,$2,$3)", [
       org,
       ana,
-      comercial,
+      sales,
     ]);
 
     await query("begin");
     try {
-      // Volta ao estado de antes da 9062, como numa instalação com a 0801.
+
       await query("alter table attendant_sector_members drop constraint attendant_sector_members_pkey");
       await query("alter table attendant_sector_members add primary key (organization_id, user_id)");
       await query("alter table attendant_sectors drop column if exists schedule");
       await query("alter table conversations drop constraint if exists conversations_sector_fk");
-      // A `conversations_select` da 9214 lê `sector_id`; antes da 9062 ela não lia.
-      // Sem tirá-la, o Postgres recusa o drop da coluna (2BP01). O rollback abaixo a devolve.
+
+
       await query('drop policy if exists "conversations_select" on conversations');
       await query("alter table conversations drop column if exists sector_id");
 
-      await query(arquivo);
+      await query(file);
 
       const pk = await query(
         "select pg_get_constraintdef(c.oid) def from pg_constraint c join pg_class t on t.oid=c.conrelid where t.relname='attendant_sector_members' and c.contype='p'",
       );
       expect(pk.rows[0].def).toContain("sector_id");
-      // O vínculo que já existia continua existindo — a migração não perde gente.
-      const vinculo = await query(
+
+      const link = await query(
         "select count(*)::int n from attendant_sector_members where organization_id=$1 and user_id=$2",
         [org, ana],
       );
-      expect(vinculo.rows[0].n).toBe(1);
-      // E agora cabe a segunda fila na mesma pessoa.
-      const financeiro = await query(
+      expect(link.rows[0].n).toBe(1);
+
+      const financial = await query(
         "insert into attendant_sectors (organization_id, name) values ($1,'Financeiro') returning id",
         [org],
       );
       await query("insert into attendant_sector_members (organization_id,user_id,sector_id) values ($1,$2,$3)", [
         org,
         ana,
-        financeiro.rows[0].id,
+        financial.rows[0].id,
       ]);
     } finally {
       await query("rollback");
     }
   });
 
-  it("a migration roda DUAS vezes sem estourar (clone que já a aplicou)", async () => {
-    const arquivo = readFileSync(
+  it("the migration runs TWICE without crashing (clone that has already applied it)", async () => {
+    const file = readFileSync(
       join(process.cwd(), "supabase/migrations/20261031180000_9062_fila_de_atendimento_destino_e_horario.sql"),
       "utf8",
     );
     await query("begin");
     try {
-      await query(arquivo);
-      await query(arquivo);
+      await query(file);
+      await query(file);
       await query("rollback");
     } catch (error) {
       await query("rollback");
@@ -222,87 +222,87 @@ describe("fila de atendimento: o destino e o horário (9062)", () => {
   });
 });
 
-describe("fila de atendimento: quem é elegível agora", () => {
+describe("service queue: who is eligible now", () => {
   const { client } = routingPgSupabase(pool);
 
-  async function filaCom(horario: unknown): Promise<string> {
+  async function queueWith(time: unknown): Promise<string> {
     const r = await query(
       "insert into attendant_sectors (organization_id, name, schedule) values ($1,$2,$3::jsonb) returning id",
-      [org, `Fila ${Math.random().toString(36).slice(2, 8)}`, JSON.stringify(horario)],
+      [org, `Fila ${Math.random().toString(36).slice(2, 8)}`, JSON.stringify(time)],
     );
     return r.rows[0].id as string;
   }
 
-  async function disponivel(userId: string): Promise<void> {
+  async function available(userId: string): Promise<void> {
     await query(
       "insert into attendant_availability (organization_id,user_id,is_available,capacity,schedule) values ($1,$2,true,5,'{}') on conflict (organization_id,user_id) do update set is_available=true, capacity=5, schedule='{}'",
       [org, userId],
     );
   }
 
-  it("fila com janela fechada agora não entrega ninguém (e o horário vazio é 24/7)", async () => {
-    const agora = new Date();
-    const amanha = new Date(agora.getTime() + 24 * 60 * 60 * 1000).getUTCDay();
-    const fechada = await filaCom({
+  it("queue with closed window now doesn't deliver anyone (and empty hours are 24/7)", async () => {
+    const now = new Date();
+    const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000).getUTCDay();
+    const closed = await queueWith({
       timezone: "UTC",
-      windows: [{ dow: amanha, start: "00:00", end: "23:59" }],
+      windows: [{ dow: tomorrow, start: "00:00", end: "23:59" }],
     });
-    const aberta = await filaCom({});
-    await disponivel(ana);
+    const open = await queueWith({});
+    await available(ana);
     await query("insert into attendant_sector_members (organization_id,user_id,sector_id) values ($1,$2,$3)", [
       org,
       ana,
-      fechada,
+      closed,
     ]);
     await query("insert into attendant_sector_members (organization_id,user_id,sector_id) values ($1,$2,$3)", [
       org,
       ana,
-      aberta,
+      open,
     ]);
 
-    expect((await loadSectorWindow(client, org, fechada, agora)).window.open).toBe(false);
-    expect((await loadSectorWindow(client, org, aberta, agora)).window.open).toBe(true);
+    expect((await loadSectorWindow(client, org, closed, now)).window.open).toBe(false);
+    expect((await loadSectorWindow(client, org, open, now)).window.open).toBe(true);
 
-    const nenhum = await loadEligibleAttendants(client, org, agora, {
+    const none = await loadEligibleAttendants(client, org, now, {
       kind: "sector",
-      sectorId: fechada,
+      sectorId: closed,
       channelSessionId: null,
     });
-    expect(nenhum).toEqual([]);
+    expect(none).toEqual([]);
 
-    const algum = await loadEligibleAttendants(client, org, agora, {
+    const some = await loadEligibleAttendants(client, org, now, {
       kind: "sector",
-      sectorId: aberta,
+      sectorId: open,
       channelSessionId: null,
     });
-    expect(algum.map((c) => c.userId)).toEqual([ana]);
+    expect(some.map((c) => c.userId)).toEqual([ana]);
   });
 
-  it("fila ∧ número é INTERSEÇÃO: quem não responde pelo número não recebe pela fila", async () => {
-    const fila = await filaCom({});
-    await disponivel(ana);
-    await disponivel(bruno);
-    // A fila tem os dois; o número só tem o bruno.
+  it("queue ∧ number is INTERSECTION: whoever does not respond by number does not receive through the queue", async () => {
+    const queue = await queueWith({});
+    await available(ana);
+    await available(bruno);
+
     await query("insert into attendant_sector_members (organization_id,user_id,sector_id) values ($1,$2,$3),($1,$4,$3)", [
       org,
       ana,
-      fila,
+      queue,
       bruno,
     ]);
-    const politica = await query(
+    const policy = await query(
       "insert into channel_routing_policies (organization_id, channel_session_id) values ($1,$2) returning id",
       [org, canal],
     );
     await query(
       "insert into channel_routing_responsibles (organization_id, policy_id, user_id) values ($1,$2,$3)",
-      [org, politica.rows[0].id, bruno],
+      [org, policy.rows[0].id, bruno],
     );
 
-    const candidatos = await loadEligibleAttendants(client, org, new Date(), {
+    const candidates = await loadEligibleAttendants(client, org, new Date(), {
       kind: "sector",
-      sectorId: fila,
+      sectorId: queue,
       channelSessionId: canal,
     });
-    expect(candidatos.map((c) => c.userId)).toEqual([bruno]);
+    expect(candidates.map((c) => c.userId)).toEqual([bruno]);
   });
 });

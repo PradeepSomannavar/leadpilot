@@ -7,40 +7,40 @@ import { decidirElegibilidadeDaConversaViaSupabase } from "@/lib/ai/elegibilidad
 import { esperarARevelacaoNasCargas, test, expect, type BrowserContext, type Page } from "./helpers/test";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 
-const credenciais = credenciaisSupabaseDeTeste();
-const db = createClient(credenciais.url, credenciais.serviceRole, { auth: { persistSession: false } });
-const senha = `Local-${randomUUID()}!`;
-const sufixo = randomUUID().slice(0, 8);
-const EVIDENCIA = "evidence/suspensao-administrativa";
+const credentials = credenciaisSupabaseDeTeste();
+const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
+const password = `Local-${randomUUID()}!`;
+const suffix = randomUUID().slice(0, 8);
+const EVIDENCE = "evidence/suspensao-administrativa";
 
-async function inserir(tabela: string, valor: Record<string, unknown>): Promise<string> {
-  const { data, error } = await db.from(tabela).insert(valor).select("id").single();
+async function insert(table: string, value: Record<string, unknown>): Promise<string> {
+  const { data: date, error } = await db.from(table).insert(value).select("id").single();
   if (error) throw error;
-  return data.id as string;
+  return date.id as string;
 }
 
-async function criarPessoa(rotulo: string): Promise<{ id: string; email: string }> {
-  const email = `susp-${rotulo}-${sufixo}@invariant.test`;
-  const { data, error } = await db.auth.admin.createUser({ email, password: senha, email_confirm: true });
-  if (error || !data.user) throw error ?? new Error(`não criou ${rotulo}`);
-  return { id: data.user.id, email };
+async function createPerson(label: string): Promise<{ id: string; email: string }> {
+  const email = `susp-${label}-${suffix}@invariant.test`;
+  const { data: date, error } = await db.auth.admin.createUser({ email, password: password, email_confirm: true });
+  if (error || !date.user) throw error ?? new Error(`não criou ${label}`);
+  return { id: date.user.id, email };
 }
 
-async function entrar(page: Page, email: string): Promise<void> {
+async function signIn(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(email);
-  await page.getByLabel(/senha/i).fill(senha);
+  await page.getByLabel(/senha/i).fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 60_000 });
 }
 
-async function estadoDaOrg(id: string): Promise<{ status: string; suspended_kind: string | null }> {
-  const { data, error } = await db.from("organizations").select("status, suspended_kind").eq("id", id).single();
+async function stateOfOrg(id: string): Promise<{ status: string; suspended_kind: string | null }> {
+  const { data: date, error } = await db.from("organizations").select("status, suspended_kind").eq("id", id).single();
   if (error) throw error;
-  return data as { status: string; suspended_kind: string | null };
+  return date as { status: string; suspended_kind: string | null };
 }
 
-async function saidasDe(org: string): Promise<{ llm: number; outbound: number }> {
+async function exitsOf(org: string): Promise<{ llm: number; outbound: number }> {
   const llm = await db.from("llm_calls").select("id", { count: "exact", head: true }).eq("organization_id", org);
   if (llm.error) throw llm.error;
   const outbound = await db
@@ -53,217 +53,201 @@ async function saidasDe(org: string): Promise<{ llm: number; outbound: number }>
   return { llm: llm.count ?? -1, outbound: outbound.count ?? -1 };
 }
 
-function segredoInterno(): string {
-  const segredo = process.env.INTERNAL_CRON_SECRET || process.env.INTERNAL_SECRET;
-  if (!segredo) throw new Error("sem INTERNAL_CRON_SECRET/INTERNAL_SECRET no ambiente do e2e");
-  return segredo;
+function secretInternal(): string {
+  const secret = process.env.INTERNAL_CRON_SECRET || process.env.INTERNAL_SECRET;
+  if (!secret) throw new Error("sem INTERNAL_CRON_SECRET/INTERNAL_SECRET no ambiente do e2e");
+  return secret;
 }
 
-test("suspender cala B pela tela; o hub atende quem ficou; reativar não solta rajada", async ({
+test("suspend cala B by the screen; the hub serves those who stayed behind; reactivating does not release burst", async ({
   page,
   browser,
   request,
 }) => {
   test.setTimeout(300_000);
   page.setDefaultTimeout(20_000);
-  mkdirSync(EVIDENCIA, { recursive: true });
-  const pessoas: string[] = [];
+  mkdirSync(EVIDENCE, { recursive: true });
+  const people: string[] = [];
   const orgs: string[] = [];
-  const contextos: BrowserContext[] = [];
-  let falhaDoCenario: unknown;
+  const contexts: BrowserContext[] = [];
+  let failureOfScenario: unknown;
 
   try {
-    // ── Fixtures ────────────────────────────────────────────────────────────
-    const dono = await criarPessoa("dono");
-    const leitura = await criarPessoa("leitura");
-    const adminB = await criarPessoa("admin-b");
-    const atendenteB = await criarPessoa("atendente-b");
-    pessoas.push(dono.id, leitura.id, adminB.id, atendenteB.id);
+    const owner = await createPerson("dono");
+    const reading = await createPerson("leitura");
+    const adminB = await createPerson("admin-b");
+    const attendantB = await createPerson("atendente-b");
+    people.push(owner.id, reading.id, adminB.id, attendantB.id);
 
-    const agora = new Date().toISOString();
-    const orgB = await inserir("organizations", {
-      slug: `susp-b-${sufixo}`, display_name: `Suspensa B ${sufixo}`, legal_name: "Suspensa B", onboarded_at: agora,
+    const now = new Date().toISOString();
+    const orgB = await insert("organizations", {
+      slug: `susp-b-${suffix}`, display_name: `Suspensa B ${suffix}`, legal_name: "Suspensa B", onboarded_at: now,
     });
-    const orgC = await inserir("organizations", {
-      slug: `susp-c-${sufixo}`, display_name: `Ativa C ${sufixo}`, legal_name: "Ativa C", onboarded_at: agora,
+    const orgC = await insert("organizations", {
+      slug: `susp-c-${suffix}`, display_name: `Ativa C ${suffix}`, legal_name: "Ativa C", onboarded_at: now,
     });
     orgs.push(orgB, orgC);
 
-    const vinculos = await db.from("user_organizations").insert([
+    const links = await db.from("user_organizations").insert([
       { organization_id: orgB, user_id: adminB.id, role: "admin", accepted_at: new Date(Date.now() - 60_000).toISOString() },
-      { organization_id: orgC, user_id: adminB.id, role: "admin", accepted_at: agora },
-      { organization_id: orgB, user_id: atendenteB.id, role: "agent", accepted_at: agora },
-      { organization_id: orgC, user_id: dono.id, role: "admin", accepted_at: agora },
-      { organization_id: orgC, user_id: leitura.id, role: "viewer", accepted_at: agora },
+      { organization_id: orgC, user_id: adminB.id, role: "admin", accepted_at: now },
+      { organization_id: orgB, user_id: attendantB.id, role: "agent", accepted_at: now },
+      { organization_id: orgC, user_id: owner.id, role: "admin", accepted_at: now },
+      { organization_id: orgC, user_id: reading.id, role: "viewer", accepted_at: now },
     ]);
-    if (vinculos.error) throw vinculos.error;
+    if (links.error) throw links.error;
     const admins = await db.from("platform_admins").insert([
-      { user_id: dono.id, granted_by: dono.id, scope: "full", mfa_required: false, reason: "E2E suspensão" },
-      { user_id: leitura.id, granted_by: dono.id, scope: "support_readonly", mfa_required: false, reason: "E2E suspensão leitura" },
+      { user_id: owner.id, granted_by: owner.id, scope: "full", mfa_required: false, reason: "E2E suspensão" },
+      { user_id: reading.id, granted_by: owner.id, scope: "support_readonly", mfa_required: false, reason: "E2E suspensão leitura" },
     ]);
     if (admins.error) throw admins.error;
 
-    const canal = await inserir("channel_sessions", {
+    const channel = await insert("channel_sessions", {
       organization_id: orgB, waha_session_name: `susp-${randomUUID()}`, display_name: "Canal B", status: "STOPPED", webhook_secret_encrypted: "\\x00",
     });
-    const contato = await inserir("contacts", {
-      organization_id: orgB, name: `Cliente B ${sufixo}`, display_name: `Cliente B ${sufixo}`,
+    const contact = await insert("contacts", {
+      organization_id: orgB, name: `Cliente B ${suffix}`, display_name: `Cliente B ${suffix}`,
     });
-    const conversa = await inserir("conversations", {
-      organization_id: orgB, contact_id: contato, channel_session_id: canal, status: "open",
+    const conversation = await insert("conversations", {
+      organization_id: orgB, contact_id: contact, channel_session_id: channel, status: "open",
     });
-    const funil = await inserir("crm_pipelines", { organization_id: orgB, name: "Funil B", slug: `susp-${sufixo}` });
-    const etapa = await inserir("crm_stages", { organization_id: orgB, pipeline_id: funil, name: "Income", slug: "entrada", position: 1 });
+    const pipeline = await insert("crm_pipelines", { organization_id: orgB, name: "Funil B", slug: `susp-${suffix}` });
+    const stage = await insert("crm_stages", { organization_id: orgB, pipeline_id: pipeline, name: "Income", slug: "entrada", position: 1 });
     const pathToken = `susp_${randomBytes(16).toString("hex")}`;
-    await inserir("webhook_sources", {
-      organization_id: orgB, name: `Captação B ${sufixo}`, path_token: pathToken, default_pipeline_id: funil, default_stage_id: etapa,
+    await insert("webhook_sources", {
+      organization_id: orgB, name: `Captação B ${suffix}`, path_token: pathToken, default_pipeline_id: pipeline, default_stage_id: stage,
     });
-    const pedidoLgpd = await inserir("lgpd_requests", {
-      organization_id: orgB, request_type: "data_request", source: "manual", contact_id: contato,
+    const orderLgpd = await insert("lgpd_requests", {
+      organization_id: orgB, request_type: "data_request", source: "manual", contact_id: contact,
       due_at: new Date(Date.now() + 7 * 86_400_000).toISOString(),
     });
-    // O acúmulo que a suspensão precisa fechar: um turno agendado e uma resposta na fila.
-    const jobPendente = await inserir("job_queue", {
-      organization_id: orgB, contact_id: contato, kind: "inbound_turn", run_after: new Date(Date.now() + 86_400_000).toISOString(),
+    const jobPending = await insert("job_queue", {
+      organization_id: orgB, contact_id: contact, kind: "inbound_turn", run_after: new Date(Date.now() + 86_400_000).toISOString(),
     });
-    const msgNaFila = await inserir("messages", {
-      organization_id: orgB, conversation_id: conversa, channel_session_id: canal, contact_id: contato,
+    const msgInQueue = await insert("messages", {
+      organization_id: orgB, conversation_id: conversation, channel_session_id: channel, contact_id: contact,
       direction: "outbound", type: "text", body: "Não deve sair", status: "queued",
     });
-    const tokenPlano = `dsk_${randomBytes(4).toString("hex")}_${randomBytes(32).toString("base64url")}`;
-    await inserir("api_tokens", {
-      organization_id: orgB, created_by: adminB.id, name: `Token B ${sufixo}`, prefix: tokenPlano.slice(0, 12),
-      token_hash: `\\x${createHash("sha256").update(tokenPlano).digest("hex")}`, scopes: ["mcp:read", "role:admin"],
+    const tokenPlan = `dsk_${randomBytes(4).toString("hex")}_${randomBytes(32).toString("base64url")}`;
+    await insert("api_tokens", {
+      organization_id: orgB, created_by: adminB.id, name: `Token B ${suffix}`, prefix: tokenPlan.slice(0, 12),
+      token_hash: `\\x${createHash("sha256").update(tokenPlan).digest("hex")}`, scopes: ["mcp:read", "role:admin"],
     });
-    const comToken = { headers: { authorization: `Bearer ${tokenPlano}` } };
-    const gateDeB = () =>
+    const withToken = { headers: { authorization: `Bearer ${tokenPlan}` } };
+    const gateOfB = () =>
       decidirElegibilidadeDaConversaViaSupabase(db, {
-        organizationId: orgB, conversationId: conversa, agora: new Date(), ttlMs: 86_400_000,
+        organizationId: orgB, conversationId: conversation, agora: new Date(), ttlMs: 86_400_000,
       });
 
-    const antes = await request.get("/api/v1/contacts", comToken);
-    expect(antes.status(), await antes.text()).toBe(200);
-    expect((await gateDeB())?.motivo).not.toBe("org_nao_operante");
+    const before = await request.get("/api/v1/contacts", withToken);
+    expect(before.status(), await before.text()).toBe(200);
+    expect((await gateOfB())?.motivo).not.toBe("org_nao_operante");
 
-    // ── 1. Quem só tem leitura tenta suspender ─────────────────────────────
-    const ctxLeitura = await browser.newContext();
-    ctxLeitura.on("page", esperarARevelacaoNasCargas);
-    contextos.push(ctxLeitura);
-    const pLeitura = await ctxLeitura.newPage();
-    await entrar(pLeitura, leitura.email);
-    await pLeitura.goto(`/admin/tenants/${orgB}`);
-    await pLeitura.getByRole("button", { name: "Suspend tenant" }).click();
-    await pLeitura.locator("#suspend-reason").fill("Tentativa de quem só tem leitura");
-    // O toast é o mesmo para qualquer falha; a resposta diz que foi o scope.
-    const [recusa] = await Promise.all([
-      pLeitura.waitForResponse((r) => r.url().endsWith(`/api/v1/admin/tenants/${orgB}/suspend`) && r.request().method() === "POST"),
-      pLeitura.getByRole("button", { name: "Confirm suspension" }).click(),
+    const ctxReading = await browser.newContext();
+    ctxReading.on("page", esperarARevelacaoNasCargas);
+    contexts.push(ctxReading);
+    const pReading = await ctxReading.newPage();
+    await signIn(pReading, reading.email);
+    await pReading.goto(`/admin/tenants/${orgB}`);
+    await pReading.getByRole("button", { name: "Suspend tenant" }).click();
+    await pReading.locator("#suspend-reason").fill("Tentativa de quem só tem leitura");
+    const [refusal] = await Promise.all([
+      pReading.waitForResponse((r) => r.url().endsWith(`/api/v1/admin/tenants/${orgB}/suspend`) && r.request().method() === "POST"),
+      pReading.getByRole("button", { name: "Confirm suspension" }).click(),
     ]);
-    expect(recusa.status()).toBe(403);
-    expect(((await recusa.json()) as { error: { code: string } }).error.code).toBe("forbidden_scope");
-    await expect(pLeitura.getByText("Error suspending tenant")).toBeVisible();
-    expect((await estadoDaOrg(orgB)).status).toBe("active");
-    await pLeitura.screenshot({ path: `${EVIDENCIA}/leitura-recusada.png` });
+    expect(refusal.status()).toBe(403);
+    expect(((await refusal.json()) as { error: { code: string } }).error.code).toBe("forbidden_scope");
+    await expect(pReading.getByText("Error suspending tenant")).toBeVisible();
+    expect((await stateOfOrg(orgB)).status).toBe("active");
+    await pReading.screenshot({ path: `${EVIDENCE}/leitura-recusada.png` });
 
-    // ── 2. O dono suspende B pela tela ─────────────────────────────────────
-    await entrar(page, dono.email);
+    await signIn(page, owner.email);
     await page.goto(`/admin/tenants/${orgB}`);
     await page.getByRole("button", { name: "Suspend tenant" }).click();
     await page.locator("#suspend-reason").fill("Suspensão administrativa de teste E2E");
     await page.getByRole("button", { name: "Confirm suspension" }).click();
-    await expect.poll(async () => (await estadoDaOrg(orgB)).status).toBe("suspended");
-    expect((await estadoDaOrg(orgB)).suspended_kind).toBe("administrativa");
-    const job = await db.from("job_queue").select("status, last_error").eq("id", jobPendente).single();
+    await expect.poll(async () => (await stateOfOrg(orgB)).status).toBe("suspended");
+    expect((await stateOfOrg(orgB)).suspended_kind).toBe("administrativa");
+    const job = await db.from("job_queue").select("status, last_error").eq("id", jobPending).single();
     expect(job.data).toEqual({ status: "failed", last_error: "org_nao_operante" });
-    const msg = await db.from("messages").select("status, error_code").eq("id", msgNaFila).single();
+    const msg = await db.from("messages").select("status, error_code").eq("id", msgInQueue).single();
     expect(msg.data).toEqual({ status: "failed", error_code: "org_suspensa" });
-    expect((await gateDeB())?.motivo).toBe("org_nao_operante");
+    expect((await gateOfB())?.motivo).toBe("org_nao_operante");
 
-    // ── 3. A admin de B, que estava trabalhando em B, cai no hub ───────────
     const ctxAdminB = await browser.newContext();
     ctxAdminB.on("page", esperarARevelacaoNasCargas);
-    contextos.push(ctxAdminB);
+    contexts.push(ctxAdminB);
     await ctxAdminB.addCookies([{ name: "active_org", value: orgB, url: test.info().project.use.baseURL! }]);
     const pAdminB = await ctxAdminB.newPage();
     pAdminB.setDefaultTimeout(20_000);
-    await entrar(pAdminB, adminB.email);
+    await signIn(pAdminB, adminB.email);
     await pAdminB.waitForURL("**/account-suspended");
     await expect(pAdminB.getByRole("heading", { name: "Account suspended" })).toBeVisible();
     await expect(pAdminB.getByRole("heading", { name: "LGPD requests" })).toBeVisible();
-    await expect(pAdminB.getByTestId("sair-do-onboarding")).toContainText(`Ativa C ${sufixo}`);
-    // Medida, não olho: o hub cabe na largura, sem rolagem horizontal.
+    await expect(pAdminB.getByTestId("sair-do-onboarding")).toContainText(`Ativa C ${suffix}`);
     expect(await pAdminB.evaluate(() => document.body.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
-    // A tabela carrega no cliente: sem esperar o pedido, a foto sai com o esqueleto.
     await expect(pAdminB.getByRole("link", { name: "View" })).toBeVisible();
-    await pAdminB.screenshot({ path: `${EVIDENCIA}/hub-admin.png`, fullPage: true });
-    // A LGPD não para: o pedido abre no próprio hub.
+    await pAdminB.screenshot({ path: `${EVIDENCE}/hub-admin.png`, fullPage: true });
     await pAdminB.getByRole("link", { name: "View" }).click();
-    await pAdminB.waitForURL(new RegExp(`/account-suspended\\?pedido=${pedidoLgpd}$`));
-    await expect(pAdminB.getByText(`#${pedidoLgpd.slice(0, 8)}`)).toBeVisible();
+    await pAdminB.waitForURL(new RegExp(`/account-suspended\\?pedido=${orderLgpd}$`));
+    await expect(pAdminB.getByText(`#${orderLgpd.slice(0, 8)}`)).toBeVisible();
     await expect(pAdminB.getByRole("link", { name: "Requests", exact: true })).toHaveAttribute("href", "/account-suspended");
-    await pAdminB.screenshot({ path: `${EVIDENCIA}/hub-pedido-lgpd.png`, fullPage: true });
+    await pAdminB.screenshot({ path: `${EVIDENCE}/hub-pedido-lgpd.png`, fullPage: true });
 
-    // ── 4. /app/inbox volta para o hub; o token de B é recusado ────────────
     await pAdminB.goto("/app/inbox");
     await pAdminB.waitForURL("**/account-suspended");
-    const depois = await request.get("/api/v1/contacts", comToken);
-    expect(depois.status(), await depois.text()).toBe(403);
-    expect(((await depois.json()) as { error: { code: string } }).error.code).toBe("org_suspended");
-    // A volta para C funciona, não só aparece: o clique leva ao inbox de C.
+    const after = await request.get("/api/v1/contacts", withToken);
+    expect(after.status(), await after.text()).toBe(403);
+    expect(((await after.json()) as { error: { code: string } }).error.code).toBe("org_suspended");
     await pAdminB.getByTestId("sair-do-onboarding").click();
     await pAdminB.waitForURL("**/app/inbox");
     expect((await ctxAdminB.cookies()).find((c) => c.name === "active_org")?.value).toBe(orgC);
 
-    // ── 5. A entrada continua gravando; nada responde ──────────────────────
-    const captura = await request.post(`/api/v1/webhooks/in/${pathToken}`, {
-      data: { nome: `Lead na suspensão ${sufixo}`, telefone: "11955550000" },
+    const capture = await request.post(`/api/v1/webhooks/in/${pathToken}`, {
+      data: { nome: `Lead na suspensão ${suffix}`, telefone: "11955550000" },
     });
-    expect(captura.status(), await captura.text()).toBe(200);
-    const leadId = ((await captura.json()) as { data: { lead_id: string } }).data.lead_id;
+    expect(capture.status(), await capture.text()).toBe(200);
+    const leadId = ((await capture.json()) as { data: { lead_id: string } }).data.lead_id;
     const lead = await db.from("crm_leads").select("organization_id").eq("id", leadId).single();
     expect(lead.data?.organization_id).toBe(orgB);
-    const marca = await db.rpc("fn_mark_conversation_message", {
-      p_conv: conversa, p_direction: "inbound", p_preview: "Oi, tem alguém aí?", p_at: new Date().toISOString(),
+    const brand = await db.rpc("fn_mark_conversation_message", {
+      p_conv: conversation, p_direction: "inbound", p_preview: "Oi, tem alguém aí?", p_at: new Date().toISOString(),
     });
-    if (marca.error) throw marca.error;
-    const dreno = await request.post("/api/v1/cron/event-log-drain", { headers: { authorization: `Bearer ${segredoInterno()}` } });
+    if (brand.error) throw brand.error;
+    const dreno = await request.post("/api/v1/cron/event-log-drain", { headers: { authorization: `Bearer ${secretInternal()}` } });
     expect(dreno.status(), await dreno.text()).toBe(200);
-    expect(await saidasDe(orgB)).toEqual({ llm: 0, outbound: 0 });
+    expect(await exitsOf(orgB)).toEqual({ llm: 0, outbound: 0 });
 
-    // ── 6. A atendente lê "Avise o administrador", sem LGPD ────────────────
-    const ctxAtendente = await browser.newContext();
-    ctxAtendente.on("page", esperarARevelacaoNasCargas);
-    contextos.push(ctxAtendente);
-    const pAtendente = await ctxAtendente.newPage();
-    await entrar(pAtendente, atendenteB.email);
-    await pAtendente.waitForURL("**/account-suspended");
-    await expect(pAtendente.getByText("Your account is suspended. Let your company's administrator know.")).toBeVisible();
-    await expect(pAtendente.getByRole("heading", { name: "LGPD requests" })).toHaveCount(0);
-    await pAtendente.screenshot({ path: `${EVIDENCIA}/hub-atendente.png`, fullPage: true });
-    // 'Sair' encerra a sessão: sem ela, /app não tem para onde mandar além do login.
-    await pAtendente.getByRole("button", { name: "Log out" }).click();
-    await pAtendente.waitForURL(/\/login/);
-    await pAtendente.goto("/app");
-    await expect(pAtendente).toHaveURL(/\/login/);
+    const ctxAttendant = await browser.newContext();
+    ctxAttendant.on("page", esperarARevelacaoNasCargas);
+    contexts.push(ctxAttendant);
+    const pAttendant = await ctxAttendant.newPage();
+    await signIn(pAttendant, attendantB.email);
+    await pAttendant.waitForURL("**/account-suspended");
+    await expect(pAttendant.getByText("Your account is suspended. Let your company's administrator know.")).toBeVisible();
+    await expect(pAttendant.getByRole("heading", { name: "LGPD requests" })).toHaveCount(0);
+    await pAttendant.screenshot({ path: `${EVIDENCE}/hub-atendente.png`, fullPage: true });
+    await pAttendant.getByRole("button", { name: "Log out" }).click();
+    await pAttendant.waitForURL(/\/login/);
+    await pAttendant.goto("/app");
+    await expect(pAttendant).toHaveURL(/\/login/);
 
-    // ── 7. O dono reativa: nada em rajada, e a Central pede revisão ────────
     await page.goto(`/admin/tenants/${orgB}`);
     await page.getByRole("button", { name: "Reactivate tenant" }).click();
     await page.locator("#reactivate-reason").fill("Reativação administrativa de teste E2E");
     await page.getByRole("button", { name: "Confirm reactivation" }).click();
-    await expect.poll(async () => (await estadoDaOrg(orgB)).status).toBe("active");
-    expect((await db.from("job_queue").select("status").eq("id", jobPendente).single()).data?.status).toBe("failed");
-    expect((await db.from("messages").select("status").eq("id", msgNaFila).single()).data?.status).toBe("failed");
-    expect(await saidasDe(orgB)).toEqual({ llm: 0, outbound: 0 });
-    const itens = await db
+    await expect.poll(async () => (await stateOfOrg(orgB)).status).toBe("active");
+    expect((await db.from("job_queue").select("status").eq("id", jobPending).single()).data?.status).toBe("failed");
+    expect((await db.from("messages").select("status").eq("id", msgInQueue).single()).data?.status).toBe("failed");
+    expect(await exitsOf(orgB)).toEqual({ llm: 0, outbound: 0 });
+    const items = await db
       .from("agent_inbox_items")
       .select("severity, ref_kind, ref_id")
       .eq("organization_id", orgB)
       .eq("kind", "org_reativada");
-    if (itens.error) throw itens.error;
-    expect(itens.data).toEqual([{ severity: "warn", ref_kind: null, ref_id: null }]);
+    if (items.error) throw items.error;
+    expect(items.data).toEqual([{ severity: "warn", ref_kind: null, ref_id: null }]);
 
-    // A admin tinha voltado para C no passo 4; volta a trabalhar em B.
     await ctxAdminB.addCookies([{ name: "active_org", value: orgB, url: test.info().project.use.baseURL! }]);
     await pAdminB.goto("/app/inbox");
     await expect(pAdminB).toHaveURL(/\/app\/inbox/);
@@ -271,115 +255,110 @@ test("suspender cala B pela tela; o hub atende quem ficou; reativar não solta r
     const item = pAdminB.getByTestId("inbox-item").filter({ hasText: "enquanto a conta estava suspensa" });
     await expect(item).toHaveCount(1);
     await expect(item.getByRole("link", { name: "Open the Inbox" })).toHaveAttribute("href", "/app/inbox");
-    await pAdminB.screenshot({ path: `${EVIDENCIA}/central-apos-reativar.png`, fullPage: true });
-  } catch (erro) {
-    falhaDoCenario = erro;
-    throw erro;
+    await pAdminB.screenshot({ path: `${EVIDENCE}/central-apos-reativar.png`, fullPage: true });
+  } catch (errorLocal) {
+    failureOfScenario = errorLocal;
+    throw errorLocal;
   } finally {
     try {
-      const fechamentos = await Promise.allSettled(contextos.map((c) => c.close()));
-      const falhas = fechamentos.filter((r) => r.status === "rejected");
-      if (falhas.length) throw new AggregateError(falhas.map((r) => r.reason), "falha ao fechar contextos");
+      const fechamentos = await Promise.allSettled(contexts.map((c) => c.close()));
+      const failures = fechamentos.filter((r) => r.status === "rejected");
+      if (failures.length) throw new AggregateError(failures.map((r) => r.reason), "falha ao fechar contextos");
       for (const org of orgs) {
         const r = await db.from("organizations").delete().eq("id", org);
         if (r.error) throw r.error;
       }
-      const pa = await db.from("platform_admins").delete().in("user_id", pessoas);
+      const pa = await db.from("platform_admins").delete().in("user_id", people);
       if (pa.error) throw pa.error;
-      for (const id of pessoas) {
+      for (const id of people) {
         const r = await db.auth.admin.deleteUser(id);
         if (r.error) throw r.error;
       }
-    } catch (erroDaLimpeza) {
-      // Não troca a causa original por erro de teardown.
+    } catch (errorOfCleanup) {
       test.info().annotations.push({ type: "cleanup", description: `limpeza incompleta: orgs ${orgs.join(",")}` });
-      if (!falhaDoCenario) throw erroDaLimpeza;
+      if (!failureOfScenario) throw errorOfCleanup;
     }
   }
 });
 
-// Opções que criam worker próprio ficam na instância, não em um describe.
-// O cenário usa sessões e links assinados reais, mantidos só em memória.
-const testDoPacote = test.extend({ trace: "off", video: "off" });
-testDoPacote.describe(
-  "o pacote manual do titular sai do Storage pelo navegador",
+const testOfPackage = test.extend({ trace: "off", video: "off" });
+testOfPackage.describe(
+  "the data subject's manual package leaves Storage through the browser",
   () => {
-    testDoPacote(
+    testOfPackage(
       "dois downloads reais, isolamento, legado sem JSON e falha parcial",
       async ({ page, browser, request }, testInfo) => {
-        testDoPacote.setTimeout(180_000);
+        testOfPackage.setTimeout(180_000);
         expect(["127.0.0.1", "localhost"]).toContain(
-          new URL(credenciais.url).hostname,
+          new URL(credentials.url).hostname,
         );
-        const { iniciarFilhoDoPacote } = await import("./helpers/filho-do-pacote-lgpd");
+        const { iniciarFilhoDoPacote: startChildOfPackage } = await import("./helpers/filho-do-pacote-lgpd");
         const { z } = await import("zod");
-        const filhos: ReturnType<typeof iniciarFilhoDoPacote>[] = [];
-        const fimDaPreparacao = Date.now() + 90_000;
-        const pessoas: string[] = [],
+        const children: ReturnType<typeof startChildOfPackage>[] = [];
+        const endOfPreparation = Date.now() + 90_000;
+        const people: string[] = [],
           orgs: string[] = [],
           objetos: string[] = [];
-        const contextos: BrowserContext[] = [];
+        const contexts: BrowserContext[] = [];
         const bucket = db.storage.from("lgpd-exports");
         const stamp = randomUUID().slice(0, 8);
         const hash = (bytes: Buffer) =>
           createHash("sha256").update(bytes).digest("hex");
-        let captura: Buffer | undefined;
-        const provas: Record<string, unknown>[] = [];
-        let falhou = false;
+        let capture: Buffer | undefined;
+        const proofs: Record<string, unknown>[] = [];
+        let failed = false;
 
-        const criar = async (letra: string, usuario: string) => {
-          const org = await inserir("organizations", {
-            slug: `pacote-${letra.toLowerCase()}-${stamp}`,
-            legal_name: `Empresa sintética ${letra}`,
-            display_name: `Pacote ${letra} ${stamp}`,
+        const create = async (letter: string, user: string) => {
+          const org = await insert("organizations", {
+            slug: `pacote-${letter.toLowerCase()}-${stamp}`,
+            legal_name: `Empresa sintética ${letter}`,
+            display_name: `Pacote ${letter} ${stamp}`,
             onboarded_at: new Date().toISOString(),
             country: "BR",
             timezone: "America/Sao_Paulo",
           });
           orgs.push(org);
-          const vinculo = await db.from("user_organizations").insert({
+          const bond = await db.from("user_organizations").insert({
             organization_id: org,
-            user_id: usuario,
+            user_id: user,
             role: "admin",
             accepted_at: new Date().toISOString(),
           });
-          expect(vinculo.error).toBeNull();
-          const nome = `Titular sintético ${letra} ${stamp}`;
-          const contato = await inserir("contacts", {
+          expect(bond.error).toBeNull();
+          const name = `Titular sintético ${letter} ${stamp}`;
+          const contact = await insert("contacts", {
             organization_id: org,
-            name: nome,
-            display_name: nome,
+            name: name,
+            display_name: name,
             email: null,
           });
-          const pedido = await inserir("lgpd_requests", {
+          const order = await insert("lgpd_requests", {
             organization_id: org,
             request_type: "data_request",
             source: "manual",
-            contact_id: contato,
+            contact_id: contact,
             status: "received",
             due_at: "2030-01-31",
-            request_payload: { customer: { name: nome } },
+            request_payload: { customer: { name: name } },
           });
           objetos.push(
-            `${org}/${pedido}/report.pdf`,
-            `${org}/${pedido}/data.json`,
+            `${org}/${order}/report.pdf`,
+            `${org}/${order}/data.json`,
           );
-          // A aprovação é fixture explícita. Coleta, PDF, projeção, persistência e
-          // Storage são os do worker; sem destinatário, nenhum transporte é usado.
-          const prazoMs = Math.min(30_000, fimDaPreparacao - Date.now());
-          const filho = iniciarFilhoDoPacote(
+          const deadlineMs = Math.min(30_000, endOfPreparation - Date.now());
+          const child = startChildOfPackage(
             [
               "--max-old-space-size=768",
               "--import",
               "tsx",
               "tests/e2e/helpers/gerar-pacote-lgpd-manual.ts",
               "--gerar-pacote-manual",
-              JSON.stringify({ org, pedido, aprovador: usuario }),
+              JSON.stringify({ org, pedido: order, aprovador: user }),
             ],
-            prazoMs,
+            deadlineMs,
           );
-          filhos.push(filho);
-          const stdout = await filho.resultado;
+          children.push(child);
+          const stdout = await child.resultado;
           const marcador = stdout.match(/^LGPD_MANUAL_PROOF=(.+)$/m);
           if (!marcador?.[1])
             throw new Error("A preparação não devolveu seu recibo técnico.");
@@ -387,14 +366,14 @@ testDoPacote.describe(
             status: "ok",
             detail: "pending_review_no_email",
           });
-          const gerado = await db
+          const generated = await db
             .from("lgpd_requests")
             .select("status, result")
             .eq("organization_id", org)
-            .eq("id", pedido)
+            .eq("id", order)
             .single();
-          expect(gerado.error).toBeNull();
-          expect(gerado.data?.status).toBe("pending_review");
+          expect(generated.error).toBeNull();
+          expect(generated.data?.status).toBe("pending_review");
           const result = z
             .object({
               pdf_path: z.string(),
@@ -402,20 +381,20 @@ testDoPacote.describe(
               sha256: z.string().regex(/^[a-f0-9]{64}$/),
             })
             .passthrough()
-            .parse(gerado.data?.result);
-          expect(result.pdf_path).toBe(`${org}/${pedido}/report.pdf`);
-          expect(result.json_path).toBe(`${org}/${pedido}/data.json`);
-          return { org, pedido, nome, result };
+            .parse(generated.data?.result);
+          expect(result.pdf_path).toBe(`${org}/${order}/report.pdf`);
+          expect(result.json_path).toBe(`${org}/${order}/data.json`);
+          return { org, pedido: order, nome: name, result };
         };
-        const contexto = async (email: string) => {
+        const context = async (email: string) => {
           const ctx = await browser.newContext();
           ctx.on("page", esperarARevelacaoNasCargas);
-          contextos.push(ctx);
+          contexts.push(ctx);
           const p = await ctx.newPage();
-          await entrar(p, email);
+          await signIn(p, email);
           return p;
         };
-        const bytesDaLigacao = async (url: string) => {
+        const bytesOfCall = async (url: string) => {
           try {
             return await request.get(url, { failOnStatusCode: false });
           } catch {
@@ -424,57 +403,57 @@ testDoPacote.describe(
             );
           }
         };
-        const baixar = async (rotulo: string, esperado: Buffer, nome: string) => {
+        const downloadLocal = async (label: string, expected: Buffer, name: string) => {
           const [download] = await Promise.all([
             page.waitForEvent("download", { timeout: 15_000 }),
-            page.getByRole("link", { name: rotulo, exact: true }).click(),
+            page.getByRole("link", { name: label, exact: true }).click(),
           ]);
-          expect(download.suggestedFilename()).toBe(nome);
-          const fluxo = await download.createReadStream();
-          if (!fluxo)
+          expect(download.suggestedFilename()).toBe(name);
+          const flow = await download.createReadStream();
+          if (!flow)
             throw new Error("O navegador não entregou os bytes do download.");
-          const partes: Buffer[] = [];
-          for await (const parte of fluxo) partes.push(Buffer.from(parte));
-          const bytes = Buffer.concat(partes);
-          expect(hash(bytes)).toBe(hash(esperado));
-          expect(bytes.byteLength).toBe(esperado.byteLength);
+          const parts: Buffer[] = [];
+          for await (const part of flow) parts.push(Buffer.from(part));
+          const bytes = Buffer.concat(parts);
+          expect(hash(bytes)).toBe(hash(expected));
+          expect(bytes.byteLength).toBe(expected.byteLength);
         };
 
         try {
-          const adminA = await criarPessoa(`pacote-admin-a-${stamp}`);
-          pessoas.push(adminA.id);
-          const adminB = await criarPessoa(`pacote-admin-b-${stamp}`);
-          pessoas.push(adminB.id);
-          const viewer = await criarPessoa(`pacote-viewer-${stamp}`);
-          pessoas.push(viewer.id);
-          const a = await criar("A", adminA.id),
-            b = await criar("B", adminB.id);
-          const vinculo = await db.from("user_organizations").insert({
+          const admin = await createPerson(`pacote-admin-a-${stamp}`);
+          people.push(admin.id);
+          const adminB = await createPerson(`pacote-admin-b-${stamp}`);
+          people.push(adminB.id);
+          const viewer = await createPerson(`pacote-viewer-${stamp}`);
+          people.push(viewer.id);
+          const a = await create("A", admin.id),
+            b = await create("B", adminB.id);
+          const bond = await db.from("user_organizations").insert({
             organization_id: a.org,
             user_id: viewer.id,
             role: "viewer",
             accepted_at: new Date().toISOString(),
           });
-          expect(vinculo.error).toBeNull();
-          const metadados = await db.storage.getBucket("lgpd-exports");
-          expect(metadados.error).toBeNull();
-          expect(metadados.data?.public).toBe(false);
+          expect(bond.error).toBeNull();
+          const metadata = await db.storage.getBucket("lgpd-exports");
+          expect(metadata.error).toBeNull();
+          expect(metadata.data?.public).toBe(false);
 
-          await entrar(page, adminA.email);
+          await signIn(page, admin.email);
           const detalhe = `/api/v1/lgpd/requests/${a.pedido}`;
-          const positivo = await page.request.get(detalhe);
-          expect(positivo.status()).toBe(200);
-          const data = (await positivo.json()).data;
-          const pdfUrl = data.signed_pdf_url,
-            jsonUrl = data.signed_json_url;
+          const positive = await page.request.get(detalhe);
+          expect(positive.status()).toBe(200);
+          const date = (await positive.json()).data;
+          const pdfUrl = date.signed_pdf_url,
+            jsonUrl = date.signed_json_url;
           if (typeof pdfUrl !== "string" || typeof jsonUrl !== "string")
             throw new Error("O pacote não trouxe as duas ligações.");
           if (pdfUrl === jsonUrl)
             throw new Error(
               "As ligações do pacote apontam para o mesmo arquivo.",
             );
-          const pdf = await bytesDaLigacao(pdfUrl),
-            json = await bytesDaLigacao(jsonUrl);
+          const pdf = await bytesOfCall(pdfUrl),
+            json = await bytesOfCall(jsonUrl);
           expect(pdf.status()).toBe(200);
           expect(json.status()).toBe(200);
           expect(pdf.headers()["content-type"]).toContain("application/pdf");
@@ -483,52 +462,52 @@ testDoPacote.describe(
             jsonBytes = await json.body();
           expect(pdfBytes.subarray(0, 5).toString()).toBe("%PDF-");
           expect(hash(pdfBytes)).toBe(a.result.sha256);
-          const arquivo = JSON.parse(jsonBytes.toString("utf8"));
-          expect(arquivo.contact.name).toBe(a.nome);
-          expect(arquivo.organization_id).toBe(a.org);
+          const file = JSON.parse(jsonBytes.toString("utf8"));
+          expect(file.contact.name).toBe(a.nome);
+          expect(file.organization_id).toBe(a.org);
           expect(jsonBytes.toString("utf8")).not.toContain(b.nome);
 
-          for (const [tipo, url, caminho, bytes] of [
+          for (const [type, url, path, bytes] of [
             ["pdf", pdfUrl, a.result.pdf_path, pdfBytes],
             ["json", jsonUrl, a.result.json_path, jsonBytes],
           ] as const) {
-            const nome = tipo === "pdf" ? "report.pdf" : "data.json";
-            const resposta = tipo === "pdf" ? pdf : json;
-            const disposicao = resposta.headers()["content-disposition"];
-            expect(disposicao).toMatch(/^attachment(?:;|$)/i);
-            expect(disposicao).toContain(nome);
+            const name = type === "pdf" ? "report.pdf" : "data.json";
+            const response = type === "pdf" ? pdf : json;
+            const layout = response.headers()["content-disposition"];
+            expect(layout).toMatch(/^attachment(?:;|$)/i);
+            expect(layout).toContain(name);
             const uri = new URL(url),
               token = uri.searchParams.get("token");
-            expect(uri.searchParams.get("download")).toBe(nome);
-            const partes = token?.split(".");
-            if (!partes || partes.length !== 3 || !partes[1] || !partes[2])
+            expect(uri.searchParams.get("download")).toBe(name);
+            const parts = token?.split(".");
+            if (!parts || parts.length !== 3 || !parts[1] || !parts[2])
               throw new Error("A ligação não contém o JWT esperado.");
             const claims = JSON.parse(
-              Buffer.from(partes[1], "base64url").toString("utf8"),
+              Buffer.from(parts[1], "base64url").toString("utf8"),
             );
-            expect(claims.url).toBe(`lgpd-exports/${caminho}`);
+            expect(claims.url).toBe(`lgpd-exports/${path}`);
             expect(claims.exp - claims.iat).toBe(72 * 60 * 60);
-            const assinatura = partes[2];
+            const signature = parts[2];
             uri.searchParams.set(
               "token",
-              `${partes[0]}.${partes[1]}.${assinatura.startsWith("a") ? "b" : "a"}${assinatura.slice(1)}`,
+              `${parts[0]}.${parts[1]}.${signature.startsWith("a") ? "b" : "a"}${signature.slice(1)}`,
             );
-            const adulterada = await bytesDaLigacao(uri.toString());
+            const adulterada = await bytesOfCall(uri.toString());
             expect(adulterada.status()).toBeGreaterThanOrEqual(400);
             expect(adulterada.status()).toBeLessThan(500);
-            const publica = await request.get(
-              `${credenciais.url}/storage/v1/object/public/lgpd-exports/${caminho}`,
+            const publicResponse = await request.get(
+              `${credentials.url}/storage/v1/object/public/lgpd-exports/${path}`,
             );
-            expect(publica.status()).toBeGreaterThanOrEqual(400);
-            expect(publica.status()).toBeLessThan(500);
-            provas.push({
-              tipo,
+            expect(publicResponse.status()).toBeGreaterThanOrEqual(400);
+            expect(publicResponse.status()).toBeLessThan(500);
+            proofs.push({
+              tipo: type,
               bytes: bytes.byteLength,
               sha256: hash(bytes),
               jwt_validade_segundos: claims.exp - claims.iat,
-              anexo: nome,
+              anexo: name,
               jwt_adulterado: adulterada.status(),
-              sem_assinatura: publica.status(),
+              sem_assinatura: publicResponse.status(),
             });
           }
           expect(
@@ -536,18 +515,19 @@ testDoPacote.describe(
               await page.request.get(`/api/v1/lgpd/requests/${b.pedido}`)
             ).status(),
           ).toBe(404);
-          const pB = await contexto(adminB.email);
+          const pB = await context(adminB.email);
           expect(
             (
               await pB.request.get(`/api/v1/lgpd/requests/${b.pedido}`)
             ).status(),
           ).toBe(200);
           expect((await pB.request.get(detalhe)).status()).toBe(404);
-          const pViewer = await contexto(viewer.email);
+          const pViewer = await context(viewer.email);
           expect((await pViewer.request.get(detalhe)).status()).toBe(403);
-          // dispensa-da-espera: contexto anônimo que só faz request de API; nenhuma página é aberta.
+
+          // dispensa-da-espera: this anonymous context only makes API requests; it never opens a page.
           const anonimo = await browser.newContext();
-          contextos.push(anonimo);
+          contexts.push(anonimo);
           expect(
             (
               await anonimo.request.get(new URL(detalhe, page.url()).href)
@@ -555,14 +535,14 @@ testDoPacote.describe(
           ).toBe(401);
 
           await page.goto(`/app/lgpd/requests/${a.pedido}`);
-          const cabecalho = page
+          const header = page
             .getByRole("heading", {
               name: `#${a.pedido.slice(0, 8)}`,
               exact: true,
             })
             .locator("..");
           await expect(
-            cabecalho.getByText("Pending review", { exact: true }),
+            header.getByText("Pending review", { exact: true }),
           ).toBeVisible();
           await expect(
             page.getByRole("link", { name: "Download PDF", exact: true }),
@@ -573,11 +553,11 @@ testDoPacote.describe(
               exact: true,
             }),
           ).toBeVisible();
-          await baixar("Download PDF", pdfBytes, "report.pdf");
-          await baixar("Download data file (data.json)", jsonBytes, "data.json");
-          captura = await page.screenshot({ fullPage: true });
+          await downloadLocal("Download PDF", pdfBytes, "report.pdf");
+          await downloadLocal("Download data file (data.json)", jsonBytes, "data.json");
+          capture = await page.screenshot({ fullPage: true });
 
-          const atualizar = async (result: Record<string, unknown>) => {
+          const update = async (result: Record<string, unknown>) => {
             const r = await db
               .from("lgpd_requests")
               .update({ result })
@@ -585,13 +565,12 @@ testDoPacote.describe(
               .eq("id", a.pedido);
             expect(r.error).toBeNull();
           };
-          // Registro inválido é fixture de contenção, não entrada disponível por HTTP.
-          await atualizar({ ...a.result, json_path: b.result.json_path });
-          const contido = await page.request.get(detalhe);
-          expect(contido.status()).toBe(200);
-          expect((await contido.json()).data.signed_json_url).toBeNull();
-          const { json_path: _semJson, ...legado } = a.result;
-          await atualizar(legado);
+          await update({ ...a.result, json_path: b.result.json_path });
+          const contained = await page.request.get(detalhe);
+          expect(contained.status()).toBe(200);
+          expect((await contained.json()).data.signed_json_url).toBeNull();
+          const { json_path: without_Json, ...legacy } = a.result;
+          await update(legacy);
           await page.reload();
           await expect(
             page.getByRole("link", { name: "Download PDF", exact: true }),
@@ -602,7 +581,7 @@ testDoPacote.describe(
               exact: true,
             }),
           ).toHaveCount(0);
-          await atualizar(a.result);
+          await update(a.result);
           expect((await bucket.remove([a.result.json_path])).error).toBeNull();
           await page.reload();
           await expect(
@@ -614,53 +593,52 @@ testDoPacote.describe(
               exact: true,
             }),
           ).toHaveCount(0);
-          await baixar("Download PDF", pdfBytes, "report.pdf");
-        } catch (erro) {
-          falhou = true;
-          throw erro;
+          await downloadLocal("Download PDF", pdfBytes, "report.pdf");
+        } catch (errorLocal) {
+          failed = true;
+          throw errorLocal;
         } finally {
-          // Junta os filhos próprios antes de iniciar a limpeza das fixtures.
-          for (const filho of filhos) await filho.encerrar();
-          const erros: string[] = [];
-          for (const ctx of contextos)
+          for (const child of children) await child.encerrar();
+          const errors: string[] = [];
+          for (const ctx of contexts)
             try {
               await ctx.close();
             } catch {
-              erros.push("contexto");
+              errors.push("contexto");
             }
-          const limpar = async (
-            rotulo: string,
-            tarefa: () => PromiseLike<{ error: unknown }>,
+          const clean = async (
+            label: string,
+            task: () => PromiseLike<{ error: unknown }>,
           ) => {
             try {
-              if ((await tarefa()).error) erros.push(rotulo);
+              if ((await task()).error) errors.push(label);
             } catch {
-              erros.push(rotulo);
+              errors.push(label);
             }
           };
           if (objetos.length)
-            await limpar("objetos próprios", () => bucket.remove(objetos));
+            await clean("objetos próprios", () => bucket.remove(objetos));
           for (const id of orgs)
-            await limpar("organização própria", () =>
+            await clean("organização própria", () =>
               db.from("organizations").delete().eq("id", id),
             );
-          for (const id of pessoas)
-            await limpar("usuário próprio", () => db.auth.admin.deleteUser(id));
-          if (erros.length) {
-            if (falhou)
+          for (const id of people)
+            await clean("usuário próprio", () => db.auth.admin.deleteUser(id));
+          if (errors.length) {
+            if (failed)
               testInfo.annotations.push({
                 type: "cleanup",
-                description: erros.join(", "),
+                description: errors.join(", "),
               });
             else throw new Error("A limpeza da prova não foi concluída.");
           }
         }
-        if (!captura)
+        if (!capture)
           throw new Error("A prova não produziu captura após os downloads.");
         mkdirSync("evidence/lgpd-pacote-manual", { recursive: true });
         writeFileSync(
           "evidence/lgpd-pacote-manual/pacote-disponivel.png",
-          captura,
+          capture,
         );
         writeFileSync(
           "evidence/lgpd-pacote-manual/recibo.json",
@@ -673,7 +651,7 @@ testDoPacote.describe(
               anonimo_http: 401,
               legado: "PASS",
               falha_parcial: "PASS",
-              artefatos: provas,
+              artefatos: proofs,
             },
             null,
             2,

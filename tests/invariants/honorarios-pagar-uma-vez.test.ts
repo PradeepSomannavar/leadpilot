@@ -5,30 +5,30 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
 
-const ORG_A = "a4a4a4a4-0000-4000-8000-000000000001";
+const ORG = "a4a4a4a4-0000-4000-8000-000000000001";
 const ORG_B = "a4a4a4a4-0000-4000-8000-000000000002";
-const GERENTE = "a4a4a4a4-1111-4000-8000-000000000001";
-const CONTA_A = "a4a4a4a4-2222-4000-8000-000000000001";
-const CONTA_B = "a4a4a4a4-2222-4000-8000-000000000002";
-const CONTRATO = "a4a4a4a4-3333-4000-8000-000000000001";
-const PARCELA_SEQ = "a4a4a4a4-4444-4000-8000-000000000001";
-const PARCELA_CORRIDA = "a4a4a4a4-4444-4000-8000-000000000002";
-const PARCELA_OUTRA_CONTA = "a4a4a4a4-4444-4000-8000-000000000003";
+const MANAGER = "a4a4a4a4-1111-4000-8000-000000000001";
+const ACCOUNT = "a4a4a4a4-2222-4000-8000-000000000001";
+const ACCOUNT_B = "a4a4a4a4-2222-4000-8000-000000000002";
+const CONTRACT = "a4a4a4a4-3333-4000-8000-000000000001";
+const INSTALLMENT_SEQ = "a4a4a4a4-4444-4000-8000-000000000001";
+const INSTALLMENT_RACE = "a4a4a4a4-4444-4000-8000-000000000002";
+const PARCELAOTHERCONTA = "a4a4a4a4-4444-4000-8000-000000000003";
 
 const execFileP = promisify(execFile);
 const container = process.env.TEST_DB_CONTAINER ?? "";
 
-const COMO_GERENTE = `
+const ASGERENTE = `
   set role authenticated;
-  select set_config('request.jwt.claims', '{"sub":"${GERENTE}","role":"authenticated"}', false);
+  select set_config('request.jwt.claims', '{"sub":"${MANAGER}","role":"authenticated"}', false);
 `;
 
-function pagar(parcela: string, conta: string): string {
-  return `select public.fn_honorarios_parcela_pagar('${ORG_A}'::uuid, '${parcela}'::uuid, '${conta}'::uuid)::text;`;
+function pay(installment: string, account: string): string {
+  return `select public.fn_honorarios_parcela_pagar('${ORG}'::uuid, '${installment}'::uuid, '${account}'::uuid)::text;`;
 }
 
-/** Uma sessão psql própria, assíncrona — para duas rodarem ao mesmo tempo. */
-async function sessao(script: string): Promise<{ ok: boolean; saida: string }> {
+
+async function session(script: string): Promise<{ ok: boolean; saida: string }> {
   try {
     const { stdout } = await execFileP(
       "docker",
@@ -36,20 +36,20 @@ async function sessao(script: string): Promise<{ ok: boolean; saida: string }> {
       { encoding: "utf8" },
     );
     return { ok: true, saida: stdout };
-  } catch (erro) {
-    const e = erro as { stderr?: string; message?: string };
+  } catch (error) {
+    const e = error as { stderr?: string; message?: string };
     return { ok: false, saida: e.stderr ?? e.message ?? "" };
   }
 }
 
-function lancamentosDa(parcela: string): number {
+function releasesOf(installment: string): number {
   return Number(
     lastLine(
       sql(`
         select count(*) from public.financial_entries fe
-         where fe.organization_id = '${ORG_A}'
+         where fe.organization_id = '${ORG}'
            and fe.description = (select format('Parcela %s de honorários', numero)
-                                   from public.honorarios_parcelas where id = '${parcela}');
+                                   from public.honorarios_parcelas where id = '${installment}');
       `),
     ),
   );
@@ -60,54 +60,54 @@ beforeAll(() => {
     select public.fn_honorarios_provisionar();
 
     insert into auth.users (id, email) values
-      ('${GERENTE}', 'honorarios-pagar@invariant.test') on conflict (id) do nothing;
+      ('${MANAGER}', 'honorarios-pagar@invariant.test') on conflict (id) do nothing;
     insert into public.organizations (id, slug, legal_name, display_name) values
-      ('${ORG_A}', 'honorarios-pagar-a', 'Honorarios Pagar A', 'Hon A'),
+      ('${ORG}', 'honorarios-pagar-a', 'Honorarios Pagar A', 'Hon A'),
       ('${ORG_B}', 'honorarios-pagar-b', 'Honorarios Pagar B', 'Hon B')
       on conflict (id) do nothing;
     insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
-      ('${GERENTE}', '${ORG_A}', 'manager', now()) on conflict do nothing;
+      ('${MANAGER}', '${ORG}', 'manager', now()) on conflict do nothing;
     insert into public.financial_accounts (id, organization_id, name) values
-      ('${CONTA_A}', '${ORG_A}', 'Caixa A'),
-      ('${CONTA_B}', '${ORG_B}', 'Caixa B')
+      ('${ACCOUNT}', '${ORG}', 'Caixa A'),
+      ('${ACCOUNT_B}', '${ORG_B}', 'Caixa B')
       on conflict (id) do nothing;
     insert into public.honorarios_contratos (id, organization_id, modelo, valor_fixo_cents) values
-      ('${CONTRATO}', '${ORG_A}', 'fixo', 300000) on conflict (id) do nothing;
+      ('${CONTRACT}', '${ORG}', 'fixo', 300000) on conflict (id) do nothing;
     insert into public.honorarios_parcelas (id, organization_id, contrato_id, numero, vencimento, valor_cents) values
-      ('${PARCELA_SEQ}', '${ORG_A}', '${CONTRATO}', 1, '2026-10-01', 100000),
-      ('${PARCELA_CORRIDA}', '${ORG_A}', '${CONTRATO}', 2, '2026-11-01', 100000),
-      ('${PARCELA_OUTRA_CONTA}', '${ORG_A}', '${CONTRATO}', 3, '2026-12-01', 100000)
+      ('${INSTALLMENT_SEQ}', '${ORG}', '${CONTRACT}', 1, '2026-10-01', 100000),
+      ('${INSTALLMENT_RACE}', '${ORG}', '${CONTRACT}', 2, '2026-11-01', 100000),
+      ('${PARCELAOTHERCONTA}', '${ORG}', '${CONTRACT}', 3, '2026-12-01', 100000)
       on conflict (id) do nothing;
   `);
 });
 
-describe("fn_honorarios_parcela_pagar — uma parcela, um lançamento", () => {
-  it("paga uma vez; a segunda chamada é recusada e não lança de novo", () => {
-    const primeira = JSON.parse(lastLine(sql(`${COMO_GERENTE} ${pagar(PARCELA_SEQ, CONTA_A)}`)));
-    expect(primeira).toMatchObject({ id: PARCELA_SEQ, status: "pago" });
-    expect(lancamentosDa(PARCELA_SEQ)).toBe(1);
+describe("fn_honorarios_parcela_pagar — one installment, one release", () => {
+  it("pay once; the second call is refused and does not launch again", () => {
+    const first = JSON.parse(lastLine(sql(`${ASGERENTE} ${pay(INSTALLMENT_SEQ, ACCOUNT)}`)));
+    expect(first).toMatchObject({ id: INSTALLMENT_SEQ, status: "pago" });
+    expect(releasesOf(INSTALLMENT_SEQ)).toBe(1);
 
-    expect(() => sql(`${COMO_GERENTE} ${pagar(PARCELA_SEQ, CONTA_A)}`)).toThrow(/parcela_ja_paga/);
-    expect(lancamentosDa(PARCELA_SEQ)).toBe(1);
+    expect(() => sql(`${ASGERENTE} ${pay(INSTALLMENT_SEQ, ACCOUNT)}`)).toThrow(/parcela_ja_paga/);
+    expect(releasesOf(INSTALLMENT_SEQ)).toBe(1);
   });
 
-  it("dois pagamentos simultâneos (clique duplo) lançam UMA vez", async () => {
-    const primeira = sessao(`begin; ${COMO_GERENTE} ${pagar(PARCELA_CORRIDA, CONTA_A)} select pg_sleep(2); commit;`);
+  it("two simultaneous payments (double click) launch ONE time", async () => {
+    const first = session(`begin; ${ASGERENTE} ${pay(INSTALLMENT_RACE, ACCOUNT)} select pg_sleep(2); commit;`);
     await new Promise((r) => setTimeout(r, 600));
-    const segunda = sessao(`${COMO_GERENTE} ${pagar(PARCELA_CORRIDA, CONTA_A)}`);
+    const second = session(`${ASGERENTE} ${pay(INSTALLMENT_RACE, ACCOUNT)}`);
 
-    const [r1, r2] = await Promise.all([primeira, segunda]);
+    const [r1, r2] = await Promise.all([first, second]);
     expect(r1.ok, r1.saida).toBe(true);
     expect(r2.ok).toBe(false);
     expect(r2.saida).toMatch(/parcela_ja_paga/);
-    expect(lancamentosDa(PARCELA_CORRIDA)).toBe(1);
+    expect(releasesOf(INSTALLMENT_RACE)).toBe(1);
   });
 
-  it("conta de outra organização é recusada, e nada entra no caixa", () => {
-    expect(() => sql(`${COMO_GERENTE} ${pagar(PARCELA_OUTRA_CONTA, CONTA_B)}`)).toThrow(/conta_invalida/);
-    expect(lancamentosDa(PARCELA_OUTRA_CONTA)).toBe(0);
+  it("account from another organization is declined, and nothing enters the cash register", () => {
+    expect(() => sql(`${ASGERENTE} ${pay(PARCELAOTHERCONTA, ACCOUNT_B)}`)).toThrow(/conta_invalida/);
+    expect(releasesOf(PARCELAOTHERCONTA)).toBe(0);
     expect(
-      lastLine(sql(`select status from public.honorarios_parcelas where id = '${PARCELA_OUTRA_CONTA}';`)),
+      lastLine(sql(`select status from public.honorarios_parcelas where id = '${PARCELAOTHERCONTA}';`)),
     ).toBe("pendente");
   });
 });

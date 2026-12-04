@@ -3,8 +3,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-const AGENTE = "44444444-4444-4444-8444-444444444444";
-const VERSAO = {
+const AGENT = "44444444-4444-4444-8444-444444444444";
+const VERSION = {
   id: "55555555-5555-4555-8555-555555555555",
   version_number: 3,
   status: "published",
@@ -25,9 +25,9 @@ import {
   historicoDaConversa,
 } from "@/app/app/ai/agents/[id]/_components/TestPanel";
 
-const AGENTE_ROW = { id: AGENTE, name: "Sofia", published_version_id: null } as never;
+const AGENT_ROW = { id: AGENT, name: "Sofia", published_version_id: null } as never;
 
-function resposta(params: {
+function answer(params: {
   runId: string;
   texto: string;
   ferramenta: string;
@@ -49,40 +49,40 @@ function resposta(params: {
   };
 }
 
-function abrir() {
+function open() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <TestPanel agent={AGENTE_ROW} draft={null} published={VERSAO} />
+      <TestPanel agent={AGENT_ROW} draft={null} published={VERSION} />
     </QueryClientProvider>,
   );
 }
 
-function campoDaMensagem() {
+function fieldOfMessage() {
   return screen.getByLabelText(/Client message \(sample\)/i);
 }
 
-async function enviar(texto: string, rotulo: RegExp = /Run test/i) {
-  fireEvent.change(campoDaMensagem(), { target: { value: texto } });
-  fireEvent.click(screen.getByRole("button", { name: rotulo }));
+async function send(text: string, label: RegExp = /Run test/i) {
+  fireEvent.change(fieldOfMessage(), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: label }));
 }
 
-describe("Testar agente — a conversa continua entre os turnos", () => {
+describe("Test agent — conversation continues between turns", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("o segundo turno leva o primeiro no corpo e a tela não perde o que já foi dito", async () => {
+  it("the second round takes the first in the body and the screen doesn't miss what has already been said", async () => {
     api.post
       .mockResolvedValueOnce(
-        resposta({
+        answer({
           runId: "run-1",
           texto: "O clareamento custa R$ 600.",
           ferramenta: "search_knowledge",
         }),
       )
       .mockResolvedValueOnce(
-        resposta({
+        answer({
           runId: "run-2",
           texto: "São três sessões, uma por mês.",
           ferramenta: "crm_search_products",
@@ -90,43 +90,43 @@ describe("Testar agente — a conversa continua entre os turnos", () => {
         }),
       );
 
-    abrir();
-    await enviar("quanto custa o clareamento?");
+    open();
+    await send("quanto custa o clareamento?");
     expect(await screen.findByText("O clareamento custa R$ 600.")).toBeInTheDocument();
-    // A ferramenta que a IA usou no turno 1 aparece junto da resposta.
+
     expect(screen.getByText(/search_knowledge/)).toBeInTheDocument();
 
-    await enviar("e quantas sessões são?", /Send message/i);
+    await send("e quantas sessões são?", /Send message/i);
     expect(await screen.findByText("São três sessões, uma por mês.")).toBeInTheDocument();
 
-    // 1) O payload do segundo disparo leva a conversa — não só a mensagem nova.
-    const [, corpo] = api.post.mock.calls[1] as [string, Record<string, unknown>];
-    expect(corpo.sample_message).toBe("e quantas sessões são?");
-    expect(corpo.history).toEqual([
+
+    const [, body] = api.post.mock.calls[1] as [string, Record<string, unknown>];
+    expect(body.sample_message).toBe("e quantas sessões são?");
+    expect(body.history).toEqual([
       { direction: "inbound", body: "quanto custa o clareamento?" },
       { direction: "outbound", body: "O clareamento custa R$ 600." },
     ]);
 
-    // 2) A tela mantém os dois turnos, cada um com as suas ferramentas.
+
     expect(screen.getByText("quanto custa o clareamento?")).toBeInTheDocument();
     expect(screen.getByText("O clareamento custa R$ 600.")).toBeInTheDocument();
     expect(screen.getByTestId("teste-turno-1")).toBeInTheDocument();
     expect(screen.getByTestId("teste-turno-2")).toBeInTheDocument();
     expect(screen.getByText(/crm_search_products/)).toBeInTheDocument();
-    // Ação proposta aparece marcada como não executada, pelo nome — no selo e,
-    // com os argumentos, nos detalhes do turno.
+
+
     expect(screen.getAllByText("save_lead_note").length).toBeGreaterThan(0);
   });
 
-  it("Recomeçar conversa zera o rascunho e o painel; o turno seguinte vai sem histórico", async () => {
+  it("Restarting the conversation resets the draft and the panel; the next turn goes without history", async () => {
     api.post
       .mockResolvedValueOnce(
-        resposta({ runId: "run-1", texto: "Custa R$ 600.", ferramenta: "search_knowledge" }),
+        answer({ runId: "run-1", texto: "Custa R$ 600.", ferramenta: "search_knowledge" }),
       )
-      .mockResolvedValueOnce(resposta({ runId: "run-2", texto: "Hi!", ferramenta: "search_knowledge" }));
+      .mockResolvedValueOnce(answer({ runId: "run-2", texto: "Hi!", ferramenta: "search_knowledge" }));
 
-    abrir();
-    await enviar("quanto custa?");
+    open();
+    await send("quanto custa?");
     expect(await screen.findByText("Custa R$ 600.")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Restart conversation/i }));
@@ -135,37 +135,37 @@ describe("Testar agente — a conversa continua entre os turnos", () => {
     expect(screen.queryByText("Custa R$ 600.")).toBeNull();
     expect(screen.getByText("No test run yet.")).toBeInTheDocument();
 
-    // O rótulo volta a ser o do primeiro disparo e o corpo volta a não ter history.
-    await enviar("oi de novo");
+
+    await send("oi de novo");
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
-    const [, corpo] = api.post.mock.calls[1] as [string, Record<string, unknown>];
-    expect(corpo.sample_message).toBe("oi de novo");
-    expect(corpo).not.toHaveProperty("history");
+    const [, body] = api.post.mock.calls[1] as [string, Record<string, unknown>];
+    expect(body.sample_message).toBe("oi de novo");
+    expect(body).not.toHaveProperty("history");
   });
 });
 
-describe("historicoDaConversa — os limites que a rota impõe", () => {
-  it("recorta do fim: no máximo 30 mensagens, mantendo a conversa mais recente", () => {
-    const turnos = Array.from({ length: 20 }, (_, i) => ({
+describe("historicoDaConversa — the limits that the route imposes", () => {
+  it("cut from the end: maximum 30 messages, keeping the most recent conversation", () => {
+    const shifts = Array.from({ length: 20 }, (_, i) => ({
       pergunta: `pergunta ${i}`,
       resultado: { final_text: `resposta ${i}` } as never,
     }));
 
-    const historico = historicoDaConversa(turnos);
+    const history = historicoDaConversa(shifts);
 
-    expect(historico).toHaveLength(30);
-    // 20 turnos = 40 mensagens; ficam os 15 turnos mais recentes.
-    expect(historico[0]).toEqual({ direction: "inbound", body: "pergunta 5" });
-    expect(historico.at(-1)).toEqual({ direction: "outbound", body: "resposta 19" });
+    expect(history).toHaveLength(30);
+
+    expect(history[0]).toEqual({ direction: "inbound", body: "pergunta 5" });
+    expect(history.at(-1)).toEqual({ direction: "outbound", body: "resposta 19" });
   });
 
-  it("não manda resposta vazia e trunca a mensagem que passar do teto por mensagem", () => {
-    const historico = historicoDaConversa([
+  it("does not send an empty response and truncates the message that goes beyond the ceiling per message", () => {
+    const history = historicoDaConversa([
       { pergunta: "oi", resultado: { final_text: "   " } as never },
       { pergunta: "x".repeat(5000), resultado: { final_text: "ok" } as never },
     ]);
 
-    expect(historico).toEqual([
+    expect(history).toEqual([
       { direction: "inbound", body: "oi" },
       { direction: "inbound", body: "x".repeat(4000) },
       { direction: "outbound", body: "ok" },

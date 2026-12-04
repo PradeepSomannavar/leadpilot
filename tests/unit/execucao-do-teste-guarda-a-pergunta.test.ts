@@ -26,24 +26,24 @@ const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const AGENT = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const VERSION = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const RUN = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
-const CALL_DO_TESTE = "11111111-1111-4111-8111-111111111111";
+const CALL_TEST = "11111111-1111-4111-8111-111111111111";
 const CALL_REAL = "22222222-2222-4222-8222-222222222222";
 
-const PERGUNTA = "Vocês entregam em Campinas no sábado?";
+const QUESTION = "Vocês entregam em Campinas no sábado?";
 
-/** O dublê do POST: só `ai_agent_runs` é escrito, e cada escrita é registrada. */
-function bancoDoTeste() {
+
+function databaseTest() {
   const inserts: Array<Record<string, unknown>> = [];
   const updates: Array<Record<string, unknown>> = [];
   const admin = {
     from(table: string) {
       if (table === "ai_agent_versions") {
-        const filtros: Record<string, unknown> = {};
-        const consulta = {
-          select: () => consulta,
-          eq(coluna: string, valor: unknown) {
-            filtros[coluna] = valor;
-            return consulta;
+        const filters: Record<string, unknown> = {};
+        const query = {
+          select: () => query,
+          eq(column: string, value: unknown) {
+            filters[column] = value;
+            return query;
           },
           async maybeSingle() {
             return {
@@ -52,25 +52,25 @@ function bancoDoTeste() {
             };
           },
         };
-        return consulta;
+        return query;
       }
       if (table !== "ai_agent_runs") throw new Error(`Escrita inesperada: ${table}`);
       return {
-        insert(dados: Record<string, unknown>) {
-          inserts.push(dados);
+        insert(data: Record<string, unknown>) {
+          inserts.push(data);
           return { select: () => ({ single: async () => ({ data: { id: RUN }, error: null }) }) };
         },
-        update(dados: Record<string, unknown>) {
-          const consulta = {
+        update(data: Record<string, unknown>) {
+          const query = {
             eq() {
-              return consulta;
+              return query;
             },
             then(resolve: (v: { error: null }) => void) {
-              updates.push(dados);
+              updates.push(data);
               resolve({ error: null });
             },
           };
-          return consulta;
+          return query;
         },
       };
     },
@@ -78,15 +78,15 @@ function bancoDoTeste() {
   return { admin, inserts, updates };
 }
 
-function bancoDaAba(
-  textos: Record<
+function databaseOfTab(
+  texts: Record<
     string,
     { input_text: string | null; output_text: string | null; tool_calls?: unknown }
   >,
 ) {
-  const chamadas = [
+  const calls = [
     {
-      id: CALL_DO_TESTE,
+      id: CALL_TEST,
       organization_id: ORG,
       agent_id: AGENT,
       contact_id: null,
@@ -118,66 +118,66 @@ function bancoDaAba(
       preview_run_id: null,
     },
   ];
-  const pedidos: Array<{ tabela: string; coluna?: string; valores?: unknown }> = [];
+  const orders: Array<{ tabela: string; coluna?: string; valores?: unknown }> = [];
 
-  const cliente = {
-    from(tabela: string) {
-      if (tabela === "ai_agent_runs") {
-        const consulta = {
+  const customer = {
+    from(tableLocal: string) {
+      if (tableLocal === "ai_agent_runs") {
+        const query = {
           select() {
-            return consulta;
+            return query;
           },
-          in(coluna: string, valores: unknown) {
-            pedidos.push({ tabela, coluna, valores });
+          in(column: string, values: unknown) {
+            orders.push({ tabela: tableLocal, coluna: column, valores: values });
             return Promise.resolve({
-              data: (valores as string[])
-                .filter((id) => textos[id])
-                .map((id) => ({ id, ...textos[id] })),
+              data: (values as string[])
+                .filter((id) => texts[id])
+                .map((id) => ({ id, ...texts[id] })),
               error: null,
             });
           },
         };
-        return consulta;
+        return query;
       }
-      if (tabela !== "llm_calls") throw new Error(`Leitura inesperada: ${tabela}`);
-      const consulta = {
+      if (tableLocal !== "llm_calls") throw new Error(`Leitura inesperada: ${tableLocal}`);
+      const query = {
         select() {
-          return consulta;
+          return query;
         },
         eq() {
-          return consulta;
+          return query;
         },
         order() {
-          return consulta;
+          return query;
         },
         limit() {
-          return consulta;
+          return query;
         },
         or() {
-          return consulta;
+          return query;
         },
         then(resolve: (v: { data: unknown[]; error: null }) => void) {
-          resolve({ data: chamadas, error: null });
+          resolve({ data: calls, error: null });
         },
       };
-      return consulta;
+      return query;
     },
   };
-  return { cliente, pedidos };
+  return { cliente: customer, pedidos: orders };
 }
 
-const ctxDoTeste = { params: Promise.resolve({ id: AGENT, vid: VERSION }) };
-const ctxDaAba = { params: Promise.resolve({ id: AGENT }) };
+const ctxTest = { params: Promise.resolve({ id: AGENT, vid: VERSION }) };
+const ctxOfTab = { params: Promise.resolve({ id: AGENT }) };
 
-function requisicaoDoTeste() {
+function requestTest() {
   return new NextRequest("http://localhost/api/v1/ai/agents/x/test", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ sample_message: PERGUNTA }),
+    body: JSON.stringify({ sample_message: QUESTION }),
   });
 }
 
-describe("POST /test — a pergunta e a resposta ficam gravadas (#4426)", () => {
+describe("POST /test — the question and answer are recorded (#4426)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.requireRole.mockResolvedValue({
@@ -194,25 +194,25 @@ describe("POST /test — a pergunta e a resposta ficam gravadas (#4426)", () => 
     });
   });
 
-  it("grava a mensagem de teste no INSERT do run", async () => {
-    const db = bancoDoTeste();
+  it("writes the test message in the INSERT of the run", async () => {
+    const db = databaseTest();
     mocks.admin.mockReturnValue(db.admin);
 
-    const resposta = await POST(requisicaoDoTeste(), ctxDoTeste);
-    expect(resposta.status).toBe(200);
+    const answer = await POST(requestTest(), ctxTest);
+    expect(answer.status).toBe(200);
 
-    // A pergunta é o que a pessoa digitou, aparada — o MESMO schema (4000) que
-    // a tela usa. Sem ela, a linha do histórico não diz o que foi testado.
+
+
     expect(db.inserts).toEqual([
-      expect.objectContaining({ is_dry_run: true, contact_id: null, input_text: PERGUNTA }),
+      expect.objectContaining({ is_dry_run: true, contact_id: null, input_text: QUESTION }),
     ]);
   });
 
-  it("grava a resposta final no fechamento do run", async () => {
-    const db = bancoDoTeste();
+  it("records the final response at the end of the run", async () => {
+    const db = databaseTest();
     mocks.admin.mockReturnValue(db.admin);
 
-    await POST(requisicaoDoTeste(), ctxDoTeste);
+    await POST(requestTest(), ctxTest);
 
     expect(db.updates).toHaveLength(1);
     expect(db.updates[0]).toEqual(
@@ -220,18 +220,18 @@ describe("POST /test — a pergunta e a resposta ficam gravadas (#4426)", () => 
     );
   });
 
-  it("a resposta gravada é a MESMA que a tela recebeu", async () => {
-    const db = bancoDoTeste();
+  it("the recorded response is the SAME as the screen received", async () => {
+    const db = databaseTest();
     mocks.admin.mockReturnValue(db.admin);
 
-    const resposta = await POST(requisicaoDoTeste(), ctxDoTeste);
-    const corpo = (await resposta.json()) as { data: { final_text: string } };
+    const answer = await POST(requestTest(), ctxTest);
+    const body = (await answer.json()) as { data: { final_text: string } };
 
-    expect(db.updates[0]?.["output_text"]).toBe(corpo.data.final_text);
+    expect(db.updates[0]?.["output_text"]).toBe(body.data.final_text);
   });
 });
 
-describe("GET /runs — a linha do teste leva o texto; a execução real não (#4426)", () => {
+describe("GET /runs — the test line takes the text; the actual execution does not (#4426)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.requireRole.mockResolvedValue({
@@ -241,41 +241,41 @@ describe("GET /runs — a linha do teste leva o texto; a execução real não (#
     });
   });
 
-  it("devolve pergunta e resposta na linha dry-run, pelo id da prévia", async () => {
-    const db = bancoDaAba({
-      [RUN]: { input_text: PERGUNTA, output_text: "Entregamos, sim: até as 18h." },
+  it("returns question and answer in the dry-run line, using the preview id", async () => {
+    const db = databaseOfTab({
+      [RUN]: { input_text: QUESTION, output_text: "Entregamos, sim: até as 18h." },
     });
     mocks.createClient.mockResolvedValue(db.cliente);
 
-    const resposta = await GET(
+    const answer = await GET(
       new NextRequest(`http://localhost/api/v1/ai/agents/${AGENT}/runs`),
-      ctxDaAba,
+      ctxOfTab,
     );
-    expect(resposta.status).toBe(200);
-    const corpo = (await resposta.json()) as {
+    expect(answer.status).toBe(200);
+    const body = (await answer.json()) as {
       data: Array<Record<string, unknown>>;
     };
-    const doTeste = corpo.data.find((linha) => linha["id"] === CALL_DO_TESTE);
+    const test = body.data.find((row) => row["id"] === CALL_TEST);
 
-    expect(doTeste).toBeDefined();
-    expect(doTeste?.["is_dry_run"]).toBe(true);
-    expect(doTeste?.["input_text"]).toBe(PERGUNTA);
-    expect(doTeste?.["output_text"]).toBe("Entregamos, sim: até as 18h.");
+    expect(test).toBeDefined();
+    expect(test?.["is_dry_run"]).toBe(true);
+    expect(test?.["input_text"]).toBe(QUESTION);
+    expect(test?.["output_text"]).toBe("Entregamos, sim: até as 18h.");
     expect(db.pedidos).toEqual([{ tabela: "ai_agent_runs", coluna: "id", valores: [RUN] }]);
   });
 
-  it("a execução real continua sem texto — nada é emprestado entre linhas", async () => {
-    const db = bancoDaAba({
-      [RUN]: { input_text: PERGUNTA, output_text: "Entregamos, sim: até as 18h." },
+  it("the actual execution continues without text — nothing is borrowed between lines", async () => {
+    const db = databaseOfTab({
+      [RUN]: { input_text: QUESTION, output_text: "Entregamos, sim: até as 18h." },
     });
     mocks.createClient.mockResolvedValue(db.cliente);
 
-    const resposta = await GET(
+    const answer = await GET(
       new NextRequest(`http://localhost/api/v1/ai/agents/${AGENT}/runs`),
-      ctxDaAba,
+      ctxOfTab,
     );
-    const corpo = (await resposta.json()) as { data: Array<Record<string, unknown>> };
-    const real = corpo.data.find((linha) => linha["id"] === CALL_REAL);
+    const body = (await answer.json()) as { data: Array<Record<string, unknown>> };
+    const real = body.data.find((row) => row["id"] === CALL_REAL);
 
     expect(real).toBeDefined();
     expect(real?.["is_dry_run"]).toBe(false);
@@ -283,32 +283,32 @@ describe("GET /runs — a linha do teste leva o texto; a execução real não (#
     expect(real?.["output_text"]).toBeNull();
   });
 
-  it("leva as ações propostas do teste para o trace — sem nada em `llm_calls`", async () => {
-    const propostas = [
+  it("takes the proposed actions from the test to the trace — with nothing in `llm_calls`", async () => {
+    const proposals = [
       { tool: "save_lead_note", arguments: { headline: "Prefere ligação à tarde" } },
     ];
-    const db = bancoDaAba({
+    const db = databaseOfTab({
       [RUN]: {
-        input_text: PERGUNTA,
+        input_text: QUESTION,
         output_text: "Entregamos, sim: até as 18h.",
-        tool_calls: propostas,
+        tool_calls: proposals,
       },
     });
     mocks.createClient.mockResolvedValue(db.cliente);
 
-    const resposta = await GET(
+    const answer = await GET(
       new NextRequest(`http://localhost/api/v1/ai/agents/${AGENT}/runs`),
-      ctxDaAba,
+      ctxOfTab,
     );
-    const corpo = (await resposta.json()) as { data: Array<Record<string, unknown>> };
-    const doTeste = corpo.data.find((linha) => linha["id"] === CALL_DO_TESTE);
-    const real = corpo.data.find((linha) => linha["id"] === CALL_REAL);
+    const body = (await answer.json()) as { data: Array<Record<string, unknown>> };
+    const test = body.data.find((row) => row["id"] === CALL_TEST);
+    const real = body.data.find((row) => row["id"] === CALL_REAL);
 
-    expect(doTeste?.["tool_calls"]).toEqual(propostas);
-    // A execução real continua sem passos vindos de teste.
+    expect(test?.["tool_calls"]).toEqual(proposals);
+
     expect(real?.["tool_calls"]).toBeNull();
-    // E a única leitura é `llm_calls` (a lista) + `ai_agent_runs` (o conteúdo do
-    // run de prévia, pelos ids): nada é escrito nem copiado entre as tabelas.
+
+
     expect(db.pedidos).toEqual([{ tabela: "ai_agent_runs", coluna: "id", valores: [RUN] }]);
   });
 });

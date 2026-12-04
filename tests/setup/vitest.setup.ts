@@ -12,7 +12,7 @@ function stripQuotes(value: string): string {
   return value;
 }
 
-// Load .env and .env.local before importing any app code that validates env vars
+
 for (const envFile of [".env", ".env.local"]) {
   try {
     const path = resolve(process.cwd(), envFile);
@@ -30,45 +30,45 @@ for (const envFile of [".env", ".env.local"]) {
   }
 }
 
-const URL_DO_PLACEHOLDER = "https://test-placeholder.invalid";
+const URL_OF_PLACEHOLDER = "https://test-placeholder.invalid";
 const PLACEHOLDERS: Record<string, string> = {
-  NEXT_PUBLIC_SUPABASE_URL: URL_DO_PLACEHOLDER,
+  NEXT_PUBLIC_SUPABASE_URL: URL_OF_PLACEHOLDER,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-placeholder-anon-key",
   SUPABASE_SERVICE_ROLE_KEY: "test-placeholder-service-role-key",
 };
-for (const [chave, valor] of Object.entries(PLACEHOLDERS)) {
-  process.env[chave] ??= valor;
+for (const [keyLocal, valueLocal] of Object.entries(PLACEHOLDERS)) {
+  process.env[keyLocal] ??= valueLocal;
 }
 
-const HOST_DO_PLACEHOLDER = new URL(URL_DO_PLACEHOLDER).host;
-const fetchDoAmbiente = globalThis.fetch;
-globalThis.fetch = async (entrada, init) => {
-  const url = entrada instanceof Request ? entrada.url : String(entrada);
-  if (URL.canParse(url) && new URL(url).host === HOST_DO_PLACEHOLDER) {
+const HOST_OF_PLACEHOLDER = new URL(URL_OF_PLACEHOLDER).host;
+const fetchOfEnvironment = globalThis.fetch;
+globalThis.fetch = async (entry, init) => {
+  const url = entry instanceof Request ? entry.url : String(entry);
+  if (URL.canParse(url) && new URL(url).host === HOST_OF_PLACEHOLDER) {
     throw new TypeError("fetch failed", {
       cause: new Error(
-        `${HOST_DO_PLACEHOLDER} é o placeholder do setup de teste (tests/setup/vitest.setup.ts): nenhum teste unitário fala com um Supabase de verdade`,
+        `${HOST_OF_PLACEHOLDER} é o placeholder do setup de teste (tests/setup/vitest.setup.ts): nenhum teste unitário fala com um Supabase de verdade`,
       ),
     });
   }
-  return fetchDoAmbiente(entrada, init);
+  return fetchOfEnvironment(entry, init);
 };
 
 import "@testing-library/jest-dom/vitest";
 
-const jsdomDoArquivo = (globalThis as { jsdom?: { window: Window } }).jsdom;
-if (jsdomDoArquivo) {
-  for (const nome of ["localStorage", "sessionStorage"] as const) {
-    if (typeof globalThis[nome]?.clear !== "function") {
-      Object.defineProperty(globalThis, nome, {
+const jsdomOfFile = (globalThis as { jsdom?: { window: Window } }).jsdom;
+if (jsdomOfFile) {
+  for (const name of ["localStorage", "sessionStorage"] as const) {
+    if (typeof globalThis[name]?.clear !== "function") {
+      Object.defineProperty(globalThis, name, {
         configurable: true,
-        get: () => jsdomDoArquivo.window[nome],
+        get: () => jsdomOfFile.window[name],
       });
     }
   }
 }
 
-// jsdom não implementa ResizeObserver; Radix (ex.: Switch) usa em layout effects.
+
 if (typeof globalThis.ResizeObserver === "undefined") {
   globalThis.ResizeObserver = class {
     observe() {}
@@ -83,28 +83,28 @@ if (typeof document !== "undefined") {
   afterEach(async () => {
     cleanup();
     if (vi.isFakeTimers()) return;
-    await new Promise((resolver) => setTimeout(resolver, 0));
+    await new Promise((resolvesLocal) => setTimeout(resolvesLocal, 0));
   });
 }
 
-const criarObjectURL = URL.createObjectURL;
-if (typeof criarObjectURL === "function") {
-  let funciona = true;
+const createObjectURL = URL.createObjectURL;
+if (typeof createObjectURL === "function") {
+  let works = true;
   try {
-    const urlDeProva = criarObjectURL(new Blob(["prova"], { type: "text/plain" }));
-    URL.revokeObjectURL?.(urlDeProva);
+    const urlOfProof = createObjectURL(new Blob(["prova"], { type: "text/plain" }));
+    URL.revokeObjectURL?.(urlOfProof);
   } catch {
-    funciona = false;
+    works = false;
   }
-  if (!funciona) {
-    let sequencia = 0;
-    URL.createObjectURL = () => `blob:jsdom-test/${++sequencia}`;
+  if (!works) {
+    let sequence = 0;
+    URL.createObjectURL = () => `blob:jsdom-test/${++sequence}`;
     URL.revokeObjectURL = () => {};
   }
 }
 
 const { beforeEach } = await import("vitest");
-const { esquecerTudo } = await import("@/lib/auth/cache-curto");
+const { esquecerTudo: forgetEverything } = await import("@/lib/auth/cache-curto");
 beforeEach(() => {
-  esquecerTudo();
+  forgetEverything();
 });

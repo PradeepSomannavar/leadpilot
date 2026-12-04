@@ -7,31 +7,31 @@ import {
 import { vocabularioDoNicho } from "@/lib/prospecting/estrategia-site";
 
 describe("personalizar", () => {
-  it("lê a fatia sem nunca lançar", () => {
+  it("reads the slice without ever launching", () => {
     expect(lerPersonalizacao(null)).toEqual({});
     expect(lerPersonalizacao("lixo")).toEqual({});
     expect(lerPersonalizacao({ prospeccao: null })).toEqual({});
     expect(
       lerPersonalizacao({ prospeccao: { vendedor_nome: "Ana", vocabulario: { clinica: "pacientes" } } }),
     ).toEqual({ vendedor_nome: "Ana", vocabulario: { clinica: "pacientes" } });
-    // Chave desconhecida recusa a fatia inteira (strict), sem cair no parcial.
+
     expect(lerPersonalizacao({ prospeccao: { outra_coisa: 1 } })).toEqual({});
   });
 
-  it("voz vazia não muda o prompt", () => {
+  it("empty voice does not change the prompt", () => {
     expect(blocoVozVendedor({})).toBe("");
-    const bloco = blocoVozVendedor({ vendedor_nome: "Ana", vendedor_diferencial: "resposta em 1h" });
-    expect(bloco).toContain("Ana");
-    expect(bloco).toContain("1h");
+    const block = blocoVozVendedor({ vendedor_nome: "Ana", vendedor_diferencial: "resposta em 1h" });
+    expect(block).toContain("Ana");
+    expect(block).toContain("1h");
   });
 
-  it("override da org vence o mapa base", () => {
+  it("org override beats basemap", () => {
     expect(vocabularioDoNicho("clínica", { clinica: "convênios" })).toBe("convênios");
     expect(vocabularioDoNicho("clínica", null)).toBe("patient scheduling");
     expect(vocabularioDoNicho("clínica", {})).toBe("patient scheduling");
   });
 
-  it("falha de banco vira vazio (fail-open)", async () => {
+  it("bank failure turns empty (fail-open)", async () => {
     const db = {
       query: async () => {
         throw new Error("banco fora");
@@ -40,7 +40,7 @@ describe("personalizar", () => {
     await expect(personalizacaoDaOrganizacao(db, "org")).resolves.toEqual({});
   });
 
-  it("lê settings da linha da org", async () => {
+  it("reads settings from the org line", async () => {
     const db = {
       query: async () => ({ rows: [{ settings: { prospeccao: { vendedor_nome: "Ana" } } }] }),
     };

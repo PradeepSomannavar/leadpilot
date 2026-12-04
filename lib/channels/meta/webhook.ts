@@ -1,22 +1,14 @@
-/**
- * Webhook da Meta (Cloud API) — verificação e parse. **Puro e síncrono**: nada
- * aqui toca banco nem rede, para que cada regra seja testável sem ambiente.
- */
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { parseMetaInboundContact } from "@/lib/channels/meta/contact-card";
 import type { SharedContact } from "@/lib/messaging/contact-card";
 import type { MetaWebhookEnvelope } from "./envelope";
 
-/** Assinatura da Meta: `sha256=<hex>` no header `X-Hub-Signature-256`. */
-/** A instalação consegue RECEBER pelo canal oficial? — as duas metades. */
-// O mesmo tipo que `lib/instalacao/ambiente.ts` usa para ler `.env`:
-// `NodeJS.ProcessEnv` exige `NODE_ENV` e obrigaria todo teste a montá-lo.
 export function metaPodeReceber(
   source: Record<string, string | undefined> = process.env,
 ): boolean {
-  const cheia = (nome: string): boolean => (source[nome] ?? "").trim() !== "";
-  return cheia("META_WEBHOOK_VERIFY_TOKEN") && cheia("META_APP_SECRET");
+  const full = (nameLocal: string): boolean => (source[nameLocal] ?? "").trim() !== "";
+  return full("META_WEBHOOK_VERIFY_TOKEN") && full("META_APP_SECRET");
 }
 
 export function verifyMetaSignature(
@@ -25,8 +17,8 @@ export function verifyMetaSignature(
   appSecret: string,
 ): boolean {
   if (!signatureHeader || !appSecret) return false;
-  const [algo, received] = signatureHeader.split("=");
-  if (algo !== "sha256" || !received) return false;
+  const [something, received] = signatureHeader.split("=");
+  if (something !== "sha256" || !received) return false;
 
   const expected = createHmac("sha256", appSecret).update(rawBody, "utf8").digest("hex");
   // timingSafeEqual estoura se os tamanhos diferem — comparar antes evita
@@ -35,7 +27,6 @@ export function verifyMetaSignature(
   return timingSafeEqual(Buffer.from(received, "hex"), Buffer.from(expected, "hex"));
 }
 
-/** Resposta do handshake de verificação (GET). `null` = recusar com 403. */
 export function verificationChallenge(
   params: URLSearchParams,
   expectedVerifyToken: string,
@@ -46,7 +37,6 @@ export function verificationChallenge(
   return params.get("hub.challenge");
 }
 
-/** Um template mudou de estado na Meta — o evento que a Fase 3a persegue. */
 export interface TemplateStatusEvent {
   kind: "template_status";
   wabaId: string;
@@ -56,50 +46,28 @@ export interface TemplateStatusEvent {
   reason: string | null;
 }
 
-/**
- * Mensagem ENVIADA PELO CONTATO. A metade que faltava do canal: sem ela o oficial
- * é um megafone — o cliente responde e nada chega, nenhum lead se move, o agente não …
- */
 export interface InboundMessageEvent {
   kind: "inbound_message";
   wabaId: string;
-  /** Qual número NOSSO recebeu — é o que amarra a mensagem à sessão certa. */
   phoneNumberId: string;
-  /** `wamid` — a chave de idempotência. A Meta re-entrega o que não recebe 2xx. */
   externalId: string;
-  /**
-   * `wa_id` do contato. **Pode vir sem o nono dígito** em celular brasileiro
-   * (medido:
-   */
   from: string;
   profileName: string | null;
   sentAt: Date;
   /** `text` | `audio` | `image` | `video` | `document` | `sticker` | `contact` | … */
   type: string;
   text: string | null;
-  /** Preenchido quando `type === "contact"` (cartão compartilhado). */
   sharedContact?: SharedContact | null;
   media: {
     id: string;
-    /** A Meta manda URL pronta, com `ext=` de expiração — baixe na hora, não guarde. */
     url: string | null;
     mime: string | null;
-    /** Nota de voz de verdade (não anexo de áudio). */
     voice: boolean;
-    /**
-     * Nome ORIGINAL do arquivo — a Cloud API só manda `filename` em
-     * `document` (imagem/vídeo/áudio vêm sem).
-     */
     filename?: string | null;
   } | null;
-  /**
-   * `messages[].referral` cru — vem na mensagem que o app do cliente manda ao
-   * clicar num anúncio "Clique para o WhatsApp". Repassado sem interpretar:
-   */
   referral?: unknown;
 }
 
-/** Status de entrega de uma mensagem que ENVIAMOS (sent/delivered/read/failed). */
 export interface MessageStatusEvent {
   kind: "message_status";
   wabaId: string;
@@ -110,65 +78,42 @@ export interface MessageStatusEvent {
   errorTitle: string | null;
 }
 
-/**
- * Mensagem que a EMPRESA enviou pelo app WhatsApp Business, num número em
- * coexistência (o mesmo número no app e na Cloud API).
- */
 export interface OutboundEchoEvent {
   kind: "outbound_echo";
   wabaId: string;
-  /** Qual número NOSSO enviou — amarra o eco à sessão, como no recebimento. */
   phoneNumberId: string;
-  /** `wamid` — mesma chave de idempotência das mensagens recebidas. */
   externalId: string;
-  /** `wa_id` do CLIENTE (o destinatário). Mesma ressalva do nono dígito. */
   to: string;
   sentAt: Date;
   /** `text` | `image` | `video` | `document` | `contact` | … */
   type: string;
   text: string | null;
-  /** Preenchido quando `type === "contact"` (cartão compartilhado pelo app). */
   sharedContact?: SharedContact | null;
   media: {
     id: string;
     url: string | null;
     mime: string | null;
     voice: boolean;
-    /** Nome original do arquivo, só em `document` — idem a recebida (#2613). */
     filename?: string | null;
   } | null;
 }
 
-/**
- * Contato que a empresa criou ou renomeou no ENDEREÇO do app WhatsApp Business,
- * num número em coexistência.
- */
 export interface AppContactSyncEvent {
   kind: "app_contact_sync";
   wabaId: string;
-  /** Qual número NOSSO tem o endereço — amarra o evento à sessão certa. */
   phoneNumberId: string;
-  /** `contact.phone_number` do CLIENTE, sem `+` (a mesma grafia de `from`/`to`). */
   phone: string;
-  /** `full_name`, ou `first_name` na falta dele. `null` quando a Meta não manda nome. */
   name: string | null;
-  /** `add` = criou/editou no app; `remove` = apagou do endereço. */
   action: string;
 }
 
-/** O usuário REAGIU a uma mensagem, e depois talvez desfaça (#2797). */
 export interface ReactionEvent {
   kind: "reaction";
   wabaId: string;
-  /** Qual número NOSSO recebeu o gesto — amarra à sessão, como no recebimento. */
   phoneNumberId: string;
-  /** `wamid` da reação — a chave de idempotência. */
   externalId: string;
-  /** `wa_id` de quem reagiu. A Cloud API só entrega reação do contato. */
   from: string;
-  /** Emoji; `null` = o usuário removeu a reação que tinha dado. */
   emoji: string | null;
-  /** `reaction.message_id` — a mensagem que foi reagida. */
   targetExternalId: string;
   sentAt: Date;
 }
@@ -181,16 +126,8 @@ export type MetaWebhookEvent =
   | AppContactSyncEvent
   | ReactionEvent;
 
-/**
- * O formato do fio mora em `./envelope.ts`, onde é um schema Zod — e o tipo
- * NASCE dele (`z.infer`).
- */
 export type { MetaWebhookEnvelope } from "./envelope";
 
-/**
- * A Meta manda `rejected_reason: "NONE"` em template APROVADO (medido contra a WABA
- * real). Guardar o literal faz a tela anunciar um motivo de recusa que não existe.
- */
 export function normalizeRejectedReason(v: unknown): string | null {
   const s = typeof v === "string" && v.length > 0 ? v : null;
   return s === null || s.toUpperCase() === "NONE" ? null : s;
@@ -200,14 +137,12 @@ function str(v: unknown): string | null {
   return typeof v === "string" && v.length > 0 ? v : null;
 }
 
-/** Objeto simples (nem array, nem null) — a guarda para dado que vem do fio. */
-function objetoSimples(v: unknown): Record<string, unknown> | null {
+function objectSimple(v: unknown): Record<string, unknown> | null {
   return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
-/** Rótulo do botão tocado: `button.text` (modelo) ou `interactive.button_reply|list_reply.title`. */
-function textoDoClique(raw: Record<string, unknown>, tipo: string): string | null {
-  if (tipo === "button") {
+function textOfClick(raw: Record<string, unknown>, typeLocal: string): string | null {
+  if (typeLocal === "button") {
     const b = raw.button as Record<string, unknown> | undefined;
     return str(b?.text) ?? str(b?.payload);
   }
@@ -216,10 +151,6 @@ function textoDoClique(raw: Record<string, unknown>, tipo: string): string | nul
   return str(r?.title) ?? str(r?.id);
 }
 
-/**
- * Extrai os eventos que nos interessam. **Evento desconhecido é IGNORADO, não erro** —
- * a Meta re-entrega tudo que não recebe 2xx, então devolver falha para um evento que …
- */
 export function parseMetaWebhook(envelope: MetaWebhookEnvelope): MetaWebhookEvent[] {
   const out: MetaWebhookEvent[] = [];
   if (envelope?.object !== "whatsapp_business_account") return out;
@@ -232,7 +163,7 @@ export function parseMetaWebhook(envelope: MetaWebhookEnvelope): MetaWebhookEven
       if (change.field === "message_template_status_update") {
         const name = str(v.message_template_name);
         const language = str(v.message_template_language);
-        if (!name || !language) continue; // payload capenga não vira linha meia-boca
+        if (!name || !language) continue;
         out.push({
           kind: "template_status",
           wabaId,
@@ -244,47 +175,39 @@ export function parseMetaWebhook(envelope: MetaWebhookEnvelope): MetaWebhookEven
         continue;
       }
 
-      // Mensagens RECEBIDAS. Vem no mesmo `field: "messages"` das entregas — o que
-      // separa é `messages[]` (do contato) vs `statuses[]` (das nossas).
       if (change.field === "messages" && Array.isArray(v.messages)) {
         const meta = (v.metadata ?? {}) as Record<string, unknown>;
-        const contatos = Array.isArray(v.contacts) ? (v.contacts as Record<string, unknown>[]) : [];
+        const contactsLocal = Array.isArray(v.contacts) ? (v.contacts as Record<string, unknown>[]) : [];
         for (const raw of v.messages as Record<string, unknown>[]) {
           const id = str(raw.id);
           const from = str(raw.from);
-          if (!id || !from) continue; // payload capenga não vira linha meia-boca
+          if (!id || !from) continue;
 
-          const perfil = contatos.find((c) => str(c.wa_id) === from);
-          const tipo = str(raw.type) ?? "unknown";
+          const profileLocal = contactsLocal.find((c) => str(c.wa_id) === from);
+          const typeLocal2 = str(raw.type) ?? "unknown";
 
-          // Ela chega no MESMO `messages[]` de um texto, o que fazia o bloco de
-          // baixo tratá-la como mensagem qualquer:
-          if (tipo === "reaction") {
-            const miolo = objetoSimples(raw.reaction);
-            const alvo = str(miolo?.message_id);
-            if (!alvo) continue;
+          if (typeLocal2 === "reaction") {
+            const core = objectSimple(raw.reaction);
+            const target = str(core?.message_id);
+            if (!target) continue;
             out.push({
               kind: "reaction",
               wabaId,
               phoneNumberId: str(meta.phone_number_id) ?? "",
               externalId: id,
               from,
-              // A Meta OMITE o `emoji` quando o usuário remove a reação — é
-              // como o WhatsApp desfaz o gesto, e o modelo tem de caber nos dois.
-              emoji: str(miolo?.emoji),
-              targetExternalId: alvo,
+              emoji: str(core?.emoji),
+              targetExternalId: target,
               sentAt: new Date(Number(str(raw.timestamp) ?? "0") * 1000),
             });
             continue;
           }
 
-          // Toque num botão de modelo chega como `button`, e numa resposta interativa como
-          // `interactive`:
-          const cliqueDeBotao = tipo === "button" || tipo === "interactive";
-          const corpoMidia =
-            tipo !== "contacts" && !cliqueDeBotao ? (raw[tipo] as Record<string, unknown> | undefined) : undefined;
-          const sharedContact = tipo === "contacts" ? parseMetaInboundContact(raw) : null;
-          const tipoCrm = tipo === "contacts" ? "contact" : cliqueDeBotao ? "text" : tipo;
+          const clickOfButton = typeLocal2 === "button" || typeLocal2 === "interactive";
+          const bodyMedia =
+            typeLocal2 !== "contacts" && !clickOfButton ? (raw[typeLocal2] as Record<string, unknown> | undefined) : undefined;
+          const sharedContact = typeLocal2 === "contacts" ? parseMetaInboundContact(raw) : null;
+          const typeCrm = typeLocal2 === "contacts" ? "contact" : clickOfButton ? "text" : typeLocal2;
 
           out.push({
             kind: "inbound_message",
@@ -292,26 +215,23 @@ export function parseMetaWebhook(envelope: MetaWebhookEnvelope): MetaWebhookEven
             phoneNumberId: str(meta.phone_number_id) ?? "",
             externalId: id,
             from,
-            profileName: str((perfil?.profile as Record<string, unknown> | undefined)?.name),
-            // A Meta manda epoch em SEGUNDOS, string. Passar direto ao Date daria 1970.
+            profileName: str((profileLocal?.profile as Record<string, unknown> | undefined)?.name),
             sentAt: new Date(Number(str(raw.timestamp) ?? "0") * 1000),
-            type: tipoCrm,
-            text: cliqueDeBotao
-              ? textoDoClique(raw, tipo)
-              : tipoCrm === "text"
+            type: typeCrm,
+            text: clickOfButton
+              ? textOfClick(raw, typeLocal2)
+              : typeCrm === "text"
                 ? str((raw.text as Record<string, unknown>)?.body)
                 : sharedContact?.name ?? null,
             ...(sharedContact ? { sharedContact } : {}),
             media:
-              corpoMidia && str(corpoMidia.id)
+              bodyMedia && str(bodyMedia.id)
                 ? {
-                    id: str(corpoMidia.id)!,
-                    url: str(corpoMidia.url),
-                    mime: str(corpoMidia.mime_type),
-                    voice: corpoMidia.voice === true,
-                    // Nome original (Cloud API: `document.filename`). `str`
-                    // devolve null em string vazia — a chave não nasce vazia.
-                    filename: str(corpoMidia.filename),
+                    id: str(bodyMedia.id)!,
+                    url: str(bodyMedia.url),
+                    mime: str(bodyMedia.mime_type),
+                    voice: bodyMedia.voice === true,
+                    filename: str(bodyMedia.filename),
                   }
                 : null,
             referral: raw.referral ?? null,
@@ -339,21 +259,18 @@ export function parseMetaWebhook(envelope: MetaWebhookEnvelope): MetaWebhookEven
           });
         }
       }
-      // Coexistência: o que a empresa enviou pelo app WhatsApp Business.
       if (change.field === "smb_message_echoes" && Array.isArray(v.message_echoes)) {
         const meta = (v.metadata ?? {}) as Record<string, unknown>;
         for (const raw of v.message_echoes as Record<string, unknown>[]) {
           const id = str(raw.id);
           const to = str(raw.to);
-          const tipo = str(raw.type) ?? "unknown";
-          if (!id || !to) continue; // payload capenga não vira linha meia-boca
-          if (tipo === "revoke" || tipo === "edit") continue; // ver `OutboundEchoEvent`
+          const typeLocal3 = str(raw.type) ?? "unknown";
+          if (!id || !to) continue;
+          if (typeLocal3 === "revoke" || typeLocal3 === "edit") continue;
 
-          // Cartão chega como `contacts`, que o CHECK de `messages.type` recusa —
-          // mesmo mapeamento da recebida, senão o insert falha e a IA não pausa.
-          const corpoMidia = tipo !== "contacts" ? (raw[tipo] as Record<string, unknown> | undefined) : undefined;
-          const sharedContact = tipo === "contacts" ? parseMetaInboundContact(raw) : null;
-          const tipoCrm = tipo === "contacts" ? "contact" : tipo;
+          const bodyMediaLocal = typeLocal3 !== "contacts" ? (raw[typeLocal3] as Record<string, unknown> | undefined) : undefined;
+          const sharedContact = typeLocal3 === "contacts" ? parseMetaInboundContact(raw) : null;
+          const typeCrmLocal = typeLocal3 === "contacts" ? "contact" : typeLocal3;
           out.push({
             kind: "outbound_echo",
             wabaId,
@@ -361,51 +278,44 @@ export function parseMetaWebhook(envelope: MetaWebhookEnvelope): MetaWebhookEven
             externalId: id,
             to,
             sentAt: new Date(Number(str(raw.timestamp) ?? "0") * 1000),
-            type: tipoCrm,
-            // Texto do balão: o corpo, o nome do cartão, ou a legenda da mídia.
+            type: typeCrmLocal,
             text:
-              tipoCrm === "text"
+              typeCrmLocal === "text"
                 ? str((raw.text as Record<string, unknown>)?.body)
-                : sharedContact?.name ?? str(corpoMidia?.caption),
+                : sharedContact?.name ?? str(bodyMediaLocal?.caption),
             ...(sharedContact ? { sharedContact } : {}),
             media:
-              corpoMidia && str(corpoMidia.id)
+              bodyMediaLocal && str(bodyMediaLocal.id)
                 ? {
-                    id: str(corpoMidia.id)!,
-                    url: str(corpoMidia.url),
-                    mime: str(corpoMidia.mime_type),
-                    voice: corpoMidia.voice === true,
-                    // Idem a recebida: o eco do app também traz `document.filename`.
-                    filename: str(corpoMidia.filename),
+                    id: str(bodyMediaLocal.id)!,
+                    url: str(bodyMediaLocal.url),
+                    mime: str(bodyMediaLocal.mime_type),
+                    voice: bodyMediaLocal.voice === true,
+                    filename: str(bodyMediaLocal.filename),
                   }
                 : null,
           });
         }
         continue;
       }
-      // Coexistência: contato que a empresa criou/editou no ENDEREÇO do app
-      // WhatsApp Business (`smb_app_state_sync`).
       if (change.field === "smb_app_state_sync" && Array.isArray(v.state_sync)) {
         const meta = (v.metadata ?? {}) as Record<string, unknown>;
         for (const raw of v.state_sync as Record<string, unknown>[]) {
-          // Hoje só `contact` tem forma que sabemos ler; outro `type` fica de fora.
           if (str(raw.type) !== "contact") continue;
-          const contato = (raw.contact ?? {}) as Record<string, unknown>;
-          const phone = str(contato.phone_number);
-          if (!phone) continue; // payload capenga não vira linha meia-boca
+          const contactLocal = (raw.contact ?? {}) as Record<string, unknown>;
+          const phone = str(contactLocal.phone_number);
+          if (!phone) continue;
           out.push({
             kind: "app_contact_sync",
             wabaId,
             phoneNumberId: str(meta.phone_number_id) ?? "",
             phone,
-            // `remove` vem sem nome de propósito — ver `AppContactSyncEvent`.
-            name: str(contato.full_name) ?? str(contato.first_name),
+            name: str(contactLocal.full_name) ?? str(contactLocal.first_name),
             action: str(raw.action) ?? "add",
           });
         }
         continue;
       }
-      // Qualquer outro `field` cai fora de propósito — ver o comentário acima.
     }
   }
   return out;

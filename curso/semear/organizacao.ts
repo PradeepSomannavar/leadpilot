@@ -1,7 +1,3 @@
-/**
- * Semente do módulo Organização: só o CNPJ da Clínica Bem Viver, para o
- * formulário não aparecer com o documento em branco.
- */
 import { type Contexto, semErro } from "../semear-demonstracao";
 
 export async function semear(c: Contexto) {

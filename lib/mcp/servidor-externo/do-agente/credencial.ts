@@ -21,23 +21,23 @@ import {
 import { urlDeInicioMcp, urlDoCallbackMcp } from "./enderecos";
 import type { ServidorDoAgenteComSegredo } from "./registro";
 
-/** Validade do link de autorização. */
+
 export const VALIDADE_DO_PEDIDO_MS = 10 * 60 * 1000;
-/** Renova antes de chamar quando faltam menos que isto para expirar. */
+
 export const MARGEM_DE_RENOVACAO_MS = 60 * 1000;
 
-// ─── Pedido de autorização ───────────────────────────────────────────────────
+
 
 /**
  * Os escopos de um pedido: os do cadastro, ou o step-up pedido pelo servidor —
  * sempre LIMITADOS aos `escopos_pedidos` (o terceiro não amplia o que o admin …
  */
-export function escoposDoPedido(cadastro: readonly string[], pedidos?: readonly string[]): string[] {
-  if (!pedidos || pedidos.length === 0) return [...cadastro];
-  if (cadastro.length === 0) return [];
-  const permitidos = new Set(cadastro);
-  const dentro = pedidos.filter((e) => permitidos.has(e));
-  return dentro.length > 0 ? [...new Set(dentro)] : [...cadastro];
+export function escoposDoPedido(registration: readonly string[], requests?: readonly string[]): string[] {
+  if (!requests || requests.length === 0) return [...registration];
+  if (registration.length === 0) return [];
+  const allowed = new Set(registration);
+  const inside = requests.filter((e) => allowed.has(e));
+  return inside.length > 0 ? [...new Set(inside)] : [...registration];
 }
 
 /**
@@ -46,7 +46,7 @@ export function escoposDoPedido(cadastro: readonly string[], pedidos?: readonly 
  */
 export async function criarPedidoDeAutorizacao(
   supabase: SupabaseClient,
-  entrada: {
+  entry: {
     servidor: ServidorDoAgenteComSegredo;
     contactId: string;
     conversationId?: string;
@@ -54,26 +54,26 @@ export async function criarPedidoDeAutorizacao(
   },
 ): Promise<{ link: string; expiraEm: Date } | null> {
   const state = novoState();
-  const expiraEm = new Date(Date.now() + VALIDADE_DO_PEDIDO_MS);
+  const expiresAt = new Date(Date.now() + VALIDADE_DO_PEDIDO_MS);
   const { error } = await supabase.from("mcp_oauth_pedidos").insert({
     id: state,
-    organization_id: entrada.servidor.organizationId,
-    servidor_id: entrada.servidor.id,
-    contact_id: entrada.contactId,
-    conversation_id: entrada.conversationId ?? null,
+    organization_id: entry.servidor.organizationId,
+    servidor_id: entry.servidor.id,
+    contact_id: entry.contactId,
+    conversation_id: entry.conversationId ?? null,
     ...cifrar("code_verifier", gerarCodeVerifier()),
-    escopos: escoposDoPedido(entrada.servidor.escoposPedidos, entrada.escopos),
-    expira_em: expiraEm.toISOString(),
+    escopos: escoposDoPedido(entry.servidor.escoposPedidos, entry.escopos),
+    expira_em: expiresAt.toISOString(),
   });
   if (error) {
     logger.warn("nao foi possivel criar o pedido de autorizacao MCP", {
-      organization_id: entrada.servidor.organizationId,
-      servidor_id: entrada.servidor.id,
+      organization_id: entry.servidor.organizationId,
+      servidor_id: entry.servidor.id,
       error: error.message,
     });
     return null;
   }
-  return { link: urlDeInicioMcp(state), expiraEm };
+  return { link: urlDeInicioMcp(state), expiraEm: expiresAt };
 }
 
 export interface PedidoLido {
@@ -86,82 +86,79 @@ export interface PedidoLido {
   escopos: string[];
 }
 
-function lerPedido(linha: Record<string, unknown>): PedidoLido | null {
-  const codeVerifier = abrir("code_verifier", linha);
-  if (!codeVerifier || typeof linha.id !== "string") return null;
+function readRequest(row: Record<string, unknown>): PedidoLido | null {
+  const codeVerifier = abrir("code_verifier", row);
+  if (!codeVerifier || typeof row.id !== "string") return null;
   return {
-    id: linha.id,
-    organizationId: String(linha.organization_id),
-    servidorId: String(linha.servidor_id),
-    contactId: String(linha.contact_id),
-    conversationId: typeof linha.conversation_id === "string" ? linha.conversation_id : null,
+    id: row.id,
+    organizationId: String(row.organization_id),
+    servidorId: String(row.servidor_id),
+    contactId: String(row.contact_id),
+    conversationId: typeof row.conversation_id === "string" ? row.conversation_id : null,
     codeVerifier,
-    escopos: Array.isArray(linha.escopos) ? (linha.escopos as string[]) : [],
+    escopos: Array.isArray(row.escopos) ? (row.escopos as string[]) : [],
   };
 }
 
-const COLUNAS_DO_PEDIDO =
+const COLUMNS_OF_REQUEST =
   "id, organization_id, servidor_id, contact_id, conversation_id, code_verifier_encrypted, code_verifier_iv, code_verifier_tag, escopos";
 
-const STATE_VALIDO = /^[A-Za-z0-9_-]{43}$/;
+const STATE_VALID = /^[A-Za-z0-9_-]{43}$/;
 
-/** O pedido ainda utilizável (não usado, não expirado), sem consumi-lo. */
+
 export async function pedidoValido(supabase: SupabaseClient, state: string): Promise<PedidoLido | null> {
-  if (!STATE_VALIDO.test(state)) return null;
+  if (!STATE_VALID.test(state)) return null;
   const { data, error } = await supabase
     .from("mcp_oauth_pedidos")
-    .select(COLUNAS_DO_PEDIDO)
+    .select(COLUMNS_OF_REQUEST)
     .eq("id", state)
     .is("usado_em", null)
     .gt("expira_em", new Date().toISOString())
     .maybeSingle();
   if (error || !data) return null;
-  return lerPedido(data as Record<string, unknown>);
+  return readRequest(data as Record<string, unknown>);
 }
 
-/**
- * CONSOME o pedido — marca `usado_em` num UPDATE condicional e devolve a linha
- * só para quem ganhou. Reuso, expirado ou inexistente: `null`.
- */
+
 export async function consumirPedido(supabase: SupabaseClient, state: string): Promise<PedidoLido | null> {
-  if (!STATE_VALIDO.test(state)) return null;
-  const agora = new Date().toISOString();
+  if (!STATE_VALID.test(state)) return null;
+  const now = new Date().toISOString();
   const { data, error } = await supabase
     .from("mcp_oauth_pedidos")
-    .update({ usado_em: agora })
+    .update({ usado_em: now })
     .eq("id", state)
     .is("usado_em", null)
-    .gt("expira_em", agora)
-    .select(COLUNAS_DO_PEDIDO)
+    .gt("expira_em", now)
+    .select(COLUMNS_OF_REQUEST)
     .maybeSingle();
   if (error || !data) return null;
-  return lerPedido(data as Record<string, unknown>);
+  return readRequest(data as Record<string, unknown>);
 }
 
 /** URL do authorization server para o pedido — o destino do 302 do link curto. */
-export function urlDeAutorizacaoDoPedido(servidor: ServidorDoAgenteComSegredo, pedido: PedidoLido): string | null {
-  if (!servidor.oauth || !servidor.oauthClientId) return null;
+export function urlDeAutorizacaoDoPedido(server: ServidorDoAgenteComSegredo, request: PedidoLido): string | null {
+  if (!server.oauth || !server.oauthClientId) return null;
   return montarUrlDeAutorizacao({
-    authorizationEndpoint: servidor.oauth.authorization_endpoint,
-    clientId: servidor.oauthClientId,
-    redirectUri: urlDoCallbackMcp(servidor.id),
-    state: pedido.id,
-    codeVerifier: pedido.codeVerifier,
-    escopos: pedido.escopos,
-    recurso: servidor.oauth.recurso,
+    authorizationEndpoint: server.oauth.authorization_endpoint,
+    clientId: server.oauthClientId,
+    redirectUri: urlDoCallbackMcp(server.id),
+    state: request.id,
+    codeVerifier: request.codeVerifier,
+    escopos: request.escopos,
+    recurso: server.oauth.recurso,
   });
 }
 
 /** O cliente OAuth do servidor, para troca, renovação e revogação. */
-export function clienteDoServidor(servidor: ServidorDoAgenteComSegredo): ClienteOauth | null {
-  if (!servidor.oauth || !servidor.oauthClientId) return null;
+export function clienteDoServidor(server: ServidorDoAgenteComSegredo): ClienteOauth | null {
+  if (!server.oauth || !server.oauthClientId) return null;
   return {
-    tokenEndpoint: servidor.oauth.token_endpoint,
-    clientId: servidor.oauthClientId,
+    tokenEndpoint: server.oauth.token_endpoint,
+    clientId: server.oauthClientId,
     // Cliente do registro dinâmico é PÚBLICO (`token_endpoint_auth_method: none`):
-    clientSecret: servidor.oauth.cliente_dinamico ? null : servidor.oauthClientSecret,
-    ...(servidor.oauth.metodos_no_token ? { metodos: servidor.oauth.metodos_no_token } : {}),
-    recurso: servidor.oauth.recurso,
+    clientSecret: server.oauth.cliente_dinamico ? null : server.oauthClientSecret,
+    ...(server.oauth.metodos_no_token ? { metodos: server.oauth.metodos_no_token } : {}),
+    recurso: server.oauth.recurso,
   };
 }
 
@@ -176,10 +173,10 @@ export interface CredencialDoContato {
   escopos: string[];
 }
 
-const COLUNAS_DA_CREDENCIAL =
+const COLUMNS_OF_CREDENTIAL =
   "id, versao, access_token_encrypted, access_token_iv, access_token_tag, refresh_token_encrypted, refresh_token_iv, refresh_token_tag, expira_em, escopos, revogado_em, revogar_apos";
 
-function colunasDosTokens(tokens: TokensDoContato) {
+function columnsOfTokens(tokens: TokensDoContato) {
   return {
     ...cifrar("access_token", tokens.accessToken),
     ...(tokens.refreshToken ? cifrar("refresh_token", tokens.refreshToken) : apagado("refresh_token")),
@@ -195,31 +192,31 @@ function colunasDosTokens(tokens: TokensDoContato) {
 export async function credencialDoContato(
   supabase: SupabaseClient,
   organizationId: string,
-  servidorId: string,
+  serverId: string,
   contactId: string,
 ): Promise<CredencialDoContato | null> {
   const { data, error } = await supabase
     .from("contato_mcp_credenciais")
-    .select(COLUNAS_DA_CREDENCIAL)
+    .select(COLUMNS_OF_CREDENTIAL)
     .eq("organization_id", organizationId)
-    .eq("servidor_id", servidorId)
+    .eq("servidor_id", serverId)
     .eq("contact_id", contactId)
     .is("revogado_em", null)
     .maybeSingle();
   if (error || !data) return null;
-  const linha = data as Record<string, unknown>;
-  if (typeof linha.revogar_apos === "string" && new Date(linha.revogar_apos).getTime() <= Date.now()) {
+  const row = data as Record<string, unknown>;
+  if (typeof row.revogar_apos === "string" && new Date(row.revogar_apos).getTime() <= Date.now()) {
     return null;
   }
-  const accessToken = abrir("access_token", linha);
+  const accessToken = abrir("access_token", row);
   if (!accessToken) return null;
   return {
-    id: String(linha.id),
-    versao: Number(linha.versao),
+    id: String(row.id),
+    versao: Number(row.versao),
     accessToken,
-    refreshToken: abrir("refresh_token", linha),
-    expiraEm: typeof linha.expira_em === "string" ? new Date(linha.expira_em) : null,
-    escopos: Array.isArray(linha.escopos) ? (linha.escopos as string[]) : [],
+    refreshToken: abrir("refresh_token", row),
+    expiraEm: typeof row.expira_em === "string" ? new Date(row.expira_em) : null,
+    escopos: Array.isArray(row.escopos) ? (row.escopos as string[]) : [],
   };
 }
 
@@ -229,24 +226,24 @@ export async function credencialDoContato(
  */
 export async function gravarCredencial(
   supabase: SupabaseClient,
-  servidor: ServidorDoAgenteComSegredo,
+  server: ServidorDoAgenteComSegredo,
   contactId: string,
   tokens: TokensDoContato,
-  opcoes?: OpcoesDeRede & { revogarApos?: Date | null },
+  options?: OpcoesDeRede & { revogarApos?: Date | null },
 ): Promise<boolean> {
-  const anterior = await credencialDoContato(supabase, servidor.organizationId, servidor.id, contactId);
-  if (anterior) await revogarNoTerceiro(servidor, anterior, opcoes);
+  const previous = await credencialDoContato(supabase, server.organizationId, server.id, contactId);
+  if (previous) await revogarNoTerceiro(server, previous, options);
   const { error } = await supabase.from("contato_mcp_credenciais").upsert(
     {
-      organization_id: servidor.organizationId,
-      servidor_id: servidor.id,
+      organization_id: server.organizationId,
+      servidor_id: server.id,
       contact_id: contactId,
-      ...colunasDosTokens(tokens),
+      ...columnsOfTokens(tokens),
       // Versão NOVA, nunca `1`: uma renovação que leu a credencial ANTERIOR
-      // (versão 1, digamos) não pode casar o `where versao = 1` e sobrescrever …
+
       versao: Math.floor(Date.now() / 1000),
       revogado_em: null,
-      revogar_apos: opcoes?.revogarApos ? opcoes.revogarApos.toISOString() : null,
+      revogar_apos: options?.revogarApos ? options.revogarApos.toISOString() : null,
       criado_em: new Date().toISOString(),
       atualizado_em: new Date().toISOString(),
     },
@@ -254,8 +251,8 @@ export async function gravarCredencial(
   );
   if (error) {
     logger.warn("nao foi possivel gravar a credencial MCP do contato", {
-      organization_id: servidor.organizationId,
-      servidor_id: servidor.id,
+      organization_id: server.organizationId,
+      servidor_id: server.id,
       error: error.message,
     });
     return false;
@@ -267,85 +264,85 @@ export async function gravarCredencial(
 export async function apagarCredencial(
   supabase: SupabaseClient,
   organizationId: string,
-  credencialId: string,
+  credentialId: string,
 ): Promise<void> {
-  await supabase.from("contato_mcp_credenciais").delete().eq("organization_id", organizationId).eq("id", credencialId);
+  await supabase.from("contato_mcp_credenciais").delete().eq("organization_id", organizationId).eq("id", credentialId);
 }
 
 /** Espera antes de reler quando outro turno está renovando a mesma credencial. */
-const ESPERA_DA_RENOVACAO_ALHEIA_MS = 400;
+const WAIT_OF_RENEWAL_OTHER_MS = 400;
 
-/** Renova com TRAVA LEVE, em duas gravações condicionais: */
+
 export async function renovarCredencial(
   supabase: SupabaseClient,
-  servidor: ServidorDoAgenteComSegredo,
+  server: ServidorDoAgenteComSegredo,
   contactId: string,
-  credencial: CredencialDoContato,
-  opcoes?: OpcoesDeRede,
+  credential: CredencialDoContato,
+  options?: OpcoesDeRede,
 ): Promise<CredencialDoContato | null> {
-  const cliente = clienteDoServidor(servidor);
-  if (!cliente || !credencial.refreshToken) return null;
+  const customer = clienteDoServidor(server);
+  if (!customer || !credential.refreshToken) return null;
 
-  const reivindicada = credencial.versao + 1;
-  const { data: claim, error: erroDoClaim } = await supabase
+  const claimed = credential.versao + 1;
+  const { data: claim, error: errorOfClaim } = await supabase
     .from("contato_mcp_credenciais")
-    .update({ versao: reivindicada, atualizado_em: new Date().toISOString() })
-    .eq("organization_id", servidor.organizationId)
-    .eq("id", credencial.id)
-    .eq("versao", credencial.versao)
+    .update({ versao: claimed, atualizado_em: new Date().toISOString() })
+    .eq("organization_id", server.organizationId)
+    .eq("id", credential.id)
+    .eq("versao", credential.versao)
     .select("id")
     .maybeSingle();
-  if (erroDoClaim) return null;
+  if (errorOfClaim) return null;
   if (!claim) {
-    await new Promise((ok) => setTimeout(ok, ESPERA_DA_RENOVACAO_ALHEIA_MS));
-    const relida = await credencialDoContato(supabase, servidor.organizationId, servidor.id, contactId);
-    return relida && relida.accessToken !== credencial.accessToken ? relida : null;
+    await new Promise((ok) => setTimeout(ok, WAIT_OF_RENEWAL_OTHER_MS));
+    const reread = await credencialDoContato(supabase, server.organizationId, server.id, contactId);
+    return reread && reread.accessToken !== credential.accessToken ? reread : null;
   }
 
-  let novos: TokensDoContato;
+  let newValues: TokensDoContato;
   try {
-    novos = await renovar(cliente, credencial.refreshToken, credencial.escopos, opcoes);
+    newValues = await renovar(customer, credential.refreshToken, credential.escopos, options);
   } catch (err) {
     if (err instanceof ErroDeOauth && err.codigo === "invalid_grant") {
       await supabase
         .from("contato_mcp_credenciais")
         .delete()
-        .eq("organization_id", servidor.organizationId)
-        .eq("id", credencial.id)
-        .eq("versao", reivindicada);
+        .eq("organization_id", server.organizationId)
+        .eq("id", credential.id)
+        .eq("versao", claimed);
       logger.info("refresh recusado com invalid_grant — credencial MCP do contato apagada", {
-        organization_id: servidor.organizationId,
-        servidor_id: servidor.id,
+        organization_id: server.organizationId,
+        servidor_id: server.id,
       });
     }
     return null;
   }
-  const versaoNova = reivindicada + 1;
+  const versionNew = claimed + 1;
   const { data, error } = await supabase
     .from("contato_mcp_credenciais")
-    .update({ ...colunasDosTokens(novos), versao: versaoNova, atualizado_em: new Date().toISOString() })
-    .eq("organization_id", servidor.organizationId)
-    .eq("id", credencial.id)
-    .eq("versao", reivindicada)
+    .update({ ...columnsOfTokens(newValues), versao: versionNew, atualizado_em: new Date().toISOString() })
+    .eq("organization_id", server.organizationId)
+    .eq("id", credential.id)
+    .eq("versao", claimed)
     .select("id")
     .maybeSingle();
   if (error || !data) {
-    // Uma autorização nova substituiu a linha no meio do caminho: ela vence.
-    return credencialDoContato(supabase, servidor.organizationId, servidor.id, contactId);
+
+    return credencialDoContato(supabase, server.organizationId, server.id, contactId);
   }
   return {
-    id: credencial.id,
-    versao: versaoNova,
-    accessToken: novos.accessToken,
-    refreshToken: novos.refreshToken,
-    expiraEm: novos.expiraEm,
-    escopos: novos.escopos,
+    id: credential.id,
+    versao: versionNew,
+    accessToken: newValues.accessToken,
+    refreshToken: newValues.refreshToken,
+    expiraEm: newValues.expiraEm,
+    escopos: newValues.escopos,
   };
 }
 
-/** Precisa renovar antes de usar? */
-export function expiraLogo(c: CredencialDoContato, agora: number = Date.now()): boolean {
-  return c.expiraEm !== null && c.expiraEm.getTime() - agora < MARGEM_DE_RENOVACAO_MS;
+
+export function expiraLogo(c: CredencialDoContato, now: number = Date.now()): boolean {
+  return c.expiraEm !== null && c.expiraEm.getTime() - now < MARGEM_DE_RENOVACAO_MS;
 }
 
 /**
@@ -354,39 +351,39 @@ export function expiraLogo(c: CredencialDoContato, agora: number = Date.now()): 
  */
 export async function credencialProntaParaOTurno(
   supabase: SupabaseClient,
-  servidor: ServidorDoAgenteComSegredo,
+  server: ServidorDoAgenteComSegredo,
   contactId: string,
-  opcoes?: OpcoesDeRede,
+  options?: OpcoesDeRede,
 ): Promise<CredencialDoContato | null> {
-  const lida = await credencialDoContato(supabase, servidor.organizationId, servidor.id, contactId);
-  if (!lida) return null;
-  if (!expiraLogo(lida)) return lida;
-  return renovarCredencial(supabase, servidor, contactId, lida, opcoes);
+  const read = await credencialDoContato(supabase, server.organizationId, server.id, contactId);
+  if (!read) return null;
+  if (!expiraLogo(read)) return read;
+  return renovarCredencial(supabase, server, contactId, read, options);
 }
 
-export async function marcarUso(supabase: SupabaseClient, organizationId: string, credencialId: string): Promise<void> {
+export async function marcarUso(supabase: SupabaseClient, organizationId: string, credentialId: string): Promise<void> {
   await supabase
     .from("contato_mcp_credenciais")
     .update({ ultimo_uso_em: new Date().toISOString() })
     .eq("organization_id", organizationId)
-    .eq("id", credencialId);
+    .eq("id", credentialId);
 }
 
-// ─── Revogação ───────────────────────────────────────────────────────────────
 
-/** RFC 7009 no terceiro, melhor esforço: refresh primeiro (derruba a família), depois o access. */
+
+
 export async function revogarNoTerceiro(
-  servidor: ServidorDoAgenteComSegredo,
-  credencial: Pick<CredencialDoContato, "accessToken" | "refreshToken">,
-  opcoes?: OpcoesDeRede,
+  server: ServidorDoAgenteComSegredo,
+  credential: Pick<CredencialDoContato, "accessToken" | "refreshToken">,
+  options?: OpcoesDeRede,
 ): Promise<boolean> {
-  const revocationEndpoint = servidor.oauth?.revocation_endpoint;
-  const cliente = clienteDoServidor(servidor);
-  if (!revocationEndpoint || !cliente) return false;
-  const alvo = { clientId: cliente.clientId, clientSecret: cliente.clientSecret ?? null, recurso: cliente.recurso, revocationEndpoint };
+  const revocationEndpoint = server.oauth?.revocation_endpoint;
+  const customer = clienteDoServidor(server);
+  if (!revocationEndpoint || !customer) return false;
+  const target = { clientId: customer.clientId, clientSecret: customer.clientSecret ?? null, recurso: customer.recurso, revocationEndpoint };
   let ok = true;
-  if (credencial.refreshToken) ok = (await revogar(alvo, credencial.refreshToken, "refresh_token", opcoes)) && ok;
-  ok = (await revogar(alvo, credencial.accessToken, "access_token", opcoes)) && ok;
+  if (credential.refreshToken) ok = (await revogar(target, credential.refreshToken, "refresh_token", options)) && ok;
+  ok = (await revogar(target, credential.accessToken, "access_token", options)) && ok;
   return ok;
 }
 
@@ -396,45 +393,45 @@ export async function revogarNoTerceiro(
  */
 export async function revogarCredencialPorId(
   supabase: SupabaseClient,
-  servidor: ServidorDoAgenteComSegredo,
-  credencialId: string,
-  opcoes?: OpcoesDeRede & { apagar?: boolean },
+  server: ServidorDoAgenteComSegredo,
+  credentialId: string,
+  options?: OpcoesDeRede & { apagar?: boolean },
 ): Promise<{ revogadaNoTerceiro: boolean } | null> {
   const { data, error } = await supabase
     .from("contato_mcp_credenciais")
-    .select(COLUNAS_DA_CREDENCIAL)
-    .eq("organization_id", servidor.organizationId)
-    .eq("servidor_id", servidor.id)
-    .eq("id", credencialId)
+    .select(COLUMNS_OF_CREDENTIAL)
+    .eq("organization_id", server.organizationId)
+    .eq("servidor_id", server.id)
+    .eq("id", credentialId)
     .is("revogado_em", null)
     .maybeSingle();
   if (error || !data) return null;
-  const linha = data as Record<string, unknown>;
-  const versao = Number(linha.versao);
-  const agora = new Date().toISOString();
-  const { data: ganhou, error: erroDoClaim } = await supabase
+  const row = data as Record<string, unknown>;
+  const version = Number(row.versao);
+  const now = new Date().toISOString();
+  const { data: won, error: errorOfClaim } = await supabase
     .from("contato_mcp_credenciais")
     .update({
       ...apagado("access_token"),
       ...apagado("refresh_token"),
-      versao: versao + 1,
-      revogado_em: agora,
-      atualizado_em: agora,
+      versao: version + 1,
+      revogado_em: now,
+      atualizado_em: now,
     })
-    .eq("organization_id", servidor.organizationId)
-    .eq("id", credencialId)
+    .eq("organization_id", server.organizationId)
+    .eq("id", credentialId)
     .is("revogado_em", null)
-    .eq("versao", versao)
+    .eq("versao", version)
     .select("id")
     .maybeSingle();
-  if (erroDoClaim || !ganhou) return null;
+  if (errorOfClaim || !won) return null;
 
-  const accessToken = abrir("access_token", linha);
-  const revogadaNoTerceiro = accessToken
-    ? await revogarNoTerceiro(servidor, { accessToken, refreshToken: abrir("refresh_token", linha) }, opcoes)
+  const accessToken = abrir("access_token", row);
+  const revokedInThirdParty = accessToken
+    ? await revogarNoTerceiro(server, { accessToken, refreshToken: abrir("refresh_token", row) }, options)
     : false;
-  if (opcoes?.apagar) await apagarCredencial(supabase, servidor.organizationId, credencialId);
-  return { revogadaNoTerceiro };
+  if (options?.apagar) await apagarCredencial(supabase, server.organizationId, credentialId);
+  return { revogadaNoTerceiro: revokedInThirdParty };
 }
 
 /** O que a ficha do contato mostra: nunca o token. */

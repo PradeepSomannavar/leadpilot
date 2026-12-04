@@ -1,4 +1,3 @@
-/** Relógio do pipeline webhook → automação → follow-up → 1º envio. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { env } from "@/lib/env";
@@ -33,7 +32,7 @@ export type ContatoDoPipeline = {
   contactId: string;
 };
 
-function tickDepsDe(admin: SupabaseClient): TickDeps {
+function tickDepsOf(admin: SupabaseClient): TickDeps {
   return {
     db: createSupabaseAdminClient(admin),
     clock: () => new Date(),
@@ -49,21 +48,17 @@ function tickDepsDe(admin: SupabaseClient): TickDeps {
   };
 }
 
-/**
- * Arranca só o fluxo DESTE contato, e só nós `active`.
- * `waiting_reply` avança com a mensagem do WhatsApp (`aplicarTextoNosFollowups`) …
- */
-async function tickAtivosDoContato(
+async function tickActiveItemsOfContact(
   admin: SupabaseClient,
-  contato: ContatoDoPipeline,
+  contact: ContatoDoPipeline,
   statuses: ReadonlyArray<"active" | "waiting_reply"> = ["active"],
   opts?: { mesmoAntesDoPrazo?: boolean },
 ): Promise<number> {
-  const ids = await idsDoContatoEGemeos(admin, contato.organizationId, contato.contactId);
+  const ids = await idsDoContatoEGemeos(admin, contact.organizationId, contact.contactId);
   let q = admin
     .from("followup_enrollments")
     .select("*")
-    .eq("organization_id", contato.organizationId)
+    .eq("organization_id", contact.organizationId)
     .in("contact_id", ids)
     .in("status", [...statuses]);
   if (!opts?.mesmoAntesDoPrazo) {
@@ -71,76 +66,68 @@ async function tickAtivosDoContato(
   }
   const { data, error } = await q.limit(8);
   if (error) throw new Error(error.message);
-  const agora = new Date().toISOString();
+  const now = new Date().toISOString();
   const rows = (
     opts?.mesmoAntesDoPrazo
       ? (data ?? []).filter(
-          (r) => r.status === "waiting_reply" || (typeof r.next_eval_at === "string" && r.next_eval_at <= agora),
+          (r) => r.status === "waiting_reply" || (typeof r.next_eval_at === "string" && r.next_eval_at <= now),
         )
       : (data ?? [])
   ) as EnrollmentRow[];
-  const deps = tickDepsDe(admin);
+  const deps = tickDepsOf(admin);
   for (const row of rows) {
     await avancarEnrollmentAtivo(deps, row);
   }
   return rows.length;
 }
 
-async function acordarFollowupPorInbound(admin: SupabaseClient, sinal: SinalDeInbound): Promise<void> {
+async function acordarFollowupPorInbound(admin: SupabaseClient, signal: SinalDeInbound): Promise<void> {
   const db = createSupabaseReactivityClient(admin);
   await applyReactivityEvent(db, () => new Date(), {
-    id: sinal.messageId ?? `inbound:${sinal.contactId}`,
-    organization_id: sinal.organizationId,
+    id: signal.messageId ?? `inbound:${signal.contactId}`,
+    organization_id: signal.organizationId,
     event_type: "message.received",
     entity_kind: "message",
-    entity_id: sinal.messageId ?? null,
-    payload: { contact_id: sinal.contactId },
+    entity_id: signal.messageId ?? null,
+    payload: { contact_id: signal.contactId },
     metadata: { source: "kick-local-pipeline" },
     consumed_by: [],
     attempts: 0,
   });
 }
 
-async function acelerarDesteContato(
+async function accelerateThisContact(
   admin: SupabaseClient,
-  contato: ContatoDoPipeline,
+  contactLocal: ContatoDoPipeline,
   opts?: { incluirEsperaDeResposta?: boolean },
 ): Promise<void> {
-  const ids = await idsDoContatoEGemeos(admin, contato.organizationId, contato.contactId);
+  const ids = await idsDoContatoEGemeos(admin, contactLocal.organizationId, contactLocal.contactId);
   const statuses: ReadonlyArray<"active" | "waiting_reply"> = opts?.incluirEsperaDeResposta
     ? ["active", "waiting_reply"]
     : ["active"];
   for (let i = 0; i < 6; i++) {
-    const claimed = await tickAtivosDoContato(admin, contato, statuses, {
+    const claimed = await tickActiveItemsOfContact(admin, contactLocal, statuses, {
       mesmoAntesDoPrazo: Boolean(opts?.incluirEsperaDeResposta),
     });
-    const enviados = await enviarTextoFixoPendente(admin, ids);
-    if (!claimed && !enviados) break;
+    const sentItems = await enviarTextoFixoPendente(admin, ids);
+    if (!claimed && !sentItems) break;
   }
 }
 
-/**
- * O worker drena o `event_log` em laço (`runEventLogDrainLoop`, a cada 2 s com
- * trabalho e 10 s ocioso)? Quem declara é o compose que sobe o `worker` ao lado …
- */
-function workerDrenaOEventLog(): boolean {
+function workerDrainsEventLog(): boolean {
   return /^(1|true|on|yes|sim)$/i.test(env.EVENT_LOG_WORKER_DRAINS.trim());
 }
 
-/** Os handlers que INSCREVEM este contato num fluxo a partir desta mensagem: */
-const HANDLERS_DO_DRENO_DO_REQUEST = [
+const HANDLERS_OF_DRAIN_OF_REQUEST = [
   FOLLOWUP_GATILHO_RETORNO_HANDLER_KEY,
   FOLLOWUP_GATILHO_LEAD_HANDLER_KEY,
 ] as const;
 
-/** Passo 1 do inbound: o follow-up DESTE contato reage à mensagem. */
 export async function acelerarFollowupDoInbound(
   admin: SupabaseClient,
   inbound: SinalDeInbound,
 ): Promise<void> {
   try {
-    // Mesma ordem do handler de event_log: acordar a espera QUE JÁ EXISTIA,
-    // depois aplicar o texto.
     try {
       await acordarFollowupPorInbound(admin, inbound);
     } catch (err) {
@@ -154,7 +141,7 @@ export async function acelerarFollowupDoInbound(
       const detail = err instanceof Error ? err.message : String(err);
       logger.warn("[dev.pipeline] aplicar texto do inbound falhou", { error: detail });
     }
-    await acelerarDesteContato(admin, {
+    await accelerateThisContact(admin, {
       organizationId: inbound.organizationId,
       contactId: inbound.contactId,
     });
@@ -165,7 +152,6 @@ export async function acelerarFollowupDoInbound(
   }
 }
 
-/** Passo 2: drena o `event_log` e dá o 2º tick no contato. */
 export async function drenarEventosDoInbound(
   admin: SupabaseClient,
   inbound?: SinalDeInbound,
@@ -173,16 +159,14 @@ export async function drenarEventosDoInbound(
   try {
     ensureHandlersRegistered();
     try {
-      // ⚠️ MARCADO COMO "dentro de requisição". Este dreno roda no meio do
-      // webhook de mensagem, e o webhook do WhatsApp tem timeout e REENTREGA …
       const drain =
-        inbound && workerDrenaOEventLog()
+        inbound && workerDrainsEventLog()
           ? await comOrigemDeRequest(() =>
               drainEventLog(admin, {
                 limit: 10,
                 escopo: {
                   organizationId: inbound.organizationId,
-                  handlers: HANDLERS_DO_DRENO_DO_REQUEST,
+                  handlers: HANDLERS_OF_DRAIN_OF_REQUEST,
                 },
               }),
             )
@@ -194,7 +178,7 @@ export async function drenarEventosDoInbound(
       });
     }
     if (inbound) {
-      await acelerarDesteContato(admin, {
+      await accelerateThisContact(admin, {
         organizationId: inbound.organizationId,
         contactId: inbound.contactId,
       });
@@ -216,13 +200,11 @@ export async function acelerarPipelineDeEventos(
 
 export async function kickLocalPipeline(
   admin: SupabaseClient,
-  contato?: ContatoDoPipeline,
+  contactLocal2?: ContatoDoPipeline,
 ): Promise<void> {
-  // acelerarPipelineDeEventos já é fail-soft; o tick do contato NÃO era —
-  // uma query incompleta (mock de teste ou PostgREST momentâneo) derrubava o …
   try {
     await acelerarPipelineDeEventos(admin);
-    if (contato) await acelerarDesteContato(admin, contato);
+    if (contactLocal2) await accelerateThisContact(admin, contactLocal2);
   } catch (err) {
     logger.warn("[dev.pipeline] kick falhou (lead/mensagem já gravados)", {
       error: err instanceof Error ? err.message : String(err),

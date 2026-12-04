@@ -1,14 +1,14 @@
-/** Seed do e2e do ciclo de convite (tests/e2e/invite-lifecycle.spec.ts). */
+
 import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-invite", credenciais);
-const url = credenciais.url;
-const serviceKey = credenciais.serviceRole;
+const credentials = credenciaisSupabaseDeTeste();
+anunciarDestino("seed-e2e-invite", credentials);
+const url = credentials.url;
+const serviceKey = credentials.serviceRole;
 if (!url || !serviceKey) {
   console.error("[seed-invite] faltam NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY");
   process.exit(1);
@@ -23,16 +23,16 @@ interface BaseCreds {
   users: Record<string, { id: string; email: string; role: string }>;
 }
 
-/**
- * ⚠️ NÃO volte para `admin.schema("auth").from("users")` — foi o que estava aqui
- * e é um ERRO ENGOLIDO que aborta o `e2e` inteiro.
- */
+
+
+
+
 async function findUserId(email: string): Promise<string | null> {
-  for (let pagina = 1; pagina <= 5; pagina++) {
-    const { data, error } = await admin.auth.admin.listUsers({ page: pagina, perPage: 200 });
-    if (error) throw new Error(`listUsers (página ${pagina}): ${error.message}`);
-    const achado = data.users.find((u) => u.email === email);
-    if (achado) return achado.id;
+  for (let pageLocal = 1; pageLocal <= 5; pageLocal++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page: pageLocal, perPage: 200 });
+    if (error) throw new Error(`listUsers (página ${pageLocal}): ${error.message}`);
+    const found = data.users.find((u) => u.email === email);
+    if (found) return found.id;
     if (data.users.length < 200) break;
   }
   return null;
@@ -48,7 +48,7 @@ async function main(): Promise<void> {
   const adminId = base.users.admin?.id;
   if (!adminId) throw new Error("seed base sem admin em .e2e-creds.json");
 
-  // 2. Resolve a org do admin (a org do seed base).
+
   const { data: membership, error: mErr } = await admin
     .from("user_organizations")
     .select("organization_id")
@@ -76,7 +76,7 @@ async function main(): Promise<void> {
     console.log(`[seed-invite] convidado criado: ${inviteeId}`);
   }
 
-  // estado inicial: SEM membership (o aceite é quem cria)
+
   await admin.from("user_organizations").delete().eq("user_id", inviteeId).eq("organization_id", orgId);
   console.log("[seed-invite] convidado sem membership (estado inicial correto)");
 

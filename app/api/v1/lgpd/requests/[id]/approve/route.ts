@@ -163,7 +163,8 @@ export async function POST(
   // this route is the only place that sees all three:
   const perfil = await perfilDaOrganizacao(admin, orgId);
   const shouldGenerateCertificate = exclusaoForaDoBrasil(request.request_type, perfil.codigo);
-  const executionEvidence = {
+  // Source contract: tests/unit/atestado-no-worker.test.ts.
+  const evidenciaDaExecucao = {
     origem: "aprovacao_manual" as const,
     executor: {
       user_id: authUser.id,
@@ -192,7 +193,7 @@ export async function POST(
               ...(typeof request.request_payload === "object" && request.request_payload !== null
                 ? (request.request_payload as Record<string, unknown>)
                 : {}),
-              execucao: executionEvidence,
+              execucao: evidenciaDaExecucao,
             },
           }
         : {}),

@@ -18,9 +18,9 @@ vi.mock("@/lib/ai/gateway-binding", () => ({ resolverModeloDoPonto: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("ai", () => ({ generateObject: vi.fn() }));
 
-const avisarLeadDoCrm = vi.fn(async (..._a: unknown[]) => ({ avisado: true }));
+const warnLeadCrm = vi.fn(async (..._a: unknown[]) => ({ avisado: true }));
 vi.mock("@/lib/ai/handoff/aviso-ao-lead", () => ({
-  avisarLeadDoCrm: (...a: unknown[]) => avisarLeadDoCrm(...a),
+  avisarLeadDoCrm: (...a: unknown[]) => warnLeadCrm(...a),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(), isServiceRoleConfigured: () => false }));
 
@@ -32,39 +32,39 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { processSentiment } from "@/workers/ai-sentiment-worker";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const SESSAO = "44444444-4444-4444-8444-444444444444";
-const AGENTE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const VERSAO = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const CONTATO = "55555555-5555-4555-8555-555555555555";
+const SESSION = "44444444-4444-4444-8444-444444444444";
+const AGENT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const VERSION = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const CONTACT = "55555555-5555-4555-8555-555555555555";
 
-/** O texto do relato, literal. */
-const TEXTO_DO_SOCIO =
+
+const TEXT_DO_PARTNER =
   "por que você não respondeu meus áudios? E se fosse um cliente? Eu iria ficar sem resposta?";
-/** Abaixo do limiar padrão (0,3): numa conversa elegível, o alerta sai. */
-const NOTA_IRRITADA = 0.1;
 
-type Linha = Record<string, unknown>;
+const NOTE_IRRITADA = 0.1;
 
-function fazerAdmin(banco: Record<string, Linha[]>, rpcs: Linha[], updates: Linha[]) {
-  const from = (tabela: string) => {
-    const filtros: Array<(l: Linha) => boolean> = [];
-    const linhas = () => (banco[tabela] ?? []).filter((l) => filtros.every((f) => f(l)));
+type Row = Record<string, unknown>;
+
+function doAdmin(database: Record<string, Row[]>, rpcs: Row[], updates: Row[]) {
+  const from = (table: string) => {
+    const filters: Array<(l: Row) => boolean> = [];
+    const rows = () => (database[table] ?? []).filter((l) => filters.every((f) => f(l)));
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: any = new Proxy(
       {},
       {
-        get: (_alvo, prop: string) => {
+        get: (target, prop: string) => {
           if (prop === "maybeSingle" || prop === "single") {
-            return () => Promise.resolve({ data: linhas()[0] ?? null, error: null });
+            return () => Promise.resolve({ data: rows()[0] ?? null, error: null });
           }
           if (prop === "then") {
-            return (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) =>
-              Promise.resolve({ data: linhas(), error: null }).then(ok, falha);
+            return (ok: (v: unknown) => unknown, failure?: (e: unknown) => unknown) =>
+              Promise.resolve({ data: rows(), error: null }).then(ok, failure);
           }
           return (...args: unknown[]) => {
-            if (prop === "eq") filtros.push((l) => l[args[0] as string] === args[1]);
-            if (prop === "is") filtros.push((l) => (l[args[0] as string] ?? null) === args[1]);
-            if (prop === "update") updates.push({ tabela, payload: args[0] });
+            if (prop === "eq") filters.push((l) => l[args[0] as string] === args[1]);
+            if (prop === "is") filters.push((l) => (l[args[0] as string] ?? null) === args[1]);
+            if (prop === "update") updates.push({ tabela: table, payload: args[0] });
             return chain;
           };
         },
@@ -74,25 +74,25 @@ function fazerAdmin(banco: Record<string, Linha[]>, rpcs: Linha[], updates: Linh
   };
   return {
     from,
-    rpc: (nome: string, args: Linha) => {
-      rpcs.push({ nome, ...args });
+    rpc: (name: string, args: Row) => {
+      rpcs.push({ nome: name, ...args });
       return Promise.resolve({ data: null, error: null });
     },
   };
 }
 
-function cenario(tagsDoContato: string[]) {
+function scenario(tagsContact: string[]) {
   const msg = "22222222-2222-4222-8222-222222222222";
   const conv = "33333333-3333-4333-8333-333333333333";
   const settings = { crm: { team_contact_tags: ["socio"], internal_contact_tags: [] } };
-  const banco: Record<string, Linha[]> = {
+  const database: Record<string, Row[]> = {
     organizations: [{ id: ORG, settings, locale: "pt-BR" }],
     messages: [
       {
         id: msg,
         organization_id: ORG,
         conversation_id: conv,
-        body: TEXTO_DO_SOCIO,
+        body: TEXT_DO_PARTNER,
         direction: "inbound",
         metadata: {},
       },
@@ -101,9 +101,9 @@ function cenario(tagsDoContato: string[]) {
       {
         id: conv,
         organization_id: ORG,
-        channel_session_id: SESSAO,
+        channel_session_id: SESSION,
         active_ai_agent_id: null,
-        contact_id: CONTATO,
+        contact_id: CONTACT,
         is_group: false,
         assignee_kind: "ai",
         bot_silenced_until: null,
@@ -113,59 +113,59 @@ function cenario(tagsDoContato: string[]) {
           ai_opt_out: false,
           ai_authorized_at: null,
           phone_number: "+551****7777",
-          tags: tagsDoContato,
+          tags: tagsContact,
         },
         channel_sessions: { metadata: {} },
       },
     ],
     ai_agents: [
       {
-        id: AGENTE,
+        id: AGENT,
         organization_id: ORG,
         config: {},
         kind: "mcp_agent",
         is_active: true,
         priority: 0,
         created_at: "2026-01-01T00:00:00.000Z",
-        published_version_id: VERSAO,
+        published_version_id: VERSION,
         archived_at: null,
         paused_at: null,
       },
     ],
     ai_agent_versions: [
       {
-        id: VERSAO,
+        id: VERSION,
         organization_id: ORG,
-        agent_id: AGENTE,
-        channel_session_id: SESSAO,
+        agent_id: AGENT,
+        channel_session_id: SESSION,
         status: "published",
       },
     ],
   };
-  const evento = {
+  const event = {
     id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
     organization_id: ORG,
     entity_id: msg,
     payload: { message_id: msg, conversation_id: conv },
   } as unknown as EventRow;
-  return { banco, evento, msg };
+  return { banco: database, evento: event, msg };
 }
 
-async function medir(tagsDoContato: string[]) {
-  const { banco, evento, msg } = cenario(tagsDoContato);
-  const rpcs: Linha[] = [];
-  const updates: Linha[] = [];
+async function measure(tagsContact: string[]) {
+  const { banco: database, evento: event, msg } = scenario(tagsContact);
+  const rpcs: Row[] = [];
+  const updates: Row[] = [];
   vi.mocked(createAdminClient).mockReturnValue(
-    fazerAdmin(banco, rpcs, updates) as unknown as ReturnType<typeof createAdminClient>,
+    doAdmin(database, rpcs, updates) as unknown as ReturnType<typeof createAdminClient>,
   );
-  const resultado = await processSentiment(evento);
-  const metadados = updates.find((u) => u["tabela"] === "messages")?.["payload"] as
-    | { metadata?: Linha }
+  const result = await processSentiment(event);
+  const metadata = updates.find((u) => u["tabela"] === "messages")?.["payload"] as
+    | { metadata?: Row }
     | undefined;
   return {
-    resultado,
+    resultado: result,
     alertas: rpcs.filter((r) => r["p_event_type"] === "ai.sentiment_alert"),
-    notaGravada: metadados?.metadata?.["sentiment_score"] ?? null,
+    notaGravada: metadata?.metadata?.["sentiment_score"] ?? null,
     msg,
   };
 }
@@ -177,34 +177,34 @@ beforeEach(() => {
     modelId: "anthropic/claude-haiku-4-5",
   } as unknown as Awaited<ReturnType<typeof resolverModeloDoPonto>>);
   vi.mocked(generateObject).mockResolvedValue({
-    object: { sentiment_score: NOTA_IRRITADA, reasoning_short: "irritado com o atendimento" },
+    object: { sentiment_score: NOTE_IRRITADA, reasoning_short: "irritado com o atendimento" },
     usage: { inputTokens: 10, outputTokens: 5 },
   } as unknown as Awaited<ReturnType<typeof generateObject>>);
 });
 
-describe("medidor de clima · telefone da equipe (#3534)", () => {
-  it("EQUIPE: é medido e registrado, mas NÃO emite alerta — não há repasse por clima", async () => {
-    const r = await medir(["socio"]);
+describe("weather meter · team phone (#3534)", () => {
+  it("TEAM: is measured and recorded, but does NOT issue an alert — there is no feedback on weather", async () => {
+    const r = await measure(["socio"]);
 
-    // Medido e registrado: a nota entra em `messages.metadata`, como para
-    // qualquer cliente. É o que o mantenedor pediu ("medido e registrado").
-    expect(r.resultado).toMatchObject({ skipped: false, sentiment_score: NOTA_IRRITADA });
+
+
+    expect(r.resultado).toMatchObject({ skipped: false, sentiment_score: NOTE_IRRITADA });
     expect(generateObject).toHaveBeenCalledTimes(1);
-    expect(r.notaGravada).toBe(NOTA_IRRITADA);
+    expect(r.notaGravada).toBe(NOTE_IRRITADA);
 
-    // E não abre passagem: sem `ai.sentiment_alert`, não há handoff nem silêncio.
+
     expect(r.alertas, "o sócio foi passado a uma pessoa e o agente calado").toHaveLength(0);
   });
 
-  it("CONTROLE: o MESMO texto, num telefone fora da lista, continua sendo passado", async () => {
-    const r = await medir([]);
+  it("CONTROL: the SAME text, on a phone outside the list, continues to be passed", async () => {
+    const r = await measure([]);
 
-    expect(r.resultado).toMatchObject({ skipped: false, sentiment_score: NOTA_IRRITADA });
-    expect(r.notaGravada).toBe(NOTA_IRRITADA);
+    expect(r.resultado).toMatchObject({ skipped: false, sentiment_score: NOTE_IRRITADA });
+    expect(r.notaGravada).toBe(NOTE_IRRITADA);
     expect(r.alertas, "o cliente irritado deixou de chamar uma pessoa").toHaveLength(1);
     expect(r.alertas[0]?.["p_payload"]).toMatchObject({
       message_id: r.msg,
-      sentiment_score: NOTA_IRRITADA,
+      sentiment_score: NOTE_IRRITADA,
     });
   });
 });

@@ -17,11 +17,11 @@ import {
 } from "@/lib/materiais/materiais";
 
 const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
-const OUTRA_ORG = "aaaaaaaa-0000-4000-8000-000000000002";
-const AGENTE = "dddddddd-0000-4000-8000-000000000001";
-const CONVERSA = "cccccccc-0000-4000-8000-000000000001";
+const OTHER_ORG = "aaaaaaaa-0000-4000-8000-000000000002";
+const AGENT = "dddddddd-0000-4000-8000-000000000001";
+const CONVERSATION = "cccccccc-0000-4000-8000-000000000001";
 const MATERIAL = "eeeeeeee-0000-4000-8000-000000000001";
-const CAMINHO = `${ORG}/11111111-2222-4333-8444-555555555555.pdf`;
+const PATH = `${ORG}/11111111-2222-4333-8444-555555555555.pdf`;
 
 interface LinhaDoBanco {
   id: string;
@@ -34,55 +34,55 @@ interface LinhaDoBanco {
   quando_enviar?: string | null;
 }
 
-function banco(
+function database(
   material: LinhaDoBanco | null,
-  historico: { nas_ultimas_24h: number | string; ultimo: Date | string | null } = {
+  history: { nas_ultimas_24h: number | string; ultimo: Date | string | null } = {
     nas_ultimas_24h: 0,
     ultimo: null,
   },
 ) {
-  const query = vi.fn(async (sql: string, _valores: unknown[]) => {
-    if (sql.includes("from messages")) return { rows: [historico] };
+  const query = vi.fn(async (sql: string, _values: unknown[]) => {
+    if (sql.includes("from messages")) return { rows: [history] };
     if (sql.includes("from crm_materiais m")) return { rows: material ? [material] : [] };
     return { rows: [] };
   });
   return { db: { query } as never, query };
 }
 
-const MATERIAL_PRONTO: LinhaDoBanco = {
+const MATERIAL_READY: LinhaDoBanco = {
   id: MATERIAL,
   nome: "Catálogo 2026",
   legenda: "Segue o catálogo completo.",
   mime: "application/pdf",
-  storage_path: CAMINHO,
+  storage_path: PATH,
   tamanho: 2_000_000,
   ativo: true,
 };
 
-function preparar(
+function prepare(
   material: LinhaDoBanco | null,
-  opcoes: {
+  options: {
     historico?: { nas_ultimas_24h: number | string; ultimo: Date | string | null };
     copiar?: () => Promise<boolean>;
     canal?: string | null;
     clientePediu?: boolean;
   } = {},
 ) {
-  const { db } = banco(material, opcoes.historico);
-  const copiar = vi.fn(opcoes.copiar ?? (async () => true));
-  const resultado = prepararMaterialDaEmpresa(db, copiar, {
+  const { db } = database(material, options.historico);
+  const copy = vi.fn(options.copiar ?? (async () => true));
+  const result = prepararMaterialDaEmpresa(db, copy, {
     tenantId: ORG,
-    agentId: AGENTE,
-    conversationId: CONVERSA,
+    agentId: AGENT,
+    conversationId: CONVERSATION,
     materialId: MATERIAL,
-    canal: opcoes.canal ?? "whatsapp",
-    clientePediu: opcoes.clientePediu,
+    canal: options.canal ?? "whatsapp",
+    clientePediu: options.clientePediu,
   });
-  return { resultado, copiar };
+  return { resultado: result, copiar: copy };
 }
 
-describe("tipoDeMaterial — PDF e imagem passam, o resto é recusado", () => {
-  it("PDF sai como DOCUMENTO", () => {
+describe("tipoDeMaterial — accepts PDFs and images, rejects the rest", () => {
+  it("PDF sends as DOCUMENT", () => {
     expect(tipoDeMaterial("m.pdf", "application/pdf")).toEqual({
       ok: true,
       type: "document",
@@ -90,35 +90,35 @@ describe("tipoDeMaterial — PDF e imagem passam, o resto é recusado", () => {
     });
   });
 
-  it("imagem sai como IMAGEM", () => {
+  it("image sends as IMAGE", () => {
     expect(tipoDeMaterial("m.png", "image/png")).toMatchObject({ ok: true, type: "image" });
   });
 
-  it("extensão decide quando o MIME não veio", () => {
+  it("extension decides when MIME is absent", () => {
     expect(tipoDeMaterial("m.pdf", null)).toMatchObject({ ok: true, type: "document" });
   });
 
-  it("`octet-stream` NÃO é tipo: a extensão decide, e sem extensão recusa", () => {
+  it("`octet-stream` is NOT a type: extension decides; no extension rejects", () => {
     expect(tipoDeMaterial("m.pdf", "application/octet-stream")).toMatchObject({
       ok: true,
       type: "document",
     });
-    const recusado = tipoDeMaterial("arquivo", "application/octet-stream");
-    expect(recusado.ok).toBe(false);
+    const rejected = tipoDeMaterial("arquivo", "application/octet-stream");
+    expect(rejected.ok).toBe(false);
   });
 
-  it(".webm é RECUSADO — a mesma extensão serve a áudio e a vídeo", () => {
+  it("rejects .webm because the extension can mean audio or video", () => {
     const r = tipoDeMaterial("m.webm", null);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.motivo).toContain("This material has no identifiable type (no recognized MIME or known extension), and isn't sent:");
   });
 
-  it("vídeo e áudio declarados não são material de empresa", () => {
+  it("declared video and audio are not company materials", () => {
     expect(tipoDeMaterial("m.mp4", "video/mp4")).toMatchObject({ ok: false });
     expect(tipoDeMaterial("m.ogg", "audio/ogg")).toMatchObject({ ok: false });
   });
 
-  it("planilha e apresentação passam como documento", () => {
+  it("spreadsheets and presentations pass as documents", () => {
     expect(
       tipoDeMaterial(
         "m.xlsx",
@@ -128,77 +128,77 @@ describe("tipoDeMaterial — PDF e imagem passam, o resto é recusado", () => {
   });
 });
 
-describe("materialCompativelComCanal — Instagram só leva PDF e imagem", () => {
-  it("WhatsApp aceita tudo o que a régua aprovou", () => {
+describe("materialCompativelComCanal — Instagram only accepts PDFs and images", () => {
+  it("WhatsApp accepts everything approved by the rule", () => {
     expect(materialCompativelComCanal("document", "application/vnd.ms-excel", "whatsapp")).toBe(true);
   });
 
-  it("Instagram aceita PDF e imagem, e recusa planilha", () => {
+  it("Instagram accepts PDFs and images but rejects spreadsheets", () => {
     expect(materialCompativelComCanal("document", "application/pdf", "instagram")).toBe(true);
     expect(materialCompativelComCanal("image", "image/png", "instagram")).toBe(true);
     expect(materialCompativelComCanal("document", "application/vnd.ms-excel", "instagram")).toBe(false);
   });
 
-  it("sem canal declarado, vale a régua do WhatsApp", () => {
+  it("no declared channel defaults to WhatsApp rules", () => {
     expect(materialCompativelComCanal("document", "application/vnd.ms-excel", null)).toBe(true);
   });
 });
 
-describe("materialPertenceAOrganizacao — o caminho é desta organização", () => {
-  it("aceita a forma que a rota de upload gera", () => {
-    expect(materialPertenceAOrganizacao(CAMINHO, ORG)).toBe(true);
+describe("materialPertenceAOrganizacao — path belongs to this organization", () => {
+  it("accepts the upload route's generated format", () => {
+    expect(materialPertenceAOrganizacao(PATH, ORG)).toBe(true);
   });
 
-  it("recusa arquivo de OUTRA organização", () => {
-    expect(materialPertenceAOrganizacao(CAMINHO, OUTRA_ORG)).toBe(false);
+  it("rejects another organization's files", () => {
+    expect(materialPertenceAOrganizacao(PATH, OTHER_ORG)).toBe(false);
   });
 
-  it("recusa nome fora da forma <uuid>.<ext> (traversal, pasta, vazio)", () => {
+  it("rejects names outside <uuid>.<ext>, including traversal, folders and empty names", () => {
     expect(materialPertenceAOrganizacao(`${ORG}/../outra/x.pdf`, ORG)).toBe(false);
     expect(materialPertenceAOrganizacao(`${ORG}/pasta/x.pdf`, ORG)).toBe(false);
     expect(materialPertenceAOrganizacao(`${ORG}/`, ORG)).toBe(false);
   });
 });
 
-describe("nomeDoMaterialNaConversa — o nome é determinístico", () => {
-  it("prefixa com `material-` e mantém o arquivo", () => {
-    expect(nomeDoMaterialNaConversa(CAMINHO)).toBe(
+describe("nomeDoMaterialNaConversa — deterministic name", () => {
+  it("prefixes `material-` while retaining the file", () => {
+    expect(nomeDoMaterialNaConversa(PATH)).toBe(
       "material-11111111-2222-4333-8444-555555555555.pdf",
     );
   });
 });
 
-describe("nomeDoMaterialParaOCliente — o cliente vê o nome da empresa, não o do bucket", () => {
-  it("nome do material + a extensão do arquivo guardado", () => {
-    expect(nomeDoMaterialParaOCliente("Catálogo 2026", CAMINHO)).toBe("Catálogo 2026.pdf");
+describe("nomeDoMaterialParaOCliente — customers see the company's name, not the bucket name", () => {
+  it("material name plus stored file extension", () => {
+    expect(nomeDoMaterialParaOCliente("Catálogo 2026", PATH)).toBe("Catálogo 2026.pdf");
   });
 
-  it("não duplica a extensão que o nome já traz", () => {
-    expect(nomeDoMaterialParaOCliente("tabela.PDF", CAMINHO)).toBe("tabela.PDF");
+  it("does not duplicate an extension already in the name", () => {
+    expect(nomeDoMaterialParaOCliente("tabela.PDF", PATH)).toBe("tabela.PDF");
   });
 
-  it("barra vira hífen: o nome não é cortado no último segmento", () => {
-    expect(nomeDoMaterialParaOCliente("Tabela 2026/2027", CAMINHO)).toBe("Tabela 2026-2027.pdf");
+  it("slashes become hyphens; the name is not cut at the last segment", () => {
+    expect(nomeDoMaterialParaOCliente("Tabela 2026/2027", PATH)).toBe("Tabela 2026-2027.pdf");
   });
 });
 
-describe("listarMateriaisDoAgente — só ativo, permitido e compatível com o canal", () => {
-  const linhas = [
-    { ...MATERIAL_PRONTO, quando_enviar: "quando pedirem o catálogo" },
+describe("listarMateriaisDoAgente — active, allowed and channel-compatible only", () => {
+  const rowsLocal = [
+    { ...MATERIAL_READY, quando_enviar: "quando pedirem o catálogo" },
     {
-      ...MATERIAL_PRONTO,
+      ...MATERIAL_READY,
       id: "eeeeeeee-0000-4000-8000-000000000002",
       nome: "Inactive",
       ativo: false,
     },
     {
-      ...MATERIAL_PRONTO,
+      ...MATERIAL_READY,
       id: "eeeeeeee-0000-4000-8000-000000000003",
       nome: "De outra org",
-      storage_path: `${OUTRA_ORG}/99999999-2222-4333-8444-555555555555.pdf`,
+      storage_path: `${OTHER_ORG}/99999999-2222-4333-8444-555555555555.pdf`,
     },
     {
-      ...MATERIAL_PRONTO,
+      ...MATERIAL_READY,
       id: "eeeeeeee-0000-4000-8000-000000000004",
       nome: "Video",
       storage_path: `${ORG}/99999999-2222-4333-8444-555555555555.mp4`,
@@ -206,70 +206,70 @@ describe("listarMateriaisDoAgente — só ativo, permitido e compatível com o c
     },
   ];
 
-  function dbCom(rows: unknown[]) {
+  function dbWith(rows: unknown[]) {
     return { query: vi.fn(async () => ({ rows })) } as never;
   }
 
-  it("lista só o que passou por todos os filtros", async () => {
-    const lista = await listarMateriaisDoAgente(dbCom(linhas), {
+  it("lists only materials passing every filter", async () => {
+    const list = await listarMateriaisDoAgente(dbWith(rowsLocal), {
       tenantId: ORG,
-      agentId: AGENTE,
+      agentId: AGENT,
       canal: "whatsapp",
     });
-    expect(lista.map((m) => m.nome)).toEqual(["Catálogo 2026"]);
-    expect(lista[0]).toMatchObject({ quandoEnviar: "quando pedirem o catálogo", type: "document" });
+    expect(list.map((m) => m.nome)).toEqual(["Catálogo 2026"]);
+    expect(list[0]).toMatchObject({ quandoEnviar: "quando pedirem o catálogo", type: "document" });
   });
 
-  it("no Instagram a planilha não é oferecida, o PDF é", async () => {
-    const lista = await listarMateriaisDoAgente(
-      dbCom([
-        { ...MATERIAL_PRONTO, quando_enviar: "" },
+  it("Instagram offers PDFs but not spreadsheets", async () => {
+    const listLocal = await listarMateriaisDoAgente(
+      dbWith([
+        { ...MATERIAL_READY, quando_enviar: "" },
         {
-          ...MATERIAL_PRONTO,
+          ...MATERIAL_READY,
           id: "eeeeeeee-0000-4000-8000-000000000005",
           nome: "Spreadsheet",
           storage_path: `${ORG}/99999999-2222-4333-8444-555555555555.xlsx`,
           mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         },
       ]),
-      { tenantId: ORG, agentId: AGENTE, canal: "instagram" },
+      { tenantId: ORG, agentId: AGENT, canal: "instagram" },
     );
-    expect(lista.map((m) => m.nome)).toEqual(["Catálogo 2026"]);
+    expect(listLocal.map((m) => m.nome)).toEqual(["Catálogo 2026"]);
   });
 });
 
-describe("descreverMateriais — é o único lugar onde o modelo aprende", () => {
-  it("lista vazia diz para NÃO usar material_id", () => {
+describe("descreverMateriais — the only place the model learns", () => {
+  it("an empty list says NOT to use material_id", () => {
     expect(descreverMateriais([])).toContain("NENHUM");
     expect(descreverMateriais([])).toContain("Não use `material_id`");
   });
 
-  it("com material, mostra id, nome e o quando enviar", () => {
-    const texto = descreverMateriais([
+  it("materials show id, name and when to send", () => {
+    const text = descreverMateriais([
       { id: MATERIAL, nome: "Catálogo 2026", quandoEnviar: "quando pedirem preço", mime: "application/pdf", type: "document" },
     ]);
-    expect(texto).toContain(MATERIAL);
-    expect(texto).toContain("Catálogo 2026");
-    expect(texto).toContain("quando pedirem preço");
-    expect(texto).toContain("DOCUMENTO");
+    expect(text).toContain(MATERIAL);
+    expect(text).toContain("Catálogo 2026");
+    expect(text).toContain("quando pedirem preço");
+    expect(text).toContain("DOCUMENTO");
   });
 
-  it("uma frase longa não vira parágrafo no prompt", () => {
-    const texto = descreverMateriais([
+  it("long phrases do not become prompt paragraphs", () => {
+    const textLocal = descreverMateriais([
       { id: MATERIAL, nome: "x".repeat(300), quandoEnviar: "y".repeat(300), mime: "application/pdf", type: "document" },
     ]);
-    expect(texto.split("\n").filter((l) => l.startsWith("- "))[0]!.length).toBeLessThan(300);
+    expect(textLocal.split("\n").filter((l) => l.startsWith("- "))[0]!.length).toBeLessThan(300);
   });
 });
 
-describe("prepararMaterialDaEmpresa — o caminho feliz", () => {
-  it("copia para a pasta da conversa e devolve o anexo pronto", async () => {
-    const { resultado, copiar } = preparar(MATERIAL_PRONTO);
-    const r = await resultado;
+describe("prepararMaterialDaEmpresa — happy path", () => {
+  it("copies to the conversation folder and returns a ready attachment", async () => {
+    const { resultado: resultLocal, copiar: copyLocal } = prepare(MATERIAL_READY);
+    const r = await resultLocal;
     expect(r).toEqual({
       ok: true,
       anexo: {
-        storagePath: `${ORG}/${CONVERSA}/material-11111111-2222-4333-8444-555555555555.pdf`,
+        storagePath: `${ORG}/${CONVERSATION}/material-11111111-2222-4333-8444-555555555555.pdf`,
         mime: "application/pdf",
         type: "document",
         filename: "Catálogo 2026.pdf",
@@ -277,133 +277,133 @@ describe("prepararMaterialDaEmpresa — o caminho feliz", () => {
       material: { id: MATERIAL, nome: "Catálogo 2026" },
       legenda: "Segue o catálogo completo.",
     });
-    expect(copiar).toHaveBeenCalledWith(
-      CAMINHO,
-      `${ORG}/${CONVERSA}/material-11111111-2222-4333-8444-555555555555.pdf`,
+    expect(copyLocal).toHaveBeenCalledWith(
+      PATH,
+      `${ORG}/${CONVERSATION}/material-11111111-2222-4333-8444-555555555555.pdf`,
     );
   });
 
-  it("a cópia é service role na origem certa e o destino é o MESMO no replay", async () => {
-    const primeiro = await preparar(MATERIAL_PRONTO).resultado;
-    const segundo = await preparar(MATERIAL_PRONTO).resultado;
-    expect(primeiro).toEqual(segundo);
+  it("copies use service role with the correct source and SAME replay destination", async () => {
+    const first = await prepare(MATERIAL_READY).resultado;
+    const second = await prepare(MATERIAL_READY).resultado;
+    expect(first).toEqual(second);
   });
 });
 
-describe("prepararMaterialDaEmpresa — os freios", () => {
-  it("material inexistente, inativo ou de outro agente → ENSINO, sem cópia", async () => {
-    const { resultado, copiar } = preparar(null);
-    expect(await resultado).toMatchObject({ ok: false, code: "material_nao_encontrado" });
-    expect(copiar).not.toHaveBeenCalled();
+describe("prepararMaterialDaEmpresa — safeguards", () => {
+  it("missing, inactive or another agent's material → TEACHING, no copy", async () => {
+    const { resultado: resultLocal2, copiar: copyLocal2 } = prepare(null);
+    expect(await resultLocal2).toMatchObject({ ok: false, code: "material_nao_encontrado" });
+    expect(copyLocal2).not.toHaveBeenCalled();
   });
 
-  it("caminho de OUTRA organização → recusa antes de copiar", async () => {
-    const { resultado, copiar } = preparar({
-      ...MATERIAL_PRONTO,
-      storage_path: `${OUTRA_ORG}/99999999-2222-4333-8444-555555555555.pdf`,
+  it("another organization's path → rejects before copying", async () => {
+    const { resultado: resultLocal3, copiar: copyLocal3 } = prepare({
+      ...MATERIAL_READY,
+      storage_path: `${OTHER_ORG}/99999999-2222-4333-8444-555555555555.pdf`,
     });
-    expect(await resultado).toMatchObject({ ok: false, code: "material_fora_da_organizacao" });
-    expect(copiar).not.toHaveBeenCalled();
+    expect(await resultLocal3).toMatchObject({ ok: false, code: "material_fora_da_organizacao" });
+    expect(copyLocal3).not.toHaveBeenCalled();
   });
 
-  it("tipo recusado → ENSINO, sem cópia", async () => {
-    const { resultado, copiar } = preparar({
-      ...MATERIAL_PRONTO,
+  it("rejected type → TEACHING, no copy", async () => {
+    const { resultado: resultLocal4, copiar: copyLocal4 } = prepare({
+      ...MATERIAL_READY,
       storage_path: `${ORG}/99999999-2222-4333-8444-555555555555.webm`,
       mime: "video/webm",
     });
-    expect(await resultado).toMatchObject({ ok: false, code: "material_tipo_recusado" });
-    expect(copiar).not.toHaveBeenCalled();
+    expect(await resultLocal4).toMatchObject({ ok: false, code: "material_tipo_recusado" });
+    expect(copyLocal4).not.toHaveBeenCalled();
   });
 
-  it("arquivo acima do teto de mídia → recusa", async () => {
-    const { resultado } = preparar({ ...MATERIAL_PRONTO, tamanho: TAMANHO_MAXIMO_DO_MATERIAL + 1 });
-    expect(await resultado).toMatchObject({ ok: false, code: "material_grande_demais" });
+  it("files above the media cap → rejection", async () => {
+    const { resultado: resultLocal5 } = prepare({ ...MATERIAL_READY, tamanho: TAMANHO_MAXIMO_DO_MATERIAL + 1 });
+    expect(await resultLocal5).toMatchObject({ ok: false, code: "material_grande_demais" });
   });
 
-  it("arquivo vazio/sem tamanho → recusa", async () => {
-    expect(await preparar({ ...MATERIAL_PRONTO, tamanho: 0 }).resultado).toMatchObject({
+  it("empty files or absent size → rejection", async () => {
+    expect(await prepare({ ...MATERIAL_READY, tamanho: 0 }).resultado).toMatchObject({
       ok: false,
       code: "material_tamanho_invalido",
     });
   });
 
-  it("canal Instagram + planilha → ENSINO do canal", async () => {
-    const { resultado } = preparar(
+  it("Instagram + spreadsheet → channel TEACHING", async () => {
+    const { resultado: resultLocal6 } = prepare(
       {
-        ...MATERIAL_PRONTO,
+        ...MATERIAL_READY,
         storage_path: `${ORG}/99999999-2222-4333-8444-555555555555.xlsx`,
         mime: "application/vnd.ms-excel",
       },
       { canal: "instagram" },
     );
-    const r = await resultado;
+    const r = await resultLocal6;
     expect(r).toMatchObject({ ok: false, code: "material_incompativel_com_canal" });
     if (!r.ok) expect(r.message).toContain("This conversation's channel is instagram, which only delivers PDFs and images.");
   });
 
-  it("já enviado nos últimos 7 dias e o cliente NÃO pediu → 'já enviado', sem cópia", async () => {
-    const { resultado, copiar } = preparar(MATERIAL_PRONTO, {
+  it("sent in the last 7 days without a customer request → 'já enviado', no copy", async () => {
+    const { resultado: resultLocal7, copiar: copyLocal5 } = prepare(MATERIAL_READY, {
       historico: { nas_ultimas_24h: 1, ultimo: new Date() },
     });
-    const r = await resultado;
+    const r = await resultLocal7;
     expect(r).toMatchObject({ ok: false, code: "material_ja_enviado" });
     if (!r.ok) expect(r.message).toContain("cliente_pediu: true");
-    expect(copiar).not.toHaveBeenCalled();
+    expect(copyLocal5).not.toHaveBeenCalled();
   });
 
-  it("cliente PEDIU e já saiu antes → reenvia", async () => {
-    const { resultado, copiar } = preparar(MATERIAL_PRONTO, {
+  it("customer REQUESTED previously sent material → resends", async () => {
+    const { resultado: resultLocal8, copiar: copyLocal6 } = prepare(MATERIAL_READY, {
       historico: { nas_ultimas_24h: 1, ultimo: new Date() },
       clientePediu: true,
     });
-    expect(await resultado).toMatchObject({ ok: true });
-    expect(copiar).toHaveBeenCalledTimes(1);
+    expect(await resultLocal8).toMatchObject({ ok: true });
+    expect(copyLocal6).toHaveBeenCalledTimes(1);
   });
 
-  it("3 envios em 24 h → teto, mesmo com o cliente pedindo", async () => {
-    const { resultado, copiar } = preparar(MATERIAL_PRONTO, {
+  it("3 sends in 24 h → cap, even if requested", async () => {
+    const { resultado: resultLocal9, copiar: copyLocal7 } = prepare(MATERIAL_READY, {
       historico: { nas_ultimas_24h: 3, ultimo: new Date() },
       clientePediu: true,
     });
-    const r = await resultado;
+    const r = await resultLocal9;
     expect(r).toMatchObject({ ok: false, code: "material_limite_do_dia" });
     if (!r.ok) expect(r.message).toContain("DON'T send it again; if the customer asks again, reply in text and say the file is already above in the conversation.");
-    expect(copiar).not.toHaveBeenCalled();
+    expect(copyLocal7).not.toHaveBeenCalled();
   });
 
-  it("cópia que falha NÃO degrada para texto: o material não é enviado", async () => {
-    const { resultado } = preparar(MATERIAL_PRONTO, { copiar: async () => false });
-    expect(await resultado).toMatchObject({ ok: false, code: "material_nao_copiado" });
+  it("failed copying does NOT degrade to text; material is not sent", async () => {
+    const { resultado: resultLocal10 } = prepare(MATERIAL_READY, { copiar: async () => false });
+    expect(await resultLocal10).toMatchObject({ ok: false, code: "material_nao_copiado" });
   });
 });
 
-describe("historicoDoMaterial — consulta na organização e na conversa certas", () => {
-  it("conta só outbound com o mesmo material_id no metadata", async () => {
-    const { db, query } = banco(null, { nas_ultimas_24h: "2", ultimo: "2026-11-06T12:00:00.000Z" });
+describe("historicoDoMaterial — queries the correct organization and conversation", () => {
+  it("counts only outbounds with the same material_id in metadata", async () => {
+    const { db, query } = database(null, { nas_ultimas_24h: "2", ultimo: "2026-11-06T12:00:00.000Z" });
     const r = await historicoDoMaterial(db, {
       tenantId: ORG,
-      conversationId: CONVERSA,
+      conversationId: CONVERSATION,
       materialId: MATERIAL,
     });
     expect(r).toEqual({ nasUltimas24h: 2, ultimo: new Date("2026-11-06T12:00:00.000Z") });
-    const [sql, valores] = query.mock.calls[0]!;
+    const [sql, values] = query.mock.calls[0]!;
     expect(sql).toContain("metadata->>'material_id'");
     expect(sql).toContain("direction = 'outbound'");
-    expect(valores).toEqual([ORG, CONVERSA, MATERIAL]);
+    expect(values).toEqual([ORG, CONVERSATION, MATERIAL]);
   });
 });
 
-describe("corpoDoEnvio — o material chega ao handler como DOCUMENTO", () => {
+describe("corpoDoEnvio — material reaches the handler as a DOCUMENT", () => {
   const base = {
     tenantId: ORG,
     leadId: "lead",
     jobId: "job",
     seq: 1,
-    conversationId: CONVERSA,
+    conversationId: CONVERSATION,
   };
 
-  it("type document, caminho, mime e o material_id no metadata", () => {
+  it("document type, path, MIME and material_id in metadata", () => {
     expect(
       corpoDoEnvio(
         {
@@ -415,7 +415,7 @@ describe("corpoDoEnvio — o material chega ao handler como DOCUMENTO", () => {
         "k",
       ),
     ).toEqual({
-      conversation_id: CONVERSA,
+      conversation_id: CONVERSATION,
       type: "document",
       media_storage_path: "m.pdf",
       media_mime: "application/pdf",
@@ -424,8 +424,8 @@ describe("corpoDoEnvio — o material chega ao handler como DOCUMENTO", () => {
     });
   });
 
-  it("o nome do documento chega ao handler como `media_filename`", () => {
-    const corpo = corpoDoEnvio(
+  it("document name reaches the handler as `media_filename`", () => {
+    const bodyLocal = corpoDoEnvio(
       {
         ...base,
         body: "",
@@ -434,22 +434,22 @@ describe("corpoDoEnvio — o material chega ao handler como DOCUMENTO", () => {
       },
       "k",
     );
-    expect(corpo).toMatchObject({ media_filename: "Catálogo 2026.pdf" });
+    expect(bodyLocal).toMatchObject({ media_filename: "Catálogo 2026.pdf" });
   });
 
-  it("sem legenda, o documento vai SEM body", () => {
-    const corpo = corpoDoEnvio(
+  it("documents without captions have NO body", () => {
+    const bodyLocal2 = corpoDoEnvio(
       { ...base, body: "", media: { storagePath: "m.pdf", mime: "application/pdf", type: "document" } },
       "k",
     );
-    expect("body" in corpo).toBe(false);
+    expect("body" in bodyLocal2).toBe(false);
   });
 
-  it("foto de produto não declara material_id no metadata", () => {
-    const corpo = corpoDoEnvio(
+  it("product photos do not declare material_id in metadata", () => {
+    const bodyLocal3 = corpoDoEnvio(
       { ...base, body: "foto", media: { storagePath: "p.jpg", mime: "image/jpeg" } },
       "k",
     );
-    expect(corpo.metadata).toEqual({ idempotency_key: "k" });
+    expect(bodyLocal3.metadata).toEqual({ idempotency_key: "k" });
   });
 });

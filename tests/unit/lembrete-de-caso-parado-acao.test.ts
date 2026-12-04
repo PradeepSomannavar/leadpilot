@@ -24,15 +24,15 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      expect(tabela).toBe("organizations");
+    from: (table: string) => {
+      expect(table).toBe("organizations");
       return {
         update: (patch: Record<string, unknown>) => {
-          const registro = { patch, filtros: [] as Array<[string, unknown]> };
-          h.updates.push(registro);
+          const record = { patch, filtros: [] as Array<[string, unknown]> };
+          h.updates.push(record);
           return {
             eq: async (col: string, val: unknown) => {
-              registro.filtros.push([col, val]);
+              record.filtros.push([col, val]);
               return { error: null };
             },
           };
@@ -51,7 +51,7 @@ beforeEach(() => {
 });
 
 describe("atualizarLembreteDeCasoParado", () => {
-  it("grava as três colunas na organização da sessão e deixa a trilha", async () => {
+  it("records the three columns in the session organization and leaves the track", async () => {
     const r = await atualizarLembreteDeCasoParado({ ligado: false, intervaloHoras: 4, teto: 5 });
 
     expect(r).toEqual({ ok: true });
@@ -69,7 +69,7 @@ describe("atualizarLembreteDeCasoParado", () => {
     });
   });
 
-  it("quem não administra recebe forbidden_role e nada é gravado", async () => {
+  it("whoever does not administer receives forbidden_role and nothing is recorded", async () => {
     h.papel = "agent";
     expect(await atualizarLembreteDeCasoParado({ ligado: true, intervaloHoras: 24, teto: 3 })).toEqual({
       ok: false,
@@ -86,8 +86,8 @@ describe("atualizarLembreteDeCasoParado", () => {
     ["teto zero", { ligado: true, intervaloHoras: 24, teto: 0 }],
     ["teto acima de dez", { ligado: true, intervaloHoras: 24, teto: 11 }],
     ["campo a mais", { ligado: true, intervaloHoras: 24, teto: 3, organization_id: "outra" }],
-  ])("%s é validation_failed, sem gravar", async (_nome, entrada) => {
-    expect(await atualizarLembreteDeCasoParado(entrada as never)).toEqual({
+  ])("%s is validation_failed, without writing", async (name, entry) => {
+    expect(await atualizarLembreteDeCasoParado(entry as never)).toEqual({
       ok: false,
       error: "validation_failed",
     });

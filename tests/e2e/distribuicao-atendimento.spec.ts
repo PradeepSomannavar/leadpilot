@@ -12,12 +12,12 @@ interface Creds {
 }
 
 function loadCreds(): Creds {
-  const precisa = (): boolean => {
+  const needs = (): boolean => {
     if (!fs.existsSync(CREDS_PATH)) return true;
     const c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
     return !c.users?.manager;
   };
-  if (precisa()) execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
+  if (needs()) execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   return JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
 }
 
@@ -31,14 +31,13 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app\//);
 }
 
-/** O estado marcado vem do atributo que o próprio componente escreve. */
-async function marcada(page: Page, nome: string, valor: string): Promise<boolean> {
+async function marked(page: Page, name: string, value: string): Promise<boolean> {
   return (
-    (await page.getByTestId(`opcao-${nome}-${valor}`).getAttribute("data-marcada")) === "sim"
+    (await page.getByTestId(`opcao-${name}-${value}`).getAttribute("data-marcada")) === "sim"
   );
 }
 
-test.describe("distribuição de atendimento — a tela que liga o rodízio e a visibilidade", () => {
+test.describe("service distribution — the screen that connects rotation and visibility", () => {
   test.describe.configure({ timeout: 120_000 });
 
   test.afterAll(async ({ browser }) => {
@@ -51,58 +50,48 @@ test.describe("distribuição de atendimento — a tela que liga o rodízio e a 
     await page.close();
   });
 
-  test("manager liga o rodízio e a restrição pela tela, e o estado sobrevive ao reload", async ({
+  test("manager turns on rotation and constraint across the screen, and the state survives reload", async ({
     page,
   }) => {
     await login(page, creds.users.manager!.email);
 
-    // 1. A tela é ALCANÇÁVEL pela navegação — não só pela URL digitada. É o
-    //    defeito da issue: a feature existia e não tinha porta.
     await page.goto("/app/settings");
-    const porta = page.getByRole("link", { name: /Distribuição de atendimento/i });
-    await expect(porta).toBeVisible();
-    await porta.click();
+    const port = page.getByRole("link", { name: /Distribuição de atendimento/i });
+    await expect(port).toBeVisible();
+    await port.click();
     await page.waitForURL(/\/app\/settings\/atendimento/);
 
     await expect(
       page.getByRole("heading", { name: "Conversation distribution" }),
     ).toBeVisible();
 
-    // 2. O default do produto aparece: manual + "os seus e os sem dono".
-    expect(await marcada(page, "modo", "manual")).toBe(true);
+    expect(await marked(page, "modo", "manual")).toBe(true);
 
-    // 3. Liga o rodízio — e só então os knobs aparecem (config de retentativa
-    //    não faz sentido no modo manual, em que ninguém retenta).
     await expect(page.locator("#max_retries")).toHaveCount(0);
     await page.getByTestId("opcao-modo-round_robin").click();
     await expect(page.locator("#max_retries")).toBeVisible();
 
-    // 4. Restringe a visibilidade ao próprio atendente.
     await page.getByTestId("opcao-visibilidade-own").click();
-    expect(await marcada(page, "visibilidade", "own")).toBe(true);
+    expect(await marked(page, "visibilidade", "own")).toBe(true);
 
-    // 5. Salva e recarrega: o estado tem de vir do BANCO. Sem o reload isto
-    //    provaria só que o React guardou o clique.
     await page.getByRole("button", { name: /^Salvar$/ }).click();
     await expect(page.getByText(/Distribuição de atendimento salva/i)).toBeVisible();
 
     await page.reload();
-    expect(await marcada(page, "modo", "round_robin")).toBe(true);
-    expect(await marcada(page, "visibilidade", "own")).toBe(true);
+    expect(await marked(page, "modo", "round_robin")).toBe(true);
+    expect(await marked(page, "visibilidade", "own")).toBe(true);
     await expect(page.locator("#max_retries")).toBeVisible();
 
-    // 6. E a API concorda com a tela — se divergissem, uma das duas estaria
-    //    mentindo e o operador não teria como saber qual.
     const res = await page.request.get("/api/v1/settings/routing");
     expect(res.status()).toBe(200);
-    const { data } = (await res.json()) as {
+    const { data: date } = (await res.json()) as {
       data: { mode: string; visibility_mode: string };
     };
-    expect(data.mode).toBe("round_robin");
-    expect(data.visibility_mode).toBe("own");
+    expect(date.mode).toBe("round_robin");
+    expect(date.visibility_mode).toBe("own");
   });
 
-  test("a combinação que mata a operação é avisada antes de salvar", async ({ page }) => {
+  test("the combination that kills the operation is warned before saving", async ({ page }) => {
     await login(page, creds.users.manager!.email);
     await page.goto("/app/settings/atendimento");
 
@@ -114,14 +103,12 @@ test.describe("distribuição de atendimento — a tela que liga o rodízio e a 
     await expect(page.getByTestId("aviso-combinacao-morta")).toHaveCount(0);
   });
 
-  test("atendente não abre a tela nem consegue gravar pela API", async ({ page }) => {
+  test("attendant cannot open the screen and cannot record via the API", async ({ page }) => {
     await login(page, creds.users.agent!.email);
 
     await page.goto("/app/settings/atendimento");
     await expect(page.getByTestId("form-atendimento")).toHaveCount(0);
 
-    // O redirect da página não é a defesa — é conforto. A defesa é o servidor:
-    // sem esta asserção, tirar o `requireRole` da rota deixaria a spec verde.
     const res = await page.request.patch("/api/v1/settings/routing", {
       data: { mode: "round_robin", max_retries: 5, backoff_seconds: 60, visibility_mode: "all" },
     });

@@ -5,14 +5,14 @@ import userEvent from "@testing-library/user-event";
 import type { Contact } from "@/lib/types/contacts";
 import type { Stage } from "@/lib/kanban/types";
 
-const criarLead = vi.fn();
+const createLead = vi.fn();
 vi.mock("@/hooks/kanban/useCreateLead", () => ({
-  useCreateLead: () => ({ mutateAsync: criarLead, isPending: false }),
+  useCreateLead: () => ({ mutateAsync: createLead, isPending: false }),
 }));
 
-const busca = vi.fn();
+const search = vi.fn();
 vi.mock("@/hooks/contacts/useContactList", () => ({
-  useContactList: (filtros: { search?: string }) => busca(filtros),
+  useContactList: (filters: { search?: string }) => search(filters),
 }));
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
@@ -22,7 +22,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { NewLeadDialog } from "@/components/kanban/NewLeadDialog";
 
-const ETAPAS = [
+const STAGES = [
   { id: "11111111-1111-4111-8111-111111111111", name: "New", is_won: false, is_lost: false, is_archived: false },
 ] as unknown as Stage[];
 
@@ -35,29 +35,29 @@ const MICHELLE = {
   tags: [],
 } as unknown as Contact;
 
-/** O hook devolve páginas do react-query; o diálogo só lê `data.pages`. */
-function paginaCom(contatos: Contact[]) {
-  return { data: { pages: [{ data: contatos }] }, isLoading: false };
+
+function pageWith(contacts: Contact[]) {
+  return { data: { pages: [{ data: contacts }] }, isLoading: false };
 }
 
 beforeEach(() => {
-  criarLead.mockReset();
-  criarLead.mockResolvedValue({ data: { id: "lead-1" } });
-  busca.mockReset();
-  busca.mockReturnValue(paginaCom([MICHELLE]));
+  createLead.mockReset();
+  createLead.mockResolvedValue({ data: { id: "lead-1" } });
+  search.mockReset();
+  search.mockReturnValue(pageWith([MICHELLE]));
 });
 
 afterEach(cleanup);
 
-describe("Novo negócio pelo funil — o lead nasce com contato", () => {
-  it("escolher um contato da base manda o contact_id na criação", async () => {
+describe("New business through the funnel — the lead is born with contact", () => {
+  it("choosing a contact from the base sends the contact_id when creating it", async () => {
     const user = userEvent.setup();
     render(
       <NewLeadDialog
         open
         onOpenChange={() => {}}
         pipelineId="33333333-3333-4333-8333-333333333333"
-        stages={ETAPAS}
+        stages={STAGES}
       />,
     );
 
@@ -67,18 +67,18 @@ describe("Novo negócio pelo funil — o lead nasce com contato", () => {
     await user.type(screen.getByLabelText("Title"), "Consulta trabalhista");
     await user.click(screen.getByRole("button", { name: "Create deal" }));
 
-    await waitFor(() => expect(criarLead).toHaveBeenCalledTimes(1));
-    expect(criarLead.mock.calls[0]?.[0]).toMatchObject({ contact_id: MICHELLE.id });
+    await waitFor(() => expect(createLead).toHaveBeenCalledTimes(1));
+    expect(createLead.mock.calls[0]?.[0]).toMatchObject({ contact_id: MICHELLE.id });
   });
 
-  it("fechar o diálogo esquece o contato escolhido — o próximo lead não nasce ligado a ele", async () => {
+  it("closing the dialogue forgets the chosen contact — the next lead is not born linked to it", async () => {
     const user = userEvent.setup();
     const { rerender } = render(
       <NewLeadDialog
         open
         onOpenChange={() => {}}
         pipelineId="33333333-3333-4333-8333-333333333333"
-        stages={ETAPAS}
+        stages={STAGES}
       />,
     );
 
@@ -90,7 +90,7 @@ describe("Novo negócio pelo funil — o lead nasce com contato", () => {
         open={false}
         onOpenChange={() => {}}
         pipelineId="33333333-3333-4333-8333-333333333333"
-        stages={ETAPAS}
+        stages={STAGES}
       />,
     );
     rerender(
@@ -98,25 +98,25 @@ describe("Novo negócio pelo funil — o lead nasce com contato", () => {
         open
         onOpenChange={() => {}}
         pipelineId="33333333-3333-4333-8333-333333333333"
-        stages={ETAPAS}
+        stages={STAGES}
       />,
     );
 
     await user.type(await screen.findByLabelText("Title"), "Outro assunto");
     await user.click(screen.getByRole("button", { name: "Create deal" }));
 
-    await waitFor(() => expect(criarLead).toHaveBeenCalledTimes(1));
-    expect(criarLead.mock.calls[0]?.[0]).not.toHaveProperty("contact_id");
+    await waitFor(() => expect(createLead).toHaveBeenCalledTimes(1));
+    expect(createLead.mock.calls[0]?.[0]).not.toHaveProperty("contact_id");
   });
 
-  it("sem contato o lead ainda nasce, mas a tela diz o que ele perde", async () => {
+  it("without contact the lead is still born, but the screen tells you what it loses", async () => {
     const user = userEvent.setup();
     render(
       <NewLeadDialog
         open
         onOpenChange={() => {}}
         pipelineId="33333333-3333-4333-8333-333333333333"
-        stages={ETAPAS}
+        stages={STAGES}
       />,
     );
 
@@ -125,25 +125,25 @@ describe("Novo negócio pelo funil — o lead nasce com contato", () => {
     await user.type(screen.getByLabelText("Title"), "Consulta trabalhista");
     await user.click(screen.getByRole("button", { name: "Create deal" }));
 
-    await waitFor(() => expect(criarLead).toHaveBeenCalledTimes(1));
-    expect(criarLead.mock.calls[0]?.[0]).not.toHaveProperty("contact_id");
+    await waitFor(() => expect(createLead).toHaveBeenCalledTimes(1));
+    expect(createLead.mock.calls[0]?.[0]).not.toHaveProperty("contact_id");
   });
 
-  it("aberto pelo Inbox, que já sabe o contato, o seletor não aparece", async () => {
+  it("opened by Inbox, which already knows the contact, the selector does not appear", async () => {
     const user = userEvent.setup();
     render(
       <NewLeadDialog
         open
         onOpenChange={() => {}}
         pipelineId="33333333-3333-4333-8333-333333333333"
-        stages={ETAPAS}
+        stages={STAGES}
         contactId={MICHELLE.id}
       />,
     );
 
     await user.type(await screen.findByLabelText("Title"), "Consulta trabalhista");
     expect(screen.queryByLabelText("Contact")).toBeNull();
-    // O contato veio na prop; avisar que falta contato seria mentira.
+
     expect(screen.queryByText(/não recebe WhatsApp/i)).toBeNull();
   });
 });

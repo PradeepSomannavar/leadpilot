@@ -1,7 +1,4 @@
-/**
- * As portas de token das fatias R da Spec 33, juntas, na ordem em que entram em
- * `PUBLIC_PATHS`.
- */
+
 import { MODELOS_DA_CONFIGURACAO } from "./configuracao";
 import { MODELOS_DA_LEITURA } from "./leitura";
 import { MODELOS_DA_OPERACAO } from "./operacao";

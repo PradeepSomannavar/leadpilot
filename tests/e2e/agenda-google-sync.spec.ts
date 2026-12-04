@@ -18,15 +18,15 @@ const orgs: string[] = [],
 test.use({ trace: "on", timezoneId: "America/Sao_Paulo" });
 test.describe.configure({ timeout: 120000 });
 async function insert(table: string, value: Record<string, unknown>) {
-  const { data, error } = await db.from(table).insert(value).select("id").single();
-  if (error) throw error;
-  return data.id as string;
+  const { data: date, error: errorr } = await db.from(table).insert(value).select("id").single();
+  if (errorr) throw errorr;
+  return date.id as string;
 }
 async function fixture() {
   const email = `sync-${randomUUID()}@invariant.test`;
-  const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true });
-  if (error || !data.user) throw error;
-  const user = data.user.id;
+  const { data: date, error: errorr } = await db.auth.admin.createUser({ email, password, email_confirm: true });
+  if (errorr || !date.user) throw errorr;
+  const user = date.user.id;
   users.push(user);
   const org = await insert("organizations", {
     slug: `sync-${randomUUID()}`,
@@ -132,8 +132,6 @@ async function saveCalendars(page: Page) {
     section.getByRole("button", { name: "Save calendars" }).click(),
   ]);
   expect(response.status()).toBe(200);
-  // Salvar fica desabilitado também durante busy. O fim do draft e os
-  // controles liberados comprovam que o refetch da seleção terminou.
   await expect(section.getByRole("button", { name: "Discard changes" })).toHaveCount(0);
   await expect(
     section.getByRole("button", { name: "Update list and sync" }).first(),
@@ -196,19 +194,19 @@ async function detail(page: Page, id: string) {
   ).toBeVisible();
 }
 async function row(f: Fixture, id: string) {
-  const { data, error } = await db
+  const { data: date, error: errorr } = await db
     .from("calendar_appointments")
     .select("*")
     .eq("organization_id", f.org)
     .eq("id", id)
     .single();
-  if (error) throw error;
-  return data;
+  if (errorr) throw errorr;
+  return date;
 }
 async function candidates() {
-  const { data, error } = await googlePushCandidates(db);
-  if (error) throw error;
-  return data ?? [];
+  const { data: date, error: errorr } = await googlePushCandidates(db);
+  if (errorr) throw errorr;
+  return date ?? [];
 }
 async function seedAppointment(f: Fixture) {
   return insert("calendar_appointments", {
@@ -226,7 +224,7 @@ test.afterAll(async () => {
   for (const org of orgs) await db.from("organizations").delete().eq("id", org);
   for (const id of users) await db.auth.admin.deleteUser(id);
 });
-test("fontes e destino entre duas contas, somente leitura e ocupação imediatamente removida", async ({
+test("sources and destination between two accounts, read-only and occupancy immediately removed", async ({
   page,
 }, info) => {
   const f = await fixture();
@@ -257,7 +255,6 @@ test("fontes e destino entre duas contas, somente leitura e ocupação imediatam
   await expect(block).toBeDisabled();
   await expect(block).toHaveAttribute("aria-label", /já há um compromisso/i);
   await evidence(page, info, "fonte-ocupada-grade", "[data-testid='grade-da-agenda']");
-  // O painel também mostra disponibilidade: 12h permanece, 10h está ausente.
   await page.getByTestId(`bloco-${day}-12:00`).click();
   await expect(page.getByTestId("painel-de-marcacao")).toBeVisible();
   await expect(page.getByTestId("horario-12:00")).toBeVisible();
@@ -270,14 +267,14 @@ test("fontes e destino entre duas contas, somente leitura e ocupação imediatam
     "[data-testid='painel-de-marcacao']",
     "[data-testid='horario-12:00']",
   );
-  const occupiedUrl = `/api/v1/agenda/agendamentos?de=${encodeURIComponent(start)}&ate=${encodeURIComponent(end)}&owner_user_id=${f.user}`;
-  const before = await page.request.get(occupiedUrl);
+  const occupiedurl = `/api/v1/agenda/agendamentos?de=${encodeURIComponent(start)}&ate=${encodeURIComponent(end)}&owner_user_id=${f.user}`;
+  const before = await page.request.get(occupiedurl);
   expect(before.ok()).toBe(true);
-  const ocupacaoDoGoogle = (corpo: { data: Array<{ origem?: string }> }) =>
-    corpo.data.some((item) => item.origem === "google_sync");
+  const occupancyOfGoogle = (bodyLocal1: { data: Array<{ origem?: string }> }) =>
+    bodyLocal1.data.some((item) => item.origem === "google_sync");
 
   expect(
-    ocupacaoDoGoogle(await before.json()),
+    occupancyOfGoogle(await before.json()),
     "a ocupação do Google não veio na lista da agenda",
   ).toBe(true);
   await page.goto("/app/settings/tenant/agenda");
@@ -313,7 +310,7 @@ test("fontes e destino entre duas contas, somente leitura e ocupação imediatam
   );
   expect(occupied.ok()).toBe(true);
   expect(
-    ocupacaoDoGoogle(await occupied.json()),
+    occupancyOfGoogle(await occupied.json()),
     "a agenda deixou de ser lida e a ocupação dela continua na lista",
   ).toBe(false);
   const cache = await db.from("calendar_external_events").select("id").eq("organization_id", f.org);
@@ -343,7 +340,7 @@ test("fontes e destino entre duas contas, somente leitura e ocupação imediatam
     "[data-testid='horario-12:00']",
   );
 });
-test("retry pela tela usa filtro PostgREST real; conflito exige escolha e conserva identidade antiga", async ({
+test("retry through the screen uses real PostgREST filter; conflict requires choice and preserves old identity", async ({
   page,
 }, info) => {
   const f = await fixture(),
@@ -399,7 +396,7 @@ test("retry pela tela usa filtro PostgREST real; conflito exige escolha e conser
       }
       res.end(JSON.stringify(remote));
     });
-    await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolves) => server!.listen(0, "127.0.0.1", resolves));
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("receiver");
     const base = `http://127.0.0.1:${address.port}`;
@@ -409,8 +406,6 @@ test("retry pela tela usa filtro PostgREST real; conflito exige escolha e conser
     };
     const run = () =>
       reconcileAppointment(db, f.org, id, { token: "local-receiver-only", transport });
-    // Cinquenta identidades preservadas pela LGPD não podem ocupar o lote
-    // antes de o retry saudável passar pelo filtro PostgREST real.
     const redacted = await insert("contacts", { organization_id: f.org, display_name: "Data subject" });
     const oldLinks = await db.from("calendar_appointments").insert(
       Array.from({ length: 50 }, (_, n) => ({
@@ -472,8 +467,6 @@ test("retry pela tela usa filtro PostgREST real; conflito exige escolha e conser
         .map((c: { id: string }) => c.id),
     ).toEqual([f.destination]);
     expect((await row(f, id)).google_calendar_id).toBe("original-calendar");
-    // Alteração remota e intenção local divergentes exercitam comparação real;
-    // a decisão que a resolve é exclusivamente feita pela tela abaixo.
     const snapshot = await row(f, id);
     const from = Date.now() + 2 * 86400000;
     const query = new URLSearchParams({
@@ -534,8 +527,8 @@ test("retry pela tela usa filtro PostgREST real; conflito exige escolha e conser
     await evidence(page, info, "resolvido-mobile", "[role='dialog']");
   } finally {
     if (server)
-      await new Promise<void>((resolve, reject) =>
-        server!.close((e) => (e ? reject(e) : resolve())),
+      await new Promise<void>((resolves, reject) =>
+        server!.close((e) => (e ? reject(e) : resolves())),
       );
   }
 });

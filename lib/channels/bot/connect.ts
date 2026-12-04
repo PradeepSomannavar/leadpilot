@@ -1,4 +1,3 @@
-/** Conexão do bot do Telegram — do lado de dentro do seam (issue #3440, T1). */
 import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -9,12 +8,10 @@ import { CHANNEL_PROVIDER_TELEGRAM } from "../capabilities";
 import { reactivateChannelSession } from "../reactivate";
 import { telegramGetMe, telegramRequest, type TelegramBotInfo } from "./credentials";
 
-/** Como o canal se chama PARA O USUÁRIO (o nome comercial é dado, não escolha da tela). */
 export const ROTULO_DO_CANAL = "Telegram";
 
 export const TELEGRAM_CHANNEL_PROVIDER = CHANNEL_PROVIDER_TELEGRAM;
 
-/** O mesmo valor com nome neutro, para quem mora fora de `lib/channels/` (`lint:channels`). */
 export const BOT_CHANNEL_PROVIDER = CHANNEL_PROVIDER_TELEGRAM;
 
 export interface TelegramSession {
@@ -28,10 +25,10 @@ export interface TelegramSession {
   archivedAt: string | null;
 }
 
-const COLUNAS =
+const COLUMNS =
   "id, telegram_bot_id, display_name, status, webhook_path_token, telegram_token_encrypted, webhook_secret_encrypted, archived_at";
 
-function toSessao(row: Record<string, unknown> | null): TelegramSession | null {
+function toSession(row: Record<string, unknown> | null): TelegramSession | null {
   if (!row) return null;
   return {
     id: row.id as string,
@@ -45,37 +42,30 @@ function toSessao(row: Record<string, unknown> | null): TelegramSession | null {
   };
 }
 
-/**
- * A sessão deste canal na organização — a ATIVA primeiro. Reconectar por cima de
- * uma arquivada precisa trazer a linha de volta, não criar outra ao lado.
- */
 export async function acharSessaoDoRobo(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<TelegramSession | null> {
   const { data, error } = await admin
     .from("channel_sessions")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", organizationId)
     .eq("provider", TELEGRAM_CHANNEL_PROVIDER)
     .order("archived_at", { ascending: true, nullsFirst: true })
     .order("created_at", { ascending: false })
     .limit(1);
   if (error) throw new Error(`telegram_session_lookup_failed: ${error.message}`);
-  return toSessao((data as Record<string, unknown>[] | null)?.[0] ?? null);
+  return toSession((data as Record<string, unknown>[] | null)?.[0] ?? null);
 }
 
-/** O `secret_token` que o Telegram devolve em todo update. */
 export function novoSegredoDoWebhook(): string {
   return randomBytes(32).toString("hex");
 }
 
-/** O token do caminho neutro do webhook (`/api/v1/webhooks/channel/<token>`). */
 export function novoTokenDeCaminho(): string {
   return randomBytes(24).toString("hex");
 }
 
-/** Registra a URL de entrega no Telegram. */
 export async function registrarWebhookDoBot(
   token: string,
   url: string,
@@ -89,11 +79,10 @@ export async function registrarWebhookDoBot(
   });
 }
 
-/** O robô já atende por OUTRA conexão ativa — desta ou de outra organização? */
 export async function roboLigadoEmOutraConexao(
   admin: SupabaseClient,
   botId: string,
-  sessaoPropria: string | null,
+  sessionOwn: string | null,
 ): Promise<boolean> {
   let q = admin
     .from("channel_sessions")
@@ -101,13 +90,12 @@ export async function roboLigadoEmOutraConexao(
     .eq("provider", TELEGRAM_CHANNEL_PROVIDER)
     .eq("telegram_bot_id", botId)
     .is("archived_at", null);
-  if (sessaoPropria) q = q.neq("id", sessaoPropria);
+  if (sessionOwn) q = q.neq("id", sessionOwn);
   const { data, error } = await q.limit(1);
   if (error) throw new Error(`telegram_bot_lookup_failed: ${error.message}`);
   return ((data as unknown[] | null) ?? []).length > 0;
 }
 
-/** Grava (ou ressuscita) a sessão com o token recém-validado. */
 export async function salvarSessaoDoRobo(
   admin: SupabaseClient,
   input: {
@@ -122,7 +110,7 @@ export async function salvarSessaoDoRobo(
     requestId: string;
   },
 ): Promise<{ error: string | null; channelSessionId: string | null }> {
-  const linha = {
+  const rowLocal = {
     organization_id: input.organizationId,
     provider: TELEGRAM_CHANNEL_PROVIDER,
     telegram_bot_id: input.botId,
@@ -134,8 +122,6 @@ export async function salvarSessaoDoRobo(
   };
 
   if (input.existente) {
-    // Reconectar é RESSUSCITAR: o mesmo update devolve credencial e linha à
-    // vida, e a auditoria da volta sai de `reactivateChannelSession`.
     const r = await reactivateChannelSession(
       admin,
       {
@@ -143,7 +129,7 @@ export async function salvarSessaoDoRobo(
         channelSessionId: input.existente.id,
         archivedAt: input.existente.archivedAt,
       },
-      linha,
+      rowLocal,
       {
         userId: input.userId,
         requestId: input.requestId,
@@ -155,7 +141,7 @@ export async function salvarSessaoDoRobo(
 
   const { data, error } = await admin
     .from("channel_sessions")
-    .insert({ ...linha, metadata: metadataInicialDoCanal() })
+    .insert({ ...rowLocal, metadata: metadataInicialDoCanal() })
     .select("id")
     .maybeSingle();
   return {
@@ -175,10 +161,6 @@ export type DesfechoDaConexao =
   | ResultadoDaConexao
   | { ok: false; reason: string; status: number };
 
-/**
- * O gesto inteiro: confere o token, inventa os dois segredos, registra a URL no
- * Telegram e só então grava a sessão.
- */
 export async function conectarRobo(
   admin: SupabaseClient,
   input: {
@@ -197,22 +179,20 @@ export async function conectarRobo(
   try {
     bot = await telegramGetMe(token);
   } catch (err) {
-    const detalhe = err instanceof Error ? err.message : "";
-    // 401 é o token inválido/revogado — o único desfecho em que trocar o token
-    // resolve.
-    if (/\b401\b/.test(detalhe)) {
+    const detail = err instanceof Error ? err.message : "";
+    if (/\b401\b/.test(detail)) {
       return { ok: false, reason: "Telegram refused this token. Check the token from @BotFather.", status: 422 };
     }
     return { ok: false, reason: "Couldn't reach Telegram. Try again.", status: 502 };
   }
 
-  let emUso: boolean;
+  let inUsage: boolean;
   try {
-    emUso = await roboLigadoEmOutraConexao(admin, bot.id, input.existente?.id ?? null);
+    inUsage = await roboLigadoEmOutraConexao(admin, bot.id, input.existente?.id ?? null);
   } catch {
     return { ok: false, reason: "Couldn't check the bot right now. Try again.", status: 503 };
   }
-  if (emUso) {
+  if (inUsage) {
     return {
       ok: false,
       reason: "This bot is already connected on another account. Disconnect it there first, or create another bot on @BotFather.",
@@ -224,24 +204,19 @@ export async function conectarRobo(
   const secretToken = novoSegredoDoWebhook();
   const secretEncrypted = await encryptWebhookSecret(admin, secretToken);
   if (!tokenEncrypted || !secretEncrypted) {
-    // Sem a cifra, gravar o token em claro seria pior que recusar.
     return { ok: false, reason: "Encryption unavailable on this installation — the key wasn't saved.", status: 422 };
   }
 
-  // O token do caminho é reaproveitado quando já existe: a URL já pode estar
-  // configurada em outro lugar, e trocá-la a cada reconexão renomearia o canal …
   const webhookPathToken = input.existente?.webhookPathToken ?? novoTokenDeCaminho();
   const webhookUrl = `${input.webhookUrlBase}/api/v1/webhooks/channel/${webhookPathToken}`;
 
   try {
     await registrarWebhookDoBot(token, webhookUrl, secretToken);
   } catch (err) {
-    const detalhe = err instanceof Error ? err.message : "";
-    return { ok: false, reason: `Telegram refused the webhook URL. ${detalhe}`.trim(), status: 502 };
+    const detailLocal = err instanceof Error ? err.message : "";
+    return { ok: false, reason: `Telegram refused the webhook URL. ${detailLocal}`.trim(), status: 502 };
   }
 
-  // O nome do robô batiza a conexão; depois dela o nome é do operador
-  // (Renomear), e salvar o token de novo não o apaga.
   const displayName =
     input.existente?.displayName ||
     bot.firstName ||
@@ -265,7 +240,6 @@ export async function conectarRobo(
   return { ok: true, bot, channelSessionId, webhookUrl };
 }
 
-/** Desfaz no fornecedor o que a conexão fez: apaga o webhook do robô. */
 export async function desligarRoboNoFornecedor(
   admin: SupabaseClient,
   organizationId: string,
@@ -278,11 +252,9 @@ export async function desligarRoboNoFornecedor(
     .eq("id", channelSessionId)
     .maybeSingle();
   if (error) throw new Error(`telegram_session_lookup_failed: ${error.message}`);
-  const cifrado = (data as { telegram_token_encrypted?: string | null } | null)?.telegram_token_encrypted;
-  const token = cifrado ? await decryptWebhookSecret(admin, cifrado) : null;
+  const encrypted = (data as { telegram_token_encrypted?: string | null } | null)?.telegram_token_encrypted;
+  const token = encrypted ? await decryptWebhookSecret(admin, encrypted) : null;
   if (!token) return "sem_credencial";
-  // `drop_pending_updates: false`: o que ficou na fila do fornecedor volta a ser
-  // entregue se a empresa reconectar o mesmo robô.
   await telegramRequest<boolean>(token, "deleteWebhook", { drop_pending_updates: false });
   return "desfeito";
 }

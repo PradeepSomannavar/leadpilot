@@ -1,71 +1,71 @@
-# Wave 2 — o slot · card em 3 faixas, altura constante · 2026-07-24
+# Wave 2 — the card slot in 3 lanes, constant height · 2026-07-24
 
-Evidência produzida por **@QAVivo** via `tests/capture-wave-2.ts` (navegador próprio,
-viewport 1440×900, dev server 3020). Navegação **100% por clique**.
+Evidence produced by **@QAVivo** via `tests/capture-wave-2.ts` (own browser,
+viewport 1440×900, dev server 3020). Navigation **100% per click**.
 
-## Contra qual código
+## Against which code
 
 | | |
 |---|---|
-| `HEAD` na captura | `e9c50d2` — *fix(crm-vivo): o Radar passa a nomear o dono agente e usar a janela do estágio* |
-| Cadeia da wave | `e9c50d2` → `769b7f2` (um relógio por card) → `bad6f70` (o slot) → `e2ed…` (Wave 1) |
-| Árvore de **produção** | **limpa** — só `tests/`, `evidence/`, `seed-e2e-kanban.ts`, `BRIEFING`, `HANDOFF` fora do commit |
+| `HEAD` in capture | `e9c50d2` — *fix(crm-vivo): Radar now names the agent owner and uses the stage window* |
+| Wave chain | `e9c50d2` → `769b7f2` (one clock per card) → `bad6f70` (the slot) → `e2ed…` (Wave 1) |
+| **production tree** | **clean** — only `tests/`, `evidence/`, `seed-e2e-kanban.ts`, `BRIEFING`, `HANDOFF` outside the commit |
 
-Medição em código **parado**, como combinado: o veredito é sobre o commit, não sobre
-trabalho em voo.
+Measurement on **stopped** code, as agreed: the verdict is on the commit, not on
+flight work.
 
-## O número da wave
+## The wave number
 
-**A variação de 38px virou ZERO.**
+**The 38px variation became ZERO.**
 
-| | Wave 0 (antes) | Wave 2 (depois) |
+| | Wave 0 (before) | Wave 2 (after) |
 |---|---|---|
-| Cards medidos | 10 | **12** |
-| Alturas distintas | **5** (116, 119, 143, 145, 154) | **1** |
-| Altura | 116→154px | **144px, todos** |
-| Variação | **38px** | **0px** |
+| Measured Cards | 10 | **12** |
+| Different heights | **5** (116, 119, 143, 145, 154) | **1** |
+| Height | 116→154px | **144px, all** |
+| Variation | **38px** | **0px** |
 
-`Set(alturas).size === 1` — o critério, cumprido sem margem.
+`Set(alturas).size === 1` — the criterion, met without margin.
 
-## Placar
+## Score
 
-| # | Verificação | Resultado |
+| # | Verification | Result |
 |---|---|---|
 | gate altura | `Set(alturas).size === 1` em 12 cards | **PASS** — 144px |
-| gate elementos | Lei B: máximo 5 elementos | **PASS** — máx. observado 5 |
-| cenário 7 | título de 123 chars + valor nulo + 8 tags não quebram | **PASS** — todos 144×302px |
-| axe | zero violação *serious*/*critical* | **PASS** — `nested-interactive` **ZERADO** (era 11 nós) |
-| radar 1 | contador crítico cai de 40 para 39 | **PASS** — 39 |
-| radar 2 | "Carlos" sai do radar (30h numa janela de 96h) | **PASS** — ausente |
-| radar 3 | dono agente nomeado, não "Sem dono" | **PASS** — `Agente: Lia — AgendaPlus` |
-| regressão | `kanban-owner-filter` · `rbac-roles` · `risk-radar` | **PASS** — build exit 0, e2e exit 0, **7/7** |
+| gate elements | Law B: maximum 5 elements | **PASS** — max. observed 5 |
+| scenario 7 | title of 123 chars + null value + 8 tags do not break | **PASS** — all 144×302px |
+| ax | zero violation *serious*/*critical* | **PASS** — `nested-interactive` **ZERO** (was 11 knots) |
+| radar 1 | critical counter drops from 40 to 39 | **PASS** — 39 |
+| radar 2 | "Carlos" leaves the radar (30h in a 96h window) | **PASS** — absent |
+| radar 3 | owner named agent, not “Ownerless” | **PASS** — `Agente: Lia — AgendaPlus` |
+| regression | `kanban-owner-filter` · `rbac-roles` · `risk-radar` | **PASS** — build exit 0, e2e exit 0, **7/7** |
 
-**8 verificações, 8 PASS, 0 FALHA.** Nenhum item ficou sem nome.
+**8 checks, 8 PASS, 0 FAIL.** No item was left unnamed.
 
-## O que a tela mostra agora — teste do metro, honesto
+## What the screen shows now — metro test, honest
 
-`wave-2-board-depois.png` · `wave-2-antes-depois.png` (lado a lado, cenário 8)
+`wave-2-board-depois.png` · `wave-2-antes-depois.png` (side by side, scenario 8)
 
-- **Quem é o dono: sim.** O disco humano virou **sólido** — a distinção não depende mais
-  da borda. Humano = disco cheio; agente = círculo vazado com anel. A ressalva que abri na
-  Wave 1 está **paga**.
-- **Quem pede atenção: AGORA SIM.** É a linha que eu vinha mantendo vermelha desde a
-  Wave 0. `Sem resposta há 6 dias`, `há 20 dias`, `há 8 dias` em âmbar, com a borda
-  esquerda do card na mesma cor. A um metro, os cards que gritam são exatamente os que
+- **Who owns it: yes.** The human disk has become **solid** — the distinction no longer depends
+from the edge. Human = disk full; agent = hollow circle with ring. The caveat I made in
+Wave 1 is **paid**.
+- **Whoever asks for attention: NOW YES.** It's the line I've been keeping red since
+Wave 0. `Sem resposta há 6 dias`, `há 20 dias`, `há 8 dias` in amber, with the border
+left of the card in the same color. At one meter, the cards that scream are exactly the ones that
   deveriam gritar.
-- **Tags saíram do card.** Sobrou o ponto de 6px da tag canônica antes do título — a
-  exceção que a §5 permite. Nenhuma pílula de tag, nenhum `+5`.
-- **Valor nulo virou `—`.** Ausência explícita, não linha em branco: preserva a altura e
-  não vira `R$ 0` nem `NaN`.
-- **Um relógio por card.** Onde o slot já contou o silêncio (`Sem resposta há 6 dias`), o
-  rodapé cala o número e diz só `em Proposta enviada`. Onde não há silêncio a contar, o
-  rodapé conta o tempo (`8h em Proposta enviada`). O mesmo número não aparece duas vezes.
+- **Tags have been removed from the card.** The 6px point of the canonical tag before the title remains — the
+exception that §5 allows. No tag pills, no `+5`.
+- **Null value became `—`.** Explicit absence, not blank line: preserves height and
+does not become `R$ 0` nor `NaN`.
+- **One clock per card.** Where the slot has already counted silence (`Sem resposta há 6 dias`), the
+footer silences the number and just says `em Proposta enviada`. Where there is no silence to tell, the
+footer counts time (`8h em Proposta enviada`). The same number does not appear twice.
 
-## Fragilidade da própria evidência (achado sobre o meu ferramental)
+## Fragility of the evidence itself (found on my tooling)
 
-`evidence/wave-0-board-antes.png` é **artefato histórico**: é a única imagem do board
-antes do slot. `tests/capture-wave-0.ts` **sobrescreve esse arquivo** a cada execução —
-rodá-lo hoje destruiria o "antes" em silêncio, e o cenário 8 perderia a metade esquerda.
+`evidence/wave-0-board-antes.png` is **historical artifact**: it is the only image on the board
+before the slot. `tests/capture-wave-0.ts` **overwrites this file** with each execution —
+running it today would destroy the "before" silently, and scenario 8 would lose the left half.
 
-Não é hipótese: o script grava com o mesmo nome, sem checar. Fica registrado como risco;
-a correção (proteger o arquivo ou versionar o nome) é decisão do regente.
+It's not a hypothesis: the script writes with the same name, without checking. It is registered as a risk;
+the correction (protecting the file or versioning the name) is the decision of the director.

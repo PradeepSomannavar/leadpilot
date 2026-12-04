@@ -1,97 +1,91 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ops: { tabela: string; op: string; payload?: unknown }[] = [];
-/** A ORDEM global das escritas: o UPDATE de contacts e o emit caem aqui. */
-let ordem: string[];
-/** Os `emit_event` que a ingestão mandou — o que este arquivo afirma. */
-let emitidos: Array<Record<string, unknown>>;
-/** A FICHA como ela está no banco: é o ESTADO que faz `.is(…)` morder. */
-let ficha: { id: string; phone_number: string | null };
-let conversaExistente: { id: string; contact_id: string } | null;
-let contatoDoUpsert: string;
+let order: string[];
+let emittedItems: Array<Record<string, unknown>>;
+let record: { id: string; phone_number: string | null };
+let conversationExisting: { id: string; contact_id: string } | null;
+let contactOfUpsert: string;
 
-/** Número SINTÉTICO do teste — nunca copiado de log (a saída das ferramentas redige). */
-const TELEFONE = "+5541991234567";
+const PHONE = "+5541991234567";
 
-/** Imita o builder do PostgREST: encadeável, resolve no `then`/`maybeSingle`. */
-function chain(tabela: string, op: string, payload?: unknown): Record<string, unknown> {
-  const filtros: [string, unknown][] = [];
+function chain(table: string, op: string, payload?: unknown): Record<string, unknown> {
+  const filters: [string, unknown][] = [];
   const proxy: Record<string, unknown> = new Proxy(
     {},
     {
       get(_t, prop) {
         if (prop === "maybeSingle" || prop === "single") {
-          if (tabela === "conversations" && op === "select") {
-            return async () => ({ data: conversaExistente, error: null });
+          if (table === "conversations" && op === "select") {
+            return async () => ({ data: conversationExisting, error: null });
           }
-          if (tabela === "contacts" && op === "select") {
+          if (table === "contacts" && op === "select") {
             return async () => ({ data: null, error: null });
           }
           return async () => ({ data: { id: "msg-1" }, error: null });
         }
         if (prop === "then") {
           return (ok: (v: unknown) => unknown) => {
-            if (tabela === "contacts" && op === "update") {
-              const casou = filtros.every(([chave, valor]) => {
-                const [tipo, coluna] = chave.split(":");
-                if (coluna === "phone_number") {
-                  return tipo === "is" ? ficha.phone_number === null : ficha.phone_number === valor;
+            if (table === "contacts" && op === "update") {
+              const matched = filters.every(([key, value]) => {
+                const [typeLocal, column] = key.split(":");
+                if (column === "phone_number") {
+                  return typeLocal === "is" ? record.phone_number === null : record.phone_number === value;
                 }
-                if (coluna === "id") return ficha.id === valor;
+                if (column === "id") return record.id === value;
                 return true;
               });
-              ordem.push("update:contacts");
-              if (!casou) return ok({ data: [], error: null });
-              Object.assign(ficha, payload as Record<string, unknown>);
-              return ok({ data: [{ id: ficha.id }], error: null });
+              order.push("update:contacts");
+              if (!matched) return ok({ data: [], error: null });
+              Object.assign(record, payload as Record<string, unknown>);
+              return ok({ data: [{ id: record.id }], error: null });
             }
             return ok({ data: [{ id: "row-1" }], error: null });
           };
         }
         return (...args: unknown[]) => {
           if (["eq", "is", "neq", "not"].includes(String(prop))) {
-            filtros.push([`${String(prop)}:${String(args[0])}`, args[1]]);
+            filters.push([`${String(prop)}:${String(args[0])}`, args[1]]);
           }
           if (["update", "insert", "eq", "is", "neq", "not", "select"].includes(String(prop))) {
-            ops.push({ tabela, op: `${op}.${String(prop)}`, payload: args[0] });
+            ops.push({ tabela: table, op: `${op}.${String(prop)}`, payload: args[0] });
           }
           return proxy;
         };
       },
     },
   ) as Record<string, unknown>;
-  ops.push({ tabela, op, payload });
+  ops.push({ tabela: table, op, payload });
   return proxy;
 }
 
 const admin = {
-  rpc: async (nome: string, args: Record<string, unknown>) => {
-    if (nome === "emit_event") {
-      if (args.p_event_type === "contact.phone_added") ordem.push("emit:contact.phone_added");
-      emitidos.push(args);
+  rpc: async (nameLocal: string, args: Record<string, unknown>) => {
+    if (nameLocal === "emit_event") {
+      if (args.p_event_type === "contact.phone_added") order.push("emit:contact.phone_added");
+      emittedItems.push(args);
       return { data: "evt-1", error: null };
     }
-    if (nome === "fn_upsert_wa_contact") return { data: contatoDoUpsert, error: null };
-    if (nome === "fn_upsert_wa_conversation") return { data: "conv-1", error: null };
+    if (nameLocal === "fn_upsert_wa_contact") return { data: contactOfUpsert, error: null };
+    if (nameLocal === "fn_upsert_wa_conversation") return { data: "conv-1", error: null };
     return { data: null, error: null };
   },
-  from: (tabela: string) => ({
-    select: () => chain(tabela, "select"),
-    insert: (payload: unknown) => chain(tabela, "insert", payload),
-    update: (payload: unknown) => chain(tabela, "update", payload),
+  from: (tableLocal: string) => ({
+    select: () => chain(tableLocal, "select"),
+    insert: (payload: unknown) => chain(tableLocal, "insert", payload),
+    update: (payload: unknown) => chain(tableLocal, "update", payload),
   }),
 } as never;
 
 vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
   ...(await orig<typeof import("@/lib/channels/zernio/credentials")>()),
-  // Sem retorno configurado = sem credencial: a busca do pino nem começa.
   resolveZernioCreds: vi.fn(),
 }));
 
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { ingestZernioInbound } from "@/lib/channels/zernio/ingest";
 
-const evento = (msg: Record<string, unknown> = {}) => ({
+const eventLocal = (msg: Record<string, unknown> = {}) => ({
   id: "evt_1",
   event: "message.received",
   account: { id: "acc_1" },
@@ -103,85 +97,84 @@ const evento = (msg: Record<string, unknown> = {}) => ({
     direction: "incoming",
     text: "hola",
     attachments: [],
-    sender: { phoneNumber: TELEFONE, name: "Marcelo" },
+    sender: { phoneNumber: PHONE, name: "Marcelo" },
     sentAt: "2026-08-08T01:00:00.000Z",
     ...msg,
   },
 });
 
-const ENTRADA = { organizationId: "org-1", channelSessionId: "sess-1" };
+const ENTRY = { organizationId: "org-1", channelSessionId: "sess-1" };
 
-const ganhos = () => emitidos.filter((e) => e.p_event_type === "contact.phone_added");
+const won = () => emittedItems.filter((e) => e.p_event_type === "contact.phone_added");
 
 beforeEach(() => {
   ops.length = 0;
-  ordem = [];
-  emitidos = [];
-  ficha = { id: "contact-1", phone_number: null };
-  conversaExistente = null;
-  contatoDoUpsert = "contact-1";
+  order = [];
+  emittedItems = [];
+  record = { id: "contact-1", phone_number: null };
+  conversationExisting = null;
+  contactOfUpsert = "contact-1";
 });
 
-describe("ingestão — a conversa JÁ EXISTE (a thread identifica a pessoa)", () => {
+describe("Ingestion — the conversation ALREADY EXISTS and the thread identifies the person", () => {
   beforeEach(() => {
-    conversaExistente = { id: "conv-1", contact_id: "contact-1" };
+    conversationExisting = { id: "conv-1", contact_id: "contact-1" };
   });
 
-  it("ficha VAZIA que ganha o número emite `contact.phone_added` UMA vez", async () => {
-    const r = await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
+  it("An EMPTY record gaining a number emits `contact.phone_added` ONCE", async () => {
+    const r = await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
     expect(r.status).toBe("ingested");
-    expect(ganhos()).toHaveLength(1);
-    expect(ganhos()[0]).toMatchObject({
+    expect(won()).toHaveLength(1);
+    expect(won()[0]).toMatchObject({
       p_event_type: "contact.phone_added",
       p_entity_kind: "contact",
       p_entity_id: "contact-1",
       p_organization_id: "org-1",
-      p_payload: { phone_number: canonicalPhoneBR(TELEFONE) },
+      p_payload: { phone_number: canonicalPhoneBR(PHONE) },
     });
-    // E a ficha ficou com o número: o evento descreve uma gravação que aconteceu.
-    expect(ficha.phone_number).toBe(canonicalPhoneBR(TELEFONE));
+    expect(record.phone_number).toBe(canonicalPhoneBR(PHONE));
   });
 
-  it("emite DEPOIS da gravação — a regra lê a ficha para decidir", async () => {
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
-    expect(ordem.indexOf("update:contacts")).toBeGreaterThanOrEqual(0);
-    expect(ordem.indexOf("update:contacts")).toBeLessThan(ordem.indexOf("emit:contact.phone_added"));
+  it("Emits AFTER writing because the rule reads the record to decide", async () => {
+    await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
+    expect(order.indexOf("update:contacts")).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf("update:contacts")).toBeLessThan(order.indexOf("emit:contact.phone_added"));
   });
 
-  it("ficha que JÁ tinha número NÃO emite — não é ganho, é o mesmo dado", async () => {
-    ficha = { id: "contact-1", phone_number: "+5541999990000" };
-    const r = await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
+  it("A record ALREADY holding a number does NOT emit — no new information was gained", async () => {
+    record = { id: "contact-1", phone_number: "+5541999990000" };
+    const r = await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
     expect(r.status).toBe("ingested");
-    expect(ganhos()).toHaveLength(0);
+    expect(won()).toHaveLength(0);
   });
 
-  it("CONTROLE: o evento sem telefone no payload não ganha número nem evento", async () => {
-    const semNumero = evento({ sender: { phoneNumber: null, name: "Marcelo" } });
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: semNumero });
-    expect(ganhos()).toHaveLength(0);
+  it("CONTROL: an event without a payload phone gains neither number nor event", async () => {
+    const withoutNumber = eventLocal({ sender: { phoneNumber: null, name: "Marcelo" } });
+    await ingestZernioInbound(admin, { ...ENTRY, payload: withoutNumber });
+    expect(won()).toHaveLength(0);
   });
 });
 
-describe("ingestão — contato resolvido pelo upsert (`fn_upsert_wa_contact`)", () => {
+describe("Ingestion — contact resolved by `fn_upsert_wa_contact` upsert", () => {
   beforeEach(() => {
-    contatoDoUpsert = "contact-2";
-    ficha = { id: "contact-2", phone_number: null };
+    contactOfUpsert = "contact-2";
+    record = { id: "contact-2", phone_number: null };
   });
 
-  it("a RPC não preencheu e o UPDATE completa: emite com o contato do upsert", async () => {
-    const r = await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
+  it("When RPC did not fill the number and UPDATE completes it, emits with the upsert contact", async () => {
+    const r = await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
     expect(r.status).toBe("ingested");
-    expect(ganhos()).toHaveLength(1);
-    expect(ganhos()[0]).toMatchObject({
+    expect(won()).toHaveLength(1);
+    expect(won()[0]).toMatchObject({
       p_entity_id: "contact-2",
       p_organization_id: "org-1",
-      p_payload: { phone_number: canonicalPhoneBR(TELEFONE) },
+      p_payload: { phone_number: canonicalPhoneBR(PHONE) },
     });
   });
 
-  it("ficha que já tem número NÃO emite — é o caso da RPC que preencheu (SQL)", async () => {
-    ficha = { id: "contact-2", phone_number: canonicalPhoneBR(TELEFONE) };
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
-    expect(ganhos()).toHaveLength(0);
+  it("A record already holding a number does NOT emit, including when RPC filled it in SQL", async () => {
+    record = { id: "contact-2", phone_number: canonicalPhoneBR(PHONE) };
+    await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
+    expect(won()).toHaveLength(0);
   });
 });

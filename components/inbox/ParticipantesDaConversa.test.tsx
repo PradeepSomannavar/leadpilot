@@ -7,7 +7,7 @@ import { ParticipantesDaConversa } from "./ParticipantesDaConversa";
 import { ApiError } from "@/lib/api/types";
 import { apiClient } from "@/lib/api/client";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   participantes: [] as {
     id: string;
     user_id: string;
@@ -22,127 +22,122 @@ const estado = vi.hoisted(() => ({
 
 vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
   useRealtimeChannel: (opts: { name: string; onChange: () => void }) => {
-    estado.canais.set(opts.name, opts.onChange);
+    state.canais.set(opts.name, opts.onChange);
     return { status: "subscribed", ultimaEntrega: { current: null } };
   },
 }));
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  usePermission: (acao: string) =>
-    acao === "inbox.participantes.view" ? estado.podeVerParticipantes : false,
+  usePermission: (action: string) =>
+    action === "inbox.participantes.view" ? state.podeVerParticipantes : false,
 }));
 
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
     get: vi.fn(async (url: string) => {
-      if (url.includes("/participants")) return { data: { participantes: estado.participantes } };
-      if (url === "/api/v1/team/assignable") return { data: estado.membros };
+      if (url.includes("/participants")) return { data: { participantes: state.participantes } };
+      if (url === "/api/v1/team/assignable") return { data: state.membros };
       throw new Error(`url inesperada no teste: ${url}`);
     }),
-    post: vi.fn(async (_url: string, corpo: { user_id: string }) => {
-      if (estado.erro) throw estado.erro;
-      estado.participantes = [
-        ...estado.participantes,
+    post: vi.fn(async (_url: string, body: { user_id: string }) => {
+      if (state.erro) throw state.erro;
+      state.participantes = [
+        ...state.participantes,
         {
-          id: `p-${corpo.user_id}`,
-          user_id: corpo.user_id,
+          id: `p-${body.user_id}`,
+          user_id: body.user_id,
           invited_by: "u1",
           joined_at: new Date().toISOString(),
         },
       ];
       return {};
     }),
-    delete: vi.fn(async (_url: string, corpo: { user_id: string }) => {
-      if (estado.erro) throw estado.erro;
-      estado.participantes = estado.participantes.filter((p) => p.user_id !== corpo.user_id);
+    delete: vi.fn(async (_url: string, bodyLocal: { user_id: string }) => {
+      if (state.erro) throw state.erro;
+      state.participantes = state.participantes.filter((p) => p.user_id !== bodyLocal.user_id);
       return { data: { removidos: 1 } };
     }),
   },
 }));
 
-function membro(userId: string, nome: string) {
-  return { user_id: userId, role: "agent", full_name: nome };
+function member(userId: string, nameLocal: string) {
+  return { user_id: userId, role: "agent", full_name: nameLocal };
 }
 
-function participar(userId: string) {
+function participate(userId: string) {
   return { id: `p-${userId}`, user_id: userId, invited_by: "u1", joined_at: "2026-10-21T12:00:00Z" };
 }
 
-function renderTela(podeConvidar = true, atendenteId = "u1", somenteLeitura = false) {
+function renderScreen(canInvite = true, attendantId = "u1", onlyRead = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <ParticipantesDaConversa conversationId="conv-1" podeConvidar={podeConvidar} atendenteId={atendenteId} somenteLeitura={somenteLeitura} />
+      <ParticipantesDaConversa conversationId="conv-1" podeConvidar={canInvite} atendenteId={attendantId} somenteLeitura={onlyRead} />
     </QueryClientProvider>,
   );
 }
 
-/** O gatilho do Select abre por TECLADO: o jsdom não implementa PointerEvent. */
-function abrirSeletor() {
-  const gatilho = screen.getByTestId("select-colega");
-  gatilho.focus();
-  fireEvent.keyDown(gatilho, { key: "Enter" });
+function openSelector() {
+  const trigger = screen.getByTestId("select-colega");
+  trigger.focus();
+  fireEvent.keyDown(trigger, { key: "Enter" });
 }
 
-function escolherColega(nome: string) {
-  abrirSeletor();
-  fireEvent.click(screen.getByRole("option", { name: nome }));
+function chooseColleague(nameLocal2: string) {
+  openSelector();
+  fireEvent.click(screen.getByRole("option", { name: nameLocal2 }));
 }
 
 beforeEach(() => {
-  estado.participantes = [];
-  estado.membros = [membro("u2", "Bruno"), membro("u3", "Carla")];
-  estado.erro = null;
-  estado.podeVerParticipantes = true;
-  estado.canais.clear();
+  state.participantes = [];
+  state.membros = [member("u2", "Bruno"), member("u3", "Carla")];
+  state.erro = null;
+  state.podeVerParticipantes = true;
+  state.canais.clear();
   vi.clearAllMocks();
 });
 afterEach(() => cleanup());
 
-describe("ParticipantesDaConversa — a lista no cabeçalho", () => {
-  it("uma mudança em outra aba recarrega os avatares sem reabrir a conversa", async () => {
-    estado.participantes = [participar("u2")];
-    renderTela();
+describe("ParticipantesDaConversa — header list", () => {
+  it("A change in another tab reloads avatars without reopening the conversation", async () => {
+    state.participantes = [participate("u2")];
+    renderScreen();
     await screen.findByTestId("participante-u2");
-    estado.participantes = [participar("u2"), participar("u3")];
-    estado.canais.get("participantes-da-conversa-conv-1")!();
+    state.participantes = [participate("u2"), participate("u3")];
+    state.canais.get("participantes-da-conversa-conv-1")!();
     expect(await screen.findByTestId("participante-u3")).toBeInTheDocument();
   });
-  it("mostra quem participa, com o nome cruzado pelo diretório da organização", async () => {
-    estado.participantes = [participar("u2"), participar("u3")];
-    renderTela();
+  it("Shows participants with names resolved through the organization directory", async () => {
+    state.participantes = [participate("u2"), participate("u3")];
+    renderScreen();
 
     await screen.findByTestId("participantes-do-atendimento");
-    // O nome chega pela consulta do diretório, que é uma segunda query: esperar
-    // o testid da lista não garante que ela já resolveu.
     await waitFor(() =>
       expect(screen.getByTestId("participante-u2").getAttribute("title")).toBe("Bruno"),
     );
     expect(screen.getByTestId("participante-u3").getAttribute("title")).toBe("Carla");
   });
 
-  it("sem participante e sem permissão de convidar, não desenha nada", async () => {
-    renderTela(false);
+  it("Without participants or invitation permission, renders nothing", async () => {
+    renderScreen(false);
     expect(screen.queryByTestId("participantes-do-atendimento")).toBeNull();
     expect(screen.queryByTestId("convidar-participante")).toBeNull();
   });
 
-  it("um viewer (sem inbox.participantes.view) NÃO pede a lista à rota", async () => {
-    estado.podeVerParticipantes = false;
-    renderTela(false);
+  it("A viewer without inbox.participantes.view does NOT request the route list", async () => {
+    state.podeVerParticipantes = false;
+    renderScreen(false);
 
-    // Deixa o ciclo de efeitos rodar: se a query estivesse habilitada, o `get` já
-    // teria saído. Nada é buscado — nem a lista, nem o diretório.
     await new Promise((r) => setTimeout(r, 0));
     expect(vi.mocked(apiClient.get)).not.toHaveBeenCalled();
     expect(screen.queryByTestId("participantes-do-atendimento")).toBeNull();
   });
 
-  it("o convidado (podeConvidar=false) CONTINUA pedindo a lista — o gate é a permissão", async () => {
-    estado.participantes = [participar("u2")];
-    renderTela(false);
+  it("An invited user with podeConvidar=false STILL requests the list — permission is the gate", async () => {
+    state.participantes = [participate("u2")];
+    renderScreen(false);
 
     await screen.findByTestId("participantes-do-atendimento");
     expect(vi.mocked(apiClient.get)).toHaveBeenCalledWith(
@@ -151,71 +146,69 @@ describe("ParticipantesDaConversa — a lista no cabeçalho", () => {
   });
 });
 
-describe("ParticipantesDaConversa — remoção e saída", () => {
-  it("o responsável remove pela tela e o avatar sai após reler o servidor", async () => {
-    estado.participantes = [participar("u2")];
-    renderTela();
-    const gatilho = await screen.findByRole("button", { name: /Who is participating in this conversation: Bruno/ });
-    fireEvent.keyDown(gatilho, { key: "Enter" });
+describe("ParticipantesDaConversa — removal and leaving", () => {
+  it("The owner removes through the screen and the avatar leaves after rereading the server", async () => {
+    state.participantes = [participate("u2")];
+    renderScreen();
+    const triggerLocal = await screen.findByRole("button", { name: /Who is participating in this conversation: Bruno/ });
+    fireEvent.keyDown(triggerLocal, { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove participant" }));
     await waitFor(() => expect(screen.queryByTestId("participante-u2")).toBeNull());
     expect(apiClient.delete).toHaveBeenCalledWith("/api/v1/conversations/conv-1/participants", { user_id: "u2" });
   });
 
-  it("a convidada pode sair, mas não recebe remoção de outra colega", async () => {
-    estado.participantes = [participar("u2"), participar("u3")];
-    renderTela(false, "u2");
-    const gatilho = await screen.findByRole("button", { name: /Who is participating in this conversation: Bruno/ });
+  it("An invited user may leave but cannot remove another colleague", async () => {
+    state.participantes = [participate("u2"), participate("u3")];
+    renderScreen(false, "u2");
+    const triggerLocal2 = await screen.findByRole("button", { name: /Who is participating in this conversation: Bruno/ });
     expect(screen.queryByRole("button", { name: /Who is participating in this conversation: Carla/ })).toBeNull();
-    fireEvent.keyDown(gatilho, { key: "Enter" });
+    fireEvent.keyDown(triggerLocal2, { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Leave conversation" }));
     await waitFor(() => expect(screen.queryByTestId("participante-u2")).toBeNull());
   });
 
-  it("suporte somente leitura vê os nomes sem botão de convite ou remoção", async () => {
-    estado.participantes = [participar("u2")];
-    renderTela(true, "u1", true);
+  it("Read-only support sees names without invitation or removal buttons", async () => {
+    state.participantes = [participate("u2")];
+    renderScreen(true, "u1", true);
     await screen.findByTestId("participante-u2");
     expect(screen.queryByTestId("convidar-participante")).toBeNull();
     expect(screen.queryByRole("button", { name: /Who is participating in this conversation:/ })).toBeNull();
   });
 });
 
-describe("ParticipantesDaConversa — o convite", () => {
-  it("o convite chama a API e a LISTA ATUALIZA com o convidado", async () => {
+describe("ParticipantesDaConversa — invitation", () => {
+  it("Invitation calls the API and the LIST UPDATES with the invitee", async () => {
     const user = userEvent.setup();
-    estado.participantes = [participar("u2")];
-    renderTela();
+    state.participantes = [participate("u2")];
+    renderScreen();
 
     await user.click(screen.getByTestId("convidar-participante"));
-    // Quem já participa não é alvo de novo convite: a opção fica desabilitada.
-    abrirSeletor();
+    openSelector();
     expect(screen.getByRole("option", { name: /Bruno/ })).toHaveAttribute("aria-disabled", "true");
 
-    escolherColega("Carla");
+    chooseColleague("Carla");
     await user.click(screen.getByTestId("confirmar-convite"));
 
     expect(vi.mocked(apiClient.post)).toHaveBeenCalledWith(
       "/api/v1/conversations/conv-1/participants",
       { user_id: "u3" },
     );
-    // A lista do cabeçalho passa a incluir a convidada: prova a invalidação.
     expect((await screen.findByTestId("participante-u3")).getAttribute("title")).toBe("Carla");
   });
 
-  it("o erro da API aparece na tela, no texto que o servidor traduziu", async () => {
+  it("The API error appears on screen using server-translated text", async () => {
     const user = userEvent.setup();
-    estado.erro = new ApiError(
+    state.erro = new ApiError(
       403,
       "forbidden_role",
       undefined,
       "req-1",
       "Solo el responsable de la conversación o un gestor puede invitar a colegas.",
     );
-    renderTela();
+    renderScreen();
 
     await user.click(screen.getByTestId("convidar-participante"));
-    escolherColega("Carla");
+    chooseColleague("Carla");
     await user.click(screen.getByTestId("confirmar-convite"));
 
     expect(
@@ -225,16 +218,16 @@ describe("ParticipantesDaConversa — o convite", () => {
     ).toBeTruthy();
   });
 
-  it("quem já participa aparece marcado no seletor (a resposta que o GET já dá)", async () => {
+  it("Existing participants appear checked in the selector using the GET response", async () => {
     const user = userEvent.setup();
-    estado.participantes = [participar("u3")];
-    renderTela();
+    state.participantes = [participate("u3")];
+    renderScreen();
 
     await user.click(screen.getByTestId("convidar-participante"));
-    abrirSeletor();
-    const jaParticipa = screen.getByRole("option", { name: /Carla/ });
-    expect(jaParticipa).toHaveAttribute("aria-disabled", "true");
-    expect(jaParticipa.textContent).toContain("Already participating");
+    openSelector();
+    const alreadyParticipates = screen.getByRole("option", { name: /Carla/ });
+    expect(alreadyParticipates).toHaveAttribute("aria-disabled", "true");
+    expect(alreadyParticipates.textContent).toContain("Already participating");
     expect(screen.getByRole("option", { name: /Bruno/ })).not.toHaveAttribute(
       "aria-disabled",
       "true",

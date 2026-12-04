@@ -4,17 +4,17 @@ import { TAMANHO_MAXIMO_DO_SOM, TIPOS_DE_AUDIO_ACEITOS } from "@/lib/notificatio
 
 import { lastLine, sql } from "./gov-helpers";
 
-describe("org-sounds — o bucket que os sons supõem", () => {
-  it("existe PRIVADO, com o teto e os tipos da lib", () => {
-    const linha = lastLine(
+describe("org-sounds — the bucket that sounds represent", () => {
+  it("there is PRIVATE, with the ceiling and types of the lib", () => {
+    const row = lastLine(
       sql(`select public::text || '|' || file_size_limit::text || '|' ||
                   coalesce(array_to_string(allowed_mime_types, ','), 'NULO')
              from storage.buckets where id = 'org-sounds';`),
     );
-    expect(linha).toBe(`false|${TAMANHO_MAXIMO_DO_SOM}|${TIPOS_DE_AUDIO_ACEITOS.join(",")}`);
+    expect(row).toBe(`false|${TAMANHO_MAXIMO_DO_SOM}|${TIPOS_DE_AUDIO_ACEITOS.join(",")}`);
   });
 
-  it("NENHUMA policy de storage.objects nomeia o bucket", () => {
+  it("NO storage.objects policy names the bucket", () => {
     const policies = lastLine(
       sql(`select coalesce(string_agg(policyname, ',' order by policyname), 'NENHUMA')
              from pg_policies

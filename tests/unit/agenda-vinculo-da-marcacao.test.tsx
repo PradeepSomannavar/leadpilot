@@ -3,72 +3,72 @@ import { describe, expect, it } from "vitest";
 
 import { SEM_VINCULO, useVinculoDaMarcacao } from "@/lib/agenda/vinculo-da-marcacao";
 
-const CLIENTE = { contact: "c-da-conversa", conversation: "conv-1" };
-const OUTRO = { contact: "c-escolhido-a-mao", conversation: "" };
+const CUSTOMER = { contact: "c-da-conversa", conversation: "conv-1" };
+const OTHER = { contact: "c-escolhido-a-mao", conversation: "" };
 
-describe("o painel de marcação e o cliente que ele mostra", () => {
-  it("CONTROLE: sem rota e sem escolha, nasce vazio — é o estado neutro", () => {
+describe("the marking panel and the customer it shows", () => {
+  it("CONTROL: without a route and without a choice, it is born empty — it is the neutral state", () => {
     const { result } = renderHook(() => useVinculoDaMarcacao());
     expect(result.current.vinculo).toEqual(SEM_VINCULO);
   });
 
-  it("⛔ (a) SEM contexto na rota, abrir não traz o cliente da vez anterior", () => {
+  it("⛔ (a) WITHOUT context in the route, opening does not bring the customer from the previous time", () => {
     const { result } = renderHook(() => useVinculoDaMarcacao());
-    // A pessoa escolheu um cliente à mão numa abertura...
-    act(() => result.current.escolher(OUTRO));
-    expect(result.current.vinculo).toEqual(OUTRO);
-    // ...fechou sem confirmar, e abriu de novo pelo "Novo agendamento".
+
+    act(() => result.current.escolher(OTHER));
+    expect(result.current.vinculo).toEqual(OTHER);
+
     act(() => result.current.reiniciar());
     expect(result.current.vinculo).toEqual(SEM_VINCULO);
   });
 
-  it("⛔ (b) VINDO DO INBOX, o cliente sobrevive a fechar o painel e reabrir", () => {
+  it("⛔ (b) COMING FROM THE INBOX, the customer survives closing the panel and reopening", () => {
     const { result } = renderHook(() => useVinculoDaMarcacao());
-    let abriuSozinho = false;
+    let openedAlone = false;
     act(() => {
-      abriuSozinho = result.current.registrarRota(CLIENTE);
+      openedAlone = result.current.registrarRota(CUSTOMER);
     });
-    expect(abriuSozinho).toBe(true);
-    expect(result.current.vinculo).toEqual(CLIENTE);
+    expect(openedAlone).toBe(true);
+    expect(result.current.vinculo).toEqual(CUSTOMER);
 
-    act(() => result.current.reiniciar()); // fechou
-    expect(result.current.vinculo).toEqual(CLIENTE);
-    act(() => result.current.reiniciar()); // reabriu
-    expect(result.current.vinculo).toEqual(CLIENTE);
+    act(() => result.current.reiniciar());
+    expect(result.current.vinculo).toEqual(CUSTOMER);
+    act(() => result.current.reiniciar());
+    expect(result.current.vinculo).toEqual(CUSTOMER);
   });
 
-  it("⛔ (c) o DEFEITO RELATADO: ir para a Agenda pelo menu apaga o cliente da conversa", () => {
+  it("⛔ (c) REPORTED DEFECT: going to the Agenda via the menu deletes the customer from the conversation", () => {
     const { result } = renderHook(() => useVinculoDaMarcacao());
     act(() => {
-      result.current.registrarRota(CLIENTE);
+      result.current.registrarRota(CUSTOMER);
     });
-    let abriuSozinho = true;
+    let openedAlone = true;
     act(() => {
-      abriuSozinho = result.current.registrarRota(SEM_VINCULO);
+      openedAlone = result.current.registrarRota(SEM_VINCULO);
     });
-    // A rota sem cliente NÃO é pedido para marcar: o painel não abre sozinho.
-    expect(abriuSozinho).toBe(false);
+
+    expect(openedAlone).toBe(false);
     act(() => result.current.reiniciar());
     expect(result.current.vinculo).toEqual(SEM_VINCULO);
   });
 
-  it("a rota perder o contexto não apaga o que está sendo preenchido", () => {
-    // Com o painel ABERTO, `registrarRota` sem cliente só registra: apagar o
-    // campo embaixo da mão de quem digita seria trocar um defeito por outro.
+  it("the route losing context does not erase what is being filled in", () => {
+
+
     const { result } = renderHook(() => useVinculoDaMarcacao());
-    act(() => result.current.escolher(OUTRO));
+    act(() => result.current.escolher(OTHER));
     act(() => {
       result.current.registrarRota(SEM_VINCULO);
     });
-    expect(result.current.vinculo).toEqual(OUTRO);
+    expect(result.current.vinculo).toEqual(OTHER);
   });
 
-  it("o que a rota traz VENCE o que sobrou — chegar pelo Inbox troca o cliente", () => {
+  it("what the route brings WIN what’s left — arriving via Inbox changes the customer", () => {
     const { result } = renderHook(() => useVinculoDaMarcacao());
-    act(() => result.current.escolher(OUTRO));
+    act(() => result.current.escolher(OTHER));
     act(() => {
-      result.current.registrarRota(CLIENTE);
+      result.current.registrarRota(CUSTOMER);
     });
-    expect(result.current.vinculo).toEqual(CLIENTE);
+    expect(result.current.vinculo).toEqual(CUSTOMER);
   });
 });

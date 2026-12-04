@@ -1,8 +1,8 @@
-/** Capacidades de ORGANIZAR A OPERAÇÃO — a casa onde o atendimento acontece: */
+
 import { declararTools } from "./tipos";
 
 export const TOOLS_OPERACAO = declararTools([
-  // ---- funil e etapas ----
+
   {
     name: "crm_list_stages",
     category: "read",
@@ -47,7 +47,7 @@ export const TOOLS_OPERACAO = declararTools([
     apenasHumano: true,
   },
 
-  // ---- marcadores ----
+
   {
     name: "crm_list_tags",
     category: "read",
@@ -59,7 +59,7 @@ export const TOOLS_OPERACAO = declararTools([
     pacotes: ["organizar", "atender"],
   },
 
-  // ---- respostas prontas ----
+
   {
     name: "crm_list_message_templates",
     category: "read",
@@ -81,7 +81,7 @@ export const TOOLS_OPERACAO = declararTools([
     pacotes: ["atender", "organizar"],
   },
 
-  // ---- entradas automáticas de contatos ----
+
   {
     name: "crm_list_webhook_sources",
     category: "read",
@@ -125,7 +125,7 @@ export const TOOLS_OPERACAO = declararTools([
     apenasHumano: true,
   },
 
-  // ---- regras automáticas ----
+
   {
     name: "crm_list_automation_rules",
     category: "read",
@@ -158,7 +158,7 @@ export const TOOLS_OPERACAO = declararTools([
     apenasHumano: true,
   },
 
-  // ---- time ----
+
   {
     name: "crm_list_team_members",
     category: "read",

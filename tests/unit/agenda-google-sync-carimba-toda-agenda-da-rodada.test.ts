@@ -17,11 +17,11 @@ vi.mock("@/lib/agenda/google/sync-executor", () => ({
   tokenForConnection: vi.fn(),
 }));
 vi.mock("@/lib/agenda/google/membros", () => ({
-  apenasDeMembrosAtivos: vi.fn(async (_db, rows) => rows),
+  apenasDeMembrosAtivos: vi.fn(async (dbLocal, rows) => rows),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-type Linha = {
+type Row = {
   id: string;
   external_calendar_id: string;
   counts_for_conflicts: boolean;
@@ -38,13 +38,13 @@ const connection = {
   calendar_selection_revision: "1",
 };
 
-let linhas: Linha[];
-let vinculada: boolean;
+let rowsLocal: Row[];
+let linked: boolean;
 
-function agenda(
+function calendar(
   id: string,
-  extra: Partial<Linha> = {},
-): Linha {
+  extra: Partial<Row> = {},
+): Row {
   return {
     id,
     external_calendar_id: id,
@@ -56,21 +56,21 @@ function agenda(
   };
 }
 
-/** As 5 agendas da #2314: quatro que só bloqueiam horário e uma que também é destino. */
-function rodadaDe5(): Linha[] {
+
+function roundOf5(): Row[] {
   return [
-    agenda("bloqueio-1"),
-    agenda("bloqueio-2"),
-    agenda("bloqueio-3"),
-    agenda("bloqueio-4"),
-    agenda("destino", { is_destination: true }),
+    calendar("bloqueio-1"),
+    calendar("bloqueio-2"),
+    calendar("bloqueio-3"),
+    calendar("bloqueio-4"),
+    calendar("destino", { is_destination: true }),
   ];
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vinculada = true;
-  linhas = rodadaDe5();
+  linked = true;
+  rowsLocal = roundOf5();
   vi.mocked(syncCalendar).mockResolvedValue("complete");
   const db = {
     from: (table: string) => {
@@ -79,19 +79,19 @@ beforeEach(() => {
       const filters: Record<string, unknown> = {};
       const execute = () => {
         if (patch && table === "calendar_connection_calendars") {
-          const row = linhas.find((l) => l.id === filters.id);
+          const row = rowsLocal.find((l) => l.id === filters.id);
           if (row) Object.assign(row, patch);
           return { data: null, error: null };
         }
         if (patch) return { data: null, error: null };
         if (table === "calendar_connections") return { data: [connection], error: null };
         if (table === "calendar_google_reconcilable_appointments")
-          return { data: vinculada ? [{ id: "vinculo" }] : [], error: null };
+          return { data: linked ? [{ id: "vinculo" }] : [], error: null };
         if (projection === "catalog_checked_at")
           return { data: [{ catalog_checked_at: new Date().toISOString() }], error: null };
         if (projection.startsWith("id,external_calendar_id"))
           return {
-            data: linhas.filter((l) => Date.parse(l.sync_next_attempt_at) <= Date.now()),
+            data: rowsLocal.filter((l) => Date.parse(l.sync_next_attempt_at) <= Date.now()),
             error: null,
           };
         return { data: [], error: null };
@@ -112,7 +112,7 @@ beforeEach(() => {
           return q;
         },
         limit: async () => execute(),
-        then: (resolve: (value: unknown) => void) => resolve(execute()),
+        then: (resolves: (value: unknown) => void) => resolves(execute()),
       };
       return q;
     },
@@ -120,110 +120,110 @@ beforeEach(() => {
   vi.mocked(createAdminClient).mockReturnValue(db as never);
 });
 
-const rodar = async () => {
+const run = async () => {
   const req = new NextRequest("http://local/cron", {
     headers: { authorization: "Bearer cron" },
   });
   return GET(req);
 };
 
-it("toda agenda que a rodada leu ganha o próprio last_sync_at — inclusive as que só bloqueiam", async () => {
-  expect((await rodar()).status).toBe(200);
+it("every agenda that the round read gets its own last_sync_at — including those that only block", async () => {
+  expect((await run()).status).toBe(200);
   expect(refreshCatalog).not.toHaveBeenCalled();
   expect(syncCalendar).toHaveBeenCalledTimes(5);
-  // A regressão da #2314: as quatro de bloqueio ficavam nulas e a tela dizia
-  // "Ainda não sincronizada".
-  expect(linhas.filter((l) => l.last_sync_at === null).map((l) => l.id)).toEqual([]);
-  expect(linhas.filter((l) => l.is_destination).map((l) => l.id)).toEqual(["destino"]);
-  expect(linhas.every((l) => typeof l.last_sync_at === "string")).toBe(true);
+
+
+  expect(rowsLocal.filter((l) => l.last_sync_at === null).map((l) => l.id)).toEqual([]);
+  expect(rowsLocal.filter((l) => l.is_destination).map((l) => l.id)).toEqual(["destino"]);
+  expect(rowsLocal.every((l) => typeof l.last_sync_at === "string")).toBe(true);
 });
 
-it("agenda que a rodada não leu (nem fonte, nem destino, sem vínculo) não ganha carimbo", async () => {
-  linhas = [agenda("ociosa", { counts_for_conflicts: false, is_destination: false })];
-  vinculada = false;
-  expect((await rodar()).status).toBe(200);
+it("agenda that the round did not read (neither source nor destination, no link) does not receive a stamp", async () => {
+  rowsLocal = [calendar("ociosa", { counts_for_conflicts: false, is_destination: false })];
+  linked = false;
+  expect((await run()).status).toBe(200);
   expect(syncCalendar).not.toHaveBeenCalled();
-  expect(linhas[0]!.last_sync_at).toBeNull();
-  // Continua remarcada para depois, como já era.
-  expect(Date.parse(String(linhas[0]!.sync_next_attempt_at))).toBeGreaterThan(Date.now());
+  expect(rowsLocal[0]!.last_sync_at).toBeNull();
+
+  expect(Date.parse(String(rowsLocal[0]!.sync_next_attempt_at))).toBeGreaterThan(Date.now());
 });
 
-it("busy não carimba: a rodada não leu essa agenda", async () => {
+it("busy does not stamp: the round did not read this agenda", async () => {
   vi.mocked(syncCalendar).mockResolvedValue("busy");
-  expect((await rodar()).status).toBe(200);
-  expect(linhas.filter((l) => l.last_sync_at !== null)).toEqual([]);
+  expect((await run()).status).toBe(200);
+  expect(rowsLocal.filter((l) => l.last_sync_at !== null)).toEqual([]);
 });
 
-it("failed não carimba: quem não terminou é a sync_error da própria linha que conta", async () => {
+it("failed does not stamp: whoever did not finish is the sync_error of the line itself that counts", async () => {
   vi.mocked(syncCalendar).mockResolvedValue("failed");
-  expect((await rodar()).status).toBe(200);
-  expect(linhas.filter((l) => l.last_sync_at !== null)).toEqual([]);
+  expect((await run()).status).toBe(200);
+  expect(rowsLocal.filter((l) => l.last_sync_at !== null)).toEqual([]);
 });
 
-it("partial carimba: a leitura avançou um checkpoint do ciclo", async () => {
+it("partial stamp: reading has advanced a cycle checkpoint", async () => {
   vi.mocked(syncCalendar).mockResolvedValue("partial");
-  expect((await rodar()).status).toBe(200);
-  expect(linhas.filter((l) => l.last_sync_at === null).map((l) => l.id)).toEqual([]);
+  expect((await run()).status).toBe(200);
+  expect(rowsLocal.filter((l) => l.last_sync_at === null).map((l) => l.id)).toEqual([]);
 });
 
-it("só atualiza a última sincronização depois de gravar a página do compromisso vinculado", async () => {
-  const { syncCalendar: executarSincronizacao } =
+it("only updates the last sync after saving the linked appointment page", async () => {
+  const { syncCalendar: runSync } =
     await vi.importActual<{ syncCalendar: typeof syncCalendar }>(
       "@/lib/agenda/google/calendar-executor",
     );
-  const anterior = "2026-09-01T00:00:00Z";
-  const calendario = {
+  const previous = "2026-09-01T00:00:00Z";
+  const calendarLocal = {
     id: "10000000-0000-4000-8000-000000000003",
     organization_id: connection.organization_id,
     connection_id: connection.id,
     external_calendar_id: "agenda-google",
     time_zone: "America/Sao_Paulo",
-    claim: { token: "10000000-0000-4000-8000-000000000004", epoch: "1", lease_until: anterior },
+    claim: { token: "10000000-0000-4000-8000-000000000004", epoch: "1", lease_until: previous },
     sync_cursor: {
       generation: "10000000-0000-4000-8000-000000000005",
       mode: "full",
       base_sync_token: null,
       page_token: null,
-      window_start: anterior,
+      window_start: previous,
       window_end: "2026-12-01T00:00:00Z",
     },
   };
-  linhas = [agenda(calendario.id, {
-    external_calendar_id: calendario.external_calendar_id,
-    last_sync_at: anterior,
+  rowsLocal = [calendar(calendarLocal.id, {
+    external_calendar_id: calendarLocal.external_calendar_id,
+    last_sync_at: previous,
   })];
-  const vinculados = {
-    select: () => vinculados,
-    eq: () => vinculados,
+  const linkedLocal = {
+    select: () => linkedLocal,
+    eq: () => linkedLocal,
     in: async () => ({ data: [{ id: "compromisso", google_event_id: "evento" }], error: null }),
   };
-  const bancoDaPagina = {
-    from: () => vinculados,
-    rpc: vi.fn(async (nome: string, args: Record<string, unknown>) => {
-      if (nome === "fn_google_calendar_page_batch")
-        return { data: { ...calendario, sync_cursor: null }, error: null };
-      return { data: args.p_action === "claim" ? calendario : true, error: null };
+  const databaseOfPage = {
+    from: () => linkedLocal,
+    rpc: vi.fn(async (name: string, args: Record<string, unknown>) => {
+      if (name === "fn_google_calendar_page_batch")
+        return { data: { ...calendarLocal, sync_cursor: null }, error: null };
+      return { data: args.p_action === "claim" ? calendarLocal : true, error: null };
     }),
   };
-  const transporte = vi.fn(async () => Response.json({
+  const transport = vi.fn(async () => Response.json({
     items: [{ id: "evento" }],
     nextSyncToken: "proxima-leitura",
   }));
   vi.mocked(tokenForConnection).mockResolvedValue("token-sintetico");
   vi.mocked(reconcileAppointment).mockResolvedValueOnce("busy").mockResolvedValueOnce("processed");
-  vi.mocked(syncCalendar).mockImplementation((_db, org, id) =>
-    executarSincronizacao(bancoDaPagina as never, org, id, transporte),
+  vi.mocked(syncCalendar).mockImplementation((dbLocal, org, id) =>
+    runSync(databaseOfPage as never, org, id, transport),
   );
 
-  expect((await rodar()).status).toBe(200);
+  expect((await run()).status).toBe(200);
   expect(reconcileAppointment).toHaveBeenCalledTimes(1);
-  expect(bancoDaPagina.rpc.mock.calls.map(([nome, args]) => args.p_action ?? nome))
+  expect(databaseOfPage.rpc.mock.calls.map(([name, args]) => args.p_action ?? name))
     .toEqual(["claim", "renew", "release"]);
   expect(audit).toHaveBeenCalledWith(expect.objectContaining({ metadata: { direcao: "volta", calendarios: 1 } }));
-  expect(linhas[0]!.last_sync_at).toBe(anterior);
+  expect(rowsLocal[0]!.last_sync_at).toBe(previous);
 
-  expect((await rodar()).status).toBe(200);
+  expect((await run()).status).toBe(200);
   expect(reconcileAppointment).toHaveBeenCalledTimes(2);
-  expect(bancoDaPagina.rpc).toHaveBeenCalledWith("fn_google_calendar_page_batch", expect.anything());
-  expect(Date.parse(linhas[0]!.last_sync_at!)).toBeGreaterThan(Date.parse(anterior));
+  expect(databaseOfPage.rpc).toHaveBeenCalledWith("fn_google_calendar_page_batch", expect.anything());
+  expect(Date.parse(rowsLocal[0]!.last_sync_at!)).toBeGreaterThan(Date.parse(previous));
 });

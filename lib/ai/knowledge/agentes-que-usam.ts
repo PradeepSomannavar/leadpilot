@@ -1,4 +1,4 @@
-/** QUEM CONSULTA O ACERVO — a pergunta por trás do selo "Consultado por". */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -9,31 +9,25 @@ export interface AgenteQueUsa {
   materiais: string[];
 }
 
-/**
- * `!ai_agents_published_version_id_fkey` não é enfeite: sem o nome da FK o
- * PostgREST responde PGRST201 e a tela inteira vira "nenhum assistente ainda". …
- */
+
 export const COLUNAS_AGENTES_QUE_USAM =
   "id, name, versao_publicada:ai_agent_versions!ai_agents_published_version_id_fkey(id, knowledge_source_ids)";
 
-interface LinhaAgenteQueUsa {
+interface UsingAgentRow {
   id: string;
   name: string;
   versao_publicada: { id: string; knowledge_source_ids: string[] | null } | null;
 }
 
-/**
- * Só quem TEM versão publicada com material entra: a tela usa esta lista para
- * responder "se eu arquivar este material, quem para de saber dele?" — agente …
- */
-export function montarAgentesQueUsam(linhas: LinhaAgenteQueUsa[]): AgenteQueUsa[] {
-  return linhas
-    .map((linha) => ({
-      id: linha.id,
-      nome: linha.name,
-      materiais: linha.versao_publicada?.knowledge_source_ids ?? [],
+
+export function montarAgentesQueUsam(rows: UsingAgentRow[]): AgenteQueUsa[] {
+  return rows
+    .map((row) => ({
+      id: row.id,
+      nome: row.name,
+      materiais: row.versao_publicada?.knowledge_source_ids ?? [],
     }))
-    .filter((agente) => agente.materiais.length > 0);
+    .filter((agent) => agent.materiais.length > 0);
 }
 
 export async function listarAgentesQueUsam(
@@ -59,7 +53,7 @@ export async function listarAgentesQueUsam(
   }
 
   return {
-    agentes: montarAgentesQueUsam((data ?? []) as unknown as LinhaAgenteQueUsa[]),
+    agentes: montarAgentesQueUsam((data ?? []) as unknown as UsingAgentRow[]),
     erro: null,
   };
 }

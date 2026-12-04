@@ -4,21 +4,21 @@ import { GOV_AGENT_A, GOV_CONV_CLAIM, GOV_CONV_UNASSIGNED, GOV_ORG, seedGov, sql
 
 const KINDS = ["jev_pedido_de_humano", "jev_parar_de_receber"] as const;
 
-function abrir(kind: string, conversa: string): void {
+function open(kind: string, conversation: string): void {
   sql(`insert into public.agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
-       values ('${GOV_ORG}', '${kind}', 'warn', 'Um cliente parece pedir', 'corpo', 'conversation', '${conversa}');`);
+       values ('${GOV_ORG}', '${kind}', 'warn', 'Um cliente parece pedir', 'corpo', 'conversation', '${conversation}');`);
 }
 
-/** `kind=status` (e `+fim` quando `resolved_at` foi preenchido), em ordem de kind. */
-function avisosDa(conversa: string): string[] {
-  const saida = sql(`select kind || '=' || status || case when resolved_at is not null then '+fim' else '' end
+
+function noticesOf(conversation: string): string[] {
+  const output = sql(`select kind || '=' || status || case when resolved_at is not null then '+fim' else '' end
                        from public.agent_inbox_items
-                      where organization_id = '${GOV_ORG}' and ref_id = '${conversa}'
+                      where organization_id = '${GOV_ORG}' and ref_id = '${conversation}'
                       order by kind;`);
-  return saida === "" ? [] : saida.split("\n");
+  return output === "" ? [] : output.split("\n");
 }
 
-function limpar(): void {
+function clear(): void {
   sql(`delete from public.agent_inbox_items where organization_id = '${GOV_ORG}';
        update public.conversations set assigned_to_user_id = null, assignee_kind = null, status = 'open'
         where id in ('${GOV_CONV_UNASSIGNED}', '${GOV_CONV_CLAIM}');
@@ -27,41 +27,41 @@ function limpar(): void {
 
 beforeAll(() => seedGov());
 
-describe("o aviso do Jev na Central", () => {
-  it("o banco aceita os dois kinds — e segue recusando um inventado", () => {
-    limpar();
-    for (const kind of KINDS) abrir(kind, GOV_CONV_UNASSIGNED);
-    expect(avisosDa(GOV_CONV_UNASSIGNED)).toEqual(["jev_parar_de_receber=open", "jev_pedido_de_humano=open"]);
-    expect(() => abrir("jev_pedido_inventado", GOV_CONV_UNASSIGNED)).toThrow(/agent_inbox_items_kind_check/);
+describe("Jev's warning at Central", () => {
+  it("the bank accepts both types — and continues to refuse an invented one", () => {
+    clear();
+    for (const kind of KINDS) open(kind, GOV_CONV_UNASSIGNED);
+    expect(noticesOf(GOV_CONV_UNASSIGNED)).toEqual(["jev_parar_de_receber=open", "jev_pedido_de_humano=open"]);
+    expect(() => open("jev_pedido_inventado", GOV_CONV_UNASSIGNED)).toThrow(/agent_inbox_items_kind_check/);
   });
 
-  it("uma pessoa assume a conversa: o aviso de falar com uma pessoa DELA fecha; o de parar de receber, o handoff e a vizinha ficam", () => {
-    limpar();
-    for (const kind of KINDS) abrir(kind, GOV_CONV_UNASSIGNED);
-    abrir("handoff", GOV_CONV_UNASSIGNED);
-    abrir("jev_pedido_de_humano", GOV_CONV_CLAIM);
+  it("one person takes over the conversation: the warning about talking to one of HER person closes; stop receiving, the handoff and the neighbor are", () => {
+    clear();
+    for (const kind of KINDS) open(kind, GOV_CONV_UNASSIGNED);
+    open("handoff", GOV_CONV_UNASSIGNED);
+    open("jev_pedido_de_humano", GOV_CONV_CLAIM);
 
     sql(`update public.conversations
             set assigned_to_user_id = '${GOV_AGENT_A}', assignee_kind = 'user', status = 'claimed'
           where id = '${GOV_CONV_UNASSIGNED}';`);
 
-    expect(avisosDa(GOV_CONV_UNASSIGNED)).toEqual([
+    expect(noticesOf(GOV_CONV_UNASSIGNED)).toEqual([
       "handoff=open",
       "jev_parar_de_receber=open",
       "jev_pedido_de_humano=resolved+fim",
     ]);
-    expect(avisosDa(GOV_CONV_CLAIM)).toEqual(["jev_pedido_de_humano=open"]);
+    expect(noticesOf(GOV_CONV_CLAIM)).toEqual(["jev_pedido_de_humano=open"]);
   });
 
-  it("a conversa encerrada fecha o aviso; a IA seguir atendendo não fecha nada", () => {
-    limpar();
-    abrir("jev_parar_de_receber", GOV_CONV_CLAIM);
+  it("the closed conversation closes the warning; the AI continuing to respond does not close anything", () => {
+    clear();
+    open("jev_parar_de_receber", GOV_CONV_CLAIM);
 
-    // A IA continua com a conversa: ninguém assumiu, o aviso segue valendo.
+
     sql(`update public.conversations set status = 'ai_handling' where id = '${GOV_CONV_CLAIM}';`);
-    expect(avisosDa(GOV_CONV_CLAIM)).toEqual(["jev_parar_de_receber=open"]);
+    expect(noticesOf(GOV_CONV_CLAIM)).toEqual(["jev_parar_de_receber=open"]);
 
     sql(`update public.conversations set status = 'closed' where id = '${GOV_CONV_CLAIM}';`);
-    expect(avisosDa(GOV_CONV_CLAIM)).toEqual(["jev_parar_de_receber=resolved+fim"]);
+    expect(noticesOf(GOV_CONV_CLAIM)).toEqual(["jev_parar_de_receber=resolved+fim"]);
   });
 });

@@ -10,76 +10,74 @@ import { canalAceitaTextoLivreAgora } from "@/lib/channels/janela";
 
 import { decidirRemetenteDoLembrete, type CanalDoLembrete } from "./remetente-do-lembrete";
 
-const agora = new Date("2026-10-29T12:00:00Z");
-const ha10min = new Date("2026-10-29T11:50:00Z").toISOString();
+const now = new Date("2026-10-29T12:00:00Z");
+const tenMinutesAgo = new Date("2026-10-29T11:50:00Z").toISOString();
 
-const PROVIDERS_QUE_ALCANCAM_O_APARELHO: readonly string[] = PROVIDERS_DE_TELEFONE;
+const DEVICE_ACCESS_PROVIDERS: readonly string[] = PROVIDERS_DE_TELEFONE;
 
-/** O canal do destino por TELEFONE: o endereço do contato é um número. */
-const PROVIDER_DE_APARELHO = PROVIDERS_DE_TELEFONE[0] as string;
+const DEVICE_PROVIDER = PROVIDERS_DE_TELEFONE[0] as string;
 
-/** O canal SOCIAL: entrega mensagem, mas o endereço de lá não é um telefone. */
 const PROVIDER_SOCIAL = PROVIDERS_DE_MENSAGEM.find(
-  (p) => !PROVIDERS_QUE_ALCANCAM_O_APARELHO.includes(p),
+  (p) => !DEVICE_ACCESS_PROVIDERS.includes(p),
 ) as string;
 
-function canal(id: string, provider: string): CanalDoLembrete {
+function channel(id: string, provider: string): CanalDoLembrete {
   return {
     id,
     provider,
     status: "WORKING",
     archived_at: null,
     metadata: null,
-    lastInboundAt: ha10min,
+    lastInboundAt: tenMinutesAgo,
   };
 }
 
-const doTelefone = canal("c-telefone", PROVIDER_DE_APARELHO);
-const social = canal("c-social", PROVIDER_SOCIAL);
+const fromPhone = channel("c-telefone", DEVICE_PROVIDER);
+const social = channel("c-social", PROVIDER_SOCIAL);
 
-describe("lembrete escolhe o canal do contato (#2594)", () => {
-  it("a matriz oferece um canal de telefone e um social, os dois elegíveis (guarda do cenário)", () => {
-    expect(PROVIDERS_QUE_ALCANCAM_O_APARELHO).toContain(doTelefone.provider);
-    expect(PROVIDERS_QUE_ALCANCAM_O_APARELHO).not.toContain(social.provider);
-    expect(transportaMensagem(doTelefone.provider)).toBe(true);
+describe("the reminder chooses the contact's channel (#2594)", () => {
+  it("the matrix offers an eligible phone channel and an eligible social channel (scenario guard)", () => {
+    expect(DEVICE_ACCESS_PROVIDERS).toContain(fromPhone.provider);
+    expect(DEVICE_ACCESS_PROVIDERS).not.toContain(social.provider);
+    expect(transportaMensagem(fromPhone.provider)).toBe(true);
     expect(transportaMensagem(social.provider)).toBe(true);
   });
 
-  it("com telefone, escolhe o canal de telefone (WhatsApp) mesmo com social elegível", () => {
-    const r = decidirRemetenteDoLembrete([social, doTelefone], null, agora, "5541999999999");
+  it("with a phone, chooses the phone channel (WhatsApp) even with eligible social", () => {
+    const r = decidirRemetenteDoLembrete([social, fromPhone], null, now, "5541999999999");
     expect(r.canal?.id).toBe("c-telefone");
     expect(r.motivo).toBeNull();
   });
 
-  it("sem telefone, escolhe o canal social", () => {
-    const r = decidirRemetenteDoLembrete([doTelefone, social], null, agora, null);
+  it("without a phone, chooses the social channel", () => {
+    const r = decidirRemetenteDoLembrete([fromPhone, social], null, now, null);
     expect(r.canal?.id).toBe("c-social");
   });
 
-  it("sem a informação do telefone, mantém o comportamento anterior (ambíguo)", () => {
-    const r = decidirRemetenteDoLembrete([doTelefone, social], null, agora);
+  it("without phone information, preserves the previous ambiguous behavior", () => {
+    const r = decidirRemetenteDoLembrete([fromPhone, social], null, now);
     expect(r.canal).toBeNull();
     expect(r.motivo).toBe("remetente_ambiguo");
   });
 
-  it("o vínculo indicado continua sendo autoridade sobre a preferência", () => {
-    const r = decidirRemetenteDoLembrete([social, doTelefone], "c-social", agora, "5541999999999");
+  it("the specified link remains authoritative over preference", () => {
+    const r = decidirRemetenteDoLembrete([social, fromPhone], "c-social", now, "5541999999999");
     expect(r.canal?.id).toBe("c-social");
   });
 
-  it("a preferência só desempata ELEGÍVEIS: canal de telefone fora da janela não cala o social que pode", () => {
-    const restrito = (PROVIDERS_DE_TELEFONE as readonly string[]).find(
-      (p) => !canalAceitaTextoLivreAgora(p, null, agora),
+  it("preference only breaks ties among ELIGIBLE channels: an out-of-window phone channel does not silence eligible social", () => {
+    const restricted = (PROVIDERS_DE_TELEFONE as readonly string[]).find(
+      (p) => !canalAceitaTextoLivreAgora(p, null, now),
     ) as string;
-    expect(restrito).toBeTruthy();
-    const fechado = { ...canal("c-telefone", restrito), lastInboundAt: null };
-    const r = decidirRemetenteDoLembrete([fechado, social], null, agora, "5541999999999");
+    expect(restricted).toBeTruthy();
+    const closed = { ...channel("c-telefone", restricted), lastInboundAt: null };
+    const r = decidirRemetenteDoLembrete([closed, social], null, now, "5541999999999");
     expect(r.canal?.id).toBe("c-social");
   });
 
-  it("canal de telefone desligado não cala o social elegível", () => {
-    const desligado = { ...doTelefone, metadata: { disabled: true } };
-    const r = decidirRemetenteDoLembrete([desligado, social], null, agora, "5541999999999");
+  it("a disabled phone channel does not silence eligible social", () => {
+    const off = { ...fromPhone, metadata: { disabled: true } };
+    const r = decidirRemetenteDoLembrete([off, social], null, now, "5541999999999");
     expect(r.canal?.id).toBe("c-social");
   });
 });

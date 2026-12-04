@@ -8,47 +8,47 @@ import {
   type TriggerValue,
 } from "@/app/app/ai/agents/[id]/_components/TriggerEditor";
 
-const INICIAL: TriggerValue = {
+const INITIAL: TriggerValue = {
   events: ["message"],
   filters: { ignore_groups: true, ignore_self: true, keyword_regex: null, business_hours: null },
   concurrency: "one_per_conversation",
 };
 
-let ultimo: TriggerValue = INICIAL;
-function ComEstado() {
-  const [v, setV] = useState(INICIAL);
-  return <TriggerEditor value={v} onChange={(n) => { ultimo = n; setV(n); }} />;
+let last: TriggerValue = INITIAL;
+function WithState() {
+  const [v, setV] = useState(INITIAL);
+  return <TriggerEditor value={v} onChange={(n) => { last = n; setV(n); }} />;
 }
 
-describe("público do agente: campo de etiquetas", () => {
-  it("digitar 'cliente ativo, contrato' tecla a tecla grava as duas etiquetas", () => {
-    render(<ComEstado />);
-    const campo = screen.getByLabelText("Don't serve those with these tags") as HTMLInputElement;
+describe("agent audience: tag field", () => {
+  it("typing 'active client, contract' key by key saves both labels", () => {
+    render(<WithState />);
+    const field = screen.getByLabelText("Don't serve those with these tags") as HTMLInputElement;
     for (const ch of "cliente ativo, contrato") {
-      fireEvent.change(campo, { target: { value: campo.value + ch } });
+      fireEvent.change(field, { target: { value: field.value + ch } });
     }
-    expect(campo.value).toBe("cliente ativo, contrato");
-    expect(ultimo.filters.exclude_tags).toEqual(["cliente ativo", "contrato"]);
+    expect(field.value).toBe("cliente ativo, contrato");
+    expect(last.filters.exclude_tags).toEqual(["cliente ativo", "contrato"]);
   });
 
-  it("'Descartar alterações' (o pai volta o valor) faz o campo voltar a mostrar o salvo", () => {
-    const SALVO: TriggerValue = {
-      ...INICIAL,
-      filters: { ...INICIAL.filters, exclude_tags: ["cliente ativo", "contrato"] },
+  it("'Discard changes' (the parent returns the value) makes the field show the saved value again", () => {
+    const SAVED: TriggerValue = {
+      ...INITIAL,
+      filters: { ...INITIAL.filters, exclude_tags: ["cliente ativo", "contrato"] },
     };
-    let atual = SALVO;
+    let current = SAVED;
     const { rerender } = render(
-      <TriggerEditor value={atual} onChange={(n) => { atual = n; }} />,
+      <TriggerEditor value={current} onChange={(n) => { current = n; }} />,
     );
-    const campo = screen.getByLabelText("Don't serve those with these tags") as HTMLInputElement;
-    expect(campo.value).toBe("cliente ativo, contrato");
+    const field = screen.getByLabelText("Don't serve those with these tags") as HTMLInputElement;
+    expect(field.value).toBe("cliente ativo, contrato");
     for (const ch of ", vip") {
-      fireEvent.change(campo, { target: { value: campo.value + ch } });
-      rerender(<TriggerEditor value={atual} onChange={(n) => { atual = n; }} />);
+      fireEvent.change(field, { target: { value: field.value + ch } });
+      rerender(<TriggerEditor value={current} onChange={(n) => { current = n; }} />);
     }
-    expect(campo.value).toBe("cliente ativo, contrato, vip");
-    // Descartar: o pai devolve o valor salvo.
-    rerender(<TriggerEditor value={SALVO} onChange={(n) => { atual = n; }} />);
-    expect(campo.value).toBe("cliente ativo, contrato");
+    expect(field.value).toBe("cliente ativo, contrato, vip");
+
+    rerender(<TriggerEditor value={SAVED} onChange={(n) => { current = n; }} />);
+    expect(field.value).toBe("cliente ativo, contrato");
   });
 });

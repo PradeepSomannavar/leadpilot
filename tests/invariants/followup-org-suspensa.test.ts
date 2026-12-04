@@ -9,7 +9,7 @@ import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/t
 
 import { isolarFixtureDeFollowup } from "./followup-isolamento";
 import { relogioAncoradoNoBanco } from "./followup-relogio";
-import { criarOrigemDeFollowup } from "./followup-service-origin";
+import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
 
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
@@ -30,8 +30,8 @@ beforeEach(async () => {
   await isolarFixtureDeFollowup(pool);
 });
 
-const ORG_SUSPENSA = "c0de0496-f011-4000-8000-00000000000a";
-const ORG_ATIVA = "c0de0496-f011-4000-8000-00000000000b";
+const ORG_SUSPENDED = "c0de0496-f011-4000-8000-00000000000a";
+const ORG_ACTIVE = "c0de0496-f011-4000-8000-00000000000b";
 
 const TRIGGER_END: FlowGraph = flowGraphSchema.parse({
   nodes: [
@@ -56,12 +56,12 @@ const ACTION_END: FlowGraph = flowGraphSchema.parse({
 });
 
 async function seedOrg(org: string): Promise<void> {
-  const nome = `followup-org-suspensa-${org.slice(-2)}`;
+  const name = `followup-org-suspensa-${org.slice(-2)}`;
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name) values ($1, $2, $3, $4) on conflict (id) do nothing`,
-    [org, nome, nome, nome],
+    [org, name, name, name],
   );
-  // Cada teste parte da org ativa (a suspensão vem pela função de estado).
+
   await pool.query(
     `update organizations set status = 'active', suspended_kind = null, suspended_at = null,
        suspended_reason = null, suspended_by = null where id = $1`,
@@ -69,34 +69,34 @@ async function seedOrg(org: string): Promise<void> {
   );
 }
 
-async function seedEnrollment(org: string, graph: FlowGraph, noAtual: string): Promise<string> {
-  const { rows: contatos } = await pool.query<{ id: string }>(
+async function seedEnrollment(org: string, graph: FlowGraph, inCurrent: string): Promise<string> {
+  const { rows: contacts } = await pool.query<{ id: string }>(
     `insert into contacts (organization_id, display_name) values ($1, 'Contato do follow-up') returning id`,
     [org],
   );
-  const contato = contatos[0]!.id;
-  const { rows: versoes } = await pool.query<{ id: string }>(
+  const contact = contacts[0]!.id;
+  const { rows: versions } = await pool.query<{ id: string }>(
     `insert into followup_flow_versions (organization_id, graph) values ($1, $2) returning id`,
     [org, JSON.stringify(graph)],
   );
   const { rows: ponteiros } = await pool.query<{ id: string }>(
     `insert into followup_flow_pointers (organization_id, name, status, active_version_id)
      values ($1, $2, 'active', $3) returning id`,
-    [org, `Fluxo ${Date.now()}-${Math.random()}`, versoes[0]!.id],
+    [org, `Fluxo ${Date.now()}-${Math.random()}`, versions[0]!.id],
   );
-  const fronteira = await criarOrigemDeFollowup(pool, org, contato);
+  const boundary = await createOrigemDeFollowup(pool, org, contact);
   const { rows } = await pool.query<{ id: string }>(
     `insert into followup_enrollments
        (organization_id, pointer_id, version_id, contact_id, current_node_id, status, next_eval_at,
         conversation_id, service_boundary)
      values ($1, $2, $3, $4, $5, 'active', now() - interval '1 second', $6, $7::jsonb)
      returning id`,
-    [org, ponteiros[0]!.id, versoes[0]!.id, contato, noAtual, fronteira.conversation_id, JSON.stringify(fronteira)],
+    [org, ponteiros[0]!.id, versions[0]!.id, contact, inCurrent, boundary.conversation_id, JSON.stringify(boundary)],
   );
   return rows[0]!.id;
 }
 
-/** O turno vai para a fila de verdade — é ela que a suspensão esvazia. */
+
 function deps(): TickDeps {
   return {
     db: createPgAdminClient(pool),
@@ -110,13 +110,13 @@ function deps(): TickDeps {
   };
 }
 
-async function vencer(enrollmentId: string): Promise<void> {
+async function win(enrollmentId: string): Promise<void> {
   await pool.query(`update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1`, [
     enrollmentId,
   ]);
 }
 
-async function turnos(enrollmentId: string): Promise<string[]> {
+async function shifts(enrollmentId: string): Promise<string[]> {
   const { rows } = await pool.query<{ estado: string }>(
     `select status || coalesce('|' || last_error, '') as estado from job_queue
       where kind = 'followup_turn' and payload->>'followup_enrollment_id' = $1 order by created_at, id`,
@@ -125,189 +125,189 @@ async function turnos(enrollmentId: string): Promise<string[]> {
   return rows.map((r) => r.estado);
 }
 
-const suspender = (org: string) =>
+const suspend = (org: string) =>
   pool.query(`select public.fn_suspender_organizacao($1, 'administrativa', 'invariante 0501', null)`, [org]);
-const reativar = (org: string) =>
+const reactivate = (org: string) =>
   pool.query(`select public.fn_reativar_organizacao($1, 'administrativa', null)`, [org]);
 
-describe("fn_claim_due_followup_enrollments × organização parada", () => {
-  it("⭐ não devolve o vencido da org suspensa; devolve o da org ativa (controle)", async () => {
-    await seedOrg(ORG_SUSPENSA);
-    await seedOrg(ORG_ATIVA);
-    const daSuspensa = await seedEnrollment(ORG_SUSPENSA, TRIGGER_END, "t1");
-    const daAtiva = await seedEnrollment(ORG_ATIVA, TRIGGER_END, "t1");
-    await suspender(ORG_SUSPENSA);
+describe("fn_claim_due_followup_enrollments × organization stopped", () => {
+  it("⭐ does not return the expired amount from the suspended org; returns that of the active org (control)", async () => {
+    await seedOrg(ORG_SUSPENDED);
+    await seedOrg(ORG_ACTIVE);
+    const ofSuspended = await seedEnrollment(ORG_SUSPENDED, TRIGGER_END, "t1");
+    const ofActive = await seedEnrollment(ORG_ACTIVE, TRIGGER_END, "t1");
+    await suspend(ORG_SUSPENDED);
 
     const { rows } = await pool.query<{ id: string }>(`select id from fn_claim_due_followup_enrollments(50, 60)`);
     const reclamados = rows.map((r) => r.id);
-    expect(reclamados).toContain(daAtiva);
-    expect(reclamados).not.toContain(daSuspensa);
+    expect(reclamados).toContain(ofActive);
+    expect(reclamados).not.toContain(ofSuspended);
 
-    // Nem o lease foi tocado: a inscrição da suspensa segue intacta para a reativação.
-    const { rows: linha } = await pool.query(`select claimed_until, status from followup_enrollments where id = $1`, [
-      daSuspensa,
+
+    const { rows: row } = await pool.query(`select claimed_until, status from followup_enrollments where id = $1`, [
+      ofSuspended,
     ]);
-    expect(linha[0]).toMatchObject({ claimed_until: null, status: "active" });
+    expect(row[0]).toMatchObject({ claimed_until: null, status: "active" });
   });
 });
 
-describe("suspender e reativar com a inscrição parada num nó action", () => {
-  it("⭐ a inscrição retoma na reativação: não morre, não abre followup_dead e sai num turno novo", async () => {
-    await seedOrg(ORG_SUSPENSA);
-    const inscricao = await seedEnrollment(ORG_SUSPENSA, ACTION_END, "a1");
+describe("suspend and reactivate with the subscription stopped in an action node", () => {
+  it("⭐ registration resumes on reactivation: it doesn't die, it doesn't open followup_dead and leaves in a new shift", async () => {
+    await seedOrg(ORG_SUSPENDED);
+    const enrollment = await seedEnrollment(ORG_SUSPENDED, ACTION_END, "a1");
 
-    // Enfileira o turno e o espera o máximo que o dead-man tolera: o worker está
-    // lento, e mais um recheck sem o turno fechar mataria a inscrição.
+
+
     await runFollowupTick(deps(), { limit: 5 });
-    expect(await turnos(inscricao)).toEqual(["pending"]);
+    expect(await shifts(enrollment)).toEqual(["pending"]);
     for (let i = 0; i < MAX_ACTION_RECHECKS - 1; i++) {
-      await vencer(inscricao);
+      await win(enrollment);
       await runFollowupTick(deps(), { limit: 5 });
     }
-    expect((await pool.query(`select status from followup_enrollments where id = $1`, [inscricao])).rows[0].status).toBe(
+    expect((await pool.query(`select status from followup_enrollments where id = $1`, [enrollment])).rows[0].status).toBe(
       "active",
     );
 
-    await suspender(ORG_SUSPENSA);
-    expect(await turnos(inscricao)).toEqual(["failed|org_nao_operante"]);
+    await suspend(ORG_SUSPENDED);
+    expect(await shifts(enrollment)).toEqual(["failed|org_nao_operante"]);
 
-    // Suspensa: o motor não a toca.
-    await vencer(inscricao);
-    const suspensa = await runFollowupTick(deps(), { limit: 5 });
-    expect(suspensa.claimed).toBe(0);
 
-    await reativar(ORG_SUSPENSA);
-    await vencer(inscricao);
-    const retomada = await runFollowupTick(deps(), { limit: 5 });
-    expect(retomada.dead).toBe(0);
-    expect(await turnos(inscricao)).toEqual(["failed|org_nao_operante", "pending"]);
+    await win(enrollment);
+    const suspended = await runFollowupTick(deps(), { limit: 5 });
+    expect(suspended.claimed).toBe(0);
 
-    // O turno novo fecha e a inscrição segue o fluxo.
-    await completeTurnForEnrollment(createPgAdminClient(pool), ORG_SUSPENSA, inscricao, "a1", { kind: "sent" });
+    await reactivate(ORG_SUSPENDED);
+    await win(enrollment);
+    const resume = await runFollowupTick(deps(), { limit: 5 });
+    expect(resume.dead).toBe(0);
+    expect(await shifts(enrollment)).toEqual(["failed|org_nao_operante", "pending"]);
+
+
+    await completeTurnForEnrollment(createPgAdminClient(pool), ORG_SUSPENDED, enrollment, "a1", { kind: "sent" });
     const { rows } = await pool.query(`select status, current_node_id from followup_enrollments where id = $1`, [
-      inscricao,
+      enrollment,
     ]);
     expect(rows[0]).toMatchObject({ status: "active", current_node_id: "e1" });
     const { rows: mortos } = await pool.query(
       `select count(*)::int as n from agent_inbox_items where organization_id = $1 and kind = 'followup_dead'`,
-      [ORG_SUSPENSA],
+      [ORG_SUSPENDED],
     );
     expect(mortos[0].n).toBe(0);
   });
 });
 
-describe("o evento turn_discarded é só do servidor", () => {
+describe("the turn_discarded event is only for the server", () => {
   const MANAGER = "c0de0496-f011-4000-8000-0000000000aa";
 
-  /** Roda o INSERT do evento como a sessão (PostgREST) ou como o servidor. */
-  async function inserirDescarte(
-    papel: "authenticated" | "service_role",
-    inscricao: string,
-    chave: string,
+
+  async function insertDiscard(
+    role: "authenticated" | "service_role",
+    enrollment: string,
+    key: string,
   ): Promise<void> {
-    const cliente = await pool.connect();
+    const customer = await pool.connect();
     try {
-      await cliente.query("begin");
-      await cliente.query(`set local role ${papel}`);
-      if (papel === "authenticated") {
-        await cliente.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: MANAGER })]);
+      await customer.query("begin");
+      await customer.query(`set local role ${role}`);
+      if (role === "authenticated") {
+        await customer.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: MANAGER })]);
       }
-      await cliente.query(
+      await customer.query(
         `insert into public.followup_enrollment_events
            (organization_id, enrollment_id, node_id, event_type, payload, idempotency_key)
          values ($1, $2, 'a1', 'turn_discarded', '{}', $3)`,
-        [ORG_SUSPENSA, inscricao, chave],
+        [ORG_SUSPENDED, enrollment, key],
       );
-      await cliente.query("commit");
+      await customer.query("commit");
     } catch (err) {
-      await cliente.query("rollback");
+      await customer.query("rollback");
       throw err;
     } finally {
-      cliente.release();
+      customer.release();
     }
   }
 
-  it("⭐ manager pela sessão é recusado pelo gatilho (42501 followup_step_internal); service_role grava", async () => {
-    await seedOrg(ORG_SUSPENSA);
+  it("⭐ session manager is rejected by trigger (42501 followup_step_internal); service_role writes", async () => {
+    await seedOrg(ORG_SUSPENDED);
     await pool.query(`insert into auth.users (id, email) values ($1, 'manager-0501@invariant.test') on conflict do nothing`, [
       MANAGER,
     ]);
     await pool.query(
       `insert into user_organizations (user_id, organization_id, role, accepted_at) values ($1, $2, 'manager', now())
        on conflict (user_id, organization_id) do update set role = 'manager', accepted_at = now()`,
-      [MANAGER, ORG_SUSPENSA],
+      [MANAGER, ORG_SUSPENDED],
     );
-    const inscricao = await seedEnrollment(ORG_SUSPENSA, ACTION_END, "a1");
+    const enrollment = await seedEnrollment(ORG_SUSPENDED, ACTION_END, "a1");
 
-    const recusa = await inserirDescarte("authenticated", inscricao, "a1:1:descartado").then(
+    const refusal = await insertDiscard("authenticated", enrollment, "a1:1:descartado").then(
       () => null,
       (err: { code?: string; message?: string }) => err,
     );
-    expect(recusa).toMatchObject({ code: "42501", message: "followup_step_internal" });
+    expect(refusal).toMatchObject({ code: "42501", message: "followup_step_internal" });
 
-    await inserirDescarte("service_role", inscricao, "a1:1:descartado");
+    await insertDiscard("service_role", enrollment, "a1:1:descartado");
     const { rows } = await pool.query(
       `select count(*)::int as n from followup_enrollment_events where enrollment_id = $1 and event_type = 'turn_discarded'`,
-      [inscricao],
+      [enrollment],
     );
     expect(rows[0].n).toBe(1);
   });
 });
 
-describe("o turno de envio que já RODAVA no instante da suspensão", () => {
-  async function ateOTurnoRodarNaSuspensao(): Promise<{ inscricao: string; turno: string }> {
-    await seedOrg(ORG_SUSPENSA);
-    const inscricao = await seedEnrollment(ORG_SUSPENSA, ACTION_END, "a1");
+describe("the shipping shift that was already RUNNING at the time of suspension", () => {
+  async function untilShiftRunInSuspension(): Promise<{ inscricao: string; turno: string }> {
+    await seedOrg(ORG_SUSPENDED);
+    const enrollment = await seedEnrollment(ORG_SUSPENDED, ACTION_END, "a1");
     await runFollowupTick(deps(), { limit: 5 });
     for (let i = 0; i < MAX_ACTION_RECHECKS - 1; i++) {
-      await vencer(inscricao);
+      await win(enrollment);
       await runFollowupTick(deps(), { limit: 5 });
     }
-    // O worker pega o turno; a suspensão chega com ele rodando.
+
     const { rows } = await pool.query<{ id: string }>(
       `update job_queue set status = 'running', locked_by = 'w1', locked_at = now()
         where kind = 'followup_turn' and payload->>'followup_enrollment_id' = $1 returning id`,
-      [inscricao],
+      [enrollment],
     );
-    await suspender(ORG_SUSPENSA);
-    expect(await turnos(inscricao), "a C0 não toca o que está rodando").toEqual(["running"]);
-    return { inscricao, turno: rows[0]!.id };
+    await suspend(ORG_SUSPENDED);
+    expect(await shifts(enrollment), "a C0 não toca o que está rodando").toEqual(["running"]);
+    return { inscricao: enrollment, turno: rows[0]!.id };
   }
 
-  const descartar = async (turno: string): Promise<boolean> =>
-    (await pool.query<{ gravou: boolean }>(`select public.fn_followup_turno_descartado($1, $2) as gravou`, [ORG_SUSPENSA, turno]))
+  const discard = async (shift: string): Promise<boolean> =>
+    (await pool.query<{ gravou: boolean }>(`select public.fn_followup_turno_descartado($1, $2) as gravou`, [ORG_SUSPENDED, shift]))
       .rows[0]!.gravou;
 
-  it("⭐ o worker grava turn_discarded antes de cancelar: a reativação enfileira um turno novo, sem followup_dead", async () => {
-    const { inscricao, turno } = await ateOTurnoRodarNaSuspensao();
+  it("⭐ worker writes turn_discarded before canceling: reactivation enqueues a new turn, without followup_dead", async () => {
+    const { inscricao: enrollment, turno: shift } = await untilShiftRunInSuspension();
 
-    expect(await descartar(turno)).toBe(true);
-    expect(await descartar(turno), "idempotente: o 2º registro não duplica o evento").toBe(false);
-    await cancelJob(pool, turno, "w1", "This company's account is suspended.");
+    expect(await discard(shift)).toBe(true);
+    expect(await discard(shift), "idempotente: o 2º registro não duplica o evento").toBe(false);
+    await cancelJob(pool, shift, "w1", "This company's account is suspended.");
 
-    await reativar(ORG_SUSPENSA);
-    await vencer(inscricao);
-    const retomada = await runFollowupTick(deps(), { limit: 5 });
-    expect(retomada.dead).toBe(0);
-    expect(await turnos(inscricao)).toEqual(["failed|A conta desta empresa está suspensa.", "pending"]);
+    await reactivate(ORG_SUSPENDED);
+    await win(enrollment);
+    const resume = await runFollowupTick(deps(), { limit: 5 });
+    expect(resume.dead).toBe(0);
+    expect(await shifts(enrollment)).toEqual(["failed|A conta desta empresa está suspensa.", "pending"]);
     const { rows: mortos } = await pool.query(
       `select count(*)::int as n from agent_inbox_items where organization_id = $1 and kind = 'followup_dead'`,
-      [ORG_SUSPENSA],
+      [ORG_SUSPENDED],
     );
     expect(mortos[0].n).toBe(0);
   });
 
-  it("controle: sem o evento, a mesma sequência mata a inscrição (o defeito que o registro fecha)", async () => {
-    const { inscricao, turno } = await ateOTurnoRodarNaSuspensao();
-    await cancelJob(pool, turno, "w1", "This company's account is suspended.");
+  it("control: without the event, the same sequence kills the registration (the defect that the registration closes)", async () => {
+    const { inscricao: enrollment, turno: shift } = await untilShiftRunInSuspension();
+    await cancelJob(pool, shift, "w1", "This company's account is suspended.");
 
-    await reativar(ORG_SUSPENSA);
-    await vencer(inscricao);
-    const retomada = await runFollowupTick(deps(), { limit: 5 });
-    expect(retomada.dead).toBe(1);
+    await reactivate(ORG_SUSPENDED);
+    await win(enrollment);
+    const resume = await runFollowupTick(deps(), { limit: 5 });
+    expect(resume.dead).toBe(1);
   });
 
-  it("só o servidor executa fn_followup_turno_descartado", async () => {
+  it("only the server executes fn_followup_turno_descartado", async () => {
     const { rows } = await pool.query(
       `select r as papel, has_function_privilege(r, 'public.fn_followup_turno_descartado(uuid, uuid)', 'execute') as pode
          from unnest(array['anon', 'authenticated', 'service_role']) r order by r`,
@@ -320,35 +320,35 @@ describe("o turno de envio que já RODAVA no instante da suspensão", () => {
   });
 });
 
-describe("0510: o aviso da volta não conta o turno de envio que o motor refaz", () => {
-  it("⭐ turno send_message descartado COM turn_discarded não vira 'passo descartado' no org_reativada", async () => {
-    await seedOrg(ORG_SUSPENSA);
-    const inscricao = await seedEnrollment(ORG_SUSPENSA, ACTION_END, "a1");
+describe("0510: the turn warning does not count the sending shift that the engine redoes", () => {
+  it("⭐ turn send_message discarded WITH turn_discarded does not become 'step discarded' in org_reactivada", async () => {
+    await seedOrg(ORG_SUSPENDED);
+    const enrollment = await seedEnrollment(ORG_SUSPENDED, ACTION_END, "a1");
     await runFollowupTick(deps(), { limit: 5 });
-    expect(await turnos(inscricao)).toEqual(["pending"]);
-    const { rows: marco } = await pool.query<{ agora: string }>(`select clock_timestamp()::text as agora`);
+    expect(await shifts(enrollment)).toEqual(["pending"]);
+    const { rows: milestone } = await pool.query<{ agora: string }>(`select clock_timestamp()::text as agora`);
 
-    await suspender(ORG_SUSPENSA);
-    expect(await turnos(inscricao)).toEqual(["failed|org_nao_operante"]);
-    const { rows: evento } = await pool.query(
+    await suspend(ORG_SUSPENDED);
+    expect(await shifts(enrollment)).toEqual(["failed|org_nao_operante"]);
+    const { rows: event } = await pool.query(
       `select count(*)::int as n from followup_enrollment_events where enrollment_id = $1 and event_type = 'turn_discarded'`,
-      [inscricao],
+      [enrollment],
     );
-    expect(evento[0].n).toBe(1);
+    expect(event[0].n).toBe(1);
 
-    await reativar(ORG_SUSPENSA);
-    const { rows: volta } = await pool.query(
+    await reactivate(ORG_SUSPENDED);
+    const { rows: returnValue } = await pool.query(
       `select payload->>'passos_descartados' as passos from event_log
         where organization_id = $1 and event_type = 'tenant.reactivated' and created_at >= $2::timestamptz
         order by created_at desc limit 1`,
-      [ORG_SUSPENSA, marco[0]!.agora],
+      [ORG_SUSPENDED, milestone[0]!.agora],
     );
-    expect(volta[0]?.passos).toBe("0");
-    const { rows: avisos } = await pool.query(
+    expect(returnValue[0]?.passos).toBe("0");
+    const { rows: notices } = await pool.query(
       `select count(*)::int as n from agent_inbox_items
         where organization_id = $1 and kind = 'org_reativada' and created_at >= $2::timestamptz`,
-      [ORG_SUSPENSA, marco[0]!.agora],
+      [ORG_SUSPENDED, milestone[0]!.agora],
     );
-    expect(avisos[0].n).toBe(0);
+    expect(notices[0].n).toBe(0);
   });
 });

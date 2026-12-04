@@ -30,8 +30,8 @@ for saude in '' unhealthy desconhecida; do
   else echo '✓ saúde ausente ou negativa recusada'; fi
 done
 
-# Exercita o arquivo que a imagem entrega, sem importar o worker, ARI ou banco.
-# Todos os listeners são locais a este processo e fechados no finally.
+# Exercises the file that the image delivers, without importing the worker,
+# ARI or database. All listeners are local to this process and closed in finally.
 node --input-type=module - "$ROOT" <<'NODE'
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
@@ -127,8 +127,8 @@ assert.equal(pendente.stdout, 'socket-fechado', 'A conexão pendente precisa ser
 console.log('✓ transporte sem resposta expira sem processo pendente');
 NODE
 
-# O laço da sonda também é exercitado: Docker e sleep são dublês locais.
-# Um log de boot pronto não pode encerrar a prova antes de healthy.
+# The probe loop is also exercised: Docker and sleep are local
+# doubles. A ready boot log cannot end the test before healthy.
 TMP_SONDA="$(mktemp -d)"
 trap 'rm -rf "$TMP_SONDA"' EXIT
 docker() {

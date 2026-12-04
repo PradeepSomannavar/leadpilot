@@ -27,7 +27,7 @@ afterAll(async () => {
 
 const db = createPgAdminClient(pool);
 
-// ---- seed helpers (mesmo padrão de tests/invariants/followup-engine.test.ts) ----
+
 
 async function seedOrg(org: string): Promise<void> {
   const name = `followup-turn-bridge-${org.slice(0, 8)}`;
@@ -88,7 +88,7 @@ function makeTickDeps(jobs: FollowupJobRequest[]): TickDeps {
   return { db, clock: relogioAncoradoNoBanco(), enqueueJob: async (job) => void jobs.push(job) };
 }
 
-// ---- graphs ----
+
 
 const ACTION_GRAPH: FlowGraph = {
   nodes: [
@@ -116,7 +116,7 @@ const CLASSIFY_GRAPH: FlowGraph = {
   ],
 };
 
-/** Acionamento → espera adaptativa → fim. O grafo do ciclo do plano de tempo. */
+
 const SMART_WAIT_GRAPH: FlowGraph = {
   nodes: [
     { id: "t1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
@@ -135,7 +135,7 @@ const SMART_WAIT_GRAPH: FlowGraph = {
   ],
 };
 
-/** Mesmo fluxo, mas com a espera FIXA: o acionamento não pode pagar planejamento. */
+
 const FIXED_WAIT_GRAPH: FlowGraph = {
   nodes: [
     { id: "t1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
@@ -165,10 +165,10 @@ beforeEach(async () => {
   await isolarFixtureDeFollowup(pool);
 });
 
-// ---- 1. action: enqueue → completeTurnForEnrollment → advance; idempotente ----
 
-describe("completeTurnForEnrollment — nó action, ciclo completo", () => {
-  it("engine enfileira o turno; completeTurnForEnrollment('sent') avança o enrollment", async () => {
+
+describe("completeTurnForEnrollment — action node, complete cycle", () => {
+  it("engine queues the turn; completeTurnForEnrollment('sent') advances enrollment", async () => {
     const org = "bbbbbbb1-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -198,7 +198,7 @@ describe("completeTurnForEnrollment — nó action, ciclo completo", () => {
     expect(events.map((e: { event_type: string }) => e.event_type)).toEqual(["turn_enqueued", "action_sent"]);
   });
 
-  it("dupla conclusão do MESMO passo (idempotency_key colidindo) é no-op — não reavança nem duplica evento", async () => {
+  it("double completion of the SAME step (idempotency_key colliding) is no-op — does not re-advance or duplicate event", async () => {
     const org = "bbbbbbb2-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -206,7 +206,7 @@ describe("completeTurnForEnrollment — nó action, ciclo completo", () => {
     const enrollmentId = await seedEnrollment({ org, pointerId, versionId, contactId, currentNodeId: "a1" });
 
     const jobs: FollowupJobRequest[] = [];
-    await runFollowupTick(makeTickDeps(jobs), { limit: 5 }); // enqueue: steps_taken 0→1
+    await runFollowupTick(makeTickDeps(jobs), { limit: 5 });
 
     await pool.query(
       `insert into followup_enrollment_events (organization_id, enrollment_id, node_id, event_type, payload, idempotency_key)
@@ -217,21 +217,21 @@ describe("completeTurnForEnrollment — nó action, ciclo completo", () => {
     await completeTurnForEnrollment(db, org, enrollmentId, "a1", { kind: "sent" });
 
     const after = await getEnrollment(enrollmentId);
-    expect(after.current_node_id).toBe("a1"); // não avançou — o insert bateu 23505, update foi pulado
+    expect(after.current_node_id).toBe("a1");
     expect(after.steps_taken).toBe(1);
 
     const { rows: events } = await pool.query(
       `select count(*) as n from followup_enrollment_events where enrollment_id = $1 and idempotency_key = 'a1:1'`,
       [enrollmentId],
     );
-    expect(Number(events[0].n)).toBe(1); // só o evento simulado — completeTurnForEnrollment não duplicou
+    expect(Number(events[0].n)).toBe(1);
   });
 });
 
-// ---- 2. ai_classify: classe exata + fallback ----
 
-describe("completeTurnForEnrollment — nó ai_classify, classe → aresta", () => {
-  it("classe exata roteia pra aresta class_match correspondente", async () => {
+
+describe("completeTurnForEnrollment — ai_classify node, class → edge", () => {
+  it("exact class routes to corresponding class_match edge", async () => {
     const org = "bbbbbbb3-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -246,10 +246,10 @@ describe("completeTurnForEnrollment — nó ai_classify, classe → aresta", () 
   });
 });
 
-// ---- 3. ai_classify: grace vence sem turno concluído ⇒ engine roteia no_reply ----
 
-describe("runFollowupTick — grace do ai_classify vence sem classificação: no_reply sem reenfileirar", () => {
-  it("1º tick enfileira o classify; 2º tick (grace elapsed) avança via 'no_reply' SEM enfileirar de novo", async () => {
+
+describe("runFollowupTick — ai_classify grace wins without sorting: no_reply without requeuing", () => {
+  it("1st tick queues classify; 2nd tick (grace elapsed) advances via 'no_reply' WITHOUT queuing again", async () => {
     const org = "bbbbbbb4-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -265,15 +265,15 @@ describe("runFollowupTick — grace do ai_classify vence sem classificação: no
     expect(afterTick1.status).toBe("waiting_reply");
     expect(afterTick1.current_node_id).toBe("ac1");
 
-    // simula o grace_timeout_ms elapsindo — nenhum turno de classificação rodou
-    // de verdade (nenhum completeTurnForEnrollment chamado).
+
+
     await pool.query(`update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1`, [
       enrollmentId,
     ]);
 
     const tick2 = await runFollowupTick(makeTickDeps(jobs), { limit: 5 });
     expect(tick2.advanced).toBe(1);
-    expect(jobs).toHaveLength(1); // NÃO reenfileirou um 2º classify turn
+    expect(jobs).toHaveLength(1);
 
     const afterTick2 = await getEnrollment(enrollmentId);
     expect(afterTick2.current_node_id).toBe("no-reply-node");
@@ -287,17 +287,17 @@ describe("runFollowupTick — grace do ai_classify vence sem classificação: no
   });
 });
 
-// ---- 4. plano de tempo: o ciclo inteiro do modo adaptativo, contra o banco ----
 
-describe("plano de tempo — acionamento decide, espera obedece", () => {
-  it("ciclo completo: o trigger pede o plano, a ponte grava, e a espera usa o instante PLANEJADO (não o máximo)", async () => {
+
+describe("time plan — drive decides, wait obeys", () => {
+  it("complete cycle: the trigger asks for the plan, the bridge writes, and the wait uses the PLANNED instant (not the maximum)", async () => {
     const org = "bbbbbbb5-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
     const { pointerId, versionId } = await seedFlow(org, SMART_WAIT_GRAPH);
     const enrollmentId = await seedEnrollment({ org, pointerId, versionId, contactId, currentNodeId: "t1" });
 
-    // 1. O acionamento enfileira o planejamento, levando as esperas do fluxo.
+
     const jobs: FollowupJobRequest[] = [];
     await runFollowupTick(makeTickDeps(jobs), { limit: 5 });
     const planJob = jobs.find((j) => j.payload.followup_enrollment_id === enrollmentId);
@@ -312,12 +312,12 @@ describe("plano de tempo — acionamento decide, espera obedece", () => {
       },
     ]);
 
-    const aceito = followupTurnPayloadSchema.parse(planJob!.payload);
-    expect(aceito.purpose).toBe("plan_timing");
-    expect(aceito.waits).toEqual(planJob!.payload.waits);
-    expect((await getEnrollment(enrollmentId)).current_node_id).toBe("t1"); // ainda no trigger
+    const accepted = followupTurnPayloadSchema.parse(planJob!.payload);
+    expect(accepted.purpose).toBe("plan_timing");
+    expect(accepted.waits).toEqual(planJob!.payload.waits);
+    expect((await getEnrollment(enrollmentId)).current_node_id).toBe("t1");
 
-    // 2. O turno volta com a proposta; a ponte clampa contra o grafo e grava.
+
     await completeTurnForEnrollment(db, org, enrollmentId, "t1", {
       kind: "planned",
       modelo: "anthropic/claude-sonnet-4-6",
@@ -326,8 +326,8 @@ describe("plano de tempo — acionamento decide, espera obedece", () => {
 
     const planejado = await getEnrollment(enrollmentId);
     expect(planejado.current_node_id).toBe("w1");
-    const plano = planejado.timing_plan as { esperas: Record<string, { escolhido_ms: number; motivo: string }> };
-    expect(plano.esperas.w1).toMatchObject({
+    const plan = planejado.timing_plan as { esperas: Record<string, { escolhido_ms: number; motivo: string }> };
+    expect(plan.esperas.w1).toMatchObject({
       escolhido_ms: 900_000,
       motivo: "lead engajado, retomar no mesmo dia",
       clampado: false,
@@ -336,18 +336,18 @@ describe("plano de tempo — acionamento decide, espera obedece", () => {
     await pool.query(`update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1`, [
       enrollmentId,
     ]);
-    const antes = Date.now();
+    const before = Date.now();
     await runFollowupTick(makeTickDeps(jobs), { limit: 5 });
-    const esperando = await getEnrollment(enrollmentId);
-    expect(esperando.current_node_id).toBe("w1"); // fica no nó, só agenda
-    const nextEvalAt = new Date(esperando.next_eval_at as string).getTime();
-    expect(nextEvalAt).toBeGreaterThanOrEqual(antes + 900_000 - 2_000);
-    expect(nextEvalAt).toBeLessThan(antes + 900_000 + 5_000);
-    // e a diferença é observável: o máximo do nó fica MUITO acima do agendado.
-    expect(nextEvalAt).toBeLessThan(antes + 1_800_000 - 60_000);
+    const waiting = await getEnrollment(enrollmentId);
+    expect(waiting.current_node_id).toBe("w1");
+    const nextEvalAt = new Date(waiting.next_eval_at as string).getTime();
+    expect(nextEvalAt).toBeGreaterThanOrEqual(before + 900_000 - 2_000);
+    expect(nextEvalAt).toBeLessThan(before + 900_000 + 5_000);
+
+    expect(nextEvalAt).toBeLessThan(before + 1_800_000 - 60_000);
   });
 
-  it("proposta acima do máximo é grampeada no nó, com o pedido original preservado", async () => {
+  it("proposal above the maximum is stapled to the node, with the original request preserved", async () => {
     const org = "bbbbbbb6-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -360,17 +360,17 @@ describe("plano de tempo — acionamento decide, espera obedece", () => {
       propostas: [{ node_id: "w1", aguardar_ms: 3 * 86_400_000, motivo: "esperar 3 dias" }],
     });
 
-    const plano = (await getEnrollment(enrollmentId)).timing_plan as {
+    const plan = (await getEnrollment(enrollmentId)).timing_plan as {
       esperas: Record<string, { escolhido_ms: number; proposto_ms: number; clampado: boolean }>;
     };
-    expect(plano.esperas.w1).toMatchObject({
+    expect(plan.esperas.w1).toMatchObject({
       escolhido_ms: 1_800_000,
       proposto_ms: 3 * 86_400_000,
       clampado: true,
     });
   });
 
-  it("fluxo SEM espera adaptativa não pede plano nenhum — o acionamento não paga modelo", async () => {
+  it("flow WITHOUT adaptive wait does not ask for any plan — the activation does not pay model", async () => {
     const org = "bbbbbbb7-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -382,22 +382,22 @@ describe("plano de tempo — acionamento decide, espera obedece", () => {
 
     expect(jobs.some((j) => j.payload.followup_enrollment_id === enrollmentId)).toBe(false);
     const after = await getEnrollment(enrollmentId);
-    expect(after.current_node_id).toBe("w1"); // avançou direto, como antes desta feature
+    expect(after.current_node_id).toBe("w1");
     expect(after.timing_plan).toBeNull();
   });
 
-  it("enrollment sem plano na espera adaptativa cai no máximo — compatibilidade v1", async () => {
+  it("Unplanned enrollment in adaptive standby drops to maximum — v1 compatibility", async () => {
     const org = "bbbbbbb8-0000-4000-8000-000000000001";
     await seedOrg(org);
     const contactId = await seedContact(org);
     const { pointerId, versionId } = await seedFlow(org, SMART_WAIT_GRAPH);
     const enrollmentId = await seedEnrollment({ org, pointerId, versionId, contactId, currentNodeId: "w1", stepsTaken: 2 });
 
-    const antes = Date.now();
+    const before = Date.now();
     await runFollowupTick(makeTickDeps([]), { limit: 5 });
 
     const after = await getEnrollment(enrollmentId);
     const nextEvalAt = new Date(after.next_eval_at as string).getTime();
-    expect(nextEvalAt).toBeGreaterThanOrEqual(antes + 1_800_000 - 2_000);
+    expect(nextEvalAt).toBeGreaterThanOrEqual(before + 1_800_000 - 2_000);
   });
 });

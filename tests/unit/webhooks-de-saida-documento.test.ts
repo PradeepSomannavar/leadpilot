@@ -6,12 +6,12 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { assinaturaComCarimbo } from "@/lib/automation/actions/call-webhook";
 
-const GUIA = readFileSync(
+const GUIDE = readFileSync(
   join(process.cwd(), "docs", "integracao", "webhooks-de-saida.md"),
   "utf8",
 );
 
-const VETOR = {
+const VECTOR = {
   segredo: "segredo-de-exemplo-nao-use-em-producao",
   t: 1767225600,
   entrega: "209f529f-3a34-5ccb-9486-5e20cd48fb45",
@@ -21,127 +21,127 @@ const VETOR = {
   legada: "6aa08c69080a291fadcdd6913d78e79dbd2705a95b3cf87c8a0018491a1a8dab",
 };
 
-/** As linhas `| rótulo | `valor` |` da §7 do guia, na ordem em que aparecem. */
-function tabelaDoVetorNoGuia(): string[] {
-  const secao = GUIA.split(/^## 7\. /m)[1]?.split(/^## /m)[0];
-  if (!secao) throw new Error("o guia não tem mais a seção 7 (vetor de referência)");
-  return [...secao.matchAll(/^\|[^|\n]*\| `([^\n]*)` \|\r?$/gm)].map((m) => m[1] ?? "");
+
+function tableVectorInGuide(): string[] {
+  const section = GUIDE.split(/^## 7\. /m)[1]?.split(/^## /m)[0];
+  if (!section) throw new Error("o guia não tem mais a seção 7 (vetor de referência)");
+  return [...section.matchAll(/^\|[^|\n]*\| `([^\n]*)` \|\r?$/gm)].map((m) => m[1] ?? "");
 }
 
-function blocoDoGuia(linguagem: string, marcador: string): string {
-  const blocos = [...GUIA.matchAll(new RegExp("```" + linguagem + "\\n([\\s\\S]*?)```", "g"))].map(
+function blockDoGuide(language: string, marcador: string): string {
+  const blocks = [...GUIDE.matchAll(new RegExp("```" + language + "\\n([\\s\\S]*?)```", "g"))].map(
     (m) => m[1] ?? "",
   );
-  const bloco = blocos.find((b) => b.includes(marcador));
-  if (!bloco) throw new Error(`o guia não tem mais o bloco ${linguagem} com "${marcador}"`);
-  return bloco;
+  const block = blocks.find((b) => b.includes(marcador));
+  if (!block) throw new Error(`o guia não tem mais o bloco ${language} com "${marcador}"`);
+  return block;
 }
 
-type Caso = {
+type Case = {
   nome: string;
   agora: number;
   corpo: string;
   entrega: string;
-  /** `X-Webhook-Signature`; `null` = o cabeçalho não veio. */
+
   assinatura: string | null;
-  /** `X-Webhook-Timestamp`, que NÃO é assinado; ausente = não veio. */
+
   carimbo?: number;
-  /** `X-Deskcomm-Signature` legado; ausente = não veio. */
+
   legada?: string;
   esperado: boolean;
 };
 
-const valida = `t=${VETOR.t},v1=${VETOR.v1}`;
-const CASOS: Caso[] = [
+const validates = `t=${VECTOR.t},v1=${VECTOR.v1}`;
+const CASES: Case[] = [
   {
     nome: "válida, 10 s depois",
-    agora: VETOR.t + 10,
-    corpo: VETOR.corpo,
-    entrega: VETOR.entrega,
-    assinatura: valida,
+    agora: VECTOR.t + 10,
+    corpo: VECTOR.corpo,
+    entrega: VECTOR.entrega,
+    assinatura: validates,
     esperado: true,
   },
   {
     nome: "válida, 300 s depois (limite)",
-    agora: VETOR.t + 300,
-    corpo: VETOR.corpo,
-    entrega: VETOR.entrega,
-    assinatura: valida,
+    agora: VECTOR.t + 300,
+    corpo: VECTOR.corpo,
+    entrega: VECTOR.entrega,
+    assinatura: validates,
     esperado: true,
   },
   {
     nome: "velha: 301 s depois",
-    agora: VETOR.t + 301,
-    corpo: VETOR.corpo,
-    entrega: VETOR.entrega,
-    assinatura: valida,
+    agora: VECTOR.t + 301,
+    corpo: VECTOR.corpo,
+    entrega: VECTOR.entrega,
+    assinatura: validates,
     esperado: false,
   },
   {
     nome: "do futuro: 301 s antes",
-    agora: VETOR.t - 301,
-    corpo: VETOR.corpo,
-    entrega: VETOR.entrega,
-    assinatura: valida,
+    agora: VECTOR.t - 301,
+    corpo: VECTOR.corpo,
+    entrega: VECTOR.entrega,
+    assinatura: validates,
     esperado: false,
   },
   {
     nome: "corpo alterado",
-    agora: VETOR.t,
-    corpo: VETOR.corpo.replace("lead-1", "lead-2"),
-    entrega: VETOR.entrega,
-    assinatura: valida,
+    agora: VECTOR.t,
+    corpo: VECTOR.corpo.replace("lead-1", "lead-2"),
+    entrega: VECTOR.entrega,
+    assinatura: validates,
     esperado: false,
   },
   {
     nome: "delivery trocado",
-    agora: VETOR.t,
-    corpo: VETOR.corpo,
+    agora: VECTOR.t,
+    corpo: VECTOR.corpo,
     entrega: "00000000-0000-5000-8000-000000000000",
-    assinatura: valida,
+    assinatura: validates,
     esperado: false,
   },
   {
     nome: "v1 adulterado",
-    agora: VETOR.t,
-    corpo: VETOR.corpo,
-    entrega: VETOR.entrega,
-    assinatura: `t=${VETOR.t},v1=${"0".repeat(64)}`,
+    agora: VECTOR.t,
+    corpo: VECTOR.corpo,
+    entrega: VECTOR.entrega,
+    assinatura: `t=${VECTOR.t},v1=${"0".repeat(64)}`,
     esperado: false,
   },
   {
     nome: "chave desconhecida é ignorada",
-    agora: VETOR.t,
-    corpo: VETOR.corpo,
-    entrega: VETOR.entrega,
-    assinatura: `${valida},v9=abc`,
+    agora: VECTOR.t,
+    corpo: VECTOR.corpo,
+    entrega: VECTOR.entrega,
+    assinatura: `${validates},v9=abc`,
     esperado: true,
   },
   {
-    // Repetição com o cabeçalho solto trocado: a janela é medida pelo `t`
-    // assinado, e o X-Webhook-Timestamp atual não salva a requisição velha.
+
+
     nome: "velha com X-Webhook-Timestamp trocado pela hora atual",
-    agora: VETOR.t + 86_400,
-    corpo: VETOR.corpo,
-    entrega: VETOR.entrega,
-    assinatura: valida,
-    carimbo: VETOR.t + 86_400,
+    agora: VECTOR.t + 86_400,
+    corpo: VECTOR.corpo,
+    entrega: VECTOR.entrega,
+    assinatura: validates,
+    carimbo: VECTOR.t + 86_400,
     esperado: false,
   },
   {
-    // Rebaixamento: a X-Webhook-Signature apagada e o legado (válido) mantido.
+
     nome: "sem X-Webhook-Signature, só com o legado válido",
-    agora: VETOR.t,
-    corpo: VETOR.corpo,
-    entrega: VETOR.entrega,
+    agora: VECTOR.t,
+    corpo: VECTOR.corpo,
+    entrega: VECTOR.entrega,
     assinatura: null,
-    legada: VETOR.legada,
+    legada: VECTOR.legada,
     esperado: false,
   },
 ];
 
-/** Os cabeçalhos de um caso, com os nomes em minúsculas (como o Node entrega). */
-function cabecalhosDoCaso(c: Caso): Record<string, string> {
+
+function headersDoCase(c: Case): Record<string, string> {
   const cab: Record<string, string> = { "x-webhook-delivery": c.entrega };
   if (c.assinatura !== null) cab["x-webhook-signature"] = c.assinatura;
   if (c.carimbo !== undefined) cab["x-webhook-timestamp"] = String(c.carimbo);
@@ -149,55 +149,55 @@ function cabecalhosDoCaso(c: Caso): Record<string, string> {
   return cab;
 }
 
-describe("guia de webhooks de saída: os exemplos conferem o vetor de referência", () => {
-  it("a tabela da §7 publica exatamente o VETOR, e o emissor produz essas assinaturas", () => {
-    expect(tabelaDoVetorNoGuia()).toEqual([
-      VETOR.segredo,
-      String(VETOR.t),
-      VETOR.entrega,
-      VETOR.corpo,
-      `t=${VETOR.t},v1=${VETOR.v1}`,
-      VETOR.legada,
+describe("Output webhooks guide: examples check reference vector", () => {
+  it("the table in §7 publishes exactly the VECTOR, and the issuer produces these signatures", () => {
+    expect(tableVectorInGuide()).toEqual([
+      VECTOR.segredo,
+      String(VECTOR.t),
+      VECTOR.entrega,
+      VECTOR.corpo,
+      `t=${VECTOR.t},v1=${VECTOR.v1}`,
+      VECTOR.legada,
     ]);
-    expect(assinaturaComCarimbo(VETOR.segredo, VETOR.t, VETOR.entrega, VETOR.corpo)).toBe(
-      `t=${VETOR.t},v1=${VETOR.v1}`,
+    expect(assinaturaComCarimbo(VECTOR.segredo, VECTOR.t, VECTOR.entrega, VECTOR.corpo)).toBe(
+      `t=${VECTOR.t},v1=${VECTOR.v1}`,
     );
-    expect(createHmac("sha256", VETOR.segredo).update(VETOR.corpo).digest("hex")).toBe(
-      VETOR.legada,
+    expect(createHmac("sha256", VECTOR.segredo).update(VECTOR.corpo).digest("hex")).toBe(
+      VECTOR.legada,
     );
   });
 
-  it("o exemplo em Node, executado num processo node real", () => {
+  it("the example in Node, executed in a real node process", () => {
     const harness = `
 const casos = JSON.parse(process.env.CASOS);
 const saida = casos.map((c) => verificarWebhook({
-  segredo: ${JSON.stringify(VETOR.segredo)},
+  segredo: ${JSON.stringify(VECTOR.segredo)},
   cabecalhos: c.cabecalhos,
   corpoCru: c.corpo,
   agoraEmSegundos: c.agora,
 }));
 process.stdout.write(JSON.stringify(saida));
 `;
-    const saida = execFileSync(process.execPath, ["--input-type=module"], {
-      input: blocoDoGuia("js", "export function verificarWebhook") + harness,
+    const output = execFileSync(process.execPath, ["--input-type=module"], {
+      input: blockDoGuide("js", "export function verificarWebhook") + harness,
       env: {
         ...process.env,
-        CASOS: JSON.stringify(CASOS.map((c) => ({ ...c, cabecalhos: cabecalhosDoCaso(c) }))),
+        CASOS: JSON.stringify(CASES.map((c) => ({ ...c, cabecalhos: headersDoCase(c) }))),
       },
       encoding: "utf8",
     });
-    expect(JSON.parse(saida)).toEqual(CASOS.map((c) => c.esperado));
+    expect(JSON.parse(output)).toEqual(CASES.map((c) => c.esperado));
   });
 
   const python = ["python3", "python"].find((cmd) => spawnSync(cmd, ["--version"]).status === 0);
 
-  it.skipIf(!python)("o exemplo em Python, quando há interpretador", () => {
+  it.skipIf(!python)("the example in Python, when there is an interpreter", () => {
     const harness = `
 import json, os, sys
 casos = json.loads(os.environ["CASOS"])
 saida = [
     verificar_webhook(
-        ${JSON.stringify(VETOR.segredo)},
+        ${JSON.stringify(VECTOR.segredo)},
         c["cabecalhos"],
         c["corpo"].encode(),
         c["agora"],
@@ -206,14 +206,14 @@ saida = [
 ]
 sys.stdout.write(json.dumps(saida))
 `;
-    const saida = execFileSync(python as string, ["-"], {
-      input: blocoDoGuia("python", "def verificar_webhook") + harness,
+    const output = execFileSync(python as string, ["-"], {
+      input: blockDoGuide("python", "def verificar_webhook") + harness,
       env: {
         ...process.env,
-        CASOS: JSON.stringify(CASOS.map((c) => ({ ...c, cabecalhos: cabecalhosDoCaso(c) }))),
+        CASOS: JSON.stringify(CASES.map((c) => ({ ...c, cabecalhos: headersDoCase(c) }))),
       },
       encoding: "utf8",
     });
-    expect(JSON.parse(saida)).toEqual(CASOS.map((c) => c.esperado));
+    expect(JSON.parse(output)).toEqual(CASES.map((c) => c.esperado));
   });
 });

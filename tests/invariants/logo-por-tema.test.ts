@@ -1,49 +1,49 @@
-/** 0406: isolamento de tenant, autorização, escrita por tema e rollback do cliente antigo. */
+
 import { beforeAll, describe, expect, it } from "vitest";
 import { lastLine, sql } from "./gov-helpers";
 const org = "10c00398-0000-4000-8000-000000000001";
-const outra = "10c00398-0000-4000-8000-000000000002";
+const other = "10c00398-0000-4000-8000-000000000002";
 const admin = "10c00398-1111-4000-8000-000000000001";
-const estranho = "10c00398-1111-4000-8000-000000000002";
-const arquivo = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.png";
-const path = `${org}/${arquivo}`;
+const unexpected = "10c00398-1111-4000-8000-000000000002";
+const file = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.png";
+const path = `${org}/${file}`;
 const fn = "public.fn_definir_logo_por_tema_da_organizacao";
-const gravar = (o = org, a = admin, p: string | null = path, tema = "escuro") =>
-  sql(`select ${fn}('${o}','${a}',${p === null ? "null" : `'${p}'`},'${tema}');`);
-const ler = () =>
+const store = (o = org, a = admin, p: string | null = path, theme = "escuro") =>
+  sql(`select ${fn}('${o}','${a}',${p === null ? "null" : `'${p}'`},'${theme}');`);
+const read = () =>
   JSON.parse(
     lastLine(sql(`select settings->'branding' from public.organizations where id='${org}';`)),
   );
 beforeAll(() => {
-  sql(`insert into auth.users(id,email) values ('${admin}','logo398a@invariant.test'),('${estranho}','logo398b@invariant.test');
- insert into public.organizations(id,slug,legal_name,display_name) values ('${org}','logo398a','A','A'),('${outra}','logo398b','B','B');
- insert into public.user_organizations(user_id,organization_id,role,accepted_at) values ('${admin}','${org}','admin',now()),('${estranho}','${outra}','admin',now());`);
+  sql(`insert into auth.users(id,email) values ('${admin}','logo398a@invariant.test'),('${unexpected}','logo398b@invariant.test');
+ insert into public.organizations(id,slug,legal_name,display_name) values ('${org}','logo398a','A','A'),('${other}','logo398b','B','B');
+ insert into public.user_organizations(user_id,organization_id,role,accepted_at) values ('${admin}','${org}','admin',now()),('${unexpected}','${other}','admin',now());`);
 });
-describe("logo por tema no banco", () => {
-  it("grava escuro sem perder claro e salvar nome/cor preserva ambos", () => {
+describe("logo by theme in the bank", () => {
+  it("records dark without losing light and saving name/color preserves both", () => {
     sql(`select public.fn_definir_logo_da_organizacao('${org}','${admin}','${path}');`);
-    gravar();
+    store();
     sql(
       `select public.fn_definir_marca_da_organizacao('${org}','${admin}','{"app_name":"Nova marca","logo_dark_path":"injetado"}'::jsonb);`,
     );
-    expect(ler()).toMatchObject({ logo_path: path, logo_dark_path: path, app_name: "Nova marca" });
+    expect(read()).toMatchObject({ logo_path: path, logo_dark_path: path, app_name: "Nova marca" });
     sql(`select public.fn_definir_marca_da_organizacao('${org}','${admin}',null);`);
-    expect(ler()).toEqual({ logo_path: path, logo_dark_path: path });
+    expect(read()).toEqual({ logo_path: path, logo_dark_path: path });
   });
-  it("remoção escura mantém padrão", () => {
-    gravar();
-    gravar(org, admin, null);
-    expect(ler().logo_dark_path).toBeUndefined();
-    expect(ler().logo_path).toBe(path);
+  it("dark removal keeps pattern", () => {
+    store();
+    store(org, admin, null);
+    expect(read().logo_dark_path).toBeUndefined();
+    expect(read().logo_path).toBe(path);
   });
-  it("recusa ator de outra organização", () => expect(() => gravar(org, estranho)).toThrow());
-  it("recusa caminho de outra organização e da instalação", () => {
-    expect(() => gravar(org, admin, `${outra}/${arquivo}`)).toThrow();
-    expect(() => gravar(org, admin, `platform/${arquivo}`)).toThrow();
+  it("refuses actor from another organization", () => expect(() => store(org, unexpected)).toThrow());
+  it("refuses path from other organization and installation", () => {
+    expect(() => store(org, admin, `${other}/${file}`)).toThrow();
+    expect(() => store(org, admin, `platform/${file}`)).toThrow();
   });
-  it("recusa tema desconhecido", () =>
-    expect(() => gravar(org, admin, path, "inventado")).toThrow());
-  it("não concede execução a anon nem authenticated", () => {
+  it("refuse unknown topic", () =>
+    expect(() => store(org, admin, path, "inventado")).toThrow());
+  it("does not grant execution to anon nor authenticated", () => {
     for (const role of ["anon", "authenticated"])
       expect(
         lastLine(
@@ -51,7 +51,7 @@ describe("logo por tema no banco", () => {
         ),
       ).toBe("f");
   });
-  it("coluna da instalação recusa caminho de tenant", () => {
+  it("installation column refuses tenant path", () => {
     expect(() =>
       sql(
         `insert into public.platform_branding(id,logo_dark_path) values(1,'${path}') on conflict(id) do update set logo_dark_path=excluded.logo_dark_path;`,

@@ -5,8 +5,8 @@ import userEvent from "@testing-library/user-event";
 import { PlatformModeBanner } from "@/components/admin/PlatformModeBanner";
 import { ThemeProvider } from "@/lib/theme";
 
-// Mesmo stub local de `lib/theme.test.tsx`: o jsdom não implementa matchMedia,
-// e o `ThemeProvider` o consulta para resolver o tema "system".
+
+
 window.matchMedia = vi.fn().mockImplementation((query: string) => ({
   matches: false,
   media: query,
@@ -19,7 +19,7 @@ afterEach(() => {
   try {
     window.localStorage.clear();
   } catch {
-    // localStorage indisponível no ambiente — o provider já degrada sozinho.
+    // localStorage unavailable in the environment — the provider already degrades on its own.
   }
 });
 
@@ -30,26 +30,26 @@ const tarja = () =>
     </ThemeProvider>,
   );
 
-describe("Admin Plataforma — troca de tema", () => {
-  it("a tarja do Modo Plataforma oferece o controle de tema", () => {
+describe("Admin Platform — theme change", () => {
+  it("the Platform Mode stripe offers theme control", () => {
     tarja();
     expect(screen.getByRole("button", { name: /^Theme:/i })).toBeInTheDocument();
   });
 
-  it("o controle CICLA de fato — não é um botão decorativo", async () => {
-    // Sem isto, um `<Button>` sem `onClick` passaria no caso acima: a guarda
-    // mediria a presença de um elemento, não a existência da capacidade.
-    const usuario = userEvent.setup();
+  it("the control actually CYCLES — it’s not a decorative button", async () => {
+
+
+    const user = userEvent.setup();
     tarja();
 
-    const botao = screen.getByRole("button", { name: /^Theme:/i });
-    const antes = botao.getAttribute("aria-label");
+    const button = screen.getByRole("button", { name: /^Theme:/i });
+    const before = button.getAttribute("aria-label");
 
-    await usuario.click(botao);
+    await user.click(button);
 
-    const depois = screen
+    const after = screen
       .getByRole("button", { name: /^Theme:/i })
       .getAttribute("aria-label");
-    expect(depois).not.toBe(antes);
+    expect(after).not.toBe(before);
   });
 });

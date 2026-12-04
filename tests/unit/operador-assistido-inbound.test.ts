@@ -52,7 +52,7 @@ const job = {
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 const deps = { log, llmCfg: {}, crmCfg: {}, knobs: {} } as unknown as InboundTurnDeps;
 
-const agente = (extra: Partial<PublishedAgentConfig> = {}): PublishedAgentConfig =>
+const agent = (extra: Partial<PublishedAgentConfig> = {}): PublishedAgentConfig =>
   ({
     agentId: 'agente-1', versionId: 'version-1', operationRevision: '7', operationMode: 'assisted',
     pausedAt: null, handoffKeywords: [] as string[], operatorEnabled: true, ...extra,
@@ -65,7 +65,7 @@ function pool(a: PublishedAgentConfig | null) {
   return { query: vi.fn(async () => ({ rows: [{ active_ai_agent_id: null, active_intent: null, body: 'oi' }] })) };
 }
 
-const rodar = (p: unknown) => createInboundTurnHandler(deps)(job as never, p as never, { workerId: 'worker' });
+const run = (p: unknown) => createInboundTurnHandler(deps)(job as never, p as never, { workerId: 'worker' });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -74,47 +74,47 @@ beforeEach(() => {
   mocks.enqueue.mockResolvedValue({ job: { id: 'op-1' }, deduped: false });
 });
 
-describe('agente em modo assistido', () => {
-  it('o rascunho SAI como antes E o operator_turn é enfileirado', async () => {
-    const a = agente({ operationMode: 'assisted' });
-    await rodar(pool(a));
+describe('agent in assisted mode', () => {
+  it('the draft EXITS as before AND the operator_turn is enqueued', async () => {
+    const a = agent({ operationMode: 'assisted' });
+    await run(pool(a));
 
     expect(mocks.draft).toHaveBeenCalledOnce();
     expect(mocks.enqueue).toHaveBeenCalledOnce();
-    const [, org, entrada] = mocks.enqueue.mock.calls[0]!;
+    const [, org, entry] = mocks.enqueue.mock.calls[0]!;
     expect(org).toBe(ids.org);
-    expect(entrada).toMatchObject({
+    expect(entry).toMatchObject({
       kind: 'operator_turn',
       leadId: ids.contact,
-      // mesma chave do turno: o retry da fila não gera um segundo Operador
+
       sourceEventId: ids.job,
       payload: { conversation_id: ids.conversation, origin_job_id: ids.job, agent_id: 'agente-1', trigger: 'assistido' },
     });
-    // o Operador entra DEPOIS do rascunho: falha dele nunca atrasa o rascunho
+
     expect(mocks.draft.mock.invocationCallOrder[0]!).toBeLessThan(mocks.enqueue.mock.invocationCallOrder[0]!);
   });
 
-  it('papel do Operador desligado → rascunho sai, nada é enfileirado', async () => {
-    await rodar(pool(agente({ operatorEnabled: false })));
+  it('Operator paper off → draft comes out, nothing is queued', async () => {
+    await run(pool(agent({ operatorEnabled: false })));
     expect(mocks.draft).toHaveBeenCalledOnce();
     expect(mocks.enqueue).not.toHaveBeenCalled();
   });
 
-  it('agente PAUSADO → nada é enfileirado (o operator_turn o barraria de qualquer jeito)', async () => {
-    await rodar(pool(agente({ pausedAt: '2026-11-01T00:00:00Z' as never })));
+  it('agent PAUSED → nothing is queued (operator_turn would stop it anyway)', async () => {
+    await run(pool(agent({ pausedAt: '2026-11-01T00:00:00Z' as never })));
     expect(mocks.enqueue).not.toHaveBeenCalled();
   });
 
-  it('gate de elegibilidade fechado → nem rascunho nem operator_turn (o turno não começou)', async () => {
+  it('eligibility gate closed → neither draft nor operator_turn (turn has not started)', async () => {
     mocks.elegibilidade.mockResolvedValue({ permite: false, motivo: 'dono_humano' });
-    await rodar(pool(agente()));
+    await run(pool(agent()));
     expect(mocks.draft).not.toHaveBeenCalled();
     expect(mocks.enqueue).not.toHaveBeenCalled();
   });
 
-  it('falha ao enfileirar NÃO derruba o turno (e vira log de erro)', async () => {
+  it('failure to queue DOES NOT overturn the turn (and becomes an error log)', async () => {
     mocks.enqueue.mockRejectedValue(new Error('connection terminated'));
-    await expect(rodar(pool(agente()))).resolves.toBeUndefined();
+    await expect(run(pool(agent()))).resolves.toBeUndefined();
     expect(mocks.draft).toHaveBeenCalledOnce();
     expect(log.error).toHaveBeenCalledWith(
       expect.stringContaining('turno do operador NÃO foi enfileirado (assistido'),

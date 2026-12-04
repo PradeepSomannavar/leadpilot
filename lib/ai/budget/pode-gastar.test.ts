@@ -11,7 +11,7 @@ import { podeGastarComIa } from "@/lib/ai/budget/pode-gastar";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const ONTEM = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+const YESTERDAY = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
 function status(over: Partial<BudgetStatus> = {}): BudgetStatus {
   return {
@@ -21,7 +21,7 @@ function status(over: Partial<BudgetStatus> = {}): BudgetStatus {
     pct: 150,
     alarm_threshold_pct: 80,
     enforcement_mode: "bloquear",
-    enforcement_effective_at: ONTEM,
+    enforcement_effective_at: YESTERDAY,
     enforcement_env: "on",
     blocked_now: false,
     gasto_incompleto: false,
@@ -32,14 +32,14 @@ function status(over: Partial<BudgetStatus> = {}): BudgetStatus {
   };
 }
 
-/** Admin de brinquedo: a linha de `ai_budgets` e a contagem de avisos do mês. */
+
 function admin(o: {
   modo?: string | null;
   erroDaLinha?: string;
   avisosNoMes?: number;
   erroDoAviso?: string;
 }) {
-  const from = (tabela: string) => {
+  const from = (table: string) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: any = new Proxy(
       {},
@@ -51,7 +51,7 @@ function admin(o: {
                 ? { data: null, error: { message: o.erroDaLinha } }
                 : { data: o.modo === undefined ? null : { enforcement_mode: o.modo }, error: null };
           }
-          if (prop === "then" && tabela === "agent_inbox_items") {
+          if (prop === "then" && table === "agent_inbox_items") {
             return (ok: (v: unknown) => unknown) =>
               Promise.resolve(
                 o.erroDoAviso
@@ -75,7 +75,7 @@ beforeEach(() => {
 });
 
 describe("podeGastarComIa", () => {
-  it("bloquear + teto estourado + já avisado no mês: NÃO pode (controle positivo)", async () => {
+  it("blocking + exceeded cap + already warned this month: NOT allowed (positive control)", async () => {
     admin({ modo: "bloquear", avisosNoMes: 1 });
     expect(await podeGastarComIa(ORG, "sentiment_classify")).toEqual({
       pode: false,
@@ -85,7 +85,7 @@ describe("podeGastarComIa", () => {
     });
   });
 
-  it("organização sem linha em ai_budgets segue, sem ler o snapshot completo", async () => {
+  it("an organization without an ai_budgets row proceeds without reading the full snapshot", async () => {
     admin({ modo: undefined });
     expect(await podeGastarComIa(ORG, "sentiment_classify")).toEqual({
       pode: true,
@@ -94,13 +94,13 @@ describe("podeGastarComIa", () => {
     expect(getBudgetStatus).not.toHaveBeenCalled();
   });
 
-  it("modo off segue sem ler o snapshot completo", async () => {
+  it("off mode proceeds without reading the full snapshot", async () => {
     admin({ modo: "off" });
     expect((await podeGastarComIa(ORG, "sentiment_classify")).pode).toBe(true);
     expect(getBudgetStatus).not.toHaveBeenCalled();
   });
 
-  it("modo 'só avisar' com o teto estourado SEGUE", async () => {
+  it("warning-only mode with an exceeded cap PROCEEDS", async () => {
     admin({ modo: "avisar", avisosNoMes: 1 });
     vi.mocked(getBudgetStatus).mockResolvedValue(status({ enforcement_mode: "avisar" }));
     expect(await podeGastarComIa(ORG, "sentiment_classify")).toEqual({
@@ -109,18 +109,18 @@ describe("podeGastarComIa", () => {
     });
   });
 
-  it("bloquear sem aviso no mês SEGUE — ninguém é parado sem ter sido avisado (condição 6)", async () => {
+  it("blocking without a monthly warning PROCEEDS: nobody stops without prior notice (condition 6)", async () => {
     admin({ modo: "bloquear", avisosNoMes: 0 });
     expect((await podeGastarComIa(ORG, "sentiment_classify")).pode).toBe(true);
   });
 
-  it("chave de emergência da instalação em off SEGUE mesmo armado e estourado", async () => {
+  it("the installation emergency off switch PROCEEDS even when armed and over cap", async () => {
     admin({ modo: "bloquear", avisosNoMes: 1 });
     vi.mocked(getBudgetStatus).mockResolvedValue(status({ enforcement_env: "off" }));
     expect((await podeGastarComIa(ORG, "sentiment_classify")).pode).toBe(true);
   });
 
-  it("leitura do modo falha: SEGUE", async () => {
+  it("mode-read failure PROCEEDS", async () => {
     admin({ erroDaLinha: "conexão recusada" });
     expect(await podeGastarComIa(ORG, "sentiment_classify")).toEqual({
       pode: true,
@@ -128,12 +128,12 @@ describe("podeGastarComIa", () => {
     });
   });
 
-  it("contagem de avisos falha: SEGUE (resolve para 'não avisou')", async () => {
+  it("warning-count failure PROCEEDS (resolves to not warned)", async () => {
     admin({ modo: "bloquear", erroDoAviso: "timeout" });
     expect((await podeGastarComIa(ORG, "sentiment_classify")).pode).toBe(true);
   });
 
-  it("admin client lança (env faltando): SEGUE, nunca propaga", async () => {
+  it("an admin-client throw (missing env) PROCEEDS and never propagates", async () => {
     vi.mocked(createAdminClient).mockImplementation(() => {
       throw new Error("SUPABASE_SERVICE_ROLE_KEY ausente");
     });

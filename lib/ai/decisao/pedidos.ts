@@ -1,7 +1,4 @@
-/**
- * OS PEDIDOS DO CLIENTE, PERGUNTADOS AO JEV — pedir para falar com uma pessoa,
- * e pedir para parar de receber mensagens. As duas tarefas `cascata`.
- */
+
 import type { InboxKind } from "@/lib/agent-engine/db/repository";
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -27,16 +24,13 @@ type Admin = ReturnType<typeof createAdminClient>;
 export const TAREFAS_DOS_PEDIDOS = [TAREFA_DO_PEDIDO_DE_HUMANO, TAREFA_DO_PEDIDO_PARA_PARAR] as const;
 export type IdDoPedido = (typeof TAREFAS_DOS_PEDIDOS)[number]["id"];
 
-/**
- * A probabilidade a partir da qual o Jev diz "é um pedido", POR PEDIDO — os dois
- * erros não custam o mesmo.
- */
+
 export const CORTE_DO_PEDIDO = { humano: 0.9, opt_out: 0.8 } as const satisfies Record<IdDoPedido, number>;
 
-/** Por construção a regra de hoje disse não: é só onde o Jev é perguntado. */
-const A_REGRA_DISSE_NAO = "nao";
 
-const PERGUNTAS: Record<IdDoPedido, Pergunta> = {
+const RULE_SAID_NO = "nao";
+
+const QUESTIONS: Record<IdDoPedido, Pergunta> = {
   humano: {
     tipo: "noul",
     instrucao:
@@ -57,10 +51,7 @@ const PERGUNTAS: Record<IdDoPedido, Pergunta> = {
   },
 };
 
-/**
- * O aviso de cada pedido na Central, em "Avisar a equipe". O texto é de quem
- * decide o que fazer, e não repete o que o cliente escreveu (ver o cabeçalho). …
- */
+
 export const AVISOS_DOS_PEDIDOS = {
   humano: {
     kind: "jev_pedido_de_humano",
@@ -76,10 +67,7 @@ export const AVISOS_DOS_PEDIDOS = {
   },
 } as const satisfies Record<IdDoPedido, { kind: InboxKind; titulo: string; corpo: string }>;
 
-/**
- * O aviso de cada pedido quando quem o percebeu foi a REGRA DE HOJE sobre a
- * transcrição de um áudio (#2233) — o mesmo kind, e por isso o mesmo índice …
- */
+
 export const AVISOS_DA_REGRA = {
   humano: {
     kind: "jev_pedido_de_humano",
@@ -95,35 +83,26 @@ export const AVISOS_DA_REGRA = {
   },
 } as const satisfies Record<IdDoPedido, { kind: InboxKind; titulo: string; corpo: string }>;
 
-/** O que a regra de hoje já pegou nesta mensagem. Quem chama roda a regra. */
+
 export type RegraPegou = Readonly<Record<IdDoPedido, boolean>>;
 
-/** O que o turno do agente olha antes de responder — lido por quem chama. */
+
 export interface FatosDoTurno {
-  /**
-   * A organização delegou o atendimento a um sistema de fora
-   * (`settings.ai_dispatch_mode = 'external'`, spec 14):
-   */
+
   atendimentoExterno: boolean;
-  /** O número da conversa tem quem a atenda, e não pausado: */
+
   sessaoTemQuemAtenda: boolean;
-  /**
-   * A elegibilidade do turno deixa a IA responder nesta conversa
-   * (`decidirElegibilidade`, `lib/ai/elegibilidade/gate.ts`):
-   */
+
   iaPodeResponder: boolean;
   /** O contato já foi bloqueado — pelo STOP do próprio cliente, o único caminho do bloqueio no produto. */
   contatoBloqueado: boolean;
-  /**
-   * O contato foi passado a uma pessoa, ou QUALQUER conversa dele está com o
-   * robô calado (`isLeadInHandoff`):
-   */
+
   contatoComUmaPessoa: boolean;
-  /** Conversa de grupo: o agente nunca atende grupo. */
+
   grupo: boolean;
 }
 
-/** Só onde o turno do agente rodaria o Jev é perguntado — ver o cabeçalho. */
+
 export function turnoRodaria(f: FatosDoTurno): boolean {
   return (
     !f.atendimentoExterno &&
@@ -141,26 +120,23 @@ export interface PedidoAPerguntar {
   pergunta: Pergunta;
 }
 
-/**
- * A cascata: só a tarefa que roda, e só onde a regra de hoje disse não. Lista
- * vazia = nenhuma chamada.
- */
-export function pedidosAPerguntar(config: ConfigDoJev, regraPegou: RegraPegou): PedidoAPerguntar[] {
-  return TAREFAS_DOS_PEDIDOS.flatMap((tarefa) => {
-    const estado = estadoEfetivoDaTarefa(config, tarefa);
-    return estado === "desligada" || regraPegou[tarefa.id] ? [] : [{ id: tarefa.id, estado, pergunta: PERGUNTAS[tarefa.id] }];
+
+export function pedidosAPerguntar(config: ConfigDoJev, ruleMatched: RegraPegou): PedidoAPerguntar[] {
+  return TAREFAS_DOS_PEDIDOS.flatMap((task) => {
+    const state = estadoEfetivoDaTarefa(config, task);
+    return state === "desligada" || ruleMatched[task.id] ? [] : [{ id: task.id, estado: state, pergunta: QUESTIONS[task.id] }];
   });
 }
 
-/** "sim" quando o Jev passa do corte DAQUELE pedido. */
+
 export function rotuloDoPedido(id: IdDoPedido, noul: number): "sim" | "nao" {
   return noul >= CORTE_DO_PEDIDO[id] ? "sim" : "nao";
 }
 
-/** A probabilidade de "sim", ou `null` quando a resposta não é uma. */
-function probabilidadeDoSim(resposta: Resposta | undefined): number | null {
-  if (resposta?.tipo !== "noul") return null;
-  return Number.isFinite(resposta.noul) && resposta.noul >= 0 && resposta.noul <= 1 ? resposta.noul : null;
+
+function yesProbability(response: Resposta | undefined): number | null {
+  if (response?.tipo !== "noul") return null;
+  return Number.isFinite(response.noul) && response.noul >= 0 && response.noul <= 1 ? response.noul : null;
 }
 
 export interface EntradaDosPedidos {
@@ -168,11 +144,11 @@ export interface EntradaDosPedidos {
   conversationId: string;
   messageId: string;
   contactId: string | null;
-  /** O agente que atende — a linha de custo vai para a conta dele em Uso de IA. */
+
   agentId: string | null;
-  /** O que o cliente digitou. Só isso sai, e passado pelo `scrubMessage`. */
+
   mensagem: string;
-  /** O idioma da organização — o do aviso na Central. */
+
   idioma: Idioma;
   config: ConfigDoJev;
   regraPegou: RegraPegou;
@@ -182,35 +158,29 @@ export interface EntradaDosPedidos {
 export interface PedidoRespondido {
   id: IdDoPedido;
   estado: EstadoQuePergunta;
-  /** A probabilidade de "é um pedido", de 0 a 1. */
+
   noul: number;
   rotulo: "sim" | "nao";
 }
 
-/** O que uma mensagem rendeu — a entrada de `avisarAEquipe`. */
+
 export interface PedidosObservados {
   entrada: EntradaDosPedidos;
-  /** Vazio quando nada foi perguntado ou ele não respondeu. */
+
   respondidos: PedidoRespondido[];
-  /**
-   * A observação desta mensagem foi gravada AGORA. Falso no retry do dreno
-   * sobre a mesma mensagem (23505):
-   */
+
   nova: boolean;
 }
 
-/**
- * Pergunta e grava. O aviso de "Avisar a equipe" é o passo seguinte
- * (`avisarAEquipe`), que quem chama dá depois de saber o que o clima da mesma …
- */
+
 export async function observarPedidos(
   admin: Admin,
   e: EntradaDosPedidos,
   deps: DependenciasDoPonto = {},
 ): Promise<PedidosObservados> {
-  const nada: PedidosObservados = { entrada: e, respondidos: [], nova: false };
-  // Contato pessoal (spec 21, caminho 7 — belt): com a etapa 6 o turno não
-  // roda e o Jev do turno nem é perguntado;
+  const nothing: PedidosObservados = { entrada: e, respondidos: [], nova: false };
+
+
   if (e.contactId) {
     try {
       const { data } = await admin
@@ -219,75 +189,72 @@ export async function observarPedidos(
         .eq("organization_id", e.organizationId)
         .eq("id", e.contactId)
         .maybeSingle();
-      if ((data as { is_personal?: boolean } | null)?.is_personal === true) return nada;
+      if ((data as { is_personal?: boolean } | null)?.is_personal === true) return nothing;
     } catch {
       // Sem a leitura não há veredito: segue o caminho de sempre, que decide
       // pelo turno — hoje, pessoal não tem turno (etapa 6).
     }
   }
   try {
-    if (e.mensagem.trim() === "" || !turnoRodaria(e.turno)) return nada;
-    const aPerguntar = pedidosAPerguntar(e.config, e.regraPegou);
-    if (aPerguntar.length === 0) return nada;
+    if (e.mensagem.trim() === "" || !turnoRodaria(e.turno)) return nothing;
+    const toAsk = pedidosAPerguntar(e.config, e.regraPegou);
+    if (toAsk.length === 0) return nothing;
 
-    const alvo = { organizationId: e.organizationId, tarefa: PEDIDOS_DO_CLIENTE.purpose };
-    if (!podeTentar(alvo)) return nada;
+    const target = { organizationId: e.organizationId, tarefa: PEDIDOS_DO_CLIENTE.purpose };
+    if (!podeTentar(target)) return nothing;
 
-    const perguntas: { [id in IdDoPedido]?: Pergunta } = {};
-    for (const p of aPerguntar) perguntas[p.id] = p.pergunta;
+    const questions: { [id in IdDoPedido]?: Pergunta } = {};
+    for (const p of toAsk) questions[p.id] = p.pergunta;
     const r = await decidirNoPonto(
-      { organizationId: e.organizationId, estado: scrubMessage(e.mensagem), perguntas },
+      { organizationId: e.organizationId, estado: scrubMessage(e.mensagem), perguntas: questions },
       deps,
     );
     if (!r.ok) {
-      registrarFalha(alvo, r.motivo, Date.now(), r.retryAfterMs);
+      registrarFalha(target, r.motivo, Date.now(), r.retryAfterMs);
       if (r.motivo !== "sem_credencial") {
         logger.warn("Jev não respondeu sobre os pedidos do cliente; nada muda no atendimento", {
           organization_id: e.organizationId,
           motivo: r.motivo,
         });
       }
-      if (r.exigeAcao) await gravarFalhaQuePedeAcao(admin, e, r);
-      return nada;
+      if (r.exigeAcao) await saveActionableFailure(admin, e, r);
+      return nothing;
     }
 
-    const respondidos = aPerguntar.flatMap(({ id, estado }) => {
-      const noul = probabilidadeDoSim(r.respostas[id]);
-      return noul === null ? [] : [{ id, estado, noul, rotulo: rotuloDoPedido(id, noul) }];
+    const answered = toAsk.flatMap(({ id, estado: state }) => {
+      const noul = yesProbability(r.respostas[id]);
+      return noul === null ? [] : [{ id, estado: state, noul, rotulo: rotuloDoPedido(id, noul) }];
     });
-    if (respondidos.length < aPerguntar.length) {
-      registrarFalha(alvo, "resposta_ilegivel", Date.now());
+    if (answered.length < toAsk.length) {
+      registrarFalha(target, "resposta_ilegivel", Date.now());
       logger.warn("Jev respondeu a um pedido do cliente fora de uma probabilidade", {
         organization_id: e.organizationId,
       });
     } else {
-      registrarSucesso(alvo);
+      registrarSucesso(target);
     }
-    const nova = await gravar(admin, e, respondidos, r);
-    return { entrada: e, respondidos, nova };
-  } catch (erro) {
+    const newItem = await save(admin, e, answered, r);
+    return { entrada: e, respondidos: answered, nova: newItem };
+  } catch (error) {
     logger.warn("Jev não pôde ser perguntado sobre os pedidos do cliente", {
       organization_id: e.organizationId,
-      erro: erro instanceof Error ? erro.name : typeof erro,
+      erro: error instanceof Error ? error.name : typeof error,
     });
-    return nada;
+    return nothing;
   }
 }
 
-/**
- * Uma linha por pergunta em `jev_observacoes` (sem texto) e uma por chamada em
- * `llm_calls` (o custo, em Execuções).
- */
-async function gravar(
+
+async function save(
   admin: Admin,
   e: EntradaDosPedidos,
-  respondidos: readonly PedidoRespondido[],
+  answered: readonly PedidoRespondido[],
   r: { modelo: string; latenciaMs: number; uso: { tokensDeEntrada: number; tokensDeSaida: number } },
 ): Promise<boolean> {
-  let nova = false;
-  if (respondidos.length > 0) {
+  let newItem = false;
+  if (answered.length > 0) {
     const { error } = await admin.from("jev_observacoes").insert(
-      respondidos.map((p) => ({
+      answered.map((p) => ({
         organization_id: e.organizationId,
         tarefa: p.id,
         estado: p.estado,
@@ -295,14 +262,14 @@ async function gravar(
         message_id: e.messageId,
         rotulo_jev: p.rotulo,
         probabilidade_jev: p.noul,
-        rotulo_atual: A_REGRA_DISSE_NAO,
+        rotulo_atual: RULE_SAID_NO,
         modelo: r.modelo,
         latencia_ms: r.latenciaMs,
       })),
     );
-    // 23505: o retry do dreno perguntou de novo sobre a MESMA mensagem. A
-    // primeira resposta fica;
-    nova = error === null || error.code !== "23505";
+
+
+    newItem = error === null || error.code !== "23505";
     if (error && error.code !== "23505") {
       logger.warn("resposta do Jev sobre os pedidos do cliente não foi gravada", {
         organization_id: e.organizationId,
@@ -310,7 +277,7 @@ async function gravar(
       });
     }
   }
-  const { error: custoErr } = await admin.from("llm_calls").insert({
+  const { error: costErr } = await admin.from("llm_calls").insert({
     organization_id: e.organizationId,
     contact_id: e.contactId,
     agent_id: e.agentId,
@@ -319,8 +286,8 @@ async function gravar(
     model: `typesafe/${r.modelo}`,
     input_tokens: r.uso.tokensDeEntrada,
     output_tokens: r.uso.tokensDeSaida,
-    // Fracionário: a centavo por chamada, o Jev custaria ~600x o preço real.
-    // Versão sem preço na tabela sai `null`, nunca o preço de outra.
+
+
     cost_cents: costCents(r.modelo, {
       inputTokens: r.uso.tokensDeEntrada,
       outputTokens: r.uso.tokensDeSaida,
@@ -329,96 +296,84 @@ async function gravar(
     }),
     latency_ms: r.latenciaMs,
     status: "ok",
-    // Observando, a resposta dele só fica registrada. Avisando a equipe, é ela
-    // que decide se o aviso abre — o atendimento segue com a regra de hoje.
-    origem_da_escolha: respondidos.some((p) => p.estado === "decidindo") ? "jev" : "jev_observacao",
+
+
+    origem_da_escolha: answered.some((p) => p.estado === "decidindo") ? "jev" : "jev_observacao",
   });
-  if (custoErr) {
+  if (costErr) {
     logger.warn("custo do Jev nos pedidos do cliente não foi gravado", {
       organization_id: e.organizationId,
-      erro: custoErr.message.slice(0, 200),
+      erro: costErr.message.slice(0, 200),
     });
   }
-  return nova;
+  return newItem;
 }
 
-/** O que o clima da MESMA mensagem fez, dito por quem mediu (o worker). */
+
 export interface OClimaDaMensagem {
-  /** Emitiu o alerta que passa a conversa a uma pessoa (`ai.sentiment_alert`). */
+
   chamouUmaPessoa: boolean;
 }
 
-/**
- * A conversa no momento do aviso, lida por quem chama logo antes de ele abrir
- * (`aConversaAgora`, na cola do worker:
- */
+
 export interface AConversaAgora {
-  /** Fora dos estados abertos: os dois avisos nasceriam já atendidos. */
+
   encerrada: boolean;
-  /**
-   * Uma pessoa ficou com ela, foi passada a uma pessoa depois da mensagem, ou o
-   * robô está calado: o de falar com uma pessoa nasceria já atendido.
-   */
+
   comUmaPessoa: boolean;
 }
 
-/**
- * "Avisar a equipe": cada pedido percebido (passou do corte) numa tarefa em
- * `decidindo` abre UM aviso na Central por conversa e pedido. Nunca lança.
- */
+
 export async function avisarAEquipe(
   admin: Admin,
   o: PedidosObservados,
-  clima: OClimaDaMensagem,
-  lerAConversa: () => Promise<AConversaAgora | null>,
+  sentiment: OClimaDaMensagem,
+  readConversation: () => Promise<AConversaAgora | null>,
 ): Promise<void> {
   if (!o.nova) return;
   const e = o.entrada;
-  const aAvisar = o.respondidos.filter(
-    (p) => p.estado === "decidindo" && p.rotulo === "sim" && !(p.id === "humano" && clima.chamouUmaPessoa),
+  const toNotify = o.respondidos.filter(
+    (p) => p.estado === "decidindo" && p.rotulo === "sim" && !(p.id === "humano" && sentiment.chamouUmaPessoa),
   );
-  if (aAvisar.length === 0) return;
-  // `null`: não deu para ler, e o aviso abre (é informação; ver `aConversaAgora`).
-  const conversa = await lerAConversa().catch(() => null);
-  for (const p of aAvisar) {
-    if (conversa?.encerrada === true) continue;
-    if (p.id === "humano" && conversa?.comUmaPessoa === true) continue;
-    await gravarAvisoNaCentral(admin, e, AVISOS_DOS_PEDIDOS[p.id]);
+  if (toNotify.length === 0) return;
+
+  const conversation = await readConversation().catch(() => null);
+  for (const p of toNotify) {
+    if (conversation?.encerrada === true) continue;
+    if (p.id === "humano" && conversation?.comUmaPessoa === true) continue;
+    await saveCentralNotification(admin, e, AVISOS_DOS_PEDIDOS[p.id]);
   }
 }
 
-/** O aviso que a REGRA DE HOJE abriu sobre a transcrição de um áudio (#2233). */
+
 export async function avisarPelaRegra(
   admin: Admin,
   e: { organizationId: string; conversationId: string; idioma: Idioma },
   ids: readonly IdDoPedido[],
-  lerAConversa: () => Promise<AConversaAgora | null>,
+  readConversation: () => Promise<AConversaAgora | null>,
 ): Promise<void> {
   if (ids.length === 0) return;
-  const conversa = await lerAConversa().catch(() => null);
+  const conversation = await readConversation().catch(() => null);
   for (const id of ids) {
-    if (conversa?.encerrada === true) continue;
-    if (id === "humano" && conversa?.comUmaPessoa === true) continue;
-    await gravarAvisoNaCentral(admin, e, AVISOS_DA_REGRA[id]);
+    if (conversation?.encerrada === true) continue;
+    if (id === "humano" && conversation?.comUmaPessoa === true) continue;
+    await saveCentralNotification(admin, e, AVISOS_DA_REGRA[id]);
   }
 }
 
-/**
- * UM insert na Central por aviso, ou o reabre quando o índice único da 0500 já
- * o tem (23505) — o mesmo caminho dos dois abridores, porque a regra do banco …
- */
-async function gravarAvisoNaCentral(
+
+async function saveCentralNotification(
   admin: Admin,
   e: { organizationId: string; conversationId: string; idioma: Idioma },
-  aviso: { kind: InboxKind; titulo: string; corpo: string },
+  warning: { kind: InboxKind; titulo: string; corpo: string },
 ): Promise<void> {
-  const texto = { title: traduzir(aviso.titulo, e.idioma), body: traduzir(aviso.corpo, e.idioma) };
+  const text = { title: traduzir(warning.titulo, e.idioma), body: traduzir(warning.corpo, e.idioma) };
   try {
     const { error } = await admin.from("agent_inbox_items").insert({
       organization_id: e.organizationId,
-      kind: aviso.kind,
+      kind: warning.kind,
       severity: "warn",
-      ...texto,
+      ...text,
       ref_kind: "conversation",
       ref_id: e.conversationId,
     });
@@ -430,32 +385,29 @@ async function gravarAvisoNaCentral(
       });
       return;
     }
-    const { error: erroAoReabrir } = await admin
+    const { error: reopenError } = await admin
       .from("agent_inbox_items")
-      .update({ status: "open", resolved_at: null, created_at: new Date().toISOString(), ...texto })
+      .update({ status: "open", resolved_at: null, created_at: new Date().toISOString(), ...text })
       .eq("organization_id", e.organizationId)
-      .eq("kind", aviso.kind)
+      .eq("kind", warning.kind)
       .eq("ref_kind", "conversation")
       .eq("ref_id", e.conversationId);
-    if (erroAoReabrir) {
+    if (reopenError) {
       logger.warn("aviso do pedido do cliente na Central não foi reaberto", {
         organization_id: e.organizationId,
-        erro: erroAoReabrir.message.slice(0, 200),
+        erro: reopenError.message.slice(0, 200),
       });
     }
-  } catch (erro) {
+  } catch (error) {
     logger.warn("aviso do pedido do cliente na Central falhou", {
       organization_id: e.organizationId,
-      erro: erro instanceof Error ? erro.name : typeof erro,
+      erro: error instanceof Error ? error.name : typeof error,
     });
   }
 }
 
-/**
- * A falha que pede ação (chave recusada, sem crédito, pergunta recusada) vira
- * linha de erro em Execuções — é dela que o cartão tira a "Última falha", com o …
- */
-async function gravarFalhaQuePedeAcao(admin: Admin, e: EntradaDosPedidos, falha: FalhaDaDecisao): Promise<void> {
+
+async function saveActionableFailure(admin: Admin, e: EntradaDosPedidos, failure: FalhaDaDecisao): Promise<void> {
   const { error } = await admin.from("llm_calls").insert({
     organization_id: e.organizationId,
     contact_id: e.contactId,
@@ -466,10 +418,10 @@ async function gravarFalhaQuePedeAcao(admin: Admin, e: EntradaDosPedidos, falha:
     input_tokens: 0,
     output_tokens: 0,
     cost_cents: 0,
-    latency_ms: falha.latenciaMs ?? null,
+    latency_ms: failure.latenciaMs ?? null,
     status: "erro",
-    error_code: codigoDoErroDoJev(falha.motivo),
-    http_status: falha.status,
+    error_code: codigoDoErroDoJev(failure.motivo),
+    http_status: failure.status,
     origem_da_escolha: "jev_observacao",
   });
   if (error) {

@@ -1,7 +1,4 @@
-/**
- * Drain pós-fusão: consome `ai_agent.dispatch_requested` do event_log (MESMO
- * banco — a role vendaval_drain e o transporte cross-banco morreram) e enfileira …
- */
+
 import { z } from 'zod';
 import type pg from 'pg';
 
@@ -55,31 +52,28 @@ export interface DrainKnobs {
   batchSize: number;
   intervalMs: number;
   idleIntervalMs: number;
-  /** Janela de coalescência de rajada inbound por contato (0 = sem debounce). */
+
   debounceMs: number;
-  /** Evento 'processing' órfão volta a 'pending' após isto. */
+
   reapTimeoutMs: number;
   /**
    * Janela de validade da autorização de IA de um contato (gate 'allowlist').
    * Só consultada em canal com `metadata.ai_gate = 'allowlist'`.
    */
   allowlistTtlMs?: number;
-  /**
-   * Relógio da janela de RESPOSTA (#3383). Só é usado na pergunta "a janela
-   * está aberta AGORA?" que o drain faz quando achar um job adiado esperando …
-   */
+
   clock?: () => Date;
-  /** Avisa o laço da fila que há job NOVO — corta a soneca dele (#3688). */
+
   acordarFila?: () => void;
 }
 
-/** Default de `allowlistTtlMs` (21 dias) para testes que omitem o knob. */
-const ALLOWLIST_TTL_MS_PADRAO = 21 * 24 * 60 * 60 * 1000;
 
-/** Um tick do drain: claima um lote de eventos e os transforma em jobs. */
+const DEFAULT_ALLOWLIST_TTL_MS = 21 * 24 * 60 * 60 * 1000;
+
+
 export async function drainTick(pool: pg.Pool, knobs: DrainKnobs, log: Logger): Promise<number> {
-  // Reaper de eventos órfãos, a cada tick. Quem o serve é o parcial
-  // `event_log_processing_por_tipo_idx` (event_type where status='processing' …
+
+
   await pool.query(
     `update event_log set status = 'pending', updated_at = now()
      where event_type = 'ai_agent.dispatch_requested'
@@ -109,16 +103,16 @@ export async function drainTick(pool: pg.Pool, knobs: DrainKnobs, log: Logger): 
 
   for (const event of events) {
     try {
-      const desfecho = await processEvent(pool, event, knobs, log);
-      if (desfecho === 'adiar') {
-        // Adiar NÃO é falha: volta a pending com uma espera curta e não gasta
-        // o orçamento de tentativas (que existe para erro de verdade).
+      const outcome = await processEvent(pool, event, knobs, log);
+      if (outcome === 'adiar') {
+
+
         await pool.query(
           `update event_log
            set status = 'pending', attempts = greatest(attempts - 1, 0),
                next_attempt_at = now() + make_interval(secs => $2 / 1000.0), updated_at = now()
            where id = $1`,
-          [event.id, ESPERA_DERIVACAO_MS],
+          [event.id, DERIVATION_WAIT_MS],
         );
         continue;
       }
@@ -136,24 +130,24 @@ export async function drainTick(pool: pg.Pool, knobs: DrainKnobs, log: Logger): 
         [event.id, terminal ? 'dead' : 'pending', message],
       );
       log.error('drain: evento falhou', { event_id: event.id, terminal, error: message });
-      if (terminal) await avisarDespachoMorto(pool, event, message, log);
+      if (terminal) await notifyDeadDispatch(pool, event, message, log);
     }
   }
   return events.length;
 }
 
-/** O DESPACHO DA IA QUE MORRE AVISA A CENTRAL — como o dreno de handlers já avisa. */
-async function avisarDespachoMorto(
+
+async function notifyDeadDispatch(
   pool: pg.Pool,
   event: EventRow,
-  motivo: string,
+  reason: string,
   log: Logger,
 ): Promise<void> {
   const { title, body } = avisoDeEventoMorto({
     eventType: 'ai_agent.dispatch_requested',
-    // `attempts` já foi incrementado no claim: é a contagem com esta tentativa.
+
     tentativas: event.attempts,
-    motivo,
+    motivo: reason,
     efeito: IA_QUE_NAO_RESPONDEU,
   });
   try {
@@ -171,16 +165,13 @@ async function avisarDespachoMorto(
   }
 }
 
-/** Quanto esperar entre uma checagem e outra da derivação de mídia. */
-const ESPERA_DERIVACAO_MS = 4_000;
 
-type DesfechoEvento = 'processado' | 'adiar';
+const DERIVATION_WAIT_MS = 4_000;
 
-/**
- * O agente desta conversa, para as afinações do dreno: a janela de rajada
- * (#1856), o intervalo mínimo entre respostas e a foto (9108:
- */
-async function agenteDoEvento(
+type EventOutcome = 'processado' | 'adiar';
+
+
+async function eventAgent(
   pool: pg.Pool,
   event: EventRow,
   p: { conversation_id: string; channel_session_id: string },
@@ -202,11 +193,11 @@ async function processEvent(
   event: EventRow,
   knobs: DrainKnobs,
   log: Logger,
-): Promise<DesfechoEvento> {
+): Promise<EventOutcome> {
   const parsed = dispatchPayloadSchema.safeParse(event.payload);
   if (!parsed.success) {
-    // Payload fora do contrato do ingest — evento é descartável (processed), não
-    // retryável: re-tentar não conserta shape.
+
+
     log.warn('drain: payload de dispatch fora do contrato — evento descartado', {
       event_id: event.id,
     });
@@ -224,21 +215,21 @@ async function processEvent(
     log.info('drain: organização não operante — evento consumido sem job', { event_id: event.id });
     return 'processado';
   }
-  // Spec 14: org em modo 'external' tem agente EXTERNO como dono da conversa —
-  // o engine não responde por cima. Evento é consumido (done) sem job.
+
+
   if (modeRows[0]?.mode === 'external') {
     log.info('drain: org em modo external (spec 14) — evento pulado', { event_id: event.id });
     return 'processado';
   }
 
-  // Canal desativado pelo operador: defesa em profundidade do `pedirDespachoDoAgente`
-  // (que já não emite para desativado).
+
+
   if (p.channel_session_id) {
-    const { rows: canalRows } = await pool.query<{ metadata: unknown }>(
+    const { rows: channelRows } = await pool.query<{ metadata: unknown }>(
       'select metadata from channel_sessions where organization_id = $1 and id = $2',
       [event.organization_id, p.channel_session_id],
     );
-    const meta = canalRows[0]?.metadata;
+    const meta = channelRows[0]?.metadata;
     if (canalDesativado(meta)) {
       log.info('drain: canal desativado — evento consumido sem job', { event_id: event.id });
       return 'processado';
@@ -267,10 +258,10 @@ async function processEvent(
     });
   }
 
-  // Ninguém para atender: NÃO gastar. Sem agente publicado para esta sessão e
-  // sem roteador que possa resolver alguém, o turno seguia assim mesmo e caía …
-  const haQuem = await haQuemAtendaASessao(pool, event.organization_id, p.channel_session_id);
-  if (haQuem === false) {
+
+
+  const hasReader = await haQuemAtendaASessao(pool, event.organization_id, p.channel_session_id);
+  if (hasReader === false) {
     log.info('drain: nenhum agente publicado para a sessão — turno pulado (sem gasto)', {
       event_id: event.id,
       channel_session_id: p.channel_session_id,
@@ -278,26 +269,26 @@ async function processEvent(
     return 'processado';
   }
 
-  // ANTI-BACKLOG (toda instalação, sem knob): a mensagem que disparou este
-  // evento ainda é a última inbound da conversa? Se já veio inbound mais nova …
-  const { rows: ultimaInbound } = await pool.query<{ id: string }>(
+
+
+  const { rows: lastInbound } = await pool.query<{ id: string }>(
     `select id from messages
      where organization_id = $1 and conversation_id = $2 and direction = 'inbound'
      order by coalesce(sent_at, created_at) desc, created_at desc, id desc
      limit 1`,
     [event.organization_id, p.conversation_id],
   );
-  if (ultimaInbound[0] !== undefined && ultimaInbound[0].id !== p.inbound_message_id) {
+  if (lastInbound[0] !== undefined && lastInbound[0].id !== p.inbound_message_id) {
     log.info('drain: evento superado por inbound mais recente — turno pulado (sem gasto)', {
       event_id: event.id,
       inbound_message_id: p.inbound_message_id,
-      ultima_inbound_id: ultimaInbound[0].id,
+      ultima_inbound_id: lastInbound[0].id,
     });
     return 'processado';
   }
 
-  // UMA VOZ: se o gatilho "cliente voltou" enrollaria neste inbound, o LLM
-  // não responde por cima. Fail-open dentro do helper — consulta falha = turno segue.
+
+
   if (
     await deveCederTurnoAoRetorno(pool, {
       organizationId: event.organization_id,
@@ -320,40 +311,40 @@ async function processEvent(
     and(v.channel_session_id=$2 or exists(select 1 from ai_routers r where r.organization_id=a.organization_id and r.channel_session_id=$2 and r.is_active and(r.fallback_agent_id=a.id or exists(select 1 from ai_router_members m where m.organization_id=r.organization_id and m.router_id=r.id and m.agent_id=a.id))))) as available`,[event.organization_id,p.channel_session_id]);
   const canAssist=assistance[0]?.available===true;
   try {
-    const elegib = await decidirElegibilidadeDaConversa(pool, {
+    const eligibility = await decidirElegibilidadeDaConversa(pool, {
       organizationId: event.organization_id,
       conversationId: p.conversation_id,
       agora: new Date(),
-      ttlMs: knobs.allowlistTtlMs ?? ALLOWLIST_TTL_MS_PADRAO,
+      ttlMs: knobs.allowlistTtlMs ?? DEFAULT_ALLOWLIST_TTL_MS,
     });
-    if (!canAssist && elegib !== null && !elegib.permite) {
+    if (!canAssist && eligibility !== null && !eligibility.permite) {
       log.info('drain: conversa não elegível para IA — turno pulado (sem gasto)', {
         event_id: event.id,
         conversation_id: p.conversation_id,
-        motivo: elegib.motivo,
+        motivo: eligibility.motivo,
       });
       return 'processado';
     }
   } catch (err) {
-    // Falha da consulta de elegibilidade NÃO derruba o drain e NÃO bloqueia o
-    // turno: um lead real pode estar esperando.
+
+
     log.warn('drain: checagem de elegibilidade falhou — seguindo para o turno', {
       event_id: event.id,
       error: (err instanceof Error ? err.message : String(err)).slice(0, 160),
     });
   }
 
-  // O agente da conversa: a janela de rajada (lá embaixo) e a foto (aqui).
-  const agentConfig = await agenteDoEvento(pool, event, p, log);
-  // Ele vê as fotos (9108)? Só decide sozinho quando a resposta é SIM:
-  const agenteVe = agentConfig !== null && agentConfig.imageVisionEnabled !== false;
 
-  // FOTO ADIADA POR FALTA DE LEITOR (`MEDIA_VISION_WITHOUT_READER=defer`):
+  const agentConfig = await eventAgent(pool, event, p, log);
+
+  const agentSees = agentConfig !== null && agentConfig.imageVisionEnabled !== false;
+
+
   try {
-    if (agenteVe || (await haLeitorDaDescricao(pool, event.organization_id))) {
+    if (agentSees || (await haLeitorDaDescricao(pool, event.organization_id))) {
       const n = await reabrirLeituraAdiada(pool, event.organization_id, {
         conversationId: p.conversation_id,
-        limite: agenteVe ? agentConfig.historyMessageWindow : LOTE_DE_REABERTURA,
+        limite: agentSees ? agentConfig.historyMessageWindow : LOTE_DE_REABERTURA,
       });
       if (n > 0) log.info('drain: leitura de mídia adiada pedida antes do turno', { event_id: event.id, reabertas: n });
     }
@@ -364,46 +355,46 @@ async function processEvent(
     });
   }
 
-  // Mídia ainda virando texto: ESPERAR. Sem isto o turno era despachado no mesmo
-  // instante em que a mensagem chegava, enquanto o áudio ainda estava sendo …
-  const midia = await midiaDerivavelPendente(pool, {
+
+
+  const media = await midiaDerivavelPendente(pool, {
     organizationId: event.organization_id,
     conversationId: p.conversation_id,
   });
-  if (midia !== null) {
-    const esperandoHa = Date.now() - new Date(midia.quando).getTime();
-    if (esperandoHa < TETO_DA_ESPERA_DA_DERIVACAO_MS) {
+  if (media !== null) {
+    const waitingSince = Date.now() - new Date(media.quando).getTime();
+    if (waitingSince < TETO_DA_ESPERA_DA_DERIVACAO_MS) {
       log.info('drain: mídia ainda sendo transcrita — turno adiado', {
         event_id: event.id,
-        tipo: midia.type,
-        esperando_ha_ms: esperandoHa,
+        tipo: media.type,
+        esperando_ha_ms: waitingSince,
       });
-      // ACORDA o laço do `event_log` — o que roda `media.persist_requested` e
-      // `media.derive_requested`, isto é, quem faz a transcrição acontecer.
+
+
       acordarLacoDeEventLog();
       return 'adiar';
     }
     log.warn('drain: derivação não concluiu no teto — seguindo sem o texto', {
       event_id: event.id,
-      tipo: midia.type,
-      esperando_ha_ms: esperandoHa,
+      tipo: media.type,
+      esperando_ha_ms: waitingSince,
     });
   }
 
-  // Coalescência: já existe job PENDING futuro deste contato → esta mensagem
-  // entra de carona (o turno lê o histórico completo). Evento vira done.
-  const ajustes = {
+
+
+  const adjustments = {
     debounceMs: debounceEfetivo(agentConfig?.inboundDebounceMs ?? null, knobs.debounceMs),
-    // O intervalo entre respostas vem da MESMA versão do agente (mesma consulta).
+
     intervaloEntreRespostasMs: intervaloEfetivo(agentConfig?.replyMinIntervalMs ?? null),
   };
-  const rajada = await decidirRajada(
+  const burst = await decidirRajada(
     pool,
     { organizationId: event.organization_id, contactId: p.contact_id },
-    ajustes.debounceMs,
+    adjustments.debounceMs,
     Date.now(),
-    // Só é chamada quando o candidato à carona está adiado pela janela (#3383),
-    // uma consulta por mensagem nesse caso — nenhum custo no caminho comum.
+
+
     () =>
       janelaDeRespostaAberta(pool, {
         organizationId: event.organization_id,
@@ -412,43 +403,43 @@ async function processEvent(
         log,
       }),
   );
-  if (rajada.tipo === 'coalescido') {
+  if (burst.tipo === 'coalescido') {
     log.info('drain: rajada coalescida em job pendente', {
       event_id: event.id,
-      job_id: rajada.jobId,
+      job_id: burst.jobId,
     });
     return 'processado';
   }
-  // #3383 — a janela JÁ ABRIU e este job ainda dormia até o horário antigo:
-  // ele não recebe a mensagem de carona (acima) e não continua adiado.
-  if (rajada.caronaRecusadaEm !== undefined) {
-    let acordado = false;
+
+
+  if (burst.caronaRecusadaEm !== undefined) {
+    let awakened = false;
     try {
-      acordado = await soltarAdiadoPelaJanela(pool, rajada.caronaRecusadaEm);
+      awakened = await soltarAdiadoPelaJanela(pool, burst.caronaRecusadaEm);
     } catch (err) {
       log.warn('drain: não consegui acordar o job adiado com a janela aberta', {
         event_id: event.id,
-        job_id: rajada.caronaRecusadaEm,
+        job_id: burst.caronaRecusadaEm,
         error: (err instanceof Error ? err.message : String(err)).slice(0, 160),
       });
     }
     log.info('drain: job adiado pela janela não recebe carona — mensagem enfileirada à parte', {
       event_id: event.id,
-      job_id: rajada.caronaRecusadaEm,
-      acordado,
+      job_id: burst.caronaRecusadaEm,
+      acordado: awakened,
     });
   }
 
-  // Intervalo mínimo entre respostas da IA (por agente): o turno só nasce
-  // depois de `última resposta da IA + intervalo`.
-  let runAfter = rajada.runAfter;
-  if (ajustes.intervaloEntreRespostasMs > 0) {
+
+
+  let runAfter = burst.runAfter;
+  if (adjustments.intervaloEntreRespostasMs > 0) {
     try {
-      const ultima = await ultimaRespostaDaIa(pool, {
+      const last = await ultimaRespostaDaIa(pool, {
         organizationId: event.organization_id,
         conversationId: p.conversation_id,
       });
-      runAfter = runAfterComIntervalo(runAfter, ultima, ajustes.intervaloEntreRespostasMs);
+      runAfter = runAfterComIntervalo(runAfter, last, adjustments.intervaloEntreRespostasMs);
     } catch (err) {
       log.warn('drain: não consegui medir o intervalo entre respostas — turno sem espera extra', {
         event_id: event.id,
@@ -470,65 +461,59 @@ async function processEvent(
     ...(runAfter !== undefined ? { runAfter } : {}),
   });
   log.info('drain: job de turno enfileirado', { event_id: event.id, job_id: job.id, deduped });
-  // A soneca do laço da fila sai na hora (#3688): sem este aviso o job esperaria
-  // até o fim do teto do recuo (quando ligado), e é a PRIMEIRA resposta de um lead que escreveu …
+
+
   knobs.acordarFila?.();
   return 'processado';
 }
 
-/**
- * Quantos ciclos OCIOSOS sem um tick CONCLUÍDO contam como "laço parado"
- * (issue #2505).
- */
+
 export const TICKS_PARA_PARADO = 20;
 
-/** O carimbo de vida do laço, lido de FORA dele (hoje: o `/healthz` do worker). */
-interface VigilanciaDoDrain {
+
+interface DrainWatch {
   ultimoTickEm: number | null;
   limiteMs: number | null;
 }
-const vigilancia: VigilanciaDoDrain = { ultimoTickEm: null, limiteMs: null };
+const watch: DrainWatch = { ultimoTickEm: null, limiteMs: null };
 
-/** Resposta do `/healthz` sobre o laço do drain — nomes para a máquina. */
+
 export interface ProntidaoDoDrainDaIa {
-  /** Há quanto tempo o último tick concluiu; `null` = o laço não começou. */
+
   ultimo_tick_ha_ms: number | null;
-  /** Limite em vigor (idle da instalação × `TICKS_PARA_PARADO`); `null` antes de começar. */
+
   limite_ms: number | null;
-  /** `true` quando o carimbo passou do limite — o laço travou NO MEIO de um tick. */
+
   parado: boolean;
 }
 
-/**
- * Estado do laço para quem pergunta de fora. Nunca lança: o `/healthz` não pode
- * ser o motivo de o worker cair — quem está degradado não ganha o direito de …
- */
-export function prontidaoDoDrainDaIa(agoraMs: number = Date.now()): ProntidaoDoDrainDaIa {
-  const { ultimoTickEm, limiteMs } = vigilancia;
-  if (ultimoTickEm === null || limiteMs === null) {
-    return { ultimo_tick_ha_ms: null, limite_ms: limiteMs, parado: false };
+
+export function prontidaoDoDrainDaIa(nowMs: number = Date.now()): ProntidaoDoDrainDaIa {
+  const { ultimoTickEm: lastTickAt, limiteMs: limitMs } = watch;
+  if (lastTickAt === null || limitMs === null) {
+    return { ultimo_tick_ha_ms: null, limite_ms: limitMs, parado: false };
   }
-  const ha = Math.max(0, agoraMs - ultimoTickEm);
-  return { ultimo_tick_ha_ms: ha, limite_ms: limiteMs, parado: ha > limiteMs };
+  const has = Math.max(0, nowMs - lastTickAt);
+  return { ultimo_tick_ha_ms: has, limite_ms: limitMs, parado: has > limitMs };
 }
 
-/** Só para teste: volta ao estado de "o laço ainda não começou". */
+
 export function _reiniciarVigilanciaDoDrain(): void {
-  vigilancia.ultimoTickEm = null;
-  vigilancia.limiteMs = null;
+  watch.ultimoTickEm = null;
+  watch.limiteMs = null;
 }
 
-/** Loop do drain — polling com backoff adaptativo (ocioso = tick mais lento). */
+
 export async function runDrainLoop(
   pool: pg.Pool,
   knobs: DrainKnobs,
   log: Logger,
   signal: AbortSignal,
 ): Promise<void> {
-  // O carimbo de vida (#2505): o limite nasce do intervalo ocioso DA INSTALAÇÃO
-  // e o carimbo é gravado quando o laço começa e ao FIM de cada volta — um tick …
-  vigilancia.limiteMs = knobs.idleIntervalMs * TICKS_PARA_PARADO;
-  vigilancia.ultimoTickEm = Date.now();
+
+
+  watch.limiteMs = knobs.idleIntervalMs * TICKS_PARA_PARADO;
+  watch.ultimoTickEm = Date.now();
   while (!signal.aborted) {
     let drained = 0;
     try {
@@ -538,16 +523,16 @@ export async function runDrainLoop(
         error: (err instanceof Error ? err.message : String(err)).slice(0, 300),
       });
     }
-    // O laço DEU A VOLTA — sucesso e erro capturado são a mesma prova de vida.
-    vigilancia.ultimoTickEm = Date.now();
+
+    watch.ultimoTickEm = Date.now();
     if (signal.aborted) break;
-    // Lote CHEIO é sinal de backlog: há mais evento esperando do que caberia no
-    // lote, e pagar o intervalo antes de voltar só empurra a fila para frente. …
+
+
     const waitMs =
       drained >= knobs.batchSize ? 0 : drained > 0 ? knobs.intervalMs : knobs.idleIntervalMs;
     await new Promise<void>((resolve) => {
-      // O listener é REMOVIDO no fim de cada espera. Sem isso, um loop de dias
-      // acumula um listener por tick no mesmo AbortSignal — vazamento que só …
+
+
       const finish = (): void => {
         clearTimeout(timer);
         signal.removeEventListener('abort', finish);

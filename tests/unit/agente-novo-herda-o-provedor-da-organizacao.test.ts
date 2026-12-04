@@ -3,27 +3,27 @@ import { describe, expect, it } from "vitest";
 import { buildState, provedorInicial } from "@/app/app/ai/agents/[id]/_components/AgentForm";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 
-const t = (texto: string) => texto;
+const t = (text: string) => text;
 
-describe("provedor inicial de um agente sem versão", () => {
-  it("herda settings.llm.provider da organização", () => {
-    const estado = buildState({ version: null, t, provedorPadrao: "openai" });
-    expect(estado.provider).toBe("openai");
+describe("initial provider of a versionless agent", () => {
+  it("inherits settings.llm.provider from organization", () => {
+    const state = buildState({ version: null, t, provedorPadrao: "openai" });
+    expect(state.provider).toBe("openai");
   });
 
-  it("sem provedor passado, continua nascendo anthropic", () => {
+  it("without a past provider, anthropic continues to be born", () => {
     expect(provedorInicial(undefined)).toBe("anthropic");
     expect(buildState({ version: null, t }).provider).toBe("anthropic");
   });
 
-  it("provedor que o seletor não oferece cai no anthropic, não em branco", () => {
+  it("provider that the selector does not offer falls into anthropic, not blank", () => {
     expect(provedorInicial("provedor-que-nao-existe")).toBe("anthropic");
     expect(provedorInicial("")).toBe("anthropic");
   });
 
-  it("a versão existente continua mandando no provedor", () => {
-    const versao = { provider: "google" } as AgentVersionRow;
-    const estado = buildState({ version: versao, t, provedorPadrao: "openai" });
-    expect(estado.provider).toBe("google");
+  it("the existing version continues to command the provider", () => {
+    const version = { provider: "google" } as AgentVersionRow;
+    const state = buildState({ version: version, t, provedorPadrao: "openai" });
+    expect(state.provider).toBe("google");
   });
 });

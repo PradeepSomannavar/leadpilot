@@ -7,7 +7,7 @@ if (!container || !template) {
   throw new Error("TEST_DB_CONTAINER/TEST_DB_TEMPLATE ausentes — rode via `pnpm test:db`.");
 }
 
-/** `tabela=linhas` de toda tabela NÃO VAZIA de public, mais auth.users. */
+
 const CENSO = `
 select 'auth.users=' || count(*) from auth.users;
 select coalesce(string_agg(t || '=' || c, ' ' order by t), '(public vazio)') from (
@@ -42,14 +42,14 @@ function censo(db: string): string {
   ).trim();
 }
 
-describe("harness — o banco é novo a cada arquivo (issue #207)", () => {
-  it("o setupFile de reset rodou nesta suíte", () => {
-    // Se esta falha, `setupFiles` sumiu de vitest.db.config.ts: os 100 arquivos
-    // voltaram a dividir um banco global e o veredito voltou a depender da ordem.
+describe("harness — the bank is new with each file (issue #207)", () => {
+  it("the reset setupFile ran in this suite", () => {
+
+
     expect(process.env.DESKCOMM_INVARIANTS_DB_RESET).toBe("1");
   });
 
-  it("o banco recebido está no estado do molde — nenhuma linha de vizinho", () => {
+  it("the received bank is in the mold state — no neighbor lines", () => {
     expect(censo("postgres")).toBe(censo(template as string));
   });
 });

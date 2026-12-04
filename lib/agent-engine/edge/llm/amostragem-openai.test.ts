@@ -3,23 +3,23 @@ import { generateObject, generateText } from "ai";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-function capturando(modelId: string) {
-  const corpos: Record<string, unknown>[] = [];
+function capturing(modelId: string) {
+  const bodies: Record<string, unknown>[] = [];
   const model = createOpenAI({
     apiKey: "chave-falsa-do-teste",
     fetch: async (_url, init) => {
-      corpos.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
       throw new Error("PARADA_DE_TESTE");
     },
   })(modelId);
-  return { model, corpos };
+  return { model, corpos: bodies };
 }
 
-describe("amostragem não sai para os GPT-6", () => {
+describe("sampling is not sent to GPT-6", () => {
   it.each(["gpt-6-luna", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-astra"])(
-    "%s: generateText e generateObject",
+    "%s: generateText and generateObject",
     async (id) => {
-      const { model, corpos } = capturando(id);
+      const { model, corpos: bodies } = capturing(id);
       await generateText({ model, prompt: "oi", temperature: 0.4, topP: 0.9, maxRetries: 0 }).catch(
         () => {},
       );
@@ -30,17 +30,17 @@ describe("amostragem não sai para os GPT-6", () => {
         temperature: 0,
         maxRetries: 0,
       }).catch(() => {});
-      expect(corpos).toHaveLength(2);
-      for (const corpo of corpos) {
-        expect(corpo).not.toHaveProperty("temperature");
-        expect(corpo).not.toHaveProperty("top_p");
+      expect(bodies).toHaveLength(2);
+      for (const body of bodies) {
+        expect(body).not.toHaveProperty("temperature");
+        expect(body).not.toHaveProperty("top_p");
       }
     },
   );
 
-  it("controle: o gpt-4o-mini aceita amostragem, e ela continua saindo", async () => {
-    const { model, corpos } = capturando("gpt-4o-mini");
+  it("control: gpt-4o-mini accepts sampling and still receives it", async () => {
+    const { model, corpos: bodies } = capturing("gpt-4o-mini");
     await generateText({ model, prompt: "oi", temperature: 0.4, maxRetries: 0 }).catch(() => {});
-    expect(corpos[0]).toHaveProperty("temperature", 0.4);
+    expect(bodies[0]).toHaveProperty("temperature", 0.4);
   });
 });

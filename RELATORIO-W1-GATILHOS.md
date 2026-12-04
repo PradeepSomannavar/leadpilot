@@ -1,14 +1,14 @@
-# W1-GATILHOS — relatório
+# W1-TRIGGERS — report
 
 **Worktree:** `/Users/rafaelmelgaco/fv-gatilhos` · **Branch:** `fv/gatilhos` (de `feat/followup-vivo` = `4f89a0da`)
 **Autor:** DevGatilhos · **Data:** 2026-08-10
 
 ---
 
-## 1. O que já era emitido em `event_log` (a lista levantada)
+## 1. What was already issued in `event_log` (the list raised)
 
-Trinta e cinco tipos, extraídos dos `p_event_type` de toda chamada a `emit_event`
-em `lib/`, `app/` e `workers/` no SHA `4f89a0da` (excluindo `*.test.ts`):
+Thirty-five types, extracted from the `p_event_type` of every call to `emit_event`
+in `lib/`, `app/` and `workers/` in SHA `4f89a0da` (excluding `*.test.ts`):
 
 ```
 ai.handoff_resolved            lead.created                   message.failed
@@ -25,142 +25,142 @@ conversation.claimed           lgpd.redact_received           media.persist_requ
 conversation.transferred       crm.activity_write_failed
 ```
 
-Mais três emitidos por **trigger Postgres** (`fn_emit_event_on_lead_change`, via
-`fn_log_event` — nenhum faz HTTP): `lead.won`, `lead.lost`, `lead.reopened`,
-e `lead.assigned` na troca de dono.
+Three more issued by **trigger Postgres** (`fn_emit_event_on_lead_change`, via
+`fn_log_event` — none makes HTTP calls): `lead.won`, `lead.lost`, `lead.reopened`,
+and `lead.assigned` when changing ownership.
 
 Consumidores registrados hoje (`lib/event-log/register-handlers.ts`): resposta de
-IA, sentimento, handoff por sentimento, indexador RAG, export e redact LGPD,
-regras de automação, reatividade do follow-up, persistência e derivação de mídia
-— e, agora, o gatilho de etapa.
+AI, sentiment, sentiment-based handoff, RAG indexer, LGPD export and redact,
+automation rules, follow-up reactivity, persistence and media derivation
+— and now the step trigger.
 
-### O achado que muda o desenho
+### The finding that changes the design
 
-`lead.stage_changed` sai de **exatamente três** rotas HTTP:
+`lead.stage_changed` leaves **exactly three** HTTP routes:
 
-| Emissor | Linha | Quando |
+| Issuer | Line | When |
 |---|---|---|
-| `app/api/v1/leads/[id]/move/route.ts` | 171 | arrasto do card no quadro |
-| `app/api/v1/leads/_handler.ts` (`moveLeadHandler`) | 619 | MCP e regras de automação |
-| `app/api/v1/leads/bulk/route.ts` | 200 | movimento em lote |
+| `app/api/v1/leads/[id]/move/route.ts` | 171 | dragging the card onto the board |
+| `app/api/v1/leads/_handler.ts` (`moveLeadHandler`) | 619 | MCP and automation rules |
+| `app/api/v1/leads/bulk/route.ts` | 200 | batch movement |
 
-**`lib/leads/agent-stage-sync.ts` não é um deles.** O briefing afirmava que a
-linha 220 desse arquivo emite `stage_changed` em `event_log`; medido, o arquivo
-não tem uma única ocorrência de `event_log`. Ele escreve `crm_leads.stage_id`
-direto (linha 238) e grava uma **atividade** em `crm_lead_activities` via
-`emitLeadActivity` (linha 264). O maestro confirmou por medição independente e
-corrigiu o briefing na fonte.
+**`lib/leads/agent-stage-sync.ts` is not one of them.** The briefing stated that the
+line 220 of this file outputs `stage_changed` in `event_log`; measured, the file
+does not have a single occurrence of `event_log`. He writes `crm_leads.stage_id`
+direct (line 238) and writes an **activity** to `crm_lead_activities` via
+`emitLeadActivity` (line 264). The conductor confirmed by independent measurement and
+corrected the briefing at the source.
 
-**Consequência que fica aberta, e não é só minha:** card movido pelo assistente
-de IA não arma este gatilho — e também não dispara as **regras de automação**,
-que consomem o mesmo `lead.stage_changed` (`lib/automation/engine.handler.ts:9`).
-Não consertei porque o conserto muda comportamento de automação existente, fora
-da minha fronteira de arquivos. Reportado ao maestro; o lugar do conserto é o
-emissor, nunca um segundo produtor lendo a atividade — isso duplicaria a verdade
-e passaria a disparar dois enrollments no dia em que o primeiro fosse corrigido.
+**Consequence that remains open, and is not just mine:** card moved by the assistant
+AI does not set this trigger — and it also does not trigger the **automation rules**,
+that consume the same `lead.stage_changed` (`lib/automation/engine.handler.ts:9`).
+I didn't fix it because the fix changes existing automation behavior, apart from
+from my file border. Reported to the conductor; the place of repair is the
+sender, never a second producer reading the activity — this would double the truth
+and would trigger two enrollments on the day the first was corrected.
 
 ---
 
-## 2. "Caso" e "demanda": não são a mesma coisa, e o gatilho pedido colide
+## 2. "Case" and "demand": are not the same thing, and the request trigger collides
 
-São **duas entidades distintas**, com donos e ciclos de vida diferentes:
+They are **two distinct entities**, with different owners and life cycles:
 
 | | `demandas` (migrations 0136–0138) | `agent_cases` (migration 0050) |
 |---|---|---|
-| O que é | o problema do cliente | o caso de **escalada** — a IA travou e passou ao humano |
-| Como abre | **automática**, no primeiro `inbound` de todo contato sem demanda aberta (trigger `trg_demanda_abre_no_inbound` em `messages`) | quando o agente aciona handoff |
-| Vocabulário | `estado`, `origem`, `proximo_passo`, `desfecho` | `status`, `blocker`, `followup_attempts` |
-| Liga as duas | `demandas.agent_case_id` — ponteiro, não cópia | |
+| What is | the customer's problem | the case of **escalation** — the AI got stuck and passed on to the human |
+| How to open | **automatic**, on the first `inbound` of every contact without open demand (trigger `trg_demanda_abre_no_inbound` in `messages`) | when the agent triggers handoff |
+| Vocabulary | `estado`, `origem`, `proximo_passo`, `desfecho` | `status`, `blocker`, `followup_attempts` |
+| Connect the two | `demandas.agent_case_id` — pointer, not copy | |
 
-(O briefing citava a migration `0119`; a de demandas é a `0136`.)
+(The briefing mentioned migration `0119`; the demand one is `0136`.)
 
-Daí saem dois problemas com "caso aberto" como gatilho:
+This gives rise to two problems with "open case" as a trigger:
 
-1. **Sobre `demandas`, o gatilho é vazio de significado.** Como toda primeira
-   mensagem de todo contato abre demanda, "quando abrir um caso" equivale a
-   "quando alguém escrever pela primeira vez" — o follow-up dispararia em cima
-   de quem acabou de falar com a gente.
-2. **Sobre `agent_cases`, o gatilho colide de frente com o que já existe.** A
-   abertura do caso emite `ai.handoff_triggered`, e `lib/followup/reactivity.ts`
-   já consome esse evento para **pausar ou cancelar** todos os follow-ups vivos
-   do contato — porque tem um humano atendendo. Um gatilho que criasse um
-   enrollment no mesmo evento estaria brigando com a política de handoff dentro
-   do mesmo tick.
+1. **About `demandas`, the trigger is meaningless.** Like every first
+message from every contact opens demand, "when to open a case" is equivalent to
+"when someone writes for the first time" — the follow-up would skyrocket
+who just spoke to us.
+2. **About `agent_cases`, the trigger collides head-on with what already exists.**
+case opening outputs `ai.handoff_triggered`, and `lib/followup/reactivity.ts`
+already consume this event to **pause or cancel** all live follow-ups
+of contact — because there is a human answering the call. A trigger that creates a
+enrollment in the same event would be fighting with the handoff policy within
+of the same tick.
 
-**Proposta:** o gatilho coerente é o **simétrico** — *caso encerrado*, que já
-existe no schema como `conversation_end` e tem evento (`ai.handoff_resolved`, e o
-fechamento de conversa que `fn_demanda_fecha_com_conversa` já observa). É o
-momento em que um follow-up de pós-atendimento faz sentido. **Parei aqui e
-aguardo a decisão do Rafael** antes de construir — construir "caso aberto" como
-pedido literalmente entregaria um controle que briga com outro.
+**Proposal:** the coherent trigger is **symmetric** — *case closed*, which already
+exists in the schema as `conversation_end` and has event (`ai.handoff_resolved`, and the
+closure of conversation that `fn_demanda_fecha_com_conversa` already observes). And the
+moment when a post-service follow-up makes sense. **I stopped here and
+I await Rafael**'s decision before building — building "open case" as
+request would literally hand over a control that fights with another.
 
 ---
 
-## 3. "Proposta feita": não existe tabela, e não precisa de uma
+## 3. "Proposal made": there is no table, and there is no need for one
 
-Varri `lib/`, `app/` e `supabase/`: não há entidade de proposta comercial. O que
-existe é:
+Sweep `lib/`, `app/` and `supabase/`: there is no commercial proposal entity. What
+exists is:
 
-- **`crm_stages.agent_stage_hint`** (migration 0084) com o valor `negotiating`,
-  definido no próprio classificador como *"há proposta/preço/condições na mesa e
-  o lead está discutindo valor, desconto, parcelamento"*
+- **`crm_stages.agent_stage_hint`** (migration 0084) with the value `negotiating`,
+defined in the classifier itself as *"there is a proposal/price/conditions on the table and
+the lead is discussing value, discount, installments"*
   (`lib/agent-engine/agent/stage-classifier.ts:55`);
-- `lib/leads/next-action.ts`, onde "proposta" significa outra coisa — a **próxima
-  ação proposta pela IA** ao humano. Homônimo, não sinônimo.
+- `lib/leads/next-action.ts`, where "proposal" means something else — the **next
+action proposed by AI** to the human. Homonym, not synonym.
 
-Ou seja: **"proposta feita" já é uma etapa do funil.** No DeskcommCRM o negócio
-que teve proposta é o negócio que está na coluna "Proposta enviada" (ou o nome
-que o clone deu a ela). Aplicando DIRC, é caso de **Calcular/Referenciar**, não de
-Duplicar: modelar uma tabela `propostas` criaria uma segunda verdade sobre um
-estado que o funil já guarda, e cujo movimento já é auditado.
+In other words: **"proposal made" is already a stage of the pipeline.** At DeskcommCRM the business
+that had a proposal is the business that is in the "Proposal sent" column (or the name
+that the clone gave her). Applying DIRC, it is a case of **Calculate/Reference**, not
+Duplicar: modeling a table `propostas` would create a second truth about a
+state that the pipeline already maintains, and whose movement is already audited.
 
-**Portanto o gatilho 3 está entregue pelo gatilho 1** — o usuário escolhe a etapa
-"Proposta enviada" no mesmo controle. Zero tabela nova, zero campo novo.
+**Therefore trigger 3 is delivered by trigger 1** — the user chooses the step
+"Proposal sent" in the same control. Zero new tables, zero new fields.
 
 ---
 
-## 4. O que foi construído
+## 4. What was built
 
-| Peça | Arquivo | Papel |
+| Ask | Archive | Paper |
 |---|---|---|
-| Produtor | `lib/followup/gatilho-etapa.ts` | consome `lead.stage_changed`, aplica o gate, cria o enrollment, grava a proveniência |
-| Adapter | `lib/followup/gatilho-etapa.handler.ts` | pluga no dispatcher genérico do `event_log` |
+| Producer | `lib/followup/gatilho-etapa.ts` | consumes `lead.stage_changed`, applies the gate, creates the enrollment, records the provenance |
+| Adapter | `lib/followup/gatilho-etapa.handler.ts` | plugs into the `event_log` generic dispatcher |
 | Registro | `lib/event-log/register-handlers.ts` | +1 linha |
 | Publish | `app/api/v1/ai/followup-flows/[id]/publish/route.ts` | libera `stage_change`; recusa etapa ausente, apagada ou arquivada |
-| Tela | `.../TriggerConfigControl.tsx` | terceiro tipo de gatilho, seletor de etapa **por nome** |
-| Leitura | `hooks/followup/useEtapasDeGatilho.ts` | id → nome da etapa, agrupada por funil |
+| Screen | `.../TriggerConfigControl.tsx` | third trigger type, step selector **by name** |
+| Reading | `hooks/followup/useEtapasDeGatilho.ts` | id → stage name, grouped by pipeline |
 
-**Event-driven, não time-driven**, porque "o lead entrou na etapa X" é um evento
-com hora e autor — ao contrário de silêncio, que é ausência de evento e por isso
-continua sendo varredura no tick do cron.
+**Event-driven, not time-driven**, because "the lead entered stage X" is an event
+with time and author — unlike silence, which is the absence of an event and therefore
+continues to be scanned in the cron tick.
 
-**As três regras do motor, respeitadas e provadas:** o índice org-wide
-`idx_followup_enrollments_one_live` barra o segundo enrollment (23505 é caminho
-normal, vira `skipped_existing`); `resolveAgentForAutomaticTrigger` gateia e
-devolve o `agent_id` pinado; nada roda dentro da transação do banco.
+**The three rules of the engine, respected and proven:** the org-wide index
+`idx_followup_enrollments_one_live` slashes the second enrollment (23505 is the path
+normal, becomes `skipped_existing`); `resolveAgentForAutomaticTrigger` gateia and
+returns the pinned `agent_id`; nothing runs within the database transaction.
 
-**Sem migration.** A `0143` continua livre: não há mudança de schema. A
-proveniência do enrollment (de que negócio, de qual etapa para qual, e por qual
-linha do `event_log`) entra como `enrolled_by_stage_change` em
-`followup_enrollment_events`, que já existe e já é a timeline que a fila lê. Uma
-coluna `origem` em `followup_enrollments` seria uma segunda verdade sobre o mesmo
+**No migration.** `0143` remains free: there is no schema change. THE
+enrollment origin (from which business, from which stage to which, and by which
+`event_log` line) enters as `enrolled_by_stage_change` in
+`followup_enrollment_events`, which already exists and is already the timeline that the queue reads. One
+column `origem` in `followup_enrollments` would be a second truth about the same
 fato.
 
-### Duas decisões de tela que não são cosméticas
+### Two non-cosmetic screen decisions
 
-- **A etapa é escolhida pelo nome, agrupada por funil.** Duas etapas podem se
-  chamar "Proposta" em funis diferentes; sem o cabeçalho do funil, o operador
-  escolheria a errada sem ter como saber.
-- **O rótulo diz *quando*.** O disparo depende de dois crons de um minuto (o
-  dreno do `event_log` e o tick do motor), então a tela promete "poucos minutos",
-  não "na hora". Prometer instantâneo seria o controle mentindo sobre a própria
-  função — que é exatamente o defeito que esta missão existe para consertar.
-- **`conversation_end` continua escondido e continua recusado no publish**, porque
-  continua sem produtor. A honestidade do arquivo foi preservada.
+- **The stage is chosen by name, grouped by pipeline.** Two stages can be
+call "Proposal" in different funnels; without the pipeline header, the operator
+I would choose the wrong one without knowing.
+- **The label says *when*.** Triggering depends on two one-minute timers (the
+`event_log` drain and the engine tick), then the screen promises "a few minutes",
+not "on time". Promising instant would be lying control over one's own
+function — which is exactly the flaw this mission exists to fix.
+- **`conversation_end` remains hidden and remains refused publication**, because
+continues without a producer. The honesty of the archive has been preserved.
 
-### Um efeito colateral em teste alheio
+### A side effect in someone else's test
 
 `tests/e2e/followup-builder.spec.ts` congelava "o seletor oferece exatamente 2
-opções e nenhuma de `stage_change`". Ela reprovava, de propósito, a ausência do
-produtor que esta entrega criou — atualizei para 3 opções, mantendo a asserção de
-que `conversation_end` não aparece.
+options and none of `stage_change`". She purposely disapproved of the absence of the
+producer that this delivery created — I updated it to 3 options, maintaining the assertion of
+that `conversation_end` does not appear.

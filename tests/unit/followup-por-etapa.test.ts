@@ -20,26 +20,26 @@ import {
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const POINTER = "22222222-2222-2222-2222-222222222222";
-const OUTRO_POINTER = "22222222-2222-2222-2222-2222222222aa";
-const NEGOCIO = "44444444-4444-4444-4444-444444444444";
-const CONTATO = "55555555-5555-5555-5555-555555555555";
-const ETAPA_MARCADA = "66666666-6666-6666-6666-666666666666";
-const ETAPA_NEUTRA = "77777777-7777-7777-7777-777777777777";
-const ETAPA_PERDA = "88888888-8888-8888-8888-888888888888";
+const OTHER_POINTER = "22222222-2222-2222-2222-2222222222aa";
+const DEAL = "44444444-4444-4444-4444-444444444444";
+const CONTACT = "55555555-5555-5555-5555-555555555555";
+const STAGE_MARKED = "66666666-6666-6666-6666-666666666666";
+const STAGE_NEUTRAL = "77777777-7777-7777-7777-777777777777";
+const STAGE_LOSS = "88888888-8888-8888-8888-888888888888";
 const VERSION = "99999999-9999-9999-9999-999999999999";
 const ENROLLMENT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ENROLLMENT_2 = "aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbbbb";
 
 const CLOCK = () => new Date("2026-10-28T15:00:00.000Z");
 
-function evento(over: Partial<EventRow> = {}): EventRow {
+function event(over: Partial<EventRow> = {}): EventRow {
   return {
     id: "e0000000-0000-4000-8000-000000000001",
     organization_id: ORG,
     event_type: EVENTO_DE_ETAPA,
     entity_kind: "crm_lead",
-    entity_id: NEGOCIO,
-    payload: { from_stage_id: ETAPA_MARCADA, to_stage_id: ETAPA_NEUTRA },
+    entity_id: DEAL,
+    payload: { from_stage_id: STAGE_MARKED, to_stage_id: STAGE_NEUTRAL },
     metadata: {},
     consumed_by: [],
     attempts: 0,
@@ -47,18 +47,18 @@ function evento(over: Partial<EventRow> = {}): EventRow {
   };
 }
 
-// ───────────────────────────── metade ENTRADA ──────────────────────────────
+// ───────────────────────────── ENTRY half ─────────────────────────────────
 
-interface RegEntrada {
+interface RegEntry {
   contatoConsultado: number;
   enrollments: unknown[];
   eventos: string[];
 }
 
-function fakeEntrada(opts: {
+function fakeEntry(opts: {
   pointers?: PointerDeEtapa[];
   jaVivo?: boolean;
-  reg: RegEntrada;
+  reg: RegEntry;
 }): GatilhoEtapaDb {
   return {
     async carregaPointersDeEtapa() {
@@ -66,7 +66,7 @@ function fakeEntrada(opts: {
     },
     async carregaContatoDoNegocio() {
       opts.reg.contatoConsultado += 1;
-      return CONTATO;
+      return CONTACT;
     },
     async carregaNoDeGatilho() {
       return { id: "t1", pedeAgente: false };
@@ -83,34 +83,34 @@ function fakeEntrada(opts: {
 }
 
 function fakeGate(): FollowupGateDb {
-  const vazio: EnabledFollowupAgent[] = [];
+  const empty: EnabledFollowupAgent[] = [];
   return {
     async loadEnabledPublishedFollowupAgents() {
-      return vazio;
+      return empty;
     },
   };
 }
 
-const pointerEntrada: PointerDeEtapa = {
+const pointerEntry: PointerDeEtapa = {
   id: POINTER,
   organization_id: ORG,
   active_version_id: VERSION,
-  stage_id: ETAPA_MARCADA,
+  stage_id: STAGE_MARKED,
 };
 
-async function entrada(opts: { pointers?: PointerDeEtapa[]; jaVivo?: boolean; over?: Partial<EventRow> }) {
-  const reg: RegEntrada = { contatoConsultado: 0, enrollments: [], eventos: [] };
+async function entry(opts: { pointers?: PointerDeEtapa[]; jaVivo?: boolean; over?: Partial<EventRow> }) {
+  const reg: RegEntry = { contatoConsultado: 0, enrollments: [], eventos: [] };
   const summary = await aplicaGatilhoDeEtapa(
-    { db: fakeEntrada({ pointers: opts.pointers, jaVivo: opts.jaVivo, reg }), gateDb: fakeGate(), clock: CLOCK },
-    // entrar na ETAPA_MARCADA
-    evento({ payload: { from_stage_id: ETAPA_NEUTRA, to_stage_id: ETAPA_MARCADA }, ...opts.over }),
+    { db: fakeEntry({ pointers: opts.pointers, jaVivo: opts.jaVivo, reg }), gateDb: fakeGate(), clock: CLOCK },
+
+    event({ payload: { from_stage_id: STAGE_NEUTRAL, to_stage_id: STAGE_MARKED }, ...opts.over }),
   );
   return { summary, reg };
 }
 
-// ────────────────────────────── metade SAÍDA ───────────────────────────────
 
-interface RegSaida {
+
+interface RegOutput {
   pointersPorEtapa: Array<{ org: string; etapa: string }>;
   contatoConsultado: number;
   contatoPassado: string[];
@@ -119,7 +119,7 @@ interface RegSaida {
   eventos: Array<{ event_type: string; payload: Record<string, unknown>; idempotency_key: string }>;
 }
 
-function registroSaida(): RegSaida {
+function recordOutput(): RegOutput {
   return {
     pointersPorEtapa: [],
     contatoConsultado: 0,
@@ -130,25 +130,25 @@ function registroSaida(): RegSaida {
   };
 }
 
-function fakeSaida(opts: {
+function fakeOutput(opts: {
   pointers?: PointerDaSaida[];
   inscricoes?: InscricaoAlcancavel[];
   contato?: string | null;
   jaInserido?: boolean;
   cancelamentoConcorrente?: boolean;
-  reg: RegSaida;
+  reg: RegOutput;
 }): SaidaDaEtapaDb {
   return {
-    async carregaPointersDaEtapa(org, etapa) {
-      opts.reg.pointersPorEtapa.push({ org, etapa });
+    async carregaPointersDaEtapa(org, stage) {
+      opts.reg.pointersPorEtapa.push({ org, etapa: stage });
       return opts.pointers ?? [];
     },
     async carregaContatoDoNegocio(org, lead) {
       opts.reg.contatoConsultado += 1;
       opts.reg.contatoPassado.push(`${org}/${lead}`);
-      return opts.contato === undefined ? CONTATO : opts.contato;
+      return opts.contato === undefined ? CONTACT : opts.contato;
     },
-    async carregaInscricoesVivas(org, contato, pointerIds) {
+    async carregaInscricoesVivas(org, contact, pointerIds) {
       opts.reg.inscricoesPassadas.push([...pointerIds]);
       return (opts.inscricoes ?? []).filter((i) => pointerIds.includes(i.pointer_id));
     },
@@ -161,7 +161,7 @@ function fakeSaida(opts: {
       });
       return { inserted: true };
     },
-    async cancelaInscricao(id, _org, patch) {
+    async cancelaInscricao(id, orgLocal, patch) {
       if (opts.cancelamentoConcorrente) return false;
       opts.reg.canceladas.push({ id, patch: patch as Record<string, unknown> });
       return true;
@@ -169,13 +169,13 @@ function fakeSaida(opts: {
   };
 }
 
-const pointerDaSaida: PointerDaSaida = { id: POINTER, stage_id: ETAPA_MARCADA };
+const pointerOfOutput: PointerDaSaida = { id: POINTER, stage_id: STAGE_MARKED };
 
-function inscricao(over: Partial<InscricaoAlcancavel> = {}): InscricaoAlcancavel {
+function registration(over: Partial<InscricaoAlcancavel> = {}): InscricaoAlcancavel {
   return { id: ENROLLMENT, pointer_id: POINTER, status: "active", current_node_id: "w1", ...over };
 }
 
-async function saida(opts: {
+async function output(opts: {
   pointers?: PointerDaSaida[];
   inscricoes?: InscricaoAlcancavel[];
   contato?: string | null;
@@ -183,12 +183,12 @@ async function saida(opts: {
   cancelamentoConcorrente?: boolean;
   over?: Partial<EventRow>;
 }) {
-  const reg = registroSaida();
+  const reg = recordOutput();
   const summary = await aplicaSaidaDaEtapa(
     {
-      db: fakeSaida({
-        pointers: opts.pointers ?? [pointerDaSaida],
-        inscricoes: opts.inscricoes ?? [inscricao()],
+      db: fakeOutput({
+        pointers: opts.pointers ?? [pointerOfOutput],
+        inscricoes: opts.inscricoes ?? [registration()],
         contato: opts.contato,
         jaInserido: opts.jaInserido,
         cancelamentoConcorrente: opts.cancelamentoConcorrente,
@@ -196,40 +196,40 @@ async function saida(opts: {
       }),
       clock: CLOCK,
     },
-    evento(opts.over),
+    event(opts.over),
   );
   return { summary, reg };
 }
 
-// ═══════════════════════════════ TABELA ════════════════════════════════════
 
-describe("follow-up por etapa — ENTRADA: mover para a etapa marcada agenda o toque", () => {
-  it("⭐ mover para a etapa marcada agenda exatamente 1 toque", async () => {
-    const { summary, reg } = await entrada({ pointers: [pointerEntrada] });
+
+describe("follow-up by stage — INPUT: moving to the marked stage schedules the touch", () => {
+  it("⭐ move to the marked step schedule exactly 1 tap", async () => {
+    const { summary, reg } = await entry({ pointers: [pointerEntry] });
     expect(summary.enrolled).toBe(1);
     expect(reg.enrollments).toHaveLength(1);
-    expect(reg.enrollments[0]).toMatchObject({ pointer_id: POINTER, contact_id: CONTATO });
+    expect(reg.enrollments[0]).toMatchObject({ pointer_id: POINTER, contact_id: CONTACT });
     expect(reg.eventos).toEqual(["enrolled_by_stage_change"]);
   });
 
-  it("etapa NÃO marcada não agenda nada — e nem consulta o negócio (controle)", async () => {
-    const { summary, reg } = await entrada({ pointers: [] });
+  it("step NOT marked does not schedule anything — nor does it consult the business (control)", async () => {
+    const { summary, reg } = await entry({ pointers: [] });
     expect(summary.matched).toBe(true);
     expect(summary.enrolled).toBe(0);
     expect(reg.enrollments).toHaveLength(0);
-    // o corte acontece ANTES da ida ao banco que busca o contato do negócio
+
     expect(reg.contatoConsultado).toBe(0);
   });
 
-  it("⭐ organização sem follow-up configurado não muda de comportamento (controle)", async () => {
-    const { summary, reg } = await entrada({});
+  it("⭐ organization without configured follow-up does not change behavior (control)", async () => {
+    const { summary, reg } = await entry({});
     expect(summary).toMatchObject({ matched: true, pointers_armados: 0, enrolled: 0 });
     expect(reg.contatoConsultado).toBe(0);
     expect(reg.enrollments).toHaveLength(0);
   });
 
-  it("⭐ voltar à etapa duas vezes não duplica o toque (idempotência)", async () => {
-    const { summary, reg } = await entrada({ pointers: [pointerEntrada], jaVivo: true });
+  it("⭐ returning to the step twice does not double the touch (idempotence)", async () => {
+    const { summary, reg } = await entry({ pointers: [pointerEntry], jaVivo: true });
     expect(summary.enrolled).toBe(0);
     expect(summary.skipped_existing).toBe(1);
     expect(reg.enrollments).toHaveLength(0);
@@ -237,9 +237,9 @@ describe("follow-up por etapa — ENTRADA: mover para a etapa marcada agenda o t
   });
 });
 
-describe("follow-up por etapa — SAÍDA: sair da etapa cancela o toque pendente", () => {
-  it("⭐ sair da etapa cancela o toque pendente", async () => {
-    const { summary, reg } = await saida({});
+describe("follow-up by step — EXIT: leaving the step cancels the pending ring", () => {
+  it("⭐ leaving step cancels pending tap", async () => {
+    const { summary, reg } = await output({});
     expect(summary.matched).toBe(true);
     expect(summary.canceladas).toBe(1);
     expect(reg.canceladas).toHaveLength(1);
@@ -255,42 +255,42 @@ describe("follow-up por etapa — SAÍDA: sair da etapa cancela o toque pendente
     });
   });
 
-  it("cancela também a espera por resposta (`waiting_reply`)", async () => {
-    const { summary, reg } = await saida({ inscricoes: [inscricao({ status: "waiting_reply" })] });
+  it("also cancels the wait for a response (`waiting_reply`)", async () => {
+    const { summary, reg } = await output({ inscricoes: [registration({ status: "waiting_reply" })] });
     expect(summary.canceladas).toBe(1);
     expect(reg.canceladas).toHaveLength(1);
   });
 
-  it("cancela também a espera longa adormecida (`dormente`)", async () => {
-    const { summary, reg } = await saida({ inscricoes: [inscricao({ status: "dormente" })] });
+  it("also cancels the long sleeping wait (`dormente`)", async () => {
+    const { summary, reg } = await output({ inscricoes: [registration({ status: "dormente" })] });
     expect(summary.canceladas).toBe(1);
     expect(reg.canceladas).toHaveLength(1);
   });
 
-  it("mover para etapa de PERDA cancela igual: o toque da etapa de origem morre", async () => {
-    const { summary } = await saida({ over: { payload: { from_stage_id: ETAPA_MARCADA, to_stage_id: ETAPA_PERDA } } });
+  it("moving to LOSS step cancels the same: the touch from the original step dies", async () => {
+    const { summary } = await output({ over: { payload: { from_stage_id: STAGE_MARKED, to_stage_id: STAGE_LOSS } } });
     expect(summary.canceladas).toBe(1);
   });
 
-  it("a proveniência `cancelled_by_stage_change` guarda o negócio e as duas etapas", async () => {
-    const { reg } = await saida({});
+  it("the provenance `cancelled_by_stage_change` holds the business and the two stages", async () => {
+    const { reg } = await output({});
     expect(reg.eventos).toHaveLength(1);
     expect(reg.eventos[0]).toMatchObject({
       event_type: EVENTO_DE_SAIDA,
       idempotency_key: `saida-da-etapa:e0000000-0000-4000-8000-000000000001:${ENROLLMENT}`,
       payload: {
-        lead_id: NEGOCIO,
-        from_stage_id: ETAPA_MARCADA,
-        to_stage_id: ETAPA_NEUTRA,
+        lead_id: DEAL,
+        from_stage_id: STAGE_MARKED,
+        to_stage_id: STAGE_NEUTRAL,
         pointer_id: POINTER,
       },
     });
   });
 
-  it("⭐ o próprio fluxo movendo o card NÃO cancela a si mesmo", async () => {
-    // O nó `move_lead` grava `metadata.actor_id = followup:<enrollment>` no
-    // `lead.stage_changed`; sem o corte, o toque morreria por ter sido obedecido.
-    const { summary, reg } = await saida({
+  it("⭐ the flow itself moving the card DOES NOT cancel itself", async () => {
+
+
+    const { summary, reg } = await output({
       over: { metadata: { actor_type: "webhook_source", actor_id: `followup:${ENROLLMENT}` } },
     });
     expect(summary.matched).toBe(true);
@@ -298,14 +298,14 @@ describe("follow-up por etapa — SAÍDA: sair da etapa cancela o toque pendente
     expect(summary.proprio_ator).toBe(1);
     expect(summary.canceladas).toBe(0);
     expect(reg.canceladas).toHaveLength(0);
-    // nem a proveniência da saída é gravada: nada aconteceu com esta inscrição
+
     expect(reg.eventos).toHaveLength(0);
   });
 
-  it("o ator poupa só a PRÓPRIA inscrição — o outro fluxo do mesmo contato cai", async () => {
-    const { summary, reg } = await saida({
-      pointers: [pointerDaSaida, { id: OUTRO_POINTER, stage_id: ETAPA_MARCADA }],
-      inscricoes: [inscricao(), inscricao({ id: ENROLLMENT_2, pointer_id: OUTRO_POINTER })],
+  it("the actor saves only the OWN inscription — the other stream of the same contact drops", async () => {
+    const { summary, reg } = await output({
+      pointers: [pointerOfOutput, { id: OTHER_POINTER, stage_id: STAGE_MARKED }],
+      inscricoes: [registration(), registration({ id: ENROLLMENT_2, pointer_id: OTHER_POINTER })],
       over: { metadata: { actor_type: "webhook_source", actor_id: `followup:${ENROLLMENT}` } },
     });
     expect(summary.proprio_ator).toBe(1);
@@ -314,47 +314,47 @@ describe("follow-up por etapa — SAÍDA: sair da etapa cancela o toque pendente
     expect(reg.canceladas[0]).toMatchObject({ id: ENROLLMENT_2 });
   });
 
-  it("mão que não é o fluxo (ator humano ou sem metadata) cancela normalmente", async () => {
-    const semAtor = await saida({ over: { metadata: { actor_type: "user" } } });
-    expect(semAtor.summary.canceladas).toBe(1);
-    expect(semAtor.summary.proprio_ator).toBe(0);
+  it("hand that is not the flow (human actor or without metadata) cancels normally", async () => {
+    const withoutActor = await output({ over: { metadata: { actor_type: "user" } } });
+    expect(withoutActor.summary.canceladas).toBe(1);
+    expect(withoutActor.summary.proprio_ator).toBe(0);
 
-    const humano = await saida({ over: { metadata: { actor_type: "user", actor_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" } } });
-    expect(humano.summary.canceladas).toBe(1);
-    expect(humano.summary.proprio_ator).toBe(0);
+    const human = await output({ over: { metadata: { actor_type: "user", actor_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" } } });
+    expect(human.summary.canceladas).toBe(1);
+    expect(human.summary.proprio_ator).toBe(0);
   });
 
-  it("só consulta as inscrições dos fluxos armados NA etapa de origem", async () => {
-    const { reg } = await saida({ inscricoes: [inscricao()] });
-    // a consulta de inscrições é restrita aos pointers da etapa de origem
+  it("only consult the registrations of armed flows AT the origin stage", async () => {
+    const { reg } = await output({ inscricoes: [registration()] });
+
     expect(reg.inscricoesPassadas).toEqual([[POINTER]]);
-    // e a busca de pointers é pela etapa de ORIGEM, não pela de destino
-    expect(reg.pointersPorEtapa).toEqual([{ org: ORG, etapa: ETAPA_MARCADA }]);
+
+    expect(reg.pointersPorEtapa).toEqual([{ org: ORG, etapa: STAGE_MARKED }]);
   });
 
-  it("⭐ re-drain do mesmo evento não cancela duas vezes (idempotência)", async () => {
-    const { summary, reg } = await saida({ jaInserido: true });
+  it("⭐ re-drain of the same event does not cancel twice (idempotence)", async () => {
+    const { summary, reg } = await output({ jaInserido: true });
     expect(summary.canceladas).toBe(0);
     expect(reg.canceladas).toHaveLength(0);
   });
 
-  it("cancelamento concorrente (opt-out chegou antes) não é sobrescrito nem contado como cancelado", async () => {
-    const { summary, reg } = await saida({ cancelamentoConcorrente: true });
+  it("concurrent cancellation (opt-out arrived first) is not overwritten nor counted as canceled", async () => {
+    const { summary, reg } = await output({ cancelamentoConcorrente: true });
     expect(summary.canceladas).toBe(0);
     expect(summary.ja_encerradas).toBe(1);
     expect(reg.canceladas).toHaveLength(0);
   });
 
-  it("negócio sem contato não tem a quem cancelar — e isso é contado, não calado", async () => {
-    const { summary } = await saida({ contato: null, inscricoes: [] });
+  it("contactless business has no one to cancel - and this is told, not silent", async () => {
+    const { summary } = await output({ contato: null, inscricoes: [] });
     expect(summary.sem_contato).toBe(1);
     expect(summary.canceladas).toBe(0);
   });
 });
 
-describe("follow-up por etapa — SAÍDA: quando NADA deve acontecer (controles)", () => {
-  it("⭐ etapa de origem NÃO marcada não cancela nada — e nem consulta o negócio (controle)", async () => {
-    const { summary, reg } = await saida({ pointers: [], inscricoes: [] });
+describe("follow-up by stage — EXIT: when NOTHING should happen (controls)", () => {
+  it("⭐ source step NOT marked does not cancel anything — nor does it consult the business (control)", async () => {
+    const { summary, reg } = await output({ pointers: [], inscricoes: [] });
     expect(summary.matched).toBe(true);
     expect(summary.pointers_armados).toBe(0);
     expect(reg.contatoConsultado).toBe(0);
@@ -362,73 +362,73 @@ describe("follow-up por etapa — SAÍDA: quando NADA deve acontecer (controles)
     expect(reg.eventos).toHaveLength(0);
   });
 
-  it("⭐ organização sem follow-up configurado: nenhuma consulta ao banco (controle)", async () => {
-    const { summary, reg } = await saida({ pointers: [], inscricoes: [] });
+  it("⭐ organization without configured follow-up: no consultation with the bank (control)", async () => {
+    const { summary, reg } = await output({ pointers: [], inscricoes: [] });
     expect(summary).toMatchObject({ pointers_armados: 0, canceladas: 0, inscricoes_encontradas: 0 });
     expect(reg.inscricoesPassadas).toHaveLength(0);
     expect(reg.canceladas).toHaveLength(0);
   });
 
-  it("negócio NASCENDO na etapa (sem `from_stage_id`) não é saída — nada acontece", async () => {
-    const { summary, reg } = await saida({ over: { payload: { to_stage_id: ETAPA_MARCADA } } });
+  it("business BEING BORN at the stage (without `from_stage_id`) is not a way out — nothing happens", async () => {
+    const { summary, reg } = await output({ over: { payload: { to_stage_id: STAGE_MARKED } } });
     expect(summary.matched).toBe(false);
     expect(reg.pointersPorEtapa).toHaveLength(0);
     expect(reg.canceladas).toHaveLength(0);
   });
 
-  it("carimbo de reordenação (from === to) não é saída — nada acontece", async () => {
-    const { summary, reg } = await saida({ over: { payload: { from_stage_id: ETAPA_MARCADA, to_stage_id: ETAPA_MARCADA } } });
+  it("reorder stamp (from === to) is not output — nothing happens", async () => {
+    const { summary, reg } = await output({ over: { payload: { from_stage_id: STAGE_MARKED, to_stage_id: STAGE_MARKED } } });
     expect(summary.matched).toBe(false);
     expect(reg.pointersPorEtapa).toHaveLength(0);
   });
 
-  it("evento de outro tipo não é reconhecido", async () => {
-    const { summary, reg } = await saida({ over: { event_type: "lead.created" } });
+  it("event of another type is not recognized", async () => {
+    const { summary, reg } = await output({ over: { event_type: "lead.created" } });
     expect(summary.matched).toBe(false);
     expect(reg.pointersPorEtapa).toHaveLength(0);
   });
 
-  it("⭐ pausa pedida por uma PESSOA não é desfeita por um arrasto de card (controle)", async () => {
-    const { summary, reg } = await saida({ inscricoes: [inscricao({ status: "paused_manual" })] });
+  it("⭐ pause requested by a PERSON is not undone by a card drag (control)", async () => {
+    const { summary, reg } = await output({ inscricoes: [registration({ status: "paused_manual" })] });
     expect(summary.inscricoes_encontradas).toBe(1);
     expect(summary.canceladas).toBe(0);
     expect(reg.canceladas).toHaveLength(0);
     expect(reg.eventos).toHaveLength(0);
   });
 
-  it("atendimento em handoff (pausa do humano) também não é cancelado pelo card", async () => {
-    const { summary, reg } = await saida({ inscricoes: [inscricao({ status: "paused_handoff" })] });
+  it("handoff service (human pause) is also not canceled by the card", async () => {
+    const { summary, reg } = await output({ inscricoes: [registration({ status: "paused_handoff" })] });
     expect(summary.canceladas).toBe(0);
     expect(reg.canceladas).toHaveLength(0);
   });
 
-  it("dois fluxos armados na mesma etapa: os dois toques caem", async () => {
-    const { summary } = await saida({
-      pointers: [pointerDaSaida, { id: OUTRO_POINTER, stage_id: ETAPA_MARCADA }],
-      inscricoes: [inscricao(), inscricao({ id: ENROLLMENT_2, pointer_id: OUTRO_POINTER })],
+  it("two flows armed in the same stage: both rings fall", async () => {
+    const { summary } = await output({
+      pointers: [pointerOfOutput, { id: OTHER_POINTER, stage_id: STAGE_MARKED }],
+      inscricoes: [registration(), registration({ id: ENROLLMENT_2, pointer_id: OTHER_POINTER })],
     });
     expect(summary.inscricoes_encontradas).toBe(2);
     expect(summary.canceladas).toBe(2);
   });
 });
 
-describe("follow-up por etapa — o ciclo inteiro: entra, sai, e o toque não sai", () => {
-  it("⭐ entra (arma 1) → volta a etapa neutra (cancela 1) → a fila não tem toque vivo", async () => {
-    const armou = await entrada({ pointers: [pointerEntrada] });
-    expect(armou.summary.enrolled).toBe(1);
+describe("follow-up by stage — the entire cycle: in, out, and the touch doesn’t go out", () => {
+  it("⭐ enters (weapon 1) → returns to neutral stage (cancels 1) → the queue has no live touch", async () => {
+    const armed = await entry({ pointers: [pointerEntry] });
+    expect(armed.summary.enrolled).toBe(1);
 
-    const desarmou = await saida({});
+    const desarmou = await output({});
     expect(desarmou.summary.canceladas).toBe(1);
     expect(desarmou.reg.canceladas[0]).toMatchObject({ id: ENROLLMENT, patch: { status: "cancelled" } });
   });
 });
 
-describe("follow-up por etapa — etapa armada → etapa armada: o fluxo da nova etapa assume", () => {
-  const ETAPA_DESTINO = ETAPA_NEUTRA;
-  const POINTER_DESTINO = OUTRO_POINTER;
-  const VIVOS_NO_INDICE = ["active", "waiting_reply", "paused_handoff", "paused_manual"];
+describe("follow-up by stage — armed stage → armed stage: the flow of the new stage takes over", () => {
+  const STAGE_DESTINATION = STAGE_NEUTRAL;
+  const POINTER_DESTINATION = OTHER_POINTER;
+  const VIVOS_IN_INDEX = ["active", "waiting_reply", "paused_handoff", "paused_manual"];
 
-  function ordemDoRegistro(): Array<"gatilho" | "saida"> {
+  function orderDoRecord(): Array<"gatilho" | "saida"> {
     ensureHandlersRegistered();
     return getRegisteredHandlers()
       .filter((h) => h.events.includes(EVENTO_DE_ETAPA))
@@ -437,64 +437,64 @@ describe("follow-up por etapa — etapa armada → etapa armada: o fluxo da nova
       .map((k) => (k.startsWith("followup-saida-da-etapa") ? "saida" : "gatilho"));
   }
 
-  it("a saída está registrada antes do gatilho de etapa", () => {
-    expect(ordemDoRegistro()).toEqual(["saida", "gatilho"]);
+  it("the output is registered before the step trigger", () => {
+    expect(orderDoRecord()).toEqual(["saida", "gatilho"]);
   });
 
-  it("⭐ card vai da etapa com fluxo A para a etapa com fluxo B: B fica armado", async () => {
-    const inscricoes: Array<{ id: string; pointer_id: string; status: string }> = [
+  it("⭐ card goes from stage with flow A to stage with flow B: B becomes armed", async () => {
+    const enrollments: Array<{ id: string; pointer_id: string; status: string }> = [
       { id: ENROLLMENT, pointer_id: POINTER, status: "active" },
     ];
-    const ev = evento({ payload: { from_stage_id: ETAPA_MARCADA, to_stage_id: ETAPA_DESTINO } });
+    const ev = event({ payload: { from_stage_id: STAGE_MARKED, to_stage_id: STAGE_DESTINATION } });
 
-    const dbEntrada: GatilhoEtapaDb = {
+    const dbEntry: GatilhoEtapaDb = {
       async carregaPointersDeEtapa() {
-        return [pointerEntrada, { ...pointerEntrada, id: POINTER_DESTINO, stage_id: ETAPA_DESTINO }];
+        return [pointerEntry, { ...pointerEntry, id: POINTER_DESTINATION, stage_id: STAGE_DESTINATION }];
       },
       async carregaContatoDoNegocio() {
-        return CONTATO;
+        return CONTACT;
       },
       async carregaNoDeGatilho() {
         return { id: "t1", pedeAgente: false };
       },
       async insereEnrollment(input) {
-        if (inscricoes.some((i) => VIVOS_NO_INDICE.includes(i.status))) return { inserted: false, id: null };
-        inscricoes.push({ id: ENROLLMENT_2, pointer_id: input.pointer_id, status: "active" });
+        if (enrollments.some((i) => VIVOS_IN_INDEX.includes(i.status))) return { inserted: false, id: null };
+        enrollments.push({ id: ENROLLMENT_2, pointer_id: input.pointer_id, status: "active" });
         return { inserted: true, id: ENROLLMENT_2 };
       },
       async insereEventoDoEnrollment() {},
     };
-    const dbSaida: SaidaDaEtapaDb = {
-      async carregaPointersDaEtapa(_org, etapa) {
-        return etapa === ETAPA_MARCADA ? [pointerDaSaida] : [];
+    const dbOutput: SaidaDaEtapaDb = {
+      async carregaPointersDaEtapa(orgLocal, stage) {
+        return stage === STAGE_MARKED ? [pointerOfOutput] : [];
       },
       async carregaContatoDoNegocio() {
-        return CONTATO;
+        return CONTACT;
       },
-      async carregaInscricoesVivas(_org, _contato, pointerIds) {
-        return inscricoes
+      async carregaInscricoesVivas(orgLocal, contactLocal, pointerIds) {
+        return enrollments
           .filter((i) => pointerIds.includes(i.pointer_id) && i.status === "active")
-          .map((i) => inscricao({ id: i.id, pointer_id: i.pointer_id }));
+          .map((i) => registration({ id: i.id, pointer_id: i.pointer_id }));
       },
       async insereEventoDoEnrollment() {
         return { inserted: true };
       },
       async cancelaInscricao(id) {
-        const alvo = inscricoes.find((i) => i.id === id);
-        if (!alvo) return false;
-        alvo.status = "cancelled";
+        const target = enrollments.find((i) => i.id === id);
+        if (!target) return false;
+        target.status = "cancelled";
         return true;
       },
     };
 
-    const ordem = ordemDoRegistro();
-    expect(ordem).toHaveLength(2);
-    for (const passo of ordem) {
-      if (passo === "saida") await aplicaSaidaDaEtapa({ db: dbSaida, clock: CLOCK }, ev);
-      else await aplicaGatilhoDeEtapa({ db: dbEntrada, gateDb: fakeGate(), clock: CLOCK }, ev);
+    const order = orderDoRecord();
+    expect(order).toHaveLength(2);
+    for (const step of order) {
+      if (step === "saida") await aplicaSaidaDaEtapa({ db: dbOutput, clock: CLOCK }, ev);
+      else await aplicaGatilhoDeEtapa({ db: dbEntry, gateDb: fakeGate(), clock: CLOCK }, ev);
     }
 
-    const vivos = inscricoes.filter((i) => VIVOS_NO_INDICE.includes(i.status)).map((i) => i.pointer_id);
-    expect(vivos).toEqual([POINTER_DESTINO]);
+    const vivos = enrollments.filter((i) => VIVOS_IN_INDEX.includes(i.status)).map((i) => i.pointer_id);
+    expect(vivos).toEqual([POINTER_DESTINATION]);
   });
 });

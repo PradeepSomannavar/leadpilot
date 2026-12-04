@@ -61,7 +61,7 @@ vi.mock(
     encryptWebhookSecret: vi.fn(() => Promise.resolve('cifrado')),
   }),
 );
-// A autoridade de suporte é exercitada na suíte própria daquele módulo.
+
 vi.mock('@/lib/impersonate/support', async (importOriginal) => ({
   ...(await importOriginal<typeof SuporteDeImpersonate>()),
   requireSupportWrite: vi.fn(async () => null),
@@ -70,8 +70,8 @@ vi.mock('@/lib/agent-engine/agent/human-cases', async (importOriginal) => ({
   ...(await importOriginal<typeof CasosDeHumano>()),
   resolveCaseFromHuman: vi.fn(),
 }));
-// O mesmo conjunto do tests/unit/prospecting-agent-setup.test.ts — setupProspectingAgent
-// só chega a usá-los DEPOIS da transação, que aqui falha antes.
+
+
 vi.mock('@/lib/ai/agents/publish', () => ({ publishAgentVersion: vi.fn() }));
 vi.mock('@/lib/ai/agents/create-draft', () => ({ createMcpAgentDraft: vi.fn() }));
 vi.mock('@/lib/ai/runtime/agent', () => ({ chaveDePlataforma: vi.fn() }));
@@ -79,55 +79,55 @@ vi.mock('@/lib/ai/agents/capacidades-padrao', () => ({
   capacidadesPadraoDoOnboarding: () => ['crm_get_lead'],
 }));
 
-const MENSAGEM = 'Query read timeout';
+const MESSAGE = 'Query read timeout';
 const ORG = '10000000-0000-4000-8000-000000000001';
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 const CASE_ID = '33333333-3333-4333-8333-333333333333';
-const CANAL = '30000000-0000-4000-8000-000000000001';
-const CAMPANHA = '20000000-0000-4000-8000-000000000001';
-const ROTEADOR = '44444444-4444-4444-8444-444444444444';
-const AGENTE = '55555555-5555-4555-8555-555555555555';
+const CHANNEL = '30000000-0000-4000-8000-000000000001';
+const CAMPAIGN = '20000000-0000-4000-8000-000000000001';
+const ROUTER = '44444444-4444-4444-8444-444444444444';
+const AGENT = '55555555-5555-4555-8555-555555555555';
 
-interface ClienteFalso {
+interface CustomerFalse {
   query: ReturnType<typeof vi.fn>;
   release: ReturnType<typeof vi.fn>;
 }
 
-function clienteFalso(falhaEm?: string, linhas: Array<[string, unknown[]]> = []): ClienteFalso {
+function customerFalse(failureIn?: string, rows: Array<[string, unknown[]]> = []): CustomerFalse {
   return {
     query: vi.fn(async (sql: string) => {
       const s = String(sql).toLowerCase();
-      if (falhaEm !== undefined && s.includes(falhaEm)) throw new Error(MENSAGEM);
-      const achado = linhas.find(([sub]) => s.includes(sub));
-      return { rows: achado?.[1] ?? [], rowCount: 1 };
+      if (failureIn !== undefined && s.includes(failureIn)) throw new Error(MESSAGE);
+      const find = rows.find(([sub]) => s.includes(sub));
+      return { rows: find?.[1] ?? [], rowCount: 1 };
     }),
     release: vi.fn(),
   };
 }
 
-function poolFalso(cliente: ClienteFalso, linhasDoPool: unknown[] = []): pg.Pool {
+function poolFalse(customer: CustomerFalse, rowsPool: unknown[] = []): pg.Pool {
   return {
-    connect: vi.fn(async () => cliente),
-    query: vi.fn(async () => ({ rows: linhasDoPool, rowCount: linhasDoPool.length })),
+    connect: vi.fn(async () => customer),
+    query: vi.fn(async () => ({ rows: rowsPool, rowCount: rowsPool.length })),
   } as unknown as pg.Pool;
 }
 
-/** (a) o release saiu COM erro — é o único desfecho seguro para quem falhou na tx. */
-function liberouComErro(cliente: ClienteFalso, mensagem = MENSAGEM): void {
-  expect(cliente.release, 'release deveria ser chamado UMA vez').toHaveBeenCalledTimes(1);
-  const liberado = cliente.release.mock.calls[0]?.[0];
-  expect(liberado, 'o cliente voltou ao pool SEM erro — é o bug da #2624').toBeInstanceOf(Error);
-  expect((liberado as Error).message).toBe(mensagem);
+
+function releasedWithError(customer: CustomerFalse, message = MESSAGE): void {
+  expect(customer.release, 'release deveria ser chamado UMA vez').toHaveBeenCalledTimes(1);
+  const released = customer.release.mock.calls[0]?.[0];
+  expect(released, 'o cliente voltou ao pool SEM erro — é o bug da #2624').toBeInstanceOf(Error);
+  expect((released as Error).message).toBe(message);
 }
 
-/** (b) caminho feliz: release sem argumento, como antes do conserto. */
-function liberouSemErro(cliente: ClienteFalso): void {
-  expect(cliente.release, 'release deveria ser chamado UMA vez').toHaveBeenCalledTimes(1);
-  expect(cliente.release.mock.calls[0]?.[0]).toBeUndefined();
+
+function releasedWithoutError(customer: CustomerFalse): void {
+  expect(customer.release, 'release deveria ser chamado UMA vez').toHaveBeenCalledTimes(1);
+  expect(customer.release.mock.calls[0]?.[0]).toBeUndefined();
 }
 
-function comandosDaTransacao(cliente: ClienteFalso): string[] {
-  return cliente.query.mock.calls.map(([sql]) => String(sql).toLowerCase().trim());
+function commandsOfTransaction(customer: CustomerFalse): string[] {
+  return customer.query.mock.calls.map(([sql]) => String(sql).toLowerCase().trim());
 }
 
 beforeEach(() => {
@@ -139,34 +139,34 @@ afterEach(() => {
 });
 
 describe('#2624 · store.ts (withProspectingLock)', () => {
-  it('o try-lock que rejeita solta o cliente COM erro', async () => {
-    const cliente = clienteFalso('pg_try_advisory_lock');
-    const pool = poolFalso(cliente);
+  it('the try-lock that rejects releases the client WITH an error', async () => {
+    const customer = customerFalse('pg_try_advisory_lock');
+    const pool = poolFalse(customer);
 
-    await expect(withProspectingLock(pool, ORG, async () => 'nunca')).rejects.toThrow(MENSAGEM);
+    await expect(withProspectingLock(pool, ORG, async () => 'nunca')).rejects.toThrow(MESSAGE);
 
-    // sem lock adquirido não há unlock a rodar — mas o cliente NÃO volta limpo.
-    expect(comandosDaTransacao(cliente)).not.toContain(
+
+    expect(commandsOfTransaction(customer)).not.toContain(
       'select pg_advisory_unlock(hashtextextended($1,0))',
     );
-    liberouComErro(cliente);
+    releasedWithError(customer);
   });
 
-  it('o unlock que rejeita solta o cliente COM erro — o lock morre com a conexão', async () => {
-    const cliente = clienteFalso('pg_advisory_unlock', [
+  it('the unlock that rejects releases the client WITH an error — the lock dies with the connection', async () => {
+    const customer = customerFalse('pg_advisory_unlock', [
       ['pg_try_advisory_lock', [{ locked: true }]],
     ]);
-    const pool = poolFalso(cliente);
+    const pool = poolFalse(customer);
 
-    // a operação em si terminou; só o destravamento falhou.
+
     await expect(withProspectingLock(pool, ORG, async () => 'feito')).resolves.toBe('feito');
 
-    liberouComErro(cliente);
+    releasedWithError(customer);
   });
 
-  it('o fn que falha solta o cliente COM erro, depois de destravar', async () => {
-    const cliente = clienteFalso(undefined, [['pg_try_advisory_lock', [{ locked: true }]]]);
-    const pool = poolFalso(cliente);
+  it('the fn that fails releases the client WITH an error, after unlocking', async () => {
+    const customer = customerFalse(undefined, [['pg_try_advisory_lock', [{ locked: true }]]]);
+    const pool = poolFalse(customer);
 
     await expect(
       withProspectingLock(pool, ORG, async () => {
@@ -174,90 +174,90 @@ describe('#2624 · store.ts (withProspectingLock)', () => {
       }),
     ).rejects.toThrow('deu ruim na operação');
 
-    expect(comandosDaTransacao(cliente)).toContain(
+    expect(commandsOfTransaction(customer)).toContain(
       'select pg_advisory_unlock(hashtextextended($1,0))',
     );
-    liberouComErro(cliente, 'deu ruim na operação');
+    releasedWithError(customer, 'deu ruim na operação');
   });
 
-  it('caminho feliz: destrava e solta o cliente SEM erro', async () => {
-    const cliente = clienteFalso(undefined, [['pg_try_advisory_lock', [{ locked: true }]]]);
-    const pool = poolFalso(cliente);
+  it('happy path: unlocks and releases the client WITHOUT error', async () => {
+    const customer = customerFalse(undefined, [['pg_try_advisory_lock', [{ locked: true }]]]);
+    const pool = poolFalse(customer);
 
     await expect(withProspectingLock(pool, ORG, async () => 'ok')).resolves.toBe('ok');
 
-    liberouSemErro(cliente);
+    releasedWithoutError(customer);
   });
 });
 
-const ATOR = { orgId: ORG, userId: USER_ID, requestId: 'req-2624' };
+const ACTOR = { orgId: ORG, userId: USER_ID, requestId: 'req-2624' };
 
 describe('#2624 · agent-session.ts (mutateAgentSession)', () => {
-  it('o advisory lock que rejeita solta o cliente COM erro e o erro sobe', async () => {
-    const cliente = clienteFalso('pg_advisory_xact_lock');
-    const pool = poolFalso(cliente);
+  it('the advisory lock that rejects releases the client WITH an error and the error goes up', async () => {
+    const customer = customerFalse('pg_advisory_xact_lock');
+    const pool = poolFalse(customer);
 
     await expect(
-      mutateAgentSession(pool, ATOR, CAMPANHA, 7, (atual) => atual),
-    ).rejects.toThrow(MENSAGEM);
+      mutateAgentSession(pool, ACTOR, CAMPAIGN, 7, (current) => current),
+    ).rejects.toThrow(MESSAGE);
 
-    expect(comandosDaTransacao(cliente)).toEqual([
+    expect(commandsOfTransaction(customer)).toEqual([
       'begin',
       expect.stringContaining('pg_advisory_xact_lock'),
       'rollback',
     ]);
-    liberouComErro(cliente);
+    releasedWithError(customer);
   });
 });
 
 describe('#2624 · agent-chat.ts (chatAboutAgent)', () => {
-  it('a consulta que rejeita solta o cliente COM erro e o erro sobe', async () => {
-    const cliente = clienteFalso('from prospecting_campaigns');
-    const pool = poolFalso(cliente);
+  it('the query that rejects releases the client WITH an error and the error goes up', async () => {
+    const customer = customerFalse('from prospecting_campaigns');
+    const pool = poolFalse(customer);
 
     await expect(
       chatAboutAgent(
         pool,
         ORG,
-        { campaign_id: CAMPANHA, messages: [{ role: 'user', content: 'Monte o agente.' }] },
+        { campaign_id: CAMPAIGN, messages: [{ role: 'user', content: 'Monte o agente.' }] },
         () => true,
       ),
-    ).rejects.toThrow(MENSAGEM);
+    ).rejects.toThrow(MESSAGE);
 
-    liberouComErro(cliente);
+    releasedWithError(customer);
   });
 });
 
-describe('#2624 · aviso-caso-obsoleto.ts (registrarRespostaDeCasoObsoleto)', () => {
-  it('a resolução que rejeita solta o cliente COM erro e o erro sobe', async () => {
-    const cliente = clienteFalso();
-    const pool = poolFalso(cliente);
-    vi.mocked(resolveCaseFromHuman).mockRejectedValueOnce(new Error(MENSAGEM));
+describe('#2624 · obsolete-case-warning.ts (registerObsoleteCaseResponse)', () => {
+  it('the resolution that rejects releases the client WITH an error and the error goes up', async () => {
+    const customer = customerFalse();
+    const pool = poolFalse(customer);
+    vi.mocked(resolveCaseFromHuman).mockRejectedValueOnce(new Error(MESSAGE));
 
     await expect(
       registrarRespostaDeCasoObsoleto(pool, ORG, CASE_ID, USER_ID, 'respondido'),
-    ).rejects.toThrow(MENSAGEM);
+    ).rejects.toThrow(MESSAGE);
 
-    expect(comandosDaTransacao(cliente)).toEqual(['begin', 'rollback']);
-    liberouComErro(cliente);
+    expect(commandsOfTransaction(customer)).toEqual(['begin', 'rollback']);
+    releasedWithError(customer);
   });
 });
 
 const LOG: Logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
-function poolDoCircuito(cliente: ClienteFalso): pg.Pool {
+function poolCircuito(customer: CustomerFalse): pg.Pool {
   return {
-    // o 1º connect é o da avaliação da sessão; o seguinte é o da liberação de
-    // jobs retidos (enforceHolds, no fim do tick), que tem cliente próprio.
-    connect: vi.fn().mockResolvedValueOnce(cliente).mockResolvedValue(clienteFalso()),
-    // espelho, knobs e taxas: tudo no pool; a transação da sessão é do cliente.
+
+
+    connect: vi.fn().mockResolvedValueOnce(customer).mockResolvedValue(customerFalse()),
+
     query: vi.fn(async (sql: string) => {
       const s = String(sql).toLowerCase();
       if (s.includes('health_knobs')) return { rows: [], rowCount: 0 };
       if (s.includes('with cut')) return { rows: [], rowCount: 0 };
       if (s.includes('channel_session_health'))
         return {
-          rows: [{ organization_id: ORG, channel_session_id: CANAL }],
+          rows: [{ organization_id: ORG, channel_session_id: CHANNEL }],
           rowCount: 1,
         };
       return { rows: [], rowCount: 0 };
@@ -266,52 +266,52 @@ function poolDoCircuito(cliente: ClienteFalso): pg.Pool {
 }
 
 describe('#2624 · health/circuit.ts (evaluateSession via channelHealthTick)', () => {
-  it('o select com for update que rejeita solta o cliente COM erro', async () => {
-    const cliente = clienteFalso('for update');
-    const pool = poolDoCircuito(cliente);
+  it('the select with for update that rejects releases the client WITH error', async () => {
+    const customer = customerFalse('for update');
+    const pool = poolCircuito(customer);
 
-    // a sessão que falhou não derruba as demais: o tick segue e loga o erro.
+
     const tick = await channelHealthTick(pool, LOG);
 
     expect(tick.evaluated).toBe(0);
     expect(LOG.error).toHaveBeenCalled();
-    expect(comandosDaTransacao(cliente)).toEqual([
+    expect(commandsOfTransaction(customer)).toEqual([
       'begin',
       expect.stringContaining('for update'),
       'rollback',
     ]);
-    liberouComErro(cliente);
+    releasedWithError(customer);
   });
 });
 
 describe('#2624 · session-watchdog.ts (enforceHolds)', () => {
-  it('a liberação que rejeita solta o cliente COM erro e o erro sobe', async () => {
-    const cliente = clienteFalso('update job_queue');
-    // o hold roda no pool, fora da transação; a liberação é do cliente.
-    const pool = poolFalso(cliente);
+  it('the release that rejects releases the client WITH an error and the error goes up', async () => {
+    const customer = customerFalse('update job_queue');
 
-    await expect(enforceHolds(pool)).rejects.toThrow(MENSAGEM);
+    const pool = poolFalse(customer);
 
-    expect(comandosDaTransacao(cliente)).toEqual([
+    await expect(enforceHolds(pool)).rejects.toThrow(MESSAGE);
+
+    expect(commandsOfTransaction(customer)).toEqual([
       'begin',
       expect.stringContaining('update job_queue'),
       'rollback',
     ]);
-    liberouComErro(cliente);
+    releasedWithError(customer);
   });
 
-  it('caminho feliz: sem job liberado, commit e release sem erro', async () => {
-    const cliente = clienteFalso();
-    const pool = poolFalso(cliente);
+  it('happy path: no job released, commit and release without error', async () => {
+    const customer = customerFalse();
+    const pool = poolFalse(customer);
 
     await enforceHolds(pool);
 
-    expect(comandosDaTransacao(cliente).at(-1)).toBe('commit');
-    liberouSemErro(cliente);
+    expect(commandsOfTransaction(customer).at(-1)).toBe('commit');
+    releasedWithoutError(customer);
   });
 });
 
-const AUTORIZACAO: RoleCheck = {
+const AUTHORIZATION: RoleCheck = {
   ok: true,
   user: {
     id: USER_ID,
@@ -325,8 +325,8 @@ const AUTORIZACAO: RoleCheck = {
   org: { orgId: ORG, name: 'Org', role: 'admin' },
 };
 
-const MEMBRO = {
-  agent_id: AGENTE,
+const MEMBER = {
+  agent_id: AGENT,
   intent_name: 'saudar',
   intent_description: 'Sauda o cliente',
   examples: [],
@@ -336,73 +336,73 @@ const MEMBRO = {
 };
 
 describe('#2624 · routers/[id]/members/route.ts (PUT members)', () => {
-  it('a escrita que rejeita solta o cliente COM erro e a rota responde 500', async () => {
+  it('writing that rejects releases the client WITH an error and the route responds 500', async () => {
     vi.stubEnv('SUPABASE_DB_URL', 'postgresql://postgres@127.0.0.1:5432/db');
-    vi.mocked(requireRole).mockResolvedValue(AUTORIZACAO);
-    const cliente = clienteFalso('delete from ai_router_members', [
-      ['select id,config,is_active', [{ id: ROTEADOR, config: {}, is_active: true }]],
-      ['from ai_agents', [{ id: AGENTE }]],
+    vi.mocked(requireRole).mockResolvedValue(AUTHORIZATION);
+    const customer = customerFalse('delete from ai_router_members', [
+      ['select id,config,is_active', [{ id: ROUTER, config: {}, is_active: true }]],
+      ['from ai_agents', [{ id: AGENT }]],
     ]);
     vi.mocked(getRequestPool).mockReturnValue({
       query: vi.fn(async () => ({ rows: [], rowCount: 0 })),
-      connect: vi.fn(async () => cliente),
+      connect: vi.fn(async () => customer),
     } as unknown as ReturnType<typeof getRequestPool>);
 
     const { PUT } = await import('@/app/api/v1/ai/routers/[id]/members/route');
-    const req = new NextRequest(`http://localhost/api/v1/ai/routers/${ROTEADOR}/members`, {
+    const req = new NextRequest(`http://localhost/api/v1/ai/routers/${ROUTER}/members`, {
       method: 'PUT',
-      body: JSON.stringify({ members: [MEMBRO] }),
+      body: JSON.stringify({ members: [MEMBER] }),
     });
-    const res = await PUT(req, { params: Promise.resolve({ id: ROTEADOR }) });
+    const response = await PUT(req, { params: Promise.resolve({ id: ROUTER }) });
 
-    expect(res.status).toBe(500);
-    expect(comandosDaTransacao(cliente)).toEqual([
+    expect(response.status).toBe(500);
+    expect(commandsOfTransaction(customer)).toEqual([
       'begin',
       expect.stringContaining('for update'),
       expect.stringContaining('from ai_agents'),
       expect.stringContaining('delete from ai_router_members'),
       'rollback',
     ]);
-    liberouComErro(cliente);
+    releasedWithError(customer);
   });
 });
 
 const INPUT_SETUP = prospectingAgentSetupSchema.parse({
   request_id: ORG,
-  campaign_id: CAMPANHA,
+  campaign_id: CAMPAIGN,
   name: 'Consultor comercial',
   tone: 'cordial',
   instruction: 'Oferecer diagnóstico de atendimento comercial',
   qualification: 'Necessidade confirmada e interesse em conversar',
-  channel_session_id: CANAL,
+  channel_session_id: CHANNEL,
   pipeline_id: ORG,
   stage_id: ORG,
-  qualified_stage_id: CANAL,
+  qualified_stage_id: CHANNEL,
 });
 
 describe('#2624 · agent-setup.ts (setupProspectingAgent)', () => {
-  it('a consulta do lock que rejeita solta o cliente COM erro', async () => {
-    const cliente = clienteFalso('pg_advisory_lock');
-    const pool = poolFalso(cliente);
+  it('the lock query that rejects releases the client WITH an error', async () => {
+    const customer = customerFalse('pg_advisory_lock');
+    const pool = poolFalse(customer);
 
     await expect(
       setupProspectingAgent(pool, {} as never, { orgId: ORG, userId: USER_ID, requestId: ORG }, INPUT_SETUP),
     ).rejects.toThrow("Couldn't prepare the agent. Check the settings and try again.");
 
-    // o rollback (best-effort) roda e o erro original é o que o pg-pool recebe.
-    expect(comandosDaTransacao(cliente)).toContain('rollback');
-    liberouComErro(cliente);
+
+    expect(commandsOfTransaction(customer)).toContain('rollback');
+    releasedWithError(customer);
   });
 });
 
-describe('#2624 · external-db/conexao.ts (consultar)', () => {
-  it('a consulta dentro do BEGIN READ ONLY que rejeita solta o cliente COM erro', async () => {
-    const cliente = clienteFalso('from clientes');
-    const pool = poolFalso(cliente);
+describe('#2624 · external-db/conexao.ts (consult)', () => {
+  it('the query within the BEGIN READ ONLY that rejects releases the client WITH an error', async () => {
+    const customer = customerFalse('from clientes');
+    const pool = poolFalse(customer);
 
-    await expect(consultar(pool, 'select nome from clientes')).rejects.toThrow(MENSAGEM);
+    await expect(consultar(pool, 'select nome from clientes')).rejects.toThrow(MESSAGE);
 
-    expect(comandosDaTransacao(cliente)).toEqual([
+    expect(commandsOfTransaction(customer)).toEqual([
       'begin read only',
       expect.stringContaining('statement_timeout'),
       expect.stringContaining('lock_timeout'),
@@ -410,17 +410,17 @@ describe('#2624 · external-db/conexao.ts (consultar)', () => {
       expect.stringContaining('from clientes'),
       'rollback',
     ]);
-    liberouComErro(cliente);
+    releasedWithError(customer);
   });
 
-  it('caminho feliz: commita e solta o cliente SEM erro', async () => {
-    const cliente = clienteFalso(undefined, [['select nome from clientes', [{ nome: 'Ana' }]]]);
-    const pool = poolFalso(cliente);
+  it('happy path: commit and release the client WITHOUT error', async () => {
+    const customer = customerFalse(undefined, [['select nome from clientes', [{ nome: 'Ana' }]]]);
+    const pool = poolFalse(customer);
 
     const r = await consultar<{ nome: string }>(pool, 'select nome from clientes');
 
     expect(r.rows).toEqual([{ nome: 'Ana' }]);
-    expect(comandosDaTransacao(cliente)).toContain('commit');
-    liberouSemErro(cliente);
+    expect(commandsOfTransaction(customer)).toContain('commit');
+    releasedWithoutError(customer);
   });
 });

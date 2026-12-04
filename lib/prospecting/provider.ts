@@ -2,27 +2,19 @@ import { z } from "zod";
 import type { SearchInput } from "./schema";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-/** De QUEM é a falha — e é isso que decide se a campanha inteira para. */
 export type EscopoDaFalha = "campanha" | "candidato";
 
 export class ProspectingError extends Error {
   constructor(
     message: string,
     public status = 422,
-    /** O padrão é `campanha` de propósito: falhar FECHADO. */
     public escopo: EscopoDaFalha = "campanha",
-    /**
-     * O CÓDIGO de wire, quando a recusa é de um TIPO que a tela precisa
-     * distinguir e não só uma frase.
-     */
     public codigo?: string,
-    /** Dados de apoio do código (nunca PII: aqui vai id e nome da campanha). */
     public detalhes?: Record<string, unknown>,
   ) {
     super(message);
   }
 }
-/** O CANAL SAIU DE `WORKING` POR INSTANTES — reconexão, NÃO defeito de configuração. */
 export class CanalReconectandoError extends ProspectingError {
   constructor(
     message: string,
@@ -71,13 +63,11 @@ export async function providerRequest(key: string, path: string, body?: unknown)
     );
   return response.json();
 }
-/** O que a organização decide sobre a busca, além do formulário (`idioma.ts`). */
 export interface OpcoesDaBusca {
-  /** Idioma em que os dados voltam (rubro, endereço). Ausente = português do Brasil, como antes. */
   idioma?: Idioma;
 }
-export async function startSearch(key: string, input: SearchInput, opcoes: OpcoesDaBusca = {}) {
-  const idioma = opcoes.idioma ?? "pt-BR";
+export async function startSearch(key: string, input: SearchInput, options: OpcoesDaBusca = {}) {
+  const languageLocal = options.idioma ?? "pt-BR";
   // No retries on POST: an ambiguous timeout must never start another paid run.
   return runSchema.parse(
     await providerRequest(
@@ -87,10 +77,8 @@ export async function startSearch(key: string, input: SearchInput, opcoes: Opcoe
         searchStringsArray: [input.niche],
         locationQuery: input.location,
         maxCrawledPlacesPerSearch: input.limit,
-        // Os códigos de idioma do produto são os mesmos do actor (`pt-BR`, `es`, e também os
-        // que ainda não estão visíveis no seletor) — conferido no esquema de entrada dele em …
-        language: idioma,
-        ...(idioma === "pt-BR" ? { countryCode: "br" } : {}),
+        language: languageLocal,
+        ...(languageLocal === "pt-BR" ? { countryCode: "br" } : {}),
         skipClosedPlaces: true,
         scrapeContacts: input.enrich,
         maxReviews: 0,

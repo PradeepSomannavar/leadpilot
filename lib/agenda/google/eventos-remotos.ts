@@ -1,95 +1,83 @@
-/** A listagem de eventos de um calendário do Google — a metade da VOLTA. */
 
 import type { EventoDoGoogle } from "./evento";
 
-const ENDERECO_DE_EVENTOS = "https://www.googleapis.com/calendar/v3/calendars";
-const PRAZO_MS = 15_000;
+const EVENTS_ADDRESS = "https://www.googleapis.com/calendar/v3/calendars";
+const DEADLINE_MS = 15_000;
 
-/** Quantas páginas antes de desistir — trava contra `nextPageToken` que não acaba. */
-const TETO_DE_PAGINAS = 20;
+const PAGE_LIMIT = 20;
 
-/** Horizonte do primeiro sync. Três meses é o que o cal.com usa, e basta para agenda. */
 export const JANELA_INICIAL_DIAS = 90;
 
 export interface PaginaDeEventos {
   eventos: EventoDoGoogle[];
-  /** Guardar para a próxima rodada. `null` quando o Google não mandou. */
   syncToken: string | null;
-  /** Verdadeiro quando o teto de páginas cortou a leitura. */
   truncada: boolean;
 }
 
 export type LeituraDeEventos =
   | { ok: true; pagina: PaginaDeEventos }
-  /** `erro` é o objeto CRU do Google — passe a `classificarErroDoGoogle`. */
   | { ok: false; erro: unknown; detalhe: string };
 
 export async function listarEventos(
   accessToken: string,
   calendarId: string,
-  opcoes: { syncToken?: string | null; agora: Date },
+  options: { syncToken?: string | null; agora: Date },
 ): Promise<LeituraDeEventos> {
-  const eventos: EventoDoGoogle[] = [];
-  let syncToken: string | null = opcoes.syncToken?.trim() || null;
+  const events: EventoDoGoogle[] = [];
+  let syncToken: string | null = options.syncToken?.trim() || null;
   let pageToken: string | null = null;
-  let paginas = 0;
+  let pages = 0;
 
   do {
-    const parametros = new URLSearchParams({ singleEvents: "true", maxResults: "250" });
-    if (opcoes.syncToken) {
-      parametros.set("syncToken", opcoes.syncToken);
-    } else if (!opcoes.syncToken) {
-      // Só no primeiro sync. Nunca junto do syncToken — o Google devolve 400.
-      const fim = new Date(opcoes.agora.getTime() + JANELA_INICIAL_DIAS * 24 * 60 * 60 * 1000);
-      parametros.set("timeMin", opcoes.agora.toISOString());
-      parametros.set("timeMax", fim.toISOString());
+    const parameters = new URLSearchParams({ singleEvents: "true", maxResults: "250" });
+    if (options.syncToken) {
+      parameters.set("syncToken", options.syncToken);
+    } else if (!options.syncToken) {
+      const end = new Date(options.agora.getTime() + JANELA_INICIAL_DIAS * 24 * 60 * 60 * 1000);
+      parameters.set("timeMin", options.agora.toISOString());
+      parameters.set("timeMax", end.toISOString());
     }
-    if (pageToken) parametros.set("pageToken", pageToken);
+    if (pageToken) parameters.set("pageToken", pageToken);
 
-    let resposta: Response;
+    let response: Response;
     try {
-      resposta = await fetch(
-        `${ENDERECO_DE_EVENTOS}/${encodeURIComponent(calendarId)}/events?${parametros.toString()}`,
+      response = await fetch(
+        `${EVENTS_ADDRESS}/${encodeURIComponent(calendarId)}/events?${parameters.toString()}`,
         {
           headers: { authorization: `Bearer ${accessToken}` },
-          signal: AbortSignal.timeout(PRAZO_MS),
+          signal: AbortSignal.timeout(DEADLINE_MS),
           cache: "no-store",
         },
       );
-    } catch (erro) {
-      return { ok: false, erro, detalhe: erro instanceof Error ? erro.message : String(erro) };
+    } catch (error) {
+      return { ok: false, erro: error, detalhe: error instanceof Error ? error.message : String(error) };
     }
 
-    let bruto: unknown;
+    let raw: unknown;
     try {
-      bruto = await resposta.json();
+      raw = await response.json();
     } catch {
-      return { ok: false, erro: { status: resposta.status }, detalhe: `HTTP ${resposta.status} with unreadable body` };
+      return { ok: false, erro: { status: response.status }, detalhe: `HTTP ${response.status} with unreadable body` };
     }
 
-    if (!resposta.ok) {
-      // O corpo CRU vai inteiro para quem classifica — é assim que o
-      // `410 fullSyncRequired` chega reconhecível.
-      return { ok: false, erro: bruto, detalhe: `HTTP ${resposta.status}` };
+    if (!response.ok) {
+      return { ok: false, erro: raw, detalhe: `HTTP ${response.status}` };
     }
 
-    const corpo = typeof bruto === "object" && bruto !== null ? (bruto as Record<string, unknown>) : {};
-    const itens = Array.isArray(corpo.items) ? (corpo.items as EventoDoGoogle[]) : [];
-    eventos.push(...itens);
+    const body = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+    const items = Array.isArray(body.items) ? (body.items as EventoDoGoogle[]) : [];
+    events.push(...items);
 
-    pageToken = typeof corpo.nextPageToken === "string" ? corpo.nextPageToken : null;
-    // Só a última página traz `nextSyncToken`.
-    if (typeof corpo.nextSyncToken === "string") syncToken = corpo.nextSyncToken;
+    pageToken = typeof body.nextPageToken === "string" ? body.nextPageToken : null;
+    if (typeof body.nextSyncToken === "string") syncToken = body.nextSyncToken;
 
-    paginas += 1;
-  } while (pageToken && paginas < TETO_DE_PAGINAS);
+    pages += 1;
+  } while (pageToken && pages < PAGE_LIMIT);
 
   return {
     ok: true,
     pagina: {
-      eventos,
-      // Leitura cortada não pode guardar token: ele marcaria como lido o que
-      // não foi lido, e as páginas perdidas nunca voltariam.
+      eventos: events,
       syncToken: pageToken ? null : syncToken,
       truncada: Boolean(pageToken),
     },

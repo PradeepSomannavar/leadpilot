@@ -1,7 +1,3 @@
-/**
- * Resolve uma chamada (`voice_calls`) da organização + a sessão WaCalls dona
- * dela, num só round-trip — compartilhado pelas rotas de webrtc/accept/ …
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface VoiceCallWithSession {
@@ -10,13 +6,10 @@ export interface VoiceCallWithSession {
   wacallsSessionId: string;
   status: string;
   contactId: string | null;
-  /** Quem está NA LINHA. `null` numa chamada recebida que ninguém atendeu ainda. */
   ownerUserId: string | null;
-  /** Quem discou pelo CRM. `null` em toda ligação recebida. */
   createdBy: string | null;
 }
 
-/** Só quem está na linha desliga. */
 export function podeEncerrar(call: VoiceCallWithSession, userId: string): boolean {
   if (call.ownerUserId) return call.ownerUserId === userId;
   return call.createdBy !== null && call.createdBy === userId;

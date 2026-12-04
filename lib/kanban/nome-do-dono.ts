@@ -1,4 +1,4 @@
-/** O NOME do responsável humano no card do funil — por QUADRO, nunca por card. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { isServiceRoleConfigured } from "@/lib/audit";
@@ -7,17 +7,17 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Lead } from "@/lib/types/leads";
 import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
 
-/** O nome como o card pode desenhá-lo — ou `null`. */
-export function nomeLegivel(bruto: string | null | undefined): string | null {
-  if (typeof bruto !== "string") return null;
-  const nome = bruto.trim().replace(/\s+/g, " ");
-  if (nome.length === 0) return null;
-  if (nome.includes("@")) return null;
-  return nome;
+
+export function nomeLegivel(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string") return null;
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (name.length === 0) return null;
+  if (name.includes("@")) return null;
+  return name;
 }
 
-/** `user_id` → ainda está na equipe? `null` quando os vínculos não puderam ser lidos. */
-async function quemEstaNaEquipe(
+
+async function teamMember(
   admin: SupabaseClient,
   organizationId: string,
   ids: string[],
@@ -35,49 +35,46 @@ async function quemEstaNaEquipe(
     });
     return null;
   }
-  const ativos = new Map<string, boolean>(ids.map((id) => [id, false]));
+  const activeItems = new Map<string, boolean>(ids.map((id) => [id, false]));
   for (const v of (data ?? []) as Array<{ user_id: string; revoked_at: string | null }>) {
-    if (v.revoked_at === null) ativos.set(String(v.user_id), true);
+    if (v.revoked_at === null) activeItems.set(String(v.user_id), true);
   }
-  return ativos;
+  return activeItems;
 }
 
-/**
- * Anexa `owner_user_name` (e `owner_user_removed`, quando a pessoa saiu da
- * equipe) aos negócios com dono HUMANO.
- */
+
 export async function withOwnerUserNames(organizationId: string, leads: Lead[]): Promise<Lead[]> {
-  const donos = [
+  const owners = [
     ...new Set(
       leads
         .map((l) => l.owner_user_id)
         .filter((id): id is string => typeof id === "string" && id.length > 0),
     ),
   ];
-  if (donos.length === 0) return leads;
+  if (owners.length === 0) return leads;
 
   if (!isServiceRoleConfigured()) {
     logger.info("[nome-do-dono] sem service role: o card não recebe o nome do responsável", {
-      donos: donos.length,
+      donos: owners.length,
     });
     return leads;
   }
 
   try {
     const admin = createAdminClient();
-    const [nomes, naEquipe] = await Promise.all([
-      nomesDosAtendentesCom(admin, organizationId, donos),
-      quemEstaNaEquipe(admin, organizationId, donos),
+    const [names, inTeam] = await Promise.all([
+      nomesDosAtendentesCom(admin, organizationId, owners),
+      teamMember(admin, organizationId, owners),
     ]);
     return leads.map((lead) => {
       if (!lead.owner_user_id) return lead;
-      const comNome: Lead = {
+      const withName: Lead = {
         ...lead,
-        // `null` EXPLÍCITO: "olhei e esta pessoa não tem nome utilizável".
-        owner_user_name: nomeLegivel(nomes.get(lead.owner_user_id)),
+
+        owner_user_name: nomeLegivel(names.get(lead.owner_user_id)),
       };
-      if (naEquipe?.get(lead.owner_user_id) === false) comNome.owner_user_removed = true;
-      return comNome;
+      if (inTeam?.get(lead.owner_user_id) === false) withName.owner_user_removed = true;
+      return withName;
     });
   } catch (err) {
     logger.warn("[nome-do-dono] nomes não lidos: o card cai no rótulo anterior", {

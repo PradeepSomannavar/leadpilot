@@ -16,7 +16,6 @@ const channelSchema = z.object({
   status: z.enum(["STARTING", "SCAN_QR_CODE", "WORKING", "STOPPED", "FAILED"]),
   display_name: z.string().nullable().optional(), phone_number: z.string().nullable().optional(),
   status_reason: z.string().nullable().optional(), archived_at: z.string().nullable().optional(),
-  // A opção por conexão da #999 mora no `metadata` (jsonb, SEM migration).
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 const receiptSchema = z.object({
@@ -32,10 +31,6 @@ export interface ConnectChannelInput {
   displayName?: string; onboarding?: boolean; restart?: boolean;
 }
 
-/**
- * Única reserva WAHA: auth client reserva, service client confirma por lease+org.
- * HTTP não participa da transação. Falha mantém FAILED e identidade;
- */
 export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: SupabaseClient, waha: Transport, input: ConnectChannelInput): Promise<{ channel: z.infer<typeof channelSchema>; replay: boolean }> {
   if (!z.string().uuid().safeParse(input.idempotencyKey).success) throw new ChannelConnectionError("idempotency_key_required", 422);
   const hash = createHash("sha256").update(JSON.stringify({ display_name: input.displayName ?? null, onboarding: input.onboarding ?? false, restart: input.restart ?? false })).digest("hex");
@@ -44,8 +39,6 @@ export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: Supa
     p_display_name: input.displayName ?? null, p_onboarding: input.onboarding ?? false,
   });
   if (error) {
-    // O gatilho de canais do plano (spec cobrança §5) recusa de dentro da
-    // reserva. Sobe CRU:
     if (lerLimiteEstourado(error)) throw error;
     const code = ["idempotency_conflict", "connection_in_progress", "connection_mfa_required", "connection_forbidden"].find((c) => error.message.includes(c));
     throw new ChannelConnectionError(code ?? "connection_reservation_failed", error.code === "42501" ? 403 : code ? 409 : 500);
@@ -64,7 +57,6 @@ export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: Supa
     if (result.error) throw new ChannelConnectionError("connection_checkpoint_failed", 503);
     return result.data;
   }
-  // Teto do WAHA conferido AQUI, antes de qualquer chamada ao transporte.
   if (!nomeDaSessaoCabeNoWaha(channel.waha_session_name)) {
     if (!podeRenomearSessaoDoWaha(channel)) {
       await finish("FAILED", "session_name_too_long");
@@ -83,8 +75,6 @@ export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: Supa
   }
   try {
     if (input.restart) await waha.stopSession(channel.waha_session_name);
-    // A opção por conexão decide o corpo da criação (desligada por padrão —
-    // decisão do mantenedor na #999).
     const creation = lerGuardarHistorico(channel.metadata)
       ? await waha.createSession(channel.waha_session_name, { guardarHistorico: true })
       : await waha.createSession(channel.waha_session_name);
@@ -98,11 +88,9 @@ export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: Supa
     if (persisted.organization_id !== input.organizationId || persisted.id !== channel.id || persisted.status !== remote.status) {
       throw new Error("connection_checkpoint_mismatch");
     }
-    // Sessão (re)criada nasce ignorando grupos; reativar um canal arquivado mantém
-    // o mesmo id e as linhas LIGADAS de `channel_session_groups`.
     await sincronizarRecebimentoDeGrupos(
       serviceDb,
-      waha.definirRecebimentoDeGrupos ? (ref, receber) => waha.definirRecebimentoDeGrupos!(ref, receber) : undefined,
+      waha.definirRecebimentoDeGrupos ? (ref, receive) => waha.definirRecebimentoDeGrupos!(ref, receive) : undefined,
       { organizationId: input.organizationId, channelSessionId: channel.id, sessionRef: channel.waha_session_name },
     );
     void audit({ action: channel.archived_at ? "channel.reactivated" : "channel.connected", actorUserId: input.userId,
@@ -117,29 +105,27 @@ export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: Supa
   }
 }
 
-/** Troca o nome fora do teto por um `org_<8>_<32>`, e só quando é seguro. */
 export async function renomearSessaoParaOTeto(
   db: SupabaseClient,
-  canal: { id: string; organization_id: string; waha_session_name: string },
+  channelLocal: { id: string; organization_id: string; waha_session_name: string },
 ): Promise<string> {
-  const novo = nomeDaSessaoNovo(canal.organization_id);
+  const newLocal = nomeDaSessaoNovo(channelLocal.organization_id);
   const { data, error } = await db.from("channel_sessions")
-    .update({ waha_session_name: novo })
-    .eq("organization_id", canal.organization_id).eq("id", canal.id)
+    .update({ waha_session_name: newLocal })
+    .eq("organization_id", channelLocal.organization_id).eq("id", channelLocal.id)
     .is("phone_number", null).neq("status", "WORKING")
     .select("id").maybeSingle();
   if (error || !data) {
     throw new ChannelConnectionError("connection_session_name_too_long", 409, {
-      waha_session_name: canal.waha_session_name,
-      comprimento: canal.waha_session_name.length,
+      waha_session_name: channelLocal.waha_session_name,
+      comprimento: channelLocal.waha_session_name.length,
       teto: TETO_NOME_DE_SESSAO_WAHA,
       renomeio_recusado: true,
     });
   }
-  return novo;
+  return newLocal;
 }
 
-/** Ações manuais aguardam apenas a reserva em execução; FAILED é recuperável. */
 export async function assertWahaConnectionIdle(db: SupabaseClient,
   organizationId: string, channelSessionId: string): Promise<void> {
   const { data, error } = await db.from("channel_connection_requests")

@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
 #
-# DeskcommCRM — a porta de entrada.
+# DeskcommCRM — the gateway.
 #
-# Diferente do install.sh, este script roda no SEU computador (macOS, Linux ou
-# WSL), antes de existir servidor. Ele responde a única pergunta que trava quem
-# está começando — "o que eu preciso ter antes de instalar isso?" — e entrega o
-# comando certo para o caso de cada um.
+# Unlike install.sh, this script runs on YOUR computer (macOS,
+# Linux or WSL), before there is a server. It answers the only
+# question that stops beginners — "o que eu preciso ter antes de
+# instalar isso?" — and delivers the right command for each person's case.
 #
-# Uso:
+# Use:
 #   bash comecar.sh
 #   curl -fsSL https://raw.githubusercontent.com/melgarafael/DeskcommCRM/main/hostgator-setup-kit/comecar.sh | bash
 #
 set -euo pipefail
 
 REPO_URL="${REPO_URL:-https://github.com/melgarafael/DeskcommCRM.git}"
-# Link de parceria com a HostGator. Mesma URL e mesmo rótulo do README: uma
-# promessa só, num lugar só — duas redações da mesma oferta viram duas ofertas.
+# Partnership link with HostGator. Same URL and same README label: a single
+# promise, in a single place — two essays of the same offer become two offers.
 VPS_URL="https://www.hostgator.com.br/52708-141-3-52.html"
 COMUNIDADE_URL="https://lp-comunidade.automatiklabs.com.br"
 
-# ── Aparência ───────────────────────────────────────────────────────────────
-# Gêmeas das do install.sh (que por sua vez é standalone porque roda antes do
-# clone). Este aqui roda antes AINDA — pode chegar pela rede sozinho, sem repo
-# e sem o irmão ao lado. Se mexer numa, mexa na outra.
+# ── Appearance ─────────────────────────────── ────────────────────────────────
+# Twins of install.sh (which in turn is standalone because it runs before the
+# clone). This one runs EVEN earlier — it can reach the network alone,
+# without repo and without the brother next to it. If you move one, move the other.
 if   [ -n "${NO_COLOR:-}" ];    then COLOR=0
 elif [ -n "${FORCE_COLOR:-}" ]; then COLOR=1
 elif [ -t 1 ];                  then COLOR=1
@@ -62,29 +62,29 @@ LOGO
   c_dim "  Open source · runs on your server · the data is yours."
 }
 
-# ── Entrada do teclado ──────────────────────────────────────────────────────
-# Este script existe para ser chamado por `curl -fsSL … | bash`, e nesse modo o
-# stdin do processo É O PIPE (o texto do próprio script), não o teclado: um
-# `read` comum consumiria o código-fonte como se fosse resposta, ou veria EOF na
-# primeira pergunta. Reatar em /dev/tty é o que faz o menu existir nesse
-# caminho; sem terminal nenhum (CI, cron), não há o que perguntar.
+# ── Keyboard input ─────────────────────────── ───────────────────────────
+# This script exists to be called by `curl -fsSL … | bash`, and in this mode the
+# process's stdin IS THE PIPE (the text of the script itself), not the keyboard:
+# a common `read` would consume the source code as if it were an answer, or
+# would see EOF in the first question. Relinking to /dev/tty is what makes the
+# menu exist in that path; without any terminal (CI, cron), there is nothing to ask.
 TTY_IN=""
 if [ -t 0 ]; then TTY_IN="/dev/stdin"
 elif [ -r /dev/tty ] && { : < /dev/tty; } 2>/dev/null; then TTY_IN="/dev/tty"
 fi
 
-# Devolve != 0 quando a ENTRADA ACABOU, que é diferente de "respondeu vazio"
-# (Enter, que vale o default). Confundir os dois prendia o script: alimentado
-# por um pipe que termina antes das perguntas — `curl … | bash` de quem só
-# responde a primeira —, o processo NÃO terminava (medido: teto de 20s estourado,
-# com o menu parado na tela e nada indicando que só um Ctrl-C sai dali). Com a
-# distinção, o mesmo caso encerra em 0 imprimindo os dois caminhos.
+# Returns != 0 when the INPUT IS FINISHED, which is different from "respondeu
+# vazio" (Enter, which is the default). Confusing the two tied up the script: fed
+# by a pipe that ends before the questions — `curl … | bash` for those who only
+# answer the first —, the process did NOT end (measured: ceiling of 20s broken,
+# with the menu stopped on the screen and nothing indicating that only a Ctrl-C
+# comes out of there). With the distinction, the same case ends in 0 printing both paths.
 #
-# O mecanismo exato ficou em aberto: o consumo de CPU na espera é ~0 (perfil de
-# bloqueio), mas a leitura do código sugeriria reentrada no mesmo ramo. Os dois
-# sinais discordam e não vale fechar a questão aqui — o comportamento que
-# importa (não termina × termina) está medido nas duas versões.
-perguntar() {  # perguntar <variável> <texto> [default]
+# The exact mechanism was left open: CPU consumption on wait is ~0 (blocking
+# profile), but reading the code would suggest re-entering the same branch.
+# The two signals disagree and it is not worth closing the issue here — the
+# behavior that matters (does not end × ends) is measured in both versions.
+perguntar() {  # perguntar <variable> <text> [default]
   local var="$1" texto="$2" padrao="${3:-}" resposta=""
   if [ -z "$TTY_IN" ]; then printf -v "$var" '%s' "$padrao"; return 0; fi
   printf '%s' "$texto"
@@ -92,9 +92,9 @@ perguntar() {  # perguntar <variável> <texto> [default]
   printf -v "$var" '%s' "${resposta:-$padrao}"
 }
 
-# Abre uma URL no navegador — só onde existe navegador. Numa sessão SSH (o caso
-# de quem já está dentro do servidor) não há: aí o link fica na tela e pronto,
-# que é melhor do que um erro de comando não encontrado no meio da conversa.
+# Opens a URL in the browser — only where there is a browser. In an SSH session (in the case of
+# those who are already on the server) there is no such thing: then the link is on the screen
+# and that's it, which is better than a command not found error in the middle of the conversation.
 tem_navegador() {
   if command -v open >/dev/null 2>&1 && [ "$(uname -s)" = "Darwin" ]; then return 0; fi
   if command -v xdg-open >/dev/null 2>&1 && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then return 0; fi
@@ -103,7 +103,7 @@ tem_navegador() {
 abrir() {
   tem_navegador || return 0
   local sim=""
-  # EOF aqui não é motivo para abrir nada: na dúvida, não age.
+  # EOF here is no reason to open anything: when in doubt, don't act.
   perguntar sim "  Should I open this in your browser now? (Y/n) " "Y" || return 0
   case "$sim" in [Nn]*) return 0;; esac
   if [ "$(uname -s)" = "Darwin" ]; then open "$1" >/dev/null 2>&1 || true
@@ -111,12 +111,12 @@ abrir() {
   c_grn "  ✓ opened in the browser. Come back here when you're done."
 }
 
-# ── O que contratar ─────────────────────────────────────────────────────────
-# Os números não são chute: saem de docs/runbooks/waha-hostgator.md, que é o
-# ambiente onde o CRM é operado de verdade. Nomear o PLANO é o que mais importa
-# aqui — "2 vCPU / 4 GB" ainda deixa a pessoa escolhendo entre seis caixinhas no
-# site, e escolher errado é descobrir o problema semanas depois, com o WhatsApp
-# caindo por falta de memória.
+# ── What to hire ──────────────────────────── ─────────────────────────────
+# The numbers are not guesswork: they come from
+# docs/runbooks/waha-hostgator.md, which is the environment where the CRM is actually
+# operated. Naming the PLAN is what matters most here — "2 vCPU / 4 GB" still leaves
+# the person choosing between six boxes on the website, and choosing the wrong one
+# means discovering the problem weeks later, with WhatsApp falling due to lack of memory.
 mostrar_requisitos() {
   cat <<REQ
 
@@ -156,12 +156,12 @@ comando_de_instalacao() {
 CMD
 }
 
-# ── Fluxo ───────────────────────────────────────────────────────────────────
+# ── Flow ───────────────────────────────── ──────────────────────────────────
 banner
 
 if [ -z "$TTY_IN" ]; then
-  # Sem teclado (pipe puro, CI): não dá para conduzir ninguém. Entrega os dois
-  # caminhos de uma vez, em vez de escolher um por conta própria.
+  # Without a keyboard (pure pipe, CI): you can't drive anyone.
+  # Deliver both paths at once, rather than choosing one on your own.
   c_ylw "  (No interactive terminal. Here are both options.)"
   mostrar_requisitos
   comando_de_instalacao
@@ -178,9 +178,9 @@ while :; do
     3) I'm already logged in to the server
 
 MENU
-  # Enter cai no 1 de propósito: quem já tem servidor costuma chegar ao produto
-  # pelo README com o SSH aberto e ir direto ao install.sh. Quem chega por AQUI
-  # — um vídeo, a comunidade, um link solto — é, na maioria, quem ainda não tem.
+  # Enter falls into 1 on purpose: those who already have a server usually access the product
+  # through the README with SSH open and go straight to install.sh. Those who arrive HERE — a
+  # video, the community, a loose link — are, for the most part, those who don't have it yet.
   if ! perguntar escolha "  Enter 1, 2, or 3 (Enter = 1): " "1"; then
     c_ylw "  (Input ended. Here are both options.)"
     mostrar_requisitos
@@ -210,15 +210,15 @@ SSH
       ;;
     3)
       if [ -f "$(dirname "$0")/install.sh" ]; then
-        # Confirmação explícita porque este é o único ramo que MUDA a máquina, e
-        # o engano é fácil: quem clonou o repo no próprio notebook para ler o
-        # código está a uma tecla de instalar a stack inteira nele. Mostrar o
-        # hostname é o que faz a pessoa perceber onde ela está de verdade.
+        # Explicit confirmation because this is the only branch that CHANGES the
+        # machine, and the mistake is easy: whoever cloned the repo on their own
+        # notebook to read the code is one key away from installing the entire stack on
+        # it. Showing the hostname is what makes the person realize where they really are.
         printf '\n'
         c_ylw "  Warning: this installs the CRM ON THIS machine — $(hostname 2>/dev/null || echo 'this one')."
         c_ylw "  If you're on your personal computer, and not on the server, answer n."
-        # EOF aqui cai no ramo de NÃO instalar: este é o único ponto do script
-        # que muda a máquina, e "não consegui perguntar" nunca vira um sim.
+        # EOF here falls into the field of NOT installing: this is the only point in the
+        # script that changes the machine, and "não consegui perguntar" never becomes a yes.
         perguntar ok "  Continue? (y/N) " "N" || ok="N"
         case "$ok" in
           [Ss]*|[Yy]|[Yy][Ee][Ss])

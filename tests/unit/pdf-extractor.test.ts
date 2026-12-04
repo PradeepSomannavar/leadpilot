@@ -1,19 +1,19 @@
 // @vitest-environment node
-//
-// Issue #102. Este arquivo nasceu porque `extractPdfText` estava mockado em TODOS
-// os testes que o tocavam (`extractPdf: vi.fn(...)` em media-derive.test.ts), então
-// nenhuma linha de pdfjs era executada pelo CI. A extração ficou quebrada por um
-// `GlobalWorkerOptions.workerSrc = ""` e o CI seguiu verde o tempo todo.
-//
-// Issue #238. O arquivo tinha um teste "cai no fallback do pdf-parse", e ele não
-// media o que dizia medir: o pdf-parse@1 falha com "bad XRef entry" na fixture
-// `sample-text.pdf` deste repo, então o caminho primário JÁ estava morto e quem
-// extraía era o fallback — nos dois testes. Hoje há uma engine só (pdfjs-dist), e
-// as asserções abaixo são de igualdade EXATA de propósito: é isso que faz uma troca
-// de engine, ou de estratégia de junção de linhas, ficar vermelha aqui.
-//
-// As fixtures são PDFs 1.4 escritos à mão (texto puro, `cat`-áveis), sem compressão
-// e sem gerador — determinísticas byte a byte.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -21,38 +21,38 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const raiz = process.cwd();
-const fixture = (nome: string) => readFileSync(join(raiz, "tests/fixtures", nome));
+const root = process.cwd();
+const fixture = (name: string) => readFileSync(join(root, "tests/fixtures", name));
 
 afterEach(() => {
   vi.resetModules();
 });
 
 describe("extractPdfText", () => {
-  it("extrai texto de um PDF real", async () => {
+  it("extract text from a real PDF", async () => {
     const { extractPdfText } = await import("@/lib/ai/rag/extractors/pdf");
     expect(await extractPdfText(fixture("sample-text.pdf"))).toBe("DeskcommCRM RAG fixture");
   });
 
-  it("preserva a acentuação do português", async () => {
-    // Acentuação é o primeiro lugar onde uma troca de engine estraga texto sem
-    // quebrar teste nenhum — o PDF codifica em WinAnsi e alguém tem de decodificar.
+  it("preserves Portuguese accentuation", async () => {
+
+
     const { extractPdfText } = await import("@/lib/ai/rag/extractors/pdf");
     expect(await extractPdfText(fixture("sample-acentos.pdf"))).toBe(
       "Ação de vendas: café, órgão, três.",
     );
   });
 
-  it("preserva quebra de linha dentro da página e separa páginas por linha em branco", async () => {
-    // O chunker do RAG corta por estrutura; se a extração achatar tudo numa linha só,
-    // o texto continua "certo" e a recuperação piora em silêncio.
+  it("preserves line breaks within the page and separates pages by blank line", async () => {
+
+
     const { extractPdfText } = await import("@/lib/ai/rag/extractors/pdf");
     expect(await extractPdfText(fixture("sample-multipagina.pdf"))).toBe(
       "Pagina um linha um\nPagina um linha dois\n\nPagina dois linha um\nPagina dois linha dois",
     );
   });
 
-  it("lança PdfExtractError quando o PDF é válido mas não tem texto algum", async () => {
+  it("throws PdfExtractError when the PDF is valid but has no text", async () => {
     const { extractPdfText, PdfExtractError } = await import("@/lib/ai/rag/extractors/pdf");
     await expect(extractPdfText(fixture("sample-sem-texto.pdf"))).rejects.toBeInstanceOf(
       PdfExtractError,
@@ -60,23 +60,23 @@ describe("extractPdfText", () => {
     await expect(extractPdfText(fixture("sample-sem-texto.pdf"))).rejects.toThrow(/image-only/);
   });
 
-  it("lança PdfExtractError quando o buffer não é PDF", async () => {
+  it("throws PdfExtractError when buffer is not PDF", async () => {
     const { extractPdfText, PdfExtractError } = await import("@/lib/ai/rag/extractors/pdf");
     await expect(extractPdfText(Buffer.from("isto não é um pdf"))).rejects.toBeInstanceOf(
       PdfExtractError,
     );
   });
 
-  it("lança PdfExtractError quando o PDF tem cabeçalho válido mas corpo corrompido", async () => {
-    // Pior que o buffer aleatório: começa com %PDF-, então passa por qualquer
-    // checagem de assinatura e só morre dentro da engine.
+  it("throws PdfExtractError when PDF has valid header but corrupt body", async () => {
+
+
     const { extractPdfText, PdfExtractError } = await import("@/lib/ai/rag/extractors/pdf");
     await expect(extractPdfText(fixture("sample-corrompido.pdf"))).rejects.toBeInstanceOf(
       PdfExtractError,
     );
   });
 
-  it("diz o que fazer quando o binário nativo do canvas falta", async () => {
+  it("tells what to do when native canvas binary is missing", async () => {
     vi.doMock("pdfjs-dist/legacy/build/pdf.mjs", () => ({
       GlobalWorkerOptions: {},
       getDocument: () => {
@@ -91,96 +91,96 @@ describe("extractPdfText", () => {
     vi.doUnmock("pdfjs-dist/legacy/build/pdf.mjs");
   });
 
-  it("tem uma engine só: pdf-parse não volta como dependência", async () => {
-    const pkg = JSON.parse(readFileSync(join(raiz, "package.json"), "utf8")) as {
+  it("There is only one engine: pdf-parse does not return as a dependency", async () => {
+    const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
       dependencies: Record<string, string>;
       devDependencies: Record<string, string>;
     };
-    const todas = { ...pkg.dependencies, ...pkg.devDependencies };
-    expect(Object.keys(todas)).not.toContain("pdf-parse");
-    expect(Object.keys(todas)).not.toContain("@types/pdf-parse");
+    const all = { ...pkg.dependencies, ...pkg.devDependencies };
+    expect(Object.keys(all)).not.toContain("pdf-parse");
+    expect(Object.keys(all)).not.toContain("@types/pdf-parse");
   });
 });
 
-describe("extractPdfText — estratégia `processo-a-parte`", () => {
-  const A_PARTE = { estrategia: "processo-a-parte" as const };
+describe("extractPdfText — strategy `processo-a-parte`", () => {
+  const PART = { estrategia: "processo-a-parte" as const };
 
   it.each(["sample-text.pdf", "sample-acentos.pdf", "sample-multipagina.pdf"])(
-    "devolve o MESMO texto que a extração em processo: %s",
-    async (nome) => {
+    "returns the SAME text as the extraction in process: %s",
+    async (name) => {
       const { extractPdfText } = await import("@/lib/ai/rag/extractors/pdf");
-      const emProcesso = await extractPdfText(fixture(nome), { estrategia: "em-processo" });
-      const aParte = await extractPdfText(fixture(nome), A_PARTE);
-      expect(aParte).toBe(emProcesso);
+      const inProcess = await extractPdfText(fixture(name), { estrategia: "em-processo" });
+      const part = await extractPdfText(fixture(name), PART);
+      expect(part).toBe(inProcess);
     },
   );
 
-  it("PDF sem texto e PDF corrompido falham com PdfExtractError, como em processo", async () => {
+  it("PDF without text and corrupted PDF fail with PdfExtractError, as in process", async () => {
     const { extractPdfText, PdfExtractError } = await import("@/lib/ai/rag/extractors/pdf");
-    await expect(extractPdfText(fixture("sample-sem-texto.pdf"), A_PARTE)).rejects.toThrow(
+    await expect(extractPdfText(fixture("sample-sem-texto.pdf"), PART)).rejects.toThrow(
       /image-only/,
     );
-    await expect(extractPdfText(fixture("sample-corrompido.pdf"), A_PARTE)).rejects.toBeInstanceOf(
+    await expect(extractPdfText(fixture("sample-corrompido.pdf"), PART)).rejects.toBeInstanceOf(
       PdfExtractError,
     );
-    await expect(extractPdfText(Buffer.from("isto não é um pdf"), A_PARTE)).rejects.toBeInstanceOf(
+    await expect(extractPdfText(Buffer.from("isto não é um pdf"), PART)).rejects.toBeInstanceOf(
       PdfExtractError,
     );
   });
 
-  it("o filho que estoura o heap vira um erro comum, e o pai sobrevive", async () => {
+  it("the child that overflows the heap becomes a common error, and the parent survives", async () => {
     const { extractPdfText, PdfExtractError } = await import("@/lib/ai/rag/extractors/pdf");
-    const erro = await extractPdfText(fixture("sample-multipagina.pdf"), {
-      ...A_PARTE,
+    const error = await extractPdfText(fixture("sample-multipagina.pdf"), {
+      ...PART,
       heapMb: 4,
     }).catch((e: unknown) => e);
-    expect(erro).toBeInstanceOf(PdfExtractError);
-    // A frase diz COMO morreu e com QUE teto — é o `last_error` que distingue
-    // PDF grande demais de PDF corrompido.
-    expect((erro as Error).message).toMatch(/ended without responding/);
-    expect((erro as Error).message).toMatch(/heap cap 4 MB/);
-    // O pai continua vivo e extraindo.
-    expect(await extractPdfText(fixture("sample-text.pdf"), A_PARTE)).toBe("DeskcommCRM RAG fixture");
+    expect(error).toBeInstanceOf(PdfExtractError);
+
+
+    expect((error as Error).message).toMatch(/ended without responding/);
+    expect((error as Error).message).toMatch(/heap cap 4 MB/);
+
+    expect(await extractPdfText(fixture("sample-text.pdf"), PART)).toBe("DeskcommCRM RAG fixture");
   });
 
-  it("o filho que não responde a tempo é morto e vira PdfExtractError", async () => {
+  it("the son who doesn't respond in time is killed and becomes PdfExtractError", async () => {
     const { extractPdfText } = await import("@/lib/ai/rag/extractors/pdf");
     await expect(
-      extractPdfText(fixture("sample-multipagina.pdf"), { ...A_PARTE, timeoutMs: 1 }),
+      extractPdfText(fixture("sample-multipagina.pdf"), { ...PART, timeoutMs: 1 }),
     ).rejects.toThrow(/exceeded 1 ms/);
   });
 
-  it("a estratégia padrão é a do filho SÓ sob o tsx", async () => {
-    const { estrategiaPadrao } = await import("@/lib/ai/rag/extractors/pdf");
-    // O que `process.execArgv` traz dentro da imagem do worker, medido.
+  it("the default strategy is the child ONLY under tsx", async () => {
+    const { estrategiaPadrao: strategyPattern } = await import("@/lib/ai/rag/extractors/pdf");
+
     expect(
-      estrategiaPadrao([
+      strategyPattern([
         "--require",
         "/app/node_modules/.pnpm/tsx@4.23.13/node_modules/tsx/dist/preflight.cjs",
         "--import",
         "file:///app/node_modules/.pnpm/tsx@4.23.13/node_modules/tsx/dist/loader.mjs",
       ]),
     ).toBe("processo-a-parte");
-    // O hook pelo especificador cru — a forma do CMD desde o #2823.
-    expect(estrategiaPadrao(["--import", "tsx"])).toBe("processo-a-parte");
-    expect(estrategiaPadrao(["--import=tsx"])).toBe("processo-a-parte");
-    expect(estrategiaPadrao(["--import", "tsx/esm"])).toBe("processo-a-parte");
-    // App Next, vitest, node puro: nada muda.
-    expect(estrategiaPadrao([])).toBe("em-processo");
-    expect(estrategiaPadrao(["--max-old-space-size=256"])).toBe("em-processo");
-    expect(estrategiaPadrao(["--import", "./tsx-config.mjs"])).toBe("em-processo");
+
+    expect(strategyPattern(["--import", "tsx"])).toBe("processo-a-parte");
+    expect(strategyPattern(["--import=tsx"])).toBe("processo-a-parte");
+    expect(strategyPattern(["--import", "tsx/esm"])).toBe("processo-a-parte");
+
+    expect(strategyPattern([])).toBe("em-processo");
+    expect(strategyPattern(["--max-old-space-size=256"])).toBe("em-processo");
+    expect(strategyPattern(["--import", "./tsx-config.mjs"])).toBe("em-processo");
   });
 
-  it("as flags do CMD do Dockerfile.worker escolhem o filho", async () => {
-    const dockerfile = readFileSync(join(raiz, "Dockerfile.worker"), "utf8");
-    const linha = dockerfile.split("\n").find((l) => /^CMD\s*\[/.test(l));
-    expect(linha, "Dockerfile.worker sem CMD em forma exec").toBeTruthy();
-    const cmd = JSON.parse(linha!.replace(/^CMD\s*/, "")) as string[];
+  it("Dockerfile.worker CMD flags choose child", async () => {
+    const dockerfile = readFileSync(join(root, "Dockerfile.worker"), "utf8");
+    const row = dockerfile.split("\n").find((l) => /^CMD\s*\[/.test(l));
+    expect(row, "Dockerfile.worker sem CMD em forma exec").toBeTruthy();
+    const cmd = JSON.parse(row!.replace(/^CMD\s*/, "")) as string[];
     expect(cmd[0], `o CMD não começa por node: ${JSON.stringify(cmd)}`).toBe("node");
-    // Entre `node` e o script de entrada (o último item) está o `execArgv`.
+
     const execArgv = cmd.slice(1, -1);
-    const { estrategiaPadrao } = await import("@/lib/ai/rag/extractors/pdf");
-    expect(estrategiaPadrao(execArgv), `execArgv do CMD: ${JSON.stringify(execArgv)}`).toBe(
+    const { estrategiaPadrao: strategyPattern } = await import("@/lib/ai/rag/extractors/pdf");
+    expect(strategyPattern(execArgv), `execArgv do CMD: ${JSON.stringify(execArgv)}`).toBe(
       "processo-a-parte",
     );
   });
@@ -189,8 +189,8 @@ describe("extractPdfText — estratégia `processo-a-parte`", () => {
     ["pela CLI do tsx", ["node_modules/tsx/dist/cli.mjs", "--eval"]],
     ["por node --import tsx", ["--import", "tsx", "--eval"]],
   ])(
-    "sob o tsx DE VERDADE (%s), o pai extrai sem carregar o pdfjs no próprio heap",
-    (_forma, lancador) => {
+    "under REAL tsx (%s), the parent extracts without loading pdfjs into the heap itself",
+    (shape, lancador) => {
       const script = `
         const fs = require("node:fs");
         import("@/lib/ai/rag/extractors/pdf").then(async (m) => {
@@ -202,14 +202,14 @@ describe("extractPdfText — estratégia `processo-a-parte`", () => {
           }));
         }).catch((e) => { console.error(String(e && e.stack || e)); process.exit(1); });
       `;
-      const saida = execFileSync(process.execPath, [...lancador, script], {
-        cwd: raiz,
+      const output = execFileSync(process.execPath, [...lancador, script], {
+        cwd: root,
         encoding: "utf8",
         stdio: ["ignore", "pipe", "pipe"],
         timeout: 60_000,
         env: { ...process.env, NODE_NO_WARNINGS: "1" },
       });
-      const r = JSON.parse(saida) as { estrategia: string; texto: string; heapMb: number };
+      const r = JSON.parse(output) as { estrategia: string; texto: string; heapMb: number };
       expect(r.estrategia).toBe("processo-a-parte");
       expect(r.texto).toBe(
         "Pagina um linha um\nPagina um linha dois\n\nPagina dois linha um\nPagina dois linha dois",

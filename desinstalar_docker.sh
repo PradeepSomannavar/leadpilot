@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Remove somente os recursos Docker desta instalacao. A selecao usa os labels
-# que o Docker Compose grava nos containers, volumes e redes do projeto; nunca
-# enumera nem limpa globalmente o daemon Docker.
+# Removes only Docker resources from this installation. The selection uses
+# the labels that Docker Compose writes to the project's containers,
+# volumes and networks; never enumerates or globally cleans the Docker daemon.
 
 set -Eeuo pipefail
 
@@ -94,9 +94,9 @@ projeto="$(normalizar_projeto "$projeto_bruto")"
 readonly LABEL_PROJETO="com.docker.compose.project=$projeto"
 readonly CONFIRMACAO="REMOVER-$projeto"
 
-# Uma segunda copia do repositorio pode ter o mesmo basename e, portanto, o
-# mesmo nome Compose. Se ela ainda existe, apagar pelo label atingiria a outra
-# instalacao. Falhamos antes da primeira mutacao em vez de assumir propriedade.
+# A second copy of the repository can have the same basename and therefore the same
+# Compose name. If it still exists, deleting it using the label would affect the
+# other installation. We fail before the first mutation rather than taking ownership.
 mapfile -t diretorios_dos_containers < <(
   docker container ls -a \
     --filter "label=$LABEL_PROJETO" \

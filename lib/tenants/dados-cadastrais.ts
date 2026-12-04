@@ -1,7 +1,3 @@
-/**
- * Os DADOS CADASTRAIS da organização — uma gravação só para as duas portas que
- * os editam:
- */
 import { invalidarOrg } from "@/lib/auth/cache-curto";
 import { paisesOferecidos } from "@/lib/legal/perfil-do-pais";
 import type { TenantInput } from "@/lib/schemas/settings";
@@ -12,35 +8,31 @@ export type ResultadoDaGravacao = { ok: true } | { ok: false; erro: string };
 export async function gravarDadosCadastrais(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
-  dados: TenantInput,
+  data: TenantInput,
 ): Promise<ResultadoDaGravacao> {
-  const pais = dados.country ?? null;
-  if (pais !== null && !paisesOferecidos().some((p) => p.codigo === pais)) {
-    return { ok: false, erro: `Country without a reviewed profile: ${pais}` };
+  const countryLocal = data.country ?? null;
+  if (countryLocal !== null && !paisesOferecidos().some((p) => p.codigo === countryLocal)) {
+    return { ok: false, erro: `Country without a reviewed profile: ${countryLocal}` };
   }
 
   const { error } = await admin
     .from("organizations")
     .update({
-      display_name: dados.display_name,
-      legal_name: dados.legal_name,
-      cnpj: dados.cnpj ?? null,
-      country: pais,
-      timezone: dados.timezone,
-      locale: dados.locale,
-      currency: dados.currency,
-      media_retention_days: dados.media_retention_days,
-      media_retention_enforced: dados.media_retention_enforced,
-      dpo_email: dados.dpo_email ?? null,
-      privacy_policy_url: dados.privacy_policy_url ?? null,
+      display_name: data.display_name,
+      legal_name: data.legal_name,
+      cnpj: data.cnpj ?? null,
+      country: countryLocal,
+      timezone: data.timezone,
+      locale: data.locale,
+      currency: data.currency,
+      media_retention_days: data.media_retention_days,
+      media_retention_enforced: data.media_retention_enforced,
+      dpo_email: data.dpo_email ?? null,
+      privacy_policy_url: data.privacy_policy_url ?? null,
     })
     .eq("id", orgId);
-  // #3696: nome, idioma, fuso, moeda e país viajam no snapshot de cada membro.
-  // Aqui, e não em quem chama: a tela do tenant e a gestão da plataforma passam por este ponto.
   invalidarOrg(orgId);
   if (error) {
-    // CNPJ é único na instalação: dois tenants com o mesmo documento é erro de
-    // cadastro, e a mensagem precisa dizer isso em vez do texto do Postgres.
     if (error.code === "23505") return { ok: false, erro: "cnpj_em_uso" };
     return { ok: false, erro: error.message };
   }

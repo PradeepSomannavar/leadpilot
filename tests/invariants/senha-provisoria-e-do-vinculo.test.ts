@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_AGENT_A, GOV_AGENT_B, GOV_ADMIN, GOV_ORG, seedGov, sql, writeCountAs } from "./gov-helpers";
 
-function coluna(): { tipo: string; nulo: string; padrao: string | null } {
+function column(): { tipo: string; nulo: string; padrao: string | null } {
   const out = sql(`
     select data_type, is_nullable, column_default
       from information_schema.columns
@@ -10,11 +10,11 @@ function coluna(): { tipo: string; nulo: string; padrao: string | null } {
        and table_name = 'user_organizations'
        and column_name = 'senha_provisoria';
   `);
-  const [tipo, nulo, padrao] = out.split("|");
-  return { tipo: tipo ?? "", nulo: nulo ?? "", padrao: padrao ?? null };
+  const [type, nulo, padrao] = out.split("|");
+  return { tipo: type ?? "", nulo: nulo ?? "", padrao: padrao ?? null };
 }
 
-function valorDoVinculo(userId: string): string {
+function valueOfBond(userId: string): string {
   return sql(`
     select senha_provisoria::text
       from public.user_organizations
@@ -22,8 +22,8 @@ function valorDoVinculo(userId: string): string {
   `);
 }
 
-/** O erro do psql de uma escrita da sessão (stderr), ou `null` se ela passou. */
-function recusaDaSessao(userId: string, dml: string): string | null {
+
+function refusalOfSession(userId: string, dml: string): string | null {
   try {
     writeCountAs(userId, dml);
     return null;
@@ -32,8 +32,8 @@ function recusaDaSessao(userId: string, dml: string): string | null {
   }
 }
 
-/** Escrita como o cliente de serviço da rota de criação / da troca de senha. */
-function comoServidor(dml: string): void {
+
+function howServer(dml: string): void {
   sql(`set role service_role; ${dml};`);
 }
 
@@ -41,79 +41,79 @@ beforeAll(() => {
   seedGov();
 });
 
-describe("senha provisória no vínculo (#3876)", () => {
-  it("a coluna existe, é boolean not null e o default é false", () => {
-    const c = coluna();
+describe("temporary password on link (#3876)", () => {
+  it("the column exists, it is boolean not null and the default is false", () => {
+    const c = column();
     expect(c.tipo).toBe("boolean");
     expect(c.nulo).toBe("NO");
     expect(c.padrao).toBe("false");
   });
 
-  it("todo vínculo do caminho antigo (convite) nasce sem troca obrigatória", () => {
-    // O seed insere como o convite insere: sem citar a coluna.
-    const pendentes = sql(`
+  it("every bond of the old path (invitation) is born without mandatory exchange", () => {
+
+    const pending = sql(`
       select count(*) from public.user_organizations
        where organization_id = '${GOV_ORG}' and senha_provisoria;
     `);
-    expect(pendentes).toBe("0");
+    expect(pending).toBe("0");
   });
 
-  it("membro não desarma o próprio gate pela API: a RLS recusa", () => {
-    // Estado de chegada: criado pelo admin, com a senha provisória de pé.
+  it("member does not disable the gate itself via the API: RLS refuses", () => {
+
     sql(`
       update public.user_organizations set senha_provisoria = true
        where user_id = '${GOV_AGENT_A}' and organization_id = '${GOV_ORG}';
     `);
-    expect(valorDoVinculo(GOV_AGENT_A)).toBe("true");
+    expect(valueOfBond(GOV_AGENT_A)).toBe("true");
 
-    // A tentativa óbvia de quem quer usar o produto antes de trocar a senha.
-    const linhas = writeCountAs(
+
+    const rows = writeCountAs(
       GOV_AGENT_A,
       `update public.user_organizations set senha_provisoria = false
         where user_id = '${GOV_AGENT_A}'`,
     );
 
-    expect(linhas).toBe(0);
-    expect(valorDoVinculo(GOV_AGENT_A)).toBe("true");
+    expect(rows).toBe(0);
+    expect(valueOfBond(GOV_AGENT_A)).toBe("true");
   });
 
-  it("o admin da organização NÃO desliga a marca de um membro: o gatilho recusa", () => {
-    expect(valorDoVinculo(GOV_AGENT_A)).toBe("true");
-    const erro = recusaDaSessao(
+  it("organization admin does NOT turn off a member's tag: trigger refuses", () => {
+    expect(valueOfBond(GOV_AGENT_A)).toBe("true");
+    const error = refusalOfSession(
       GOV_ADMIN,
       `update public.user_organizations set senha_provisoria = false
         where user_id = '${GOV_AGENT_A}' and organization_id = '${GOV_ORG}'`,
     );
-    expect(erro).toMatch(/senha_provisoria_so_pelo_servidor/);
-    expect(valorDoVinculo(GOV_AGENT_A)).toBe("true");
+    expect(error).toMatch(/senha_provisoria_so_pelo_servidor/);
+    expect(valueOfBond(GOV_AGENT_A)).toBe("true");
   });
 
-  it("o admin da organização NÃO liga a marca de um membro: o gatilho recusa", () => {
-    expect(valorDoVinculo(GOV_AGENT_B)).toBe("false");
-    const erro = recusaDaSessao(
+  it("organization admin DOES NOT link a member's tag: trigger refuses", () => {
+    expect(valueOfBond(GOV_AGENT_B)).toBe("false");
+    const error = refusalOfSession(
       GOV_ADMIN,
       `update public.user_organizations set senha_provisoria = true
         where user_id = '${GOV_AGENT_B}' and organization_id = '${GOV_ORG}'`,
     );
-    expect(erro).toMatch(/senha_provisoria_so_pelo_servidor/);
-    expect(valorDoVinculo(GOV_AGENT_B)).toBe("false");
+    expect(error).toMatch(/senha_provisoria_so_pelo_servidor/);
+    expect(valueOfBond(GOV_AGENT_B)).toBe("false");
   });
 
-  it("o admin segue editando o resto do vínculo (o gatilho recusa só a marca)", () => {
-    const linhas = writeCountAs(
+  it("the admin continues editing the rest of the link (the trigger only rejects the brand)", () => {
+    const rows = writeCountAs(
       GOV_ADMIN,
       `update public.user_organizations set role = role
         where user_id = '${GOV_AGENT_B}' and organization_id = '${GOV_ORG}'`,
     );
-    expect(linhas).toBe(1);
+    expect(rows).toBe(1);
   });
 
-  it("o servidor (service role) liga e desliga a marca — a rota de criação e a troca", () => {
-    comoServidor(`update public.user_organizations set senha_provisoria = true
+  it("the server (service role) turns the brand on and off — the route of creation and exchange", () => {
+    howServer(`update public.user_organizations set senha_provisoria = true
       where user_id = '${GOV_AGENT_B}' and organization_id = '${GOV_ORG}'`);
-    expect(valorDoVinculo(GOV_AGENT_B)).toBe("true");
-    comoServidor(`update public.user_organizations set senha_provisoria = false
+    expect(valueOfBond(GOV_AGENT_B)).toBe("true");
+    howServer(`update public.user_organizations set senha_provisoria = false
       where user_id = '${GOV_AGENT_B}' and organization_id = '${GOV_ORG}'`);
-    expect(valorDoVinculo(GOV_AGENT_B)).toBe("false");
+    expect(valueOfBond(GOV_AGENT_B)).toBe("false");
   });
 });

@@ -10,7 +10,7 @@ const mocks: Record<string, any> = vi.hoisted(() => ({
   marcaDaOrganizacaoParaPdf: vi.fn(),
 }));
 
-const estado: { camposFaltando: CampoFaltando[] } = vi.hoisted(() => ({ camposFaltando: [] }));
+const state: { camposFaltando: CampoFaltando[] } = vi.hoisted(() => ({ camposFaltando: [] }));
 
 vi.mock("./documento/documento-da-proposta", async (importOriginal) => {
   const original = (await importOriginal()) as Record<string, unknown>;
@@ -25,7 +25,7 @@ import { montarPdfDaProposta, type PropostaParaPdf } from "./pdf-da-proposta";
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-function propostaBase(slug: string | null): PropostaParaPdf {
+function proposalBase(slug: string | null): PropostaParaPdf {
   return {
     id: "11111111-1111-4111-8111-111111111111",
     contact_id: "contato-1",
@@ -43,10 +43,10 @@ function propostaBase(slug: string | null): PropostaParaPdf {
   };
 }
 
-function montarAdmin() {
+function buildAdmin() {
   return {
-    from: vi.fn((tabela: string) => {
-      if (tabela === "crm_proposal_items") {
+    from: vi.fn((table: string) => {
+      if (table === "crm_proposal_items") {
         return {
           select: () => ({
             eq: () => ({
@@ -68,7 +68,7 @@ function montarAdmin() {
           }),
         };
       }
-      if (tabela === "contacts") {
+      if (table === "contacts") {
         return {
           select: () => ({
             eq: () => ({
@@ -82,22 +82,22 @@ function montarAdmin() {
           }),
         };
       }
-      throw new Error(`tabela inesperada no mock: ${tabela}`);
+      throw new Error(`tabela inesperada no mock: ${table}`);
     }),
   };
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
-  estado.camposFaltando = [];
+  state.camposFaltando = [];
   mocks.montarDocumentoDaProposta.mockImplementation(
-    async (_db: unknown, _org: string, proposta: PropostaParaPdf) => {
-      if (!proposta.template_slug) return null;
+    async (_db: unknown, _org: string, proposal: PropostaParaPdf) => {
+      if (!proposal.template_slug) return null;
       return {
-        modelo: { slug: proposta.template_slug },
+        modelo: { slug: proposal.template_slug },
         secoes: [{ id: "resumo", body: "Projeto: [a definir]", faltantes: [] }],
-        pendencias: estado.camposFaltando.map((c) => c.caminho),
-        camposFaltando: estado.camposFaltando,
+        pendencias: state.camposFaltando.map((c) => c.caminho),
+        camposFaltando: state.camposFaltando,
       };
     },
   );
@@ -106,53 +106,53 @@ beforeEach(() => {
 });
 
 describe("montarPdfDaProposta", () => {
-  it("sem permitirPendencias, campo faltando recusa com o motivo", async () => {
-    estado.camposFaltando = [
+  it("without permitirPendencias, field faltando rejection with the reason", async () => {
+    state.camposFaltando = [
       { caminho: "project.name", rotulo: "Project name", onde: "briefing", secoes: ["resumo"] },
     ];
-    const resultado = await montarPdfDaProposta(montarAdmin() as never, ORG_ID, propostaBase("site"), {
+    const result = await montarPdfDaProposta(buildAdmin() as never, ORG_ID, proposalBase("site"), {
       numero: 1,
       ano: 2026,
-      t: (texto: string) => texto,
+      t: (text: string) => text,
     });
-    expect(resultado.ok).toBe(false);
-    if (!resultado.ok) expect(resultado.motivo).toContain("1 document field(s) are missing before sending:");
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.motivo).toContain("1 document field(s) are missing before sending:");
     expect(mocks.renderDocumentoPdf).not.toHaveBeenCalled();
   });
 
-  it("com permitirPendencias, campo faltando devolve ok", async () => {
-    estado.camposFaltando = [
+  it("with permitirPendencias, field faltando returns ok", async () => {
+    state.camposFaltando = [
       { caminho: "project.name", rotulo: "Project name", onde: "briefing", secoes: ["resumo"] },
     ];
-    const resultado = await montarPdfDaProposta(montarAdmin() as never, ORG_ID, propostaBase("site"), {
+    const result = await montarPdfDaProposta(buildAdmin() as never, ORG_ID, proposalBase("site"), {
       numero: 1,
       ano: 2026,
-      t: (texto: string) => texto,
+      t: (text: string) => text,
       permitirPendencias: true,
     });
-    expect(resultado.ok).toBe(true);
-    if (resultado.ok) expect(resultado.buffer.length).toBeGreaterThan(0);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.buffer.length).toBeGreaterThan(0);
     expect(mocks.renderDocumentoPdf).toHaveBeenCalled();
   });
 
-  it("sem modelo recusa nos dois casos", async () => {
-    const admin = montarAdmin() as never;
-    const semOpcao = await montarPdfDaProposta(admin, ORG_ID, propostaBase(null), {
+  it("without model rejection nos dois cases", async () => {
+    const admin = buildAdmin() as never;
+    const withoutOption = await montarPdfDaProposta(admin, ORG_ID, proposalBase(null), {
       numero: null,
       ano: null,
-      t: (texto: string) => texto,
+      t: (text: string) => text,
     });
-    expect(semOpcao.ok).toBe(false);
-    if (!semOpcao.ok) expect(semOpcao.motivo).toContain("Choose and confirm the proposal's template before sending.");
+    expect(withoutOption.ok).toBe(false);
+    if (!withoutOption.ok) expect(withoutOption.motivo).toContain("Choose and confirm the proposal's template before sending.");
 
-    const comOpcao = await montarPdfDaProposta(admin, ORG_ID, propostaBase(null), {
+    const withOption = await montarPdfDaProposta(admin, ORG_ID, proposalBase(null), {
       numero: null,
       ano: null,
-      t: (texto: string) => texto,
+      t: (text: string) => text,
       permitirPendencias: true,
     });
-    expect(comOpcao.ok).toBe(false);
-    if (!comOpcao.ok) expect(comOpcao.motivo).toContain("Choose and confirm the proposal's template before sending.");
+    expect(withOption.ok).toBe(false);
+    if (!withOption.ok) expect(withOption.motivo).toContain("Choose and confirm the proposal's template before sending.");
     expect(mocks.renderDocumentoPdf).not.toHaveBeenCalled();
   });
 });

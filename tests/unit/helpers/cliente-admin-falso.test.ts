@@ -11,178 +11,178 @@ import {
   type OpcoesDoFalso,
 } from "@/tests/unit/helpers/cliente-admin-falso";
 
-const ORG_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ORG_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
-type Linha = Record<string, unknown>;
-type Resultado = { data: unknown; error: unknown; count: number | null; status: number };
+type Row = Record<string, unknown>;
+type Result = { data: unknown; error: unknown; count: number | null; status: number };
 
-/** O mínimo do cliente que estes casos usam. O dublê devolve `unknown`; aqui ele ganha forma. */
-interface Consulta extends PromiseLike<Resultado> {
-  select(colunas?: string, opcoes?: { count?: string; head?: boolean }): Consulta;
-  insert(payload: unknown): Consulta;
-  upsert(payload: unknown): Consulta;
-  update(payload: unknown): Consulta;
-  delete(): Consulta;
-  eq(coluna: string, valor: unknown): Consulta;
-  neq(coluna: string, valor: unknown): Consulta;
-  in(coluna: string, valores: readonly unknown[]): Consulta;
-  is(coluna: string, valor: unknown): Consulta;
-  match(valores: Record<string, unknown>): Consulta;
-  gt(coluna: string, valor: unknown): Consulta;
-  gte(coluna: string, valor: unknown): Consulta;
-  lt(coluna: string, valor: unknown): Consulta;
-  lte(coluna: string, valor: unknown): Consulta;
-  like(coluna: string, valor: unknown): Consulta;
-  ilike(coluna: string, valor: unknown): Consulta;
-  contains(coluna: string, valor: unknown): Consulta;
-  or(expressao: string): Consulta;
-  not(coluna: string, operador: string, valor: unknown): Consulta;
-  filter(coluna: string, operador: string, valor: unknown): Consulta;
-  limit(n: number): Consulta;
-  range(de: number, ate: number): Consulta;
-  single(): Consulta;
-  maybeSingle(): Consulta;
+
+interface Query extends PromiseLike<Result> {
+  select(columns?: string, options?: { count?: string; head?: boolean }): Query;
+  insert(payload: unknown): Query;
+  upsert(payload: unknown): Query;
+  update(payload: unknown): Query;
+  delete(): Query;
+  eq(column: string, value: unknown): Query;
+  neq(column: string, value: unknown): Query;
+  in(column: string, values: readonly unknown[]): Query;
+  is(column: string, value: unknown): Query;
+  match(values: Record<string, unknown>): Query;
+  gt(column: string, value: unknown): Query;
+  gte(column: string, value: unknown): Query;
+  lt(column: string, value: unknown): Query;
+  lte(column: string, value: unknown): Query;
+  like(column: string, value: unknown): Query;
+  ilike(column: string, value: unknown): Query;
+  contains(column: string, value: unknown): Query;
+  or(expression: string): Query;
+  not(column: string, operador: string, value: unknown): Query;
+  filter(column: string, operador: string, value: unknown): Query;
+  limit(n: number): Query;
+  range(ofValue: number, until: number): Query;
+  single(): Query;
+  maybeSingle(): Query;
 }
 
-interface ChamadaRpc extends PromiseLike<Resultado> {
-  single(): ChamadaRpc;
-  maybeSingle(): ChamadaRpc;
+interface CallRpc extends PromiseLike<Result> {
+  single(): CallRpc;
+  maybeSingle(): CallRpc;
 }
 
-interface Balde {
-  upload(caminho: string, corpo?: unknown, opcoes?: unknown): Promise<{ data: unknown; error: unknown }>;
-  download(caminho: string): Promise<{ data: unknown; error: unknown }>;
-  remove(caminhos: string[]): Promise<{ data: unknown; error: unknown }>;
-  createSignedUrl(caminho: string, segundos?: number): Promise<{ data: unknown; error: unknown }>;
-  list(prefixo?: string): Promise<{ data: unknown; error: unknown }>;
+interface Bucket {
+  upload(path: string, body?: unknown, options?: unknown): Promise<{ data: unknown; error: unknown }>;
+  download(path: string): Promise<{ data: unknown; error: unknown }>;
+  remove(paths: string[]): Promise<{ data: unknown; error: unknown }>;
+  createSignedUrl(path: string, seconds?: number): Promise<{ data: unknown; error: unknown }>;
+  list(prefix?: string): Promise<{ data: unknown; error: unknown }>;
 }
 
 interface Db {
-  from(tabela: string): Consulta;
-  rpc(nome: string, args?: Record<string, unknown>): ChamadaRpc;
-  storage: { from(bucket: string): Balde };
+  from(table: string): Query;
+  rpc(name: string, args?: Record<string, unknown>): CallRpc;
+  storage: { from(bucket: string): Bucket };
 }
 
-/** Para chamar o que o dublê NÃO implementa sem o tipo reclamar. */
-type Aberto = Record<string, () => unknown>;
 
-/** Três contatos de A e um de B, na mesma tabela. */
-function contatos(): Linha[] {
+type Open = Record<string, () => unknown>;
+
+
+function contacts(): Row[] {
   return [
-    { id: "c1", organization_id: ORG_A, nome: "Ana", status: "novo", n: 1, nota: null },
-    { id: "c2", organization_id: ORG_A, nome: "Bia", status: "aberto", n: 2, nota: "x" },
-    { id: "c3", organization_id: ORG_A, nome: "Caio", status: "aberto", n: 3, nota: "y" },
+    { id: "c1", organization_id: ORG, nome: "Ana", status: "novo", n: 1, nota: null },
+    { id: "c2", organization_id: ORG, nome: "Bia", status: "aberto", n: 2, nota: "x" },
+    { id: "c3", organization_id: ORG, nome: "Caio", status: "aberto", n: 3, nota: "y" },
     { id: "c4", organization_id: ORG_B, nome: "Dora", status: "novo", n: 1, nota: null },
   ];
 }
 
-function novo(opcoes: Partial<OpcoesDoFalso> = {}) {
-  const falso = criarClienteAdminFalso({ orgDona: ORG_A, ...opcoes });
-  return { ...falso, db: falso.cliente as Db };
+function newValue(options: Partial<OpcoesDoFalso> = {}) {
+  const falseValue = criarClienteAdminFalso({ orgDona: ORG, ...options });
+  return { ...falseValue, db: falseValue.cliente as Db };
 }
 
-function idsDe(resultado: Resultado): string[] {
-  return (resultado.data as Linha[]).map((linha) => String(linha.id));
+function idsOf(result: Result): string[] {
+  return (result.data as Row[]).map((row) => String(row.id));
 }
 
-const FORMA_DE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const SHAPE_OF_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-describe("cliente admin falso — registro da cadeia", () => {
-  it("registra a cadeia (tabela, operação e filtros) antes do await", async () => {
-    const { db, cadeias } = novo({ linhas: { contacts: contatos() } });
-    const consulta = db.from("contacts").select("*").eq("organization_id", ORG_A);
+describe("fake admin client — chain record", () => {
+  it("register the chain (table, operation and filters) before await", async () => {
+    const { db, cadeias } = newValue({ linhas: { contacts: contacts() } });
+    const query = db.from("contacts").select("*").eq("organization_id", ORG);
 
     expect(cadeias).toEqual([
-      { tabela: "contacts", operacao: "select", filtros: [["organization_id", ORG_A]] },
+      { tabela: "contacts", operacao: "select", filtros: [["organization_id", ORG]] },
     ]);
 
-    const resultado = await consulta;
-    expect(resultado.error).toBeNull();
+    const result = await query;
+    expect(result.error).toBeNull();
     expect(cadeias).toHaveLength(1);
   });
 
-  it("só executa a cadeia quando ela é aguardada: o insert não grava antes do await", async () => {
-    const { db, linhas } = novo({ linhas: { contacts: contatos() } });
-    const insercao = db.from("contacts").insert({ organization_id: ORG_A, nome: "Eva" });
+  it("only executes the chain when it is awaited: insert does not write before await", async () => {
+    const { db, linhas: rows } = newValue({ linhas: { contacts: contacts() } });
+    const insertion = db.from("contacts").insert({ organization_id: ORG, nome: "Eva" });
 
-    expect(linhas.contacts).toHaveLength(4);
-    await insercao;
-    expect(linhas.contacts).toHaveLength(5);
+    expect(rows.contacts).toHaveLength(4);
+    await insertion;
+    expect(rows.contacts).toHaveLength(5);
   });
 
-  it("aguardar a mesma cadeia duas vezes executa uma vez só", async () => {
-    const { db, linhas } = novo({ linhas: { contacts: contatos() } });
-    const insercao = db.from("contacts").insert({ organization_id: ORG_A, nome: "Unico" });
+  it("waiting for the same string twice executes it once", async () => {
+    const { db, linhas: rows } = newValue({ linhas: { contacts: contacts() } });
+    const insertion = db.from("contacts").insert({ organization_id: ORG, nome: "Unico" });
 
-    await insercao;
-    await insercao;
+    await insertion;
+    await insertion;
 
-    expect(linhas.contacts?.filter((linha) => linha.nome === "Unico")).toHaveLength(1);
+    expect(rows.contacts?.filter((row) => row.nome === "Unico")).toHaveLength(1);
   });
 });
 
-describe("cliente admin falso — o que a cadeia alcança", () => {
-  it("select com eq de organization_id devolve só as linhas da organização, nunca a de B", async () => {
-    const { db } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await db.from("contacts").select("*").eq("organization_id", ORG_A);
+describe("fake admin client — what the chain achieves", () => {
+  it("select with organization_id eq returns only the organization's rows, never B's", async () => {
+    const { db } = newValue({ linhas: { contacts: contacts() } });
+    const result = await db.from("contacts").select("*").eq("organization_id", ORG);
 
-    expect(idsDe(resultado)).toEqual(["c1", "c2", "c3"]);
-    expect(resultado.data).not.toContainEqual(expect.objectContaining({ organization_id: ORG_B }));
+    expect(idsOf(result)).toEqual(["c1", "c2", "c3"]);
+    expect(result.data).not.toContainEqual(expect.objectContaining({ organization_id: ORG_B }));
   });
 
-  it("o mesmo select filtrado por B devolve só a linha de B (a linha de B existe no dublê)", async () => {
-    const { db } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await db.from("contacts").select("*").eq("organization_id", ORG_B);
+  it("the same select filtered by B returns only the line of B (the line of B exists in the double)", async () => {
+    const { db } = newValue({ linhas: { contacts: contacts() } });
+    const result = await db.from("contacts").select("*").eq("organization_id", ORG_B);
 
-    expect(idsDe(resultado)).toEqual(["c4"]);
+    expect(idsOf(result)).toEqual(["c4"]);
   });
 
-  it("select sem filtro de organização não alcança linha nenhuma e a cadeia é acusada", async () => {
-    const { db, cadeias } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await db.from("contacts").select("*").eq("id", "c4");
+  it("select without organization filter does not reach any line and the chain is accused", async () => {
+    const { db, cadeias } = newValue({ linhas: { contacts: contacts() } });
+    const result = await db.from("contacts").select("*").eq("id", "c4");
 
-    expect(resultado.data).toEqual([]);
+    expect(result.data).toEqual([]);
     expect(cadeias).toHaveLength(1);
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG_A)).toEqual(cadeias);
+    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
   });
 
-  it("tabela em tabelasSemOrganizacao alcança a linha sem o filtro e não é acusada", async () => {
-    const tabelasSemOrganizacao = ["calendar_service_schedule"];
-    const { db, cadeias } = novo({
+  it("table in mesasSemOrganizacao reaches the row without the filter and is not accused", async () => {
+    const tablesWithoutOrganization = ["calendar_service_schedule"];
+    const { db, cadeias } = newValue({
       linhas: { calendar_service_schedule: [{ id: "h1", event_type_id: "t1" }] },
-      tabelasSemOrganizacao,
+      tabelasSemOrganizacao: tablesWithoutOrganization,
     });
-    const resultado = await db.from("calendar_service_schedule").select("*").eq("event_type_id", "t1");
+    const result = await db.from("calendar_service_schedule").select("*").eq("event_type_id", "t1");
 
-    expect(idsDe(resultado)).toEqual(["h1"]);
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG_A, { tabelasSemOrganizacao })).toEqual([]);
-    // Sem a declaração, a MESMA cadeia seria acusada: é ela que a perdoa.
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG_A)).toEqual(cadeias);
+    expect(idsOf(result)).toEqual(["h1"]);
+    expect(cadeiasForaDaOrganizacao(cadeias, ORG, { tabelasSemOrganizacao: tablesWithoutOrganization })).toEqual([]);
+
+    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
   });
 
-  it("organizations com eq de id alcança a linha da organização e não é acusada", async () => {
-    const { db, cadeias } = novo({
-      linhas: { organizations: [{ id: ORG_A, nome: "Org A" }, { id: ORG_B, nome: "Org B" }] },
+  it("organizations with id eq reaches the organization line and is not accused", async () => {
+    const { db, cadeias } = newValue({
+      linhas: { organizations: [{ id: ORG, nome: "Org A" }, { id: ORG_B, nome: "Org B" }] },
     });
-    const resultado = await db.from("organizations").select("*").eq("id", ORG_A);
+    const result = await db.from("organizations").select("*").eq("id", ORG);
 
-    expect(idsDe(resultado)).toEqual([ORG_A]);
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG_A)).toEqual([]);
+    expect(idsOf(result)).toEqual([ORG]);
+    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual([]);
   });
 
-  it("organizations filtrada pelo id de outra organização é acusada", async () => {
-    const { db, cadeias } = novo({
-      linhas: { organizations: [{ id: ORG_A, nome: "Org A" }, { id: ORG_B, nome: "Org B" }] },
+  it("organizations filtered by the id of another organization is accused", async () => {
+    const { db, cadeias } = newValue({
+      linhas: { organizations: [{ id: ORG, nome: "Org A" }, { id: ORG_B, nome: "Org B" }] },
     });
     await db.from("organizations").select("*").eq("id", ORG_B);
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG_A)).toEqual(cadeias);
+    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
   });
 });
 
-describe("cliente admin falso — filtros", () => {
-  const APLICADOS: Array<[nome: string, aplicar: (q: Consulta) => Consulta, esperados: string[]]> = [
+describe("fake admin client — filters", () => {
+  const APPLIED: Array<[nome: string, aplicar: (q: Query) => Query, esperados: string[]]> = [
     ["eq", (q) => q.eq("status", "novo"), ["c1"]],
     ["neq", (q) => q.neq("status", "novo"), ["c2", "c3"]],
     ["in", (q) => q.in("id", ["c1", "c3"]), ["c1", "c3"]],
@@ -194,14 +194,14 @@ describe("cliente admin falso — filtros", () => {
     ["lte", (q) => q.lte("n", 2), ["c1", "c2"]],
   ];
 
-  it.each(APLICADOS)("%s aplica o filtro sobre as linhas da organização", async (_nome, aplicar, esperados) => {
-    const { db } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await aplicar(db.from("contacts").select("*").eq("organization_id", ORG_A));
+  it.each(APPLIED)("%s applies the filter to the organization lines", async (nameLocal, apply, expected) => {
+    const { db } = newValue({ linhas: { contacts: contacts() } });
+    const result = await apply(db.from("contacts").select("*").eq("organization_id", ORG));
 
-    expect(idsDe(resultado)).toEqual(esperados);
+    expect(idsOf(result)).toEqual(expected);
   });
 
-  const SO_REGISTRADOS: Array<[nome: string, aplicar: (q: Consulta) => Consulta, filtro: [string, unknown]]> = [
+  const ONLY_REGISTERED: Array<[nome: string, aplicar: (q: Query) => Query, filtro: [string, unknown]]> = [
     ["like", (q) => q.like("nome", "A%"), ["nome", "A%"]],
     ["ilike", (q) => q.ilike("nome", "a%"), ["nome", "a%"]],
     ["or", (q) => q.or("status.eq.novo,status.eq.aberto"), ["or", "status.eq.novo,status.eq.aberto"]],
@@ -210,280 +210,280 @@ describe("cliente admin falso — filtros", () => {
     ["contains", (q) => q.contains("tags", ["vip"]), ["tags", ["vip"]]],
   ];
 
-  it.each(SO_REGISTRADOS)("%s só registra o filtro e não restringe as linhas", async (_nome, aplicar, filtro) => {
-    const { db, cadeias } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await aplicar(db.from("contacts").select("*").eq("organization_id", ORG_A));
+  it.each(ONLY_REGISTERED)("%s only registers the filter and does not restrict the lines", async (nameLocal, apply, filterLocal) => {
+    const { db, cadeias } = newValue({ linhas: { contacts: contacts() } });
+    const result = await apply(db.from("contacts").select("*").eq("organization_id", ORG));
 
-    expect(idsDe(resultado)).toEqual(["c1", "c2", "c3"]);
-    expect(cadeias[0]?.filtros).toContainEqual(filtro);
+    expect(idsOf(result)).toEqual(["c1", "c2", "c3"]);
+    expect(cadeias[0]?.filtros).toContainEqual(filterLocal);
   });
 
-  it("limit e range cortam o resultado depois dos filtros", async () => {
-    const { db } = novo({ linhas: { contacts: contatos() } });
-    const limitado = await db.from("contacts").select("*").eq("organization_id", ORG_A).limit(2);
-    const paginado = await db.from("contacts").select("*").eq("organization_id", ORG_A).range(1, 2);
+  it("limit and range cut the result after filters", async () => {
+    const { db } = newValue({ linhas: { contacts: contacts() } });
+    const limited = await db.from("contacts").select("*").eq("organization_id", ORG).limit(2);
+    const paginado = await db.from("contacts").select("*").eq("organization_id", ORG).range(1, 2);
 
-    expect(idsDe(limitado)).toEqual(["c1", "c2"]);
-    expect(idsDe(paginado)).toEqual(["c2", "c3"]);
+    expect(idsOf(limited)).toEqual(["c1", "c2"]);
+    expect(idsOf(paginado)).toEqual(["c2", "c3"]);
   });
 });
 
-describe("cliente admin falso — single, maybeSingle e contagem", () => {
-  it("single com uma linha devolve a linha em data, sem erro", async () => {
-    const { db } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await db.from("contacts").select("*").eq("organization_id", ORG_A).eq("id", "c1").single();
+describe("Fake admin client — single, maybeSingle and count", () => {
+  it("single with one line returns the line in data, without error", async () => {
+    const { db } = newValue({ linhas: { contacts: contacts() } });
+    const result = await db.from("contacts").select("*").eq("organization_id", ORG).eq("id", "c1").single();
 
-    expect(resultado.error).toBeNull();
-    expect(resultado.data).toMatchObject({ id: "c1", nome: "Ana", organization_id: ORG_A });
+    expect(result.error).toBeNull();
+    expect(result.data).toMatchObject({ id: "c1", nome: "Ana", organization_id: ORG });
   });
 
-  it("single sem nenhuma linha devolve o erro PGRST116 e data nulo", async () => {
-    const { db } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await db.from("contacts").select("*").eq("organization_id", ORG_A).eq("id", "zzz").single();
+  it("single without any lines returns the PGRST116 error and null data", async () => {
+    const { db } = newValue({ linhas: { contacts: contacts() } });
+    const result = await db.from("contacts").select("*").eq("organization_id", ORG).eq("id", "zzz").single();
 
-    expect(resultado.data).toBeNull();
-    expect(resultado.error).toMatchObject({ code: "PGRST116" });
+    expect(result.data).toBeNull();
+    expect(result.error).toMatchObject({ code: "PGRST116" });
   });
 
-  it("single com mais de uma linha também devolve PGRST116", async () => {
-    const { db } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await db.from("contacts").select("*").eq("organization_id", ORG_A).single();
+  it("single with more than one line also returns PGRST116", async () => {
+    const { db } = newValue({ linhas: { contacts: contacts() } });
+    const result = await db.from("contacts").select("*").eq("organization_id", ORG).single();
 
-    expect(resultado.data).toBeNull();
-    expect(resultado.error).toMatchObject({ code: "PGRST116" });
+    expect(result.data).toBeNull();
+    expect(result.error).toMatchObject({ code: "PGRST116" });
   });
 
-  it("maybeSingle sem nenhuma linha devolve data nulo e SEM erro", async () => {
-    const { db } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await db
+  it("maybeSingle without any lines returns null date and NO error", async () => {
+    const { db } = newValue({ linhas: { contacts: contacts() } });
+    const result = await db
       .from("contacts")
       .select("*")
-      .eq("organization_id", ORG_A)
+      .eq("organization_id", ORG)
       .eq("id", "zzz")
       .maybeSingle();
 
-    expect(resultado.data).toBeNull();
-    expect(resultado.error).toBeNull();
+    expect(result.data).toBeNull();
+    expect(result.error).toBeNull();
   });
 
-  it("maybeSingle com uma linha devolve a linha", async () => {
-    const { db } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await db
+  it("maybeSingle with a line returns the line", async () => {
+    const { db } = newValue({ linhas: { contacts: contacts() } });
+    const result = await db
       .from("contacts")
       .select("*")
-      .eq("organization_id", ORG_A)
+      .eq("organization_id", ORG)
       .eq("id", "c2")
       .maybeSingle();
 
-    expect(resultado.error).toBeNull();
-    expect(resultado.data).toMatchObject({ id: "c2", nome: "Bia" });
+    expect(result.error).toBeNull();
+    expect(result.data).toMatchObject({ id: "c2", nome: "Bia" });
   });
 
-  it("select com count exact e head devolve data nulo e a contagem das linhas da organização", async () => {
-    const { db } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await db
+  it("select with count exact and head returns null data and the count of the organization's rows", async () => {
+    const { db } = newValue({ linhas: { contacts: contacts() } });
+    const result = await db
       .from("contacts")
       .select("*", { count: "exact", head: true })
-      .eq("organization_id", ORG_A);
+      .eq("organization_id", ORG);
 
-    expect(resultado.data).toBeNull();
-    expect(resultado.error).toBeNull();
-    expect(resultado.count).toBe(3);
+    expect(result.data).toBeNull();
+    expect(result.error).toBeNull();
+    expect(result.count).toBe(3);
   });
 
-  it("select com count exact sem head devolve as linhas e a contagem", async () => {
-    const { db } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await db
+  it("select with count exact without head returns the lines and the count", async () => {
+    const { db } = newValue({ linhas: { contacts: contacts() } });
+    const result = await db
       .from("contacts")
       .select("*", { count: "exact" })
-      .eq("organization_id", ORG_A);
+      .eq("organization_id", ORG);
 
-    expect(idsDe(resultado)).toEqual(["c1", "c2", "c3"]);
-    expect(resultado.count).toBe(3);
+    expect(idsOf(result)).toEqual(["c1", "c2", "c3"]);
+    expect(result.count).toBe(3);
   });
 
-  it("select sem count devolve count nulo", async () => {
-    const { db } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await db.from("contacts").select("*").eq("organization_id", ORG_A);
+  it("select without count returns null count", async () => {
+    const { db } = newValue({ linhas: { contacts: contacts() } });
+    const result = await db.from("contacts").select("*").eq("organization_id", ORG);
 
-    expect(resultado.count).toBeNull();
+    expect(result.count).toBeNull();
   });
 });
 
-describe("cliente admin falso — insert e upsert", () => {
-  it("insert sem organization_id no payload é acusado", async () => {
-    const { db, cadeias } = novo();
+describe("fake admin client — insert and upsert", () => {
+  it("insert without organization_id in the payload is accused", async () => {
+    const { db, cadeias } = newValue();
     await db.from("contacts").insert({ nome: "Sem org" });
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG_A)).toEqual(cadeias);
+    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
   });
 
-  it("insert com o organization_id de B é acusado quando a organização é A", async () => {
-    const { db, cadeias } = novo();
+  it("insert with the organization_id of B is accused when the organization is A", async () => {
+    const { db, cadeias } = newValue();
     await db.from("contacts").insert({ organization_id: ORG_B, nome: "De B" });
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG_A)).toEqual(cadeias);
+    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
   });
 
-  it("insert com o organization_id da organização não é acusado", async () => {
-    const { db, cadeias } = novo();
-    await db.from("contacts").insert({ organization_id: ORG_A, nome: "De A" });
+  it("insert with the organization_id of the organization is not accused", async () => {
+    const { db, cadeias } = newValue();
+    await db.from("contacts").insert({ organization_id: ORG, nome: "De A" });
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG_A)).toEqual([]);
+    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual([]);
   });
 
-  it("insert de várias linhas é acusado se UMA delas é de outra organização", async () => {
-    const { db, cadeias } = novo();
+  it("insertion of multiple lines is accused if ONE of them is from another organization", async () => {
+    const { db, cadeias } = newValue();
     await db.from("contacts").insert([
-      { organization_id: ORG_A, nome: "De A" },
+      { organization_id: ORG, nome: "De A" },
       { organization_id: ORG_B, nome: "De B" },
     ]);
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG_A)).toEqual(cadeias);
+    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
   });
 
-  it("insert sem select não devolve linhas em data", async () => {
-    const { db } = novo();
-    const resultado = await db.from("contacts").insert({ organization_id: ORG_A, nome: "Eva" });
+  it("insert without select does not return rows in data", async () => {
+    const { db } = newValue();
+    const result = await db.from("contacts").insert({ organization_id: ORG, nome: "Eva" });
 
-    expect(resultado.error).toBeNull();
-    expect(resultado.data).toBeNull();
+    expect(result.error).toBeNull();
+    expect(result.data).toBeNull();
   });
 
-  it("insert seguido de select e single devolve a linha com id, e ela aparece em linhas[tabela]", async () => {
-    const { db, cadeias, linhas } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await db
+  it("insert followed by select and single returns the row with id, and it appears in rows[table]", async () => {
+    const { db, cadeias, linhas: rows } = newValue({ linhas: { contacts: contacts() } });
+    const result = await db
       .from("contacts")
-      .insert({ organization_id: ORG_A, nome: "Eva" })
+      .insert({ organization_id: ORG, nome: "Eva" })
       .select()
       .single();
-    const gravada = resultado.data as Linha;
+    const recorded = result.data as Row;
 
-    expect(resultado.error).toBeNull();
-    expect(gravada).toMatchObject({ organization_id: ORG_A, nome: "Eva" });
-    expect(gravada.id).toEqual(expect.stringMatching(FORMA_DE_UUID));
-    expect(linhas.contacts).toContainEqual(gravada);
+    expect(result.error).toBeNull();
+    expect(recorded).toMatchObject({ organization_id: ORG, nome: "Eva" });
+    expect(recorded.id).toEqual(expect.stringMatching(SHAPE_OF_UUID));
+    expect(rows.contacts).toContainEqual(recorded);
     expect(cadeias[0]).toMatchObject({
       operacao: "insert",
-      payload: { organization_id: ORG_A, nome: "Eva" },
+      payload: { organization_id: ORG, nome: "Eva" },
     });
   });
 
-  it("upsert com id existente atualiza a linha em vez de duplicar", async () => {
-    const { db, linhas } = novo({ linhas: { contacts: contatos() } });
-    await db.from("contacts").upsert({ id: "c1", organization_id: ORG_A, nome: "Ana Maria" });
+  it("upsert with existing id updates the row instead of duplicating", async () => {
+    const { db, linhas: rows } = newValue({ linhas: { contacts: contacts() } });
+    await db.from("contacts").upsert({ id: "c1", organization_id: ORG, nome: "Ana Maria" });
 
-    expect(linhas.contacts).toHaveLength(4);
-    expect(linhas.contacts?.find((linha) => linha.id === "c1")).toMatchObject({
+    expect(rows.contacts).toHaveLength(4);
+    expect(rows.contacts?.find((row) => row.id === "c1")).toMatchObject({
       nome: "Ana Maria",
       status: "novo",
     });
   });
 
-  it("upsert com id novo insere a linha", async () => {
-    const { db, linhas } = novo({ linhas: { contacts: contatos() } });
-    await db.from("contacts").upsert({ id: "c9", organization_id: ORG_A, nome: "New" });
+  it("upsert with new id inserts the line", async () => {
+    const { db, linhas: rows } = newValue({ linhas: { contacts: contacts() } });
+    await db.from("contacts").upsert({ id: "c9", organization_id: ORG, nome: "New" });
 
-    expect(linhas.contacts).toHaveLength(5);
-    expect(linhas.contacts?.find((linha) => linha.id === "c9")).toMatchObject({ nome: "New" });
+    expect(rows.contacts).toHaveLength(5);
+    expect(rows.contacts?.find((row) => row.id === "c9")).toMatchObject({ nome: "New" });
   });
 
-  it("upsert de outra organização é acusado", async () => {
-    const { db, cadeias } = novo();
+  it("upsert from another organization is accused", async () => {
+    const { db, cadeias } = newValue();
     await db.from("contacts").upsert({ id: "c9", organization_id: ORG_B, nome: "De B" });
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG_A)).toEqual(cadeias);
+    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
   });
 });
 
-describe("cliente admin falso — update e delete", () => {
-  it("update com o filtro da organização mescla o payload na linha e preserva as outras colunas", async () => {
-    const { db, linhas } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await db
+describe("fake admin client — update and delete", () => {
+  it("update with organization filter merges the payload in the row and preserves the other columns", async () => {
+    const { db, linhas: rows } = newValue({ linhas: { contacts: contacts() } });
+    const result = await db
       .from("contacts")
       .update({ status: "fechado" })
-      .eq("organization_id", ORG_A)
+      .eq("organization_id", ORG)
       .eq("id", "c1")
       .select();
 
-    expect(idsDe(resultado)).toEqual(["c1"]);
-    expect(linhas.contacts?.find((linha) => linha.id === "c1")).toMatchObject({
+    expect(idsOf(result)).toEqual(["c1"]);
+    expect(rows.contacts?.find((row) => row.id === "c1")).toMatchObject({
       status: "fechado",
       nome: "Ana",
     });
   });
 
-  it("update que mira a linha de B com o filtro de A não altera nada", async () => {
-    const { db, linhas } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await db
+  it("update that targets B's line with A's filter doesn't change anything", async () => {
+    const { db, linhas: rows } = newValue({ linhas: { contacts: contacts() } });
+    const result = await db
       .from("contacts")
       .update({ status: "fechado" })
-      .eq("organization_id", ORG_A)
+      .eq("organization_id", ORG)
       .eq("id", "c4")
       .select();
 
-    expect(resultado.data).toEqual([]);
-    expect(linhas.contacts?.find((linha) => linha.id === "c4")).toMatchObject({ status: "novo" });
+    expect(result.data).toEqual([]);
+    expect(rows.contacts?.find((row) => row.id === "c4")).toMatchObject({ status: "novo" });
   });
 
-  it("update sem o filtro de organização não alcança linha e é acusado", async () => {
-    const { db, cadeias, linhas } = novo({ linhas: { contacts: contatos() } });
+  it("update without the organization filter does not reach the line and is accused", async () => {
+    const { db, cadeias, linhas: rows } = newValue({ linhas: { contacts: contacts() } });
     await db.from("contacts").update({ status: "fechado" }).eq("id", "c1");
 
-    expect(linhas.contacts?.find((linha) => linha.id === "c1")).toMatchObject({ status: "novo" });
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG_A)).toEqual(cadeias);
+    expect(rows.contacts?.find((row) => row.id === "c1")).toMatchObject({ status: "novo" });
+    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
   });
 
-  it("update que troca organization_id para outra organização é acusado mesmo com o filtro", async () => {
-    const { db, cadeias } = novo({ linhas: { contacts: contatos() } });
+  it("update that changes organization_id to another organization is accused even with the filter", async () => {
+    const { db, cadeias } = newValue({ linhas: { contacts: contacts() } });
     await db
       .from("contacts")
       .update({ organization_id: ORG_B })
-      .eq("organization_id", ORG_A)
+      .eq("organization_id", ORG)
       .eq("id", "c1");
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG_A)).toEqual(cadeias);
+    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
   });
 
-  it("update que reafirma a própria organização, com o filtro, não é acusado", async () => {
-    const { db, cadeias } = novo({ linhas: { contacts: contatos() } });
+  it("update that reaffirms the organization itself, with the filter, is not accused", async () => {
+    const { db, cadeias } = newValue({ linhas: { contacts: contacts() } });
     await db
       .from("contacts")
-      .update({ organization_id: ORG_A, status: "fechado" })
-      .eq("organization_id", ORG_A)
+      .update({ organization_id: ORG, status: "fechado" })
+      .eq("organization_id", ORG)
       .eq("id", "c1");
 
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG_A)).toEqual([]);
+    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual([]);
   });
 
-  it("delete com o filtro da organização tira a linha e só ela", async () => {
-    const { db, linhas } = novo({ linhas: { contacts: contatos() } });
-    const resultado = await db.from("contacts").delete().eq("organization_id", ORG_A).eq("id", "c1");
+  it("delete with the organization filter removes the line and only it", async () => {
+    const { db, linhas: rows } = newValue({ linhas: { contacts: contacts() } });
+    const result = await db.from("contacts").delete().eq("organization_id", ORG).eq("id", "c1");
 
-    expect(resultado.error).toBeNull();
-    expect(linhas.contacts?.map((linha) => linha.id)).toEqual(["c2", "c3", "c4"]);
+    expect(result.error).toBeNull();
+    expect(rows.contacts?.map((row) => row.id)).toEqual(["c2", "c3", "c4"]);
   });
 
-  it("delete sem o filtro de organização não tira nada e é acusado", async () => {
-    const { db, cadeias, linhas } = novo({ linhas: { contacts: contatos() } });
+  it("delete without the organization filter does not remove anything and is accused", async () => {
+    const { db, cadeias, linhas: rows } = newValue({ linhas: { contacts: contacts() } });
     await db.from("contacts").delete().eq("id", "c1");
 
-    expect(linhas.contacts).toHaveLength(4);
-    expect(cadeiasForaDaOrganizacao(cadeias, ORG_A)).toEqual(cadeias);
+    expect(rows.contacts).toHaveLength(4);
+    expect(cadeiasForaDaOrganizacao(cadeias, ORG)).toEqual(cadeias);
   });
 });
 
-describe("cliente admin falso — cadeiasDeEscrita", () => {
-  it("devolve só as cadeias que não são select, na ordem em que foram criadas", async () => {
-    const { db, cadeias } = novo({ linhas: { contacts: contatos() } });
-    await db.from("contacts").select("*").eq("organization_id", ORG_A);
-    await db.from("contacts").insert({ organization_id: ORG_A, nome: "Eva" });
-    await db.from("contacts").update({ nome: "Ana 2" }).eq("organization_id", ORG_A).eq("id", "c1");
-    await db.from("contacts").upsert({ organization_id: ORG_A, nome: "Fabio" });
-    await db.from("contacts").delete().eq("organization_id", ORG_A).eq("id", "c2");
+describe("fake admin client — writingstrings", () => {
+  it("returns only non-select strings, in the order they were created", async () => {
+    const { db, cadeias } = newValue({ linhas: { contacts: contacts() } });
+    await db.from("contacts").select("*").eq("organization_id", ORG);
+    await db.from("contacts").insert({ organization_id: ORG, nome: "Eva" });
+    await db.from("contacts").update({ nome: "Ana 2" }).eq("organization_id", ORG).eq("id", "c1");
+    await db.from("contacts").upsert({ organization_id: ORG, nome: "Fabio" });
+    await db.from("contacts").delete().eq("organization_id", ORG).eq("id", "c2");
 
     expect(cadeias).toHaveLength(5);
-    expect(cadeiasDeEscrita(cadeias).map((cadeia) => cadeia.operacao)).toEqual([
+    expect(cadeiasDeEscrita(cadeias).map((chain) => chain.operacao)).toEqual([
       "insert",
       "update",
       "upsert",
@@ -491,122 +491,122 @@ describe("cliente admin falso — cadeiasDeEscrita", () => {
     ]);
   });
 
-  it("devolve lista vazia quando só houve leitura", async () => {
-    const { db, cadeias } = novo({ linhas: { contacts: contatos() } });
-    await db.from("contacts").select("*").eq("organization_id", ORG_A);
+  it("returns empty list when read only", async () => {
+    const { db, cadeias } = newValue({ linhas: { contacts: contacts() } });
+    await db.from("contacts").select("*").eq("organization_id", ORG);
 
     expect(cadeiasDeEscrita(cadeias)).toEqual([]);
   });
 });
 
-describe("cliente admin falso — rpc", () => {
-  it("registra o nome e os argumentos da chamada", async () => {
-    const { db, rpcs } = novo();
-    await db.rpc("fn_qualquer", { p_org: ORG_A, p_valor: 1 });
+describe("fake admin client — rpc", () => {
+  it("records the name and arguments of the call", async () => {
+    const { db, rpcs } = newValue();
+    await db.rpc("fn_qualquer", { p_org: ORG, p_valor: 1 });
 
-    expect(rpcs).toEqual([{ nome: "fn_qualquer", args: { p_org: ORG_A, p_valor: 1 } }]);
+    expect(rpcs).toEqual([{ nome: "fn_qualquer", args: { p_org: ORG, p_valor: 1 } }]);
   });
 
-  it("sem valor configurado resolve data nulo e sem erro", async () => {
-    const { db } = novo();
-    const resultado = await db.rpc("fn_nao_configurada", { p_org: ORG_A });
+  it("without configured value resolves null date and without error", async () => {
+    const { db } = newValue();
+    const result = await db.rpc("fn_nao_configurada", { p_org: ORG });
 
-    expect(resultado.data).toBeNull();
-    expect(resultado.error).toBeNull();
+    expect(result.data).toBeNull();
+    expect(result.error).toBeNull();
   });
 
-  it("resolve o valor configurado para o nome da função", async () => {
-    const { db } = novo({ rpc: { fn_lista: [{ id: 1 }, { id: 2 }] } });
-    const resultado = await db.rpc("fn_lista", { p_org: ORG_A });
+  it("resolves the configured value for the function name", async () => {
+    const { db } = newValue({ rpc: { fn_lista: [{ id: 1 }, { id: 2 }] } });
+    const result = await db.rpc("fn_lista", { p_org: ORG });
 
-    expect(resultado.data).toEqual([{ id: 1 }, { id: 2 }]);
-    expect(resultado.error).toBeNull();
+    expect(result.data).toEqual([{ id: 1 }, { id: 2 }]);
+    expect(result.error).toBeNull();
   });
 
-  it("resolve o retorno da função configurada, que recebe os argumentos", async () => {
-    const { db } = novo({
+  it("resolves the return of the configured function, which receives the arguments", async () => {
+    const { db } = newValue({
       rpc: { fn_eco: (args: Record<string, unknown>) => ({ data: { recebido: args.p_org } }) },
     });
-    const resultado = await db.rpc("fn_eco", { p_org: ORG_A });
+    const result = await db.rpc("fn_eco", { p_org: ORG });
 
-    expect(resultado.data).toEqual({ recebido: ORG_A });
-    expect(resultado.error).toBeNull();
+    expect(result.data).toEqual({ recebido: ORG });
+    expect(result.error).toBeNull();
   });
 
-  it("devolve o erro da função configurada com data nulo", async () => {
-    const { db } = novo({
+  it("returns the error of the function configured with null date", async () => {
+    const { db } = newValue({
       rpc: { fn_nega: () => ({ error: { code: "42501", message: "service_actor_forbidden" } }) },
     });
-    const resultado = await db.rpc("fn_nega", { p_org: ORG_A });
+    const result = await db.rpc("fn_nega", { p_org: ORG });
 
-    expect(resultado.data).toBeNull();
-    expect(resultado.error).toMatchObject({ code: "42501" });
+    expect(result.data).toBeNull();
+    expect(result.error).toMatchObject({ code: "42501" });
   });
 
-  it("aceita encadear single e maybeSingle sem lançar", async () => {
-    const { db } = novo({ rpc: { fn_um: { id: 7 } } });
-    const unico = await db.rpc("fn_um", { p_org: ORG_A }).single();
-    const talvez = await db.rpc("fn_um", { p_org: ORG_A }).maybeSingle();
+  it("accepts chaining single and maybeSingle without releasing", async () => {
+    const { db } = newValue({ rpc: { fn_um: { id: 7 } } });
+    const unique = await db.rpc("fn_um", { p_org: ORG }).single();
+    const maybe = await db.rpc("fn_um", { p_org: ORG }).maybeSingle();
 
-    expect(unico.data).toEqual({ id: 7 });
-    expect(talvez.data).toEqual({ id: 7 });
+    expect(unique.data).toEqual({ id: 7 });
+    expect(maybe.data).toEqual({ id: 7 });
   });
 
   it.each(["p_org", "p_org_id", "p_organization_id", "organization_id"])(
-    "rpcsForaDaOrganizacao acusa a chamada cujo %s é de outra organização",
-    async (chave) => {
-      const { db, rpcs } = novo();
-      await db.rpc("fn_de_b", { [chave]: ORG_B });
+    "rpcsForaDaOrganizacao accuses the call whose %s is from another organization",
+    async (key) => {
+      const { db, rpcs } = newValue();
+      await db.rpc("fn_de_b", { [key]: ORG_B });
 
-      expect(rpcsForaDaOrganizacao(rpcs, ORG_A)).toEqual(["fn_de_b"]);
+      expect(rpcsForaDaOrganizacao(rpcs, ORG)).toEqual(["fn_de_b"]);
     },
   );
 
-  it("rpcsForaDaOrganizacao não acusa a chamada com a organização certa", async () => {
-    const { db, rpcs } = novo();
-    await db.rpc("fn_de_a", { p_org: ORG_A });
+  it("rpcsForaDaOrganizacao does not indicate the call with the right organization", async () => {
+    const { db, rpcs } = newValue();
+    await db.rpc("fn_de_a", { p_org: ORG });
 
-    expect(rpcsForaDaOrganizacao(rpcs, ORG_A)).toEqual([]);
+    expect(rpcsForaDaOrganizacao(rpcs, ORG)).toEqual([]);
   });
 
-  it("rpcsForaDaOrganizacao ignora argumento de organização nulo ou ausente", async () => {
-    const { db, rpcs } = novo();
+  it("rpcsForaDaOrganizacao ignores null or missing organization argument", async () => {
+    const { db, rpcs } = newValue();
     await db.rpc("fn_nula", { p_org: null });
     await db.rpc("fn_sem_org", { p_valor: 1 });
 
-    expect(rpcsForaDaOrganizacao(rpcs, ORG_A)).toEqual([]);
+    expect(rpcsForaDaOrganizacao(rpcs, ORG)).toEqual([]);
   });
 
-  it("rpcsForaDaOrganizacao lista o nome de cada chamada de outra organização, na ordem", async () => {
-    const { db, rpcs } = novo();
-    await db.rpc("fn_ok", { p_org: ORG_A });
+  it("rpcsForaDaOrganizacao lists the name of each call from another organization, in order", async () => {
+    const { db, rpcs } = newValue();
+    await db.rpc("fn_ok", { p_org: ORG });
     await db.rpc("fn_ruim_1", { p_org: ORG_B });
     await db.rpc("fn_ruim_2", { p_organization_id: ORG_B });
 
-    expect(rpcsForaDaOrganizacao(rpcs, ORG_A)).toEqual(["fn_ruim_1", "fn_ruim_2"]);
+    expect(rpcsForaDaOrganizacao(rpcs, ORG)).toEqual(["fn_ruim_1", "fn_ruim_2"]);
   });
 });
 
-describe("cliente admin falso — storage", () => {
-  it("upload registra o bucket, o caminho e a operação", async () => {
-    const { db, uploads } = novo();
-    const caminho = `${ORG_A}/conversa/anexo.png`;
-    const resultado = await db.storage
+describe("fake admin client — storage", () => {
+  it("upload records the bucket, path and operation", async () => {
+    const { db, uploads } = newValue();
+    const path = `${ORG}/conversa/anexo.png`;
+    const result = await db.storage
       .from("internal-media")
-      .upload(caminho, new Uint8Array([1, 2]), { contentType: "image/png" });
+      .upload(path, new Uint8Array([1, 2]), { contentType: "image/png" });
 
-    expect(resultado.error).toBeNull();
-    expect(resultado.data).toMatchObject({ path: caminho });
-    expect(uploads).toEqual([{ bucket: "internal-media", caminho, operacao: "upload" }]);
+    expect(result.error).toBeNull();
+    expect(result.data).toMatchObject({ path: path });
+    expect(uploads).toEqual([{ bucket: "internal-media", caminho: path, operacao: "upload" }]);
   });
 
-  it("download, remove, createSignedUrl e list ficam registrados com o nome da operação", async () => {
-    const { db, uploads } = novo();
-    const balde = db.storage.from("whatsapp-media");
-    await balde.download("p/1");
-    await balde.remove(["p/2", "p/3"]);
-    await balde.createSignedUrl("p/4", 60);
-    await balde.list("p");
+  it("download, remove, createSignedUrl and list are registered with the name of the operation", async () => {
+    const { db, uploads } = newValue();
+    const bucketLocal = db.storage.from("whatsapp-media");
+    await bucketLocal.download("p/1");
+    await bucketLocal.remove(["p/2", "p/3"]);
+    await bucketLocal.createSignedUrl("p/4", 60);
+    await bucketLocal.list("p");
 
     expect(uploads).toEqual([
       { bucket: "whatsapp-media", caminho: "p/1", operacao: "download" },
@@ -617,82 +617,82 @@ describe("cliente admin falso — storage", () => {
     ]);
   });
 
-  const arquivo = (caminho: string): ArquivoRegistrado => ({ bucket: "internal-media", caminho, operacao: "upload" });
+  const file = (path: string): ArquivoRegistrado => ({ bucket: "internal-media", caminho: path, operacao: "upload" });
 
-  it("arquivosForaDaOrganizacao não acusa caminho que tem a organização como segmento", () => {
-    const uploads = [arquivo(`${ORG_A}/c/a.png`), arquivo(`internal/${ORG_A}/c/b.png`)];
+  it("ArquivosForaDaOrganizacao does not show the path that has the organization as a segment", () => {
+    const uploads = [file(`${ORG}/c/a.png`), file(`internal/${ORG}/c/b.png`)];
 
-    expect(arquivosForaDaOrganizacao(uploads, ORG_A)).toEqual([]);
+    expect(arquivosForaDaOrganizacao(uploads, ORG)).toEqual([]);
   });
 
-  it("arquivosForaDaOrganizacao acusa caminho de outra organização", () => {
-    const deB = arquivo(`${ORG_B}/c/a.png`);
+  it("ArquivosForaDaOrganizacao shows the path of another organization", () => {
+    const ofB = file(`${ORG_B}/c/a.png`);
 
-    expect(arquivosForaDaOrganizacao([deB], ORG_A)).toEqual([deB]);
+    expect(arquivosForaDaOrganizacao([ofB], ORG)).toEqual([ofB]);
   });
 
-  it("arquivosForaDaOrganizacao acusa caminho sem nenhum segmento de organização", () => {
-    const solto = arquivo("c/a.png");
+  it("ArquivosForaDaOrganizacao shows path without any organization segment", () => {
+    const loose = file("c/a.png");
 
-    expect(arquivosForaDaOrganizacao([solto], ORG_A)).toEqual([solto]);
+    expect(arquivosForaDaOrganizacao([loose], ORG)).toEqual([loose]);
   });
 
-  it("arquivosForaDaOrganizacao acusa caminho em que a organização é só prefixo de um segmento", () => {
-    const parecido = arquivo(`${ORG_A}-copia/c/a.png`);
+  it("ArquivosForaDaOrganizacao indicates a path in which the organization is just the prefix of a segment", () => {
+    const similar = file(`${ORG}-copia/c/a.png`);
 
-    expect(arquivosForaDaOrganizacao([parecido], ORG_A)).toEqual([parecido]);
+    expect(arquivosForaDaOrganizacao([similar], ORG)).toEqual([similar]);
   });
 });
 
-describe("cliente admin falso — método que o dublê não conhece", () => {
-  const chamar = (alvo: unknown, nome: string): unknown => (alvo as Aberto)[nome]!();
+describe("Fake admin client — method the stuntman doesn't know", () => {
+  const call = (target: unknown, name: string): unknown => (target as Open)[name]!();
 
   const DESCONHECIDOS: Array<[onde: string, executar: (db: Db) => unknown, mensagem: string]> = [
-    ["no cliente", (db) => chamar(db, "naoExiste"), "método naoExiste não suportado pelo cliente falso (cliente)"],
+    ["no cliente", (db) => call(db, "naoExiste"), "método naoExiste não suportado pelo cliente falso (cliente)"],
     [
       "na cadeia",
-      (db) => chamar(db.from("contacts"), "naoExiste"),
+      (db) => call(db.from("contacts"), "naoExiste"),
       'método naoExiste não suportado pelo cliente falso (from("contacts"))',
     ],
     [
       "na cadeia depois de um filtro",
-      (db) => chamar(db.from("contacts").eq("organization_id", ORG_A), "naoExiste"),
+      (db) => call(db.from("contacts").eq("organization_id", ORG), "naoExiste"),
       'método naoExiste não suportado pelo cliente falso (from("contacts"))',
     ],
     [
       "na chamada de rpc",
-      (db) => chamar(db.rpc("fn_x"), "naoExiste"),
+      (db) => call(db.rpc("fn_x"), "naoExiste"),
       'método naoExiste não suportado pelo cliente falso (rpc("fn_x"))',
     ],
     [
       "no storage",
-      (db) => chamar(db.storage, "naoExiste"),
+      (db) => call(db.storage, "naoExiste"),
       "método naoExiste não suportado pelo cliente falso (storage)",
     ],
     [
       "no balde do storage",
-      (db) => chamar(db.storage.from("internal-media"), "naoExiste"),
+      (db) => call(db.storage.from("internal-media"), "naoExiste"),
       'método naoExiste não suportado pelo cliente falso (storage.from("internal-media"))',
     ],
     [
       "em auth.admin",
-      (db) => chamar((db as unknown as { auth: { admin: unknown } }).auth.admin, "listUsers"),
+      (db) => call((db as unknown as { auth: { admin: unknown } }).auth.admin, "listUsers"),
       "método listUsers não suportado pelo cliente falso (auth.admin)",
     ],
   ];
 
-  it.each(DESCONHECIDOS)("método desconhecido %s lança com o nome dele", (_onde, executar, mensagem) => {
-    const { db } = novo();
+  it.each(DESCONHECIDOS)("unknown method %s throws with its name", (where, run, message) => {
+    const { db } = newValue();
 
-    expect(() => executar(db)).toThrow(mensagem);
+    expect(() => run(db)).toThrow(message);
   });
 });
 
-describe("cliente admin falso — o cliente em si não é thenable", () => {
-  it("aguardar o próprio cliente (Promise.resolve) não lança e devolve o mesmo cliente", async () => {
-    const { cliente } = novo();
-    const resolvido = await Promise.resolve(cliente);
+describe("fake admin client — the client itself is not thenable", () => {
+  it("await the client itself (Promise.resolve) does not throw and return the same client", async () => {
+    const { cliente: customer } = newValue();
+    const resolvido = await Promise.resolve(customer);
 
-    expect(Object.is(resolvido, cliente)).toBe(true);
+    expect(Object.is(resolvido, customer)).toBe(true);
   });
 });

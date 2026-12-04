@@ -5,9 +5,9 @@ import { KIND_CANAL_PAUSADO } from "./canal-pausado";
 import { fecharAvisoDePausaDoCanalArquivado, sincronizarAvisoDePausa } from "./central-de-pausa";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
-const AGORA = new Date("2026-10-07T15:42:00.000Z");
-const CONTEXTO = { autor: "Ana Silva", agora: AGORA };
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
+const NOW = new Date("2026-10-07T15:42:00.000Z");
+const CONTEXT = { autor: "Ana Silva", agora: NOW };
 
 interface Item {
   id: string;
@@ -21,79 +21,79 @@ interface Item {
   ref_id?: string | null;
 }
 
-function banco(estado: {
+function database(state: {
   linha: Record<string, unknown> | null;
   itens: Item[];
   erroLeitura?: boolean;
   erroInsert?: { code: string; message: string };
 }) {
-  let proximo = 1;
-  const cliente = {
-    from(tabela: string) {
-      if (tabela === "channel_sessions") {
+  let next = 1;
+  const customer = {
+    from(table: string) {
+      if (table === "channel_sessions") {
         const c: Record<string, unknown> = {
           select: () => c,
           eq: () => c,
           maybeSingle: async () =>
-            estado.erroLeitura
+            state.erroLeitura
               ? { data: null, error: { message: "leitura quebrou" } }
-              : { data: estado.linha, error: null },
+              : { data: state.linha, error: null },
         };
         return c;
       }
-      return itens(estado.itens, () => String(proximo++), estado.erroInsert);
+      return items(state.itens, () => String(next++), state.erroInsert);
     },
   };
-  return cliente as unknown as SupabaseClient;
+  return customer as unknown as SupabaseClient;
 }
 
-function itens(alvo: Item[], id: () => string, erroInsert?: { code: string; message: string }) {
-  let acao: "select" | "insert" | "update" = "select";
+function items(target: Item[], id: () => string, errorInsert?: { code: string; message: string }) {
+  let action: "select" | "insert" | "update" = "select";
   let payload: Record<string, unknown> = {};
-  const filtros: Array<[string, unknown]> = [];
+  const filters: Array<[string, unknown]> = [];
 
-  const casando = () =>
-    alvo.filter((linha) =>
-      filtros.every(([c, v]) => (linha as unknown as Record<string, unknown>)[c] === v),
+  const matching = () =>
+    target.filter((row) =>
+      filters.every(([c, v]) => (row as unknown as Record<string, unknown>)[c] === v),
     );
 
-  const executar = async (): Promise<{ data: unknown; error: { code?: string; message: string } | null }> => {
-    if (acao === "select") return { data: casando()[0] ?? null, error: null };
-    if (acao === "insert") {
-      if (erroInsert) return { data: null, error: erroInsert };
-      alvo.push({ id: `aviso-${id()}`, status: "open", body: null, ...payload } as Item);
+  const execute = async (): Promise<{ data: unknown; error: { code?: string; message: string } | null }> => {
+    if (action === "select") return { data: matching()[0] ?? null, error: null };
+    if (action === "insert") {
+      if (errorInsert) return { data: null, error: errorInsert };
+      target.push({ id: `aviso-${id()}`, status: "open", body: null, ...payload } as Item);
       return { data: null, error: null };
     }
-    const alvos = casando();
-    for (const linha of alvos) Object.assign(linha, payload);
-    return { data: alvos[0] ? { id: alvos[0].id } : null, error: null };
+    const targets = matching();
+    for (const rowLocal of targets) Object.assign(rowLocal, payload);
+    return { data: targets[0] ? { id: targets[0].id } : null, error: null };
   };
 
   const c: Record<string, unknown> = {
     select: () => c,
     insert: (p: Record<string, unknown>) => {
-      acao = "insert";
+      action = "insert";
       payload = p;
       return c;
     },
     update: (p: Record<string, unknown>) => {
-      acao = "update";
+      action = "update";
       payload = p;
       return c;
     },
     eq: (col: string, val: unknown) => {
-      filtros.push([col, val]);
+      filters.push([col, val]);
       return c;
     },
     limit: () => c,
-    maybeSingle: () => executar().then((r) => ({ data: r.data, error: r.error })),
-    then: (ok?: unknown, falhou?: unknown) => executar().then(ok as never, falhou as never),
+    maybeSingle: () => execute().then((r) => ({ data: r.data, error: r.error })),
+    then: (ok?: unknown, failed?: unknown) => execute().then(ok as never, failed as never),
   };
   return c;
 }
 
-const linhaDoCanal = (over: Record<string, unknown> = {}) => ({
-  id: CANAL,
+const rowOfChannel = (over: Record<string, unknown> = {}) => ({
+  id: CHANNEL,
   organization_id: ORG,
   display_name: "Loja Centro",
   phone_number: "+5511999990000",
@@ -102,113 +102,110 @@ const linhaDoCanal = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const itemAberto = (over: Partial<Item> = {}): Item => ({
+const itemOpen = (over: Partial<Item> = {}): Item => ({
   id: "aviso-1",
   organization_id: ORG,
   kind: KIND_CANAL_PAUSADO,
   ref_kind: "channel_session",
-  ref_id: CANAL,
+  ref_id: CHANNEL,
   status: "open",
   body: "«Loja Centro» está pausado desde 07/10/26, 12:42 — quem pausou foi Ana Silva.",
   ...over,
 });
 
-describe("sincronizarAvisoDePausa", () => {
-  it("pausar ABRE um item canônico apontando para o canal", async () => {
-    const itens: Item[] = [];
-    const db = banco({ linha: linhaDoCanal(), itens });
+describe("Synchronize pause notice", () => {
+  it("Pausing OPENS a canonical item pointing to the channel", async () => {
+    const itemsLocal: Item[] = [];
+    const db = database({ linha: rowOfChannel(), itens: itemsLocal });
 
-    const desfecho = await sincronizarAvisoDePausa(db, { id: CANAL, organization_id: ORG }, CONTEXTO);
+    const outcome = await sincronizarAvisoDePausa(db, { id: CHANNEL, organization_id: ORG }, CONTEXT);
 
-    expect(desfecho).toBe("aberto");
-    expect(itens).toHaveLength(1);
-    expect(itens[0]).toMatchObject({
+    expect(outcome).toBe("aberto");
+    expect(itemsLocal).toHaveLength(1);
+    expect(itemsLocal[0]).toMatchObject({
       organization_id: ORG,
       kind: KIND_CANAL_PAUSADO,
       severity: "warn",
       status: "open",
       ref_kind: "channel_session",
-      ref_id: CANAL,
+      ref_id: CHANNEL,
     });
-    expect(itens[0]!.body).toContain("Loja Centro");
-    expect(itens[0]!.body).toContain("Ana Silva");
+    expect(itemsLocal[0]!.body).toContain("Loja Centro");
+    expect(itemsLocal[0]!.body).toContain("Ana Silva");
   });
 
-  it("re-pausar com o item aberto NÃO abre um segundo", async () => {
-    const itens = [itemAberto()];
-    const db = banco({ linha: linhaDoCanal(), itens });
+  it("Pausing again with an open item does NOT create a second one", async () => {
+    const itemsLocal2 = [itemOpen()];
+    const db = database({ linha: rowOfChannel(), itens: itemsLocal2 });
 
-    const desfecho = await sincronizarAvisoDePausa(db, { id: CANAL, organization_id: ORG }, CONTEXTO);
+    const outcomeLocal = await sincronizarAvisoDePausa(db, { id: CHANNEL, organization_id: ORG }, CONTEXT);
 
-    expect(desfecho).toBe("atualizado");
-    expect(itens).toHaveLength(1);
-    expect(itens[0]!.status).toBe("open");
-    expect(itens[0]!.body).toContain("Ana Silva");
+    expect(outcomeLocal).toBe("atualizado");
+    expect(itemsLocal2).toHaveLength(1);
+    expect(itemsLocal2[0]!.status).toBe("open");
+    expect(itemsLocal2[0]!.body).toContain("Ana Silva");
   });
 
-  it("retomar RESOLVE o item sem clique, com motivo `reativado` visível", async () => {
-    const itens = [itemAberto()];
-    const db = banco({ linha: linhaDoCanal({ metadata: {} }), itens });
+  it("Resuming RESOLVES the item without clicking, with visible `reativado` reason", async () => {
+    const itemsLocal3 = [itemOpen()];
+    const db = database({ linha: rowOfChannel({ metadata: {} }), itens: itemsLocal3 });
 
-    const desfecho = await sincronizarAvisoDePausa(db, { id: CANAL, organization_id: ORG }, CONTEXTO);
+    const outcomeLocal2 = await sincronizarAvisoDePausa(db, { id: CHANNEL, organization_id: ORG }, CONTEXT);
 
-    expect(desfecho).toBe("resolvido");
-    expect(itens).toHaveLength(1);
-    expect(itens[0]!.status).toBe("resolved");
-    expect(itens[0]!.body).toContain("Resolved by the system: the channel was reactivated.");
-    // O histórico do item (quem pausou, quando) continua legível.
-    expect(itens[0]!.body).toContain("quem pausou foi Ana Silva");
+    expect(outcomeLocal2).toBe("resolvido");
+    expect(itemsLocal3).toHaveLength(1);
+    expect(itemsLocal3[0]!.status).toBe("resolved");
+    expect(itemsLocal3[0]!.body).toContain("Resolved by the system: the channel was reactivated.");
+    expect(itemsLocal3[0]!.body).toContain("quem pausou foi Ana Silva");
   });
 
-  it("retomar sem item aberto é `sem_mudanca` — não nasce aviso do nada", async () => {
-    const db = banco({ linha: linhaDoCanal({ metadata: {} }), itens: [] });
-    expect(await sincronizarAvisoDePausa(db, { id: CANAL, organization_id: ORG }, CONTEXTO)).toBe(
+  it("Resuming without an open item returns `sem_mudanca`, creating no notice", async () => {
+    const db = database({ linha: rowOfChannel({ metadata: {} }), itens: [] });
+    expect(await sincronizarAvisoDePausa(db, { id: CHANNEL, organization_id: ORG }, CONTEXT)).toBe(
       "sem_mudanca",
     );
   });
 
-  it("linha do canal EXCLUÍDA com o item aberto resolve com `canal_arquivado`", async () => {
-    const itens = [itemAberto()];
-    const db = banco({ linha: null, itens });
+  it("A DELETED channel row with an open item resolves with `canal_arquivado`", async () => {
+    const itemsLocal4 = [itemOpen()];
+    const db = database({ linha: null, itens: itemsLocal4 });
 
-    const desfecho = await sincronizarAvisoDePausa(db, { id: CANAL, organization_id: ORG }, CONTEXTO);
+    const outcomeLocal3 = await sincronizarAvisoDePausa(db, { id: CHANNEL, organization_id: ORG }, CONTEXT);
 
-    expect(desfecho).toBe("resolvido");
-    expect(itens[0]!.status).toBe("resolved");
-    expect(itens[0]!.body).toContain("Resolved by the system: the channel was archived.");
+    expect(outcomeLocal3).toBe("resolvido");
+    expect(itemsLocal4[0]!.status).toBe("resolved");
+    expect(itemsLocal4[0]!.body).toContain("Resolved by the system: the channel was archived.");
   });
 
-  it("canal pausado e depois ARQUIVADO fora de Conexões resolve com `canal_arquivado`", async () => {
-    // Redes Sociais e voz arquivam a linha e chamam o fechador sem autor.
-    const itens = [itemAberto()];
-    const db = banco({ linha: linhaDoCanal({ archived_at: AGORA.toISOString() }), itens });
+  it("A paused channel later ARCHIVED outside Connections resolves with `canal_arquivado`", async () => {
+    const itemsLocal5 = [itemOpen()];
+    const db = database({ linha: rowOfChannel({ archived_at: NOW.toISOString() }), itens: itemsLocal5 });
 
-    expect(await fecharAvisoDePausaDoCanalArquivado(db, { id: CANAL, organization_id: ORG })).toBe(
+    expect(await fecharAvisoDePausaDoCanalArquivado(db, { id: CHANNEL, organization_id: ORG })).toBe(
       "resolvido",
     );
-    expect(itens[0]!.status).toBe("resolved");
-    expect(itens[0]!.body).toContain("Resolved by the system: the channel was archived.");
+    expect(itemsLocal5[0]!.status).toBe("resolved");
+    expect(itemsLocal5[0]!.body).toContain("Resolved by the system: the channel was archived.");
   });
 
-  it("linha ausente e sem item não faz nada", async () => {
-    const db = banco({ linha: null, itens: [] });
-    expect(await sincronizarAvisoDePausa(db, { id: CANAL, organization_id: ORG }, CONTEXTO)).toBe(
+  it("A missing row without an item does nothing", async () => {
+    const db = database({ linha: null, itens: [] });
+    expect(await sincronizarAvisoDePausa(db, { id: CHANNEL, organization_id: ORG }, CONTEXT)).toBe(
       "sem_mudanca",
     );
   });
 
-  it("INSERT que perde a corrida (23505 do índice único) é `sem_mudanca`, não `falhou`", async () => {
-    // Duas pausas simultâneas leram "nenhum aberto"; a outra inseriu primeiro.
-    const db = banco({ linha: linhaDoCanal(), itens: [], erroInsert: { code: "23505", message: "duplicate key" } });
-    expect(await sincronizarAvisoDePausa(db, { id: CANAL, organization_id: ORG }, CONTEXTO)).toBe(
+  it("INSERT losing a race with unique-index 23505 returns `sem_mudanca`, not `falhou`", async () => {
+    const db = database({ linha: rowOfChannel(), itens: [], erroInsert: { code: "23505", message: "duplicate key" } });
+    expect(await sincronizarAvisoDePausa(db, { id: CHANNEL, organization_id: ORG }, CONTEXT)).toBe(
       "sem_mudanca",
     );
   });
 
-  it("erro de leitura devolve `falhou` e NUNCA lança", async () => {
-    const db = banco({ linha: null, itens: [], erroLeitura: true });
+  it("Read errors return `falhou` and NEVER throw", async () => {
+    const db = database({ linha: null, itens: [], erroLeitura: true });
     await expect(
-      sincronizarAvisoDePausa(db, { id: CANAL, organization_id: ORG }, CONTEXTO),
+      sincronizarAvisoDePausa(db, { id: CHANNEL, organization_id: ORG }, CONTEXT),
     ).resolves.toBe("falhou");
   });
 });

@@ -1,21 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 
-const SENHA_EM_CLARO = "senha-do-smtp-que-nao-pode-vazar";
+const PASSWORD_IN_LIGHT = "senha-do-smtp-que-nao-pode-vazar";
 
-let usuario: { is_platform_admin: boolean; idioma: "pt-BR" } | null = null;
+let user: { is_platform_admin: boolean; idioma: "pt-BR" } | null = null;
 let config: Record<string, unknown>;
 
-vi.mock("@/lib/auth/server", () => ({ loadAuthUser: async () => usuario }));
+vi.mock("@/lib/auth/server", () => ({ loadAuthUser: async () => user }));
 vi.mock("@/lib/email/config", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/email/config")>()),
   getSmtpConfig: async () => config,
 }));
-// O roteador é real; o que se mocka é a única fonte que ele consulta (acima) e
-// a Resend, para o caso de "nenhum dos dois" não depender do `.env` da máquina.
-let resendLigada = false;
+
+
+let resendEnabled = false;
 vi.mock("@/lib/email/resend", () => ({
-  isEmailConfigured: () => resendLigada,
+  isEmailConfigured: () => resendEnabled,
   sendEmail: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
@@ -29,14 +29,14 @@ import Page from "@/app/admin/(protected)/email/page";
 import { FormularioDeSmtp } from "@/app/admin/(protected)/email/_form";
 
 beforeEach(() => {
-  usuario = { is_platform_admin: true, idioma: "pt-BR" };
-  resendLigada = false;
+  user = { is_platform_admin: true, idioma: "pt-BR" };
+  resendEnabled = false;
   config = {
     host: "smtp.revenda.com.br",
     port: 587,
     security: "starttls",
     username: "nao-responda@revenda.com.br",
-    password: SENHA_EM_CLARO,
+    password: PASSWORD_IN_LIGHT,
     fromEmail: "nao-responda@revenda.com.br",
     fromName: "Vendas Turbo",
     source: "database",
@@ -47,18 +47,18 @@ afterEach(cleanup);
 
 type Props = Parameters<typeof FormularioDeSmtp>[0];
 
-async function propsDaPagina(): Promise<Props> {
-  const elemento = (await Page()) as unknown as { type: unknown; props: Props };
-  expect(elemento.type).toBe(FormularioDeSmtp);
-  return elemento.props;
+async function propsOfPage(): Promise<Props> {
+  const element = (await Page()) as unknown as { type: unknown; props: Props };
+  expect(element.type).toBe(FormularioDeSmtp);
+  return element.props;
 }
 
-describe("/admin/email — o que a página entrega ao navegador", () => {
-  it("⭐ com senha gravada, a senha NÃO atravessa — só o fato de existir", async () => {
-    const props = await propsDaPagina();
+describe("/admin/email — what the page delivers to the browser", () => {
+  it("⭐ with a recorded password, the password does NOT go through — just the fact that it exists", async () => {
+    const props = await propsOfPage();
 
     expect(JSON.stringify(props), "a página entregou a senha do SMTP ao navegador").not.toContain(
-      SENHA_EM_CLARO,
+      PASSWORD_IN_LIGHT,
     );
     expect(props).toMatchObject({
       temSenhaSalva: true,
@@ -69,7 +69,7 @@ describe("/admin/email — o que a página entrega ao navegador", () => {
     });
   });
 
-  it("instalação que nunca configurou: sem senha, e o SMTP não está em vigor", async () => {
+  it("installation that never configured: no password, and SMTP is not in effect", async () => {
     config = {
       host: "",
       port: 587,
@@ -81,29 +81,29 @@ describe("/admin/email — o que a página entrega ao navegador", () => {
       source: "none",
     };
 
-    const props = await propsDaPagina();
+    const props = await propsOfPage();
 
     expect(props).toMatchObject({ temSenhaSalva: false, transporte: "nenhum", origem: "none" });
   });
 
-  it("host sem remetente não conta como em vigor — meia configuração não entrega e-mail", async () => {
+  it("host without sender does not count as effective — half configuration does not deliver email", async () => {
     config = { ...config, fromEmail: "" };
 
-    expect((await propsDaPagina()).transporte).toBe("nenhum");
+    expect((await propsOfPage()).transporte).toBe("nenhum");
   });
 
-  it("instalação que já manda e-mail pelo serviço externo lê isso, não 'não está em uso'", async () => {
-    // A leitura errada que esta linha evita: quem tem Resend abriria a única
-    // tela de e-mail do produto e concluiria que o e-mail está desligado.
+  it("installation that already sends e-mail via the external service reads this, not 'not in use'", async () => {
+
+
     config = { ...config, host: "", fromEmail: "", password: "", source: "none" };
-    resendLigada = true;
+    resendEnabled = true;
 
-    expect((await propsDaPagina()).transporte).toBe("resend");
+    expect((await propsOfPage()).transporte).toBe("resend");
   });
 
-  it("quem não é dono da instalação não vê a tela", async () => {
-    usuario = { is_platform_admin: false, idioma: "pt-BR" };
+  it("anyone who doesn't own the installation doesn't see the screen", async () => {
+    user = { is_platform_admin: false, idioma: "pt-BR" };
 
-    await expect(propsDaPagina()).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(propsOfPage()).rejects.toThrow("NEXT_NOT_FOUND");
   });
 });

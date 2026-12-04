@@ -1,26 +1,26 @@
-# Onda 2 — Composer WhatsApp (anexos, áudio, emoji + envio de mídia) Implementation Plan
+# Wave 2 — Composer WhatsApp (attachments, audio, emoji + media upload) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** O atendente envia mídia como no WhatsApp: botão "+" com preview e caption, gravação de áudio (PTT) com timer, emoji picker completo — e o backend para de descartar mídia: upload → Storage → WAHA (`sendImage`/`sendVideo`/`sendVoice`/`sendFile`) via signed URL.
+**Goal:** The attendant sends media as in WhatsApp: "+" button with preview and caption, audio recording (PTT) with timer, full emoji picker — and the backend stops discarding media: upload → Storage → WAHA (`sendImage`/`sendVideo`/`sendVoice`/`sendFile`) via signed URL.
 
-**Architecture:** Outbound é storage-first (doutrina: mídia sobe pro bucket `whatsapp-media` e o WAHA recebe URL assinada, nunca base64). Fluxo: `POST /api/v1/conversations/[id]/media` (multipart, valida e sobe) → `POST /api/v1/messages` com `media_storage_path` → `sendMessageHandler` assina URL e roteia pro endpoint WAHA por tipo. O formato normalizado (storage_path+mime) é a mesma costura que servirá a Meta Cloud API.
+**Architecture:** Outbound is storage-first (doctrine: media goes to bucket `whatsapp-media` and WAHA receives signed URL, never base64). Flow: `POST /api/v1/conversations/[id]/media` (multipart, validate and upload) → `POST /api/v1/messages` with `media_storage_path` → `sendMessageHandler` signs URL and routes to endpoint WAHA by type. The normalized format (storage_path+mime) is the same stitch that will serve the Meta Cloud API.
 
 **Tech Stack:** Route Handlers (multipart via `req.formData()`), Supabase Storage signed URLs, WAHA REST, MediaRecorder API, shadcn Popover/Dialog, emoji-mart (lazy).
 
 ## Global Constraints
 
-- Spec mestre (Onda 2) + `HANDOFF-inbox-multimodal.md` (protocolo de prova visível).
-- **Storage-first**: WAHA recebe signed URL (TTL 600s) — NUNCA base64 inline, NUNCA URL pública permanente.
-- Upload: cap **50MB** (`MAX_MEDIA_BYTES` de `lib/messaging/media/types.ts`); mime allowlist por tipo (image/*, video/*, audio/*, e documentos: pdf/doc/xls/ppt/txt/csv/zip); path `{org_id}/{conversation_id}/out-{uuid}.{ext}` (prefixo `out-` distingue outbound).
-- `sendVoice` com `convert: true` (WhatsApp exige OGG/OPUS; docs WAHA). **Contingência registrada**: se na prova real o NOWEB Core não converter (PTT chega como arquivo), fallback `sendFile` e avaliação de conversão server-side (ffmpeg — que a Onda 3 já trará) — decisão na T6, não construir antes.
-- Emoji picker: **nova dependência aprovada para esta onda**: `@emoji-mart/react` + `@emoji-mart/data` (visual WhatsApp-like: busca, categorias, recentes; referência do screenshot do Rafael), SEMPRE via `next/dynamic`/import dinâmico — zero peso no bundle inicial do inbox.
-- Gravação: `MediaRecorder`, mime negociado (`audio/ogg;codecs=opus` → `audio/webm;codecs=opus` → default do browser); enviar com o mime REAL gravado.
+- Spec master (Wave 2) + `HANDOFF-inbox-multimodal.md` (visible proof protocol).
+- **Storage-first**: WAHA receives signed URL (TTL 600s) — NEVER base64 inline, NEVER permanent public URL.
+- Upload: cap **50MB** (`MAX_MEDIA_BYTES` from `lib/messaging/media/types.ts`); MIME allowlist by type (image/*, video/*, audio/*, and documents: pdf/doc/xls/ppt/txt/csv/zip); path `{org_id}/{conversation_id}/out-{uuid}.{ext}` (`out-` prefix distinguishes outbound).
+- `sendVoice` with `convert: true` (WhatsApp requires OGG/OPUS; docs WAHA). **Registered contingency**: if in the real test the NOWEB Core does not convert (PTT arrives as a file), fallback `sendFile` and server-side conversion evaluation (ffmpeg — which Wave 3 will already bring) — decision in T6, not to build beforehand.
+- Emoji picker: **new dependency approved for this wave**: `@emoji-mart/react` + `@emoji-mart/data` (visual WhatsApp-like: search, categories, recent; reference from Rafael's screenshot), ALWAYS via `next/dynamic`/dynamic import — zero weight in the initial inbox bundle.
+- Recording: `MediaRecorder`, mime negotiated (`audio/ogg;codecs=opus` → `audio/webm;codecs=opus` → browser default); send with the REAL mime engraved.
 - MessageBubble: alargar gate `hasMedia` para `media_url || media_storage_path` (forward note do review final da Onda 1).
-- Optimistic update NÃO se aplica a envio de mídia (o renderer buscaria `/messages/temp-…/media` → 404); mídia envia sem inserção otimista e confia na invalidação. Decisão registrada.
-- Ícones só via `@/lib/ui/icons` (adicionar os que faltarem ao wrapper: `Smiley`, `Microphone`, `Plus`, `ImageSquare`, `Trash`, `StopCircle`).
-- Zod em todo input externo; audit já coberto pelo `message.sent` existente; sem `console.log`; typecheck/lint/testes verdes por task (sem pipe-tail).
-- Prova final: Playwright + envio real pelo CRM e **confirmação de chegada no WhatsApp real** (Rafael do outro lado), acks na UI, screenshots + medidas.
+- Optimistic update does NOT apply to media sending (the renderer would look for `/messages/temp-…/media` → 404); media sends without optimistic insertion and relies on invalidation. Decision registered.
+- Icons only via `@/lib/ui/icons` (add the missing ones to the wrapper: `Smiley`, `Microphone`, `Plus`, `ImageSquare`, `Trash`, `StopCircle`).
+- Zod on all external input; audit already covered by existing `message.sent`; without `console.log`; typecheck/lint/green tests by task (without pipe-tail).
+- Final test: Playwright + actual sending via CRM and **confirmation of arrival at WhatsApp real** (Rafael on the other side), acks in the UI, screenshots + measurements.
 
 ---
 
@@ -35,7 +35,7 @@
 - Consumes: `MAX_MEDIA_BYTES`/`extFromMime` (`lib/messaging/media/types.ts`), auth pattern de `app/api/v1/conversations/[id]/messages/route.ts`, `createAdminClient`.
 - Produces: response `{ data: { storage_path, media_mime, media_size_bytes, kind } }` consumida pelas tasks 3-4; `validateOutboundMedia(mime, size): { ok: true; kind: MessageKind } | { ok: false; code; message }` com `type MessageKind = "image" | "video" | "audio" | "document"`.
 
-- [ ] **Step 1: Teste da validação (falhando)**
+- [ ] **Step 1: Validation test (failing)**
 
 ```ts
 // tests/unit/media-upload-validation.test.ts
@@ -71,9 +71,9 @@ describe("validateOutboundMedia", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar** — `npx vitest run tests/unit/media-upload-validation.test.ts` → FAIL (módulo não existe).
+- [ ] **Step 2: Run and see failure** — `npx vitest run tests/unit/media-upload-validation.test.ts` → FAIL (module does not exist).
 
-- [ ] **Step 3: Implementar a validação**
+- [ ] **Step 3: Implement validation**
 
 ```ts
 // lib/messaging/media/upload-validation.ts
@@ -199,7 +199,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 }
 ```
 
-- [ ] **Step 5: Rodar testes + typecheck + commit**
+- [ ] **Step 5: Run tests + typecheck + commit**
 
 `npx vitest run tests/unit/media-upload-validation.test.ts` → PASS; `npm run typecheck` → 0.
 
@@ -210,23 +210,23 @@ git commit -m "feat(composer): endpoint de upload outbound storage-first"
 
 ---
 
-### Task 2: Envio de mídia no backend (schema + WahaClient + handler)
+### Task 2: Sending media in the backend (schema + WahaClient + handler)
 
 **Files:**
 - Modify: `lib/schemas/messaging.ts` (`sendMessageSchema`)
-- Modify: `lib/waha/client.ts` (métodos de mídia)
-- Create: `lib/waha/media-send.ts` (roteamento puro tipo→método)
-- Modify: `app/api/v1/messages/_handler.ts` (persistir storage_path/size; enviar mídia de verdade)
+- Modify: `lib/waha/client.ts` (media methods)
+- Create: `lib/waha/media-send.ts` (pure type→method routing)
+- Modify: `app/api/v1/messages/_handler.ts` (persist storage_path/size; send real media)
 - Test: `tests/unit/waha-media-send.test.ts`
 
 **Interfaces:**
-- Consumes: `getWahaClient`, `parseWahaMessageId`, padrão do handler existente.
+- Consumes: `getWahaClient`, `parseWahaMessageId`, existing handler default.
 - Produces:
   - Schema aceita `media_storage_path?: string` e `media_size_bytes?: number` (refine: `body || media_url || media_storage_path`).
   - `WahaClient.sendMedia(session, chatId, plan)` onde `plan = wahaSendPlanFor(kindFromType, { url, mime, filename, caption })` → `{ endpoint: "sendImage"|"sendVideo"|"sendVoice"|"sendFile"; payload: Record<string, unknown> }`.
-  - Handler: mensagens com `media_storage_path` são enviadas via signed URL (TTL 600s) pelo endpoint certo; texto puro continua `sendText`.
+  - Handler: messages with `media_storage_path` are sent via signed URL (TTL 600s) by the right endpoint; plain text continues `sendText`.
 
-- [ ] **Step 1: Teste do roteamento (falhando)**
+- [ ] **Step 1: Routing test (failing)**
 
 ```ts
 // tests/unit/waha-media-send.test.ts
@@ -262,7 +262,7 @@ describe("wahaSendPlanFor", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar** — `npx vitest run tests/unit/waha-media-send.test.ts` → FAIL.
+- [ ] **Step 2: Run and confirm failure** — `npx vitest run tests/unit/waha-media-send.test.ts` → FAIL.
 
 - [ ] **Step 3: Implementar o roteamento puro**
 
@@ -307,7 +307,7 @@ export function wahaSendPlanFor(kind: string, media: OutboundMedia): WahaSendPla
 
 - [ ] **Step 4: `WahaClient.sendMedia` + schema**
 
-Em `lib/waha/client.ts`, adicionar método (mesmo padrão do `sendMessage`):
+In `lib/waha/client.ts`, add method (same pattern as `sendMessage`):
 
 ```ts
   async sendMedia(
@@ -328,7 +328,7 @@ Em `lib/waha/client.ts`, adicionar método (mesmo padrão do `sendMessage`):
   }
 ```
 
-Em `lib/schemas/messaging.ts`, trocar `sendMessageSchema` por:
+In `lib/schemas/messaging.ts`, replace `sendMessageSchema` with:
 
 ```ts
 export const sendMessageSchema = z
@@ -352,9 +352,9 @@ export const sendMessageSchema = z
 
 Em `app/api/v1/messages/_handler.ts`:
 
-1. Imports novos: `import { createAdminClient } from "@/lib/supabase/admin";` e `import { wahaSendPlanFor } from "@/lib/waha/media-send";`.
-2. `insertRow` ganha, após `media_mime`: `media_storage_path: input.media_storage_path ?? null,` e `media_size_bytes: input.media_size_bytes ?? null,`.
-3. No branch de envio (o `else` final, onde hoje chama `waha.sendMessage`), substituir o corpo do `try` por:
+1. New imports: `import { createAdminClient } from "@/lib/supabase/admin";` and `import { wahaSendPlanFor } from "@/lib/waha/media-send";`.
+2. `insertRow` wins, after `media_mime`: `media_storage_path: input.media_storage_path ?? null,` and `media_size_bytes: input.media_size_bytes ?? null,`.
+3. In the push branch (the final `else`, where today it is called `waha.sendMessage`), replace the body of `try` with:
 
 ```ts
       let wahaRes: unknown;
@@ -387,9 +387,9 @@ Em `app/api/v1/messages/_handler.ts`:
       }
 ```
 
-(o restante do `try` — `parseWahaMessageId(wahaRes)` e o update `sent` — permanece idêntico; só a variável `wahaRes` deixa de ser declarada inline.)
+(the rest of `try` — `parseWahaMessageId(wahaRes)` and the update `sent` — remain identical; only the variable `wahaRes` is no longer declared inline.)
 
-- [ ] **Step 6: Rodar tudo + commit**
+- [ ] **Step 6: Run all + commit**
 
 `npx vitest run tests/unit/waha-media-send.test.ts` → PASS; `npm run typecheck` → 0; `npx vitest run` → verde.
 
@@ -400,23 +400,23 @@ git commit -m "feat(composer): backend envia mídia de verdade (schema + WahaCli
 
 ---
 
-### Task 3: Botão "+" — anexos com preview e caption
+### Task 3: "+" button — attachments with preview and caption
 
 **Files:**
 - Create: `components/inbox/composer/AttachMenu.tsx`
 - Create: `components/inbox/composer/AttachmentPreviewDialog.tsx`
 - Create: `hooks/inbox/useUploadMedia.ts`
 - Modify: `components/inbox/Composer.tsx` (substituir o Paperclip desabilitado)
-- Modify: `hooks/inbox/useSendMessage.ts` (aceitar storage_path/size; sem optimistic p/ mídia)
+- Modify: `hooks/inbox/useSendMessage.ts` (accept storage_path/size; no optimistic for media)
 - Modify: `components/inbox/MessageBubble.tsx` (alargar `hasMedia`)
-- Modify: `lib/ui/icons.ts` (adicionar `Plus`, `ImageSquare` se ausentes)
+- Modify: `lib/ui/icons.ts` (add `Plus`, `ImageSquare` if missing)
 - Test: `tests/unit/composer-attach.test.tsx`
 
 **Interfaces:**
-- Consumes: endpoint da T1, schema da T2, `formatBytes` (Onda 1).
-- Produces: fluxo completo selecionar → preview (thumb p/ imagem/vídeo; card p/ documento) + caption → enviar. `useUploadMedia(): mutation({conversationId, file}) → { storage_path, media_mime, media_size_bytes, kind }`.
+- Consumes: T1 endpoint, T2 schema, `formatBytes` (Wave 1).
+- Produces: full flow select → preview (thumb for image/video; card for document) + caption → send. `useUploadMedia(): mutation({conversationId, file}) → { storage_path, media_mime, media_size_bytes, kind }`.
 
-- [ ] **Step 1: Testes (falhando)**
+- [ ] **Step 1: Tests (failing)**
 
 ```tsx
 // tests/unit/composer-attach.test.tsx
@@ -493,7 +493,7 @@ describe("Composer + anexos", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar** — `npx vitest run tests/unit/composer-attach.test.tsx` → FAIL.
+- [ ] **Step 2: Run and confirm failure** — `npx vitest run tests/unit/composer-attach.test.tsx` → FAIL.
 
 - [ ] **Step 3: `useUploadMedia`**
 
@@ -684,12 +684,12 @@ export function AttachmentPreviewDialog({ file, sending, onCancel, onSend }: Pro
 
 `hooks/inbox/useSendMessage.ts`:
 - `SendArgs` ganha `media_storage_path?: string;` e `media_size_bytes?: number;`.
-- `onMutate`: primeira linha vira `if (args.media_storage_path || args.media_url) return {};` (sem optimistic p/ mídia — decisão registrada nas Global Constraints); o resto permanece.
+- `onMutate`: first line becomes `if (args.media_storage_path || args.media_url) return {};` (no optimism for media — decision registered in Global Constraints); the rest remains.
 
 `components/inbox/Composer.tsx`:
 - Trocar o `Button` Paperclip desabilitado por `<AttachMenu disabled={isDisabled} onPick={setPendingFile} />`.
 - Estado novo: `const [pendingFile, setPendingFile] = useState<File | null>(null);` + `const upload = useUploadMedia();`.
-- Render (após o `div` principal, dentro do componente):
+- Render (after the main `div`, inside the component):
 
 ```tsx
       <AttachmentPreviewDialog
@@ -716,9 +716,9 @@ export function AttachmentPreviewDialog({ file, sending, onCancel, onSend }: Pro
 
 `components/inbox/MessageBubble.tsx`: `const hasMedia = Boolean(message.media_url || message.media_storage_path);` (forward note da Onda 1).
 
-`lib/ui/icons.ts`: garantir exports `Plus` e `ImageSquare` (adicionar ao bloco actions se ausentes).
+`lib/ui/icons.ts`: ensure exports `Plus` and `ImageSquare` (add to actions block if absent).
 
-- [ ] **Step 6: Rodar tudo + commit**
+- [ ] **Step 6: Run all + commit**
 
 `npx vitest run tests/unit/composer-attach.test.tsx` → PASS; `npm run typecheck` + `npx vitest run` + `npm run lint` → verdes.
 
@@ -729,11 +729,11 @@ git commit -m "feat(composer): anexos com preview e caption (menu +, upload stor
 
 ---
 
-### Task 4: Gravação de áudio (PTT estilo WhatsApp)
+### Task 4: Audio recording (PTT style WhatsApp)
 
 **Files:**
 - Create: `components/inbox/composer/AudioRecorder.tsx`
-- Modify: `components/inbox/Composer.tsx` (mic quando textarea vazio; send quando há texto)
+- Modify: `components/inbox/Composer.tsx` (mic when empty textarea; send when there is text)
 - Modify: `lib/ui/icons.ts` (garantir `Microphone`, `Trash`, `StopCircle`)
 - Test: `tests/unit/composer-audio-recorder.test.tsx`
 
@@ -741,7 +741,7 @@ git commit -m "feat(composer): anexos com preview e caption (menu +, upload stor
 - Consumes: `useUploadMedia` (T3), `useSendMessage`.
 - Produces: `<AudioRecorder conversationId disabled />` — fluxo: mic → gravando (timer + cancelar + enviar) → upload blob (mime real) → send `type: "audio"`.
 
-- [ ] **Step 1: Testes (falhando)**
+- [ ] **Step 1: Tests (failing)**
 
 ```tsx
 // tests/unit/composer-audio-recorder.test.tsx
@@ -834,7 +834,7 @@ describe("AudioRecorder", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar.**
+- [ ] **Step 2: Run and watch fail.**
 
 - [ ] **Step 3: Implementar**
 
@@ -975,9 +975,9 @@ export function AudioRecorder({ conversationId, disabled }: Props) {
 }
 ```
 
-- [ ] **Step 4: Integrar no Composer (mic ↔ send, padrão WhatsApp)**
+- [ ] **Step 4: Integrate into Composer (mic ↔ send, default WhatsApp)**
 
-Em `components/inbox/Composer.tsx`, substituir o botão Enviar fixo por:
+In `components/inbox/Composer.tsx`, replace the sticky Send button with:
 
 ```tsx
         {text.trim() ? (
@@ -998,7 +998,7 @@ Em `components/inbox/Composer.tsx`, substituir o botão Enviar fixo por:
 
 `lib/ui/icons.ts`: garantir `Microphone` e `Trash` exportados.
 
-- [ ] **Step 5: Rodar tudo + commit**
+- [ ] **Step 5: Run everything + commit**
 
 Focado + `npm run typecheck` + `npx vitest run` → verdes.
 
@@ -1013,13 +1013,13 @@ git commit -m "feat(composer): gravação de áudio PTT estilo WhatsApp (mic, ti
 
 **Files:**
 - Create: `components/inbox/composer/EmojiButton.tsx`
-- Modify: `components/inbox/Composer.tsx` (botão smiley + inserção no cursor)
+- Modify: `components/inbox/Composer.tsx` (smiley button + cursor insertion)
 - Modify: `package.json` (deps novas: `@emoji-mart/react`, `@emoji-mart/data` — aprovadas nas Global Constraints)
 - Modify: `lib/ui/icons.ts` (garantir `Smiley`)
 - Test: `tests/unit/composer-emoji.test.tsx`
 
 **Interfaces:**
-- Produces: `<EmojiButton disabled onPick(emoji: string) />` — Popover com picker emoji-mart carregado por import dinâmico só ao abrir; `Composer` insere o emoji na posição do cursor do textarea.
+- Produces: `<EmojiButton disabled onPick(emoji: string) />` — Popover with emoji-mart picker loaded by dynamic import only when opening; `Composer` inserts the emoji at the cursor position of the textarea.
 
 - [ ] **Step 1: Instalar deps**
 
@@ -1027,7 +1027,7 @@ git commit -m "feat(composer): gravação de áudio PTT estilo WhatsApp (mic, ti
 npm install @emoji-mart/react @emoji-mart/data
 ```
 
-- [ ] **Step 2: Testes (falhando)**
+- [ ] **Step 2: Tests (failing)**
 
 ```tsx
 // tests/unit/composer-emoji.test.tsx
@@ -1057,7 +1057,7 @@ describe("EmojiButton", () => {
 });
 ```
 
-- [ ] **Step 3: Rodar e ver falhar.**
+- [ ] **Step 3: Run and watch fail.**
 
 - [ ] **Step 4: Implementar**
 
@@ -1119,9 +1119,9 @@ function EmojiPickerLazy({ onPick }: { onPick: (emoji: string) => void }) {
 }
 ```
 
-- [ ] **Step 5: Integrar no Composer (inserção no cursor)**
+- [ ] **Step 5: Integrate in Composer (insertion at cursor)**
 
-Em `components/inbox/Composer.tsx`, ao lado do `AttachMenu`:
+In `components/inbox/Composer.tsx`, next to `AttachMenu`:
 
 ```tsx
         <EmojiButton
@@ -1147,9 +1147,9 @@ Em `components/inbox/Composer.tsx`, ao lado do `AttachMenu`:
 
 `lib/ui/icons.ts`: garantir `Smiley`.
 
-- [ ] **Step 6: Rodar tudo + commit**
+- [ ] **Step 6: Run all + commit**
 
-Focado + typecheck + lint + suíte completa → verdes. Verificar tamanho: `npm run build` NÃO precisa rodar aqui (CI cobre), mas conferir que o import é dinâmico (nenhum import estático de emoji-mart fora do `lazy`).
+Focused + typecheck + lint + full suite → greens. Check size: `npm run build` does NOT need to run here (CI covers it), but check that the import is dynamic (no static import from emoji-mart outside of `lazy`).
 
 ```bash
 git add components/inbox/composer/EmojiButton.tsx components/inbox/Composer.tsx lib/ui/icons.ts package.json package-lock.json tests/unit/composer-emoji.test.tsx
@@ -1158,26 +1158,26 @@ git commit -m "feat(composer): emoji picker lazy estilo WhatsApp (emoji-mart, lo
 
 ---
 
-### Task 6: Prova E2E real ponta a ponta + HANDOFF
+### Task 6: Real end-to-end E2E proof + HANDOFF
 
 **Files:**
 - Modify: `HANDOFF-inbox-multimodal.md`
-- Evidência: `.superpowers/evidence/inbox-multimodal-onda2-*.png`
+- Evidence: `.superpowers/evidence/inbox-multimodal-onda2-*.png`
 
-- [ ] **Step 1: Ambiente** — dev server + WAHA up (religar se caiu: `npm run dev` bg; container `deskcomm-waha`); sessão `e2e-wave12-…` WORKING; login admin E2E.
+- [ ] **Step 1: Environment** — dev server + WAHA up (reconnect if crashed: `npm run dev` bg; container `deskcomm-waha`); session `e2e-wave12-…` WORKING; E2E admin login.
 
-- [ ] **Step 2: Envio real pelo CRM (Playwright)** — na conversa real: (a) enviar IMAGEM com caption pelo "+"; (b) enviar PDF; (c) gravar e enviar ÁUDIO (conceder permissão de mic via Playwright `--use-fake-ui-for-media-stream` ou permissão do contexto); (d) inserir emoji pelo picker num texto e enviar. Screenshots de cada etapa (menu aberto, preview com caption, gravação com timer, picker aberto).
+- [ ] **Step 2: Actual sending via CRM (Playwright)** — in the real conversation: (a) send IMAGE with caption using "+"; (b) send PDF; (c) record and send AUDIO (grant mic permission via Playwright `--use-fake-ui-for-media-stream` or context permission); (d) insert emoji using the picker into a text and send. Screenshots of each step (open menu, preview with caption, recording with timer, open picker).
 
-- [ ] **Step 3: Confirmação DUPLA do recebimento** — (1) SQL: mensagens outbound com `status='sent'`, `external_id` preenchido e depois `ack>=2` (delivered) via webhook; (2) **Rafael confirma no WhatsApp real** que imagem+caption, PDF, áudio (como MENSAGEM DE VOZ, não arquivo) e texto com emoji chegaram. Se o áudio chegar como arquivo (contingência NOWEB Core sem convert), registrar e decidir ffmpeg server-side.
+- [ ] **Step 3: DOUBLE confirmation of receipt** — (1) SQL: outbound messages with `status='sent'`, `external_id` filled in and then `ack>=2` (delivered) via webhook; (2) **Rafael confirms on WhatsApp real** that image+caption, PDF, audio (as VOICE MESSAGE, not file) and text with emoji arrived. If the audio arrives as a file (contingency NOWEB Core without convert), register and decide ffmpeg server-side.
 
-- [ ] **Step 4: UX check** — bolhas outbound renderizam a mídia enviada (gate `media_storage_path` da T3); acks progridem na UI; console limpo; medidas do composer (menu, preview, recorder) por `getBoundingClientRect`.
+- [ ] **Step 4: UX check** — outbound bubbles render the sent media (gate `media_storage_path` from T3); acks progress in UI; clean console; composer measures (menu, preview, recorder) by `getBoundingClientRect`.
 
-- [ ] **Step 5: Suíte final + HANDOFF + commit** — `npm run typecheck` + `npm run lint` + `npx vitest run` verdes; HANDOFF atualizado (Onda 2 → status + provas + contingência de voz) e commitado.
+- [ ] **Step 5: Final suite + HANDOFF + commit** — `npm run typecheck` + `npm run lint` + `npx vitest run` greens; HANDOFF updated (Wave 2 → status + evidence + voice contingency) and committed.
 
 ---
 
-## Self-review (feito na escrita)
+## Self-review (performed while writing)
 
-- **Cobertura do spec (Onda 2):** botão "+" com preview/caption (T3), gravação PTT (T4), emoji picker lazy (T5), `WahaClient` com sendImage/sendVideo/sendFile/sendVoice e handler deixando de descartar mídia (T2), upload storage-first com URL ao WAHA (T1+T2), normalização outbound = mesma costura Meta (storage_path+mime). Forward note da Onda 1 (gate `hasMedia`) fechada na T3.
-- **Sem placeholders:** código/comandos/expected concretos em todos os steps.
-- **Consistência:** `UploadedMedia.kind` (T1/T3) = `MessageKind` (T1); `wahaSendPlanFor(kind|type, …)` usa os mesmos valores do `messageTypeSchema`; `useUploadMedia` retorna exatamente o shape que T3/T4 consomem; aria-labels dos testes batem com os componentes.
+- **Spec coverage (Wave 2):** "+" button with preview/caption (T3), PTT recording (T4), lazy emoji picker (T5), `WahaClient` with sendImage/sendVideo/sendFile/sendVoice and handler no longer discarding media (T2), storage-first upload with URL to WAHA (T1+T2), outbound normalization = same seam Meta (storage_path+mime). Forward note of Wave 1 (gate `hasMedia`) closed at T3.
+- **No placeholders:** concrete code/commands/expected in all steps.
+- **Consistency:** `UploadedMedia.kind` (T1/T3) = `MessageKind` (T1); `wahaSendPlanFor(kind|type, …)` uses the same values as `messageTypeSchema`; `useUploadMedia` returns exactly the shape that T3/T4 consume; aria-labels of the tests match the components.

@@ -1,14 +1,14 @@
-/** ENDEREÇO NO MEIO DO TEXTO — o que é link e o que é texto (#4576). */
 
-/** Um pedaço do texto: literal, ou endereço já com o `href` resolvido. */
+
+
 export interface ParteDoTexto {
-  /** Exatamente o que estava escrito no corpo — nada é reescrito. */
+
   texto: string;
-  /** Só existe quando o pedaço é endereço aceito (`http:`/`https:`). */
+
   href?: string;
 }
 
-/** TLDs que a forma solta aceita. Lista fechada de propósito (ver cabeçalho). */
+
 const TLDS = [
   "com\\.br",
   "net\\.br",
@@ -46,95 +46,92 @@ const TLDS = [
   "xyz",
 ].join("|");
 
-/** Candidato a endereço. As três alternativas estão em ordem de especificidade: */
-const CANDIDATO = new RegExp(
+
+const CANDIDATE = new RegExp(
   `(?:https?:\\/\\/|www\\.)[^\\s<>"'\`]+` +
     `|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+(?:${TLDS})(?![a-z0-9.-])` +
     `(?:[/?#][^\\s<>"'\`]*)?`,
   "gi",
 );
 
-/** Letra, número ou caractere de URL imediatamente antes: não é início de link. */
-const COLA_NA_FRENTE = /[\p{L}\p{N}_@/.-]/u;
 
-/** Pontuação que fecha a frase e não faz parte do endereço. */
-const PONTUACAO_FINAL = ".,;:!?…\"'”’»";
+const PREPEND_IN_FRONT = /[\p{L}\p{N}_@/.-]/u;
 
-/** Par de fechamento → abertura correspondente (parêntese balanceado fica). */
-const PARES: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
 
-function contar(texto: string, alvo: string): number {
+const SCORE_FINAL = ".,;:!?…\"'”’»";
+
+
+const PAIRS: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
+
+function count(text: string, target: string): number {
   let total = 0;
-  for (const c of texto) if (c === alvo) total++;
+  for (const c of text) if (c === target) total++;
   return total;
 }
 
-/** Devolve o endereço sem a pontuação que pertence à FRASE, não a ele: */
-function semPontuacaoDaFrase(bruto: string): string {
-  let fim = bruto.length;
-  while (fim > 0) {
-    const ultimo = bruto[fim - 1]!;
-    if (PONTUACAO_FINAL.includes(ultimo)) {
-      fim--;
+
+function withoutScoreOfPhrase(raw: string): string {
+  let end = raw.length;
+  while (end > 0) {
+    const last = raw[end - 1]!;
+    if (SCORE_FINAL.includes(last)) {
+      end--;
       continue;
     }
-    const abre = PARES[ultimo];
-    if (abre) {
-      const dentro = bruto.slice(0, fim);
-      if (contar(dentro, ultimo) > contar(dentro, abre)) {
-        fim--;
+    const opens = PAIRS[last];
+    if (opens) {
+      const inside = raw.slice(0, end);
+      if (count(inside, last) > count(inside, opens)) {
+        end--;
         continue;
       }
     }
     break;
   }
-  return bruto.slice(0, fim);
+  return raw.slice(0, end);
 }
 
-/** `href` do endereço, ou `null` quando ele não é navegável. */
-export function hrefDoEndereco(endereco: string): string | null {
-  const comEsquema =
-    /^(?:www\.|[a-z0-9-]+\.)/i.test(endereco) && !/^https?:\/\//i.test(endereco)
-      ? `https://${endereco}`
-      : endereco;
+
+export function hrefDoEndereco(address: string): string | null {
+  const withSchema =
+    /^(?:www\.|[a-z0-9-]+\.)/i.test(address) && !/^https?:\/\//i.test(address)
+      ? `https://${address}`
+      : address;
   let url: URL;
   try {
-    url = new URL(comEsquema);
+    url = new URL(withSchema);
   } catch {
     return null;
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-  // `https://` sozinho, `https://` + espaço: host sem ponto não é endereço.
+
   if (!url.hostname.includes(".") || url.hostname.startsWith(".") || url.hostname.endsWith(".")) {
     return null;
   }
-  return comEsquema;
+  return withSchema;
 }
 
-/**
- * Parte o texto em pedaços de texto e endereços. O que não é endereço sai
- * intacto e na ordem original;
- */
-export function partesComLinks(texto: string): ParteDoTexto[] {
-  if (!texto) return [];
-  const partes: ParteDoTexto[] = [];
+
+export function partesComLinks(text: string): ParteDoTexto[] {
+  if (!text) return [];
+  const parts: ParteDoTexto[] = [];
   let cursor = 0;
 
-  for (const achado of texto.matchAll(CANDIDATO)) {
-    const inicio = achado.index ?? 0;
-    const antes = inicio > 0 ? texto[inicio - 1]! : "";
-    // Endereço colado a uma palavra (`xhttps://…`) é texto, não link.
-    if (antes && COLA_NA_FRENTE.test(antes)) continue;
+  for (const found of text.matchAll(CANDIDATE)) {
+    const start = found.index ?? 0;
+    const before = start > 0 ? text[start - 1]! : "";
 
-    const endereco = semPontuacaoDaFrase(achado[0]);
-    const href = hrefDoEndereco(endereco);
+    if (before && PREPEND_IN_FRONT.test(before)) continue;
+
+    const address = withoutScoreOfPhrase(found[0]);
+    const href = hrefDoEndereco(address);
     if (!href) continue;
 
-    if (inicio > cursor) partes.push({ texto: texto.slice(cursor, inicio) });
-    partes.push({ texto: endereco, href });
-    cursor = inicio + endereco.length;
+    if (start > cursor) parts.push({ texto: text.slice(cursor, start) });
+    parts.push({ texto: address, href });
+    cursor = start + address.length;
   }
 
-  if (cursor < texto.length) partes.push({ texto: texto.slice(cursor) });
-  return partes;
+  if (cursor < text.length) parts.push({ texto: text.slice(cursor) });
+  return parts;
 }

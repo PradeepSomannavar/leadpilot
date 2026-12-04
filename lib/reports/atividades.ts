@@ -1,4 +1,3 @@
-/** O RELATÓRIO DE ATIVIDADES — a leitura do barramento no eixo do PERÍODO. */
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import type { PipelineVocabulary } from "@/lib/kanban/types";
 import { resolveVocabulary } from "@/lib/kanban/vocabulary";
@@ -9,8 +8,6 @@ import {
   type ActivityActorShape,
 } from "@/lib/leads/activity-vocabulary";
 
-// O que `fn_activity_report` devolve (migration 0215) — identificadores, nunca
-// nomes:
 
 export interface AtorBruto {
   actor_kind: string | null;
@@ -54,9 +51,7 @@ export interface RelatorioBruto {
   items_truncated: boolean;
 }
 
-// O que a tela consome
 
-/** As três ORIGENS do trabalho, e por que são três e não cinco. */
 export interface ResumoPorOrigem {
   pessoas: number;
   agentes: number;
@@ -64,7 +59,6 @@ export interface ResumoPorOrigem {
 }
 
 export interface LinhaDeAtor {
-  /** Estável para `key` de lista: a mesma tripla que o SQL agrupou. */
   chave: string;
   nome: string;
   actorKind: string | null;
@@ -72,7 +66,6 @@ export interface LinhaDeAtor {
   userId: string | null;
   agentId: string | null;
   quantidade: number;
-  /** 0–100, já arredondado — a barra não recalcula nem inventa denominador. */
   fatia: number;
 }
 
@@ -85,7 +78,6 @@ export interface LinhaDeTipo {
 
 export interface LinhaDoDia {
   data: string;
-  /** "03/09" — dia e mês, que é o que cabe embaixo de uma barra. */
   rotulo: string;
   quantidade: number;
 }
@@ -111,13 +103,10 @@ export interface RelatorioDeAtividades {
   tipos: LinhaDeTipo[];
   dias: LinhaDoDia[];
   atividades: LinhaDeAtividade[];
-  /** A lista foi cortada — sem isto um período movimentado pareceria calmo. */
   truncado: boolean;
-  /** Como esta organização chama um negócio (do `vocabulary` do funil). */
   vocabulario: Required<PipelineVocabulary>;
 }
 
-/** Nomes que a rota resolveu: id → como a pessoa/agente se chama. */
 export interface NomesConhecidos {
   usuarios: Record<string, string | null>;
   agentes: Record<string, string | null>;
@@ -126,46 +115,32 @@ export interface NomesConhecidos {
 export interface ContextoDoRelatorio {
   nomes: NomesConhecidos;
   vocabulary: PipelineVocabulary | null | undefined;
-  /** Tradutor da interface. Identidade por padrão — a função é pura. */
-  t?: (texto: string) => string;
+  t?: (text: string) => string;
 }
 
-function fatiaDe(quantidade: number, total: number): number {
+function sliceOf(quantity: number, total: number): number {
   if (total <= 0) return 0;
-  return Math.round((quantidade / total) * 100);
+  return Math.round((quantity / total) * 100);
 }
 
-/**
- * Uma PESSOA é `user`. Um AGENTE é `ai`. Todo o resto — `system`, `rule`,
- * `contact`, e o `null` de linhas anteriores à migration 0071 — é automático …
- */
-function origemDoAtor(actorKind: string | null): keyof ResumoPorOrigem {
+function sourceOfActor(actorKind: string | null): keyof ResumoPorOrigem {
   if (actorKind === "user") return "pessoas";
   if (actorKind === "ai") return "agentes";
   return "automatico";
 }
 
-/** "2026-09-03" → "03/09". Sem `new Date`: a string já vem no fuso do leitor. */
 export function rotuloDoDia(iso: string): string {
-  const partes = iso.split("-");
-  if (partes.length !== 3) return iso;
-  return `${partes[2]}/${partes[1]}`;
+  const parts = iso.split("-");
+  if (parts.length !== 3) return iso;
+  return `${parts[2]}/${parts[1]}`;
 }
 
-/**
- * A janela do período, semiaberta [de, até). `dias` conta para TRÁS a partir de
- * `agora` — o relatório responde "esta semana", não "de tal dia a tal dia", e …
- */
-export function janelaDoPeriodo(dias: number, agora: Date): { de: Date; ate: Date } {
-  const ate = new Date(agora.getTime());
-  const de = new Date(ate.getTime() - dias * 24 * 60 * 60 * 1000);
-  return { de, ate };
+export function janelaDoPeriodo(days: number, now: Date): { de: Date; ate: Date } {
+  const until = new Date(now.getTime());
+  const of = new Date(until.getTime() - days * 24 * 60 * 60 * 1000);
+  return { de: of, ate: until };
 }
 
-/**
- * Fuso do navegador é entrada externa e vai para dentro de uma função SQL que
- * levanta exceção com nome inválido. Recusar aqui é mais barato que 500 lá.
- */
 export function fusoValido(tz: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: tz });
@@ -176,18 +151,18 @@ export function fusoValido(tz: string): boolean {
 }
 
 export function montarRelatorio(
-  bruto: RelatorioBruto,
+  raw: RelatorioBruto,
   ctx: ContextoDoRelatorio,
 ): RelatorioDeAtividades {
-  const t = ctx.t ?? ((texto: string) => texto);
-  const vocabulario = resolveVocabulary(ctx.vocabulary);
+  const t = ctx.t ?? ((textLocal: string) => textLocal);
+  const vocabularyLocal = resolveVocabulary(ctx.vocabulary);
 
-  const resumo: ResumoPorOrigem = { pessoas: 0, agentes: 0, automatico: 0 };
-  for (const a of bruto.by_actor) {
-    resumo[origemDoAtor(a.actor_kind)] += a.count;
+  const summary: ResumoPorOrigem = { pessoas: 0, agentes: 0, automatico: 0 };
+  for (const a of raw.by_actor) {
+    summary[sourceOfActor(a.actor_kind)] += a.count;
   }
 
-  const nomeDoAtor = (
+  const nameOfActor = (
     actorKind: string | null,
     userId: string | null,
     agentId: string | null,
@@ -201,43 +176,41 @@ export function montarRelatorio(
       t,
     );
 
-  const atores: LinhaDeAtor[] = bruto.by_actor.map((a) => ({
+  const actors: LinhaDeAtor[] = raw.by_actor.map((a) => ({
     chave: `${a.actor_kind ?? "-"}:${a.user_id ?? "-"}:${a.agent_id ?? "-"}`,
-    nome: nomeDoAtor(a.actor_kind, a.user_id, a.agent_id),
+    nome: nameOfActor(a.actor_kind, a.user_id, a.agent_id),
     actorKind: a.actor_kind,
     forma: actorShape(a.actor_kind),
     userId: a.user_id,
     agentId: a.agent_id,
     quantidade: a.count,
-    fatia: fatiaDe(a.count, bruto.total),
+    fatia: sliceOf(a.count, raw.total),
   }));
 
-  const tipos: LinhaDeTipo[] = bruto.by_type.map((tp) => ({
+  const types: LinhaDeTipo[] = raw.by_type.map((tp) => ({
     type: tp.type,
     rotulo: t(activityLabel(tp.type)),
     quantidade: tp.count,
-    fatia: fatiaDe(tp.count, bruto.total),
+    fatia: sliceOf(tp.count, raw.total),
   }));
 
-  const dias: LinhaDoDia[] = bruto.daily.map((d) => ({
+  const daysLocal: LinhaDoDia[] = raw.daily.map((d) => ({
     data: d.date,
     rotulo: rotuloDoDia(d.date),
     quantidade: d.count,
   }));
 
-  const atividades: LinhaDeAtividade[] = bruto.items.map((i) => ({
+  const activities: LinhaDeAtividade[] = raw.items.map((i) => ({
     id: i.id,
     type: i.type,
     rotulo: t(activityLabel(i.type)),
     quando: i.performed_at,
-    atorNome: nomeDoAtor(i.actor_kind, i.user_id, i.agent_id),
+    atorNome: nameOfActor(i.actor_kind, i.user_id, i.agent_id),
     atorForma: actorShape(i.actor_kind),
     motivo: i.reason,
     negocioId: i.lead_id,
     negocioTitulo: i.lead_title,
     contatoId: i.contact_id,
-    // Sem contato vinculado a linha não inventa um rótulo: `rotuloDoContato`
-    // devolveria "Sem nome", que afirmaria existir alguém ali.
     contatoNome: i.contact_id
       ? rotuloDoContato({
           display_name: i.contact_display_name,
@@ -248,13 +221,13 @@ export function montarRelatorio(
   }));
 
   return {
-    total: bruto.total,
-    resumo,
-    atores,
-    tipos,
-    dias,
-    atividades,
-    truncado: bruto.items_truncated,
-    vocabulario,
+    total: raw.total,
+    resumo: summary,
+     atores: actors,
+    tipos: types,
+    dias: daysLocal,
+    atividades: activities,
+    truncado: raw.items_truncated,
+    vocabulario: vocabularyLocal,
   };
 }

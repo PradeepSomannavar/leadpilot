@@ -18,47 +18,40 @@ import { Input } from "@/components/ui/input";
 
 interface Props {
   open: boolean;
-  onOpenChange: (aberto: boolean) => void;
-  /** As conversas já carregadas na inbox — o universo de destinos oferecidos. */
+  onOpenChange: (openLocal: boolean) => void;
   conversas: ConversationWithContact[];
-  /** A conversa atual: encaminhar para ela mesma não faz sentido, então some. */
   conversationIdAtual: string | null;
   enviando: boolean;
   onEscolher: (conversationId: string) => void;
 }
 
-/** A escolha do DESTINO do encaminhamento (#2835). */
 export function EncaminharDialog({
   open,
   onOpenChange,
-  conversas,
-  conversationIdAtual,
-  enviando,
-  onEscolher,
+  conversas: conversations,
+  conversationIdAtual: conversationIdCurrent,
+  enviando: sending,
+  onEscolher: onChoose,
 }: Props) {
   const t = useT();
-  const [busca, setBusca] = useState("");
+  const [search, setSearch] = useState("");
 
-  const destinos = useMemo(() => {
-    const todos = conversas
-      .filter((c) => c.id !== conversationIdAtual)
+  const destinations = useMemo(() => {
+    const all = conversations
+      .filter((c) => c.id !== conversationIdCurrent)
       .map((c) => ({
         id: c.id,
-        // O rótulo vem da decisão central (`rotuloDoContato`) — nome de gente,
-        // depois telefone, depois "Sem nome". É a MESMA régua da lista;
         rotulo: rotuloDoContato(c.contacts, t),
       }));
-    // A busca ignora caixa E acento (#4072): `joao` acha "João".
-    return filtrarDestinos(todos, busca);
-  }, [conversas, conversationIdAtual, busca, t]);
+    return filtrarDestinos(all, search);
+  }, [conversations, conversationIdCurrent, search, t]);
 
   return (
     <Dialog
       open={open}
-      onOpenChange={(aberto) => {
-        // Fechar zera a busca: reabrir noutra mensagem sem a lupa antiga.
-        if (!aberto) setBusca("");
-        onOpenChange(aberto);
+      onOpenChange={(openLocal2) => {
+        if (!openLocal2) setSearch("");
+        onOpenChange(openLocal2);
       }}
     >
       <DialogContent className="sm:max-w-md">
@@ -70,33 +63,33 @@ export function EncaminharDialog({
         <Input
           aria-label={t("Search conversation")}
           placeholder={t("Search conversation")}
-          value={busca}
-          onChange={(evento) => setBusca(evento.target.value)}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
         />
 
         <div className="max-h-72 space-y-1 overflow-y-auto py-1">
-          {destinos.length === 0 ? (
+          {destinations.length === 0 ? (
             <p className="px-1 py-6 text-center text-sm text-muted-foreground">
               {t("No conversation found.")}
             </p>
           ) : (
-            destinos.map((destino) => (
+            destinations.map((destination) => (
               <Button
-                key={destino.id}
+                key={destination.id}
                 type="button"
                 variant="ghost"
-                disabled={enviando}
-                onClick={() => onEscolher(destino.id)}
+                disabled={sending}
+                onClick={() => onChoose(destination.id)}
                 className="w-full justify-start truncate font-normal"
               >
-                {destino.rotulo}
+                {destination.rotulo}
               </Button>
             ))
           )}
         </div>
 
         <DialogFooter>
-          <Button type="button" variant="ghost" disabled={enviando} onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="ghost" disabled={sending} onClick={() => onOpenChange(false)}>
             {t("Cancel")}
           </Button>
         </DialogFooter>

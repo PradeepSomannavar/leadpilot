@@ -5,29 +5,29 @@ import { FaixaDaCobranca } from "@/components/cobranca/FaixaDaCobranca";
 
 afterEach(cleanup);
 
-const atraso = (link: string) => ({ tipo: "atraso" as const, desde: "2026-10-01T12:00:00Z", link });
+const delay = (link: string) => ({ tipo: "atraso" as const, desde: "2026-10-01T12:00:00Z", link });
 
-describe("FaixaDaCobranca — o link de pagamento só vira href se for https", () => {
-  it("⭐ https válido: o botão aponta para a fatura", () => {
-    render(<FaixaDaCobranca faixa={atraso("https://invoice.example.com/i/x")} />);
+describe("FaixaDaCobranca — the payment link only becomes an href if it is https", () => {
+  it("⭐ Valid https: button points to the invoice", () => {
+    render(<FaixaDaCobranca faixa={delay("https://invoice.example.com/i/x")} />);
     expect(screen.getByRole("link", { name: "Pay now" }).getAttribute("href")).toBe("https://invoice.example.com/i/x");
   });
 
-  it("⭐ javascript: nunca vira href; cai no painel do plano", () => {
-    render(<FaixaDaCobranca faixa={atraso("javascript:alert(1)")} />);
+  it("⭐ javascript: never becomes href; falls into the plan panel", () => {
+    render(<FaixaDaCobranca faixa={delay("javascript:alert(1)")} />);
     expect(screen.getByRole("link", { name: "Pay now" }).getAttribute("href")).toBe("/app/settings/billing");
   });
 });
 
-describe("FaixaDaCobranca — a data sai no fuso da empresa, não no do servidor", () => {
-  // O Asaas grava o fim do período pago como fim do dia em São Paulo (02:59:59Z do dia seguinte).
-  const fim = { tipo: "cancelamento" as const, ate: "2026-11-10T02:59:59Z" };
-  it("⭐ 02:59:59Z de 10/11 é 09/11 em São Paulo, igual ao painel", () => {
-    render(<FaixaDaCobranca faixa={fim} fuso="America/Sao_Paulo" />);
+describe("FaixaDaCobranca — the date is in the company's time zone, not the server's time zone", () => {
+
+  const end = { tipo: "cancelamento" as const, ate: "2026-11-10T02:59:59Z" };
+  it("⭐ 02:59:59Z on 10/11 is 09/11 in São Paulo, same as the panel", () => {
+    render(<FaixaDaCobranca faixa={end} fuso="America/Sao_Paulo" />);
     expect(screen.getByText("Your subscription ends on 11/09.")).toBeTruthy();
   });
-  it("sem fuso cai no de São Paulo (não no UTC do servidor)", () => {
-    render(<FaixaDaCobranca faixa={fim} />);
+  it("no time zone falls into São Paulo (not the server's UTC)", () => {
+    render(<FaixaDaCobranca faixa={end} />);
     expect(screen.getByText("Your subscription ends on 11/09.")).toBeTruthy();
   });
 });

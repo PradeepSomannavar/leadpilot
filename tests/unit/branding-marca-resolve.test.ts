@@ -14,19 +14,19 @@ import {
   FORMATO_ATUAL,
 } from "@/lib/branding/schema";
 
-const REGUA = REGUA_DO_PRODUTO;
+const RULE = REGUA_DO_PRODUTO;
 
-/** Envelope da versão de hoje, com os campos que o teste quiser trocar. */
+
 const envelope = (patch: Record<string, unknown> = {}) => ({
   ...envelopeDeSemente("#2563eb"),
   ...patch,
 });
 
-const codigos = (m: { motivos: readonly { codigo: string }[] }) =>
+const codes = (m: { motivos: readonly { codigo: string }[] }) =>
   m.motivos.map((x) => x.codigo);
 
-describe("envelope — a forma do que se grava", () => {
-  it("guarda ENTRADA e nunca saída", () => {
+describe("envelope — the shape of what is recorded", () => {
+  it("guard INPUT and never EXIT", () => {
     expect(Object.keys(envelopeDeSemente("#2563eb")).sort()).toEqual([
       "algo",
       "format",
@@ -35,27 +35,27 @@ describe("envelope — a forma do que se grava", () => {
     ]);
   });
 
-  it("normaliza o hex ao montar", () => {
+  it("normalizes hex when mounting", () => {
     expect(envelopeDeSemente("#ABC").semente_hex).toBe("#aabbcc");
     expect(envelopeDeSemente("  #2563EB  ").semente_hex).toBe("#2563eb");
   });
 
-  it("não lança ao montar a partir de lixo — quem recusa é o resolvedor", () => {
-    // `normalizarHex` LANÇA de propósito (rampa.ts), e esta função roda no
-    // caminho de render do layout. Montar tem de ser total.
+  it("does not launch when assembling from garbage — the resolver is the one who refuses", () => {
+
+
     expect(() => envelopeDeSemente("nao-e-hex")).not.toThrow();
     expect(envelopeDeSemente("nao-e-hex").semente_hex).toBe("nao-e-hex");
   });
 
-  it("aceita chave desconhecida em vez de lançar (o `.catchall`)", () => {
-    const lido = esquemaDaCorDaMarca.safeParse(
+  it("accept unknown key instead of throwing (the `.catchall`)", () => {
+    const read = esquemaDaCorDaMarca.safeParse(
       envelope({ campo_do_futuro: { qualquer: "coisa" } }),
     );
-    expect(lido.success).toBe(true);
+    expect(read.success).toBe(true);
   });
 });
 
-describe("resolvedor — nunca lança", () => {
+describe("resolver — never throws", () => {
   const hostis: unknown[] = [
     undefined,
     null,
@@ -75,165 +75,165 @@ describe("resolvedor — nunca lança", () => {
   ];
 
   it.each(hostis.map((v, i) => [i, v] as const))(
-    "entrada hostil #%i devolve marca válida em vez de exceção",
-    (_i, cor) => {
-      const marca = resolverMarca([{ origem: "teste", cor }], REGUA);
-      expect(typeof marca.name).toBe("string");
-      expect(marca.name.length).toBeGreaterThan(0);
+    "hostile input #%i returns valid tag instead of exception",
+    (iLocal, color) => {
+      const brand = resolverMarca([{ origem: "teste", cor: color }], RULE);
+      expect(typeof brand.name).toBe("string");
+      expect(brand.name.length).toBeGreaterThan(0);
     },
   );
 
-  it("uma semente que não é hex vira motivo, não exceção", () => {
-    const marca = resolverMarca([{ origem: "teste", cor: envelope({ semente_hex: "roxo" }) }], REGUA);
-    expect(marca.cor).toBeNull();
-    expect(codigos(marca)).toEqual(["semente_invalida"]);
+  it("a seed that is not a hex becomes a reason, not an exception", () => {
+    const brand = resolverMarca([{ origem: "teste", cor: envelope({ semente_hex: "roxo" }) }], RULE);
+    expect(brand.cor).toBeNull();
+    expect(codes(brand)).toEqual(["semente_invalida"]);
   });
 
-  it("distingue semente inválida de envelope malformado", () => {
-    const semCampo = resolverMarca(
+  it("distinguishes invalid seed from malformed envelope", () => {
+    const withoutField = resolverMarca(
       [{ origem: "teste", cor: { algo: 1, semente_hex: "#2563eb" } }],
-      REGUA,
+      RULE,
     );
-    expect(codigos(semCampo)).toEqual(["envelope_malformado"]);
-    expect(semCampo.motivos[0]?.detalhe).toContain("format");
+    expect(codes(withoutField)).toEqual(["envelope_malformado"]);
+    expect(withoutField.motivos[0]?.detalhe).toContain("format");
 
-    const ausente = resolverMarca([{ origem: "teste", cor: { format: 1, algo: 1 } }], REGUA);
-    expect(codigos(ausente)).toEqual(["envelope_malformado"]);
+    const ausente = resolverMarca([{ origem: "teste", cor: { format: 1, algo: 1 } }], RULE);
+    expect(codes(ausente)).toEqual(["envelope_malformado"]);
     expect(ausente.motivos[0]?.detalhe).toContain("semente_hex");
 
-    const tipoErrado = resolverMarca(
+    const typeWrong = resolverMarca(
       [{ origem: "teste", cor: envelope({ semente_hex: 42 }) }],
-      REGUA,
+      RULE,
     );
-    expect(codigos(tipoErrado)).toEqual(["envelope_malformado"]);
+    expect(codes(typeWrong)).toEqual(["envelope_malformado"]);
 
-    const corErrada = resolverMarca(
+    const colorWrong = resolverMarca(
       [{ origem: "teste", cor: envelope({ semente_hex: "#zzz" }) }],
-      REGUA,
+      RULE,
     );
-    expect(codigos(corErrada)).toEqual(["semente_invalida"]);
+    expect(codes(colorWrong)).toEqual(["semente_invalida"]);
   });
 });
 
-describe("skew de versão — código de hoje sobre dado de amanhã", () => {
-  it("`algo` desconhecido continua pintando, porque o que se grava é ENTRADA", () => {
-    // O caso do rollback, escrito como o `update.sh` o produz: a versão nova
-    // gravou com outro gerador e um campo que esta versão não conhece.
-    const cor = {
+describe("version skew — today's code over tomorrow's data", () => {
+  it("`algo` unknown continues painting, because what is recorded is ENTRANCE", () => {
+
+
+    const color = {
       format: FORMATO_ATUAL,
       algo: 99,
       semente_hex: "#2563eb",
       papel_da_semente: "accent",
       contraste_alvo: { texto: 4.5 },
     };
-    const marca = resolverMarca([{ origem: "futuro", cor }], REGUA);
+    const brand = resolverMarca([{ origem: "futuro", cor: color }], RULE);
 
-    // `not.toBeNull()` num optional chaining passa com `undefined` — asserção
-    // que não distingue "derivou" de "nem chegou lá". Aqui o valor é concreto.
-    expect(marca.cor?.derivada?.origemDaRampa).toBe("semente");
-    expect(marca.cor?.semente).toBe("#2563eb");
-    expect(marca.cor?.derivada?.rampa).toHaveLength(11);
-    expect(codigos(marca)).toContain("algoritmo_desconhecido");
-    // Derivou com o algoritmo DESTA versão — é isso que faz uma correção de
-    // contraste alcançar quem configurou antes dela existir.
-    expect(marca.motivos.find((m) => m.codigo === "algoritmo_desconhecido")?.detalhe).toContain(
+
+
+    expect(brand.cor?.derivada?.origemDaRampa).toBe("semente");
+    expect(brand.cor?.semente).toBe("#2563eb");
+    expect(brand.cor?.derivada?.rampa).toHaveLength(11);
+    expect(codes(brand)).toContain("algoritmo_desconhecido");
+
+
+    expect(brand.motivos.find((m) => m.codigo === "algoritmo_desconhecido")?.detalhe).toContain(
       String(ALGORITMO_ATUAL),
     );
   });
 
-  it("`format` desconhecido cai no padrão do produto, sem lançar", () => {
-    const marca = resolverMarca([{ origem: "futuro", cor: envelope({ format: 99 }) }], REGUA);
-    expect(marca.cor).toBeNull();
-    expect(codigos(marca)).toEqual(["formato_desconhecido"]);
+  it("`format` unknown falls into product standard, without launching", () => {
+    const brand = resolverMarca([{ origem: "futuro", cor: envelope({ format: 99 }) }], RULE);
+    expect(brand.cor).toBeNull();
+    expect(codes(brand)).toEqual(["formato_desconhecido"]);
   });
 
-  it("papel desconhecido não pinta, mas mantém a identidade", () => {
-    const marca = resolverMarca(
+  it("unknown paper does not paint, but maintains its identity", () => {
+    const brand = resolverMarca(
       [{ origem: "futuro", cor: envelope({ papel_da_semente: "so_no_email" }) }],
-      REGUA,
+      RULE,
     );
-    expect(marca.cor?.derivada).toBeNull();
-    expect(marca.cor?.semente).toBe("#2563eb");
-    expect(codigos(marca)).toEqual(["papel_desconhecido"]);
+    expect(brand.cor?.derivada).toBeNull();
+    expect(brand.cor?.semente).toBe("#2563eb");
+    expect(codes(brand)).toEqual(["papel_desconhecido"]);
   });
 
-  it("papel `marca` é identidade sem pintar a interface", () => {
-    const marca = resolverMarca(
+  it("paper `marca` is identity without painting the interface", () => {
+    const brand = resolverMarca(
       [{ origem: "env", cor: envelopeDeSemente("#2563eb", "marca") }],
-      REGUA,
+      RULE,
     );
-    expect(marca.cor?.derivada).toBeNull();
-    expect(codigos(marca)).toEqual(["papel_nao_pinta"]);
+    expect(brand.cor?.derivada).toBeNull();
+    expect(codes(brand)).toEqual(["papel_nao_pinta"]);
   });
 });
 
-describe("precedência POR CAMPO", () => {
-  const organizacao: CamadaDeMarca = {
+describe("precedence BY FIELD", () => {
+  const organization: CamadaDeMarca = {
     origem: "organizacao",
     logoUrl: "https://cdn.exemplo.com/org.svg",
   };
-  const ambiente: CamadaDeMarca = camadaDoAmbiente({
+  const environment: CamadaDeMarca = camadaDoAmbiente({
     APP_NAME: "Revenda XPTO",
     APP_LOGO_URL: "https://cdn.exemplo.com/revenda.svg",
     APP_ACCENT_HEX: "#2563eb",
   });
 
-  it("quem define só o logo mantém o nome da camada de baixo", () => {
-    const marca = resolverMarca([organizacao, ambiente], REGUA);
-    expect(marca.logoUrl).toBe("https://cdn.exemplo.com/org.svg");
-    expect(marca.name).toBe("Revenda XPTO");
-    expect(marca.origens).toEqual({ nome: "env", logoUrl: "organizacao", cor: "env" });
+  it("whoever defines only the logo keeps the name of the layer below", () => {
+    const brand = resolverMarca([organization, environment], RULE);
+    expect(brand.logoUrl).toBe("https://cdn.exemplo.com/org.svg");
+    expect(brand.name).toBe("Revenda XPTO");
+    expect(brand.origens).toEqual({ nome: "env", logoUrl: "organizacao", cor: "env" });
   });
 
-  it("campo vazio não conta como definido", () => {
-    // `install.sh` grava a chave declarada e vazia quando o operador não
-    // responde. Tratar "" como definido apagaria a marca da camada de baixo.
-    const vazia: CamadaDeMarca = { origem: "organizacao", nome: "   ", logoUrl: "" };
-    const marca = resolverMarca([vazia, ambiente], REGUA);
-    expect(marca.name).toBe("Revenda XPTO");
-    expect(marca.origens.logoUrl).toBe("env");
+  it("empty field does not count as defined", () => {
+
+
+    const empty: CamadaDeMarca = { origem: "organizacao", nome: "   ", logoUrl: "" };
+    const brand = resolverMarca([empty, environment], RULE);
+    expect(brand.name).toBe("Revenda XPTO");
+    expect(brand.origens.logoUrl).toBe("env");
   });
 
-  it("cor quebrada em cima cai na cor válida de baixo, não na do produto", () => {
-    // Numa instalação de revendedor, uma organização que grava lixo tem de cair
-    // na marca do revendedor — cair na NOSSA seria trocar o dono da tela.
+  it("broken color at the top falls into the valid color below, not the product", () => {
+
+
     const quebrada: CamadaDeMarca = { origem: "organizacao", cor: { format: 1 } };
-    const marca = resolverMarca([quebrada, ambiente], REGUA);
-    expect(marca.origens.cor).toBe("env");
-    expect(marca.cor?.semente).toBe("#2563eb");
-    expect(codigos(marca)).toContain("envelope_malformado");
+    const brand = resolverMarca([quebrada, environment], RULE);
+    expect(brand.origens.cor).toBe("env");
+    expect(brand.cor?.semente).toBe("#2563eb");
+    expect(codes(brand)).toContain("envelope_malformado");
   });
 
-  it("sem nenhuma camada, tudo é o padrão do produto", () => {
-    const marca = resolverMarca([], REGUA);
-    expect(marca.name).toBe("DeskcommCRM");
-    expect(marca.cor).toBeNull();
-    expect(marca.origens).toEqual({ nome: "padrao", logoUrl: "padrao", cor: "padrao" });
-    expect(marca.motivos).toEqual([]);
+  it("without any layers, everything is the product standard", () => {
+    const brand = resolverMarca([], RULE);
+    expect(brand.name).toBe("DeskcommCRM");
+    expect(brand.cor).toBeNull();
+    expect(brand.origens).toEqual({ nome: "padrao", logoUrl: "padrao", cor: "padrao" });
+    expect(brand.motivos).toEqual([]);
   });
 });
 
-describe("camada do .env", () => {
-  it("instalação de fábrica não produz motivo nenhum", () => {
-    // Avisar sobre o caso NORMAL é como um log deixa de ser lido. Chave ausente
-    // e chave declarada-e-vazia são os dois estados de fábrica.
-    for (const fonte of [{}, { APP_ACCENT_HEX: "" }, { APP_ACCENT_HEX: "   " }]) {
-      const marca = resolverMarca([camadaDoAmbiente(fonte)], REGUA);
-      expect(marca.cor).toBeNull();
-      expect(marca.motivos).toEqual([]);
+describe(".env layer", () => {
+  it("factory installation produces no reason", () => {
+
+
+    for (const source of [{}, { APP_ACCENT_HEX: "" }, { APP_ACCENT_HEX: "   " }]) {
+      const brand = resolverMarca([camadaDoAmbiente(source)], RULE);
+      expect(brand.cor).toBeNull();
+      expect(brand.motivos).toEqual([]);
     }
   });
 
-  it("campo presente e vazio numa camada que fala de cor VIRA motivo", () => {
-    // Diferente do caso acima: aqui a camada declarou `cor` e mandou nada — é
-    // anomalia de dado (jsonb `{}`), não instalação de fábrica.
-    const marca = resolverMarca([{ origem: "organizacao", cor: {} }], REGUA);
-    expect(codigos(marca)).toEqual(["cor_ausente"]);
+  it("present and empty field on a layer that speaks of color TURNS motif", () => {
+
+
+    const brand = resolverMarca([{ origem: "organizacao", cor: {} }], RULE);
+    expect(codes(brand)).toEqual(["cor_ausente"]);
   });
 
-  it("um hex no .env vira envelope da versão de hoje", () => {
-    const camada = camadaDoAmbiente({ APP_ACCENT_HEX: "#F5C518" });
-    expect(camada.cor).toEqual({
+  it("a hex in the .env becomes the envelope for today's version", () => {
+    const layer = camadaDoAmbiente({ APP_ACCENT_HEX: "#F5C518" });
+    expect(layer.cor).toEqual({
       format: FORMATO_ATUAL,
       algo: ALGORITMO_ATUAL,
       semente_hex: "#f5c518",
@@ -242,42 +242,42 @@ describe("camada do .env", () => {
   });
 });
 
-describe("diagnóstico não vaza identidade", () => {
-  it("nenhum motivo carrega o hex da marca", () => {
+describe("diagnosis does not leak identity", () => {
+  it("no reason carries the brand hex", () => {
     const sementes = ["#f5c518", "#808080", "#0f172a", "#dc2626"];
     for (const hex of sementes) {
-      const marca = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX: hex })], REGUA);
-      expect(marca.motivos.length).toBeGreaterThan(0);
-      for (const m of marca.motivos) {
+      const brand = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX: hex })], RULE);
+      expect(brand.motivos.length).toBeGreaterThan(0);
+      for (const m of brand.motivos) {
         expect(`${m.detalhe} ${m.alvo ?? ""}`).not.toContain(hex);
       }
     }
   });
 });
 
-describe("memoização da derivação", () => {
-  it("duas resoluções da mesma semente reusam o mesmo objeto derivado", () => {
-    const a = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX: "#14b8a6" })], REGUA);
-    const b = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX: "#14b8a6" })], REGUA);
+describe("derivation memoization", () => {
+  it("two resolutions from the same seed reuse the same derived object", () => {
+    const a = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX: "#14b8a6" })], RULE);
+    const b = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX: "#14b8a6" })], RULE);
     expect(a.cor?.derivada).toBe(b.cor?.derivada);
   });
 
-  it("réguas diferentes não compartilham cache", () => {
-    // Cachear só pelo hex devolveria a marca derivada de uma régua ao chamador
-    // de outra — e o preview da fase seguinte usa réguas distintas de propósito.
-    const outra = { ...REGUA, claro: { ...REGUA.claro } };
-    const a = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX: "#4b0082" })], REGUA);
-    const b = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX: "#4b0082" })], outra);
+  it("different rulers do not share cache", () => {
+
+
+    const other = { ...RULE, claro: { ...RULE.claro } };
+    const a = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX: "#4b0082" })], RULE);
+    const b = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX: "#4b0082" })], other);
     expect(a.cor?.derivada).not.toBe(b.cor?.derivada);
     expect(a.cor?.derivada).toEqual(b.cor?.derivada);
   });
 
-  it("o cache devolve o mesmo que a derivação direta (não uma cópia velha)", () => {
-    const direto = derivarMarca("#7c3aed", REGUA);
-    const pelaCamada = resolverMarca(
+  it("cache returns the same as direct derivation (not an old copy)", () => {
+    const direct = derivarMarca("#7c3aed", RULE);
+    const byLayer = resolverMarca(
       [camadaDoAmbiente({ APP_ACCENT_HEX: "#7c3aed" })],
-      REGUA,
+      RULE,
     );
-    expect(pelaCamada.cor?.derivada).toEqual(direto);
+    expect(byLayer.cor?.derivada).toEqual(direct);
   });
 });

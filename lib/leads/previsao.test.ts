@@ -8,7 +8,7 @@ import {
   type LeadDaPrevisao,
 } from "@/lib/leads/previsao";
 
-const etapaDe = (
+const stageOf = (
   id: string,
   extra: Partial<EtapaDaPrevisao> = {},
 ): EtapaDaPrevisao => ({
@@ -20,7 +20,7 @@ const etapaDe = (
   ...extra,
 });
 
-const leadDe = (id: string, extra: Partial<LeadDaPrevisao> = {}): LeadDaPrevisao => ({
+const leadOf = (id: string, extra: Partial<LeadDaPrevisao> = {}): LeadDaPrevisao => ({
   id,
   stage_id: "qualificada",
   status: "open",
@@ -30,61 +30,61 @@ const leadDe = (id: string, extra: Partial<LeadDaPrevisao> = {}): LeadDaPrevisao
   ...extra,
 });
 
-const balde = (moeda: string, bruto: number, ponderado: number, n: number) => ({
-  moeda,
-  bruto_cents: bruto,
-  ponderado_cents: ponderado,
+const bucket = (currency: string, raw: number, weighted: number, n: number) => ({
+  moeda: currency,
+  bruto_cents: raw,
+  ponderado_cents: weighted,
   n,
-  unico: { bruto_cents: bruto, ponderado_cents: ponderado },
+  unico: { bruto_cents: raw, ponderado_cents: weighted },
   recorrente_mensal: { bruto_cents: 0, ponderado_cents: 0 },
 });
 
-/** O mesmo balde quando há mensalidade nova na conta. */
-const baldeComMensalidade = (
-  moeda: string,
-  bruto: number,
-  ponderado: number,
+
+const bucketWithMonthlyFee = (
+  currency: string,
+  raw: number,
+  weighted: number,
   n: number,
-  mensalBruto: number,
-  mensalPonderado: number,
+  monthlyRaw: number,
+  monthlyWeighted: number,
 ) => ({
-  ...balde(moeda, bruto, ponderado, n),
-  recorrente_mensal: { bruto_cents: mensalBruto, ponderado_cents: mensalPonderado },
+  ...bucket(currency, raw, weighted, n),
+  recorrente_mensal: { bruto_cents: monthlyRaw, ponderado_cents: monthlyWeighted },
 });
 
-/** Todo número da resposta, em qualquer profundidade — para provar que a soma não existe. */
-function numeros(valor: unknown, achados: number[] = []): number[] {
-  if (typeof valor === "number") achados.push(valor);
-  else if (Array.isArray(valor)) for (const item of valor) numeros(item, achados);
-  else if (valor && typeof valor === "object") {
-    for (const item of Object.values(valor)) numeros(item, achados);
+
+function numbers(value: unknown, matches: number[] = []): number[] {
+  if (typeof value === "number") matches.push(value);
+  else if (Array.isArray(value)) for (const item of value) numbers(item, matches);
+  else if (value && typeof value === "object") {
+    for (const item of Object.values(value)) numbers(item, matches);
   }
-  return achados;
+  return matches;
 }
 
-/** As etapas do cenário: uma calibrada, uma sem calibração, ganho e perda. */
-const ETAPAS: EtapaDaPrevisao[] = [
-  etapaDe("qualificada", { win_probability: 50 }),
-  etapaDe("proposta", { win_probability: 25 }),
-  etapaDe("sem_calibracao"),
-  etapaDe("ganho", { is_won: true }),
-  etapaDe("perdido", { is_lost: true }),
+
+const STAGES: EtapaDaPrevisao[] = [
+  stageOf("qualificada", { win_probability: 50 }),
+  stageOf("proposta", { win_probability: 25 }),
+  stageOf("sem_calibracao"),
+  stageOf("ganho", { is_won: true }),
+  stageOf("perdido", { is_lost: true }),
 ];
 
-describe("previsao — o critério de aceite de moedas separadas", () => {
-  it("R$ 10 mil a 50%, R$ 20 mil a 25% e € 4 mil a 50% → R$ 10 mil + € 2 mil, separados", () => {
+describe("forecast — acceptance criterion for separate currencies", () => {
+  it("R$ 10 thousand at 50%, R$ 20 thousand at 25% and € 4 thousand at 50% → R$ 10 thousand + € 2 thousand, separate", () => {
     const leads = [
-      leadDe("a", {
+      leadOf("a", {
         stage_id: "qualificada",
         value_cents: 1_000_000,
         expected_close_date: "2026-10-05",
       }),
-      leadDe("b", {
+      leadOf("b", {
         stage_id: "proposta",
         value_cents: 2_000_000,
         expected_close_date: "2026-10-20",
       }),
-      leadDe("c", {
+      leadOf("c", {
         stage_id: "qualificada",
         currency: "EUR",
         value_cents: 400_000,
@@ -92,29 +92,29 @@ describe("previsao — o critério de aceite de moedas separadas", () => {
       }),
     ];
 
-    const r = previsao(leads, ETAPAS, { fonte: "etapa" });
+    const r = previsao(leads, STAGES, { fonte: "etapa" });
 
     expect(r.totais).toEqual([
-      balde("BRL", 3_000_000, 1_000_000, 2),
-      balde("EUR", 400_000, 200_000, 1),
+      bucket("BRL", 3_000_000, 1_000_000, 2),
+      bucket("EUR", 400_000, 200_000, 1),
     ]);
 
-    // Agrupado por moeda × mês, e a soma dos meses bate com o total da moeda.
+
     expect(r.meses).toEqual([
-      { ...balde("BRL", 3_000_000, 1_000_000, 2), mes: "2026-10" },
-      { ...balde("EUR", 400_000, 200_000, 1), mes: "2026-10" },
+      { ...bucket("BRL", 3_000_000, 1_000_000, 2), mes: "2026-10" },
+      { ...bucket("EUR", 400_000, 200_000, 1), mes: "2026-10" },
     ]);
     expect(r.sem_data).toEqual([]);
     expect(r.sem_probabilidade).toEqual([]);
   });
 
-  it("mês diferente na mesma moeda vira duas faixas, não uma só", () => {
+  it("different month in same currency creates two bands, not one", () => {
     const r = previsao(
       [
-        leadDe("a", { value_cents: 100_000, expected_close_date: "2026-11-02" }),
-        leadDe("b", { value_cents: 100_000, expected_close_date: "2026-12-31" }),
+        leadOf("a", { value_cents: 100_000, expected_close_date: "2026-11-02" }),
+        leadOf("b", { value_cents: 100_000, expected_close_date: "2026-12-31" }),
       ],
-      ETAPAS,
+      STAGES,
       { fonte: "etapa" },
     );
 
@@ -123,50 +123,50 @@ describe("previsao — o critério de aceite de moedas separadas", () => {
   });
 });
 
-describe("previsao — os baldes que nunca viram zero silencioso", () => {
-  it("lead sem data cai em 'sem data', com o valor e o ponderado visíveis", () => {
+describe("forecast — buckets never silently becoming zero", () => {
+  it("undated lead enters 'sem data' with visible value and weighted value", () => {
     const r = previsao(
-      [leadDe("a", { value_cents: 100_000, expected_close_date: null })],
-      ETAPAS,
+      [leadOf("a", { value_cents: 100_000, expected_close_date: null })],
+      STAGES,
       { fonte: "etapa" },
     );
 
-    expect(r.sem_data).toEqual([balde("BRL", 100_000, 50_000, 1)]);
-    // Sem mês não há faixa de mês — e o total da moeda continua batendo.
+    expect(r.sem_data).toEqual([bucket("BRL", 100_000, 50_000, 1)]);
+
     expect(r.meses).toEqual([]);
     expect(r.totais[0]?.ponderado_cents).toBe(50_000);
   });
 
-  it("lead em etapa sem probabilidade cai em 'sem probabilidade' e NÃO soma no ponderado", () => {
+  it("stage without probability enters 'sem probabilidade' and does NOT add to weighted value", () => {
     const r = previsao(
       [
-        leadDe("a", {
+        leadOf("a", {
           stage_id: "sem_calibracao",
           value_cents: 100_000,
           expected_close_date: "2026-10-10",
         }),
-        leadDe("b", { value_cents: 900_000, expected_close_date: "2026-10-11" }),
+        leadOf("b", { value_cents: 900_000, expected_close_date: "2026-10-11" }),
       ],
-      ETAPAS,
+      STAGES,
       { fonte: "etapa" },
     );
 
-    expect(r.sem_probabilidade).toEqual([balde("BRL", 100_000, 0, 1)]);
-    // O que tem calibração segue no total; o que não tem, não entra.
-    expect(r.totais).toEqual([balde("BRL", 900_000, 450_000, 1)]);
-    expect(r.meses).toEqual([{ ...balde("BRL", 900_000, 450_000, 1), mes: "2026-10" }]);
+    expect(r.sem_probabilidade).toEqual([bucket("BRL", 100_000, 0, 1)]);
+
+    expect(r.totais).toEqual([bucket("BRL", 900_000, 450_000, 1)]);
+    expect(r.meses).toEqual([{ ...bucket("BRL", 900_000, 450_000, 1), mes: "2026-10" }]);
   });
 
-  it("sem probabilidade E sem data aparece uma vez só — em 'sem probabilidade'", () => {
+  it("without probability AND date appears once in 'sem probabilidade'", () => {
     const r = previsao(
       [
-        leadDe("a", {
+        leadOf("a", {
           stage_id: "sem_calibracao",
           value_cents: 50_000,
           expected_close_date: null,
         }),
       ],
-      ETAPAS,
+      STAGES,
       { fonte: "etapa" },
     );
 
@@ -175,10 +175,10 @@ describe("previsao — os baldes que nunca viram zero silencioso", () => {
     expect(r.totais).toEqual([]);
   });
 
-  it("negócio fechado não entra: a regra é de abertos", () => {
+  it("closed deal stays out: rule covers open deals", () => {
     const r = previsao(
-      [leadDe("a", { status: "won", value_cents: 100_000, expected_close_date: "2026-10-01" })],
-      ETAPAS,
+      [leadOf("a", { status: "won", value_cents: 100_000, expected_close_date: "2026-10-01" })],
+      STAGES,
       { fonte: "etapa" },
     );
 
@@ -189,16 +189,16 @@ describe("previsao — os baldes que nunca viram zero silencioso", () => {
   });
 });
 
-describe("previsao — AS DUAS PARCELAS DO CONTRATO (issue #3602)", () => {
-  it("⭐ setup R$ 3.000 a 50% + mensalidade R$ 500/mês a 50% → unico 300.000/150.000 e recorrente_mensal 50.000/25.000, NUNCA 350.000/175.000", () => {
+describe("forecast — BOTH CONTRACT COMPONENTS (issue #3602)", () => {
+  it("⭐ setup R$ 3.000 at 50% + monthly R$ 500 at 50% → unico 300.000/150.000 and recorrente_mensal 50.000/25.000, NEVER 350.000/175.000", () => {
     const r = previsao(
       [
-        leadDe("a", {
+        leadOf("a", {
           stage_id: "qualificada",
           value_cents: 300_000,
           expected_close_date: "2026-11-10",
         }),
-        leadDe("b", {
+        leadOf("b", {
           stage_id: "qualificada",
           value_cents: 0,
           recurring_value_cents: 50_000,
@@ -206,41 +206,41 @@ describe("previsao — AS DUAS PARCELAS DO CONTRATO (issue #3602)", () => {
           expected_close_date: "2026-11-20",
         }),
       ],
-      ETAPAS,
+      STAGES,
       { fonte: "etapa" },
     );
 
-    const mes = r.meses[0];
-    expect(mes?.mes).toBe("2026-11");
-    expect(mes?.unico).toEqual({ bruto_cents: 300_000, ponderado_cents: 150_000 });
-    expect(mes?.recorrente_mensal).toEqual({ bruto_cents: 50_000, ponderado_cents: 25_000 });
+    const month = r.meses[0];
+    expect(month?.mes).toBe("2026-11");
+    expect(month?.unico).toEqual({ bruto_cents: 300_000, ponderado_cents: 150_000 });
+    expect(month?.recorrente_mensal).toEqual({ bruto_cents: 50_000, ponderado_cents: 25_000 });
     expect(r.totais[0]?.unico).toEqual({ bruto_cents: 300_000, ponderado_cents: 150_000 });
     expect(r.totais[0]?.recorrente_mensal).toEqual({
       bruto_cents: 50_000,
       ponderado_cents: 25_000,
     });
 
-    // Retrocompatibilidade: os campos planos continuam sendo SÓ a parcela única.
-    expect(mes?.bruto_cents).toBe(300_000);
-    expect(mes?.ponderado_cents).toBe(150_000);
-    expect(mes?.n).toBe(2);
 
-    // A soma das duas parcelas não existe em campo NENHUM da resposta.
-    const todosOsNumeros = numeros(r);
-    expect(todosOsNumeros).not.toContain(350_000);
-    expect(todosOsNumeros).not.toContain(175_000);
+    expect(month?.bruto_cents).toBe(300_000);
+    expect(month?.ponderado_cents).toBe(150_000);
+    expect(month?.n).toBe(2);
+
+
+    const allNumbers = numbers(r);
+    expect(allNumbers).not.toContain(350_000);
+    expect(allNumbers).not.toContain(175_000);
   });
 
-  it("mensalidade sem periodicidade declarada nasce MENSAL (regra 2 da fatia 1)", () => {
+  it("undeclared recurring frequency defaults to MONTHLY (slice 1 rule 2)", () => {
     const r = previsao(
       [
-        leadDe("a", {
+        leadOf("a", {
           value_cents: 0,
           recurring_value_cents: 40_000,
           expected_close_date: "2026-11-10",
         }),
       ],
-      ETAPAS,
+      STAGES,
       { fonte: "etapa" },
     );
 
@@ -250,17 +250,17 @@ describe("previsao — AS DUAS PARCELAS DO CONTRATO (issue #3602)", () => {
     });
   });
 
-  it("recorrência que NÃO é mensal não entra em recorrente_mensal: fica em recorrencia_nao_mensal, com o valor", () => {
+  it("NON-monthly recurrence stays out of recorrente_mensal: enters recorrencia_nao_mensal with value", () => {
     const r = previsao(
       [
-        leadDe("a", {
+        leadOf("a", {
           value_cents: 100_000,
           recurring_value_cents: 120_000,
           recurring_period: "anual",
           expected_close_date: "2026-11-10",
         }),
       ],
-      ETAPAS,
+      STAGES,
       { fonte: "etapa" },
     );
 
@@ -271,29 +271,29 @@ describe("previsao — AS DUAS PARCELAS DO CONTRATO (issue #3602)", () => {
     ]);
   });
 
-  it("negócio sem data prevista e com recorrência: a mensalidade aparece no balde 'sem data', não some", () => {
+  it("undated recurring deal: monthly fee appears in 'sem data', never disappears", () => {
     const r = previsao(
       [
-        leadDe("a", {
+        leadOf("a", {
           value_cents: 0,
           recurring_value_cents: 80_000,
           recurring_period: "monthly",
           expected_close_date: null,
         }),
       ],
-      ETAPAS,
+      STAGES,
       { fonte: "etapa" },
     );
 
     expect(r.meses).toEqual([]);
-    expect(r.sem_data).toEqual([baldeComMensalidade("BRL", 0, 0, 1, 80_000, 40_000)]);
-    expect(r.totais).toEqual([baldeComMensalidade("BRL", 0, 0, 1, 80_000, 40_000)]);
+    expect(r.sem_data).toEqual([bucketWithMonthlyFee("BRL", 0, 0, 1, 80_000, 40_000)]);
+    expect(r.totais).toEqual([bucketWithMonthlyFee("BRL", 0, 0, 1, 80_000, 40_000)]);
   });
 
-  it("organização sem recorrência: recorrente_mensal vem ZERADA, nunca null", () => {
+  it("organization without recurrence: recorrente_mensal is ZERO, never null", () => {
     const r = previsao(
-      [leadDe("a", { value_cents: 100_000, expected_close_date: "2026-11-10" })],
-      ETAPAS,
+      [leadOf("a", { value_cents: 100_000, expected_close_date: "2026-11-10" })],
+      STAGES,
       { fonte: "etapa" },
     );
 
@@ -303,29 +303,29 @@ describe("previsao — AS DUAS PARCELAS DO CONTRATO (issue #3602)", () => {
     expect(r.recorrencia_nao_mensal).toEqual([]);
   });
 
-  it("recorrência em etapa sem probabilidade entra com ponderado 0 — visível, não zero silencioso", () => {
+  it("recurrence in stage without probability has weighted 0: visible, not silent zero", () => {
     const r = previsao(
       [
-        leadDe("a", {
+        leadOf("a", {
           stage_id: "sem_calibracao",
           value_cents: 0,
           recurring_value_cents: 60_000,
           expected_close_date: "2026-11-10",
         }),
       ],
-      ETAPAS,
+      STAGES,
       { fonte: "etapa" },
     );
 
-    expect(r.sem_probabilidade).toEqual([baldeComMensalidade("BRL", 0, 0, 1, 60_000, 0)]);
+    expect(r.sem_probabilidade).toEqual([bucketWithMonthlyFee("BRL", 0, 0, 1, 60_000, 0)]);
     expect(r.totais).toEqual([]);
     expect(r.meses).toEqual([]);
   });
 
-  it("a duração NÃO multiplica a projeção: mensalidade de um contrato de 12 meses continua sendo a DO MÊS", () => {
+  it("duration does NOT multiply projection: 12-month contract fee remains MONTHLY", () => {
     const r = previsao(
       [
-        leadDe("a", {
+        leadOf("a", {
           value_cents: 0,
           recurring_value_cents: 50_000,
           recurring_period: "monthly",
@@ -333,12 +333,12 @@ describe("previsao — AS DUAS PARCELAS DO CONTRATO (issue #3602)", () => {
           expected_close_date: "2026-11-10",
         }),
       ],
-      ETAPAS,
+      STAGES,
       { fonte: "etapa" },
     );
 
-    // "Valor do contrato" (único + mensalidade × meses) é outro número, de
-    // outro recorte: aqui a previsão é do mês de fechamento.
+
+
     expect(r.meses[0]?.recorrente_mensal).toEqual({
       bruto_cents: 50_000,
       ponderado_cents: 25_000,
@@ -346,43 +346,43 @@ describe("previsao — AS DUAS PARCELAS DO CONTRATO (issue #3602)", () => {
   });
 });
 
-describe("probabilidadeDoLead — a fonte escolhida por funil", () => {
-  it("etapa de GANHO vale 100 e etapa de PERDA vale 0, sem nada gravado", () => {
-    const ganho = etapaDe("g", { is_won: true, win_probability: null });
-    const perdido = etapaDe("p", { is_lost: true, win_probability: null });
+describe("probabilidadeDoLead — pipeline-selected source", () => {
+  it("WON stage is 100 and LOST stage 0 without stored values", () => {
+    const won = stageOf("g", { is_won: true, win_probability: null });
+    const lost = stageOf("p", { is_lost: true, win_probability: null });
 
-    expect(probabilidadeDoLead(leadDe("a"), ganho, "etapa")).toBe(100);
-    expect(probabilidadeDoLead(leadDe("a"), perdido, "etapa")).toBe(0);
-    expect(probabilidadeDoLead(leadDe("a"), ganho, "ia_quando_houver")).toBe(100);
+    expect(probabilidadeDoLead(leadOf("a"), won, "etapa")).toBe(100);
+    expect(probabilidadeDoLead(leadOf("a"), lost, "etapa")).toBe(0);
+    expect(probabilidadeDoLead(leadOf("a"), won, "ia_quando_houver")).toBe(100);
   });
 
-  it("fonte 'etapa' IGNORA a IA, mesmo com pontuação presente", () => {
+  it("'etapa' source IGNORES AI even with stored score", () => {
     const r = previsao(
       [
-        leadDe("a", {
+        leadOf("a", {
           value_cents: 100_000,
           expected_close_date: "2026-10-01",
           ai_probability: 90,
         }),
       ],
-      ETAPAS,
+      STAGES,
       { fonte: "etapa" },
     );
 
-    // etapa "qualificada" = 50% → 50 mil; os 90 da IA não mandam em nada.
+
     expect(r.totais[0]?.ponderado_cents).toBe(50_000);
   });
 
-  it("fonte 'ia_quando_houver' usa ai_probability quando existe", () => {
+  it("'ia_quando_houver' uses ai_probability when present", () => {
     const r = previsao(
       [
-        leadDe("a", {
+        leadOf("a", {
           value_cents: 100_000,
           expected_close_date: "2026-10-01",
           ai_probability: 80,
         }),
       ],
-      ETAPAS,
+      STAGES,
       { fonte: "ia_quando_houver" },
     );
 
@@ -390,34 +390,34 @@ describe("probabilidadeDoLead — a fonte escolhida por funil", () => {
     expect(r.totais[0]?.ponderado_cents).toBe(80_000);
   });
 
-  it("fonte 'ia_quando_houver' CAI PARA A ETAPA quando a IA não pontuou", () => {
+  it("'ia_quando_houver' FALLS BACK TO STAGE without AI score", () => {
     const r = previsao(
       [
-        leadDe("a", {
+        leadOf("a", {
           stage_id: "proposta",
           value_cents: 100_000,
           expected_close_date: "2026-10-01",
           ai_probability: null,
         }),
       ],
-      ETAPAS,
+      STAGES,
       { fonte: "ia_quando_houver" },
     );
 
     expect(r.totais[0]?.ponderado_cents).toBe(25_000);
   });
 
-  it("IA e etapa AMBAS sem pontuação → balde 'sem probabilidade', não zero", () => {
+  it("AI AND stage without score → 'sem probabilidade' bucket, not zero", () => {
     const r = previsao(
       [
-        leadDe("a", {
+        leadOf("a", {
           stage_id: "sem_calibracao",
           value_cents: 100_000,
           expected_close_date: "2026-10-01",
           ai_probability: null,
         }),
       ],
-      ETAPAS,
+      STAGES,
       { fonte: "ia_quando_houver" },
     );
 
@@ -425,35 +425,35 @@ describe("probabilidadeDoLead — a fonte escolhida por funil", () => {
     expect(r.sem_probabilidade[0]?.bruto_cents).toBe(100_000);
   });
 
-  it("pontuação da IA fora de 0–100 é aparada, não propagada", () => {
+  it("AI score outside 0–100 is clamped, not propagated", () => {
     expect(
-      probabilidadeDoLead(leadDe("a", { ai_probability: 400 }), ETAPAS[0], "ia_quando_houver"),
+      probabilidadeDoLead(leadOf("a", { ai_probability: 400 }), STAGES[0], "ia_quando_houver"),
     ).toBe(100);
     expect(
-      probabilidadeDoLead(leadDe("a", { ai_probability: -3 }), ETAPAS[0], "ia_quando_houver"),
+      probabilidadeDoLead(leadOf("a", { ai_probability: -3 }), STAGES[0], "ia_quando_houver"),
     ).toBe(0);
     expect(
-      probabilidadeDoLead(leadDe("a", { ai_probability: NaN }), ETAPAS[0], "ia_quando_houver"),
+      probabilidadeDoLead(leadOf("a", { ai_probability: NaN }), STAGES[0], "ia_quando_houver"),
     ).toBe(50);
   });
 
-  it("lead sem etapa conhecida → sem probabilidade", () => {
-    expect(probabilidadeDoLead(leadDe("a", { stage_id: null }), undefined, "etapa")).toBeNull();
+  it("lead without known stage → no probability", () => {
+    expect(probabilidadeDoLead(leadOf("a", { stage_id: null }), undefined, "etapa")).toBeNull();
   });
 });
 
-describe("fontePrevisao — o que o funil declarou", () => {
-  it("sem nada declarado é 'etapa'", () => {
+describe("fontePrevisao — pipeline declaration", () => {
+  it("undeclared defaults to 'etapa'", () => {
     expect(fontePrevisao(null)).toBe("etapa");
     expect(fontePrevisao({})).toBe("etapa");
     expect(fontePrevisao({ previsao: {} })).toBe("etapa");
   });
 
-  it("declaração válida é respeitada", () => {
+  it("valid declaration respected", () => {
     expect(fontePrevisao({ previsao: { fonte: "ia_quando_houver" } })).toBe("ia_quando_houver");
   });
 
-  it("valor torto cai no padrão em vez de derrubar a leitura", () => {
+  it("malformed value falls back to default instead of breaking read", () => {
     expect(fontePrevisao({ previsao: { fonte: "qualquer_coisa" } })).toBe("etapa");
     expect(fontePrevisao("lixo")).toBe("etapa");
   });

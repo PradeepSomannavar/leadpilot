@@ -17,7 +17,7 @@ vi.mock("@/lib/agenda/consulta", async (original) => {
   return { ...real, horariosLivresDaOrg: vi.fn(), listaAgendamentos: vi.fn(), idDoTipoPorSlug: vi.fn() };
 });
 
-const { horariosLivresDaOrg, listaAgendamentos, idDoTipoPorSlug } = await import("@/lib/agenda/consulta");
+const { horariosLivresDaOrg: timesFreeOfOrg, listaAgendamentos: listAppointments, idDoTipoPorSlug: idDoTypeBySlug } = await import("@/lib/agenda/consulta");
 const {
   crmFindFreeSlots,
   crmListAppointments,
@@ -32,19 +32,19 @@ const { ApiError } = await import("@/lib/api/types");
 const ctx: McpContext = {
   organizationId: "org-1",
   role: "agent",
-  // `role` é obrigatório na variante `ai_agent` do `Actor` — foi o TERCEIRO defeito
-  // desta constante, e cada um só apareceu depois de o anterior ser corrigido.
+
+
   actor: { type: "ai_agent", id: "ag-1", role: "ai_operator" },
   apiTokenId: "tok-1",
   requestId: "req-1",
   supabase: {} as unknown as SupabaseClient,
 };
 
-function respondeCom(r: ResultadoDaConsulta) {
-  vi.mocked(horariosLivresDaOrg).mockResolvedValue(r);
+function respondeWith(r: ResultadoDaConsulta) {
+  vi.mocked(timesFreeOfOrg).mockResolvedValue(r);
 }
 
-const SUCESSO: ResultadoDaConsulta = {
+const SUCCESS: ResultadoDaConsulta = {
   ok: true,
   slots: [{ inicio: new Date("2026-09-01T14:00:00Z"), fim: new Date("2026-09-01T14:30:00Z") }],
   fusoDaRegra: "America/Sao_Paulo",
@@ -58,43 +58,43 @@ const SUCESSO: ResultadoDaConsulta = {
 describe("crm_find_free_slots", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("o caminho PADRÃO é relativo — o modelo não sabe que dia é hoje", async () => {
-    respondeCom(SUCESSO);
+  it("the DEFAULT path is relative — the model doesn't know what day it is", async () => {
+    respondeWith(SUCCESS);
     await crmFindFreeSlots.handler({ event_type_slug: "consulta", dias_a_frente: 7 }, ctx);
 
-    const params = vi.mocked(horariosLivresDaOrg).mock.calls[0]![2];
-    const dias = (params.ate.getTime() - params.de.getTime()) / 86_400_000;
-    expect(Math.round(dias)).toBe(7);
-    // E o relógio é INJETADO na coleta, não lido lá dentro.
+    const params = vi.mocked(timesFreeOfOrg).mock.calls[0]![2];
+    const days = (params.ate.getTime() - params.de.getTime()) / 86_400_000;
+    expect(Math.round(days)).toBe(7);
+
     expect(params.agora).toBeInstanceOf(Date);
   });
 
-  it("sem período nenhum, assume 14 dias — não estoura nem devolve vazio", async () => {
-    respondeCom(SUCESSO);
+  it("without any period, takes 14 days — does not explode or return empty", async () => {
+    respondeWith(SUCCESS);
     await crmFindFreeSlots.handler({ event_type_slug: "consulta" }, ctx);
-    const params = vi.mocked(horariosLivresDaOrg).mock.calls[0]![2];
+    const params = vi.mocked(timesFreeOfOrg).mock.calls[0]![2];
     expect(Math.round((params.ate.getTime() - params.de.getTime()) / 86_400_000)).toBe(14);
   });
 
-  it("a ferramenta fala SLUG, não uuid — o modelo não inventa slug", async () => {
-    // `calendar_event_types.slug` existe, nas palavras do próprio schema, para "dar à
-    // IA um handle que ela não alucina, ao contrário de um uuid".
-    respondeCom(SUCESSO);
+  it("the tool speaks SLUG, not uuid — the model does not invent slug", async () => {
+
+
+    respondeWith(SUCCESS);
     await crmFindFreeSlots.handler({ event_type_slug: "consulta-inicial" }, ctx);
-    expect(vi.mocked(horariosLivresDaOrg).mock.calls[0]![2].eventTypeSlug).toBe("consulta-inicial");
+    expect(vi.mocked(timesFreeOfOrg).mock.calls[0]![2].eventTypeSlug).toBe("consulta-inicial");
   });
 
-  it("um dia civil inclui a noite em Manaus, sem pedir que o modelo calcule UTC", async () => {
-    respondeCom({
-      ...SUCESSO,
+  it("a calendar day includes nighttime in Manaus, without asking the model to calculate UTC", async () => {
+    respondeWith({
+      ...SUCCESS,
       fusoDaRegra: "America/Manaus",
       slots: [
         { inicio: new Date("2026-09-13T01:00:00.000Z"), fim: new Date("2026-09-13T01:30:00.000Z") },
-        // 21h do dia 13 em Manaus: este foi o horário que o agente perdeu ao
-        // consultar 00:00–23:59 UTC, que termina às 19:59 no fuso da regra.
+
+
         { inicio: new Date("2026-09-14T01:00:00.000Z"), fim: new Date("2026-09-14T01:30:00.000Z") },
-        // Já é madrugada do dia 14 local; a faixa larga pode vê-lo, mas a
-        // resposta de um pedido pelo dia 13 não pode oferecê-lo.
+
+
         { inicio: new Date("2026-09-14T05:00:00.000Z"), fim: new Date("2026-09-14T05:30:00.000Z") },
       ],
     });
@@ -105,39 +105,39 @@ describe("crm_find_free_slots", () => {
     expect(r.horarios.map((h) => h.inicio)).toEqual(["2026-09-14T01:00:00.000Z"]);
     expect(r.total_de_horarios).toBe(1);
 
-    const params = vi.mocked(horariosLivresDaOrg).mock.calls[0]![2];
+    const params = vi.mocked(timesFreeOfOrg).mock.calls[0]![2];
     expect(params.de.toISOString()).toBe("2026-09-12T10:00:00.000Z");
     expect(params.ate.toISOString()).toBe("2026-09-14T14:00:00.000Z");
   });
 
-  describe("dia e dias_a_frente juntos: o período COMEÇA no dia (#2889)", () => {
-    // O relógio é fixado: o handler lê `new Date()`, e a janela depende de agora.
-    const AGORA = new Date("2026-08-20T15:00:00.000Z");
+  describe("day and days_ahead together: the period STARTS on the day (#2889)", () => {
+
+    const NOW = new Date("2026-08-20T15:00:00.000Z");
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(AGORA);
+      vi.setSystemTime(NOW);
     });
     afterEach(() => vi.useRealTimers());
 
-    it("⚠️ dia = HOJE com dias_a_frente — o caso dos modelos GPT — devolve o período, não só hoje", async () => {
-      // Auditoria da issue: `{"dia":"<hoje>","dias_a_frente":62}`. Com a precedência
-      // do dia (#1436) a janela era só hoje e a resposta saía vazia.
-      respondeCom(SUCESSO);
+    it("⚠️ day = TODAY with days_ahead — the case of GPT models — returns the period, not just today", async () => {
+
+
+      respondeWith(SUCCESS);
       const r = (await crmFindFreeSlots.handler(
         { event_type_slug: "c", dia: "2026-08-20", dias_a_frente: 62 },
         ctx,
       )) as { horarios: { inicio: string }[]; total_de_horarios: number };
       expect(r.horarios.map((h) => h.inicio)).toEqual(["2026-09-01T14:00:00.000Z"]);
-      const params = vi.mocked(horariosLivresDaOrg).mock.calls[0]![2];
-      expect(params.de.toISOString()).toBe(AGORA.toISOString());
+      const params = vi.mocked(timesFreeOfOrg).mock.calls[0]![2];
+      expect(params.de.toISOString()).toBe(NOW.toISOString());
       expect(Math.round((params.ate.getTime() - params.de.getTime()) / 86_400_000)).toBe(62);
     });
 
-    it("⚠️ dia futuro com dias_a_frente = 1 ainda traz o dia pedido inteiro", async () => {
-      // "Tem vaga dia 05?" — a janela relativa a agora (o head antigo do #2921)
-      // nem chegava ao dia 05; um `ate = de + 1 dia` cortava a tarde de São Paulo.
-      respondeCom({
-        ...SUCESSO,
+    it("⚠️ future day with days_ahead = 1 still brings the entire requested day", async () => {
+
+
+      respondeWith({
+        ...SUCCESS,
         slots: [{ inicio: new Date("2026-09-05T20:00:00.000Z"), fim: new Date("2026-09-05T20:30:00.000Z") }],
       });
       const r = (await crmFindFreeSlots.handler(
@@ -145,17 +145,17 @@ describe("crm_find_free_slots", () => {
         ctx,
       )) as { horarios: { inicio: string }[] };
       expect(r.horarios.map((h) => h.inicio)).toEqual(["2026-09-05T20:00:00.000Z"]);
-      const params = vi.mocked(horariosLivresDaOrg).mock.calls[0]![2];
-      // A faixa larga do dia, igual à de `dia` sozinho.
+      const params = vi.mocked(timesFreeOfOrg).mock.calls[0]![2];
+
       expect(params.de.toISOString()).toBe("2026-09-04T10:00:00.000Z");
       expect(params.ate.toISOString()).toBe("2026-09-06T14:00:00.000Z");
     });
 
-    it("dia futuro com dias_a_frente = 7: do dia pedido em diante, sem a véspera", async () => {
-      respondeCom({
-        ...SUCESSO,
+    it("future day with days_ahead = 7: from the requested day onwards, without the day before", async () => {
+      respondeWith({
+        ...SUCCESS,
         slots: [
-          // 04/09 às 21h em São Paulo: véspera, a faixa larga alcança mas não é do período.
+
           { inicio: new Date("2026-09-05T00:00:00.000Z"), fim: new Date("2026-09-05T00:30:00.000Z") },
           { inicio: new Date("2026-09-05T14:00:00.000Z"), fim: new Date("2026-09-05T14:30:00.000Z") },
           { inicio: new Date("2026-09-11T20:00:00.000Z"), fim: new Date("2026-09-11T20:30:00.000Z") },
@@ -169,31 +169,31 @@ describe("crm_find_free_slots", () => {
         "2026-09-05T14:00:00.000Z",
         "2026-09-11T20:00:00.000Z",
       ]);
-      const params = vi.mocked(horariosLivresDaOrg).mock.calls[0]![2];
+      const params = vi.mocked(timesFreeOfOrg).mock.calls[0]![2];
       expect(params.de.toISOString()).toBe("2026-09-04T10:00:00.000Z");
-      // 7 dias civis a partir de 05/09: até o fim da faixa larga de 11/09.
+
       expect(params.ate.toISOString()).toBe("2026-09-12T14:00:00.000Z");
     });
   });
 
-  it("o pedido legítimo de dia único NÃO muda: `dia` sozinho ainda recorta naquele dia", async () => {
-    respondeCom(SUCESSO);
+  it("legitimate single day order DOES NOT change: `dia` alone still clips that day", async () => {
+    respondeWith(SUCCESS);
     const r = (await crmFindFreeSlots.handler(
       { event_type_slug: "c", dia: "2026-09-05" },
       ctx,
     )) as { horarios: unknown[]; total_de_horarios: number };
-    // O único slot do mock é de 2026-09-01: recortado no dia 05, a resposta é
-    // vazia mesmo — e vazio AQUI é a resposta certa (dia sem vaga).
+
+
     expect(r.total_de_horarios).toBe(0);
     expect(r.horarios).toEqual([]);
-    const params = vi.mocked(horariosLivresDaOrg).mock.calls[0]![2];
-    // A janela segue sendo a faixa ampla do dia (2026-09-04T10:00Z → 2026-09-06T14:00Z).
+    const params = vi.mocked(timesFreeOfOrg).mock.calls[0]![2];
+
     expect(params.de.toISOString()).toBe("2026-09-04T10:00:00.000Z");
     expect(params.ate.toISOString()).toBe("2026-09-06T14:00:00.000Z");
   });
 
-  it("⚠️ a recusa que sai é a do CLIENTE, nunca a do OPERADOR", async () => {
-    respondeCom({
+  it("⚠️ the refusal that comes out is that of the CUSTOMER, never that of the OPERATOR", async () => {
+    respondeWith({
       ok: false,
       codigo: "jornada_mal_configurada",
       motivoParaOperador: "fuso horário inválido (em `timezone`) — agenda de Marina Alves",
@@ -208,8 +208,8 @@ describe("crm_find_free_slots", () => {
     expect(r.mensagem).not.toMatch(/timezone|Marina|campo/i);
   });
 
-  it("os dois sinais que a lista vazia esconde chegam ao MODELO", async () => {
-    respondeCom({ ...SUCESSO, slots: [], publicouHorarios: false, fusoSuposto: true });
+  it("the two signals that the empty list hides reach the MODEL", async () => {
+    respondeWith({ ...SUCCESS, slots: [], publicouHorarios: false, fusoSuposto: true });
     const r = (await crmFindFreeSlots.handler({ event_type_slug: "c" }, ctx)) as {
       horarios: unknown[];
       publicou_horarios: boolean;
@@ -220,8 +220,8 @@ describe("crm_find_free_slots", () => {
     expect(r.fuso_suposto).toBe(true);
   });
 
-  it("CONTROLE: o sucesso devolve os horários em ISO — senão os casos acima passariam por vazio", async () => {
-    respondeCom(SUCESSO);
+  it("CONTROL: success returns the times in ISO — otherwise the cases above would be empty", async () => {
+    respondeWith(SUCCESS);
     const r = (await crmFindFreeSlots.handler({ event_type_slug: "c" }, ctx)) as {
       horarios: { inicio: string; fim: string }[];
     };
@@ -234,8 +234,8 @@ describe("crm_find_free_slots", () => {
 describe("crm_list_appointments", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("⚠️ 'não sei de quem' NÃO vira lista vazia — vira pergunta", async () => {
-    vi.mocked(listaAgendamentos).mockResolvedValue({
+  it("⚠️ 'I don't know who' does NOT become an empty list — it becomes a question", async () => {
+    vi.mocked(listAppointments).mockResolvedValue({
       ok: false,
       codigo: "sem_alvo",
       motivoParaOperador: "listagem sem recorte: informe contato, lead, dia ou responsável.",
@@ -249,12 +249,12 @@ describe("crm_list_appointments", () => {
     };
     expect(r.motivo).toBe("sem_alvo");
     expect(r.mensagem).toMatch(/Ask which customer or which date you want to see the appointments for\./);
-    // E a face do operador não vaza: nada de nome de campo na mensagem do cliente.
+
     expect(r.mensagem).not.toMatch(/contato, lead, dia ou responsável|recorte/);
   });
 
-  it("lead SEM compromisso devolve lista vazia — e aqui vazio é a resposta certa", async () => {
-    vi.mocked(listaAgendamentos).mockResolvedValue({ ok: true, agendamentos: [] });
+  it("lead WITHOUT commitment returns empty list — and here empty is the right answer", async () => {
+    vi.mocked(listAppointments).mockResolvedValue({ ok: true, agendamentos: [] });
     const r = (await crmListAppointments.handler(
       { lead_id: "11111111-1111-4111-8111-111111111111" },
       ctx,
@@ -263,16 +263,16 @@ describe("crm_list_appointments", () => {
     expect(r.motivo).toBeUndefined();
   });
 
-  it("o recorte chega inteiro à regra, e o limite tem padrão", async () => {
-    vi.mocked(listaAgendamentos).mockResolvedValue({ ok: true, agendamentos: [] });
+  it("the cutout reaches the rule in one piece, and the limit has a pattern", async () => {
+    vi.mocked(listAppointments).mockResolvedValue({ ok: true, agendamentos: [] });
     await crmListAppointments.handler({ contact_id: "22222222-2222-4222-8222-222222222222", dia: "2026-09-01" }, ctx);
-    const params = vi.mocked(listaAgendamentos).mock.calls[0]![2];
+    const params = vi.mocked(listAppointments).mock.calls[0]![2];
     expect(params.contactId).toBe("22222222-2222-4222-8222-222222222222");
     expect(params.dia).toBe("2026-09-01");
     expect(params.limite).toBe(20);
   });
 
-  it("a situação vem do vocabulário do banco, não de literais inventados", async () => {
+  it("the situation comes from the bank's vocabulary, not from invented literals", async () => {
     const shape = crmListAppointments.inputSchema;
     expect(() => shape.situacao.parse("no_show")).not.toThrow();
     expect(() => shape.situacao.parse("done")).toThrow();
@@ -283,8 +283,8 @@ describe("crm_list_appointments", () => {
 describe("as escritas de agenda", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("⚠️ ApiError do handler vira RESPOSTA — exceção mataria o turno", async () => {
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
+  it("⚠️ ApiError from the handler becomes a RESPONSE — exception would kill the turn", async () => {
+    vi.mocked(idDoTypeBySlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockRejectedValue(
       new ApiError(409, "agenda_horario_indisponivel", undefined, "req-1", "slot tomado"),
     );
@@ -296,13 +296,13 @@ describe("as escritas de agenda", () => {
 
     expect(r.marcado).toBe(false);
     expect(r.motivo).toBe("agenda_horario_indisponivel");
-    // E a recusa ENSINA o próximo passo — não só nega.
+
     expect(r.mensagem).toMatch(/crm_find_free_slots/);
   });
 
-  it("cada código traz o ensino DELE, não uma frase genérica", async () => {
-    // Recusa que só nega faz o modelo tentar de novo IGUAL — é o caso medido em
-    // `retencao.ts`, onde ele repetiu a mesma data de 2023 e queimou o turno.
+  it("each code brings HIS teaching, not a generic phrase", async () => {
+
+
     vi.mocked(handlers.cancelarAgendamentoHandler).mockRejectedValue(
       new ApiError(409, "agenda_ja_cancelado", undefined, "req-1"),
     );
@@ -314,7 +314,7 @@ describe("as escritas de agenda", () => {
     expect(r.mensagem).toMatch(/It's not an error:/i);
   });
 
-  it("CONTROLE: erro de INFRA sobe — a distinção é o ponto", async () => {
+  it("CONTROL: INFRA error rises — distinction is the point", async () => {
     vi.mocked(handlers.alterarAgendamentoHandler).mockRejectedValue(new Error("conexão caiu"));
     await expect(
       crmRescheduleAppointment.handler(
@@ -324,8 +324,8 @@ describe("as escritas de agenda", () => {
     ).rejects.toThrow("conexão caiu");
   });
 
-  it("slug desconhecido é recusado ANTES de chamar o handler", async () => {
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue(null);
+  it("unknown slug is rejected BEFORE calling the handler", async () => {
+    vi.mocked(idDoTypeBySlug).mockResolvedValue(null);
     const r = (await crmBookAppointment.handler(
       { event_type_slug: "nao-existe", starts_at: "2026-09-01T14:00:00Z", contact_id: "c-1" },
       ctx,
@@ -335,9 +335,9 @@ describe("as escritas de agenda", () => {
     expect(handlers.marcarAgendamentoHandler).not.toHaveBeenCalled();
   });
 
-  it("remarcar chama ALTERAR, nunca cancelar+marcar", async () => {
-    // O contrato do DevVivo e a DECISÃO 25: é o MESMO compromisso mudando de hora.
-    // Cancelar e recriar faria a timeline contar que o cliente desistiu e voltou.
+  it("reschedule calls CHANGE, never cancel+schedule", async () => {
+
+
     vi.mocked(handlers.alterarAgendamentoHandler).mockResolvedValue({ id: "a-1" });
     await crmRescheduleAppointment.handler(
       { appointment_id: "33333333-3333-4333-8333-333333333333", new_starts_at: "2026-09-02T10:00:00Z" },
@@ -348,8 +348,8 @@ describe("as escritas de agenda", () => {
     expect(handlers.marcarAgendamentoHandler).not.toHaveBeenCalled();
   });
 
-  it("endereço e observação passam ao handler; notes continua interno", async () => {
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
+  it("address and observation passed to the handler; notes remains internal", async () => {
+    vi.mocked(idDoTypeBySlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
@@ -378,7 +378,7 @@ describe("as escritas de agenda", () => {
     );
   });
 
-  it("a organização vem do CONTEXTO do agente, nunca do argumento", async () => {
+  it("the organization comes from the CONTEXT of the agent, never from the argument", async () => {
     vi.mocked(handlers.cancelarAgendamentoHandler).mockResolvedValue({ id: "a-1" });
     await crmCancelAppointment.handler(
       { appointment_id: "44444444-4444-4444-8444-444444444444", reason: "cliente pediu" },
@@ -388,9 +388,9 @@ describe("as escritas de agenda", () => {
   });
 });
 
-describe('Meet no contrato do atendimento',()=>{
- it('booking pendente transporta contexto interno e não promete link pronto/enviado',async()=>{
-  vi.mocked(idDoTipoPorSlug).mockResolvedValue({id:'tipo'} as never);
+describe('Meet in the service contract',()=>{
+ it('pending booking carries internal context and does not promise ready/sent link',async()=>{
+  vi.mocked(idDoTypeBySlug).mockResolvedValue({id:'tipo'} as never);
   vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({id:'appointment',meeting_state:'pending',meeting_url:null});
   const meetingBooking={sourceJobId:'job',claim:{worker_id:'worker',acquired_at:'2026-09-06 10:00:00.123456+00'},boundary:{organization_id:ctx.organizationId,contact_id:'contact',conversation_id:'conversation',service_revision:1,demanda_id:null,demanda_revision:null}};
   const result=await crmBookAppointment.handler({event_type_slug:'meet',starts_at:'2030-01-01T12:00:00Z',contact_id:'contact'},{...ctx,meetingBooking});
@@ -398,41 +398,41 @@ describe('Meet no contrato do atendimento',()=>{
   expect(result).toMatchObject({ marcado: true, compromisso: { meeting_state: "pending", meeting_url: null }, mensagem: expect.stringContaining("still being created") });
   expect(crmBookAppointment.inputSchema).not.toHaveProperty('meetingBooking');expect(crmBookAppointment.inputSchema).not.toHaveProperty('authorized');
  });
- it('lista retorna URL pronta utilizável, mas não URL quando pendente',async()=>{
-  vi.mocked(listaAgendamentos).mockResolvedValue({ok:true,agendamentos:[{id:'ready',iniciaEm:'2030-01-01T12:00:00Z',terminaEm:'2030-01-01T13:00:00Z',fuso:'UTC',meetingState:'ready',meetingUrl:'https://meet.google.com/abc-defg-hij'},{id:'pending',iniciaEm:'2030-01-01T12:00:00Z',terminaEm:'2030-01-01T13:00:00Z',fuso:'UTC',meetingState:'pending',meetingUrl:'https://meet.google.com/old-link'}]} as never);
+ it('list returns usable ready URL, but not URL when pending',async()=>{
+  vi.mocked(listAppointments).mockResolvedValue({ok:true,agendamentos:[{id:'ready',iniciaEm:'2030-01-01T12:00:00Z',terminaEm:'2030-01-01T13:00:00Z',fuso:'UTC',meetingState:'ready',meetingUrl:'https://meet.google.com/abc-defg-hij'},{id:'pending',iniciaEm:'2030-01-01T12:00:00Z',terminaEm:'2030-01-01T13:00:00Z',fuso:'UTC',meetingState:'pending',meetingUrl:'https://meet.google.com/old-link'}]} as never);
   const result=await crmListAppointments.handler({contact_id:'contact'},ctx);
   expect(JSON.stringify(result)).toContain('https://meet.google.com/abc-defg-hij');expect(JSON.stringify(result)).not.toContain('old-link');
  });
 });
 
-describe("guest_email nas ferramentas de marcação (#2062)", () => {
+describe("guest_email in markup tools (#2062)", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  const MEMBROS: Record<string, Array<{ user_id: string; email: string; revoked_at: string | null }>> = {
+  const MEMBERS: Record<string, Array<{ user_id: string; email: string; revoked_at: string | null }>> = {
     "org-1": [
       { user_id: "u-1", email: "Consultora@Empresa.com", revoked_at: null },
       { user_id: "u-3", email: "ex-socio@empresa.com", revoked_at: "2026-01-01T00:00:00Z" },
     ],
     "org-2": [{ user_id: "u-2", email: "vendedor@outra.com", revoked_at: null }],
   };
-  const EMAIL_POR_ID = new Map(
-    Object.values(MEMBROS).flat().map((m) => [m.user_id, m.email] as const),
+  const EMAIL_BY_ID = new Map(
+    Object.values(MEMBERS).flat().map((m) => [m.user_id, m.email] as const),
   );
-  function supabaseDaEquipe(): SupabaseClient {
+  function supabaseOfTeam(): SupabaseClient {
     return {
-      from: (tabela: string) => {
-        expect(tabela).toBe("user_organizations");
-        const filtros: Record<string, unknown> = {};
+      from: (table: string) => {
+        expect(table).toBe("user_organizations");
+        const filters: Record<string, unknown> = {};
         const q = {
           select: () => q,
-          eq: (coluna: string, valor: unknown) => ((filtros[coluna] = valor), q),
-          is: (coluna: string, valor: unknown) => ((filtros[coluna] = valor), q),
+          eq: (column: string, value: unknown) => ((filters[column] = value), q),
+          is: (column: string, value: unknown) => ((filters[column] = value), q),
           then: (ok: (r: unknown) => unknown) =>
             Promise.resolve({
-              data: Object.entries(MEMBROS)
-                .filter(([org]) => !("organization_id" in filtros) || org === filtros.organization_id)
+              data: Object.entries(MEMBERS)
+                .filter(([org]) => !("organization_id" in filters) || org === filters.organization_id)
                 .flatMap(([, ms]) => ms)
-                .filter((m) => !("revoked_at" in filtros) || m.revoked_at === filtros.revoked_at)
+                .filter((m) => !("revoked_at" in filters) || m.revoked_at === filters.revoked_at)
                 .map((m) => ({ user_id: m.user_id })),
               error: null,
             }).then(ok),
@@ -442,17 +442,17 @@ describe("guest_email nas ferramentas de marcação (#2062)", () => {
       auth: {
         admin: {
           getUserById: async (id: string) => ({
-            data: { user: { id, email: EMAIL_POR_ID.get(id) } },
+            data: { user: { id, email: EMAIL_BY_ID.get(id) } },
             error: null,
           }),
         },
       },
     } as unknown as SupabaseClient;
   }
-  const ctxDaEquipe: McpContext = { ...ctx, supabase: supabaseDaEquipe() };
+  const ctxOfTeam: McpContext = { ...ctx, supabase: supabaseOfTeam() };
 
-  function marcaConfirmado() {
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
+  function brandConfirmed() {
+    vi.mocked(idDoTypeBySlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
@@ -460,56 +460,56 @@ describe("guest_email nas ferramentas de marcação (#2062)", () => {
       meeting_url: null,
     });
   }
-  const PEDIDO = { event_type_slug: "consulta", starts_at: "2026-09-01T14:00:00Z", contact_id: "c-1" };
+  const ORDER = { event_type_slug: "consulta", starts_at: "2026-09-01T14:00:00Z", contact_id: "c-1" };
 
-  it("membro da equipe passa, sem diferenciar maiúsculas (decisão do #2077)", async () => {
-    marcaConfirmado();
+  it("team member passes, case insensitive (decision from #2077)", async () => {
+    brandConfirmed();
     const r = (await crmBookAppointment.handler(
-      { ...PEDIDO, guest_email: "CONSULTORA@empresa.COM" },
-      ctxDaEquipe,
+      { ...ORDER, guest_email: "CONSULTORA@empresa.COM" },
+      ctxOfTeam,
     )) as { marcado: boolean };
     expect(r.marcado).toBe(true);
     expect(handlers.marcarAgendamentoHandler).toHaveBeenCalledTimes(1);
   });
 
-  it("e-mail de fora da equipe é recusado e NADA é marcado", async () => {
-    marcaConfirmado();
+  it("Email from outside the team is declined and NOTHING is marked", async () => {
+    brandConfirmed();
     const r = (await crmBookAppointment.handler(
-      { ...PEDIDO, guest_email: "cliente.ditou@gmail.com" },
-      ctxDaEquipe,
+      { ...ORDER, guest_email: "cliente.ditou@gmail.com" },
+      ctxOfTeam,
     )) as { marcado: boolean; motivo: string };
     expect(r).toMatchObject({ marcado: false, motivo: "convidado_fora_da_equipe" });
     expect(handlers.marcarAgendamentoHandler).not.toHaveBeenCalled();
   });
 
-  it("membro de OUTRA empresa recusa igual a desconhecido — a conferência é da org do turno", async () => {
-    marcaConfirmado();
-    const deOutra = await crmBookAppointment.handler(
-      { ...PEDIDO, guest_email: "vendedor@outra.com" },
-      ctxDaEquipe,
+  it("member of ANOTHER company refuses like stranger — the conference belongs to the shift org", async () => {
+    brandConfirmed();
+    const ofOther = await crmBookAppointment.handler(
+      { ...ORDER, guest_email: "vendedor@outra.com" },
+      ctxOfTeam,
     );
-    const desconhecido = await crmBookAppointment.handler(
-      { ...PEDIDO, guest_email: "ninguem@lugar-nenhum.com" },
-      ctxDaEquipe,
+    const unknown = await crmBookAppointment.handler(
+      { ...ORDER, guest_email: "ninguem@lugar-nenhum.com" },
+      ctxOfTeam,
     );
-    expect(deOutra).toMatchObject({ marcado: false, motivo: "convidado_fora_da_equipe" });
-    // Mesma resposta: a recusa não revela que o e-mail existe noutra organização.
-    expect(deOutra).toEqual(desconhecido);
+    expect(ofOther).toMatchObject({ marcado: false, motivo: "convidado_fora_da_equipe" });
+
+    expect(ofOther).toEqual(unknown);
     expect(handlers.marcarAgendamentoHandler).not.toHaveBeenCalled();
   });
 
-  it("membro REVOGADO não é mais da equipe", async () => {
-    marcaConfirmado();
+  it("REVOKED member is no longer on the team", async () => {
+    brandConfirmed();
     const r = await crmBookAppointment.handler(
-      { ...PEDIDO, guest_email: "ex-socio@empresa.com" },
-      ctxDaEquipe,
+      { ...ORDER, guest_email: "ex-socio@empresa.com" },
+      ctxOfTeam,
     );
     expect(r).toMatchObject({ marcado: false, motivo: "convidado_fora_da_equipe" });
   });
 
-  it("crm_find_and_book_appointment recusa e-mail de fora pelo MESMO caminho", async () => {
-    vi.mocked(horariosLivresDaOrg).mockResolvedValue({ ...SUCESSO, fusoDaRegra: "UTC" });
-    marcaConfirmado();
+  it("crm_find_and_book_appointment refuses email from outside via the SAME route", async () => {
+    vi.mocked(timesFreeOfOrg).mockResolvedValue({ ...SUCCESS, fusoDaRegra: "UTC" });
+    brandConfirmed();
     const r = await crmFindAndBookAppointment.handler(
       {
         event_type_slug: "consulta",
@@ -518,19 +518,19 @@ describe("guest_email nas ferramentas de marcação (#2062)", () => {
         contact_id: "c-1",
         guest_email: "cliente.ditou@gmail.com",
       },
-      ctxDaEquipe,
+      ctxOfTeam,
     );
     expect(r).toMatchObject({ marcado: false, motivo: "convidado_fora_da_equipe" });
     expect(handlers.marcarAgendamentoHandler).not.toHaveBeenCalled();
-    // O horário segue LIVRE — a recusa foi do convidado. Sem ele na lista, o
-    // agente ofereceria outro horário ao cliente em vez de remarcar sem o campo.
+
+
     expect((r as { horarios: Array<{ inicio: string }> }).horarios.map((h) => h.inicio)).toContain(
       "2026-09-01T14:00:00.000Z",
     );
   });
 
-  it("crm_book_appointment SEM guest_email não pede o campo ao handler — e não é erro", async () => {
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
+  it("crm_book_appointment WITHOUT guest_email does not ask the handler for the field — and it is not an error", async () => {
+    vi.mocked(idDoTypeBySlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
@@ -544,12 +544,12 @@ describe("guest_email nas ferramentas de marcação (#2062)", () => {
     expect(handlers.marcarAgendamentoHandler).toHaveBeenCalledTimes(1);
     const input = vi.mocked(handlers.marcarAgendamentoHandler).mock.calls[0]![2];
     expect(input).not.toHaveProperty("guest_email");
-    // E o campo fica ausente do contrato de entrada, não presente-porém-nulo.
+
     expect(crmBookAppointment.inputSchema).not.toHaveProperty("guest_email_obrigatorio");
   });
 
-  it("crm_book_appointment repassa guest_email válido ao handler, que já o grava", async () => {
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
+  it("crm_book_appointment passes valid guest_email to the handler, which already records it", async () => {
+    vi.mocked(idDoTypeBySlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
@@ -563,25 +563,25 @@ describe("guest_email nas ferramentas de marcação (#2062)", () => {
         contact_id: "c-1",
         guest_email: "consultora@empresa.com",
       },
-      ctxDaEquipe,
+      ctxOfTeam,
     );
     expect(vi.mocked(handlers.marcarAgendamentoHandler).mock.calls[0]![2]).toMatchObject({
       guest_email: "consultora@empresa.com",
     });
   });
 
-  it("crm_book_appointment REJEITA guest_email que não é e-mail, antes do handler", async () => {
-    // O zod valida no parse da porta MCP, então o handler nunca vê string inválida.
+  it("crm_book_appointment REJECTS guest_email which is not an email, before the handler", async () => {
+
     expect(() => crmBookAppointment.inputSchema.guest_email!.parse("não-e-email")).toThrow();
     expect(() =>
       crmBookAppointment.inputSchema.guest_email!.parse("oi@exemplo.com"),
     ).not.toThrow();
   });
 
-  it("crm_find_and_book_appointment repassa guest_email ao handler de marcação", async () => {
-    // Slot do SUCESSO em UTC: 14:00Z é 14:00 local → a ferramenta acha e marca.
-    vi.mocked(horariosLivresDaOrg).mockResolvedValue({ ...SUCESSO, fusoDaRegra: "UTC" });
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
+  it("crm_find_and_book_appointment passes guest_email to appointment handler", async () => {
+
+    vi.mocked(timesFreeOfOrg).mockResolvedValue({ ...SUCCESS, fusoDaRegra: "UTC" });
+    vi.mocked(idDoTypeBySlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
@@ -596,7 +596,7 @@ describe("guest_email nas ferramentas de marcação (#2062)", () => {
         contact_id: "c-1",
         guest_email: "consultora@empresa.com",
       },
-      ctxDaEquipe,
+      ctxOfTeam,
     )) as { marcado: boolean };
     expect(r.marcado).toBe(true);
     expect(vi.mocked(handlers.marcarAgendamentoHandler).mock.calls[0]![2]).toMatchObject({
@@ -604,9 +604,9 @@ describe("guest_email nas ferramentas de marcação (#2062)", () => {
     });
   });
 
-  it("crm_find_and_book_appointment SEM guest_email: para marcado sem o campo no input do handler", async () => {
-    vi.mocked(horariosLivresDaOrg).mockResolvedValue({ ...SUCESSO, fusoDaRegra: "UTC" });
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
+  it("crm_find_and_book_appointment WITHOUT guest_email: for marked without the field in the handler input", async () => {
+    vi.mocked(timesFreeOfOrg).mockResolvedValue({ ...SUCCESS, fusoDaRegra: "UTC" });
+    vi.mocked(idDoTypeBySlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",
@@ -623,7 +623,7 @@ describe("guest_email nas ferramentas de marcação (#2062)", () => {
     );
   });
 
-  it("crm_find_and_book_appointment REJEITA guest_email inválido", async () => {
+  it("crm_find_and_book_appointment REJECT invalid guest_email", async () => {
     expect(() =>
       crmFindAndBookAppointment.inputSchema.guest_email!.parse("x"),
     ).toThrow();
@@ -633,10 +633,10 @@ describe("guest_email nas ferramentas de marcação (#2062)", () => {
   });
 });
 
-describe("idempotência da marcação", () => {
-  it("encaminha a chave externa e o job estável ao handler compartilhado", async () => {
+describe("marking idempotence", () => {
+  it("forwards the foreign key and stable job to the shared handler", async () => {
     vi.clearAllMocks();
-    vi.mocked(idDoTipoPorSlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
+    vi.mocked(idDoTypeBySlug).mockResolvedValue({ id: "t-1", nome: "Consultation" });
     vi.mocked(handlers.marcarAgendamentoHandler).mockResolvedValue({
       id: "a-1",
       status: "confirmed",

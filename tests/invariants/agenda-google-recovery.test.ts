@@ -54,8 +54,8 @@ async function row(f: Fixture) {
     ])
   ).rows[0];
 }
-// Ponte de testes: executa SELECT/RPC no Postgres real. O .or é validado antes
-// da tradução; a mesma string também é exercitada no PostgREST do browser.
+
+
 function pgClient(): SupabaseClient {
   const ident = (name: string) => {
     if (!/^[a-z_]+$/.test(name)) throw new Error(`unexpected SQL identifier ${name}`);
@@ -64,7 +64,7 @@ function pgClient(): SupabaseClient {
   return {
     rpc: async (name: string, args: Record<string, unknown>) => {
       try {
-        // A página entra em lote, numa RPC de três argumentos (sem p_action).
+
         if (name === "fn_google_calendar_page_batch") {
           const result = await pool.query(`select ${name}($1,$2,$3) result`, [
             args.p_org,
@@ -121,8 +121,8 @@ function pgClient(): SupabaseClient {
         },
         eq: (k: string, v: unknown) => where(k, v),
         lte: (k: string, v: unknown) => where(k, v, "<="),
-        // O recorte de janela da fila (#4448) é `ends_at > ...,` no mesmo idioma
-        // que o `.lte` acima: aqui ele é traduzido, não afrouxado.
+
+
         gt: (k: string, v: unknown) => where(k, v, ">"),
         in: (k: string, vs: readonly unknown[]) => {
           values.push(vs);
@@ -158,7 +158,7 @@ function pgClient(): SupabaseClient {
         },
         single: () => execute(true),
         maybeSingle: () => execute(true),
-        then: (resolve: (value: unknown) => void) => execute().then(resolve),
+        then: (resolves: (value: unknown) => void) => execute().then(resolves),
       };
       return q;
     },
@@ -240,7 +240,7 @@ async function receiver() {
       res.end("{}");
     }
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolves) => server.listen(0, "127.0.0.1", resolves));
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("receiver");
   const transport: typeof fetch = (url, init) => {
@@ -266,14 +266,14 @@ async function receiver() {
     requests,
     transport,
     close: async () => {
-      await new Promise<void>((resolve, reject) =>
-        server.close((e) => (e ? reject(e) : resolve())),
+      await new Promise<void>((resolves, reject) =>
+        server.close((e) => (e ? reject(e) : resolves())),
       );
       expect(errors).toEqual([]);
     },
   };
 }
-it("I1: POST recusado, GET ausente e segundo POST conservam intenção/tupla/ID", async () => {
+it("I1: POST refused, GET absent and second POST retains intent/tuple/ID", async () => {
   const f = await fixture(),
     http = await receiver(),
     db = pgClient();
@@ -309,7 +309,7 @@ it("I1: POST recusado, GET ausente e segundo POST conservam intenção/tupla/ID"
       ["GET", "calendars/destination"],
       ["POST", "destination/events"],
     ]);
-    // Controle: ausência depois de publicação não volta a criar evento.
+
     http.remote = null;
     await run();
     expect(http.requests.filter((r) => r.method === "POST")).toHaveLength(2);
@@ -318,7 +318,7 @@ it("I1: POST recusado, GET ausente e segundo POST conservam intenção/tupla/ID"
     await http.close();
   }
 });
-it("I2: B aceito com CAS perdido é reconhecido historicamente antes de enviar C", async () => {
+it("I2: B accepted with lost CAS is recognized historically before sending C", async () => {
   const f = await fixture("a@local.test"),
     http = await receiver(),
     db = pgClient();
@@ -376,7 +376,7 @@ it("I2: B aceito com CAS perdido é reconhecido historicamente antes de enviar C
     await http.close();
   }
 });
-it("I3: cinquenta vínculos redigidos não ocupam lote e candidato redigido em corrida é terminal", async () => {
+it("I3: fifty drafted links do not occupy a lot and the candidate drafted in the race is terminal", async () => {
   const f = await fixture(),
     http = await receiver(),
     db = pgClient();
@@ -415,7 +415,7 @@ it("I3: cinquenta vínculos redigidos não ocupam lote e candidato redigido em c
     await http.close();
   }
 });
-it("I3: página com vínculo redigido e terceiro avança sem GET exato nem reidratação", async () => {
+it("I3: page with redacted link and third party advances without exact GET or rehydration", async () => {
   const f = await fixture(),
     http = await receiver(),
     db = pgClient();
@@ -471,7 +471,7 @@ it("I3: página com vínculo redigido e terceiro avança sem GET exato nem reidr
   }
 });
 it.each([false, true])(
-  "I4: série corrigida vira comparação normal (divergência=%s)",
+  "I4: corrected series becomes normal comparison (divergence=%s)",
   async (divergent) => {
     const f = await fixture(),
       http = await receiver(),
@@ -527,7 +527,7 @@ it.each([false, true])(
 );
 
 it.each(["completed", "no_show", "cancelled"])(
-  "I4: retorno a evento simples conserva desfecho %s",
+  "I4: return to simple event preserves outcome %s",
   async (status) => {
     const f = await fixture(),
       http = await receiver(),
@@ -600,7 +600,7 @@ it.each(["completed", "no_show", "cancelled"])(
   },
 );
 
-async function pessoaDaEquipe(apelido: string) {
+async function personOfTeam(apelido: string) {
   const id = randomUUID(),
     email = `${apelido}-${id}@local.test`;
   await pool.query("insert into auth.users(id,email) values($1,$2)", [id, email]);
@@ -614,10 +614,10 @@ async function pessoaDaEquipe(apelido: string) {
   );
   return { id, email };
 }
-const convidados = (http: { remote: Event | null }) =>
+const guests = (http: { remote: Event | null }) =>
   (http.remote?.attendees ?? []).map((p) => p.email).sort();
 
-async function publicadoComEquipe(ids: string[]) {
+async function publishedWithTeam(ids: string[]) {
   const f = await fixture(),
     http = await receiver(),
     db = pgClient();
@@ -630,11 +630,11 @@ async function publicadoComEquipe(ids: string[]) {
   expect(await run()).toBe("processed");
   return { f, http, db, run };
 }
-it("I-equipe-1: tirar uma pessoa de lista com 2 ou mais a tira do evento, sem conflito", async () => {
-  const [bruna, caio] = [await pessoaDaEquipe("bruna"), await pessoaDaEquipe("caio")];
-  const { f, http, run } = await publicadoComEquipe([bruna.id, caio.id]);
+it("I-team-1: removing a person from a list of 2 or more takes them out of the event, without conflict", async () => {
+  const [bruna, caio] = [await personOfTeam("bruna"), await personOfTeam("caio")];
+  const { f, http, run } = await publishedWithTeam([bruna.id, caio.id]);
   try {
-    expect(convidados(http)).toEqual([bruna.email, caio.email].sort());
+    expect(guests(http)).toEqual([bruna.email, caio.email].sort());
     http.remote = {
       ...http.remote!,
       attendees: [
@@ -653,28 +653,28 @@ it("I-equipe-1: tirar uma pessoa de lista com 2 ou mais a tira do evento, sem co
     await http.close();
   }
 });
-it("I-equipe-2: trocar uma pessoa da lista publica a troca, sem virar conflito", async () => {
+it("I-team-2: changing a person on the list publishes the change, without becoming a conflict", async () => {
   const [bruna, caio, duda] = [
-    await pessoaDaEquipe("bruna"),
-    await pessoaDaEquipe("caio"),
-    await pessoaDaEquipe("duda"),
+    await personOfTeam("bruna"),
+    await personOfTeam("caio"),
+    await personOfTeam("duda"),
   ];
-  const { f, http, run } = await publicadoComEquipe([bruna.id, caio.id]);
+  const { f, http, run } = await publishedWithTeam([bruna.id, caio.id]);
   try {
     await pool.query("update calendar_appointments set team_guest_user_ids=$2::uuid[] where id=$1", [
       f.id,
       [bruna.id, duda.id],
     ]);
     expect(await run()).toBe("processed");
-    expect(convidados(http)).toEqual([bruna.email, duda.email].sort());
+    expect(guests(http)).toEqual([bruna.email, duda.email].sort());
     expect((await row(f)).google_conflict).toBeNull();
   } finally {
     await http.close();
   }
 });
-it("I-equipe-3: membro revogado sai do evento na alteração seguinte, mesmo seguindo na lista", async () => {
-  const [bruna, caio] = [await pessoaDaEquipe("bruna"), await pessoaDaEquipe("caio")];
-  const { f, http, run } = await publicadoComEquipe([bruna.id, caio.id]);
+it("I-team-3: revoked member leaves the event with the next change, even though it remains on the list", async () => {
+  const [bruna, caio] = [await personOfTeam("bruna"), await personOfTeam("caio")];
+  const { f, http, run } = await publishedWithTeam([bruna.id, caio.id]);
   try {
     await pool.query(
       "update user_organizations set revoked_at=now() where organization_id=$1 and user_id=$2",
@@ -683,7 +683,7 @@ it("I-equipe-3: membro revogado sai do evento na alteração seguinte, mesmo seg
     await pool.query("update calendar_appointments set title='Consulta alterada' where id=$1", [f.id]);
     expect(await run()).toBe("processed");
     expect(http.remote!.summary).toBe("Consulta alterada");
-    expect(convidados(http)).toEqual([bruna.email]);
+    expect(guests(http)).toEqual([bruna.email]);
     expect((await row(f)).google_conflict).toBeNull();
   } finally {
     await http.close();
@@ -692,18 +692,18 @@ it("I-equipe-3: membro revogado sai do evento na alteração seguinte, mesmo seg
 it.each([
   ["entradas inválidas", ["nao-e-uuid", "{x}", "", "12345"]],
   ["25 entradas inválidas antes dos ids", Array.from({ length: 25 }, (_, i) => `invalida-${i}`)],
-])("I-equipe-5: %s na lista publicada não travam a passada e quem é de verdade sai", async (_, invalidas) => {
-  const [bruna, caio] = [await pessoaDaEquipe("bruna"), await pessoaDaEquipe("caio")];
-  const { f, http, run } = await publicadoComEquipe([bruna.id, caio.id]);
+])("I-team-5: %s on the published list don't stop the pace and those who are real leave", async (_, invalid) => {
+  const [bruna, caio] = [await personOfTeam("bruna"), await personOfTeam("caio")];
+  const { f, http, run } = await publishedWithTeam([bruna.id, caio.id]);
   try {
-    const privadas = (http.remote!.extendedProperties as { private: Record<string, string> }).private;
-    privadas.deskcomm_guests = [...invalidas, bruna.id, caio.id].join(",");
+    const privateValue = (http.remote!.extendedProperties as { private: Record<string, string> }).private;
+    privateValue.deskcomm_guests = [...invalid, bruna.id, caio.id].join(",");
     await pool.query("update calendar_appointments set team_guest_user_ids=$2::uuid[] where id=$1", [
       f.id,
       [bruna.id],
     ]);
     expect(await run()).toBe("processed");
-    expect(convidados(http)).toEqual([bruna.email]);
+    expect(guests(http)).toEqual([bruna.email]);
     expect((await row(f)).google_conflict).toBeNull();
     expect((http.remote!.extendedProperties as { private: Record<string, string> }).private.deskcomm_guests).toBe(
       bruna.id,
@@ -712,20 +712,20 @@ it.each([
     await http.close();
   }
 });
-it("I-equipe-6: a lista publicada só é lida em evento associado a este compromisso", async () => {
-  const [bruna, caio] = [await pessoaDaEquipe("bruna"), await pessoaDaEquipe("caio")];
-  const { f, http, db } = await publicadoComEquipe([bruna.id, caio.id]);
+it("I-team-6: the published list is only read in an event associated with this commitment", async () => {
+  const [bruna, caio] = [await personOfTeam("bruna"), await personOfTeam("caio")];
+  const { f, http, db } = await publishedWithTeam([bruna.id, caio.id]);
   try {
-    const leituras: string[] = [];
-    const espiao = {
+    const reads: string[] = [];
+    const spy = {
       ...db,
-      from: (tabela: string) => {
-        const q = db.from(tabela);
+      from: (tableLocal: string) => {
+        const q = db.from(tableLocal);
         const select = q.select.bind(q);
         return Object.assign(q, {
-          select: (colunas: string) => {
-            leituras.push(colunas);
-            return select(colunas);
+          select: (columnsLocal: string) => {
+            reads.push(columnsLocal);
+            return select(columnsLocal);
           },
         });
       },
@@ -736,58 +736,58 @@ it("I-equipe-6: a lista publicada só é lida em evento associado a este comprom
       f.id,
       [bruna.id],
     ]);
-    await reconcileAppointment(espiao, GOV_ORG, f.id, { token: "local", transport: http.transport });
-    expect(leituras.length).toBeGreaterThan(0);
-    expect(leituras.filter((c) => c.includes("revoked_at"))).toEqual([]);
-    expect(convidados(http)).toContain(caio.email);
+    await reconcileAppointment(spy, GOV_ORG, f.id, { token: "local", transport: http.transport });
+    expect(reads.length).toBeGreaterThan(0);
+    expect(reads.filter((c) => c.includes("revoked_at"))).toEqual([]);
+    expect(guests(http)).toContain(caio.email);
   } finally {
     await http.close();
   }
 });
-it("I-equipe-4: sem conseguir ler quem saiu, nada é escrito e a lista publicada não avança", async () => {
-  const [bruna, caio] = [await pessoaDaEquipe("bruna"), await pessoaDaEquipe("caio")];
-  const { f, http, db, run } = await publicadoComEquipe([bruna.id, caio.id]);
+it("I-team-4: unable to read who left, nothing is written and the published list does not advance", async () => {
+  const [bruna, caio] = [await personOfTeam("bruna"), await personOfTeam("caio")];
+  const { f, http, db, run } = await publishedWithTeam([bruna.id, caio.id]);
   try {
-    const publicada = (http.remote!.extendedProperties as { private: Record<string, string> }).private
+    const publishedLocal = (http.remote!.extendedProperties as { private: Record<string, string> }).private
       .deskcomm_guests;
     await pool.query("update calendar_appointments set team_guest_user_ids=$2::uuid[] where id=$1", [
       f.id,
       [bruna.id],
     ]);
-    const patchesAntes = http.requests.filter((r) => r.method === "PATCH").length;
-    const leituraDerrubada = {
+    const patchesBefore = http.requests.filter((r) => r.method === "PATCH").length;
+    const readingDerrubada = {
       ...db,
-      from: (tabela: string) => {
-        if (tabela !== "user_organizations") return db.from(tabela);
-        // A 1ª leitura é a do membro ativo, que degrada de propósito. Só a de
-        // quem saiu pede `revoked_at` no select.
-        const q = db.from(tabela);
+      from: (tableLocal: string) => {
+        if (tableLocal !== "user_organizations") return db.from(tableLocal);
+
+
+        const q = db.from(tableLocal);
         const select = q.select.bind(q);
         return {
           ...q,
-          select: (colunas: string) => {
-            if (!colunas.includes("revoked_at")) return select(colunas);
-            const falha = {
-              eq: () => falha,
+          select: (columnsLocal: string) => {
+            if (!columnsLocal.includes("revoked_at")) return select(columnsLocal);
+            const failure = {
+              eq: () => failure,
               in: async () => ({ data: null, error: { message: "fora do ar" } }),
             };
-            return falha;
+            return failure;
           },
         };
       },
     } as unknown as SupabaseClient;
     expect(
-      await reconcileAppointment(leituraDerrubada, GOV_ORG, f.id, {
+      await reconcileAppointment(readingDerrubada, GOV_ORG, f.id, {
         token: "local",
         transport: http.transport,
       }),
     ).toBe("failed");
-    expect(http.requests.filter((r) => r.method === "PATCH")).toHaveLength(patchesAntes);
+    expect(http.requests.filter((r) => r.method === "PATCH")).toHaveLength(patchesBefore);
     expect((http.remote!.extendedProperties as { private: Record<string, string> }).private.deskcomm_guests).toBe(
-      publicada,
+      publishedLocal,
     );
     expect(await run()).toBe("processed");
-    expect(convidados(http)).toEqual([bruna.email]);
+    expect(guests(http)).toEqual([bruna.email]);
   } finally {
     await http.close();
   }

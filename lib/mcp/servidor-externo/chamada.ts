@@ -34,7 +34,7 @@ export interface FerramentaRemota {
     type?: string;
     properties?: Record<string, unknown>;
     required?: readonly string[];
-    [chave: string]: unknown;
+    [key: string]: unknown;
   };
 }
 
@@ -58,7 +58,7 @@ export interface OpcoesDeChamada {
    * Recebe toda resposta 401/403 do servidor ANTES de o SDK transformá-la em
    * erro — é daqui que sai o `WWW-Authenticate` (`insufficient_scope`, o …
    */
-  aoRecusar?: (status: number, desafio: string | null) => void;
+  aoRecusar?: (status: number, challenge: string | null) => void;
 }
 
 /**
@@ -71,7 +71,7 @@ export const CABECALHOS_DO_CONTATO = {
   canal: "X-Deskcomm-Canal",
 } as const;
 
-const TIMEOUT_PADRAO_MS = 15_000;
+const TIMEOUT_DEFAULT_MS = 15_000;
 
 /** O `clientInfo.name` que o cliente MCP declara no `initialize` (identificador técnico). */
 export const NOME_DO_CLIENTE_MCP = "deskcomm-crm";
@@ -93,81 +93,81 @@ export interface GuardaDeSaida {
  * O `fetch` do transporte MCP com as TRÊS peças de anti-SSRF dos webhooks de
  * saída (#2147, item 4):
  */
-export function fetchDeSaida(endpoint: string | readonly string[], guarda?: GuardaDeSaida): FetchLike {
+export function fetchDeSaida(endpoint: string | readonly string[], guard?: GuardaDeSaida): FetchLike {
   // Uma lista quando o OAuth entra: o host do endpoint MCP E os hosts do
   // authorization server descobertos — nunca um host que a descoberta não viu.
   const allowlist = buildAllowlist(typeof endpoint === "string" ? [endpoint] : [...endpoint]);
-  const conferirUrl = guarda?.conferirUrl ?? assertSafeOutboundUrl;
-  const conferirIp = guarda?.conferirIp ?? assertDestinoResolvidoSeguro;
+  const checkUrl = guard?.conferirUrl ?? assertSafeOutboundUrl;
+  const checkIp = guard?.conferirIp ?? assertDestinoResolvidoSeguro;
 
   return async (input, init) => {
     const url =
       typeof input === "string" ? input : input instanceof URL ? input.href : String(input);
-    conferirUrl(url);
+    checkUrl(url);
     const host = hostOf(url);
     // ANTES do DNS: um host fora da allowlist não paga nem a resolução, e a
     // recusa é a mesma `EgressBlockedError` (fail closed) do resto do runtime.
     if (host === null || !allowlist.has(host)) throw new EgressBlockedError(host ?? "unparseable");
     // `hostOf` traz a PORTA (é o que a allowlist usa); o DNS quer só o nome.
-    await conferirIp(new URL(url).hostname);
+    await checkIp(new URL(url).hostname);
     return allowlistedFetch(url, { ...init, redirect: "manual" }, {
       allowlist,
-      ...(guarda?.fetchImpl ? { fetchImpl: guarda.fetchImpl } : {}),
+      ...(guard?.fetchImpl ? { fetchImpl: guard.fetchImpl } : {}),
     });
   };
 }
 
 /** Nome de ferramenta no formato que o protocolo aceita — o que passa vira nome de tool no modelo. */
-function nomeValido(nome: unknown): nome is string {
-  return typeof nome === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(nome);
+function nameValid(name: unknown): name is string {
+  return typeof name === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(name);
 }
 
 /** Embrulha o `fetch` para entregar 401/403 a `aoRecusar` sem alterar a resposta. */
-function observandoRecusas(
+function observingRefusals(
   base: FetchLike,
-  aoRecusar?: (status: number, desafio: string | null) => void,
+  onRefuse?: (status: number, challenge: string | null) => void,
 ): FetchLike {
-  if (!aoRecusar) return base;
+  if (!onRefuse) return base;
   return async (input, init) => {
-    const resposta = await base(input, init);
-    if (resposta.status === 401 || resposta.status === 403) {
-      aoRecusar(resposta.status, resposta.headers.get("www-authenticate"));
+    const response = await base(input, init);
+    if (response.status === 401 || response.status === 403) {
+      onRefuse(response.status, response.headers.get("www-authenticate"));
     }
-    return resposta;
+    return response;
   };
 }
 
-async function comOCliente<T>(
-  servidor: ServidorChamavel,
+async function withOCustomer<T>(
+  server: ServidorChamavel,
   timeoutMs: number,
-  oQueFazer: (cliente: Client) => Promise<T>,
+  whatToDo: (customer: Client) => Promise<T>,
   fetch?: FetchLike,
-  cabecalhos?: Readonly<Record<string, string>>,
-  aoRecusar?: (status: number, desafio: string | null) => void,
+  headers?: Readonly<Record<string, string>>,
+  onRefuse?: (status: number, challenge: string | null) => void,
 ): Promise<T> {
   // O nome do cabeçalho em constante: o valor é montado uma vez só, e nenhum
   // dos dois aparece colado numa string literal de cabeçalho.
-  const nomeDoCabecalho = "Authorization";
+  const nameOfHeader = "Authorization";
   // Concatenação em vez de interpolação: o cabeçalho é montado num lugar só,
   // e a chave não aparece literal em nenhuma template string deste arquivo.
-  const autenticacao: Record<string, string> = servidor.chave
-    ? { [nomeDoCabecalho]: "Bearer" + " " + servidor.chave }
+  const authentication: Record<string, string> = server.chave
+    ? { [nameOfHeader]: "Bearer" + " " + server.chave }
     : {};
-  const transporte = new StreamableHTTPClientTransport(new URL(servidor.endpoint), {
+  const transport = new StreamableHTTPClientTransport(new URL(server.endpoint), {
     // Identidade do contato antes, autenticação por último: nada do executor troca a chave.
     // ponytail: sem HMAC extra — a chave Bearer do cadastro já autentica o Deskcomm perante o servidor.
-    requestInit: { headers: { ...cabecalhos, ...autenticacao } },
+    requestInit: { headers: { ...headers, ...authentication } },
     // O guard anti-SSRF entra POR AQUI (item 4): o SDK aceita `fetch` próprio e
     // é por ele que toda requisição deste transporte passa.
-    fetch: observandoRecusas(fetch ?? fetchDeSaida(servidor.endpoint), aoRecusar),
+    fetch: observingRefusals(fetch ?? fetchDeSaida(server.endpoint), onRefuse),
   });
-  const cliente = new Client({ name: NOME_DO_CLIENTE_MCP, version: "0.1.0" });
+  const customer = new Client({ name: NOME_DO_CLIENTE_MCP, version: "0.1.0" });
   try {
-    await cliente.connect(transporte, { timeout: timeoutMs });
-    return await oQueFazer(cliente);
+    await customer.connect(transport, { timeout: timeoutMs });
+    return await whatToDo(customer);
   } finally {
     // Fechar nunca pode mascarar o erro real de cima: por isso `.catch`.
-    await cliente.close().catch(() => undefined);
+    await customer.close().catch(() => undefined);
   }
 }
 
@@ -183,64 +183,64 @@ export function declarouSomenteLeitura(
  * descartado ali, antes de virar tool no modelo — um nome com espaço ou emoji …
  */
 export async function listarFerramentasDoServidor(
-  servidor: ServidorChamavel,
-  opcoes?: OpcoesDeChamada,
+  server: ServidorChamavel,
+  options?: OpcoesDeChamada,
 ): Promise<FerramentaRemota[]> {
-  const timeoutMs = opcoes?.timeoutMs ?? TIMEOUT_PADRAO_MS;
-  const resposta = await comOCliente(
-    servidor,
+  const timeoutMs = options?.timeoutMs ?? TIMEOUT_DEFAULT_MS;
+  const response = await withOCustomer(
+    server,
     timeoutMs,
-    (cliente) => cliente.listTools(undefined, { timeout: timeoutMs }),
-    opcoes?.fetch,
-    opcoes?.cabecalhos,
-    opcoes?.aoRecusar,
+    (customer) => customer.listTools(undefined, { timeout: timeoutMs }),
+    options?.fetch,
+    options?.cabecalhos,
+    options?.aoRecusar,
   );
-  const ferramentas = Array.isArray(resposta?.tools) ? resposta.tools : [];
-  return ferramentas
-    .filter((ferramenta) => nomeValido(ferramenta?.name))
-    .map((ferramenta) => ({
-      name: ferramenta.name,
-      ...(typeof ferramenta.description === "string"
-        ? { description: ferramenta.description }
+  const tools = Array.isArray(response?.tools) ? response.tools : [];
+  return tools
+    .filter((tool) => nameValid(tool?.name))
+    .map((tool) => ({
+      name: tool.name,
+      ...(typeof tool.description === "string"
+        ? { description: tool.description }
         : {}),
       // `readOnlyHint === true` EXATAMENTE (ver `declarouSomenteLeitura`):
-      ...(declarouSomenteLeitura(ferramenta.annotations) ? { somenteLeitura: true } : {}),
-      ...(ferramenta.inputSchema ? { inputSchema: ferramenta.inputSchema } : {}),
+      ...(declarouSomenteLeitura(tool.annotations) ? { somenteLeitura: true } : {}),
+      ...(tool.inputSchema ? { inputSchema: tool.inputSchema } : {}),
     })) as FerramentaRemota[];
 }
 
 /** Chama `tools/call` no servidor e devolve `{ texto, dados }`. */
 export async function chamarFerramentaRemota(
-  servidor: ServidorChamavel,
-  nome: string,
-  argumentos: Record<string, unknown>,
-  opcoes?: OpcoesDeChamada,
+  server: ServidorChamavel,
+  name: string,
+  args: Record<string, unknown>,
+  options?: OpcoesDeChamada,
 ): Promise<ResultadoRemoto> {
-  const timeoutMs = opcoes?.timeoutMs ?? TIMEOUT_PADRAO_MS;
-  const resposta = (await comOCliente(
-    servidor,
+  const timeoutMs = options?.timeoutMs ?? TIMEOUT_DEFAULT_MS;
+  const response = (await withOCustomer(
+    server,
     timeoutMs,
-    (cliente) => cliente.callTool({ name: nome, arguments: argumentos }, undefined, { timeout: timeoutMs }),
-    opcoes?.fetch,
-    opcoes?.cabecalhos,
-    opcoes?.aoRecusar,
+    (customer) => customer.callTool({ name: name, arguments: args }, undefined, { timeout: timeoutMs }),
+    options?.fetch,
+    options?.cabecalhos,
+    options?.aoRecusar,
   )) as {
     content?: Array<{ type?: string; text?: unknown }>;
     isError?: boolean;
     structuredContent?: unknown;
   };
 
-  const conteudo = Array.isArray(resposta.content) ? resposta.content : [];
-  const texto = conteudo
-    .filter((bloco) => bloco?.type === "text" && typeof bloco.text === "string")
-    .map((bloco) => bloco.text as string)
+  const content = Array.isArray(response.content) ? response.content : [];
+  const text = content
+    .filter((block) => block?.type === "text" && typeof block.text === "string")
+    .map((block) => block.text as string)
     .join("\n");
 
-  if (resposta.isError) {
-    throw new Error(texto || `the external MCP server refused "${nome}"`);
+  if (response.isError) {
+    throw new Error(text || `the external MCP server refused "${name}"`);
   }
 
-  return resposta.structuredContent === undefined
-    ? { texto }
-    : { texto, dados: resposta.structuredContent };
+  return response.structuredContent === undefined
+    ? { texto: text }
+    : { texto: text, dados: response.structuredContent };
 }

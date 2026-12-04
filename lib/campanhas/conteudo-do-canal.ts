@@ -1,4 +1,4 @@
-/** O CONTEÚDO DA CAMPANHA SEGUE O QUE O CANAL ACEITA (migrations 0710 e 9334). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { ApiErrorCode } from "@/lib/api/errors";
@@ -18,7 +18,7 @@ import type { ModoDaMensagem, VelocidadeDaCampanha } from "./tipos";
 export interface PedidoDeConteudo {
   message_mode?: ModoDaMensagem | undefined;
   message_body?: string | null | undefined;
-  /** Só do canal de e-mail (#3441): assunto. Nos demais canais é recusado. */
+
   email_subject?: string | null | undefined;
   provider_template_name?: string | null | undefined;
   provider_template_language?: string | null | undefined;
@@ -30,7 +30,7 @@ export type ColunasDoConteudo = {
   provider_template_name: string | null;
   provider_template_language: string | null;
   provider_template_variables: VariaveisDaCampanha;
-  /** Assunto do e-mail; `null` em todo modo que não é `email`. */
+
   email_subject: string | null;
 };
 
@@ -39,18 +39,12 @@ export type DecisaoDoConteudo =
       ok: true;
       colunas: ColunasDoConteudo;
       modo: ModoDaMensagem;
-      /**
-       * O texto do e-mail já conferido e aparado. Vai junto porque `message_body`
-       * não é coluna de `ColunasDoConteudo` (o texto do WhatsApp é escrito pela …
-       */
+
       conteudoDeEmail?: { assunto: string; corpo: string };
     }
   | { ok: false; codigo: ApiErrorCode; mensagem: string; status: number };
 
-/**
- * O modo que o canal aceita, lido do banco. `null` = conexão inexistente nesta
- * organização. `channelSessionId` nulo é o canal de E-MAIL:
- */
+
 export async function lerModoDoCanal(
   db: SupabaseClient,
   organizationId: string,
@@ -74,20 +68,20 @@ export async function lerModoDoCanal(
   return { existe: true, modo: modoDeCampanhaDoCanal(provider), transmissao: canalTemTransmissao(provider) };
 }
 
-/** Decide as colunas de conteúdo de uma campanha para o número dado. */
+
 export async function decidirConteudo(
   db: SupabaseClient,
-  entrada: {
+  entry: {
     organizationId: string;
-    /** `null` = canal de e-mail (#3441): não há número, e não há linha a conferir. */
+
     channelSessionId: string | null;
     extras: readonly string[];
     modoDoCanal: ModoDaMensagem | null;
     pedido: PedidoDeConteudo;
   },
 ): Promise<DecisaoDoConteudo> {
-  const modo = entrada.modoDoCanal;
-  if (modo === null) {
+  const mode = entry.modoDoCanal;
+  if (mode === null) {
     return {
       ok: false,
       codigo: "campanha_canal_indisponivel",
@@ -95,9 +89,9 @@ export async function decidirConteudo(
       status: 409,
     };
   }
-  // Doc 305 (A): a campanha por e-mail é o módulo `campanha_por_email`, desligado
-  // de fábrica enquanto não existir o envio com descadastro.
-  if (modo === "email" && !(await moduloLigado(db, "campanha_por_email"))) {
+
+
+  if (mode === "email" && !(await moduloLigado(db, "campanha_por_email"))) {
     return {
       ok: false,
       codigo: "campanha_email_desligada",
@@ -105,27 +99,27 @@ export async function decidirConteudo(
       status: 404,
     };
   }
-  if (entrada.pedido.message_mode !== undefined && entrada.pedido.message_mode !== modo) {
+  if (entry.pedido.message_mode !== undefined && entry.pedido.message_mode !== mode) {
     return {
       ok: false,
       codigo: "campanha_modo_do_canal",
       mensagem:
-        modo === "email"
+        mode === "email"
           ? "An email campaign sends a subject and body; the WhatsApp mode (text or template) belongs to the number."
-          : modo === "template"
+          : mode === "template"
             ? "An official number only sends campaigns with an approved template: outside the 24 hours free text is rejected."
             : "A QR number sends free text; approved templates are for the official number.",
       status: 422,
     };
   }
 
-  // Vem antes dos ramos do WhatsApp porque o modo é OUTRO canal: nenhuma das
-  // regras abaixo (modelo, rodízio de números, velocidade) se aplica.
-  if (modo === "email") {
-    // Assunto é do e-mail e de mais ninguém: aceitá-lo num número faria a tela
-    // prometer um campo que o envio ignoraria.
-    const assuntoPedido = (entrada.pedido.email_subject ?? "").trim();
-    if (entrada.extras.length > 0) {
+
+
+  if (mode === "email") {
+
+
+    const subjectRequest = (entry.pedido.email_subject ?? "").trim();
+    if (entry.extras.length > 0) {
       return {
         ok: false,
         codigo: "campanha_modo_do_canal",
@@ -134,8 +128,8 @@ export async function decidirConteudo(
       };
     }
     if (
-      (entrada.pedido.provider_template_name ?? "").trim() !== "" ||
-      (entrada.pedido.provider_template_language ?? "").trim() !== ""
+      (entry.pedido.provider_template_name ?? "").trim() !== "" ||
+      (entry.pedido.provider_template_language ?? "").trim() !== ""
     ) {
       return {
         ok: false,
@@ -145,10 +139,10 @@ export async function decidirConteudo(
       };
     }
 
-    // A régua da conta: ausência de linha recusa com motivo próprio;
-    let conta: Awaited<ReturnType<typeof estadoDaContaResend>>;
+
+    let account: Awaited<ReturnType<typeof estadoDaContaResend>>;
     try {
-      conta = await estadoDaContaResend(db, entrada.organizationId);
+      account = await estadoDaContaResend(db, entry.organizationId);
     } catch {
       return {
         ok: false,
@@ -158,7 +152,7 @@ export async function decidirConteudo(
         status: 503,
       };
     }
-    if (conta === null) {
+    if (account === null) {
       return {
         ok: false,
         codigo: "campanha_email_sem_conta",
@@ -168,30 +162,30 @@ export async function decidirConteudo(
       };
     }
 
-    const conferencia = conferirConteudoDeEmail({
-      email_subject: assuntoPedido,
-      message_body: entrada.pedido.message_body,
+    const conference = conferirConteudoDeEmail({
+      email_subject: subjectRequest,
+      message_body: entry.pedido.message_body,
     });
-    if (!conferencia.ok) {
-      return { ok: false, codigo: conferencia.codigo, mensagem: conferencia.mensagem, status: conferencia.status };
+    if (!conference.ok) {
+      return { ok: false, codigo: conference.codigo, mensagem: conference.mensagem, status: conference.status };
     }
 
     return {
       ok: true,
-      modo,
+      modo: mode,
       colunas: {
         message_mode: "email",
         provider_template_name: null,
         provider_template_language: null,
         provider_template_variables: {},
-        email_subject: conferencia.conteudo.assunto,
+        email_subject: conference.conteudo.assunto,
       },
-      conteudoDeEmail: conferencia.conteudo,
+      conteudoDeEmail: conference.conteudo,
     };
   }
 
-  // Do WhatsApp em diante, assunto não existe.
-  if ((entrada.pedido.email_subject ?? "").trim() !== "") {
+
+  if ((entry.pedido.email_subject ?? "").trim() !== "") {
     return {
       ok: false,
       codigo: "campanha_modo_do_canal",
@@ -201,10 +195,10 @@ export async function decidirConteudo(
     };
   }
 
-  if (modo === "text") {
+  if (mode === "text") {
     return {
       ok: true,
-      modo,
+      modo: mode,
       colunas: {
         message_mode: "text",
         provider_template_name: null,
@@ -215,8 +209,8 @@ export async function decidirConteudo(
     };
   }
 
-  const canalDoNumero = entrada.channelSessionId;
-  if (canalDoNumero === null) {
+  const channelOfNumber = entry.channelSessionId;
+  if (channelOfNumber === null) {
     return {
       ok: false,
       codigo: "campanha_canal_indisponivel",
@@ -225,7 +219,7 @@ export async function decidirConteudo(
     };
   }
 
-  if (entrada.extras.length > 0) {
+  if (entry.extras.length > 0) {
     return {
       ok: false,
       codigo: "campanha_modelo_um_numero",
@@ -235,9 +229,9 @@ export async function decidirConteudo(
     };
   }
 
-  const name = entrada.pedido.provider_template_name?.trim() || null;
-  const language = entrada.pedido.provider_template_language?.trim() || null;
-  const variaveis = entrada.pedido.provider_template_variables ?? {};
+  const name = entry.pedido.provider_template_name?.trim() || null;
+  const language = entry.pedido.provider_template_language?.trim() || null;
+  const variables = entry.pedido.provider_template_variables ?? {};
   if (name !== null || language !== null) {
     if (name === null || language === null) {
       return {
@@ -247,24 +241,24 @@ export async function decidirConteudo(
         status: 422,
       };
     }
-    const conferencia = await conferirModeloDaCampanha(
+    const conference = await conferirModeloDaCampanha(
       db,
-      { organizationId: entrada.organizationId, channelSessionId: canalDoNumero, name, language },
-      variaveis,
+      { organizationId: entry.organizationId, channelSessionId: channelOfNumber, name, language },
+      variables,
     );
-    if (!conferencia.ok) {
-      return { ok: false, codigo: conferencia.codigo, mensagem: conferencia.mensagem, status: 422 };
+    if (!conference.ok) {
+      return { ok: false, codigo: conference.codigo, mensagem: conference.mensagem, status: 422 };
     }
   }
 
   return {
     ok: true,
-    modo,
+    modo: mode,
     colunas: {
       message_mode: "template",
       provider_template_name: name,
       provider_template_language: language,
-      provider_template_variables: variaveis,
+      provider_template_variables: variables,
       email_subject: null,
     },
   };
@@ -275,80 +269,71 @@ export type DecisaoDaVelocidade =
   | {
       ok: false;
       codigo: ApiErrorCode;
-      /** Com marcadores (`{variaveis}`) para a frase ser traduzida inteira; os valores vêm em `valores`. */
+
       mensagem: string;
       status: number;
       valores?: Record<string, string>;
     };
 
-/**
- * As colunas que a GRAVAÇÃO recebe, a partir da decisão — a segunda metade da
- * porta única:
- */
+
 export function camposDeGravacao(
-  decisao: Extract<DecisaoDoConteudo, { ok: true }>,
-  messageBodyPedido: string | null | undefined,
+  decision: Extract<DecisaoDoConteudo, { ok: true }>,
+  messageBodyRequest: string | null | undefined,
 ): ColunasDoConteudo & { message_body: string | null } {
   return {
     message_body:
-      decisao.modo === "template"
+      decision.modo === "template"
         ? null
-        : (decisao.conteudoDeEmail?.corpo ?? messageBodyPedido ?? null),
-    ...decisao.colunas,
+        : (decision.conteudoDeEmail?.corpo ?? messageBodyRequest ?? null),
+    ...decision.colunas,
   };
 }
 
-/** A frase da recusa já traduzida, com os marcadores trocados pelos valores. */
+
 export function fraseDaRecusa(
-  recusa: { mensagem: string; valores?: Record<string, string> },
-  traduzir: (texto: string) => string,
+  refusal: { mensagem: string; valores?: Record<string, string> },
+  translate: (text: string) => string,
 ): string {
-  return Object.entries(recusa.valores ?? {}).reduce(
-    (frase, [chave, valor]) => frase.replaceAll(`{${chave}}`, valor),
-    traduzir(recusa.mensagem),
+  return Object.entries(refusal.valores ?? {}).reduce(
+    (sentence, [key, value]) => sentence.replaceAll(`{${key}}`, value),
+    translate(refusal.mensagem),
   );
 }
 
-/**
- * As variáveis que mudam de pessoa para pessoa (nome, campo do negócio) — as que
- * a transmissão não sabe mandar:
- */
-export function variaveisPorPessoa(variaveis: VariaveisDaCampanha): string[] {
-  return Object.entries(variaveis)
-    .filter(([, fonte]) => fonte.kind !== "fixed")
-    .map(([chave]) => chave)
+
+export function variaveisPorPessoa(variables: VariaveisDaCampanha): string[] {
+  return Object.entries(variables)
+    .filter(([, source]) => source.kind !== "fixed")
+    .map(([key]) => key)
     .sort();
 }
 
-/**
- * A VELOCIDADE SEGUE O CONTEÚDO (migrations 0711 e 0712): rápida e transmissão
- * só com modelo aprovado, que é o número oficial.
- */
-export function decidirVelocidade(entrada: {
+
+export function decidirVelocidade(entry: {
   pedida: VelocidadeDaCampanha | undefined;
   atual: VelocidadeDaCampanha;
   modo: ModoDaMensagem;
-  /** O provedor do número faz transmissão (capability). */
+
   transmissao: boolean;
-  /** De onde sai cada variável do modelo: a transmissão só aceita texto fixo. */
+
   variaveis: VariaveisDaCampanha;
 }): DecisaoDaVelocidade {
-  if ((entrada.pedida === "rapida" || entrada.pedida === "transmissao") && entrada.modo !== "template") {
+  if ((entry.pedida === "rapida" || entry.pedida === "transmissao") && entry.modo !== "template") {
     return {
       ok: false,
       codigo: "campanha_velocidade_do_canal",
       mensagem:
-        entrada.pedida === "rapida"
+        entry.pedida === "rapida"
           ? "Fast sending is only for the official number, with an approved template: on a QR number the burst leads to a ban."
           : "Broadcast is only for the official number, with an approved template.",
       status: 422,
     };
   }
-  const velocidade = entrada.modo === "template" ? (entrada.pedida ?? entrada.atual) : "gradual";
-  if (velocidade !== "transmissao") return { ok: true, velocidade };
+  const speed = entry.modo === "template" ? (entry.pedida ?? entry.atual) : "gradual";
+  if (speed !== "transmissao") return { ok: true, velocidade: speed };
 
-  if (!entrada.transmissao) {
-    if (entrada.pedida === "transmissao") {
+  if (!entry.transmissao) {
+    if (entry.pedida === "transmissao") {
       return {
         ok: false,
         codigo: "campanha_velocidade_do_canal",
@@ -359,16 +344,16 @@ export function decidirVelocidade(entrada: {
     return { ok: true, velocidade: "rapida" };
   }
 
-  const porPessoa = variaveisPorPessoa(entrada.variaveis);
-  if (porPessoa.length > 0) {
+  const byPerson = variaveisPorPessoa(entry.variaveis);
+  if (byPerson.length > 0) {
     return {
       ok: false,
       codigo: "campanha_transmissao_variavel",
       mensagem:
         "Broadcast sends the same text to everyone, and this template uses each person's data ({variaveis}). Write fixed text in those variables or use fast sending.",
       status: 422,
-      valores: { variaveis: porPessoa.map((k) => `{{${k}}}`).join(", ") },
+      valores: { variaveis: byPerson.map((k) => `{{${k}}}`).join(", ") },
     };
   }
-  return { ok: true, velocidade };
+  return { ok: true, velocidade: speed };
 }

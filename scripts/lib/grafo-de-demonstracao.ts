@@ -1,6 +1,6 @@
-/** O grafo de follow-up que o seed de demonstração publica. */
 
-/** Os ids são nomeados porque as inscrições do seed apontam para eles. */
+
+
 export const NO_INICIO = "trigger-1";
 export const NO_ESPERA = "wait-1";
 export const NO_MENSAGEM = "action-1";
@@ -8,14 +8,14 @@ export const NO_RESPOSTA = "reply-1";
 export const NO_FIM = "end-1";
 export const NO_QUIS_SEGUIR = "end-2";
 
-const DIA_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Quanto o nó de espera segura a inscrição antes de mandar a mensagem. */
-export const ESPERA_MS = DIA_MS;
-/** Quanto o nó de resposta espera o cliente antes de seguir por "sem resposta". */
-export const PRAZO_DA_RESPOSTA_MS = 2 * DIA_MS;
 
-/** Início → espera → mensagem → espera a resposta → fim. */
+export const ESPERA_MS = DAY_MS;
+
+export const PRAZO_DA_RESPOSTA_MS = 2 * DAY_MS;
+
+
 export const GRAFO_DE_DEMONSTRACAO = {
   nodes: [
     { id: NO_INICIO, type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
@@ -79,7 +79,7 @@ export const GRAFO_DE_DEMONSTRACAO = {
       priority: 0,
       condition: { type: "branch", branch_id: "no_reply" },
     },
-    // Respondeu, mas não "sim": a saída de escape que o publish exige vai para o mesmo fim.
+
     { id: "e6", source: NO_RESPOSTA, target: NO_FIM, priority: 0, condition: { type: "always" } },
   ],
 };

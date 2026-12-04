@@ -3,80 +3,80 @@ import * as path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "../..");
 const DIRS = ["lib", "app", "workers", "scripts"];
 
-function obrigatoriasNoEnvTs(): Set<string> {
-  const src = fs.readFileSync(path.join(RAIZ, "lib/env.ts"), "utf8");
+function mandatoryInEnvTs(): Set<string> {
+  const src = fs.readFileSync(path.join(ROOT, "lib/env.ts"), "utf8");
   const obrig = new Set<string>();
   for (const m of src.matchAll(/([A-Z][A-Z0-9_]*)\s*:\s*required(?:Always)?\(/g)) obrig.add(m[1]!);
   return obrig;
 }
 
-/** Variáveis que o `.env.example` entrega presentes e VAZIAS. */
-function varsVaziasNoExemplo(): Set<string> {
-  const src = fs.readFileSync(path.join(RAIZ, ".env.example"), "utf8");
-  const vazias = new Set<string>();
-  for (const linha of src.split("\n")) {
-    const m = /^([A-Z][A-Z0-9_]*)=(.*)$/.exec(linha.trim());
-    if (m && m[2]!.trim() === "") vazias.add(m[1]!);
+
+function varsEmptyInExemplo(): Set<string> {
+  const src = fs.readFileSync(path.join(ROOT, ".env.example"), "utf8");
+  const empty = new Set<string>();
+  for (const row of src.split("\n")) {
+    const m = /^([A-Z][A-Z0-9_]*)=(.*)$/.exec(row.trim());
+    if (m && m[2]!.trim() === "") empty.add(m[1]!);
   }
-  return vazias;
+  return empty;
 }
 
-/** `process.env.X ?? "algo"` — com `algo` NÃO vazio. */
-function coalescenciasComDefaultReal(): Array<{ arquivo: string; linha: number; var: string }> {
+
+function coalescenciasWithDefaultReal(): Array<{ arquivo: string; linha: number; var: string }> {
   const achados: Array<{ arquivo: string; linha: number; var: string }> = [];
-  const varrer = (dir: string) => {
-    const abs = path.join(RAIZ, dir);
+  const scan = (dir: string) => {
+    const abs = path.join(ROOT, dir);
     if (!fs.existsSync(abs)) return;
     for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
       const p = path.join(abs, e.name);
       if (e.isDirectory()) {
         if (e.name === "node_modules" || e.name === ".next") continue;
-        varrer(path.relative(RAIZ, p));
+        scan(path.relative(ROOT, p));
         continue;
       }
       if (!/\.(ts|tsx)$/.test(e.name)) continue;
       const src = fs.readFileSync(p, "utf8");
-      src.split("\n").forEach((linha, i) => {
-        const m = /process\.env\.([A-Z][A-Z0-9_]*)\s*\?\?\s*"([^"]*)"/.exec(linha);
+      src.split("\n").forEach((row, i) => {
+        const m = /process\.env\.([A-Z][A-Z0-9_]*)\s*\?\?\s*"([^"]*)"/.exec(row);
         if (m && m[2] !== "") {
-          achados.push({ arquivo: path.relative(RAIZ, p), linha: i + 1, var: m[1]! });
+          achados.push({ arquivo: path.relative(ROOT, p), linha: i + 1, var: m[1]! });
         }
       });
     }
   };
-  for (const d of DIRS) varrer(d);
+  for (const d of DIRS) scan(d);
   return achados;
 }
 
-describe("env vazia no .env.example não cai no default com `??`", () => {
-  it("CONTROLE: a varredura enxerga as leituras de env que existem", () => {
-    // Sem isto, um regex que deixasse de casar devolveria "nenhum problema" e
-    // leria como aprovação — a sonda morta que devolve zero.
+describe("empty env in .env.example does not default to `??`", () => {
+  it("CONTROL: the scan sees the env reads that exist", () => {
+
+
     expect(
-      coalescenciasComDefaultReal().length,
+      coalescenciasWithDefaultReal().length,
       "a varredura não achou NENHUM `process.env.X ?? \"...\"` no repositório — " +
         "o regex parou de casar, e o resultado abaixo não vale nada",
     ).toBeGreaterThanOrEqual(3);
   });
 
-  it("CONTROLE: a lista de obrigatórias não engole tudo", () => {
-    const obrig = obrigatoriasNoEnvTs();
+  it("CONTROL: the mandatory list does not swallow everything", () => {
+    const obrig = mandatoryInEnvTs();
     expect(obrig.size, "nenhuma obrigatória reconhecida — o regex de lib/env.ts parou de casar").toBeGreaterThan(3);
     expect(obrig.size, "obrigatórias demais — a exclusão está engolindo o cruzamento").toBeLessThan(60);
   });
 
-  it("CONTROLE: o .env.example tem variáveis vazias para cruzar", () => {
-    expect(varsVaziasNoExemplo().size, "nenhuma var vazia no .env.example — cruzamento vazio").toBeGreaterThan(5);
+  it("CONTROL: .env.example has empty variables to cross", () => {
+    expect(varsEmptyInExemplo().size, "nenhuma var vazia no .env.example — cruzamento vazio").toBeGreaterThan(5);
   });
 
-  it("nenhuma variável vazia no exemplo usa `??` com default real", () => {
-    const vazias = varsVaziasNoExemplo();
-    const obrigatorias = obrigatoriasNoEnvTs();
-    const ruins = coalescenciasComDefaultReal()
-      .filter((a) => vazias.has(a.var) && !obrigatorias.has(a.var))
+  it("no empty variables in the example use `??` with real default", () => {
+    const empty = varsEmptyInExemplo();
+    const mandatory = mandatoryInEnvTs();
+    const ruins = coalescenciasWithDefaultReal()
+      .filter((a) => empty.has(a.var) && !mandatory.has(a.var))
       .map((a) => `${a.arquivo}:${a.linha} — ${a.var}`);
 
     expect(

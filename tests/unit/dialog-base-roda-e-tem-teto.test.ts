@@ -6,108 +6,108 @@ import path from "node:path";
 const BASE = path.resolve(__dirname, "../../components/ui/dialog.tsx");
 const cn = path.resolve(__dirname, "../../lib/utils.ts");
 
-describe("DialogContent base tem teto de altura (#2044)", () => {
-  const fonte = fs.readFileSync(BASE, "utf8");
+describe("DialogContent base has high ceiling (#2044)", () => {
+  const source = fs.readFileSync(BASE, "utf8");
 
-  it("o className BASE limita a altura à janela (max-h de 100dvh − 2rem)", () => {
-    expect(fonte).toMatch(/max-h-\[calc\(100dvh-2rem\)\]/);
+  it("className BASE limits the height to the window (max-h of 100dvh − 2rem)", () => {
+    expect(source).toMatch(/max-h-\[calc\(100dvh-2rem\)\]/);
   });
 
-  it("deixa o conteúdo rolar por dentro quando não cabe (overflow-y-auto)", () => {
-    expect(fonte).toMatch(/overflow-y-auto/);
+  it("lets the content scroll inside when it doesn't fit (overflow-y-auto)", () => {
+    expect(source).toMatch(/overflow-y-auto/);
   });
 
-  /** Toda string literal entre aspas duplas do arquivo. */
-  const literais = [...fonte.matchAll(/"([^"\n]*)"/g)].map((m) => m[1] ?? "");
 
-  /** A string de classes que carrega TODAS as marcas da base do DialogContent. */
-  const ASSINATURA_DA_BASE = ["fixed", "left-[50%]", "top-[50%]", "z-50", "grid"];
-  const base = literais.find((literal) => {
+  const literals = [...source.matchAll(/"([^"\n]*)"/g)].map((m) => m[1] ?? "");
+
+
+  const SIGNATURE_OF_BASE = ["fixed", "left-[50%]", "top-[50%]", "z-50", "grid"];
+  const base = literals.find((literal) => {
     const classes = new Set(literal.split(/\s+/));
-    return ASSINATURA_DA_BASE.every((c) => classes.has(c));
+    return SIGNATURE_OF_BASE.every((c) => classes.has(c));
   });
 
-  it("o teto está na base compartilhada, e não num diálogo solto", () => {
-    // Guarda de vacuidade: sem achar a base, os dois `expect` abaixo passariam
-    // num `undefined` e o gate ficaria verde medindo nada.
-    expect(base, `nenhuma string reúne ${ASSINATURA_DA_BASE.join(" + ")}`).toBeTruthy();
+  it("the ceiling is in the shared base, and not in a loose dialogue", () => {
+
+
+    expect(base, `nenhuma string reúne ${SIGNATURE_OF_BASE.join(" + ")}`).toBeTruthy();
     const classes = new Set((base ?? "").split(/\s+/));
     expect(classes).toContain("max-h-[calc(100dvh-2rem)]");
     expect(classes).toContain("overflow-y-auto");
   });
 
-  it("mantém o botão de fechar (X) no componente base", () => {
-    expect(fonte).toMatch(/DialogPrimitive\.Close/);
-    const fechar = literais.find((literal) => {
+  it("keeps the close button (X) on the base component", () => {
+    expect(source).toMatch(/DialogPrimitive\.Close/);
+    const close = literals.find((literal) => {
       const classes = new Set(literal.split(/\s+/));
       return classes.has("absolute") && classes.has("right-4") && classes.has("top-4");
     });
-    expect(fechar, "o X do diálogo base perdeu a âncora no canto").toBeTruthy();
+    expect(close, "o X do diálogo base perdeu a âncora no canto").toBeTruthy();
   });
 });
 
-describe("DialogTitle base quebra identificador longo", () => {
-  const fonte = fs.readFileSync(BASE, "utf8");
-  const literais = [...fonte.matchAll(/"([^"\n]*)"/g)].map((m) => m[1] ?? "");
-  const titulo = literais.find((literal) => {
+describe("DialogTitle base breaks long identifier", () => {
+  const source = fs.readFileSync(BASE, "utf8");
+  const literals = [...source.matchAll(/"([^"\n]*)"/g)].map((m) => m[1] ?? "");
+  const titulo = literals.find((literal) => {
     const classes = new Set(literal.split(/\s+/));
     return classes.has("text-lg") && classes.has("font-semibold");
   });
 
-  it("o className BASE do título usa overflow-wrap:anywhere", () => {
+  it("the title's BASE className uses overflow-wrap:anywhere", () => {
     expect(titulo, "nenhuma string reúne text-lg + font-semibold").toBeTruthy();
     expect(new Set((titulo ?? "").split(/\s+/))).toContain("[overflow-wrap:anywhere]");
   });
 });
 
-describe("o override por diálogo continua valendo (twMerge)", () => {
-  it("`cn` mescla com tailwind-merge — classe do caller prevalece", () => {
-    const codigoCn = fs.readFileSync(cn, "utf8");
-    expect(codigoCn).toMatch(/twMerge/);
+describe("the override per dialog is still valid (twMerge)", () => {
+  it("`cn` merges with tailwind-merge — caller class prevails", () => {
+    const codeCn = fs.readFileSync(cn, "utf8");
+    expect(codeCn).toMatch(/twMerge/);
   });
 
-  it("o repo ainda tem diálogos com max-h próprio (overrides vivos)", () => {
-    // Exemplos citados na issue (#2044). Sanidade: o override continua vivo,
-    // então o twMerge do `cn` é o que garante que eles não brigam com a base.
-    const componentes = path.resolve(__dirname, "../../components");
-    const saida: string = execSync(
-      `grep -rlE "max-h-\\[8[5-9]dvh\\]|max-h-\\[9[0-9]dvh\\]" ${componentes} --include="*.tsx" || true`,
+  it("the repo even has dialogs with max-h itself (live overrides)", () => {
+
+
+    const components = path.resolve(__dirname, "../../components");
+    const output: string = execSync(
+      `grep -rlE "max-h-\\[8[5-9]dvh\\]|max-h-\\[9[0-9]dvh\\]" ${components} --include="*.tsx" || true`,
       { encoding: "utf8" },
     );
-    expect(saida.trim()).not.toBe("");
-    expect(saida.trim().split("\n").length).toBeGreaterThanOrEqual(1);
+    expect(output.trim()).not.toBe("");
+    expect(output.trim().split("\n").length).toBeGreaterThanOrEqual(1);
   });
 });
 
-describe("a animação de modal respeita quem ancora diferente", () => {
+describe("modal animation respects different anchors", () => {
   const css = fs.readFileSync(path.resolve(__dirname, "../../app/globals.css"), "utf8");
 
-  function corpoDoKeyframe(nome: string): string {
-    const i = css.indexOf(`@keyframes ${nome}`);
-    expect(i, `keyframe ${nome} sumiu`).toBeGreaterThan(-1);
+  function bodyKeyframe(name: string): string {
+    const i = css.indexOf(`@keyframes ${name}`);
+    expect(i, `keyframe ${name} sumiu`).toBeGreaterThan(-1);
     return css.slice(i, css.indexOf("}\n", css.indexOf("}", css.indexOf("to {", i))) + 1);
   }
 
-  for (const nome of ["ds-modal-entra", "ds-modal-sai"]) {
-    it(`${nome} lê o deslocamento de variável, e não de número cravado`, () => {
-      const corpo = corpoDoKeyframe(nome);
+  for (const name of ["ds-modal-entra", "ds-modal-sai"]) {
+    it(`${name} reads the displacement of the variable, not the embedded number`, () => {
+      const body = bodyKeyframe(name);
       expect(
-        corpo,
-        `${nome} precisa ler --ds-modal-y: sem isso ele sobrescreve o ancoramento de quem abre fora do centro`,
+        body,
+        `${name} precisa ler --ds-modal-y: sem isso ele sobrescreve o ancoramento de quem abre fora do centro`,
       ).toMatch(/var\(--ds-modal-y/);
-      expect(corpo).toMatch(/var\(--ds-modal-x/);
-      // O número cravado é exatamente o que causou o defeito da paleta.
+      expect(body).toMatch(/var\(--ds-modal-x/);
+
       expect(
-        /translate:\s*-50%\s+-50%/.test(corpo),
-        `${nome} voltou a cravar "-50% -50%" — isso vence o translate de quem ancora diferente`,
+        /translate:\s*-50%\s+-50%/.test(body),
+        `${name} voltou a cravar "-50% -50%" — isso vence o translate de quem ancora diferente`,
       ).toBe(false);
     });
   }
 
-  it("o padrão da variável mantém o diálogo comum centralizado", () => {
-    // Quem NÃO declara a variável continua recebendo -50%: a correção não pode
-    // ter custado a centralização de todos os outros diálogos do produto.
-    expect(corpoDoKeyframe("ds-modal-entra")).toMatch(/var\(--ds-modal-y,\s*-50%\)/);
+  it("variable pattern keeps common dialog centered", () => {
+
+
+    expect(bodyKeyframe("ds-modal-entra")).toMatch(/var\(--ds-modal-y,\s*-50%\)/);
   });
 });
 

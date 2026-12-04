@@ -9,8 +9,8 @@ import { esquecerRetrato } from "@/lib/cron/piso-ocioso";
 
 vi.mock("@/lib/env", () => ({ env: { INTERNAL_SECRET: "dev-secret", INTERNAL_CRON_SECRET: "" } }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-// Sem pool `pg` de propósito, e não por acaso do ambiente: o portão do piso
-// ocioso falha ao ler e vale "tem trabalho" (fail-open) — é o que esta suíte mede.
+
+
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({
   getRequestPool: () => {
     throw new Error("sem pool nesta suíte");
@@ -36,13 +36,13 @@ function req(headers: Record<string, string> = {}): NextRequest {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // O retrato do piso ocioso é memoizado no processo (#3694): sem esquecer entre
-  // casos, um teste herdaria o retrato do anterior.
+
+
   esquecerRetrato();
 });
 
 describe("GET/POST /api/v1/cron/followup-flow-worker", () => {
-  it("sem Authorization header → 403 forbidden, runFollowupTick NÃO é chamado", async () => {
+  it("missing Authorization header → 403 forbidden, runFollowupTick is NOT called", async () => {
     const { GET } = await import("@/app/api/v1/cron/followup-flow-worker/route");
     const res = await GET(req());
     expect(res.status).toBe(403);
@@ -52,7 +52,7 @@ describe("GET/POST /api/v1/cron/followup-flow-worker", () => {
     expect(vi.mocked(enviarTextoFixoPendente)).not.toHaveBeenCalled();
   });
 
-  it("secret errado → 403", async () => {
+  it("wrong secret → 403", async () => {
     const { POST } = await import("@/app/api/v1/cron/followup-flow-worker/route");
     const res = await POST(req({ authorization: "Bearer wrong-secret" }));
     expect(res.status).toBe(403);
@@ -60,7 +60,7 @@ describe("GET/POST /api/v1/cron/followup-flow-worker", () => {
     expect(vi.mocked(enviarTextoFixoPendente)).not.toHaveBeenCalled();
   });
 
-  it("secret correto → 200, chama runFollowupTick e audita followup.worker_run", async () => {
+  it("correct secret → 200, calls runFollowupTick and audits followup.worker_run", async () => {
     const summary = { claimed: 3, advanced: 1, scheduled: 2, failed: 0, dead: 0 };
     vi.mocked(runFollowupTick).mockResolvedValue(summary);
 
@@ -83,7 +83,7 @@ describe("GET/POST /api/v1/cron/followup-flow-worker", () => {
     );
   });
 
-  it("tick vazio ainda drena texto fixo pendente — senão o no_reply enfileira e a mensagem nunca sai", async () => {
+  it("an empty tick still drains pending fixed text so no_reply messages are delivered", async () => {
     vi.mocked(runFollowupTick).mockResolvedValue({
       claimed: 0,
       advanced: 0,
@@ -98,7 +98,7 @@ describe("GET/POST /api/v1/cron/followup-flow-worker", () => {
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 
-  it("runFollowupTick lança → 500 internal_error, sem audit", async () => {
+  it("runFollowupTick throws → 500 internal_error, no audit", async () => {
     vi.mocked(runFollowupTick).mockRejectedValue(new Error("db down"));
 
     const { POST } = await import("@/app/api/v1/cron/followup-flow-worker/route");
@@ -129,13 +129,13 @@ describe("GET/POST /api/v1/cron/followup-flow-worker", () => {
       "fetch failed",
     ],
   ])(
-    "varredura de confirmação falha (%s) → motor de follow-up ainda roda",
-    async (_caso, admin, erro) => {
+    "confirmation sweep failure (%s) → follow-up engine still runs",
+    async (_caseValue, admin, errorLocal) => {
       vi.mocked(createAdminClient).mockReturnValueOnce(admin() as never);
       const summary = { claimed: 1, advanced: 1, scheduled: 0, failed: 0, dead: 0 };
       vi.mocked(runFollowupTick).mockResolvedValue(summary);
       const { logger } = await import("@/lib/logger");
-      const logErro = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+      const logError = vi.spyOn(logger, "error").mockImplementation(() => undefined);
 
       const { POST } = await import("@/app/api/v1/cron/followup-flow-worker/route");
       const res = await POST(req({ authorization: "Bearer dev-secret" }));
@@ -146,28 +146,28 @@ describe("GET/POST /api/v1/cron/followup-flow-worker", () => {
       const body = (await res.json()) as { data: Record<string, unknown> };
       expect(body.data).toEqual({
         ...summary,
-        confirmation_sweep: { ok: false, erro },
+        confirmation_sweep: { ok: false, erro: errorLocal },
         recursos: { followup: true, followup_silencio: true, fila_followup: true },
       });
-      expect(logErro).toHaveBeenCalledWith(
+      expect(logError).toHaveBeenCalledWith(
         expect.stringContaining("fn_appointment_confirmation_sweep"),
-        expect.objectContaining({ error: erro }),
+        expect.objectContaining({ error: errorLocal }),
       );
       expect(vi.mocked(audit)).toHaveBeenCalledWith(
         expect.objectContaining({
           action: "agenda.confirmation_sweep_run",
-          metadata: { falhou: true, erro },
+          metadata: { falhou: true, erro: errorLocal },
         }),
       );
-      // O motor rodou e mexeu: a trilha dele continua sendo escrita.
+
       expect(vi.mocked(audit)).toHaveBeenCalledWith(
         expect.objectContaining({ action: "followup.worker_run", metadata: summary }),
       );
-      logErro.mockRestore();
+      logError.mockRestore();
     },
   );
 
-  it("varredura com avisos audita agenda.confirmation_sweep_run e devolve a contagem", async () => {
+  it("a sweep with notices audits agenda.confirmation_sweep_run and returns the count", async () => {
     vi.mocked(createAdminClient).mockReturnValueOnce({
       from: vi.fn(),
       rpc: vi.fn(async () => ({ data: 2, error: null })),

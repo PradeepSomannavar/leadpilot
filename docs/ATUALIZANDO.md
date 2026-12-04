@@ -1,63 +1,63 @@
-# Atualizando o DeskcommCRM na sua VPS
+# Updating DeskcommCRM on your VPS
 
-Saiu uma versão nova? Atualizar é **um comando só**. Você não precisa saber se a
-novidade é no código, no banco de dados ou nos dois — o comando cuida de tudo, na
-ordem certa e com backup automático antes de mexer em qualquer coisa.
+Is there a new version out? Update is **one command**. You don't need to know if the
+new is in the code, the database or both — the command takes care of everything, in
+right order and with automatic backup before touching anything.
 
-## O que fazer
+## What to do
 
-Entre no seu servidor (o mesmo acesso SSH que você usou pra instalar), vá até a pasta
-do projeto e rode:
+Login to your server (the same SSH access you used to install), go to the folder
+of the project and run:
 
 ```bash
 bash hostgator-setup-kit/update.sh
 ```
 
-Pronto. Pode deixar rodando — leva alguns minutos. No fim, você vê **`✓ Atualização
-concluída — app no ar e saudável`**. Se ele disser que você **já está na versão mais
-recente**, é porque não havia nada novo pra baixar; está tudo certo.
+Ready. You can leave it running — it takes a few minutes. At the end you see **`✓ Atualização
+concluída — app no ar e saudável`**. If it says you **are already on the latest version
+recent**, it's because there was nothing new to download; everything is ok.
 
-## O que o comando faz (por baixo)
+## What the command does (underneath)
 
-1. Confere se há mesmo uma versão nova.
-2. **Faz um backup do banco** — a rede de segurança, antes de tocar em qualquer coisa.
-3. Baixa o código novo.
-4. Atualiza o banco de dados (inclusive corrigindo sozinho conversas bagunçadas de
-   versões antigas).
-5. Baixa a versão nova do aplicativo e reinicia.
-6. Confere se o CRM voltou no ar.
+1. Check if there is a new version.
+2. **Makes a backup of the bank** — the safety net, before touching anything.
+3. Download the new code.
+4. Updates the database (including correcting messy conversations on its own
+old versions).
+5. Download the new version of the application and restart.
+6. Check if the CRM is back online.
 
-## Coisas normais que você pode ver (não se assuste)
+## Normal things you can see (don't be scared)
 
-- **Um monte de linhas com "already exists" / "multiple primary keys"** durante a parte
-  do banco: **é esperado e inofensivo** — são coisas que já existiam. O comando filtra
-  esse ruído e, se estiver tudo certo, mostra **`✓ banco atualizado`**.
-- Se o banco estiver ocupado com o CRM atendendo, o comando **aplica de novo sozinho** (até
-  3 passadas) e mostra na tela o que precisou refazer. Isso é normal, e vale a partir da
-  atualização seguinte à que instalar esta correção (quem executa a atualização é o
-  instalador que já está no servidor).
-- Se aparecer **`⚠ Apareceram avisos no banco que NÃO são os esperados`**, aí sim vale prestar
-  atenção: o app provavelmente ainda funciona, mas guarde a mensagem. Quando o banco **NÃO
-  termina limpo**, o **fim** da saída diz o que fazer, e a resposta depende da causa:
-  - **banco ocupado ou fora de alcance:** repita a atualização num horário de pouco movimento,
-    com o comando que a própria tela mostra
-    (`bash hostgator-setup-kit/update.sh --to <versão> --force`);
-  - **permissão** (`must be owner`, `permission denied`): repetir não resolve — a conexão do
-    `.env` não é a dona do banco. Declare `SUPABASE_DB_ADMIN_URL` e repita;
-  - **qualquer outra coisa:** guarde a mensagem e peça ajuda.
-  O backup feito antes da atualização **não** volta por cima do banco em uso: o `restore.sh` só
-  restaura num banco vazio (ver `hostgator-setup-kit/README.md`). Se precisar voltar o banco ao
-  estado anterior, peça ajuda.
+- **A bunch of lines with "already exists" / "multiple primary keys"** during the part
+from the bank: **it is expected and harmless** — these are things that already existed. The filter command
+this noise and, if everything is ok, it shows **`✓ banco atualizado`**.
+- If the bank is busy with the CRM serving, the command **applies again alone** (until
+3 passes) and shows on the screen what needed to be redone. This is normal, and applies from
+update following the one that installs this fix (the person running the update is the
+installer that is already on the server).
+- If **`⚠ Apareceram avisos no banco que NÃO são os esperados`** appears, then it is worth paying
+Attention: the app probably still works, but keep the message. When the bank **NOT
+ends clean**, the **end** of the output tells you what to do, and the answer depends on the cause:
+  - **bank busy or out of reach:** repeat the update at a busy time,
+with the command that the screen itself shows
+(`bash hostgator-setup-kit/update.sh --to <versão> --force`);
+  - **permission** (`must be owner`, `permission denied`): repeating does not resolve — the connection of the
+`.env` is not the owner of the bank. Declare `SUPABASE_DB_ADMIN_URL` and repeat;
+  - **anything else:** save the message and ask for help.
+The backup made before the update **does not** go back over the bank in use: `restore.sh` only
+restores to an empty bank (see `hostgator-setup-kit/README.md`). If you need to return the bank to
+previous state, ask for help.
 
 ## Dicas
 
-- **Quando rodar?** Sempre que avisarem que saiu versão nova. Rodar sem ter novidade não
-  faz mal — o comando só diz "já está na última" e sai.
-- **Automático (opcional):** dá pra agendar pra toda semana. Rode `crontab -e` e adicione
-  (troque o caminho pela pasta do seu projeto):
+- **When to run?** Whenever they notify you that a new version has been released. Running without anything new
+It's bad — the command just says "it's already at its last" and exits.
+- **Automatic (optional):** you can schedule it for every week. Run `crontab -e` and add
+(change the path to your project folder):
   ```
   0 4 * * 0  cd /caminho/do/deskcommcrm && bash hostgator-setup-kit/update.sh
   ```
-  Isso atualiza todo domingo às 4h da manhã, já com backup automático.
+This updates every Sunday at 4 am, with automatic backup.
 - **Deu algo estranho?** Rode `bash hostgator-setup-kit/healthcheck.sh` pra ver o estado
-  de tudo de uma vez.
+of everything at once.

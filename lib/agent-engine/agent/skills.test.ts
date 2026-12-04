@@ -23,7 +23,7 @@ const skill = (name: string, matcher: LoadedSkill['matcher']): LoadedSkill => ({
 });
 
 describe('loadSkills', () => {
-  it('loadSkills expõe versionId de cada skill', async () => {
+  it('loadSkills exposes each skill\'s versionId', async () => {
     const rows = [{ organization_id: null, id: 'ver-1', name: 'frete', description: 'd', body: 'b', matcher: { any_keywords: ['frete'] } }];
     const db = { query: vi.fn().mockResolvedValue({ rows }) } as never;
     const skills = await loadSkills(db, 'org1');
@@ -34,115 +34,115 @@ describe('loadSkills', () => {
 describe('recentInboundSignal', () => {
   const msg = (direction: 'inbound' | 'outbound', body: string) => ({ direction, body, sent_at: '' });
 
-  it('junta as últimas inbound (o contexto mantém a skill viva)', () => {
-    const sinal = recentInboundSignal([
+  it('joins latest inbounds; context keeps the skill alive', () => {
+    const signal = recentInboundSignal([
       msg('inbound', 'Cb 300'),
       msg('outbound', 'Tenho sim...'),
       msg('inbound', 'A 2025'),
     ]);
-    expect(sinal).toContain('Cb 300');
-    expect(sinal).toContain('A 2025');
+    expect(signal).toContain('Cb 300');
+    expect(signal).toContain('A 2025');
   });
 
-  it('ignora outbound e respeita a janela', () => {
-    const sinal = recentInboundSignal(
+  it('ignores outbound and respects the window', () => {
+    const signalLocal = recentInboundSignal(
       [msg('inbound', 'a'), msg('inbound', 'b'), msg('inbound', 'c')],
       2,
     );
-    expect(sinal).not.toContain('a');
-    expect(sinal).toContain('b');
-    expect(sinal).toContain('c');
+    expect(signalLocal).not.toContain('a');
+    expect(signalLocal).toContain('b');
+    expect(signalLocal).toContain('c');
   });
 });
 
-describe('matchSkills — etiqueta da conversa ou do contato (any_tags)', () => {
-  const prospeccao = skill('prospec-odonto', { any_keywords: ['dentista'], any_tags: ['odonto'] });
-  const frete = skill('frete', { any_keywords: ['frete'] });
+describe('matchSkills — conversation or contact tags (any_tags)', () => {
+  const prospecting = skill('prospec-odonto', { any_keywords: ['dentista'], any_tags: ['odonto'] });
+  const shipping = skill('frete', { any_keywords: ['frete'] });
 
-  it('etiqueta casa e carrega o corpo, mesmo com o cliente dizendo só "Olá"', () => {
-    const r = matchSkills([prospeccao, frete], 'Olá, boa tarde', ['odonto']);
+  it('matching tag loads the body even if the customer only says "Olá"', () => {
+    const r = matchSkills([prospecting, shipping], 'Olá, boa tarde', ['odonto']);
     expect(r.matched.map((s) => s.name)).toEqual(['prospec-odonto']);
     expect(r.matched[0]?.body).toBe('corpo de prospec-odonto');
   });
 
-  it('etiqueta ausente não carrega a skill', () => {
-    const r = matchSkills([prospeccao], 'Olá, boa tarde', ['imobiliaria']);
+  it('missing tag does not load the skill', () => {
+    const r = matchSkills([prospecting], 'Olá, boa tarde', ['imobiliaria']);
     expect(r.matched).toEqual([]);
   });
 
-  it('casa por igualdade sem caixa nem acento ("Odonto" casa "odonto")', () => {
-    const r = matchSkills([prospeccao], 'Olá', ['Odonto']);
+  it('equality ignores case and accents; "Odonto" matches "odonto"', () => {
+    const r = matchSkills([prospecting], 'Olá', ['Odonto']);
     expect(r.matched.map((s) => s.name)).toEqual(['prospec-odonto']);
   });
 
-  it('igualdade, não substring: a etiqueta "odontologia" não casa "odonto"', () => {
-    const r = matchSkills([prospeccao], 'Olá', ['odontologia']);
+  it('equality, not substring: tag "odontologia" does not match "odonto"', () => {
+    const r = matchSkills([prospecting], 'Olá', ['odontologia']);
     expect(r.matched).toEqual([]);
   });
 
-  it('palavra-chave continua funcionando sem nenhuma etiqueta', () => {
-    const r = matchSkills([prospeccao, frete], 'quanto custa o frete?');
+  it('keywords still work without tags', () => {
+    const r = matchSkills([prospecting, shipping], 'quanto custa o frete?');
     expect(r.matched.map((s) => s.name)).toEqual(['frete']);
   });
 
-  it('sinal vazio com etiqueta casa; sinal vazio sem etiqueta não casa nada', () => {
-    expect(matchSkills([prospeccao, frete], '', ['odonto']).matched.map((s) => s.name)).toEqual(['prospec-odonto']);
-    expect(matchSkills([prospeccao, frete], '   ').matched).toEqual([]);
+  it('empty signal with a tag matches; empty signal without a tag matches nothing', () => {
+    expect(matchSkills([prospecting, shipping], '', ['odonto']).matched.map((s) => s.name)).toEqual(['prospec-odonto']);
+    expect(matchSkills([prospecting, shipping], '   ').matched).toEqual([]);
   });
 
-  it('sinal vazio não gera near-miss, mesmo com probe casando a etiqueta', () => {
-    const comProbe = skill('x', { any_keywords: ['y'], probe_keywords: ['odonto'] });
-    const r = matchSkills([comProbe], '', ['odonto']);
+  it('empty signal produces no near-miss even when probe matches the tag', () => {
+    const withProbe = skill('x', { any_keywords: ['y'], probe_keywords: ['odonto'] });
+    const r = matchSkills([withProbe], '', ['odonto']);
     expect(r.missCandidates).toEqual([]);
   });
 
-  it('skill sem any_tags segue igual a hoje, mesmo com etiquetas no turno', () => {
-    const r = matchSkills([frete], 'Olá', ['odonto']);
+  it('skills without any_tags behave as before, even with turn tags', () => {
+    const r = matchSkills([shipping], 'Olá', ['odonto']);
     expect(r.matched).toEqual([]);
     expect(r.missCandidates).toEqual([]);
   });
 
-  it('chamada sem o terceiro argumento é o comportamento de antes', () => {
-    const r = matchSkills([frete], 'frete caro');
+  it('calls without a third argument retain previous behavior', () => {
+    const r = matchSkills([shipping], 'frete caro');
     expect(r.matched.map((s) => s.name)).toEqual(['frete']);
   });
 });
 
-describe('matchSkills — o motivo de cada match (spec 27, fatia 4)', () => {
-  const prospeccao = skill('prospec-odonto', { any_keywords: ['dentista'], any_tags: ['odonto'] });
-  const frete = skill('frete', { any_keywords: ['frete'] });
-  const soEtiqueta = skill('so-etiqueta', { any_keywords: ['nunca-aparece'], any_tags: ['vip'] });
+describe('matchSkills — reason for each match (spec 27, slice 4)', () => {
+  const prospectingLocal = skill('prospec-odonto', { any_keywords: ['dentista'], any_tags: ['odonto'] });
+  const shippingLocal = skill('frete', { any_keywords: ['frete'] });
+  const onlyTag = skill('so-etiqueta', { any_keywords: ['nunca-aparece'], any_tags: ['vip'] });
 
-  it('entrou pela palavra da mensagem: motivo `palavra`', () => {
-    const r = matchSkills([frete], 'quanto custa o frete?');
-    expect(r.motivos.get(frete)).toBe('palavra');
+  it('entered through message keyword: `palavra` reason', () => {
+    const r = matchSkills([shippingLocal], 'quanto custa o frete?');
+    expect(r.motivos.get(shippingLocal)).toBe('palavra');
   });
 
-  it('entrou só pela etiqueta: motivo `etiqueta`', () => {
-    const r = matchSkills([soEtiqueta], 'Olá', ['vip']);
-    expect(r.matched).toEqual([soEtiqueta]);
-    expect(r.motivos.get(soEtiqueta)).toBe('etiqueta');
+  it('entered only through tag: `etiqueta` reason', () => {
+    const r = matchSkills([onlyTag], 'Olá', ['vip']);
+    expect(r.matched).toEqual([onlyTag]);
+    expect(r.motivos.get(onlyTag)).toBe('etiqueta');
   });
 
-  it('palavra E etiqueta casam: vale `etiqueta` (a etiqueta é a que a telemetria precisa ver)', () => {
-    const r = matchSkills([prospeccao], 'quero um dentista', ['odonto']);
-    expect(r.matched).toEqual([prospeccao]);
-    expect(r.motivos.get(prospeccao)).toBe('etiqueta');
+  it('keyword AND tag match: `etiqueta` wins because telemetry needs the tag', () => {
+    const r = matchSkills([prospectingLocal], 'quero um dentista', ['odonto']);
+    expect(r.matched).toEqual([prospectingLocal]);
+    expect(r.motivos.get(prospectingLocal)).toBe('etiqueta');
   });
 
-  it('skill que não entrou não tem motivo; `matched` tem o mesmo formato de antes', () => {
-    const r = matchSkills([prospeccao, frete], 'quanto custa o frete?');
-    expect(r.matched).toEqual([frete]);
-    expect(r.motivos.has(prospeccao)).toBe(false);
-    expect([...r.motivos.keys()]).toEqual([frete]);
+  it('unmatched skills have no reason; `matched` retains its previous shape', () => {
+    const r = matchSkills([prospectingLocal, shippingLocal], 'quanto custa o frete?');
+    expect(r.matched).toEqual([shippingLocal]);
+    expect(r.motivos.has(prospectingLocal)).toBe(false);
+    expect([...r.motivos.keys()]).toEqual([shippingLocal]);
   });
 
-  it('o motivo sai no mesmo objeto que está em `matched` (é por ele que o motor grava)', () => {
-    const r = matchSkills([frete], 'frete');
+  it('reason appears on the same `matched` object used by the engine to record', () => {
+    const r = matchSkills([shippingLocal], 'frete');
     expect(r.motivos.get(r.matched[0]!)).toBe('palavra');
   });
 
-  it('o gatilho gravado: `tag` quando entrou pela etiqueta, `hard` pela palavra ou sem motivo', () => {
+  it('recorded trigger: `tag` for tag entry, `hard` for keyword or absent reason', () => {
     expect(gatilhoDaAtivacao('etiqueta')).toBe('tag');
     expect(gatilhoDaAtivacao('palavra')).toBe('hard');
     expect(gatilhoDaAtivacao(undefined)).toBe('hard');
@@ -150,106 +150,106 @@ describe('matchSkills — o motivo de cada match (spec 27, fatia 4)', () => {
 });
 
 describe('skillMatcherSchema — any_tags', () => {
-  it('aceita any_tags opcional e recusa mais de 20 etiquetas', () => {
+  it('accepts optional any_tags and rejects more than 20 tags', () => {
     expect(skillMatcherSchema.safeParse({ any_keywords: ['a'], any_tags: ['odonto'] }).success).toBe(true);
     expect(skillMatcherSchema.safeParse({ any_keywords: ['a'] }).success).toBe(true);
-    const vinte = Array.from({ length: 20 }, (_, i) => `t${i}`);
-    const vinteUm = [...vinte, 'extra'];
-    expect(skillMatcherSchema.safeParse({ any_keywords: ['a'], any_tags: vinte }).success).toBe(true);
-    expect(skillMatcherSchema.safeParse({ any_keywords: ['a'], any_tags: vinteUm }).success).toBe(false);
+    const twenty = Array.from({ length: 20 }, (_, i) => `t${i}`);
+    const twentyOne = [...twenty, 'extra'];
+    expect(skillMatcherSchema.safeParse({ any_keywords: ['a'], any_tags: twenty }).success).toBe(true);
+    expect(skillMatcherSchema.safeParse({ any_keywords: ['a'], any_tags: twentyOne }).success).toBe(false);
   });
 
-  it('#4458: skill sem nenhum sinal (matcher {}) passa — ela fica fora do roteamento automático', () => {
+  it('#4458: skills without signals (matcher {}) pass and stay outside automatic routing', () => {
     expect(skillMatcherSchema.safeParse({}).success).toBe(true);
-    // etiqueta sozinha é sinal legítimo: entra por etiqueta, sem palavra-chave.
+
     expect(skillMatcherSchema.safeParse({ any_tags: ['odonto'] }).success).toBe(true);
   });
 
-  it('#4458: lista declarada e vazia (ou item vazio) NÃO passa — erro claro continua', () => {
+  it('#4458: declared empty lists or empty items do NOT pass; explicit error remains', () => {
     expect(skillMatcherSchema.safeParse({ any_keywords: [] }).success).toBe(false);
     expect(skillMatcherSchema.safeParse({ any_keywords: [''] }).success).toBe(false);
     expect(skillMatcherSchema.safeParse({ any_keywords: ['a'], any_tags: [''] }).success).toBe(false);
   });
 });
 
-describe('skill sem matcher — só uso explícito, nunca pelo roteamento automático (#4458)', () => {
-  const semMatcher = skill('humanizer', {});
+describe('skills without matcher — explicit use only, never automatic routing (#4458)', () => {
+  const withoutMatcher = skill('humanizer', {});
 
-  it('não casa por palavra nem por etiqueta: o turno não injeta o corpo sozinho', () => {
-    const r = matchSkills([semMatcher], 'reescreve esse texto, por favor', ['odonto']);
+  it('neither keyword nor tag matches: turn does not inject the body automatically', () => {
+    const r = matchSkills([withoutMatcher], 'reescreve esse texto, por favor', ['odonto']);
     expect(r.matched).toEqual([]);
     expect(r.missCandidates).toEqual([]);
     expect(renderMatchedSkillBodies(r.matched)).toBe('');
   });
 
-  it('e não vira near-miss: sem probe, não polui o golden', () => {
-    const r = matchSkills([semMatcher], 'texto com cara de IA');
+  it('no near-miss either: without probe, does not pollute golden data', () => {
+    const r = matchSkills([withoutMatcher], 'texto com cara de IA');
     expect(r.missCandidates).toEqual([]);
   });
 
-  it('entra quando o roteiro do atendimento puxa a skill pelo nome (uso explícito)', () => {
-    const puxadas = skillsPuxadasPeloRoteiro([semMatcher], ['humanizer'], []);
-    expect(puxadas.map((s) => s.name)).toEqual(['humanizer']);
-    expect(renderMatchedSkillBodies(puxadas)).toContain('corpo de humanizer');
+  it('enters when the customer service script pulls the skill by name (explicit use)', () => {
+    const pulled = skillsPuxadasPeloRoteiro([withoutMatcher], ['humanizer'], []);
+    expect(pulled.map((s) => s.name)).toEqual(['humanizer']);
+    expect(renderMatchedSkillBodies(pulled)).toContain('corpo de humanizer');
   });
 });
 
-describe('skillsDoAgente (skills por agente, 9107)', () => {
-  const todas = [
+describe('skillsDoAgente (per-agent skills, 9107)', () => {
+  const all = [
     skill('agendamento', { any_keywords: ['horário'] }),
     skill('objecao-preco', { any_keywords: ['caro'] }),
     skill('visita', { any_keywords: ['visita'] }),
   ];
 
-  it('null = todas, na mesma ordem (o comportamento de antes)', () => {
-    expect(skillsDoAgente(todas, null).map((s) => s.name)).toEqual([
+  it('null means all in the same order, matching previous behavior', () => {
+    expect(skillsDoAgente(all, null).map((s) => s.name)).toEqual([
       'agendamento',
       'objecao-preco',
       'visita',
     ]);
   });
 
-  it('lista = só as marcadas, sem reordenar', () => {
-    expect(skillsDoAgente(todas, ['visita', 'agendamento']).map((s) => s.name)).toEqual([
+  it('a list means selected skills only, without reordering', () => {
+    expect(skillsDoAgente(all, ['visita', 'agendamento']).map((s) => s.name)).toEqual([
       'agendamento',
       'visita',
     ]);
   });
 
-  it('[] = nenhuma', () => {
-    expect(skillsDoAgente(todas, [])).toEqual([]);
+  it('[] = none', () => {
+    expect(skillsDoAgente(all, [])).toEqual([]);
   });
 
-  it('nome que não existe não lança e não traz nada', () => {
-    expect(skillsDoAgente(todas, ['nao-existe'])).toEqual([]);
+  it('nonexistent names neither throw nor return anything', () => {
+    expect(skillsDoAgente(all, ['nao-existe'])).toEqual([]);
   });
 
-  it('o matcher sobre a lista filtrada não injeta skill de fora dela', () => {
-    const doAgente = skillsDoAgente(todas, ['visita']);
-    expect(matchSkills(doAgente, 'achei caro, mas quero uma visita').matched.map((s) => s.name)).toEqual([
+  it('matching the filtered list does not inject skills outside it', () => {
+    const ofAgent = skillsDoAgente(all, ['visita']);
+    expect(matchSkills(ofAgent, 'achei caro, mas quero uma visita').matched.map((s) => s.name)).toEqual([
       'visita',
     ]);
   });
 
-  it('roteiro puxa skill de FORA da lista do agente', () => {
-    const doAgente = skillsDoAgente(todas, ['visita']);
-    const casadas = matchSkills(doAgente, 'quero uma visita').matched;
-    expect(skillsPuxadasPeloRoteiro(todas, ['objecao-preco'], casadas).map((s) => s.name)).toEqual([
+  it('script pulls a skill OUTSIDE the agent list', () => {
+    const ofAgentLocal = skillsDoAgente(all, ['visita']);
+    const matchedLocal = matchSkills(ofAgentLocal, 'quero uma visita').matched;
+    expect(skillsPuxadasPeloRoteiro(all, ['objecao-preco'], matchedLocal).map((s) => s.name)).toEqual([
       'objecao-preco',
     ]);
   });
 
-  it('roteiro com lista vazia no agente ainda puxa a skill que nomeia', () => {
-    expect(skillsPuxadasPeloRoteiro(todas, ['agendamento'], []).map((s) => s.name)).toEqual(['agendamento']);
+  it('script with an empty agent list still pulls its named skill', () => {
+    expect(skillsPuxadasPeloRoteiro(all, ['agendamento'], []).map((s) => s.name)).toEqual(['agendamento']);
   });
 
-  it('roteiro: nome inexistente some e a já casada não repete', () => {
-    const casadas = matchSkills(todas, 'quero uma visita').matched;
-    expect(skillsPuxadasPeloRoteiro(todas, ['visita', 'nao-existe'], casadas)).toEqual([]);
+  it('script: nonexistent names disappear and already-matched skills do not repeat', () => {
+    const matchedLocal2 = matchSkills(all, 'quero uma visita').matched;
+    expect(skillsPuxadasPeloRoteiro(all, ['visita', 'nao-existe'], matchedLocal2)).toEqual([]);
   });
 
-  it('o turno resolve o roteiro sobre as skills da organização, não sobre as do agente', () => {
-    const fonte = readFileSync(join(process.cwd(), 'lib/agent-engine/agent/inbound-turn.ts'), 'utf8');
-    expect(fonte).toMatch(/skillsPuxadasPeloRoteiro\(skills, roteiro\?\.skills \?\? \[\], skillMatch\.matched\)/);
+  it('turn resolves script against organization skills, not agent skills', () => {
+    const source = readFileSync(join(process.cwd(), 'lib/agent-engine/agent/inbound-turn.ts'), 'utf8');
+    expect(source).toMatch(/skillsPuxadasPeloRoteiro\(skills, roteiro\?\.skills \?\? \[\], skillMatch\.matched\)/);
   });
 });

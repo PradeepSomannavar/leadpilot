@@ -20,8 +20,8 @@ beforeAll(async () => {
      values ($1, 'org-voz-schema', 'Org Voz', 'Org Voz') on conflict (id) do nothing`,
     [ORG],
   );
-  // Controle positivo: no banco errado a fixture não chega e os casos abaixo
-  // mediriam nada.
+
+
   const { rows } = await pool.query<{ n: string }>(
     `select count(*)::text as n from organizations where id = $1`,
     [ORG],
@@ -34,8 +34,8 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("schema do opt-in de chamada de voz", () => {
-  it("a chave é a própria organização — uma decisão por organização, não uma lista", async () => {
+describe("voice call opt-in schema", () => {
+  it("the key is the organization itself — one decision per organization, not a list", async () => {
     const { rows } = await pool.query<{ cols: string }>(
       `select string_agg(a.attname, ',' order by a.attnum) as cols
          from pg_constraint c
@@ -46,7 +46,7 @@ describe("schema do opt-in de chamada de voz", () => {
     expect(rows[0]?.cols).toBe("organization_id");
   });
 
-  it("a RLS está ligada e as duas policies existem", async () => {
+  it("RLS is on and both policies exist", async () => {
     const { rows: rls } = await pool.query<{ relrowsecurity: boolean }>(
       `select relrowsecurity from pg_class where oid = 'public.org_voice_calls'::regclass`,
     );
@@ -56,16 +56,16 @@ describe("schema do opt-in de chamada de voz", () => {
       `select policyname from pg_policies
         where schemaname = 'public' and tablename = 'org_voice_calls' order by policyname`,
     );
-    const nomes = pol.map((p) => p.policyname);
+    const names = pol.map((p) => p.policyname);
 
-    expect(nomes).toContain("org_voice_calls_select");
-    expect(nomes).toContain("org_voice_calls_admin_write");
+    expect(names).toContain("org_voice_calls_select");
+    expect(names).toContain("org_voice_calls_admin_write");
 
-    // Guarda do instrumento: a consulta precisa ter enxergado a tabela.
-    expect(nomes.length, "pg_policies não devolveu policy nenhuma").toBeGreaterThanOrEqual(2);
+
+    expect(names.length, "pg_policies não devolveu policy nenhuma").toBeGreaterThanOrEqual(2);
   });
 
-  it("a `anon` não tem privilégio nenhum sobre a tabela", async () => {
+  it("`anon` does not have any privileges over the table", async () => {
     const { rows } = await pool.query<{ privilege_type: string }>(
       `select privilege_type from information_schema.role_table_grants
         where table_schema = 'public' and table_name = 'org_voice_calls' and grantee = 'anon'`,
@@ -76,9 +76,9 @@ describe("schema do opt-in de chamada de voz", () => {
     ).toEqual([]);
   });
 
-  it("uma linha inserida sem dizer nada nasce DESLIGADA", async () => {
-    // A condição do dono, medida no banco e não no TypeScript: ninguém ganha a
-    // capacidade por acidente de default.
+  it("a line inserted without saying anything is born OFF", async () => {
+
+
     await pool.query(`delete from public.org_voice_calls where organization_id = $1`, [ORG]);
     await pool.query(`insert into public.org_voice_calls (organization_id) values ($1)`, [ORG]);
     const { rows } = await pool.query<{ enabled: boolean }>(
@@ -89,8 +89,8 @@ describe("schema do opt-in de chamada de voz", () => {
     await pool.query(`delete from public.org_voice_calls where organization_id = $1`, [ORG]);
   });
 
-  it("apagar a organização leva a decisão junto", async () => {
-    // `on delete cascade`: uma linha órfã de opt-in é uma autorização sem dono.
+  it("deleting the organization takes the decision along", async () => {
+
     const { rows } = await pool.query<{ confdeltype: string }>(
       `select confdeltype from pg_constraint
         where conrelid = 'public.org_voice_calls'::regclass and contype = 'f'

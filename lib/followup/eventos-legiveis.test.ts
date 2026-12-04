@@ -15,7 +15,7 @@ import {
 import type { FlowNode } from "./graph-schema";
 import { EVENTO_ACAO_ADIADA, EVENTO_CLASSIFICACAO_ESPERANDO, EVENTO_TURNO_DESCARTADO } from "./node-handlers";
 
-const espera: FlowNode = {
+const wait: FlowNode = {
   id: "wait-1",
   type: "wait",
   label: "Let it cool",
@@ -23,8 +23,8 @@ const espera: FlowNode = {
   config: { mode: "fixed", duration_ms: 14_400_000 },
 };
 
-const nos: Record<string, NoDoDossie> = {
-  "wait-1": resumoDoNo(espera),
+const nodes: Record<string, NoDoDossie> = {
+  "wait-1": resumoDoNo(wait),
   "action-1": resumoDoNo({
     id: "action-1",
     type: "action",
@@ -34,7 +34,7 @@ const nos: Record<string, NoDoDossie> = {
   }),
 };
 
-function evento(over: Partial<Parameters<typeof descreveEvento>[0]> = {}) {
+function event(over: Partial<Parameters<typeof descreveEvento>[0]> = {}) {
   return {
     id: "e1",
     node_id: "wait-1",
@@ -46,21 +46,21 @@ function evento(over: Partial<Parameters<typeof descreveEvento>[0]> = {}) {
 }
 
 describe("duracaoLegivel", () => {
-  it("fala em minutos, horas e dias — a unidade que a pessoa usaria", () => {
+  it("describes minutes, hours and days using human units", () => {
     expect(duracaoLegivel(1_800_000)).toBe("30 minutes");
     expect(duracaoLegivel(3_600_000)).toBe("1 hour");
     expect(duracaoLegivel(14_400_000)).toBe("4 hours");
     expect(duracaoLegivel(172_800_000)).toBe("2 days");
   });
 
-  it("valor impossível não vira número esquisito na tela", () => {
+  it("impossible values never become strange UI numbers", () => {
     expect(duracaoLegivel(Number.NaN)).toBe("undefined time");
     expect(duracaoLegivel(-1)).toBe("undefined time");
   });
 });
 
 describe("resumoDoNo", () => {
-  it("descreve o que o nó faz sem entregar a instrução do prompt", () => {
+  it("describes node behavior without exposing prompt instructions", () => {
     const r = resumoDoNo({
       id: "a",
       type: "action",
@@ -72,7 +72,7 @@ describe("resumoDoNo", () => {
     expect(r.resumo).toContain("the agent writes and sends the message");
   });
 
-  it("texto fixo não menciona o agente", () => {
+  it("fixed text never mentions the agent", () => {
     const r = resumoDoNo({
       id: "a",
       type: "action",
@@ -83,7 +83,7 @@ describe("resumoDoNo", () => {
     expect(r.resumo).toBe("sends a fixed text");
   });
 
-  it("a espera adaptativa mostra a faixa que o dono do fluxo configurou", () => {
+  it("adaptive waits display owner-configured ranges", () => {
     const r = resumoDoNo({
       id: "w",
       type: "wait",
@@ -95,28 +95,28 @@ describe("resumoDoNo", () => {
   });
 });
 
-describe("refDoNo — o alvo nunca some", () => {
-  it("usa o nome que a pessoa deu ao passo", () => {
-    expect(refDoNo("wait-1", nos)).toBe("Let it cool");
+describe("refDoNo — targets never disappear", () => {
+  it("uses owner-provided step names", () => {
+    expect(refDoNo("wait-1", nodes)).toBe("Let it cool");
   });
 
-  it("passo fora do grafo pinado aparece DITO como id, não escondido", () => {
-    // Registro sem o dono é indiagnosticável: "falhou" sem onde não serve para
-    // nada. Feio e verdadeiro ganha de bonito e mudo.
-    expect(refDoNo("wait-99", nos)).toContain("wait-99");
-    expect(refDoNo("wait-99", nos)).toContain("step wait-99 (no longer exists in this flow)");
+  it("steps outside pinned graphs explicitly display ids", () => {
+
+
+    expect(refDoNo("wait-99", nodes)).toContain("wait-99");
+    expect(refDoNo("wait-99", nodes)).toContain("step wait-99 (no longer exists in this flow)");
   });
 
-  it("evento sem nó não inventa um", () => {
-    expect(refDoNo(null, nos)).toBe("no associated step");
+  it("nodeless events invent no node", () => {
+    expect(refDoNo(null, nodes)).toBe("no associated step");
   });
 });
 
 describe("descreveEvento", () => {
-  it("traduz o passo do motor e diz onde ele aconteceu", () => {
+  it("translates engine steps and identifies location", () => {
     const r = descreveEvento(
-      evento({ event_type: "node_advanced", payload: { next_node_id: "action-1" } }),
-      nos, "pt-BR",
+      event({ event_type: "node_advanced", payload: { next_node_id: "action-1" } }),
+      nodes, "pt-BR",
     );
     expect(r.titulo).toBe("Moved forward");
     expect(r.detalhe).toBe("went to First nudge");
@@ -124,28 +124,28 @@ describe("descreveEvento", () => {
     expect(r.autor).toBe("motor");
   });
 
-  it("a falha carrega a mensagem E o passo — nunca uma sem a outra", () => {
+  it("failures include BOTH message and step", () => {
     const r = descreveEvento(
-      evento({ event_type: "node_failed", payload: { error: "flow_version_not_found" } }),
-      nos, "pt-BR",
+      event({ event_type: "node_failed", payload: { error: "flow_version_not_found" } }),
+      nodes, "pt-BR",
     );
     expect(r.detalhe).toBe("flow_version_not_found");
     expect(r.onde).toBe("Let it cool");
   });
 
-  it("intervenção humana é marcada como humana — é o que separa decisão de automatismo", () => {
-    expect(descreveEvento(evento({ event_type: "paused_manual" }), nos, "pt-BR").autor).toBe("pessoa");
-    expect(descreveEvento(evento({ event_type: "reactivity_replied" }), nos, "pt-BR").autor).toBe("cliente");
+  it("human intervention is explicitly human, distinct from automation", () => {
+    expect(descreveEvento(event({ event_type: "paused_manual" }), nodes, "pt-BR").autor).toBe("pessoa");
+    expect(descreveEvento(event({ event_type: "reactivity_replied" }), nodes, "pt-BR").autor).toBe("cliente");
   });
 
-  it("adiar por janela fechada é lido como ESPERA, não como defeito — e com a data", () => {
+  it("closed-window deferrals display WAITING with date, not failure", () => {
     const r = descreveEvento(
-      evento({
+      event({
         node_id: "action-1",
         event_type: EVENTO_ACAO_ADIADA,
         payload: { until: "2026-08-11T12:00:00.000Z", reason: "outside_window" },
       }),
-      nos,
+      nodes,
       "pt-BR",
     );
     expect(r.titulo).toBe("Held the sending until the allowed time");
@@ -153,20 +153,20 @@ describe("descreveEvento", () => {
     expect(r.autor).toBe("motor");
   });
 
-  it("o turno descartado pela suspensão diz o motivo e que o envio volta (migration 0501)", () => {
+  it("suspension-discarded turns explain reason and resumption (migration 0501)", () => {
     const r = descreveEvento(
-      evento({ node_id: "action-1", event_type: EVENTO_TURNO_DESCARTADO, payload: { motivo: "org_nao_operante" } }),
-      nos,
+      event({ node_id: "action-1", event_type: EVENTO_TURNO_DESCARTADO, payload: { motivo: "org_nao_operante" } }),
+      nodes,
       "pt-BR",
     );
     expect(r.titulo).toBe("This step's send was discarded because the account was suspended");
     expect(r.detalhe).toBe("goes out in a new send when the account is reactivated");
   });
 
-  it("o turno descartado pela PAUSA da inscrição aponta a pausa, não a conta (#2262)", () => {
+  it("PAUSE-discarded turns identify enrollment pause, not account (#2262)", () => {
     const r = descreveEvento(
-      evento({ node_id: "action-1", event_type: EVENTO_TURNO_DESCARTADO, payload: { motivo: "inscricao_pausada" } }),
-      nos,
+      event({ node_id: "action-1", event_type: EVENTO_TURNO_DESCARTADO, payload: { motivo: "inscricao_pausada" } }),
+      nodes,
       "pt-BR",
     );
     expect(r.titulo).toBe("This step's send was discarded because the enrollment is paused");
@@ -175,10 +175,10 @@ describe("descreveEvento", () => {
 
 
 
-  it("o classificar que espera a resposta diz que ESPERA, e até quando — não parece travado", () => {
+  it("classifiers awaiting replies display waiting and deadline", () => {
     const r = descreveEvento(
-      evento({ node_id: "action-1", event_type: EVENTO_CLASSIFICACAO_ESPERANDO, payload: { until: "2026-08-11T12:00:00.000Z" } }),
-      nos,
+      event({ node_id: "action-1", event_type: EVENTO_CLASSIFICACAO_ESPERANDO, payload: { until: "2026-08-11T12:00:00.000Z" } }),
+      nodes,
       "pt-BR",
     );
     expect(r.titulo).toBe("Waiting for the client's reply");
@@ -186,24 +186,24 @@ describe("descreveEvento", () => {
     expect(r.autor).toBe("motor");
   });
 
-  it("a carência vencida sem resposta diz POR QUE seguiu, não só que seguiu", () => {
+  it("expired reply grace periods explain WHY advancement occurred", () => {
     const r = descreveEvento(
-      evento({ event_type: "node_advanced", payload: { next_node_id: "action-1", class: "no_reply" } }),
-      nos,
+      event({ event_type: "node_advanced", payload: { next_node_id: "action-1", class: "no_reply" } }),
+      nodes,
       "pt-BR",
     );
     expect(r.titulo).toBe("The client didn't reply within the time limit");
     expect(r.detalhe).toBe("went to First nudge");
   });
 
-  it("o mover recusado diz que o card NÃO andou, com o motivo da recusa", () => {
+  it("rejected moves state card did NOT move and explain why", () => {
     const r = descreveEvento(
-      evento({
+      event({
         node_id: "m1",
         event_type: "move_lead_failed",
         payload: { error: "Provide the reason for the loss.", codigo: "lost_reason_required" },
       }),
-      nos,
+      nodes,
       "pt-BR",
     );
     expect(r.titulo).toBe("Couldn't move the card to the chosen stage");
@@ -211,10 +211,10 @@ describe("descreveEvento", () => {
     expect(r.autor).toBe("motor");
   });
 
-  it("tipo desconhecido não vira jargão disfarçado de frase, mas também não some", () => {
-    const r = descreveEvento(evento({ event_type: "passo_que_ainda_nao_existe" }), nos, "pt-BR");
+  it("unknown event types remain visible without disguised jargon", () => {
+    const r = descreveEvento(event({ event_type: "passo_que_ainda_nao_existe" }), nodes, "pt-BR");
     expect(r.titulo).toBe("Step logged by the engine");
-    // O código aparece porque é EXATAMENTE aqui que quem diagnostica precisa dele.
+
     expect(r.detalhe).toContain("passo_que_ainda_nao_existe");
   });
 });
@@ -242,8 +242,8 @@ describe("rotuloDaAresta", () => {
         condition: { type: "cond_result", value: false },
       }),
     ).toBe("when the condition is false");
-    // v1 e v2 leem a MESMA classe com a MESMA frase — é o risco que centralizar
-    // o dicionário mata: o mesmo fluxo lido de dois jeitos conforme a versão.
+
+
     expect(
       rotuloDaAresta({
         id: "e",
@@ -257,17 +257,17 @@ describe("rotuloDaAresta", () => {
 });
 
 describe("rotuloDoStatus", () => {
-  it("as duas pausas NÃO se chamam igual — decisões diferentes dependem disso", () => {
+  it("distinct pauses have distinct names for distinct decisions", () => {
     expect(rotuloDoStatus("paused_manual")).toBe("Paused by a person");
     expect(rotuloDoStatus("paused_handoff")).toBe("Paused (human support)");
   });
 });
 
-describe("rotuloDaAresta — a saída de escape depende de quem a tem", () => {
-  const aresta = { id: "e", source: "a", target: "b", priority: 0, condition: { type: "always" as const } };
+describe("rotuloDaAresta — escape output depends on owning node", () => {
+  const edge = { id: "e", source: "a", target: "b", priority: 0, condition: { type: "always" as const } };
 
   it("a single exit uses the normal path; a branched node uses the fallback", () => {
-    expect(rotuloDaAresta(aresta, espera)).toBe("the normal path");
+    expect(rotuloDaAresta(edge, wait)).toBe("the normal path");
     const classify: FlowNode = {
       id: "ac1",
       type: "ai_classify",
@@ -275,15 +275,15 @@ describe("rotuloDaAresta — a saída de escape depende de quem a tem", () => {
       position: { x: 0, y: 0 },
       config: { classes: ["Interessado"], grace_timeout_ms: 900_000, target: "last_reply" },
     };
-    expect(rotuloDaAresta(aresta, classify)).toBe("in the other cases");
+    expect(rotuloDaAresta(edge, classify)).toBe("in the other cases");
   });
 
   it("without the source node, keeps the normal path instead of inventing a branch", () => {
-    expect(rotuloDaAresta(aresta)).toBe("the normal path");
+    expect(rotuloDaAresta(edge)).toBe("the normal path");
   });
 });
 
-describe("rotuloDaAresta — o ramo nomeado do grafo v2", () => {
+describe("rotuloDaAresta — named graph-v2 branches", () => {
   const classify: FlowNode = {
     id: "ac1",
     type: "ai_classify",
@@ -299,7 +299,7 @@ describe("rotuloDaAresta — o ramo nomeado do grafo v2", () => {
       target: "last_reply",
     },
   };
-  const aresta = (branchId: string) => ({
+  const edgeLocal = (branchId: string) => ({
     id: "e",
     source: "ac1",
     target: "x",
@@ -308,23 +308,23 @@ describe("rotuloDaAresta — o ramo nomeado do grafo v2", () => {
   });
 
   it("uses the branch name from the node and identifies the AI as the decision-maker", () => {
-    expect(rotuloDaAresta(aresta("b-quente"), classify)).toBe(
+    expect(rotuloDaAresta(edgeLocal("b-quente"), classify)).toBe(
       "when the AI classifies the reply as “warm”",
     );
   });
 
-  it("sem o nó de origem, NÃO ecoa o branch_id — ele é identificador interno", () => {
-    // A distinguibilidade entre duas opções vem do rótulo do DESTINO, que a
-    // lista de saídas do dossiê mostra ao lado da frase.
-    expect(rotuloDaAresta(aresta("b-quente"))).toBe("through an unnamed path");
+  it("absent source nodes never echo internal branch_id", () => {
+
+
+    expect(rotuloDaAresta(edgeLocal("b-quente"))).toBe("through an unnamed path");
   });
 
-  it("ramo que o nó não declara mais também não vira id na tela", () => {
-    expect(rotuloDaAresta(aresta("b-sumiu"), classify)).toBe("through an unnamed path");
+  it("undeclared old branches never display raw ids", () => {
+    expect(rotuloDaAresta(edgeLocal("b-sumiu"), classify)).toBe("through an unnamed path");
   });
 
-  it("regra do negócio não se lê como resposta de ninguém", () => {
-    const condicao: FlowNode = {
+  it("deal rules are not described as people's replies", () => {
+    const conditionLocal: FlowNode = {
       id: "c1",
       type: "condition",
       label: "Check the deal",
@@ -338,7 +338,7 @@ describe("rotuloDaAresta — o ramo nomeado do grafo v2", () => {
         ],
       },
     };
-    const paraRamo = (id: string) => ({
+    const forBranch = (id: string) => ({
       id: "e",
       source: "c1",
       target: "x",
@@ -346,16 +346,16 @@ describe("rotuloDaAresta — o ramo nomeado do grafo v2", () => {
       condition: { type: "branch" as const, branch_id: id },
     });
 
-    expect(rotuloDaAresta(paraRamo("r-quente"), condicao)).toBe("when the rule “Warm lead” holds");
-    // Regra sem nome vira a condição POR EXTENSO — `regra-2` na tela é o que o
-    // vocabulário existe para impedir.
-    expect(rotuloDaAresta(paraRamo("r-passos"), condicao)).not.toContain("r-passos");
-    expect(rotuloDaAresta(paraRamo("r-passos"), condicao)).toMatch(/^when/);
+    expect(rotuloDaAresta(forBranch("r-quente"), conditionLocal)).toBe("when the rule “Warm lead” holds");
+
+
+    expect(rotuloDaAresta(forBranch("r-passos"), conditionLocal)).not.toContain("r-passos");
+    expect(rotuloDaAresta(forBranch("r-passos"), conditionLocal)).toMatch(/^when/);
   });
 
-  it("regra de etapa aparece pelo NOME da etapa — o id é o que o motor compara, não o que se lê", () => {
-    const ID_DA_ETAPA = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
-    const condicao: FlowNode = {
+  it("stage rules display stage NAMES, not engine comparison ids", () => {
+    const ID_FROM_STAGE = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
+    const conditionLocal2: FlowNode = {
       id: "c1",
       type: "condition",
       label: "Paid?",
@@ -363,62 +363,62 @@ describe("rotuloDaAresta — o ramo nomeado do grafo v2", () => {
       config: {
         branching: "per_check",
         combinator: "and",
-        checks: [{ id: "regra-1", field: "lead_stage", op: "eq", value: ID_DA_ETAPA }],
+        checks: [{ id: "regra-1", field: "lead_stage", op: "eq", value: ID_FROM_STAGE }],
       },
     };
-    const paraRegra = { id: "e", source: "c1", target: "x", priority: 0, condition: { type: "branch" as const, branch_id: "regra-1" } };
-    const nomes = { etapa: (id: string) => (id === ID_DA_ETAPA ? "Paid · Sales" : null) };
+    const forRule = { id: "e", source: "c1", target: "x", priority: 0, condition: { type: "branch" as const, branch_id: "regra-1" } };
+    const names = { etapa: (id: string) => (id === ID_FROM_STAGE ? "Paid · Sales" : null) };
 
-    expect(rotuloDaAresta(paraRegra, condicao, nomes)).toBe("when the lead is in stage “Paid · Sales”");
+    expect(rotuloDaAresta(forRule, conditionLocal2, names)).toBe("when the lead is in stage “Paid · Sales”");
   });
 
-  it("os ramos reservados do contrato viram frase sem depender do nó", () => {
-    expect(rotuloDaAresta(aresta("no_reply"))).toBe("when nobody replies");
-    expect(rotuloDaAresta(aresta("true"))).toBe("when the condition is true");
-    expect(rotuloDaAresta(aresta("false"))).toBe("when the condition is false");
+  it("reserved contract branches become phrases without node dependencies", () => {
+    expect(rotuloDaAresta(edgeLocal("no_reply"))).toBe("when nobody replies");
+    expect(rotuloDaAresta(edgeLocal("true"))).toBe("when the condition is true");
+    expect(rotuloDaAresta(edgeLocal("false"))).toBe("when the condition is false");
   });
 });
 
-describe("os eventos que o plano de tempo trouxe", () => {
-  it("o pedido de PLANEJAMENTO não se disfarça de pedido de mensagem", () => {
-    // Os dois são `turn_enqueued`; só o `purpose` os separa. Uma linha que
-    // descreve o passo errado é pior que uma genérica: não parece errada.
-    const planejar = descreveEvento(
-      evento({ node_id: null, event_type: "turn_enqueued", payload: { purpose: "plan_timing" } }),
-      nos, "pt-BR",
-    );
-    expect(planejar.titulo).toBe("Asked the agent to plan the wait times");
+describe("timing-plan events", () => {
+  it("PLANNING requests are not disguised message requests", () => {
 
-    const mensagem = descreveEvento(
-      evento({ event_type: "turn_enqueued", payload: { purpose: "send_message" } }),
-      nos, "pt-BR",
+
+    const plan = descreveEvento(
+      event({ node_id: null, event_type: "turn_enqueued", payload: { purpose: "plan_timing" } }),
+      nodes, "pt-BR",
     );
-    expect(mensagem.titulo).toBe("Asked the agent to write the message");
+    expect(plan.titulo).toBe("Asked the agent to plan the wait times");
+
+    const message = descreveEvento(
+      event({ event_type: "turn_enqueued", payload: { purpose: "send_message" } }),
+      nodes, "pt-BR",
+    );
+    expect(message.titulo).toBe("Asked the agent to write the message");
   });
 
-  it("o plano decidido vira frase, não `código: timing_plan_decidido`", () => {
+  it("decided plans become prose, not timing_plan_decidido codes", () => {
     const r = descreveEvento(
-      evento({ event_type: "timing_plan_decidido", payload: { esperas: { "wait-1": {}, "wait-2": {} } } }),
-      nos, "pt-BR",
+      event({ event_type: "timing_plan_decidido", payload: { esperas: { "wait-1": {}, "wait-2": {} } } }),
+      nodes, "pt-BR",
     );
     expect(r.titulo).toBe("The agent decided how long to wait at each step");
     expect(r.detalhe).toBe("2 planned waits");
   });
 
-  it("desistir do plano é um FATO na timeline, não silêncio", () => {
-    const r = descreveEvento(evento({ event_type: "timing_plan_desistido" }), nos, "pt-BR");
+  it("abandoned plans appear as timeline FACTS, not silence", () => {
+    const r = descreveEvento(event({ event_type: "timing_plan_desistido" }), nodes, "pt-BR");
     expect(r.titulo).toBe("Continued without the timing plan");
     expect(r.detalhe).toContain("the agent didn't respond in time; each wait uses the configured maximum");
   });
 
-  it("nascimento do negócio é proveniência, não código cru", () => {
-    const r = descreveEvento(evento({ event_type: "enrolled_by_lead_created" }), nos, "pt-BR");
+  it("deal creation is provenance, not raw code", () => {
+    const r = descreveEvento(event({ event_type: "enrolled_by_lead_created" }), nodes, "pt-BR");
     expect(r.titulo).toBe("Started because the deal was created");
     expect(r.autor).toBe("motor");
   });
 
-  it("retorno do cliente é proveniência, não código cru", () => {
-    const r = descreveEvento(evento({ event_type: "enrolled_by_inbound_after_silence" }), nos, "pt-BR");
+  it("customer return is provenance, not raw code", () => {
+    const r = descreveEvento(event({ event_type: "enrolled_by_inbound_after_silence" }), nodes, "pt-BR");
     expect(r.titulo).toBe("Started because the customer wrote again");
     expect(r.autor).toBe("motor");
   });

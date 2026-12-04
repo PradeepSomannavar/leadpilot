@@ -7,162 +7,162 @@ import {
   type EtapaDaTaxa,
 } from "@/lib/metrics/taxa-da-etapa";
 
-const AGORA = Date.parse("2026-10-03T12:00:00.000Z");
-const DIA = 86400000;
-const JANELA = {
-  inicio: new Date(AGORA - 365 * DIA).toISOString(),
-  fim: new Date(AGORA).toISOString(),
+const NOW = Date.parse("2026-10-03T12:00:00.000Z");
+const DAY = 86400000;
+const WINDOW = {
+  inicio: new Date(NOW - 365 * DAY).toISOString(),
+  fim: new Date(NOW).toISOString(),
 };
 
-/** O funil de teste: duas etapas comuns, uma de ganho e uma de perda. */
-const ETAPAS: EtapaDaTaxa[] = [
+
+const STAGES: EtapaDaTaxa[] = [
   { id: "e1", is_won: false, is_lost: false },
   { id: "e2", is_won: false, is_lost: false },
   { id: "e3", is_won: true, is_lost: false },
   { id: "e4", is_won: false, is_lost: true },
 ];
 
-function atividade(
+function activity(
   leadId: string,
-  de: string,
-  para: string,
-  quando: number,
+  from: string,
+  to: string,
+  when: number,
   payload: Record<string, string> | null = null,
 ): AtividadeDaEtapa {
   return {
     lead_id: leadId,
-    performed_at: new Date(quando).toISOString(),
-    payload: (payload ?? { from_stage_id: de, to_stage_id: para }) as AtividadeDaEtapa["payload"],
+    performed_at: new Date(when).toISOString(),
+    payload: (payload ?? { from_stage_id: from, to_stage_id: to }) as AtividadeDaEtapa["payload"],
   };
 }
 
-/** Um negócio que passou por `etapa` e terminou em `desfecho`. */
-function trajetoria(
+
+function trajectory(
   leadId: string,
-  etapa: string,
-  desfecho: string,
-  quando: number,
+  stage: string,
+  outcome: string,
+  when: number,
   payload: Record<string, string> | null = null,
 ): AtividadeDaEtapa[] {
   return [
-    atividade(leadId, "e1", etapa, quando - DIA),
-    atividade(leadId, etapa, desfecho, quando, payload),
+    activity(leadId, "e1", stage, when - DAY),
+    activity(leadId, stage, outcome, when, payload),
   ];
 }
 
-const nao = (taxas: ReturnType<typeof calcularTaxas>, id: string) =>
-  taxas.find((t) => t.etapa_id === id)!;
+const not = (rates: ReturnType<typeof calcularTaxas>, id: string) =>
+  rates.find((t) => t.etapa_id === id)!;
 
-describe("calcularTaxas — a conta que o gestor lê ao lado do campo", () => {
-  it("20 encerrados passaram pela etapa, 8 ganhos → sugestão 40% com «20 negócios» à vista", () => {
-    const atividades: AtividadeDaEtapa[] = [];
+describe("calcularTaxas — the conta that the gestor lê to the lado of the field", () => {
+  it("20 encerrados passaram by the etapa, 8 ganhos → sugestãthe 40% with «20 negócios» à vista", () => {
+    const activities: AtividadeDaEtapa[] = [];
     for (let i = 0; i < 20; i++) {
-      const desfecho = i < 8 ? "e3" : "e4";
-      atividades.push(...trajetoria(`l${i}`, "e2", desfecho, AGORA - (10 + i) * DIA));
+      const outcome = i < 8 ? "e3" : "e4";
+      activities.push(...trajectory(`l${i}`, "e2", outcome, NOW - (10 + i) * DAY));
     }
-    const taxa = nao(calcularTaxas(atividades, ETAPAS, JANELA), "e2");
-    expect(taxa.total).toBe(20);
-    expect(taxa.ganhos).toBe(8);
-    expect(taxa.percentual).toBe(40);
-    expect(taxa.sugestao).toBe(40);
+    const rate = not(calcularTaxas(activities, STAGES, WINDOW), "e2");
+    expect(rate.total).toBe(20);
+    expect(rate.ganhos).toBe(8);
+    expect(rate.percentual).toBe(40);
+    expect(rate.sugestao).toBe(40);
   });
 
-  it("7 casos não geram sugestão nenhuma — mas a contagem continua visível", () => {
-    const atividades: AtividadeDaEtapa[] = [];
+  it("7 cases nãthe geram sugestãthe none — mas the contagem continues visível", () => {
+    const activities: AtividadeDaEtapa[] = [];
     for (let i = 0; i < 7; i++) {
-      atividades.push(...trajetoria(`l${i}`, "e2", i < 3 ? "e3" : "e4", AGORA - (10 + i) * DIA));
+      activities.push(...trajectory(`l${i}`, "e2", i < 3 ? "e3" : "e4", NOW - (10 + i) * DAY));
     }
-    const taxa = nao(calcularTaxas(atividades, ETAPAS, JANELA), "e2");
-    expect(taxa.total).toBe(7);
-    expect(taxa.ganhos).toBe(3);
-    // A fração aparece; o CONVITE não. É aqui que «poucos casos» mora.
-    expect(taxa.percentual).toBe(43);
-    expect(taxa.sugestao).toBeNull();
+    const rate = not(calcularTaxas(activities, STAGES, WINDOW), "e2");
+    expect(rate.total).toBe(7);
+    expect(rate.ganhos).toBe(3);
+
+    expect(rate.percentual).toBe(43);
+    expect(rate.sugestao).toBeNull();
     expect(MINIMO_DE_CASOS).toBe(10);
   });
 
-  it("etapa sem histórico devolve «sem dados» (total 0, percentual null) — nunca 0%", () => {
-    const atividades = trajetoria("l1", "e1", "e3", AGORA - DIA);
-    const taxa = nao(calcularTaxas(atividades, ETAPAS, JANELA), "e2");
-    expect(taxa.total).toBe(0);
-    expect(taxa.ganhos).toBe(0);
-    expect(taxa.percentual).toBeNull();
-    expect(taxa.sugestao).toBeNull();
+  it("etapa without histórico returns «without dados» (total 0, percentual null) — NEVER 0%", () => {
+    const activities = trajectory("l1", "e1", "e3", NOW - DAY);
+    const rate = not(calcularTaxas(activities, STAGES, WINDOW), "e2");
+    expect(rate.total).toBe(0);
+    expect(rate.ganhos).toBe(0);
+    expect(rate.percentual).toBeNull();
+    expect(rate.sugestao).toBeNull();
   });
 
-  it("mover um negócio para ganho muda a contagem (o critério de aceite da issue)", () => {
-    const base = [atividade("l1", "e1", "e2", AGORA - 20 * DIA)];
-    const antes = nao(calcularTaxas(base, ETAPAS, JANELA), "e2");
-    // Ainda aberto: a última mudança aterrissa numa etapa comum.
-    expect(antes.total).toBe(0);
+  it("mover the negócio for ganho muda the contagem (the critério of aceite of the issue)", () => {
+    const base = [activity("l1", "e1", "e2", NOW - 20 * DAY)];
+    const before = not(calcularTaxas(base, STAGES, WINDOW), "e2");
 
-    const depois = nao(
-      calcularTaxas([...base, atividade("l1", "e2", "e3", AGORA - DIA)], ETAPAS, JANELA),
+    expect(before.total).toBe(0);
+
+    const after = not(
+      calcularTaxas([...base, activity("l1", "e2", "e3", NOW - DAY)], STAGES, WINDOW),
       "e2",
     );
-    expect(depois.total).toBe(1);
-    expect(depois.ganhos).toBe(1);
-    expect(depois.percentual).toBe(100);
+    expect(after.total).toBe(1);
+    expect(after.ganhos).toBe(1);
+    expect(after.percentual).toBe(100);
   });
 
-  it("o negócio aberto fica de fora da conta", () => {
-    const atividades = [
-      ...trajetoria("l1", "e2", "e3", AGORA - 5 * DIA),
-      ...trajetoria("l2", "e2", "e4", AGORA - 5 * DIA),
-      ...trajetoria("l3", "e2", "e1", AGORA - 5 * DIA), // voltou para o início
+  it("the negócio open stays of fora of the conta", () => {
+    const activities = [
+      ...trajectory("l1", "e2", "e3", NOW - 5 * DAY),
+      ...trajectory("l2", "e2", "e4", NOW - 5 * DAY),
+      ...trajectory("l3", "e2", "e1", NOW - 5 * DAY),
     ];
-    const taxa = nao(calcularTaxas(atividades, ETAPAS, JANELA), "e2");
-    expect(taxa.total).toBe(2);
-    expect(taxa.ganhos).toBe(1);
+    const rate = not(calcularTaxas(activities, STAGES, WINDOW), "e2");
+    expect(rate.total).toBe(2);
+    expect(rate.ganhos).toBe(1);
   });
 
-  it("reaberto depois de ganho não conta como encerrado", () => {
-    const atividades = [
-      ...trajetoria("l1", "e2", "e3", AGORA - 20 * DIA),
-      atividade("l1", "e3", "e1", AGORA - 2 * DIA), // reabertura
+  it("reaberto after of ganho nãthe conta how encerrado", () => {
+    const activities = [
+      ...trajectory("l1", "e2", "e3", NOW - 20 * DAY),
+      activity("l1", "e3", "e1", NOW - 2 * DAY),
     ];
-    const taxa = nao(calcularTaxas(atividades, ETAPAS, JANELA), "e2");
-    expect(taxa.total).toBe(0);
+    const rate = not(calcularTaxas(activities, STAGES, WINDOW), "e2");
+    expect(rate.total).toBe(0);
   });
 
-  it("quem NASCEU na etapa e saiu dela também passou por ela (payload `de`/`para`)", () => {
-    // Os escritores de handoff/agendamento/IA gravam `de`/`para`, sem as chaves
-    // das rotas de movimento. Ler só `to_stage_id` perderia esta passagem.
-    const atividades = [
-      atividade("l1", "e2", "e3", AGORA - DIA, {
+  it("quem NASCEU in the etapa and saiu dela também passou by ela (payload `of`/`for`)", () => {
+
+
+    const activities = [
+      activity("l1", "e2", "e3", NOW - DAY, {
         motivo_do_handoff: "transferido",
         de: "e2",
         para: "e3",
       }),
     ];
-    const taxa = nao(calcularTaxas(atividades, ETAPAS, JANELA), "e2");
-    expect(taxa.total).toBe(1);
-    expect(taxa.ganhos).toBe(1);
+    const rate = not(calcularTaxas(activities, STAGES, WINDOW), "e2");
+    expect(rate.total).toBe(1);
+    expect(rate.ganhos).toBe(1);
   });
 
-  it("atividade fora da janela não conta — o número carrega o período dele", () => {
-    const atividades = trajetoria("l1", "e2", "e3", AGORA - 400 * DIA);
-    const taxa = nao(calcularTaxas(atividades, ETAPAS, JANELA), "e2");
-    expect(taxa.total).toBe(0);
+  it("atividade fora of the janela nãthe conta — the número carrega the período dele", () => {
+    const activities = trajectory("l1", "e2", "e3", NOW - 400 * DAY);
+    const rate = not(calcularTaxas(activities, STAGES, WINDOW), "e2");
+    expect(rate.total).toBe(0);
   });
 
-  it("passagem por OUTRO funil não conta: as etapas de lá não estão na lista", () => {
-    const atividades = [
-      atividade("l1", "x1", "x2", AGORA - 10 * DIA),
-      atividade("l1", "x2", "x3", AGORA - DIA),
+  it("passagem by OUTRO funil nãthe conta: the etapas of lá nãthe estãthe in the lista", () => {
+    const activities = [
+      activity("l1", "x1", "x2", NOW - 10 * DAY),
+      activity("l1", "x2", "x3", NOW - DAY),
     ];
-    const taxas = calcularTaxas(atividades, ETAPAS, JANELA);
-    expect(taxas.every((t) => t.total === 0)).toBe(true);
+    const rates = calcularTaxas(activities, STAGES, WINDOW);
+    expect(rates.every((t) => t.total === 0)).toBe(true);
   });
 
-  it("payload malformado (sem etapa nenhuma) não derruba a conta", () => {
-    const atividades = [
-      atividade("l1", "e1", "e2", AGORA - 10 * DIA),
-      { lead_id: "l1", performed_at: new Date(AGORA - DIA).toISOString(), payload: null },
-      { lead_id: "l2", performed_at: new Date(AGORA - DIA).toISOString(), payload: "lixo" as never },
+  it("payload malformado (without etapa none) nãthe derruba the conta", () => {
+    const activities = [
+      activity("l1", "e1", "e2", NOW - 10 * DAY),
+      { lead_id: "l1", performed_at: new Date(NOW - DAY).toISOString(), payload: null },
+      { lead_id: "l2", performed_at: new Date(NOW - DAY).toISOString(), payload: "lixo" as never },
     ];
-    const taxas = calcularTaxas(atividades, ETAPAS, JANELA);
-    expect(taxas).toHaveLength(4);
-    expect(nao(taxas, "e2").total).toBe(0);
+    const rates = calcularTaxas(activities, STAGES, WINDOW);
+    expect(rates).toHaveLength(4);
+    expect(not(rates, "e2").total).toBe(0);
   });
 });

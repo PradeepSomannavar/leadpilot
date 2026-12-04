@@ -5,10 +5,10 @@ import { termoSemAcento } from "@/lib/inbox/termo-de-busca";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-/** Client mínimo que só guarda o filtro `.or()` que o handler montou. */
-function supabaseEspiao() {
-  const filtros: string[] = [];
-  const colunasIs: string[] = [];
+
+function supabaseSpy() {
+  const filters: string[] = [];
+  const columnsIs: string[] = [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const chain: any = {
     select: () => chain,
@@ -17,116 +17,116 @@ function supabaseEspiao() {
     limit: () => chain,
     contains: () => chain,
     is: (col: string) => {
-      colunasIs.push(col);
+      columnsIs.push(col);
       return chain;
     },
     or: (expr: string) => {
-      filtros.push(expr);
+      filters.push(expr);
       return chain;
     },
-    then: (res: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(res),
+    then: (response: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(response),
   };
-  return { client: { from: () => chain } as never, filtros, colunasIs };
+  return { client: { from: () => chain } as never, filtros: filters, colunasIs: columnsIs };
 }
 
-async function filtroDaBusca(termo: string, soContato?: string): Promise<string> {
-  const { client, filtros } = supabaseEspiao();
+async function filterOfSearch(term: string, onlyContact?: string): Promise<string> {
+  const { client, filtros: filters } = supabaseSpy();
   await listContactsHandler(
     client,
     { organization_id: ORG, actor: { type: "user", id: "u-1" }, requestId: "req" },
-    { search: termo, limit: 20 },
-    soContato,
+    { search: term, limit: 20 },
+    onlyContact,
   );
-  return filtros[0] ?? "";
+  return filters[0] ?? "";
 }
 
-function casaNoNome(filtro: string, nome: string): boolean {
-  const normalizado = termoSemAcento(nome);
-  return [...filtro.matchAll(/(busca_sem_acento(?:_sem_agenda)?)\.like\.([^,]+)/g)].some((m) =>
-    padraoCasa(m[2]!, normalizado),
+function homeInName(filter: string, name: string): boolean {
+  const normalizado = termoSemAcento(name);
+  return [...filter.matchAll(/(busca_sem_acento(?:_sem_agenda)?)\.like\.([^,]+)/g)].some((m) =>
+    patternHome(m[2]!, normalizado),
   );
 }
 
-/** O `LIKE` do PostgREST: `*` é curinga, `\%`/`\_` são literais. */
-function padraoCasa(padrao: string, valor: string): boolean {
+
+function patternHome(pattern: string, value: string): boolean {
   const literal = (ch: string) => ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   let re = "";
-  for (let i = 0; i < padrao.length; i++) {
-    const ch = padrao[i]!;
-    if (ch === "\\" && i + 1 < padrao.length) re += literal(padrao[++i]!);
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i]!;
+    if (ch === "\\" && i + 1 < pattern.length) re += literal(pattern[++i]!);
     else if (ch === "*" || ch === "%") re += ".*";
     else if (ch === "_") re += ".";
     else re += literal(ch);
   }
-  return new RegExp(`^${re}$`).test(valor);
+  return new RegExp(`^${re}$`).test(value);
 }
 
-/** As colunas que a listagem exige serem NULL. */
-async function colunasComIsNull(): Promise<string[]> {
-  const { client, colunasIs } = supabaseEspiao();
+
+async function columnsWithIsNull(): Promise<string[]> {
+  const { client, colunasIs: columnsIs } = supabaseSpy();
   await listContactsHandler(
     client,
     { organization_id: ORG, actor: { type: "user", id: "u-1" }, requestId: "req" },
     { limit: 20 },
   );
-  return colunasIs;
+  return columnsIs;
 }
 
-describe("busca de contatos", () => {
-  it("procura no display_name — o nome que a tela mostra e o WhatsApp preenche", async () => {
-    const filtro = await filtroDaBusca("Cliente Retorno");
-    expect(filtro).toContain("busca_sem_acento.like.");
-    expect(casaNoNome(filtro, "Cliente Retorno E2E"), `filtro=${filtro}`).toBe(true);
+describe("contact search", () => {
+  it("searches display_name — the name that the screen shows and WhatsApp fills in", async () => {
+    const filter = await filterOfSearch("Cliente Retorno");
+    expect(filter).toContain("busca_sem_acento.like.");
+    expect(homeInName(filter, "Cliente Retorno E2E"), `filtro=${filter}`).toBe(true);
   });
 
-  it("procura no nome da agenda do celular — a tela o mostra quando não há nome no CRM (#2439)", async () => {
-    // A coluna do banco carrega `display_name`, `name` E `address_book_name`;
-    // por isso o nome da agenda continua alcançável sem uma condição própria.
-    const filtro = await filtroDaBusca("João obra");
-    expect(filtro).toContain("busca_sem_acento.like.");
-    expect(casaNoNome(filtro, "João obra"), `filtro=${filtro}`).toBe(true);
+  it("searches the name in the phone's address book — the screen shows it when there is no name in the CRM (#2439)", async () => {
+
+
+    const filter = await filterOfSearch("João obra");
+    expect(filter).toContain("busca_sem_acento.like.");
+    expect(homeInName(filter, "João obra"), `filtro=${filter}`).toBe(true);
   });
 
-  it("a busca do agente durante a conversa NÃO olha o nome da agenda — ele é só da equipe (#2439)", async () => {
-    const filtro = await filtroDaBusca("caloteira", "22222222-2222-4222-8222-222222222222");
-    expect(filtro).not.toContain("address_book_name");
-    expect(filtro).toContain("busca_sem_acento_sem_agenda.like.");
-    expect(filtro).not.toContain("busca_sem_acento.like.");
+  it("the agent search during the conversation DOES NOT look at the name on the agenda — it is only for the team (#2439)", async () => {
+    const filter = await filterOfSearch("caloteira", "22222222-2222-4222-8222-222222222222");
+    expect(filter).not.toContain("address_book_name");
+    expect(filter).toContain("busca_sem_acento_sem_agenda.like.");
+    expect(filter).not.toContain("busca_sem_acento.like.");
   });
 
-  it("continua procurando nas colunas que já procurava", async () => {
-    // A adição não pode custar as outras: quem cadastrou o contato à mão tem
-    // `name`, e quem digita telefone espera achar por telefone.
-    const filtro = await filtroDaBusca("Maria");
-    for (const coluna of ["busca_sem_acento.like", "email.ilike", "phone_number.ilike"]) {
-      expect(filtro).toContain(coluna);
+  it("Keep looking in the columns you were already looking for", async () => {
+
+
+    const filter = await filterOfSearch("Maria");
+    for (const column of ["busca_sem_acento.like", "email.ilike", "phone_number.ilike"]) {
+      expect(filter).toContain(column);
     }
   });
 
-  it("nome com vírgula não injeta condição extra no filtro", async () => {
-    const filtro = await filtroDaBusca("Silva, Maria");
-    expect(filtro).not.toContain("Silva,");
-    // Os dois sentidos: quem DIGITA a vírgula acha o cadastro que a tem, e quem
-    // não digita também — é o curinga que a normalização põe no lugar dela.
-    expect(casaNoNome(filtro, "Silva, Maria"), `filtro=${filtro}`).toBe(true);
-    expect(casaNoNome(await filtroDaBusca("Silva Maria"), "Silva, Maria")).toBe(true);
+  it("name with comma does not inject extra condition into the filter", async () => {
+    const filter = await filterOfSearch("Silva, Maria");
+    expect(filter).not.toContain("Silva,");
+
+
+    expect(homeInName(filter, "Silva, Maria"), `filtro=${filter}`).toBe(true);
+    expect(homeInName(await filterOfSearch("Silva Maria"), "Silva, Maria")).toBe(true);
   });
 
-  it("curinga do LIKE digitado pelo usuário é literal, não coringa", async () => {
-    // No `like` o `%` e o `_` SÃO curinga de natureza — quem os torna literais
-    // é o escape do `termoSeguroParaOr`. Prova nos dois sentidos.
-    const filtro = await filtroDaBusca("100%");
-    expect(casaNoNome(filtro, "Plano 100%"), `filtro=${filtro}`).toBe(true);
-    expect(casaNoNome(filtro, "Plano 1000"), `filtro=${filtro}`).toBe(false);
+  it("LIKE wildcard entered by user is literal, not wildcard", async () => {
+
+
+    const filter = await filterOfSearch("100%");
+    expect(homeInName(filter, "Plano 100%"), `filtro=${filter}`).toBe(true);
+    expect(homeInName(filter, "Plano 1000"), `filtro=${filter}`).toBe(false);
   });
 
-  it("busca o celular também pela grafia com o nono — senão o cadastro some", async () => {
-    // Quem cola +553284793302 tem que achar o contato gravado como +5532984793302.
-    const filtro = await filtroDaBusca("3284793302");
-    expect(filtro).toContain("phone_number.ilike.%5532984793302%");
+  it("Also search the cell phone using the spelling with the ninth number — otherwise the registration disappears", async () => {
+
+    const filter = await filterOfSearch("3284793302");
+    expect(filter).toContain("phone_number.ilike.%5532984793302%");
   });
 
-  it("a lápide de uma fusão não é um contato da lista", async () => {
-    expect(await colunasComIsNull()).toContain("is_merged_into");
+  it("a merger's tombstone is not a list contact", async () => {
+    expect(await columnsWithIsNull()).toContain("is_merged_into");
   });
 });

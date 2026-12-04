@@ -19,7 +19,7 @@ vi.mock("@/hooks/contacts/useContact", () => ({
   useContact: () => ({
     isLoading: false,
     isError: false,
-    data: { data: contato },
+    data: { data: contact },
     refetch: vi.fn(),
   }),
 }));
@@ -62,47 +62,47 @@ const BASE = {
   ai_opt_out: false,
 } satisfies Contact;
 
-let contato: Contact = BASE;
+let contact: Contact = BASE;
 
-function abrirFicha(customFields: Record<string, unknown>) {
-  contato = { ...BASE, custom_fields: customFields };
+function openRecord(customFields: Record<string, unknown>) {
+  contact = { ...BASE, custom_fields: customFields };
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const comQuery = (ui: ReactNode) => <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
-  render(comQuery(<ContactDetailClient contactId="c-1" />));
-  // Controle de vacuidade: a ficha renderizou, então a ausência abaixo é de verdade.
+  const withQuery = (ui: ReactNode) => <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
+  render(withQuery(<ContactDetailClient contactId="c-1" />));
+
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Joana");
 }
 
-/** A linha "Links" da `<dl>` — `null` quando ela não aparece. */
-function linhaDeLinks(): HTMLElement | null {
+
+function rowOfLinks(): HTMLElement | null {
   const dt = screen.queryByText("Links", { selector: "dt" });
   return dt ? (dt.parentElement as HTMLElement) : null;
 }
 
-describe("a ficha do contato mostra os links", () => {
-  it("⭐ link_site gravado vira link seguro, em outra aba, depois do Telefone", () => {
-    abrirFicha({ link_site: "exemplo.com.br" });
+describe("the contact sheet shows the links", () => {
+  it("⭐ recorded site link becomes a secure link, in another tab, after Phone", () => {
+    openRecord({ link_site: "exemplo.com.br" });
 
-    const linha = linhaDeLinks();
-    expect(linha).not.toBeNull();
+    const row = rowOfLinks();
+    expect(row).not.toBeNull();
     const site = screen.getByRole("link", { name: "Open Website" });
     expect(site).toHaveAttribute("href", "https://exemplo.com.br/");
     expect(site).toHaveAttribute("target", "_blank");
     expect(site).toHaveAttribute("rel", "noopener noreferrer");
-    expect(linha).toContainElement(site);
+    expect(row).toContainElement(site);
   });
 
-  it("sem nenhum link: a linha 'Links' não aparece", () => {
-    abrirFicha({ cor_favorita: "azul" });
+  it("without any links: the 'Links' line does not appear", () => {
+    openRecord({ cor_favorita: "azul" });
 
-    expect(linhaDeLinks()).toBeNull();
+    expect(rowOfLinks()).toBeNull();
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
 
-  it("⭐ javascript: gravado no banco não vira link, e a linha some junto", () => {
-    abrirFicha({ link_site: "javascript:alert(1)" });
+  it("⭐ javascript: recorded in the bank does not become a link, and the line disappears together", () => {
+    openRecord({ link_site: "javascript:alert(1)" });
 
-    expect(linhaDeLinks()).toBeNull();
+    expect(rowOfLinks()).toBeNull();
     expect(screen.queryByRole("link", { name: "Open Website" })).toBeNull();
   });
 });

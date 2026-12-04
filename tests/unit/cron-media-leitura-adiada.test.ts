@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ModuloDaLeitura from "@/lib/messaging/media/leitura-adiada";
 
-const SEGREDO = "segredo-do-cron";
-const ORG_SEM_LEITOR = "a0000000-0000-4000-8000-000000000001";
-const ORG_COM_LEITOR = "b0000000-0000-4000-8000-000000000002";
+const SECRET = "segredo-do-cron";
+const ORG_WITHOUT_READER = "a0000000-0000-4000-8000-000000000001";
+const ORG_WITH_READER = "b0000000-0000-4000-8000-000000000002";
 
 const h = vi.hoisted(() => ({
   knob: "defer",
@@ -41,31 +41,31 @@ vi.mock("@/lib/messaging/media/leitura-adiada", async (importOriginal) => ({
 import { GET } from "@/app/api/v1/cron/media-leitura-adiada/route";
 import { JANELA_DO_CRON_DIAS, LOTE_DE_REABERTURA } from "@/lib/messaging/media/leitura-adiada";
 
-function chamar(segredo: string | null = SEGREDO): Promise<Response> {
+function call(secret: string | null = SECRET): Promise<Response> {
   return GET(
     new NextRequest("http://localhost/api/v1/cron/media-leitura-adiada", {
-      headers: segredo ? { authorization: `Bearer ${segredo}` } : {},
+      headers: secret ? { authorization: `Bearer ${secret}` } : {},
     }),
   );
 }
 
-const reabertasPara = () => h.reabrir.mock.calls.map((c) => c[1]);
+const reabertasTo = () => h.reabrir.mock.calls.map((c) => c[1]);
 
 beforeEach(() => {
   h.knob = "defer";
-  h.organizacoes.mockReset().mockResolvedValue([ORG_SEM_LEITOR, ORG_COM_LEITOR]);
-  h.haLeitor.mockReset().mockImplementation(async (_pool, org) => org === ORG_COM_LEITOR);
+  h.organizacoes.mockReset().mockResolvedValue([ORG_WITHOUT_READER, ORG_WITH_READER]);
+  h.haLeitor.mockReset().mockImplementation(async (pool, org) => org === ORG_WITH_READER);
   h.reabrir.mockReset().mockResolvedValue(3);
   h.auditar.mockReset();
   h.erroDeLog.mockReset();
 });
 
-describe("GET /api/v1/cron/media-leitura-adiada", () => {
-  it("reabre só na empresa que tem leitor, com o lote e a janela, e audita a rodada que teve efeito", async () => {
-    const res = await chamar();
-    expect(res.status).toBe(200);
-    expect(reabertasPara()).toEqual([ORG_COM_LEITOR]);
-    expect(h.reabrir).toHaveBeenCalledWith(h.pool, ORG_COM_LEITOR, {
+describe("GET /api/v1/cron/media-reading-deferred", () => {
+  it("reopen only in the company that has a reader, with the lot and the window, and audit the round that had an effect", async () => {
+    const response = await call();
+    expect(response.status).toBe(200);
+    expect(reabertasTo()).toEqual([ORG_WITH_READER]);
+    expect(h.reabrir).toHaveBeenCalledWith(h.pool, ORG_WITH_READER, {
       limite: LOTE_DE_REABERTURA,
       maxIdadeDias: JANELA_DO_CRON_DIAS,
     });
@@ -76,44 +76,44 @@ describe("GET /api/v1/cron/media-leitura-adiada", () => {
         metadata: expect.objectContaining({ reabertas: 3 }),
       }),
     );
-    const corpo = (await res.json()) as { data: { reabertas: number } };
-    expect(corpo.data.reabertas).toBe(3);
+    const body = (await response.json()) as { data: { reabertas: number } };
+    expect(body.data.reabertas).toBe(3);
   });
 
-  it("rodada sem nada reaberto não audita", async () => {
+  it("round with nothing reopened, no audit", async () => {
     h.reabrir.mockResolvedValue(0);
-    const res = await chamar();
-    expect(res.status).toBe(200);
+    const response = await call();
+    expect(response.status).toBe(200);
     expect(h.auditar).not.toHaveBeenCalled();
   });
 
-  it("knob em 'always' (a volta atrás): reabre também onde não há leitor, sem perguntar e sem idade", async () => {
+  it("knob on 'always' (backwards): also reopens where there is no reader, without asking and without age", async () => {
     h.knob = "always";
-    await chamar();
-    expect(reabertasPara()).toEqual([ORG_SEM_LEITOR, ORG_COM_LEITOR]);
+    await call();
+    expect(reabertasTo()).toEqual([ORG_WITHOUT_READER, ORG_WITH_READER]);
     expect(h.haLeitor).not.toHaveBeenCalled();
-    expect(h.reabrir).toHaveBeenCalledWith(h.pool, ORG_SEM_LEITOR, { limite: LOTE_DE_REABERTURA });
+    expect(h.reabrir).toHaveBeenCalledWith(h.pool, ORG_WITHOUT_READER, { limite: LOTE_DE_REABERTURA });
   });
 
-  it("a janela é a do follow-up de silêncio mais longo (7 dias), não meses", () => {
+  it("the window is that of the longest silent follow-up (7 days), not months", () => {
     expect(JANELA_DO_CRON_DIAS).toBe(7);
   });
 
-  it("uma empresa que falha não derruba a rodada das outras, e o erro vai para o log", async () => {
+  it("a company that fails does not knock down the round of the others, and the error goes into the log", async () => {
     h.knob = "always";
     h.reabrir.mockRejectedValueOnce(new Error("deadlock detected")).mockResolvedValueOnce(2);
-    const res = await chamar();
-    expect(res.status).toBe(200);
-    expect(reabertasPara()).toEqual([ORG_SEM_LEITOR, ORG_COM_LEITOR]);
+    const response = await call();
+    expect(response.status).toBe(200);
+    expect(reabertasTo()).toEqual([ORG_WITHOUT_READER, ORG_WITH_READER]);
     expect(h.erroDeLog).toHaveBeenCalledWith(
       expect.stringContaining("media-leitura-adiada"),
-      expect.objectContaining({ organization_id: ORG_SEM_LEITOR }),
+      expect.objectContaining({ organization_id: ORG_WITHOUT_READER }),
     );
   });
 
-  it("sem o segredo: 403, e nada é lido nem reaberto", async () => {
-    const res = await chamar(null);
-    expect(res.status).toBe(403);
+  it("without the secret: 403, and nothing is read or reopened", async () => {
+    const response = await call(null);
+    expect(response.status).toBe(403);
     expect(h.organizacoes).not.toHaveBeenCalled();
     expect(h.reabrir).not.toHaveBeenCalled();
   });

@@ -1,4 +1,4 @@
-/** Estreia do estado de risco numa organização (wave 7, peça 4). */
+
 
 import { createClient } from "@supabase/supabase-js";
 
@@ -6,8 +6,8 @@ import { semeiaEstadosDeRisco } from "@/lib/leads/risk-seed";
 import { carregarEnvLocal } from "./lib/env-de-teste";
 
 function env(): Record<string, string> {
-  // `process.env` vence o `.env.local`, e a ausência do arquivo não é erro —
-  // ver scripts/lib/env-de-teste.ts.
+
+
   return carregarEnvLocal();
 }
 

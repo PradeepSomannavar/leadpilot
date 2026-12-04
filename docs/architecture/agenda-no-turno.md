@@ -1,7 +1,7 @@
-# Agenda no contexto e no fechamento do agente
+# Agenda in context and agent closing
 
-A reserva persistida em `calendar_appointments` é a fonte de data, hora e situação.
-O resumo do contato conserva a conversa; não substitui a consulta da agenda.
+The reservation persisted at `calendar_appointments` is the source of date, time and status.
+The contact summary preserves the conversation; does not replace consultation of the agenda.
 
 ```mermaid
 flowchart LR
@@ -18,60 +18,60 @@ flowchart LR
     Revisor --> Envio[Confirmação fiel ou veto visível na execução]
 ```
 
-## Contratos
+## Contracts
 
-- A reserva feita em turno anterior não deixa recibo no turno seguinte. Quando a
-  revisão semântica tem evidência comercial e o turno não tentou mexer na agenda,
-  o turno lê em `calendar_appointments` as reservas `confirmed` e futuras do
-  contato (`lerReservasConfirmadasDoContato`), com filtro de organização e contato
-  no SQL, e as entrega em `evidencias_agendamento`, o mesmo campo dos recibos. Ver
+- A reservation made in a previous shift does not leave a receipt for the next shift. When the
+semantic review has commercial evidence and the shift did not try to change the agenda,
+the shift reads `calendar_appointments` the `confirmed` and future reservations of the
+contact (`lerReservasConfirmadasDoContato`), with organization and contact filter
+in SQL, and delivers them to `evidencias_agendamento`, the same field as receipts. See
   [`docs/specs/promessas-com-evidencias-consultadas.md`](../specs/promessas-com-evidencias-consultadas.md).
-  `pending` não comprova. Nenhuma reserva autoriza preço, gratuidade ou promessa
-  de resultado. O texto fixo de follow-up não recebe essa leitura.
+`pending` doesn't prove it. No reservation authorizes price, gratuity or promise
+of result. The fixed follow-up text does not receive this reading.
 
-- `compromissos-do-contato.ts` mantém o recorte por organização, contato,
-  compromissos não cancelados e término futuro. Exibe a hora local com o fuso
-  da reserva e o mesmo instante em ISO com offset, além do local que o revisor
+- `compromissos-do-contato.ts` maintains the section by organization, contact,
+uncancelled commitments and future termination. Displays local time with zone
+of the reserve and the same instant in ISO with offset, in addition to the location that the reviewer
   confere. O teto continua em cinco;
-  o aviso de truncamento e a situação de Google Meet permanecem.
-- `crm_list_appointments` e os resultados de escrita de agenda incluem rótulos
-  locais. Os campos absolutos usados para executar as ações são preservados.
-  Uma recusa de negócio continua sendo recusa, inclusive quando o transporte
-  da ferramenta termina com sucesso.
-- `agendaNoFechamento` relê depois das ferramentas se a abertura tinha reservas
-  ou se o turno usou uma ferramenta de agenda. Não acrescenta chamada ao
-  modelo. Não faz essa leitura para propostas de prévia ainda não executadas.
-- O fechamento usa `result.responseMessages`, a fita completa de todas as
-  etapas. `result.response.messages` contém apenas a última etapa no SDK atual
-  e pode omitir justamente a marcação feita antes do envio. As partes de
-  ferramenta dessa fita chegam ao fechamento como TEXTO (`toolPartsAsText`, em
-  `prune-tool-results.ts`): a chamada de fechamento vai sem `tools`, e a API da
-  Anthropic recusa tool_use/tool_result sem tools definidas. Cada resultado tem
+the truncation warning and Google Meet status remain.
+- `crm_list_appointments` and agenda writing results include labels
+locations. Absolute fields used to perform actions are preserved.
+A business refusal remains a refusal, even when the transport
+of the tool ends successfully.
+- `agendaNoFechamento` rereads after the tools if the opening had reservations
+or whether the shift used a scheduling tool. Does not add call to
+model. This reading is not done for preview proposals that have not yet been executed.
+- Closing uses `result.responseMessages`, the complete tape of all
+steps. `result.response.messages` only contains the last step in the current SDK
+and you can omit the marking made before sending. The parts of
+tool of this ribbon reach the closure as TEXT (`toolPartsAsText`, in
+`prune-tool-results.ts`): the closing call goes without `tools`, and the API
+Anthropic refuses tool_use/tool_result without tools defined. Each result has
   teto em `PRUNE_TOOL_RESULTS_MIN_RESULT_TOKENS`.
-- O fechamento recebe a nova leitura e a orientação de substituir fatos
-  superados, preservando pedidos e preferências. Uma lista vazia significa
-  ausência de compromissos ativos e futuros nesse recorte, não agenda livre.
-- Falha da releitura é registrada como desconhecimento. Não vira lista vazia
-  nem provoca repetição de uma mensagem já enviada. O modelo ainda redige
-  o resumo: esta mudança melhora suas fontes, não valida toda frase gerada.
+- The closure receives the new reading and guidance to replace facts
+overcome, preserving requests and preferences. An empty list means
+absence of active and future commitments in this section, no free agenda.
+- Reread failure is recorded as ignorance. Does not become an empty list
+nor does it cause repetition of a message already sent. The model still writes
+the summary: this change improves your sources, it does not validate every generated sentence.
 
-## Alcance e limites
+## Scope and limits
 
-No fechamento original descrito nesta seção, os escritores, permissões, isolamento, confirmação humana, distribuição de
-atendimento e integrações externas não mudam. Não há configuração nova nem
-alteração de banco. A atividade e os eventos continuam vindo dos escritores
-nativos; o resumo não executa nem desfaz uma reserva.
+In the original closure described in this section, writers, permissions, isolation, human confirmation, distribution of
+service and external integrations do not change. There is no new configuration or
+change of database. Activity and events continue to come from writers
+natives; summary does not execute or undo a reservation.
 
-Testes reproduzíveis:
+Reproducible Tests:
 
-- `tests/unit/agenda-horarios-locais-no-turno.test.ts`: fusos, horário de verão,
-  releitura, ausência de reserva e falha da consulta.
-- `tests/unit/mcp-escrita-de-agenda-tem-horario-local.test.ts`: contrato local
-  dos resultados e conservação de recusas, situação e instantes.
-- `tests/invariants/agenda-atual-no-fechamento.test.ts`: motor completo com
-  PostgreSQL descartável, alteração durante o turno e checkpoint persistido.
-  Usa dublê de modelo; não mede a semântica de um provedor real.
+- `tests/unit/agenda-horarios-locais-no-turno.test.ts`: zones, daylight saving time,
+re-reading, lack of reservation and consultation failure.
+- `tests/unit/mcp-escrita-de-agenda-tem-horario-local.test.ts`: local contract
+of the results and conservation of refusals, situation and moments.
+- `tests/invariants/agenda-atual-no-fechamento.test.ts`: complete engine with
+PostgreSQL disposable, change during shift and persisted checkpoint.
+Uses a model double; does not measure the semantics of a real provider.
 
-## Serviços programados
+## Scheduled services
 
-A expansão opt-in está descrita em `docs/testing/agendas-de-servicos.md`. Ela acrescenta programação/ocorrência/capacidade e destino Google ao escritor, mantendo o fechamento como leitor. O contexto factual comum lê os estados atuais depois da ferramenta, inclusive participante, regra guardada, revisão do serviço e publicação verificável. Consulta não comprova reserva; reserva não comprova comunicação, publicação ou presença. A lista da turma de outros contatos não entra no contexto desse atendimento.
+The opt-in expansion is described in `docs/testing/agendas-de-servicos.md`. It adds programming/occurrence/capacity and destiny Google to the writer while maintaining closure as the reader. The common factual context reads the current states after the tool, including participant, saved rule, service review, and verifiable publication. Consultation does not prove reservation; Reservation does not prove communication, publication or presence. The class list of other contacts is not included in the context of this service.

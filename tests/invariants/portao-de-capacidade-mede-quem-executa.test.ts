@@ -27,27 +27,27 @@ const DRAIN_KNOBS = {
   reapTimeoutMs: 300_000,
 };
 
-/** Um cenário completo e isolado: uma sessão de canal só dele. */
-interface Cenario {
+
+interface Scenario {
   session: string;
   conv: string;
   msg: string;
 }
 
 let seq = 0;
-function proximoId(): string {
+function nextId(): string {
   seq += 1;
   return `cca00000-0000-4000-8000-${String(seq).padStart(12, "0")}`;
 }
 
-async function montarCenario(nome: string): Promise<Cenario> {
-  const session = proximoId();
-  const conv = proximoId();
-  const msg = proximoId();
+async function buildScenario(name: string): Promise<Scenario> {
+  const session = nextId();
+  const conv = nextId();
+  const msg = nextId();
   await pool.query(
     `insert into channel_sessions (id, organization_id, waha_session_name, status, webhook_secret_encrypted)
      values ($1, $2, $3, 'WORKING', '\\x00'::bytea)`,
-    [session, ORG, `cap-${nome}`],
+    [session, ORG, `cap-${name}`],
   );
   await pool.query(
     `insert into conversations (id, organization_id, contact_id, channel_session_id, status, is_group)
@@ -63,12 +63,12 @@ async function montarCenario(nome: string): Promise<Cenario> {
   return { session, conv, msg };
 }
 
-async function criarAgente(
+async function createAgent(
   sessionId: string,
   opts: { publicado: boolean; nome: string },
 ): Promise<string> {
-  const agent = proximoId();
-  const version = proximoId();
+  const agent = nextId();
+  const version = nextId();
   await pool.query(
     `insert into ai_agents (id, organization_id, name, system_prompt, kind)
      values ($1, $2, $3, 'você é um atendente', 'mcp_agent')`,
@@ -86,11 +86,11 @@ async function criarAgente(
   return agent;
 }
 
-async function criarRouter(
+async function createRouter(
   sessionId: string,
   opts: { fallback?: string | null; membro?: string | null },
 ): Promise<string> {
-  const router = proximoId();
+  const router = nextId();
   await pool.query(
     `insert into ai_routers (id, organization_id, name, channel_session_id, is_active, fallback_agent_id)
      values ($1, $2, 'Roteador Portão', $3, true, $4)`,
@@ -106,8 +106,8 @@ async function criarRouter(
   return router;
 }
 
-/** Drena o evento do cenário e responde: nasceu job? */
-async function drenaEGeraJob(c: Cenario): Promise<boolean> {
+
+async function drenaEGeneratesJob(c: Scenario): Promise<boolean> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into event_log (organization_id, event_type, entity_kind, entity_id, payload, status)
      values ($1::uuid, 'ai_agent.dispatch_requested', 'message', $2::uuid,
@@ -147,60 +147,60 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("portão de capacidade do drain — mede quem EXECUTA", () => {
-  it("agente publicado para a sessão: o turno é enfileirado", async () => {
-    const c = await montarCenario("publicado");
-    await criarAgente(c.session, { publicado: true, nome: "publicado" });
+describe("drain capacity gate — measures who EXECUTES", () => {
+  it("agent published for the session: the turn is queued", async () => {
+    const c = await buildScenario("publicado");
+    await createAgent(c.session, { publicado: true, nome: "publicado" });
 
-    expect(await drenaEGeraJob(c)).toBe(true);
+    expect(await drenaEGeneratesJob(c)).toBe(true);
   });
 
-  it("agente PAUSADO e sem roteador: nada é enfileirado — pausar tem que parar o gasto", async () => {
-    const c = await montarCenario("pausado");
-    await criarAgente(c.session, { publicado: false, nome: "pausado" });
+  it("agent PAUSED and without router: nothing is queued — pausing must stop spending", async () => {
+    const c = await buildScenario("pausado");
+    await createAgent(c.session, { publicado: false, nome: "pausado" });
 
-    expect(await drenaEGeraJob(c)).toBe(false);
+    expect(await drenaEGeneratesJob(c)).toBe(false);
   });
 
-  it("roteador ativo cujo MEMBRO está pausado: nada é enfileirado", async () => {
-    // O defeito: a linha em ai_router_members sobrevive à pausa do agente, e o
-    // portão a contava como "existe quem atenda".
-    const c = await montarCenario("membro-pausado");
-    const membro = await criarAgente(c.session, { publicado: false, nome: "membro-pausado" });
-    await criarRouter(c.session, { membro });
+  it("active router whose MEMBER is paused: nothing is queued", async () => {
 
-    expect(await drenaEGeraJob(c)).toBe(false);
+
+    const c = await buildScenario("membro-pausado");
+    const member = await createAgent(c.session, { publicado: false, nome: "membro-pausado" });
+    await createRouter(c.session, { membro: member });
+
+    expect(await drenaEGeneratesJob(c)).toBe(false);
   });
 
-  it("roteador ativo com MEMBRO publicado: o turno é enfileirado", async () => {
-    const c = await montarCenario("membro-publicado");
-    const membro = await criarAgente(c.session, { publicado: true, nome: "membro-publicado" });
-    await criarRouter(c.session, { membro });
+  it("active router with MEMBER published: the turn is queued", async () => {
+    const c = await buildScenario("membro-publicado");
+    const member = await createAgent(c.session, { publicado: true, nome: "membro-publicado" });
+    await createRouter(c.session, { membro: member });
 
-    expect(await drenaEGeraJob(c)).toBe(true);
+    expect(await drenaEGeneratesJob(c)).toBe(true);
   });
 
-  it("roteador ativo cujo FALLBACK está pausado: nada é enfileirado", async () => {
-    const c = await montarCenario("fallback-pausado");
-    const fallback = await criarAgente(c.session, { publicado: false, nome: "fallback-pausado" });
-    await criarRouter(c.session, { fallback });
+  it("active router whose FALLBACK is paused: nothing is queued", async () => {
+    const c = await buildScenario("fallback-pausado");
+    const fallback = await createAgent(c.session, { publicado: false, nome: "fallback-pausado" });
+    await createRouter(c.session, { fallback });
 
-    expect(await drenaEGeraJob(c)).toBe(false);
+    expect(await drenaEGeneratesJob(c)).toBe(false);
   });
 
-  it("roteador ativo com FALLBACK publicado: o turno é enfileirado", async () => {
-    const c = await montarCenario("fallback-publicado");
-    const fallback = await criarAgente(c.session, { publicado: true, nome: "fallback-publicado" });
-    await criarRouter(c.session, { fallback });
+  it("active router with FALLBACK published: the turn is queued", async () => {
+    const c = await buildScenario("fallback-publicado");
+    const fallback = await createAgent(c.session, { publicado: true, nome: "fallback-publicado" });
+    await createRouter(c.session, { fallback });
 
-    expect(await drenaEGeraJob(c)).toBe(true);
+    expect(await drenaEGeneratesJob(c)).toBe(true);
   });
 
-  it("agente ARQUIVADO com versão publicada: nada é enfileirado", async () => {
-    const c = await montarCenario("arquivado");
-    const agente = await criarAgente(c.session, { publicado: true, nome: "arquivado" });
-    await pool.query(`update ai_agents set archived_at = now() where id = $1`, [agente]);
+  it("ARCHIVED agent with a published version: nothing is queued", async () => {
+    const c = await buildScenario("arquivado");
+    const agentLocal = await createAgent(c.session, { publicado: true, nome: "arquivado" });
+    await pool.query(`update ai_agents set archived_at = now() where id = $1`, [agentLocal]);
 
-    expect(await drenaEGeraJob(c)).toBe(false);
+    expect(await drenaEGeneratesJob(c)).toBe(false);
   });
 });

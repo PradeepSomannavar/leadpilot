@@ -5,7 +5,7 @@ import { isRdStationPayload } from "@/lib/webhooks/rdstation";
 import { isRespondiPayload } from "@/lib/webhooks/respondi";
 import { extrairAtribuicaoDoInbound, mapInboundPayload } from "@/lib/webhooks/inbound";
 
-function envio(over: Record<string, string> = {}): Record<string, string> {
+function sending(over: Record<string, string> = {}): Record<string, string> {
   return {
     "form[id]": "57e8a20",
     "form[name]": "form conversao",
@@ -42,9 +42,9 @@ function envio(over: Record<string, string> = {}): Record<string, string> {
 }
 
 describe("isElementorPayload", () => {
-  it("reconhece o envio do Elementor", () => expect(isElementorPayload(envio())).toBe(true));
+  it("Recognizes Elementor submissions", () => expect(isElementorPayload(sending())).toBe(true));
 
-  it("reconhece a forma aninhada equivalente", () => {
+  it("Recognizes the equivalent nested shape", () => {
     expect(
       isElementorPayload({
         form: { id: "57e8a20", name: "form conversao" },
@@ -53,7 +53,7 @@ describe("isElementorPayload", () => {
     ).toBe(true);
   });
 
-  it("não captura payload de outra origem", () => {
+  it("Does not capture other-source payloads", () => {
     expect(isElementorPayload({ nome: "Ana", telefone: "11998765432" })).toBe(false);
     expect(isElementorPayload({ fields: { foo: "bar" } })).toBe(false);
     expect(isElementorPayload({ "fields[x][value]": "solto, sem id nem type" })).toBe(false);
@@ -62,15 +62,15 @@ describe("isElementorPayload", () => {
     expect(isElementorPayload("texto")).toBe(false);
   });
 
-  it("e o envio do Elementor não é de outra origem", () => {
-    expect(isRespondiPayload(envio())).toBe(false);
-    expect(isRdStationPayload(envio())).toBe(false);
+  it("Elementor submissions do not match other sources", () => {
+    expect(isRespondiPayload(sending())).toBe(false);
+    expect(isRdStationPayload(sending())).toBe(false);
   });
 });
 
 describe("mapElementorPayload", () => {
-  it("acha nome, telefone e e-mail", () => {
-    const m = mapElementorPayload(envio());
+  it("Finds name, phone and email", () => {
+    const m = mapElementorPayload(sending());
     expect(m).toMatchObject({
       name: "Maria Teste",
       phone: "+5511988887777",
@@ -78,15 +78,15 @@ describe("mapElementorPayload", () => {
     });
   });
 
-  it("o telefone se acha pelo tipo `tel`, não pelo id (Telefone ≠ telefone)", () => {
+  it("Finds phones by tel type rather than case-sensitive IDs", () => {
     const m = mapElementorPayload(
-      envio({ "fields[Telefone][id]": "campo_xyz_9", "fields[campo_xyz_9][id]": "campo_xyz_9" }),
+      sending({ "fields[Telefone][id]": "campo_xyz_9", "fields[campo_xyz_9][id]": "campo_xyz_9" }),
     );
     expect(m.phone).toBe("+5511988887777");
   });
 
-  it("o e-mail se acha pelo tipo `email`, mesmo com id livre", () => {
-    const base = envio();
+  it("Finds emails by email type even with arbitrary IDs", () => {
+    const base = sending();
     delete base["fields[email][id]"];
     const m = mapElementorPayload({
       ...base,
@@ -99,8 +99,8 @@ describe("mapElementorPayload", () => {
     expect(m.email).toBe("outro@example.com");
   });
 
-  it("o nome cai no rótulo quando o id não diz nome", () => {
-    const base = envio();
+  it("Name falls back to label when ID does not identify it", () => {
+    const base = sending();
     for (const k of Object.keys(base)) if (k.startsWith("fields[name]")) delete base[k];
     const m = mapElementorPayload({
       ...base,
@@ -112,8 +112,8 @@ describe("mapElementorPayload", () => {
     expect(m.name).toBe("José da Silva");
   });
 
-  it("os demais campos viram custom_fields pelo id, com o nome do formulário", () => {
-    const m = mapElementorPayload(envio());
+  it("Other fields become ID-keyed custom_fields with form name", () => {
+    const m = mapElementorPayload(sending());
     expect(m.custom_fields).toEqual({
       servico: "projeto_customizado",
       idv: "idv_atualizar",
@@ -123,21 +123,21 @@ describe("mapElementorPayload", () => {
     });
   });
 
-  it("`required` e `raw_value` não são dado do lead", () => {
-    const campos = Object.keys(mapElementorPayload(envio()).custom_fields);
-    expect(campos).not.toContain("required");
-    expect(campos).not.toContain("raw_value");
-    expect(Object.values(mapElementorPayload(envio()).custom_fields)).not.toContain("1");
+  it("required and raw_value are not lead data", () => {
+    const fieldsLocal = Object.keys(mapElementorPayload(sending()).custom_fields);
+    expect(fieldsLocal).not.toContain("required");
+    expect(fieldsLocal).not.toContain("raw_value");
+    expect(Object.values(mapElementorPayload(sending()).custom_fields)).not.toContain("1");
   });
 
-  it("campo vazio não vira custom_field", () => {
-    const m = mapElementorPayload(envio({ "fields[message][value]": "  " }));
+  it("Empty fields do not become custom_fields", () => {
+    const m = mapElementorPayload(sending({ "fields[message][value]": "  " }));
     expect(m.custom_fields).not.toHaveProperty("message");
   });
 
-  it("campo oculto utm_* vai para source_metadata, como no caminho genérico", () => {
+  it("Hidden utm fields enter source_metadata like the generic path", () => {
     const m = mapElementorPayload(
-      envio({
+      sending({
         "fields[utm_source][id]": "utm_source",
         "fields[utm_source][type]": "hidden",
         "fields[utm_source][value]": "instagram",
@@ -147,13 +147,13 @@ describe("mapElementorPayload", () => {
     expect(m.custom_fields).not.toHaveProperty("utm_source");
   });
 
-  it("telefone que não normaliza fica como raw_phone, sem virar telefone", () => {
-    const m = mapElementorPayload(envio({ "fields[Telefone][value]": "12345" }));
+  it("Unnormalizable phones remain raw_phone rather than actual phones", () => {
+    const m = mapElementorPayload(sending({ "fields[Telefone][value]": "12345" }));
     expect(m.phone).toBeNull();
     expect(m.source_metadata.raw_phone).toBe("12345");
   });
 
-  it("lista (checkbox) na forma aninhada é juntada", () => {
+  it("Nested checkbox lists are joined", () => {
     const m = mapElementorPayload({
       fields: {
         name: { id: "name", type: "text", title: "Name", value: "Ana" },
@@ -163,49 +163,46 @@ describe("mapElementorPayload", () => {
     expect(m.custom_fields.interesses).toBe("a, b");
   });
 
-  it("não tem identificador único do envio", () =>
-    expect(mapElementorPayload(envio()).externalId).toBeNull());
+  it("No unique submission ID is available", () =>
+    expect(mapElementorPayload(sending()).externalId).toBeNull());
 });
 
-describe("o defeito que este arquivo conserta", () => {
-  it("o mapeador genérico não acha NADA neste envio (recusa 400 na rota)", () => {
-    const m = mapInboundPayload(envio());
+describe("The defect fixed by this file", () => {
+  it("Generic mapper finds NOTHING in this submission and the route rejects 400", () => {
+    const m = mapInboundPayload(sending());
     expect(m.name).toBeNull();
     expect(m.phone).toBeNull();
     expect(m.email).toBeNull();
   });
 });
 
-describe("chaves de anúncio do Elementor", () => {
-  const elementoComAnuncio = (id: string, valor: string) =>
-    envio({ [`fields[${id}][id]`]: id, [`fields[${id}][type]`]: "hidden", [`fields[${id}][value]`]: valor });
+describe("Elementor ad keys", () => {
+  const elementWithAd = (id: string, valueLocal: string) =>
+    sending({ [`fields[${id}][id]`]: id, [`fields[${id}][type]`]: "hidden", [`fields[${id}][value]`]: valueLocal });
 
-  it("o clique vai para source_metadata (a atribuição), não para o card", () => {
-    const m = mapElementorPayload(elementoComAnuncio("fbclid", "IwAR1abc"));
+  it("Click enters attribution source_metadata, not the card", () => {
+    const m = mapElementorPayload(elementWithAd("fbclid", "IwAR1abc"));
     expect(m.source_metadata.fbclid).toBe("IwAR1abc");
     expect(m.custom_fields.fbclid).toBeUndefined();
   });
 
-  it("chega no MESMO campo de atribuição do caminho genérico, pelo MESMO extrator", () => {
-    const doElementor = extrairAtribuicaoDoInbound(
-      mapElementorPayload(elementoComAnuncio("fbclid", "IwAR1abc")).source_metadata,
+  it("Uses the SAME attribution field and extractor as the generic path", () => {
+    const ofElementor = extrairAtribuicaoDoInbound(
+      mapElementorPayload(elementWithAd("fbclid", "IwAR1abc")).source_metadata,
     );
-    const doGenerico = extrairAtribuicaoDoInbound(
+    const ofGeneric = extrairAtribuicaoDoInbound(
       mapInboundPayload({ nome: "Maria", fbclid: "IwAR1abc" }).source_metadata,
     );
-    expect(doElementor).not.toBeNull();
-    // Mesma plataforma, mesmo clique, mesma identidade de navegador (`fbc`
-    // remontado do `fbclid`): o que muda é só o fornecedor que entregou o envio.
-    expect(doElementor!.plataforma).toBe(doGenerico!.plataforma);
-    expect(doElementor!.sourceId).toBe(doGenerico!.sourceId);
-    expect(doElementor!.identidadeDoNavegador!.fbc).toMatch(/^fb\.1\.\d+\.IwAR1abc$/);
-    expect(doGenerico!.identidadeDoNavegador!.fbc).toMatch(/^fb\.1\.\d+\.IwAR1abc$/);
+    expect(ofElementor).not.toBeNull();
+    expect(ofElementor!.plataforma).toBe(ofGeneric!.plataforma);
+    expect(ofElementor!.sourceId).toBe(ofGeneric!.sourceId);
+    expect(ofElementor!.identidadeDoNavegador!.fbc).toMatch(/^fb\.1\.\d+\.IwAR1abc$/);
+    expect(ofGeneric!.identidadeDoNavegador!.fbc).toMatch(/^fb\.1\.\d+\.IwAR1abc$/);
   });
 
-  it("CONTROLE: sem chave de anúncio, nenhuma atribuição é inventada", () => {
-    const m = mapElementorPayload(envio());
+  it("CONTROL: no ad key means no invented attribution", () => {
+    const m = mapElementorPayload(sending());
     expect(extrairAtribuicaoDoInbound(m.source_metadata)).toBeNull();
-    // e o que a pessoa respondeu continua no card, como sempre
     expect(m.custom_fields.servico).toBe("projeto_customizado");
   });
 });

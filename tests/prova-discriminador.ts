@@ -11,19 +11,19 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 async function main(): Promise<void> {
   carimbar(["tests/prova-discriminador.ts"]);
   const ids = process.argv.slice(2);
-  const [pedidos, crmVivo] = [ids[0]!, ids[ids.length - 1]!];
-  const vistos: string[] = [];
+  const [orders, crmAlive] = [ids[0]!, ids[ids.length - 1]!];
+  const seen: string[] = [];
   const cli = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
-  const canal = cli
+  const channel = cli
     .channel("discriminador-leads")
     .on(
       "postgres_changes",
       { event: "UPDATE", schema: "public", table: "crm_leads" },
-      (p: { new?: Record<string, unknown> }) => vistos.push(String(p.new?.id ?? "?").slice(0, 8)),
+      (p: { new?: Record<string, unknown> }) => seen.push(String(p.new?.id ?? "?").slice(0, 8)),
     );
-  console.info(`[canal] UPDATE em crm_leads, sem filtro: ${await new Promise<string>((r) => canal.subscribe((s) => r(s)))}`);
+  console.info(`[canal] UPDATE em crm_leads, sem filtro: ${await new Promise<string>((r) => channel.subscribe((s) => r(s)))}`);
   await new Promise((r) => setTimeout(r, 2500));
 
   for (const id of ids) {
@@ -36,13 +36,13 @@ async function main(): Promise<void> {
   await new Promise((r) => setTimeout(r, 9000));
 
   console.info(
-    `\n  chegaram: ${vistos.join(", ") || "(nenhum)"}\n` +
+    `\n  chegaram: ${seen.join(", ") || "(nenhum)"}\n` +
       ids
-        .map((id) => `  ${id.slice(0, 8)} → ${vistos.includes(id.slice(0, 8)) ? "CHEGOU" : "sumiu"}`)
+        .map((id) => `  ${id.slice(0, 8)} → ${seen.includes(id.slice(0, 8)) ? "CHEGOU" : "sumiu"}`)
         .join("\n"),
   );
-  void pedidos;
-  void crmVivo;
+  void orders;
+  void crmAlive;
   process.exit(0);
 }
 

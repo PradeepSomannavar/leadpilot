@@ -2,10 +2,7 @@ import type {JobClaim} from "@/lib/agent-engine/queue/claim";
 import { assertAgendaEffectPg } from "@/lib/agenda/efeito";
 import { isFollowupCasRecusado, parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { requireCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
-/**
- * Ponte engine ⇄ job_queue (Task 5.1, onda 5). Traduz o RESULTADO de um turno
- * `followup_turn` do agent-engine (lib/agent-engine/agent/followup-turn.ts) de …
- */
+
 import type pg from "pg";
 
 import type { AdminClient, EnrollmentPatch } from "./engine";
@@ -16,16 +13,13 @@ import { coletarEsperasAdaptativas, montarTimingPlan, type PropostaDeEspera } fr
 import { persistirRespostaFollowupPg } from "./persistir-resposta";
 import { contextoDoContato } from "@/lib/automation/texto-do-followup";
 
-/**
- * Superset de AdminClient: a ponte precisa do snapshot COMPLETO do enrollment
- * (current_node_id/version_id/steps_taken) pra montar o passo de conclusão …
- */
+
 export interface TurnBridgeAdminClient extends AdminClient {
   assertFollowupJob?(orgId:string,jobId:string,enrollmentId:string,nodeId:string,claim?:JobClaim):Promise<void>;
   loadEnrollmentById(orgId: string, id: string): Promise<EnrollmentRow | null>;
 }
 
-/** Resultado de um turno `followup_turn` dirigido por fluxo, por `purpose`. */
+
 export type TurnResult =
   | { kind: "sent" }
   | { kind: "skipped"; reason: string }
@@ -60,9 +54,9 @@ export async function completeTurnForEnrollment(
   jobClaim?:JobClaim,
 ): Promise<void> {
   const enrollment = await db.loadEnrollmentById(orgId, enrollmentId);
-  if (!enrollment) return; // enrollment sumiu (nunca deveria, mas nada a completar)
-  if (enrollment.current_node_id !== nodeId) return; // turno tardio/obsoleto — o enrollment já saiu do nó
-  // SÓ QUEM ESTÁ ANDANDO AVANÇA — lista positiva, e isso é o conserto.
+  if (!enrollment) return;
+  if (enrollment.current_node_id !== nodeId) return;
+
   if (enrollment.status !== "active" && enrollment.status !== "waiting_reply") return;
 
   if(jobId) await db.assertFollowupJob?.(orgId,jobId,enrollmentId,nodeId,jobClaim);
@@ -96,7 +90,7 @@ export async function completeTurnForEnrollment(
       payload,
       idempotency_key: idemKey,
     });
-    if (!inserted) return; // replay — a 1ª aplicação já progrediu o enrollment
+    if (!inserted) return;
     await db.assertServiceBoundary?.(enrollment);
     await db.updateEnrollment(enrollmentId, orgId, {
       ...patch,
@@ -112,35 +106,35 @@ export async function completeTurnForEnrollment(
   }
 
   if (result.kind === "deferred") {
-    // ESTACIONAR, e não avançar nem completar: o envio ainda vai acontecer, no
-    // job que o turno já re-agendou para `until`.
-    const carencia = node.type === "match_reply" ? node.config.grace_timeout_ms : 0;
-    const voltaEm = new Date(result.until.getTime() + carencia);
+
+
+    const grace = node.type === "match_reply" ? node.config.grace_timeout_ms : 0;
+    const returnIn = new Date(result.until.getTime() + grace);
     const patch: EnrollmentPatch = {
-      next_eval_at: voltaEm.toISOString(),
+      next_eval_at: returnIn.toISOString(),
       claimed_until: null,
       updated_at: now.toISOString(),
     };
-    const evento = {
+    const eventLocal = {
       node_id: node.id,
       event_type: EVENTO_ACAO_ADIADA,
-      payload: { until: result.until.toISOString(), next_eval_at: voltaEm.toISOString(), reason: result.reason },
+      payload: { until: result.until.toISOString(), next_eval_at: returnIn.toISOString(), reason: result.reason },
       idempotency_key: `${node.id}:${enrollment.steps_taken}:adiado:${jobId ?? "inline"}:${result.reason}:${result.until.toISOString()}`,
     };
     await db.assertServiceBoundary?.(enrollment);
     if (db.applyEnrollmentStep) {
       await db.applyEnrollmentStep(enrollmentId, orgId, patch, {
         ...(jobId ? { job_id: jobId, job_claim: jobClaim } : {}),
-        ...evento,
+        ...eventLocal,
       });
       return;
     }
     const { inserted } = await db.insertEnrollmentEvent({
       organization_id: orgId,
       enrollment_id: enrollmentId,
-      ...evento,
+      ...eventLocal,
     });
-    if (!inserted) return; // replay — este adiamento já foi registrado
+    if (!inserted) return;
     await db.updateEnrollment(enrollmentId, orgId, patch);
     return;
   }
@@ -163,7 +157,7 @@ export async function completeTurnForEnrollment(
   }
 
   if (result.kind === "sent") {
-    // match_reply (if_exists: confirm) enfileira a pergunta e permanece no nó.
+
     if (node.type === "match_reply") return;
     if (node.type !== "action") {
       throw new Error(`completeTurnForEnrollment: result 'sent' but node "${node.id}" isn't 'action'`);
@@ -194,13 +188,13 @@ export async function completeTurnForEnrollment(
     return;
   }
 
-  // 'planned' — o acionamento decidiu os instantes de TODAS as esperas adaptativas.
+
   if (node.type !== "trigger") {
     throw new Error(`completeTurnForEnrollment: result 'planned' but node "${node.id}" isn't 'trigger'`);
   }
   // Clampa contra o GRAFO PINADO, nunca contra o que o payload do modelo afirma
   // que o intervalo era: quem propõe é a IA, quem decide o intervalo é o nó.
-  const plano = montarTimingPlan({
+  const plan = montarTimingPlan({
     esperas: coletarEsperasAdaptativas(graph.nodes),
     propostas: result.propostas,
     modelo: result.modelo,
@@ -210,20 +204,20 @@ export async function completeTurnForEnrollment(
   if (!edge) throw new Error(`trigger node "${node.id}" without an outgoing 'always' edge`);
   await applyStep(
     "timing_plan_decidido",
-    // O plano inteiro no evento (não só um ponteiro pra coluna): a timeline do
-    // enrollment precisa ser legível sozinha, com o motivo de cada espera.
-    { ...plano },
+
+
+    { ...plan },
     {
       current_node_id: edge.target,
       status: "active",
       next_eval_at: now.toISOString(),
-      timing_plan: plano,
+      timing_plan: plan,
     },
   );
 }
 
-// Adapter de produção: TurnBridgeAdminClient falado em `pg` puro — o worker
-// 24/7 (workers/agent-worker/main.ts) só tem um pg.Pool, nunca um SupabaseClient …
+
+
 
 function toIso(v: unknown): string | null {
   if (v === null || v === undefined) return null;
@@ -255,13 +249,13 @@ function mapEnrollmentRow(row: Record<string, unknown>): EnrollmentRow {
     started_at: toIso(row.started_at)!,
     completed_at: toIso(row.completed_at),
     updated_at: toIso(row.updated_at)!,
-    // `?? null` e não `as TimingPlan`: num clone sem a migration 0144 a chave
-    // simplesmente não vem, e "sem plano" é exatamente o que null significa.
+
+
     timing_plan: row.timing_plan ?? null,
   };
 }
 
-/** `TurnBridgeAdminClient` sobre `pg.Pool` — produção do worker 24/7. */
+
 export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
   const revisions=new Map<string,number>();
   return {
@@ -315,22 +309,22 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
       const lead = leads[0];
       return {
         lead_stage: lead?.stage_id ?? null,
-        // #4586 — as duas caixas. A campanha de prospecção põe a etiqueta do
-        // nicho no CONTATO (`marcarEtiquetasDaCampanha`);
+
+
         tags: etiquetasDoLead(lead?.tags, contacts[0]?.tags),
         contact_name: contacts[0]?.name ?? null,
         custom_fields: lead?.custom_fields ?? {},
       };
     },
-    /** #2528 — contexto do render das mensagens de follow-up (o MESMO par de leituras de `loadLeadFacts`, com as linhas inteiras). */
+
     loadRenderContext: (orgId, contactId) => contextoDoContato(pool, orgId, contactId),
-    async loadLastInboundBody(orgId, contactId, conversationId, naoAntesDe) {
+    async loadLastInboundBody(orgId, contactId, conversationId, notBeforeOf) {
       const params: unknown[] = [orgId, contactId, conversationId ?? null];
-      const desde = naoAntesDe ? "and sent_at >= $4" : "";
-      if (naoAntesDe) params.push(naoAntesDe);
+      const since = notBeforeOf ? "and sent_at >= $4" : "";
+      if (notBeforeOf) params.push(notBeforeOf);
       const { rows } = await pool.query<{ body: string | null }>(
         `select body from messages
-         where organization_id = $1 and contact_id = $2 and ($3::uuid is null or conversation_id=$3) and direction = 'inbound' and type <> 'reaction' ${desde}
+         where organization_id = $1 and contact_id = $2 and ($3::uuid is null or conversation_id=$3) and direction = 'inbound' and type <> 'reaction' ${since}
          order by sent_at desc limit 1`,
         params,
       );
@@ -386,8 +380,8 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
       );
     },
     async abrirAvisoRecuperacaoEsgotada(item) {
-      // ⚠️ `insert ... select`, e NÃO `insert ... values`. A diferença é a
-      // guarda de LGPD, e ela precisa estar DENTRO da escrita.
+
+
       await pool.query(
         `insert into agent_inbox_items
            (organization_id, kind, severity, title, body, ref_kind, ref_id, appointment_revision)

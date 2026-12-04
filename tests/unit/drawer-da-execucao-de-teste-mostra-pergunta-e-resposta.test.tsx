@@ -1,21 +1,21 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("next/link", () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
 import { RunDetailDrawer } from "@/app/app/ai/agents/[id]/_components/RunDetailDrawer";
 
-const PERGUNTA = "Vocês entregam em Campinas no sábado?";
-const RESPOSTA = "Entregamos, sim: até as 18h.";
-const PROPOSTA = {
+const QUESTION = "Vocês entregam em Campinas no sábado?";
+const ANSWER = "Entregamos, sim: até as 18h.";
+const PROPOSAL = {
   tool: "save_lead_note",
   arguments: { headline: "Prefere ligação à tarde" },
 };
 
-function linhaDeExecucao(porCima: Record<string, unknown>) {
+function rowOfExecution(byTop: Record<string, unknown>) {
   return {
     id: "11111111-1111-4111-8111-111111111111",
     organization_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -40,61 +40,61 @@ function linhaDeExecucao(porCima: Record<string, unknown>) {
     started_at: "2026-11-12T13:00:00.000Z",
     completed_at: "2026-11-12T13:00:01.250Z",
     created_at: "2026-11-12T13:00:00.000Z",
-    input_text: PERGUNTA,
-    output_text: RESPOSTA,
-    ...porCima,
+    input_text: QUESTION,
+    output_text: ANSWER,
+    ...byTop,
   };
 }
 
-function desenhar(linha: Record<string, unknown>) {
-  // O tipo do componente é o do hook; aqui chega o que a ROTA devolve.
+function desenhar(row: Record<string, unknown>) {
+
   return render(
     <RunDetailDrawer
-      run={linha as unknown as Parameters<typeof RunDetailDrawer>[0]["run"]}
+      run={row as unknown as Parameters<typeof RunDetailDrawer>[0]["run"]}
       open
       onOpenChange={() => undefined}
     />,
   );
 }
 
-const formatarTokens = (n: number) => n.toLocaleString();
+const formatTokens = (n: number) => n.toLocaleString();
 
-/** A célula (`div`) que desenha o rótulo e o par de contadores. */
-const celulaDeTokens = () => screen.getByText("Tokens (in/out)").closest("div");
+
+const celulaOfTokens = () => screen.getByText("Tokens (in/out)").closest("div");
 
 afterEach(() => {
   cleanup();
 });
 
-describe("drawer da execução de teste (#4426)", () => {
-  it("mostra a mensagem enviada, a resposta da IA e mantém tokens, custo e latência", () => {
-    desenhar(linhaDeExecucao({}));
+describe("test run drawer (#4426)", () => {
+  it("shows the message sent, the AI response and keeps tokens, cost and latency", () => {
+    desenhar(rowOfExecution({}));
 
-    expect(screen.getByTestId("execucao-mensagem-do-teste")).toHaveTextContent(PERGUNTA);
-    expect(screen.getByTestId("execucao-resposta-da-ia")).toHaveTextContent(RESPOSTA);
+    expect(screen.getByTestId("execucao-mensagem-do-teste")).toHaveTextContent(QUESTION);
+    expect(screen.getByTestId("execucao-resposta-da-ia")).toHaveTextContent(ANSWER);
 
-    expect(formatarTokens(1234), "o locale do runtime não agrupa 1234 — a régua perderia o poder de discriminar").not.toBe("1234");
-    expect(celulaDeTokens()).toHaveTextContent(`${formatarTokens(1234)} / ${formatarTokens(56)}`);
+    expect(formatTokens(1234), "o locale do runtime não agrupa 1234 — a régua perderia o poder de discriminar").not.toBe("1234");
+    expect(celulaOfTokens()).toHaveTextContent(`${formatTokens(1234)} / ${formatTokens(56)}`);
     expect(screen.getByText("US$ 0.0700")).toBeInTheDocument();
     expect(screen.getByText("1.25s")).toBeInTheDocument();
-    // E não sobra o vazio de antes.
+
     expect(screen.queryByText("No trace available.")).toBeNull();
   });
 
-  it("desenha no trace a ação que o teste propôs", () => {
-    desenhar(linhaDeExecucao({ tool_calls: [PROPOSTA] }));
+  it("draws on the trace the action that the test proposed", () => {
+    desenhar(rowOfExecution({ tool_calls: [PROPOSAL] }));
 
-    // O nome da ferramenta propostas aparece como passo do trace, e os
-    // argumentos vão em JSON — o formato da prévia ({ tool, arguments }).
+
+
     expect(screen.getByText("save_lead_note")).toBeInTheDocument();
     expect(screen.getByText(/#1/)).toBeInTheDocument();
     expect(screen.getByText(/"Prefere ligação à tarde"/)).toBeInTheDocument();
     expect(screen.queryByText("No trace available.")).toBeNull();
   });
 
-  it("execução real não herda texto nem passos de teste (controle positivo)", () => {
+  it("actual execution does not inherit text or test steps (positive control)", () => {
     desenhar(
-      linhaDeExecucao({
+      rowOfExecution({
         is_dry_run: false,
         contact_id: "33333333-3333-4333-8333-333333333333",
         input_text: null,
@@ -104,13 +104,13 @@ describe("drawer da execução de teste (#4426)", () => {
 
     expect(screen.queryByTestId("execucao-mensagem-do-teste")).toBeNull();
     expect(screen.queryByTestId("execucao-resposta-da-ia")).toBeNull();
-    expect(screen.queryByText(PERGUNTA)).toBeNull();
-    expect(screen.queryByText(RESPOSTA)).toBeNull();
+    expect(screen.queryByText(QUESTION)).toBeNull();
+    expect(screen.queryByText(ANSWER)).toBeNull();
     expect(screen.queryByText("save_lead_note")).toBeNull();
-    // Sem texto e sem passos, o trace continua dizendo o que dizia.
+
     expect(screen.getByText("No trace available.")).toBeInTheDocument();
-    // E as métricas continuam na tela.
-    expect(formatarTokens(1234), "o locale do runtime não agrupa 1234 — a régua perderia o poder de discriminar").not.toBe("1234");
-    expect(celulaDeTokens()).toHaveTextContent(`${formatarTokens(1234)} / ${formatarTokens(56)}`);
+
+    expect(formatTokens(1234), "o locale do runtime não agrupa 1234 — a régua perderia o poder de discriminar").not.toBe("1234");
+    expect(celulaOfTokens()).toHaveTextContent(`${formatTokens(1234)} / ${formatTokens(56)}`);
   });
 });

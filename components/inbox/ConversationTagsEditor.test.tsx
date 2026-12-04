@@ -5,17 +5,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConversationTagsEditor } from "./ConversationTagsEditor";
 import { apiClient } from "@/lib/api/client";
 
-let papel = "manager";
+let roleLocal = "manager";
 const mutateSpy = vi.fn();
-/** O vocabulário que o hook devolve — a ORDEM dele é a das sugestões (#3180). */
-const vocabularioRef: { current: string[] } = { current: [] };
+const vocabularyRef: { current: string[] } = { current: [] };
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useAuth: () => ({ activeOrg: { role: papel } }),
+  useAuth: () => ({ activeOrg: { role: roleLocal } }),
 }));
 vi.mock("@/hooks/inbox/useConversationTags", () => ({
   useUpdateConversationTags: () => ({ mutate: mutateSpy, isPending: false }),
-  useConversationTagVocabulary: () => ({ data: vocabularioRef.current }),
+  useConversationTagVocabulary: () => ({ data: vocabularyRef.current }),
 }));
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
@@ -41,15 +40,15 @@ function renderEditor(tags: string[] = []) {
   );
 }
 
-describe("ConversationTagsEditor — cor na criação (#2718)", () => {
+describe("ConversationTagsEditor — color during creation (#2718)", () => {
   beforeEach(() => {
-    papel = "manager";
+    roleLocal = "manager";
     vi.clearAllMocks();
-    vocabularioRef.current = [];
+    vocabularyRef.current = [];
   });
   afterEach(() => cleanup());
 
-  it("sem cor: o “+” só anexa a tag (nenhum POST de vocabulário)", async () => {
+  it("Without color, “+” only adds the tag without a vocabulary POST", async () => {
     const user = userEvent.setup();
     renderEditor();
     await user.type(screen.getByLabelText("Add tag to conversation"), "vip");
@@ -58,7 +57,7 @@ describe("ConversationTagsEditor — cor na criação (#2718)", () => {
     expect(apiClient.post).not.toHaveBeenCalled();
   });
 
-  it("com cor: anexa E grava definir_cor com o nome canônico", async () => {
+  it("With color, adds AND saves definir_cor with the canonical name", async () => {
     const user = userEvent.setup();
     renderEditor();
     await user.click(screen.getByRole("button", { name: "Tag color" }));
@@ -74,8 +73,8 @@ describe("ConversationTagsEditor — cor na criação (#2718)", () => {
     });
   });
 
-  it("para papel agent o gatilho de cor não existe (a rota recusaria)", async () => {
-    papel = "agent";
+  it("The color trigger does not exist for the agent role, which the route would reject", async () => {
+    roleLocal = "agent";
     renderEditor();
     expect(
       screen.queryByRole("button", { name: "Tag color" }),
@@ -83,57 +82,55 @@ describe("ConversationTagsEditor — cor na criação (#2718)", () => {
   });
 });
 
-describe("ConversationTagsEditor — sugestões filtram pelo digitado (#3180)", () => {
+describe("ConversationTagsEditor — suggestions filter by typed input (#3180)", () => {
   beforeEach(() => {
-    papel = "manager";
+    roleLocal = "manager";
     vi.clearAllMocks();
-    vocabularioRef.current = [];
+    vocabularyRef.current = [];
   });
   afterEach(() => cleanup());
 
-  const campo = () => screen.getByLabelText("Add tag to conversation");
-  const sugestao = (tag: string) => screen.queryByRole("button", { name: `+ ${tag}` });
+  const field = () => screen.getByLabelText("Add tag to conversation");
+  const suggestion = (tag: string) => screen.queryByRole("button", { name: `+ ${tag}` });
 
-  it("digitar “carteira” acha carteira-* com hífen e acento fora da conta", async () => {
+  it("Typing “carteira” matches carteira-* while ignoring hyphens and accents", async () => {
     const user = userEvent.setup();
-    vocabularioRef.current = ["carteira-andreia", "carteira-danilo", "carteira-joão", "origem-site"];
+    vocabularyRef.current = ["carteira-andreia", "carteira-danilo", "carteira-joão", "origem-site"];
     renderEditor();
 
-    // Caixa alta de propósito: a chave é sem caixa, como a da busca.
-    await user.type(campo(), "CARTEIRA");
+    await user.type(field(), "CARTEIRA");
 
-    expect(sugestao("carteira-andreia")).not.toBeNull();
-    expect(sugestao("carteira-danilo")).not.toBeNull();
-    // Acento: o vocabulário tem "joão", quem digita escreve "joao".
-    expect(sugestao("carteira-joão")).not.toBeNull();
-    expect(sugestao("origem-site")).toBeNull();
+    expect(suggestion("carteira-andreia")).not.toBeNull();
+    expect(suggestion("carteira-danilo")).not.toBeNull();
+    expect(suggestion("carteira-joão")).not.toBeNull();
+    expect(suggestion("origem-site")).toBeNull();
   });
 
-  it("digitado sem acento acha a etiqueta com acento", async () => {
+  it("Unaccented input matches accented tags", async () => {
     const user = userEvent.setup();
-    vocabularioRef.current = ["carteira-andreia", "carteira-joão"];
+    vocabularyRef.current = ["carteira-andreia", "carteira-joão"];
     renderEditor();
 
-    await user.type(campo(), "joao");
+    await user.type(field(), "joao");
 
-    expect(sugestao("carteira-joão")).not.toBeNull();
-    expect(sugestao("carteira-andreia")).toBeNull();
+    expect(suggestion("carteira-joão")).not.toBeNull();
+    expect(suggestion("carteira-andreia")).toBeNull();
   });
 
-  it("casa no MEIO da palavra (“teira” em “carteira”), não só no começo", async () => {
+  it("Matches the MIDDLE of a word, such as “teira” in “carteira”, not only the beginning", async () => {
     const user = userEvent.setup();
-    vocabularioRef.current = ["carteira-andreia", "carteira-danilo", "origem-site"];
+    vocabularyRef.current = ["carteira-andreia", "carteira-danilo", "origem-site"];
     renderEditor();
 
-    await user.type(campo(), "teira");
+    await user.type(field(), "teira");
 
-    expect(sugestao("carteira-andreia")).not.toBeNull();
-    expect(sugestao("carteira-danilo")).not.toBeNull();
-    expect(sugestao("origem-site")).toBeNull();
+    expect(suggestion("carteira-andreia")).not.toBeNull();
+    expect(suggestion("carteira-danilo")).not.toBeNull();
+    expect(suggestion("origem-site")).toBeNull();
   });
 
-  it("com o campo vazio mostra as mais usadas, não as primeiras do alfabeto", async () => {
-    vocabularioRef.current = [
+  it("With an empty field, shows the most used instead of the first alphabetically", async () => {
+    vocabularyRef.current = [
       "zebra-frequente",
       "yy-usada",
       "xx-media",
@@ -146,63 +143,56 @@ describe("ConversationTagsEditor — sugestões filtram pelo digitado (#3180)", 
     ];
     renderEditor();
 
-    expect(sugestao("zebra-frequente")).not.toBeNull();
-    expect(sugestao("ss-rara")).not.toBeNull();
-    expect(sugestao("aa-primeira-do-alfabeto")).toBeNull();
+    expect(suggestion("zebra-frequente")).not.toBeNull();
+    expect(suggestion("ss-rara")).not.toBeNull();
+    expect(suggestion("aa-primeira-do-alfabeto")).toBeNull();
   });
 
-  it("o filtro manda: sugere o que casa mesmo fora das oito primeiras", async () => {
+  it("The filter takes precedence: suggests matches even outside the first eight", async () => {
     const user = userEvent.setup();
-    // A etiqueta que casa é a DÉCIMA da lista: quem corta em oito antes de
-    // filtrar nunca a oferece — o defeito descrito na issue.
-    vocabularioRef.current = [
+    vocabularyRef.current = [
       ...Array.from({ length: 9 }, (_, i) => `tag-${String(i).padStart(2, "0")}`),
       "carteira-alvo",
     ];
     renderEditor();
 
-    await user.type(campo(), "alvo");
+    await user.type(field(), "alvo");
 
-    expect(sugestao("carteira-alvo")).not.toBeNull();
+    expect(suggestion("carteira-alvo")).not.toBeNull();
   });
 
-  it("a etiqueta que a conversa já tem continua fora, mesmo em outra caixa", async () => {
-    vocabularioRef.current = ["carteira-andreia", "carteira-danilo"];
-    // "Carteira-Andréia" é a mesma etiqueta (a chave ignora caixa e acento): o
-    // chip dela não pode voltar para a lista.
+  it("A tag already on the conversation remains excluded even in another case", async () => {
+    vocabularyRef.current = ["carteira-andreia", "carteira-danilo"];
     renderEditor(["Carteira-Andréia"]);
 
-    expect(sugestao("carteira-danilo")).not.toBeNull();
-    expect(sugestao("carteira-andreia")).toBeNull();
+    expect(suggestion("carteira-danilo")).not.toBeNull();
+    expect(suggestion("carteira-andreia")).toBeNull();
   });
 });
 
-describe("ConversationTagsEditor — criar só o que não existe (#3180)", () => {
+describe("ConversationTagsEditor — create only what does not exist (#3180)", () => {
   beforeEach(() => {
-    papel = "manager";
+    roleLocal = "manager";
     vi.clearAllMocks();
-    vocabularioRef.current = [];
+    vocabularyRef.current = [];
   });
   afterEach(() => cleanup());
 
-  const campo = () => screen.getByLabelText("Add tag to conversation");
-  const sugestao = (tag: string) => screen.queryByRole("button", { name: `+ ${tag}` });
-  const opcaoDeCriar = () => screen.queryByRole("button", { name: /^Create «/ });
-  /** Os chips da lista, na ordem em que a tela os desenha. */
-  const opcoes = () =>
+  const fieldLocal = () => screen.getByLabelText("Add tag to conversation");
+  const suggestionLocal = (tag: string) => screen.queryByRole("button", { name: `+ ${tag}` });
+  const optionOfCreate = () => screen.queryByRole("button", { name: /^Create «/ });
+  const options = () =>
     screen
       .getAllByRole("button")
       .map((b) => (b.textContent ?? "").replace(/\s+/g, " ").trim())
-      .filter((rotulo) => rotulo.startsWith("+ ") || rotulo.startsWith("Create «"));
+      .filter((label) => label.startsWith("+ ") || label.startsWith("Create «"));
 
-  it("o Enter APLICA a etiqueta existente quando o texto casa por caixa e acento", async () => {
+  it("Enter APPLIES the existing tag when text matches ignoring case and accents", async () => {
     const user = userEvent.setup();
-    vocabularioRef.current = ["carteira-andreia", "carteira-danilo"];
+    vocabularyRef.current = ["carteira-andreia", "carteira-danilo"];
     renderEditor();
 
-    // Grafia de quem digita de memória: caixa alta e acento que a etiqueta não
-    // tem. Criar "carteira-andréia" aqui seria a 74ª etiqueta da organização.
-    await user.type(campo(), "CARTEIRA-ANDRÉIA{Enter}");
+    await user.type(fieldLocal(), "CARTEIRA-ANDRÉIA{Enter}");
 
     expect(mutateSpy).toHaveBeenCalledTimes(1);
     expect(mutateSpy).toHaveBeenCalledWith({
@@ -211,60 +201,56 @@ describe("ConversationTagsEditor — criar só o que não existe (#3180)", () =>
     });
   });
 
-  it("a opção de criar vem por ÚLTIMO, depois das que casam", async () => {
+  it("The creation option appears LAST after matches", async () => {
     const user = userEvent.setup();
-    vocabularioRef.current = ["carteira-andreia", "carteira-danilo"];
+    vocabularyRef.current = ["carteira-andreia", "carteira-danilo"];
     renderEditor();
 
-    await user.type(campo(), "carteira");
+    await user.type(fieldLocal(), "carteira");
 
-    expect(sugestao("carteira-andreia")).not.toBeNull();
-    expect(sugestao("carteira-danilo")).not.toBeNull();
-    expect(opcoes()).toEqual([
+    expect(suggestionLocal("carteira-andreia")).not.toBeNull();
+    expect(suggestionLocal("carteira-danilo")).not.toBeNull();
+    expect(options()).toEqual([
       "+ carteira-andreia",
       "+ carteira-danilo",
       "Create «carteira»",
     ]);
   });
 
-  it("com correspondência exata a opção de criar não aparece", async () => {
+  it("With an exact match, the creation option does not appear", async () => {
     const user = userEvent.setup();
-    vocabularioRef.current = ["carteira-andreia"];
+    vocabularyRef.current = ["carteira-andreia"];
     renderEditor();
 
-    await user.type(campo(), "Carteira-Andreia");
+    await user.type(fieldLocal(), "Carteira-Andreia");
 
-    // A existente continua sugerida (é ela que o clique aplica)...
-    expect(sugestao("carteira-andreia")).not.toBeNull();
-    // ...e não há o que criar.
-    expect(opcaoDeCriar()).toBeNull();
+    expect(suggestionLocal("carteira-andreia")).not.toBeNull();
+    expect(optionOfCreate()).toBeNull();
   });
 
-  it("clicar em Criar «…» grava a etiqueta nova, pela régua do banco", async () => {
+  it("Clicking create saves the new tag under database rules", async () => {
     const user = userEvent.setup();
-    vocabularioRef.current = ["carteira-andreia"];
+    vocabularyRef.current = ["carteira-andreia"];
     renderEditor();
 
-    await user.type(campo(), "Indicação de Parceiro");
-    const criar = opcaoDeCriar();
-    expect(criar).not.toBeNull();
+    await user.type(fieldLocal(), "Indicação de Parceiro");
+    const create = optionOfCreate();
+    expect(create).not.toBeNull();
 
-    await user.click(criar as HTMLElement);
+    await user.click(create as HTMLElement);
 
-    // Minúscula e sem espaço sobrando: a mesma forma que o PATCH grava e que o
-    // filtro `?tag=` casa.
     expect(mutateSpy).toHaveBeenCalledWith({
       conversation_id: "c1",
       tags: ["indicação de parceiro"],
     });
   });
 
-  it("não oferece criar uma etiqueta que a conversa já tem", async () => {
+  it("Does not offer to create a tag already on the conversation", async () => {
     const user = userEvent.setup();
     renderEditor(["vip"]);
 
-    await user.type(campo(), "VIP");
+    await user.type(fieldLocal(), "VIP");
 
-    expect(opcaoDeCriar()).toBeNull();
+    expect(optionOfCreate()).toBeNull();
   });
 });

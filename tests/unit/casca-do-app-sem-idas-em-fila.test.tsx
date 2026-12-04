@@ -11,8 +11,8 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
 }));
 vi.mock("next/navigation", () => ({
-  redirect: (destino: string) => {
-    throw new Error(`redirect inesperado para ${destino}`);
+  redirect: (destination: string) => {
+    throw new Error(`redirect inesperado para ${destination}`);
   },
 }));
 vi.mock("@/lib/channels/health", () => ({ listarConexoesCaidas: vi.fn(async () => []) }));
@@ -31,44 +31,44 @@ vi.mock("@/lib/branding/organizacao", () => ({
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-/** Uma promessa que só resolve quando o teste chama `soltar`. */
+
 function portao() {
-  let soltar!: () => void;
-  const aberto = new Promise<void>((r) => {
-    soltar = r;
+  let release!: () => void;
+  const open = new Promise<void>((r) => {
+    release = r;
   });
-  return { aberto, soltar };
+  return { aberto: open, soltar: release };
 }
 
-/** Deixa rodar tudo o que já pode rodar sem que o portão abra. */
+
 async function escoar() {
   for (let i = 0; i < 20; i++) await Promise.resolve();
   await new Promise((r) => setTimeout(r, 0));
 }
 
-function clienteFalso(opcoes: {
+function customerFalse(options: {
   pedidos: string[];
   seguradas: string[];
   aberto: Promise<void>;
   linhas?: Record<string, unknown>;
 }) {
-  const { pedidos, seguradas, aberto, linhas = {} } = opcoes;
+  const { pedidos: orders, seguradas, aberto: open, linhas: rows = {} } = options;
   return {
-    from(tabela: string) {
-      pedidos.push(tabela);
-      const resposta = async (unica: boolean) => {
-        if (seguradas.includes(tabela)) await aberto;
-        const dado = linhas[tabela];
-        return { data: unica ? (dado ?? null) : (dado ?? []), error: null };
+    from(table: string) {
+      orders.push(table);
+      const answer = async (single: boolean) => {
+        if (seguradas.includes(table)) await open;
+        const data = rows[table];
+        return { data: single ? (data ?? null) : (data ?? []), error: null };
       };
-      const consulta: Record<string, unknown> = {};
+      const query: Record<string, unknown> = {};
       for (const metodo of ["select", "eq", "is", "order", "limit", "in"]) {
-        consulta[metodo] = () => consulta;
+        query[metodo] = () => query;
       }
-      consulta.maybeSingle = () => resposta(true);
-      consulta.then = (ok: (v: unknown) => unknown, falha: (e: unknown) => unknown) =>
-        resposta(false).then(ok, falha);
-      return consulta;
+      query.maybeSingle = () => answer(true);
+      query.then = (ok: (v: unknown) => unknown, failure: (e: unknown) => unknown) =>
+        answer(false).then(ok, failure);
+      return query;
     },
   };
 }
@@ -78,13 +78,13 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("a casca do /app dispara juntas as leituras independentes", () => {
-  it("loadAuthUser: o contexto de acompanhamento não espera as permissões", async () => {
-    const pedidos: string[] = [];
-    const { aberto, soltar } = portao();
+describe("the /app shell triggers independent readings together", () => {
+  it("loadAuthUser: tracking context does not expect permissions", async () => {
+    const orders: string[] = [];
+    const { aberto: open, soltar: release } = portao();
     const rpc = vi.fn(async () => ({ data: null, error: null }));
     vi.mocked(createClient).mockResolvedValue({
-      ...clienteFalso({ pedidos, seguradas: ["platform_admins", "user_organizations"], aberto }),
+      ...customerFalse({ pedidos: orders, seguradas: ["platform_admins", "user_organizations"], aberto: open }),
       rpc,
       auth: {
         getUser: async () => ({ data: { user: { id: USER_ID, user_metadata: {} } }, error: null }),
@@ -92,46 +92,46 @@ describe("a casca do /app dispara juntas as leituras independentes", () => {
     } as unknown as Awaited<ReturnType<typeof createClient>>);
 
     const { loadAuthUser } = await import("@/lib/auth/server");
-    const usuario = loadAuthUser();
+    const user = loadAuthUser();
     await escoar();
 
-    expect(pedidos).toEqual(expect.arrayContaining(["platform_admins", "user_organizations"]));
+    expect(orders).toEqual(expect.arrayContaining(["platform_admins", "user_organizations"]));
     expect(rpc, "fn_support_context esperou as permissões em fila").toHaveBeenCalledWith(
       "fn_support_context",
     );
 
-    soltar();
-    await expect(usuario).resolves.toMatchObject({ id: USER_ID, support: null });
+    release();
+    await expect(user).resolves.toMatchObject({ id: USER_ID, support: null });
   });
 
-  it("política de MFA: a leitura da empresa não espera a da plataforma", async () => {
-    const pedidos: string[] = [];
-    const { aberto, soltar } = portao();
+  it("MFA policy: the company's reading does not wait for the platform's", async () => {
+    const orders: string[] = [];
+    const { aberto: open, soltar: release } = portao();
     vi.mocked(createAdminClient).mockReturnValue(
-      clienteFalso({ pedidos, seguradas: ["platform_admins"], aberto }) as unknown as ReturnType<
+      customerFalse({ pedidos: orders, seguradas: ["platform_admins"], aberto: open }) as unknown as ReturnType<
         typeof createAdminClient
       >,
     );
 
-    const { exigenciaDeMfa } = await import("@/lib/auth/server");
-    const exigencia = exigenciaDeMfa("admin", true, USER_ID, ORG_ID);
+    const { exigenciaDeMfa: exigenciaOfMfa } = await import("@/lib/auth/server");
+    const exigencia = exigenciaOfMfa("admin", true, USER_ID, ORG_ID);
     await escoar();
 
-    expect(pedidos).toContain("platform_admins");
-    expect(pedidos, "organizations esperou platform_admins em fila").toContain("organizations");
+    expect(orders).toContain("platform_admins");
+    expect(orders, "organizations esperou platform_admins em fila").toContain("organizations");
 
-    soltar();
+    release();
     await expect(exigencia).resolves.toBeDefined();
   });
 
-  it("AppLayout: o tema de extensão não espera o lote das consultas da organização", async () => {
-    const pedidos: string[] = [];
-    const { aberto, soltar } = portao();
+  it("AppLayout: Extension theme does not wait for batch of org queries", async () => {
+    const orders: string[] = [];
+    const { aberto: open, soltar: release } = portao();
     vi.mocked(createAdminClient).mockReturnValue(
-      clienteFalso({
-        pedidos,
+      customerFalse({
+        pedidos: orders,
         seguradas: ["organizations"],
-        aberto,
+        aberto: open,
         linhas: { organizations: { onboarded_at: "2026-01-01", status: "active", settings: null } },
       }) as unknown as ReturnType<typeof createAdminClient>,
     );
@@ -150,16 +150,16 @@ describe("a casca do /app dispara juntas as leituras independentes", () => {
     }));
 
     const { default: AppLayout } = await import("@/app/app/layout");
-    const arvore = AppLayout({ children: null });
+    const tree = AppLayout({ children: null });
     await escoar();
 
-    expect(pedidos).toContain("organizations");
-    expect(pedidos, "o tema de extensão esperou o lote em fila").toContain(
+    expect(orders).toContain("organizations");
+    expect(orders, "o tema de extensão esperou o lote em fila").toContain(
       "organization_extensions",
     );
 
-    soltar();
-    await expect(arvore as Promise<ReactElement>).resolves.toBeTruthy();
+    release();
+    await expect(tree as Promise<ReactElement>).resolves.toBeTruthy();
     vi.doUnmock("@/lib/auth/server");
   });
 });

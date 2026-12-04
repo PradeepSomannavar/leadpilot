@@ -1,5 +1,5 @@
 import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
-/** O ENVIO do aviso de escalação — lado do CRM (`supabase-js`). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
@@ -11,8 +11,8 @@ import {
 import { comecaComPalavraDeSaida } from "@/lib/opt-out/deteccao";
 import { lerFraseDoAvisoConfigurada } from "@/lib/escalacao/frase-do-aviso-configurada";
 import { carregarRosterDeAtendimento, podeAssumirAgora } from "@/lib/escalacao/atendentes";
-// Dois `MotivoDoAviso` no repositório: o de `escalacao/aviso-ao-lead` diz QUE
-// FRASE o cliente lê; este diz POR QUE ele não leu nada.
+
+
 import type {
   DesfechoDoAvisoAoCliente,
   MotivoDoAviso as MotivoDoAvisoDaPassagem,
@@ -21,58 +21,46 @@ import type {
 import type { QuemPodeAssumir } from "@/lib/escalacao/disponibilidade";
 import { logger } from "@/lib/logger";
 
-/** Ator do envio — é o automático falando, não uma pessoa. */
-const ATOR_DO_AVISO = "handoff-orchestrator";
 
-/** Um aviso por conversa dentro desta janela (ver as guardas em `avisarLeadDoCrm`). */
-const JANELA_DO_AVISO_MS = 24 * 60 * 60 * 1000;
+const NOTIFICATION_ACTOR = "handoff-orchestrator";
+
+
+const NOTIFICATION_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export interface AvisoDoCrmInput {
   serviceBoundary?: ServiceBoundary;
   organizationId: string;
   conversationId: string;
-  /** `contacts.id` — semente da variante do texto (nada dele aparece na frase). */
+
   contactId: string;
-  /** `conversations.last_handoff_reason` que está sendo gravado agora. */
+
   reason: string;
-  /**
-   * Por onde a passagem entrou. Só `mcp_externo` muda algo aqui: ver a exceção
-   * da guarda 1 em `avisarLeadDoCrm`.
-   */
+
   origem?: OrigemDaPassagem;
 }
 
-/** Status de `messages` que significam "chegou ao cliente". */
-const STATUS_ENTREGUE = new Set(["sent", "delivered", "read"]);
 
-/**
- * O desfecho do aviso. É o MESMO tipo do outro emissor, por definição — ver
- * `DesfechoDoAvisoAoCliente`:
- */
+const DELIVERED_STATUS = new Set(["sent", "delivered", "read"]);
+
+
 export type DesfechoDoAvisoDoCrm = DesfechoDoAvisoAoCliente;
 
-/**
- * `messages.error_code` → o motivo fechado. Parcial de propósito: código que não
- * está aqui vira "não avisado, motivo desconhecido", que é a verdade disponível.
- */
-const CODIGO_DO_ERRO: Readonly<Record<string, MotivoDoAvisoDaPassagem>> = {
+
+const ERROR_CODE: Readonly<Record<string, MotivoDoAvisoDaPassagem>> = {
   pre_go_live: "pre_go_live",
   pre_go_live_indisponivel: "pre_go_live",
   channel_archived: "canal_arquivado",
   missing_phone_number: "sem_telefone",
 };
 
-/**
- * Avisa o lead. NUNCA lança: o orquestrador inteiro é fire-and-forget por
- * contrato ("nunca propaga exceção pro caller"), e um erro aqui não pode impedir …
- */
+
 export async function avisarLeadDoCrm(
   admin: SupabaseClient,
   input: AvisoDoCrmInput,
 ): Promise<DesfechoDoAvisoDoCrm> {
   try {
     // ═══ DUAS GUARDAS ANTES DE QUALQUER TEXTO ═══
-    const { data: falas, error: erroDasFalas } = await admin
+    const { data: utterances, error: speechError } = await admin
       .from("messages")
       .select("metadata, created_at, status")
       .eq("organization_id", input.organizationId)
@@ -81,35 +69,35 @@ export async function avisarLeadDoCrm(
       .eq("sent_via", "ai")
       .order("created_at", { ascending: false })
       .limit(20);
-    if (erroDasFalas) {
+    if (speechError) {
       logger.warn("[handoff-orchestrator] falas da IA não lidas — aviso não enviado", {
         conversation_id: input.conversationId,
-        error: erroDasFalas.message.slice(0, 200),
+        error: speechError.message.slice(0, 200),
       });
       return { avisado: false, porque: "falas_da_ia_nao_lidas" };
     }
-    const linhas = (falas ?? []) as {
+    const rows = (utterances ?? []) as {
       metadata: Record<string, unknown> | null;
       created_at: string;
       status: string | null;
     }[];
-    const iaJaFalou = linhas.some((m) => m.metadata?.aviso_de_escalacao !== true);
-    if (!iaJaFalou && input.origem !== "mcp_externo") {
+    const aiAlreadySpoke = rows.some((m) => m.metadata?.aviso_de_escalacao !== true);
+    if (!aiAlreadySpoke && input.origem !== "mcp_externo") {
       return { avisado: false, porque: "ia_nunca_falou_nesta_conversa" };
     }
-    // Aviso `failed` não conta: ele nunca chegou (a linha nasce com o metadata
-    // ANTES do envio e vira `failed` em pre_go_live, canal arquivado, sem …
-    const corte = Date.now() - JANELA_DO_AVISO_MS;
-    const avisosRecentes = linhas.filter(
+
+
+    const cutoff = Date.now() - NOTIFICATION_WINDOW_MS;
+    const recentWarnings = rows.filter(
       (m) =>
         m.metadata?.aviso_de_escalacao === true &&
         m.status !== "failed" &&
-        new Date(m.created_at).getTime() > corte,
+        new Date(m.created_at).getTime() > cutoff,
     );
-    // O desfecho de quem é barrado diz a verdade sobre o aviso que JÁ existe —
-    // senão a Central escreve "o cliente NÃO foi avisado (motivo desconhecido)" …
-    if (avisosRecentes.some((m) => STATUS_ENTREGUE.has(m.status ?? ""))) return { avisado: true };
-    if (avisosRecentes.length > 0) {
+
+
+    if (recentWarnings.some((m) => DELIVERED_STATUS.has(m.status ?? ""))) return { avisado: true };
+    if (recentWarnings.length > 0) {
       return {
         avisado: false,
         porque: "aviso_ja_enviado_na_janela",
@@ -117,105 +105,102 @@ export async function avisarLeadDoCrm(
       };
     }
 
-    // O aviso sai no idioma da ORGANIZAÇÃO (ver `textoDoAviso`). A leitura que
-    // falha não pode derrubar o aviso: sem idioma, sai em português, como antes.
-    let idioma: string | null = null;
+
+
+    let language: string | null = null;
     try {
       const { data: org } = await admin
         .from("organizations")
         .select("locale")
         .eq("id", input.organizationId)
         .maybeSingle();
-      idioma = (org as { locale?: string | null } | null)?.locale ?? null;
+      language = (org as { locale?: string | null } | null)?.locale ?? null;
     } catch {
-      idioma = null;
+      language = null;
     }
     const body = textoDoAviso(
-      await motivoDaFrase(admin, input),
-      await quemPodeAssumir(admin, input.organizationId),
+      await phraseReason(admin, input),
+      await eligibleAssignees(admin, input.organizationId),
       input.contactId,
-      idioma,
-      // #3725 — a frase do tenant, quando ele escreveu uma. Lida aqui porque
-      // este emissor não tem turno:
-      await fraseDoAgente(admin, input),
+      language,
+
+
+      await agentPhrase(admin, input),
     );
-    const mensagem = await sendMessageHandler(
+    const message = await sendMessageHandler(
       admin,
       {
         organization_id: input.organizationId,
         serviceBoundary: input.serviceBoundary,
-        actor: { type: "ai_agent", id: ATOR_DO_AVISO, role: "manager" },
+        actor: { type: "ai_agent", id: NOTIFICATION_ACTOR, role: "manager" },
         requestId: `handoff-aviso-${input.conversationId}`,
       },
       {
         conversation_id: input.conversationId,
         type: "text",
         body,
-        // A linha se DECLARA. Sem isto, no banco e na tela, este aviso é
-        // indistinguível de uma fala do agente — e ele não é:
+
+
         metadata: { aviso_de_escalacao: true, handoff_reason: input.reason },
       },
     );
-    if (mensagem.status === "sent") return { avisado: true };
-    if (mensagem.status === "queued") {
-      // `queued` é canal fora do ar OU instalação sem transporte configurado —
-      // nos dois casos o cliente não recebeu nada e pode nunca receber.
+    if (message.status === "sent") return { avisado: true };
+    if (message.status === "queued") {
+
+
       return {
         avisado: false,
         porque: "na_fila_canal_fora",
         motivoCodigo: "na_fila_canal_fora",
       };
     }
-    const codigo = CODIGO_DO_ERRO[mensagem.error_code ?? ""] ?? "falhou_no_envio";
-    return { avisado: false, porque: mensagem.error_code ?? "falhou_no_envio", motivoCodigo: codigo };
+    const code = ERROR_CODE[message.error_code ?? ""] ?? "falhou_no_envio";
+    return { avisado: false, porque: message.error_code ?? "falhou_no_envio", motivoCodigo: code };
   } catch (err) {
     // PII fora do log: só o motivo da falha.
-    const porque = err instanceof Error ? err.name : "erro_desconhecido";
+    const because = err instanceof Error ? err.name : "erro_desconhecido";
     logger.warn("[handoff-orchestrator] aviso ao lead não saiu", {
       conversation_id: input.conversationId,
       error: err instanceof Error ? err.message.slice(0, 200) : String(err),
     });
-    return { avisado: false, porque };
+    return { avisado: false, porque: because };
   }
 }
 
 
-/** A frase própria do tenant (#3725): conversa → agente ativo → `ai_agents.config`. */
-async function fraseDoAgente(
+
+async function agentPhrase(
   admin: SupabaseClient,
   input: AvisoDoCrmInput,
 ): Promise<string | null> {
   try {
-    const { data: conversa } = await admin
+    const { data: conversation } = await admin
       .from("conversations")
       .select("active_ai_agent_id")
       .eq("organization_id", input.organizationId)
       .eq("id", input.conversationId)
       .maybeSingle();
-    const agentId = (conversa as { active_ai_agent_id?: string | null } | null)?.active_ai_agent_id;
+    const agentId = (conversation as { active_ai_agent_id?: string | null } | null)?.active_ai_agent_id;
     if (!agentId) return null;
-    const { data: agente } = await admin
+    const { data: agent } = await admin
       .from("ai_agents")
       .select("config")
       .eq("organization_id", input.organizationId)
       .eq("id", agentId)
       .maybeSingle();
-    return lerFraseDoAvisoConfigurada((agente as { config?: unknown } | null)?.config);
+    return lerFraseDoAvisoConfigurada((agent as { config?: unknown } | null)?.config);
   } catch {
     return null;
   }
 }
 
-/**
- * Qual frase o cliente lê. Parte do motivo gravado (`last_handoff_reason`) e só
- * o troca num caso:
- */
-async function motivoDaFrase(
+
+async function phraseReason(
   admin: SupabaseClient,
   input: AvisoDoCrmInput,
 ): Promise<MotivoDaFrase> {
-  const gravado = motivoDoAviso(input.reason);
-  if (gravado !== "outro") return gravado;
+  const recorded = motivoDoAviso(input.reason);
+  if (recorded !== "outro") return recorded;
   try {
     const { data } = await admin
       .from("messages")
@@ -226,24 +211,24 @@ async function motivoDaFrase(
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    const ultima = (data as { body?: string | null } | null)?.body ?? null;
-    return comecaComPalavraDeSaida(ultima) ? "suspeita_de_opt_out" : gravado;
+    const last = (data as { body?: string | null } | null)?.body ?? null;
+    return comecaComPalavraDeSaida(last) ? "suspeita_de_opt_out" : recorded;
   } catch {
-    return gravado;
+    return recorded;
   }
 }
 
-/** Quantos podem assumir agora, no vocabulário que o texto espera. */
-async function quemPodeAssumir(
+
+async function eligibleAssignees(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<QuemPodeAssumir | null> {
   try {
-    const agora = new Date();
-    const roster = await carregarRosterDeAtendimento(admin, organizationId, agora);
+    const now = new Date();
+    const roster = await carregarRosterDeAtendimento(admin, organizationId, now);
     return {
       total: roster.length,
-      disponiveis: roster.filter((a) => podeAssumirAgora(a, agora)).length,
+      disponiveis: roster.filter((a) => podeAssumirAgora(a, now)).length,
     };
   } catch (err) {
     logger.warn("[handoff-orchestrator] disponibilidade não lida — aviso sem prazo", {

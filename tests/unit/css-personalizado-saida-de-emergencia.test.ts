@@ -10,25 +10,25 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-async function cabecalhoRepassado(url: string, cabecalhos?: Record<string, string>) {
+async function headerRepassado(url: string, headers?: Record<string, string>) {
   const { proxy } = await import("@/proxy");
   const { NextRequest } = await import("next/server");
-  const resposta = await proxy(new NextRequest(url, { headers: cabecalhos }));
-  return resposta.headers.get(`x-middleware-request-${CABECALHO_SEM_CSS}`);
+  const answer = await proxy(new NextRequest(url, { headers: headers }));
+  return answer.headers.get(`x-middleware-request-${CABECALHO_SEM_CSS}`);
 }
 
-describe("saída de emergência do CSS personalizado", () => {
-  it("?sem_css=1 desliga a folha para quem pediu", async () => {
-    expect(await cabecalhoRepassado("https://crm.exemplo/login?sem_css=1")).toBe("1");
+describe("custom CSS emergency exit", () => {
+  it("?sem_css=1 turns off the sheet for those who requested", async () => {
+    expect(await headerRepassado("https://crm.exemplo/login?sem_css=1")).toBe("1");
   });
 
-  it("sem o parâmetro, a folha vale", async () => {
-    expect(await cabecalhoRepassado("https://crm.exemplo/login")).toBe("0");
+  it("without the parameter, the sheet is worth", async () => {
+    expect(await headerRepassado("https://crm.exemplo/login")).toBe("0");
   });
 
-  it("o cabeçalho mandado pelo navegador não vale: só o parâmetro decide", async () => {
+  it("the header sent by the browser is not valid: only the parameter decides", async () => {
     expect(
-      await cabecalhoRepassado("https://crm.exemplo/login", { [CABECALHO_SEM_CSS]: "1" }),
+      await headerRepassado("https://crm.exemplo/login", { [CABECALHO_SEM_CSS]: "1" }),
     ).toBe("0");
   });
 });

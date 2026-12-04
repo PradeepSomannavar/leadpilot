@@ -35,89 +35,89 @@ function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   };
 }
 
-/** As quatro ferramentas de agenda — o agente que tem todas. */
-const TODAS = [
+
+const ALL = [
   "crm_find_free_slots",
   "crm_book_appointment",
   "crm_reschedule_appointment",
   "crm_find_and_book_appointment",
 ] as const;
-/** O agente de clínica que só olha a agenda. */
-const SO_CONSULTA = ["crm_find_free_slots"] as const;
 
-const FRASE_MEDIDA_1 =
+const ONLY_QUERY = ["crm_find_free_slots"] as const;
+
+const PHRASE_MEASUREMENT_1 =
   "😄 Isso! Sobre a segunda de manhã, vou verificar as opções de horário para a avaliação " +
   "da sua moto e te passo assim que tiver a confirmação.";
-const FRASE_MEDIDA_2 =
+const PHRASE_MEASUREMENT_2 =
   "Cristiano, estou confirmando com a equipe os horários disponíveis para segunda-feira " +
   "de manhã e já te passo as opções.";
 
-describe("agendaStallGate — veta a promessa vazia, nunca a checagem de verdade", () => {
-  it("veta a frase medida em produção quando armado e a ferramenta não rodou", () => {
+describe("agendaStallGate — vetoes empty promises, never truth checks", () => {
+  it("vetoes the phrase measured in production when armed and the tool did not rotate", () => {
     const v = agendaStallGate.evaluate(
-      baseCtx({ agenda: { active: true, ferramentas: TODAS, toolCalledThisTurn: false }, body: FRASE_MEDIDA_1 }),
+      baseCtx({ agenda: { active: true, ferramentas: ALL, toolCalledThisTurn: false }, body: PHRASE_MEASUREMENT_1 }),
     );
     expect(v.pass).toBe(false);
     if (v.pass) throw new Error("inalcançável");
     expect(v.code).toBe("agenda_stall_sem_ferramenta");
   });
 
-  it("veta a segunda frase medida (deferência 'com a equipe')", () => {
+  it("vetoes the second measured sentence (deference 'with the team')", () => {
     const v = agendaStallGate.evaluate(
-      baseCtx({ agenda: { active: true, ferramentas: TODAS, toolCalledThisTurn: false }, body: FRASE_MEDIDA_2 }),
+      baseCtx({ agenda: { active: true, ferramentas: ALL, toolCalledThisTurn: false }, body: PHRASE_MEASUREMENT_2 }),
     );
     expect(v.pass).toBe(false);
   });
 
-  it("DESARMADO (campo ausente) é no-op — caller que não conhece agenda não arma nada", () => {
-    const v = agendaStallGate.evaluate(baseCtx({ body: FRASE_MEDIDA_1 }));
+  it("DISARMED (absent field) is no-op — caller who does not know the agenda does not arm anything", () => {
+    const v = agendaStallGate.evaluate(baseCtx({ body: PHRASE_MEASUREMENT_1 }));
     expect(v.pass).toBe(true);
   });
 
-  it("agente sem crm_book_appointment (active: false) é no-op mesmo com a frase", () => {
+  it("agent without crm_book_appointment (active: false) is no-op even with the phrase", () => {
     const v = agendaStallGate.evaluate(
-      baseCtx({ agenda: { active: false, ferramentas: TODAS, toolCalledThisTurn: false }, body: FRASE_MEDIDA_1 }),
+      baseCtx({ agenda: { active: false, ferramentas: ALL, toolCalledThisTurn: false }, body: PHRASE_MEASUREMENT_1 }),
     );
     expect(v.pass).toBe(true);
   });
 
-  it("a ferramenta JÁ rodou neste turno: a MESMA frase passa — checou de verdade", () => {
+  it("the tool has ALREADY run this turn: the SAME sentence passes — actually checked", () => {
     const v = agendaStallGate.evaluate(
-      baseCtx({ agenda: { active: true, ferramentas: TODAS, toolCalledThisTurn: true }, body: FRASE_MEDIDA_1 }),
+      baseCtx({ agenda: { active: true, ferramentas: ALL, toolCalledThisTurn: true }, body: PHRASE_MEASUREMENT_1 }),
     );
     expect(v.pass).toBe(true);
   });
 
-  it("fala legítima sobre agenda, sem promessa vazia, passa mesmo sem a ferramenta ter rodado", () => {
-    // "Amanhã, a oficina abre às 9h" — frase real da mesma conversa medida, dita ANTES do
-    // lead pedir confirmação. Não é "vou verificar/confirmar": não deve ser vetada.
+  it("legitimate talk about the agenda, without empty promises, it passes even without the tool having run", () => {
+
+
     const v = agendaStallGate.evaluate(
       baseCtx({
-        agenda: { active: true, ferramentas: TODAS, toolCalledThisTurn: false },
+        agenda: { active: true, ferramentas: ALL, toolCalledThisTurn: false },
         body: "Amanhã, a oficina abre às 9h. Posso agendar a avaliação para esse horário.",
       }),
     );
     expect(v.pass).toBe(true);
   });
 
-  it("'vou verificar' fora de contexto de agenda (outro assunto) passa — o padrão exige substantivo de agenda por perto", () => {
+  it("'I'll check' outside the agenda context (another subject) passes — the pattern requires an agenda noun nearby", () => {
     const v = agendaStallGate.evaluate(
       baseCtx({
-        agenda: { active: true, ferramentas: TODAS, toolCalledThisTurn: false },
+        agenda: { active: true, ferramentas: ALL, toolCalledThisTurn: false },
         body: "Vou verificar o seu endereço de entrega e já te retorno.",
       }),
     );
     expect(v.pass).toBe(true);
   });
 
-  const FRASE_CHAMAR_VER =
+  const PHRASE_CALL_SEE =
     "Vou chamar a responsável pra ver os horários.";
 
-  it("veta 'vou chamar a responsável pra ver os horários' sem ferramenta (#970)", () => {
+  it("veto 'I'll call the person in charge to check the timetable' without tool (#970)", () => {
     const v = agendaStallGate.evaluate(
       baseCtx({
-        agenda: { active: true, ferramentas: TODAS, toolCalledThisTurn: false },
-        body: FRASE_CHAMAR_VER,
+        agenda: { active: true, ferramentas: ALL, toolCalledThisTurn: false },
+        body: PHRASE_CALL_SEE,
       }),
     );
     expect(v.pass).toBe(false);
@@ -125,17 +125,17 @@ describe("agendaStallGate — veta a promessa vazia, nunca a checagem de verdade
     expect(v.code).toBe("agenda_stall_sem_ferramenta");
   });
 
-  it("a mesma frase passa depois de crm_find_free_slots neste turno", () => {
+  it("the same sentence passes after crm_find_free_slots this turn", () => {
     const v = agendaStallGate.evaluate(
       baseCtx({
-        agenda: { active: true, ferramentas: TODAS, toolCalledThisTurn: true },
-        body: FRASE_CHAMAR_VER,
+        agenda: { active: true, ferramentas: ALL, toolCalledThisTurn: true },
+        body: PHRASE_CALL_SEE,
       }),
     );
     expect(v.pass).toBe(true);
   });
 
-  const armado = { active: true, ferramentas: TODAS, toolCalledThisTurn: false } as const;
+  const armed = { active: true, ferramentas: ALL, toolCalledThisTurn: false } as const;
 
   it.each([
     ["quem vê é o cliente (antes do ver)", "Vou te mandar o link pra você ver a agenda do evento."],
@@ -144,8 +144,8 @@ describe("agendaStallGate — veta a promessa vazia, nunca a checagem de verdade
     ["'a ver' não é checagem (ajudar a ver)", "Estou aqui pra te ajudar a ver horários, valores e tratamentos."],
     ["'ver:' é marcador de fala", "Vamos ver: horário de funcionamento é das 8h às 18h."],
     ["o substantivo está uma oração adiante", "Vou te explicar como funciona pra ver se faz sentido marcar um horário."],
-  ])("não veta quando %s", (_corte, body) => {
-    expect(agendaStallGate.evaluate(baseCtx({ agenda: armado, body })).pass).toBe(true);
+  ])("does not veto when %s", (cut, body) => {
+    expect(agendaStallGate.evaluate(baseCtx({ agenda: armed, body })).pass).toBe(true);
   });
 
   it.each([
@@ -153,24 +153,24 @@ describe("agendaStallGate — veta a promessa vazia, nunca a checagem de verdade
     "Estou falando com a recepção pra ver as vagas de amanhã.",
     "Vou dar uma olhada aqui no sistema pra ver se tem vaga amanhã cedo.",
     "Vou conversar com o pessoal da recepção para ver a agenda de sexta.",
-  ])("veta a promessa de olhar a agenda: %s", (body) => {
-    expect(agendaStallGate.evaluate(baseCtx({ agenda: armado, body })).pass).toBe(false);
+  ])("vetoes the promise to look at the agenda: %s", (body) => {
+    expect(agendaStallGate.evaluate(baseCtx({ agenda: armed, body })).pass).toBe(false);
   });
 
-  it("limite conhecido: substantivo além de 25 caracteres depois do ver escapa", () => {
+  it("known limit: noun beyond 25 characters after see escapes", () => {
     const body = "Vou ver aqui no sistema quais são os horários livres.";
-    expect(agendaStallGate.evaluate(baseCtx({ agenda: armado, body })).pass).toBe(true);
+    expect(agendaStallGate.evaluate(baseCtx({ agenda: armed, body })).pass).toBe(true);
   });
 
-  it("limite conhecido: pedir um dado antes de consultar ainda veta", () => {
+  it("known limit: requesting data before consulting still vetoes", () => {
     const body = "Vou precisar do seu nome completo para ver a disponibilidade.";
-    expect(agendaStallGate.evaluate(baseCtx({ agenda: armado, body })).pass).toBe(false);
+    expect(agendaStallGate.evaluate(baseCtx({ agenda: armed, body })).pass).toBe(false);
   });
 
-  it("veta confirmação categórica sem checar de verdade ('está confirmado')", () => {
+  it("vetoes categorical confirmation without actually checking ('it's confirmed')", () => {
     const v = agendaStallGate.evaluate(
       baseCtx({
-        agenda: { active: true, ferramentas: TODAS, toolCalledThisTurn: false },
+        agenda: { active: true, ferramentas: ALL, toolCalledThisTurn: false },
         body: "Perfeito, Cristiano! 😊 Seu agendamento está confirmado para amanhã às 9h.",
       }),
     );
@@ -180,39 +180,39 @@ describe("agendaStallGate — veta a promessa vazia, nunca a checagem de verdade
     expect(v.reason).toContain("You claimed a time is confirmed/booked without having called `crm_find_free_slots`, `crm_book_appointment`, `crm_reschedule_appointment` ou `crm_find_and_book_appointment` THIS turn.");
   });
 
-  it("veta a variante 'está certinho' (segunda frase medida do mesmo incidente)", () => {
+  it("vetoes the variant 'it's right' (second measured sentence from the same incident)", () => {
     const v = agendaStallGate.evaluate(
       baseCtx({
-        agenda: { active: true, ferramentas: TODAS, toolCalledThisTurn: false },
+        agenda: { active: true, ferramentas: ALL, toolCalledThisTurn: false },
         body: "Confirmando: seu agendamento está certinho para amanhã às 9h.",
       }),
     );
     expect(v.pass).toBe(false);
   });
 
-  it("confirmação categórica passa quando a ferramenta JÁ rodou neste turno", () => {
+  it("categorical confirmation passes when the tool has ALREADY run in this turn", () => {
     const v = agendaStallGate.evaluate(
       baseCtx({
-        agenda: { active: true, ferramentas: TODAS, toolCalledThisTurn: true },
+        agenda: { active: true, ferramentas: ALL, toolCalledThisTurn: true },
         body: "Seu agendamento está confirmado para amanhã às 9h.",
       }),
     );
     expect(v.pass).toBe(true);
   });
 
-  it("'o agendamento está uma bagunça' (sem particípio de confirmação) não é falso positivo", () => {
+  it("'scheduling is a mess' (without confirmation participle) is not a false positive", () => {
     const v = agendaStallGate.evaluate(
       baseCtx({
-        agenda: { active: true, ferramentas: TODAS, toolCalledThisTurn: false },
+        agenda: { active: true, ferramentas: ALL, toolCalledThisTurn: false },
         body: "O agendamento está uma bagunça esse mês, mas isso é outro assunto.",
       }),
     );
     expect(v.pass).toBe(true);
   });
 
-  it("a razão do veto nomeia as ferramentas de agenda — o modelo precisa saber QUAL chamar", () => {
+  it("the veto reason names the agenda tools — the model needs to know WHICH to call", () => {
     const v = agendaStallGate.evaluate(
-      baseCtx({ agenda: { active: true, ferramentas: TODAS, toolCalledThisTurn: false }, body: FRASE_MEDIDA_1 }),
+      baseCtx({ agenda: { active: true, ferramentas: ALL, toolCalledThisTurn: false }, body: PHRASE_MEASUREMENT_1 }),
     );
     if (v.pass) throw new Error("inalcançável");
     expect(v.reason).toContain("crm_find_free_slots");
@@ -221,12 +221,12 @@ describe("agendaStallGate — veta a promessa vazia, nunca a checagem de verdade
     expect(v.reason).toContain("crm_find_and_book_appointment");
   });
 
-  it("no outro ramo do veto (confirmação categórica) a lista é a mesma", () => {
-    // Dois textos, uma lista: o ramo `confirmedSemChecar` monta a frase com a
-    // MESMA variável, e é o ramo que o teste da lista não exercitava.
+  it("in the other branch of the veto (categorical confirmation) the list is the same", () => {
+
+
     const v = agendaStallGate.evaluate(
       baseCtx({
-        agenda: { active: true, ferramentas: TODAS, toolCalledThisTurn: false },
+        agenda: { active: true, ferramentas: ALL, toolCalledThisTurn: false },
         body: "Perfeito! Seu agendamento está confirmado para amanhã às 9h.",
       }),
     );
@@ -234,11 +234,11 @@ describe("agendaStallGate — veta a promessa vazia, nunca a checagem de verdade
     expect(v.reason).toContain("crm_find_and_book_appointment");
   });
 
-  it("a quem SÓ consulta o veto continua nomeando só a consulta", () => {
-    // O agente de clínica que só olha a agenda: cobrar dele uma marcação seria
-    // pedir o que ele não tem como fazer.
+  it("whoever ONLY consults the veto continues to nominate only the consultation", () => {
+
+
     const v = agendaStallGate.evaluate(
-      baseCtx({ agenda: { active: true, ferramentas: SO_CONSULTA, toolCalledThisTurn: false }, body: FRASE_MEDIDA_1 }),
+      baseCtx({ agenda: { active: true, ferramentas: ONLY_QUERY, toolCalledThisTurn: false }, body: PHRASE_MEASUREMENT_1 }),
     );
     if (v.pass) throw new Error("inalcançável");
     expect(v.reason).toContain("crm_find_free_slots");
@@ -246,14 +246,14 @@ describe("agendaStallGate — veta a promessa vazia, nunca a checagem de verdade
     expect(v.reason).not.toContain("crm_find_and_book_appointment");
   });
 
-  it("quem tem SÓ a conjunta ouve o nome da conjunta — e nunca o da avulsa nem o da remarcação", () => {
-    const agenda = {
+  it("whoever has ONLY the joint hears the name of the joint — and never the name of the single or the rescheduling", () => {
+    const calendar = {
       active: true,
       ferramentas: ["crm_find_free_slots", "crm_find_and_book_appointment"],
       toolCalledThisTurn: false,
     };
-    for (const body of [FRASE_MEDIDA_1, "Perfeito! Seu agendamento está confirmado para amanhã às 9h."]) {
-      const v = agendaStallGate.evaluate(baseCtx({ agenda, body }));
+    for (const body of [PHRASE_MEASUREMENT_1, "Perfeito! Seu agendamento está confirmado para amanhã às 9h."]) {
+      const v = agendaStallGate.evaluate(baseCtx({ agenda: calendar, body }));
       if (v.pass) throw new Error("inalcançável");
       expect(v.reason).toContain("crm_find_and_book_appointment");
       expect(v.reason).toContain("crm_find_free_slots");
@@ -262,99 +262,99 @@ describe("agendaStallGate — veta a promessa vazia, nunca a checagem de verdade
     }
   });
 
-  it("está na cadeia global e é o mesmo objeto exportado", () => {
+  it("is in the global chain and is the same exported object", () => {
     expect(BEFORE_SEND_GATES).toContain(agendaStallGate);
   });
 });
 
-const FONTE_INBOUND = fs.readFileSync(
+const SOURCE_INBOUND = fs.readFileSync(
   path.join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
   "utf8",
 );
 
-describe("fiação do gate — a EXECUÇÃO da ferramenta de agenda arma o sinal, não a decisão de chamar", () => {
-  it("send_message passa `agenda` calculado a partir de toolIds e da flag de execução", () => {
-    const i = FONTE_INBOUND.indexOf("send_message: tool({");
-    const j = FONTE_INBOUND.indexOf("update_lead_state: tool({", i);
+describe("gate wiring — EXECUTING the schedule tool arms the signal, not the call decision", () => {
+  it("send_message passes `agenda` calculated from toolIds and the run flag", () => {
+    const i = SOURCE_INBOUND.indexOf("send_message: tool({");
+    const j = SOURCE_INBOUND.indexOf("update_lead_state: tool({", i);
     expect(i).toBeGreaterThan(-1);
     expect(j).toBeGreaterThan(i);
-    const corpo = FONTE_INBOUND.slice(i, j);
-    expect(corpo).toMatch(
+    const bodyLocal = SOURCE_INBOUND.slice(i, j);
+    expect(bodyLocal).toMatch(
       /active:\s*agentConfig !== null && temFerramentaDeAgenda\(agentConfig\.toolIds\)/,
     );
-    expect(corpo).toMatch(
+    expect(bodyLocal).toMatch(
       /ferramentas:\s*agentConfig === null \? \[\] : ferramentasDeAgendaDoAgente\(agentConfig\.toolIds\)/,
     );
-    expect(corpo).toMatch(/toolCalledThisTurn:\s*agendaToolCalledThisTurn/);
+    expect(bodyLocal).toMatch(/toolCalledThisTurn:\s*agendaToolCalledThisTurn/);
   });
 
-  it("as três tools de agenda são marcadas na montagem — não só crm_book_appointment", () => {
-    expect(FONTE_INBOUND).toMatch(/AGENDA_TOOL_NAMES = new Set\(\[/);
-    expect(FONTE_INBOUND).toContain("'crm_find_free_slots'");
-    expect(FONTE_INBOUND).toContain("'crm_book_appointment'");
-    expect(FONTE_INBOUND).toContain("'crm_reschedule_appointment'");
-    expect(FONTE_INBOUND).toContain("'crm_find_and_book_appointment'");
-    expect(FONTE_INBOUND).toMatch(/agendaToolCalledThisTurn = true/);
+  it("the three calendar tools are marked in the assembly — not just crm_book_appointment", () => {
+    expect(SOURCE_INBOUND).toMatch(/AGENDA_TOOL_NAMES = new Set\(\[/);
+    expect(SOURCE_INBOUND).toContain("'crm_find_free_slots'");
+    expect(SOURCE_INBOUND).toContain("'crm_book_appointment'");
+    expect(SOURCE_INBOUND).toContain("'crm_reschedule_appointment'");
+    expect(SOURCE_INBOUND).toContain("'crm_find_and_book_appointment'");
+    expect(SOURCE_INBOUND).toMatch(/agendaToolCalledThisTurn = true/);
   });
 });
 
-describe("#1019 — a promessa de agenda que o padrão deixava passar", () => {
-  // O contexto do gate fala em LISTA de ferramentas desde a #831 (a main):
-  // `ferramentas` e a lista exata do agente, e e ela que o veto nomeia.
-  const armado = { active: true, ferramentas: TODAS, toolCalledThisTurn: false };
+describe("#1019 — the promise of an agenda that the standard missed", () => {
 
-  it("⭐ veta 'vou verificar seu atendimento' (a promessa do relato)", () => {
+
+  const armed = { active: true, ferramentas: ALL, toolCalledThisTurn: false };
+
+  it("⭐ vetoes 'I will check your service' (the promise in the report)", () => {
     const v = agendaStallGate.evaluate(
-      baseCtx({ agenda: armado, body: "Vou verificar seu atendimento e já te retorno." }),
+      baseCtx({ agenda: armed, body: "Vou verificar seu atendimento e já te retorno." }),
     );
     expect(v.pass).toBe(false);
     if (v.pass) throw new Error("inalcançável");
     expect(v.code).toBe("agenda_stall_sem_ferramenta");
   });
 
-  it("⭐ veta 'vou organizar seu atendimento' (o VERBO do relato)", () => {
+  it("⭐ vetoes 'I will organize your care' (the VERB of the report)", () => {
     const v = agendaStallGate.evaluate(
       baseCtx({
-        agenda: armado,
+        agenda: armed,
         body: "Deixa comigo, vou organizar seu atendimento e já te aviso.",
       }),
     );
     expect(v.pass).toBe(false);
   });
 
-  it("veta a promessa com o substantivo que a própria tela usa ('consulta', 'sessão')", () => {
+  it("vetoes the promise with the noun that the screen itself uses ('consultation', 'session')", () => {
     for (const body of [
       "Estou verificando sua consulta e já confirmo.",
       "Vou consultar os horários para a sua sessão.",
     ]) {
-      expect(agendaStallGate.evaluate(baseCtx({ agenda: armado, body })).pass).toBe(false);
+      expect(agendaStallGate.evaluate(baseCtx({ agenda: armed, body })).pass).toBe(false);
     }
   });
 
-  it("a MESMA frase do relato passa quando a ferramenta rodou neste turno", () => {
+  it("the SAME sentence from the report passes when the tool ran this shift", () => {
     const v = agendaStallGate.evaluate(
       baseCtx({
-        agenda: { active: true, ferramentas: TODAS, toolCalledThisTurn: true },
+        agenda: { active: true, ferramentas: ALL, toolCalledThisTurn: true },
         body: "Vou organizar seu atendimento e já te aviso.",
       }),
     );
     expect(v.pass).toBe(true);
   });
 
-  it("continua sem falso positivo em conversa que não promete checar nada", () => {
+  it("continues without false positives in a conversation that does not promise to check anything", () => {
     for (const body of [
       "O atendimento de vocês é excelente, obrigado!",
       "Vou verificar o seu endereço de entrega e já te retorno.",
     ]) {
-      expect(agendaStallGate.evaluate(baseCtx({ agenda: armado, body })).pass).toBe(true);
+      expect(agendaStallGate.evaluate(baseCtx({ agenda: armed, body })).pass).toBe(true);
     }
   });
 });
 
-describe("#1038 — serviço colado ao verbo, nunca o assunto da frase", () => {
-  const armado = { active: true, ferramentas: TODAS, toolCalledThisTurn: false };
+describe("#1038 — service attached to the verb, never the subject of the sentence", () => {
+  const armed = { active: true, ferramentas: ALL, toolCalledThisTurn: false };
 
-  const CONTROLE_NEGATIVO = [
+  const CONTROL_NEGATIVE = [
     "Vou confirmar se o plano cobre a consulta",
     "Vou verificar o valor da sessão de fisioterapia",
     "Vou consultar o resultado da sua consulta com o médico",
@@ -363,84 +363,84 @@ describe("#1038 — serviço colado ao verbo, nunca o assunto da frase", () => {
     "Vou organizar as informações do seu atendimento",
   ] as const;
 
-  it.each(CONTROLE_NEGATIVO)("CONTROLE- passa — o serviço é assunto, não objeto: %s", (body) => {
-    expect(agendaStallGate.evaluate(baseCtx({ agenda: armado, body })).pass).toBe(true);
+  it.each(CONTROL_NEGATIVE)("CONTROL - passes — the service is a subject, not an object: %s", (body) => {
+    expect(agendaStallGate.evaluate(baseCtx({ agenda: armed, body })).pass).toBe(true);
   });
 
-  it("CONTROLE+ continua VETANDO — a promessa vazia do relato #1019, com substantivo de agenda e de serviço", () => {
+  it("CONTROLE+ continues VETOING — the empty promise of report #1019, with agenda and service nouns", () => {
     for (const body of [
       "Vou verificar as opções de horário e te passo assim que tiver",
       "Vou verificar seu atendimento e já te retorno",
     ]) {
-      const v = agendaStallGate.evaluate(baseCtx({ agenda: armado, body }));
+      const v = agendaStallGate.evaluate(baseCtx({ agenda: armed, body }));
       expect(v.pass).toBe(false);
       if (v.pass) throw new Error("inalcançável");
       expect(v.code).toBe("agenda_stall_sem_ferramenta");
     }
   });
 
-  it("CONTROLE- continua passando — 'verificar' fora de contexto de agenda", () => {
+  it("CONTROL - continues to pass — 'check' outside the agenda context", () => {
     const v = agendaStallGate.evaluate(
-      baseCtx({ agenda: armado, body: "Vou verificar o seu endereço de entrega" }),
+      baseCtx({ agenda: armed, body: "Vou verificar o seu endereço de entrega" }),
     );
     expect(v.pass).toBe(true);
   });
 
-  it("o 'colado' admite artigo e possessivo — 'o seu atendimento' casa como 'seu atendimento'", () => {
+  it("'colado' admits article and possessive — 'your service' matches 'your service'", () => {
     for (const body of [
       "Vou verificar o seu atendimento e já te retorno.",
       "Vou organizar o atendimento dela e já te aviso.",
       "Vou verificar a consulta marcada para amanhã.",
     ]) {
-      expect(agendaStallGate.evaluate(baseCtx({ agenda: armado, body })).pass).toBe(false);
+      expect(agendaStallGate.evaluate(baseCtx({ agenda: armed, body })).pass).toBe(false);
     }
   });
 });
 
-describe("teste 10 do aceite — 'Confirmado: dia/hora' abrindo a frase é afirmação consumada", () => {
-  const armado = { active: true, ferramentas: TODAS, toolCalledThisTurn: false };
-  const FRASES_MEDIDAS = [
+describe("acceptance test 10 — 'Confirmed: day/time' opening the sentence is a completed affirmation", () => {
+  const armed = { active: true, ferramentas: ALL, toolCalledThisTurn: false };
+  const PHRASES_MEASUREMENTS = [
     "Confirmado: manicure dia 29/10 às 9h.",
     "Confirmado, a 9h está livre pra manicure na quinta, dia 29/10. 😊",
   ] as const;
 
-  it.each(FRASES_MEDIDAS)("⭐ veta sem ferramenta no turno: %s", (body) => {
-    const v = agendaStallGate.evaluate(baseCtx({ agenda: armado, body }));
+  it.each(PHRASES_MEASUREMENTS)("⭐ vetoes without a tool in the turn: %s", (body) => {
+    const v = agendaStallGate.evaluate(baseCtx({ agenda: armed, body }));
     expect(v.pass).toBe(false);
     if (v.pass) throw new Error("inalcançável");
     expect(v.code).toBe("agenda_stall_sem_ferramenta");
-    // O ramo é o `confirmedSemChecar`: a razão tem de dizer que ELE AFIRMOU, não que
-    // prometeu verificar — e nomear as ferramentas de agenda do agente.
+
+
     expect(v.reason).toContain("You claimed a time is confirmed/booked without having called `crm_find_free_slots`, `crm_book_appointment`, `crm_reschedule_appointment` ou `crm_find_and_book_appointment` THIS turn.");
     expect(v.reason).toContain("crm_reschedule_appointment");
   });
 
-  it.each(FRASES_MEDIDAS)("a MESMA frase passa quando a ferramenta rodou no turno: %s", (body) => {
+  it.each(PHRASES_MEASUREMENTS)("the SAME sentence passes when the tool rotated in the shift: %s", (body) => {
     const v = agendaStallGate.evaluate(
-      baseCtx({ agenda: { ...armado, toolCalledThisTurn: true }, body }),
+      baseCtx({ agenda: { ...armed, toolCalledThisTurn: true }, body }),
     );
     expect(v.pass).toBe(true);
   });
 
-  it("borda — só dia não veta: 'Confirmado! Te chamo amanhã' é compromisso de mensagem", () => {
+  it("edge — day alone does not veto: 'Confirmado! Te chamo amanhã' is a message commitment", () => {
     const v = agendaStallGate.evaluate(
-      baseCtx({ agenda: armado, body: "Confirmado! Te chamo amanhã sobre o orçamento." }),
+      baseCtx({ agenda: armed, body: "Confirmado! Te chamo amanhã sobre o orçamento." }),
     );
     expect(v.pass).toBe(true);
   });
 
-  it("borda — só hora não veta: 'Confirmado: te ligo às 14h' é retorno, não horário de agenda", () => {
+  it("edge — only time doesn't veto: 'Confirmed: I'll call you at 2pm' is a return, not an agenda time", () => {
     const v = agendaStallGate.evaluate(
-      baseCtx({ agenda: armado, body: "Confirmado: te ligo às 14h com a resposta." }),
+      baseCtx({ agenda: armed, body: "Confirmado: te ligo às 14h com a resposta." }),
     );
     expect(v.pass).toBe(true);
   });
 });
 
-describe("anunciaVerificacaoDeAgenda — a regra do gate, sem o estado do turno", () => {
+describe("announceVerificacaoDeAgenda — the gate rule, without the shift status", () => {
   it.each([
-    FRASE_MEDIDA_1,
-    FRASE_MEDIDA_2,
+    PHRASE_MEASUREMENT_1,
+    PHRASE_MEASUREMENT_2,
     "Vou chamar a responsável pra ver os horários.",
     "Vou verificar os horários de quinta e já te aviso.",
   ])("anuncia: %s",
@@ -453,7 +453,7 @@ describe("anunciaVerificacaoDeAgenda — a regra do gate, sem o estado do turno"
     "Amanhã, a oficina abre às 9h. Posso agendar a avaliação para esse horário.",
     "Vou verificar o seu endereço de entrega e já te retorno.",
     "Seu horário está confirmado para quinta às 10h.",
-  ])("não anuncia: %s", (body) => {
+  ])("does not announce: %s", (body) => {
     expect(anunciaVerificacaoDeAgenda(body)).toBe(false);
   });
 });

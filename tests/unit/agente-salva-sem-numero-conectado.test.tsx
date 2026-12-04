@@ -4,28 +4,28 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
 const ORG = "33333333-3333-4333-8333-333333333333";
-const AGENTE = "44444444-4444-4444-8444-444444444444";
-const CANAL = "22222222-2222-4222-8222-222222222222";
+const AGENT = "44444444-4444-4444-8444-444444444444";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
 
-const acoes = vi.hoisted(() => ({ salvar: vi.fn(), publicar: vi.fn(), criar: vi.fn() }));
+const actions = vi.hoisted(() => ({ salvar: vi.fn(), publicar: vi.fn(), criar: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
-  usePathname: () => `/app/ai/agents/${AGENTE}`,
+  usePathname: () => `/app/ai/agents/${AGENT}`,
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() } }));
 vi.mock("@/app/app/ai/agents/[id]/_actions", () => ({
-  saveAgentDraftAction: acoes.salvar,
-  publishAgentAction: acoes.publicar,
-  createMcpAgentAction: acoes.criar,
+  saveAgentDraftAction: actions.salvar,
+  publishAgentAction: actions.publicar,
+  createMcpAgentAction: actions.criar,
 }));
 
 import { AgentForm } from "@/app/app/ai/agents/[id]/_components/AgentForm";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 
-const AGENTE_ROW = {
-  id: AGENTE,
+const AGENT_ROW = {
+  id: AGENT,
   organization_id: ORG,
   name: "Sofia",
   description: "assistente do consultório",
@@ -44,10 +44,10 @@ const AGENTE_ROW = {
   updated_at: "2026-01-01T00:00:00Z",
 };
 
-const RASCUNHO = {
+const DRAFT = {
   id: "v1",
   organization_id: ORG,
-  agent_id: AGENTE,
+  agent_id: AGENT,
   version_number: 1,
   status: "draft",
   system_prompt: "Você é a Sofia, assistente do consultório. Atenda com acolhimento.",
@@ -79,122 +79,122 @@ const RASCUNHO = {
   created_by: null,
 };
 
-function abrirEditor(
-  opcoes: { canais?: Array<Record<string, unknown>>; versao?: Record<string, unknown> } = {},
+function openEditor(
+  options: { canais?: Array<Record<string, unknown>>; versao?: Record<string, unknown> } = {},
 ) {
-  const versao = opcoes.versao ?? RASCUNHO;
+  const version = options.versao ?? DRAFT;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { container } = render(
     <QueryClientProvider client={qc}>
       <AgentForm
         mode="edit"
-        agent={AGENTE_ROW as never}
-        // Instalação fresca: NENHUMA credencial cadastrada na tela de IA, e a
-        // chave da Anthropic vindo do ambiente.
+        agent={AGENT_ROW as never}
+
+
         credentials={[] as never}
         provedoresDaInstalacao={["anthropic"]}
-        channelSessions={(opcoes.canais ?? []) as never}
-        draft={versao as never}
+        channelSessions={(options.canais ?? []) as never}
+        draft={version as never}
         published={null}
-        base={versao as never}
+        base={version as never}
         draftObsoleto={null}
       />
     </QueryClientProvider>,
   );
-  const botaoSalvar = () => screen.getByRole("button", { name: /Save draft/i });
-  const botaoPublicar = () => screen.getByRole("button", { name: /Publish/i });
-  return { botaoSalvar, botaoPublicar, container };
+  const buttonSave = () => screen.getByRole("button", { name: /Save draft/i });
+  const buttonPublish = () => screen.getByRole("button", { name: /Publish/i });
+  return { botaoSalvar: buttonSave, botaoPublicar: buttonPublish, container };
 }
 
-describe("editor do agente sem número conectado", () => {
+describe("agent editor with no number connected", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    acoes.salvar.mockResolvedValue({ ok: true, data: { version_id: "v1", version_number: 1 } });
+    actions.salvar.mockResolvedValue({ ok: true, data: { version_id: "v1", version_number: 1 } });
   });
 
-  it("deixa SALVAR o rascunho mesmo sem nenhum número conectado", async () => {
-    const { botaoSalvar } = abrirEditor();
-    fireEvent.change(screen.getByDisplayValue(RASCUNHO.system_prompt), {
+  it("lets you SAVE the draft even without any number connected", async () => {
+    const { botaoSalvar: buttonSave } = openEditor();
+    fireEvent.change(screen.getByDisplayValue(DRAFT.system_prompt), {
       target: { value: "Você é a Sofia. Nunca fale de preço; convide para a avaliação." },
     });
 
     expect(
-      botaoSalvar(),
+      buttonSave(),
       "o botão de salvar está desabilitado sem número: o dono escreve o prompt inteiro e não consegue guardar nada",
     ).toBeEnabled();
 
-    fireEvent.click(botaoSalvar());
-    await waitFor(() => expect(acoes.salvar).toHaveBeenCalled());
+    fireEvent.click(buttonSave());
+    await waitFor(() => expect(actions.salvar).toHaveBeenCalled());
 
-    const enviado = acoes.salvar.mock.calls[0]?.[1] as Record<string, unknown>;
-    expect(enviado).toHaveProperty("channel_session_id", null);
-    expect(versionCreateSchema.safeParse(enviado).success, "o servidor recusaria este envio").toBe(
+    const sent = actions.salvar.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(sent).toHaveProperty("channel_session_id", null);
+    expect(versionCreateSchema.safeParse(sent).success, "o servidor recusaria este envio").toBe(
       true,
     );
   });
 
-  it("explica o que falta sem acusar erro, e aponta onde conectar", () => {
-    abrirEditor();
+  it("explains what is missing without showing an error, and points out where to connect", () => {
+    openEditor();
     expect(screen.getByText(/No number connected yet/i)).toBeInTheDocument();
-    const atalho = screen.getByRole("link", { name: /Connect WhatsApp/i });
-    expect(atalho).toHaveAttribute("href", "/app/connections");
+    const shortcut = screen.getByRole("link", { name: /Connect WhatsApp/i });
+    expect(shortcut).toHaveAttribute("href", "/app/connections");
   });
 
-  it("NÃO deixa publicar sem número, e a dica diz que o rascunho está salvo", () => {
-    const { botaoPublicar } = abrirEditor();
-    expect(botaoPublicar()).toBeDisabled();
-    const dica = botaoPublicar().closest("span")?.getAttribute("title") ?? "";
-    expect(dica).toMatch(/WhatsApp number/i);
-    expect(dica, "a dica não diz que o trabalho está guardado").toMatch(/the draft is saved/i);
+  it("DO NOT let it be published without a number, and the tip says that the draft is saved", () => {
+    const { botaoPublicar: buttonPublish } = openEditor();
+    expect(buttonPublish()).toBeDisabled();
+    const hint = buttonPublish().closest("span")?.getAttribute("title") ?? "";
+    expect(hint).toMatch(/WhatsApp number/i);
+    expect(hint, "a dica não diz que o trabalho está guardado").toMatch(/the draft is saved/i);
   });
 
-  // ─── O defeito 2 ─────────────────────────────────────────────────────────
-  it("PUBLICA com a chave da instalação, sem nenhuma credencial cadastrada", () => {
-    const { botaoPublicar } = abrirEditor({
-      canais: [{ id: CANAL, display_name: "WhatsApp da clínica", status: "WORKING" }],
-      versao: { ...RASCUNHO, channel_session_id: CANAL },
+
+  it("PUBLISH with the installation key, without any registered credentials", () => {
+    const { botaoPublicar: buttonPublish } = openEditor({
+      canais: [{ id: CHANNEL, display_name: "WhatsApp da clínica", status: "WORKING" }],
+      versao: { ...DRAFT, channel_session_id: CHANNEL },
     });
-    const dica = botaoPublicar().closest("span")?.getAttribute("title") ?? "";
+    const hint = buttonPublish().closest("span")?.getAttribute("title") ?? "";
     expect(
-      botaoPublicar(),
-      `o botão de publicar está travado para quem usa a chave do .env — dica: "${dica}"`,
+      buttonPublish(),
+      `o botão de publicar está travado para quem usa a chave do .env — dica: "${hint}"`,
     ).toBeEnabled();
-    expect(dica).toBe("");
+    expect(hint).toBe("");
   });
 
-  it("continua barrando número que existe mas não está conectado", () => {
-    const { botaoPublicar } = abrirEditor({
-      canais: [{ id: CANAL, display_name: "WhatsApp da clínica", status: "SCAN_QR_CODE" }],
-      versao: { ...RASCUNHO, channel_session_id: CANAL },
+  it("keeps blocking number that exists but is not connected", () => {
+    const { botaoPublicar: buttonPublish } = openEditor({
+      canais: [{ id: CHANNEL, display_name: "WhatsApp da clínica", status: "SCAN_QR_CODE" }],
+      versao: { ...DRAFT, channel_session_id: CHANNEL },
     });
-    expect(botaoPublicar()).toBeDisabled();
-    expect(botaoPublicar().closest("span")?.getAttribute("title") ?? "").toMatch(/SCAN_QR_CODE/);
+    expect(buttonPublish()).toBeDisabled();
+    expect(buttonPublish().closest("span")?.getAttribute("title") ?? "").toMatch(/SCAN_QR_CODE/);
   });
 });
 
-describe("versionCreateSchema — o número é opcional, o resto não", () => {
+describe("versionCreateSchema — the number is optional, the rest are not", () => {
   const base = {
-    system_prompt: RASCUNHO.system_prompt,
+    system_prompt: DRAFT.system_prompt,
     provider: "anthropic",
     model: "claude-sonnet-5",
     credential_id: null,
   };
 
-  it("aceita channel_session_id nulo", () => {
+  it("accepts null channel_session_id", () => {
     expect(versionCreateSchema.safeParse({ ...base, channel_session_id: null }).success).toBe(true);
   });
 
-  it("continua aceitando um uuid", () => {
-    expect(versionCreateSchema.safeParse({ ...base, channel_session_id: CANAL }).success).toBe(
+  it("continues accepting a uuid", () => {
+    expect(versionCreateSchema.safeParse({ ...base, channel_session_id: CHANNEL }).success).toBe(
       true,
     );
   });
 
-  it("recusa string vazia — nulo é a única forma de 'ainda não escolhi'", () => {
+  it("refuses empty string — null is the only form of 'haven't chosen yet'", () => {
     expect(versionCreateSchema.safeParse({ ...base, channel_session_id: "" }).success).toBe(false);
   });
 
-  it("recusa a ausência do campo — omitir não é decidir", () => {
+  it("refuses the absence of the field — omitting is not deciding", () => {
     expect(versionCreateSchema.safeParse(base).success).toBe(false);
   });
 });

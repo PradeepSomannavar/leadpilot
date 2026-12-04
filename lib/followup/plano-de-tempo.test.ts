@@ -4,7 +4,7 @@ import { descreveEspera, leituraDoPlano } from "./plano-de-tempo";
 import { esperaPlanejadaDe } from "./timing-plan";
 
 /** Um plano no formato que o MOTOR escreve (timing-plan.ts, migration 0144). */
-function plano(over: Record<string, unknown> = {}) {
+function plan(over: Record<string, unknown> = {}) {
   return {
     decidido_em: "2026-08-10T10:00:00.000Z",
     modelo: "anthropic/claude-sonnet-4-6",
@@ -23,39 +23,39 @@ function plano(over: Record<string, unknown> = {}) {
 }
 
 describe("leituraDoPlano", () => {
-  it("lê o plano que o motor escreve", () => {
-    const p = leituraDoPlano(plano());
+  it("reads engine-written plans", () => {
+    const p = leituraDoPlano(plan());
     expect(p?.esperas["wait-1"]?.clampado).toBe(true);
     expect(p?.modelo).toBe("anthropic/claude-sonnet-4-6");
   });
 
-  it("sem plano NÃO inventa placeholder — fluxo v1 e espera fixa não mostram bloco", () => {
+  it("absent plans invent no placeholder for v1/fixed waits", () => {
     expect(leituraDoPlano(null)).toBeNull();
     expect(leituraDoPlano(undefined)).toBeNull();
     expect(leituraDoPlano({})).toBeNull();
-    expect(leituraDoPlano(plano({ esperas: {} }))).toBeNull();
+    expect(leituraDoPlano(plan({ esperas: {} }))).toBeNull();
   });
 
   it.each([
-    ["espera sem proposto_ms", plano({ esperas: { "wait-1": { escolhido_ms: 1, min_ms: 0, max_ms: 2, clampado: false, motivo: "x" } } })],
-    ["espera sem motivo", plano({ esperas: { "wait-1": { escolhido_ms: 1, min_ms: 0, max_ms: 2, proposto_ms: 1, clampado: false } } })],
-    ["sem decidido_em", plano({ decidido_em: undefined })],
-    ["esperas não é objeto", plano({ esperas: "torto" })],
+    ["espera sem proposto_ms", plan({ esperas: { "wait-1": { escolhido_ms: 1, min_ms: 0, max_ms: 2, clampado: false, motivo: "x" } } })],
+    ["espera sem motivo", plan({ esperas: { "wait-1": { escolhido_ms: 1, min_ms: 0, max_ms: 2, proposto_ms: 1, clampado: false } } })],
+    ["sem decidido_em", plan({ decidido_em: undefined })],
+    ["esperas não é objeto", plan({ esperas: "torto" })],
     ["lixo completo", { qualquer: "coisa" }],
-  ])("plano que o motor recusa, a tela também recusa: %s", (_rotulo, bruto) => {
-    expect(esperaPlanejadaDe(bruto, "wait-1")).toBeNull();
-    expect(leituraDoPlano(bruto)).toBeNull();
+  ])("UI rejects engine-rejected plans: %s", (_label, raw) => {
+    expect(esperaPlanejadaDe(raw, "wait-1")).toBeNull();
+    expect(leituraDoPlano(raw)).toBeNull();
   });
 
-  it("plano que o motor ACEITA, a tela também aceita — o outro lado da mesma moeda", () => {
-    const bom = plano();
-    expect(esperaPlanejadaDe(bom, "wait-1")).not.toBeNull();
-    expect(leituraDoPlano(bom)).not.toBeNull();
+  it("UI accepts engine-ACCEPTED plans", () => {
+    const good = plan();
+    expect(esperaPlanejadaDe(good, "wait-1")).not.toBeNull();
+    expect(leituraDoPlano(good)).not.toBeNull();
   });
 });
 
 describe("descreveEspera", () => {
-  it("diz o escolhido, o limite e o porquê — as três coisas que o operador pergunta", () => {
+  it("states chosen duration, limit and reason", () => {
     const d = descreveEspera({
       escolhido_ms: 14_400_000,
       min_ms: 3_600_000,
@@ -69,7 +69,7 @@ describe("descreveEspera", () => {
     expect(d.motivo).toBe("o cliente pediu para retomar depois do almoço");
   });
 
-  it("quando houve corte, mostra QUANTO a IA pediu — é o tamanho que decide se o operador mexe no nó", () => {
+  it("clamping displays HOW MUCH AI requested for operator decisions", () => {
     const d = descreveEspera({
       escolhido_ms: 43_200_000,
       min_ms: 3_600_000,
@@ -81,7 +81,7 @@ describe("descreveEspera", () => {
     expect(d.pedido).toBe("3 dias");
   });
 
-  it("sem corte não há diferença a contar — e a linha não aparece", () => {
+  it("unclamped plans omit nonexistent differences", () => {
     const d = descreveEspera({
       escolhido_ms: 7_200_000,
       min_ms: 3_600_000,

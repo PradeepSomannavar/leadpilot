@@ -10,7 +10,7 @@ import {
 } from "./desfecho-da-previa";
 import { motivoDoVeto, temOfertaAoAtendente } from "./sugestao-de-resposta";
 
-const semCandidato = (over: Partial<Parameters<typeof desfechoSemCandidato>[0]> = {}) =>
+const withoutCandidate = (over: Partial<Parameters<typeof desfechoSemCandidato>[0]> = {}) =>
   desfechoSemCandidato({
     candidatos: 0,
     impedimentos: 0,
@@ -19,19 +19,19 @@ const semCandidato = (over: Partial<Parameters<typeof desfechoSemCandidato>[0]> 
     ...over,
   });
 
-describe("cada causa da parada tem código próprio (#3093)", () => {
-  it("⛔ TRUNCAMENTO (finish_reason = length) vira `output_truncated`, não `no_candidate`", () => {
-    const d = semCandidato({ saidaTruncada: true });
+describe("each stop cause has its own code (#3093)", () => {
+  it("⛔ TRUNCATION (finish_reason = length) becomes `output_truncated`, not `no_candidate`", () => {
+    const d = withoutCandidate({ saidaTruncada: true });
     expect(d?.code).toBe("output_truncated");
-    // A mesma frase que o painel mostra — e ela NÃO pode dizer que o agente
-    // decidiu: a geração foi cortada no teto de tokens de saída.
+
+
     expect(motivoDoVeto(d!.code)!.texto).toMatch(/Generating the suggestion was cut off at the reply length limit and stopped before proposing anything\./i);
   });
 
-  it("⛔ TETO DE PASSOS vira `max_steps_exhausted`, não `no_candidate`", () => {
-    const d = semCandidato({
-      // O sinal real do turno: o laço parou no teto de `max_steps`, no meio de um
-      // passo de ferramenta — o modelo consultou até o orçamento acabar.
+  it("⛔ STEP CAP becomes `max_steps_exhausted`, not `no_candidate`", () => {
+    const d = withoutCandidate({
+
+
       tetoDePassosAtingido: tetoDePassosAtingido({
         passosUsados: 10,
         maxSteps: 10,
@@ -42,30 +42,30 @@ describe("cada causa da parada tem código próprio (#3093)", () => {
     expect(motivoDoVeto(d!.code)!.texto).toMatch(/The agent used up the configured step cap on lookups and finished without proposing a reply\./i);
   });
 
-  it("⛔ as duas paradas NÃO caem no `no_candidate` — é o defeito da issue", () => {
-    // Este caso existe para que uma implementação que "separa as causas" só no
-    // comentário não passe: as duas têm de sair do código genérico.
-    expect(semCandidato({ saidaTruncada: true })?.code).not.toBe("no_candidate");
-    expect(semCandidato({ tetoDePassosAtingido: true })?.code).not.toBe("no_candidate");
+  it("⛔ neither stop falls into `no_candidate`, the issue's defect", () => {
+
+
+    expect(withoutCandidate({ saidaTruncada: true })?.code).not.toBe("no_candidate");
+    expect(withoutCandidate({ tetoDePassosAtingido: true })?.code).not.toBe("no_candidate");
   });
 
-  it("a DECISÃO de não responder é o que sobra, e é `no_candidate`", () => {
-    // Nada de parada nenhuma: o agente encerrou sem escrever e sem impedimento —
-    // a saudação automática do WhatsApp Business de quem foi abordado (#3092).
-    expect(semCandidato()?.code).toBe("no_candidate");
+  it("the DECISION not to reply is the remaining case, named `no_candidate`", () => {
+
+
+    expect(withoutCandidate()?.code).toBe("no_candidate");
     expect(motivoDoVeto("no_candidate")!.texto).toMatch(/The agent decided not to reply:/);
   });
 
-  it("o truncamento tem precedência sobre o teto de passos", () => {
-    // Os dois podem estar verdadeiros (o último passo estourou o teto de tokens);
-    // a falha mais específica é a que nomeia o desfecho.
-    expect(semCandidato({ saidaTruncada: true, tetoDePassosAtingido: true })?.code).toBe(
+  it("truncation takes precedence over step cap", () => {
+
+
+    expect(withoutCandidate({ saidaTruncada: true, tetoDePassosAtingido: true })?.code).toBe(
       "output_truncated",
     );
   });
 
-  it("`tetoDePassosAtingido` só acusa quando o laço PAROU no teto", () => {
-    // Usar todos os passos e terminar em texto é decisão (`stop`), não teto.
+  it("`tetoDePassosAtingido` reports only when the loop STOPPED at the cap", () => {
+
     expect(
       tetoDePassosAtingido({ passosUsados: 10, maxSteps: 10, finishReason: "stop" }),
     ).toBe(false);
@@ -78,8 +78,8 @@ describe("cada causa da parada tem código próprio (#3093)", () => {
   });
 });
 
-describe("TEXTO SOLTO passa pela correção do turno mudo também na prévia (#3093)", () => {
-  it("⛔ o modelo escreveu fora do send_message: a prévia pede a MESMA correção", () => {
+describe("LOOSE TEXT receives silent-turn correction in preview too (#3093)", () => {
+  it("⛔ model writes outside send_message: preview requests the SAME correction", () => {
     expect(
       previaPedeCorrecaoDoTurnoMudo({
         textoEscrito: "Perfeito, qual o endereço de entrega?",
@@ -89,21 +89,21 @@ describe("TEXTO SOLTO passa pela correção do turno mudo também na prévia (#3
     ).toBe(true);
   });
 
-  it("silêncio SEM texto é decisão já tomada — não gasta uma chamada de modelo", () => {
-    // O `CORRECAO_DO_TURNO_MUDO` autoriza o modelo a encerrar sem chamar nada
-    // (#2938): pedir de novo sem texto solto pagaria para ouvir a mesma coisa.
-    for (const vazio of ["", "   \n  "])
+  it("silence WITHOUT text is an existing decision and incurs no model call", () => {
+
+
+    for (const empty of ["", "   \n  "])
       expect(
         previaPedeCorrecaoDoTurnoMudo({
-          textoEscrito: vazio,
+          textoEscrito: empty,
           candidatos: 0,
           tentativasDeEnvio: 0,
         }),
-        JSON.stringify(vazio),
+        JSON.stringify(empty),
       ).toBe(false);
   });
 
-  it("com candidato já aceito a correção não é pedida — a resposta já está pronta", () => {
+  it("an accepted candidate needs no correction; the reply is already ready", () => {
     expect(
       previaPedeCorrecaoDoTurnoMudo({
         textoEscrito: "texto solto",
@@ -114,30 +114,30 @@ describe("TEXTO SOLTO passa pela correção do turno mudo também na prévia (#3
   });
 });
 
-describe("PROPOSTA sem resposta não lê como `failed` (#3093, caso 2)", () => {
-  it("⛔ só propostas, sem resposta: o rascunho tem o que oferecer", () => {
-    // Antes: corpo vazio → `failed`, e o painel dizia "Não foi possível concluir
-    // a sugestão" para um desfecho que deu certo (a proposta está registrada).
+describe("PROPOSAL without reply is not `failed` (#3093, case 2)", () => {
+  it("⛔ proposals only, without reply: draft still has an offer", () => {
+
+
     expect(
       temOfertaAoAtendente("", [{ tool: "request_human_handoff", arguments: {} }], "no_candidate"),
     ).toBe(true);
     expect(temOfertaAoAtendente("", [{ tool: "save_lead_note", arguments: {} }], null)).toBe(true);
   });
 
-  it("⛔ veto + proposta continua `failed` (o motivo do veto aparece)", () => {
-    const proposta = [{ tool: "save_lead_note", arguments: {} }];
-    expect(temOfertaAoAtendente("", proposta, "contato_bloqueado")).toBe(false);
-    expect(temOfertaAoAtendente("", proposta, "lgpd_anonymized")).toBe(false);
-    expect(temOfertaAoAtendente("", proposta, "messaging_window_closed")).toBe(false);
+  it("⛔ veto + proposal remains `failed` and displays the veto reason", () => {
+    const proposal = [{ tool: "save_lead_note", arguments: {} }];
+    expect(temOfertaAoAtendente("", proposal, "contato_bloqueado")).toBe(false);
+    expect(temOfertaAoAtendente("", proposal, "lgpd_anonymized")).toBe(false);
+    expect(temOfertaAoAtendente("", proposal, "messaging_window_closed")).toBe(false);
   });
 
-  it("⛔ output_truncated / max_steps_exhausted + proposta continuam `failed`", () => {
-    const proposta = [{ tool: "update_lead_state", arguments: {} }];
-    expect(temOfertaAoAtendente("", proposta, "output_truncated")).toBe(false);
-    expect(temOfertaAoAtendente("", proposta, "max_steps_exhausted")).toBe(false);
+  it("⛔ output_truncated / max_steps_exhausted + proposal remain `failed`", () => {
+    const proposalLocal = [{ tool: "update_lead_state", arguments: {} }];
+    expect(temOfertaAoAtendente("", proposalLocal, "output_truncated")).toBe(false);
+    expect(temOfertaAoAtendente("", proposalLocal, "max_steps_exhausted")).toBe(false);
   });
 
-  it("CONTROLE: sem resposta E sem proposta continua `failed` — ali não há nada", () => {
+  it("CONTROL: no reply AND no proposal remains `failed`; nothing to offer", () => {
     expect(temOfertaAoAtendente("", [], "no_candidate")).toBe(false);
     expect(temOfertaAoAtendente("   ", [], null)).toBe(false);
     expect(temOfertaAoAtendente("", null, "no_candidate")).toBe(false);
@@ -145,53 +145,53 @@ describe("PROPOSTA sem resposta não lê como `failed` (#3093, caso 2)", () => {
   });
 });
 
-describe("CONTROLE: a prévia que responde continua concluída", () => {
-  it("com candidato aceito, nenhum desfecho é acrescentado", () => {
-    // O caminho feliz não pode ganhar impedimento nenhum — senão a separação das
-    // causas teria estragado justamente o caso que funciona.
-    expect(semCandidato({ candidatos: 1 }) ).toBeNull();
+describe("CONTROL: preview with a reply remains completed", () => {
+  it("accepted candidate adds no outcome", () => {
+
+
+    expect(withoutCandidate({ candidatos: 1 }) ).toBeNull();
   });
 
-  it("com impedimento já registrado, nada é acrescentado por cima", () => {
-    // O veto (ou a mídia que não preparou) JÁ é a causa; um segundo código
-    // apagaria o primeiro, que é o único que o rascunho guarda.
-    expect(semCandidato({ impedimentos: 1 })).toBeNull();
-    expect(semCandidato({ impedimentos: 1, saidaTruncada: true })).toBeNull();
+  it("existing blocker is not overwritten with another outcome", () => {
+
+
+    expect(withoutCandidate({ impedimentos: 1 })).toBeNull();
+    expect(withoutCandidate({ impedimentos: 1, saidaTruncada: true })).toBeNull();
   });
 
-  it("a prévia que responde mantém o rascunho fora de `failed`", () => {
+  it("a replying preview keeps the draft outside `failed`", () => {
     expect(temOfertaAoAtendente("Olá, posso ajudar?", [], null)).toBe(true);
   });
 });
 
-describe("o motor e a tela usam ESTAS decisões", () => {
-  const ler = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
+describe("engine and screen use THESE decisions", () => {
+  const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
 
-  it("a prévia do rascunho está ligada na correção do turno mudo", () => {
-    const motor = ler("lib/agent-engine/agent/inbound-turn.ts");
-    // O `!preview` que excluía a prévia foi trocado por um ramo próprio: sem
-    // isto o texto solto voltaria a morrer no `no_candidate`.
-    expect(motor).toMatch(/preview\?\.kind === 'assisted'/);
-    expect(motor).toMatch(/previaPedeCorrecaoDoTurnoMudo\(\{/);
-    expect(motor).toMatch(/CORRECAO_DO_TURNO_MUDO/);
+  it("draft preview is wired to silent-turn correction", () => {
+    const engine = read("lib/agent-engine/agent/inbound-turn.ts");
+
+
+    expect(engine).toMatch(/preview\?\.kind === 'assisted'/);
+    expect(engine).toMatch(/previaPedeCorrecaoDoTurnoMudo\(\{/);
+    expect(engine).toMatch(/CORRECAO_DO_TURNO_MUDO/);
   });
 
-  it("o desfecho da prévia é decidido pelo módulo, não por um `if` solto no turno", () => {
-    const motor = ler("lib/agent-engine/agent/inbound-turn.ts");
-    expect(motor).toMatch(/desfechoSemCandidato\(\{/);
-    expect(motor).toMatch(/tetoDePassosAtingido\(\{/);
+  it("preview outcome is decided by the module, not an isolated turn `if`", () => {
+    const engineLocal = read("lib/agent-engine/agent/inbound-turn.ts");
+    expect(engineLocal).toMatch(/desfechoSemCandidato\(\{/);
+    expect(engineLocal).toMatch(/tetoDePassosAtingido\(\{/);
   });
 
-  it("a correção truncada ou no teto dela é falha, não decisão", () => {
-    // Presença de texto, não comportamento: o closure do turno não roda sozinho.
-    const motor = ler("lib/agent-engine/agent/inbound-turn.ts");
-    expect(motor).toMatch(/saidaTruncada: saidaTruncada \|\| correcaoTruncou/);
-    expect(motor).toMatch(/tetoNaCorrecao = tetoDePassosAtingido\(\{/);
-    expect(motor).toMatch(/\}\) \|\| tetoNaCorrecao/);
+  it("truncated or capped correction means failure, not a decision", () => {
+
+    const engineLocal2 = read("lib/agent-engine/agent/inbound-turn.ts");
+    expect(engineLocal2).toMatch(/saidaTruncada: saidaTruncada \|\| correcaoTruncou/);
+    expect(engineLocal2).toMatch(/tetoNaCorrecao = tetoDePassosAtingido\(\{/);
+    expect(engineLocal2).toMatch(/\}\) \|\| tetoNaCorrecao/);
   });
 
-  it("a oferta decide o status do rascunho NO SQL (uma régua só)", () => {
-    const drafts = ler("lib/agent-engine/agent/reply-drafts.ts");
+  it("the offer determines draft status IN SQL, using one rule", () => {
+    const drafts = read("lib/agent-engine/agent/reply-drafts.ts");
     expect(drafts).toMatch(
       /temOfertaAoAtendente\(body, result\.proposals, result\.impediments\[0\]\?\.code\)/,
     );

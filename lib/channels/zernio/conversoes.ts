@@ -1,13 +1,11 @@
-/** Venda reportada à Meta PELO CANAL intermediado. */
 import type { ChannelConversionInput, ChannelConversionResult } from "../types";
 
 import { resolveZernioCreds } from "./credentials";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/** Espera do transitório quando o provedor não diz quanto. */
-const ESPERA_PADRAO_MS = 5 * 60 * 1000;
+const WAIT_DEFAULT_MS = 5 * 60 * 1000;
 
-interface RespostaDeConversao {
+interface ResponseOfConversion {
   eventsReceived?: number;
   eventsFailed?: number;
   failures?: unknown[];
@@ -16,24 +14,23 @@ interface RespostaDeConversao {
   code?: string;
 }
 
-/** Texto curto e sem dado pessoal: vai para o livro-razão e para a tela. */
-function resumo(texto: string): string {
-  return texto.replace(/\s+/g, " ").trim().slice(0, 200);
+function summary(text: string): string {
+  return text.replace(/\s+/g, " ").trim().slice(0, 200);
 }
 
-function motivoDaFalha(falhas: unknown[] | undefined): string {
-  const primeira = falhas?.[0];
-  if (primeira && typeof primeira === "object") {
-    const f = primeira as Record<string, unknown>;
+function reasonOfFailure(failuresLocal: unknown[] | undefined): string {
+  const first = failuresLocal?.[0];
+  if (first && typeof first === "object") {
+    const f = first as Record<string, unknown>;
     const msg = f.message ?? f.error ?? f.reason;
     if (typeof msg === "string" && msg) return msg;
   }
   return "event refused by the platform";
 }
 
-function esperaDe(res: Response): number {
+function waitOf(res: Response): number {
   const s = Number(res.headers.get("retry-after"));
-  return Number.isFinite(s) && s > 0 ? s * 1000 : ESPERA_PADRAO_MS;
+  return Number.isFinite(s) && s > 0 ? s * 1000 : WAIT_DEFAULT_MS;
 }
 
 export async function zernioReportConversion(
@@ -46,49 +43,47 @@ export async function zernioReportConversion(
       accountId: input.sessionRef,
     });
   } catch (err) {
-    // Consulta ao banco que falhou é instabilidade, não configuração errada.
-    return { outcome: "retry", detail: resumo(`unreadable credential: ${String(err)}`) };
+    return { outcome: "retry", detail: summary(`unreadable credential: ${String(err)}`) };
   }
   if (!creds) return { outcome: "rejected", detail: "zernio_not_configured" };
 
-  const corpo: Record<string, unknown> = {
+  const bodyLocal: Record<string, unknown> = {
     accountId: creds.accountId,
     eventName: input.event,
     eventId: input.eventId,
     eventTime: Math.floor(input.occurredAt.getTime() / 1000),
   };
-  // Sem valor (evento de etapa), sem `value`/`currency` — zero seria mentira.
   if (input.valueCents !== null) {
-    corpo.value = input.valueCents / 100;
-    corpo.currency = input.currency;
+    bodyLocal.value = input.valueCents / 100;
+    bodyLocal.currency = input.currency;
   }
-  if (input.providerConversationId) corpo.conversationId = input.providerConversationId;
-  if (input.phone) corpo.phoneE164 = input.phone;
+  if (input.providerConversationId) bodyLocal.conversationId = input.providerConversationId;
+  if (input.phone) bodyLocal.phoneE164 = input.phone;
 
   let res: Response;
   try {
     res = await fetch(`${creds.baseUrl}/v1/whatsapp/conversions`, {
       method: "POST",
       headers: { Authorization: `Bearer ${creds.apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify(corpo),
+      body: JSON.stringify(bodyLocal),
     });
   } catch (err) {
-    return { outcome: "retry", detail: resumo(`rede: ${err instanceof Error ? err.message : String(err)}`) };
+    return { outcome: "retry", detail: summary(`rede: ${err instanceof Error ? err.message : String(err)}`) };
   }
 
-  const json = (await res.json().catch(() => null)) as RespostaDeConversao | null;
+  const json = (await res.json().catch(() => null)) as ResponseOfConversion | null;
 
   if (res.status === 429 || res.status >= 500) {
-    return { outcome: "retry", detail: `zernio_${res.status}`, retryInMs: esperaDe(res) };
+    return { outcome: "retry", detail: `zernio_${res.status}`, retryInMs: waitOf(res) };
   }
   if (!res.ok) {
-    const detalhe = json?.code ? `${json.code}: ${json.error ?? ""}` : (json?.error ?? res.statusText);
-    return { outcome: "rejected", detail: resumo(`zernio_${res.status} ${detalhe}`) };
+    const detailLocal = json?.code ? `${json.code}: ${json.error ?? ""}` : (json?.error ?? res.statusText);
+    return { outcome: "rejected", detail: summary(`zernio_${res.status} ${detailLocal}`) };
   }
 
-  const rastro = json?.traceId ? ` (trace ${json.traceId})` : "";
+  const trace = json?.traceId ? ` (trace ${json.traceId})` : "";
   if ((json?.eventsFailed ?? 0) > 0 || (json?.eventsReceived ?? 0) < 1) {
-    return { outcome: "rejected", detail: resumo(`${motivoDaFalha(json?.failures)}${rastro}`) };
+    return { outcome: "rejected", detail: summary(`${reasonOfFailure(json?.failures)}${trace}`) };
   }
-  return { outcome: "ok", detail: `via canal${rastro}` };
+  return { outcome: "ok", detail: `via canal${trace}` };
 }

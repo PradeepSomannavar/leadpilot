@@ -3,9 +3,9 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = join(__dirname, "..", "..");
+const ROOT = join(__dirname, "..", "..");
 
-const CHAMADORES = [
+const CALLERS = [
   "lib/campanhas/rodada.ts",
   "lib/prospecting/worker.ts",
   "lib/relogio/executar.ts",
@@ -13,40 +13,40 @@ const CHAMADORES = [
   "app/api/v1/cron/kb-conversations-batch/route.ts",
 ] as const;
 
-/** O anti-padrão que a issue #2015 quer ver fora dos chamadores. */
+
 const PROIBIDOS = [/\bidsDeOrgsParadas\(/g, /\.not\("organization_id",\s*"in"/g, /<> all\(\$/g];
 
 const EMBED_INNER = /organizations:organization_id!inner\(status\)/;
-const FILTRO_NO_BANCO = /\.eq\("organizations\.status",\s*STATUS_OPERANTE\)/;
-const EXIGIDO: Record<(typeof CHAMADORES)[number], RegExp[]> = {
-  "lib/campanhas/rodada.ts": [EMBED_INNER, FILTRO_NO_BANCO, /\behOperante\(/],
+const FILTER_IN_DATABASE = /\.eq\("organizations\.status",\s*STATUS_OPERANTE\)/;
+const REQUIRED: Record<(typeof CALLERS)[number], RegExp[]> = {
+  "lib/campanhas/rodada.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\behOperante\(/],
   "lib/prospecting/worker.ts": [/fn_org_operante\(/],
-  "lib/relogio/executar.ts": [EMBED_INNER, FILTRO_NO_BANCO, /\behOperante\(/],
-  "app/api/v1/cron/agenda-reminder/route.ts": [EMBED_INNER, FILTRO_NO_BANCO, /\behOperante\(/],
-  "app/api/v1/cron/kb-conversations-batch/route.ts": [EMBED_INNER, FILTRO_NO_BANCO, /\behOperante\(/],
+  "lib/relogio/executar.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\behOperante\(/],
+  "app/api/v1/cron/agenda-reminder/route.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\behOperante\(/],
+  "app/api/v1/cron/kb-conversations-batch/route.ts": [EMBED_INNER, FILTER_IN_DATABASE, /\behOperante\(/],
 };
 
-function fonteDe(rel: string): string {
-  return readFileSync(join(RAIZ, rel), "utf8");
+function sourceOf(rel: string): string {
+  return readFileSync(join(ROOT, rel), "utf8");
 }
 
-describe("empresas paradas não viram lista de ids na URL", () => {
-  it.each(CHAMADORES)("nenhuma varredura monta a lista de ids de org parada: %s", (rel) => {
-    const fonte = fonteDe(rel);
-    for (const proibido of PROIBIDOS) {
-      expect(fonte.match(proibido), `${rel} não pode usar ${proibido}`).toBeNull();
+describe("stopped companies did not see a list of ids in the URL", () => {
+  it.each(CALLERS)("no scan assembles list of org ids stopped: %s", (rel) => {
+    const source = sourceOf(rel);
+    for (const prohibited of PROIBIDOS) {
+      expect(source.match(prohibited), `${rel} não pode usar ${prohibited}`).toBeNull();
     }
   });
 
-  it.each(CHAMADORES)("filtra no banco (embed de status + ehOperante, ou fn_org_operante): %s", (rel) => {
-    const fonte = fonteDe(rel);
-    for (const exigido of EXIGIDO[rel]) {
-      expect(fonte.match(exigido), `${rel} precisa de ${exigido}`).not.toBeNull();
+  it.each(CALLERS)("filters in the database (status embed + ehOperante, or fn_org_operante): %s", (rel) => {
+    const source = sourceOf(rel);
+    for (const required of REQUIRED[rel]) {
+      expect(source.match(required), `${rel} precisa de ${required}`).not.toBeNull();
     }
   });
 
-  it("a régua continua exportando o par SQL (a lista de ids continua onde quem decide é o banco)", () => {
-    const operante = fonteDe("lib/organizacao/operante.ts");
+  it("the ruler continues exporting the SQL pair (the list of ids continues where the bank decides)", () => {
+    const operante = sourceOf("lib/organizacao/operante.ts");
     expect(operante).toMatch(/export async function idsDeOrgsParadas/);
     expect(operante).toMatch(/export function statusDaOrgEmbutida/);
   });

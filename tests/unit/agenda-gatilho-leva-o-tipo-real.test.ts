@@ -20,44 +20,44 @@ vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-const { horariosLivresDaOrg } = await import("@/lib/agenda/consulta");
+const { horariosLivresDaOrg: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
 const { logger } = await import("@/lib/logger");
-const { marcarAgendamentoHandler, alterarAgendamentoHandler, cancelarAgendamentoHandler } =
+const { marcarAgendamentoHandler: markAppointmentHandler, alterarAgendamentoHandler: changeAppointmentHandler, cancelarAgendamentoHandler: cancelAppointmentHandler } =
   await import("@/app/api/v1/agenda/agendamentos/_handler");
 
 const ORG = "aaaaaaaa-0000-4000-8000-00000000000a";
-const USUARIO = "bbbbbbbb-0000-4000-8000-00000000000b";
-const TIPO = "cccccccc-0000-4000-8000-00000000000c";
-const CONTATO = "dddddddd-0000-4000-8000-00000000000d";
-const AGENDAMENTO = "ffffffff-0000-4000-8000-00000000000f";
+const USER = "bbbbbbbb-0000-4000-8000-00000000000b";
+const TYPE = "cccccccc-0000-4000-8000-00000000000c";
+const CONTACT = "dddddddd-0000-4000-8000-00000000000d";
+const APPOINTMENT = "ffffffff-0000-4000-8000-00000000000f";
 
-const HORARIO = "2026-09-02T13:00:00.000Z";
-const OUTRO_HORARIO = "2026-09-02T15:00:00.000Z";
+const SCHEDULE = "2026-09-02T13:00:00.000Z";
+const OTHER_SCHEDULE = "2026-09-02T15:00:00.000Z";
 
-const NOME_DO_TIPO = "Limpeza de pele";
+const NAME_OF_TYPE = "Limpeza de pele";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-interface Banco {
-  tipo: Linha | null;
-  contato: Linha | null;
-  agendamento: Linha | null;
-  criado: Linha | null;
-  inserido: Record<string, Linha[]>;
-  /** O que chegou a `event_log` pelo único caminho que a RLS deixa: `emit_event`. */
-  emitidos: Linha[];
-  /** Quando preenchido, `emit_event` devolve este erro — o banco recusou. */
+interface Database {
+  tipo: Row | null;
+  contato: Row | null;
+  agendamento: Row | null;
+  criado: Row | null;
+  inserido: Record<string, Row[]>;
+
+  emitidos: Row[];
+
   recusaDoEmit: { message: string } | null;
 }
 
-let banco: Banco;
-let horarioOfertado: string;
+let database: Database;
+let scheduleOfertado: string;
 
 function coletaOk(): ResultadoDaConsulta {
-  const inicio = new Date(horarioOfertado);
+  const start = new Date(scheduleOfertado);
   return {
     ok: true,
-    slots: [{ inicio, fim: new Date(inicio.getTime() + 30 * 60_000) }],
+    slots: [{ inicio: start, fim: new Date(start.getTime() + 30 * 60_000) }],
     fusoDaRegra: "America/Sao_Paulo",
     publicouHorarios: true,
     fusoSuposto: false,
@@ -67,16 +67,16 @@ function coletaOk(): ResultadoDaConsulta {
   };
 }
 
-function dadoDaTabela(tabela: string): unknown {
-  switch (tabela) {
+function dadoOfTable(table: string): unknown {
+  switch (table) {
     case "calendar_event_types":
-      return banco.tipo;
+      return database.tipo;
     case "contacts":
-      return banco.contato;
+      return database.contato;
     case "calendar_appointments":
-      return banco.agendamento;
-    // Sem negócio aberto: o gatilho de automação NÃO depende de haver negócio, e
-    // deixar a timeline fora mantém este arquivo sobre uma coisa só.
+      return database.agendamento;
+
+
     case "crm_leads":
       return [];
     default:
@@ -84,28 +84,28 @@ function dadoDaTabela(tabela: string): unknown {
   }
 }
 
-function cliente(): SupabaseClient {
-  const leitura = (tabela: string) => {
-    const cadeia: Record<string, unknown> = {};
+function customer(): SupabaseClient {
+  const reading = (table: string) => {
+    const chain: Record<string, unknown> = {};
     for (const m of ["eq", "neq", "in", "is", "not", "or", "gte", "lte", "lt", "gt", "order", "limit"]) {
-      cadeia[m] = () => cadeia;
+      chain[m] = () => chain;
     }
-    const resposta = () => ({ data: dadoDaTabela(tabela), error: null });
-    cadeia.maybeSingle = async () => resposta();
-    cadeia.single = async () => resposta();
-    cadeia.then = (r: (v: unknown) => unknown) =>
-      r(tabela === "calendar_appointments" ? { data: [], error: null } : resposta());
-    return cadeia;
+    const answer = () => ({ data: dadoOfTable(table), error: null });
+    chain.maybeSingle = async () => answer();
+    chain.single = async () => answer();
+    chain.then = (r: (v: unknown) => unknown) =>
+      r(table === "calendar_appointments" ? { data: [], error: null } : answer());
+    return chain;
   };
 
   return {
-    from: (tabela: string) => ({
-      select: () => leitura(tabela),
-      insert: (linha: Linha) => {
-        if (tabela === "event_log") {
-          // O que o Postgres responde ao cliente da sessão: não há policy
-          // permissiva de INSERT em `event_log` para `authenticated`.
-          const recusa = {
+    from: (table: string) => ({
+      select: () => reading(table),
+      insert: (row: Row) => {
+        if (table === "event_log") {
+
+
+          const refusal = {
             data: null,
             error: {
               code: "42501",
@@ -113,34 +113,34 @@ function cliente(): SupabaseClient {
             },
           };
           return {
-            select: () => ({ single: async () => recusa, maybeSingle: async () => recusa }),
-            then: (r: (v: unknown) => unknown) => r(recusa),
+            select: () => ({ single: async () => refusal, maybeSingle: async () => refusal }),
+            then: (r: (v: unknown) => unknown) => r(refusal),
           };
         }
-        (banco.inserido[tabela] ??= []).push(linha);
-        const resposta = { data: banco.criado ?? linha, error: null };
+        (database.inserido[table] ??= []).push(row);
+        const answer = { data: database.criado ?? row, error: null };
         return {
-          select: () => ({ single: async () => resposta, maybeSingle: async () => resposta }),
-          then: (r: (v: unknown) => unknown) => r(resposta),
+          select: () => ({ single: async () => answer, maybeSingle: async () => answer }),
+          then: (r: (v: unknown) => unknown) => r(answer),
         };
       },
-      update: (patch: Linha) => {
-        const cadeia: Record<string, unknown> = {};
-        const resposta = () => ({ data: { ...(banco.agendamento ?? {}), ...patch }, error: null });
-        for (const m of ["eq", "in"]) cadeia[m] = () => cadeia;
-        cadeia.select = () => cadeia;
-        cadeia.single = async () => resposta();
-        cadeia.then = (r: (v: unknown) => unknown) => r(resposta());
-        return cadeia;
+      update: (patch: Row) => {
+        const chain: Record<string, unknown> = {};
+        const answer = () => ({ data: { ...(database.agendamento ?? {}), ...patch }, error: null });
+        for (const m of ["eq", "in"]) chain[m] = () => chain;
+        chain.select = () => chain;
+        chain.single = async () => answer();
+        chain.then = (r: (v: unknown) => unknown) => r(answer());
+        return chain;
       },
     }),
-    rpc: async (fn: string, args: Linha) => {
+    rpc: async (fn: string, args: Row) => {
       if (fn === "fn_appointment_change") {
-        return { data: { ...banco.agendamento, ...(args.p_patch as Linha), revision: 2 }, error: null };
+        return { data: { ...database.agendamento, ...(args.p_patch as Row), revision: 2 }, error: null };
       }
       if (fn === "emit_event") {
-        if (banco.recusaDoEmit) return { data: null, error: banco.recusaDoEmit };
-        banco.emitidos.push(args);
+        if (database.recusaDoEmit) return { data: null, error: database.recusaDoEmit };
+        database.emitidos.push(args);
         return { data: "evento-1", error: null };
       }
       return { data: null, error: null };
@@ -150,56 +150,56 @@ function cliente(): SupabaseClient {
 
 const ctx: HandlerCtx = {
   organization_id: ORG,
-  actor: { type: "user", id: USUARIO, role: "admin" },
+  actor: { type: "user", id: USER, role: "admin" },
   requestId: "req-1",
 };
 
-/** Os gatilhos de agenda que chegaram ao `event_log`. */
-function gatilhos(): Linha[] {
-  return banco.emitidos.filter((l) => l.p_entity_kind === ENTIDADE_DO_AGENDAMENTO);
+
+function triggers(): Row[] {
+  return database.emitidos.filter((l) => l.p_entity_kind === ENTIDADE_DO_AGENDAMENTO);
 }
 
-/** O único gatilho da rodada — e a asserção de que houve exatamente um. */
-function oGatilho(): { event_type: string; payload: Linha; organizacao: unknown } {
+
+function trigger(): { event_type: string; payload: Row; organizacao: unknown } {
   expect(
-    gatilhos(),
+    triggers(),
     "a transição não emitiu gatilho nenhum: o motor de regras não fica sabendo do compromisso e nenhuma automação de agenda roda — sem erro e sem log",
   ).toHaveLength(1);
-  const linha = gatilhos()[0]!;
+  const row = triggers()[0]!;
   return {
-    event_type: linha.p_event_type as string,
-    payload: linha.p_payload as Linha,
-    organizacao: linha.p_organization_id,
+    event_type: row.p_event_type as string,
+    payload: row.p_payload as Row,
+    organizacao: row.p_organization_id,
   };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  horarioOfertado = HORARIO;
-  banco = {
+  scheduleOfertado = SCHEDULE;
+  database = {
     tipo: {
-      id: TIPO,
-      name: NOME_DO_TIPO,
+      id: TYPE,
+      name: NAME_OF_TYPE,
       is_active: true,
       duration_minutes: 30,
-      default_owner_user_id: USUARIO,
+      default_owner_user_id: USER,
       requires_confirmation: false,
       location_kind: "in_person",
       location_details: null,
     },
-    contato: { id: CONTATO },
+    contato: { id: CONTACT },
     agendamento: {
-      id: AGENDAMENTO,
-      event_type_id: TIPO,
-      owner_user_id: USUARIO,
-      contact_id: CONTATO,
-      starts_at: HORARIO,
+      id: APPOINTMENT,
+      event_type_id: TYPE,
+      owner_user_id: USER,
+      contact_id: CONTACT,
+      starts_at: SCHEDULE,
       status: "confirmed",
       time_zone: "America/Sao_Paulo",
     },
     criado: {
-      id: AGENDAMENTO,
-      starts_at: HORARIO,
+      id: APPOINTMENT,
+      starts_at: SCHEDULE,
       ends_at: "2026-09-02T13:30:00.000Z",
       status: "confirmed",
       time_zone: "America/Sao_Paulo",
@@ -208,99 +208,99 @@ beforeEach(() => {
     emitidos: [],
     recusaDoEmit: null,
   };
-  vi.mocked(horariosLivresDaOrg).mockImplementation(async () => coletaOk());
+  vi.mocked(timesFreeOfOrg).mockImplementation(async () => coletaOk());
 });
 
-describe("os quatro gatilhos de agenda levam o tipo de atendimento real", () => {
-  it("appointment.created — o controle: aqui o nome SEMPRE chegou", async () => {
-    await marcarAgendamentoHandler(cliente(), ctx, {
-      event_type_id: TIPO,
-      starts_at: HORARIO,
-      contact_id: CONTATO,
+describe("the four agenda triggers lead to the type of actual service", () => {
+  it("appointment.created — the control: here the name ALWAYS arrived", async () => {
+    await markAppointmentHandler(customer(), ctx, {
+      event_type_id: TYPE,
+      starts_at: SCHEDULE,
+      contact_id: CONTACT,
     });
 
-    const { event_type, payload } = oGatilho();
+    const { event_type, payload } = trigger();
     expect(event_type).toBe("appointment.created");
     expect(
       payload.event_type_name,
       "nem o caminho que já estava certo leva o nome: a sonda está olhando para o lugar errado, e os outros três casos deste arquivo não valem nada",
-    ).toBe(NOME_DO_TIPO);
+    ).toBe(NAME_OF_TYPE);
   });
 
-  it("appointment.confirmed — a regra de 'avise que confirmou' só serve se souber DE QUÊ", async () => {
-    banco.agendamento!.status = "pending";
+  it("appointment.confirmed — the 'notify me confirmed' rule only works if you know WHAT", async () => {
+    database.agendamento!.status = "pending";
 
-    await alterarAgendamentoHandler(cliente(), ctx, { id: AGENDAMENTO, status: "confirmed" });
+    await changeAppointmentHandler(customer(), ctx, { id: APPOINTMENT, status: "confirmed" });
 
-    const { event_type, payload } = oGatilho();
+    const { event_type, payload } = trigger();
     expect(event_type).toBe("appointment.confirmed");
     expect(
       payload.event_type_name,
       "a confirmação anuncia um nome genérico: a condição 'Tipo de atendimento contém …' que o editor de regras oferece nunca casa, e o operador que a configurou acha que configurou",
-    ).toBe(NOME_DO_TIPO);
+    ).toBe(NAME_OF_TYPE);
   });
 
-  it("appointment.rescheduled — remarcar também diz do que é o horário", async () => {
-    horarioOfertado = OUTRO_HORARIO;
+  it("appointment.rescheduled — rescheduling also says what the schedule is about", async () => {
+    scheduleOfertado = OTHER_SCHEDULE;
 
-    await alterarAgendamentoHandler(cliente(), ctx, { id: AGENDAMENTO, starts_at: OUTRO_HORARIO });
+    await changeAppointmentHandler(customer(), ctx, { id: APPOINTMENT, starts_at: OTHER_SCHEDULE });
 
-    const { event_type, payload } = oGatilho();
+    const { event_type, payload } = trigger();
     expect(event_type).toBe("appointment.rescheduled");
     expect(
       payload.event_type_name,
       "a remarcação anuncia um nome genérico: quem quis avisar só a cliente de um tipo específico recebe uma regra que não dispara nunca",
-    ).toBe(NOME_DO_TIPO);
+    ).toBe(NAME_OF_TYPE);
   });
 
-  it("appointment.cancelled — e cancelar é onde mais se quer filtrar por tipo", async () => {
-    await cancelarAgendamentoHandler(cliente(), ctx, { id: AGENDAMENTO, reason: "cliente pediu" });
+  it("appointment.cancelled — and cancel is where you most want to filter by type", async () => {
+    await cancelAppointmentHandler(customer(), ctx, { id: APPOINTMENT, reason: "cliente pediu" });
 
-    const { event_type, payload } = oGatilho();
+    const { event_type, payload } = trigger();
     expect(event_type).toBe("appointment.cancelled");
     expect(
       payload.event_type_name,
       "o cancelamento anuncia um nome genérico: a regra de recuperação por tipo de atendimento não roda, e o horário vago não vira nada",
-    ).toBe(NOME_DO_TIPO);
+    ).toBe(NAME_OF_TYPE);
   });
 
-  it("o tipo APAGADO cai no genérico em vez de derrubar o cancelamento", async () => {
-    banco.tipo = null;
+  it("the DELETED type falls into the generic instead of overturning the cancellation", async () => {
+    database.tipo = null;
 
-    await cancelarAgendamentoHandler(cliente(), ctx, { id: AGENDAMENTO, reason: "cliente pediu" });
+    await cancelAppointmentHandler(customer(), ctx, { id: APPOINTMENT, reason: "cliente pediu" });
 
-    expect(oGatilho().payload.event_type_name).toBe("Appointment");
+    expect(trigger().payload.event_type_name).toBe("Appointment");
     expect(
-      banco.emitidos,
+      database.emitidos,
       "o cancelamento caiu junto com a leitura do tipo: um compromisso fica sem desmarcar porque uma linha de catálogo sumiu",
     ).not.toHaveLength(0);
   });
 });
 
-describe("pela tela, o gatilho chega apesar da RLS de event_log", () => {
-  it("confirmar pela tela emite pelo emit_event, com a organização do CONTEXTO", async () => {
-    banco.agendamento!.status = "pending";
+describe("across the screen, the trigger arrives despite the event_log RLS", () => {
+  it("confirm on the screen emits by emit_event, with the organization of the CONTEXT", async () => {
+    database.agendamento!.status = "pending";
 
-    await alterarAgendamentoHandler(cliente(), ctx, { id: AGENDAMENTO, status: "confirmed" });
+    await changeAppointmentHandler(customer(), ctx, { id: APPOINTMENT, status: "confirmed" });
 
-    const { event_type, organizacao } = oGatilho();
+    const { event_type, organizacao: organization } = trigger();
     expect(event_type).toBe("appointment.confirmed");
     expect(
-      organizacao,
+      organization,
       "o evento saiu sem a organização do contexto autenticado: emit_event cairia na primeira organização do usuário, ou em nenhuma",
     ).toBe(ORG);
   });
 
-  it("emit_event recusado não desfaz a marcação — e deixa rastro no log", async () => {
-    banco.recusaDoEmit = { message: "caller_not_authorized_for_org" };
+  it("emit_event refused does not undo the marking — and leaves a trace in the log", async () => {
+    database.recusaDoEmit = { message: "caller_not_authorized_for_org" };
 
-    const criado = await marcarAgendamentoHandler(cliente(), ctx, {
-      event_type_id: TIPO,
-      starts_at: HORARIO,
-      contact_id: CONTATO,
+    const created = await markAppointmentHandler(customer(), ctx, {
+      event_type_id: TYPE,
+      starts_at: SCHEDULE,
+      contact_id: CONTACT,
     });
 
-    expect(criado, "falhar em emitir derrubou um compromisso já gravado").toBeTruthy();
+    expect(created, "falhar em emitir derrubou um compromisso já gravado").toBeTruthy();
     expect(logger.error).toHaveBeenCalledWith(
       "[agenda] gatilho de automação não foi emitido",
       expect.objectContaining({ error: "caller_not_authorized_for_org", organization_id: ORG }),

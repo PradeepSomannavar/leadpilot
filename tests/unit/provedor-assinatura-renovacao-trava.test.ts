@@ -10,54 +10,54 @@ import {
   renovarSeProxima,
 } from "@/lib/ai/pontos/renovacao-da-assinatura";
 
-const FONTE_DA_RENOVACAO = path.join(process.cwd(), "lib/ai/pontos/renovacao-da-assinatura.ts");
-const FONTE_DO_LOGIN = path.join(process.cwd(), "lib/ai/credenciais/login-codex.ts");
-const renovacao = fs.readFileSync(FONTE_DA_RENOVACAO, "utf8");
-const login = fs.readFileSync(FONTE_DO_LOGIN, "utf8");
+const SOURCE_OF_RENOVATION = path.join(process.cwd(), "lib/ai/pontos/renovacao-da-assinatura.ts");
+const SOURCE_DO_LOGIN = path.join(process.cwd(), "lib/ai/credenciais/login-codex.ts");
+const renovation = fs.readFileSync(SOURCE_OF_RENOVATION, "utf8");
+const login = fs.readFileSync(SOURCE_DO_LOGIN, "utf8");
 
-describe("a trava em memória não existe mais — ninguém a usa por engano", () => {
-  it("rotacoesEmCurso, comTravaDeRotacao, chavesRevogadas e renovarComTrava saíram do módulo", () => {
-    expect(renovacao, "a trava de processo voltou — ela não atravessa contêineres").not.toContain(
+describe("the memory lock no longer exists — no one uses it by mistake", () => {
+  it("rotationsEmCurso, comTravaDeRotacao, keysRevoked and renewComTrava have left the module", () => {
+    expect(renovation, "a trava de processo voltou — ela não atravessa contêineres").not.toContain(
       "rotacoesEmCurso",
     );
-    expect(renovacao).not.toContain("comTravaDeRotacao");
-    expect(renovacao).not.toContain("chavesRevogadas");
-    expect(renovacao, "renovarComTrava prometia uma trava que não existe mais").not.toContain(
+    expect(renovation).not.toContain("comTravaDeRotacao");
+    expect(renovation).not.toContain("chavesRevogadas");
+    expect(renovation, "renovarComTrava prometia uma trava que não existe mais").not.toContain(
       "renovarComTrava(",
     );
   });
 
-  it("quem renova usa a trava DO BANCO, que vale em todos os processos", () => {
+  it("Those who renew use the BANK lock, which is valid in all processes", () => {
     expect(login, "a rotação simultânea precisa do UPDATE condicional").toContain(
       "renovarComTravaDeBanco",
     );
   });
 });
 
-describe("a janela de renovação continua sendo a mesma", () => {
-  it("8 dias — e a folga contada inteira ainda não é hora de renovar", () => {
+describe("the renewal window remains the same", () => {
+  it("8 days — and the entire break is not yet time to renew", () => {
     expect(JANELA_DE_RENOVACAO_MS).toBe(8 * 24 * 60 * 60 * 1000);
-    const agora = 1_700_000_000_000;
-    expect(renovacaoProxima(agora + JANELA_DE_RENOVACAO_MS, agora)).toBe(true);
-    expect(renovacaoProxima(agora + JANELA_DE_RENOVACAO_MS + 1, agora)).toBe(false);
+    const now = 1_700_000_000_000;
+    expect(renovacaoProxima(now + JANELA_DE_RENOVACAO_MS, now)).toBe(true);
+    expect(renovacaoProxima(now + JANELA_DE_RENOVACAO_MS + 1, now)).toBe(false);
   });
 
-  it("`expires_at` nulo nunca decide sozinho", () => {
+  it("`expires_at` null never decides alone", () => {
     expect(renovacaoProxima(null)).toBe(false);
   });
 
-  it("renovarSeProxima só chama o provedor quando a janela abriu", async () => {
-    const renovar = vi.fn(async () => ({ access_token: "x", refresh_token: "y", expires_at: null }));
-    expect(await renovarSeProxima({ expiraEm: null, renovar })).toBe(false);
-    expect(renovar).not.toHaveBeenCalled();
+  it("renewSeProxima only calls the provider when the window has opened", async () => {
+    const renew = vi.fn(async () => ({ access_token: "x", refresh_token: "y", expires_at: null }));
+    expect(await renovarSeProxima({ expiraEm: null, renovar: renew })).toBe(false);
+    expect(renew).not.toHaveBeenCalled();
 
-    expect(await renovarSeProxima({ expiraEm: Date.now() + 60 * 60 * 1000, renovar })).toBe(true);
-    expect(renovar).toHaveBeenCalledTimes(1);
+    expect(await renovarSeProxima({ expiraEm: Date.now() + 60 * 60 * 1000, renovar: renew })).toBe(true);
+    expect(renew).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("refresh_token_revoked vira decisão de queda — pelas funções que já existem", () => {
-  it("havendo reserva, a chamada cai na chave da empresa", () => {
+describe("refresh_token_revoked becomes a drop decision — due to functions that already exist", () => {
+  it("If there is a reservation, the call goes to the company's key", () => {
     expect(quedaPorTokenRevogado(true)).toEqual({
       acao: "tentar_reserva",
       provedorDeReserva: "openai",
@@ -65,7 +65,7 @@ describe("refresh_token_revoked vira decisão de queda — pelas funções que j
     });
   });
 
-  it("sem reserva, a conversa passa para um humano — nunca fica calada", () => {
+  it("without reservation, the conversation passes to a human — never silent", () => {
     expect(quedaPorTokenRevogado(false)).toEqual({
       acao: "passar_para_humano",
       motivo: "sem_autorizacao",

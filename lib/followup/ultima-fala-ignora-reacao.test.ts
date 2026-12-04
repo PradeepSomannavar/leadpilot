@@ -3,24 +3,24 @@ import { describe, expect, it } from "vitest";
 
 import { createSupabaseAdminClient } from "@/lib/followup/engine";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function fakeAdmin(tabelas: Record<string, Linha[]>): SupabaseClient {
+function fakeAdmin(tables: Record<string, Row[]>): SupabaseClient {
   return {
-    from(tabela: string) {
-      let linhas = [...(tabelas[tabela] ?? [])];
+    from(table: string) {
+      let rows = [...(tables[table] ?? [])];
       const q = {
         select: () => q,
-        eq: (c: string, v: unknown) => ((linhas = linhas.filter((l) => l[c] === v)), q),
-        neq: (c: string, v: unknown) => ((linhas = linhas.filter((l) => l[c] !== v)), q),
-        in: (c: string, vs: unknown[]) => ((linhas = linhas.filter((l) => vs.includes(l[c]))), q),
-        is: (c: string, v: unknown) => ((linhas = linhas.filter((l) => (l[c] ?? null) === v)), q),
-        gte: (c: string, v: string) => ((linhas = linhas.filter((l) => String(l[c]) >= v)), q),
+        eq: (c: string, v: unknown) => ((rows = rows.filter((l) => l[c] === v)), q),
+        neq: (c: string, v: unknown) => ((rows = rows.filter((l) => l[c] !== v)), q),
+        in: (c: string, vs: unknown[]) => ((rows = rows.filter((l) => vs.includes(l[c]))), q),
+        is: (c: string, v: unknown) => ((rows = rows.filter((l) => (l[c] ?? null) === v)), q),
+        gte: (c: string, v: string) => ((rows = rows.filter((l) => String(l[c]) >= v)), q),
         order: (c: string, o: { ascending: boolean }) => (
-          (linhas = linhas.sort((a, b) => (String(a[c]) < String(b[c]) ? -1 : 1) * (o.ascending ? 1 : -1))), q
+          (rows = rows.sort((a, b) => (String(a[c]) < String(b[c]) ? -1 : 1) * (o.ascending ? 1 : -1))), q
         ),
-        limit: (n: number) => ((linhas = linhas.slice(0, n)), q),
-        maybeSingle: async () => ({ data: linhas[0] ?? null, error: null }),
+        limit: (n: number) => ((rows = rows.slice(0, n)), q),
+        maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
       };
       return q;
     },
@@ -28,7 +28,7 @@ function fakeAdmin(tabelas: Record<string, Linha[]>): SupabaseClient {
 }
 
 describe("createSupabaseAdminClient.loadLastInboundBody", () => {
-  it("devolve o SIM, não o 👍 que veio depois", async () => {
+  it("returns YES rather than later thumbs-up", async () => {
     const base = { organization_id: "org-1", contact_id: "c-1", conversation_id: "conv-1", direction: "inbound" };
     const admin = fakeAdmin({
       contacts: [{ id: "c-1", organization_id: "org-1", phone_number: null }],

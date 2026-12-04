@@ -57,16 +57,16 @@ import { moveLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 import { getAction } from "@/lib/automation/actions";
-// Efeito de import: registra a ação `add_tag` no MESMO mapa que o motor de
-// automação usa. A tag do follow-up é a tag da automação — não uma segunda.
+
+
 import "@/lib/automation/actions/add-tag";
 import { renderizarTextoDeFollowup } from "@/lib/automation/texto-do-followup";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import { quandoDoRetornoVivo, reavaliarDepoisDoRetorno } from "./retorno-segura-o-fluxo";
 import { triggerConfigSchema } from "./api-schemas";
 
-// O teto de ticks do relógio. O número mora em `custo-no-motor.ts` porque a
-// publicação também precisa dele (#2965):
+
+
 const MAX_STEPS = TETO_DE_PASSOS_DO_MOTOR;
 const CLAIM_LEASE_SECONDS = 120;
 const DEFAULT_CLAIM_LIMIT = 20;
@@ -84,7 +84,7 @@ export interface EnrollmentPatch {
   cancel_reason?: string | null;
   completed_at?: string | null;
   updated_at?: string;
-  /** Plano de tempo decidido no acionamento (migration 0144) — escrito uma vez, pela ponte. */
+
   timing_plan?: TimingPlan;
 }
 
@@ -97,41 +97,29 @@ export interface FollowupJobRequest {
     node_id: string;
     source_step_key?: string;
     purpose: "send_message" | "classify" | "plan_timing";
-    /** action (mode 'ai_message') — Task 5.1: repassado ao turno pra virar o bloco de orientação. */
+
     prompt_hint?: string;
-    /**
-     * action (mode 'ai_message') — modelo APROVADO do canal (`meta_templates.id`) que
-     * sai no lugar da IA quando a janela de 24 h da conversa já fechou.
-     */
+
     fallback_template_id?: string;
     /** action (mode 'text') — corpo pronto; o turno envia sem chamar o modelo. */
     fixed_body?: string;
-    /**
-     * action (mode 'text') — #4429: as redações do MESMO passo, na ordem da vez
-     * (a preferida primeiro, que é o `fixed_body`).
-     */
+
     fixed_variacoes?: string[];
-    /**
-     * action (mode 'text') — #2734/#2972: mídia OPCIONAL (imagem, vídeo, áudio ou
-     * documento) por URL.
-     */
+
     fixed_media_url?: string;
     /**
      * action (mode 'template') — id em `message_templates` (texto pronto) OU em
      * `meta_templates` (modelo aprovado do canal, o único que sai com a janela de 24 h …
      */
     template_id?: string;
-    /** action mode `template` — de onde sai cada variável do modelo aprovado. */
+
     template_values?: VariaveisDoModelo;
     volta_index?: number;
     volta_total?: number;
-    /** ai_classify — Task 5.1: classes possíveis + dica opcional pro classificador. */
+
     classes?: string[];
     hint?: string;
-    /**
-     * trigger (purpose 'plan_timing'): TODAS as esperas adaptativas do fluxo, com o
-     * intervalo e a orientação de cada uma.
-     */
+
     waits?: EsperaAdaptativa[];
   };
 }
@@ -140,47 +128,32 @@ export interface FollowupJobRequest {
 export interface AdminClient {
   assertServiceBoundary?(enrollment: EnrollmentRow): Promise<void>;
   assertAgenda?(enrollment:EnrollmentRow):Promise<void>;
-  /**
-   * Até quando um retorno agendado segura esta inscrição (ISO), ou `null` quando
-   * nada a segura. Só fluxo de silêncio — ver `retorno-segura-o-fluxo.ts`.
-   */
+
   retornoQueSeguraOFluxo?(enrollment: EnrollmentRow): Promise<string | null>;
   claimDueEnrollments(limit: number, leaseSeconds: number): Promise<EnrollmentRow[]>;
   loadFlowGraph(orgId: string, versionId: string): Promise<FlowGraph | null>;
-  /**
-   * `pipelineId` recorta a oportunidade ao funil do fluxo — ver
-   * `funilUnicoDasEtapas` (`etapas-citadas.ts`) para o defeito que ele fecha. …
-   */
+
   loadLeadFacts(orgId: string, contactId: string, pipelineId?: string | null): Promise<{
     lead_stage: string | null;
-    /** As duas caixas de marcador, unidas — ver `etiquetas-do-lead.ts` (#4586). */
+
     tags: string[];
     contact_name?: string | null;
     custom_fields?: Record<string, unknown>;
   }>;
-  /**
-   * Os `pipeline_id` das etapas citadas pelo grafo, para `funilUnicoDasEtapas`
-   * eleger um. Opcional como os demais avisos deste adaptador:
-   */
+
   loadFunisDasEtapas?(orgId: string, stageIds: string[]): Promise<(string | null)[]>;
-  /**
-   * Fuso da organização, para a condição por DATA comparar dia de calendário
-   * (`condicao-por-data.ts`).
-   */
+
   loadFusoDaOrganizacao?(orgId: string): Promise<string | null>;
   loadEnrollmentEvents(enrollmentId: string): Promise<EnrollmentEventRef[]>;
-  /**
-   * #2528 — o contexto `{ contact, lead }` do render das mensagens de follow-up
-   * (`lib/automation/template.ts`).
-   */
+
   loadRenderContext?(orgId: string, contactId: string): Promise<Record<string, unknown> | null>;
   /** Latest inbound `messages.body` for the contact (optionally scoped to the enrollment conversation). */
   loadLastInboundBody(
     orgId: string,
     contactId: string,
     conversationId: string | null,
-    /** Só mensagens deste instante em diante — senão o SIM da pergunta anterior casa no próximo `match_reply`. */
-    naoAntesDe?: string | null,
+
+    notBeforeOf?: string | null,
   ): Promise<string | null>;
   /** Inserts the step's audit event; `inserted:false` means idempotency_key already existed (23505 replay). */
   insertEnrollmentEvent(event: {
@@ -195,21 +168,15 @@ export interface AdminClient {
   updateEnrollment(id: string, orgId: string, patch: EnrollmentPatch): Promise<void>;
   loadFlowPointerName(orgId: string, pointerId: string): Promise<string | null>;
   insertDeadInboxItem(item: { organization_id: string; title: string; body: string; ref_id: string }): Promise<void>;
-  /**
-   * Nó `internal_task` (#1540): grava a tarefa no CRM para o contato da
-   * inscrição.
-   */
+
   criarTarefaInterna?(item: {
     organization_id: string;
     contact_id: string;
     enrollment_id: string;
-    /** O config do nó, já validado pelo `flowGraphSchema.parse`. */
+
     config: Extract<FlowNode, { type: "internal_task" }>["config"];
   }): Promise<void>;
-  /**
-   * Nó `move_lead` (#2065): move o card para outra etapa. Mesma razão de
-   * `criarTarefaInterna` — opcional, o tick nunca trava;
-   */
+
   moverLeadNoFunil?(item: {
     organization_id: string;
     contact_id: string;
@@ -226,10 +193,7 @@ export interface AdminClient {
     enrollment_id: string;
     config: Extract<FlowNode, { type: "edit_lead_tag" }>["config"];
   }): Promise<void>;
-  /**
-   * Régua de recuperação de falta esgotada sem resposta — abre um item na
-   * Central referenciando o COMPROMISSO. Opcional: só a produção precisa;
-   */
+
   abrirAvisoRecuperacaoEsgotada?(item: AvisoRecuperacaoEsgotada): Promise<void>;
   persistirRespostaFollowup(input: {
     organization_id: string;
@@ -246,10 +210,7 @@ export interface TickDeps {
 }
 
 export interface TickSummary {
-  /**
-   * Distingue "o claim falhou" de "nada vencido" — os dois produzem
-   * `claimed: 0`, e sem esta marca o segundo esconde o primeiro para sempre.
-   */
+
   claim_falhou?: boolean;
   claimed: number;
   advanced: number;
@@ -258,10 +219,7 @@ export interface TickSummary {
   dead: number;
 }
 
-/**
- * O contato já tem OUTRA inscrição viva: o patch que levaria esta a um status
- * que ocupa vaga foi recusado por `idx_followup_enrollments_one_live`.
- */
+
 export class VagaDoContatoOcupadaError extends Error {
   constructor() {
     super("vaga_do_contato_ocupada");
@@ -269,10 +227,7 @@ export class VagaDoContatoOcupadaError extends Error {
   }
 }
 
-/**
- * Converte o erro do `fn_followup_patch` no erro que o motor sabe tratar.
- * Só o 23505 do índice de vaga vira `VagaDoContatoOcupadaError`:
- */
+
 export function erroDoPatch(error: { code?: string; message: string }): Error {
   if (error.code === "23505" && error.message.includes("idx_followup_enrollments_one_live")) {
     return new VagaDoContatoOcupadaError();
@@ -280,19 +235,13 @@ export function erroDoPatch(error: { code?: string; message: string }): Error {
   return new Error(error.message);
 }
 
-/**
- * De quanto em quanto a dormente volta a tentar enquanto a vaga do contato está
- * ocupada por outro acompanhamento: 1 hora.
- */
+
 export const INTERVALO_DA_VAGA_OCUPADA_MS = 60 * 60 * 1000;
 
-/**
- * Até quando a dormente espera a vaga: 7 dias. Passado o limite a inscrição
- * desiste — COM aviso na Central, porque um cancelamento calado é a forma mais …
- */
+
 export const LIMITE_DA_VAGA_OCUPADA_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** O motivo gravado quando a espera pela vaga estoura o limite. */
+
 export const MOTIVO_DA_VAGA_OCUPADA_DEMAIS = "Another follow-up held the contact for 7 days";
 
 function errorMessage(err: unknown): string {
@@ -305,8 +254,8 @@ function errorMessage(err: unknown): string {
 function eventTypeFor(result: NodeResult): string {
   switch (result.kind) {
     case "advance":
-      // O trigger desistiu de esperar o plano de tempo. Evento PRÓPRIO porque a
-      // consequência é visível pro operador (as esperas do fluxo saem no máximo) …
+
+
       return result.reason === "plan_timeout" ? "timing_plan_desistido" : "node_advanced";
     case "wait":
       return "wait_started";
@@ -358,46 +307,43 @@ function eventPayload(result: NodeResult): Record<string, unknown> {
  * O texto do passo com `{{volta}}`/`{{voltas}}` — e, quando o chamador manda o
  * contexto do contato e do negócio (#2528), com `{{nome}}`, `{{primeiro_nome}}` …
  */
-function interpolarVolta(
+function interpolateReturn(
   texto: string,
   events: EnrollmentEventRef[],
-  contexto?: Record<string, unknown> | null,
+  contextLocal?: Record<string, unknown> | null,
 ): string {
   const volta = latestRepeatIndex(events);
-  const comVolta = volta
+  const withReturn = volta
     ? texto.replaceAll("{{volta}}", String(volta.index)).replaceAll("{{voltas}}", String(volta.total))
     : texto;
-  return contexto ? renderizarTextoDeFollowup(comVolta, contexto) : comVolta;
+  return contextLocal ? renderizarTextoDeFollowup(withReturn, contextLocal) : withReturn;
 }
 
-/**
- * Campos extras do payload do job por tipo de nó (Task 5.1) — o turno do
- * agent-engine precisa da orientação do PRÓPRIO nó pinado (prompt_hint da …
- */
+
 function turnPayloadExtras(
   node: FlowNode,
   smartWaits: EsperaAdaptativa[],
   events: EnrollmentEventRef[] = [],
-  contexto?: Record<string, unknown> | null,
-  /** #4429 — o contato, semente estável do ponto de partida da rotação. */
-  semente?: string,
+  contextLocal2?: Record<string, unknown> | null,
+
+  seed?: string,
 ): Partial<FollowupJobRequest["payload"]> {
   if (node.type === "action" && node.config.mode === "ai_message") {
     return {
-      prompt_hint: interpolarVolta(node.config.prompt_hint, events),
+      prompt_hint: interpolateReturn(node.config.prompt_hint, events),
       ...(node.config.fallback_template_id ? { fallback_template_id: node.config.fallback_template_id } : {}),
     };
   }
   if (node.type === "action" && node.config.mode === "text") {
-    // #4429 — QUAL REDAÇÃO SAI, ESCOLHIDO AQUI. O texto do passo deixou de ser
-    // um só:
-    const redacoes = redacoesDoPasso(node.config);
-    // A LISTA inteira vai no job, na ordem da vez (a preferida primeiro).
-    const ordem = redacoesNaOrdemDaVez(redacoes, semente ?? "", enviosJaFeitos(events));
+
+
+    const wordings = redacoesDoPasso(node.config);
+
+    const orderLocal = redacoesNaOrdemDaVez(wordings, seed ?? "", enviosJaFeitos(events));
     return {
-      fixed_body: interpolarVolta(ordem[0]!, events, contexto),
-      ...(ordem.length > 1
-        ? { fixed_variacoes: ordem.map((redacao) => interpolarVolta(redacao, events, contexto)) }
+      fixed_body: interpolateReturn(orderLocal[0]!, events, contextLocal2),
+      ...(orderLocal.length > 1
+        ? { fixed_variacoes: orderLocal.map((wording) => interpolateReturn(wording, events, contextLocal2)) }
         : {}),
       ...(node.config.media_url ? { fixed_media_url: node.config.media_url } : {}),
     };
@@ -414,8 +360,8 @@ function turnPayloadExtras(
     return { classes: node.config.classes, ...(node.config.hint !== undefined ? { hint: node.config.hint } : {}) };
   }
   if (node.type === "trigger") {
-    // As esperas vêm do GRAFO PINADO, não do nó — o trigger não as conhece, e é
-    // o grafo que manda (o payload do modelo nunca decide o intervalo).
+
+
     return { waits: smartWaits };
   }
   return {};
@@ -430,8 +376,8 @@ async function markDead(
 ): Promise<void> {
   const sanitized = errorMessage(reason);
 
-  // Ordem deliberada: inbox ANTES do status='dead'. Se cair no meio (crash /
-  // DB soluço entre as duas escritas), o enrollment continua com status …
+
+
   const flowName = (await db.loadFlowPointerName(enrollment.organization_id, enrollment.pointer_id)) ?? enrollment.pointer_id;
   await db.insertDeadInboxItem({
     organization_id: enrollment.organization_id,
@@ -478,34 +424,34 @@ async function applyHandlerFailure(
   });
 }
 
-/** O instante em que a espera pela vaga começou. */
-function isoDoAdiamento(evento: EnrollmentEventRef | undefined, agora: Date): string {
-  const desde = evento?.payload?.desde;
-  if (typeof desde === "string" && !Number.isNaN(Date.parse(desde))) return desde;
+
+function deferralIso(evento: EnrollmentEventRef | undefined, agora: Date): string {
+  const since = evento?.payload?.desde;
+  if (typeof since === "string" && !Number.isNaN(Date.parse(since))) return since;
   return agora.toISOString();
 }
 
-/** A dormente acordou e outra inscrição já ocupa a vaga do contato: ela ADIA. */
-async function adiarPelaVagaOcupada(
+
+async function deferBySlotOccupied(
   deps: Pick<TickDeps, "db" | "clock">,
   enrollment: EnrollmentRow,
 ): Promise<void> {
   const { db, clock } = deps;
   const agora = clock();
   const chave = `${enrollment.current_node_id}:${enrollment.steps_taken}:vaga_ocupada`;
-  const reavaliarEm = new Date(agora.getTime() + INTERVALO_DA_VAGA_OCUPADA_MS);
+  const reevaluateIn = new Date(agora.getTime() + INTERVALO_DA_VAGA_OCUPADA_MS);
 
-  // O `desde` mora no EVENTO, não no banco: quem mede a espera é a trilha, e
-  // ela é a única que sabe desde quando a espera começou.
-  const eventos = await db.loadEnrollmentEvents(enrollment.id);
-  const anterior = eventos.find(
+
+
+  const eventsLocal = await db.loadEnrollmentEvents(enrollment.id);
+  const previous = eventsLocal.find(
     (e) => e.node_id === enrollment.current_node_id && e.idempotency_key === chave,
   );
-  const desdeISO = isoDoAdiamento(anterior, agora);
-  const esperouMs = agora.getTime() - Date.parse(desdeISO);
+  const sinceISO = deferralIso(previous, agora);
+  const waitedMs = agora.getTime() - Date.parse(sinceISO);
 
-  if (esperouMs >= LIMITE_DA_VAGA_OCUPADA_MS) {
-    // ⚠️ A ESPERA LONGA MORRE AQUI, E NÃO PODE MORRER CALADA.
+  if (waitedMs >= LIMITE_DA_VAGA_OCUPADA_MS) {
+
     const nome =
       (await db.loadFlowPointerName(enrollment.organization_id, enrollment.pointer_id)) ??
       enrollment.pointer_id;
@@ -521,7 +467,7 @@ async function adiarPelaVagaOcupada(
       enrollment_id: enrollment.id,
       node_id: enrollment.current_node_id,
       event_type: "gave_up_taken_slot",
-      payload: { desde: desdeISO, reavaliar_em: reavaliarEm.toISOString() },
+      payload: { desde: sinceISO, reavaliar_em: reevaluateIn.toISOString() },
       idempotency_key: `${chave}:desistiu`,
     });
     await db.updateEnrollment(enrollment.id, enrollment.organization_id, {
@@ -535,18 +481,18 @@ async function adiarPelaVagaOcupada(
     return;
   }
 
-  // O evento é o ÚNICO registro da espera. A chave é a trava: o insert repetido
-  // é ignorado, então o segundo adiamento não repete a linha — e o `desde` que …
+
+
   await db.insertEnrollmentEvent({
     organization_id: enrollment.organization_id,
     enrollment_id: enrollment.id,
     node_id: enrollment.current_node_id,
     event_type: "waiting_for_taken_slot",
-    payload: { desde: desdeISO, reavaliar_em: reavaliarEm.toISOString() },
+    payload: { desde: sinceISO, reavaliar_em: reevaluateIn.toISOString() },
     idempotency_key: chave,
   });
   await db.updateEnrollment(enrollment.id, enrollment.organization_id, {
-    next_eval_at: reavaliarEm.toISOString(),
+    next_eval_at: reevaluateIn.toISOString(),
     claimed_until: null,
     updated_at: agora.toISOString(),
   });
@@ -568,8 +514,8 @@ async function applyResult(
   summary: TickSummary,
   smartWaits: EsperaAdaptativa[] = [],
   events: EnrollmentEventRef[] = [],
-  respostaParaGravar: string | null = null,
-  contexto?: Record<string, unknown> | null,
+  replyForRecord: string | null = null,
+  contextLocal3?: Record<string, unknown> | null,
 ): Promise<void> {
   const { db, clock, enqueueJob } = deps;
   await db.assertServiceBoundary?.(enrollment);
@@ -610,8 +556,8 @@ async function applyResult(
         config: node.config,
       });
     } catch (err) {
-      // Falha de gravação não pode reverter o avanço (o enrollment avançaria
-      // de novo no tick seguinte e tentaria a MESMA tarefa — a trava é o …
+
+
       logger.warn("followup_internal_task_failed", {
         organization_id: enrollment.organization_id,
         enrollment_id: enrollment.id,
@@ -638,8 +584,8 @@ async function applyResult(
         node_id: node.id,
         error: err instanceof Error ? err.message : String(err),
       });
-      // A recusa vira linha na trilha da inscrição — quem montou o fluxo vê o
-      // card parado onde o fluxo diz que andou.
+
+
       try {
         await db.insertEnrollmentEvent({
           organization_id: enrollment.organization_id,
@@ -652,12 +598,12 @@ async function applyResult(
           },
           idempotency_key: `${idemKey}:falha`,
         });
-      } catch (registroErr) {
+      } catch (recordErr) {
         logger.warn("followup_move_lead_failed_event_failed", {
           organization_id: enrollment.organization_id,
           enrollment_id: enrollment.id,
           node_id: node.id,
-          error: registroErr instanceof Error ? registroErr.message : String(registroErr),
+          error: recordErr instanceof Error ? recordErr.message : String(recordErr),
         });
       }
     }
@@ -683,8 +629,8 @@ async function applyResult(
   // Corrida clássica: completeTurn grava `action_sent` com a chave N:steps e
   // avança;
   if (isReplay) {
-    const frescos = await db.loadEnrollmentEvents(enrollment.id);
-    const prior = frescos.find((e) => e.idempotency_key === idemKey);
+    const fresh = await db.loadEnrollmentEvents(enrollment.id);
+    const prior = fresh.find((e) => e.idempotency_key === idemKey);
     if (prior?.event_type && prior.event_type !== wantedType) {
       // Evento do passo gravado; o update da inscrição pode ter se perdido.
       // `wait_started` é o irmão do `action_sent`:
@@ -733,8 +679,8 @@ async function applyResult(
     case "enqueue_turn": {
       patch.current_node_id = enrollment.current_node_id;
       patch.status = result.wake_status;
-      // node.type narrado (union discriminada de FlowNode) — sem cast: dentro
-      // do `if`, node.config já é o config do ai_classify de verdade.
+
+
       const graceMs =
         node.type === "ai_classify" || node.type === "match_reply"
           ? node.config.grace_timeout_ms
@@ -751,7 +697,7 @@ async function applyResult(
             node_id: node.id,
             source_step_key: idemKey,
             purpose: result.purpose,
-            ...turnPayloadExtras(node, smartWaits, events, contexto, enrollment.contact_id),
+            ...turnPayloadExtras(node, smartWaits, events, contextLocal3, enrollment.contact_id),
             ...(result.fixed_body ? { fixed_body: result.fixed_body } : {}),
           },
         });
@@ -768,11 +714,11 @@ async function applyResult(
       break;
   }
 
-  // Aviso ANTES do `status='completed'`, mesma ordem (e mesma razão) de
-  // `markDead`:
-  const avisoEsgotada = avisoDeRecuperacaoEsgotada(enrollment, result, isReplay);
-  if (avisoEsgotada) {
-    await db.abrirAvisoRecuperacaoEsgotada?.(avisoEsgotada);
+
+
+  const noticeExhausted = avisoDeRecuperacaoEsgotada(enrollment, result, isReplay);
+  if (noticeExhausted) {
+    await db.abrirAvisoRecuperacaoEsgotada?.(noticeExhausted);
   }
 
   await db.updateEnrollment(enrollment.id, enrollment.organization_id, patch);
@@ -780,11 +726,11 @@ async function applyResult(
   if (
     result.kind === "advance" &&
     !isReplay &&
-    respostaParaGravar &&
+    replyForRecord &&
     node.type === "match_reply" &&
     node.config.save_to &&
     (node.config.if_exists ?? "overwrite") !== "skip" &&
-    !((node.config.if_exists ?? "overwrite") === "confirm" && ehConfirmacao(respostaParaGravar))
+    !((node.config.if_exists ?? "overwrite") === "confirm" && ehConfirmacao(replyForRecord))
   ) {
     try {
       await db.assertServiceBoundary?.(enrollment);
@@ -792,7 +738,7 @@ async function applyResult(
         organization_id: enrollment.organization_id,
         contact_id: enrollment.contact_id,
         save_to: interpolarDestino(node.config.save_to, events),
-        value: respostaParaGravar,
+        value: replyForRecord,
       });
     } catch (err) {
       logger.warn("followup: gravar resposta falhou; o fluxo já avançou", {
@@ -827,16 +773,13 @@ export async function avancarEnrollmentAtivo(
   await processEnrollment(deps, enrollment, summary);
 }
 
-/**
- * O TEXTO DO MOTIVO, POR CAUSA. As duas guardas acima lançam o MESMO
- * `StaleServiceBoundaryError` — `assertServiceBoundary` quando o atendimento …
- */
-const MOTIVO_DA_FRONTEIRA_VENCIDA = {
+
+const REASON_FROM_BOUNDARY_EXPIRED = {
   curto: "Conversation closed or replaced",
   explica: "the conversation that started it was closed or replaced",
 } as const;
 
-const MOTIVO_DA_AGENDA_VENCIDA = {
+const REASON_FROM_CALENDAR_EXPIRED = {
   curto: "Follow-up schedule expired",
   explica: "the follow-up schedule is no longer valid",
 } as const;
@@ -848,17 +791,17 @@ async function processEnrollment(
   inboundBodyOverride?: string,
 ): Promise<void> {
   const { db, clock } = deps;
-  // O despertar do `dormente` não é um efeito (nada é enviado aqui):
-  let guarda: "fronteira" | "agenda" = "fronteira";
+
+  let guard: "fronteira" | "agenda" = "fronteira";
   try {
     await db.assertServiceBoundary?.(enrollment);
     if (enrollment.status !== "dormente") {
-      guarda = "agenda";
+      guard = "agenda";
       try {
         await db.assertAgenda?.(enrollment);
-      } catch (agendaErr) {
-        // #3813 — escolha do FLUXO em `nao_enviar`: a agenda não segura o PASSO.
-        if (!(agendaErr instanceof AgendaPuladoError)) throw agendaErr;
+      } catch (calendarErr) {
+
+        if (!(calendarErr instanceof AgendaPuladoError)) throw calendarErr;
       }
     }
   } catch (error) {
@@ -868,8 +811,8 @@ async function processEnrollment(
       return;
     }
     if (!(error instanceof StaleServiceBoundaryError)) throw error;
-    // ⚠️ A ESPERA LONGA MORRE AQUI, E NÃO PODE MORRER CALADA.
-    const causa = guarda === "agenda" ? MOTIVO_DA_AGENDA_VENCIDA : MOTIVO_DA_FRONTEIRA_VENCIDA;
+
+    const cause = guard === "agenda" ? REASON_FROM_CALENDAR_EXPIRED : REASON_FROM_BOUNDARY_EXPIRED;
     if (enrollment.status === "dormente") {
       const nome =
         (await db.loadFlowPointerName(enrollment.organization_id, enrollment.pointer_id)) ??
@@ -878,28 +821,28 @@ async function processEnrollment(
         organization_id: enrollment.organization_id,
         title: "A scheduled follow-up couldn't be sent",
         body:
-          `The flow "${nome}" was waiting for the follow-up date, but ${causa.explica} in the middle of the wait, and the sending was canceled (enrollment ${enrollment.id}). Reach the contact another way if it still makes sense.`,
+          `The flow "${nome}" was waiting for the follow-up date, but ${cause.explica} in the middle of the wait, and the sending was canceled (enrollment ${enrollment.id}). Reach the contact another way if it still makes sense.`,
         ref_id: enrollment.id,
       });
     }
-    await db.updateEnrollment(enrollment.id, enrollment.organization_id, { status: "cancelled", cancel_reason: causa.curto, claimed_until: null, completed_at: clock().toISOString() });
+    await db.updateEnrollment(enrollment.id, enrollment.organization_id, { status: "cancelled", cancel_reason: cause.curto, claimed_until: null, completed_at: clock().toISOString() });
     return;
   }
 
-  // O RETORNO AGENDADO FALA PRIMEIRO. Com um "te escrevo no dia 30" a caminho, o
-  // fluxo de silêncio não insiste por cima:
+
+
   if (inboundBodyOverride === undefined) {
-    const seguraAte = await db.retornoQueSeguraOFluxo?.(enrollment);
-    if (seguraAte) {
+    const holdsUntil = await db.retornoQueSeguraOFluxo?.(enrollment);
+    if (holdsUntil) {
       await db.insertEnrollmentEvent({
         organization_id: enrollment.organization_id,
         enrollment_id: enrollment.id,
         node_id: enrollment.current_node_id,
         event_type: "held_by_return",
-        payload: { next_eval_at: seguraAte },
-        idempotency_key: `${enrollment.current_node_id}:${enrollment.steps_taken}:retorno:${seguraAte}`,
+        payload: { next_eval_at: holdsUntil },
+        idempotency_key: `${enrollment.current_node_id}:${enrollment.steps_taken}:retorno:${holdsUntil}`,
       });
-      await db.updateEnrollment(enrollment.id, enrollment.organization_id, { next_eval_at: seguraAte, claimed_until: null });
+      await db.updateEnrollment(enrollment.id, enrollment.organization_id, { next_eval_at: holdsUntil, claimed_until: null });
       return;
     }
   }
@@ -920,40 +863,40 @@ async function processEnrollment(
     return;
   }
 
-  // O FUNIL DO FLUXO, antes dos fatos do lead. Só consulta quando o grafo
-  // CITA etapa — fluxo que só manda mensagem não paga a leitura.
-  const etapasDoGrafo = idsDeEtapaCitados(graph.nodes);
-  const funilDoFluxo =
-    etapasDoGrafo.length > 0 && db.loadFunisDasEtapas
-      ? funilUnicoDasEtapas(await db.loadFunisDasEtapas(enrollment.organization_id, etapasDoGrafo))
+
+
+  const stagesOfGraph = idsDeEtapaCitados(graph.nodes);
+  const pipelineOfFlow =
+    stagesOfGraph.length > 0 && db.loadFunisDasEtapas
+      ? funilUnicoDasEtapas(await db.loadFunisDasEtapas(enrollment.organization_id, stagesOfGraph))
       : null;
   const leadRow = await db.loadLeadFacts(
     enrollment.organization_id,
     enrollment.contact_id,
-    funilDoFluxo,
+    pipelineOfFlow,
   );
-  // O FUSO só é lido quando o grafo PERGUNTA por data: comparar dia de
-  // calendário em UTC adiantaria o disparo em três horas num fuso a oeste, e …
-  const temRegraDeData = graph.nodes.some(
+
+
+  const hasRuleOfData = graph.nodes.some(
     (n) => n.type === "condition" && n.config.checks.some((c) => c.field === "lead_date"),
   );
-  // A espera com horário (`ate_o_horario`) também pergunta pelo relógio da
-  // organização:
-  const temEsperaComHorario = graph.nodes.some(
+
+
+  const hasWaitWithTime = graph.nodes.some(
     (n) => n.type === "wait" && n.config.mode === "fixed" && n.config.ate_o_horario !== undefined,
   );
-  const fusoDaOrg =
-    (temRegraDeData || temEsperaComHorario) && db.loadFusoDaOrganizacao
+  const timeZoneFromOrg =
+    (hasRuleOfData || hasWaitWithTime) && db.loadFusoDaOrganizacao
       ? await db.loadFusoDaOrganizacao(enrollment.organization_id)
       : null;
 
   const lead: LeadFacts = {
-    fuso: fusoDaOrg,
+    fuso: timeZoneFromOrg,
     lead_stage: leadRow.lead_stage,
     tags: leadRow.tags,
     steps_taken: enrollment.steps_taken,
-    // Preenchido LOGO ABAIXO, depois que os eventos forem lidos: o desfecho do
-    // passo anterior é dado que mora nos eventos, não na linha do lead.
+
+
     last_outcome: null,
     contact_name: leadRow.contact_name ?? null,
     custom_fields: leadRow.custom_fields,
@@ -968,13 +911,13 @@ async function processEnrollment(
   let planRecheckCount: number | undefined;
   let repeatTaken: number | undefined;
   let repeatTotal: number | null | undefined;
-  let matchReplyOcupado = false;
+  let matchReplyOccupied = false;
   let events: EnrollmentEventRef[] = [];
 
   const smartWaits = node.type === "trigger" ? coletarEsperasAdaptativas(graph.nodes) : [];
-  const vaiPlanejar = smartWaits.length > 0 && (enrollment.timing_plan ?? null) === null;
-  const precisaEventos =
-    vaiPlanejar ||
+  const willPlan = smartWaits.length > 0 && (enrollment.timing_plan ?? null) === null;
+  const needsEvents =
+    willPlan ||
     node.type === "wait" ||
     node.type === "ai_classify" ||
     node.type === "match_reply" ||
@@ -984,7 +927,7 @@ async function processEnrollment(
     // passo anterior mora nos eventos (evento `ai_classified`), e sem lê-los o …
     node.type === "condition";
 
-  if (precisaEventos) {
+  if (needsEvents) {
     events = await db.loadEnrollmentEvents(enrollment.id);
   }
 
@@ -992,32 +935,32 @@ async function processEnrollment(
     lead.last_outcome = ultimoDesfechoDe(events);
   }
 
-  if (vaiPlanejar) {
+  if (willPlan) {
     planEnqueued = resolveWaitPhase(events, node.id, enrollment.steps_taken);
     planRecheckCount = events.filter((e) => e.node_id === node.id).length;
   }
 
   if (node.type === "wait" || node.type === "ai_classify" || node.type === "match_reply" || node.type === "action") {
     waitElapsed = resolveWaitPhase(events, node.id, enrollment.steps_taken);
-    // match_reply de captação: a confirmação já enfileirou um evento neste nó.
+
     if (node.type === "match_reply") {
-      matchReplyOcupado = occupancyEventCount(events, node.id) > 0;
+      matchReplyOccupied = occupancyEventCount(events, node.id) > 0;
     }
     if (node.type === "ai_classify" || node.type === "match_reply" || node.type === "wait") {
       const wakeKey = `${node.id}:${enrollment.steps_taken}:wake`;
       wokeEarly = events.some((e) => e.node_id === node.id && e.idempotency_key === wakeKey);
     }
     if (node.type === "action") {
-      // Turno descartado pela suspensão: a estadia RETOMA com um turno novo.
+
       actionEnqueued = waitElapsed && !turnoDaAcaoDescartado(events, node.id);
-      // NÃO é `occupancyEventCount`: o dead-man mede ociosidade DESDE A ÚLTIMA
-      // prova de vida do turno, e um adiamento de janela é prova de vida.
+
+
       actionRecheckCount = rechecksOciososDaAcao(events, node.id);
       actionCompleted = actionTurnCompleted(events, node.id);
     }
   }
-  const textoInbound = inboundBodyOverride?.trim() ?? "";
-  if (textoInbound && (node.type === "match_reply" || node.type === "wait")) {
+  const textInbound = inboundBodyOverride?.trim() ?? "";
+  if (textInbound && (node.type === "match_reply" || node.type === "wait")) {
     wokeEarly = true;
   }
 
@@ -1027,10 +970,10 @@ async function processEnrollment(
   }
 
   let lastInboundBody: string | undefined;
-  if (textoInbound && node.type === "match_reply") {
-    lastInboundBody = textoInbound;
+  if (textInbound && node.type === "match_reply") {
+    lastInboundBody = textInbound;
   } else if (
-    (node.type === "match_reply" && (wokeEarly || waitElapsed || matchReplyOcupado)) ||
+    (node.type === "match_reply" && (wokeEarly || waitElapsed || matchReplyOccupied)) ||
     (node.type === "repeat" && repeatTotal == null)
   ) {
     // Sempre no contato inteiro: a captação e o WhatsApp podem ser conversas
@@ -1050,7 +993,7 @@ async function processEnrollment(
   }
 
   const nextAlways = selectEdge(graph.edges, node.id, { type: "always" });
-  const proximo = nextAlways ? (graph.nodes.find((n) => n.id === nextAlways.target) ?? null) : null;
+  const next = nextAlways ? (graph.nodes.find((n) => n.id === nextAlways.target) ?? null) : null;
 
   let result = processNode({
     node,
@@ -1069,35 +1012,35 @@ async function processEnrollment(
     planRecheckCount,
     repeatTaken,
     repeatTotal,
-    proximo,
+    proximo: next,
   });
-  // A CONDIÇÃO É REAVALIADA AQUI, no instante do envio — ver
-  // `condicao-antes-do-envio.ts`.
+
+
   if (result.kind === "enqueue_turn" && result.purpose === "send_message" && node.type === "action") {
-    const desvio = desvioAntesDoEnvio(graph.nodes, graph.edges, node.id, lead, clock());
-    if (desvio) {
+    const detour = desvioAntesDoEnvio(graph.nodes, graph.edges, node.id, lead, clock());
+    if (detour) {
       await db.insertEnrollmentEvent({
         organization_id: enrollment.organization_id,
         enrollment_id: enrollment.id,
         node_id: node.id,
         event_type: "condition_revalidated",
-        payload: { esperado: desvio.esperado, agora: desvio.agora, proximo: desvio.proximo },
+        payload: { esperado: detour.esperado, agora: detour.agora, proximo: detour.proximo },
         idempotency_key: `${node.id}:${enrollment.steps_taken}:revalidado`,
       });
       logger.info("followup: condição deixou de valer no instante do envio — não enviou", {
         organization_id: enrollment.organization_id,
         enrollment_id: enrollment.id,
         node_id: node.id,
-        esperado: desvio.esperado,
-        agora: desvio.agora,
+        esperado: detour.esperado,
+        agora: detour.agora,
       });
-      result = { kind: "advance", next_node_id: desvio.proximo, next_eval_at: clock() };
+      result = { kind: "advance", next_node_id: detour.proximo, next_eval_at: clock() };
     }
   }
 
-  // #2528 — O TEXTO FIXO VAI COM OS DADOS DE QUEM RECEBE. O render é no
-  // ENFILEIRAMENTE (e não no envio) porque são dois caminhos que mandam este …
-  const contexto =
+
+
+  const contextLocal4 =
     result.kind === "enqueue_turn" && node.type === "action" && node.config.mode === "text"
       ? await db.loadRenderContext?.(enrollment.organization_id, enrollment.contact_id)
       : null;
@@ -1111,7 +1054,7 @@ async function processEnrollment(
     smartWaits,
     events,
     node.type === "match_reply" && wokeEarly ? (lastInboundBody ?? "").trim() || null : null,
-    contexto,
+    contextLocal4,
   );
 }
 
@@ -1122,8 +1065,8 @@ export async function runFollowupTick(deps: TickDeps, opts?: { limit?: number })
   try {
     claimed = await deps.db.claimDueEnrollments(opts?.limit ?? DEFAULT_CLAIM_LIMIT, CLAIM_LEASE_SECONDS);
   } catch (err) {
-    // Claim falhando é infra (DB fora do ar) — o tick seguinte tenta de novo, e
-    // NUNCA lança: derrubar o worker por isso pararia todos os follow-ups.
+
+
     logger.error("followup: claim falhou — tick sem enrollments, NAO e 'nada vencido'", {
       erro: err instanceof Error ? err.message : String(err),
     });
@@ -1137,13 +1080,13 @@ export async function runFollowupTick(deps: TickDeps, opts?: { limit?: number })
       await processEnrollment(deps, enrollment, summary);
     } catch (err) {
       try {
-        // A dormente que acorda com a vaga tomada não FALHOU: ADIA (ver
-        // `adiarPelaVagaOcupada`).
+
+
         if (err instanceof VagaDoContatoOcupadaError && enrollment.status === "dormente") {
-          await adiarPelaVagaOcupada(deps, enrollment);
+          await deferBySlotOccupied(deps, enrollment);
           continue;
         }
-        // Nunca deixa uma falha de UM enrollment derrubar o tick inteiro.
+
         await applyHandlerFailure(deps, enrollment, errorMessage(err), summary);
       } catch {
         // Até a escrita de falha falhou (DB fora do ar no meio do tick) — o
@@ -1171,15 +1114,15 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
         .eq("id", enrollment.pointer_id)
         .maybeSingle();
       if (error) throw new Error(`pointer_query_failed: ${error.message}`);
-      const gatilho = triggerConfigSchema.safeParse((data as { trigger_config?: unknown } | null)?.trigger_config);
-      if (!gatilho.success || gatilho.data.kind !== "silence") return null;
-      return reavaliarDepoisDoRetorno(quando, gatilho.data.params.threshold_minutes);
+      const trigger = triggerConfigSchema.safeParse((data as { trigger_config?: unknown } | null)?.trigger_config);
+      if (!trigger.success || trigger.data.kind !== "silence") return null;
+      return reavaliarDepoisDoRetorno(quando, trigger.data.params.threshold_minutes);
     },
     async assertAgenda(enrollment){
-      // #3813 — A ESCOLHA DO FLUXO VALE TAMBÉM NO TICK. Sem esta leitura o
-      // motor usava o padrão (`adiar`) e segurava TODO passo de quem tem …
-      const escolha = await escolhaDoFluxo(admin, enrollment.organization_id, enrollment.id);
-      await assertAgendaEffectSupabase(admin,{organizationId:enrollment.organization_id,contactId:enrollment.contact_id,enrollmentId:enrollment.id,nodeId:enrollment.current_node_id,escolhaNoEnvio:escolha});
+
+
+      const selection = await escolhaDoFluxo(admin, enrollment.organization_id, enrollment.id);
+      await assertAgendaEffectSupabase(admin,{organizationId:enrollment.organization_id,contactId:enrollment.contact_id,enrollmentId:enrollment.id,nodeId:enrollment.current_node_id,escolhaNoEnvio:selection});
     },
     async claimDueEnrollments(limit, leaseSeconds) {
       const { data, error } = await admin.rpc("fn_claim_due_followup_enrollments", {
@@ -1207,8 +1150,8 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
         .select("timezone")
         .eq("id", orgId)
         .maybeSingle();
-      // Falha ABERTA: `condicao-por-data` cai no fuso padrão do produto, e o
-      // pior que acontece é a comparação de dia usar America/Sao_Paulo.
+
+
       if (error) {
         logger.warn("followup: fuso da organização não lido; a regra de data usa o padrão", {
           organization_id: orgId,
@@ -1229,15 +1172,15 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
       return (data ?? []).map((r: { pipeline_id: string | null }) => r.pipeline_id);
     },
     async loadLeadFacts(orgId, contactId, pipelineId) {
-      // O recorte por funil entra ANTES do `order`: com dois cards do mesmo
-      // contato, quem decide não pode ser quem mudou por último.
-      const doContato = admin
+
+
+      const ofContact = admin
         .from("crm_leads")
         .select("stage_id, tags, custom_fields")
         .eq("organization_id", orgId)
         .eq("contact_id", contactId);
       const [{ data: lead, error: leadErr }, { data: contact, error: contactErr }] = await Promise.all([
-        (pipelineId ? doContato.eq("pipeline_id", pipelineId) : doContato)
+        (pipelineId ? ofContact.eq("pipeline_id", pipelineId) : ofContact)
           .order("updated_at", { ascending: false })
           .limit(1)
           .maybeSingle(),
@@ -1251,17 +1194,14 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
           : {};
       return {
         lead_stage: lead?.stage_id ?? null,
-        // #4586 — as duas caixas. A campanha de prospecção grava a etiqueta do
-        // nicho no CONTATO;
+
+
         tags: etiquetasDoLead(lead?.tags, contact?.tags),
         contact_name: contact?.name ?? null,
         custom_fields: custom,
       };
     },
-    /**
-     * #2528 — contexto do render das mensagens de follow-up. Linhas INTEIRAS
-     * (`*`), porque o renderizador resolve caminho (`{{contact.email}}` …
-     */
+
     async loadRenderContext(orgId, contactId) {
       const [{ data: lead, error: leadErr }, { data: contact, error: contactErr }] = await Promise.all([
         admin
@@ -1276,12 +1216,12 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
       ]);
       if (leadErr) throw new Error(leadErr.message);
       if (contactErr) throw new Error(contactErr.message);
-      const contexto: Record<string, unknown> = {};
-      if (contact) contexto.contact = contact;
-      if (lead) contexto.lead = lead;
-      return contexto;
+      const contextLocal5: Record<string, unknown> = {};
+      if (contact) contextLocal5.contact = contact;
+      if (lead) contextLocal5.lead = lead;
+      return contextLocal5;
     },
-    async loadLastInboundBody(orgId, contactId, conversationId, naoAntesDe) {
+    async loadLastInboundBody(orgId, contactId, conversationId, notBeforeOfLocal) {
       const ids = await idsDoContatoEGemeos(admin, orgId, contactId);
       let q = admin
         .from("messages")
@@ -1292,7 +1232,7 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
         // #2815: a reação (👍) é inbound sem `body` — se contasse, esconderia o "SIM" que ela segue.
         .neq("type", "reaction");
       if (conversationId) q = q.eq("conversation_id", conversationId);
-      if (naoAntesDe) q = q.gte("sent_at", naoAntesDe);
+      if (notBeforeOfLocal) q = q.gte("sent_at", notBeforeOfLocal);
       const { data, error } = await q.order("sent_at", { ascending: false }).limit(1).maybeSingle();
       if (error) throw new Error(error.message);
       return typeof data?.body === "string" ? data.body : null;
@@ -1360,8 +1300,8 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
       if (error) throw new Error(error.message);
     },
     async criarTarefaInterna(item) {
-      // O negócio NÃO vem na inscrição (migration 0054 guarda o contato), então
-      // ele é resolvido aqui do mesmo jeito que `loadLeadFacts` resolve:
+
+
       const { data: lead, error: leadErr } = await admin
         .from("crm_leads")
         .select("id")
@@ -1391,32 +1331,29 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
         });
       }
     },
-    /**
-     * #2065 — nó `move_lead`: move o card para outra etapa REUSANDO o escritor
-     * de etapa da casa, `moveLeadHandler` — o mesmo que usam o board, o lote …
-     */
+
     async moverLeadNoFunil(item) {
-      const { data: etapa, error: etapaErr } = await admin
+      const { data: stage, error: stageErr } = await admin
         .from("crm_stages")
         .select("pipeline_id")
         .eq("organization_id", item.organization_id)
         .eq("id", item.config.stage_id)
         .maybeSingle();
-      if (etapaErr) throw new Error(etapaErr.message);
-      if (!etapa) throw new Error("etapa_destino_inexistente");
+      if (stageErr) throw new Error(stageErr.message);
+      if (!stage) throw new Error("etapa_destino_inexistente");
 
       const { data: lead, error } = await admin
         .from("crm_leads")
         .select("id")
         .eq("organization_id", item.organization_id)
         .eq("contact_id", item.contact_id)
-        .eq("pipeline_id", etapa.pipeline_id)
+        .eq("pipeline_id", stage.pipeline_id)
         .order("updated_at", { ascending: false })
         .limit(1)
         .maybeSingle();
       if (error) throw new Error(error.message);
       if (!lead) {
-        // Contato sem negócio neste funil não tem card para mover — não é defeito do fluxo.
+
         logger.warn("followup_move_lead_skipped", {
           organization_id: item.organization_id,
           enrollment_id: item.enrollment_id,
@@ -1429,8 +1366,8 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
         actor: { type: "webhook_source", id: `followup:${item.enrollment_id}` },
         requestId: `followup:${item.enrollment_id}`,
       };
-      // O motivo da perda viaja junto quando quem montou o fluxo escolheu um —
-      // sem ele a etapa de perda recusa com 422 e o publish já barrou antes. …
+
+
       const motivo = item.config.lost_reason?.trim();
       await moveLeadHandler(
         admin,
@@ -1458,15 +1395,15 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
       if (lead) {
         context.lead = lead;
       } else {
-        // Sem negócio, a `add_tag` grava no CONTATO — é o alvo dela, não um
-        // fallback inventado aqui.
-        const { data: contato, error: contatoErr } = await admin
+
+
+        const { data: contato, error: contactErrLocal } = await admin
           .from("contacts")
           .select("*")
           .eq("organization_id", item.organization_id)
           .eq("id", item.contact_id)
           .maybeSingle();
-        if (contatoErr) throw new Error(contatoErr.message);
+        if (contactErrLocal) throw new Error(contactErrLocal.message);
         if (contato) context.contact = contato;
       }
 
@@ -1476,8 +1413,8 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
         {
           admin,
           organizationId: item.organization_id,
-          // Follow-up não é regra de automação: não inventamos `ruleId` de regra
-          // (o anti-laço do motor descarta eventos com `caused_by_rule`).
+
+
           ruleId: "",
           ruleName: "Follow-up flow",
           event: {} as EventRow,
@@ -1491,34 +1428,34 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
       }
     },
     async abrirAvisoRecuperacaoEsgotada(item) {
-      // Esta é a QUARTA porta para `appointment_recovery_review`, e era a única
-      // sem guarda:
-      const { data: compromisso, error: compromissoErr } = await admin
+
+
+      const { data: appointment, error: appointmentErr } = await admin
         .from("calendar_appointments")
         .select("contact_id")
         .eq("organization_id", item.organization_id)
         .eq("id", item.appointment_id)
         .maybeSingle();
-      if (compromissoErr) throw new Error(compromissoErr.message);
+      if (appointmentErr) throw new Error(appointmentErr.message);
 
-      const contatoId = (compromisso as { contact_id: string | null } | null)?.contact_id ?? null;
-      if (contatoId) {
-        const { data: contato, error: contatoErr } = await admin
+      const contactIdLocal = (appointment as { contact_id: string | null } | null)?.contact_id ?? null;
+      if (contactIdLocal) {
+        const { data: contato, error: contactErrLocal2 } = await admin
           .from("contacts")
           .select("is_anonymized")
           .eq("organization_id", item.organization_id)
-          .eq("id", contatoId)
+          .eq("id", contactIdLocal)
           .maybeSingle();
-        // Leitura que falha não vira aviso: a dúvida não pode ser respondida com
-        // uma escrita que ressuscita vínculo cortado.
-        if (contatoErr) throw new Error(contatoErr.message);
+
+
+        if (contactErrLocal2) throw new Error(contactErrLocal2.message);
         if ((contato as { is_anonymized: boolean | null } | null)?.is_anonymized === true) return;
       }
 
       const { error } = await admin.from("agent_inbox_items").insert({
         organization_id: item.organization_id,
-        // Reusa o kind da 0224 (mesma família: "a recuperação desta falta
-        // precisa de olhar humano") — evita migration só para um rótulo, e a …
+
+
         kind: "appointment_recovery_review",
         severity: "warn",
         title: "Customer missed the appointment and didn't reply to the recovery",
@@ -1528,8 +1465,8 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
         ref_id: item.appointment_id,
         appointment_revision: item.appointment_revision,
       });
-      // 23505 = já há aviso para esta (compromisso, revisão): o índice único
-      // `inbox_appointment_revision_unique` (0224) garante um por revisão …
+
+
       if (error && error.code !== "23505") throw new Error(error.message);
     },
     async persistirRespostaFollowup(input) {

@@ -2,33 +2,33 @@ import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-const RAIZ = resolve(__dirname, "../..");
-const PASTA = join(RAIZ, "app/app/ai/agents");
-const FRASE_EM_INGLES = /(t|traduzir)\("[^"]*agents?[ ".,]/i;
+const ROOT = resolve(__dirname, "../..");
+const FOLDER = join(ROOT, "app/app/ai/agents");
+const PHRASE_IN_ENGLISH = /(t|traduzir)\("[^"]*agents?[ ".,]/i;
 
-function arquivosDaTela(pasta: string): string[] {
-  return readdirSync(pasta, { withFileTypes: true }).flatMap((e) => {
-    const caminho = join(pasta, e.name);
-    if (e.isDirectory()) return arquivosDaTela(caminho);
-    return /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [caminho] : [];
+function filesOfScreen(folder: string): string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((e) => {
+    const path = join(folder, e.name);
+    if (e.isDirectory()) return filesOfScreen(path);
+    return /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [path] : [];
   });
 }
 
-describe("Agentes de IA: o texto da tela diz agente", () => {
-  const arquivos = arquivosDaTela(PASTA);
+describe("AI Agents: Screen Text Says Agent", () => {
+  const files = filesOfScreen(FOLDER);
 
-  it("a varredura alcança a tela (guarda contra sonda vazia)", () => {
-    expect(arquivos.map((a) => relative(PASTA, a))).toEqual(
+  it("scan reaches screen (guard against empty probe)", () => {
+    expect(files.map((a) => relative(FOLDER, a))).toEqual(
       expect.arrayContaining(["_components/AgentRowMenu.tsx", "[id]/_components/AgentForm.tsx"]),
     );
   });
 
-  it('nenhum t("…agent…") sobra na pasta', () => {
-    const sobras = arquivos.flatMap((arquivo) =>
-      readFileSync(arquivo, "utf-8")
+  it('no t("…agent…") left in the folder', () => {
+    const sobras = files.flatMap((file) =>
+      readFileSync(file, "utf-8")
         .split("\n")
-        .flatMap((linha, i) =>
-          FRASE_EM_INGLES.test(linha) ? [`${relative(RAIZ, arquivo)}:${i + 1}: ${linha.trim()}`] : [],
+        .flatMap((row, i) =>
+          PHRASE_IN_ENGLISH.test(row) ? [`${relative(ROOT, file)}:${i + 1}: ${row.trim()}`] : [],
         ),
     );
     expect(sobras).toEqual([]);

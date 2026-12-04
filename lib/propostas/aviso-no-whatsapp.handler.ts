@@ -1,8 +1,5 @@
 // lib/propostas/aviso-no-whatsapp.handler.ts
-/**
- * Adapter fino: pluga `aplicaAvisoDeProposta` no dreno do `event_log`, reusando
- * a leitura, o transporte e o pacing do aviso de caso.
- */
+
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { audit } from "@/lib/audit";
 import { criarPacingDoCanal } from "@/lib/agent-engine/pacing/ledger-supabase";
@@ -24,24 +21,24 @@ export const avisoDePropostaNoWhatsAppHandler: EventHandler = {
   async handle(row): Promise<HandlerResult> {
     try {
       const admin = createAdminClient();
-      const doCaso = createSupabaseAvisoDb(admin);
-      const desfecho = await aplicaAvisoDeProposta(
+      const ofCase = createSupabaseAvisoDb(admin);
+      const outcome = await aplicaAvisoDeProposta(
         {
           db: {
             async preferencia(orgId) {
               const { data } = await admin.from("organizations").select("settings").eq("id", orgId).maybeSingle();
               return resolverPadroesDaProposta((data as { settings?: unknown } | null)?.settings).avisarNoWhatsApp;
             },
-            carregaConfig: (orgId) => doCaso.carregaConfig(orgId),
-            // O MESMO adapter do aviso de caso: a #3803 resolve o destino pela
-            // mesma função nas duas rotas (conversa → negócio → carteira).
-            carregaMundoDoAviso: doCaso.carregaMundoDoAviso,
-            async carregaProposta(orgId, propostaId) {
+            carregaConfig: (orgId) => ofCase.carregaConfig(orgId),
+
+
+            carregaMundoDoAviso: ofCase.carregaMundoDoAviso,
+            async carregaProposta(orgId, proposalId) {
               const { data } = await admin
                 .from("crm_proposals")
                 .select("titulo, status, contact_id, conversation_id")
                 .eq("organization_id", orgId)
-                .eq("id", propostaId)
+                .eq("id", proposalId)
                 .maybeSingle();
               return (
                 (data as {
@@ -52,13 +49,13 @@ export const avisoDePropostaNoWhatsAppHandler: EventHandler = {
                 } | null) ?? null
               );
             },
-            async avisoAberto(orgId, propostaId) {
+            async avisoAberto(orgId, proposalId) {
               const { data } = await admin
                 .from("agent_inbox_items")
                 .select("id")
                 .eq("organization_id", orgId)
                 .eq("kind", "proposta_pronta_para_revisao")
-                .eq("ref_id", propostaId)
+                .eq("ref_id", proposalId)
                 .eq("status", "open")
                 .maybeSingle();
               return data !== null;
@@ -72,24 +69,24 @@ export const avisoDePropostaNoWhatsAppHandler: EventHandler = {
                 .maybeSingle();
               return nomeDoContato(data as { name: string | null; display_name: string | null } | null);
             },
-            carregaCanal: (orgId, canalId) => doCaso.carregaCanal(orgId, canalId),
-            destinoEhDaPropriaOrganizacao: (orgId, telefone) => doCaso.destinoEhDaPropriaOrganizacao(orgId, telefone),
-            registraJidDoAviso: (orgId, jid) => doCaso.registraJidDoAviso(orgId, jid),
-            marcaDaOrganizacao: (orgId) => doCaso.marcaDaOrganizacao(orgId),
+            carregaCanal: (orgId, channelId) => ofCase.carregaCanal(orgId, channelId),
+            destinoEhDaPropriaOrganizacao: (orgId, phone) => ofCase.destinoEhDaPropriaOrganizacao(orgId, phone),
+            registraJidDoAviso: (orgId, jid) => ofCase.registraJidDoAviso(orgId, jid),
+            marcaDaOrganizacao: (orgId) => ofCase.marcaDaOrganizacao(orgId),
           },
           transporte: await criarTransporteDoAviso(admin),
           pacing: await criarPacingDoCanal(admin),
           clock: () => new Date(),
           urlPublica: env.NEXT_PUBLIC_APP_URL,
           origemDoDreno,
-          audita: (entrada) => {
+          audita: (entry) => {
             void audit({
-              action: entrada.action,
-              organizationId: entrada.organizationId,
+              action: entry.action,
+              organizationId: entry.organizationId,
               resourceType: "crm_proposals",
-              resourceId: entrada.propostaId,
+              resourceId: entry.propostaId,
               bypassedRls: true,
-              metadata: entrada.metadata,
+              metadata: entry.metadata,
             });
           },
         },
@@ -97,9 +94,9 @@ export const avisoDePropostaNoWhatsAppHandler: EventHandler = {
       );
       return {
         consumer_key: AVISO_DE_PROPOSTA_HANDLER_KEY,
-        status: desfecho.status,
-        ...(desfecho.retry_at ? { retry_at: desfecho.retry_at } : {}),
-        detail: desfecho.detail,
+        status: outcome.status,
+        ...(outcome.retry_at ? { retry_at: outcome.retry_at } : {}),
+        detail: outcome.detail,
       };
     } catch (err) {
       return { consumer_key: AVISO_DE_PROPOSTA_HANDLER_KEY, status: "error", detail: err instanceof Error ? err.message : String(err) };

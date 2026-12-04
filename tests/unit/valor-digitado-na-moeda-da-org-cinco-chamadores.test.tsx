@@ -3,24 +3,24 @@ import { cleanup, fireEvent, render as renderRTL, screen, waitFor } from "@testi
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/** `organizations.currency` na sessão — o que `useMoedaDaOrgAtiva` devolve. */
-const sessao = vi.hoisted(() => ({ moeda: "USD" as string }));
+
+const session = vi.hoisted(() => ({ moeda: "USD" as string }));
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({
   useTagDeIdioma: () => "pt-BR",
   useLocaleDeData: () => "pt-BR",
 }));
-// Fora do provider o hook real devolve `null`; aqui ele devolve a moeda do caso.
+
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useMoedaDaOrgAtiva: () => sessao.moeda,
+  useMoedaDaOrgAtiva: () => session.moeda,
   useActiveOrg: () => null,
   useAuth: () => ({ activeOrg: null }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-// A agenda renderiza mais módulos que o assunto: o dublê tira os pesados do
-// caminho (mesma lista do teste de layout da edição de tipo).
+
+
 vi.mock("@/components/agenda/AgendasConectadas", () => ({ AgendasConectadas: () => null }));
 vi.mock("@/components/agenda/PrazosDePresenca", () => ({ PrazosDePresenca: () => null }));
 vi.mock("@/components/agenda/ClientePelaAgenda", () => ({ ClientePelaAgenda: () => null }));
@@ -43,15 +43,15 @@ import {
   type TipoRow,
 } from "@/app/app/settings/tenant/agenda/_client";
 
-const COMANDA_ID = "comanda-1";
-const COMANDA = {
-  id: COMANDA_ID,
+const COMMANDS_ID = "comanda-1";
+const COMMANDS = {
+  id: COMMANDS_ID,
   number: 1,
   status: "open" as const,
   contact_id: null,
   discount_cents: 0,
   total_cents: 0,
-  // A moeda da própria comanda (#1531) — é ela que a tela já usava no total.
+
   currency: "USD",
   notes: null,
   finalized_at: null,
@@ -59,9 +59,9 @@ const COMANDA = {
   sale_items: [],
 };
 
-const TIPO_ID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
-const TIPO: TipoRow = {
-  id: TIPO_ID,
+const TYPE_ID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+const TYPE: TipoRow = {
+  id: TYPE_ID,
   name: "Support",
   slug: "atendimento",
   description: null,
@@ -80,7 +80,7 @@ const TIPO: TipoRow = {
   reminder_bodies: null,
 };
 
-function renderTela(ui: React.ReactElement) {
+function renderScreen(ui: React.ReactElement) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -88,7 +88,7 @@ function renderTela(ui: React.ReactElement) {
 }
 
 beforeEach(() => {
-  sessao.moeda = "USD";
+  session.moeda = "USD";
   api.get.mockReset();
   api.post.mockReset();
   api.patch.mockReset();
@@ -103,84 +103,84 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("comandas — o preço do item é lido na moeda da comanda aberta (#3367)", () => {
-  it("⭐ dólar: `1,300` inclui o item com mil e trezentos, e não 1,30", async () => {
+describe("commands — the item's price is read in the currency of the open command (#3367)", () => {
+  it("⭐ dollar: `1,300` includes the item with one thousand and three hundred, not 1.30", async () => {
     api.get.mockImplementation(async (url: string) => {
-      if (url === "/api/v1/financeiro/comandas") return { data: [COMANDA] };
-      if (url === `/api/v1/financeiro/comandas/${COMANDA_ID}`) return { data: COMANDA };
+      if (url === "/api/v1/financeiro/comandas") return { data: [COMMANDS] };
+      if (url === `/api/v1/financeiro/comandas/${COMMANDS_ID}`) return { data: COMMANDS };
       return { data: [] };
     });
-    const usuario = userEvent.setup();
-    renderTela(<Comandas podeLancar podeEstornar moedaDaOrg="USD" />);
+    const user = userEvent.setup();
+    renderScreen(<Comandas podeLancar podeEstornar moedaDaOrg="USD" />);
 
-    await usuario.click(await screen.findByTestId(`comanda-${COMANDA.number}`));
-    await usuario.type(await screen.findByTestId("item-descricao"), "Corte");
-    await usuario.type(screen.getByTestId("item-valor"), "1,300");
-    await usuario.click(screen.getByTestId("incluir-item"));
+    await user.click(await screen.findByTestId(`comanda-${COMMANDS.number}`));
+    await user.type(await screen.findByTestId("item-descricao"), "Corte");
+    await user.type(screen.getByTestId("item-valor"), "1,300");
+    await user.click(screen.getByTestId("incluir-item"));
 
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith(
-        `/api/v1/financeiro/comandas/${COMANDA_ID}/itens`,
+        `/api/v1/financeiro/comandas/${COMMANDS_ID}/itens`,
         expect.objectContaining({ unit_price_cents: 130000 }),
       ),
     );
   });
 });
 
-describe("faturamento — o lançamento avulso é lido na moeda da organização (#3367)", () => {
-  const montar = (moeda: string) => {
-    const onCriar = vi.fn();
+describe("invoicing — the single entry is read in the organization's currency (#3367)", () => {
+  const build = (moeda: string) => {
+    const onCreate = vi.fn();
     renderRTL(
       <ListaDeLancamentos
         lancamentos={[]}
         contas={[{ id: "conta-1", name: "Cash" }]}
         moeda={moeda}
         podeLancar
-        onCriar={onCriar}
+        onCriar={onCreate}
         onPagar={vi.fn()}
         onRemover={vi.fn()}
       />,
     );
-    return onCriar;
+    return onCreate;
   };
 
-  const lancar = async (valor: string) => {
-    const usuario = userEvent.setup();
-    await usuario.selectOptions(screen.getByTestId("lancamento-conta"), "conta-1");
-    await usuario.type(screen.getByTestId("lancamento-descricao"), "Rent");
-    await usuario.type(screen.getByTestId("lancamento-valor"), valor);
-    await usuario.click(screen.getByTestId("incluir-lancamento"));
+  const launch = async (value: string) => {
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByTestId("lancamento-conta"), "conta-1");
+    await user.type(screen.getByTestId("lancamento-descricao"), "Rent");
+    await user.type(screen.getByTestId("lancamento-valor"), value);
+    await user.click(screen.getByTestId("incluir-lancamento"));
   };
 
-  it("⭐ dólar: `1,300` grava 130000, e não 130", async () => {
-    const onCriar = montar("USD");
-    await lancar("1,300");
-    expect(onCriar).toHaveBeenCalledWith(expect.objectContaining({ amount_cents: 130000 }));
+  it("⭐ dollar: `1,300` records 130000, not 130", async () => {
+    const onCreate = build("USD");
+    await launch("1,300");
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ amount_cents: 130000 }));
   });
 
-  it("em real nada muda: `1,30` continua um e trinta", async () => {
-    // A outra metade do acordo (#3331): o conserto não pode mexer na regra do
-    // pt-BR, que é a de quem já usa o produto.
-    const onCriar = montar("BRL");
-    await lancar("1,30");
-    expect(onCriar).toHaveBeenCalledWith(expect.objectContaining({ amount_cents: 130 }));
+  it("in real nothing changes: `1,30` remains one thirty", async () => {
+
+
+    const onCreate = build("BRL");
+    await launch("1,30");
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ amount_cents: 130 }));
   });
 });
 
-describe("honorários — a parcela é lida na moeda da organização (#3367)", () => {
-  it("⭐ dólar: `1,300` cria a parcela com mil e trezentos", async () => {
+describe("fees — the installment is read in the organization's currency (#3367)", () => {
+  it("⭐ dollar: `1,300` creates the installment with one thousand and three hundred", async () => {
     api.get.mockImplementation(async (url: string) =>
       url.includes("/parcelas") ? { data: [] } : { data: [{ id: "conta-1", name: "Cash" }] },
     );
-    const usuario = userEvent.setup();
-    renderTela(<Parcelas contratoId="contrato-1" podeGerenciar />);
+    const user = userEvent.setup();
+    renderScreen(<Parcelas contratoId="contrato-1" podeGerenciar />);
 
-    await usuario.type(await screen.findByTestId("parcela-valor"), "1,300");
-    // `type="date"` não aceita digitação caractere a caractere no jsdom.
+    await user.type(await screen.findByTestId("parcela-valor"), "1,300");
+
     fireEvent.change(screen.getByTestId("parcela-vencimento"), {
       target: { value: "2026-02-05" },
     });
-    await usuario.click(screen.getByTestId("criar-parcela"));
+    await user.click(screen.getByTestId("criar-parcela"));
 
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith(
@@ -191,12 +191,12 @@ describe("honorários — a parcela é lida na moeda da organização (#3367)", 
   });
 });
 
-describe("agenda — o preço padrão do serviço é lido na moeda da organização (#3367)", () => {
-  it("⭐ dólar: `1,300` grava 130000 no preço padrão do tipo", async () => {
-    const usuario = userEvent.setup();
-    renderTela(
+describe("schedule — default service price is read in the organization's currency (#3367)", () => {
+  it("⭐ dollar: `1,300` writes 130000 in standard type price", async () => {
+    const user = userEvent.setup();
+    renderScreen(
       <TiposDeAgendamentoClient
-        tiposIniciais={[TIPO]}
+        tiposIniciais={[TYPE]}
         pessoas={[{ id: "user-1", papel: "admin", nome: "Secretária" }]}
         podeEditar
         usuarioAtualId="user-1"
@@ -210,11 +210,11 @@ describe("agenda — o preço padrão do serviço é lido na moeda da organizaç
       />,
     );
 
-    await usuario.click(await screen.findByTestId(`editar-${TIPO_ID}`));
-    const preco = screen.getByTestId(`editar-preco-${TIPO_ID}`);
-    await usuario.clear(preco);
-    await usuario.type(preco, "1,300");
-    await usuario.click(screen.getByTestId(`salvar-${TIPO_ID}`));
+    await user.click(await screen.findByTestId(`editar-${TYPE_ID}`));
+    const price = screen.getByTestId(`editar-preco-${TYPE_ID}`);
+    await user.clear(price);
+    await user.type(price, "1,300");
+    await user.click(screen.getByTestId(`salvar-${TYPE_ID}`));
 
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledWith(
@@ -225,28 +225,28 @@ describe("agenda — o preço padrão do serviço é lido na moeda da organizaç
   });
 });
 
-describe("recorrências — o valor do todo-mês é lido na moeda da organização (#3367)", () => {
-  it("⭐ dólar: `1,300` grava 130000 na recorrência", async () => {
-    const onCriar = vi.fn();
-    const usuario = userEvent.setup();
+describe("recurrences — the whole-month value is read in the organization's currency (#3367)", () => {
+  it("⭐ dollar: `1,300` writes 130000 on recurrence", async () => {
+    const onCreate = vi.fn();
+    const user = userEvent.setup();
     renderRTL(
       <Recorrencias
         recorrencias={[]}
         contas={[{ id: "conta-1", name: "Cash" }]}
         podeEditar
         carregando={false}
-        onCriar={onCriar}
+        onCriar={onCreate}
         onEditar={vi.fn()}
         onInativar={vi.fn()}
       />,
     );
 
-    await usuario.type(screen.getByLabelText("Entry name"), "Rent");
-    await usuario.selectOptions(screen.getByLabelText("Account"), "conta-1");
-    await usuario.type(screen.getByLabelText("Value"), "1,300");
-    await usuario.click(screen.getByRole("button", { name: "Add" }));
+    await user.type(screen.getByLabelText("Entry name"), "Rent");
+    await user.selectOptions(screen.getByLabelText("Account"), "conta-1");
+    await user.type(screen.getByLabelText("Value"), "1,300");
+    await user.click(screen.getByRole("button", { name: "Add" }));
 
-    expect(onCriar).toHaveBeenCalledWith(
+    expect(onCreate).toHaveBeenCalledWith(
       expect.objectContaining({ amount_cents: 130000, day_of_month: 5 }),
     );
   });

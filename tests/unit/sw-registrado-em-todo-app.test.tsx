@@ -1,8 +1,8 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-const registrar = vi.hoisted(() => vi.fn().mockResolvedValue(null));
-vi.mock("@/lib/notifications/service_worker", () => ({ ensureNotifyServiceWorker: registrar }));
+const record = vi.hoisted(() => vi.fn().mockResolvedValue(null));
+vi.mock("@/lib/notifications/service_worker", () => ({ ensureNotifyServiceWorker: record }));
 vi.mock("@/components/shell/Sidebar", () => ({ Sidebar: () => null }));
 vi.mock("@/components/shell/TopBar", () => ({ TopBar: () => null }));
 vi.mock("@/components/shell/BarraDeProgressoNavegacao", () => ({ BarraDeProgressoNavegacao: () => null }));
@@ -16,8 +16,8 @@ vi.mock("@/lib/notifications/notify_open", () => ({ useNotifyOpenFromServiceWork
 import { AppShell } from "@/app/app/_components/AppShell";
 import { ProvedorDaOcupacaoDoRodape } from "@/lib/ui/rodape-ocupado";
 
-describe("service worker em todo /app", () => {
-  it("registra ao montar a casca, sem esperar a permissão de avisos", () => {
+describe("service worker across /app", () => {
+  it("logs when assembling the shell, without waiting for warnings permission", () => {
     expect(typeof Notification === "undefined" || Notification.permission !== "granted").toBe(true);
     render(
       <ProvedorDaOcupacaoDoRodape>
@@ -26,6 +26,6 @@ describe("service worker em todo /app", () => {
         </AppShell>
       </ProvedorDaOcupacaoDoRodape>,
     );
-    expect(registrar).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledTimes(1);
   });
 });

@@ -37,14 +37,14 @@ beforeEach(() => {
   mock.criar.mockResolvedValue({ token: "2ABCDE" });
   mock.rate.mockResolvedValue({ allowed: true });
 });
-const abrir = (query: string) =>
+const open = (query: string) =>
   GET(new NextRequest(`https://example.test/api/v1/anuncios/google/loja?${query}`), {
     params: Promise.resolve({ org: "loja" }),
   });
 
-describe("captura de identificadores Google", () => {
-  it("captura rótulos e IDs explícitos separados, sem aceitar parâmetros privados ou macros", async () => {
-    await abrir(new URLSearchParams({
+describe("capture of Google identifiers", () => {
+  it("captures separate explicit labels and IDs, without accepting private parameters or macros", async () => {
+    await open(new URLSearchParams({
       gclid: "clique",
       utm_campaign: "Campanha Rio",
       utm_adset: "Grupo Barra",
@@ -71,23 +71,23 @@ describe("captura de identificadores Google", () => {
     });
   });
   it.each(["gclid", "gbraid", "wbraid"])(
-    "leva %s do clique à captura sem renomear",
-    async (tipo) => {
-      const response = await abrir(`${tipo}=click-1&utm_campaign=teste&email=nao-persistir`);
+    "takes %s from click to capture without renaming",
+    async (type) => {
+      const response = await open(`${type}=click-1&utm_campaign=teste&email=nao-persistir`);
       expect(response.status).toBe(302);
       expect(mock.criar).toHaveBeenCalledWith(
         expect.anything(),
         "org",
-        { [tipo]: "click-1" },
+        { [type]: "click-1" },
         { utm_campaign: "teste" },
       );
       expect(decodeURIComponent(response.headers.get("location") ?? "")).toContain("[ref:2ABCDE]");
     },
   );
   it.each(["", "gclid=%7Bgclid%7D", "wbraid=%3Cscript%3E", `gclid=${"a".repeat(513)}`])(
-    "preserva o acesso ao WhatsApp sem fabricar origem inválida (%s)",
+    "preserves access to WhatsApp without fabricating invalid origin (%s)",
     async (query) => {
-      const response = await abrir(query);
+      const response = await open(query);
       expect(response.status).toBe(302);
       const body = decodeURIComponent(response.headers.get("location") ?? "");
       expect(body).toContain("wa.me");
@@ -95,16 +95,16 @@ describe("captura de identificadores Google", () => {
       expect(mock.criar).not.toHaveBeenCalled();
     },
   );
-  it("rejeita objeto sem identidade e escolhe identificador legado com precedência explícita", () => {
+  it("reject object without identity and choose legacy identifier with explicit precedence", () => {
     expect(lerIdentificadoresGoogle({ token: "nao-e-clique" })).toBeNull();
     expect(identificadorParaUpload({ gclid: "g", gbraid: "b" })).toEqual({ gclid: "g" });
     expect(identificadorParaUpload({ wbraid: "w" })).toEqual({ wbraid: "w" });
   });
-  it("Data Manager preserva wbraid e omite valor em qualificação", () => {
-    const credencial = {
+  it("Data Manager preserves wbraid and omits value in qualification", () => {
+    const credential = {
       google: { customerId: "1234567890", conversionActionId: "42" },
     } as CredencialDeConversao;
-    const conversao = {
+    const conversion = {
       eventoId: "lead:QualifiedLead",
       ocorridoEm: new Date("2026-09-24T01:00:00Z"),
       cliqueDeOrigem: "w",
@@ -112,7 +112,7 @@ describe("captura de identificadores Google", () => {
       valorCentavos: null,
       moeda: "BRL",
     } as ConversaoOffline;
-    const event = montarEvento(credencial, conversao).events[0];
+    const event = montarEvento(credential, conversion).events[0];
     expect(event?.adIdentifiers).toEqual({ wbraid: "w" });
     expect(event).not.toHaveProperty("conversionValue");
     expect(event).not.toHaveProperty("currency");

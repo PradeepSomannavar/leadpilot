@@ -1,39 +1,39 @@
-# Mensagens rápidas
+# Quick messages
 
-O botão **Mensagens** no canto inferior direito acompanha a navegação autenticada.
-Abra a lista, busque um contato e selecione uma conversa para ler e responder sem
-sair da tela. O ícone de ampliar abre a mesma conversa no Inbox completo; o lápis
-leva aos Contatos para iniciar um atendimento pelo fluxo existente.
+The **Messages** button in the bottom right corner accompanies authenticated browsing.
+Open the list, search for a contact and select a conversation to read and respond without
+exit the screen. The enlarge icon opens the same conversation in the full Inbox; the pencil
+takes you to Contacts to start a service through the existing flow.
 
-Minimizar mantém a conversa, anexos e texto em edição. Voltar à lista mantém um
-rascunho de texto por conversa durante esta navegação. Recarregar a página ou trocar
-de organização limpa esses rascunhos locais. Não há persistência adicional de
-conteúdo no navegador. O contador mostra conversas não lidas em todo o escopo de
-acesso, inclusive fora da primeira página de resultados.
+Minimize keeps the conversation, attachments, and text in editing. Return to the list keeps a
+draft text per conversation during this navigation. Reload the page or change
+organization clears these local drafts. There is no additional persistence of
+content in the browser. The counter shows unread conversations across the entire scope of
+access, including outside the first page of results.
 
-## Limites e recuperação
+## Limits and recovery
 
-- As APIs, RLS, envio, anexos, notas e histórico são os mesmos do Inbox.
-- Suporte somente leitura, contato bloqueado/anonimizado e conversa encerrada
+- As APIs, RLS, sending, attachments, notes and history are the same as in Inbox.
+- Support read-only, contact blocked/anonymized and conversation closed
   continuam impedindo envio. Janela fechada orienta a abrir o Inbox completo.
-- Conversa minimizada não é marcada como lida. As duas conversas visíveis (Inbox
-  e painel) são reconhecidas pelo controle de notificações.
-- Falhas de leitura mostram **Tentar novamente**; falhas de envio usam o tratamento
-  e a restauração de texto do Composer existente.
-- Uma chamada ativa desloca o botão para cima para preservar os controles da chamada.
+- Minimized conversation is not marked as read. The two visible conversations (Inbox
+and dashboard) are recognized by notification control.
+- Read failures show **Retry**; shipping failures use treatment
+and restoring existing Composer text.
+- An active call moves the button up to preserve call controls.
 
 ## Living System Checklist
 
 1. Entrada: `useConversationsRealtime`, `useConversationCounts` e `useConversation`.
-2. Saída: `ChatThread`, `Composer` e link `/app/inbox/[id]`.
-3. Registro: envio/nota passam por `useSendMessage`/`useCreateNote` e APIs existentes.
-4. Visibilidade: histórico compartilhado no painel e no Inbox.
-5. Porta: `AppShell` monta `FloatingInbox` em todas as telas autenticadas.
-6. Anti-morte: contador global, atualização realtime e retry explícito; nenhuma
-   nova campanha ou resposta automática é criada por abrir o painel.
-7. Configuração: permissões e canais existentes; sem nova credencial ou env.
-8. Continuidade: o mesmo atendimento IA/humano e histórico; controles completos de
-   responsabilidade e retorno à IA permanecem disponíveis pelo botão de ampliar.
-9. Retorno: erros de envio chegam ao Composer; operador corrige/reenvia ou amplia
-   para resolver bloqueios. Abrir/minimizar não toma decisões automáticas.
+2. Output: `ChatThread`, `Composer` and link `/app/inbox/[id]`.
+3. Registration: sending/note goes through existing `useSendMessage`/`useCreateNote` and APIs.
+4. Visibility: shared history on the dashboard and in Inbox.
+5. Port: `AppShell` mounts `FloatingInbox` on all authenticated screens.
+6. Anti-death: global counter, realtime update and explicit retry; none
+New campaign or autoresponder is created by opening the dashboard.
+7. Configuration: existing permissions and channels; no new credential or env.
+8. Continuity: the same AI/human and historical service; complete controls of
+responsibility and return to AI remain available via the enlarge button.
+9. Return: sending errors reach Composer; operator corrects/resends or expands
+to resolve blockages. Open/Minimize does not make automatic decisions.
 10. Mapa: `docs/architecture/mensagens-rapidas.architecture.json`.

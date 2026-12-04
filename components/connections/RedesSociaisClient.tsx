@@ -38,13 +38,9 @@ type Account = {
     metadata?: Record<string, unknown> | null;
   } | null;
 };
-/**
- * O nome que alguém DIGITOU em Renomear, ou nada. A conexão nasce com
- * `${rede} · ${usuario}` (lib/channels/social/store.ts), e esse nome de nascença …
- */
-function nomeInterno(account: Account): string | null {
-  const rotulo = account.channel?.display_name;
-  return rotulo && rotulo !== `${account.platform} · ${account.username}` ? rotulo : null;
+function nameInternal(account: Account): string | null {
+  const labelLocal = account.channel?.display_name;
+  return labelLocal && labelLocal !== `${account.platform} · ${account.username}` ? labelLocal : null;
 }
 
 type Orphaned = {
@@ -80,18 +76,18 @@ export function RedesSociaisClient() {
     null,
   );
   const [excluding, setExcluding] = useState<Orphaned | null>(null);
-  const [confirmandoDesvincular, setConfirmandoDesvincular] = useState(false);
+  const [confirmingUnlink, setConfirmingUnlink] = useState(false);
   const load = () => query.refetch();
-  async function togglePausado(account: Account) {
+  async function togglePaused(account: Account) {
     if (!account.channel) return;
-    const desligar = !canalDesativado(account.channel.metadata);
+    const disable = !canalDesativado(account.channel.metadata);
     setBusy(account.id);
     setError(null);
     try {
       await apiClient.patch(`/api/v1/channel-sessions/${account.channel.id}/disabled`, {
-        disabled: desligar,
+        disabled: disable,
       });
-      toast.success(t(desligar ? "Channel paused." : "Channel resumed."));
+      toast.success(t(disable ? "Channel paused." : "Channel resumed."));
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "We couldn't change the channel's state.");
@@ -99,15 +95,13 @@ export function RedesSociaisClient() {
       setBusy(null);
     }
   }
-  async function excluirOrfao(orfao: Orphaned) {
-    setBusy(orfao.channel_id);
+  async function deleteOrphan(orphan: Orphaned) {
+    setBusy(orphan.channel_id);
     setError(null);
     try {
-      // A ação disconnect, não o DELETE de channel-sessions: só ela apaga a
-      // assinatura de webhook no provedor (pelo id ou pela URL, #2412).
       await apiClient.post("/api/v1/channels/social", {
         action: "disconnect",
-        account_id: orfao.account_id,
+        account_id: orphan.account_id,
         remove_account: false,
       });
       toast.success(t("Channel deleted. The list refreshes without the orphaned row."));
@@ -119,13 +113,13 @@ export function RedesSociaisClient() {
       setBusy(null);
     }
   }
-  async function desvincularPerfil() {
+  async function unlinkProfile() {
     setBusy("unlink");
     setError(null);
     try {
       await apiClient.post("/api/v1/channels/social", { action: "unlink" });
       toast.success(t("Profile unlinked. You can link another profile."));
-      setConfirmandoDesvincular(false);
+      setConfirmingUnlink(false);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't unlink the profile.");
@@ -324,8 +318,8 @@ export function RedesSociaisClient() {
                       {state.networks.find((n) => n.id === account.platform)?.label ??
                         account.platform}
                     </p>
-                    <h3 className="font-semibold">{nomeInterno(account) || account.username}</h3>
-                    {nomeInterno(account) && nomeInterno(account) !== account.username && (
+                    <h3 className="font-semibold">{nameInternal(account) || account.username}</h3>
+                    {nameInternal(account) && nameInternal(account) !== account.username && (
                       <p className="text-xs text-muted-foreground">{account.username}</p>
                     )}
                   </div>
@@ -357,7 +351,7 @@ export function RedesSociaisClient() {
                     <Button
                       variant="outline"
                       disabled={!!busy}
-                      onClick={() => void togglePausado(account)}
+                      onClick={() => void togglePaused(account)}
                     >
                       {canalDesativado(account.channel.metadata) ? t("Resume") : t("Pause")}
                     </Button>
@@ -479,7 +473,7 @@ export function RedesSociaisClient() {
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
-                <AlertDialogAction onClick={() => excluding && void excluirOrfao(excluding)}>
+                <AlertDialogAction onClick={() => excluding && void deleteOrphan(excluding)}>
                   {t("Delete channel")}
                 </AlertDialogAction>
               </AlertDialogFooter>
@@ -492,12 +486,12 @@ export function RedesSociaisClient() {
             <Button
               variant="outline"
               disabled={!!busy}
-              onClick={() => setConfirmandoDesvincular(true)}
+              onClick={() => setConfirmingUnlink(true)}
             >
               {t("Unlink profile")}
             </Button>
           </div>
-          <AlertDialog open={confirmandoDesvincular} onOpenChange={(open) => !open && setConfirmandoDesvincular(false)}>
+          <AlertDialog open={confirmingUnlink} onOpenChange={(open) => !open && setConfirmingUnlink(false)}>
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>{t("Unlink the profile?")}</AlertDialogTitle>
@@ -509,7 +503,7 @@ export function RedesSociaisClient() {
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
-                <AlertDialogAction onClick={() => void desvincularPerfil()}>
+                <AlertDialogAction onClick={() => void unlinkProfile()}>
                   {t("Unlink")}
                 </AlertDialogAction>
               </AlertDialogFooter>

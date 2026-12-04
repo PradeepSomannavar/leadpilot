@@ -29,11 +29,11 @@ const ORG = "b7b70000-0000-4000-8000-000000000001";
 const CONTACT = "b7b70000-0000-4000-8000-000000000002";
 const SESSION = "b7b70000-0000-4000-8000-000000000003";
 const CONV = "b7b70000-0000-4000-8000-000000000004";
-// Sessão com agente publicado `cases_enabled=true`, para o (iii-b). A base fica sem agente.
-const SESSION_CASOS = "b7b70000-0000-4000-8000-000000000005";
-const AGENT_CASOS = "b7b70000-0000-4000-8000-000000000006";
-const VERSION_CASOS = "b7b70000-0000-4000-8000-000000000007";
-const CONV_CASOS = "b7b70000-0000-4000-8000-000000000008";
+
+const SESSION_CASES = "b7b70000-0000-4000-8000-000000000005";
+const AGENT_CASES = "b7b70000-0000-4000-8000-000000000006";
+const VERSION_CASES = "b7b70000-0000-4000-8000-000000000007";
+const CONV_CASES = "b7b70000-0000-4000-8000-000000000008";
 
 type Modules = {
   createInboundTurnHandler: typeof InboundTurn.createInboundTurnHandler;
@@ -46,7 +46,7 @@ type Modules = {
 };
 let m: Modules;
 
-const USO = {
+const USE = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
@@ -57,64 +57,64 @@ const CHECKPOINT = JSON.stringify({
   rolling_summary: "turno de teste",
 });
 
-const texto = (t: string) => ({
+const text = (t: string) => ({
   content: [{ type: "text" as const, text: t }],
   finishReason: { unified: "stop" as const, raw: undefined },
-  usage: USO,
+  usage: USE,
   warnings: [],
 });
-const chamar = (toolName: string, input: Record<string, unknown>) => ({
+const call = (toolName: string, input: Record<string, unknown>) => ({
   content: [
     { type: "tool-call" as const, toolCallId: `c-${crypto.randomUUID()}`, toolName, input: JSON.stringify(input) },
   ],
   finishReason: { unified: "tool-calls" as const, raw: undefined },
-  usage: USO,
+  usage: USE,
   warnings: [],
 });
-const enviarFinal = (body: string) => chamar("send_message", { body, encerra_turno: true });
+const sendEnd = (body: string) => call("send_message", { body, encerra_turno: true });
 
-type Resposta = ReturnType<typeof texto> | ReturnType<typeof chamar>;
+type Response = ReturnType<typeof text> | ReturnType<typeof call>;
 
-let enviados: string[] = [];
-let chamadasComFerramentas = 0;
-/** As PROPRIEDADES do JSON schema do `send_message` que o modelo viu, por chamada. */
-let camposDoEnvio: string[][] = [];
+let sent: string[] = [];
+let callsWithTools = 0;
 
-function modelo(roteiro: Resposta[]) {
+let fieldsOfSend: string[][] = [];
+
+function template(script: Response[]) {
   return async (opts: { tools?: Array<{ name?: string; inputSchema?: unknown }> }) => {
     const tools = opts.tools ?? [];
-    if (tools.length === 0) return texto(CHECKPOINT);
-    const envio = tools.find((t) => t.name === "send_message");
-    const props = (envio?.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties;
-    camposDoEnvio.push(Object.keys(props ?? {}));
-    chamadasComFerramentas += 1;
-    return roteiro[chamadasComFerramentas - 1] ?? texto("fim");
+    if (tools.length === 0) return text(CHECKPOINT);
+    const send = tools.find((t) => t.name === "send_message");
+    const props = (send?.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties;
+    fieldsOfSend.push(Object.keys(props ?? {}));
+    callsWithTools += 1;
+    return script[callsWithTools - 1] ?? text("fim");
   };
 }
 
 type Modo = "off" | "observe" | "on";
 
-/** Grava um inbound e roda UM turno completo; devolve o id do job. */
-async function turno(
-  roteiro: Resposta[],
-  modo: Modo | undefined,
-  onde: { sessao: string; conversa: string } = { sessao: SESSION, conversa: CONV },
+
+async function shift(
+  script: Response[],
+  mode: Modo | undefined,
+  where: { sessao: string; conversa: string } = { sessao: SESSION, conversa: CONV },
 ): Promise<string> {
   const msgId = crypto.randomUUID();
   await pool.query(
     `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
        type, direction, status, body, sent_via, sent_at)
      values ($1,$2,$3,$4,$5,'text','inbound','delivered',$6,'external_device', now())`,
-    [msgId, ORG, onde.conversa, onde.sessao, CONTACT, "bom dia, qual o horário de vocês?"],
+    [msgId, ORG, where.conversa, where.sessao, CONTACT, "bom dia, qual o horário de vocês?"],
   );
   await pool.query("update job_queue set status = 'done' where status = 'pending'");
   const { job } = await m.queue.enqueueJob(pool, ORG, {
     kind: "inbound_turn",
     leadId: CONTACT,
     payload: {
-      conversation_id: onde.conversa,
+      conversation_id: where.conversa,
       contact_id: CONTACT,
-      channel_session_id: onde.sessao,
+      channel_session_id: where.sessao,
       inbound_message_id: msgId,
       crm_event_id: crypto.randomUUID(),
     },
@@ -122,7 +122,7 @@ async function turno(
   });
   const [claimed] = await m.queue.claimJobs(pool, { workerId: "parada", maxConcurrency: 1 });
   expect(claimed?.id).toBe(job.id);
-  const handler = m.createInboundTurnHandler(deps(roteiro, modo));
+  const handler = m.createInboundTurnHandler(deps(script, mode));
   try {
     await handler(claimed!, pool, { workerId: "parada" });
     await m.queue.completeJob(pool, claimed!.id, "parada");
@@ -133,7 +133,7 @@ async function turno(
   return job.id;
 }
 
-function deps(roteiro: Resposta[], modo: Modo | undefined): InboundTurn.InboundTurnDeps {
+function deps(script: Response[], mode: Modo | undefined): InboundTurn.InboundTurnDeps {
   return {
     crmCfg: { supabase: {} as never },
     llmCfg: { anthropicApiKey: "fake" } as never,
@@ -151,24 +151,24 @@ function deps(roteiro: Resposta[], modo: Modo | undefined): InboundTurn.InboundT
         noProgressWarn: 3,
         noProgressBlock: 5,
       },
-      // Janela do `schedule_followup`: sem ela a ferramenta nem é oferecida.
+
       followup: { minAheadMs: 60_000, maxAheadMs: 30 * 86_400_000, staggerWindowMs: 0 },
-      ...(modo !== undefined ? { paradaAposEnvioFinal: modo } : {}),
+      ...(mode !== undefined ? { paradaAposEnvioFinal: mode } : {}),
     },
     log: m.createLogger(),
-    registry: m.createFakeRegistry(modelo(roteiro) as never),
+    registry: m.createFakeRegistry(template(script) as never),
     channel: () =>
       ({
         channel: "captura",
         send: async (i: { body: string }) => {
-          enviados.push(i.body);
-          return { kind: "sent" as const, idempotencyKey: `k${enviados.length}`, messageId: `m${enviados.length}` };
+          sent.push(i.body);
+          return { kind: "sent" as const, idempotencyKey: `k${sent.length}`, messageId: `m${sent.length}` };
         },
         sessionHealth: async () => ({ healthy: true, status: "WORKING" }),
         capabilities: () => ({ freeform: true, media: true, audio: true }),
         costPerMessage: () => ({ currency: "BRL", cents: 0 }),
       }) as never,
-    // Terça, 15h BRT: dentro da janela anti-ban — sem isto o `pacing` vetaria.
+
     clock: () => new Date("2026-07-28T18:00:00Z"),
     sleep: async () => {},
   };
@@ -197,21 +197,21 @@ beforeAll(async () => {
   await pool.query(
     `insert into channel_sessions (id, organization_id, waha_session_name, status, webhook_secret_encrypted)
      values ($1,$2,'parada-apos-envio-casos-session','WORKING','\\x00'::bytea) on conflict (id) do nothing`,
-    [SESSION_CASOS, ORG],
+    [SESSION_CASES, ORG],
   );
   await pool.query(
     `insert into ai_agents (id, organization_id, name, system_prompt)
      values ($1, $2, 'Agente da parada com casos', 'system') on conflict (id) do nothing`,
-    [AGENT_CASOS, ORG],
+    [AGENT_CASES, ORG],
   );
   await pool.query(
     `insert into ai_agent_versions
        (id, organization_id, agent_id, version_number, system_prompt, provider, model, channel_session_id, status, cases_enabled)
      values ($1, $2, $3, 1, 'system', 'anthropic', 'claude-sonnet-4-6', $4, 'published', true)
      on conflict (id) do nothing`,
-    [VERSION_CASOS, ORG, AGENT_CASOS, SESSION_CASOS],
+    [VERSION_CASES, ORG, AGENT_CASES, SESSION_CASES],
   );
-  await pool.query(`update ai_agents set published_version_id = $1 where id = $2`, [VERSION_CASOS, AGENT_CASOS]);
+  await pool.query(`update ai_agents set published_version_id = $1 where id = $2`, [VERSION_CASES, AGENT_CASES]);
   await pool.query(
     `with v as (
        insert into playbook_versions (organization_id, layer, content)
@@ -224,12 +224,12 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  enviados = [];
-  chamadasComFerramentas = 0;
-  camposDoEnvio = [];
-  // `force_human` é irrevogável e o `spinning` veta corpo repetido entre turnos:
-  // cada caso começa do zero.
-  for (const tabela of [
+  sent = [];
+  callsWithTools = 0;
+  fieldsOfSend = [];
+
+
+  for (const table of [
     "messages",
     "send_ledger",
     "outbound_copies",
@@ -239,7 +239,7 @@ beforeEach(async () => {
     "conversations",
     "contacts",
   ]) {
-    await pool.query(`delete from ${tabela} where organization_id = $1`, [ORG]);
+    await pool.query(`delete from ${table} where organization_id = $1`, [ORG]);
   }
   await pool.query(
     `insert into contacts (id, organization_id, name, phone_number, force_human)
@@ -257,18 +257,18 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("knob 'on' — o laço para depois do envio final declarado", () => {
-  it("(i) envio neutro marcado: UMA chamada do laço, e o turno fecha normalmente", async () => {
-    const jobId = await turno(
-      [enviarFinal("Funcionamos de segunda a sexta, das 9h às 18h (caso i)."), texto("fim")],
+describe("knob 'on' — the loop stops after the declared final send", () => {
+  it("(i) marked neutral send: ONE call of the loop, and the turn closes normally", async () => {
+    const jobId = await shift(
+      [sendEnd("Funcionamos de segunda a sexta, das 9h às 18h (caso i)."), text("fim")],
       "on",
     );
 
-    expect(chamadasComFerramentas, "o modelo foi chamado de novo só para encerrar").toBe(1);
-    expect(enviados).toHaveLength(1);
-    expect(camposDoEnvio[0]).toContain("encerra_turno");
-    // "Fecha normalmente" = o fechamento (chamada SEM ferramentas) rodou e gravou
-    // o checkpoint deste job, com o texto que o modelo fake devolveu a ela.
+    expect(callsWithTools, "o modelo foi chamado de novo só para encerrar").toBe(1);
+    expect(sent).toHaveLength(1);
+    expect(fieldsOfSend[0]).toContain("encerra_turno");
+
+
     const checkpoint = await pool.query<{ rolling_summary: string }>(
       "select rolling_summary from lead_checkpoints where job_id = $1",
       [jobId],
@@ -281,31 +281,31 @@ describe("knob 'on' — o laço para depois do envio final declarado", () => {
     expect(trace.rows).toEqual([{ status: "completed", messages_sent: 1 }]);
   });
 
-  it("(iv) a correção do turno mudo usa a MESMA parada", async () => {
-    await turno(
+  it("(iv) the mute shift correction uses the SAME stop", async () => {
+    await shift(
       [
-        texto("Funcionamos de segunda a sexta."), // texto solto: o turno mudo pede correção
-        enviarFinal("Funcionamos de segunda a sexta, das 9h às 18h (caso iv)."),
-        texto("fim"),
+        text("Funcionamos de segunda a sexta."),
+        sendEnd("Funcionamos de segunda a sexta, das 9h às 18h (caso iv)."),
+        text("fim"),
       ],
       "on",
     );
 
-    expect(enviados).toHaveLength(1);
-    expect(chamadasComFerramentas, "principal + correção, sem o passo de encerrar").toBe(2);
+    expect(sent).toHaveLength(1);
+    expect(callsWithTools, "principal + correção, sem o passo de encerrar").toBe(2);
   });
 });
 
-describe("knob 'on' — a TRAVA: envio que anuncia ação que falta não para o laço", () => {
-  it("(ii) ⭐ 'vou chamar alguém da equipe' marcado como final: a passagem ACONTECE", async () => {
-    await turno(
+describe("knob 'on' — the LATCH: sending that announces missing action does not stop the loop", () => {
+  it("(ii) ⭐ 'I'm going to call someone from the team' marked as final: the passage HAPPENS", async () => {
+    await shift(
       [
-        enviarFinal("Vou chamar alguém da equipe para te atender (caso ii)."),
-        chamar("request_human_handoff", {
+        sendEnd("Vou chamar alguém da equipe para te atender (caso ii)."),
+        call("request_human_handoff", {
           motivo_codigo: "requested_human",
           por_que: "o cliente quer falar com uma pessoa",
         }),
-        texto("fim"),
+        text("fim"),
       ],
       "on",
     );
@@ -320,24 +320,24 @@ describe("knob 'on' — a TRAVA: envio que anuncia ação que falta não para o 
       [ORG],
     );
     expect(inbox.rows).toHaveLength(1);
-    expect(chamadasComFerramentas).toBe(3);
-    // Só a fala do modelo: com ela antes da passagem (seq > 0) o piso não fala.
-    expect(enviados).toHaveLength(1);
-    expect(enviados[0]).toContain("Vou chamar alguém da equipe");
+    expect(callsWithTools).toBe(3);
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("Vou chamar alguém da equipe");
   });
 
-  it("(ii-b) a promessa num passo ANTERIOR, sem marca, também segura: a passagem ACONTECE", async () => {
-    // O modelo manda 2-4 mensagens seguidas: a promessa sai no passo 1 sem marca,
-    // e é a mensagem neutra do passo 2 que ele marca como final.
-    await turno(
+  it("(ii-b) the promise in a PREVIOUS step, without a mark, also secure: the passage HAPPENS", async () => {
+
+
+    await shift(
       [
-        chamar("send_message", { body: "Vou chamar alguém da equipe para te atender (caso ii-b)." }),
-        enviarFinal("Enquanto isso, me conta o número do seu pedido?"),
-        chamar("request_human_handoff", {
+        call("send_message", { body: "Vou chamar alguém da equipe para te atender (caso ii-b)." }),
+        sendEnd("Enquanto isso, me conta o número do seu pedido?"),
+        call("request_human_handoff", {
           motivo_codigo: "requested_human",
           por_que: "o cliente quer falar com uma pessoa",
         }),
-        texto("fim"),
+        text("fim"),
       ],
       "on",
     );
@@ -347,20 +347,20 @@ describe("knob 'on' — a TRAVA: envio que anuncia ação que falta não para o 
       [CONTACT],
     );
     expect(rows[0]!.force_human, "a promessa do passo 1 ficou sem a passagem").toBe(true);
-    expect(chamadasComFerramentas).toBe(4);
-    expect(enviados).toHaveLength(2);
+    expect(callsWithTools).toBe(4);
+    expect(sent).toHaveLength(2);
   });
 
-  it("(iii) 'te chamo amanhã às 10h' marcado como final: o follow-up é AGENDADO", async () => {
-    await turno(
+  it("(iii) 'I'll call you tomorrow at 10am' marked as final: the follow-up is SCHEDULED", async () => {
+    await shift(
       [
-        enviarFinal("Combinado, te chamo amanhã às 10h (caso iii)."),
-        chamar("schedule_followup", {
+        sendEnd("Combinado, te chamo amanhã às 10h (caso iii)."),
+        call("schedule_followup", {
           reason: "cliente pediu retorno amanhã",
           promised_at: "2026-07-29T13:00:00Z",
           promise: "chamar o cliente amanhã às 10h",
         }),
-        texto("fim"),
+        text("fim"),
       ],
       "on",
     );
@@ -370,33 +370,33 @@ describe("knob 'on' — a TRAVA: envio que anuncia ação que falta não para o 
       [ORG, CONTACT],
     );
     expect(rows, "o cliente ouviu 'te chamo amanhã' e nenhum retorno foi marcado").toHaveLength(1);
-    expect(enviados, "a promessa antes do agendamento passou pela cadeia").toHaveLength(0);
-    expect(chamadasComFerramentas).toBe(4);
+    expect(sent, "a promessa antes do agendamento passou pela cadeia").toHaveLength(0);
+    expect(callsWithTools).toBe(4);
   });
 
-  it("(iii-b) ⭐ casos ligados e um caso JÁ aberto: só a trava faz o follow-up ser AGENDADO", async () => {
+  it("(iii-b) ⭐ linked cases and a case ALREADY opened: only the lock causes the follow-up to be SCHEDULED", async () => {
     await pool.query(
       `insert into conversations (id, organization_id, contact_id, channel_session_id, status, is_group)
        values ($1,$2,$3,$4,'ai_handling',false)`,
-      [CONV_CASOS, ORG, CONTACT, SESSION_CASOS],
+      [CONV_CASES, ORG, CONTACT, SESSION_CASES],
     );
     await pool.query(
       `insert into agent_cases (organization_id, conversation_id, status, title, summary, blocker)
        values ($1,$2,'awaiting_human','Cobrança em dobro','cliente cobrado duas vezes','estorno é da equipe')`,
-      [ORG, CONV_CASOS],
+      [ORG, CONV_CASES],
     );
-    await turno(
+    await shift(
       [
-        enviarFinal("Combinado, te chamo amanhã às 10h (caso iii-b)."),
-        chamar("schedule_followup", {
+        sendEnd("Combinado, te chamo amanhã às 10h (caso iii-b)."),
+        call("schedule_followup", {
           reason: "cliente pediu retorno amanhã",
           promised_at: "2026-07-29T13:00:00Z",
           promise: "chamar o cliente amanhã às 10h",
         }),
-        texto("fim"),
+        text("fim"),
       ],
       "on",
-      { sessao: SESSION_CASOS, conversa: CONV_CASOS },
+      { sessao: SESSION_CASES, conversa: CONV_CASES },
     );
 
     const { rows } = await pool.query(
@@ -404,20 +404,20 @@ describe("knob 'on' — a TRAVA: envio que anuncia ação que falta não para o 
       [ORG, CONTACT],
     );
     expect(rows, "o cliente ouviu 'te chamo amanhã' e nenhum retorno foi marcado").toHaveLength(1);
-    expect(enviados).toHaveLength(1);
-    expect(chamadasComFerramentas).toBe(3);
+    expect(sent).toHaveLength(1);
+    expect(callsWithTools).toBe(3);
   });
 });
 
-describe("knob 'observe' — expõe e registra, sem parar", () => {
-  it("(v) o envio marcado não para o laço e o traço guarda a marca", async () => {
-    const jobId = await turno(
-      [enviarFinal("Funcionamos de segunda a sexta, das 9h às 18h (caso v)."), texto("fim")],
+describe("'observe' knob — exposes and records, without stopping", () => {
+  it("(v) the marked shipment does not stop the loop and the dash keeps the mark", async () => {
+    const jobId = await shift(
+      [sendEnd("Funcionamos de segunda a sexta, das 9h às 18h (caso v)."), text("fim")],
       "observe",
     );
 
-    expect(chamadasComFerramentas).toBe(2);
-    expect(camposDoEnvio[0]).toContain("encerra_turno");
+    expect(callsWithTools).toBe(2);
+    expect(fieldsOfSend[0]).toContain("encerra_turno");
     const { rows } = await pool.query<{ ferramentas: Array<Record<string, unknown>> }>(
       "select ferramentas from agent_turn_traces where job_id = $1",
       [jobId],
@@ -426,13 +426,13 @@ describe("knob 'observe' — expõe e registra, sem parar", () => {
   });
 });
 
-describe("GUARDA — fora do inbound_turn de produção o 'on' não alcança", () => {
-  it("prévia (sandbox) com 'on': o schema não ganha encerra_turno e o laço não para", async () => {
+describe("GUARD — outside of production inbound_turn the 'on' does not reach", () => {
+  it("preview (sandbox) with 'on': the schema does not gain end_turn and the loop does not stop", async () => {
     seedGov();
     const f = await replyFixture(pool);
     const agent = await m.loadAgentVersionConfig(pool, f.org, f.agent, f.version);
     if (agent === null) throw new Error("a fixture não publicou o agente");
-    await m.runAgentPreview(deps([enviarFinal("Funcionamos de segunda a sexta (prévia)."), texto("fim")], "on"), pool, {
+    await m.runAgentPreview(deps([sendEnd("Funcionamos de segunda a sexta (prévia)."), text("fim")], "on"), pool, {
       kind: "sandbox",
       organizationId: f.org,
       runId: crypto.randomUUID(),
@@ -445,29 +445,29 @@ describe("GUARDA — fora do inbound_turn de produção o 'on' não alcança", (
       result: m.preview.newPreviewResult(),
     });
 
-    expect(camposDoEnvio[0]).toEqual(expect.arrayContaining(["body"]));
-    expect(camposDoEnvio[0]).not.toContain("encerra_turno");
-    expect(chamadasComFerramentas).toBe(2);
+    expect(fieldsOfSend[0]).toEqual(expect.arrayContaining(["body"]));
+    expect(fieldsOfSend[0]).not.toContain("encerra_turno");
+    expect(callsWithTools).toBe(2);
   });
 });
 
-describe("GUARDA — com o knob 'off' (o padrão do env) ou ausente, nada muda", () => {
+describe("GUARD — with the knob 'off' (the env default) or absent, nothing changes", () => {
   it.each<[string, Modo | undefined]>([
     ["'off'", "off"],
     ["ausente", undefined],
   ])(
-    "knob %s: o schema do send_message não tem encerra_turno, o laço não para e o traço não ganha a chave",
-    async (_rotulo, modo) => {
-      // O modelo manda a marca mesmo assim: o schema de sempre a descarta.
-      const jobId = await turno(
-        [enviarFinal("Funcionamos de segunda a sexta, das 9h às 18h (guarda)."), texto("fim")],
-        modo,
+    "knob %s: the send_message schema does not have termina_turno, the loop does not stop and the dash does not gain the key",
+    async (label, mode) => {
+
+      const jobId = await shift(
+        [sendEnd("Funcionamos de segunda a sexta, das 9h às 18h (guarda)."), text("fim")],
+        mode,
       );
 
-      expect(camposDoEnvio[0]).toEqual(expect.arrayContaining(["body"]));
-      expect(camposDoEnvio[0]).not.toContain("encerra_turno");
-      expect(chamadasComFerramentas).toBe(2);
-      expect(enviados).toHaveLength(1);
+      expect(fieldsOfSend[0]).toEqual(expect.arrayContaining(["body"]));
+      expect(fieldsOfSend[0]).not.toContain("encerra_turno");
+      expect(callsWithTools).toBe(2);
+      expect(sent).toHaveLength(1);
       const { rows } = await pool.query<{ ferramentas: Array<Record<string, unknown>> }>(
         "select ferramentas from agent_turn_traces where job_id = $1",
         [jobId],

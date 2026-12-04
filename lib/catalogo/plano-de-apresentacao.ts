@@ -8,7 +8,7 @@ import {
 
 const productCodeSchema = z.string().trim().min(1).max(60);
 
-/** Contrato da escolha da IA: uma operação, com os itens na ordem pedida. */
+
 export const catalogPresentationSelectionSchema = z
   .object({ product_codes: z.array(productCodeSchema).min(1) })
   .strict()
@@ -113,10 +113,7 @@ function duplicateCode(productCodes: readonly string[]): string | null {
   return null;
 }
 
-/**
- * Faz o preflight inteiro e só então devolve o plano. A ordem da query não é
- * observável: a sequência final nasce exclusivamente de `ordered_product_codes`.
- */
+
 export function planCatalogPresentation(input: {
   ordered_product_codes: readonly string[];
   resolved_items: readonly ResolvedCatalogPresentation[];

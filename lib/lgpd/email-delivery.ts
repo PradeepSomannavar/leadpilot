@@ -1,7 +1,4 @@
-/**
- * LGPD export email delivery — pelo transporte que a instalação tiver (SMTP ou
- * Resend; quem escolhe é `lib/email/roteador.ts`).
- */
+
 
 import { createHash } from "node:crypto";
 
@@ -32,23 +29,17 @@ interface SendArgs {
   requestId: string;
   signedUrl: string;
   expiresAt: Date;
-  /** A marca de quem PROCESSOU a solicitação. Obrigatória — ver o cabeçalho. */
+
   marca: MarcaDeSaida;
-  /** O país da organização decide a lei e o idioma do texto. */
+
   perfil: PerfilDoPais;
-  /**
-   * O link do `data.json` — a cópia dos dados que sobe no mesmo diretório do
-   * `report.pdf` (`workers/lgpd-export-worker.ts`), já sem o que é da equipe …
-   */
+
   signedUrlDados: string;
-  /**
-   * Fuso IANA da organização; só é lido fora do Brasil. A chave é obrigatória
-   * (o valor pode ser `undefined`) para quem chama não a esquecer calado.
-   */
+
   fuso: string | undefined;
 }
 
-interface Mensagem {
+interface Message {
   subject: string;
   html: string;
   text: string;
@@ -58,8 +49,8 @@ export async function sendExportEmail(args: SendArgs): Promise<{ messageId: stri
   const shortId = args.requestId.slice(0, 8);
   const { subject, html, text } =
     args.perfil.codigo === PAIS_PADRAO
-      ? mensagemDoBrasil(args, shortId)
-      : mensagemForaDoBrasil(args, shortId);
+      ? brazilMessage(args, shortId)
+      : outsideBrazilMessage(args, shortId);
 
   const result = await sendEmail({
     to: args.to,
@@ -83,12 +74,12 @@ export async function sendExportEmail(args: SendArgs): Promise<{ messageId: stri
   return { messageId: result.id ?? "unknown" };
 }
 
-/** O texto de sempre (doc 88), mais o link do arquivo de dados (doc 103, A). */
-function mensagemDoBrasil(args: SendArgs, shortId: string): Mensagem {
+
+function brazilMessage(args: SendArgs, shortId: string): Message {
   const orgName = escapeHtml(args.marca.nome);
-  // O rótulo da citação vem do PERFIL do país, como em Portugal (issue #2344):
-  // o art.
-  const rotulo = args.perfil.lei?.rotuloNoDocumento ?? "Legal basis";
+
+
+  const label = args.perfil.lei?.rotuloNoDocumento ?? "Legal basis";
   const expiresFmt = args.expiresAt.toLocaleString("pt-BR", {
     timeZone: "America/Sao_Paulo",
   });
@@ -107,12 +98,12 @@ function mensagemDoBrasil(args: SendArgs, shortId: string): Mensagem {
   </p>
   <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">The copy of your personal data as a file (data.json), with the same deadline, is at <a href="${escapeHtml(args.signedUrlDados)}" style="color:inherit;">${escapeHtml(args.signedUrlDados)}</a>.</p>
   <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">If you didn't request this report, ignore this email — no additional data is shared.</p>
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${rotulo}: LGPD Law No. 13,709/2018, Art. 18, II.</p>
+  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${label}: LGPD Law No. 13,709/2018, Art. 18, II.</p>
 </body>
 </html>`;
 
-  // O corpo em texto puro NÃO passa por `escapeHtml` — escapar aqui mostraria
-  // `&amp;` ao titular numa marca como "Silva &amp; Filhos".
+
+
   const text = `LGPD request #${shortId} processed by ${args.marca.nome}.
 
 The full report is available at:
@@ -124,20 +115,17 @@ ${args.signedUrlDados}
 Both links expire in ${expiresFmt}.
 
 If you didn't request this report, ignore this email.
-${rotulo}: LGPD Law No. 13,709/2018, Art. 18, II.`;
+${label}: LGPD Law No. 13,709/2018, Art. 18, II.`;
 
   return { subject, html, text };
 }
 
-/**
- * Fora do Brasil: pt-PT, sem LGPD. A linha do direito exercido só existe com
- * citação revisada — país sem revisão não cita lei nenhuma, nem a brasileira.
- */
-function mensagemForaDoBrasil(args: SendArgs, shortId: string): Mensagem {
+
+function outsideBrazilMessage(args: SendArgs, shortId: string): Message {
   const orgName = escapeHtml(args.marca.nome);
-  const citacao = citacaoDaLei(args.perfil);
-  const expiresFmt = expiraEm(args.expiresAt, args.fuso);
-  const direito = citacao ? `Right exercised: access to personal data, ${citacao}.` : null;
+  const citation = citacaoDaLei(args.perfil);
+  const expiresFmt = expiresIn(args.expiresAt, args.fuso);
+  const right = citation ? `Right exercised: access to personal data, ${citation}.` : null;
 
   const subject = `Request for access to your personal data #${shortId}`;
 
@@ -154,7 +142,7 @@ function mensagemForaDoBrasil(args: SendArgs, shortId: string): Mensagem {
       ? `
   <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">The copy of your personal data (data.json) is at <a href="${escapeHtml(args.signedUrlDados)}" style="color:inherit;">${escapeHtml(args.signedUrlDados)}</a>.</p>`
       : ""}
-  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">If you didn't make this request, ignore this email.</p>${direito ? `\n  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${escapeHtml(direito)}</p>` : ""}
+  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">If you didn't make this request, ignore this email.</p>${right ? `\n  <p style="font-size:12px;color:${NEUTROS_DE_SAIDA.suave};">${escapeHtml(right)}</p>` : ""}
 </body>
 </html>`;
 
@@ -170,29 +158,23 @@ ${args.signedUrlDados}`
 
 The link expires in ${expiresFmt}.
 
-If you didn't make this request, ignore this email.${direito ? `\n${direito}` : ""}`;
+If you didn't make this request, ignore this email.${right ? `\n${right}` : ""}`;
 
   return { subject, html, text };
 }
 
-/**
- * O prazo do link no fuso da organização, com o NOME do fuso escrito. Um fuso
- * que o `Intl` recusa não pode derrubar a entrega ao titular:
- */
-function expiraEm(quando: Date, fuso: string | undefined): string {
-  const formato = (timeZone: string) =>
-    quando.toLocaleString("pt-PT", { timeZone, timeZoneName: "short" });
+
+function expiresIn(when: Date, timezone: string | undefined): string {
+  const format = (timeZone: string) =>
+    when.toLocaleString("pt-PT", { timeZone, timeZoneName: "short" });
   try {
-    return formato(fuso ?? "UTC");
+    return format(timezone ?? "UTC");
   } catch {
-    return formato("UTC");
+    return format("UTC");
   }
 }
 
-/**
- * A marca deixou de ser constante e passou a vir de um campo que o operador
- * digita numa tela — então ela entra no HTML escapada.
- */
+
 function escapeHtml(s: string): string {
   return s
     .replace(/&/g, "&amp;")

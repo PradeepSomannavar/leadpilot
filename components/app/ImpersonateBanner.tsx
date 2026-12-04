@@ -9,9 +9,9 @@ import {
   useOrganizationTransition,
 } from "@/components/shell/OrganizationTransitionProvider";
 
-const assinarHidratacao = () => () => {};
-const hidratadoNoCliente = () => true;
-const hidratadoNoServidor = () => false;
+const subscribeHydration = () => () => {};
+const hydratedInCustomer = () => true;
+const hydratedInServer = () => false;
 
 export interface ImpersonatingInfo {
   agencyId?: string;
@@ -21,10 +21,9 @@ export interface ImpersonatingInfo {
   accessMode?: "full" | "support_readonly";
 }
 export function notifySupportTransition() {
-  const carimbo = String(Date.now());
-  localStorage.setItem(AVISO, carimbo);
-  // Por aba: o documento que esta aba abre em seguida reconhece o próprio aviso.
-  sessionStorage.setItem(AVISO, carimbo);
+  const timestamp = String(Date.now());
+  localStorage.setItem(AVISO, timestamp);
+  sessionStorage.setItem(AVISO, timestamp);
 }
 export function ImpersonateBanner({
   impersonating,
@@ -35,7 +34,7 @@ export function ImpersonateBanner({
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
-  const hidratado = useSyncExternalStore(assinarHidratacao, hidratadoNoCliente, hidratadoNoServidor);
+  const hydrated = useSyncExternalStore(subscribeHydration, hydratedInCustomer, hydratedInServer);
   const transition = useOrganizationTransition();
   useEffect(() => {
     if (!impersonating || ended) return;
@@ -87,7 +86,7 @@ export function ImpersonateBanner({
             ? ` — ${t("Read only")}`
             : ` — ${t("Editing allowed")}`)}
       </span>
-      <Button size="sm" variant="outline" onClick={handleEnd} disabled={busy || !hidratado}>
+      <Button size="sm" variant="outline" onClick={handleEnd} disabled={busy || !hydrated}>
         {impersonating.agencyId ? t("Back to the agency") : t("Exit assist session")}
       </Button>
     </div>

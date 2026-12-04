@@ -8,7 +8,6 @@ import { lerInterface } from "@/lib/navigation/interface";
 import { mostrarAvisoOrgDivergente } from "@/lib/auth/aviso-org-divergente";
 import type { ActiveOrg } from "@/lib/auth/types";
 const isDocumentHidden = () => document.visibilityState === "hidden";
-/** Invalidação apenas: refresh RSC preserva estado de formulários e URL aberta. */
 export function InterfaceRefresh({
   userId,
   org,
@@ -48,8 +47,6 @@ export function InterfaceRefresh({
           if (response.ok) {
             const result = await response.json();
             if (generation !== epoch.current) return;
-            // O cookie `active_org` é um por sessão do NAVEGADOR: vale para
-            // todas as abas.
             if (result.data?.organization_id !== org.orgId) {
               mostrarAvisoOrgDivergente({
                 daAba: org.name,
@@ -66,8 +63,6 @@ export function InterfaceRefresh({
         } catch {
           /* Poll/foco/reconexão repetem leitura, sem trocar contexto por falha. */
         }
-        // Uma invalidação pode chegar depois do snapshot lido pela consulta em voo.
-        // Consome-a em nova leitura, sem esperar o polling ou aceitar payload como estado.
       } while (generation === epoch.current && pending.current && !isDocumentHidden());
     } finally {
       if (generation === epoch.current) {

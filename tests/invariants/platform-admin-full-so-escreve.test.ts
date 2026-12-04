@@ -3,9 +3,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { countAs, seedGov, sql, writeCountAs } from "./gov-helpers";
 
 const ORG = "cccccccc-2000-4000-8000-000000000001";
-/** Platform admin `full` — o controle positivo que CONTINUA escrevendo. */
+
 const FULL = "cccccccc-2000-4000-8000-000000000100";
-/** Platform admin `support_readonly` — o caso que deve ficar em 0. */
+
 const READONLY = "cccccccc-2000-4000-8000-000000000101";
 
 beforeAll(() => {
@@ -25,8 +25,8 @@ beforeAll(() => {
   `);
 });
 
-describe("0508 — support_readonly não escreve em organizations pelo PostgREST", () => {
-  it("support_readonly altera 0 linhas de display_name", () => {
+describe("0508 — support_readonly does not write to organizations via PostgREST", () => {
+  it("support_readonly changes 0 lines of display_name", () => {
     expect(
       writeCountAs(
         READONLY,
@@ -35,7 +35,7 @@ describe("0508 — support_readonly não escreve em organizations pelo PostgREST
     ).toBe(0);
   });
 
-  it("support_readonly altera 0 linhas de settings", () => {
+  it("support_readonly changes 0 settings lines", () => {
     expect(
       writeCountAs(
         READONLY,
@@ -44,7 +44,7 @@ describe("0508 — support_readonly não escreve em organizations pelo PostgREST
     ).toBe(0);
   });
 
-  it("CONTROLE POSITIVO: o platform admin full continua escrevendo display_name", () => {
+  it("POSITIVE CONTROL: platform admin full keeps writing display_name", () => {
     expect(
       writeCountAs(
         FULL,
@@ -53,7 +53,7 @@ describe("0508 — support_readonly não escreve em organizations pelo PostgREST
     ).toBe(1);
   });
 
-  it("CONTROLE POSITIVO: o platform admin full continua escrevendo settings", () => {
+  it("POSITIVE CONTROL: platform admin full continues writing settings", () => {
     expect(
       writeCountAs(
         FULL,
@@ -62,11 +62,11 @@ describe("0508 — support_readonly não escreve em organizations pelo PostgREST
     ).toBe(1);
   });
 
-  it("support_readonly continua LENDO a organização (a leitura não foi tocada)", () => {
+  it("support_readonly continues READING the organization (reading has not been touched)", () => {
     expect(countAs(READONLY, `select count(*) from public.organizations where id = '${ORG}';`)).toBe(1);
   });
 
-  it("CONTROLE POSITIVO: o full também lê a organização", () => {
+  it("POSITIVE CONTROL: the full also reads the organization", () => {
     expect(countAs(FULL, `select count(*) from public.organizations where id = '${ORG}';`)).toBe(1);
   });
 });
@@ -85,8 +85,8 @@ const LEAD_0529 = "cccccccc-2115-4000-8000-000000000009";
 const INVITE_0529 = "cccccccc-2115-4000-8000-00000000000a";
 const CONTACT_PROBE_0529 = "cccccccc-2115-4000-8000-00000000000b";
 
-/** As policies da fatia — `[tabela, policy]`, na ordem do issue (#3202: channel_sessions virou insert/update/delete). */
-const FATIA_1: ReadonlyArray<readonly [string, string]> = [
+
+const SLICE_1: ReadonlyArray<readonly [string, string]> = [
   ["team_invites", "team_invites_write"],
   ["messages", "messages_insert"],
   ["messages", "messages_update"],
@@ -102,18 +102,18 @@ const FATIA_1: ReadonlyArray<readonly [string, string]> = [
   ["conversations", "conversations_agent_delete"],
 ];
 
-/** USING/WITH CHECK vivos da policy, direto de `pg_policies`. */
-function expressaoViva(tabela: string, policy: string): string {
+
+function expressionLive(table: string, policy: string): string {
   const out = sql(`
     select coalesce(qual, '(sem using)') || ' :: ' || coalesce(with_check, '(sem with check)')
       from pg_policies
-     where schemaname = 'public' and tablename = '${tabela}' and policyname = '${policy}';
+     where schemaname = 'public' and tablename = '${table}' and policyname = '${policy}';
   `);
-  if (!out) throw new Error(`policy ${policy} não existe em public.${tabela}`);
+  if (!out) throw new Error(`policy ${policy} não existe em public.${table}`);
   return out;
 }
 
-describe("0529 — support_readonly não escreve na fatia 1 do #2115", () => {
+describe("0529 — support_readonly does not write to slice 1 of #2115", () => {
   beforeAll(() => {
     sql(`
       -- Filhos antes do pai: conversations→channel_sessions é ON DELETE RESTRICT.
@@ -152,100 +152,100 @@ describe("0529 — support_readonly não escreve na fatia 1 do #2115", () => {
     `);
   });
 
-  it("catálogo: as policies vivas usam fn_is_platform_admin_full() e não a pura", () => {
-    const faltando: string[] = [];
-    for (const [tabela, policy] of FATIA_1) {
-      const expr = expressaoViva(tabela, policy);
-      // `_full` não casa com `fn_is_platform_admin\s*\(` — o que sobra de puro é furo.
-      if (!expr.includes("fn_is_platform_admin_full")) faltando.push(`${tabela}.${policy}: sem _full`);
-      if (/fn_is_platform_admin\s*\(/.test(expr)) faltando.push(`${tabela}.${policy}: ainda aceita a pura`);
+  it("catalog: live policies use fn_is_platform_admin_full() and not pure", () => {
+    const missing: string[] = [];
+    for (const [table, policy] of SLICE_1) {
+      const expr = expressionLive(table, policy);
+
+      if (!expr.includes("fn_is_platform_admin_full")) missing.push(`${table}.${policy}: sem _full`);
+      if (/fn_is_platform_admin\s*\(/.test(expr)) missing.push(`${table}.${policy}: ainda aceita a pura`);
     }
-    expect(faltando, "policy de escrita da fatia 1 fora do conserto da 0508/0529").toEqual([]);
+    expect(missing, "policy de escrita da fatia 1 fora do conserto da 0508/0529").toEqual([]);
   });
 
-  it("support_readonly continua LENDO team_invites, messages e channel_sessions", () => {
+  it("support_readonly continues READING team_invites, messages and channel_sessions", () => {
     expect(countAs(READONLY_0529, `select count(*) from public.team_invites where id = '${INVITE_0529}';`)).toBe(1);
     expect(countAs(READONLY_0529, `select count(*) from public.messages where id = '${MSG_0529}';`)).toBe(1);
     expect(countAs(READONLY_0529, `select count(*) from public.channel_sessions where id = '${SESSION_0529}';`)).toBe(1);
   });
 
-  it("team_invites: UPDATE 0 como support_readonly; 1 como full", () => {
+  it("team_invites: UPDATE 0 as support_readonly; 1 as full", () => {
     expect(writeCountAs(READONLY_0529, `update public.team_invites set inviter_name = 'hackeado' where id = '${INVITE_0529}'`)).toBe(0);
     expect(writeCountAs(FULL_0529, `update public.team_invites set inviter_name = 'escrito pelo full' where id = '${INVITE_0529}'`)).toBe(1);
   });
 
-  it("messages: UPDATE 0 como support_readonly; 1 como full", () => {
+  it("messages: UPDATE 0 as support_readonly; 1 as full", () => {
     expect(writeCountAs(READONLY_0529, `update public.messages set body = 'hackeado' where id = '${MSG_0529}'`)).toBe(0);
     expect(writeCountAs(FULL_0529, `update public.messages set body = 'escrito pelo full' where id = '${MSG_0529}'`)).toBe(1);
   });
 
-  it("messages: DELETE 0 como support_readonly; a sonda some como full", () => {
+  it("messages: DELETE 0 as support_readonly; the probe disappears as full", () => {
     expect(writeCountAs(READONLY_0529, `delete from public.messages where id = '${MSG_PROBE_0529}'`)).toBe(0);
     expect(writeCountAs(FULL_0529, `delete from public.messages where id = '${MSG_PROBE_0529}'`)).toBe(1);
   });
 
-  it("messages: INSERT negado por RLS como support_readonly; o full passa da RLS e para na trigger", () => {
-    const linha = (id: string, body: string) =>
+  it("messages: INSERT denied by RLS as support_readonly; the full passes the RLS and stops at the trigger", () => {
+    const row = (id: string, body: string) =>
       `insert into public.messages (id, organization_id, conversation_id, channel_session_id, contact_id, type, direction, body) values ('${id}', '${ORG_0529}', '${CONV_0529}', '${SESSION_0529}', '${CONTACT_0529}', 'text', 'inbound', '${body}')`;
-    expect(writeCountAs(READONLY_0529, linha("cccccccc-2115-4000-8000-0000000000c1", "sonda readonly"))).toBe(0);
-    let erroDoFull = "";
+    expect(writeCountAs(READONLY_0529, row("cccccccc-2115-4000-8000-0000000000c1", "sonda readonly"))).toBe(0);
+    let errorOfFull = "";
     try {
-      writeCountAs(FULL_0529, linha("cccccccc-2115-4000-8000-0000000000c2", "sonda full"));
+      writeCountAs(FULL_0529, row("cccccccc-2115-4000-8000-0000000000c2", "sonda full"));
     } catch (err) {
-      erroDoFull = (err as { stderr?: string }).stderr ?? String(err);
+      errorOfFull = (err as { stderr?: string }).stderr ?? String(err);
     }
-    // Negado por RLS, `writeCountAs` devolveria 0 sem lançar: `erroDoFull` vazio, vermelho.
-    expect(erroDoFull).toMatch(/reserved_message_received/);
+
+    expect(errorOfFull).toMatch(/reserved_message_received/);
   });
 
-  it("conversations: UPDATE 0 como support_readonly; 1 como full", () => {
+  it("conversations: UPDATE 0 as support_readonly; 1 as full", () => {
     expect(writeCountAs(READONLY_0529, `update public.conversations set tags = array['hackeado'] where id = '${CONV_0529}'`)).toBe(0);
     expect(writeCountAs(FULL_0529, `update public.conversations set tags = array['escrito'] where id = '${CONV_0529}'`)).toBe(1);
   });
 
-  it("conversations: INSERT 0 como support_readonly; 1 como full", () => {
-    // `claimed` com responsável evita o gatilho de roteamento (que só dispara
-    // para conversa aberta E sem responsável) — o alvo aqui é a policy.
-    const linha = (id: string) =>
+  it("conversations: INSERT 0 as support_readonly; 1 as full", () => {
+
+
+    const row = (id: string) =>
       `insert into public.conversations (id, organization_id, contact_id, channel_session_id, status, assigned_to_user_id, assigned_at) values ('${id}', '${ORG_0529}', '${CONTACT_PROBE_0529}', '${SESSION_0529}', 'claimed', '${FULL_0529}', now())`;
-    expect(writeCountAs(READONLY_0529, linha("cccccccc-2115-4000-8000-0000000000d1"))).toBe(0);
-    expect(writeCountAs(FULL_0529, linha("cccccccc-2115-4000-8000-0000000000d2"))).toBe(1);
+    expect(writeCountAs(READONLY_0529, row("cccccccc-2115-4000-8000-0000000000d1"))).toBe(0);
+    expect(writeCountAs(FULL_0529, row("cccccccc-2115-4000-8000-0000000000d2"))).toBe(1);
   });
 
-  it("crm_leads: UPDATE 0 como support_readonly; 1 como full", () => {
+  it("crm_leads: UPDATE 0 as support_readonly; 1 as full", () => {
     expect(writeCountAs(READONLY_0529, `update public.crm_leads set title = 'hackeado' where id = '${LEAD_0529}'`)).toBe(0);
     expect(writeCountAs(FULL_0529, `update public.crm_leads set title = 'escrito pelo full' where id = '${LEAD_0529}'`)).toBe(1);
   });
 
-  it("crm_leads: INSERT 0 como support_readonly; 1 como full", () => {
-    const linha = (id: string) =>
+  it("crm_leads: INSERT 0 as support_readonly; 1 as full", () => {
+    const row = (id: string) =>
       `insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, title) values ('${id}', '${ORG_0529}', '${PIPELINE_0529}', '${STAGE_0529}', 'Lead sonda')`;
-    expect(writeCountAs(READONLY_0529, linha("cccccccc-2115-4000-8000-0000000000e1"))).toBe(0);
-    expect(writeCountAs(FULL_0529, linha("cccccccc-2115-4000-8000-0000000000e2"))).toBe(1);
+    expect(writeCountAs(READONLY_0529, row("cccccccc-2115-4000-8000-0000000000e1"))).toBe(0);
+    expect(writeCountAs(FULL_0529, row("cccccccc-2115-4000-8000-0000000000e2"))).toBe(1);
   });
 
-  it("channel_sessions: UPDATE 0 como support_readonly; 1 como full", () => {
+  it("channel_sessions: UPDATE 0 as support_readonly; 1 as full", () => {
     expect(writeCountAs(READONLY_0529, `update public.channel_sessions set metadata = '{"sonda": "readonly"}'::jsonb where id = '${SESSION_0529}'`)).toBe(0);
     expect(writeCountAs(FULL_0529, `update public.channel_sessions set metadata = '{"sonda": "full"}'::jsonb where id = '${SESSION_0529}'`)).toBe(1);
   });
 
-  it("channel_sessions: INSERT 0 como support_readonly; 1 como full", () => {
-    const linha = (id: string, nome: string) =>
-      `insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted) values ('${id}', '${ORG_0529}', '${nome}', '\\x00'::bytea)`;
-    expect(writeCountAs(READONLY_0529, linha("cccccccc-2115-4000-8000-0000000000f1", "sonda-readonly-2115"))).toBe(0);
-    expect(writeCountAs(FULL_0529, linha("cccccccc-2115-4000-8000-0000000000f2", "sonda-full-2115"))).toBe(1);
+  it("channel_sessions: INSERT 0 as support_readonly; 1 as full", () => {
+    const row = (id: string, name: string) =>
+      `insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted) values ('${id}', '${ORG_0529}', '${name}', '\\x00'::bytea)`;
+    expect(writeCountAs(READONLY_0529, row("cccccccc-2115-4000-8000-0000000000f1", "sonda-readonly-2115"))).toBe(0);
+    expect(writeCountAs(FULL_0529, row("cccccccc-2115-4000-8000-0000000000f2", "sonda-full-2115"))).toBe(1);
   });
 });
 
 const ORG_0533 = "cccccccc-2115-4000-8000-000000000201";
 const FULL_0533 = "cccccccc-2115-4000-8000-000000000210";
 const READONLY_0533 = "cccccccc-2115-4000-8000-000000000211";
-const CONTA_0533 = "cccccccc-2115-4000-8000-000000000202";
+const ACCOUNT_0533 = "cccccccc-2115-4000-8000-000000000202";
 const RECORRENTE_0533 = "cccccccc-2115-4000-8000-000000000203";
 const RECORRENTE_PROBE_0533 = "cccccccc-2115-4000-8000-000000000204";
 
-/** As 36 policies de ESCRITA da fatia 2 — `[tabela, policy]`. */
-const FATIA_2: ReadonlyArray<readonly [string, string]> = [
+
+const SLICE_2: ReadonlyArray<readonly [string, string]> = [
   ["ai_agents", "tenant_isolation_ai_agents_write"],
   ["ai_budgets", "tenant_isolation_ai_budgets_write"],
   ["ai_chunks", "tenant_isolation_ai_chunks_write"],
@@ -284,7 +284,7 @@ const FATIA_2: ReadonlyArray<readonly [string, string]> = [
   ["webhook_sources", "webhook_sources_manager_write"],
 ];
 
-describe("0533 — support_readonly não escreve na fatia 2 do #2115 (prioridade 5)", () => {
+describe("0533 — support_readonly does not write to slice 2 of #2115 (priority 5)", () => {
   beforeAll(() => {
     sql(`
       -- O módulo honorários não põe tabela no baseline: as 6 policies internas
@@ -307,30 +307,30 @@ describe("0533 — support_readonly não escreve na fatia 2 do #2115 (prioridade
         ('${FULL_0533}', '${FULL_0533}', 'full', false, 'invariante 2115 fatia 2'),
         ('${READONLY_0533}', '${FULL_0533}', 'support_readonly', false, 'invariante 2115 fatia 2');
       insert into public.financial_accounts (id, organization_id, name)
-        values ('${CONTA_0533}', '${ORG_0533}', 'Conta 2115-2');
+        values ('${ACCOUNT_0533}', '${ORG_0533}', 'Conta 2115-2');
       insert into public.recurring_entries (id, organization_id, name, account_id, direction, amount_cents, day_of_month)
-        values ('${RECORRENTE_0533}', '${ORG_0533}', 'Aluguel 2115-2', '${CONTA_0533}', 'out', 100000, 5),
-               ('${RECORRENTE_PROBE_0533}', '${ORG_0533}', 'Sonda 2115-2', '${CONTA_0533}', 'out', 200000, 10);
+        values ('${RECORRENTE_0533}', '${ORG_0533}', 'Aluguel 2115-2', '${ACCOUNT_0533}', 'out', 100000, 5),
+               ('${RECORRENTE_PROBE_0533}', '${ORG_0533}', 'Sonda 2115-2', '${ACCOUNT_0533}', 'out', 200000, 10);
     `);
   });
 
-  it("catálogo: as 36 policies de escrita vivas usam _full e não a pura", () => {
-    const faltando: string[] = [];
-    for (const [tabela, policy] of FATIA_2) {
-      const expr = expressaoViva(tabela, policy);
-      if (!expr.includes("fn_is_platform_admin_full")) faltando.push(`${tabela}.${policy}: sem _full`);
-      if (/fn_is_platform_admin\s*\(/.test(expr)) faltando.push(`${tabela}.${policy}: ainda aceita a pura`);
+  it("catalog: the 36 living writing policies use _full and not pure", () => {
+    const missing: string[] = [];
+    for (const [table, policy] of SLICE_2) {
+      const expr = expressionLive(table, policy);
+      if (!expr.includes("fn_is_platform_admin_full")) missing.push(`${table}.${policy}: sem _full`);
+      if (/fn_is_platform_admin\s*\(/.test(expr)) missing.push(`${table}.${policy}: ainda aceita a pura`);
     }
-    expect(faltando, "policy de escrita da fatia 2 fora do conserto da 0533").toEqual([]);
+    expect(missing, "policy de escrita da fatia 2 fora do conserto da 0533").toEqual([]);
   });
 
-  it("catálogo: a leitura de recurring_entries MANTÉM a função pura — o par não restringe leitura", () => {
-    const expr = expressaoViva("recurring_entries", "tenant_isolation_recurring_entries_read");
+  it("catalog: reading recurring_entries KEEP the function pure — the pair does not restrict reading", () => {
+    const expr = expressionLive("recurring_entries", "tenant_isolation_recurring_entries_read");
     expect(expr).toContain("fn_is_platform_admin");
     expect(expr).not.toContain("fn_is_platform_admin_full");
   });
 
-  it("recurring_entries: a política _all não existe mais (virou par)", () => {
+  it("recurring_entries: policy _all no longer exists (became a pair)", () => {
     expect(
       sql(
         `select count(*) from pg_policies where schemaname = 'public' and tablename = 'recurring_entries' and policyname = 'tenant_isolation_recurring_entries_all';`,
@@ -338,7 +338,7 @@ describe("0533 — support_readonly não escreve na fatia 2 do #2115 (prioridade
     ).toBe("0");
   });
 
-  it("CONTA GLOBAL: nenhuma policy de escrita em public cita a função pura", () => {
+  it("GLOBAL ACCOUNT: no public writing policy mentions the pure function", () => {
     const n = sql(`
       select count(*) from pg_policies
        where schemaname = 'public'
@@ -348,23 +348,23 @@ describe("0533 — support_readonly não escreve na fatia 2 do #2115 (prioridade
     expect(Number(n), "ainda há policy de escrita aceitando a função pura").toBe(0);
   });
 
-  it("recurring_entries: support_readonly segue LENDO o molde", () => {
+  it("recurring_entries: support_readonly continues READING the template", () => {
     expect(countAs(READONLY_0533, `select count(*) from public.recurring_entries where id = '${RECORRENTE_0533}';`)).toBe(1);
   });
 
-  it("recurring_entries: UPDATE 0 como support_readonly; 1 como full", () => {
+  it("recurring_entries: UPDATE 0 as support_readonly; 1 as full", () => {
     expect(writeCountAs(READONLY_0533, `update public.recurring_entries set name = 'hackeado' where id = '${RECORRENTE_0533}'`)).toBe(0);
     expect(writeCountAs(FULL_0533, `update public.recurring_entries set name = 'escrito pelo full' where id = '${RECORRENTE_0533}'`)).toBe(1);
   });
 
-  it("recurring_entries: INSERT 0 como support_readonly; 1 como full", () => {
-    const linha = (id: string, nome: string) =>
-      `insert into public.recurring_entries (id, organization_id, name, account_id, direction, amount_cents, day_of_month) values ('${id}', '${ORG_0533}', '${nome}', '${CONTA_0533}', 'in', 5000, 15)`;
-    expect(writeCountAs(READONLY_0533, linha("cccccccc-2115-4000-8000-0000000002c1", "sonda readonly"))).toBe(0);
-    expect(writeCountAs(FULL_0533, linha("cccccccc-2115-4000-8000-0000000002c2", "sonda full"))).toBe(1);
+  it("recurring_entries: INSERT 0 as support_readonly; 1 as full", () => {
+    const row = (id: string, name: string) =>
+      `insert into public.recurring_entries (id, organization_id, name, account_id, direction, amount_cents, day_of_month) values ('${id}', '${ORG_0533}', '${name}', '${ACCOUNT_0533}', 'in', 5000, 15)`;
+    expect(writeCountAs(READONLY_0533, row("cccccccc-2115-4000-8000-0000000002c1", "sonda readonly"))).toBe(0);
+    expect(writeCountAs(FULL_0533, row("cccccccc-2115-4000-8000-0000000002c2", "sonda full"))).toBe(1);
   });
 
-  it("recurring_entries: DELETE 0 como support_readonly; a sonda some como full", () => {
+  it("recurring_entries: DELETE 0 as support_readonly; the probe disappears as full", () => {
     expect(writeCountAs(READONLY_0533, `delete from public.recurring_entries where id = '${RECORRENTE_PROBE_0533}'`)).toBe(0);
     expect(writeCountAs(FULL_0533, `delete from public.recurring_entries where id = '${RECORRENTE_PROBE_0533}'`)).toBe(1);
   });

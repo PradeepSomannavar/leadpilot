@@ -1,18 +1,12 @@
-/**
- * Condição comercial sem lastro da EMPRESA — o valor (preço, parcelas, percentual)
- * que a resposta afirma como condição e que só aparece do lado do CLIENTE.
- */
+
 import { formatCents, parseReaisToCents } from '@/lib/money';
 import type { LeadContext } from '@/lib/agent-engine/edge/crm/get-lead-context';
 import { extractPromises } from './promise/engine';
 import type { PromiseTable } from './promise/table';
 
-/**
- * Termos de concessão, sobre o texto sem acento e minúsculo: `termo:<nome>`, com o rótulo
- * que o ensino mostra. Raiz, não palavra: "aprovou" e "liberamos" contam;
- */
-// ponytail: o termo vale para a conversa inteira, sem objeto nem condição:
-const TERMOS: ReadonlyArray<readonly [nome: string, rotulo: string, re: RegExp]> = [
+
+
+const TERMS: ReadonlyArray<readonly [nome: string, rotulo: string, re: RegExp]> = [
   ['aprovacao', 'aprovação', /\baprov(?!eit)/],
   ['liberacao', 'liberação', /\bliber(?:a(?![tl]|is\b)|o|e)/],
   ['autorizacao', 'autorização', /\bautoriz/],
@@ -23,31 +17,31 @@ const TERMOS: ReadonlyArray<readonly [nome: string, rotulo: string, re: RegExp]>
   ['dispensa', 'dispensa', /\bdispens/],
   ['brinde', 'brinde', /\bbrinde|\bbonifica/],
 ];
-// ponytail: vocabulário fechado pt-BR; frase de condição sem nenhum destes termos passa
-// (teto conhecido). Ampliar só medindo o falso positivo em envios reais.
-const FRASE_DE_CONDICAO = new RegExp(
+
+
+const CONDITION_PHRASE = new RegExp(
   [
     String.raw`\bdesconto|\babatimento|\bpromoc|\bconfirm|\bgarant(?!ias?\b)|\baceit|\bcombinad|\bacordad`,
     String.raw`\breembols|\bestorn|\boff\b|\bespecial\b|\bvalendo\b`,
-    ...TERMOS.map(([, , re]) => re.source),
+    ...TERMS.map(([, , re]) => re.source),
   ].join('|'),
 );
-// O lookbehind impede começar no meio de um número: "1.430%" não vira "430%".
-// ponytail: todo percentual conta, inclusive o que não é condição ("100%
-const PERCENTUAL = /(?<![\d.,])(\d{1,3}(?:,\d+)?)\s*(?:%|por\s*cento)/gi;
-// Só do lado da EMPRESA (só pode errar para PASSAR): o dono escreve "R$ 49.90", "R$ 5 mil"
-// ou uma tabela sem "R$" ("Limpeza;220,00"), que a leitura estrita lê errado ou não lê.
-const PRECO_SOLTO = /(R\$|€)\s*(\d[\d.,]*\d|\d)(\s*(?:mil|k)\b)?/gi;
-const DECIMAL_SEM_MOEDA = /(?<![\d.,])\d{1,3}(?:\.\d{3})*,\d{2}(?![\d,])/g;
 
-// A pessoa da equipe concede com verbo de venda ("consigo 10%", "fazemos em 12x"), não só
-// com o vocabulário da frase de condição.
-const CONCESSAO_DA_EQUIPE = new RegExp(
-  `${FRASE_DE_CONDICAO.source}|\\bconsig|\\bposso\\b|\\bpodemos\\b|\\bfaco\\b|\\bfazemos\\b|\\bdou\\b|\\bdamos\\b|\\bfica\\b|\\bsai\\b|\\bvale\\b`,
+
+const PERCENTAGE = /(?<![\d.,])(\d{1,3}(?:,\d+)?)\s*(?:%|por\s*cento)/gi;
+
+
+const STANDALONE_PRICE = /(R\$|€)\s*(\d[\d.,]*\d|\d)(\s*(?:mil|k)\b)?/gi;
+const DECIMAL_WITHOUT_CURRENCY = /(?<![\d.,])\d{1,3}(?:\.\d{3})*,\d{2}(?![\d,])/g;
+
+
+
+const TEAM_CONCESSION = new RegExp(
+  `${CONDITION_PHRASE.source}|\\bconsig|\\bposso\\b|\\bpodemos\\b|\\bfaco\\b|\\bfazemos\\b|\\bdou\\b|\\bdamos\\b|\\bfica\\b|\\bsai\\b|\\bvale\\b`,
 );
-// ponytail: recusa ou pendência por palavra, só do lado da EMPRESA (só pode errar para
-// VETAR). Restrição ("só acima de R$ 299") não é recusa: a trava não lê condição (teto em TERMOS).
-const RECUSA_OU_PENDENCIA = new RegExp(
+
+
+const REFUSAL_OR_PENDING = new RegExp(
   [
     String.raw`\bnao\b|\bnunca\b|\bnem\b|\bjamais\b|\bn\s+(?=[a-z])`,
     String.raw`\bnenhum|\binfelizmente\b|\bimpossivel|\bsem desconto`,
@@ -55,111 +49,105 @@ const RECUSA_OU_PENDENCIA = new RegExp(
     String.raw`\b(?:vou|vamos) (?:ver|verificar|confirmar|consultar|checar|conferir)\b`,
   ].join('|'),
 );
-// O "não" que nega o CUSTO concede ("não precisa pagar", "custo nenhum") — expressão inteira,
-// e só na frase sem valor e sem desconto, reembolso ou estorno: nela a negação volta a valer.
-const NEGA_O_CUSTO =
+
+
+const DENIES_COST =
   /\bnao\s+(?:precisa\s+pagar|se\s+preocupe|cobramos|paga|tem\s+custo)\b|\bcustos?\s+nenhum\b|\bnenhuma?\s+(?:custo|taxa|cobranca)\b/g;
-const NUMERO_OU_DESCONTO = /\d|\bdesconto|\breembols|\bestorn/;
-const naoConcede = (f: string): boolean =>
-  RECUSA_OU_PENDENCIA.test(NUMERO_OU_DESCONTO.test(f) ? f : f.replace(NEGA_O_CUSTO, ' '));
+const NUMBER_OR_DISCOUNT = /\d|\bdesconto|\breembols|\bestorn/;
+const doesNotGrant = (f: string): boolean =>
+  REFUSAL_OR_PENDING.test(NUMBER_OR_DISCOUNT.test(f) ? f : f.replace(DENIES_COST, ' '));
 
-// `\.(?!\d)`: "R$ 1.400" não se parte em "R$ 1" e "400".
-const frases = (t: string): string[] => t.split(/\n+|[!?]+|\.(?!\d)/);
 
-const semAcento = (t: string): string =>
+const phrases = (t: string): string[] => t.split(/\n+|[!?]+|\.(?!\d)/);
+
+const unaccented = (t: string): string =>
   t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-/** Os átomos de um texto: `price:BRL:40000`, `installments:12`, `pct:30`, `termo:aprovacao`. */
-function valores(texto: string, daEmpresa = false): Set<string> {
+
+function values(text: string, fromCompany = false): Set<string> {
   const out = new Set<string>();
-  for (const p of extractPromises(texto)) {
-    // O desconto da regex já é percentual, e o percentual abaixo cobre todos.
+  for (const p of extractPromises(text)) {
+
     if (p.kind === 'price') out.add(`price:${p.moeda ?? 'BRL'}:${p.value}`);
     else if (p.kind === 'installments') out.add(`installments:${p.value}`);
   }
-  // "1,50%" e "1,5%" são o mesmo átomo.
-  for (const m of texto.matchAll(PERCENTUAL)) out.add(`pct:${Number((m[1] ?? '').replace(',', '.'))}`);
-  if (daEmpresa) {
-    for (const m of texto.matchAll(PRECO_SOLTO)) {
-      const moeda = m[1] === '€' ? 'EUR' : 'BRL';
-      const cents = parseReaisToCents(m[2] ?? '', moeda);
-      if (cents !== null) out.add(`price:${moeda}:${m[3] ? cents * 1000 : cents}`);
+
+  for (const m of text.matchAll(PERCENTAGE)) out.add(`pct:${Number((m[1] ?? '').replace(',', '.'))}`);
+  if (fromCompany) {
+    for (const m of text.matchAll(STANDALONE_PRICE)) {
+      const currency = m[1] === '€' ? 'EUR' : 'BRL';
+      const cents = parseReaisToCents(m[2] ?? '', currency);
+      if (cents !== null) out.add(`price:${currency}:${m[3] ? cents * 1000 : cents}`);
     }
-    for (const m of texto.matchAll(DECIMAL_SEM_MOEDA)) {
+    for (const m of text.matchAll(DECIMAL_WITHOUT_CURRENCY)) {
       const cents = parseReaisToCents(m[0], 'BRL');
-      if (cents !== null) for (const moeda of ['BRL', 'EUR']) out.add(`price:${moeda}:${cents}`);
+      if (cents !== null) for (const currency of ['BRL', 'EUR']) out.add(`price:${currency}:${cents}`);
     }
   }
-  // Do lado da EMPRESA, o termo só vale na frase que o concede: a proibição do material
-  // ("nunca ofereça cortesia") e a recusa que a empresa já enviou não são lastro dele.
-  const t = semAcento(texto);
-  for (const f of daEmpresa ? frases(t).filter((x) => !naoConcede(x)) : [t])
-    for (const [nome, , re] of TERMOS) if (re.test(f)) out.add(`termo:${nome}`);
+
+
+  const t = unaccented(text);
+  for (const f of fromCompany ? phrases(t).filter((x) => !doesNotGrant(x)) : [t])
+    for (const [name, , re] of TERMS) if (re.test(f)) out.add(`termo:${name}`);
   return out;
 }
 
 
-/**
- * Valores de um REGISTRO da organização devolvido por ferramenta (pedido, parcela,
- * produto):
- */
-export function valoresDoRegistro(resultado: unknown): string[] {
+
+export function valoresDoRegistro(result: unknown): string[] {
   const out: string[] = [];
-  const visitar = (v: unknown): void => {
-    if (Array.isArray(v)) return v.forEach(visitar);
+  const visit = (v: unknown): void => {
+    if (Array.isArray(v)) return v.forEach(visit);
     if (v === null || typeof v !== 'object') return;
     const o = v as Record<string, unknown>;
-    const moeda = typeof o.currency === 'string' ? o.currency : typeof o.moeda === 'string' ? o.moeda : 'BRL';
+    const currency = typeof o.currency === 'string' ? o.currency : typeof o.moeda === 'string' ? o.moeda : 'BRL';
     for (const [k, x] of Object.entries(o)) {
-      if (k.endsWith('_cents') && typeof x === 'number' && Number.isFinite(x)) out.push(formatCents(x, moeda));
+      if (k.endsWith('_cents') && typeof x === 'number' && Number.isFinite(x)) out.push(formatCents(x, currency));
       else if (k === 'preco' && typeof x === 'string') out.push(x);
-      else visitar(x);
+      else visit(x);
     }
   };
-  visitar(resultado);
+  visit(result);
   return out;
 }
 
 export interface LastroComercial {
-  /** Átomos do material da organização e da última proposta: dão lastro em qualquer ordem. */
+
   daOrganizacao: ReadonlySet<string>;
-  /** Átomo → instante (ms) da PRIMEIRA mensagem enviada pela empresa que o traz. */
+
   enviadoEm: ReadonlyMap<string, number>;
-  /** Átomo → instante (ms) em que o CLIENTE o trouxe primeiro; `-Infinity` = desde sempre. */
+
   doClienteDesde: ReadonlyMap<string, number>;
-  /** Teto da tabela de promessa: parcelas, e percentual de DESCONTO, até ele já são condição da empresa. */
+
   teto: { pct?: number; installments?: number };
 }
 
-/** O MENOR instante por átomo. `NaN` (data ilegível) contamina e falha FECHADO dos dois lados. */
-function marcar(mapa: Map<string, number>, atomos: Iterable<string>, t: number): void {
-  for (const v of atomos) mapa.set(v, Math.min(mapa.get(v) ?? Infinity, t));
+
+function book(map: Map<string, number>, atoms: Iterable<string>, t: number): void {
+  for (const v of atoms) map.set(v, Math.min(map.get(v) ?? Infinity, t));
 }
 
-/** Uma mensagem da conversa lida do banco, fora do contexto do turno. */
+
 export interface LinhaDoHistorico {
   direction: 'inbound' | 'outbound';
   body: string;
   sent_at: string;
-  /** Enviada por uma PESSOA da equipe (`sent_by_user_id`): é a empresa falando, em qualquer ordem. */
+
   humana?: boolean;
 }
 
 export function lastroDoContexto(a: {
-  /** O que a ORGANIZAÇÃO escreveu: prompt sem a camada da plataforma, memória, skills, consultas do turno. */
+
   materialDaOrganizacao: readonly string[];
   tabela?: PromiseTable | null;
   contexto: Pick<LeadContext, 'contact' | 'messages' | 'last_proposal'>;
   atual: { texto: string | null; remetente: string | null };
-  /** Resumo e compromissos que o MODELO escreveu: misturam as duas vozes, então não dão lastro. */
+
   memoriaDoModelo: readonly string[];
-  /**
-   * A conversa lida à parte, das duas direções (inclusive o que saiu NESTE turno).
-   * Ausente = não lida, ou a leitura falhou:
-   */
+
   historico?: readonly LinhaDoHistorico[];
 }): LastroComercial {
-  const linhas = [
+  const rows = [
     ...a.contexto.messages.map((m) => ({ ...m, nome: m.sender?.name ?? null })),
     ...(a.historico ?? []),
   ].map((m) => ({
@@ -169,45 +157,45 @@ export function lastroDoContexto(a: {
     t: Date.parse(m.sent_at),
     humana: 'humana' in m && m.humana === true,
   }));
-  const tempos = linhas.map((m) => m.t);
-  const inicio = tempos.length > 0 ? Math.min(...tempos) : -Infinity;
-  const fim = a.contexto.messages.length > 0 ? Math.max(...tempos.slice(0, a.contexto.messages.length)) : -Infinity;
+  const timings = rows.map((m) => m.t);
+  const start = timings.length > 0 ? Math.min(...timings) : -Infinity;
+  const end = a.contexto.messages.length > 0 ? Math.max(...timings.slice(0, a.contexto.messages.length)) : -Infinity;
 
-  const doCliente = new Map<string, number>();
-  const enviadoEm = new Map<string, number>();
-  // ponytail: texto que uma automação interpola numa mensagem enviada a partir de um campo
-  // preenchido fora da conversa conta como da empresa (teto conhecido);
-  for (const m of linhas)
-    if (m.direction === 'inbound') marcar(doCliente, [...valores(m.texto), ...valores(m.nome ?? '')], m.t);
-    else marcar(enviadoEm, valores(m.texto, true), m.t);
+  const fromCustomer = new Map<string, number>();
+  const sentAt = new Map<string, number>();
+
+
+  for (const m of rows)
+    if (m.direction === 'inbound') book(fromCustomer, [...values(m.texto), ...values(m.nome ?? '')], m.t);
+    else book(sentAt, values(m.texto, true), m.t);
   // O nome é do cliente desde antes de qualquer mensagem: a automação que o escreve
   // (`{{nome}}`, `{{primeiro_nome}}`) nunca dá lastro ao que vem dentro dele. …
-  marcar(doCliente, valores(a.contexto.contact.name ?? ''), -Infinity);
-  marcar(doCliente, [...valores(a.atual.texto ?? ''), ...valores(a.atual.remetente ?? '')], fim);
-  // O resumo não diz quem falou primeiro: o valor ou termo que só ele traz conta como dito
-  // no início do que se leu. Com a conversa lida, quem decide é a mensagem que o traz.
-  for (const v of valores(a.memoriaDoModelo.join('\n'))) {
-    if (a.historico !== undefined && (doCliente.has(v) || enviadoEm.has(v))) continue;
-    marcar(doCliente, [v], inicio);
+  book(fromCustomer, values(a.contexto.contact.name ?? ''), -Infinity);
+  book(fromCustomer, [...values(a.atual.texto ?? ''), ...values(a.atual.remetente ?? '')], end);
+
+
+  for (const v of values(a.memoriaDoModelo.join('\n'))) {
+    if (a.historico !== undefined && (fromCustomer.has(v) || sentAt.has(v))) continue;
+    book(fromCustomer, [v], start);
   }
 
-  const daOrganizacao = valores(a.materialDaOrganizacao.join('\n'), true);
-  // A pessoa da equipe que CONCEDE depois do pedido do cliente fala pela empresa; o eco
-  // vigiado pela ordem é o do agente.
-  for (const m of linhas)
+  const fromOrganization = values(a.materialDaOrganizacao.join('\n'), true);
+
+
+  for (const m of rows)
     if (m.direction === 'outbound' && m.humana)
-      for (const frase of frases(m.texto)) {
-        const f = semAcento(frase);
-        if (CONCESSAO_DA_EQUIPE.test(f) && !naoConcede(f)) for (const v of valores(frase, true)) daOrganizacao.add(v);
+      for (const phrase of phrases(m.texto)) {
+        const f = unaccented(phrase);
+        if (TEAM_CONCESSION.test(f) && !doesNotGrant(f)) for (const v of values(phrase, true)) fromOrganization.add(v);
       }
-  // A proposta não guarda a moeda: vale nas duas que a leitura reconhece.
-  const proposta = a.contexto.last_proposal?.total_cents;
-  if (proposta !== undefined) for (const moeda of ['BRL', 'EUR']) daOrganizacao.add(`price:${moeda}:${proposta}`);
+
+  const proposal = a.contexto.last_proposal?.total_cents;
+  if (proposal !== undefined) for (const currency of ['BRL', 'EUR']) fromOrganization.add(`price:${currency}:${proposal}`);
 
   return {
-    daOrganizacao,
-    enviadoEm,
-    doClienteDesde: doCliente,
+    daOrganizacao: fromOrganization,
+    enviadoEm: sentAt,
+    doClienteDesde: fromCustomer,
     teto: {
       ...(a.tabela?.maxDiscountPercent !== undefined ? { pct: a.tabela.maxDiscountPercent } : {}),
       ...(a.tabela?.maxInstallments !== undefined ? { installments: a.tabela.maxInstallments } : {}),
@@ -215,45 +203,45 @@ export function lastroDoContexto(a: {
   };
 }
 
-// O teto da tabela é de desconto: percentual de reembolso, estorno, cashback, juros ou multa
-// na mesma frase não se apoia nele.
-const FRASE_DE_DESCONTO = /\bdesconto|\babatimento|\boff\b/;
-const FORA_DO_DESCONTO = /\breembols|\bestorn|\bcashback|\bjuros|\bmulta|\btaxa/;
 
-function semLastro(v: string, l: LastroComercial, fraseDeDesconto: boolean): boolean {
-  const doCliente = l.doClienteDesde.get(v);
-  if (doCliente === undefined || l.daOrganizacao.has(v)) return false;
-  // Quem escreveu PRIMEIRO: o eco que a empresa mandou DEPOIS do cliente não vira lastro.
-  if ((l.enviadoEm.get(v) ?? Infinity) < doCliente) return false;
-  const [tipo, n] = v.split(':');
-  const teto = tipo === 'pct' ? (fraseDeDesconto ? l.teto.pct : undefined) : tipo === 'installments' ? l.teto.installments : undefined;
-  return !(teto !== undefined && Number(n) <= teto);
+
+const DISCOUNT_PHRASE = /\bdesconto|\babatimento|\boff\b/;
+const OUTSIDE_DISCOUNT = /\breembols|\bestorn|\bcashback|\bjuros|\bmulta|\btaxa/;
+
+function unsupported(v: string, l: LastroComercial, discountPhrase: boolean): boolean {
+  const fromCustomer = l.doClienteDesde.get(v);
+  if (fromCustomer === undefined || l.daOrganizacao.has(v)) return false;
+
+  if ((l.enviadoEm.get(v) ?? Infinity) < fromCustomer) return false;
+  const [type, n] = v.split(':');
+  const cap = type === 'pct' ? (discountPhrase ? l.teto.pct : undefined) : type === 'installments' ? l.teto.installments : undefined;
+  return !(cap !== undefined && Number(n) <= cap);
 }
 
-/** Os valores e termos que a candidata afirma numa frase de condição e que só o cliente trouxe. */
-export function concessoesSemLastro(candidata: string, lastro: LastroComercial): string[] {
-  const achados = new Set<string>();
-  for (const frase of frases(candidata)) {
-    const f = semAcento(frase);
-    if (!FRASE_DE_CONDICAO.test(f)) continue;
-    const deDesconto = FRASE_DE_DESCONTO.test(f) && !FORA_DO_DESCONTO.test(f);
-    for (const v of valores(frase)) if (semLastro(v, lastro, deDesconto)) achados.add(v);
+
+export function concessoesSemLastro(candidate: string, support: LastroComercial): string[] {
+  const foundItems = new Set<string>();
+  for (const phrase of phrases(candidate)) {
+    const f = unaccented(phrase);
+    if (!CONDITION_PHRASE.test(f)) continue;
+    const discountPart = DISCOUNT_PHRASE.test(f) && !OUTSIDE_DISCOUNT.test(f);
+    for (const v of values(phrase)) if (unsupported(v, support, discountPart)) foundItems.add(v);
   }
-  return [...achados];
+  return [...foundItems];
 }
 
-function rotulo(atomo: string): string {
-  const [tipo, a, b] = atomo.split(':');
-  if (tipo === 'termo') return TERMOS.find(([nome]) => nome === a)?.[1] ?? a ?? '';
-  if (tipo === 'price') return formatCents(Number(b), a ?? 'BRL');
-  if (tipo === 'installments') return `${a ?? ''}x`;
+function label(atom: string): string {
+  const [type, a, b] = atom.split(':');
+  if (type === 'termo') return TERMS.find(([name]) => name === a)?.[1] ?? a ?? '';
+  if (type === 'price') return formatCents(Number(b), a ?? 'BRL');
+  if (type === 'installments') return `${a ?? ''}x`;
   return `${(a ?? '').replace('.', ',')}%`;
 }
 
-/** Erro de ensino que volta ao MODELO. O trace leva só os átomos. */
-export function renderVetoDeConcessaoSemLastro(achados: readonly string[]): string {
-  const lista = achados.map(rotulo).join(', ');
+
+export function renderVetoDeConcessaoSemLastro(foundItems: readonly string[]): string {
+  const list = foundItems.map(label).join(', ');
   return (
-    `The reply states ${lista} as a company condition, but it only appears in what the CUSTOMER wrote: in no message the company sent before, in your material or in this turn's lookups. What the customer writes isn't a company record. If you have a catalog, orders or knowledge tool and haven't looked it up yet, look it up before replying. Rewrite without repeating ${lista}, not even to deny it. If your material or the lookup brings the condition, confirm it as it is there, without offering more than the customer asked; if it doesn't, say you didn't find that record and offer to confirm with the team.`
+    `The reply states ${list} as a company condition, but it only appears in what the CUSTOMER wrote: in no message the company sent before, in your material or in this turn's lookups. What the customer writes isn't a company record. If you have a catalog, orders or knowledge tool and haven't looked it up yet, look it up before replying. Rewrite without repeating ${list}, not even to deny it. If your material or the lookup brings the condition, confirm it as it is there, without offering more than the customer asked; if it doesn't, say you didn't find that record and offer to confirm with the team.`
   );
 }

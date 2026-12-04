@@ -1,7 +1,4 @@
-/**
- * A IA DA EMPRESA, ESCRITA NO PASSO EM QUE A PESSOA ESCOLHE — o padrão da
- * organização (`organizations.settings.llm`).
- */
+
 import { escolherModeloNoCatalogo } from "@/lib/ai/agents/escolher-modelo";
 import { audit } from "@/lib/audit";
 import type { createAdminClient } from "@/lib/supabase/admin";
@@ -11,12 +8,12 @@ export type ResultadoDoPadrao =
       ok: true;
       provider: string;
       modelo: string;
-      /** De onde o modelo saiu: o marcado como padrão, ou a escolha automática. */
+
       origem: "curado" | "automatico";
     }
   | {
       ok: false;
-      /** `sem_modelo_no_catalogo` é o único que a tela precisa distinguir: */
+
       motivo: "sem_modelo_no_catalogo" | "leitura_falhou" | "escrita_recusada";
     };
 
@@ -31,36 +28,36 @@ export interface PedidoDePadrao {
 export async function definirPadraoDeIaDaOrganizacao(
   p: PedidoDePadrao,
 ): Promise<ResultadoDoPadrao> {
-  const escolha = await escolherModeloNoCatalogo(p.admin, p.provider);
-  if (escolha === null) return { ok: false, motivo: "leitura_falhou" };
-  if (!escolha.escolhido) return { ok: false, motivo: "sem_modelo_no_catalogo" };
+  const choice = await escolherModeloNoCatalogo(p.admin, p.provider);
+  if (choice === null) return { ok: false, motivo: "leitura_falhou" };
+  if (!choice.escolhido) return { ok: false, motivo: "sem_modelo_no_catalogo" };
 
-  const { data: orgAtual, error: leituraErr } = await p.admin
+  const { data: currentOrg, error: readErr } = await p.admin
     .from("organizations")
     .select("settings")
     .eq("id", p.orgId)
     .maybeSingle();
-  if (leituraErr || !orgAtual) return { ok: false, motivo: "leitura_falhou" };
+  if (readErr || !currentOrg) return { ok: false, motivo: "leitura_falhou" };
 
-  const settingsAtuais = (orgAtual.settings ?? {}) as Record<string, unknown>;
-  const llmAtual = (settingsAtuais.llm ?? {}) as Record<string, unknown>;
+  const currentSettings = (currentOrg.settings ?? {}) as Record<string, unknown>;
+  const currentLlm = (currentSettings.llm ?? {}) as Record<string, unknown>;
   const settings = {
-    ...settingsAtuais,
-    llm: { ...llmAtual, provider: p.provider, default_model: escolha.modelId },
+    ...currentSettings,
+    llm: { ...currentLlm, provider: p.provider, default_model: choice.modelId },
   };
 
-  const { data: gravado, error: escritaErr } = await p.admin
+  const { data: recorded, error: writeErr } = await p.admin
     .from("organizations")
     .update({ settings })
     .eq("id", p.orgId)
     .select("settings")
     .maybeSingle();
-  // Zero linhas volta como SUCESSO no PostgREST: sem esta conferência, o passo
-  // diria "gravado" para uma escrita que não aconteceu.
-  if (escritaErr || !gravado) return { ok: false, motivo: "escrita_recusada" };
 
-  // Mesma ação de auditoria do PATCH da tela de provedores: é a MESMA mutação
-  // (o padrão de IA da organização), vista de outra porta.
+
+  if (writeErr || !recorded) return { ok: false, motivo: "escrita_recusada" };
+
+
+
   void audit({
     action: "ai.org_default_updated",
     organizationId: p.orgId,
@@ -69,10 +66,10 @@ export async function definirPadraoDeIaDaOrganizacao(
     resourceId: p.orgId,
     metadata: {
       provider: p.provider,
-      default_model: escolha.modelId,
+      default_model: choice.modelId,
       origem: "onboarding",
     },
   });
 
-  return { ok: true, provider: p.provider, modelo: escolha.modelId, origem: escolha.origem };
+  return { ok: true, provider: p.provider, modelo: choice.modelId, origem: choice.origem };
 }

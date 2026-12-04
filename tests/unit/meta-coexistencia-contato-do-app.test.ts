@@ -3,9 +3,9 @@ import { createHmac } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   rpcs: [] as Array<{ name: string; args: Record<string, unknown> }>,
-  /** `null` = o número do payload não é desta organização (outro número). */
+
   sessao: { id: "session-1", organization_id: "org-1" } as {
     id: string;
     organization_id: string;
@@ -20,34 +20,34 @@ const estado = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/channels/contato-por-telefone", () => ({
-  encontrarContatoPorTelefone: async () => estado.contatoExistente,
-  encontrarContatoPorTelefoneComAnonimizacao: async () => estado.contatoExistente,
+  encontrarContatoPorTelefone: async () => state.contatoExistente,
+  encontrarContatoPorTelefoneComAnonimizacao: async () => state.contatoExistente,
 }));
 vi.mock("@/lib/escalacao/numero-interno-de-aviso", () => ({
-  ehNumeroInternoDeAviso: async () => estado.numeroInterno,
+  ehNumeroInternoDeAviso: async () => state.numeroInterno,
   registrarMensagemIgnorada: async () => undefined,
 }));
 vi.mock("@/lib/channels/marcar-conversa", () => ({
   marcarConversaComMensagem: async (_a: unknown, args: Record<string, unknown>) => {
-    estado.marcacoes.push(args);
+    state.marcacoes.push(args);
   },
 }));
 vi.mock("@/lib/escalacao/atendimento-manual", () => ({
   pausarIaPorAtendimentoManual: async (_a: unknown, input: Record<string, unknown>) => {
-    estado.pausas.push(input);
+    state.pausas.push(input);
     return true;
   },
 }));
 vi.mock("@/lib/audit", () => ({
-  audit: async (entrada: Record<string, unknown>) => {
-    estado.auditorias.push(entrada);
+  audit: async (entry: Record<string, unknown>) => {
+    state.auditorias.push(entry);
   },
 }));
 
 import { ingestMetaAppContactSync } from "@/lib/channels/meta/ingest";
 import { parseMetaWebhook, type AppContactSyncEvent } from "@/lib/channels/meta/webhook";
 
-function envelopeDeSync(syncs: unknown[], phoneNumberId = "phone-1") {
+function envelopeOfSync(syncs: unknown[], phoneNumberId = "phone-1") {
   return {
     object: "whatsapp_business_account",
     entry: [
@@ -68,25 +68,25 @@ function envelopeDeSync(syncs: unknown[], phoneNumberId = "phone-1") {
   };
 }
 
-function adminFalso(): SupabaseClient {
+function adminFalse(): SupabaseClient {
   const from = (table: string) => {
     if (table === "channel_sessions") {
       const chain: Record<string, unknown> = {
         select: () => chain,
         eq: () => chain,
         is: () => chain,
-        maybeSingle: async () => ({ data: estado.sessao, error: null }),
+        maybeSingle: async () => ({ data: state.sessao, error: null }),
       };
       return chain;
     }
     if (table === "contacts") {
       return {
         update: (payload: Record<string, unknown>) => {
-          const registro = { payload, filtros: [] as Array<[string, unknown]> };
-          estado.gravacoesDeContato.push(registro);
+          const record = { payload, filtros: [] as Array<[string, unknown]> };
+          state.gravacoesDeContato.push(record);
           const chain: Record<string, unknown> = {
-            eq: (coluna: string, valor: unknown) => {
-              registro.filtros.push([coluna, valor]);
+            eq: (column: string, value: unknown) => {
+              record.filtros.push([column, value]);
               return chain;
             },
             then: (ok: (v: unknown) => unknown) => ok({ data: null, error: null }),
@@ -99,10 +99,10 @@ function adminFalso(): SupabaseClient {
   };
   const rpc = async (name: string, args: Record<string, unknown>) => {
     if (name === "fn_titular_apagado_a_pedido") return { data: false, error: null };
-    estado.rpcs.push({ name, args });
+    state.rpcs.push({ name, args });
     if (name === "fn_upsert_wa_contact") {
-      return estado.erroContato
-        ? { data: null, error: estado.erroContato }
+      return state.erroContato
+        ? { data: null, error: state.erroContato }
         : { data: "contact-1", error: null };
     }
     return { data: null, error: null };
@@ -110,7 +110,7 @@ function adminFalso(): SupabaseClient {
   return { from, rpc } as unknown as SupabaseClient;
 }
 
-const CONTATO_DO_APP: AppContactSyncEvent = {
+const CONTACT_APP: AppContactSyncEvent = {
   kind: "app_contact_sync",
   wabaId: "waba-1",
   phoneNumberId: "phone-1",
@@ -120,21 +120,21 @@ const CONTATO_DO_APP: AppContactSyncEvent = {
 };
 
 beforeEach(() => {
-  estado.rpcs = [];
-  estado.sessao = { id: "session-1", organization_id: "org-1" };
-  estado.contatoExistente = null;
-  estado.numeroInterno = false;
-  estado.erroContato = null;
-  estado.marcacoes = [];
-  estado.pausas = [];
-  estado.auditorias = [];
-  estado.gravacoesDeContato = [];
+  state.rpcs = [];
+  state.sessao = { id: "session-1", organization_id: "org-1" };
+  state.contatoExistente = null;
+  state.numeroInterno = false;
+  state.erroContato = null;
+  state.marcacoes = [];
+  state.pausas = [];
+  state.auditorias = [];
+  state.gravacoesDeContato = [];
 });
 
-describe("parser: smb_app_state_sync vira evento de contato", () => {
-  it("contato com nome completo vira `app_contact_sync` com o número e o dono do endereço", () => {
-    const eventos = parseMetaWebhook(
-      envelopeDeSync([
+describe("parser: smb_app_state_sync becomes contact event", () => {
+  it("contact with full name becomes `app_contact_sync` with the number and owner of the address", () => {
+    const events = parseMetaWebhook(
+      envelopeOfSync([
         {
           type: "contact",
           contact: { full_name: "Ana Souza", first_name: "Ana", phone_number: "5519999999999" },
@@ -144,7 +144,7 @@ describe("parser: smb_app_state_sync vira evento de contato", () => {
       ]) as Parameters<typeof parseMetaWebhook>[0],
     );
 
-    expect(eventos).toEqual([
+    expect(events).toEqual([
       {
         kind: "app_contact_sync",
         wabaId: "waba-1",
@@ -156,58 +156,58 @@ describe("parser: smb_app_state_sync vira evento de contato", () => {
     ]);
   });
 
-  it("sem `full_name` cai para `first_name`; `remove` vem sem nome", () => {
-    const eventos = parseMetaWebhook(
-      envelopeDeSync([
+  it("without `full_name` drops to `first_name`; `remove` comes without a name", () => {
+    const events = parseMetaWebhook(
+      envelopeOfSync([
         { type: "contact", contact: { first_name: "Ana", phone_number: "5511988887777" }, action: "add" },
         { type: "contact", contact: { phone_number: "5511977776666" }, action: "remove" },
       ]) as Parameters<typeof parseMetaWebhook>[0],
     );
 
-    expect(eventos).toMatchObject([
+    expect(events).toMatchObject([
       { name: "Ana", action: "add", phone: "5511988887777" },
       { name: null, action: "remove", phone: "5511977776666" },
     ]);
   });
 
-  it("sem `phone_number`, com outro `type` ou noutro `field` nada vira evento", () => {
-    const semNumero = parseMetaWebhook(
-      envelopeDeSync([{ type: "contact", contact: { full_name: "Ana" }, action: "add" }]) as Parameters<
+  it("without `phone_number`, with another `type` or another `field` nothing becomes an event", () => {
+    const withoutNumber = parseMetaWebhook(
+      envelopeOfSync([{ type: "contact", contact: { full_name: "Ana" }, action: "add" }]) as Parameters<
         typeof parseMetaWebhook
       >[0],
     );
-    const outroTipo = parseMetaWebhook(
-      envelopeDeSync([{ type: "group", contact: { full_name: "Ana", phone_number: "5511999998888" } }]) as Parameters<
+    const otherType = parseMetaWebhook(
+      envelopeOfSync([{ type: "group", contact: { full_name: "Ana", phone_number: "5511999998888" } }]) as Parameters<
         typeof parseMetaWebhook
       >[0],
     );
-    const outroField = {
+    const otherField = {
       object: "whatsapp_business_account",
       entry: [{ id: "waba-1", changes: [{ field: "history", value: { history: [{ id: "wamid.X" }] } }] }],
     };
 
-    expect(semNumero).toEqual([]);
-    expect(outroTipo).toEqual([]);
-    expect(parseMetaWebhook(outroField as Parameters<typeof parseMetaWebhook>[0])).toEqual([]);
+    expect(withoutNumber).toEqual([]);
+    expect(otherType).toEqual([]);
+    expect(parseMetaWebhook(otherField as Parameters<typeof parseMetaWebhook>[0])).toEqual([]);
   });
 });
 
-describe("ingestão do contato do app", () => {
-  it("grava o contato com o nome do celular no campo da equipe e NÃO toca em mensagem, conversa ou IA", async () => {
-    const r = await ingestMetaAppContactSync(adminFalso(), CONTATO_DO_APP, { organizationId: "org-1" });
+describe("app contact ingestion", () => {
+  it("records the contact with the cell phone name in the team field and DOES NOT touch the message, conversation or AI", async () => {
+    const r = await ingestMetaAppContactSync(adminFalse(), CONTACT_APP, { organizationId: "org-1" });
 
     expect(r).toEqual({ status: "synced", contactId: "contact-1" });
-    expect(estado.rpcs).toHaveLength(1);
-    expect(estado.rpcs[0]?.name).toBe("fn_upsert_wa_contact");
-    expect(estado.rpcs[0]?.args).toMatchObject({
+    expect(state.rpcs).toHaveLength(1);
+    expect(state.rpcs[0]?.name).toBe("fn_upsert_wa_contact");
+    expect(state.rpcs[0]?.args).toMatchObject({
       p_org: "org-1",
       p_kind: "phone",
       p_chat_id: "5519999999999",
     });
-    // `p_notify` vira `display_name`, que o `{{nome}}` das campanhas lê: o nome
-    // da agenda não pode passar por ele.
-    expect(estado.rpcs[0]?.args.p_notify).toBeNull();
-    expect(estado.gravacoesDeContato).toEqual([
+
+
+    expect(state.rpcs[0]?.args.p_notify).toBeNull();
+    expect(state.gravacoesDeContato).toEqual([
       {
         payload: { address_book_name: "Ana Souza" },
         filtros: [
@@ -217,74 +217,74 @@ describe("ingestão do contato do app", () => {
         ],
       },
     ]);
-    expect(estado.rpcs[0]?.args.p_phone).toContain("5519999999999");
-    // Nada de caixa de entrada nem de agente: ninguém trocou mensagem.
-    expect(estado.marcacoes).toEqual([]);
-    expect(estado.pausas).toEqual([]);
-    expect(estado.auditorias).toEqual([]);
+    expect(state.rpcs[0]?.args.p_phone).toContain("5519999999999");
+
+    expect(state.marcacoes).toEqual([]);
+    expect(state.pausas).toEqual([]);
+    expect(state.auditorias).toEqual([]);
   });
 
-  it("reaproveita o contato já existente (mesma grafia do número) em vez de nascer outro", async () => {
-    estado.contatoExistente = { id: "contact-9", phone_number: "+55 19 99999-9999" };
+  it("reuses the existing contact (same spelling of the number) instead of creating another one", async () => {
+    state.contatoExistente = { id: "contact-9", phone_number: "+55 19 99999-9999" };
 
-    const r = await ingestMetaAppContactSync(adminFalso(), CONTATO_DO_APP, { organizationId: "org-1" });
+    const r = await ingestMetaAppContactSync(adminFalse(), CONTACT_APP, { organizationId: "org-1" });
 
     expect(r).toEqual({ status: "synced", contactId: "contact-1" });
-    expect(estado.rpcs[0]?.args.p_phone).toBe("+5519999999999");
+    expect(state.rpcs[0]?.args.p_phone).toBe("+5519999999999");
   });
 
-  it("`remove` (sem nome) não escreve nada — apagar do endereço não apaga do CRM", async () => {
+  it("`remove` (no name) does not write anything — deleting from the address does not delete from the CRM", async () => {
     const r = await ingestMetaAppContactSync(
-      adminFalso(),
-      { ...CONTATO_DO_APP, name: null, action: "remove" },
+      adminFalse(),
+      { ...CONTACT_APP, name: null, action: "remove" },
       { organizationId: "org-1" },
     );
 
     expect(r).toEqual({ status: "ignored", reason: "sem_nome" });
-    expect(estado.rpcs).toEqual([]);
+    expect(state.rpcs).toEqual([]);
   });
 
-  it("sync de OUTRO número não vaza: sessão que não é dona não escreve uma linha", async () => {
-    estado.sessao = null;
+  it("sync of ANOTHER number does not leak: session that does not own it does not write a line", async () => {
+    state.sessao = null;
 
-    const r = await ingestMetaAppContactSync(adminFalso(), CONTATO_DO_APP, { organizationId: "org-1" });
+    const r = await ingestMetaAppContactSync(adminFalse(), CONTACT_APP, { organizationId: "org-1" });
 
     expect(r).toEqual({ status: "no_session" });
-    expect(estado.rpcs).toEqual([]);
-    expect(estado.marcacoes).toEqual([]);
-    expect(estado.pausas).toEqual([]);
+    expect(state.rpcs).toEqual([]);
+    expect(state.marcacoes).toEqual([]);
+    expect(state.pausas).toEqual([]);
   });
 
-  it("número interno de avisos não vira contato", async () => {
-    estado.numeroInterno = true;
+  it("internal warning number does not become contact", async () => {
+    state.numeroInterno = true;
 
-    const r = await ingestMetaAppContactSync(adminFalso(), CONTATO_DO_APP, { organizationId: "org-1" });
+    const r = await ingestMetaAppContactSync(adminFalse(), CONTACT_APP, { organizationId: "org-1" });
 
     expect(r).toEqual({ status: "ignored", reason: "numero_interno_de_aviso" });
-    expect(estado.rpcs).toEqual([]);
+    expect(state.rpcs).toEqual([]);
   });
 
-  it("erro do upsert vira `failed` com o motivo, e não `synced` enganoso", async () => {
-    estado.erroContato = { code: "42501", message: "permission denied" };
+  it("upsert error becomes `failed` with reason, not `synced` misleading", async () => {
+    state.erroContato = { code: "42501", message: "permission denied" };
 
-    const r = await ingestMetaAppContactSync(adminFalso(), CONTATO_DO_APP, { organizationId: "org-1" });
+    const r = await ingestMetaAppContactSync(adminFalse(), CONTACT_APP, { organizationId: "org-1" });
 
     expect(r).toEqual({ status: "failed", reason: "contato: permission denied" });
   });
 });
 
-describe("a rota do webhook oficial entrega o contato do app à ingestão", () => {
-  it("payload bem assinado: 200, e o desfecho aparece como `contato:*`", async () => {
+describe("official webhook route delivers contact from app to ingestion", () => {
+  it("well-signed payload: 200, and the outcome appears as `contato:*`", async () => {
     vi.resetModules();
-    const segredo = "app-secret-de-teste";
-    vi.stubEnv("META_APP_SECRET", segredo);
-    const sincronizados: unknown[] = [];
+    const secret = "app-secret-de-teste";
+    vi.stubEnv("META_APP_SECRET", secret);
+    const synchronized: unknown[] = [];
 
     vi.doMock("@/lib/channels/meta/session", () => ({
       metaSessionByWebhookToken: async () => ({ id: "sess-1", organizationId: "org-1", wabaId: "waba-1" }),
     }));
     vi.doMock("@/lib/channels/meta/app", () => ({
-      appDaMeta: async () => ({ appSecret: segredo, verifyToken: null }),
+      appDaMeta: async () => ({ appSecret: secret, verifyToken: null }),
     }));
     vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
     vi.doMock("@/lib/channels/meta/titular-apagado", () => ({
@@ -296,14 +296,14 @@ describe("a rota do webhook oficial entrega o contato do app à ingestão", () =
       ingestMetaInbound: async () => ({ status: "ingested" }),
       ingestMetaEcho: async () => ({ status: "ingested" }),
       ingestMetaAppContactSync: async (_a: unknown, e: unknown) => {
-        sincronizados.push(e);
+        synchronized.push(e);
         return { status: "synced", contactId: "contact-1" };
       },
     }));
 
     const { POST } = await import("@/app/api/v1/webhooks/meta/[token]/route");
-    const cru = JSON.stringify(
-      envelopeDeSync([
+    const raw = JSON.stringify(
+      envelopeOfSync([
         {
           type: "contact",
           contact: { full_name: "Ana Souza", phone_number: "5519999999999" },
@@ -312,49 +312,49 @@ describe("a rota do webhook oficial entrega o contato do app à ingestão", () =
         },
       ]),
     );
-    const res = await POST(
+    const response = await POST(
       {
-        text: async () => cru,
+        text: async () => raw,
         headers: new Headers({
-          "x-hub-signature-256": `sha256=${createHmac("sha256", segredo).update(cru, "utf8").digest("hex")}`,
+          "x-hub-signature-256": `sha256=${createHmac("sha256", secret).update(raw, "utf8").digest("hex")}`,
         }),
       } as never,
       { params: Promise.resolve({ token: "t" }) } as never,
     );
 
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ received: 1, outcomes: ["contato:synced"] });
-    expect(sincronizados).toHaveLength(1);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ received: 1, outcomes: ["contato:synced"] });
+    expect(synchronized).toHaveLength(1);
     vi.unstubAllEnvs();
   });
 });
 
-describe("contato do app sem assinatura válida não chega à ingestão", () => {
-  const segredo = "app-secret-de-teste";
-  const cru = JSON.stringify(
-    envelopeDeSync([
+describe("contact from the app without a valid signature does not reach the ingestion", () => {
+  const secret = "app-secret-de-teste";
+  const raw = JSON.stringify(
+    envelopeOfSync([
       { type: "contact", contact: { full_name: "Ana Souza", phone_number: "5519999999999" }, action: "add" },
     ]),
   );
-  const casos: Array<[string, Record<string, string>]> = [
+  const cases: Array<[string, Record<string, string>]> = [
     ["sem header", {}],
     ["sha256 de zeros", { "x-hub-signature-256": `sha256=${"0".repeat(64)}` }],
     [
       "assinado com outro segredo",
-      { "x-hub-signature-256": `sha256=${createHmac("sha256", "outro-segredo").update(cru, "utf8").digest("hex")}` },
+      { "x-hub-signature-256": `sha256=${createHmac("sha256", "outro-segredo").update(raw, "utf8").digest("hex")}` },
     ],
   ];
 
-  for (const [nome, headers] of casos) {
-    it(`${nome}: 401 e nenhuma chamada a ingestMetaAppContactSync`, async () => {
+  for (const [nameLocal, headers] of cases) {
+    it(`${nameLocal}: 401 and no call to ingestMetaAppContactSync`, async () => {
       vi.resetModules();
-      vi.stubEnv("META_APP_SECRET", segredo);
-      const sincronizados: unknown[] = [];
+      vi.stubEnv("META_APP_SECRET", secret);
+      const synchronized: unknown[] = [];
       vi.doMock("@/lib/channels/meta/session", () => ({
         metaSessionByWebhookToken: async () => ({ id: "sess-1", organizationId: "org-1", wabaId: "waba-1" }),
       }));
       vi.doMock("@/lib/channels/meta/app", () => ({
-        appDaMeta: async () => ({ appSecret: segredo, verifyToken: null }),
+        appDaMeta: async () => ({ appSecret: secret, verifyToken: null }),
       }));
       vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
       vi.doMock("@/lib/channels/meta/titular-apagado", () => ({
@@ -366,37 +366,37 @@ describe("contato do app sem assinatura válida não chega à ingestão", () => 
         ingestMetaInbound: async () => ({ status: "ingested" }),
         ingestMetaEcho: async () => ({ status: "ingested" }),
         ingestMetaAppContactSync: async (_a: unknown, e: unknown) => {
-          sincronizados.push(e);
+          synchronized.push(e);
           return { status: "synced", contactId: "contact-1" };
         },
       }));
 
       const { POST } = await import("@/app/api/v1/webhooks/meta/[token]/route");
-      const res = await POST(
-        { text: async () => cru, headers: new Headers(headers) } as never,
+      const response = await POST(
+        { text: async () => raw, headers: new Headers(headers) } as never,
         { params: Promise.resolve({ token: "t" }) } as never,
       );
 
-      expect(res.status).toBe(401);
-      expect(sincronizados).toEqual([]);
+      expect(response.status).toBe(401);
+      expect(synchronized).toEqual([]);
       vi.unstubAllEnvs();
     });
   }
 });
 
-describe("canal parceiro: contato do app de OUTRO número não vaza", () => {
-  const SEGREDO = "whsec_segredo_do_painel_123";
+describe("partner channel: app contact from ANOTHER number does not leak", () => {
+  const SECRET = "whsec_segredo_do_painel_123";
   const TS = "1700000000";
-  const assinado = (corpo: string) =>
+  const assinado = (body: string) =>
     new Headers({
-      "x-datafy-signature-256": `sha256=${createHmac("sha256", SEGREDO).update(`${TS}.${corpo}`).digest("hex")}`,
+      "x-datafy-signature-256": `sha256=${createHmac("sha256", SECRET).update(`${TS}.${body}`).digest("hex")}`,
       "x-datafy-timestamp": TS,
     });
 
-  async function entregar(phoneNumberIdDoPayload: string) {
+  async function deliver(phoneNumberIdPayload: string) {
     vi.resetModules();
     vi.stubEnv("DATAFY_ENABLED", "true");
-    const sincronizados: unknown[] = [];
+    const synchronized: unknown[] = [];
     vi.doMock("@/lib/channels/graph-parceiro/session", () => ({
       graphPartnerRefsDaSessao: async () => ({ phoneNumberId: "phone-1", wabaId: "waba-1" }),
     }));
@@ -409,39 +409,39 @@ describe("canal parceiro: contato do app de OUTRO número não vaza", () => {
       ingestMetaInbound: async () => ({ status: "ingested" }),
       ingestMetaEcho: async () => ({ status: "ingested" }),
       ingestMetaAppContactSync: async (_a: unknown, e: unknown) => {
-        sincronizados.push(e);
+        synchronized.push(e);
         return { status: "synced", contactId: "contact-1" };
       },
     }));
     const { handleInboundWebhook } = await import("@/lib/channels/inbound");
     const { CHANNEL_PROVIDER_DATAFY } = await import("@/lib/channels/capabilities");
-    const corpo = JSON.stringify(
-      envelopeDeSync(
+    const body = JSON.stringify(
+      envelopeOfSync(
         [{ type: "contact", contact: { full_name: "Ana Souza", phone_number: "5519999999999" }, action: "add" }],
-        phoneNumberIdDoPayload,
+        phoneNumberIdPayload,
       ),
     );
     const r = await handleInboundWebhook({} as never, {
       session: { id: "sess-1", organization_id: "org-1", provider: CHANNEL_PROVIDER_DATAFY },
-      rawBody: corpo,
-      headers: assinado(corpo),
-      secret: SEGREDO,
+      rawBody: body,
+      headers: assinado(body),
+      secret: SECRET,
     });
     vi.unstubAllEnvs();
-    return { r, sincronizados };
+    return { r, sincronizados: synchronized };
   }
 
-  it("payload de outro `phone_number_id` da mesma conta: `outro_numero` e nenhuma ingestão", async () => {
-    const { r, sincronizados } = await entregar("phone-OUTRO");
+  it("payload from another `phone_number_id` from the same account: `outro_numero` and no ingestion", async () => {
+    const { r, sincronizados: synchronized } = await deliver("phone-OUTRO");
 
     expect(r).toEqual({ ok: true, body: { received: 1, outcomes: ["outro_numero"] } });
-    expect(sincronizados).toEqual([]);
+    expect(synchronized).toEqual([]);
   });
 
-  it("controle: o número DESTA sessão é ingerido", async () => {
-    const { r, sincronizados } = await entregar("phone-1");
+  it("control: THIS session number is ingested", async () => {
+    const { r, sincronizados: synchronized } = await deliver("phone-1");
 
     expect(r).toEqual({ ok: true, body: { received: 1, outcomes: ["contato:synced"] } });
-    expect(sincronizados).toHaveLength(1);
+    expect(synchronized).toHaveLength(1);
   });
 });

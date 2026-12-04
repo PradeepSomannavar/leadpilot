@@ -4,52 +4,52 @@ import { describe, expect, it } from "vitest";
 
 import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
 
-const FUNIL = "lib/notifications/web_push.ts";
-const arquivos = arquivosDeCodigo(["app", "lib", "workers", "hooks", "components", "scripts"]).map((a) => ({
+const PIPELINE = "lib/notifications/web_push.ts";
+const files = arquivosDeCodigo(["app", "lib", "workers", "hooks", "components", "scripts"]).map((a) => ({
   caminho: caminhoRelativo(a),
   texto: readFileSync(a, "utf8"),
 }));
 
-describe("o push sai só pelo funil", () => {
-  it("a varredura enxergou o funil (controle positivo)", () => {
-    expect(arquivos.length).toBeGreaterThan(100);
-    expect(arquivos.map((a) => a.caminho)).toContain(FUNIL);
+describe("the push only comes out through the funnel", () => {
+  it("the scan saw the funnel (positive control)", () => {
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.map((a) => a.caminho)).toContain(PIPELINE);
   });
 
-  it("só o funil importa 'web-push'", () => {
-    const importam = arquivos.filter((a) => /from\s+["']web-push["']|require\(\s*["']web-push["']\s*\)/.test(a.texto));
-    expect(importam.map((a) => a.caminho)).toEqual([FUNIL]);
+  it("only the funnel matters 'web-push'", () => {
+    const importam = files.filter((a) => /from\s+["']web-push["']|require\(\s*["']web-push["']\s*\)/.test(a.texto));
+    expect(importam.map((a) => a.caminho)).toEqual([PIPELINE]);
   });
 
-  it("só o funil chama sendNotification(", () => {
-    const chamam = arquivos.filter((a) => a.texto.includes("sendNotification("));
-    expect(chamam.map((a) => a.caminho)).toEqual([FUNIL]);
+  it("only the funnel calls sendNotification(", () => {
+    const call = files.filter((a) => a.texto.includes("sendNotification("));
+    expect(call.map((a) => a.caminho)).toEqual([PIPELINE]);
   });
 
-  it("o que vai ao serviço de push é a saída da redação, nunca o payload cru", () => {
-    const funil = arquivos.find((a) => a.caminho === FUNIL)!.texto;
-    expect(funil).toMatch(/JSON\.stringify\(\s*redigirParaATelaBloqueada\(/);
-    expect(funil.match(/JSON\.stringify\(/g)).toHaveLength(1);
+  it("what goes to the push service is the newsroom's output, never the raw payload", () => {
+    const pipeline = files.find((a) => a.caminho === PIPELINE)!.texto;
+    expect(pipeline).toMatch(/JSON\.stringify\(\s*redigirParaATelaBloqueada\(/);
+    expect(pipeline.match(/JSON\.stringify\(/g)).toHaveLength(1);
   });
 });
 
-describe("a bandeja local sai só pelo funil de entregarAviso", () => {
-  const FUNIL_LOCAL = "lib/notifications/deliver.ts";
-  // A confirmação de ligar/desligar os alertas tem texto fixo do próprio app.
-  const TEXTO_FIXO = "hooks/notifications/useNotificationPermission.ts";
+describe("the local tray only comes out through the delivery funnelNotice", () => {
+  const PIPELINE_LOCAL = "lib/notifications/deliver.ts";
 
-  it("só o funil local (e a confirmação de texto fixo) chama emitNotification(", () => {
-    const chamam = arquivos.filter(
+  const TEXT_FIXED = "hooks/notifications/useNotificationPermission.ts";
+
+  it("only the local funnel (and the fixed text confirmation) calls emitNotification(", () => {
+    const call = files.filter(
       (a) => a.caminho !== "lib/notifications/emit.ts" && !/\.test\.tsx?$/.test(a.caminho) && a.texto.includes("emitNotification("),
     );
-    expect(chamam.map((a) => a.caminho).sort()).toEqual([FUNIL_LOCAL, TEXTO_FIXO].sort());
+    expect(call.map((a) => a.caminho).sort()).toEqual([PIPELINE_LOCAL, TEXT_FIXED].sort());
   });
 
-  it("o funil local entrega à bandeja a saída da redação, sem atalho que a pule", () => {
-    const funil = arquivos.find((a) => a.caminho === FUNIL_LOCAL)!.texto;
-    expect(funil).toMatch(/const bandeja = redigirParaATelaBloqueada\(/);
-    expect(funil.match(/emitNotification\(/g)).toHaveLength(1);
-    expect(funil).toMatch(/title: traduzir\(bandeja\.title, idioma\)/);
-    expect(funil).toMatch(/body: traduzir\(bandeja\.body, idioma\)/);
+  it("the local funnel delivers newsroom output to the tray, with no shortcut to skip it", () => {
+    const pipeline = files.find((a) => a.caminho === PIPELINE_LOCAL)!.texto;
+    expect(pipeline).toMatch(/const bandeja = redigirParaATelaBloqueada\(/);
+    expect(pipeline.match(/emitNotification\(/g)).toHaveLength(1);
+    expect(pipeline).toMatch(/title: traduzir\(bandeja\.title, idioma\)/);
+    expect(pipeline).toMatch(/body: traduzir\(bandeja\.body, idioma\)/);
   });
 });

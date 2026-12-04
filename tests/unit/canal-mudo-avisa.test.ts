@@ -8,110 +8,110 @@ import {
   type CanalParaAvaliar,
 } from "@/lib/channels/canal-mudo";
 
-const AGORA = new Date("2026-09-19T12:00:00.000Z");
-const haDias = (n: number): string =>
-  new Date(AGORA.getTime() - n * 86_400_000).toISOString();
+const NOW = new Date("2026-09-19T12:00:00.000Z");
+const agoDays = (n: number): string =>
+  new Date(NOW.getTime() - n * 86_400_000).toISOString();
 
-function canal(over: Partial<CanalParaAvaliar> = {}): CanalParaAvaliar {
+function channel(over: Partial<CanalParaAvaliar> = {}): CanalParaAvaliar {
   return {
     id: "canal-1",
     organization_id: "org-1",
     status: "WORKING",
     archived_at: null,
-    last_status_change_at: haDias(DIAS_ATE_AVISAR + 1),
+    last_status_change_at: agoDays(DIAS_ATE_AVISAR + 1),
     metadata: { ai_gate: "allowlist", ai_test_phone_numbers: [] },
     ...over,
   };
 }
 
-describe("quando o canal mudo vira aviso", () => {
-  it("ligado, em modo de teste, sem número e há dias: avisa", () => {
-    const d = avaliarCanal(canal(), AGORA);
+describe("when the mute channel becomes a warning", () => {
+  it("on, in test mode, without number and for days: warns", () => {
+    const d = avaliarCanal(channel(), NOW);
     expect(d.acao).toBe("avisar");
     expect(d.acao === "avisar" && d.diasMudo).toBe(DIAS_ATE_AVISAR + 1);
   });
 
-  it("recém-ligado NÃO avisa — é o estado normal de quem está no wizard", () => {
-    // Sem esta espera, o aviso chega no minuto em que a pessoa está montando a
-    // instalação, que é exatamente quando ela não precisa dele.
-    expect(avaliarCanal(canal({ last_status_change_at: haDias(0) }), AGORA).acao).toBe("aguardar");
+  it("newly connected DOES NOT notify you — it is the normal state of those who are in the wizard", () => {
+
+
+    expect(avaliarCanal(channel({ last_status_change_at: agoDays(0) }), NOW).acao).toBe("aguardar");
     expect(
-      avaliarCanal(canal({ last_status_change_at: haDias(DIAS_ATE_AVISAR - 1) }), AGORA).acao,
+      avaliarCanal(channel({ last_status_change_at: agoDays(DIAS_ATE_AVISAR - 1) }), NOW).acao,
     ).toBe("aguardar");
   });
 
-  it("no dia exato do limite já avisa", () => {
-    expect(avaliarCanal(canal({ last_status_change_at: haDias(DIAS_ATE_AVISAR) }), AGORA).acao).toBe(
+  it("on the exact day of the limit, let us know", () => {
+    expect(avaliarCanal(channel({ last_status_change_at: agoDays(DIAS_ATE_AVISAR) }), NOW).acao).toBe(
       "avisar",
     );
   });
 
-  it("canal que não está WORKING não entra: quem avisa conexão caída é outro", () => {
-    // Dois avisos para o mesmo silêncio seria a Central disputando com ela
-    // mesma a atenção de quem lê. Parado, ele não responde de qualquer jeito.
+  it("channel that is not WORKING does not enter: someone else warns of dropped connection", () => {
+
+
     for (const status of ["STARTING", "SCAN_QR_CODE", "FAILED", "STOPPED", null]) {
-      expect(avaliarCanal(canal({ status }), AGORA).acao, `status ${status}`).toBe("aguardar");
+      expect(avaliarCanal(channel({ status }), NOW).acao, `status ${status}`).toBe("aguardar");
     }
   });
 
-  it("sem data de mudança de situação, espera — não chuta a idade do silêncio", () => {
-    expect(avaliarCanal(canal({ last_status_change_at: null }), AGORA).acao).toBe("aguardar");
-    expect(avaliarCanal(canal({ last_status_change_at: "não é data" }), AGORA).acao).toBe(
+  it("no date for change of situation, wait — don't kick the age of silence", () => {
+    expect(avaliarCanal(channel({ last_status_change_at: null }), NOW).acao).toBe("aguardar");
+    expect(avaliarCanal(channel({ last_status_change_at: "não é data" }), NOW).acao).toBe(
       "aguardar",
     );
   });
 });
 
-describe("quando o aviso deixa de valer — o laço de retorno", () => {
-  it("ganhou número autorizado: resolve", () => {
+describe("when the warning ceases to be valid — the feedback loop", () => {
+  it("gained authorized number: resolve", () => {
     const d = avaliarCanal(
-      canal({ metadata: { ai_gate: "allowlist", ai_test_phone_numbers: ["+5511999990000"] } }),
-      AGORA,
+      channel({ metadata: { ai_gate: "allowlist", ai_test_phone_numbers: ["+5511999990000"] } }),
+      NOW,
     );
     expect(d).toEqual({ acao: "resolver", motivo: "ganhou_numero" });
   });
 
-  it("saiu do modo de teste (aberto ao público): resolve", () => {
-    const d = avaliarCanal(canal({ metadata: { ai_gate: "open" } }), AGORA);
+  it("left test mode (open to the public): resolves", () => {
+    const d = avaliarCanal(channel({ metadata: { ai_gate: "open" } }), NOW);
     expect(d).toEqual({ acao: "resolver", motivo: "saiu_do_modo_de_teste" });
   });
 
-  it("canal arquivado: resolve — conexão aposentada não é problema aberto", () => {
-    const d = avaliarCanal(canal({ archived_at: "2026-09-18T10:00:00.000Z" }), AGORA);
+  it("archived channel: resolves — retired connection is not an open problem", () => {
+    const d = avaliarCanal(channel({ archived_at: "2026-09-18T10:00:00.000Z" }), NOW);
     expect(d).toEqual({ acao: "resolver", motivo: "canal_arquivado" });
   });
 
-  it("resolver vence a espera: canal novo que JÁ tem número não fica pendente", () => {
+  it("resolving beats the wait: new channel that ALREADY has a number is not pending", () => {
     const d = avaliarCanal(
-      canal({
-        last_status_change_at: haDias(0),
+      channel({
+        last_status_change_at: agoDays(0),
         metadata: { ai_gate: "allowlist", ai_test_phone_numbers: ["+5511999990000"] },
       }),
-      AGORA,
+      NOW,
     );
     expect(d).toEqual({ acao: "resolver", motivo: "ganhou_numero" });
   });
 });
 
-describe("leitura da metadata — o que o operador digitou pode chegar torto", () => {
-  it("lista ausente, nula ou de outro tipo conta como nenhum número", () => {
+describe("metadata reading — what the operator typed may arrive incorrectly", () => {
+  it("missing, null, or other list counts as no number", () => {
     expect(numerosAutorizados(null)).toEqual([]);
     expect(numerosAutorizados({})).toEqual([]);
     expect(numerosAutorizados({ ai_test_phone_numbers: null })).toEqual([]);
     expect(numerosAutorizados({ ai_test_phone_numbers: "+5511999990000" })).toEqual([]);
   });
 
-  it("entrada vazia dentro da lista não conta como número autorizado", () => {
-    // Uma lista com `[""]` diz "tem número" para um `length > 0` ingênuo — e o
-    // canal seguiria mudo sem aviso nenhum, que é o defeito inteiro.
+  it("empty entry within the list does not count as an authorized number", () => {
+
+
     expect(numerosAutorizados({ ai_test_phone_numbers: ["", "   "] })).toEqual([]);
     expect(
-      avaliarCanal(canal({ metadata: { ai_gate: "allowlist", ai_test_phone_numbers: [""] } }), AGORA)
+      avaliarCanal(channel({ metadata: { ai_gate: "allowlist", ai_test_phone_numbers: [""] } }), NOW)
         .acao,
     ).toBe("avisar");
   });
 
-  it("o modo de teste é lido do `ai_gate`, como o runtime lê", () => {
+  it("test mode is read from `ai_gate`, as the runtime reads", () => {
     expect(emModoDeTeste({ ai_gate: "allowlist" })).toBe(true);
     expect(emModoDeTeste({ ai_gate: "open" })).toBe(false);
     expect(emModoDeTeste({ ai_gate_mode: "pre_go_live" })).toBe(false);

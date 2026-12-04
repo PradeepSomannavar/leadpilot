@@ -7,7 +7,7 @@ vi.mock("@/lib/channels/meta/credentials", () => ({ resolveMetaCreds: vi.fn() })
 import { resolveMetaCreds } from "@/lib/channels/meta/credentials";
 import { sendTemplateForSession } from "@/lib/channels/meta/send-template-for-session";
 
-const LINHA = {
+const ROW = {
   name: "boas_vindas",
   language: "pt_BR",
   status: "APPROVED",
@@ -15,22 +15,22 @@ const LINHA = {
   components: [{ type: "BODY", text: "Olá, tudo bem?" }],
 };
 
-let filtros: [string, unknown][] = [];
+let filters: [string, unknown][] = [];
 const db = {
   from: () => {
     const q = {
       select: () => q,
-      eq: (coluna: string, valor: unknown) => {
-        filtros.push([coluna, valor]);
+      eq: (column: string, value: unknown) => {
+        filters.push([column, value]);
         return q;
       },
-      maybeSingle: async () => ({ data: LINHA, error: null }),
+      maybeSingle: async () => ({ data: ROW, error: null }),
     };
     return q;
   },
 } as unknown as SupabaseClient;
 
-const ENVIO = {
+const SEND = {
   organizationId: "org-1",
   sessionRef: "PN",
   to: "5531999998888",
@@ -47,30 +47,30 @@ const ENVIO = {
 };
 
 beforeEach(() => {
-  filtros = [];
+  filters = [];
   vi.mocked(resolveMetaCreds).mockReset();
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("modelo com transporte do parceiro", () => {
-  it("sai pelo host e token do parceiro, sem consultar a credencial da Meta", async () => {
+describe("model with partner transport", () => {
+  it("exits through the partner's host and token, without consulting the Meta's credential", async () => {
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response(JSON.stringify({ messages: [{ id: "wamid.P" }] }), { status: 200 }));
 
-    expect(await sendTemplateForSession(db, ENVIO)).toBe("wamid.P");
+    expect(await sendTemplateForSession(db, SEND)).toBe("wamid.P");
 
     expect(resolveMetaCreds).not.toHaveBeenCalled();
     const [url, init] = fetchSpy.mock.calls[0]!;
     expect(url).toBe("https://cloud.example.test/v1/PN/messages");
     expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer sk_live_parceiro");
-    expect(filtros).toContainEqual(["channel_session_id", "sess-1"]);
+    expect(filters).toContainEqual(["channel_session_id", "sess-1"]);
   });
 
-  it("a recusa da plataforma sobe com o prefixo do canal", async () => {
+  it("platform refusal goes up with channel prefix", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ error: { code: 132001, message: "template does not exist" } }), { status: 400 }),
     );
-    await expect(sendTemplateForSession(db, ENVIO)).rejects.toThrow(/^datafy_132001/);
+    await expect(sendTemplateForSession(db, SEND)).rejects.toThrow(/^datafy_132001/);
   });
 });

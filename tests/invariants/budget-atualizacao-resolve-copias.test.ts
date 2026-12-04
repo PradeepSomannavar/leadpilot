@@ -17,17 +17,17 @@ const pool = new pg.Pool({
 
 const ORG = "ed0c0000-0000-4000-8000-00000000005c";
 
-const ROTULO_0540 =
+const LABEL_0540 =
   "-- ---- dedupe dos avisos de orçamento: índice único parcial (migration 0540) ----";
 
-function blocoDa0540(): string {
+function blockOf0540(): string {
   const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
-  const inicio = baseline.indexOf(ROTULO_0540);
-  if (inicio === -1) throw new Error("rótulo da 0540 não encontrado no baseline");
-  if (baseline.indexOf(ROTULO_0540, inicio + 1) !== -1)
+  const start = baseline.indexOf(LABEL_0540);
+  if (start === -1) throw new Error("rótulo da 0540 não encontrado no baseline");
+  if (baseline.indexOf(LABEL_0540, start + 1) !== -1)
     throw new Error("rótulo da 0540 repetido no baseline");
-  const fim = baseline.indexOf("\n-- ---- ", inicio + ROTULO_0540.length);
-  return baseline.slice(inicio, fim === -1 ? undefined : fim);
+  const end = baseline.indexOf("\n-- ---- ", start + LABEL_0540.length);
+  return baseline.slice(start, end === -1 ? undefined : end);
 }
 
 beforeAll(async () => {
@@ -43,14 +43,14 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("a 0540 re-aplicada sobre avisos repetidos", () => {
-  it("fica o mais antigo de cada kind aberto, os outros são resolvidos, e o resto não é tocado", async () => {
-    // Tudo numa transação desfeita no fim: o índice volta mesmo se o caso falhar.
+describe("to 0540 re-applied on repeated warnings", () => {
+  it("The oldest of each kind remains open, the others are resolved, and the rest are not touched", async () => {
+
     const c = await pool.connect();
     try {
       await c.query("begin");
       await c.query("drop index public.agent_inbox_budget_aberto_unico");
-      const { rows: avisos } = await c.query<{ id: string }>(
+      const { rows: notices } = await c.query<{ id: string }>(
         `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id, created_at)
          select $1, 'budget_warning', 'warn', 'O gasto de IA passou do aviso ' || n,
                 'Motivo: teste', 'ai_budget', $1, now() - make_interval(mins => 10 - n)
@@ -59,8 +59,8 @@ describe("a 0540 re-aplicada sobre avisos repetidos", () => {
          returning id`,
         [ORG],
       );
-      const maisAntigoDoLimiar = avisos[0]!.id;
-      const { rows: bloqueios } = await c.query<{ id: string }>(
+      const moreOldOfThreshold = notices[0]!.id;
+      const { rows: blocks } = await c.query<{ id: string }>(
         `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id, created_at)
          select $1, 'budget_exceeded', 'critical', 'O orçamento de IA foi atingido ' || n,
                 'Motivo: teste', 'ai_budget', $1, now() - make_interval(mins => 10 - n)
@@ -69,8 +69,8 @@ describe("a 0540 re-aplicada sobre avisos repetidos", () => {
          returning id`,
         [ORG],
       );
-      const maisAntigoDoBloqueio = bloqueios[0]!.id;
-      const doOutroKind = (
+      const moreOldOfLock = blocks[0]!.id;
+      const ofOtherKind = (
         await c.query<{ id: string }>(
           `insert into agent_inbox_items (organization_id, kind, severity, title, body)
            values ($1, 'midia_nao_lida', 'warn', 'O agente não conseguiu ler a mídia', 'Motivo: teste')
@@ -79,9 +79,9 @@ describe("a 0540 re-aplicada sobre avisos repetidos", () => {
         )
       ).rows[0]!.id;
 
-      await c.query(blocoDa0540());
+      await c.query(blockOf0540());
 
-      const { rows: limiar } = await c.query<{
+      const { rows: threshold } = await c.query<{
         id: string;
         status: string;
         resolved_at: Date | null;
@@ -90,15 +90,15 @@ describe("a 0540 re-aplicada sobre avisos repetidos", () => {
           where organization_id = $1 and kind = 'budget_warning' order by created_at`,
         [ORG],
       );
-      expect(limiar.filter((r) => r.status === "open").map((r) => r.id)).toEqual([
-        maisAntigoDoLimiar,
+      expect(threshold.filter((r) => r.status === "open").map((r) => r.id)).toEqual([
+        moreOldOfThreshold,
       ]);
-      expect(limiar.filter((r) => r.status === "resolved")).toHaveLength(2);
+      expect(threshold.filter((r) => r.status === "resolved")).toHaveLength(2);
       expect(
-        limiar.filter((r) => r.status === "resolved").every((r) => r.resolved_at !== null),
+        threshold.filter((r) => r.status === "resolved").every((r) => r.resolved_at !== null),
       ).toBe(true);
 
-      const { rows: bloqueio } = await c.query<{
+      const { rows: lock } = await c.query<{
         id: string;
         status: string;
         resolved_at: Date | null;
@@ -107,19 +107,19 @@ describe("a 0540 re-aplicada sobre avisos repetidos", () => {
           where organization_id = $1 and kind = 'budget_exceeded' order by created_at`,
         [ORG],
       );
-      expect(bloqueio.filter((r) => r.status === "open").map((r) => r.id)).toEqual([
-        maisAntigoDoBloqueio,
+      expect(lock.filter((r) => r.status === "open").map((r) => r.id)).toEqual([
+        moreOldOfLock,
       ]);
-      expect(bloqueio.filter((r) => r.status === "resolved")).toHaveLength(1);
+      expect(lock.filter((r) => r.status === "resolved")).toHaveLength(1);
       expect(
-        bloqueio.filter((r) => r.status === "resolved").every((r) => r.resolved_at !== null),
+        lock.filter((r) => r.status === "resolved").every((r) => r.resolved_at !== null),
       ).toBe(true);
 
-      const outro = await c.query<{ status: string }>(
+      const other = await c.query<{ status: string }>(
         `select status from agent_inbox_items where id = $1`,
-        [doOutroKind],
+        [ofOtherKind],
       );
-      expect(outro.rows[0]!.status, "a passada mexeu num kind fora do escopo").toBe("open");
+      expect(other.rows[0]!.status, "a passada mexeu num kind fora do escopo").toBe("open");
 
       const { rows: idx } = await c.query(
         `select 1 from pg_indexes where schemaname = 'public'

@@ -12,21 +12,21 @@ import {
   type CredencialDeRegistroJSON,
 } from "@/lib/auth/passkey-config";
 
-describe("configPasskeyDoAmbiente — não oferecer provider que só sabe falhar", () => {
-  it("desligado por padrão: sem a flag, passkey não aparece em instalação nenhuma", () => {
+describe("configPasskeyDoAmbiente — do not offer a provider that can only fail", () => {
+  it("off by default: without the flag, no installation offers passkey", () => {
     expect(configPasskeyDoAmbiente({}).disponivel).toBe(false);
     expect(
       configPasskeyDoAmbiente({ [ENV_RP_ID]: "crm.exemplo.com" }).disponivel,
     ).toBe(false);
   });
 
-  it("ligado exige o RP ID — sem ele o GoTrue recusa TODO challenge", () => {
+  it("enabling requires RP ID: without it GoTrue rejects EVERY challenge", () => {
     expect(
       configPasskeyDoAmbiente({ [ENV_PASSKEY_LIGADO]: "true" }).disponivel,
     ).toBe(false);
   });
 
-  it("ligado E com RP ID: disponível, com o rpId para o GoTrue", () => {
+  it("enabled AND with RP ID: available with rpId for GoTrue", () => {
     const c = configPasskeyDoAmbiente({
       [ENV_PASSKEY_LIGADO]: "true",
       [ENV_RP_ID]: "crm.exemplo.com",
@@ -34,7 +34,7 @@ describe("configPasskeyDoAmbiente — não oferecer provider que só sabe falhar
     expect(c).toEqual({ disponivel: true, rpId: "crm.exemplo.com", rpOrigins: [] });
   });
 
-  it('flag diferente de "true" não liga — "false" e "TRUE" mantêm desligado', () => {
+  it("a flag other than true does not enable: false and TRUE remain off", () => {
     for (const v of ["false", "TRUE", "1", ""]) {
       expect(
         configPasskeyDoAmbiente({ [ENV_PASSKEY_LIGADO]: v, [ENV_RP_ID]: "crm.exemplo.com" })
@@ -43,7 +43,7 @@ describe("configPasskeyDoAmbiente — não oferecer provider que só sabe falhar
     }
   });
 
-  it("origens opcionais; presentes, são separadas por vírgula/espaço", () => {
+  it("optional origins, when present, split by commas/whitespace", () => {
     const c = configPasskeyDoAmbiente({
       [ENV_PASSKEY_LIGADO]: "true",
       [ENV_RP_ID]: "crm.exemplo.com",
@@ -56,44 +56,44 @@ describe("configPasskeyDoAmbiente — não oferecer provider que só sabe falhar
   });
 });
 
-describe("temSegundoFatorVerificado — webauthn conta como TOTP", () => {
-  const verificado = (factor_type: string) => ({ factor_type, status: "verified" });
+describe("temSegundoFatorVerificado — webauthn counts like TOTP", () => {
+  const verifiedValue = (factor_type: string) => ({ factor_type, status: "verified" });
 
-  it("sem fatores, nada", () => {
+  it("without factors, nothing", () => {
     expect(temSegundoFatorVerificado(null)).toBe(false);
     expect(temSegundoFatorVerificado(undefined)).toBe(false);
     expect(temSegundoFatorVerificado([])).toBe(false);
   });
 
-  it("TOTP verificado responde sim — o comportamento que JÁ existia", () => {
-    expect(temSegundoFatorVerificado([verificado("totp")])).toBe(true);
+  it("verified TOTP returns yes (existing behavior)", () => {
+    expect(temSegundoFatorVerificado([verifiedValue("totp")])).toBe(true);
   });
 
-  it("webauthn verificado também responde sim — a mudança que esta issue traz", () => {
-    // ANTES, o app olhava só `data.totp`; um fator passkey verificado era
-    // invisível na pergunta "essa conta tem segundo fator?".
-    expect(temSegundoFatorVerificado([verificado("webauthn")])).toBe(true);
+  it("verified webauthn also returns yes (this issue change)", () => {
+
+
+    expect(temSegundoFatorVerificado([verifiedValue("webauthn")])).toBe(true);
     expect(
       temSegundoFatorVerificado([
         { factor_type: "webauthn", status: "unverified" },
-        verificado("webauthn"),
+        verifiedValue("webauthn"),
       ]),
     ).toBe(true);
   });
 
-  it("fator sem verificacao (unverified, ex.: cadastro incompleto) não basta", () => {
+  it("an unverified factor (e.g. incomplete registration) is insufficient", () => {
     expect(
       temSegundoFatorVerificado([{ factor_type: "webauthn", status: "unverified" }]),
     ).toBe(false);
   });
 
-  it("outros tipos de fator não contam como segundo fator", () => {
-    expect(temSegundoFatorVerificado([verificado("phone"), verificado("recovery_code")])).toBe(false);
+  it("other factor types do not count as second factors", () => {
+    expect(temSegundoFatorVerificado([verifiedValue("phone"), verifiedValue("recovery_code")])).toBe(false);
   });
 });
 
-describe("transporte binário servidor↔navegador", () => {
-  it("creation options: round-trip preserva challenge, user.id e excludeCredentials", () => {
+describe("binary transport server↔browser", () => {
+  it("creation options round-trip preserves challenge, user.id and excludeCredentials", () => {
     const original = {
       challenge: new Uint8Array([1, 2, 3, 250]),
       rp: { id: "crm.exemplo.com", name: "Acme CRM" },
@@ -102,20 +102,20 @@ describe("transporte binário servidor↔navegador", () => {
       excludeCredentials: [{ type: "public-key" as const, id: new Uint8Array([5, 6]) }],
     };
 
-    const ser = serializarOpcoesCriacao(original);
-    expect(ser.challenge).toBe("AQID-g"); // base64url de [1,2,3,250] (62 → '-', não '+')
-    expect(ser.user.id).toBe("CQgH"); // base64url de [9,8,7]
+    const be = serializarOpcoesCriacao(original);
+    expect(be.challenge).toBe("AQID-g");
+    expect(be.user.id).toBe("CQgH");
 
-    const de = desserializarOpcoesCriacao(ser);
-    expect(Array.from(de.challenge as Uint8Array)).toEqual([1, 2, 3, 250]);
-    expect(Array.from((de.user as { id: Uint8Array }).id)).toEqual([9, 8, 7]);
-    expect(Array.from((de as { excludeCredentials?: { id: Uint8Array }[] }).excludeCredentials![0]!.id)).toEqual([5, 6]);
-    // metadados não-binários atravessam intactos
-    expect(de.rp).toEqual(original.rp);
-    expect(de.user as { name?: string }).toMatchObject({ name: "ana" });
+    const fromValue = desserializarOpcoesCriacao(be);
+    expect(Array.from(fromValue.challenge as Uint8Array)).toEqual([1, 2, 3, 250]);
+    expect(Array.from((fromValue.user as { id: Uint8Array }).id)).toEqual([9, 8, 7]);
+    expect(Array.from((fromValue as { excludeCredentials?: { id: Uint8Array }[] }).excludeCredentials![0]!.id)).toEqual([5, 6]);
+
+    expect(fromValue.rp).toEqual(original.rp);
+    expect(fromValue.user as { name?: string }).toMatchObject({ name: "ana" });
   });
 
-  it("credencial de registro: o JSON que o navegador devolve vira o que a mfa.verify re-serializa igual", () => {
+  it("registration credential: browser JSON becomes what mfa.verify reserializes identically", () => {
     const json: CredencialDeRegistroJSON = {
       id: "cred-id",
       type: "public-key",
@@ -127,23 +127,23 @@ describe("transporte binário servidor↔navegador", () => {
       authenticatorAttachment: "platform",
     };
 
-    const bruta = reconstruirCredencialDeRegistro(json);
-    expect(bruta.rawId).toBeInstanceOf(Uint8Array);
-    // round-trip: bytes → base64url devolve exatamente o que o browser mandou
-    expect(Buffer.from(bruta.response.clientDataJSON).toString("base64url")).toBe(
+    const rawValue = reconstruirCredencialDeRegistro(json);
+    expect(rawValue.rawId).toBeInstanceOf(Uint8Array);
+
+    expect(Buffer.from(rawValue.response.clientDataJSON).toString("base64url")).toBe(
       json.response.clientDataJSON,
     );
-    expect(Buffer.from(bruta.response.attestationObject).toString("base64url")).toBe(
+    expect(Buffer.from(rawValue.response.attestationObject).toString("base64url")).toBe(
       json.response.attestationObject,
     );
 
-    // as extensões viajam para a serializer re-montar o `clientExtensionResults`
-    expect(bruta.getClientExtensionResults()).toEqual({ credProps: { rk: true } });
-    expect(bruta.authenticatorAttachment).toBe("platform");
-    expect(bruta.id).toBe("cred-id");
+
+    expect(rawValue.getClientExtensionResults()).toEqual({ credProps: { rk: true } });
+    expect(rawValue.authenticatorAttachment).toBe("platform");
+    expect(rawValue.id).toBe("cred-id");
   });
 
-  it("base64urlParaBytes aceita com/sem padding e bytes grandes", () => {
+  it("base64urlParaBytes accepts padding or no padding and large bytes", () => {
     const bytes = new Uint8Array(64).map((_, i) => i);
     const b64 = Buffer.from(bytes).toString("base64url");
     expect(Array.from(base64urlParaBytes(b64))).toEqual(Array.from(bytes));

@@ -1,7 +1,4 @@
-/**
- * O QUE AS TAREFAS DO JEV FAZEM PELO `pg.Pool` — a pilha do agente, e não a do
- * Next (`./ponto.ts` lê a chave pelo cliente admin do Supabase).
- */
+
 import type pg from "pg";
 
 import { logger } from "@/lib/logger";
@@ -18,7 +15,7 @@ import { codigoDoErroDoJev } from "./textos";
 export async function configDaTarefaNoPool(
   pool: pg.Pool,
   organizationId: string,
-  tarefa: TarefaDoJev,
+  task: TarefaDoJev,
 ): Promise<ConfigDoJev> {
   try {
     const { rows } = await pool.query<{ settings: unknown }>(
@@ -26,35 +23,32 @@ export async function configDaTarefaNoPool(
       [organizationId],
     );
     return lerConfigDoJev(rows[0]?.settings);
-  } catch (erro) {
+  } catch (error) {
     logger.warn("estado do Jev não pôde ser lido; a tarefa segue só com a IA de sempre", {
       organization_id: organizationId,
-      tarefa: tarefa.id,
-      erro: erro instanceof Error ? erro.name : typeof erro,
+      tarefa: task.id,
+      erro: error instanceof Error ? error.name : typeof error,
     });
     return lerConfigDoJev(null);
   }
 }
 
-/** Estado e aceite podem ser resolvidos da mesma leitura, sem corrida entre consultas. */
+
 export async function estadoDaTarefaNoPool(
   pool: pg.Pool,
   organizationId: string,
-  tarefa: TarefaDoJev,
+  task: TarefaDoJev,
 ): Promise<EstadoDaTarefa> {
-  return estadoEfetivoDaTarefa(await configDaTarefaNoPool(pool, organizationId, tarefa), tarefa);
+  return estadoEfetivoDaTarefa(await configDaTarefaNoPool(pool, organizationId, task), task);
 }
 
-/**
- * A linha de erro da falha que pede ação (chave recusada, sem crédito, pergunta
- * recusada) — a mesma forma da do clima (`workers/ai-sentiment-worker.ts`), com …
- */
+
 export async function registrarFalhaQuePedeAcao(
   pool: pg.Pool,
-  entrada: { organizationId: string; purpose: string; contactId?: string | null; jobId?: string | null },
-  falha: FalhaDaDecisao,
+  input: { organizationId: string; purpose: string; contactId?: string | null; jobId?: string | null },
+  failure: FalhaDaDecisao,
 ): Promise<string | null> {
-  if (falha.motivo === "sem_credencial" || falha.motivo === "disjuntor_aberto") return null;
+  if (failure.motivo === "sem_credencial" || failure.motivo === "disjuntor_aberto") return null;
   try {
     const { rows } = await pool.query<{ id: string }>(
       `insert into public.llm_calls
@@ -63,22 +57,22 @@ export async function registrarFalhaQuePedeAcao(
        values ($1, $2, $3, $4, 'typesafe', $5, 0, 0, 0, $6, 'erro', $7, $8, 'jev_observacao')
        returning id`,
       [
-        entrada.organizationId,
-        entrada.contactId ?? null,
-        entrada.jobId ?? null,
-        entrada.purpose,
+        input.organizationId,
+        input.contactId ?? null,
+        input.jobId ?? null,
+        input.purpose,
         `typesafe/${MODELO_DO_JEV}`,
-        falha.latenciaMs ?? null,
-        codigoDoErroDoJev(falha.motivo),
-        falha.status,
+        failure.latenciaMs ?? null,
+        codigoDoErroDoJev(failure.motivo),
+        failure.status,
       ],
     );
     return rows[0]?.id ?? null;
-  } catch (erro) {
+  } catch (error) {
     logger.warn("falha do Jev não foi gravada", {
-      organization_id: entrada.organizationId,
-      purpose: entrada.purpose,
-      erro: erro instanceof Error ? erro.message.slice(0, 200) : typeof erro,
+      organization_id: input.organizationId,
+      purpose: input.purpose,
+      erro: error instanceof Error ? error.message.slice(0, 200) : typeof error,
     });
     return null;
   }

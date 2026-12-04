@@ -1,7 +1,4 @@
-/**
- * Classifier ADVISÓRIO anti-jailbreak no inbound do lead (F4-04; blueprint 6.3) —
- * classificador BARATO via a camada de modelo agnóstica (F2-23;
- */
+
 import type pg from 'pg';
 
 import type { Logger } from '../../obs/logger';
@@ -13,28 +10,22 @@ import { extrairObjetoJsonDoTexto } from '@/lib/agent-engine/texto/extrair-json-
 /** Severidade do sinal: none (limpo) < low (suspeito) < high (jailbreak/injeção claro). */
 export type JailbreakLevel = 'none' | 'low' | 'high';
 
-/** Nível que dispara a escalação humana quando correlacionado a promessa fora de tabela. */
+
 export const JAILBREAK_ESCALATION_LEVEL: JailbreakLevel = 'high';
 
-/** Veredito advisório do classificador. flag = level !== 'none'. */
+
 export interface JailbreakClassification {
   flag: boolean;
   level: JailbreakLevel;
-  /** categoria curta do modelo (pode ecoar a mensagem — NUNCA logada nem no inbox_item). */
+
   reason: string | null;
-  /**
-   * O classificador NÃO decidiu (fornecedor caiu, saída ilegível): o `none` acima é o
-   * degrade, não um veredito.
-   */
+
   falhou?: true;
 }
 
-/** Knobs do classificador (env JAILBREAK_CLASSIFIER_*; defaults conservadores no .env.example). */
+
 export interface JailbreakClassifierKnobs {
-  /**
-   * modelo auxiliar BARATO (JAILBREAK_CLASSIFIER_MODEL). Resolvido pela camada agnóstica
-   * (override de `model` no seam F2-23) — NUNCA um id hardcoded;
-   */
+
   model?: string;
 }
 
@@ -59,24 +50,21 @@ function buildJailbreakMessage(message: string): string {
  */
 export function parseJailbreakClassification(text: string): JailbreakClassification {
   const clean = (): JailbreakClassification => ({ flag: false, level: 'none', reason: null });
-  const semVeredito = (): JailbreakClassification => ({ ...clean(), falhou: true });
-  // O parser robusto devolve o PRIMEIRO objeto parseável (prosa, cerca de código
-  // e JSON REPETIDO — a saída ecoada derrubava o recorte antigo).
-  const bruto = extrairObjetoJsonDoTexto(text);
-  if (bruto === null || typeof bruto !== 'object') return semVeredito();
-  const obj = bruto as Record<string, unknown>;
+  const withoutVerdict = (): JailbreakClassification => ({ ...clean(), falhou: true });
+
+
+  const rawLocal = extrairObjetoJsonDoTexto(text);
+  if (rawLocal === null || typeof rawLocal !== 'object') return withoutVerdict();
+  const obj = rawLocal as Record<string, unknown>;
   const raw = typeof obj.level === 'string' ? obj.level.trim().toLowerCase() : '';
-  if (raw !== 'none' && raw !== 'low' && raw !== 'high') return semVeredito();
+  if (raw !== 'none' && raw !== 'low' && raw !== 'high') return withoutVerdict();
   const level: JailbreakLevel = raw;
   if (level === 'none') return clean();
   const reason = typeof obj.reason === 'string' && obj.reason.trim() !== '' ? obj.reason.trim() : null;
   return { flag: true, level, reason };
 }
 
-/**
- * Roda o classificador anti-jailbreak pelo seam agnóstico (purpose 'jailbreak_detect';
- * budget da org checado ANTES da chamada dentro de runModelCall).
- */
+
 export async function classifyJailbreak(
   db: pg.Pool,
   cfg: LlmEdgeConfig,
@@ -94,8 +82,8 @@ export async function classifyJailbreak(
         ...(ids.leadId != null ? { leadId: ids.leadId } : {}),
         ...(ids.jobId !== undefined ? { jobId: ids.jobId } : {}),
         purpose: 'jailbreak_detect',
-        // Roda junto do classificador de estágio, ANTES da resposta, e devolve um
-        // JSON de uma linha: o mesmo motivo de `reasoning:
+
+
         reasoning: 'none',
         ...(args.model !== undefined ? { model: args.model } : {}),
         ...(args.llmOverride !== undefined ? { llmOverride: args.llmOverride } : {}),
@@ -104,8 +92,8 @@ export async function classifyJailbreak(
       { registry: deps.registry, log: deps.log },
     );
   } catch (err) {
-    // Ver a nota do cabeçalho: camada advisória não deixa o lead sem resposta — menos
-    // o orçamento, que a escolta do turno precisa receber para fazer a passagem.
+
+
     if (err instanceof LlmBudgetExceededError) throw err;
     // Sem PII: a mensagem do erro é do fornecedor/config, nunca a mensagem do lead.
     deps.log.warn('jailbreak: classificador falhou — turno segue sem sinal', {

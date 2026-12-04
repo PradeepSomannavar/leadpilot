@@ -25,61 +25,41 @@ interface Props {
   tags: string[];
 }
 
-/** G3-05: aplica/remove tags de atendimento na conversa, com sugestão canônica. */
 export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
   const t = useT();
   const [draft, setDraft] = useState("");
-  // Issue #2718 — tom escolhido ANTES do "+": a etiqueta nasce colorida.
-  const [cor, setCor] = useState<string | null>(null);
+  const [color, setColor] = useState<string | null>(null);
   const mutation = useUpdateConversationTags();
-  const { definirCor } = useDefinirCorDaEtiqueta();
-  const { data: vocabulary, isError: erroNoVocabulario } = useConversationTagVocabulary(orgId);
-  // #2855 — com texto, pergunta também ao vocabulário inteiro (curado + em uso).
-  // Sem texto é a MESMA chave da linha acima: uma requisição só.
-  const { data: encontradas, isError: erroNaBusca } = useConversationTagVocabulary(orgId, draft.trim());
-  const vocabularyError = erroNoVocabulario || erroNaBusca;
-  // A cor de quem JÁ está na conversa vem do MESMO mapa que o chip usa (#2771):
-  // uma leitura só, e o gatilho abre já com o tom atual marcado.
-  const cores = useCoresDasEtiquetas();
-  // #2789 — a sugestão escolhida, enquanto o diálogo está aberto. `null` = fechado.
-  // `corInicial` é o tom que o diálogo MOSTROU ao abrir:
-  const [sugestao, setSugestao] = useState<{ tag: string; corInicial: string | null } | null>(null);
+  const { definirCor: setColorLocal } = useDefinirCorDaEtiqueta();
+  const { data: vocabulary, isError: errorInVocabulary } = useConversationTagVocabulary(orgId);
+  const { data: found, isError: errorInSearch } = useConversationTagVocabulary(orgId, draft.trim());
+  const vocabularyError = errorInVocabulary || errorInSearch;
+  const colors = useCoresDasEtiquetas();
+  const [suggestion, setSuggestion] = useState<{ tag: string; corInicial: string | null } | null>(null);
   const { activeOrg } = useAuth();
-  // A mesma régua do SeletorDeCorDaEtiqueta: a rota exige manager + MFA, então
-  // para quem ela recusaria o clique continua DIRETO (#2718).
-  const podeDefinirCor =
+  const canSetColor =
     !!activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
 
-  /**
-   * O vocabulário que este editor conhece: o da organização (as MAIS usadas
-   * primeiro, ordem que a rota entrega) e, com texto digitado, o que a busca no …
-   */
-  const conhecidas = [
-    ...new Set([...(vocabulary ?? []), ...(draft.trim() ? (encontradas ?? []) : [])]),
+  const known = [
+    ...new Set([...(vocabulary ?? []), ...(draft.trim() ? (found ?? []) : [])]),
   ];
 
-  // Normalização espelha o Zod do PATCH (trim+lowercase); dedup no set.
   function apply(next: string[]) {
     mutation.mutate({ conversation_id: conversationId, tags: next });
   }
 
-  /** Grava a etiqueta com o tom escolhido. Devolve a tag gravada, ou `null` se recusada (duplicada/cheia). */
-  function criar(raw: string, escolhida: string | null): string | null {
-    // #3180 — o que se digita NÃO vira variante de uma etiqueta que já existe:
-    const tag = etiquetaParaGravar({ conhecidas, selecionadas: tags, digitado: raw });
+  function create(raw: string, chosen: string | null): string | null {
+    const tag = etiquetaParaGravar({ conhecidas: known, selecionadas: tags, digitado: raw });
     if (!tag || tags.length >= 20) return null;
     apply([...tags, tag]);
-    // A cor é VOCABULÁRIO, não da linha (#2718): chamada independente do
-    // attach — a SQL faz append do verbete, e falhar aqui não desfaz a tag.
-    if (escolhida) void definirCor(tag, escolhida);
+    if (chosen) void setColorLocal(tag, chosen);
     return tag;
   }
 
-  /** Caminho DIGITADO: consome o tom escolhido no gatilho 🎨 e limpa o rascunho. */
   function add(raw: string) {
-    if (criar(raw, cor)) {
+    if (create(raw, color)) {
       setDraft("");
-      setCor(null);
+      setColor(null);
     }
   }
 
@@ -87,17 +67,13 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
     apply(tags.filter((v) => v !== tag));
   }
 
-  // #3180 — o texto digitado ENTRA no filtro: a mesma chave larga da busca
-  // (`lib/contacts/etiquetas`), sem caixa e sem acento, casando no MEIO da …
   const suggestions = sugestoesDeEtiqueta({
-    conhecidas,
+    conhecidas: known,
     selecionadas: tags,
     digitado: draft,
   });
 
-  // #3180 (critério 3) — a etiqueta NOVA, a ÚLTIMA opção da lista e só quando
-  // o texto não casa com nenhuma existente: `null` = não há o que criar.
-  const nova = opcaoDeCriar({ conhecidas, selecionadas: tags, digitado: draft });
+  const newLocal = opcaoDeCriar({ conhecidas: known, selecionadas: tags, digitado: draft });
 
   return (
     <section>
@@ -120,10 +96,9 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
                   <X size={10} weight="bold" aria-hidden />
                 </button>
               </ChipDeEtiqueta>
-              {/* #2771 — mesma paleta, mesmo caminho do editor do contato. */}
               <SeletorDeCorDaEtiqueta
-                cor={cores[chaveDaEtiqueta(tag)] ?? null}
-                onChange={(tom) => void definirCor(tag, tom)}
+                cor={colors[chaveDaEtiqueta(tag)] ?? null}
+                onChange={(tone) => void setColorLocal(tag, tone)}
                 tag={tag}
                 rotulo={`${t("Tag color")} ${tag}`}
                 disabled={mutation.isPending}
@@ -152,8 +127,8 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
           aria-label={t("Add tag to conversation")}
         />
         <SeletorDeCorDaEtiqueta
-          cor={cor}
-          onChange={setCor}
+          cor={color}
+          onChange={setColor}
           tag={draft.trim() || undefined}
           disabled={mutation.isPending || tags.length >= 20}
         />
@@ -170,17 +145,15 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
       </div>
 
       {vocabularyError && <p role="alert" className="text-xs text-destructive">{t("We couldn't load the tags.")}</p>}
-      {(suggestions.length > 0 || nova !== null) && (
+      {(suggestions.length > 0 || newLocal !== null) && (
         <div className="mt-2 flex flex-wrap gap-1">
           {suggestions.map((tag) => (
             <button
               key={tag}
               type="button"
-              // #2789 — passa pela caixa de diálogo para escolher a cor antes de
-              // enviar; sem permissão o clique continua direto (a rota recusaria).
               onClick={() =>
-                podeDefinirCor
-                  ? setSugestao({ tag, corInicial: cores[chaveDaEtiqueta(tag)] ?? null })
+                canSetColor
+                  ? setSuggestion({ tag, corInicial: colors[chaveDaEtiqueta(tag)] ?? null })
                   : add(tag)
               }
               disabled={mutation.isPending || tags.length >= 20}
@@ -190,36 +163,28 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
               + {tag}
             </button>
           ))}
-          {/* #3180 (critério 3) — CRIAR fica por ÚLTIMO e só quando o texto não
-              casa com nenhuma etiqueta existente: assim a lista diz, sem
-              ambiguidade, o que já existe e o que nasceria. Clicar (ou o Enter
-              no campo, que passa pelo mesmo caminho) grava. */}
-          {nova !== null && (
+          {newLocal !== null && (
             <button
               type="button"
               onClick={() => add(draft)}
               disabled={mutation.isPending || tags.length >= 20}
               className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2 py-0.5 text-[10px] text-muted-foreground hover:border-solid hover:text-foreground disabled:opacity-50"
             >
-              {t("Create")} «{nova}»
+              {t("Create")} «{newLocal}»
             </button>
           )}
         </div>
       )}
 
-      {/* Montado só com a sugestão escolhida: cada abertura nasce com o tom do
-          vocabulário pré-marcado, sem estado herdado da abertura anterior. */}
-      {sugestao ? (
+      {suggestion ? (
         <DialogoDeNovaEtiqueta
-          tag={sugestao.tag}
-          corInicial={sugestao.corInicial}
-          onFechar={() => setSugestao(null)}
-          onConfirmar={(tom) => {
-            // No diálogo, `null` é "Sem cor" escolhido de propósito: a cor do
-            // vocabulário só é regravada quando a escolha difere da que foi mostrada.
-            const gravada = criar(sugestao.tag, null);
-            if (gravada && tom !== sugestao.corInicial) void definirCor(gravada, tom);
-            setSugestao(null);
+          tag={suggestion.tag}
+          corInicial={suggestion.corInicial}
+          onFechar={() => setSuggestion(null)}
+          onConfirmar={(toneLocal) => {
+            const stored = create(suggestion.tag, null);
+            if (stored && toneLocal !== suggestion.corInicial) void setColorLocal(stored, toneLocal);
+            setSuggestion(null);
           }}
           disabled={mutation.isPending}
         />

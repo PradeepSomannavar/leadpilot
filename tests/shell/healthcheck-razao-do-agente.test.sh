@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
-# O healthcheck mostra a RAZÃO da última falha do agente de atualização.
+# healthcheck shows the REASON for the last update agent failure.
 #
 #   bash tests/shell/healthcheck-razao-do-agente.test.sh
 #
-# Medido numa VPS de teste (PR #2524, U1 Passo 4): o diagnóstico imprimia
-# "⚠ o agente falhou recentemente ao falar com o app:" seguido de uma linha
-# EM BRANCO. O `agent.sh` grava a falha de POST como
-#   `<data> [agent] POST <url> -> <corpo>` + `\n<código http>`
-# e um corpo que termina em `\n` (o "no available server" do Traefik) deixa
-# uma linha vazia entre o corpo e o código. O recorte `tail -2 | head -1`
-# caía exatamente nela.
+# Measured on a test VPS (PR #2524, U1 Step 4): the
+# diagnostic printed "⚠ o agente falhou recentemente ao
+# falar com o app:" followed by a BLANK line. `agent.sh`
+#   records POST failure as `<data> [agent] POST <url> ->
+# <corpo>` + `\n<código http>` and a body ending in `\n`
+# (Traefik's "no available server") leaves an empty line between the
+# body and the code. The `tail -2 | head -1` cutout fit her exactly.
 #
-# Nada aqui encosta na máquina: `docker` e `crontab` são dublês, o projeto é
-# um diretório temporário.
+# Nothing here touches the machine: `docker` and
+# `crontab` are doubles, the project is a temporary directory.
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 KIT_REAL="$(cd "$REPO_ROOT/hostgator-setup-kit" && pwd)"
 FAILS=0
 
-check() {  # check <descrição> <comando...>
+check() {  # check <description> <command...>
   if "${@:2}"; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; FAILS=$((FAILS + 1)); fi
 }
 
@@ -28,7 +28,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 mkdir -p "$WORK/bin"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/bin/docker"
-# O agente está no cron: é o ramo que lê o .update-agent.log.
+# The agent is in cron: it is the branch that reads the .update-agent.log.
 printf '#!/usr/bin/env bash\necho "*/5 * * * * cd /x && bash hostgator-setup-kit/agent.sh >/dev/null 2>&1"\n' \
   > "$WORK/bin/crontab"
 chmod +x "$WORK/bin/docker" "$WORK/bin/crontab"
@@ -39,7 +39,7 @@ printf 'services:\n  app:\n    image: x\n' > "$PROJ/docker-compose.prod.yml"
 printf 'APP_IMAGE=exemplo/deskcommcrm:1.0.0\nNEXT_PUBLIC_APP_URL=https://crm.exemplo.com.br\n' > "$PROJ/.env"
 LOG="$PROJ/.update-agent.log"
 
-# A linha logo depois do aviso — é ela que carrega a razão.
+# The line right after the warning — that's what carries the reason.
 razao() {
   ( cd "$PROJ" && env -i PATH="$WORK/bin:$PATH" HOME="$WORK" bash "$KIT_REAL/healthcheck.sh" ) 2>&1 \
     | awk '!found && /the agent recently failed to talk to the app:/{if (getline > 0) print; found=1}'

@@ -33,13 +33,13 @@ const SESSION_ID = "77777777-7777-4777-8777-777777777777";
 const AGENT_ID = "88888888-8888-4888-8888-888888888888";
 const OUTBOUND_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
-// Corpo neutro: qualquer gatilho de handoff (G1 "falar com humano", G4
-// "advogado") desviaria o fluxo ANTES do LLM e o insert nunca aconteceria.
+
+
 const SERVICE = { organization_id: ORG_ID, contact_id: CONTACT_ID, conversation_id: CONV_ID,
   service_revision: 1, demanda_id: null, demanda_revision: null, status: "open", demanda_fechada_em: null };
 const INBOUND_BODY = "bom dia, qual o prazo de entrega?";
 
-function vocabularioDoSchema(): string[] {
+function vocabularyOfSchema(): string[] {
   const baseline = readFileSync(
     path.resolve(process.cwd(), "supabase/baseline.sql"),
     "utf8",
@@ -55,15 +55,15 @@ function vocabularioDoSchema(): string[] {
   return [...check[1].matchAll(/'([^']+)'/g)].map((m) => m[1] as string);
 }
 
-const SENT_VIA_PERMITIDOS = vocabularioDoSchema();
+const SENT_VIA_ALLOWED = vocabularyOfSchema();
 
-interface LinhaInserida {
+interface RowInserida {
   table: string;
   row: Record<string, unknown>;
 }
 
 function makeAdminStub() {
-  const inserted: LinhaInserida[] = [];
+  const inserted: RowInserida[] = [];
 
   const from = (table: string) => {
     const single: Record<string, unknown> | null =
@@ -80,7 +80,7 @@ function makeAdminStub() {
             organizations: { status: "active" },
             contacts: {
               id: CONTACT_ID,
-              display_name: null, // sem PII em teste (LGPD)
+              display_name: null,
               locale: "pt-BR",
               is_blocked: false,
               force_human: false,
@@ -103,25 +103,25 @@ function makeAdminStub() {
                 published_version_id: null,
                 archived_at: null,
               }
-            : null; // ai_budgets sem linha = sem throttle; crm_leads sem lead
+            : null;
 
-    let consultaDePublicado = false;
+    let queryOfPublished = false;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const terminais: any = {
       maybeSingle: () =>
-        Promise.resolve({ data: consultaDePublicado ? null : single, error: null }),
+        Promise.resolve({ data: queryOfPublished ? null : single, error: null }),
       single: () => Promise.resolve({ data: single, error: null }),
       insert: (row: Record<string, unknown>) => {
         inserted.push({ table, row });
 
-        // É AQUI que este teste difere do irmão: o banco de verdade recusa um
-        // `sent_via` fora do vocabulário, então o stub recusa também.
+
+
         const sentVia = row["sent_via"];
-        const violaCheck =
+        const violatesCheck =
           table === "messages" &&
           typeof sentVia === "string" &&
-          !SENT_VIA_PERMITIDOS.includes(sentVia);
-        const erro = violaCheck
+          !SENT_VIA_ALLOWED.includes(sentVia);
+        const error = violatesCheck
           ? {
               code: "23514",
               message:
@@ -133,14 +133,14 @@ function makeAdminStub() {
           select: () => ({
             single: () =>
               Promise.resolve(
-                erro ? { data: null, error: erro } : { data: { id: OUTBOUND_ID }, error: null },
+                error ? { data: null, error: error } : { data: { id: OUTBOUND_ID }, error: null },
               ),
           }),
-          then: (resolve: (v: unknown) => unknown) =>
-            Promise.resolve({ data: null, error: erro }).then(resolve),
+          then: (resolves: (v: unknown) => unknown) =>
+            Promise.resolve({ data: null, error: error }).then(resolves),
         };
       },
-      then: (resolve: (v: unknown) => unknown) =>
+      then: (resolves: (v: unknown) => unknown) =>
         Promise.resolve({
           data:
             table === "messages"
@@ -156,16 +156,16 @@ function makeAdminStub() {
                 ? (single ? [single] : [])
                 : [],
           error: null,
-        }).then(resolve),
+        }).then(resolves),
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: any = new Proxy(terminais, {
-      get: (alvo, prop) =>
-        prop in alvo
-          ? alvo[prop as keyof typeof alvo]
+      get: (target, prop) =>
+        prop in target
+          ? target[prop as keyof typeof target]
           : (...args: unknown[]) => {
-              if (prop === "not" && args[0] === "published_version_id") consultaDePublicado = true;
+              if (prop === "not" && args[0] === "published_version_id") queryOfPublished = true;
               return chain;
             },
     });
@@ -185,8 +185,8 @@ const eventRow = {
 
 let fetchOriginal: typeof globalThis.fetch;
 
-/** Instala o stub e devolve o registro de inserts para asserção. */
-function prepararWorker(): LinhaInserida[] {
+
+function prepararWorker(): RowInserida[] {
   const { stub, inserted } = makeAdminStub();
   vi.mocked(createAdminClient).mockReturnValue(
     stub as unknown as ReturnType<typeof createAdminClient>,
@@ -216,14 +216,14 @@ afterEach(() => {
   globalThis.fetch = fetchOriginal;
 });
 
-describe("ai-response-worker — a linha outbound cabe na constraint de sent_via", () => {
-  it("o vocabulário veio mesmo do baseline (controle do instrumento)", () => {
-    expect(SENT_VIA_PERMITIDOS.length).toBeGreaterThan(1);
-    expect(SENT_VIA_PERMITIDOS).toContain("ai");
-    expect(SENT_VIA_PERMITIDOS).not.toContain("bot");
+describe("ai-response-worker — the outbound line fits in the sent_via constraint", () => {
+  it("the vocabulary actually came from the baseline (instrument control)", () => {
+    expect(SENT_VIA_ALLOWED.length).toBeGreaterThan(1);
+    expect(SENT_VIA_ALLOWED).toContain("ai");
+    expect(SENT_VIA_ALLOWED).not.toContain("bot");
   });
 
-  it("o worker legado skipa antes do G3 e não cria rascunho/outbound", async () => {
+  it("legacy worker skips before G3 and does not create draft/outbound", async () => {
     const inserted = prepararWorker();
     const result = await processMessageReceived(eventRow);
     expect(result).toMatchObject({ status: "skipped", reason: "agent_inactive_or_missing" });

@@ -6,8 +6,8 @@ import { esperaDaConversa, rotuloDaEspera } from "@/lib/inbox/comando-da-convers
 import { getQueuePositions } from "@/lib/routing/queue";
 
 const T = (hhmm: string): string => `2026-09-16T${hhmm}:00.000Z`;
-/** O instante da leitura das três pontas — fixo, para o texto não depender do relógio da máquina. */
-const AGORA = new Date(T("10:20"));
+
+const NOW = new Date(T("10:20"));
 
 const ctx = {
   organization_id: "org-1",
@@ -15,72 +15,72 @@ const ctx = {
   actor: { type: "user" as const, id: "user-1" },
 } as never;
 
-function fakeSupabase(linhas: Array<Record<string, unknown>>) {
+function fakeSupabase(rows: Array<Record<string, unknown>>) {
   const client = {
-    from: (tabela: string) => {
-      let resultado: Array<Record<string, unknown>> =
-        tabela === "conversations" ? [...linhas] : [];
-      let teto = Number.POSITIVE_INFINITY;
-      const ordens: Array<{ coluna: string; opcoes?: { ascending?: boolean; nullsFirst?: boolean } }> = [];
+    from: (table: string) => {
+      let result: Array<Record<string, unknown>> =
+        table === "conversations" ? [...rows] : [];
+      let ceiling = Number.POSITIVE_INFINITY;
+      const orders: Array<{ coluna: string; opcoes?: { ascending?: boolean; nullsFirst?: boolean } }> = [];
 
-      const aplicar = (): Array<Record<string, unknown>> => {
-        const ordenadas = [...resultado];
-        for (const ordem of [...ordens].reverse()) {
-          const { coluna, opcoes } = ordem;
-          const sinal = opcoes?.ascending ? 1 : -1;
-          const nullsFirst = opcoes?.nullsFirst ?? false;
+      const apply = (): Array<Record<string, unknown>> => {
+        const ordenadas = [...result];
+        for (const order of [...orders].reverse()) {
+          const { coluna: column, opcoes: options } = order;
+          const sign = options?.ascending ? 1 : -1;
+          const nullsFirst = options?.nullsFirst ?? false;
           ordenadas.sort((x, y) => {
-            const a = x[coluna];
-            const b = y[coluna];
+            const a = x[column];
+            const b = y[column];
             if (a === b) return 0;
             if (a === null || a === undefined) return nullsFirst ? -1 : 1;
             if (b === null || b === undefined) return nullsFirst ? 1 : -1;
-            return (a as string) < (b as string) ? -sinal : sinal;
+            return (a as string) < (b as string) ? -sign : sign;
           });
         }
         return ordenadas;
       };
 
-      const cadeia: Record<string, unknown> = new Proxy(
+      const chain: Record<string, unknown> = new Proxy(
         {},
         {
-          get(_alvo, prop) {
+          get(target, prop) {
             if (prop === "then") {
               return (ok: (v: unknown) => unknown) =>
-                ok({ data: aplicar().slice(0, teto), error: null, count: aplicar().length });
+                ok({ data: apply().slice(0, ceiling), error: null, count: apply().length });
             }
             return (...args: unknown[]) => {
               if (prop === "eq") {
-                const [coluna, valor] = args as [string, unknown];
-                resultado = resultado.filter((r) => r[coluna] === valor);
+                const [column, value] = args as [string, unknown];
+                result = result.filter((r) => r[column] === value);
               } else if (prop === "in") {
-                const [coluna, valores] = args as [string, Array<unknown>];
-                resultado = resultado.filter((r) => valores.includes(r[coluna]));
+                const [column, values] = args as [string, Array<unknown>];
+                result = result.filter((r) => values.includes(r[column]));
               } else if (prop === "not") {
-                const [coluna, operador, valor] = args as [string, string, string];
-                if (operador === "in") {
-                  const proibidos = valor.replace(/[()]/g, "").split(",");
-                  resultado = resultado.filter((r) => !proibidos.includes(String(r[coluna])));
+                const [column, operator, value] = args as [string, string, string];
+                if (operator === "in") {
+                  const proibidos = value.replace(/[()]/g, "").split(",");
+                  result = result.filter((r) => !proibidos.includes(String(r[column])));
                 }
               } else if (prop === "order") {
-                const [coluna, opcoes] = args as [string, { ascending?: boolean; nullsFirst?: boolean } | undefined];
-                ordens.push({ coluna, opcoes });
+                const [column, options] = args as [string, { ascending?: boolean; nullsFirst?: boolean } | undefined];
+                orders.push({ coluna: column, opcoes: options });
               } else if (prop === "limit") {
-                teto = args[0] as number;
+                ceiling = args[0] as number;
               }
-              return cadeia;
+              return chain;
             };
           },
         },
       );
-      return cadeia;
+      return chain;
     },
   };
   return client as never;
 }
 
-/** A conversa como a 0267 a deixa: `awaiting_since` no começo da espera. */
-function linha(id: string, awaitingSince: string, lastInboundAt: string) {
+
+function row(id: string, awaitingSince: string, lastInboundAt: string) {
   return {
     id,
     organization_id: "org-1",
@@ -93,13 +93,13 @@ function linha(id: string, awaitingSince: string, lastInboundAt: string) {
   };
 }
 
-describe("as três pontas da espera concordam (issue #990)", () => {
-  it("⭐ ordem, texto da linha e posição da IA saem da MESMA régua", async () => {
+describe("the three ends of the wait agree (issue #990)", () => {
+  it("⭐ order, line text and AI position come from the SAME ruler", async () => {
     const client = fakeSupabase([
-      // B entrou antes no banco: a ordem não pode vir da inserção.
-      linha("conv-b", T("10:05"), T("10:05")),
-      // A espera desde 10h00, mas a ÚLTIMA mensagem dele é 10h10 (ele insistiu).
-      linha("conv-a", T("10:00"), T("10:10")),
+
+      row("conv-b", T("10:05"), T("10:05")),
+
+      row("conv-a", T("10:00"), T("10:10")),
     ]);
 
     const r = await listConversationsHandler(client, ctx, {
@@ -107,38 +107,38 @@ describe("as três pontas da espera concordam (issue #990)", () => {
       comando: ["aguardando"],
     } as never);
 
-    // ── 1. ORDEM (aba Fila, `_handler.ts`) ──────────────────────────────────
+
     expect(r.conversations.map((c) => c.id)).toEqual(["conv-a", "conv-b"]);
 
     const a = r.conversations[0];
     if (a === undefined) throw new Error("a Fila veio vazia");
 
-    // A linha carrega as duas colunas e elas DISCORDAM — é a premissa do caso.
+
     expect(a.awaiting_since).toBe(T("10:00"));
     expect(a.last_inbound_at).toBe(T("10:10"));
 
-    expect(rotuloDaEspera(esperaDaConversa(a), AGORA, (texto) => texto, ptBR)).toBe(
+    expect(rotuloDaEspera(esperaDaConversa(a), NOW, (text) => text, ptBR)).toBe(
       "Waiting há 20 minutos",
     );
 
     const b = r.conversations[1];
     if (b === undefined) throw new Error("a Fila veio com uma conversa só");
-    expect(rotuloDaEspera(esperaDaConversa(b), AGORA, (texto) => texto, ptBR)).toBe(
+    expect(rotuloDaEspera(esperaDaConversa(b), NOW, (text) => text, ptBR)).toBe(
       "Waiting há 15 minutos",
     );
 
-    const posicoes = await getQueuePositions(client, "org-1");
-    expect(posicoes.get("conv-a")).toBe(1);
-    expect(posicoes.get("conv-b")).toBe(2);
+    const positions = await getQueuePositions(client, "org-1");
+    expect(positions.get("conv-a")).toBe(1);
+    expect(positions.get("conv-b")).toBe(2);
 
-    // ── As três concordam: A espera mais (20 > 15), vem antes (1º) e é contada
-    // em 1º — inclusive no texto, que é o mais antigo dos três relógios.
+
+
   });
 
-  it("quem nunca recebeu mensagem do cliente: última posição, sem inventar espera", async () => {
+  it("who has never received a message from the customer: last position, without inventing waiting", async () => {
     const client = fakeSupabase([
-      { ...linha("conv-sem-mensagem", T("10:00"), T("10:00")), awaiting_since: null },
-      linha("conv-b", T("10:05"), T("10:05")),
+      { ...row("conv-sem-mensagem", T("10:00"), T("10:00")), awaiting_since: null },
+      row("conv-b", T("10:05"), T("10:05")),
     ]);
 
     const r = await listConversationsHandler(client, ctx, {
@@ -148,11 +148,11 @@ describe("as três pontas da espera concordam (issue #990)", () => {
 
     expect(r.conversations.map((c) => c.id)).toEqual(["conv-b", "conv-sem-mensagem"]);
 
-    // `nulls last` no banco e o mesmo degradê na linha: sem mensagem, o rótulo
-    // é seco ("Aguardando"), nunca uma data que o banco não tem.
-    const semMensagem = r.conversations[1];
-    if (semMensagem === undefined) throw new Error("a conversa sem mensagem sumiu");
+
+
+    const withoutMessage = r.conversations[1];
+    if (withoutMessage === undefined) throw new Error("a conversa sem mensagem sumiu");
     expect(esperaDaConversa({ awaiting_since: null, last_inbound_at: null, created_at: null })).toBeNull();
-    expect(rotuloDaEspera(null, AGORA, (texto) => texto, ptBR)).toBe("Waiting");
+    expect(rotuloDaEspera(null, NOW, (text) => text, ptBR)).toBe("Waiting");
   });
 });

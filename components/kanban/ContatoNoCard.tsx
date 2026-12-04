@@ -9,24 +9,23 @@ interface Props {
   lead: Pick<Lead, "contact_phone" | "contact_email" | "contact_links">;
 }
 
-/** Telefone, e-mail e links do CONTATO, no card do funil. */
 export function ContatoNoCard({ lead }: Props) {
   const t = useT();
-  const telefone = lead.contact_phone;
+  const phone = lead.contact_phone;
   const email = lead.contact_email;
   const links = (lead.contact_links ?? []).filter(({ href }) => /^https?:\/\//i.test(href));
 
-  if (!telefone && !email && links.length === 0) return null;
+  if (!phone && !email && links.length === 0) return null;
 
   return (
     <div className="mt-1 space-y-1 text-xs text-text-muted" data-testid="contato-no-card">
-      {(telefone || email) && (
+      {(phone || email) && (
         <div className="flex min-w-0 items-center gap-2">
-          {telefone && (
+          {phone && (
             <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
               <Phone size={12} aria-hidden />
               <span className="sr-only">{t("Phone")}: </span>
-              {telefone}
+              {phone}
             </span>
           )}
           {email && (

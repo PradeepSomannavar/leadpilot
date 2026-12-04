@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const USUARIO = "22222222-2222-4222-8222-222222222222";
+const USER = "22222222-2222-4222-8222-222222222222";
 const SECRET_LIMPO = "GOCSPX-abcdEFGH1234_ijklMNOP5678-qrs";
-const SECRET_COLADO_DO_JSON = 'GOCSPX-abcdEFGH1234_ijklMNOP5678-qrs","redirect_uris';
+const SECRET_PASTED_JSON = 'GOCSPX-abcdEFGH1234_ijklMNOP5678-qrs","redirect_uris';
 const CLIENT_ID = "399470356836-r0kgrpnv5vutp8fsq263sa4kcafv9b4m.apps.googleusercontent.com";
 
-const gravacoes: Record<string, unknown>[] = [];
+const recordings: Record<string, unknown>[] = [];
 
 vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
-  escritaDeAdminOuRecusa: async () => ({ ok: true, ctx: { user: { id: USUARIO } } }),
+  escritaDeAdminOuRecusa: async () => ({ ok: true, ctx: { user: { id: USER } } }),
 }));
 
 vi.mock("@/lib/agenda/google/config", () => ({
@@ -19,11 +19,11 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      if (tabela !== "platform_google_oauth") throw new Error(`tabela inesperada: ${tabela}`);
+    from: (table: string) => {
+      if (table !== "platform_google_oauth") throw new Error(`tabela inesperada: ${table}`);
       return {
-        upsert: async (valores: Record<string, unknown>) => {
-          gravacoes.push(valores);
+        upsert: async (values: Record<string, unknown>) => {
+          recordings.push(values);
           return { error: null };
         },
       };
@@ -32,58 +32,58 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 vi.mock("@/lib/webhooks/secrets", () => ({
-  encryptWebhookSecret: async (_admin: unknown, valor: string) => `cifra(${valor})`,
+  encryptWebhookSecret: async (admin: unknown, value: string) => `cifra(${value})`,
 }));
 
-const audit = vi.fn(async (_evento: unknown) => undefined);
-vi.mock("@/lib/audit", () => ({ audit: (evento: unknown) => audit(evento) }));
+const audit = vi.fn(async (event: unknown) => undefined);
+vi.mock("@/lib/audit", () => ({ audit: (eventLocal: unknown) => audit(eventLocal) }));
 
 beforeEach(() => {
-  gravacoes.length = 0;
+  recordings.length = 0;
   audit.mockClear();
 });
 
-async function acao() {
+async function action() {
   return (await import("@/app/actions/settings/updateGoogleOAuth")).updateGoogleOAuth;
 }
 
 describe("updateGoogleOAuth — formato do client secret", () => {
-  it("⭐ recusa o secret colado junto com o JSON, com frase que diz o que fazer, e não grava", async () => {
-    const updateGoogleOAuth = await acao();
+  it("⭐ rejects the secret pasted together with the JSON, with a phrase that says what to do, and does not record", async () => {
+    const updateGoogleAuth = await action();
 
-    const r = await updateGoogleOAuth({ client_id: CLIENT_ID, client_secret: SECRET_COLADO_DO_JSON });
+    const r = await updateGoogleAuth({ client_id: CLIENT_ID, client_secret: SECRET_PASTED_JSON });
 
     expect(r.ok).toBe(false);
-    // A mensagem é para quem não programa: nomeia a ação ("copie só o GOCSPX-"),
-    // não um código. Não é o genérico `invalid_input`.
+
+
     expect(r.ok === false && r.error).toMatch(/GOCSPX-/);
     expect(r.ok === false && r.error).not.toBe("invalid_input");
-    expect(gravacoes, "a colagem com aspa/vírgula não pode chegar ao banco").toEqual([]);
+    expect(recordings, "a colagem com aspa/vírgula não pode chegar ao banco").toEqual([]);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("aceita um secret limpo, grava cifrado e audita o que mudou", async () => {
-    const updateGoogleOAuth = await acao();
+  it("accepts a clean secret, writes it encrypted and audits what has changed", async () => {
+    const updateGoogleAuth = await action();
 
-    const r = await updateGoogleOAuth({ client_id: CLIENT_ID, client_secret: SECRET_LIMPO });
+    const r = await updateGoogleAuth({ client_id: CLIENT_ID, client_secret: SECRET_LIMPO });
 
     expect(r).toEqual({ ok: true });
-    expect(gravacoes).toHaveLength(1);
-    expect(gravacoes[0]).toMatchObject({
+    expect(recordings).toHaveLength(1);
+    expect(recordings[0]).toMatchObject({
       id: 1,
       client_id: CLIENT_ID,
       client_secret_encrypted: `cifra(${SECRET_LIMPO})`,
     });
-    // A trilha registra O QUE mudou, jamais o valor.
+
     expect(JSON.stringify(audit.mock.calls)).not.toContain(SECRET_LIMPO);
   });
 
-  it("salvar só o client id (sem secret) continua valendo — corrigir o id sem redigitar a chave", async () => {
-    const updateGoogleOAuth = await acao();
+  it("saving only the client id (without secret) is still valid — correct the id without retyping the key", async () => {
+    const updateGoogleAuth = await action();
 
-    const r = await updateGoogleOAuth({ client_id: CLIENT_ID });
+    const r = await updateGoogleAuth({ client_id: CLIENT_ID });
 
     expect(r).toEqual({ ok: true });
-    expect(gravacoes[0]).not.toHaveProperty("client_secret_encrypted");
+    expect(recordings[0]).not.toHaveProperty("client_secret_encrypted");
   });
 });

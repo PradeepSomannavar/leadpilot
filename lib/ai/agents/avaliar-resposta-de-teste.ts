@@ -1,40 +1,25 @@
-/**
- * O que o botão "Testar" consegue dizer sobre uma resposta — e o que ele NÃO
- * consegue.
- */
+
 import { detectarVazamentoInterno } from "@/lib/agent-engine/guardrails/vazamento-interno";
 import type { MidiaPreparada } from "@/lib/agent-engine/agent/fotos-do-produto";
 
-/** O que a checagem de texto encontrou na resposta de teste. */
+
 export interface AvaliacaoDaRespostaDeTeste {
-  /**
-   * `true` quando HAVIA texto e ele passaria pelo gate de vocabulário interno,
-   * E a mídia que a resposta usaria foi preparada (ou não havia `produto_codigo`). …
-   */
+
   passou: boolean;
-  /**
-   * `false` quando não havia resposta para avaliar (teste bloqueado, nenhum
-   * candidato). Separa "não passou porque vazou termo" de "não havia o que ler".
-   */
+
   avaliado: boolean;
   /** Categorias de vazamento detectadas (rótulos nossos, nunca o trecho). */
   categorias: string[];
-  /** Os termos, para a tela mostrar a quem está configurando o agente. */
+
   termos: string[];
-  /**
-   * A mídia que a resposta USARIA — produto resolvido, fotos cadastradas,
-   * preparadas e anexos previstos, apurados pela MESMA preparação do envio real …
-   */
+
   midia: ReadonlyArray<MidiaPreparada>;
-  /** Os gates NÃO reavaliados por esta camada textual, não pelo motor de prévia. */
+
   naoAvaliados: ReadonlyArray<{ gate: string; porque: string }>;
 }
 
-/**
- * Gates que esta checagem textual não reavalia. O motor de prévia pode executar
- * alguns deles com dados simulados; isso não equivale a liberar envio real.
- */
-const NAO_AVALIAVEIS_SEM_TURNO: ReadonlyArray<{ gate: string; porque: string }> = [
+
+const NOT_EVALUABLE_WITHOUT_TURN: ReadonlyArray<{ gate: string; porque: string }> = [
   { gate: "stop", porque: "depends on whether the contact asked to opt out — there's no real contact in the test" },
   { gate: "lgpd", porque: "depends on the legal basis recorded for the contact" },
   { gate: "pacing", porque: "depends on how many messages the number has already sent today and the time of sending" },
@@ -83,28 +68,25 @@ const NAO_AVALIAVEIS_SEM_TURNO: ReadonlyArray<{ gate: string; porque: string }> 
   },
 ];
 
-/**
- * Avalia o texto que o agente produziria. Puro: não toca em banco, não escreve
- * trace nem gasta modelo por si só.
- */
+
 export function avaliarRespostaDeTeste(
-  texto: string | undefined,
-  midia: ReadonlyArray<MidiaPreparada> = [],
+  text: string | undefined,
+  media: ReadonlyArray<MidiaPreparada> = [],
 ): AvaliacaoDaRespostaDeTeste {
-  // Sem texto não há o que avaliar, e afirmar "passou" seria o mesmo erro de
-  // silêncio-que-parece-aprovação que este módulo existe para corrigir.
-  const corpo = texto ?? "";
-  const avaliado = corpo.trim() !== "";
-  const achado = detectarVazamentoInterno(corpo);
-  // #2490: texto limpo NÃO é aprovação quando a foto que a resposta promete
-  // não passou pela mesma preparação do envio real — aí o teste é VERMELHO.
-  const midiaPendente = midia.some((m) => m.falha !== undefined);
+
+
+  const body = text ?? "";
+  const evaluated = body.trim() !== "";
+  const finding = detectarVazamentoInterno(body);
+
+
+  const pendingMedia = media.some((m) => m.falha !== undefined);
   return {
-    passou: avaliado && !achado.achou && !midiaPendente,
-    avaliado,
-    categorias: [...achado.categorias],
-    termos: [...achado.termos],
-    midia: [...midia],
-    naoAvaliados: NAO_AVALIAVEIS_SEM_TURNO,
+    passou: evaluated && !finding.achou && !pendingMedia,
+    avaliado: evaluated,
+    categorias: [...finding.categorias],
+    termos: [...finding.termos],
+    midia: [...media],
+    naoAvaliados: NOT_EVALUABLE_WITHOUT_TURN,
   };
 }

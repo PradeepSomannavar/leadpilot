@@ -8,30 +8,28 @@ vi.mock("@/lib/api/client", () => ({
   apiClient: { post: (...a: unknown[]) => postMock(...a) },
 }));
 
-const sucesso = vi.fn();
-const aviso = vi.fn();
-const erro = vi.fn();
+const success = vi.fn();
+const notice = vi.fn();
+const error = vi.fn();
 vi.mock("sonner", () => ({
   toast: {
-    success: (...a: unknown[]) => sucesso(...a),
-    warning: (...a: unknown[]) => aviso(...a),
-    error: (...a: unknown[]) => erro(...a),
+    success: (...a: unknown[]) => success(...a),
+    warning: (...a: unknown[]) => notice(...a),
+    error: (...a: unknown[]) => error(...a),
   },
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { usePublishFollowupFlow } from "./useFollowupFlow";
 
-/** Identificadores SINTÉTICOS. Fixture nunca copia id do banco — ver `tests/unit/sem-identificador-de-producao.test.ts`. */
-const FLUXO = "66666666-6666-4666-8666-666666666666";
+const FLOW = "66666666-6666-4666-8666-666666666666";
 
-function envoltorio({ children }: { children: ReactNode }) {
+function wrapper({ children }: { children: ReactNode }) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
 }
 
-/** Os três avisos como o servidor os devolve para um fluxo de silêncio cru. */
-const TRES_AVISOS = [
+const THREE_NOTICES = [
   {
     code: "silencio_sem_teto",
     message:
@@ -49,66 +47,66 @@ const TRES_AVISOS = [
   },
 ];
 
-async function publicar(resposta: unknown) {
-  postMock.mockResolvedValue({ data: resposta });
-  const { result } = renderHook(() => usePublishFollowupFlow(FLUXO), { wrapper: envoltorio });
+async function publish(response: unknown) {
+  postMock.mockResolvedValue({ data: response });
+  const { result } = renderHook(() => usePublishFollowupFlow(FLOW), { wrapper: wrapper });
   result.current.mutate();
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
 }
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("avisos na publicação", () => {
-  it("fluxo de silêncio cru: os TRÊS avisos são mostrados, um por um", async () => {
-    await publicar({ id: FLUXO, status: "active", avisos: TRES_AVISOS });
+describe("publication notices", () => {
+  it("a raw silence flow shows all THREE notices individually", async () => {
+    await publish({ id: FLOW, status: "active", avisos: THREE_NOTICES });
 
-    expect(aviso).toHaveBeenCalledTimes(3);
-    const mostrados = aviso.mock.calls.map((c) => c[0] as string);
-    expect(mostrados[0]).toContain("Without a “maximum silence”, the flow reaches EVERY contact silent for longer than the minimum — including those who disappeared months ago — and starts for all of them on the first sweep, one minute after publishing.");
-    expect(mostrados[1]).toContain("Without a repetition limit, the pause only SPACES OUT the restarts:");
-    expect(mostrados[2]).toContain("a team message doesn't reset that count");
+    expect(notice).toHaveBeenCalledTimes(3);
+    const shown = notice.mock.calls.map((c) => c[0] as string);
+    expect(shown[0]).toContain("Without a “maximum silence”, the flow reaches EVERY contact silent for longer than the minimum — including those who disappeared months ago — and starts for all of them on the first sweep, one minute after publishing.");
+    expect(shown[1]).toContain("Without a repetition limit, the pause only SPACES OUT the restarts:");
+    expect(shown[2]).toContain("a team message doesn't reset that count");
   });
 
-  it("o «Fluxo publicado.» continua aparecendo — o aviso não substitui o sucesso", async () => {
-    await publicar({ id: FLUXO, avisos: TRES_AVISOS });
+  it("the publication success message remains visible — notices do not replace success", async () => {
+    await publish({ id: FLOW, avisos: THREE_NOTICES });
 
-    expect(sucesso).toHaveBeenCalledWith("Flow published.");
-    expect(erro).not.toHaveBeenCalled();
+    expect(success).toHaveBeenCalledWith("Flow published.");
+    expect(error).not.toHaveBeenCalled();
   });
 
-  it("cada aviso fica 12 s na tela — a frase é longa e diz o que fazer", async () => {
-    await publicar({ id: FLUXO, avisos: TRES_AVISOS });
+  it("each notice remains visible for 12 s — the long sentence says what to do", async () => {
+    await publish({ id: FLOW, avisos: THREE_NOTICES });
 
-    for (const chamada of aviso.mock.calls) {
-      expect(chamada[1]).toEqual({ duration: 12_000 });
+    for (const call of notice.mock.calls) {
+      expect(call[1]).toEqual({ duration: 12_000 });
     }
   });
 
-  it("fluxo com os três knobs preenchidos: publica sem aviso nenhum", async () => {
-    await publicar({ id: FLUXO, avisos: [] });
+  it("a flow with all three knobs filled publishes without notices", async () => {
+    await publish({ id: FLOW, avisos: [] });
 
-    expect(aviso).not.toHaveBeenCalled();
-    expect(sucesso).toHaveBeenCalledWith("Flow published.");
+    expect(notice).not.toHaveBeenCalled();
+    expect(success).toHaveBeenCalledWith("Flow published.");
   });
 
-  it("apenas UM aviso pendente: só ele é mostrado", async () => {
-    await publicar({ id: FLUXO, avisos: [TRES_AVISOS[1]] });
+  it("only ONE pending notice: only that one is shown", async () => {
+    await publish({ id: FLOW, avisos: [THREE_NOTICES[1]] });
 
-    expect(aviso).toHaveBeenCalledTimes(1);
-    expect(aviso.mock.calls[0]![0]).toContain("Without a repetition limit, the pause only SPACES OUT the restarts:");
+    expect(notice).toHaveBeenCalledTimes(1);
+    expect(notice.mock.calls[0]![0]).toContain("Without a repetition limit, the pause only SPACES OUT the restarts:");
   });
 
-  it("resposta SEM o campo avisos (servidor antigo) não quebra nem inventa aviso", async () => {
-    await publicar({ id: FLUXO, status: "active" });
+  it("a response WITHOUT avisos (older server) neither breaks nor invents notices", async () => {
+    await publish({ id: FLOW, status: "active" });
 
-    expect(aviso).not.toHaveBeenCalled();
-    expect(sucesso).toHaveBeenCalledWith("Flow published.");
-    expect(erro).not.toHaveBeenCalled();
+    expect(notice).not.toHaveBeenCalled();
+    expect(success).toHaveBeenCalledWith("Flow published.");
+    expect(error).not.toHaveBeenCalled();
   });
 
-  it("gatilho que não é de silêncio: o servidor manda lista vazia e a tela fica quieta", async () => {
-    await publicar({ id: FLUXO, avisos: [] });
+  it("a non-silence trigger receives an empty list from the server and stays quiet", async () => {
+    await publish({ id: FLOW, avisos: [] });
 
-    expect(aviso).not.toHaveBeenCalled();
+    expect(notice).not.toHaveBeenCalled();
   });
 });

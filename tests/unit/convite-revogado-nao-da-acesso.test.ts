@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const ORG = "33333333-3333-4333-8333-333333333333";
-const USUARIO = { id: "11111111-1111-4111-8111-111111111111", email: "revogada@example.com" };
+const USER = { id: "11111111-1111-4111-8111-111111111111", email: "revogada@example.com" };
 
 const PAYLOAD = {
   invite_id: "22222222-2222-4222-8222-222222222222",
-  email: USUARIO.email,
+  email: USER.email,
   organization_id: ORG,
   role: "manager" as const,
   exp: Math.floor(Date.now() / 1000) + 3600,
@@ -28,46 +28,46 @@ vi.mock("@/lib/auth/rate-limit", () => ({
   AUTH_LIMITS: { org_recovery: { tokens: 3, window: "1 h" } },
 }));
 vi.mock("@/lib/auth/server", () => ({
-  requireAuth: vi.fn(async () => USUARIO),
+  requireAuth: vi.fn(async () => USER),
   resolveActiveOrg: vi.fn(async () => null),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  redirect: vi.fn((destino: string) => {
-    throw new Error(`REDIRECT:${destino}`);
+  redirect: vi.fn((destination: string) => {
+    throw new Error(`REDIRECT:${destination}`);
   }),
 }));
 
-/** O destino do redirect da rota, sem o host — é o que o teste afirma. */
-function destino(res: Response): string {
-  const u = new URL(res.headers.get("location") ?? "");
+
+function destination(response: Response): string {
+  const u = new URL(response.headers.get("location") ?? "");
   return u.pathname + u.search;
 }
 
-describe("porta 2 — /auth/confirm não transforma revogado em dono de tenant", () => {
+describe("port 2 — /auth/confirm does not turn revoked into tenant owner", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     vi.resetModules();
     const { createClient } = await import("@/lib/supabase/server");
     vi.mocked(createClient).mockResolvedValue({
       auth: {
-        verifyOtp: vi.fn(async () => ({ data: { user: USUARIO }, error: null })),
-        exchangeCodeForSession: vi.fn(async () => ({ data: { user: USUARIO }, error: null })),
+        verifyOtp: vi.fn(async () => ({ data: { user: USER }, error: null })),
+        exchangeCodeForSession: vi.fn(async () => ({ data: { user: USER }, error: null })),
         getUser: vi.fn(async () => ({ data: { user: null } })),
       },
     } as never);
-    const { decidirConviteDoSignup } = await import("@/lib/auth/convite-no-signup");
-    vi.mocked(decidirConviteDoSignup).mockReturnValue({
+    const { decidirConviteDoSignup: decideInvitationDoSignup } = await import("@/lib/auth/convite-no-signup");
+    vi.mocked(decideInvitationDoSignup).mockReturnValue({
       tipo: "convite",
       token: "tok-revogado",
       payload: PAYLOAD,
     } as never);
-    const { modoDeCadastro } = await import("@/lib/auth/politica-de-cadastro");
-    vi.mocked(modoDeCadastro).mockResolvedValue("aberto" as never);
+    const { modoDeCadastro: modoOfRegistration } = await import("@/lib/auth/politica-de-cadastro");
+    vi.mocked(modoOfRegistration).mockResolvedValue("aberto" as never);
   });
 
-  async function confirmar() {
-    // O POST do botão "Continuar" é quem gasta o token (o GET só leva à tela).
+  async function confirm() {
+
     const { POST } = await import("@/app/auth/confirm/route");
     return POST(
       new NextRequest("http://localhost:3000/auth/confirm", {
@@ -78,62 +78,62 @@ describe("porta 2 — /auth/confirm não transforma revogado em dono de tenant",
     );
   }
 
-  it("⭐ convite revogado NÃO vira organização própria — a troca silenciosa", async () => {
-    const { aplicarConvite } = await import("@/lib/auth/aplicar-convite");
-    vi.mocked(aplicarConvite).mockResolvedValue({ ok: false, motivo: "invalid_or_expired" });
+  it("⭐ revoked invitation does NOT become its own organization — the silent exchange", async () => {
+    const { aplicarConvite: applyInvitation } = await import("@/lib/auth/aplicar-convite");
+    vi.mocked(applyInvitation).mockResolvedValue({ ok: false, motivo: "invalid_or_expired" });
     const { ensureTenantForUser } = await import("@/lib/auth/provision");
 
-    const res = await confirmar();
+    const response = await confirm();
 
     expect(
       ensureTenantForUser,
       "o convite revogado caiu no provisionamento normal: em vez de barrado, quem foi desconvidado ganhou uma EMPRESA PRÓPRIA dentro da instalação",
     ).not.toHaveBeenCalled();
-    expect(destino(res)).toBe("/team/accept-invite/tok-revogado");
+    expect(destination(response)).toBe("/team/accept-invite/tok-revogado");
   });
 
-  it("⭐ nem numa instalação FECHADA o revogado escapa por outra saída", async () => {
-    const { modoDeCadastro } = await import("@/lib/auth/politica-de-cadastro");
-    vi.mocked(modoDeCadastro).mockResolvedValue("so_convite" as never);
-    const { aplicarConvite } = await import("@/lib/auth/aplicar-convite");
-    vi.mocked(aplicarConvite).mockResolvedValue({ ok: false, motivo: "invalid_or_expired" });
+  it("⭐ not even in a CLOSED installation does the revoked escape through another exit", async () => {
+    const { modoDeCadastro: modoOfRegistration } = await import("@/lib/auth/politica-de-cadastro");
+    vi.mocked(modoOfRegistration).mockResolvedValue("so_convite" as never);
+    const { aplicarConvite: applyInvitation } = await import("@/lib/auth/aplicar-convite");
+    vi.mocked(applyInvitation).mockResolvedValue({ ok: false, motivo: "invalid_or_expired" });
     const { ensureTenantForUser } = await import("@/lib/auth/provision");
 
-    const res = await confirmar();
+    const response = await confirm();
 
     expect(ensureTenantForUser).not.toHaveBeenCalled();
-    expect(destino(res)).toBe("/team/accept-invite/tok-revogado");
+    expect(destination(response)).toBe("/team/accept-invite/tok-revogado");
   });
 
-  it("convite vivo entra na organização — vacuidade da porta 2", async () => {
-    const { aplicarConvite } = await import("@/lib/auth/aplicar-convite");
-    vi.mocked(aplicarConvite).mockResolvedValue({ ok: true, membershipId: "m1", mudou: true });
+  it("live invitation enters organization — port 2 void", async () => {
+    const { aplicarConvite: applyInvitation } = await import("@/lib/auth/aplicar-convite");
+    vi.mocked(applyInvitation).mockResolvedValue({ ok: true, membershipId: "m1", mudou: true });
 
-    expect(destino(await confirmar())).toBe("/app");
+    expect(destination(await confirm())).toBe("/app");
   });
 });
 
-describe("porta 3 — recoverOrganization recusa quem teve o acesso revogado", () => {
+describe("port 3 — recoverOrganization refuses anyone who has had access revoked", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     vi.resetModules();
     const { createClient } = await import("@/lib/supabase/server");
     vi.mocked(createClient).mockResolvedValue({
-      auth: { getUser: vi.fn(async () => ({ data: { user: USUARIO } })) },
+      auth: { getUser: vi.fn(async () => ({ data: { user: USER } })) },
     } as never);
-    const { decidirConviteDoSignup } = await import("@/lib/auth/convite-no-signup");
-    vi.mocked(decidirConviteDoSignup).mockReturnValue({ tipo: "provisionar" } as never);
-    const { modoDeCadastro } = await import("@/lib/auth/politica-de-cadastro");
-    vi.mocked(modoDeCadastro).mockResolvedValue("aberto" as never);
-    const { acessoFoiRevogado } = await import("@/lib/auth/vinculo-revogado");
-    vi.mocked(acessoFoiRevogado).mockResolvedValue(false);
+    const { decidirConviteDoSignup: decideInvitationDoSignup } = await import("@/lib/auth/convite-no-signup");
+    vi.mocked(decideInvitationDoSignup).mockReturnValue({ tipo: "provisionar" } as never);
+    const { modoDeCadastro: modoOfRegistration } = await import("@/lib/auth/politica-de-cadastro");
+    vi.mocked(modoOfRegistration).mockResolvedValue("aberto" as never);
+    const { acessoFoiRevogado: accessWasRepealed } = await import("@/lib/auth/vinculo-revogado");
+    vi.mocked(accessWasRepealed).mockResolvedValue(false);
     const { ensureTenantForUser } = await import("@/lib/auth/provision");
     vi.mocked(ensureTenantForUser).mockResolvedValue({ organizationId: ORG } as never);
   });
 
-  it("⭐ vínculo revogado não vira tenant novo pela tela de recuperação", async () => {
-    const { acessoFoiRevogado } = await import("@/lib/auth/vinculo-revogado");
-    vi.mocked(acessoFoiRevogado).mockResolvedValue(true);
+  it("⭐ revoked link does not become a new tenant via the recovery screen", async () => {
+    const { acessoFoiRevogado: accessWasRepealed } = await import("@/lib/auth/vinculo-revogado");
+    vi.mocked(accessWasRepealed).mockResolvedValue(true);
     const { ensureTenantForUser } = await import("@/lib/auth/provision");
 
     const { recoverOrganization } = await import("@/app/actions/auth/recoverOrganization");
@@ -146,9 +146,9 @@ describe("porta 3 — recoverOrganization recusa quem teve o acesso revogado", (
     expect(ensureTenantForUser).not.toHaveBeenCalled();
   });
 
-  it("⭐ instalação fechada também recusa a recuperação — a QUARTA porta", async () => {
-    const { modoDeCadastro } = await import("@/lib/auth/politica-de-cadastro");
-    vi.mocked(modoDeCadastro).mockResolvedValue("so_convite" as never);
+  it("⭐ closed installation also refuses recovery — the FOURTH door", async () => {
+    const { modoDeCadastro: modoOfRegistration } = await import("@/lib/auth/politica-de-cadastro");
+    vi.mocked(modoOfRegistration).mockResolvedValue("so_convite" as never);
     const { ensureTenantForUser } = await import("@/lib/auth/provision");
 
     const { recoverOrganization } = await import("@/app/actions/auth/recoverOrganization");
@@ -158,9 +158,9 @@ describe("porta 3 — recoverOrganization recusa quem teve o acesso revogado", (
     expect(ensureTenantForUser).not.toHaveBeenCalled();
   });
 
-  it("instalação aberta e acesso íntegro: provisiona — vacuidade da porta 3", async () => {
-    // Sem este caso, as duas recusas acima ficariam verdes num código que
-    // recusasse TUDO, e a tela de recuperação estaria quebrada sem ninguém ver.
+  it("open installation and healthy access: provision — port 3 empty", async () => {
+
+
     const { ensureTenantForUser } = await import("@/lib/auth/provision");
     vi.mocked(ensureTenantForUser).mockResolvedValue({ organizationId: ORG } as never);
 

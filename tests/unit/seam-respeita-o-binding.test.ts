@@ -4,7 +4,7 @@ import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-interface LinhaBinding {
+interface RowBinding {
   provider: string;
   credential_id: string | null;
   model_id: string;
@@ -12,8 +12,8 @@ interface LinhaBinding {
   is_enabled: boolean;
 }
 
-function poolFalso(opts: {
-  binding?: LinhaBinding | null;
+function poolFalse(opts: {
+  binding?: RowBinding | null;
   llmSettings?: Record<string, unknown>;
   erroNoBinding?: boolean;
 }) {
@@ -39,7 +39,7 @@ function poolFalso(opts: {
       return { rows: opts.binding ? [opts.binding] : [] };
     }
     if (sql.includes("from ai_provider_credentials")) {
-      return { rows: [] }; // sem BYOK → cai na chave de plataforma
+      return { rows: [] };
     }
     if (sql.includes("insert into llm_calls")) {
       inserts.push({ sql, params });
@@ -50,11 +50,11 @@ function poolFalso(opts: {
   return { pool: { query } as never, inserts, query };
 }
 
-/** Registry que registra COM O QUE foi chamado — o ponto de verdade. */
+
 function registrySpiao() {
-  const chamadas: Array<{ provider: string; apiKey: string; modelId: string }> = [];
-  const fabrica = (provider: string) => (apiKey: string, modelId: string) => {
-    chamadas.push({ provider, apiKey, modelId });
+  const calls: Array<{ provider: string; apiKey: string; modelId: string }> = [];
+  const factory = (provider: string) => (apiKey: string, modelId: string) => {
+    calls.push({ provider, apiKey, modelId });
     return {
       specificationVersion: "v3",
       provider,
@@ -71,20 +71,20 @@ function registrySpiao() {
     } as never;
   };
   return {
-    chamadas,
+    chamadas: calls,
     registry: {
-      anthropic: fabrica("anthropic"),
-      openai: fabrica("openai"),
-      openrouter: fabrica("openrouter"),
+      anthropic: factory("anthropic"),
+      openai: factory("openai"),
+      openrouter: factory("openrouter"),
     },
   };
 }
 
 const cfg = { anthropicApiKey: "chave-anthropic", openaiApiKey: "chave-openai", cacheTtl: "1h" as const };
 
-async function rodar(opts: Parameters<typeof poolFalso>[0] & { purpose: string; model?: string }) {
-  const { pool, inserts } = poolFalso(opts);
-  const { registry, chamadas } = registrySpiao();
+async function run(opts: Parameters<typeof poolFalse>[0] & { purpose: string; model?: string }) {
+  const { pool, inserts } = poolFalse(opts);
+  const { registry, chamadas: calls } = registrySpiao();
   const r = await runModelCall(
     pool,
     cfg,
@@ -96,20 +96,20 @@ async function rodar(opts: Parameters<typeof poolFalso>[0] & { purpose: string; 
     },
     { registry },
   );
-  return { resultado: r, chamadas, inserts };
+  return { resultado: r, chamadas: calls, inserts };
 }
 
-describe("o seam usa o modelo que o painel escolheu", () => {
-  it("sem binding, nada muda — segue o padrão da organização", () => {
-    return rodar({ purpose: "stage_classifier", binding: null }).then(({ chamadas, resultado }) => {
-      expect(chamadas).toHaveLength(1);
-      expect(chamadas[0]).toMatchObject({ provider: "anthropic", modelId: "claude-padrao-da-org" });
-      expect(resultado.origem).toBe("padrao_da_organizacao");
+describe("seam uses the template the panel chose", () => {
+  it("without binding, nothing changes — follows the organization's standard", () => {
+    return run({ purpose: "stage_classifier", binding: null }).then(({ chamadas: calls, resultado: result }) => {
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toMatchObject({ provider: "anthropic", modelId: "claude-padrao-da-org" });
+      expect(result.origem).toBe("padrao_da_organizacao");
     });
   });
 
-  it("com binding, o modelo E o provider do painel chegam à fábrica", async () => {
-    const { chamadas, resultado } = await rodar({
+  it("with binding, the model AND the panel provider arrive at the factory", async () => {
+    const { chamadas: calls, resultado: result } = await run({
       purpose: "stage_classifier",
       binding: {
         provider: "openai",
@@ -119,13 +119,13 @@ describe("o seam usa o modelo que o painel escolheu", () => {
         is_enabled: true,
       },
     });
-    expect(chamadas[0]).toMatchObject({ provider: "openai", modelId: "gpt-5-mini" });
-    expect(chamadas[0]?.apiKey).toBe("chave-openai");
-    expect(resultado.origem).toBe("binding");
+    expect(calls[0]).toMatchObject({ provider: "openai", modelId: "gpt-5-mini" });
+    expect(calls[0]?.apiKey).toBe("chave-openai");
+    expect(result.origem).toBe("binding");
   });
 
-  it("o binding vence a variável de ambiente que o call site passou", async () => {
-    const { chamadas, resultado } = await rodar({
+  it("the binding overcomes the environment variable that the call site passed", async () => {
+    const { chamadas: calls, resultado: result } = await run({
       purpose: "compaction",
       model: "modelo-da-variavel-de-ambiente",
       binding: {
@@ -136,13 +136,13 @@ describe("o seam usa o modelo que o painel escolheu", () => {
         is_enabled: true,
       },
     });
-    expect(chamadas[0]?.modelId).toBe("gpt-5-nano");
-    expect(resultado.origem).toBe("binding");
-    expect(resultado.avisos.join(" ")).toContain("modelo-da-variavel-de-ambiente");
+    expect(calls[0]?.modelId).toBe("gpt-5-nano");
+    expect(result.origem).toBe("binding");
+    expect(result.avisos.join(" ")).toContain("modelo-da-variavel-de-ambiente");
   });
 
-  it("binding desligado não é aplicado", async () => {
-    const { chamadas } = await rodar({
+  it("binding off is not applied", async () => {
+    const { chamadas: calls } = await run({
       purpose: "compaction",
       binding: {
         provider: "openai",
@@ -152,11 +152,11 @@ describe("o seam usa o modelo que o painel escolheu", () => {
         is_enabled: false,
       },
     });
-    expect(chamadas[0]?.modelId).toBe("claude-padrao-da-org");
+    expect(calls[0]?.modelId).toBe("claude-padrao-da-org");
   });
 
-  it("cada ponto é resolvido pelo SEU purpose", async () => {
-    const { pool } = poolFalso({
+  it("each point is resolved by YOUR purpose", async () => {
+    const { pool } = poolFalse({
       binding: {
         provider: "openai",
         credential_id: null,
@@ -172,22 +172,22 @@ describe("o seam usa o modelo que o painel escolheu", () => {
       { tenantId: ORG, purpose: "jailbreak_detect", messages: [{ role: "user", content: "oi" }] },
       { registry },
     );
-    const consultaDeBinding = (pool as unknown as { query: ReturnType<typeof vi.fn> }).query.mock.calls.find(
+    const queryOfBinding = (pool as unknown as { query: ReturnType<typeof vi.fn> }).query.mock.calls.find(
       (c: unknown[]) => String(c[0]).includes("from ai_purpose_bindings"),
     );
-    expect(consultaDeBinding, "o seam nem consultou a tabela de bindings").toBeDefined();
-    expect(consultaDeBinding?.[1]).toEqual([ORG, "jailbreak_detect"]);
+    expect(queryOfBinding, "o seam nem consultou a tabela de bindings").toBeDefined();
+    expect(queryOfBinding?.[1]).toEqual([ORG, "jailbreak_detect"]);
   });
 });
 
-describe("quando a tabela de bindings não responde", () => {
-  it("a chamada continua, no padrão da organização", async () => {
-    const { chamadas } = await rodar({ purpose: "compaction", erroNoBinding: true });
-    expect(chamadas[0]?.modelId).toBe("claude-padrao-da-org");
+describe("when the bindings table does not respond", () => {
+  it("the call continues, according to the organization's standard", async () => {
+    const { chamadas: calls } = await run({ purpose: "compaction", erroNoBinding: true });
+    expect(calls[0]?.modelId).toBe("claude-padrao-da-org");
   });
 
-  it("mas AVISA — a falha não pode ser silenciosa", async () => {
-    const { pool } = poolFalso({ erroNoBinding: true });
+  it("but WARNING — the failure cannot be silent", async () => {
+    const { pool } = poolFalse({ erroNoBinding: true });
     const { registry } = registrySpiao();
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
     await runModelCall(
@@ -196,14 +196,14 @@ describe("quando a tabela de bindings não responde", () => {
       { tenantId: ORG, purpose: "compaction", messages: [{ role: "user", content: "oi" }] },
       { registry, log: log as never },
     );
-    const avisos = log.warn.mock.calls.map((c) => String(c[0]));
-    expect(avisos.some((m) => m.includes("binding"))).toBe(true);
+    const notices = log.warn.mock.calls.map((c) => String(c[0]));
+    expect(notices.some((m) => m.includes("binding"))).toBe(true);
   });
 });
 
-describe("o custo é atribuído ao ponto certo", () => {
-  it("llm_calls grava o purpose e o provider efetivamente usado", async () => {
-    const { inserts } = await rodar({
+describe("the cost is assigned to the right point", () => {
+  it("llm_calls records the purpose and provider actually used", async () => {
+    const { inserts } = await run({
       purpose: "flywheel_judge",
       binding: {
         provider: "openai",
@@ -221,8 +221,8 @@ describe("o custo é atribuído ao ponto certo", () => {
   });
 });
 
-describe("a reserva de formato do fechamento passa por cima do binding do ponto — e só dele", () => {
-  const BINDING_DO_CHECKPOINT: LinhaBinding = {
+describe("the closure format reservation goes over the point binding — and only over it", () => {
+  const BINDING_DO_CHECKPOINT: RowBinding = {
     provider: "openai",
     credential_id: null,
     model_id: "gpt-5-mini",
@@ -230,10 +230,10 @@ describe("a reserva de formato do fechamento passa por cima do binding do ponto 
     is_enabled: true,
   };
 
-  async function fechamento(opts: { purpose?: string; reservaDeFormato?: true; semOverride?: boolean }) {
-    const { pool, inserts } = poolFalso({ binding: BINDING_DO_CHECKPOINT });
-    const { registry, chamadas } = registrySpiao();
-    const chamada = runModelCall(
+  async function closing(opts: { purpose?: string; reservaDeFormato?: true; semOverride?: boolean }) {
+    const { pool, inserts } = poolFalse({ binding: BINDING_DO_CHECKPOINT });
+    const { registry, chamadas: calls } = registrySpiao();
+    const call = runModelCall(
       pool,
       cfg,
       {
@@ -246,36 +246,36 @@ describe("a reserva de formato do fechamento passa por cima do binding do ponto 
       },
       { registry },
     );
-    return { chamada, chamadas, inserts };
+    return { chamada: call, chamadas: calls, inserts };
   }
 
-  it("⭐ com a flag, a chamada vai ao modelo e ao provedor do agente, e a linha grava a origem reserva_de_formato", async () => {
-    const { chamada, chamadas, inserts } = await fechamento({ reservaDeFormato: true });
-    const resultado = await chamada;
-    expect(chamadas).toHaveLength(1);
-    expect(chamadas[0]).toMatchObject({ provider: "anthropic", modelId: "claude-do-agente", apiKey: "chave-anthropic" });
-    expect(resultado.origem).toBe("reserva_de_formato");
-    expect(resultado.model).toBe("claude-do-agente");
+  it("⭐ with the flag, the call goes to the model and the agent provider, and the line writes the source_format_reservation", async () => {
+    const { chamada: call, chamadas: calls, inserts } = await closing({ reservaDeFormato: true });
+    const result = await call;
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ provider: "anthropic", modelId: "claude-do-agente", apiKey: "chave-anthropic" });
+    expect(result.origem).toBe("reserva_de_formato");
+    expect(result.model).toBe("claude-do-agente");
     expect(inserts).toHaveLength(1);
     expect(inserts[0]!.params).toContain("reserva_de_formato");
   });
 
-  it("cerca: sem a flag, o binding do fechamento continua vencendo", async () => {
-    const { chamada, chamadas } = await fechamento({});
-    const resultado = await chamada;
-    expect(chamadas[0]).toMatchObject({ provider: "openai", modelId: "gpt-5-mini" });
-    expect(resultado.origem).toBe("binding");
+  it("fence: without the flag, the closure binding continues to expire", async () => {
+    const { chamada: call, chamadas: calls } = await closing({});
+    const result = await call;
+    expect(calls[0]).toMatchObject({ provider: "openai", modelId: "gpt-5-mini" });
+    expect(result.origem).toBe("binding");
   });
 
-  it("cerca: a flag fora do fechamento LANÇA antes de qualquer chamada ao provedor", async () => {
-    const { chamada, chamadas } = await fechamento({ purpose: "stage_classifier", reservaDeFormato: true });
-    await expect(chamada).rejects.toThrow("reservaDeFormato only exists for the turn closing");
-    expect(chamadas).toHaveLength(0);
+  it("fence: the flag outside the closure THROWS before any call to the provider", async () => {
+    const { chamada: call, chamadas: calls } = await closing({ purpose: "stage_classifier", reservaDeFormato: true });
+    await expect(call).rejects.toThrow("reservaDeFormato only exists for the turn closing");
+    expect(calls).toHaveLength(0);
   });
 
-  it("cerca: a flag sem o override do agente LANÇA antes de qualquer chamada ao provedor", async () => {
-    const { chamada, chamadas } = await fechamento({ reservaDeFormato: true, semOverride: true });
-    await expect(chamada).rejects.toThrow("reservaDeFormato only exists for the turn closing");
-    expect(chamadas).toHaveLength(0);
+  it("fence: the flag without the agent override THROWS before any call to the provider", async () => {
+    const { chamada: call, chamadas: calls } = await closing({ reservaDeFormato: true, semOverride: true });
+    await expect(call).rejects.toThrow("reservaDeFormato only exists for the turn closing");
+    expect(calls).toHaveLength(0);
   });
 });

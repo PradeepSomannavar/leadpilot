@@ -22,58 +22,58 @@ function sql(script: string): string {
   ).trim();
 }
 
-const ORG_A = "dddddddd-0335-4000-8000-00000000000a";
+const ORG = "dddddddd-0335-4000-8000-00000000000a";
 const ORG_B = "dddddddd-0335-4000-8000-00000000000b";
-const CONTATO_A = "dddddddd-0335-4000-8000-0000000000a1";
-const CONTATO_B = "dddddddd-0335-4000-8000-0000000000b1";
+const CONTACT = "dddddddd-0335-4000-8000-0000000000a1";
+const CONTACT_B = "dddddddd-0335-4000-8000-0000000000b1";
 
 const BACKFILL = (() => {
-  const arquivo = readFileSync(
+  const file = readFileSync(
     "supabase/migrations/20260919160000_0335_marcador_do_contato_normalizado.sql",
     "utf8",
   );
-  return arquivo.slice(arquivo.indexOf("update public.contacts c"));
+  return file.slice(file.indexOf("update public.contacts c"));
 })();
 
-const tagsDe = (id: string): string =>
+const tagsOf = (id: string): string =>
   sql(`select coalesce(array_to_string(tags, ','), '') from public.contacts where id = '${id}';`);
 
 beforeAll(() => {
   sql(`
     insert into public.organizations (id, slug, display_name, legal_name)
-      values ('${ORG_A}', 'org-backfill-0335-a', 'Org A', 'Org A'),
+      values ('${ORG}', 'org-backfill-0335-a', 'Org A', 'Org A'),
              ('${ORG_B}', 'org-backfill-0335-b', 'Org B', 'Org B')
       on conflict (id) do nothing;
-    delete from public.contacts where id in ('${CONTATO_A}', '${CONTATO_B}');
+    delete from public.contacts where id in ('${CONTACT}', '${CONTACT_B}');
     insert into public.contacts (id, organization_id, name, phone_number, tags)
-      values ('${CONTATO_A}', '${ORG_A}', 'Contato A', '+5511900000335',
+      values ('${CONTACT}', '${ORG}', 'Contato A', '+5511900000335',
               array['VIP', ' Suporte ']),
-             ('${CONTATO_B}', '${ORG_B}', 'Contato B', '+5511900000336',
+             ('${CONTACT_B}', '${ORG_B}', 'Contato B', '+5511900000336',
               array['vip', 'Cliente']);
   `);
 });
 
 afterAll(() => {
   sql(`
-    delete from public.contacts where id in ('${CONTATO_A}', '${CONTATO_B}');
-    delete from public.organizations where id in ('${ORG_A}', '${ORG_B}');
+    delete from public.contacts where id in ('${CONTACT}', '${CONTACT_B}');
+    delete from public.organizations where id in ('${ORG}', '${ORG_B}');
   `);
 });
 
 describe("backfill do marcador normalizado (0335)", () => {
-  it("cada contato conserva TODOS os seus marcadores, mesmo com 'vip' nas duas organizações", () => {
+  it("each contact retains ALL its markers, even with 'vip' in both organizations", () => {
     sql(BACKFILL);
 
-    expect(tagsDe(CONTATO_A), "contato A perdeu marcador").toBe("vip,suporte");
-    expect(tagsDe(CONTATO_B), "contato B perdeu marcador (dedup atravessou a organização)").toBe(
+    expect(tagsOf(CONTACT), "contato A perdeu marcador").toBe("vip,suporte");
+    expect(tagsOf(CONTACT_B), "contato B perdeu marcador (dedup atravessou a organização)").toBe(
       "vip,cliente",
     );
   });
 
-  it("segunda execução não muda mais nada — o baseline é reaplicado em todo update", () => {
+  it("second run doesn't change anything — the baseline is reapplied in every update", () => {
     sql(BACKFILL);
-    const depoisDaPrimeira = [tagsDe(CONTATO_A), tagsDe(CONTATO_B)];
+    const afterOfFirst = [tagsOf(CONTACT), tagsOf(CONTACT_B)];
     sql(BACKFILL);
-    expect([tagsDe(CONTATO_A), tagsDe(CONTATO_B)]).toEqual(depoisDaPrimeira);
+    expect([tagsOf(CONTACT), tagsOf(CONTACT_B)]).toEqual(afterOfFirst);
   });
 });

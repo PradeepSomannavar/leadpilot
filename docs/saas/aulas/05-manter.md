@@ -1,31 +1,31 @@
-# Aula 5 · Manter: custo, atualizar, backup e contrato
+# Class 5 · Maintain: cost, update, backup and contract
 
-**Entrega:** o aluno sabe quanto cada cliente custa, atualiza o sistema sem medo, tem backup
-fora da VPS e um roteiro de contrato para levar ao advogado.
-**Guias de referência:** [`../README.md`](../README.md), etapa 7; [`../coolify.md`](../coolify.md),
-Atualizar e Backup; [`../contrato-e-lgpd.md`](../contrato-e-lgpd.md).
+**Delivery:** the student knows how much each client costs, updates the system without fear, has a backup
+outside the VPS and a contract script to take to the lawyer.
+**Reference guides:** [`../README.md`](../README.md), step 7; [`../coolify.md`](../coolify.md),
+Update and Backup; [`../contrato-e-lgpd.md`](../contrato-e-lgpd.md).
 
 ## Cenas
 
-1. **Quem paga a IA:** chave do cliente (BYOK) contra chave da instalação, e o orçamento mensal
-   de cada empresa, que começa sem limite.
-2. **O painel Usage:** custo por empresa e a planilha exportada.
-3. **Atualizar pelo botão:** o rodapé "Nova versão", a tela "Atualizar agora", o "Pedido
-   enviado — esperando o servidor pegar" (até 5 minutos) e a volta, com cerca de 30 segundos
-   fora do ar. Depois, o `307` em `/app`.
-4. **Atualizar pelo terminal**, para quando o botão não estiver à mão.
-5. **O que não fazer no Coolify:** não atualizar o CRM pelo painel dele e deixar Unused volumes
-   e Unused networks em **Keep** na faxina.
-6. **Backup:** rodar à mão, agendar, e levar dados e chaves para fora da VPS por caminhos
+1. **Who pays for IA:** customer key (BYOK) against installation key, and the monthly budget
+of each company, which starts with no limit.
+2. **The Usage panel:** cost per company and the exported spreadsheet.
+3. **Update by button:** the "New version" footer, the "Update now" screen, the "Order
+sent — waiting for the server to pick it up" (up to 5 minutes) and back, about 30 seconds
+out of the air. Then the `307` in `/app`.
+4. **Update via terminal**, for when the button is not at hand.
+5. **What not to do in Coolify:** do not update the CRM through its panel and leave Unused volumes
+and Unused networks in **Keep** cleaning.
+6. **Backup:** run by hand, schedule, and take data and keys off the VPS via paths
    diferentes.
-7. **Contrato e LGPD:** controlador e operador, as cláusulas, e o jeito certo de falar da ANPD.
+7. **Contract and LGPD:** controller and operator, the clauses, and the right way to talk about the ANPD.
 
-## O erro que vale mostrar
+## The error worth showing
 
-A faxina do Coolify com Unused volumes marcado: mostre a tela e explique o que ela apagaria,
-**sem** executar.
+Coolify cleaning with Unused volumes marked: show the screen and explain what it would delete,
+**without** executing.
 
-## Tarefa do aluno
+## Student task
 
-Um backup rodado à mão, o agendamento conferido no dia seguinte
-(`ls -lt ~/deskcommcrm/backups | head`) e a planilha de custo por cliente preenchida.
+A backup run by hand, the schedule checked the next day
+(`ls -lt ~/deskcommcrm/backups | head`) and the completed cost per customer spreadsheet.

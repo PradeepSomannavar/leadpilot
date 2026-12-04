@@ -13,13 +13,13 @@ afterEach(() => {
   while (temporarios.length) rmSync(temporarios.pop()!, { recursive: true, force: true });
 });
 
-function pasta(): string {
+function folder(): string {
   const dir = mkdtempSync(path.join(tmpdir(), "idioma-cli-"));
   temporarios.push(dir);
   return dir;
 }
 
-/** Roda um trecho de bash com `_i18n.sh` carregado; `env` NÃO herda DESKCOMM_IDIOMA_CLI. */
+
 function bash(script: string, opts: { cwd?: string; env?: Record<string, string> } = {}) {
   const env: NodeJS.ProcessEnv = { NODE_ENV: "test", PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", KIT, ...opts.env };
   const r = spawnSync("bash", ["-c", `set -euo pipefail\nsource "$KIT/_i18n.sh"\n${script}`], {
@@ -31,7 +31,7 @@ function bash(script: string, opts: { cwd?: string; env?: Record<string, string>
   return { saida: r.stdout, erro: r.stderr, codigo: r.status };
 }
 
-describe("t(): tradução, cascata e chave vazia", () => {
+describe("t(): translation, cascade and empty key", () => {
   it("loads shared functions used by the installer and updater", () => {
     const r = bash(`source "$KIT/_common.sh"; declare -F app_esta_no_ar nome_do_projeto_atual vigia_armar`);
     expect(r.codigo, r.erro).toBe(0);
@@ -43,7 +43,7 @@ describe("t(): tradução, cascata e chave vazia", () => {
     expect(bash(`t "frase que nenhuma tabela conhece"`).saida).toBe("frase que nenhuma tabela conhece");
   });
 
-  it("um argumento com {2} dentro não é trocado de novo pelo segundo argumento", () => {
+  it("an argument with {2} in it is not swapped back with the second argument", () => {
     expect(bash(`t "a {1} b {2}" 'x{2}y' 'Z'`).saida).toBe("a x{2}y b Z");
     expect(bash(`t "Criando o primeiro admin ({1})" 'a{1}b'`).saida).toBe("Creating the first admin (a{1}b)");
   });
@@ -55,47 +55,47 @@ describe("t(): tradução, cascata e chave vazia", () => {
   });
 });
 
-describe("perguntar_idioma_cli: a ordem de decisão sem terminal", () => {
-  const sem = { NONINTERACTIVE: "1" };
+describe("ask_language_cli: the decision order without terminal", () => {
+  const without = { NONINTERACTIVE: "1" };
   it("sets and exports English without prompting, even with a legacy locale", () => {
-    const dir = pasta();
+    const dir = folder();
     mkdirSync(path.join(dir, "meu-crm"));
     writeFileSync(path.join(dir, "meu-crm", ".env"), "DESKCOMM_IDIOMA_CLI=es\n");
     const r = bash(`perguntar_idioma_cli; printf '%s|%s' "$IDIOMA_CLI" "$DESKCOMM_IDIOMA_CLI"`, {
       cwd: dir,
-      env: { ...sem, REPO_DIR: "meu-crm", DESKCOMM_IDIOMA_CLI: "pt-BR", IDIOMA_CLI: "es" },
+      env: { ...without, REPO_DIR: "meu-crm", DESKCOMM_IDIOMA_CLI: "pt-BR", IDIOMA_CLI: "es" },
     });
     expect(r.codigo).toBe(0);
     expect(r.saida).toBe("en|en");
   });
 
-  it("aceita o valor entre aspas e ignora valor inválido", () => {
-    const aspas = pasta();
-    writeFileSync(path.join(aspas, ".env"), 'DESKCOMM_IDIOMA_CLI="en"\n');
-    expect(bash(`_i18n_idioma_do_env .env`, { cwd: aspas }).saida).toBe("en");
-    const invalido = pasta();
+  it("accepts the value in quotes and ignores invalid value", () => {
+    const quotes = folder();
+    writeFileSync(path.join(quotes, ".env"), 'DESKCOMM_IDIOMA_CLI="en"\n');
+    expect(bash(`_i18n_idioma_do_env .env`, { cwd: quotes }).saida).toBe("en");
+    const invalido = folder();
     writeFileSync(path.join(invalido, ".env"), "DESKCOMM_IDIOMA_CLI=$(exit 42)\n");
     expect(bash(`_i18n_idioma_do_env .env`, { cwd: invalido }).codigo).toBe(1);
   });
 
-  it("com a chave repetida vale a ÚLTIMA (como load_env), e um .env com CRLF é lido", () => {
-    const repetida = pasta();
-    writeFileSync(path.join(repetida, ".env"), "DESKCOMM_IDIOMA_CLI=pt-BR\nDESKCOMM_IDIOMA_CLI=en\n");
-    expect(bash(`_i18n_idioma_do_env .env`, { cwd: repetida }).saida).toBe("en");
-    const crlf = pasta();
+  it("with the repeated key is worth the LAST (like load_env), and a .env with CRLF is read", () => {
+    const repeated = folder();
+    writeFileSync(path.join(repeated, ".env"), "DESKCOMM_IDIOMA_CLI=pt-BR\nDESKCOMM_IDIOMA_CLI=en\n");
+    expect(bash(`_i18n_idioma_do_env .env`, { cwd: repeated }).saida).toBe("en");
+    const crlf = folder();
     writeFileSync(path.join(crlf, ".env"), "OUTRA_CHAVE=1\r\nDESKCOMM_IDIOMA_CLI=en\r\n");
     expect(bash(`_i18n_idioma_do_env .env`, { cwd: crlf }).saida).toBe("en");
   });
 });
 
-describe("recarregar _i18n.sh (o que update.sh faz depois de load_env) não muda o idioma", () => {
+describe("reloading _i18n.sh (what update.sh does after load_env) doesn't change the language", () => {
   it("keeps English when a maintenance script loads an old Spanish setting", () => {
     const r = bash(`export DESKCOMM_IDIOMA_CLI=es\nsource "$KIT/_i18n.sh"\nprintf '%s|%s' "$IDIOMA_CLI" "$(t "Gerando segredos")"`);
     expect(r.saida).toBe("en|Generating secrets");
   });
 
   it("keeps English after the installer initializes the locale and reloads the table", () => {
-    const dir = pasta();
+    const dir = folder();
     writeFileSync(path.join(dir, ".env"), "DESKCOMM_IDIOMA_CLI=es\n");
     const r = bash(`perguntar_idioma_cli\nsource "$KIT/_i18n.sh"\nprintf '%s|%s' "$IDIOMA_CLI" "$(t "Gerando segredos")"`, {
       cwd: dir,
@@ -105,21 +105,21 @@ describe("recarregar _i18n.sh (o que update.sh faz depois de load_env) não muda
   });
 });
 
-describe("bash antigo (< 4.4): sem tabela, sem espanhol, sem erro", () => {
-  // I18N_BASH_MINIMO=999 simula um bash antigo; o mesmo caminho foi medido em bash:4.2 de verdade.
-  const antigo = { I18N_BASH_MINIMO: "999" };
+describe("old bash (< 4.4): no table, no spanish, no error", () => {
+
+  const old = { I18N_BASH_MINIMO: "999" };
 
   it("falls back to the key without writing to stderr if old Bash cannot load the table", () => {
-    const r = bash(`printf '%s|%s' "$_I18N_TABELA" "$(t "Gerando segredos")"`, { env: antigo });
+    const r = bash(`printf '%s|%s' "$_I18N_TABELA" "$(t "Gerando segredos")"`, { env: old });
     expect(r.saida).toBe("0|Gerando segredos");
     expect(r.erro).toBe("");
   });
 
-  it("os {N} continuam sendo trocados", () => {
-    expect(bash(`t "a {1} b {2}" 'x&y' 'Z'`, { env: antigo }).saida).toBe("a x&y b Z");
+  it("the {N} continue to be exchanged", () => {
+    expect(bash(`t "a {1} b {2}" 'x&y' 'Z'`, { env: old }).saida).toBe("a x&y b Z");
   });
 
-  it("as atribuições de t() não levam aspas externas (em bash 4.2 elas deixavam aspas literais: (\"1\"))", () => {
+  it("t() assignments do not take external quotes (in bash 4.2 they left literal quotes: (\"1\"))", () => {
     const src = readFileSync(path.join(KIT, "_i18n.sh"), "utf8");
     expect(src).not.toMatch(/texto="\$\{texto\/\//);
     expect(src).toMatch(/texto=\$\{texto\/\//);
@@ -127,9 +127,9 @@ describe("bash antigo (< 4.4): sem tabela, sem espanhol, sem erro", () => {
 });
 
 describe("every literal installer t() key has an English translation", () => {
-  const SPLICE = "'\"'\"'"; // o empalme de aspas do shell: '"'"'  ==  '  (só DENTRO de aspas simples)
+  const SPLICE = "'\"'\"'";
 
-  function chavesDaTabela(): Set<string> {
+  function keysOfTable(): Set<string> {
     const r = spawnSync("bash", ["-c", `source "$KIT/_i18n.sh"; for k in "\${!_EN[@]}"; do printf '%s\\0' "$k"; done`], {
       env: { NODE_ENV: "test", PATH: process.env.PATH ?? "", KIT },
       encoding: "utf8",
@@ -137,54 +137,54 @@ describe("every literal installer t() key has an English translation", () => {
     return new Set(r.stdout.split("\0").filter((k) => k !== ""));
   }
 
-  /** As chaves literais de `t "…"` e `t '…'`; deixa de fora as dinâmicas (com $ ou crase) e os comentários. */
-  function chavesUsadas(arquivo: string): { linha: number; chave: string }[] {
-    const original = readFileSync(path.join(KIT, arquivo), "utf8");
+
+  function keysUsed(file: string): { linha: number; chave: string }[] {
+    const original = readFileSync(path.join(KIT, file), "utf8");
     const src = original;
     const achadas: { linha: number; chave: string }[] = [];
-    const naoComentario = (idx: number) => !/^\s*#/.test(src.slice(src.lastIndexOf("\n", idx) + 1, idx));
-    const linha = (idx: number) => src.slice(0, idx).split("\n").length;
+    const notComment = (idx: number) => !/^\s*#/.test(src.slice(src.lastIndexOf("\n", idx) + 1, idx));
+    const row = (idx: number) => src.slice(0, idx).split("\n").length;
     for (const m of src.matchAll(/(?<![\w$])t\s+"((?:[^"\\]|\\[\s\S])*)"/g)) {
       const bruto = m[1]!;
-      if (!naoComentario(m.index!) || /(?<!\\)\$[\w{(]/.test(bruto) || /(?<!\\)`/.test(bruto)) continue;
-      achadas.push({ linha: linha(m.index!), chave: bruto.replace(/\\(["\\$`])/g, "$1") });
+      if (!notComment(m.index!) || /(?<!\\)\$[\w{(]/.test(bruto) || /(?<!\\)`/.test(bruto)) continue;
+      achadas.push({ linha: row(m.index!), chave: bruto.replace(/\\(["\\$`])/g, "$1") });
     }
-    // Entre aspas simples o empalme É a forma correta de escrever um apóstrofo.
+
     for (const m of src.matchAll(/(?<![\w$])t\s+'((?:[^']|'"'"')*)'/g)) {
-      if (!naoComentario(m.index!)) continue;
-      achadas.push({ linha: linha(m.index!), chave: m[1]!.split(SPLICE).join("'") });
+      if (!notComment(m.index!)) continue;
+      achadas.push({ linha: row(m.index!), chave: m[1]!.split(SPLICE).join("'") });
     }
     return achadas;
   }
 
-  it("leu a tabela e as chamadas de verdade (não é vacuidade)", () => {
-    expect(chavesDaTabela().size).toBeGreaterThan(300);
-    expect(chavesUsadas("install.sh").length).toBeGreaterThan(250);
+  it("read the table and the real calls (it's not empty)", () => {
+    expect(keysOfTable().size).toBeGreaterThan(300);
+    expect(keysUsed("install.sh").length).toBeGreaterThan(250);
   });
 
-  it("nenhum t \"…\" traz o empalme '\"'\"' (dentro de aspas duplas ele parte a palavra e vira pipe)", () => {
-    for (const arquivo of ["install.sh", "_common.sh"]) {
-      const src = readFileSync(path.join(KIT, arquivo), "utf8");
+  it("no t \"…\" brings the splice '\"'\"' (within double quotes it breaks the word and becomes a pipe)", () => {
+    for (const file of ["install.sh", "_common.sh"]) {
+      const src = readFileSync(path.join(KIT, file), "utf8");
       const ruins = src.split("\n").map((l, i) => ({ l, n: i + 1 })).filter(({ l }) => /\bt\s+"[^"\n]*'"'"'/.test(l));
-      expect(ruins.map(({ n }) => `${arquivo}:${n}`)).toEqual([]);
+      expect(ruins.map(({ n }) => `${file}:${n}`)).toEqual([]);
     }
   });
 
-  it("os títulos das fases e a palavra Fase passam por t(), em vez de sair em português fixo", () => {
+  it("the phase titles and the word Phase go through t(), instead of coming out in fixed Portuguese", () => {
     const src = readFileSync(path.join(KIT, "install.sh"), "utf8");
-    const chamadas = [...src.matchAll(/^\s*fase\s+\d+\s+(.+)$/gm)].map((m) => m[1]!.trim());
-    expect(chamadas.length, "install.sh deixou de chamar fase N \"título\"").toBeGreaterThanOrEqual(4);
-    expect(chamadas.filter((c) => !c.startsWith('"$(t "'))).toEqual([]);
+    const calls = [...src.matchAll(/^\s*fase\s+\d+\s+(.+)$/gm)].map((m) => m[1]!.trim());
+    expect(calls.length, "install.sh deixou de chamar fase N \"título\"").toBeGreaterThanOrEqual(4);
+    expect(calls.filter((c) => !c.startsWith('"$(t "'))).toEqual([]);
     expect(src).toMatch(/^fase\(\) \{.*\$\(t "Fase"\)/m);
   });
 
-  for (const arquivo of ["install.sh", "_common.sh"]) {
-    it(`${arquivo}: nenhuma chave literal fica sem tradução`, () => {
-      const tabela = chavesDaTabela();
-      const sem = chavesUsadas(arquivo)
-        .filter((c) => !tabela.has(c.chave))
-        .map((c) => `${arquivo}:${c.linha} ${JSON.stringify(c.chave.slice(0, 90))}`);
-      expect(sem, `${sem.length} key(s) missing from _EN (hostgator-setup-kit/_i18n.sh)`).toEqual([]);
+  for (const file of ["install.sh", "_common.sh"]) {
+    it(`${file}: no literal key is left untranslated`, () => {
+      const table = keysOfTable();
+      const without = keysUsed(file)
+        .filter((c) => !table.has(c.chave))
+        .map((c) => `${file}:${c.linha} ${JSON.stringify(c.chave.slice(0, 90))}`);
+      expect(without, `${without.length} key(s) missing from _EN (hostgator-setup-kit/_i18n.sh)`).toEqual([]);
     });
   }
 });

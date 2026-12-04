@@ -2,83 +2,83 @@ import { describe, expect, it } from "vitest";
 
 import { resolverDestinoDoAviso } from "@/lib/escalacao/destino-do-aviso";
 
-const CONVERSA = "11111111-1111-4111-8111-111111111111";
-const VENDEDOR_DO_NEGOCIO = "22222222-2222-4222-8222-222222222222";
-const DONO_DA_CARTEIRA = "33333333-3333-4333-8333-333333333333";
-const NUMERO_DA_EMPRESA = "+5531999990000";
+const CONVERSATION = "11111111-1111-4111-8111-111111111111";
+const VENDEDOR_OF_DEAL = "22222222-2222-4222-8222-222222222222";
+const OWNER_OF_PORTFOLIO = "33333333-3333-4333-8333-333333333333";
+const NUMBER_OF_COMPANY = "+5531999990000";
 
-function comResponsavel(destinos: Record<string, string | null>) {
-  return new Map<string, string | null>(Object.entries(destinos));
+function withResponsible(destinations: Record<string, string | null>) {
+  return new Map<string, string | null>(Object.entries(destinations));
 }
 
-/** Configuração no modo novo: o destino é quem responde, com o número da empresa no fim. */
-const CONFIG_RESPONSAVEL = { destino_modo: "responsavel", telefone_destino: NUMERO_DA_EMPRESA };
 
-const CONVERSA_ATRIBUIDA = { assigned_to_user_id: CONVERSA, assignee_kind: "human" };
-const NEGOCIO_DO_VENDEDOR = { owner_user_id: VENDEDOR_DO_NEGOCIO, owner_kind: "human" };
-const CONTATO_COM_CARTEIRA = { carteira_user_id: DONO_DA_CARTEIRA };
+const CONFIG_RESPONSIBLE = { destino_modo: "responsavel", telefone_destino: NUMBER_OF_COMPANY };
 
-describe("resolverDestinoDoAviso — a ordem dos elos (#3803)", () => {
-  it("conversa com responsável: é ele que recebe, pelo WhatsApp do perfil dele", () => {
+const CONVERSATION_ASSIGNED = { assigned_to_user_id: CONVERSATION, assignee_kind: "human" };
+const DEAL_OF_VENDEDOR = { owner_user_id: VENDEDOR_OF_DEAL, owner_kind: "human" };
+const CONTACT_WITH_PORTFOLIO = { carteira_user_id: OWNER_OF_PORTFOLIO };
+
+describe("resolveDestinoDoAviso — the order of the links (#3803)", () => {
+  it("talk to the person responsible: he is the one who receives it, via WhatsApp on his profile", () => {
     const r = resolverDestinoDoAviso({
-      config: CONFIG_RESPONSAVEL,
-      conversa: CONVERSA_ATRIBUIDA,
-      negocio: NEGOCIO_DO_VENDEDOR,
-      contato: CONTATO_COM_CARTEIRA,
-      whatsapps: comResponsavel({
-        [CONVERSA]: "+5531988881111",
-        [VENDEDOR_DO_NEGOCIO]: "+5531988882222",
-        [DONO_DA_CARTEIRA]: "+5531988883333",
+      config: CONFIG_RESPONSIBLE,
+      conversa: CONVERSATION_ASSIGNED,
+      negocio: DEAL_OF_VENDEDOR,
+      contato: CONTACT_WITH_PORTFOLIO,
+      whatsapps: withResponsible({
+        [CONVERSATION]: "+5531988881111",
+        [VENDEDOR_OF_DEAL]: "+5531988882222",
+        [OWNER_OF_PORTFOLIO]: "+5531988883333",
       }),
     });
     expect(r).toEqual({
       telefone: "+5531988881111",
       origem: "responsavel_da_conversa",
-      user_id: CONVERSA,
+      user_id: CONVERSATION,
       descartes: [],
     });
   });
 
-  it("sem conversa atribuída: cai no responsável do negócio aberto", () => {
+  it("no assigned conversation: falls to the person responsible for the open business", () => {
     const r = resolverDestinoDoAviso({
-      config: CONFIG_RESPONSAVEL,
+      config: CONFIG_RESPONSIBLE,
       conversa: { assigned_to_user_id: null, assignee_kind: "human" },
-      negocio: NEGOCIO_DO_VENDEDOR,
-      contato: CONTATO_COM_CARTEIRA,
-      whatsapps: comResponsavel({
-        [VENDEDOR_DO_NEGOCIO]: "+5531988882222",
-        [DONO_DA_CARTEIRA]: "+5531988883333",
+      negocio: DEAL_OF_VENDEDOR,
+      contato: CONTACT_WITH_PORTFOLIO,
+      whatsapps: withResponsible({
+        [VENDEDOR_OF_DEAL]: "+5531988882222",
+        [OWNER_OF_PORTFOLIO]: "+5531988883333",
       }),
     });
     expect(r.origem).toBe("responsavel_do_negocio");
     expect(r.telefone).toBe("+5531988882222");
-    expect(r.user_id).toBe(VENDEDOR_DO_NEGOCIO);
+    expect(r.user_id).toBe(VENDEDOR_OF_DEAL);
     expect(r.descartes).toEqual([{ elo: "responsavel_da_conversa", motivo: "ausente" }]);
   });
 
-  it("sem negócio: cai no dono da carteira do contato", () => {
+  it("no deal: falls to the owner of the contact's wallet", () => {
     const r = resolverDestinoDoAviso({
-      config: CONFIG_RESPONSAVEL,
+      config: CONFIG_RESPONSIBLE,
       conversa: null,
       negocio: null,
-      contato: CONTATO_COM_CARTEIRA,
-      whatsapps: comResponsavel({ [DONO_DA_CARTEIRA]: "+5531988883333" }),
+      contato: CONTACT_WITH_PORTFOLIO,
+      whatsapps: withResponsible({ [OWNER_OF_PORTFOLIO]: "+5531988883333" }),
     });
     expect(r.origem).toBe("dono_da_carteira");
     expect(r.telefone).toBe("+5531988883333");
     expect(r.descartes.map((d) => d.elo)).toEqual(["responsavel_da_conversa", "responsavel_do_negocio"]);
   });
 
-  it("sem ninguém: o aviso vai para o número da empresa", () => {
+  it("without anyone: the notice goes to the company number", () => {
     const r = resolverDestinoDoAviso({
-      config: CONFIG_RESPONSAVEL,
+      config: CONFIG_RESPONSIBLE,
       conversa: null,
       negocio: null,
       contato: null,
       whatsapps: new Map(),
     });
     expect(r).toEqual({
-      telefone: NUMERO_DA_EMPRESA,
+      telefone: NUMBER_OF_COMPANY,
       origem: "numero_da_empresa",
       user_id: null,
       descartes: [
@@ -89,16 +89,16 @@ describe("resolverDestinoDoAviso — a ordem dos elos (#3803)", () => {
     });
   });
 
-  it("elo com pessoa mas SEM telefone no perfil cai no próximo, e o motivo do descarte é `sem_telefone`", () => {
+  it("link with a person but WITHOUT a phone number in the profile falls to the next one, and the reason for discarding is `sem_telefone`", () => {
     const r = resolverDestinoDoAviso({
-      config: CONFIG_RESPONSAVEL,
-      conversa: CONVERSA_ATRIBUIDA,
-      negocio: NEGOCIO_DO_VENDEDOR,
-      contato: CONTATO_COM_CARTEIRA,
-      whatsapps: comResponsavel({
-        [CONVERSA]: null,
-        [VENDEDOR_DO_NEGOCIO]: "   ",
-        [DONO_DA_CARTEIRA]: "+5531988883333",
+      config: CONFIG_RESPONSIBLE,
+      conversa: CONVERSATION_ASSIGNED,
+      negocio: DEAL_OF_VENDEDOR,
+      contato: CONTACT_WITH_PORTFOLIO,
+      whatsapps: withResponsible({
+        [CONVERSATION]: null,
+        [VENDEDOR_OF_DEAL]: "   ",
+        [OWNER_OF_PORTFOLIO]: "+5531988883333",
       }),
     });
     expect(r.origem).toBe("dono_da_carteira");
@@ -109,28 +109,28 @@ describe("resolverDestinoDoAviso — a ordem dos elos (#3803)", () => {
     ]);
   });
 
-  it("o último elo sem telefone também cai no número da empresa — e diz por quê", () => {
+  it("the last link without a phone also falls under the company number — and it says why", () => {
     const r = resolverDestinoDoAviso({
-      config: CONFIG_RESPONSAVEL,
+      config: CONFIG_RESPONSIBLE,
       conversa: null,
       negocio: null,
-      contato: CONTATO_COM_CARTEIRA,
-      whatsapps: comResponsavel({ [DONO_DA_CARTEIRA]: null }),
+      contato: CONTACT_WITH_PORTFOLIO,
+      whatsapps: withResponsible({ [OWNER_OF_PORTFOLIO]: null }),
     });
     expect(r.origem).toBe("numero_da_empresa");
-    expect(r.telefone).toBe(NUMERO_DA_EMPRESA);
+    expect(r.telefone).toBe(NUMBER_OF_COMPANY);
     expect(r.descartes).toContainEqual({ elo: "dono_da_carteira", motivo: "sem_telefone" });
   });
 
-  it("a conversa com a IA (`assignee_kind = 'agent'`) não é gente: não recebe aviso", () => {
+  it("the conversation with the AI (`assignee_kind = 'agent'`) is not people: you do not receive a warning", () => {
     const r = resolverDestinoDoAviso({
-      config: CONFIG_RESPONSAVEL,
-      conversa: { assigned_to_user_id: CONVERSA, assignee_kind: "agent" },
-      negocio: NEGOCIO_DO_VENDEDOR,
+      config: CONFIG_RESPONSIBLE,
+      conversa: { assigned_to_user_id: CONVERSATION, assignee_kind: "agent" },
+      negocio: DEAL_OF_VENDEDOR,
       contato: null,
-      whatsapps: comResponsavel({
-        [CONVERSA]: "+5531988881111",
-        [VENDEDOR_DO_NEGOCIO]: "+5531988882222",
+      whatsapps: withResponsible({
+        [CONVERSATION]: "+5531988881111",
+        [VENDEDOR_OF_DEAL]: "+5531988882222",
       }),
     });
     expect(r.origem).toBe("responsavel_do_negocio");
@@ -138,10 +138,10 @@ describe("resolverDestinoDoAviso — a ordem dos elos (#3803)", () => {
   });
 });
 
-describe("resolverDestinoDoAviso — o número NUNCA fica vazio (#3803)", () => {
-  it("tudo null: ainda há um telefone, e é o da empresa", () => {
+describe("resolveDestinoDoAviso — the number is NEVER empty (#3803)", () => {
+  it("everything null: there is still a phone, and it is the company's", () => {
     const r = resolverDestinoDoAviso({
-      config: CONFIG_RESPONSAVEL,
+      config: CONFIG_RESPONSIBLE,
       conversa: null,
       negocio: null,
       contato: null,
@@ -149,22 +149,22 @@ describe("resolverDestinoDoAviso — o número NUNCA fica vazio (#3803)", () => 
     });
     expect(r.telefone).not.toBe("");
     expect(r.telefone).not.toBeNull();
-    expect(r.telefone).toBe(NUMERO_DA_EMPRESA);
+    expect(r.telefone).toBe(NUMBER_OF_COMPANY);
   });
 
-  it("tudo undefined, do jeito que um payload de outra versão chega", () => {
+  it("everything undefined, the way a payload from another version arrives", () => {
     const r = resolverDestinoDoAviso({
-      config: CONFIG_RESPONSAVEL,
+      config: CONFIG_RESPONSIBLE,
       conversa: undefined,
       negocio: undefined,
       contato: undefined,
       whatsapps: new Map(),
     });
-    expect(r.telefone).toBe(NUMERO_DA_EMPRESA);
+    expect(r.telefone).toBe(NUMBER_OF_COMPANY);
     expect(r.origem).toBe("numero_da_empresa");
   });
 
-  it("configuração sem número nenhum: devolve `null` e `sem_destino`, jamais string vazia", () => {
+  it("configuration without any number: returns `null` and `sem_destino`, never empty string", () => {
     const r = resolverDestinoDoAviso({
       config: { destino_modo: "responsavel", telefone_destino: "   " },
       conversa: null,

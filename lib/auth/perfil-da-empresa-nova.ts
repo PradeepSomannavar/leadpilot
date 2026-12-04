@@ -1,4 +1,4 @@
-/** Com que idioma, fuso, moeda e país uma empresa nasce no cadastro aberto. */
+
 import { paisesOferecidos } from "@/lib/legal/perfil-do-pais";
 import { normalizarIdioma, parseAcceptLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import { MOEDAS_SERVIDAS, type MoedaServida } from "@/lib/money";
@@ -6,15 +6,15 @@ import { FUSOS_OFERECIDOS, fusoValido } from "@/lib/tempo/fusos";
 
 /** As pistas que o cadastro tem de quem está chegando. Todas não confiáveis. */
 export interface PistasDoCadastro {
-  /** O idioma em que a tela de cadastro foi desenhada (`es`, `pt-BR`). */
+
   idioma?: string | null;
-  /** `Intl.DateTimeFormat().resolvedOptions().timeZone` do navegador. */
+
   fuso?: string | null;
-  /** O cabeçalho `Accept-Language` cru. */
+
   acceptLanguage?: string | null;
 }
 
-/** As colunas de `organizations` que o nascimento grava. Ausente = default da coluna. */
+
 export interface PerfilDaEmpresaNova {
   locale: Idioma;
   timezone?: string;
@@ -22,11 +22,8 @@ export interface PerfilDaEmpresaNova {
   country?: string;
 }
 
-/**
- * O país de cada fuso oferecido em Configurações (`FUSOS_OFERECIDOS`) fora do
- * Brasil. Fuso fora daqui (UTC, os do Brasil) não indica país nenhum.
- */
-const PAIS_DO_FUSO: Record<string, string> = {
+
+const TIMEZONE_COUNTRY: Record<string, string> = {
   "America/Asuncion": "PY",
   "America/Argentina/Buenos_Aires": "AR",
   "America/Montevideo": "UY",
@@ -44,8 +41,8 @@ const PAIS_DO_FUSO: Record<string, string> = {
   "America/Los_Angeles": "US",
 };
 
-/** O fuso de quem só disse o país (pela região do `Accept-Language`). Um por país. */
-const FUSO_DO_PAIS: Record<string, string> = {
+
+const COUNTRY_TIMEZONE: Record<string, string> = {
   PY: "America/Asuncion",
   AR: "America/Argentina/Buenos_Aires",
   UY: "America/Montevideo",
@@ -61,11 +58,8 @@ const FUSO_DO_PAIS: Record<string, string> = {
   IT: "Europe/Rome",
 };
 
-/**
- * A moeda do país — só as que o produto serve (`MOEDAS_SERVIDAS`). País cuja
- * moeda não é servida fica no default da coluna:
- */
-const MOEDA_DO_PAIS: Record<string, MoedaServida> = {
+
+const COUNTRY_CURRENCY: Record<string, MoedaServida> = {
   MX: "MXN",
   EC: "USD",
   US: "USD",
@@ -75,40 +69,40 @@ const MOEDA_DO_PAIS: Record<string, MoedaServida> = {
   IT: "EUR",
 };
 
-/** `es-MX` → `MX`. Só a PRIMEIRA etiqueta com região, na ordem do navegador. */
-function regiaoDoAcceptLanguage(header: string | null | undefined): string | null {
+
+function acceptLanguageRegion(header: string | null | undefined): string | null {
   if (!header) return null;
-  for (const parte of header.split(",")) {
-    const tag = parte.trim().split(";")[0]?.trim() ?? "";
-    const regiao = tag.split("-")[1];
-    if (regiao && /^[A-Za-z]{2}$/.test(regiao)) return regiao.toUpperCase();
+  for (const part of header.split(",")) {
+    const tag = part.trim().split(";")[0]?.trim() ?? "";
+    const region = tag.split("-")[1];
+    if (region && /^[A-Za-z]{2}$/.test(region)) return region.toUpperCase();
   }
   return null;
 }
 
-export function perfilDaEmpresaNova(pistas: PistasDoCadastro): PerfilDaEmpresaNova {
-  // A tela vence o cabeçalho: é o idioma que a pessoa LEU ao aceitar os termos.
-  const daTela = pistasParaGuardar({ idioma: pistas.idioma }).idioma ?? null;
-  const locale = normalizarIdioma(daTela ?? parseAcceptLanguage(pistas.acceptLanguage));
+export function perfilDaEmpresaNova(clues: PistasDoCadastro): PerfilDaEmpresaNova {
 
-  // Em pt-BR a empresa nasce como sempre nasceu: só o idioma, que é o default.
-  const fusoBruto = pistas.fuso?.trim() ?? "";
-  // Só um fuso que as telas de configuração conseguem MOSTRAR: fora da lista, o
-  // <select> de Configurações exibiria São Paulo enquanto a coluna guarda outro.
-  const fusoDoNavegador =
-    fusoBruto !== "" && fusoValido(fusoBruto) && FUSOS_OFERECIDOS.some((f) => f.codigo === fusoBruto)
-      ? fusoBruto
+  const fromScreen = pistasParaGuardar({ idioma: clues.idioma }).idioma ?? null;
+  const locale = normalizarIdioma(fromScreen ?? parseAcceptLanguage(clues.acceptLanguage));
+
+
+  const rawTimezone = clues.fuso?.trim() ?? "";
+
+
+  const browserTimezone =
+    rawTimezone !== "" && fusoValido(rawTimezone) && FUSOS_OFERECIDOS.some((f) => f.codigo === rawTimezone)
+      ? rawTimezone
       : null;
 
-  const pais =
-    (fusoDoNavegador ? PAIS_DO_FUSO[fusoDoNavegador] : undefined) ??
-    regiaoDoAcceptLanguage(pistas.acceptLanguage) ??
+  const countryLocal =
+    (browserTimezone ? TIMEZONE_COUNTRY[browserTimezone] : undefined) ??
+    acceptLanguageRegion(clues.acceptLanguage) ??
     null;
 
-  const timezone = fusoDoNavegador ?? (pais ? FUSO_DO_PAIS[pais] : undefined);
-  const moeda = pais ? MOEDA_DO_PAIS[pais] : undefined;
-  const currency = moeda && (MOEDAS_SERVIDAS as readonly string[]).includes(moeda) ? moeda : undefined;
-  const country = pais && paisesOferecidos().some((p) => p.codigo === pais) ? pais : undefined;
+  const timezone = browserTimezone ?? (countryLocal ? COUNTRY_TIMEZONE[countryLocal] : undefined);
+  const currencyLocal = countryLocal ? COUNTRY_CURRENCY[countryLocal] : undefined;
+  const currency = currencyLocal && (MOEDAS_SERVIDAS as readonly string[]).includes(currencyLocal) ? currencyLocal : undefined;
+  const country = countryLocal && paisesOferecidos().some((p) => p.codigo === countryLocal) ? countryLocal : undefined;
 
   return {
     locale,
@@ -118,23 +112,20 @@ export function perfilDaEmpresaNova(pistas: PistasDoCadastro): PerfilDaEmpresaNo
   };
 }
 
-/**
- * As pistas que o `signUp` guarda no `user_metadata` para o provisionamento ler
- * no `/auth/confirm`. Chaves PRÓPRIAS, e não `locale`/`timezone`:
- */
+
 export const CHAVE_IDIOMA_DO_CADASTRO = "idioma_do_cadastro";
 export const CHAVE_FUSO_DO_CADASTRO = "fuso_do_cadastro";
 
-/** Saneia as pistas antes de irem para o `user_metadata` (ou para a URL do Google). */
-export function pistasParaGuardar(bruto: { idioma?: unknown; fuso?: unknown }): {
+
+export function pistasParaGuardar(raw: { idioma?: unknown; fuso?: unknown }): {
   idioma?: Idioma;
   fuso?: string;
 } {
-  const idioma =
-    typeof bruto.idioma === "string" && normalizarIdioma(bruto.idioma) === bruto.idioma
-      ? (bruto.idioma as Idioma)
+  const language =
+    typeof raw.idioma === "string" && normalizarIdioma(raw.idioma) === raw.idioma
+      ? (raw.idioma as Idioma)
       : undefined;
-  const fuso =
-    typeof bruto.fuso === "string" && bruto.fuso.length <= 64 && fusoValido(bruto.fuso) ? bruto.fuso : undefined;
-  return { ...(idioma ? { idioma } : {}), ...(fuso ? { fuso } : {}) };
+  const timezone =
+    typeof raw.fuso === "string" && raw.fuso.length <= 64 && fusoValido(raw.fuso) ? raw.fuso : undefined;
+  return { ...(language ? { idioma: language } : {}), ...(timezone ? { fuso: timezone } : {}) };
 }

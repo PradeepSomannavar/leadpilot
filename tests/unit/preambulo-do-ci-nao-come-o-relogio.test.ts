@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const DIR_WORKFLOWS = join(process.cwd(), ".github/workflows");
 const ACTION = join(process.cwd(), ".github/actions/preparar-node/action.yml");
 
-const TETOS: Record<string, { minutos: number; razao: string }> = {
+const CEILINGS: Record<string, { minutos: number; razao: string }> = {
   "ci.yml::verify-parte": {
     minutos: 15,
     razao:
@@ -26,7 +26,7 @@ const TETOS: Record<string, { minutos: number; razao: string }> = {
   },
 };
 
-const ORCAMENTOS: Record<string, { minutos: number; razao: string }> = {
+const BUDGETS: Record<string, { minutos: number; razao: string }> = {
   "ci.yml::verify-parte": {
     minutos: 12,
     razao:
@@ -48,19 +48,19 @@ const ORCAMENTOS: Record<string, { minutos: number; razao: string }> = {
   },
 };
 
-interface Linha {
+interface Row {
   arquivo: string;
   n: number;
   texto: string;
 }
 
-function linhasEfetivas(dir: string, arquivos: string[]): Linha[] {
-  return arquivos.flatMap((arquivo) =>
-    readFileSync(join(dir, arquivo), "utf8")
+function rowsEfetivas(dir: string, files: string[]): Row[] {
+  return files.flatMap((file) =>
+    readFileSync(join(dir, file), "utf8")
       .split("\n")
-      .map((texto, i) => ({ arquivo, n: i + 1, texto }))
-      // Comentário não conta: estes arquivos comentam longamente sobre
-      // `pnpm/action-setup` e não pode ser o comentário a satisfazer o gate.
+      .map((text, i) => ({ arquivo: file, n: i + 1, texto: text }))
+
+
       .filter((l) => !l.texto.trimStart().startsWith("#")),
   );
 }
@@ -69,20 +69,20 @@ function workflows(): string[] {
   return readdirSync(DIR_WORKFLOWS).filter((f) => f.endsWith(".yml") || f.endsWith(".yaml"));
 }
 
-describe("o preâmbulo do CI não come o orçamento dos testes", () => {
-  it("o instrumento está vivo: acha os workflows e os usos da action", () => {
-    // Controle positivo das três asserções seguintes.
-    const arquivos = workflows();
-    expect(arquivos.length, "workflows em .github/workflows").toBeGreaterThanOrEqual(4);
+describe("the CI preamble does not eat into the testing budget", () => {
+  it("the instrument is alive: find the workflows and uses of the action", () => {
 
-    const usos = linhasEfetivas(DIR_WORKFLOWS, arquivos).filter((l) =>
+    const files = workflows();
+    expect(files.length, "workflows em .github/workflows").toBeGreaterThanOrEqual(4);
+
+    const usos = rowsEfetivas(DIR_WORKFLOWS, files).filter((l) =>
       /uses:\s*\.\/\.github\/actions\/preparar-node\s*$/.test(l.texto),
     );
     expect(usos.length, "pontos que usam ./.github/actions/preparar-node").toBeGreaterThanOrEqual(6);
   });
 
-  it("nenhum workflow instala pnpm por fora da action preparada", () => {
-    const crus = linhasEfetivas(DIR_WORKFLOWS, workflows())
+  it("no workflow installs pnpm outside of the prepared action", () => {
+    const crus = rowsEfetivas(DIR_WORKFLOWS, workflows())
       .filter((l) => /uses:\s*pnpm\/action-setup/.test(l.texto))
       .map((l) => `${l.arquivo}:${l.n}`);
 
@@ -92,167 +92,167 @@ describe("o preâmbulo do CI não come o orçamento dos testes", () => {
     ).toEqual([]);
   });
 
-  it("todo uso da action carrega o seu teto de tempo", () => {
-    const semTeto: string[] = [];
-    for (const arquivo of workflows()) {
-      const linhas = readFileSync(join(DIR_WORKFLOWS, arquivo), "utf8").split("\n");
-      linhas.forEach((texto, i) => {
-        if (!/uses:\s*\.\/\.github\/actions\/preparar-node\s*$/.test(texto)) return;
-        // O passo vai até a próxima linha que abre outro item de lista (`- `)
-        // no mesmo recuo, ou até o fim do arquivo.
-        const recuo = texto.length - texto.trimStart().length;
-        let fim = linhas.length;
-        for (let j = i + 1; j < linhas.length; j++) {
-          const l = linhas[j]!;
+  it("every use of the action carries its time limit", () => {
+    const withoutCeiling: string[] = [];
+    for (const file of workflows()) {
+      const rows = readFileSync(join(DIR_WORKFLOWS, file), "utf8").split("\n");
+      rows.forEach((text, i) => {
+        if (!/uses:\s*\.\/\.github\/actions\/preparar-node\s*$/.test(text)) return;
+
+
+        const indent = text.length - text.trimStart().length;
+        let end = rows.length;
+        for (let j = i + 1; j < rows.length; j++) {
+          const l = rows[j]!;
           if (l.trim() === "") continue;
           const r = l.length - l.trimStart().length;
-          if (r <= recuo) {
-            fim = j;
+          if (r <= indent) {
+            end = j;
             break;
           }
         }
-        const corpo = linhas.slice(i + 1, fim).filter((l) => !l.trimStart().startsWith("#"));
-        if (!corpo.some((l) => /^\s+timeout-minutes:\s*\d+\s*$/.test(l))) {
-          semTeto.push(`${arquivo}:${i + 1}`);
+        const body = rows.slice(i + 1, end).filter((l) => !l.trimStart().startsWith("#"));
+        if (!body.some((l) => /^\s+timeout-minutes:\s*\d+\s*$/.test(l))) {
+          withoutCeiling.push(`${file}:${i + 1}`);
         }
       });
     }
 
     expect(
-      semTeto,
+      withoutCeiling,
       "uso sem timeout-minutes: sem o cinto, um dia de cache frio volta a consumir o orçamento dos testes",
     ).toEqual([]);
   });
 
-  it("o teto dos jobs que rodam a suíte não sobe sem razão escrita", () => {
-    const texto = readFileSync(join(DIR_WORKFLOWS, "ci.yml"), "utf8");
+  it("the ceiling of jobs that run the suite does not rise without a written reason", () => {
+    const text = readFileSync(join(DIR_WORKFLOWS, "ci.yml"), "utf8");
     const achados: Record<string, number> = {};
     const re = /^ {2}([A-Za-z0-9_-]+):\s*$/gm;
-    for (const m of texto.matchAll(re)) {
-      const corpo = texto.slice(m.index! + m[0].length, m.index! + m[0].length + 400);
-      const teto = corpo.match(/^ {4}timeout-minutes:\s*(\d+)\s*$/m);
-      if (teto) achados[`ci.yml::${m[1]!}`] = Number(teto[1]);
+    for (const m of text.matchAll(re)) {
+      const body = text.slice(m.index! + m[0].length, m.index! + m[0].length + 400);
+      const ceiling = body.match(/^ {4}timeout-minutes:\s*(\d+)\s*$/m);
+      if (ceiling) achados[`ci.yml::${m[1]!}`] = Number(ceiling[1]);
     }
 
-    // Controle positivo: o regex tem de achar os dois jobs de ci.yml.
+
     expect(Object.keys(achados).sort(), "jobs de ci.yml com teto declarado").toEqual(
-      Object.keys(TETOS).sort(),
+      Object.keys(CEILINGS).sort(),
     );
 
-    for (const [chave, { minutos, razao }] of Object.entries(TETOS)) {
+    for (const [key, { minutos: minutes, razao: reason }] of Object.entries(CEILINGS)) {
       expect(
-        achados[chave],
-        `${chave}: o teto mudou. Subir troca vermelho honesto por CI que engorda em silêncio — razão em vigor: ${razao}`,
-      ).toBe(minutos);
+        achados[key],
+        `${key}: o teto mudou. Subir troca vermelho honesto por CI que engorda em silêncio — razão em vigor: ${reason}`,
+      ).toBe(minutes);
     }
   });
 
-  it("o orçamento declarado no ci.yml é o do mapa (catraca anti-deriva)", () => {
-    const texto = readFileSync(join(DIR_WORKFLOWS, "ci.yml"), "utf8");
+  it("the budget declared in ci.yml is that of the map (anti-drift ratchet)", () => {
+    const text = readFileSync(join(DIR_WORKFLOWS, "ci.yml"), "utf8");
     const achados: Record<string, number> = {};
     const re = /name: Orçamento de tempo do ([\w-]+)\n(?:.*\n)*?\s+ORCAMENTO_MIN: "(\d+)"/g;
-    for (const m of texto.matchAll(re)) achados[`ci.yml::${m[1]!}`] = Number(m[2]!);
+    for (const m of text.matchAll(re)) achados[`ci.yml::${m[1]!}`] = Number(m[2]!);
 
-    // Controle de VIVACIDADE: sem ele, um regex que deixasse de casar daria verde
-    // por vacuidade — é o modo de falha que derrubou duas entregas em 18/09.
+
+
     expect(
       Object.keys(achados).sort(),
       "nenhum ORCAMENTO_MIN encontrado no ci.yml — o passo mudou de nome e esta catraca cegou",
-    ).toEqual(Object.keys(ORCAMENTOS).sort());
+    ).toEqual(Object.keys(BUDGETS).sort());
 
-    for (const [chave, { minutos, razao }] of Object.entries(ORCAMENTOS)) {
+    for (const [key, { minutos: minutes, razao: reason }] of Object.entries(BUDGETS)) {
       expect(
-        achados[chave],
-        `${chave}: o orçamento mudou. Ele é o DETECTOR de crescimento — razão em vigor: ${razao}`,
-      ).toBe(minutos);
+        achados[key],
+        `${key}: o orçamento mudou. Ele é o DETECTOR de crescimento — razão em vigor: ${reason}`,
+      ).toBe(minutes);
     }
   });
 
-  it("o orçamento vale para TODAS as partes da matrix, não só para uma", () => {
-    const linhas = readFileSync(join(DIR_WORKFLOWS, "ci.yml"), "utf8").split("\n");
-    const i = linhas.findIndex((l) => /^\s+- name: Orçamento de tempo do [\w-]+\s*$/.test(l));
+  it("the budget applies to ALL parts of the matrix, not just one", () => {
+    const rows = readFileSync(join(DIR_WORKFLOWS, "ci.yml"), "utf8").split("\n");
+    const i = rows.findIndex((l) => /^\s+- name: Orçamento de tempo do [\w-]+\s*$/.test(l));
 
-    // Controle de VIVACIDADE: sem ele, o passo renomeado sumiria da busca e as
-    // asserções abaixo passariam por vacuidade.
+
+
     expect(i, "o passo do orçamento não foi encontrado no ci.yml — esta guarda cegou").toBeGreaterThanOrEqual(0);
 
-    const recuo = linhas[i]!.length - linhas[i]!.trimStart().length;
-    let fim = linhas.length;
-    for (let j = i + 1; j < linhas.length; j++) {
-      const l = linhas[j]!;
+    const indent = rows[i]!.length - rows[i]!.trimStart().length;
+    let end = rows.length;
+    for (let j = i + 1; j < rows.length; j++) {
+      const l = rows[j]!;
       if (l.trim() === "") continue;
-      if (l.length - l.trimStart().length <= recuo) {
-        fim = j;
+      if (l.length - l.trimStart().length <= indent) {
+        end = j;
         break;
       }
     }
-    const corpo = linhas.slice(i, fim).filter((l) => !l.trimStart().startsWith("#"));
+    const body = rows.slice(i, end).filter((l) => !l.trimStart().startsWith("#"));
 
     expect(
-      corpo.some((l) => /^\s+ORCAMENTO_MIN:/.test(l)),
+      body.some((l) => /^\s+ORCAMENTO_MIN:/.test(l)),
       "o ORCAMENTO_MIN saiu deste passo — a busca por nome deixou de encontrar o número",
     ).toBe(true);
 
-    const condicoes = corpo.filter((l) => /^\s+if:/.test(l)).map((l) => l.trim());
+    const conditions = body.filter((l) => /^\s+if:/.test(l)).map((l) => l.trim());
     expect(
-      condicoes.filter((c) => c.includes("matrix")),
+      conditions.filter((c) => c.includes("matrix")),
       "o passo do orçamento ficou preso a uma parte da matrix: a outra roda sem detector de crescimento",
     ).toEqual([]);
   });
 
-  it("o orçamento é MENOR que o teto — senão o detector nunca dispara", () => {
-    for (const [chave, { minutos }] of Object.entries(ORCAMENTOS)) {
-      const teto = TETOS[chave]?.minutos;
-      expect(teto, `${chave}: há orçamento declarado e nenhum teto para comparar`).toBeDefined();
+  it("the budget is LESS than the ceiling — otherwise the detector will never go off", () => {
+    for (const [key, { minutos: minutes }] of Object.entries(BUDGETS)) {
+      const ceiling = CEILINGS[key]?.minutos;
+      expect(ceiling, `${key}: há orçamento declarado e nenhum teto para comparar`).toBeDefined();
       expect(
-        minutos,
-        `${chave}: orçamento ${minutos} >= teto ${teto}. O job morre no teto antes de o ` +
+        minutes,
+        `${key}: orçamento ${minutes} >= teto ${ceiling}. O job morre no teto antes de o ` +
           "orçamento rodar, e o vermelho volta a chegar como `cancelled`.",
-      ).toBeLessThan(teto!);
+      ).toBeLessThan(ceiling!);
     }
   });
 
-  it("a divisão do verify cobre cada arquivo uma vez: --shard e `if:` batem com a matrix", () => {
-    const texto = readFileSync(join(DIR_WORKFLOWS, "ci.yml"), "utf8");
-    const inicio = texto.indexOf("\n  verify-parte:\n");
-    expect(inicio, "o job verify-parte sumiu do ci.yml — esta guarda cegou").toBeGreaterThan(-1);
-    const resto = texto.slice(inicio + 1);
-    const fim = resto.slice(1).search(/\n {2}[\w-]+:\n/);
-    const job = (fim === -1 ? resto : resto.slice(0, fim + 1))
+  it("verify's split covers each file once: --shard and `if:` match the matrix", () => {
+    const text = readFileSync(join(DIR_WORKFLOWS, "ci.yml"), "utf8");
+    const start = text.indexOf("\n  verify-parte:\n");
+    expect(start, "o job verify-parte sumiu do ci.yml — esta guarda cegou").toBeGreaterThan(-1);
+    const rest = text.slice(start + 1);
+    const end = rest.slice(1).search(/\n {2}[\w-]+:\n/);
+    const job = (end === -1 ? rest : rest.slice(0, end + 1))
       .split("\n")
       .filter((l) => !l.trimStart().startsWith("#"))
       .join("\n");
 
-    const partes = job.match(/^\s+parte: \[([\d, ]+)\]\s*$/m)?.[1]?.split(",").map(Number);
-    expect(partes, "a matrix `parte: [...]` não foi encontrada").toBeDefined();
-    expect(partes, "as partes têm de ser 1..N, sem buraco").toEqual(partes!.map((_, i) => i + 1));
+    const parts = job.match(/^\s+parte: \[([\d, ]+)\]\s*$/m)?.[1]?.split(",").map(Number);
+    expect(parts, "a matrix `parte: [...]` não foi encontrada").toBeDefined();
+    expect(parts, "as partes têm de ser 1..N, sem buraco").toEqual(parts!.map((_, i) => i + 1));
 
-    // As partes que rodam unit: a matrix MENOS as que o `if:` do passo de unit exclui.
-    const passoUnit = job.match(/^\s+- name: Unit tests[^\n]*\n((?:(?!\s+- (?:name|uses):)[^\n]*\n)*)/m)?.[1];
-    expect(passoUnit, "o passo `Unit tests` não foi encontrado — esta guarda cegou").toBeDefined();
-    const condicaoUnit = passoUnit!.match(/^\s+if: (.*)$/m)?.[1] ?? "";
-    const excluidas = [...condicaoUnit.matchAll(/matrix\.parte != (\d+)/g)].map((m) => Number(m[1]));
+
+    const stepUnit = job.match(/^\s+- name: Unit tests[^\n]*\n((?:(?!\s+- (?:name|uses):)[^\n]*\n)*)/m)?.[1];
+    expect(stepUnit, "o passo `Unit tests` não foi encontrado — esta guarda cegou").toBeDefined();
+    const conditionUnit = stepUnit!.match(/^\s+if: (.*)$/m)?.[1] ?? "";
+    const excluded = [...conditionUnit.matchAll(/matrix\.parte != (\d+)/g)].map((m) => Number(m[1]));
     expect(
-      condicaoUnit.replace(/\s*matrix\.parte != \d+\s*(&&\s*)?/g, "").trim(),
+      conditionUnit.replace(/\s*matrix\.parte != \d+\s*(&&\s*)?/g, "").trim(),
       "o `if:` do passo de unit só pode EXCLUIR partes (`matrix.parte != N`): outra condição o pula sem a conta abaixo ver",
     ).toBe("");
-    const comUnit = partes!.filter((n) => !excluidas.includes(n));
+    const withUnit = parts!.filter((n) => !excluded.includes(n));
     expect(
-      comUnit,
+      withUnit,
       "as partes que rodam unit têm de ser 1..N: `--shard=${{ matrix.parte }}/N` só cobre a suíte se a parte for o índice do shard",
-    ).toEqual(comUnit.map((_, i) => i + 1));
+    ).toEqual(withUnit.map((_, i) => i + 1));
 
     const shards = [...job.matchAll(/--shard=\$\{\{ matrix\.parte \}\}\/(\d+)/g)].map((m) => Number(m[1]));
     expect(shards, "o passo de unit tem de recortar com --shard=${{ matrix.parte }}/N, N = partes que rodam unit").toEqual([
-      comUnit.length,
+      withUnit.length,
     ]);
 
     const alvos = [...job.matchAll(/matrix\.parte [!=]= (\d+)/g)].map((m) => Number(m[1]));
     expect(alvos.length, "nenhum `if: matrix.parte == N` — o regex cegou").toBeGreaterThan(0);
-    expect(alvos.filter((n) => !partes!.includes(n)), "passo preso a uma parte que não existe").toEqual([]);
+    expect(alvos.filter((n) => !parts!.includes(n)), "passo preso a uma parte que não existe").toEqual([]);
   });
 
-  it("a action preparada tira o registry npm do caminho crítico", () => {
+  it("the prepared action takes the npm registry off the critical path", () => {
     const a = readFileSync(ACTION, "utf8")
       .split("\n")
       .filter((l) => !l.trimStart().startsWith("#"))

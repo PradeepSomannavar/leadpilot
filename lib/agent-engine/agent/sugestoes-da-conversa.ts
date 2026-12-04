@@ -1,9 +1,6 @@
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 
-/**
- * Uma sugestão de resposta já gravada em `ai_reply_drafts`, com o estado que
- * o painel de revisão deve realmente mostrar.
- */
+
 export type SugestaoDaConversa = {
   id: string;
   revision: string;
@@ -17,10 +14,7 @@ export type SugestaoDaConversa = {
   status: string;
 };
 
-/**
- * As cinco sugestões mais recentes de uma conversa, da mais recente para a
- * mais antiga, com o estado **recalculado** no momento da leitura.
- */
+
 export async function listarSugestoesDaConversa(
   db: Queryable,
   organizationId: string,

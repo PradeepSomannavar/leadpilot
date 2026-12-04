@@ -8,7 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA =
+const EVIDENCE =
   process.env.E2E_EVIDENCIA ?? path.join(process.cwd(), "evidence/importar-leads");
 
 interface Creds {
@@ -41,13 +41,12 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-// Sufixo único por execução — o banco de e2e é compartilhado entre frentes.
-const SUFIXO = `${Date.now()}`.slice(-7);
-const NOME_DO_NEGOCIO = `Importado E2E ${SUFIXO}`;
+const SUFFIX = `${Date.now()}`.slice(-7);
+const NAME_OF_DEAL = `Importado E2E ${SUFFIX}`;
 
-async function captura(page: Page, nome: string): Promise<void> {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true });
+async function capture(page: Page, name: string): Promise<void> {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  await page.screenshot({ path: path.join(EVIDENCE, `${name}.png`), fullPage: true });
 }
 
 async function login(page: Page, email: string): Promise<void> {
@@ -58,7 +57,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app\//);
 }
 
-test("importa uma planilha sem escolher etapa (não há esse seletor) e o negócio nasce na primeira etapa do funil", async ({
+test("import a spreadsheet without choosing a stage (there is no such selector) and the business is born in the first stage of the funnel", async ({
   page,
 }) => {
   await login(page, creds.users.agent!.email);
@@ -66,84 +65,77 @@ test("importa uma planilha sem escolher etapa (não há esse seletor) e o negóc
 
   await page.getByTestId("abrir-importar-leads").click();
 
-  const dialogo = page.getByRole("dialog", { name: "Import leads from a spreadsheet" });
-  await expect(dialogo).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Import leads from a spreadsheet" });
+  await expect(dialog).toBeVisible();
 
-  // ⚠️ NÃO há campo de etapa nesta tela — só o de funil. O form real do
-  // produto nunca manda `stage_id`; é exatamente o que este spec reproduz.
-  await expect(dialogo.getByLabel("Destination pipeline")).toBeVisible();
-  await expect(dialogo.getByText(/há escolha de etapa|escolha de etapa/i)).toHaveCount(0);
+  await expect(dialog.getByLabel("Destination pipeline")).toBeVisible();
+  await expect(dialog.getByText(/há escolha de etapa|escolha de etapa/i)).toHaveCount(0);
 
-  const csv = `nome\n${NOME_DO_NEGOCIO}\n`;
-  await dialogo.getByTestId("arquivo-de-leads").setInputFiles({
+  const csv = `nome\n${NAME_OF_DEAL}\n`;
+  await dialog.getByTestId("arquivo-de-leads").setInputFiles({
     name: "leads.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(csv, "utf8"),
   });
 
-  // A confirmação NA TELA: nem toast (some em 4s) nem exceção não tratada.
-  await expect(dialogo.getByRole("alert")).toHaveCount(0);
-  const resumo = dialogo.getByTestId("resumo-da-importacao");
-  await expect(resumo).toBeVisible({ timeout: 15_000 });
-  await expect(resumo).toContainText("1");
-  await expect(resumo).toContainText("leads created");
-  await captura(page, "resumo-da-importacao");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  const summary = dialog.getByTestId("resumo-da-importacao");
+  await expect(summary).toBeVisible({ timeout: 15_000 });
+  await expect(summary).toContainText("1");
+  await expect(summary).toContainText("leads created");
+  await capture(page, "resumo-da-importacao");
 
-  // A confirmação no BANCO, relida — não o que o toast prometeu.
-  const { data: negocio, error } = await admin
+  const { data: deal, error } = await admin
     .from("crm_leads")
     .select("id, pipeline_id, stage_id")
     .eq("organization_id", creds.org_id)
-    .eq("title", NOME_DO_NEGOCIO)
+    .eq("title", NAME_OF_DEAL)
     .single();
   expect(error).toBeNull();
-  expect(negocio?.pipeline_id).toBe(creds.kanban!.pipeline_id);
-  expect(negocio?.stage_id).toBe(creds.kanban!.stage_id);
+  expect(deal?.pipeline_id).toBe(creds.kanban!.pipeline_id);
+  expect(deal?.stage_id).toBe(creds.kanban!.stage_id);
 
-  // E o card aparece no board, na coluna certa — reload, não confiar no DOM
-  // que a própria ação acabou de escrever.
   await page.goto(`/app/pipelines/${creds.kanban!.pipeline_id}`);
-  await expect(page.getByText(NOME_DO_NEGOCIO)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(NAME_OF_DEAL)).toBeVisible({ timeout: 15_000 });
 });
 
 
-test("CNPJ informado inválido falha pela API antes de criar empresa, pessoa ou contato", async ({ page }) => {
+test("Invalid CNPJ entered fails via API before creating company, person or contact", async ({ page }) => {
   await login(page, creds.users.manager!.email);
   const flag = "MODULO_CRM_B2B";
-  const anterior = await admin.from("platform_config").select("valor").eq("chave", flag).maybeSingle();
-  expect(anterior.error).toBeNull();
+  const previous = await admin.from("platform_config").select("valor").eq("chave", flag).maybeSingle();
+  expect(previous.error).toBeNull();
   expect((await admin.from("platform_config").upsert({ chave: flag, valor: "ligado" }, { onConflict: "chave" })).error).toBeNull();
-  const nome = `CNPJ inválido lote ${SUFIXO}`;
-  const pessoa = `Pessoa recusada ${SUFIXO}`;
+  const name = `CNPJ inválido lote ${SUFFIX}`;
+  const person = `Pessoa recusada ${SUFFIX}`;
   let batchId: string | undefined;
   try {
-    // Ambas as linhas têm dados para writes posteriores; sem a guarda virariam empresa por nome.
-    const resposta = await page.request.post("/api/v1/imports", { multipart: {
+    const response = await page.request.post("/api/v1/imports", { multipart: {
       file: { name: "cnpj-invalido.csv", mimeType: "text/csv", buffer: Buffer.from(
-        `Empresa,CNPJ,Pessoa,Telefone\n${nome},11.222.333/0001-00,${pessoa},+5511999017101\n${nome},22.222.222/0001-00,${pessoa},+5511999017102\n`,
+        `Empresa,CNPJ,Pessoa,Telefone\n${name},11.222.333/0001-00,${person},+5511999017101\n${name},22.222.222/0001-00,${person},+5511999017102\n`,
       ) },
       mapping: JSON.stringify({ company_name: "Business", cnpj: "CNPJ", person_name: "Person", phone: "Phone" }),
       enrich: "false",
     } });
-    expect(resposta.status()).toBe(201);
-    const { data } = (await resposta.json()) as { data: { batch_id: string; failed_rows: number; successful_rows: number } };
-    batchId = data.batch_id;
-    expect(data.failed_rows).toBe(2);
-    expect(data.successful_rows).toBe(0);
-    for (const [tabela, coluna, valor] of [["companies", "trade_name", nome], ["people", "full_name", pessoa], ["contacts", "name", pessoa]]) {
-      const lido = await admin.from(tabela!).select("id", { count: "exact", head: true }).eq("organization_id", creds.org_id).eq(coluna!, valor!);
-      expect(lido.error).toBeNull();
-      expect(lido.count).toBe(0);
+    expect(response.status()).toBe(201);
+    const { data: date } = (await response.json()) as { data: { batch_id: string; failed_rows: number; successful_rows: number } };
+    batchId = date.batch_id;
+    expect(date.failed_rows).toBe(2);
+    expect(date.successful_rows).toBe(0);
+    for (const [table, column, value] of [["companies", "trade_name", name], ["people", "full_name", person], ["contacts", "name", person]]) {
+      const read = await admin.from(table!).select("id", { count: "exact", head: true }).eq("organization_id", creds.org_id).eq(column!, value!);
+      expect(read.error).toBeNull();
+      expect(read.count).toBe(0);
     }
-    const linhas = await admin.from("import_rows").select("status,error").eq("organization_id", creds.org_id).eq("batch_id", batchId);
-    expect(linhas.error).toBeNull();
-    expect(linhas.data).toHaveLength(2);
-    expect(linhas.data?.every((r) => r.status === "failed" && r.error ===
+    const rows = await admin.from("import_rows").select("status,error").eq("organization_id", creds.org_id).eq("batch_id", batchId);
+    expect(rows.error).toBeNull();
+    expect(rows.data).toHaveLength(2);
+    expect(rows.data?.every((r) => r.status === "failed" && r.error ===
           "CNPJ inválido: confira as 12 posições (dígitos ou letras) e os 2 dígitos verificadores.")).toBe(true);
   } finally {
     if (batchId) expect((await admin.from("import_batches").delete().eq("id", batchId).eq("organization_id", creds.org_id)).error).toBeNull();
-    const restaurado = anterior.data
-      ? await admin.from("platform_config").update({ valor: anterior.data.valor }).eq("chave", flag)
+    const restaurado = previous.data
+      ? await admin.from("platform_config").update({ valor: previous.data.valor }).eq("chave", flag)
       : await admin.from("platform_config").delete().eq("chave", flag);
     expect(restaurado.error).toBeNull();
   }

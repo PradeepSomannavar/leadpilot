@@ -6,31 +6,28 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
 const ORG = "00000000-0000-4000-8000-0000000005aa";
-const CONTATO = "c0000000-0000-4000-8000-000000000001";
-const CONVERSA = "cv-1";
+const CONTACT = "c0000000-0000-4000-8000-000000000001";
+const CONVERSATION = "cv-1";
 const MARIA = "d0000000-0000-4000-8000-00000000000a";
 
-/** O papel da sessão muda por caso: `manager` (define) / `agent` / `viewer`. */
-const cenario = vi.hoisted(() => ({
+const scenario = vi.hoisted(() => ({
   papel: "manager" as string,
   get: vi.fn(),
   patch: vi.fn(),
 }));
 
-// A seção de tarefas do painel (#4630) aparece em toda conversa com contato e tem
-// testes próprios (tarefa-da-demanda-no-inbox, tarefas-da-demanda-no-painel).
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
-    user: { id: "u-eu", role: cenario.papel, support: null, is_platform_admin: false },
-    activeOrg: { orgId: "00000000-0000-4000-8000-0000000005aa", name: "Org", role: cenario.papel },
+    user: { id: "u-eu", role: scenario.papel, support: null, is_platform_admin: false },
+    activeOrg: { orgId: "00000000-0000-4000-8000-0000000005aa", name: "Org", role: scenario.papel },
   }),
   usePermission: () => true,
 }));
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
-    get: (...args: unknown[]) => cenario.get(...args),
-    patch: (...args: unknown[]) => cenario.patch(...args),
+    get: (...args: unknown[]) => scenario.get(...args),
+    patch: (...args: unknown[]) => scenario.patch(...args),
     post: vi.fn(),
   },
 }));
@@ -41,7 +38,6 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() } }));
-// As irmãs do painel não são o alvo e trazem fetch próprio: ficam de fora da conta.
 vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({
   useDefaultPipeline: () => ({ data: null, isError: false, isLoading: false }),
 }));
@@ -59,10 +55,10 @@ vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: (
 
 import { CRMSidePanel } from "./CRMSidePanel";
 
-const conversa = {
-  id: CONVERSA,
+const conversationLocal = {
+  id: CONVERSATION,
   organization_id: ORG,
-  contact_id: CONTATO,
+  contact_id: CONTACT,
   channel_session_id: "cs-1",
   status: "open",
   tags: [],
@@ -74,7 +70,7 @@ const conversa = {
   unread_count_for_assignee: 0,
   channel_sessions: null,
   contacts: {
-    id: CONTATO,
+    id: CONTACT,
     display_name: "Fulana",
     name: null,
     phone_number: "5511999",
@@ -83,154 +79,144 @@ const conversa = {
   },
 } as unknown as ConversationWithContact;
 
-const resumo = {
+const summary = {
   data: { leads: [], orders: [], activities: [], demandas: [], fatos: [], historico: [] },
 };
 
-/** Os membros vêm da MESMA lista da ficha (`/team/assignable`). */
-const MEMBROS = { data: [{ user_id: MARIA, role: "agent", full_name: "Maria Vendas" }] };
+const MEMBERS = { data: [{ user_id: MARIA, role: "agent", full_name: "Maria Vendas" }] };
 
-let donoNaCarteira: string | null = MARIA;
-let falhaDeLeitura = false;
-let possoAlterar = true;
+let ownerInPortfolio: string | null = MARIA;
+let failureOfRead = false;
+let canChange = true;
 
-cenario.get.mockImplementation(async (url?: string) => {
-  const bruto = url ?? "";
-  if (bruto.includes("/carteira")) {
-    if (falhaDeLeitura) throw new Error("rede fora");
+scenario.get.mockImplementation(async (url?: string) => {
+  const raw = url ?? "";
+  if (raw.includes("/carteira")) {
+    if (failureOfRead) throw new Error("rede fora");
     return {
       data: {
-        contact_id: CONTATO,
-        dono_user_id: donoNaCarteira,
+        contact_id: CONTACT,
+        dono_user_id: ownerInPortfolio,
         qualificado: true,
-        pode_alterar: possoAlterar,
+        pode_alterar: canChange,
       },
     };
   }
-  if (bruto.includes("team/assignable")) return MEMBROS;
-  if (bruto.includes("crm-summary")) return resumo;
+  if (raw.includes("team/assignable")) return MEMBERS;
+  if (raw.includes("crm-summary")) return summary;
   return { data: [] };
 });
-cenario.patch.mockImplementation(async () => ({ data: { contact_id: CONTATO, carteira_user_id: MARIA } }));
+scenario.patch.mockImplementation(async () => ({ data: { contact_id: CONTACT, carteira_user_id: MARIA } }));
 
 beforeEach(() => {
-  cenario.papel = "manager";
-  cenario.get.mockClear();
-  cenario.patch.mockClear();
-  donoNaCarteira = MARIA;
-  falhaDeLeitura = false;
-  possoAlterar = true;
+  scenario.papel = "manager";
+  scenario.get.mockClear();
+  scenario.patch.mockClear();
+  ownerInPortfolio = MARIA;
+  failureOfRead = false;
+  canChange = true;
 });
 
-function montar() {
+function mount() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <CRMSidePanel conversation={conversa} />
+      <CRMSidePanel conversation={conversationLocal} />
     </QueryClientProvider>,
   );
 }
 
-/** O bloco no painel — o `<section>` que o #3026 entrega. */
-const bloco = () => screen.getByTestId("inbox-bloco-carteira");
+const block = () => screen.getByTestId("inbox-bloco-carteira");
 
-const urlsPedidas = () => cenario.get.mock.calls.map((c) => String(c[0]));
+const urlsRequested = () => scenario.get.mock.calls.map((c) => String(c[0]));
 
-describe("#3026 — o bloco Carteira no painel do contato do Inbox", () => {
-  it("mostra o RESPONSÁVEL da carteira, pelo mesmo cartão da ficha", async () => {
-    montar();
+describe("#3026 — portfolio block in the Inbox contact panel", () => {
+  it("Shows the portfolio OWNER using the same card as the contact record", async () => {
+    mount();
 
-    // O bloco existe no painel (não só a faixa do cabeçalho) e traz o cartão.
-    const secao = await screen.findByTestId("inbox-bloco-carteira");
-    expect(within(secao).getByTestId("carteira-do-contato")).toBeInTheDocument();
-    // O NOME do dono — a pergunta que o atendente precisa responder.
+    const section = await screen.findByTestId("inbox-bloco-carteira");
+    expect(within(section).getByTestId("carteira-do-contato")).toBeInTheDocument();
     await waitFor(() =>
-      expect(within(secao).getByTestId("carteira-dono").textContent).toContain("Maria Vendas"),
+      expect(within(section).getByTestId("carteira-dono").textContent).toContain("Maria Vendas"),
     );
   });
 
-  it("contato sem dono: o bloco mostra o estado vazio, e nada é gravado sozinho", async () => {
-    donoNaCarteira = null;
-    montar();
+  it("An unowned contact shows empty state without writing anything automatically", async () => {
+    ownerInPortfolio = null;
+    mount();
 
-    const secao = await screen.findByTestId("inbox-bloco-carteira");
-    await waitFor(() => expect(within(secao).getByTestId("carteira-vazio")).toBeInTheDocument());
-    expect(within(secao).queryByTestId("carteira-dono")).toBeNull();
-    // Sem dono é o comportamento de hoje: nenhum backfill na abertura da tela.
-    expect(cenario.patch).not.toHaveBeenCalled();
+    const sectionLocal = await screen.findByTestId("inbox-bloco-carteira");
+    await waitFor(() => expect(within(sectionLocal).getByTestId("carteira-vazio")).toBeInTheDocument());
+    expect(within(sectionLocal).queryByTestId("carteira-dono")).toBeNull();
+    expect(scenario.patch).not.toHaveBeenCalled();
   });
 
-  it("CONTROLE: falha de leitura NÃO vira 'sem carteira'", async () => {
-    falhaDeLeitura = true;
-    montar();
+  it("CONTROL: read failure does NOT become an absent portfolio", async () => {
+    failureOfRead = true;
+    mount();
 
-    // A seção pode existir vazia — o que não pode existir é a AFIRMAÇÃO de
-    // ausência de dono em cima de um erro de leitura (defeito do #2591).
     await waitFor(() => expect(screen.queryByTestId("carteira-do-contato")).toBeNull());
     expect(screen.queryByTestId("carteira-vazio")).toBeNull();
     expect(screen.queryByTestId("carteira-dono")).toBeNull();
   });
 });
 
-describe("#3026 — definir a carteira pela MESMA porta da ficha", () => {
-  it("com permissão, o botão grava na rota da carteira (mesma porta, nada de rota nova)", async () => {
+describe("#3026 — set portfolio through the SAME record entry point", () => {
+  it("With permission, the button writes through the existing portfolio route, not a new one", async () => {
     const u = userEvent.setup();
-    montar();
+    mount();
 
-    const secao = await screen.findByTestId("inbox-bloco-carteira");
-    const seletor = (await within(secao).findByTestId("carteira-seletor")) as HTMLSelectElement;
-    // O seletor acompanha o dono atual depois do efeito de montagem.
-    await waitFor(() => expect(seletor.value).toBe(MARIA));
+    const sectionLocal2 = await screen.findByTestId("inbox-bloco-carteira");
+    const selector = (await within(sectionLocal2).findByTestId("carteira-seletor")) as HTMLSelectElement;
+    await waitFor(() => expect(selector.value).toBe(MARIA));
 
-    await u.selectOptions(seletor, "__sem_dono__");
-    const salvar = within(secao).getByTestId("carteira-salvar") as HTMLButtonElement;
-    await waitFor(() => expect(salvar.disabled).toBe(false));
-    await u.click(salvar);
+    await u.selectOptions(selector, "__sem_dono__");
+    const save = within(sectionLocal2).getByTestId("carteira-salvar") as HTMLButtonElement;
+    await waitFor(() => expect(save.disabled).toBe(false));
+    await u.click(save);
 
-    await waitFor(() => expect(cenario.patch).toHaveBeenCalledTimes(1));
-    // A PORTA: exatamente a mesma URL que `useDefinirCarteira` usa na ficha.
-    expect(cenario.patch.mock.calls[0]![0]).toBe(`/api/v1/contacts/${CONTATO}/carteira`);
-    expect(cenario.patch.mock.calls[0]![1]).toEqual({ dono_user_id: null, origem: "manual" });
+    await waitFor(() => expect(scenario.patch).toHaveBeenCalledTimes(1));
+    expect(scenario.patch.mock.calls[0]![0]).toBe(`/api/v1/contacts/${CONTACT}/carteira`);
+    expect(scenario.patch.mock.calls[0]![1]).toEqual({ dono_user_id: null, origem: "manual" });
   });
 
-  it("CONTROLE: 'agent' de FORA do cliente vê o bloco, sem o botão (`pode_alterar: false`)", async () => {
-    cenario.papel = "agent";
-    possoAlterar = false;
-    montar();
+  it("CONTROL: an 'agent' OUTSIDE the customer sees the block without a button (`pode_alterar: false`)", async () => {
+    scenario.papel = "agent";
+    canChange = false;
+    mount();
 
-    const secao = await screen.findByTestId("inbox-bloco-carteira");
-    await waitFor(() => expect(within(secao).getByTestId("carteira-dono")).toBeInTheDocument());
-    expect(within(secao).queryByTestId("carteira-seletor")).toBeNull();
-    expect(within(secao).queryByTestId("carteira-salvar")).toBeNull();
+    const sectionLocal3 = await screen.findByTestId("inbox-bloco-carteira");
+    await waitFor(() => expect(within(sectionLocal3).getByTestId("carteira-dono")).toBeInTheDocument());
+    expect(within(sectionLocal3).queryByTestId("carteira-seletor")).toBeNull();
+    expect(within(sectionLocal3).queryByTestId("carteira-salvar")).toBeNull();
   });
 
-  it("#3746 — 'agent' dono do cliente vê o seletor e grava pela mesma porta", async () => {
-    cenario.papel = "agent";
-    possoAlterar = true;
+  it("#3746 — an 'agent' owning the customer sees the selector and saves through the same entry point", async () => {
+    scenario.papel = "agent";
+    canChange = true;
     const u = userEvent.setup();
-    montar();
+    mount();
 
-    const secao = await screen.findByTestId("inbox-bloco-carteira");
-    const seletor = (await within(secao).findByTestId("carteira-seletor")) as HTMLSelectElement;
-    await waitFor(() => expect(seletor.value).toBe(MARIA));
+    const sectionLocal4 = await screen.findByTestId("inbox-bloco-carteira");
+    const selectorLocal = (await within(sectionLocal4).findByTestId("carteira-seletor")) as HTMLSelectElement;
+    await waitFor(() => expect(selectorLocal.value).toBe(MARIA));
 
-    await u.selectOptions(seletor, "__sem_dono__");
-    const salvar = within(secao).getByTestId("carteira-salvar") as HTMLButtonElement;
-    await waitFor(() => expect(salvar.disabled).toBe(false));
-    await u.click(salvar);
+    await u.selectOptions(selectorLocal, "__sem_dono__");
+    const saveLocal = within(sectionLocal4).getByTestId("carteira-salvar") as HTMLButtonElement;
+    await waitFor(() => expect(saveLocal.disabled).toBe(false));
+    await u.click(saveLocal);
 
-    await waitFor(() => expect(cenario.patch).toHaveBeenCalledTimes(1));
-    expect(cenario.patch.mock.calls[0]![0]).toBe(`/api/v1/contacts/${CONTATO}/carteira`);
+    await waitFor(() => expect(scenario.patch).toHaveBeenCalledTimes(1));
+    expect(scenario.patch.mock.calls[0]![0]).toBe(`/api/v1/contacts/${CONTACT}/carteira`);
   });
 
-  it("CONTROLE: 'viewer' não vê o bloco — o GET da carteira cobra agent+", async () => {
-    cenario.papel = "viewer";
-    montar();
+  it("CONTROL: a 'viewer' cannot see the block — portfolio GET requires agent+", async () => {
+    scenario.papel = "viewer";
+    mount();
 
     await screen.findByTestId("inbox-demandas");
     expect(screen.queryByTestId("inbox-bloco-carteira")).toBeNull();
     expect(screen.queryByTestId("carteira-do-contato")).toBeNull();
-    // Nada é pedido ao servidor: o bloco não oferece o que levaria 403.
-    expect(urlsPedidas().some((u) => u.includes("/carteira"))).toBe(false);
+    expect(urlsRequested().some((u) => u.includes("/carteira"))).toBe(false);
   });
 });

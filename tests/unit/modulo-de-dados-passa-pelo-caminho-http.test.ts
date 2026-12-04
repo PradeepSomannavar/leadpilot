@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { checkCompatibility, parseManifest } from "@/lib/extensions/manifest";
 import { portasLegiveis } from "@/lib/extensions/portas-legiveis";
 
-/** Um pacote de dados mínimo, como um módulo de nicho o publicaria. */
-function pacoteDeDados() {
+
+function packageOfData() {
   return {
     format_version: 1,
     profile: "data",
@@ -40,40 +40,40 @@ function pacoteDeDados() {
   };
 }
 
-const bytes = (valor: unknown) => new TextEncoder().encode(JSON.stringify(valor));
+const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 
-describe("o caminho HTTP aceita o pacote de dados que o banco aceita", () => {
-  it("o parser do serviço faz parse de um pacote `data` em vez de recusá-lo", () => {
-    const pacote = pacoteDeDados();
-    expect(() => parseManifest(bytes(pacote))).not.toThrow();
-    expect(parseManifest(bytes(pacote)).profile).toBe("data");
+describe("the HTTP path accepts the data packet that the bank accepts", () => {
+  it("the service's parser parses a `data` packet instead of refusing it", () => {
+    const packageValue = packageOfData();
+    expect(() => parseManifest(bytes(packageValue))).not.toThrow();
+    expect(parseManifest(bytes(packageValue)).profile).toBe("data");
   });
 
-  it("a conferência de compatibilidade não recusa o perfil `data` nem a concessão de dados próprios", () => {
-    const resultado = checkCompatibility({
+  it("the compatibility check does not reject the `data` profile nor the granting of its own data", () => {
+    const result = checkCompatibility({
       format_version: 1,
       profile: "data",
       host_api: { min: 2, max: 2 },
       dependencies: [],
       permissions: ["dados.proprios"],
     } as Parameters<typeof checkCompatibility>[0]);
-    expect(resultado).toMatchObject({ compatible: true });
+    expect(result).toMatchObject({ compatible: true });
   });
 
-  it("perfil desconhecido continua recusado: a lista é fechada, não um passe livre", () => {
-    const resultado = checkCompatibility({
+  it("unknown profile remains rejected: the list is closed, not a free pass", () => {
+    const result = checkCompatibility({
       format_version: 1,
       profile: "codigo",
       host_api: { min: 2, max: 2 },
       dependencies: [],
       permissions: ["dados.proprios"],
     } as unknown as Parameters<typeof checkCompatibility>[0]);
-    expect(resultado).toMatchObject({ compatible: false });
+    expect(result).toMatchObject({ compatible: false });
   });
 
-  it("o perfil declarativo não ganha folga nenhuma: `data` fora de `{mode:none}` é recusado", () => {
-    const declarativo = {
-      ...pacoteDeDados(),
+  it("the declarative profile does not get any slack: `data` outside of `{mode:none}` is rejected", () => {
+    const declarative = {
+      ...packageOfData(),
       profile: "declarative",
       permissions: ["navigation.tasks"],
       contributions: {
@@ -89,25 +89,25 @@ describe("o caminho HTTP aceita o pacote de dados que o banco aceita", () => {
         ],
       },
     };
-    expect(() => parseManifest(bytes(declarativo))).toThrow();
+    expect(() => parseManifest(bytes(declarative))).toThrow();
   });
 });
 
-describe("a tela de consentimento diz que o módulo GUARDA informação", () => {
-  it("a concessão de dados próprios aparece como guardar, não como abrir", () => {
-    const frase = portasLegiveis(["dados.proprios"]);
-    expect(frase).toMatch(/Stores its own records in this installation; doesn't read your data\./i);
-    expect(frase).not.toMatch(/^Abre/);
+describe("the consent screen says that the module SAVES information", () => {
+  it("granting own data appears as saving, not as opening", () => {
+    const phrase = portasLegiveis(["dados.proprios"]);
+    expect(phrase).toMatch(/Stores its own records in this installation; doesn't read your data\./i);
+    expect(phrase).not.toMatch(/^Abre/);
   });
 
-  it("com porta de navegação E dados, a frase diz as duas coisas", () => {
-    const frase = portasLegiveis(["navigation.inbox", "dados.proprios"]);
-    expect(frase).toMatch(/Conversations/);
-    expect(frase).toMatch(/Opens Conversations and stores its own records in this installation; doesn't read your data\./i);
+  it("with navigation port AND data, the phrase says both", () => {
+    const phrase = portasLegiveis(["navigation.inbox", "dados.proprios"]);
+    expect(phrase).toMatch(/Conversations/);
+    expect(phrase).toMatch(/Opens Conversations and stores its own records in this installation; doesn't read your data\./i);
   });
 
-  it("só navegação continua com a frase de sempre, sem mencionar guardar", () => {
-    const frase = portasLegiveis(["navigation.inbox"]);
-    expect(frase).toBe("Opens Conversations; doesn't read your data.");
+  it("navigation only continues with the usual phrase, without mentioning saving", () => {
+    const phrase = portasLegiveis(["navigation.inbox"]);
+    expect(phrase).toBe("Opens Conversations; doesn't read your data.");
   });
 });

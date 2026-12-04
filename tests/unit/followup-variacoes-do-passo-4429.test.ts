@@ -11,12 +11,12 @@ vi.mock("@/lib/agent-engine/guardrails/before-send", () => ({ runBeforeSend: vi.
 vi.mock("@/lib/agent-engine/agent/human-handoff", () => ({ isLeadInHandoff: vi.fn(async () => false) }));
 
 const BODY = "Oi {{primeiro_nome}}, separamos uma condição especial para você.";
-const VARIACOES = [
+const VARIATIONS = [
   "{{primeiro_nome}}, separei uma condição especial e queria te contar.",
   "Falei com o time e reservei uma condição especial para você, {{primeiro_nome}}.",
 ];
 
-function grafo(config: Record<string, unknown>): FlowGraph {
+function graph(config: Record<string, unknown>): FlowGraph {
   return {
     nodes: [{ id: "action-1", type: "action", config }],
     edges: [],
@@ -47,9 +47,9 @@ function enrollment(contactId: string): EnrollmentRow {
   };
 }
 
-/** O histórico do que JÁ SAIU nesta inscrição: um `action_sent` por mensagem enviada. */
-function eventos(envios: number): EnrollmentEventRef[] {
-  return Array.from({ length: envios }, (_, i) => ({
+
+function events(sends: number): EnrollmentEventRef[] {
+  return Array.from({ length: sends }, (_, i) => ({
     node_id: "action-0",
     idempotency_key: `action-0:${i}`,
     event_type: "action_sent",
@@ -57,23 +57,23 @@ function eventos(envios: number): EnrollmentEventRef[] {
   }));
 }
 
-const CONTEXTO = {
+const CONTEXT = {
   contact: { name: "Ana Souza" },
   lead: { custom_fields: {} },
 };
 
-/** Enfileira o passo e devolve o `fixed_body` — o texto que os DOIS caminhos de envio mandam. */
-async function textoDoPasso(
+
+async function textDoStep(
   config: Record<string, unknown>,
-  envios: number,
+  sends: number,
   contactId = "contact-1",
 ): Promise<string> {
   const payloads: Array<Record<string, unknown>> = [];
   const db = {
-    loadFlowGraph: vi.fn(async () => grafo(config)),
+    loadFlowGraph: vi.fn(async () => graph(config)),
     loadLeadFacts: vi.fn(async () => ({ lead_stage: null, tags: [] })),
-    loadRenderContext: vi.fn(async () => CONTEXTO),
-    loadEnrollmentEvents: vi.fn(async () => eventos(envios)),
+    loadRenderContext: vi.fn(async () => CONTEXT),
+    loadEnrollmentEvents: vi.fn(async () => events(sends)),
     loadLastInboundBody: vi.fn(async () => null),
     loadFlowPointerName: vi.fn(async () => null),
     insertEnrollmentEvent: vi.fn(async () => ({ inserted: true })),
@@ -93,55 +93,55 @@ async function textoDoPasso(
   return body as string;
 }
 
-describe("#4429 — variações no passo de mensagem do follow-up", () => {
-  const passo = { mode: "text", body: BODY, variacoes: VARIACOES };
+describe("#4429 — variations on the follow-up message step", () => {
+  const step = { mode: "text", body: BODY, variacoes: VARIATIONS };
 
-  it("⭐ envios SEGUIDOS do mesmo passo não repetem a mesma redação", async () => {
-    const primeiro = await textoDoPasso(passo, 0);
-    const segundo = await textoDoPasso(passo, 1);
-    const terceiro = await textoDoPasso(passo, 2);
+  it("⭐ SECOND submissions of the same step do not repeat the same wording", async () => {
+    const first = await textDoStep(step, 0);
+    const second = await textDoStep(step, 1);
+    const third = await textDoStep(step, 2);
 
-    expect(segundo).not.toBe(primeiro);
-    expect(terceiro).not.toBe(segundo);
-    expect(terceiro).not.toBe(primeiro);
+    expect(second).not.toBe(first);
+    expect(third).not.toBe(second);
+    expect(third).not.toBe(first);
   });
 
-  it("⭐ a rotação passa por TODAS as redações — não é alternância de duas", async () => {
-    const vistos = new Set<string>();
-    for (let envios = 0; envios < 6; envios++) vistos.add(await textoDoPasso(passo, envios));
+  it("⭐ the rotation goes through ALL newsrooms — it is not an alternation of two", async () => {
+    const seen = new Set<string>();
+    for (let sends = 0; sends < 6; sends++) seen.add(await textDoStep(step, sends));
 
-    expect(vistos.size).toBe(3);
+    expect(seen.size).toBe(3);
   });
 
-  it("as redações saem RENDERIZADAS: o `{{primeiro_nome}}` vira o nome em todas", async () => {
-    for (let envios = 0; envios < 3; envios++) {
-      const texto = await textoDoPasso(passo, envios);
-      expect(texto).toContain("Ana");
-      expect(texto).not.toContain("{{");
+  it("the essays are RENDERED: `{{primeiro_nome}}` becomes the name in all", async () => {
+    for (let sends = 0; sends < 3; sends++) {
+      const text = await textDoStep(step, sends);
+      expect(text).toContain("Ana");
+      expect(text).not.toContain("{{");
     }
   });
 
-  it("⭐ o mesmo estado devolve a MESMA redação — re-tentar um job não troca a frase", async () => {
-    for (let envios = 0; envios < 3; envios++) {
-      expect(await textoDoPasso(passo, envios)).toBe(await textoDoPasso(passo, envios));
+  it("⭐ the same state returns the SAME wording — retrying a job does not change the sentence", async () => {
+    for (let sends = 0; sends < 3; sends++) {
+      expect(await textDoStep(step, sends)).toBe(await textDoStep(step, sends));
     }
   });
 
-  it("⭐ RETROCOMPATÍVEL: passo com texto único sai exatamente como hoje", async () => {
-    expect(await textoDoPasso({ mode: "text", body: BODY }, 0)).toBe(
+  it("⭐ BACKWARDS COMPATIBLE: single text step looks exactly like today", async () => {
+    expect(await textDoStep({ mode: "text", body: BODY }, 0)).toBe(
       "Oi Ana, separamos uma condição especial para você.",
     );
-    // E o mesmo texto, com histórico de envios, também não muda: sem variação não
-    // existe rotação para girar.
-    expect(await textoDoPasso({ mode: "text", body: BODY }, 5)).toBe(
+
+
+    expect(await textDoStep({ mode: "text", body: BODY }, 5)).toBe(
       "Oi Ana, separamos uma condição especial para você.",
     );
   });
 
-  it("contatos diferentes não começam todos na mesma redação", async () => {
-    const primeiras = new Set<string>();
-    for (let i = 0; i < 9; i++) primeiras.add(await textoDoPasso(passo, 0, `contact-${i}`));
+  it("Different contacts do not all start in the same essay", async () => {
+    const firstLocal = new Set<string>();
+    for (let i = 0; i < 9; i++) firstLocal.add(await textDoStep(step, 0, `contact-${i}`));
 
-    expect(primeiras.size).toBeGreaterThan(1);
+    expect(firstLocal.size).toBeGreaterThan(1);
   });
 });

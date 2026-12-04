@@ -7,19 +7,19 @@ import { lerOrdemLembrada } from "@/lib/plataformas-de-anuncio/meta/ordem-lembra
 import { ORDEM_PADRAO } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
 import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
-const CHAVE = "meta-ads:ordem-das-campanhas:v1";
+const KEY = "meta-ads:ordem-das-campanhas:v1";
 
-function linha(campanhaId: string, criadaEm: string, veiculacao = "ACTIVE"): LinhaDeCampanha {
+function row(campaignId: string, createdIn: string, placement = "ACTIVE"): LinhaDeCampanha {
   return {
-    campanhaId,
-    nome: campanhaId,
+    campanhaId: campaignId,
+    nome: campaignId,
     status: "ACTIVE",
-    veiculacao,
+    veiculacao: placement,
     objetivo: "OUTCOME_LEADS",
-    criadaEm,
-    iniciadaEm: criadaEm,
+    criadaEm: createdIn,
+    iniciadaEm: createdIn,
     resultado: { valor: null, custoPorResultado: null, indicador: null },
     gasto: 10,
     impressoes: 100,
@@ -34,12 +34,12 @@ function linha(campanhaId: string, criadaEm: string, veiculacao = "ACTIVE"): Lin
   };
 }
 
-const LINHAS = [
-  linha("Captação: janeiro", "2024-01-09T11:00:00+0000", "PAUSED"),
-  linha("Engajamento: Astra Mídia", "2026-08-14T09:31:10+0000"),
+const ROWS = [
+  row("Captação: janeiro", "2024-01-09T11:00:00+0000", "PAUSED"),
+  row("Engajamento: Astra Mídia", "2026-08-14T09:31:10+0000"),
 ];
 
-function seletor(): HTMLSelectElement {
+function selector(): HTMLSelectElement {
   return screen.getByLabelText("Sort by") as HTMLSelectElement;
 }
 
@@ -53,34 +53,34 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe("a ordenação escolhida é lembrada", () => {
-  it("escolher `Ativas primeiro`, desmontar e montar de novo mantém a escolha", () => {
-    const primeira = render(<TabelaDeCampanhas linhas={LINHAS} moeda="BRL" />);
-    fireEvent.change(seletor(), { target: { value: "status" } });
-    expect(seletor().value).toBe("status");
-    primeira.unmount();
+describe("the chosen ordering is remembered", () => {
+  it("choose `Ativas primeiro`, disassembling and reassembling keeps the choice", () => {
+    const first = render(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+    fireEvent.change(selector(), { target: { value: "status" } });
+    expect(selector().value).toBe("status");
+    first.unmount();
 
-    render(<TabelaDeCampanhas linhas={LINHAS} moeda="BRL" />);
-    expect(seletor().value).toBe("status");
+    render(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+    expect(selector().value).toBe("status");
   });
 
-  it("sem nada salvo, abre na ordem padrão", () => {
-    render(<TabelaDeCampanhas linhas={LINHAS} moeda="BRL" />);
-    expect(seletor().value).toBe("mais_recentes");
-    // Nada escolhido, nada gravado: a primeira visita não escreve preferência.
-    expect(window.localStorage.getItem(CHAVE)).toBeNull();
+  it("without anything saved, opens in the default order", () => {
+    render(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+    expect(selector().value).toBe("mais_recentes");
+
+    expect(window.localStorage.getItem(KEY)).toBeNull();
   });
 
-  it("valor desconhecido ou corrompido no storage cai na ordem padrão", () => {
+  it("unknown or corrupt value in storage falls into default order", () => {
     for (const lixo of ["mais_urgentes", "", "{", "null"]) {
-      window.localStorage.setItem(CHAVE, lixo);
-      const vista = render(<TabelaDeCampanhas linhas={LINHAS} moeda="BRL" />);
-      expect(seletor().value, `valor salvo: ${JSON.stringify(lixo)}`).toBe("mais_recentes");
-      vista.unmount();
+      window.localStorage.setItem(KEY, lixo);
+      const view = render(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+      expect(selector().value, `valor salvo: ${JSON.stringify(lixo)}`).toBe("mais_recentes");
+      view.unmount();
     }
   });
 
-  it("storage que lança não quebra a tela: a troca vale na sessão", () => {
+  it("storage that launches does not break the screen: the exchange is valid in the session", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("SecurityError");
     });
@@ -88,48 +88,48 @@ describe("a ordenação escolhida é lembrada", () => {
       throw new Error("QuotaExceededError");
     });
 
-    render(<TabelaDeCampanhas linhas={LINHAS} moeda="BRL" />);
-    expect(seletor().value).toBe("mais_recentes");
+    render(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
+    expect(selector().value).toBe("mais_recentes");
 
-    fireEvent.change(seletor(), { target: { value: "mais_antigas" } });
-    expect(seletor().value).toBe("mais_antigas");
+    fireEvent.change(selector(), { target: { value: "mais_antigas" } });
+    expect(selector().value).toBe("mais_antigas");
   });
 
-  it("o primeiro render é o do servidor: ORDEM_PADRAO, sem tocar o storage", () => {
-    // Há uma preferência salva — e mesmo assim o HTML servido nasce no padrão.
-    window.localStorage.setItem(CHAVE, "status");
-    const obter = vi.spyOn(Storage.prototype, "getItem");
+  it("the first render is that of the server: ORDEM_PADRAO, without touching the storage", () => {
 
-    const html = renderToStaticMarkup(<TabelaDeCampanhas linhas={LINHAS} moeda="BRL" />);
+    window.localStorage.setItem(KEY, "status");
+    const getValue = vi.spyOn(Storage.prototype, "getItem");
+
+    const html = renderToStaticMarkup(<TabelaDeCampanhas linhas={ROWS} moeda="BRL" />);
 
     expect(html).toContain('<option value="mais_recentes" selected=""');
     expect(html).not.toContain('<option value="status" selected=""');
-    // Ler no inicializador do `useState` faria o HTML do servidor divergir do
-    // primeiro render do cliente — e o storage só pode ser consultado depois.
-    expect(obter).not.toHaveBeenCalled();
+
+
+    expect(getValue).not.toHaveBeenCalled();
   });
 
-  it("o contrato da leitura cai no padrão em valor desconhecido, corrompido e storage que lança", () => {
+  it("the read contract falls into default in unknown value, corrupted and storage that throws", () => {
     const storage = window.localStorage;
     for (const lixo of ["mais_urgentes", "MAIS_RECENTES", "status ", "", "{", "null"]) {
-      storage.setItem(CHAVE, lixo);
+      storage.setItem(KEY, lixo);
       expect(lerOrdemLembrada(storage), `valor salvo: ${JSON.stringify(lixo)}`).toBe(
         ORDEM_PADRAO,
       );
     }
 
-    // A validação não pode ser "ignorar tudo": o critério conhecido continua valendo.
-    storage.setItem(CHAVE, "status");
+
+    storage.setItem(KEY, "status");
     expect(lerOrdemLembrada(storage)).toBe("status");
 
-    // Storage bloqueado na LEITURA (`SecurityError`) e a ausência de storage.
-    const bloqueado: Pick<Storage, "getItem" | "setItem"> = {
+
+    const blocked: Pick<Storage, "getItem" | "setItem"> = {
       getItem() {
         throw new Error("SecurityError");
       },
       setItem() {},
     };
-    expect(lerOrdemLembrada(bloqueado)).toBe(ORDEM_PADRAO);
+    expect(lerOrdemLembrada(blocked)).toBe(ORDEM_PADRAO);
     expect(lerOrdemLembrada(null)).toBe(ORDEM_PADRAO);
   });
 });

@@ -1,37 +1,29 @@
-/**
- * Semente do módulo "Uso e orçamento" (Agente de IA › Ver tudo em IA › Uso e
- * orçamento, /app/ai/usage): 30 dias da Bia atendendo, para a foto ter números.
- */
 import { type Contexto, conversaId, ha, semErro } from "../semear-demonstracao";
 
-const faixa = (bloco: string) =>
-  [`f1c0${bloco}-0000-4000-8000-000000000000`, `f1c0${bloco}-0000-4000-8000-999999999999`] as const;
-const idEm = (bloco: string, n: number) => `f1c0${bloco}-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const range = (block: string) =>
+  [`f1c0${block}-0000-4000-8000-000000000000`, `f1c0${block}-0000-4000-8000-999999999999`] as const;
+const idAt = (block: string, n: number) => `f1c0${block}-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const JOBS = "0200";
-const CHAMADAS = "0300";
-const EVENTOS = "0400";
-const DIA = 24 * 60;
+const CALLS = "0300";
+const EVENTS = "0400";
+const DAY = 24 * 60;
 
-/** US$ por milhão de tokens (lib/agent-engine/edge/llm/pricing.ts) → centavos. */
-const PRECO = {
+const PRICE = {
   "claude-sonnet-4-6": { entrada: 3, saida: 15, cache: 0.3 },
   "claude-haiku-4-5": { entrada: 1, saida: 5, cache: 0.1 },
 } as const;
-type Modelo = keyof typeof PRECO;
-// `entrada` já INCLUI o que veio do cache (a tela divide cache por entrada): só o resto paga o preço cheio
-const centavos = (m: Modelo, entrada: number, saida: number, cache: number) =>
-  Number((((entrada - cache) * PRECO[m].entrada + saida * PRECO[m].saida + cache * PRECO[m].cache) / 10_000).toFixed(4));
+type Template = keyof typeof PRICE;
+const cents = (m: Template, entry: number, output: number, cache: number) =>
+  Number((((entry - cache) * PRICE[m].entrada + output * PRICE[m].saida + cache * PRICE[m].cache) / 10_000).toFixed(4));
 
 export async function limpar(c: Contexto) {
   const { db, org } = c;
-  // chamadas antes dos jobs: `llm_calls.job_id` aponta para eles
-  const [c0, c1] = faixa(CHAMADAS);
+  const [c0, c1] = range(CALLS);
   semErro(await db.from("llm_calls").delete().eq("organization_id", org).gte("id", c0).lte("id", c1), "limpar chamadas do curso");
-  const [j0, j1] = faixa(JOBS);
+  const [j0, j1] = range(JOBS);
   semErro(await db.from("job_queue").delete().eq("organization_id", org).gte("id", j0).lte("id", j1), "limpar turnos do curso");
-  const [e0, e1] = faixa(EVENTOS);
+  const [e0, e1] = range(EVENTS);
   semErro(await db.from("event_log").delete().eq("organization_id", org).gte("id", e0).lte("id", e1), "limpar passagens do curso");
-  // a clínica não tem linha de orçamento de fábrica: o gatilho de `llm_calls` cria uma na primeira chamada
   semErro(await db.from("ai_budgets").delete().eq("organization_id", org), "limpar orçamento da clínica");
 }
 
@@ -39,37 +31,35 @@ export async function semear(c: Contexto) {
   await limpar(c);
 
   const jobs: Record<string, unknown>[] = [];
-  const chamadas: Record<string, unknown>[] = [];
-  let turno = 0;
+  const calls: Record<string, unknown>[] = [];
+  let shift = 0;
   for (let d = 29; d >= 0; d--) {
-    const dia = new Date(Date.parse(ha(d * DIA))).getUTCDay();
-    const fimDeSemana = dia === 0 || dia === 6;
-    const turnosNoDia = (fimDeSemana ? 9 : 22) + ((d * 7) % 5);
-    for (let k = 0; k < turnosNoDia; k++) {
-      turno++;
-      // de 31 em 31 minutos para trás: nunca no futuro, e o dia de hoje cabe em 15h
-      const em = ha(d * DIA + 20 + k * 31);
-      const job = idEm(JOBS, turno);
-      jobs.push({ id: job, organization_id: c.org, kind: "watchdog", status: "done", attempts: 1, run_after: em, created_at: em });
+    const day = new Date(Date.parse(ha(d * DAY))).getUTCDay();
+    const weekend = day === 0 || day === 6;
+    const shiftsInDay = (weekend ? 9 : 22) + ((d * 7) % 5);
+    for (let k = 0; k < shiftsInDay; k++) {
+      shift++;
+      const at = ha(d * DAY + 20 + k * 31);
+      const job = idAt(JOBS, shift);
+      jobs.push({ id: job, organization_id: c.org, kind: "watchdog", status: "done", attempts: 1, run_after: at, created_at: at });
 
-      const v = (turno * 37) % 100;
-      const conversa = { entrada: 6_000 + v * 23, saida: 180 + ((turno * 13) % 200), cache: 4_200 + v * 14 };
-      const partes: Array<{ purpose: string; modelo: Modelo; entrada: number; saida: number; cache: number; ms: number; doAgente?: true }> = [
-        { purpose: "agent_turn", modelo: "claude-sonnet-4-6", ...conversa, ms: 2_600 + v * 26, doAgente: true },
+      const v = (shift * 37) % 100;
+      const conversation = { entrada: 6_000 + v * 23, saida: 180 + ((shift * 13) % 200), cache: 4_200 + v * 14 };
+      const parts: Array<{ purpose: string; modelo: Template; entrada: number; saida: number; cache: number; ms: number; doAgente?: true }> = [
+        { purpose: "agent_turn", modelo: "claude-sonnet-4-6", ...conversation, ms: 2_600 + v * 26, doAgente: true },
         { purpose: "sentiment_classify", modelo: "claude-haiku-4-5", entrada: 520 + v * 2, saida: 18, cache: 0, ms: 420 + v * 4 },
       ];
-      if (turno % 3 === 0) {
-        partes.push({ purpose: "stage_classifier", modelo: "claude-haiku-4-5", entrada: 1_300 + v * 3, saida: 30, cache: 0, ms: 610 + v * 5 });
+      if (shift % 3 === 0) {
+        parts.push({ purpose: "stage_classifier", modelo: "claude-haiku-4-5", entrada: 1_300 + v * 3, saida: 30, cache: 0, ms: 610 + v * 5 });
       }
-      if (turno % 5 === 0) {
-        partes.push({ purpose: "checkpoint", modelo: "claude-haiku-4-5", entrada: 2_400 + v * 6, saida: 190, cache: 0, ms: 1_100 + v * 8 });
+      if (shift % 5 === 0) {
+        parts.push({ purpose: "checkpoint", modelo: "claude-haiku-4-5", entrada: 2_400 + v * 6, saida: 190, cache: 0, ms: 1_100 + v * 8 });
       }
-      for (const p of partes) {
-        chamadas.push({
-          id: idEm(CHAMADAS, chamadas.length + 1),
+      for (const p of parts) {
+        calls.push({
+          id: idAt(CALLS, calls.length + 1),
           organization_id: c.org,
           job_id: job,
-          // o motor grava o agente só na chamada do turno; checkpoint e classificadores vão sem
           agent_id: p.doAgente ? c.agenteId : null,
           purpose: p.purpose,
           provider: "anthropic",
@@ -78,10 +68,10 @@ export async function semear(c: Contexto) {
           output_tokens: p.saida,
           cache_read_tokens: p.cache,
           cache_write_tokens: 0,
-          cost_cents: centavos(p.modelo, p.entrada, p.saida, p.cache),
+          cost_cents: cents(p.modelo, p.entrada, p.saida, p.cache),
           latency_ms: p.ms,
           status: "ok",
-          created_at: em,
+          created_at: at,
         });
       }
     }
@@ -90,18 +80,17 @@ export async function semear(c: Contexto) {
   for (let i = 0; i < jobs.length; i += 500) {
     semErro(await c.db.from("job_queue").insert(jobs.slice(i, i + 500)), "turnos da Bia");
   }
-  for (let i = 0; i < chamadas.length; i += 500) {
-    semErro(await c.db.from("llm_calls").insert(chamadas.slice(i, i + 500)), "chamadas de IA da Bia");
+  for (let i = 0; i < calls.length; i += 500) {
+    semErro(await c.db.from("llm_calls").insert(calls.slice(i, i + 500)), "chamadas de IA da Bia");
   }
 
-  // duas passagens para uma pessoa nas últimas horas, já tratadas
   semErro(
     await c.db.from("event_log").insert(
       [
         { n: 1, conversa: 6, em: ha(190) },
         { n: 2, conversa: 3, em: ha(75) },
       ].map((e) => ({
-        id: idEm(EVENTOS, e.n),
+        id: idAt(EVENTS, e.n),
         organization_id: c.org,
         event_type: "ai.handoff_triggered",
         entity_kind: "conversation",
@@ -115,7 +104,6 @@ export async function semear(c: Contexto) {
     "passagens para uma pessoa",
   );
 
-  // o teto do mês: avisar ao passar de 80% de US$ 15 (o gatilho de `llm_calls` já criou a linha)
   semErro(
     await c.db.from("ai_budgets").upsert(
       {

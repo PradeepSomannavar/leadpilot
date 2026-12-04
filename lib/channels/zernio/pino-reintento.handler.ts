@@ -1,4 +1,3 @@
-/** A BUSCA DAS COORDENADAS DE UM PINO que entrou só com o marcador. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
@@ -15,14 +14,14 @@ export const ESPERA_INICIAL_MS = 5_000;
 export const INTERVALO_MS = 2 * 60_000;
 export const DESISTE_APOS_MS = 15 * 60_000;
 
-const resultado = (status: HandlerResult["status"], detail?: string, retryAt?: number): HandlerResult => ({
+const result = (status: HandlerResult["status"], detail?: string, retryAt?: number): HandlerResult => ({
   consumer_key: CONSUMER_KEY,
   status,
   ...(detail ? { detail } : {}),
   ...(retryAt !== undefined ? { retry_at: new Date(retryAt).toISOString() } : {}),
 });
 
-function texto(v: unknown): string | null {
+function text(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v : null;
 }
 
@@ -30,17 +29,16 @@ export async function tratarNovaBuscaDoPino(
   row: EventRow,
   deps: { admin?: SupabaseClient; agora?: () => number } = {},
 ): Promise<HandlerResult> {
-  const agora = deps.agora?.() ?? Date.now();
-  // Sem a hora do evento não há relógio para o limite: uma tentativa só, sem reagendar.
-  const criadoEm = row.created_at ? Date.parse(row.created_at) : agora - DESISTE_APOS_MS;
-  if (agora - criadoEm < ESPERA_INICIAL_MS) return resultado("retry", "espera_inicial", criadoEm + ESPERA_INICIAL_MS);
+  const nowLocal = deps.agora?.() ?? Date.now();
+  const createdIn = row.created_at ? Date.parse(row.created_at) : nowLocal - DESISTE_APOS_MS;
+  if (nowLocal - createdIn < ESPERA_INICIAL_MS) return result("retry", "espera_inicial", createdIn + ESPERA_INICIAL_MS);
 
   const p = (row.payload ?? {}) as Record<string, unknown>;
-  const messageId = texto(p.message_id);
-  const accountId = texto(p.account_id);
-  const conversa = texto(p.provider_conversation_id);
-  const externalId = texto(p.external_id);
-  if (!messageId || !accountId || !conversa || !externalId) return resultado("skipped", "payload_incompleto");
+  const messageId = text(p.message_id);
+  const accountId = text(p.account_id);
+  const conversation = text(p.provider_conversation_id);
+  const externalId = text(p.external_id);
+  if (!messageId || !accountId || !conversation || !externalId) return result("skipped", "payload_incompleto");
 
   const admin = deps.admin ?? createAdminClient();
   // ⚠️ Service role: a organização vem do evento, nunca do payload.
@@ -50,42 +48,40 @@ export async function tratarNovaBuscaDoPino(
     .eq("organization_id", row.organization_id)
     .eq("id", messageId)
     .maybeSingle();
-  if (error) return resultado("retry", `reading the message failed: ${error.message}`, agora + INTERVALO_MS);
+  if (error) return result("retry", `reading the message failed: ${error.message}`, nowLocal + INTERVALO_MS);
   const msg = m as { id: string; type: string; metadata: Record<string, unknown> | null } | null;
-  if (!msg) return resultado("skipped", "mensagem_inexistente");
-  if (msg.type === "location") return resultado("skipped", "ja_tem_coordenadas");
+  if (!msg) return result("skipped", "mensagem_inexistente");
+  if (msg.type === "location") return result("skipped", "ja_tem_coordenadas");
 
-  const desistir = agora - criadoEm >= DESISTE_APOS_MS;
+  const giveUp = nowLocal - createdIn >= DESISTE_APOS_MS;
   let location;
   try {
     const creds = await resolveZernioCreds(admin, { organizationId: row.organization_id, accountId });
-    if (!creds) return resultado("skipped", "sem_credenciais");
-    location = await buscarLocalizacaoZernio(creds, conversa, externalId);
+    if (!creds) return result("skipped", "sem_credenciais");
+    location = await buscarLocalizacaoZernio(creds, conversation, externalId);
   } catch (err) {
-    if (desistir) return resultado("skipped", "desistiu_api_fora");
-    return resultado("retry", err instanceof Error ? err.message.slice(0, 120) : "falha", agora + INTERVALO_MS);
+    if (giveUp) return result("skipped", "desistiu_api_fora");
+    return result("retry", err instanceof Error ? err.message.slice(0, 120) : "falha", nowLocal + INTERVALO_MS);
   }
   if (!location) {
-    // Sem coordenadas na API: ou ainda não listada, ou não era pino (alguém digitou 📍).
-    return desistir ? resultado("skipped", "sem_coordenadas") : resultado("retry", "sem_coordenadas_ainda", agora + INTERVALO_MS);
+    return giveUp ? result("skipped", "sem_coordenadas") : result("retry", "sem_coordenadas_ainda", nowLocal + INTERVALO_MS);
   }
 
-  const aproximado = await enderecoAproximadoDoPino(admin, row.organization_id, location);
-  const completa = aproximado ? { ...location, aproximado } : location;
+  const approximate = await enderecoAproximadoDoPino(admin, row.organization_id, location);
+  const complete = approximate ? { ...location, aproximado: approximate } : location;
   const { error: ue } = await admin
     .from("messages")
-    .update({ type: "location", body: corpoDaLocalizacao(completa), metadata: { ...(msg.metadata ?? {}), location: completa } })
+    .update({ type: "location", body: corpoDaLocalizacao(complete), metadata: { ...(msg.metadata ?? {}), location: complete } })
     .eq("organization_id", row.organization_id)
     .eq("id", msg.id)
     .neq("type", "location");
-  if (ue) return resultado("retry", `write failed: ${ue.message}`, agora + INTERVALO_MS);
+  if (ue) return result("retry", `write failed: ${ue.message}`, nowLocal + INTERVALO_MS);
   logger.info("zernio: pino recuperado na nova busca", { organization_id: row.organization_id, message_id: msg.id });
-  return resultado("ok", "pino_recuperado");
+  return result("ok", "pino_recuperado");
 }
 
 export const pinoReintentoHandler: EventHandler = {
   key: CONSUMER_KEY,
-  // Pode chamar o Google (chave de Mapas): numa empresa suspensa, o pino fica como marcador.
   naOrgParada: "pula",
   events: [EVENTO_NOVA_BUSCA_DO_PINO],
   handle: (row) => tratarNovaBuscaDoPino(row),

@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { SerieTemporal } from "@/hooks/metrics/useSerieTemporal";
 
-// O idioma é trocável por caso: os casos do cartão no celular conferem que o
-// rótulo de cada célula sai de `t()` também em espanhol.
+
+
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
@@ -18,16 +18,16 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
 
-let serie: SerieTemporal;
+let series: SerieTemporal;
 vi.mock("@/hooks/metrics/useSerieTemporal", () => ({
-  useSerieTemporal: () => ({ data: { data: serie }, isLoading: false, isError: false }),
+  useSerieTemporal: () => ({ data: { data: series }, isLoading: false, isError: false }),
 }));
 
 import { MetricsClient } from "@/app/app/metrics/_components/MetricsClient";
 import { SeriePanel } from "@/app/app/metrics/_components/SeriePanel";
 import { apiClient } from "@/lib/api/client";
 
-function serieDeExemplo(): SerieTemporal {
+function seriesOfExemplo(): SerieTemporal {
   return {
     window: { from: "2026-10-01T00:00:00.000Z", to: "2026-10-06T00:00:00.000Z" },
     granularidade: "dia",
@@ -41,59 +41,59 @@ function serieDeExemplo(): SerieTemporal {
   };
 }
 
-describe("a evolução dos ganhos no Desempenho", () => {
-  it("⭐ gráfico e tabela no MESMO Card, e o balde parado aparece com zero", () => {
-    serie = serieDeExemplo();
+describe("the evolution of performance gains", () => {
+  it("⭐ graph and table on the SAME Card, and the stopped bucket appears with zero", () => {
+    series = seriesOfExemplo();
     render(<SeriePanel />);
 
-    // O gráfico existe (o invólucro do recharts, no mesmo Card da tabela).
+
     const grafico = screen.getByTestId("ganhos-no-tempo");
 
-    // A tabela dos baldes, com o dia PARADO (02) presente e zerado — não sumiu.
-    // A célula mostra o rótulo no idioma da sessão (`02/10`), não a chave ISO.
-    const linhaParada = screen.getByText("02/10").closest("tr");
-    const celulas = Array.from(linhaParada?.querySelectorAll("td") ?? []).map(
+
+
+    const rowStopped = screen.getByText("02/10").closest("tr");
+    const celulas = Array.from(rowStopped?.querySelectorAll("td") ?? []).map(
       (td) => td.textContent ?? "",
     );
     expect(celulas).toEqual(["02/10", "0"]);
 
-    // O mesmo `Card` para os dois: o ancestral comum é o próprio Cartão.
-    const cartaoDoGrafico = grafico.closest("div.rounded-lg");
-    const cartaoDaTabela = linhaParada?.closest("div.rounded-lg");
-    expect(cartaoDoGrafico).not.toBeNull();
-    expect(cartaoDaTabela).toBe(cartaoDoGrafico);
-    // …e o Cartão é o da série, com o título e o total — não outro qualquer.
-    expect(cartaoDoGrafico?.textContent).toContain("Wins by period");
-    expect(cartaoDoGrafico?.textContent).toContain("3");
+
+    const cardGrafico = grafico.closest("div.rounded-lg");
+    const cardOfTable = rowStopped?.closest("div.rounded-lg");
+    expect(cardGrafico).not.toBeNull();
+    expect(cardOfTable).toBe(cardGrafico);
+
+    expect(cardGrafico?.textContent).toContain("Wins by period");
+    expect(cardGrafico?.textContent).toContain("3");
   });
 
-  it("a tabela conta exatamente o que a série traz, sem recalcular", () => {
-    serie = serieDeExemplo();
+  it("the table tells exactly what the series brings, without recalculating", () => {
+    series = seriesOfExemplo();
     render(<SeriePanel />);
 
-    const linhas = Array.from(document.querySelectorAll("tbody tr")).map((tr) =>
+    const rows = Array.from(document.querySelectorAll("tbody tr")).map((tr) =>
       Array.from(tr.querySelectorAll("td")).map((td) => td.textContent ?? ""),
     );
-    expect(linhas).toEqual([
+    expect(rows).toEqual([
       ["01/10", "2"],
       ["02/10", "0"],
       ["03/10", "1"],
     ]);
   });
 
-  it("série cortada no teto de leitura avisa, e a inteira não", () => {
-    serie = serieDeExemplo();
+  it("series cut into the reading ceiling warns, and the entire one does not", () => {
+    series = seriesOfExemplo();
     const { unmount } = render(<SeriePanel />);
     expect(screen.queryByText("Series cut off at the read cap.")).toBeNull();
     unmount();
 
-    serie = { ...serieDeExemplo(), truncado: true };
+    series = { ...seriesOfExemplo(), truncado: true };
     render(<SeriePanel />);
     expect(screen.getByText("Series cut off at the read cap.")).toBeTruthy();
   });
 });
 
-function responderPainel() {
+function responderPanel() {
   vi.mocked(apiClient.get).mockImplementation(async (url: string) => {
     if (url.startsWith("/api/v1/metrics/attendants")) {
       return {
@@ -141,9 +141,9 @@ function responderPainel() {
   });
 }
 
-function montarPainel() {
-  serie = serieDeExemplo();
-  responderPainel();
+function buildPanel() {
+  series = seriesOfExemplo();
+  responderPanel();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -152,44 +152,44 @@ function montarPainel() {
   );
 }
 
-/** Os rótulos das células numéricas da linha, e os cabeçalhos das mesmas colunas. */
-function rotulosEColunas(nomeDaLinha: string) {
-  const linha = screen.getByText(nomeDaLinha).closest("tr")!;
-  const tabela = linha.closest("table")!;
-  const cabecalhos = Array.from(tabela.querySelectorAll("thead th")).map((th) => th.textContent);
-  const celulas = Array.from(linha.querySelectorAll("td"));
+
+function labelsAndColumns(nameOfRow: string) {
+  const row = screen.getByText(nameOfRow).closest("tr")!;
+  const table = row.closest("table")!;
+  const headers = Array.from(table.querySelectorAll("thead th")).map((th) => th.textContent);
+  const celulas = Array.from(row.querySelectorAll("td"));
   return {
-    tabela,
+    tabela: table,
     rotulos: celulas.slice(1).map((td) => td.getAttribute("data-rotulo")),
-    colunas: cabecalhos.slice(1),
+    colunas: headers.slice(1),
     celulas: celulas.slice(1),
   };
 }
 
-describe("o ranking e Por canal no celular", () => {
+describe("the ranking and By channel on mobile", () => {
 
-  it("o cabeçalho some e a linha vira cartão SÓ abaixo de md (o computador fica igual)", async () => {
-    montarPainel();
+  it("the header disappears and the line becomes a card ONLY below md (the computer stays the same)", async () => {
+    buildPanel();
     await screen.findByText("Ana Ranking");
     await screen.findByText("Loja Centro");
 
-    for (const nome of ["Ana Ranking", "Loja Centro"]) {
-      const { tabela, celulas } = rotulosEColunas(nome);
+    for (const name of ["Ana Ranking", "Loja Centro"]) {
+      const { tabela: table, celulas } = labelsAndColumns(name);
       const classes = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/);
-      expect(classes(tabela.querySelector("thead")!), nome).toContain("max-md:hidden");
-      expect(classes(tabela.querySelector("tbody tr")!), nome).toContain("max-md:grid");
+      expect(classes(table.querySelector("thead")!), name).toContain("max-md:hidden");
+      expect(classes(table.querySelector("tbody tr")!), name).toContain("max-md:grid");
       for (const td of celulas) {
-        // O rótulo desenhado pelo CSS, e o alinhamento de número no computador.
+
         expect(classes(td)).toContain("max-md:before:content-[attr(data-rotulo)]");
         expect(classes(td)).toContain("text-right");
       }
-      // Nenhuma classe de cartão vaza para o computador: tudo que o cartão
-      // acrescenta mora atrás de `max-md:`.
-      const doCartao = Array.from(tabela.querySelectorAll("*"))
-        .concat(tabela)
+
+
+      const card = Array.from(table.querySelectorAll("*"))
+        .concat(table)
         .flatMap(classes)
         .filter((c) => /^(block|hidden|grid|grid-cols-2|col-span-2)$/.test(c));
-      expect(doCartao, nome).toEqual([]);
+      expect(card, name).toEqual([]);
     }
     expect(within(document.body).queryByText("Failed to load channels.")).toBeNull();
   });

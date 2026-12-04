@@ -6,8 +6,8 @@ import { validateFlowForPublish } from "./validate-publish";
 import { decideMotivoDaPerda } from "../leads/motivo-da-perda";
 
 const pos = { x: 0, y: 0 };
-const PERDA = "aaaaaaaa-1111-4111-8111-111111111111";
-const COMUM = "bbbbbbbb-2222-4222-8222-222222222222";
+const LOSS = "aaaaaaaa-1111-4111-8111-111111111111";
+const COMMON = "bbbbbbbb-2222-4222-8222-222222222222";
 
 function trigger(id: string): FlowNode {
   return { id, type: "trigger", label: id, position: pos, config: {} };
@@ -18,7 +18,7 @@ function end(id: string): FlowNode {
 function edge(source: string, target: string): FlowEdge {
   return { id: `e-${source}-${target}`, source, target, priority: 0, condition: { type: "always" } };
 }
-function mover(stage_id: string, lost_reason?: string): FlowNode {
+function move(stage_id: string, lost_reason?: string): FlowNode {
   return {
     id: "m1",
     type: "move_lead",
@@ -27,110 +27,110 @@ function mover(stage_id: string, lost_reason?: string): FlowNode {
     config: lost_reason === undefined ? { stage_id } : { stage_id, lost_reason },
   };
 }
-function grafo(node: FlowNode): FlowGraph {
+function graph(node: FlowNode): FlowGraph {
   return { nodes: [trigger("t1"), node, end("fim")], edges: [edge("t1", node.id), edge(node.id, "fim")] };
 }
-function banco() {
+function database() {
   return new Map([
-    [PERDA, { nome: "Lost · Sales", arquivada: false, isPerda: true, settingsDoFunil: { lost_reasons: ["No budget"] } }],
-    [COMUM, { nome: "Proposta · Vendas", arquivada: false, isPerda: false, settingsDoFunil: null }],
+    [LOSS, { nome: "Lost · Sales", arquivada: false, isPerda: true, settingsDoFunil: { lost_reasons: ["No budget"] } }],
+    [COMMON, { nome: "Proposta · Vendas", arquivada: false, isPerda: false, settingsDoFunil: null }],
   ]);
 }
-function publicar(g: FlowGraph) {
-  const etapas = new Map(idsDeEtapaCitados(g.nodes).flatMap((id) => (banco().has(id) ? [[id, banco().get(id)!] as const] : [])));
-  return validateFlowForPublish(g, { etapas });
+function publish(g: FlowGraph) {
+  const stages = new Map(idsDeEtapaCitados(g.nodes).flatMap((id) => (database().has(id) ? [[id, database().get(id)!] as const] : [])));
+  return validateFlowForPublish(g, { etapas: stages });
 }
-const codigos = (r: ReturnType<typeof validateFlowForPublish>) => (r.ok ? [] : r.errors.map((e) => e.code));
+const codes = (r: ReturnType<typeof validateFlowForPublish>) => (r.ok ? [] : r.errors.map((e) => e.code));
 
-describe("moveLeadConfigSchema — contrato do bloco", () => {
-  it("aceita o grafo antigo, só com stage_id", () => {
-    expect(moveLeadConfigSchema.safeParse({ stage_id: COMUM }).success).toBe(true);
+describe("moveLeadConfigSchema — block contract", () => {
+  it("accepts legacy stage_id-only graphs", () => {
+    expect(moveLeadConfigSchema.safeParse({ stage_id: COMMON }).success).toBe(true);
   });
 
-  it("aceita com lost_reason", () => {
-    const r = moveLeadConfigSchema.safeParse({ stage_id: PERDA, lost_reason: "no_response" });
+  it("accepts lost_reason", () => {
+    const r = moveLeadConfigSchema.safeParse({ stage_id: LOSS, lost_reason: "no_response" });
     expect(r.success).toBe(true);
   });
 
-  it("recusa motivo com mais de 500 caracteres", () => {
-    expect(moveLeadConfigSchema.safeParse({ stage_id: PERDA, lost_reason: "x".repeat(501) }).success).toBe(false);
+  it("rejects reasons exceeding 500 characters", () => {
+    expect(moveLeadConfigSchema.safeParse({ stage_id: LOSS, lost_reason: "x".repeat(501) }).success).toBe(false);
   });
 
-  it("recusa chave extra desconhecida (strictObject)", () => {
-    expect(moveLeadConfigSchema.safeParse({ stage_id: PERDA, pipeline_id: "f1" }).success).toBe(false);
+  it("strictObject rejects unknown keys", () => {
+    expect(moveLeadConfigSchema.safeParse({ stage_id: LOSS, pipeline_id: "f1" }).success).toBe(false);
   });
 });
 
-describe("publish — etapa de perda exige motivo", () => {
-  it("recusa perda sem motivo e diz o que fazer", () => {
-    const r = publicar(grafo(mover(PERDA)));
-    expect(codigos(r)).toEqual(["motivo_da_perda_ausente"]);
+describe("publishing loss stages requires reasons", () => {
+  it("rejects unexplained loss and provides guidance", () => {
+    const r = publish(graph(move(LOSS)));
+    expect(codes(r)).toEqual(["motivo_da_perda_ausente"]);
     if (r.ok) return;
     expect(r.errors[0]!.message).toMatch(/Loss reason/i);
   });
 
-  it("recusa perda com motivo só de espaços", () => {
-    expect(codigos(publicar(grafo(mover(PERDA, "   "))))).toEqual(["motivo_da_perda_ausente"]);
+  it("rejects whitespace-only loss reasons", () => {
+    expect(codes(publish(graph(move(LOSS, "   "))))).toEqual(["motivo_da_perda_ausente"]);
   });
 
-  it("aceita motivo canônico (no_response)", () => {
-    expect(publicar(grafo(mover(PERDA, "no_response")))).toEqual({ ok: true });
+  it("accepts canonical no_response reason", () => {
+    expect(publish(graph(move(LOSS, "no_response")))).toEqual({ ok: true });
   });
 
-  it("aceita motivo extra do funil", () => {
-    expect(publicar(grafo(mover(PERDA, "No budget")))).toEqual({ ok: true });
+  it("accepts custom pipeline reasons", () => {
+    expect(publish(graph(move(LOSS, "No budget")))).toEqual({ ok: true });
   });
 
-  it("recusa motivo fora da lista", () => {
-    const r = publicar(grafo(mover(PERDA, "virou poeira")));
-    expect(codigos(r)).toEqual(["motivo_da_perda_invalido"]);
+  it("rejects unlisted reasons", () => {
+    const r = publish(graph(move(LOSS, "virou poeira")));
+    expect(codes(r)).toEqual(["motivo_da_perda_invalido"]);
     if (r.ok) return;
     expect(r.errors[0]!.message).toMatch(/The box "Move" has a loss reason that isn't in this pipeline's list — choose one of the configured reasons\./);
   });
 
-  it("etapa comum publica sem motivo — e aceita motivo mesmo assim", () => {
-    expect(publicar(grafo(mover(COMUM)))).toEqual({ ok: true });
-    expect(publicar(grafo(mover(COMUM, "no_response")))).toEqual({ ok: true });
+  it("ordinary stages publish without reasons and tolerate supplied reasons", () => {
+    expect(publish(graph(move(COMMON)))).toEqual({ ok: true });
+    expect(publish(graph(move(COMMON, "no_response")))).toEqual({ ok: true });
   });
 });
 
-describe("a decisão da casa que o publish espelha", () => {
-  it("perda sem motivo novo e sem motivo gravado é lost_reason_required", () => {
-    const v = decideMotivoDaPerda({ etapaDeDestino: { id: PERDA, is_lost: true }, motivo: null, motivoAtual: null });
+describe("publishing mirrors the canonical rule", () => {
+  it("loss without new/stored reason yields lost_reason_required", () => {
+    const v = decideMotivoDaPerda({ etapaDeDestino: { id: LOSS, is_lost: true }, motivo: null, motivoAtual: null });
     expect(v.ok).toBe(false);
     if (v.ok) return;
     expect(v.codigo).toBe("lost_reason_required");
   });
 
-  it("perda com motivo passa e o patch grava junto", () => {
+  it("loss with reason passes and persists reason in patch", () => {
     expect(
-      decideMotivoDaPerda({ etapaDeDestino: { id: PERDA, is_lost: true }, motivo: "no_response", motivoAtual: null }),
+      decideMotivoDaPerda({ etapaDeDestino: { id: LOSS, is_lost: true }, motivo: "no_response", motivoAtual: null }),
     ).toEqual({ ok: true, patch: { lost_reason: "no_response" } });
   });
 });
 
-describe("carregaEtapasCitadas — lê is_lost e os motivos do funil", () => {
-  it("traz se é perda e o settings do funil, filtrando pela organização", async () => {
-    const pedido: { tabela?: string; filtros: Array<[string, unknown]> } = { filtros: [] };
-    const consulta = {
-      select: () => consulta,
-      eq: (col: string, v: unknown) => (pedido.filtros.push([col, v]), consulta),
+describe("carregaEtapasCitadas reads is_lost and pipeline reasons", () => {
+  it("organization-filtered reads include loss flag and pipeline settings", async () => {
+    const request: { tabela?: string; filtros: Array<[string, unknown]> } = { filtros: [] };
+    const query = {
+      select: () => query,
+      eq: (col: string, v: unknown) => (request.filtros.push([col, v]), query),
       in: () =>
         Promise.resolve({
           data: [
-            { id: PERDA, name: "Lost", is_archived: false, is_lost: true, crm_pipelines: { name: "Sales", settings: { lost_reasons: ["No budget"] } } },
+            { id: LOSS, name: "Lost", is_archived: false, is_lost: true, crm_pipelines: { name: "Sales", settings: { lost_reasons: ["No budget"] } } },
           ],
           error: null,
         }),
     };
-    const cliente = { from: (t: string) => ((pedido.tabela = t), consulta) } as never;
-    const r = await carregaEtapasCitadas(cliente, "org-1", [mover(PERDA, "no_response")]);
-    expect(pedido.tabela).toBe("crm_stages");
-    expect(pedido.filtros).toContainEqual(["organization_id", "org-1"]);
+    const customer = { from: (t: string) => ((request.tabela = t), query) } as never;
+    const r = await carregaEtapasCitadas(customer, "org-1", [move(LOSS, "no_response")]);
+    expect(request.tabela).toBe("crm_stages");
+    expect(request.filtros).toContainEqual(["organization_id", "org-1"]);
     expect(r).toEqual({
       ok: true,
       etapas: new Map([
-        [PERDA, { nome: "Lost · Sales", arquivada: false, isPerda: true, settingsDoFunil: { lost_reasons: ["No budget"] } }],
+        [LOSS, { nome: "Lost · Sales", arquivada: false, isPerda: true, settingsDoFunil: { lost_reasons: ["No budget"] } }],
       ]),
     });
   });

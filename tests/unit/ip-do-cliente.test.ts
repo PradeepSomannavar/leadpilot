@@ -5,13 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ipDoCliente, ipDoClienteParaInet } from "@/lib/http/ip-do-cliente";
 
-const PRIMEIRO_SALTO = "6.6.6.6";
+const FIRST_JUMP = "6.6.6.6";
 const REAL = "203.0.113.7";
 
-/** O que chega ao app atrás do túnel: a borda ACRESCENTA ao XFF do cliente. */
-const atrasDoTunel = (cf: string | null) =>
+
+const behindDoTunel = (cf: string | null) =>
   new Headers({
-    "x-forwarded-for": `${PRIMEIRO_SALTO}, ${REAL}`,
+    "x-forwarded-for": `${FIRST_JUMP}, ${REAL}`,
     ...(cf === null ? {} : { "cf-connecting-ip": cf }),
   });
 
@@ -19,27 +19,27 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("ipDoCliente — topologia declarada pela borda", () => {
-  it("com IP_DO_CLIENTE_HEADER, devolve o endereço que a borda escreveu, não o 1º salto do x-forwarded-for", () => {
+describe("ipDoCliente — topology declared by the edge", () => {
+  it("with IP_DO_CLIENTE_HEADER, returns the address that the edge wrote, not the 1st hop of x-forwarded-for", () => {
     vi.stubEnv("IP_DO_CLIENTE_HEADER", "cf-connecting-ip");
-    expect(ipDoCliente(atrasDoTunel(REAL))).toBe(REAL);
-    expect(ipDoClienteParaInet(atrasDoTunel(REAL))).toBe(REAL);
+    expect(ipDoCliente(behindDoTunel(REAL))).toBe(REAL);
+    expect(ipDoClienteParaInet(behindDoTunel(REAL))).toBe(REAL);
   });
 
-  it("com a variável, cabeçalho ausente ou que não é IP cai na régua de sempre", () => {
+  it("with the variable, missing header or that is not IP falls within the usual rule", () => {
     vi.stubEnv("IP_DO_CLIENTE_HEADER", "cf-connecting-ip");
-    expect(ipDoCliente(atrasDoTunel(null))).toBe(PRIMEIRO_SALTO);
-    expect(ipDoCliente(atrasDoTunel("nao-e-ip"))).toBe(PRIMEIRO_SALTO);
-    expect(ipDoCliente(atrasDoTunel(`${REAL}, 1.1.1.1`))).toBe(PRIMEIRO_SALTO);
+    expect(ipDoCliente(behindDoTunel(null))).toBe(FIRST_JUMP);
+    expect(ipDoCliente(behindDoTunel("nao-e-ip"))).toBe(FIRST_JUMP);
+    expect(ipDoCliente(behindDoTunel(`${REAL}, 1.1.1.1`))).toBe(FIRST_JUMP);
   });
 
-  it("sem a variável, o cf-connecting-ip é ignorado — no modo Caddy quem o escreve é o cliente", () => {
+  it("without the variable, cf-connecting-ip is ignored — in Caddy mode, the client writes it", () => {
     vi.stubEnv("IP_DO_CLIENTE_HEADER", "");
-    expect(ipDoCliente(atrasDoTunel(REAL))).toBe(PRIMEIRO_SALTO);
+    expect(ipDoCliente(behindDoTunel(REAL))).toBe(FIRST_JUMP);
     expect(ipDoCliente(new Headers({ "cf-connecting-ip": REAL }))).toBeNull();
   });
 
-  it("sem a variável, a régua de hoje: 1º salto do XFF, depois x-real-ip, depois null", () => {
+  it("without the variable, today's ruler: 1st hop of XFF, then x-real-ip, then null", () => {
     vi.stubEnv("IP_DO_CLIENTE_HEADER", "");
     expect(ipDoCliente(new Headers({ "x-forwarded-for": ` ${REAL} , 10.0.0.1` }))).toBe(REAL);
     expect(ipDoCliente(new Headers({ "x-real-ip": REAL }))).toBe(REAL);
@@ -47,19 +47,19 @@ describe("ipDoCliente — topologia declarada pela borda", () => {
   });
 });
 
-describe("cerca — uma régua só para o IP de quem acessa", () => {
-  it("ninguém lê x-forwarded-for por conta própria fora de lib/http/ip-do-cliente.ts", () => {
-    // Leitura inline ignora a topologia declarada (IP_DO_CLIENTE_HEADER) e,
-    // atrás do túnel, registra o 1º salto do x-forwarded-for, que atrás do túnel não é o endereço de quem acessa.
-    const arquivos = execFileSync("git", ["ls-files", "app", "lib", "workers", "components", "hooks"], {
+describe("fence — a ruler just for the IP of those who access", () => {
+  it("no one reads x-forwarded-for on its own outside of lib/http/client-ip.ts", () => {
+
+
+    const files = execFileSync("git", ["ls-files", "app", "lib", "workers", "components", "hooks"], {
       encoding: "utf8",
     })
       .split("\n")
       .filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f))
       .filter((f) => f !== "lib/http/ip-do-cliente.ts");
-    const leitura = /\.get\(\s*["'`]x-forwarded-for["'`]\s*\)/i;
-    const infratores = arquivos.filter((f) => leitura.test(readFileSync(f, "utf8")));
-    expect(arquivos.length, "a varredura não achou arquivo nenhum").toBeGreaterThan(100);
+    const reading = /\.get\(\s*["'`]x-forwarded-for["'`]\s*\)/i;
+    const infratores = files.filter((f) => reading.test(readFileSync(f, "utf8")));
+    expect(files.length, "a varredura não achou arquivo nenhum").toBeGreaterThan(100);
     expect(infratores, "use ipDoCliente(headers) de @/lib/http/ip-do-cliente").toEqual([]);
   });
 });

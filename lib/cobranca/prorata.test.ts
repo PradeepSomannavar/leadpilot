@@ -4,8 +4,8 @@ import { calcularAjusteProporcional } from "./prorata";
 
 const data = (s: string) => new Date(s);
 
-describe("calcularAjusteProporcional", () => {
-  it("cobra a diferença pelo saldo de metade do período pago", () => {
+describe("Calculate prorated adjustment", () => {
+  it("Charges the difference for half the remaining paid period", () => {
     expect(calcularAjusteProporcional({
       precoAtualCents: 9_669,
       precoNovoCents: 29_669,
@@ -15,7 +15,7 @@ describe("calcularAjusteProporcional", () => {
     })).toBe(10_000);
   });
 
-  it("não cobra no downgrade ou quando o período pago terminou", () => {
+  it("Does not charge on downgrade or after the paid period ends", () => {
     const base = {
       periodoPagoDesde: data("2026-10-01T00:00:00Z"),
       proximoVencimento: data("2026-11-01T00:00:00Z"),
@@ -25,7 +25,7 @@ describe("calcularAjusteProporcional", () => {
     expect(calcularAjusteProporcional({ ...base, precoAtualCents: 9_669, precoNovoCents: 29_669 })).toBe(0);
   });
 
-  it("não inventa valor quando o provedor ainda não informou o período pago", () => {
+  it("Invents no amount before the provider supplies the paid period", () => {
     expect(calcularAjusteProporcional({
       precoAtualCents: 9_669,
       precoNovoCents: 29_669,
@@ -36,13 +36,12 @@ describe("calcularAjusteProporcional", () => {
   });
 });
 
-describe("calcularAjusteProporcional — mínimo do provedor", () => {
+describe("calcularAjusteProporcional — provider minimum", () => {
   const base = { periodoPagoDesde: data("2026-10-01T00:00:00Z"), proximoVencimento: data("2026-11-01T00:00:00Z") };
-  it("ajuste abaixo de R$ 5,00 vira 0: o upgrade é agendado em vez de ir ao provedor e voltar recusado", () => {
-    // Faltando 6 h para o fim, R$ 50,00 de diferença dá ~R$ 0,40.
+  it("An adjustment below R$ 5,00 becomes 0 and schedules upgrade instead of a rejected provider call", () => {
     expect(calcularAjusteProporcional({ ...base, precoAtualCents: 4_990, precoNovoCents: 9_990, agora: data("2026-10-31T18:00:00Z") })).toBe(0);
   });
-  it("controle: R$ 5,00 em diante é cobrado", () => {
+  it("Control: R$ 5,00 and above is charged", () => {
     expect(calcularAjusteProporcional({ ...base, precoAtualCents: 0, precoNovoCents: 1_000, agora: data("2026-10-16T12:00:00Z") })).toBe(500);
   });
 });

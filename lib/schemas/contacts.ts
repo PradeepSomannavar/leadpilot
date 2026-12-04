@@ -12,15 +12,10 @@ import { isValidCpf, PAIS_PADRAO, type PerfilDoPais } from "@/lib/legal/perfil-d
 
 export const PHONE_REGEX = /^\+\d{8,15}$/;
 
-/** O TIPO DO CONTATO (issue 3005, fatia 1): cliente (padrão) ou fornecedor. */
 export const CONTACT_TIPOS = ["cliente", "fornecedor"] as const;
 export const contactTypeSchema = z.enum(CONTACT_TIPOS);
 export type ContactType = z.infer<typeof contactTypeSchema>;
 
-/**
- * Teto de 32 KB no jsonb inteiro. O CHECK do banco só garante que é OBJETO —
- * sem limite de tamanho, um cliente da API escreveria megabytes numa coluna que …
- */
 const CUSTOM_FIELDS_MAX_BYTES = 32_768;
 
 const customFieldsSchema = z
@@ -29,10 +24,6 @@ const customFieldsSchema = z
     message: "Campos personalizados excedem o limite de 32 KB",
   });
 
-/**
- * O mod-11 da Receita Federal mora no PERFIL do país
- * (`lib/legal/perfil-do-pais.ts`), porque é ele quem responde pelo documento do …
- */
 export { isValidCpf };
 
 export const contactCreateSchema = z.object({
@@ -48,8 +39,6 @@ export const contactCreateSchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional(),
-  // Endereço da pessoa física (issue 3494): os mesmos campos que entrega e
-  // cobrança precisam, espelhando `companies`.
   zip_code: z.string().max(16).optional().nullable(),
   street: z.string().max(300).optional().nullable(),
   number: z.string().max(40).optional().nullable(),
@@ -57,11 +46,7 @@ export const contactCreateSchema = z.object({
   district: z.string().max(120).optional().nullable(),
   city: z.string().max(120).optional().nullable(),
   state: z.string().max(2, "State with 2 letters (e.g.: SP)").optional().nullable(),
-  // O papel do contato (issue 3005): ausente = o default do BANCO ('cliente'),
-  // e por isso `contactPatchSchema` também o deixa opcional — um PATCH que só …
   contact_type: contactTypeSchema.optional(),
-  // O marcador nasce em caixa baixa, pela MESMA regra da tag de conversa: o
-  // "VIP" gravado verbatim não casava com o filtro `?tag=vip` (issue #1224).
   tags: z.array(z.string()).transform(normalizarTags).optional(),
   source: z.string().min(1).default("manual"),
   source_metadata: z.record(z.string(), z.unknown()).optional(),
@@ -70,10 +55,6 @@ export const contactCreateSchema = z.object({
 });
 export type ContactCreate = z.infer<typeof contactCreateSchema>;
 
-/**
- * Tipo e WhatsApp de um número (Spec 31, B2). Os mesmos vocabulários do banco
- * (`contacts_phone_type_check`, `contacts_phone_whatsapp_check`, e os da tabela …
- */
 export const TIPOS_DE_TELEFONE = ["fixo", "celular", "outro"] as const;
 export const WHATSAPP_DO_TELEFONE = ["sim", "nao", "nao_sei"] as const;
 export const telefoneTipoSchema = z.enum(TIPOS_DE_TELEFONE);
@@ -83,13 +64,11 @@ export type TelefoneWhatsapp = z.infer<typeof telefoneWhatsappSchema>;
 
 export const contactPatchSchema = contactCreateSchema.partial().extend({
   source: z.string().min(1).optional(),
-  // Tipo e WhatsApp do telefone PRINCIPAL. Ausente = a coluna fica como está.
   phone_type: telefoneTipoSchema.optional(),
   phone_whatsapp: telefoneWhatsappSchema.optional(),
 });
 export type ContactPatch = z.infer<typeof contactPatchSchema>;
 
-/** Telefone extra da ficha (Spec 31, B2): `POST /api/v1/contacts/{id}/phones`. */
 export const telefoneExtraCreateSchema = z.object({
   phone_number: z.string().trim().min(1).max(40),
   type: telefoneTipoSchema.optional(),
@@ -98,95 +77,78 @@ export const telefoneExtraCreateSchema = z.object({
 });
 export type TelefoneExtraCreate = z.infer<typeof telefoneExtraCreateSchema>;
 
-/**
- * `PATCH /api/v1/contacts/{id}/phones/{phoneId}`: pelo menos um campo. O número
- * do extra não muda aqui (para trocar, remove-se e adiciona-se). `label:
- */
 export const telefoneExtraPatchSchema = z
   .object({
     type: telefoneTipoSchema.optional(),
     whatsapp: telefoneWhatsappSchema.optional(),
     label: z.string().trim().max(60).nullable().optional(),
   })
-  .refine((valor) => Object.values(valor).some((v) => v !== undefined), {
+  .refine((valueLocal) => Object.values(valueLocal).some((v) => v !== undefined), {
     message: "Enter at least one field to update.",
   });
 export type TelefoneExtraPatch = z.infer<typeof telefoneExtraPatchSchema>;
 
-/** O documento do titular vem do PERFIL DO PAÍS da organização (issue #1033). */
-export function contactCreateSchemaDoPais(perfil: PerfilDoPais) {
+export function contactCreateSchemaDoPais(profile: PerfilDoPais) {
   return contactCreateSchema.extend({
     cpf: z
       .string()
-      .refine(perfil.documento.valida, perfil.documento.mensagemInvalido)
+      .refine(profile.documento.valida, profile.documento.mensagemInvalido)
       .optional(),
-    phone_number: telefoneDoPais(perfil),
+    phone_number: phoneOfCountry(profile),
   });
 }
 
-/** O TELEFONE NACIONAL DA ORGANIZAÇÃO BRASILEIRA (#3301). */
 const DDD_BR = /^[1-9][0-9]$/;
 
-/** DDD + número (8 ou 9 dígitos, com ou sem máscara) → E.164 com `+55`; `null` fora disso. */
-function telefoneNacionalE164(valor: string): string | null {
-  const digitos = valor.replace(/\D/g, "");
-  // 12 ou 13 dígitos COM o DDI na frente é o caso de quem colou o número
-  // completo e esqueceu o `+` (a issue #3301 pede os dois formatos).
-  const nacional =
-    (digitos.length === 12 || digitos.length === 13) && digitos.startsWith("55")
-      ? digitos.slice(2)
-      : digitos;
-  if (nacional.length !== 10 && nacional.length !== 11) return null;
-  if (!DDD_BR.test(nacional.slice(0, 2))) return null;
-  return `+55${nacional}`;
+function phoneNationalE164(valueLocal2: string): string | null {
+  const digits = valueLocal2.replace(/\D/g, "");
+  const national =
+    (digits.length === 12 || digits.length === 13) && digits.startsWith("55")
+      ? digits.slice(2)
+      : digits;
+  if (national.length !== 10 && national.length !== 11) return null;
+  if (!DDD_BR.test(national.slice(0, 2))) return null;
+  return `+55${national}`;
 }
 
-/** A régua do telefone DA ORGANIZAÇÃO. */
-function telefoneDoPais(perfil: PerfilDoPais) {
-  const brasileiro = perfil.codigo === PAIS_PADRAO;
+function phoneOfCountry(profileLocal: PerfilDoPais) {
+  const brazilian = profileLocal.codigo === PAIS_PADRAO;
   return z
     .string()
-    .transform((valor) => (brasileiro ? normalizarTelefoneBR(valor) : valor))
-    .refine((valor) => PHONE_REGEX.test(valor), { message: mensagemDoTelefone(perfil) })
+    .transform((valueLocal3) => (brazilian ? normalizePhoneBR(valueLocal3) : valueLocal3))
+    .refine((valueLocal4) => PHONE_REGEX.test(valueLocal4), { message: mensagemDoTelefone(profileLocal) })
     .optional();
 }
 
-/** O que já é E.164 passa intacto; o nacional brasileiro ganha o `+55`. O resto segue para o `refine` recusar. */
-function normalizarTelefoneBR(valor: string): string {
-  if (PHONE_REGEX.test(valor)) return valor;
-  // Quem escreveu o `+` declarou o DDI: `+1 (415) 555-1234` é os Estados
-  // Unidos, e a régua nacional o leria como DDD 14 + celular — `+5514155551234` …
-  if (valor.trim().startsWith("+")) return `+${valor.trim().slice(1).replace(/[\s().-]/g, "")}`;
-  return telefoneNacionalE164(valor) ?? valor;
+function normalizePhoneBR(valueLocal5: string): string {
+  if (PHONE_REGEX.test(valueLocal5)) return valueLocal5;
+  if (valueLocal5.trim().startsWith("+")) return `+${valueLocal5.trim().slice(1).replace(/[\s().-]/g, "")}`;
+  return phoneNationalE164(valueLocal5) ?? valueLocal5;
 }
 
-/** A frase que ensina o formato, por país. */
-export function mensagemDoTelefone(perfil: PerfilDoPais, idioma: Idioma = "en"): string {
-  // #4242, item 1: a frase é a MESMA nos dois lados (schema e API), e passa pelo
-  // dicionário para a interface de quem opera em espanhol não receber português.
-  if (perfil.codigo !== PAIS_PADRAO) {
-    return traduzir("Phone must be in E.164 format ({exemplo})", idioma).replace(
+export function mensagemDoTelefone(profileLocal2: PerfilDoPais, language: Idioma = "en"): string {
+  if (profileLocal2.codigo !== PAIS_PADRAO) {
+    return traduzir("Phone must be in E.164 format ({exemplo})", language).replace(
       "{exemplo}",
-      perfil.telefoneExemplo,
+      profileLocal2.telefoneExemplo,
     );
   }
-  const exemploNacional = perfil.telefoneExemplo.replace(/^\+55/, "");
+  const exampleNational = profileLocal2.telefoneExemplo.replace(/^\+55/, "");
   return traduzir(
     "Phone must have area code + number (e.g.: {exemplo}) or the E.164 format ({exemploE164})",
-    idioma,
+    language,
   )
-    .replace("{exemplo}", exemploNacional)
-    .replace("{exemploE164}", perfil.telefoneExemplo);
+    .replace("{exemplo}", exampleNational)
+    .replace("{exemploE164}", profileLocal2.telefoneExemplo);
 }
 
-/** O mesmo, para o PATCH (`app/api/v1/contacts/[id]/route.ts`). */
-export function contactPatchSchemaDoPais(perfil: PerfilDoPais) {
+export function contactPatchSchemaDoPais(profileLocal3: PerfilDoPais) {
   return contactPatchSchema.extend({
     cpf: z
       .string()
-      .refine(perfil.documento.valida, perfil.documento.mensagemInvalido)
+      .refine(profileLocal3.documento.valida, profileLocal3.documento.mensagemInvalido)
       .optional(),
-    phone_number: telefoneDoPais(perfil).or(z.null()),
+    phone_number: phoneOfCountry(profileLocal3).or(z.null()),
   });
 }
 
@@ -200,8 +162,6 @@ export const CONTACT_ORDER_BY = [
 
 export const contactListQuerySchema = z.object({
   search: z.string().optional(),
-  // O filtro normaliza pelo MESMO caminho da escrita: `?tag=VIP` acha o que a
-  // ficha gravou como "vip" (issue #1224).
   tag: z
     .union([
       z.string().transform(normalizarTag),
@@ -210,23 +170,15 @@ export const contactListQuerySchema = z.object({
     .optional()
     .transform((v) => {
       if (v === undefined) return undefined;
-      const lista = Array.isArray(v) ? v : [v];
-      // Lista VAZIA vira `undefined`, e não `[]` — mesma razão do schema do
-      // Inbox:
-      return lista.length > 0 ? lista : undefined;
+      const list = Array.isArray(v) ? v : [v];
+      return list.length > 0 ? list : undefined;
     }),
-  /**
-   * E ou OU entre as etiquetas escolhidas (#1274). `e` é o padrão — e é o que
-   * uma etiqueta só já significava, logo o parâmetro só importa havendo duas.
-   */
   modo: z.enum(MODOS_DE_ETIQUETA).optional(),
   source: z.string().optional(),
-  /** Só pessoais / esconder pessoais (spec 21, etapa 13). */
   pessoais: z
     .union([z.boolean(), z.enum(["true", "false"])])
     .optional()
     .transform((v) => v === true || v === "true"),
-  /** A LISTA DE QUEM PEDIU PARA NÃO SER INCOMODADO. */
   blocked: z.enum(["yes", "no"]).optional(),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -243,7 +195,6 @@ export const lgpdAnonymizeSchema = z.object({
 });
 export type LgpdAnonymizeInput = z.infer<typeof lgpdAnonymizeSchema>;
 
-/** Juntar contatos duplicados. */
 export const contactsMergeSchema = z
   .object({
     primary_contact_id: z.string().uuid(),
@@ -259,7 +210,6 @@ export const contactsMergeSchema = z
   });
 export type ContactsMergeInput = z.infer<typeof contactsMergeSchema>;
 
-/** POST /api/v1/contacts/duplicates/dismiss — "Não são a mesma empresa" (Spec 31, PR A). */
 export const contactsDismissDuplicateSchema = z
   .object({
     contact_ids: z.array(z.string().uuid()).length(2),
@@ -270,20 +220,16 @@ export const contactsDismissDuplicateSchema = z
   });
 export type ContactsDismissDuplicateInput = z.infer<typeof contactsDismissDuplicateSchema>;
 
-/** POST /api/v1/contacts/bulk — as ações em lote da tela de Contatos (#2484, fatia F3). */
 export const bulkContactActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("tag"),
     ids: z.array(z.string().uuid()).min(1),
     op: z.enum(["add", "remove"]),
-    // Normalizada no MESMO caminho da escrita (`normalizarTags`), e o PATCH
-    // re-normaliza:
     tag: z.string().trim().min(1).max(40),
   }),
   z.object({
     action: z.literal("carteira"),
     ids: z.array(z.string().uuid()).min(1),
-    /** `null` tira o cliente da carteira — mesmo contrato da rota individual. */
     dono_user_id: z.string().uuid().nullable(),
     origem: z.enum(["manual", "importacao", "atribuicao_automatica"]).optional(),
   }),
@@ -291,7 +237,6 @@ export const bulkContactActionSchema = z.discriminatedUnion("action", [
     action: z.literal("custom-field"),
     ids: z.array(z.string().uuid()).min(1),
     chave: z.string().trim().min(1).max(80),
-    /** `null` apaga a chave; os demais campos do contato permanecem (MERGE). */
     valor: z.union([z.string().max(500), z.number(), z.boolean(), z.null()]),
   }),
 ]);

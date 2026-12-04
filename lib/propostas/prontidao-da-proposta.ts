@@ -12,24 +12,21 @@ export interface PropostaParaProntidao {
   briefing_json: unknown;
 }
 
-function temEscopo(briefingJson: unknown): boolean {
+function hasScope(briefingJson: unknown): boolean {
   if (briefingJson === null || typeof briefingJson !== "object" || Array.isArray(briefingJson)) return false;
-  const escopo = (briefingJson as Record<string, unknown>).escopo;
-  return typeof escopo === "string" && escopo.trim().length > 0;
+  const scope = (briefingJson as Record<string, unknown>).escopo;
+  return typeof scope === "string" && scope.trim().length > 0;
 }
 
-/**
- * Monta `EntradaDeProntidao` a partir de uma linha de `crm_proposals` (mais
- * o booleano, já resolvido por quem chama, de "todo item tem preço").
- */
-export function montarEntradaDeProntidao(proposta: PropostaParaProntidao, temItensComPreco: boolean): Prontidao {
+
+export function montarEntradaDeProntidao(proposal: PropostaParaProntidao, hasItemsWithPrice: boolean): Prontidao {
   return calcularProntidao({
-    temContato: proposta.contact_id !== null,
-    temEscopo: temEscopo(proposta.briefing_json),
-    temPrazo: proposta.prazo_dias_uteis !== null && proposta.prazo_dias_uteis > 0,
-    temPrecoDefinido: proposta.pricing_status !== "missing",
-    temPagamento: proposta.pagamento !== null && proposta.pagamento.trim().length > 0,
-    temValidade: proposta.valid_until !== null,
-    temConteudoCompleto: temItensComPreco,
+    temContato: proposal.contact_id !== null,
+    temEscopo: hasScope(proposal.briefing_json),
+    temPrazo: proposal.prazo_dias_uteis !== null && proposal.prazo_dias_uteis > 0,
+    temPrecoDefinido: proposal.pricing_status !== "missing",
+    temPagamento: proposal.pagamento !== null && proposal.pagamento.trim().length > 0,
+    temValidade: proposal.valid_until !== null,
+    temConteudoCompleto: hasItemsWithPrice,
   });
 }

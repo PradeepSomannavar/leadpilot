@@ -10,8 +10,8 @@ const h = vi.hoisted(() => ({
   salvar: vi.fn(),
   toasts: [] as string[],
   localeDaOrg: null as string | null,
-  // O modelo aprovado sincronizado traz o `example` que a revisão recebeu. O
-  // caso "sem example" mede o modelo antigo/importado que não o guardou.
+
+
   semExemplo: false,
 }));
 
@@ -59,7 +59,7 @@ vi.mock("@/hooks/channels/useTemplates", () => ({
             daConexao: true,
           },
           {
-            // Do espelho da organização, mas da conexão do PARCEIRO.
+
             name: "pedido_do_parceiro",
             language: "es",
             status: "APPROVED",
@@ -86,15 +86,15 @@ vi.mock("@/hooks/channels/useTemplates", () => ({
 import { TemplatesClient } from "@/components/connections/TemplatesClient";
 import { ApiError } from "@/lib/api/types";
 
-// Cada caso mede a PRÓPRIA chamada: sem isto, o `calls[0]` de um caso é a
-// chamada do anterior e a asserção passa (ou falha) pelo motivo errado.
+
+
 beforeEach(() => {
   vi.clearAllMocks();
   h.localeDaOrg = null;
   h.semExemplo = false;
 });
 
-function montar() {
+function build() {
   const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -103,10 +103,10 @@ function montar() {
   );
 }
 
-describe("tela do canal oficial direto — gestão de modelo", () => {
-  it("⭐ cria pela tela: o corpo sai com `acao: criar` e a definição montada", async () => {
+describe("direct official channel screen — model management", () => {
+  it("⭐ creates through the screen: the body comes out with `acao: criar` and the definition assembled", async () => {
     h.post.mockResolvedValue({ data: {} });
-    montar();
+    build();
 
     fireEvent.click(screen.getByTestId("btn-criar-modelo"));
     const form = document.querySelector('[data-formulario-do-modelo="criar"]') as HTMLElement;
@@ -124,74 +124,74 @@ describe("tela do canal oficial direto — gestão de modelo", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Submit for review" }));
 
     await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
-    const [url, corpo] = h.post.mock.calls[0]!;
-    // A MESMA rota do "Sincronizar": é ela que resolve a conta pela sessão.
+    const [url, bodyLocal] = h.post.mock.calls[0]!;
+
     expect(url).toBe("/api/v1/channels/templates");
-    // O idioma nasce no da organização — sem organização ativa, o padrão do
-    // produto (pt-BR), e não o "es" herdado da tela do parceiro.
-    expect(corpo).toMatchObject({ acao: "criar", name: "pedido_saiu", language: "pt_BR", category: "UTILITY" });
-    const body = (corpo.components as { type: string; text: string; example?: unknown }[]).find(
+
+
+    expect(bodyLocal).toMatchObject({ acao: "criar", name: "pedido_saiu", language: "pt_BR", category: "UTILITY" });
+    const body = (bodyLocal.components as { type: string; text: string; example?: unknown }[]).find(
       (c) => c.type === "BODY",
     );
     expect(body?.text).toBe("Olá {{1}}, seu pedido saiu.");
-    // O exemplo SEM o qual a revisão recusa a definição.
+
     expect(body?.example).toEqual({ body_text: [["Ana"]] });
   });
 
-  it("⭐ editar abre o formulário COM o texto aprovado e manda `acao: editar`", async () => {
+  it("⭐ edit opens the form WITH the approved text and sends `acao: editar`", async () => {
     h.post.mockResolvedValue({ data: {} });
-    montar();
+    build();
 
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 
     const form = document.querySelector('[data-formulario-do-modelo="editar"]') as HTMLElement;
     expect(form).toBeTruthy();
-    const corpo = within(form).getByLabelText("Content") as HTMLTextAreaElement;
-    // Nasce do modelo escolhido, não vazio: quem edita uma vírgula não redigita.
-    expect(corpo.value).toBe("Olá {{1}}, seu pedido saiu.");
-    // E com a amostra que a revisão já recebeu — senão o Salvar nasce bloqueado.
+    const bodyLocal = within(form).getByLabelText("Content") as HTMLTextAreaElement;
+
+    expect(bodyLocal.value).toBe("Olá {{1}}, seu pedido saiu.");
+
     expect((within(form).getByLabelText("Value example 1") as HTMLInputElement).value).toBe("Ana");
 
     fireEvent.click(within(form).getByRole("button", { name: "Save and submit for review" }));
 
     await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
-    const corpoEnviado = h.post.mock.calls[0]![1] as Record<string, unknown>;
-    expect(corpoEnviado).toMatchObject({ acao: "editar", name: "boas_vindas", language: "pt_BR" });
-    // Nome e idioma NÃO vão como campo editável: a plataforma não deixa mudá-los.
-    expect(corpoEnviado.category).toBeUndefined();
+    const bodySent = h.post.mock.calls[0]![1] as Record<string, unknown>;
+    expect(bodySent).toMatchObject({ acao: "editar", name: "boas_vindas", language: "pt_BR" });
+
+    expect(bodySent.category).toBeUndefined();
   });
 
-  it("modelo aprovado SEM example abre a edição avisando qual variável falta, e só salva depois", async () => {
-    // A revisão recusa variável sem amostra. Salvar um modelo assim mandaria
-    // para a fila algo que já se sabe recusado — a tela diz QUAL falta.
+  it("approved model WITHOUT example opens the edition warning which variable is missing, and only saves it afterwards", async () => {
+
+
     h.semExemplo = true;
     h.post.mockResolvedValue({ data: {} });
-    montar();
+    build();
 
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     const form = document.querySelector('[data-formulario-do-modelo="editar"]') as HTMLElement;
-    const salvar = within(form).getByRole("button", { name: "Save and submit for review" });
+    const save = within(form).getByRole("button", { name: "Save and submit for review" });
 
     expect(within(form).getByText(/Body variable 1 has no example\./)).toBeTruthy();
-    expect((salvar as HTMLButtonElement).disabled).toBe(true);
+    expect((save as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.change(within(form).getByLabelText("Value example 1"), { target: { value: "Ana" } });
     expect(within(form).queryByText(/A variável 1 do corpo está sem exemplo/)).toBeNull();
-    expect((salvar as HTMLButtonElement).disabled).toBe(false);
+    expect((save as HTMLButtonElement).disabled).toBe(false);
 
-    fireEvent.click(salvar);
+    fireEvent.click(save);
     await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
   });
 
-  it("⭐ apagar pede confirmação e manda `acao: apagar`", async () => {
+  it("⭐ delete asks for confirmation and sends `acao: apagar`", async () => {
     h.post.mockResolvedValue({ data: {} });
-    montar();
+    build();
 
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    const caixa = await screen.findByRole("alertdialog");
-    expect(within(caixa).getByText(/boas_vindas/)).toBeTruthy();
+    const box = await screen.findByRole("alertdialog");
+    expect(within(box).getByText(/boas_vindas/)).toBeTruthy();
 
-    fireEvent.click(within(caixa).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(box).getByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
     expect(h.post.mock.calls[0]![1]).toMatchObject({
@@ -202,64 +202,64 @@ describe("tela do canal oficial direto — gestão de modelo", () => {
     });
   });
 
-  it("⭐ modelo EM USO mantém a caixa aberta, mostrando onde ele está", async () => {
+  it("⭐ IN USE model keeps the box open, showing where it is", async () => {
     h.post.mockRejectedValue(
       new ApiError(409, "template_in_use", { usos: ["Follow-up «Remarketing»"] }, "req-1", "in use"),
     );
-    montar();
+    build();
 
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    let caixa = await screen.findByRole("alertdialog");
-    fireEvent.click(within(caixa).getByRole("button", { name: "Delete" }));
+    let box = await screen.findByRole("alertdialog");
+    fireEvent.click(within(box).getByRole("button", { name: "Delete" }));
 
-    // A caixa NÃO fecha: a lista de usos é a informação que a rota devolveu.
+
     await waitFor(() => expect(screen.getByRole("alertdialog")).toBeTruthy());
-    caixa = screen.getByRole("alertdialog");
-    expect(within(caixa).getByText("Follow-up «Remarketing»")).toBeTruthy();
-    // E o botão passa a ser o de confirmar assim mesmo.
-    expect(within(caixa).getByRole("button", { name: "Delete anyway" })).toBeTruthy();
+    box = screen.getByRole("alertdialog");
+    expect(within(box).getByText("Follow-up «Remarketing»")).toBeTruthy();
+
+    expect(within(box).getByRole("button", { name: "Delete anyway" })).toBeTruthy();
   });
 
-  it("⭐ o idioma do modelo novo nasce no idioma da organização", () => {
-    // Nem o padrão (pt_BR) nem o "es" herdado: só passa se ler a organização.
+  it("⭐ the language of the new model is born in the language of the organization", () => {
+
     h.localeDaOrg = "en";
-    montar();
+    build();
 
     fireEvent.click(screen.getByTestId("btn-criar-modelo"));
     const form = document.querySelector('[data-formulario-do-modelo="criar"]') as HTMLElement;
     expect((within(form).getByLabelText("Language") as HTMLSelectElement).value).toBe("en");
   });
 
-  it("⭐ modelo de OUTRA conexão aparece sem Editar nem Apagar", () => {
-    montar();
+  it("⭐ OTHER connection model appears without Editing or Deleting", () => {
+    build();
 
     const cards = screen.getAllByTestId("template-card");
     expect(cards).toHaveLength(2);
-    const [daConexao, doParceiro] = cards as [HTMLElement, HTMLElement];
-    expect(within(daConexao).getByRole("button", { name: "Edit" })).toBeTruthy();
-    expect(within(daConexao).getByRole("button", { name: "Delete" })).toBeTruthy();
-    expect(within(doParceiro).queryByRole("button", { name: "Edit" })).toBeNull();
-    expect(within(doParceiro).queryByRole("button", { name: "Delete" })).toBeNull();
+    const [ofConnection, partner] = cards as [HTMLElement, HTMLElement];
+    expect(within(ofConnection).getByRole("button", { name: "Edit" })).toBeTruthy();
+    expect(within(ofConnection).getByRole("button", { name: "Delete" })).toBeTruthy();
+    expect(within(partner).queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(within(partner).queryByRole("button", { name: "Delete" })).toBeNull();
   });
 
-  it("a linha de ações quebra em tela estreita em vez de estourar a largura", () => {
-    montar();
-    // 375px: "Sincronizar com a Meta" + "Criar modelo" ao lado do texto empurrava
-    // o botão até 463px. A prova de verdade é medida na tela; isto prende as classes.
-    const acoes = screen.getByTestId("btn-criar-modelo").parentElement as HTMLElement;
-    expect(acoes.className).toContain("flex-wrap");
-    expect((acoes.parentElement as HTMLElement).className).toContain("flex-wrap");
+  it("stock line wraps on narrow screen instead of bursting width", () => {
+    build();
+
+
+    const actions = screen.getByTestId("btn-criar-modelo").parentElement as HTMLElement;
+    expect(actions.className).toContain("flex-wrap");
+    expect((actions.parentElement as HTMLElement).className).toContain("flex-wrap");
   });
 });
 
-describe("idioma inicial do modelo", () => {
-  it("segue o idioma da organização e cai no padrão do produto fora da lista", async () => {
-    const { idiomaInicialDaDefinicao } = await import("@/lib/channels/template-conteudo");
-    expect(idiomaInicialDaDefinicao("pt-BR")).toBe("pt_BR");
-    expect(idiomaInicialDaDefinicao("es")).toBe("es");
-    expect(idiomaInicialDaDefinicao("es-PY")).toBe("es");
-    expect(idiomaInicialDaDefinicao("en")).toBe("en");
-    expect(idiomaInicialDaDefinicao("zh-CN")).toBe("pt_BR");
-    expect(idiomaInicialDaDefinicao(null)).toBe("pt_BR");
+describe("model initial language", () => {
+  it("follows the organization's language and falls within the standard of the off-list product", async () => {
+    const { idiomaInicialDaDefinicao: idiomaInitialOfDefinition } = await import("@/lib/channels/template-conteudo");
+    expect(idiomaInitialOfDefinition("pt-BR")).toBe("pt_BR");
+    expect(idiomaInitialOfDefinition("es")).toBe("es");
+    expect(idiomaInitialOfDefinition("es-PY")).toBe("es");
+    expect(idiomaInitialOfDefinition("en")).toBe("en");
+    expect(idiomaInitialOfDefinition("zh-CN")).toBe("pt_BR");
+    expect(idiomaInitialOfDefinition(null)).toBe("pt_BR");
   });
 });

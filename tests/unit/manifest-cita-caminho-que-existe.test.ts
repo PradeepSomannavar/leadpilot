@@ -3,57 +3,57 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
-const MANIFEST = join(RAIZ, "supabase", "migrations", "MANIFEST.md");
+const ROOT = process.cwd();
+const MANIFEST = join(ROOT, "supabase", "migrations", "MANIFEST.md");
 
-/** Extensões que denunciam um arquivo do repo (e não uma tabela ou um slug). */
-const EXTENSOES = [".ts", ".tsx", ".sql", ".md", ".sh", ".yml", ".yaml", ".json"];
 
-function manifesto(): string {
-  const dir = join(RAIZ, "supabase", "migrations");
-  const cabecalhos = readdirSync(dir)
+const EXTENSIONS = [".ts", ".tsx", ".sql", ".md", ".sh", ".yml", ".yaml", ".json"];
+
+function manifest(): string {
+  const dir = join(ROOT, "supabase", "migrations");
+  const headers = readdirSync(dir)
     .filter((f) => f.endsWith(".sql"))
     .flatMap((f) => readFileSync(join(dir, f), "utf8").match(/^-- manifest:.*$/m) ?? []);
-  return [readFileSync(MANIFEST, "utf8"), ...cabecalhos].join("\n");
+  return [readFileSync(MANIFEST, "utf8"), ...headers].join("\n");
 }
 
-function tokensEmCrase(texto: string): string[] {
-  return [...texto.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]!);
+function tokensInCrase(text: string): string[] {
+  return [...text.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]!);
 }
 
-function ehCaminhoDaRaiz(token: string): boolean {
-  if (!EXTENSOES.some((e) => token.endsWith(e))) return false;
-  // Glob é padrão, não caminho: `docs/specs/0X-spec-*.md` descreve um conjunto.
+function isPathOfRoot(token: string): boolean {
+  if (!EXTENSIONS.some((e) => token.endsWith(e))) return false;
+
   if (/[*?]/.test(token)) return false;
-  const primeiro = token.split("/")[0];
-  if (primeiro === undefined || primeiro === token) return false;
-  const alvo = join(RAIZ, primeiro);
-  return existsSync(alvo) && statSync(alvo).isDirectory();
+  const first = token.split("/")[0];
+  if (first === undefined || first === token) return false;
+  const target = join(ROOT, first);
+  return existsSync(target) && statSync(target).isDirectory();
 }
 
-function caminhosCitados(): string[] {
-  return [...new Set(tokensEmCrase(manifesto()).filter(ehCaminhoDaRaiz))].sort();
+function pathsCited(): string[] {
+  return [...new Set(tokensInCrase(manifest()).filter(isPathOfRoot))].sort();
 }
 
-describe("MANIFEST × os caminhos que ele cita", () => {
-  it("o MANIFEST não vem vazio nem ilegível (guarda de vacuidade)", () => {
-    expect(caminhosCitados().length).toBeGreaterThan(80);
+describe("MANIFEST × the paths it cites", () => {
+  it("the MANIFEST is not empty or illegible (empty guard)", () => {
+    expect(pathsCited().length).toBeGreaterThan(80);
   });
 
-  it("todo caminho citado no MANIFEST existe no disco", () => {
-    const quebrados = caminhosCitados().filter((p) => !existsSync(join(RAIZ, p)));
+  it("every path mentioned in MANIFEST exists on disk", () => {
+    const quebrados = pathsCited().filter((p) => !existsSync(join(ROOT, p)));
     expect(
       quebrados,
       "o MANIFEST aponta para arquivo que não existe — renomearam o arquivo e a prosa ficou para trás?",
     ).toEqual([]);
   });
 
-  it("todo `Gate:` do MANIFEST aponta para um arquivo de teste que existe", () => {
-    const citados = [...manifesto().matchAll(/Gate:\s*`([^`\n]+)`/g)].map((m) => m[1]!);
-    expect(citados.length, "nenhum `Gate:` encontrado — o formato do campo mudou?").toBeGreaterThan(
+  it("every `Gate:` of the MANIFEST points to a test file that exists", () => {
+    const cited = [...manifest().matchAll(/Gate:\s*`([^`\n]+)`/g)].map((m) => m[1]!);
+    expect(cited.length, "nenhum `Gate:` encontrado — o formato do campo mudou?").toBeGreaterThan(
       0,
     );
-    const quebrados = citados.filter((p) => !existsSync(join(RAIZ, p)));
+    const quebrados = cited.filter((p) => !existsSync(join(ROOT, p)));
     expect(
       quebrados,
       "`Gate:` aponta para teste que não existe — a migration parece desguardada para quem ler",

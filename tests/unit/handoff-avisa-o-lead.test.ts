@@ -5,120 +5,120 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-const RAIZ = join(__dirname, "..", "..");
+const ROOT = join(__dirname, "..", "..");
 
-const PASSAGENS = ["performHumanHandoff"] as const;
+const PASSAGES = ["performHumanHandoff"] as const;
 
-/** Os emissores de aviso — um por mundo de acesso a banco. */
-const AVISOS = ["avisarLeadDaEscalacao", "avisarLeadLendoOContato", "avisarLeadDoCrm"] as const;
 
-const FONTES = [
+const NOTICES = ["avisarLeadDaEscalacao", "avisarLeadLendoOContato", "avisarLeadDoCrm"] as const;
+
+const SOURCES = [
   "lib/agent-engine/agent/inbound-turn.ts",
   "lib/agent-engine/agent/human-handoff.ts",
   "lib/ai/handoff/orchestrator.ts",
   "app/api/v1/ai/cases/[id]/reply/route.ts",
 ] as const;
 
-export function passagensSemAviso(fonte: string, nomeDoArquivo: string): number[] {
-  const arquivo = ts.createSourceFile(nomeDoArquivo, fonte, ts.ScriptTarget.Latest, true);
-  const linhaDe = (pos: number) => arquivo.getLineAndCharacterOfPosition(pos).line + 1;
+export function passagensSemAviso(source: string, nameDoFile: string): number[] {
+  const file = ts.createSourceFile(nameDoFile, source, ts.ScriptTarget.Latest, true);
+  const rowOf = (post: number) => file.getLineAndCharacterOfPosition(post).line + 1;
 
-  const nomeDaChamada = (no: ts.Node): string | null => {
-    if (!ts.isCallExpression(no)) return null;
-    if (ts.isIdentifier(no.expression)) return no.expression.text;
-    if (ts.isPropertyAccessExpression(no.expression)) return no.expression.name.text;
+  const nameOfCall = (inValue: ts.Node): string | null => {
+    if (!ts.isCallExpression(inValue)) return null;
+    if (ts.isIdentifier(inValue.expression)) return inValue.expression.text;
+    if (ts.isPropertyAccessExpression(inValue.expression)) return inValue.expression.name.text;
     return null;
   };
 
-  /** O corpo de função que contém o nó — a fronteira do "mesmo bloco". */
-  const corpoQueContem = (no: ts.Node): ts.Node => {
-    let atual: ts.Node | undefined = no.parent;
-    while (atual !== undefined) {
+
+  const bodyThatContem = (inValue: ts.Node): ts.Node => {
+    let current: ts.Node | undefined = inValue.parent;
+    while (current !== undefined) {
       if (
-        ts.isFunctionDeclaration(atual) ||
-        ts.isFunctionExpression(atual) ||
-        ts.isArrowFunction(atual) ||
-        ts.isMethodDeclaration(atual)
+        ts.isFunctionDeclaration(current) ||
+        ts.isFunctionExpression(current) ||
+        ts.isArrowFunction(current) ||
+        ts.isMethodDeclaration(current)
       ) {
-        return atual;
+        return current;
       }
-      atual = atual.parent;
+      current = current.parent;
     }
-    return arquivo;
+    return file;
   };
 
-  const declaraDesfecho = (no: ts.CallExpression): boolean =>
-    no.arguments.some((arg) => {
-      let achou = false;
-      const olhar = (n: ts.Node): void => {
-        if (ts.isIdentifier(n) && n.text === "avisoAoLead") achou = true;
-        ts.forEachChild(n, olhar);
+  const declaresOutcome = (inValue: ts.CallExpression): boolean =>
+    inValue.arguments.some((arg) => {
+      let found = false;
+      const look = (n: ts.Node): void => {
+        if (ts.isIdentifier(n) && n.text === "avisoAoLead") found = true;
+        ts.forEachChild(n, look);
       };
-      olhar(arg);
-      return achou;
+      look(arg);
+      return found;
     });
 
-  const avisos: Array<{ corpo: ts.Node; pos: number }> = [];
-  const passagens: Array<{ corpo: ts.Node; pos: number; no: ts.CallExpression }> = [];
+  const notices: Array<{ corpo: ts.Node; pos: number }> = [];
+  const passages: Array<{ corpo: ts.Node; pos: number; no: ts.CallExpression }> = [];
 
-  const visitar = (no: ts.Node): void => {
-    const nome = nomeDaChamada(no);
-    if (nome !== null && ts.isCallExpression(no)) {
-      if ((AVISOS as readonly string[]).includes(nome)) {
-        avisos.push({ corpo: corpoQueContem(no), pos: no.getStart(arquivo) });
-      } else if ((PASSAGENS as readonly string[]).includes(nome)) {
-        passagens.push({ corpo: corpoQueContem(no), pos: no.getStart(arquivo), no });
+  const visitar = (inValue: ts.Node): void => {
+    const name = nameOfCall(inValue);
+    if (name !== null && ts.isCallExpression(inValue)) {
+      if ((NOTICES as readonly string[]).includes(name)) {
+        notices.push({ corpo: bodyThatContem(inValue), pos: inValue.getStart(file) });
+      } else if ((PASSAGES as readonly string[]).includes(name)) {
+        passages.push({ corpo: bodyThatContem(inValue), pos: inValue.getStart(file), no: inValue });
       }
     }
-    ts.forEachChild(no, visitar);
+    ts.forEachChild(inValue, visitar);
   };
-  visitar(arquivo);
+  visitar(file);
 
-  return passagens
+  return passages
     .filter((p) => {
-      if (declaraDesfecho(p.no)) return false;
-      return !avisos.some((a) => a.corpo === p.corpo && a.pos < p.pos);
+      if (declaresOutcome(p.no)) return false;
+      return !notices.some((a) => a.corpo === p.corpo && a.pos < p.pos);
     })
-    .map((p) => linhaDe(p.pos));
+    .map((p) => rowOf(p.pos));
 }
 
-function ler(rel: string): string {
-  return readFileSync(join(RAIZ, rel), "utf8");
+function read(rel: string): string {
+  return readFileSync(join(ROOT, rel), "utf8");
 }
 
-describe("toda passagem para humano avisa o lead antes", () => {
-  for (const rel of FONTES) {
-    it(`${rel}: nenhuma passagem sem aviso`, () => {
-      expect(passagensSemAviso(ler(rel), rel)).toEqual([]);
+describe("every transition to human notifies the lead beforehand", () => {
+  for (const rel of SOURCES) {
+    it(`${rel}: no passage without warning`, () => {
+      expect(passagensSemAviso(read(rel), rel)).toEqual([]);
     });
   }
 
-  it("controle positivo: o instrumento ENXERGA os sítios que existem", () => {
-    const arquivo = ts.createSourceFile(
+  it("positive control: the instrument SEES the sites that exist", () => {
+    const file = ts.createSourceFile(
       "controle.ts",
-      ler("lib/agent-engine/agent/inbound-turn.ts"),
+      read("lib/agent-engine/agent/inbound-turn.ts"),
       ts.ScriptTarget.Latest,
       true,
     );
-    let vistos = 0;
-    const visitar = (no: ts.Node): void => {
+    let seen = 0;
+    const visitar = (inValue: ts.Node): void => {
       if (
-        ts.isCallExpression(no) &&
-        ts.isIdentifier(no.expression) &&
-        (PASSAGENS as readonly string[]).includes(no.expression.text)
+        ts.isCallExpression(inValue) &&
+        ts.isIdentifier(inValue.expression) &&
+        (PASSAGES as readonly string[]).includes(inValue.expression.text)
       ) {
-        vistos += 1;
+        seen += 1;
       }
-      ts.forEachChild(no, visitar);
+      ts.forEachChild(inValue, visitar);
     };
-    visitar(arquivo);
-    // Hoje são 3 (dois determinísticos + a escolta do orçamento). O piso é 2 para
-    // não virar contagem a manter; zero seria o instrumento cego.
-    expect(vistos).toBeGreaterThanOrEqual(2);
+    visitar(file);
+
+
+    expect(seen).toBeGreaterThanOrEqual(2);
   });
 
-  /** Controle NEGATIVO: fonte sabotado tem de acusar. */
-  it("controle negativo: passagem sem aviso é acusada", () => {
+
+  it("negative control: passing without warning is charged", () => {
     const sabotado = `
       async function escalar(pool: unknown, ids: unknown) {
         await performHumanHandoff(pool, ids, { reason: 'x', conversationSummary: '', log: null });
@@ -127,22 +127,22 @@ describe("toda passagem para humano avisa o lead antes", () => {
     expect(passagensSemAviso(sabotado, "sabotado.ts")).toEqual([3]);
   });
 
-  /** Controle NEGATIVO 2: avisar DEPOIS não vale — é avisar ninguém. */
-  it("triggerHandoff avisa ANTES de silenciar a conversa", () => {
-    const fonte = ler("lib/ai/handoff/orchestrator.ts");
-    const posAviso = fonte.indexOf("avisarLeadDoCrm(");
-    const posSilencio = fonte.indexOf("bot_silenced_until: SILENCE_INFINITY");
-    expect(posAviso, "avisarLeadDoCrm sumiu do orquestrador").toBeGreaterThan(0);
-    expect(posSilencio, "o UPDATE de silêncio sumiu do orquestrador").toBeGreaterThan(0);
-    expect(posAviso).toBeLessThan(posSilencio);
+
+  it("triggerHandoff warns BEFORE muting the conversation", () => {
+    const source = read("lib/ai/handoff/orchestrator.ts");
+    const postNotice = source.indexOf("avisarLeadDoCrm(");
+    const postSilence = source.indexOf("bot_silenced_until: SILENCE_INFINITY");
+    expect(postNotice, "avisarLeadDoCrm sumiu do orquestrador").toBeGreaterThan(0);
+    expect(postSilence, "o UPDATE de silêncio sumiu do orquestrador").toBeGreaterThan(0);
+    expect(postNotice).toBeLessThan(postSilence);
   });
 
-  it("triggerHandoff é definido num lugar só", () => {
-    const definidores = ARQUIVOS_QUE_DEFINEM_TRIGGER_HANDOFF;
+  it("triggerHandoff is defined in one place", () => {
+    const definidores = FILES_THAT_DEFINEM_TRIGGER_HANDOFF;
     expect(definidores).toEqual(["lib/ai/handoff/orchestrator.ts"]);
   });
 
-  it("controle negativo: aviso DEPOIS da passagem é acusado", () => {
+  it("Negative control: warning AFTER passage is charged", () => {
     const invertido = `
       async function escalar(pool: unknown, ids: unknown) {
         await performHumanHandoff(pool, ids, { reason: 'x', conversationSummary: '', log: null });
@@ -152,88 +152,88 @@ describe("toda passagem para humano avisa o lead antes", () => {
     expect(passagensSemAviso(invertido, "invertido.ts")).toEqual([3]);
   });
 
-  /** Controle do CONTROLE: prosa citando os nomes não pode acusar nada. */
-  it("controle do controle: menção em comentário e string não é chamada", () => {
-    const prosa = `
+
+  it("control control: mention in comment and string is not called", () => {
+    const prose = `
       // Este comentário fala de performHumanHandoff( e de triggerHandoff( à vontade.
       const doc = "performHumanHandoff(pool, ids, opts) e triggerHandoff({...})";
       export const x = doc;
     `;
-    expect(passagensSemAviso(prosa, "prosa.ts")).toEqual([]);
+    expect(passagensSemAviso(prose, "prosa.ts")).toEqual([]);
   });
 
-  it("FONTES cobre todo arquivo que executa uma passagem", () => {
-    const cobertos = new Set<string>(FONTES);
-    const naoCobertos = ARQUIVOS_QUE_CHAMAM.filter((f) => !cobertos.has(f));
-    expect(naoCobertos).toEqual([]);
+  it("SOURCES covers every file that performs a pass", () => {
+    const cobertos = new Set<string>(SOURCES);
+    const notCobertos = FILES_THAT_CALL.filter((f) => !cobertos.has(f));
+    expect(notCobertos).toEqual([]);
   });
 });
 
-const ARQUIVOS_QUE_CHAMAM: string[] = (() => {
-  const saida = execFileSync("git", ["ls-files", "lib", "app", "workers"], {
-    cwd: RAIZ,
+const FILES_THAT_CALL: string[] = (() => {
+  const output = execFileSync("git", ["ls-files", "lib", "app", "workers"], {
+    cwd: ROOT,
     encoding: "utf8",
   });
-  return saida
+  return output
     .split("\n")
     .filter((f) => (f.endsWith(".ts") || f.endsWith(".tsx")) && !f.includes(".test."))
     .filter((f) => {
-      let fonte: string;
+      let source: string;
       try {
-        fonte = readFileSync(join(RAIZ, f), "utf8");
+        source = readFileSync(join(ROOT, f), "utf8");
       } catch {
         return false;
       }
-      if (!PASSAGENS.some((p) => fonte.includes(p))) return false;
-      const arquivo = ts.createSourceFile(f, fonte, ts.ScriptTarget.Latest, true);
-      let chama = false;
-      const visitar = (no: ts.Node): void => {
+      if (!PASSAGES.some((p) => source.includes(p))) return false;
+      const file = ts.createSourceFile(f, source, ts.ScriptTarget.Latest, true);
+      let calls = false;
+      const visitar = (inValue: ts.Node): void => {
         if (
-          ts.isCallExpression(no) &&
-          ts.isIdentifier(no.expression) &&
-          (PASSAGENS as readonly string[]).includes(no.expression.text)
+          ts.isCallExpression(inValue) &&
+          ts.isIdentifier(inValue.expression) &&
+          (PASSAGES as readonly string[]).includes(inValue.expression.text)
         ) {
-          chama = true;
+          calls = true;
         }
-        ts.forEachChild(no, visitar);
+        ts.forEachChild(inValue, visitar);
       };
-      visitar(arquivo);
-      return chama;
+      visitar(file);
+      return calls;
     })
     .sort();
 })();
 
 
-/** Onde `triggerHandoff` é DECLARADO (não chamado) — ver a asserção de ordem. */
-const ARQUIVOS_QUE_DEFINEM_TRIGGER_HANDOFF: string[] = (() => {
-  const saida = execFileSync("git", ["ls-files", "lib", "app", "workers"], {
-    cwd: RAIZ,
+
+const FILES_THAT_DEFINEM_TRIGGER_HANDOFF: string[] = (() => {
+  const output = execFileSync("git", ["ls-files", "lib", "app", "workers"], {
+    cwd: ROOT,
     encoding: "utf8",
   });
-  return saida
+  return output
     .split("\n")
     .filter((f) => f.endsWith(".ts") && !f.includes(".test."))
     .filter((f) => {
-      let fonte: string;
+      let source: string;
       try {
-        fonte = readFileSync(join(RAIZ, f), "utf8");
+        source = readFileSync(join(ROOT, f), "utf8");
       } catch {
         return false;
       }
-      if (!fonte.includes("triggerHandoff")) return false;
-      const arquivo = ts.createSourceFile(f, fonte, ts.ScriptTarget.Latest, true);
+      if (!source.includes("triggerHandoff")) return false;
+      const file = ts.createSourceFile(f, source, ts.ScriptTarget.Latest, true);
       let define = false;
-      const visitar = (no: ts.Node): void => {
+      const visitar = (inValue: ts.Node): void => {
         if (
-          ts.isFunctionDeclaration(no) &&
-          no.name !== undefined &&
-          no.name.text === "triggerHandoff"
+          ts.isFunctionDeclaration(inValue) &&
+          inValue.name !== undefined &&
+          inValue.name.text === "triggerHandoff"
         ) {
           define = true;
         }
-        ts.forEachChild(no, visitar);
+        ts.forEachChild(inValue, visitar);
       };
-      visitar(arquivo);
+      visitar(file);
       return define;
     })
     .sort();

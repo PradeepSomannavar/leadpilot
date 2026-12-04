@@ -3,104 +3,104 @@ import { describe, expect, it } from "vitest";
 import { NIVEIS_DE_CLIMA } from "@/lib/ai/decisao/clima";
 import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
 
-/** As âncoras da issue: uma que NÃO pode escalar, uma que DEVE escalar. */
-const ANCORAS_DE_RELATO = ["I got blocked on Uber"];
-const ANCORAS_DE_INSATISFACAO = ["dissatisfied with the service", "complaining about delays"];
 
-/** O vocabulário de quem está brigando com o ATENDIMENTO (não com o assunto). */
-const HOSTILIDADE = ["open hostility", "threat", "swearing", "aggressive demand"];
+const ANCHORS_OF_REPORT = ["I got blocked on Uber"];
+const ANCHORS_DISSATISFACTION = ["dissatisfied with the service", "complaining about delays"];
 
-/** O vocabulário de quem está insatisfeito com quem respondeu. */
-const ATENDIMENTO = ["dissatisfied with the service", "complaining about delays", "curt charge", ...HOSTILIDADE];
 
-/** O vocabulário de quem só conta o problema que o trouxe até aqui. */
-const RELATO = ["describing the problem", "exchanging information", "I got blocked on Uber"];
+const HOSTILITY = ["open hostility", "threat", "swearing", "aggressive demand"];
 
-const TETO = NIVEIS_DE_CLIMA.length - 1;
-/** A mesma normalização de `medirClima`: `score01 = score / (níveis - 1)`. */
-const notaDo = (nivel: number) => nivel / TETO;
 
-const queAcionam = () => NIVEIS_DE_CLIMA.map((texto, nivel) => ({ texto, nota: notaDo(nivel) })).filter((n) => n.nota < DEFAULT_SENTIMENT_THRESHOLD);
+const SERVICE = ["dissatisfied with the service", "complaining about delays", "curt charge", ...HOSTILITY];
 
-describe("guardas do instrumento — sem isto qualquer asserção passaria sem olhar nada", () => {
-  it("a escala existe, tem os cinco níveis e a normalização bate com o worker", () => {
+
+const REPORT = ["describing the problem", "exchanging information", "I got blocked on Uber"];
+
+const CEILING = NIVEIS_DE_CLIMA.length - 1;
+
+const noteDo = (level: number) => level / CEILING;
+
+const thatAcionam = () => NIVEIS_DE_CLIMA.map((text, level) => ({ texto: text, nota: noteDo(level) })).filter((n) => n.nota < DEFAULT_SENTIMENT_THRESHOLD);
+
+describe("instrument guards — without this any assertion would pass without looking at anything", () => {
+  it("the scale exists, it has five levels and the normalization matches the worker", () => {
     expect(NIVEIS_DE_CLIMA).toHaveLength(5);
-    expect(notaDo(0)).toBe(0);
-    expect(notaDo(TETO)).toBe(1);
-    // O teto É o `NIVEIS_DE_CLIMA.length - 1` de `medirClima`: um nível a mais
-    // sem mexer aqui mudaria a nota de toda mensagem em silêncio.
-    expect(TETO).toBe(NIVEIS_DE_CLIMA.length - 1);
+    expect(noteDo(0)).toBe(0);
+    expect(noteDo(CEILING)).toBe(1);
+
+
+    expect(CEILING).toBe(NIVEIS_DE_CLIMA.length - 1);
   });
 
-  it("as âncoras medida estão na escala, cada uma no seu nível", () => {
-    for (const frase of ANCORAS_DE_RELATO) {
+  it("the measured anchors are on the scale, each at its own level", () => {
+    for (const phrase of ANCHORS_OF_REPORT) {
       expect(
-        NIVEIS_DE_CLIMA.some((n) => n.includes(frase)),
-        `a âncora de relato não está em nenhum nível: ${frase}`,
+        NIVEIS_DE_CLIMA.some((n) => n.includes(phrase)),
+        `a âncora de relato não está em nenhum nível: ${phrase}`,
       ).toBe(true);
     }
-    for (const frase of ANCORAS_DE_INSATISFACAO) {
+    for (const phrase of ANCHORS_DISSATISFACTION) {
       expect(
-        NIVEIS_DE_CLIMA.some((n) => n.toLowerCase().includes(frase)),
-        `a âncora de insatisfação não está em nenhum nível: ${frase}`,
+        NIVEIS_DE_CLIMA.some((n) => n.toLowerCase().includes(phrase)),
+        `a âncora de insatisfação não está em nenhum nível: ${phrase}`,
       ).toBe(true);
     }
   });
 
-  it("o corte fica ENTRE o nível de insatisfação e o de relato (senão nada distingue)", () => {
-    expect(DEFAULT_SENTIMENT_THRESHOLD).toBeGreaterThan(notaDo(1));
-    expect(DEFAULT_SENTIMENT_THRESHOLD).toBeLessThan(notaDo(2));
+  it("the cutoff is BETWEEN the level of dissatisfaction and the level of report (otherwise nothing distinguishes)", () => {
+    expect(DEFAULT_SENTIMENT_THRESHOLD).toBeGreaterThan(noteDo(1));
+    expect(DEFAULT_SENTIMENT_THRESHOLD).toBeLessThan(noteDo(2));
   });
 });
 
-describe("a escala do Jev separa o relato do problema da insatisfação com o atendimento", () => {
-  it("o nível do RELATO do problema fica ACIMA do corte — nenhuma nota dele aciona", () => {
-    const nivel = NIVEIS_DE_CLIMA.findIndex((texto) => texto.includes(ANCORAS_DE_RELATO[0] as string));
-    expect(nivel, "a âncora de relato sumiu da escala").toBeGreaterThanOrEqual(0);
+describe("the Jev scale separates the report of the problem from dissatisfaction with the service", () => {
+  it("the problem REPORT level is ABOVE the cutoff — no note from it triggers", () => {
+    const level = NIVEIS_DE_CLIMA.findIndex((text) => text.includes(ANCHORS_OF_REPORT[0] as string));
+    expect(level, "a âncora de relato sumiu da escala").toBeGreaterThanOrEqual(0);
     expect(
-      notaDo(nivel),
-      `o nível de relato vale ${notaDo(nivel)} e o corte é ${DEFAULT_SENTIMENT_THRESHOLD}: o Jev continuaria lendo relatar como reclamar e passando o lead para uma pessoa`,
+      noteDo(level),
+      `o nível de relato vale ${noteDo(level)} e o corte é ${DEFAULT_SENTIMENT_THRESHOLD}: o Jev continuaria lendo relatar como reclamar e passando o lead para uma pessoa`,
     ).toBeGreaterThanOrEqual(DEFAULT_SENTIMENT_THRESHOLD);
   });
 
-  it("o nível de INSATISFAÇÃO com o atendimento fica ABAIXO do corte — toda nota dele aciona", () => {
-    // Guarda do outro lado do conserto: apagar a passagem por insatisfação
-    // (empurrando tudo para o neutro) reprovaria aqui.
-    const nivel = NIVEIS_DE_CLIMA.findIndex((texto) => texto.toLowerCase().includes(ANCORAS_DE_INSATISFACAO[0] as string));
-    expect(nivel, "a âncora de insatisfação sumiu da escala").toBeGreaterThanOrEqual(0);
+  it("the level of DISSATISFACTION with the service is BELOW the cutoff — every rating from it triggers", () => {
+
+
+    const level = NIVEIS_DE_CLIMA.findIndex((text) => text.toLowerCase().includes(ANCHORS_DISSATISFACTION[0] as string));
+    expect(level, "a âncora de insatisfação sumiu da escala").toBeGreaterThanOrEqual(0);
     expect(
-      notaDo(nivel),
-      `o nível de insatisfação vale ${notaDo(nivel)} e o corte é ${DEFAULT_SENTIMENT_THRESHOLD}: um cliente brigar com o atendimento e a conversa seguir automática`,
+      noteDo(level),
+      `o nível de insatisfação vale ${noteDo(level)} e o corte é ${DEFAULT_SENTIMENT_THRESHOLD}: um cliente brigar com o atendimento e a conversa seguir automática`,
     ).toBeLessThan(DEFAULT_SENTIMENT_THRESHOLD);
   });
 
-  it("todo nível que aciona fala do ATENDIMENTO e nenhum fala de relato", () => {
-    const acionam = queAcionam();
+  it("every level that activates talks about SERVICE and none talks about reporting", () => {
+    const acionam = thatAcionam();
     expect(acionam.length, "nenhum nível ficou inteiro abaixo do corte").toBeGreaterThan(0);
-    for (const { texto, nota } of acionam) {
+    for (const { texto: text, nota: note } of acionam) {
       expect(
-        ATENDIMENTO.some((marca) => texto.toLowerCase().includes(marca)),
-        `o nível ${nota} aciona a passagem sem nomear insatisfação com o atendimento: ${texto}`,
+        SERVICE.some((brand) => text.toLowerCase().includes(brand)),
+        `o nível ${note} aciona a passagem sem nomear insatisfação com o atendimento: ${text}`,
       ).toBe(true);
-      for (const marca of RELATO) {
+      for (const brand of REPORT) {
         expect(
-          texto.includes(marca),
-          `o nível ${nota} aciona a passagem por RELATAR o problema: ${texto}`,
+          text.includes(brand),
+          `o nível ${note} aciona a passagem por RELATAR o problema: ${text}`,
         ).toBe(false);
       }
     }
   });
 
-  it("nenhum nível acima do corte acusa hostilidade com quem responde", () => {
-    const acima = NIVEIS_DE_CLIMA.map((texto, nivel) => ({ texto, nota: notaDo(nivel) })).filter(
+  it("no level above the cutoff indicates hostility towards the responder", () => {
+    const above = NIVEIS_DE_CLIMA.map((text, level) => ({ texto: text, nota: noteDo(level) })).filter(
       (n) => n.nota >= DEFAULT_SENTIMENT_THRESHOLD,
     );
-    expect(acima.length, "a escala não tem nível neutro nem positivo").toBeGreaterThan(0);
-    for (const { texto, nota } of acima) {
-      for (const marca of HOSTILIDADE) {
+    expect(above.length, "a escala não tem nível neutro nem positivo").toBeGreaterThan(0);
+    for (const { texto: text, nota: note } of above) {
+      for (const brand of HOSTILITY) {
         expect(
-          texto.includes(marca),
-          `o nível ${nota} (acima do corte) acusa hostilidade: ${texto}`,
+          text.includes(brand),
+          `o nível ${note} (acima do corte) acusa hostilidade: ${text}`,
         ).toBe(false);
       }
     }

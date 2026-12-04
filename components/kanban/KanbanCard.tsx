@@ -18,54 +18,29 @@ import { ContatoNoCard } from "./ContatoNoCard";
 import { ArquivosNoCard } from "./ArquivosNoCard";
 import { TarefasNoCard } from "./TarefasNoCard";
 
-/** Os dois gestos de seleção que o card sabe relatar. */
 export type GestoDeSelecao = "alterna" | "intervalo";
 
 interface KanbanCardProps {
-  /** O que o card mostra — explicitamente NÃO é a linha do banco. */
   card: CardInput;
-  /** A linha do lead, só para o menu de ações (que muta o lead). */
   lead: Lead;
   index: number;
   pipelineId: string;
   isSelected?: boolean;
-  /**
-   * Há seleção viva no quadro. Só muda a VISIBILIDADE da caixa (que fora disso
-   * aparece no hover/foco):
-   */
   isSelecting?: boolean;
-  /**
-   * Contador de pulsos deste card (evento REMOTO). Muda a cada evento novo — é
-   * a MUDANÇA que remonta o overlay e reinicia a animação;
-   */
   pulseCount?: number;
-  /**
-   * `alterna` = um card entra/sai da seleção. `intervalo` = daqui até a âncora
-   * (shift).
-   */
-  onSelect?: (leadId: string, gesto: GestoDeSelecao) => void;
-  /** Abrir o dossiê. Separado de `onSelect`: são gestos e intenções diferentes. */
+  onSelect?: (leadId: string, gesture: GestoDeSelecao) => void;
   onOpen?: (leadId: string) => void;
-  /** Repassados ao menu de ações ("Mover para…"). */
   etapas?: Stage[];
   onMoverPara?: (lead: Lead, stageId: string) => void;
-  /** Densidade COMPACTA (issue #3461, item 2): cabe mais contato na mesma tela. */
   denso?: boolean;
-  /**
-   * Quadro de funil arquivado (#1298): o card é só leitura. Sem arraste, sem
-   * menu de ações, sem caixa de seleção e sem abrir o dossiê (que tem ações …
-   */
   somenteLeitura?: boolean;
 }
 
-function formatValor(cents: number | null, currency: string | null): string | null {
-  // A régua do negócio (×100 em qualquer moeda) e o locale da moeda moram em
-  // `formatValorDoNegocio` — a mesma função do total da coluna, para o card e o …
+function formatValue(cents: number | null, currency: string | null): string | null {
   if (cents == null) return null;
   return formatValorDoNegocio(cents, currency ?? MOEDA_PADRAO, { semCentavos: true });
 }
 
-/** O card do Kanban — orçamento FIXO: 5 elementos, 3 faixas, altura constante. */
 export function KanbanCard({
   card,
   lead,
@@ -76,18 +51,14 @@ export function KanbanCard({
   pulseCount = 0,
   onSelect,
   onOpen,
-  etapas,
-  onMoverPara,
-  denso = false,
-  somenteLeitura = false,
+  etapas: stages,
+  onMoverPara: onMoveTo,
+  denso: dense = false,
+  somenteLeitura: onlyRead = false,
 }: KanbanCardProps) {
   const t = useT();
-  const value = formatValor(card.valueCents, card.currency);
-  /**
-   * A MENSALIDADE, ao lado do valor único (fatia 1 da #3602): o card escreve
-   * "R$ 3.000 + R$ 500/mês".
-   */
-  const recorrente = rotuloDaRecorrencia(
+  const value = formatValue(card.valueCents, card.currency);
+  const recurring = rotuloDaRecorrencia(
     card.recurringValueCents,
     card.recurringPeriod,
     card.currency ?? MOEDA_PADRAO,
@@ -96,9 +67,7 @@ export function KanbanCard({
   const state = resolveCardState(card, t);
   const age = stageAgeLabel(card.hoursInStage, t);
 
-  // Clique ABRE o dossiê; ctrl/cmd+clique SELECIONA; shift+clique estende até a
-  // âncora.
-  const decidirClique = (e: {
+  const decideClick = (e: {
     shiftKey: boolean;
     metaKey: boolean;
     ctrlKey: boolean;
@@ -113,48 +82,37 @@ export function KanbanCard({
     }
     onOpen?.(card.id);
   };
-  const handleClick = (e: MouseEvent<HTMLDivElement>) => decidirClique(e);
+  const handleClick = (e: MouseEvent<HTMLDivElement>) => decideClick(e);
 
   return (
-    <Draggable draggableId={card.id} index={index} isDragDisabled={somenteLeitura}>
+    <Draggable draggableId={card.id} index={index} isDragDisabled={onlyRead}>
       {(provided, snapshot) => (
         <div
           ref={provided.innerRef}
           {...provided.draggableProps}
           {...provided.dragHandleProps}
-          // O dnd marca o handle como role="button"; com o menu de ações dentro,
-          // isso vira nested-interactive no axe.
           role="group"
           aria-label={`${t("Deal")}: ${card.title}`}
           onClick={handleClick}
-          // Tags saem do card (Lei A): ficam a um hover, sem ocupar altura.
           title={card.tags.length > 0 ? `Tags: ${card.tags.join(", ")}` : undefined}
-          // `data-densidade` é o observável da densidade: o teste de tela mede
-          // o card, não o estado do React.
-          data-densidade={denso ? "compacta" : "confortavel"}
+          data-densidade={dense ? "compacta" : "confortavel"}
           className={cn(
             "group relative overflow-hidden rounded-md border border-border bg-surface",
-            denso ? "py-1.5 pl-2.5 pr-2" : "py-2.5 pl-3 pr-3",
+            dense ? "py-1.5 pl-2.5 pr-2" : "py-2.5 pl-3 pr-3",
             "shadow-xs transition-colors",
             "hover:border-border-strong",
             snapshot.isDragging && "rotate-1 shadow-md ring-1 ring-accent/40",
             isSelected && "ring-2 ring-accent",
           )}
         >
-          {/* key = contador: cada evento remoto monta um overlay NOVO, e é isso
-              que reinicia a animação. Fica no elemento interno — pôr no wrapper
-              remontaria o draggable e quebraria o arrasto. */}
           {pulseCount > 0 && (
             <span
               key={pulseCount}
               aria-hidden
-              // Observável de propósito: é assim que o teste prova que o
-              // overlay REMONTOU (contador novo) em vez de ter sobrado do …
               data-pulse={pulseCount}
               className="card-pulse pointer-events-none absolute inset-0"
             />
           )}
-          {/* Borda de estado — 2px, a única cor do card. */}
           <span
             aria-hidden
             className={cn(
@@ -165,31 +123,18 @@ export function KanbanCard({
             )}
           />
 
-          {/* ① identidade — altura FIXA de 2 linhas, com ou sem texto longo. */}
           <div className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 flex-1 items-start gap-1.5">
-              {/* A largura é SEMPRE reservada (`h-4 w-4` num wrapper que não
-                  some), só a tinta é condicional: o card tem orçamento fixo de
-                  altura e largura, e uma caixa que aparece no hover EMPURRANDO
-                  o título faria o quadro inteiro tremer com o mouse. Some por
-                  opacidade, nunca por `hidden`. `focus:opacity-100` no próprio
-                  input: uma caixa invisível e tabulável seria armadilha de
-                  teclado. */}
-              {/* No funil arquivado a caixa some de vez: seleção só existe
-                  para a ação em lote, e escrever ali é o que o arquivo proíbe (#1298). */}
-              {!somenteLeitura && (
+              {!onlyRead && (
                 <input
                   type="checkbox"
                   checked={Boolean(isSelected)}
                   aria-label={`${t("Select")}: ${card.title}`}
                   onClick={(e) => {
-                    // O card inteiro tem onClick (abre o dossiê): sem parar a
-                    // propagação, marcar a caixa abriria o dossiê por cima.
                     e.stopPropagation();
                     onSelect?.(card.id, e.shiftKey ? "intervalo" : "alterna");
                   }}
                   onChange={() => {
-                    /* estado vem de `isSelected`; quem decide é o onClick acima */
                   }}
                   className={cn(
                     "mt-1 h-4 w-4 shrink-0 cursor-pointer accent-accent transition-opacity",
@@ -204,35 +149,22 @@ export function KanbanCard({
                 <span
                   className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
                   title={card.canonicalTag}
-                  // role="img": um span nu não aceita aria-label (aria-prohibited-attr).
                   role="img"
                   aria-label={`${t("Tag")}: ${card.canonicalTag}`}
                 />
               )}
-              {/* O TÍTULO é o elemento ativável, não o card inteiro.
-                  `role="group"` no card foi decisão da wave 2 (o dnd marca o
-                  handle como button, e com o menu de ações dentro isso vira
-                  nested-interactive no axe). Voltar o card para `button`
-                  reintroduziria aquele defeito com cara de melhoria de
-                  acessibilidade; deixar só onKeyDown daria uma ação que existe
-                  e NÃO É DESCOBERTA por leitor de tela. O título como button
-                  atende mouse, teclado e leitor sem desfazer a decisão antiga. */}
               <h3
-                // Compacto: UMA linha, com o texto inteiro no `title` (e no
-                // dossiê). O dado não some — some a segunda linha.
-                title={denso ? card.title : undefined}
+                title={dense ? card.title : undefined}
                 className={cn(
                   "text-sm font-medium leading-5 text-text",
-                  denso ? "line-clamp-1 h-5" : "line-clamp-2 h-10",
+                  dense ? "line-clamp-1 h-5" : "line-clamp-2 h-10",
                 )}
               >
                 <button
                   type="button"
                   onClick={(e) => {
-                    // `stopPropagation` continua: sem ele o handler do card
-                    // rodaria de novo e o gesto seria contado duas vezes (um …
                     e.stopPropagation();
-                    decidirClique(e);
+                    decideClick(e);
                   }}
                   className="text-left hover:underline"
                 >
@@ -240,12 +172,12 @@ export function KanbanCard({
                 </button>
               </h3>
             </div>
-            {!somenteLeitura && (
+            {!onlyRead && (
               <KanbanCardActions
                 lead={lead}
                 pipelineId={pipelineId}
-                etapas={etapas}
-                onMoverPara={onMoverPara}
+                etapas={stages}
+                onMoverPara={onMoveTo}
               />
             )}
           </div>
@@ -258,33 +190,30 @@ export function KanbanCard({
             data-testid="card-valor"
             className={cn(
               "flex items-baseline gap-1 font-medium tabular-nums",
-              denso ? "mt-0.5 h-4 text-[11px] leading-4" : "mt-1 h-5 text-xs leading-5",
-              value || recorrente ? "text-text" : "text-text-muted",
+              dense ? "mt-0.5 h-4 text-[11px] leading-4" : "mt-1 h-5 text-xs leading-5",
+              value || recurring ? "text-text" : "text-text-muted",
             )}
-            title={recorrente ? `${value ?? ""} + ${recorrente}`.trim() : undefined}
+            title={recurring ? `${value ?? ""} + ${recurring}`.trim() : undefined}
           >
-            {(value || recorrente) && (
+            {(value || recurring) && (
               <span className="truncate">{value ?? t("No one-time value")}</span>
             )}
-            {recorrente && (
+            {recurring && (
               <span className="shrink-0 text-text-muted">
                 {value ? "+ " : ""}
-                {recorrente}
+                {recurring}
               </span>
             )}
-            {!value && !recorrente && "—"}
+            {!value && !recurring && "—"}
           </p>
 
-          {/* ③ a linha do agente — um slot, três estados, nunca três blocos. */}
           <div
             className={cn(
               "flex items-center gap-2 text-xs",
-              denso ? "mt-1 h-5" : "mt-1.5 h-6",
+              dense ? "mt-1 h-5" : "mt-1.5 h-6",
             )}
           >
             {state.slot.type === "awaiting" && (
-              // A proposta do agente é a ÚNICA linha do card com ação: é o
-              // ponto onde a decisão do humano entra.
               <NextActionSlot
                 label={state.slot.label}
                 leadId={card.id}
@@ -293,8 +222,6 @@ export function KanbanCard({
               />
             )}
             {state.slot.type === "reactivation" && (
-              // O negócio parou E aqui está o que fazer. Mesma faixa, mesma
-              // altura: o card não cresce quando o sistema tem algo a propor.
               <ReactivationSlot
                 leadId={card.id}
                 proposalId={state.slot.proposalId}
@@ -303,8 +230,6 @@ export function KanbanCard({
               />
             )}
             {state.slot.type === "cooling" && (
-              // -fg é a variante de TEXTO do token (o -warning puro dá 3.7:1 em
-              // 12px); a cor cheia fica na borda de estado, que é gráfica.
               <span className="truncate text-warning-fg">{state.slot.label}</span>
             )}
             {state.slot.type === "meter" && (
@@ -317,20 +242,7 @@ export function KanbanCard({
             )}
           </div>
 
-          {/* A última mensagem, com atalho para o inbox. Fica ANTES do rodapé
-              de dono/tempo porque é conteúdo do negócio, não metadado do card —
-              e some por inteiro quando não há conversa.
-
-              ⚠️ NO COMPACTO ela SAI DO CARD (issue #3461, item 2), e é decisão
-              declarada, não perda silenciosa: as duas linhas variáveis do card
-              (esta e o contato abaixo) são as que fazem a altura depender do
-              dado, e densidade com altura variável não densidade — é o mesmo
-              card de antes com outro nome. As duas continuam inteiras no
-              DOSSIÊ (`ConversaNoDossie`, `ContatoDoNegocio`), que abre com o
-              mesmo clique no card. O que fica no compacto é o que se lê de
-              relance para decidir: título, valor, faixa do agente, dono,
-              tarefas e tempo na etapa. */}
-          {!denso && (
+          {!dense && (
             <>
               <ConversaSlot
                 conversa={lead.conversa}
@@ -338,23 +250,16 @@ export function KanbanCard({
                 phone={lead.contact_phone}
               />
 
-              {/* Telefone, e-mail e links do contato — some por inteiro quando o
-                  negócio não tem nada disso, como a conversa acima. */}
               <ContatoNoCard lead={lead} />
             </>
           )}
 
-          {/* Os campos `file` do funil (#2829): contagem + o documento clicável.
-              Fica junto do contato, entre o conteúdo do negócio e o rodapé de
-              dono/tempo. Some por inteiro quando o funil não declara campo de
-              arquivo — quem não usa o recurso não vê card diferente. */}
           <ArquivosNoCard lead={lead} />
 
-          {/* ④ dono (+ selo de tarefas) · ⑤ tempo no estágio */}
           <div
             className={cn(
               "flex items-center justify-between gap-2",
-              denso ? "mt-1 h-5" : "mt-1 h-6",
+              dense ? "mt-1 h-5" : "mt-1 h-6",
             )}
           >
             <div className="flex min-w-0 items-center gap-2">

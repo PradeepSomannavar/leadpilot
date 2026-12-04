@@ -18,31 +18,31 @@ import {
 } from "@/lib/escalacao/devolucao-ao-rodizio";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const PESSOA_A = "11111111-1111-4111-8111-111111111111";
-const PESSOA_B = "99999999-9999-4999-8999-999999999999";
-const AGORA = Date.parse("2026-10-16T15:00:00Z");
-const min = (n: number) => new Date(AGORA - n * 60_000).toISOString();
+const PERSON = "11111111-1111-4111-8111-111111111111";
+const PERSON_B = "99999999-9999-4999-8999-999999999999";
+const NOW = Date.parse("2026-10-16T15:00:00Z");
+const min = (n: number) => new Date(NOW - n * 60_000).toISOString();
 
-function conversa(sobrescreve: Partial<ConversaEntregueAoRodizio> = {}): ConversaEntregueAoRodizio {
+function conversation(overwrites: Partial<ConversaEntregueAoRodizio> = {}): ConversaEntregueAoRodizio {
   return {
     id: "44444444-4444-4444-8444-444444444444",
     organization_id: ORG,
     status: "claimed",
-    assigned_to_user_id: PESSOA_A,
+    assigned_to_user_id: PERSON,
     metadata: {},
     ultimoEventoMotivo: "routing",
     entregueEm: min(90),
-    ...sobrescreve,
+    ...overwrites,
   };
 }
 
-const selecao = (prazo: number | null = 60) => ({
-  prazoPorOrg: new Map(prazo === null ? [] : [[ORG, prazo]]),
-  agoraMs: AGORA,
+const selection = (deadline: number | null = 60) => ({
+  prazoPorOrg: new Map(deadline === null ? [] : [[ORG, deadline]]),
+  agoraMs: NOW,
 });
 
 describe("lerPrazoDeDevolucaoAoRodizioMinutos — o knob no jsonb", () => {
-  it("ausente, nulo, fora da faixa ou de tipo errado é 'nunca'", () => {
+  it("missing, null, out of range or of wrong type is 'never'", () => {
     expect(lerPrazoDeDevolucaoAoRodizioMinutos(null)).toBeNull();
     expect(lerPrazoDeDevolucaoAoRodizioMinutos({})).toBeNull();
     expect(lerPrazoDeDevolucaoAoRodizioMinutos({ routing: {} })).toBeNull();
@@ -52,252 +52,252 @@ describe("lerPrazoDeDevolucaoAoRodizioMinutos — o knob no jsonb", () => {
     expect(lerPrazoDeDevolucaoAoRodizioMinutos({ routing: { unanswered_return_minutes: 100_000 } })).toBeNull();
   });
 
-  it("dentro da faixa devolve o inteiro — a MESMA faixa da devolução ao agente", () => {
+  it("within range returns the integer — the SAME range as the return to agent", () => {
     expect(lerPrazoDeDevolucaoAoRodizioMinutos({ routing: { unanswered_return_minutes: 5 } })).toBe(5);
     expect(lerPrazoDeDevolucaoAoRodizioMinutos({ routing: { unanswered_return_minutes: 60 } })).toBe(60);
     expect(lerPrazoDeDevolucaoAoRodizioMinutos({ routing: { unanswered_return_minutes: 1440 } })).toBe(1440);
   });
 
-  it("não se confunde com o knob irmão, no mesmo objeto routing", () => {
+  it("not to be confused with the sister knob, in the same routing object", () => {
     const settings = { routing: { handoff_return_after_minutes: 30 } };
     expect(lerPrazoDeDevolucaoAoRodizioMinutos(settings)).toBeNull();
   });
 });
 
-describe("avaliarEntregaAoRodizio — quem vence, e por quê", () => {
-  it("entregue pelo rodízio há mais que o prazo, sem dono trocado: candidata", () => {
-    expect(avaliarEntregaAoRodizio(conversa({ entregueEm: min(61) }), selecao(60))).toEqual({
+describe("reviewEntregaAoRodizio — who wins, and why", () => {
+  it("delivered by rotation longer than the deadline, without changed owner: candidate", () => {
+    expect(avaliarEntregaAoRodizio(conversation({ entregueEm: min(61) }), selection(60))).toEqual({
       candidata: true,
       minutos: 60,
       entregueEm: min(61),
     });
   });
 
-  it("regra DESLIGADA (prazo null): nada muda — sem candidata", () => {
-    expect(avaliarEntregaAoRodizio(conversa({ entregueEm: min(500) }), selecao(null))).toEqual({
+  it("rule OFF (null deadline): nothing changes — no candidate", () => {
+    expect(avaliarEntregaAoRodizio(conversation({ entregueEm: min(500) }), selection(null))).toEqual({
       candidata: false,
       motivo: "sem_prazo",
     });
   });
 
-  it("dentro do prazo: não devolve — inclusive no minuto exato anterior", () => {
-    expect(avaliarEntregaAoRodizio(conversa({ entregueEm: min(59) }), selecao(60))).toEqual({
+  it("within the deadline: no refund — even in the exact minute before", () => {
+    expect(avaliarEntregaAoRodizio(conversation({ entregueEm: min(59) }), selection(60))).toEqual({
       candidata: false,
       motivo: "dentro_do_prazo",
     });
   });
 
-  it("o ÚLTIMO evento de atribuição não veio do rodízio: fica de fora", () => {
-    for (const motivo of ["claim", "transfer", "release", null]) {
-      expect(avaliarEntregaAoRodizio(conversa({ ultimoEventoMotivo: motivo }), selecao(60))).toEqual({
+  it("the LAST attribution event did not come from the rotation: it is left out", () => {
+    for (const reason of ["claim", "transfer", "release", null]) {
+      expect(avaliarEntregaAoRodizio(conversation({ ultimoEventoMotivo: reason }), selection(60))).toEqual({
         candidata: false,
         motivo: "ultimo_evento_nao_e_rodizio",
       });
     }
   });
 
-  it("sem dono não há entrega a desfazer: a devolução já aconteceu", () => {
-    expect(avaliarEntregaAoRodizio(conversa({ assigned_to_user_id: null }), selecao(60))).toEqual({
+  it("Without an owner, there is no delivery to undo: the return has already taken place", () => {
+    expect(avaliarEntregaAoRodizio(conversation({ assigned_to_user_id: null }), selection(60))).toEqual({
       candidata: false,
       motivo: "sem_dono",
     });
   });
 
-  it("conversa encerrada não é devolvida", () => {
-    expect(avaliarEntregaAoRodizio(conversa({ status: "closed" }), selecao(60))).toEqual({
+  it("closed conversation is not returned", () => {
+    expect(avaliarEntregaAoRodizio(conversation({ status: "closed" }), selection(60))).toEqual({
       candidata: false,
       motivo: "status_nao_devolvivel",
     });
   });
 
-  it("duas devoluções já feitas: a conversa sai do ciclo", () => {
+  it("two returns already made: the conversation stops the cycle", () => {
     const metadata = registrarDevolucaoAoRodizio(
-      registrarDevolucaoAoRodizio({}, PESSOA_A, AGORA - 120 * 60_000),
-      PESSOA_B,
-      AGORA - 60 * 60_000,
+      registrarDevolucaoAoRodizio({}, PERSON, NOW - 120 * 60_000),
+      PERSON_B,
+      NOW - 60 * 60_000,
     );
     expect(contarDevolucoesAoRodizio(metadata)).toBe(MAX_DEVOLUCOES_AO_RODIZIO);
-    expect(avaliarEntregaAoRodizio(conversa({ metadata }), selecao(60))).toEqual({
+    expect(avaliarEntregaAoRodizio(conversation({ metadata }), selection(60))).toEqual({
       candidata: false,
       motivo: "ciclos_esgotados",
     });
   });
 
-  it("sem relógio de entrega: não devolve às cegas", () => {
-    expect(avaliarEntregaAoRodizio(conversa({ entregueEm: null }), selecao(60))).toEqual({
+  it("without a delivery clock: does not return blindly", () => {
+    expect(avaliarEntregaAoRodizio(conversation({ entregueEm: null }), selection(60))).toEqual({
       candidata: false,
       motivo: "sem_entrega",
     });
   });
 
-  it("só entra entrega das últimas 3 horas: estoque antigo fica fora por 'entrega_antiga'", () => {
-    // Dentro da janela (2 h 59), passado o prazo de 60: devolve.
-    expect(avaliarEntregaAoRodizio(conversa({ entregueEm: min(179) }), selecao(60))).toEqual({
+  it("only delivery from the last 3 hours comes in: old stock is out due to 'old_delivery'", () => {
+
+    expect(avaliarEntregaAoRodizio(conversation({ entregueEm: min(179) }), selection(60))).toEqual({
       candidata: true,
       minutos: 60,
       entregueEm: min(179),
     });
-    // Exatamente no limite da janela: ainda é o plantão de agora.
-    expect(avaliarEntregaAoRodizio(conversa({ entregueEm: min(180) }), selecao(60))).toMatchObject({
+
+    expect(avaliarEntregaAoRodizio(conversation({ entregueEm: min(180) }), selection(60))).toMatchObject({
       candidata: true,
     });
-    // Um minuto depois do limite: estoque antigo, e o motivo é OUTRO.
-    expect(avaliarEntregaAoRodizio(conversa({ entregueEm: min(181) }), selecao(60))).toEqual({
+
+    expect(avaliarEntregaAoRodizio(conversation({ entregueEm: min(181) }), selection(60))).toEqual({
       candidata: false,
       motivo: "entrega_antiga",
     });
-    // Semanas depois de a pessoa ligar o prazo: nada de redistribuir o passado.
-    expect(avaliarEntregaAoRodizio(conversa({ entregueEm: min(60 * 24 * 30) }), selecao(60))).toEqual({
+
+    expect(avaliarEntregaAoRodizio(conversation({ entregueEm: min(60 * 24 * 30) }), selection(60))).toEqual({
       candidata: false,
       motivo: "entrega_antiga",
     });
   });
 
-  it("prazo acima de 3 h nunca dispara — quando vence, a entrega já é estoque antigo", () => {
-    // Com 240 min de prazo, a conversa só "venceria" aos 240 — idade em que já
-    // saiu da janela de 3 h. Documentado, porque é consequência da trava.
-    expect(avaliarEntregaAoRodizio(conversa({ entregueEm: min(120) }), selecao(240))).toEqual({
+  it("deadline over 3 hours never triggers — when it expires, the delivery is already old stock", () => {
+
+
+    expect(avaliarEntregaAoRodizio(conversation({ entregueEm: min(120) }), selection(240))).toEqual({
       candidata: false,
       motivo: "dentro_do_prazo",
     });
-    expect(avaliarEntregaAoRodizio(conversa({ entregueEm: min(241) }), selecao(240))).toEqual({
+    expect(avaliarEntregaAoRodizio(conversation({ entregueEm: min(241) }), selection(240))).toEqual({
       candidata: false,
       motivo: "entrega_antiga",
     });
-    // A regra em uma linha: nenhuma idade de entrega faz o prazo de 240 disparar.
+
     const idades = Array.from({ length: 61 }, (_, i) => i * 5);
-    for (const idade of idades) {
-      const r = avaliarEntregaAoRodizio(conversa({ entregueEm: min(idade) }), selecao(240));
+    for (const age of idades) {
+      const r = avaliarEntregaAoRodizio(conversation({ entregueEm: min(age) }), selection(240));
       expect(r).toMatchObject({ candidata: false });
     }
   });
 
-  it("a trava é a MESMA da constante: 3 horas", () => {
+  it("the lock is the SAME as the constant: 3 hours", () => {
     expect(JANELA_DE_ENTREGA_RECENTE_MINUTOS).toBe(180);
   });
 });
 
-describe("houveRespostaHumanaDepoisDaEntrega — a metade das mensagens", () => {
-  it("mensagem ANTES da entrega não conta: a conversa é devolvida", () => {
+describe("there wasHumanResponseAfterDelivery — half of the messages", () => {
+  it("message BEFORE delivery does not count: the conversation is returned", () => {
     expect(houveRespostaHumanaDepoisDaEntrega(min(90), min(120))).toBe(false);
     expect(houveRespostaHumanaDepoisDaEntrega(min(90), null)).toBe(false);
   });
 
-  it("qualquer mensagem humana DEPOIS da entrega cancela a devolução", () => {
+  it("any human message AFTER delivery cancels the return", () => {
     expect(houveRespostaHumanaDepoisDaEntrega(min(90), min(10))).toBe(true);
   });
 
-  it("carimbo ilegível erra para 'respondeu': a conversa fica com a pessoa", () => {
+  it("illegible stamp means 'replied': the conversation stays with the person", () => {
     expect(houveRespostaHumanaDepoisDaEntrega("não é data", min(10))).toBe(true);
   });
 });
 
-describe("a exclusão de 24 h — o rodízio respeita, e é isso que faz servir", () => {
-  it("a pessoa devolvida sai da lista de candidatos do rodízio", () => {
-    const metadata = registrarDevolucaoAoRodizio({}, PESSOA_A, AGORA);
-    const candidatos = [{ userId: PESSOA_A }, { userId: PESSOA_B }];
-    expect(filtrarCandidatosExcluidos(candidatos, metadata, AGORA).map((c) => c.userId)).toEqual([PESSOA_B]);
-    expect(pessoaExcluidaDoRodizio(metadata, PESSOA_A, AGORA)).toBe(true);
-    expect(pessoaExcluidaDoRodizio(metadata, PESSOA_B, AGORA)).toBe(false);
+describe("the 24-hour exclusion — the rotation respects it, and that's what makes it serve", () => {
+  it("the person returned leaves the list of rotation candidates", () => {
+    const metadata = registrarDevolucaoAoRodizio({}, PERSON, NOW);
+    const candidates = [{ userId: PERSON }, { userId: PERSON_B }];
+    expect(filtrarCandidatosExcluidos(candidates, metadata, NOW).map((c) => c.userId)).toEqual([PERSON_B]);
+    expect(pessoaExcluidaDoRodizio(metadata, PERSON, NOW)).toBe(true);
+    expect(pessoaExcluidaDoRodizio(metadata, PERSON_B, NOW)).toBe(false);
   });
 
-  it("a janela é de 24 h: antes dela a pessoa continua fora, depois volta", () => {
-    const metadata = registrarDevolucaoAoRodizio({}, PESSOA_A, AGORA);
-    const ateMs = AGORA + JANELA_DE_EXCLUSAO_MINUTOS * 60_000;
-    expect(pessoaExcluidaDoRodizio(metadata, PESSOA_A, ateMs - 1)).toBe(true);
-    expect(pessoaExcluidaDoRodizio(metadata, PESSOA_A, ateMs + 1)).toBe(false);
-    expect(filtrarCandidatosExcluidos([{ userId: PESSOA_A }], metadata, ateMs + 1)).toHaveLength(1);
+  it("the window is 24 hours: before it the person remains away, then returns", () => {
+    const metadata = registrarDevolucaoAoRodizio({}, PERSON, NOW);
+    const untilMs = NOW + JANELA_DE_EXCLUSAO_MINUTOS * 60_000;
+    expect(pessoaExcluidaDoRodizio(metadata, PERSON, untilMs - 1)).toBe(true);
+    expect(pessoaExcluidaDoRodizio(metadata, PERSON, untilMs + 1)).toBe(false);
+    expect(filtrarCandidatosExcluidos([{ userId: PERSON }], metadata, untilMs + 1)).toHaveLength(1);
   });
 
-  it("sem marca, ou com metadata lixo, ninguém é excluído — o rodízio segue igual", () => {
-    const candidatos = [{ userId: PESSOA_A }, { userId: PESSOA_B }];
+  it("without a brand, or with junk metadata, no one is excluded — the rotation remains the same", () => {
+    const candidates = [{ userId: PERSON }, { userId: PERSON_B }];
     for (const metadata of [null, undefined, {}, "texto", 42, [], { outro: true }]) {
-      expect(filtrarCandidatosExcluidos(candidatos, metadata, AGORA)).toHaveLength(2);
+      expect(filtrarCandidatosExcluidos(candidates, metadata, NOW)).toHaveLength(2);
     }
   });
 
-  it("exclusão malformada ou sem prazo legível não exclui ninguém", () => {
+  it("Malformed deletion or deletion without a legible deadline does not exclude anyone", () => {
     const metadata = {
       [CHAVE_DA_DEVOLUCAO_AO_RODIZIO]: {
         devolucoes: 1,
-        exclusoes: [{ user_id: PESSOA_A }, { ate: min(-30) }, null, "x", { user_id: 42, ate: min(-10) }],
+        exclusoes: [{ user_id: PERSON }, { ate: min(-30) }, null, "x", { user_id: 42, ate: min(-10) }],
       },
     };
-    expect(pessoaExcluidaDoRodizio(metadata, PESSOA_A, AGORA)).toBe(false);
-    expect(filtrarCandidatosExcluidos([{ userId: PESSOA_A }], metadata, AGORA)).toHaveLength(1);
+    expect(pessoaExcluidaDoRodizio(metadata, PERSON, NOW)).toBe(false);
+    expect(filtrarCandidatosExcluidos([{ userId: PERSON }], metadata, NOW)).toHaveLength(1);
   });
 });
 
-describe("registrarDevolucaoAoRodizio — a marca que o cron grava", () => {
-  it("conta a devolução e põe a pessoa fora por 24 h, preservando o resto do metadata", () => {
-    const metadata = registrarDevolucaoAoRodizio({ outra_chave: "fica" }, PESSOA_A, AGORA);
+describe("registerReturnToRodizio — the mark that cron records", () => {
+  it("counts the return and puts the person out for 24 hours, preserving the rest of the metadata", () => {
+    const metadata = registrarDevolucaoAoRodizio({ outra_chave: "fica" }, PERSON, NOW);
     expect(metadata.outra_chave).toBe("fica");
-    const marcas = lerMarcasDeDevolucaoAoRodizio(metadata);
-    expect(marcas.devolucoes).toBe(1);
-    expect(marcas.exclusoes).toEqual([
-      { user_id: PESSOA_A, ate: new Date(AGORA + JANELA_DE_EXCLUSAO_MINUTOS * 60_000).toISOString() },
+    const brands = lerMarcasDeDevolucaoAoRodizio(metadata);
+    expect(brands.devolucoes).toBe(1);
+    expect(brands.exclusoes).toEqual([
+      { user_id: PERSON, ate: new Date(NOW + JANELA_DE_EXCLUSAO_MINUTOS * 60_000).toISOString() },
     ]);
   });
 
-  it("a segunda devolução soma, e as exclusões vencidas são podadas", () => {
-    const primeira = registrarDevolucaoAoRodizio({}, PESSOA_A, AGORA - 48 * 60 * 60_000);
-    const segunda = registrarDevolucaoAoRodizio(primeira, PESSOA_B, AGORA);
-    const marcas = lerMarcasDeDevolucaoAoRodizio(segunda);
-    expect(marcas.devolucoes).toBe(2);
-    // A exclusão de A venceu há muito: não fica no jsonb para sempre.
-    expect(marcas.exclusoes.map((e) => e.user_id)).toEqual([PESSOA_B]);
+  it("the second return adds up, and expired exclusions are pruned", () => {
+    const first = registrarDevolucaoAoRodizio({}, PERSON, NOW - 48 * 60 * 60_000);
+    const second = registrarDevolucaoAoRodizio(first, PERSON_B, NOW);
+    const brands = lerMarcasDeDevolucaoAoRodizio(second);
+    expect(brands.devolucoes).toBe(2);
+
+    expect(brands.exclusoes.map((e) => e.user_id)).toEqual([PERSON_B]);
   });
 
-  it("devolver de novo a MESMA pessoa renova a janela em vez de duplicar a entrada", () => {
-    const primeira = registrarDevolucaoAoRodizio({}, PESSOA_A, AGORA - 60_000);
-    const segunda = registrarDevolucaoAoRodizio(primeira, PESSOA_A, AGORA);
-    const marcas = lerMarcasDeDevolucaoAoRodizio(segunda);
-    expect(marcas.exclusoes).toHaveLength(1);
-    expect(marcas.exclusoes[0]?.ate).toBe(
-      new Date(AGORA + JANELA_DE_EXCLUSAO_MINUTOS * 60_000).toISOString(),
+  it("returning the SAME person again renews the window instead of duplicating the entry", () => {
+    const first = registrarDevolucaoAoRodizio({}, PERSON, NOW - 60_000);
+    const second = registrarDevolucaoAoRodizio(first, PERSON, NOW);
+    const brands = lerMarcasDeDevolucaoAoRodizio(second);
+    expect(brands.exclusoes).toHaveLength(1);
+    expect(brands.exclusoes[0]?.ate).toBe(
+      new Date(NOW + JANELA_DE_EXCLUSAO_MINUTOS * 60_000).toISOString(),
     );
   });
 });
 
-describe("selecionarCandidatasAoRodizio — o lote", () => {
-  it("devolve só quem passou no portão, cada uma com o prazo da própria entrega", () => {
-    const OUTRA = "55555555-5555-4555-8555-555555555555";
+describe("selectCandidatasAoRodizio — the lot", () => {
+  it("only returns those who passed the gate, each with its own delivery deadline", () => {
+    const OTHER = "55555555-5555-4555-8555-555555555555";
     const sel = {
       prazoPorOrg: new Map([
         [ORG, 60],
-        [OUTRA, 15],
+        [OTHER, 15],
       ]),
-      agoraMs: AGORA,
+      agoraMs: NOW,
     };
-    const lote = [
-      conversa({ id: "a", entregueEm: min(61) }),
-      conversa({ id: "b", entregueEm: min(30) }),
-      conversa({ id: "c", organization_id: OUTRA, entregueEm: min(16) }),
-      conversa({ id: "d", ultimoEventoMotivo: "claim", entregueEm: min(900) }),
+    const batch = [
+      conversation({ id: "a", entregueEm: min(61) }),
+      conversation({ id: "b", entregueEm: min(30) }),
+      conversation({ id: "c", organization_id: OTHER, entregueEm: min(16) }),
+      conversation({ id: "d", ultimoEventoMotivo: "claim", entregueEm: min(900) }),
     ];
-    expect(selecionarCandidatasAoRodizio(lote, sel).map((v) => [v.conversa.id, v.minutos])).toEqual([
+    expect(selecionarCandidatasAoRodizio(batch, sel).map((v) => [v.conversa.id, v.minutos])).toEqual([
       ["a", 60],
       ["c", 15],
     ]);
   });
 });
 
-describe("o fluxo inteiro, no nível da regra: entregue pelo rodízio, sem resposta, volta", () => {
-  it("desligado nada muda; ligado devolve e a pessoa fica fora por 24 h", () => {
-    const entregue = conversa({ entregueEm: min(90) });
+describe("the entire flow, at rule level: delivered by rotation, no response, returns", () => {
+  it("off nothing changes; connected returns and the person is left out for 24 hours", () => {
+    const delivered = conversation({ entregueEm: min(90) });
 
-    // DESLIGADO: a mesma conversa não tem candidata nenhuma.
-    expect(avaliarEntregaAoRodizio(entregue, selecao(null)).candidata).toBe(false);
 
-    // LIGADO, com resposta humana depois da entrega: continua com a pessoa.
-    const portao = avaliarEntregaAoRodizio(entregue, selecao(60));
+    expect(avaliarEntregaAoRodizio(delivered, selection(null)).candidata).toBe(false);
+
+
+    const portao = avaliarEntregaAoRodizio(delivered, selection(60));
     expect(portao.candidata).toBe(true);
     if (!portao.candidata) throw new Error("a conversa deveria passar no portão");
     expect(houveRespostaHumanaDepoisDaEntrega(portao.entregueEm, min(5))).toBe(true);
 
-    // LIGADO, sem NENHUMA mensagem humana: devolve, e o rodízio passa a excluir.
+
     expect(houveRespostaHumanaDepoisDaEntrega(portao.entregueEm, null)).toBe(false);
-    const metadata = registrarDevolucaoAoRodizio(entregue.metadata, PESSOA_A, AGORA);
-    expect(filtrarCandidatosExcluidos([{ userId: PESSOA_A }], metadata, AGORA)).toEqual([]);
+    const metadata = registrarDevolucaoAoRodizio(delivered.metadata, PERSON, NOW);
+    expect(filtrarCandidatosExcluidos([{ userId: PERSON }], metadata, NOW)).toEqual([]);
   });
 });

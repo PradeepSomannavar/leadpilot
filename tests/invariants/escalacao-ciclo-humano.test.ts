@@ -19,21 +19,21 @@ import {
   sql,
 } from "./gov-helpers";
 
-/** Org vizinha: prova que as transições recusam alvo de outro tenant. */
-const OUTRA_ORG = "cccccccc-0000-4000-8000-0000000000f1";
 
-const ESC_CONTATO = "cccccccc-3333-4000-8000-0000000000e1";
-const ESC_CONVERSA = "cccccccc-4444-4000-8000-0000000000e1";
-const ESC_NEGOCIO = "cccccccc-6666-4000-8000-0000000000e1";
+const OTHER_ORG = "cccccccc-0000-4000-8000-0000000000f1";
 
-/** O container publica em 127.0.0.1:${TEST_DB_PORT:-54329} (scripts/test-db.sh). */
-const PORTA = process.env.TEST_DB_PORT ?? "54329";
+const ESCCONTACT = "cccccccc-3333-4000-8000-0000000000e1";
+const ESCCONVERSATION = "cccccccc-4444-4000-8000-0000000000e1";
+const ESC_DEAL = "cccccccc-6666-4000-8000-0000000000e1";
+
+
+const PORT = process.env.TEST_DB_PORT ?? "54329";
 const pool = new pg.Pool({
-  connectionString: `postgres://postgres:postgres@127.0.0.1:${PORTA}/postgres`,
+  connectionString: `postgres://postgres:postgres@127.0.0.1:${PORT}/postgres`,
   max: 2,
 });
 
-/** Logger mudo: performHumanHandoff exige um, e PII não entra em log de teste. */
+
 const logMudo = {
   debug: () => undefined,
   info: () => undefined,
@@ -45,18 +45,18 @@ beforeAll(async () => {
   seedGov();
   sql(`
     insert into public.organizations (id, slug, legal_name, display_name)
-      values ('${OUTRA_ORG}', 'gov-inv-vizinha', 'Org Vizinha', 'Vizinha')
+      values ('${OTHER_ORG}', 'gov-inv-vizinha', 'Org Vizinha', 'Vizinha')
       on conflict do nothing;
     insert into public.contacts (id, organization_id, display_name)
-      values ('${ESC_CONTATO}', '${GOV_ORG}', 'Escalacao Invariant Contact')
+      values ('${ESCCONTACT}', '${GOV_ORG}', 'Escalacao Invariant Contact')
       on conflict do nothing;
     insert into public.conversations (id, organization_id, contact_id, channel_session_id, status)
-      values ('${ESC_CONVERSA}', '${GOV_ORG}', '${ESC_CONTATO}', '${GOV_SESSION}', 'ai_handling')
+      values ('${ESCCONVERSATION}', '${GOV_ORG}', '${ESCCONTACT}', '${GOV_SESSION}', 'ai_handling')
       on conflict do nothing;
     -- Um negócio ABERTO ligado a este contato: sem ele a atividade da passagem
     -- não tem onde pousar e o teste da timeline passaria por vacuidade.
     insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, contact_id, title, status)
-      values ('${ESC_NEGOCIO}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', '${ESC_CONTATO}', 'Negocio da escalacao', 'open')
+      values ('${ESC_DEAL}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', '${ESCCONTACT}', 'Negocio da escalacao', 'open')
       on conflict do nothing;
   `);
   const { rows } = await pool.query<{ n: string }>(
@@ -65,7 +65,7 @@ beforeAll(async () => {
   );
   if (rows[0]?.n !== "1") {
     throw new Error(
-      `o pool não está no mesmo banco que o helper psql (org de seed não encontrada na porta ${PORTA})`,
+      `o pool não está no mesmo banco que o helper psql (org de seed não encontrada na porta ${PORT})`,
     );
   }
 });
@@ -74,22 +74,22 @@ afterAll(async () => {
   await pool.end();
 });
 
-/** Um chamado aberto novo por teste — o dedup só permite um por conversa. */
-async function abrirChamadoLimpo(titulo: string): Promise<string> {
+
+async function openCalledLimpo(title: string): Promise<string> {
   await pool.query(
     `delete from agent_cases where organization_id = $1 and conversation_id = $2`,
-    [GOV_ORG, ESC_CONVERSA],
+    [GOV_ORG, ESCCONVERSATION],
   );
   const res = await openCase(
     pool,
-    { tenantId: GOV_ORG, conversationId: ESC_CONVERSA },
-    { title: titulo, summary: "resumo", blocker: "bloqueio" },
+    { tenantId: GOV_ORG, conversationId: ESCCONVERSATION },
+    { title: title, summary: "resumo", blocker: "bloqueio" },
   );
   if (!res.ok) throw new Error(`openCase falhou: ${res.error.code}`);
   return res.caseId;
 }
 
-async function estadoDoChamado(caseId: string): Promise<string> {
+async function stateOfCalled(caseId: string): Promise<string> {
   const { rows } = await pool.query<{ status: string }>(
     `select status from agent_cases where id = $1`,
     [caseId],
@@ -97,7 +97,7 @@ async function estadoDoChamado(caseId: string): Promise<string> {
   return rows[0]?.status ?? "(sumiu)";
 }
 
-async function eventosDoChamado(
+async function eventsOfCalled(
   caseId: string,
 ): Promise<Array<{ kind: string; actor_kind: string; body: string | null }>> {
   const { rows } = await pool.query<{ kind: string; actor_kind: string; body: string | null }>(
@@ -107,8 +107,8 @@ async function eventosDoChamado(
   return rows;
 }
 
-describe("devolver o atendimento: as três travas", () => {
-  async function estadoDaConversa() {
+describe("return service: the three locks", () => {
+  async function stateOfConversation() {
     const { rows } = await pool.query<{
       force_human: boolean;
       bot_silenced_until: string | null;
@@ -117,141 +117,141 @@ describe("devolver o atendimento: as três travas", () => {
       `select c.force_human, v.bot_silenced_until, v.assignee_kind
          from conversations v join contacts c on c.id = v.contact_id
         where v.id = $1`,
-      [ESC_CONVERSA],
+      [ESCCONVERSATION],
     );
     return rows[0]!;
   }
 
-  it("a passagem para humano liga force_human e o silêncio — e o guarda real acusa", async () => {
+  it("the transition to human connects force_human and silence — and the royal guard accuses", async () => {
     await performHumanHandoff(
       pool,
-      { tenantId: GOV_ORG, leadId: ESC_CONTATO, conversationId: ESC_CONVERSA },
+      { tenantId: GOV_ORG, leadId: ESCCONTACT, conversationId: ESCCONVERSATION },
       { reason: "requested_human", conversationSummary: "resumo da conversa", log: logMudo },
     );
 
-    const antes = await estadoDaConversa();
-    expect(antes.force_human).toBe(true);
-    expect(antes.bot_silenced_until).not.toBeNull();
-    expect(await isLeadInHandoff(pool, GOV_ORG, ESC_CONTATO)).toBe(true);
+    const before = await stateOfConversation();
+    expect(before.force_human).toBe(true);
+    expect(before.bot_silenced_until).not.toBeNull();
+    expect(await isLeadInHandoff(pool, GOV_ORG, ESCCONTACT)).toBe(true);
   });
 
-  it("a IDA também aparece na linha do tempo — não só o caminho do CRM", async () => {
+  it("IDA also appears on the timeline — not just the CRM path", async () => {
     const { rows } = await pool.query<{ reason: string; actor_kind: string }>(
       `select a.reason, a.actor_kind
          from crm_lead_activities a
          join crm_leads l on l.id = a.lead_id
         where a.organization_id = $1 and l.contact_id = $2 and a.type = 'handoff_triggered'`,
-      [GOV_ORG, ESC_CONTATO],
+      [GOV_ORG, ESCCONTACT],
     );
     expect(rows.length).toBeGreaterThan(0);
     expect(rows[0]!.reason).toBe("Atendimento passado para uma pessoa");
-    // O texto que o atendente escreveu ao escalar NÃO entra aqui: esta linha
-    // aparece na tela e no export de LGPD.
+
+
     expect(rows[0]!.reason).not.toContain("requested_human");
   });
 
-  it("soltar SÓ o silêncio deixa o agente morto — o defeito que a rota tinha", async () => {
-    // Isto é literalmente o que `reactivate-bot` fazia antes: um UPDATE só.
+  it("release ONLY silence leaves the agent dead — the defect the route had", async () => {
+
     await pool.query(
       `update conversations set bot_silenced_until = null where organization_id = $1 and id = $2`,
-      [GOV_ORG, ESC_CONVERSA],
+      [GOV_ORG, ESCCONVERSATION],
     );
     expect(
-      await isLeadInHandoff(pool, GOV_ORG, ESC_CONTATO),
+      await isLeadInHandoff(pool, GOV_ORG, ESCCONTACT),
       "com force_human ainda ligado o turno é NO-OP e todo envio é vetado — a rota respondia sucesso mesmo assim",
     ).toBe(true);
   });
 
-  it("soltar force_human junto devolve o atendimento de verdade", async () => {
+  it("dropping force_human together returns real service", async () => {
     await pool.query(`update contacts set force_human = false where organization_id = $1 and id = $2`, [
       GOV_ORG,
-      ESC_CONTATO,
+      ESCCONTACT,
     ]);
-    expect(await isLeadInHandoff(pool, GOV_ORG, ESC_CONTATO)).toBe(false);
+    expect(await isLeadInHandoff(pool, GOV_ORG, ESCCONTACT)).toBe(false);
   });
 
-  it("o guarda do envio lê a mesma coluna — sem soltá-la, nada sai", async () => {
-    // `before-send.ts`: select (is_blocked or force_human or is_personal) as stopped.
-    const parado = async () => {
+  it("the shipping guard reads the same column — without releasing it, nothing comes out", async () => {
+
+    const stopped = async () => {
       const { rows } = await pool.query<{ stopped: boolean }>(
         "select (is_blocked or force_human or is_personal) as stopped from contacts where organization_id = $1 and id = $2",
-        [GOV_ORG, ESC_CONTATO],
+        [GOV_ORG, ESCCONTACT],
       );
       return rows[0]!.stopped;
     };
-    expect(await parado()).toBe(false);
-    await pool.query(`update contacts set force_human = true where id = $1`, [ESC_CONTATO]);
-    expect(await parado()).toBe(true);
-    await pool.query(`update contacts set force_human = false where id = $1`, [ESC_CONTATO]);
+    expect(await stopped()).toBe(false);
+    await pool.query(`update contacts set force_human = true where id = $1`, [ESCCONTACT]);
+    expect(await stopped()).toBe(true);
+    await pool.query(`update contacts set force_human = false where id = $1`, [ESCCONTACT]);
   });
 
-  it("assignee_kind='ai' exige conversa sem dono humano (o CHECK protege a volta)", async () => {
+  it("assignee_kind='ai' requires conversation without a human owner (CHECK protects the return)", async () => {
     await expect(
       pool.query(
         `update conversations set assigned_to_user_id = $2, assignee_kind = 'ai' where id = $1`,
-        [ESC_CONVERSA, GOV_AGENT_A],
+        [ESCCONVERSATION, GOV_AGENT_A],
       ),
     ).rejects.toThrow(/assignee_kind_coherence/);
-    // E o par coerente passa — senão o teste acima estaria medindo outra coisa.
+
     await pool.query(
       `update conversations set assigned_to_user_id = null, assignee_kind = 'ai' where id = $1`,
-      [ESC_CONVERSA],
+      [ESCCONVERSATION],
     );
-    expect((await estadoDaConversa()).assignee_kind).toBe("ai");
+    expect((await stateOfConversation()).assignee_kind).toBe("ai");
   });
 
-  it("o checkpoint da retomada aceita job_id nulo — ele não nasce de um turno", async () => {
-    // Se a coluna fosse NOT NULL, a continuidade morreria num log e o agente
-    // voltaria cego sem ninguém perceber (a gravação é best-effort de propósito).
+  it("the resumption checkpoint accepts null job_id — it is not born from a shift", async () => {
+
+
     const { rowCount } = await pool.query(
       `insert into lead_checkpoints (organization_id, contact_id, job_id, rolling_summary)
        values ($1, $2, null, 'resumo da retomada')`,
-      [GOV_ORG, ESC_CONTATO],
+      [GOV_ORG, ESCCONTACT],
     );
     expect(rowCount).toBe(1);
   });
 });
 
-describe("o agente registrando e encerrando um chamado", () => {
-  it("o CHECK do banco aceita 'agent_noted' (migration 0100)", () => {
+describe("the agent logging and closing a call", () => {
+  it("bank CHECK accepts 'agent_noted' (migration 0100)", () => {
     const def = sql(
       `select pg_get_constraintdef(oid) from pg_constraint where conname = 'agent_case_events_kind_check';`,
     );
     expect(def).toContain("agent_noted");
   });
 
-  it("registra no chamado ABERTO, como agente — nunca como pessoa", async () => {
-    const caseId = await abrirChamadoLimpo("Registrar no aberto");
+  it("registers in the so-called ABERTO, as an agent — never as a person", async () => {
+    const caseId = await openCalledLimpo("Registrar no aberto");
     expect(await registrarNotaDoAgente(pool, GOV_ORG, caseId, "o cliente aceitou 12%")).toBe(true);
 
-    const eventos = await eventosDoChamado(caseId);
-    const nota = eventos.find((e) => e.kind === "agent_noted");
-    expect(nota).toBeDefined();
-    expect(nota?.actor_kind).toBe("agent");
-    expect(nota?.body).toBe("o cliente aceitou 12%");
-    // A afirmação que importa: nada foi gravado como decisão humana.
-    expect(eventos.filter((e) => e.actor_kind === "human")).toEqual([]);
+    const events = await eventsOfCalled(caseId);
+    const note = events.find((e) => e.kind === "agent_noted");
+    expect(note).toBeDefined();
+    expect(note?.actor_kind).toBe("agent");
+    expect(note?.body).toBe("o cliente aceitou 12%");
+
+    expect(events.filter((e) => e.actor_kind === "human")).toEqual([]);
   });
 
-  it("chamado FECHADO recusa o registro em vez de aceitar em silêncio", async () => {
-    const caseId = await abrirChamadoLimpo("Registrar no fechado");
+  it("called CLOSED refuses registration instead of silently accepting", async () => {
+    const caseId = await openCalledLimpo("Registrar no fechado");
     expect(await resolveCaseFromHuman(pool, GOV_ORG, caseId, GOV_AGENT_A, "resolvido")).toBe(true);
 
     expect(await registrarNotaDoAgente(pool, GOV_ORG, caseId, "tarde demais")).toBe(false);
-    expect(await eventosDoChamado(caseId)).not.toContainEqual(
+    expect(await eventsOfCalled(caseId)).not.toContainEqual(
       expect.objectContaining({ body: "tarde demais" }),
     );
   });
 
-  it("chamado de OUTRA organização é invisível para o registro", async () => {
-    const caseId = await abrirChamadoLimpo("Registrar cross-org");
-    expect(await registrarNotaDoAgente(pool, OUTRA_ORG, caseId, "vizinho bisbilhotando")).toBe(
+  it("called from ANOTHER organization is invisible to the registry", async () => {
+    const caseId = await openCalledLimpo("Registrar cross-org");
+    expect(await registrarNotaDoAgente(pool, OTHER_ORG, caseId, "vizinho bisbilhotando")).toBe(
       false,
     );
   });
 
-  it("encerrar como 'resolvido' fecha o chamado e deixa o desfecho escrito", async () => {
-    const caseId = await abrirChamadoLimpo("Encerrar resolvido");
+  it("close as 'resolved' closes the ticket and leaves the outcome written", async () => {
+    const caseId = await openCalledLimpo("Encerrar resolvido");
     expect(
       await encerrarChamadoPeloAgente(pool, GOV_ORG, caseId, {
         desfecho: "resolvido",
@@ -259,28 +259,28 @@ describe("o agente registrando e encerrando um chamado", () => {
       }),
     ).toBe(true);
 
-    expect(await estadoDoChamado(caseId)).toBe("resolved");
-    const eventos = await eventosDoChamado(caseId);
-    expect(eventos.map((e) => e.kind).sort()).toEqual(["agent_noted", "opened", "resolved"]);
-    expect(eventos.find((e) => e.kind === "resolved")?.actor_kind).toBe("agent");
-    expect(eventos.find((e) => e.kind === "agent_noted")?.body).toBe(
+    expect(await stateOfCalled(caseId)).toBe("resolved");
+    const events = await eventsOfCalled(caseId);
+    expect(events.map((e) => e.kind).sort()).toEqual(["agent_noted", "opened", "resolved"]);
+    expect(events.find((e) => e.kind === "resolved")?.actor_kind).toBe("agent");
+    expect(events.find((e) => e.kind === "agent_noted")?.body).toBe(
       "desconto aprovado e comunicado",
     );
   });
 
-  it("encerrar como 'sem_necessidade' cancela — não finge que alguém resolveu", async () => {
-    const caseId = await abrirChamadoLimpo("Encerrar sem necessidade");
+  it("close as 'no_necessity' cancels — doesn't pretend that someone solved it", async () => {
+    const caseId = await openCalledLimpo("Encerrar sem necessidade");
     expect(
       await encerrarChamadoPeloAgente(pool, GOV_ORG, caseId, {
         desfecho: "sem_necessidade",
         nota: "o cliente desistiu",
       }),
     ).toBe(true);
-    expect(await estadoDoChamado(caseId)).toBe("cancelled");
+    expect(await stateOfCalled(caseId)).toBe("cancelled");
   });
 
-  it("fecha também o que estava esperando o cliente — senão o chamado fica imortal", async () => {
-    const caseId = await abrirChamadoLimpo("Encerrar awaiting_lead");
+  it("also close what was waiting for the customer — otherwise the call remains immortal", async () => {
+    const caseId = await openCalledLimpo("Encerrar awaiting_lead");
     await pool.query(`update agent_cases set status = 'awaiting_lead' where id = $1`, [caseId]);
     expect(
       await encerrarChamadoPeloAgente(pool, GOV_ORG, caseId, {
@@ -288,11 +288,11 @@ describe("o agente registrando e encerrando um chamado", () => {
         nota: "o lead respondeu sozinho",
       }),
     ).toBe(true);
-    expect(await estadoDoChamado(caseId)).toBe("resolved");
+    expect(await stateOfCalled(caseId)).toBe("resolved");
   });
 
-  it("encerrar duas vezes não reescreve o desfecho", async () => {
-    const caseId = await abrirChamadoLimpo("Encerrar duas vezes");
+  it("ending twice does not rewrite the outcome", async () => {
+    const caseId = await openCalledLimpo("Encerrar duas vezes");
     await encerrarChamadoPeloAgente(pool, GOV_ORG, caseId, {
       desfecho: "resolvido",
       nota: "primeira",
@@ -303,17 +303,17 @@ describe("o agente registrando e encerrando um chamado", () => {
         nota: "segunda",
       }),
     ).toBe(false);
-    expect(await estadoDoChamado(caseId)).toBe("resolved");
+    expect(await stateOfCalled(caseId)).toBe("resolved");
   });
 
-  it("encerrar chamado de OUTRA organização não mexe em nada", async () => {
-    const caseId = await abrirChamadoLimpo("Encerrar cross-org");
+  it("closing a call from ANOTHER organization doesn't change anything", async () => {
+    const caseId = await openCalledLimpo("Encerrar cross-org");
     expect(
-      await encerrarChamadoPeloAgente(pool, OUTRA_ORG, caseId, {
+      await encerrarChamadoPeloAgente(pool, OTHER_ORG, caseId, {
         desfecho: "resolvido",
         nota: "vizinho fechando o que não é dele",
       }),
     ).toBe(false);
-    expect(await estadoDoChamado(caseId)).toBe("awaiting_human");
+    expect(await stateOfCalled(caseId)).toBe("awaiting_human");
   });
 });

@@ -19,39 +19,39 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     rpc: async () => ({ data: 0, error: null }),
     from(table: string) {
-      const filtros: Array<(r: Record<string, unknown>) => boolean> = [];
-      let escrito: Record<string, unknown> | null = null;
+      const filters: Array<(r: Record<string, unknown>) => boolean> = [];
+      let written: Record<string, unknown> | null = null;
       let inserido: Record<string, unknown> | null = null;
-      let limite = Infinity;
-      function resultado(unico = false) {
+      let limit = Infinity;
+      function result(unique = false) {
         if (m.erro === table) return { data: null, error: { message: "falha simulada" } };
         const rows = (m.rows[table] ?? [])
-          .filter((r) => filtros.every((f) => f(r)))
-          .slice(0, limite);
-        if (escrito) {
-          for (const r of rows) Object.assign(r, escrito);
+          .filter((r) => filters.every((f) => f(r)))
+          .slice(0, limit);
+        if (written) {
+          for (const r of rows) Object.assign(r, written);
           m.ordem.push(`update:${table}`);
         }
         if (inserido) {
-          const novo = { id: `novo-${m.rows[table]?.length ?? 0}`, ...inserido };
-          (m.rows[table] ??= []).push(novo);
+          const newValue = { id: `novo-${m.rows[table]?.length ?? 0}`, ...inserido };
+          (m.rows[table] ??= []).push(newValue);
           m.ordem.push(`insert:${table}`);
-          return { data: novo, error: null };
+          return { data: newValue, error: null };
         }
-        return { data: unico ? (rows[0] ?? null) : rows, error: null };
+        return { data: unique ? (rows[0] ?? null) : rows, error: null };
       }
       const q = {
         select: () => q,
         eq(k: string, v: unknown) {
-          if (!k.includes(".")) filtros.push((r) => r[k] === v);
+          if (!k.includes(".")) filters.push((r) => r[k] === v);
           return q;
         },
         is(k: string, v: unknown) {
-          filtros.push((r) => r[k] === v);
+          filters.push((r) => r[k] === v);
           return q;
         },
         in(k: string, v: unknown[]) {
-          filtros.push((r) => v.includes(r[k]));
+          filters.push((r) => v.includes(r[k]));
           return q;
         },
         not: () => q,
@@ -60,20 +60,20 @@ vi.mock("@/lib/supabase/admin", () => ({
         order: () => q,
         or: () => q,
         limit(n: number) {
-          limite = n;
+          limit = n;
           return q;
         },
         update(v: Record<string, unknown>) {
-          escrito = v;
+          written = v;
           return q;
         },
         insert(v: Record<string, unknown>) {
           inserido = v;
           return q;
         },
-        maybeSingle: async () => resultado(true),
+        maybeSingle: async () => result(true),
         then(r: (x: unknown) => unknown) {
-          return Promise.resolve(resultado()).then(r);
+          return Promise.resolve(result()).then(r);
         },
       };
       return q;
@@ -81,24 +81,24 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 import { GET } from "@/app/api/v1/cron/agenda-reminder/route";
-function linhas(tabela: string) {
-  const rows = m.rows[tabela];
-  if (!rows) throw new Error(`Fixture ausente: ${tabela}`);
+function rowsLocal(tableLocal: string) {
+  const rows = m.rows[tableLocal];
+  if (!rows) throw new Error(`Fixture ausente: ${tableLocal}`);
   return rows;
 }
-function linha(tabela: string, indice = 0) {
-  const row = linhas(tabela)[indice];
-  if (!row) throw new Error(`Linha de fixture ausente: ${tabela}[${indice}]`);
+function rowLocal(tableLocal: string, index = 0) {
+  const row = rowsLocal(tableLocal)[index];
+  if (!row) throw new Error(`Linha de fixture ausente: ${tableLocal}[${index}]`);
   return row;
 }
-const rodar = () => GET(new Request("http://localhost/api/v1/cron/agenda-reminder") as never);
-const reserva = () => linha("calendar_appointments");
-const tipo = () => reserva().calendar_event_types as Record<string, unknown>;
-const modelo = () => linha("meta_templates");
-const enviado = () => m.enviar.mock.calls.at(0)?.[2] as Record<string, unknown> | undefined;
-const motivos = async (res: Response) =>
-  ((await res.json()) as { data: { motivos: Record<string, number> } }).data.motivos;
-const HORA = 60 * 60_000;
+const run = () => GET(new Request("http://localhost/api/v1/cron/agenda-reminder") as never);
+const reservation = () => rowLocal("calendar_appointments");
+const type = () => reservation().calendar_event_types as Record<string, unknown>;
+const template = () => rowLocal("meta_templates");
+const sent = () => m.enviar.mock.calls.at(0)?.[2] as Record<string, unknown> | undefined;
+const reasons = async (response: Response) =>
+  ((await response.json()) as { data: { motivos: Record<string, number> } }).data.motivos;
+const HOUR = 60 * 60_000;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -108,7 +108,7 @@ beforeEach(() => {
     m.ordem.push("enviar");
     return { id: "msg", status: "queued" };
   });
-  m.conversa.mockImplementation(async (_a, _org, _contato, canal) => `conversa-${canal}`);
+  m.conversa.mockImplementation(async (_a, org, contact, channel) => `conversa-${channel}`);
   m.rows = {
     organizations: [{ id: "org", timezone: "America/Sao_Paulo", locale: "pt-BR" }],
     calendar_appointments: [
@@ -133,18 +133,18 @@ beforeEach(() => {
     contacts: [
       { id: "cliente", organization_id: "org", name: "Ana Teste", phone_number: "+5511900000000", is_blocked: false },
     ],
-    // O número oficial: fora da janela de 24 h só sai modelo aprovado.
+
     channel_sessions: [
       { id: "oficial", organization_id: "org", provider: CHANNEL_PROVIDER_META, status: "WORKING", archived_at: null },
     ],
-    // A última mensagem do cliente foi há 3 dias: a janela fechou.
+
     conversations: [
       {
         id: "conversa-oficial",
         organization_id: "org",
         contact_id: "cliente",
         channel_session_id: "oficial",
-        last_inbound_at: new Date(Date.now() - 72 * HORA).toISOString(),
+        last_inbound_at: new Date(Date.now() - 72 * HOUR).toISOString(),
       },
     ],
     meta_templates: [
@@ -163,77 +163,77 @@ beforeEach(() => {
   };
 });
 
-describe("fora da janela de 24 h, o lembrete sai pelo modelo aprovado do número", () => {
-  it("manda o modelo com o nome e o dia e a hora, e carimba antes", async () => {
-    expect((await rodar()).status).toBe(200);
+describe("Outside the 24-hour window, the reminder goes out by the approved model number", () => {
+  it("send the model with the name and day and time, and stamp it before", async () => {
+    expect((await run()).status).toBe(200);
     expect(m.enviar).toHaveBeenCalledTimes(1);
-    expect(enviado()).toMatchObject({
+    expect(sent()).toMatchObject({
       type: "template",
       template_name: "lembrete_da_consulta",
       template_language: "pt_BR",
       template_values: { "1": "Ana" },
     });
-    const valores = enviado()?.template_values as Record<string, string>;
-    expect(valores["2"]).toMatch(/\d{2}:\d{2}/);
-    // O texto que fica na conversa é o modelo preenchido — o que o cliente lê.
-    expect(enviado()?.body).toBe(`Oi Ana, lembrando da sua consulta: ${valores["2"]}.`);
+    const values = sent()?.template_values as Record<string, string>;
+    expect(values["2"]).toMatch(/\d{2}:\d{2}/);
+
+    expect(sent()?.body).toBe(`Oi Ana, lembrando da sua consulta: ${values["2"]}.`);
     expect(m.conversa).toHaveBeenCalledWith(expect.anything(), "org", "cliente", "oficial");
     expect(m.ordem.indexOf("update:calendar_appointments")).toBeLessThan(m.ordem.indexOf("enviar"));
-    expect(reserva().reminder_sent_offsets_minutes).toEqual([60]);
-    // Saiu: nenhum aviso de remetente aberto para a equipe.
-    expect(linhas("agent_inbox_items")).toHaveLength(0);
+    expect(reservation().reminder_sent_offsets_minutes).toEqual([60]);
+
+    expect(rowsLocal("agent_inbox_items")).toHaveLength(0);
     expect(m.audit).toHaveBeenCalledWith(
       expect.objectContaining({ metadata: expect.objectContaining({ enviados: 1, por_modelo: 1 }) }),
     );
   });
 
-  it("com a janela aberta segue o texto livre de sempre", async () => {
-    linha("conversations").last_inbound_at = new Date(Date.now() - HORA).toISOString();
-    await rodar();
-    expect(enviado()).toMatchObject({ type: "text" });
+  it("with the window open, follow the usual free text", async () => {
+    rowLocal("conversations").last_inbound_at = new Date(Date.now() - HOUR).toISOString();
+    await run();
+    expect(sent()).toMatchObject({ type: "text" });
   });
 
-  it("sem modelo configurado, fora da janela não envia nem carimba, e avisa a equipe (como antes)", async () => {
-    tipo().reminder_meta_template_id = null;
-    const res = await rodar();
+  it("no model configured, outside the window does not send or stamp, and notifies the team (as before)", async () => {
+    type().reminder_meta_template_id = null;
+    const response = await run();
     expect(m.enviar).not.toHaveBeenCalled();
-    expect(reserva().reminder_sent_offsets_minutes).toEqual([]);
-    expect(linhas("agent_inbox_items")).toHaveLength(1);
-    expect(await motivos(res)).toMatchObject({ canal_fora_da_janela_24h: 1 });
+    expect(reservation().reminder_sent_offsets_minutes).toEqual([]);
+    expect(rowsLocal("agent_inbox_items")).toHaveLength(1);
+    expect(await reasons(response)).toMatchObject({ canal_fora_da_janela_24h: 1 });
   });
 
   it.each([
-    ["não aprovado", () => (modelo().status = "PENDING")],
-    ["de outro número", () => (modelo().channel_session_id = "outro")],
-    ["de outra organização", () => (modelo().organization_id = "outra")],
-    ["sem corpo", () => (modelo().components = [])],
+    ["não aprovado", () => (template().status = "PENDING")],
+    ["de outro número", () => (template().channel_session_id = "outro")],
+    ["de outra organização", () => (template().organization_id = "outra")],
+    ["sem corpo", () => (template().components = [])],
     ["com variável nomeada", () => {
-      modelo().parameter_format = "NAMED";
-      modelo().components = [{ type: "BODY", text: "Oi {{nome_do_cliente}}" }];
+      template().parameter_format = "NAMED";
+      template().components = [{ type: "BODY", text: "Oi {{nome_do_cliente}}" }];
     }],
-  ])("modelo %s não é usado: não envia, não carimba, avisa a equipe e diz o motivo", async (_caso, estragar) => {
+  ])("model %s is not used: does not send, does not stamp, informs the team and says the reason", async (caseValue, estragar) => {
     estragar();
-    const res = await rodar();
+    const response = await run();
     expect(m.enviar).not.toHaveBeenCalled();
-    expect(reserva().reminder_sent_offsets_minutes).toEqual([]);
-    expect(linhas("agent_inbox_items")).toHaveLength(1);
-    expect(await motivos(res)).toMatchObject({ modelo_do_lembrete_indisponivel: 1 });
+    expect(reservation().reminder_sent_offsets_minutes).toEqual([]);
+    expect(rowsLocal("agent_inbox_items")).toHaveLength(1);
+    expect(await reasons(response)).toMatchObject({ modelo_do_lembrete_indisponivel: 1 });
   });
 
-  it("modelo com valor que não fecha não consome o degrau, e a equipe é avisada", async () => {
-    modelo().components = [{ type: "BODY", text: "{{1}} {{2}} {{3}} {{4}}" }]; // a reserva não tem endereço
-    const res = await rodar();
+  it("model with a value that does not close does not consume the step, and the team is warned", async () => {
+    template().components = [{ type: "BODY", text: "{{1}} {{2}} {{3}} {{4}}" }];
+    const response = await run();
     expect(m.enviar).not.toHaveBeenCalled();
-    expect(reserva().reminder_sent_offsets_minutes).toEqual([]);
-    expect(await motivos(res)).toMatchObject({ modelo_do_lembrete_sem_valores: 1 });
-    // Sem isto o cliente ficaria sem lembrete e ninguém saberia.
-    expect(linhas("agent_inbox_items")).toHaveLength(1);
-    expect(linha("agent_inbox_items").status).toBe("open");
+    expect(reservation().reminder_sent_offsets_minutes).toEqual([]);
+    expect(await reasons(response)).toMatchObject({ modelo_do_lembrete_sem_valores: 1 });
+
+    expect(rowsLocal("agent_inbox_items")).toHaveLength(1);
+    expect(rowLocal("agent_inbox_items").status).toBe("open");
   });
 
-  it("contato sem nome: o {{1}} sai com o substituto, nunca vazio", async () => {
-    linha("contacts").name = null;
-    await rodar();
-    expect((enviado()?.template_values as Record<string, string>)["1"]).toBe("cliente");
+  it("nameless contact: the {{1}} leaves with the substitute, never empty", async () => {
+    rowLocal("contacts").name = null;
+    await run();
+    expect((sent()?.template_values as Record<string, string>)["1"]).toBe("cliente");
   });
 });

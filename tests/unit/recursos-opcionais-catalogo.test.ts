@@ -18,73 +18,73 @@ import {
 } from "@/lib/recursos-opcionais/catalogo";
 
 const PORTAS = NAV_CATALOG as readonly NavMetadata[];
-const porFlag = (m: ModuloOpcional) => (MODULOS_OPCIONAIS_POR_FLAG as readonly ModuloOpcional[]).includes(m);
-const MODULOS_NO_CATALOGO = new Set(RECURSOS_OPCIONAIS.flatMap((r) => (r.modulo ? [r.modulo] : [])));
-const CAPACIDADES_NO_CATALOGO = new Set(
+const byFlag = (m: ModuloOpcional) => (MODULOS_OPCIONAIS_POR_FLAG as readonly ModuloOpcional[]).includes(m);
+const MODULES_IN_CATALOG = new Set(RECURSOS_OPCIONAIS.flatMap((r) => (r.modulo ? [r.modulo] : [])));
+const CAPABILITIES_IN_CATALOG = new Set(
   RECURSOS_OPCIONAIS.flatMap((r) => (r.capacidade ? [r.capacidade] : [])),
 );
 
-describe("o catálogo de recursos opcionais não deixa recurso de fora", () => {
-  it("todo módulo de MODULOS_OPCIONAIS que se liga ou se instala tem a sua linha, com nome e o que faz", () => {
-    const semLinha = MODULOS_OPCIONAIS.filter(
+describe("the catalog of optional features leaves no feature out", () => {
+  it("Every OPTIONAL_MODULUS module that is connected or installed has its own line, with a name and what it does", () => {
+    const withoutRow = MODULOS_OPCIONAIS.filter(
       (m) =>
-        (porFlag(m) || moduloDoCatalogo(m)) &&
+        (byFlag(m) || moduloDoCatalogo(m)) &&
         !RECURSOS_OPCIONAIS.some((r) => r.nivel === "instalacao" && r.modulo === m && r.nome && r.oQueFaz),
     );
     expect(
-      semLinha,
-      `Módulo sem linha em lib/recursos-opcionais/catalogo.ts (TEXTO_DO_MODULO):\n  ${semLinha.join("\n  ")}`,
+      withoutRow,
+      `Módulo sem linha em lib/recursos-opcionais/catalogo.ts (TEXTO_DO_MODULO):\n  ${withoutRow.join("\n  ")}`,
     ).toEqual([]);
   });
 
-  // #3625: módulo de tabela que ainda não está em CATALOGO_DE_MODULOS não se instala,
-  // então não ganha linha que mande para /admin/modulos (primeira impressão quebrada).
-  it("módulo de tabela fora de CATALOGO_DE_MODULOS não gera linha", () => {
-    const foraDoCatalogo = MODULOS_OPCIONAIS.filter((m) => !porFlag(m) && !moduloDoCatalogo(m));
-    const comLinha = foraDoCatalogo.filter((m) => RECURSOS_OPCIONAIS.some((r) => r.modulo === m));
-    expect(comLinha, `Linha para módulo que /admin/modulos não oferece:\n  ${comLinha.join("\n  ")}`).toEqual([]);
+
+
+  it("table module outside CATALOGO_DE_MODULOS does not generate line", () => {
+    const outCatalog = MODULOS_OPCIONAIS.filter((m) => !byFlag(m) && !moduloDoCatalogo(m));
+    const withRow = outCatalog.filter((m) => RECURSOS_OPCIONAIS.some((r) => r.modulo === m));
+    expect(withRow, `Linha para módulo que /admin/modulos não oferece:\n  ${withRow.join("\n  ")}`).toEqual([]);
   });
 
-  it("toda porta do menu condicionada a módulo ou capacidade está no catálogo", () => {
-    const fora = PORTAS.filter(
+  it("every menu port conditioned on module or capacity is in the catalog", () => {
+    const out = PORTAS.filter(
       (d) =>
-        (d.modulo && !MODULOS_NO_CATALOGO.has(d.modulo)) ||
-        (d.capacidade && !CAPACIDADES_NO_CATALOGO.has(d.capacidade)),
+        (d.modulo && !MODULES_IN_CATALOG.has(d.modulo)) ||
+        (d.capacidade && !CAPABILITIES_IN_CATALOG.has(d.capacidade)),
     ).map((d) => `${d.href} (${d.modulo ?? d.capacidade})`);
     expect(
-      fora,
+      out,
       `Porta de recurso opcional que a área "Recursos opcionais" não mostra. ` +
-        `Declare o recurso em lib/recursos-opcionais/catalogo.ts:\n  ${fora.join("\n  ")}`,
+        `Declare o recurso em lib/recursos-opcionais/catalogo.ts:\n  ${out.join("\n  ")}`,
     ).toEqual([]);
   });
 
-  it("toda capacidade que a empresa liga está no catálogo", () => {
-    const fora = CAPACIDADES_DA_ORGANIZACAO.filter((c) => !CAPACIDADES_NO_CATALOGO.has(c));
-    expect(fora).toEqual([]);
+  it("every capacity that the company connects is in the catalog", () => {
+    const out = CAPACIDADES_DA_ORGANIZACAO.filter((c) => !CAPABILITIES_IN_CATALOG.has(c));
+    expect(out).toEqual([]);
   });
 
-  it("o aviso com a aba fechada diz que depende de https e manda atualizar sem --force (ADR-0006)", () => {
-    // O servidor detecta só o par VAPID; em http://IP o navegador não entrega push.
+  it("the warning with the tab closed says that it depends on https and tells you to update without --force (ADR-0006)", () => {
+
     const push = RECURSOS_OPCIONAIS.find((r) => r.id === "web_push");
     expect(push?.comoLigar).toMatch(/https/);
     expect(push?.comoLigar).toContain("bash hostgator-setup-kit/update.sh");
     expect(push?.comoLigar).not.toContain("--force");
   });
 
-  it("ids não se repetem", () => {
+  it("ids are not repeated", () => {
     const ids = RECURSOS_OPCIONAIS.map((r) => r.id);
     expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
   });
 
 
-  it("todo 'Ajustar' leva a uma tela que existe", () => {
+  it("every 'Adjust' leads to a screen that exists", () => {
     const mortos = RECURSOS_OPCIONAIS.flatMap((r) => (r.href ? [r.href] : [])).filter(
       (href) => {
-        const [raiz, ...resto] = href.replace(/^\//, "").split("/");
+        const [root, ...rest] = href.replace(/^\//, "").split("/");
         const dir =
-          raiz === "admin"
-            ? path.join(process.cwd(), "app", "admin", "(protected)", ...resto)
-            : path.join(process.cwd(), "app", raiz ?? "", ...resto);
+          root === "admin"
+            ? path.join(process.cwd(), "app", "admin", "(protected)", ...rest)
+            : path.join(process.cwd(), "app", root ?? "", ...rest);
         return !fs.existsSync(path.join(dir, "page.tsx"));
       },
     );
@@ -93,20 +93,20 @@ describe("o catálogo de recursos opcionais não deixa recurso de fora", () => {
 
 });
 
-describe("o estado nunca lança e nunca inventa 'desligado'", () => {
-  const vazio: FontesDeEstado = { modulos: [], settings: {}, servidor: {}, telefonia: false };
+describe("the state never launches and never invents 'off'", () => {
+  const empty: FontesDeEstado = { modulos: [], settings: {}, servidor: {}, telefonia: false };
 
-  it("fonte que não respondeu vira 'não consegui ler', nunca 'desligado'", () => {
-    const semLeitura: FontesDeEstado = { modulos: null, settings: null, servidor: {}, telefonia: null };
-    const conversa = RECURSOS_OPCIONAIS.find((r) => r.id === "conversa_fica_com_quem_atendeu")!;
+  it("source that didn't respond becomes 'couldn't read', never 'off'", () => {
+    const withoutReading: FontesDeEstado = { modulos: null, settings: null, servidor: {}, telefonia: null };
+    const conversation = RECURSOS_OPCIONAIS.find((r) => r.id === "conversa_fica_com_quem_atendeu")!;
     const email = RECURSOS_OPCIONAIS.find((r) => r.id === "email")!;
-    const modulo = RECURSOS_OPCIONAIS.find((r) => r.id === "modulo:banco_externo")!;
-    expect(estadoDoRecurso(conversa, semLeitura)).toBe("nao_lido");
-    expect(estadoDoRecurso(email, semLeitura)).toBe("nao_lido");
-    expect(estadoDoRecurso(modulo, semLeitura)).toBe("nao_lido");
+    const mod = RECURSOS_OPCIONAIS.find((r) => r.id === "modulo:banco_externo")!;
+    expect(estadoDoRecurso(conversation, withoutReading)).toBe("nao_lido");
+    expect(estadoDoRecurso(email, withoutReading)).toBe("nao_lido");
+    expect(estadoDoRecurso(mod, withoutReading)).toBe("nao_lido");
   });
 
-  it("settings malformado não derruba nenhuma linha", () => {
+  it("Malformed settings does not drop any lines", () => {
     const lixo: FontesDeEstado = {
       modulos: [...MODULOS_OPCIONAIS],
       settings: { routing: "x", security: [1], crm: null, jev: 42, base_de_conhecimento: "google" },
@@ -116,70 +116,70 @@ describe("o estado nunca lança e nunca inventa 'desligado'", () => {
     for (const r of RECURSOS_OPCIONAIS) expect(() => estadoDoRecurso(r, lixo)).not.toThrow();
   });
 
-  it("lê as chaves da empresa pela mesma régua das telas", () => {
-    const acha = (id: string) => RECURSOS_OPCIONAIS.find((r) => r.id === id)!;
-    const ligadas: FontesDeEstado = {
-      ...vazio,
+  it("reads the company keys using the same ruler as the screens", () => {
+    const thinks = (id: string) => RECURSOS_OPCIONAIS.find((r) => r.id === id)!;
+    const connected: FontesDeEstado = {
+      ...empty,
       settings: {
         routing: { conversation_stays_with_attendant: true, handoff_return_after_minutes: 30 },
         security: { mfa_required: true },
         colegas_podem_mexer_na_agenda: false,
       },
     };
-    expect(estadoDoRecurso(acha("conversa_fica_com_quem_atendeu"), ligadas)).toBe("ligado");
-    expect(estadoDoRecurso(acha("ia_volta_sozinha"), ligadas)).toBe("ligado");
-    expect(estadoDoRecurso(acha("mfa_obrigatorio"), ligadas)).toBe("ligado");
-    // Ausente = ligada; só o `false` explícito desliga (régua do banco).
-    expect(estadoDoRecurso(acha("colegas_mexem_na_agenda"), ligadas)).toBe("desligado");
-    expect(estadoDoRecurso(acha("colegas_mexem_na_agenda"), vazio)).toBe("ligado");
-    expect(estadoDoRecurso(acha("capacidade_do_produto"), vazio)).toBe("desligado");
+    expect(estadoDoRecurso(thinks("conversa_fica_com_quem_atendeu"), connected)).toBe("ligado");
+    expect(estadoDoRecurso(thinks("ia_volta_sozinha"), connected)).toBe("ligado");
+    expect(estadoDoRecurso(thinks("mfa_obrigatorio"), connected)).toBe("ligado");
+
+    expect(estadoDoRecurso(thinks("colegas_mexem_na_agenda"), connected)).toBe("desligado");
+    expect(estadoDoRecurso(thinks("colegas_mexem_na_agenda"), empty)).toBe("ligado");
+    expect(estadoDoRecurso(thinks("capacidade_do_produto"), empty)).toBe("desligado");
     expect(
-      estadoDoRecurso(acha("capacidade_do_produto"), { ...vazio, settings: { catalogo: { capacidade: true } } }),
+      estadoDoRecurso(thinks("capacidade_do_produto"), { ...empty, settings: { catalogo: { capacidade: true } } }),
     ).toBe("ligado");
-    expect(estadoDoRecurso(acha("conversa_fica_com_quem_atendeu"), vazio)).toBe("desligado");
+    expect(estadoDoRecurso(thinks("conversa_fica_com_quem_atendeu"), empty)).toBe("desligado");
   });
 
-  it("recurso que exige módulo desligado no servidor fica desligado, mesmo com a chave da empresa", () => {
-    const propostas = RECURSOS_OPCIONAIS.find((r) => r.id === "propostas_da_empresa")!;
-    const chaveLigada = { proposals: { enabled: true } };
-    expect(estadoDoRecurso(propostas, { ...vazio, settings: chaveLigada })).toBe("desligado");
-    expect(estadoDoRecurso(propostas, { ...vazio, modulos: ["propostas"], settings: chaveLigada })).toBe("ligado");
+  it("feature that requires module turned off on the server is turned off, even with the company key", () => {
+    const proposals = RECURSOS_OPCIONAIS.find((r) => r.id === "propostas_da_empresa")!;
+    const keyEnabled = { proposals: { enabled: true } };
+    expect(estadoDoRecurso(proposals, { ...empty, settings: keyEnabled })).toBe("desligado");
+    expect(estadoDoRecurso(proposals, { ...empty, modulos: ["propostas"], settings: keyEnabled })).toBe("ligado");
   });
 
-  it("telefonia da empresa (#1290): o sinal é o tronco, o mesmo que o menu lê", () => {
-    const telefonia = RECURSOS_OPCIONAIS.find((r) => r.id === "telefonia_da_empresa")!;
-    // Onde se liga: a tela que salva o tronco. Chamadas é a consequência, não a chave.
-    expect(telefonia).toMatchObject({
+  it("company telephony (#1290): the signal is the trunk, the same as the menu reads", () => {
+    const telephony = RECURSOS_OPCIONAIS.find((r) => r.id === "telefonia_da_empresa")!;
+
+    expect(telephony).toMatchObject({
       nivel: "organizacao",
       quemDecide: "admin",
       href: "/app/settings/voip-trunk",
       capacidade: "telefonia",
     });
-    expect(estadoDoRecurso(telefonia, { ...vazio, telefonia: true })).toBe("ligado");
-    expect(estadoDoRecurso(telefonia, { ...vazio, telefonia: false })).toBe("desligado");
-    // Não lido nunca vira "desligado" (falha aberta na informação).
-    expect(estadoDoRecurso(telefonia, { ...vazio, telefonia: null })).toBe("nao_lido");
+    expect(estadoDoRecurso(telephony, { ...empty, telefonia: true })).toBe("ligado");
+    expect(estadoDoRecurso(telephony, { ...empty, telefonia: false })).toBe("desligado");
+
+    expect(estadoDoRecurso(telephony, { ...empty, telefonia: null })).toBe("nao_lido");
   });
 });
 
-describe("o que é só de quem administra o servidor não aparece para a empresa", () => {
-  it("a empresa não vê 'Cobrança dos seus clientes'; o catálogo do dono tem a linha", () => {
-    const daEmpresa = MODULOS_DA_EMPRESA.map((r) => r.modulo);
-    expect(daEmpresa).not.toContain("cobranca");
-    // Controle: a lista não ficou vazia por acidente.
-    expect(daEmpresa).toContain("banco_externo");
+describe("what belongs only to those who manage the server does not appear to the company", () => {
+  it("the company does not see 'Billing from its customers'; the owner's catalog has the line", () => {
+    const ofCompany = MODULOS_DA_EMPRESA.map((r) => r.modulo);
+    expect(ofCompany).not.toContain("cobranca");
+
+    expect(ofCompany).toContain("banco_externo");
     expect(RECURSOS_OPCIONAIS.find((r) => r.modulo === "cobranca")?.href).toBe("/admin/sistema");
   });
 
-  it("módulo que ainda não se liga não aparece para a empresa (doc 305: campanha por e-mail sem envio)", () => {
+  it("module that is not yet connected does not appear to the company (doc 305: email campaign without sending)", () => {
     expect(MODULOS_AINDA_NAO_LIGAVEIS).toContain("campanha_por_email");
     expect(MODULOS_DA_EMPRESA.map((r) => r.modulo)).not.toContain("campanha_por_email");
-    // O catálogo do dono do servidor segue com a linha, dizendo que ainda não liga.
+
     expect(RECURSOS_OPCIONAIS.some((r) => r.modulo === "campanha_por_email")).toBe(true);
   });
 
-  it("a tela da empresa lista os módulos por MODULOS_DA_EMPRESA", () => {
-    const tela = fs.readFileSync(path.join(process.cwd(), "app/app/settings/recursos/page.tsx"), "utf8");
-    expect(tela).toContain("MODULOS_DA_EMPRESA");
+  it("the company screen lists the modules by MODULES_DA_EMPRESA", () => {
+    const screen = fs.readFileSync(path.join(process.cwd(), "app/app/settings/recursos/page.tsx"), "utf8");
+    expect(screen).toContain("MODULOS_DA_EMPRESA");
   });
 });

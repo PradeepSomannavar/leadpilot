@@ -12,19 +12,19 @@ vi.mock("@/lib/audit", () => ({
 }));
 
 const ORG = "d0849a00-0000-4000-8000-000000000001";
-const OUTRA_ORG = "d0849a00-0000-4000-8000-000000000002";
-const EXISTENTE = "d0849a00-0000-4000-8000-0000000000c1";
-const NOVO = "d0849a00-0000-4000-8000-0000000000c2";
-const USUARIO = "d0849a00-0000-4000-8000-0000000000a1";
+const OTHER_ORG = "d0849a00-0000-4000-8000-000000000002";
+const EXISTING = "d0849a00-0000-4000-8000-0000000000c1";
+const NEW = "d0849a00-0000-4000-8000-0000000000c2";
+const USER = "d0849a00-0000-4000-8000-0000000000a1";
 
 const CPF = "529.982.247-25";
 const CPF_HASH = hashCpf(CPF);
 const EMAIL = "ana@example.com";
 
-const INDICE_CPF = "uniq_contacts_org_cpf";
-const INDICE_EMAIL = "uniq_contacts_org_email";
+const INDEX_CPF = "uniq_contacts_org_cpf";
+const INDEX_EMAIL = "uniq_contacts_org_email";
 
-interface LinhaContato {
+interface RowContact {
   id: string;
   organization_id: string;
   phone_number?: string | null;
@@ -33,101 +33,101 @@ interface LinhaContato {
   is_merged_into?: string | null;
 }
 
-interface OpcoesFake {
-  /** O que já está gravado na tabela antes da chamada. */
-  contatos?: LinhaContato[];
-  /** Erro cru do INSERT, no lugar do simulador dos índices. */
+interface OptionsFake {
+
+  contatos?: RowContact[];
+
   falhaDoInsert?: { code: string; message: string } | null;
-  /** Erro cru do UPDATE do PATCH, no lugar do simulador dos índices. */
+
   falhaDoUpdate?: { code: string; message: string } | null;
 }
 
-type Filtro = [string, unknown];
-type Quem = "sessao" | "servidor";
+type Filter = [string, unknown];
+type Who = "sessao" | "servidor";
 
-interface Cadeia {
-  select: (colunas?: string, opcoes?: unknown) => Cadeia;
-  insert: (linha: Record<string, unknown>) => Cadeia;
-  update: (linha: Record<string, unknown>) => Cadeia;
-  eq: (coluna: string, valor: unknown) => Cadeia;
-  in: (coluna: string, valores: unknown) => Cadeia;
-  is: (coluna: string, valor: unknown) => Cadeia;
-  order: (coluna: string, opcoes?: unknown) => Cadeia;
-  limit: (n: number) => Cadeia;
+interface Chain {
+  select: (columns?: string, options?: unknown) => Chain;
+  insert: (row: Record<string, unknown>) => Chain;
+  update: (row: Record<string, unknown>) => Chain;
+  eq: (column: string, value: unknown) => Chain;
+  in: (column: string, values: unknown) => Chain;
+  is: (column: string, value: unknown) => Chain;
+  order: (column: string, options?: unknown) => Chain;
+  limit: (n: number) => Chain;
   single: () => Promise<{ data: unknown; error: unknown }>;
   maybeSingle: () => Promise<{ data: unknown; error: unknown }>;
   then: (resolve: (v: unknown) => unknown) => unknown;
 }
 
-const buscas: Array<{ quem: Quem; filtros: Filtro[] }> = [];
+const searches: Array<{ quem: Who; filtros: Filter[] }> = [];
 const inserts: Array<Record<string, unknown>> = [];
 const updates: Array<Record<string, unknown>> = [];
 
-/** Cadeia de qualquer tabela que não seja `contacts`: responde vazio. */
-function cadeiaQualquer(tabela: string): Cadeia {
-  const cadeia: Cadeia = {
-    select: () => cadeia,
-    insert: () => cadeia,
-    update: () => cadeia,
-    eq: () => cadeia,
-    in: () => cadeia,
-    is: () => cadeia,
-    order: () => cadeia,
-    limit: () => cadeia,
+
+function chainAny(table: string): Chain {
+  const chain: Chain = {
+    select: () => chain,
+    insert: () => chain,
+    update: () => chain,
+    eq: () => chain,
+    in: () => chain,
+    is: () => chain,
+    order: () => chain,
+    limit: () => chain,
     single: async () => ({ data: null, error: null }),
     maybeSingle: async () => ({ data: null, error: null }),
-    then: (resolve) => resolve({ data: [], error: null, tabela }),
+    then: (resolve) => resolve({ data: [], error: null, tabela: table }),
   };
-  return cadeia;
+  return chain;
 }
 
-/** Normalização do e-mail igual à coluna GENERATED (`lower(trim(email))`). */
+
 function emailNormalizado(email: string | null | undefined): string | null {
   return typeof email === "string" ? email.trim().toLowerCase() : null;
 }
 
-function linhaCasaCom(linha: LinhaContato, filtros: Filtro[], variantes: string[] | null): boolean {
-  for (const [coluna, valor] of filtros) {
-    if (coluna === "organization_id" && linha.organization_id !== valor) return false;
-    if (coluna === "id" && linha.id !== valor) return false;
-    if (coluna === "cpf_hash" && linha.cpf_hash !== valor) return false;
-    if (coluna === "email_normalized" && emailNormalizado(linha.email) !== valor) return false;
-    if (coluna === "is_merged_into" && valor === null && linha.is_merged_into) return false;
+function rowHomeWith(row: RowContact, filters: Filter[], variants: string[] | null): boolean {
+  for (const [column, value] of filters) {
+    if (column === "organization_id" && row.organization_id !== value) return false;
+    if (column === "id" && row.id !== value) return false;
+    if (column === "cpf_hash" && row.cpf_hash !== value) return false;
+    if (column === "email_normalized" && emailNormalizado(row.email) !== value) return false;
+    if (column === "is_merged_into" && value === null && row.is_merged_into) return false;
   }
-  if (variantes !== null && !variantes.includes(linha.phone_number ?? "")) return false;
+  if (variants !== null && !variants.includes(row.phone_number ?? "")) return false;
   return true;
 }
 
-function cadeiaDeContatos(opts: OpcoesFake = {}, quem: Quem = "sessao"): Cadeia {
-  const gravados: LinhaContato[] = [...(opts.contatos ?? [])];
-  const filtros: Filtro[] = [];
-  let variantes: string[] | null = null;
-  let limite: number | null = null;
-  let operacao: "select" | "insert" | "update" = "select";
-  let linhaDoInsert: Record<string, unknown> | null = null;
-  let linhaDoUpdate: Record<string, unknown> | null = null;
+function chainOfContacts(opts: OptionsFake = {}, who: Who = "sessao"): Chain {
+  const recorded: RowContact[] = [...(opts.contatos ?? [])];
+  const filters: Filter[] = [];
+  let variants: string[] | null = null;
+  let limit: number | null = null;
+  let operation: "select" | "insert" | "update" = "select";
+  let rowInsert: Record<string, unknown> | null = null;
+  let rowUpdate: Record<string, unknown> | null = null;
 
-  /** Simula os índices únicos parciais da tabela. */
-  const erroDeIndex = (linha: Record<string, unknown>, doUpdate: boolean): { code: string; message: string } | null => {
-    const forcar = doUpdate ? opts.falhaDoUpdate : opts.falhaDoInsert;
-    if (forcar) return forcar;
-    // A organização do UPDATE vem do filtro `.eq("organization_id", …)` do
-    // próprio UPDATE (o patch não carrega a coluna); no INSERT vem da linha.
-    const orgDoFiltro = filtros.find(([coluna]) => coluna === "organization_id")?.[1];
-    const orgAlvo = (orgDoFiltro ?? linha.organization_id) as string | undefined;
-    const naOrg = gravados.filter(
-      (c) => c.organization_id === orgAlvo && !c.is_merged_into,
+
+  const errorOfIndex = (row: Record<string, unknown>, update: boolean): { code: string; message: string } | null => {
+    const fork = update ? opts.falhaDoUpdate : opts.falhaDoInsert;
+    if (fork) return fork;
+
+
+    const orgDoFilter = filters.find(([column]) => column === "organization_id")?.[1];
+    const orgTarget = (orgDoFilter ?? row.organization_id) as string | undefined;
+    const inOrg = recorded.filter(
+      (c) => c.organization_id === orgTarget && !c.is_merged_into,
     );
-    const cpf = typeof linha.cpf_hash === "string" ? linha.cpf_hash : null;
-    if (cpf && naOrg.some((c) => c.cpf_hash === cpf)) {
-      return { code: "23505", message: `duplicate key value violates unique constraint "${INDICE_CPF}"` };
+    const cpf = typeof row.cpf_hash === "string" ? row.cpf_hash : null;
+    if (cpf && inOrg.some((c) => c.cpf_hash === cpf)) {
+      return { code: "23505", message: `duplicate key value violates unique constraint "${INDEX_CPF}"` };
     }
-    const email = emailNormalizado(typeof linha.email === "string" ? linha.email : null);
-    if (email && naOrg.some((c) => emailNormalizado(c.email) === email)) {
-      return { code: "23505", message: `duplicate key value violates unique constraint "${INDICE_EMAIL}"` };
+    const email = emailNormalizado(typeof row.email === "string" ? row.email : null);
+    if (email && inOrg.some((c) => emailNormalizado(c.email) === email)) {
+      return { code: "23505", message: `duplicate key value violates unique constraint "${INDEX_EMAIL}"` };
     }
-    const telefone = typeof linha.phone_number === "string" ? linha.phone_number : null;
-    if (telefone && naOrg.some((c) => (c.phone_number ?? "") === telefone)) {
+    const phone = typeof row.phone_number === "string" ? row.phone_number : null;
+    if (phone && inOrg.some((c) => (c.phone_number ?? "") === phone)) {
       return {
         code: "23505",
         message: 'duplicate key value violates unique constraint "uniq_contacts_org_phone"',
@@ -136,59 +136,59 @@ function cadeiaDeContatos(opts: OpcoesFake = {}, quem: Quem = "sessao"): Cadeia 
     return null;
   };
 
-  const filtradas = (): LinhaContato[] =>
-    gravados.filter((c) => linhaCasaCom(c, filtros, variantes));
+  const filtradas = (): RowContact[] =>
+    recorded.filter((c) => rowHomeWith(c, filters, variants));
 
-  const cadeia: Cadeia = {
-    select: () => cadeia,
-    insert: (linha) => {
-      operacao = "insert";
-      linhaDoInsert = linha;
-      inserts.push(linha);
-      return cadeia;
+  const chain: Chain = {
+    select: () => chain,
+    insert: (row) => {
+      operation = "insert";
+      rowInsert = row;
+      inserts.push(row);
+      return chain;
     },
-    update: (linha) => {
-      operacao = "update";
-      linhaDoUpdate = linha;
-      updates.push(linha);
-      return cadeia;
+    update: (row) => {
+      operation = "update";
+      rowUpdate = row;
+      updates.push(row);
+      return chain;
     },
-    eq: (coluna, valor) => {
-      filtros.push([coluna, valor]);
-      return cadeia;
+    eq: (column, value) => {
+      filters.push([column, value]);
+      return chain;
     },
-    in: (coluna, valores) => {
-      filtros.push([coluna, valores]);
-      variantes = Array.isArray(valores) ? (valores as string[]) : null;
-      return cadeia;
+    in: (column, values) => {
+      filters.push([column, values]);
+      variants = Array.isArray(values) ? (values as string[]) : null;
+      return chain;
     },
-    is: (coluna, valor) => {
-      filtros.push([coluna, valor]);
-      return cadeia;
+    is: (column, value) => {
+      filters.push([column, value]);
+      return chain;
     },
-    order: () => cadeia,
+    order: () => chain,
     limit: (n) => {
-      limite = n;
-      return cadeia;
+      limit = n;
+      return chain;
     },
     maybeSingle: async () => {
-      if (operacao === "update") {
-        const error = erroDeIndex(linhaDoUpdate ?? {}, true);
+      if (operation === "update") {
+        const error = errorOfIndex(rowUpdate ?? {}, true);
         if (error) return { data: null, error };
-        return { data: { ...(linhaDoUpdate ?? {}), id: EXISTENTE }, error: null };
+        return { data: { ...(rowUpdate ?? {}), id: EXISTING }, error: null };
       }
-      // Pré-select do PATCH (e afins): devolve o contato filtrado, ou nulo.
-      const encontrados = filtradas();
-      return { data: encontrados[0] ?? null, error: null };
+
+      const found = filtradas();
+      return { data: found[0] ?? null, error: null };
     },
     single: async () => {
-      if (operacao !== "insert" || !linhaDoInsert) return { data: null, error: null };
-      const error = erroDeIndex(linhaDoInsert, false);
+      if (operation !== "insert" || !rowInsert) return { data: null, error: null };
+      const error = errorOfIndex(rowInsert, false);
       if (error) return { data: null, error };
       return {
         data: {
-          ...linhaDoInsert,
-          id: NOVO,
+          ...rowInsert,
+          id: NEW,
           created_at: "2026-01-01T00:00:00.000Z",
           updated_at: "2026-01-01T00:00:00.000Z",
         },
@@ -196,95 +196,95 @@ function cadeiaDeContatos(opts: OpcoesFake = {}, quem: Quem = "sessao"): Cadeia 
       };
     },
     then: (resolve) => {
-      buscas.push({ quem, filtros: [...filtros] });
+      searches.push({ quem: who, filtros: [...filters] });
       const achados = filtradas().map((c) => ({
         id: c.id,
         phone_number: c.phone_number ?? null,
         cpf_hash: c.cpf_hash ?? null,
         email: c.email ?? null,
       }));
-      return resolve({ data: limite === null ? achados : achados.slice(0, limite), error: null });
+      return resolve({ data: limit === null ? achados : achados.slice(0, limit), error: null });
     },
   };
-  return cadeia;
+  return chain;
 }
 
-/** O CPF repetido é relido pelo servidor, com os mesmos dados do cliente da sessão do caso. */
-let doServidor: unknown;
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => doServidor }));
 
-function clienteFalso(opts: OpcoesFake = {}): unknown {
-  const cliente = (quem: Quem) => ({
-    from: (tabela: string) =>
-      tabela === "contacts" ? cadeiaDeContatos(opts, quem) : cadeiaQualquer(tabela),
-    // `encrypt_cpf` devolve um ciphertext para o par cpf_hash/cpf_encrypted
-    // existir (#2522); os demais RPCs (emit_event) só precisam não falhar.
-    rpc: (nome: string) => ({
+let doServer: unknown;
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => doServer }));
+
+function customerFalse(opts: OptionsFake = {}): unknown {
+  const customer = (who: Who) => ({
+    from: (table: string) =>
+      table === "contacts" ? chainOfContacts(opts, who) : chainAny(table),
+
+
+    rpc: (name: string) => ({
       then: (r: (v: unknown) => unknown) =>
         r({
-          data: nome === "encrypt_cpf" ? new Uint8Array([1, 2, 3]) : null,
+          data: name === "encrypt_cpf" ? new Uint8Array([1, 2, 3]) : null,
           error: null,
         }),
     }),
   });
-  doServidor = cliente("servidor");
-  return cliente("sessao");
+  doServer = customer("servidor");
+  return customer("sessao");
 }
 
-function ctxFalso(organizationId = ORG): HandlerCtx {
+function ctxFalse(organizationId = ORG): HandlerCtx {
   return {
     organization_id: organizationId,
-    actor: { type: "user", id: USUARIO },
+    actor: { type: "user", id: USER },
     requestId: "req-3084",
   };
 }
 
-async function erroDe(promessa: Promise<unknown>): Promise<Record<string, unknown>> {
+async function errorOf(promise: Promise<unknown>): Promise<Record<string, unknown>> {
   try {
-    await promessa;
+    await promise;
   } catch (e) {
     return e as unknown as Record<string, unknown>;
   }
   throw new Error("esperava que o handler falhasse, e ele resolveu");
 }
 
-async function criar(cliente: unknown, entrada: Record<string, unknown>): Promise<unknown> {
+async function create(customer: unknown, entry: Record<string, unknown>): Promise<unknown> {
   const { createContactHandler } = await import("@/app/api/v1/contacts/_handler");
-  return createContactHandler(cliente as never, ctxFalso(), entrada as never);
+  return createContactHandler(customer as never, ctxFalse(), entry as never);
 }
 
-async function editar(cliente: unknown, entrada: Record<string, unknown>): Promise<unknown> {
+async function edit(customer: unknown, entry: Record<string, unknown>): Promise<unknown> {
   const { patchContactHandler } = await import("@/app/api/v1/contacts/_handler");
-  return patchContactHandler(cliente as never, ctxFalso(), EXISTENTE, entrada as never);
+  return patchContactHandler(customer as never, ctxFalse(), EXISTING, entry as never);
 }
 
 beforeEach(() => {
   auditSpy.mockClear();
-  buscas.length = 0;
+  searches.length = 0;
   inserts.length = 0;
   updates.length = 0;
 });
 
-describe("#3084 — POST com CPF repetido vira 409 contact_exists", () => {
-  it("CPF que já é de um contato vivo da organização: 409 com details.contact_id", async () => {
-    const erro = await erroDe(
-      criar(
-        clienteFalso({ contatos: [{ id: EXISTENTE, organization_id: ORG, cpf_hash: CPF_HASH }] }),
+describe("#3084 — POST with repeated CPF turns into 409 contact_exists", () => {
+  it("CPF that already belongs to a living contact of the organization: 409 with details.contact_id", async () => {
+    const errorLocal = await errorOf(
+      create(
+        customerFalse({ contatos: [{ id: EXISTING, organization_id: ORG, cpf_hash: CPF_HASH }] }),
         { name: "Ana", cpf: CPF },
       ),
     );
 
-    expect(erro).toMatchObject({
+    expect(errorLocal).toMatchObject({
       status: 409,
       code: "contact_exists",
-      details: { contact_id: EXISTENTE },
+      details: { contact_id: EXISTING },
       message: "A contact with this CPF already exists.",
     });
 
-    // O insert levou o hash do CPF; a releitura repetiu o filtro por organização
-    // e por `is_merged_into` (o id NUNCA vem do corpo da requisição).
+
+
     expect(inserts[0]?.cpf_hash).toBe(CPF_HASH);
-    const releitura = buscas.at(-1)!;
+    const releitura = searches.at(-1)!;
     expect(releitura.quem).toBe("servidor");
     expect(releitura.filtros).toEqual([
       ["organization_id", ORG],
@@ -293,32 +293,32 @@ describe("#3084 — POST com CPF repetido vira 409 contact_exists", () => {
     ]);
   });
 
-  it("CONTROLE — o mesmo CPF em OUTRA organização não vira 409 daqui", async () => {
-    // O índice não dispara em outra organização; forçamos o 23505 de CPF para
-    // provar que é o FILTRO da releitura que impede o 409 indevido.
-    const erro = await erroDe(
-      criar(
-        clienteFalso({
-          contatos: [{ id: EXISTENTE, organization_id: OUTRA_ORG, cpf_hash: CPF_HASH }],
+  it("CONTROL — the same CPF in ANOTHER organization does not become 409 from here", async () => {
+
+
+    const errorLocal = await errorOf(
+      create(
+        customerFalse({
+          contatos: [{ id: EXISTING, organization_id: OTHER_ORG, cpf_hash: CPF_HASH }],
           falhaDoInsert: {
             code: "23505",
-            message: `duplicate key value violates unique constraint "${INDICE_CPF}"`,
+            message: `duplicate key value violates unique constraint "${INDEX_CPF}"`,
           },
         }),
         { name: "Ana", cpf: CPF },
       ),
     );
 
-    expect(erro).toMatchObject({ status: 500, code: "internal_error" });
-    expect(erro.details).toBeUndefined();
-    expect(buscas.at(-1)!.filtros).toContainEqual(["organization_id", ORG]);
+    expect(errorLocal).toMatchObject({ status: 500, code: "internal_error" });
+    expect(errorLocal.details).toBeUndefined();
+    expect(searches.at(-1)!.filtros).toContainEqual(["organization_id", ORG]);
   });
 
-  it("CONTROLE — 23505 de outra origem continua 500", async () => {
-    const erro = await erroDe(
-      criar(
-        clienteFalso({
-          contatos: [{ id: EXISTENTE, organization_id: ORG, cpf_hash: CPF_HASH }],
+  it("CONTROL — 23505 from another source continues 500", async () => {
+    const errorLocal = await errorOf(
+      create(
+        customerFalse({
+          contatos: [{ id: EXISTING, organization_id: ORG, cpf_hash: CPF_HASH }],
           falhaDoInsert: {
             code: "23505",
             message: 'duplicate key value violates unique constraint "contacts_pkey"',
@@ -328,83 +328,83 @@ describe("#3084 — POST com CPF repetido vira 409 contact_exists", () => {
       ),
     );
 
-    expect(erro).toMatchObject({ status: 500, code: "internal_error" });
+    expect(errorLocal).toMatchObject({ status: 500, code: "internal_error" });
   });
 
-  it("CPF livre: cria normalmente", async () => {
-    const out = (await criar(clienteFalso({ contatos: [] }), { name: "Ana", cpf: CPF })) as {
+  it("Free CPF: create normally", async () => {
+    const out = (await create(customerFalse({ contatos: [] }), { name: "Ana", cpf: CPF })) as {
       action: string;
       contact: { id: string };
     };
     expect(out.action).toBe("created");
-    expect(out.contact.id).toBe(NOVO);
+    expect(out.contact.id).toBe(NEW);
   });
 });
 
-describe("#3084 — PATCH com e-mail repetido vira 409 contact_exists", () => {
-  const linhaExistente: LinhaContato = {
-    id: EXISTENTE,
+describe("#3084 — PATCH with repeated email turns into 409 contact_exists", () => {
+  const rowExisting: RowContact = {
+    id: EXISTING,
     organization_id: ORG,
     email: "antigo@example.com",
   };
 
-  it("e-mail que já é de outro contato: 409 com details.contact_id", async () => {
-    const erro = await erroDe(
-      editar(
-        clienteFalso({
+  it("email that already belongs to another contact: 409 with details.contact_id", async () => {
+    const errorLocal = await errorOf(
+      edit(
+        customerFalse({
           contatos: [
-            linhaExistente,
-            { id: NOVO, organization_id: ORG, email: EMAIL },
+            rowExisting,
+            { id: NEW, organization_id: ORG, email: EMAIL },
           ],
         }),
         { email: EMAIL },
       ),
     );
 
-    expect(erro).toMatchObject({
+    expect(errorLocal).toMatchObject({
       status: 409,
       code: "contact_exists",
-      details: { contact_id: NOVO },
+      details: { contact_id: NEW },
       message: "A contact with this email already exists.",
     });
 
-    // O PATCH grava por `email`; a releitura usa a coluna GENERATED
-    // `email_normalized`, que é a que o índice vigia.
+
+
     expect(updates[0]?.email).toBe(EMAIL);
     expect(updates[0]?.email_normalized).toBeUndefined();
-    expect(buscas.at(-1)!.filtros).toEqual([
+    expect(searches.at(-1)!.filtros).toEqual([
       ["organization_id", ORG],
       ["email_normalized", EMAIL],
       ["is_merged_into", null],
     ]);
   });
 
-  it("CONTROLE — o mesmo e-mail em OUTRA organização não vira 409 daqui", async () => {
-    const erro = await erroDe(
-      editar(
-        clienteFalso({
+  it("CONTROL — the same email in ANOTHER organization does not become a 409 from here", async () => {
+    const errorLocal = await errorOf(
+      edit(
+        customerFalse({
           contatos: [
-            linhaExistente,
-            { id: NOVO, organization_id: OUTRA_ORG, email: EMAIL },
+            rowExisting,
+            { id: NEW, organization_id: OTHER_ORG, email: EMAIL },
           ],
           falhaDoUpdate: {
             code: "23505",
-            message: `duplicate key value violates unique constraint "${INDICE_EMAIL}"`,
+            message: `duplicate key value violates unique constraint "${INDEX_EMAIL}"`,
           },
         }),
         { email: EMAIL },
       ),
     );
 
-    expect(erro).toMatchObject({ status: 500, code: "internal_error" });
-    expect(buscas.at(-1)!.filtros).toContainEqual(["organization_id", ORG]);
+    expect(errorLocal).toMatchObject({ status: 500, code: "internal_error" });
+    expect(searches.at(-1)!.filtros).toContainEqual(["organization_id", ORG]);
   });
 
-  it("CONTROLE — 23505 de outra origem no UPDATE continua 500", async () => {
-    const erro = await erroDe(
-      editar(
-        clienteFalso({
-          contatos: [linhaExistente, { id: NOVO, organization_id: ORG, email: EMAIL }],
+  it("CONTROL — 23505 from another source in the UPDATE remains 500", async () => {
+    const errorLocal = await errorOf(
+      edit(
+        customerFalse({
+          contatos: [rowExisting, { id: NEW, organization_id: ORG, email: EMAIL }],
           falhaDoUpdate: {
             code: "23505",
             message: 'duplicate key value violates unique constraint "contacts_pkey"',
@@ -414,72 +414,72 @@ describe("#3084 — PATCH com e-mail repetido vira 409 contact_exists", () => {
       ),
     );
 
-    expect(erro).toMatchObject({ status: 500, code: "internal_error" });
+    expect(errorLocal).toMatchObject({ status: 500, code: "internal_error" });
   });
 
-  it("e-mail livre: atualiza normalmente", async () => {
-    const out = (await editar(clienteFalso({ contatos: [linhaExistente] }), {
+  it("free email: updates normally", async () => {
+    const out = (await edit(customerFalse({ contatos: [rowExisting] }), {
       email: "novo@example.com",
     })) as { id: string };
-    expect(out.id).toBe(EXISTENTE);
+    expect(out.id).toBe(EXISTING);
     expect(updates[0]?.email).toBe("novo@example.com");
   });
 });
 
-describe("#3084 — o telefone segue pelo caminho de sempre", () => {
-  it("23505 sem nome de telefone, mas com contato vivo de mesmo número: 409", async () => {
-    const telefone = "+5532984793302";
-    const erro = await erroDe(
-      criar(
-        clienteFalso({
+describe("#3084 — the phone follows the usual path", () => {
+  it("23505 without telephone name, but with live contact with the same number: 409", async () => {
+    const phone = "+5532984793302";
+    const errorLocal = await errorOf(
+      create(
+        customerFalse({
           contatos: [
-            { id: EXISTENTE, organization_id: ORG, phone_number: canonicalPhoneBR(telefone) },
+            { id: EXISTING, organization_id: ORG, phone_number: canonicalPhoneBR(phone) },
           ],
           falhaDoInsert: {
             code: "23505",
             message: 'duplicate key value violates unique constraint "contacts_pkey"',
           },
         }),
-        { name: "Ana", phone_number: telefone },
+        { name: "Ana", phone_number: phone },
       ),
     );
 
-    expect(erro).toMatchObject({
+    expect(errorLocal).toMatchObject({
       status: 409,
       code: "contact_exists",
-      details: { contact_id: EXISTENTE },
+      details: { contact_id: EXISTING },
     });
   });
 });
 
-describe("#3084 — PATCH pela tela reenvia o telefone do próprio contato", () => {
-  it("e-mail de outro + telefone próprio: 409 de e-mail com o id do OUTRO", async () => {
-    const telefone = canonicalPhoneBR("+5532984793302");
-    const erro = await erroDe(
-      editar(
-        clienteFalso({
+describe("#3084 — PATCH on the screen resends the contact's own phone number", () => {
+  it("other's email + own phone number: 409 email with the OTHER's ID", async () => {
+    const phone = canonicalPhoneBR("+5532984793302");
+    const errorLocal = await errorOf(
+      edit(
+        customerFalse({
           contatos: [
-            { id: EXISTENTE, organization_id: ORG, email: "antigo@example.com", phone_number: telefone },
-            { id: NOVO, organization_id: ORG, email: EMAIL },
+            { id: EXISTING, organization_id: ORG, email: "antigo@example.com", phone_number: phone },
+            { id: NEW, organization_id: ORG, email: EMAIL },
           ],
         }),
         { email: EMAIL, phone_number: "+5532984793302" },
       ),
     );
-    expect(erro).toMatchObject({
+    expect(errorLocal).toMatchObject({
       status: 409,
       code: "contact_exists",
-      details: { contact_id: NOVO },
+      details: { contact_id: NEW },
       message: "A contact with this email already exists.",
     });
   });
 
-  it("telefone próprio + 23505 de índice desconhecido: 500, não 409 apontando para si", async () => {
-    const telefone = canonicalPhoneBR("+5532984793302");
-    const erro = await erroDe(
-      editar(
-        clienteFalso({
-          contatos: [{ id: EXISTENTE, organization_id: ORG, phone_number: telefone }],
+  it("own phone + 23505 of unknown index: 500, not 409 pointing to you", async () => {
+    const phone = canonicalPhoneBR("+5532984793302");
+    const errorLocal = await errorOf(
+      edit(
+        customerFalse({
+          contatos: [{ id: EXISTING, organization_id: ORG, phone_number: phone }],
           falhaDoUpdate: {
             code: "23505",
             message: 'duplicate key value violates unique constraint "uq_contacts_grupo"',
@@ -488,6 +488,6 @@ describe("#3084 — PATCH pela tela reenvia o telefone do próprio contato", () 
         { phone_number: "+5532984793302" },
       ),
     );
-    expect(erro).toMatchObject({ status: 500, code: "internal_error" });
+    expect(errorLocal).toMatchObject({ status: 500, code: "internal_error" });
   });
 });

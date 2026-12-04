@@ -1,7 +1,3 @@
-/**
- * Semeia a empresa de demonstração do curso ("Clínica Bem Viver") numa
- * instalação FRESCA (baseline.sql + scripts/bootstrap-owner.ts):
- */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -12,21 +8,19 @@ import { exigirBancoLocal, exigirHttpLocal, validarOrganizacoesExtras } from "./
 import { commitDaFoto, idiomaDaCaptura } from "./configuracao";
 import { textoDaDemonstracao as demo } from "./espanhol-demonstracao";
 
-const SENHA = process.env.CURSO_SENHA ?? "Curso!Demo2026";
-let db: ReturnType<typeof criarBanco>;
-/** Importar ajudantes não abre conexão nem exige credenciais. */
-function criarBanco() {
+const PASSWORD = process.env.CURSO_SENHA ?? "Curso!Demo2026";
+let db: ReturnType<typeof createDatabase>;
+function createDatabase() {
   const url = exigirHttpLocal(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
-  const chave = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!chave) throw new Error("defina SUPABASE_SERVICE_ROLE_KEY");
-  return createClient(url, chave, { auth: { autoRefreshToken: false, persistSession: false } });
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error("defina SUPABASE_SERVICE_ROLE_KEY");
+  return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
 }
 const MIN = 60_000;
-const agora = Date.now();
-export const ha = (minutos: number) => new Date(agora - minutos * MIN).toISOString();
-/** "Ontem às HH:MM" no fuso de São Paulo (UTC-3, sem horário de verão). */
+const now = Date.now();
+export const ha = (minutes: number) => new Date(now - minutes * MIN).toISOString();
 export function ontemAs(h: number, m: number) {
-  const sp = new Date(agora - 3 * 60 * MIN);
+  const sp = new Date(now - 3 * 60 * MIN);
   return new Date(
     Date.UTC(sp.getUTCFullYear(), sp.getUTCMonth(), sp.getUTCDate() - 1, h + 3, m),
   ).toISOString();
@@ -36,28 +30,26 @@ export const contatoId = (n: number) => `be200000-0000-4000-8000-${String(n).pad
 
 export function exigir<T>(
   r: { data: T | null; error: { message: string } | null },
-  onde: string,
+  where: string,
 ): T {
-  if (r.error) throw new Error(`${onde}: ${r.error.message}`);
-  if (r.data === null) throw new Error(`${onde}: sem dados`);
+  if (r.error) throw new Error(`${where}: ${r.error.message}`);
+  if (r.data === null) throw new Error(`${where}: sem dados`);
   return r.data;
 }
-/** Respostas do GoTrue: no erro o `user` vem null, então o tipo não cabe no `exigir`. */
-function usuarioDe(
+function userOf(
   r: { data: { user: User | null }; error: { message: string } | null },
-  onde: string,
+  where: string,
 ): User {
-  if (r.error || !r.data.user) throw new Error(`${onde}: ${r.error?.message ?? "sem usuário"}`);
+  if (r.error || !r.data.user) throw new Error(`${where}: ${r.error?.message ?? "sem usuário"}`);
   return r.data.user;
 }
-async function todosOsUsuarios(): Promise<User[]> {
+async function allTheUsers(): Promise<User[]> {
   const r = await db.auth.admin.listUsers({ perPage: 1000 });
   if (r.error) throw new Error(`listUsers: ${r.error.message}`);
   return r.data.users;
 }
-/** Para chamadas que não devolvem linha (RPC void, delete): só o erro importa. */
-export function semErro(r: { error: { message: string } | null }, onde: string) {
-  if (r.error) throw new Error(`${onde}: ${r.error.message}`);
+export function semErro(r: { error: { message: string } | null }, where: string) {
+  if (r.error) throw new Error(`${where}: ${r.error.message}`);
 }
 
 const EMAIL = {
@@ -66,23 +58,22 @@ const EMAIL = {
   carlos: "carlos@clinicabemviver.com.br",
 };
 
-async function membro(email: string, nome: string, papel: "manager" | "agent", orgId: string) {
-  let u = (await todosOsUsuarios()).find((x) => x.email === email);
+async function member(email: string, name: string, roleLocal: "manager" | "agent", orgId: string) {
+  let u = (await allTheUsers()).find((x) => x.email === email);
   if (!u) {
-    u = usuarioDe(
+    u = userOf(
       await db.auth.admin.createUser({
         email,
-        password: SENHA,
+        password: PASSWORD,
         email_confirm: true,
-        user_metadata: { full_name: nome, locale: idiomaDaCaptura() },
+        user_metadata: { full_name: name, locale: idiomaDaCaptura() },
       }),
       `createUser ${email}`,
     );
   } else {
-    // sem senha aqui: trocar a senha encerra as sessões abertas, e o capturador entra uma vez só
-    usuarioDe(
+    userOf(
       await db.auth.admin.updateUserById(u.id, {
-        user_metadata: { full_name: nome, locale: idiomaDaCaptura() },
+        user_metadata: { full_name: name, locale: idiomaDaCaptura() },
       }),
       `updateUser ${email}`,
     );
@@ -92,7 +83,7 @@ async function membro(email: string, nome: string, papel: "manager" | "agent", o
       {
         user_id: u.id,
         organization_id: orgId,
-        role: papel,
+        role: roleLocal,
         accepted_at: new Date().toISOString(),
       },
       { onConflict: "user_id,organization_id" },
@@ -102,22 +93,22 @@ async function membro(email: string, nome: string, papel: "manager" | "agent", o
   return u.id;
 }
 
-type Quem = "cliente" | "ia" | "helena" | "ana";
+type Who = "cliente" | "ia" | "helena" | "ana";
 type Msg = {
   em: string;
-  quem: Quem;
+  quem: Who;
   texto: string;
   status?: "read" | "delivered" | "failed";
   grupo?: { name: string; phone: string };
 };
-const m = (minutos: number, quem: Quem, texto: string, extra: Partial<Msg> = {}): Msg => ({
-  em: ha(minutos),
-  quem,
-  texto,
+const m = (minutes: number, who: Who, text: string, extra: Partial<Msg> = {}): Msg => ({
+  em: ha(minutes),
+  quem: who,
+  texto: text,
   ...extra,
 });
 
-type Conversa = {
+type Conversation = {
   n: number;
   nome: string;
   telefone: string | null;
@@ -134,7 +125,7 @@ type Conversa = {
   grupo?: string;
 };
 
-const CONVERSAS: Conversa[] = [
+const CONVERSATIONS: Conversation[] = [
   {
     n: 1,
     nome: "Mariana Souza",
@@ -314,7 +305,6 @@ const CONVERSAS: Conversa[] = [
   },
 ];
 
-/** O que a base deixa pronto para a semente de um módulo. */
 export type Contexto = {
   db: typeof db;
   org: string;
@@ -324,21 +314,14 @@ export type Contexto = {
   funil: { id: string; etapas: string[] };
 };
 
-/**
- * Estado de fábrica da instalação: o que um módulo pode ligar/desligar e que vale
- * para TODAS as telas (recursos opcionais, marca, cadastro, credenciais da …
- */
-const DA_INSTALACAO = {
+const FROM_INSTALLATION = {
   platform_config: "chave",
   platform_settings: "id",
   platform_branding: "id",
   modulos_instalados: "modulo",
-  // quem administra a plataforma (e se exige verificação em duas etapas): uma lição que tirasse a
-  // Helena daqui, ou ligasse o MFA dela, trancaria o capturador fora de todas as lições seguintes
   platform_admins: "user_id",
 } as const;
-/** Colunas da organização que uma tela pode mudar (fuso, idioma, retenção, marca, suspensão…). */
-const DA_ORGANIZACAO = [
+const FROM_ORGANIZATION = [
   "slug",
   "legal_name",
   "display_name",
@@ -359,76 +342,69 @@ const DA_ORGANIZACAO = [
   "suspended_reason",
   "suspended_by",
 ] as const;
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-async function voltarAoEstadoDeFabrica(org: string, saida: string) {
-  const arquivo = path.join(saida, ".fabrica.json");
-  if (!existsSync(arquivo)) {
-    const tabelas: Record<string, Linha[]> = {};
-    for (const t of Object.keys(DA_INSTALACAO))
-      tabelas[t] = exigir(await db.from(t).select("*"), `fábrica ${t}`) as Linha[];
-    // lê a linha inteira e guarda só as colunas da lista que existem: o baseline remove colunas em apêndice
-    const linha = exigir(
+async function restoreFactoryState(org: string, output: string) {
+  const file = path.join(output, ".fabrica.json");
+  if (!existsSync(file)) {
+    const tables: Record<string, Row[]> = {};
+    for (const t of Object.keys(FROM_INSTALLATION))
+      tables[t] = exigir(await db.from(t).select("*"), `fábrica ${t}`) as Row[];
+    const row = exigir(
       await db.from("organizations").select("*").eq("id", org).single(),
       "fábrica org",
-    ) as Linha;
-    const organizacao = Object.fromEntries(
-      DA_ORGANIZACAO.filter((c) => c in linha).map((c) => [c, linha[c]]),
+    ) as Row;
+    const organization = Object.fromEntries(
+      FROM_ORGANIZATION.filter((c) => c in row).map((c) => [c, row[c]]),
     );
-    mkdirSync(saida, { recursive: true });
+    mkdirSync(output, { recursive: true });
     const appMeta = exigir(await db.from("platform_meta_app").select("*"), "fábrica App da Meta");
-    writeFileSync(arquivo, JSON.stringify({ tabelas, organizacao, appMeta }, null, 2));
+    writeFileSync(file, JSON.stringify({ tabelas: tables, organizacao: organization, appMeta }, null, 2));
     console.info("estado de fábrica guardado");
     return;
   }
-  const fabrica = JSON.parse(readFileSync(arquivo, "utf8")) as {
-    tabelas: Record<string, Linha[]>;
-    organizacao: Linha;
-    appMeta?: Linha[];
+  const factory = JSON.parse(readFileSync(file, "utf8")) as {
+    tabelas: Record<string, Row[]>;
+    organizacao: Row;
+    appMeta?: Row[];
   };
-  // Snapshot antigo não contém estas colunas. Defaults do baseline, nunca o valor já alterado
-  // por uma lição: copiar o estado atual aqui perpetuaria a contaminação que queremos desfazer.
-  const organizacao = {
+  const organization = {
     country: null,
     currency: "BRL",
     media_retention_enforced: true,
-    ...fabrica.organizacao,
+    ...factory.organizacao,
   };
-  for (const [t, chave] of Object.entries(DA_INSTALACAO)) {
-    const guardadas = fabrica.tabelas[t] ?? [];
-    const agora = exigir(await db.from(t).select(chave), `estado ${t}`) as unknown as Linha[];
-    const sobrando = agora
-      .map((l) => l[chave])
-      .filter((k) => !guardadas.some((g) => g[chave] === k));
-    if (sobrando.length)
+  for (const [t, key] of Object.entries(FROM_INSTALLATION)) {
+    const saved = factory.tabelas[t] ?? [];
+    const now = exigir(await db.from(t).select(key), `estado ${t}`) as unknown as Row[];
+    const remaining = now
+      .map((l) => l[key])
+      .filter((k) => !saved.some((g) => g[key] === k));
+    if (remaining.length)
       semErro(
         await db
           .from(t)
           .delete()
-          .in(chave, sobrando as string[]),
+          .in(key, remaining as string[]),
         `voltar ${t}`,
       );
-    if (guardadas.length)
-      semErro(await db.from(t).upsert(guardadas, { onConflict: chave }), `voltar ${t}`);
+    if (saved.length)
+      semErro(await db.from(t).upsert(saved, { onConflict: key }), `voltar ${t}`);
   }
-  semErro(await db.from("organizations").update(organizacao).eq("id", org), "voltar a organização");
-  // A Meta não concede DELETE ao service_role. Como no módulo admin-meta, só a bancada local
-  // pode restaurar a linha inteira (incluindo o estado "Nunca configurado por aqui").
-  const metaAtual = exigir(
+  semErro(await db.from("organizations").update(organization).eq("id", org), "voltar a organização");
+  const currentGoal = exigir(
     await db.from("platform_meta_app").select("*"),
     "App da Meta atual",
-  ) as Linha[];
-  const appMeta = fabrica.appMeta ?? [];
-  if (JSON.stringify(metaAtual) !== JSON.stringify(appMeta)) {
+  ) as Row[];
+  const appMeta = factory.appMeta ?? [];
+  if (JSON.stringify(currentGoal) !== JSON.stringify(appMeta)) {
     const cli = new pg.Client({ connectionString: exigirBancoLocal(process.env.SUPABASE_DB_URL) });
     await cli.connect();
     try {
-      // SUPABASE_DB_URL pode apontar por engano para OUTRO Postgres local. A organização
-      // resolvida pelo client precisa existir também na conexão direta antes do DELETE.
-      const identidade = await cli.query("select id from public.organizations where id = $1", [
+      const identity = await cli.query("select id from public.organizations where id = $1", [
         org,
       ]);
-      if (identidade.rowCount !== 1)
+      if (identity.rowCount !== 1)
         throw new Error("Postgres direto não corresponde à organização da bancada Supabase");
       await cli.query("delete from public.platform_meta_app where id = 1");
       if (appMeta.length)
@@ -439,25 +415,19 @@ async function voltarAoEstadoDeFabrica(org: string, saida: string) {
   }
 }
 
-/**
- * A bancada não tem o agente do servidor, então o rodapé diria "Execução não confirmada" em toda
- * foto.
- */
 export function versaoDasFotos(): string {
-  const versao = (process.env.CURSO_VERSAO_FOTOS ?? "").replace(/^v/, "");
-  if (!/^\d+\.\d+\.\d+$/.test(versao)) throw new Error("CURSO_VERSAO_FOTOS precisa da versão fotografada (ex.: 1.94.0)");
-  return versao;
+  const version = (process.env.CURSO_VERSAO_FOTOS ?? "").replace(/^v/, "");
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error("CURSO_VERSAO_FOTOS precisa da versão fotografada (ex.: 1.94.0)");
+  return version;
 }
 
 export async function confirmarVersaoDaInstalacao(
-  versao = versaoDasFotos(),
-  publicada = versao,
+  version = versaoDasFotos(),
+  published = version,
   changelog = "",
 ) {
-  const revisao = commitDaFoto();
-  const agora = new Date().toISOString();
-  // A aula da Atualização pede uma, e um pedido aberto trava as extensões
-  // (fn_extensions_core_update_in_progress): toda aula começa sem pedido.
+  const revision = commitDaFoto();
+  const now = new Date().toISOString();
   semErro(
     await db.from("system_update_runs").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
     "pedidos de atualização",
@@ -467,28 +437,28 @@ export async function confirmarVersaoDaInstalacao(
     await db
       .from("system_version")
       .update({
-        current_version: versao,
-        latest_version: publicada,
+        current_version: version,
+        latest_version: published,
         changelog_raw: changelog,
         has_known_release: true,
         off_release: false,
         compare_failed: false,
-        agent_last_seen_at: agora,
+        agent_last_seen_at: now,
         update_requested_at: null,
         update_requested_by: null,
         runtime_confirmation: {
           schema: 1,
-          collected_at: agora,
+          collected_at: now,
           project: "deskcomm",
           supports_forced_update: true,
-          published_release: publicada,
+          published_release: published,
           services: (["app", "worker", "scheduler"] as const).map((role, i) => ({
             role,
             container_id: hex(i + 1),
             image_id: `sha256:${hex(i + 4)}`,
-            revision: revisao,
-            base_version: versao,
-            base_revision: revisao,
+            revision: revision,
+            base_version: version,
+            base_revision: revision,
             source_verified: true,
             running: true,
             healthy: true,
@@ -502,11 +472,9 @@ export async function confirmarVersaoDaInstalacao(
 }
 
 export async function semearBase(): Promise<Contexto> {
-  db = criarBanco();
-  // ---------- organização ---------- A da instalação é a do
-  // dono (a Helena), NUNCA "a mais antiga":
-  const helena = (await todosOsUsuarios()).find((u) => u.email === EMAIL.helena);
-  const donoId =
+  db = createDatabase();
+  const helena = (await allTheUsers()).find((u) => u.email === EMAIL.helena);
+  const ownerId =
     helena?.id ??
     (
       exigir(
@@ -514,27 +482,23 @@ export async function semearBase(): Promise<Contexto> {
         "dono da instalação",
       ) as { user_id: string }
     ).user_id;
-  const vinculos = exigir(
+  const links = exigir(
     await db
       .from("user_organizations")
       .select("organization_id")
-      .eq("user_id", donoId)
+      .eq("user_id", ownerId)
       .eq("role", "admin"),
     "organização do dono",
   ) as Array<{ organization_id: string }>;
-  if (vinculos.length !== 1)
+  if (links.length !== 1)
     throw new Error(
-      `o dono devia ser admin de UMA organização, é de ${vinculos.length} — semente de módulo pôs a Helena noutra empresa?`,
+      `o dono devia ser admin de UMA organização, é de ${links.length} — semente de módulo pôs a Helena noutra empresa?`,
     );
-  const org = vinculos[0]!.organization_id;
-  // as outras são de sementes de módulo e somem aqui — senão apareceriam no seletor de empresa de
-  // todas as fotos.
+  const org = links[0]!.organization_id;
   const extras = exigir(
     await db.from("organizations").select("id, slug").neq("id", org),
     "organizações extras",
   ) as Array<{ id: string; slug: string }>;
-  // Recusar dados desconhecidos ANTES do primeiro DELETE: este script só limpa a bancada do curso.
-  // Todos os ids de empresas de exemplo são declarados nestas sementes.
   validarOrganizacoesExtras(org, extras);
   for (const x of extras) {
     semErro(
@@ -555,15 +519,15 @@ export async function semearBase(): Promise<Contexto> {
     semErro(
       await db.rpc("fn_excluir_organizacao", {
         p_org: x.id,
-        p_actor: donoId,
+        p_actor: ownerId,
         p_confirmacao: x.slug,
         p_motivo: "curso: empresa de exemplo de outro módulo",
       }),
       `excluir ${x.slug}`,
     );
   }
-  const saida = path.join(path.dirname(new URL(import.meta.url).pathname), "saida");
-  await voltarAoEstadoDeFabrica(org, saida);
+  const output = path.join(path.dirname(new URL(import.meta.url).pathname), "saida");
+  await restoreFactoryState(org, output);
   await confirmarVersaoDaInstalacao();
   semErro(
     await db
@@ -579,8 +543,7 @@ export async function semearBase(): Promise<Contexto> {
     "organização",
   );
 
-  // ---------- equipe: o dono do bootstrap vira a Helena, da recepção ----------
-  const dono = exigir(
+  const owner = exigir(
     await db
       .from("user_organizations")
       .select("user_id")
@@ -591,36 +554,31 @@ export async function semearBase(): Promise<Contexto> {
       .single(),
     "dono",
   ) as { user_id: string };
-  const atual = usuarioDe(await db.auth.admin.getUserById(dono.user_id), "dono");
-  // e-mail e senha só na primeira vez: trocar a senha encerra as sessões abertas do capturador
-  usuarioDe(
-    await db.auth.admin.updateUserById(dono.user_id, {
+  const current = userOf(await db.auth.admin.getUserById(owner.user_id), "dono");
+  userOf(
+    await db.auth.admin.updateUserById(owner.user_id, {
       user_metadata: { full_name: "Helena Prado", locale: idiomaDaCaptura() },
-      ...(atual.email === EMAIL.helena
+      ...(current.email === EMAIL.helena
         ? {}
-        : { email: EMAIL.helena, email_confirm: true, password: SENHA }),
+        : { email: EMAIL.helena, email_confirm: true, password: PASSWORD }),
     }),
     "Helena",
   );
-  const pessoa = {
-    helena: dono.user_id,
-    ana: await membro(EMAIL.ana, "Ana Ribeiro", "agent", org),
-    carlos: await membro(EMAIL.carlos, "Carlos Mendes", "manager", org),
+  const person = {
+    helena: owner.user_id,
+    ana: await member(EMAIL.ana, "Ana Ribeiro", "agent", org),
+    carlos: await member(EMAIL.carlos, "Carlos Mendes", "manager", org),
   };
 
-  // ---------- recomeça do zero ---------- O plaintext desta
-  // chave aparece numa foto pública.
   semErro(
     await db
       .from("api_tokens")
-      .update({ revoked_at: new Date().toISOString(), revoked_by: pessoa.helena })
+      .update({ revoked_at: new Date().toISOString(), revoked_by: person.helena })
       .eq("organization_id", org)
       .eq("name", "Prontuário eletrônico da clínica")
       .is("revoked_at", null),
     "revogar chave fotografada",
   );
-  // Só ids próprios do curso: pedidos e regras não podem contaminar a próxima tela, nem
-  // acordar efeitos externos quando uma lição de outro módulo cria um lead de teste.
   semErro(
     await db
       .from("lgpd_requests")
@@ -655,8 +613,6 @@ export async function semearBase(): Promise<Contexto> {
   );
   semErro(await db.from("conversations").delete().eq("organization_id", org), "limpar conversas");
   semErro(await db.from("crm_leads").delete().eq("organization_id", org), "limpar leads");
-  // `calendar_appointments.contact_id` é `on delete restrict`: as histórias do "em ação" deixam
-  // compromissos com cliente, e eles travariam a limpeza dos contatos de toda aula seguinte.
   semErro(
     await db.from("calendar_appointments").delete().eq("organization_id", org).not("contact_id", "is", null),
     "limpar compromissos com cliente",
@@ -671,9 +627,7 @@ export async function semearBase(): Promise<Contexto> {
     "limpar grupos",
   );
 
-  // ---------- número de WhatsApp (um só: sem seletor de número nem faixa de queda) ----------
-  // reaproveita o canal que já existir (o agente publicado aponta para ele) e arquiva os demais
-  const sessoes = exigir(
+  const sessions = exigir(
     await db
       .from("channel_sessions")
       .select("id")
@@ -682,8 +636,8 @@ export async function semearBase(): Promise<Contexto> {
       .order("created_at"),
     "sessões",
   ) as Array<{ id: string }>;
-  const sessao =
-    sessoes[0]?.id ??
+  const session =
+    sessions[0]?.id ??
     (
       exigir(
         await db
@@ -702,12 +656,12 @@ export async function semearBase(): Promise<Contexto> {
         "channel_sessions",
       ) as { id: string }
     ).id;
-  for (const outra of sessoes.slice(1))
+  for (const other of sessions.slice(1))
     semErro(
       await db
         .from("channel_sessions")
         .update({ archived_at: new Date().toISOString() })
-        .eq("id", outra.id),
+        .eq("id", other.id),
       "arquivar canal",
     );
   semErro(
@@ -719,20 +673,18 @@ export async function semearBase(): Promise<Contexto> {
         waha_session_name: "bemviver-recepcao",
         phone_number: "+551140028922",
       })
-      .eq("id", sessao),
+      .eq("id", session),
     "sessão no ar",
   );
 
-  // ---------- agente de IA publicado (liga a aba Automático; nunca é chamado) ----------
   const PROMPT = "Você é a Bia, recepcionista virtual da Clínica Bem Viver.";
-  // o formato que a tela do agente conhece; com o prefixo do gateway, o campo "Modelo" aparecia vazio
-  const MODELO = "claude-sonnet-4-6";
-  const agentes = exigir(
+  const TEMPLATE = "claude-sonnet-4-6";
+  const agents = exigir(
     await db.from("ai_agents").select("id, published_version_id").eq("organization_id", org),
     "ai_agents",
   ) as Array<{ id: string; published_version_id: string | null }>;
-  const agenteId =
-    agentes[0]?.id ??
+  const agentId =
+    agents[0]?.id ??
     (
       exigir(
         await db
@@ -753,22 +705,22 @@ export async function semearBase(): Promise<Contexto> {
     await db
       .from("ai_agents")
       .update({ name: demo("Bia — Recepção virtual") })
-      .eq("id", agenteId),
+      .eq("id", agentId),
     "nome do agente",
   );
-  if (!agentes[0]?.published_version_id) {
-    const versao = exigir(
+  if (!agents[0]?.published_version_id) {
+    const version = exigir(
       await db
         .from("ai_agent_versions")
         .insert({
           organization_id: org,
-          agent_id: agenteId,
+          agent_id: agentId,
           version_number: 1,
           system_prompt: demo(PROMPT),
           provider: "anthropic",
-          model: MODELO,
+          model: TEMPLATE,
           credential_id: null,
-          channel_session_id: sessao,
+          channel_session_id: session,
           status: "published",
           published_at: new Date().toISOString(),
         })
@@ -777,12 +729,11 @@ export async function semearBase(): Promise<Contexto> {
       "versão do agente",
     ) as { id: string };
     semErro(
-      await db.from("ai_agents").update({ published_version_id: versao.id }).eq("id", agenteId),
+      await db.from("ai_agents").update({ published_version_id: version.id }).eq("id", agentId),
       "publicar agente",
     );
   }
 
-  // ---------- respostas rápidas ----------
   semErro(
     await db.from("message_templates").insert(
       [
@@ -806,14 +757,13 @@ export async function semearBase(): Promise<Contexto> {
         title: demo(t.title),
         body: demo(t.body),
         organization_id: org,
-        created_by_user_id: pessoa.helena,
+        created_by_user_id: person.helena,
       })),
     ),
     "quick replies",
   );
 
-  // ---------- funil: o "Pedidos" que a org ganha ao nascer vira "Pacientes" ----------
-  const funil = exigir(
+  const pipeline = exigir(
     await db
       .from("crm_pipelines")
       .select("id")
@@ -827,32 +777,31 @@ export async function semearBase(): Promise<Contexto> {
     await db
       .from("crm_pipelines")
       .update({ name: demo("Pacientes") })
-      .eq("id", funil.id),
+      .eq("id", pipeline.id),
     "nome do funil",
   );
-  const etapas = exigir(
-    await db.from("crm_stages").select("id").eq("pipeline_id", funil.id).order("position"),
+  const stages = exigir(
+    await db.from("crm_stages").select("id").eq("pipeline_id", pipeline.id).order("position"),
     "etapas",
   ) as Array<{ id: string }>;
-  const NOMES = ["First contact", "Consulta agendada", "Em tratamento", "Follow-up"];
-  for (const [i, nome] of NOMES.entries()) {
-    if (etapas[i])
+  const NAMES = ["First contact", "Consulta agendada", "Em tratamento", "Follow-up"];
+  for (const [i, name] of NAMES.entries()) {
+    if (stages[i])
       semErro(
         await db
           .from("crm_stages")
-          .update({ name: demo(nome) })
-          .eq("id", etapas[i]!.id),
-        `etapa ${nome}`,
+          .update({ name: demo(name) })
+          .eq("id", stages[i]!.id),
+        `etapa ${name}`,
       );
   }
 
-  // ---------- conversas ----------
-  for (const c of CONVERSAS) {
-    const contato = contatoId(c.n),
-      conversa = conversaId(c.n);
+  for (const c of CONVERSATIONS) {
+    const contact = contatoId(c.n),
+      conversation = conversaId(c.n);
     semErro(
       await db.from("contacts").insert({
-        id: contato,
+        id: contact,
         organization_id: org,
         name: c.grupo ? demo(c.nome) : c.nome,
         phone_number: c.telefone,
@@ -863,10 +812,10 @@ export async function semearBase(): Promise<Contexto> {
     );
     semErro(
       await db.from("conversations").insert({
-        id: conversa,
+        id: conversation,
         organization_id: org,
-        contact_id: contato,
-        channel_session_id: sessao,
+        contact_id: contact,
+        channel_session_id: session,
         status: "open",
         tags: c.etiquetasConversa ?? [],
         is_group: Boolean(c.grupo),
@@ -878,34 +827,33 @@ export async function semearBase(): Promise<Contexto> {
       semErro(
         await db.from("channel_session_groups").insert({
           organization_id: org,
-          channel_session_id: sessao,
+          channel_session_id: session,
           group_chat_id: c.grupo,
           subject: c.nome,
           enabled: true,
           enabled_at: ha(60 * 24 * 7),
-          enabled_by_user_id: pessoa.helena,
-          contact_id: contato,
-          conversation_id: conversa,
+          enabled_by_user_id: person.helena,
+          contact_id: contact,
+          conversation_id: conversation,
         }),
         "grupo",
       );
     }
-    // mensagens ANTES de dono e status: uma recebida reabre conversa fechada
     for (const msg of c.mensagens) {
-      const recebida = msg.quem === "cliente";
-      const humano = msg.quem === "helena" || msg.quem === "ana";
+      const received = msg.quem === "cliente";
+      const human = msg.quem === "helena" || msg.quem === "ana";
       semErro(
         await db.from("messages").insert({
           organization_id: org,
-          conversation_id: conversa,
-          channel_session_id: sessao,
-          contact_id: contato,
+          conversation_id: conversation,
+          channel_session_id: session,
+          contact_id: contact,
           type: "text",
           body: demo(msg.texto),
-          direction: recebida ? "inbound" : "outbound",
-          status: recebida ? "received" : (msg.status ?? "read"),
-          sent_via: recebida ? "external_device" : humano ? "user" : "ai",
-          sent_by_user_id: humano ? pessoa[msg.quem as "helena" | "ana"] : null,
+          direction: received ? "inbound" : "outbound",
+          status: received ? "received" : (msg.status ?? "read"),
+          sent_via: received ? "external_device" : human ? "user" : "ai",
+          sent_by_user_id: human ? person[msg.quem as "helena" | "ana"] : null,
           sent_at: msg.em,
           created_at: msg.em,
           ...(msg.status === "failed"
@@ -918,8 +866,8 @@ export async function semearBase(): Promise<Contexto> {
       );
       semErro(
         await db.rpc("fn_mark_conversation_message", {
-          p_conv: conversa,
-          p_direction: recebida ? "inbound" : "outbound",
+          p_conv: conversation,
+          p_direction: received ? "inbound" : "outbound",
           p_preview: demo(msg.texto),
           p_at: msg.em,
         }),
@@ -930,20 +878,19 @@ export async function semearBase(): Promise<Contexto> {
       semErro(
         await db.rpc("fn_conversation_assign", {
           p_organization_id: org,
-          p_conversation_id: conversa,
-          p_to_user_id: pessoa[c.dono],
+          p_conversation_id: conversation,
+          p_to_user_id: person[c.dono],
           p_reason: c.motivoDono ?? "claim",
         }),
         `atribuir ${c.nome}`,
       );
     }
-    const ultima = c.mensagens.at(-1)!.em;
+    const last = c.mensagens.at(-1)!.em;
     semErro(
       await db
         .from("conversations")
         .update({
           ...(c.status ? { status: c.status } : {}),
-          // claim também cala o robô; só o silêncio pedido pelo roteiro fica
           bot_silenced_until: c.silencio ? "infinity" : null,
           ...(c.silencio && !c.dono
             ? { last_handoff_at: ha(39), last_handoff_reason: "requested_human" }
@@ -951,18 +898,17 @@ export async function semearBase(): Promise<Contexto> {
           ...(c.exemplo
             ? {
                 usable_for_rag: true,
-                usable_for_rag_marked_at: ultima,
-                usable_for_rag_marked_by: pessoa.ana,
+                usable_for_rag_marked_at: last,
+                usable_for_rag_marked_by: person.ana,
               }
             : {}),
           unread_count_for_assignee: c.naoLidas,
         })
-        .eq("id", conversa),
+        .eq("id", conversation),
       `estado de ${c.nome}`,
     );
   }
 
-  // ---------- extras das lições ----------
   semErro(
     await db.from("passagens_de_atendimento").insert({
       organization_id: org,
@@ -989,7 +935,7 @@ export async function semearBase(): Promise<Contexto> {
       organization_id: org,
       conversation_id: conversaId(5),
       created_at: ha(110),
-      created_by_user_id: pessoa.carlos,
+      created_by_user_id: person.carlos,
       created_by_name: "Carlos Mendes",
       body: demo(
         "Paciente pós-operatória. Confirmar com o Dr. Paulo se precisa trocar o curativo no retorno.",
@@ -997,7 +943,6 @@ export async function semearBase(): Promise<Contexto> {
     }),
     "nota",
   );
-  // a demanda da Fernanda fica sem próximo passo: é o destaque que a lição da ficha ensina a resolver
   const c5 = exigir(
     await db.from("conversations").select("current_demanda_id").eq("id", conversaId(5)).single(),
     "demanda C05",
@@ -1007,84 +952,79 @@ export async function semearBase(): Promise<Contexto> {
       await db.from("demandas").update({ proximo_passo: null }).eq("id", c5.current_demanda_id),
       "próximo passo",
     );
-  for (const [n, titulo, etapa, reais] of [
+  for (const [n, title, stage, reais] of [
     [1, "Primeira consulta nutricional — Mariana", 0, 280],
     [5, "Retorno pós-cirúrgico — Fernanda Oliveira", 1, 350],
   ] as const) {
     semErro(
       await db.from("crm_leads").insert({
         organization_id: org,
-        pipeline_id: funil.id,
-        stage_id: etapas[etapa]!.id,
-        title: demo(titulo),
+        pipeline_id: pipeline.id,
+        stage_id: stages[stage]!.id,
+        title: demo(title),
         contact_id: contatoId(n),
         value_cents: reais * 100,
         currency: "BRL",
         status: "open",
       }),
-      `lead ${titulo}`,
+      `lead ${title}`,
     );
   }
 
-  mkdirSync(saida, { recursive: true });
+  mkdirSync(output, { recursive: true });
   writeFileSync(
-    path.join(saida, "contas.json"),
+    path.join(output, "contas.json"),
     JSON.stringify(
       {
-        admin: { email: EMAIL.helena, senha: SENHA },
-        manager: { email: EMAIL.carlos, senha: SENHA },
-        agent: { email: EMAIL.ana, senha: SENHA },
+        admin: { email: EMAIL.helena, senha: PASSWORD },
+        manager: { email: EMAIL.carlos, senha: PASSWORD },
+        agent: { email: EMAIL.ana, senha: PASSWORD },
       },
       null,
       2,
     ),
   );
-  console.info(`demonstração semeada: ${CONVERSAS.length} conversas na org ${org}`);
+  console.info(`demonstração semeada: ${CONVERSATIONS.length} conversas na org ${org}`);
   return {
     db,
     org,
-    pessoa,
-    sessao,
-    agenteId,
-    funil: { id: funil.id, etapas: etapas.map((e) => e.id) },
+    pessoa: person,
+    sessao: session,
+    agenteId: agentId,
+    funil: { id: pipeline.id, etapas: stages.map((e) => e.id) },
   };
 }
 
-/**
- * A semente de um módulo fica no banco depois da aula dele, e uma linha que sobra
- * pode mudar a tela de outro módulo (o acervo de Conhecimento apagava o aviso de …
- */
-async function limparSementesDeModulo(ctx: Contexto) {
-  const pasta = path.join(path.dirname(new URL(import.meta.url).pathname), "semear");
-  for (const arquivo of readdirSync(pasta).filter((f) => f.endsWith(".ts")).sort()) {
-    const semente = (await import(path.join(pasta, arquivo))) as { limpar?: (c: Contexto) => Promise<void> };
-    if (typeof semente.limpar === "function") await semente.limpar(ctx);
+async function clearSeedsOfModule(ctx: Contexto) {
+  const directory = path.join(path.dirname(new URL(import.meta.url).pathname), "semear");
+  for (const file of readdirSync(directory).filter((f) => f.endsWith(".ts")).sort()) {
+    const seed = (await import(path.join(directory, file))) as { limpar?: (c: Contexto) => Promise<void> };
+    if (typeof seed.limpar === "function") await seed.limpar(ctx);
   }
 }
 
-async function rodar() {
+async function run() {
   const ctx = await semearBase();
-  await limparSementesDeModulo(ctx);
-  const modulo = process.argv[2];
-  if (!modulo || modulo === "inbox") return;
-  if (!/^[a-z0-9-]+$/.test(modulo)) throw new Error(`módulo inválido: ${modulo}`);
-  const arquivo = path.join(
+  await clearSeedsOfModule(ctx);
+  const mod = process.argv[2];
+  if (!mod || mod === "inbox") return;
+  if (!/^[a-z0-9-]+$/.test(mod)) throw new Error(`módulo inválido: ${mod}`);
+  const file = path.join(
     path.dirname(new URL(import.meta.url).pathname),
     "semear",
-    `${modulo}.ts`,
+    `${mod}.ts`,
   );
-  if (!existsSync(arquivo)) return;
-  const semente = (await import(arquivo)) as { semear: (c: Contexto) => Promise<void> };
-  await semente.semear(ctx);
-  console.info(`semente do módulo ${modulo} aplicada`);
+  if (!existsSync(file)) return;
+  const seed = (await import(file)) as { semear: (c: Contexto) => Promise<void> };
+  await seed.semear(ctx);
+  console.info(`semente do módulo ${mod} aplicada`);
 }
 
-// só roda quando chamado direto; as sementes de módulo importam os ajudantes daqui
 if (
   process.argv[1] &&
   path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)
 ) {
-  rodar().catch((e) => {
+  run().catch((e) => {
     console.error(e);
     process.exit(1);
   });

@@ -12,7 +12,7 @@ import {
 import { abreAvisoDeDestinoRecusado } from "./aviso-de-destino-recusado";
 
 export type StatusDoDestino =
-  /** A intenção não declarou funil — o roteamento de sempre (#2155). */
+
   | "sem_destino"
   /** Nenhum negócio aberto do contato: não há card a mover. */
   | "sem_negocio"
@@ -57,19 +57,16 @@ export interface ResultadoDoDestino {
 export interface DestinoDaIntencaoDeps {
   admin: SupabaseClient;
   organizationId: string;
-  /** O CONTATO do turno (`leadId` em inbound-turn), não o id do negócio. */
+
   contactId: string;
   destinoPipelineId: string;
   destinoStageId: string | null;
   handlerCtx: HandlerCtx;
-  /** Os funis de PRODUTO do roteador: o destino de cada uma das suas intenções. */
+
   funisDeProduto?: string[];
 }
 
-/**
- * Os funis de produto de um roteador: o destino de cada intenção sua. Lê sempre
- * do banco, no turno — o roteador é editável e não há cache de processo.
- */
+
 export async function funisDeProdutoDoRoteador(
   admin: SupabaseClient,
   organizationId: string,
@@ -81,14 +78,14 @@ export async function funisDeProdutoDoRoteador(
     .eq("organization_id", organizationId)
     .eq("router_id", routerId)
     .not("pipeline_id", "is", null);
-  // Sem a lista, o comportamento cai no de antes (transferir): nunca abre card
-  // por engano porque uma leitura falhou.
+
+
   if (error) return [];
   const ids = ((data ?? []) as Array<{ pipeline_id: string | null }>).map((m) => m.pipeline_id);
   return [...new Set(ids.filter((id): id is string => id !== null))];
 }
 
-/** Leva o card do contato para o funil que a intenção do roteador declarou (#2155). */
+
 export async function aplicaDestinoDaIntencao(
   deps: DestinoDaIntencaoDeps,
 ): Promise<ResultadoDoDestino> {
@@ -100,65 +97,65 @@ export async function aplicaDestinoDaIntencao(
     .eq("status", "open");
   if (error) return { status: "recusado", error: error.message };
 
-  const abertos = ((data ?? []) as unknown as OrigemDaTransferencia[]).map(
-    (linha) => linha as OrigemDaTransferencia & LeadCandidate,
+  const open = ((data ?? []) as unknown as OrigemDaTransferencia[]).map(
+    (row) => row as OrigemDaTransferencia & LeadCandidate,
   );
-  const funisDeProduto = deps.funisDeProduto ?? [];
-  if (abertos.length === 0) {
-    // Sem card aberto: o cliente que JÁ FECHOU um produto e agora fala de outro
-    // ganha o card do novo (o consórcio ganho não deixa o investimento sem card).
-    const ganho = await negocioGanhoEmOutroProduto(deps, funisDeProduto);
-    if (ganho === null) return { status: "sem_negocio" };
-    return abreAdicional(deps, ganho);
+  const pipelinesOfProduct = deps.funisDeProduto ?? [];
+  if (open.length === 0) {
+
+
+    const won = await dealWonInOtherProduct(deps, pipelinesOfProduct);
+    if (won === null) return { status: "sem_negocio" };
+    return opensAdditional(deps, won);
   }
 
-  // Primeiro o DESTINO: se o contato já tem negócio aberto lá, nada se move —
-  // e esta leitura vem antes de escolher o alvo, porque dois negócios abertos …
-  const noDestino = abertos.filter((linha) => linha.pipeline_id === deps.destinoPipelineId);
-  if (noDestino.length > 0) {
-    // Um único negócio, e ele já está no destino: o card é o próprio.
-    if (abertos.length === 1) return { status: "ja_no_destino", origemId: noDestino[0]!.id };
-    return { status: "destino_ocupado", origemId: noDestino[0]!.id };
+
+
+  const inDestination = open.filter((rowLocal) => rowLocal.pipeline_id === deps.destinoPipelineId);
+  if (inDestination.length > 0) {
+
+    if (open.length === 1) return { status: "ja_no_destino", origemId: inDestination[0]!.id };
+    return { status: "destino_ocupado", origemId: inDestination[0]!.id };
   }
 
-  // Todos os cards abertos estão em funis de PRODUTO (e nenhum no destino): é o
-  // cliente de um produto falando de outro.
-  const emEntrada = abertos.filter((linha) => !funisDeProduto.includes(linha.pipeline_id));
-  if (emEntrada.length === 0) {
-    // Nenhum card aberto no destino (filtrado acima); qualquer linha lá é um
-    // negócio já fechado — quem já passou pelo destino não ganha outro.
-    const { data: noDestinoFechado, error: destinoErr } = await deps.admin
+
+
+  const inInput = open.filter((rowLocal2) => !pipelinesOfProduct.includes(rowLocal2.pipeline_id));
+  if (inInput.length === 0) {
+
+
+    const { data: inDestinationClosed, error: destinationErr } = await deps.admin
       .from("crm_leads")
       .select("id")
       .eq("organization_id", deps.organizationId)
       .eq("contact_id", deps.contactId)
       .eq("pipeline_id", deps.destinoPipelineId)
       .limit(1);
-    if (destinoErr) return { status: "recusado", error: destinoErr.message };
-    const fechado = ((noDestinoFechado ?? []) as Array<{ id: string }>)[0];
-    if (fechado !== undefined) return { status: "ja_passou_pelo_destino", origemId: fechado.id };
-    return abreAdicional(deps, maisRecente(abertos));
+    if (destinationErr) return { status: "recusado", error: destinationErr.message };
+    const closed = ((inDestinationClosed ?? []) as Array<{ id: string }>)[0];
+    if (closed !== undefined) return { status: "ja_passou_pelo_destino", origemId: closed.id };
+    return opensAdditional(deps, moreRecent(open));
   }
 
-  const alvo = resolveActiveLeadForContact(emEntrada);
-  if (!alvo.routed) {
-    return { status: "nao_roteado", error: alvo.reason };
+  const target = resolveActiveLeadForContact(inInput);
+  if (!target.routed) {
+    return { status: "nao_roteado", error: target.reason };
   }
 
-  const origem = emEntrada.find((linha) => linha.id === alvo.leadId);
-  if (origem === undefined) return { status: "sem_negocio" };
+  const origin = inInput.find((rowLocal3) => rowLocal3.id === target.leadId);
+  if (origin === undefined) return { status: "sem_negocio" };
 
-  const transferencia = await transfereParaOFunil(
+  const transfer = await transfereParaOFunil(
     deps.admin,
     deps.organizationId,
     deps.handlerCtx,
-    origem,
+    origin,
     deps.destinoPipelineId,
     deps.destinoStageId,
     "Moved to another pipeline by the intent router",
   ).catch(
-    // A régua LANÇA (#2297, caminho 1): `createLeadHandler` joga o 422
-    // `required_fields_missing` para cima, `transfereParaOFunil` não o captura e …
+
+
     (err: unknown): { ok: false; error: string } => {
       if (err instanceof ApiError && err.code === "required_fields_missing") {
         return { ok: false, error: err.code };
@@ -166,74 +163,71 @@ export async function aplicaDestinoDaIntencao(
       throw err;
     },
   );
-  if (!transferencia.ok) {
+  if (!transfer.ok) {
     await abreAvisoDeDestinoRecusado(deps.admin, {
       organizationId: deps.organizationId,
-      leadId: origem.id,
-      motivo: transferencia.error,
+      leadId: origin.id,
+      motivo: transfer.error,
     });
-    return { status: "recusado", error: transferencia.error, origemId: origem.id };
+    return { status: "recusado", error: transfer.error, origemId: origin.id };
   }
   return {
     status: "transferido",
-    origemId: origem.id,
-    cloneId: String(transferencia.clone.id ?? ""),
+    origemId: origin.id,
+    cloneId: String(transfer.clone.id ?? ""),
   };
 }
 
-function maisRecente<T extends LeadCandidate>(linhas: T[]): T {
-  const instante = (l: LeadCandidate) => {
+function moreRecent<T extends LeadCandidate>(rows: T[]): T {
+  const instant = (l: LeadCandidate) => {
     const t = new Date(l.last_activity_at ?? l.created_at).getTime();
     return Number.isFinite(t) ? t : 0;
   };
-  return [...linhas].sort((a, b) => instante(b) - instante(a))[0]!;
+  return [...rows].sort((a, b) => instant(b) - instant(a))[0]!;
 }
 
-/**
- * O negócio GANHO mais recente do contato em outro funil de produto — só quando
- * ele não tem card nenhum (de qualquer status) no funil de destino.
- */
-async function negocioGanhoEmOutroProduto(
+
+async function dealWonInOtherProduct(
   deps: DestinoDaIntencaoDeps,
-  funisDeProduto: string[],
+  pipelinesOfProductLocal: string[],
 ): Promise<(OrigemDaTransferencia & LeadCandidate) | null> {
-  if (funisDeProduto.length === 0) return null;
+  if (pipelinesOfProductLocal.length === 0) return null;
   const { data, error } = await deps.admin
     .from("crm_leads")
     .select(`${COLUNAS_DA_ORIGEM}, last_activity_at`)
     .eq("organization_id", deps.organizationId)
     .eq("contact_id", deps.contactId)
-    .in("pipeline_id", funisDeProduto);
+    .in("pipeline_id", pipelinesOfProductLocal);
   if (error) return null;
 
-  const linhas = ((data ?? []) as unknown as OrigemDaTransferencia[]).map(
-    (linha) => linha as OrigemDaTransferencia & LeadCandidate,
+  const rowsLocal = ((data ?? []) as unknown as OrigemDaTransferencia[]).map(
+    (rowLocal4) => rowLocal4 as OrigemDaTransferencia & LeadCandidate,
   );
-  if (linhas.some((linha) => linha.pipeline_id === deps.destinoPipelineId)) return null;
-  const ganhos = linhas.filter((linha) => linha.status === "won");
-  return ganhos.length === 0 ? null : maisRecente(ganhos);
+  if (rowsLocal.some((rowLocal5) => rowLocal5.pipeline_id === deps.destinoPipelineId)) return null;
+  const wonLocal = rowsLocal.filter((rowLocal6) => rowLocal6.status === "won");
+  return wonLocal.length === 0 ? null : moreRecent(wonLocal);
 }
 
-/** Abre o card do destino ao lado do `base`, que não é tocado. */
-async function abreAdicional(
+
+async function opensAdditional(
   deps: DestinoDaIntencaoDeps,
   base: OrigemDaTransferencia,
 ): Promise<ResultadoDoDestino> {
-  // Os dois ramos que ABREM card são novos (#2799): antes deles, contato sem
-  // negócio aberto não ganhava nada.
-  const { data: contato, error: contatoErr } = await deps.admin
+
+
+  const { data: contact, error: contactErr } = await deps.admin
     .from("contacts")
     .select("is_blocked, is_anonymized")
     .eq("organization_id", deps.organizationId)
     .eq("id", deps.contactId)
     .maybeSingle();
-  if (contatoErr) return { status: "recusado", error: contatoErr.message, origemId: base.id };
-  const flags = contato as { is_blocked: boolean; is_anonymized: boolean } | null;
+  if (contactErr) return { status: "recusado", error: contactErr.message, origemId: base.id };
+  const flags = contact as { is_blocked: boolean; is_anonymized: boolean } | null;
   if (flags === null || flags.is_blocked || flags.is_anonymized) {
     return { status: "contato_bloqueado", origemId: base.id };
   }
 
-  const aberto = await abreCardAdicionalNoFunil(
+  const openLocal = await abreCardAdicionalNoFunil(
     deps.admin,
     deps.organizationId,
     deps.handlerCtx,
@@ -241,20 +235,20 @@ async function abreAdicional(
     deps.destinoPipelineId,
     deps.destinoStageId,
   ).catch((err: unknown): { ok: false; error: string } => {
-    // A régua de campos obrigatórios da etapa de destino: a mesma recusa e o
-    // mesmo aviso da transferência. Qualquer outra falha volta ao `catch` do turno.
+
+
     if (err instanceof ApiError && err.code === "required_fields_missing") {
       return { ok: false, error: err.code };
     }
     throw err;
   });
-  if (!aberto.ok) {
+  if (!openLocal.ok) {
     await abreAvisoDeDestinoRecusado(deps.admin, {
       organizationId: deps.organizationId,
       leadId: base.id,
-      motivo: aberto.error,
+      motivo: openLocal.error,
     });
-    return { status: "recusado", error: aberto.error, origemId: base.id };
+    return { status: "recusado", error: openLocal.error, origemId: base.id };
   }
-  return { status: "card_adicional", origemId: base.id, cloneId: String(aberto.card.id ?? "") };
+  return { status: "card_adicional", origemId: base.id, cloneId: String(openLocal.card.id ?? "") };
 }

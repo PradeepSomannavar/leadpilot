@@ -16,7 +16,7 @@ interface Creds {
   users: Record<string, { email: string }>;
 }
 
-function concluiTurno(orgId: string, enrollmentId: string, nodeId: string, resultado: unknown): void {
+function concludesShift(orgId: string, enrollmentId: string, nodeId: string, result: unknown): void {
   execFileSync(
     "npx",
     [
@@ -26,25 +26,24 @@ function concluiTurno(orgId: string, enrollmentId: string, nodeId: string, resul
       orgId,
       enrollmentId,
       nodeId,
-      JSON.stringify(resultado),
+      JSON.stringify(result),
     ],
     { encoding: "utf8" },
   );
 }
 
-/** Um subcomando do helper de SQL cru; devolve o JSON da última linha. */
 function helper(args: string[]): unknown {
   const saida = execFileSync("npx", ["tsx", "scripts/e2e-followup-journey-helpers.ts", ...args], { encoding: "utf8" });
   return JSON.parse(saida.trim().split("\n").filter(Boolean).pop() ?? "null");
 }
 
 function loadCreds(): Creds {
-  const precisaSeed = (): boolean => {
+  const needsSeed = (): boolean => {
     if (!fs.existsSync(CREDS_PATH)) return true;
     const c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
     return !c.users?.manager;
   };
-  if (precisaSeed()) {
+  if (needsSeed()) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   }
   return JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
@@ -65,18 +64,17 @@ interface ApiOk<T> {
   data: T;
 }
 
-interface Cenario {
+interface Scenario {
   flowId: string;
   flowName: string;
   contactId: string;
   contactName: string;
   enrollmentId: string;
   leadId: string;
-  /** O quadro onde o card do negócio vive — `/app/kanban` é a LISTA de funis. */
   pipelineId: string;
 }
 
-async function montaCenario(page: Page, tag: string, grafo?: object): Promise<Cenario> {
+async function buildsScenario(page: Page, tag: string, graphLocal?: object): Promise<Scenario> {
   const stamp = Date.now();
   const flowName = `E2E Dossiê ${tag} ${stamp}`;
   const contactName = `Cliente Dossiê ${tag} ${stamp}`;
@@ -85,7 +83,7 @@ async function montaCenario(page: Page, tag: string, grafo?: object): Promise<Ce
   expect(flowRes.status()).toBe(201);
   const { data: flow } = (await flowRes.json()) as ApiOk<{ id: string }>;
 
-  const graph = grafo ?? {
+  const graph = graphLocal ?? {
     nodes: [
       { id: "trigger-1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
       {
@@ -110,14 +108,14 @@ async function montaCenario(page: Page, tag: string, grafo?: object): Promise<Ce
   const { data: contactResult } = (await contactRes.json()) as ApiOk<{ contact: { id: string } }>;
   const contactId = contactResult.contact.id;
 
-  const funilRes = await page.request.get("/api/v1/pipelines/default");
-  expect(funilRes.status()).toBe(200);
-  const { data: funil } = (await funilRes.json()) as ApiOk<{
+  const pipelineRes = await page.request.get("/api/v1/pipelines/default");
+  expect(pipelineRes.status()).toBe(200);
+  const { data: pipeline } = (await pipelineRes.json()) as ApiOk<{
     pipeline: { id: string };
     stages: Array<{ id: string }>;
   }>;
-  const pipelineId = funil.pipeline.id;
-  const stageId = funil.stages[0]?.id;
+  const pipelineId = pipeline.pipeline.id;
+  const stageId = pipeline.stages[0]?.id;
   if (!stageId) throw new Error("funil padrão sem etapas — não há onde criar o negócio");
 
   const leadRes = await page.request.post("/api/v1/leads", {
@@ -135,59 +133,52 @@ async function montaCenario(page: Page, tag: string, grafo?: object): Promise<Ce
   return { flowId: flow.id, flowName, contactId, contactName, enrollmentId: enrollment.id, leadId: lead.id, pipelineId };
 }
 
-/** O tick do motor pelo caminho de produção — o cron, com o segredo interno. */
-async function rodaTickDoMotor(page: Page): Promise<void> {
+async function wheelTickOfEngine(page: Page): Promise<void> {
   const res = await page.request.post("/api/v1/cron/followup-flow-worker", {
     headers: { authorization: `Bearer ${INTERNAL_SECRET}` },
   });
   expect(res.status(), "o cron do follow-up precisa aceitar o segredo interno").toBe(200);
 }
 
-async function limpa(page: Page, c: Cenario): Promise<void> {
+async function cleans(page: Page, c: Scenario): Promise<void> {
   await page.request.post(`/api/v1/ai/followups/enrollments/${c.enrollmentId}/cancel`, { data: {} });
   await page.request.post(`/api/v1/ai/followup-flows/${c.flowId}/disable`, { data: {} });
 }
 
-test.describe("dossiê do follow-up — ler a história e intervir", () => {
+test.describe("follow-up dossier — read the story and intervene", () => {
   test.skip(INTERNAL_SECRET === "", "INTERNAL_SECRET ausente no .env.local — o tick do motor não roda");
 
-  test("manager abre o dossiê pela fila, lê a história traduzida e intervém", async ({ page }) => {
+  test("manager opens the dossier in the queue, reads the translated story and intervenes", async ({ page }) => {
     test.setTimeout(180_000);
     await login(page, creds.users.manager!.email);
-    const cenario = await montaCenario(page, "mgr");
+    const scenario = await buildsScenario(page, "mgr");
 
-    // Dois ticks: o primeiro sai do trigger para a espera, o segundo começa o
-    // relógio da espera. São os eventos que a timeline vai ter de traduzir.
-    await rodaTickDoMotor(page);
-    await rodaTickDoMotor(page);
+    await wheelTickOfEngine(page);
+    await wheelTickOfEngine(page);
 
-    // --- 1. da fila para o dossiê, pelo clique ---
     await page.goto("/app/ai/followups");
     await page.getByRole("tab", { name: "Queue" }).click();
-    await page.getByLabel("Search contact").fill(cenario.contactName);
+    await page.getByLabel("Search contact").fill(scenario.contactName);
     await page.waitForResponse(
       (r) => r.url().includes("/api/v1/ai/followups/queue") && r.url().includes("q=") && r.status() === 200,
       { timeout: 60_000 },
     );
-    const linha = page.locator('[data-testid="queue-row"]', { hasText: cenario.contactName });
-    await expect(linha).toBeVisible({ timeout: 30_000 });
-    await linha.getByTestId("queue-abrir-dossie").click();
-    await page.waitForURL(new RegExp(`/app/ai/followups/enrollments/${cenario.enrollmentId}`));
+    const row = page.locator('[data-testid="queue-row"]', { hasText: scenario.contactName });
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await row.getByTestId("queue-abrir-dossie").click();
+    await page.waitForURL(new RegExp(`/app/ai/followups/enrollments/${scenario.enrollmentId}`));
 
-    await expect(page.getByRole("heading", { name: cenario.contactName })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("heading", { name: scenario.contactName })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("dossie-status")).toHaveText("Active", { timeout: 30_000 });
     await expect(page.getByTestId("dossie-onde-esta")).toContainText("Deixa esfriar");
 
-    // --- 2. a história do motor, em português ---
     const timeline = page.getByTestId("dossie-timeline");
     await expect(timeline).toContainText("Moved forward");
     await expect(timeline).toContainText("Started waiting");
-    // O que a tradução existe para impedir: identificador de máquina na tela.
     await expect(timeline).not.toContainText("node_advanced");
     await expect(timeline).not.toContainText("wait_started");
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "01-dossie-timeline.png"), fullPage: true });
 
-    // --- 3. pausar ---
     await page.getByTestId("dossie-pausar").click();
     await expect(page.getByText("Follow-up paused.")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("dossie-status")).toHaveText("Paused by a person");
@@ -195,89 +186,80 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
     await expect(timeline).toContainText("Paused by a team member");
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "02-pausado.png"), fullPage: true });
 
-    // Pausado NÃO oferece adiar nem pular: mexer no relógio de quem está fora
-    // dele seria um botão que só sabe recusar.
     await expect(page.getByTestId("dossie-adiar")).toHaveCount(0);
     await expect(page.getByTestId("dossie-pular")).toHaveCount(0);
 
-    // --- 4. retomar ---
     await page.getByTestId("dossie-retomar").click();
     await expect(page.getByText("Follow-up resumed.")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("dossie-status")).toHaveText("Active", { timeout: 30_000 });
     await expect(timeline).toContainText("Resumed by a team member");
 
-    // --- 5. adiar para uma data escolhida ---
     await page.getByTestId("dossie-adiar").click();
-    const daquiUmMes = new Date(Date.now() + 30 * 24 * 3_600_000);
+    const fromHereOneMonth = new Date(Date.now() + 30 * 24 * 3_600_000);
     const p = (n: number) => String(n).padStart(2, "0");
     await page
       .getByTestId("dossie-adiar-quando")
       .fill(
-        `${daquiUmMes.getFullYear()}-${p(daquiUmMes.getMonth() + 1)}-${p(daquiUmMes.getDate())}T${p(daquiUmMes.getHours())}:${p(daquiUmMes.getMinutes())}`,
+        `${fromHereOneMonth.getFullYear()}-${p(fromHereOneMonth.getMonth() + 1)}-${p(fromHereOneMonth.getDate())}T${p(fromHereOneMonth.getHours())}:${p(fromHereOneMonth.getMinutes())}`,
       );
     await page.getByTestId("dossie-adiar-confirmar").click();
     await expect(page.getByText("Follow-up postponed.")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("dossie-proximo-passo")).toContainText(
-      `${p(daquiUmMes.getDate())}/${p(daquiUmMes.getMonth() + 1)}/${daquiUmMes.getFullYear()}`,
+      `${p(fromHereOneMonth.getDate())}/${p(fromHereOneMonth.getMonth() + 1)}/${fromHereOneMonth.getFullYear()}`,
     );
     await expect(timeline).toContainText("Postponed by a team member");
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "03-adiado.png"), fullPage: true });
 
-    // --- 6. pular o passo (a espera tem saída única: segue sem perguntar) ---
     await page.getByTestId("dossie-pular").click();
     await expect(page.getByText("Step skipped.")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("dossie-onde-esta")).toContainText("End");
     await expect(timeline).toContainText("Step skipped by a team member");
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "04-pulado.png"), fullPage: true });
 
-    await page.goto(`/app/pipelines/${cenario.pipelineId}`);
-    const card = page.getByRole("group", { name: `Negócio: ${cenario.contactName}` });
+    await page.goto(`/app/pipelines/${scenario.pipelineId}`);
+    const card = page.getByRole("group", { name: `Negócio: ${scenario.contactName}` });
     await expect(card).toBeVisible({ timeout: 30_000 });
-    await card.getByRole("button", { name: cenario.contactName }).click();
-    // O dossiê do negócio é um Sheet — `role=dialog` no Radix.
-    const dossieDoNegocio = page.getByRole("dialog");
-    await expect(dossieDoNegocio).toContainText("Follow-up paused");
-    await expect(dossieDoNegocio).toContainText("Follow-up resumed");
+    await card.getByRole("button", { name: scenario.contactName }).click();
+    const dossierOfDeal = page.getByRole("dialog");
+    await expect(dossierOfDeal).toContainText("Follow-up paused");
+    await expect(dossierOfDeal).toContainText("Follow-up resumed");
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "05-timeline-do-negocio.png"), fullPage: true });
 
-    await limpa(page, cenario);
+    await cleans(page, scenario);
   });
 
-  test("viewer lê o dossiê inteiro e não tem botão de intervir — nem no servidor", async ({ page }) => {
+  test("viewer reads the entire dossier and has no intervention button — not even on the server", async ({ page }) => {
     test.setTimeout(120_000);
     await login(page, creds.users.manager!.email);
-    const cenario = await montaCenario(page, "viewer");
-    await rodaTickDoMotor(page);
+    const scenario = await buildsScenario(page, "viewer");
+    await wheelTickOfEngine(page);
 
     await page.context().clearCookies();
     await login(page, creds.users.viewer!.email);
 
-    // Prova SERVER-SIDE contra um enrollment que existe de verdade — 403 de
-    // RBAC, não 404 mascarando o teste.
-    for (const acao of ["pause", "resume", "snooze", "skip"]) {
-      const res = await page.request.post(`/api/v1/ai/followups/enrollments/${cenario.enrollmentId}/${acao}`, {
-        data: acao === "snooze" ? { next_eval_at: new Date(Date.now() + 3_600_000).toISOString() } : {},
+    for (const action of ["pause", "resume", "snooze", "skip"]) {
+      const res = await page.request.post(`/api/v1/ai/followups/enrollments/${scenario.enrollmentId}/${action}`, {
+        data: action === "snooze" ? { next_eval_at: new Date(Date.now() + 3_600_000).toISOString() } : {},
       });
-      expect(res.status(), `${acao} devia recusar viewer`).toBe(403);
+      expect(res.status(), `${action} devia recusar viewer`).toBe(403);
       expect(((await res.json()) as { error?: { code?: string } }).error?.code).toBe("forbidden_role");
     }
 
-    await page.goto(`/app/ai/followups/enrollments/${cenario.enrollmentId}`);
-    await expect(page.getByRole("heading", { name: cenario.contactName })).toBeVisible({ timeout: 30_000 });
+    await page.goto(`/app/ai/followups/enrollments/${scenario.enrollmentId}`);
+    await expect(page.getByRole("heading", { name: scenario.contactName })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("dossie-timeline")).toBeVisible();
     await expect(page.getByTestId("dossie-acoes")).toHaveCount(0);
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "06-viewer-so-leitura.png"), fullPage: true });
 
     await page.context().clearCookies();
     await login(page, creds.users.manager!.email);
-    await limpa(page, cenario);
+    await cleans(page, scenario);
   });
 
-  test("o dossiê mostra o tempo que a IA escolheu — e quanto ela pediu antes do corte", async ({ page }) => {
+  test("the dossier shows the time the AI chose — and how much it asked for before the cut", async ({ page }) => {
     test.setTimeout(180_000);
     await login(page, creds.users.manager!.email);
 
-    // Fluxo com espera ADAPTATIVA: é o único que tem plano a mostrar.
     const stamp = Date.now();
     const flowName = `E2E Dossiê plano ${stamp}`;
     const contactName = `Cliente Dossiê plano ${stamp}`;
@@ -293,7 +275,6 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
           type: "wait",
           label: "Deixa esfriar",
           position: { x: 0, y: 120 },
-          // 10 min a 12h: o teto que a IA vai estourar de propósito.
           config: { mode: "smart", min_ms: 600_000, max_ms: 43_200_000, guidance: "o cliente pediu calma" },
         },
         { id: "end-1", type: "end", label: "End", position: { x: 0, y: 240 }, config: { outcome: "exhausted" } },
@@ -315,10 +296,8 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
       })
     ).json()) as ApiOk<{ id: string }>;
 
-    // Tick 1: o acionamento pede o plano (o enrollment fica no trigger).
-    await rodaTickDoMotor(page);
-    // O modelo "responde" pedindo 3 DIAS — muito acima do teto de 12h do nó.
-    concluiTurno(creds.org_id, enrollment.id, "trigger-1", {
+    await wheelTickOfEngine(page);
+    concludesShift(creds.org_id, enrollment.id, "trigger-1", {
       kind: "planned",
       modelo: "anthropic/claude-sonnet-4-6",
       propostas: [
@@ -327,32 +306,30 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
     });
 
     await page.goto(`/app/ai/followups/enrollments/${enrollment.id}`);
-    const bloco = page.getByTestId("dossie-plano-de-tempo");
-    await expect(bloco).toBeVisible({ timeout: 30_000 });
-    // O que o nó permitiu, não o que a IA pediu.
-    await expect(bloco).toContainText("esperar 12 horas");
-    await expect(bloco.getByTestId("dossie-espera-clampada")).toBeVisible();
-    // E o TAMANHO do corte, que é o que decide se o operador mexe no nó.
-    await expect(bloco.getByTestId("dossie-espera-pedido")).toContainText("a IA pediu 3 dias");
-    await expect(bloco).toContainText("o cliente pediu para retomar semana que vem");
-    await expect(bloco).toContainText("seu limite: de 10 minutos a 12 horas");
+    const block = page.getByTestId("dossie-plano-de-tempo");
+    await expect(block).toBeVisible({ timeout: 30_000 });
+    await expect(block).toContainText("esperar 12 horas");
+    await expect(block.getByTestId("dossie-espera-clampada")).toBeVisible();
+    await expect(block.getByTestId("dossie-espera-pedido")).toContainText("a IA pediu 3 dias");
+    await expect(block).toContainText("o cliente pediu para retomar semana que vem");
+    await expect(block).toContainText("seu limite: de 10 minutos a 12 horas");
 
-    const historia = page.getByTestId("dossie-timeline");
-    await expect(historia).toContainText("The agent decided how long to wait at each step");
-    await expect(historia).toContainText("Asked the agent to plan the wait times");
-    await expect(historia).not.toContainText("timing_plan_decidido");
-    await expect(historia).not.toContainText("escrever a mensagem");
+    const history = page.getByTestId("dossie-timeline");
+    await expect(history).toContainText("The agent decided how long to wait at each step");
+    await expect(history).toContainText("Asked the agent to plan the wait times");
+    await expect(history).not.toContainText("timing_plan_decidido");
+    await expect(history).not.toContainText("escrever a mensagem");
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "07-plano-de-tempo.png"), fullPage: true });
 
     await page.request.post(`/api/v1/ai/followups/enrollments/${enrollment.id}/cancel`, { data: {} });
     await page.request.post(`/api/v1/ai/followup-flows/${flow.id}/disable`, { data: {} });
   });
 
-  test("o classificar sem resposta: o dossiê diz que ESPERA e, vencido o prazo, que o cliente não respondeu", async ({ page }) => {
+  test("o classify no response: the dossier says WAIT and, after the deadline, the customer did not respond", async ({ page }) => {
     test.setTimeout(180_000);
     await login(page, creds.users.manager!.email);
     const P = { x: 0, y: 0 };
-    const cenario = await montaCenario(page, "classificar", {
+    const scenario = await buildsScenario(page, "classificar", {
       nodes: [
         { id: "trigger-1", type: "trigger", label: "Start", position: P, config: {} },
         {
@@ -374,45 +351,37 @@ test.describe("dossiê do follow-up — ler a história e intervir", () => {
       ],
     });
 
-    const ondeEsta = () => helper(["get-enrollment", cenario.enrollmentId]) as { current_node_id: string; status: string };
-    async function tickAte(chegou: (e: { current_node_id: string; status: string }) => boolean, rotulo: string): Promise<void> {
-      for (let i = 0; i < 8 && !chegou(ondeEsta()); i++) await rodaTickDoMotor(page);
-      expect(chegou(ondeEsta()), `o motor não chegou a "${rotulo}": ${JSON.stringify(ondeEsta())}`).toBe(true);
+    const whereIs = () => helper(["get-enrollment", scenario.enrollmentId]) as { current_node_id: string; status: string };
+    async function tickUntil(arrived: (e: { current_node_id: string; status: string }) => boolean, label: string): Promise<void> {
+      for (let i = 0; i < 8 && !arrived(whereIs()); i++) await wheelTickOfEngine(page);
+      expect(arrived(whereIs()), `o motor não chegou a "${label}": ${JSON.stringify(whereIs())}`).toBe(true);
     }
 
-    // [REAL] trigger → classificar → 1ª entrada: o motor enfileira o turno de
-    // classificar e estaciona em waiting_reply com a carência correndo.
-    await tickAte((e) => e.current_node_id === "classify-1" && e.status === "waiting_reply", "classificar esperando");
-    // [INJETADO] o worker roda o job e o cliente ainda não respondeu: o turno
-    // devolve `awaiting_reply` — o mesmo seam da jornada (followup-journey).
-    concluiTurno(creds.org_id, cenario.enrollmentId, "classify-1", { kind: "awaiting_reply" });
-    // [REAL] a carência vence sem resposta: o relógio pula e o MOTOR decide
-    // "sem resposta" sozinho, sem modelo e sem job.
-    helper(["fast-forward-enrollment", cenario.enrollmentId]);
-    await tickAte((e) => e.current_node_id === "end-sem-resposta", "carência vencida → Sem resposta");
+    await tickUntil((e) => e.current_node_id === "classify-1" && e.status === "waiting_reply", "classificar esperando");
+    concludesShift(creds.org_id, scenario.enrollmentId, "classify-1", { kind: "awaiting_reply" });
+    helper(["fast-forward-enrollment", scenario.enrollmentId]);
+    await tickUntil((e) => e.current_node_id === "end-sem-resposta", "carência vencida → Sem resposta");
 
-    // --- da fila para o dossiê, pelo clique ---
     await page.goto("/app/ai/followups");
     await page.getByRole("tab", { name: "Queue" }).click();
-    await page.getByLabel("Search contact").fill(cenario.contactName);
+    await page.getByLabel("Search contact").fill(scenario.contactName);
     await page.waitForResponse(
       (r) => r.url().includes("/api/v1/ai/followups/queue") && r.url().includes("q=") && r.status() === 200,
       { timeout: 60_000 },
     );
-    const linha = page.locator('[data-testid="queue-row"]', { hasText: cenario.contactName });
-    await expect(linha).toBeVisible({ timeout: 30_000 });
-    await linha.getByTestId("queue-abrir-dossie").click();
-    await page.waitForURL(new RegExp(`/app/ai/followups/enrollments/${cenario.enrollmentId}`));
+    const row = page.locator('[data-testid="queue-row"]', { hasText: scenario.contactName });
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await row.getByTestId("queue-abrir-dossie").click();
+    await page.waitForURL(new RegExp(`/app/ai/followups/enrollments/${scenario.enrollmentId}`));
 
-    // A espera e o porquê da saída, em português — nem "travado", nem "Seguiu em frente".
-    const historia = page.getByTestId("dossie-timeline");
-    await expect(historia).toContainText("Waiting for the client's reply", { timeout: 30_000 });
-    await expect(historia).toContainText("The client didn't reply within the time limit");
-    await expect(historia).toContainText("foi para Sem resposta");
-    await expect(historia).not.toContainText("classify_waiting");
-    await expect(historia).not.toContainText("no_reply");
+    const history = page.getByTestId("dossie-timeline");
+    await expect(history).toContainText("Waiting for the client's reply", { timeout: 30_000 });
+    await expect(history).toContainText("The client didn't reply within the time limit");
+    await expect(history).toContainText("foi para Sem resposta");
+    await expect(history).not.toContainText("classify_waiting");
+    await expect(history).not.toContainText("no_reply");
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "08-classificar-sem-resposta.png"), fullPage: true });
 
-    await limpa(page, cenario);
+    await cleans(page, scenario);
   });
 });

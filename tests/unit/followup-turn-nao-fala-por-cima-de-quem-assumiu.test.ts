@@ -23,20 +23,20 @@ vi.mock("@/lib/agent-engine/edge/crm/send-ledger", () => ({
   resultadoDoEnvioDoFollowup: vi.fn(async () => ({ kind: "sent" })),
 }));
 
-let estado = "active";
-type Desfecho = { kind: "adiada"; ate: Date } | { kind: "cancelada" } | null;
-const aplicarPessoaNoComandoAoTurno = vi.fn(async (_pool: unknown, _alvo: unknown, _agora: unknown): Promise<Desfecho> => null);
-vi.mock("@/lib/followup/pessoa-no-comando-no-turno", () => ({ aplicarPessoaNoComandoAoTurno }));
+let state = "active";
+type Outcome = { kind: "adiada"; ate: Date } | { kind: "cancelada" } | null;
+const applyPersonInCommandToShift = vi.fn(async (pool: unknown, target: unknown, now: unknown): Promise<Outcome> => null);
+vi.mock("@/lib/followup/pessoa-no-comando-no-turno", () => ({ aplicarPessoaNoComandoAoTurno: applyPersonInCommandToShift }));
 
 const ORG = "org-1";
 const LEAD = "lead-1";
-const CONVERSA = "conversa-1";
-const INSCRICAO = "11111111-1111-4111-8111-111111111111";
-const NO = "passo";
+const CONVERSATION = "conversa-1";
+const REGISTRATION = "11111111-1111-4111-8111-111111111111";
+const IN = "passo";
 const boundary = {
   organization_id: ORG,
   contact_id: LEAD,
-  conversation_id: CONVERSA,
+  conversation_id: CONVERSATION,
   service_revision: 1,
   demanda_id: null,
   demanda_revision: null,
@@ -50,9 +50,9 @@ function job(purpose = "send_message"): JobRow {
     kind: "followup_turn",
     source_event_id: null,
     payload: {
-      followup_enrollment_id: INSCRICAO,
-      node_id: NO,
-      source_step_key: `${NO}:1`,
+      followup_enrollment_id: REGISTRATION,
+      node_id: IN,
+      source_step_key: `${IN}:1`,
       purpose,
       fixed_body: "Oi! Passando para retomar.",
       service_boundary: boundary,
@@ -78,14 +78,14 @@ function fakePool() {
       return { rows: [] };
     }
     if (/insert into cron_jobs/.test(sql)) {
-      const linha = { next_run_at: params?.[8] };
-      crons.push(linha);
-      return { rows: [linha] };
+      const row = { next_run_at: params?.[8] };
+      crons.push(row);
+      return { rows: [row] };
     }
     if (sql.includes("d.fechada_em::text")) return { rows: [{ ...boundary, status: "open", demanda_fechada_em: null }] };
-    if (/from conversations/.test(sql)) return { rows: [{ id: CONVERSA, channel_session_id: "canal-1", archived_at: null }] };
+    if (/from conversations/.test(sql)) return { rows: [{ id: CONVERSATION, channel_session_id: "canal-1", archived_at: null }] };
     if (/from followup_enrollments/.test(sql) && !/left join ai_agents/.test(sql))
-      return { rows: [{ current_node_id: NO, status: estado }] };
+      return { rows: [{ current_node_id: IN, status: state }] };
     return { rows: [] };
   });
   return { query } as never;
@@ -93,95 +93,95 @@ function fakePool() {
 
 function deps() {
   const send = vi.fn(async () => ({ ok: true }));
-  const completeFollowupTurn = vi.fn(async (_pool: unknown, _input: unknown) => undefined);
+  const completeFollowUpTurn = vi.fn(async (pool: unknown, input: unknown) => undefined);
   const d = {
     log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
     crmCfg: {},
     llmCfg: {},
     knobs: {},
     channel: () => ({ send }),
-    completeFollowupTurn,
+    completeFollowupTurn: completeFollowUpTurn,
   } as never;
-  return { d, send, completeFollowupTurn };
+  return { d, send, completeFollowupTurn: completeFollowUpTurn };
 }
 
-let criarHandler: typeof import("@/lib/agent-engine/agent/followup-turn").createFollowupTurnHandler;
+let createHandler: typeof import("@/lib/agent-engine/agent/followup-turn").createFollowupTurnHandler;
 beforeAll(async () => {
-  ({ createFollowupTurnHandler: criarHandler } = await import("@/lib/agent-engine/agent/followup-turn"));
+  ({ createFollowupTurnHandler: createHandler } = await import("@/lib/agent-engine/agent/followup-turn"));
 }, 60_000);
 
 beforeEach(() => {
-  estado = "active";
+  state = "active";
   inserts = [];
   crons = [];
   runBeforeSend.mockClear();
-  aplicarPessoaNoComandoAoTurno.mockReset();
-  aplicarPessoaNoComandoAoTurno.mockImplementation(async () => null);
+  applyPersonInCommandToShift.mockReset();
+  applyPersonInCommandToShift.mockImplementation(async () => null);
 });
 
-describe("o turno de fluxo diante de uma pessoa no comando da conversa", () => {
-  it("pergunta quem está no comando ANTES do envio, pelo contato e o nó do turno", async () => {
+describe("the flow shift in front of a person in charge of the conversation", () => {
+  it("asks who is in charge BEFORE sending, by contact and shift node", async () => {
     const { d } = deps();
-    await criarHandler(d)(job(), fakePool(), { workerId: "w1" });
-    expect(aplicarPessoaNoComandoAoTurno).toHaveBeenCalledTimes(1);
-    expect(aplicarPessoaNoComandoAoTurno.mock.calls[0]![1]).toEqual({
+    await createHandler(d)(job(), fakePool(), { workerId: "w1" });
+    expect(applyPersonInCommandToShift).toHaveBeenCalledTimes(1);
+    expect(applyPersonInCommandToShift.mock.calls[0]![1]).toEqual({
       organizationId: ORG,
-      enrollmentId: INSCRICAO,
-      nodeId: NO,
+      enrollmentId: REGISTRATION,
+      nodeId: IN,
       contactId: LEAD,
       passoDeTexto: true,
     });
   });
 
-  it("passo de IA (sem texto pronto nem modelo): avisa que NÃO é passo de texto — a opção do fluxo não o libera", async () => {
-    aplicarPessoaNoComandoAoTurno.mockImplementation(async () => ({ kind: "adiada", ate: new Date("2026-10-08T21:00:00.000Z") }));
+  it("AI step (without ready text or model): warns that it is NOT a text step — the flow option does not release it", async () => {
+    applyPersonInCommandToShift.mockImplementation(async () => ({ kind: "adiada", ate: new Date("2026-10-08T21:00:00.000Z") }));
     const { d } = deps();
-    const semTexto = job();
-    delete (semTexto.payload as Record<string, unknown>).fixed_body;
-    await criarHandler(d)(semTexto, fakePool(), { workerId: "w1" });
-    expect(aplicarPessoaNoComandoAoTurno).toHaveBeenCalledTimes(1);
-    expect(aplicarPessoaNoComandoAoTurno.mock.calls[0]![1]).toMatchObject({ passoDeTexto: false });
+    const withoutText = job();
+    delete (withoutText.payload as Record<string, unknown>).fixed_body;
+    await createHandler(d)(withoutText, fakePool(), { workerId: "w1" });
+    expect(applyPersonInCommandToShift).toHaveBeenCalledTimes(1);
+    expect(applyPersonInCommandToShift.mock.calls[0]![1]).toMatchObject({ passoDeTexto: false });
   });
 
-  it("⭐ adiada (alguém assumiu, política pause): nada sai, o job volta agendado e o enrollment sabe do adiamento", async () => {
-    const ate = new Date("2026-10-08T21:00:00.000Z");
-    aplicarPessoaNoComandoAoTurno.mockImplementation(async () => ({ kind: "adiada", ate }));
-    const { d, send, completeFollowupTurn } = deps();
-    await criarHandler(d)(job(), fakePool(), { workerId: "w1" });
+  it("⭐ postponed (someone took over, pause policy): nothing happens, the job comes back scheduled and enrollment knows about the postponement", async () => {
+    const until = new Date("2026-10-08T21:00:00.000Z");
+    applyPersonInCommandToShift.mockImplementation(async () => ({ kind: "adiada", ate: until }));
+    const { d, send, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(job(), fakePool(), { workerId: "w1" });
     expect(runBeforeSend, "o passo do fluxo falou por cima de quem assumiu a conversa").not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
     expect(crons).toHaveLength(1);
-    expect(completeFollowupTurn).toHaveBeenCalledTimes(1);
-    expect(completeFollowupTurn.mock.calls[0]![1]).toMatchObject({
-      enrollmentId: INSCRICAO,
-      nodeId: NO,
-      result: { kind: "deferred", until: ate, reason: "pessoa_no_comando" },
+    expect(completeFollowUpTurn).toHaveBeenCalledTimes(1);
+    expect(completeFollowUpTurn.mock.calls[0]![1]).toMatchObject({
+      enrollmentId: REGISTRATION,
+      nodeId: IN,
+      result: { kind: "deferred", until: until, reason: "pessoa_no_comando" },
     });
     expect(inserts, "adiar não é pausar: nada de turn_discarded").toHaveLength(0);
   });
 
-  it("cancelada (política cancel): nada sai e não há rastro — não haverá retomada", async () => {
-    aplicarPessoaNoComandoAoTurno.mockImplementation(async () => {
-      estado = "cancelled";
+  it("canceled (cancel policy): nothing leaves and there is no trace — there will be no resumption", async () => {
+    applyPersonInCommandToShift.mockImplementation(async () => {
+      state = "cancelled";
       return { kind: "cancelada" };
     });
-    const { d, send, completeFollowupTurn } = deps();
-    await criarHandler(d)(job(), fakePool(), { workerId: "w1" });
+    const { d, send, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(job(), fakePool(), { workerId: "w1" });
     expect(send).not.toHaveBeenCalled();
-    expect(completeFollowupTurn).not.toHaveBeenCalled();
+    expect(completeFollowUpTurn).not.toHaveBeenCalled();
     expect(inserts).toHaveLength(0);
   });
 
-  it("controle: ninguém no comando (ou política allow), o envio segue", async () => {
-    const { d, send, completeFollowupTurn } = deps();
-    await criarHandler(d)(job(), fakePool(), { workerId: "w1" });
+  it("control: no one in command (or allow policy), sending follows", async () => {
+    const { d, send, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(job(), fakePool(), { workerId: "w1" });
     expect(send).toHaveBeenCalledTimes(1);
-    expect(completeFollowupTurn).toHaveBeenCalledTimes(1);
+    expect(completeFollowUpTurn).toHaveBeenCalledTimes(1);
   });
 
-  it("classificar não fala com o cliente: não é conferido", async () => {
+  it("classifying does not speak to the customer: it is not checked", async () => {
     const { d } = deps();
-    await criarHandler(d)(job("classify"), fakePool(), { workerId: "w1" }).catch(() => undefined);
-    expect(aplicarPessoaNoComandoAoTurno).not.toHaveBeenCalled();
+    await createHandler(d)(job("classify"), fakePool(), { workerId: "w1" }).catch(() => undefined);
+    expect(applyPersonInCommandToShift).not.toHaveBeenCalled();
   });
 });

@@ -16,8 +16,8 @@ import {
   type DadosDoAtalho,
 } from "./atalhos-do-card";
 
-/** O contato e o negócio do exemplo que a issue usa (`11999999999`). */
-const DADOS: DadosDoAtalho = {
+
+const DATA: DadosDoAtalho = {
   telefone: "+55 (11) 99999-9999",
   nome: "Maria Silva",
   email: "maria@exemplo.com",
@@ -25,12 +25,12 @@ const DADOS: DadosDoAtalho = {
   contato: { id: "contato-1", campos: { cpf: "123.456.789-09" } },
 };
 
-function atalho(parcial: Partial<AtalhoDoCard>): AtalhoDoCard {
-  return { rotulo: "Open", icone: "link", url: "https://exemplo.com/", ...parcial };
+function shortcut(partial: Partial<AtalhoDoCard>): AtalhoDoCard {
+  return { rotulo: "Open", icone: "link", url: "https://exemplo.com/", ...partial };
 }
 
-describe("allowlist de esquema — a recusa na GRAVAÇÃO", () => {
-  const PROIBIDOS = [
+describe("scheme allowlist — WRITE rejection", () => {
+  const FORBIDDEN_ITEMS = [
     "javascript:alert(1)",
     "JavaScript:alert(1)",
     "  javascript:alert(1)  ",
@@ -41,41 +41,41 @@ describe("allowlist de esquema — a recusa na GRAVAÇÃO", () => {
     "//exemplo.com/pedido",
   ];
 
-  it.each(PROIBIDOS)("o patch do funil recusa %j", (url) => {
+  it.each(FORBIDDEN_ITEMS)("pipeline patch rejects %j", (url) => {
     const r = pipelineConfigPatchSchema.safeParse({
       atalhos: [{ rotulo: "Turn on", icone: "telefone", url }],
     });
     expect(r.success).toBe(false);
   });
 
-  it("o patch aceita os três esquemas da entrega — e só eles", () => {
-    const aceitos = ["tel:{{telefone}}", "http://pedidos.exemplo.com/", "https://exemplo.com/?c={{erp_id}}"];
-    for (const url of aceitos) {
+  it("patch accepts exactly the three delivered schemes", () => {
+    const accepted = ["tel:{{telefone}}", "http://pedidos.exemplo.com/", "https://exemplo.com/?c={{erp_id}}"];
+    for (const url of accepted) {
       const r = pipelineConfigPatchSchema.safeParse({
         atalhos: [{ rotulo: "Open", icone: "link", url }],
       });
       expect(r.success, `${url} deveria passar`).toBe(true);
     }
-    for (const url of PROIBIDOS) {
+    for (const url of FORBIDDEN_ITEMS) {
       expect(modeloAceito(url), `${url} não deveria passar`).toBe(false);
     }
   });
 
-  it("o esquema é lido em minúsculas — `TEL:` e `HTTPS:` valem", () => {
+  it("scheme is read lowercase: `TEL:` and `HTTPS:` work", () => {
     expect(esquemaDoModelo("TEL:+5511999999999")).toBe("tel:");
     expect(esquemaDoModelo("HTTPS://x.exemplo.com")).toBe("https:");
     expect(modeloAceito("TEL:+5511999999999")).toBe(true);
   });
 
-  it("recusa `http:`/`https:` sem `//` e modelo sem destino", () => {
+  it("rejects `http:`/`https:` without `//` and templates without destination", () => {
     expect(modeloAceito("https:javascript:alert(1)")).toBe(false);
     expect(modeloAceito("tel:")).toBe(false);
     expect(motivoDaRecusaDoModelo("https:exemplo.com")).toBe("sem_barras");
     expect(motivoDaRecusaDoModelo("tel:")).toBe("sem_destino");
   });
 
-  it("o domínio fica fixo no modelo: marcador só entra depois da primeira `/`", () => {
-    const dados: DadosDoAtalho = {
+  it("domain stays fixed in template: markers only after first `/`", () => {
+    const data: DadosDoAtalho = {
       lead: { campos: { site: "outro-dominio.example", x: ".outro-dominio.example" } },
     };
     for (const url of [
@@ -86,24 +86,24 @@ describe("allowlist de esquema — a recusa na GRAVAÇÃO", () => {
     ]) {
       expect(modeloAceito(url), url).toBe(false);
       expect(motivoDaRecusaDoModelo(url), url).toBe("marcador_no_dominio");
-      expect(montarHref(url, dados), url).toBeNull();
-      expect(atalhosParaExibir([atalho({ url })], dados), url).toEqual([]);
-      expect(pipelineConfigPatchSchema.safeParse({ atalhos: [atalho({ url })] }).success, url).toBe(false);
+      expect(montarHref(url, data), url).toBeNull();
+      expect(atalhosParaExibir([shortcut({ url })], data), url).toEqual([]);
+      expect(pipelineConfigPatchSchema.safeParse({ atalhos: [shortcut({ url })] }).success, url).toBe(false);
     }
-    // Depois da primeira `/`, `?` ou `#`, o marcador segue valendo.
+
     expect(modeloAceito("https://erp.exemplo.com/{{lead.x}}")).toBe(true);
     expect(modeloAceito("https://x.com/?c={{lead.x}}")).toBe(true);
-    expect(montarHref("https://x.com/?c={{lead.x}}", dados)).toBe(
+    expect(montarHref("https://x.com/?c={{lead.x}}", data)).toBe(
       "https://x.com/?c=.outro-dominio.example",
     );
     expect(modeloAceito("https://erp.exemplo.com?c={{lead.x}}")).toBe(true);
     expect(modeloAceito("https://erp.exemplo.com#{{lead.x}}")).toBe(true);
   });
 
-  it("o domínio é o que o navegador lê: barras e contrabarras a mais antes do host não abrem o domínio ao campo", () => {
-    // Para http(s), o navegador pula TODAS as `/` e `\` depois do esquema antes
-    // de ler o host. A régua recorta a autoridade do mesmo jeito.
-    const dados: DadosDoAtalho = { lead: { campos: { x: "outro-dominio.example" } } };
+  it("browser determines domain: extra slashes and backslashes before host do not expose domain to field", () => {
+
+
+    const data: DadosDoAtalho = { lead: { campos: { x: "outro-dominio.example" } } };
     for (const url of [
       "https:///{{lead.x}}",
       "https:////{{lead.x}}",
@@ -112,30 +112,30 @@ describe("allowlist de esquema — a recusa na GRAVAÇÃO", () => {
       "https://\\{{lead.x}}/p",
       "http:///{{lead.x}}?c=1",
     ]) {
-      // `montarHref` primeiro: ele tem a própria conferência de host, e esta
-      // ordem mostra qual das duas portas falhou quando uma delas cede.
-      expect(montarHref(url, dados), url).toBeNull();
-      expect(atalhosParaExibir([atalho({ url })], dados), url).toEqual([]);
+
+
+      expect(montarHref(url, data), url).toBeNull();
+      expect(atalhosParaExibir([shortcut({ url })], data), url).toEqual([]);
       expect(modeloAceito(url), url).toBe(false);
-      expect(pipelineConfigPatchSchema.safeParse({ atalhos: [atalho({ url })] }).success, url).toBe(false);
+      expect(pipelineConfigPatchSchema.safeParse({ atalhos: [shortcut({ url })] }).success, url).toBe(false);
     }
     expect(motivoDaRecusaDoModelo("https:///{{lead.x}}")).toBe("marcador_no_dominio");
     expect(motivoDaRecusaDoModelo("https://\\{{lead.x}}/p")).toBe("marcador_no_dominio");
-    // Controle: com o host escrito no modelo, a barra a mais não muda nada.
-    expect(montarHref("https:///x.com/?c={{lead.x}}", dados)).not.toBeNull();
+
+    expect(montarHref("https:///x.com/?c={{lead.x}}", data)).not.toBeNull();
   });
 
-  it("recusa acima do teto e caractere de controle em qualquer posição", () => {
+  it("rejects above cap and control characters anywhere", () => {
     expect(modeloAceito(`https://exemplo.com/${"a".repeat(2100)}`)).toBe(false);
     expect(motivoDaRecusaDoModelo(`https://exemplo.com/${"a".repeat(2100)}`)).toBe("longo");
     expect(motivoDaRecusaDoModelo(`https://exemplo.com/\u0000`)).toBe("invisivel");
   });
 
-  it("o schema limita a seis atalhos e exige rótulo e ícone do catálogo", () => {
-    const sete = Array.from({ length: 7 }, (_, i) =>
-      atalho({ rotulo: `A${i}`, url: `https://exemplo.com/${i}` }),
+  it("schema limits to six shortcuts and requires label and catalog icon", () => {
+    const seven = Array.from({ length: 7 }, (_, i) =>
+      shortcut({ rotulo: `A${i}`, url: `https://exemplo.com/${i}` }),
     );
-    expect(pipelineConfigPatchSchema.safeParse({ atalhos: sete }).success).toBe(false);
+    expect(pipelineConfigPatchSchema.safeParse({ atalhos: seven }).success).toBe(false);
     expect(
       pipelineConfigPatchSchema.safeParse({
         atalhos: [{ rotulo: "", icone: "link", url: "https://exemplo.com/" }],
@@ -149,12 +149,12 @@ describe("allowlist de esquema — a recusa na GRAVAÇÃO", () => {
   });
 });
 
-describe("allowlist de esquema — a recusa na RENDERIZAÇÃO", () => {
-  it("atalho `javascript:` gravado POR FORA do formulário não vira link", () => {
-    // É o cenário que dá sentido à segunda porta: o jsonb foi escrito por
-    // script/seed/restauração e nunca passou pelo schema.
-    const doBanco = [{ rotulo: "Turn on", icone: "telefone", url: "javascript:alert(document.cookie)" }];
-    expect(atalhosParaExibir(doBanco, DADOS)).toEqual([]);
+describe("scheme allowlist — RENDER rejection", () => {
+  it("`javascript:` shortcut stored OUTSIDE form does not become link", () => {
+
+
+    const ofDatabase = [{ rotulo: "Turn on", icone: "telefone", url: "javascript:alert(document.cookie)" }];
+    expect(atalhosParaExibir(ofDatabase, DATA)).toEqual([]);
   });
 
   it.each([
@@ -162,23 +162,23 @@ describe("allowlist de esquema — a recusa na RENDERIZAÇÃO", () => {
     "file:///etc/passwd",
     "vbscript:msgbox(1)",
     "javascript:alert(1)",
-  ])("`%s` não produz href", (url) => {
-    expect(montarHref(url, DADOS)).toBeNull();
+  ])("`%s` produces no href", (url) => {
+    expect(montarHref(url, DATA)).toBeNull();
   });
 
-  it("o valor de um campo não troca o destino do link", () => {
-    // `encodeURIComponent` no valor: o `&` não vira segundo parâmetro e o `#`
-    // não vira fragmento — os dois ficam dentro do valor de `cliente`.
+  it("field value does not change link destination", () => {
+
+
     const href = montarHref("https://pedidos.exemplo.com/?cliente={{erp_id}}", {
-      ...DADOS,
+      ...DATA,
       lead: { id: "l", campos: { erp_id: "A&B#C" } },
     });
     expect(href).toBe("https://pedidos.exemplo.com/?cliente=A%26B%23C");
   });
 
-  it("um valor que PARECE esquema continua dentro do valor, codificado", () => {
+  it("value RESEMBLING a scheme remains encoded within value", () => {
     const href = montarHref("https://exemplo.com/?nome={{nome}}", {
-      ...DADOS,
+      ...DATA,
       nome: "javascript:alert(1)",
     });
     expect(href).toBe("https://exemplo.com/?nome=javascript%3Aalert(1)");
@@ -186,145 +186,145 @@ describe("allowlist de esquema — a recusa na RENDERIZAÇÃO", () => {
   });
 });
 
-describe("telefone: o link só sai com `+` e dígitos", () => {
-  it("normaliza o que a pessoa digita e o que o banco guarda", () => {
+describe("phone: link contains only `+` and digits", () => {
+  it("normalizes human input and database storage", () => {
     expect(normalizarTelefoneParaTel("+55 (11) 99999-9999")).toBe("+5511999999999");
     expect(normalizarTelefoneParaTel("11 99999-9999")).toBe("11999999999");
     expect(normalizarTelefoneParaTel("+5511999999999")).toBe("+5511999999999");
   });
 
-  it("recusa o que não é telefone — e é isso que faz o botão sumir", () => {
+  it("rejects non-phone values, making button disappear", () => {
     expect(normalizarTelefoneParaTel("")).toBeNull();
     expect(normalizarTelefoneParaTel(null)).toBeNull();
-    expect(normalizarTelefoneParaTel("119")).toBeNull(); // curto demais para discar
+    expect(normalizarTelefoneParaTel("119")).toBeNull();
     expect(normalizarTelefoneParaTel("ramal 4021")).toBeNull();
   });
 
-  it("`tel:` sai com o número discável, sem espaço nem parêntese", () => {
-    expect(montarHref("tel:{{telefone}}", DADOS)).toBe("tel:+5511999999999");
-    // Sem código do país: o softphone brasileiro disca DDD + número.
+  it("`tel:` contains dialable number without spaces or parentheses", () => {
+    expect(montarHref("tel:{{telefone}}", DATA)).toBe("tel:+5511999999999");
+
     expect(montarHref("tel:{{telefone}}", { telefone: "(11) 99999-9999" })).toBe(
       "tel:11999999999",
     );
   });
 
-  it("`tel:` com ramal literal mantém os dígitos do modelo, na ordem", () => {
+  it("`tel:` with literal extension preserves template digit order", () => {
     expect(montarHref("tel:{{telefone}},ramal 4021", { telefone: "+5511999999999" })).toBe(
       "tel:+55119999999994021",
     );
   });
 
-  it("sem telefone, `tel:` não monta — e o botão não aparece", () => {
+  it("without phone, `tel:` is not built and button is absent", () => {
     expect(montarHref("tel:{{telefone}}", { telefone: null })).toBeNull();
     expect(
-      atalhosParaExibir([atalho({ icone: "telefone", url: "tel:{{telefone}}" })], {}),
+      atalhosParaExibir([shortcut({ icone: "telefone", url: "tel:{{telefone}}" })], {}),
     ).toEqual([]);
   });
 });
 
-describe("marcadores: sem dado o botão NÃO aparece", () => {
-  it("lista os marcadores do modelo, sem repetir e sem caixa", () => {
+describe("markers: without data the button does NOT appear", () => {
+  it("lists template markers without duplicates or case sensitivity", () => {
     expect(marcadoresDoModelo("https://x/?a={{ nome }}&b={{erp_id}}&c={{NOME}}")).toEqual([
       "nome",
       "erp_id",
     ]);
   });
 
-  it("resolve os marcadores fixos", () => {
-    expect(valorDoMarcador("nome", DADOS)).toBe("Maria Silva");
-    expect(valorDoMarcador("primeiro_nome", DADOS)).toBe("Maria");
-    expect(valorDoMarcador("email", DADOS)).toBe("maria@exemplo.com");
-    expect(valorDoMarcador("telefone", DADOS)).toBe("+5511999999999");
+  it("resolves fixed markers", () => {
+    expect(valorDoMarcador("nome", DATA)).toBe("Maria Silva");
+    expect(valorDoMarcador("primeiro_nome", DATA)).toBe("Maria");
+    expect(valorDoMarcador("email", DATA)).toBe("maria@exemplo.com");
+    expect(valorDoMarcador("telefone", DATA)).toBe("+5511999999999");
   });
 
-  it("`{{documento}}` cai no campo personalizado do contato (o banco só guarda hash)", () => {
-    expect(valorDoMarcador("documento", DADOS)).toBe("123.456.789-09");
+  it("`{{documento}}` falls back to contact custom field: database stores only hash", () => {
+    expect(valorDoMarcador("documento", DATA)).toBe("123.456.789-09");
     expect(valorDoMarcador("documento", { contato: { campos: { cnpj: "12.345.678/0001-90" } } })).toBe(
       "12.345.678/0001-90",
     );
     expect(valorDoMarcador("documento", {})).toBeNull();
   });
 
-  it("campo personalizado sem prefixo procura no NEGÓCIO antes do contato", () => {
-    expect(valorDoMarcador("erp_id", DADOS)).toBe("ERP-4471");
+  it("unprefixed custom field checks DEAL before contact", () => {
+    expect(valorDoMarcador("erp_id", DATA)).toBe("ERP-4471");
     expect(
       valorDoMarcador("codigo", {
         lead: { campos: { codigo: "do-negocio" } },
         contato: { campos: { codigo: "do-contato" } },
       }),
     ).toBe("do-negocio");
-    expect(valorDoMarcador("contact.codigo", DADOS)).toBeNull();
+    expect(valorDoMarcador("contact.codigo", DATA)).toBeNull();
   });
 
-  it("`{{lead.id}}` e `{{contact.id}}` resolvem", () => {
-    expect(valorDoMarcador("lead.id", DADOS)).toBe("lead-1");
-    expect(valorDoMarcador("contact.id", DADOS)).toBe("contato-1");
+  it("resolves `{{lead.id}}` and `{{contact.id}}`", () => {
+    expect(valorDoMarcador("lead.id", DATA)).toBe("lead-1");
+    expect(valorDoMarcador("contact.id", DATA)).toBe("contato-1");
   });
 
-  it("e-mail sem `@` e valor não textual contam como AUSENTES", () => {
+  it("email without `@` and non-text values count as MISSING", () => {
     expect(valorDoMarcador("email", { email: "maria.exemplo.com" })).toBeNull();
     expect(valorDoMarcador("erp_id", { lead: { campos: { erp_id: { a: 1 } } } })).toBeNull();
-    // Número entra como texto: código de ERP numérico é comum.
+
     expect(valorDoMarcador("erp_id", { lead: { campos: { erp_id: 4471 } } })).toBe("4471");
   });
 
-  it("UM marcador sem valor derruba o botão inteiro (nunca `{{...}}` cru)", () => {
-    const comFalta = atalhosParaExibir(
-      [atalho({ icone: "carrinho", url: "https://pedidos.exemplo.com/?c={{erp_id}}", rotulo: "Tirar pedido" })],
+  it("ONE missing marker hides entire button, never raw `{{...}}`", () => {
+    const withMissing = atalhosParaExibir(
+      [shortcut({ icone: "carrinho", url: "https://pedidos.exemplo.com/?c={{erp_id}}", rotulo: "Tirar pedido" })],
       { nome: "Maria" },
     );
-    expect(comFalta).toEqual([]);
+    expect(withMissing).toEqual([]);
 
     const href = montarHref("https://pedidos.exemplo.com/?c={{erp_id}}", { nome: "Maria" });
     expect(href).toBeNull();
   });
 
-  it("atalho SEM marcador aparece sempre — a URL fixa não depende de dado", () => {
-    const fixos = atalhosParaExibir(
-      [atalho({ rotulo: "Central do PABX", url: "https://pabx.exemplo.com/" })],
+  it("shortcut WITHOUT markers always appears: fixed URL needs no data", () => {
+    const fixed = atalhosParaExibir(
+      [shortcut({ rotulo: "Central do PABX", url: "https://pabx.exemplo.com/" })],
       {},
     );
-    expect(fixos).toHaveLength(1);
-    expect(fixos[0]?.href).toBe("https://pabx.exemplo.com/");
-    expect(fixos[0]?.externo).toBe(true);
+    expect(fixed).toHaveLength(1);
+    expect(fixed[0]?.href).toBe("https://pabx.exemplo.com/");
+    expect(fixed[0]?.externo).toBe(true);
   });
 });
 
-describe("os três botões de exemplo da issue", () => {
-  const CONFIGURADOS: AtalhoDoCard[] = [
+describe("three example buttons from the issue", () => {
+  const CONFIGURED: AtalhoDoCard[] = [
     { rotulo: "Turn on", icone: "telefone", url: "tel:{{telefone}}" },
     { rotulo: "Tirar pedido", icone: "carrinho", url: "https://pedidos.exemplo.com/?cliente={{erp_id}}" },
     { rotulo: "Segunda via", icone: "boleto", url: "https://financeiro.exemplo.com/boleto?doc={{documento}}&email={{email}}" },
   ];
 
-  it("desenha os três, com o href montado dado a dado", () => {
-    const visiveis = atalhosParaExibir(CONFIGURADOS, DADOS);
-    expect(visiveis.map((a) => a.rotulo)).toEqual(["Turn on", "Tirar pedido", "Segunda via"]);
-    expect(visiveis.map((a) => a.href)).toEqual([
+  it("renders all three with href assembled field by field", () => {
+    const visibleItems = atalhosParaExibir(CONFIGURED, DATA);
+    expect(visibleItems.map((a) => a.rotulo)).toEqual(["Turn on", "Tirar pedido", "Segunda via"]);
+    expect(visibleItems.map((a) => a.href)).toEqual([
       "tel:+5511999999999",
       "https://pedidos.exemplo.com/?cliente=ERP-4471",
       "https://financeiro.exemplo.com/boleto?doc=123.456.789-09&email=maria%40exemplo.com",
     ]);
-    // `tel:` não abre aba; os dois `https` abrem em aba nova.
-    expect(visiveis.map((a) => a.externo)).toEqual([false, true, true]);
+
+    expect(visibleItems.map((a) => a.externo)).toEqual([false, true, true]);
   });
 
-  it("some SÓ o botão cujo dado falta — os outros continuam", () => {
-    const semDocumento = atalhosParaExibir(CONFIGURADOS, {
+  it("hides ONLY button with missing data: others remain", () => {
+    const withoutDocument = atalhosParaExibir(CONFIGURED, {
       telefone: "+5511999999999",
       email: "maria@exemplo.com",
       lead: { campos: { erp_id: "ERP-4471" } },
     });
-    expect(semDocumento.map((a) => a.rotulo)).toEqual(["Turn on", "Tirar pedido"]);
+    expect(withoutDocument.map((a) => a.rotulo)).toEqual(["Turn on", "Tirar pedido"]);
   });
 
-  it("sem nenhum dos três dados, a faixa inteira desaparece", () => {
-    expect(atalhosParaExibir(CONFIGURADOS, {})).toEqual([]);
+  it("without all three data items, entire strip disappears", () => {
+    expect(atalhosParaExibir(CONFIGURED, {})).toEqual([]);
   });
 });
 
-describe("leitura do jsonb — cadastro sujo não derruba o resto", () => {
-  it("`atalhosDoFunil` devolve o que tem forma de atalho e descarta o resto", () => {
+describe("jsonb read — dirty records do not break the rest", () => {
+  it("`atalhosDoFunil` returns shortcut-shaped entries and discards others", () => {
     const settings = {
       atalhos: [
         { rotulo: "Turn on", icone: "telefone", url: "tel:{{telefone}}" },
@@ -339,51 +339,51 @@ describe("leitura do jsonb — cadastro sujo não derruba o resto", () => {
     ]);
   });
 
-  it("modelo INVÁLIDO sobrevive à leitura — o editor precisa vê-lo para consertar", () => {
-    const lidos = atalhosDoFunil({
+  it("INVALID template survives read so editor can repair it", () => {
+    const readItems = atalhosDoFunil({
       atalhos: [{ rotulo: "Quebrado", icone: "link", url: "javascript:alert(1)" }],
     });
-    expect(lidos).toHaveLength(1);
-    expect(atalhosParaExibir(lidos, DADOS)).toEqual([]);
+    expect(readItems).toHaveLength(1);
+    expect(atalhosParaExibir(readItems, DATA)).toEqual([]);
   });
 
-  it("settings sem a chave, ou com lixo, devolve lista vazia", () => {
+  it("missing settings key or garbage returns empty list", () => {
     expect(atalhosDoFunil(null)).toEqual([]);
     expect(atalhosDoFunil({})).toEqual([]);
     expect(atalhosDoFunil({ atalhos: "não é lista" })).toEqual([]);
-    expect(atalhosParaExibir(undefined, DADOS)).toEqual([]);
+    expect(atalhosParaExibir(undefined, DATA)).toEqual([]);
   });
 
-  it("o teto de seis vale na leitura também", () => {
-    const oito = Array.from({ length: 8 }, (_, i) => ({
+  it("six-shortcut cap also applies to reads", () => {
+    const eight = Array.from({ length: 8 }, (_, i) => ({
       rotulo: `A${i}`,
       icone: "link" as const,
       url: `https://exemplo.com/${i}`,
     }));
-    expect(atalhosDoFunil({ atalhos: oito })).toHaveLength(6);
+    expect(atalhosDoFunil({ atalhos: eight })).toHaveLength(6);
   });
 });
 
-describe("discagem sem o código do país (#3487, 2ª fatia)", () => {
+describe("dialing without country code (#3487, second slice)", () => {
   const BR = { telefone: "+55 11 98888-7777" };
-  const LIGAR = { rotulo: "Turn on", icone: "telefone" as const, url: "tel:{{telefone}}" };
+  const ENABLE = { rotulo: "Turn on", icone: "telefone" as const, url: "tel:{{telefone}}" };
 
-  it("`sem_pais` tira o 55 e o `+`: é a forma que o PABX disca", () => {
+  it("`sem_pais` removes 55 and `+`: PBX dialing format", () => {
     expect(montarHref("tel:{{telefone}}", BR, { discagem: "sem_pais" })).toBe("tel:11988887777");
   });
 
-  it("`completo` continua o padrão — quem já disca internacional não muda de comportamento", () => {
+  it("`completo` remains default: existing international dialing behavior unchanged", () => {
     expect(montarHref("tel:{{telefone}}", BR)).toBe("tel:+5511988887777");
     expect(montarHref("tel:{{telefone}}", BR, { discagem: "completo" })).toBe("tel:+5511988887777");
   });
 
-  it("o `55` escrito à mão no modelo também sai — a opção vence o texto", () => {
+  it("literal `55` in template is also removed: option overrides text", () => {
     expect(
       montarHref("tel:+55{{telefone}}", { telefone: "11988887777" }, { discagem: "sem_pais" }),
     ).toBe("tel:11988887777");
   });
 
-  it("fixo de 12 dígitos perde o país; número sem `+` também é reduzido", () => {
+  it("12-digit landline loses country code; number without `+` also reduced", () => {
     expect(montarHref("tel:{{telefone}}", { telefone: "+55 11 3333-4444" }, { discagem: "sem_pais" })).toBe(
       "tel:1133334444",
     );
@@ -392,42 +392,42 @@ describe("discagem sem o código do país (#3487, 2ª fatia)", () => {
     );
   });
 
-  it("não inventa regra para o que não é brasileiro", () => {
-    // `+1 415…` não começa com 55: fica inteiro. E um `55` no meio não é país.
+  it("does not invent rules for non-Brazilian numbers", () => {
+
     expect(montarHref("tel:{{telefone}}", { telefone: "+1 415 555 2671" }, { discagem: "sem_pais" })).toBe(
       "tel:14155552671",
     );
   });
 
-  it("`55` com DDD inválido depois não é cortado — só corta o que tem cara de país", () => {
-    // `55` + `09` não é DDD brasileiro (começa em 1); cortar ali inventaria um
-    // número. Mesma prudência de `phoneLookupVariants` com o nono dígito.
+  it("does not cut `55` followed by invalid area code: only country-shaped prefixes", () => {
+
+
     expect(montarHref("tel:{{telefone}}", { telefone: "+55 09 9999-9999" }, { discagem: "sem_pais" })).toBe(
       "tel:550999999999",
     );
   });
 
-  it("a faixa passa a opção adiante — e sem telefone o botão continua não aparecendo", () => {
-    const visiveis = atalhosParaExibir([{ ...LIGAR, discagem: "sem_pais" }], BR);
-    expect(visiveis.map((a) => a.href)).toEqual(["tel:11988887777"]);
-    expect(visiveis[0]?.externo).toBe(false);
-    expect(atalhosParaExibir([{ ...LIGAR, discagem: "sem_pais" }], {})).toEqual([]);
+  it("strip forwards option; without phone button remains absent", () => {
+    const visibleItems = atalhosParaExibir([{ ...ENABLE, discagem: "sem_pais" }], BR);
+    expect(visibleItems.map((a) => a.href)).toEqual(["tel:11988887777"]);
+    expect(visibleItems[0]?.externo).toBe(false);
+    expect(atalhosParaExibir([{ ...ENABLE, discagem: "sem_pais" }], {})).toEqual([]);
   });
 
-  it("o cadastro aceita a opção e recusa valor fora da lista", () => {
-    expect(pipelineConfigPatchSchema.safeParse({ atalhos: [{ ...LIGAR, discagem: "sem_pais" }] }).success).toBe(
+  it("registration accepts option and rejects unlisted value", () => {
+    expect(pipelineConfigPatchSchema.safeParse({ atalhos: [{ ...ENABLE, discagem: "sem_pais" }] }).success).toBe(
       true,
     );
-    expect(pipelineConfigPatchSchema.safeParse({ atalhos: [LIGAR] }).success).toBe(true);
-    expect(pipelineConfigPatchSchema.safeParse({ atalhos: [{ ...LIGAR, discagem: "sem_ddi" }] }).success).toBe(
+    expect(pipelineConfigPatchSchema.safeParse({ atalhos: [ENABLE] }).success).toBe(true);
+    expect(pipelineConfigPatchSchema.safeParse({ atalhos: [{ ...ENABLE, discagem: "sem_ddi" }] }).success).toBe(
       false,
     );
   });
 
-  it("a opção sobrevive à leitura do jsonb; valor desconhecido não vira campo", () => {
-    const [comOpcao] = atalhosDoFunil({ atalhos: [{ ...LIGAR, discagem: "sem_pais" }] });
-    expect(comOpcao).toEqual({ ...LIGAR, discagem: "sem_pais" });
-    expect(atalhosDoFunil({ atalhos: [LIGAR] })[0]).toEqual(LIGAR);
-    expect(atalhosDoFunil({ atalhos: [{ ...LIGAR, discagem: "xx" }] })[0]).toEqual(LIGAR);
+  it("option survives jsonb read; unknown value does not become field", () => {
+    const [withOption] = atalhosDoFunil({ atalhos: [{ ...ENABLE, discagem: "sem_pais" }] });
+    expect(withOption).toEqual({ ...ENABLE, discagem: "sem_pais" });
+    expect(atalhosDoFunil({ atalhos: [ENABLE] })[0]).toEqual(ENABLE);
+    expect(atalhosDoFunil({ atalhos: [{ ...ENABLE, discagem: "xx" }] })[0]).toEqual(ENABLE);
   });
 });

@@ -32,8 +32,8 @@ beforeEach(() => {
   mock.salvarRegras.mockResolvedValue({ ok: true });
   mock.criarAcao.mockResolvedValue({ ok: true, dados: { id: "555", nome: "Novo lead #abcde" } });
 });
-describe("formulários de conversão", () => {
-  it("a captura Google salva destino e referência na plataforma certa", async () => {
+describe("conversion forms", () => {
+  it("Google capture saves destination and reference on the right platform", async () => {
     render(
       <FormularioDeCapturaDeUtm
         plataforma="google"
@@ -58,7 +58,7 @@ describe("formulários de conversão", () => {
     );
     expect(screen.getByText(/The site button needs to pass along gclid, gbraid, or wbraid received on the page\./)).toBeTruthy();
   });
-  it("a conexão salva venda sem valor, categoria e telefone criptografado", async () => {
+  it("connection saves worthless sale, category and encrypted phone", async () => {
     render(
       <FormularioDeConversoesGoogle
         estado={{
@@ -91,12 +91,12 @@ describe("formulários de conversão", () => {
         }),
       ),
     );
-    // Sem developer token, "Criar no Google" aparece mas desligado — o ID segue colável.
+
     expect(
       (screen.getByRole("button", { name: "Create in Google" }) as HTMLButtonElement).disabled,
     ).toBe(true);
   });
-  it("as regras por etapa ligam o recomendado, criam a ação no Google e salvam a lista inteira", async () => {
+  it("step rules turn on recommended, create the action in Google and save the entire list", async () => {
     render(
       <RegrasDeConversaoGoogle
         etapas={[
@@ -127,8 +127,8 @@ describe("formulários de conversão", () => {
     expect(screen.getByTestId("etapas-enviando").textContent).toContain("0 of 3");
     fireEvent.click(screen.getByRole("button", { name: "Use the recommended setup" }));
     expect(screen.getByTestId("etapas-enviando").textContent).toContain("2 of 3");
-    const criar = screen.getAllByRole("button", { name: "Create in Google" });
-    fireEvent.click(criar[0]!);
+    const create = screen.getAllByRole("button", { name: "Create in Google" });
+    fireEvent.click(create[0]!);
     await waitFor(() =>
       expect(mock.criarAcao).toHaveBeenCalledWith({
         nome: "New lead",
@@ -144,24 +144,24 @@ describe("formulários de conversão", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Save rules" }));
     await waitFor(() => expect(mock.salvarRegras).toHaveBeenCalledOnce());
-    const enviadas = mock.salvarRegras.mock.calls[0]![0] as Array<Record<string, unknown>>;
-    expect(enviadas).toHaveLength(3);
-    expect(enviadas[0]).toMatchObject({
+    const sent = mock.salvarRegras.mock.calls[0]![0] as Array<Record<string, unknown>>;
+    expect(sent).toHaveLength(3);
+    expect(sent[0]).toMatchObject({
       enabled: true,
       google_action_id: "555",
       category: "CONTACT",
     });
-    expect(enviadas[1]).toMatchObject({
+    expect(sent[1]).toMatchObject({
       enabled: true,
       google_action_id: "42",
       category: "QUALIFIED_LEAD",
       label: "Qualified lead",
     });
-    expect(enviadas[2]).toMatchObject({ enabled: false });
+    expect(sent[2]).toMatchObject({ enabled: false });
   });
 });
 
-it("só gera o script com captura ativa salva, sem credenciais", () => {
+it("only generates the script with active capture saved, without credentials", () => {
   const { rerender } = render(
     <ScriptDoSite slug="loja" google={null} meta={null} idioma="en" />,
   );

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const SESSAO = {
+const SESSION = {
   id: "sess-1",
   organization_id: "org-1",
   waha_session_name: "default",
@@ -10,16 +10,16 @@ const SESSAO = {
   warmup_started_at: null,
 };
 
-const arquivados: Record<string, unknown>[] = [];
+const archived: Record<string, unknown>[] = [];
 const despachados: unknown[] = [];
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => ({
-      // A rota lê o id da linha arquivada (`insert().select("id")`) e depois grava
-      // o desfecho nela (`update().eq("id", …)`) — ver `lib/waha/desfecho-do-webhook.ts`.
-      insert: (linha: Record<string, unknown>) => {
-        arquivados.push(linha);
+
+
+      insert: (row: Record<string, unknown>) => {
+        archived.push(row);
         return { select: () => ({ maybeSingle: async () => ({ data: { id: "log-1" }, error: null }) }) };
       },
       update: () => ({ eq: async () => ({ error: null }) }),
@@ -30,7 +30,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 vi.mock("@/lib/channels/archived", () => ({
   ARCHIVED_AT: "archived_at",
-  queryTolerantToMissingArchived: async () => ({ data: SESSAO, error: null }),
+  queryTolerantToMissingArchived: async () => ({ data: SESSION, error: null }),
 }));
 
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
@@ -41,7 +41,7 @@ vi.mock("@/lib/waha/webhook-auth", () => ({
 
 vi.mock("@/lib/waha/ingest", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  dispatchWahaEvent: async (_a: unknown, _s: unknown, envelope: unknown) => {
+  dispatchWahaEvent: async (_a: unknown, s: unknown, envelope: unknown) => {
     despachados.push(envelope);
   },
 }));
@@ -51,7 +51,7 @@ import { parseChatId } from "@/lib/waha/ingest";
 import { POST } from "@/app/api/v1/webhooks/waha/route";
 import { limparMemoriaDeSessoes } from "@/lib/waha/sessao-do-webhook";
 
-// A sessão `default` é reutilizada entre casos.
+
 beforeEach(() => limparMemoriaDeSessoes());
 
 const REAL = {
@@ -79,152 +79,152 @@ const REAL = {
   },
 };
 
-const lerEnvelopeWaha = (rawBody: string) => {
+const readEnvelopeWaha = (rawBody: string) => {
   const r = lerRoteamentoWaha(rawBody);
   return r.ok ? conferirContratoWaha(r.envelope) : r;
 };
 
-const pedido = (corpo: unknown) =>
+const order = (body: unknown) =>
   ({
-    text: async () => (typeof corpo === "string" ? corpo : JSON.stringify(corpo)),
+    text: async () => (typeof body === "string" ? body : JSON.stringify(body)),
     headers: new Headers({ "x-webhook-hmac": "sha512=abc" }),
   }) as never;
 
-describe("o payload real atravessa inteiro", () => {
-  it("aceita o evento de produção e devolve o MESMO objeto que o cast devolvia", () => {
-    const cru = JSON.stringify(REAL);
-    const r = lerEnvelopeWaha(cru);
+describe("the actual payload goes through integer", () => {
+  it("accepts the production event and returns the SAME object that the cast returned", () => {
+    const raw = JSON.stringify(REAL);
+    const r = readEnvelopeWaha(raw);
 
     expect(r.ok).toBe(true);
-    // Nada de `toMatchObject`: o que se quer provar é que nada SUMIU.
-    expect(r.ok && r.envelope).toEqual(JSON.parse(cru));
+
+    expect(r.ok && r.envelope).toEqual(JSON.parse(raw));
   });
 
-  it("campo que ninguém catalogou passa intacto — é o risco desta issue", () => {
-    // Um `.strict()` aqui transformaria um campo novo do provider em mensagem
-    // descartada. O schema é loose exatamente para isso não acontecer.
-    const comNovidade = {
+  it("field that no one cataloged passes intact — this is the risk of this issue", () => {
+
+
+    const withNovelty = {
       ...REAL,
       campoDoFuturo: { qualquer: [1, 2, 3] },
       payload: { ...REAL.payload, replyTo: "abc", _data: { ...REAL.payload._data, novo: true } },
     };
-    const r = lerEnvelopeWaha(JSON.stringify(comNovidade));
+    const r = readEnvelopeWaha(JSON.stringify(withNovelty));
 
     expect(r.ok).toBe(true);
-    expect(r.ok && r.envelope).toEqual(comNovidade);
+    expect(r.ok && r.envelope).toEqual(withNovelty);
   });
 
-  it("`null` é ausência, não erro — é como todo provider diz 'não tenho'", () => {
-    const r = lerEnvelopeWaha(
+  it("`null` is absence, not error — it's like every provider says 'I don't have it'", () => {
+    const r = readEnvelopeWaha(
       JSON.stringify({ event: "message", session: "default", payload: { id: "x", body: null, to: null, media: null } }),
     );
     expect(r.ok).toBe(true);
   });
 
-  it("evento sem payload nenhum continua passando (ack, status, presença)", () => {
-    expect(lerEnvelopeWaha(JSON.stringify({ event: "session.status", session: "default" })).ok).toBe(true);
+  it("event without any payload continues to pass (ack, status, presence)", () => {
+    expect(readEnvelopeWaha(JSON.stringify({ event: "session.status", session: "default" })).ok).toBe(true);
   });
 });
 
-describe("o payload fora do contrato é recusado, e o campo é nomeado", () => {
-  const recusa = (payload: Record<string, unknown>): string[] => {
-    const r = lerEnvelopeWaha(JSON.stringify({ event: "message", session: "default", payload }));
+describe("the payload outside the contract is rejected, and the field is named", () => {
+  const refusal = (payload: Record<string, unknown>): string[] => {
+    const r = readEnvelopeWaha(JSON.stringify({ event: "message", session: "default", payload }));
     if (r.ok) throw new Error("o schema ACEITOU um payload que devia recusar");
     expect(r.motivo).toBe("contrato_violado");
     return [...r.campos].sort();
   };
 
-  it("`from` não-string — o campo que fazia a ingestão estourar", () => {
-    expect(recusa({ id: "x", from: 5 })).toEqual(["payload.from"]);
+  it("`from` non-string — the field that caused the intake to overflow", () => {
+    expect(refusal({ id: "x", from: 5 })).toEqual(["payload.from"]);
   });
 
-  it("sem o contrato, esse mesmo valor LANÇAVA lá dentro", () => {
-    // É o mecanismo inteiro do defeito: `parseChatId` chama `.endsWith`, o
-    // `try/catch` da rota engolia a exceção, e a resposta era 200.
+  it("without the contract, that same value would be THROWN in there", () => {
+
+
     expect(() => parseChatId(5 as unknown as string)).toThrow(TypeError);
   });
 
-  it("nomeia TODOS os campos recusados, não só o primeiro", () => {
-    expect(recusa({ id: "x", from: 2, timestamp: "agora", body: 7 })).toEqual([
+  it("names ALL rejected fields, not just the first", () => {
+    expect(refusal({ id: "x", from: 2, timestamp: "agora", body: 7 })).toEqual([
       "payload.body",
       "payload.from",
       "payload.timestamp",
     ]);
   });
 
-  it("o estágio 1 recusa o que ele mesmo lê — a sessão e o id que vão para o arquivo", () => {
-    // Estes dois não podem esperar pelo estágio 2: um resolve a organização, o
-    // outro é coluna do próprio arquivo.
+  it("stage 1 refuses what it reads itself — the session and id that go to the file", () => {
+
+
     const r = lerRoteamentoWaha(JSON.stringify({ session: 1, payload: { id: 2 } }));
     if (r.ok) throw new Error("o estágio de roteamento ACEITOU o que devia recusar");
     expect([...r.campos].sort()).toEqual(["payload.id", "session"]);
   });
 
-  it("recusa dentro de `_data.key`, onde mora o telefone do cliente", () => {
-    expect(recusa({ _data: { key: { remoteJidAlt: 55 } } })).toEqual(["payload._data.key.remoteJidAlt"]);
+  it("refusal within `_data.key`, where the customer's phone number lives", () => {
+    expect(refusal({ _data: { key: { remoteJidAlt: 55 } } })).toEqual(["payload._data.key.remoteJidAlt"]);
   });
 
-  it("corpo que nem é objeto não vira envelope vazio", () => {
-    expect(lerEnvelopeWaha('"sou uma string"').ok).toBe(false);
-    expect(lerEnvelopeWaha("[1,2,3]").ok).toBe(false);
+  it("body that is not even an object does not become an empty envelope", () => {
+    expect(readEnvelopeWaha('"sou uma string"').ok).toBe(false);
+    expect(readEnvelopeWaha("[1,2,3]").ok).toBe(false);
   });
 
-  it("json quebrado é motivo PRÓPRIO — o corpo é outra coisa que o formato", () => {
-    const r = lerEnvelopeWaha("{nao é json");
+  it("broken json is its own reason — the body is something other than the format", () => {
+    const r = readEnvelopeWaha("{nao é json");
     expect(r).toMatchObject({ ok: false, motivo: "json_invalido", campos: [] });
   });
 
-  it("a recusa carrega o CAMINHO e nunca o valor — que é dado de cliente", () => {
-    // O valor aqui tem 20 mil caracteres e é um telefone repetido. Se ele
-    // vazasse para `campos`, iria parar no log e no corpo da resposta.
+  it("refusal carries the WAY and never the value — which is given to the customer", () => {
+
+
     const enorme = "5531988887777".repeat(1500);
-    expect(recusa({ id: "x", timestamp: enorme })).toEqual(["payload.timestamp"]);
+    expect(refusal({ id: "x", timestamp: enorme })).toEqual(["payload.timestamp"]);
   });
 });
 
-describe("a rota — o desfecho que o provider enxerga", () => {
-  it("payload real: 200, e o dispatch recebe o envelope inteiro", async () => {
+describe("the route — the outcome that the provider sees", () => {
+  it("actual payload: 200, and dispatch receives the entire envelope", async () => {
     despachados.length = 0;
-    const res = await POST(pedido(REAL));
+    const response = await POST(order(REAL));
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(despachados).toHaveLength(1);
     expect(despachados[0]).toEqual(REAL);
   });
 
-  it("`from` não-string: 400 com o campo, e NADA chega ao dispatch", async () => {
-    // Este era o 200 mudo: a exceção estourava dentro do dispatch, o `catch` da
-    // rota a engolia, e o provider riscava o evento da fila.
-    despachados.length = 0;
-    arquivados.length = 0;
-    const res = await POST(pedido({ event: "message", session: "default", payload: { id: "x", from: 5 } }));
+  it("`from` non-string: 400 with the field, and NOTHING reaches dispatch", async () => {
 
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({
+
+    despachados.length = 0;
+    archived.length = 0;
+    const response = await POST(order({ event: "message", session: "default", payload: { id: "x", from: 5 } }));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
       error: { code: "validation_failed", details: { campos: ["payload.from"] } },
     });
     expect(despachados).toHaveLength(0);
   });
 
-  it("o corpo cru é ARQUIVADO mesmo quando o contrato reprova — é o AC do PRD §3.3", async () => {
+  it("the raw body is ARCHIVED even when the contract fails — it is the PRD §3.3 AC", async () => {
     despachados.length = 0;
-    arquivados.length = 0;
-    const corpo = { event: "message", session: "default", payload: { id: "wamid.X", from: 5 } };
+    archived.length = 0;
+    const body = { event: "message", session: "default", payload: { id: "wamid.X", from: 5 } };
 
-    const res = await POST(pedido(corpo));
+    const response = await POST(order(body));
 
-    expect(res.status).toBe(400);
-    expect(arquivados, "o corpo cru se perdeu — a evidência do formato novo sumiu").toHaveLength(1);
-    expect(arquivados[0]).toMatchObject({
-      raw_body: JSON.stringify(corpo),
+    expect(response.status).toBe(400);
+    expect(archived, "o corpo cru se perdeu — a evidência do formato novo sumiu").toHaveLength(1);
+    expect(archived[0]).toMatchObject({
+      raw_body: JSON.stringify(body),
       event_type: "message",
       external_id: "wamid.X",
     });
   });
 
-  it("json quebrado segue devolvendo o mesmo 400 de sempre", async () => {
-    const res = await POST(pedido("{nao é json"));
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: { code: "invalid_request", message: "invalid_json" } });
+  it("broken json still returns the same 400 as always", async () => {
+    const response = await POST(order("{nao é json"));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: "invalid_request", message: "invalid_json" } });
   });
 });

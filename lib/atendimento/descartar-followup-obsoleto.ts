@@ -4,10 +4,7 @@ import type { Logger } from "@/lib/agent-engine/obs/logger";
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
 import { cancelJob, type JobRow } from "@/lib/agent-engine/queue/queue";
 
-/**
- * Descartar o turno não cancela a inscrição: pause/cancel continuam sendo
- * decisões do fluxo.
- */
+
 export async function descartarFollowupObsoleto(
   pool: Pool,
   job: JobRow,
@@ -32,7 +29,7 @@ export async function descartarFollowupObsoleto(
       );
       await cancelJob(tx, job.id, workerId, "service_boundary_stale", claim.acquired_at);
     } else {
-      // Não registra descarte nem altera o lease que já pertence a outro ciclo.
+
       log.warn("followup_stale_discard_lease_changed", {
         job_id: job.id, organization_id: job.organization_id, kind: job.kind,
       });

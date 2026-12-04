@@ -16,13 +16,13 @@ vi.mock("@/lib/auth/cron-auth", () => ({ autorizaCron: () => true }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      h.reqs.push(`from:${tabela}`);
-      return encadeavel();
+    from: (table: string) => {
+      h.reqs.push(`from:${table}`);
+      return chainable();
     },
-    rpc: (nome: string) => {
-      h.reqs.push(`rpc:${nome}`);
-      return encadeavel();
+    rpc: (name: string) => {
+      h.reqs.push(`rpc:${name}`);
+      return chainable();
     },
   }),
 }));
@@ -47,11 +47,11 @@ vi.mock("@/lib/agenda/google/membros", () => ({ apenasDeMembrosAtivos: async () 
 vi.mock("@/lib/agenda/google/candidates", () => ({ googlePushCandidates: h.candidatos }));
 vi.mock("@/lib/agenda/google/sync-executor", () => ({ reconcileAppointment: vi.fn() }));
 
-/** Cliente supabase-js de mentira: toda cadeia resolve vazia e NÃO faz rede. */
-function encadeavel(): unknown {
-  const alvo: Record<string, unknown> = {};
-  const proxy: unknown = new Proxy(alvo, {
-    get(_t, prop: string) {
+
+function chainable(): unknown {
+  const target: Record<string, unknown> = {};
+  const proxy: unknown = new Proxy(target, {
+    get(t, prop: string) {
       if (prop === "then")
         return (resolve: (v: unknown) => unknown) =>
           resolve({ data: [], error: null, count: 0, status: 200, statusText: "OK" });
@@ -62,38 +62,38 @@ function encadeavel(): unknown {
   return proxy;
 }
 
-interface Caso {
+interface Case {
   rota: string;
-  /** Quantas vezes o trabalho da rota foi chamado (lado do "recurso ligado"). */
+
   trabalho: () => number;
-  /** Requisições ao Supabase no caminho normal — o lado do "recurso ligado". */
+
   exigeBanco: boolean;
-  /** O que só existe no caminho normal, para o controle positivo de cada rota. */
+
   provaDoCaminhoNormal: () => number;
 }
 
-const CASOS: Caso[] = [
+const CASES: Case[] = [
   {
     rota: "prospecting",
     trabalho: () => h.tickProspecting.mock.calls.length,
     exigeBanco: false,
-    // A rodada da prospecção fala com o Postgres direto (pool), não com o
-    // PostgREST: o trabalho é a prova de que ela rodou.
+
+
     provaDoCaminhoNormal: () => h.tickProspecting.mock.calls.length,
   },
   {
     rota: "campaign-worker",
     trabalho: () => h.rodadaDeCampanha.mock.calls.length,
     exigeBanco: false,
-    // O trabalho é dublado: quem prova o caminho normal é a chamada dele.
+
     provaDoCaminhoNormal: () => h.rodadaDeCampanha.mock.calls.length,
   },
   {
     rota: "historico-import",
     trabalho: () => h.rodadaDeHistorico.mock.calls.length,
     exigeBanco: true,
-    // Sem importação `rodando` o trabalho não roda — quem prova o caminho
-    // normal é a LEITURA da fila, que é o que o portão economiza.
+
+
     provaDoCaminhoNormal: () => h.reqs.length,
   },
   {
@@ -111,25 +111,25 @@ const CASOS: Caso[] = [
   {
     rota: "routing-worker",
     trabalho: () => h.routing.mock.calls.length,
-    // O trabalho é dublado: `runRoutingWorker` É a fronteira do PostgREST, então
-    // quem prova o caminho normal é a chamada dele (a mesma régua da campanha).
+
+
     exigeBanco: false,
     provaDoCaminhoNormal: () => h.routing.mock.calls.length,
   },
 ];
 
-async function chamar(rota: string): Promise<{ status: number; body: { data?: { pulado?: string } } }> {
-  const mod = (await import(`@/app/api/v1/cron/${rota}/route`)) as {
+async function call(route: string): Promise<{ status: number; body: { data?: { pulado?: string } } }> {
+  const mod = (await import(`@/app/api/v1/cron/${route}/route`)) as {
     GET: (r: NextRequest) => Promise<Response>;
   };
-  const res = await mod.GET(new NextRequest(`http://localhost/api/v1/cron/${rota}`));
-  return { status: res.status, body: (await res.json()) as { data?: { pulado?: string } } };
+  const response = await mod.GET(new NextRequest(`http://localhost/api/v1/cron/${route}`));
+  return { status: response.status, body: (await response.json()) as { data?: { pulado?: string } } };
 }
 
-const todos = (valor: boolean) =>
-  Object.fromEntries(RECURSOS_DO_CRON.map((r) => [r, valor])) as Record<RecursoDoCron, boolean>;
-const TODOS_DESLIGADOS = todos(false);
-const TODOS_LIGADOS = todos(true);
+const all = (value: boolean) =>
+  Object.fromEntries(RECURSOS_DO_CRON.map((r) => [r, value])) as Record<RecursoDoCron, boolean>;
+const ALL_TURNED_OFF = all(false);
+const ALL_LINKED = all(true);
 
 beforeEach(() => {
   h.reqs = [];
@@ -141,43 +141,43 @@ afterEach(() => {
   esquecerRetrato();
 });
 
-describe.each(CASOS)("cron $rota", ({ rota, trabalho, exigeBanco, provaDoCaminhoNormal }) => {
-  it("recurso desligado: sai cedo, sem tocar o Supabase e sem rodar o trabalho", async () => {
-    semearRetrato(TODOS_DESLIGADOS);
-    const res = await chamar(rota);
+describe.each(CASES)("cron $route", ({ rota: route, trabalho: work, exigeBanco: requiresDatabase, provaDoCaminhoNormal: proofPathNormal }) => {
+  it("feature off: exits early, without touching Supabase and without running the job", async () => {
+    semearRetrato(ALL_TURNED_OFF);
+    const response = await call(route);
 
-    expect(res.status).toBe(200);
-    expect(res.body.data?.pulado).toBe("recurso_ocioso");
+    expect(response.status).toBe(200);
+    expect(response.body.data?.pulado).toBe("recurso_ocioso");
     expect(h.reqs).toEqual([]);
-    expect(trabalho()).toBe(0);
+    expect(work()).toBe(0);
   });
 
-  it("recurso ligado: o cron continua rodando (controle positivo)", async () => {
-    semearRetrato(TODOS_LIGADOS);
-    const res = await chamar(rota);
+  it("feature on: cron keeps running (positive control)", async () => {
+    semearRetrato(ALL_LINKED);
+    const response = await call(route);
 
-    expect(res.status).toBe(200);
-    expect(res.body.data?.pulado).toBeUndefined();
-    expect(provaDoCaminhoNormal()).toBeGreaterThan(0);
-    if (exigeBanco) expect(h.reqs.length).toBeGreaterThan(0);
+    expect(response.status).toBe(200);
+    expect(response.body.data?.pulado).toBeUndefined();
+    expect(proofPathNormal()).toBeGreaterThan(0);
+    if (requiresDatabase) expect(h.reqs.length).toBeGreaterThan(0);
   });
 });
 
-describe("cron agenda-google-push: o portão é o da rota, não o da conexão saudável", () => {
-  it("sem conexão saudável, mas com compromisso a empurrar: o push RODA", async () => {
-    semearRetrato({ ...TODOS_DESLIGADOS, agenda_google_push: true });
-    const res = await chamar("agenda-google-push");
+describe("cron agenda-google-push: the gate is the one for the route, not the one for the healthy connection", () => {
+  it("without a healthy connection, but with a commitment to push: the push RODA", async () => {
+    semearRetrato({ ...ALL_TURNED_OFF, agenda_google_push: true });
+    const response = await call("agenda-google-push");
 
-    expect(res.status).toBe(200);
-    expect(res.body.data?.pulado).toBeUndefined();
+    expect(response.status).toBe(200);
+    expect(response.body.data?.pulado).toBeUndefined();
     expect(h.candidatos).toHaveBeenCalledOnce();
   });
 
-  it("com conexão saudável, mas sem compromisso a empurrar: o push sai cedo", async () => {
-    semearRetrato({ ...TODOS_LIGADOS, agenda_google_push: false });
-    const res = await chamar("agenda-google-push");
+  it("with a healthy connection, but no commitment to push: the push comes out early", async () => {
+    semearRetrato({ ...ALL_LINKED, agenda_google_push: false });
+    const response = await call("agenda-google-push");
 
-    expect(res.body.data?.pulado).toBe("recurso_ocioso");
+    expect(response.body.data?.pulado).toBe("recurso_ocioso");
     expect(h.candidatos).not.toHaveBeenCalled();
   });
 });

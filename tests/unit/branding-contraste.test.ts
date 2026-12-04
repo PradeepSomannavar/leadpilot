@@ -26,11 +26,11 @@ import type { Regua, TemaDaRegua } from "@/lib/branding/contraste";
 import { deltaEOklab, hexParaOklch, rampaDeSemente } from "@/lib/branding/rampa";
 import type { Rampa } from "@/lib/branding/rampa";
 
-const RAIZ = process.cwd();
-const CSS = fs.readFileSync(path.join(RAIZ, "app/globals.css"), "utf8");
-const REGUA: Regua = extrairRegua(CSS);
+const ROOT = process.cwd();
+const CSS = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
+const RULE: Regua = extrairRegua(CSS);
 
-const rampaChapada = (hex: string): Rampa =>
+const rampFlat = (hex: string): Rampa =>
   Array.from({ length: 11 }, () => hex) as unknown as Rampa;
 
 const FIXTURE = [
@@ -38,41 +38,41 @@ const FIXTURE = [
   "#2563eb", "#14b8a6", "#4b0082", "#e11d48", "#7c3aed", "#1a1f36", "#fafafa", "#506d48",
 ] as const;
 
-describe("extrairRegua — os pares saem do globals.css, nunca de lista à mão", () => {
-  it("acha os dois temas, a rampa do produto e os neutros", () => {
-    expect(REGUA.rampaDoProduto).toHaveLength(11);
-    expect(REGUA.rampaDoProduto[6]).toBe("#506d48");
-    expect(REGUA.claro.neutros).toHaveLength(11);
-    expect(REGUA.escuro.neutros[9]).toBe("#161510");
-    expect(REGUA.claro.base.map((b) => b.chave)).toEqual([
+describe("extractRuler — pairs come out of globals.css, never from list by hand", () => {
+  it("find both themes, the product ramp and the neutrals", () => {
+    expect(RULE.rampaDoProduto).toHaveLength(11);
+    expect(RULE.rampaDoProduto[6]).toBe("#506d48");
+    expect(RULE.claro.neutros).toHaveLength(11);
+    expect(RULE.escuro.neutros[9]).toBe("#161510");
+    expect(RULE.claro.base.map((b) => b.chave)).toEqual([
       "--color-bg",
       "--color-surface",
       "--color-surface-elevated",
     ]);
   });
 
-  it("alcança o anel de foco, que mora em @layer base e uma lista à mão perderia", () => {
-    const foco = REGUA.claro.papeis.find((p) => p.token.includes(":focus-visible"));
-    expect(foco, "o anel de foco sumiu da régua").toBeDefined();
-    expect(foco?.tipo).toBe("componente");
-    expect(foco?.fonte).toMatchObject({ tipo: "grau", indice: 5 });
+  it("reaches the focus ring, which lives in @layer base and a handy list would miss", () => {
+    const focus = RULE.claro.papeis.find((p) => p.token.includes(":focus-visible"));
+    expect(focus, "o anel de foco sumiu da régua").toBeDefined();
+    expect(focus?.tipo).toBe("componente");
+    expect(focus?.fonte).toMatchObject({ tipo: "grau", indice: 5 });
 
-    const focoEscuro = REGUA.escuro.papeis.find((p) => p.token.includes(":focus-visible"));
-    expect(focoEscuro?.fonte).toMatchObject({ tipo: "grau", indice: 4 });
+    const focusDark = RULE.escuro.papeis.find((p) => p.token.includes(":focus-visible"));
+    expect(focusDark?.fonte).toMatchObject({ tipo: "grau", indice: 4 });
   });
 
-  it("classifica -fg como texto e -soft como superfície", () => {
-    const fg = REGUA.claro.papeis.find((p) => p.token === "--color-accent-fg");
+  it("classifies -fg as text and -soft as surface", () => {
+    const fg = RULE.claro.papeis.find((p) => p.token === "--color-accent-fg");
     expect(fg?.tipo).toBe("texto");
-    expect(REGUA.claro.tingidas.map((t) => t.chave)).toEqual(["--color-accent-soft"]);
-    // No escuro o token é o literal `rgba(130,160,119,0.16)` — verde Sage cru, sem
-    // referência à rampa. É por isso que ele precisa ser REANCORADO na derivação.
-    expect(REGUA.escuro.indices.soft).toBeNull();
-    expect(REGUA.escuro.alfaDoSoft).toBeCloseTo(0.16, 6);
+    expect(RULE.claro.tingidas.map((t) => t.chave)).toEqual(["--color-accent-soft"]);
+
+
+    expect(RULE.escuro.indices.soft).toBeNull();
+    expect(RULE.escuro.alfaDoSoft).toBeCloseTo(0.16, 6);
   });
 
-  it("enumera o conjunto esperado de papéis e pares (guarda de vacuidade)", () => {
-    expect(REGUA.claro.papeis.map((p) => p.token).sort()).toEqual([
+  it("enumerates the expected set of roles and peers (void guard)", () => {
+    expect(RULE.claro.papeis.map((p) => p.token).sort()).toEqual([
       "--color-accent",
       "--color-accent-fg",
       "--color-accent-hover",
@@ -80,156 +80,156 @@ describe("extrairRegua — os pares saem do globals.css, nunca de lista à mão"
       "::selection/color",
       ":focus-visible/outline",
     ]);
-    expect(REGUA.escuro.papeis).toHaveLength(6);
+    expect(RULE.escuro.papeis).toHaveLength(6);
 
-    expect(superficiesDoTema(REGUA.claro, REGUA.rampaDoProduto, 0)).toHaveLength(4);
-    // 6 no escuro e não 4: o `-soft` translúcido compõe sobre CADA base, e as três
-    // razões diferem (4,99 · 4,59 · 4,02). Medir uma só escolheria a mais folgada.
-    expect(superficiesDoTema(REGUA.escuro, REGUA.rampaDoProduto, 0)).toHaveLength(6);
+    expect(superficiesDoTema(RULE.claro, RULE.rampaDoProduto, 0)).toHaveLength(4);
 
-    expect(medirPares(REGUA.claro, REGUA.rampaDoProduto, 0)).toHaveLength(18);
-    expect(medirPares(REGUA.escuro, REGUA.rampaDoProduto, 0)).toHaveLength(26);
+
+    expect(superficiesDoTema(RULE.escuro, RULE.rampaDoProduto, 0)).toHaveLength(6);
+
+    expect(medirPares(RULE.claro, RULE.rampaDoProduto, 0)).toHaveLength(18);
+    expect(medirPares(RULE.escuro, RULE.rampaDoProduto, 0)).toHaveLength(26);
   });
 
-  it("reproduz as razões medidas à mão no design system", () => {
-    const pares = medirPares(REGUA.claro, REGUA.rampaDoProduto, 0);
-    const razao = (papel: string, superficie: string) =>
-      pares.find((p) => p.papel === papel && p.superficie === superficie)?.razao ?? 0;
+  it("reproduces hand-measured ratios in the design system", () => {
+    const pairs = medirPares(RULE.claro, RULE.rampaDoProduto, 0);
+    const reason = (role: string, superficie: string) =>
+      pairs.find((p) => p.papel === role && p.superficie === superficie)?.razao ?? 0;
 
-    expect(razao("--color-accent", "--color-bg")).toBeCloseTo(5.51, 2);
-    expect(razao(":focus-visible/outline", "--color-bg")).toBeCloseTo(3.79, 2);
-    expect(razao(":focus-visible/outline", "--color-surface-elevated")).toBeCloseTo(3.6, 2);
+    expect(reason("--color-accent", "--color-bg")).toBeCloseTo(5.51, 2);
+    expect(reason(":focus-visible/outline", "--color-bg")).toBeCloseTo(3.79, 2);
+    expect(reason(":focus-visible/outline", "--color-surface-elevated")).toBeCloseTo(3.6, 2);
   });
 
-  it("a Sage inteira, como está no CSS, cabe nos pisos", () => {
-    for (const tema of [REGUA.claro, REGUA.escuro]) {
-      const reprovas = medirPares(tema, REGUA.rampaDoProduto, 0).filter((p) => !p.passa);
-      expect(reprovas, `${tema.nome}: ${JSON.stringify(reprovas)}`).toEqual([]);
+  it("the entire Sage, as it is in CSS, fits on the floors", () => {
+    for (const theme of [RULE.claro, RULE.escuro]) {
+      const reprovas = medirPares(theme, RULE.rampaDoProduto, 0).filter((p) => !p.passa);
+      expect(reprovas, `${theme.nome}: ${JSON.stringify(reprovas)}`).toEqual([]);
     }
   });
 });
 
-describe("dicromacia — a régua de ângulo ordena INVERTIDO", () => {
-  it("reproduz o par que derruba a régua de ângulo", () => {
-    const anguloEntre = (a: string, b: string) => {
+describe("dichromacy — the angle ruler orders REVERSED", () => {
+  it("reproduces the pair that knocks down the angle ruler", () => {
+    const angleBetween = (a: string, b: string) => {
       const d = Math.abs(hexParaOklch(a).h - hexParaOklch(b).h);
       return d > 180 ? 360 - d : d;
     };
     const warning = "#b07a2b";
     const success = "#5a8a5f";
 
-    // Oliva: ângulo GRANDE (44,7°) e separação PÉSSIMA (0,0231).
-    expect(anguloEntre("#7f8c3a", warning)).toBeCloseTo(44.7, 1);
+
+    expect(angleBetween("#7f8c3a", warning)).toBeCloseTo(44.7, 1);
     expect(deltaESimulado("#7f8c3a", warning)).toBeCloseTo(0.0231, 4);
 
-    // Verde-água: ângulo PEQUENO (27,2°) e separação BOA (0,1262).
-    expect(anguloEntre("#1abc9c", success)).toBeCloseTo(27.2, 1);
+
+    expect(angleBetween("#1abc9c", success)).toBeCloseTo(27.2, 1);
     expect(deltaESimulado("#1abc9c", success)).toBeCloseTo(0.1262, 4);
 
-    // A inversão, dita como asserção: quem tem mais ângulo tem menos separação real.
-    expect(anguloEntre("#7f8c3a", warning)).toBeGreaterThan(anguloEntre("#1abc9c", success));
+
+    expect(angleBetween("#7f8c3a", warning)).toBeGreaterThan(angleBetween("#1abc9c", success));
     expect(deltaESimulado("#7f8c3a", warning)).toBeLessThan(deltaESimulado("#1abc9c", success));
   });
 
-  it("a simulação de fato colapsa o eixo vermelho-verde", () => {
-    const vermelho = "#bd615b";
-    const verde = "#4d9351";
-    const cru = deltaEOklab(vermelho, verde);
-    expect(cru).toBeGreaterThan(0.2);
-    for (const tipo of DICROMACIAS) {
-      const simulado = deltaEOklab(simularDicromacia(vermelho, tipo), simularDicromacia(verde, tipo));
-      expect(simulado, tipo).toBeLessThan(cru * 0.5);
+  it("the simulation actually collapses the red-green axis", () => {
+    const red = "#bd615b";
+    const green = "#4d9351";
+    const raw = deltaEOklab(red, green);
+    expect(raw).toBeGreaterThan(0.2);
+    for (const type of DICROMACIAS) {
+      const simulated = deltaEOklab(simularDicromacia(red, type), simularDicromacia(green, type));
+      expect(simulated, type).toBeLessThan(raw * 0.5);
     }
-    // Sob deuteranopia o colapso é quase total — 0,0076 contra 0,2080 crus. Matriz
-    // identidade (a sabotagem óbvia) devolveria 0,2080 e reprovaria aqui.
+
+
     expect(
-      deltaEOklab(simularDicromacia(vermelho, "deuteranopia"), simularDicromacia(verde, "deuteranopia")),
-    ).toBeLessThan(cru * 0.1);
-    // E NÃO colapsa o eixo azul-amarelo, que a dicromacia vermelho-verde preserva: uma
-    // matriz que zerasse tudo também passaria no teste acima.
+      deltaEOklab(simularDicromacia(red, "deuteranopia"), simularDicromacia(green, "deuteranopia")),
+    ).toBeLessThan(raw * 0.1);
+
+
     expect(deltaESimulado("#2563eb", "#f5c518")).toBeGreaterThan(deltaEOklab("#2563eb", "#f5c518") * 0.85);
   });
 
-  it("usa o PIOR caso entre as dicromacias, não a média", () => {
-    // `#a94a3c` × `#506d48` mede 0,0505 sob deuteranopia e 0,0434 sob protanopia. Média
-    // daria 0,047 e a decisão mudaria; o piso existe para a pessoa que enxerga pior.
-    const alvo = deltaESimulado("#a94a3c", "#506d48");
-    const porTipo = DICROMACIAS.map((t) =>
+  it("uses the WORST case among the dichromacies, not the average", () => {
+
+
+    const target = deltaESimulado("#a94a3c", "#506d48");
+    const byType = DICROMACIAS.map((t) =>
       deltaEOklab(simularDicromacia("#a94a3c", t), simularDicromacia("#506d48", t)),
     );
-    expect(alvo).toBeCloseTo(Math.min(...porTipo), 10);
-    expect(Math.max(...porTipo)).toBeGreaterThan(alvo);
+    expect(target).toBeCloseTo(Math.min(...byType), 10);
+    expect(Math.max(...byType)).toBeGreaterThan(target);
   });
 });
 
 describe("derivarMarca — as 16 sementes adversariais", () => {
-  const resultados = FIXTURE.map((s) => ({ semente: s, marca: derivarMarca(s, REGUA) }));
+  const results = FIXTURE.map((s) => ({ semente: s, marca: derivarMarca(s, RULE) }));
 
-  it("a fixture tem o tamanho e o controle positivo que declara", () => {
+  it("the fixture has the size and positive control that declares", () => {
     expect(FIXTURE).toHaveLength(16);
     expect(new Set(FIXTURE).size).toBe(16);
     expect(FIXTURE).toContain("#506d48");
   });
 
-  it("nenhum papel fica abaixo do piso, em nenhum dos dois temas", () => {
-    for (const { semente, marca } of resultados) {
-      for (const tema of [marca.claro, marca.escuro] as const) {
-        // Guarda de vacuidade POR SEMENTE: um `pares: []` faria o filtro abaixo devolver
-        // lista vazia e o teste passar sem ter medido nada.
-        expect(tema.pares.length, `${semente}: nenhum par medido`).toBeGreaterThanOrEqual(18);
-        const reprovas = tema.pares.filter((p) => !p.passa);
+  it("no paper falls below the floor, in either theme", () => {
+    for (const { semente, marca: brand } of results) {
+      for (const theme of [brand.claro, brand.escuro] as const) {
+
+
+        expect(theme.pares.length, `${semente}: nenhum par medido`).toBeGreaterThanOrEqual(18);
+        const reprovas = theme.pares.filter((p) => !p.passa);
         expect(
           reprovas,
-          `${semente} · grau ${tema.grauDoAccent}: ` +
+          `${semente} · grau ${theme.grauDoAccent}: ` +
             reprovas.map((r) => `${r.papel}×${r.superficie}=${r.razao.toFixed(2)}<${r.piso}`).join(", "),
         ).toEqual([]);
       }
     }
   });
 
-  it("a caminhada de contraste de fato ANDA — e nas sementes previstas", () => {
-    // Guarda contra o teste vácuo: se nada deslocasse no run inteiro, "todos os papéis
-    // passam" seria uma afirmação sobre uma caminhada que nunca aconteceu.
-    const deslocados = resultados.flatMap(({ semente, marca }) =>
-      [marca.claro, marca.escuro]
+  it("the journey of contrast actually WALKS — and in the predicted seeds", () => {
+
+
+    const deslocados = results.flatMap(({ semente, marca: brand }) =>
+      [brand.claro, brand.escuro]
         .filter((t) => t.deslocamento !== 0)
         .map((t) => `${semente}/${t.deslocamento}`),
     );
     expect(deslocados.length).toBeGreaterThan(0);
     expect(deslocados).toHaveLength(13);
 
-    // O amarelo é o caso que NÃO tem escapatória física: nenhum stop claro de amarelo
-    // alcança 3:1 contra `#ffffff`. Se ele parar de andar, a caminhada quebrou.
-    const amarelo = resultados.find((r) => r.semente === "#f5c518")!.marca;
-    expect(amarelo.claro.deslocamento).toBeGreaterThan(0);
-    expect(amarelo.claro.grauDoAccent).toBe(900);
-    // …e o hex EXATO do cliente reaparece como accent do tema escuro.
-    expect(amarelo.escuro.accent).toBe("#f5c518");
+
+
+    const yellow = results.find((r) => r.semente === "#f5c518")!.marca;
+    expect(yellow.claro.deslocamento).toBeGreaterThan(0);
+    expect(yellow.claro.grauDoAccent).toBe(900);
+
+    expect(yellow.escuro.accent).toBe("#f5c518");
   });
 
-  it("nunca torce o accent: ele é sempre um stop da rampa da marca", () => {
-    // (c) da doutrina: o accent é a única cor que não nos pertence. Se algum caminho
-    // "ajustasse" o accent para folgar de uma semântica, este teste pega.
-    for (const { semente, marca } of resultados) {
-      if (marca.origemDaRampa !== "semente") continue;
-      const rampa = rampaDeSemente(semente);
-      expect(rampa, `${semente}`).toContain(marca.claro.accent);
-      expect(rampa, `${semente}`).toContain(marca.escuro.accent);
-      expect(marca.marca).toBe(semente);
+  it("never twist the accent: it is always a stop on the brand's ramp", () => {
+
+
+    for (const { semente, marca: brand } of results) {
+      if (brand.origemDaRampa !== "semente") continue;
+      const ramp = rampaDeSemente(semente);
+      expect(ramp, `${semente}`).toContain(brand.claro.accent);
+      expect(ramp, `${semente}`).toContain(brand.escuro.accent);
+      expect(brand.marca).toBe(semente);
     }
   });
 
-  it("emite motivo sempre que mexe em alguma coisa, e nunca vaza o hex da marca", () => {
-    for (const { semente, marca } of resultados) {
-      const codigos = marca.motivos.map((m) => m.codigo);
-      const mexeu =
-        marca.claro.deslocamento !== 0 ||
-        marca.escuro.deslocamento !== 0 ||
-        marca.origemDaRampa === "produto";
-      if (mexeu) expect(codigos.length, semente).toBeGreaterThan(0);
-      // Diagnóstico emite FORMA, nunca IDENTIDADE: este objeto vai para log, e a cor da
-      // marca de uma empresa não tem por que aparecer no log de outra.
-      for (const m of marca.motivos) {
+  it("emits a motif whenever you touch something, and never leaks the brand hex", () => {
+    for (const { semente, marca: brand } of results) {
+      const codes = brand.motivos.map((m) => m.codigo);
+      const movedLocal =
+        brand.claro.deslocamento !== 0 ||
+        brand.escuro.deslocamento !== 0 ||
+        brand.origemDaRampa === "produto";
+      if (movedLocal) expect(codes.length, semente).toBeGreaterThan(0);
+
+
+      for (const m of brand.motivos) {
         expect(m.detalhe.toLowerCase(), `${semente} · ${m.codigo}`).not.toContain(
           semente.replace("#", ""),
         );
@@ -237,40 +237,40 @@ describe("derivarMarca — as 16 sementes adversariais", () => {
     }
   });
 
-  it("--color-accent-fg é calculado, e muda de lado conforme o accent", () => {
-    expect(melhorFrenteSobre("#f5c518")).toBe("#000000"); // amarelo vivo → texto preto
+  it("--color-accent-fg is calculated, and changes sides depending on the accent", () => {
+    expect(melhorFrenteSobre("#f5c518")).toBe("#000000");
     expect(melhorFrenteSobre("#0f172a")).toBe("#ffffff");
     expect(melhorFrenteSobre("#506d48")).toBe("#ffffff");
     expect(melhorFrenteSobre("#67885d")).toBe("#000000");
 
-    for (const { semente, marca } of resultados) {
-      for (const tema of [marca.claro, marca.escuro] as const) {
-        expect(razaoDeContraste(tema.accentFg, tema.accent), semente).toBeGreaterThanOrEqual(
+    for (const { semente, marca: brand } of results) {
+      for (const theme of [brand.claro, brand.escuro] as const) {
+        expect(razaoDeContraste(theme.accentFg, theme.accent), semente).toBeGreaterThanOrEqual(
           PISOS.texto,
         );
-        expect(tema.accentFg).toBe(melhorFrenteSobre(tema.accent));
+        expect(theme.accentFg).toBe(melhorFrenteSobre(theme.accent));
       }
     }
   });
 
-  it("--color-accent-soft do tema escuro é derivado, não o verde Sage cru", () => {
-    // O literal `rgba(130, 160, 119, 0.16)` sobreviveria intacto a qualquer override da
-    // rampa — seria um pedaço da NOSSA marca dentro da instalação do cliente.
-    const azul = derivarMarca("#2563eb", REGUA);
-    expect(azul.escuro.accentSoft).toMatch(/^rgba\(\d+, \d+, \d+, 0\.16\)$/);
-    expect(azul.escuro.accentSoft).not.toContain("130, 160, 119");
-    // E o claro continua opaco, como o tema declara.
-    expect(azul.claro.accentSoft).toMatch(/^#[0-9a-f]{6}$/);
+  it("--color-accent-soft from the dark theme is derived, not the raw Sage green", () => {
+
+
+    const blue = derivarMarca("#2563eb", RULE);
+    expect(blue.escuro.accentSoft).toMatch(/^rgba\(\d+, \d+, \d+, 0\.16\)$/);
+    expect(blue.escuro.accentSoft).not.toContain("130, 160, 119");
+
+    expect(blue.claro.accentSoft).toMatch(/^#[0-9a-f]{6}$/);
   });
 });
 
-describe("reconciliação — quem se move são as NOSSAS semânticas", () => {
-  it("a Sage pura já nasce colidida e dispara a reconciliação (controle positivo)", () => {
-    expect(REGUA.escuro.semanticas.find((s) => s.nome === "success")?.hex).toBe(
-      REGUA.rampaDoProduto[4],
+describe("reconciliation — OUR semantics are what moves", () => {
+  it("pure Sage is born conflicted and triggers reconciliation (positive control)", () => {
+    expect(RULE.escuro.semanticas.find((s) => s.nome === "success")?.hex).toBe(
+      RULE.rampaDoProduto[4],
     );
 
-    const sage = derivarMarca("#506d48", REGUA);
+    const sage = derivarMarca("#506d48", RULE);
     const movidas = sage.motivos.filter((m) => m.codigo === "semantica_deslocada");
     expect(movidas.length).toBeGreaterThan(0);
     expect(movidas).toHaveLength(3);
@@ -281,19 +281,19 @@ describe("reconciliação — quem se move são as NOSSAS semânticas", () => {
     ]);
   });
 
-  it("devolve sinal — e não distorção — quando não há rotação que resolva", () => {
-    const sage = derivarMarca("#506d48", REGUA);
-    const sinais = sage.motivos.filter(
+  it("returns signal — and not distortion — when there is no rotation to resolve", () => {
+    const sage = derivarMarca("#506d48", RULE);
+    const signals = sage.motivos.filter(
       (m) => m.codigo === "redundancia_nao_cromatica_necessaria",
     );
-    expect(sinais).toHaveLength(1);
-    expect(sinais[0]).toMatchObject({ tema: "escuro", alvo: "success" });
-    expect(sinais[0]!.detalhe).toMatch(/no rotation up to 60° that separates from the accent \(ΔE 0\.0013 < 0\.05\); turn on icon\/label in this role/);
+    expect(signals).toHaveLength(1);
+    expect(signals[0]).toMatchObject({ tema: "escuro", alvo: "success" });
+    expect(signals[0]!.detalhe).toMatch(/no rotation up to 60° that separates from the accent \(ΔE 0\.0013 < 0\.05\); turn on icon\/label in this role/);
   });
 
-  it("não inventa rotação impossível numa semântica sem croma", () => {
-    // Girar o matiz de uma cor de croma zero não muda nada — é o caso em que a rotação
-    // NÃO PODE funcionar, e o algoritmo tem de dizer isso em vez de fingir.
+  it("does not invent impossible rotation in a semantics without chroma", () => {
+
+
     const r = reconciliarSemanticas("#808080", [
       { nome: "success", hex: "#7f7f7f" },
       { nome: "warning", hex: "#b07a2b" },
@@ -303,128 +303,128 @@ describe("reconciliação — quem se move são as NOSSAS semânticas", () => {
     expect(r.cores.success).toBe("#7f7f7f");
   });
 
-  it("toda semântica movida folga do accent e continua dentro do orçamento de rotação", () => {
-    let movimentosNoRun = 0;
+  it("all semantics moved slack from the accent and remain within the rotation budget", () => {
+    let movementsInRun = 0;
     for (const semente of FIXTURE) {
-      const marca = derivarMarca(semente, REGUA);
-      for (const [tema, regua] of [
-        [marca.claro, REGUA.claro],
-        [marca.escuro, REGUA.escuro],
+      const brand = derivarMarca(semente, RULE);
+      for (const [theme, rule] of [
+        [brand.claro, RULE.claro],
+        [brand.escuro, RULE.escuro],
       ] as const) {
-        const r = reconciliarSemanticas(tema.accent, regua.semanticas);
-        movimentosNoRun += r.movimentos.length;
+        const r = reconciliarSemanticas(theme.accent, rule.semanticas);
+        movementsInRun += r.movimentos.length;
         for (const m of r.movimentos) {
           expect(Math.abs(m.rotacao), `${semente} ${m.nome}`).toBeLessThanOrEqual(ROTACAO_MAXIMA);
           expect(m.separacaoDepois).toBeGreaterThanOrEqual(PISO_DE_SEPARACAO_SIMULADA);
           expect(m.separacaoDepois).toBeGreaterThan(m.separacaoAntes);
           expect(m.para).not.toBe(m.de);
         }
-        // O que NÃO se moveu já folgava — senão teria virado `semSaida`.
-        for (const s of regua.semanticas) {
-          const moveu = r.movimentos.some((m) => m.nome === s.nome);
-          const semSaida = r.semSaida.some((x) => x.nome === s.nome);
-          if (!moveu && !semSaida) {
-            expect(deltaESimulado(s.hex, tema.accent), `${semente} ${s.nome}`).toBeGreaterThanOrEqual(
+
+        for (const s of rule.semanticas) {
+          const moved = r.movimentos.some((m) => m.nome === s.nome);
+          const withoutOutput = r.semSaida.some((x) => x.nome === s.nome);
+          if (!moved && !withoutOutput) {
+            expect(deltaESimulado(s.hex, theme.accent), `${semente} ${s.nome}`).toBeGreaterThanOrEqual(
               PISO_DE_SEPARACAO_SIMULADA,
             );
           }
         }
       }
     }
-    // Guarda de vacuidade do run inteiro: 23 movimentos medidos nas 16 sementes.
-    expect(movimentosNoRun).toBe(23);
+
+    expect(movementsInRun).toBe(23);
   });
 });
 
-describe("marca acromática — o accent do produto permanece", () => {
+describe("achromatic brand — the product accent remains", () => {
   const CINZAS = ["#808080", "#000000", "#ffffff", "#fafafa"] as const;
 
-  it("cinza, preto e branco não viram accent", () => {
-    for (const cinza of CINZAS) {
-      const marca = derivarMarca(cinza, REGUA);
-      expect(hexParaOklch(cinza).C, cinza).toBeLessThan(LIMIAR_ACROMATICO);
-      expect(marca.origemDaRampa, cinza).toBe("produto");
-      expect(marca.rampa).toEqual(REGUA.rampaDoProduto);
-      // O hex do cliente NÃO some: vai para `--color-brand` (logo, selo, e-mail).
-      expect(marca.marca).toBe(cinza);
-      const motivo = marca.motivos.find((m) => m.codigo === "marca_acromatica");
-      expect(motivo?.alvo, cinza).toBe("--color-brand");
+  it("grey, black and white do not become an accent", () => {
+    for (const gray of CINZAS) {
+      const brand = derivarMarca(gray, RULE);
+      expect(hexParaOklch(gray).C, gray).toBeLessThan(LIMIAR_ACROMATICO);
+      expect(brand.origemDaRampa, gray).toBe("produto");
+      expect(brand.rampa).toEqual(RULE.rampaDoProduto);
+
+      expect(brand.marca).toBe(gray);
+      const reasonLocal = brand.motivos.find((m) => m.codigo === "marca_acromatica");
+      expect(reasonLocal?.alvo, gray).toBe("--color-brand");
     }
   });
 
-  it("o accent que permanece é cromático e separável do neutro do mesmo grau", () => {
-    const marca = derivarMarca("#808080", REGUA);
-    for (const [tema, regua] of [
-      [marca.claro, REGUA.claro],
-      [marca.escuro, REGUA.escuro],
+  it("the accent that remains is chromatic and separable from the neutral of the same degree", () => {
+    const brand = derivarMarca("#808080", RULE);
+    for (const [theme, rule] of [
+      [brand.claro, RULE.claro],
+      [brand.escuro, RULE.escuro],
     ] as const) {
-      expect(hexParaOklch(tema.accent).C).toBeGreaterThanOrEqual(PISO_DE_CROMA);
+      expect(hexParaOklch(theme.accent).C).toBeGreaterThanOrEqual(PISO_DE_CROMA);
       expect(
-        separacaoDoNeutro(regua, tema.grauDoAccent, tema.accent),
+        separacaoDoNeutro(rule, theme.grauDoAccent, theme.accent),
       ).toBeGreaterThanOrEqual(PISO_DE_SEPARACAO_DO_NEUTRO);
     }
-    expect(separacaoDoNeutro(REGUA.claro, marca.claro.grauDoAccent, marca.claro.accent)).toBeCloseTo(0.0681, 4);
-    expect(separacaoDoNeutro(REGUA.escuro, marca.escuro.grauDoAccent, marca.escuro.accent)).toBeCloseTo(0.1994, 4);
-    expect(separacaoDoNeutro(REGUA.claro, marca.claro.grauDoAccent, marca.claro.accent)).toBeLessThan(0.08);
+    expect(separacaoDoNeutro(RULE.claro, brand.claro.grauDoAccent, brand.claro.accent)).toBeCloseTo(0.0681, 4);
+    expect(separacaoDoNeutro(RULE.escuro, brand.escuro.grauDoAccent, brand.escuro.accent)).toBeCloseTo(0.1994, 4);
+    expect(separacaoDoNeutro(RULE.claro, brand.claro.grauDoAccent, brand.claro.accent)).toBeLessThan(0.08);
 
-    // Controle negativo: um accent cinza reprovaria as duas guardas. Sem esta linha, os
-    // pisos acima poderiam ser satisfeitos por qualquer coisa.
+
+
     expect(hexParaOklch("#5d594f").C).toBeLessThan(PISO_DE_CROMA);
     expect(deltaEOklab("#5d594f", "#5d594f")).toBe(0);
   });
 
-  it("navy NÃO é acromática — o gatilho não decide no quarto decimal", () => {
+  it("navy is NOT achromatic — the trigger does not decide on the fourth decimal", () => {
     expect(hexParaOklch("#0f172a").C).toBeLessThan(PISO_DE_CROMA);
     expect(hexParaOklch("#1a1f36").C).toBeGreaterThan(PISO_DE_CROMA);
     expect(Math.abs(hexParaOklch("#0f172a").C - hexParaOklch("#1a1f36").C)).toBeLessThan(0.005);
 
     for (const navy of ["#0f172a", "#1a1f36"] as const) {
-      const marca = derivarMarca(navy, REGUA);
+      const brand = derivarMarca(navy, RULE);
       expect(hexParaOklch(navy).C, navy).toBeGreaterThan(LIMIAR_ACROMATICO);
-      expect(marca.origemDaRampa, navy).toBe("semente");
-      expect(marca.claro.accent, navy).toBe(navy);
+      expect(brand.origemDaRampa, navy).toBe("semente");
+      expect(brand.claro.accent, navy).toBe(navy);
     }
   });
 });
 
-describe("ramo degradado — rampas que não têm solução", () => {
+describe("degraded branch — ramps that have no solution", () => {
   const SINTETICAS: readonly (readonly [string, Rampa])[] = [
-    // L uniforme: andar na rampa não muda contraste nenhum, então nenhum deslocamento
-    // pode ajudar — é o caso em que a caminhada tem de desistir e DIZER que desistiu.
-    ["L uniforme", rampaChapada("#7f7f7f")],
-    ["toda clara", rampaChapada("#f2f2f2")],
-    ["toda escura", rampaChapada("#101010")],
+
+
+    ["L uniforme", rampFlat("#7f7f7f")],
+    ["toda clara", rampFlat("#f2f2f2")],
+    ["toda escura", rampFlat("#101010")],
   ];
 
-  it("alcança o caminho de fallback nos dois temas, para as três rampas", () => {
+  it("reaches the fallback path in both themes, for the three ramps", () => {
     const alcancados: string[] = [];
-    for (const [nome, rampa] of SINTETICAS) {
-      for (const tema of [REGUA.claro, REGUA.escuro]) {
-        const escolha = escolherAccent(rampa, tema);
-        expect(escolha.motivo, `${nome}/${tema.nome}`).toBe("sem_deslocamento_que_satisfaz");
-        expect(escolha.reprovas.length).toBeGreaterThan(0);
-        expect(escolha.pares.length).toBeGreaterThan(0);
-        // Degradado NÃO é lançar: `derivarMarca` roda no caminho de render do layout, e
-        // um throw ali é 500 em todas as telas.
-        expect(() => escolherAccent(rampa, tema)).not.toThrow();
-        alcancados.push(`${nome}/${tema.nome}`);
+    for (const [name, ramp] of SINTETICAS) {
+      for (const theme of [RULE.claro, RULE.escuro]) {
+        const choice = escolherAccent(ramp, theme);
+        expect(choice.motivo, `${name}/${theme.nome}`).toBe("sem_deslocamento_que_satisfaz");
+        expect(choice.reprovas.length).toBeGreaterThan(0);
+        expect(choice.pares.length).toBeGreaterThan(0);
+
+
+        expect(() => escolherAccent(ramp, theme)).not.toThrow();
+        alcancados.push(`${name}/${theme.nome}`);
       }
     }
     expect(alcancados).toHaveLength(6);
   });
 
-  it("uma rampa chapada não tem contraste interno nem com deslocamento", () => {
-    const escolha = escolherAccent(rampaChapada("#7f7f7f"), REGUA.claro);
-    const selecao = escolha.pares.find((p) => p.papel.includes("::selection"));
-    expect(selecao?.razao).toBeCloseTo(1, 6);
-    expect(selecao?.passa).toBe(false);
+  it("a flat ramp has no internal contrast or displacement", () => {
+    const choice = escolherAccent(rampFlat("#7f7f7f"), RULE.claro);
+    const selection = choice.pares.find((p) => p.papel.includes("::selection"));
+    expect(selection?.razao).toBeCloseTo(1, 6);
+    expect(selection?.passa).toBe(false);
   });
 
-  it("uma rampa boa NÃO cai no ramo degradado", () => {
-    // Sem este controle negativo, "o ramo é alcançável" não distinguiria um algoritmo
-    // que sempre degrada.
-    for (const tema of [REGUA.claro, REGUA.escuro] as TemaDaRegua[]) {
-      expect(escolherAccent(REGUA.rampaDoProduto, tema).motivo).toBeNull();
+  it("a good ramp DOES NOT fall into the degraded branch", () => {
+
+
+    for (const theme of [RULE.claro, RULE.escuro] as TemaDaRegua[]) {
+      expect(escolherAccent(RULE.rampaDoProduto, theme).motivo).toBeNull();
     }
   });
 });

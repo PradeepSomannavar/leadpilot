@@ -14,81 +14,81 @@ import { createClient } from "@/lib/supabase/server";
 const ORG = "22222222-2222-4222-8222-222222222222";
 const PIPE = "44444444-4444-4444-8444-444444444444";
 const USER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const OUTRO = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const OTHER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function clienteFake(
-  linhasPorTabela: Record<string, Linha[]>,
-  opcoes: { visibilityOwn?: boolean } = {},
+function customerFake(
+  rowsByTable: Record<string, Row[]>,
+  options: { visibilityOwn?: boolean } = {},
 ) {
-  const tabelas: string[] = [];
-  const filtros: Array<[string, unknown]> = [];
+  const tables: string[] = [];
+  const filters: Array<[string, unknown]> = [];
 
-  const from = (tabela: string) => {
-    tabelas.push(tabela);
-    let linhas = [...(linhasPorTabela[tabela] ?? [])];
-    if (tabela === "crm_leads" && opcoes.visibilityOwn) {
-      linhas = linhas.filter((l) => l.owner_user_id === USER);
+  const from = (table: string) => {
+    tables.push(table);
+    let rows = [...(rowsByTable[table] ?? [])];
+    if (table === "crm_leads" && options.visibilityOwn) {
+      rows = rows.filter((l) => l.owner_user_id === USER);
     }
-    // Desde a #4322 a previsão lê por `.range()` com `count` exato e filtra o
-    // embed `crm_leads!inner` por coluna pontilhada: o dublê precisa disso.
-    const valorDe = (linha: Linha, coluna: string): unknown => {
-      const [cabeca, ...resto] = coluna.split(".");
-      let atual: unknown = linha[cabeca as string];
-      for (const parte of resto) {
-        atual = (atual as Record<string, unknown> | null | undefined)?.[parte];
+
+
+    const functionvalueOfnativecode = (row: Row, column: string): unknown => {
+      const [head, ...rest] = column.split(".");
+      let current: unknown = row[head as string];
+      for (const part of rest) {
+        current = (current as Record<string, unknown> | null | undefined)?.[part];
       }
-      return atual;
+      return current;
     };
-    let contar = false;
-    let faixa: [number, number] | null = null;
-    const ordens: string[] = [];
-    const executar = () => {
-      const ordenadas = [...linhas].sort((a, b) => {
-        for (const col of ordens) {
-          const x = valorDe(a, col) as string | number;
-          const y = valorDe(b, col) as string | number;
+    let count = false;
+    let range: [number, number] | null = null;
+    const orders: string[] = [];
+    const run = () => {
+      const ordenadas = [...rows].sort((a, b) => {
+        for (const col of orders) {
+          const x = functionvalueOfnativecode(a, col) as string | number;
+          const y = functionvalueOfnativecode(b, col) as string | number;
           if (x === y) continue;
           return x < y ? -1 : 1;
         }
         return 0;
       });
-      const pagina = faixa ? ordenadas.slice(faixa[0], faixa[1] + 1) : ordenadas;
-      return { data: pagina, error: null, count: contar ? ordenadas.length : null };
+      const page = range ? ordenadas.slice(range[0], range[1] + 1) : ordenadas;
+      return { data: page, error: null, count: count ? ordenadas.length : null };
     };
     const q: {
       select: (cols?: string, opts?: { count?: string }) => typeof q;
       order: (col: string) => typeof q;
-      range: (de: number, ate: number) => typeof q;
-      eq: (col: string, valor: unknown) => typeof q;
-      maybeSingle: () => Promise<{ data: Linha | null; error: null }>;
-      then: (ok?: (v: unknown) => unknown, erro?: (e: unknown) => unknown) => Promise<unknown>;
+      range: (ofValue: number, until: number) => typeof q;
+      eq: (col: string, value: unknown) => typeof q;
+      maybeSingle: () => Promise<{ data: Row | null; error: null }>;
+      then: (ok?: (v: unknown) => unknown, error?: (e: unknown) => unknown) => Promise<unknown>;
     } = {
-      select: (_cols, opts) => {
-        contar = opts?.count === "exact";
+      select: (colsLocal, opts) => {
+        count = opts?.count === "exact";
         return q;
       },
       order: (col) => {
-        ordens.push(col);
+        orders.push(col);
         return q;
       },
-      range: (de, ate) => {
-        faixa = [de, ate];
+      range: (ofValue, until) => {
+        range = [ofValue, until];
         return q;
       },
-      eq: (col, valor) => {
-        filtros.push([col, valor]);
-        linhas = linhas.filter((l) => valorDe(l, col) === valor);
+      eq: (col, value) => {
+        filters.push([col, value]);
+        rows = rows.filter((l) => functionvalueOfnativecode(l, col) === value);
         return q;
       },
-      maybeSingle: async () => ({ data: linhas[0] ?? null, error: null }),
-      then: (ok, erro) => Promise.resolve(executar()).then(ok, erro),
+      maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
+      then: (ok, error) => Promise.resolve(run()).then(ok, error),
     };
     return q;
   };
 
-  return { client: { from } as never, tabelas, filtros };
+  return { client: { from } as never, tabelas: tables, filtros: filters };
 }
 
 const PIPELINE_ROW = {
@@ -96,7 +96,7 @@ const PIPELINE_ROW = {
   organization_id: ORG,
   settings: null as Record<string, unknown> | null,
 };
-const ETAPA_ROW = {
+const STAGE_ROW = {
   id: "etapa-1",
   name: "Proposal",
   organization_id: ORG,
@@ -135,16 +135,16 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("GET /api/v1/pipelines/[id]/forecast — visibilidade", () => {
-  it("com visibility_mode own, o atendente vê SÓ os próprios negócios", async () => {
+describe("GET /api/v1/pipelines/[id]/forecast — visibility", () => {
+  it("with visibility_mode own, the attendant sees ONLY their own businesses", async () => {
     authOk();
 
-    // A RLS com visibility_mode="own" devolveria só os negócios do atendente.
-    // É o client de SESSÃO que passa por ela — e é nele que este teste aponta.
-    const sessao = clienteFake(
+
+
+    const session = customerFake(
       {
         crm_pipelines: [PIPELINE_ROW],
-        crm_stages: [ETAPA_ROW],
+        crm_stages: [STAGE_ROW],
         crm_leads: [
           {
             id: "meu",
@@ -166,19 +166,19 @@ describe("GET /api/v1/pipelines/[id]/forecast — visibilidade", () => {
             value_cents: 900_000,
             currency: "BRL",
             expected_close_date: "2026-10-10",
-            owner_user_id: OUTRO,
+            owner_user_id: OTHER,
           },
         ],
       },
       { visibilityOwn: true },
     );
-    vi.mocked(createClient).mockResolvedValue(sessao.client);
+    vi.mocked(createClient).mockResolvedValue(session.client);
 
     const { GET } = await import("@/app/api/v1/pipelines/[id]/forecast/route");
-    const res = await GET(reqGet(), ctx);
-    expect(res.status).toBe(200);
+    const response = await GET(reqGet(), ctx);
+    expect(response.status).toBe(200);
 
-    const body = (await res.json()) as {
+    const body = (await response.json()) as {
       data: {
         totais: Array<{
           moeda: string;
@@ -191,8 +191,8 @@ describe("GET /api/v1/pipelines/[id]/forecast — visibilidade", () => {
       };
     };
 
-    // Só o negócio do atendente: R$ 1.000,00 a 50% → R$ 500,00. As duas
-    // parcelas viajam juntas (issue #3602); sem recorrência, a segunda é zero.
+
+
     expect(body.data.totais).toEqual([
       {
         moeda: "BRL",
@@ -204,66 +204,66 @@ describe("GET /api/v1/pipelines/[id]/forecast — visibilidade", () => {
       },
     ]);
 
-    // O client admin (service-role, bypassa RLS) nem é cogitado.
+
     expect(createAdminClient).not.toHaveBeenCalled();
     expect(createClient).toHaveBeenCalledTimes(1);
   });
 
-  it("filtra por organization_id do JWT em toda leitura", async () => {
+  it("filters by JWT organization_id on every read", async () => {
     authOk();
 
-    const sessao = clienteFake({
+    const session = customerFake({
       crm_pipelines: [PIPELINE_ROW],
-      crm_stages: [ETAPA_ROW],
+      crm_stages: [STAGE_ROW],
       crm_leads: [],
     });
-    vi.mocked(createClient).mockResolvedValue(sessao.client);
+    vi.mocked(createClient).mockResolvedValue(session.client);
 
     const { GET } = await import("@/app/api/v1/pipelines/[id]/forecast/route");
     await GET(reqGet(), ctx);
 
-    const orgsConsultadas = sessao.filtros.filter(
-      ([col, valor]) => col === "organization_id" && valor === ORG,
+    const orgsConsulted = session.filtros.filter(
+      ([col, value]) => col === "organization_id" && value === ORG,
     );
-    // funil + etapas + negócios: três leituras, três com o filtro de tenant.
-    expect(orgsConsultadas).toHaveLength(3);
+
+    expect(orgsConsulted).toHaveLength(3);
   });
 
-  it("papel menor que agent → a resposta do requireRole, sem nem abrir client", async () => {
+  it("role smaller than agent → requireRole's response, without even opening client", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("forbidden_role", "Permissão insuficiente.", 403, {}),
     });
 
     const { GET } = await import("@/app/api/v1/pipelines/[id]/forecast/route");
-    const res = await GET(reqGet(), ctx);
+    const response = await GET(reqGet(), ctx);
 
-    expect(res.status).toBe(403);
+    expect(response.status).toBe(403);
     expect(createClient).not.toHaveBeenCalled();
   });
 
-  it("funil de outra organização → 404, sem vazar que ele existe", async () => {
+  it("funnel from another organization → 404, without leaking that it exists", async () => {
     authOk();
 
-    const sessao = clienteFake({
-      crm_pipelines: [], // a RLS/filtro não devolve o funil
+    const session = customerFake({
+      crm_pipelines: [],
       crm_stages: [],
       crm_leads: [],
     });
-    vi.mocked(createClient).mockResolvedValue(sessao.client);
+    vi.mocked(createClient).mockResolvedValue(session.client);
 
     const { GET } = await import("@/app/api/v1/pipelines/[id]/forecast/route");
-    const res = await GET(reqGet(), ctx);
+    const response = await GET(reqGet(), ctx);
 
-    expect(res.status).toBe(404);
-    const body = (await res.json()) as { error: { message: string } };
+    expect(response.status).toBe(404);
+    const body = (await response.json()) as { error: { message: string } };
     expect(body.error.message).toContain("Pipeline not found");
   });
 
-  it("fonte 'ia_quando_houver' lê a pontuação da IA junto", async () => {
+  it("source 'ia_ Quando_houver' reads the AI score along", async () => {
     authOk();
 
-    const sessao = clienteFake({
+    const session = customerFake({
       crm_pipelines: [
         {
           id: PIPE,
@@ -271,7 +271,7 @@ describe("GET /api/v1/pipelines/[id]/forecast — visibilidade", () => {
           settings: { previsao: { fonte: "ia_quando_houver" } },
         },
       ],
-      crm_stages: [ETAPA_ROW],
+      crm_stages: [STAGE_ROW],
       crm_leads: [
         {
           id: "meu",
@@ -293,17 +293,17 @@ describe("GET /api/v1/pipelines/[id]/forecast — visibilidade", () => {
         },
       ],
     });
-    vi.mocked(createClient).mockResolvedValue(sessao.client);
+    vi.mocked(createClient).mockResolvedValue(session.client);
 
     const { GET } = await import("@/app/api/v1/pipelines/[id]/forecast/route");
-    const res = await GET(reqGet(), ctx);
-    const body = (await res.json()) as {
+    const response = await GET(reqGet(), ctx);
+    const body = (await response.json()) as {
       data: { fonte: string; totais: Array<{ ponderado_cents: number }> };
     };
 
     expect(body.data.fonte).toBe("ia_quando_houver");
-    // 80% da IA, não os 50% da etapa.
+
     expect(body.data.totais[0]?.ponderado_cents).toBe(80_000);
-    expect(sessao.tabelas).toContain("crm_lead_scores");
+    expect(session.tabelas).toContain("crm_lead_scores");
   });
 });

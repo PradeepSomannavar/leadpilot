@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const controle = vi.hoisted(() => ({
+const control = vi.hoisted(() => ({
   falharHandlers: false,
-  // Rest param: o wrapper do vi.mock espalha `unknown[]`, e o TS6 só aceita o
-  // spread em função com rest parameter (ou tupla tipada).
-  sincronizar: vi.fn(async (..._args: unknown[]) => {}),
+
+
+  sincronizar: vi.fn(async (...argsLocal: unknown[]) => {}),
 }));
 
 vi.mock("@/lib/event-log/aviso-do-laco", () => ({
-  sincronizarAvisoDoLacoDeEventLog: (...args: unknown[]) => controle.sincronizar(...args),
+  sincronizarAvisoDoLacoDeEventLog: (...args: unknown[]) => control.sincronizar(...args),
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({
@@ -21,7 +21,7 @@ vi.mock("@/lib/event-log/drain", () => ({
 
 vi.mock("@/lib/event-log/register-handlers", () => ({
   ensureHandlersRegistered: () => {
-    if (controle.falharHandlers) throw new Error("register-handlers indisponível");
+    if (control.falharHandlers) throw new Error("register-handlers indisponível");
   },
 }));
 
@@ -43,15 +43,15 @@ function logger() {
   };
 }
 
-describe("boot do laço rápido do event_log", () => {
+describe("event_log fast loop boot", () => {
   beforeEach(() => {
-    controle.falharHandlers = false;
-    controle.sincronizar.mockClear();
+    control.falharHandlers = false;
+    control.sincronizar.mockClear();
     _reiniciarProntidaoDoLaco();
   });
 
-  it("falha em register-handlers aparece na Central sem culpar o admin client", async () => {
-    controle.falharHandlers = true;
+  it("failure in register-handlers appears in Central without blaming the admin client", async () => {
+    control.falharHandlers = true;
     const l = logger();
 
     const deps = await carregarDepsDoLaco(l.log);
@@ -61,7 +61,7 @@ describe("boot do laço rápido do event_log", () => {
       carregado: false,
       motivo: "register-handlers indisponível",
     });
-    expect(controle.sincronizar).toHaveBeenCalledWith(expect.anything(), "degradado", l.log);
+    expect(control.sincronizar).toHaveBeenCalledWith(expect.anything(), "degradado", l.log);
     expect(l.error).toHaveBeenCalledWith(
       expect.stringContaining("falha ao carregar dependências do laço"),
       expect.objectContaining({ error: "register-handlers indisponível" }),
@@ -69,25 +69,25 @@ describe("boot do laço rápido do event_log", () => {
     expect(l.error.mock.calls.flat().join("\n")).not.toContain("não consegui montar o admin client");
   });
 
-  it("boot saudável resolve aviso antigo e marca o laço carregado", async () => {
+  it("healthy boot resolves old warning and marks loop loaded", async () => {
     const l = logger();
 
     const deps = await carregarDepsDoLaco(l.log);
 
     expect(deps).not.toBeNull();
     expect(prontidaoDoLacoDeEventLog()).toEqual({ carregado: true, motivo: null });
-    expect(controle.sincronizar).toHaveBeenCalledWith(expect.anything(), "saudavel", l.log);
+    expect(control.sincronizar).toHaveBeenCalledWith(expect.anything(), "saudavel", l.log);
   });
 
-  it("a prontidão sai ANTES do round-trip à Central, não depois", async () => {
+  it("the readiness comes BEFORE the round-trip to the Central, not after", async () => {
     const l = logger();
-    let prontidaoDuranteASincronizacao: unknown = null;
-    controle.sincronizar.mockImplementationOnce(async () => {
-      prontidaoDuranteASincronizacao = prontidaoDoLacoDeEventLog();
+    let prontidaoDuringSync: unknown = null;
+    control.sincronizar.mockImplementationOnce(async () => {
+      prontidaoDuringSync = prontidaoDoLacoDeEventLog();
     });
 
     await carregarDepsDoLaco(l.log);
 
-    expect(prontidaoDuranteASincronizacao).toEqual({ carregado: true, motivo: null });
+    expect(prontidaoDuringSync).toEqual({ carregado: true, motivo: null });
   });
 });

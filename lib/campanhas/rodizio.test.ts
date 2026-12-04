@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { escolherNumero, poolDaCampanha, type NumeroDisponivel } from "./rodizio";
 
-function numero(over: Partial<NumeroDisponivel> & { sessionId: string }): NumeroDisponivel {
+function number(over: Partial<NumeroDisponivel> & { sessionId: string }): NumeroDisponivel {
   return {
     folgaDoDia: "folgaDoDia" in over ? (over.folgaDoDia ?? null) : 100,
     podeAgora: over.podeAgora ?? true,
@@ -11,97 +11,97 @@ function numero(over: Partial<NumeroDisponivel> & { sessionId: string }): Numero
   };
 }
 
-describe("rodízio de números", () => {
-  it("o histórico vence a folga — quem já conversa com o A recebe do A", () => {
-    // Mesmo com o B três vezes mais livre: receber de um número desconhecido
-    // separa a mensagem do histórico da pessoa.
-    const escolha = escolherNumero(
-      [numero({ sessionId: "a", folgaDoDia: 10 }), numero({ sessionId: "b", folgaDoDia: 300 })],
+describe("number rotation", () => {
+  it("history beats spare capacity: contacts already talking to A receive from A", () => {
+
+
+    const choice = escolherNumero(
+      [number({ sessionId: "a", folgaDoDia: 10 }), number({ sessionId: "b", folgaDoDia: 300 })],
       "a",
     );
-    expect(escolha).toEqual({ sessionId: "a", motivo: "historico" });
+    expect(choice).toEqual({ sessionId: "a", motivo: "historico" });
   });
 
-  it("histórico que NÃO pode enviar agora não trava a pessoa: vai pelo que pode", () => {
-    const escolha = escolherNumero(
-      [numero({ sessionId: "a", podeAgora: false }), numero({ sessionId: "b" })],
+  it("history that CANNOT send now does not block the recipient: chooses a send-capable number", () => {
+    const choice = escolherNumero(
+      [number({ sessionId: "a", podeAgora: false }), number({ sessionId: "b" })],
       "a",
     );
-    expect(escolha).toEqual({ sessionId: "b", motivo: "folga" });
+    expect(choice).toEqual({ sessionId: "b", motivo: "folga" });
   });
 
-  it("histórico fora do pool é ignorado — a campanha só fala pelos números que ela declarou", () => {
-    const escolha = escolherNumero([numero({ sessionId: "b" })], "z");
-    expect(escolha?.sessionId).toBe("b");
+  it("history outside the pool is ignored: campaign uses only declared numbers", () => {
+    const choice = escolherNumero([number({ sessionId: "b" })], "z");
+    expect(choice?.sessionId).toBe("b");
   });
 
-  it("sem histórico, ganha quem tem mais folga no dia", () => {
-    const escolha = escolherNumero(
+  it("no history: greatest daily spare capacity wins", () => {
+    const choice = escolherNumero(
       [
-        numero({ sessionId: "a", folgaDoDia: 5 }),
-        numero({ sessionId: "b", folgaDoDia: 80 }),
-        numero({ sessionId: "c", folgaDoDia: 40 }),
+        number({ sessionId: "a", folgaDoDia: 5 }),
+        number({ sessionId: "b", folgaDoDia: 80 }),
+        number({ sessionId: "c", folgaDoDia: 40 }),
       ],
       null,
     );
-    expect(escolha).toEqual({ sessionId: "b", motivo: "folga" });
+    expect(choice).toEqual({ sessionId: "b", motivo: "folga" });
   });
 
-  it("empate na folga: ganha quem está parado há mais tempo", () => {
-    const agora = Date.now();
-    const escolha = escolherNumero(
+  it("capacity tie: longest-idle number wins", () => {
+    const now = Date.now();
+    const choice = escolherNumero(
       [
-        numero({ sessionId: "a", folgaDoDia: 50, ultimoEnvio: new Date(agora - 60_000) }),
-        numero({ sessionId: "b", folgaDoDia: 50, ultimoEnvio: new Date(agora - 600_000) }),
+        number({ sessionId: "a", folgaDoDia: 50, ultimoEnvio: new Date(now - 60_000) }),
+        number({ sessionId: "b", folgaDoDia: 50, ultimoEnvio: new Date(now - 600_000) }),
       ],
       null,
     );
-    expect(escolha?.sessionId).toBe("b");
+    expect(choice?.sessionId).toBe("b");
   });
 
-  it("quem nunca enviou vence o empate", () => {
-    const escolha = escolherNumero(
+  it("never-sent numbers win idle ties", () => {
+    const choice = escolherNumero(
       [
-        numero({ sessionId: "a", folgaDoDia: 50, ultimoEnvio: new Date() }),
-        numero({ sessionId: "b", folgaDoDia: 50, ultimoEnvio: null }),
+        number({ sessionId: "a", folgaDoDia: 50, ultimoEnvio: new Date() }),
+        number({ sessionId: "b", folgaDoDia: 50, ultimoEnvio: null }),
       ],
       null,
     );
-    expect(escolha?.sessionId).toBe("b");
+    expect(choice?.sessionId).toBe("b");
   });
 
-  it("teto desconhecido NÃO é teto infinito: fica atrás de quem declarou folga", () => {
-    // Tratar `null` como infinito faria o número sem configuração ganhar
-    // sempre — concentrando nele o volume que o rodízio existe para espalhar.
-    const escolha = escolherNumero(
-      [numero({ sessionId: "sem-teto", folgaDoDia: null }), numero({ sessionId: "com-teto", folgaDoDia: 3 })],
+  it("unknown limit is NOT infinite: ranks behind declared spare capacity", () => {
+
+
+    const choice = escolherNumero(
+      [number({ sessionId: "sem-teto", folgaDoDia: null }), number({ sessionId: "com-teto", folgaDoDia: 3 })],
       null,
     );
-    expect(escolha?.sessionId).toBe("com-teto");
+    expect(choice?.sessionId).toBe("com-teto");
   });
 
-  it("ninguém pode agora: devolve null, que é esperar e não falhar", () => {
-    const escolha = escolherNumero(
-      [numero({ sessionId: "a", podeAgora: false }), numero({ sessionId: "b", podeAgora: false })],
+  it("nobody can send now: null means wait, not failure", () => {
+    const choice = escolherNumero(
+      [number({ sessionId: "a", podeAgora: false }), number({ sessionId: "b", podeAgora: false })],
       "a",
     );
-    expect(escolha).toBeNull();
+    expect(choice).toBeNull();
   });
 
-  it("pool vazio não escolhe ninguém", () => {
+  it("empty pool selects nobody", () => {
     expect(escolherNumero([], null)).toBeNull();
   });
 
-  it("a escolha é estável: mesma entrada, mesma saída", () => {
-    const entrada = [
-      numero({ sessionId: "b", folgaDoDia: 10 }),
-      numero({ sessionId: "a", folgaDoDia: 10 }),
+  it("selection is stable: same input, same output", () => {
+    const entry = [
+      number({ sessionId: "b", folgaDoDia: 10 }),
+      number({ sessionId: "a", folgaDoDia: 10 }),
     ];
-    expect(escolherNumero(entrada, null)?.sessionId).toBe("a");
-    expect(escolherNumero([...entrada].reverse(), null)?.sessionId).toBe("a");
+    expect(escolherNumero(entry, null)?.sessionId).toBe("a");
+    expect(escolherNumero([...entry].reverse(), null)?.sessionId).toBe("a");
   });
 
-  it("o pool é o principal mais os vinculados, sem repetir", () => {
+  it("pool is primary plus linked numbers without duplicates", () => {
     expect(poolDaCampanha("a", ["b", "a", "c"])).toEqual(["a", "b", "c"]);
     expect(poolDaCampanha("a", [])).toEqual(["a"]);
   });

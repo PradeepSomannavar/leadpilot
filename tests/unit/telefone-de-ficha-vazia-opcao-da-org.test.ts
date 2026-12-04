@@ -7,7 +7,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { ACTIVITY_LABELS } from "@/lib/leads/activity-vocabulary";
 import { clientePelaAgendaLigado, telefoneDeFichaVaziaLigado } from "@/lib/schemas/settings";
 
-const RAIZ = join(__dirname, "..", "..");
+const ROOT = join(__dirname, "..", "..");
 
 describe("telefoneDeFichaVaziaLigado", () => {
   it.each([
@@ -22,11 +22,11 @@ describe("telefoneDeFichaVaziaLigado", () => {
     ["string 'true'", { crm: { telefone_de_ficha_vazia: "true" } }],
     ["number 1", { crm: { telefone_de_ficha_vazia: 1 } }],
     ["settings array", [{ crm: { telefone_de_ficha_vazia: true } }]],
-  ])("%s → DESLIGADO (o padrão de toda instalação)", (_nome, settings) => {
+  ])("%s → OFF (the default for every installation)", (name, settings) => {
     expect(telefoneDeFichaVaziaLigado(settings)).toBe(false);
   });
 
-  it("só o booleano true liga, e as outras chaves não interferem", () => {
+  it("only the boolean true turns on, and the other keys do not interfere", () => {
     expect(telefoneDeFichaVaziaLigado({ crm: { telefone_de_ficha_vazia: true } })).toBe(true);
     expect(
       telefoneDeFichaVaziaLigado({
@@ -37,47 +37,47 @@ describe("telefoneDeFichaVaziaLigado", () => {
     ).toBe(true);
   });
 
-  it("as duas chaves de crm são independentes", () => {
+  it("the two crm keys are independent", () => {
     const s = { crm: { cliente_pela_agenda: true, telefone_de_ficha_vazia: false } };
     expect(clientePelaAgendaLigado(s)).toBe(true);
     expect(telefoneDeFichaVaziaLigado(s)).toBe(false);
   });
 });
 
-describe("a opção tem tela e tem caminho de escrita", () => {
-  const ler = (rel: string) => readFileSync(join(RAIZ, rel), "utf8");
+describe("the option has a screen and has a writing path", () => {
+  const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
-  it("a tela de Configurações que já existe renderiza o interruptor", () => {
-    const pagina = ler("app/app/settings/atendimento/page.tsx");
-    // A chave lida pela MESMA função que o servidor aplica: a tela não pode
-    // mostrar ligado o que o `proporDadoDoContato` lê como desligado.
-    expect(pagina).toContain("telefoneDeFichaVaziaLigado");
-    expect(pagina).toContain("<TelefoneDeFichaVazia");
-    expect(pagina).toContain("podeAdministrarEmpresa(user, activeOrg)");
+  it("the Settings screen that already exists renders the switch", () => {
+    const page = read("app/app/settings/atendimento/page.tsx");
+
+
+    expect(page).toContain("telefoneDeFichaVaziaLigado");
+    expect(page).toContain("<TelefoneDeFichaVazia");
+    expect(page).toContain("podeAdministrarEmpresa(user, activeOrg)");
   });
 
-  it("a action MESCLA o jsonb em vez de substituí-lo", () => {
-    // `settings` é compartilhado: substituir apagaria `cliente_pela_agenda`,
-    // `routing`, `visibility_mode`, `art15` e o que mais estivesse gravado.
-    const action = ler("app/actions/settings/definirTelefoneDeFichaVazia.ts");
+  it("the action MERGE the jsonb instead of replacing it", () => {
+
+
+    const action = read("app/actions/settings/definirTelefoneDeFichaVazia.ts");
     expect(action).toContain("...settings,");
     expect(action).toContain("...crm,");
     expect(action).toContain('"crm.telefone_de_ficha_vazia_alterado"');
   });
 
-  it("o ramo novo lê a opção antes de gravar", () => {
-    const regra = ler("lib/contacts/proposta-de-dado.ts");
-    expect(regra).toContain("lerTelefoneDeFichaVazia");
-    // O rastro da timeline sai do MESMO ponto que a gravação.
-    expect(regra).toContain("registrarTelefoneAplicadoNaTimeline");
+  it("new branch reads option before writing", () => {
+    const rule = read("lib/contacts/proposta-de-dado.ts");
+    expect(rule).toContain("lerTelefoneDeFichaVazia");
+
+    expect(rule).toContain("registrarTelefoneAplicadoNaTimeline");
   });
 });
 
-describe("a opção fala os quatro idiomas", () => {
+describe("the option speaks all four languages", () => {
 
-  it("o rótulo da timeline sai da mesma fonte que os outros — e diz que foi sozinho", () => {
-    // Sem "automaticamente" na frase, quem lê a linha do tempo vai procurar
-    // quem digitou o número.
+  it("the timeline label comes from the same source as the others — and says it was done alone", () => {
+
+
     expect(ACTIVITY_LABELS.contact_field_auto_applied).toMatch(/automatic/i);
   });
 });

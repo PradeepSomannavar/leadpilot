@@ -18,7 +18,7 @@ const pool = new pg.Pool({
   max: 6,
 });
 
-const DESCRICAO = "Comprovante de PIX de R$ 350,00 para a Loja Sentinela";
+const DESCRIPTION = "Comprovante de PIX de R$ 350,00 para a Loja Sentinela";
 
 beforeAll(async () => {
   await seedGov();
@@ -41,7 +41,7 @@ function deps(prompts: string[]) {
   delete knobs.jailbreak;
   delete knobs.promiseSemantic;
   delete knobs.compaction;
-  const uso = {
+  const use = {
     inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
     outputTokens: { total: 1, text: 1, reasoning: 0 },
   };
@@ -63,14 +63,14 @@ function deps(prompts: string[]) {
             },
           ],
           finishReason: { unified: "stop" as const, raw: undefined },
-          usage: uso,
+          usage: use,
           warnings: [],
         };
-      const enviou = options.prompt.some(
+      const sent = options.prompt.some(
         (m) => m.role === "tool" && JSON.stringify(m.content).includes('"toolName":"send_message"'),
       );
       return {
-        content: enviou
+        content: sent
           ? [{ type: "text" as const, text: "Concluído." }]
           : [
               {
@@ -80,22 +80,22 @@ function deps(prompts: string[]) {
                 input: JSON.stringify({ body: "Recebi, obrigado!" }),
               },
             ],
-        finishReason: { unified: enviou ? ("stop" as const) : ("tool-calls" as const), raw: undefined },
-        usage: uso,
+        finishReason: { unified: sent ? ("stop" as const) : ("tool-calls" as const), raw: undefined },
+        usage: use,
         warnings: [],
       };
     }),
   };
 }
 
-async function previa(imageVisionEnabled: boolean) {
+async function preview(imageVisionEnabled: boolean) {
   const f = await replyFixture(pool);
   await pool.query(
     `insert into messages(organization_id,contact_id,conversation_id,channel_session_id,direction,type,status,body,sent_at,
                           media_url,media_mime,media_storage_path,media_derived_text,media_derived_status)
      values($1,$2,$3,$4,'inbound','image','received',null,'2026-09-07T14:00:00Z',
             'http://waha/files/x.jpg','image/jpeg',$5,$6,'ready')`,
-    [f.org, f.contact, f.conversation, f.channel, `${f.org}/${f.conversation}/x.jpg`, DESCRICAO],
+    [f.org, f.contact, f.conversation, f.channel, `${f.org}/${f.conversation}/x.jpg`, DESCRIPTION],
   );
   const config = await loadAgentVersionConfig(pool, f.org, f.agent, f.version);
   expect(config, "a versão da fixture precisa carregar").not.toBeNull();
@@ -107,21 +107,21 @@ async function previa(imageVisionEnabled: boolean) {
     channelId: f.channel,
     agent: { ...config!, imageVisionEnabled },
   });
-  const turnoDoAgente = prompts.find((p) => p.includes("Memória do lead"));
-  expect(turnoDoAgente, "o turno do agente não chegou ao modelo").toBeDefined();
-  return turnoDoAgente!;
+  const shiftOfAgent = prompts.find((p) => p.includes("Memória do lead"));
+  expect(shiftOfAgent, "o turno do agente não chegou ao modelo").toBeDefined();
+  return shiftOfAgent!;
 }
 
-const noPrompt = (s: string) => JSON.stringify(s).slice(1, -1);
+const inPrompt = (s: string) => JSON.stringify(s).slice(1, -1);
 
-it("opção desligada: a prévia recebe o aviso, não a descrição da foto", async () => {
-  const prompt = await previa(false);
+it("option off: preview gets the warning, not the photo description", async () => {
+  const prompt = await preview(false);
   expect(prompt, "a prévia viu a foto que o turno real não veria").not.toContain("Loja Sentinela");
-  expect(prompt).toContain(noPrompt(MARCADOR_IMAGEM_NAO_VISTA));
+  expect(prompt).toContain(inPrompt(MARCADOR_IMAGEM_NAO_VISTA));
 });
 
-it("CONTROLE: opção ligada — a descrição entra, como antes", async () => {
-  const prompt = await previa(true);
+it("CONTROL: option on — description enters, as before", async () => {
+  const prompt = await preview(true);
   expect(prompt).toContain("Loja Sentinela");
-  expect(prompt).not.toContain(noPrompt(MARCADOR_IMAGEM_NAO_VISTA));
+  expect(prompt).not.toContain(inPrompt(MARCADOR_IMAGEM_NAO_VISTA));
 });

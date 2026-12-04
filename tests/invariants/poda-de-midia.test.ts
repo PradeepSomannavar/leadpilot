@@ -3,29 +3,29 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { lastLine, sql } from "./gov-helpers";
 
 const ORG = "42700000-0000-4000-8000-000000000001";
-const CONTATO = "42700000-0000-4000-8000-000000000002";
-const SESSAO = "42700000-0000-4000-8000-000000000003";
-const CONVERSA = "42700000-0000-4000-8000-000000000004";
-const CONVERSA_APAGADA = "42700000-0000-4000-8000-00000000dead";
-const MSG_VELHA = "42700000-0000-4000-8000-000000000010";
-const MSG_NOVA = "42700000-0000-4000-8000-000000000011";
+const CONTACT = "42700000-0000-4000-8000-000000000002";
+const SESSION = "42700000-0000-4000-8000-000000000003";
+const CONVERSATION = "42700000-0000-4000-8000-000000000004";
+const CONVERSATION_DELETED = "42700000-0000-4000-8000-00000000dead";
+const MSG_OLD = "42700000-0000-4000-8000-000000000010";
+const MSG_NEW = "42700000-0000-4000-8000-000000000011";
 
-const caminho = (resto: string) => `${ORG}/${resto}`;
-const VELHO = caminho(`${CONVERSA}/velho.mp4`);
-const NOVO = caminho(`${CONVERSA}/novo.jpg`);
-const ORFAO = caminho(`${CONVERSA_APAGADA}/video.mp4`);
-const ORFAO_RECENTE = caminho(`${CONVERSA_APAGADA}/recente.ogg`);
-const AVATAR_EM_USO = caminho("avatars/em-uso.jpg");
-const AVATAR_ORFAO = caminho("avatars/orfao.jpg");
-const MODELO = caminho("templates/cabecalho.png");
+const path = (rest: string) => `${ORG}/${rest}`;
+const OLD = path(`${CONVERSATION}/velho.mp4`);
+const NEW = path(`${CONVERSATION}/novo.jpg`);
+const ORPHAN = path(`${CONVERSATION_DELETED}/video.mp4`);
+const ORPHAN_RECENT = path(`${CONVERSATION_DELETED}/recente.ogg`);
+const AVATAR_IN_USE = path("avatars/em-uso.jpg");
+const AVATAR_ORPHAN = path("avatars/orfao.jpg");
+const TEMPLATE = path("templates/cabecalho.png");
 
-const conta = (q: string) => Number(lastLine(sql(q)));
-const naFila = (p: string) =>
-  conta(`select count(*) from storage_redaction_queue where bucket = 'whatsapp-media' and object_path = '${p}'`);
+const account = (q: string) => Number(lastLine(sql(q)));
+const inQueue = (p: string) =>
+  account(`select count(*) from storage_redaction_queue where bucket = 'whatsapp-media' and object_path = '${p}'`);
 
-function objeto(nome: string, idadeDias: number): string {
+function object(name: string, ageDays: number): string {
   return `insert into storage.objects (bucket_id, name, metadata, created_at)
-          values ('whatsapp-media', '${nome}', '{"size": 1000}'::jsonb, now() - interval '${idadeDias} days');`;
+          values ('whatsapp-media', '${name}', '{"size": 1000}'::jsonb, now() - interval '${ageDays} days');`;
 }
 
 beforeEach(() => {
@@ -41,65 +41,65 @@ beforeEach(() => {
       values ('${ORG}', 'org-midia-427', 'Org Midia LTDA', 'Org Midia', 60)
       on conflict (id) do update set media_retention_days = 60;
     insert into contacts (id, organization_id, name, phone_number, avatar_storage_path)
-      values ('${CONTATO}', '${ORG}', 'Cliente', '+5511900000427', '${AVATAR_EM_USO}');
+      values ('${CONTACT}', '${ORG}', 'Cliente', '+5511900000427', '${AVATAR_IN_USE}');
     insert into channel_sessions (id, organization_id, waha_session_name, status, webhook_secret_encrypted)
-      values ('${SESSAO}', '${ORG}', 'midia-427', 'WORKING', '\\x00'::bytea);
+      values ('${SESSION}', '${ORG}', 'midia-427', 'WORKING', '\\x00'::bytea);
     insert into conversations (id, organization_id, contact_id, channel_session_id, status, is_group)
-      values ('${CONVERSA}', '${ORG}', '${CONTATO}', '${SESSAO}', 'open', false);
+      values ('${CONVERSATION}', '${ORG}', '${CONTACT}', '${SESSION}', 'open', false);
     insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
                           type, direction, status, body, sent_via, sent_at, created_at, media_storage_path)
-      values ('${MSG_VELHA}', '${ORG}', '${CONVERSA}', '${SESSAO}', '${CONTATO}', 'video', 'inbound', 'delivered',
-              'olha este vídeo', 'external_device', now() - interval '100 days', now() - interval '100 days', '${VELHO}'),
-             ('${MSG_NOVA}', '${ORG}', '${CONVERSA}', '${SESSAO}', '${CONTATO}', 'image', 'inbound', 'delivered',
-              null, 'external_device', now() - interval '10 days', now() - interval '10 days', '${NOVO}');
-    ${objeto(VELHO, 100)}
-    ${objeto(NOVO, 10)}
-    ${objeto(ORFAO, 5)}
-    ${objeto(ORFAO_RECENTE, 0)}
-    ${objeto(AVATAR_EM_USO, 50)}
-    ${objeto(AVATAR_ORFAO, 50)}
-    ${objeto(MODELO, 200)}
+      values ('${MSG_OLD}', '${ORG}', '${CONVERSATION}', '${SESSION}', '${CONTACT}', 'video', 'inbound', 'delivered',
+              'olha este vídeo', 'external_device', now() - interval '100 days', now() - interval '100 days', '${OLD}'),
+             ('${MSG_NEW}', '${ORG}', '${CONVERSATION}', '${SESSION}', '${CONTACT}', 'image', 'inbound', 'delivered',
+              null, 'external_device', now() - interval '10 days', now() - interval '10 days', '${NEW}');
+    ${object(OLD, 100)}
+    ${object(NEW, 10)}
+    ${object(ORPHAN, 5)}
+    ${object(ORPHAN_RECENT, 0)}
+    ${object(AVATAR_IN_USE, 50)}
+    ${object(AVATAR_ORPHAN, 50)}
+    ${object(TEMPLATE, 200)}
   `);
 });
 
-describe("fn_enfileirar_midia_vencida", () => {
-  it("vencido e órfãos entram na fila; o resto fica onde está", () => {
+describe("fn_queue_expired_media", () => {
+  it("losers and orphans join the queue; the rest stays where it is", () => {
     const r = JSON.parse(lastLine(sql(`select public.fn_enfileirar_midia_vencida(500)::text`)));
-    // Controle positivo: sem ele, uma função que não faz nada passaria nos "não saiu".
+
     expect(r.vencidas).toBeGreaterThanOrEqual(1);
 
-    expect(naFila(VELHO)).toBe(1);
-    expect(naFila(ORFAO)).toBe(1);
-    expect(naFila(AVATAR_ORFAO)).toBe(1);
+    expect(inQueue(OLD)).toBe(1);
+    expect(inQueue(ORPHAN)).toBe(1);
+    expect(inQueue(AVATAR_ORPHAN)).toBe(1);
 
-    expect(naFila(NOVO)).toBe(0);
-    expect(naFila(ORFAO_RECENTE)).toBe(0);
-    expect(naFila(AVATAR_EM_USO)).toBe(0);
-    expect(naFila(MODELO)).toBe(0);
+    expect(inQueue(NEW)).toBe(0);
+    expect(inQueue(ORPHAN_RECENT)).toBe(0);
+    expect(inQueue(AVATAR_IN_USE)).toBe(0);
+    expect(inQueue(TEMPLATE)).toBe(0);
   });
 
-  it("a mensagem vencida perde só o arquivo — texto e horário ficam", () => {
+  it("the expired message only loses the file — text and time remain", () => {
     sql(`select public.fn_enfileirar_midia_vencida(500)`);
-    expect(lastLine(sql(`select coalesce(media_storage_path, 'NULO') || '|' || body from messages where id = '${MSG_VELHA}'`)))
+    expect(lastLine(sql(`select coalesce(media_storage_path, 'NULO') || '|' || body from messages where id = '${MSG_OLD}'`)))
       .toBe("NULO|olha este vídeo");
-    expect(lastLine(sql(`select media_storage_path from messages where id = '${MSG_NOVA}'`))).toBe(NOVO);
+    expect(lastLine(sql(`select media_storage_path from messages where id = '${MSG_NEW}'`))).toBe(NEW);
   });
 
-  it("a segunda rodada não enfileira de novo", () => {
+  it("the second round does not queue again", () => {
     sql(`select public.fn_enfileirar_midia_vencida(500)`);
     const r = JSON.parse(lastLine(sql(`select public.fn_enfileirar_midia_vencida(500)::text`)));
     expect(r).toEqual({ vencidas: 0, orfas: 0, expurgadas: 0 });
   });
 
-  it("retenção abaixo de 30 dias vale como 30 — o piso do formulário", () => {
+  it("retention below 30 days is worth 30 — the form's minimum", () => {
     sql(`update organizations set media_retention_days = 1 where id = '${ORG}';`);
     sql(`select public.fn_enfileirar_midia_vencida(500)`);
-    expect(naFila(NOVO)).toBe(0); // 10 dias < 30
+    expect(inQueue(NEW)).toBe(0);
   });
 
-  it("só o service_role executa", () => {
-    for (const papel of ["anon", "authenticated"]) {
-      expect(lastLine(sql(`select has_function_privilege('${papel}', 'public.fn_enfileirar_midia_vencida(integer)', 'execute')`)))
+  it("only the service_role executes", () => {
+    for (const role of ["anon", "authenticated"]) {
+      expect(lastLine(sql(`select has_function_privilege('${role}', 'public.fn_enfileirar_midia_vencida(integer)', 'execute')`)))
         .toBe("f");
     }
   });

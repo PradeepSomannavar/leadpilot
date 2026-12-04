@@ -6,12 +6,12 @@ import { fusoDaJanela, loadChannelKnobs } from "@/lib/agent-engine/pacing/store"
 import { effectiveKnobs } from "@/lib/ai/pacing-knobs";
 import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
 
-const NOVE_DE_LISBOA = new Date("2026-07-17T08:00:00Z");
+const NOVE_OF_LISBON = new Date("2026-07-17T08:00:00Z");
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
 
-/** O que o `left join` devolve para um número que nunca teve a ficha salva. */
-const SEM_KNOBS = {
+
+const WITHOUT_KNOBS = {
   throttle_ms: null,
   jitter_max_ms: null,
   window_start_hour: null,
@@ -22,60 +22,60 @@ const SEM_KNOBS = {
   number_activated_at: null,
 };
 
-describe("a escada do fuso: número → organização → padrão", () => {
-  it("o fuso escolhido no número vence", () => {
+describe("the spindle ladder: number → organization → pattern", () => {
+  it("the time zone chosen in the number wins", () => {
     expect(fusoDaJanela("Asia/Tokyo", "Europe/Lisbon")).toBe("Asia/Tokyo");
   });
 
-  it("sem fuso no número, vale o da organização", () => {
+  it("no time zone in the number, the organization's value applies", () => {
     expect(fusoDaJanela(null, "Europe/Lisbon")).toBe("Europe/Lisbon");
   });
 
-  it("fuso da organização que o Intl recusa cai no padrão, em vez de derrubar o envio", () => {
+  it("organization zone that Intl refuses falls into default rather than dropping shipping", () => {
     expect(fusoDaJanela(null, "Europe/Lisboa")).toBe(PACING_DEFAULTS.timezone);
     expect(fusoDaJanela(null, "  ")).toBe(PACING_DEFAULTS.timezone);
     expect(fusoDaJanela(undefined, undefined)).toBe(PACING_DEFAULTS.timezone);
   });
 });
 
-describe("o motor (resposta do agente e envio)", () => {
-  it("às 9h de Lisboa a janela está aberta para uma organização de Lisboa sem knobs", async () => {
-    const db = { query: async () => ({ rows: [{ ...SEM_KNOBS, org_timezone: "Europe/Lisbon" }] }) };
-    const { knobs } = await loadChannelKnobs(db as never, ORG, CANAL);
+describe("the engine (agent response and dispatch)", () => {
+  it("at 9am in Lisbon the window is open for a Lisbon organization without knobs", async () => {
+    const db = { query: async () => ({ rows: [{ ...WITHOUT_KNOBS, org_timezone: "Europe/Lisbon" }] }) };
+    const { knobs } = await loadChannelKnobs(db as never, ORG, CHANNEL);
     expect(knobs.timezone).toBe("Europe/Lisbon");
-    expect(janelaDeEnvioAberta(NOVE_DE_LISBOA, knobs)).toBe(true);
+    expect(janelaDeEnvioAberta(NOVE_OF_LISBON, knobs)).toBe(true);
   });
 
-  it("e a organização de São Paulo segue fechada no mesmo instante — nada muda para ela", async () => {
-    const db = { query: async () => ({ rows: [{ ...SEM_KNOBS, org_timezone: "America/Sao_Paulo" }] }) };
-    const { knobs } = await loadChannelKnobs(db as never, ORG, CANAL);
-    expect(janelaDeEnvioAberta(NOVE_DE_LISBOA, knobs)).toBe(false);
+  it("and the São Paulo organization remains closed at the same time — nothing changes for it", async () => {
+    const db = { query: async () => ({ rows: [{ ...WITHOUT_KNOBS, org_timezone: "America/Sao_Paulo" }] }) };
+    const { knobs } = await loadChannelKnobs(db as never, ORG, CHANNEL);
+    expect(janelaDeEnvioAberta(NOVE_OF_LISBON, knobs)).toBe(false);
   });
 });
 
-describe("a automação", () => {
-  /** Dublê que responde por TABELA — o fuso vem de uma, os knobs de outra. */
-  function admin(porTabela: Record<string, unknown>) {
+describe("the automation", () => {
+
+  function admin(byTable: Record<string, unknown>) {
     return {
-      from: (tabela: string) => {
+      from: (table: string) => {
         const chain = {
           select: () => chain,
           eq: () => chain,
-          maybeSingle: async () => ({ data: porTabela[tabela] ?? null, error: null }),
+          maybeSingle: async () => ({ data: byTable[table] ?? null, error: null }),
         };
         return chain;
       },
     } as never;
   }
 
-  it("às 9h de Lisboa envia na hora, sem linha em channel_knobs", async () => {
+  it("at 9am in Lisbon sends immediately, without line in channel_knobs", async () => {
     const db = admin({ organizations: { timezone: "Europe/Lisbon" } });
-    expect(await adiarAteAJanelaAbrir(db, ORG, CANAL, NOVE_DE_LISBOA)).toBeNull();
+    expect(await adiarAteAJanelaAbrir(db, ORG, CHANNEL, NOVE_OF_LISBON)).toBeNull();
   });
 });
 
-describe("a tela (Conexões › Proteção de envio)", () => {
-  it("'Usar o padrão' anuncia o fuso em que o motor de fato avalia", () => {
+describe("the screen (Connections › Send Protection)", () => {
+  it("'Use default' announces the time zone in which the engine actually evaluates", () => {
     expect(effectiveKnobs(null, "Europe/Lisbon").timezone).toBe("Europe/Lisbon");
   });
 });

@@ -14,10 +14,10 @@ const pool = new pg.Pool({
 
 const ORG = "e9de9041-0000-4000-8000-000000000001";
 const REQ = "e9de9041-0000-4000-8000-000000000002";
-const CONTATO = "e9de9041-0000-4000-8000-0000000000c1";
-const CONTROLE = "e9de9041-0000-4000-8000-0000000000c2";
+const CONTACT = "e9de9041-0000-4000-8000-0000000000c1";
+const CONTROL = "e9de9041-0000-4000-8000-0000000000c2";
 
-const ENDERECO = {
+const ADDRESS = {
   zip_code: "80000-000",
   street: "Rua XV de Novembro",
   number: "120",
@@ -26,19 +26,19 @@ const ENDERECO = {
   city: "Curitiba",
   state: "PR",
 } as const;
-const COLUNAS = Object.keys(ENDERECO) as (keyof typeof ENDERECO)[];
+const COLUMNS = Object.keys(ADDRESS) as (keyof typeof ADDRESS)[];
 
-async function enderecoDe(id: string): Promise<Record<string, string | null>> {
+async function addressOf(id: string): Promise<Record<string, string | null>> {
   const { rows } = await pool.query<Record<string, string | null>>(
-    `select ${COLUNAS.join(", ")} from contacts where id = $1 and organization_id = $2`,
+    `select ${COLUMNS.join(", ")} from contacts where id = $1 and organization_id = $2`,
     [id, ORG],
   );
-  const linha = rows[0];
-  if (!linha) throw new Error(`contato ${id} sumiu`);
-  return linha;
+  const row = rows[0];
+  if (!row) throw new Error(`contato ${id} sumiu`);
+  return row;
 }
 
-const NULO = Object.fromEntries(COLUNAS.map((c) => [c, null]));
+const NULO = Object.fromEntries(COLUMNS.map((c) => [c, null]));
 
 beforeAll(async () => {
   await pool.query(
@@ -53,13 +53,13 @@ beforeAll(async () => {
     [REQ, ORG],
   );
   for (const [id, tel] of [
-    [CONTATO, "+5541984490041"],
-    [CONTROLE, "+5541984490042"],
+    [CONTACT, "+5541984490041"],
+    [CONTROL, "+5541984490042"],
   ] as const) {
     await pool.query(
-      `insert into contacts (id, organization_id, phone_number, ${COLUNAS.join(", ")})
-       values ($1, $2, $3, ${COLUNAS.map((_, i) => `$${i + 4}`).join(", ")})`,
-      [id, ORG, tel, ...COLUNAS.map((c) => ENDERECO[c])],
+      `insert into contacts (id, organization_id, phone_number, ${COLUMNS.join(", ")})
+       values ($1, $2, $3, ${COLUMNS.map((_, i) => `$${i + 4}`).join(", ")})`,
+      [id, ORG, tel, ...COLUMNS.map((c) => ADDRESS[c])],
     );
   }
 });
@@ -71,20 +71,20 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("LGPD: o endereço da pessoa física sai junto", () => {
-  it("a anonimização pela RPC zera as 7 colunas; o contato vizinho fica", async () => {
-    expect(await enderecoDe(CONTATO)).toEqual(ENDERECO);
+describe("LGPD: the individual’s address appears together", () => {
+  it("anonymization by the RPC resets the 7 columns; the neighboring contact stays", async () => {
+    expect(await addressOf(CONTACT)).toEqual(ADDRESS);
 
-    await pool.query(`select fn_lgpd_cascade_redact_contact($1, $2, $3)`, [ORG, CONTATO, REQ]);
+    await pool.query(`select fn_lgpd_cascade_redact_contact($1, $2, $3)`, [ORG, CONTACT, REQ]);
 
-    expect(await enderecoDe(CONTATO)).toEqual(NULO);
-    expect(await enderecoDe(CONTROLE)).toEqual(ENDERECO);
+    expect(await addressOf(CONTACT)).toEqual(NULO);
+    expect(await addressOf(CONTROL)).toEqual(ADDRESS);
   });
 
-  it("escrita posterior num contato já anonimizado não grava o endereço de volta", async () => {
+  it("subsequent writing to an already anonymized contact does not record the address back", async () => {
     await pool.query(`update contacts set street = 'Rua XV de Novembro', zip_code = '80000-000' where id = $1`, [
-      CONTATO,
+      CONTACT,
     ]);
-    expect(await enderecoDe(CONTATO)).toEqual(NULO);
+    expect(await addressOf(CONTACT)).toEqual(NULO);
   });
 });

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// `lib/waha/ingest.ts` alcança `lib/env.ts` (que valida na importação) via
-// `pos-entrada`/`ai-response-worker`. Mesma isca dos testes irmãos.
+
+
 const envMock: Record<string, string> = {
   ANTHROPIC_API_KEY: "sk-ant-teste",
   AI_GATEWAY_API_KEY: "",
@@ -25,7 +25,7 @@ import { dispatchWahaEvent } from "@/lib/waha/ingest";
 const ORG = "org-1";
 const SESSION = { id: "sess-1", organization_id: ORG, is_warmup_complete: true, warmup_started_at: null };
 
-interface Linha {
+interface Row {
   id: string;
   organization_id: string;
   conversation_id: string;
@@ -36,12 +36,12 @@ interface Linha {
   revoked_at: string | null;
 }
 
-function linha(
+function rowLocal(
   id: string,
   external_id: string,
   body: string,
   direction: "inbound" | "outbound" = "inbound",
-): Linha {
+): Row {
   return {
     id,
     organization_id: ORG,
@@ -54,14 +54,14 @@ function linha(
   };
 }
 
-function makeAdmin(rows: Linha[]) {
+function makeAdmin(rows: Row[]) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const from = (name: string): any => {
     let op: "select" | "update" | "insert" | "delete" = "select";
     let payload: Record<string, unknown> | null = null;
-    const filtros: Array<[string, unknown]> = [];
-    const casa = (row: Linha) =>
-      filtros.every(([k, v]) =>
+    const filters: Array<[string, unknown]> = [];
+    const home = (row: Row) =>
+      filters.every(([k, v]) =>
         Array.isArray(v)
           ? (v as unknown[]).includes((row as unknown as Record<string, unknown>)[k])
           : (row as unknown as Record<string, unknown>)[k] === v,
@@ -83,29 +83,29 @@ function makeAdmin(rows: Linha[]) {
         return chain;
       },
       eq: (k: string, v: unknown) => {
-        filtros.push([k, v]);
+        filters.push([k, v]);
         return chain;
       },
       in: (k: string, v: unknown) => {
-        filtros.push([k, v]);
+        filters.push([k, v]);
         return chain;
       },
-      // `.is(col, null)` casa por igualdade estrita, como `eq` — basta aqui.
+
       is: (k: string, v: unknown) => {
-        filtros.push([k, v]);
+        filters.push([k, v]);
         return chain;
       },
       lte: (k: string, v: unknown) => {
-        filtros.push([k, v]);
+        filters.push([k, v]);
         return chain;
       },
       limit: () => chain,
       maybeSingle: () => Promise.resolve({ data: null, error: null }),
-      // A cadeia é aguardada (thenable): é aqui que o UPDATE acontece.
-      then: (res: (v: unknown) => unknown) => {
-        const atingidas = op === "update" && name === "messages" && payload ? rows.filter(casa) : [];
+
+      then: (response: (v: unknown) => unknown) => {
+        const atingidas = op === "update" && name === "messages" && payload ? rows.filter(home) : [];
         for (const row of atingidas) Object.assign(row, payload);
-        return Promise.resolve({ data: op === "update" ? atingidas : null, error: null }).then(res);
+        return Promise.resolve({ data: op === "update" ? atingidas : null, error: null }).then(response);
       },
     };
     return chain;
@@ -113,19 +113,19 @@ function makeAdmin(rows: Linha[]) {
   return { from, rpc: () => Promise.resolve({ data: null, error: null }) } as never;
 }
 
-const recebidaEditada = (chat: string, bare: string, corpo: string) => ({
+const receivedEdited = (chat: string, bare: string, bodyLocal: string) => ({
   event: "message.edited",
   payload: {
     id: `false_${chat}_${bare}`,
     from: chat,
     fromMe: false,
     editedMessageId: bare,
-    body: corpo,
+    body: bodyLocal,
     type: "text",
   },
 });
 
-const recebidaApagada = (chat: string, bare: string) => ({
+const receivedDeleted = (chat: string, bare: string) => ({
   event: "message.revoked",
   payload: {
     after: { id: `false_${chat}_3EB0PROTOCOLO`, from: chat, fromMe: false },
@@ -134,8 +134,8 @@ const recebidaApagada = (chat: string, bare: string) => ({
   },
 });
 
-/** A forma flat (chat no topo), caso algum engine a mande — as duas são aceitas. */
-const recebidaApagadaFlat = (chat: string, bare: string) => ({
+
+const receivedDeletedFlat = (chat: string, bare: string) => ({
   event: "message.revoked",
   payload: {
     id: `false_${chat}_${bare}`,
@@ -146,20 +146,20 @@ const recebidaApagadaFlat = (chat: string, bare: string) => ({
   },
 });
 
-const enviadaEditada = (chat: string, bare: string, corpo: string) => ({
+const sentEdited = (chat: string, bare: string, bodyLocal: string) => ({
   event: "message.edited",
   payload: {
     id: `true_${chat}_${bare}`,
     from: chat,
     fromMe: true,
     editedMessageId: bare,
-    body: corpo,
+    body: bodyLocal,
     type: "text",
   },
 });
 
-/** Revogação do PRÓPRIO número (fromMe): o eco da tela e o apagar pelo celular chegam assim. */
-const enviadaApagada = (chat: string, bare: string) => ({
+
+const sentDeleted = (chat: string, bare: string) => ({
   event: "message.revoked",
   payload: {
     after: { id: `true_${chat}_3EB0PROTOCOLO`, from: chat, fromMe: true },
@@ -168,36 +168,36 @@ const enviadaApagada = (chat: string, bare: string) => ({
   },
 });
 
-const CHAT_A = "5511999999999@lid";
+const CHAT = "5511999999999@lid";
 const CHAT_B = "5521888888888@lid";
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("edição e apagar de mensagem RECEBIDA chegam ao CRM", () => {
-  it("edição grava o texto novo e carimba `edited_at` na linha recebida", async () => {
-    const rows = [linha("m1", `false_${CHAT_A}_3EB0RECEBIDA`, "preço antigo")];
+describe("Editing and deleting RECEIVED messages arrives in the CRM", () => {
+  it("editing writes the new text and stamps `edited_at` on the received line", async () => {
+    const rows = [rowLocal("m1", `false_${CHAT}_3EB0RECEBIDA`, "preço antigo")];
     await dispatchWahaEvent(
       makeAdmin(rows),
       SESSION,
-      recebidaEditada(CHAT_A, "3EB0RECEBIDA", "preço novo: 300"),
+      receivedEdited(CHAT, "3EB0RECEBIDA", "preço novo: 300"),
       "req-1",
     );
     expect(rows[0]!.body).toBe("preço novo: 300");
     expect(rows[0]!.edited_at).not.toBeNull();
   });
 
-  it("apagar para todos carimba `revoked_at` e NÃO limpa o corpo", async () => {
-    const rows = [linha("m1", `false_${CHAT_A}_3EB0RECEBIDA`, "texto combinado")];
-    await dispatchWahaEvent(makeAdmin(rows), SESSION, recebidaApagada(CHAT_A, "3EB0RECEBIDA"), "req-2");
+  it("erase for everyone stamps `revoked_at` and does NOT clean the body", async () => {
+    const rows = [rowLocal("m1", `false_${CHAT}_3EB0RECEBIDA`, "texto combinado")];
+    await dispatchWahaEvent(makeAdmin(rows), SESSION, receivedDeleted(CHAT, "3EB0RECEBIDA"), "req-2");
     expect(rows[0]!.revoked_at).not.toBeNull();
-    // O corpo fica: quem decide o que mostrar é a tela; apagar aqui impediria o
-    // atendente de entender depois o que tinha sido combinado.
+
+
     expect(rows[0]!.body).toBe("texto combinado");
   });
 
-  it("a revogação que chega pelo canal deixa TRILHA — e nunca o corpo", async () => {
-    const rows = [linha("m1", `false_${CHAT_A}_3EB0RECEBIDA`, "texto combinado")];
-    await dispatchWahaEvent(makeAdmin(rows), SESSION, recebidaApagada(CHAT_A, "3EB0RECEBIDA"), "req-7");
+  it("the revocation that arrives through the channel leaves TRACK — and never the body", async () => {
+    const rows = [rowLocal("m1", `false_${CHAT}_3EB0RECEBIDA`, "texto combinado")];
+    await dispatchWahaEvent(makeAdmin(rows), SESSION, receivedDeleted(CHAT, "3EB0RECEBIDA"), "req-7");
 
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -213,29 +213,29 @@ describe("edição e apagar de mensagem RECEBIDA chegam ao CRM", () => {
         }),
       }),
     );
-    // 5 anos de retenção, append-only, fora da cascata de anonimização: o corpo
-    // de uma mensagem NÃO pode entrar na trilha.
+
+
     expect(JSON.stringify(vi.mocked(audit).mock.calls)).not.toContain("texto combinado");
   });
 
-  it("apagar id de conversa alheia não deixa trilha — não houve evento", async () => {
-    const rows = [linha("m-a", `false_${CHAT_A}_3EB0X`, "fica como está")];
-    await dispatchWahaEvent(makeAdmin(rows), SESSION, recebidaApagada(CHAT_B, "3EB0X"), "req-8");
+  it("deleting someone else's conversation ID leaves no trail — there was no event", async () => {
+    const rows = [rowLocal("m-a", `false_${CHAT}_3EB0X`, "fica como está")];
+    await dispatchWahaEvent(makeAdmin(rows), SESSION, receivedDeleted(CHAT_B, "3EB0X"), "req-8");
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 
-  it("eco de um apagar feito pela TELA não grava trilha nem recarimba a hora", async () => {
-    const carimboDaTela = "2026-10-22T10:00:00.000Z";
-    const rows = [{ ...linha("m-env", "3EB0ENVIADA", "valor errado", "outbound"), revoked_at: carimboDaTela }];
-    await dispatchWahaEvent(makeAdmin(rows), SESSION, enviadaApagada(CHAT_A, "3EB0ENVIADA"), "req-9");
+  it("echo of a deletion made by the TELA does not record the track or re-stamp the time", async () => {
+    const stampOfScreen = "2026-10-22T10:00:00.000Z";
+    const rows = [{ ...rowLocal("m-env", "3EB0ENVIADA", "valor errado", "outbound"), revoked_at: stampOfScreen }];
+    await dispatchWahaEvent(makeAdmin(rows), SESSION, sentDeleted(CHAT, "3EB0ENVIADA"), "req-9");
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
-    expect(rows[0]!.revoked_at).toBe(carimboDaTela);
+    expect(rows[0]!.revoked_at).toBe(stampOfScreen);
   });
 
-  it("apagar pelo APLICATIVO (o próprio número) grava UMA trilha, e a reentrega não duplica", async () => {
-    const rows = [linha("m-env", "3EB0ENVIADA", "valor errado", "outbound")];
+  it("erasing via the APP (the number itself) records ONE track, and re-delivery does not duplicate", async () => {
+    const rows = [rowLocal("m-env", "3EB0ENVIADA", "valor errado", "outbound")];
     const admin = makeAdmin(rows);
-    await dispatchWahaEvent(admin, SESSION, enviadaApagada(CHAT_A, "3EB0ENVIADA"), "req-10");
+    await dispatchWahaEvent(admin, SESSION, sentDeleted(CHAT, "3EB0ENVIADA"), "req-10");
     expect(vi.mocked(audit)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -244,25 +244,25 @@ describe("edição e apagar de mensagem RECEBIDA chegam ao CRM", () => {
         metadata: expect.objectContaining({ direction: "outbound" }),
       }),
     );
-    // O WAHA reentrega o mesmo evento (503, replay): a linha já está apagada.
-    await dispatchWahaEvent(admin, SESSION, enviadaApagada(CHAT_A, "3EB0ENVIADA"), "req-10b");
+
+    await dispatchWahaEvent(admin, SESSION, sentDeleted(CHAT, "3EB0ENVIADA"), "req-10b");
     expect(vi.mocked(audit)).toHaveBeenCalledTimes(1);
   });
 
-  it("apagar na forma flat (chat no topo) também carimba `revoked_at`", async () => {
-    const rows = [linha("m1", `false_${CHAT_A}_3EB0RECEBIDA`, "texto combinado")];
-    await dispatchWahaEvent(makeAdmin(rows), SESSION, recebidaApagadaFlat(CHAT_A, "3EB0RECEBIDA"), "req-2b");
+  it("flat erase (chat at the top) also stamps `revoked_at`", async () => {
+    const rows = [rowLocal("m1", `false_${CHAT}_3EB0RECEBIDA`, "texto combinado")];
+    await dispatchWahaEvent(makeAdmin(rows), SESSION, receivedDeletedFlat(CHAT, "3EB0RECEBIDA"), "req-2b");
     expect(rows[0]!.revoked_at).not.toBeNull();
   });
 });
 
-describe("a edição da mensagem ENVIADA continua funcionando", () => {
-  it("casa a linha do envio (bare) sem depender do composto", async () => {
-    const rows = [linha("m-env", "3EB0ENVIADA", "valor errado")];
+describe("editing the SENT message continues to work", () => {
+  it("matches the shipping line (bare) without depending on the compound", async () => {
+    const rows = [rowLocal("m-env", "3EB0ENVIADA", "valor errado")];
     await dispatchWahaEvent(
       makeAdmin(rows),
       SESSION,
-      enviadaEditada("5511999999999@c.us", "3EB0ENVIADA", "valor certo"),
+      sentEdited("5511999999999@c.us", "3EB0ENVIADA", "valor certo"),
       "req-3",
     );
     expect(rows[0]!.body).toBe("valor certo");
@@ -270,36 +270,36 @@ describe("a edição da mensagem ENVIADA continua funcionando", () => {
   });
 });
 
-describe("o casamento EXIGE o chat — id ambíguo entre conversas", () => {
-  it("a mesma cauda em OUTRA conversa NÃO é tocada", async () => {
-    // Dois contatos, mesma cauda (o caso mais hostil): só a conversa do evento
-    // pode mudar. Um casamento só pela cauda varreria as duas.
+describe("marriage REQUIRES chat — ambiguous id between conversations", () => {
+  it("the same tail in ANOTHER conversation is NOT played", async () => {
+
+
     const rows = [
-      linha("m-a", `false_${CHAT_A}_3EB0AMBIG`, "texto da conversa A"),
-      linha("m-b", `false_${CHAT_B}_3EB0AMBIG`, "texto da conversa B"),
+      rowLocal("m-a", `false_${CHAT}_3EB0AMBIG`, "texto da conversa A"),
+      rowLocal("m-b", `false_${CHAT_B}_3EB0AMBIG`, "texto da conversa B"),
     ];
     await dispatchWahaEvent(
       makeAdmin(rows),
       SESSION,
-      recebidaEditada(CHAT_B, "3EB0AMBIG", "só a B mudou"),
+      receivedEdited(CHAT_B, "3EB0AMBIG", "só a B mudou"),
       "req-4",
     );
     expect(rows.find((r) => r.id === "m-b")!.body).toBe("só a B mudou");
     expect(rows.find((r) => r.id === "m-b")!.edited_at).not.toBeNull();
-    // A conversa A fica intacta — nem corpo nem carimbo.
+
     expect(rows.find((r) => r.id === "m-a")!.body).toBe("texto da conversa A");
     expect(rows.find((r) => r.id === "m-a")!.edited_at).toBeNull();
   });
 
-  it("apagar um id de conversa alheia não toca nada", async () => {
-    const rows = [linha("m-a", `false_${CHAT_A}_3EB0X`, "fica como está")];
-    await dispatchWahaEvent(makeAdmin(rows), SESSION, recebidaApagada(CHAT_B, "3EB0X"), "req-5");
+  it("Deleting someone else's conversation ID doesn't affect anything", async () => {
+    const rows = [rowLocal("m-a", `false_${CHAT}_3EB0X`, "fica como está")];
+    await dispatchWahaEvent(makeAdmin(rows), SESSION, receivedDeleted(CHAT_B, "3EB0X"), "req-5");
     expect(rows[0]!.revoked_at).toBeNull();
   });
 
-  it("id desconhecido não inventa linha nem mexe em nada", async () => {
-    const rows = [linha("m-a", `false_${CHAT_A}_3EB0OUTRO`, "intocada")];
-    await dispatchWahaEvent(makeAdmin(rows), SESSION, recebidaEditada(CHAT_A, "3EB0FANTASMA", "x"), "req-6");
+  it("unknown id does not invent a line or change anything", async () => {
+    const rows = [rowLocal("m-a", `false_${CHAT}_3EB0OUTRO`, "intocada")];
+    await dispatchWahaEvent(makeAdmin(rows), SESSION, receivedEdited(CHAT, "3EB0FANTASMA", "x"), "req-6");
     expect(rows[0]!.body).toBe("intocada");
     expect(rows[0]!.edited_at).toBeNull();
   });

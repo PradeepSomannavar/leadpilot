@@ -22,7 +22,7 @@ const REAL_INBOUND: WahaPayload = {
   },
 };
 
-/** ACK: o WAHA manda sem `_data` nenhum — 95 dos 438 eventos medidos. */
+
 const REAL_ACK: WahaPayload = {
   id: "true_95163607199919@lid_3BDA5A2ABBE52C8B0D27",
   from: "95163607199919@lid",
@@ -32,17 +32,17 @@ const REAL_ACK: WahaPayload = {
 };
 
 describe("telefoneAlternativoDe", () => {
-  it("tira o telefone de um chat @lid — o achado que destravou o passo 2", () => {
+  it("take the phone out of a chat @lid — the find that unlocked step 2", () => {
     expect(telefoneAlternativoDe(REAL_INBOUND)).toBe("+5511900000001");
   });
 
-  it("payload sem `_data` devolve null em vez de estourar", () => {
-    // 95 de 438 eventos reais são assim. Um throw aqui derrubaria a ingestão da
-    // mensagem inteira por causa de um campo opcional.
+  it("payload without `_data` returns null instead of overflowing", () => {
+
+
     expect(telefoneAlternativoDe(REAL_ACK)).toBeNull();
   });
 
-  it("em GRUPO usa participantAlt — o remetente não é o chat", () => {
+  it("in GROUP uses participantAlt — the sender is not the chat", () => {
     expect(
       telefoneAlternativoDe({
         from: "1203630@g.us",
@@ -51,13 +51,13 @@ describe("telefoneAlternativoDe", () => {
     ).toBe("+5511999998888");
   });
 
-  it("RECUSA um `@lid` no campo alternativo — seria a identidade opaca repetida, não um telefone", () => {
+  it("REFUSE a `@lid` in the alternate field — would be the repeated opaque identity, not a phone", () => {
     expect(
       telefoneAlternativoDe({ _data: { key: { remoteJidAlt: "100000000000001@lid" } } }),
     ).toBeNull();
   });
 
-  it("RECUSA grupo e valores fora da faixa E.164", () => {
+  it("REFUSE group and values outside the E.164 range", () => {
     expect(telefoneAlternativoDe({ _data: { key: { remoteJidAlt: "1203630@g.us" } } })).toBeNull();
     expect(telefoneAlternativoDe({ _data: { key: { remoteJidAlt: "12@s.whatsapp.net" } } })).toBeNull();
     expect(
@@ -66,36 +66,36 @@ describe("telefoneAlternativoDe", () => {
     ).toBeNull();
   });
 
-  it("entrada HOSTIL não trava o processo — ReDoS apontado pelo CodeQL", () => {
+  it("HOSTIL input does not crash the process — ReDoS pointed out by CodeQL", () => {
     const hostil = "@".repeat(50_000) + "x";
-    const inicio = Date.now();
+    const start = Date.now();
     expect(telefoneAlternativoDe({ _data: { key: { remoteJidAlt: hostil } } })).toBeNull();
-    // Linear: comparação de sufixo + teto de tamanho. Um segundo é folga
-    // enorme para 50k caracteres, e a versão com regex não terminava.
-    expect(Date.now() - inicio, "a checagem tem de ser linear").toBeLessThan(1000);
+
+
+    expect(Date.now() - start, "a checagem tem de ser linear").toBeLessThan(1000);
   });
 
-  it("aceita a variante @c.us, que o WEBJS usa no lugar de @s.whatsapp.net", () => {
+  it("accepts the @c.us variant, which WEBJS uses instead of @s.whatsapp.net", () => {
     expect(telefoneAlternativoDe({ _data: { key: { remoteJidAlt: "5531988887777@c.us" } } })).toBe(
       "+5531988887777",
     );
   });
 });
 
-describe("resolveWahaChatId — o canal de uma conversa viva não muda", () => {
-  it("contato @lid QUE GANHOU TELEFONE continua recebendo por @lid", () => {
+describe("resolveWahaChatId — the channel of a live conversation does not change", () => {
+  it("contact @lid WHO WON THE PHONE continues to receive it via @lid", () => {
     expect(
       resolveWahaChatId({
         isGroup: false,
         groupChatId: null,
         phoneNumber: "+5511900000001",
-        waIdentity: "phone:+5511900000001", // já virou phone: — a coluna é gerada
+        waIdentity: "phone:+5511900000001",
         waLid: "100000000000001",
       }),
     ).toBe("100000000000001@lid");
   });
 
-  it("contato SEM lid continua indo por @c.us", () => {
+  it("contact WITHOUT lid continues to go to @c.us", () => {
     expect(
       resolveWahaChatId({
         isGroup: false,
@@ -107,7 +107,7 @@ describe("resolveWahaChatId — o canal de uma conversa viva não muda", () => {
     ).toBe("5531988887777@c.us");
   });
 
-  it("sem waLid, ainda cai no lid de `wa_identity` — retaguarda para quem não lê a coluna nova", () => {
+  it("without waLid, it still falls into the `wa_identity` lid — backup for those who don't read the new column", () => {
     expect(
       resolveWahaChatId({
         isGroup: false,
@@ -118,7 +118,7 @@ describe("resolveWahaChatId — o canal de uma conversa viva não muda", () => {
     ).toBe("100000000000001@lid");
   });
 
-  it("grupo vence tudo", () => {
+  it("group wins everything", () => {
     expect(
       resolveWahaChatId({
         isGroup: true,
@@ -131,8 +131,8 @@ describe("resolveWahaChatId — o canal de uma conversa viva não muda", () => {
   });
 });
 
-describe("resolveWahaChatId — ficha com telefone extra (Spec 31 B1)", () => {
-  const FICHA_COM_LID = {
+describe("resolveWahaChatId — token with extra telephone number (Spec 31 B1)", () => {
+  const RECORD_WITH_LID = {
     isGroup: false,
     groupChatId: null,
     phoneNumber: "+5515999998888",
@@ -140,34 +140,34 @@ describe("resolveWahaChatId — ficha com telefone extra (Spec 31 B1)", () => {
     waLid: "100000000000001",
   };
 
-  it("a última mensagem recebida vence o wa_lid do principal", () => {
-    // A pessoa escreveu pelo extra (@c.us). Responder pelo `wa_lid` do principal
-    // mandaria a resposta ao número que ela não usou nesta conversa.
+  it("the last message received beats the main's wa_lid", () => {
+
+
     expect(
-      resolveWahaChatId({ ...FICHA_COM_LID, ultimoRecebidoChatId: "5515999998888@c.us" }),
+      resolveWahaChatId({ ...RECORD_WITH_LID, ultimoRecebidoChatId: "5515999998888@c.us" }),
     ).toBe("5515999998888@c.us");
-    // Sabotagem: pôr o `wa_lid` antes do `ultimoRecebidoChatId` devolve
-    // "100000000000001@lid" e deixa este teste vermelho.
+
+
   });
 
-  it("grupo continua vencendo a última mensagem recebida", () => {
+  it("group continues to beat the last message received", () => {
     expect(
       resolveWahaChatId({
-        ...FICHA_COM_LID,
+        ...RECORD_WITH_LID,
         isGroup: true,
         groupChatId: "1203630@g.us",
         ultimoRecebidoChatId: "5515999998888@c.us",
       }),
     ).toBe("1203630@g.us");
-    // Sabotagem: pôr a última recebida antes do grupo devolve o chat individual e deixa vermelho.
+
   });
 
-  it("sem ultimoRecebidoChatId (ou nulo), a resposta segue exatamente como hoje", () => {
-    expect(resolveWahaChatId(FICHA_COM_LID)).toBe("100000000000001@lid");
-    expect(resolveWahaChatId({ ...FICHA_COM_LID, ultimoRecebidoChatId: null })).toBe("100000000000001@lid");
+  it("without lastReceivedChatId (or null), the response follows exactly as today", () => {
+    expect(resolveWahaChatId(RECORD_WITH_LID)).toBe("100000000000001@lid");
+    expect(resolveWahaChatId({ ...RECORD_WITH_LID, ultimoRecebidoChatId: null })).toBe("100000000000001@lid");
     expect(
-      resolveWahaChatId({ ...FICHA_COM_LID, waLid: null, ultimoRecebidoChatId: null }),
+      resolveWahaChatId({ ...RECORD_WITH_LID, waLid: null, ultimoRecebidoChatId: null }),
     ).toBe("5515999998888@c.us");
-    // Sabotagem: exigir o campo (lançar sem ele) muda o envio de quem não tem extra e deixa vermelho.
+
   });
 });

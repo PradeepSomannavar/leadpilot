@@ -23,7 +23,7 @@ afterAll(() => pool.end());
 
 type Modo = "first_message" | "second_message";
 
-async function novaOrganizacao(): Promise<string> {
+async function newOrganization(): Promise<string> {
   const org = randomUUID();
   await pool.query(
     "insert into organizations(id,slug,legal_name,display_name) values($1,$2,'Saída','Saída')",
@@ -32,40 +32,40 @@ async function novaOrganizacao(): Promise<string> {
   return org;
 }
 
-/** Uma candidata com conversa própria (contato e conexão próprios), abertura já enviada. */
-async function candidata(org: string, modo: Modo) {
-  const contato = randomUUID();
-  const sessao = randomUUID();
-  const conversa = randomUUID();
-  const campanha = randomUUID();
+
+async function candidate(org: string, modo: Modo) {
+  const contact = randomUUID();
+  const session = randomUUID();
+  const conversation = randomUUID();
+  const campaign = randomUUID();
   const id = randomUUID();
   await pool.query(
     "insert into contacts(id,organization_id,name,phone_number) values($1,$2,'Contato',$3)",
-    [contato, org, `+55119${Math.floor(10000000 + Math.random() * 89999999)}`],
+    [contact, org, `+55119${Math.floor(10000000 + Math.random() * 89999999)}`],
   );
   await pool.query(
     "insert into channel_sessions(id,organization_id,waha_session_name,webhook_secret_encrypted) values($1,$2,$3,'\\x00'::bytea)",
-    [sessao, org, `saida-${sessao.slice(0, 8)}`],
+    [session, org, `saida-${session.slice(0, 8)}`],
   );
   await pool.query(
     "insert into conversations(id,organization_id,contact_id,channel_session_id,status) values($1,$2,$3,$4,'open')",
-    [conversa, org, contato, sessao],
+    [conversation, org, contact, session],
   );
-  // `paused`, não `running`: só pode haver UMA campanha running por organização
-  // (prospecting_one_running_org) e o SQL da contagem não olha o status da campanha.
+
+
   await pool.query(
     "insert into prospecting_campaigns(id,organization_id,request_id,name,search,config,status) values($1,$2,$3,'c','{}',$4,'paused')",
-    [campanha, org, randomUUID(), JSON.stringify({ exit_offer: modo })],
+    [campaign, org, randomUUID(), JSON.stringify({ exit_offer: modo })],
   );
   await pool.query(
     `insert into prospecting_candidates(id,organization_id,campaign_id,conversation_id,contact_id,status,place_id,data,automatic_sends)
      values($1,$2,$3,$4,$5,'sent',$6,'{"name":"Empresa"}',1)`,
-    [id, org, campanha, conversa, contato, `place-${id.slice(0, 8)}`],
+    [id, org, campaign, conversation, contact, `place-${id.slice(0, 8)}`],
   );
-  return { id, conversa, contato, sessao };
+  return { id, conversa: conversation, contato: contact, sessao: session };
 }
 
-async function estado(org: string, id: string) {
+async function state(org: string, id: string) {
   const { rows } = await pool.query<{ automatic_sends: number; exit_offered_at: Date | null }>(
     "select automatic_sends, exit_offered_at from prospecting_candidates where organization_id=$1 and id=$2",
     [org, id],
@@ -73,10 +73,10 @@ async function estado(org: string, id: string) {
   return rows[0]!;
 }
 
-describe("saída configurável — contagem e reserva (banco real)", () => {
-  it("2ª mensagem: o 1º envio depois da abertura leva a saída; o seguinte não", async () => {
-    const org = await novaOrganizacao();
-    const c = await candidata(org, "second_message");
+describe("configurable output — count and reserve (real bank)", () => {
+  it("2nd message: the 1st sending after opening leads to the output; the following no", async () => {
+    const org = await newOrganization();
+    const c = await candidate(org, "second_message");
     const r1 = await contarEnvioAutomatico(pool, org, c.conversa);
     expect(r1).toMatchObject({ candidatoId: c.id, levaASaida: true, numeroDaMensagem: 2 });
     expect(r1!.reservadaEm).not.toBeNull();
@@ -84,59 +84,59 @@ describe("saída configurável — contagem e reserva (banco real)", () => {
     expect(r2).toMatchObject({ levaASaida: false, numeroDaMensagem: 3, reservadaEm: null });
   });
 
-  it("desfazer a contagem que reservou devolve a reserva e a contagem", async () => {
-    const org = await novaOrganizacao();
-    const c = await candidata(org, "second_message");
+  it("undoing the count you reserved returns the reservation and the count", async () => {
+    const org = await newOrganization();
+    const c = await candidate(org, "second_message");
     const r = await contarEnvioAutomatico(pool, org, c.conversa);
     expect(r!.levaASaida).toBe(true);
     await desfazerContagem(pool, org, c.id, r!.reservadaEm);
-    expect(await estado(org, c.id)).toEqual({ automatic_sends: 1, exit_offered_at: null });
-    // a próxima volta a levar
+    expect(await state(org, c.id)).toEqual({ automatic_sends: 1, exit_offered_at: null });
+
     expect((await contarEnvioAutomatico(pool, org, c.conversa))!.levaASaida).toBe(true);
   });
 
-  it("desfazer uma contagem que NÃO reservou não apaga a reserva de outro envio", async () => {
-    const org = await novaOrganizacao();
-    const c = await candidata(org, "second_message");
-    await contarEnvioAutomatico(pool, org, c.conversa); // reserva
-    const r2 = await contarEnvioAutomatico(pool, org, c.conversa); // não reserva
+  it("Undoing a count that you did NOT reserve does not erase the reservation for another shipment", async () => {
+    const org = await newOrganization();
+    const c = await candidate(org, "second_message");
+    await contarEnvioAutomatico(pool, org, c.conversa);
+    const r2 = await contarEnvioAutomatico(pool, org, c.conversa);
     await desfazerContagem(pool, org, c.id, r2!.reservadaEm);
-    const e = await estado(org, c.id);
+    const e = await state(org, c.id);
     expect(e.automatic_sends).toBe(2);
     expect(e.exit_offered_at).not.toBeNull();
   });
 
-  it("a organização B não conta nem toca a candidata da organização A", async () => {
-    const orgA = await novaOrganizacao();
-    const orgB = await novaOrganizacao();
-    const c = await candidata(orgA, "second_message");
-    const antes = await estado(orgA, c.id);
+  it("organization B does not count or touch the candidate from organization A", async () => {
+    const orgLocal = await newOrganization();
+    const orgB = await newOrganization();
+    const c = await candidate(orgLocal, "second_message");
+    const before = await state(orgLocal, c.id);
     expect(await contarEnvioAutomatico(pool, orgB, c.conversa)).toBeNull();
     await desfazerContagem(pool, orgB, c.id, null);
-    expect(await estado(orgA, c.id)).toEqual(antes);
+    expect(await state(orgLocal, c.id)).toEqual(before);
   });
 
-  it("campanha no modo padrão (1ª mensagem) nunca entra na contagem", async () => {
-    const org = await novaOrganizacao();
-    const c = await candidata(org, "first_message");
+  it("campaign in standard mode (1st message) never counts", async () => {
+    const org = await newOrganization();
+    const c = await candidate(org, "first_message");
     expect(await contarEnvioAutomatico(pool, org, c.conversa)).toBeNull();
-    expect((await estado(org, c.id)).automatic_sends).toBe(1);
+    expect((await state(org, c.id)).automatic_sends).toBe(1);
   });
 });
 
-describe("saída configurável — uma vez por mensagem, do envio à entrega (banco real)", () => {
+describe("configurable output — once per message, from send to delivery (real bank)", () => {
   const log = createLogger();
   let waha: http.Server;
   let wahaPort = 0;
-  const entreguesPeloWatchdog: Array<{ session: string; text: string }> = [];
+  const deliveredByWatchdog: Array<{ session: string; text: string }> = [];
 
   beforeAll(async () => {
     waha = http.createServer((req, res) => {
-      let corpo = "";
-      req.on("data", (c) => (corpo += c));
+      let body = "";
+      req.on("data", (c) => (body += c));
       req.on("end", () => {
         if (req.method === "POST" && req.url === "/api/sendText") {
-          entreguesPeloWatchdog.push(JSON.parse(corpo) as { session: string; text: string });
+          deliveredByWatchdog.push(JSON.parse(body) as { session: string; text: string });
           res.writeHead(201, { "content-type": "application/json" });
           res.end(JSON.stringify({ id: { id: `3EB0${randomUUID().slice(0, 8)}` }, timestamp: 1 }));
           return;
@@ -145,11 +145,11 @@ describe("saída configurável — uma vez por mensagem, do envio à entrega (ba
         res.end();
       });
     });
-    await new Promise<void>((resolve) => waha.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolves) => waha.listen(0, "127.0.0.1", resolves));
     const addr = waha.address();
     wahaPort = typeof addr === "object" && addr !== null ? addr.port : 0;
   });
-  afterAll(() => new Promise<void>((resolve) => waha.close(() => resolve())));
+  afterAll(() => new Promise<void>((resolves) => waha.close(() => resolves())));
   beforeEach(() => auditMock.mockClear());
 
   const watchdog = () =>
@@ -166,12 +166,12 @@ describe("saída configurável — uma vez por mensagem, do envio à entrega (ba
       log,
     );
 
-  type Candidata = Awaited<ReturnType<typeof candidata>>;
+  type Candidate = Awaited<ReturnType<typeof candidate>>;
 
-  async function cenario() {
-    const org = await novaOrganizacao();
-    const c = await candidata(org, "second_message");
-    // A sessão volta a WORKING só para o watchdog; o dublê é quem decide o `queued`.
+  async function scenario() {
+    const org = await newOrganization();
+    const c = await candidate(org, "second_message");
+
     await pool.query(
       "update channel_sessions set status='WORKING' where organization_id=$1 and id=$2",
       [org, c.sessao],
@@ -179,7 +179,7 @@ describe("saída configurável — uma vez por mensagem, do envio à entrega (ba
     return { org, c };
   }
 
-  async function job(org: string, c: Candidata, kind: "inbound_turn" | "followup_turn") {
+  async function job(org: string, c: Candidate, kind: "inbound_turn" | "followup_turn") {
     const { rows } = await pool.query<{ id: string }>(
       "insert into job_queue(organization_id,kind,contact_id) values($1,$2,$3) returning id",
       [org, kind, c.contato],
@@ -187,33 +187,33 @@ describe("saída configurável — uma vez por mensagem, do envio à entrega (ba
     return rows[0]!.id;
   }
 
-  /** Uma tentativa de envio de (job, seq 1), com o desfecho que o canal der. */
-  async function tentativa(
+
+  async function attempt(
     org: string,
-    c: Candidata,
+    c: Candidate,
     jobId: string,
-    desfecho: "sent" | "queued" | "failed",
-    texto: string,
+    outcome: "sent" | "queued" | "failed",
+    text: string,
     via: "inbound_turn" | "followup",
   ): Promise<{ resultado: ChannelSendResult; transmitido: string | null }> {
     let transmitido: string | null = null;
-    const resultado = await enviarComSaidaConfiguravel(
+    const result = await enviarComSaidaConfiguravel(
       { db: pool, organizationId: org, conversationId: c.conversa, via, mensagem: { jobId, seq: 1 }, avisar: () => {} },
-      texto,
-      async (corpo) => {
+      text,
+      async (body) => {
         const r = await sendWithLedger(
           pgSendLedger(pool),
-          { tenantId: org, leadId: c.contato, jobId, seq: 1, body: corpo },
-          async (_key, messageId) => {
+          { tenantId: org, leadId: c.contato, jobId, seq: 1, body: body },
+          async (key, messageId) => {
             const { rows } = await pool.query<{ id: string; status: string }>(
               `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
                                      type, direction, status, body, sent_via, sent_at)
                values ($1, $2, $3, $4, $5, 'text', 'outbound', $6, $7, 'ai', now())
                on conflict (id) do update set status = excluded.status
                returning id, status`,
-              [messageId, org, c.conversa, c.sessao, c.contato, desfecho, corpo],
+              [messageId, org, c.conversa, c.sessao, c.contato, outcome, body],
             );
-            if (desfecho === "sent") transmitido = corpo;
+            if (outcome === "sent") transmitido = body;
             return rows[0]!;
           },
         );
@@ -224,135 +224,135 @@ describe("saída configurável — uma vez por mensagem, do envio à entrega (ba
             : { kind: r.kind, idempotencyKey: r.idempotencyKey, messageId: r.crmMessageId };
       },
     );
-    return { resultado, transmitido };
+    return { resultado: result, transmitido };
   }
 
-  const auditoriasDaSaida = (candidatoId: string) =>
+  const auditoriasOfOutput = (candidateId: string) =>
     auditMock.mock.calls.filter(
-      ([e]) => e.action === "prospecting.exit_offered" && e.resourceId === candidatoId,
+      ([e]) => e.action === "prospecting.exit_offered" && e.resourceId === candidateId,
     ).length;
 
-  /** A compensação é gravada pelo gatilho do banco, não pelo `audit()` do TS. */
-  async function compensacoes(org: string, candidatoId: string): Promise<number> {
+
+  async function compensacoes(org: string, candidateId: string): Promise<number> {
     const { rows } = await pool.query<{ n: number }>(
       "select count(*)::int as n from api_audit_log where organization_id=$1 and action='prospecting.exit_offer_withdrawn' and resource_id=$2",
-      [org, candidatoId],
+      [org, candidateId],
     );
     return rows[0]!.n;
   }
 
-  async function ponteiro(org: string, candidatoId: string): Promise<string | null> {
+  async function pointer(org: string, candidateId: string): Promise<string | null> {
     const { rows } = await pool.query<{ exit_offer_message_id: string | null }>(
       "select exit_offer_message_id from prospecting_candidates where organization_id=$1 and id=$2",
-      [org, candidatoId],
+      [org, candidateId],
     );
     return rows[0]!.exit_offer_message_id;
   }
 
-  it("inbound_turn: a 2ª mensagem volta queued, o watchdog a entrega com PARAR, e a contagem fica — a 3ª não leva PARAR", async () => {
-    const { org, c } = await cenario();
+  it("inbound_turn: the 2nd message comes back queued, the watchdog delivers it with STOP, and the count remains — the 3rd does not take STOP", async () => {
+    const { org, c } = await scenario();
     const j1 = await job(org, c, "inbound_turn");
-    const r1 = await tentativa(org, c, j1, "queued", "Que bom que respondeu!", "inbound_turn");
+    const r1 = await attempt(org, c, j1, "queued", "Que bom que respondeu!", "inbound_turn");
     expect(r1.resultado.kind).toBe("queued");
-    const reservada = await estado(org, c.id);
-    expect(reservada.automatic_sends).toBe(2);
-    expect(reservada.exit_offered_at).not.toBeNull();
-    expect(auditoriasDaSaida(c.id)).toBe(1);
+    const reserved = await state(org, c.id);
+    expect(reserved.automatic_sends).toBe(2);
+    expect(reserved.exit_offered_at).not.toBeNull();
+    expect(auditoriasOfOutput(c.id)).toBe(1);
 
-    // O inbound_turn termina no `queued`; quem entrega é o watchdog, pelo corpo guardado.
+
     await watchdog();
-    const daSessao = entreguesPeloWatchdog.filter((e) => e.text.startsWith("Que bom que respondeu!"));
-    expect(daSessao).toHaveLength(1);
-    expect(daSessao[0]!.text).toContain("responda PARAR");
-    expect(await estado(org, c.id)).toEqual(reservada);
-    expect(auditoriasDaSaida(c.id)).toBe(1);
+    const ofSession = deliveredByWatchdog.filter((e) => e.text.startsWith("Que bom que respondeu!"));
+    expect(ofSession).toHaveLength(1);
+    expect(ofSession[0]!.text).toContain("responda PARAR");
+    expect(await state(org, c.id)).toEqual(reserved);
+    expect(auditoriasOfOutput(c.id)).toBe(1);
     expect(await compensacoes(org, c.id)).toBe(0);
 
     const j2 = await job(org, c, "inbound_turn");
-    const r2 = await tentativa(org, c, j2, "sent", "Posso te mostrar como funciona?", "inbound_turn");
+    const r2 = await attempt(org, c, j2, "sent", "Posso te mostrar como funciona?", "inbound_turn");
     expect(r2.transmitido).toBe("Posso te mostrar como funciona?");
-    expect(await estado(org, c.id)).toEqual({ ...reservada, automatic_sends: 3 });
-    expect(auditoriasDaSaida(c.id)).toBe(1);
+    expect(await state(org, c.id)).toEqual({ ...reserved, automatic_sends: 3 });
+    expect(auditoriasOfOutput(c.id)).toBe(1);
   });
 
-  it("followup_turn: queued e nova tentativa do mesmo job com o canal de volta — conta uma vez e a nova tentativa transmite o PARAR", async () => {
-    const { org, c } = await cenario();
+  it("followup_turn: queued and retrying the same job with the channel back — counts once and the retry transmits the STOP", async () => {
+    const { org, c } = await scenario();
     const j = await job(org, c, "followup_turn");
-    await tentativa(org, c, j, "queued", "Passando para lembrar", "followup");
-    const reservada = await estado(org, c.id);
-    expect(reservada.automatic_sends).toBe(2);
-    expect(reservada.exit_offered_at).not.toBeNull();
+    await attempt(org, c, j, "queued", "Passando para lembrar", "followup");
+    const reserved = await state(org, c.id);
+    expect(reserved.automatic_sends).toBe(2);
+    expect(reserved.exit_offered_at).not.toBeNull();
 
-    const r = await tentativa(org, c, j, "sent", "Passando para lembrar", "followup");
+    const r = await attempt(org, c, j, "sent", "Passando para lembrar", "followup");
     expect(r.resultado.kind).toBe("sent");
     expect(r.transmitido).toContain("responda PARAR");
-    expect(await estado(org, c.id)).toEqual(reservada);
-    expect(auditoriasDaSaida(c.id)).toBe(1);
+    expect(await state(org, c.id)).toEqual(reserved);
+    expect(auditoriasOfOutput(c.id)).toBe(1);
   });
 
-  it("followup_turn: queued, o watchdog entrega primeiro, e a nova tentativa não conta nem transmite", async () => {
-    const { org, c } = await cenario();
+  it("followup_turn: queued, watchdog delivers first, and retry does not count or transmit", async () => {
+    const { org, c } = await scenario();
     const j = await job(org, c, "followup_turn");
-    await tentativa(org, c, j, "queued", "Lembrete do watchdog", "followup");
-    const reservada = await estado(org, c.id);
+    await attempt(org, c, j, "queued", "Lembrete do watchdog", "followup");
+    const reserved = await state(org, c.id);
     await watchdog();
-    expect(entreguesPeloWatchdog.some((e) => e.text.startsWith("Lembrete do watchdog") && e.text.includes("PARAR"))).toBe(true);
+    expect(deliveredByWatchdog.some((e) => e.text.startsWith("Lembrete do watchdog") && e.text.includes("PARAR"))).toBe(true);
 
-    const r = await tentativa(org, c, j, "sent", "Lembrete do watchdog", "followup");
+    const r = await attempt(org, c, j, "sent", "Lembrete do watchdog", "followup");
     expect(r.resultado.kind).toBe("sent");
     expect(r.transmitido).toBeNull();
-    expect(await estado(org, c.id)).toEqual(reservada);
-    expect(auditoriasDaSaida(c.id)).toBe(1);
+    expect(await state(org, c.id)).toEqual(reserved);
+    expect(auditoriasOfOutput(c.id)).toBe(1);
   });
 
-  it("failed desfaz; a nova tentativa (chave rotacionada) conta e leva a saída", async () => {
-    const { org, c } = await cenario();
+  it("failed undo; the new attempt (rotated key) counts and leads to output", async () => {
+    const { org, c } = await scenario();
     const j = await job(org, c, "followup_turn");
-    const r1 = await tentativa(org, c, j, "failed", "Oi de novo", "followup");
+    const r1 = await attempt(org, c, j, "failed", "Oi de novo", "followup");
     expect(r1.resultado.kind).toBe("failed");
-    expect(await estado(org, c.id)).toEqual({ automatic_sends: 1, exit_offered_at: null });
-    expect(auditoriasDaSaida(c.id)).toBe(0);
+    expect(await state(org, c.id)).toEqual({ automatic_sends: 1, exit_offered_at: null });
+    expect(auditoriasOfOutput(c.id)).toBe(0);
 
-    const r2 = await tentativa(org, c, j, "sent", "Oi de novo", "followup");
+    const r2 = await attempt(org, c, j, "sent", "Oi de novo", "followup");
     expect(r2.transmitido).toContain("responda PARAR");
-    expect((await estado(org, c.id)).automatic_sends).toBe(2);
-    expect(auditoriasDaSaida(c.id)).toBe(1);
+    expect((await state(org, c.id)).automatic_sends).toBe(2);
+    expect(auditoriasOfOutput(c.id)).toBe(1);
   });
 
-  it("already_sent (o mesmo job re-rodado depois de sair) não conta de novo", async () => {
-    const { org, c } = await cenario();
+  it("already_sent (the same job re-run after exiting) does not count again", async () => {
+    const { org, c } = await scenario();
     const j = await job(org, c, "inbound_turn");
-    await tentativa(org, c, j, "sent", "Primeira resposta", "inbound_turn");
-    const contada = await estado(org, c.id);
-    expect(contada.automatic_sends).toBe(2);
+    await attempt(org, c, j, "sent", "Primeira resposta", "inbound_turn");
+    const counted = await state(org, c.id);
+    expect(counted.automatic_sends).toBe(2);
 
-    const r = await tentativa(org, c, j, "sent", "Primeira resposta", "inbound_turn");
+    const r = await attempt(org, c, j, "sent", "Primeira resposta", "inbound_turn");
     expect(r.resultado.kind).toBe("already_sent");
     expect(r.transmitido).toBeNull();
-    expect(await estado(org, c.id)).toEqual(contada);
-    expect(auditoriasDaSaida(c.id)).toBe(1);
+    expect(await state(org, c.id)).toEqual(counted);
+    expect(auditoriasOfOutput(c.id)).toBe(1);
   });
 
-  it("inbound_turn: queued, o canal é pausado e o watchdog falha a mensagem — a reserva volta e a seguinte leva PARAR", async () => {
-    const { org, c } = await cenario();
+  it("inbound_turn: queued, the channel is paused and the watchdog fails the message — the reservation returns and the next one takes STOP", async () => {
+    const { org, c } = await scenario();
     const j1 = await job(org, c, "inbound_turn");
-    await tentativa(org, c, j1, "queued", "Cetico A guardada", "inbound_turn");
-    expect((await estado(org, c.id)).automatic_sends).toBe(2);
-    expect(await ponteiro(org, c.id)).not.toBeNull();
+    await attempt(org, c, j1, "queued", "Cetico A guardada", "inbound_turn");
+    expect((await state(org, c.id)).automatic_sends).toBe(2);
+    expect(await pointer(org, c.id)).not.toBeNull();
 
     await pool.query(
       `update channel_sessions set metadata = coalesce(metadata,'{}'::jsonb) || '{"disabled":true}'::jsonb where organization_id=$1 and id=$2`,
       [org, c.sessao],
     );
     await watchdog();
-    expect(entreguesPeloWatchdog.some((e) => e.text.startsWith("Cetico A guardada"))).toBe(false);
+    expect(deliveredByWatchdog.some((e) => e.text.startsWith("Cetico A guardada"))).toBe(false);
     const { rows: msg } = await pool.query<{ status: string; error_code: string | null }>(
       "select m.status, m.error_code from messages m join send_ledger l on l.organization_id=m.organization_id and l.crm_message_id=m.id where l.organization_id=$1 and l.job_id=$2",
       [org, j1],
     );
     expect(msg).toEqual([{ status: "failed", error_code: "channel_disabled" }]);
-    expect(await estado(org, c.id)).toEqual({ automatic_sends: 1, exit_offered_at: null });
-    expect(await ponteiro(org, c.id)).toBeNull();
+    expect(await state(org, c.id)).toEqual({ automatic_sends: 1, exit_offered_at: null });
+    expect(await pointer(org, c.id)).toBeNull();
     expect(await compensacoes(org, c.id)).toBe(1);
 
     await pool.query(
@@ -360,61 +360,61 @@ describe("saída configurável — uma vez por mensagem, do envio à entrega (ba
       [org, c.sessao],
     );
     const j2 = await job(org, c, "inbound_turn");
-    const r2 = await tentativa(org, c, j2, "sent", "Cetico A seguinte", "inbound_turn");
+    const r2 = await attempt(org, c, j2, "sent", "Cetico A seguinte", "inbound_turn");
     expect(r2.transmitido).toContain("responda PARAR");
-    expect((await estado(org, c.id)).automatic_sends).toBe(2);
-    expect(auditoriasDaSaida(c.id)).toBe(2);
+    expect((await state(org, c.id)).automatic_sends).toBe(2);
+    expect(auditoriasOfOutput(c.id)).toBe(2);
     expect(await compensacoes(org, c.id)).toBe(1);
   });
 
-  it("followup_turn: queued e a nova tentativa do MESMO job volta failed — desfaz uma vez, e a seguinte (chave rotacionada) leva PARAR", async () => {
-    const { org, c } = await cenario();
+  it("followup_turn: queued and retrying the SAME job returns failed — undoes it once, and the next one (key rotated) takes STOP", async () => {
+    const { org, c } = await scenario();
     const j = await job(org, c, "followup_turn");
-    await tentativa(org, c, j, "queued", "Cetico B", "followup");
-    expect((await estado(org, c.id)).automatic_sends).toBe(2);
+    await attempt(org, c, j, "queued", "Cetico B", "followup");
+    expect((await state(org, c.id)).automatic_sends).toBe(2);
 
-    const r2 = await tentativa(org, c, j, "failed", "Cetico B", "followup");
+    const r2 = await attempt(org, c, j, "failed", "Cetico B", "followup");
     expect(r2.resultado.kind).toBe("failed");
-    expect(await estado(org, c.id)).toEqual({ automatic_sends: 1, exit_offered_at: null });
+    expect(await state(org, c.id)).toEqual({ automatic_sends: 1, exit_offered_at: null });
     expect(await compensacoes(org, c.id)).toBe(1);
 
-    const r3 = await tentativa(org, c, j, "sent", "Cetico B", "followup");
+    const r3 = await attempt(org, c, j, "sent", "Cetico B", "followup");
     expect(r3.transmitido).toContain("responda PARAR");
-    expect((await estado(org, c.id)).automatic_sends).toBe(2);
-    expect((await estado(org, c.id)).exit_offered_at).not.toBeNull();
+    expect((await state(org, c.id)).automatic_sends).toBe(2);
+    expect((await state(org, c.id)).exit_offered_at).not.toBeNull();
     expect(await compensacoes(org, c.id)).toBe(1);
   });
 
-  it("o failed chega ANTES de a reserva ser amarrada — quem desfaz é a própria tentativa, e não audita", async () => {
-    const { org, c } = await cenario();
+  it("the failure arrives BEFORE the reservation is tied — the person who undoes it is the attempt itself, not the audit", async () => {
+    const { org, c } = await scenario();
     const j = await job(org, c, "inbound_turn");
-    const resultado = await enviarComSaidaConfiguravel(
+    const result = await enviarComSaidaConfiguravel(
       { db: pool, organizationId: org, conversationId: c.conversa, via: "inbound_turn", mensagem: { jobId: j, seq: 1 }, avisar: () => {} },
       "Corrida",
-      async (corpo) => {
+      async (body) => {
         const r = await sendWithLedger(
           pgSendLedger(pool),
-          { tenantId: org, leadId: c.contato, jobId: j, seq: 1, body: corpo },
-          async (_key, messageId) => {
+          { tenantId: org, leadId: c.contato, jobId: j, seq: 1, body: body },
+          async (key, messageId) => {
             const { rows } = await pool.query<{ id: string; status: string }>(
               `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
                                      type, direction, status, body, sent_via, sent_at)
                values ($1, $2, $3, $4, $5, 'text', 'outbound', 'queued', $6, 'ai', now())
                returning id, status`,
-              [messageId, org, c.conversa, c.sessao, c.contato, corpo],
+              [messageId, org, c.conversa, c.sessao, c.contato, body],
             );
             return rows[0]!;
           },
         );
         if (r.kind === "blocked") return r;
-        // O watchdog falha a mensagem entre o handler devolver e a reserva ser amarrada.
+
         await pool.query("update messages set status='failed' where organization_id=$1 and id=$2", [org, r.crmMessageId]);
         return { kind: "queued", idempotencyKey: r.idempotencyKey, messageId: r.crmMessageId };
       },
     );
-    expect(resultado.kind).toBe("queued");
-    expect(await estado(org, c.id)).toEqual({ automatic_sends: 1, exit_offered_at: null });
-    expect(auditoriasDaSaida(c.id)).toBe(0);
+    expect(result.kind).toBe("queued");
+    expect(await state(org, c.id)).toEqual({ automatic_sends: 1, exit_offered_at: null });
+    expect(auditoriasOfOutput(c.id)).toBe(0);
     expect(await compensacoes(org, c.id)).toBe(0);
   });
 });

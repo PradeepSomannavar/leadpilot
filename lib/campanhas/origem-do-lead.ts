@@ -1,4 +1,4 @@
-/** A campanha que fez esta conversa existir — e o que ela decide sobre o card. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface OrigemDeCampanha {
@@ -8,7 +8,7 @@ export interface OrigemDeCampanha {
   stageId: string | null;
 }
 
-/** A campanha que criou ESTA conversa, se houver. */
+
 export async function origemDeCampanhaDaConversa(
   db: SupabaseClient,
   organizationId: string,
@@ -26,32 +26,32 @@ export async function origemDeCampanhaDaConversa(
       .maybeSingle();
     if (error || !data) return null;
 
-    const linha = data as unknown as {
+    const row = data as unknown as {
       campaign_id: string;
       campaigns: { name: string; pipeline_id: string | null; stage_id: string | null } | null;
     };
-    if (!linha.campaigns) return null;
+    if (!row.campaigns) return null;
     return {
-      campanhaId: linha.campaign_id,
-      nome: linha.campaigns.name,
-      pipelineId: linha.campaigns.pipeline_id,
-      stageId: linha.campaigns.stage_id,
+      campanhaId: row.campaign_id,
+      nome: row.campaigns.name,
+      pipelineId: row.campaigns.pipeline_id,
+      stageId: row.campaigns.stage_id,
     };
   } catch {
     return null;
   }
 }
 
-/** O que vai para `crm_leads.source` e `source_metadata` quando veio de campanha. */
-export function marcaDaOrigem(origem: OrigemDeCampanha): {
+
+export function marcaDaOrigem(origin: OrigemDeCampanha): {
   source: string;
   source_metadata: Record<string, unknown>;
 } {
   return {
-    // Vocabulário ABERTO (`crm_leads.source` não tem CHECK, pela doutrina de
-    // clone): a constante vive aqui e ninguém escreve a string literal solta.
+
+
     source: ORIGEM_CAMPANHA,
-    source_metadata: { campaign_id: origem.campanhaId, campaign_name: origem.nome },
+    source_metadata: { campaign_id: origin.campanhaId, campaign_name: origin.nome },
   };
 }
 

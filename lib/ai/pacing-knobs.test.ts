@@ -10,8 +10,8 @@ import {
 
 const SESSION = "aaaaaaaa-0000-4000-8000-000000000001";
 
-describe("pacing-knobs — validação com KNOB_BOUNDS (números nunca nascem aqui)", () => {
-  it("aceita update válido e rejeita acima dos bounds do engine", () => {
+describe("pacing-knobs — validation with KNOB_BOUNDS (numbers never originate here)", () => {
+  it("accepts valid updates and rejects values beyond engine bounds", () => {
     expect(
       pacingKnobsUpdateSchema.safeParse({
         channel_session_id: SESSION,
@@ -34,7 +34,7 @@ describe("pacing-knobs — validação com KNOB_BOUNDS (números nunca nascem aq
     ).toBe(false);
   });
 
-  it("timezone IANA validada; campo desconhecido rejeitado (strict)", () => {
+  it("validates IANA timezone and rejects unknown fields (strict)", () => {
     expect(
       pacingKnobsUpdateSchema.safeParse({
         channel_session_id: SESSION,
@@ -55,7 +55,7 @@ describe("pacing-knobs — validação com KNOB_BOUNDS (números nunca nascem aq
     ).toBe(false);
   });
 
-  it("teto diário: 0 rejeitado (desligar tem forma expressa), null não aceito", () => {
+  it("daily cap: rejects 0 (disabling is explicit) and null", () => {
     expect(
       pacingKnobsUpdateSchema.safeParse({
         channel_session_id: SESSION,
@@ -70,7 +70,7 @@ describe("pacing-knobs — validação com KNOB_BOUNDS (números nunca nascem aq
     ).toBe(true);
   });
 
-  it("effectiveKnobs: NULL cai no default conservador; override vence", () => {
+  it("effectiveKnobs: NULL uses the conservative default; override wins", () => {
     expect(effectiveKnobs(null)).toEqual(PACING_DEFAULTS);
     const eff = effectiveKnobs({
       throttle_ms: 5000,
@@ -87,7 +87,7 @@ describe("pacing-knobs — validação com KNOB_BOUNDS (números nunca nascem aq
     expect(eff.windowEndHour).toBe(PACING_DEFAULTS.windowEndHour);
   });
 
-  it("warmup jsonb inválido cai nos defaults (mesma leitura fail-closed do engine)", () => {
+  it("invalid warmup jsonb uses defaults (same engine fail-closed read)", () => {
     const eff = effectiveKnobs({
       throttle_ms: null,
       jitter_max_ms: null,
@@ -100,31 +100,31 @@ describe("pacing-knobs — validação com KNOB_BOUNDS (números nunca nascem aq
     expect(eff.warmupDailyCaps).toEqual(PACING_DEFAULTS.warmupDailyCaps);
   });
 
-  it("janela resultante: start < end obrigatório", () => {
+  it("resulting window requires start < end", () => {
     expect(windowIsValid(7, 22)).toBe(true);
     expect(windowIsValid(22, 7)).toBe(false);
     expect(windowIsValid(8, 8)).toBe(false);
   });
 
-  it("prospeccao_dias (0642): lista 1..7 de 0..6; vazio, fora da faixa e string rejeitados", () => {
-    const dias = (prospeccao_dias: unknown) =>
-      pacingKnobsUpdateSchema.safeParse({ channel_session_id: SESSION, prospeccao_dias });
-    expect(dias([1, 2, 3, 4, 5]).success).toBe(true);
-    expect(dias([0]).success).toBe(true);
-    expect(dias([0, 1, 2, 3, 4, 5, 6]).success).toBe(true);
-    expect(dias([]).success).toBe(false);
-    expect(dias([7]).success).toBe(false);
-    expect(dias([-1]).success).toBe(false);
-    expect(dias([1.5]).success).toBe(false);
-    expect(dias("seg-sex").success).toBe(false);
-    expect(dias([0, 1, 2, 3, 4, 5, 6, 0]).success).toBe(false);
-    // Omitido = mantém o gravado (não é reset parcial).
+  it("prospeccao_dias (0642): list 1..7 of 0..6; rejects empty, out-of-range and strings", () => {
+    const days = (prospecting_days: unknown) =>
+      pacingKnobsUpdateSchema.safeParse({ channel_session_id: SESSION, prospeccao_dias: prospecting_days });
+    expect(days([1, 2, 3, 4, 5]).success).toBe(true);
+    expect(days([0]).success).toBe(true);
+    expect(days([0, 1, 2, 3, 4, 5, 6]).success).toBe(true);
+    expect(days([]).success).toBe(false);
+    expect(days([7]).success).toBe(false);
+    expect(days([-1]).success).toBe(false);
+    expect(days([1.5]).success).toBe(false);
+    expect(days("seg-sex").success).toBe(false);
+    expect(days([0, 1, 2, 3, 4, 5, 6, 0]).success).toBe(false);
+
     expect(
       pacingKnobsUpdateSchema.safeParse({ channel_session_id: SESSION }).success,
     ).toBe(true);
   });
 
-  it("effectiveKnobs: prospeccao_dias ausente cai em todos os dias; override vence", () => {
+  it("effectiveKnobs: absent prospeccao_dias means all days; override wins", () => {
     expect(effectiveKnobs(null).prospeccaoDias).toEqual(PACING_DEFAULTS.prospeccaoDias);
     const eff = effectiveKnobs({
       throttle_ms: null,
@@ -137,7 +137,7 @@ describe("pacing-knobs — validação com KNOB_BOUNDS (números nunca nascem aq
       prospeccao_dias: [1, 3, 5],
     });
     expect(eff.prospeccaoDias).toEqual([1, 3, 5]);
-    const invalido = effectiveKnobs({
+    const invalid = effectiveKnobs({
       throttle_ms: null,
       jitter_max_ms: null,
       window_start_hour: null,
@@ -147,10 +147,10 @@ describe("pacing-knobs — validação com KNOB_BOUNDS (números nunca nascem aq
       warmup_daily_caps: null,
       prospeccao_dias: [],
     });
-    expect(invalido.prospeccaoDias).toEqual(PACING_DEFAULTS.prospeccaoDias);
+    expect(invalid.prospeccaoDias).toEqual(PACING_DEFAULTS.prospeccaoDias);
   });
 
-  it("knobsView expõe defaults e bounds pra tela não cravar números", () => {
+  it("knobsView exposes defaults and bounds so the screen does not hardcode numbers", () => {
     const view = knobsView(null);
     expect(view.defaults).toEqual(PACING_DEFAULTS);
     expect(view.bounds.intervalMaxMs).toBe(KNOB_BOUNDS.intervalMaxMs);

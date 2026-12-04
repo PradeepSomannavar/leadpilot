@@ -1,53 +1,47 @@
-/** "NÃO TEM INTERESSE" GRAVADO COMO RECUSA DE MARKETING — a forma, num lugar só. */
+
 import { normalizarTexto } from "@/lib/opt-out/deteccao";
 import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
 
-/** O motivo gravado na recusa. Constante: o leitor e o escritor usam a mesma. */
+
 export const MOTIVO_SEM_INTERESSE = "sem_interesse" as const;
 
-/** De onde a recusa veio. Vai na própria recusa e na auditoria. */
+
 export type OrigemDoSemInteresse = "ficha" | "conversa_de_prospeccao";
 
-/** O motivo de perda que o negócio recebe quando o funil não tem um rótulo próprio. */
+
 export const MOTIVO_DE_PERDA_SEM_ROTULO = "other" as const;
 
 type Consent = Record<string, unknown>;
 
-function comoObjeto(v: unknown): Consent {
+function asObject(v: unknown): Consent {
   return v && typeof v === "object" && !Array.isArray(v) ? { ...(v as Consent) } : {};
 }
 
-/**
- * Onde a frase vale: o id da campanha de prospecção que `lib/prospecting/store.ts` grava em
- * `conversations.metadata`, ou `null` quando a conversa não é de prospecção.
- */
+
 export function campanhaDeProspeccaoDaConversa(metadata: unknown): string | null {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
   const id = (metadata as Record<string, unknown>).prospecting_campaign_id;
   return typeof id === "string" && id.trim() !== "" ? id : null;
 }
 
-/** A recusa de marketing deste contato é a "sem interesse" gravada por aqui? */
+
 export function ehRecusaSemInteresse(consent: unknown): boolean {
   if (!recusaRegistrada(consent, "marketing")) return false;
-  const marketing = comoObjeto(comoObjeto(consent).marketing);
+  const marketing = asObject(asObject(consent).marketing);
   return marketing.motivo === MOTIVO_SEM_INTERESSE;
 }
 
-/** A recusa "sem interesse" como a tela a lê. A forma gravada só é conhecida aqui. */
+
 export interface RecusaSemInteresse {
-  /** ISO-8601, ou `null` quando a data gravada não é legível. */
+
   declinedAt: string | null;
   origem: OrigemDoSemInteresse;
 }
 
-/**
- * Lê a recusa "sem interesse" do `consent`, ou `null` quando ela não existe. A ficha e o
- * nascimento do card leem por aqui, e nunca o caminho do jsonb direto (anti-pattern 6).
- */
+
 export function lerRecusaSemInteresse(consent: unknown): RecusaSemInteresse | null {
   if (!ehRecusaSemInteresse(consent)) return null;
-  const marketing = comoObjeto(comoObjeto(consent).marketing);
+  const marketing = asObject(asObject(consent).marketing);
   const data = typeof marketing.declined_at === "string" ? marketing.declined_at : null;
   return {
     declinedAt: data && !Number.isNaN(Date.parse(data)) ? data : null,
@@ -55,10 +49,7 @@ export function lerRecusaSemInteresse(consent: unknown): RecusaSemInteresse | nu
   };
 }
 
-/**
- * A recusa de ofertas resumida para quem só precisa decidir o que mostrar (o painel da
- * conversa, pelo `crm-summary`):
- */
+
 export type SituacaoDaRecusaDeOfertas = "sem_interesse" | "outra" | null;
 
 export function situacaoDaRecusaDeOfertas(consent: unknown): SituacaoDaRecusaDeOfertas {
@@ -66,61 +57,52 @@ export function situacaoDaRecusaDeOfertas(consent: unknown): SituacaoDaRecusaDeO
   return recusaRegistrada(consent, "marketing") ? "outra" : null;
 }
 
-/** Quanto tempo depois da recusa a conversa da prospecção NÃO ganha card novo. */
+
 export const JANELA_SEM_CARD_DEPOIS_DA_RECUSA_MS = 6 * 60 * 60 * 1000;
 
-/** A recusa "sem interesse" foi gravada dentro da janela da despedida? */
-export function recusaSemInteresseRecente(consent: unknown, agoraMs: number): boolean {
-  const recusa = lerRecusaSemInteresse(consent);
-  if (!recusa?.declinedAt) return false;
-  const idade = agoraMs - Date.parse(recusa.declinedAt);
-  // Um minuto de folga para trás: o relógio de quem gravou e o de quem lê podem divergir.
-  return idade > -60_000 && idade < JANELA_SEM_CARD_DEPOIS_DA_RECUSA_MS;
+
+export function recusaSemInteresseRecente(consent: unknown, nowMs: number): boolean {
+  const rejection = lerRecusaSemInteresse(consent);
+  if (!rejection?.declinedAt) return false;
+  const age = nowMs - Date.parse(rejection.declinedAt);
+
+  return age > -60_000 && age < JANELA_SEM_CARD_DEPOIS_DA_RECUSA_MS;
 }
 
-/**
- * O `consent` com a recusa "sem interesse" em `marketing`, ou `null` quando já existe
- * uma recusa de marketing (de qualquer origem):
- */
+
 export function consentComSemInteresse(
   consent: unknown,
-  dados: { agora: string; origem: OrigemDoSemInteresse },
+  data: { agora: string; origem: OrigemDoSemInteresse },
 ): Consent | null {
   if (recusaRegistrada(consent, "marketing")) return null;
-  const atual = comoObjeto(consent);
-  const anterior = atual.marketing && typeof atual.marketing === "object" ? atual.marketing : null;
+  const current = asObject(consent);
+  const previous = current.marketing && typeof current.marketing === "object" ? current.marketing : null;
   return {
-    ...atual,
+    ...current,
     marketing: {
       granted: false,
-      declined_at: dados.agora,
+      declined_at: data.agora,
       motivo: MOTIVO_SEM_INTERESSE,
-      origem: dados.origem,
-      anterior,
+      origem: data.origem,
+      anterior: previous,
     },
   };
 }
 
-/**
- * O `consent` sem a recusa "sem interesse", com o `marketing` de antes dela de volta, ou
- * `null` quando a recusa de marketing não é a "sem interesse" (nada a desfazer).
- */
+
 export function consentSemASemInteresse(consent: unknown): Consent | null {
   if (!ehRecusaSemInteresse(consent)) return null;
-  const atual = comoObjeto(consent);
-  const anterior = comoObjeto(atual.marketing).anterior;
-  const resto = { ...atual };
-  delete resto.marketing;
-  return anterior && typeof anterior === "object" && !Array.isArray(anterior)
-    ? { ...resto, marketing: anterior }
-    : resto;
+  const current = asObject(consent);
+  const previous = asObject(current.marketing).anterior;
+  const rest = { ...current };
+  delete rest.marketing;
+  return previous && typeof previous === "object" && !Array.isArray(previous)
+    ? { ...rest, marketing: previous }
+    : rest;
 }
 
-/**
- * Rótulos que, no funil de quem instala, já significam "não tem interesse" — o
- * primeiro é o que o Cold Call grava (`lib/cold-call/regras.ts`).
- */
-const ROTULOS_EQUIVALENTES = new Set([
+
+const LABELS_EQUIVALENT = new Set([
   "not interested",
   "nao tem interesse",
   "nao tenho interesse",
@@ -133,21 +115,18 @@ const ROTULOS_EQUIVALENTES = new Set([
   "nao esta interessado",
 ]);
 
-/**
- * O motivo de perda do negócio: o rótulo do funil que diz "não tem interesse", quando o
- * funil tem um; senão `other`, e a timeline diz o porquê.
- */
-export function motivoDePerdaSemInteresse(settingsDoFunil: unknown): string {
-  const lista = comoObjeto(settingsDoFunil).lost_reasons;
-  if (!Array.isArray(lista)) return MOTIVO_DE_PERDA_SEM_ROTULO;
-  for (const item of lista) {
-    const rotulo =
+
+export function motivoDePerdaSemInteresse(settingsOfPipeline: unknown): string {
+  const list = asObject(settingsOfPipeline).lost_reasons;
+  if (!Array.isArray(list)) return MOTIVO_DE_PERDA_SEM_ROTULO;
+  for (const item of list) {
+    const label =
       typeof item === "string" ? item : typeof (item as { label?: unknown } | null)?.label === "string"
         ? (item as { label: string }).label
         : null;
-    if (!rotulo) continue;
-    const chave = normalizarTexto(rotulo).replace(/[^a-z ]/gu, "").replace(/\s+/gu, " ").trim();
-    if (ROTULOS_EQUIVALENTES.has(chave)) return rotulo;
+    if (!label) continue;
+    const key = normalizarTexto(label).replace(/[^a-z ]/gu, "").replace(/\s+/gu, " ").trim();
+    if (LABELS_EQUIVALENT.has(key)) return label;
   }
   return MOTIVO_DE_PERDA_SEM_ROTULO;
 }

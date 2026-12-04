@@ -15,7 +15,7 @@ const pool = new pg.Pool({
 });
 
 const ORG = "e26a0000-0000-4000-8000-000000000001";
-const ORG_OUTRA = "e26a0000-0000-4000-8000-000000000002";
+const ORGOTHER = "e26a0000-0000-4000-8000-000000000002";
 const SITE = "https://candidato.example.com/";
 const INSTAGRAM = "https://www.instagram.com/candidato/";
 
@@ -24,7 +24,7 @@ let db: pg.PoolClient;
 beforeAll(async () => {
   for (const [id, slug] of [
     [ORG, "org-links-contato-1"],
-    [ORG_OUTRA, "org-links-contato-2"],
+    [ORGOTHER, "org-links-contato-2"],
   ] as const) {
     await pool.query(
       `insert into organizations (id, slug, legal_name, display_name)
@@ -40,31 +40,31 @@ afterAll(async () => {
   await pool.end();
 });
 
-async function criarContato(
+async function createContact(
   org: string,
-  campos: {
+  fields: {
     custom_fields?: Record<string, unknown>;
     anonimizado?: boolean;
     mescladoEm?: string;
   } = {},
 ): Promise<string> {
-  const anonimizado = campos.anonimizado === true;
+  const anonymized = fields.anonimizado === true;
   const { rows } = await pool.query<{ id: string }>(
     `insert into contacts (organization_id, display_name, source, custom_fields, is_anonymized, anonymized_at, is_merged_into)
      values ($1, 'Contato da prova', 'manual', $2::jsonb, $3, $4, $5)
      returning id`,
     [
       org,
-      JSON.stringify(campos.custom_fields ?? {}),
-      anonimizado,
-      anonimizado ? new Date() : null,
-      campos.mescladoEm ?? null,
+      JSON.stringify(fields.custom_fields ?? {}),
+      anonymized,
+      anonymized ? new Date() : null,
+      fields.mescladoEm ?? null,
     ],
   );
   return rows[0]!.id;
 }
 
-async function lerContato(id: string): Promise<{
+async function readContact(id: string): Promise<{
   custom_fields: Record<string, unknown>;
   updated_at: Date;
 }> {
@@ -75,33 +75,33 @@ async function lerContato(id: string): Promise<{
   return rows[0]!;
 }
 
-describe("completarLinksDoContato: o que a pessoa digitou não se perde", () => {
-  it("(a) chave que a pessoa digitou é preservada; a que falta entra", async () => {
-    const digitado = "https://pessoa.example.com/perfil";
-    const id = await criarContato(ORG, { custom_fields: { link_instagram: digitado } });
+describe("completeContactLinks: what the person typed is not lost", () => {
+  it("(a) key that the person entered is preserved; what's missing comes in", async () => {
+    const typed = "https://pessoa.example.com/perfil";
+    const id = await createContact(ORG, { custom_fields: { link_instagram: typed } });
 
-    const gravou = await completarLinksDoContato(db, ORG, id, {
+    const stored = await completarLinksDoContato(db, ORG, id, {
       instagram: INSTAGRAM,
       site: SITE,
     });
 
-    expect(gravou).toBe(true);
-    const cf = (await lerContato(id)).custom_fields;
-    expect(cf.link_instagram).toBe(digitado);
+    expect(stored).toBe(true);
+    const cf = (await readContact(id)).custom_fields;
+    expect(cf.link_instagram).toBe(typed);
     expect(cf.link_site).toBe(SITE);
   });
 
-  it("(b) chave ausente é adicionada ao contato sem campos", async () => {
-    const id = await criarContato(ORG, { custom_fields: {} });
+  it("(b) missing key is added to contact without fields", async () => {
+    const id = await createContact(ORG, { custom_fields: {} });
 
-    const gravou = await completarLinksDoContato(db, ORG, id, { site: SITE });
+    const stored = await completarLinksDoContato(db, ORG, id, { site: SITE });
 
-    expect(gravou).toBe(true);
-    expect((await lerContato(id)).custom_fields).toEqual({ link_site: SITE });
+    expect(stored).toBe(true);
+    expect((await readContact(id)).custom_fields).toEqual({ link_site: SITE });
   });
 
-  it("(f) campos que não são link_* ficam como estavam, inclusive link_ que não é nosso", async () => {
-    const id = await criarContato(ORG, {
+  it("(f) fields that are not link_* remain as they were, including link_ which is not ours", async () => {
+    const id = await createContact(ORG, {
       custom_fields: {
         campo_x: "valor",
         nota: "ligar na terça",
@@ -111,7 +111,7 @@ describe("completarLinksDoContato: o que a pessoa digitou não se perde", () => 
 
     await completarLinksDoContato(db, ORG, id, { instagram: INSTAGRAM });
 
-    const cf = (await lerContato(id)).custom_fields;
+    const cf = (await readContact(id)).custom_fields;
     expect(cf.campo_x).toBe("valor");
     expect(cf.nota).toBe("ligar na terça");
     expect(cf.link_personalizado).toBe("não é um tipo nosso");
@@ -119,61 +119,61 @@ describe("completarLinksDoContato: o que a pessoa digitou não se perde", () => 
   });
 });
 
-describe("completarLinksDoContato: rodada sem nada novo não escreve", () => {
-  it("(c) segunda rodada, com os mesmos links, não muda updated_at", async () => {
-    const id = await criarContato(ORG, { custom_fields: {} });
+describe("completeLinksDoContato: round without anything new does not write", () => {
+  it("(c) second round, with the same links, does not change updated_at", async () => {
+    const id = await createContact(ORG, { custom_fields: {} });
     await completarLinksDoContato(db, ORG, id, { site: SITE });
-    const antes = await lerContato(id);
+    const before = await readContact(id);
 
-    const gravouDeNovo = await completarLinksDoContato(db, ORG, id, { site: SITE });
+    const recordedOfNew = await completarLinksDoContato(db, ORG, id, { site: SITE });
 
-    expect(gravouDeNovo).toBe(false);
-    expect((await lerContato(id)).updated_at).toEqual(antes.updated_at);
+    expect(recordedOfNew).toBe(false);
+    expect((await readContact(id)).updated_at).toEqual(before.updated_at);
   });
 
-  it("(c2) link que a pessoa digitou com OUTRO valor: a rodada seguinte também não escreve", async () => {
-    const id = await criarContato(ORG, {
+  it("(c2) link that the person entered with ANOTHER value: the next round does not write either", async () => {
+    const id = await createContact(ORG, {
       custom_fields: { link_instagram: "https://pessoa.example.com/perfil" },
     });
     await completarLinksDoContato(db, ORG, id, { instagram: INSTAGRAM, site: SITE });
-    const antes = await lerContato(id);
+    const before = await readContact(id);
 
-    const gravouDeNovo = await completarLinksDoContato(db, ORG, id, {
+    const recordedOfNew = await completarLinksDoContato(db, ORG, id, {
       instagram: INSTAGRAM,
       site: SITE,
     });
 
-    expect(gravouDeNovo).toBe(false);
-    expect((await lerContato(id)).updated_at).toEqual(antes.updated_at);
+    expect(recordedOfNew).toBe(false);
+    expect((await readContact(id)).updated_at).toEqual(before.updated_at);
   });
 });
 
-describe("completarLinksDoContato: o que não é do alcance fica intocado", () => {
-  it("(d) contato anonimizado não é tocado", async () => {
-    const id = await criarContato(ORG, { custom_fields: {}, anonimizado: true });
+describe("completeContactLinks: what is not within reach remains untouched", () => {
+  it("(d) anonymized contact is not touched", async () => {
+    const id = await createContact(ORG, { custom_fields: {}, anonimizado: true });
 
-    const gravou = await completarLinksDoContato(db, ORG, id, { site: SITE });
+    const stored = await completarLinksDoContato(db, ORG, id, { site: SITE });
 
-    expect(gravou).toBe(false);
-    expect((await lerContato(id)).custom_fields).toEqual({});
+    expect(stored).toBe(false);
+    expect((await readContact(id)).custom_fields).toEqual({});
   });
 
-  it("(e) contato de OUTRA organização não é tocado, mesmo com o id certo", async () => {
-    const id = await criarContato(ORG_OUTRA, { custom_fields: {} });
+  it("(e) contact from ANOTHER organization is not touched, even with the right id", async () => {
+    const id = await createContact(ORGOTHER, { custom_fields: {} });
 
-    const gravou = await completarLinksDoContato(db, ORG, id, { site: SITE });
+    const stored = await completarLinksDoContato(db, ORG, id, { site: SITE });
 
-    expect(gravou).toBe(false);
-    expect((await lerContato(id)).custom_fields).toEqual({});
+    expect(stored).toBe(false);
+    expect((await readContact(id)).custom_fields).toEqual({});
   });
 
-  it("(g) contato MESCLADO em outro da mesma organização não é tocado", async () => {
-    const destino = await criarContato(ORG, { custom_fields: {} });
-    const id = await criarContato(ORG, { custom_fields: {}, mescladoEm: destino });
+  it("(g) contact MERGED into another in the same organization is not touched", async () => {
+    const destination = await createContact(ORG, { custom_fields: {} });
+    const id = await createContact(ORG, { custom_fields: {}, mescladoEm: destination });
 
-    const gravou = await completarLinksDoContato(db, ORG, id, { site: SITE });
+    const stored = await completarLinksDoContato(db, ORG, id, { site: SITE });
 
-    expect(gravou).toBe(false);
-    expect((await lerContato(id)).custom_fields).toEqual({});
+    expect(stored).toBe(false);
+    expect((await readContact(id)).custom_fields).toEqual({});
   });
 });

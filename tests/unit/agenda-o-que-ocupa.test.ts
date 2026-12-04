@@ -12,7 +12,7 @@ import { SITUACOES_DO_AGENDAMENTO } from "@/lib/agenda/tipos";
 
 const jan = (h: number) => new Date(`2026-03-09T${String(h).padStart(2, "0")}:00:00Z`);
 
-const agendamento = (status: string, h = 12): LinhaDeAgendamento => ({
+const appointment = (status: string, h = 12): LinhaDeAgendamento => ({
   starts_at: jan(h).toISOString(),
   ends_at: jan(h + 1).toISOString(),
   status,
@@ -21,84 +21,84 @@ const agendamento = (status: string, h = 12): LinhaDeAgendamento => ({
 const externo = (
   transparency: string,
   status: string,
-  situacaoDaConexao: string,
+  statusOfConnection: string,
   h = 15,
 ): LinhaDeEventoExterno => ({
   starts_at: jan(h).toISOString(),
   ends_at: jan(h + 1).toISOString(),
   transparency,
   status,
-  situacaoDaConexao,
+  situacaoDaConexao: statusOfConnection,
 });
 
-describe("agendamentos do próprio CRM", () => {
-  it("confirmado e concluído ocupam", () => {
-    const r = ocupadosDoDono([agendamento("confirmed"), agendamento("completed", 14)], []);
+describe("CRM's own scheduling", () => {
+  it("confirmed and completed occupy", () => {
+    const r = ocupadosDoDono([appointment("confirmed"), appointment("completed", 14)], []);
     expect(r.ocupados).toHaveLength(2);
   });
 
-  it("PENDENTE ocupa — senão dois pacientes pedem o mesmo horário", () => {
-    // "Aguardando confirmação" é um pedido em cima daquele horário. Não contar
-    // faria o segundo pedido ser aceito e um dos dois levar bolo.
-    expect(ocupadosDoDono([agendamento("pending")], []).ocupados).toHaveLength(1);
+  it("PENDING occupies — otherwise two patients request the same time", () => {
+
+
+    expect(ocupadosDoDono([appointment("pending")], []).ocupados).toHaveLength(1);
   });
 
-  it("cancelado NÃO ocupa — o horário voltou a existir", () => {
-    expect(ocupadosDoDono([agendamento("cancelled")], []).ocupados).toEqual([]);
+  it("canceled DOES NOT occupy — the schedule exists again", () => {
+    expect(ocupadosDoDono([appointment("cancelled")], []).ocupados).toEqual([]);
   });
 
-  it("não compareceu NÃO ocupa horário futuro", () => {
-    expect(ocupadosDoDono([agendamento("no_show")], []).ocupados).toEqual([]);
+  it("did not attend DOES NOT occupy future schedule", () => {
+    expect(ocupadosDoDono([appointment("no_show")], []).ocupados).toEqual([]);
   });
 
-  it("status desconhecido OCUPA — falha fechada na ação", () => {
-    // Vocabulário aberto: se alguém acrescentar uma situação no banco e
-    // esquecer daqui, o desfecho seguro é bloquear, não oferecer.
-    expect(ocupadosDoDono([agendamento("um_status_que_nao_existe_ainda")], []).ocupados).toHaveLength(1);
+  it("unknown status OCCUPY — failed closed action", () => {
+
+
+    expect(ocupadosDoDono([appointment("um_status_que_nao_existe_ainda")], []).ocupados).toHaveLength(1);
   });
 });
 
-describe("eventos que vieram do Google", () => {
-  it("opaco e confirmado ocupa", () => {
+describe("events that came from Google", () => {
+  it("opaque and confirmed occupies", () => {
     expect(ocupadosDoDono([], [externo("opaque", "confirmed", "healthy")]).ocupados).toHaveLength(1);
   });
 
-  it("TRANSPARENTE não ocupa — é o 'livre' do Google", () => {
+  it("TRANSPARENT doesn't occupy — it's 'free' from Google", () => {
     expect(ocupadosDoDono([], [externo("transparent", "confirmed", "healthy")]).ocupados).toEqual([]);
   });
 
-  it("cancelado no Google não ocupa; TENTATIVO ocupa", () => {
+  it("canceled on Google does not occupy; ATTEMPT occupies", () => {
     expect(ocupadosDoDono([], [externo("opaque", "cancelled", "healthy")]).ocupados).toEqual([]);
     expect(ocupadosDoDono([], [externo("opaque", "tentative", "healthy")]).ocupados).toHaveLength(1);
   });
 });
 
-describe("a conexão expirada — DECISÃO 3.2, na versão corrigida", () => {
-  it("evento de conexão EXPIRADA CONTINUA ocupando", () => {
-    for (const situacao of ["token_expired", "scope_missing", "rate_limited", "error"]) {
-      const r = ocupadosDoDono([], [externo("opaque", "confirmed", situacao)]);
-      expect({ situacao, ocupa: r.ocupados.length }).toEqual({ situacao, ocupa: 1 });
+describe("the connection expired — DECISION 3.2, in the corrected version", () => {
+  it("connection event EXPIRED CONTINUES occupying", () => {
+    for (const statusLocal of ["token_expired", "scope_missing", "rate_limited", "error"]) {
+      const r = ocupadosDoDono([], [externo("opaque", "confirmed", statusLocal)]);
+      expect({ situacao: statusLocal, ocupa: r.ocupados.length }).toEqual({ situacao: statusLocal, ocupa: 1 });
     }
   });
 
-  it("DESCONECTADA não ocupa — é o único estado que uma PESSOA escolhe", () => {
+  it("DISCONNECTED does not occupy — it is the only state a PERSON chooses", () => {
     const r = ocupadosDoDono([], [externo("opaque", "confirmed", "disconnected")]);
     expect(r.ocupados).toEqual([]);
   });
 
-  it("e a defasagem é DEVOLVIDA, não engolida", () => {
-    // Falha fechada na ação, aberta na informação: a tela precisa poder dizer
-    // "sua agenda do Google desconectou; estes horários podem estar defasados".
+  it("and the lag is RETURNED, not swallowed", () => {
+
+
     const r = ocupadosDoDono([], [externo("opaque", "confirmed", "token_expired")]);
     expect(r.fontesDefasadas).toEqual(["token_expired"]);
   });
 
-  it("conexão saudável não gera aviso de defasagem", () => {
+  it("healthy connection does not generate lag warning", () => {
     const r = ocupadosDoDono([], [externo("opaque", "confirmed", "healthy")]);
     expect(r.fontesDefasadas).toEqual([]);
   });
 
-  it("a mesma situação em dois eventos aparece UMA vez no aviso", () => {
+  it("the same situation in two events appears ONCE in the warning", () => {
     const r = ocupadosDoDono(
       [],
       [externo("opaque", "confirmed", "token_expired", 15), externo("opaque", "confirmed", "token_expired", 17)],
@@ -108,8 +108,8 @@ describe("a conexão expirada — DECISÃO 3.2, na versão corrigida", () => {
   });
 });
 
-describe("o que o banco pode devolver e não pode derrubar a rota", () => {
-  it("intervalo invertido ou vazio é descartado, não vira ocupado negativo", () => {
+describe("what the bank can return and cannot take down the route", () => {
+  it("inverted or empty interval is discarded, it does not become negative occupied", () => {
     const r = ocupadosDoDono(
       [{ starts_at: jan(14).toISOString(), ends_at: jan(12).toISOString(), status: "confirmed" }],
       [],
@@ -117,14 +117,14 @@ describe("o que o banco pode devolver e não pode derrubar a rota", () => {
     expect(r.ocupados).toEqual([]);
   });
 
-  it("data ilegível é descartada em vez de virar Invalid Date no motor", () => {
+  it("illegible date is discarded instead of turning Invalid Date in the engine", () => {
     const r = ocupadosDoDono([{ starts_at: "nao-e-data", ends_at: "tambem-nao", status: "confirmed" }], []);
     expect(r.ocupados).toEqual([]);
   });
 });
 
-describe("toda situação do vocabulário está classificada", () => {
-  it("a classificação é EXATAMENTE esta — status novo tem de passar por aqui", () => {
+describe("every vocabulary situation is classified", () => {
+  it("the classification is EXACTLY this — new status has to go through here", () => {
     expect([...SITUACOES_QUE_LIBERAM]).toEqual(["cancelled", "no_show"]);
     expect([...SITUACOES_QUE_OCUPAM]).toEqual(["pending", "confirmed", "completed"]);
     expect([...SITUACOES_QUE_OCUPAM, ...SITUACOES_QUE_LIBERAM].sort()).toEqual(
@@ -132,27 +132,27 @@ describe("toda situação do vocabulário está classificada", () => {
     );
   });
 
-  it("e o desfecho SEGURO é o padrão: quem ocupa é a maioria", () => {
+  it("and the SAFE outcome is the standard: those who occupy are the majority", () => {
     expect(SITUACOES_QUE_OCUPAM.length).toBeGreaterThan(SITUACOES_QUE_LIBERAM.length);
   });
 });
 
-describe("a agenda externa é confiável agora?", () => {
-  it("sem conexão nenhuma NÃO é alerta — não há nada lá fora", () => {
+describe("Is the external agenda credible now?", () => {
+  it("no connection at all is NOT alert — there is nothing out there", () => {
     expect(agendaExternaNuncaLida([])).toBe(false);
   });
 
-  it("conexão que JÁ sincronizou não é alerta", () => {
+  it("connection that has ALREADY synchronized is not alert", () => {
     expect(
       agendaExternaNuncaLida([{ status: "healthy", last_sync_at: "2026-08-26T10:00:00Z" }]),
     ).toBe(false);
   });
 
-  it("conexão que NUNCA sincronizou é alerta — há compromisso lá que não veio", () => {
+  it("connection that NEVER synchronized is alert — there is an appointment there that didn't come", () => {
     expect(agendaExternaNuncaLida([{ status: "healthy", last_sync_at: null }])).toBe(true);
   });
 
-  it("uma sincronizada entre várias já basta para não alertar", () => {
+  it("one synchronized among several is enough not to alert", () => {
     expect(
       agendaExternaNuncaLida([
         { status: "healthy", last_sync_at: null },
@@ -161,9 +161,9 @@ describe("a agenda externa é confiável agora?", () => {
     ).toBe(false);
   });
 
-  it("conexão DESCONECTADA não conta — quem desconectou sabe que desconectou", () => {
-    // Diferente de "nunca li": aqui houve um ato deliberado, e a tela da agenda
-    // já mostra a faixa de reconectar.
+  it("DISCONNECTED connection does not count — whoever disconnected knows they disconnected", () => {
+
+
     expect(agendaExternaNuncaLida([{ status: "disconnected", last_sync_at: null }])).toBe(false);
   });
 });

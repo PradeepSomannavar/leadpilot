@@ -4,10 +4,10 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "../..");
 
-/** Documentos que alguém lê para DECIDIR. Ampliar esta lista é sempre bem-vindo. */
-const AUTORIDADE = [
+
+const AUTHORITY = [
   "CLAUDE.md",
   "AGENTS.md",
   "CONTRIBUTING.md",
@@ -26,114 +26,114 @@ const AUTORIDADE = [
   "docs/adr",
   "docs/saas",
   "triagem",
-  // Skills embutidas: alguém as lê para AGIR (instalar, contribuir). A fonte é
-  // `.agents/skills`; o espelho `.claude/skills` é byte-idêntico (gate próprio).
+
+
   ".agents/skills",
 ];
 
-const PONTEIROS_MORTOS_ACEITOS = new Set([
+const PONTEIROS_MORTOS_ACCEPTED = new Set([
   "docs/runbooks/ai-credentials-rotation.md::scripts/rotate-ai-cred-aes-key.ts",
 ]);
 
-const EH_PLACEHOLDER =
+const IS_PLACEHOLDER =
   /(^|\/)(?:(?:foo|bar|baz|exemplo|caminho|nome-da-nota)(?=\/|\.|$)|NNNN|\.\.\.|<)/;
 
 const LINK_RELATIVO = /\[[^\]]*\]\((?!https?:|#|mailto:)([^)#\s]+)/g;
-const PATH_EM_CRASE =
+const PATH_IN_CRASE =
   /`((?:app|lib|components|workers|scripts|tests|supabase|hooks|docs|hostgator-setup-kit|triagem|\.github|\.agents|\.claude|\.codex|\.cursor|\.opencode)\/[A-Za-z0-9_./[\]-]+\.(?:ts|tsx|sql|sh|yml|yaml|json|md|mdc|toml|mjs))`/g;
 
-function decodificar(alvo: string): string {
+function decodificar(target: string): string {
   try {
-    return decodeURIComponent(alvo);
+    return decodeURIComponent(target);
   } catch {
-    return alvo; // `%` solto não é codificação; o alvo vale como está
+    return target;
   }
 }
 
 function markdownsRastreados(): string[] {
-  const saida = execFileSync("git", ["ls-files", "*.md"], { cwd: RAIZ, encoding: "utf8" });
-  return saida.split("\n").filter(Boolean);
+  const output = execFileSync("git", ["ls-files", "*.md"], { cwd: ROOT, encoding: "utf8" });
+  return output.split("\n").filter(Boolean);
 }
 
-function ehAutoridade(arquivo: string): boolean {
-  return AUTORIDADE.some((a) => arquivo === a || arquivo.startsWith(`${a}/`));
+function isAuthority(file: string): boolean {
+  return AUTHORITY.some((a) => file === a || file.startsWith(`${a}/`));
 }
 
-describe("documentação — o que ela aponta existe", () => {
-  const docs = markdownsRastreados().filter(ehAutoridade);
+describe("documentation — what it points to exists", () => {
+  const docs = markdownsRastreados().filter(isAuthority);
 
-  it("a lista de documentos de autoridade não está vazia", () => {
-    // Sem esta asserção o teste passaria com um glob quebrado, varrendo zero
-    // arquivos e devolvendo verde — o modo de falha mais barato de todos.
+  it("the list of authority documents is not empty", () => {
+
+
     expect(docs.length, "nenhum documento de autoridade encontrado").toBeGreaterThan(20);
     expect(docs, "CLAUDE.md saiu do escopo").toContain("CLAUDE.md");
     expect(docs.some((d) => d.startsWith("docs/doctrine/"))).toBe(true);
   });
 
-  it("nenhum link relativo aponta para arquivo que não existe", () => {
+  it("no relative link points to file that does not exist", () => {
     const mortos: string[] = [];
 
     for (const doc of docs) {
-      const base = path.dirname(path.join(RAIZ, doc));
-      const texto = fs.readFileSync(path.join(RAIZ, doc), "utf8");
+      const base = path.dirname(path.join(ROOT, doc));
+      const text = fs.readFileSync(path.join(ROOT, doc), "utf8");
 
-      for (const [, alvo] of texto.matchAll(LINK_RELATIVO)) {
-        if (!alvo || EH_PLACEHOLDER.test(alvo)) continue;
-        if (fs.existsSync(path.resolve(base, decodificar(alvo)))) continue;
-        if (PONTEIROS_MORTOS_ACEITOS.has(`${doc}::${alvo}`)) continue;
-        mortos.push(`${doc} → ${alvo}`);
+      for (const [, target] of text.matchAll(LINK_RELATIVO)) {
+        if (!target || IS_PLACEHOLDER.test(target)) continue;
+        if (fs.existsSync(path.resolve(base, decodificar(target)))) continue;
+        if (PONTEIROS_MORTOS_ACCEPTED.has(`${doc}::${target}`)) continue;
+        mortos.push(`${doc} → ${target}`);
       }
     }
 
     expect(mortos, `link(s) para arquivo inexistente:\n${mortos.join("\n")}`).toEqual([]);
   });
 
-  it("nenhum path citado em crase aponta para arquivo que não existe", () => {
+  it("no path cited in backticks points to a file that does not exist", () => {
     const mortos: string[] = [];
 
     for (const doc of docs) {
-      const texto = fs.readFileSync(path.join(RAIZ, doc), "utf8");
+      const text = fs.readFileSync(path.join(ROOT, doc), "utf8");
 
-      for (const [, alvo] of texto.matchAll(PATH_EM_CRASE)) {
-        if (!alvo || EH_PLACEHOLDER.test(alvo)) continue;
-        if (fs.existsSync(path.join(RAIZ, alvo))) continue;
-        if (PONTEIROS_MORTOS_ACEITOS.has(`${doc}::${alvo}`)) continue;
-        mortos.push(`${doc} → ${alvo}`);
+      for (const [, target] of text.matchAll(PATH_IN_CRASE)) {
+        if (!target || IS_PLACEHOLDER.test(target)) continue;
+        if (fs.existsSync(path.join(ROOT, target))) continue;
+        if (PONTEIROS_MORTOS_ACCEPTED.has(`${doc}::${target}`)) continue;
+        mortos.push(`${doc} → ${target}`);
       }
     }
 
     expect(mortos, `path(s) citados que não existem:\n${mortos.join("\n")}`).toEqual([]);
   });
 
-  it("nenhuma nota de pendência sobre gates já ativados sobreviveu", () => {
-    const FRASES_MORTAS = [
+  it("no to-do notes on already activated gates survived", () => {
+    const PHRASES_MORTAS = [
       "assim que o check entrar na branch protection",
       "imagem quebrada ainda não bloqueia merge",
       "`imagens-ok` ainda não está",
       "imagens-ok` ainda não é obrigatório",
     ];
 
-    const violacoes: string[] = [];
+    const violations: string[] = [];
 
-    const CITA = /(já disse|dizia|dizendo|afirmava|carregou|carregava|["“«])[^"“«]{0,60}$/;
+    const QUOTE = /(já disse|dizia|dizendo|afirmava|carregou|carregava|["“«])[^"“«]{0,60}$/;
 
     for (const doc of docs) {
-      const linhas = fs.readFileSync(path.join(RAIZ, doc), "utf8").split("\n");
+      const rows = fs.readFileSync(path.join(ROOT, doc), "utf8").split("\n");
 
-      for (const linha of linhas) {
-        if (linha.trimStart().startsWith(">")) continue; // bloco de nota
-        for (const frase of FRASES_MORTAS) {
-          const i = linha.indexOf(frase);
+      for (const row of rows) {
+        if (row.trimStart().startsWith(">")) continue;
+        for (const phrase of PHRASES_MORTAS) {
+          const i = row.indexOf(phrase);
           if (i === -1) continue;
-          if (CITA.test(linha.slice(0, i))) continue;
-          violacoes.push(`${doc}: "${frase}"`);
+          if (QUOTE.test(row.slice(0, i))) continue;
+          violations.push(`${doc}: "${phrase}"`);
         }
       }
     }
 
     expect(
-      violacoes,
-      `nota de pendência sobrevivente — o gate citado JÁ está ativo:\n${violacoes.join("\n")}\n` +
+      violations,
+      `nota de pendência sobrevivente — o gate citado JÁ está ativo:\n${violations.join("\n")}\n` +
         `confira a régua real: gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts'`,
     ).toEqual([]);
   });

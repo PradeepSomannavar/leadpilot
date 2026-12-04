@@ -7,101 +7,101 @@ import { corposEnviadosDesdeUltimaInbound } from "@/lib/agent-engine/agent/memor
 import { criarTravaDeDuplicata } from "@/lib/agent-engine/agent/near-dup";
 
 type Queryable = Parameters<typeof corposEnviadosDesdeUltimaInbound>[0];
-type OpcaoDeJanela = NonNullable<Parameters<typeof corposEnviadosDesdeUltimaInbound>[2]>;
+type OptionOfWindow = NonNullable<Parameters<typeof corposEnviadosDesdeUltimaInbound>[2]>;
 
-interface ConsultaCapturada {
+interface QueryCapturada {
   sql: string;
   params: readonly unknown[];
 }
 
-function criarDbFake(linhas: Array<{ body: string | null }>): {
+function createDbFake(rows: Array<{ body: string | null }>): {
   db: Queryable;
-  consultas: ConsultaCapturada[];
+  consultas: QueryCapturada[];
 } {
-  const consultas: ConsultaCapturada[] = [];
+  const queries: QueryCapturada[] = [];
   const db = {
     query: async (sql: string, params: readonly unknown[]) => {
-      consultas.push({ sql, params });
-      return { rows: linhas };
+      queries.push({ sql, params });
+      return { rows: rows };
     },
   } as unknown as Queryable;
-  return { db, consultas };
+  return { db, consultas: queries };
 }
 
-const ALVO = { organizationId: "org_1", conversationId: "conv_1" };
-const JANELA_7_DIAS_MS = 7 * 24 * 60 * 60 * 1000;
+const TARGET = { organizationId: "org_1", conversationId: "conv_1" };
+const WINDOW_7_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
-describe("pipeline banco → memória → trava (comportamento de fato)", () => {
-  it("repetição do que já saiu é suprimida pela trava semeada", async () => {
-    const { db, consultas } = criarDbFake([{ body: "Sim, sua consulta é amanhã às 10h." }]);
-    const janela = await corposEnviadosDesdeUltimaInbound(db, ALVO);
-    expect(consultas).toHaveLength(1);
-    const trava = criarTravaDeDuplicata();
-    trava.semear(janela);
-    expect(trava.checar("Sim, sua consulta é amanhã às 10h.")).not.toBeNull();
-    expect(trava.checar("Sim, sua consulta é amanhã às 10h!")).not.toBeNull();
-    expect(trava.checar("Seu exame de sangue ficou pronto para retirada.")).toBeNull();
+describe("pipeline bank → memory → lock (actual behavior)", () => {
+  it("repetition of what has already come out is suppressed by the sown lock", async () => {
+    const { db, consultas: queries } = createDbFake([{ body: "Sim, sua consulta é amanhã às 10h." }]);
+    const window = await corposEnviadosDesdeUltimaInbound(db, TARGET);
+    expect(queries).toHaveLength(1);
+    const lock = criarTravaDeDuplicata();
+    lock.semear(window);
+    expect(lock.checar("Sim, sua consulta é amanhã às 10h.")).not.toBeNull();
+    expect(lock.checar("Sim, sua consulta é amanhã às 10h!")).not.toBeNull();
+    expect(lock.checar("Seu exame de sangue ficou pronto para retirada.")).toBeNull();
   });
 
-  it("pergunta repetida APÓS nova inbound do cliente RECEBE resposta (janela vazia)", async () => {
-    const { db } = criarDbFake([]);
-    const janela = await corposEnviadosDesdeUltimaInbound(db, ALVO);
-    expect(janela).toEqual([]);
-    const trava = criarTravaDeDuplicata();
-    trava.semear(janela);
-    expect(trava.checar("Sua consulta é amanhã às 10h, não esqueça.")).toBeNull();
+  it("repeated question AFTER new customer inbound RECEIVES response (empty window)", async () => {
+    const { db } = createDbFake([]);
+    const window = await corposEnviadosDesdeUltimaInbound(db, TARGET);
+    expect(window).toEqual([]);
+    const lock = criarTravaDeDuplicata();
+    lock.semear(window);
+    expect(lock.checar("Sua consulta é amanhã às 10h, não esqueça.")).toBeNull();
   });
 
-  it("mensagem que FALHOU não bloqueia a próxima tentativa (#2996, itens 4 e 5)", async () => {
-    // O WHERE exclui `failed` (assert do SQL abaixo) — portanto as linhas que
-    // chegam daqui NUNCA contêm o corpo que falhou, como no banco real.
-    const { db, consultas } = criarDbFake([
-      { body: "Seu agendamento foi confirmado para sexta." }, // único envio bem-sucedido
+  it("message that FAILED does not block the next attempt (#2996, items 4 and 5)", async () => {
+
+
+    const { db, consultas: queries } = createDbFake([
+      { body: "Seu agendamento foi confirmado para sexta." },
     ]);
-    const janela = await corposEnviadosDesdeUltimaInbound(db, ALVO);
-    expect(consultas[0]!.sql).toContain("coalesce(m.status, '') <> 'failed'");
-    const trava = criarTravaDeDuplicata();
-    trava.semear(janela);
-    const corpoQueFalhou = "Seu agendamento está marcado para sexta.";
-    expect(janela).not.toContain(corpoQueFalhou);
-    expect(trava.checar(corpoQueFalhou)).toBeNull(); // elegível de novo
-    expect(trava.checar("Seu agendamento foi confirmado para sexta.")).not.toBeNull(); // o que saiu segue suprimindo
+    const window = await corposEnviadosDesdeUltimaInbound(db, TARGET);
+    expect(queries[0]!.sql).toContain("coalesce(m.status, '') <> 'failed'");
+    const lock = criarTravaDeDuplicata();
+    lock.semear(window);
+    const bodyThatFailed = "Seu agendamento está marcado para sexta.";
+    expect(window).not.toContain(bodyThatFailed);
+    expect(lock.checar(bodyThatFailed)).toBeNull();
+    expect(lock.checar("Seu agendamento foi confirmado para sexta.")).not.toBeNull();
   });
 
-  it("linhas em branco/nulas caem fora e a ordem devolvida é preservada", async () => {
-    const { db } = criarDbFake([
+  it("blank/null lines are dropped and the returned order is preserved", async () => {
+    const { db } = createDbFake([
       { body: "primeira" },
       { body: null },
       { body: "   " },
       { body: "segunda" },
     ]);
-    expect(await corposEnviadosDesdeUltimaInbound(db, ALVO)).toEqual(["primeira", "segunda"]);
+    expect(await corposEnviadosDesdeUltimaInbound(db, TARGET)).toEqual(["primeira", "segunda"]);
   });
 
-  it("parâmetros: alvo, janela de 7 dias e teto de 15 (opts sobrescrevem)", async () => {
-    const { db, consultas } = criarDbFake([]);
-    await corposEnviadosDesdeUltimaInbound(db, ALVO);
-    expect(consultas[0]!.params).toEqual([
-      ALVO.organizationId,
-      ALVO.conversationId,
-      JANELA_7_DIAS_MS,
+  it("parameters: target, window of 7 days and ceiling of 15 (opts override)", async () => {
+    const { db, consultas: queries } = createDbFake([]);
+    await corposEnviadosDesdeUltimaInbound(db, TARGET);
+    expect(queries[0]!.params).toEqual([
+      TARGET.organizationId,
+      TARGET.conversationId,
+      WINDOW_7_DAYS_MS,
       15,
     ]);
-    const opts: OpcaoDeJanela = { limite: 3, janelaMs: 60_000 };
-    await corposEnviadosDesdeUltimaInbound(db, ALVO, opts);
-    expect(consultas[1]!.params).toEqual([ALVO.organizationId, ALVO.conversationId, 60_000, 3]);
+    const opts: OptionOfWindow = { limite: 3, janelaMs: 60_000 };
+    await corposEnviadosDesdeUltimaInbound(db, TARGET, opts);
+    expect(queries[1]!.params).toEqual([TARGET.organizationId, TARGET.conversationId, 60_000, 3]);
   });
 });
 
-describe("contrato do WHERE — o que a sabotagem `and true` derruba", () => {
-  const sqlDaConsulta = async (): Promise<string> => {
-    const { db, consultas } = criarDbFake([]);
-    await corposEnviadosDesdeUltimaInbound(db, ALVO);
-    return consultas[0]!.sql;
+describe("WHERE contract — what `and true` sabotage brings down", () => {
+  const sqlOfQuery = async (): Promise<string> => {
+    const { db, consultas: queries } = createDbFake([]);
+    await corposEnviadosDesdeUltimaInbound(db, TARGET);
+    return queries[0]!.sql;
   };
 
-  it("carrega o corte da inbound, o filtro de outbound, a janela e o `failed`", async () => {
-    const sql = await sqlDaConsulta();
+  it("loads the inbound cutoff, the outbound filter, the window and the `failed`", async () => {
+    const sql = await sqlOfQuery();
     expect(sql).toContain("direction = 'inbound'");
     expect(sql).toContain("m.created_at > coalesce(u.em");
     expect(sql).toContain("m.direction = 'outbound'");
@@ -111,20 +111,20 @@ describe("contrato do WHERE — o que a sabotagem `and true` derruba", () => {
     expect(sql).toContain("limit $4");
   });
 
-  it("MUTAÇÃO: trocar o corte por `and true` (a sabotagem da revisão) é rejeitado", () => {
-    const fonte = readFileSync(
+  it("MUTATION: changing the cut to `and true` (revision sabotage) is rejected", () => {
+    const source = readFileSync(
       join(process.cwd(), "lib/agent-engine/agent/memoria-envio.ts"),
       "utf8",
     );
-    const sabotada = fonte.replace(/and m\.created_at > coalesce\(u\.em[^)]*\)/, "and true");
-    // a mutação acontece de fato (a fonte muda)...
-    expect(sabotada).not.toBe(fonte);
+    const sabotada = source.replace(/and m\.created_at > coalesce\(u\.em[^)]*\)/, "and true");
+
+    expect(sabotada).not.toBe(source);
     expect(sabotada).toContain("and true");
-    // ...e o MESMO contrato aplicado ao SQL capturado a reprova: a estrutura
-    // segue íntegra (é por isso que a sabotagem passava em tudo antes)...
+
+
     expect(sabotada).toContain("direction = 'inbound'");
-    // ...mas o corte sumiu — o assert falha, e a suíte fica VERMELHA sob a
-    // sabotagem que deixava os 39 testes todos verdes.
+
+
     expect(sabotada).not.toContain("m.created_at > coalesce(u.em");
   });
 });

@@ -8,188 +8,188 @@ import {
   avisoDoEspelhoRecusado,
 } from "@/lib/agent-engine/edge/crm/move-lead-stage";
 
-const ETAPA = "Lost";
+const STAGE = "Lost";
 
-describe("a etapa de perda sem motivo vira AÇÃO para o humano, não incidente", () => {
-  it("o aviso fala em negócio PERDIDO e em informar o motivo", () => {
-    const aviso = avisoDoEspelhoRecusado({
+describe("the stage of loss for no reason becomes ACTION for the human, not an incident", () => {
+  it("the notice talks about LOST business and informing the reason", () => {
+    const notice = avisoDoEspelhoRecusado({
       motivo: "perda_sem_motivo",
       detalhe: "a etapa de destino fecha o negócio como perdido",
-      etapaDeDestino: ETAPA,
+      etapaDeDestino: STAGE,
     });
 
-    expect(aviso).not.toBeNull();
-    expect(aviso!.title.toLowerCase()).toContain("deal as lost");
-    expect(aviso!.title.toLowerCase()).toContain("reason");
-    expect(aviso!.body).toContain("requires a reason");
+    expect(notice).not.toBeNull();
+    expect(notice!.title.toLowerCase()).toContain("deal as lost");
+    expect(notice!.title.toLowerCase()).toContain("reason");
+    expect(notice!.body).toContain("requires a reason");
   });
 
-  it("a instrução leva à ação que PERGUNTA o motivo — não ao arrasto, que devolve o card", () => {
-    const aviso = avisoDoEspelhoRecusado({
+  it("the instruction leads to the action that ASKS why — not the drag, which returns the card", () => {
+    const notice = avisoDoEspelhoRecusado({
       motivo: "perda_sem_motivo",
       detalhe: "d",
-      etapaDeDestino: ETAPA,
+      etapaDeDestino: STAGE,
     });
-    const ACAO = "Mark as lost";
+    const ACTION = "Mark as lost";
 
-    expect(aviso!.body).toContain(`"${ACAO}"`);
-    expect(aviso!.body).not.toMatch(/mova o card/i);
-    // O rótulo citado é CONTRATO com a tela: renomear o item do menu sem mexer
-    // aqui deixaria a Central mandando clicar num botão que não existe.
+    expect(notice!.body).toContain(`"${ACTION}"`);
+    expect(notice!.body).not.toMatch(/mova o card/i);
+
+
     const menu = readFileSync(
       join(process.cwd(), "components/kanban/KanbanCardActions.tsx"),
       "utf8",
     );
-    expect(menu).toContain(`t("${ACAO}")`);
+    expect(menu).toContain(`t("${ACTION}")`);
   });
 
-  it("o aviso NÃO se repete a cada turno — e não engole o irmão do mesmo negócio", () => {
-    const perda = avisoDoEspelhoRecusado({
+  it("the warning is NOT repeated every shift — and does not swallow the brother in the same business", () => {
+    const loss = avisoDoEspelhoRecusado({
       motivo: "perda_sem_motivo",
       detalhe: "d",
-      etapaDeDestino: ETAPA,
+      etapaDeDestino: STAGE,
     });
-    const escopo = avisoDoEspelhoRecusado({
+    const scope = avisoDoEspelhoRecusado({
       motivo: "fora_do_escopo",
       detalhe: "d",
-      etapaDeDestino: ETAPA,
+      etapaDeDestino: STAGE,
     });
-    const incidente = avisoDoEspelhoRecusado({
+    const incident = avisoDoEspelhoRecusado({
       motivo: "crm_unavailable",
       detalhe: "d",
-      etapaDeDestino: ETAPA,
+      etapaDeDestino: STAGE,
     });
 
-    expect(perda!.dedupe).toBe("kind_ref_e_titulo");
-    expect(escopo!.dedupe).toBe("kind_ref_e_titulo");
-    expect(incidente!.dedupe).toBe("kind_ref_e_titulo");
-    // E os títulos são MESMO diferentes — se fossem iguais, o dedupe por título
-    // engoliria um dos dois e este teste estaria medindo o nada.
-    expect(perda!.title).not.toBe(escopo!.title);
+    expect(loss!.dedupe).toBe("kind_ref_e_titulo");
+    expect(scope!.dedupe).toBe("kind_ref_e_titulo");
+    expect(incident!.dedupe).toBe("kind_ref_e_titulo");
+
+
+    expect(loss!.title).not.toBe(scope!.title);
   });
 
-  it("e NÃO é o aviso de incidente — nada quebrou, não há o que reconciliar", () => {
-    const aviso = avisoDoEspelhoRecusado({
+  it("and it is NOT the incident notice — nothing broke, there is nothing to reconcile", () => {
+    const notice = avisoDoEspelhoRecusado({
       motivo: "perda_sem_motivo",
       detalhe: "a etapa de destino fecha o negócio como perdido",
-      etapaDeDestino: ETAPA,
+      etapaDeDestino: STAGE,
     });
 
-    expect(aviso!.body).not.toContain("Reconcilie");
-    expect(aviso!.title).not.toContain("Espelho de stage no CRM falhou");
-    expect(aviso!.title).not.toContain("inconsistente");
+    expect(notice!.body).not.toContain("Reconcilie");
+    expect(notice!.title).not.toContain("Espelho de stage no CRM falhou");
+    expect(notice!.title).not.toContain("inconsistente");
   });
 
-  it("diz para qual etapa do FUNIL o assistente quis levar o negócio", () => {
-    const aviso = avisoDoEspelhoRecusado({
+  it("tells which stage of the FUNNEL the assistant wanted to take the business to", () => {
+    const notice = avisoDoEspelhoRecusado({
       motivo: "perda_sem_motivo",
       detalhe: "…",
       etapaDeDestino: "lost",
       etapaDoFunil: "Cancelado pelo paciente",
     });
-    expect(aviso!.body).toContain("Cancelado pelo paciente");
-    expect(aviso!.body).not.toContain('"lost"');
+    expect(notice!.body).toContain("Cancelado pelo paciente");
+    expect(notice!.body).not.toContain('"lost"');
   });
 });
 
-describe("as outras recusas continuam com o aviso delas", () => {
-  it("`fora_do_escopo` pede liberar o funil, não informar motivo", () => {
-    const aviso = avisoDoEspelhoRecusado({
+describe("the other refusals continue with their warning", () => {
+  it("`fora_do_escopo` asks to release the funnel, does not give a reason", () => {
+    const notice = avisoDoEspelhoRecusado({
       motivo: "fora_do_escopo",
       detalhe: "no pipeline enabled for this assistant",
-      etapaDeDestino: ETAPA,
+      etapaDeDestino: STAGE,
     });
 
-    expect(aviso!.title).toContain("The assistant tried to organize a deal from a pipeline that isn't its own");
-    expect(aviso!.body).toContain("no pipeline enabled for this assistant");
-    expect(aviso!.body).not.toContain("informe o motivo");
-    expect(aviso!.body).not.toContain("Reconcilie");
+    expect(notice!.title).toContain("The assistant tried to organize a deal from a pipeline that isn't its own");
+    expect(notice!.body).toContain("no pipeline enabled for this assistant");
+    expect(notice!.body).not.toContain("informe o motivo");
+    expect(notice!.body).not.toContain("Reconcilie");
   });
 
-  it("incidente de verdade continua sendo incidente", () => {
-    // A recusa de negócio não pode virar um jeito de calar o funil quebrado: o
-    // banco fora do ar segue mandando reconciliar.
-    const aviso = avisoDoEspelhoRecusado({
+  it("real incident remains an incident", () => {
+
+
+    const notice = avisoDoEspelhoRecusado({
       motivo: "crm_unavailable",
       detalhe: "o banco do CRM não respondeu",
-      etapaDeDestino: ETAPA,
+      etapaDeDestino: STAGE,
     });
 
-    expect(aviso!.title).toContain("Espelho de stage no CRM falhou");
-    expect(aviso!.body).toContain("Reconcile the stage in the CRM manually.");
+    expect(notice!.title).toContain("Espelho de stage no CRM falhou");
+    expect(notice!.body).toContain("Reconcile the stage in the CRM manually.");
   });
 
-  it("warn-only não produz item nenhum na Central", () => {
-    for (const motivo of ["not_configured", "human_conflict"] as const) {
+  it("warn-only does not produce any items in Central", () => {
+    for (const reason of ["not_configured", "human_conflict"] as const) {
       expect(
-        avisoDoEspelhoRecusado({ motivo, detalhe: "…", etapaDeDestino: ETAPA }),
-        `esperava warn-only para ${motivo}`,
+        avisoDoEspelhoRecusado({ motivo: reason, detalhe: "…", etapaDeDestino: STAGE }),
+        `esperava warn-only para ${reason}`,
       ).toBeNull();
     }
   });
 });
 
-describe("abrir o aviso na Central", () => {
-  function bancoQueRegistra() {
-    const chamadas: Array<{ sql: string; params: unknown[] }> = [];
+describe("open the notice in the Center", () => {
+  function databaseThatRecords() {
+    const calls: Array<{ sql: string; params: unknown[] }> = [];
     const db = {
       query: async (sql: string, params: unknown[]) => {
-        chamadas.push({ sql, params });
+        calls.push({ sql, params });
         return { rows: [] };
       },
     };
-    return { db: db as never, chamadas };
+    return { db: db as never, chamadas: calls };
   }
 
-  it("a perda sem motivo grava UM aviso, com a guarda por kind + ref + título ligada", async () => {
-    const { db, chamadas } = bancoQueRegistra();
+  it("loss without reason records ONE warning, with the guard by kind + ref + title turned on", async () => {
+    const { db, chamadas: calls } = databaseThatRecords();
 
     await abreAvisoDoEspelhoRecusado(db, "org-1", {
       negocioId: "negocio-1",
       motivo: "perda_sem_motivo",
       detalhe: "d",
-      etapaDeDestino: ETAPA,
+      etapaDeDestino: STAGE,
     });
 
-    expect(chamadas).toHaveLength(1);
-    const { sql, params } = chamadas[0]!;
+    expect(calls).toHaveLength(1);
+    const { sql, params } = calls[0]!;
     expect(sql).toContain("where not exists");
     const titulo = avisoDoEspelhoRecusado({
       motivo: "perda_sem_motivo",
       detalhe: "d",
-      etapaDeDestino: ETAPA,
+      etapaDeDestino: STAGE,
     })!.title;
-    // Ordem dos parâmetros de `insertInboxItem`: org, kind, severity, title, body,
-    // ref_kind, ref_id, "casa a ref?", "casa o título?".
+
+
     expect(params.slice(0, 2)).toEqual(["org-1", "other"]);
     expect(params[3]).toBe(titulo);
     expect(params.slice(5)).toEqual(["lead", "negocio-1", true, true]);
   });
 
-  it("warn-only não chega ao banco", async () => {
-    const { db, chamadas } = bancoQueRegistra();
+  it("warn-only does not reach the bank", async () => {
+    const { db, chamadas: calls } = databaseThatRecords();
 
     await abreAvisoDoEspelhoRecusado(db, "org-1", {
       negocioId: "negocio-1",
       motivo: "human_conflict",
       detalhe: "d",
-      etapaDeDestino: ETAPA,
+      etapaDeDestino: STAGE,
     });
 
-    expect(chamadas).toEqual([]);
+    expect(calls).toEqual([]);
   });
 
-  it("o turno do agente abre o aviso por ESTA função, e não com um insert escrito à mão", () => {
-    const fonte = readFileSync(
+  it("the agent shift opens the notice by THIS function, not with a handwritten insert", () => {
+    const source = readFileSync(
       join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
       "utf8",
     );
-    const i = fonte.indexOf("update_lead_state: tool({");
-    const j = fonte.indexOf("// F3-11:", i);
+    const i = source.indexOf("update_lead_state: tool({");
+    const j = source.indexOf("// F3-11:", i);
     expect(i).toBeGreaterThan(-1);
     expect(j).toBeGreaterThan(i);
-    const ramo = fonte.slice(i, j);
-    expect(ramo).toMatch(/if \(!mirror\.ok\) \{[\s\S]*await abreAvisoDoEspelhoRecusado\(pool, tenantId, \{/);
-    expect(ramo).not.toMatch(/insertInboxItem\(/);
+    const branch = source.slice(i, j);
+    expect(branch).toMatch(/if \(!mirror\.ok\) \{[\s\S]*await abreAvisoDoEspelhoRecusado\(pool, tenantId, \{/);
+    expect(branch).not.toMatch(/insertInboxItem\(/);
   });
 });

@@ -18,12 +18,12 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 
 const ctx: HandlerCtx = { organization_id: ORG, actor: { type: "user", id: USER }, requestId: "req-1" };
 
-describe("sendMessageHandler — unread zera ao responder", () => {
+describe("sendMessageHandler — unread resets when responding", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it("atualiza unread_count_for_assignee = 0 junto com last_outbound_at", async () => {
+  it("updates unread_count_for_assignee = 0 along with last_outbound_at", async () => {
     vi.stubEnv("WAHA_API_BASE_URL", "http://localhost:3030");
     vi.stubEnv("WAHA_API_KEY", "hash123");
 
@@ -59,10 +59,10 @@ describe("sendMessageHandler — unread zera ao responder", () => {
     });
   });
 
-  it("⭐ a resposta zera a ESPERA da Fila: `awaiting_since` = último inbound (issue #990)", async () => {
+  it("⭐ the response resets the Queue WAIT: `awaiting_since` = last inbound (issue #990)", async () => {
     vi.stubEnv("WAHA_API_BASE_URL", "http://localhost:3030");
     vi.stubEnv("WAHA_API_KEY", "hash123");
-    const ULTIMO_INBOUND = "2026-09-18T10:05:00.000Z";
+    const LAST_INBOUND = "2026-09-18T10:05:00.000Z";
 
     const { supabase, capturas } = criarDubleDoHandler({
       conversation: {
@@ -72,7 +72,7 @@ describe("sendMessageHandler — unread zera ao responder", () => {
         channel_session_id: SESSION,
         is_group: false,
         group_chat_id: null,
-        last_inbound_at: ULTIMO_INBOUND,
+        last_inbound_at: LAST_INBOUND,
         contacts: { phone_number: "+553****8888", wa_identity: null, is_blocked: false },
         channel_sessions: { provider: "waha", waha_session_name: "default", status: "WORKING", archived_at: null },
       },
@@ -86,7 +86,7 @@ describe("sendMessageHandler — unread zera ao responder", () => {
 
     expect(capturas.selects.conversations?.at(-1)).toContain("last_inbound_at");
     expect(capturas.patches.conversations?.at(-1)).toMatchObject({
-      awaiting_since: ULTIMO_INBOUND,
+      awaiting_since: LAST_INBOUND,
     });
   });
 });

@@ -2,75 +2,75 @@ import { describe, expect, it } from "vitest";
 
 import { VALIDADE_DO_ESTADO_MS, emitirEstado, verificarEstado } from "@/lib/agenda/google/estado";
 
-const SEGREDO = "um-segredo-de-instalacao-bem-comprido";
-const OUTRO_SEGREDO = "outro-segredo-de-instalacao-bem-comprido";
-const AGORA = new Date("2026-08-26T12:00:00.000Z");
-const DADOS = {
+const SECRET = "um-segredo-de-instalacao-bem-comprido";
+const OTHER_SECRET = "outro-segredo-de-instalacao-bem-comprido";
+const NOW = new Date("2026-08-26T12:00:00.000Z");
+const DATE = {
   organizationId: "11111111-1111-4111-8111-111111111111",
   userId: "99999999-9999-4999-8999-999999999999",
 };
 
 describe("emitirEstado / verificarEstado", () => {
-  it("leva a organização E a pessoa de volta", () => {
-    const state = emitirEstado(DADOS, { segredo: SEGREDO, agora: AGORA });
-    const lido = verificarEstado(state, { segredo: SEGREDO, agora: AGORA });
-    expect(lido).toMatchObject(DADOS);
+  it("takes the organization AND the person back", () => {
+    const state = emitirEstado(DATE, { segredo: SECRET, agora: NOW });
+    const read = verificarEstado(state, { segredo: SECRET, agora: NOW });
+    expect(read).toMatchObject(DATE);
   });
 
-  it("recusa assinatura de outra chave", () => {
-    const state = emitirEstado(DADOS, { segredo: SEGREDO, agora: AGORA });
-    expect(verificarEstado(state, { segredo: OUTRO_SEGREDO, agora: AGORA })).toBeNull();
+  it("refuses signature of another key", () => {
+    const state = emitirEstado(DATE, { segredo: SECRET, agora: NOW });
+    expect(verificarEstado(state, { segredo: OTHER_SECRET, agora: NOW })).toBeNull();
   });
 
-  it("recusa carga adulterada — trocar a pessoa quebra a assinatura", () => {
-    const state = emitirEstado(DADOS, { segredo: SEGREDO, agora: AGORA });
-    const [carga, assinatura] = state.split(".");
-    if (!carga || !assinatura) throw new Error("state emitido fora do formato esperado");
-    const cargaAberta = Buffer.from(carga, "base64url").toString("utf8");
+  it("refuses tampered cargo — changing the person breaks the signature", () => {
+    const state = emitirEstado(DATE, { segredo: SECRET, agora: NOW });
+    const [load, signature] = state.split(".");
+    if (!load || !signature) throw new Error("state emitido fora do formato esperado");
+    const loadOpen = Buffer.from(load, "base64url").toString("utf8");
     const forjada = Buffer.from(
-      cargaAberta.replace(DADOS.userId, "88888888-8888-4888-8888-888888888888"),
+      loadOpen.replace(DATE.userId, "88888888-8888-4888-8888-888888888888"),
       "utf8",
     ).toString("base64url");
-    expect(verificarEstado(`${forjada}.${assinatura}`, { segredo: SEGREDO, agora: AGORA })).toBeNull();
+    expect(verificarEstado(`${forjada}.${signature}`, { segredo: SECRET, agora: NOW })).toBeNull();
   });
 
-  it("vence: dez minutos é o tempo de atravessar a tela de consentimento", () => {
-    const state = emitirEstado(DADOS, { segredo: SEGREDO, agora: AGORA });
-    const quaseLa = new Date(AGORA.getTime() + VALIDADE_DO_ESTADO_MS);
-    expect(verificarEstado(state, { segredo: SEGREDO, agora: quaseLa })).not.toBeNull();
-    expect(verificarEstado(state, { segredo: SEGREDO, agora: new Date(quaseLa.getTime() + 1) })).toBeNull();
+  it("expires: ten minutes is the time to go through the consent screen", () => {
+    const state = emitirEstado(DATE, { segredo: SECRET, agora: NOW });
+    const almostThere = new Date(NOW.getTime() + VALIDADE_DO_ESTADO_MS);
+    expect(verificarEstado(state, { segredo: SECRET, agora: almostThere })).not.toBeNull();
+    expect(verificarEstado(state, { segredo: SECRET, agora: new Date(almostThere.getTime() + 1) })).toBeNull();
   });
 
-  it("devolve o nonce, que é o que permite queimá-lo", () => {
-    const state = emitirEstado(DADOS, { segredo: SEGREDO, agora: AGORA, nonce: "nonce-de-teste" });
-    expect(verificarEstado(state, { segredo: SEGREDO, agora: AGORA })?.nonce).toBe("nonce-de-teste");
+  it("returns the nonce, which is what allows you to burn it", () => {
+    const state = emitirEstado(DATE, { segredo: SECRET, agora: NOW, nonce: "nonce-de-teste" });
+    expect(verificarEstado(state, { segredo: SECRET, agora: NOW })?.nonce).toBe("nonce-de-teste");
   });
 
-  it("dois states do mesmo par de ids são diferentes", () => {
-    const a = emitirEstado(DADOS, { segredo: SEGREDO, agora: AGORA });
-    const b = emitirEstado(DADOS, { segredo: SEGREDO, agora: AGORA });
+  it("two states of the same pair of ids are different", () => {
+    const a = emitirEstado(DATE, { segredo: SECRET, agora: NOW });
+    const b = emitirEstado(DATE, { segredo: SECRET, agora: NOW });
     expect(a).not.toBe(b);
   });
 
-  it("recusa lixo sem lançar", () => {
-    const opcoes = { segredo: SEGREDO, agora: AGORA };
+  it("refuses garbage without throwing", () => {
+    const options = { segredo: SECRET, agora: NOW };
     for (const lixo of [null, undefined, "", "sem-ponto", "a.b.c", "!!!.zzz"]) {
-      expect(() => verificarEstado(lixo, opcoes)).not.toThrow();
-      expect(verificarEstado(lixo, opcoes)).toBeNull();
+      expect(() => verificarEstado(lixo, options)).not.toThrow();
+      expect(verificarEstado(lixo, options)).toBeNull();
     }
   });
 
-  it("sem segredo de verdade, RECUSA emitir em vez de fingir proteção", () => {
-    expect(() => emitirEstado(DADOS, { segredo: "", agora: AGORA })).toThrow(/INTERNAL_SECRET/);
-    expect(() => emitirEstado(DADOS, { segredo: "curto", agora: AGORA })).toThrow(/INTERNAL_SECRET/);
+  it("no real secret, REFUSES to issue instead of pretending protection", () => {
+    expect(() => emitirEstado(DATE, { segredo: "", agora: NOW })).toThrow(/INTERNAL_SECRET/);
+    expect(() => emitirEstado(DATE, { segredo: "curto", agora: NOW })).toThrow(/INTERNAL_SECRET/);
   });
 
-  it("recusa emitir sem a pessoa, ou com id que quebraria o separador", () => {
-    expect(() => emitirEstado({ ...DADOS, userId: "" }, { segredo: SEGREDO, agora: AGORA })).toThrow(
+  it("refuses to issue without the person, or with an id that would break the separator", () => {
+    expect(() => emitirEstado({ ...DATE, userId: "" }, { segredo: SECRET, agora: NOW })).toThrow(
       /organizationId and userId/,
     );
     expect(() =>
-      emitirEstado({ ...DADOS, organizationId: "org.com.ponto" }, { segredo: SEGREDO, agora: AGORA }),
+      emitirEstado({ ...DATE, organizationId: "org.com.ponto" }, { segredo: SECRET, agora: NOW }),
     ).toThrow(/with a dot/);
   });
 });

@@ -1,4 +1,3 @@
-/** A ENTRADA ACEITA — o evento que a rota respondeu antes de processar. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -17,21 +16,17 @@ export type DesfechoDaEntradaAceita =
   | { tipo: "recusada"; motivo: string }
   | { tipo: "falhou"; detalhe: string };
 
-/**
- * Grava a aceitação na linha do arquivo. `false` quando não gravou — e aí a
- * rota NÃO responde 200:
- */
-export async function aceitarEntrada(admin: SupabaseClient, arquivoId: string): Promise<boolean> {
+export async function aceitarEntrada(admin: SupabaseClient, fileId: string): Promise<boolean> {
   try {
     const { data, error } = await admin
       .from("webhook_events_log")
       .update({ valid_signature: true })
-      .eq("id", arquivoId)
+      .eq("id", fileId)
       .eq("status", "received")
       .select("id");
     if (error) {
       logger.warn("[entrada-aceita] não consegui marcar a linha como aceita", {
-        log_id: arquivoId,
+        log_id: fileId,
         detail: error.message.slice(0, 160),
       });
       return false;
@@ -39,47 +34,39 @@ export async function aceitarEntrada(admin: SupabaseClient, arquivoId: string): 
     return ((data as { id: string }[] | null) ?? []).length === 1;
   } catch (err) {
     logger.warn("[entrada-aceita] não consegui marcar a linha como aceita", {
-      log_id: arquivoId,
+      log_id: fileId,
       detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
     });
     return false;
   }
 }
 
-/**
- * Roda a ingestão de uma entrada aceita e fecha a linha quando há desfecho.
- * Nunca lança:
- */
 export async function processarEntradaAceita(
   admin: SupabaseClient,
-  entrada: EntradaAceita,
-  opcoes: { retomada?: boolean } = {},
+  entry: EntradaAceita,
+  options: { retomada?: boolean } = {},
 ): Promise<DesfechoDaEntradaAceita> {
   let r: Awaited<ReturnType<typeof processarEventoAceito>>;
   try {
     r = await processarEventoAceito(admin, {
-      session: entrada.sessao,
-      rawBody: entrada.rawBody,
-      retomada: opcoes.retomada,
+      session: entry.sessao,
+      rawBody: entry.rawBody,
+      retomada: options.retomada,
     });
   } catch (err) {
     return { tipo: "falhou", detalhe: err instanceof Error ? err.message : "ingest_failed" };
   }
 
   if (r.ok) {
-    await fecharArquivoDoWebhook(admin, entrada.arquivoId, {
+    await fecharArquivoDoWebhook(admin, entry.arquivoId, {
       status: "processed",
       validSignature: true,
-      // O desfecho do seam vai junto, como na resposta síncrona: é ele que
-      // distingue "ingerido" de "ignorado" quando alguém for contar depois.
       erro: typeof r.body.reason === "string" ? r.body.reason : null,
     });
     return { tipo: "processada" };
   }
 
-  // Recusa do contrato: o mesmo corpo vai ser recusado sempre. A assinatura
-  // conferiu (a linha só é aceita depois dela), então `validSignature` fica …
-  await fecharArquivoDoWebhook(admin, entrada.arquivoId, {
+  await fecharArquivoDoWebhook(admin, entry.arquivoId, {
     status: "error",
     validSignature: true,
     erro: r.message,
@@ -87,54 +74,46 @@ export async function processarEntradaAceita(
   return { tipo: "recusada", motivo: r.message };
 }
 
-/**
- * Registra a tentativa que falhou, sem fechar a linha: ela continua `received`
- * para o reprocessamento achá-la.
- */
 export async function registrarFalhaDaEntrada(
   admin: SupabaseClient,
-  arquivoId: string,
-  tentativas: number,
-  detalhe: string,
+  fileIdLocal: string,
+  attemptsLocal: number,
+  detailLocal: string,
 ): Promise<void> {
   try {
     const { error } = await admin
       .from("webhook_events_log")
-      .update({ attempts: tentativas, error_message: detalhe.slice(0, 500) })
-      .eq("id", arquivoId)
+      .update({ attempts: attemptsLocal, error_message: detailLocal.slice(0, 500) })
+      .eq("id", fileIdLocal)
       .eq("status", "received");
     if (error) {
       logger.warn("[entrada-aceita] falha da entrada não registrada", {
-        log_id: arquivoId,
+        log_id: fileIdLocal,
         detail: error.message.slice(0, 160),
       });
     }
   } catch (err) {
     logger.warn("[entrada-aceita] falha da entrada não registrada", {
-      log_id: arquivoId,
+      log_id: fileIdLocal,
       detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
     });
   }
 }
 
-/**
- * O corpo do `after()`: a ingestão que antes segurava a resposta. É a primeira
- * tentativa; se falhar, a linha fica para o reprocessamento.
- */
 export async function processarDepoisDaResposta(
   admin: SupabaseClient,
-  entrada: EntradaAceita & { requestId: string },
+  entryLocal: EntradaAceita & { requestId: string },
 ): Promise<DesfechoDaEntradaAceita> {
-  const desfecho = await processarEntradaAceita(admin, entrada);
-  if (desfecho.tipo === "falhou") {
+  const outcome = await processarEntradaAceita(admin, entryLocal);
+  if (outcome.tipo === "falhou") {
     logger.warn("[entrada-aceita] ingestão depois da resposta falhou — fica para o reprocessamento", {
-      organization_id: entrada.sessao.organization_id,
-      channel_session_id: entrada.sessao.id,
-      log_id: entrada.arquivoId,
-      request_id: entrada.requestId,
-      detail: desfecho.detalhe.slice(0, 160),
+      organization_id: entryLocal.sessao.organization_id,
+      channel_session_id: entryLocal.sessao.id,
+      log_id: entryLocal.arquivoId,
+      request_id: entryLocal.requestId,
+      detail: outcome.detalhe.slice(0, 160),
     });
-    await registrarFalhaDaEntrada(admin, entrada.arquivoId, 1, desfecho.detalhe);
+    await registrarFalhaDaEntrada(admin, entryLocal.arquivoId, 1, outcome.detalhe);
   }
-  return desfecho;
+  return outcome;
 }

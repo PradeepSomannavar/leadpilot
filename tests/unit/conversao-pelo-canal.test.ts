@@ -18,10 +18,10 @@ vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const LEAD = "22222222-2222-2222-2222-222222222222";
-const CONTATO = "33333333-3333-3333-3333-333333333333";
+const CONTACT = "33333333-3333-3333-3333-333333333333";
 const CREDS = { accountId: "ACC", apiKey: "k", baseUrl: "https://z.test/api", source: "session" as const };
 
-const VENDA = {
+const SALE = {
   organizationId: ORG,
   sessionRef: "ACC",
   providerConversationId: "CONV1",
@@ -33,21 +33,21 @@ const VENDA = {
   currency: "BRL",
 };
 
-const resposta = (corpo: unknown, status = 200, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(corpo), { status, headers });
+const answer = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers });
 
 beforeEach(() => {
   vi.restoreAllMocks();
   vi.mocked(resolveZernioCreds).mockResolvedValue(CREDS);
 });
 
-describe("o envio pelo canal (o adapter)", () => {
-  it("manda a venda em UNIDADES, com conversa, telefone e id de deduplicação", async () => {
+describe("sending via the channel (the adapter)", () => {
+  it("send the sale in UNITS, with conversation, telephone and deduplication ID", async () => {
     const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      resposta({ eventsReceived: 1, eventsFailed: 0, traceId: "T1" }),
+      answer({ eventsReceived: 1, eventsFailed: 0, traceId: "T1" }),
     );
 
-    const r = await zernioReportConversion(VENDA);
+    const r = await zernioReportConversion(SALE);
 
     expect(r).toEqual({ outcome: "ok", detail: "via canal (trace T1)" });
     const [url, init] = f.mock.calls[0]!;
@@ -57,7 +57,7 @@ describe("o envio pelo canal (o adapter)", () => {
       accountId: "ACC",
       eventName: "Purchase",
       eventId: `${LEAD}:Purchase`,
-      eventTime: Math.floor(VENDA.occurredAt.getTime() / 1000),
+      eventTime: Math.floor(SALE.occurredAt.getTime() / 1000),
       value: 1_500,
       currency: "BRL",
       conversationId: "CONV1",
@@ -65,94 +65,94 @@ describe("o envio pelo canal (o adapter)", () => {
     });
   });
 
-  it("200 com eventsFailed é RECUSA, não sucesso", async () => {
+  it("200 with eventsFailed is REFUSE, not success", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      resposta({ eventsReceived: 0, eventsFailed: 1, failures: [{ message: "no ctwa_clid" }], traceId: "T2" }),
+      answer({ eventsReceived: 0, eventsFailed: 1, failures: [{ message: "no ctwa_clid" }], traceId: "T2" }),
     );
-    expect(await zernioReportConversion(VENDA)).toEqual({
+    expect(await zernioReportConversion(SALE)).toEqual({
       outcome: "rejected",
       detail: "no ctwa_clid (trace T2)",
     });
   });
 
-  it("429 e 5xx esperam; o Retry-After manda", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(resposta({}, 429, { "retry-after": "30" }));
-    expect(await zernioReportConversion(VENDA)).toMatchObject({ outcome: "retry", retryInMs: 30_000 });
+  it("429 and 5xx wait; Retry-After sends", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(answer({}, 429, { "retry-after": "30" }));
+    expect(await zernioReportConversion(SALE)).toMatchObject({ outcome: "retry", retryInMs: 30_000 });
 
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(resposta({}, 503));
-    expect(await zernioReportConversion(VENDA)).toMatchObject({ outcome: "retry" });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(answer({}, 503));
+    expect(await zernioReportConversion(SALE)).toMatchObject({ outcome: "retry" });
   });
 
-  it("queda de rede espera; 4xx precisa de gente", async () => {
+  it("standby network outage; 4xx needs people", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("fetch failed"));
-    expect(await zernioReportConversion(VENDA)).toMatchObject({ outcome: "retry" });
+    expect(await zernioReportConversion(SALE)).toMatchObject({ outcome: "retry" });
 
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      resposta({ code: "INVALID", error: "currency" }, 422),
+      answer({ code: "INVALID", error: "currency" }, 422),
     );
-    expect(await zernioReportConversion(VENDA)).toEqual({
+    expect(await zernioReportConversion(SALE)).toEqual({
       outcome: "rejected",
       detail: "zernio_422 INVALID: currency",
     });
   });
 
-  it("evento de etapa sem valor sai sem `value` e sem `currency` — zero seria mentira", async () => {
-    const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(resposta({ eventsReceived: 1, eventsFailed: 0 }));
-    await zernioReportConversion({ ...VENDA, event: "InitiateCheckout", valueCents: null });
-    const corpo = JSON.parse(f.mock.calls[0]![1]?.body as string);
-    expect(corpo.eventName).toBe("InitiateCheckout");
-    expect(corpo).not.toHaveProperty("value");
-    expect(corpo).not.toHaveProperty("currency");
+  it("step event with no value exits without `value` and without `currency` — zero would be a lie", async () => {
+    const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(answer({ eventsReceived: 1, eventsFailed: 0 }));
+    await zernioReportConversion({ ...SALE, event: "InitiateCheckout", valueCents: null });
+    const body = JSON.parse(f.mock.calls[0]![1]?.body as string);
+    expect(body.eventName).toBe("InitiateCheckout");
+    expect(body).not.toHaveProperty("value");
+    expect(body).not.toHaveProperty("currency");
   });
 
-  it("sem conversa conhecida, manda só o telefone", async () => {
-    const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(resposta({ eventsReceived: 1, eventsFailed: 0 }));
-    await zernioReportConversion({ ...VENDA, providerConversationId: null });
-    const corpo = JSON.parse(f.mock.calls[0]![1]?.body as string);
-    expect(corpo).not.toHaveProperty("conversationId");
-    expect(corpo.phoneE164).toBe("5511988880000");
+  it("no known conversation, just send the phone number", async () => {
+    const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(answer({ eventsReceived: 1, eventsFailed: 0 }));
+    await zernioReportConversion({ ...SALE, providerConversationId: null });
+    const body = JSON.parse(f.mock.calls[0]![1]?.body as string);
+    expect(body).not.toHaveProperty("conversationId");
+    expect(body.phoneE164).toBe("5511988880000");
   });
 
-  it("sem credencial não chama a rede", async () => {
+  it("Without credentials, do not call the network", async () => {
     vi.mocked(resolveZernioCreds).mockResolvedValue(null);
     const f = vi.spyOn(globalThis, "fetch");
-    expect(await zernioReportConversion(VENDA)).toEqual({ outcome: "rejected", detail: "zernio_not_configured" });
+    expect(await zernioReportConversion(SALE)).toEqual({ outcome: "rejected", detail: "zernio_not_configured" });
     expect(f).not.toHaveBeenCalled();
   });
 });
 
-// ─── A escolha do caminho no handler ─────────────────────────────────────────
 
-const gravados: Record<string, unknown>[] = [];
 
-type ConexaoDireta = "ausente" | "ligada" | "desligada";
+const recorded: Record<string, unknown>[] = [];
 
-const tabelasLidas: string[] = [];
+type ConnectionDirect = "ausente" | "ligada" | "desligada";
+
+const tablesRead: string[] = [];
 
 function fakeAdmin(t: {
   sessao: unknown;
-  conexao?: ConexaoDireta;
+  conexao?: ConnectionDirect;
   conversasIlegiveis?: boolean;
-  /** A chave "Enviar vendas pelo canal da conversa" (doc 76). Padrão aqui: ligada. */
+
   vendaPeloCanal?: boolean;
-  /** Linhas a mais (regra da etapa, a etapa, o livro-razão) para o evento de etapa. */
+
   extras?: Record<string, unknown>;
 }) {
-  const conexao = t.conexao ?? "ausente";
-  // O livro-razão é relido depois de gravado (o retrato da etapa): o que foi
-  // escrito precisa voltar na leitura seguinte.
-  const estado: Record<string, unknown> = { ...t.extras };
+  const connection = t.conexao ?? "ausente";
+
+
+  const state: Record<string, unknown> = { ...t.extras };
   return {
-    from(tabela: string) {
-      tabelasLidas.push(tabela);
-      const linhas: Record<string, unknown> = {
+    from(table: string) {
+      tablesRead.push(table);
+      const rows: Record<string, unknown> = {
         crm_leads: {
           id: LEAD,
           status: "won",
           value_cents: 150_000,
           currency: "BRL",
           closed_at: new Date(Date.now() - 60_000).toISOString(),
-          contact_id: CONTATO,
+          contact_id: CONTACT,
         },
         contacts: {
           phone_number: "+55 11 98888-0000",
@@ -161,15 +161,15 @@ function fakeAdmin(t: {
         channel_sessions: t.sessao,
         organizations: { settings: { conversions: { report_via_channel: t.vendaPeloCanal ?? true } } },
         ad_platform_connections:
-          conexao === "ausente"
+          connection === "ausente"
             ? null
             : {
                 dataset_id: "1",
                 access_token_encrypted: "\\xde",
                 test_event_code: null,
-                enabled: conexao === "ligada",
+                enabled: connection === "ligada",
               },
-        ...estado,
+        ...state,
       };
       const q = {
         select: () => q,
@@ -177,24 +177,24 @@ function fakeAdmin(t: {
         is: () => q,
         order: () => q,
         limit: () => q,
-        maybeSingle: async () => ({ data: linhas[tabela] ?? null, error: null }),
+        maybeSingle: async () => ({ data: rows[table] ?? null, error: null }),
         upsert: async (v: Record<string, unknown>) => {
-          gravados.push(v);
-          if (tabela === "ad_conversion_dispatches")
-            estado.ad_conversion_dispatches = {
-              ...(estado.ad_conversion_dispatches as Record<string, unknown> | undefined),
+          recorded.push(v);
+          if (table === "ad_conversion_dispatches")
+            state.ad_conversion_dispatches = {
+              ...(state.ad_conversion_dispatches as Record<string, unknown> | undefined),
               ...v,
             };
           return { error: null };
         },
-        // Leitura em lista (as conversas do contato).
+
         then: (ok: (r: unknown) => unknown) =>
           ok(
-            tabela === "conversations" && t.conversasIlegiveis
+            table === "conversations" && t.conversasIlegiveis
               ? { data: null, error: { message: "timeout" } }
               : {
                   data:
-                    tabela === "conversations"
+                    table === "conversations"
                       ? [{ channel_session_id: "S1", provider_conversation_id: "CONV1" }]
                       : [],
                   error: null,
@@ -207,7 +207,7 @@ function fakeAdmin(t: {
   };
 }
 
-const evento: EventRow = {
+const event: EventRow = {
   id: "evt",
   organization_id: ORG,
   event_type: "lead.won",
@@ -220,44 +220,44 @@ const evento: EventRow = {
   created_at: new Date().toISOString(),
 };
 
-const CANAL_COM_PONTE = { provider: "zernio", zernio_account_id: "ACC" };
+const CHANNEL_WITH_BRIDGE = { provider: "zernio", zernio_account_id: "ACC" };
 
-describe("o handler escolhe UM caminho", () => {
+describe("the handler chooses ONE path", () => {
   beforeEach(() => {
-    gravados.length = 0;
-    tabelasLidas.length = 0;
+    recorded.length = 0;
+    tablesRead.length = 0;
   });
 
-  it("com a chave DESLIGADA (o padrão), nada sai para o provedor e nem as conversas são lidas", async () => {
+  it("with the switch OFF (the default), nothing goes out to the provider and not even conversations are read", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      fakeAdmin({ sessao: CANAL_COM_PONTE, vendaPeloCanal: false }) as never,
+      fakeAdmin({ sessao: CHANNEL_WITH_BRIDGE, vendaPeloCanal: false }) as never,
     );
     const f = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeVendaHandler.handle(evento);
+    const r = await conversaoDeVendaHandler.handle(event);
 
     expect(r).toMatchObject({ status: "skipped", detail: "sem_conexao" });
     expect(f).not.toHaveBeenCalled();
-    expect(tabelasLidas).toContain("organizations");
-    expect(tabelasLidas).not.toContain("conversations");
-    expect(tabelasLidas).not.toContain("channel_sessions");
-    expect(gravados.at(-1)).toMatchObject({ status: "skipped", reason: "sem_conexao" });
+    expect(tablesRead).toContain("organizations");
+    expect(tablesRead).not.toContain("conversations");
+    expect(tablesRead).not.toContain("channel_sessions");
+    expect(recorded.at(-1)).toMatchObject({ status: "skipped", reason: "sem_conexao" });
   });
 
-  it("organização sem a chave gravada conta como desligada", async () => {
+  it("organization without the recorded key counts as disconnected", async () => {
     expect(vendaPeloCanalLigada({})).toBe(false);
     expect(vendaPeloCanalLigada(null)).toBe(false);
     expect(vendaPeloCanalLigada({ conversions: { report_via_channel: "true" } })).toBe(false);
     expect(vendaPeloCanalLigada({ conversions: { report_via_channel: true } })).toBe(true);
   });
 
-  it("chave LIGADA, sem conexão direta e conversa num canal com a capacidade: vai pelo canal", async () => {
+  it("key ON, without direct connection and conversation on a channel with the capacity: goes through the channel", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      fakeAdmin({ sessao: CANAL_COM_PONTE, vendaPeloCanal: true }) as never,
+      fakeAdmin({ sessao: CHANNEL_WITH_BRIDGE, vendaPeloCanal: true }) as never,
     );
-    const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(resposta({ eventsReceived: 1, eventsFailed: 0 }));
+    const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(answer({ eventsReceived: 1, eventsFailed: 0 }));
 
-    const r = await conversaoDeVendaHandler.handle(evento);
+    const r = await conversaoDeVendaHandler.handle(event);
 
     expect(r.status).toBe("ok");
     expect(f).toHaveBeenCalledOnce();
@@ -270,16 +270,16 @@ describe("o handler escolhe UM caminho", () => {
       conversationId: "CONV1",
       phoneE164: "5511988880000",
     });
-    expect(gravados.at(-1)).toMatchObject({ status: "sent", platform: "meta_ads", event_name: "Purchase" });
+    expect(recorded.at(-1)).toMatchObject({ status: "sent", platform: "meta_ads", event_name: "Purchase" });
   });
 
-  it("com a conexão direta ligada, a venda segue por ela — UMA vez, e o canal não é chamado", async () => {
+  it("with the direct connection turned on, the sale goes through it — ONCE, and the channel is not called", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      fakeAdmin({ sessao: CANAL_COM_PONTE, conexao: "ligada" }) as never,
+      fakeAdmin({ sessao: CHANNEL_WITH_BRIDGE, conexao: "ligada" }) as never,
     );
-    const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(resposta({ events_received: 1 }));
+    const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(answer({ events_received: 1 }));
 
-    const r = await conversaoDeVendaHandler.handle(evento);
+    const r = await conversaoDeVendaHandler.handle(event);
 
     expect(r.status).toBe("ok");
     expect(f).toHaveBeenCalledOnce();
@@ -287,72 +287,72 @@ describe("o handler escolhe UM caminho", () => {
     expect(String(f.mock.calls[0]![0])).not.toContain("/v1/whatsapp/conversions");
   });
 
-  it("com a conexão direta DESLIGADA, o canal não passa por cima: a pendência de sempre", async () => {
+  it("with the direct connection OFF, the channel does not go over: the usual pending issue", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      fakeAdmin({ sessao: CANAL_COM_PONTE, conexao: "desligada" }) as never,
+      fakeAdmin({ sessao: CHANNEL_WITH_BRIDGE, conexao: "desligada" }) as never,
     );
     const f = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeVendaHandler.handle(evento);
+    const r = await conversaoDeVendaHandler.handle(event);
 
     expect(r).toMatchObject({ status: "skipped", detail: "conexao_desabilitada" });
     expect(f).not.toHaveBeenCalled();
   });
 
-  it("canal sem a capacidade, ou sem sessão ativa: a pendência `sem_conexao` de sempre", async () => {
+  it("channel without the capacity, or without an active session: the usual `sem_conexao` pending", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({ sessao: { provider: "waha", waha_session_name: "default" } }) as never,
     );
     const f = vi.spyOn(globalThis, "fetch");
 
-    expect(await conversaoDeVendaHandler.handle(evento)).toMatchObject({
+    expect(await conversaoDeVendaHandler.handle(event)).toMatchObject({
       status: "skipped",
       detail: "sem_conexao",
     });
 
-    // O canal social é do mesmo provedor intermediado, mas a ponte é de
-    // WhatsApp: uma conversa de Instagram/Facebook não reporta a venda.
+
+
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({ sessao: { provider: "zernio_social", zernio_account_id: "ACC" } }) as never,
     );
-    expect(await conversaoDeVendaHandler.handle(evento)).toMatchObject({
+    expect(await conversaoDeVendaHandler.handle(event)).toMatchObject({
       status: "skipped",
       detail: "sem_conexao",
     });
 
     vi.mocked(createAdminClient).mockReturnValue(fakeAdmin({ sessao: null }) as never);
-    expect(await conversaoDeVendaHandler.handle(evento)).toMatchObject({
+    expect(await conversaoDeVendaHandler.handle(event)).toMatchObject({
       status: "skipped",
       detail: "sem_conexao",
     });
     expect(f).not.toHaveBeenCalled();
-    expect(gravados.at(-1)).toMatchObject({ status: "skipped", reason: "sem_conexao" });
+    expect(recorded.at(-1)).toMatchObject({ status: "skipped", reason: "sem_conexao" });
   });
 
-  it("leitura das conversas falhou: espera e tenta de novo, sem gravar pendência", async () => {
+  it("reading of conversations failed: wait and try again, without recording pending issues", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      fakeAdmin({ sessao: CANAL_COM_PONTE, conversasIlegiveis: true }) as never,
+      fakeAdmin({ sessao: CHANNEL_WITH_BRIDGE, conversasIlegiveis: true }) as never,
     );
     const f = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeVendaHandler.handle(evento);
+    const r = await conversaoDeVendaHandler.handle(event);
 
     expect(r.status).toBe("retry");
     expect(r.detail).toContain("reading the channel failed:");
     expect(f).not.toHaveBeenCalled();
-    expect(gravados).toEqual([]);
+    expect(recorded).toEqual([]);
   });
 
-  it("o canal recusou: a tela mostra a recusa, com o motivo que o canal leu", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(fakeAdmin({ sessao: CANAL_COM_PONTE }) as never);
+  it("the channel refused: the screen shows the refusal, with the reason that the channel read", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(fakeAdmin({ sessao: CHANNEL_WITH_BRIDGE }) as never);
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      resposta({ eventsReceived: 0, eventsFailed: 1, failures: [{ message: "no dataset" }] }),
+      answer({ eventsReceived: 0, eventsFailed: 1, failures: [{ message: "no dataset" }] }),
     );
 
-    const r = await conversaoDeVendaHandler.handle(evento);
+    const r = await conversaoDeVendaHandler.handle(event);
 
     expect(r).toMatchObject({ status: "skipped", detail: "recusado_pela_plataforma" });
-    expect(gravados.at(-1)).toMatchObject({
+    expect(recorded.at(-1)).toMatchObject({
       status: "error",
       reason: "recusado_pela_plataforma",
       detail: "no dataset",
@@ -360,90 +360,90 @@ describe("o handler escolhe UM caminho", () => {
   });
 });
 
-// ─── O evento de ETAPA da Meta pelo canal ────────────────────────────────────
 
-const ETAPA = "44444444-4444-4444-8444-444444444444";
-const CHAVE_DA_ETAPA = `MetaEtapa:${ETAPA}`;
-const ENTROU_NA_ETAPA = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
-const regraDaEtapa = (metaEvent = "InitiateCheckout") => ({
+const STAGE = "44444444-4444-4444-8444-444444444444";
+const KEY_OF_STAGE = `MetaEtapa:${STAGE}`;
+const ENTERED_IN_STAGE = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+
+const ruleOfStage = (goalEvent = "InitiateCheckout") => ({
   meta_ads_conversion_rules: {
     id: "r1",
-    stage_id: ETAPA,
-    event_name: CHAVE_DA_ETAPA,
-    meta_event: metaEvent,
+    stage_id: STAGE,
+    event_name: KEY_OF_STAGE,
+    meta_event: goalEvent,
     enabled: true,
     configured_at: "2026-10-01T00:00:00Z",
   },
-  crm_stages: { id: ETAPA },
+  crm_stages: { id: STAGE },
 });
 
-const entrouNaEtapa: EventRow = {
-  ...evento,
+const enteredInStage: EventRow = {
+  ...event,
   event_type: "lead.stage_changed",
-  payload: { to_stage_id: ETAPA },
-  created_at: ENTROU_NA_ETAPA,
+  payload: { to_stage_id: STAGE },
+  created_at: ENTERED_IN_STAGE,
 };
 
-describe("o evento de ETAPA da Meta também sai pelo canal", () => {
+describe("the Meta ETAPA event also comes out on the channel", () => {
   beforeEach(() => {
-    gravados.length = 0;
-    tabelasLidas.length = 0;
+    recorded.length = 0;
+    tablesRead.length = 0;
   });
 
-  it("sem conexão direta e com a chave ligada: sai pelo canal com o nome padrão, o instante da etapa e sem valor", async () => {
+  it("without direct connection and with the key on: exits through the channel with the default name, the step instant and with no value", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      fakeAdmin({ sessao: CANAL_COM_PONTE, extras: regraDaEtapa() }) as never,
+      fakeAdmin({ sessao: CHANNEL_WITH_BRIDGE, extras: ruleOfStage() }) as never,
     );
     const f = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValue(resposta({ eventsReceived: 1, eventsFailed: 0 }));
+      .mockResolvedValue(answer({ eventsReceived: 1, eventsFailed: 0 }));
 
-    const r = await conversaoDeEtapaMetaHandler.handle(entrouNaEtapa);
+    const r = await conversaoDeEtapaMetaHandler.handle(enteredInStage);
 
     expect(r.status).toBe("ok");
     expect(f).toHaveBeenCalledOnce();
     expect(String(f.mock.calls[0]![0])).toContain("/v1/whatsapp/conversions");
-    const corpo = JSON.parse(f.mock.calls[0]![1]?.body as string);
-    expect(corpo).toMatchObject({
+    const body = JSON.parse(f.mock.calls[0]![1]?.body as string);
+    expect(body).toMatchObject({
       eventName: "InitiateCheckout",
-      eventId: `${LEAD}:${CHAVE_DA_ETAPA}`,
-      eventTime: Math.floor(Date.parse(ENTROU_NA_ETAPA) / 1000),
+      eventId: `${LEAD}:${KEY_OF_STAGE}`,
+      eventTime: Math.floor(Date.parse(ENTERED_IN_STAGE) / 1000),
       conversationId: "CONV1",
       phoneE164: "5511988880000",
     });
-    // O transporte direto não manda valor em evento de etapa; o canal também não.
-    expect(corpo).not.toHaveProperty("value");
-    expect(corpo).not.toHaveProperty("currency");
-    expect(gravados.at(-1)).toMatchObject({
+
+    expect(body).not.toHaveProperty("value");
+    expect(body).not.toHaveProperty("currency");
+    expect(recorded.at(-1)).toMatchObject({
       status: "sent",
       platform: "meta_ads",
-      event_name: CHAVE_DA_ETAPA,
+      event_name: KEY_OF_STAGE,
       meta_event_name: "InitiateCheckout",
       value_cents: null,
     });
   });
 
-  it("com a chave DESLIGADA, a etapa fica na pendência de sempre e nada sai", async () => {
+  it("with the key OFF, the step remains pending as usual and nothing comes out", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      fakeAdmin({ sessao: CANAL_COM_PONTE, vendaPeloCanal: false, extras: regraDaEtapa() }) as never,
+      fakeAdmin({ sessao: CHANNEL_WITH_BRIDGE, vendaPeloCanal: false, extras: ruleOfStage() }) as never,
     );
     const f = vi.spyOn(globalThis, "fetch");
 
-    const r = await conversaoDeEtapaMetaHandler.handle(entrouNaEtapa);
+    const r = await conversaoDeEtapaMetaHandler.handle(enteredInStage);
 
     expect(r).toMatchObject({ status: "skipped", detail: "sem_conexao" });
     expect(f).not.toHaveBeenCalled();
-    expect(tabelasLidas).not.toContain("conversations");
+    expect(tablesRead).not.toContain("conversations");
   });
 
-  it("com a conexão direta ligada, a etapa segue por ela — e o canal não é chamado", async () => {
+  it("with the direct connection turned on, the step follows through it — and the channel is not called", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      fakeAdmin({ sessao: CANAL_COM_PONTE, conexao: "ligada", extras: regraDaEtapa() }) as never,
+      fakeAdmin({ sessao: CHANNEL_WITH_BRIDGE, conexao: "ligada", extras: ruleOfStage() }) as never,
     );
-    const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(resposta({ events_received: 1 }));
+    const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(answer({ events_received: 1 }));
 
-    const r = await conversaoDeEtapaMetaHandler.handle(entrouNaEtapa);
+    const r = await conversaoDeEtapaMetaHandler.handle(enteredInStage);
 
     expect(r.status).toBe("ok");
     expect(f).toHaveBeenCalledOnce();
@@ -451,19 +451,19 @@ describe("o evento de ETAPA da Meta também sai pelo canal", () => {
     expect(String(f.mock.calls[0]![0])).not.toContain("/v1/whatsapp/conversions");
   });
 
-  it("o reprocessamento de uma etapa parada em `sem_conexao` sai pelo canal com o RETRATO, não com a regra de agora", async () => {
+  it("the reprocessing of a step stopped at `sem_conexao` goes through the channel with the PORTRAIT, not with the rule as of now", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({
-        sessao: CANAL_COM_PONTE,
+        sessao: CHANNEL_WITH_BRIDGE,
         extras: {
-          ...regraDaEtapa("AddToCart"),
+          ...ruleOfStage("AddToCart"),
           ad_conversion_dispatches: {
             status: "skipped",
             platform: "meta_ads",
             value_cents: null,
             currency: "BRL",
             remote_request_id: null,
-            event_occurred_at: ENTROU_NA_ETAPA,
+            event_occurred_at: ENTERED_IN_STAGE,
             meta_event_name: "InitiateCheckout",
           },
         },
@@ -471,60 +471,60 @@ describe("o evento de ETAPA da Meta também sai pelo canal", () => {
     );
     const f = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValue(resposta({ eventsReceived: 1, eventsFailed: 0 }));
+      .mockResolvedValue(answer({ eventsReceived: 1, eventsFailed: 0 }));
 
     const r = await conversaoDeEtapaMetaHandler.handle({
-      ...evento,
+      ...event,
       event_type: "ad_conversion.retry_requested",
-      payload: { event_name: CHAVE_DA_ETAPA },
+      payload: { event_name: KEY_OF_STAGE },
     });
 
     expect(r.status).toBe("ok");
     expect(JSON.parse(f.mock.calls[0]![1]?.body as string)).toMatchObject({
       eventName: "InitiateCheckout",
-      eventTime: Math.floor(Date.parse(ENTROU_NA_ETAPA) / 1000),
+      eventTime: Math.floor(Date.parse(ENTERED_IN_STAGE) / 1000),
     });
   });
 
   it.each(["QualifiedLead", "ViewContent"] as const)(
-    "⭐ %s sai pelo canal com o nome padrão, o instante da etapa e sem valor",
-    async (eventoMeta) => {
+    "⭐ %s leaves the channel with the default name, the step instant and no value",
+    async (eventGoal) => {
       vi.mocked(createAdminClient).mockReturnValue(
-        fakeAdmin({ sessao: CANAL_COM_PONTE, extras: regraDaEtapa(eventoMeta) }) as never,
+        fakeAdmin({ sessao: CHANNEL_WITH_BRIDGE, extras: ruleOfStage(eventGoal) }) as never,
       );
       const f = vi
         .spyOn(globalThis, "fetch")
-        .mockResolvedValue(resposta({ eventsReceived: 1, eventsFailed: 0 }));
+        .mockResolvedValue(answer({ eventsReceived: 1, eventsFailed: 0 }));
 
-      const r = await conversaoDeEtapaMetaHandler.handle(entrouNaEtapa);
+      const r = await conversaoDeEtapaMetaHandler.handle(enteredInStage);
 
       expect(r.status).toBe("ok");
       expect(f).toHaveBeenCalledOnce();
       expect(String(f.mock.calls[0]![0])).toContain("/v1/whatsapp/conversions");
-      const corpo = JSON.parse(f.mock.calls[0]![1]?.body as string);
-      expect(corpo).toMatchObject({
-        eventName: eventoMeta,
-        eventId: `${LEAD}:${CHAVE_DA_ETAPA}`,
-        eventTime: Math.floor(Date.parse(ENTROU_NA_ETAPA) / 1000),
+      const body = JSON.parse(f.mock.calls[0]![1]?.body as string);
+      expect(body).toMatchObject({
+        eventName: eventGoal,
+        eventId: `${LEAD}:${KEY_OF_STAGE}`,
+        eventTime: Math.floor(Date.parse(ENTERED_IN_STAGE) / 1000),
       });
-      expect(corpo).not.toHaveProperty("value");
-      expect(gravados.at(-1)).toMatchObject({ status: "sent", meta_event_name: eventoMeta });
+      expect(body).not.toHaveProperty("value");
+      expect(recorded.at(-1)).toMatchObject({ status: "sent", meta_event_name: eventGoal });
     },
   );
 
-  it("um nome que o canal não conhece (retrato gravado): pendência nomeada, sem chamar a rede", async () => {
+  it("a name that the channel does not know (recorded portrait): pending issue named, without calling the network", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({
-        sessao: CANAL_COM_PONTE,
+        sessao: CHANNEL_WITH_BRIDGE,
         extras: {
-          ...regraDaEtapa("QualifiedLead"),
+          ...ruleOfStage("QualifiedLead"),
           ad_conversion_dispatches: {
             status: "skipped",
             platform: "meta_ads",
             value_cents: null,
             currency: "BRL",
             remote_request_id: null,
-            event_occurred_at: ENTROU_NA_ETAPA,
+            event_occurred_at: ENTERED_IN_STAGE,
             meta_event_name: "OrderCreated",
           },
         },
@@ -533,13 +533,13 @@ describe("o evento de ETAPA da Meta também sai pelo canal", () => {
     const f = vi.spyOn(globalThis, "fetch");
 
     const r = await conversaoDeEtapaMetaHandler.handle({
-      ...evento,
+      ...event,
       event_type: "ad_conversion.retry_requested",
-      payload: { event_name: CHAVE_DA_ETAPA },
+      payload: { event_name: KEY_OF_STAGE },
     });
 
     expect(r).toMatchObject({ status: "skipped", detail: "evento_fora_do_canal" });
-    expect(gravados.at(-1)).toMatchObject({
+    expect(recorded.at(-1)).toMatchObject({
       status: "skipped",
       reason: "evento_fora_do_canal",
       detail: expect.stringContaining("OrderCreated"),
@@ -548,10 +548,10 @@ describe("o evento de ETAPA da Meta também sai pelo canal", () => {
   });
 });
 
-describe("o texto de `evento_fora_do_canal` sai da mesma lista que o envio usa", () => {
-  it("nomeia cada evento que o canal repassa pelo rótulo da tela, e não oferece a compra", () => {
-    const texto = MOTIVO_LEGIVEL.evento_fora_do_canal;
-    for (const e of EVENTOS_DE_ETAPA_NO_CANAL) expect(texto).toContain(rotuloDoEventoDaMeta(e));
-    expect(texto).not.toContain("Purchase");
+describe("the text of `evento_fora_do_canal` comes out of the same list that the send uses", () => {
+  it("names each event that the channel passes through the screen label, and does not offer purchase", () => {
+    const text = MOTIVO_LEGIVEL.evento_fora_do_canal;
+    for (const e of EVENTOS_DE_ETAPA_NO_CANAL) expect(text).toContain(rotuloDoEventoDaMeta(e));
+    expect(text).not.toContain("Purchase");
   });
 });

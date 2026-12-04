@@ -1,8 +1,8 @@
-# A saída funciona — template disparado pelo caminho completo
+# Output works — template triggered by full path
 
-Fase 4, Task 4. **Um envio**, no número de teste, para o WhatsApp real do dono do repo.
+Phase 4, Task 4. **One send**, on the test number, to the repo owner's real WhatsApp.
 
-Saída literal em [envio-real-template.txt](evidence/canais/fase4/envio-real-template.txt):
+Literal output in [envio-real-template.txt](evidence/canais/fase4/envio-real-template.txt):
 
 ```
 espelho: deskcomm_prova_webhook_0088 (pt_BR) status=APPROVED
@@ -10,36 +10,36 @@ hash vigente: ef3bd0e67fc4122b…
 resultado: {"sent":true,"externalId":"wamid.HBgMNTUzMTk4OTY2Mzk4FQIAERgSNDIyRkVDRjRERjhFNTMzRTU3AA=="}
 ```
 
-## O que a linha `sent: true` custou de checagens
+## What the line `sent: true` cost in checks
 
-Nenhuma delas é "tentar e ver" — a Meta cobra por mensagem entregue e só responde
-132000/132012 **depois** de aceitar a chamada:
+None of them are "try and see" — Meta charges per message delivered and only responds
+132000/132012 **after** accepting the call:
 
-1. **`bindingState`** — o hash do bind bate com o do espelho? o template existe? está
-   aprovado? O hash veio do banco, não digitado: digitá-lo simularia o bind em vez de
-   exercitá-lo.
-2. **`missingSlots`** — todos os parâmetros têm valor? (espaço em branco conta como
+1. **`bindingState`** — does the bind hash match the mirror's hash? Does the template exist? this
+approved? The hash came from the database, not typed: typing it would simulate bind instead of
+exercise it.
+2. **`missingSlots`** — do all parameters have a value? (white space counts as
    ausente)
-3. **`buildComponents`** — a MESMA função que alimenta o formulário da tela monta o
-   payload. Uma derivação, dois consumidores.
+3. **`buildComponents`** — the SAME function that feeds the screen form assembles the
+payload. One derivation, two consumers.
 
-Só então a chamada sai.
+Only then does the call go out.
 
-## Por que isto é o anti-morte do gate
+## Why is this gate anti-death
 
-O `messagingWindowGate` (Task 3) veta texto livre fora da janela. Sozinho, ele
-transformaria follow-up em silêncio: o modelo é vetado, não tem o que fazer, e o lead
-fica sem resposta — o oposto do invariante 4 do sistema vivo.
+`messagingWindowGate` (Task 3) vetoes free text outside the window. Alone, he
+would turn follow-up into silence: the model is vetoed, there is nothing to do, and the lead
+remains unanswered — the opposite of invariant 4 of the living system.
 
-Esta é a porta que a parede precisava. A `reason` do veto **nomeia** a ferramenta
-(`send_template`), e a Task 5 a coloca na mão do modelo.
+This is the door the wall needed. The `reason` of the veto **names** the tool
+(`send_template`), and Task 5 places it in the model's hand.
 
-## Sabotagens verificadas (8 casos)
+## Verified sabotages (8 cases)
 
 | Sabotagem | Vermelho |
 |---|---|
-| não checar o bind | 3 casos |
-| não checar valores faltando | 2 casos |
-| mandar `components: []` em template sem parâmetro | 1 caso |
+| don't check bind | 3 cases |
+| do not check missing values | 2 cases |
+| send `components: []` in template without parameter | 1 case |
 
-Cada uma restaurada e a suíte de volta a 8 verdes.
+Each restored and the suite back to 8 greens.

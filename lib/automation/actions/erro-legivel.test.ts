@@ -3,88 +3,88 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mensagemDeErro } from "@/lib/automation/actions/erro-legivel";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 
-/** O objeto EXATO que o supabase-js põe em `error` — NÃO é `Error`. */
-const ERRO_DO_POSTGREST = {
+
+const ERROR_OF_POSTGREST = {
   code: "PGRST301",
   details: "JWT expired",
   hint: null,
   message: "JWT expired",
 };
 
-describe("mensagemDeErro — extrai o motivo do objeto que o `String()` apagava", () => {
-  it("anti-vacuidade: o input DESTE arquivo é o que virava `[object Object]`", () => {
-    // Se este `toContain` deixa de casar, o objeto deixou de ser o defeito e os
-    // casos abaixo não provam mais nada.
-    expect(String(ERRO_DO_POSTGREST)).toBe("[object Object]");
+describe("mensagemDeErro — extracts the reason hidden by `String()`", () => {
+  it("non-vacuity: THIS file's input is what became `[object Object]`", () => {
+
+
+    expect(String(ERROR_OF_POSTGREST)).toBe("[object Object]");
   });
 
-  it("objeto do PostgREST: diz a mensagem e o código, nunca `[object Object]`", () => {
-    const texto = mensagemDeErro(ERRO_DO_POSTGREST);
-    expect(texto).not.toContain("[object Object]");
-    expect(texto).toContain("JWT expired");
-    expect(texto).toContain("PGRST301");
+  it("PostgREST object: includes message and code, never `[object Object]`", () => {
+    const text = mensagemDeErro(ERROR_OF_POSTGREST);
+    expect(text).not.toContain("[object Object]");
+    expect(text).toContain("JWT expired");
+    expect(text).toContain("PGRST301");
   });
 
-  it("`Error` continua saindo como `err.message` (o conserto não mexe em quem já lança)", () => {
+  it("`Error` still returns `err.message` without changing existing throw paths", () => {
     expect(mensagemDeErro(new Error("pool esgotado"))).toBe("pool esgotado");
   });
 
-  it("`Error` com `code` acrescenta o código sem apagar a mensagem", () => {
-    const erro = Object.assign(new Error("falha de rede"), { code: "ETIMEDOUT" });
-    expect(mensagemDeErro(erro)).toBe("falha de rede — código ETIMEDOUT");
+  it("`Error` with `code` appends the code without erasing the message", () => {
+    const error = Object.assign(new Error("falha de rede"), { code: "ETIMEDOUT" });
+    expect(mensagemDeErro(error)).toBe("falha de rede — código ETIMEDOUT");
   });
 
-  it("primitivos caem para `String`", () => {
+  it("primitives fall back to `String`", () => {
     expect(mensagemDeErro("texto cru")).toBe("texto cru");
     expect(mensagemDeErro(503)).toBe("503");
     expect(mensagemDeErro(null)).toBe("null");
     expect(mensagemDeErro(undefined)).toBe("undefined");
   });
 
-  it("objeto sem campos de erro diz os NOMES dos campos, não `[object Object]`", () => {
-    const texto = mensagemDeErro({ fora: true, tentativas: 3 });
-    expect(texto).not.toContain("[object Object]");
-    expect(texto).toContain("tentativas");
+  it("objects without error fields name their fields, not `[object Object]`", () => {
+    const text = mensagemDeErro({ fora: true, tentativas: 3 });
+    expect(text).not.toContain("[object Object]");
+    expect(text).toContain("tentativas");
   });
 
-  it("objeto vazio e objeto circular têm texto explícito — nunca `[object Object]`", () => {
+  it("empty and circular objects have explicit text, never `[object Object]`", () => {
     expect(mensagemDeErro({})).toBe("error with no message");
     const circular: Record<string, unknown> = {};
     circular.eu = circular;
     expect(mensagemDeErro(circular)).toBe("error with no message (fields: eu)");
   });
 
-  it("objeto sem mensagem nunca grava os VALORES dos campos (cabeçalho, token)", () => {
-    const texto = mensagemDeErro({ headers: { authorization: "Bearer tok_x" } });
-    expect(texto).not.toContain("tok_x");
-    expect(texto).toContain("headers");
+  it("objects without messages never record field VALUES such as headers or tokens", () => {
+    const text = mensagemDeErro({ headers: { authorization: "Bearer tok_x" } });
+    expect(text).not.toContain("tok_x");
+    expect(text).toContain("headers");
   });
 
-  it("o `code` numérico legado do DOMException não vira 'código 23'", () => {
-    const erro = new DOMException("The operation was aborted due to timeout", "TimeoutError");
-    expect(mensagemDeErro(erro)).toBe("The operation was aborted due to timeout");
+  it("legacy numeric DOMException `code` does not become 'code 23'", () => {
+    const error = new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    expect(mensagemDeErro(error)).toBe("The operation was aborted due to timeout");
   });
 
-  it("sem `limite`, a mensagem sai inteira (a instrução do erro de configuração da IA)", () => {
-    const instrucao =
+  it("without `limite`, returns the full message, including AI configuration instructions", () => {
+    const instruction =
       "the AI address set for this company is only used with its own key, and it has no key saved for this provider — the installation's key isn't sent to an address chosen by the company; add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider";
-    expect(instrucao.length).toBeGreaterThan(200);
-    const texto = mensagemDeErro(new Error(instrucao));
-    expect(texto).toBe(instrucao);
-    expect(texto).toContain("the AI address set for this company is only used with its own key, and it has no key saved for this provider — the installation's key isn't sent to an address chosen by the company; add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider");
+    expect(instruction.length).toBeGreaterThan(200);
+    const text = mensagemDeErro(new Error(instruction));
+    expect(text).toBe(instruction);
+    expect(text).toContain("the AI address set for this company is only used with its own key, and it has no key saved for this provider — the installation's key isn't sent to an address chosen by the company; add the company's key in AI Agent › Providers, or remove the custom address to go back to the installation's default provider");
   });
 
-  it("o `limite` trunca sem reintroduzir o defeito", () => {
-    const texto = mensagemDeErro(ERRO_DO_POSTGREST, 4);
-    expect(texto).toBe("JWT ");
-    expect(texto).not.toContain("[object Object]");
+  it("`limite` truncates without reintroducing the defect", () => {
+    const text = mensagemDeErro(ERROR_OF_POSTGREST, 4);
+    expect(text).toBe("JWT ");
+    expect(text).not.toContain("[object Object]");
   });
 });
 
 const serviceForAutomation = vi.fn();
-const decidirPreGoLiveDoCanalViaSupabase = vi.fn();
-const dadosDoFormularioDoContexto = vi.fn();
-const decidirAcao = vi.fn();
+const decidePreGoLiveOfChannelViaSupabase = vi.fn();
+const contextFormData = vi.fn();
+const decideAction = vi.fn();
 
 vi.mock("@/lib/automation/guarda-do-contato", () => ({
   checarGuardasDeContato: () => ({
@@ -94,7 +94,7 @@ vi.mock("@/lib/automation/guarda-do-contato", () => ({
 }));
 vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
   decidirPreGoLiveDoCanalViaSupabase: (...args: unknown[]) =>
-    decidirPreGoLiveDoCanalViaSupabase(...args),
+    decidePreGoLiveOfChannelViaSupabase(...args),
 }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/automation/throttle", () => ({
@@ -107,14 +107,14 @@ vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
   gerarAbordagemDeFormulario: vi.fn(),
 }));
 vi.mock("@/lib/automation/dados-do-formulario", () => ({
-  dadosDoFormularioDoContexto: (...args: unknown[]) => dadosDoFormularioDoContexto(...args),
+  dadosDoFormularioDoContexto: (...args: unknown[]) => contextFormData(...args),
 }));
 vi.mock("@/lib/atendimento/origem-automacao", () => ({
   serviceForAutomation: (...args: unknown[]) => serviceForAutomation(...args),
   originFromAutomationEvent: vi.fn(async () => null),
 }));
 vi.mock("@/lib/agent-engine/agent/decisao-de-acao", () => ({
-  decidirAcao: (...args: unknown[]) => decidirAcao(...args),
+  decidirAcao: (...args: unknown[]) => decideAction(...args),
 }));
 vi.mock("@/lib/automation/ai-decide-da-org", () => ({ aiDecideLigado: vi.fn(async () => true) }));
 
@@ -125,7 +125,7 @@ import "@/lib/automation/actions/ai-decide";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-function ctxDeEnvio(): ActionCtx {
+function ctxOfSending(): ActionCtx {
   return {
     admin: {} as ActionCtx["admin"],
     organizationId: ORG,
@@ -137,13 +137,13 @@ function ctxDeEnvio(): ActionCtx {
   };
 }
 
-function executar(tipo: string, ctx: ActionCtx, config: Record<string, unknown>): Promise<ActionResultDetail> {
-  const acao = getAction(tipo);
-  if (!acao) throw new Error(`ação ${tipo} não está registrada`);
-  return acao.execute(ctx, config);
+function execute(type: string, ctx: ActionCtx, config: Record<string, unknown>): Promise<ActionResultDetail> {
+  const action = getAction(type);
+  if (!action) throw new Error(`ação ${type} não está registrada`);
+  return action.execute(ctx, config);
 }
 
-const CONFIG_IA = {
+const AI_CONFIG = {
   channel_session_id: "22222222-2222-4222-8222-222222222222",
   agent_id: "agente-1",
   instruction: "Cumprimente e pergunte o bairro.",
@@ -160,18 +160,18 @@ const CONFIG_DECIDE = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  decidirPreGoLiveDoCanalViaSupabase.mockResolvedValue({ permite: true });
-  dadosDoFormularioDoContexto.mockResolvedValue({ dados: {}, origem: null, origemDaAbordagem: null });
+  decidePreGoLiveOfChannelViaSupabase.mockResolvedValue({ permite: true });
+  contextFormData.mockResolvedValue({ dados: {}, origem: null, origemDaAbordagem: null });
 });
 
-describe("nenhum caminho de ação produz `[object Object]`", () => {
-  it("send_ai_message: a guarda de pré-go-live rejeita com o objeto do PostgREST", async () => {
-    decidirPreGoLiveDoCanalViaSupabase.mockRejectedValue(ERRO_DO_POSTGREST);
+describe("no action path produces `[object Object]`", () => {
+  it("send_ai_message: the pre-go-live guard rejects with the PostgREST object", async () => {
+    decidePreGoLiveOfChannelViaSupabase.mockRejectedValue(ERROR_OF_POSTGREST);
 
-    const r = await executar("send_ai_message", ctxDeEnvio(), CONFIG_IA);
+    const r = await execute("send_ai_message", ctxOfSending(), AI_CONFIG);
 
-    const texto = JSON.stringify(r);
-    expect(texto).not.toContain("[object Object]");
+    const text = JSON.stringify(r);
+    expect(text).not.toContain("[object Object]");
     expect(r).toMatchObject({
       status: "skipped",
       detail: { reason: "elegibilidade_indeterminada" },
@@ -179,20 +179,20 @@ describe("nenhum caminho de ação produz `[object Object]`", () => {
     expect((r.detail as { error?: string }).error).toContain("JWT expired");
   });
 
-  it("send_ai_message: a resolução da fronteira rejeita com o objeto do PostgREST", async () => {
-    serviceForAutomation.mockRejectedValue(ERRO_DO_POSTGREST);
+  it("send_ai_message: boundary resolution rejects with the PostgREST object", async () => {
+    serviceForAutomation.mockRejectedValue(ERROR_OF_POSTGREST);
 
-    const r = await executar("send_ai_message", ctxDeEnvio(), CONFIG_IA);
+    const r = await execute("send_ai_message", ctxOfSending(), AI_CONFIG);
 
     expect(JSON.stringify(r)).not.toContain("[object Object]");
     expect(r).toMatchObject({ status: "failed" });
     expect(r.error).toContain("JWT expired");
   });
 
-  it("ai_decide: o modelo rejeita com o objeto do PostgREST", async () => {
-    decidirAcao.mockRejectedValue(ERRO_DO_POSTGREST);
+  it("ai_decide: the model rejects with the PostgREST object", async () => {
+    decideAction.mockRejectedValue(ERROR_OF_POSTGREST);
 
-    const r = await executar("ai_decide", ctxDeEnvio(), CONFIG_DECIDE);
+    const r = await execute("ai_decide", ctxOfSending(), CONFIG_DECIDE);
 
     expect(JSON.stringify(r)).not.toContain("[object Object]");
     expect(r).toMatchObject({ status: "failed" });

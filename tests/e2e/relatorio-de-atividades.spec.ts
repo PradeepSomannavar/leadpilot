@@ -9,7 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA =
+const EVIDENCE =
   process.env.E2E_EVIDENCIA ?? path.join(process.cwd(), "evidence/relatorio-atividades");
 
 interface Creds {
@@ -24,42 +24,38 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 });
 
 let creds: Creds;
-const SUFIXO = `${Date.now()}`.slice(-7);
-const NOME_DO_FUNIL = `Relatorio E2E ${SUFIXO}`;
-const NEGOCIO_RECENTE = `Relatorio ${SUFIXO} recente`;
-const NEGOCIO_ANTIGO = `Relatorio ${SUFIXO} antigo`;
+const SUFFIX = `${Date.now()}`.slice(-7);
+const NAME_OF_PIPELINE = `Relatorio E2E ${SUFFIX}`;
+const DEAL_RECENT = `Relatorio ${SUFFIX} recente`;
+const DEAL_OLD = `Relatorio ${SUFFIX} antigo`;
 
-/** Dentro dos 7 dias: 3 da equipe, 2 de agente, 1 automática. */
 const RECENTES = { pessoas: 3, agentes: 2, automatico: 1 };
-/** 20 dias atrás: FORA dos 7 dias e DENTRO dos 30. É o que o filtro precisa ver. */
-const ANTIGAS = 4;
+const OLD = 4;
 
 let pipelineId = "";
-let etapaId = "";
-let leadRecenteId = "";
-let leadAntigoId = "";
+let stageId = "";
+let leadRecentId = "";
+let leadOldId = "";
 
-async function login(page: Page, email: string, senha: string): Promise<void> {
+async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
+  await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
-async function captura(page: Page, nome: string): Promise<void> {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true });
+async function capture(page: Page, name: string): Promise<void> {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  await page.screenshot({ path: path.join(EVIDENCE, `${name}.png`), fullPage: true });
 }
 
-/** O total que a tela declara, lido do DOM (não recalculado pelo teste). */
-async function totalNaTela(page: Page): Promise<number> {
-  const texto = await page.getByTestId("total-de-atividades").innerText();
-  return Number(texto.replace(/\D/g, ""));
+async function totalInScreen(page: Page): Promise<number> {
+  const text = await page.getByTestId("total-de-atividades").innerText();
+  return Number(text.replace(/\D/g, ""));
 }
 
-/** Quantas barras a série diária desenhou, e a soma do que elas declaram. */
-async function serie(page: Page): Promise<{ barras: number; soma: number }> {
+async function series(page: Page): Promise<{ barras: number; soma: number }> {
   return page.evaluate(() => {
     const barras = [...document.querySelectorAll("[data-dia]")];
     return {
@@ -69,21 +65,21 @@ async function serie(page: Page): Promise<{ barras: number; soma: number }> {
   });
 }
 
-async function escolherPeriodo(page: Page, dias: number, barrasEsperadas: number): Promise<void> {
+async function choosePeriod(page: Page, days: number, barrasExpected: number): Promise<void> {
   await page.getByRole("combobox", { name: "Period" }).click();
-  await page.getByRole("option", { name: `Últimos ${dias} dias` }).click();
+  await page.getByRole("option", { name: `Últimos ${days} dias` }).click();
   await expect
-    .poll(async () => (await serie(page)).barras, { timeout: 30_000 })
-    .toBe(barrasEsperadas);
+    .poll(async () => (await series(page)).barras, { timeout: 30_000 })
+    .toBe(barrasExpected);
 }
 
-async function criarLead(titulo: string): Promise<string> {
-  const { data, error } = await admin
+async function createLead(titulo: string): Promise<string> {
+  const { data: date, error } = await admin
     .from("crm_leads")
     .insert({
       organization_id: creds.org_id,
       pipeline_id: pipelineId,
-      stage_id: etapaId,
+      stage_id: stageId,
       title: titulo,
       position_in_stage: 1000,
       source: "manual",
@@ -91,10 +87,10 @@ async function criarLead(titulo: string): Promise<string> {
     .select("id")
     .single();
   if (error) throw new Error(`lead ${titulo}: ${error.message}`);
-  return (data as { id: string }).id;
+  return (date as { id: string }).id;
 }
 
-interface AtividadeSeed {
+interface ActivitySeed {
   leadId: string;
   tipo: string;
   actorKind: string;
@@ -103,33 +99,31 @@ interface AtividadeSeed {
   quantas: number;
 }
 
-async function semearAtividades(a: AtividadeSeed): Promise<void> {
-  const linhas = Array.from({ length: a.quantas }, (_, i) => ({
+async function seedActivities(a: ActivitySeed): Promise<void> {
+  const rows = Array.from({ length: a.quantas }, (_, i) => ({
     organization_id: creds.org_id,
     lead_id: a.leadId,
     source_module: "e2e",
     type: a.tipo,
     actor_kind: a.actorKind,
     performed_by_user_id: a.userId ?? null,
-    // Meio-dia: um horário que não escorrega de dia por causa do fuso do
-    // navegador que lê a tela (a série é agrupada no fuso do leitor).
     performed_at: new Date(
       Date.now() - a.diasAtras * 86_400_000 + i * 60_000,
     ).toISOString(),
-    reason: `${SUFIXO} ${a.diasAtras}d #${i + 1}`,
+    reason: `${SUFFIX} ${a.diasAtras}d #${i + 1}`,
     ...(a.actorKind === "ai" ? { evidence: { run_ids: [randomUUID()] } } : {}),
   }));
-  const { error } = await admin.from("crm_lead_activities").insert(linhas);
+  const { error } = await admin.from("crm_lead_activities").insert(rows);
   if (error) throw new Error(`atividades (${a.tipo}): ${error.message}`);
 }
 
-async function limparFixtures(): Promise<void> {
-  const { data } = await admin
+async function cleanFixtures(): Promise<void> {
+  const { data: date } = await admin
     .from("crm_pipelines")
     .select("id")
     .eq("organization_id", creds.org_id)
     .like("name", "Relatorio E2E %");
-  const ids = ((data ?? []) as { id: string }[]).map((p) => p.id);
+  const ids = ((date ?? []) as { id: string }[]).map((p) => p.id);
   if (ids.length === 0) return;
   await admin.from("crm_lead_activities").delete().in("pipeline_id", ids);
   await admin.from("crm_leads").delete().in("pipeline_id", ids);
@@ -137,10 +131,8 @@ async function limparFixtures(): Promise<void> {
   await admin.from("crm_pipelines").delete().in("id", ids);
 }
 
-test.describe("Relatório de atividades — o período, pela tela", () => {
+test.describe("Activity report — the period, on the screen", () => {
   test.describe.configure({ timeout: 240_000 });
-  // Fuso FIXO: a série diária é agrupada no fuso de quem lê, e um spec que
-  // herdasse o fuso da máquina mediria coisas diferentes em máquinas diferentes.
   test.use({ timezoneId: "America/Sao_Paulo" });
 
   test.beforeAll(async () => {
@@ -148,78 +140,78 @@ test.describe("Relatório de atividades — o período, pela tela", () => {
       execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
     }
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-    await limparFixtures();
+    await cleanFixtures();
 
-    const { data: funil, error: erroFunil } = await admin
+    const { data: pipeline, error: errorPipeline } = await admin
       .from("crm_pipelines")
       .insert({
         organization_id: creds.org_id,
-        name: NOME_DO_FUNIL,
-        slug: `relatorio-e2e-${SUFIXO}`,
+        name: NAME_OF_PIPELINE,
+        slug: `relatorio-e2e-${SUFFIX}`,
       })
       .select("id")
       .single();
-    if (erroFunil) throw new Error(`funil: ${erroFunil.message}`);
-    pipelineId = (funil as { id: string }).id;
+    if (errorPipeline) throw new Error(`funil: ${errorPipeline.message}`);
+    pipelineId = (pipeline as { id: string }).id;
 
-    const { data: etapa, error: erroEtapa } = await admin
+    const { data: stage, error: errorStage } = await admin
       .from("crm_stages")
       .insert({
         organization_id: creds.org_id,
         pipeline_id: pipelineId,
         name: "Stage",
-        slug: `etapa-${SUFIXO}`,
+        slug: `etapa-${SUFFIX}`,
         position: 1000,
       })
       .select("id")
       .single();
-    if (erroEtapa) throw new Error(`etapa: ${erroEtapa.message}`);
-    etapaId = (etapa as { id: string }).id;
+    if (errorStage) throw new Error(`etapa: ${errorStage.message}`);
+    stageId = (stage as { id: string }).id;
 
-    leadRecenteId = await criarLead(NEGOCIO_RECENTE);
-    leadAntigoId = await criarLead(NEGOCIO_ANTIGO);
+    leadRecentId = await createLead(DEAL_RECENT);
+    leadOldId = await createLead(DEAL_OLD);
 
     const manager = creds.users.manager!.id;
-    await semearAtividades({
-      leadId: leadRecenteId,
+    await seedActivities({
+      leadId: leadRecentId,
       tipo: "note",
       actorKind: "user",
       userId: manager,
       diasAtras: 1,
       quantas: RECENTES.pessoas,
     });
-    await semearAtividades({
-      leadId: leadRecenteId,
+    await seedActivities({
+      leadId: leadRecentId,
       tipo: "ai_turn",
       actorKind: "ai",
       diasAtras: 2,
       quantas: RECENTES.agentes,
     });
-    await semearAtividades({
-      leadId: leadRecenteId,
+    await seedActivities({
+      leadId: leadRecentId,
       tipo: "stage_changed",
       actorKind: "system",
       diasAtras: 3,
       quantas: RECENTES.automatico,
     });
-    await semearAtividades({
-      leadId: leadAntigoId,
+    await seedActivities({
+      leadId: leadOldId,
       tipo: "note",
       actorKind: "user",
       userId: manager,
       diasAtras: 20,
-      quantas: ANTIGAS,
+      quantas: OLD,
     });
   });
 
   test.afterAll(async () => {
-    await limparFixtures();
+    await cleanFixtures();
   });
 
-  test("a porta existe na barra lateral, no grupo Análise, e leva à tela", async ({ page }) => {
-    const errosDeConsole: string[] = [];
+  test("the door exists in the sidebar, in the Analysis group, and leads to the screen", async ({ page }) => {
+    const errorsOfConsole: string[] = [];
     page.on("console", (m) => {
-      if (m.type() === "error") errosDeConsole.push(m.text());
+      if (m.type() === "error") errorsOfConsole.push(m.text());
     });
 
     await login(page, creds.users.manager!.email, creds.password);
@@ -231,141 +223,126 @@ test.describe("Relatório de atividades — o período, pela tela", () => {
     });
     expect(await item.getAttribute("href")).toBe("/app/activities");
 
-    // O grupo importa: "Atividades" é irmã de Desempenho e Audit Log, não de
-    // Inbox. Ir parar no grupo errado é a diferença entre achar e caçar.
-    const grupo = await item.evaluate((a) => {
+    const group = await item.evaluate((a) => {
       let el: Element | null = a;
       while (el && el.previousElementSibling === null) el = el.parentElement;
-      // sobe até achar o cabeçalho de grupo mais próximo acima
-      const titulos = [...document.querySelectorAll('nav[aria-label="Navegação principal"] h2')];
+      const titles = [...document.querySelectorAll('nav[aria-label="Navegação principal"] h2')];
       const y = a.getBoundingClientRect().top;
-      const acima = titulos.filter((h) => h.getBoundingClientRect().top < y);
-      return (acima[acima.length - 1]?.textContent ?? "").trim();
+      const above = titles.filter((h) => h.getBoundingClientRect().top < y);
+      return (above[above.length - 1]?.textContent ?? "").trim();
     });
-    expect(grupo, "Atividades pertence ao grupo Análise").toMatch(/an[áa]lise/i);
+    expect(group, "Atividades pertence ao grupo Análise").toMatch(/an[áa]lise/i);
 
     await item.click();
     await page.waitForURL(/\/app\/activities/, { timeout: 30_000 });
     await expect(page.getByRole("heading", { name: "Activities", level: 1 })).toBeVisible();
-    await captura(page, "01-tela-de-atividades");
+    await capture(page, "01-tela-de-atividades");
 
-    // Sem transbordo horizontal, sem erro de console novo.
     const transbordo = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(transbordo, "a tela não rola na horizontal").toBeLessThanOrEqual(0);
-    const inesperados = errosDeConsole.filter(
+    const inesperados = errorsOfConsole.filter(
       (e) => !/favicon|ResizeObserver|Download the React DevTools/i.test(e),
     );
     expect(inesperados, `erros de console: ${inesperados.join(" | ")}`).toEqual([]);
   });
 
-  test("os três números somam o total, e a série diária conta a mesma história", async ({
+  test("the three numbers add up to the total, and the daily series tells the same story", async ({
     page,
   }) => {
     await login(page, creds.users.manager!.email, creds.password);
     await page.goto("/app/activities");
     await expect(page.getByTestId("total-de-atividades")).toBeVisible({ timeout: 30_000 });
 
-    const total = await totalNaTela(page);
+    const total = await totalInScreen(page);
     expect(total, "as 6 atividades recentes da fixture têm de estar aí dentro").toBeGreaterThanOrEqual(
       RECENTES.pessoas + RECENTES.agentes + RECENTES.automatico,
     );
 
-    const numeroDoCartao = async (forma: string): Promise<number> => {
-      const texto = await page.getByTestId(`origem-${forma}`).innerText();
-      // "A equipe\n7\n70%" → o primeiro número inteiro isolado.
-      const m = texto.match(/^\s*[^\d]*?(\d+)\s*$/m);
+    const numberOfCard = async (shape: string): Promise<number> => {
+      const text = await page.getByTestId(`origem-${shape}`).innerText();
+      const m = text.match(/^\s*[^\d]*?(\d+)\s*$/m);
       return Number(m?.[1] ?? NaN);
     };
-    const equipe = await numeroDoCartao("filled");
-    const agentes = await numeroDoCartao("ring");
-    const automatico = await numeroDoCartao("dashed");
-    expect(equipe + agentes + automatico, "os três cartões precisam somar o total").toBe(total);
-    expect(agentes, "as 2 atividades de agente da fixture estão contadas").toBeGreaterThanOrEqual(
+    const team = await numberOfCard("filled");
+    const agents = await numberOfCard("ring");
+    const automatic = await numberOfCard("dashed");
+    expect(team + agents + automatic, "os três cartões precisam somar o total").toBe(total);
+    expect(agents, "as 2 atividades de agente da fixture estão contadas").toBeGreaterThanOrEqual(
       RECENTES.agentes,
     );
 
-    // A série diária é a MESMA conta em outra forma — divergir seria a tela
-    // dizendo dois totais diferentes na mesma dobra.
-    const s = await serie(page);
+    const s = await series(page);
     expect(s.barras, "7 dias desenham 8 barras (a janela é inclusiva nas pontas)").toBe(8);
     expect(s.soma, "a soma das barras é o total do período").toBe(total);
 
-    // Os rankings e a lista existem e não estão vazios.
     await expect(page.getByTestId("ranking-de-atores").locator("> div")).not.toHaveCount(0);
     await expect(page.getByTestId("ranking-de-tipos").locator("> div")).not.toHaveCount(0);
     await expect(page.getByTestId("lista-de-atividades").locator("li")).not.toHaveCount(0);
-    await captura(page, "02-numeros-e-serie");
+    await capture(page, "02-numeros-e-serie");
   });
 
-  test("trocar o período muda a CONSULTA, não só o rótulo do seletor", async ({ page }) => {
-    // As janelas que o cliente REALMENTE pediu ao servidor. É isto que separa um
-    // seletor vivo de um decorativo: o rótulo mudar não prova nada.
-    const janelasPedidas = new Set<string>();
+  test("changing the period changes the QUERY, not just the selector label", async ({ page }) => {
+    const windowsRequests = new Set<string>();
     page.on("request", (r) => {
       const m = r.url().match(/\/api\/v1\/reports\/activities\?days=(\d+)/);
-      if (m) janelasPedidas.add(m[1]!);
+      if (m) windowsRequests.add(m[1]!);
     });
 
     await login(page, creds.users.manager!.email, creds.password);
     await page.goto("/app/activities");
     await expect(page.getByTestId("total-de-atividades")).toBeVisible({ timeout: 30_000 });
 
-    const totalEm7 = await totalNaTela(page);
-    const serieEm7 = await serie(page);
-    expect(serieEm7.barras).toBe(8);
+    const totalIn7 = await totalInScreen(page);
+    const seriesIn7 = await series(page);
+    expect(seriesIn7.barras).toBe(8);
 
-    // As três janelas que o produto oferece — nem mais, nem menos.
     await page.getByRole("combobox", { name: "Period" }).click();
     await expect(page.getByRole("option")).toHaveCount(3);
     await page.keyboard.press("Escape");
 
-    await escolherPeriodo(page, 30, 31);
-    const totalEm30 = await totalNaTela(page);
-    const serieEm30 = await serie(page);
+    await choosePeriod(page, 30, 31);
+    const totalIn30 = await totalInScreen(page);
+    const seriesIn30 = await series(page);
 
-    expect(serieEm30.barras, "30 dias desenham 31 barras").toBe(31);
-    expect(serieEm30.soma, "a série continua somando o total do período").toBe(totalEm30);
-    // A PROVA de que a janela chegou ao servidor: as 4 atividades de 20 dias
-    // atrás entram só aqui. Um seletor decorativo devolveria o mesmo total.
+    expect(seriesIn30.barras, "30 dias desenham 31 barras").toBe(31);
+    expect(seriesIn30.soma, "a série continua somando o total do período").toBe(totalIn30);
     expect(
-      totalEm30 - totalEm7,
+      totalIn30 - totalIn7,
       "as atividades de 20 dias atrás só existem no período maior",
-    ).toBeGreaterThanOrEqual(ANTIGAS);
-    await captura(page, "03-periodo-30-dias");
+    ).toBeGreaterThanOrEqual(OLD);
+    await capture(page, "03-periodo-30-dias");
 
-    await escolherPeriodo(page, 90, 91);
-    expect(await totalNaTela(page)).toBeGreaterThanOrEqual(totalEm30);
+    await choosePeriod(page, 90, 91);
+    expect(await totalInScreen(page)).toBeGreaterThanOrEqual(totalIn30);
 
-    // E volta: o controle não é de mão única.
-    await escolherPeriodo(page, 7, 8);
-    expect(await totalNaTela(page)).toBe(totalEm7);
+    await choosePeriod(page, 7, 8);
+    expect(await totalInScreen(page)).toBe(totalIn7);
 
-    // A prova de que a janela viajou: as três foram pedidas ao servidor.
     expect(
-      [...janelasPedidas].sort(),
+      [...windowsRequests].sort(),
       "cada período escolhido virou uma consulta com a janela dele",
     ).toEqual(["30", "7", "90"]);
   });
 
-  test("da linha do relatório se chega ao negócio — a lista não é decorativa", async ({ page }) => {
+  test("from the report line you get to the business — the list is not decorative", async ({ page }) => {
     await login(page, creds.users.manager!.email, creds.password);
     await page.goto("/app/activities");
     await expect(page.getByTestId("total-de-atividades")).toBeVisible({ timeout: 30_000 });
 
-    const lista = page.getByTestId("lista-de-atividades");
-    const atalho = lista.getByRole("link", { name: NEGOCIO_RECENTE }).first();
-    await expect(atalho, "cada linha aponta para o negócio de onde veio").toBeVisible();
-    expect(await atalho.getAttribute("href")).toBe(`/app/leads/${leadRecenteId}`);
+    const list = page.getByTestId("lista-de-atividades");
+    const shortcut = list.getByRole("link", { name: DEAL_RECENT }).first();
+    await expect(shortcut, "cada linha aponta para o negócio de onde veio").toBeVisible();
+    expect(await shortcut.getAttribute("href")).toBe(`/app/leads/${leadRecentId}`);
 
-    await atalho.click();
-    await page.waitForURL(new RegExp(`/app/leads/${leadRecenteId}`), { timeout: 30_000 });
-    await expect(page.getByText(NEGOCIO_RECENTE).first()).toBeVisible({ timeout: 30_000 });
-    await captura(page, "04-atalho-para-o-negocio");
+    await shortcut.click();
+    await page.waitForURL(new RegExp(`/app/leads/${leadRecentId}`), { timeout: 30_000 });
+    await expect(page.getByText(DEAL_RECENT).first()).toBeVisible({ timeout: 30_000 });
+    await capture(page, "04-atalho-para-o-negocio");
   });
 
-  test("o piso é viewer: quem só lê também vê o relatório da própria organização", async ({
+  test("the floor is a viewer: those who only read also see the organization's own report", async ({
     page,
   }) => {
     await login(page, creds.users.viewer!.email, creds.password);
@@ -379,12 +356,11 @@ test.describe("Relatório de atividades — o período, pela tela", () => {
     await expect(page.getByRole("heading", { name: "Activities", level: 1 })).toBeVisible({
       timeout: 30_000,
     });
-    // Não é uma casca: o relatório carregou de verdade para ele.
     await expect(page.getByTestId("total-de-atividades")).toBeVisible({ timeout: 30_000 });
-    expect(await totalNaTela(page)).toBeGreaterThanOrEqual(
+    expect(await totalInScreen(page)).toBeGreaterThanOrEqual(
       RECENTES.pessoas + RECENTES.agentes + RECENTES.automatico,
     );
     await expect(page.getByText(/erro ao carregar/i)).toHaveCount(0);
-    await captura(page, "05-viewer-le-o-relatorio");
+    await capture(page, "05-viewer-le-o-relatorio");
   });
 });

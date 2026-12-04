@@ -4,15 +4,10 @@
  */
 import type { ContactType } from "@/lib/schemas/contacts";
 
-/** Vocabulários da Spec 31 (migration 9043): o banco recusa outro valor. */
 export type TipoDeTelefone = "fixo" | "celular" | "outro";
 export type WhatsappDoTelefone = "sim" | "nao" | "nao_sei";
 export type OrigemDoTelefone = "manual" | "fusao" | "importacao" | "prospeccao" | "whatsapp";
 
-/**
- * Um telefone extra da ficha, como a API o devolve (`GET /api/v1/contacts/{id}`).
- * O `wa_lid` NÃO vai na API: é identificador interno do WhatsApp daquele número.
- */
 export interface TelefoneExtra {
   id: string;
   phone_number: string;
@@ -28,9 +23,7 @@ export interface Contact {
   organization_id: string;
   name: string | null;
   display_name: string | null;
-  /** Nome salvo na agenda do celular. SÓ A EQUIPE vê (`rotuloParaAEquipe`); nunca vai em mensagem. */
   address_book_name?: string | null;
-  // Endereço da pessoa física (issue 3494), espelhando `companies`.
   zip_code?: string | null;
   street?: string | null;
   number?: string | null;
@@ -41,41 +34,21 @@ export interface Contact {
   email: string | null;
   email_normalized: string | null;
   phone_number: string | null;
-  /**
-   * Spec 31 (B1): tipo e WhatsApp do número PRINCIPAL. Opcionais porque a
-   * resposta da API e o cache de telas antigas podem não trazer os campos.
-   */
   phone_type?: TipoDeTelefone | null;
   phone_whatsapp?: WhatsappDoTelefone | null;
-  /**
-   * #4242, item 2: o rótulo do número PRINCIPAL (o mesmo campo dos extras).
-   * "Tornar principal" o traz do extra promovido; sem ele o rótulo sumia.
-   */
   phone_label?: string | null;
-  /** Spec 31 (B1): os telefones extras da ficha, `[]` quando não há nenhum. */
   additional_phones?: TelefoneExtra[];
-  /** Se a ficha tem CPF. O valor não sai pela API: é pedido à parte, por quem pode. */
   cpf_available: boolean;
   birthdate: string | null;
   is_blocked: boolean;
   blocked_reason: string | null;
-  /** Spec 21: vida pessoal — escondido da operação e inutilizado para envio. */
   is_personal: boolean;
-  /**
-   * Issue 3005: o papel do contato — `cliente` (default do banco) ou
-   * `fornecedor`. Separado de `is_personal` de propósito:
-   */
   contact_type?: ContactType;
-  /**
-   * Issue 2379: marca PERMANENTE "sempre atendimento humano". A IA nunca
-   * responde este contato e a devolução (manual ou automática) não a desfaz. …
-   */
   ai_opt_out: boolean;
   is_anonymized: boolean;
   anonymized_at: string | null;
   is_merged_into: string | null;
   merged_at: string | null;
-  /** Pessoa B2B (people.id); null = identidade só operacional (WhatsApp). */
   person_id?: string | null;
   consent: Record<string, unknown>;
   tags: string[];
@@ -85,12 +58,7 @@ export interface Contact {
   created_at: string;
   updated_at: string;
   last_activity_at: string | null;
-  /** "Cliente desde": a data do primeiro horário que conta — o dia em que se combinou, ou o dia do atendimento quando ele for mais antigo —, nunca uma data futura. */
   first_service_at: string | null;
-  /**
-   * Derivado (não é coluna): a conversa mais recente deste contato — atalho para o inbox.
-   * Ausente é normal: contato criado à mão pode nunca ter conversado.
-   */
   conversa?: {
     id: string;
     preview: string | null;
@@ -105,10 +73,6 @@ export interface Contact {
  */
 export interface TimelineItem {
   id: string;
-  /**
-   * Declarado porque a rota SEMPRE pediu esta coluna. O tipo é que omitia — e
-   * omissão em contrato de borda não é neutra:
-   */
   organization_id: string;
   lead_id: string;
   contact_id: string | null;
@@ -119,14 +83,12 @@ export interface TimelineItem {
   metadata: Record<string, unknown>;
   performed_at: string;
   performed_by_user_id: string | null;
-  /** 0071 — quem agiu, por quê e com base em quê. */
   actor_kind?: string | null;
   actor_agent_id?: string | null;
   reason?: string | null;
   evidence?: Record<string, unknown> | null;
 }
 
-/** A linha COM o ator resolvido para exibição. */
 export interface TimelineItemView extends TimelineItem {
   actor_agent_name?: string | null;
   actor_user_name?: string | null;

@@ -11,29 +11,29 @@ import {
   tiposInvalidos,
 } from "./links-de-contato";
 
-describe("normalizarLink — o que vira href", () => {
-  it("põe https em endereço sem esquema", () => {
+describe("normalizarLink — what becomes href", () => {
+  it("adds https to address without scheme", () => {
     expect(normalizarLink("exemplo.com.br/loja")).toBe("https://exemplo.com.br/loja");
   });
 
-  it("mantém URL completa, com query string", () => {
+  it("preserves full URL with query string", () => {
     expect(normalizarLink("https://maps.app.goo.gl/abc?g_st=ic")).toBe(
       "https://maps.app.goo.gl/abc?g_st=ic",
     );
   });
 
-  it("aceita http também", () => {
+  it("also accepts http", () => {
     expect(normalizarLink("http://exemplo.com.br")).toBe("http://exemplo.com.br/");
   });
 
-  it("⭐ @usuario é recusado — e @loja.exemplo NÃO vira o domínio loja.exemplo", () => {
+  it("⭐ rejects @usuario; @loja.exemplo does NOT become domain loja.exemplo", () => {
     expect(normalizarLink("@loja")).toBeNull();
     expect(normalizarLink("@loja.exemplo")).toBeNull();
     expect(normalizarLink("@")).toBeNull();
     expect(normalizarLink("@com espaço")).toBeNull();
   });
 
-  it("⭐ recusa esquemas perigosos — o valor vira <a href>", () => {
+  it("⭐ rejects dangerous schemes: value becomes <a href>", () => {
     expect(normalizarLink("javascript:alert(1)")).toBeNull();
     expect(normalizarLink("JAVASCRIPT:alert(1)")).toBeNull();
     expect(normalizarLink("data:text/html,<script>alert(1)</script>")).toBeNull();
@@ -42,20 +42,20 @@ describe("normalizarLink — o que vira href", () => {
     expect(normalizarLink("file:///etc/passwd")).toBeNull();
   });
 
-  it("recusa o que não é endereço", () => {
+  it("rejects non-address", () => {
     expect(normalizarLink("loja")).toBeNull();
     expect(normalizarLink("   ")).toBeNull();
     expect(normalizarLink(null)).toBeNull();
     expect(normalizarLink(undefined)).toBeNull();
   });
 
-  it("recusa texto acima do teto", () => {
+  it("rejects text above cap", () => {
     expect(normalizarLink(`https://exemplo.com/${"a".repeat(TAMANHO_MAXIMO_DO_LINK)}`)).toBeNull();
   });
 });
 
 describe("lerLinks / linksParaExibir", () => {
-  it("lê só valores string preenchidos, das chaves do catálogo", () => {
+  it("reads only filled string values from catalog keys", () => {
     const links = lerLinks({
       link_instagram: "  instagram.com/loja  ",
       link_site: "",
@@ -66,20 +66,20 @@ describe("lerLinks / linksParaExibir", () => {
     expect(links).toEqual({ instagram: "instagram.com/loja" });
   });
 
-  it("⭐ exibe só o que é válido, na ordem do catálogo", () => {
-    const itens = linksParaExibir({
+  it("⭐ displays only valid values in catalog order", () => {
+    const items = linksParaExibir({
       link_site: "exemplo.com.br",
       link_instagram: "instagram.com/loja",
       link_facebook: "javascript:alert(1)",
       link_tiktok: "@loja",
     });
-    expect(itens).toEqual([
+    expect(items).toEqual([
       { tipo: "instagram", href: "https://instagram.com/loja" },
       { tipo: "site", href: "https://exemplo.com.br/" },
     ]);
   });
 
-  it("⭐ o link da bio é um tipo próprio (link_bio), logo depois do Instagram", () => {
+  it("⭐ bio link is its own type (link_bio), immediately after Instagram", () => {
     expect(chaveDoLink("bio")).toBe("link_bio");
     expect(
       linksParaExibir({
@@ -92,23 +92,23 @@ describe("lerLinks / linksParaExibir", () => {
       { tipo: "bio", href: "https://paginadelinks.exemplo.com/loja" },
       { tipo: "site", href: "https://exemplo.com.br/" },
     ]);
-    // E o `aplicarLinks` o trata como nosso: vazio apaga, valor grava.
+
     expect(aplicarLinks({ link_bio: "antigo.exemplo.com" }, { bio: "" })).toEqual({});
   });
 
-  it("aceita custom_fields ausente", () => {
+  it("accepts missing custom_fields", () => {
     expect(lerLinks(null)).toEqual({});
     expect(linksParaExibir(undefined)).toEqual([]);
   });
 });
 
-describe("aplicarLinks — o objeto completo que o PATCH vai trocar", () => {
-  it("⭐ preserva os campos que não são link (o PATCH substitui o objeto inteiro)", () => {
-    const novo = aplicarLinks(
+describe("aplicarLinks — full object replaced by PATCH", () => {
+  it("⭐ preserves non-link fields: PATCH replaces entire object", () => {
+    const newValue = aplicarLinks(
       { cor_favorita: "azul", numero_de_filiais: 3, link_instagram: "antigo.exemplo.com" },
       { instagram: "novo.exemplo.com", site: "exemplo.com.br" },
     );
-    expect(novo).toEqual({
+    expect(newValue).toEqual({
       cor_favorita: "azul",
       numero_de_filiais: 3,
       link_instagram: "novo.exemplo.com",
@@ -116,58 +116,58 @@ describe("aplicarLinks — o objeto completo que o PATCH vai trocar", () => {
     });
   });
 
-  it("vazio apaga a chave, não grava string vazia", () => {
-    const novo = aplicarLinks(
+  it("empty value deletes key instead of storing empty string", () => {
+    const newValue = aplicarLinks(
       { link_instagram: "antigo.exemplo.com", link_site: "exemplo.com.br" },
       { instagram: "   ", site: "exemplo.com.br" },
     );
-    expect(novo).toEqual({ link_site: "exemplo.com.br" });
-    expect(chaveDoLink("instagram") in novo).toBe(false);
+    expect(newValue).toEqual({ link_site: "exemplo.com.br" });
+    expect(chaveDoLink("instagram") in newValue).toBe(false);
   });
 
-  it("não toca em campo personalizado que só parece link (fora do catálogo)", () => {
-    const novo = aplicarLinks({ link_do_fornecedor: "X-1" }, { site: "exemplo.com.br" });
-    expect(novo).toEqual({ link_do_fornecedor: "X-1", link_site: "exemplo.com.br" });
+  it("does not touch custom fields resembling links outside catalog", () => {
+    const newValue = aplicarLinks({ link_do_fornecedor: "X-1" }, { site: "exemplo.com.br" });
+    expect(newValue).toEqual({ link_do_fornecedor: "X-1", link_site: "exemplo.com.br" });
   });
 
-  it("aceita custom_fields ausente", () => {
+  it("accepts missing custom_fields", () => {
     expect(aplicarLinks(null, { site: "exemplo.com.br" })).toEqual({ link_site: "exemplo.com.br" });
   });
 });
 
-describe("aplicarLinksAlterados — só o link que a pessoa mudou", () => {
-  it("⭐ editar um link não apaga o link_* que a tela não soube ler", () => {
-    const antes = { link_site: 42, link_youtube: { de: "integração" }, convenio: "Unimed" };
-    const novo = aplicarLinksAlterados(antes, {}, { bio: "paginadelinks.exemplo.com/loja" });
-    expect(novo).toEqual({ ...antes, link_bio: "paginadelinks.exemplo.com/loja" });
+describe("aplicarLinksAlterados — only the link the person changed", () => {
+  it("⭐ editing one link does not delete link_* unreadable by screen", () => {
+    const before = { link_site: 42, link_youtube: { de: "integração" }, convenio: "Unimed" };
+    const newValue = aplicarLinksAlterados(before, {}, { bio: "paginadelinks.exemplo.com/loja" });
+    expect(newValue).toEqual({ ...before, link_bio: "paginadelinks.exemplo.com/loja" });
   });
 
-  it("⭐ o link gravado por outra pessoa depois da leitura sobrevive", () => {
-    // A tela leu sem site; enquanto isso o "Completar fichas" gravou link_site.
-    const relido = { link_site: "exemplo.com.br" };
-    const novo = aplicarLinksAlterados(relido, {}, { instagram: "instagram.com/loja" });
-    expect(novo).toEqual({ link_site: "exemplo.com.br", link_instagram: "instagram.com/loja" });
+  it("⭐ link stored by another person after read survives", () => {
+
+    const reread = { link_site: "exemplo.com.br" };
+    const newValue = aplicarLinksAlterados(reread, {}, { instagram: "instagram.com/loja" });
+    expect(newValue).toEqual({ link_site: "exemplo.com.br", link_instagram: "instagram.com/loja" });
   });
 
-  it("apagar o texto apaga a chave", () => {
-    const novo = aplicarLinksAlterados(
+  it("clearing text deletes key", () => {
+    const newValue = aplicarLinksAlterados(
       { link_bio: "antigo.exemplo.com", convenio: "Unimed" },
       { bio: "antigo.exemplo.com" },
       { bio: "  " },
     );
-    expect(novo).toEqual({ convenio: "Unimed" });
+    expect(newValue).toEqual({ convenio: "Unimed" });
   });
 
-  it("nada mudou: devolve o objeto como estava", () => {
-    const antes = { link_site: "exemplo.com.br", link_bio: 7 };
-    expect(aplicarLinksAlterados(antes, { site: "exemplo.com.br" }, { site: " exemplo.com.br " })).toEqual(
-      antes,
+  it("nothing changed: returns unchanged object", () => {
+    const before = { link_site: "exemplo.com.br", link_bio: 7 };
+    expect(aplicarLinksAlterados(before, { site: "exemplo.com.br" }, { site: " exemplo.com.br " })).toEqual(
+      before,
     );
   });
 });
 
 describe("tiposInvalidos", () => {
-  it("aponta o que está preenchido e não vira link", () => {
+  it("identifies populated values that do not become links", () => {
     expect(
       tiposInvalidos({
         instagram: "@loja",
@@ -179,7 +179,7 @@ describe("tiposInvalidos", () => {
     ).toEqual(["instagram", "site", "facebook"]);
   });
 
-  it("vazio não é inválido", () => {
+  it("empty is not invalid", () => {
     expect(tiposInvalidos({})).toEqual([]);
     expect(tiposInvalidos({ site: "  " })).toEqual([]);
   });

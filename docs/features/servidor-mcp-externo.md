@@ -1,57 +1,57 @@
-# Servidor MCP externo (#2147)
+# Server MCP external (#2147)
 
-A organização pode registrar **um servidor MCP externo** (um ERP, um sistema de
-estoque, qualquer coisa que fale o protocolo MCP por Streamable HTTP) e cada
-agente de IA escolhe quais ferramentas dele pode usar. O código mora em
-`lib/mcp/servidor-externo/`; a explicação de cada decisão está no cabeçalho de
-cada arquivo.
+The organization can register **an external MCP server** (an ERP, a
+stock, anything that speaks the MCP protocol over Streamable HTTP) and each
+AI agent chooses which tools it can use. The code lives in
+`lib/mcp/servidor-externo/`; the explanation of each decision is in the header of
+each file.
 
-## Como funciona
+## How it works
 
-| Peça | Onde |
+| Ask | Where |
 |---|---|
-| **Registro** — endereço em `organizations.settings.mcp_externo`, chave cifrada nas colunas `mcp_externo_chave_*`. Só quem administra a instalação grava. | `app/actions/settings/definirServidorMcpExterno.ts` |
-| **Escolha por agente** — ids `mcp_externo:<leitura\|escrita>:<nome>` no `tool_ids` da versão. Sem escolha, nada abre rede. | `lib/mcp/servidor-externo/ids.ts` |
-| **Chamada** — cliente MCP do SDK, chave `Authorization: Bearer` em toda requisição, saída pelo guard anti-SSRF dos webhooks. | `lib/mcp/servidor-externo/chamada.ts` |
-| **Carga no turno** — lê o registro, descobre as ferramentas, decide se o turno ganha servidor. | `lib/mcp/servidor-externo/carregar.ts` |
+| **Record** — address in `organizations.settings.mcp_externo`, encrypted key in columns `mcp_externo_chave_*`. Only those who manage the installation record. | `app/actions/settings/definirServidorMcpExterno.ts` |
+| **Choose by agent** — ids `mcp_externo:<leitura\|escrita>:<nome>` in `tool_ids` of the version. Without a choice, nothing opens the network. | `lib/mcp/servidor-externo/ids.ts` |
+| **Call** — SDK client MCP, key `Authorization: Bearer` in every request, output by the webhooks anti-SSRF guard. | `lib/mcp/servidor-externo/chamada.ts` |
+| **Shift load** — reads the log, discovers the tools, decides whether the shift gets a server. | `lib/mcp/servidor-externo/carregar.ts` |
 
-Toda chamada remota passa pelo mesmo `wrapMcpTool` das ferramentas do
-produto e fica em `api_audit_log` com `action = 'mcp.tool_called'`.
+Every remote call goes through the same `wrapMcpTool` of the
+product and is at `api_audit_log` with `action = 'mcp.tool_called'`.
 
-## Uso durante o atendimento
+## Use during service
 
-Por padrão, um turno de **atendimento** (conversa com um cliente) **não**
-carrega o servidor externo: o servidor não saberia de qual cliente é a
-conversa, e o modelo poderia pedir dado de outra pessoa.
+By default, a **service** shift (conversation with a customer) is **not**
+loads the external server: the server would not know which client it is
+conversation, and the model could ask for data from someone else.
 
-Quem é **admin** pode ligar, por agente, a opção **"Usar o servidor de
-ferramentas externo durante o atendimento"** (tela do agente; grava
-`ai_agents.config.mcp_externo_no_atendimento`, desligada de fábrica). Ligada,
-toda requisição ao servidor naquele turno — listar e chamar ferramentas — leva
-três cabeçalhos que o Deskcomm monta a partir do banco, nunca a partir do que
-o modelo escreve:
+Anyone who is an **admin** can select, per agent, the option **"Use the
+external tools during service"** (agent screen; records
+`ai_agents.config.mcp_externo_no_atendimento`, off at the factory). Connected,
+every request to the server in that turn — list and call tools — takes
+three headers that Deskcomm assembles from the database, never from what
+the model writes:
 
-| Cabeçalho | Valor |
+| Header | Value |
 |---|---|
-| `X-Deskcomm-Contato-Id` | id (uuid) do contato da conversa |
-| `X-Deskcomm-Contato-Telefone` | telefone do contato em dígitos E.164, sem `+` (ex.: `5511987654321`). Ausente se o contato não tem telefone. |
-| `X-Deskcomm-Canal` | canal da conversa do turno (ex.: `whatsapp`, `instagram`); ausente quando o turno não a informa |
+| `X-Deskcomm-Contato-Id` | id (uuid) of the conversation contact |
+| `X-Deskcomm-Contato-Telefone` | contact telephone number in E.164 digits, without `+` (e.g.: `5511987654321`). Absent if the contact does not have a telephone number. |
+| `X-Deskcomm-Canal` | shift conversation channel (e.g.: `whatsapp`, `instagram`); absent when the shift does not inform you |
 
-**O servidor externo DEVE filtrar os dados por esses cabeçalhos e ignorar
-qualquer identificador que venha da conversa** (argumentos da ferramenta como
-"meu número é ..."). Os argumentos da ferramenta viajam só no corpo da
-chamada: eles não sobrescrevem, removem nem acrescentam cabeçalho, e os nomes
-`X-Deskcomm-*` são reservados ao Deskcomm. A autenticação continua sendo a
-chave do cadastro (`Authorization: Bearer`).
+**The external server MUST filter data by these headers and ignore
+any identifier that comes from the conversation** (tool arguments such as
+"my number is..."). The tool's arguments travel only in the body of the
+chamada: they do not overwrite, remove or add headers, and names
+`X-Deskcomm-*` are reserved for Deskcomm. Authentication remains the
+registration key (`Authorization: Bearer`).
 
-Se o contato não puder ser confirmado no banco naquele turno, o servidor fica
-fora do turno. Cada chamada feita em atendimento fica auditada com o
+If the contact cannot be confirmed in the database during that turn, the server is
+out of turn. Each service call made is audited with the
 `contact_id` da conversa (`metadata.contact_id`).
 
 ## Escrita durante o atendimento (#4445)
 
-A escrita nasce **fechada**. Consultar o sistema de fora e alterar o sistema de
-fora são decisões diferentes, e a segunda é uma lista, não uma chave:
+Writing is born **closed**. Query the system from outside and change the system
+outside are different decisions, and the second is a list, not a key:
 
 ```
 organizations.settings.mcp_externo_escrita = {
@@ -59,35 +59,35 @@ organizations.settings.mcp_externo_escrita = {
 }
 ```
 
-A liberação vale **estritamente por conexão**: um nome liberado numa conexão não
-vale em outra (`escrita-liberada.ts`). A conexão do servidor compartilhado da
-organização é `compartilhado`; a de um servidor do agente é o id dele em
-`ai_agent_mcp_servers`. Não há lista "para toda conexão": uma chave
-`organizacao` gravada por versão anterior é ignorada.
+The release is valid **strictly per connection**: a name released on a connection does not
+applies elsewhere (`escrita-liberada.ts`). The shared server connection
+organization is `compartilhado`; that of an agent server is its id in
+`ai_agent_mcp_servers`. There is no "for every connection" list: one key
+`organizacao` recorded by previous version is ignored.
 
-A tela do servidor externo (admin) tem **um campo**, o da conexão
-`compartilhado`, e abre com a lista já gravada — trocar só o endereço ou a chave
-não apaga as liberações. O botão "Testar conexão" mostra os nomes que o
-servidor anuncia, que são os nomes a escrever na lista. Ainda não há tela que
-grave a lista de um servidor do agente (`conexoes.<id>`); sem essa lista, ele
-não escreve.
+The external server (admin) screen has **one field**, the connection field
+`compartilhado`, and opens with the list already saved — just change the address or key
+does not delete releases. The "Test connection" button shows the names that the
+server announces, which are the names to write to the list. There is still no screen that
+write the list to an agent server (`conexoes.<id>`); without this list, he
+doesn't write.
 
 Regras:
 
-| Situação | O que acontece |
+| Situation | What happens |
 |---|---|
-| Ferramenta nomeada na lista | a escrita roda dentro do turno, com a identidade do contato nos cabeçalhos; falha do terceiro vira texto para o modelo, não exceção |
-| Ferramenta fora da lista | recusa **nomeada** `escrita_nao_liberada` (com ferramenta e conexão), sem byte de rede; o modelo conclui o que dá e passa o resto à equipe |
-| Curinga na lista (`*`, `all`, `todos`, `erp_*`) | **não é expandido nem gravado**: a leitura o descarta e nada é liberado. A tela recusa o salvamento com `curinga_nao_aceito` |
-| Falha do sistema de fora (timeout, 5xx, erro do ERP) | o turno **continua**: o modelo recebe `erro_externo` e a instrução de não confirmar a ação; a trilha guarda o motivo técnico |
+| Tool named in list | writing runs within the turn, with the contact's identity in the headers; failure of the third party becomes text for the model, not an exception |
+| Tool not listed | refuse **named** `escrita_nao_liberada` (with tool and connection), without network byte; the model completes what it gives and passes the rest to the team |
+| Wildcard in list (`*`, `all`, `todos`, `erp_*`) | **is not expanded or written**: reading discards it and nothing is freed. The screen refuses to save with `curinga_nao_aceito` |
+| System failure from outside (timeout, 5xx, ERP error) | the turn **continues**: the model receives `erro_externo` and the instruction not to confirm the action; the trail keeps the technical reason |
 
-Toda escrita remota entra em `api_audit_log` com `metadata.conexao` e
-`metadata.desfecho` = `ok` | `negado` | `erro_externo`, além de
-`tool_name`, `contact_id` e `args` **resumidos** (identificador de sistema vai
-inteiro; nome, endereço e documento viram tipo e tamanho — ver
-`auditoria-da-escrita.ts`). O payload da chamada nunca é gravado.
+All remote writing goes into `api_audit_log` with `metadata.conexao` and
+`metadata.desfecho` = `ok` | `negado` | `erro_externo`, in addition to
+`tool_name`, `contact_id` and `args` **summarized** (system identifier will
+whole; name, address and document become type and size — see
+`auditoria-da-escrita.ts`). The call payload is never recorded.
 
-Escrita **delegada ao contato** (`ai_agent_mcp_servers` no modo
-`oauth_por_contato` com `escrita_delegada`) não passa por esta lista: quem
-autoriza ali é o dono da conta no terceiro, pelo step-up, e o token usado é o
-dele — não a chave da empresa.
+Writing **delegated to contact** (`ai_agent_mcp_servers` in mode
+`oauth_por_contato` with `escrita_delegada`) does not pass through this list: who
+authorizes there is the owner of the account on the third party, through the step-up, and the token used is the
+his — not the key to the company.

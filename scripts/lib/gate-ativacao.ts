@@ -1,7 +1,7 @@
-/**
- * A bateria de PREFLIGHTS do `scripts/ativar-gate-elegibilidade-ia.ts`, separada
- * do encanamento (args, `pg.Pool`, `process.exit`) para ser testável — unit com …
- */
+
+
+
+
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -30,10 +30,10 @@ export interface Resultado {
   linhas?: string[];
 }
 
-/** O mínimo de `pg.Pool` que os preflights usam. */
+
 export interface ConsultaPg {
   query: (
-    texto: string,
+    text: string,
     params?: unknown[],
   ) => Promise<{ rows: Array<Record<string, unknown>> }>;
 }
@@ -43,7 +43,7 @@ export interface CtxAtivacao {
   organizationId: string;
   channelSessionId: string;
   channelMetadata: Record<string, unknown>;
-  /** raiz do repo — para as checagens de código-fonte (INFO se ausente). */
+
   raiz: string;
   ttlMs: number;
   alvoModo: ModoDaEscrita;
@@ -55,26 +55,26 @@ export interface CtxAtivacao {
   };
 }
 
-/** Os modos que o script sabe escrever. São o par `ai_gate` + `ai_gate_mode`. */
+
 export type ModoDaEscrita = "allowlist" | "open";
 
-/** A metadata que o `--apply` deixa no canal: os DOIS campos do gate, coerentes. */
+
 export function metadataComGate(
   metadata: Record<string, unknown> | null | undefined,
-  alvoModo: ModoDaEscrita,
+  targetMode: ModoDaEscrita,
 ): Record<string, unknown> {
-  return { ...(metadata ?? {}), ai_gate: alvoModo, ai_gate_mode: alvoModo };
+  return { ...(metadata ?? {}), ai_gate: targetMode, ai_gate_mode: targetMode };
 }
 
-/** O par de campos do gate, na forma que `montarEstadoDeElegibilidade` lê. */
-function parDoGate(metadata: Record<string, unknown>): {
+
+function pairOfGate(metadata: Record<string, unknown>): {
   ai_gate: unknown;
   ai_gate_mode: unknown;
 } {
   return { ai_gate: metadata.ai_gate, ai_gate_mode: metadata.ai_gate_mode };
 }
 
-// Heurística: campanha perigosa (casa conversa comum)
+
 
 export const TOKENS_GENERICOS = new Set([
   "oi", "ola", "opa", "hey", "bom", "boa", "dia", "tarde", "noite", "tudo", "bem",
@@ -86,59 +86,59 @@ export const TOKENS_GENERICOS = new Set([
   "me", "chama", "voces", "voce", "sobre",
 ]);
 
-/**
- * `null` = a campanha é específica o suficiente. String = por que casa demais.
- * - `contains`:
- */
+
+
+
+
 export function campanhaPerigosa(c: CampanhaWhatsapp): string | null {
-  campanhaWhatsappSchema.parse(c); // sanidade — não lança (veio de parseCampanhas)
+  campanhaWhatsappSchema.parse(c);
   const v = normalizarParaMatch(c.match.valor);
-  const palavras = v.split(" ").filter(Boolean);
+  const words = v.split(" ").filter(Boolean);
   if (c.match.tipo === "contains") {
     if (v.length < 15) return `match 'contains' com frase de ${v.length} chars — casa conversa comum`;
-    if (palavras.length < 3) return `match 'contains' com só ${palavras.length} palavra(s)`;
-    if (palavras.every((p) => TOKENS_GENERICOS.has(p))) return `todas as palavras da frase são genéricas ("${v}")`;
+    if (words.length < 3) return `match 'contains' com só ${words.length} palavra(s)`;
+    if (words.every((p) => TOKENS_GENERICOS.has(p))) return `todas as palavras da frase são genéricas ("${v}")`;
     return null;
   }
   if (v.length < 12) return `match 'starts_with' com prefixo de ${v.length} chars`;
-  if (palavras.length < 2) return `match 'starts_with' com uma palavra só`;
+  if (words.length < 2) return `match 'starts_with' com uma palavra só`;
   return null;
 }
 
 // Helpers
 
-function estado(
+function state(
   r: Record<string, unknown>,
-  par: { ai_gate: unknown; ai_gate_mode: unknown },
+  pair: { ai_gate: unknown; ai_gate_mode: unknown },
   ttlMs: number,
-  agora: Date,
+  now: Date,
 ) {
   return montarEstadoDeElegibilidade({
-    // O preflight simula as regras do canal e do contato; a organização não é a variável aqui.
+
     orgStatus: STATUS_OPERANTE,
-    aiGate: par.ai_gate,
-    aiGateMode: par.ai_gate_mode,
+    aiGate: pair.ai_gate,
+    aiGateMode: pair.ai_gate_mode,
     forceHuman: r.force_human,
-    // Linha sintética do preflight (issue 2379): sem contato real não há marca permanente.
+
     aiOptOut: r.ai_opt_out === true,
     assigneeKind: (r.assignee_kind as string | null) ?? null,
-    // O modo "IA com o dono" (#3967) entra no preflight pela coluna que as
-    // consultas abaixo já trazem como BOOLEANO (`(cv.metadata->'ai_com_dono') = …
+
+
     metadataDaConversa: { [CHAVE_DA_IA_COM_DONO]: r.ai_com_dono === true },
     botSilencedUntil: r.bot_silenced_until as string | null,
     aiAuthorizedAt: r.ai_authorized_at as string | null,
-    agora,
+    agora: now,
     ttlMs,
   });
 }
 
-/** O par de campos que o `--apply` DEIXA no canal — o "depois" das simulações. */
-function parDepoisDoApply(ctx: CtxAtivacao): { ai_gate: unknown; ai_gate_mode: unknown } {
-  return parDoGate(metadataComGate(ctx.channelMetadata, ctx.alvoModo));
+
+function pairAfterOfApply(ctx: CtxAtivacao): { ai_gate: unknown; ai_gate_mode: unknown } {
+  return pairOfGate(metadataComGate(ctx.channelMetadata, ctx.alvoModo));
 }
 
-/** Uma linha de conversa sintética, para simular o motor sem banco. */
-function linhaSimulada(aiAuthorizedAt: string | null): Record<string, unknown> {
+
+function rowSimulated(aiAuthorizedAt: string | null): Record<string, unknown> {
   return {
     force_human: false,
     ai_opt_out: false,
@@ -148,14 +148,14 @@ function linhaSimulada(aiAuthorizedAt: string | null): Record<string, unknown> {
   };
 }
 
-/** O telefone do contato é o único que a lista de testadores deixa passar? */
-function estaForaDaLista(decisao: DecisaoDeElegibilidade): boolean {
-  return decisao.motivo === "fora_da_lista_de_teste";
+
+function isOutsideFromList(decision: DecisaoDeElegibilidade): boolean {
+  return decision.motivo === "fora_da_lista_de_teste";
 }
 
-function lerFonte(raiz: string, arq: string): string | null {
+function readSource(root: string, file: string): string | null {
   try {
-    return readFileSync(resolve(raiz, arq), "utf-8");
+    return readFileSync(resolve(root, file), "utf-8");
   } catch {
     return null;
   }
@@ -171,29 +171,29 @@ export async function checkSchema0203(ctx: CtxAtivacao): Promise<Resultado> {
         and column_name in ('ai_authorized_at','ai_authorized_reason')
       order by column_name`,
   );
-  const nomes = rows.map((r) => r.column_name);
-  if (!nomes.includes("ai_authorized_at") || !nomes.includes("ai_authorized_reason")) {
+  const names = rows.map((r) => r.column_name);
+  if (!names.includes("ai_authorized_at") || !names.includes("ai_authorized_reason")) {
     return {
       status: "FAIL",
       detalhe:
         "colunas ausentes — a migration 0203 não foi aplicada nesta instalação. " +
         "Aplique o supabase/baseline.sql (o `update.sh` do kit) ANTES de ligar o gate.",
-      linhas: [`encontradas: ${nomes.join(", ") || "(nenhuma)"}`],
+      linhas: [`encontradas: ${names.join(", ") || "(nenhuma)"}`],
     };
   }
   const at = rows.find((r) => r.column_name === "ai_authorized_at")!;
   const rz = rows.find((r) => r.column_name === "ai_authorized_reason")!;
-  const problemas: string[] = [];
-  if (at.data_type !== "timestamp with time zone") problemas.push(`ai_authorized_at é ${at.data_type as string}, esperado timestamptz`);
-  if (at.is_nullable !== "YES") problemas.push("ai_authorized_at NOT NULL — a migration certa cria a coluna anulável");
-  if (at.column_default !== null) problemas.push(`ai_authorized_at tem default (${at.column_default as string}) — não deveria`);
-  if (rz.is_nullable !== "YES") problemas.push("ai_authorized_reason NOT NULL — deveria ser anulável");
-  if (problemas.length > 0) return { status: "FAIL", detalhe: "colunas existem mas com forma errada", linhas: problemas };
+  const issues: string[] = [];
+  if (at.data_type !== "timestamp with time zone") issues.push(`ai_authorized_at é ${at.data_type as string}, esperado timestamptz`);
+  if (at.is_nullable !== "YES") issues.push("ai_authorized_at NOT NULL — a migration certa cria a coluna anulável");
+  if (at.column_default !== null) issues.push(`ai_authorized_at tem default (${at.column_default as string}) — não deveria`);
+  if (rz.is_nullable !== "YES") issues.push("ai_authorized_reason NOT NULL — deveria ser anulável");
+  if (issues.length > 0) return { status: "FAIL", detalhe: "colunas existem mas com forma errada", linhas: issues };
   return { status: "PASS", detalhe: "ai_authorized_at + ai_authorized_reason presentes, anuláveis, sem default/constraint" };
 }
 
 export async function checkQueryElegibilidade(ctx: CtxAtivacao): Promise<Resultado> {
-  const linhas: string[] = [];
+  const rowsLocal: string[] = [];
   try {
     const { rows } = await ctx.pool.query(
       `select cs.metadata->>'ai_gate' as ai_gate, cs.metadata->>'ai_gate_mode' as ai_gate_mode,
@@ -205,7 +205,7 @@ export async function checkQueryElegibilidade(ctx: CtxAtivacao): Promise<Resulta
         where cv.organization_id = $1 and cv.id = $2`,
       [ctx.organizationId, "00000000-0000-4000-8000-000000000000"],
     );
-    linhas.push(`query base (consulta-pg.ts) resolveu — ${rows.length} linha(s) para o id de teste`);
+    rowsLocal.push(`query base (consulta-pg.ts) resolveu — ${rows.length} linha(s) para o id de teste`);
   } catch (e) {
     return {
       status: "FAIL",
@@ -226,22 +226,22 @@ export async function checkQueryElegibilidade(ctx: CtxAtivacao): Promise<Resulta
     [ctx.organizationId, ctx.channelSessionId],
   );
   if (real[0]) {
-    const agora = new Date();
+    const nowLocal = new Date();
     // "HOJE" é o jsonb como ele ESTÁ no banco — inclusive o marcador de teste,
     // que é justamente o que decide entre a lista do canal e a autorização por …
-    const hoje = decidirElegibilidade(estado(real[0], parDoGate(real[0]), ctx.ttlMs, agora));
-    const comGate = decidirElegibilidade(estado(real[0], parDepoisDoApply(ctx), ctx.ttlMs, agora));
-    linhas.push(
-      `conversa real ${real[0].id as string}: hoje → ${hoje.permite ? "responde" : "não responde"} (${hoje.motivo}); ` +
-        `com allowlist → ${comGate.permite ? "responde" : "não responde"} (${comGate.motivo})`,
+    const today = decidirElegibilidade(state(real[0], pairOfGate(real[0]), ctx.ttlMs, nowLocal));
+    const withGate = decidirElegibilidade(state(real[0], pairAfterOfApply(ctx), ctx.ttlMs, nowLocal));
+    rowsLocal.push(
+      `conversa real ${real[0].id as string}: hoje → ${today.permite ? "responde" : "não responde"} (${today.motivo}); ` +
+        `com allowlist → ${withGate.permite ? "responde" : "não responde"} (${withGate.motivo})`,
       `  marcador do canal (leitura do motor): ai_gate_mode = ${JSON.stringify(real[0].ai_gate_mode ?? null)} → ` +
         `${lerModoDeAcessoDaIa({ ai_gate: real[0].ai_gate, ai_gate_mode: real[0].ai_gate_mode })}` +
-        (estaForaDaLista(hoje) ? " (a lista de testadores está acima da autorização por origem)" : ""),
+        (isOutsideFromList(today) ? " (a lista de testadores está acima da autorização por origem)" : ""),
     );
   } else {
-    linhas.push("nenhuma conversa neste canal para exercitar a regra com dado real");
+    rowsLocal.push("nenhuma conversa neste canal para exercitar a regra com dado real");
   }
-  return { status: "PASS", detalhe: "a leitura de elegibilidade funciona", linhas };
+  return { status: "PASS", detalhe: "a leitura de elegibilidade funciona", linhas: rowsLocal };
 }
 
 export async function checkAgentePublicado(ctx: CtxAtivacao): Promise<Resultado> {
@@ -259,30 +259,30 @@ export async function checkAgentePublicado(ctx: CtxAtivacao): Promise<Resultado>
                where a.organization_id = $1 and a.is_active and a.archived_at is null) as tem_agente_legado`,
     [ctx.organizationId, ctx.channelSessionId],
   );
-  const { tem_agente, tem_roteador, tem_agente_legado } = rows[0] as Record<string, boolean>;
-  if (tem_agente || tem_roteador) {
+  const { tem_agente: has_agent, tem_roteador: has_router, tem_agente_legado: has_agent_legacy } = rows[0] as Record<string, boolean>;
+  if (has_agent || has_router) {
     return {
       status: "PASS",
-      detalhe: `caminho do agent-engine ativo (agente publicado: ${tem_agente}, roteador: ${tem_roteador})`,
+      detalhe: `caminho do agent-engine ativo (agente publicado: ${has_agent}, roteador: ${has_router})`,
     };
   }
-  const linhas = [
+  const rowsLocal2 = [
     "nenhuma versão de agente publicada nem roteador ativo para este canal.",
-    tem_agente_legado
+    has_agent_legacy
       ? "há agente com `is_active` (caminho legado do ai-response-worker) — que também respeita o gate."
       : "não há agente algum configurado — ligar o gate não tem efeito visível até publicar um.",
   ];
   if (ctx.opcoes.permitirSemAgente) {
-    return { status: "WARN", detalhe: "sem agente publicado — seguindo por --permitir-sem-agente", linhas };
+    return { status: "WARN", detalhe: "sem agente publicado — seguindo por --permitir-sem-agente", linhas: rowsLocal2 };
   }
   return {
     status: "FAIL",
     detalhe: "sem agente publicado no canal. Publique um antes, ou passe --permitir-sem-agente.",
-    linhas,
+    linhas: rowsLocal2,
   };
 }
 
-const CAMINHOS_COM_GATE: Array<[string, string]> = [
+const PATHS_WITH_GATE: Array<[string, string]> = [
   ["lib/agent-engine/edge/crm/drain.ts", "decidirElegibilidadeDaConversa"],
   ["lib/agent-engine/agent/inbound-turn.ts", "decidirElegibilidadeDaConversa"],
   ["workers/ai-response-worker.ts", "decidirElegibilidadeDaConversaViaSupabase"],
@@ -294,20 +294,20 @@ const CAMINHOS_COM_GATE: Array<[string, string]> = [
 ];
 
 export async function checkCoberturaDosCaminhos(ctx: CtxAtivacao): Promise<Resultado> {
-  const faltando: string[] = [];
-  let semFonte = 0;
-  for (const [arq, marcador] of CAMINHOS_COM_GATE) {
-    const src = lerFonte(ctx.raiz, arq);
+  const missing: string[] = [];
+  let withoutSource = 0;
+  for (const [fileLocal, marcador] of PATHS_WITH_GATE) {
+    const src = readSource(ctx.raiz, fileLocal);
     if (src === null) {
-      semFonte++;
+      withoutSource++;
       continue;
     }
-    if (!src.includes(marcador)) faltando.push(`${arq} — sem \`${marcador}\``);
+    if (!src.includes(marcador)) missing.push(`${fileLocal} — sem \`${marcador}\``);
   }
-  if (faltando.length > 0) {
-    return { status: "FAIL", detalhe: "um caminho de resposta perdeu o gate — NÃO ative até consertar", linhas: faltando };
+  if (missing.length > 0) {
+    return { status: "FAIL", detalhe: "um caminho de resposta perdeu o gate — NÃO ative até consertar", linhas: missing };
   }
-  if (semFonte === CAMINHOS_COM_GATE.length) {
+  if (withoutSource === PATHS_WITH_GATE.length) {
     return {
       status: "INFO",
       detalhe:
@@ -317,7 +317,7 @@ export async function checkCoberturaDosCaminhos(ctx: CtxAtivacao): Promise<Resul
   }
   return {
     status: "PASS",
-    detalhe: `${CAMINHOS_COM_GATE.length - semFonte}/${CAMINHOS_COM_GATE.length} caminhos verificados — todos consultam a mesma regra`,
+    detalhe: `${PATHS_WITH_GATE.length - withoutSource}/${PATHS_WITH_GATE.length} caminhos verificados — todos consultam a mesma regra`,
   };
 }
 
@@ -333,66 +333,66 @@ export async function checkImpactoConversas(ctx: CtxAtivacao): Promise<Resultado
       limit ${CAP}`,
     [ctx.organizationId, ctx.channelSessionId],
   );
-  const agora = new Date();
-  // O "hoje" é o canal COMO ELE ESTÁ (o jsonb real, com o marcador de teste que
-  // ele tiver) e o "depois" é o que o `--apply` escreve nos DOIS campos do gate. …
-  const parHoje = parDoGate(ctx.channelMetadata);
-  const parDepois = parDepoisDoApply(ctx);
-  const perdem: Array<Record<string, unknown>> = [];
-  const ganham: Array<Record<string, unknown>> = [];
-  let mantem = 0;
-  let jaBloqueada = 0;
+  const nowLocal2 = new Date();
+
+
+  const pairToday = pairOfGate(ctx.channelMetadata);
+  const pairAfter = pairAfterOfApply(ctx);
+  const lose: Array<Record<string, unknown>> = [];
+  const gain: Array<Record<string, unknown>> = [];
+  let keep = 0;
+  let alreadyBlocked = 0;
   for (const r of rows) {
-    const hoje = decidirElegibilidade(estado(r, parHoje, ctx.ttlMs, agora));
-    const depois = decidirElegibilidade(estado(r, parDepois, ctx.ttlMs, agora));
-    if (hoje.permite && !depois.permite) perdem.push(r);
-    else if (!hoje.permite && depois.permite) ganham.push(r);
-    else if (depois.permite) mantem++;
-    else jaBloqueada++;
+    const todayLocal = decidirElegibilidade(state(r, pairToday, ctx.ttlMs, nowLocal2));
+    const depois = decidirElegibilidade(state(r, pairAfter, ctx.ttlMs, nowLocal2));
+    if (todayLocal.permite && !depois.permite) lose.push(r);
+    else if (!todayLocal.permite && depois.permite) gain.push(r);
+    else if (depois.permite) keep++;
+    else alreadyBlocked++;
   }
-  const capado = rows.length === CAP;
-  const recente = (r: Record<string, unknown>) =>
+  const capped = rows.length === CAP;
+  const recent = (r: Record<string, unknown>) =>
     r.last_inbound_at != null &&
-    agora.getTime() - new Date(r.last_inbound_at as string).getTime() < 7 * 24 * 3600 * 1000;
-  const perdemAtivas = perdem.filter(recente).length;
-  const mascara = (t: unknown) => (typeof t === "string" && t ? t.replace(/\d(?=\d{4})/g, "•") : "(sem)");
-  const porRecencia = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+    nowLocal2.getTime() - new Date(r.last_inbound_at as string).getTime() < 7 * 24 * 3600 * 1000;
+  const loseActive = lose.filter(recent).length;
+  const mask = (t: unknown) => (typeof t === "string" && t ? t.replace(/\d(?=\d{4})/g, "•") : "(sem)");
+  const byRecency = (a: Record<string, unknown>, b: Record<string, unknown>) =>
     new Date((b.last_inbound_at as string) ?? 0).getTime() -
     new Date((a.last_inbound_at as string) ?? 0).getTime();
-  const amostrar = (lista: Array<Record<string, unknown>>) =>
-    lista
+  const sample = (list: Array<Record<string, unknown>>) =>
+    list
       .slice()
-      .sort(porRecencia)
+      .sort(byRecency)
       .slice(0, ctx.opcoes.tamAmostra)
       .map(
         (r) =>
           `  ${r.conversation_id as string}  ·  ${((r.name as string) ?? "(sem nome)").slice(0, 24).padEnd(24)}  ·  ` +
-          `${mascara(r.phone_number)}  ·  status=${r.status as string}  ·  ` +
+          `${mask(r.phone_number)}  ·  status=${r.status as string}  ·  ` +
           `último inbound: ${r.last_inbound_at ? new Date(r.last_inbound_at as string).toISOString().slice(0, 10) : "(nunca)"}`,
       );
   if (ctx.alvoModo === "open") {
-    const amostra = amostrar(ganham);
+    const sampleLocal = sample(gain);
     return {
       status: "INFO",
       detalhe:
-        `DESLIGAR o gate (open) devolve o canal ao comportamento de hoje: ${ganham.length} conversa(s) que o gate bloqueava ` +
-        `passam a ser atendidas pela IA. ${jaBloqueada} continuam bloqueadas por handoff/silêncio/dono humano.` +
-        (capado ? ` ⚠️  amostrado em ${CAP} conversas — o total pode ser maior.` : ""),
-      linhas: amostra.length
-        ? [`amostra (as ${amostra.length} mais recentes que passam a ser atendidas — telefone mascarado):`, ...amostra]
+        `DESLIGAR o gate (open) devolve o canal ao comportamento de hoje: ${gain.length} conversa(s) que o gate bloqueava ` +
+        `passam a ser atendidas pela IA. ${alreadyBlocked} continuam bloqueadas por handoff/silêncio/dono humano.` +
+        (capped ? ` ⚠️  amostrado em ${CAP} conversas — o total pode ser maior.` : ""),
+      linhas: sampleLocal.length
+        ? [`amostra (as ${sampleLocal.length} mais recentes que passam a ser atendidas — telefone mascarado):`, ...sampleLocal]
         : ["nenhuma conversa bloqueada pelo gate neste canal"],
     };
   }
-  const amostra = amostrar(perdem);
+  const sampleLocal2 = sample(lose);
   return {
     status: "INFO",
     detalhe:
-      `${perdem.length} conversa(s) deixam de ser atendidas pela IA ao ligar (dessas, ${perdemAtivas} com inbound nos últimos 7 dias). ` +
-      `${mantem} seguem elegíveis (contato já autorizado por origem). ` +
-      `${jaBloqueada} já não recebiam IA hoje (handoff/silêncio/dono humano).` +
-      (capado ? ` ⚠️  amostrado em ${CAP} conversas — o total pode ser maior.` : ""),
-    linhas: amostra.length
-      ? [`amostra (as ${amostra.length} mais recentes que perdem a IA — telefone mascarado):`, ...amostra]
+      `${lose.length} conversa(s) deixam de ser atendidas pela IA ao ligar (dessas, ${loseActive} com inbound nos últimos 7 dias). ` +
+      `${keep} seguem elegíveis (contato já autorizado por origem). ` +
+      `${alreadyBlocked} já não recebiam IA hoje (handoff/silêncio/dono humano).` +
+      (capped ? ` ⚠️  amostrado em ${CAP} conversas — o total pode ser maior.` : ""),
+    linhas: sampleLocal2.length
+      ? [`amostra (as ${sampleLocal2.length} mais recentes que perdem a IA — telefone mascarado):`, ...sampleLocal2]
       : ["nenhuma conversa perde a IA (nenhuma estava sendo atendida automaticamente)"],
   };
 }
@@ -414,68 +414,68 @@ export async function checkCampanhas(ctx: CtxAtivacao): Promise<Resultado> {
   if (!Array.isArray(raw)) {
     return { status: "FAIL", detalhe: "`campanhas_whatsapp` existe mas não é um array — corrija o JSON antes de ligar" };
   }
-  const validas = parseCampanhas(raw);
-  const invalidas = raw.length - validas.length;
-  const linhas: string[] = [];
-  if (invalidas > 0) linhas.push(`${invalidas} entrada(s) descartada(s) por formato inválido (schema Zod) — ignoradas em runtime`);
+  const valid = parseCampanhas(raw);
+  const invalid = raw.length - valid.length;
+  const rowsLocal3: string[] = [];
+  if (invalid > 0) rowsLocal3.push(`${invalid} entrada(s) descartada(s) por formato inválido (schema Zod) — ignoradas em runtime`);
 
-  const perigos: string[] = [];
-  for (const c of validas) {
-    const motivo = campanhaPerigosa(c);
-    const escopo = c.channel_session_id
+  const dangers: string[] = [];
+  for (const c of valid) {
+    const reason = campanhaPerigosa(c);
+    const scope = c.channel_session_id
       ? c.channel_session_id === ctx.channelSessionId
         ? "ESTE canal"
         : `outro canal (${c.channel_session_id})`
       : "qualquer canal da org";
-    linhas.push(`  "${c.id}" [${escopo}] · ${c.match.tipo} "${c.match.valor}"` + (motivo ? `  ⚠️  ${motivo}` : "  ✓"));
-    if (motivo && (!c.channel_session_id || c.channel_session_id === ctx.channelSessionId)) {
-      perigos.push(`"${c.id}": ${motivo}`);
+    rowsLocal3.push(`  "${c.id}" [${scope}] · ${c.match.tipo} "${c.match.valor}"` + (reason ? `  ⚠️  ${reason}` : "  ✓"));
+    if (reason && (!c.channel_session_id || c.channel_session_id === ctx.channelSessionId)) {
+      dangers.push(`"${c.id}": ${reason}`);
     }
   }
-  if (perigos.length > 0) {
+  if (dangers.length > 0) {
     if (ctx.opcoes.campanhasPerigosasOk) {
-      return { status: "WARN", detalhe: "campanha de match genérico — seguindo por --campanhas-perigosas-ok", linhas: [...linhas, ...perigos] };
+      return { status: "WARN", detalhe: "campanha de match genérico — seguindo por --campanhas-perigosas-ok", linhas: [...rowsLocal3, ...dangers] };
     }
     return {
       status: "FAIL",
       detalhe:
-        `${perigos.length} campanha(s) com match que casa conversa comum — ligariam a IA para quase todo mundo, ` +
+        `${dangers.length} campanha(s) com match que casa conversa comum — ligariam a IA para quase todo mundo, ` +
         `derrotando o gate. Ajuste a frase (específica, longa) ou passe --campanhas-perigosas-ok.`,
-      linhas: [...linhas, "", "perigosas:", ...perigos],
+      linhas: [...rowsLocal3, "", "perigosas:", ...dangers],
     };
   }
-  if (invalidas > 0) {
+  if (invalid > 0) {
     return {
       status: "WARN",
       detalhe:
-        `${invalidas} de ${raw.length} entrada(s) de campanha são inválidas e serão IGNORADAS em runtime — ` +
+        `${invalid} de ${raw.length} entrada(s) de campanha são inválidas e serão IGNORADAS em runtime — ` +
         `o operador provavelmente acha que elas funcionam. Corrija o JSON (schema em lib/ai/elegibilidade/campanha.ts).`,
-      linhas,
+      linhas: rowsLocal3,
     };
   }
-  return { status: "PASS", detalhe: `${validas.length} campanha(s) válida(s), nenhuma com match genérico`, linhas };
+  return { status: "PASS", detalhe: `${valid.length} campanha(s) válida(s), nenhuma com match genérico`, linhas: rowsLocal3 };
 }
 
 export async function checkRespondiAutoriza(ctx: CtxAtivacao): Promise<Resultado> {
-  const linhas: string[] = [];
+  const rowsLocal4: string[] = [];
   const { rows } = await ctx.pool.query(
     `select name, is_active from webhook_sources where organization_id = $1 order by created_at`,
     [ctx.organizationId],
   );
-  const ativas = rows.filter((r) => r.is_active);
-  linhas.push(
+  const active = rows.filter((r) => r.is_active);
+  rowsLocal4.push(
     rows.length === 0
       ? "nenhuma `webhook_sources` — nenhum formulário externo entrega leads nesta org ainda."
-      : `${ativas.length}/${rows.length} fonte(s) de webhook ativa(s): ${ativas.map((r) => r.name as string).join(", ") || "(nenhuma ativa)"}`,
+      : `${active.length}/${rows.length} fonte(s) de webhook ativa(s): ${active.map((r) => r.name as string).join(", ") || "(nenhuma ativa)"}`,
   );
 
-  const rota = lerFonte(ctx.raiz, "app/api/v1/webhooks/in/[token]/route.ts");
-  const fonteOk = rota === null ? null : rota.includes("autorizarContatoParaIA") && rota.includes("respondi:");
-  if (fonteOk === false) {
-    return { status: "FAIL", detalhe: "a rota de webhook NÃO chama `autorizarContatoParaIA` — o Respondi não autorizaria", linhas };
+  const route = readSource(ctx.raiz, "app/api/v1/webhooks/in/[token]/route.ts");
+  const sourceOk = route === null ? null : route.includes("autorizarContatoParaIA") && route.includes("respondi:");
+  if (sourceOk === false) {
+    return { status: "FAIL", detalhe: "a rota de webhook NÃO chama `autorizarContatoParaIA` — o Respondi não autorizaria", linhas: rowsLocal4 };
   }
-  linhas.push(
-    fonteOk === true
+  rowsLocal4.push(
+    sourceOk === true
       ? "rota de webhook chama `autorizarContatoParaIA` com reason `respondi:<form>:<sub>` — cada submissão autoriza SÓ aquele contato"
       : "código não verificável aqui — comportamento coberto por J20.6 no user-journey-map",
   );
@@ -484,43 +484,43 @@ export async function checkRespondiAutoriza(ctx: CtxAtivacao): Promise<Resultado
     `select has_column_privilege('service_role', 'public.contacts', 'ai_authorized_at', 'UPDATE') as pode`,
   );
   if (g[0]?.pode === false) {
-    return { status: "FAIL", detalhe: "service_role NÃO tem UPDATE em contacts.ai_authorized_at — o webhook não conseguiria autorizar", linhas };
+    return { status: "FAIL", detalhe: "service_role NÃO tem UPDATE em contacts.ai_authorized_at — o webhook não conseguiria autorizar", linhas: rowsLocal4 };
   }
-  linhas.push("service_role pode UPDATE contacts.ai_authorized_at — autorização individual funciona");
+  rowsLocal4.push("service_role pode UPDATE contacts.ai_authorized_at — autorização individual funciona");
   return {
     status: rows.length === 0 ? "WARN" : "PASS",
     detalhe:
       rows.length === 0
         ? "sem fonte de webhook configurada — configure o Respondi para os leads novos entrarem e se autorizarem"
         : "leads novos do Respondi conseguem se autorizar individualmente pela origem elegível",
-    linhas,
+    linhas: rowsLocal4,
   };
 }
 
 export async function checkDenyByDefault(ctx: CtxAtivacao): Promise<Resultado> {
-  const linhas: string[] = [];
-  const agora = new Date();
-  const parDepois = parDepoisDoApply(ctx);
+  const rowsLocal5: string[] = [];
+  const nowLocal3 = new Date();
+  const pairAfterLocal = pairAfterOfApply(ctx);
 
-  const { rows: rebeldes } = await ctx.pool.query(
+  const { rows: outliers } = await ctx.pool.query(
     `select count(*)::int as n from contacts
       where organization_id = $1 and ai_authorized_at is not null
         and (ai_authorized_reason is null
              or ai_authorized_reason !~ '^(respondi:|campanha:|automacao:|retomada_manual)')`,
     [ctx.organizationId],
   );
-  const nRebeldes = Number(rebeldes[0]?.n ?? 0);
-  if (nRebeldes > 0) {
+  const outlierCount = Number(outliers[0]?.n ?? 0);
+  if (outlierCount > 0) {
     return {
       status: "FAIL",
       detalhe:
-        `${nRebeldes} contato(s) com ai_authorized_at mas SEM reason de origem elegível — ` +
+        `${outlierCount} contato(s) com ai_authorized_at mas SEM reason de origem elegível — ` +
         `alguém autorizou fora do produto. Investigue antes de ligar o gate.`,
     };
   }
-  linhas.push("toda autorização existente veio de uma origem elegível (respondi:/campanha:/automacao:/retomada_manual)");
+  rowsLocal5.push("toda autorização existente veio de uma origem elegível (respondi:/campanha:/automacao:/retomada_manual)");
 
-  const { rows: antigos } = await ctx.pool.query(
+  const { rows: old } = await ctx.pool.query(
     `select ct.id, ct.created_at, ct.ai_authorized_at, ct.force_human,
             cv.assignee_kind, cv.bot_silenced_until
        from contacts ct
@@ -530,71 +530,67 @@ export async function checkDenyByDefault(ctx: CtxAtivacao): Promise<Resultado> {
       limit 8`,
     [ctx.organizationId, ctx.channelSessionId],
   );
-  let todosNegados = true;
-  for (const r of antigos) {
-    const d = decidirElegibilidade(estado(r, parDepois, ctx.ttlMs, agora));
-    if (d.permite) todosNegados = false;
-    linhas.push(
+  let allDenied = true;
+  for (const r of old) {
+    const d = decidirElegibilidade(state(r, pairAfterLocal, ctx.ttlMs, nowLocal3));
+    if (d.permite) allDenied = false;
+    rowsLocal5.push(
       `  contato ${r.id as string} (desde ${new Date(r.created_at as string).toISOString().slice(0, 10)}) → ` +
         `${d.permite ? "❌ AUTORIZADO?!" : "não autorizado"} (${d.motivo})`,
     );
   }
-  if (antigos.length === 0) linhas.push("  (nenhum contato antigo sem autorização neste canal para amostrar)");
-  if (!todosNegados) {
-    return { status: "FAIL", detalhe: "um contato antigo/sem-origem seria atendido pela IA em modo allowlist — a regra está furada", linhas };
+  if (old.length === 0) rowsLocal5.push("  (nenhum contato antigo sem autorização neste canal para amostrar)");
+  if (!allDenied) {
+    return { status: "FAIL", detalhe: "um contato antigo/sem-origem seria atendido pela IA em modo allowlist — a regra está furada", linhas: rowsLocal5 };
   }
 
-  const simNova = decidirElegibilidade(estado(linhaSimulada(null), parDepois, ctx.ttlMs, agora));
-  const simExpirada = decidirElegibilidade(
-    estado(
-      linhaSimulada(new Date(agora.getTime() - ctx.ttlMs - 86_400_000).toISOString()),
-      parDepois,
+  const yesNew = decidirElegibilidade(state(rowSimulated(null), pairAfterLocal, ctx.ttlMs, nowLocal3));
+  const yesExpired = decidirElegibilidade(
+    state(
+      rowSimulated(new Date(nowLocal3.getTime() - ctx.ttlMs - 86_400_000).toISOString()),
+      pairAfterLocal,
       ctx.ttlMs,
-      agora,
+      nowLocal3,
     ),
   );
-  linhas.push(
-    `  simulação "mensagem nova, contato nunca autorizado" → ${simNova.permite ? "❌" : "não responde"} (${simNova.motivo})`,
-    `  simulação "autorização mais velha que o TTL (${Math.round(ctx.ttlMs / 86_400_000)}d)" → ${simExpirada.permite ? "❌" : "não responde"} (${simExpirada.motivo})`,
+  rowsLocal5.push(
+    `  simulação "mensagem nova, contato nunca autorizado" → ${yesNew.permite ? "❌" : "não responde"} (${yesNew.motivo})`,
+    `  simulação "autorização mais velha que o TTL (${Math.round(ctx.ttlMs / 86_400_000)}d)" → ${yesExpired.permite ? "❌" : "não responde"} (${yesExpired.motivo})`,
   );
-  if (simNova.permite || simExpirada.permite) {
-    return { status: "FAIL", detalhe: "a regra pura autorizou um caso que não deveria", linhas };
+  if (yesNew.permite || yesExpired.permite) {
+    return { status: "FAIL", detalhe: "a regra pura autorizou um caso que não deveria", linhas: rowsLocal5 };
   }
-  return { status: "PASS", detalhe: "histórico, contato antigo, conversa anterior e submissão vencida NÃO autorizam", linhas };
+  return { status: "PASS", detalhe: "histórico, contato antigo, conversa anterior e submissão vencida NÃO autorizam", linhas: rowsLocal5 };
 }
 
-/**
- * O veredito que o MOTOR dará DEPOIS do `--apply` — para um contato com
- * autorização por origem dentro do prazo e para um sem autorização nenhuma.
- */
 export function vereditoDepoisDoGate(
   ctx: CtxAtivacao,
-  agora: Date = new Date(),
+  nowLocal4: Date = new Date(),
 ): {
   par: { ai_gate: unknown; ai_gate_mode: unknown };
   comOrigem: DecisaoDeElegibilidade;
   semOrigem: DecisaoDeElegibilidade;
 } {
-  const par = parDepoisDoApply(ctx);
+  const pairLocal = pairAfterOfApply(ctx);
   return {
-    par,
-    comOrigem: decidirElegibilidade(estado(linhaSimulada(agora.toISOString()), par, ctx.ttlMs, agora)),
-    semOrigem: decidirElegibilidade(estado(linhaSimulada(null), par, ctx.ttlMs, agora)),
+    par: pairLocal,
+    comOrigem: decidirElegibilidade(state(rowSimulated(nowLocal4.toISOString()), pairLocal, ctx.ttlMs, nowLocal4)),
+    semOrigem: decidirElegibilidade(state(rowSimulated(null), pairLocal, ctx.ttlMs, nowLocal4)),
   };
 }
 
 export function checkPlanoDeEscrita(ctx: CtxAtivacao): Resultado {
-  const gateAtual = lerModoDoGate(ctx.channelMetadata.ai_gate);
-  const acessoAtual = lerModoDeAcessoDaIa(ctx.channelMetadata);
-  const marcadorAtual = ctx.channelMetadata.ai_gate_mode ?? null;
-  // O no-op é o gate já no alvo SEM o marcador de teste vencido.
-  const marcadorVencido = marcadorAtual === "pre_go_live";
-  const coerente = gateAtual === ctx.alvoModo && !marcadorVencido;
-  const veredito = vereditoDepoisDoGate(ctx);
-  const linhas = [
+  const gateCurrent = lerModoDoGate(ctx.channelMetadata.ai_gate);
+  const accessCurrent = lerModoDeAcessoDaIa(ctx.channelMetadata);
+  const markerCurrent = ctx.channelMetadata.ai_gate_mode ?? null;
+
+  const markerExpired = markerCurrent === "pre_go_live";
+  const consistent = gateCurrent === ctx.alvoModo && !markerExpired;
+  const verdict = vereditoDepoisDoGate(ctx);
+  const rowsLocal6 = [
     `ALVO: ${ctx.alvoModo === "allowlist" ? "LIGAR (allowlist)" : "DESLIGAR (open)"} o gate do canal ${ctx.channelSessionId}`,
-    `estado atual: ai_gate = ${JSON.stringify(ctx.channelMetadata.ai_gate ?? null)} (${gateAtual}) · ` +
-      `ai_gate_mode = ${JSON.stringify(marcadorAtual)} (${acessoAtual})`,
+    `estado atual: ai_gate = ${JSON.stringify(ctx.channelMetadata.ai_gate ?? null)} (${gateCurrent}) · ` +
+      `ai_gate_mode = ${JSON.stringify(markerCurrent)} (${accessCurrent})`,
     "",
     "ÚNICA escrita que o --apply faz — os DOIS campos do gate, na mesma instrução:",
     `  update channel_sessions`,
@@ -605,38 +601,38 @@ export function checkPlanoDeEscrita(ctx: CtxAtivacao): Resultado {
     "",
     "NÃO escreve em: contacts (ZERO autorização em massa), conversations, ai_agents, organizations.",
     "",
-    `efeito no motor: contato com autorização de origem válida → ${veredito.comOrigem.permite ? "responde" : "não responde"} ` +
-      `(${veredito.comOrigem.motivo}); contato sem origem → ${veredito.semOrigem.permite ? "responde" : "não responde"} ` +
-      `(${veredito.semOrigem.motivo})`,
+    `efeito no motor: contato com autorização de origem válida → ${verdict.comOrigem.permite ? "responde" : "não responde"} ` +
+      `(${verdict.comOrigem.motivo}); contato sem origem → ${verdict.semOrigem.permite ? "responde" : "não responde"} ` +
+      `(${verdict.semOrigem.motivo})`,
   ];
-  // O sinal é o MARCADOR, não só a leitura derivada: com `ai_gate` já em 'open'
-  // (porta aberta ao público), a leitura do modo de acesso engole o …
-  if ((marcadorAtual === "pre_go_live" || acessoAtual === "pre_go_live") && ctx.alvoModo === "allowlist") {
-    linhas.push(
+
+
+  if ((markerCurrent === "pre_go_live" || accessCurrent === "pre_go_live") && ctx.alvoModo === "allowlist") {
+    rowsLocal6.push(
       "⚠ o canal SAI do pré-go-live: a lista de testadores deixa de limitar as respostas e passa a valer a autorização por origem",
     );
   }
-  if (coerente) {
-    return { status: "WARN", detalhe: `o gate JÁ está coerente em '${ctx.alvoModo}' — o --apply seria no-op`, linhas };
+  if (consistent) {
+    return { status: "WARN", detalhe: `o gate JÁ está coerente em '${ctx.alvoModo}' — o --apply seria no-op`, linhas: rowsLocal6 };
   }
-  if (gateAtual === ctx.alvoModo) {
+  if (gateCurrent === ctx.alvoModo) {
     return {
       status: "INFO",
-      detalhe: `o gate já está em '${ctx.alvoModo}', mas o marcador ainda diz ${JSON.stringify(marcadorAtual)} — o --apply alinha os dois campos`,
-      linhas,
+      detalhe: `o gate já está em '${ctx.alvoModo}', mas o marcador ainda diz ${JSON.stringify(markerCurrent)} — o --apply alinha os dois campos`,
+      linhas: rowsLocal6,
     };
   }
-  // O marcador vencido sozinho já é motivo para o operador ser avisado:
-  if (marcadorAtual === "pre_go_live") {
+
+  if (markerCurrent === "pre_go_live") {
     return {
       status: "INFO",
       detalhe:
-        `transição ${gateAtual} → ${ctx.alvoModo} nos dois campos do gate — o marcador ainda diz ` +
-        `${JSON.stringify(marcadorAtual)}: o --apply alinha os dois`,
-      linhas,
+        `transição ${gateCurrent} → ${ctx.alvoModo} nos dois campos do gate — o marcador ainda diz ` +
+        `${JSON.stringify(markerCurrent)}: o --apply alinha os dois`,
+      linhas: rowsLocal6,
     };
   }
-  return { status: "INFO", detalhe: `transição ${gateAtual} → ${ctx.alvoModo} nos dois campos do gate`, linhas };
+  return { status: "INFO", detalhe: `transição ${gateCurrent} → ${ctx.alvoModo} nos dois campos do gate`, linhas: rowsLocal6 };
 }
 
 // A lista ordenada

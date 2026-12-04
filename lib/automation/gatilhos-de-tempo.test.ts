@@ -13,11 +13,11 @@ import {
   naoDisparadosTemporais,
 } from "./gatilhos-de-tempo";
 
-const AGORA = new Date("2026-09-25T12:00:00.000Z");
-const dias = (n: number) => new Date(AGORA.getTime() - n * 86_400_000).toISOString();
+const NOW = new Date("2026-09-25T12:00:00.000Z");
+const days = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
 
-describe("a configuração dos dois gatilhos", () => {
-  it("lê silêncio completo e aplica os padrões", () => {
+describe("configuration of both triggers", () => {
+  it("reads full silence configuration and applies defaults", () => {
     expect(configDoSilencio({ dias: 7, direcao: "da_equipe" })).toEqual({
       dias: 7,
       direcao: "da_equipe",
@@ -26,21 +26,21 @@ describe("a configuração dos dois gatilhos", () => {
     });
   });
 
-  it("aceita as três direções e recusa qualquer outra", () => {
-    for (const direcao of DIRECOES_DO_SILENCIO) {
-      expect(configDoSilencio({ dias: 3, direcao })?.direcao).toBe(direcao);
+  it("accepts all three directions and rejects any other", () => {
+    for (const direction of DIRECOES_DO_SILENCIO) {
+      expect(configDoSilencio({ dias: 3, direcao: direction })?.direcao).toBe(direction);
     }
     expect(configDoSilencio({ dias: 3, direcao: "do_cliente_e_outros" })).toBeNull();
   });
 
-  it("recusa linha torta em vez de estourar — a varredura roda para todas as orgs", () => {
+  it("rejects malformed rows without crashing the cross-organization scan", () => {
     expect(configDoSilencio(null)).toBeNull();
     expect(configDoSilencio({})).toBeNull();
     expect(configDoSilencio({ dias: 0, direcao: "qualquer" })).toBeNull();
     expect(configDoSilencio({ dias: 7.5, direcao: "qualquer" })).toBeNull();
     expect(configDaEtapaParada({ dias: 30.5 })).toBeNull();
-    // Funil em branco NÃO é linha torta: é "todos os funis" (`null`), que é o
-    // que a varredura usa para não recortar.
+
+
     expect(configDaEtapaParada({ dias: 30, pipeline_id: " " })?.pipeline_id).toBeNull();
     expect(configDaEtapaParada({ dias: 30, pipeline_id: "p1", proteger_pela_agenda: true })).toEqual({
       dias: 30,
@@ -50,69 +50,69 @@ describe("a configuração dos dois gatilhos", () => {
     });
   });
 
-  it("os nomes dos gatilhos são os que a varredura e a tela usam", () => {
+  it("trigger names match those used by the scan and screen", () => {
     expect(GATILHO_SILENCIO).toBe("lead.silent_for");
     expect(GATILHO_ETAPA_PARADA).toBe("lead.stage_stale");
   });
 
-  it("cada direção aponta para a coluna certa de conversations", () => {
+  it("each direction maps to the correct conversations column", () => {
     expect(colunaDaDirecao("da_equipe")).toBe("last_outbound_at");
     expect(colunaDaDirecao("do_cliente")).toBe("last_inbound_at");
     expect(colunaDaDirecao("qualquer")).toBe("last_message_at");
   });
 });
 
-describe("a âncora do silêncio — quando o relógio zera", () => {
-  it("cumpre N dias a partir da ÚLTIMA mensagem da direção", () => {
-    expect(ancoraDoSilencio(dias(7), dias(30), AGORA, 7)).toBe(dias(7));
-    expect(ancoraDoSilencio(dias(6.9), dias(30), AGORA, 7)).toBeNull();
+describe("silence anchor — when the clock resets", () => {
+  it("reaches N days from the direction's LAST message", () => {
+    expect(ancoraDoSilencio(days(7), days(30), NOW, 7)).toBe(days(7));
+    expect(ancoraDoSilencio(days(6.9), days(30), NOW, 7)).toBeNull();
   });
 
-  it("contato que nunca falou conta do NASCIMENTO do negócio", () => {
-    expect(ancoraDoSilencio(null, dias(8), AGORA, 7)).toBe(dias(8));
-    // Lead de ontem sem mensagem não é lead parado há 7 dias.
-    expect(ancoraDoSilencio(null, dias(1), AGORA, 7)).toBeNull();
-  });
-});
+  it("a contact who never spoke counts from deal CREATION", () => {
+    expect(ancoraDoSilencio(null, days(8), NOW, 7)).toBe(days(8));
 
-describe("a âncora da etapa parada", () => {
-  it("dispara quando o card não anda há N dias", () => {
-    expect(ancoraDaEtapa(dias(10), AGORA, 7)).toBe(dias(10));
-    expect(ancoraDaEtapa(dias(2), AGORA, 7)).toBeNull();
-  });
-
-  it("linha sem carimbo não vira disparo — espera o próximo carimbo", () => {
-    expect(ancoraDaEtapa(null, AGORA, 7)).toBeNull();
-    expect(ancoraDaEtapa("não é data", AGORA, 7)).toBeNull();
+    expect(ancoraDoSilencio(null, days(1), NOW, 7)).toBeNull();
   });
 });
 
-describe("a trava: uma vez por episódio, e o rearme quando a âncora muda", () => {
-  it("a mesma âncora não dispara duas vezes", () => {
-    const emitidos = new Set([chaveDeDisparoTemporal("r1", "l1", dias(7))]);
-    const candidatos = [{ leadId: "l1", ancora: dias(7) }];
-    expect(naoDisparadosTemporais(candidatos, emitidos, "r1")).toEqual([]);
+describe("stalled-stage anchor", () => {
+  it("triggers after the card stays in the same stage for N days", () => {
+    expect(ancoraDaEtapa(days(10), NOW, 7)).toBe(days(10));
+    expect(ancoraDaEtapa(days(2), NOW, 7)).toBeNull();
   });
 
-  it("mensagem nova muda a âncora: o mesmo par volta a ser elegível", () => {
-    // O lead falou ontem; o silêncio de 7 dias acabou de completar de novo.
-    const emitidos = new Set([chaveDeDisparoTemporal("r1", "l1", dias(30))]);
-    const candidatos = [{ leadId: "l1", ancora: dias(7) }];
-    expect(naoDisparadosTemporais(candidatos, emitidos, "r1")).toEqual(candidatos);
+  it("rows without timestamps do not trigger: wait for the next timestamp", () => {
+    expect(ancoraDaEtapa(null, NOW, 7)).toBeNull();
+    expect(ancoraDaEtapa("não é data", NOW, 7)).toBeNull();
+  });
+});
+
+describe("guard: once per episode, rearmed when the anchor changes", () => {
+  it("the same anchor never triggers twice", () => {
+    const issued = new Set([chaveDeDisparoTemporal("r1", "l1", days(7))]);
+    const candidates = [{ leadId: "l1", ancora: days(7) }];
+    expect(naoDisparadosTemporais(candidates, issued, "r1")).toEqual([]);
   });
 
-  it("a trava é POR REGRA: a irmã de N diferente não herda o disparo", () => {
-    const emitidos = new Set([chaveDeDisparoTemporal("r1", "l1", dias(7))]);
-    const candidatos = [{ leadId: "l1", ancora: dias(7) }];
-    expect(naoDisparadosTemporais(candidatos, emitidos, "r2")).toEqual(candidatos);
+  it("new messages change the anchor and make the pair eligible again", () => {
+
+    const issued = new Set([chaveDeDisparoTemporal("r1", "l1", days(30))]);
+    const candidates = [{ leadId: "l1", ancora: days(7) }];
+    expect(naoDisparadosTemporais(candidates, issued, "r1")).toEqual(candidates);
   });
 
-  it("o mesmo negócio em silêncio continua elegível para OUTRA regra", () => {
-    const emitidos = new Set([chaveDeDisparoTemporal("r1", "l1", dias(7))]);
-    const candidatos = [
-      { leadId: "l1", ancora: dias(7) },
-      { leadId: "l2", ancora: dias(9) },
+  it("guard is PER RULE: a sibling with a different N does not inherit the trigger", () => {
+    const issued = new Set([chaveDeDisparoTemporal("r1", "l1", days(7))]);
+    const candidates = [{ leadId: "l1", ancora: days(7) }];
+    expect(naoDisparadosTemporais(candidates, issued, "r2")).toEqual(candidates);
+  });
+
+  it("the same silent deal remains eligible for ANOTHER rule", () => {
+    const issued = new Set([chaveDeDisparoTemporal("r1", "l1", days(7))]);
+    const candidates = [
+      { leadId: "l1", ancora: days(7) },
+      { leadId: "l2", ancora: days(9) },
     ];
-    expect(naoDisparadosTemporais(candidatos, emitidos, "r1").map((c) => c.leadId)).toEqual(["l2"]);
+    expect(naoDisparadosTemporais(candidates, issued, "r1").map((c) => c.leadId)).toEqual(["l2"]);
   });
 });

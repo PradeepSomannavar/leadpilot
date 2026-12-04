@@ -14,24 +14,24 @@ const ORG = CREDS.org_id as string;
 const RUN = randomUUID().slice(0, 8);
 const SLUG = `qa-assinatura-${RUN}`;
 
-async function medir(leadId: string, n: number): Promise<string> {
-  const resultados: (number | null)[] = [];
+async function measure(leadId: string, n: number): Promise<string> {
+  const results: (number | null)[] = [];
   for (let i = 0; i < n; i++) {
     const cli = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
-    let chegou: number | null = null;
+    let arrived: number | null = null;
     let t0 = 0;
-    const canal = cli.channel(`assinado-${RUN}-${i}-${Date.now() % 100000}`).on(
+    const channel = cli.channel(`assinado-${RUN}-${i}-${Date.now() % 100000}`).on(
       "postgres_changes",
       { event: "INSERT", schema: "public", table: "crm_lead_activities", filter: `lead_id=eq.${leadId}` },
       () => {
-        if (chegou === null) chegou = Date.now() - t0;
+        if (arrived === null) arrived = Date.now() - t0;
       },
     );
-    await new Promise<string>((r) => canal.subscribe((s) => r(s)));
+    await new Promise<string>((r) => channel.subscribe((s) => r(s)));
     await new Promise((r) => setTimeout(r, 2500));
-    const marca = `${RUN} assinado ${i}`;
+    const brand = `${RUN} assinado ${i}`;
     t0 = Date.now();
     const { error } = await admin.from("crm_lead_activities").insert({
       organization_id: ORG,
@@ -39,32 +39,32 @@ async function medir(leadId: string, n: number): Promise<string> {
       source_module: "qa",
       type: "note",
       actor_kind: "system",
-      reason: marca,
+      reason: brand,
       evidence: {},
       performed_at: new Date().toISOString(),
     } as never);
     if (error) throw new Error(`gatilho: ${error.code} ${error.message}`);
     await new Promise((r) => setTimeout(r, 7000));
-    await admin.from("crm_lead_activities").delete().eq("reason", marca);
+    await admin.from("crm_lead_activities").delete().eq("reason", brand);
     await cli.removeAllChannels();
-    resultados.push(chegou);
+    results.push(arrived);
   }
-  const ok = resultados.filter((r) => r !== null).length;
-  return `${ok}/${n}${ok > 0 ? ` (${resultados.filter((r): r is number => r !== null).join("ms, ")}ms)` : ""}`;
+  const ok = results.filter((r) => r !== null).length;
+  return `${ok}/${n}${ok > 0 ? ` (${results.filter((r): r is number => r !== null).join("ms, ")}ms)` : ""}`;
 }
 
 async function main(): Promise<void> {
   carimbar(["tests/prova-assinado-vs-nao.ts", "hooks/kanban/useBoard.ts"]);
 
-  // ---- pipeline FABRICADO: ninguém nunca assinou este --------------------
-  const { data: pipe, error: e1 } = await admin
+
+  const { data: pipe, error: and1 } = await admin
     .from("crm_pipelines")
     .insert({ organization_id: ORG, name: `QA Assinatura ${RUN}`, slug: SLUG, position: 98 } as never)
     .select("id")
     .single();
-  if (e1 || !pipe) throw new Error(`criar pipeline: ${e1?.message}`);
+  if (and1 || !pipe) throw new Error(`criar pipeline: ${and1?.message}`);
   const pipelineId = (pipe as { id: string }).id;
-  const { data: st, error: e2 } = await admin
+  const { data: st, error: and2 } = await admin
     .from("crm_stages")
     .insert({
       organization_id: ORG,
@@ -75,8 +75,8 @@ async function main(): Promise<void> {
     } as never)
     .select("id")
     .single();
-  if (e2 || !st) throw new Error(`criar estágio: ${e2?.message}`);
-  const { data: ld, error: e3 } = await admin
+  if (and2 || !st) throw new Error(`criar estágio: ${and2?.message}`);
+  const { data: ld, error: and3 } = await admin
     .from("crm_leads")
     .insert({
       organization_id: ORG,
@@ -88,13 +88,13 @@ async function main(): Promise<void> {
     } as never)
     .select("id")
     .single();
-  if (e3 || !ld) throw new Error(`criar lead: ${e3?.message}`);
+  if (and3 || !ld) throw new Error(`criar lead: ${and3?.message}`);
   const leadId = (ld as { id: string }).id;
   console.info(`[fabricado] pipeline ${pipelineId.slice(0, 8)} · lead ${leadId.slice(0, 8)}`);
 
   let browser: Browser | null = null;
   try {
-    const a = await medir(leadId, 3);
+    const a = await measure(leadId, 3);
     console.info(`  A · pipeline NUNCA assinado ................. ${a}`);
 
     browser = await chromium.launch();
@@ -103,20 +103,20 @@ async function main(): Promise<void> {
     await login(page, "manager");
     await page.goto(`${BASE}/app/pipelines/${pipelineId}`);
     await page.waitForTimeout(6000);
-    const assinou = await page.evaluate(() =>
+    const signed = await page.evaluate(() =>
       performance
         .getEntriesByType("resource")
         .some((r) => r.name.includes("realtime")),
     );
     const board = await page.locator("[data-rfd-droppable-id], [data-realtime-status]").count();
-    console.info(`     (board carregado: ${board} elemento(s) · tráfego de realtime na página: ${assinou})`);
+    console.info(`     (board carregado: ${board} elemento(s) · tráfego de realtime na página: ${signed})`);
 
-    const b = await medir(leadId, 3);
+    const b = await measure(leadId, 3);
     console.info(`  B · board ABERTO, assinatura viva ........... ${b}`);
 
     await browser.close();
     browser = null;
-    const c = await medir(leadId, 3);
+    const c = await measure(leadId, 3);
     console.info(`  C · navegador MORTO, sem despedida .......... ${c}`);
 
     const browserD = await chromium.launch();
@@ -124,27 +124,27 @@ async function main(): Promise<void> {
     const p0 = await ctxD.newPage();
     p0.setDefaultTimeout(60_000);
     await login(p0, "manager");
-    const abas = [p0];
-    for (let i = 0; i < 7; i++) abas.push(await ctxD.newPage());
-    for (const ab of abas) {
+    const tabs = [p0];
+    for (let i = 0; i < 7; i++) tabs.push(await ctxD.newPage());
+    for (const ab of tabs) {
       await ab.goto(`${BASE}/app/pipelines/${pipelineId}`);
       await ab.waitForTimeout(1200);
     }
     await p0.waitForTimeout(4000);
     await browserD.close();
-    const d = await medir(leadId, 3);
+    const d = await measure(leadId, 3);
     console.info(`  D · OITO assinaturas órfãs de uma vez ....... ${d}`);
 
-    const so = (s: string): number => Number(s.split("/")[0]);
+    const only = (s: string): number => Number(s.split("/")[0]);
     console.info(
       `\n=== três leituras do MESMO lead, só o estado da assinatura muda ===\n` +
-        (so(a) > 0 && so(b) === 0
+        (only(a) > 0 && only(b) === 0
           ? "==> ASSINAR QUEBRA. O pipeline 35bf4ac9 está inocente: ele é só o que vive assinado.\n" +
             "    A raiz é o que o Realtime faz com uma assinatura registrada, e o conserto muda."
-          : so(a) > 0 && so(b) > 0 && so(c) === 0
+          : only(a) > 0 && only(b) > 0 && only(c) === 0
             ? "==> assinatura VIVA não quebra; assinante MORTO sem se despedir quebra. A raiz é a\n" +
               "    assinatura órfã, e o pipeline é só quem acumula órfãs."
-            : so(a) > 0 && so(b) > 0 && so(c) > 0
+            : only(a) > 0 && only(b) > 0 && only(c) > 0
               ? "==> assinar NÃO quebra, nem vivo nem órfão. A hipótese cai e 35bf4ac9 continua\n" +
                 "    sendo o alvo — com uma suspeita a menos, que é ganho."
               : "==> o pipeline fabricado já não entregava na fase A. Este aparato não mede nada\n" +

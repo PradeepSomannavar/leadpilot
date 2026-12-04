@@ -13,29 +13,29 @@ vi.mock("../zernio/credentials", () => ({ zernioBaseUrl: () => "https://zernio.t
 import { ressincronizarAssinaturaSocial } from "./store";
 
 const ORG = "org-1";
-const CONTA = "a".repeat(24);
+const ACCOUNT = "a".repeat(24);
 const TOKEN = "b".repeat(48);
-const CAMINHO = `/api/v1/webhooks/channel/${TOKEN}`;
-const ORIGEM_ATUAL = "https://novo.exemplo.com";
-const ORIGEM_ANTIGA = "https://antigo.exemplo.com";
+const PATH = `/api/v1/webhooks/channel/${TOKEN}`;
+const SOURCE_CURRENT = "https://novo.exemplo.com";
+const SOURCE_OLD = "https://antigo.exemplo.com";
 
 type Update = { patch: Record<string, unknown>; filters: Record<string, unknown> };
-function fakeDb(canais: Record<string, unknown>[], token: string = TOKEN) {
+function fakeDb(channels: Record<string, unknown>[], token: string = TOKEN) {
   const updates: Update[] = [];
   const db = {
-    from(tabela: string) {
+    from(table: string) {
       const filters: Record<string, unknown> = {};
       let patch: Record<string, unknown> | null = null;
-      let campos = "";
+      let fields = "";
       const q = {
-        select: (c?: string) => ((campos = c ?? ""), q),
+        select: (c?: string) => ((fields = c ?? ""), q),
         update: (p: Record<string, unknown>) => ((patch = p), q),
         eq: (k: string, v: unknown) => ((filters[k] = v), q),
         is: (k: string, v: unknown) => ((filters[k] = v), q),
         maybeSingle: async () => {
-          if (tabela === "channel_integrations")
+          if (table === "channel_integrations")
             return { data: { profile_id: "p", credential_encrypted: "x" }, error: null };
-          if (campos === "webhook_path_token")
+          if (fields === "webhook_path_token")
             return { data: { webhook_path_token: token }, error: null };
           return { data: null, error: null };
         },
@@ -45,7 +45,7 @@ function fakeDb(canais: Record<string, unknown>[], token: string = TOKEN) {
             resolve({ data: null, error: null });
             return;
           }
-          resolve({ data: tabela === "channel_sessions" ? canais : null, error: null });
+          resolve({ data: table === "channel_sessions" ? channels : null, error: null });
         },
       };
       return q;
@@ -54,33 +54,31 @@ function fakeDb(canais: Record<string, unknown>[], token: string = TOKEN) {
   return { db: db as never, updates };
 }
 
-const canal = {
+const channel = {
   id: "ch-1",
-  zernio_account_id: CONTA,
+  zernio_account_id: ACCOUNT,
   display_name: "Instagram · brand",
   status: "WORKING",
   metadata: { social_webhook_id: "wh-1" },
   updated_at: "2026-10-05T00:00:00Z",
 };
 
-type Assinatura = { _id: string; url: string; isActive: boolean };
-function provedor(
-  assinaturas: Assinatura[],
+type Subscription = { _id: string; url: string; isActive: boolean };
+function provider(
+  subscriptions: Subscription[],
   status: Record<string, number> = {},
-  { ignoraOCorpoDoPut = false, ignoraIsActive = false } = {},
+  { ignoraOCorpoDoPut: ignoresPutBody = false, ignoraIsActive: ignoresIsActive = false } = {},
 ) {
   h.fetch.mockImplementation(async (url: string, init: RequestInit) => {
     const key = `${init.method} ${String(url).replace("https://zernio.test/v1/", "")}`;
     if (status[key]) return new Response("{}", { status: status[key] });
     if (key === "GET webhooks/settings")
-      return new Response(JSON.stringify({ webhooks: assinaturas }));
-    if (key === "PUT webhooks/settings" && !ignoraOCorpoDoPut) {
-      // PUT parcial, como a documentação do provedor descreve: só o que veio no
-      // corpo muda.
-      const corpo = JSON.parse(init.body as string) as Partial<Assinatura> & { webhookId: string };
-      const alvo = assinaturas.find((w) => w._id === corpo.webhookId);
-      if (alvo && corpo.url !== undefined) alvo.url = corpo.url;
-      if (alvo && corpo.isActive !== undefined && !ignoraIsActive) alvo.isActive = corpo.isActive;
+      return new Response(JSON.stringify({ webhooks: subscriptions }));
+    if (key === "PUT webhooks/settings" && !ignoresPutBody) {
+      const bodyLocal = JSON.parse(init.body as string) as Partial<Subscription> & { webhookId: string };
+      const target = subscriptions.find((w) => w._id === bodyLocal.webhookId);
+      if (target && bodyLocal.url !== undefined) target.url = bodyLocal.url;
+      if (target && bodyLocal.isActive !== undefined && !ignoresIsActive) target.isActive = bodyLocal.isActive;
     }
     return new Response("{}", { status: 200 });
   });
@@ -99,111 +97,102 @@ beforeEach(() => {
   vi.stubGlobal("fetch", h.fetch);
 });
 
-it("origem antiga: regrava a URL com a atual e mantém o caminho, sem tocar o canal", async () => {
-  provedor([{ _id: "wh-1", url: `${ORIGEM_ANTIGA}${CAMINHO}`, isActive: true }]);
-  const { db, updates } = fakeDb([canal]);
+it("An old origin rewrites the URL using the current origin and preserves the path without touching the channel", async () => {
+  provider([{ _id: "wh-1", url: `${SOURCE_OLD}${PATH}`, isActive: true }]);
+  const { db, updates } = fakeDb([channel]);
 
-  const resultado = await ressincronizarAssinaturaSocial(db, ORG, CONTA, ORIGEM_ATUAL);
+  const result = await ressincronizarAssinaturaSocial(db, ORG, ACCOUNT, SOURCE_CURRENT);
 
-  // Sem `url`: o endereço carrega o token do caminho, e o resultado vai para
-  // a resposta HTTP e para a auditoria.
-  expect(resultado).toEqual({ channel_id: "ch-1", resynced: true });
-  // Grava pela id, mudando a URL e religando — segredo/eventos/nome não vão
-  // no corpo, e o PUT parcial do provedor os mantém.
+  expect(result).toEqual({ channel_id: "ch-1", resynced: true });
   expect(puts()).toEqual([
     {
       url: "webhooks/settings",
-      body: { webhookId: "wh-1", url: `${ORIGEM_ATUAL}${CAMINHO}`, isActive: true },
+      body: { webhookId: "wh-1", url: `${SOURCE_CURRENT}${PATH}`, isActive: true },
     },
   ]);
-  // Nada de canal novo nem de arquivamento: a linha de channel_sessions não é escrita.
   expect(updates).toHaveLength(0);
 });
 
-it("origem já atual: no-op — nenhum PUT no provedor", async () => {
-  provedor([{ _id: "wh-1", url: `${ORIGEM_ATUAL}${CAMINHO}`, isActive: true }]);
-  const { db, updates } = fakeDb([canal]);
+it("An already-current origin is a no-op without provider PUT", async () => {
+  provider([{ _id: "wh-1", url: `${SOURCE_CURRENT}${PATH}`, isActive: true }]);
+  const { db, updates } = fakeDb([channel]);
 
-  const resultado = await ressincronizarAssinaturaSocial(db, ORG, CONTA, ORIGEM_ATUAL);
+  const resultLocal = await ressincronizarAssinaturaSocial(db, ORG, ACCOUNT, SOURCE_CURRENT);
 
-  expect(resultado).toEqual({ channel_id: "ch-1", resynced: false });
+  expect(resultLocal).toEqual({ channel_id: "ch-1", resynced: false });
   expect(puts()).toEqual([]);
   expect(updates).toHaveLength(0);
 });
 
-it("assinatura de OUTRO token não casa: recusa, sem PUT", async () => {
-  provedor([
+it("A subscription for ANOTHER token does not match and rejects without PUT", async () => {
+  provider([
     {
       _id: "wh-outro",
-      url: `${ORIGEM_ANTIGA}/api/v1/webhooks/channel/${"c".repeat(48)}`,
+      url: `${SOURCE_OLD}/api/v1/webhooks/channel/${"c".repeat(48)}`,
       isActive: true,
     },
   ]);
-  const { db } = fakeDb([canal]);
+  const { db } = fakeDb([channel]);
 
-  await expect(ressincronizarAssinaturaSocial(db, ORG, CONTA, ORIGEM_ATUAL)).rejects.toThrow(
+  await expect(ressincronizarAssinaturaSocial(db, ORG, ACCOUNT, SOURCE_CURRENT)).rejects.toThrow(
     "There's no webhook subscription to resync.",
   );
   expect(puts()).toEqual([]);
 });
-
-it("provedor fora do ar no PUT: lança, para o chamador decidir", async () => {
-  provedor([{ _id: "wh-1", url: `${ORIGEM_ANTIGA}${CAMINHO}`, isActive: true }], {
+it("Provider PUT outage throws so the caller decides", async () => {
+  provider([{ _id: "wh-1", url: `${SOURCE_OLD}${PATH}`, isActive: true }], {
     "PUT webhooks/settings": 500,
   });
-  const { db } = fakeDb([canal]);
+  const { db } = fakeDb([channel]);
 
-  await expect(ressincronizarAssinaturaSocial(db, ORG, CONTA, ORIGEM_ATUAL)).rejects.toThrow(
+  await expect(ressincronizarAssinaturaSocial(db, ORG, ACCOUNT, SOURCE_CURRENT)).rejects.toThrow(
     "The provider didn't complete the operation (HTTP 500).",
   );
 });
 
-it("provedor responde 200 e ignora o corpo do PUT: não declara sucesso", async () => {
-  provedor(
-    [{ _id: "wh-1", url: `${ORIGEM_ANTIGA}${CAMINHO}`, isActive: true }],
+it("Provider 200 ignoring the PUT body does not declare success", async () => {
+  provider(
+    [{ _id: "wh-1", url: `${SOURCE_OLD}${PATH}`, isActive: true }],
     {},
     { ignoraOCorpoDoPut: true },
   );
-  const { db } = fakeDb([canal]);
+  const { db } = fakeDb([channel]);
 
-  await expect(ressincronizarAssinaturaSocial(db, ORG, CONTA, ORIGEM_ATUAL)).rejects.toThrow(
+  await expect(ressincronizarAssinaturaSocial(db, ORG, ACCOUNT, SOURCE_CURRENT)).rejects.toThrow(
     "The provider didn't confirm the new webhook address.",
   );
 });
 
-it("assinatura DESLIGADA no domínio antigo: a troca religa, e a releitura confere", async () => {
-  const assinaturas = [{ _id: "wh-1", url: `${ORIGEM_ANTIGA}${CAMINHO}`, isActive: false }];
-  provedor(assinaturas);
-  const { db } = fakeDb([canal]);
+it("A DISABLED subscription on the old domain is reenabled and verified by rereading", async () => {
+  const subscriptionsLocal = [{ _id: "wh-1", url: `${SOURCE_OLD}${PATH}`, isActive: false }];
+  provider(subscriptionsLocal);
+  const { db } = fakeDb([channel]);
 
-  const resultado = await ressincronizarAssinaturaSocial(db, ORG, CONTA, ORIGEM_ATUAL);
+  const resultLocal2 = await ressincronizarAssinaturaSocial(db, ORG, ACCOUNT, SOURCE_CURRENT);
 
-  expect(resultado).toEqual({ channel_id: "ch-1", resynced: true });
-  expect(assinaturas[0]).toEqual({ _id: "wh-1", url: `${ORIGEM_ATUAL}${CAMINHO}`, isActive: true });
+  expect(resultLocal2).toEqual({ channel_id: "ch-1", resynced: true });
+  expect(subscriptionsLocal[0]).toEqual({ _id: "wh-1", url: `${SOURCE_CURRENT}${PATH}`, isActive: true });
 });
 
-it("provedor troca a URL e deixa a assinatura desligada: não declara sucesso", async () => {
-  provedor(
-    [{ _id: "wh-1", url: `${ORIGEM_ANTIGA}${CAMINHO}`, isActive: false }],
+it("A provider changing the URL but leaving the subscription disabled does not declare success", async () => {
+  provider(
+    [{ _id: "wh-1", url: `${SOURCE_OLD}${PATH}`, isActive: false }],
     {},
     { ignoraIsActive: true },
   );
-  const { db } = fakeDb([canal]);
+  const { db } = fakeDb([channel]);
 
-  await expect(ressincronizarAssinaturaSocial(db, ORG, CONTA, ORIGEM_ATUAL)).rejects.toThrow(
+  await expect(ressincronizarAssinaturaSocial(db, ORG, ACCOUNT, SOURCE_CURRENT)).rejects.toThrow(
     "The provider didn't confirm the new webhook address.",
   );
 });
 
-it("desligada JÁ na origem atual: recusa com a frase do connect, sem PUT", async () => {
-  provedor([{ _id: "wh-1", url: `${ORIGEM_ATUAL}${CAMINHO}`, isActive: false }]);
-  const { db } = fakeDb([canal]);
+it("Already disabled on the current origin rejects with connect wording without PUT", async () => {
+  provider([{ _id: "wh-1", url: `${SOURCE_CURRENT}${PATH}`, isActive: false }]);
+  const { db } = fakeDb([channel]);
 
-  await expect(ressincronizarAssinaturaSocial(db, ORG, CONTA, ORIGEM_ATUAL)).rejects.toThrow(
+  await expect(ressincronizarAssinaturaSocial(db, ORG, ACCOUNT, SOURCE_CURRENT)).rejects.toThrow(
     "The webhook was deactivated by the provider. Reactivate it after fixing the failure.",
   );
   expect(puts()).toEqual([]);
 });
-
-// A tela mostra a mensagem do erro por `t(error)`: sem a entrada, quem usa a
-// interface em espanhol lê a recusa em português.

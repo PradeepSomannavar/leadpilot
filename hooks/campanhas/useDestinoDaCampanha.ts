@@ -1,8 +1,4 @@
 "use client";
-/**
- * As listas que a campanha precisa para dizer ONDE o card nasce e QUEM atende:
- * funis, etapas do funil escolhido, e agentes publicados.
- */
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
@@ -42,8 +38,6 @@ export function useEtapas(pipelineId: string | null) {
     queryKey: ["campanhas-etapas", pipelineId],
     queryFn: async () =>
       (await apiClient.get<{ data: EtapaDoFunil[] }>(`/api/v1/pipelines/${pipelineId}/stages`)).data,
-    // Sem funil escolhido não há etapa possível — e pedir `/pipelines/null/stages`
-    // seria um 404 por construção.
     enabled: !!pipelineId,
     staleTime: 60_000,
   });
@@ -54,8 +48,6 @@ export function useAgentesPublicados() {
     queryKey: ["campanhas-agentes"],
     queryFn: async () => {
       const r = await apiClient.get<{ data: AgenteDisponivel[] }>("/api/v1/ai/agents");
-      // Só agente PUBLICADO pode atender: um rascunho escolhido aqui viraria
-      // silêncio na conversa, e o operador não teria como saber por quê.
       return (r.data ?? []).filter((a) => !!a.published_version_id && !a.archived_at);
     },
     staleTime: 60_000,

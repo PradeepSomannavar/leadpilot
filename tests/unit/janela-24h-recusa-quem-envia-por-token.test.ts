@@ -22,21 +22,21 @@ const ORG = "11111111-1111-4111-8111-111111111111";
 const CONV = "22222222-2222-4222-8222-222222222222";
 const CONTACT = "33333333-3333-4333-8333-333333333333";
 const SESSION = "44444444-4444-4444-8444-444444444444";
-const TELEFONE = "+5531999998888";
+const PHONE = "+5531999998888";
 const TOKEN_ID = "77777777-7777-4777-8777-777777777777";
 
 const token = deriveActor(["mcp:write"], TOKEN_ID);
-const horasAtras = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+const hoursBehind = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 
-/** O ator é o da integração: o gate existe PARA ESTE caso. */
+
 const ctxToken: HandlerCtx = { organization_id: ORG, actor: token, requestId: "req-1614" };
-const ctxTela: HandlerCtx = {
+const ctxScreen: HandlerCtx = {
   organization_id: ORG,
   actor: { type: "user", id: "55555555-5555-4555-8555-555555555555" },
   requestId: "req-tela",
 };
 
-function conversa(opts: { provider?: string; lastInboundAt?: string | null } = {}) {
+function conversation(opts: { provider?: string; lastInboundAt?: string | null } = {}) {
   return {
     id: CONV,
     organization_id: ORG,
@@ -47,7 +47,7 @@ function conversa(opts: { provider?: string; lastInboundAt?: string | null } = {
     bot_silenced_until: null,
     provider_conversation_id: null,
     last_inbound_at: opts.lastInboundAt === undefined ? null : opts.lastInboundAt,
-    contacts: { phone_number: TELEFONE, wa_identity: null, wa_lid: null, is_blocked: false },
+    contacts: { phone_number: PHONE, wa_identity: null, wa_lid: null, is_blocked: false },
     channel_sessions: {
       id: SESSION,
       organization_id: ORG,
@@ -59,11 +59,11 @@ function conversa(opts: { provider?: string; lastInboundAt?: string | null } = {
   };
 }
 
-function texto(): SendMessageInput {
+function text(): SendMessageInput {
   return { conversation_id: CONV, type: "text", body: "oi" } as SendMessageInput;
 }
 
-function metaAceita() {
+function goalAccept() {
   vi.stubEnv("META_PHONE_NUMBER_ID", "1103328999528818");
   vi.stubEnv("META_SYSTEM_USER_TOKEN", "tok");
   vi.stubGlobal(
@@ -81,23 +81,23 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("envio por token respeita a janela de 24h", () => {
-  it("texto livre fora da janela: 422 janela_fechada, com o detalhe, e NADA é gravado", async () => {
-    const ultima = horasAtras(30);
+describe("token sending respects the 24h window", () => {
+  it("free text outside the window: 422 closed_window, with the detail, and NOTHING is recorded", async () => {
+    const last = hoursBehind(30);
     const { supabase, capturas } = criarDubleDoHandler({
-      conversation: conversa({ lastInboundAt: ultima }),
+      conversation: conversation({ lastInboundAt: last }),
     });
 
-    const erro = await sendMessageHandler(supabase, ctxToken, texto()).catch((e) => e);
+    const error = await sendMessageHandler(supabase, ctxToken, text()).catch((e) => e);
 
-    expect(erro, "o envio não foi recusado — voltou 201 para a plataforma recusar depois").toBeInstanceOf(
+    expect(error, "o envio não foi recusado — voltou 201 para a plataforma recusar depois").toBeInstanceOf(
       ApiError,
     );
-    expect((erro as ApiError).status).toBe(422);
-    expect((erro as ApiError).code).toBe("janela_fechada");
-    expect((erro as ApiError).details).toMatchObject({
+    expect((error as ApiError).status).toBe(422);
+    expect((error as ApiError).code).toBe("janela_fechada");
+    expect((error as ApiError).details).toMatchObject({
       codigo: "janela_fechada",
-      ultima_mensagem_do_cliente: ultima,
+      ultima_mensagem_do_cliente: last,
       use: "template",
       codigo_plataforma: "131047",
     });
@@ -108,35 +108,35 @@ describe("envio por token respeita a janela de 24h", () => {
     expect(capturas.patches.messages, "nada foi marcado `sent`").toHaveLength(0);
   });
 
-  it("cliente que NUNCA escreveu também é recusado — a janela nunca abriu", async () => {
+  it("client who NEVER wrote is also rejected — the window never opened", async () => {
     const { supabase, capturas } = criarDubleDoHandler({
-      conversation: conversa({ lastInboundAt: null }),
+      conversation: conversation({ lastInboundAt: null }),
     });
 
-    const erro = await sendMessageHandler(supabase, ctxToken, texto()).catch((e) => e);
+    const error = await sendMessageHandler(supabase, ctxToken, text()).catch((e) => e);
 
-    expect(erro).toBeInstanceOf(ApiError);
-    expect((erro as ApiError).code).toBe("janela_fechada");
-    expect((erro as ApiError).details).toMatchObject({ ultima_mensagem_do_cliente: null });
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).code).toBe("janela_fechada");
+    expect((error as ApiError).details).toMatchObject({ ultima_mensagem_do_cliente: null });
     expect(capturas.inserts.messages).toHaveLength(0);
   });
 
-  it("dentro da janela, o texto livre segue aceitando como antes", async () => {
-    metaAceita();
+  it("inside the window, the free text continues to accept as before", async () => {
+    goalAccept();
     const { supabase, capturas } = criarDubleDoHandler({
-      conversation: conversa({ lastInboundAt: horasAtras(1) }),
+      conversation: conversation({ lastInboundAt: hoursBehind(1) }),
     });
 
-    const msg = await sendMessageHandler(supabase, ctxToken, texto());
+    const msg = await sendMessageHandler(supabase, ctxToken, text());
 
     expect(capturas.inserts.messages).toHaveLength(1);
     expect((msg as { status: string }).status).toBe("sent");
   });
 
-  it("modelo aprovado com a janela fechada continua saindo — é a saída que o 422 indica", async () => {
-    metaAceita();
+  it("approved model with the window closed continues to exit — this is the exit that 422 indicates", async () => {
+    goalAccept();
     const { supabase, capturas } = criarDubleDoHandler({
-      conversation: conversa({ lastInboundAt: horasAtras(48) }),
+      conversation: conversation({ lastInboundAt: hoursBehind(48) }),
       templateRow: {
         name: "pedido_confirmado",
         language: "pt_BR",
@@ -158,27 +158,27 @@ describe("envio por token respeita a janela de 24h", () => {
     expect((msg as { status: string }).status).toBe("sent");
   });
 
-  it("canal por QR, sem janela: nada muda (o texto segue sendo aceito)", async () => {
+  it("channel via QR, without window: nothing changes (the text continues to be accepted)", async () => {
     const { supabase, capturas } = criarDubleDoHandler({
-      conversation: conversa({ provider: "waha", lastInboundAt: null }),
+      conversation: conversation({ provider: "waha", lastInboundAt: null }),
     });
 
-    const msg = await sendMessageHandler(supabase, ctxToken, texto());
+    const msg = await sendMessageHandler(supabase, ctxToken, text());
 
     expect(capturas.inserts.messages).toHaveLength(1);
-    // Sem WAHA configurado ele nasce em fila — o desfecho de SEMPRE, o que
-    // prova que o gate novo não alcançou o canal sem restrição.
+
+
     expect((msg as { status: string }).status).toBe("failed");
   });
 
-  it("quem digita na tela não passa por aqui: a tela já barre o composer", async () => {
-    // Escopo da #1614: quem integra por token. O operador é barrado no cliente
-    // com a MESMA régua (estadoDaJanela), então o contrato dele não muda.
+  it("whoever types on the screen doesn't go through here: the screen already blocks the composer", async () => {
+
+
     const { supabase, capturas } = criarDubleDoHandler({
-      conversation: conversa({ lastInboundAt: horasAtras(30) }),
+      conversation: conversation({ lastInboundAt: hoursBehind(30) }),
     });
 
-    const msg = await sendMessageHandler(supabase, ctxTela, texto());
+    const msg = await sendMessageHandler(supabase, ctxScreen, text());
 
     expect(capturas.inserts.messages).toHaveLength(1);
     expect((msg as { status: string }).status).not.toBe("failed");

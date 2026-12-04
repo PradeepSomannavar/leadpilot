@@ -11,94 +11,94 @@ import {
   ENTIDADES_DO_CATALOGO,
 } from "./catalogo";
 
-describe("conta", () => {
-  it("nasce em caixa e sem saldo quando não se diz nada — e SEM moeda", () => {
+describe("account", () => {
+  it("defaults to cash with no balance or currency", () => {
     const r = contaSchema.parse({ name: "Cash" });
     expect(r).toMatchObject({ kind: "cash", opening_balance_cents: 0 });
     expect(r).not.toHaveProperty("currency");
   });
 
-  it("descarta a moeda que vier no corpo", () => {
+  it("discards body-provided currency", () => {
     expect(contaSchema.parse({ name: "Cash", currency: "EUR" })).not.toHaveProperty("currency");
   });
 
-  it("aceita saldo inicial NEGATIVO — e isso é deliberado", () => {
-    // Cheque especial e fatura aberta existem. Recusar obrigaria a mentir.
+  it("deliberately accepts NEGATIVE opening balances", () => {
+
     expect(contaSchema.parse({ name: "Bank", opening_balance_cents: -150000 })
       .opening_balance_cents).toBe(-150000);
   });
 
-  it("recusa tipo de conta inventado", () => {
+  it("rejects invented account types", () => {
     expect(contaSchema.safeParse({ name: "X", kind: "cripto" }).success).toBe(false);
   });
 
-  it("recusa nome de uma letra", () => {
+  it("rejects one-letter names", () => {
     expect(contaSchema.safeParse({ name: "C" }).success).toBe(false);
   });
 });
 
-describe("forma de pagamento", () => {
-  it("pode nascer SEM conta — o catálogo se monta antes de o banco abrir", () => {
-    // Recusar aqui impediria cadastrar "Pix" antes de decidir onde ele cai. A
-    // checagem que importa é a da FINALIZAÇÃO da comanda, não a do cadastro.
+describe("payment method", () => {
+  it("may exist WITHOUT account before bank setup", () => {
+
+
     expect(formaDePagamentoSchema.safeParse({ name: "Pix" }).success).toBe(true);
     expect(formaDePagamentoSchema.safeParse({ name: "Pix", account_id: null }).success).toBe(true);
   });
 
-  it("recusa conta que não é uuid", () => {
+  it("rejects non-UUID account ids", () => {
     expect(formaDePagamentoSchema.safeParse({ name: "Pix", account_id: "a-conta" }).success).toBe(
       false,
     );
   });
 });
 
-describe("plano de contas", () => {
-  it("EXIGE direção — sem default", () => {
+describe("chart of accounts", () => {
+  it("REQUIRES direction without default", () => {
     expect(planoDeContaSchema.safeParse({ name: "Serviços" }).success).toBe(false);
     expect(planoDeContaSchema.safeParse({ name: "Serviços", direction: "in" }).success).toBe(true);
     expect(planoDeContaSchema.safeParse({ name: "Commission", direction: "out" }).success).toBe(true);
   });
 
-  it("recusa direção fora do vocabulário", () => {
+  it("rejects unknown directions", () => {
     expect(planoDeContaSchema.safeParse({ name: "X", direction: "debito" }).success).toBe(false);
   });
 });
 
-describe("o mapa de entidades", () => {
-  it("toda entidade tem schema, colunas e tabela", () => {
-    for (const chave of Object.keys(ENTIDADES_DO_CATALOGO)) {
-      const k = chave as keyof typeof ENTIDADES_DO_CATALOGO;
-      expect(SCHEMA_POR_ENTIDADE[k], chave).toBeTruthy();
-      expect(COLUNAS_POR_ENTIDADE[k], chave).toContain("id");
-      expect(COLUNAS_POR_ENTIDADE[k], chave).toContain("is_active");
+describe("entity mapping", () => {
+  it("every entity has schema, columns and table", () => {
+    for (const key of Object.keys(ENTIDADES_DO_CATALOGO)) {
+      const k = key as keyof typeof ENTIDADES_DO_CATALOGO;
+      expect(SCHEMA_POR_ENTIDADE[k], key).toBeTruthy();
+      expect(COLUNAS_POR_ENTIDADE[k], key).toContain("id");
+      expect(COLUNAS_POR_ENTIDADE[k], key).toContain("is_active");
     }
   });
 
-  it("a recorrência devolve a moeda — sem ela, a tela escreve o valor numa moeda fixa (#1531)", () => {
-    // `recurring_entries.currency` existe desde que a tabela nasceu; o que
-    // faltava era a coluna sair na resposta, e a tela caía em "BRL" fixo.
+  it("recurrence returns currency to avoid fixed-currency UI amounts (#1531)", () => {
+
+
     expect(COLUNAS_POR_ENTIDADE.recorrencias.split(", ")).toContain("currency");
   });
 
-  it("o guarda do path recusa nome de tabela cru", () => {
-    // O path aceita `contas`, nunca `financial_accounts`: vocabulário de banco
-    // na URL vaza o schema e amarra a API à tabela.
+  it("path guard rejects raw table names", () => {
+
+
     expect(ehEntidadeDoCatalogo("contas")).toBe(true);
     expect(ehEntidadeDoCatalogo("financial_accounts")).toBe(false);
     expect(ehEntidadeDoCatalogo("../../etc")).toBe(false);
   });
 });
 
-describe("a edição (PATCH) — lerAlteracao", () => {
-  it("toda entidade lê um corpo parcial sem lançar, e devolve SÓ a chave que veio", () => {
-    for (const chave of Object.keys(ENTIDADES_DO_CATALOGO)) {
-      const k = chave as keyof typeof ENTIDADES_DO_CATALOGO;
+describe("PATCH editing — lerAlteracao", () => {
+  it("every entity accepts partial bodies and returns ONLY provided keys", () => {
+    for (const keyLocal of Object.keys(ENTIDADES_DO_CATALOGO)) {
+      const k = keyLocal as keyof typeof ENTIDADES_DO_CATALOGO;
       const r = lerAlteracao(k, { name: "New name" });
-      expect(r, chave).toEqual({ ok: true, campos: { name: "New name" } });
+      expect(r, keyLocal).toEqual({ ok: true, campos: { name: "New name" } });
     }
   });
 
-  it("regra de comissão: os dois alvos nulos são recusados; um só fica com o CHECK do banco", () => {
+  it("commission rules reject two null targets; single targets retain database CHECK", () => {
     expect(
       lerAlteracao("regras_de_comissao", { attendant_user_id: null, event_type_id: null }),
     ).toEqual({ ok: false, mensagem: "Choose at least one person or one service." });
@@ -109,7 +109,7 @@ describe("a edição (PATCH) — lerAlteracao", () => {
     });
   });
 
-  it("a validação da criação vale na edição", () => {
+  it("creation validation also applies to editing", () => {
     expect(lerAlteracao("contas", { name: "C" }).ok).toBe(false);
     expect(lerAlteracao("planos_de_conta", { direction: "debito" }).ok).toBe(false);
   });

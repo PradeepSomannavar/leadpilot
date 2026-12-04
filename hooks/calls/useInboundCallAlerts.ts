@@ -10,7 +10,6 @@ import { entregarAviso } from "@/lib/notifications/deliver";
 import { canalLigado } from "@/lib/notifications/prefs";
 import { createClient } from "@/lib/supabase/browser";
 
-/** postgres_changes entrega `{ new }`; alguns mocks aninham em `payload`. */
 function rowFromRealtime(payload: unknown): Record<string, unknown> | null {
   if (!payload || typeof payload !== "object") return null;
   const p = payload as { tipo?: unknown; new?: unknown; record?: unknown; payload?: { new?: unknown } };
@@ -20,10 +19,6 @@ function rowFromRealtime(payload: unknown): Record<string, unknown> | null {
   return raw as Record<string, unknown>;
 }
 
-/**
- * A recusada de bloqueado NÃO toca aviso: linha `ended`
- * com `end_reason === "contact_blocked"` não dispara `entregarAviso`. …
- */
 export function deveAvisarChamadaEntrante(row: Record<string, unknown>): boolean {
   if (row.provider !== "sip") return false;
   if (row.direction !== "inbound") return false;
@@ -31,7 +26,6 @@ export function deveAvisarChamadaEntrante(row: Record<string, unknown>): boolean
   return true;
 }
 
-/** Nome de verdade, ou null quando rotuloDoContato só teria pra oferecer o próprio número/"Sem nome". */
 async function callerName(contactId: string | null, fromNumber: string): Promise<string | null> {
   if (!contactId) return null;
   const supabase = createClient();
@@ -41,18 +35,14 @@ async function callerName(contactId: string | null, fromNumber: string): Promise
     .eq("id", contactId)
     .maybeSingle();
   const row = data as { display_name?: string | null; name?: string | null } | null;
-  const rotulo = rotuloDoContato({ display_name: row?.display_name, name: row?.name, phone_number: fromNumber });
-  if (rotulo === SEM_NOME || rotulo === phoneForDisplay(fromNumber)) return null;
-  return rotulo;
+  const label = rotuloDoContato({ display_name: row?.display_name, name: row?.name, phone_number: fromNumber });
+  if (label === SEM_NOME || label === phoneForDisplay(fromNumber)) return null;
+  return label;
 }
 
-/**
- * Identificador de ligações — ao vivo. Sem ponte de áudio pro navegador do
- * atendente ainda (ver docstring de app/api/v1/calls/route.ts), então isto é …
- */
 export function useInboundCallAlerts(): void {
   const orgId = useActiveOrg()?.orgId ?? null;
-  const podeVer = usePermission("calls.view");
+  const canSee = usePermission("calls.view");
 
   const onChange = useCallback((payload: unknown) => {
     const row = rowFromRealtime(payload);
@@ -89,6 +79,6 @@ export function useInboundCallAlerts(): void {
         }
       : undefined,
     onChange,
-    enabled: !!orgId && podeVer,
+    enabled: !!orgId && canSee,
   });
 }

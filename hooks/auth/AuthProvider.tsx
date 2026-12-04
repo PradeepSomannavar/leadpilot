@@ -42,8 +42,6 @@ export function AuthProvider({
     return resetRealtimeAuthentication;
   }, [user.id, activeOrg?.orgId, user.support?.id, user.support?.access_mode]);
 
-  // A organização que ESTA aba acha que é — a mesma das props, fixas durante a
-  // vida do documento.
   useEffect(() => {
     definirOrgDaAba(
       activeOrg ? { orgId: activeOrg.orgId, nome: activeOrg.name, idioma: user.idioma } : null,
@@ -51,7 +49,6 @@ export function AuthProvider({
     return () => definirOrgDaAba(null);
   }, [activeOrg, user.idioma]);
 
-  // Revogação/scope no banco também derrubam o snapshot aberto de UI/realtime.
   useEffect(() => {
     if (!user.support) return;
     const expected = `${user.support.id}:${user.support.access_mode}:${user.support.status}`;
@@ -89,8 +86,6 @@ export function AuthProvider({
       refreshing,
       signOut: async () => {
         resetRealtimeAuthentication();
-        // Antes da action: o DELETE da inscrição precisa do cookie que ela
-        // apaga. `encerrarPushDesteAparelho` nunca lança, então não segura a saída.
         await encerrarPushDesteAparelho();
         const { signOut } = await import("@/app/actions/auth/signOut");
         await signOut();
@@ -118,15 +113,10 @@ export function useActiveOrg(): ActiveOrg | null {
   return useAuth().activeOrg;
 }
 
-/**
- * Os módulos opcionais ligados, para a tela decidir o que OFERECER. Não lança
- * fora do provider:
- */
 export function useModulosLigados(): readonly string[] {
   return useContext(Ctx)?.activeOrg?.modulos_ligados ?? [];
 }
 
-/** As capacidades da organização (`telefonia`, …), com o mesmo lado seguro de `useModulosLigados`. */
 export function useCapacidadesLigadas(): readonly string[] {
   return useContext(Ctx)?.activeOrg?.capacidades_ligadas ?? [];
 }
@@ -143,7 +133,6 @@ const ACTION_MIN_ROLE: Record<string, Role> = {
   "contact.create": "agent",
   "contact.update": "agent",
   "contact.delete": "manager",
-  // Pôr o contato na carteira de alguém: o piso da rota `[id]/carteira`.
   "contact.carteira": "manager",
   "pipeline.view": "viewer",
   "pipeline.create": "manager",
@@ -156,11 +145,7 @@ const ACTION_MIN_ROLE: Record<string, Role> = {
   "ai.automatico.view": "agent",
   "ai.inbox.view": "agent",
   "inbox.notes.view": "agent",
-  // O cartão da passagem, dentro da conversa. `agent` e não `viewer` porque é o
-  // piso que a policy de `passagens_de_atendimento` exige (migration 0291):
   "inbox.passagens.view": "agent",
-  // Quem participa da conversa (o cabeçalho do atendimento conjunto). `agent` e
-  // não `viewer` pelo mesmo motivo das notas e das passagens:
   "inbox.participantes.view": "agent",
   "message-templates.view": "agent",
   "ai.agents.view": "manager",
@@ -175,11 +160,7 @@ const ACTION_MIN_ROLE: Record<string, Role> = {
   "ai.credentials.view": "manager",
   "ai.credentials.write": "admin",
   "webhooks.manage": "manager",
-  // Mesmo mínimo de lib/navigation/catalogo.ts (destino /app/calls) e de
-  // requireRole("manager") em app/api/v1/calls/route.ts — a RLS de crm_calls …
   "calls.view": "manager",
-  // Chamada de voz (spec 18). `agent` porque ligar e atender é ato de
-  // atendimento, não de configuração — e porque é o piso que as rotas de …
   "voice.call": "agent",
 };
 
@@ -192,28 +173,16 @@ export function usePermission(action: string): boolean {
   return ROLE_RANK[activeOrg.role] >= ROLE_RANK[required];
 }
 
-/**
- * O país da organização ativa, SEM exigir o provider: telas que também
- * renderizam isoladas (testes, prévias) leem `null` — o Brasil, o padrão de …
- */
 export function usePaisDaOrgAtiva(): string | null {
   return useContext(Ctx)?.activeOrg?.country ?? null;
 }
 
-/**
- * O idioma padrão da organização ativa (`organizations.locale`, o que o
- * instalador grava), tolerante como o leitor de país:
- */
 export function useLocaleDaOrgAtiva(): string | null {
   const ctx = useContext(Ctx);
   const orgId = ctx?.activeOrg?.orgId;
   return ctx?.user.organizations?.find((m) => m.organization_id === orgId)?.locale ?? null;
 }
 
-/**
- * A moeda da organização ativa (`organizations.currency`) — a do campo
- * personalizado de moeda. Tolerante como o leitor de país:
- */
 export function useMoedaDaOrgAtiva(): string | null {
   return useContext(Ctx)?.activeOrg?.currency ?? null;
 }

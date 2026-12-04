@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 
 import { NAV_DESTINATIONS, NAV_GROUPS } from "@/lib/navigation/registry";
 
-const RAIZ = process.cwd();
-const BASE = path.join(RAIZ, "app", "app");
+const ROOT = process.cwd();
+const BASE = path.join(ROOT, "app", "app");
 
 const NAV_ALLOWLIST: Record<string, string> = {
   "/app": "redirect para /app/inbox — não é tela, é o ponto de entrada",
@@ -30,64 +30,64 @@ const NAV_ALLOWLIST: Record<string, string> = {
     "sub-fluxo de criação de proposta, alcançado pelo botão 'Nova proposta' em /app/proposals",
 };
 
-/** Deriva as rotas estáticas a partir dos arquivos de página que existem. */
-function rotasNoDisco(dir: string, prefixo = "/app"): string[] {
-  const rotas: string[] = [];
-  for (const entrada of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entrada.isFile() && entrada.name === "page.tsx") rotas.push(prefixo);
-    if (!entrada.isDirectory()) continue;
-    // `_components` e afins não são segmentos de rota; `[id]` é tela de detalhe,
-    // alcançada a partir de uma lista — nunca um item de menu.
-    if (entrada.name.startsWith("_") || entrada.name.startsWith("[")) continue;
-    rotas.push(...rotasNoDisco(path.join(dir, entrada.name), `${prefixo}/${entrada.name}`));
+
+function routesInDisk(dir: string, prefix = "/app"): string[] {
+  const routes: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isFile() && entry.name === "page.tsx") routes.push(prefix);
+    if (!entry.isDirectory()) continue;
+
+
+    if (entry.name.startsWith("_") || entry.name.startsWith("[")) continue;
+    routes.push(...routesInDisk(path.join(dir, entry.name), `${prefix}/${entry.name}`));
   }
-  return rotas;
+  return routes;
 }
 
-const ROTAS = rotasNoDisco(BASE).sort();
-const NO_REGISTRO = new Set(NAV_DESTINATIONS.map((d) => d.href));
+const ROUTES = routesInDisk(BASE).sort();
+const IN_RECORD = new Set(NAV_DESTINATIONS.map((d) => d.href));
 const HUBS = NAV_GROUPS.flatMap((g) => (g.hub ? [g.hub.href] : []));
 
-describe("completude da navegação", () => {
-  it("encontrou as rotas do app — se isto zerar, o resto do arquivo não prova nada", () => {
-    expect(ROTAS.length).toBeGreaterThan(20);
+describe("completeness of navigation", () => {
+  it("found the app's routes — if this resets, the rest of the file proves nothing", () => {
+    expect(ROUTES.length).toBeGreaterThan(20);
   });
 
-  it("toda tela tem porta: está no registro ou na allowlist justificada", () => {
-    // Um hub é porta tanto quanto um destino — o sidebar linka para ele. Ele só
-    // não é `NavDestination` porque não é uma tela do grupo, e sim a vitrine dele.
-    const semPorta = ROTAS.filter(
-      (r) => !NO_REGISTRO.has(r) && !HUBS.includes(r) && !(r in NAV_ALLOWLIST),
+  it("every screen has a port: it is in the registry or in the justified allowlist", () => {
+
+
+    const withoutPort = ROUTES.filter(
+      (r) => !IN_RECORD.has(r) && !HUBS.includes(r) && !(r in NAV_ALLOWLIST),
     );
     expect(
-      semPorta,
+      withoutPort,
       `Tela sem porta — existe mas não se chega nela pela navegação.\n` +
         `Declare em lib/navigation/catalogo.ts (NAV_CATALOG), com seu grupo, ou\n` +
-        `à NAV_ALLOWLIST deste arquivo COM a justificativa:\n  ${semPorta.join("\n  ")}`,
+        `à NAV_ALLOWLIST deste arquivo COM a justificativa:\n  ${withoutPort.join("\n  ")}`,
     ).toEqual([]);
   });
 
-  it("todo destino do registro aponta para uma tela que existe", () => {
-    const mortos = NAV_DESTINATIONS.map((d) => d.href).filter((h) => !ROTAS.includes(h));
+  it("every record destination points to a screen that exists", () => {
+    const mortos = NAV_DESTINATIONS.map((d) => d.href).filter((h) => !ROUTES.includes(h));
     expect(mortos, `Link morto no registro:\n  ${mortos.join("\n  ")}`).toEqual([]);
   });
 
-  it("todo hub de grupo aponta para uma tela que existe", () => {
-    const mortos = HUBS.filter((h) => !ROTAS.includes(h));
+  it("every group hub points to a screen that exists", () => {
+    const mortos = HUBS.filter((h) => !ROUTES.includes(h));
     expect(mortos, `Hub apontando para rota inexistente:\n  ${mortos.join("\n  ")}`).toEqual([]);
   });
 
-  it("a allowlist não guarda rota que já morreu", () => {
-    const obsoletas = Object.keys(NAV_ALLOWLIST).filter((r) => !ROTAS.includes(r));
+  it("the allowlist does not store routes that have already died", () => {
+    const obsoletas = Object.keys(NAV_ALLOWLIST).filter((r) => !ROUTES.includes(r));
     expect(obsoletas, `Allowlist cita rota que não existe mais:\n  ${obsoletas.join("\n  ")}`).toEqual(
       [],
     );
   });
 
-  it("toda entrada da allowlist explica o porquê", () => {
-    const semJustificativa = Object.entries(NAV_ALLOWLIST)
-      .filter(([, motivo]) => motivo.trim().length < 20)
-      .map(([rota]) => rota);
-    expect(semJustificativa).toEqual([]);
+  it("every allowlist entry explains why", () => {
+    const withoutJustification = Object.entries(NAV_ALLOWLIST)
+      .filter(([, reason]) => reason.trim().length < 20)
+      .map(([route]) => route);
+    expect(withoutJustification).toEqual([]);
   });
 });

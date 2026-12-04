@@ -1,37 +1,37 @@
-# Mapeamento do funil do agente — Implementation Plan
+# Agent pipeline mapping — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) ou superpowers:executing-plans. Steps usam checkbox (`- [ ]`).
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Steps use checkbox (`- [ ]`).
 
-**Goal:** dar ao dono do negócio uma tela para dizer **em qual etapa do funil dele o agente coloca o cliente** em cada passo do atendimento — a configuração que hoje só existe no banco e que nenhuma interface escreve.
+**Goal:** give the business owner a screen to tell **which stage of his pipeline the agent places the customer** at each step of the service — a configuration that currently only exists in databases and that no interface writes.
 
-**Por que existe (e por que agora):** a migration `0084` criou `crm_stages.agent_stage_hint`, a ponte que traduz os 7 passos do agente para as etapas que o tenant nomeou. A Fase 4 ligou essa ponte no turno, então **o agente já move o card em produção**. Só que a coluna é escrita hoje **apenas por sondas de teste** — nenhuma tela do produto a toca. Resultado: o Painel de Evolução mostra a lacuna ("N passos do atendimento não têm etapa que os receba") e o produto **não oferece onde consertá-la**. É a única lacuna do painel sem saída.
+**Why it exists (and why now):** migration `0084` created `crm_stages.agent_stage_hint`, the bridge that translates the agent's 7 steps to the steps the tenant named. Phase 4 turned on this bridge in the turn, so **the agent already moves the card into production**. But the column is written today **only by test probes** — no product screen touches it. Result: the Evolution Panel shows the gap ("N service steps do not have a step that receives them") and the product **does not offer a place to fix it**. It's the only gap on the dead-end panel.
 
-**Architecture:** uma tela por pipeline que **inverte a forma do banco**. No banco a relação é `etapa → passo do agente` (uma coluna em `crm_stages`); na tela é `passo do agente → etapa`, que é o modelo mental de quem configura ("quando o agente qualificar o cliente, mova o card para…"). A inversão também torna o índice único natural: cada passo aparece uma vez só na lista, então é impossível pedir dois destinos para o mesmo passo.
+**Architecture:** one screen per pipeline that **inverts the shape of the bench**. In the database the relationship is `etapa → passo do agente` (one column in `crm_stages`); on the screen is `passo do agente → etapa`, which is the mental model of whoever configures it ("when the agent qualifies the customer, move the card to…"). Inversion also makes the single index natural: each step appears only once in the list, so it is impossible to request two destinations for the same step.
 
-**Tech Stack:** Next.js 16 App Router · TypeScript estrito · Supabase (RLS) · Zod · shadcn/ui
+**Tech Stack:** Next.js 16 App Router · TypeScript strict · Supabase (RLS) · Zod · shadcn/ui
 
 ## Global Constraints
 
-- **A coluna já existe.** Nada de migration nova, salvo se o review achar necessidade real — `0084` já entregou a coluna, o índice único parcial `uniq_crm_stages_pipeline_hint` e os dois CHECKs.
-- **Os dois CHECKs do banco são a fonte da verdade e a UI tem que respeitá-los antes de gravar:**
-  1. vocabulário fechado: `agent_stage_hint ∈ {new, contacted, qualifying, qualified, negotiating, won, lost}` ou `null`;
-  2. coerência com o que já existia: `hint='won'` só em etapa com `is_won`; `hint='lost'` só em etapa com `is_lost`; e etapa marcada `is_won`/`is_lost` não pode receber hint de outro passo. `is_won` **sem** hint continua válido — é como todo clone começa.
-- **`null` é resposta legítima, não erro.** Um passo sem etapa é uma decisão do tenant ("não quero que o agente mexa no card aqui"), e a tela tem que deixar isso claro em vez de tratar como pendência.
-- `organization_id` do JWT, nunca do body. `requireRole` — papel **manager** (é configuração de operação, mesma régua de pipelines).
-- Zod em todo input. `ok()`/`fail()` de `lib/api/wrappers.ts`. Audit log na mutação.
-- **Zero jargão na tela.** Nunca "hint", "stage", "lead_state", "mapeamento". O vocabulário que o Painel de Evolução já estabeleceu: **"passo do atendimento"** (o que o agente faz) e **"etapa do funil"** (a coluna do quadro do tenant).
-- Sem `console.log`. Exit code capturado direto, nunca por `| tail`.
+- **The column already exists.** No new migration, unless the review finds a real need — `0084` has already delivered the column, the unique partial index `uniq_crm_stages_pipeline_hint` and the two CHECKs.
+- **The two CHECKs from the database are the source of truth and the UI has to respect them before recording:**
+  1. closed vocabulary: `agent_stage_hint ∈ {new, contacted, qualifying, qualified, negotiating, won, lost}` or `null`;
+  2. coherence with what already existed: `hint='won'` only in step with `is_won`; `hint='lost'` only in step with `is_lost`; and step marked `is_won`/`is_lost` cannot receive hints from another step. `is_won` **no** hint is still valid — that's how every clone starts.
+- **`null` is a legitimate response, not an error.** A step without a step is a tenant decision ("I don't want the agent to touch the card here"), and the screen has to make this clear instead of treating it as a pending issue.
+- `organization_id` from JWT, never from the body. `requireRole` — **manager** role (it is operation configuration, same pipeline ruler).
+- Zod on every input. `ok()`/`fail()` of `lib/api/wrappers.ts`. Audit log on mutation.
+- **Zero jargon on screen.** Never "hint", "stage", "lead_state", "mapping". The vocabulary that the Evolution Panel has already established: **"service step"** (what the agent does) and **"pipeline step"** (the tenant table column).
+- Without `console.log`. Exit code captured directly, never by `| tail`.
 
 ---
 
-## Estrutura de arquivos
+## File structure
 
-| Arquivo | Responsabilidade |
+| Archive | Responsibility |
 |---|---|
 | `app/api/v1/pipelines/[id]/agent-mapping/route.ts` | `GET` devolve o mapeamento atual + as etapas do pipeline; `PUT` substitui o mapeamento inteiro |
-| `lib/leads/agent-mapping.ts` | Regras puras: validar a coerência com `is_won`/`is_lost` **antes** do banco, e traduzir `passo → etapa` para os `UPDATE`s de `crm_stages` |
-| `app/app/settings/tenant/pipelines/_mapping.tsx` | A seção de mapeamento dentro da tela de pipelines que já existe |
-| `hooks/pipelines/useAgentMapping.ts` | Leitura + gravação (molde de `hooks/ai/useRouters.ts`) |
+| `lib/leads/agent-mapping.ts` | Pure rules: validate consistency with `is_won`/`is_lost` **before** the database, and translate `passo → etapa` to the `UPDATE`s of `crm_stages` |
+| `app/app/settings/tenant/pipelines/_mapping.tsx` | The mapping section within the pipelines screen that already exists |
+| `hooks/pipelines/useAgentMapping.ts` | Read + write (`hooks/ai/useRouters.ts` template) |
 
 ---
 
@@ -40,10 +40,10 @@
 **Files:** Create `lib/leads/agent-mapping.ts` · Test `lib/leads/agent-mapping.test.ts`
 
 **Interfaces:**
-- Consumes: `LEAD_STAGES` de `@/lib/agent-engine/agent/lead-state` (tupla dos 7 passos).
+- Consumes: `LEAD_STAGES` from `@/lib/agent-engine/agent/lead-state` (tuple of the 7 steps).
 - Produces: `validarMapeamento(entrada, etapas): ResultadoValidacao` e `diffParaUpdates(atual, desejado): Array<{stageId, hint}>`.
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [ ] **Step 1: Write the tests that fail**
 
 ```ts
 import { describe, expect, it } from 'vitest';
@@ -106,54 +106,54 @@ describe('diffParaUpdates', () => {
 ```
 
 - [ ] **Step 2: Rodar e ver falhar** — `npx vitest run lib/leads/agent-mapping.test.ts` → FAIL ("Cannot find module").
-- [ ] **Step 3: Implementar** as duas funções puras, com o vocabulário dos erros em português de dono de negócio (a mensagem vai direto para a tela: cite o **nome** da etapa, nunca o id).
-- [ ] **Step 4: Rodar e ver passar** — 7/7.
-- [ ] **Step 5: Sabotar cada regra** (uma por vez, confirmando por `grep` que a mutilação entrou no arquivo) e conferir que o teste correspondente vermelha. Só então commitar.
+- [ ] **Step 3: Implement** the two pure functions, with the business owner's vocabulary of errors in Portuguese (the message goes straight to the screen: mention the **name** of the step, never the id).
+- [ ] **Step 4: Spin and watch** — 7/7.
+- [ ] **Step 5: Sabotage each rule** (one at a time, confirming from `grep` that the mutilation entered the file) and check that the corresponding test is red. Only then commit.
 - [ ] **Step 6: Commit** — `feat(funil): regras puras do mapeamento passo→etapa`
 
 ---
 
-### Task 2: API do mapeamento
+### Task 2: Mapping API
 
 **Files:** Create `app/api/v1/pipelines/[id]/agent-mapping/route.ts` · Test ao lado
 
 **Interfaces:**
 - Consumes: `validarMapeamento`/`diffParaUpdates` (Task 1); `requireRole`, `ok`/`fail`, `createClient` de `@/lib/supabase/server`.
-- Produces: `GET` → `{ data: { etapas: Array<{id, name, is_won, is_lost}>, mapeamento: Record<passo, stageId|null> } }`; `PUT` recebe `{ mapeamento }` e devolve o estado novo.
+- Produces: `GET` → `{ data: { etapas: Array<{id, name, is_won, is_lost}>, mapeamento: Record<passo, stageId|null> } }`; `PUT` receives `{ mapeamento }` and returns the new state.
 
-- [ ] **Step 1: Escrever os testes que falham** — cobrindo: 403 para papel abaixo de manager; 404 para pipeline de outra org (**o teste que mais importa**: monte o cenário com o pipeline existindo em outra organização e confirme que a resposta é 404 e que nenhum `UPDATE` foi emitido); 422 para mapeamento que viola coerência, com a mensagem da Task 1 chegando ao corpo da resposta; 200 no caminho feliz emitindo **só** os updates do diff.
-- [ ] **Step 2: Rodar e ver falhar.**
-- [ ] **Step 3: Implementar.** Valide **antes** de tocar o banco — o CHECK é a rede de segurança, não a primeira linha de defesa: erro `23514` cru vira mensagem incompreensível para o usuário. Trate `23505` (índice único) como 409 com o nome da etapa em conflito. Audit `pipeline.agent_mapping_updated`.
-- [ ] **Step 4: Rodar e ver passar.**
-- [ ] **Step 5: Provar contra o banco real** com um pipeline de teste: gravar um mapa, ler de volta, e **provar a recusa** tentando `won` numa etapa que não é de ganho. Apagar o pipeline de teste e confirmar a contagem.
+- [ ] **Step 1: Write the tests that fail** — covering: 403 for role below manager; 404 for pipeline from another org (**the test that matters most**: set up the scenario with the pipeline existing in another organization and confirm that the response is 404 and that no `UPDATE` was issued); 422 for mapping that violates coherence, with the Task 1 message arriving in the response body; 200 on the happy path issuing **only** diff updates.
+- [ ] **Step 2: Run and watch fail.**
+- [ ] **Step 3: Implement.** Validate **before** touching the database — CHECK is the safety net, not the first line of defense: raw error `23514` becomes an incomprehensible message for the user. Treat `23505` (single index) as 409 with the conflicting step name. Audit `pipeline.agent_mapping_updated`.
+- [ ] **Step 4: Rotate and watch it pass.**
+- [ ] **Step 5: Prove against the real bench** with a test pipeline: write a map, read it back, and **prove the refusal** by trying `won` in a non-gain step. Delete the test pipeline and confirm the count.
 - [ ] **Step 6: Commit** — `feat(funil): API de mapeamento passo do agente → etapa`
 
 ---
 
-### Task 3: A tela
+### Task 3: The screen
 
 **Files:** Create `app/app/settings/tenant/pipelines/_mapping.tsx` e `hooks/pipelines/useAgentMapping.ts` · Modify `app/app/settings/tenant/pipelines/_client.tsx`
 
 - [ ] **Step 1: O hook**, no molde de `hooks/ai/useRouters.ts` (react-query + `apiClient`).
 
-- [ ] **Step 2: A seção**, dentro da tela de pipelines que já existe. Forma: **uma linha por passo do atendimento**, na ordem em que o cliente avança, cada uma com um seletor das etapas daquele funil mais a opção **"Não mover o card"**.
+- [ ] **Step 2: The section**, within the pipelines screen that already exists. Form: **one line per step of the service**, in the order in which the customer progresses, each with a selector for the stages of that pipeline plus the option **"Do not move the card"**.
 
-Texto obrigatório no topo da seção, porque é o que torna a tela auto-explicativa:
+Mandatory text at the top of the section, because it's what makes the screen self-explanatory:
 
-> *"Quando o agente avança no atendimento, o card do cliente pode andar sozinho no seu funil. Escolha para qual etapa ele vai em cada momento. Deixar em «não mover» é uma escolha válida — o card fica onde está e o agente segue trabalhando."*
+> *"When the agent advances in the service, the customer card can move alone in your pipeline. Choose which stage it goes to at each moment. Leaving it at «do not move» is a valid choice — the card stays where it is and the agent continues working."*
 
-Regras de comportamento:
-- **Ganho e perdido só oferecem etapas compatíveis.** Em vez de deixar o usuário escolher errado e mostrar erro depois, o seletor de "cliente fechou" lista só as etapas marcadas como ganho. Se não houver nenhuma, o seletor explica: *"Nenhuma etapa deste funil está marcada como fechamento — marque uma na configuração de etapas."*
-- **Etapa já usada some das outras opções** (o índice único vira ausência, não erro).
-- Salvar é **explícito** (botão), não a cada mudança — é configuração que o usuário quer revisar inteira antes de aplicar.
+Rules of behavior:
+- **Won and lost only offer compatible steps.** Instead of letting the user choose the wrong one and showing an error later, the "customer closed" selector only lists steps marked as won. If there are none, the selector explains: *"No stage in this pipeline is marked as closing — select one in the stage configuration."*
+- **Step already used disappears from the other options** (the unique index becomes an absence, not an error).
+- Saving is **explicit** (button), not with each change — it is a configuration that the user wants to review in its entirety before applying.
 
-- [ ] **Step 3: Ligar o Painel de Evolução a esta tela.** Em `components/ai/EvolutionGaps.tsx`, o CTA da lacuna de funil hoje aponta para `/app/kanban` com o verbo **"Ver"** — porque não havia onde consertar. Passa a apontar para esta seção com verbo de ação. **Este passo é o que fecha o ciclo:** o painel deixa de só relatar a lacuna e passa a levar até o conserto.
+- [ ] **Step 3: Connect the Evolution Panel to this screen.** In `components/ai/EvolutionGaps.tsx`, the pipeline gap CTA today points to `/app/kanban` with the verb **"See"** — because there was nowhere to fix it. It now points to this section with an action verb. **This step is what closes the cycle:** the panel stops just reporting the gap and starts leading to the repair.
 
-- [ ] **Step 4: Typecheck e lint** — 0 nos dois.
+- [ ] **Step 4: Typecheck and lint** — 0 in both.
 
-- [ ] **Step 5: Prova pela tela, clicando (gate).** Servidor de produção (`npm run build` + `next start`), login como manager. Mapear dois passos, salvar, recarregar e confirmar que persistiu; tentar mapear "cliente fechou" para uma etapa comum e confirmar que a tela **não oferece** a opção; desfazer um mapeamento e confirmar que a etapa volta a aparecer nas outras opções. **Clique o CTA do painel** e confirme que ele chega nesta seção.
+- [ ] **Step 5: Test on the screen, clicking (gate).** Production server (`npm run build` + `next start`), login as manager. Map two steps, save, reload and confirm that it persisted; try to map "customer closed" to a common step and confirm that the screen **does not offer** the option; undo a mapping and confirm that the step appears again in the other options. **Click the CTA on the panel** and confirm that it arrives in this section.
 
-  **AVALIE A EXPERIÊNCIA, e isto é gate:** um dono de clínica entende, sozinho, o que está configurando? Ele entende que "não mover" é uma escolha e não um erro? Qualquer "não" vira correção antes de reportar.
+**EVALUATE THE EXPERIENCE, and this is gate:** does a clinic owner understand, on his own, what he is configuring? Does he understand that "not moving" is a choice and not a mistake? Any “no” becomes a correction before reporting.
 
 - [ ] **Step 6: Commit** — `feat(funil): tela de mapeamento do funil do agente`
 
@@ -161,15 +161,15 @@ Regras de comportamento:
 
 ### Task 4: Fechamento
 
-- [ ] **Step 1: Mapa vivo** — a tela nova entra em `docs/architecture/` com ao menos 2 arestas: `painel → tela de mapeamento` (a lacuna vira ação) e `tela de mapeamento → turno do agente` (a configuração muda o comportamento). Rodar o validador e re-renderizar.
-- [ ] **Step 2: Prova de que o ciclo fecha** — com um mapeamento configurado pela tela, exercitar a ponte (`tests/sonda-agente-move-card.ts` já tem o cenário `pelaPonte()`) e confirmar que o card anda para a etapa **escolhida na tela**. É a prova de que a configuração do usuário chega ao comportamento do agente.
-- [ ] **Step 3: Verificação final** — `npm run typecheck`, `npm run lint`, `npx vitest run`, `npm run test:db`, cada um com exit code capturado direto.
+- [ ] **Step 1: Live map** — the new screen enters `docs/architecture/` with at least 2 edges: `painel → tela de mapeamento` (the gap becomes action) and `tela de mapeamento → turno do agente` (the configuration changes the behavior). Run the validator and re-render.
+- [ ] **Step 2: Proof that the cycle closes** — with a mapping configured on the screen, exercising the bridge (`tests/sonda-agente-move-card.ts` already has the scenario `pelaPonte()`) and confirming that the card moves to the step **chosen on the screen**. It is proof that user configuration reaches agent behavior.
+- [ ] **Step 3: Final check** — `npm run typecheck`, `npm run lint`, `npx vitest run`, `npm run test:db`, each with exit code captured directly.
 - [ ] **Step 4: Handoff** atualizado.
 
 ---
 
 ## Notas
 
-**Por que não um wizard no onboarding:** tentador, mas o tenant recém-instalado ainda não nomeou as etapas dele — mapear antes de existir o que mapear inverteria a ordem natural. A tela vive onde as etapas são configuradas, e o Painel de Evolução puxa o usuário até lá **quando a lacuna começa a custar** (o agente quis mover e não teve para onde). Esse é o gatilho honesto.
+**Why not an onboarding wizard:** Tempting, but the newly installed tenant hasn't named his steps yet — mapping before what to map exists would reverse the natural order. The screen lives where the steps are configured, and the Evolution Panel pulls the user there **when the gap starts to cost** (the agent wanted to move and had nowhere to go). That's the honest trigger.
 
-**Fora de escopo:** sugerir mapeamento automático por semelhança de nome ("Proposta" → `negotiating`). É tentador e é exatamente o tipo de adivinhação que o cabeçalho de `lib/leads/agent-stage-sync.ts` proíbe — mover o card por semântica que o tenant não declarou. Se um dia entrar, tem que ser **sugestão que o usuário confirma**, nunca aplicação automática.
+**Out of scope:** suggest automatic mapping by name similarity ("Proposal" → `negotiating`). It's tempting, and it's exactly the kind of guesswork that `lib/leads/agent-stage-sync.ts`'s header prohibits — moving the card by semantics that the tenant hasn't declared. If one day it comes in, it has to be a **suggestion that the user confirms**, never automatic application.

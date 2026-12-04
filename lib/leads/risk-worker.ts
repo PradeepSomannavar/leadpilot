@@ -8,46 +8,43 @@ import { propoeReativacao } from "@/lib/leads/reactivation";
 import type { RiskBucket } from "@/lib/leads/risk-radar";
 import type { ActivityType } from "@/lib/leads/activity-vocabulary";
 
-/**
- * O OBSERVADOR DA TRAVESSIA — a peça que faz "esfriando" acontecer sem ninguém
- * abrir tela nenhuma.
- */
+
 
 export interface ResultadoDaObservacao {
   avaliados: number;
   travessias: number;
   esfriaram: number;
   reativaram: number;
-  /** Mudanças de bucket que não merecem linha na timeline (ver `narra`). */
+
   silenciosas: number;
   falhasDeAtividade: number;
-  /** Propostas de reativação criadas nesta passada. */
+
   propostas: number;
-  /** Gravacoes que falharam nesta passada. CONTADA, e nao engolida: */
+
   falhasDeGravacao: number;
 }
 
-/** O que a travessia CONTA para um humano — e o que ela não conta. */
-function narra(
-  de: RiskBucket | null,
-  para: RiskBucket,
+
+function narrate(
+  of: RiskBucket | null,
+  to: RiskBucket,
 ): { tipo: ActivityType; reason: string } | null {
-  if (de === para) return null;
-  if (para === "em_risco" && (de === "em_dia" || de === null)) {
+  if (of === to) return null;
+  if (to === "em_risco" && (of === "em_dia" || of === null)) {
     return { tipo: "lead_cooled", reason: "No response past this stage's deadline" };
   }
-  if (para === "critico") {
-    // Vale linha mesmo vindo de `em_risco`: passar de "esfriando" a "parado há
-    // muito tempo" é a mudança que decide se alguém liga hoje ou semana que vem.
+  if (to === "critico") {
+
+
     return { tipo: "lead_cooled", reason: "Stalled for a long time — no response" };
   }
-  if (para === "em_dia" && de !== null && de !== "em_dia") {
+  if (to === "em_dia" && of !== null && of !== "em_dia") {
     return { tipo: "lead_reactivated", reason: "Started moving again" };
   }
   return null;
 }
 
-interface EstadoGravado {
+interface StoredState {
   lead_id: string;
   bucket: RiskBucket;
 }
@@ -57,19 +54,19 @@ export async function observaTravessias(
   organizationId: string,
   now: Date = new Date(),
 ): Promise<ResultadoDaObservacao> {
-  const atuais = await calculaBucketsAtuais(admin, organizationId, now);
+  const currentItems = await calculaBucketsAtuais(admin, organizationId, now);
 
-  const { data: gravados, error } = await admin
+  const { data: stored, error } = await admin
     .from("crm_lead_risk_states")
     .select("lead_id, bucket")
     .eq("organization_id", organizationId);
   if (error) throw new Error(`observador de risco: ${error.message}`);
-  const anterior = new Map<string, RiskBucket>(
-    ((gravados ?? []) as EstadoGravado[]).map((g) => [g.lead_id, g.bucket]),
+  const previous = new Map<string, RiskBucket>(
+    ((stored ?? []) as StoredState[]).map((g) => [g.lead_id, g.bucket]),
   );
 
   const r: ResultadoDaObservacao = {
-    avaliados: atuais.length,
+    avaliados: currentItems.length,
     travessias: 0,
     esfriaram: 0,
     reativaram: 0,
@@ -79,26 +76,26 @@ export async function observaTravessias(
     falhasDeGravacao: 0,
   };
 
-  for (const e of atuais) {
-    const de = anterior.get(e.leadId) ?? null;
-    if (de === e.bucket) continue; // nada mudou: NÃO escreve (ver o ⚠️ acima)
+  for (const e of currentItems) {
+    const of = previous.get(e.leadId) ?? null;
+    if (of === e.bucket) continue;
     r.travessias += 1;
 
-    const linha = narra(de, e.bucket);
+    const row = narrate(of, e.bucket);
     const { error: upErr } = await admin.from("crm_lead_risk_states").upsert(
       {
         lead_id: e.leadId,
         organization_id: organizationId,
         bucket: e.bucket,
         since: e.since.toISOString(),
-        // `detected_at` OMITIDO de propósito: o default `now()` do banco é o
-        // mesmo relógio que ancora `since` (via `last_activity_at`).
+
+
         cold_hours: e.coldHours,
       },
       { onConflict: "lead_id" },
     );
     if (upErr) {
-      // ⛔ UMA LINHA RUIM CUSTA UMA LINHA.
+
       r.falhasDeGravacao += 1;
       logger.error("risco.gravacao_falhou", {
         organizationId,
@@ -109,48 +106,48 @@ export async function observaTravessias(
       continue;
     }
 
-    if (!linha) {
+    if (!row) {
       r.silenciosas += 1;
       continue;
     }
-    if (linha.tipo === "lead_cooled") {
+    if (row.tipo === "lead_cooled") {
       r.esfriaram += 1;
-      // A PROPOSTA NASCE COM O ESFRIAMENTO, no mesmo tick. Deixar para um
-      // segundo worker criaria uma janela em que o negócio está frio e não tem …
-      const proposta = await propoeReativacao(admin, {
+
+
+      const proposal = await propoeReativacao(admin, {
         organizationId,
         leadId: e.leadId,
         coldHours: e.coldHours,
         now,
       });
-      if (proposta) r.propostas += 1;
+      if (proposal) r.propostas += 1;
     } else r.reativaram += 1;
 
-    const atividade = await emitLeadActivity(admin, {
+    const activity = await emitLeadActivity(admin, {
       organizationId,
       leadId: e.leadId,
       contactId: e.contactId,
-      type: linha.tipo,
+      type: row.tipo,
       sourceModule: "crm",
       sourceId: e.leadId,
-      // `webhook_source` é como o produto se declara ator: não foi pessoa nem
-      // agente, foi o sistema observando o relógio.
+
+
       actor: { type: "webhook_source", id: "risk-worker" },
-      // O reason NOMEIA o estado, nunca dado do negócio — mesma regra do
-      // `lead_edited`:
-      reason: linha.reason,
-      payload: { de, para: e.bucket, cold_hours: e.coldHours },
+
+
+      reason: row.reason,
+      payload: { de: of, para: e.bucket, cold_hours: e.coldHours },
     });
-    if (!atividade.ok) {
-      // Rastro de mudança já ocorrida: falha BAIXO, mas CONTADA e alertada. O
-      // estado já foi gravado;
+    if (!activity.ok) {
+
+
       r.falhasDeAtividade += 1;
       await registraFalhaDeAtividade(admin, {
         organizationId,
         leadId: e.leadId,
-        tipo: linha.tipo,
+        tipo: row.tipo,
         origem: "lib/leads/risk-worker.observaTravessias",
-        erro: atividade.error,
+        erro: activity.error,
       });
     }
   }

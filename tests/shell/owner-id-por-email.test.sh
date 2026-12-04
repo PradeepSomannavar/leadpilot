@@ -1,32 +1,32 @@
 #!/usr/bin/env bash
-# Prova de `owner_id_by_email` em `_common.sh` — a resolução de UUID por e-mail
-# que sustenta o `reset-password.sh`, único caminho de recuperação de senha de
-# uma instalação sem SMTP (o estado normal de um self-host).
+# Proof of `owner_id_by_email` in `_common.sh` — the email UUID
+# resolution that underpins `reset-password.sh`, the only password recovery
+# path for an installation without SMTP (the normal state of a self-host).
 #
 #   bash tests/shell/owner-id-por-email.test.sh
 #
-# ── O defeito que ele guarda, medido contra um GoTrue de verdade ────────────
+# ── The defect he has, measured against a real GoTrue ────────────
 #
-# A função pedia `?filter=email.eq.<email>` — sintaxe do PostgREST. O GoTrue não
-# fala essa expressão: ele trata a string INTEIRA como termo de busca por
-# substring. Nenhum e-mail contém "email.eq.", então a resposta era sempre
-# vazia. Medido em 2026-09-03, projeto de produção, e-mail existente:
+# The function asked for `?filter=email.eq.<email>` — PostgREST syntax.
+# GoTrue does not speak this expression: it treats the ENTIRE string as a
+# substring search term. No emails contain "email.eq.", so the reply was
+# always empty. Measured in 2026-09-03, production project, existing email:
 #
 #   GET /auth/v1/admin/users?filter=email.eq.<existente>  → 200 {"users":[]}
 #   GET /auth/v1/admin/users?filter=<existente>           → 200 {"users":[<ele>]}
 #
-# Consequência: `reset-password.sh` morria com "Usuário não encontrado" para
-# TODO e-mail. Não era intermitente; nunca funcionou.
+# Consequence: `reset-password.sh` died with "Usuário não
+# encontrado" for ALL emails. It was not intermittent; it never worked.
 #
-# ── E por que o casamento tem de ser EXATO ──────────────────────────────────
+# ── And why marriage has to be EXACT ──────────────────────────────────
 #
-# Justamente por ser substring, pedir `ana@empresa.com` traz também
-# `mariana@empresa.com`. Um `head -1` cego devolveria o UUID da outra pessoa
-# numa função cujo único consumidor TROCA SENHA. Medido no mesmo projeto:
-# `?filter=gmail.com` devolveu 2 de 2 usuários.
+# Precisely because it is a substring, asking for `ana@empresa.com` also
+# brings `mariana@empresa.com`. A blind `head -1` would return the other
+# person's UUID in a function whose only consumer CHANGES PASSWORD.
+# Measured in the same project: `?filter=gmail.com` returned 2 from 2 users.
 #
-# Nada aqui toca a rede: `curl` é um dublê que devolve um corpo canônico do
-# GoTrue e registra a URL pedida.
+# Nothing here touches the network: `curl` is a double that
+# returns a canonical body of GoTrue and records the requested URL.
 set -uo pipefail
 
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../hostgator-setup-kit" && pwd)"
@@ -34,7 +34,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 FAILS=0
-check() {  # check <descrição> <comando...>
+check() {  # check <description> <command...>
   if "${@:2}"; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; FAILS=$((FAILS + 1)); fi
 }
 
@@ -43,10 +43,10 @@ MARIANA=22222222-2222-4222-8222-222222222222
 ELIAS=33333333-3333-4333-8333-333333333333
 VIZINHO=44444444-4444-4444-8444-444444444444
 
-# ── Dublê de curl ────────────────────────────────────────────────────────────
-# Imita o GoTrue: `filter` é SUBSTRING sobre o e-mail. Devolve os usuários que
-# casam, na ordem em que estão cadastrados, com o mesmo formato de campo do
-# GoTrue real (id → aud → role → email). Registra a URL em $WORK/url.
+# ── curl test double ────────────────────────────────────────────────────────────
+# Imitates the GoTrue: `filter` is SUBSTRING on the email. Returns users who
+# match, in the order in which they are registered, with the same field format
+# as the real GoTrue (id → aud → role → email). Register the URL in $WORK/url.
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/curl" <<STUB
 #!/usr/bin/env bash
@@ -75,8 +75,8 @@ STUB
 chmod +x "$WORK/bin/curl"
 PATH="$WORK/bin:$PATH"
 
-# `_common.sh` roda com `set -e`; a subshell impede que um `exit` dele derrube
-# este arquivo. As duas variáveis de ambiente são o que a função lê.
+# `_common.sh` runs with `set -e`; the subshell prevents a `exit` from it from
+# dropping this file. The two environment variables are what the function reads.
 resolve() {  # resolve <email> → uuid no stdout
   (
     NEXT_PUBLIC_SUPABASE_URL="https://exemplo.supabase.co" \
@@ -91,23 +91,23 @@ printf '\n▶ a função resolve o usuário certo\n'
 check "e-mail existente devolve o UUID dele" \
   test "$(resolve 'ana@empresa.com')" = "$ANA"
 
-# O caso que o `head -1` cego errava: `ana@` é substring de `mariana@`, e a Ana
-# vem ANTES na lista — então acertar aqui não prova nada sozinho. O caso abaixo
-# é o que prova.
+# The case that the blind `head -1` got wrong: `ana@` is a substring
+# of `mariana@`, and Ana comes BEFORE in the list — so getting it right
+# here doesn't prove anything alone. The case below is what proves it.
 check "pedir mariana@ NÃO devolve o UUID da ana@ (substring)" \
   test "$(resolve 'mariana@empresa.com')" = "$MARIANA"
 
-# ── Ressalva honesta sobre o caso abaixo ────────────────────────────────────
-# Em BRE o `.` casa qualquer caractere, e é por isso que a função escapa o
-# e-mail antes de montar o padrão. Só que, com o GoTrue REAL, esse escape nunca
-# chega a ser exercitado: a busca dele é por substring LITERAL, então
-# `eliasXgervanno@` jamais entra numa resposta a `elias.gervanno@` e não há o
-# que confundir. Medi: com o dublê fiel, remover o escape não muda nada.
+# ── Honest caveat about the case below ────────────────────────────────────
+# In BRE, `.` matches any character, which is why the function escapes the
+# email before assembling the pattern. However, with GoTrue REAL, this escape is
+# never exercised: its search is for LITERAL substring, so `eliasXgervanno@`
+# never enters a response to `elias.gervanno@` and there is nothing to confuse.
+# Medi: with the faithful test doubles, removing the exhaust doesn't change anything.
 #
-# O caso existe assim mesmo, e vale pelo que guarda: um GoTrue que afrouxe a
-# busca (outro campo, outra versão) passaria a devolver o vizinho, e aí o
-# escape é a única coisa entre a troca de senha e a pessoa errada. `BUSCA_FROUXA`
-# simula exatamente esse futuro. Não afirmo que ele detecta um defeito de hoje.
+# The case exists like this, and it's worth what it holds: a GoTrue that loosens the
+# search (another field, another version) would return the neighbor, and then the escape
+# is the only thing standing between changing the password and finding the wrong person.
+# `BUSCA_FROUXA` simulates exactly this future. I do not claim that it detects a defect today.
 check "com busca frouxa, o ponto do e-mail não vira coringa" \
   test "$(BUSCA_FROUXA=1 resolve 'elias.gervanno@empresa.com')" = "$ELIAS"
 
@@ -135,17 +135,17 @@ check "reset-password.sh morre quando o uid vem vazio" \
 
 printf '\n\u25b6 o call site EXECUTADO (grep de linha nao e comportamento)\n'
 
-# Os dois greps acima provam que as linhas EXISTEM. Nenhum prova que elas RODAM,
-# e era exatamente ali que morava o residuo: `_common.sh` roda sob
-# `set -euo pipefail` e o consumidor resolve o UUID numa ATRIBUICAO —
-# `uid="$(owner_id_by_email "$EMAIL")"`. O status da atribuicao e o da
-# substituicao, entao uma funcao que devolve nao-zero mata o script NA LINHA
-# ANTERIOR ao `[ -n "$uid" ] || die`. E o `grep` devolve 1 justamente quando nao
-# casa ninguem — o unico caso em que a mensagem tem o que dizer.
+# The two greps above prove that the lines EXIST. None proves that they
+# RUN, and that was exactly where the residue lived: `_common.sh` runs under
+# `set -euo pipefail` and the consumer resolves the UUID in an ASSIGNMENT —
+# `uid="$(owner_id_by_email "$EMAIL")"`. The assignment status is the
+# substitution, so a function that returns non-zero kills the script ON THE LINE
+# PREVIOUS to `[ -n "$uid" ] || die`. And `grep` returns 1 precisely when it is not
+# nobody matches — the only case in which the message has something to say.
 #
-# Medido em 2026-09-03 contra o GoTrue local v2.188.1, e-mail inexistente, estas
-# duas linhas reais: rc=1 e NENHUMA saida. O operador que erra uma letra no
-# endereco nao via aviso nenhum, so o prompt de volta.
+# Measured in 2026-09-03 against the local GoTrue v2.188.1, non-existent
+# email, these two real lines: rc=1 and NO output. The operator who
+# misspelled a letter in the address would not see any warning, just the prompt back.
 cat > "$WORK/callsite.sh" <<'CALLSITE'
 . "$1"/_common.sh
 uid="$(owner_id_by_email "$2")"
@@ -164,8 +164,8 @@ callsite() {  # callsite <email> -> o que o operador ve (stdout + stderr)
 check "o call site chega ao uid quando o e-mail existe" \
   test "$(callsite 'ana@empresa.com')" = "ACHOU $ANA"
 
-# A guarda do residuo. Sem o `|| return 0` no fim de `owner_id_by_email`, esta
-# saida e a string VAZIA — nao a mensagem.
+# Residue storage. Without the `|| return 0` at the end of `owner_id_by_email`, this
+# output is the string EMPTY — not the message.
 check "e-mail inexistente: o operador VE 'nao encontrado' (o die e alcancavel)" \
   bash -c 'case "$1" in *"nao encontrado"*) exit 0 ;; *) exit 1 ;; esac' _ "$(callsite 'ninguem@empresa.com')"
 

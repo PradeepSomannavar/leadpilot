@@ -58,27 +58,19 @@ export interface ValorAntesDepois {
   depois: unknown;
 }
 
-/**
- * O par antes/depois de cada campo TIPADO que esta requisição alterou.
- *
- * `camposAlterados` vem de `camposAlterados(camposDaAuditoria, existing)` — é
- * ele que decide o que mudou de verdade (o dossiê manda o form inteiro). Campo
- * tipado fora dessa lista não devolve nada; campo da lista sem mudança também
- * não. O vazio é omitido no chamador: linha de audit igual à de antes, quando
- * a edição foi só de texto.
- */
+
 export function valoresAntesDepois(
-  camposEnviados: Record<string, unknown>,
-  estadoAnterior: Record<string, unknown>,
-  camposAlterados: readonly string[],
+  fieldsSentItems: Record<string, unknown>,
+  statePrevious: Record<string, unknown>,
+  fieldsChanged: readonly string[],
 ): Record<string, ValorAntesDepois> {
-  const valores: Record<string, ValorAntesDepois> = {};
-  for (const campo of CAMPOS_TIPADOS_SEM_PII) {
-    if (!camposAlterados.includes(campo)) continue;
-    valores[campo] = {
-      antes: estadoAnterior[campo] ?? null,
-      depois: camposEnviados[campo] ?? null,
+  const values: Record<string, ValorAntesDepois> = {};
+  for (const field of CAMPOS_TIPADOS_SEM_PII) {
+    if (!fieldsChanged.includes(field)) continue;
+    values[field] = {
+      antes: statePrevious[field] ?? null,
+      depois: fieldsSentItems[field] ?? null,
     };
   }
-  return valores;
+  return values;
 }

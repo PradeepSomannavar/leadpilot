@@ -3,13 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { ChamadoDaLista } from "@/lib/escalacao/chamados";
 
-/** Espelha o CHECK de agent_cases.status (migration 0066, spec 15 §7). */
 export type CaseStatus = "awaiting_human" | "awaiting_lead" | "resolved" | "escalated" | "cancelled";
 
-/** 'guardrail_autofallback' = o caso foi aberto pelo sistema (spec 14) sem a IA pedir explicitamente. */
 export type CaseSource = "agent" | "guardrail_autofallback";
 
-/** Espelha o CHECK de agent_case_events.kind. */
 export type CaseEventKind =
   | "opened"
   | "human_replied"
@@ -19,23 +16,13 @@ export type CaseEventKind =
   | "resolved"
   | "escalated"
   | "cancelled"
-  // ⚠️ ESTE ESPELHO FICOU UM VALOR ATRÁS DO BANCO POR 192 MIGRATIONS:
-  // `agent_noted` existe no CHECK desde a 0100 e em `CaseEventKind`
-  // (`lib/agent-engine/agent/human-cases.ts`) desde então, e aqui não estava.
-  // O sintoma é mudo: a linha do tempo mostra o rótulo genérico para o evento
-  // que o agente escreveu, e `EVENT_LABEL` (que é tipado a partir DESTE union)
-  // compilava sem ele. Entra junto de `alert_sent` (migration 0292), que é o
-  // valor novo — corrigir os dois na mesma mudança é o que impede a terceira
-  // divergência.
   | "agent_noted"
   | "alert_sent";
 
 export type CaseActorKind = "agent" | "human" | "system" | "lead";
 
-/** A ação que o humano toma ao responder um caso — POST .../reply. */
 export type CaseHumanAction = "resolved" | "need_lead_info" | "escalate";
 
-/** O item da lista — DERIVADO do que a rota devolve, não redigitado ao lado dela. */
 export interface CaseListItem extends ChamadoDaLista {
   status: CaseStatus;
 }
@@ -52,9 +39,7 @@ export interface CaseEvent {
   actor_user_id: string | null;
   human_action: CaseHumanAction | null;
   body: string | null;
-  /** `metadata.source` do evento: "whatsapp" quando a equipe respondeu pelo número de avisos. */
   source: string | null;
-  /** `metadata.fora_da_fronteira`: "true" quando a resposta do cliente chegou fora do atendimento atual. */
   fora_da_fronteira?: string | null;
   created_at: string;
 }
@@ -74,7 +59,6 @@ export interface CaseDetailData {
   events: CaseEvent[];
 }
 
-/** Lista de casos humanos (spec 15 §9). Polling 60s — casos nascem no worker. */
 export function useCases(status: "open" | "resolved" = "open") {
   return useQuery({
     queryKey: ["ai-cases", status],
@@ -107,10 +91,6 @@ export function useReplyCase() {
   });
 }
 
-/**
- * Encerrar o caso SEM avisar o cliente (#3810) — rota própria, com a nota
- * obrigatória e nenhum envio.
- */
 export function useCloseCaseWithoutReply() {
   const qc = useQueryClient();
   return useMutation({

@@ -10,12 +10,10 @@ interface CreateTeamUserResult {
     email: string;
     role: string;
     deve_trocar_senha: boolean;
-    /** Gerada pelo servidor; esta resposta é a única vez em que ela aparece. */
     senha_provisoria: string;
   };
 }
 
-/** POST /api/v1/team/users — a pessoa criada sem convite (#3876). */
 export function useCreateTeamUser() {
   const qc = useQueryClient();
   return useMutation({

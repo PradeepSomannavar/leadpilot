@@ -10,12 +10,12 @@ import { SPINNING_DEFAULTS, type SpinningKnobs } from "@/lib/agent-engine/spinni
 import { hashNormalized, normalizeCopy } from "@/lib/agent-engine/spinning/engine";
 
 const KNOBS: SpinningKnobs = { ...SPINNING_DEFAULTS };
-const CONTATO = "contato-1";
+const CONTACT = "contato-1";
 
-/** A janela como o store a entrega: normalizada + hash, mais recente primeiro. */
-function janela(...textos: string[]) {
-  return textos.map((texto) => {
-    const normalizedText = normalizeCopy(texto);
+
+function window(...texts: string[]) {
+  return texts.map((text) => {
+    const normalizedText = normalizeCopy(text);
     return { normalizedText, normalizedHash: hashNormalized(normalizedText) };
   });
 }
@@ -25,87 +25,87 @@ const B = "Ana, o time liberou uma condição especial e eu queria te contar hoj
 const C = "Passando para falar da condição que abrimos: ela vale até sexta, Ana.";
 
 describe("redacoesNaOrdemDaVez", () => {
-  it("a preferida da rotação vem primeiro, e a volta não repete redação", () => {
-    const redacoes = [A, B, C];
-    for (let enviados = 0; enviados < 6; enviados++) {
-      const ordem = redacoesNaOrdemDaVez(redacoes, CONTATO, enviados);
-      expect(ordem[0]).toBe(redacaoDaVez(redacoes, CONTATO, enviados));
-      expect(new Set(ordem).size).toBe(3);
-      expect(ordem).toHaveLength(3);
+  it("the favorite in the rotation comes first, and the rotation does not repeat the wording", () => {
+    const drafts = [A, B, C];
+    for (let sent = 0; sent < 6; sent++) {
+      const order = redacoesNaOrdemDaVez(drafts, CONTACT, sent);
+      expect(order[0]).toBe(redacaoDaVez(drafts, CONTACT, sent));
+      expect(new Set(order).size).toBe(3);
+      expect(order).toHaveLength(3);
     }
   });
 
-  it("passo de redação única devolve a mesma lista de um", () => {
-    expect(redacoesNaOrdemDaVez(["única"], CONTATO, 7)).toEqual(["única"]);
+  it("single compose step returns the same list as a", () => {
+    expect(redacoesNaOrdemDaVez(["única"], CONTACT, 7)).toEqual(["única"]);
   });
 
-  it("é determinística: o mesmo estado devolve a mesma ordem", () => {
-    expect(redacoesNaOrdemDaVez([A, B, C], CONTATO, 2)).toEqual(redacoesNaOrdemDaVez([A, B, C], CONTATO, 2));
+  it("is deterministic: the same state returns the same order", () => {
+    expect(redacoesNaOrdemDaVez([A, B, C], CONTACT, 2)).toEqual(redacoesNaOrdemDaVez([A, B, C], CONTACT, 2));
   });
 });
 
 describe("redacaoQuePassaNaJanela", () => {
-  it("⭐ janela vazia: sai a preferida da rotação — byte a byte o de hoje", () => {
-    const ordem = redacoesNaOrdemDaVez([A, B, C], CONTATO, 0);
-    expect(redacaoQuePassaNaJanela(ordem, [], KNOBS)).toBe(ordem[0]);
+  it("⭐ empty window: the favorite one leaves the rotation — today’s byte by byte", () => {
+    const order = redacoesNaOrdemDaVez([A, B, C], CONTACT, 0);
+    expect(redacaoQuePassaNaJanela(order, [], KNOBS)).toBe(order[0]);
   });
 
-  it("⭐ escolhe a de MENOR colisão — e não a primeira que ainda passa", () => {
-    const ordem = redacoesNaOrdemDaVez([A, B, C], CONTATO, 0);
-    expect(redacaoQuePassaNaJanela(ordem, janela(A, B), KNOBS)).toBe(C);
+  it("⭐ choose the one with the SMALLEST collision — not the first one that passes", () => {
+    const order = redacoesNaOrdemDaVez([A, B, C], CONTACT, 0);
+    expect(redacaoQuePassaNaJanela(order, window(A, B), KNOBS)).toBe(C);
   });
 
-  it("⭐ quando TODAS colidem devolve null — é o sinal para ADIAR, não para pular", () => {
-    expect(redacaoQuePassaNaJanela([A, B, C], janela(A, A, B, B, C, C), KNOBS)).toBeNull();
+  it("⭐ when ALL collide returns null — this is the signal to DELAY, not to skip", () => {
+    expect(redacaoQuePassaNaJanela([A, B, C], window(A, A, B, B, C, C), KNOBS)).toBeNull();
   });
 
-  it("texto curto é isento pela allowlist da própria trava e passa", () => {
-    const curtinho = "ok";
-    expect(redacaoQuePassaNaJanela([curtinho], janela(curtinho, curtinho, curtinho), KNOBS)).toBe(curtinho);
+  it("short text is exempted by the lock's own allowlist and passes", () => {
+    const short = "ok";
+    expect(redacaoQuePassaNaJanela([short], window(short, short, short), KNOBS)).toBe(short);
   });
 
-  it("empate de colisão fica com a preferida da rotação", () => {
-    // Sem nada na janela, A e B empatam em zero colisões: sai a primeira.
-    const ordem = redacoesNaOrdemDaVez([A, B], CONTATO, 3);
-    expect(redacaoQuePassaNaJanela(ordem, [], KNOBS)).toBe(ordem[0]);
+  it("collision tie remains with rotation preferred", () => {
+
+    const order = redacoesNaOrdemDaVez([A, B], CONTACT, 3);
+    expect(redacaoQuePassaNaJanela(order, [], KNOBS)).toBe(order[0]);
   });
 });
 
-describe("o número de envios que a janela aceita (a conta da issue)", () => {
-  function enviosAceitos(redacoes: string[], limite = 8): string[] {
-    const aceitas: string[] = [];
-    let janelaAtual = janela();
-    for (let volta = 0; volta < limite; volta++) {
-      const ordem = redacoesNaOrdemDaVez(redacoes, `contato-${volta}`, 0);
-      const escolhida = redacaoQuePassaNaJanela(ordem, janelaAtual, KNOBS);
-      if (escolhida === null) break;
-      aceitas.push(escolhida);
-      janelaAtual = [...janela(escolhida), ...janelaAtual];
+describe("the number of submissions that the window accepts (the issue account)", () => {
+  function sendsAccepted(drafts: string[], limit = 8): string[] {
+    const accepted: string[] = [];
+    let windowCurrent = window();
+    for (let returns = 0; returns < limit; returns++) {
+      const order = redacoesNaOrdemDaVez(drafts, `contato-${returns}`, 0);
+      const chosen = redacaoQuePassaNaJanela(order, windowCurrent, KNOBS);
+      if (chosen === null) break;
+      accepted.push(chosen);
+      windowCurrent = [...window(chosen), ...windowCurrent];
     }
-    return aceitas;
+    return accepted;
   }
 
-  it("três redações realmente distintas passam MAIS que três trocando só a saudação", () => {
-    const saudacao = [
+  it("three really different essays spend MORE than three just changing the greeting", () => {
+    const greeting = [
       "Oi Ana, separamos uma condição especial para você e para a sua equipe hoje.",
       "Olá Ana, separamos uma condição especial para você e para a sua equipe hoje.",
       "E aí Ana, separamos uma condição especial para você e para a sua equipe hoje.",
     ];
-    const aceitasComSaudacao = enviosAceitos(saudacao);
-    const aceitasDistintas = enviosAceitos([A, B, C]);
+    const acceptedWithGreeting = sendsAccepted(greeting);
+    const acceptedDistinct = sendsAccepted([A, B, C]);
 
-    // A troca de saudação não engana a janela: ela para antes.
-    expect(aceitasComSaudacao.length).toBeLessThan(aceitasDistintas.length);
-    expect(aceitasDistintas.length).toBeGreaterThanOrEqual(3);
+
+    expect(acceptedWithGreeting.length).toBeLessThan(acceptedDistinct.length);
+    expect(acceptedDistinct.length).toBeGreaterThanOrEqual(3);
   });
 
-  it("redação única continua parando na trava — a janela não inventa texto", () => {
-    expect(enviosAceitos([A]).length).toBeLessThanOrEqual(2);
+  it("single wording keeps stopping on the lock — the window doesn't create text", () => {
+    expect(sendsAccepted([A]).length).toBeLessThanOrEqual(2);
   });
 });
 
-describe("redacoesDoPasso segue a fonte das redações", () => {
-  it("body primeiro, variações depois", () => {
+describe("redacoesDoPasso follows the source of the essays", () => {
+  it("body first, variations later", () => {
     expect(redacoesDoPasso({ body: A, variacoes: [B, C] })).toEqual([A, B, C]);
   });
 });

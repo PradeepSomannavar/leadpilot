@@ -9,22 +9,22 @@ import {
 const ID_1 = "11111111-1111-4111-8111-111111111111";
 const ID_2 = "22222222-2222-4222-8222-222222222222";
 
-describe("análise do histórico", () => {
-  it("monta a fita em ordem e conserva o trecho mais novo quando trunca", () => {
-    const fita = montarTranscricaoDoHistorico(
+describe("History analysis", () => {
+  it("Builds the transcript in order and retains the newest excerpt when truncating", () => {
+    const tape = montarTranscricaoDoHistorico(
       [
         { id: ID_1, direction: "inbound", sent_at: "2026-01-01", body: "quero 500 cadeiras" },
         { id: ID_2, direction: "outbound", sent_at: "2026-01-02", body: "vou enviar a proposta" },
       ],
       100,
     );
-    expect(fita.truncada).toBe(true);
-    expect(fita.texto).toContain(ID_2);
-    expect(fita.texto).not.toContain(ID_1);
+    expect(tape.truncada).toBe(true);
+    expect(tape.texto).toContain(ID_2);
+    expect(tape.texto).not.toContain(ID_1);
   });
 
-  it("recusa evidência que o modelo inventou", () => {
-    const resposta = JSON.stringify({
+  it("Rejects model-invented evidence", () => {
+    const response = JSON.stringify({
       commitments: [],
       objections: [],
       next_action: null,
@@ -32,12 +32,12 @@ describe("análise do histórico", () => {
       qualification: { budget: null, authority: null, need: "cadeiras", timeline: null },
       evidence_message_ids: [ID_2],
     });
-    expect(() => parseResultadoDaAnaliseDoHistorico(resposta, new Set([ID_1]))).toThrow(
+    expect(() => parseResultadoDaAnaliseDoHistorico(response, new Set([ID_1]))).toThrow(
       "analise_historico_evidencia_inventada",
     );
   });
 
-  it("remove nulos antes de atualizar o BANT existente", () => {
+  it("Removes nulls before updating existing BANT", () => {
     expect(
       qualificationPreenchida({ budget: null, authority: "decisor", need: "500 cadeiras", timeline: null }),
     ).toEqual({ authority: "decisor", need: "500 cadeiras" });

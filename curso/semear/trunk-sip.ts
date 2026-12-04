@@ -1,7 +1,3 @@
-/**
- * Semente do módulo "Trunk SIP": a tela começa como numa instalação fresca,
- * sem provedor cadastrado.
- */
 import { type Contexto, semErro } from "../semear-demonstracao";
 
 export async function semear(c: Contexto) {

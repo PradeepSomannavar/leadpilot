@@ -5,19 +5,19 @@ import type { createFollowupTurnHandler } from "@/lib/agent-engine/agent/followu
 import type { AdminClient, TickDeps } from "@/lib/followup/engine";
 
 const ORG = "org-1";
-const CONTATO = "contact-1";
-const CONVERSA = "conversa-1";
-const CANAL = "canal-1";
-const INSCRICAO = "11111111-1111-4111-8111-111111111111";
-const NO = "passo";
-const COMPROMISSO = "compromisso-1";
+const CONTACT = "contact-1";
+const CONVERSATION = "conversa-1";
+const CHANNEL = "canal-1";
+const REGISTRATION = "11111111-1111-4111-8111-111111111111";
+const IN = "passo";
+const COMMITMENT = "compromisso-1";
 
-const rodada = vi.hoisted(() => ({
+const round = vi.hoisted(() => ({
   runBeforeSend: vi.fn(async () => ({ status: "sent", outcome: { kind: "sent" } })),
   runAgentTurn: vi.fn(async () => undefined),
 }));
 
-vi.mock("@/lib/agent-engine/guardrails/before-send", () => ({ runBeforeSend: rodada.runBeforeSend }));
+vi.mock("@/lib/agent-engine/guardrails/before-send", () => ({ runBeforeSend: round.runBeforeSend }));
 vi.mock("@/lib/agent-engine/agent/human-handoff", () => ({ isLeadInHandoff: vi.fn(async () => false) }));
 vi.mock("@/lib/agent-engine/edge/crm/get-lead-context", () => ({
   getLeadContext: vi.fn(async () => ({
@@ -27,7 +27,7 @@ vi.mock("@/lib/agent-engine/edge/crm/get-lead-context", () => ({
   })),
 }));
 vi.mock("@/lib/agent-engine/agent/inbound-turn", () => ({
-  runAgentTurn: rodada.runAgentTurn,
+  runAgentTurn: round.runAgentTurn,
   JobSettledError: class JobSettledError extends Error {},
   ritualBlocks: vi.fn(),
 }));
@@ -36,7 +36,7 @@ vi.mock("@/lib/agent-engine/edge/crm/send-ledger", () => ({
   applySendOutcome: vi.fn(async () => undefined),
 }));
 
-/** Canal com disparo 9h–18h, sem jitter; org em Recife. */
+
 const KNOBS = {
   throttle_ms: null,
   jitter_max_ms: 0,
@@ -54,40 +54,40 @@ const KNOBS = {
 
 const BOUNDARY = {
   organization_id: ORG,
-  contact_id: CONTATO,
-  conversation_id: CONVERSA,
+  contact_id: CONTACT,
+  conversation_id: CONVERSATION,
   service_revision: 1,
   demanda_id: null,
   demanda_revision: null,
 };
 
-/** Compromisso que a proteção da agenda segura: começa daqui a dois dias. */
-const AGORA = new Date("2026-10-20T13:00:00.000Z");
-const COMPROMISSO_VIVO = {
-  id: COMPROMISSO,
-  contact_id: CONTATO,
+
+const NOW = new Date("2026-10-20T13:00:00.000Z");
+const COMMITMENT_ALIVE = {
+  id: COMMITMENT,
+  contact_id: CONTACT,
   revision: 1,
   starts_at: "2026-10-22T13:00:00.000Z",
   ends_at: "2026-10-22T14:00:00.000Z",
   status: "pending",
 };
 
-function fakePool(escolha: string | null) {
+function fakePool(choice: string | null) {
   const sqls: string[] = [];
   const query = vi.fn(async (sql: string): Promise<{ rows: Array<Record<string, unknown>> }> => {
     sqls.push(sql);
     if (sql.includes("d.fechada_em::text")) return { rows: [{ ...BOUNDARY, status: "open", demanda_fechada_em: null }] };
-    // A configuração publicada (escolha do FLUXO) vem por este join.
+
     if (/from followup_enrollments/.test(sql) && /left join ai_agents/.test(sql)) {
-      return { rows: [{ followup: escolha === null ? {} : { quando_ha_compromisso: escolha } }] };
+      return { rows: [{ followup: choice === null ? {} : { quando_ha_compromisso: choice } }] };
     }
     if (/from followup_enrollments/.test(sql)) {
-      return { rows: [{ current_node_id: NO, status: "active" }] };
+      return { rows: [{ current_node_id: IN, status: "active" }] };
     }
-    if (/from calendar_appointments/.test(sql)) return { rows: [COMPROMISSO_VIVO] };
+    if (/from calendar_appointments/.test(sql)) return { rows: [COMMITMENT_ALIVE] };
     if (/select settings from organizations/.test(sql)) return { rows: [{ settings: { agenda: null } }] };
     if (/left join channel_knobs/.test(sql)) return { rows: [KNOBS] };
-    if (/from conversations/.test(sql)) return { rows: [{ id: CONVERSA, channel_session_id: CANAL, archived_at: null }] };
+    if (/from conversations/.test(sql)) return { rows: [{ id: CONVERSATION, channel_session_id: CHANNEL, archived_at: null }] };
     return { rows: [] };
   });
   return { pool: { query } as never, sqls };
@@ -97,102 +97,102 @@ function job(extra: Record<string, unknown> = {}): JobRow {
   return {
     id: "job-1",
     organization_id: ORG,
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     kind: "followup_turn",
     source_event_id: null,
     payload: {
-      followup_enrollment_id: INSCRICAO,
-      node_id: NO,
+      followup_enrollment_id: REGISTRATION,
+      node_id: IN,
       purpose: "send_message",
       service_boundary: BOUNDARY,
       ...extra,
     },
     status: "running",
     priority: 0,
-    run_after: AGORA,
+    run_after: NOW,
     attempts: 1,
     max_attempts: 3,
     last_error: null,
     locked_by: "w1",
-    locked_at: AGORA,
-    created_at: AGORA,
+    locked_at: NOW,
+    created_at: NOW,
   } as JobRow;
 }
 
 function deps() {
-  const send = vi.fn(async (_input: Record<string, unknown>) => ({ kind: "sent" as const, idempotencyKey: "k" }));
-  const completeFollowupTurn = vi.fn(async (_pool: unknown, _input: Record<string, unknown>) => undefined);
+  const send = vi.fn(async (input: Record<string, unknown>) => ({ kind: "sent" as const, idempotencyKey: "k" }));
+  const completeFollowupTurn = vi.fn(async (poolLocal: unknown, input: Record<string, unknown>) => undefined);
   const d = {
     log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
     crmCfg: {},
     llmCfg: {},
     knobs: {},
-    clock: () => AGORA,
+    clock: () => NOW,
     channel: () => ({ send }),
     completeFollowupTurn,
   } as never;
   return { d, send, completeFollowupTurn };
 }
 
-describe("o pulo da agenda no worker do follow-up (#3813)", () => {
-  let criarHandler: typeof createFollowupTurnHandler;
+describe("the agenda skip in the follow-up worker (#3813)", () => {
+  let createHandler: typeof createFollowupTurnHandler;
 
   beforeAll(async () => {
-    ({ createFollowupTurnHandler: criarHandler } = await import(
+    ({ createFollowupTurnHandler: createHandler } = await import(
       "@/lib/agent-engine/agent/followup-turn"
     ));
   }, 60_000);
 
   beforeEach(() => {
-    rodada.runAgentTurn.mockClear();
-    rodada.runBeforeSend.mockClear();
+    round.runAgentTurn.mockClear();
+    round.runBeforeSend.mockClear();
   });
 
-  it("fluxo em `nao_enviar` + compromisso vivo: passo de IA pula com motivo, sem gastar modelo", async () => {
+  it("flow in `nao_enviar` + live commitment: AI step skips with reason, without spending model", async () => {
     const { d, send, completeFollowupTurn } = deps();
     const { pool } = fakePool("nao_enviar");
 
-    await criarHandler(d)(job({ prompt_hint: "Retome a conversa." }), pool, { workerId: "w1" });
+    await createHandler(d)(job({ prompt_hint: "Retome a conversa." }), pool, { workerId: "w1" });
 
-    expect(rodada.runAgentTurn, "a IA foi chamada para um passo que o fluxo mandou pular").not.toHaveBeenCalled();
+    expect(round.runAgentTurn, "a IA foi chamada para um passo que o fluxo mandou pular").not.toHaveBeenCalled();
     expect(send, "a mensagem saiu para um contato com horário marcado").not.toHaveBeenCalled();
     expect(completeFollowupTurn).toHaveBeenCalledTimes(1);
     expect(completeFollowupTurn.mock.calls[0]![1]).toMatchObject({
-      nodeId: NO,
+      nodeId: IN,
       result: { kind: "skipped", reason: "compromisso_na_agenda" },
     });
   });
 
-  it("fluxo em `nao_enviar` + compromisso vivo: texto fixo pula com motivo, sem tocar a cadeia de envio", async () => {
+  it("flow in `nao_enviar` + live appointment: fixed text jumps with reason, without touching the send string", async () => {
     const { d, send, completeFollowupTurn } = deps();
     const { pool } = fakePool("nao_enviar");
 
-    await criarHandler(d)(job({ fixed_body: "Oi! Passando para retomar." }), pool, { workerId: "w1" });
+    await createHandler(d)(job({ fixed_body: "Oi! Passando para retomar." }), pool, { workerId: "w1" });
 
-    expect(rodada.runBeforeSend, "a cadeia de guardrails rodou para um envio que não sai").not.toHaveBeenCalled();
+    expect(round.runBeforeSend, "a cadeia de guardrails rodou para um envio que não sai").not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
     expect(completeFollowupTurn.mock.calls[0]![1]).toMatchObject({
       result: { kind: "skipped", reason: "compromisso_na_agenda" },
     });
   });
 
-  it("fluxo em `enviar`: a agenda não segura o passo", async () => {
+  it("flow in `enviar`: the agenda does not hold the pace", async () => {
     const { d, completeFollowupTurn } = deps();
     const { pool } = fakePool("enviar");
 
-    await criarHandler(d)(job({ prompt_hint: "Retome a conversa." }), pool, { workerId: "w1" });
+    await createHandler(d)(job({ prompt_hint: "Retome a conversa." }), pool, { workerId: "w1" });
 
-    expect(rodada.runAgentTurn, "`enviar` foi tratado como pulo").toHaveBeenCalledTimes(1);
+    expect(round.runAgentTurn, "`enviar` foi tratado como pulo").toHaveBeenCalledTimes(1);
     expect(completeFollowupTurn.mock.calls[0]![1]).toMatchObject({ result: { kind: "sent" } });
   });
 
-  it("sem a chave (padrão `adiar`): comportamento de hoje, e sem consulta de agenda a mais", async () => {
+  it("without the key (default `adiar`): today's behavior, and no further calendar consultation", async () => {
     const { d } = deps();
     const { pool, sqls } = fakePool(null);
 
-    await criarHandler(d)(job({ prompt_hint: "Retome a conversa." }), pool, { workerId: "w1" });
+    await createHandler(d)(job({ prompt_hint: "Retome a conversa." }), pool, { workerId: "w1" });
 
-    expect(rodada.runAgentTurn).toHaveBeenCalledTimes(1);
+    expect(round.runAgentTurn).toHaveBeenCalledTimes(1);
     expect(
       sqls.some((s) => /from calendar_appointments/.test(s)),
       "o caminho padrão passou a pagar uma leitura de agenda que não muda nada",
@@ -200,17 +200,17 @@ describe("o pulo da agenda no worker do follow-up (#3813)", () => {
   });
 });
 
-/* ─── O TICK: `nao_enviar` não reagenda nem cancela o acompanhamento ───────── */
 
-const NO_ESPERA = {
-  id: NO,
+
+const IN_WAIT = {
+  id: IN,
   type: "wait",
   label: "48 h",
   position: { x: 0, y: 0 },
   config: { mode: "fixed", duration_ms: 172_800_000 },
 } as never;
 
-const NO_FIM = {
+const IN_END = {
   id: "fim",
   type: "end",
   label: "End",
@@ -218,17 +218,17 @@ const NO_FIM = {
   config: { outcome: "exhausted" },
 } as never;
 
-function inscricao() {
+function registration() {
   return {
-    id: INSCRICAO,
+    id: REGISTRATION,
     organization_id: ORG,
     pointer_id: "ptr-1",
     version_id: "ver-1",
-    contact_id: CONTATO,
-    conversation_id: CONVERSA,
-    current_node_id: NO,
+    contact_id: CONTACT,
+    conversation_id: CONVERSATION,
+    current_node_id: IN,
     status: "active",
-    next_eval_at: AGORA.toISOString(),
+    next_eval_at: NOW.toISOString(),
     claimed_until: null,
     attempts: 0,
     max_attempts: 5,
@@ -236,57 +236,57 @@ function inscricao() {
     steps_taken: 1,
     outcome: null,
     cancel_reason: null,
-    started_at: AGORA.toISOString(),
+    started_at: NOW.toISOString(),
     completed_at: null,
-    updated_at: AGORA.toISOString(),
+    updated_at: NOW.toISOString(),
   };
 }
 
-function bancoDoTick(erroDaGuarda: unknown) {
+function databaseOfTick(errorOfStores: unknown) {
   const patches: Array<Record<string, unknown>> = [];
-  const eventos: Array<Record<string, unknown>> = [];
-  let carregouGrafo = false;
+  const events: Array<Record<string, unknown>> = [];
+  let loadedGraph = false;
   const db: Record<string, unknown> = {
     loadFlowGraph: async () => {
-      carregouGrafo = true;
-      return { nodes: [NO_ESPERA, NO_FIM], edges: [] };
+      loadedGraph = true;
+      return { nodes: [IN_WAIT, IN_END], edges: [] };
     },
     loadLeadFacts: async () => ({ lead_stage: null, tags: [], contact_name: null, custom_fields: {} }),
-    loadEnrollmentEvents: async () => eventos,
+    loadEnrollmentEvents: async () => events,
     loadLastInboundBody: async () => null,
     loadFlowPointerName: async () => null,
     loadRenderContext: async () => null,
     insertEnrollmentEvent: async (e: Record<string, unknown>) => {
-      eventos.push(e);
+      events.push(e);
       return { inserted: true };
     },
-    updateEnrollment: async (_i: string, _o: string, p: Record<string, unknown>) => void patches.push(p),
-    applyEnrollmentStep: async (_i: string, _o: string, p: Record<string, unknown>) => void patches.push(p),
+    updateEnrollment: async (i: string, _o: string, p: Record<string, unknown>) => void patches.push(p),
+    applyEnrollmentStep: async (i: string, _o: string, p: Record<string, unknown>) => void patches.push(p),
     assertServiceBoundary: async () => {},
     assertAgenda: async () => {
-      if (erroDaGuarda) throw erroDaGuarda;
+      if (errorOfStores) throw errorOfStores;
     },
     retornoQueSeguraOFluxo: async () => null,
   };
-  const deps = { db: db as unknown as AdminClient, clock: () => AGORA, enqueueJob: vi.fn(async () => {}) } as TickDeps;
-  return { deps, patches, grafoCarregado: () => carregouGrafo };
+  const deps = { db: db as unknown as AdminClient, clock: () => NOW, enqueueJob: vi.fn(async () => {}) } as TickDeps;
+  return { deps, patches, grafoCarregado: () => loadedGraph };
 }
 
-describe("o tick diante do pulo pela agenda (#3813)", () => {
-  it("`nao_enviar` (AgendaPuladoError): segue o passo — não cancela, não reagenda", async () => {
-    const { AgendaPuladoError } = await import("@/lib/agenda/escolha-no-envio");
-    const erro = new AgendaPuladoError({
+describe("the tick in front of the jump through the agenda (#3813)", () => {
+  it("`nao_enviar` (ScheduleSkippedError): follow the step — don’t cancel, don’t reschedule", async () => {
+    const { AgendaPuladoError: CalendarSkippedError } = await import("@/lib/agenda/escolha-no-envio");
+    const error = new CalendarSkippedError({
       adiar: true,
       motivo: "agendado",
-      appointment_id: COMPROMISSO,
+      appointment_id: COMMITMENT,
       reavaliar_em: null,
     });
-    const { deps, patches, grafoCarregado } = bancoDoTick(erro);
-    const { avancarEnrollmentAtivo } = await import("@/lib/followup/engine");
+    const { deps, patches, grafoCarregado: graphLoaded } = databaseOfTick(error);
+    const { avancarEnrollmentAtivo: advanceEnrollmentActive } = await import("@/lib/followup/engine");
 
-    await avancarEnrollmentAtivo(deps, inscricao() as never);
+    await advanceEnrollmentActive(deps, registration() as never);
 
-    expect(grafoCarregado(), "o motor parou no pulo em vez de seguir o passo").toBe(true);
+    expect(graphLoaded(), "o motor parou no pulo em vez de seguir o passo").toBe(true);
     expect(
       patches.some((p) => p.status === "cancelled"),
       "o pulo pela agenda cancelou o acompanhamento",
@@ -297,20 +297,20 @@ describe("o tick diante do pulo pela agenda (#3813)", () => {
     ).toBe(false);
   });
 
-  it("`adiar` (AgendaDeferredError): continua reagendando como sempre", async () => {
-    const { AgendaDeferredError } = await import("@/lib/agenda/protecao-followup");
-    const erro = new AgendaDeferredError({
+  it("`adiar` (AgendaDeferredError): continues rescheduling as always", async () => {
+    const { AgendaDeferredError: CalendarDeferredError } = await import("@/lib/agenda/protecao-followup");
+    const error = new CalendarDeferredError({
       adiar: true,
       motivo: "agendado",
-      appointment_id: COMPROMISSO,
+      appointment_id: COMMITMENT,
       reavaliar_em: "2026-10-22T13:00:00.000Z",
     });
-    const { deps, patches, grafoCarregado } = bancoDoTick(erro);
-    const { avancarEnrollmentAtivo } = await import("@/lib/followup/engine");
+    const { deps, patches, grafoCarregado: graphLoaded } = databaseOfTick(error);
+    const { avancarEnrollmentAtivo: advanceEnrollmentActive } = await import("@/lib/followup/engine");
 
-    await avancarEnrollmentAtivo(deps, inscricao() as never);
+    await advanceEnrollmentActive(deps, registration() as never);
 
-    expect(grafoCarregado()).toBe(false);
+    expect(graphLoaded()).toBe(false);
     expect(patches).toEqual([
       { next_eval_at: "2026-10-22T13:00:00.000Z", claimed_until: null, last_error: "agenda:agendado" },
     ]);

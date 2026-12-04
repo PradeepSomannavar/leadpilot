@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { camposAlterados } from "@/lib/leads/campos-alterados";
 
-const ANTES = {
+const BEFORE = {
   id: "abc",
   title: "Carlos — Clínica Vida",
   description: "estourou o prazo do estágio",
@@ -15,57 +15,57 @@ const ANTES = {
 };
 
 describe("camposAlterados", () => {
-  it("o formulário manda tudo; só a descrição mudou", () => {
+  it("the form dictates everything; only the description changed", () => {
     const patch = {
       updated_at: "2026-07-25T11:28:00Z",
-      title: ANTES.title,
+      title: BEFORE.title,
       description: "outro texto",
-      value_cents: ANTES.value_cents,
-      expected_close_date: ANTES.expected_close_date,
-      tags: ["recompra", "vip"], // mesma coisa, ordem trocada
+      value_cents: BEFORE.value_cents,
+      expected_close_date: BEFORE.expected_close_date,
+      tags: ["recompra", "vip"],
     };
-    expect(camposAlterados(patch, ANTES)).toEqual(["description"]);
+    expect(camposAlterados(patch, BEFORE)).toEqual(["description"]);
   });
 
-  it("salvar sem mexer em nada não é acontecimento — lista vazia", () => {
+  it("saving without changing anything is not an event — empty list", () => {
     const patch = {
       updated_at: "2026-07-25T11:28:00Z",
-      title: ANTES.title,
-      description: ANTES.description,
-      tags: [...ANTES.tags],
+      title: BEFORE.title,
+      description: BEFORE.description,
+      tags: [...BEFORE.tags],
     };
-    expect(camposAlterados(patch, ANTES)).toEqual([]);
+    expect(camposAlterados(patch, BEFORE)).toEqual([]);
   });
 
-  it("campo derivado nunca é 'o que a pessoa alterou'", () => {
-    // `assigned_at`/`updated_at` são carimbo da máquina. Nomeá-los seria mentir
-    // na outra direção: dizer que a pessoa mexeu no que ela não vê.
+  it("derived field is never 'what the person changed'", () => {
+
+
     const patch = { updated_at: "novo", assigned_at: "novo", owner_kind: "user" };
-    expect(camposAlterados(patch, ANTES)).toEqual([]);
+    expect(camposAlterados(patch, BEFORE)).toEqual([]);
   });
 
-  it("vazio e nulo são o mesmo estado — não marcam alteração", () => {
-    // A coluna volta `null` do banco e o form manda `""`. Sem isto, todo
-    // salvamento de campo em branco acusaria mudança.
-    expect(camposAlterados({ owner_user_id: "" }, ANTES)).toEqual([]);
+  it("empty and null are the same state — they do not mark change", () => {
+
+
+    expect(camposAlterados({ owner_user_id: "" }, BEFORE)).toEqual([]);
     expect(camposAlterados({ description: null }, { description: undefined })).toEqual([]);
   });
 
-  it("tags: acrescentar é alteração, reordenar não", () => {
-    expect(camposAlterados({ tags: ["vip", "recompra", "novo"] }, ANTES)).toEqual(["tags"]);
-    expect(camposAlterados({ tags: ["recompra", "vip"] }, ANTES)).toEqual([]);
+  it("tags: adding is a change, reordering is not", () => {
+    expect(camposAlterados({ tags: ["vip", "recompra", "novo"] }, BEFORE)).toEqual(["tags"]);
+    expect(camposAlterados({ tags: ["recompra", "vip"] }, BEFORE)).toEqual([]);
   });
 
-  it("campo NOVO no patch, ausente no anterior, conta como alteração", () => {
-    // Com `select("*")` isto só acontece quando a coluna é de fato nova; a
-    // guarda existe para o caso não passar despercebido.
-    expect(camposAlterados({ custom_fields: { plano: "premium" } }, ANTES)).toEqual([
+  it("NEW field in the patch, absent in the previous one, counts as a change", () => {
+
+
+    expect(camposAlterados({ custom_fields: { plano: "premium" } }, BEFORE)).toEqual([
       "custom_fields",
     ]);
   });
 
-  it("número não vira string por acidente", () => {
-    expect(camposAlterados({ value_cents: 45000 }, ANTES)).toEqual([]);
-    expect(camposAlterados({ value_cents: 45001 }, ANTES)).toEqual(["value_cents"]);
+  it("number does not become a string by accident", () => {
+    expect(camposAlterados({ value_cents: 45000 }, BEFORE)).toEqual([]);
+    expect(camposAlterados({ value_cents: 45001 }, BEFORE)).toEqual(["value_cents"]);
   });
 });

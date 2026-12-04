@@ -7,27 +7,27 @@ import { acelerarFollowupDoInbound, drenarEventosDoInbound } from "@/lib/dev/kic
 import { palavraDeSaida } from "@/lib/prospecting/rodape-de-saida";
 
 const audit = vi.fn(async () => {});
-const garantirLeadDaConversa = vi.fn(async () => ({ criado: true, leadId: "lead-1" }) as never);
+const ensureLeadOfConversation = vi.fn(async () => ({ criado: true, leadId: "lead-1" }) as never);
 
-const encerraDemanda = vi.fn(async () => ({ lead: {}, jaEstava: false }) as never);
+const closesRequest = vi.fn(async () => ({ lead: {}, jaEstava: false }) as never);
 
 vi.mock("@/lib/audit", () => ({ audit: (...a: unknown[]) => audit(...(a as [])) }));
 vi.mock("@/lib/leads/encerramento", () => ({
-  encerraDemanda: (...a: unknown[]) => encerraDemanda(...(a as [])),
+  encerraDemanda: (...a: unknown[]) => closesRequest(...(a as [])),
 }));
 vi.mock("@/lib/leads/nascimento-do-lead", () => ({
-  garantirLeadDaConversa: (...a: unknown[]) => garantirLeadDaConversa(...(a as [])),
+  garantirLeadDaConversa: (...a: unknown[]) => ensureLeadOfConversation(...(a as [])),
 }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
-// A inferência pelo horário tem o próprio arquivo de teste
-// (`tests/unit/origem-por-horario.test.ts`); aqui só importa QUANDO ela é chamada.
-const casarOrigemPorHorario = vi.fn(async (..._a: unknown[]) => {
-  sequencia.push("origem:horario");
+
+
+const matchOriginBySchedule = vi.fn(async (..._a: unknown[]) => {
+  sequence.push("origem:horario");
 });
 vi.mock("@/lib/leads/origem-por-horario", () => ({
-  casarOrigemPorHorario: (...a: unknown[]) => casarOrigemPorHorario(...a),
+  casarOrigemPorHorario: (...a: unknown[]) => matchOriginBySchedule(...a),
 }));
 vi.mock("@/lib/dev/kick-local-pipeline", () => ({
   acelerarFollowupDoInbound: vi.fn(async () => {}),
@@ -36,157 +36,157 @@ vi.mock("@/lib/dev/kick-local-pipeline", () => ({
   kickLocalPipeline: vi.fn(async () => {}),
 }));
 
-/** A sequência do que ACONTECEU — é o que os casos de ordem inspecionam. */
-let sequencia: string[] = [];
-let updateErro: { message: string } | null = null;
-let rpcErro: { message: string } | null = null;
-let historicoDoContato: { id: string | null; count: number } = { id: "msg-1", count: 1 };
-let historicoErro: { message: string } | null = null;
-let ultimoUpdate: Record<string, unknown> | null = null;
-let ultimaRpc: Record<string, unknown> | null = null;
-/** TODAS as chamadas de RPC, na ordem, com o NOME da função. */
-let rpcChamadas: Array<{ nome: string; args: Record<string, unknown> }> = [];
-let filtrosDeMessages: Array<[string, unknown]> = [];
+
+let sequence: string[] = [];
+let updateError: { message: string } | null = null;
+let rpcError: { message: string } | null = null;
+let historyContact: { id: string | null; count: number } = { id: "msg-1", count: 1 };
+let historyError: { message: string } | null = null;
+let lastUpdate: Record<string, unknown> | null = null;
+let lastRpc: Record<string, unknown> | null = null;
+
+let rpcCalls: Array<{ nome: string; args: Record<string, unknown> }> = [];
+let filtersOfMessages: Array<[string, unknown]> = [];
 let refCasado: { utm: Record<string, string> } | null = null;
 let refGoogleCasado: { gclid: string; query_raw: Record<string, unknown> } | null = null;
-let filtrosDoRefGoogle: Record<string, unknown> = {};
-/** Os `.eq()`/`.is()` do consumo do ref — provam a organização e a trava de uso único. */
-let filtrosDoRef: Record<string, unknown> = {};
-/** Os negócios ABERTOS do contato, como a leitura de `crm_leads` os devolve. */
-let leadsAbertos: Array<{ id: string }> = [];
-let leadsErro: { message: string } | null = null;
-/** Os `.eq()` da leitura de `crm_leads` — provam organização, contato e "só os abertos". */
-let filtrosDeLeads: Array<[string, unknown]> = [];
-/** As DEMANDAS ABERTAS do contato, como a leitura de `demandas` as devolve (#3288). */
-let demandasAbertas: Array<{ id: string; revision: number }> = [];
-let demandasErro: { message: string } | null = null;
-/** Os `.eq()`/`.is()` da leitura de `demandas` — provam org, contato e "só as abertas". */
-let filtrosDeDemandas: Array<[string, unknown]> = [];
+let filtersDoRefGoogle: Record<string, unknown> = {};
 
-/** Imita o builder do PostgREST: encadeável, o efeito acontece no `await`. */
-function cadeia(rotulo: string): Record<string, unknown> {
+let filtersDoRef: Record<string, unknown> = {};
+
+let leadsOpen: Array<{ id: string }> = [];
+let leadsError: { message: string } | null = null;
+
+let filtersOfLeads: Array<[string, unknown]> = [];
+
+let requestsOpen: Array<{ id: string; revision: number }> = [];
+let requestsError: { message: string } | null = null;
+
+let filtersOfRequests: Array<[string, unknown]> = [];
+
+
+function chain(label: string): Record<string, unknown> {
   return new Proxy(
     {},
     {
-      get(_t, prop) {
+      get(t, prop) {
         if (prop === "then") {
           return (resolve: (v: unknown) => void) => {
-            sequencia.push(rotulo);
-            return Promise.resolve({ error: updateErro }).then(resolve);
+            sequence.push(label);
+            return Promise.resolve({ error: updateError }).then(resolve);
           };
         }
-        return () => cadeia(rotulo);
+        return () => chain(label);
       },
     },
   ) as Record<string, unknown>;
 }
 
 const admin = {
-  from(tabela: string) {
+  from(table: string) {
     return {
       update(payload: Record<string, unknown>) {
-        if (tabela === "google_ads_click_refs") {
-          const consumo = {
-            eq(coluna: string, valor: unknown) {
-              filtrosDoRefGoogle[coluna] = valor;
-              return consumo;
+        if (table === "google_ads_click_refs") {
+          const consumption = {
+            eq(column: string, value: unknown) {
+              filtersDoRefGoogle[column] = value;
+              return consumption;
             },
-            is(coluna: string, valor: unknown) {
-              filtrosDoRefGoogle[coluna] = valor;
-              return consumo;
+            is(column: string, value: unknown) {
+              filtersDoRefGoogle[column] = value;
+              return consumption;
             },
-            select() { return consumo; },
+            select() { return consumption; },
             async maybeSingle() {
-              sequencia.push("update:google_ads_click_refs");
+              sequence.push("update:google_ads_click_refs");
               const data = refGoogleCasado;
               refGoogleCasado = null;
               return { data, error: null };
             },
           };
-          return consumo;
+          return consumption;
         }
-        if (tabela === "meta_ads_click_refs") {
-          const consumo = {
-            eq(coluna: string, valor: unknown) {
-              filtrosDoRef[coluna] = valor;
-              return consumo;
+        if (table === "meta_ads_click_refs") {
+          const consumption = {
+            eq(column: string, value: unknown) {
+              filtersDoRef[column] = value;
+              return consumption;
             },
-            is(coluna: string, valor: unknown) {
-              filtrosDoRef[coluna] = valor;
-              return consumo;
+            is(column: string, value: unknown) {
+              filtersDoRef[column] = value;
+              return consumption;
             },
-            select(_colunas: string) {
-              return consumo;
+            select(columns: string) {
+              return consumption;
             },
             async maybeSingle() {
-              sequencia.push("update:meta_ads_click_refs");
+              sequence.push("update:meta_ads_click_refs");
               return { data: refCasado, error: null };
             },
           };
-          return consumo;
+          return consumption;
         }
-        ultimoUpdate = payload;
-        return cadeia(`update:${tabela}`);
+        lastUpdate = payload;
+        return chain(`update:${table}`);
       },
-      select(_colunas: string, _opcoes?: unknown) {
-        const consulta = {
-          eq(coluna: string, valor: unknown) {
-            if (tabela === "messages") filtrosDeMessages.push([coluna, valor]);
-            if (tabela === "crm_leads") filtrosDeLeads.push([coluna, valor]);
-            if (tabela === "demandas") filtrosDeDemandas.push([coluna, valor]);
-            return consulta;
+      select(columns: string, options?: unknown) {
+        const query = {
+          eq(column: string, value: unknown) {
+            if (table === "messages") filtersOfMessages.push([column, value]);
+            if (table === "crm_leads") filtersOfLeads.push([column, value]);
+            if (table === "demandas") filtersOfRequests.push([column, value]);
+            return query;
           },
-          order(_coluna: string, _opcoes?: unknown) {
-            return consulta;
+          order(columnLocal: string, options?: unknown) {
+            return query;
           },
-          limit(_n: number) {
-            return consulta;
+          limit(n: number) {
+            return query;
           },
           async maybeSingle() {
-            if (tabela !== "messages") return { data: null, count: null, error: null };
-            sequencia.push("select:messages");
+            if (table !== "messages") return { data: null, count: null, error: null };
+            sequence.push("select:messages");
             return {
-              data: historicoDoContato.id ? { id: historicoDoContato.id } : null,
-              count: historicoDoContato.count,
-              error: historicoErro,
+              data: historyContact.id ? { id: historyContact.id } : null,
+              count: historyContact.count,
+              error: historyError,
             };
           },
         };
-        // Só a leitura de `crm_leads` é aguardada direto (sem `maybeSingle`). As
-        // outras tabelas seguem não-"thenable", como antes deste passo existir.
-        if (tabela === "crm_leads") {
-          return Object.assign(consulta, {
+
+
+        if (table === "crm_leads") {
+          return Object.assign(query, {
             then(resolve: (v: unknown) => void) {
-              sequencia.push("select:crm_leads");
-              return Promise.resolve({ data: leadsAbertos, error: leadsErro }).then(resolve);
+              sequence.push("select:crm_leads");
+              return Promise.resolve({ data: leadsOpen, error: leadsError }).then(resolve);
             },
           });
         }
-        if (tabela === "demandas") {
-          return Object.assign(consulta, {
-            is(coluna: string, valor: unknown) {
-              filtrosDeDemandas.push([coluna, valor]);
-              return consulta;
+        if (table === "demandas") {
+          return Object.assign(query, {
+            is(column: string, value: unknown) {
+              filtersOfRequests.push([column, value]);
+              return query;
             },
             then(resolve: (v: unknown) => void) {
-              sequencia.push("select:demandas");
-              return Promise.resolve({ data: demandasAbertas, error: demandasErro }).then(resolve);
+              sequence.push("select:demandas");
+              return Promise.resolve({ data: requestsOpen, error: requestsError }).then(resolve);
             },
           });
         }
-        return consulta;
+        return query;
       },
     };
   },
-  async rpc(nome: string, args: Record<string, unknown>) {
-    rpcChamadas.push({ nome, args });
-    ultimaRpc = args;
-    sequencia.push(`rpc:${args.p_event_type ?? nome}`);
-    return { error: rpcErro };
+  async rpc(name: string, args: Record<string, unknown>) {
+    rpcCalls.push({ nome: name, args });
+    lastRpc = args;
+    sequence.push(`rpc:${args.p_event_type ?? name}`);
+    return { error: rpcError };
   },
 } as never;
 
-const ENTRADA: EntradaDeMensagem = {
+const ENTRY: EntradaDeMensagem = {
   organizationId: "org-1",
   contactId: "contato-1",
   conversationId: "conversa-1",
@@ -198,92 +198,92 @@ const ENTRADA: EntradaDeMensagem = {
   origem: "canal_de_teste",
 };
 
-async function rodar(over: Partial<EntradaDeMensagem> = {}) {
-  const { aplicarEfeitosPosEntrada } = await import("@/lib/channels/pos-entrada");
-  await aplicarEfeitosPosEntrada(admin, { ...ENTRADA, ...over });
+async function run(over: Partial<EntradaDeMensagem> = {}) {
+  const { aplicarEfeitosPosEntrada: applyEffectsPostEntry } = await import("@/lib/channels/pos-entrada");
+  await applyEffectsPostEntry(admin, { ...ENTRY, ...over });
 }
 
 beforeEach(() => {
-  sequencia = [];
-  updateErro = null;
-  rpcErro = null;
-  historicoDoContato = { id: "msg-1", count: 1 };
-  historicoErro = null;
-  ultimoUpdate = null;
-  ultimaRpc = null;
-  rpcChamadas = [];
-  filtrosDeMessages = [];
+  sequence = [];
+  updateError = null;
+  rpcError = null;
+  historyContact = { id: "msg-1", count: 1 };
+  historyError = null;
+  lastUpdate = null;
+  lastRpc = null;
+  rpcCalls = [];
+  filtersOfMessages = [];
   refCasado = { utm: { utm_campaign: "black-friday", utm_ad: "video-depoimento-v3" } };
   refGoogleCasado = null;
-  filtrosDoRefGoogle = {};
-  filtrosDoRef = {};
-  leadsAbertos = [];
-  leadsErro = null;
-  filtrosDeLeads = [];
-  demandasAbertas = [];
-  demandasErro = null;
-  filtrosDeDemandas = [];
-  encerraDemanda.mockReset();
-  encerraDemanda.mockResolvedValue({ lead: {}, jaEstava: false } as never);
+  filtersDoRefGoogle = {};
+  filtersDoRef = {};
+  leadsOpen = [];
+  leadsError = null;
+  filtersOfLeads = [];
+  requestsOpen = [];
+  requestsError = null;
+  filtersOfRequests = [];
+  closesRequest.mockReset();
+  closesRequest.mockResolvedValue({ lead: {}, jaEstava: false } as never);
   audit.mockClear();
-  casarOrigemPorHorario.mockClear();
-  garantirLeadDaConversa.mockClear();
-  garantirLeadDaConversa.mockResolvedValue({ criado: true, leadId: "lead-1" } as never);
+  matchOriginBySchedule.mockClear();
+  ensureLeadOfConversation.mockClear();
+  ensureLeadOfConversation.mockResolvedValue({ criado: true, leadId: "lead-1" } as never);
   vi.mocked(acelerarFollowupDoInbound).mockReset();
   vi.mocked(drenarEventosDoInbound).mockReset();
 });
 
-describe("a ordem dos três efeitos", () => {
-  it("opt-out acontece ANTES do nascimento do lead", async () => {
-    let leadViuASequencia: string[] = [];
-    garantirLeadDaConversa.mockImplementation(async () => {
-      leadViuASequencia = [...sequencia];
+describe("the order of the three effects", () => {
+  it("opt-out happens BEFORE the lead is born", async () => {
+    let leadSawSequence: string[] = [];
+    ensureLeadOfConversation.mockImplementation(async () => {
+      leadSawSequence = [...sequence];
       return { criado: true, leadId: "lead-1" } as never;
     });
 
-    await rodar({ texto: "PARAR" });
+    await run({ texto: "PARAR" });
 
-    expect(leadViuASequencia, "o lead nasceu antes de o opt-out ser gravado").toContain(
+    expect(leadSawSequence, "o lead nasceu antes de o opt-out ser gravado").toContain(
       "update:contacts",
     );
   });
 
-  it("o lead nasce ANTES de o agente ser acordado", async () => {
-    // O turno do agente resolve o lead ativo do contato. Despachar primeiro faz
-    // o primeiro turno rodar sem lead — exatamente o buraco que esta peça fecha.
-    let leadJaTinhaNascido = false;
-    garantirLeadDaConversa.mockImplementation(async () => {
-      leadJaTinhaNascido = !sequencia.includes("rpc:ai_agent.dispatch_requested");
+  it("the lead is born BEFORE the agent is agreed", async () => {
+
+
+    let leadAlreadyHadNascido = false;
+    ensureLeadOfConversation.mockImplementation(async () => {
+      leadAlreadyHadNascido = !sequence.includes("rpc:ai_agent.dispatch_requested");
       return { criado: true, leadId: "lead-1" } as never;
     });
 
-    await rodar();
+    await run();
 
-    expect(leadJaTinhaNascido, "o despacho saiu antes do lead").toBe(true);
-    expect(sequencia).toContain("rpc:ai_agent.dispatch_requested");
+    expect(leadAlreadyHadNascido, "o despacho saiu antes do lead").toBe(true);
+    expect(sequence).toContain("rpc:ai_agent.dispatch_requested");
   });
 });
 
 describe("opt-out", () => {
-  it("bloqueia o contato quando a mensagem pede para sair", async () => {
-    await rodar({ texto: "quero PARAR de receber" });
-    expect(ultimoUpdate).toMatchObject({ is_blocked: true, blocked_reason: "stop_keyword" });
+  it("Block the contact when the message asks to leave", async () => {
+    await run({ texto: "quero PARAR de receber" });
+    expect(lastUpdate).toMatchObject({ is_blocked: true, blocked_reason: "stop_keyword" });
   });
 
-  it("a palavra que a abordagem fria PROMETE é a que bloqueia aqui — a volta do laço", async () => {
+  it("the word that the cold approach PROMISES is the one that blocks here — the return of the noose", async () => {
     for (const locale of ["pt-BR", "es-AR", "en-US"]) {
-      ultimoUpdate = null;
-      await rodar({ texto: palavraDeSaida(locale) });
+      lastUpdate = null;
+      await run({ texto: palavraDeSaida(locale) });
       expect(
-        ultimoUpdate,
+        lastUpdate,
         `o rodapé de ${locale} promete "${palavraDeSaida(locale)}" e a ingestão não bloqueou`,
       ).toMatchObject({ is_blocked: true, blocked_reason: "stop_keyword" });
     }
   });
 
-  it("NÃO bloqueia quem só escreveu uma palavra parecida", async () => {
-    await rodar({ texto: "amanhã ele sairá do escritório e pararão as obras" });
-    expect(sequencia, "bloqueou por uma palavra que só CONTÉM o termo").not.toContain(
+  it("DO NOT block anyone who just wrote a similar word", async () => {
+    await run({ texto: "amanhã ele sairá do escritório e pararão as obras" });
+    expect(sequence, "bloqueou por uma palavra que só CONTÉM o termo").not.toContain(
       "update:contacts",
     );
   });
@@ -298,12 +298,12 @@ describe("opt-out", () => {
     "Cancelar.",
     "quero cancelar a inscrição",
     "posso cancelar a inscrição e voltar depois?",
-  ])("NÃO bloqueia quem usa a palavra falando de outra coisa: %s", async (texto) => {
-    await rodar({ texto });
-    expect(sequencia, `bloqueou "${texto}", que não é pedido de descadastro`).not.toContain(
+  ])("DO NOT block anyone who uses the word talking about something else: %s", async (text) => {
+    await run({ texto: text });
+    expect(sequence, `bloqueou "${text}", que não é pedido de descadastro`).not.toContain(
       "update:contacts",
     );
-    expect(sequencia, `encerrou demandas de "${texto}", que não é pedido de descadastro`).not.toContain(
+    expect(sequence, `encerrou demandas de "${text}", que não é pedido de descadastro`).not.toContain(
       "encerra:lead-a",
     );
   });
@@ -314,71 +314,71 @@ describe("opt-out", () => {
     "não quero mais receber nada de vocês",
     "me tira dessa lista",
     "quero cancelar a inscrição das mensagens",
-  ])("bloqueia o pedido de descadastro escrito por extenso: %s", async (texto) => {
-    // O outro lado do mesmo defeito: a regex antiga só via a palavra solta, então
-    // "não quero mais receber" — opt-out inequívoco — passava batido.
-    await rodar({ texto });
-    expect(ultimoUpdate, `não bloqueou "${texto}"`).toMatchObject({
+  ])("blocks the unsubscribe request written in full: %s", async (text) => {
+
+
+    await run({ texto: text });
+    expect(lastUpdate, `não bloqueou "${text}"`).toMatchObject({
       is_blocked: true,
       blocked_reason: "stop_keyword",
     });
   });
 
-  it("mensagem sem texto não bloqueia ninguém", async () => {
-    await rodar({ texto: null });
-    expect(sequencia).not.toContain("update:contacts");
+  it("textless message doesn't block anyone", async () => {
+    await run({ texto: null });
+    expect(sequence).not.toContain("update:contacts");
   });
 
-  it("registra a auditoria do bloqueio", async () => {
-    // É a linha que prova, depois, que o pedido chegou e foi respeitado.
-    await rodar({ texto: "STOP" });
+  it("logs the lock audit", async () => {
+
+    await run({ texto: "STOP" });
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "contact.blocked", organizationId: "org-1" }),
     );
   });
 
-  it("falha ao gravar o bloqueio NÃO impede o resto da ingestão", async () => {
-    // A mensagem já está gravada. Derrubar aqui devolveria 500 ao provider, que
-    // reenviaria tudo — trocaria um efeito faltando por uma tempestade.
-    updateErro = { message: "banco indisponível" };
-    await rodar({ texto: "PARAR" });
-    expect(garantirLeadDaConversa).toHaveBeenCalled();
-    expect(sequencia).toContain("rpc:ai_agent.dispatch_requested");
+  it("failure to write lock DOES NOT prevent rest of ingestion", async () => {
+
+
+    updateError = { message: "banco indisponível" };
+    await run({ texto: "PARAR" });
+    expect(ensureLeadOfConversation).toHaveBeenCalled();
+    expect(sequence).toContain("rpc:ai_agent.dispatch_requested");
   });
 });
 
-describe("opt-out fecha o negócio aberto como perdido", () => {
-  it("quem pede para sair tem cada negócio aberto encerrado como perda pedida pelo cliente", async () => {
-    leadsAbertos = [{ id: "lead-a" }, { id: "lead-b" }];
+describe("opt-out closes the open trade as lost", () => {
+  it("whoever asks to leave has every open trade closed as a loss requested by the customer", async () => {
+    leadsOpen = [{ id: "lead-a" }, { id: "lead-b" }];
 
-    await rodar({ texto: "PARAR" });
+    await run({ texto: "PARAR" });
 
-    expect(encerraDemanda).toHaveBeenCalledTimes(2);
+    expect(closesRequest).toHaveBeenCalledTimes(2);
     for (const [i, leadId] of ["lead-a", "lead-b"].entries()) {
-      const [cliente, ctx, entrada] = encerraDemanda.mock.calls[i] as unknown as [
+      const [customer, ctx, entry] = closesRequest.mock.calls[i] as unknown as [
         unknown,
         Record<string, unknown>,
         Record<string, unknown>,
       ];
-      expect(cliente).toBe(admin);
+      expect(customer).toBe(admin);
       expect(ctx).toMatchObject({
         organization_id: "org-1",
-        // Não foi uma pessoa: a mensagem chegou pelo canal e o produto agiu.
+
         actor: { type: "webhook_source", id: "canal-inbound" },
       });
-      expect(entrada).toMatchObject({
+      expect(entry).toMatchObject({
         leadId,
         desfecho: "lost",
         motivo: "opted_out_of_messages",
       });
-      expect(entrada.motivo).not.toBe("requested_by_customer");
+      expect(entry.motivo).not.toBe("requested_by_customer");
     }
   });
 
-  it("lê só os negócios ABERTOS do contato, na organização certa", async () => {
-    await rodar({ texto: "PARAR" });
+  it("reads only OPEN business from the contact, in the right organization", async () => {
+    await run({ texto: "PARAR" });
 
-    expect(filtrosDeLeads).toEqual(
+    expect(filtersOfLeads).toEqual(
       expect.arrayContaining([
         ["organization_id", "org-1"],
         ["contact_id", "contato-1"],
@@ -387,90 +387,90 @@ describe("opt-out fecha o negócio aberto como perdido", () => {
     );
   });
 
-  it("fecha DEPOIS de gravar o bloqueio e ANTES de o lead nascer", async () => {
-    leadsAbertos = [{ id: "lead-a" }];
-    encerraDemanda.mockImplementation(async () => {
-      sequencia.push("encerra:lead-a");
+  it("closes AFTER recording the block and BEFORE the lead is born", async () => {
+    leadsOpen = [{ id: "lead-a" }];
+    closesRequest.mockImplementation(async () => {
+      sequence.push("encerra:lead-a");
       return { lead: {}, jaEstava: false } as never;
     });
-    garantirLeadDaConversa.mockImplementation(async () => {
-      sequencia.push("lead-nasce");
+    ensureLeadOfConversation.mockImplementation(async () => {
+      sequence.push("lead-nasce");
       return { criado: false, motivo: "contato_bloqueado" } as never;
     });
 
-    await rodar({ texto: "PARAR" });
+    await run({ texto: "PARAR" });
 
-    const bloqueio = sequencia.indexOf("update:contacts");
-    const encerra = sequencia.indexOf("encerra:lead-a");
-    const nasce = sequencia.indexOf("lead-nasce");
-    expect(bloqueio, "o bloqueio não foi gravado").toBeGreaterThanOrEqual(0);
-    expect(encerra, "o negócio não foi encerrado").toBeGreaterThan(bloqueio);
-    expect(nasce, "o lead nasceu antes do fechamento").toBeGreaterThan(encerra);
+    const lock = sequence.indexOf("update:contacts");
+    const closes = sequence.indexOf("encerra:lead-a");
+    const isborn = sequence.indexOf("lead-nasce");
+    expect(lock, "o bloqueio não foi gravado").toBeGreaterThanOrEqual(0);
+    expect(closes, "o negócio não foi encerrado").toBeGreaterThan(lock);
+    expect(isborn, "o lead nasceu antes do fechamento").toBeGreaterThan(closes);
   });
 
-  it("mensagem que não pede para sair não fecha nada", async () => {
-    leadsAbertos = [{ id: "lead-a" }];
+  it("message that doesn't ask to leave doesn't close anything", async () => {
+    leadsOpen = [{ id: "lead-a" }];
 
-    await rodar({ texto: "oi, tudo bem?" });
+    await run({ texto: "oi, tudo bem?" });
 
-    expect(encerraDemanda).not.toHaveBeenCalled();
-    expect(sequencia).not.toContain("select:crm_leads");
+    expect(closesRequest).not.toHaveBeenCalled();
+    expect(sequence).not.toContain("select:crm_leads");
   });
 
-  it("falha ao gravar o bloqueio NÃO fecha o negócio de quem o sistema não protegeu", async () => {
-    updateErro = { message: "boom" };
-    leadsAbertos = [{ id: "lead-a" }];
+  it("failure to record the block does NOT close the business of those who the system did not protect", async () => {
+    updateError = { message: "boom" };
+    leadsOpen = [{ id: "lead-a" }];
 
-    await rodar({ texto: "PARAR" });
+    await run({ texto: "PARAR" });
 
-    expect(encerraDemanda).not.toHaveBeenCalled();
+    expect(closesRequest).not.toHaveBeenCalled();
   });
 
-  it("um negócio que não fecha não impede o seguinte nem o resto da ingestão", async () => {
-    leadsAbertos = [{ id: "lead-a" }, { id: "lead-b" }];
-    encerraDemanda.mockRejectedValueOnce(new Error("pipeline_no_lost_stage"));
+  it("a deal that doesn't close doesn't prevent the next or the rest of the intake", async () => {
+    leadsOpen = [{ id: "lead-a" }, { id: "lead-b" }];
+    closesRequest.mockRejectedValueOnce(new Error("pipeline_no_lost_stage"));
 
-    await rodar({ texto: "PARAR" });
+    await run({ texto: "PARAR" });
 
-    expect(encerraDemanda).toHaveBeenCalledTimes(2);
-    expect(garantirLeadDaConversa).toHaveBeenCalledTimes(1);
-    expect(sequencia).toContain("rpc:ai_agent.dispatch_requested");
+    expect(closesRequest).toHaveBeenCalledTimes(2);
+    expect(ensureLeadOfConversation).toHaveBeenCalledTimes(1);
+    expect(sequence).toContain("rpc:ai_agent.dispatch_requested");
   });
 
-  it("falha na leitura dos negócios não impede o resto da ingestão", async () => {
-    leadsErro = { message: "leitura falhou" };
+  it("failure to read business does not prevent the rest of the ingestion", async () => {
+    leadsError = { message: "leitura falhou" };
 
-    await rodar({ texto: "PARAR" });
+    await run({ texto: "PARAR" });
 
-    expect(encerraDemanda).not.toHaveBeenCalled();
-    expect(sequencia).toContain("rpc:ai_agent.dispatch_requested");
+    expect(closesRequest).not.toHaveBeenCalled();
+    expect(sequence).toContain("rpc:ai_agent.dispatch_requested");
   });
 });
 
-describe("opt-out encerra as demandas abertas do contato (#3288)", () => {
-  const encerramentos = () => rpcChamadas.filter((c) => c.nome === "fn_demanda_encerrar");
+describe("opt-out closes the contact's open demands (#3288)", () => {
+  const closures = () => rpcCalls.filter((c) => c.nome === "fn_demanda_encerrar");
 
-  it("cada demanda aberta é encerrada como encerrada_pelo_cliente, com a revisão lida", async () => {
-    // A demanda do contato abria e ficava: fechar a conversa/caso só preenche o
-    // próximo passo. Com o opt-out encerrando, ela sai do Radar no mesmo ato.
-    demandasAbertas = [
+  it("each open demand is closed as closed_by_client, with the review read", async () => {
+
+
+    requestsOpen = [
       { id: "dem-1", revision: 3 },
       { id: "dem-2", revision: 7 },
     ];
 
-    await rodar({ texto: "PARAR" });
+    await run({ texto: "PARAR" });
 
-    const chamadas = encerramentos();
-    expect(chamadas).toHaveLength(2);
-    expect(chamadas[0]?.args).toMatchObject({
+    const calls = closures();
+    expect(calls).toHaveLength(2);
+    expect(calls[0]?.args).toMatchObject({
       p_org: "org-1",
       p_demanda: "dem-1",
       p_expected: 3,
       p_desfecho: "encerrada_pelo_cliente",
     });
-    expect(chamadas[1]?.args).toMatchObject({ p_demanda: "dem-2", p_expected: 7 });
-    // A origem do encerramento fica registrada — o MESMO ator do fechamento do
-    // card (o sistema que agiu pela mensagem), não uma pessoa.
+    expect(calls[1]?.args).toMatchObject({ p_demanda: "dem-2", p_expected: 7 });
+
+
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "demanda.encerrada",
@@ -485,56 +485,56 @@ describe("opt-out encerra as demandas abertas do contato (#3288)", () => {
     );
   });
 
-  it("lê só as ABERTAS do contato, na organização certa", async () => {
-    await rodar({ texto: "PARAR" });
+  it("read only the contact's OPEN ones, in the right organization", async () => {
+    await run({ texto: "PARAR" });
 
-    expect(filtrosDeDemandas).toEqual(
+    expect(filtersOfRequests).toEqual(
       expect.arrayContaining([
         ["organization_id", "org-1"],
         ["contact_id", "contato-1"],
         ["fechada_em", null],
       ]),
     );
-    expect(encerramentos()).toHaveLength(0);
+    expect(closures()).toHaveLength(0);
   });
 
-  it("contato sem demanda aberta percorre o caminho sem erro e sem rpc", async () => {
-    await expect(rodar({ texto: "PARAR" })).resolves.toBeUndefined();
-    expect(encerramentos()).toHaveLength(0);
-    // O resto da ingestão segue: o agente ainda é despachado.
-    expect(sequencia).toContain("rpc:ai_agent.dispatch_requested");
+  it("contact without open demand travels the path without error and without rpc", async () => {
+    await expect(run({ texto: "PARAR" })).resolves.toBeUndefined();
+    expect(closures()).toHaveLength(0);
+
+    expect(sequence).toContain("rpc:ai_agent.dispatch_requested");
   });
 
-  it("mensagem que não pede para sair não lê nem encerra demanda", async () => {
-    demandasAbertas = [{ id: "dem-1", revision: 1 }];
+  it("message that does not ask to leave does not read or close demand", async () => {
+    requestsOpen = [{ id: "dem-1", revision: 1 }];
 
-    await rodar({ texto: "oi, tudo bem?" });
+    await run({ texto: "oi, tudo bem?" });
 
-    expect(sequencia).not.toContain("select:demandas");
-    expect(encerramentos()).toHaveLength(0);
+    expect(sequence).not.toContain("select:demandas");
+    expect(closures()).toHaveLength(0);
   });
 
-  it("falha ao encerrar uma demanda não derruba a ingestão", async () => {
-    demandasAbertas = [{ id: "dem-1", revision: 1 }];
-    rpcErro = { message: "demanda_stale" };
+  it("failure to close a demand does not drop intake", async () => {
+    requestsOpen = [{ id: "dem-1", revision: 1 }];
+    rpcError = { message: "demanda_stale" };
 
-    await expect(rodar({ texto: "PARAR" })).resolves.toBeUndefined();
+    await expect(run({ texto: "PARAR" })).resolves.toBeUndefined();
 
-    // Tentou encerrar; o erro do banco ficou no log e a ingestão seguiu.
-    expect(encerramentos()).toHaveLength(1);
-    expect(sequencia).toContain("rpc:ai_agent.dispatch_requested");
+
+    expect(closures()).toHaveLength(1);
+    expect(sequence).toContain("rpc:ai_agent.dispatch_requested");
     expect(audit).not.toHaveBeenCalledWith(
       expect.objectContaining({ action: "demanda.encerrada" }),
     );
   });
 });
 
-describe("despacho do agente", () => {
-  it("emite com o payload que o consumidor lê, campo a campo", async () => {
-    // O consumidor é UM só. Um payload por canal faria o worker adivinhar de
-    // quem veio.
-    await rodar();
-    expect(ultimaRpc).toMatchObject({
+describe("agent dispatch", () => {
+  it("issues with the payload that the consumer reads, field by field", async () => {
+
+
+    await run();
+    expect(lastRpc).toMatchObject({
       p_event_type: "ai_agent.dispatch_requested",
       p_entity_kind: "message",
       p_entity_id: "msg-1",
@@ -549,25 +549,25 @@ describe("despacho do agente", () => {
     });
   });
 
-  it("sem id de mensagem NÃO despacha", async () => {
-    // Reentrega não gera linha nova. Despachar sem id faria o worker buscar uma
-    // mensagem que não existe e marcar falha numa ingestão perfeita.
-    await rodar({ messageId: null });
-    expect(sequencia).not.toContain("rpc:ai_agent.dispatch_requested");
+  it("without message id DOES NOT dispatch", async () => {
+
+
+    await run({ messageId: null });
+    expect(sequence).not.toContain("rpc:ai_agent.dispatch_requested");
   });
 
-  it("falha do emit não derruba a ingestão", async () => {
-    rpcErro = { message: "rpc fora do ar" };
-    await expect(rodar()).resolves.toBeUndefined();
+  it("emit failure does not knock down intake", async () => {
+    rpcError = { message: "rpc fora do ar" };
+    await expect(run()).resolves.toBeUndefined();
   });
 });
 
-describe("nascimento do lead", () => {
-  it("sem ID retornado do INSERT ainda tenta abrir demanda sem fabricar prova CTWA", async () => {
-    await rodar({ messageId: null });
+describe("lead birth", () => {
+  it("without ID returned from INSERT still trying to open demand without creating CTWA proof", async () => {
+    await run({ messageId: null });
 
-    expect(garantirLeadDaConversa).toHaveBeenCalledTimes(1);
-    expect(garantirLeadDaConversa).toHaveBeenCalledWith(
+    expect(ensureLeadOfConversation).toHaveBeenCalledTimes(1);
+    expect(ensureLeadOfConversation).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
         organizationId: "org-1",
@@ -576,21 +576,21 @@ describe("nascimento do lead", () => {
         messageId: null,
       }),
     );
-    expect(sequencia).not.toContain("rpc:ai_agent.dispatch_requested");
+    expect(sequence).not.toContain("rpc:ai_agent.dispatch_requested");
   });
 
-  it("uma nova tentativa apos falha do nascimento preserva a mesma identidade", async () => {
-    garantirLeadDaConversa
+  it("a new attempt after a failed birth preserves the same identity", async () => {
+    ensureLeadOfConversation
       .mockRejectedValueOnce(new Error("falha transitoria") as never)
       .mockResolvedValueOnce({ criado: false, motivo: "ja_existe" } as never);
 
-    await expect(rodar({ messageId: null })).resolves.toBeUndefined();
-    await expect(rodar({ messageId: null })).resolves.toBeUndefined();
+    await expect(run({ messageId: null })).resolves.toBeUndefined();
+    await expect(run({ messageId: null })).resolves.toBeUndefined();
 
-    expect(garantirLeadDaConversa).toHaveBeenCalledTimes(2);
-    for (const numero of [1, 2]) {
-      expect(garantirLeadDaConversa).toHaveBeenNthCalledWith(
-        numero,
+    expect(ensureLeadOfConversation).toHaveBeenCalledTimes(2);
+    for (const number of [1, 2]) {
+      expect(ensureLeadOfConversation).toHaveBeenNthCalledWith(
+        number,
         expect.anything(),
         expect.objectContaining({
           organizationId: "org-1",
@@ -600,22 +600,22 @@ describe("nascimento do lead", () => {
         }),
       );
     }
-    expect(sequencia).not.toContain("rpc:ai_agent.dispatch_requested");
+    expect(sequence).not.toContain("rpc:ai_agent.dispatch_requested");
   });
 
-  it("leva o nome do contato para batizar o card", async () => {
-    await rodar({ nomeDoContato: "Marcela" });
-    expect(garantirLeadDaConversa).toHaveBeenCalledWith(
+  it("takes the name of the contact to name the card", async () => {
+    await run({ nomeDoContato: "Marcela" });
+    expect(ensureLeadOfConversation).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ nomeDoContato: "Marcela", conversationId: "conversa-1" }),
     );
   });
 
-  it("o negócio da conversa do Instagram nasce com origem Instagram, não WhatsApp", async () => {
-    // Sem isto, `garantirLeadDaConversa` cai no padrão: `source = 'whatsapp'`
-    // e "primeira mensagem recebida no WhatsApp" para quem escreveu no direct.
-    await rodar({ canal: "instagram" });
-    expect(garantirLeadDaConversa).toHaveBeenCalledWith(
+  it("Instagram's conversation business was born with Instagram origins, not WhatsApp", async () => {
+
+
+    await run({ canal: "instagram" });
+    expect(ensureLeadOfConversation).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
         origem: expect.objectContaining({
@@ -626,54 +626,54 @@ describe("nascimento do lead", () => {
     );
   });
 
-  it("sem canal informado, a origem continua WhatsApp — o QR e o oficial não mudam", async () => {
-    await rodar();
-    expect(garantirLeadDaConversa).toHaveBeenCalledWith(
+  it("without an informed channel, the origin remains WhatsApp — the QR and the official one do not change", async () => {
+    await run();
+    expect(ensureLeadOfConversation).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ origem: expect.objectContaining({ source: "whatsapp" }) }),
     );
   });
 
-  it("exceção no nascimento não impede o despacho", async () => {
-    garantirLeadDaConversa.mockRejectedValue(new Error("funil não configurado") as never);
-    await rodar();
-    expect(sequencia).toContain("rpc:ai_agent.dispatch_requested");
+  it("exception at birth does not prevent the dispatch", async () => {
+    ensureLeadOfConversation.mockRejectedValue(new Error("funil não configurado") as never);
+    await run();
+    expect(sequence).toContain("rpc:ai_agent.dispatch_requested");
   });
 });
 
-describe("os dois canais usam o mesmo passo", () => {
+describe("both channels use the same pitch", () => {
   const ZERNIO = readFileSync("lib/channels/zernio/ingest.ts", "utf8");
   const WAHA = readFileSync("lib/waha/ingest.ts", "utf8");
   const META = readFileSync("lib/channels/meta/ingest.ts", "utf8");
 
-  it("o canal intermediado chama nos DOIS caminhos de inserção", () => {
-    const chamadas = [...ZERNIO.matchAll(/await efeitosDaEntrada\(/g)];
-    expect(chamadas.length, "faltou o passo em um dos caminhos").toBe(3);
+  it("the intermediated channel calls on BOTH insertion paths", () => {
+    const calls = [...ZERNIO.matchAll(/await efeitosDaEntrada\(/g)];
+    expect(calls.length, "faltou o passo em um dos caminhos").toBe(3);
   });
 
-  it("o canal intermediado só aplica os efeitos na ENTRADA", () => {
-    // O eco de um envio nosso não pede para sair nem abre demanda.
+  it("the intermediated channel only applies the effects to the INPUT", () => {
+
     expect(ZERNIO).toMatch(/if \(msg\.direction !== "inbound"\) return;/);
   });
 
-  it("o canal por QR delega no compartilhado em vez de reimplementar", () => {
+  it("the QR channel delegates to the shared instead of reimplementing", () => {
     expect(WAHA).toMatch(/await aplicarEfeitosPosEntrada\(admin, \{/);
   });
 
-  it("o canal oficial também acorda o follow-up no mesmo passo", () => {
+  it("the official channel also agrees the follow-up in the same step", () => {
     expect(META).toMatch(/await aplicarEfeitosPosEntrada\(admin, \{/);
   });
 
-  it("e não guarda mais uma cópia privada da regra de opt-out", () => {
-    // Duas cópias divergem na primeira vez que alguém acrescentar um termo — e
-    // a que diverge é sempre a que ninguém lembra que existe.
+  it("and no longer keeps a private copy of the opt-out rule", () => {
+
+
     expect(WAHA, "o canal por QR voltou a ter regex própria de STOP").not.toMatch(
       /STOP\|PARAR\|SAIR\|UNSUBSCRIBE/,
     );
   });
 
-  it("acorda o follow-up do contato com a mensagem que chegou", async () => {
-    await rodar();
+  it("wakes up the follow-up of the contact with the message that arrived", async () => {
+    await run();
     expect(acelerarFollowupDoInbound).toHaveBeenCalledWith(
       admin,
       expect.objectContaining({
@@ -685,26 +685,26 @@ describe("os dois canais usam o mesmo passo", () => {
     );
   });
 
-  it("avança o follow-up ANTES de acordar o agente", async () => {
+  it("advance follow-up BEFORE waking up the agent", async () => {
     vi.mocked(acelerarFollowupDoInbound).mockImplementation(async () => {
-      sequencia.push("acelerar-followup");
+      sequence.push("acelerar-followup");
     });
-    await rodar();
-    const followup = sequencia.indexOf("acelerar-followup");
-    const agente = sequencia.indexOf("rpc:ai_agent.dispatch_requested");
-    expect(followup).toBeGreaterThanOrEqual(0);
-    expect(agente).toBeGreaterThan(followup);
+    await run();
+    const followUp = sequence.indexOf("acelerar-followup");
+    const agent = sequence.indexOf("rpc:ai_agent.dispatch_requested");
+    expect(followUp).toBeGreaterThanOrEqual(0);
+    expect(agent).toBeGreaterThan(followUp);
   });
 
-  it("pede o turno do agente ANTES de drenar o event_log", async () => {
+  it("ask for agent shift BEFORE draining the event_log", async () => {
     vi.mocked(acelerarFollowupDoInbound).mockImplementation(async () => {
-      sequencia.push("acelerar-followup");
+      sequence.push("acelerar-followup");
     });
     vi.mocked(drenarEventosDoInbound).mockImplementation(async () => {
-      sequencia.push("drenar-event-log");
+      sequence.push("drenar-event-log");
     });
-    await rodar();
-    expect(sequencia.filter((p) => /acelerar|drenar|dispatch_requested/.test(p))).toEqual([
+    await run();
+    expect(sequence.filter((p) => /acelerar|drenar|dispatch_requested/.test(p))).toEqual([
       "acelerar-followup",
       "rpc:ai_agent.dispatch_requested",
       "drenar-event-log",
@@ -715,7 +715,7 @@ describe("os dois canais usam o mesmo passo", () => {
     );
   });
 
-  it("o vocabulário do opt-out vive num lugar só", () => {
+  it("the opt-out vocabulary lives in one place", () => {
     const ingestao = readFileSync("lib/channels/pos-entrada.ts", "utf8");
     expect(ingestao).toMatch(/from "@\/lib\/opt-out\/deteccao"/);
     expect(ingestao, "a ingestão voltou a ter regra própria de opt-out").not.toMatch(
@@ -725,111 +725,111 @@ describe("os dois canais usam o mesmo passo", () => {
 });
 
 
-describe("a origem da página que veio no texto", () => {
+describe("the origin of the page that came in the text", () => {
   const marcador = (utm: Record<string, string>) =>
     `[dk1:${Buffer.from(JSON.stringify(utm), "utf8").toString("base64url")}]`;
 
-  const CODIGO = marcador({
+  const CODE = marcador({
     utm_source: "instagram",
     utm_medium: "social",
     utm_campaign: "pesquisa-preco",
     gclid: "Cj0KCQjw",
   });
 
-  const nomesDeRpc = () => rpcChamadas.map((c) => c.nome);
-  const indiceDoRpc = (nome: string) => rpcChamadas.findIndex((c) => c.nome === nome);
+  const namesOfRpc = () => rpcCalls.map((c) => c.nome);
+  const indexDoRpc = (name: string) => rpcCalls.findIndex((c) => c.nome === name);
 
-  it("estampa a origem no contato ANTES do card nascer", async () => {
-    garantirLeadDaConversa.mockImplementationOnce(async () => {
-      sequencia.push("lead:nascimento");
+  it("stamp the origin on the contact BEFORE the card is born", async () => {
+    ensureLeadOfConversation.mockImplementationOnce(async () => {
+      sequence.push("lead:nascimento");
       return { criado: true, leadId: "lead-1" } as never;
     });
 
-    await rodar({ texto: `oi! vi voces no site ${CODIGO}` });
+    await run({ texto: `oi! vi voces no site ${CODE}` });
 
-    const i = indiceDoRpc("fn_estampar_atribuicao_de_anuncio");
+    const i = indexDoRpc("fn_estampar_atribuicao_de_anuncio");
     expect(i, "a origem da página não foi estampada no contato").toBeGreaterThanOrEqual(0);
     expect(
-      sequencia.indexOf("lead:nascimento"),
+      sequence.indexOf("lead:nascimento"),
       "o card nasceu antes da origem ser gravada",
-    ).toBeGreaterThan(sequencia.indexOf("rpc:fn_estampar_atribuicao_de_anuncio"));
-    expect(rpcChamadas[i]?.args).toMatchObject({
+    ).toBeGreaterThan(sequence.indexOf("rpc:fn_estampar_atribuicao_de_anuncio"));
+    expect(rpcCalls[i]?.args).toMatchObject({
       p_contact: "contato-1",
       p_platform: "site",
       p_metadata: { ad_platform: "site", utm_source: "instagram", gclid: "Cj0KCQjw" },
     });
   });
 
-  it("sem código no texto, nada é estampado", async () => {
-    await rodar({ texto: "oi, tudo bem?" });
-    expect(nomesDeRpc()).not.toContain("fn_estampar_atribuicao_de_anuncio");
+  it("no code in the text, nothing is stamped", async () => {
+    await run({ texto: "oi, tudo bem?" });
+    expect(namesOfRpc()).not.toContain("fn_estampar_atribuicao_de_anuncio");
   });
 
-  it("marcador ilegível não estampa e não impede o card", async () => {
-    await rodar({ texto: "oi [dk1:%%%%nao-e-carga%%%%]" });
-    expect(nomesDeRpc()).not.toContain("fn_estampar_atribuicao_de_anuncio");
-    expect(garantirLeadDaConversa).toHaveBeenCalled();
+  it("illegible marker does not print and does not impede the card", async () => {
+    await run({ texto: "oi [dk1:%%%%nao-e-carga%%%%]" });
+    expect(namesOfRpc()).not.toContain("fn_estampar_atribuicao_de_anuncio");
+    expect(ensureLeadOfConversation).toHaveBeenCalled();
   });
 
-  it("se o banco recusar a estampagem, os outros efeitos seguem", async () => {
-    rpcErro = { message: "permission denied" };
-    await rodar({ texto: `oi ${CODIGO}` });
-    expect(nomesDeRpc()).toContain("fn_estampar_atribuicao_de_anuncio");
-    expect(garantirLeadDaConversa).toHaveBeenCalled();
+  it("if the bank refuses the stamping, the other effects follow", async () => {
+    rpcError = { message: "permission denied" };
+    await run({ texto: `oi ${CODE}` });
+    expect(namesOfRpc()).toContain("fn_estampar_atribuicao_de_anuncio");
+    expect(ensureLeadOfConversation).toHaveBeenCalled();
     expect(vi.mocked(acelerarFollowupDoInbound)).toHaveBeenCalled();
   });
 
-  it("na SEGUNDA mensagem do contato o código NÃO estampa", async () => {
-    historicoDoContato = { id: "msg-0", count: 2 };
-    await rodar({ texto: `oi! vi voces no site ${CODIGO}`, messageId: "msg-1" });
-    expect(nomesDeRpc()).not.toContain("fn_estampar_atribuicao_de_anuncio");
-    expect(garantirLeadDaConversa).toHaveBeenCalled();
+  it("in the SECOND message from the contact the code is NOT printed", async () => {
+    historyContact = { id: "msg-0", count: 2 };
+    await run({ texto: `oi! vi voces no site ${CODE}`, messageId: "msg-1" });
+    expect(namesOfRpc()).not.toContain("fn_estampar_atribuicao_de_anuncio");
+    expect(ensureLeadOfConversation).toHaveBeenCalled();
   });
 
-  it("o histórico lido é o DESTE contato, nesta organização — cada uuid na sua coluna", async () => {
-    await rodar({ texto: `oi ${CODIGO}` });
-    expect(filtrosDeMessages).toContainEqual(["organization_id", ENTRADA.organizationId]);
-    expect(filtrosDeMessages).toContainEqual(["contact_id", ENTRADA.contactId]);
+  it("the history read is that of THIS contact, in this organization — each uuid in its column", async () => {
+    await run({ texto: `oi ${CODE}` });
+    expect(filtersOfMessages).toContainEqual(["organization_id", ENTRY.organizationId]);
+    expect(filtersOfMessages).toContainEqual(["contact_id", ENTRY.contactId]);
   });
 
-  it("olha o histórico ANTES de escrever no contato", async () => {
-    // A ordem é a garantia: se a leitura do histórico viesse depois, uma falha
-    // nela deixaria a origem gravada e sem primeiro toque confirmado.
-    await rodar({ texto: `oi ${CODIGO}` });
-    const leitura = sequencia.indexOf("select:messages");
-    expect(leitura).toBeGreaterThanOrEqual(0);
-    expect(leitura).toBeLessThan(sequencia.indexOf("rpc:fn_estampar_atribuicao_de_anuncio"));
+  it("look at the history BEFORE writing to the contact", async () => {
+
+
+    await run({ texto: `oi ${CODE}` });
+    const reading = sequence.indexOf("select:messages");
+    expect(reading).toBeGreaterThanOrEqual(0);
+    expect(reading).toBeLessThan(sequence.indexOf("rpc:fn_estampar_atribuicao_de_anuncio"));
   });
 
-  it("reentrega estampa só quando o contato tem UMA mensagem de entrada", async () => {
-    historicoDoContato = { id: "msg-1", count: 3 };
-    await rodar({ texto: `oi ${CODIGO}`, messageId: null });
-    expect(nomesDeRpc()).not.toContain("fn_estampar_atribuicao_de_anuncio");
+  it("redelivery prints only when the contact has an incoming message", async () => {
+    historyContact = { id: "msg-1", count: 3 };
+    await run({ texto: `oi ${CODE}`, messageId: null });
+    expect(namesOfRpc()).not.toContain("fn_estampar_atribuicao_de_anuncio");
 
-    historicoDoContato = { id: "msg-1", count: 1 };
-    await rodar({ texto: `oi ${CODIGO}`, messageId: null });
-    expect(nomesDeRpc()).toContain("fn_estampar_atribuicao_de_anuncio");
+    historyContact = { id: "msg-1", count: 1 };
+    await run({ texto: `oi ${CODE}`, messageId: null });
+    expect(namesOfRpc()).toContain("fn_estampar_atribuicao_de_anuncio");
   });
 
-  it("falha ao ler o histórico NÃO grava origem e não derruba a ingestão", async () => {
-    historicoErro = { message: "banco fora do ar" };
-    await expect(rodar({ texto: `oi ${CODIGO}` })).resolves.toBeUndefined();
-    expect(nomesDeRpc()).not.toContain("fn_estampar_atribuicao_de_anuncio");
-    expect(garantirLeadDaConversa).toHaveBeenCalled();
+  it("failure to read history DOES NOT record origin and does not drop ingestion", async () => {
+    historyError = { message: "banco fora do ar" };
+    await expect(run({ texto: `oi ${CODE}` })).resolves.toBeUndefined();
+    expect(namesOfRpc()).not.toContain("fn_estampar_atribuicao_de_anuncio");
+    expect(ensureLeadOfConversation).toHaveBeenCalled();
     expect(vi.mocked(acelerarFollowupDoInbound)).toHaveBeenCalled();
   });
 });
 
-describe("o ref curto da página que veio no texto", () => {
+describe("the short ref of the page that came in the text", () => {
   const REF = "[ref:K7M2P9]";
-  /** O mesmo `[dk1:]` do bloco acima, escrito aqui de forma independente. */
-  const DK1 = `[dk1:${Buffer.from(JSON.stringify({ utm_campaign: "dia-das-maes" }), "utf8").toString("base64url")}]`;
-  const nomesDeRpc = () => rpcChamadas.map((c) => c.nome);
 
-  it("casa o ref e estampa as UTMs guardadas no servidor", async () => {
-    await rodar({ texto: `Olá! Vim pelo site. ${REF}` });
+  const DK_1 = `[dk1:${Buffer.from(JSON.stringify({ utm_campaign: "dia-das-maes" }), "utf8").toString("base64url")}]`;
+  const namesOfRpc = () => rpcCalls.map((c) => c.nome);
 
-    const estampa = rpcChamadas.find((c) => c.nome === "fn_estampar_atribuicao_de_anuncio");
+  it("matches the ref and prints the UTMs stored on the server", async () => {
+    await run({ texto: `Olá! Vim pelo site. ${REF}` });
+
+    const estampa = rpcCalls.find((c) => c.nome === "fn_estampar_atribuicao_de_anuncio");
     expect(estampa, "a origem do ref não foi estampada").toBeDefined();
     expect(estampa?.args.p_platform).toBe("site");
     const metadata = estampa?.args.p_metadata as Record<string, unknown>;
@@ -837,52 +837,52 @@ describe("o ref curto da página que veio no texto", () => {
     expect(metadata.utm_ad).toBe("video-depoimento-v3");
   });
 
-  it("o consumo filtra por organização e por ref ainda não usado", async () => {
-    await rodar({ texto: `oi ${REF}` });
+  it("consumption filters by organization and by ref not yet used", async () => {
+    await run({ texto: `oi ${REF}` });
 
-    expect(filtrosDoRef.organization_id).toBe("org-1");
-    expect(filtrosDoRef.token).toBe("K7M2P9");
-    expect(filtrosDoRef.matched_at).toBeNull();
+    expect(filtersDoRef.organization_id).toBe("org-1");
+    expect(filtersDoRef.token).toBe("K7M2P9");
+    expect(filtersDoRef.matched_at).toBeNull();
   });
 
-  it("fora da primeira mensagem o ref NÃO é consumido", async () => {
-    historicoDoContato = { id: "outra-msg", count: 4 };
+  it("outside the first message the ref is NOT consumed", async () => {
+    historyContact = { id: "outra-msg", count: 4 };
 
-    await rodar({ texto: `oi ${REF}` });
+    await run({ texto: `oi ${REF}` });
 
-    expect(sequencia).not.toContain("update:meta_ads_click_refs");
-    expect(nomesDeRpc()).not.toContain("fn_estampar_atribuicao_de_anuncio");
+    expect(sequence).not.toContain("update:meta_ads_click_refs");
+    expect(namesOfRpc()).not.toContain("fn_estampar_atribuicao_de_anuncio");
   });
 
-  it("ref que não casa não estampa nada e a ingestão segue", async () => {
+  it("ref that doesn't match doesn't print anything and the intake continues", async () => {
     refCasado = null;
 
-    await expect(rodar({ texto: `oi ${REF}` })).resolves.toBeUndefined();
+    await expect(run({ texto: `oi ${REF}` })).resolves.toBeUndefined();
 
-    expect(nomesDeRpc()).not.toContain("fn_estampar_atribuicao_de_anuncio");
-    expect(garantirLeadDaConversa).toHaveBeenCalled();
+    expect(namesOfRpc()).not.toContain("fn_estampar_atribuicao_de_anuncio");
+    expect(ensureLeadOfConversation).toHaveBeenCalled();
   });
 
-  it("com `[dk1:]` no texto, o ref nem vai ao banco", async () => {
-    // O `[dk1:]` se resolve sem consulta nenhuma. Ir ao banco assim mesmo
-    // consumiria um clique que ninguém pediu.
-    await rodar({ texto: `oi ${DK1} ${REF}` });
+  it("with `[dk1:]` in the text, the ref doesn't even go to the bank", async () => {
 
-    expect(sequencia).not.toContain("update:meta_ads_click_refs");
-    expect(nomesDeRpc()).toContain("fn_estampar_atribuicao_de_anuncio");
+
+    await run({ texto: `oi ${DK_1} ${REF}` });
+
+    expect(sequence).not.toContain("update:meta_ads_click_refs");
+    expect(namesOfRpc()).toContain("fn_estampar_atribuicao_de_anuncio");
   });
 });
 
-describe("o clique Google é tratado pelo caminho comum dos canais", () => {
+describe("the Google click is handled by the common channel path", () => {
   it.each(["waha_webhook", "meta_cloud_webhook", "zernio_webhook"])(
-    "%s leva a campanha ao nascimento, inclusive contato antigo ainda sem origem",
-    async (origem) => {
-      historicoDoContato = { id: "mensagem-antiga", count: 10 };
+    "%s takes the campaign to its birth, including old contact still without origin",
+    async (origin) => {
+      historyContact = { id: "mensagem-antiga", count: 10 };
       refGoogleCasado = { gclid: "clique", query_raw: {
         utm_campaign: "Campanha atual", utm_adset: "Group", campaignid: "123", adgroupid: "456",
       } };
-      garantirLeadDaConversa.mockImplementationOnce(async (...args: unknown[]) => {
-        expect(sequencia).toContain("rpc:fn_estampar_atribuicao_de_anuncio");
+      ensureLeadOfConversation.mockImplementationOnce(async (...args: unknown[]) => {
+        expect(sequence).toContain("rpc:fn_estampar_atribuicao_de_anuncio");
         expect(args[1]).toMatchObject({ atribuicaoDaMensagem: {
           plataforma: "google_ads", metadadosDaCampanha: {
             utm_campaign: "Campanha atual", utm_adset: "Group", google_campaign_id: "123", google_adgroup_id: "456",
@@ -890,35 +890,35 @@ describe("o clique Google é tratado pelo caminho comum dos canais", () => {
         } });
         return { criado: true, leadId: "lead-1" } as never;
       });
-      await rodar({ origem, texto: "Olá [ref:K7M2P9]" });
-      expect(garantirLeadDaConversa).toHaveBeenCalledTimes(1);
-      expect(filtrosDoRefGoogle).toMatchObject({ organization_id: "org-1", token: "K7M2P9", matched_at: null });
-      expect(sequencia).not.toContain("update:meta_ads_click_refs");
-      expect(filtrosDeMessages).toEqual([]);
+      await run({ origem: origin, texto: "Olá [ref:K7M2P9]" });
+      expect(ensureLeadOfConversation).toHaveBeenCalledTimes(1);
+      expect(filtersDoRefGoogle).toMatchObject({ organization_id: "org-1", token: "K7M2P9", matched_at: null });
+      expect(sequence).not.toContain("update:meta_ads_click_refs");
+      expect(filtersOfMessages).toEqual([]);
     },
   );
 
-  it("sem ref não consulta a tabela de cliques Google", async () => {
-    await rodar();
-    expect(sequencia).not.toContain("update:google_ads_click_refs");
+  it("without ref does not consult the Google click table", async () => {
+    await run();
+    expect(sequence).not.toContain("update:google_ads_click_refs");
   });
-  it("ref recebido em rede social não consome clique reservado ao WhatsApp", async () => {
+  it("ref received on social network does not consume click reserved for WhatsApp", async () => {
     refGoogleCasado = { gclid: "clique", query_raw: { utm_campaign: "Real" } };
-    await rodar({ canal: "instagram", texto: "Olá [ref:K7M2P9]" });
-    expect(sequencia).not.toContain("update:google_ads_click_refs");
+    await run({ canal: "instagram", texto: "Olá [ref:K7M2P9]" });
+    expect(sequence).not.toContain("update:google_ads_click_refs");
     expect(refGoogleCasado).not.toBeNull();
   });
 });
 
-describe("sem código no texto, a origem pode vir do horário do clique", () => {
+describe("without code in the text, the origin may come from the time of the click", () => {
   const REF = "[ref:K7M2P9]";
-  const DK1 = `[dk1:${Buffer.from(JSON.stringify({ utm_campaign: "x" }), "utf8").toString("base64url")}]`;
+  const DK_1 = `[dk1:${Buffer.from(JSON.stringify({ utm_campaign: "x" }), "utf8").toString("base64url")}]`;
 
-  it("tenta a inferência com a entrada desta mensagem", async () => {
-    await rodar({ texto: "oi, quero saber do produto" });
+  it("Attempt inference with input from this message", async () => {
+    await run({ texto: "oi, quero saber do produto" });
 
-    expect(casarOrigemPorHorario).toHaveBeenCalledTimes(1);
-    expect(casarOrigemPorHorario.mock.calls[0]?.[1]).toMatchObject({
+    expect(matchOriginBySchedule).toHaveBeenCalledTimes(1);
+    expect(matchOriginBySchedule.mock.calls[0]?.[1]).toMatchObject({
       organizationId: "org-1",
       contactId: "contato-1",
       messageId: "msg-1",
@@ -926,24 +926,24 @@ describe("sem código no texto, a origem pode vir do horário do clique", () => 
     });
   });
 
-  it("e a tenta ANTES de o card nascer", async () => {
-    garantirLeadDaConversa.mockImplementationOnce(async () => {
-      sequencia.push("lead:nascimento");
+  it("and try it BEFORE the card is born", async () => {
+    ensureLeadOfConversation.mockImplementationOnce(async () => {
+      sequence.push("lead:nascimento");
       return { criado: true, leadId: "lead-1" } as never;
     });
-    await rodar({ texto: "oi" });
+    await run({ texto: "oi" });
 
-    expect(sequencia.indexOf("origem:horario")).toBeGreaterThanOrEqual(0);
-    expect(sequencia.indexOf("lead:nascimento")).toBeGreaterThan(sequencia.indexOf("origem:horario"));
+    expect(sequence.indexOf("origem:horario")).toBeGreaterThanOrEqual(0);
+    expect(sequence.indexOf("lead:nascimento")).toBeGreaterThan(sequence.indexOf("origem:horario"));
   });
 
-  it("com o `[ref:]` no texto, a prova manda e a inferência nem roda", async () => {
-    await rodar({ texto: `oi ${REF}` });
-    expect(casarOrigemPorHorario).not.toHaveBeenCalled();
+  it("with `[ref:]` in the text, the proof rules and the inference doesn't even run", async () => {
+    await run({ texto: `oi ${REF}` });
+    expect(matchOriginBySchedule).not.toHaveBeenCalled();
   });
 
-  it("com o `[dk1:]` no texto, também não", async () => {
-    await rodar({ texto: `oi ${DK1}` });
-    expect(casarOrigemPorHorario).not.toHaveBeenCalled();
+  it("with `[dk1:]` in the text, neither", async () => {
+    await run({ texto: `oi ${DK_1}` });
+    expect(matchOriginBySchedule).not.toHaveBeenCalled();
   });
 });

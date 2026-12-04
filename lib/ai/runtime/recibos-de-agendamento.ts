@@ -5,7 +5,7 @@ import { rotuloDoLocal } from "@/lib/agenda/locais";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 import { instanteDoBanco } from "@/lib/tempo/agora";
 
-/** Mutações que tornam qualquer comprovante anterior do turno insuficiente. */
+
 export const ESCRITAS_DE_AGENDAMENTO: ReadonlySet<string> = new Set([
   "crm_book_appointment",
   "crm_find_and_book_appointment",
@@ -15,19 +15,19 @@ export const ESCRITAS_DE_AGENDAMENTO: ReadonlySet<string> = new Set([
   "crm_set_appointment_outcome",
 ]);
 
-/** Hora ilegível não comprova: `null` nunca coincide nem ordena. */
-function mesmoInstante(a: unknown, b: unknown): boolean {
-  const instante = instanteDoBanco(a);
-  return instante !== null && instante === instanteDoBanco(b);
+
+function sameInstant(a: unknown, b: unknown): boolean {
+  const instant = instanteDoBanco(a);
+  return instant !== null && instant === instanteDoBanco(b);
 }
 
-function terminaDepois(inicio: unknown, fim: unknown): boolean {
-  const de = instanteDoBanco(inicio);
-  const ate = instanteDoBanco(fim);
-  return de !== null && ate !== null && ate > de; // ISO em UTC ordena como texto
+function endsAfter(start: unknown, end: unknown): boolean {
+  const fromValue = instanteDoBanco(start);
+  const until = instanteDoBanco(end);
+  return fromValue !== null && until !== null && until > fromValue; // ISO em UTC ordena como texto
 }
 
-const reciboSchema = z
+const receiptSchema = z
   .object({
     id: z.uuid(),
     status: z.literal("confirmed"),
@@ -35,12 +35,12 @@ const reciboSchema = z
     ends_at: z.iso.datetime({ offset: true }),
     revision: z.number().int().positive(),
   })
-  .refine((r) => terminaDepois(r.starts_at, r.ends_at));
+  .refine((r) => endsAfter(r.starts_at, r.ends_at));
 
-export type ReciboDeAgendamento = z.infer<typeof reciboSchema>;
+export type ReciboDeAgendamento = z.infer<typeof receiptSchema>;
 
 /** Só o RESULTADO estruturado de uma mutação bem-sucedida; nunca argumentos ou prosa. */
-export function extrairRecibosDeAgendamento(resultado: unknown): ReciboDeAgendamento[] {
+export function extrairRecibosDeAgendamento(result: unknown): ReciboDeAgendamento[] {
   const r = z
     .object({
       marcado: z.boolean().optional(),
@@ -52,7 +52,7 @@ export function extrairRecibosDeAgendamento(resultado: unknown): ReciboDeAgendam
       error: z.unknown().optional(),
       compromisso: z.unknown(),
     })
-    .safeParse(resultado);
+    .safeParse(result);
   if (
     !r.success ||
     r.data.error !== undefined ||
@@ -62,20 +62,20 @@ export function extrairRecibosDeAgendamento(resultado: unknown): ReciboDeAgendam
     !(r.data.marcado === true || r.data.remarcado === true || r.data.confirmado === true)
   )
     return [];
-  const compromisso = r.data.compromisso as Record<string, unknown> | null;
+  const appointment = r.data.compromisso as Record<string, unknown> | null;
   if (
-    !compromisso ||
-    (compromisso.human_confirmation !== undefined &&
-      !["not_required", "confirmed"].includes(String(compromisso.human_confirmation)))
+    !appointment ||
+    (appointment.human_confirmation !== undefined &&
+      !["not_required", "confirmed"].includes(String(appointment.human_confirmation)))
   )
     return [];
-  // Reserva de grupo só vale inteira, e o teto coincide com o input da agenda.
-  const bruto = Array.isArray(compromisso.appointments) ? compromisso.appointments : [compromisso];
-  const recibos = z.array(reciboSchema).min(1).max(20).safeParse(bruto);
-  return recibos.success ? recibos.data : [];
+
+  const raw = Array.isArray(appointment.appointments) ? appointment.appointments : [appointment];
+  const receipts = z.array(receiptSchema).min(1).max(20).safeParse(raw);
+  return receipts.success ? receipts.data : [];
 }
 
-const linhaSchema = reciboSchema.and(
+const rowSchema = receiptSchema.and(
   z.object({
     organization_id: z.uuid(),
     contact_id: z.uuid(),
@@ -95,7 +95,7 @@ const linhaSchema = reciboSchema.and(
   }),
 );
 
-type LinhaDeAgendamento = z.infer<typeof linhaSchema>;
+type BookingRow = z.infer<typeof rowSchema>;
 
 export interface EvidenciaDeAgendamento extends ReciboDeAgendamento {
   organization_id: string;
@@ -107,17 +107,17 @@ export interface EvidenciaDeAgendamento extends ReciboDeAgendamento {
   beneficiario: string | null;
 }
 
-interface EscopoDoContato {
+interface ContactScope {
   organizationId: string;
   contactId: string | null;
 }
 
-/** A linha é desta organização e deste contato, e nenhuma aprovação humana está pendente. */
-function comprovaReserva(row: LinhaDeAgendamento, escopo: EscopoDoContato): boolean {
+
+function provesBooking(row: BookingRow, scope: ContactScope): boolean {
   return (
-    row.organization_id === escopo.organizationId &&
-    row.contact_id === escopo.contactId &&
-    row.calendar_event_types.organization_id === escopo.organizationId &&
+    row.organization_id === scope.organizationId &&
+    row.contact_id === scope.contactId &&
+    row.calendar_event_types.organization_id === scope.organizationId &&
     row.calendar_event_types.id === row.event_type_id &&
     !(
       row.service_requires_confirmation === true &&
@@ -126,8 +126,8 @@ function comprovaReserva(row: LinhaDeAgendamento, escopo: EscopoDoContato): bool
   );
 }
 
-/** Projeção explícita: não transporta notas, nome do contato responsável, link ou estado Google. */
-function projetarEvidencia(row: LinhaDeAgendamento): EvidenciaDeAgendamento {
+
+function projectEvidence(row: BookingRow): EvidenciaDeAgendamento {
   return {
     id: row.id,
     status: row.status,
@@ -150,61 +150,58 @@ function projetarEvidencia(row: LinhaDeAgendamento): EvidenciaDeAgendamento {
  */
 export async function conferirRecibosDeAgendamento(
   db: SupabaseClient,
-  escopo: EscopoDoContato,
-  recibos: readonly ReciboDeAgendamento[],
+  scope: ContactScope,
+  receipts: readonly ReciboDeAgendamento[],
 ): Promise<EvidenciaDeAgendamento[]> {
-  if (!escopo.contactId || recibos.length === 0) return [];
+  if (!scope.contactId || receipts.length === 0) return [];
   const { data, error } = await db
     .from("calendar_appointments")
     .select(
       "id, organization_id, contact_id, event_type_id, status, starts_at, ends_at, revision, time_zone, location_kind, location_details, participant_name, service_requires_confirmation, service_confirmed_by_user_id, service_confirmed_at, calendar_event_types!calendar_appointments_event_type_id_fkey!inner(id, organization_id, name)",
     )
-    .eq("organization_id", escopo.organizationId)
-    .eq("contact_id", escopo.contactId)
-    .eq("calendar_event_types.organization_id", escopo.organizationId)
+    .eq("organization_id", scope.organizationId)
+    .eq("contact_id", scope.contactId)
+    .eq("calendar_event_types.organization_id", scope.organizationId)
     .eq("service_block", false)
     .in(
       "id",
-      recibos.map((r) => r.id),
+      receipts.map((r) => r.id),
     );
   if (error) throw new Error("booking_evidence_lookup_failed");
-  if (!data || data.length !== recibos.length) return [];
-  const evidencias: EvidenciaDeAgendamento[] = [];
-  for (const recibo of recibos) {
-    const parsed = linhaSchema.safeParse(data.find((r) => r.id === recibo.id));
+  if (!data || data.length !== receipts.length) return [];
+  const evidenceItems: EvidenciaDeAgendamento[] = [];
+  for (const receipt of receipts) {
+    const parsed = rowSchema.safeParse(data.find((r) => r.id === receipt.id));
     if (!parsed.success) return [];
     const row = parsed.data;
     if (
-      !comprovaReserva(row, escopo) ||
-      row.revision !== recibo.revision ||
-      !mesmoInstante(row.starts_at, recibo.starts_at) ||
-      !mesmoInstante(row.ends_at, recibo.ends_at)
+      !provesBooking(row, scope) ||
+      row.revision !== receipt.revision ||
+      !sameInstant(row.starts_at, receipt.starts_at) ||
+      !sameInstant(row.ends_at, receipt.ends_at)
     )
       return [];
-    evidencias.push(projetarEvidencia(row));
+    evidenceItems.push(projectEvidence(row));
   }
-  return evidencias;
+  return evidenceItems;
 }
 
-/** Teto da lista que vai ao revisor. É o mesmo do recibo de grupo. */
+
 export const MAXIMO_DE_RESERVAS_NA_REVISAO = 20;
 
 export interface AgendaDaRevisao {
   evidencias: EvidenciaDeAgendamento[];
-  /** Há reservas além do teto. Avisa o revisor; não comprova nenhuma delas. */
+
   parcial: boolean;
 }
 
-/**
- * Reserva feita em turno anterior não deixa recibo neste turno. Com evidência
- * comercial na revisão, a confirmação fiel dela era vetada (21 de 24 no #3205).
- */
+
 export async function lerReservasConfirmadasDoContato(
   db: Queryable,
-  escopo: EscopoDoContato,
-  agora: Date,
+  scope: ContactScope,
+  now: Date,
 ): Promise<AgendaDaRevisao> {
-  if (!escopo.contactId) return { evidencias: [], parcial: false };
+  if (!scope.contactId) return { evidencias: [], parcial: false };
   const { rows } = await db.query(
     `select a.id, a.organization_id, a.contact_id, a.event_type_id, a.status,
             a.time_zone, a.location_kind, a.location_details, a.participant_name,
@@ -225,32 +222,32 @@ export async function lerReservasConfirmadasDoContato(
         and a.ends_at >= $3
       order by a.starts_at
       limit $4`,
-    [escopo.organizationId, escopo.contactId, agora.toISOString(), MAXIMO_DE_RESERVAS_NA_REVISAO + 1],
+    [scope.organizationId, scope.contactId, now.toISOString(), MAXIMO_DE_RESERVAS_NA_REVISAO + 1],
   );
-  const evidencias = rows.slice(0, MAXIMO_DE_RESERVAS_NA_REVISAO).flatMap((bruta) => {
-    const linha = linhaSchema.safeParse(bruta);
-    return linha.success && comprovaReserva(linha.data, escopo) ? [projetarEvidencia(linha.data)] : [];
+  const evidenceItems = rows.slice(0, MAXIMO_DE_RESERVAS_NA_REVISAO).flatMap((rawValue) => {
+    const row = rowSchema.safeParse(rawValue);
+    return row.success && provesBooking(row.data, scope) ? [projectEvidence(row.data)] : [];
   });
-  return { evidencias, parcial: rows.length > MAXIMO_DE_RESERVAS_NA_REVISAO };
+  return { evidencias: evidenceItems, parcial: rows.length > MAXIMO_DE_RESERVAS_NA_REVISAO };
 }
 
-/** Uma fonte por revisão, nunca as duas. */
+
 export async function lerAgendaDaRevisao(
   admin: SupabaseClient,
   db: Queryable,
-  escopo: EscopoDoContato,
-  turno: {
+  scope: ContactScope,
+  turn: {
     recibos: readonly ReciboDeAgendamento[];
     geracaoDaAgenda: number;
     temEvidenciaComercial: boolean;
     agora: Date;
   },
 ): Promise<AgendaDaRevisao> {
-  if (turno.geracaoDaAgenda === 0 && turno.temEvidenciaComercial) {
-    return lerReservasConfirmadasDoContato(db, escopo, turno.agora);
+  if (turn.geracaoDaAgenda === 0 && turn.temEvidenciaComercial) {
+    return lerReservasConfirmadasDoContato(db, scope, turn.agora);
   }
   return {
-    evidencias: await conferirRecibosDeAgendamento(admin, escopo, turno.recibos),
+    evidencias: await conferirRecibosDeAgendamento(admin, scope, turn.recibos),
     parcial: false,
   };
 }

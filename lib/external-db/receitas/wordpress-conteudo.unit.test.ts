@@ -10,8 +10,8 @@ import {
 import { MODELO_EM_BRANCO, MODELO_IMOVEIS, categoriasDoModelo, camposDoModelo } from "./modelos-wordpress";
 import { validarConsultaDeReceita } from "./validador";
 
-/** A configuração de uma IMOBILIÁRIA (o que o modelo "Imóveis" preenche). */
-const FIXOS_IMOVEIS = {
+
+const FIXED_REAL_ESTATE = {
   prefixo: "wp_",
   post_type: "imovel",
   campos: [
@@ -38,8 +38,8 @@ const FIXOS_IMOVEIS = {
   esconder: { meta_key: "status_imovel", valores: ["vendido", "alugado"] },
 };
 
-/** A configuração de uma LOJA DE VEÍCULOS — o mesmo código, outro nicho. */
-const FIXOS_VEICULOS = {
+
+const FIXED_VEHICLES = {
   prefixo: "wp_",
   post_type: "veiculo",
   campos: [
@@ -66,62 +66,62 @@ const FIXOS_VEICULOS = {
   ],
 };
 
-/** Renderiza o SQL com os valores no lugar, para ler o texto como o banco lê. */
-function renderizar(sql: string, valores: unknown[]): string {
-  const partes = sql.split("?");
-  if (partes.length - 1 !== valores.length) {
-    throw new Error(`esperava ${valores.length} placeholders, achou ${partes.length - 1}`);
+
+function render(sql: string, values: unknown[]): string {
+  const parts = sql.split("?");
+  if (parts.length - 1 !== values.length) {
+    throw new Error(`esperava ${values.length} placeholders, achou ${parts.length - 1}`);
   }
-  let texto = "";
-  for (let i = 0; i < partes.length; i++) {
-    texto += partes[i];
-    if (i < valores.length) {
-      const v = valores[i];
-      texto += typeof v === "string" ? `'${v.replace(/'/g, "''")}'` : String(v);
+  let text = "";
+  for (let i = 0; i < parts.length; i++) {
+    text += parts[i];
+    if (i < values.length) {
+      const v = values[i];
+      text += typeof v === "string" ? `'${v.replace(/'/g, "''")}'` : String(v);
     }
   }
-  return texto;
+  return text;
 }
 
-describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
-  describe("as regras do Zod dos fixos", () => {
-    it("aceita a configuração de imóveis e a de veículos (o mesmo código, dois nichos)", () => {
-      expect(RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse(FIXOS_IMOVEIS).success).toBe(true);
-      expect(RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse(FIXOS_VEICULOS).success).toBe(true);
+describe("wordpress-conteudo recipe unit coverage without MySQL", () => {
+  describe("fixed-configuration Zod rules", () => {
+    it("same code accepts real-estate and vehicle configurations", () => {
+      expect(RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse(FIXED_REAL_ESTATE).success).toBe(true);
+      expect(RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse(FIXED_VEHICLES).success).toBe(true);
     });
 
-    it("o modelo Imóveis é uma configuração que o Zod aceita", () => {
-      const fixosDoModelo = {
+    it("Real Estate template passes Zod validation", () => {
+      const fixedOfModel = {
         prefixo: "wp_",
         post_type: MODELO_IMOVEIS.post_type,
         campos: camposDoModelo(MODELO_IMOVEIS),
         categorias: categoriasDoModelo(MODELO_IMOVEIS),
         ...(MODELO_IMOVEIS.esconder ? { esconder: MODELO_IMOVEIS.esconder } : {}),
       };
-      const parseado = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse(fixosDoModelo);
-      expect(parseado.success, JSON.stringify(parseado.success ? {} : parseado.error.issues)).toBe(
+      const parsed = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse(fixedOfModel);
+      expect(parsed.success, JSON.stringify(parsed.success ? {} : parsed.error.issues)).toBe(
         true,
       );
     });
 
-    it("recusa a mesma chave em dois dados (a saída não pode ter dois campos com o mesmo nome)", () => {
-      const parseado = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
-        ...FIXOS_IMOVEIS,
+    it("rejects duplicate data keys to prevent duplicate output fields", () => {
+      const parsedLocal1 = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
+        ...FIXED_REAL_ESTATE,
         campos: [
-          ...FIXOS_IMOVEIS.campos,
+          ...FIXED_REAL_ESTATE.campos,
           { chave: "bairro", rotulo: "Other", meta_key: "bairro2", tipo: "texto", filtro: "nenhum" },
         ],
       });
-      expect(parseado.success).toBe(false);
+      expect(parsedLocal1.success).toBe(false);
     });
 
-    it("recusa a chave reservada (id, titulo e link já são colunas da saída)", () => {
-      for (const reservada of ["id", "titulo", "link"]) {
-        const parseado = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
-          ...FIXOS_IMOVEIS,
+    it("rejects reserved id, titulo and link output keys", () => {
+      for (const reserved of ["id", "titulo", "link"]) {
+        const parsedLocal2 = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
+          ...FIXED_REAL_ESTATE,
           campos: [
             {
-              chave: reservada,
+              chave: reserved,
               rotulo: "Conflito",
               meta_key: "conflito",
               tipo: "texto",
@@ -129,54 +129,54 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
             },
           ],
         });
-        expect(parseado.success, `aceitou a chave reservada ${reservada}`).toBe(false);
+        expect(parsedLocal2.success, `aceitou a chave reservada ${reserved}`).toBe(false);
       }
     });
 
-    it("recusa o filtro de conteúdo num campo que não é texto", () => {
-      const parseado = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
-        ...FIXOS_IMOVEIS,
+    it("rejects content filters on nontext fields", () => {
+      const parsedLocal3 = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
+        ...FIXED_REAL_ESTATE,
         campos: [
           { chave: "ano", rotulo: "Ano", meta_key: "ano", tipo: "numero", filtro: "contem" },
         ],
       });
-      expect(parseado.success).toBe(false);
+      expect(parsedLocal3.success).toBe(false);
     });
 
-    it("recusa o filtro de mínimo ou máximo num campo de texto", () => {
-      const parseado = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
-        ...FIXOS_IMOVEIS,
+    it("rejects min/max filters on text fields", () => {
+      const parsedLocal4 = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
+        ...FIXED_REAL_ESTATE,
         campos: [
           { chave: "cor", rotulo: "Color", meta_key: "cor", tipo: "texto", filtro: "minimo" },
         ],
       });
-      expect(parseado.success).toBe(false);
+      expect(parsedLocal4.success).toBe(false);
     });
 
-    it("recusa prefixo, post_type, meta_key, taxonomia e chave fora do padrão", () => {
-      const invalidos: Record<string, unknown>[] = [
+    it("rejects invalid prefix, post_type, meta_key, taxonomy and keys", () => {
+      const invalid: Record<string, unknown>[] = [
         { prefixo: "wp; drop table" },
         { post_type: "Imóvel" },
         { post_type: "" },
       ];
-      for (const invalido of invalidos) {
-        const parseado = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
-          ...FIXOS_IMOVEIS,
-          ...invalido,
+      for (const invalidLocal of invalid) {
+        const parsedLocal5 = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
+          ...FIXED_REAL_ESTATE,
+          ...invalidLocal,
         });
-        expect(parseado.success, `aceitou ${JSON.stringify(invalido)}`).toBe(false);
+        expect(parsedLocal5.success, `aceitou ${JSON.stringify(invalidLocal)}`).toBe(false);
       }
 
-      const metaKeyRuim = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
-        ...FIXOS_IMOVEIS,
+      const metaKeyBad = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
+        ...FIXED_REAL_ESTATE,
         campos: [
           { chave: "x", rotulo: "X", meta_key: "meta; drop", tipo: "texto", filtro: "nenhum" },
         ],
       });
-      expect(metaKeyRuim.success).toBe(false);
+      expect(metaKeyBad.success).toBe(false);
 
-      const taxonomiaRuim = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
-        ...FIXOS_IMOVEIS,
+      const taxonomyBad = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
+        ...FIXED_REAL_ESTATE,
         categorias: [
           {
             chave: "bairro",
@@ -187,25 +187,25 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
           },
         ],
       });
-      expect(taxonomiaRuim.success).toBe(false);
+      expect(taxonomyBad.success).toBe(false);
 
-      const chaveRuim = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
-        ...FIXOS_IMOVEIS,
+      const keyBad = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
+        ...FIXED_REAL_ESTATE,
         campos: [
           { chave: "Price", rotulo: "Price", meta_key: "preco", tipo: "texto", filtro: "nenhum" },
         ],
       });
-      expect(chaveRuim.success).toBe(false);
+      expect(keyBad.success).toBe(false);
     });
 
-    it("recusa chave desconhecida (strict) e campos a mais do que o limite", () => {
-      const estrito = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
-        ...FIXOS_IMOVEIS,
+    it("rejects unknown keys and excess fields", () => {
+      const strict = RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
+        ...FIXED_REAL_ESTATE,
         foto: "imagem",
       });
-      expect(estrito.success).toBe(false);
+      expect(strict.success).toBe(false);
 
-      const muitos = Array.from({ length: 16 }, (_, i) => ({
+      const many = Array.from({ length: 16 }, (_, i) => ({
         chave: `c${i}`,
         rotulo: `Campo ${i}`,
         meta_key: `c${i}`,
@@ -213,18 +213,18 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
         filtro: "nenhum",
       }));
       expect(
-        RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({ ...FIXOS_IMOVEIS, campos: muitos })
+        RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({ ...FIXED_REAL_ESTATE, campos: many })
           .success,
       ).toBe(false);
     });
 
-    it("recusa lista sem campos e mais de seis categorias", () => {
+    it("rejects empty fields and over six categories", () => {
       expect(
-        RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({ ...FIXOS_IMOVEIS, campos: [] })
+        RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({ ...FIXED_REAL_ESTATE, campos: [] })
           .success,
       ).toBe(false);
 
-      const categorias = Array.from({ length: 7 }, (_, i) => ({
+      const categories = Array.from({ length: 7 }, (_, i) => ({
         chave: `c${i}`,
         rotulo: `Categoria ${i}`,
         taxonomia: `cat${i}`,
@@ -233,23 +233,23 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
       }));
       expect(
         RECEITA_WORDPRESS_CONTEUDO.parametrosFixos.safeParse({
-          ...FIXOS_IMOVEIS,
-          categorias,
+          ...FIXED_REAL_ESTATE,
+          categorias: categories,
         }).success,
       ).toBe(false);
     });
   });
 
-  describe("as regras do Zod da busca", () => {
-    it("aceita filtros e limite", () => {
-      const parseado = RECEITA_WORDPRESS_CONTEUDO.parametrosDaBusca.safeParse({
+  describe("search Zod rules", () => {
+    it("accepts filters and limits", () => {
+      const parsedLocal6 = RECEITA_WORDPRESS_CONTEUDO.parametrosDaBusca.safeParse({
         filtros: { bairro: "centro", ano: 2020 },
         limite: 3,
       });
-      expect(parseado.success).toBe(true);
+      expect(parsedLocal6.success).toBe(true);
     });
 
-    it("recusa limite acima do teto e chave fora do registro", () => {
+    it("rejects excessive limits and unregistered keys", () => {
       expect(RECEITA_WORDPRESS_CONTEUDO.parametrosDaBusca.safeParse({ limite: 99 }).success).toBe(
         false,
       );
@@ -260,67 +260,67 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
     });
   });
 
-  describe("a busca bate com o mapeamento da instância", () => {
-    it("um filtro que a instância NÃO tem é erro legível (nunca silêncio)", () => {
+  describe("search matches instance mapping", () => {
+    it("absent instance filters produce readable errors", () => {
       expect(() =>
-        validarFiltrosDaBusca(FIXOS_VEICULOS, { filtros: { bairro: "centro" } }),
+        validarFiltrosDaBusca(FIXED_VEHICLES, { filtros: { bairro: "centro" } }),
       ).toThrowError(/não existe nesta receita/);
     });
 
-    it("a mensagem de recusa diz quais filtros a instância aceita", () => {
-      let mensagem = "";
+    it("rejection explains accepted instance filters", () => {
+      let messageLocal = "";
       try {
-        validarFiltrosDaBusca(FIXOS_VEICULOS, { filtros: { bairro: "centro" } });
+        validarFiltrosDaBusca(FIXED_VEHICLES, { filtros: { bairro: "centro" } });
       } catch (err) {
-        mensagem = (err as Error).message;
+        messageLocal = (err as Error).message;
       }
-      expect(mensagem).toContain("available filters:");
-      expect(mensagem).toContain("ano (Ano, mínimo)");
-      expect(mensagem).toContain("marca (Marca, contém)");
+      expect(messageLocal).toContain("available filters:");
+      expect(messageLocal).toContain("ano (Ano, mínimo)");
+      expect(messageLocal).toContain("marca (Marca, contém)");
     });
 
-    it("um filtro que a instância tem mas NÃO filtra é erro (devolver tudo seria mentir)", () => {
+    it("configured but nonfiltering fields reject instead of silently returning everything", () => {
       expect(() =>
-        validarFiltrosDaBusca(FIXOS_IMOVEIS, { filtros: { codigo: "IM-001" } }),
+        validarFiltrosDaBusca(FIXED_REAL_ESTATE, { filtros: { codigo: "IM-001" } }),
       ).toThrowError(/não pode ser filtrado/);
     });
 
-    it("o valor tem de ser do tipo que o filtro pede", () => {
-      // "ano" é mínimo: espera número.
-      expect(() => validarFiltrosDaBusca(FIXOS_VEICULOS, { filtros: { ano: "2020" } })).toThrowError(
+    it("values must match filter types", () => {
+
+      expect(() => validarFiltrosDaBusca(FIXED_VEHICLES, { filtros: { ano: "2020" } })).toThrowError(
         /espera um número/,
       );
-      // "cambio" é contém: espera texto.
+
       expect(() =>
-        validarFiltrosDaBusca(FIXOS_VEICULOS, { filtros: { cambio: 5 } }),
+        validarFiltrosDaBusca(FIXED_VEHICLES, { filtros: { cambio: 5 } }),
       ).toThrowError(/espera um texto/);
     });
 
-    it("o filtro que a instância tem e aceita passa", () => {
+    it("supported instance filters pass", () => {
       expect(() =>
-        validarFiltrosDaBusca(FIXOS_VEICULOS, {
+        validarFiltrosDaBusca(FIXED_VEHICLES, {
           filtros: { ano: 2020, marca: "fiat", combustivel: "flex" },
         }),
       ).not.toThrow();
     });
 
-    it("a descrição dos filtros sai dos fixos, no formato que o agente lê", () => {
-      expect(descreverFiltrosDaInstancia(FIXOS_VEICULOS)).toBe(
+    it("filter descriptions derive from fixed configuration in agent-readable format", () => {
+      expect(descreverFiltrosDaInstancia(FIXED_VEHICLES)).toBe(
         "available filters: ano (Ano, mínimo); km (Quilometragem, máximo); preco (Preço, máximo); cambio (Câmbio, contém); marca (Marca, contém); combustivel (Combustível, igual)",
       );
-      // O dado sem filtro não entra na lista: ele não é filtrável.
-      expect(descreverFiltrosDaInstancia(FIXOS_IMOVEIS)).not.toContain("codigo");
+
+      expect(descreverFiltrosDaInstancia(FIXED_REAL_ESTATE)).not.toContain("codigo");
     });
   });
 
-  describe("o SQL montado", () => {
-    it("(a) imóveis: LEFT JOIN em tudo, sem junção obrigatória", () => {
-      const { sql, valores } = RECEITA_WORDPRESS_CONTEUDO.montar(FIXOS_IMOVEIS, {}, 5);
+  describe("generated SQL", () => {
+    it("(a) real estate uses LEFT JOIN everywhere without mandatory joins", () => {
+      const { sql, valores: valuesLocal } = RECEITA_WORDPRESS_CONTEUDO.montar(FIXED_REAL_ESTATE, {}, 5);
       expect(sql).toContain("post_type = ?");
       expect(sql).toContain("post_status = ?");
-      expect(valores).toContain("imovel");
-      expect(valores).toContain("publish");
-      const removeSubconsultas = (s: string): string => {
+      expect(valuesLocal).toContain("imovel");
+      expect(valuesLocal).toContain("publish");
+      const removeSubqueries = (s: string): string => {
         const out: string[] = [];
         let i = 0;
         while (i < s.length) {
@@ -343,34 +343,34 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
         }
         return out.join("");
       };
-      const sqlSemSubconsultas = removeSubconsultas(sql);
-      expect(sqlSemSubconsultas.replace(/left join/gi, "")).not.toMatch(/\bjoin\b/i);
-      expect(sql.match(/left join/gi)?.length).toBe(FIXOS_IMOVEIS.campos.length);
-      expect(sql.split("?").length - 1).toBe(valores.length);
+      const sqlWithoutSubqueries = removeSubqueries(sql);
+      expect(sqlWithoutSubqueries.replace(/left join/gi, "")).not.toMatch(/\bjoin\b/i);
+      expect(sql.match(/left join/gi)?.length).toBe(FIXED_REAL_ESTATE.campos.length);
+      expect(sql.split("?").length - 1).toBe(valuesLocal.length);
     });
 
-    it("(b) a CATEGORIA sai pela subconsulta do group_concat", () => {
-      const { sql, valores } = RECEITA_WORDPRESS_CONTEUDO.montar(FIXOS_IMOVEIS, {}, 5);
+    it("(b) CATEGORY uses group_concat subquery", () => {
+      const { sql, valores: valuesLocal2 } = RECEITA_WORDPRESS_CONTEUDO.montar(FIXED_REAL_ESTATE, {}, 5);
       expect(sql).toContain("group_concat");
       expect(sql).toContain("separator ', '");
       expect(sql).toContain("tt.taxonomy = ?");
-      // O nível entra no SQL: bairro = filho (parent <> 0).
+
       expect(sql).toContain("tt.parent <> 0");
-      // Os slugs são VALORES, nunca identificadores no texto.
+
       expect(sql).not.toContain("localizacao");
-      expect(valores).toContain("localizacao");
-      expect(sql.split("?").length - 1).toBe(valores.length);
+      expect(valuesLocal2).toContain("localizacao");
+      expect(sql.split("?").length - 1).toBe(valuesLocal2.length);
     });
 
-    it("(c) veículos: o MESMO código monta o SQL de outro nicho", () => {
-      const { sql, valores } = RECEITA_WORDPRESS_CONTEUDO.montar(FIXOS_VEICULOS, {}, 5);
-      expect(valores).toContain("veiculo");
+    it("(c) same code builds vehicle SQL", () => {
+      const { sql, valores: valuesLocal3 } = RECEITA_WORDPRESS_CONTEUDO.montar(FIXED_VEHICLES, {}, 5);
+      expect(valuesLocal3).toContain("veiculo");
       expect(sql).toContain("`mpreco`.meta_value");
-      expect(sql.split("?").length - 1).toBe(valores.length);
+      expect(sql.split("?").length - 1).toBe(valuesLocal3.length);
     });
 
-    it("todo meta_key, slug e valor de filtro entra como valor (?) — nunca no texto", () => {
-      const fixosRaros = {
+    it("meta_key, slug and filter values always use ?, never SQL text", () => {
+      const fixedRare = {
         prefixo: "wp_",
         post_type: "imovel",
         campos: [
@@ -387,65 +387,65 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
           },
         ],
       };
-      const { sql, valores } = RECEITA_WORDPRESS_CONTEUDO.montar(
-        fixosRaros,
+      const { sql, valores: valuesLocal4 } = RECEITA_WORDPRESS_CONTEUDO.montar(
+        fixedRare,
         { filtros: { bairro: "centro" } },
         5,
       );
-      for (const cru of ["cod_x9", "preco_x9", "loc_x9"]) {
-        expect(sql).not.toContain(cru);
+      for (const raw of ["cod_x9", "preco_x9", "loc_x9"]) {
+        expect(sql).not.toContain(raw);
       }
       expect(sql).not.toContain("meta_key = '");
       expect(sql).not.toContain("taxonomy = '");
-      expect(sql.split("?").length - 1).toBe(valores.length);
-      for (const valor of ["cod_x9", "preco_x9", "loc_x9", "%centro%"]) {
-        expect(valores).toContain(valor);
+      expect(sql.split("?").length - 1).toBe(valuesLocal4.length);
+      for (const value of ["cod_x9", "preco_x9", "loc_x9", "%centro%"]) {
+        expect(valuesLocal4).toContain(value);
       }
     });
 
-    it("placeholders estão alinhados com os valores na ordem do texto", () => {
-      const { sql, valores } = RECEITA_WORDPRESS_CONTEUDO.montar(
-        FIXOS_IMOVEIS,
+    it("placeholders align with values in textual order", () => {
+      const { sql, valores: valuesLocal5 } = RECEITA_WORDPRESS_CONTEUDO.montar(
+        FIXED_REAL_ESTATE,
         { filtros: { bairro: "centro", quartos: 2, preco: 600000 }, limite: 3 },
         3,
       );
-      const texto = renderizar(sql, valores);
-      expect(texto).toContain("post_type = 'imovel'");
-      expect(texto).toContain("post_status = 'publish'");
-      expect(texto).toContain("meta_key = 'preco'");
-      expect(texto).toContain("meta_key = 'quartos'");
-      expect(texto).toContain("tt.taxonomy = 'localizacao'");
-      expect(texto).toContain("limit 3");
+      const textLocal = render(sql, valuesLocal5);
+      expect(textLocal).toContain("post_type = 'imovel'");
+      expect(textLocal).toContain("post_status = 'publish'");
+      expect(textLocal).toContain("meta_key = 'preco'");
+      expect(textLocal).toContain("meta_key = 'quartos'");
+      expect(textLocal).toContain("tt.taxonomy = 'localizacao'");
+      expect(textLocal).toContain("limit 3");
     });
 
-    it("o filtro de categoria é um exists (não multiplica a linha)", () => {
+    it("category filtering uses EXISTS without multiplying rows", () => {
       const { sql } = RECEITA_WORDPRESS_CONTEUDO.montar(
-        FIXOS_IMOVEIS,
+        FIXED_REAL_ESTATE,
         { filtros: { bairro: "centro" } },
         5,
       );
       expect(sql).toContain("exists (select 1 from");
       expect(sql).toContain("tr.object_id = p.ID");
-      // "contém" casa pelo PEDÇO do texto.
+
       expect(sql).toContain("lower(t.name) like ? escape '!'");
     });
 
-    it("a categoria com filtro 'igual' casa por IGUALDADE (nome ou slug)", () => {
-      const { sql, valores } = RECEITA_WORDPRESS_CONTEUDO.montar(
-        FIXOS_IMOVEIS,
+    it("igual category filters match exact name or slug", () => {
+      const { sql, valores: valuesLocal6 } = RECEITA_WORDPRESS_CONTEUDO.montar(
+        FIXED_REAL_ESTATE,
         { filtros: { finalidade: "venda" } },
         5,
       );
       expect(sql).toContain("lower(t.name) = ? or lower(t.slug) = ?");
-      // SEM o "%": um termo "Venda e Aluguel" não é "venda".
+
       expect(sql).not.toContain("%venda%");
-      expect(valores).toContain("venda");
-      expect(sql.split("?").length - 1).toBe(valores.length);
+      expect(valuesLocal6).toContain("venda");
+      expect(sql.split("?").length - 1).toBe(valuesLocal6.length);
     });
 
-    it("o filtro de número compara como CAST e o de preço com a conversão robusta", () => {
-      const { sql, valores } = RECEITA_WORDPRESS_CONTEUDO.montar(
-        FIXOS_VEICULOS,
+    it("numeric filters cast values; prices use robust conversion", () => {
+      const { sql, valores: valuesLocal7 } = RECEITA_WORDPRESS_CONTEUDO.montar(
+        FIXED_VEHICLES,
         { filtros: { ano: 2020, km: 60000, preco: 90000 } },
         5,
       );
@@ -453,43 +453,43 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
       expect(sql).toContain("(CAST(`mkm`.meta_value AS DECIMAL(10,2))) <= ?");
       expect(sql).toContain("CASE");
       expect(sql).toContain("REGEXP");
-      expect(valores).toContain(2020);
-      expect(valores).toContain(60000);
-      expect(valores).toContain(90000);
+      expect(valuesLocal7).toContain(2020);
+      expect(valuesLocal7).toContain(60000);
+      expect(valuesLocal7).toContain(90000);
     });
 
-    it("o filtro de texto casa pelo pedaço, com o escape do LIKE", () => {
-      const { sql, valores } = RECEITA_WORDPRESS_CONTEUDO.montar(
-        FIXOS_VEICULOS,
+    it("text filters match substrings with escaped LIKE", () => {
+      const { sql, valores: valuesLocal8 } = RECEITA_WORDPRESS_CONTEUDO.montar(
+        FIXED_VEHICLES,
         { filtros: { cambio: "manual" } },
         5,
       );
       expect(sql).toContain("lower(`mcambio`.meta_value) like ? escape '!'");
-      expect(valores).toContain("%manual%");
+      expect(valuesLocal8).toContain("%manual%");
     });
 
-    it("o que fica de fora some: not exists sobre o campo escondido", () => {
-      const { sql, valores } = RECEITA_WORDPRESS_CONTEUDO.montar(FIXOS_IMOVEIS, {}, 5);
+    it("hidden fields use NOT EXISTS exclusions", () => {
+      const { sql, valores: valuesLocal9 } = RECEITA_WORDPRESS_CONTEUDO.montar(FIXED_REAL_ESTATE, {}, 5);
       expect(sql).toContain("not exists (select 1 from");
       expect(sql).toContain("lower(`mesconder`.meta_value) in (?, ?)");
-      expect(valores).toContain("status_imovel");
-      expect(valores).toContain("vendido");
-      expect(valores).toContain("alugado");
-      // A ordem dos `?`: o campo antes da lista de valores.
-      const texto = renderizar(sql, valores);
-      expect(texto).toContain("meta_key = 'status_imovel'");
-      expect(texto).toContain("in ('vendido', 'alugado')");
+      expect(valuesLocal9).toContain("status_imovel");
+      expect(valuesLocal9).toContain("vendido");
+      expect(valuesLocal9).toContain("alugado");
+
+      const textLocal2 = render(sql, valuesLocal9);
+      expect(textLocal2).toContain("meta_key = 'status_imovel'");
+      expect(textLocal2).toContain("in ('vendido', 'alugado')");
     });
 
-    it("sem o que esconder, nenhum post é escondido", () => {
-      const semEsconder: Record<string, unknown> = { ...FIXOS_IMOVEIS };
-      delete semEsconder.esconder;
-      const { sql } = RECEITA_WORDPRESS_CONTEUDO.montar(semEsconder, {}, 5);
+    it("no hide rules exclude no posts", () => {
+      const withoutHide: Record<string, unknown> = { ...FIXED_REAL_ESTATE };
+      delete withoutHide.esconder;
+      const { sql } = RECEITA_WORDPRESS_CONTEUDO.montar(withoutHide, {}, 5);
       expect(sql).not.toContain("not exists");
     });
 
-    it("a saída traz as colunas do contrato: id, titulo, cada dado pela chave, link", () => {
-      const { sql } = RECEITA_WORDPRESS_CONTEUDO.montar(FIXOS_IMOVEIS, {}, 5);
+    it("output follows contract: id, titulo, keyed data and link", () => {
+      const { sql } = RECEITA_WORDPRESS_CONTEUDO.montar(FIXED_REAL_ESTATE, {}, 5);
       expect(sql).toContain("p.ID as id");
       expect(sql).toContain("p.post_title as titulo");
       expect(sql).toContain("as `codigo`");
@@ -500,8 +500,8 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
       expect(sql).toContain("p.guid as link");
     });
 
-    it("o apelido da SAÍDA vai QUOTADO (chave reservada do MySQL não quebra a consulta)", () => {
-      const fixosComReservadas = {
+    it("quotes OUTPUT aliases against MySQL reserved keys", () => {
+      const fixedWithReserved = {
         prefixo: "wp_",
         post_type: "imovel",
         campos: [
@@ -518,56 +518,56 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
           },
         ],
       };
-      const { sql } = RECEITA_WORDPRESS_CONTEUDO.montar(fixosComReservadas, {}, 5);
+      const { sql } = RECEITA_WORDPRESS_CONTEUDO.montar(fixedWithReserved, {}, 5);
       expect(sql).toContain("as `key`");
       expect(sql).toContain("as `order`");
       expect(sql).toContain("as `rank`");
-      // Cru no texto, nenhuma delas aparece.
+
       expect(sql).not.toMatch(/as (key|order|rank)\b/);
-      // E o SQL continua passando no validador.
+
       expect(() =>
-        validarConsultaDeReceita(sql, RECEITA_WORDPRESS_CONTEUDO.tabelas(fixosComReservadas)),
+        validarConsultaDeReceita(sql, RECEITA_WORDPRESS_CONTEUDO.tabelas(fixedWithReserved)),
       ).not.toThrow();
     });
 
-    it("o SQL passa no validador com as tabelas permitidas (e falha sem as de categoria)", () => {
-      const { sql } = RECEITA_WORDPRESS_CONTEUDO.montar(FIXOS_IMOVEIS, {}, 5);
-      const comCategoria = RECEITA_WORDPRESS_CONTEUDO.tabelas(FIXOS_IMOVEIS);
-      expect(() => validarConsultaDeReceita(sql, comCategoria)).not.toThrow();
-      // Sem as três tabelas de termos liberadas, a consulta é recusada.
-      const semCategoria = RECEITA_WORDPRESS_CONTEUDO.tabelas({
-        ...FIXOS_IMOVEIS,
+    it("SQL passes with allowed tables and fails without category tables", () => {
+      const { sql } = RECEITA_WORDPRESS_CONTEUDO.montar(FIXED_REAL_ESTATE, {}, 5);
+      const withCategory = RECEITA_WORDPRESS_CONTEUDO.tabelas(FIXED_REAL_ESTATE);
+      expect(() => validarConsultaDeReceita(sql, withCategory)).not.toThrow();
+
+      const withoutCategory = RECEITA_WORDPRESS_CONTEUDO.tabelas({
+        ...FIXED_REAL_ESTATE,
         categorias: [],
       });
-      expect(() => validarConsultaDeReceita(sql, semCategoria)).toThrow();
+      expect(() => validarConsultaDeReceita(sql, withoutCategory)).toThrow();
     });
   });
 
-  describe("as tabelas e colunas liberadas", () => {
-    it("sem categoria mapeada, só posts e postmeta", () => {
-      const fixos = { ...FIXOS_IMOVEIS, categorias: [] };
-      expect(RECEITA_WORDPRESS_CONTEUDO.tabelas(fixos)).toEqual(["wp_posts", "wp_postmeta"]);
-      expect(Object.keys(RECEITA_WORDPRESS_CONTEUDO.colunas(fixos))).toEqual([
+  describe("allowed tables and columns", () => {
+    it("no mapped categories means posts and postmeta only", () => {
+      const fixed = { ...FIXED_REAL_ESTATE, categorias: [] };
+      expect(RECEITA_WORDPRESS_CONTEUDO.tabelas(fixed)).toEqual(["wp_posts", "wp_postmeta"]);
+      expect(Object.keys(RECEITA_WORDPRESS_CONTEUDO.colunas(fixed))).toEqual([
         "wp_posts",
         "wp_postmeta",
       ]);
     });
 
-    it("com categoria mapeada, as três tabelas de termos entram", () => {
-      const tabelas = RECEITA_WORDPRESS_CONTEUDO.tabelas(FIXOS_IMOVEIS);
-      expect(tabelas).toContain("wp_terms");
-      expect(tabelas).toContain("wp_term_taxonomy");
-      expect(tabelas).toContain("wp_term_relationships");
-      const colunas = RECEITA_WORDPRESS_CONTEUDO.colunas(FIXOS_IMOVEIS);
-      expect(colunas["wp_terms"]).toContain("name");
-      expect(colunas["wp_terms"]).toContain("slug");
-      expect(colunas["wp_term_taxonomy"]).toContain("parent");
-      expect(colunas["wp_term_relationships"]).toContain("object_id");
+    it("mapped categories include all three term tables", () => {
+      const tables = RECEITA_WORDPRESS_CONTEUDO.tabelas(FIXED_REAL_ESTATE);
+      expect(tables).toContain("wp_terms");
+      expect(tables).toContain("wp_term_taxonomy");
+      expect(tables).toContain("wp_term_relationships");
+      const columns = RECEITA_WORDPRESS_CONTEUDO.colunas(FIXED_REAL_ESTATE);
+      expect(columns["wp_terms"]).toContain("name");
+      expect(columns["wp_terms"]).toContain("slug");
+      expect(columns["wp_term_taxonomy"]).toContain("parent");
+      expect(columns["wp_term_relationships"]).toContain("object_id");
     });
 
-    it("o prefixo entra nas tabelas (o site pode ter outro prefixo)", () => {
-      const fixos = { ...FIXOS_IMOVEIS, prefixo: "loja_" };
-      expect(RECEITA_WORDPRESS_CONTEUDO.tabelas(fixos)).toEqual([
+    it("table names include configurable site prefixes", () => {
+      const fixedLocal = { ...FIXED_REAL_ESTATE, prefixo: "loja_" };
+      expect(RECEITA_WORDPRESS_CONTEUDO.tabelas(fixedLocal)).toEqual([
         "loja_posts",
         "loja_postmeta",
         "loja_terms",
@@ -577,56 +577,56 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
     });
   });
 
-  describe("a guarda da foto", () => {
-    it("nenhuma foto: sem _thumbnail_id, sem attachment e sem imagem_url", () => {
-      const { sql, valores } = RECEITA_WORDPRESS_CONTEUDO.montar(
-        FIXOS_IMOVEIS,
+  describe("photo guard", () => {
+    it("no photos: no _thumbnail_id, attachment or imagem_url", () => {
+      const { sql, valores: valuesLocal10 } = RECEITA_WORDPRESS_CONTEUDO.montar(
+        FIXED_REAL_ESTATE,
         { filtros: { bairro: "centro", preco: 600000 }, limite: 5 },
         5,
       );
       expect(sql).not.toContain("_thumbnail_id");
       expect(sql).not.toContain("imagem_url");
       expect(sql).not.toContain("attachment");
-      expect(valores).not.toContain("_thumbnail_id");
-      expect(valores).not.toContain("attachment");
+      expect(valuesLocal10).not.toContain("_thumbnail_id");
+      expect(valuesLocal10).not.toContain("attachment");
     });
   });
 
-  describe("a chave gerada do rótulo", () => {
-    it("tira o acento, baixa e troca o espaço por underscore", () => {
+  describe("label-generated keys", () => {
+    it("removes accents, lowercases and replaces spaces with underscores", () => {
       expect(chaveDoRotulo("Selling price")).toBe("selling_price");
       expect(chaveDoRotulo("Area")).toBe("area");
       expect(chaveDoRotulo("Quilometragem")).toBe("quilometragem");
     });
 
-    it("um rótulo que começa por número ganha um prefixo (a chave começa por letra)", () => {
+    it("digit-leading labels gain a letter prefix", () => {
       expect(chaveDoRotulo("2024")).toBe("c_2024");
     });
 
-    it("rótulo repetido vira uma chave nova, e não o mesmo dado duas vezes", () => {
+    it("duplicate labels produce distinct keys", () => {
       expect(chaveUnica("preco", ["preco"])).toBe("preco_2");
       expect(chaveUnica("preco", ["preco", "preco_2"])).toBe("preco_3");
       expect(chaveUnica("preco", ["outro"])).toBe("preco");
     });
 
-    it("a chave RESERVADA da saída conta como usada (o rótulo 'Título' vira 'titulo_2')", () => {
+    it("reserved output names count as used: Título becomes titulo_2", () => {
       expect(chaveUnica("titulo", [])).toBe("titulo_2");
       expect(chaveUnica("titulo", ["titulo_2"])).toBe("titulo_3");
       expect(chaveUnica("id", [])).toBe("id_2");
       expect(chaveUnica("link", [])).toBe("link_2");
-      // E uma chave normal continua como estava.
+
       expect(chaveUnica("preco", [])).toBe("preco");
     });
 
-    it("um rótulo que não vira chave fica vazio (a tela recusa com frase legível)", () => {
+    it("unconvertible labels yield empty keys and readable UI rejection", () => {
       expect(chaveDoRotulo("!!!")).toBe("");
       expect(chaveDoRotulo("   ")).toBe("");
       expect(chaveUnica(chaveDoRotulo("!!!"), [])).toBe("");
     });
   });
 
-  describe("os modelos", () => {
-    it("o modelo Imóveis traz os campos e as categorias do cadastro de imobiliária", () => {
+  describe("templates", () => {
+    it("Real Estate template includes agency fields and categories", () => {
       expect(MODELO_IMOVEIS.campos.map((c) => c.chave)).toContain("preco");
       expect(MODELO_IMOVEIS.campos.map((c) => c.chave)).toContain("quartos");
       expect(MODELO_IMOVEIS.categorias.map((c) => c.chave)).toContain("bairro");
@@ -636,7 +636,7 @@ describe("receita wordpress-conteudo (unit, sem MySQL)", () => {
       expect(MODELO_IMOVEIS.esconder?.valores).toEqual(["vendido", "alugado"]);
     });
 
-    it("o modelo Em branco não sugere tipo de post (o site de cada pessoa o nomeia)", () => {
+    it("Blank template suggests no site-specific post type", () => {
       expect(MODELO_EM_BRANCO.post_type).toBe("");
       expect(MODELO_EM_BRANCO.campos).toHaveLength(0);
     });

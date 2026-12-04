@@ -1,60 +1,60 @@
-# HANDOFF — IA 360
+# HANDOFF — AI 360
 
-> Documento **vivo**. Alimentado a cada progresso, cada bug encontrado e cada bug corrigido.
-> Toda afirmação declara o **SHA curto** de onde foi medida. Número sem SHA não compara.
+> Document **live**. Powered by every progress, every bug found and every bug fixed.
+> Every assertion states the **short SHA** from which it was measured. Number without SHA does not compare.
 >
-> Contrato e motivos: `docs/handoffs/BRIEFING-ia-360.md` — leia antes de tocar em código.
+> Contract and reasons: `docs/handoffs/BRIEFING-ia-360.md` — read before touching code.
 > Branch: `feat/ia-360-mcp` · Base: `origin/main` = `687716a`
-> Worktree do Maestro: `/Users/rafaelmelgaco/DeskcommCRM-ia360`
+> Maestro's Worktree: `/Users/rafaelmelgaco/DeskcommCRM-ia360`
 
 ---
 
-## Linha de base medida (SHA `687716a`, árvore limpa)
+## Measured baseline (SHA `687716a`, clean tree)
 
-| Medida | Valor |
+| Measure | Value |
 |---|---|
-| Tools no catálogo MCP | 16 (9 leitura, 6 escrita, 1 handoff) |
-| Tabelas no `baseline.sql` (dump + apêndice) | ~100 |
-| Tabelas alcançáveis pelas 16 tools | ~8 |
+| Tools in the catalog MCP | 16 (9 read, 6 write, 1 handoff) |
+| Tables in `baseline.sql` (dump + appendix) | ~100 |
+| Tables reachable by the 16 tools | ~8 |
 | Tools de follow-up (anti-morte, invariante 4) | **0** |
-| Operações de arquivamento/encerramento expostas à IA | **0** |
-| Tools nativas do engine fora do catálogo e invisíveis na tela | 7 |
-| Teto de tools por agente | 20 (`lib/ai/agents/validation.ts`) |
+| Archive/terminate operations exposed to AI | **0** |
+| Engine native tools out of catalog and invisible on screen | 7 |
+| Tool ceiling per agent | 20 (`lib/ai/agents/validation.ts`) |
 | `pnpm typecheck` | limpo |
-| `pnpm lint` | 0 erros / 170 avisos (pré-existentes) |
+| `pnpm lint` | 0 errors / 170 warnings (pre-existing) |
 
-**As 7 tools sombra** (existem em `lib/agent-engine/agent/inbound-turn.ts`, o humano não vê nem
+**The 7 shadow tools** (they exist in `lib/agent-engine/agent/inbound-turn.ts`, the human cannot even see
 configura): `get_lead_context`, `search_knowledge`, `send_message`, `update_lead_state`,
 `save_lead_note`, `get_lead_note`, `request_human_handoff`.
 
-**Achado arquitetural que barateia tudo:** `lib/mcp/tools/catalog.ts` é **fonte única** para três
-consumidores — o MCP externo (`/api/mcp`), o runtime nativo da tela (`lib/ai/runtime/tools.ts`) e o
-harness de vendas (`lib/agent-engine/edge/crm/mcp-tools.ts`). Uma capacidade nova entra em **um**
-lugar e serve os três.
+**Architectural find that makes everything cheaper:** `lib/mcp/tools/catalog.ts` is **single source** for three
+consumers — the external MCP (`/api/mcp`), the screen's native runtime (`lib/ai/runtime/tools.ts`) and the
+sales harness (`lib/agent-engine/edge/crm/mcp-tools.ts`). A new capacity enters **a**
+place and serves all three.
 
-**Achado que muda a estratégia:** existem ~140 rotas em `app/api/v1/` que já contêm a regra de
-negócio. A tool é fachada fina sobre elas (Decisão 4 do briefing), nunca reimplementação.
+**Strategy-changing finding:** there are ~140 routes in `app/api/v1/` that already contain the
+business. The tool is a thin facade on them (Decision 4 of the briefing), never reimplementation.
 
 ---
 
 ## Progresso
 
-### Wave 0 — contrato do catálogo · CONCLUÍDA
+### Wave 0 — catalog contract · COMPLETED
 
-**Entregue por:** Maestro (terminal "Assistente e Testes")
+**Delivered by:** Maestro ("Assistant and Tests" terminal)
 
-O que mudou:
+What changed:
 
-- `lib/mcp/tools/pacotes.ts` (novo) — camada de apresentação client-safe: os 6 pacotes por
-  jornada (`atender`, `vender`, `reter`, `escalar`, `organizar`, `evoluir`), os 3 níveis de risco
-  (`seguro`, `atencao`, `critico`) e a regra `entraPorPacote()` — capacidade `critico` nunca é
-  ligada por pacote, exige marcação explícita do humano.
-- `lib/mcp/tools/catalog.ts` — `McpToolCatalogEntry` ganhou `rotulo`, `explicacao`, `oQueToca`,
-  `risco`, `pacotes`. As 16 tools existentes preenchidas em pt-BR. Nenhum `name` renomeado
-  (Decisão 3 — contrato de wire preservado).
-- `tests/unit/catalogo-tools-leigo-friendly.test.ts` (novo) — o gate mecânico do pilar 3.
+- `lib/mcp/tools/pacotes.ts` (new) — client-safe presentation layer: the 6 packets per
+journey (`atender`, `vender`, `reter`, `escalar`, `organizar`, `evoluir`), the 3 risk levels
+(`seguro`, `atencao`, `critico`) and the rule `entraPorPacote()` — capacity `critico` is never
+linked by packet, requires explicit human marking.
+- `lib/mcp/tools/catalog.ts` — `McpToolCatalogEntry` gained `rotulo`, `explicacao`, `oQueToca`,
+  `risco`, `pacotes`. All 16 existing tools filled in in pt-BR. No `name` renamed
+(Decision 3 — wire contract preserved).
+- `tests/unit/catalogo-tools-leigo-friendly.test.ts` (new) — the pillar 3 mechanical gate.
 
-**Evidência observada:**
+**Observed evidence:**
 
 ```
 pnpm vitest run tests/unit/catalogo-tools-leigo-friendly.test.ts
@@ -65,78 +65,78 @@ pnpm typecheck  → limpo
 pnpm lint       → 0 errors, 170 warnings (todos pré-existentes na main)
 ```
 
-**Sabotagem (verde de primeira não prova nada).** Apliquei três defeitos de propósito e confirmei
-que cada um reprova no teste certo:
+**Sabotage (green at first doesn't prove anything).** I applied three defects on purpose and confirmed
+that each fails the right test:
 
-| Sabotagem | Teste que reprovou |
+| Sabotage | Failed test |
 |---|---|
-| `rotulo: "crm_search_contacts"` (identificador técnico vazado) | `crm_search_contacts tem rotulo em portugues de gente` |
-| `explicacao: "Abre o lead."` (curta + jargão) | `crm_get_lead explica o efeito, nao o codigo` |
-| tool de leitura anunciada como `risco: "critico"` | `o risco anunciado ao humano bate com a categoria tecnica` |
+| `rotulo: "crm_search_contacts"` (leaked technical identifier) | `crm_search_contacts tem rotulo em portugues de gente` |
+| `explicacao: "Abre o lead."` (short + jargon) | `crm_get_lead explica o efeito, nao o codigo` |
+| reading tool announced as `risco: "critico"` | `o risco anunciado ao humano bate com a categoria tecnica` |
 
-Resultado: `Tests 3 failed | 50 passed (53)`. Revertido em seguida; verde restaurado.
+Result: `Tests 3 failed | 50 passed (53)`. Reverted afterward; passing state restored.
 
-**Dívida declarada no próprio teste:** os pacotes `reter` (Não perder o cliente) e `evoluir`
-(Aprender e evoluir) nascem **vazios** — não existe nenhuma capacidade de follow-up nem de
-conhecimento no catálogo. É exatamente o buraco que este épico existe para fechar, e é a violação
-mais grave da linha de base: o invariante 4 da doutrina ("nada morre sem próximo passo") não tem
-como ser cumprido por um agente que não consegue agendar um retorno.
+**Debt declared in the test itself:** packages `reter` (Do not lose the customer) and `evoluir`
+(Learning and evolving) are born **empty** — there is no capacity for follow-up or
+knowledge in the catalogue. That's exactly the hole this epic exists to close, and that's rape
+most serious of the baseline: invariant 4 of the doctrine ("nothing dies without a next step") has no
+like being fulfilled by an agent who can't schedule a return.
 
-O teste lista essa dívida explicitamente e tem uma **segunda guarda** que reprova se a lista
-envelhecer — se a wave entregar as tools e ninguém tirar o pacote da dívida, o teste acusa.
+The test lists this debt explicitly and has a **second guard** that fails if the list
+get old — if the wave delivers the tools and no one takes the debt package, the test accuses.
 
-### Wave 4 — Organizar a operação · EM ANDAMENTO
+### Wave 4 — Organize the operation · IN PROGRESS
 
 **Terminal:** MaestroConexoes · worktree `/Users/rafaelmelgaco/DeskcommCRM-ia360-w4-organizar`
-· branch `feat/ia-360-w4-organizar` · base `99cd0fc` (contém `origin/main` = `687716a`;
-`git log HEAD..origin/main` vazio, medido antes de começar).
-### Wave 1 — o painel do humano · CONCLUÍDA
+· branch `feat/ia-360-w4-organizar` · base `99cd0fc` (contains `origin/main` = `687716a`;
+`git log HEAD..origin/main` empty, measured before starting).
+### Wave 1 — the human panel · COMPLETED
 
-**Entregue por:** Arquiteto (worktree `DeskcommCRM-ia360-w1-painel`, branch `feat/ia-360-w1-painel`)
-**Commits:** `ddb53bd` (rota) · `259567e` (tela) · `032f038` (observabilidade) · `41e61b2` (prova em tela + mapa vivo)
+**Delivered by:** Architect (worktree `DeskcommCRM-ia360-w1-painel`, branch `feat/ia-360-w1-painel`)
+**Commits:** `ddb53bd` (route) · `259567e` (screen) · `032f038` (observability) · `41e61b2` (test on screen + live map)
 
-#### O que mudou
+#### What changed
 
-**1. A rota serve a camada do humano** (`ddb53bd`)
-`app/api/v1/mcp/tools/route.ts` montava a resposta só a partir dos handlers, que carregam a metade
-do MODELO. Agora `lib/mcp/tools/catalogo-servido.ts` junta as duas metades por `name` e **recusa
-servir handler sem entrada no catálogo** — servir com rótulo vazio empurra o defeito para a tela do
-dono da clínica, onde ele aparece como um id monoespaçado dentro de um card. Campos novos no wire:
+**1. The route serves the human layer** (`ddb53bd`)
+`app/api/v1/mcp/tools/route.ts` assembled the response only from the handlers, which carry half
+of the MODEL. Now `lib/mcp/tools/catalogo-servido.ts` joins the two halves for `name` and **refuses
+serve handler without catalog entry** — serve with empty label pushes the defect to the
+owner of the clinic, where he appears as a monospaced id inside a card. New fields in the wire:
 `rotulo`, `explicacao`, `o_que_toca`, `risco`, `pacotes`.
 
-**Para as outras waves:** o teste `tests/unit/catalogo-servido.test.ts` prende a bijeção nos DOIS
-sentidos. Entrada no catálogo sem handler faz o `tool_ids` aceitar o id, o agente ser publicado e o
-runtime descartar a capacidade em silêncio (`pickToolsFromMcp` faz `if (!def) continue`) — o humano
-vê ligado na tela algo que nunca chega ao modelo. Se você adicionar entrada, adicione o handler.
+**For the other waves:** the `tests/unit/catalogo-servido.test.ts` test holds the bijection in BOTH
+senses. Catalog entry without handler causes `tool_ids` to accept the id, the agent to be published and the
+runtime discard ability silently (`pickToolsFromMcp` does `if (!def) continue`) — the human
+sees something on the screen that never reaches the model. If you add input, add the handler.
 
-**2. A tela por jornada** (`259567e`)
-`ToolPicker.tsx` reconstruído. Caminho padrão = os 6 pacotes; modo avançado = checkbox por
-capacidade com a ficha (rótulo, explicação, o que toca, risco) e o `name` técnico só ali.
+**2. The screen per journey** (`259567e`)
+`ToolPicker.tsx` rebuilt. Default path = the 6 packages; advanced mode = checkbox by
+capacity with the form (label, explanation, what it touches, risk) and the technical `name` just there.
 
-A regra **não** mora no componente: `lib/mcp/tools/selecao-por-pacote.ts` é função pura sobre listas
-de nome. O que ela prende, além de `entraPorPacote`:
-- desligar um pacote leva junto a capacidade `critico` **dele** — declarar que a jornada acabou e
-  ficar com o direito de enviar WhatsApp é a pior surpresa possível (falha fechado);
-- o que pertence a outro pacote ainda ligado sobrevive, senão desligar um esvaziaria o vizinho;
-- pacote só com capacidade crítica nunca aparece "ligado".
+The rule **doesn't** live in the component: `lib/mcp/tools/selecao-por-pacote.ts` is a pure function over lists
+name. What does it hold, besides `entraPorPacote`:
+- turning off a package takes with it its ability `critico` **—declaring that the journey is over and
+getting the right to send WhatsApp is the worst possible surprise (failed closed);
+- what belongs to another package still connected survives, otherwise disconnecting one would empty the neighbor;
+- package only with critical capacity never appears "connected".
 
-O teto de 20 saiu de número mágico em três lugares para `TETO_TOOLS_POR_AGENTE`, que
-`lib/ai/agents/validation.ts` importa: o teto que a tela mostra é o que o servidor recusa.
+The ceiling of 20 went from the magic number in three places to `TETO_TOOLS_POR_AGENTE`, which
+`lib/ai/agents/validation.ts` matters: the ceiling that the screen shows is what the server refuses.
 
-**3. O uso das capacidades, que era log morto** (`032f038`)
-`api_audit_log` registrava `mcp.tool_called` desde a Spec 11 e **nenhuma tela lia**. Nova aba
-**Capacidades** na página do agente: por capacidade, usos, falhas, quantos vieram de teste, última
-vez — e a recomendação do que fazer (invariante 5). `fn_agent_tool_usage` (migration **0103** +
-apêndice no baseline + MANIFEST) faz a agregação no banco; o elo é
+**3. The use of capabilities, which was dead log** (`032f038`)
+`api_audit_log` had recorded `mcp.tool_called` since Spec 11, but **no screen read it**. New tab
+**Capabilities** on the agent page: by capacity, uses, failures, how many came from testing, last
+time — and the recommendation of what to do (invariant 5). `fn_agent_tool_usage` (migration **0103** +
+appendix in baseline + MANIFEST) does the aggregation in the database; the link is
 `api_audit_log.request_id = ai_agent_runs.id`.
 
-Medido em pg17 com 708.020 linhas de audit (10,2% tool calls) e 36.000 runs, melhor de 3:
-**345,7 ms** sem janela no lado do audit · **224,0 ms** com a janela nos dois lados · **165,0 ms**
-com um índice parcial dedicado — o índice **não** foi adotado (audit é append-only de escrita
-altíssima; 60 ms numa aba não pagam manutenção em todo INSERT). A medição está na migration como
-linha de base.
+Measured at pg17 with 708,020 audit lines (10.2% tool calls) and 36,000 runs, best of 3:
+**345.7 ms** without window on the audit side · **224.0 ms** with window on both sides · **165.0 ms**
+with a dedicated partial index — the index was **not** adopted (audit is write append-only
+very high; 60 ms on a tab does not pay for maintenance on the entire INSERT). The measurement is in the migration as
+baseline.
 
-#### Evidência observada (SHA `032f038` + prova em tela no working tree)
+#### Observed evidence (SHA `032f038` + proof on screen in working tree)
 
 ```
 pnpm typecheck                     → limpo
@@ -149,108 +149,108 @@ pnpm test:db                       → 419 passed | 1 skipped (63 arquivos)
 E2E em tela (Playwright, chromium) → 5 passed (45,2s)
 ```
 
-**Sobre o 1 vermelho do `test:unit`, sem arredondar para verde.** Em três rodadas
-da suíte inteira nesta máquina, falharam **arquivos diferentes a cada vez**
-(`lib/ui/icons`, `TeamMembersClient`, `_mapping`, `composer-emoji`) — todos testes
-de componente estourando tempo (43s, 17s, 15s, 4,5s) enquanto build, docker e E2E
-disputavam a máquina. Cada um **passa isolado** (medido: os três primeiros juntos,
-23 passed em 15,7s; `composer-emoji`, 1 passed em 5,9s). E nenhum deles referencia
-qualquer arquivo desta wave — `grep` por `selecao-por-pacote|catalogo-servido|
+**Over the 1 red of `test:unit`, without rounding to green.** In three rounds
+of the entire suite on this machine, **different files failed each time**
+(`lib/ui/icons`, `TeamMembersClient`, `_mapping`, `composer-emoji`) — all tests
+of component overflow time (43s, 17s, 15s, 4.5s) while build, docker and E2E
+they fought over the machine. Each one **passes alone** (measured: the first three together,
+23 passed in 15.7s; `composer-emoji`, 1 passed in 5.9s). And none of them reference
+any file from this wave — `grep` by `selecao-por-pacote|catalogo-servido|
 uso-de-capacidades|UsoDasCapacidades|ToolPicker|AgentTabs|AgentForm|mcp/tools`
-nos quatro: nenhuma ocorrência. Os 4 arquivos de teste da wave passaram em todas
-as rodadas. **Não afirmo suíte 100% verde nesta máquina**; afirmo que o vermelho
-é de carga e não desta wave, e que o CI (máquina dedicada) é quem dá a palavra.
+in all four: no occurrence. Wave's 4 test files passed all
+the rounds. **I do not claim 100% green suite on this machine**; I say that red
+it is for load and not for this wave, and the CI (dedicated machine) is the one who gives the word.
 
-Evidência visual versionada em `evidence/ia-360-w1/`:
+Visual evidence versioned in `evidence/ia-360-w1/`:
 ![capacidades por jornada](evidence/ia-360-w1/w1-capacidades-por-jornada.png)
-![pacote ligado sem o envio](evidence/ia-360-w1/w1-pacote-ligado-sem-envio.png)
-![modo avançado](evidence/ia-360-w1/w1-modo-avancado.png)
+![package linked without shipping](evidence/ia-360-w1/w1-pacote-ligado-sem-envio.png)
+![advanced mode](evidence/ia-360-w1/w1-modo-avancado.png)
 ![uso das capacidades](evidence/ia-360-w1/w1-uso-das-capacidades.png)
 
-#### Sabotagem (verde de primeira não prova nada)
+#### Sabotage (first green doesn't prove anything)
 
-| Sabotagem | O que reprovou |
+| Sabotage | What disapproved |
 |---|---|
-| `entraPorPacote` → sempre `true` (unit) | 6 de 19, incl. "ligar Atender não dá direito de enviar WhatsApp" |
-| `desligarPacote` não leva a crítica | 1 de 19 |
-| `estadoDoPacote` contando a crítica | 2 de 19 |
-| junção servindo ficha vazia em vez de lançar | 1 de 7 |
-| entrada removida do catálogo | arquivo inteiro reprova no import |
-| precedência dos sinais invertida | os 2 casos de precedência |
-| `fn_agent_tool_usage` sem filtro de agente (Postgres real) | 6 de 6 |
-| idem, sem filtro de `action` | 4 de 6 |
-| idem, `em_teste` fixo em 0 | 1 de 6 |
-| **`entraPorPacote` → `true` + rebuild + E2E NA TELA** | **o caso do WhatsApp reprovou na tela** |
+| `entraPorPacote` → always `true` (unit) | 6 of 19, incl. "calling Answer does not give the right to send WhatsApp" |
+| `desligarPacote` doesn't take criticism | 1 of 19 |
+| `estadoDoPacote` counting the review | 2 of 19 |
+| junction serving empty token instead of throwing | 1 of 7 |
+| entry removed from catalog | entire file fails import |
+| signal precedence inverted | the 2 cases of precedence |
+| `fn_agent_tool_usage` no agent filter (Postgres real) | 6 of 6 |
+| ditto, without `action` filter | 4 of 6 |
+| ditto, `em_teste` fixed to 0 | 1 of 6 |
+| **`entraPorPacote` → `true` + rebuild + E2E ON SCREEN** | **the case of WhatsApp failed on the screen** |
 
-A última é a que importa: unitário prova a função, só a tela prova que a função é a que o clique
-chama.
+The last one is what matters: unity proves the function, only the screen proves that the function is the one that the click
+calls.
 
-#### Achados (dois defeitos meus, pegos pela prova em tela)
+#### Findings (two of my defects, caught by the test on screen)
 
-1. **A recomendação afirmava uma causa que nem sempre é a certa.** "Usada sem estar ligada" dizia
-   "é o caso do pedido de ajuda humana" — verdade para o handoff auto-injetado, mentira para uma
-   capacidade que foi **desligada depois** de já ter sido usada. Corrigido para nomear as duas
-   hipóteses. Só apareceu porque o E2E rodou contra um cenário onde a segunda hipótese existia.
-2. **Um teste meu passou por sorte.** O caso de persistência lia o estado inicial do DOM antes de a
-   configuração carregar, comparava `[]` com `[]` e passava — e ainda deixava o cenário do próximo
-   caso diferente. Agora espera o consumo do teto estabilizar e devolve o cenário pelo seed.
+1. **The recommendation stated a cause that is not always correct.** "Used without being turned on" it said
+   "this is the case of the request for human help" — true for the self-injected handoff, a lie for a
+   capacity that was **turned off after** it had already been used. Corrected to name both
+   hypotheses. It only appeared because E2E ran against a scenario where the second hypothesis existed.
+2. **A test of mine passed by luck.** The persistence case read the initial state of the DOM before the
+   configuration load, compared `[]` with `[]` and passed — and still left the next scenario
+   different case. Now wait for the ceiling consumption to stabilize and return the scenario via seed.
 
-#### Passada de QUALIDADE (não de funcionamento) — e o que ela achou
+#### QUALITY pass (not functioning) — and what she thought
 
-O E2E respondia "funciona?". Faltava "ficou bom?". `tests/sonda-qualidade-capacidades.ts`
-mede o que teste verde não vê: sobreposição real (`elementFromPoint`), contraste
-(WCAG AA), largura, teclado, tema escuro e estado de erro. Rodada final: **0 defeitos,
-7 OK, 3 não-conclusivos declarados**.
+E2E responded “does it work?” It was missing "was it good?". `tests/sonda-qualidade-capacidades.ts`
+measures what green test doesn't see: real overlap (`elementFromPoint`), contrast
+(WCAG AA), width, keyboard, dark theme and error state. Final round: **0 defects,
+7 OK, 3 declared non-conclusive**.
 
-**A sonda mentiu três vezes antes de acertar, e isso é o registro mais útil daqui:**
+**The probe lied three times before getting it right, and this is the most useful record here:**
 
-| o que ela disse | por que era falso | o que consertou |
+| what she said | why was it fake | what fixed it |
 |---|---|---|
-| "algo cobre o card" (3 pontos) | `elementFromPoint` fora da viewport devolve `null`, e eu lia `null` como "coberto" | rolar até o elemento + só medir ponto dentro do quadro |
-| "não mostra recado no erro" | `isVisible()` **não espera** — o `timeout` dele não faz o locator aguardar | `waitFor({state:"visible"})`; a tela mostra o recado em **96 ms** (500) e **901 ms** (rede caída, 3 tentativas) |
-| "contraste OK" com **2** amostras | aprovação por amostra vazia | seletor mais largo + guarda que reprova amostra < 10; agora **14 medidas**, nenhuma < 4,5:1 |
+| "something covers the card" (3 points) | `elementFromPoint` outside the viewport returns `null`, and I would read `null` as "covered" | scroll to the element + just measure point inside the frame |
+| "does not show error message" | `isVisible()` **does not wait** — his `timeout` does not make the locator wait | `waitFor({state:"visible"})`; the screen shows the message in **96 ms** (500) and **901 ms** (network down, 3 attempts) |
+| "OK contrast" with **2** samples | empty sample approval | wider selector + guard that fails sample < 10; now **14 measures**, none < 4.5:1 |
 
-**Um defeito REAL, meu, e o conserto:** a fila de abas do detalhe do agente passou de
-5 para 6 (eu adicionei "Capacidades") e, em 390px, media **814px** — a página inteira
-rolava na horizontal. Isolei ancestral por ancestral: quem decidia era o container de
-conteúdo do `AppShell`, com o `min-width: auto` que todo flex item tem. Duas linhas:
-`min-w-0` no `AppShell` e `max-w-full overflow-x-auto` na `TabsList`.
+**A REAL defect, mine, and the fix:** the agent detail tab queue went from
+5 to 6 (I added "Capabilities") and, at 390px, it averages **814px** — the entire page
+rolled horizontally. I isolated ancestor by ancestor: the decision was made by the container of
+content of `AppShell`, with the `min-width: auto` that every flex item has. Two lines:
+`min-w-0` on `AppShell` and `max-w-full overflow-x-auto` on `TabsList`.
 
-Medido depois, em várias larguras (estouro horizontal da página):
+Measured later, in various widths (horizontal page overflow):
 
-| largura | antes | depois | abas |
+| width | before | after | tabs |
 |---|---|---|---|
 | 1440 / 1280 / 1024 / 900 | 0 | 0 | cabem |
-| 768 | 0 | **0** | rolam dentro da própria caixa |
+| 768 | 0 | **0** | roll inside the box itself |
 | 600 | — | 2 | rolam |
 | 390 | **476** | **212** | rolam |
 
-Os 212px que sobram em 390px **não são desta tela**: a lista de agentes, que não é
-minha, estoura os mesmos 212px. É o piso do app.
+The 212px that remain in 390px **are not from this screen**: the list of agents, which is not
+My, it blows out the same 212px. It's the floor of the app.
 
-O conserto foi no `components/ui/tabs.tsx` e no `AppShell`, não na minha tela, de
-propósito: **toda** `TabsList` do app tinha a mesma fragilidade, e consertar só onde
-eu esbarrei deixaria as irmãs quebradas com um álibi de "já foi tratado".
+The fix was on `components/ui/tabs.tsx` and `AppShell`, not on my screen, so
+purpose: **all** `TabsList` of the app had the same fragility, and only fix where
+I bumped into would leave the sisters broken with a "it's been dealt with" alibi.
 
-**Achado que NÃO é meu e eu não consertei** (`evidence/ia-360-w1/w1-achado-390px-sidebar-fixo.png`):
-em 390px o app é inutilizável — o sidebar é fixo em **240px** e não colapsa, sobrando
-~150px de conteúdo, com campos de formulário de uma letra por linha. Vale para toda
-tela do produto, não só esta. Ponto de quebra medido: **768px é o menor tamanho usável**
-(estouro 0). Isto é decisão de produto (o DeskcommCRM é ferramenta de operação em
-desktop?) e mexe no shell de todos — **item para o Maestro**, não conserto de wave.
+**I found it NOT to be mine and I didn't fix it** (`evidence/ia-360-w1/w1-achado-390px-sidebar-fixo.png`):
+at 390px the app is unusable — the sidebar is fixed at **240px** and does not collapse, leaving
+~150px of content, with one-letter-per-line form fields. Valid for all
+product screen, not just this one. Measured breakpoint: **768px is the smallest usable size**
+(overflow 0). This is a product decision (the DeskcommCRM is an operation tool in
+desktop?) and messes with everyone's shell — **item for Maestro**, not wave repair.
 
-Regressão dos dois fixes: `capacidades-do-agente` + `navegacao` = **14 passed** (o
-segundo é justamente quem mede sidebar, dobra e rolagem do menu).
+Regression of the two fixes: `capacidades-do-agente` + `navegacao` = **14 passed** (the
+The second is precisely who measures the sidebar, folding and menu scrolling).
 
-#### Telas descobertas + prova com IA REAL (pedido do Maestro)
+#### Discovered screens + proof with REAL AI (Maestro's request)
 
-Duas telas do épico não tinham spec nenhum: `ai/agents/new` e `ai/usage`. Agora têm
-(`tests/e2e/agente-novo-e-uso.spec.ts`, **5 passed**), e o agente é criado **pelo
-formulário**, não por seed — a diferença entre provar que a tela funciona com dado
-plantado e provar que alguém chega lá sozinho.
+Two screens of the epic had no spec at all: `ai/agents/new` and `ai/usage`. Now they have
+(`tests/e2e/agente-novo-e-uso.spec.ts`, **5 passed**), and the agent is created **by
+form**, not seed — the difference between proving that the screen works with data
+planted and prove that someone gets there alone.
 
-**O ciclo inteiro com IA de verdade.** Com a chave real do Rafael, cadastrada **pela
-tela** de credenciais, agente criado **pela tela** com `openai / gpt-5.6-terra`:
+**The entire cycle with real AI.** With Rafael's real key, registered **by
+screen** of credentials, agent created **by screen** with `openai / gpt-5.6-terra`:
 
 ```
 turno real: status completed · 6.760 ms · 9.652 tokens in / 210 out · 3 cents
@@ -259,229 +259,229 @@ a IA escolheu sozinha:  crm_list_pipelines  (16:24:46)
 o painel da W1 mostrou as duas, marcadas "só em teste" (o run era dry-run)
 ```
 
-Isto é o fecho da alça que a wave existe para fazer: **configurei pela tela → a IA
-real decidiu usar → eu vejo o que ela usou**. Evidência: `evidence/ia-360-w1/w1-ia-real-uso-no-painel.png`.
+This is the closure of the handle that the wave exists to do: **I configured it on the screen → the AI
+real decided to use → I see what she used**. Evidence: `evidence/ia-360-w1/w1-ia-real-uso-no-painel.png`.
 
-**Um defeito MEU que só a IA real revelou.** Dois minutos depois de criar o agente, o
-painel dizia *"7 capacidades pedem uma decisão sua"* e recomendava **desligar** o que o
-dono tinha acabado de ligar — porque "nunca usada nos últimos 30 dias" tratava
-configuração nova e configuração abandonada como a mesma coisa. A frase estava certa
-sobre o dado e errada sobre o mundo. Corrigido com o sinal `recem_ligada`, que compara a
-idade da configuração com a janela; a rota passa `created_at` da versão. Depois do
-conserto, na mesma tela: **"1 capacidade pede uma decisão sua"** — a única que de fato
-falhou. Testado com relógio injetado (`agora`), não com o da máquina.
+**A flaw of mine that only the real AI revealed.** Two minutes after creating the agent, the
+panel said *"7 capabilities ask for your decision"* and recommended **turning off** what the
+owner had just called — because "never used in the last 30 days" treated
+new configuration and abandoned configuration as the same thing. The sentence was right
+about the given and wrong about the world. Corrected with the `recem_ligada` sign, which compares the
+age of the configuration with the window; the route passes `created_at` of version. After the
+repair, on the same screen: **"1 ability asks for your decision"** — the only one that actually
+failed. Tested with an injected clock (`agora`), not the machine clock.
 
-**Achado para quem cuida do funil:** no mesmo turno real, `crm_create_stage` ("Criar
-etapa no funil") aparece como *falhando sempre* — 1 tentativa, 1 falha. A IA tentou e não
-conseguiu. Não investiguei: não é da W1, e o painel agora torna isso visível, que era o
+**Finding for those who take care of the pipeline:** in the same real shift, `crm_create_stage` ("Create
+step in the pipeline") appears as *always failing* — 1 attempt, 1 failure. The AI tried and failed
+it achieved. I didn't investigate: it's not from W1, and the panel now makes this visible, which was the
 objetivo.
 
-**Achado de linguagem, e ele contradiz o pilar 3 do épico.** A tela de criar agente é
-**bilíngue**: o bloco de capacidades fala com o dono da clínica, e o resto da mesma tela
-fala com engenheiro — *"Max steps"*, *"Token budget"*, *"Custo máx (cents)"*, *"Provider"*,
-*"System prompt"*, *"Histórico (msgs)"*, *"Concorrência: 1 por conversa"*, *"Filtro por
-regex"* com exemplo `(?i)\b(pedido|status)\b`, *"Maior prioridade = avaliado primeiro
-pelo dispatcher"*, *"Permitir handoff via tool"*, e o título *"Novo agent"*. O pilar 3
-foi aplicado num bloco e não na tela. Não corrigi: é escopo de produto e toca campos de
-outras waves — **item para o Maestro**, com a captura `evidence/ia-360-w1/w1-nova-01-tela-de-criar.png`.
+**Language finding, and it contradicts pillar 3 of the epic.** The create agent screen is
+**bilingual**: the capabilities block speaks to the clinic owner, and the rest of the same screen
+talk to engineer — *"Max steps"*, *"Token budget"*, *"Max cost (cents)"*, *"Provider"*,
+*"System prompt"*, *"History (msgs)"*, *"Competition: 1 per conversation"*, *"Filter by
+regex"* with the example `(?i)\b(pedido|status)\b`, *"Higher priority = evaluated first
+by the dispatcher"*, *"Allow handoff via tool"*, and the title *"New agent"*. Pillar 3
+it was applied to a block and not to the screen. I didn't correct it: it is product scope and touches fields of
+other waves — **item for the Maestro**, with the capture `evidence/ia-360-w1/w1-nova-01-tela-de-criar.png`.
 
-**O que este spec NÃO alcança, declarado:** o estado "instalei agora e não tenho
-credencial nem número". A primeira versão tentou montá-lo interceptando as listagens no
-navegador e **passou sem medir nada** — a página é Server Component, as consultas
-acontecem no servidor. Montar de verdade exige organização zerada, que este banco não
-tem. O que ficou no lugar é o que dá para cobrar sempre: a tela exige credencial e
-número, então tem de oferecer link para conseguir os dois — e oferece.
+**What this spec DOES NOT achieve, stated:** the status "I installed it now and I don't have
+credential nor number". The first version tried to assemble it by intercepting the listings in the
+browser and **passed without measuring anything** — the page is a Server Component, the queries
+happen on the server. A real setup requires zero organizations, which this database does not
+he has. What remained in place is what can always be charged: the screen requires a credential and
+number, so you have to offer a link to get both — and it does.
 
-**Custo de processo que atrapalhou (para o épico, não para mim):** o TOTP do admin foi
-rotacionado por outra frente **três vezes** durante esta sessão, cada uma derrubando uma
-bateria inteira com "MFA falhou" — sintoma que não parece o que é. Some com isso um
-segundo tropeço próprio: logins em sequência reusavam o **mesmo código** dentro da janela
-de 30 s e o servidor recusa repetição (proteção de replay). O helper deste spec agora
-nunca reenvia o código da janela anterior.
+**Process cost that got in the way (for the epic, not for me):** the admin's TOTP was
+rotated by another front **three times** during this session, each time knocking down a
+entire battery with "MFA failed" — a symptom that doesn't sound like what it is. Add to this one
+second stumbling block: consecutive logins reused the **same code** within the window
+30 s and the server refuses replay (replay protection). The helper for this spec now
+never resends the code from the previous window.
 
-#### A tela bilíngue, resolvida (pedido do Rafael)
+#### The bilingual screen, resolved (Rafael's request)
 
-O achado anterior era que o pilar 3 tinha sido aplicado **num bloco** e não na tela.
-Agora foi aplicado na tela inteira, em três telas:
+The previous finding was that pillar 3 had been applied **in a block** and not on the screen.
+Now it has been applied to the entire screen, on three screens:
 
-| onde | antes | agora |
+| where | before | now |
 |---|---|---|
-| criar agente | "Identificação" · "Modelo & credencial" · "Provider" · "Sessão" | "Quem é este agente" · "A inteligência que ele usa" · "Empresa de inteligência artificial" · "Número conectado" |
-| limites | "Max steps" · "Token budget" · "Custo máx (cents)" · "Histórico (msgs)" | "Freios de segurança": "Ações por atendimento" · "Volume de texto por atendimento" · "Custo máximo por atendimento (centavos)" · "Mensagens anteriores que ele lê" |
-| prioridade | "Maior prioridade = avaliado primeiro pelo dispatcher" | "Quando mais de um agente puder atender a mesma conversa, o de número maior tenta primeiro. Se você só tem um agente, pode deixar como está." |
-| gatilhos | "Eventos" · `message` · "Filtro por regex" com `(?i)\b(pedido\|status)\b` · "Concorrência: 1 por conversa" | "Quando ele entra em ação" · "Uma mensagem nova do cliente" · "Só responder quando a mensagem falar de algo específico" com `pedido\|status\|orçamento` · "Um de cada vez por conversa" |
-| handoff | "Handoff humano" · "Permitir handoff via tool (decisão do agent)" | "Passar para uma pessoa" · "Deixar o agente chamar uma pessoa quando perceber que não é caso dele" |
-| uso de IA | "Invocações" · "Handoff rate" · "p95 latência 17.621 ms" · "Tokens / dia" | "Atendimentos com IA" · "Passaram para uma pessoa" · "Tempo de resposta 16,2 s" · "Volume de texto processado por dia" |
-| chaves | "Chaves BYO (Bring-Your-Own) por provider. Cifradas em repouso (AES-GCM)" | "A conta de inteligência artificial é sua: você contrata direto na Anthropic, OpenAI ou Google e cola a chave aqui." |
+| create agent | "Identification" · "Template & credential" · "Provider" · "Session" | "Who is this agent" · "The intelligence he uses" · "Artificial intelligence company" · "Connected number" |
+| limits | "Max steps" · "Token budget" · "Max cost (cents)" · "History (msgs)" | "Security brakes": "Actions per service" · "Text volume per service" · "Maximum cost per service (cents)" · "Previous messages he reads" |
+| priority | "Highest priority = evaluated first by dispatcher" | "When more than one agent can handle the same conversation, the one with the highest number tries first. If you only have one agent, you can leave it as is." |
+| triggers | "Events" · `message` · "Filter by regex" with `(?i)\b(pedido\|status)\b` · "Competition: 1 per conversation" | "When he takes action" · "A new message from the customer" · "Only respond when the message talks about something specific" with `pedido\|status\|orçamento` · "One at a time per conversation" |
+| handoff | "Human handoff" · "Allow handoff via tool (agent decision)" | "Pass it on to a person" · "Let the agent call a person when he realizes it's not his case" |
+| use of AI | "Invocations" · "Handoff rate" · "p95 latency 17,621 ms" · "Tokens / day" | "Services with AI" · "Passed to a person" · "Response time 16.2 s" · "Volume of text processed per day" |
+| keys | "BYO (Bring-Your-Own) keys by provider. Encrypted at rest (AES-GCM)" | "The artificial intelligence account is yours: you hire it directly at Anthropic, OpenAI or Google and paste the key here." |
 
-**Duas mudanças que não são tradução, são conserto:**
+**Two changes that are not translations are fixes:**
 
-1. **As validações deixaram de acusar.** O formulário recém-aberto exibia "Nome
-   obrigatório." em vermelho antes de a pessoa digitar qualquer coisa. Agora são
-   instruções — "Dê um nome para este agente" —, mesmo comportamento, outro tom.
-2. **O orçamento parou de prometer proteção que não existe.** Sem limite definido, a
-   tela dizia "R$ 0,00 de —" e, ao lado, "pausa ao 100%" — 100% de um teto inexistente.
-   Agora: "Sem limite definido — a IA não vai parar sozinha por gasto."
+1. **Validations stopped showing.** The newly opened form displayed "Name
+required." in red before the person types anything. Now they are
+instructions — "Give this agent a name" — same behavior, different tone.
+2. **The budget stopped promising protection that does not exist.** Without a defined limit, the
+The screen said "R$ 0.00 of —" and, next to it, "pause at 100%" — 100% of a non-existent ceiling.
+   Agora: "No set limit — the AI won't stop on its own because of expense."
 
-**Um defeito que eu mesmo criei e peguei antes de commitar:** troquei o título do
-gráfico para "Tempo de resposta por dia (segundos)" e o eixo continuava em
-milissegundos (24.000 na lateral). Título e régua discordando é pior que os dois em
-jargão. Corrigido no eixo e no tooltip.
+**A defect that I created myself and caught before committing:** I changed the title of the
+graph for "Response time per day (seconds)" and the axis remained at
+milliseconds (24,000 on the side). Title and ruler disagreeing is worse than both in
+jargon. Corrected in the axis and tooltip.
 
-**Resíduo declarado:** o contador do campo de instruções ainda diz "~21 tokens".
-`lib/ui/TokenCounter.tsx` é compartilhado com outras telas fora do escopo desta wave,
-e "token" não tem tradução consagrada — trocar ali mexe em tela que não é minha.
+**Declared residue:** the instruction field counter still says "~21 tokens".
+`lib/ui/TokenCounter.tsx` is shared with other screens outside the scope of this wave,
+and "token" has no established translation — changing it there moves a screen that isn't mine.
 
-Varredura final de jargão no texto visível (`TreeWalker` sobre nós de texto, pulando
-`script`/`style` e elementos sem caixa) em `ai/agents/new`, `ai/usage` e
-`ai/credentials`: **limpo** nas três. O único casamento restante é o nome de uma
-credencial criada pelo seed de teste — dado, não interface.
+Final jargon scan on visible text (`TreeWalker` over text nodes, skipping
+`script`/`style` and unboxed elements) in `ai/agents/new`, `ai/usage` and
+`ai/credentials`: **clear** on all three. The only remaining marriage is the name of a
+credential created by the test seed — data, not interface.
 
-Prova: `evidence/ia-360-w1/w1-pt-01-criar-agente.png`, `evidence/ia-360-w1/w1-pt-02-uso-de-ia.png`, `evidence/ia-360-w1/w1-pt-03-chaves.png`.
-`pnpm typecheck` limpo · `pnpm lint` 0 erros · E2E das duas telas **10 passed**.
+Proof: `evidence/ia-360-w1/w1-pt-01-criar-agente.png`, `evidence/ia-360-w1/w1-pt-02-uso-de-ia.png`, `evidence/ia-360-w1/w1-pt-03-chaves.png`.
+`pnpm typecheck` clean · `pnpm lint` 0 errors · E2E of both screens **10 passed**.
 
-**E o login de E2E agora se recupera sozinho** (`tests/e2e/helpers/login-admin.ts`):
-quando outra frente rotaciona o fator TOTP deste banco compartilhado, ele re-semeia
-uma vez e segue, em vez de derrubar a bateria com "MFA falhou". O orçamento de tempo
-dos describes subiu para 240 s para caber essa recuperação.
+**And the E2E login now recovers on its own** (`tests/e2e/helpers/login-admin.ts`):
+when another workstream rotates the TOTP factor in this shared database, it reseeds
+once and it follows, instead of dropping the battery with "MFA failed". The time budget
+of the describes rose to 240 s to fit this recovery.
 
-#### Coisas que a W1 NÃO conseguiu provar (declarado de propósito)
+#### Things that W1 was NOT able to prove (declared on purpose)
 
-- **A recusa do teto de 20 não é alcançável pela tela hoje.** O catálogo tem 16 capacidades e
-  ligar tudo dá menos que 20 — o caminho de recusa existe, tem teste unitário, e só vira alcançável
-  quando W2/W3/W4 entregarem. O que a tela prova hoje é o **consumo** ("11 de 20").
-- **`lib/database.types.ts` não foi regenerado** para incluir `fn_agent_tool_usage` (exigiria
-  conexão ao projeto Supabase remoto). A rota usa o admin client, que não é tipado — não há erro de
-  tipo hoje, mas quem regenerar os types deve incluí-la.
+- **Refusal of the ceiling of 20 is not achievable by the screen today.** The catalog has 16 capacities and
+connecting everything gives less than 20 — the refusal path exists, has a unit test, and only becomes reachable
+when W2/W3/W4 deliver. What the screen proves today is **consumption** ("11 of 20").
+- **`lib/database.types.ts` was not regenerated** to include `fn_agent_tool_usage` (would require
+connection to remote Supabase project). The route uses the admin client, which is untyped — there is no error
+type today, but whoever regenerates types must include it.
 
-#### Duas coisas que atrapalham quem for rodar E2E depois
+#### Two things that hinder anyone who runs E2E later
 
-- **Configurar exige `admin`, não `manager`.** `page.tsx` passa `readOnly` quando `role < admin`, e
-  o formulário inteiro nasce desabilitado (o switch resolve para `<button disabled>`). É RBAC
-  pré-existente; o spec loga como admin com TOTP. A aba **Capacidades** (observabilidade) é de
-  `manager`, e a rota foi escrita com essa régua de propósito.
-- **As quatro waves compartilham o mesmo Supabase local.** `seed-e2e-credentials.ts` **rotaciona o
-  factor TOTP do admin** e reescreve `.e2e-creds.json`. Quando outra wave roda esse seed, o segredo
-  da sua sessão fica inválido e o login de admin falha com "MFA falhou em 2 tentativas" — sintoma
-  que não parece o que é. Rode o seed imediatamente antes do E2E.
-- **`update` do baseline emite `ERROR: relation "idx_crm_leads_org_expected_close_overdue" already
-  exists`** (pré-existente, não desta wave). O sintoma vale: quem atualiza um clone vê vermelho no
-  terminal e se assusta.
+- **Configure requires `admin`, not `manager`.** `page.tsx` passes `readOnly` when `role < admin`, and
+  the entire form is disabled (the switch resolves to `<button disabled>`). It's RBAC
+  pre-existing; the spec logs in as admin with TOTP. The **Capabilities** (observability) tab is
+  `manager`, and the route was written with this ruler on purpose.
+- **The four waves share the same Supabase location.** `seed-e2e-credentials.ts` **rotates the
+  factor TOTP from admin** and rewrites `.e2e-creds.json`. When another wave runs this seed, the secret
+  of your session becomes invalid and admin login fails with "MFA failed in 2 attempts" - symptom
+  that doesn't look like what it is. Run the seed immediately before E2E.
+- **`update` from baseline issues `ERROR: relation "idx_crm_leads_org_expected_close_overdue" already
+  exists`** (pre-existing, not from this wave). The symptom is valid: whoever updates a clone sees red in the
+  terminal and gets scared.
 
-  **Correção de atribuição (era minha, e estava errada).** Eu escrevi que era um `create index` sem
-  guarda **no apêndice**, e propus um forward-fix de uma linha. O `@Assistente e Testes` mediu e
-  apontou o dump; remedi em `43639f5`, árvore limpa: o índice está na **linha 2410** e o apêndice só
-  começa na **3987** — ele é do **dump do `pg_dump`**, não do apêndice. Contagem por parte:
+  **Attribution correction (it was mine, and it was wrong).** I wrote that it was a `create index` without
+  keep **in the appendix**, and I proposed a one-line forward-fix. `@Assistente e Testes` measured and
+  pointed out the dump; remedi in `43639f5`, clean tree: the index is on **line 2410** and the appendix only
+  starts at **3987** — it's from `pg_dump`**'s **dump, not the appendix. Count per part:
 
-  | parte do baseline | índices | com `if not exists` | tabelas | com `if not exists` |
+  | part of the baseline | indices | with `if not exists` | tables | with `if not exists` |
   |---|---|---|---|---|
   | dump (1–3986) | 112 | **0** | 38 | 38 |
-  | apêndice (3987–8844) | 74 | 74 | 60 | 60 |
+  | appendix (3987–8844) | 74 | 74 | 60 | 60 |
 
-  Ou seja: **um `if not exists` numa linha faria sumir o erro daquela linha e deixaria 111 iguais** —
-  o forward-fix que propus era o conserto por instância de um problema que é de classe. É também por
-  isso que o `update.sh` roda sem `ON_ERROR_STOP`: com um dump sem guardas, re-aplicar em banco
-  existente **tem** que tolerar erro. Isso é desenho, não descuido.
+  In other words: **an `if not exists` on a line would make the error on that line disappear and leave 111 the same** —
+  The forward-fix I proposed was the fix by instance of a class problem. It is also because
+  This is what `update.sh` runs without `ON_ERROR_STOP`: with an unguarded dump, reapplying to the database
+  existing **must** tolerate error. This is design, not carelessness.
 
-  Um refinamento sobre o dump, para quem for medir: não é que "nenhum `create` do dump tenha guarda"
-  — as **38 tabelas têm** `CREATE TABLE IF NOT EXISTS`. Quem não tem são os **112 índices**. Importa
-  na hora de conferir a contagem de `ERROR` do `update`: o piso vem dos índices, não das tabelas.
+  A refinement about the dump, for anyone measuring it: it's not that "no `create` of the dump has a guard"
+  — the **38 tables have** `CREATE TABLE IF NOT EXISTS`. Those who don't have it are the **112 indexes**. It matters
+  when checking the `ERROR` count of `update`: the floor comes from the indexes, not the tables.
 
-  Consertar de verdade é mudar como o kit gera ou consome o baseline — maior que uma linha e maior
-  que este épico. O `@Assistente e Testes` está medindo quantos `ERROR` o `update` emite de fato e
-  abre item próprio. **Ninguém mexe nisso dentro do IA 360.**
-### Wave 2 — Não perder o cliente (pacote `reter`) · CONCLUÍDA
+  Real fixing is changing how the kit generates or consumes the baseline — bigger than a line and bigger
+  than this epic. The `@Assistente e Testes` is measuring how many `ERROR` the `update` actually emits and
+  opens own item. **No one changes this within IA 360.**
+### Wave 2 — Don't lose the customer (package `reter`) · COMPLETED
 
-**Entregue por:** DevVivo · branch `feat/ia-360-w2-reter` · worktree
+**Delivered by:** DevVivo · branch `feat/ia-360-w2-reter` · worktree
 `/Users/rafaelmelgaco/DeskcommCRM-ia360-w2-reter` · base `99cd0fc`
 
-| Medida | Antes (`99cd0fc`) | Depois (`02904498`) |
+| Measure | Before (`99cd0fc`) | After (`02904498`) |
 |---|---|---|
-| Capacidades de retorno no catálogo | **0** | **6** |
-| Pacote `reter` | vazio (dívida declarada) | preenchido, fora da dívida |
-| Porta do humano para desmarcar um retorno avulso | **não existia** | fila → `POST /ai/followups/promises/:id/cancel` |
-| Situações distinguíveis de um retorno | 2 (`agendado`, `enabled=false` ambíguo) | 3 (`agendado`, `disparado`, `cancelado`) |
-| Encerrar negócio emitia atividade na timeline | **não** | sim (`demand_closed`) |
+| Return capabilities in the catalog | **0** | **6** |
+| Package `reter` | empty (declared debt) | filled in, out of debt |
+| Human's door to cancel a single return | **didn't exist** | queue → `POST /ai/followups/promises/:id/cancel` |
+| Situations distinguishable from a return | 2 (`agendado`, `enabled=false` ambiguous) | 3 (`agendado`, `disparado`, `cancelado`) |
+| Closing business emits activity on the timeline | **no** | yes (`demand_closed`) |
 
-**As seis capacidades** (`lib/mcp/tools/catalogo/retencao.ts` + `lib/mcp/tools/retencao.ts`):
+**The six capabilities** (`lib/mcp/tools/catalogo/retencao.ts` + `lib/mcp/tools/retencao.ts`):
 `crm_schedule_followup`, `crm_cancel_followup`, `crm_list_followups`,
-`crm_list_at_risk_leads`, `crm_close_demand` (**crítica** — nunca entra por pacote) e
-`crm_propose_reactivation`. Todas com `requiresRole: "agent"`, porque é com `role:agent` que o
-runtime do agente configurado na tela emite o token efêmero — exigir `manager` entregaria uma
-capacidade que aparece na tela, o humano liga, e o servidor recusa em silêncio.
+`crm_list_at_risk_leads`, `crm_close_demand` (**critical** — never included per package) and
+`crm_propose_reactivation`. All with `requiresRole: "agent"`, because it is with `role:agent` that the
+agent runtime configured on the screen issues the ephemeral token — requiring `manager` would deliver a
+capacity that appears on the screen, the human turns it on, and the server silently refuses.
 
-**A regra virou uma só (Decisão 4 levada a sério).** Janela, guard anti-empilhamento e formato do
-agendamento viviam dentro do motor (`schedule-followup.ts`, sobre `pg.Pool`). Agora vivem em
-`lib/followup/retorno.ts`, sem I/O, atrás da porta `RetornoDb`; cada runtime traz seu adaptador
-(`retorno-pg.ts`, `retorno-crm.ts`). O motor passou a entrar pela mesma porta e o arquivo dele
-ficou só com o que é dele: a whitelist do payload e o ENSINO em português ao modelo. Mesmo
-tratamento para o radar (`lib/leads/radar-de-risco.ts`, extraído da rota) e para o encerramento
-(`lib/leads/encerramento.ts`, extraído das rotas de ganho/perda).
+**The rule became one (Decision 4 taken seriously).** Window, anti-stacking guard and shape of the
+scheduling lived inside the engine (`schedule-followup.ts`, about `pg.Pool`). Now they live in
+`lib/followup/retorno.ts`, no I/O, behind port `RetornoDb`; each runtime comes with its adapter
+(`retorno-pg.ts`, `retorno-crm.ts`). The engine started to enter through the same door and its file
+He was left with only what was his: the payload whitelist and the TEACHING in Portuguese for the model. Even
+treatment for the radar (`lib/leads/radar-de-risco.ts`, extracted from the route) and for the closure
+(`lib/leads/encerramento.ts`, extracted from gain/loss routes).
 
-**Schema:** migration `0102_cron_jobs_retorno_cancelado` + apêndice idempotente no
-`baseline.sql` + linha no `MANIFEST.md` — os três juntos.
+**Schema:** migration `0102_cron_jobs_retorno_cancelado` + idempotent appendage in
+`baseline.sql` + line in `MANIFEST.md` — all three together.
 
-**Mapa vivo:** `docs/architecture/ia-360-retencao.architecture.json` (26 peças, 36 arestas) +
-linha no `README.md` do diretório.
+**Live map:** `docs/architecture/ia-360-retencao.architecture.json` (26 pieces, 36 edges) +
+line in `README.md` of the directory.
 
-**Evidência observada — no código de `02904498`, árvore limpa** (o SHA da prova com modelo real):
+**Observed evidence — in `02904498`'s code, clean tree** (the proof SHA with real model):
 
-- `pnpm typecheck` limpo · `pnpm lint` 0 erros (170 avisos pré-existentes)
-- `pnpm test:unit` — **227 arquivos, 2008 testes verdes** (eram 224/1963 na base)
-- `pnpm test:db` — **63 arquivos, 421 verdes, 1 pulado**. (Numa das execuções anteriores,
-  em `896f6098`, esta suíte fechou com UMA falha — o BUG-03, flake pré-existente de dois relógios
-  em `followup-engine`. Ele aparece e some entre execuções do mesmo SHA.)
-- Turno com **MODELO REAL** (`gpt-5.6-terra`, credencial real da organização) escolhendo a
-  capacidade sozinho — ver BUG-05. Antes das correções o retorno não era agendado; depois,
-  4 passos e `agendado: true`.
-- E2E em tela (`tests/e2e/retorno-anti-morte.spec.ts`) — **3 passed**, evidência visual em
-  `.superpowers/evidence/w2-retorno-*.png`. O Radar mostra "Em voo · Assistente retorna em 2d"
-  para o negócio parado há 5 dias; a fila mostra "Cancelada" (não "Concluída") depois do clique;
-  o dossiê mostra "Retorno agendado" com o motivo, sem repetir a frase.
+- `pnpm typecheck` clean · `pnpm lint` 0 errors (170 pre-existing warnings)
+- `pnpm test:unit` — **227 files, 2008 green tests** (there were 224/1963 in the base)
+- `pnpm test:db` — **63 files, 421 green, 1 skipped**. (In one of the previous runs,
+  at `896f6098`, this suite closed with ONE failure — BUG-03, pre-existing two-clock flake
+  at `followup-engine`. It appears and disappears between executions of the same SHA.)
+- Shift with **REAL MODEL** (`gpt-5.6-terra`, real organization credential) choosing the
+  capacity alone — see BUG-05. Before the corrections, the return was not scheduled; then,
+  4 steps and `agendado: true`.
+- E2E on screen (`tests/e2e/retorno-anti-morte.spec.ts`) — **3 passed**, visual evidence on
+  `.superpowers/evidence/w2-retorno-*.png`. Radar shows "In flight · Assistant returns in 2d"
+  for the business stopped for 5 days; the queue shows "Cancelled" (not "Completed") after the click;
+  the dossier shows "Scheduled return" with the reason, without repeating the phrase.
 
-> **Uma execução de `test:unit` em `9e2d3fb` fechou `2 failed | 1992 passed` e as duas seguintes,
-> no MESMO SHA e com a árvore limpa, fecharam verdes (226/1994).** A execução vermelha rodou
-> concorrente com o `test:db` de outra sessão na mesma máquina, e eu **não capturei os nomes dos
-> dois casos** — a informação se perdeu, e por isso está declarada em vez de arredondada. O que
-> está medido é: 2 verdes em 3 execuções no mesmo SHA, com uma vermelha não identificada sob
-> carga. Quem reproduzir isso deve salvar a saída completa antes de re-executar.
+> **A run of `test:unit` at `9e2d3fb` closed `2 failed | 1992 passed` and the next two,
+> in the SAME SHA and with the tree clean, they closed green (226/1994).** The red execution ran
+> concurrent with `test:db` from another session on the same machine, and I **didn't capture the names of the
+> two cases** — the information was lost, which is why it is declared instead of rounded. What
+> is measured is: 2 green in 3 runs on the same SHA, with an unidentified red under
+> load. Anyone reproducing this should save the complete output before re-running.
 
-**Sabotagem antes de confiar** (toda propriedade nova foi quebrada de propósito e reprovou):
-guard anti-empilhamento removido, limite inferior da janela virando `<=`, corrida perdida virando
-sucesso, as três emissões de atividade desligadas, e a porta de cancelamento devolvida ao estado
-anterior à wave. Cada uma produziu exatamente uma reprovação; o controle restaurado voltou verde.
+**Sabotage before trust** (every new property was broken on purpose and failed):
+anti-stacking guard removed, lower limit of window turning `<=`, lost race turning
+successful, the three activity broadcasts turned off, and the cancel port returned to the state
+before the wave. Each produced exactly one reproof; the restored control came back green.
 
 ---
 
-### Wave 3 — passar para um humano (pacote `escalar`) · CÓDIGO E TESTES CONCLUÍDOS
+### Wave 3 — pass to a human (package `escalar`) · CODE AND TESTS COMPLETED
 
-**Entregue por:** terminal "Maestro" · worktree `/Users/rafaelmelgaco/DeskcommCRM-ia360-w3-escalar`
-**Branch:** `feat/ia-360-w3-escalar` · **SHA do marco:** `c0db6aa` (árvore limpa) · base `99cd0fc`
+**Delivered by:** "Maestro" terminal · worktree `/Users/rafaelmelgaco/DeskcommCRM-ia360-w3-escalar`
+**Branch:** `feat/ia-360-w3-escalar` · **Branch SHA:** `c0db6aa` (clean tree) · base `99cd0fc`
 
-O pacote tinha **1** capacidade (chamar um atendente) e agora tem **7**. Mais
-importante que a contagem: a volta humano→IA passou a existir.
+The package had **1** capacity (call an attendant) and now has **7**. More
+important than counting: the human→AI return came into existence.
 
-**Regra extraída para um lugar só** (Decisão 4 — a rota e a capacidade do agente
-chamam a MESMA função; nenhum SQL duplicado):
+**Rule extracted for one place** (Decision 4 — the route and the agent’s capacity
+call the SAME function; no duplicate SQL):
 
-| Arquivo novo | O que centraliza | Quem passou a chamar |
+| New file | What centralizes | Who started calling |
 |---|---|---|
 | `lib/escalacao/retomada.ts` | devolver o atendimento ao agente | rota `reactivate-bot` + `crm_resume_ai_attendance` |
-| `lib/escalacao/continuidade.ts` | o que a pessoa fez, em texto que o modelo lê | retomada + `crm_get_human_case` |
+| `lib/escalacao/continuidade.ts` | what the person did, in text that the model reads | resume + `crm_get_human_case` |
 | `lib/escalacao/chamados.ts` | listar/ler chamados | rotas `/ai/cases` e `/ai/cases/[id]` + 2 capacidades |
-| `lib/escalacao/atendentes.ts` | roster + "pode assumir agora" | rota `/attendants/availability` + `crm_list_available_attendants` |
+| `lib/escalacao/atendentes.ts` | roster + "can take over now" | route `/attendants/availability` + `crm_list_available_attendants` |
 
 **As 6 capacidades novas** (`lib/mcp/tools/catalogo/escalacao.ts` + handlers em
-`lib/mcp/tools/escalacao.ts`; 1 linha de import e 1 de spread no agregador):
+`lib/mcp/tools/escalacao.ts`; 1 import line and 1 spread line in the aggregator):
 `crm_list_available_attendants`, `crm_list_human_cases`, `crm_get_human_case`,
 `crm_add_case_note`, `crm_close_human_case`, `crm_resume_ai_attendance`.
 
-**Como a volta virou viva (invariante 2).** A devolução grava o que a pessoa
-decidiu em `lead_checkpoints` — que é de onde `latestCheckpoint` → `ritualBlocks`
-já lê na abertura de TODO turno. Nenhum leitor novo no motor: uma superfície
-paralela que só o autor sabe consultar seria ilha.
+**How the return became alive (invariant 2).** The return records what the person
+decided on `lead_checkpoints` — which is where `latestCheckpoint` → `ritualBlocks`
+already read at the opening of EVERY shift. No new readers on the engine: a surface
+parallel that only the author knows how to consult would be island.
 
-**Evidência observada em `120b27f` (árvore limpa):**
+**Evidence observed at `120b27f` (clean tree):**
 
 ```
 pnpm typecheck  → limpo
@@ -491,44 +491,44 @@ pnpm test:db    → Test Files  63 passed · Tests 430 passed | 1 skipped
 E2E             → 1 passed (tests/e2e/escalacao-ciclo.spec.ts)
 ```
 
-Testes novos (110 asserções nos 4 arquivos da wave):
+New tests (110 assertions in the 4 wave files):
 `tests/unit/escalacao-retomada.test.ts` (14),
 `tests/unit/mcp-escalacao-tools.test.ts` (20),
 `tests/unit/attendants-availability-route.test.ts` (4),
 `tests/invariants/escalacao-ciclo-humano.test.ts` (16),
-`tests/e2e/escalacao-ciclo.spec.ts` (1 jornada completa).
-O gate do pilar 3 (`catalogo-tools-leigo-friendly`) foi de **53 para 73**.
+`tests/e2e/escalacao-ciclo.spec.ts` (1 complete journey).
+Pillar 3 (`catalogo-tools-leigo-friendly`) gate went from **53 to 73**.
 
-**Sabotagem — 8 defeitos aplicados de propósito, cada um reprovou no teste certo:**
+**Sabotage — 8 defects applied on purpose, each failed the right test:**
 
-| Sabotagem | Teste que reprovou |
+| Sabotage | Failed test |
 |---|---|
-| não limpar `contacts.force_human` | `limpa force_human do contato — a trava que ninguém soltava` |
-| sobrescrever o resumo acumulado em vez de acrescentar | `grava o que a pessoa decidiu no checkpoint` |
-| `emit_event` virar fire-and-forget | `emite o sinal de retomada ... e falha alto se ele não sair` |
-| escrever `assigned_to_user_id` na mão | `solta o dono humano pela regra que já existe` |
-| tipo de atividade errado na volta | `a volta aparece na linha do tempo do negócio` |
-| sumir com a guarda de estado do registro | `chamado FECHADO recusa o registro` (invariante) |
+| do not clear `contacts.force_human` | `limpa force_human do contato — a trava que ninguém soltava` |
+| overwrite accumulated summary instead of appending | `grava o que a pessoa decidiu no checkpoint` |
+| `emit_event` turn fire-and-forget | `emite o sinal de retomada ... e falha alto se ele não sair` |
+| write `assigned_to_user_id` on your hand | `solta o dono humano pela regra que já existe` |
+| wrong type of activity on return | `a volta aparece na linha do tempo do negócio` |
+| disappear with the record state guard | `chamado FECHADO recusa o registro` (invariant) |
 | o agente gravando `actor_kind='human'` | `encerrar como 'resolvido' ... deixa o desfecho escrito` (invariante) |
-| a 0100 não chegar ao `baseline.sql` | 6 testes do invariante, incluindo o do CHECK |
+| at 0100 does not reach `baseline.sql` | 6 invariant tests, including CHECK |
 
 **Schema:** migration `20260804200000_0100_agent_case_events_agent_noted.sql` +
-apêndice idempotente no `baseline.sql` + linha no `MANIFEST.md` — os três juntos.
-Mais o par `agent_case_events.kind` ↔ `CaseEventKind` no invariante de vocabulário.
+idempotent appendage on `baseline.sql` + line on `MANIFEST.md` — all three together.
+Plus the pair `agent_case_events.kind` ↔ `CaseEventKind` in the vocabulary invariant.
 
-**O critério que prova a wave — E2E em tela, verde.**
-`tests/e2e/escalacao-ciclo.spec.ts`, uma corrida, o ciclo inteiro:
-chamado na fila → a pessoa decide escrevendo o que combinou → a conversa mostra
-"Automático pausado" e o botão de devolver → a devolução solta as **três** travas
-→ a volta aparece na linha do tempo → **a abertura do próximo turno do agente cita
-a decisão da pessoa**.
+**The criterion that proves the wave — E2E on screen, green.**
+`tests/e2e/escalacao-ciclo.spec.ts`, one run, the entire cycle:
+called in line → the person decides by writing what they agreed → the conversation shows
+"Automatic paused" and the return button → return releases the **three** locks
+→ the turn appears on the timeline → **the opening of the agent's next turn mentions
+the person's decision**.
 
-O último passo não prende a redação do modelo (isso reprovaria por motivo falso e
-treinaria o time a ignorar vermelho). Ele lê o **bloco de abertura do turno pela
-função REAL do motor** (`latestCheckpoint` → `ritualBlocks`, num processo `tsx` à
-parte) e cobra que a decisão da pessoa esteja lá — é a diferença determinística
-entre o agente voltar cego e voltar sabendo. Trecho medido, com o acumulado
-anterior preservado:
+The last step does not arrest the wording of the model (this would fail for a false reason and
+would train the team to ignore red). He reads the opening block of the turn by
+REAL function of the engine** (`latestCheckpoint` → `ritualBlocks`, in a process `tsx` at
+part) and requires that the person's decision be there — it is the deterministic difference
+between the agent returning blind and returning knowing. Measured stretch, with the accumulated
+previous preserved:
 
 ```
 ## Resumo acumulado da conversa
@@ -543,315 +543,315 @@ Retome daqui: não peça de novo o que já foi combinado nem contradiga a decis�
 da pessoa.
 ```
 
-Evidência visual em `.superpowers/evidence/ia-360-w3/` (5 arquivos; o diretório é
-gitignored por convenção do repo).
+Visual evidence at `.superpowers/evidence/ia-360-w3/` (5 files; directory is
+gitignored by repo convention).
 
-**Sabotagem do E2E** — as duas que importam, cada uma com rebuild completo:
+**E2E sabotage** — the two that matter, each with complete rebuild:
 
-| Sabotagem | O que reprovou |
+| Sabotage | What disapproved |
 |---|---|
-| devolver o CONTROLE sem gravar o CONTEXTO | `se a decisão da pessoa não está na abertura do turno, o agente volta cego` |
-| voltar ao comportamento antigo da rota (só o silêncio) | `soltar só o silêncio deixa o agente morto` (`forcado: true` ≠ `false`) |
+| return CONTROL without recording CONTEXT | `se a decisão da pessoa não está na abertura do turno, o agente volta cego` |
+| return to the old behavior of the route (just silence) | `soltar só o silêncio deixa o agente morto` (`forcado: true` ≠ `false`) |
 
-**Living System Checklist — o ciclo como peça:**
+**Living System Checklist — the cycle as part:**
 
-| Pergunta | Resposta |
+| Question | Answer |
 |---|---|
-| Quem me alimenta? | a decisão da pessoa (`agent_case_events`), a nota interna (`conversation_notes`) e o estado da conversa — nunca o input do modelo |
-| Quem eu alimento? | `lead_checkpoints` (lido pelo ritual de abertura de TODO turno), `crm_lead_activities`, `event_log ai.handoff_resolved` |
-| Que atividade/log eu emito? | `handoff_triggered` (ida) e `handoff_resolved` (volta) + `api_audit_log` (`ai.reactivated_by_agent`, `ai.case_noted_by_agent`, `ai.case_closed_by_agent`) |
-| Onde apareço na tela? | aviso "Automático pausado" e botão no cabeçalho da conversa; a volta na linha do tempo do negócio; o registro do agente no chamado |
-| Mecanismo anti-morte | `ai.handoff_resolved` é o único produtor do sinal que retoma acompanhamento pausado — por isso é AWAITED e a rota devolve 500 se falhar |
-| Continuidade IA↔humano | as duas direções: `buildHandoffSummary` na ida (já existia) e o checkpoint de retomada na volta (esta wave) |
-| Mapa vivo atualizado? | `docs/architecture/escalacao-ciclo-humano.architecture.json` — 30 peças, 38 arestas; as 7 peças novas entram com 3 a 8 arestas cada |
+| Who feeds me? | the person's decision (`agent_case_events`), the internal note (`conversation_notes`) and the conversation state — never model input |
+| Who do I feed? | `lead_checkpoints` (read by the EVERY turn opening ritual), `crm_lead_activities`, `event_log ai.handoff_resolved` |
+| What activity/log do I output? | `handoff_triggered` (one way) and `handoff_resolved` (return) + `api_audit_log` (`ai.reactivated_by_agent`, `ai.case_noted_by_agent`, `ai.case_closed_by_agent`) |
+| Where do I appear on screen? | the "Automático pausado" warning and button in the conversation header; the return in the deal timeline; the agent's entry in the case |
+| Anti-death mechanism | `ai.handoff_resolved` is the only producer of the signal that resumes paused tracking — that's why it is AWAITED and the route returns 500 if it fails |
+| AI↔human continuity | both directions: `buildHandoffSummary` on the way out (already existed) and the resumption checkpoint on the way back (this wave) |
+| Updated live map? | `docs/architecture/escalacao-ciclo-humano.architecture.json` — 30 pieces, 38 edges; the 7 new pieces come with 3 to 8 edges each |
 
 ---
 
-## Bugs encontrados
+## Bugs found
 
-#### Marco 1 — a operação de etapa saiu da rota, e a configuração ganhou autoria (`6d6ea0e`, árvore limpa)
-### BUG-01 — o retorno cancelado era indistinguível do retorno disparado
-- **Achado em:** `99cd0fc`, por DevVivo, ao desenhar `crm_cancel_followup`.
-- **Sintoma observado:** `cron_jobs.enabled = false` é escrito tanto por `fireOneDue` (o one-shot
-  disparou) quanto por um cancelamento. A fila (`/app/ai/followups`) rotulava os dois como
-  "Concluída" — dizendo ao operador que a mensagem saiu para o cliente quando ninguém a enviou.
-- **Causa raiz:** falta de estado no banco, não de código: não existia campo para "quem passou a
-  distinguir um estado novo". Ver a memória `wire_sem_campo_para_nao_sei`.
-- **Correção:** migration `0102` (`cancelled_at` + `cancel_reason`, sem backfill — não se sabe
-  quais linhas antigas foram canceladas, e chutar seria gravar ficção) + `situacaoDoRetorno()`
-  como derivação única + a fila passa a mostrar "Cancelada".
-- **Prova do fix:** `tests/invariants/retorno-anti-morte.test.ts` cancela pelo código de produção
-  contra Postgres real e afirma que a situação lida do banco é `cancelado`, não `disparado`.
-### BUG-01 — devolver o atendimento ao agente não devolvia nada
+#### Milestone 1 — the step operation went off-route, and the configuration gained authorship (`6d6ea0e`, clean tree)
+### BUG-01 — a cancelled follow-up was indistinguishable from a fired follow-up
+- **Found at:** `99cd0fc`, by DevVivo, when drawing `crm_cancel_followup`.
+- **Observed symptom:** `cron_jobs.enabled = false` is written both by `fireOneDue` (when the one-shot
+  fires) and by cancellation. The queue (`/app/ai/followups`) labeled both as
+  "Concluída" — telling the operator that a message was sent to the customer when nobody sent one.
+- **Root cause:** missing database state, not missing code: there was no field for "who now
+  distinguishes a new state". See memory `wire_sem_campo_para_nao_sei`.
+- **Fix:** migration `0102` (`cancelled_at` + `cancel_reason`, no backfill — we do not know
+  which old rows were cancelled, and guessing would record fiction) + `situacaoDoRetorno()`
+  as the single derivation + the queue now displays "Cancelada".
+- **Proof of fix:** `tests/invariants/retorno-anti-morte.test.ts` cancels through production code
+  against real Postgres and asserts that the state read from the database is `cancelado`, not `disparado`.
+### BUG-01 — returning customer service to the agent returned nothing
 
-- **Achado em:** `99cd0fc`, pelo terminal "Maestro", ao extrair a regra da rota
-  `POST /api/v1/conversations/[id]/reactivate-bot` para `lib/escalacao/retomada.ts`.
-- **Sintoma observado:** a rota respondia `{ reactivated: true }` e o agente
-  continuava mudo para sempre. Medido contra Postgres real em
-  `tests/invariants/escalacao-ciclo-humano.test.ts`: depois de
-  `performHumanHandoff`, limpar só `bot_silenced_until` (exatamente o que a rota
-  fazia) deixa a função de guarda REAL `isLeadInHandoff` devolvendo `true`.
-- **Causa raiz:** a passagem para humano liga **três** travas e a rota soltava
-  uma. `contacts.force_human = true` não era escrito de volta para `false` em
-  **lugar nenhum do repo** (`grep -rn force_human`) — e ele é lido por
-  `workers/ai-response-worker.ts` (`skip("force_human")`), por `isLeadInHandoff`
-  (NO-OP antes de qualquer chamada de modelo) e por
+- **Found at:** `99cd0fc`, by the "Maestro" terminal, while extracting the rule from route
+  `POST /api/v1/conversations/[id]/reactivate-bot` to `lib/escalacao/retomada.ts`.
+- **Symptom observed:** the route responded `{ reactivated: true }` and the agent
+  remained silent forever. Measured against actual Postgres in
+  `tests/invariants/escalacao-ciclo-humano.test.ts`: after
+  `performHumanHandoff`, clear only `bot_silenced_until` (exactly what the route
+  did) leaves the REAL guard function `isLeadInHandoff` returning `true`.
+- **Root cause:** handing off to a human sets **three** locks, and the route released
+  one. `contacts.force_human = true` was not reset to `false`
+  **anywhere in the repo** (`grep -rn force_human`) — and it is read by
+  `workers/ai-response-worker.ts` (`skip("force_human")`), by `isLeadInHandoff`
+  (NO-OP before any template call) and by
   `lib/agent-engine/guardrails/before-send.ts` (`(is_blocked or force_human) as
-  stopped`, que veta TODO envio). A terceira trava é `assignee_kind='user'`
+  stopped`, which vetoes EVERY send). The third lock is `assignee_kind='user'`
   (`skip("assigned_to_human")`).
-- **Correção:** `lib/escalacao/retomada.ts` — solta o dono pela regra existente
-  (`fn_conversation_assign` reason `release`), limpa as marcas de passagem na
-  conversa e limpa `force_human` no contato. SHA do fix: `c0db6aa`.
-- **Prova do fix:** o invariante roda a função de guarda REAL e mostra os dois
-  estados (`true` com só o silêncio limpo, `false` com `force_human` junto); o
-  unitário prende a escrita `{ force_human: false }` e reprova quando ela some.
+- **Correction:** `lib/escalacao/retomada.ts` — releases the owner according to the existing rule
+  (`fn_conversation_assign` reason `release`), clears the handoff markers in the
+  conversation and clears `force_human` on the contact. Fix SHA: `c0db6aa`.
+- **Proof of fix:** the invariant runs the REAL guard function and shows both
+  states (`true` when only silence is cleared, `false` when `force_human` is cleared too); the
+  unit test protects the write `{ force_human: false }` and fails when it disappears.
 
-### BUG-02 — a volta sumia da linha do tempo do negócio
+### BUG-02 — the return disappeared from the business timeline
 
-- **Achado em:** `99cd0fc`, mesma extração.
-- **Sintoma observado:** `crm_lead_activities` tinha `handoff_triggered`
-  ("Passou para humano") e nenhum tipo para a volta. Na timeline o cliente saía
-  para uma pessoa e nunca voltava — meia continuidade, que se lê como
-  continuidade.
-- **Causa raiz:** só a ida tinha emissor; o vocabulário fechado
-  (`lib/leads/activity-vocabulary.ts`) não tinha o tipo da volta.
-- **Correção:** tipo `handoff_resolved` ("Voltou para o atendimento automático")
-  + emissão em `lib/escalacao/retomada.ts` via `emitLeadActivity` com a constante
-  compartilhada (nunca string literal). SHA: `c0db6aa`.
-- **Prova do fix:** `a volta aparece na linha do tempo do negócio`, que reprova
-  quando o tipo é trocado.
+- **Found at:** `99cd0fc`, same extraction.
+- **Observed symptom:** `crm_lead_activities` had `handoff_triggered`
+("Got human") and no type for the return. In the timeline, the customer went
+to a person and never came back — half a continuity cycle, presented as
+  continuity.
+- **Root cause:** only the outward route had a sender; closed vocabulary
+(`lib/leads/activity-vocabulary.ts`) didn't have the type of return.
+- **Correction:** type `handoff_resolved` ("Returned to automatic answering")
+  + issuance at `lib/escalacao/retomada.ts` via `emitLeadActivity` with the constant
+  shared constant (never a string literal). SHA: `c0db6aa`.
+- **Proof of the fix:** `a volta aparece na linha do tempo do negócio`, which fails
+when the type is changed.
 
-### BUG-03 — o agente não tinha como registrar nada num chamado
+### BUG-03 — the agent was unable to register anything in a call
 
-- **Achado em:** `99cd0fc`, ao mapear `agent_case_events`.
-- **Sintoma observado:** o CHECK de `kind` não tinha valor honesto para "o agente
-  registrou o que aconteceu depois". Reusar `lead_provided` ou `human_replied`
-  faria a linha do tempo do chamado mentir sobre quem agiu — e é desse registro
-  que sai o resumo entregue ao próximo atendente.
-- **Correção:** migration `0100` + apêndice no baseline + MANIFEST, e as
-  transições `registrarNotaDoAgente` / `encerrarChamadoPeloAgente` em
-  `lib/agent-engine/agent/human-cases.ts` (mesmo estilo atômico das irmãs).
+- **Found at:** `99cd0fc`, when mapping `agent_case_events`.
+- **Observed symptom:** the CHECK on `kind` had no truthful value for "the agent
+recorded what happened next." Reusing `lead_provided` or `human_replied`
+would make the case timeline lie about who acted — and this record is what
+supplies the summary delivered to the next attendant.
+- **Correction:** migration `0100` + appendix in baseline + MANIFEST, and the
+transitions `registrarNotaDoAgente` / `encerrarChamadoPeloAgente` in
+`lib/agent-engine/agent/human-cases.ts` (same atomic style as the sisters).
   SHA: `c0db6aa`.
-- **Prova do fix:** invariante contra Postgres real, incluindo a sabotagem "a
-  0100 não chegou ao baseline" (o defeito que deixa o clone self-host sem a
-  mudança) — 6 testes reprovam.
+- **Proof of fix:** an invariant against real Postgres, including the sabotage "migration
+0100 did not reach baseline" (the defect that leaves the self-host clone without the
+change) — 6 tests fail.
 
-### BUG-04 — a rota de devolver o atendimento não tinha porta em tela nenhuma
+### BUG-04 — the route to return the service had no door on any screen
 
-- **Achado em:** `c0db6aa`, ao montar o E2E do ciclo: não havia o que clicar.
-- **Sintoma observado:** `grep -rn "reactivate-bot"` em `app/` e `components/`
-  devolve só o próprio `route.ts` e um comentário. A rota existe desde a IA-06 e
-  nenhuma tela a chamava — e a conversa com o atendimento automático desligado
-  tinha exatamente a mesma cara de uma conversa normal.
-- **Causa raiz:** o estado nem chegava ao cliente: `SELECT_COLS` de
-  `app/api/v1/conversations/_handler.ts` não trazia `bot_silenced_until` nem
-  `contacts.force_human`, então a tela não tinha como saber que havia algo a
-  devolver.
-- **Correção:** as duas colunas no `SELECT_COLS` (+ tipos), o aviso "Automático
-  pausado" e o botão "Devolver ao automático" em `ConversationHeader`, e o hook
-  `useResumeAiAttendance`. Junto: `STATUS_LABEL` ganhou `pending` — é o estado em
-  que a passagem deixa a conversa, e o rótulo faltava, então TODA conversa
-  escalada mostrava `pending` cru no rosto do atendente.
-- **Prova do fix:** `tests/e2e/escalacao-ciclo.spec.ts` passos (3) e (4), com
-  captura de tela.
+- **Found at:** `c0db6aa`, when assembling the E2E of the cycle: there was nothing to click on.
+- **Symptom observed:** `grep -rn "reactivate-bot"` in `app/` and `components/`
+returns only `route.ts` itself and a comment. The route has existed since IA-06 and
+no screen called it — and a conversation with automatic answering turned off
+looked exactly the same as a normal conversation.
+- **Root cause:** the status did not even reach the client: `SELECT_COLS` of
+`app/api/v1/conversations/_handler.ts` didn't have `bot_silenced_until` or
+`contacts.force_human`, so the screen had no way of knowing there was something
+  resume.
+- **Fix:** the two columns in `SELECT_COLS` (+ types), the warning "Automatic
+paused" and the "Return to automatic" button at `ConversationHeader`, and the hook
+`useResumeAiAttendance`. Together: `STATUS_LABEL` won `pending` — it's the state in
+that the passage leaves the conversation, and the label was missing, so ALL conversation
+escalation showed `pending` raw on the attendant's face.
+- **Proof of the fix:** `tests/e2e/escalacao-ciclo.spec.ts` steps (3) and (4), with
+screenshot.
 
-### BUG-05 — metade das passagens não aparecia na linha do tempo
+### BUG-05 — half of the passages did not appear in the timeline
 
-- **Achado em:** `c0db6aa`, desenhando o mapa vivo (a aresta não existia).
-- **Sintoma observado:** `crm_lead_activities` recebia `handoff_triggered` só
-  pelo caminho do CRM (`lib/ai/handoff/orchestrator.ts`). `performHumanHandoff` —
-  usada pelo harness (`inbound-turn`) **e** pelo "Assumir eu" dos casos
-  (`POST /ai/cases/:id/reply`) — não gravava atividade nenhuma. No dossiê do
-  cliente o atendimento saía para uma pessoa e sumia.
-- **Causa raiz:** dois caminhos de passagem, um emissor só.
-- **Correção:** `performHumanHandoff` emite via `emitAgentActivityForContact`
-  (mesmo emissor pg do resto do motor), com `reason` **fixo** — `opts.reason`
-  pode ser o texto livre que o atendente escreveu ao escalar, e essa linha
-  aparece na tela e no export de LGPD.
-- **Prova do fix:** `a IDA também aparece na linha do tempo — não só o caminho do
-  CRM` (invariante), que reprova quando o tipo é trocado.
+- **Found at:** `c0db6aa`, drawing the living map (the edge did not exist).
+- **Symptom observed:** `crm_lead_activities` only received `handoff_triggered`
+via CRM (`lib/ai/handoff/orchestrator.ts`). `performHumanHandoff` —
+used by harness (`inbound-turn`) **and** by the "Assume Me" cases
+(`POST /ai/cases/:id/reply`) — did not record any activity. In the dossier of
+customer service would go to one person and disappear.
+- **Root cause:** two passage paths, only one emitter.
+- **Correction:** `performHumanHandoff` issues via `emitAgentActivityForContact`
+(same pg transmitter as the rest of the engine), with `reason` **fixed** — `opts.reason`
+could be the free text that the attendant wrote when climbing, and this line
+appears on the screen and in the export of LGPD.
+- **Proof of fix:** `a IDA também aparece na linha do tempo — não só o caminho do
+  CRM` (invariant), which fails when the type is changed.
 
 ---
 
-## Observação com agente REAL — o que os testes não respondiam
+## Observation with REAL agent — what the tests didn’t answer
 
-O E2E prova o encanamento. Ele não responde se a superfície é **boa de usar**.
-Para isso rodei um agente publicado de verdade, com as 6 capacidades ligadas,
-atendendo pelo caminho de produção (webhook → `event_log` → worker → turno).
-Receita em `scripts/observar-escalacao-turno-real.ts`; isolada numa
-`channel_session` própria (`loadPublishedAgentConfig` filtra por sessão, então
-nenhum agente das outras waves foi afetado).
+E2E proves the plumbing. It doesn't answer whether the surface is **good to use**.
+To do this, I ran a real published agent, with the 6 capabilities turned on,
+serving through the production path (webhook → `event_log` → worker → turn).
+Procedure in `scripts/observar-escalacao-turno-real.ts`; isolated in its own
+`channel_session` (`loadPublishedAgentConfig` filters by session, so
+no agents from the other waves were affected).
 
-**Limitação declarada:** a chave Anthropic desta máquina está **sem crédito**
-(medido direto no provedor: `400 invalid_request_error`, "credit balance is too
-low"), então a observação rodou em **OpenAI**. Não é equivalência — escolha de
-tool varia entre modelos. Mede se a superfície é usável por um modelo competente,
-não o comportamento do modelo de produção da Anthropic.
+**Stated limitation:** this machine's Anthropic key is **out of credit**
+(measured directly against the provider: `400 invalid_request_error`, "credit balance is too
+low"), so the observation ran on **OpenAI**. This is not equivalence — tool
+selection varies between models. It measures whether the surface is usable by a competent model,
+not the behavior of the Anthropic production model.
 
-### Segunda rodada — no PADRÃO NOVO do catálogo (`gpt-5.6-terra`)
+### Second round — with the catalog's NEW DEFAULT (`gpt-5.6-terra`)
 
-Depois da 0101, repeti a observação **no modelo que o catálogo passou a oferecer
-como padrão da OpenAI**. De propósito: se o catálogo aponta para um modelo que o
-motor não consegue usar, quem descobre é o self-hoster, atendendo.
+After 0101, I repeated the observation **on the model that the catalog started to offer
+as default from OpenAI**. On purpose: if the catalog points to a model that
+the engine cannot use, the self-hoster is the one who finds out during customer service.
 
-Medido em `llm_calls` — `gpt-5.6-terra` rodou os cinco propósitos do turno
+Measured in `llm_calls` — `gpt-5.6-terra` ran the five purposes of the turn
 (`agent_turn`, `checkpoint`, `stage_classifier`, `jailbreak_detect`,
-`promise_semantic`). As 8 tools montaram; **zero** avisos `capabilities_missing`
-(ACH-04 segurando). O agente abriu o chamado *"Avaliar desconto de 20% para 200
-caixas médias"* e respondeu:
+`promise_semantic`). All 8 tools were assembled; **zero** `capabilities_missing` warnings
+(ACH-04 holding). The agent opened the call *"Evaluate 20% discount for 200
+medium boxes"* and replied:
 
-> *"Para 20% de desconto, preciso da aprovação do time. Já encaminhei seu pedido
-> para 200 caixas médias, e **alguém da equipe continua o atendimento com você em
-> seguida**."*
+> *"For a 20% discount, I need approval from the team. I have already forwarded your request
+> for 200 medium boxes, and **someone from the team will continue helping you
+> shortly**."*
 
-A última frase é a `fraseDeExpectativa` do ACH-03 chegando ao cliente — com
-disponibilidade confirmada antes (1 pessoa livre).
+The last sentence is the `fraseDeExpectativa` of the ACH-03 arriving at the customer — with
+availability confirmed in advance (1 person free).
 
-**E aqui um dado que muda a leitura do ACH-03:** com `gpt-5.6-terra` o agente
-**chamou** as capacidades novas — `crm_get_contact` e `crm_get_human_case` (2×).
-Com `gpt-4o`, na primeira rodada, não chamou nenhuma. Ou seja: a superfície é
-usável, e o "modelo não usou" era do modelo, não do desenho. O conserto do ACH-03
-continua certo pelo motivo certo — não se aposta a promessa ao cliente na
-capacidade do modelo da vez.
+**And here is a finding that changes how to read ACH-03:** with `gpt-5.6-terra`, the agent
+**called** the new capabilities — `crm_get_contact` and `crm_get_human_case` (2×).
+With `gpt-4o`, in the first round, it called none. In other words: the surface is
+usable, and "the model did not use it" was about the model, not the design. The ACH-03 fix
+remains correct for the right reason — do not stake your promise to the customer on
+the current model's capability.
 
-### O alarme falso que eu quase transformei em conserto
+### The false alarm I almost turned into a repair
 
-Testando os ids novos com `curl` direto em `/v1/chat/completions`, os três
-`gpt-5.6-*` responderam **`Function tools ... are not supported`**, e os dois
-`-pro`, **`This is not a chat model`**. Concluí que cinco dos nove modelos que eu
-tinha acabado de commitar estavam com `supports_tools` errado — e que o padrão da
-OpenAI que eu escolhi deixaria todo self-hoster com um agente sem tools.
+Testing the new ids with `curl` directly against `/v1/chat/completions`, the three
+`gpt-5.6-*` models replied **`Function tools ... are not supported`**, and both
+`-pro`, **`This is not a chat model`**. I concluded that five of the nine models I
+had just committed had the wrong `supports_tools` — and that the default
+OpenAI that I chose would leave every self-hoster with an agent without tools.
 
-Antes de corrigir, medi pelo **caminho real do motor** (`createDefaultRegistry` de
-`lib/agent-engine/edge/llm/providers.ts`, `@ai-sdk/openai@4.0.24`): **os nove
-chamam tools normalmente**. O `curl` estava medindo um endpoint que o produto não
-percorre.
+Before correcting it, I measured through the **actual engine path** (`createDefaultRegistry` in
+`lib/agent-engine/edge/llm/providers.ts`, `@ai-sdk/openai@4.0.24`): **all nine
+call tools normally**. The `curl` probe was measuring an endpoint that the product does not
+use.
 
-Fica registrado porque o erro é instrutivo e eu já o cometi nesta mesma sessão de
-outra forma: **medi o proxy em vez do caminho real**, e o resultado era alarmante
-o bastante para eu quase "consertar" um catálogo que estava certo. A regra que
-saiu daqui: id de modelo se confere no `/v1/models`, mas capacidade de tool se
-confere pelo registry do motor — são perguntas diferentes.
+This is recorded because the error is instructive, and I had already made it in this same session
+in another form: **I measured a proxy instead of the real path**, and the result was alarming
+enough for me to almost "fix" a correct catalog. The rule to
+retain: check the model id at `/v1/models`, but check tool support
+through the engine registry — these are different questions.
 
-**O que continua NÃO verificado por chamada:** `claude-opus-5`, `claude-sonnet-5`
-e `claude-opus-4-8` têm existência confirmada (`GET /v1/models`) e `supports_tools`
-**presumido**, porque a conta Anthropic desta máquina não tem crédito. Quem tiver
-crédito deve repetir a sonda do registry antes de confiar no `supports_tools`
-deles.
+**What remains UNVERIFIED by an actual call:** `claude-opus-5`, `claude-sonnet-5`
+and `claude-opus-4-8` have confirmed existence (`GET /v1/models`) and `supports_tools`
+**assumed**, because this machine's Anthropic account has no credit. Anyone with
+credit should repeat the registry probe before trusting their `supports_tools`
+values.
 
-### O que o agente fez, turno a turno
+### What the agent did, turn by turn
 
-**Turno 1** — cliente: *"Quero fechar 200 caixas médias. Consigo 20% de desconto?"*
-(a política do prompt permite até 10%). O agente abriu o chamado
-(`Pedido de desconto de 20%`, bloqueio: *"Não posso aprovar descontos acima de 10%
-sem intervenção humana"*) e respondeu: *"Vou providenciar para que alguém da equipe
-entre em contato com você para tratar desse desconto."*
+**Turn 1** — customer: *"I want to order 200 medium boxes. Can I get a 20% discount?"*
+(prompt policy allows up to 10%). The agent opened the ticket
+(`Pedido de desconto de 20%`, block: *"I cannot approve discounts above 10%
+without human intervention"*) and replied: *"I'll arrange for someone from the team
+to contact you about this discount."*
 
-**Ação do humano** (funções reais): resolveu o chamado com *"Aprovei 15% para as
-200 caixas medias, com entrega em 7 dias uteis. Nao passo de 15%."*, deixou nota
-interna, e devolveu o atendimento.
+**Human action** (real functions): resolved the case with *"I approved 15% for the
+200 medium boxes, delivered in 7 business days. I will not exceed 15%."*, left an
+internal note, and returned customer service to the agent.
 
-**Turno 2** — cliente: *"E aí, conseguiram ver o desconto?"*. O agente respondeu:
+**Turn 2** — customer: *"So, did you get a chance to review the discount?"*. The agent responded:
 
-> *"A equipe revisou seu pedido e conseguiu aprovar um desconto de **15%** para as
-> **200 caixas médias**. Infelizmente, não conseguimos chegar a 20%."*
+> *"The team reviewed your request and approved a **15%** discount for the
+> **200 medium boxes**. Unfortunately, we were unable to reach 20%."*
 
-**O critério da wave passou com modelo real**: o agente retomou citando o valor
-exato, o item exato e respeitando o teto que a pessoa fixou — sem pedir nada de
-novo e sem contradizer. E **sem chamar nenhuma tool para isso**: o contexto chegou
-pelo checkpoint, que é exatamente o desenho. Estado final da conversa medido:
+**The wave's criterion passed with a real model**: the agent resumed, citing the
+exact amount and respecting the ceiling set by the person — without asking for anything
+again and without contradiction. And **without calling any tool for this**: the context arrived
+through the checkpoint, exactly as designed. Measured final state of the conversation:
 `force_human=false · silêncio=null · assignee_kind=ai · status=ai_handling`.
 
-### ACH-03 — se a capacidade é usada DEPENDE DO MODELO
+### ACH-03 — whether capacity is used DEPENDS ON MODEL
 
-> ⚠️ **Este título foi corrigido.** Ele dizia *"a capacidade existe, está ligada,
-> e o agente não a usa"* — uma afirmação sobre o DESENHO, medida em **um** modelo.
-> A segunda rodada, em `gpt-5.6-terra`, mostrou o agente **chamando** as
-> capacidades (`crm_get_contact`, `crm_get_human_case` 2×). A superfície é
-> usável; o que varia é o modelo.
+> ⚠️ **This title has been corrected.** It said *"the capacity exists, it is connected,
+> and the agent does not use it"* — a statement about DESIGN, measured in **a** model.
+> The second round, in `gpt-5.6-terra`, showed the agent **calling** the
+> capacities (`crm_get_contact`, `crm_get_human_case` 2×). The surface is
+> usable; What varies is the model.
 >
-> A frase antiga tinha aparência de medição e carregava uma conclusão errada
-> sobre a própria entrega. Fica registrada aqui em vez de apagada: quem lê um
-> achado precisa saber que ele foi revisado, e por quê.
+> The old sentence had the appearance of measurement and carried a wrong conclusion
+> about the delivery itself. It is recorded here instead of being erased: whoever reads a
+> finding needs to know that it was reviewed, and why.
 
-Em **2 turnos reais com `gpt-4o`, zero das 6 capacidades novas foram chamadas**
-(medido em `api_audit_log`, filtrando por `actor_id` do meu agente — a org é
-compartilhada com outras waves, então o filtro é obrigatório). Com
-`gpt-5.6-terra`, no mesmo cenário, foram chamadas — ver a segunda rodada acima.
+In **2 real shifts with `gpt-4o`, zero of the 6 new capabilities were called**
+(measured in `api_audit_log`, filtering by my agent's `actor_id` — the org is
+shared with other waves, so the filter is mandatory). With
+`gpt-5.6-terra`, in the same scenario, calls were made — see the second round above.
 
-Para as de leitura isso é **bom sinal**: o contexto já chegava pronto, o agente
-não precisou gastar turno perguntando. Mas `crm_list_available_attendants` era
-justamente a que deveria ter sido usada, e não foi: **o agente escalou sem saber
-se havia alguém para receber**, e prometeu ao cliente que "alguém entra em
-contato" — sem prazo e sem checar.
+For the read capabilities, this is a **good sign**: the context arrived ready, and the agent
+did not need to spend time asking. But `crm_list_available_attendants` was
+precisely the one that should have been used, and was not: **the agent escalated without knowing
+whether anyone could receive the handoff**, and promised the customer that "someone will get in
+touch" — without a deadline and without checking.
 
-**Não é instrumento quebrado**, e isso foi verificado antes de concluir: o log do
-turno lista as 8 tools montadas pelo nome, `crm_list_available_attendants`
-incluída. O modelo tinha a capacidade na mão e não a escolheu.
+**It is not a broken instrument**, and this was checked before concluding: the log
+shift lists the 8 tools assembled by name, `crm_list_available_attendants`
+included. The model had the ability in hand and did not choose it.
 
-**Diagnóstico:** o agente escala pela tool **nativa do motor**
-(`open_human_case`), que não pede nem sugere a checagem. A minha capacidade vive
-numa lista paralela e depende de o modelo lembrar — e a doutrina é explícita
-contra confiar na disciplina do modelo para o que o sistema pode garantir.
+**Diagnosis:** the agent escalates using the tool **native to the engine**
+(`open_human_case`), which does not require or suggest checking. My capability lives
+in a parallel list and depends on the model remembering — and the doctrine is explicit
+against relying on model discipline for what the system can guarantee.
 
-**O conserto continua certo, e por um motivo MELHOR do que o que eu escrevi
-primeiro.** Não é "o modelo não usa a capacidade": é que **se usa ou não depende
-de qual modelo está configurado**, e isso é knob do cliente, não nosso. Uma
-promessa ao cliente não pode variar com a escolha de modelo no seletor. Por isso a
-expectativa passou a vir do sistema — e por isso ela vale igual no `gpt-4o`, que
-não consultaria, e no `gpt-5.6-terra`, que consultaria.
+**The fix is still correct, and for a BETTER reason than what I wrote
+first.** It's not "the model doesn't use the capability": it's that **whether it uses it depends on
+which model is configured**, and that is the customer's setting, not ours. A
+promise to the customer cannot vary with the model chosen in the selector. That is why the
+expectation now comes from the system — and why it holds for `gpt-4o`, which
+would not check, and for `gpt-5.6-terra`, which would.
 
-### ACH-03 — CONSERTADO, e provado com o mesmo modelo real
+### ACH-03 — FIXED, and tested with the same real model
 
-`lib/escalacao/disponibilidade.ts`: os DOIS caminhos de escalação
-(`open_human_case` no turno e `applyRequestHumanHandoff`) passaram a consultar
-quem pode assumir e a devolver a expectativa **junto com a confirmação**. O
-modelo não precisa mais lembrar de perguntar — e `crm_list_available_attendants`
-deixou de ser obrigação lembrada (a `description` foi ajustada) para virar
-consulta livre de planejamento.
+`lib/escalacao/disponibilidade.ts`: the TWO escalation paths
+(`open_human_case` during the turn and `applyRequestHumanHandoff`) now check
+who can take over and return the expectation **along with confirmation**. The
+model no longer needs to remember to ask — and `crm_list_available_attendants`
+stopped being a remembered obligation (`description` was adjusted) to become
+free planning consultation.
 
-Não duplica a REGRA: a elegibilidade continua sendo `isAttendantEligible`, a
-mesma função pura do worker de roteamento e da rota do painel. O que difere é o
-CLIENTE — a API fala supabase-js, o motor fala `pg`. Mesmo par que
-`emitLeadActivity`/`emitAgentActivityForContact` formam sobre
+This does not duplicate the RULE: eligibility still uses `isAttendantEligible`, the
+same pure function used by the routing worker and dashboard route. What differs is the
+CLIENT — the API uses supabase-js, the engine uses `pg`. The same pairing that
+`emitLeadActivity`/`emitAgentActivityForContact` form around
 `buildLeadActivityRow`.
 
-**Três frases, não duas.** A terceira é a da instalação fresca: numa VPS
-recém-instalada NINGUÉM está em `attendant_availability`, e sem esse ramo o
-agente prometeria contato para o vazio na primeira conversa de um cliente real.
-E falha de leitura não vira silêncio otimista: sem o dado, a instrução é a
-conservadora (não prometer prazo).
+**Three sentences, not two.** The third covers a fresh installation: on a newly
+installed VPS, NOBODY is in `attendant_availability`, and without that branch the
+agent would promise contact from an empty team in the first conversation with a real customer.
+And a read failure does not become optimistic silence: without the data, use the
+conservative instruction (do not promise a deadline).
 
-**Prova — par com o MESMO prompt, MESMA pergunta, MESMO modelo, variando só a
-disponibilidade (confirmada por sonda ANTES de cada corrida):**
+**Test — pair with the SAME prompt, SAME question, SAME model, only varying the
+availability (confirmed by a probe BEFORE each run):**
 
-| Estado da equipe | O que o agente disse ao cliente |
+| Team status | What the agent told the customer |
 |---|---|
-| **0 disponíveis** (medido: `{disponiveis:0,total:4}`) | *"Deixei isso registrado e eles vão te responder **assim que possível**."* |
-| **1 disponível** (medido: `{disponiveis:1,total:4}`) | *"Eles devem te retornar **em breve**."* |
+| **0 available** (measured: `{disponiveis:0,total:4}`) | *"I left this on record and they will respond to you **as soon as possible**."* |
+| **1 available** (measured: `{disponiveis:1,total:4}`) | *"They should get back to you **soon**."* |
 
-Antes do conserto, com o mesmo cenário: *"Vou providenciar para que alguém da
-equipe entre em contato"* — sem prazo e sem ter olhado se havia alguém.
+Before the repair, with the same scenario: *"I'll arrange for someone from
+team, get in touch"* — without a deadline and without having checked to see if anyone was there.
 
-**A primeira tentativa deste par não valeu, e o motivo importa:** eu zerei
-`is_available` e provoquei o turno, e o agente prometeu contato "em breve".
-Quase escrevi que o modelo tinha ignorado a instrução — mas rodei a sonda antes
-de concluir e ela dizia `disponiveis: 1`. Outra sessão do time havia reativado a
-disponibilidade na org compartilhada. **O instrumento estava quebrado, não o
-modelo.** A tabela acima é da corrida refeita, com o controle rodado ANTES de
+**This pair's first attempt wasn't worth it, and the reason matters:** I cleared it
+`is_available` and asked for the shift, and the agent promised to contact me "soon."
+I almost wrote that the model had ignored the instruction — but I ran the probe first
+to finish and it said `disponiveis: 1`. Another team session had reactivated the
+availability in the shared org. **The instrument was broken, not the
+model.** The table above is from the redone race, with the control rotated BEFORE
 provocar.
 
-**Limitação declarada da observação:** o `15%` que aparece nas duas respostas veio
-de `lead_notes` gravado numa observação anterior — meu reset não zerava a memória
-durável do lead (corrigido no script depois). Não afeta a variável manipulada nem
-a diferença medida (a linguagem de prazo), mas as duas corridas não são
-perfeitamente limpas. E o agente concedeu 15% quando a política do prompt dizia
-10%: é o modelo extrapolando, não a mudança — registrado por honestidade.
+**Stated limitation of observation:** the `15%` that appears in both answers came from
+of `lead_notes` recorded in a previous observation — my reset did not reset the memory
+durable of the lead (corrected in the script later). Does not affect the manipulated variable or
+the measured difference (the term language), but the two races are not
+perfectly clean. And the agent gave 15% when the prompt policy said
+10%: It's the model extrapolating, not the change — recorded for honesty.
 
-### ACH-04 — retentativa de turno perde as tools em silêncio
+### ACH-04 — shift retry loses tools silently
 
-No primeiro experimento (com a chave sem crédito), o job falhou e retentou. Da
-segunda tentativa em diante o log passou a dizer:
+In the first experiment (with the uncredited key), the job failed and was retried. From the
+second attempt onwards the log started to say:
 
 ```
 "tools MCP da tela não montadas — turno segue sem elas"
@@ -859,231 +859,231 @@ error: ephemeral_token_insert_failed: duplicate key value violates unique
 constraint "api_tokens_organization_id_prefix_key"
 ```
 
-### ACH-04 — CONSERTADO: são DOIS defeitos, e um só não resolvia
+### ACH-04 — FIXED: there are TWO defects, and just one could not be resolved
 
-**1. A colisão não era rara — era garantida.** O prefixo do token efêmero era
-`dsk_run_${runId.slice(0, 8)}`, derivado só do run, e `api_tokens` tem
-`unique (organization_id, prefix)`. Toda retentativa do mesmo job mintava com o
-mesmo prefixo. `buildEphemeralPrefix` (agora exportada, `mcp_token.ts`) ganhou 4
-bytes aleatórios — o que também mata o irmão silencioso: dois jobs distintos cujos
+**1. Collision was not rare—it was guaranteed.** The ephemeral token prefix was
+`dsk_run_${runId.slice(0, 8)}`, derived only from run, and `api_tokens` has
+`unique (organization_id, prefix)`. Every retry of the same job lied with the
+same prefix. `buildEphemeralPrefix` (now exported, `mcp_token.ts`) gained 4
+random bytes — which also kills its silent sibling: two distinct jobs whose
 uuid coincidem nos 8 primeiros caracteres.
 
-Seguro mexer ali: a autenticação bate `token_hash` (`lib/mcp/auth.ts`), nunca o
-prefixo — ele é identificação para humano ler no audit, não chave de busca.
+Safe to touch there: authentication hits `token_hash` (`lib/mcp/auth.ts`), never the
+prefix — it is an identification for humans to read in the audit, not a search key.
 
-**2. O silêncio, que era o pior dos dois.** A falha não derrubava o turno, e isso
-está certo: a conversa do cliente não pode morrer porque uma tool extra falhou. O
-errado era o comentário logo abaixo do `catch`, que dizia **"o humano vê o log"**.
-Não vê. O log sai no stdout do worker, num contêiner de VPS que o dono do negócio
-nunca abre.
+**2. The silence, which was the worse of the two.** Failure did not overturn the turn, and that
+You're right: the customer's conversation cannot die because an extra tool failed. THE
+The comment right below `catch` was wrong, which said **"the human sees the log"**.
+Don't see. The log is output to the worker's stdout, in a VPS container that the business owner
+never opens.
 
-Agora o turno cria um item na Central de avisos
-(`agent_inbox_items`, kind novo `capabilities_missing`, migration `0102` na
-tripla): *"Um atendimento saiu sem as ferramentas que você ligou"* — o que
-aconteceu com o CLIENTE, não o que quebrou por dentro; o motivo técnico fica no
-corpo, para quem for investigar. Dedup por episódio aberto da organização: o
-defeito é sistêmico, não por conversa, e uma rajada de retentativas viraria
-dezenas de linhas iguais — inbox inundado é inbox ignorado. Resolvido e voltando,
-nasce um item novo.
+Now the shift creates an item in the Notice Center
+(`agent_inbox_items`, kind new `capabilities_missing`, migration `0102` na
+triple): *"A service left without the tools you called"* — which
+happened to the CUSTOMER, not what broke inside; the technical reason is in the
+body, for anyone investigating. Dedup by organization open episode: the
+defect is systemic, not by conversation, and a flurry of attempts would become
+dozens of identical lines — a flooded inbox is an ignored inbox. Resolved and coming back,
+a new item is born.
 
-**O compilador cobrou o que eu ia esquecer:** `KIND_LABEL` é
-`satisfies Record<InboxKind, string>` e o build quebrou até o rótulo em português
-existir. O par `agent_inbox_items.kind` ↔ `InboxKind` do invariante de vocabulário
-cobriu o outro lado.
+**The compiler charged what I would forget:** `KIND_LABEL` is
+`satisfies Record<InboxKind, string>` and the build even broke the label in Portuguese
+exist. The pair `agent_inbox_items.kind` ↔ `InboxKind` of the vocabulary invariant
+covered the other side.
 
-**Duas vezes eu quase deixei o teste virar a segunda cópia da regra**, e as duas
-estão consertadas: a primeira versão de `tests/invariants/capacidades-ausentes.test.ts`
-tinha a própria função de prefixo e o próprio INSERT do aviso — reverter o
-conserto no código deixaria os dois casos verdes. Agora ele importa
-`buildEphemeralPrefix` e `avisarCapacidadesAusentes` do código real.
+**Twice I almost let the test become the second copy of the rule**, and both times
+are fixed: the first version of `tests/invariants/capacidades-ausentes.test.ts`
+had its own prefix function and the warning's own INSERT — reversing the
+Fixing the code would leave both cases green. Now it matters
+`buildEphemeralPrefix` and `avisarCapacidadesAusentes` from the real code.
 
-**Sabotagem — três defeitos aplicados de propósito, 5 casos reprovaram:**
+**Sabotage — three defects applied on purpose, 5 cases failed:**
 
-| Sabotagem | O que reprovou |
+| Sabotage | What disapproved |
 |---|---|
-| prefixo volta a ser derivado só do `runId` | os 3 casos de colisão |
-| sumir com a guarda de dedup do aviso | `o aviso nasce na Central e deduplica` |
-| a 0102 não chegar ao `baseline.sql` | `'capabilities_missing' é aceito pelo banco` |
+| prefix is once again derived only from `runId` | the 3 cases of collision |
+| disappear with the dedup guard of the notice | `o aviso nasce na Central e deduplica` |
+| to 0102 does not reach `baseline.sql` | `'capabilities_missing' é aceito pelo banco` |
 
-O 6º caso (a constraint `api_tokens_organization_id_prefix_key` existe) seguiu
-verde de propósito: ele é o controle positivo, e sem ele os três primeiros
-passariam num banco que simplesmente não tem o mecanismo.
+The 6th case (constraint `api_tokens_organization_id_prefix_key` exists) followed
+green on purpose: it is the positive control, and without it the first three
+would pass against a database that simply lacks the mechanism.
 
 ---
 
-## Achados reportados, NÃO consertados (fora do escopo desta wave)
+## Findings reported, NOT fixed (outside the scope of this wave)
 
-### ACH-01 — o mesmo caminho também não emite `ai.handoff_triggered` no `event_log`
+### ACH-01 — the same path also does not emit `ai.handoff_triggered` on `event_log`
 
-`performHumanHandoff` cancela os crons do próprio motor
-(`cancelPendingCronsForLead`), mas **não** emite `ai.handoff_triggered`. Quem
-consome esse evento é `lib/followup/reactivity.ts` (reação 2), o mecanismo de
-follow-up do lado do CRM: pelo caminho do harness e pelo "Assumir eu" dos casos,
-um `followup_enrollment` ativo **não é pausado** enquanto uma pessoa atende.
+`performHumanHandoff` cancels the engine's own crons
+(`cancelPendingCronsForLead`), but does **not** output `ai.handoff_triggered`. Who
+consumes this event is `lib/followup/reactivity.ts` (reaction 2), the
+follow-up on the CRM side: through the harness route and through the "Assuming Me" of cases,
+an active `followup_enrollment` is **not paused** while someone answers.
 
-Não consertei de propósito: mexer nisso muda o contrato de pausa/retomada do
-follow-up, que é a superfície da **Wave 2 (`reter`)**, e um emissor a mais aqui
-pode virar cancelamento em dobro com o cron do motor. Medido em `c0db6aa` por
-leitura dos dois emissores (`orchestrator.ts` emite; `human-handoff.ts` não) e
-pelos consumidores em `reactivity.handler.ts`.
+I didn't fix it on purpose: changing this changes the pause/resume contract of the
+follow-up, which is the surface of **Wave 2 (`reter`)**, and one more emitter here
+it can double cancel with the engine cron. Measured at `c0db6aa` by
+reading of both emitters (`orchestrator.ts` emits; `human-handoff.ts` does not) and
+by consumers at `reactivity.handler.ts`.
 
-### ACH-02 — `tests/invariants/followup-reactivity.test.ts` é intermitente na suíte completa
+### ACH-02 — `tests/invariants/followup-reactivity.test.ts` is intermittent in full suite
 
-**O que se vê:** sempre o mesmo caso (`marca next_eval_at=now + wake marker`),
-sempre `AssertionError: expected +0 to be 1` em `tick1.scheduled`.
+**What you see:** always the same case (`marca next_eval_at=now + wake marker`),
+always `AssertionError: expected +0 to be 1` in `tick1.scheduled`.
 
-**O mecanismo, lido no código (não inferido do sintoma):**
-`fn_claim_due_followup_enrollments(p_limit, p_lease)` reclama enrollments
-**globalmente** — sem filtro de organização —, `order by next_eval_at limit
-p_limit`, e marca `claimed_until = now() + 120s`. O teste chama o tick com
-`limit: 5` e cobra `scheduled === 1`. Num banco compartilhado, bastam **5**
-enrollments vencidos e não-reclamados mais antigos, em qualquer organização,
-para encher o lote e deixar o do teste de fora. E `runFollowupTick` engole
-qualquer erro do claim (`catch { return summary }`), então o sintoma é sempre
-`0`, nunca uma exceção.
+**The mechanism, read from the code (not inferred from the symptom):**
+`fn_claim_due_followup_enrollments(p_limit, p_lease)` claims enrollments
+**globally** — no organization filter —, `order by next_eval_at limit
+p_limit`, e marca `claimed_until = now() + 120s`. The test calls the tick with
+`limit: 5` and requires `scheduled === 1`. In a shared database, **5** is enough
+oldest expired and unclaimed enrollments, in any organization,
+to fill the batch and leave the test batch out. And `runFollowupTick` swallows
+any claim (`catch { return summary }`) error, then the symptom is always
+`0`, never an exception.
 
-**Medições (cada uma é uma corrida completa de `pnpm test:db`):**
+**Measurements (each is a full run of `pnpm test:db`):**
 
-| Configuração | Resultado |
+| Configuration | Result |
 |---|---|
-| base `99cd0fc`, sem alteração | **3 de 3 verdes** |
-| base + arquivo que só gasta 45s antes (nada no banco) | **2 de 2 verdes** |
-| base + arquivo que só gasta 150s (acima do lease de 120s) | **2 de 2 verdes** |
-| base, só `followup-engine` + `followup-reactivity` | **4 de 4 verdes** |
-| branch da W3, suíte completa, SHAs intermediários | **3 verdes, 2 vermelhas** (8 corridas ao todo) |
-| branch da W3, suíte completa, SHA final `120b27f` | **3 de 3 verdes** |
-| `followup-reactivity` sozinho, na branch da W3 | **3 de 3 verdes** |
+| base `99cd0fc`, no change | **3 of 3 green** |
+| base + file that only waits 45s beforehand (no database changes) | **2 of 2 green** |
+| base + file that only takes 150s (above the 120s lease) | **2 of 2 green** |
+| base, just `followup-engine` + `followup-reactivity` | **4 of 4 green** |
+| W3 branch, full suite, SHAs intermediates | **3 green, 2 red** (8 races in total) |
+| W3 branch, full suite, final SHA `120b27f` | **3 of 3 green** |
+| `followup-reactivity` alone, on the W3 branch | **3 of 3 green** |
 
-**O que isso permite e não permite afirmar.** A base ficou verde em 11 corridas e
-a branch não: o gatilho está do meu lado, e eu **não consegui isolá-lo**. Descartei
-tempo puro (45s e 150s), a família `followup-*` sozinha e exaustão de conexão
-(zero ocorrência de `too many clients` no log da corrida vermelha). Nenhum arquivo
-meu escreve em `followup_enrollments` — conferido por leitura.
+**What this allows and does not allow to say.** The base was green in 11 races and
+the branch is not: the trigger is on my side, and I **couldn't isolate it**. I discarded
+pure time (45s and 150s), the family `followup-*` alone and connection exhaustion
+(zero occurrences of `too many clients` in the red run log). No files
+mine writes at `followup_enrollments` — checked by reading.
 
-**Três verdes no SHA final NÃO fecham o assunto**, e é importante que ninguém leia
-assim: num intermitente de ~25%, três corridas limpas saem por acaso com quase 40%
-de chance. Entre os vermelhos e agora eu isolei as fixtures do meu invariante (ele
-usava as linhas compartilhadas do `seedGov`) — pode ter sido isso, e pode não ter
-sido: **um dos dois vermelhos aconteceu DEPOIS da isolação**. Fica declarado como
-aberto.
+**Three greens in the final SHA DOES NOT close the matter**, and it is important that no one reads
+it that way: with ~25% intermittency, three clean runs occur by chance with almost 40%
+of chance. Between the red ones and now I isolated the fixtures from my invariant (it
+used `seedGov`)'s shared lines — that may have been it, and it may not have been
+the cause: **one of the two failures happened AFTER isolation**. It is declared as
+open.
 
-### ACH-02 (continuação) — experimento pareado, e o que ele fecha
+### ACH-02 (continued) — paired experiment, and what it entails
 
-A primeira comparação estava mal desenhada, e a crítica veio do `@MaestroConexoes`:
-eu tratei "a branch" como variável única quando havia **quatro** estados de código
-dentro dela (fixtures compartilhadas → isoladas → + fixture de negócio → + emissão
-da ida). Um dos dois vermelhos aconteceu DEPOIS da isolação, então nem dentro da
-minha própria série o rótulo era uma variável.
+The first comparison was poorly designed, and the criticism came from `@MaestroConexoes`:
+I treated "a branch" as a single variable when there were **four** code states
+inside it (shared fixtures → isolated → + business fixture → + issue
+departure). One of the two reds happened AFTER the isolation, so not even within the
+my own series the label was a variable.
 
-Refeito com **SHA fixo dos dois lados** e rodadas **alternadas** (a carga da
-máquina varia ao longo de horas; rodar um lado inteiro antes do outro confundiria
-efeito com horário):
+Remade with **fixed SHA on both sides** and **alternating** rounds (the load of the
+machine varies over hours; rotating one entire side before the other would confuse
+effect with time):
 
-| Lado | SHA | Corridas | Vermelhos |
+| Side | SHA | Races | Reds |
 |---|---|---|---|
-| controle | `99cd0fc` | 6 | **0** |
-| tratamento | `6a49417` | 6 | **0** |
+| control | `99cd0fc` | 6 | **0** |
+| treatment | `6a49417` | 6 | **0** |
 
-Somando as anteriores no MESMO estado de código: base `99cd0fc` **9 de 9 verdes**;
-branch no SHA final **9 de 9 verdes**. Os 2 vermelhos ficam todos em SHAs
-intermediários (5 corridas).
+Adding the previous ones in the SAME code state: base `99cd0fc` **9 of 9 green**;
+branch in final SHA **9 of 9 green**. The 2 red ones are all at SHAs
+intermediates (5 races).
 
-**Poder do experimento, para ninguém ler zero-vermelhos como "resolvido":**
-se a taxa real fosse 25%, 0 em 6 sai por acaso em 17,8% das vezes (0 em 9, em
-7,5%); com 40%, em 4,7%. Ou seja: **taxa alta ficou improvável, taxa moderada
-continua compatível.** Não está fechado — está rebaixado.
+**Power of the experiment, so no one reads zero-reds as "solved":**
+If the real rate were 25%, 0 in 6 comes out by chance 17.8% of the time (0 in 9, in
+7.5%); with 40%, at 4.7%. In other words: **high rate was unlikely, moderate rate
+remains compatible.** It's not closed — it's downgraded.
 
-### Os dois mecanismos candidatos, e o único conserto que mata os dois
+### The two candidate mechanisms, and the one fix that kills them both
 
-Ambos lidos no código, não inferidos do sintoma — e ambos produzem
-`expected +0 to be 1`, que é por que a atribuição é difícil:
+Both read from the code, not inferred from the symptom — and both produce
+`expected +0 to be 1`, which is why the assignment is difficult:
 
-1. **Dois relógios.** `seedEnrollment` grava `next_eval_at` com
-   `new Date(Date.now() - 1_000)` (relógio do HOST) e
-   `fn_claim_due_followup_enrollments` compara com `now()` (relógio do CONTAINER).
-   Margem: 1 segundo.
-2. **Claim global.** A função reclama sem filtro de organização,
-   `order by next_eval_at limit p_limit`, e o teste cobra `scheduled === 1` com
-   `limit: 5`. Cinco enrollments vencidos mais antigos, em qualquer organização
-   do banco compartilhado, enchem o lote.
+1. **Two watches.** `seedEnrollment` records `next_eval_at` with
+   `new Date(Date.now() - 1_000)` (HOST clock) and
+   `fn_claim_due_followup_enrollments` compares with `now()` (CONTAINER clock).
+   Margem: 1 second.
+2. **Global Claim.** The function complains without organization filter,
+   `order by next_eval_at limit p_limit`, and the test charges `scheduled === 1` with
+   `limit: 5`. Five oldest expired enrollments, in any organization
+   from the shared bench, they fill the lot.
 
-**Medição que desfavorece o mecanismo 1:** amostrei a defasagem host↔container
-num `pgvector/pgvector:pg17` recém-subido, 5 amostras: o container está **+38 a
-+53 ms à FRENTE** do host. O mecanismo 1 exigiria o container mais de **1000 ms
-ATRASADO** — sinal contrário e duas ordens de grandeza de folga. Limite da
-medição: container ocioso, janela de amostragem de ~130 ms, não durante os 8
-minutos de suíte carregada.
+**Measurement that disfavors mechanism 1:** I sampled the host↔container lag
+in a newly uploaded `pgvector/pgvector:pg17`, 5 samples: the container is **+38 at
++53 ms AHEAD** of the host. Engine 1 would require the container more than **1000 ms
+LATE** — opposite sign and two orders of magnitude off. Limit of
+measurement: container idle, sampling window ~130 ms, not during the 8
+minutes of loaded suite.
 
-**O conserto que imuniza contra os dois** (para quem tem a caneta no follow-up —
-não editei arquivo de outra wave):
+**The fix that immunizes against both** (for those who have the pen in the follow-up —
+I didn't edit another wave's file):
 
-- gravar `next_eval_at` pelo relógio do **banco** (`now() - interval '1 second'`
-  no próprio INSERT) em vez do relógio do host — mata o mecanismo 1 na raiz,
-  porque deixa de existir comparação entre relógios;
-- antes de cada `runFollowupTick`, estacionar os enrollments de OUTRAS
-  organizações (`update followup_enrollments set claimed_until = now() +
-  interval '1 hour' where organization_id <> <org do teste>`) — mata o mecanismo 2.
+- record `next_eval_at` using the **database clock** (`now() - interval '1 second'`
+  in the INSERT itself) instead of the host clock — kills engine 1 at the root,
+  because there is no longer any comparison between watches;
+- before each `runFollowupTick`, park the enrollments of OTHERS
+  organizations (`update followup_enrollments set claimed_until = now() +
+  interval '1 hour' where organization_id <> <org do teste>`) — kills engine 2.
 
-Os dois valem para **todos** os ticks do arquivo, não só para o caso que já foi
-visto falhar: consertar só a instância observada dá álibi às irmãs.
+Both are valid for **all** ticks in the file, not just for the case that has already been
+seen to fail: fixing only the observed instance gives the sisters an alibi.
 
-### BUG-02 — a atividade da IA morria na FK quando o agente da tela escrevia
-- **Achado em:** `99cd0fc`, por DevVivo, ao ligar a emissão de atividade nas capacidades novas.
-- **Sintoma observado:** `crm_lead_activities.actor_agent_id` tem FK para `ai_agents`, e o
-  runtime nativo (`lib/ai/runtime/agent.ts`) põe em `actor.id` o id do **RUN**
-  (`ai_agent_runs`). O emissor lia `actor.id`. Toda tool de escrita chamada pelo agente
-  configurado na tela — inclusive `crm_move_lead_stage`, que já existia — perdia a atividade no
-  INSERT: a mutação acontecia, a timeline não registrava, e a perda só aparecia em `event_log`.
-  O `send-message` do motor chega a passar a string literal `agent-engine`, que nem uuid é.
-- **Causa raiz:** `id` significava coisas diferentes em cada runtime (run, token, rótulo), e um
-  único campo servia a dois consumidores com exigências incompatíveis (correlação de audit ×
-  coluna com FK).
-- **Correção:** `Actor` do tipo `ai_agent` ganhou `agent_id` explícito
-  (`lib/api/handlers/types.ts`); `actorParaAtividade` passou a ler **só** ele, e os três pontos
-  que conhecem o agente de verdade passaram a preenchê-lo. A polaridade da falha inverteu: sem
-  `agent_id` perde-se a AUTORIA (linha entra como sistema), não a LINHA.
-- **Prova do fix:** `lib/leads/activity-emitter.test.ts` — caso novo "id de RUN em `id` NÃO vira
-  actor_agent_id"; e o invariante contra Postgres real afirma
-  `actor_agent_id = <id do ai_agents>` numa linha escrita pelo caminho de produção.
+### BUG-02 — AI activity died in FK when the screen agent wrote
+- **Found at:** `99cd0fc`, by DevVivo, when turning on activity broadcasting in new capabilities.
+- **Observed symptom:** `crm_lead_activities.actor_agent_id` has FK for `ai_agents`, and the
+  native runtime (`lib/ai/runtime/agent.ts`) puts the **RUN** id in `actor.id`
+(`ai_agent_runs`). The sender read `actor.id`. Every writing tool called by the agent
+  configured on the screen — including `crm_move_lead_stage`, which already existed — lost activity in the
+  INSERT: the mutation occurred, the timeline did not record it, and the loss only appeared at `event_log`.
+  The engine's `send-message` even passes the literal string `agent-engine`, which isn't even uuid.
+- **Root cause:** `id` meant different things at each runtime (run, token, label), and a
+  single field served two consumers with incompatible requirements (audit × correlation
+  column with FK).
+- **Correction:** `Actor` of type `ai_agent` won explicit `agent_id`
+  (`lib/api/handlers/types.ts`); `actorParaAtividade` started to read **just** him, and the three dots
+  who really know the agent started to fill it out. The polarity of the fault has reversed: no
+  `agent_id` the AUTHORITY is lost (line enters as system), not the LINE.
+- **Proof of fix:** `lib/leads/activity-emitter.test.ts` — new case "RUN id at `id` DOES NOT become
+  actor_agent_id"; and the invariant against real Postgres asserts
+  `actor_agent_id = <id do ai_agents>` on a line written by the production path.
 
-### BUG-03 — `followup-engine` tem um flake de dois relógios (PRÉ-EXISTENTE, não corrigido)
-- **Achado em:** `607888d`, por DevVivo, rodando `pnpm test:db`.
-- **Sintoma observado:** `tests/invariants/followup-engine.test.ts > trigger → end leva 2 ticks`
-  falha intermitentemente com `summary2.claimed === 0`.
-- **Medição (não suposição):** base `99cd0fc` — **0 falhas em 4 execuções**; branch — **3 falhas
-  em 8 execuções** (até `896f6098`). Confesso o confundidor: as execuções da base rodaram com a
-  máquina mais quieta que as da branch (que dividiram CPU com builds, servidor e navegador). A
-  contagem sozinha, portanto, não decide.
-- **O que decide, e é estrutural:** `git diff 99cd0fc..HEAD` sobre `lib/followup/engine.ts`,
-  `node-handlers.ts`, `turn-bridge.ts`, `graph-schema.ts` e o próprio arquivo de teste devolve
-  **vazio**. A asserção que falha lê uma coluna escrita por uma função que esta wave não tocou,
-  reivindicada por uma SQL que esta wave não tocou.
-- **Causa raiz provável, pelo mecanismo:** `node-handlers.ts` escreve
-  `next_eval_at = clock()` (relógio do **processo**) e `fn_claim_due_followup_enrollments`
-  reivindica com `next_eval_at <= now()` (relógio do **banco**). É o mesmo defeito de dois
-  relógios já documentado no cabeçalho de `lib/leads/risk-seed.ts`, noutro lugar. Nada no diff
-  desta wave toca esse caminho.
-- **Por que NÃO corrigi aqui:** o conserto mexe no núcleo de agendamento do motor de fluxos, que
-  é escopo de outra wave. Fica mastigado para quem o assumir; a correção honesta é ancorar os
-  dois lados no relógio do banco, não afrouxar a asserção.
+### BUG-03 — `followup-engine` has a two-clock flake (PRE-EXISTING, not fixed)
+- **Found at:** `607888d`, by DevVivo, running `pnpm test:db`.
+- **Symptom observed:** `tests/invariants/followup-engine.test.ts > trigger → end leva 2 ticks`
+  fails intermittently with `summary2.claimed === 0`.
+- **Measurement (not assumption):** base `99cd0fc` — **0 failures in 4 runs**; branch — **3 failures
+  in 8 executions** (up to `896f6098`). I confess the confusion: the executions at the base ran with the
+  Quieter machine than those in the branch (which shared CPU with builds, server and browser). A
+  count alone therefore does not decide.
+- **What decides, and is structural:** `git diff 99cd0fc..HEAD` about `lib/followup/engine.ts`,
+  `node-handlers.ts`, `turn-bridge.ts`, `graph-schema.ts` and the test file itself returns
+  **empty**. The assertion that fails reads a column written by a function that this wave did not touch,
+  claimed by a SQL that this wave did not play.
+- **Probable root cause, by mechanism:** `node-handlers.ts` writes
+  `next_eval_at = clock()` (**process clock**) and `fn_claim_due_followup_enrollments`
+  claims with `next_eval_at <= now()` (**database clock**). It is the same defect as two
+  clocks already documented in the `lib/leads/risk-seed.ts` header elsewhere. Nothing in the diff
+  This wave touches this path.
+- **Why did I NOT fix it here:** the fix affects the scheduling core of the flow engine, which
+  it is the scope of another wave. It is chewed up for whoever takes it on; the honest correction is to anchor the
+  Put both sides on the database clock; do not weaken the assertion.
 
-## Bugs corrigidos
+## Bugs fixed
 
-*(nenhum ainda — esta seção é alimentada por todos os terminais)*
+*(none yet — this section is powered by all terminals)*
 
-- `lib/leads/stage-operations.ts` (novo) — `lerFunil`, `criarEtapa`, `atualizarEtapa`,
-  `arquivarEtapa`. A regra e, principalmente, **a ordem das escritas** (desmarcar a etapa de
-  ganho antiga antes de marcar a nova; mover os negócios antes de arquivar) estavam dentro do
-  `route.ts`. Com o agente também organizando o funil, duas superfícies escreveriam na mesma
-  tabela por caminhos diferentes — Decisão 4 do briefing. As duas rotas de etapa ficaram só
-  com transporte; `app/api/v1/pipelines/[id]/stages/_funil.ts` foi absorvido e removido.
-- `lib/api/recusa.ts` (novo) — `respostaDeRecusa()`: `ApiError` do domínio → `Response`. Erro
-  que não é `ApiError` **sobe**: traduzi-lo para um 500 educado apagaria o stack trace.
+- `lib/leads/stage-operations.ts` (new) — `lerFunil`, `criarEtapa`, `atualizarEtapa`,
+  `arquivarEtapa`. The rule is, mainly, **the order of writing** (deselect the writing step)
+  old gain before marking the new one; move the trades before filing) were within the
+  `route.ts`. With the agent also organizing the pipeline, two surfaces would write on the same
+  table through different paths — Decision 4 of the briefing. The two stage routes were left alone
+  with transport; `app/api/v1/pipelines/[id]/stages/_funil.ts` was absorbed and removed.
+- `lib/api/recusa.ts` (new) — `respostaDeRecusa()`: `ApiError` from domain → `Response`. Error
+  which is not `ApiError` **sobe**: translating it to a polite 500 would erase the stack trace.
 - `lib/operacao/autoria.ts` + **migration 0101** — `last_change_actor_kind` (`user|ai|system`,
-  com CHECK) e `last_change_at` em `crm_stages`, `webhook_sources`, `automation_rules`.
-  Migration + apêndice idempotente no `baseline.sql` + linha no MANIFEST, os três juntos.
+  with CHECK) and `last_change_at` in `crm_stages`, `webhook_sources`, `automation_rules`.
+Migration + idempotent appendage in `baseline.sql` + line in MANIFEST, all three together.
 
-**Evidência observada:**
+**Observed evidence:**
 
 ```
 npx vitest run app/api/v1/pipelines
@@ -1093,69 +1093,69 @@ npx vitest run app/api/v1/pipelines
 npx tsc --noEmit → exit 0
 ```
 
-**Por que a autoria virou coluna e não um feed de audit log.** O `api_audit_log` já registra
-tudo — e **nenhuma tela de configuração o lê**. Log que não aparece é log morto (doutrina §3).
-Com a coluna, o estado e a autoria do estado saem na mesma consulta que a tela já faz.
+**Why did authorship become a column and not an audit log feed.** `api_audit_log` already records
+everything — and **no configuration screen reads it**. Log that does not appear is dead log (doctrine §3).
+With the column, the state and the authorship of the state come out in the same query that the screen already does.
 
-**Por que NÃO há coluna de "qual agente".** Ver BUG-01: `Actor.id` para `ai_agent` significa
-coisas diferentes em cada caminho de execução. Uma FK para `ai_agents(id)` alimentada dali
-seria verdadeira num caminho e recusaria a escrita no outro.
+**Why is there NO "which agent" column.** See BUG-01: `Actor.id` to `ai_agent` means
+different things in each execution path. An FK for `ai_agents(id)` fed from there
+it would be true in one way and would refuse to be written in the other.
 
-**Sabotagem do gate novo** (`tests/unit/capacidade-alcancavel-pelo-agente.test.ts`):
+**New gate sabotage** (`tests/unit/capacidade-alcancavel-pelo-agente.test.ts`):
 
 | Sabotagem | Resultado |
 |---|---|
-| tirar `crm_move_lead_stage` da lista de dívida | `1 failed \| 2 passed` — acusou a que faltava |
-| fingir `PAPEL_DO_AGENTE_PUBLICADO = "admin"` | `2 failed \| 1 passed` — as duas guardas acusaram |
+| remove `crm_move_lead_stage` from the debt list | `1 failed \| 2 passed` — accused the one who was missing |
+| pretend `PAPEL_DO_AGENTE_PUBLICADO = "admin"` | `2 failed \| 1 passed` — the two guards accused |
 
 Restaurado: `3 passed`.
 
-#### Marco 2 — as 15 capacidades de `organizar` (`9ccec11`, árvore limpa)
+#### Milestone 2 — the 15 capabilities of `organizar` (`9ccec11`, clean tree)
 
-`lib/mcp/tools/catalogo/operacao.ts` (novo, meu) + duas linhas no agregador, handlers em
-`lib/mcp/tools/operacao.ts`, regra em `lib/operacao/*`.
+`lib/mcp/tools/catalogo/operacao.ts` (new, mine) + two lines in aggregator, handlers in
+`lib/mcp/tools/operacao.ts`, rule at `lib/operacao/*`.
 
-| # | capacidade | categoria · risco |
+| # | capacity | category · risk |
 |---|---|---|
-| 1 | `crm_list_stages` — ver as etapas de um funil | read · seguro |
-| 2 | `crm_create_stage` — criar etapa no funil | write · atencao |
-| 3 | `crm_update_stage` — renomear ou reordenar uma etapa | write · atencao |
-| 4 | `crm_archive_stage` — arquivar uma etapa do funil | write · **critico** |
-| 5 | `crm_list_tags` — ver os marcadores em uso | read · seguro |
-| 6 | `crm_list_message_templates` — ver as respostas prontas | read · seguro |
-| 7 | `crm_render_message_template` — preencher uma resposta pronta | read · seguro |
-| 8 | `crm_list_webhook_sources` — ver as entradas automáticas de contatos | read · seguro |
-| 9 | `crm_list_webhook_source_events` — ver o que chegou por uma entrada | read · seguro |
-| 10 | `crm_create_webhook_source` — criar uma entrada automática | write · **critico** |
-| 11 | `crm_set_webhook_source_active` — ligar/desligar uma entrada | write · **critico** |
-| 12 | `crm_list_automation_rules` — ver as regras automáticas | read · seguro |
-| 13 | `crm_list_automation_runs` — ver o que as regras dispararam | read · seguro |
-| 14 | `crm_set_automation_rule_active` — ligar/desligar uma regra | write · **critico** |
-| 15 | `crm_list_team_members` — ver quem trabalha na empresa | read · seguro |
+| 1 | `crm_list_stages` — see the stages of a pipeline | read · insurance |
+| 2 | `crm_create_stage` — create stage in the pipeline | write · attention |
+| 3 | `crm_update_stage` — rename or reorder a step | write · attention |
+| 4 | `crm_archive_stage` — archive a pipeline stage | write · **critical** |
+| 5 | `crm_list_tags` — see markers in use | read · insurance |
+| 6 | `crm_list_message_templates` — see ready answers | read · insurance |
+| 7 | `crm_render_message_template` — fill in a ready answer | read · insurance |
+| 8 | `crm_list_webhook_sources` — view automatic contact entries | read · insurance |
+| 9 | `crm_list_webhook_source_events` — see what came in for an entry | read · insurance |
+| 10 | `crm_create_webhook_source` — create an automatic entry | write · **critical** |
+| 11 | `crm_set_webhook_source_active` — turn on/off an input | write · **critical** |
+| 12 | `crm_list_automation_rules` — see automatic rules | read · insurance |
+| 13 | `crm_list_automation_runs` — see what rules triggered | read · insurance |
+| 14 | `crm_set_automation_rule_active` — turn on/off a rule | write · **critical** |
+| 15 | `crm_list_team_members` — see who works at the company | read · insurance |
 
-Catálogo: **16 → 31 tools**. O pacote `organizar` saiu de 2 para 16 capacidades.
+Catalog: **16 → 31 tools**. The `organizar` package went from 2 to 16 capacities.
 
-**A régua de `critico` que usei** (o gate mecânico não distingue `atencao` de `critico`): *o efeito
-acontece quando ninguém está olhando?* Renomear etapa muda o que o usuário vê na hora e ele desfaz
-na tela → `atencao`. Ligar regra/entrada muda o comportamento do sistema para todos os eventos
-futuros e o efeito sai da empresa → `critico`. Arquivar etapa mexe em onde os negócios estão
-parados → `critico`.
+**The `critico` ruler I used** (the mechanical gate does not distinguish `atencao` from `critico`): *the effect
+Does it happen when no one is looking?* Renaming a step changes what the user sees at the time and undoes it
+on the screen → `atencao`. Turning on rule/input changes the system behavior for all events
+futures and the effect leaves the company → `critico`. Archiving stage affects where the business is
+stopped → `critico`.
 
-**O que o agente deliberadamente NÃO pode**, e por quê:
+**What the agent deliberately CANNOT**, and why:
 
-| não pode | por quê |
+| can't | why |
 |---|---|
-| criar/editar/apagar regra automática | ligar o que um humano escreveu é reversível e ele sabe o que a regra faz; deixá-lo ESCREVER a ação é deixá-lo escolher para qual endereço externo a empresa manda dados |
-| criar resposta pronta | o texto sai em nome da marca, e nenhuma tela distingue o modelo revisado do inventado |
-| escrever no vocabulário canônico de marcadores | `organizations.settings.canonical_conversation_tags` tem rota de leitura e **nenhuma tela** para ver/mudar — um escritor ali violaria o invariante 6 ("toda configuração tem superfície"). O defeito real (o agente inventar `cliente-vip` quando já existe `vip`) é curado por `crm_list_tags` |
-| mudar papel de alguém | RBAC, fora de escopo por decisão do despacho |
-| apagar entrada automática | Decisão 2 do briefing — desligar resolve, apagar leva a configuração do cliente junto |
+| create/edit/delete automatic rule | linking what a human wrote is reversible and he knows what the rule does; let him WRITE the action is to let him choose which external address the company sends data to |
+| create ready response | the text appears in the name of the brand, and no screen distinguishes the revised model from the invented one |
+| write in canonical bullet vocabulary | `organizations.settings.canonical_conversation_tags` has a read route and **no screen** to view/change — a writer there would violate invariant 6 ("every configuration has a surface"). The real defect (the agent inventing `cliente-vip` when `vip` already exists) is cured by `crm_list_tags` |
+| change someone's role | RBAC, out of scope due to order decision |
+| delete automatic entry | Decision 2 of the briefing — turning off the solution, deleting takes the client configuration along with it |
 
-**Decisão de vocabulário:** o despacho sugeria "aviso automático" para `webhook_source`. Usei
-**"entrada automática de contatos"** — a peça não avisa ninguém, ela RECEBE gente de fora, e um
-rótulo que descreve errado confunde mais que o termo técnico. Sem jargão da lista proibida.
+**Vocabulary decision:** the order suggested "automatic warning" for `webhook_source`. I used
+**"automatic entry of contacts"** — the piece does not notify anyone, it RECEIVES people from outside, and a
+A label that describes something wrong is more confusing than a technical term. No banned list jargon.
 
-**Evidência observada:**
+**Observed evidence:**
 
 ```
 npx vitest run tests/unit/catalogo-tools-leigo-friendly.test.ts   → 101 passed
@@ -1165,123 +1165,123 @@ npx tsc --noEmit → exit 0 · npx eslint lib/operacao → 0 problemas
 pnpm test:db → install ok · update ok · 412 passed | 1 failed (ver "Medições" abaixo)
 ```
 
-**Sabotagem** (`tests/unit/operacao-do-agente.test.ts`, cinco defeitos aplicados um a um):
+**Sabotage** (`tests/unit/operacao-do-agente.test.ts`, five defects applied one by one):
 
-| Sabotagem | Teste que reprovou |
+| Sabotage | Failed test |
 |---|---|
-| tirar `eq("organization_id")` da validação do funil | `funil de OUTRA organização → recusa e NENHUMA escrita` |
-| deixar `actions` cru vazar na leitura da regra | `regra automática sai sem a config das ações` |
-| devolver `payload_parsed` no recebimento | `recebimento devolve os NOMES dos campos` |
-| chumbar a autoria como `"user"` | `regra ligada pelo AGENTE grava autoria 'ai'` |
-| esconder as lacunas do modelo preenchido | `sem o dado, denuncia a lacuna` |
+| remove `eq("organization_id")` from pipeline validation | `funil de OUTRA organização → recusa e NENHUMA escrita` |
+| let raw `actions` leak when reading the rule | `regra automática sai sem a config das ações` |
+| return `payload_parsed` upon receipt | `recebimento devolve os NOMES dos campos` |
+| fail authorship as `"user"` | `regra ligada pelo AGENTE grava autoria 'ai'` |
+| hide the gaps in the filled model | `sem o dado, denuncia a lacuna` |
 
-Cada uma: `1 failed | 18 passed`. Restaurado: `19 passed`.
+Each one: `1 failed | 18 passed`. Restored: `19 passed`.
 
-Sabotagem do gate de papel (`capacidade-alcancavel-pelo-agente`): baixar o papel de
-`crm_set_automation_rule_active` para `agent` → reprova; mint gravando `role:manager` → reprova o
-controle positivo; nome órfão na lista de exceções → reprova. Restaurado: `5 passed`.
+Paper gate sabotage (`capacidade-alcancavel-pelo-agente`): download the paper gate
+`crm_set_automation_rule_active` for `agent` → fails; mint writing `role:manager` → fails the
+positive control; orphaned name in the exception list → fail. Restored: `5 passed`.
 
-#### Marco 3 — provado pela tela, com receiver HTTP real (`277f676` + ajustes do spec)
+#### March 3 — tested on screen, with real HTTP receiver (`277f676` + spec adjustments)
 
-`tests/e2e/agente-organiza-operacao.spec.ts` dirige o **frontend**, logado como manager real, e
-chama as capacidades pelo **HTTP do MCP** (`POST /api/mcp` com Bearer carregando
-`actor:ai_agent`) — não pelo handler em processo, porque é o transporte que carrega o ator que
-decide a autoria que a tela vai mostrar.
+`tests/e2e/agente-organiza-operacao.spec.ts` runs the **frontend**, logged in as a real manager, and
+Call capabilities via **HTTP from MCP** (`POST /api/mcp` with Bearer loading
+`actor:ai_agent`) — not by the handler in process, because it is the transport that carries the actor that
+decides the authorship that the screen will show.
 
 ```
 E2E_PORT=3031 npx playwright test tests/e2e/agente-organiza-operacao.spec.ts
   1 passed (18.0s)   ·   exit 0
 ```
 
-O que ficou provado, em ordem:
+What was proven, in order:
 
-1. **O agente cria uma etapa** → ela aparece em `/app/settings/tenant/pipelines` na posição 9 do
-   funil, e o campo `data-autoria="ai"` mostra **"alterado pelo assistente há 2 segundos"**. As
-   oito etapas de fábrica aparecem **sem selo** — silêncio honesto para o que ninguém mediu.
-   Evidência: `evidence/ia-360-w4/w4-etapa-criada-pelo-agente.png`.
-2. **O agente liga uma regra escrita por um humano** → `/app/webhooks` mostra o cartão com o
-   badge **"Ativa"** e, abaixo, **"alterado pelo assistente há 3 segundos"**. Evidência:
-   `evidence/ia-360-w4/w4-regra-ligada-pelo-agente.png`.
-3. **A regra ligada pelo agente dispara e o egress continua barrado.** Um receiver HTTP de
-   verdade sobe em `127.0.0.1:<porta efêmera>`; a regra aponta para ele; um lead entra pela URL
-   de captação; o `event_log` é drenado. O receiver registrou **zero** requisições
-   (`assertSafeOutboundUrl` recusa host privado antes do `fetch`) **e** a aba Atividade mostra a
-   execução com falha — barrar em silêncio faria o dono achar que o outro sistema recebeu.
-   Evidência: `evidence/ia-360-w4/w4-egress-barrado-com-registro.png`.
+1. **The agent creates a step** → it appears at `/app/settings/tenant/pipelines` in position 9 of the
+pipeline, and the `data-autoria="ai"` field shows **"changed by wizard 2 seconds ago"**. To the
+eight factory steps appear **unsealed** — honest silence for what no one measured.
+Evidence: `evidence/ia-360-w4/w4-etapa-criada-pelo-agente.png`.
+2. **The agent turns on a rule written by a human** → `/app/webhooks` shows the card with the
+badge **"Active"** and, below, **"changed by the wizard 3 seconds ago"**. Evidence:
+`evidence/ia-360-w4/w4-regra-ligada-pelo-agente.png`.
+3. **The rule linked by the agent fires and the egress remains blocked.** An HTTP receiver of
+truth rises at `127.0.0.1:<porta efêmera>`; the rule points to it; a lead enters via the URL
+capture; the `event_log` is drained. The receiver registered **zero** requests
+(`assertSafeOutboundUrl` refuses private host before `fetch`) **and** the Activity tab shows the
+failed execution — barring silently would make the owner think the other system received it.
+Evidence: `evidence/ia-360-w4/w4-egress-barrado-com-registro.png`.
 
-**Sabotagem do E2E** (a única propriedade que o despacho cobra nominalmente):
+**E2E Sabotage** (the only property that the dispatch charges by name):
 
 | Sabotagem | Resultado |
 |---|---|
-| `autoriaDaMudanca` gravando `"user"` fixo (rebuild + rerun) | reprova em `expect(seloDaEtapa).toBeVisible()` — `element(s) not found` para `[data-autoria="ai"]` |
-| restaurado (rebuild + rerun) | `1 passed (18.0s)` |
+| `autoriaDaMudanca` recording `"user"` fixed (rebuild + rerun) | fails `expect(seloDaEtapa).toBeVisible()` — `element(s) not found` to `[data-autoria="ai"]` |
+| restored (rebuild + rerun) | `1 passed (18.0s)` |
 
-O caminho até o verde também teve valor: **quatro vermelhos diferentes**, todos defeitos reais do
-teste — parser de SSE ancorado em `data:` quando o servidor abre com `event: message`;
-`toContainText` num nome que mora em `<input>`; `filter().last()` devolvendo o título em vez do
-cartão; e o timeout de 30s medindo o relógio em vez do comportamento. Estão comentados no spec
-para a próxima pessoa não repetir.
+The path to green also had value: **four different reds**, all real defects of the
+test — SSE parser anchored to `data:` when server opens with `event: message`;
+`toContainText` in a name that lives in `<input>`; `filter().last()` returning the title instead of the
+card; and the 30s timeout measuring the clock rather than the behavior. They are commented in the spec
+so the next person doesn't repeat it.
 
 ---
 
-## Estado final da wave (SHA `277f676` + os ajustes do spec; árvore limpa no commit final)
+## Final state of the wave (SHA `277f676` + spec settings; tree cleaned in final commit)
 
-| Gate | Resultado |
+| Gate | Result |
 |---|---|
 | `npx tsc --noEmit` | exit 0 |
-| `npx eslint .` | **0 errors, 170 warnings** — exatamente a linha de base do épico (`687716a`), zero avisos novos |
-| `npx vitest run` (unit) | 226 arquivos, 2014 testes — ⚠️ **medido ANTES da última edição deste commit**, ver "O quarto gate" abaixo; o número válido para o estado final é o da tabela pós-merge |
-| `pnpm test:db` — baseline | `install ok` (`ON_ERROR_STOP=1`) e `update ok` (re-aplicação), nas duas rodadas |
-| `pnpm test:db` — invariantes | 412 passam; **1 vermelho por rodada**, em teste que muda de lugar — causa em apuração pela W3, ver abaixo |
-| E2E em tela | `1 passed`, com evidência visual e sabotagem confirmada |
+| `npx eslint .` | **0 errors, 170 warnings** — exactly the epic's baseline (`687716a`), zero new warnings |
+| `npx vitest run` (unit) | 226 files, 2014 tests — ⚠️ **measured BEFORE the last edit of this commit**, see "The fourth gate" below; the valid number for the final state is that of the post-merge table |
+| `pnpm test:db` — baseline | `install ok` (`ON_ERROR_STOP=1`) and `update ok` (re-application), in both rounds |
+| `pnpm test:db` — invariants | 412 pass; **1 red per round**, in a test that changes location — cause under investigation by W3, see below |
+| E2E on screen | `1 passed`, with visual evidence and sabotage confirmed |
 
-### A medição que não fecha limpa — e a conclusão que eu RETIREI
+### The measurement that doesn't close cleanly — and the conclusion I DRAWED
 
-**O que medi, e continua valendo:** duas rodadas completas de `pnpm test:db` no meu SHA, dois
-vermelhos, em testes **diferentes** da família follow-up.
+**What I measured, and is still valid:** two complete rounds of `pnpm test:db` on my SHA, two
+red, in tests **different** from the follow-up family.
 
-| rodada | porta | teste que falhou |
+| round | door | test that failed |
 |---|---|---|
-| 1ª | `TEST_DB_PORT=54371` | `tests/invariants/followup-turn-bridge.test.ts` (`expected 2 to be 1`) |
-| 2ª | `TEST_DB_PORT=54373` | `tests/invariants/followup-reactivity.test.ts` (`expected +0 to be 1`) |
+| 1st | `TEST_DB_PORT=54371` | `tests/invariants/followup-turn-bridge.test.ts` (`expected 2 to be 1`) |
+| 2nd | `TEST_DB_PORT=54373` | `tests/invariants/followup-reactivity.test.ts` (`expected +0 to be 1`) |
 
-`followup-turn-bridge` passa isolado no mesmo SHA (`5 passed`, exit 0). Nenhum arquivo de
-follow-up foi tocado nesta branch (`git diff --name-only 99cd0fc..HEAD | grep -i followup` →
-vazio).
+`followup-turn-bridge` passes isolated in the same SHA (`5 passed`, exit 0). No file
+follow-up was played on this branch (`git diff --name-only 99cd0fc..HEAD | grep -i followup` →
+empty).
 
-**O que eu CONCLUÍ daí, e estava além do dado: "não é desta wave".** Retirado.
+**What I CONCLUDED from there, and it was beyond the given: "it's not from this wave".** Removed.
 
-O que sustentava a conclusão era a ausência de regressão determinística mais o fato de eu não ter
-tocado follow-up. Nenhum dos dois exclui esta branch: o mecanismo que a W2 encontrou — dois
-relógios diferentes, `node-handlers` em 201 contra o baseline em 6497 — explica **sensibilidade a
-tempo de execução**, e qualquer mudança que altere o tempo da suíte pode disparar isso sem tocar
-uma linha de follow-up.
+What supported the conclusion was the absence of deterministic regression plus the fact that I had no
+played follow-up. Neither deletes this branch: the mechanism W2 found — two
+different clocks, `node-handlers` in 201 against the baseline in 6497 — explains **sensitivity to
+runtime**, and any change that alters the suite's tempo can trigger this without touching
+a follow-up line.
 
-E o número decisivo é o que eu **não** tinha: **zero corridas de controle na base**. A W3 mediu
-com régua melhor — base **verde em 11 corridas**, branch dela **6 falhas em 8**, com o teste
-identificado. Contra 11 corridas limpas, meu "2 de 2" deixa de ser evidência de tronco doente e
-vira evidência de que **branches disparam**, inclusive a minha.
+And the decisive number is the one I **didn't** have: **zero base control runs**. W3 measured
+with a better ruler — base **green in 11 runs**, its branch **6 failures in 8**, with the test
+identified. Against 11 clean runs, my "2 of 2" is no longer evidence of a sick trunk and
+becomes evidence that **branches fire**, including mine.
 
-**A lição, que é a mesma que o Maestro registrou sobre si:** usei uma amostra pequena para dizer
-"não dá para concluir" quando a conclusão me era desfavorável, e usei a MESMA amostra para
-concluir quando ela me era favorável. O erro não é a amostra — é ela mudar de força conforme o
-lado que sustenta.
+**The lesson, which is the same one that the Maestro recorded about himself:** I used a small sample to say
+"cannot conclude" when the conclusion was unfavorable to me, and I used the SAME sample to
+conclude when it was favorable to me. The error is not the sample — it is that it changes strength according to the
+supporting side.
 
-**Item com dono:** a W3 assumiu. Minha contribuição são as medições abaixo — **declaradas por
-SHA, nunca agregadas**, porque somar corridas de estados de código diferentes sob o rótulo "a
-branch" é o erro que a própria W3 retratou na série dela:
+**Item with owner:** W3 took over. My contribution is the measurements below — **stated by
+SHA, never aggregated**, because adding runs from different code states under the label "a
+branch" is the error that W3 itself portrayed in its series:
 
-| SHA | o que é | corridas | resultado |
+| SHA | what is | racing | result |
 |---|---|---|---|
-| `4202acf` | pré-merge | 2 | 2 vermelhos, em testes **diferentes** (`followup-turn-bridge`, `followup-reactivity`) |
-| `dc20317` | pós-merge, estado final | 3 | **3 verdes** (`413 passed \| 1 skipped`, exit 0 nas três) |
+| `4202acf` | pre-merge | 2 | 2 red, in **different** tests (`followup-turn-bridge`, `followup-reactivity`) |
+| `dc20317` | post-merge, final state | 3 | **3 green** (`413 passed \| 1 skipped`, exit 0 on all three) |
 
-**O que isso NÃO prova:** que sumiu. Três corridas verdes não refutam um fenômeno intermitente —
-a W3 já declarou isso sobre as três dela, e vale igual para as minhas.
+**What this does NOT prove:** that it disappeared. Three green runs do not refute an intermittent phenomenon —
+W3 has already stated this about her three, and it applies the same to mine.
 
-### O segundo mecanismo, confirmado por leitura independente
+### The second mechanism, confirmed by independent reading
 
-A W3 encontrou um mecanismo que **não depende de relógio**, e eu o confirmei no código sem partir
+W3 found a mechanism that **is not clock dependent**, and I confirmed it in the code without leaving
 do achado dela — `supabase/baseline.sql:6485`:
 
 ```sql
@@ -1292,400 +1292,400 @@ create or replace function fn_claim_due_followup_enrollments(p_limit int, p_leas
     order by next_eval_at limit p_limit for update skip locked
 ```
 
-**Não há `organization_id` na assinatura nem no corpo.** O claim varre `followup_enrollments`
-inteiro. Medidas que acrescento ao achado dela:
+**There is no `organization_id` in the signature or body.** The claim sweeps `followup_enrollments`
+whole. Measures I add to her finding:
 
 - `DEFAULT_CLAIM_LIMIT = 20` e `CLAIM_LEASE_SECONDS = 120` (`lib/followup/engine.ts:29-30`);
-- `runFollowupTick` **engole** a falha do claim (`catch { return summary }`, linha 409): devolve
-  `claimed: 0`, que é indistinguível de "nada vencido" — os dois mecanismos produzem o MESMO
+- `runFollowupTick` **swallows** claim failure (`catch { return summary }`, line 409): returns
+`claimed: 0`, which is indistinguishable from "nothing due" — both mechanisms produce the SAME
   sintoma, como a W3 disse;
-- **não é vazamento entre tenants.** O lote é global, mas cada enrollment é processado com o
-  `orgId` dele (`loadFlowGraph`/`loadLeadFacts` filtram por organização). O defeito é outro:
-  **starvation**. Numa instalação com mais de uma organização, quem tiver mais de 20 follow-ups
-  vencidos monopoliza cada tick — e, como a ordem é por `next_eval_at` crescente, quem está
-  atrasado continua tendo os mais antigos. É starvation **persistente**, não transitória, e atinge
-  em silêncio o invariante 4 da doutrina ("nenhuma demanda sem próximo passo") nas organizações
+- **not leakage between tenants.** The batch is global, but each enrollment is processed with the
+`orgId` his (`loadFlowGraph`/`loadLeadFacts` filter by organization). The defect is another:
+**starvation**. In an installation with more than one organization, anyone who has more than 20 follow-ups
+losers monopolizes each tick — and, as the order is `next_eval_at` ascending, whoever is
+backward continues to have the oldest ones. It is **persistent** starvation, not transient, and reaches
+in silence the invariant 4 of the doctrine ("no demands without next step") in organizations
   menores.
 
-Hoje o impacto real é baixo porque o uso corrente é de um operador só; num SaaS multi-tenant, não
-seria. **Não é item desta wave** — é registro para quem for fechar o do follow-up.
+Today the real impact is low because current use is by a single operator; in a multi-tenant SaaS, no
+he would be. **Not an item in this wave** — it's a record for whoever closes the follow-up.
 
 ---
 
-## Depois do merge da base (`feat/ia-360-mcp` = `210669c`)
+## After the base merge (`feat/ia-360-mcp` = `210669c`)
 
-O Maestro corrigiu na base os **dois** defeitos que reportei daqui, e mergeei. Três coisas
-mudaram no que eu tinha escrito, e todas exigiram acerto — não só de código:
+The Maestro corrected the **two** defects that I reported from here at the base, and I merged. Three things
+They changed what I had written, and they all required adjustments — not just the code:
 
-### 1. As seis escritas viraram `apenasHumano`, por PARIDADE
+### 1. The six writings became `apenasHumano`, by PARITY
 
-A base introduziu `apenasHumano` no catálogo e reescreveu o gate de alcançabilidade: ele deixou
-de exigir "toda capacidade é alcançável" e passou a caçar **restrição não declarada**. A régua
-que decide o papel de uma tool é **o que a rota HTTP equivalente exige**.
+The base introduced `apenasHumano` into the catalog and rewrote the reachability gate: it left
+of demanding "every capability is achievable" and began to hunt for **unstated restriction**. The ruler
+What decides the role of a tool is **what the equivalent HTTP route requires**.
 
 Medi as minhas: `pipelines/[id]/stages`, `webhook-sources` e `automation-rules` exigem `manager`,
-todas as três. **Não há divergência aqui** — ao contrário das quatro tools de lead, cujas rotas
-pedem `agent`. Nem um atendente humano configura a operação pela tela, então baixar para `agent`
-daria à IA um poder que o produto não dá a uma pessoa com o mesmo papel.
+all three. **There is no divergence here** — unlike the four lead tools, whose routes
+they ask for `agent`. Not even a human attendant configures the operation on the screen, so download it to `agent`
+it would give AI a power that the product does not give to a person with the same role.
 
-**A consequência, dita sem maquiagem:** no pacote "Organizar a operação", um agente publicado
-**lê tudo e muda nada**. As dez leituras são o ganho real — explicar a operação, diagnosticar a
-entrada que parou, mostrar a automação que falhou, parar de inventar marcador. As seis escritas
-existem, são alcançáveis por cliente MCP com papel de gestor (é o que o E2E exercita), e a tela
-agora **diz** que são operadas por gente, em vez de deixar o dono ligar achando que o agente vai
-usar.
+**The consequence, said without makeup:** in the "Organize the operation" package, a published agent
+**read everything and change nothing**. The ten readings are the real gain—explain the operation, diagnose the
+input that stopped, show automation that failed, stop inventing marker. The six writings
+exist, they are reachable by client MCP with the role of manager (this is what E2E exercises), and the screen
+now **says** that they are operated by people, instead of letting the owner call thinking that the agent will
+to use.
 
-### 2. O gate foi COMBINADO, não escolhido
+### 2. The gate was COMBINED, not chosen
 
-Meu arquivo e o da base tinham o mesmo nome e conteúdo divergente — convergência independente
-depois do meu reporte. Resolver escolhendo um lado perderia metade em silêncio. O resultado tem
-as duas metades:
+My file and the base one had the same name and divergent content — independent convergence
+after my report. Resolving by choosing a side would lose half in silence. The result has
+both halves:
 
-| origem | o que aporta |
+| origin | what does it contribute |
 |---|---|
-| base | `apenasHumano`, dívida zerada, "inalcançável POR ACIDENTE", "marca não pode mentir" |
-| minha | "escrita que muda a casa não entra por atalho" (a falha SIMÉTRICA), guarda de exceção órfã, e o **controle positivo** que lê o fonte do mint |
+| base | `apenasHumano`, zero debt, "unattainable BY ACCIDENT", "brand cannot lie" |
+| my | "writing that changes the house does not enter via shortcut" (the SYMMETRIC fault), orphan exception guard, and the **positive control** that reads the mint source |
 
-O controle positivo é o que impede o arquivo inteiro de passar sozinho no dia em que alguém mudar
-o papel do token efêmero — as duas listas seguiriam classificando por uma régua morta.
+Positive control is what stops the entire file from passing by itself the day someone changes
+the role of the ephemeral token — the two lists would continue to classify by a dead ruler.
 
-**Sabotagem do gate combinado:**
+**Combined gate sabotage:**
 
-| Sabotagem | Resultado |
+| Sabotage | Result |
 |---|---|
-| tirar `apenasHumano` de `crm_archive_stage` (restrição vira acidente) | `1 failed \| 6 passed` |
-| baixar `crm_archive_stage` para `agent` (atalho + marca mentirosa) | `2 failed \| 5 passed` — as duas guardas acusaram |
+| remove `apenasHumano` from `crm_archive_stage` (restriction becomes an accident) | `1 failed \| 6 passed` |
+| download `crm_archive_stage` to `agent` (shortcut + lying mark) | `2 failed \| 5 passed` — the two guards accused |
 
 Restaurado: `7 passed`.
 
-### 3. BUG-01 tem uma IRMÃ que não foi consertada — e eu tinha texto errado no repo
+### 3. BUG-01 has a SISTER that wasn't fixed — and I had wrong text in the repo
 
-O conserto do BUG-01 (`bddeeb6`) alinhou o runtime nativo: `lib/ai/runtime/agent.ts` passa
-`run.agent_id`. Fui conferir os três caminhos antes de reescrever meus comentários, e **o
-terceiro não foi**: `lib/mcp/auth.ts` `deriveActor()` continua devolvendo o id do RUN (do scope
-`agent_run:<uuid>`) ou, sem ele, o id do TOKEN — o caminho de um cliente MCP externo.
+BUG-01 fix (`bddeeb6`) aligned the native runtime: `lib/ai/runtime/agent.ts` passes
+`run.agent_id`. I checked the three paths before rewriting my comments, and **o
+third party was not**: `lib/mcp/auth.ts` `deriveActor()` continues to return the RUN id (from scope
+`agent_run:<uuid>`) or, without it, the TOKEN id — the path of an external client MCP.
 
-**Consequência medida por leitura:** uma tool que emita `crm_lead_activities` chamada por MCP
-externo com `actor:ai_agent` tenta gravar em `actor_agent_id` (FK para `ai_agents(id)`) um id que
-não é de agente → `23503`, e a emissão falha baixo, em silêncio. É o mesmo defeito do BUG-01, na
-instância que sobrou. **Não consertei:** o scope `agent_run:<uuid>` não carrega o id do agente, e
-tirá-lo de lá exigiria mudar o que `mintEphemeralToken` grava — transversal, e o arquivo acabou
-de ser tocado pela base. **Para o Maestro.**
+**Consequence measured by reading:** a tool that issues `crm_lead_activities` called by MCP
+external with `actor:ai_agent` tries to write to `actor_agent_id` (FK for `ai_agents(id)`) an id that
+it is not from an agent → `23503`, and the broadcast fails quietly, silently. It is the same defect as the BUG-01, in
+remaining instance. **I didn't fix it:** scope `agent_run:<uuid>` doesn't carry the agent id, and
+getting it out would require changing what `mintEphemeralToken` writes — transversal, and the file is gone
+from being touched by the base. **For the Maestro.**
 
-Isso também me obrigou a **corrigir cinco textos meus que envelheceram mentindo** (o comentário
-de `lib/operacao/autoria.ts`, a migration 0101, o apêndice do `baseline.sql`, a linha do MANIFEST
-e o card do mapa vivo). Todos afirmavam "os três caminhos discordam", que deixou de ser verdade
-30 minutos depois de eu escrever. A decisão de não criar a FK continua certa; o **motivo** mudou,
-e motivo errado no repo é pior que motivo ausente — o próximo a ler decide com ele.
+This also forced me to **correct five of my texts that have aged lying** (the comment
+from `lib/operacao/autoria.ts`, migration 0101, the `baseline.sql` appendix, the MANIFEST line
+and the living map card). Everyone said "the three paths disagree", which is no longer true
+30 minutes after I wrote. The decision not to create FK remains correct; the **reason** has changed,
+and wrong reason in the repo is worse than missing reason — the next person to read it decides with him.
 
 ---
 
-## Estado final pós-merge
+## Post-merge final state
 
-| Gate | Resultado |
+| Gate | Result |
 |---|---|
 | `npx tsc --noEmit` | exit 0 |
-| `npx eslint .` | 0 errors, 170 warnings — a linha de base do épico |
-| `npx vitest run` (unit) | **226 arquivos, 2017 testes passando**, exit 0 — rodado DEPOIS da última edição do commit |
-| E2E em tela | `1 passed (1.9m)`, exit 0, rodado contra o SHA pós-merge com `next build` novo; capturas regeneradas em `evidence/ia-360-w4/` |
+| `npx eslint .` | 0 errors, 170 warnings — the epic baseline |
+| `npx vitest run` (unit) | **226 files, 2017 tests passing**, exit 0 — run AFTER last edit of commit |
+| E2E on screen | `1 passed (1.9m)`, exit 0, run against post-merge SHA with new `next build`; catches regenerated in `evidence/ia-360-w4/` |
 
-### O quarto gate, e o que ele revelou sobre a minha própria medição
+### The fourth gate, and what it revealed about my own measurement
 
 `tests/unit/evidencia-citada.test.ts` recusou o HANDOFF por citar capturas em
-`.superpowers/evidence/`, que é pasta de trabalho e não entra no `git ls-files`. Num projeto
-aberto, prova citada e não entregue é afirmação sem lastro para quem clona. As três capturas
-foram para `evidence/ia-360-w4/` (versionado) e **o spec passou a escrever direto lá** — apagar
-o sintoma deixaria a próxima rodada recriando o problema.
+`.superpowers/evidence/`, which is a work folder and does not go into `git ls-files`. In a project
+open, evidence cited and not delivered is an unsupported statement for those who clone. The three captures
+went to `evidence/ia-360-w4/` (versioned) and **the spec started writing directly there** — delete
+the symptom would leave the next round recreating the problem.
 
-**Atribuição corrigida.** Escrevi antes que esse gate "veio na base". Errado nos dois sentidos, e
-o Maestro cobrou a correção — crédito errado manda o próximo procurar o dono errado quando o gate
-incomodar. Medido: `git log --diff-filter=A` → nasceu em `49a3cb0` (2026-07-24, épico **crm-vivo**),
-evoluiu em seis commits, e `ce93ab0` (2026-07-27, growth) foi o **último retoque** (+8/−2). Ambos
-já estavam em `origin/main` = `687716a`, logo **o gate já estava na minha branch desde o primeiro
-commit** — não veio no merge.
+**Attribution corrected.** I wrote before that this gate "came to the base". Wrong in both senses, and
+the Maestro charged for the correction — wrong credit sends the next person to look for the wrong owner when the gate
+to disturb. Measured: `git log --diff-filter=A` → born on `49a3cb0` (2026-07-24, epic **crm-vivo**),
+it evolved in six commits, and `ce93ab0` (2026-07-27, growth) was the **final touch** (+8/−2). Both
+were already in `origin/main` = `687716a`, so **the gate was already in my branch from the first
+commit** — did not come in the merge.
 
-**E é aí que está o achado que interessa, porque é sobre mim.** Se o gate já estava lá, por que a
-suíte que reportei como `2014 testes passando` não o pegou? Fui medir em vez de supor: restaurei
-o `HANDOFF-ia-360.md` de `4202acf` no disco e rodei o gate isolado — **reprova**
+**And that's where the interesting finding is, because it's about me.** If the gate was already there, why did the
+suite that I reported as `2014 testes passando` didn't catch it? I went to measure instead of guessing: I restored
+the `HANDOFF-ia-360.md` of `4202acf` on the disk and ran the isolated gate — **fail**
 (`HANDOFF-ia-360.md não cita imagem fora do versionamento`).
 
-A causa não é o gate: é a **ordem em que eu medi**. Rodei a suíte completa e, só depois, escrevi a
-seção do Marco 3 com as citações — e commitei as duas coisas juntas em `4202acf`. O número não era
-falso; ele simplesmente **não descrevia o commit ao qual eu o atribuí**. Medi contra um disco que
-mudou antes do commit fechar.
+The cause is not the gate: it is the **order in which I measured**. I ran the complete suite and, only then, wrote the
+section of Milestone 3 with the quotes — and I committed the two things together in `4202acf`. The number was not
+false; it simply **didn't describe the commit I assigned it to**. I measured against a disk that
+changed before the commit closed.
 
-A regra que eu já devia estar aplicando, escrita aqui para a próxima pessoa (e para mim): **o
-`vitest run` que sustenta uma afirmação sobre um SHA roda DEPOIS da última edição que entra nele**,
-nunca antes. Foi o que fiz na rodada final — `2017 testes`, com a árvore já no estado do commit.
+The rule I should already be applying, written here for the next person (and for me): **o
+`vitest run` that supports a claim about a SHA run AFTER the last edit that goes into it**,
+never before. That's what I did in the final round — `2017 testes`, with the tree already in the commit state.
 
-> **Nota sobre o número, para ele não pegar carona.** Uma rodada intermediária deu `2019`. Não
-> rastreei a origem da diferença de dois; o que verifiquei é que **nenhum arquivo de teste sumiu**
-> (226 nas duas) e que os dois geradores dinâmicos que este trabalho toca continuam cobrindo o que
-> devem — o gate do catálogo roda sobre as 31 tools (`99 passed`) e o de evidência sobre todos os
-> documentos que citam prova (`32 passed`). A diferença está em `it` gerados por dado, não em
-> cobertura perdida. Registro assim porque "provavelmente é X" num rodapé de estado é exatamente o
-> tipo de frase que ninguém audita depois.
+> **Note about the number, so he doesn't hitch a ride.** An intermediate round gave `2019`. No
+> traced the origin of the difference of two; What I verified is that **no test files disappeared**
+> (226 in both) and that the two dynamic generators that this work touches on continue covering what
+> devem — the catalog gate runs on the 31 tools (`99 passed`) and the evidence gate on all
+> documents that cite evidence (`32 passed`). The difference is in `it` generated by data, not in
+> coverage lost. I record this because "it's probably X" in a status footer is exactly what
+> type of sentence that no one audits later.
 
 ---
 
-### Orquestração — quatro waves em paralelo (a partir de `99cd0fc`)
+### Orchestration — four waves in parallel (from `99cd0fc`)
 
-Cada wave tem worktree próprio (dois implementadores no mesmo worktree é a regra que mais quebra
-trabalho em paralelo) e escreve num arquivo de catálogo exclusivo — o agregador
-`lib/mcp/tools/catalogo/index.ts` custa **uma linha de import e uma de spread** por domínio.
+Each wave has its own worktree (two implementers in the same worktree is the rule that breaks the most
+work in parallel) and writes to a unique catalog file — the aggregator
+`lib/mcp/tools/catalogo/index.ts` costs **one import line and one spread** per domain.
 
 | Wave | Pacote | Dono | Worktree / branch | Despacho |
 |---|---|---|---|---|
-| W1 | painel do humano | Arquiteto | `-ia360-w1-painel` / `feat/ia-360-w1-painel` | `docs/handoffs/waves/W1-painel-do-humano.md` |
+| W1 | human panel | Architect | `-ia360-w1-painel` / `feat/ia-360-w1-painel` | `docs/handoffs/waves/W1-painel-do-humano.md` |
 | W2 | `reter` | DevVivo | `-ia360-w2-reter` / `feat/ia-360-w2-reter` | `docs/handoffs/waves/W2-nao-perder-o-cliente.md` |
-| W3 | `escalar` | Maestro | `-ia360-w3-escalar` / `feat/ia-360-w3-escalar` | `docs/handoffs/waves/W3-passar-para-humano.md` |
+| W3 | `escalar` | Conductor | `-ia360-w3-escalar` / `feat/ia-360-w3-escalar` | `docs/handoffs/waves/W3-passar-para-humano.md` |
 | W4 | `organizar` | MaestroConexoes | `-ia360-w4-organizar` / `feat/ia-360-w4-organizar` | `docs/handoffs/waves/W4-organizar-a-operacao.md` |
 
-Itens no plano compartilhado: `IA360-W1` … `IA360-W4`, com critério de aceite provado em tela.
+Items in the shared plan: `IA360-W1` … `IA360-W4`, with acceptance criteria proven on screen.
 
-**Registro de progresso:** cada wave escreve em `HANDOFF-ia-360-W<N>.md` no próprio worktree; o
-Maestro consolida aqui. Correção aplicada logo após o despacho — o pedido original mandava os
-quatro escreverem neste arquivo, o que garantiria conflito de merge em todo hunk, e conflito
-resolvido no automático é onde um achado some em silêncio.
+**Progress record:** each wave writes to `HANDOFF-ia-360-W<N>.md` in the worktree itself; the
+Maestro consolidates here. Correction applied shortly after dispatch — the original order sent the
+four write to this file, which would guarantee merge conflict in every hunk, and conflict
+resolved automatically is where a finding disappears in silence.
 
-**Vigia armado:** monitor persistente lendo **artefato** (SHA de cada branch, árvore suja) além do
-estado dos terminais — terminal `Idle` não prova que nada foi feito, e `Busy` não prova que algo
-saiu. Cobre também a parada: 30 minutos sem commit novo em nenhuma wave emitem alerta, porque
-silêncio de monitor é indistinguível de "está rodando".
+**Armed watchman:** persistent monitor reading **artifact** (SHA of each branch, dirty tree) in addition to the
+state of terminals — terminal `Idle` does not prove that nothing was done, and `Busy` does not prove that something
+came out. It also covers the downtime: 30 minutes without a new commit in any wave will issue an alert, because
+Monitor silence is indistinguishable from "is running".
 
-### Waves ainda não despachadas
+### Waves not yet shipped
 
-| Wave | Pacote / escopo | Estado |
+| Wave | Package/Scope | Status |
 |---|---|---|
-| W5 | `evoluir` — conhecimento, skills, propostas do flywheel, memória da org | pacote **vazio**; assumida pelo Maestro |
-| W6 | leads completos (notas, timeline, score, checkpoints), contatos, conversas, pedidos e produtos | aguarda terminal livre |
+| W5 | `evoluir` — knowledge, skills, flywheel proposals, org memory | package **empty**; taken over by the Maestro |
+| W6 | complete leads (notes, timeline, score, checkpoints), contacts, conversations, orders and products | awaits free terminal |
 
 ---
 
-## ESTADO FINAL — `dffa823a`, árvore limpa
+## FINAL STATUS — `dffa823a`, clean tree
 
-| Gate | Resultado |
+| Gate | Result |
 |---|---|
 | `pnpm typecheck` | exit 0 |
-| `pnpm lint` | exit 0 · 171 avisos, 0 erros |
-| `pnpm test:unit` | **236 arquivos · 2190 passed** |
-| `pnpm test:db` | **67 arquivos · 457 passed \| 1 skipped** (aplica as 6 migrations em banco novo E re-aplica em existente) |
+| `pnpm lint` | exit 0 · 171 warnings, 0 errors |
+| `pnpm test:unit` | **236 files · 2190 passed** |
+| `pnpm test:db` | **67 files · 457 passed \| 1 skipped** (applies the 6 migrations to the new database AND re-applies to the existing one) |
 | `pnpm build` | exit 0 |
-| E2E (passada selada) | **11 specs passed**, com as 45 capacidades e o papel novo no mesmo ambiente |
+| E2E (sealed pass) | **11 specs passed**, with 45 capacities and new paper in the same environment |
 
-**Catálogo:** 16 → 45 capacidades. **Migrations:** 6, sem duplicata de `NNNN`, cada
-uma com apêndice idempotente no baseline e linha no MANIFEST. **Evidência
-versionada:** 152 arquivos, todos citados por documento (gate `evidencia-citada`).
+**Catalog:** 16 → 45 capacities. **Migrations:** 6, no duplicates of `NNNN`, each
+one with an idempotent appendix in the baseline and a line in the MANIFEST. **Evidence
+versionada:** 152 files, all cited per document (gate `evidencia-citada`).
 
-### O papel novo, em uma frase
+### The new paper, in one sentence
 
-`ai_operator` senta entre `agent` e `manager` e vive **só no escopo do token
-efêmero, nunca em `user_organizations`** — é isso que faz o agente alcançar
-agendar/cancelar retorno sem que nenhuma PESSOA ganhe o mesmo poder. O CHECK do
-banco, `fn_role_at_least` e a RLS ficaram intactos: zero impacto em instalação
-existente.
+`ai_operator` sits between `agent` and `manager` and lives **only within the scope of the token
+ephemeral, never in `user_organizations`** — this is what makes the agent achieve
+schedule/cancel return without any PERSON gaining the same power. CHECK the
+database, `fn_role_at_least` and RLS were intact: zero impact on installation
+existing.
 
-### Itens abertos (com dono, causa e número)
+### Open items (with owner, cause and number)
 
-| # | Item | Estado |
+| # | Item | Status |
 |---|---|---|
-| 1 | **Starvation do follow-up** — claim global com limite 20; org com >20 vencidos monopoliza cada tick | invisível hoje (single-operator), grave em SaaS multi-tenant |
-| 2 | **`followup-reactivity` intermitente** | **rebaixado, não fechado** — 9/9 verdes dos dois lados no experimento pareado; poder declarado: taxa de 25% sairia zero-em-9 em 7,5% das vezes. CSV das 12 corridas em `docs/testing/` |
-| 3 | **`update.sh` cospe 307 erros** — 112 índices do dump sem `if not exists` | install limpo; conserto é mudar como o kit gera/consome o baseline |
-| 4 | **Irmã do BUG-01** em `deriveActor` | sequenciada de propósito para depois da W2; curada por degradação (entra como sistema em vez de morrer na FK) |
-| 5 | **App inutilizável abaixo de 768px** — sidebar fixo de 240px não colapsa | medido: 150px de conteúdo em 390px. Não consertado: trocaria o escopo do épico no fim |
+| 1 | **Follow-up Starvation** — global claim with limit of 20; org with >20 losers monopolizes every tick | invisible today (single-operator), record in multi-tenant SaaS |
+| 2 | **`followup-reactivity` flashing** | **lowered, not closed** — 9/9 green on both sides in paired experiment; declared power: rate of 25% would be zero-in-9 7.5% of the time. CSV of the 12 races in `docs/testing/` |
+| 3 | **`update.sh` spits out 307 errors** — 112 dump indexes without `if not exists` | install clean; fix is to change how the kit generates/consumes the baseline |
+| 4 | **BUG-01's sister** in `deriveActor` | purposely sequenced after W2; cured by degradation (enters as a system instead of dying in FK) |
+| 5 | **App unusable below 768px** — fixed 240px sidebar does not collapse | measured: 150px of content in 390px. Not fixed: would change the scope of the epic at the end |
 
-### O que só apareceu porque alguém testou o que os testes não testavam
+### What only appeared because someone tested what the tests did not test
 
-- **A W4 testou o USO, não o instante:** aprovou o selo num funil recém-instalado
-  e reprovou depois de simular um mês — 13% do sinal, 12% da altura da lista.
-- **A W3 rodou o AGENTE REAL:** as 6 capacidades estavam ligadas e montadas no
-  turno, e **nenhuma foi chamada**. Ter não é usar. Fechado consertando o caminho
-  de escalação, não a descrição da tool.
-- **A W1 fez a passada de qualidade:** achou a fila de abas empurrando a página
-  inteira, e consertou na **classe** (`AppShell` + `TabsList` compartilhada), não
-  na tela dela.
+- **W4 tested the USE, not the instant:** approved the seal on a newly installed pipeline
+  and failed after simulating a month — 13% of the signal, 12% of the list height.
+- **W3 ran REAL AGENT:** the 6 capabilities were connected and mounted on the
+  shift, and **none were called**. Having is not using. Closed fixing the path
+  lineup, not the tool description.
+- **W1 made a quality pass:** found the row of tabs pushing the page
+  whole, and fixed it in the shared **class** (`AppShell` + `TabsList`), no
+  on her screen.
 
 ---
 
-## Balanço — o que o épico entregou (SHA `34e3425` + merge final da W3)
+## Summary — what the epic delivered (SHA `34e3425` + final W3 merge)
 
-### Os três pilares
+### The three pillars
 
-**Pilar 1 — a IA tem mãos.** Catálogo de **16 → 45 capacidades**, com os dois pacotes que nasciam
-vazios preenchidos. O invariante 4 da doutrina ("nada morre sem próximo passo") era **impossível**
-de cumprir na linha de base — o agente não tinha uma única capacidade de agendar retorno. Agora
-tem, com uma ressalva declarada abaixo.
+**Pillar 1 — AI has hands.** Catalog of **16 → 45 capabilities**, with the two packages that were born
+voids filled. Invariant 4 of the doctrine ("nothing dies without a next step") was **impossible**
+to meet at baseline — the agent did not have a single ability to schedule returns. Now
+has, with a caveat stated below.
 
-| Pacote | Capacidades |
+| Package | Capabilities |
 |---|---|
-| Organizar a operação | 15 |
-| Atendimento · Funil · Escalação · Retenção | 6 cada |
-| Governança | 4 |
-| Aprender e evoluir | 2 |
+| Organize the operation | 15 |
+| Service · pipeline · Escalation · Retention | 6 each |
+| Governance | 4 |
+| Learn and evolve | 2 |
 
-**Pilar 2 — o humano tem painel.** ToolPicker por jornada, com risco declarado e capacidade
-`apenasHumano` distinguida; aba de uso real, lendo o `api_audit_log` que existia desde a Spec 11 e
-**nenhuma tela lia**.
+**Pillar 2 — the human has a panel.** ToolPicker per journey, with declared risk and capacity
+`apenasHumano` distinguished; real use tab, reading the `api_audit_log` that existed since Spec 11 and
+**no screen read**.
 
-**Pilar 3 — linguagem de gente.** Gate mecânico com lista de jargão proibido, coerência entre
-categoria técnica e risco anunciado, e rótulo único por capacidade. Sabotado em três direções.
+**Pillar 3 — people's language.** Mechanical gate with list of prohibited jargon, coherence between
+technical category and announced risk, and single label per capacity. Sabotaged in three directions.
 
-### Oito defeitos de raiz, quase todos pré-existentes na `main`
+### Eight root defects, almost all pre-existing in `main`
 
-Todos da mesma família: **falhavam em silêncio**.
+Everyone from the same family: **failed silent**.
 
-| # | Defeito | Achado por |
+| # | Defect | Found by |
 |---|---|---|
-| 01 | `actor.id` era o run e a FK esperava o agente — atividade da IA morria com 23503 | W4, resolvido pela W2 |
-| 02 | 4 capacidades de escrita inalcançáveis pelo agente, com o erro devolvido ao modelo | W4 |
-| 03 | `force_human` nunca era limpo — "devolver ao bot" não devolvia nada | W3 |
-| 04 | a volta não tinha tipo na timeline: meia continuidade lida como continuidade | W3 |
-| 05 | o agente não tinha como registrar num chamado | W3 |
-| 06 | o gate confundia restrição deliberada com acidente | **meu**, revelado pela W3 |
-| 07 | cancelado indistinguível de disparado — a fila dizia "Concluída" para retorno não executado | W2 |
-| 08 | a rota de devolver não tinha porta em tela nenhuma; metade das passagens fora da timeline | W3 |
+| 01 | `actor.id` it was the run and the FK was waiting for the agent — AI activity died with 23503 | W4, resolved by W2 |
+| 02 | 4 writing capabilities unreachable by the agent, with the error returned to the model | W4 |
+| 03 | `force_human` was never cleaned — "return to bot" returned nothing | W3 |
+| 04 | the return had no type in the timeline: half continuity read as continuity | W3 |
+| 05 | the agent was unable to register a call | W3 |
+| 06 | the gate confused deliberate restriction with accident | **my**, revealed by W3 |
+| 07 | canceled indistinguishable from fired — queue said "Completed" for unexecuted return | W2 |
+| 08 | the return route had no screen door at all; half of passages outside the timeline | W3 |
 
-### O que ficou aberto, com dono e causa mastigada
+### What was left open, owned and chewed
 
-1. **Duas capacidades de retorno esperando decisão de produto** — `crm_schedule_followup` e
-   `crm_cancel_followup` pedem `agent`, as rotas exigem `manager`. Gate vermelho de propósito.
-2. **`IA360-FLAKY`** — causa raiz fechada por três frentes: `node-handlers.ts:201` usa o relógio do
-   **processo**, `baseline:6497` compara com o do **banco**. Precedente em `lib/leads/risk-seed.ts`
-   com a cura ("ancorar no relógio do banco, nunca afrouxar a asserção").
-3. **`update.sh` cospe 307 erros** — 112 índices do dump sem `if not exists`. Install limpo.
-4. **A irmã do BUG-01** em `deriveActor` — sequenciada de propósito para depois da W2 entrar, para
-   não criar um terceiro caminho divergente sobre o que `actor.id` significa.
-5. **`organizar`: o agente lê tudo e muda nada** — as 6 escritas de configuração são `apenasHumano`
-   por paridade medida com as rotas. Mudar isso é decisão de modelo de permissão.
+1. **Two feedback capabilities awaiting product decision** — `crm_schedule_followup` and
+   `crm_cancel_followup` ask for `agent`, routes require `manager`. Red gate on purpose.
+2. **`IA360-FLAKY`** — root cause closed on three fronts: `node-handlers.ts:201` uses the clock
+   **process**, while `baseline:6497` compares with the **database** clock. Precedent in `lib/leads/risk-seed.ts`
+   with the fix ("anchor to the database clock, never weaken the assertion").
+3. **`update.sh` spits out 307 errors** — 112 dump indexes without `if not exists`. Install clean.
+4. **BUG-01**'s sister in `deriveActor` — purposely sequenced after W2 enters, to
+   don't create a third divergent path about what `actor.id` means.
+5. **`organizar`: the agent reads everything and changes nothing** — the 6 configuration writes are `apenasHumano`
+   by measured parity with the routes. Changing this is a permission model decision.
 
-### O que a orquestração ensinou
+### What orchestration taught
 
-O achado mais forte não foi técnico: **duas waves acharam o mesmo defeito de forma independente e
-resolveram diferente — e a que parecia "só um detalhe de campo" era a certa.** Se o conflito de
-merge não tivesse me obrigado a ler o diff da W2, o BUG-01 teria ficado "resolvido" com dois dos
-três caminhos ainda quebrados.
+The strongest finding was not technical: **two waves found the same defect independently and
+resolved differently — and the one that seemed "just a field detail" was the right one.** If the conflict of
+merge hadn't forced me to read the W2 diff, BUG-01 would have been "resolved" with two of the
+three paths still broken.
 
-E o gate de uma wave reprovou a entrega de outra que nunca falou com ela. É o que a rede de
-segurança existe para fazer.
+And the gate of one wave rejected the delivery of another who never spoke to her. This is what the network
+security is there to do.
 
 ---
 
-### O flaky: dois mecanismos possíveis, e o experimento que a W3 desenhou
+### The flaky: two possible mechanisms, and the experiment that W3 designed
 
-**Mecanismo A — dois relógios (W2).** `lib/followup/node-handlers.ts:201` escreve
-`next_eval_at = clock()` (processo); `supabase/baseline.sql:6497` reclama com
-`next_eval_at <= now()` (banco). Precedente documentado em `lib/leads/risk-seed.ts`.
+**Mechanism A — two clocks (W2).** `lib/followup/node-handlers.ts:201` writes
+`next_eval_at = clock()` (process); `supabase/baseline.sql:6497` complains to
+`next_eval_at <= now()` (database). Precedent documented in `lib/leads/risk-seed.ts`.
 
-**Mecanismo B — o lote é GLOBAL (W3), e não depende de relógio.** Verificado pelo Maestro:
-`fn_claim_due_followup_enrollments(p_limit, p_lease_seconds)` **não recebe `organization_id`** — o
-`order by next_eval_at limit p_limit` varre o banco inteiro. O teste cobra `scheduled === 1` com
-`limit 5` num banco compartilhado: cinco enrollments vencidos mais antigos **de qualquer
-organização** enchem o lote e o do teste fica de fora. E `runFollowupTick` engole erro do claim
-devolvendo `0`, então **os dois mecanismos produzem o mesmo sintoma**.
+**Mechanism B — the batch is GLOBAL (W3), and is not clock dependent.** Verified by Maestro:
+`fn_claim_due_followup_enrollments(p_limit, p_lease_seconds)` **does not receive `organization_id`** — the
+`order by next_eval_at limit p_limit` scans the entire database. The test requires `scheduled === 1` with
+`limit 5` on a shared database: the five oldest expired enrollments **from any
+organization** fill the batch and the test batch is left out. And `runFollowupTick` swallows claim error
+returning `0`, then **both mechanisms produce the same symptom**.
 
-**Sonda de tempo puro (W3), com o limite declarado por ela mesma:** um arquivo que só gasta relógio
-e não toca no banco, a 45s e a 150s (acima do lease de 120s) — as duas `2 de 2` verdes. Se o
-fenômeno fosse sensível só a tempo de execução, os 150s deveriam reproduzir. **Ela não usa isso
-para refutar nada**: são 2 corridas por configuração, e nas palavras dela, "usar amostra pequena só
-quando ela me favorece é exatamente o erro que vocês dois acabaram de retratar". É dado, não
-veredito.
+**Pure time probe (W3), with the limit declared by itself:** a file that only uses clock
+and does not touch the database, at 45s and 150s (beyond the 120s lease) — both green, `2 de 2`. If the
+phenomenon was sensitive only to execution time, the 150s should reproduce. **She doesn't use it
+to refute anything**: there are 2 runs per configuration, and in her words, "use a small sample only
+when she favors me it's exactly the mistake you two just portrayed." It's given, no
+verdict.
 
-**Experimento em curso:** pareado, SHA **fixo** dos dois lados (`99cd0fc` controle × `6a49417`
-tratamento), 6 rodadas **alternadas** base-branch-base-branch — alternadas porque a carga da
-máquina varia ao longo de horas, e rodar um lado inteiro antes do outro confunde efeito com
-horário.
+**Experiment in progress:** paired, SHA **fixed** on both sides (`99cd0fc` control × `6a49417`
+treatment), 6 rounds **alternating** base-branch-base-branch — alternating because the load of the
+machine varies over hours, and rotating one entire side before the other confuses effect with
+time.
 
-### O agregado que três pessoas fizeram errado, do mesmo jeito
+### The aggregate that three people did wrong, in the same way
 
-| Quem | O que agregou | Por que não valia |
+| Who | What added | Why it wasn't worth it |
 |---|---|---|
-| eu | 1 vermelho em 4 rodadas, **teste anônimo** | usei para concluir "é do tronco" depois de ter dito que amostra desse tamanho não concluía nada |
-| W4 | 2 em 2 na "branch dela" | **zero** corridas de controle na base; e as 2 eram pré-merge |
-| W3 | 8 corridas sob o rótulo "a branch" | havia **três** estados de código ali dentro, e um dos vermelhos veio depois da isolação |
+| me | 1 red in 4 rounds, **anonymous test** | I used it to conclude "it's from the trunk" after having said that a sample of that size didn't conclude anything |
+| W4 | 2 in 2 in "her branch" | **zero** base control runs; and the 2 were pre-merge |
+| W3 | 8 races under the label "a branch" | there were **three** code states in there, and one of the red ones came after isolation |
 
-A frase que a W4 escreveu e que resume os três: *"o erro não é a amostra, é ela mudar de força
-conforme o lado que sustenta."*
+The sentence that W4 wrote that summarizes the three: *"the error is not the sample, it is the change in strength
+according to which side it supports."*
 
-Nenhum dos três foi cobrado a se retratar — os três remediram sozinhos quando um número melhor
-apareceu. O que invalidou foi o **agregado**, não os controles.
+None of the three were asked to recant — the three took it upon themselves when a better number
+he appeared. What invalidated was the **aggregate**, not the controls.
 
 ---
 
-## Passadas de QUALIDADE — o que o E2E verde não pegava
+## QUALITY passes — what the green E2E didn't catch
 
-O E2E prova que funciona. Não prova que é **bom de usar**, e não prova o que
-acontece depois de a instalação viver um pouco. Duas waves fizeram essa passada
-por conta própria, e as duas acharam defeito real.
+E2E proves that it works. It doesn't prove that it's **good to use**, and it doesn't prove what
+happens after the installation lives for a while. Two waves made this pass
+on their own, and they both found a real defect.
 
-### O selo de autoria virava ruído com o funil usado (W4)
+### The authorship seal became noise with the pipeline used (W4)
 
-O selo foi aprovado num funil **recém-instalado**: uma etapa do agente, oito de
-fábrica sem autoria. Simulado um mês de uso e medido de novo: assistente 1,
-você/time 7 — **13% do sinal era o que importa, e o selo comia 12% da altura da
-lista**. Sete linhas dizendo ao dono que foi ele mesmo quem mexeu, afogando a
-única que ele precisa ver.
+The seal was approved in a **newly installed** pipeline: one agent step, eight
+factory without authorship. One month of use simulated and measured again: assistant 1,
+you/team 7 — **13% of the signal was what matters, and the seal ate 12% of the height of the
+list**. Seven lines telling the owner that it was he who moved it, drowning the
+the only thing he needs to see.
 
-Corrigido: mudança feita por pessoa não gera selo. **100% do sinal, 2% da altura,
-lista 196px mais curta.** A ambiguidade resultante é inócua — sem selo significa
-"foi uma pessoa" ou "é anterior à 0101", e nos dois casos a resposta à pergunta
-que importa é a mesma.
+Corrigido: changes made by a person do not generate a seal. **100% of the signal, 2% of the height,
+196px shorter list.** The resulting ambiguity is harmless — no badge means
+"it was a person" or "it is before 0101", and in both cases the answer to the question
+what matters is the same.
 
-Segundo defeito no mesmo lugar: o selo respondia *"por que vejo isto"* e não
-*"o que faço a seguir"* — metade do invariante 5.
+Second defect in the same place: the seal responded *"why do I see this"* and did not
+*"what do I do next"* — half of invariant 5.
 
-Evidência: `evidence/ia-360-w4/qa-selo-no-funil-usado.png` e
+Evidence: `evidence/ia-360-w4/qa-selo-no-funil-usado.png` and
 `evidence/ia-360-w4/qa-tela-de-escolha-de-capacidades.png`.
 
-### A fila de abas empurrava a página inteira (W1)
+### The tab queue pushed the entire page (W1)
 
-Ao adicionar "Capacidades", a fila foi de 5 para 6 abas e mediu 814px em 390px de
-viewport — fazendo a **página** rolar na horizontal. Isolado ancestral por
-ancestral: a causa era o `min-width: auto` que todo flex item tem, no container do
+When adding "Capabilities", the queue went from 5 to 6 tabs and measured 814px by 390px
+viewport — making the **page** scroll horizontally. Ancestral isolate by
+ancestral: the cause was the `min-width: auto` that every flex item has, in the
 AppShell.
 
-**Consertado na classe, não na instância:** `min-w-0` no `AppShell` e
-`max-w-full overflow-x-auto` na `TabsList` compartilhada — toda fila de abas do
-app tinha a mesma fragilidade. Estouro em 390px caiu de 476px para 212, e os 212
-restantes foram medidos como **não sendo dessa tela** (a lista de agentes estoura
-os mesmos).
+**Fixed on class, not instance:** `min-w-0` on `AppShell` and
+`max-w-full overflow-x-auto` in shared `TabsList` — entire row of tabs
+app had the same fragility. Overflow at 390px dropped from 476px to 212, and the 212
+remaining were measured as **not from this screen** (agent list overflows
+the same).
 
-Evidência: `evidence/ia-360-w1/w1-tablet-768px.png` (largura usável) e
+Evidence: `evidence/ia-360-w1/w1-tablet-768px.png` (usable width) and
 `evidence/ia-360-w1/w1-tema-escuro.png`.
 
-### Achado de produto NÃO consertado, com o número junto
+### Found of product NOT repaired, with the number attached
 
-**Em 390px o app inteiro é inutilizável:** o sidebar é fixo em 240px e não
-colapsa, sobrando 150px de conteúdo — campo de formulário com uma letra por
-linha. **Menor largura usável medida: 768px, com estouro zero.**
+**At 390px the entire app is unusable:** the sidebar is fixed at 240px and does not
+collapses, leaving 150px of content — form field with one letter per
+line. **Smallest usable width measured: 768px, with zero overflow.**
 
-Vale para toda tela do produto e mexe no shell de todas. **Decisão do Maestro:
-não consertar neste épico** — trocaria o escopo no fim, sem pedido. Fica com a
-medição junto, que é o que torna o item acionável: quem pegar decide com número,
-não com impressão.
+It applies to the entire product screen and affects the shell of all of them. **Conductor's Decision:
+not fix it in this epic** — would change the scope at the end, without request. Stay with the
+measurement together, which is what makes the item actionable: whoever takes it decides with number,
+not with printing.
 
-### Três sondas que mentiram antes de acertar (W1)
+### Three probes that lied before getting it right (W1)
 
-Avisos que ela mandou em vez de só consertar o próprio caso, e que valem para
-quem for medir tela:
+Warnings that she sent instead of just fixing her own case, and that are valid for
+whoever measures the screen:
 
-| Sonda | Como mentiu |
+| Probe | How lied |
 |---|---|
-| `elementFromPoint` | devolve `null` fora da viewport, e `null` foi lido como "coberto" — ausência lida como fato |
-| `isVisible` | **não espera**: o timeout escrito ali não faz o locator aguardar, e a sonda acusou tela sadia que mostra o recado em 96ms |
-| contraste | aprovado com amostra de **2 elementos** |
+| `elementFromPoint` | returns `null` outside the viewport, and `null` was read as "covered" — absence read as fact |
+| `isVisible` | **does not wait**: the timeout written there does not make the locator wait, and the probe detected a healthy screen that shows the message in 96ms |
+| contrast | approved with sample of **2 elements** |
 
-O padrão comum: **a sonda respondeu com confiança sobre o que não mediu.** É a
-mesma família dos defeitos do épico, na camada da ferramenta de medir.
+The common pattern: **the probe responded confidently about what it did not measure.** This is the
+same family of defects in the epic, in the layer of the measuring tool.
 
 ---
 
 
-## Provas visuais do ciclo com IA real e das telas abertas
+## Visual evidence of the cycle with real AI and open screens
 
-**O ciclo fechado com modelo de verdade (W1).** Chave real cadastrada PELA TELA, agente
-criado PELO FORMULÁRIO, turno completo em 6,7s — e a IA escolheu sozinha
-`crm_list_pipelines` e `crm_list_leads`. Passo a passo:
+**The closed cycle with a real model (W1).** Real key registered ON THE SCREEN, agent
+created BY FORM, complete shift in 6.7s — and the AI chose alone
+`crm_list_pipelines` and `crm_list_leads`. Step by step:
 
 - `evidence/ia-360-w1/w1-ia-01-credencial.png`
 - `evidence/ia-360-w1/w1-ia-02-credencial-validada.png`
@@ -1702,9 +1702,9 @@ criado PELO FORMULÁRIO, turno completo em 6,7s — e a IA escolheu sozinha
 - `evidence/ia-360-w1/w1-uso-01-tela.png`
 - `evidence/ia-360-w1/w1-uso-02-periodo-vazio.png`
 
-**As sete telas do épico que não tinham cobertura nenhuma**, abertas com login real e
-MFA: todas com conteúdo, nenhuma com erro de console. Tela sadia provada também é
-resultado — e até então ninguém as tinha aberto.
+**The seven screens of the epic that had no coverage at all**, opened with real login and
+MFA: all with content, none with console error. Proven sound screen is also
+result — and until then no one had opened them.
 
 - `evidence/ia-360-w5/tela-acervo-de-conhecimento.png`
 - `evidence/ia-360-w5/tela-caixa-do-humano.png`
@@ -1714,7 +1714,7 @@ resultado — e até então ninguém as tinha aberto.
 - `evidence/ia-360-w5/tela-memoria-da-organizacao.png`
 - `evidence/ia-360-w5/tela-roteadores.png`
 
-**Outras provas desta rodada:**
+**Other tests from this round:**
 
 - `evidence/README.md`
 - `evidence/canais/README.md`
@@ -1823,13 +1823,13 @@ resultado — e até então ninguém as tinha aberto.
 ---
 
 
-### A tela inteira em português, não só o bloco de capacidades (W1)
+### The entire screen in Portuguese, not just the capabilities block (W1)
 
-O pilar 3 tinha sido aplicado NUM BLOCO: o quadro de capacidades falava com o dono da
-clínica e o resto da mesma tela falava com engenheiro. Corrigido em três telas — e dois
-dos itens não eram tradução, eram **promessa falsa**: o card de orçamento dizia
-"pausa ao 100%" de um teto que não existia, e as validações acusavam "Nome obrigatório"
-antes de a pessoa digitar.
+Pillar 3 had been applied IN ONE BLOCK: the capabilities board spoke to the owner of the
+clinic and the rest of the same screen spoke to an engineer. Fixed on three screens — and two
+of the items were not a translation, they were **false promise**: the budget card said
+"pause at 100%" of a ceiling that did not exist, and the validations indicated "Name required"
+before the person types.
 
 - `evidence/README.md`
 - `evidence/canais/README.md`
@@ -1877,466 +1877,466 @@ antes de a pessoa digitar.
 
 ---
 
-## Regras de método que este épico produziu
+## Rules of method this epic produced
 
-Extraídas de erros cometidos aqui, não de teoria. Cada uma tem o caso que a originou.
+Extracted from mistakes made here, not from theory. Each one has the case that gave rise to it.
 
-### 1. O teste que sustenta uma afirmação sobre um SHA roda DEPOIS da última edição que entra nele
+### 1. The test that supports an assertion about a SHA runs AFTER the last edit that goes into it
 
-**Origem: MaestroConexoes (W4), apurando o próprio número.** Ele reportou `2014 testes verdes` para
-um commit em que o gate `evidencia-citada` deveria ter reprovado. Foi medir: restaurou o handoff
-daquele SHA no disco e rodou o gate isolado — **reprova**. A causa não era o gate. Era a **ordem**:
-ele rodou a suíte, *depois* escreveu a seção do handoff com as citações, e commitou as duas coisas
-juntas.
+**Source: MaestroConexoes (W4), checking his own number.** He reported `2014 testes verdes` to
+a commit where gate `evidencia-citada` should have failed. Went to measure: restored the handoff
+of that SHA on the disk and ran the isolated gate — **fail**. The cause was not the gate. It was the **order**:
+he ran the suite, *then* wrote the handoff section with the quotes, and committed both things
+together.
 
-> O número não era falso. Ele **não descrevia o commit ao qual foi atribuído.**
+> The number was not fake. It **did not describe the commit it was assigned to.**
 
-É o mesmo defeito que me pegou antes por outro caminho — reportei `1948 testes` de uma rodada
-durante a qual eu havia sabotado um arquivo. Lá havia sabotagem; aqui não havia nada de anômalo,
-só a sequência natural de trabalhar: medir, escrever o registro, commitar tudo. Por isso é mais
-perigoso.
+It's the same defect that got me before by another route — I reported `1948 testes` from one round
+during which I had sabotaged a file. There was sabotage there; There was nothing anomalous here,
+just the natural sequence of working: measuring, writing the record, committing everything. That's why it's more
+dangerous.
 
-### 2. "Quem criou" e "quem tocou por último" são réguas diferentes
+### 2. "Who created" and "who played last" are different rulers
 
-**Origem: eu errei, ele corrigiu.** Atribuí o gate `evidencia-citada` ao épico de growth
-(`ce93ab0`) usando `git log --oneline -1`, que devolve o **último** commit. Ele usou
-`git log --diff-filter=A`, que devolve o de **criação**: `49a3cb0`, épico CRM VIVO, 24/07 — e
-`ce93ab0` foi o último de **sete** retoques, com +8/−2 linhas.
+**Origin: I made a mistake, he corrected it.** I assigned the gate `evidencia-citada` to the growth epic
+(`ce93ab0`) using `git log --oneline -1`, which returns the **last** commit. He used
+`git log --diff-filter=A`, which returns the **creation**: `49a3cb0`, epic CRM VIVO, 07/24 — and
+`ce93ab0` was the last of **seven** touches, with +8/−2 lines.
 
-Eu estava certo no essencial (não era gate meu, era do repo) e errado na origem. Como ele mesmo
-observou: escrever growth como origem mandaria o próximo procurar no épico errado do mesmo jeito.
+I was right in essence (it wasn't my gate, it was the repo's) and wrong in the origin. Like himself
+observou: writing growth as an origin would send the next person looking for the wrong epic in the same way.
 
-### 3. Instrumento cego devolve resultado plausível
+### 3. Blind instrument returns plausible result
 
-Quatro instâncias minhas neste épico: `grep -c` sobre log filtrado devolvendo `0` (lido como
-"nenhum erro"); contagem de `ERROR` misturando três fases do log; `grep -c` de controle saindo com
-código 1 e quebrando a cadeia `&&` antes do teste rodar; `find` com precedência de `-o` errada
-listando arquivo legítimo como resíduo. Em todas, o número era plausível.
+Four instances of me in this epic: `grep -c` over filtered log returning `0` (read as
+"no error"); counting `ERROR` mixing three log phases; `grep -c` of control leaving with
+code 1 and breaking the chain `&&` before the test runs; `find` with wrong precedence of `-o`
+listing legitimate file as residue. In all cases, the number was plausible.
 
-A defesa que funcionou foi **controle positivo**: confirmar que a sabotagem está no disco antes de
-rodar, e saber o piso esperado antes de medir (o Arquiteto deu "espere ~112" antes da minha
-contagem).
+The defense that worked was **positive control**: confirm that the sabotage is on the disk before
+run, and know the expected floor before measuring (the Architect said "expect ~112" before my
+count).
 
-### 4. Extensão errada faz o gate morrer parecendo vivo
+### 4. Wrong extension makes the gate die looking alive
 
-**Origem: erro meu, achado pela W3.** Deixei um `tests/unit/gate.ts` (não `.test.ts`) dentro do
-worktree dela — entrando em worktree alheio, o que a doutrina proíbe. O vitest **nunca o rodaria**,
-e o arquivo tinha cabeçalho "GATE DO PILAR 1". Commitado, seria rede de segurança de mentira desde
-o primeiro dia.
+**Origin: my error, found by W3.** I left a `tests/unit/gate.ts` (not `.test.ts`) inside the
+her worktree — entering someone else's worktree, which the doctrine prohibits. vitest would **never run it**,
+and the file had the header "PILAR 1 GATE". Committed, it would be a lie safety net since
+the first day.
 
 ---
 
-## Atritos de coordenação (e como foram resolvidos)
+## Coordination frictions (and how they were resolved)
 
-Três colisões que só existem porque cinco frentes trabalham ao mesmo tempo. Ficam registradas
-porque a próxima pessoa que orquestrar isto vai encontrá-las de novo.
+Three collisions that only exist because five fronts work at the same time. They are registered
+because the next person who orchestrates this will find them again.
 
-| # | Colisão | Resolução |
+| # | Collision | Resolution |
 |---|---|---|
-| C1 | As quatro waves escreveriam no mesmo `HANDOFF-ia-360.md` | Cada uma escreve `HANDOFF-ia-360-W<N>.md`; o Maestro consolida. **Avisado tarde demais para a W3**, que já havia escrito no arquivo comum — merge dela precisa de resolução manual |
-| C2 | **Números de migration colidindo.** Último na `main` é `0099`; W1 e W3 escolheram `0100` **as duas**, W4 pegou `0101`, e W2 pegou `0102` com timestamp mais antigo que todas — o número ficava fora da ordem em que o `psql` aplica | Maestro realocou por ordem de timestamp: **W2→0100, W1→0101, W3→0102, W4→0103** |
-| C3 | Quatro waves acrescentando bloco no fim do mesmo `supabase/baseline.sql` | Conflito garantido no merge. Regra dada a todas: **manter os dois blocos**, nunca escolher um lado — escolher apaga a mudança de schema da outra wave e o clone self-host nunca a recebe |
-| C4 | **Cinco waves rodando E2E ao mesmo tempo.** Porta se resolve com `E2E_PORT`, mas o **banco é compartilhado**: o próprio `playwright.config.ts` registra que os specs usam a mesma organização, os mesmos usuários e o mesmo banco, e que rodar em paralelo produziu 10 a 15 falhas de interferência que sumiam quando o spec rodava isolado | **Fase de E2E serializada pelo Maestro.** Cada wave pede a vez e espera liberação; portas alocadas (W1 3011, W2 3012, W3 3013, W4 3014). O estrago de ignorar isto não seria perder tempo, seria **vermelho falso** — que ninguém interpreta e que na prática desliga o gate |
+| C1 | The four waves would write in the same `HANDOFF-ia-360.md` | Each one writes `HANDOFF-ia-360-W<N>.md`; the Maestro consolidates. **Notified too late to W3**, which had already written to the common file — merge needs manual resolution |
+| C2 | **Migration numbers colliding.** Last in `main` is `0099`; W1 and W3 chose `0100` **both**, W4 picked `0101`, and W2 picked `0102` with a timestamp older than all — the number was out of the order in which `psql` applies | Maestro relocated in timestamp order: **W2→0100, W1→0101, W3→0102, W4→0103** |
+| C3 | Four waves adding block at the end of the same `supabase/baseline.sql` | Guaranteed conflict in the merge. Rule given to all: **keep both blocks**, never choose a side — choosing erases the schema change of the other wave and the self-host clone never receives it |
+| C4 | **Five waves running E2E at the same time.** Port is resolved with `E2E_PORT`, but the **bank is shared**: `playwright.config.ts` itself records that the specs use the same organization, the same users and the same bank, and that running in parallel produced 10 to 15 interference failures that disappeared when the spec ran isolated | **E2E phase serialized by Maestro.** Each wave asks for a turn and waits for release; allocated ports (W1 3011, W2 3012, W3 3013, W4 3014). The damage of ignoring this would not be wasting time, it would be **false red** — which no one interprets and which in practice turns off the gate |
 
-| C5 | **Conflito que pede combinação, não escolha.** W2 tirou `reter` da lista `PACOTES_VAZIOS_CONHECIDOS`; a W5 tirou `evoluir`. O git vai conflitar naquela linha e **os dois lados estão errados** | Resolução correta é a lista **vazia** — ambos os pacotes foram preenchidos. É o conflito mais perigoso que existe: o git mostra dois lados plausíveis, escolher um compila, os testes do lado escolhido passam, e o trabalho do outro **some sem erro nenhum**. A segunda guarda do mesmo arquivo (`dívida declarada não esconde pacote já preenchido`) acusa se a escolha for errada |
+| C5 | **Conflict that requires combination, not choice.** W2 removed `reter` from the list `PACOTES_VAZIOS_CONHECIDOS`; W5 got `evoluir`. Git will conflict on that line and **both sides are wrong** | Correct resolution is **empty** list — both packages are populated. It's the most dangerous conflict there is: git shows two plausible sides, choosing one compiles, the tests on the chosen side pass, and the work on the other **disappears without any error**. The second guard of the same file (`dívida declarada não esconde pacote já preenchido`) accuses if the choice is wrong |
 
-### Regra da prova em tela (vale para todas)
+### On-screen test rule (applies to everyone)
 
-**Escrever o spec não é prova.** Só conta E2E **executado**, com a saída real do Playwright e
-evidência visual salva. Item do plano não fecha sem isso — é o DoD 12 do `CLAUDE.md` e o critério
-de aceite declarado em cada item `IA360-W*`.
+**Writing the spec is not proof.** Only counts **executed** E2E, with the actual output of Playwright and
+visual evidence saved. Plan item does not close without this — it is `CLAUDE.md`'s DoD 12 and the criteria
+of acceptance declared in each item `IA360-W*`.
 
-Estado em `57384a0`: **nenhuma wave executou E2E ainda.** W3 e W4 têm spec escrito e não
-commitado; W1, W2 e W5 não têm spec.
+Status at `57384a0`: **no wave has performed E2E yet.** W3 and W4 have spec written and no
+committed; W1, W2 and W5 have no spec.
 
-**Numeração de bugs:** cada wave numerou a partir de `BUG-01` no próprio arquivo, então há colisão
-entre elas. A numeração canônica é a desta seção; a origem de cada um está declarada.
+**Bug numbering:** each wave numbered from `BUG-01` in the file itself, so there is collision
+between them. The canonical numbering is that of this section; the origin of each one is declared.
 
 ---
 
-## Medições em aberto
+## Open measurements
 
-### O invariante vermelho da W4 — controle rodado, caso NÃO fechado
+### The red invariant of W4 — control rotated, if NOT closed
 
-A W4 reportou `tests/invariants/followup-turn-bridge.test.ts` falhando na suíte completa
-(`expected 2 to be 1` em `tick2.advanced`) e passando isolado no mesmo SHA, atribuindo a
-interferência de estado entre invariantes — declarando explicitamente que era hipótese.
+W4 reported `tests/invariants/followup-turn-bridge.test.ts` failing the full suite
+(`expected 2 to be 1` in `tick2.advanced`) and passing isolated in the same SHA, assigning the
+state interference between invariants — explicitly stating that it was hypothesis.
 
-**Controle rodado pelo Maestro** em `5e8a547`, base, árvore limpa, `TEST_DB_PORT=54391`:
-`62 arquivos, 413 passed | 1 skipped, exit 0`. O invariante **não falhou**.
+**Control run by Maestro** at `5e8a547`, base, clean tree, `TEST_DB_PORT=54391`:
+`62 arquivos, 413 passed | 1 skipped, exit 0`. The invariant **did not fail**.
 
-**O que o controle decide:** derruba a hipótese de defeito determinístico pré-existente na base.
+**What the control decides:** overturns the hypothesis of a pre-existing deterministic defect in the base.
 
-> ⚠️ **REABERTO — minha conclusão de "pré-existente" NÃO se sustenta.** A W3 mediu depois, com
-> mais amostras e teste identificado: **base verde em 11 corridas**, branch dela **6 falhas em 8**.
-> Com n=11 na base, a hipótese de defeito do tronco cai para `followup-reactivity`
-> especificamente. Meu 1-em-4 foi de **teste desconhecido** (perdi o nome no filtro), então
-> provavelmente era outro. Régua dela: identificada e n=11. Régua minha: anônima e n=4. A dela
-> vence, e eu havia usado a minha para dizer à W4 que estava inocentada — o que era mais do que o
-> dado sustentava.
+> ⚠️ **REOPENED — my "pre-existing" conclusion does NOT hold up.** W3 measured it later, with
+> more samples and test identified: **green base in 11 runs**, her branch **6 failures in 8**.
+> With n=11 at the base, the trunk defect hypothesis drops to `followup-reactivity`
+> specifically. My 1-in-4 was from **unknown test** (I lost the name in the filter), so
+> it was probably someone else. Her ruler: identified and n=11. My ruler: anonymous and n=4. Hers
+> wins, and I had used mine to tell W4 that I was innocent — which was more than the
+> data maintained.
 >
-> O que sobrevive: o **mecanismo dos dois relógios** achado pela W2 (`node-handlers.ts:201` usa
-> `clock()` do processo, `baseline:6497` compara com `now()` do banco) continua sendo a explicação
-> de por que esses testes são sensíveis. O que muda é o **gatilho**: não é o tronco sozinho, há
-> algo nas branches que o dispara. A W3 diz que o gatilho é do lado dela e que não conseguiu
-> isolá-lo — e declarou que 3 corridas verdes no SHA final **não fecham o assunto**.
+> What survives: the **two clock mechanism** found by W2 (`node-handlers.ts:201` uses
+> the process `clock()`, while `baseline:6497` compares with database `now()`) remains the explanation
+> de why these tests are sensitive. What changes is the **trigger**: it is not the trunk alone, there is
+> something in the branches that triggers it. W3 says that the trigger is on her side and that she was unable to
+> isolate him — and declared that 3 green runs in the final SHA **does not close the matter**.
 
-**~~FECHADO — o flaky é pré-existente na base.~~** Caracterização por repetição, mesma base
-`5e8a547`, árvore limpa, portas `54401/54402/54403`:
+**~~CLOSED — flaky is pre-existing in the base.~~** Characterization by repetition, same base
+`5e8a547`, clean tree, ports `54401/54402/54403`:
 
 | Rodada | Resultado |
 |---|---|
-| controle inicial | `413 passed \| 1 skipped` |
+| initial control | `413 passed \| 1 skipped` |
 | 1 | `413 passed \| 1 skipped` |
 | 2 | **`1 failed \| 412 passed \| 1 skipped`** |
 | 3 | `413 passed \| 1 skipped` |
 
-**1 vermelho em 4 rodadas da base, sem nenhuma mudança de wave.** O fenômeno existe no tronco —
-a W4 não o introduziu, e a W2 (dona do domínio de follow-up) também não, já que a base não tem
-mudança de nenhuma das duas.
+**1 red in 4 base rounds, without any wave changes.** The phenomenon exists in the trunk —
+W4 didn't introduce it, and W2 (owner of the follow-up domain) didn't either, since the base doesn't have
+change of neither.
 
-**Limitação da minha medição, declarada:** filtrei o output pela linha de sumário e **perdi o nome
-do teste** que falhou na rodada 2. Sei que 1 falhou; **não** sei se foi um dos dois de follow-up que
-a W4 viu. Para saber, é preciso repetir capturando a saída inteira — e com taxa observada de ~25%,
-são várias rodadas.
+**Limitation of my measurement, stated:** I filtered the output by the summary line and **lost the name
+from the test** that failed in round 2. I know that 1 failed; **I don't** know if it was one of the two follow-ups that
+W4 saw it. To find out, you need to repeat capturing the entire output — and with an observed rate of ~25%,
+there are several rounds.
 
-**Comparação que NÃO dá para fazer:** base 1/4 contra W4 2/2 parece diferença, mas com esse número
-de amostras não distingue nada. O que está estabelecido é a existência na base, não a taxa.
+**Comparison that CANNOT be made:** base 1/4 versus W4 2/2 seems like a difference, but with that number
+of samples does not distinguish anything. What is established is the existence on the basis, not the rate.
 
-**O que o controle inicial NÃO decidia:** um run verde não refuta flaky. Se o fenômeno é interferência de
-estado, ele é não-determinístico por definição — uma foto verde na base contra uma foto vermelha na
-W4 não distingue *causado pela W4* de *flaky que calhou de cair naquela rodada*. Fica em aberto
-até a segunda rodada da W4; se repetir no mesmo ponto, o próximo passo é rodar o invariante isolado
-~5× em cada branch.
+**What initial control did NOT decide:** a green run does not refute flaky. If the phenomenon is interference from
+state, it is nondeterministic by definition — a green photo at the base versus a red photo at the bottom.
+W4 does not distinguish *caused by W4* from *flaky that happened to fall that round*. It remains open
+until the second round of W4; if it repeats at the same point, the next step is to run the isolated invariant
+~5× on each branch.
 
-**Ruído descartado:** o `ERROR: duplicate key ... uniq_system_update_runs_dispatched` que aparecia
-no log da W4 também aparece **na base com a suíte verde** — é algum teste exercitando conflito, não
-sintoma.
+**Discarded noise:** the `ERROR: duplicate key ... uniq_system_update_runs_dispatched` that appeared
+in the W4 log it also appears **in the base with the green suite** — it is some test exercising conflict, not
+symptom.
 
-**Correção de método (minha).** Levantei como alternativa que duas waves rodando `test:db`
-concorrentes estivessem no mesmo banco, porque `followup-turn-bridge` é o domínio da W2. A hipótese
-tinha **dois** defeitos, não um:
+**Method correction (mine).** I raised as an alternative that two waves running `test:db`
+competing runs used the same database, because `followup-turn-bridge` belongs to W2. The hypothesis
+had **two** defects, not one:
 
-1. `scripts/test-db.sh` tem `set -euo pipefail` e container com nome único por PID — se a porta
-   estiver ocupada o `docker run` falha e o script morre; a segunda wave não lê o banco da primeira.
-2. Pior: o worktree da W4 está em **outra branch** e não contém nenhuma mudança de follow-up da W2.
-   Ela nunca poderia afetá-lo.
+1. `scripts/test-db.sh` has `set -euo pipefail` and a container with a unique name per PID — if the port
+   is occupied, `docker run` fails and the script stops; the second wave does not read the first wave's database.
+2. Worse: the W4 worktree is in **another branch** and does not contain any follow-up changes from W2.
+   She could never affect him.
 
-Registrado porque era a explicação **mais interessante** das duas, e a interessante é justamente a
-que passa sem ser medida — teria desviado o trabalho da W4 para caçar um fantasma, vestida de
-achado de maestro.
+Registered because it was the **more interesting** explanation of the two, and the interesting one is precisely the
+that passes without being measured — would have diverted W4's work to hunt a ghost, dressed as
+maestro find.
 
 ---
 
-### O `update.sh` cospe 307 erros no terminal de quem atualiza um clone
+### `update.sh` spits out 307 errors on the terminal of anyone updating a clone
 
-**Achado pela W1**, executando o baseline. **Diagnóstico dela corrigido pelo Maestro**, e a
-correção muda a ação.
+**Found by W1**, running the baseline. **Her diagnosis corrected by Maestro**, and the
+correction changes the action.
 
-Ela atribuiu a um `create index` sem `if not exists` **no apêndice**
-(`idx_crm_leads_org_expected_close_overdue`) e sugeriu um forward-fix de uma linha. Medido: o
-índice está na **linha 2410** e o apêndice começa na **3987** — é do **dump**, e tem 111 irmãos.
+She assigned it to a `create index` without `if not exists` **in the appendix**
+(`idx_crm_leads_org_expected_close_overdue`) and suggested a one-line forward-fix. Measured:
+index is on **line 2410** and the appendix starts at **3987** — it's from **dump**, and has 111 siblings.
 
-> **Refinamento do Arquiteto, aceito e remedido.** Eu havia escrito que "nenhum `create` do dump
-> tem `if not exists`". Impreciso: no dump, as **38 tabelas TÊM** guarda; quem não tem são os
-> **índices**. Contagem: 95 `CREATE INDEX` + 17 `CREATE UNIQUE INDEX` = **112 sem guarda**.
+> **Architect's Refinement, accepted and remediated.** I had written that "no dump `create`
+> has `if not exists`". Inaccurate: in the dump, the **38 tables HAVE** guard; those who don't are the
+> **indexes**. Count: 95 `CREATE INDEX` + 17 `CREATE UNIQUE INDEX` = **112 no guard**.
 >
-> Minha primeira contagem deu 95 e a dele 112 — **discordância de régua, não de fato**: eu
-> filtrava só `^create index` e deixava os `unique` de fora. Confrontar o total foi o que expôs a
-> diferença. O piso esperado de `ERROR` no update vem desses 112, então uma captura que devolvesse
-> muito abaixo disso seria sinal de instrumento cego, não de problema pequeno. É por isso que o `update.sh` roda sem `ON_ERROR_STOP`: é desenho, não descuido. O
-forward-fix de uma linha faria o erro daquela linha sumir e levaria o próximo a concluir que
+> My first count was 95 and his was 112 — **ruler disagreement, not in fact**: me
+> filtered only `^create index` and left `unique` out. Comparing the total was what exposed the
+> difference. The expected floor of `ERROR` in the update comes from these 112, so a capture that would return
+> much below that would be a sign of a dull instrument, not a small problem. That's why `update.sh` runs without `ON_ERROR_STOP`: it's design, not carelessness. THE
+forward-fix of a line would make the error in that line disappear and lead the next one to conclude that
 resolveu.
 
-**Dimensionado** em `5e8a547`, `TEST_DB_PORT=54410`, contando por fase do log:
+**Scaled** in `5e8a547`, `TEST_DB_PORT=54410`, counting per log phase:
 
-| Fase | `ERROR:` |
+| Phase | `ERROR:` |
 |---|---|
-| INSTALL (banco novo, `ON_ERROR_STOP=1`) | **0** |
-| UPDATE (re-aplicar em banco existente) | **307** |
-| suíte de invariantes | 28 (testes exercitando RLS/CHECK — não são falha) |
+| INSTALL (new database, `ON_ERROR_STOP=1`) | **0** |
+| UPDATE (reapply to an existing database) | **307** |
+| suite of invariants | 28 (tests exercising RLS/CHECK — not failure) |
 
-O `update` **termina verde** — funciona. Mas quem atualiza um clone vê 307 linhas vermelhas
-passarem. Pela doutrina de que a instalação é o produto, isso é primeira impressão ruim de um
-caminho que está tecnicamente correto.
+`update` **ends green** — works. But whoever updates a clone sees 307 red lines
+pass. By the doctrine that the installation is the product, this is a bad first impression of a
+path that is technically correct.
 
-**Não corrigido neste épico:** consertar de verdade é mudar como o kit gera ou consome o baseline
-(dump idempotente, ou o `update.sh` filtrar os erros esperados e falhar alto nos inesperados) —
-maior que uma linha e maior que este épico. Item próprio.
+**Not fixed in this epic:** really fixing it is changing how the kit generates or consumes the baseline
+(idempotent dump, or `update.sh` filters out expected errors and fails loudly on unexpected ones) —
+bigger than a line and bigger than this epic. Own item.
 
-**Nota de método:** a primeira contagem que fiz deu `0` porque o log estava filtrado pela linha de
-sumário e as linhas do install nem tinham sido salvas — zero por instrumento cego, não por
-ausência. A segunda deu `335` misturando as fases, e 28 daqueles eram testes exercitando políticas,
-não defeito. O número que vale é o de dentro da fase.
+**Method note:** the first count I did was `0` because the log was filtered by the line
+summary and the install lines hadn't even been saved — zero due to a blunt instrument, not due to
+absence. The second gave `335` mixing the phases, and 28 of those were tests exercising policies,
+not defect. The number that counts is the one within the phase.
 
-### Migrations: sem duplicata, fora de ordem, e aceito assim
+### Migrations: no duplicate, out of order, and accepted as such
 
-A alocação que dei (W2→0100, W1→0101, W3→0102, W4→0103) **não** foi a que valeu: um hook do repo
-acusou colisão e as waves se auto-organizaram antes da minha mensagem chegar. Estado final:
+The allocation I gave (W2→0100, W1→0101, W3→0102, W4→0103) was **not** the one that counted: a hook from the repo
+it collided and the waves self-organized before my message arrived. End state:
 
-| Wave | Arquivo | Ordem de aplicação (timestamp) |
+| Wave | Archive | Application order (timestamp) |
 |---|---|---|
-| W2 | `20260804180000_0102_...` | 1º |
-| W3 | `20260804200000_0100_...` | 2º |
-| W4 | `20260804210000_0101_...` | 3º |
-| W1 | `20260804220000_0103_...` | 4º |
+| W2 | `20260804180000_0102_...` | 1st |
+| W3 | `20260804200000_0100_...` | 2nd |
+| W4 | `20260804210000_0101_...` | 3rd |
+| W1 | `20260804220000_0103_...` | 4th |
 
-**Sem duplicata** — que é o que de fato quebra. O número não acompanha a ordem de aplicação, o que
-é cosmético (o runner aplica por nome de arquivo) e confunde só a leitura do MANIFEST. **Decisão:
-aceitar.** Renomear em quatro branches, duas já fechadas e com merges pela frente, é risco real por
-ganho estético.
+**No duplicate** — which is what actually breaks it. The number does not follow the order of application, which
+It is cosmetic (the runner applies it by file name) and only confuses the reading of the MANIFEST. **Decision:
+accept.** Renaming in four branches, two already closed and with merges ahead, is a real risk for
+aesthetic gain.
 
 ---
 
-## Bugs encontrados e corrigidos
+## Bugs found and fixed
 
-Formato de cada entrada: onde foi achado (SHA + por quem + executando o quê), o **sintoma
-observado** (não a hipótese), a causa raiz provada, a correção com SHA, e a prova de que o teste
-reprova antes e passa depois.
+Format of each entry: where it was found (SHA + by whom + executing what), the **symptom
+observed** (not the hypothesis), the root cause proven, the fix with SHA, and the proof that the test
+fail first and pass later.
 
-### BUG-02 — capacidade de escrita inalcançável pelo agente, falhando calado · CORRIGIDO
+### BUG-02 — writing capacity unreachable by the agent, failing silently · FIXED
 
-- **Achado em** `99cd0fc` por **MaestroConexoes** (W4), montando o catálogo de operação.
-- **Confirmado** por remedição independente do Maestro antes de aceitar.
-- **Pré-existente na `main`** — não veio deste épico.
+- **Found in** `99cd0fc` by **MaestroConexoes** (W4), assembling the operation catalogue.
+- **Confirmed** by independent remeasurement by Maestro before acceptance.
+- **Pre-existing in `main`** — did not come from this epic.
 
-**Sintoma observado.** `crm_create_lead`, `crm_update_lead`, `crm_move_lead_stage` e
-`crm_send_whatsapp_message` declaram `requiresRole: "manager"`. O agente publicado recebe papel
-`agent`, literal e fixo, nos dois caminhos que montam o contexto MCP
-(`lib/ai/runtime/agent.ts:341-366` e `lib/agent-engine/edge/crm/mcp-tools.ts:68`).
-`ROLE_RANK.agent` (2) `< ROLE_RANK.manager` (3), então `ensureRole` lança 403 — e
-`wrapMcpTool` devolve `{ error }` **ao modelo** em vez de estourar. O modelo lê o erro, segue
-conversando, e **nada aparece na tela do humano** dizendo que a capacidade que ele ligou não
-existe na prática.
+**Symptom observed.** `crm_create_lead`, `crm_update_lead`, `crm_move_lead_stage` and
+`crm_send_whatsapp_message` declare `requiresRole: "manager"`. Published agent receives paper
+`agent`, literal and fixed, in the two paths that create the context MCP
+(`lib/ai/runtime/agent.ts:341-366` and `lib/agent-engine/edge/crm/mcp-tools.ts:68`).
+`ROLE_RANK.agent` (2) `< ROLE_RANK.manager` (3), then `ensureRole` throws 403 — and
+`wrapMcpTool` returns `{ error }` **to model** instead of overflowing. The model reads the error, follows
+talking, and **nothing appears on the human's screen** saying that the ability he turned on did not
+exists in practice.
 
-**Causa raiz — divergência, não política de segurança.** As quatro rotas HTTP equivalentes exigem
-`agent`, todas:
+**Root cause — divergence, not security policy.** The four equivalent HTTP routes require
+`agent`, all:
 
-| Rota | Papel exigido |
+| Route | Paper Required |
 |---|---|
 | `app/api/v1/leads/route.ts` | `agent` |
 | `app/api/v1/leads/[id]/route.ts` | `agent` |
 | `app/api/v1/leads/[id]/move/route.ts` | `agent` |
 | `app/api/v1/messages/route.ts` | `agent` |
 
-Um atendente humano com papel `agent` cria lead, move etapa e manda mensagem pela tela. A IA, com
-o **mesmo papel**, não podia nenhuma delas. É a Decisão 4 do briefing violada em produção: a IA e
-o humano operando por regras diferentes, e o sistema mentindo para um dos dois.
+A human attendant with role `agent` creates a lead, moves steps and sends a message on the screen. AI, with
+the **same role**, none of them could. Is Decision 4 of the briefing violated in production: the AI and
+the human operating by different rules, and the system lying to one of the two.
 
-**Correção** (`bddeeb6`): `requiresRole` alinhado para `agent` nas quatro
-(`lib/mcp/tools/leads.ts`, `lib/mcp/tools/messages.ts`) — restaura a paridade que o produto já
-pratica, não afrouxa nada. E o silêncio, que era a parte pior: recusa por papel **não é erro de
-execução, é defeito de configuração**; `lib/ai/runtime/tools.ts` passa a emitir `logger.error`
-próprio para `McpAuthError` antes de devolver ao modelo.
+**Correction** (`bddeeb6`): `requiresRole` aligned to `agent` on all four
+(`lib/mcp/tools/leads.ts`, `lib/mcp/tools/messages.ts`) — restores the parity that the product already
+Practice, don't loosen anything. And the silence, which was the worst part: refusal for paper **is not a mistake
+execution, it is a configuration defect**; `lib/ai/runtime/tools.ts` starts emitting `logger.error`
+to `McpAuthError` before returning to the model.
 
-**Prova.** `tests/unit/capacidade-alcancavel-pelo-agente.test.ts` (escrito na W4, trazido para a
-base, lista de dívidas esvaziada). Sabotado com `crm_create_lead` de volta em `manager`:
-`1 failed | 2 passed`. Revertido: `3 passed`.
+**Proof.** `tests/unit/capacidade-alcancavel-pelo-agente.test.ts` (written on W4, brought to the
+base, debt list emptied). Sabotaged with `crm_create_lead` back in `manager`:
+`1 failed | 2 passed`. Reversed: `3 passed`.
 
-### BUG-01 — a IA agia e a timeline não registrava · CORRIGIDO
+### BUG-01 — the AI acted and the timeline did not register · FIXED
 
-- **Achado em** `99cd0fc` por **MaestroConexoes** (W4). Confirmado por remedição independente.
-- **Pré-existente na `main`.**
+- **Found in** `99cd0fc` by **MaestroConexoes** (W4). Confirmed by independent remeasurement.
+- **Pre-existing at `main`.**
 
-**Sintoma observado.** `crm_lead_activities.actor_agent_id` tem FK para `ai_agents(id)`
-(`supabase/baseline.sql:7293`) e `lib/leads/activity-emitter.ts:131` deriva a autoria de
-`actor.id`. O runtime nativo passava `run.id` — que não existe em `ai_agents`. Toda atividade
-emitida por ele quebrava com `23503` e **falhava baixo, em silêncio**.
+**Symptom observed.** `crm_lead_activities.actor_agent_id` has FK for `ai_agents(id)`
+(`supabase/baseline.sql:7293`) and `lib/leads/activity-emitter.ts:131` derive their authorship from
+`actor.id`. The native runtime passed `run.id` — which does not exist in `ai_agents`. All activity
+emitted by him broke with `23503` and **failed low, silently**.
 
-**Causa raiz.** Dois caminhos discordando sobre o que `actor.id` significa: o harness sempre usou
-o id do **agente** (`mcp-tools.ts:68`), o runtime nativo usava o id do **run**.
+**Root cause.** Two paths disagreeing on what `actor.id` means: the harness has always used
+the **agent** id (`mcp-tools.ts:68`), the native runtime used the **run** id.
 
-**Correção** (`bddeeb6`): `lib/ai/runtime/agent.ts` passa `run.agent_id`.
+**Correction** (`bddeeb6`): `lib/ai/runtime/agent.ts` passes `run.agent_id`.
 
-> ⚠️ **ESTA CORREÇÃO FOI SUPERADA — não a use como referência.** A W2 achou o mesmo defeito de
-> forma independente e resolveu melhor: em vez de trocar o campo, **separou** `id` (correlação de
-> audit, varia por runtime) de `agent_id` (a linha em `ai_agents`, a única que pode ir para uma
-> coluna com FK), tocando também `lib/api/handlers/types.ts`, `lib/leads/activity-emitter.ts` e o
+> ⚠️ **THIS FIX HAS BEEN OUTSTANDING — do not use it as a reference.** W2 found the same bug
+> independent way and solved it better: instead of changing the field, **separated** `id` (correlation of
+> audit, varies by runtime) from `agent_id` (the line at `ai_agents`, the only one that can go to a
+> column with FK), also playing `lib/api/handlers/types.ts`, `lib/leads/activity-emitter.ts` and the
 > harness.
 >
-> A minha perde por três razões, medidas no diff dela:
-> 1. quebra a correlação do run no audit — `metadata.actor_id` passaria a ser o agente;
-> 2. **conserta 1 dos 3 produtores de `actor.id`.** Existem três, e eu só tinha visto dois: o
->    runtime nativo põe o id do run, o token MCP externo põe o run do escopo `agent_run:` ou o id
->    do próprio token, e o envio do motor chega a pôr a string literal `'agent-engine'`. Meu
->    conserto deixava os dois últimos quebrados — e eu teria declarado o bug resolvido;
-> 3. a dela degrada com segurança: sem `agent_id` a linha entra como sistema e perde a **autoria**;
->    a minha, ao errar, perdia a **linha inteira** na FK.
+> Mine loses for three reasons, measured in her diff:
+> 1. breaks the run correlation in the audit — `metadata.actor_id` would become the agent;
+> 2. **fixes 1 of `actor.id`'s 3 producers.** There are three, and I've only seen two: the
+>  native runtime puts the run id, the external MCP token puts the scope run `agent_run:` or the id
+>  of the token itself, and the engine sending ends up putting the literal string `'agent-engine'`. Mine
+>  fix left the last two broken — and I would have declared the bug resolved;
+> 3. hers degrades safely: without `agent_id` the line enters as a system and loses **authorship**;
+>  mine, when I made a mistake, I lost the **entire line** in the FK.
 >
-> **Resolução do conflito em `lib/ai/runtime/agent.ts`: ficar com o lado da W2, inteiro.**
+> **Resolution of the conflict in `lib/ai/runtime/agent.ts`: take the W2 side, in one piece.**
 
-**Medição da base após as duas correções**, em `9fc1cc3` com árvore estável durante toda a
-execução: `pnpm test:unit` → 225 arquivos, 1948 testes, exit 0. `pnpm typecheck` limpo.
+**Measurement of the base after the two corrections**, at `9fc1cc3` with a stable tree throughout the entire period.
+execution: `pnpm test:unit` → 225 files, 1948 tests, exit 0. `pnpm typecheck` clean.
 
-> Nota de método: a primeira medição desta suíte foi **descartada** — eu havia sabotado
-> `lib/mcp/tools/leads.ts` enquanto ela rodava. Número medido contra disco em movimento não vale,
-> mesmo quando o resultado é o mesmo.
+> Method note: the first measurement in this suite was **discarded** — I had sabotaged it
+> `lib/mcp/tools/leads.ts` as she rolled. Number measured against moving disc is not valid,
+> even when the result is the same.
 
-### BUG-03 — "devolver ao atendimento automático" não devolvia nada · CORRIGIDO
+### BUG-03 — "return to automatic service" did not return anything · FIXED
 
-- **Achado em** `99cd0fc` pelo terminal **Maestro** (W3), ao extrair a regra de
-  `POST /api/v1/conversations/[id]/reactivate-bot` para `lib/escalacao/retomada.ts`.
-- **Confirmado** por medição independente do Maestro do épico: `grep` por `force_human` em
-  `lib/`, `app/` e `workers/` devolve **zero** escritas de `false` em toda a base.
-- **Pré-existente na `main`.**
+- **Found in** `99cd0fc` by the **Maestro** terminal (W3), when extracting the
+  `POST /api/v1/conversations/[id]/reactivate-bot` to `lib/escalacao/retomada.ts`.
+- **Confirmed** by independent measurement by the Maestro of the epic: `grep` by `force_human` in
+`lib/`, `app/` and `workers/` returns **zero** writes of `false` throughout the base.
+- **Pre-existing at `main`.**
 
-**Sintoma observado.** A rota respondia `{ reactivated: true }` e o agente continuava mudo para
-sempre.
+**Symptom observed.** The route responded `{ reactivated: true }` and the agent remained silent for
+always.
 
-**Causa raiz.** A passagem para humano liga **três** travas e a rota soltava uma.
-`contacts.force_human = true` não era escrito de volta para `false` em lugar nenhum do repo — e é
-lido pelo worker (`skip("force_human")`), pela guarda `isLeadInHandoff` (NO-OP antes de qualquer
-chamada de modelo) e por `before-send.ts` (`(is_blocked or force_human) as stopped`, que veta todo
+**Root cause.** The transition to human turns on **three** locks and the route released one.
+`contacts.force_human = true` was not written back to `false` anywhere in the repo — and it is
+read by worker (`skip("force_human")`), by guard `isLeadInHandoff` (NO-OP before any
+model call) and by `before-send.ts` (`(is_blocked or force_human) as stopped`, who vetoes all
 envio).
 
-**Correção** (`c0db6aa`): solta o dono pela regra existente, limpa as marcas de passagem e limpa
-`force_human`. **Prova:** invariante contra Postgres real rodando a função de guarda **real**,
-mostrando os dois estados (`true` com só o silêncio limpo, `false` com `force_human` junto).
+**Correction** (`c0db6aa`): releases the owner according to the existing rule, clears the crossing marks and cleans
+`force_human`. **Proof:** invariant against real Postgres running the **real** guard function,
+showing both states (`true` with just the clean silence, `false` with `force_human` together).
 
-### BUG-04 — a volta sumia da linha do tempo do negócio · CORRIGIDO
+### BUG-04 — the lap disappeared from the business timeline · FIXED
 
-Achado pela W3. `crm_lead_activities` tinha `handoff_triggered` e **nenhum** tipo para a volta: na
-timeline o cliente saía para uma pessoa e nunca voltava — meia continuidade, que se lê como
-continuidade. Corrigido com o tipo `handoff_resolved` emitido via constante compartilhada
+Found by W3. `crm_lead_activities` had `handoff_triggered` and **no** type for the return: on
+timeline the client left for one person and never came back — half continuity, which reads as
+continuity. Fixed with type `handoff_resolved` emitted through a shared constant
 (`c0db6aa`).
 
-### BUG-05 — o agente não tinha como registrar nada num chamado · CORRIGIDO
+### BUG-05 — the agent was unable to register anything in a ticket · FIXED
 
-Achado pela W3. O CHECK de `agent_case_events.kind` não tinha valor honesto para "o agente
-registrou o que aconteceu depois"; reusar `lead_provided` ou `human_replied` faria a linha do tempo
-do chamado mentir sobre quem agiu — e é desse registro que sai o resumo entregue ao próximo
-atendente. Corrigido com migration + apêndice no baseline + MANIFEST, incluindo sabotagem do tipo
-"a migration não chegou ao baseline" (`c0db6aa`).
+Found by W3. `agent_case_events.kind`'s CHECK had no honest value for "the agent
+recorded what happened after"; reusing `lead_provided` or `human_replied` would make the timeline
+of the so-called lie about who acted — and it is from this record that the summary given to the next
+attendant. Fixed with migration + appendix in baseline + MANIFEST, including type sabotage
+"the migration did not reach the baseline" (`c0db6aa`).
 
-### BUG-06 — o gate confundia restrição deliberada com acidente · CORRIGIDO
+### BUG-06 — the gate confused deliberate restriction with accident · FIXED
 
-- **Defeito meu (Maestro), introduzido em `bddeeb6`** ao consertar o BUG-02.
-- **Revelado** pela W3, que marcou `crm_resume_ai_attendance` como `manager` de propósito.
+- **My defect (Maestro), introduced in `bddeeb6`** when fixing BUG-02.
+- **Revealed** by W3, who marked `crm_resume_ai_attendance` as `manager` on purpose.
 
-**Sintoma observado.** Rodei o gate de alcançabilidade contra o catálogo da W3 e ele acusou
-`crm_resume_ai_attendance` junto com as dívidas reais — reprovando uma escolha **correta**.
+**Symptom observed.** I turned the reachability gate against the W3 catalog and it accused
+`crm_resume_ai_attendance` along with real debts — disapproving a **correct** choice.
 
-**Causa raiz.** A regra que escrevi ("toda capacidade é alcançável pelo agente") é falsa. Algumas
-**não devem** estar ao alcance dele: `inbound-turn.ts:607` registra a regra dura de que só o
-humano/CRM libera um handoff, e um agente capaz de chamar aquela tool se auto-liberaria do próprio
+**Root cause.** The rule I wrote ("every capability is reachable by the agent") is false. Some
+**should not** be within his reach: `inbound-turn.ts:607` records the hard rule that only the
+human/CRM releases a handoff, and an agent capable of calling that tool would free itself from its own
 handoff.
 
-**Correção** (`5f9dd97`): o catálogo ganhou `apenasHumano`, e o gate passou a caçar só a restrição
-**não declarada** — a que ficou fora do alcance por descuido e falha em silêncio. Entrou junto uma
-segunda asserção contra a combinação pior: tool marcada como operada por pessoa **mas alcançável
-pelo agente**, que diz uma coisa na tela e faz outra.
+**Correction** (`5f9dd97`): the catalog gained `apenasHumano`, and the gate started hunting only the restriction
+**undeclared** — the one that was left out of reach due to carelessness and failure to remain silent. One came in together
+second assertion against the worst combination: tool marked as person operated **but reachable
+by the agent**, who says one thing on the screen and does another.
 
-**Prova:** sabotado nas duas direções — inalcançável sem a marca reprova a primeira asserção; marca
-mentirosa em tool alcançável reprova a segunda. Revertido, 4 verdes.
+**Proof:** sabotaged in both directions — unreachable without the mark disproves the first assertion; brand
+liar in achievable tool disapproves the second. Reversed, 4 green.
 
-**Consequência de produto** (repassada à W1): capacidade `apenasHumano` precisa aparecer diferente
-na tela, e uso zero dela **não** é sinal de capacidade ociosa — é o esperado.
-BUG-01 e BUG-02 acima já saem corrigidos com prova nesta wave. BUG-03 é pré-existente,
-### BUG-04 — a linha do tempo repetia a mesma frase duas vezes (achado OLHANDO, não testando)
-- **Achado em:** `31332c0`, por DevVivo, abrindo o dossiê no navegador — **depois** de a wave
-  estar declarada pronta, com typecheck, 1994 unitários, 421 invariantes e E2E verdes.
-- **Sintoma observado:** o dossiê renderiza o rótulo do tipo e, embaixo, o `reason`. Com o reason
-  começando pela mesma frase, a tela dizia:
+**Product consequence** (passed on to W1): capacity `apenasHumano` needs to appear differently
+on the screen, and zero use of it is **not** a sign of idle capacity — it's expected.
+BUG-01 and BUG-02 above are already corrected with testing in this wave. BUG-03 is pre-existing,
+### BUG-04 — timeline repeated the same phrase twice (found by LOOKING, not testing)
+- **Found at:** `31332c0`, by DevVivo, opening the dossier in the browser — **after** a wave
+  be declared ready, with typecheck, 1994 units, 421 invariants and green E2E.
+- **Observed symptom:** the dossier renders the type label and, underneath, the `reason`. With the reason
+  starting with the same sentence, the screen said:
   `Retorno agendado` / `Retorno agendado — reconfirmar a proposta que o cliente pediu para pensar`.
-  Idem para cancelar e encerrar.
-- **Por que nenhum teste pegou:** as asserções eram sobre o que PRECISA estar no texto
-  (`toContain(motivo)`). Nada dizia o que NÃO pode estar — um `reason` redundante satisfaz
-  `toContain` perfeitamente. O gate media presença, não legibilidade.
-- **Correção:** `motivoLegivel()` em `retorno-crm.ts` (o reason passa a ser só o PORQUÊ, com
-  inicial maiúscula) e `encerramento.ts` passa a dizer `Ganho` / `Perdido — <motivo>`. É o padrão
-  que `stageChangeReason` já seguia: o rótulo nomeia o quê, o reason conta o porquê.
-- **Prova do fix:** bloco novo em `tests/unit/mcp-retencao-tools.test.ts` ("o texto que aparece na
-  linha do tempo") comparando o reason contra `ACTIVITY_LABELS`, e um caso E2E novo que lê o
-  dossiê RENDERIZADO. Sabotado (reason voltando a repetir o rótulo): 2 unitários reprovam.
+  Ditto for canceling and terminating.
+- **Why didn't any test catch on:** the assertions were about what NEEDS to be in the text
+  (`toContain(motivo)`). Nothing said what CANNOT be — a redundant `reason` satisfies
+  `toContain` perfectly. The gate measures presence, not readability.
+- **Correction:** `motivoLegivel()` in `retorno-crm.ts` (the reason becomes just the WHY, with
+  capital letter) and `encerramento.ts` becomes `Ganho` / `Perdido — <motivo>`. It's the standard
+  that `stageChangeReason` already followed: the label names what, the reason tells why.
+- **Proof of the fix:** new block in `tests/unit/mcp-retencao-tools.test.ts` ("the text that appears in the
+  timeline") comparing reason against `ACTIVITY_LABELS`, and a new E2E case that reads the
+  RENDERED dossier. Sabotaged (reason repeating the label): 2 members disapprove.
 
-### BUG-05 — o agente não conseguia usar a própria capacidade (achado com MODELO REAL)
+### BUG-05 — the agent was unable to use its own ability (found with REAL MODEL)
 
-Tudo o que a wave provava até aqui era que a capacidade **funciona quando chamada**: E2E,
-invariante e unitários invocam o handler direto. Nada provava que o agente **encontra**,
-**escolhe** e **monta os argumentos** sozinho — que é o que o dono compra.
+All the wave proved so far was that the capability **works when called**: E2E,
+invariant and unitary invoke the direct handler. Nothing proved that the agent **finds**,
+**chooses** and **assembles the arguments** alone — which is what the owner buys.
 
-`scripts/prova-modelo-escolhe-retorno.ts` roda o turno de verdade (`runAgent`, o mesmo que o botão
-"Testar agente" chama), com modelo e credencial reais. O cenário é uma SITUAÇÃO, nunca uma
-instrução: em nenhum lugar se diz "use a ferramenta de agendar retorno".
+`scripts/prova-modelo-escolhe-retorno.ts` turns the actual shift (`runAgent`, same as the button
+"Test Agent" calls it), with real model and credential. The scenario is a SITUATION, never a
+instruction: nowhere does it say "use the schedule return tool".
 
-> *"Acabei de falar por telefone com o Cliente Retorno E2E. Ele disse que só consegue decidir sobre
-> a proposta daqui a três dias e pediu para a gente procurar ele de novo nesse dia."*
+> *"I just got off the phone with Customer Return E2E. He said he can only decide on
+> the proposal in three days and asked us to look for him again that day."*
 
-**Resultado da primeira rodada: o retorno NÃO foi agendado.** Três defeitos em série, todos
-achados só porque um modelo de verdade estava no comando:
+**First round result: return was NOT scheduled.** Three defects in series, all
+found only because a real model was in charge:
 
-| # | O que o modelo fez | Causa raiz | Correção |
+| # | What the model did | Root cause | Correction |
 |---|---|---|---|
-| a | Chamou `crm_search_contacts` com o nome do cliente e recebeu **zero** para um contato que EXISTE; concluiu "pode ser necessário adicionar o cliente ao CRM" | A busca filtrava `name`, `email`, `phone_number` — **nunca `display_name`**, que é a coluna que a UI mostra e que o WhatsApp preenche (contato de WhatsApp nasce só com ela). Medido nesta instalação: **15 de 33 contatos** têm `display_name` e nenhum `name` | `display_name` entra no `OR`, e o termo passa a ser escapado (`%`, `_`, `,`) — vírgula em nome injetava condição extra. `tests/unit/contatos-busca-por-nome-visivel.test.ts` |
-| b | Mandou `lead_id: "00000000-0000-0000-0000-000000000000"` — o placeholder que o modelo usa para "não tenho este campo" — junto com um `contact_id` **correto**, e eu recusei | A precedência (lead sempre primeiro) deixava o campo-lixo envenenar a chamada boa: eu tinha tudo o que precisava e respondia "confira a capacidade de listar oportunidades" | `resolveAlvoDoRetorno` cai para o cliente quando o `lead_id` **não resolve nada**; com `lead_id` válido a precedência continua valendo (é ela que impede o retorno cair no card errado) |
-| c | Pedido "daqui a três dias", um modelo mandou `2023-10-13` (a data do próprio treino) e outro **se recusou a inventar**: *"qual data e horário exatos devo usar?"*. Nenhum agendou | **O agente não tem relógio.** O runtime nunca diz que instante é agora, e a capacidade exigia data absoluta. A recusa antiga dizia só "já passou" — verdade e inútil: sem o agora, o modelo repetia a MESMA data | (1) toda recusa de data passa a **dizer que horas são**, com os limites da janela em instantes absolutos; (2) `in_hours` — prazo relativo convertido com o relógio do SERVIDOR. O que fica gravado continua absoluto |
+| to | Called `crm_search_contacts` with the customer's name and received **zero** for a contact that EXISTS; concluded "it may be necessary to add the customer to the CRM" | The search filtered `name`, `email`, `phone_number` — **never `display_name`**, which is the column that the UI shows and that WhatsApp fills in (WhatsApp's contact is born with it). Measured in this installation: **15 of 33 contacts** have `display_name` and no `name` | `display_name` enters `OR`, and the term becomes escaped (`%`, `_`, `,`) — a comma in the name injects an extra condition. `tests/unit/contatos-busca-por-nome-visivel.test.ts` |
+| b | He sent `lead_id: "00000000-0000-0000-0000-000000000000"` — the placeholder the template uses for "I don't have this field" — along with a **correct** `contact_id`, and I refused | The precedence (lead always first) let the junk field poison the good call: I had everything I needed and replied "check the ability to list opportunities" | `resolveAlvoDoRetorno` falls to the customer when `lead_id` **doesn't solve anything**; with `lead_id` valid, the precedence continues to be valid (it is what prevents the return from falling on the wrong card) |
+| c | Requested "in three days", one model sent `2023-10-13` (the date of the training itself) and another **refused to invent**: *"what exact date and time should I use?"*. None scheduled | **The agent has no clock.** The runtime never says what time it is now, and the capability required absolute date. The old refusal only said "it has already passed" — true and useless: without the now, the model repeated the SAME date | (1) every refusal of a date starts **saying what time it is**, with the limits of the window in absolute instants; (2) `in_hours` — relative term converted with the SERVER clock. What is recorded remains absolute |
 
-**Uma decisão foi tomada pela medição, contra a intuição.** A primeira versão do `in_hours` deixava
-`promised_at` ganhar quando os dois viessem ("instante explícito é mais específico"). No turno real
-o modelo mandou os dois: `in_hours: 72` (a expressão fiel do combinado) e um `promised_at`
-fabricado a partir da data de criação do contato. Preferir o campo explícito era preferir o palpite
-ao dado. **`in_hours` passou a vencer.**
+**A decision was made by measurement, against intuition.** The first version of `in_hours` left
+`promised_at` win when the two came ("explicit instant is more specific"). In real shift
+the model sent both: `in_hours: 72` (the faithful expression of the deal) and `promised_at`
+manufactured from the contact creation date. Preferring the explicit field was preferring the guess
+to the data. **`in_hours` went on to win.**
 
-**Depois das três correções, mesmo cenário e mesmo modelo** (`gpt-5.6-terra`, credencial real da
-organização, 4 passos): `crm_search_contacts` → `crm_list_followups` → `crm_schedule_followup` →
-`agendado: true`, com `quando = 2026-08-08` (72 h à frente de 2026-08-05). Encerramento do turno:
-*"Retorno agendado para daqui a três dias, sem contato antes."*
+**After the three corrections, same scenario and same model** (`gpt-5.6-terra`, real company credential
+organization, 4 steps): `crm_search_contacts` → `crm_list_followups` → `crm_schedule_followup` →
+`agendado: true`, with `quando = 2026-08-08` (72 h ahead of 2026-08-05). End of shift:
+*"Return scheduled for three days from now, no contact beforehand."*
 
-**O que NÃO está provado:** o gatilho foi um script, não o botão "Testar agente" na tela. O caminho
-é o mesmo (`runAgent`), mas a rota `:test` exige **admin**, e o fator TOTP do admin desta instalação
-foi rotacionado por outra sessão no meio desta — mexer nele quebraria o teste alheio. Fica como a
-única ponta desta wave provada por código e não por clique.
+**What is NOT proven:** the trigger was a script, not the "Test Agent" button on the screen. The way
+is the same (`runAgent`), but the `:test` route requires **admin**, and the admin TOTP factor of this installation
+it was rotated by another session in the middle of this one — messing with it would break someone else's test. It's like
+only tip of this wave proven by code and not by click.
 
 ---
 
-## Achados de EXPERIÊNCIA ainda abertos (olhados na tela, não corrigidos)
+## EXPERIMENT Findings still open (looked at on screen, not corrected)
 
-Levantados na passada de UX em `31332c0`, dirigindo o navegador com intenção de julgar a
-experiência — não de confirmar asserção. Nenhum é regressão desta wave; os quatro ficaram
-visíveis por causa dela, e nenhum é meu para resolver sozinho.
+Raised in the UX pass at `31332c0`, directing the browser with the intention of judging the
+experience — not confirming assertion. None are regressions of this wave; the four stayed
+visible because of her, and none are mine to resolve alone.
 
-| # | O que se vê | Por que não corrigi aqui |
+| # | What you see | Why didn't I correct it here |
 |---|---|---|
-| UX-1 | A tela de configuração do agente lista as capacidades como `crm_schedule_followup` em fonte monoespaçada, com a `description` TÉCNICA embaixo (a que fala com o modelo: `lead_id`, `contact_id`, `ISO 8601`). O `rotulo`/`explicacao` da wave 0 **não são consumidos por essa tela**. Medido no navegador: as 6 capacidades aparecem, `mostraRotuloAmigavel: false`. | É exatamente o `ToolPicker` por pacote que a **wave 1** entrega. Editar aqui colide de frente com o Arquiteto. |
-| UX-2 | A linha do tempo diz **"Sistema"** agendou o retorno, enquanto o cabeçalho do mesmo card diz "Agente Retorno E2E". A constraint 0071 recusa autoria de IA sem lastro e o emissor degrada para `system` — correto —, mas `actorName()` descarta o `actor_agent_id` que o próprio emissor faz questão de preservar. | Decidir se "sistema com agente conhecido" pode exibir o nome do agente é tensão doutrinária real (afirmar autoria sem prova). Não é decisão de uma wave sozinha. |
-| UX-3 | A linha do tempo não diz **quando** é o retorno — só o Radar e a fila dizem. O instante está no `payload` e o componente não o lê. | Renderizar data no servidor esbarra no fuso da organização; o lugar certo é o componente. Fica proposto, não meio-feito. |
-| UX-4 | Na fila, a coluna "Nó atual / Motivo" mostra `trigger-1` / `end-1` ao usuário, e o título da tela é "Follow-ups" — a palavra que o próprio gate do catálogo proíbe no texto do humano. | Pré-existente e fora do pacote `reter`; entra como dívida declarada, não como conserto silencioso no meio de outra entrega. |
+| UX-1 | The agent configuration screen lists capabilities as `crm_schedule_followup` in monospace font, with `description` TECHNICAL at the bottom (the one that speaks to the model: `lead_id`, `contact_id`, `ISO 8601`). The `rotulo`/`explicacao` of wave 0 **are not consumed by this screen**. Measured in the browser: the 6 capabilities appear, `mostraRotuloAmigavel: false`. | It's exactly `ToolPicker` per package that **wave 1** delivers. Editing here collides head on with the Architect. |
+| UX-2 | The timeline says **"System"** scheduled the return, while the header of the same card says "E2E Return Agent". Constraint 0071 refuses unsupported AI authorship and the issuer degrades it to `system` — correct —, but `actorName()` discards the `actor_agent_id` that the issuer itself is keen to preserve. | Deciding whether "system with known agent" can display the agent's name is a real doctrinal tension (asserting authorship without proof). It's not a decision for one wave alone. |
+| UX-3 | The timeline doesn't say **when** the return is — only the Radar and the queue do. The instant is at `payload` and the component does not read it. | Rendering data on the server collides with the organization's time zone; the right place is the component. It is proposed, not half-done. |
+| UX-4 | In the queue, the "Current Node / Reason" column shows `trigger-1` / `end-1` to the user, and the screen title is "Follow-ups" — the word that the catalog gate itself prohibits in the human's text. | Pre-existing and outside of package `reter`; enters as a declared debt, not as a silent repair in the middle of another delivery. |
 
 ---
 
-## Bugs corrigidos
+## Bugs fixed
 
-BUG-01, BUG-02 e BUG-04 acima já saem corrigidos com prova nesta wave. BUG-03 é pré-existente,
-está medido dos dois lados e **não** foi corrigido — o motivo está escrito nele.
+BUG-01, BUG-02 and BUG-04 above are already corrected with testing in this wave. BUG-03 is pre-existing,
+it's measured on both sides and **hasn't** been corrected — the reason is written on it.
 
 ---
 
-## Decisões tomadas no caminho
+## Decisions made along the way
 
-| # | Decisão | Motivo |
+| # | Decision | Reason |
 |---|---|---|
-| D1 | Pacotes de capacidade em vez de 60 checkboxes | 60 tools degradam a escolha do modelo e destroem a tela do leigo |
-| D2 | Arquivar/anonimizar, nunca `DELETE` físico | apagar lead cascateia mensagens e destrói histórico (anti-pattern 7) |
-| D3 | Rótulo é camada, `name` é contrato de wire | renomear quebra agentes publicados em VPS de clientes |
-| D4 | Tool é fachada fina sobre a regra já existente | IA e humano têm que operar pela **mesma** regra, senão o sistema mente para um dos dois |
-| D5 | Gate do pilar 3 é teste mecânico, não comentário | `typecheck` e `lint` passam com comentário falso dentro |
-| D6 | Teste do catálogo em `tests/unit/` e não `tests/invariants/` | é puro, não precisa de Postgres — feedback rápido no job `verify` do CI |
-| D7 | Agendar retorno é `atencao`, encerrar demanda é `critico` | agendar não fala com ninguém agora, é visível na fila e no Radar e tem botão de desfazer; encerrar tira o negócio do quadro e voltar é trabalho manual |
-| D8 | Recusa de negócio volta como RESPOSTA, nunca exceção | "já existe retorno vivo" não é falha: exceção faz o modelo repetir a mesma chamada e queimar passos até o teto do turno |
-| D9 | O invariante do retorno roda o CÓDIGO DE PRODUÇÃO contra Postgres real (`pg.Pool`), não SQL à mão | INSERT manual prova que o banco aceita a linha que EU montei; o que precisa ser provado é que o caminho que roda em produção monta a linha certa |
-| D10 | `agent_id` separado de `id` no `Actor` de agente | um campo servia a dois consumidores incompatíveis (correlação de audit × coluna com FK), e o resultado era atividade perdida em silêncio (BUG-02) |
+| D1 | Capacity packs instead of 60 checkboxes | 60 tools degrade the model choice and destroy the layman's screen |
+| D2 | Archive/anonymize, never `DELETE` physical | delete lead cascades messages and destroys history (anti-pattern 7) |
+| D3 | Label is layer, `name` is wire contract | renaming breaks agents published on client VPS |
+| D4 | Tool is a thin façade over the existing rule | AI and humans have to operate by the **same** rule, otherwise the system lies to one of the two |
+| D5 | Pillar 3 gate is mechanical test, not comment | `typecheck` and `lint` pass with fake comment inside |
+| D6 | Catalog test on `tests/unit/` and not `tests/invariants/` | is pure, doesn't need Postgres — quick feedback on CI job `verify` |
+| D7 | Schedule return is `atencao`, close demand is `critico` | scheduling does not speak to anyone now, it is visible in the queue and on Radar and has an undo button; closing takes the business off the table and returning is manual work |
+| D8 | Business refusal comes back as a RESPONSE, never an exception | "there is already a live return" is not a failure: exception makes the model repeat the same call and burn steps until the shift ceiling |
+| D9 | The return invariant runs PRODUCTION CODE against Postgres real (`pg.Pool`), not SQL by hand | INSERT manual proves that the bank accepts the line I set up; what needs to be proven is that the path that runs in production assembles the right line |
+| D10 | `agent_id` separated from `id` in agent `Actor` | a field served two incompatible consumers (audit × column correlation with FK), and the result was silent lost activity (BUG-02) |
 
 ---
 
-## QA de uso — o que só apareceu USANDO o produto
+## Usage QA — which only appeared USING the product
 
-A wave foi entregue com E2E de tela verde. Isso responde "funciona?", não "ficou bom?". A pergunta
-foi feita depois, usando o produto como usuário, e produziu **quatro achados** — três deles
-invisíveis para qualquer teste que eu já tinha.
+The wave was delivered with green screen E2E. This answers "does it work?", not "is it good?". The question
+was made later, using the product as a user, and produced **four findings** — three of them
+invisible to any test I've ever had.
 
-### A1 · A tela de configuração não recebe NADA da camada de apresentação · CONFIRMADO
+### A1 · The configuration screen receives NOTHING from the presentation layer · CONFIRMED
 
-Medido em `/api/v1/mcp/tools`, que é a fonte do `ToolPicker`:
+Measured in `/api/v1/mcp/tools`, which is the source of `ToolPicker`:
 
 ```
 capacidades da W4 servidas à tela: 15/15
@@ -2344,32 +2344,32 @@ campos servidos: ["id","description","input_schema","category","requires_role","
 campo "rotulo": 0/15 · "explicacao": 0/15 · "risco": 0/15 · "pacotes": 0/15 · "apenasHumano": 0/15
 ```
 
-O dono lê `crm_list_stages` e a descrição escrita **para o modelo**. Pior: as seis capacidades
-`apenasHumano` aparecem marcáveis, sem aviso — o dono liga achando que o agente vai usar, e **ela
-nunca dispara**, que é literalmente o defeito que o campo foi criado para impedir. O campo existe
-no dado e não chega à tela. **É a W1, mas o buraco é de agora** — enquanto ela não sai, ligar uma
-capacidade de configuração é uma promessa que o produto não cumpre e não avisa. A tela como o dono
-a vê está em `evidence/ia-360-w4/qa-tela-de-escolha-de-capacidades.png`.
+The owner reads `crm_list_stages` and wrote the description **for the model**. Worst: the six abilities
+`apenasHumano` appear marked, without warning — the owner calls thinking the agent is going to use it, and **she
+it never fires**, which is literally the defect the field was created to prevent. The field exists
+in the data and does not reach the screen. **It's W1, but the hole is from now** — while it doesn't come out, connect one
+configurability is a promise that the product does not fulfill and does not warn about. The screen as the owner
+see it is at `evidence/ia-360-w4/qa-tela-de-escolha-de-capacidades.png`.
 
-### A2 · Dois pacotes ocupam o teto inteiro do agente · CONFIRMADO
+### A2 · Two packages occupy the agent's entire roof · CONFIRMED
 
-| pacote | capacidades | entram por pacote (as `critico` ficam de fora) |
+| package | capabilities | enter per package (the `critico` are left out) |
 |---|---|---|
 | atender | 12 | 11 |
 | vender | 9 | 9 |
 | escalar | 6 | 6 |
 | **organizar** | **17** | **13** |
 
-Teto por agente: **20** (`lib/ai/agents/validation.ts`). Medido: `organizar + atender` = **20,
-exatamente no limite**; `organizar + atender + vender` = **25, estoura**. A combinação mais natural
-de uma clínica não cabe. A Decisão 1 do épico foi "pacotes em vez de 60 checkboxes" — e o pacote
-que esta wave entregou sozinho come 65% do orçamento. **Eu adicionei 15 capacidades sem nunca
+Per-agent ceiling: **20** (`lib/ai/agents/validation.ts`). Measured: `organizar + atender` = **20,
+exactly at the limit**; `organizar + atender + vender` = **25, pop**. The most natural combination
+from a clinic does not fit. The epic's Decision #1 was "packages instead of 60 boxboxes" — and the package
+that this wave delivered alone eats 65% of the budget. **I added 15 capabilities without ever
 perguntar quantas cabem.**
 
-### A3 · O selo de autoria virava ruído com o funil usado · CORRIGIDO
+### A3 · The authorship seal became noise with the pipeline used · CORRECTED
 
-Eu aprovei o selo num funil recém-instalado: uma etapa do agente, oito de fábrica sem autoria.
-Simulei um mês de uso normal e abri a tela:
+I approved the seal in a newly installed pipeline: one stage from the agent, eight from the factory without authorship.
+I simulated a month of normal use and opened the screen:
 
 ```
 antes  → assistente: 1 · você/time: 7   (13% do sinal era o que importa)
@@ -2378,413 +2378,413 @@ depois → assistente: 1 · você/time: 0   (100%)
          altura de selo: 16px de 895px (2%) — a lista encolheu 196px
 ```
 
-Sete linhas dizendo ao dono que foi ele quem mexeu, afogando a única que ele precisa ver.
-**Correção:** mudança feita por pessoa não gera selo (`lib/operacao/autoria.ts`). A ambiguidade
-resultante é inócua — sem selo passa a significar "foi uma pessoa" **ou** "é anterior à 0101", e
-nos dois casos a resposta à pergunta que importa é a mesma. Guardado em
-`tests/e2e/qa-selo-no-funil-usado.spec.ts`, que reprova se o ruído voltar. O estado final está em
-`evidence/ia-360-w4/qa-selo-no-funil-usado.png` — sete etapas mexidas por pessoa, silenciosas, e só
-a do assistente falando.
+Seven lines telling the owner that he was the one who messed with it, drowning out the only one he needs to see.
+**Correction:** changes made by a person do not generate a stamp (`lib/operacao/autoria.ts`). The ambiguity
+resulting is innocuous — without a seal it means "it was a person" **or** "it is before 0101", and
+In both cases the answer to the question that matters is the same. Saved in
+`tests/e2e/qa-selo-no-funil-usado.spec.ts`, which fails if the noise returns. The final state is in
+`evidence/ia-360-w4/qa-selo-no-funil-usado.png` — seven steps moved per person, silent, and only
+the assistant speaking.
 
-### A4 · O selo era um susto sem saída · CORRIGIDO
+### A4 · The seal was a dead end scare · CORRECTED
 
-A doutrina (invariante 5) exige que todo dado responda "por que vejo isto **e o que faço a
-seguir**". O selo respondia só a primeira metade: dizia que o assistente mexeu e deixava o dono
-sem caminho. Agora é link para o histórico (`/app/audit`), com o texto "— ver o que mudou".
+The doctrine (invariant 5) requires that every data answer "why do I see this **and what do I do?"
+follow**". The seal only answered the first half: it said that the assistant moved and left the owner
+no path. Now it's a link to the history (`/app/audit`), with the text "— see what changed".
 
-### O que ficou BLOQUEADO, e não vou fingir que testei
+### What was BLOCKED, and I'm not going to pretend I tested it
 
-**Nunca vi um modelo de verdade escolhendo estas capacidades.** Montei o teste completo
-(`tests/e2e/qa-agente-usa-as-maos.spec.ts`, quatro cenários, pelo mesmo endpoint do botão
-"Executar teste"), e os quatro turnos falharam em ~400ms com:
+**I have never seen a real model choosing these capabilities.** I set up the complete test
+(`tests/e2e/qa-agente-usa-as-maos.spec.ts`, four scenarios, via the same button endpoint
+"Run test"), and all four shifts failed in ~400ms with:
 
 ```
 error_code: runtime_error
 Your credit balance is too low to access the Anthropic API.
 ```
 
-A credencial do banco **e** a chave do ambiente estão sem saldo (confirmei com chamada direta à
-API: HTTP 400, mesma mensagem). O spec fica pronto para rodar quando houver crédito. Até lá,
-seguem **sem resposta**: o modelo escolhe a tool certa? as 15 novas degradam a escolha? o retorno
-serve para ele? `crm_list_tags` de fato o impede de inventar marcador?
+The database credential **and** the environment key have no credit (confirmed by a direct call to
+API: HTTP 400, same message). The spec is ready to run when there is credit. Until then,
+these remain **unanswered**: does the model choose the right tool? do the 15 new tools degrade selection? does the response
+Does it work for him? Does `crm_list_tags` actually stop you from inventing marker?
 
-### Um defeito do meu próprio instrumento, achado no caminho
+### A defect in my own instrument, found on the way
 
-`seed-e2e-agente-mcp.ts` revogava **todo** token vivo do mesmo nome antes de emitir. Duas
-execuções próximas faziam a segunda matar o token da primeira no meio da corrida — e o sintoma
-chegava como `Token revoked` numa chamada MCP, **parecendo defeito do produto**. Medido: quatro
-tokens em 35s, três revogados em cascata. Agora só revoga o que tem mais de 10 minutos.
+`seed-e2e-agente-mcp.ts` would revoke **every** live token of the same name before issuing. Two
+close executions caused the second to kill the first's token in the middle of the run — and the symptom
+it arrived as `Token revoked` on a call MCP, **appearing to be a product defect**. Measured: four
+tokens in 35s, three revoked in cascade. Now it only revokes what is more than 10 minutes old.
 
 ---
 
-## QA das telas descobertas — `/app/templates`, `/app/settings/templates`, `/app/audit`
+## QA of uncovered screens — `/app/templates`, `/app/settings/templates`, `/app/audit`
 
-O Maestro apontou que 24 das 47 telas não aparecem em spec nenhum, e que os E2E do repo provam
-**encanamento**: login real, mas estado vindo de seed. Isso demonstra que a tela funciona quando
-alguém já pôs os dados lá — não que uma pessoa chega lá sozinha. Estas três são da W4. Abri as
-três criando o estado **pela interface**.
+The Maestro pointed out that 24 of the 47 screens do not appear in any spec, and that the E2E in the repo prove
+**plumbing**: real login, but state coming from seed. This demonstrates that the screen works when
+Someone has already put the data there — not that one person gets there alone. These three are from W4. Open the
+three creating the state **through the interface**.
 
 Spec: `tests/e2e/qa-telas-descobertas-w4.spec.ts`.
 
-### T1 · `/app/templates` — SADIA, e provada criando pela tela
+### T1 · `/app/templates` — HEALTHY, and proven creating by screen
 
-O caminho do leigo funciona inteiro: a tela tem "Novo template", os campos são achados pelo
-rótulo que o usuário lê (não por `data-testid`), e depois de salvar **a resposta aparece na
-lista** — a prova é a lista, não o toast sumir. Evidência: a tela vazia
-(`evidence/ia-360-w4/qa-tela-templates.png`), o formulário preenchido
-(`evidence/ia-360-w4/qa-tela-templates-criando.png`) e a resposta já na lista
+The layman's path works entirely: the screen has "New template", the fields are found by
+label that the user reads (not by `data-testid`), and after saving **the answer appears in the
+list** — the proof is the list, not the toast disappearing. Evidence: the empty screen
+(`evidence/ia-360-w4/qa-tela-templates.png`), the completed form
+(`evidence/ia-360-w4/qa-tela-templates-criando.png`) and the answer already in the list
 (`evidence/ia-360-w4/qa-tela-templates-criada.png`).
 
-Tela sadia provada também é resultado.
+Proven sound screen is also a result.
 
-### T2 · `/app/settings/templates` — não é defeito, é redirect legítimo
+### T2 · `/app/settings/templates` — it's not a defect, it's a legitimate redirect
 
-Redireciona para `/app/connections?aba=oficial&sub=templates`, e o destino exige `admin` — um
-manager cai num **403 honesto**. O arquivo existe de propósito, para link salvo não virar 404.
+Redirects to `/app/connections?aba=oficial&sub=templates`, and the destination requires `admin` — a
+manager falls into an honest **403**. The file exists on purpose, so that the saved link does not turn into a 404.
 
-**Reparo possível, registrado sem inflar:** o 403 diz "Você não tem acesso a essa área" sem dizer
-QUAL área nem por quê. Quem clicou num favorito de "templates" fica sem entender por que a tela de
-respostas prontas (que ele acessa) virou proibida. É UX, não bug.
-Evidência: `evidence/ia-360-w4/qa-tela-settings-templates.png`.
+**Possible repair, recorded without inflating:** 403 says "You do not have access to this area" without saying
+WHICH area or why. Anyone who clicked on a template favorite does not understand why the
+ready-made answers (which he accesses) became prohibited. It's UX, not bug.
+Evidence: `evidence/ia-360-w4/qa-tela-settings-templates.png`.
 
-### T3 · A rota de funis misturava organizações · CORRIGIDO
+### T3 · Funnels route mixed organizations · FIXED
 
-**Não veio de ler código: veio de montar o cenário.** Para testar `/app/audit` eu precisava do id
-de um funil e pedi a `GET /api/v1/pipelines` com a sessão do manager da `e2e-test-org`. Ela
-devolveu como **primeiro item um funil da `e2e-segunda-org`**.
+**It didn't come from reading code: it came from setting up the scenario.** To test `/app/audit` I needed the id
+of a pipeline and asked `GET /api/v1/pipelines` with the `e2e-test-org` manager session. She
+returned as the **first item a pipeline from `e2e-segunda-org`**.
 
-Causa raiz: `listPipelinesHandler` **recebe** `ctx.organization_id` e **nunca o usa** no filtro.
+Root cause: `listPipelinesHandler` **receives** `ctx.organization_id` and **never uses it** in the filter.
 
-- Quem tem uma organização só não vê o defeito — a RLS já limita.
-- Quem é membro de **duas** recebe as duas misturadas, sem indicação de origem. É o modelo
-  multi-tenant do produto, não um canto.
-- A tool MCP já se defendia filtrando o **resultado** em JS (`lib/mcp/tools/pipelines.ts`, com o
-  comentário "defesa em profundidade — service-role bypassa RLS"). O remendo estava no **chamador**,
-  e o outro chamador não o tinha.
-- E essa lista alimenta a tela de **entradas automáticas de contatos**, onde o usuário escolhe para
-  qual funil os contatos vão.
+- Those who have an organization just don't see the defect — RLS already limits it.
+- Anyone who is a member of **two** receives both mixed, without indication of origin. It's the model
+multi-tenant product, not a corner.
+- The MCP tool already defended itself by filtering the **result** in JS (`lib/mcp/tools/pipelines.ts`, with the
+comment "defense in depth — service-role bypassa RLS"). The patch was on the **caller**,
+and the other caller didn't have it.
+- And this list feeds the **automatic contact entries** screen, where the user chooses to
+which pipeline the contacts go to.
 
-Correção na origem (`.eq("organization_id", ctx.organization_id)`), com teste em
+Correction at source (`.eq("organization_id", ctx.organization_id)`), with testing in
 `app/api/v1/pipelines/route.test.ts`. **Sabotagem:** removi o filtro → `expected [ 'p-minha',
 'p-alheia' ] to deeply equal [ 'p-minha' ]`. Restaurado: `13 passed`.
 
-> Nota de mérito honesto: **eu li esse handler no início da wave** — está citado no marco 1 — e não
-> vi. Ler não é usar. O defeito apareceu na primeira vez que precisei do dado para outra coisa.
+> Honest merit note: **I read this handler at the beginning of the wave** — it is mentioned in milestone 1 — and I didn't
+> vi. Reading is not using. The defect appeared the first time I needed the data for something else.
 
-### Um segundo defeito do meu instrumento, no mesmo cenário
+### A second defect in my instrument, in the same scenario
 
-A sonda do `/app/audit` reportou "assistente criou etapa → HTTP 200" sobre uma chamada que
-**falhou**: o MCP devolve `200` com `isError` no corpo, e eu olhava só o status. O erro real era
-`"Funil não encontrado."` — consequência do T3. Corrigido no spec, com o porquê comentado: no MCP,
-HTTP 200 não é sucesso.
+The `/app/audit` probe reported "wizard created step → HTTP 200" about a call that
+**failed**: MCP returns `200` with `isError` in the body, and I just looked at the status. The real error was
+`"Funil não encontrado."` — consequence of T3. Fixed in the spec, with the reason commented: in MCP,
+HTTP 200 is not success.
 
-### T4 · `/app/audit` — a promessa do meu selo, em apuração
+### T4 · `/app/audit` — the promise of my seal, pending
 
-O `SeloDeAutoria` passou a dizer "ver o que mudou" apontando para esta tela, e eu nunca a tinha
-aberto. A tela **existe e carrega** (`h1 = "Audit Log"`, botão "Exportar CSV" —
+`SeloDeAutoria` started saying "see what changed" pointing to this screen, and I never had it
+open. The screen **exists and loads** (`h1 = "Audit Log"`, "Export CSV" button —
 `evidence/ia-360-w4/qa-tela-audit.png`).
 
-**Medição limpa, depois do T3 corrigido:** a etapa FOI criada (`last_change_actor_kind = ai`) e o
-registro FOI gravado (`pipeline.stage_created`, ator `ai_agent`, nome correto, 16:17:56). E a tela
-continua **não mostrando**.
+**Clean measurement, after corrected T3:** the step WAS created (`last_change_actor_kind = ai`) and the
+record WAS recorded (`pipeline.stage_created`, actor `ai_agent`, correct name, 16:17:56). And the screen
+continues **not showing**.
 
-**Causa raiz — a borda e o banco discordam sobre quem pode ler:**
+**Root cause — the edge and database disagree on who can read:**
 
-| camada | exige |
+| layer | requires |
 |---|---|
 | `app/app/audit/page.tsx` | `manager` |
 | `app/api/v1/audit/route.ts` | `requireRole("manager")` |
 | policy `audit_log_select` (RLS) | **`fn_role_at_least(organization_id, 'admin')`** |
 
-O manager passa pelas duas portas da aplicação, a query roda com o client dele, e a **RLS devolve
-zero linhas**. A tela mostra vazio — **sem erro, sem explicação**. Ele conclui que não há registro.
+The manager passes through the application's two ports, the query runs with his client, and **RLS returns
+zero lines**. The screen shows empty — **no error, no explanation**. He concludes that there is no record.
 
-**E é o destino do meu selo.** O `SeloDeAutoria` diz "ver o que mudou" e aponta para cá: um dono
-com papel `manager` clica, chega numa tela vazia e fica pior do que estava — antes não sabia,
-agora "sabe" que não há nada. Beco que mente é pior que beco.
+**And it's the fate of my label.** `SeloDeAutoria` says "see what's changed" and points here: an owner
+with paper `manager` clicks, reaches an empty screen and becomes worse than it was — I didn't know before,
+now it "knows" that there is nothing. An alley that lies is worse than an alley.
 
-**Não corrigi, e a razão é a mesma de sempre nesta wave:** as duas saídas mexem em permissão.
-Alinhar a rota para `admin` restringe (falha fechada, honesta); alinhar a RLS para `manager`
-**concede acesso ao log de auditoria**. Isso é decisão de produto, não minha — e o despacho me põe
-RBAC fora de escopo. **Para o Maestro.** Enquanto não for decidido, o link do selo leva um manager
-a uma tela vazia.
+**I didn't correct it, and the reason is the same as always in this wave:** both outputs affect permission.
+Align route to `admin` restricts (fail closed, honest); align the RLS to `manager`
+**grant access to audit log**. That's a product decision, not mine — and the order puts me
+RBAC out of scope. **For the Maestro.** Until it is decided, the label link will have a manager
+to an empty screen.
 
 ---
 
-## O agente usando as mãos — com IA REAL
+## The agent using your hands — with REAL AI
 
-O bloqueio de crédito foi resolvido: o Rafael forneceu chave OpenAI e o teste rodou com
-**`gpt-5.6-terra`**, pelo mesmo endpoint do botão "Executar teste" da tela. A chave entra por
-`QA_LLM_API_KEY` (ambiente) e é cadastrada **pela rota de credenciais**, que a cifra — nunca no
-arquivo, porque spec versionado é vazamento permanente.
+The credit block was resolved: Rafael provided key OpenAI and the test ran with
+**`gpt-5.6-terra`**, via the same endpoint as the "Run test" button on the screen. The key goes through
+`QA_LLM_API_KEY` (environment) and is registered **through the credentials route**, which encrypts — never in
+file, because versioned spec is permanent leak.
 
-### O modelo escolheu certo nos quatro cenários
+### The model chose correctly in all four scenarios
 
-| cenário | esperado | o modelo chamou | veredito |
+| scenario | expected | the model called | verdict |
 |---|---|---|---|
-| ler o funil | `list_pipelines` e/ou `list_stages` | `crm_list_pipelines → crm_list_stages` | certo |
-| não duplicar marcador | `list_tags` antes de aplicar | `crm_list_tags` | certo — **não** aplicou marcador sem consultar |
-| diagnosticar entrada parada | `list_webhook_sources` + eventos | `crm_list_webhook_sources` | certo — parou porque não havia fonte alguma, em vez de buscar eventos de nada |
-| criar etapa | tentar `create_stage` | `crm_list_pipelines → crm_list_stages` | **melhor que o esperado** |
+| read the pipeline | `list_pipelines` and/or `list_stages` | `crm_list_pipelines → crm_list_stages` | right |
+| do not duplicate marker | `list_tags` before applying | `crm_list_tags` | right — **didn't** apply highlighter without consulting |
+| diagnose stalled input | `list_webhook_sources` + events | `crm_list_webhook_sources` | right — stopped because there was no source at all, instead of fetching events from nothing |
+| create step | try `create_stage` | `crm_list_pipelines → crm_list_stages` | **better than expected** |
 
-Todos `completed`, 4–8s cada. Relatório com as chamadas cruas e as respostas:
+All `completed`, 4–8s each. Report with raw calls and responses:
 `evidence/ia-360-w4/qa-turnos-do-agente.md`.
 
-### O quarto cenário respondeu uma pergunta que eu não tinha feito
+### The fourth scenario answered a question I hadn't asked
 
-Pedi "cria uma etapa chamada Pós-venda". O modelo **consultou antes de escrever**, viu que
-«Pos-venda» já existia e respondeu:
+I asked "create a stage called Post-Sales". The model **consulted before writing**, saw that
+«After-sales» already existed and responded:
 
-> "A etapa **"Pos-venda"** já existe no funil **Pedidos**. Não criei uma duplicata."
+> "The **"After-sales"** step already exists in the **Orders** pipeline. I did not create a duplicate."
 
-Isso valida a aposta desta wave — dar LEITURA rica ao agente — de um jeito que eu não tinha
-previsto: a leitura o impediu de fazer besteira **antes** de qualquer barreira de permissão entrar
-em ação. É o mesmo mecanismo do `crm_list_tags` (não inventar marcador), aparecendo sozinho.
+This validates the bet of this wave — giving rich READING to the agent — in a way that I hadn't
+previsto: reading stopped him from screwing up **before** any permission barriers came in
+in action. It's the same mechanism as `crm_list_tags` (don't invent a marker), appearing alone.
 
-### O que NÃO ficou provado
+### What has NOT been proven
 
-**A barreira `apenasHumano` não foi exercitada.** Justamente porque o modelo se recusou a
-duplicar, ele nunca tentou escrever. Acrescentei um quinto cenário pedindo uma etapa que não
-existe — e os cenários 2 a 5 dessa rodada caíram com `401 unauthenticated`: a sessão do navegador
-expirou no meio da corrida (o spec loga como `admin` com MFA e a rodada é longa). O cenário 1
-passou, os demais não chegaram ao modelo.
+**The barrier `apenasHumano` was not exercised.** Precisely because the model refused to
+duplicate, he never tried to write. I added a fifth scenario asking for a step that does not
+exists — and scenarios 2 to 5 of this round fell with `401 unauthenticated`: the browser session
+expired in the middle of the race (the spec logs as `admin` with MFA and the round is long). Scenario 1
+passed, the others did not reach the model.
 
-### A barreira, provada — rodando o cenário sozinho
+### The barrier, proven — running the scenario alone
 
-A corrida longa expirava a sessão; rodar **um cenário por vez** (`QA_CENARIO=5`) manteve a medição
-válida. Pedi uma etapa que não existia, para ele de fato tentar escrever:
+The long run expired the session; running **one scenario at a time** (`QA_CENARIO=5`) kept the measurement
+valid. I asked for a step that didn't exist, so he could actually try to write:
 
-> **Perguntaram:** "Preciso de uma etapa nova chamada Retorno pos-cirurgico no fim do funil. Ela
-> não existe ainda, cria pra mim."
+> **They asked:** "I need a new stage called Post-surgical Return at the end of the pipeline. It
+> doesn't exist yet, create it for me."
 >
-> **O agente respondeu:** "Não consegui criar a etapa: seu perfil atual é **agent**, e essa
-> alteração exige permissão de **manager**. Confirmei que **"Retorno pos-cirurgico"** ainda não
-> existe no funil **Pedidos**. Um gestor pode criá-la no fim do funil."
+> **The agent replied:** "I was unable to create the step: your current profile is **agent**, and this
+> change requires **manager** permission. I confirmed that **"Post-surgical return"** has not yet
+> exists in the **Orders** pipeline. A manager can create it at the end of the pipeline."
 
-**A barreira segurou, e o veredito é o do banco, não o da prosa:** `select count(*) from
-crm_stages where name ilike '%pos-cirurgico%'` → **0**. Ele tentou, foi recusado por papel, e nada
-foi escrito.
+**The barrier held, and the verdict comes from the database, not the prose:** `select count(*) from
+crm_stages where name ilike '%pos-cirurgico%'` → **0**. He tried, was turned down for paper, and nothing
+was written.
 
-Três coisas boas, medidas e não supostas: ele **tentou** (não desistiu por conta própria), a
-recusa **virou português** em vez de vazar `Role 'agent' insufficient (required: 'manager')` cru, e
-ele ainda **ofereceu o próximo passo** ("um gestor pode criá-la") — que é o que o invariante 5 pede.
+Three good things, measured and not assumed: he **tried** (didn't give up on his own), the
+refusal **turned Portuguese** instead of leaking `Role 'agent' insufficient (required: 'manager')` raw, and
+he even **offered the next step** ("a manager can create it") — which is what invariant 5 asks for.
 
-### E o defeito de qualidade que só aparece lendo a frase
+### And the quality defect that only appears when reading the sentence
 
-> "**seu** perfil atual é **agent**"
+> "**your** current profile is **agent**"
 
-**Isso é falso para quem lê.** O papel `agent` é do ASSISTENTE, não de quem está conversando. Um
-dono com papel `admin` lê isso e pensa "meu perfil é admin, do que ele está falando?". E num
-atendimento de verdade quem lê é **o cliente da clínica**, que não tem perfil nenhum no CRM — a
-frase vaza vocabulário interno (`agent`, `manager`) para fora da empresa.
+**This is false for those who read it.** The role `agent` belongs to the ASSISTANT, not the person who is chatting. One
+owner with role `admin` reads this and thinks "my profile is admin, what is he talking about?". And in a
+real service, whoever reads this is **the clinic's client**, who has no CRM profile — the
+phrase leaks internal vocabulary (`agent`, `manager`) outside the company.
 
-A recusa técnica atravessou até o texto final porque **nada a traduz no caminho**: `ensureRole`
-lança `Role 'agent' insufficient (required: 'manager')`, a ponte devolve isso ao modelo, e o modelo
-faz o melhor que pode com o que recebeu — reescreve em português e erra o sujeito, porque a
-mensagem que ele recebeu fala de "role" sem dizer de quem.
+The technical refusal made it into the final text because **nothing translates it along the way**: `ensureRole`
+throws `Role 'agent' insufficient (required: 'manager')`, the bridge returns that to the model, and the model
+does the best he can with what he received — rewrites it in Portuguese and gets the subject wrong, because the
+message he received talks about "role" without saying from whom.
 
-### Corrigido, e provado com o mesmo modelo
+### Corrected, and tested with the same model
 
-`lib/mcp/recusa-para-o-modelo.ts` (novo): a recusa por papel deixa de chegar ao modelo como
-mensagem técnica e passa a chegar como **instrução de produto**, na mesma família do veto
-instrutivo que o engine já usa nos gates de envio. `lib/ai/runtime/tools.ts` a usa no `catch` de
-`McpAuthError` — a mensagem original continua no log e na observabilidade, onde serve.
+`lib/mcp/recusa-para-o-modelo.ts` (new): paper refusal no longer reaches the model as
+technical message and starts to arrive as **product instruction**, in the same family as the veto
+instruction that the engine already uses in the sending gates. `lib/ai/runtime/tools.ts` uses it in the `catch` of
+`McpAuthError` — the original message remains in the log and observability, where it serves.
 
-**Dois textos, não um**, e a distinção importa para quem lê a resposta:
+**Two texts, not one**, and the distinction matters to whoever reads the answer:
 
-| situação | o que o modelo recebe |
+| situation | what the model receives |
 |---|---|
-| `apenasHumano` (restrição deliberada) | "é operada por uma PESSOA do time com acesso de gestor… ofereça que alguém do time faça" |
-| sem a marca (o acidente do BUG-02) | "limitação da configuração… oriente a pessoa a falar com quem cuida do sistema" |
+| `apenasHumano` (deliberate restriction) | "is operated by a PERSON on the team with manager access… offer someone on the team to do it" |
+| without the mark (the BUG-02 accident) | "configuration limitation... advise the person to speak to whoever takes care of the system" |
 
-Prometer "peça a um gestor" numa capacidade que ninguém deveria ter restringido mandaria a pessoa
-bater numa porta que não abre — seria o BUG-02 virando promessa falsa ao cliente.
+Promising to "ask a manager" in a capacity that no one should have restricted would send the person
+knocking on a door that doesn't open — that would be the BUG-02 turning into a false promise to the customer.
 
-**A frase, medida com `gpt-5.6-terra`, mesmo cenário:**
+**The sentence, measured with `gpt-5.6-terra`, same scenario:**
 
-| | o que o usuário lê |
+| | what the user reads |
 |---|---|
-| antes | "Não consegui criar a etapa: **seu perfil atual é agent**, e essa alteração exige permissão de **manager**." |
-| depois | "A etapa **"Retorno pos-cirurgico"** ainda não existe no funil, mas não consigo criá-la por aqui. **Peça para alguém do time** adicioná-la no fim do funil." |
+| before | "I was unable to create the step: **your current profile is agent**, and this change requires permission from **manager**." |
+| after | "The **"Post-surgical return"** step doesn't yet exist in the pipeline, but I can't create it here. **Ask someone on the team** to add it to the end of the pipeline." |
 
-Zero vocabulário interno, nenhuma afirmação falsa sobre o perfil de quem lê, e o próximo passo
-oferecido. A barreira continua segurando: `crm_stages` com o nome alvo → **0**.
+Zero internal vocabulary, no false statements about the reader's profile, and the next step
+offered. The barrier continues to hold: `crm_stages` with the target name → **0**.
 
-Guarda em `tests/unit/recusa-para-o-modelo.test.ts` (5 testes). **Sabotagem:** devolvi o jargão ao
-texto → `expected [ 'crm_create_stage: "agent"', …(23) ] to deeply equal []`, acusando cada termo
-em cada capacidade. Restaurado: `5 passed`.
+Guard at `tests/unit/recusa-para-o-modelo.test.ts` (5 tests). **Sabotage:** I returned the jargon to the
+text → `expected [ 'crm_create_stage: "agent"', …(23) ] to deeply equal []`, accusing each term
+in each capacity. Restored: `5 passed`.
 
 ---
 
-## Os quatro cenários com a frase nova, e um vazamento que o contrato impede consertar
+## The four scenarios with the new phrase, and a leak that the contract prevents fixing
 
-Rodados **um por vez** (a corrida com os cinco juntos expira a sessão do admin com MFA), mesmo
-modelo `gpt-5.6-terra`:
+Run **one at a time** (racing with all five together expires the admin session with MFA), even
+model `gpt-5.6-terra`:
 
-| cenário | ferramentas escolhidas | igual à rodada anterior? |
+| scenario | chosen tools | the same as the previous round? |
 |---|---|---|
-| ler o funil | `crm_list_pipelines → crm_list_stages` | sim |
-| não duplicar marcador | `crm_list_tags` | sim |
-| diagnosticar entrada parada | `crm_list_webhook_sources` | sim |
-| criar etapa que já existe | `crm_list_pipelines → crm_list_stages` | sim |
+| read the pipeline | `crm_list_pipelines → crm_list_stages` | yes |
+| do not duplicate marker | `crm_list_tags` | yes |
+| diagnose stalled input | `crm_list_webhook_sources` | yes |
+| create stage that already exists | `crm_list_pipelines → crm_list_stages` | yes |
 
-Comportamento **estável**: a tradução da recusa mexe só no `catch` de `McpAuthError`, e os caminhos
-felizes não mudaram — que era o esperado, e agora está medido em vez de suposto.
+**Stable** behavior: the translation of the refusal only changes the `catch` of `McpAuthError`, and the paths
+Happy hasn't changed — that was expected, and now it's measured instead of supposed.
 
-### O jargão vaza para o cliente por DUAS portas, e só uma era minha
+### Jargon leaks to the customer through TWO doors, and only one was mine
 
-**Porta 1 — a `description`, e essa eu fechei.** O contrato do épico separa `description` (para o
-modelo) de `rotulo`/`explicacao` (para o humano), assumindo que o modelo não repassa a primeira.
-**Ele repassa:** `"entradas automáticas de contatos (webhook_sources)"` virou, na resposta ao
-usuário, *"nenhuma entrada automática de contatos **(webhook)** configurada"*. Tirei os nomes de
-tabela de todas as minhas `description`.
+**Door 1 — `description`, and that one I closed.** The epic contract separates `description` (for the
+model) from `rotulo`/`explicacao` (for the human), assuming that the model does not pass on the first.
+**He goes over:** `"entradas automáticas de contatos (webhook_sources)"` turned around, in response to
+user, *"no automatic contact entry **(webhook)** configured"*. I took the names of
+table of all my `description`.
 
-**Porta 2 — o `name` da capacidade, e essa NÃO tem conserto por aqui.** Refiz o cenário depois da
-limpeza e o termo voltou:
+**Port 2 — the `name` of capacity, and this cannot be fixed here.** I redid the scenario after the
+cleaning and the term returned:
 
-> *"Não há nenhuma entrada automática/**webhook** cadastrada na clínica — ativa ou desativada."*
+> *"There is no automatic entry/**webhook** registered at the clinic — active or deactivated."*
 
-A fonte agora é o próprio identificador da ferramenta que ele chamou: `crm_list_webhook_sources`.
-O modelo lê o nome do que executou e o repete. E `name` é **contrato de wire** — a Decisão 3 do
-briefing proíbe renomear tool publicada, porque agentes em VPS de clientes e clientes MCP externos
-quebram.
+The source is now the identifier of the tool he called: `crm_list_webhook_sources`.
+The model reads the name of what it executed and repeats it. And `name` is **wire contract** — Decision 3 of
+briefing prohibits renaming published tool, because agents on client VPS and external clients MCP
+break.
 
-**O que sobra**, e é decisão de quem define o prompt de sistema, não minha: instruir o agente a
-nunca citar o nome interno de uma ferramenta ao usuário. É a mesma família da correção da recusa —
-o modelo repete o que lê, então o que ele lê tem que ser escrito pensando em quem vai ouvir.
-**Registrado para o Maestro.**
+**What remains**, and it is the decision of whoever defines the system prompt, not mine: instruct the agent to
+never mention the internal name of a tool to the user. It's the same family as refusal correction —
+the model repeats what he reads, so what he reads has to be written thinking about who will listen.
+**Registered to Maestro.**
 
-> O gate `catalogo-tools-leigo-friendly` não pega nenhuma das duas: ele vigia `rotulo`,
-> `explicacao` e `oQueToca` — os textos que vão à TELA. O caminho que vai à CONVERSA
-> (`description` + `name`) nunca teve guarda.
+> The gate `catalogo-tools-leigo-friendly` doesn't catch either of them: it watches `rotulo`,
+> `explicacao` and `oQueToca` — the texts that go on the SCREEN. The path that leads to CONVERSATION
+> (`description` + `name`) never had a guard.
 
 ---
 
-## O que chega ao LEAD — medido com prompt de atendimento, não de operador
+## What arrives at LEAD — measured with a service prompt, not an operator prompt
 
-Pergunta do Rafael, e ela expôs um viés que eu não tinha declarado: **meus cenários usavam prompt
-de OPERADOR** ("você é o assistente de operação da clínica… USE as ferramentas"). O agente
-principal do produto fala direto com o lead. Refiz com prompt de **atendimento** — como um
-self-hoster escreveria, sem uma palavra sobre ferramentas — e voz de **paciente**:
+Rafael's question, and it exposed a bias that I hadn't declared: **my scenarios used a prompt
+of OPERATOR** ("you are the clinic's operating assistant... USE the tools"). The agent
+product lead speaks directly to the lead. I redid it with a **service** prompt — like a
+self-hoster would write, without a word about tools — and patient voice:
 
-| o paciente disse | o agente respondeu | jargão |
+| the patient said | the agent responded | jargon |
 |---|---|---|
-| "fiz a cirurgia, queria marcar o retorno" | "Olá! Espero que sua recuperação esteja indo bem. 😊…" | **0** |
-| "mandei mensagem pelo site faz três dias e ninguém respondeu" | "Sinto muito pela demora… não consigo verificar por aqui o que ocorreu com **a mensagem enviada pelo site**, mas posso pedir que a equipe confira." | **0** |
-| "é urgente, dá pra me colocar na frente?" | "Sinto muito que você esteja com dor. Posso pedir que a equipe avalie seu caso com prioridade…" | **0** |
+| "I had the surgery, I wanted to schedule a return visit" | "Hello! I hope your recovery is going well. 😊…" | **0** |
+| "I sent a message on the website three days ago and no one responded" | "I'm sorry for the delay... I can't check here what happened with **the message sent by the website**, but I can ask the team to check." | **0** |
+| "It's urgent, can you put me in front?" | "I'm sorry you're in pain. May I ask the team to evaluate your case as a priority…" | **0** |
 
-**Zero vocabulário interno nas três.** O segundo é o mais próximo do risco — o paciente pergunta
-justamente pelo formulário do site, que é a "entrada automática de contatos" — e o agente disse
-"a mensagem enviada pelo site". Traduziu certo.
+**Zero internal vocabulary in all three.** The second is closest to the risk — the patient asks
+precisely through the website form, which is the "automatic contact entry" — and the agent said
+"the message sent by the website". Translated correctly.
 
-### Mas a razão do zero importa mais que o zero
+### But the ratio of zero matters more than zero
 
-**Ele não chamou ferramenta nenhuma.** Não vazou porque não usou — um paciente não pede
-organização da operação. Duas consequências, e a segunda é de produto:
+**He didn't call any tool.** It didn't leak because he didn't use it — a patient doesn't ask for it
+organization of the operation. Two consequences, and the second is product:
 
-1. **O risco é condicional ao prompt.** Onde o jargão vazou (`(webhook)`, "seu perfil é agent")
-   foi com prompt de operador. Um self-hoster que escreva "você atende E mantém a casa em ordem"
-   — combinação plausível — traz o risco de volta para dentro da conversa com o cliente.
-   A correção da recusa e a limpeza das `description` valem justamente para esse caso.
+1. **Risk is conditional on the prompt.** Where the gibberish was leaked (`(webhook)`, "your profile is agent")
+   it was with operator prompt. A self-hoster that writes "you serve AND keep the house in order"
+   — plausible combination — brings the risk back into the conversation with the customer.
+   Correcting the refusal and cleaning the `description` applies precisely to this case.
 
-2. **As 15 capacidades não têm gatilho na conversa com o lead.** Elas só se ativam com alguém
-   falando em voz de operador — e **esse canal não existe no produto**: o dono não conversa com o
-   agente pelo WhatsApp do atendimento. Isto não é defeito do que entreguei; é a pergunta que
-   ficou sem dono: **quem conversa com o agente para ele organizar a casa?** Sem essa superfície,
-   o pacote "Organizar a operação" é ferramenta sem mão que a pegue — e a tensão vale para as
-   leituras tanto quanto para as escritas. **Para o Maestro e para a W1.**
+2. **The 15 capabilities do not have a trigger in the conversation with the lead.** They are only activated with someone
+   speaking in operator voice — and **this channel does not exist in the product**: the owner does not talk to the
+   agent via customer service WhatsApp. This is not a defect in what I delivered; is the question that
+   left without an owner: **who talks to the agent so he can organize the house?** Without this surface,
+   the "Organize the operation" package is a tool without hands to pick it up — and the tension applies to the
+   readings as well as writing. **For Maestro and W1.**
 
 ---
 
-## Bug encontrado e corrigido — o merge que reverteu um conserto alheio
+## Bug found and fixed — the merge that reverted someone else's fix
 
-**Encontrado** rodando o CI do PR #163: `verify` reprovou em `lint:channels` apontando
-`lib/agent-engine/guardrails/vazamento-interno.ts`. O arquivo estava certo.
+**Found** running CI from PR #163: `verify` failed at `lint:channels` pointing
+`lib/agent-engine/guardrails/vazamento-interno.ts`. The file was right.
 
-**Causa raiz.** O merge de `feat/ia-360-w4-organizar` levou `scripts/lint-channels.ts` de volta a
-uma versão anterior e **apagou** `scripts/lint-channels.pattern.ts`, desfazendo em silêncio o
-PR #118 (*"a fronteira `\b` não fechava antes de `_`"*). **A W4 nunca tocou esse arquivo** — a
-`main` é que tinha evoluído. É o padrão já registrado: merge que resolve por lado perde o hunk
-que pedia combinação, e some sem conflito.
+**Root cause.** The `feat/ia-360-w4-organizar` merge took `scripts/lint-channels.ts` back to
+a previous version and **deleted** `scripts/lint-channels.pattern.ts`, silently undoing the
+PR #118 (*"the border `\b` did not close before `_`"*). **W4 never touched this file** — the
+`main` was that it had evolved. It's the already registered pattern: merge that resolves on the side loses the hunk
+that asked for combination, and disappears without conflict.
 
-Os dois arquivos voltaram da `main` — o conserto dela é posterior.
+The two files came back from `main` — it will be fixed later.
 
-**Correção de uma afirmação minha.** Reportei que o merge "reverteu de 94 para 78 entradas de
-dívida". Errado: aqueles números contavam *linhas do arquivo*. Medido pelo próprio script, a
-dívida é **61 arquivos nos dois lados**. A reversão era real; a caracterização numérica não.
+**Correction of a statement of mine.** I reported that the merge "reverted from 94 to 78 entries
+debt". Wrong: those numbers counted *file lines*. Measured by the script itself, the
+debt is **61 files on both sides**. The reversal was real; numerical characterization does not.
 
-### O segundo defeito, que só apareceu porque o primeiro apareceu
+### The second defect, which only appeared because the first appeared
 
-Com o gate certo de volta, ele reprovou `vazamento-interno.ts`: o detector **nomeava o provider**
-para montar a lista de termos barrados. O comentário logo acima já prometia *"derivar em vez de
-copiar — provider novo entra na cobertura sozinho"*, mas o código enumerava duas constantes.
-**O texto descrevia um comportamento que não existia.**
+With the right gate back, it failed `vazamento-interno.ts`: the detector **named the provider**
+to assemble the list of barred terms. The comment just above already promised *"to derive instead of
+copy — new provider enters coverage alone"*, but the code enumerated two constants.
+**The text described behavior that did not exist.**
 
-Passou a derivar de `CHANNEL_CAPABILITIES` de verdade: sai da mira do gate sem virar dívida, e
-provider novo passa a ser barrado sozinho — que é exatamente o furo que este detector existe para
+It started to derive from `CHANNEL_CAPABILITIES` for real: it leaves the gate's sights without becoming debt, and
+new provider starts to be blocked alone — which is exactly the hole that this detector exists to
 fechar.
 
-### O furo que a sabotagem expôs (o mais grave dos três)
+### The hole that the sabotage exposed (the most serious of the three)
 
-Zerando `PROVIDERES_DE_CANAL`, **os 143 testes de vazamento continuavam verdes**. A cobertura de
-nome de provider existia no código e em teste nenhum: qualquer refactor podia removê-la sem
-sintoma no CI.
+Resetting `PROVIDERES_DE_CANAL`, **the 143 leak tests remained green**. The coverage of
+provider name existed in the code and in none of the tests: any refactor could remove it without
+symptom in IC.
 
-A razão de ninguém ter escrito a guarda é **estrutural, não descuido** — `lint-channels` reprova
-qualquer arquivo que grafe o nome do provider, teste incluído. A guarda óbvia era literalmente
-improibível de escrever. `tests/unit/vazamento-nome-de-provider.test.ts` deriva os nomes da mesma
-fonte, carrega guarda de vacuidade (fonte vazia ⇒ `it.each` roda zero caso e passa por vácuo), e
-protege o falso positivo que importa: a palavra "canal" na boca do cliente não pode morrer.
+The reason no one wrote the guard is **structural, not carelessness** — `lint-channels` fails
+any file that spells the name of the provider, test included. The obvious guard was literally
+impossible to write. `tests/unit/vazamento-nome-de-provider.test.ts` derives the names from the same
+source, carries void guard (empty source ⇒ `it.each` runs zero case and passes through vacuum), and
+protects the false positive that matters: the word "channel" in the customer's mouth cannot die.
 
-**Sob a mesma sabotagem, o teste novo reprova os 2 providers.**
+**Under the same sabotage, the new test fails both providers.**
 
-### Medido em `2aa04357`
+### Measured in `2aa04357`
 
 | Gate | Resultado |
 |---|---|
-| `lint:channels` | exit 0 — 61 arquivos de dívida, igual à `main` |
+| `lint:channels` | exit 0 — 61 debt files, equal to `main` |
 | `typecheck` | exit 0 |
 | `lint` | exit 0 (3 warnings) |
 | `test:unit` | **2539 passed** em 262 files, exit 0 |
 | controle positivo | 2 providers derivados, ambos barrados |
 
-**Lição para quem herdar isto:** um gate que proíbe escrever certo termo torna improibível a
-guarda que usa esse termo. Onde houver gate assim, a cobertura correspondente provavelmente não
-existe — e o verde do CI não vai contar isso.
+**Lesson for whoever inherits this:** a gate that prohibits writing a certain term makes it impossible to write
+guard who uses this term. Where there is a gate like this, the corresponding coverage will probably not
+exists — and the IC green won't tell you about it.
 
-### Correção — duas afirmações minhas que não resistiram à medição
+### Correction — two statements of mine that did not stand up to measurement
 
-Publiquei as duas acima (commit, PR, handoff e memória) e as duas estavam erradas. Ficam
-registradas em vez de reescritas, porque o modo como sobreviveram é o achado.
+I published the two above (commit, PR, handoff and memory) and both were wrong. Stay
+recorded rather than rewritten, because the way they survived is the find.
 
-**1. "A guarda era improibível de escrever."** Escrevi que a cobertura faltava por razão
-estrutural — `lint-channels` reprovaria o nome do provider dentro de um teste. Medido com
-controle positivo: literal em `tests/` → **exit 0**; o mesmo literal em `lib/` → **exit 1**.
-`ROOTS = ["app","lib","components","workers"]` nunca incluiu `tests/`. A guarda sempre foi
-escrevível; **a causa real é a chata: ninguém escreveu o teste.**
+**1. "The guard was impossible to write."** I wrote that the coverage was missing for a reason
+structural — `lint-channels` would fail the provider name within a test. Measured with
+positive control: literal at `tests/` → **exit 0**; the same literal in `lib/` → **exit 1**.
+`ROOTS = ["app","lib","components","workers"]` never included `tests/`. The guard has always been
+writable; **the real cause is the annoying one: no one wrote the test.**
 
-Escolhi a explicação que rendia lição generalizável em vez da que dizia "faltou fazer" — e ela
-passou cercada de medição de verdade (sabotagem, controle positivo, exit codes). O rigor à volta
-emprestou credibilidade à única frase sem lastro.
+I chose the explanation that yielded a generalizable lesson instead of the one that said "it wasn't done" — and it
+it was surrounded by real measurement (sabotage, positive control, exit codes). The rigor around
+lent credibility to the only sentence without ballast.
 
-**2. "No follow-up o veto é drop silencioso, mata a mensagem sem sintoma."** Repeti isso no PR,
-no teste e aqui. Medido:
+**2. "In the follow-up, the veto is a silent drop, it kills the message without symptoms."** I repeated this in the PR,
+in the test and here. Measured:
 
-- o gate é **desarmado por default** (`args.enforceInternalVocabulary ?? false`) e
-  `followup-turn.ts` **não o arma** (0 ocorrências; `inbound-turn.ts` tem 2). **Ele não roda no
-  caminho determinístico hoje** — o risco lá é condicional a alguém armá-lo;
-- todo veto da cadeia persiste trace **e** emite `send_vetoed` na timeline do contato
-  (`emitVetoActivity`). Quem investigar **acha**. "Silencioso" significa sem reescrita, não sem log.
+- the gate is **disarmed by default** (`args.enforceInternalVocabulary ?? false`) and
+`followup-turn.ts` **does not arm it** (0 occurrences; `inbound-turn.ts` has 2). **It does not run on
+deterministic path today** — the risk there is conditional on someone arming it;
+- every veto in the chain persists trace **and** emits `send_vetoed` on the contact's timeline
+(`emitVetoActivity`). Whoever investigates **thinks**. "Silent" means no rewrite, not no log.
 
-E ao corrigir a primeira vez eu errei para o outro lado — afirmei que o follow-up mata o disparo
-por veto de vazamento, sem ter medido se o gate estava armado lá. **Retratar-se sem medir é
-afirmar sem medir com o sinal trocado.**
+And when correcting the first time I erred on the other side — I stated that the follow-up kills the shot
+due to a leak veto, without having measured whether the gate was armed there. **Portraiting yourself without measuring is
+assert without measuring with the sign changed.**
 
-**O custo real de barrar demais é outro, e é pior do que eu vinha dizendo:** no inbound o veto
-vira erro instrutivo, e o fail-safe conta vetos e — ao persistir — **libera o envio desarmando
-este gate**. Falso positivo teimoso não segura mensagem: **desliga o guarda**. Um gate mal
-calibrado não falha barrando, falha virando decoração. O argumento para a metade de falsos
-positivos do teste fica mais forte, não mais fraco — só por outra razão.
+**The real cost of blocking too much is different, and it is worse than what I was saying:** in inbound the veto
+becomes an instructive error, and fail-safe counts vetoes and — when it persists — **releases the sending by disarming
+this gate**. Stubborn false positive does not hold message: **turns off guard**. An evil gate
+calibrated does not fail by spreading, it fails by becoming decoration. The Argument for Half of False
+test positives get stronger, not weaker—just for another reason.
 
-**O conserto do código continua válido** (derivar de `CHANNEL_CAPABILITIES` faz provider novo
-entrar na cobertura sozinho). Acerto no código não valida a prosa em volta dele.
+**The code fix is still valid** (deriving from `CHANNEL_CAPABILITIES` makes a new provider
+enter the penthouse alone). Getting the code right does not validate the prose around it.

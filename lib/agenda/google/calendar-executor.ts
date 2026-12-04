@@ -6,16 +6,14 @@ import { googleTransport, GoogleHttpError, type GoogleFetch } from "./transport"
 import { calendarSnapshotSchema, googleRpc, type CalendarFence } from "./sync-store";
 import { reconcileAppointment, tokenForConnection } from "./sync-executor";
 
-/** A frase persistida quando a leitura incremental do Google falha. */
-export function mensagemDaRecusaDeLeitura(erro: unknown): string {
-  if (erro instanceof GoogleHttpError) {
-    return classificarErroDoGoogle(erro, "sincronizar").mensagem;
+export function mensagemDaRecusaDeLeitura(errorLocal: unknown): string {
+  if (errorLocal instanceof GoogleHttpError) {
+    return classificarErroDoGoogle(errorLocal, "sincronizar").mensagem;
   }
   return "The reading didn't finish. Try syncing again in the settings.";
 }
 
-/** Ids por consulta de vínculo: mantém a URL do `.in` bem abaixo de 8 KB. */
-const IDS_POR_CONSULTA = 50;
+const IDS_BY_QUERY = 50;
 
 export async function refreshCatalog(
   db: SupabaseClient,
@@ -82,16 +80,14 @@ export async function syncCalendar(
       .filter((eventId): eventId is string => Boolean(eventId));
     if (eventIds.length !== page.items.length) throw new Error("Event with no identity in the Google batch.");
     const linkedByEventId = new Map<string, string>();
-    // Em blocos: o `.in` vai na URL do PostgREST, e 250 ids do Google (a página
-    // cheia) passam do limite de linha de requisição comum em proxy (8 KB).
-    for (let i = 0; i < eventIds.length; i += IDS_POR_CONSULTA) {
+    for (let i = 0; i < eventIds.length; i += IDS_BY_QUERY) {
       const { data: linkedAppointments, error } = await db
         .from("calendar_appointments")
         .select("id,google_event_id")
         .eq("organization_id", org)
         .eq("google_connection_id", c.connection_id)
         .eq("google_calendar_id", c.external_calendar_id)
-        .in("google_event_id", eventIds.slice(i, i + IDS_POR_CONSULTA));
+        .in("google_event_id", eventIds.slice(i, i + IDS_BY_QUERY));
       if (error) throw error;
       for (const appointment of linkedAppointments ?? []) {
         if (appointment.google_event_id) {
@@ -118,7 +114,6 @@ export async function syncCalendar(
           remote: event,
           token,
         });
-        // A página foi lida, mas o vínculo ocupado impede gravar o checkpoint.
         if (result === "busy") return "deferred";
         if (result === "failed") throw new Error("Linked appointment not reconciled yet.");
         pruneIds.add(eventId);
@@ -166,7 +161,6 @@ export async function syncCalendar(
         },
       }),
     );
-    // O cursor mudou no commit. Release só usa aquisição, não o cursor anterior.
     fence.cursor = saved.sync_cursor ?? fence.cursor;
     return saved.sync_cursor ? "partial" : "complete";
   } catch (e) {

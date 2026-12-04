@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import { webPushInboundHandler } from "@/lib/notifications/push.handler";
 import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
 
-describe("grupos: quem escuta e quem não escuta", () => {
-  it("a notificação do atendente escuta mensagem de grupo", () => {
+describe("groups: those who listen and those who don’t listen", () => {
+  it("attendant notification listens to group message", () => {
     expect(webPushInboundHandler.events).toContain("message.group_received");
   });
 
-  it("nenhum outro consumidor registrado escuta message.group_received", async () => {
+  it("no other registered consumers listen to message.group_received", async () => {
     const { getRegisteredHandlers } = await import("@/lib/event-log/dispatcher");
     ensureHandlersRegistered();
     const escutam = getRegisteredHandlers()
@@ -17,9 +17,9 @@ describe("grupos: quem escuta e quem não escuta", () => {
     expect(escutam).toEqual([webPushInboundHandler.key]);
   });
 
-  it("listagem de contatos e audiência de campanha excluem o contato de grupo", () => {
-    for (const arquivo of ["app/api/v1/contacts/_handler.ts", "lib/campanhas/consulta-de-audiencia.ts"]) {
-      expect(readFileSync(arquivo, "utf8"), arquivo).toMatch(/\.eq\(\s*["']kind["']\s*,\s*["']person["']\s*\)/);
+  it("contact listing and campaign audience exclude group contact", () => {
+    for (const file of ["app/api/v1/contacts/_handler.ts", "lib/campanhas/consulta-de-audiencia.ts"]) {
+      expect(readFileSync(file, "utf8"), file).toMatch(/\.eq\(\s*["']kind["']\s*,\s*["']person["']\s*\)/);
     }
   });
 });

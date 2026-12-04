@@ -6,7 +6,6 @@ import { useT } from "@/hooks/i18n/useT";
 import { NAV_GROUPS, searchable } from "@/lib/navigation/registry";
 import { PaletaDeDestinos } from "@/components/shell/PaletaDeDestinos";
 
-/** Paleta de navegação (⌘K) do APP DO TENANT. */
 export function CommandPalette({
   open,
   onOpenChange,
@@ -17,7 +16,7 @@ export function CommandPalette({
   const t = useT();
   const { user, activeOrg } = useAuth();
 
-  const visiveis = useMemo(
+  const visibleItems = useMemo(
     () =>
       searchable(
         user.is_platform_admin && !user.support,
@@ -40,7 +39,7 @@ export function CommandPalette({
     <PaletaDeDestinos
       open={open}
       onOpenChange={onOpenChange}
-      destinos={visiveis}
+      destinos={visibleItems}
       grupos={NAV_GROUPS}
       titulo={t("Search screens")}
       rotuloLista={t("Screens")}

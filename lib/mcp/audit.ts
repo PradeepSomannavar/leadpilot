@@ -1,4 +1,4 @@
-/** Audit log dedicado para tool calls MCP. */
+
 import { audit } from "@/lib/audit";
 import type { McpContext } from "./types";
 
@@ -15,17 +15,14 @@ interface AuditMcpToolCallInput {
    * NÚMERO: é ele que custa token, e o conteúdo pode ter dado pessoal.
    */
   resultBytes?: number;
-  /** O DESFECHO da chamada quando não é sucesso puro: */
+
   desfecho?: "sem_resultado" | "recusa" | "ok" | "negado" | "erro_externo";
   motivo?: string;
-  /** A CONEXÃO de servidor MCP externo de onde a chamada saiu (#4445): */
+
   conexao?: string;
-  /** O TERMO desta chamada, quando a tool declara um (`termoBuscado`). */
+
   termo?: string;
-  /**
-   * A ligação de onde a chamada veio, quando quem chama é o agente de VOZ
-   * (`workers/voice-agent/agenda-da-voz.ts`).
-   */
+
   chamadaDeVoz?: string;
 }
 
@@ -52,7 +49,7 @@ function redactArgs(args: Record<string, unknown>): Record<string, unknown> {
 }
 
 export async function auditMcpToolCall(input: AuditMcpToolCallInput): Promise<void> {
-  const { ctx, toolName, args, durationMs, success, errorMessage, resultSummary, resultBytes, desfecho, motivo, termo, conexao, chamadaDeVoz } =
+  const { ctx, toolName, args, durationMs, success, errorMessage, resultSummary, resultBytes, desfecho: outcome, motivo: reason, termo: term, conexao: connection, chamadaDeVoz: callOfVoice } =
     input;
 
   const metadata: Record<string, unknown> = {
@@ -69,18 +66,18 @@ export async function auditMcpToolCall(input: AuditMcpToolCallInput): Promise<vo
     metadata.result_bytes = Math.floor(resultBytes);
   }
   if (errorMessage) metadata.error = errorMessage.slice(0, 500);
-  if (desfecho) metadata.desfecho = desfecho;
-  if (motivo) metadata.motivo = motivo.slice(0, 200);
+  if (outcome) metadata.desfecho = outcome;
+  if (reason) metadata.motivo = reason.slice(0, 200);
   // A conexão do servidor externo (#4445): o NOME dela, nunca o endpoint — o
-  // endereço pode ter querystring de terceiro e o audit é append-only.
-  if (conexao) metadata.conexao = conexao.slice(0, 120);
-  // O termo, para a contagem "não achei POR TERMO" (`fn_agent_tool_usage_por_termo`).
-  // Mesmo corte do motivo: é texto do cliente e o audit não guarda romance.
-  if (termo) metadata.termo = termo.slice(0, 200);
-  // O contato da conversa, quando o turno o injetou no ctx (hoje: ferramenta
-  // de servidor MCP externo em turno de atendimento, #2147).
+
+  if (connection) metadata.conexao = connection.slice(0, 120);
+
+
+  if (term) metadata.termo = term.slice(0, 200);
+
+
   if (ctx.contatoDoTurno) metadata.contact_id = ctx.contatoDoTurno;
-  if (chamadaDeVoz) metadata.voice_call_id = chamadaDeVoz;
+  if (callOfVoice) metadata.voice_call_id = callOfVoice;
   if (ctx.actor.type === "ai_agent" && ctx.actor.api_token_id) {
     metadata.actor_api_token_id = ctx.actor.api_token_id;
   }
@@ -91,12 +88,12 @@ export async function auditMcpToolCall(input: AuditMcpToolCallInput): Promise<vo
     // comum, ctx.actor.id é o id do próprio token (lib/mcp/auth.ts), e mandá-lo …
     actorUserId: null,
     // `||`, não `??`: a ligação de voz não tem token e passa `""`, que a coluna
-    // uuid recusaria — e o insert do audit morreria calado.
+
     actorApiTokenId: ctx.apiTokenId || null,
     organizationId: ctx.organizationId,
     resourceType: "mcp_tool",
-    // `resource_id` é uuid no banco; o nome da tool ia aqui como texto e o
-    // insert morria com "invalid input syntax for type uuid:
+
+
     resourceId: null,
     requestId: ctx.requestId,
     metadata,

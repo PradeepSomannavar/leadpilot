@@ -1,8 +1,4 @@
 "use client";
-/**
- * Gatilho + paleta para a etiqueta NASCER colorida (#2718) e para REPINTAR
- * uma que já existe, de onde ela aparece (#2771).
- */
 import { useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -16,48 +12,40 @@ import { Palette } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
 interface Props {
-  /** Tom escolhido (`#rrggbb`) ou `null` = "Sem cor". */
   cor: string | null;
-  onChange: (cor: string | null) => void;
-  /** Nome digitado, só para a prévia do chip dentro do popover. */
+  onChange: (color: string | null) => void;
   tag?: string;
   disabled?: boolean;
-  /**
-   * Rótulo do gatilho, quando ele abre a paleta de UMA etiqueta concreta (os
-   * chips dos editores do Inbox, #2771).
-   */
   rotulo?: string;
 }
 
-export function SeletorDeCorDaEtiqueta({ cor, onChange, tag, disabled, rotulo }: Props) {
+export function SeletorDeCorDaEtiqueta({ cor: colorLocal, onChange, tag, disabled, rotulo: label }: Props) {
   const t = useT();
   const { activeOrg } = useAuth();
-  const [aberto, setAberto] = useState(false);
+  const [openLocal, setOpen] = useState(false);
 
-  const podeDefinir =
+  const canSet =
     !!activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
-  if (!podeDefinir) return null;
-  const rotuloDoGatilho = rotulo ?? t("Tag color");
+  if (!canSet) return null;
+  const labelOfTrigger = label ?? t("Tag color");
 
   return (
-    <Popover open={aberto} onOpenChange={setAberto}>
+    <Popover open={openLocal} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           type="button"
           size="sm"
           variant="outline"
-          // `size="sm"` traz `lg:h-8`, que um `h-7` sem prefixo não vence no desktop.
-          // Abaixo de `lg` o gatilho tem os 44px do toque, como o próprio `Button`.
           className="h-11 w-11 shrink-0 p-0 lg:h-7 lg:w-7"
           disabled={disabled}
-          title={rotuloDoGatilho}
-          aria-label={rotuloDoGatilho}
-          aria-expanded={aberto}
+          title={labelOfTrigger}
+          aria-label={labelOfTrigger}
+          aria-expanded={openLocal}
         >
-          {cor ? (
+          {colorLocal ? (
             <span
               className="size-3 rounded-full"
-              style={{ backgroundColor: cor }}
+              style={{ backgroundColor: colorLocal }}
               aria-hidden
             />
           ) : (
@@ -66,38 +54,36 @@ export function SeletorDeCorDaEtiqueta({ cor, onChange, tag, disabled, rotulo }:
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-auto p-3">
-        <p className="mb-2 text-xs font-semibold text-text">{rotuloDoGatilho}</p>
+        <p className="mb-2 text-xs font-semibold text-text">{labelOfTrigger}</p>
         <div className="flex flex-wrap items-center gap-2">
-          {PALETA_DE_ETIQUETAS.map((tom) => (
+          {PALETA_DE_ETIQUETAS.map((tone) => (
             <button
-              key={tom}
+              key={tone}
               type="button"
               onClick={() => {
-                onChange(tom);
-                setAberto(false);
+                onChange(tone);
+                setOpen(false);
               }}
-              aria-pressed={cor === tom}
-              // O nome do tom é o rótulo acessível; a cor é reforço — a mesma
-              // redundância não-cromática do painel de Settings.
-              aria-label={t(NOME_DO_TOM[tom] ?? tom)}
-              title={tom}
+              aria-pressed={colorLocal === tone}
+              aria-label={t(NOME_DO_TOM[tone] ?? tone)}
+              title={tone}
               className={cn(
                 "size-7 rounded-full border-2 transition-transform",
-                cor === tom
+                colorLocal === tone
                   ? "border-foreground ring-2 ring-ring ring-offset-1 ring-offset-background"
                   : "border-transparent hover:scale-110",
               )}
-              style={{ backgroundColor: tom }}
+              style={{ backgroundColor: tone }}
             />
           ))}
           <Button
             type="button"
             size="sm"
-            variant={cor === null ? "default" : "outline"}
-            aria-pressed={cor === null}
+            variant={colorLocal === null ? "default" : "outline"}
+            aria-pressed={colorLocal === null}
             onClick={() => {
               onChange(null);
-              setAberto(false);
+              setOpen(false);
             }}
           >
             {t("No color")}
@@ -106,7 +92,7 @@ export function SeletorDeCorDaEtiqueta({ cor, onChange, tag, disabled, rotulo }:
         {tag ? (
           <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
             <span>{t("Preview:")}</span>
-            <ChipDeEtiqueta tag={tag} cor={cor ?? undefined} />
+            <ChipDeEtiqueta tag={tag} cor={colorLocal ?? undefined} />
           </div>
         ) : null}
       </PopoverContent>

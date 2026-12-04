@@ -7,42 +7,42 @@ import { sincronizarRecebimentoDeGrupos } from "./sincronizar-filtro";
 const ORG = "11111111-1111-4111-8111-111111111111";
 const SESS = "22222222-2222-4222-8222-222222222222";
 
-function adminComLigados(ligados: number | Error) {
-  const filtros: Array<[string, unknown]> = [];
-  const tabelas: string[] = [];
+function adminWithEnabled(enabled: number | Error) {
+  const filters: Array<[string, unknown]> = [];
+  const tables: string[] = [];
   const builder = {
     select: () => builder,
     eq(c: string, v: unknown) {
-      filtros.push([c, v]);
+      filters.push([c, v]);
       return builder;
     },
     then(res: (v: unknown) => unknown, rej: (e: unknown) => unknown) {
-      return ligados instanceof Error
-        ? Promise.resolve({ count: null, error: ligados }).then(res, rej)
-        : Promise.resolve({ count: ligados, error: null }).then(res, rej);
+      return enabled instanceof Error
+        ? Promise.resolve({ count: null, error: enabled }).then(res, rej)
+        : Promise.resolve({ count: enabled, error: null }).then(res, rej);
     },
   };
   const admin = {
     from: (t: string) => {
-      tabelas.push(t);
+      tables.push(t);
       return builder;
     },
   } as unknown as SupabaseClient;
-  return { admin, filtros, tabelas };
+  return { admin, filtros: filters, tabelas: tables };
 }
 
 const e = { organizationId: ORG, channelSessionId: SESS, sessionRef: "sess_x" };
 
 describe("sincronizarRecebimentoDeGrupos", () => {
-  it("sessão com grupo ligado no banco pede ao WhatsApp para RECEBER grupos, filtrando pela organização", async () => {
-    const { admin, filtros, tabelas } = adminComLigados(2);
-    const definir = vi.fn(async () => true);
-    await expect(sincronizarRecebimentoDeGrupos(admin, definir, e)).resolves.toBe(
+  it("sessions with enabled database groups request organization-filtered WhatsApp intake", async () => {
+    const { admin, filtros: filtersLocal, tabelas: tablesLocal } = adminWithEnabled(2);
+    const set = vi.fn(async () => true);
+    await expect(sincronizarRecebimentoDeGrupos(admin, set, e)).resolves.toBe(
       "sincronizado",
     );
-    expect(definir).toHaveBeenCalledWith("sess_x", true);
-    expect(tabelas).toEqual(["channel_session_groups"]);
-    expect(filtros).toEqual(
+    expect(set).toHaveBeenCalledWith("sess_x", true);
+    expect(tablesLocal).toEqual(["channel_session_groups"]);
+    expect(filtersLocal).toEqual(
       expect.arrayContaining([
         ["organization_id", ORG],
         ["channel_session_id", SESS],
@@ -51,28 +51,28 @@ describe("sincronizarRecebimentoDeGrupos", () => {
     );
   });
 
-  it("sessão sem nenhum grupo ligado pede para IGNORAR grupos", async () => {
-    const { admin } = adminComLigados(0);
-    const definir = vi.fn(async () => true);
-    await sincronizarRecebimentoDeGrupos(admin, definir, e);
-    expect(definir).toHaveBeenCalledWith("sess_x", false);
+  it("sessions without enabled groups request IGNORE", async () => {
+    const { admin } = adminWithEnabled(0);
+    const setLocal = vi.fn(async () => true);
+    await sincronizarRecebimentoDeGrupos(admin, setLocal, e);
+    expect(setLocal).toHaveBeenCalledWith("sess_x", false);
   });
 
-  it("banco indisponível: não decide às cegas, não toca no WhatsApp", async () => {
-    const { admin } = adminComLigados(new Error("fora do ar"));
-    const definir = vi.fn(async () => true);
-    await expect(sincronizarRecebimentoDeGrupos(admin, definir, e)).resolves.toBe(
+  it("unavailable database neither guesses nor touches WhatsApp", async () => {
+    const { admin } = adminWithEnabled(new Error("fora do ar"));
+    const setLocal2 = vi.fn(async () => true);
+    await expect(sincronizarRecebimentoDeGrupos(admin, setLocal2, e)).resolves.toBe(
       "sem_leitura",
     );
-    expect(definir).not.toHaveBeenCalled();
+    expect(setLocal2).not.toHaveBeenCalled();
   });
 
-  it("nunca lança, nem quando o WhatsApp falha — a conexão do número vale mais que o filtro", async () => {
-    const { admin } = adminComLigados(1);
-    const definir = vi.fn(async () => {
+  it("never throws on WhatsApp failures; number connection outranks filter", async () => {
+    const { admin } = adminWithEnabled(1);
+    const setLocal3 = vi.fn(async () => {
       throw new Error("timeout");
     });
-    await expect(sincronizarRecebimentoDeGrupos(admin, definir, e)).resolves.toBe(
+    await expect(sincronizarRecebimentoDeGrupos(admin, setLocal3, e)).resolves.toBe(
       "nao_confirmado",
     );
   });

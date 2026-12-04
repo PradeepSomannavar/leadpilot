@@ -1,32 +1,32 @@
-# Runbook — ativar a doutrina de packaging (uma vez só)
+# Runbook — activate packaging doctrine (one time)
 
-> **CONCLUÍDO em 2026-08-14. Este runbook é histórico** — guardado porque descreve o
-> procedimento e as armadilhas de cada passo, não porque haja algo a fazer.
+> **COMPLETED on 2026-08-14. This runbook is historic** — saved because it describes the
+> procedure and the pitfalls of each step, not because there is anything to do.
 >
-> | Passo | Estado | Prova |
+> | Step | Status | Proof |
 > |---|---|---|
-> | 1–2. Pacotes públicos | feito | `docker pull` anônimo resolve as três |
-> | 3. `imagens-ok` obrigatório | feito | `protection` → `verify, build-and-size, invariants, e2e, imagens-ok` |
-> | 4. Primeira release completa | feito | v1.3.0; `1.3.0` e `stable` nos três pacotes |
-> | 5. Tag de ensaio apagada | feito | `docs-doutrina-packaging` → 404 nos três |
+> | 1–2. Public packages | done | `docker pull` anonymous solves all three |
+> | 3. `imagens-ok` required | done | `protection` → `verify, build-and-size, invariants, e2e, imagens-ok` |
+> | 4. First complete release | done | v1.3.0; `1.3.0` and `stable` in the three packages |
+> | 5. Test tag deleted | done | `docs-doutrina-packaging` → 404 in all three |
 >
-> Reconfira na fonte antes de confiar nesta tabela — foi por confiar numa nota de estado
-> que a doutrina passou um dia inteiro afirmando que o `imagens-ok` não bloqueava, depois
-> de ele já bloquear.
+> Check the source before trusting this table — it was because you trusted a status note
+> that the doctrine spent an entire day stating that `imagens-ok` did not block, then
+> he already blocks it.
 
-Este documento existe porque a entrega da [doutrina de packaging](../doctrine/packaging.md)
-tem três passos que **não podem estar dentro do PR**: dois dependem de administração do
-repositório e um depende de as imagens existirem. Enquanto eles não forem dados, parte da
-doutrina é conselho, não gate — e o texto diz isso onde for o caso.
+This document exists because the delivery of the [packaging doctrine](../doctrine/packaging.md)
+there are three steps that **cannot be within the PR**: two depend on the administration of the
+repository and one depends on whether the images exist. As long as they are not given, part of the
+doctrine is advice, not gate — and the text says this wherever this is the case.
 
-Faça na ordem. Cada passo tem a verificação que prova que ele funcionou.
+Do it in order. Each step has verification that proves it worked.
 
 ---
 
-## Antes de começar: a sonda
+## Before you start: the probe
 
-Cole no shell. `curl` cru no GHCR responde `401`, e um corpo de erro não contém a versão
-procurada — o que faz qualquer checagem ingênua aprovar tudo.
+Paste it into the shell. `curl` raw in GHCR responds `401`, and an error body does not contain the version
+wanted — which makes any naive check approve everything.
 
 ```bash
 ghcr_status() {   # $1=imagem  $2=tag  → 200 existe | 404 não existe | 403 privado
@@ -39,7 +39,7 @@ ghcr_status() {   # $1=imagem  $2=tag  → 200 existe | 404 não existe | 403 pr
 }
 ```
 
-Estado no momento em que este runbook foi escrito (2026-08-13):
+Status at the time of writing this runbook (2026-08-13):
 
 ```console
 $ ghcr_status deskcommcrm 1.2.1        → 200
@@ -49,37 +49,37 @@ $ ghcr_status deskcomm-worker latest   → 403   (o pacote ainda não existe)
 
 ---
 
-## 1. Merge do PR na `main`
+## 1. PR Merge at `main`
 
-O push na `main` dispara `publish-image.yml`, que **cria** os dois pacotes novos
+The push to `main` triggers `publish-image.yml`, which **creates** the two new packages
 (`deskcomm-worker`, `deskcomm-scheduler`) publicando `main` e `latest` neles.
 
-**Verificação:**
+**Verification:**
 
 ```bash
 gh run list --workflow=publish-image.yml --limit 3    # o run da main ficou verde?
 ghcr_status deskcomm-worker latest                    # esperado agora: 403 (existe, privado)
 ```
 
-`403` aqui é **progresso**, não erro: significa que o pacote passou a existir. `404` significa
-que o run não publicou — investigue o run antes de seguir.
+`403` this is **progress**, not error: it means the package came into existence. `404` means
+that the run did not publish — investigate the run before following.
 
-## 2. Tornar os dois pacotes novos PÚBLICOS
+## 2. Make both new packages PUBLIC
 
-**É o passo que mais trava na estreia de uma imagem, e ele é manual.** Todo pacote recém-criado
-no GHCR nasce privado, e repositório público não muda isso. Enquanto for privado, o
-`docker compose pull` de **toda VPS** é negado — e como `pull` de um serviço com `image:` falha
-a operação inteira, a atualização de um cliente morre depois do `git checkout` e do banco.
+**This is the step that causes the most problems when launching an image, and it is manual.** Every newly created package
+GHCR is born private, and the public repository doesn't change that. As long as it is private, the
+`docker compose pull` of **all VPS** is denied — and how `pull` of a service with `image:` fails
+the entire operation, the update of a client dies after `git checkout` and the bank.
 
-Para cada um de `deskcomm-worker` e `deskcomm-scheduler`:
+For each of `deskcomm-worker` and `deskcomm-scheduler`:
 
 > github.com/users/melgarafael/packages/container/`<pacote>`/settings → Danger Zone →
 > Change visibility → **Public**
 
-Enquanto estiver aqui, ligue também **Inherit access from repository**, para o pacote seguir a
-permissão do repositório em vez de uma lista própria.
+While you're here, also call **Inherit access from repository**, so the package follows the
+repository permission instead of a list of its own.
 
-**Verificação:**
+**Verification:**
 
 ```bash
 for i in deskcommcrm deskcomm-worker deskcomm-scheduler; do
@@ -88,11 +88,11 @@ done
 # esperado: 200 nos três
 ```
 
-## 3. `imagens-ok` vira status check obrigatório
+## 3. `imagens-ok` becomes mandatory status check
 
-Só agora, e a ordem importa: um required check que não existe na base dos PRs já abertos
-bloqueia **todos** eles até que cada um faça rebase. Depois do merge, `imagens-ok` existe na
-`main` e todo PR novo já nasce com ele.
+Only now, and the order matters: a required check that does not exist in the base of PRs already opened
+blocks **all** of them until each one rebases. After the merge, `imagens-ok` exists in the
+`main` and every new PR is born with it.
 
 ```bash
 gh api -X PATCH repos/melgarafael/DeskcommCRM/branches/main/protection/required_status_checks \
@@ -103,12 +103,12 @@ gh api -X PATCH repos/melgarafael/DeskcommCRM/branches/main/protection/required_
   -f 'checks[][context]=imagens-ok'
 ```
 
-> Use **`imagens-ok`**, não `build-and-push`. O job de build virou matriz de três imagens, e o
-> nome do check passou a ser `build-and-push (deskcommcrm, …)` — exigir cada um pelo nome faria
-> uma quarta imagem, um dia, escapar do gate em silêncio. `imagens-ok` é o job de fachada que
-> existe exatamente para dar um nome estável.
+> Use **`imagens-ok`**, not `build-and-push`. The build job became a matrix of three images, and the
+> check name became `build-and-push (deskcommcrm, …)` — requiring each person by name would
+> a fourth image, one day, slipping out of the gate in silence. `imagens-ok` is the facade job that
+> exists exactly to give a stable name.
 
-**Verificação:**
+**Verification:**
 
 ```bash
 gh api repos/melgarafael/DeskcommCRM/branches/main/protection \
@@ -116,19 +116,19 @@ gh api repos/melgarafael/DeskcommCRM/branches/main/protection \
 # esperado: verify, build-and-size, invariants, e2e, imagens-ok
 ```
 
-Feito isso, **remova a "Pendência de ativação"** do invariante 2 em
-[`../doctrine/packaging.md`](../doctrine/packaging.md) e as ressalvas correspondentes em
-`CLAUDE.md` e `CONTRIBUTING.md`. Deixar a ressalva de pé depois de a pendência ter sido
-resolvida transforma a doutrina em documento que subestima a si mesmo — o defeito espelhado
-do que ela veio consertar.
+Once this is done, **remove the "Activation Pending"** from invariant 2 in
+[`../doctrine/packaging.md`](../doctrine/packaging.md) and the corresponding caveats in
+`CLAUDE.md` and `CONTRIBUTING.md`. Leave the reservation standing after the pending issue has been
+resolved transforms the doctrine into a document that underestimates itself — the mirrored defect
+than she came to fix.
 
 ## 4. Primeira release completa
 
-Só uma tag `v*` publica os números de versão e o canal `stable`. Até ela existir, o default
-`:stable` do compose não resolve, e o caminho de avaliação (clonar e rodar `up -d` sem `.env`)
-não sobe. Siga o §Checklist de release da doutrina.
+Only a tag `v*` publishes the version numbers and the channel `stable`. Until it exists, the default
+Compose's `:stable` doesn't resolve, and the evaluation path (clone and run `up -d` without `.env`)
+it doesn't go up. Follow the Doctrine Release Checklist.
 
-**Verificação:**
+**Verification:**
 
 ```bash
 for i in deskcommcrm deskcomm-worker deskcomm-scheduler; do
@@ -141,10 +141,10 @@ docker run --rm ghcr.io/melgarafael/deskcommcrm:X.Y.Z \
 # esperado: X.Y.Z   (antes desta release, `undefined` — nenhuma imagem publicada a carrega)
 ```
 
-## 5. Ensaio numa VPS real
+## 5. Testing on a real VPS
 
-O item 11 do checklist de release, e o único que o CI não exercita. Numa instalação **não
-fresca**, a partir da versão anterior:
+Item 11 of the release checklist, and the only one that the CI does not exercise. In an installation **no
+fresh**, from the previous version:
 
 ```bash
 bash hostgator-setup-kit/update.sh
@@ -155,20 +155,20 @@ grep -E '^(APP|WORKER|SCHEDULER)_IMAGE=' .env                    # esperado: as 
 docker compose -f docker-compose.prod.yml ps                     # esperado: tudo healthy
 ```
 
-O que este ensaio prova e nenhum teste do CI prova: que uma VPS **saiu do estado A e chegou ao
-estado B**. O CI prova que os scripts fazem o que dizem — não que a máquina de alguém mudou.
-É o caso U6 de [`../testing/user-journey-map.md`](../testing/user-journey-map.md), declarado
-como não coberto de propósito.
+What this test proves and no IC test proves: that a VPS ** left state A and arrived at
+state B**. CI proves that scripts do what they say — not that someone's machine has changed.
+This is the U6 case of [`../testing/user-journey-map.md`](../testing/user-journey-map.md), declared
+as not covered on purpose.
 
 ---
 
-## Enquanto os passos 1–4 não acontecem
+## While steps 1–4 do not happen
 
-Nada quebra, e isso é por construção:
+Nothing breaks, and this is by construction:
 
-| Quem | O que acontece |
+| Who | What happens |
 |---|---|
-| Parque instalado | segue igual — o compose novo só chega a uma VPS pelo `git checkout` de uma tag `v*` nova |
-| Instalação nova | o `install.sh` sonda o registry, vê que o trio não está publicado, **avisa** e constrói worker/scheduler localmente (lento, funciona) |
-| Avaliação (`up -d` sem `.env`) | o app não sobe até o `stable` existir — o passo 4 resolve |
-| PR de contribuidor | `imagens-ok` roda e informa; não bloqueia até o passo 3 |
+| Park installed | remains the same — the new compose only reaches a VPS through the `git checkout` of a new `v*` tag |
+| New installation | `install.sh` probes the registry, sees that the trio is not published, **warns** and builds worker/scheduler locally (slow, works) |
+| Rating (`up -d` without `.env`) | the app doesn't go up until `stable` exists — step 4 resolves |
+| Contributor PR | `imagens-ok` runs and reports; does not block until step 3 |

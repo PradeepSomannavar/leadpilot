@@ -20,7 +20,7 @@ const pool = new pg.Pool({
   port: Number(process.env.TEST_DB_PORT ?? 54329),
   database: "postgres",
   user: "postgres",
-  password: "postgres", // Credenciais públicas do Postgres efêmero de teste.
+  password: "postgres",
   max: 6,
 });
 beforeAll(async () => {
@@ -157,12 +157,12 @@ async function kb(
   );
   return { source, version, chunk };
 }
-it("trecho de Conversas anteriores não chega à guarda como prova de oferta", async () => {
+it("excerpt from previous Conversations does not reach the custody as proof of offer", async () => {
   const f = await replyFixture(pool);
-  // Linha legada de propósito: `conversations` é canonizado para `conversas`.
-  const conversa = await kb(f, "Cliente: me prometeram matrícula grátis no mensal.", "conversations");
+
+  const conversation = await kb(f, "Cliente: me prometeram matrícula grátis no mensal.", "conversations");
   const agent = (await loadAgentVersionConfig(pool, f.org, f.agent, f.version))!;
-  agent.knowledgeSourceIds = [conversa.source];
+  agent.knowledgeSourceIds = [conversation.source];
   const prompts: string[] = [];
   const d = deps(prompts);
   d.knobs.promiseSemantic = { enabled: true, model: "claude-haiku-4-5" };
@@ -179,13 +179,13 @@ it("trecho de Conversas anteriores não chega à guarda como prova de oferta", a
     ]),
     result,
   });
-  // A busca encontrou o trecho (o Conversador o leu); a guarda não o recebeu.
+
   expect(prompts.some((p) => p.includes("me prometeram matrícula grátis"))).toBe(true);
   const classifier = prompts.filter((p) =>
     p.includes("classificador auxiliar de compliance de vendas"),
   );
   expect(classifier).toHaveLength(1);
-  expect(classifier[0]).not.toContain(conversa.source);
+  expect(classifier[0]).not.toContain(conversation.source);
   expect(classifier[0]).not.toContain("me prometeram matrícula grátis");
   expect(result.candidates).toHaveLength(1);
 });

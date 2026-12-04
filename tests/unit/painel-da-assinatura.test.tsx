@@ -6,15 +6,15 @@ import type { DadosDoPainel } from "@/lib/cobranca/painel";
 
 afterEach(cleanup);
 
-const PLANO = { id: "plano-a", nome: "Básico", preco_cents: 4990, moeda: "BRL", intervalo: "mes", max_assentos: 1, max_canais: null, teto_ia_usd_cents: 500 };
-const ASSINATURA_EM_TESTE: NonNullable<DadosDoPainel["assinatura"]> = {
+const PLAN = { id: "plano-a", nome: "Básico", preco_cents: 4990, moeda: "BRL", intervalo: "mes", max_assentos: 1, max_canais: null, teto_ia_usd_cents: 500 };
+const SIGNATURE_IN_TEST: NonNullable<DadosDoPainel["assinatura"]> = {
   estado: "trial", trial_ate: "2026-10-10T12:00:00Z", prazo_extra_ate: null, proximo_vencimento: null, vencida_desde: null,
   cancela_no_fim: false, modo: null, provedor: null, link_de_pagamento: null, assinaturas_vivas: 0, plano_agendado: null,
   periodo_pago_desde: null, troca_pagamento_url: null, troca_status: null, pagamento_inicial_pendente: false,
 };
-const EM_TESTE: DadosDoPainel = {
-  assinatura: ASSINATURA_EM_TESTE,
-  plano: PLANO,
+const IN_TEST: DadosDoPainel = {
+  assinatura: SIGNATURE_IN_TEST,
+  plano: PLAN,
   uso: { assentos: 1, canais: 2 },
   gastoIaUsdCents: 120,
   planosParaTroca: [],
@@ -23,13 +23,13 @@ const EM_TESTE: DadosDoPainel = {
 };
 
 describe("PainelDaAssinatura", () => {
-  it("isenta: diz que não paga e não tem limites", () => {
-    render(<PainelDaAssinatura dados={{ ...EM_TESTE, assinatura: null, plano: null }} idioma="en" />);
+  it("exempt: says you don’t pay and have no limits", () => {
+    render(<PainelDaAssinatura dados={{ ...IN_TEST, assinatura: null, plano: null }} idioma="en" />);
     expect(screen.getByText("Your company has no billing plan: it doesn't pay and has no limits.")).toBeTruthy();
   });
 
-  it("em teste: o plano, a data do fim do teste e o uso contra os limites", () => {
-    const { container } = render(<PainelDaAssinatura dados={EM_TESTE} idioma="en" />);
+  it("under test: the plan, test end date, and usage against limits", () => {
+    const { container } = render(<PainelDaAssinatura dados={IN_TEST} idioma="en" />);
     expect(screen.getByRole("heading").textContent).toContain("Básico");
     expect(screen.getByText(/^Free trial until/)).toBeTruthy();
     expect(container.querySelector('[data-uso="assentos"]')?.textContent).toBe("1 of 1");
@@ -37,26 +37,26 @@ describe("PainelDaAssinatura", () => {
     expect(container.querySelector('[data-uso="ia"]')?.textContent).toContain("$");
   });
 
-  it("primeiro pagamento pendente é separado do atraso de renovação", () => {
-    render(<PainelDaAssinatura dados={{ ...EM_TESTE, assinatura: { ...ASSINATURA_EM_TESTE, estado: "em_atraso", pagamento_inicial_pendente: true } }} idioma="en" />);
+  it("first outstanding payment is separate from renewal delay", () => {
+    render(<PainelDaAssinatura dados={{ ...IN_TEST, assinatura: { ...SIGNATURE_IN_TEST, estado: "em_atraso", pagamento_inicial_pendente: true } }} idioma="en" />);
     expect(screen.getByText("Awaiting the first payment. Access will be granted after confirmation.")).toBeTruthy();
     expect(screen.queryByText(/^Overdue since/)).toBeNull();
   });
 
-  it("em dia: o rótulo do estado, sem data de teste", () => {
-    render(<PainelDaAssinatura dados={{ ...EM_TESTE, assinatura: { ...ASSINATURA_EM_TESTE, estado: "ativa", trial_ate: null } }} idioma="en" />);
+  it("up to date: the status label, no test date", () => {
+    render(<PainelDaAssinatura dados={{ ...IN_TEST, assinatura: { ...SIGNATURE_IN_TEST, estado: "ativa", trial_ate: null } }} idioma="en" />);
     expect(screen.getByText("Up to date")).toBeTruthy();
     expect(screen.queryByText(/Free trial until/)).toBeNull();
   });
 
 
-  it("a virada de dia é a da empresa: 23h em São Paulo (02h UTC) continua no mesmo dia", () => {
-    const dados = { ...EM_TESTE, assinatura: { ...ASSINATURA_EM_TESTE, trial_ate: "2026-10-11T02:00:00Z" } };
-    const { unmount } = render(<PainelDaAssinatura dados={dados} idioma="en" />);
+  it("the change of day is that of the company: 11pm in São Paulo (02am UTC) continues on the same day", () => {
+    const data = { ...IN_TEST, assinatura: { ...SIGNATURE_IN_TEST, trial_ate: "2026-10-11T02:00:00Z" } };
+    const { unmount } = render(<PainelDaAssinatura dados={data} idioma="en" />);
     expect(screen.getByText(/^Free trial until 10\/10\/26/)).toBeTruthy();
     unmount();
-    // fuso gravado ilegível cai no padrão em vez de derrubar a tela
-    render(<PainelDaAssinatura dados={{ ...dados, fuso: "Marte/Olimpo" }} idioma="en" />);
+
+    render(<PainelDaAssinatura dados={{ ...data, fuso: "Marte/Olimpo" }} idioma="en" />);
     expect(screen.getByText(/^Free trial until 10\/10\/26/)).toBeTruthy();
   });
 });

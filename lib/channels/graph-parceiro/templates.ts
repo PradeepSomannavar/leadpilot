@@ -1,20 +1,15 @@
-/**
- * Gestão das definições aprovadas pelo parceiro Graph-compatível — listar,
- * criar, editar e apagar.
- */
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { operacoesDeModelos, type CredencialDosModelos } from "../templates-graph";
 import type { ChannelTemplate, ChannelTemplateDraft, ChannelTenantScope } from "../types";
 import { graphPartnerGraphBase, resolveGraphPartnerCreds } from "./credentials";
 
-type Escopo = ChannelTenantScope & { sessionRef: string };
+type Scope = ChannelTenantScope & { sessionRef: string };
 
-/** Organização + número: as duas pontas que identificam a sessão (issue #236). */
-async function credencial(escopo: Escopo): Promise<CredencialDosModelos> {
+async function credential(scope: Scope): Promise<CredencialDosModelos> {
   const c = await resolveGraphPartnerCreds(createAdminClient(), {
-    organizationId: escopo.organizationId,
-    phoneNumberId: escopo.sessionRef,
+    organizationId: scope.organizationId,
+    phoneNumberId: scope.sessionRef,
   });
   if (!c) throw new Error("graph_partner_not_configured: no token for this connection.");
   if (!c.wabaId) throw new Error("graph_partner_sem_waba: the connection has no account (WABA).");
@@ -23,7 +18,7 @@ async function credencial(escopo: Escopo): Promise<CredencialDosModelos> {
 
 export const graphPartnerTemplateOps = operacoesDeModelos({
   base: graphPartnerGraphBase,
-  credencial,
+  credencial: credential,
   rotulo: "graph_partner_template",
 });
 

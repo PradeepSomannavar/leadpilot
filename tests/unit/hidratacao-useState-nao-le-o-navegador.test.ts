@@ -4,10 +4,10 @@ import { join, posix } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-const RAIZ = join(__dirname, "..", "..");
+const ROOT = join(__dirname, "..", "..");
 const DIRS = ["app", "components", "lib", "hooks"];
 
-const GLOBAIS_DO_NAVEGADOR = new Set([
+const GLOBAL_BROWSER = new Set([
   "window",
   "document",
   "localStorage",
@@ -30,197 +30,197 @@ const GLOBAIS_DO_NAVEGADOR = new Set([
   "visualViewport",
 ]);
 
-/** Caminhos relativos à raiz, em POSIX — a identidade do módulo neste arquivo. */
+
 export function arquivosVigiados(): string[] {
-  const saida: string[] = [];
-  const descer = (dir: string): void => {
-    for (const e of readdirSync(join(RAIZ, dir), { withFileTypes: true })) {
+  const output: string[] = [];
+  const descend = (dir: string): void => {
+    for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
       if (e.name === "node_modules" || e.name.startsWith(".")) continue;
       const rel = posix.join(dir, e.name);
-      if (e.isDirectory()) descer(rel);
-      else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) saida.push(rel);
+      if (e.isDirectory()) descend(rel);
+      else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) output.push(rel);
     }
   };
-  for (const d of DIRS) descer(d);
-  return saida.sort();
+  for (const d of DIRS) descend(d);
+  return output.sort();
 }
 
 export function fontesDoRepositorio(): Map<string, string> {
-  const mapa = new Map<string, string>();
-  for (const rel of arquivosVigiados()) mapa.set(rel, readFileSync(join(RAIZ, rel), "utf8"));
-  return mapa;
+  const map = new Map<string, string>();
+  for (const rel of arquivosVigiados()) map.set(rel, readFileSync(join(ROOT, rel), "utf8"));
+  return map;
 }
 
-/** `@/lib/x` e `./x` viram o caminho relativo à raiz, ou `null` se for pacote. */
-function resolverModulo(especificador: string, deArquivo: string, fontes: Map<string, string>): string | null {
+
+function resolveModule(especificador: string, ofFile: string, sources: Map<string, string>): string | null {
   let base: string;
   if (especificador.startsWith("@/")) base = especificador.slice(2);
-  else if (especificador.startsWith(".")) base = posix.join(posix.dirname(deArquivo), especificador);
+  else if (especificador.startsWith(".")) base = posix.join(posix.dirname(ofFile), especificador);
   else return null;
-  for (const sufixo of [".ts", ".tsx", "/index.ts", "/index.tsx"]) {
-    if (fontes.has(base + sufixo)) return base + sufixo;
+  for (const suffix of [".ts", ".tsx", "/index.ts", "/index.tsx"]) {
+    if (sources.has(base + suffix)) return base + suffix;
   }
   return null;
 }
 
-type Indice = (rel: string) => { funcoes: Map<string, ts.Node>; imports: Map<string, string> } | undefined;
+type Index = (rel: string) => { funcoes: Map<string, ts.Node>; imports: Map<string, string> } | undefined;
 
-type Busca = {
-  funcoes: (arquivo: string) => Map<string, ts.Node> | undefined;
-  imports: (arquivo: string) => Map<string, string> | undefined;
+type Search = {
+  funcoes: (file: string) => Map<string, ts.Node> | undefined;
+  imports: (file: string) => Map<string, string> | undefined;
 };
 
-const cacheDeIndice = new WeakMap<Map<string, string>, Indice>();
+const cacheOfIndex = new WeakMap<Map<string, string>, Index>();
 
-function funcoesDoArquivo(sf: ts.SourceFile): Map<string, ts.Node> {
-  const mapa = new Map<string, ts.Node>();
+function functionsDoFile(sf: ts.SourceFile): Map<string, ts.Node> {
+  const map = new Map<string, ts.Node>();
   for (const st of sf.statements) {
     if (ts.isFunctionDeclaration(st) && st.name && st.body) {
-      mapa.set(st.name.text, st);
+      map.set(st.name.text, st);
     } else if (ts.isVariableStatement(st)) {
       for (const d of st.declarationList.declarations) {
         if (!ts.isIdentifier(d.name) || !d.initializer) continue;
         if (ts.isArrowFunction(d.initializer) || ts.isFunctionExpression(d.initializer)) {
-          mapa.set(d.name.text, d.initializer);
+          map.set(d.name.text, d.initializer);
         }
       }
     }
   }
-  return mapa;
+  return map;
 }
 
-function importsDoArquivo(sf: ts.SourceFile, fontes: Map<string, string>): Map<string, string> {
-  const mapa = new Map<string, string>();
+function importsFile(sf: ts.SourceFile, sources: Map<string, string>): Map<string, string> {
+  const map = new Map<string, string>();
   for (const st of sf.statements) {
     if (!ts.isImportDeclaration(st) || !st.importClause) continue;
-    // `import x = require("y")` também é ImportDeclaration, e ali o
-    // `moduleSpecifier` não é literal de string.
+
+
     if (!ts.isStringLiteral(st.moduleSpecifier)) continue;
-    const alvo = resolverModulo(st.moduleSpecifier.text, sf.fileName, fontes);
-    if (!alvo) continue;
+    const target = resolveModule(st.moduleSpecifier.text, sf.fileName, sources);
+    if (!target) continue;
     const cl = st.importClause;
-    if (cl.name) mapa.set(cl.name.text, alvo);
+    if (cl.name) map.set(cl.name.text, target);
     if (cl.namedBindings && ts.isNamedImports(cl.namedBindings)) {
-      for (const el of cl.namedBindings.elements) mapa.set(el.name.text, alvo);
+      for (const el of cl.namedBindings.elements) map.set(el.name.text, target);
     }
   }
-  return mapa;
+  return map;
 }
 
-function indice(fontes: Map<string, string>): Indice {
-  const existente = cacheDeIndice.get(fontes);
-  if (existente) return existente;
-  // Preguiçoso: só o arquivo que a busca alcança é parseado.
-  const porArquivo = new Map<string, { funcoes: Map<string, ts.Node>; imports: Map<string, string> }>();
-  const novo: Indice = (rel) => {
-    const pronto = porArquivo.get(rel);
-    if (pronto) return pronto;
-    const fonte = fontes.get(rel);
-    if (fonte === undefined) return undefined;
-    const arquivo = ts.createSourceFile(rel, fonte, ts.ScriptTarget.Latest, true);
-    const item = { funcoes: funcoesDoArquivo(arquivo), imports: importsDoArquivo(arquivo, fontes) };
-    porArquivo.set(rel, item);
+function index(sources: Map<string, string>): Index {
+  const existing = cacheOfIndex.get(sources);
+  if (existing) return existing;
+
+  const byFile = new Map<string, { funcoes: Map<string, ts.Node>; imports: Map<string, string> }>();
+  const newValue: Index = (rel) => {
+    const ready = byFile.get(rel);
+    if (ready) return ready;
+    const source = sources.get(rel);
+    if (source === undefined) return undefined;
+    const file = ts.createSourceFile(rel, source, ts.ScriptTarget.Latest, true);
+    const item = { funcoes: functionsDoFile(file), imports: importsFile(file, sources) };
+    byFile.set(rel, item);
     return item;
   };
-  cacheDeIndice.set(fontes, novo);
-  return novo;
+  cacheOfIndex.set(sources, newValue);
+  return newValue;
 }
 
-/** O índice do repositório, com o arquivo sob varredura por cima. */
-function buscaCom(fontes: Map<string, string>, nomeDoArquivo: string, fonte: string): Busca {
-  const idx = indice(fontes);
-  const arquivo = ts.createSourceFile(nomeDoArquivo, fonte, ts.ScriptTarget.Latest, true);
-  const fns = funcoesDoArquivo(arquivo);
-  const imp = importsDoArquivo(arquivo, fontes);
+
+function searchWith(sources: Map<string, string>, nameDoFile: string, source: string): Search {
+  const idx = index(sources);
+  const file = ts.createSourceFile(nameDoFile, source, ts.ScriptTarget.Latest, true);
+  const fns = functionsDoFile(file);
+  const imp = importsFile(file, sources);
   return {
-    funcoes: (rel) => (rel === nomeDoArquivo ? fns : idx(rel)?.funcoes),
-    imports: (rel) => (rel === nomeDoArquivo ? imp : idx(rel)?.imports),
+    funcoes: (rel) => (rel === nameDoFile ? fns : idx(rel)?.funcoes),
+    imports: (rel) => (rel === nameDoFile ? imp : idx(rel)?.imports),
   };
 }
 
-function globaisAlcancados(no: ts.Node, busca: Busca, arquivo: string, visitados: Set<string>): Set<string> {
+function globalAchieved(inValue: ts.Node, search: Search, file: string, visitados: Set<string>): Set<string> {
   const achados = new Set<string>();
-  const visitar = (n: ts.Node, deArquivo: string): void => {
+  const visitar = (n: ts.Node, ofFile: string): void => {
     if (ts.isIdentifier(n)) {
-      if (GLOBAIS_DO_NAVEGADOR.has(n.text)) {
+      if (GLOBAL_BROWSER.has(n.text)) {
         achados.add(n.text);
         return;
       }
-      const local = busca.funcoes(deArquivo)?.get(n.text);
+      const local = search.funcoes(ofFile)?.get(n.text);
       if (local) {
-        const chave = `${deArquivo}#${n.text}`;
-        if (!visitados.has(chave)) {
-          visitados.add(chave);
-          visitar(local, deArquivo);
+        const key = `${ofFile}#${n.text}`;
+        if (!visitados.has(key)) {
+          visitados.add(key);
+          visitar(local, ofFile);
         }
         return;
       }
-      const alvo = busca.imports(deArquivo)?.get(n.text);
-      if (alvo) {
-        const chave = `${alvo}#${n.text}`;
-        if (!visitados.has(chave)) {
-          visitados.add(chave);
-          const fn = busca.funcoes(alvo)?.get(n.text);
-          if (fn) visitar(fn, alvo);
+      const target = search.imports(ofFile)?.get(n.text);
+      if (target) {
+        const key = `${target}#${n.text}`;
+        if (!visitados.has(key)) {
+          visitados.add(key);
+          const fn = search.funcoes(target)?.get(n.text);
+          if (fn) visitar(fn, target);
         }
       }
       return;
     }
-    ts.forEachChild(n, (filho) => visitar(filho, deArquivo));
+    ts.forEachChild(n, (child) => visitar(child, ofFile));
   };
-  visitar(no, arquivo);
+  visitar(inValue, file);
   return achados;
 }
 
 export function inicializadoresQueLeemONavegador(
-  fonte: string,
-  nomeDoArquivo: string,
-  fontes: Map<string, string>,
+  source: string,
+  nameDoFile: string,
+  sources: Map<string, string>,
 ): number[] {
-  const busca = buscaCom(fontes, nomeDoArquivo, fonte);
-  const arquivo = ts.createSourceFile(nomeDoArquivo, fonte, ts.ScriptTarget.Latest, true);
+  const search = searchWith(sources, nameDoFile, source);
+  const file = ts.createSourceFile(nameDoFile, source, ts.ScriptTarget.Latest, true);
   const infratoras: number[] = [];
 
-  const visita = (n: ts.Node): void => {
+  const visit = (n: ts.Node): void => {
     if (ts.isCallExpression(n)) {
       const e = n.expression;
-      const ehUseState =
+      const isUseState =
         (ts.isIdentifier(e) && e.text === "useState") ||
         (ts.isPropertyAccessExpression(e) && e.name.text === "useState");
-      const a0 = n.arguments[0];
-      if (ehUseState && a0 && (ts.isArrowFunction(a0) || ts.isFunctionExpression(a0))) {
-        if (globaisAlcancados(a0, busca, nomeDoArquivo, new Set()).size > 0) {
-          infratoras.push(arquivo.getLineAndCharacterOfPosition(n.getStart(arquivo)).line + 1);
+      const n0 = n.arguments[0];
+      if (isUseState && n0 && (ts.isArrowFunction(n0) || ts.isFunctionExpression(n0))) {
+        if (globalAchieved(n0, search, nameDoFile, new Set()).size > 0) {
+          infratoras.push(file.getLineAndCharacterOfPosition(n.getStart(file)).line + 1);
         }
       }
     }
-    ts.forEachChild(n, visita);
+    ts.forEachChild(n, visit);
   };
-  visita(arquivo);
+  visit(file);
   return infratoras;
 }
 
-describe("o inicializador de useState não lê o navegador", () => {
-  const fontes = fontesDoRepositorio();
+describe("useState initializer does not read browser", () => {
+  const sources = fontesDoRepositorio();
 
-  it("GUARDA DE VACUIDADE: a varredura alcança o repositório de verdade", () => {
-    // Sem este caso, um caminho errado devolveria zero arquivos e a suíte
-    // inteira passaria por não ter olhado nada.
+  it("VACUUM GUARD: Scan reaches actual repository", () => {
+
+
     expect(arquivosVigiados().length).toBeGreaterThan(1000);
-    expect(fontes.has("app/app/settings/notifications/_client.tsx")).toBe(true);
-    expect(fontes.has("lib/notifications/prefs.ts")).toBe(true);
+    expect(sources.has("app/app/settings/notifications/_client.tsx")).toBe(true);
+    expect(sources.has("lib/notifications/prefs.ts")).toBe(true);
   });
 
-  it("nenhum arquivo de `app|components|lib|hooks` tem inicializador que lê o navegador", () => {
-    const violacoes: string[] = [];
-    for (const [rel, fonte] of fontes) {
-      if (!fonte.includes("useState")) continue;
-      for (const linha of inicializadoresQueLeemONavegador(fonte, rel, fontes)) {
-        violacoes.push(`${rel}:${linha}`);
+  it("no `app|components|lib|hooks` file has initializer that reads the browser", () => {
+    const violations: string[] = [];
+    for (const [rel, source] of sources) {
+      if (!source.includes("useState")) continue;
+      for (const row of inicializadoresQueLeemONavegador(source, rel, sources)) {
+        violations.push(`${rel}:${row}`);
       }
     }
     expect(
-      violacoes,
+      violations,
       "Inicializador de `useState` que lê o navegador: ele roda de novo na " +
         "hidratação, com `window` de verdade, e o cliente diverge do HTML que " +
         "o servidor mandou. Use `useSyncExternalStore` com um " +
@@ -228,8 +228,8 @@ describe("o inicializador de useState não lê o navegador", () => {
     ).toEqual([]);
   });
 
-  it("CONTROLE POSITIVO: a sonda reprova o padrão do defeito, inclusive através de um import", () => {
-    const fonte = [
+  it("POSITIVE CONTROL: the probe fails the defect pattern, including through an import", () => {
+    const source = [
       '"use client";',
       'import { useState } from "react";',
       'import { lerPrefs } from "@/lib/notifications/prefs";',
@@ -238,16 +238,16 @@ describe("o inicializador de useState não lê o navegador", () => {
       "  return prefs.message.in_app;",
       "}",
     ].join("\n");
-    expect(inicializadoresQueLeemONavegador(fonte, "app/fixture.tsx", fontes)).toEqual([5]);
+    expect(inicializadoresQueLeemONavegador(source, "app/fixture.tsx", sources)).toEqual([5]);
   });
 
-  it("CONTROLE NEGATIVO: o padrão correto do repositório passa", () => {
+  it("NEGATIVE CONTROL: correct repository pattern passes", () => {
     const rel = "hooks/ai/useDebugToggle.ts";
-    expect(inicializadoresQueLeemONavegador(fontes.get(rel)!, rel, fontes)).toEqual([]);
+    expect(inicializadoresQueLeemONavegador(sources.get(rel)!, rel, sources)).toEqual([]);
   });
 
-  it("CONTROLE POSITIVO LOCAL: uma função auxiliar do mesmo arquivo também reprova", () => {
-    const fonte = [
+  it("LOCAL POSITIVE CONTROL: an auxiliary function from the same file also fails", () => {
+    const source = [
       'import { useState } from "react";',
       "function ler() {",
       "  return window.localStorage.getItem('x');",
@@ -257,19 +257,19 @@ describe("o inicializador de useState não lê o navegador", () => {
       "  return v;",
       "}",
     ].join("\n");
-    expect(inicializadoresQueLeemONavegador(fonte, "app/fixture.tsx", fontes)).toEqual([6]);
+    expect(inicializadoresQueLeemONavegador(source, "app/fixture.tsx", sources)).toEqual([6]);
   });
 
-  it("CONTROLE NEGATIVO do relógio: `new Date()` NÃO é desta classe", () => {
-    // Deliberadamente fora do escopo: meia dúzia de telas inicializa um
-    // relógio assim, e nenhuma delas é o defeito do `window`.
-    const fonte = [
+  it("Clock NEGATIVE CONTROL: `new Date()` is NOT of this class", () => {
+
+
+    const source = [
       'import { useState } from "react";',
       "export function C() {",
       "  const [agora] = useState(() => new Date());",
       "  return agora.toISOString();",
       "}",
     ].join("\n");
-    expect(inicializadoresQueLeemONavegador(fonte, "app/fixture.tsx", fontes)).toEqual([]);
+    expect(inicializadoresQueLeemONavegador(source, "app/fixture.tsx", sources)).toEqual([]);
   });
 });

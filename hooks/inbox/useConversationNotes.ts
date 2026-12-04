@@ -7,15 +7,14 @@ import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { Note } from "@/lib/types/messaging";
 
-/** Onda 5.2: notas internas da conversa (poucas por conversa — query simples, sem paginação). */
 export function useConversationNotes(conversationId: string | null) {
-  const podeConsultar = usePermission("inbox.notes.view");
+  const canQuery = usePermission("inbox.notes.view");
   const qc = useQueryClient();
   const queryKey = ["notes", conversationId] as const;
 
   const query = useQuery({
     queryKey,
-    enabled: !!conversationId && podeConsultar,
+    enabled: !!conversationId && canQuery,
     queryFn: async () => {
       try {
         return await apiClient.get<{ data: Note[] }>(
@@ -44,7 +43,7 @@ export function useConversationNotes(conversationId: string | null) {
         }
       : undefined,
     onChange,
-    enabled: !!conversationId && podeConsultar,
+    enabled: !!conversationId && canQuery,
   });
 
   return query.data ?? [];

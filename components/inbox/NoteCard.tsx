@@ -15,14 +15,11 @@ import { TextoComLinks } from "@/components/inbox/TextoComLinks";
 import { kindFromMime } from "@/lib/messaging/media/upload-validation";
 import { partesDoCorpo } from "@/lib/notifications/mentions";
 
-/** O anexo da nota interna (#1863, F3). */
 export function NoteMedia({ note }: { note: Note }) {
   const t = useT();
   if (!note.media_storage_path) {
-    // O aviso carrega os DIAS, como o da mensagem: "por política" sem o número
-    // é promessa sem medida.
-    if (!note.media_expired_at) return null; // nota só de texto
-    const aviso =
+    if (!note.media_expired_at) return null;
+    const notice =
       typeof note.media_retention_days === "number"
         ? t("Note attachment deleted by the retention policy ({n} days)").replace(
             "{n}",
@@ -31,7 +28,7 @@ export function NoteMedia({ note }: { note: Note }) {
         : t("Note attachment deleted by the retention policy.");
     return (
       <div className="mt-1.5">
-        <MediaUnavailable detalhe={aviso} />
+        <MediaUnavailable detalhe={notice} />
       </div>
     );
   }
@@ -78,9 +75,9 @@ interface Props {
 
 /** Onda 5.2: nota interna inline no thread — nunca vai ao cliente, destaque âmbar (token `warning`). */
 export function NoteCard({ note, onDelete }: Props) {
-  const localeDaData = useLocaleDeData();
+  const localeOfData = useLocaleDeData();
   const t = useT();
-  const time = format(new Date(note.created_at), "HH:mm", { locale: localeDaData });
+  const time = format(new Date(note.created_at), "HH:mm", { locale: localeOfData });
 
   return (
     <div className="group flex w-full min-w-0 justify-center px-4 py-1">
@@ -93,8 +90,6 @@ export function NoteCard({ note, onDelete }: Props) {
             <span>{t("Internal note · only the team sees it")}</span>
           </div>
           {onDelete && (
-            // Visível por padrão (toque e leitor de tela), escondido SÓ onde
-            // existe hover, revelado pelo hover do grupo e pelo foco do …
             <button
               type="button"
               onClick={onDelete}
@@ -106,23 +101,15 @@ export function NoteCard({ note, onDelete }: Props) {
           )}
         </div>
         <NoteMedia note={note} />
-        {/* Nota só de anexo (imagem colada sem legenda) chega com `body` vazio:
-            renderizar o `<p>` assim mesmo deixaria um parágrafo fantasma de
-            altura nula entre o arquivo e a hora.
-
-            O corpo é partido por `partesDoCorpo`: a menção gravada pelo
-            autocompletar (#2372) sai daqui como `@Ana Lima` realçada, e não
-            como `@[Ana Lima](mencao:2f9c…)` — o token é coisa de banco. O nome
-            vem do próprio corpo, sem ir buscar cadastro em lugar nenhum. */}
         {note.body && (
           <p className="mt-1 whitespace-pre-wrap wrap-anywhere leading-snug">
-            {partesDoCorpo(note.body).map((parte, i) =>
-              parte.mencao ? (
+            {partesDoCorpo(note.body).map((part, i) =>
+              part.mencao ? (
                 <span key={i} className="rounded-sm bg-warning/25 px-0.5 font-semibold">
-                  {`@${parte.mencao.nome}`}
+                  {`@${part.mencao.nome}`}
                 </span>
               ) : (
-                <span key={i}><TextoComLinks texto={parte.texto} /></span>
+                <span key={i}><TextoComLinks texto={part.texto} /></span>
               ),
             )}
           </p>

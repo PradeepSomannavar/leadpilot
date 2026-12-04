@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tipos do schema REAL que o CI acabou de instalar; nunca escreve no arquivo gerado do produto.
+# Types of the REAL schema that the CI just installed; never writes to the generated product file.
 set -euo pipefail
 
 [ "${GITHUB_ACTIONS:-}" = true ] || { echo "Use somente no banco descartável do E2E no CI." >&2; exit 1; }
@@ -11,14 +11,14 @@ case "$destino" in evidencia-gerada/tipos-do-banco) ;; *) echo "Destino de artef
 mkdir -p "$destino"
 temporario="$(mktemp "$destino/tipos.XXXXXX")"
 trap 'rm -f "$temporario"' EXIT
-# O CLI da stack pode ser anterior ao suporte a campos computados. Só esta
-# coleta usa o gerador fixado, sem trocar a versão que sobe o Supabase.
+# The stack's CLI may predate support for computed fields. Only this
+# collection uses the fixed generator, without changing the version that adds Supabase.
 tipos_cli_versao="2.122.0"
 gerador=(npm exec --yes "--package=supabase@${tipos_cli_versao}" -- supabase)
 tipos_cli_observada="$("${gerador[@]}" --version)"
 [ "$tipos_cli_observada" = "$tipos_cli_versao" ] || { echo "Versão inesperada do gerador de tipos." >&2; exit 1; }
-# A URL é a do banco sintético fixo deste workflow; não há .env ou credencial de cliente.
-# TLS só é desligado depois de conferir o destino numérico local exato.
+# The URL is that of the fixed synthetic database of this workflow; there is no .env or
+# client credential. TLS is only turned off after checking the exact local numeric destination.
 tipos_db_url="$(node <<'JS'
 const url = new URL("postgresql://postgres:postgres@127.0.0.1:54322/postgres");
 if (url.protocol !== "postgresql:" || url.hostname !== "127.0.0.1" || url.port !== "54322" || url.pathname !== "/postgres") {
@@ -35,8 +35,8 @@ test -s "$temporario"
 for tabela in "$@"; do
   case "$tabela" in *[!a-z_0-9]*|'') echo "Nome de tabela inválido." >&2; exit 1 ;; esac
 done
-# O 2.122 emite chaves citadas e pode pôr tabelas na mesma linha. A AST mede
-# Tables de verdade, sem confundir uma referência de FK com tabela presente.
+# 2.122 issues quoted keys and can put tables on the same line. AST
+# measures real Tables, without confusing an FK reference with a present table.
 node - "$temporario" "$@" <<'JS'
 const fs = require("node:fs");
 const ts = require("typescript");

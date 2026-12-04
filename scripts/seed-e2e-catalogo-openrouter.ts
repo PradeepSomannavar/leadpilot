@@ -1,21 +1,21 @@
-/** Seed E2E do catálogo da OpenRouter em `ai_models`. */
+
 
 import { createClient } from "@supabase/supabase-js";
 
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-catalogo-openrouter", credenciais);
+const credentials = credenciaisSupabaseDeTeste();
+anunciarDestino("seed-e2e-catalogo-openrouter", credentials);
 
-const admin = createClient(credenciais.url, credenciais.serviceRole, {
+const admin = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
 
-/**
- * Os que a spec NOMEIA. Ficam fora do gerador para o teste não depender da
- * ordem em que uma lista sintética foi montada.
- */
-const NOMEADOS = [
+
+
+
+
+const NAMED = [
   {
     model_id: "meta-llama/llama-3.3-70b-instruct",
     display_name: "Llama 3.3 70B Instruct",
@@ -23,8 +23,8 @@ const NOMEADOS = [
     input_price_per_million_cents: 10,
     output_price_per_million_cents: 25,
   },
-  // Um SEM ferramentas, porque a catraca do painel só é exercitável se existir
-  // um modelo que ela possa recusar.
+
+
   {
     model_id: "openrouter/auto-sem-ferramentas",
     display_name: "Roteamento automático (sem ferramentas)",
@@ -34,12 +34,12 @@ const NOMEADOS = [
   },
 ];
 
-/**
- * Volume. A asserção da spec é sobre a LISTA ter chegado ao seletor — 50+ é o
- * que distingue "o catálogo sincronizou" de "veio o punhado curado do …
- */
-const FABRICANTES = ["mistralai", "qwen", "deepseek", "cohere", "nousresearch", "microsoft"];
-const sinteticos = FABRICANTES.flatMap((fab) =>
+
+
+
+
+const MANUFACTURERS = ["mistralai", "qwen", "deepseek", "cohere", "nousresearch", "microsoft"];
+const synthetic = MANUFACTURERS.flatMap((fab) =>
   Array.from({ length: 10 }, (_, i) => ({
     model_id: `${fab}/modelo-de-teste-${i + 1}`,
     display_name: `${fab} modelo de teste ${i + 1}`,
@@ -50,7 +50,7 @@ const sinteticos = FABRICANTES.flatMap((fab) =>
 );
 
 async function main(): Promise<void> {
-  const linhas = [...NOMEADOS, ...sinteticos].map((m) => ({
+  const rows = [...NAMED, ...synthetic].map((m) => ({
     provider: "openrouter",
     model_id: m.model_id,
     display_name: m.display_name,
@@ -62,7 +62,7 @@ async function main(): Promise<void> {
 
   const { error } = await admin
     .from("ai_models")
-    .upsert(linhas, { onConflict: "provider,model_id", ignoreDuplicates: true });
+    .upsert(rows, { onConflict: "provider,model_id", ignoreDuplicates: true });
   if (error) {
     console.error("[seed-catalogo-openrouter] falhou:", error.message);
     process.exit(1);
@@ -73,7 +73,7 @@ async function main(): Promise<void> {
     .select("*", { count: "exact", head: true })
     .eq("provider", "openrouter");
 
-  // O número vai para o stdout porque é a prova de que o seed serviu:
+
   console.log(`[seed-catalogo-openrouter] ai_models(openrouter) = ${count ?? "?"}`);
   if ((count ?? 0) <= 50) {
     console.error("[seed-catalogo-openrouter] menos de 51 modelos — a spec F3 vai reprovar por fixture");

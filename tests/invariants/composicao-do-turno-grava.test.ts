@@ -34,43 +34,43 @@ type Modules = {
 };
 let m: Modules;
 
-const uso = (entrada: number) => ({
-  inputTokens: { total: entrada, noCache: entrada, cacheRead: 0, cacheWrite: 0 },
+const usageOf = (entry: number) => ({
+  inputTokens: { total: entry, noCache: entry, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 });
-const enviar = (body: string, entrada: number) => ({
+const send = (body: string, entry: number) => ({
   content: [
     { type: "tool-call" as const, toolCallId: `c-${Math.random()}`, toolName: "send_message", input: JSON.stringify({ body }) },
   ],
   finishReason: { unified: "tool-calls" as const, raw: undefined },
-  usage: uso(entrada),
+  usage: usageOf(entry),
   warnings: [],
 });
-const texto = (t: string, entrada: number) => ({
+const text = (t: string, entry: number) => ({
   content: [{ type: "text" as const, text: t }],
   finishReason: { unified: "stop" as const, raw: undefined },
-  usage: uso(entrada),
+  usage: usageOf(entry),
   warnings: [],
 });
-const FECHAMENTO = JSON.stringify({ commitments: [], objections: [], next_action: null, rolling_summary: "t" });
+const CLOSING = JSON.stringify({ commitments: [], objections: [], next_action: null, rolling_summary: "t" });
 
-const FALAS = [
+const SPEECHES = [
   "Oi! Já te ajudo.",
   "Claro, o plano anual sai mais em conta.",
   "Posso te mandar a tabela completa agora?",
   "Temos parcelamento em até doze vezes sem juros.",
   "Me conta de qual cidade você fala comigo.",
 ];
-let falaDaVez = 0;
+let speechOfTime = 0;
 
-/** 2 passos do turno (1000 e 1100 de entrada) e, depois, o fechamento. */
-function modelo() {
-  const roteiro = [enviar(FALAS[falaDaVez++ % FALAS.length]!, 1000), texto("ok", 1100)];
+
+function template() {
+  const script = [send(SPEECHES[speechOfTime++ % SPEECHES.length]!, 1000), text("ok", 1100)];
   let n = 0;
-  return async () => roteiro[n++] ?? texto(FECHAMENTO, 1);
+  return async () => script[n++] ?? text(CLOSING, 1);
 }
 
-async function semearMensagem(body: string): Promise<string> {
+async function seedMessage(body: string): Promise<string> {
   const id = crypto.randomUUID();
   await pool.query(
     `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
@@ -81,11 +81,11 @@ async function semearMensagem(body: string): Promise<string> {
   return id;
 }
 
-async function turno(): Promise<void> {
-  // O turno anterior pode ter deixado job derivado na fila (follow-up, checkpoint):
-  // o claim abaixo tem de pegar ESTE turno.
+async function shift(): Promise<void> {
+
+
   await pool.query("delete from job_queue where organization_id = $1", [ORG]);
-  const msg = await semearMensagem("Quero saber o preço do plano anual");
+  const msg = await seedMessage("Quero saber o preço do plano anual");
   const { job } = await m.queue.enqueueJob(pool, ORG, {
     kind: "inbound_turn",
     leadId: CONTACT,
@@ -100,7 +100,7 @@ async function turno(): Promise<void> {
   });
   const [claimed] = await m.queue.claimJobs(pool, { workerId: "composicao", maxConcurrency: 1 });
   expect(claimed?.id).toBe(job.id);
-  let enviados = 0;
+  let sent = 0;
   const handler = m.createInboundTurnHandler({
     crmCfg: { supabase: {} as never },
     llmCfg: { anthropicApiKey: "fake" } as never,
@@ -120,13 +120,13 @@ async function turno(): Promise<void> {
       },
     },
     log: m.createLogger(),
-    registry: m.createFakeRegistry(modelo() as never),
+    registry: m.createFakeRegistry(template() as never),
     channel: () =>
       ({
         channel: "captura",
         send: async () => {
-          enviados += 1;
-          return { kind: "sent" as const, idempotencyKey: `k${enviados}`, messageId: `m${enviados}` };
+          sent += 1;
+          return { kind: "sent" as const, idempotencyKey: `k${sent}`, messageId: `m${sent}` };
         },
         sessionHealth: async () => ({ healthy: true, status: "WORKING" }),
         capabilities: () => ({ freeform: true, media: true, audio: true }),
@@ -139,7 +139,7 @@ async function turno(): Promise<void> {
   await m.queue.completeJob(pool, claimed!.id, "composicao");
 }
 
-interface LinhaDoTurno {
+interface rowOfShift {
   passos: number | null;
   entrada_do_primeiro_passo: number | null;
   input_tokens: number;
@@ -150,8 +150,8 @@ interface LinhaDoTurno {
   prefixo_hash: string | null;
 }
 
-async function linhasDoTurno(): Promise<LinhaDoTurno[]> {
-  const { rows } = await pool.query<LinhaDoTurno>(
+async function rowsOfShift(): Promise<rowOfShift[]> {
+  const { rows } = await pool.query<rowOfShift>(
     `select passos, entrada_do_primeiro_passo, input_tokens, chars_sistema, chars_ferramentas,
             chars_mensagens, partes_de_midia, prefixo_hash
        from llm_calls where organization_id = $1 and purpose = 'agent_turn' order by created_at`,
@@ -209,46 +209,46 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("o turno grava de que é feito o pedido", () => {
-  it("a linha agent_turn tem passos, entrada do 1º passo e os tamanhos de cada parte", async () => {
-    await semearMensagem("Oi, tudo bem?");
-    await turno();
+describe("the shift records what the order is made of", () => {
+  it("the agent_turn line has steps, input of the 1st step and the sizes of each part", async () => {
+    await seedMessage("Oi, tudo bem?");
+    await shift();
 
-    const linhas = await linhasDoTurno();
-    // Uma chamada só: o envio saiu, então não houve correção de turno mudo.
-    expect(linhas).toHaveLength(1);
-    const linha = linhas[0];
-    expect(linha!.passos).toBe(2);
-    expect(linha!.entrada_do_primeiro_passo).toBe(1000);
-    // A soma dos passos segue sendo o total — a premissa que a coluna nova audita.
-    expect(linha!.input_tokens).toBe(2100);
-    expect(linha!.chars_sistema).toBeGreaterThan(0);
-    expect(linha!.chars_ferramentas).toBeGreaterThan(0);
-    expect(linha!.chars_mensagens).toBeGreaterThan(0);
-    expect(linha!.partes_de_midia).toBe(0);
-    expect(linha!.prefixo_hash).toMatch(/^[0-9a-f]{64}$/);
+    const rowsLocal = await rowsOfShift();
+
+    expect(rowsLocal).toHaveLength(1);
+    const row = rowsLocal[0];
+    expect(row!.passos).toBe(2);
+    expect(row!.entrada_do_primeiro_passo).toBe(1000);
+
+    expect(row!.input_tokens).toBe(2100);
+    expect(row!.chars_sistema).toBeGreaterThan(0);
+    expect(row!.chars_ferramentas).toBeGreaterThan(0);
+    expect(row!.chars_mensagens).toBeGreaterThan(0);
+    expect(row!.partes_de_midia).toBe(0);
+    expect(row!.prefixo_hash).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("o traço do turno grava a janela que entrou na abertura, e não mais nulo", async () => {
-    await semearMensagem("Oi, tudo bem?");
-    await turno();
+  it("the shift trace records the window that entered the opening, and no longer null", async () => {
+    await seedMessage("Oi, tudo bem?");
+    await shift();
 
     const { rows } = await pool.query<{ historico_mensagens: number | null }>(
       `select historico_mensagens from agent_turn_traces where organization_id = $1`,
       [ORG],
     );
     expect(rows).toHaveLength(1);
-    // As duas mensagens semeadas na conversa: a de antes e a que o turno responde.
+
     expect(rows[0]!.historico_mensagens).toBe(2);
   });
 
-  it("dois turnos do mesmo agente, sem prospecção, gravam o MESMO prefixo", async () => {
-    await turno();
-    await turno();
+  it("two shifts of the same agent, without prospecting, write the SAME prefix", async () => {
+    await shift();
+    await shift();
 
-    const linhas = await linhasDoTurno();
-    expect(linhas).toHaveLength(2);
-    expect(linhas[0]!.prefixo_hash).toMatch(/^[0-9a-f]{64}$/);
-    expect(linhas[1]!.prefixo_hash).toBe(linhas[0]!.prefixo_hash);
+    const rowsLocal = await rowsOfShift();
+    expect(rowsLocal).toHaveLength(2);
+    expect(rowsLocal[0]!.prefixo_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(rowsLocal[1]!.prefixo_hash).toBe(rowsLocal[0]!.prefixo_hash);
   });
 });

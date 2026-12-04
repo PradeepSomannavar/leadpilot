@@ -22,44 +22,44 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-const rank = (papel: string) => ROLE_RANK[papel as Role] ?? 0;
-const noCatalogo = (href: string): NavMetadata | undefined =>
+const rank = (role: string) => ROLE_RANK[role as Role] ?? 0;
+const inCatalog = (href: string): NavMetadata | undefined =>
   (NAV_CATALOG as readonly NavMetadata[]).find((d) => d.href === href);
 
-describe("a ajuda diz o alcance de cada papel", () => {
-  it("cobre os quatro papéis humanos e nunca o papel de máquina", () => {
+describe("the help tells the scope of each role", () => {
+  it("covers the four human roles and never the machine role", () => {
     expect(Object.keys(AJUDA_POR_PAPEL).sort()).toEqual([...PAPEIS_HUMANOS].sort());
     expect(ajudaDoPapel("ai_operator")).toBeNull();
     expect(ajudaDoPapel(null)).toBeNull();
     expect(ajudaDoPapel("papel-que-nao-existe")).toBeNull();
   });
 
-  it("todo poder é uma tela que aquele papel REALMENTE alcança", () => {
-    for (const ajuda of Object.values(AJUDA_POR_PAPEL)) {
-      for (const item of ajuda.poderes) {
-        const destino = noCatalogo(item.href);
-        expect(destino, `${ajuda.papel}: ${item.href} fora do catálogo`).toBeTruthy();
-        expect(rank(ajuda.papel), `${ajuda.papel} não alcança ${item.href}`)
-          .toBeGreaterThanOrEqual(rank(destino!.minRole ?? "viewer"));
+  it("all power is a screen that that paper REALLY reaches", () => {
+    for (const help of Object.values(AJUDA_POR_PAPEL)) {
+      for (const item of help.poderes) {
+        const destination = inCatalog(item.href);
+        expect(destination, `${help.papel}: ${item.href} fora do catálogo`).toBeTruthy();
+        expect(rank(help.papel), `${help.papel} não alcança ${item.href}`)
+          .toBeGreaterThanOrEqual(rank(destination!.minRole ?? "viewer"));
       }
     }
   });
 
-  it("todo limite é uma tela que aquele papel NÃO alcança", () => {
-    for (const ajuda of Object.values(AJUDA_POR_PAPEL)) {
-      for (const item of ajuda.limites) {
-        const destino = noCatalogo(item.href);
-        expect(destino, `${ajuda.papel}: ${item.href} fora do catálogo`).toBeTruthy();
-        expect(rank(ajuda.papel), `${ajuda.papel} alcança ${item.href}, que ele diz não abrir`)
-          .toBeLessThan(rank(destino!.minRole ?? "viewer"));
+  it("every limit is a screen that that paper DOES NOT reach", () => {
+    for (const help of Object.values(AJUDA_POR_PAPEL)) {
+      for (const item of help.limites) {
+        const destination = inCatalog(item.href);
+        expect(destination, `${help.papel}: ${item.href} fora do catálogo`).toBeTruthy();
+        expect(rank(help.papel), `${help.papel} alcança ${item.href}, que ele diz não abrir`)
+          .toBeLessThan(rank(destination!.minRole ?? "viewer"));
       }
     }
   });
 
 });
 
-describe("o bloco aparece na tela com o papel de quem está olhando", () => {
-  it("o gerente vê o agente e as etapas, e não vê os canais", () => {
+describe("the block appears on the screen with the role of whoever is looking", () => {
+  it("the manager sees the agent and the steps, and does not see the channels", () => {
     render(<AjudaConteudo />);
     expect(screen.getByTestId("ajuda-do-papel")).toBeInTheDocument();
     expect(screen.getByTestId("ajuda-papel--app-ai-agents")).toBeInTheDocument();
@@ -68,9 +68,9 @@ describe("o bloco aparece na tela com o papel de quem está olhando", () => {
     expect(screen.queryByTestId("ajuda-papel--app-connections")).toBeNull();
   });
 
-  it("porta que a empresa escondeu do menu não vira atalho no bloco, como no índice", () => {
-    // O mesmo filtro do índice (`destinosDaInterface`): a empresa deixou só o
-    // funil no menu, então o gerente não recebe link para Contatos aqui.
+  it("The door that the company hid from the menu does not become a shortcut in the block, as in the index", () => {
+
+
     authRef.activeOrg!.interface_settings = {
       preset: "completa",
       destinos: ["/app/ajuda", "/app/kanban"],
@@ -81,12 +81,12 @@ describe("o bloco aparece na tela com o papel de quem está olhando", () => {
     expect(screen.queryByTestId("ajuda-papel--app-contacts")).toBeNull();
   });
 
-  it("a tela não mostra caminho de arquivo do repositório", () => {
+  it("the screen does not show the repository file path", () => {
     render(<AjudaConteudo />);
     expect(screen.getByTestId("ajuda-do-papel").textContent).not.toMatch(/catalogo\.ts|Fonte/);
   });
 
-  it("o somente-leitura não recebe atalho de configuração", () => {
+  it("read-only does not receive configuration shortcut", () => {
     authRef.activeOrg = { orgId: "org-a", name: "Org", role: "viewer" };
     render(<AjudaConteudo />);
     expect(screen.getByTestId("ajuda-papel--app-inbox")).toBeInTheDocument();
@@ -94,18 +94,18 @@ describe("o bloco aparece na tela com o papel de quem está olhando", () => {
     expect(screen.getByTestId("ajuda-limite--app-ai-agents")).toBeInTheDocument();
   });
 
-  it("o atendente vê os casos da IA e não vê a configuração do agente", () => {
+  it("the agent sees the AI cases and does not see the agent configuration", () => {
     authRef.activeOrg = { orgId: "org-a", name: "Org", role: "agent" };
     render(<AjudaConteudo />);
     expect(screen.getByTestId("ajuda-papel--app-ai-cases")).toBeInTheDocument();
     expect(screen.queryByTestId("ajuda-papel--app-ai-agents")).toBeNull();
   });
 
-  it("sem papel resolvido — ou com papel de máquina — o bloco não renderiza", () => {
+  it("without resolved paper — or with machine paper — the block does not render", () => {
     authRef.activeOrg = null;
-    const semVinculo = render(<AjudaConteudo />);
+    const withoutBond = render(<AjudaConteudo />);
     expect(screen.queryByTestId("ajuda-do-papel")).toBeNull();
-    semVinculo.unmount();
+    withoutBond.unmount();
 
     authRef.activeOrg = { orgId: "org-a", name: "Org", role: "ai_operator" as Role };
     render(<AjudaConteudo />);

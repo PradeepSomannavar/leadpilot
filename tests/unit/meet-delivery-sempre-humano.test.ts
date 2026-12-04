@@ -8,14 +8,14 @@ import {
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const CONTEXTO = {
+const CONTEXT = {
   organizationId: "22222222-2222-4222-8222-222222222222",
   jobId: "33333333-3333-4333-8333-333333333333",
   jobClaim: { worker_id: "w", acquired_at: "2026-10-15T00:00:00Z" },
 } as Parameters<typeof assertMeetingDeliveryPg>[1];
 
-/** Política de um contato liberado para a IA em tudo, menos no que o caso muda. */
-function politica(over: Record<string, unknown> = {}) {
+
+function policyLocal(over: Record<string, unknown> = {}) {
   return {
     current: true,
     human_command: false,
@@ -36,43 +36,43 @@ const pg = (policy: unknown) =>
 const supa = (data: unknown, error: unknown = null) =>
   ({ rpc: async () => ({ data, error }) }) as unknown as SupabaseClient;
 
-describe("envio do link da agenda e a marca sempre atendimento humano", () => {
-  it("controle: contato sem a marca é liberado", async () => {
-    await expect(assertMeetingDeliveryPg(pg(politica()), CONTEXTO)).resolves.toMatchObject({
+describe("sending the agenda link and always marking human service", () => {
+  it("control: contact without the brand is released", async () => {
+    await expect(assertMeetingDeliveryPg(pg(policyLocal()), CONTEXT)).resolves.toMatchObject({
       humanCommand: false,
     });
   });
 
-  it("marca ligada com force_human desligado: recusa pelo motivo da marca", async () => {
-    const p = politica({ ai_opt_out: true, force_human: false });
-    await expect(assertMeetingDeliveryPg(pg(p), CONTEXTO)).rejects.toMatchObject({
+  it("brand on with force_human off: refusal due to brand reason", async () => {
+    const p = policyLocal({ ai_opt_out: true, force_human: false });
+    await expect(assertMeetingDeliveryPg(pg(p), CONTEXT)).rejects.toMatchObject({
       reason: "ai_opt_out",
     });
-    await expect(assertMeetingDeliverySupabase(supa(p), CONTEXTO)).rejects.toBeInstanceOf(
+    await expect(assertMeetingDeliverySupabase(supa(p), CONTEXT)).rejects.toBeInstanceOf(
       MeetingDeliveryBlockedError,
     );
   });
 
-  it("política sem a marca (banco desatualizado) é recusada, nunca lida como desligada", async () => {
-    const { ai_opt_out: _ausente, ...semMarca } = politica();
-    await expect(assertMeetingDeliveryPg(pg(semMarca), CONTEXTO)).rejects.toThrow();
+  it("policy without the mark (outdated bank) is declined, never read as off", async () => {
+    const { ai_opt_out: ausente, ...withoutBrand } = policyLocal();
+    await expect(assertMeetingDeliveryPg(pg(withoutBrand), CONTEXT)).rejects.toThrow();
   });
 
-  it("leitura da política falhando: recusa", async () => {
+  it("policy reading failing: refusal", async () => {
     await expect(
-      assertMeetingDeliverySupabase(supa(null, { message: "conexao caiu" }), CONTEXTO),
+      assertMeetingDeliverySupabase(supa(null, { message: "conexao caiu" }), CONTEXT),
     ).rejects.toMatchObject({ message: "conexao caiu" });
-    const quebrado = {
+    const broken = {
       query: async () => {
         throw new Error("conexao caiu");
       },
     } as unknown as Queryable;
-    await expect(assertMeetingDeliveryPg(quebrado, CONTEXTO)).rejects.toThrow("conexao caiu");
+    await expect(assertMeetingDeliveryPg(broken, CONTEXT)).rejects.toThrow("conexao caiu");
   });
 
-  it("comando humano continua enviando: a marca cala a IA, não a pessoa", async () => {
-    const p = politica({ ai_opt_out: true, force_human: true, human_command: true });
-    await expect(assertMeetingDeliveryPg(pg(p), CONTEXTO)).resolves.toMatchObject({
+  it("human command keeps sending: the brand silences the AI, not the person", async () => {
+    const p = policyLocal({ ai_opt_out: true, force_human: true, human_command: true });
+    await expect(assertMeetingDeliveryPg(pg(p), CONTEXT)).resolves.toMatchObject({
       humanCommand: true,
     });
   });

@@ -1,4 +1,4 @@
-/** Devolver o atendimento ao agente — a regra, num lugar só. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
@@ -40,7 +40,7 @@ export type RetomadaFalha =
    */
   | "contact_state_unreadable";
 
-/** De onde veio a devolução. Ausente = alguém clicou (tela ou tool do agente). */
+
 export type OrigemDaRetomada = { automatica: { minutos: number } };
 
 export type RetomadaResultado =
@@ -53,10 +53,10 @@ export type RetomadaResultado =
     }
   | { ok: false; erro: RetomadaFalha; detalhe?: string };
 
-/** Status em que faz sentido devolver o comando ao agente (encerrada, não). */
-const STATUS_REATIVAVEIS = new Set(["open", "pending", "claimed", "ai_handling"]);
 
-interface ConversaRow {
+const STATUS_REACTIVATABLE = new Set(["open", "pending", "claimed", "ai_handling"]);
+
+interface ConversationRow {
   id: string;
   contact_id: string | null;
   status: string | null;
@@ -70,7 +70,7 @@ export async function devolverAtendimentoAoAgente(
   input: {
     conversationId: string;
     origem?: OrigemDaRetomada;
-    /** Dono autorizado pela rota; ausente nos chamadores automáticos. null é uma precondição. */
+
     expectedAssignee?: string | null;
   },
 ): Promise<RetomadaResultado> {
@@ -84,33 +84,33 @@ export async function devolverAtendimentoAoAgente(
     .maybeSingle();
   if (convErr) return { ok: false, erro: "conversation_not_found", detalhe: convErr.message };
   if (!convData) return { ok: false, erro: "conversation_not_found" };
-  const conv = convData as unknown as ConversaRow;
+  const conv = convData as unknown as ConversationRow;
   // A autorização da rota não se transfere para quem assumiu depois dela.
   // Recusa antes da primeira escrita no contato, inclusive quando estava vaga.
   if (input.expectedAssignee !== undefined && conv.assigned_to_user_id !== input.expectedAssignee) {
     return { ok: false, erro: "assignment_conflict" };
   }
 
-  // (0) A TRAVA PERMANENTE (issue 2379) — ANTES de ler continuidade e, sobretudo,
-  // antes de escrever qualquer coisa.
-  let travaEstavaLigada = false;
+
+
+  let lockWasEnabled = false;
   if (conv.contact_id !== null) {
-    const { data: contatoData, error: contatoLeituraErr } = await supabase
+    const { data: contactData, error: contactReadErr } = await supabase
       .from("contacts")
       .select("ai_opt_out, force_human")
       .eq("id", conv.contact_id)
       .eq("organization_id", organizationId)
       .maybeSingle();
-    if (contatoLeituraErr) {
-      return { ok: false, erro: "contact_state_unreadable", detalhe: contatoLeituraErr.message };
+    if (contactReadErr) {
+      return { ok: false, erro: "contact_state_unreadable", detalhe: contactReadErr.message };
     }
-    const contato = contatoData as { ai_opt_out?: boolean; force_human?: boolean } | null;
-    if (contato?.ai_opt_out === true) return recusarSempreHumano(input, conv.contact_id);
-    travaEstavaLigada = contato?.force_human === true;
+    const contato = contactData as { ai_opt_out?: boolean; force_human?: boolean } | null;
+    if (contato?.ai_opt_out === true) return rejectAlwaysHuman(input, conv.contact_id);
+    lockWasEnabled = contato?.force_human === true;
 
-    // (0b) A trava que ninguém soltava, AGORA a primeira escrita — e condicionada
-    // à marca no MESMO comando. Sem esta linha as outras não servem de nada:
-    const { data: liberado, error: contatoErr } = await supabase
+
+
+    const { data: released, error: contactErr } = await supabase
       .from("contacts")
       .update({ force_human: false })
       .eq("id", conv.contact_id)
@@ -118,63 +118,63 @@ export async function devolverAtendimentoAoAgente(
       .eq("ai_opt_out", false)
       .select("id")
       .maybeSingle();
-    if (contatoErr) {
+    if (contactErr) {
       logger.error("[escalacao.retomada] force_human não foi limpo", {
         conversation_id: input.conversationId,
-        error: contatoErr.message,
+        error: contactErr.message,
       });
-      return { ok: false, erro: "assignment_conflict", detalhe: contatoErr.message };
+      return { ok: false, erro: "assignment_conflict", detalhe: contactErr.message };
     }
-    // Zero linhas: a marca foi ligada depois da leitura acima. Nada mais é escrito.
-    if (!liberado) return recusarSempreHumano(input, conv.contact_id);
+
+    if (!released) return rejectAlwaysHuman(input, conv.contact_id);
   }
 
-  const jaEstavaComOAgente =
+  const alreadyWasWithOAgent =
     conv.assigned_to_user_id === null &&
     conv.bot_silenced_until === null &&
     conv.assignee_kind !== "user";
 
-  // A continuidade é lida ANTES de mexer em qualquer coisa: depois da devolução o
-  // chamado pode ser fechado por outro caminho e o rastro do que a pessoa fez …
-  const continuidade = await lerContinuidadeHumana(
+
+
+  const continuity = await lerContinuidadeHumana(
     supabase,
     organizationId,
     input.conversationId,
   );
 
-  // (1) Solta somente o dono que a rota autorizou. A RPC compara sob lock
-  // da linha; perder a comparação retorna SETOF vazio, sem erro SQL.
+
+
   if (conv.assigned_to_user_id !== null) {
-    const exigeDono = input.expectedAssignee !== undefined;
-    const { data: liberadas, error: releaseErr } = await supabase.rpc("fn_conversation_assign", {
+    const requiresOwner = input.expectedAssignee !== undefined;
+    const { data: releasedLocal, error: releaseErr } = await supabase.rpc("fn_conversation_assign", {
       p_organization_id: organizationId,
       p_conversation_id: input.conversationId,
       p_to_user_id: null,
       p_reason: "release",
-      p_expected_assignee: exigeDono ? input.expectedAssignee : null,
-      p_enforce_expected: exigeDono,
+      p_expected_assignee: requiresOwner ? input.expectedAssignee : null,
+      p_enforce_expected: requiresOwner,
     });
-    const recibo = Array.isArray(liberadas) && liberadas.length === 1 &&
-      (liberadas[0] as { id?: unknown } | null)?.id === input.conversationId;
-    if (releaseErr || (exigeDono && !recibo)) {
-      await restaurarTrava(deps, conv.contact_id, travaEstavaLigada);
+    const receipt = Array.isArray(releasedLocal) && releasedLocal.length === 1 &&
+      (releasedLocal[0] as { id?: unknown } | null)?.id === input.conversationId;
+    if (releaseErr || (requiresOwner && !receipt)) {
+      await restoreLock(deps, conv.contact_id, lockWasEnabled);
       return { ok: false, erro: "assignment_conflict", ...(releaseErr ? { detalhe: releaseErr.message } : {}) };
     }
   }
 
-  // (2) Devolve o comando. `assignee_kind='ai'` exige `assigned_to_user_id is
-  // null` (CHECK conversations_assignee_kind_coherence) — o filtro `.is(...)` é o …
-  const proximoStatus = STATUS_REATIVAVEIS.has(conv.status ?? "")
+
+
+  const nextStatus = STATUS_REACTIVATABLE.has(conv.status ?? "")
     ? "ai_handling"
     : (conv.status ?? "open");
-  const { data: atualizada, error: updErr } = await supabase
+  const { data: updated, error: updErr } = await supabase
     .from("conversations")
     .update({
       bot_silenced_until: null,
       last_handoff_at: null,
       last_handoff_reason: null,
       assignee_kind: "ai",
-      status: proximoStatus,
+      status: nextStatus,
       status_changed_at: new Date().toISOString(),
     })
     .eq("id", input.conversationId)
@@ -182,8 +182,8 @@ export async function devolverAtendimentoAoAgente(
     .is("assigned_to_user_id", null)
     .select("id")
     .maybeSingle();
-  if (updErr || !atualizada) {
-    await restaurarTrava(deps, conv.contact_id, travaEstavaLigada);
+  if (updErr || !updated) {
+    await restoreLock(deps, conv.contact_id, lockWasEnabled);
     return updErr
       ? { ok: false, erro: "assignment_conflict", detalhe: updErr.message }
       : { ok: false, erro: "assignment_conflict" };
@@ -195,27 +195,27 @@ export async function devolverAtendimentoAoAgente(
     await autorizarContatoParaIA(supabase, {
       organizationId,
       contactId: conv.contact_id,
-      // A automática entra como regra de automação — é o que ela é — e não
-      // como "manual":
+
+
       reason: input.origem ? "automacao:devolucao_apos_prazo" : "retomada_manual",
     });
   }
 
-  // (3c) A PASSAGEM SE FECHA. O episódio acabou sem ninguém assumir — e é isso
-  // que `reconhecido_em` preenchido COM `reconhecido_por` nulo significa.
-  const { error: passagemErr } = await supabase.rpc("fn_passagem_devolvida", {
+
+
+  const { error: handoffErr } = await supabase.rpc("fn_passagem_devolvida", {
     p_organization_id: organizationId,
     p_conversation_id: input.conversationId,
   });
-  if (passagemErr) {
+  if (handoffErr) {
     logger.warn("[escalacao.retomada] passagem não foi fechada", {
       conversation_id: input.conversationId,
-      error: passagemErr.message,
+      error: handoffErr.message,
     });
   }
 
-  // (4) Sinal durável de fim do episódio. AWAITED, não fire-and-forget, pela
-  // mesma razão que a rota original documentava:
+
+
   const { error: emitErr } = await supabase.rpc("emit_event", {
     p_event_type: "ai.handoff_resolved",
     p_entity_kind: "conversation",
@@ -232,19 +232,19 @@ export async function devolverAtendimentoAoAgente(
     return { ok: false, erro: "resume_signal_failed", detalhe: emitErr.message };
   }
 
-  // (5) O input estruturado que a IA lê para retomar (invariante 2 da doutrina).
-  if (conv.contact_id !== null && continuidade.houveAtendimentoHumano) {
-    await gravarCheckpointDeRetomada(supabase, organizationId, conv.contact_id, continuidade);
+
+  if (conv.contact_id !== null && continuity.houveAtendimentoHumano) {
+    await recordCheckpointOfResumption(supabase, organizationId, conv.contact_id, continuity);
   }
 
-  // (6) Passagem de atendimento é evento de vida do negócio — a ida já emitia
-  // `handoff_triggered` e a volta não emitia nada, então a linha do tempo mostrava …
+
+
   if (conv.contact_id !== null) {
-    await emitirAtividadeDeRetomada(
+    await emitActivityOfResumption(
       deps,
       conv.contact_id,
       input.conversationId,
-      continuidade,
+      continuity,
       input.origem,
     );
   }
@@ -259,17 +259,17 @@ export async function devolverAtendimentoAoAgente(
     requestId: deps.requestId,
     metadata: {
       actor_type: deps.actor.type,
-      houve_atendimento_humano: continuidade.houveAtendimentoHumano,
-      decisoes: continuidade.decisoes.length,
-      notas: continuidade.notas.length,
+      houve_atendimento_humano: continuity.houveAtendimentoHumano,
+      decisoes: continuity.decisoes.length,
+      notas: continuity.notas.length,
       ...(input.origem ? { automatica: true, apos_minutos: input.origem.automatica.minutos } : {}),
     },
   });
 
-  return { ok: true, conversationId: input.conversationId, jaEstavaComOAgente, continuidade };
+  return { ok: true, conversationId: input.conversationId, jaEstavaComOAgente: alreadyWasWithOAgent, continuidade: continuity };
 }
 
-function recusarSempreHumano(
+function rejectAlwaysHuman(
   input: { conversationId: string; origem?: OrigemDaRetomada },
   contactId: string,
 ): RetomadaResultado {
@@ -281,13 +281,13 @@ function recusarSempreHumano(
   return { ok: false, erro: "contato_sempre_humano" };
 }
 
-/** A devolução falhou depois de limpar `force_human`: a trava volta ao que era. */
-async function restaurarTrava(
+
+async function restoreLock(
   deps: RetomadaDeps,
   contactId: string | null,
-  estavaLigada: boolean,
+  wasEnabled: boolean,
 ): Promise<void> {
-  if (contactId === null || !estavaLigada) return;
+  if (contactId === null || !wasEnabled) return;
   const { error } = await deps.supabase
     .from("contacts")
     .update({ force_human: true })
@@ -301,14 +301,14 @@ async function restaurarTrava(
   }
 }
 
-/** O texto do que a pessoa fez entra na memória durável do lead. */
-async function gravarCheckpointDeRetomada(
+
+async function recordCheckpointOfResumption(
   supabase: SupabaseClient,
   organizationId: string,
   contactId: string,
-  continuidade: ContinuidadeHumana,
+  continuityLocal: ContinuidadeHumana,
 ): Promise<void> {
-  const { data: anteriorData } = await supabase
+  const { data: previousData } = await supabase
     .from("lead_checkpoints")
     .select("commitments, objections, next_action, rolling_summary")
     .eq("organization_id", organizationId)
@@ -316,28 +316,28 @@ async function gravarCheckpointDeRetomada(
     .order("seq", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const anterior = (anteriorData ?? null) as {
+  const previous = (previousData ?? null) as {
     commitments: unknown;
     objections: unknown;
     next_action: string | null;
     rolling_summary: string | null;
   } | null;
 
-  const acumulado = (anterior?.rolling_summary ?? "").trim();
+  const accumulated = (previous?.rolling_summary ?? "").trim();
   const { error } = await supabase.from("lead_checkpoints").insert({
     organization_id: organizationId,
     contact_id: contactId,
-    // Não nasceu de um run do agente — a pessoa é que devolveu o atendimento.
+
     job_id: null,
-    commitments: anterior?.commitments ?? [],
-    objections: anterior?.objections ?? [],
-    next_action: continuidade.pendenciaComOCliente ?? anterior?.next_action ?? null,
+    commitments: previous?.commitments ?? [],
+    objections: previous?.objections ?? [],
+    next_action: continuityLocal.pendenciaComOCliente ?? previous?.next_action ?? null,
     rolling_summary:
-      acumulado === "" ? continuidade.resumo : `${acumulado}\n\n${continuidade.resumo}`,
+      accumulated === "" ? continuityLocal.resumo : `${accumulated}\n\n${continuityLocal.resumo}`,
   });
   if (error) {
-    // Sem o checkpoint o agente volta CEGO — isso é degradação de verdade, e
-    // silenciar aqui reproduziria o defeito que este arquivo conserta.
+
+
     logger.error("[escalacao.retomada] checkpoint de retomada não foi gravado", {
       contact_id: contactId,
       error: error.message,
@@ -345,13 +345,13 @@ async function gravarCheckpointDeRetomada(
   }
 }
 
-/** A volta na linha do tempo do negócio. Fire-and-forget: timeline não derruba operação. */
-async function emitirAtividadeDeRetomada(
+
+async function emitActivityOfResumption(
   deps: RetomadaDeps,
   contactId: string,
   conversationId: string,
-  continuidade: ContinuidadeHumana,
-  origem?: OrigemDaRetomada,
+  continuityLocal2: ContinuidadeHumana,
+  origin?: OrigemDaRetomada,
 ): Promise<void> {
   const { data: leadsData } = await deps.supabase
     .from("crm_leads")
@@ -367,35 +367,35 @@ async function emitirAtividadeDeRetomada(
     .limit(1)
     .maybeSingle();
 
-  const alvo = resolveActiveLeadForContact((leadsData ?? []) as LeadCandidate[], {
+  const target = resolveActiveLeadForContact((leadsData ?? []) as LeadCandidate[], {
     defaultPipelineId: (defaultPipeline as { id: string } | null)?.id ?? null,
   });
-  if (!alvo.routed) return;
+  if (!target.routed) return;
 
-  const resultado = await emitLeadActivity(deps.supabase, {
+  const result = await emitLeadActivity(deps.supabase, {
     organizationId: deps.organizationId,
-    leadId: alvo.leadId,
+    leadId: target.leadId,
     contactId,
     type: "handoff_resolved",
     sourceModule: "escalacao.retomada",
     sourceId: conversationId,
     actor: deps.actor,
-    reason: origem
-      ? `Conversation returned to the agent automatically after ${origem.automatica.minutos} min without a reply from the team`
-      : continuidade.houveAtendimentoHumano
+    reason: origin
+      ? `Conversation returned to the agent automatically after ${origin.automatica.minutos} min without a reply from the team`
+      : continuityLocal2.houveAtendimentoHumano
         ? "Support handed back to the agent with a record of what the team decided"
         : "Support handed back to the agent",
     payload: {
       conversation_id: conversationId,
-      decisoes: continuidade.decisoes.length,
-      notas: continuidade.notas.length,
-      ...(origem ? { automatica: true, apos_minutos: origem.automatica.minutos } : {}),
+      decisoes: continuityLocal2.decisoes.length,
+      notas: continuityLocal2.notas.length,
+      ...(origin ? { automatica: true, apos_minutos: origin.automatica.minutos } : {}),
     },
   });
-  if (!resultado.ok) {
+  if (!result.ok) {
     logger.warn("[escalacao.retomada] atividade da volta não foi gravada", {
       conversation_id: conversationId,
-      error: resultado.error,
+      error: result.error,
     });
   }
 }

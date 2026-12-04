@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { GOV_ORG, GOV_SESSION, seedGov, sql } from "./gov-helpers";
 
-describe("0711: campanha com envio rápido", () => {
-  it("velocidade nasce `gradual` para toda campanha que já existia", () => {
+describe("0711: campaign with fast shipping", () => {
+  it("speed is born `gradual` for every campaign that already existed", () => {
     const def = sql(
       `select column_default || '|' || is_nullable from information_schema.columns
         where table_schema = 'public' and table_name = 'campaigns' and column_name = 'velocidade';`,
@@ -11,11 +11,11 @@ describe("0711: campanha com envio rápido", () => {
     expect(def).toBe("'gradual'::text|NO");
   });
 
-  it("velocidade fora do vocabulário é recusada pelo CHECK", () => {
+  it("speed outside the vocabulary is refused by CHECK", () => {
     seedGov();
     expect(() =>
-      // Com modelo, para só o CHECK do vocabulário poder recusar (com texto
-      // livre, o de "rápida só com modelo" recusaria antes).
+
+
       sql(`insert into public.campaigns
              (organization_id, name, channel_session_id, base_legal, message_mode,
               provider_template_name, provider_template_language, velocidade)
@@ -24,7 +24,7 @@ describe("0711: campanha com envio rápido", () => {
     ).toThrow(/campaigns_velocidade_check/);
   });
 
-  it("rápida com texto livre (número por QR) é recusada — rajada por QR é banimento", () => {
+  it("quick with free text (number per QR) is refused — burst via QR is banned", () => {
     seedGov();
     expect(() =>
       sql(`insert into public.campaigns (organization_id, name, channel_session_id, base_legal, message_mode, velocidade)
@@ -32,7 +32,7 @@ describe("0711: campanha com envio rápido", () => {
     ).toThrow(/campaigns_rapida_so_com_modelo/);
   });
 
-  it("rápida com modelo aprovado passa", () => {
+  it("quickly with approved model passes", () => {
     seedGov();
     sql(`insert into public.campaigns
            (organization_id, name, channel_session_id, base_legal, message_mode,

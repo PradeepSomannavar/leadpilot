@@ -5,63 +5,58 @@ import { diaLocalISO } from "./fuso";
 
 const SP = "America/Sao_Paulo";
 
-describe("a semana que a agenda abre", () => {
-  it("no sábado à noite em São Paulo, é a semana do SÁBADO — mesmo com UTC já em domingo", () => {
-    const { de } = semanaSemente(new Date("2026-09-20T00:30:00Z"), SP);
-    expect(diaLocalISO(de, SP)).toBe("2026-09-13");
+describe("the week the calendar opens", () => {
+  it("on Saturday night in São Paulo it is SATURDAY's week, even when UTC is already Sunday", () => {
+    const { de: from } = semanaSemente(new Date("2026-09-20T00:30:00Z"), SP);
+    expect(diaLocalISO(from, SP)).toBe("2026-09-13");
   });
 
-  it("no fuso do SERVIDOR (UTC), o mesmo instante cai na semana seguinte — a divergência existe", () => {
-    // O controle que dá sentido ao caso acima: sem ele, "2026-09-13" poderia
-    // ser o resultado de qualquer fuso, e o teste não mediria o parâmetro.
-    const { de } = semanaSemente(new Date("2026-09-20T00:30:00Z"), "UTC");
-    expect(diaLocalISO(de, "UTC")).toBe("2026-09-20");
+  it("in the SERVER timezone (UTC), the same instant falls next week — the divergence exists", () => {
+    const { de: from } = semanaSemente(new Date("2026-09-20T00:30:00Z"), "UTC");
+    expect(diaLocalISO(from, "UTC")).toBe("2026-09-20");
   });
 
-  it("depois da meia-noite de São Paulo, as duas réguas voltam a concordar", () => {
-    const instante = new Date("2026-09-20T03:30:00Z"); // 00:30 de domingo em SP
-    expect(diaLocalISO(semanaSemente(instante, SP).de, SP)).toBe("2026-09-20");
-    expect(diaLocalISO(semanaSemente(instante, "UTC").de, "UTC")).toBe("2026-09-20");
+  it("after São Paulo midnight both rules agree again", () => {
+    const instant = new Date("2026-09-20T03:30:00Z");
+    expect(diaLocalISO(semanaSemente(instant, SP).de, SP)).toBe("2026-09-20");
+    expect(diaLocalISO(semanaSemente(instant, "UTC").de, "UTC")).toBe("2026-09-20");
   });
 
-  it("começa no domingo e termina no domingo seguinte, exclusivo", () => {
-    const { de, ate } = semanaSemente(new Date("2026-09-16T15:00:00Z"), SP);
-    expect(diaLocalISO(de, SP)).toBe("2026-09-13");
-    expect(diaLocalISO(ate, SP)).toBe("2026-09-20");
-    expect(de.getTime()).toBeLessThan(ate.getTime());
+  it("starts Sunday and ends next Sunday exclusively", () => {
+    const { de: from, ate: until } = semanaSemente(new Date("2026-09-16T15:00:00Z"), SP);
+    expect(diaLocalISO(from, SP)).toBe("2026-09-13");
+    expect(diaLocalISO(until, SP)).toBe("2026-09-20");
+    expect(from.getTime()).toBeLessThan(until.getTime());
   });
 
-  it("a semana começa à MEIA-NOITE local, não à meia-noite de UTC", () => {
-    const { de } = semanaSemente(new Date("2026-09-16T15:00:00Z"), SP);
-    expect(de.toISOString()).toBe("2026-09-13T03:00:00.000Z"); // 00:00 em SP (GMT-3)
+  it("the week starts at LOCAL MIDNIGHT, not UTC midnight", () => {
+    const { de: from } = semanaSemente(new Date("2026-09-16T15:00:00Z"), SP);
+    expect(from.toISOString()).toBe("2026-09-13T03:00:00.000Z");
   });
 
-  it("atravessa a virada do horário de verão sem perder nem inventar hora", () => {
-    const fuso = "Australia/Sydney";
-    const { de, ate } = semanaSemente(new Date("2026-10-06T12:00:00Z"), fuso);
-    expect(diaLocalISO(de, fuso)).toBe("2026-10-04");
-    expect(diaLocalISO(ate, fuso)).toBe("2026-10-11");
-    const horas = (ate.getTime() - de.getTime()) / 3_600_000;
-    expect(horas).toBe(167);
+  it("crosses daylight-saving transitions without losing or inventing an hour", () => {
+    const timezone = "Australia/Sydney";
+    const { de: from, ate: until } = semanaSemente(new Date("2026-10-06T12:00:00Z"), timezone);
+    expect(diaLocalISO(from, timezone)).toBe("2026-10-04");
+    expect(diaLocalISO(until, timezone)).toBe("2026-10-11");
+    const hours = (until.getTime() - from.getTime()) / 3_600_000;
+    expect(hours).toBe(167);
   });
 });
 
-describe("o dia de hoje no fuso da organização", () => {
-  it("atravessa a fronteira como DATA, e a âncora local cai no mesmo dia", () => {
-    // 2026-09-20T00:30Z: em São Paulo ainda é sábado 19.
-    const instante = new Date("2026-09-20T00:30:00Z");
-    expect(diaDeHojeNoFuso(instante, SP)).toBe("2026-09-19");
-    expect(diaDeHojeNoFuso(instante, "UTC")).toBe("2026-09-20");
+describe("today in the organization's timezone", () => {
+  it("crosses the boundary as a DATE, with the local anchor on the same day", () => {
+    const instant = new Date("2026-09-20T00:30:00Z");
+    expect(diaDeHojeNoFuso(instant, SP)).toBe("2026-09-19");
+    expect(diaDeHojeNoFuso(instant, "UTC")).toBe("2026-09-20");
 
-    const ancora = ancoraLocalDoDia("2026-09-19");
-    expect(ancora.getFullYear()).toBe(2026);
-    expect(ancora.getMonth()).toBe(8); // setembro
-    expect(ancora.getDate()).toBe(19);
+    const anchor = ancoraLocalDoDia("2026-09-19");
+    expect(anchor.getFullYear()).toBe(2026);
+    expect(anchor.getMonth()).toBe(8);
+    expect(anchor.getDate()).toBe(19);
   });
 
-  it("a âncora é ao MEIO-DIA — meia-noite ficaria a um passo de virar o dia", () => {
-    // Com 00:00, uma diferença de uma hora (horário de verão, relógio do
-    // sistema) muda a DATA. Ao meio-dia, não há borda a doze horas.
+  it("the anchor is at NOON — midnight would be one step from changing days", () => {
     expect(ancoraLocalDoDia("2026-09-19").getHours()).toBe(12);
   });
 });

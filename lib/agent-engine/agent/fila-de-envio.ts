@@ -1,25 +1,25 @@
 import type { ToolSet } from 'ai';
 
-/** AS MENSAGENS DE UM PASSO SAEM NA ORDEM EM QUE O MODELO AS ESCREVEU. */
-export function criarFilaDeEnvio(): <R>(corpo: () => Promise<R>) => Promise<R> {
-  let cauda: Promise<void> = Promise.resolve();
-  return async (corpo) => {
-    // Síncrono até o primeiro `await`: a posição na fila é a ordem de entrada.
-    const anterior = cauda;
-    let liberar!: () => void;
-    cauda = new Promise<void>((resolve) => {
-      liberar = resolve;
+
+export function criarFilaDeEnvio(): <R>(body: () => Promise<R>) => Promise<R> {
+  let tail: Promise<void> = Promise.resolve();
+  return async (bodyLocal) => {
+
+    const previous = tail;
+    let release!: () => void;
+    tail = new Promise<void>((resolve) => {
+      release = resolve;
     });
     try {
-      await anterior;
-      return await corpo();
+      await previous;
+      return await bodyLocal();
     } finally {
-      liberar();
+      release();
     }
   };
 }
 
-/** As ferramentas do turno que mandam mensagem ao cliente. */
+
 export const FERRAMENTAS_QUE_FALAM_COM_O_CLIENTE = [
   'send_message',
   'send_template',
@@ -27,21 +27,21 @@ export const FERRAMENTAS_QUE_FALAM_COM_O_CLIENTE = [
   'request_human_handoff',
 ] as const;
 
-/** Põe as ferramentas nomeadas numa fila única; as demais seguem como estão. */
+
 export function emOrdemDeEscrita<T extends ToolSet>(
   tools: T,
-  nomes: readonly string[] = FERRAMENTAS_QUE_FALAM_COM_O_CLIENTE,
+  names: readonly string[] = FERRAMENTAS_QUE_FALAM_COM_O_CLIENTE,
 ): T {
-  const naFila = criarFilaDeEnvio();
+  const inQueue = criarFilaDeEnvio();
   return Object.fromEntries(
-    Object.entries(tools).map(([nome, definicao]) => {
-      const execute = definicao.execute;
-      if (!nomes.includes(nome) || !execute) return [nome, definicao];
+    Object.entries(tools).map(([name, definition]) => {
+      const execute = definition.execute;
+      if (!names.includes(name) || !execute) return [name, definition];
       return [
-        nome,
+        name,
         {
-          ...definicao,
-          execute: (...args: Parameters<typeof execute>) => naFila(async () => execute(...args)),
+          ...definition,
+          execute: (...args: Parameters<typeof execute>) => inQueue(async () => execute(...args)),
         },
       ];
     }),

@@ -33,10 +33,10 @@ const CONV = "22222222-2222-4222-8222-222222222222";
 const CONTACT = "33333333-3333-4333-8333-333333333333";
 const SESSION = "44444444-4444-4444-8444-444444444444";
 const USER = "55555555-5555-4555-8555-555555555555";
-const CONTA = "6a3572a15f7d1751ab117832";
+const ACCOUNT = "6a3572a15f7d1751ab117832";
 const THREAD = "6a76a2dc4b8fe115e5f6c300";
 
-const conversa = {
+const conversation = {
   id: CONV,
   organization_id: ORG,
   contact_id: CONTACT,
@@ -49,7 +49,7 @@ const conversa = {
     provider: "zernio",
     waha_session_name: null,
     meta_phone_number_id: null,
-    zernio_account_id: CONTA,
+    zernio_account_id: ACCOUNT,
     status: "WORKING",
     archived_at: null,
   },
@@ -66,9 +66,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("metadata do cliente não controla a derivação de mídia", () => {
-  it("as chaves da derivação não chegam à linha; o resto do metadata passa", async () => {
-    vi.stubEnv("ZERNIO_ACCOUNT_ID", CONTA);
+describe("client metadata does not control media derivation", () => {
+  it("the branch keys do not reach the line; the rest of the metadata passes", async () => {
+    vi.stubEnv("ZERNIO_ACCOUNT_ID", ACCOUNT);
     vi.stubEnv("ZERNIO_API_KEY", "sk_env");
     vi.stubGlobal(
       "fetch",
@@ -79,7 +79,7 @@ describe("metadata do cliente não controla a derivação de mídia", () => {
       })),
     );
     const { supabase, capturas } = criarDubleDoHandler({
-      conversation: conversa,
+      conversation: conversation,
       organizacao: { settings: {}, status: "active" },
     });
 
@@ -95,10 +95,10 @@ describe("metadata do cliente não controla a derivação de mídia", () => {
       },
     } as SendMessageInput);
 
-    const gravado = capturas.inserts.messages!.at(-1)?.["metadata"] as Record<string, unknown>;
-    expect(gravado).not.toHaveProperty("derivacao_pedida_em");
-    expect(gravado).not.toHaveProperty("derivacao_adiada");
-    expect(gravado).not.toHaveProperty("media_derived_motivo");
-    expect(gravado, "o metadata legítimo do cliente continua").toHaveProperty("campanha", "black-friday");
+    const recorded = capturas.inserts.messages!.at(-1)?.["metadata"] as Record<string, unknown>;
+    expect(recorded).not.toHaveProperty("derivacao_pedida_em");
+    expect(recorded).not.toHaveProperty("derivacao_adiada");
+    expect(recorded).not.toHaveProperty("media_derived_motivo");
+    expect(recorded, "o metadata legítimo do cliente continua").toHaveProperty("campanha", "black-friday");
   });
 });

@@ -9,11 +9,7 @@ import { useUploadMedia } from "@/hooks/inbox/useUploadMedia";
 
 const PREFERRED_MIMES = ["audio/ogg;codecs=opus", "audio/webm;codecs=opus"];
 
-/**
- * A extensão vem do mime que o navegador DE FATO gravou. O Safari do iPhone
- * (antes do 18.4) ignora os dois preferidos e grava `audio/mp4` — subir isso …
- */
-function extensaoDaGravacao(mime: string): "ogg" | "webm" | "m4a" {
+function extensionOfRecording(mime: string): "ogg" | "webm" | "m4a" {
   if (mime.includes("ogg")) return "ogg";
   if (mime.includes("mp4") || mime.includes("aac") || mime.includes("m4a")) return "m4a";
   return "webm";
@@ -29,7 +25,6 @@ interface Props {
   disabled?: boolean;
 }
 
-/** Gravação de voz estilo WhatsApp: mic → timer + cancelar/enviar → PTT. */
 export function AudioRecorder({ conversationId, disabled }: Props) {
   const t = useT();
   const [recording, setRecording] = useState(false);
@@ -54,7 +49,6 @@ export function AudioRecorder({ conversationId, disabled }: Props) {
     streamRef.current = null;
   };
 
-  // Trocar de conversa/rota no meio de uma gravação não pode deixar o mic aberto.
   useEffect(
     () => () => {
       captureGeneration.current += 1;
@@ -94,9 +88,7 @@ export function AudioRecorder({ conversationId, disabled }: Props) {
           .mutateAsync({
             conversationId,
             file: blob,
-            filename: `ptt.${extensaoDaGravacao(type)}`,
-            // "É nota de voz": só com esta marca o servidor converte o AAC do
-            // iPhone em opus, o único formato de nota de voz dos canais oficiais.
+            filename: `ptt.${extensionOfRecording(type)}`,
             notaDeVoz: true,
           })
           .then((uploaded) =>
@@ -112,7 +104,6 @@ export function AudioRecorder({ conversationId, disabled }: Props) {
             ),
           )
           .catch(() => {
-            // toast já disparado pelo onError de useUploadMedia
           });
       };
       recorderRef.current = rec;
@@ -121,7 +112,6 @@ export function AudioRecorder({ conversationId, disabled }: Props) {
     } catch {
       if (generation !== captureGeneration.current) return;
       cleanupStream();
-      // permissão negada / sem mic — não gravar é o estado final; toast simples
       const { showApiError } = await import("@/components/feedback/ApiErrorToast");
       showApiError(
         new Error(t("Couldn't access the microphone. Check your browser permission.")),

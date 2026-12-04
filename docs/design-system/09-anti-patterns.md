@@ -1,190 +1,190 @@
 # 09 — Anti-patterns
 
-> **Quando em dúvida, consulte aqui antes de implementar.** Cada item tem o "por quê" curto.
+> **When in doubt, consult here before implementing.** Each item has a short "why".
 
-Lista canônica do que **não fazer** no DeskcommCRM. Anti-patterns ficam aqui pra preservar identidade visual e evitar convergência ao padrão SaaS genérico.
+Canonical list of what **not to do** in DeskcommCRM. Anti-patterns are here to preserve visual identity and avoid convergence with the generic SaaS standard.
 
 ---
 
-## 1. ❌ Inter como font family
+## 1. ❌ Inter as font family
 
-**Por quê:** ~70% dos SaaS atuais usam Inter. É correta, mas saturada. Diluição de marca.
+**Why:** ~70% of current SaaS use Inter. It's correct, but saturated. Brand dilution.
 **✅ Sim:** Atkinson Hyperlegible (display + body) + IBM Plex Mono (dados). Ver `03-typography.md`.
 
 ---
 
 ## 2. ❌ Geist Sans, Space Grotesk, ou qualquer Vercel-default
 
-**Por quê:** mesma razão de Inter. Geist é a "nova Inter" de 2024–2025. Anti-genérico exige distância.
+**Why:** same reason as Inter. Geist is the "new Inter" of 2024–2025. Anti-generic requires distance.
 **✅ Sim:** Atkinson.
 
 ---
 
 ## 3. ❌ Gradient roxo/azul/rosa em hero ou primary button
 
-**Por quê:** símbolo do "AI SaaS 2024". Datado e clichê. Não combina com soft-tech calmo.
-**✅ Sim:** solid `accent-500` (Sage `#67885d`). Profundidade vem de border + shadow neutro, não gradient.
+**Why:** symbol of "AI SaaS 2024". Dated and cliché. It doesn't go with calm soft-tech.
+**✅ Yes:** solid `accent-500` (Sage `#67885d`). Depth comes from neutral border + shadow, not gradient.
 
 ---
 
 ## 4. ❌ `bg-zinc-900` ou `bg-slate-900` em dark mode
 
-**Por quê:** zinc/slate são cool-gray geométricos. A paleta é warm (greige). Misturar quebra coerência.
-**✅ Sim:** `bg: #161510` (warm dark canônico). Ver `02-palette-sage.md`.
+**Why:** zinc/slate are geometric cool-gray. The palette is warm (greige). Mixing breaks coherence.
+**✅ Yes:** `bg: #161510` (warm dark canonical). See `02-palette-sage.md`.
 
 ---
 
 ## 5. ❌ Glassmorphism (`backdrop-filter: blur` em cards/sidebar)
 
-**Por quê:** efeito decorativo que custa GPU, não comunica nada funcional, sai de moda. Mais task que valor.
-**✅ Sim:** solid `surface` ou `surface-elevated` com `border-thin`.
+**Why:** decorative effect that costs GPU, does not communicate anything functional, goes out of fashion. More task than value.
+**✅ Yes:** solid `surface` or `surface-elevated` with `border-thin`.
 
 ---
 
 ## 6. ❌ `Sparkle` ou `Sparkles` icon pra IA
 
-**Por quê:** clichê 2023–2024. Comunica "feature de marketing" mais que função.
-**✅ Sim:** `Brain` (Phosphor duotone) pra "processamento", `MagicWand` pra "sugestão automática" raro. `Lightning` é reservado pra **shortcuts/templates do atendente**, não IA.
+**Why:** cliché 2023–2024. Communicates “marketing feature” more than function.
+**✅ Yes:** `Brain` (Phosphor duotone) for "processing", `MagicWand` for "automatic suggestion" rare. `Lightning` is reserved for **attendant shortcuts/templates**, not AI.
 
 ---
 
 ## 7. ❌ Lucide Icons (default shadcn)
 
-**Por quê:** ~80% dos shadcn-based usam Lucide. Genérico por convergência.
-**✅ Sim:** Phosphor com peso `duotone` default. Ver `05-iconography-phosphor.md`.
+**Why:** ~80% of shadcn-based use Lucide. Generic by convergence.
+**✅ Yes:** Phosphor with weight `duotone` default. See `05-iconography-phosphor.md`.
 
 ---
 
-## 8. ❌ Sage accent como bg de toda a sidebar
+## 8. ❌ Sage accent as bg of entire sidebar
 
-**Por quê:** a sidebar é greige (`surface` ou `surface-elevated`). Accent na sidebar fica saturado e cansa em 8h.
-**✅ Sim:** sidebar `surface`, com hover `accent-soft` em items de nav, active `accent-soft` + text `accent`.
-
----
-
-## 9. ❌ Animar tudo no mount da página (cascade decorativa)
-
-**Por quê:** stagger pesado custa CPU, atrasa interatividade, e em retorno (após reload) vira ruído.
-**✅ Sim:** stagger sutil **só** em primeiro carregamento (40–290ms delay), `prefers-reduced-motion` respeitado. Itens que entram via scroll/refetch sem animação.
+**Why:** the sidebar is greige (`surface` or `surface-elevated`). Accent on the sidebar becomes saturated and tires you within 8 hours.
+**✅ Yes:** sidebar `surface`, with hover `accent-soft` in nav items, activate `accent-soft` + text `accent`.
 
 ---
 
-## 10. ❌ `red-500` puro (#ef4444) pra error
+## 9. ❌ Animate everything on the page mount (decorative cascade)
 
-**Por quê:** vermelho saturado em UI calma vira alarme. Quebra o tom soft-tech.
-**✅ Sim:** `error: #a94a3c` (light) ou `#c87263` (dark). Saturação ≤ 55%. Ver `02-palette-sage.md`.
-
----
-
-## 11. ❌ 3+ cards shadcn empilhados em grid 3-cols como "stats overview"
-
-**Por quê:** padrão dashboard genérico. Cada card vira ruído de baixo signal-to-noise.
-**✅ Sim:** se precisa stats overview, use **inline metrics** (texto grande + label, sem container) ou **1 card largo** com várias métricas dentro separadas por divider.
+**Why:** Heavy stagger costs CPU, delays interactivity, and in return (after reload) becomes noise.
+**✅ Yes:** subtle stagger **only** on first load (40–290ms delay), `prefers-reduced-motion` respected. Items that enter via scroll/refetch without animation.
 
 ---
 
-## 12. ❌ "Oops! Algo deu errado 😬"
+## 10. ❌ `red-500` pure (#ef4444) for error
 
-**Por quê:** voz casual em momento crítico. Cliente perdeu dado, não quer hand-holding.
-**✅ Sim:** "Não conseguimos completar essa ação. Tente novamente em instantes." Ver `08-voice-and-tone.md`.
-
----
-
-## 13. ❌ Emoji em UI funcional (botão, toast, error, success)
-
-**Por quê:** infantiliza voz, polui screenshots de debug, atrapalha screen readers.
-**✅ Sim:** ícone Phosphor com cor semântica + texto sóbrio.
+**Why:** Saturated red in calm UI turns into alarm. Break the soft-tech tone.
+**✅ Yes:** `error: #a94a3c` (light) or `#c87263` (dark). Saturation ≤ 55%. See `02-palette-sage.md`.
 
 ---
 
-## 14. ❌ Exclamation marks em sucesso ("Salvo com sucesso!")
+## 11. ❌ 3+ shadcn cards stacked in a 3-cols grid as "stats overview"
 
-**Por quê:** celebração de evento mundano. Gera fadiga emocional ao longo do dia.
-**✅ Sim:** "Salvo." (com ponto). Resolução é a recompensa.
-
----
-
-## 15. ❌ Sombras com preto puro (`rgba(0,0,0,0.X)`)
-
-**Por quê:** preto puro contra warm-bg vibra (gera halo cinza). Quebra coerência.
-**✅ Sim:** `rgba(20, 18, 14, X)` — cor do texto neutro. Ver `01-foundation-tokens.md` § Shadow.
+**Why:** generic dashboard pattern. Each card converts to low signal-to-noise noise.
+**✅ Yes:** if you need stats overview, use **inline metrics** (large text + label, without container) or **1 wide card** with several metrics inside separated by a divider.
 
 ---
 
-## 16. ❌ `#fff` puro como bg de página em light mode
+## 12. ❌ "Oops! Something went wrong 😬"
 
-**Por quê:** branco puro reflete demais em sessão longa, causa fadiga.
-**✅ Sim:** `bg: #faf9f6` (offwhite warm). `surface` (cards) sim usa `#ffffff` puro pra contraste.
-
----
-
-## 17. ❌ `border-radius: 0` em todos os controles ("flat brutalism")
-
-**Por quê:** brutalist é uma direção válida, mas não combina com soft-tech calmo. Vira hostil em uso prolongado.
-**✅ Sim:** `radius-xs` (4px) em controles, `radius-sm` (8px) em cards de lista. Radius 0 só em tabelas densas.
+**Why:** casual voice at a critical moment. Customer lost data, doesn't want hand-holding.
+**✅ Yes:** "We were unable to complete this action. Please try again in a moment." See `08-voice-and-tone.md`.
 
 ---
 
-## 18. ❌ Tabs com background pill (`bg-accent-soft` no active)
+## 13. ❌ Emoji in functional UI (button, toast, error, success)
 
-**Por quê:** padrão tablets-iOS, ocupa visual demais em UI densa.
+**Why:** infantilizes voice, pollutes debug screenshots, disrupts screen readers.
+**✅ Yes:** Phosphor icon with semantic color + sober text.
+
+---
+
+## 14. ❌ Exclamation marks on success ("Saved successfully!")
+
+**Why:** celebration of a mundane event. Generates emotional fatigue throughout the day.
+**✅ Yes:** "Saved." (with dot). Resolution is the reward.
+
+---
+
+## 15. ❌ Pure-black shadows (`rgba(0,0,0,0.X)`)
+
+**Why:** pure black versus warm-bg vibrates (generates gray halo). Breaks coherence.
+**✅ Yes:** `rgba(20, 18, 14, X)` — neutral text color. See `01-foundation-tokens.md` § Shadow.
+
+---
+
+## 16. ❌ `#fff` pure as page bg in light mode
+
+**Why:** pure white reflects too much during long sessions, causing fatigue.
+**✅ Yes:** `bg: #faf9f6` (warm off-white). `surface` (cards) does use pure `#ffffff` for contrast.
+
+---
+
+## 17. ❌ `border-radius: 0` on all controls ("flat brutalism")
+
+**Why:** Brutalist is a valid direction, but it doesn't go with calm soft-tech. Turns hostile with prolonged use.
+**✅ Yes:** `radius-xs` (4px) on controls, `radius-sm` (8px) on list cards. Radius 0 only in dense tables.
+
+---
+
+## 18. ❌ Tabs with pill background (`bg-accent-soft` no active)
+
+**Why:** standard iOS tablets, takes up too much visual space in dense UI.
 **✅ Sim:** underline-style — `border-bottom-color: accent` (2px) + `text-accent`. Ver `06-components.md`.
 
 ---
 
-## 19. ❌ Spinner em botão sem desabilitar o botão
+## 19. ❌ Spinner on button without disabling the button
 
-**Por quê:** clique duplo manda 2 requests. Bug clássico.
+**Why:** double click sends 2 requests. Classic bug.
 **✅ Sim:** `<Button disabled loading><CircleNotch /> Salvando.</Button>`
 
 ---
 
-## 20. ❌ "Usuário não logado" / "Algo está errado" como mensagens
+## 20. ❌ "User not logged in" / "Something is wrong" as messages
 
-**Por quê:** vagas, não acionáveis, frustram.
-**✅ Sim:** "Sua sessão expirou. **Entrar novamente.**" / "Não conseguimos buscar essa lista. Verifique sua conexão e tente de novo."
-
----
-
-## 21. ❌ Tooltip em botão com label visível
-
-**Por quê:** redundante. Tooltip é pra informação extra que não cabe no controle.
-**✅ Sim:** tooltip só em icon-only buttons ou quando há atalho de teclado pra mostrar (`Buscar (⌘K)`).
+**Why:** Vague, non-actionable, frustrating.
+**✅ Yes:** "Your session has expired. **Sign in again.**" / "We were unable to search this list. Please check your connection and try again."
 
 ---
 
-## 22. ❌ Modal dentro de modal
+## 21. ❌ Tooltip on button with visible label
 
-**Por quê:** Z-stack confusa, foco perdido, anti-padrão de UX.
-**✅ Sim:** se precisa segundo step, vire wizard dentro do mesmo modal, ou use Sheet → Dialog (1 nível só).
+**Why:** redundant. Tooltip is for extra information that does not fit in the control.
+**✅ Yes:** tooltip only on icon-only buttons or when there is a keyboard shortcut to show (`Buscar (⌘K)`).
+
+---
+
+## 22. ❌ Modal within modal
+
+**Why:** Confusing Z-stack, lost focus, UX anti-pattern.
+**✅ Yes:** if you need a second step, become a wizard within the same modal, or use Sheet → Dialog (1 level only).
 
 ---
 
 ## 23. ❌ `transition: all`
 
-**Por quê:** anima width/height (caras), perde controle de quais props transicionam.
+**Why:** animates width/height (guys), loses control of which props transition.
 **✅ Sim:** liste explicitamente — `transition: background 120ms, border-color 120ms`. Ver `07-motion-language.md`.
 
 ---
 
-## 24. ❌ Texto centralizado em cards de dados
+## 24. ❌ Centered text on data cards
 
-**Por quê:** centralizar quebra hierarquia de leitura ocidental (esquerda → direita). Aceitável só em empty states e CTAs heroicos.
-**✅ Sim:** alinhamento à esquerda em title, body, value. Right-align só pra metas (timestamp, badge, value monetário).
-
----
-
-## 25. ❌ `cursor: pointer` em containers não-clicáveis
-
-**Por quê:** mente o usuário sobre affordance.
-**✅ Sim:** `cursor: pointer` apenas em elementos com `onClick`. Card que tem subelementos clicáveis usa cursor `default`.
+**Why:** centering breaks western reading hierarchy (left → right). Acceptable only in empty and CTAs heroic states.
+**✅ Yes:** left alignment in title, body, value. Right-align only for goals (timestamp, badge, monetary value).
 
 ---
 
-## Como usar este doc
+## 25. ❌ `cursor: pointer` in non-clickable containers
 
-Antes de mergear PR de UI:
+**Why:** lies to the user about affordance.
+**✅ Yes:** `cursor: pointer` only on elements with `onClick`. Card that has clickable sub-elements uses cursor `default`.
 
-1. Pesquise o termo (`Ctrl+F`) que você está usando — se aparece como "❌", você está fazendo algo errado.
-2. Se sua intuição diz "isso fica bonito", e o briefing não pediu — provavelmente é anti-pattern. Pause.
-3. Se descobre um anti-pattern novo no produto, adicione aqui em PR — anti-patterns são o memory bank do design system.
+---
+
+## How to use this doc
+
+Before merging UI PR:
+
+1. Search the term (`Ctrl+F`) you are using — if it appears as "❌", you are doing something wrong.
+2. If your intuition says "this looks nice", and the brief didn't ask for it — it's probably anti-pattern. Pause.
+3. If you discover a new anti-pattern in the product, add it here in PR — anti-patterns are the memory bank of the design system.

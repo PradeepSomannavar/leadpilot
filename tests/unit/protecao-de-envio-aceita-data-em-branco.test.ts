@@ -15,30 +15,30 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
-const CANAL = "44444444-4444-4444-8444-444444444444";
-const DATA_JA_SALVA = "2026-01-10T12:00:00.000Z";
+const CHANNEL = "44444444-4444-4444-8444-444444444444";
+const DATA_ALREADY_SAVES = "2026-01-10T12:00:00.000Z";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-/** O 23502 que o Postgres devolve para o payload da tela (medido, não inventado). */
-const NAO_NULO = {
+
+const NOT_NULL = {
   code: "23502",
   message:
     'null value in column "number_activated_at" of relation "channel_knobs" violates not-null constraint',
 };
 
-interface Registro {
-  /** Cargas entregues ao upsert de `channel_knobs`, na ordem. */
-  upserts: Linha[];
-  knobs: Linha | null;
-  sessao: Linha;
+interface RecordLocal {
+
+  upserts: Row[];
+  knobs: Row | null;
+  sessao: Row;
 }
 
-function makeDb(knobsIniciais: Linha | null = null): Registro {
-  const registro: Registro = {
+function makeDb(knobsInitials: Row | null = null): RecordLocal {
+  const record: RecordLocal = {
     upserts: [],
-    knobs: knobsIniciais,
-    sessao: { id: CANAL, organization_id: ORG, archived_at: null, daily_message_limit: 250 },
+    knobs: knobsInitials,
+    sessao: { id: CHANNEL, organization_id: ORG, archived_at: null, daily_message_limit: 250 },
   };
 
   class Q implements PromiseLike<unknown> {
@@ -47,7 +47,7 @@ function makeDb(knobsIniciais: Linha | null = null): Registro {
     constructor(
       private readonly table: string,
       private readonly op: "select" | "update" | "upsert",
-      private readonly patch: Linha | null = null,
+      private readonly patch: Row | null = null,
     ) {}
 
     select(): this {
@@ -65,39 +65,39 @@ function makeDb(knobsIniciais: Linha | null = null): Registro {
       return this;
     }
 
-    private casa(linha: Linha): boolean {
-      return this.filtros.every(([c, v]) => (linha[c] ?? null) === v);
+    private casa(row: Row): boolean {
+      return this.filtros.every(([c, v]) => (row[c] ?? null) === v);
     }
 
     private executar(): { data: unknown; error: unknown } {
       if (this.op === "select") {
-        const linha = this.table === "channel_sessions" ? registro.sessao : registro.knobs;
-        return { data: linha && this.casa(linha) ? linha : null, error: null };
+        const row = this.table === "channel_sessions" ? record.sessao : record.knobs;
+        return { data: row && this.casa(row) ? row : null, error: null };
       }
 
       if (this.op === "update") {
-        if (this.casa(registro.sessao)) Object.assign(registro.sessao, this.patch);
+        if (this.casa(record.sessao)) Object.assign(record.sessao, this.patch);
         return { data: null, error: null };
       }
 
-      const carga = this.patch ?? {};
-      registro.upserts.push(carga);
-      // A constraint da coluna, exatamente como o Postgres a aplica.
-      if ("number_activated_at" in carga && carga.number_activated_at === null) {
-        return { data: null, error: NAO_NULO };
+      const load = this.patch ?? {};
+      record.upserts.push(load);
+
+      if ("number_activated_at" in load && load.number_activated_at === null) {
+        return { data: null, error: NOT_NULL };
       }
-      const anterior = registro.knobs;
-      registro.knobs = {
-        ...(anterior ?? { number_activated_at: "2026-09-01T00:00:00.000Z" /* default now() */ }),
-        ...carga,
+      const previous = record.knobs;
+      record.knobs = {
+        ...(previous ?? { number_activated_at: "2026-09-01T00:00:00.000Z"   }),
+        ...load,
       };
       return { data: null, error: null };
     }
 
-    then<R1 = unknown, R2 = never>(
-      onOk?: ((v: { data: unknown; error: unknown }) => R1 | PromiseLike<R1>) | null,
-      onErr?: ((r: unknown) => R2 | PromiseLike<R2>) | null,
-    ): PromiseLike<R1 | R2> {
+    then<R_1 = unknown, R_2 = never>(
+      onOk?: ((v: { data: unknown; error: unknown }) => R_1 | PromiseLike<R_1>) | null,
+      onErr?: ((r: unknown) => R_2 | PromiseLike<R_2>) | null,
+    ): PromiseLike<R_1 | R_2> {
       return Promise.resolve(this.executar()).then(onOk, onErr);
     }
   }
@@ -105,12 +105,12 @@ function makeDb(knobsIniciais: Linha | null = null): Registro {
   const client = {
     from: (table: string) => ({
       select: () => new Q(table, "select"),
-      update: (patch: Linha) => new Q(table, "update", patch),
-      upsert: (patch: Linha) => new Q(table, "upsert", patch),
+      update: (patch: Row) => new Q(table, "update", patch),
+      upsert: (patch: Row) => new Q(table, "upsert", patch),
     }),
   };
   vi.mocked(createAdminClient).mockReturnValue(client as never);
-  return registro;
+  return record;
 }
 
 function authOk(): void {
@@ -130,10 +130,10 @@ function authOk(): void {
   } as never);
 }
 
-/** O corpo EXATO que `AntiBanSheet.handleSave` monta — nada aqui é simplificado. */
-function corpoDaTela(over: Linha = {}): Linha {
+
+function bodyOfScreen(over: Row = {}): Row {
   return {
-    channel_session_id: CANAL,
+    channel_session_id: CHANNEL,
     window_start_hour: 7,
     window_end_hour: 22,
     throttle_ms: 1200,
@@ -146,10 +146,10 @@ function corpoDaTela(over: Linha = {}): Linha {
   };
 }
 
-const put = (corpo: Linha) =>
+const put = (body: Row) =>
   new NextRequest("http://localhost/api/v1/ai/pacing", {
     method: "PUT",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
 
@@ -157,64 +157,64 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("PUT /api/v1/ai/pacing — data em branco não impede salvar a janela", () => {
-  it("⭐ instalação nova (channel_knobs vazia): salva a janela com a data em branco", async () => {
+describe("PUT /api/v1/ai/pacing — blank data does not prevent saving the window", () => {
+  it("⭐ new installation (empty channel_knobs): saves the window with the date blank", async () => {
     authOk();
     const db = makeDb(null);
     const { PUT } = await import("@/app/api/v1/ai/pacing/route");
-    const res = await PUT(put(corpoDaTela()));
+    const response = await PUT(put(bodyOfScreen()));
 
-    expect(res.status).toBe(200);
-    // A chave não pode chegar ao banco: `null` explícito anula o `default now()`.
+    expect(response.status).toBe(200);
+
     expect(db.upserts[0]).not.toHaveProperty("number_activated_at");
-    // E o que o operador veio fazer tem de ter sido gravado.
+
     expect(db.knobs).toMatchObject({ window_start_hour: 7, window_end_hour: 22 });
   });
 
-  it("data já salva sobrevive a um save com o campo em branco", async () => {
+  it("data already saved survives a save with the field blank", async () => {
     authOk();
     const db = makeDb({
       organization_id: ORG,
-      channel_session_id: CANAL,
+      channel_session_id: CHANNEL,
       window_start_hour: 9,
       window_end_hour: 18,
-      number_activated_at: DATA_JA_SALVA,
+      number_activated_at: DATA_ALREADY_SAVES,
     });
     const { PUT } = await import("@/app/api/v1/ai/pacing/route");
-    const res = await PUT(put(corpoDaTela()));
+    const response = await PUT(put(bodyOfScreen()));
 
-    expect(res.status).toBe(200);
-    // Rejuvenescer o número em silêncio o rebaixaria a 20 envios/dia — o mesmo
-    // teto que o operador abriu esta ficha para corrigir.
-    expect(db.knobs?.number_activated_at).toBe(DATA_JA_SALVA);
+    expect(response.status).toBe(200);
+
+
+    expect(db.knobs?.number_activated_at).toBe(DATA_ALREADY_SAVES);
   });
 
-  it("data informada continua sendo gravada (o campo não virou decorativo)", async () => {
+  it("The date entered continues to be recorded (the field has not become decorative)", async () => {
     authOk();
     const db = makeDb(null);
     const declarada = "2026-03-01T12:00:00.000Z";
     const { PUT } = await import("@/app/api/v1/ai/pacing/route");
-    const res = await PUT(put(corpoDaTela({ number_activated_at: declarada })));
+    const response = await PUT(put(bodyOfScreen({ number_activated_at: declarada })));
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(db.upserts[0]?.number_activated_at).toBe(declarada);
     expect(db.knobs?.number_activated_at).toBe(declarada);
   });
 
-  it("o audit não afirma ter gravado uma data que não gravou", async () => {
+  it("the audit does not claim to have recorded a date that it did not record", async () => {
     authOk();
     makeDb(null);
     const { PUT } = await import("@/app/api/v1/ai/pacing/route");
-    await PUT(put(corpoDaTela()));
+    await PUT(put(bodyOfScreen()));
 
-    const metadata = vi.mocked(audit).mock.calls[0]?.[0]?.metadata as Linha | undefined;
+    const metadata = vi.mocked(audit).mock.calls[0]?.[0]?.metadata as Row | undefined;
     expect(metadata).toBeDefined();
     expect(metadata).not.toHaveProperty("number_activated_at");
   });
 });
 
-describe("PUT /api/v1/ai/pacing — erro do banco diz QUAL campo recusou", () => {
-  it("⭐ o motivo cru do Postgres chega em details, e a mensagem lida segue humana", async () => {
+describe("PUT /api/v1/ai/pacing — bank error says WHICH field refused", () => {
+  it("⭐ the raw Postgres motif arrives in details, and the read message remains human", async () => {
     authOk();
     makeDb(null);
     vi.mocked(createAdminClient).mockReturnValue({
@@ -225,88 +225,88 @@ describe("PUT /api/v1/ai/pacing — erro do banco diz QUAL campo recusou", () =>
             is: () => q,
             maybeSingle: async () =>
               table === "channel_sessions"
-                ? { data: { id: CANAL, organization_id: ORG, archived_at: null }, error: null }
+                ? { data: { id: CHANNEL, organization_id: ORG, archived_at: null }, error: null }
                 : { data: null, error: null },
           };
           return q;
         },
-        upsert: async () => ({ data: null, error: NAO_NULO }),
+        upsert: async () => ({ data: null, error: NOT_NULL }),
       }),
     } as never);
 
     const { PUT } = await import("@/app/api/v1/ai/pacing/route");
-    const res = await PUT(put(corpoDaTela({ number_activated_at: null })));
-    const corpo = await res.json();
+    const response = await PUT(put(bodyOfScreen({ number_activated_at: null })));
+    const body = await response.json();
 
-    expect(res.status).toBe(500);
-    // Sem isto, um `not null` vira "Falha ao salvar os knobs." e ninguém sabe
-    // qual campo recusou — foi essa ausência que custou o diagnóstico.
-    expect(corpo.error.details).toBeDefined();
-    expect(JSON.stringify(corpo.error.details)).toContain("number_activated_at");
-    // E o operador continua lendo português, não uma frase do Postgres.
-    expect(corpo.error.message).toBe("Failed to save the knobs.");
+    expect(response.status).toBe(500);
+
+
+    expect(body.error.details).toBeDefined();
+    expect(JSON.stringify(body.error.details)).toContain("number_activated_at");
+
+    expect(body.error.message).toBe("Failed to save the knobs.");
   });
 });
 
-describe("PUT /api/v1/ai/pacing — janela de resposta (0495)", () => {
-  it("0 e 24 é aceito: é assim que se declara responder a qualquer hora", async () => {
+describe("PUT /api/v1/ai/pacing — response window (0495)", () => {
+  it("0 and 24 is accepted: this is how you declare to respond at any time", async () => {
     authOk();
     const db = makeDb(null);
     const { PUT } = await import("@/app/api/v1/ai/pacing/route");
-    const res = await PUT(put(corpoDaTela({ resposta_start_hour: 0, resposta_end_hour: 24 })));
+    const response = await PUT(put(bodyOfScreen({ resposta_start_hour: 0, resposta_end_hour: 24 })));
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(db.knobs).toMatchObject({ resposta_start_hour: 0, resposta_end_hour: 24 });
   });
 
-  it("janela de resposta invertida é recusada com 422 e nada é gravado", async () => {
+  it("inverted response window is refused with 422 and nothing is written", async () => {
     authOk();
     const db = makeDb(null);
     const { PUT } = await import("@/app/api/v1/ai/pacing/route");
-    const res = await PUT(put(corpoDaTela({ resposta_start_hour: 22, resposta_end_hour: 7 })));
+    const response = await PUT(put(bodyOfScreen({ resposta_start_hour: 22, resposta_end_hour: 7 })));
 
-    // 22h-7h o motor lê como "nunca responde"; a tela tem de recusar na hora.
-    expect(res.status).toBe(422);
+
+    expect(response.status).toBe(422);
     expect(db.upserts).toHaveLength(0);
   });
 });
 
-describe("PUT /api/v1/ai/pacing — atraso humano (0499): mínimo acima do máximo é 422, não 500", () => {
-  it("mínimo sozinho acima do teto padrão (7500) é recusado, em vez de ignorado pelo clamp", async () => {
+describe("PUT /api/v1/ai/pacing — human delay (0499): minimum above maximum is 422, not 500", () => {
+  it("minimum alone above the default ceiling (7500) is declined rather than ignored by the clamp", async () => {
     authOk();
     const db = makeDb(null);
     const { PUT } = await import("@/app/api/v1/ai/pacing/route");
-    const res = await PUT(put(corpoDaTela({ atraso_minimo_ms: 9000 })));
+    const response = await PUT(put(bodyOfScreen({ atraso_minimo_ms: 9000 })));
 
-    expect(res.status).toBe(422);
+    expect(response.status).toBe(422);
     expect(db.upserts).toHaveLength(0);
   });
 
-  it("mínimo e máximo gravados invertidos são recusados antes do CHECK do banco", async () => {
+  it("inverted recorded minimum and maximum are refused before bank CHECK", async () => {
     authOk();
     const db = makeDb(null);
     const { PUT } = await import("@/app/api/v1/ai/pacing/route");
-    const res = await PUT(put(corpoDaTela({ atraso_minimo_ms: 5000, atraso_maximo_ms: 3000 })));
-    const corpo = await res.json();
+    const response = await PUT(put(bodyOfScreen({ atraso_minimo_ms: 5000, atraso_maximo_ms: 3000 })));
+    const body = await response.json();
 
-    expect(res.status).toBe(422);
-    expect(corpo.error.message).toContain("5000");
+    expect(response.status).toBe(422);
+    expect(body.error.message).toContain("5000");
     expect(db.upserts).toHaveLength(0);
   });
 
-  it("par coerente continua sendo gravado (a guarda não virou bloqueio)", async () => {
+  it("coherent pair continues to be recorded (the guard did not become a block)", async () => {
     authOk();
     const db = makeDb(null);
     const { PUT } = await import("@/app/api/v1/ai/pacing/route");
-    const res = await PUT(put(corpoDaTela({ atraso_minimo_ms: 3000, atraso_maximo_ms: 3000 })));
+    const response = await PUT(put(bodyOfScreen({ atraso_minimo_ms: 3000, atraso_maximo_ms: 3000 })));
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(db.knobs).toMatchObject({ atraso_minimo_ms: 3000, atraso_maximo_ms: 3000 });
   });
 });
 
-describe("A TELA e o texto que ela promete", () => {
-  it("o texto de ajuda não promete rejuvenescer um número cuja data já está salva", () => {
+describe("THE SCREEN and the text it promises", () => {
+  it("the help text does not promise to rejuvenate a number whose date is already saved", () => {
     const sheet = readFileSync(
       join(process.cwd(), "components/connections/AntiBanSheet.tsx"),
       "utf8",
@@ -318,7 +318,7 @@ describe("A TELA e o texto que ela promete", () => {
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

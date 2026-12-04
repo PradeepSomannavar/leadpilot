@@ -3,14 +3,14 @@ import { chromium } from "@playwright/test";
 
 import { BASE, carimbar, gotoBoard, login } from "./qa-helpers";
 
-interface Evento {
+interface Event {
   tipo: "join" | "leave";
   canal: string;
   visita: number;
 }
 
-function familia(canal: string): string {
-  return canal
+function family(channel: string): string {
+  return channel
     .replace(/::.*$/, "")
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i, "<id>");
 }
@@ -28,21 +28,21 @@ async function main(): Promise<void> {
     .then((c) => c.newPage());
   page.setDefaultTimeout(60_000);
 
-  const eventos: Evento[] = [];
-  let visita = 0;
+  const events: Event[] = [];
+  let visit = 0;
   page.on("websocket", (ws) => {
     if (!ws.url().includes("supabase")) return;
     ws.on("framesent", (f) => {
       const s = String(f.payload);
-      const canal = (s.match(/realtime:([^"]+)/) ?? [])[1];
-      if (!canal) return;
+      const channel = (s.match(/realtime:([^"]+)/) ?? [])[1];
+      if (!channel) return;
       if (/phx_join/.test(s)) {
-        eventos.push({ tipo: "join", canal, visita });
-        console.info(`    [v${visita}] JOIN  ${canal}`);
+        events.push({ tipo: "join", canal: channel, visita: visit });
+        console.info(`    [v${visit}] JOIN  ${channel}`);
       }
       if (/phx_leave/.test(s)) {
-        eventos.push({ tipo: "leave", canal, visita });
-        console.info(`    [v${visita}] LEAVE ${canal}`);
+        events.push({ tipo: "leave", canal: channel, visita: visit });
+        console.info(`    [v${visit}] LEAVE ${channel}`);
       }
     });
   });
@@ -51,32 +51,32 @@ async function main(): Promise<void> {
 
   const VISITAS = 4;
   for (let i = 1; i <= VISITAS; i++) {
-    visita = i;
-    // CLIQUE, não `goto`: navegação client-side preserva o contexto de JS, que é
-    // a única condição em que um canal órfão sobrevive para ser contado.
+    visit = i;
+
+
     await page.getByRole("link", { name: "Inbox", exact: true }).click();
     await page.waitForURL(/\/app\/inbox/, { timeout: 20_000 });
     await page.waitForTimeout(2500);
     await gotoBoard(page);
     await page.waitForTimeout(2500);
-    const j = eventos.filter((e) => e.visita === i && e.tipo === "join").length;
-    const l = eventos.filter((e) => e.visita === i && e.tipo === "leave").length;
+    const j = events.filter((e) => e.visita === i && e.tipo === "join").length;
+    const l = events.filter((e) => e.visita === i && e.tipo === "leave").length;
     console.info(`[visita ${i}] inbox → board · entradas=${j} saídas=${l}`);
   }
 
   await browser.close();
 
-  const entrou = new Set(eventos.filter((e) => e.tipo === "join").map((e) => e.canal));
-  const saiu = new Set(eventos.filter((e) => e.tipo === "leave").map((e) => e.canal));
-  const orfaos = [...entrou].filter((c) => !saiu.has(c));
+  const entered = new Set(events.filter((e) => e.tipo === "join").map((e) => e.canal));
+  const came = new Set(events.filter((e) => e.tipo === "leave").map((e) => e.canal));
+  const orfaos = [...entered].filter((c) => !came.has(c));
 
   console.info(`\n=== ${VISITAS} visitas à tela, navegando por clique ===`);
-  const porFamilia = new Map<string, number>();
-  for (const c of entrou) porFamilia.set(familia(c), (porFamilia.get(familia(c)) ?? 0) + 1);
-  for (const [f, n] of [...porFamilia.entries()].sort()) {
+  const byFamily = new Map<string, number>();
+  for (const c of entered) byFamily.set(family(c), (byFamily.get(family(c)) ?? 0) + 1);
+  for (const [f, n] of [...byFamily.entries()].sort()) {
     console.info(`  ${f.padEnd(22)} ${n} tópico(s) distinto(s) assinado(s) em ${VISITAS} visitas`);
   }
-  console.info(`  tópicos que entraram: ${entrou.size} · que saíram: ${saiu.size}`);
+  console.info(`  tópicos que entraram: ${entered.size} · que saíram: ${came.size}`);
 
   const vazando = orfaos.map((c) => `${c} entrou e NUNCA saiu`);
   console.info(
@@ -86,7 +86,7 @@ async function main(): Promise<void> {
         `    Canal órfão só incomoda quando acumula, e é por isso que teste curto nunca pega.`,
   );
   console.info(
-    `\n[nota] ${eventos.length} quadros de entrada/saída observados no total. A navegação foi por ` +
+    `\n[nota] ${events.length} quadros de entrada/saída observados no total. A navegação foi por ` +
       `CLIQUE: com "goto" a página recarrega, os canais morrem junto e a sonda diria "não vaza" ` +
       `sobre uma tela que vaza em todo uso real.`,
   );

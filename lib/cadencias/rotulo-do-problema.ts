@@ -1,6 +1,6 @@
-/** Só traduz o vocabulário do validador, nunca texto digitado no e-mail. */
-export function traduzirProblemaDoPasso(problema: string, t: (texto: string) => string): string {
-  switch (problema) {
+
+export function traduzirProblemaDoPasso(problem: string, t: (text: string) => string): string {
+  switch (problem) {
     case "Remove the unavailable variables before activating.": return t("Remove the unavailable variables before activating.");
     case "Enter the email subject.": return t("Enter the email subject.");
     case "Write the email body.": return t("Write the email body.");
@@ -8,6 +8,6 @@ export function traduzirProblemaDoPasso(problema: string, t: (texto: string) => 
     case "Write the WhatsApp message.": return t("Write the WhatsApp message.");
     case "Give the task a title.": return t("Give the task a title.");
     case "The branch needs at least one step on one of the sides.": return t("The branch needs at least one step on one of the sides.");
-    default: return problema;
+    default: return problem;
   }
 }

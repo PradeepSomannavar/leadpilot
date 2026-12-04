@@ -10,8 +10,8 @@ import {
 import { IDS_DE_PROVEDOR, PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
 
 describe("montarRequisicaoDeProva", () => {
-  it("sabe cobrar TODOS os provedores que a lista oferece", () => {
-    const semProva = IDS_DE_PROVEDOR.filter(
+  it("can bill ALL providers offered by the list", () => {
+    const withoutProof = IDS_DE_PROVEDOR.filter(
       (id) =>
         id !== PROVEDOR_POR_ASSINATURA &&
         montarRequisicaoDeProva(
@@ -21,14 +21,14 @@ describe("montarRequisicaoDeProva", () => {
           id === "custom" ? "https://gw.exemplo/v1" : undefined,
         ) === null,
     );
-    expect(semProva).toEqual([]);
+    expect(withoutProof).toEqual([]);
   });
 
-  it("é uma GERAÇÃO, não uma listagem — é o que o provedor cobra", () => {
-    // O ponto do arquivo inteiro: listar modelos passa com saldo zero.
+  it("requests GENERATION, not listing: the operation providers charge for", () => {
+
     for (const id of IDS_DE_PROVEDOR) {
-      // A assinatura não nasceu de chave: não há nada para cobrar no ato de
-      // conectá-la — o código trocado por tokens já foi a prova dela.
+
+
       if (id === PROVEDOR_POR_ASSINATURA) continue;
       const req = montarRequisicaoDeProva(
         id,
@@ -41,87 +41,87 @@ describe("montarRequisicaoDeProva", () => {
     }
   });
 
-  it("pede o mínimo possível — o objetivo é atravessar a cobrança, não gerar texto", () => {
+  it("requests the minimum: crosses billing, not text generation", () => {
     const anthropic = montarRequisicaoDeProva("anthropic", "k", "m");
     expect(anthropic!.body).toMatchObject({ max_tokens: 1 });
   });
 
-  it("OpenAI usa max_completion_tokens — max_tokens é recusado pelos modelos de raciocínio (o1/o3/gpt-5)", () => {
+  it("OpenAI uses max_completion_tokens: reasoning models (o1/o3/gpt-5) reject max_tokens", () => {
     const openai = montarRequisicaoDeProva("openai", "k", "gpt-5.6-terra");
     expect(openai!.body).toMatchObject({ max_completion_tokens: 1 });
     expect(openai!.body).not.toHaveProperty("max_tokens");
   });
 
-  it("provedor desconhecido não recebe 'ok' por omissão", () => {
+  it("unknown provider does not receive 'ok' by omission", () => {
     expect(montarRequisicaoDeProva("inventado", "k", "m")).toBeNull();
   });
 });
 
 describe("classificarResposta", () => {
-  it("200 é a única forma de passar", () => {
+  it("200 is the only passing response", () => {
     expect(classificarResposta(200, "{}")).toEqual({ ok: true });
   });
 
-  it("saldo/limite tem balde próprio — é o caso que o selo 'Validada' escondia", () => {
+  it("balance/limit has its own bucket: the case hidden by the 'Validada' badge", () => {
     const r = classificarResposta(429, '{"error":{"message":"insufficient_quota"}}');
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.codigo).toBe("limite_ou_saldo");
   });
 
-  it("chave recusada não se confunde com falta de saldo", () => {
-    // São conselhos opostos: uma manda trocar a chave, a outra manda por
-    // crédito na conta. Trocar os dois faz o operador mexer no que está certo.
+  it("rejected key is distinct from insufficient balance", () => {
+
+
     const r = classificarResposta(401, "invalid api key");
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.codigo).toBe("credencial_recusada");
   });
 
-  it("provedor fora do ar não vira culpa da chave", () => {
+  it("offline provider is not blamed on the key", () => {
     const r = classificarResposta(503, "service unavailable");
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.codigo).toBe("provedor_indisponivel");
   });
 
-  it("modelo inexistente é diagnóstico próprio", () => {
+  it("nonexistent model has its own diagnosis", () => {
     const r = classificarResposta(404, "model not found");
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.codigo).toBe("modelo_inexistente");
   });
 
-  it("o 400 de teto de saída é a prova PASSANDO: a chave foi aceita e o modelo gerou", () => {
-    const teto = JSON.stringify({ error: { message: `Could not finish the message because ${LIMITE_DE_SAIDA_ATINGIDO}. Please try again with higher max_tokens.`, type: "invalid_request_error", param: null, code: null } });
-    expect(classificarResposta(400, teto)).toEqual({ ok: true });
+  it("output-cap 400 PASSES: key accepted and model generated", () => {
+    const limit = JSON.stringify({ error: { message: `Could not finish the message because ${LIMITE_DE_SAIDA_ATINGIDO}. Please try again with higher max_tokens.`, type: "invalid_request_error", param: null, code: null } });
+    expect(classificarResposta(400, limit)).toEqual({ ok: true });
   });
 
-  it("e é SÓ esse 400 — o resto continua falha, com o balde certo", () => {
-    for (const [nome, status, corpo, esperado] of [
+  it("ONLY that 400 passes: others remain failures in the right bucket", () => {
+    for (const [name, status, body, expected] of [
       ["400 outro motivo", 400, '{"error":{"message":"Unsupported parameter: \'temperature\' is not supported with this model."}}', "erro_desconhecido"],
       ["400 quase a frase", 400, '{"error":{"message":"Unsupported parameter: max_tokens is not supported with this model."}}', "erro_desconhecido"],
       ["401 chave inválida", 401, '{"error":{"message":"Incorrect API key provided"}}', "credencial_recusada"],
       ["429 sem saldo", 429, '{"error":{"message":"insufficient_quota"}}', "limite_ou_saldo"],
     ] as const) {
-      const r = classificarResposta(status, corpo);
-      expect(r.ok, nome).toBe(false);
-      if (!r.ok) expect(r.codigo, nome).toBe(esperado);
+      const r = classificarResposta(status, body);
+      expect(r.ok, name).toBe(false);
+      if (!r.ok) expect(r.codigo, name).toBe(expected);
     }
   });
 });
 
 describe("explicacaoParaQuemInstala", () => {
-  it("usa frases em inglês, sem jargão nem o corpo do provedor", () => {
-    const frases = [...Object.values(EXPLICACAO_POR_BALDE), explicacaoParaQuemInstala("balde_novo")];
-    expect(frases).toHaveLength(5);
-    expect(frases.every((frase) => /AI provider/i.test(frase))).toBe(true);
-    expect(frases.filter((frase) => /[{}\[\]"]|max_tokens|invalid_request_error/.test(frase))).toEqual([]);
-    expect(frases.filter((frase) =>
-      /\b(400|401|402|403|429|5\d\d|HTTP|status|timeout|token|prompt|API|JSON)\b/i.test(frase),
+  it("uses English messages without jargon or provider body", () => {
+    const phrases = [...Object.values(EXPLICACAO_POR_BALDE), explicacaoParaQuemInstala("balde_novo")];
+    expect(phrases).toHaveLength(5);
+    expect(phrases.every((phrase) => /AI provider/i.test(phrase))).toBe(true);
+    expect(phrases.filter((phrase) => /[{}\[\]"]|max_tokens|invalid_request_error/.test(phrase))).toEqual([]);
+    expect(phrases.filter((phrase) =>
+      /\b(400|401|402|403|429|5\d\d|HTTP|status|timeout|token|prompt|API|JSON)\b/i.test(phrase),
     )).toEqual([]);
     expect(explicacaoParaQuemInstala("limite_ou_saldo")).not.toBe(explicacaoParaQuemInstala("credencial_recusada"));
   });
 });
 
 describe("provarSaldo", () => {
-  it("faz UMA chamada e devolve ok quando o provedor aceita", async () => {
+  it("makes ONE call and returns ok when provider accepts", async () => {
     const fetchImpl = vi.fn(async () => new Response("{}", { status: 200 }));
     const r = await provarSaldo("anthropic", "sk-x", "claude-sonnet-5", {
       fetchImpl: fetchImpl as unknown as typeof fetch,
@@ -130,9 +130,9 @@ describe("provarSaldo", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it("erro de rede não é chave ruim", async () => {
-    // Dizer "credencial recusada" aqui mandaria o operador trocar uma chave
-    // que está certa, enquanto o problema é o servidor não alcançar a internet.
+  it("network error is not a bad key", async () => {
+
+
     const fetchImpl = vi.fn(async () => {
       throw new Error("fetch failed");
     });
@@ -143,7 +143,7 @@ describe("provarSaldo", () => {
     if (!r.ok) expect(r.codigo).toBe("provedor_indisponivel");
   });
 
-  it("não engole o corpo do erro: a causa chega a quem vai consertar", async () => {
+  it("does not swallow error body: cause reaches whoever will fix it", async () => {
     const fetchImpl = vi.fn(
       async () => new Response('{"error":{"message":"insufficient_quota"}}', { status: 402 }),
     );

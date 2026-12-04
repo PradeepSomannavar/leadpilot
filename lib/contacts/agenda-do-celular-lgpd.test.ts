@@ -7,14 +7,12 @@ import { sincronizarAgendaDoCelular, type AgendaDeps } from "./agenda-do-celular
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
-/** O número como a agenda do aparelho costuma entregar: sem o nono dígito. */
-const TELEFONE_DA_AGENDA = "+553188887777";
-/** O mesmo número na forma canônica do CRM — é a que a pergunta do lote devolve. */
-const TELEFONE_CANONICO = canonicalPhoneBR(TELEFONE_DA_AGENDA);
+const PHONE_OF_CALENDAR = "+553188887777";
+const PHONE_CANONICAL = canonicalPhoneBR(PHONE_OF_CALENDAR);
 
-function contatoDaAgenda(): ContatoDoAparelho {
+function contactOfCalendar(): ContatoDoAparelho {
   return {
-    id: `${TELEFONE_DA_AGENDA.slice(1)}@c.us`,
+    id: `${PHONE_OF_CALENDAR.slice(1)}@c.us`,
     name: "Ana Souza",
     pushname: null,
     isMyContact: true,
@@ -23,23 +21,20 @@ function contatoDaAgenda(): ContatoDoAparelho {
   };
 }
 
-function depsDaAgenda(opcoes: { apagados?: string[]; erroDaPergunta?: string } = {}) {
+function depsOfCalendar(options: { apagados?: string[]; erroDaPergunta?: string } = {}) {
   const upserts: Array<{ telefone: string }> = [];
   const audits: Array<{ metadata?: Record<string, unknown> }> = [];
   const deps = {
-    // A agenda entrega UMA pessoa — a que pediu anonimização.
-    listarPagina: async () => [contatoDaAgenda()],
-    // A ficha anonimizada não tem mais telefone: a pré-leitura não acha nada.
+    listarPagina: async () => [contactOfCalendar()],
     telefonesExistentes: async () => new Set<string>(),
-    upsertContato: async ({ telefone }: { telefone: string }) => {
-      upserts.push({ telefone });
+    upsertContato: async ({ telefone: phone }: { telefone: string }) => {
+      upserts.push({ telefone: phone });
       return `contato-${upserts.length}`;
     },
-    // A pergunta LGPD em lote — a MESMA das duas portas.
     titularesApagados: async () =>
-      opcoes.erroDaPergunta
-        ? { apagados: new Set<string>(), erro: opcoes.erroDaPergunta }
-        : { apagados: new Set((opcoes.apagados ?? []).map(canonicalPhoneBR)) },
+      options.erroDaPergunta
+        ? { apagados: new Set<string>(), erro: options.erroDaPergunta }
+        : { apagados: new Set((options.apagados ?? []).map(canonicalPhoneBR)) },
     emitirContatoCriado: async () => undefined,
     marcarOrigem: async () => undefined,
     gravarNomeDaAgenda: async () => undefined,
@@ -50,7 +45,7 @@ function depsDaAgenda(opcoes: { apagados?: string[]; erroDaPergunta?: string } =
   return { deps, upserts, audits };
 }
 
-async function sincronizar(deps: AgendaDeps) {
+async function sync(deps: AgendaDeps) {
   return sincronizarAgendaDoCelular(deps, {
     organizationId: ORG,
     session: "s1",
@@ -59,43 +54,41 @@ async function sincronizar(deps: AgendaDeps) {
   });
 }
 
-describe("agenda do celular e o titular apagado a pedido", () => {
-  it("titular apagado: não cria ficha e conta como ignorado", async () => {
-    const { deps, upserts, audits } = depsDaAgenda({ apagados: [TELEFONE_CANONICO] });
+describe("Mobile address book and a holder erased by request", () => {
+  it("An erased holder creates no record and counts as ignored", async () => {
+    const { deps, upserts, audits } = depsOfCalendar({ apagados: [PHONE_CANONICAL] });
 
-    const resumo = await sincronizar(deps);
+    const summary = await sync(deps);
 
     expect(upserts).toEqual([]);
-    expect(resumo.importados).toBe(0);
-    expect(resumo.ignorados).toBe(1);
-    expect(resumo.erros).toBe(0);
-    // O resumo auditado é o que a tela mostra: nada foi criado.
+    expect(summary.importados).toBe(0);
+    expect(summary.ignorados).toBe(1);
+    expect(summary.erros).toBe(0);
     expect(audits.at(-1)?.metadata).toMatchObject({ importados: 0, ignorados: 1 });
   });
 
-  it("a marca casa com as duas grafias do número", async () => {
-    // O lote devolve sempre a forma canônica; a agenda pode entregar a outra.
-    const { deps, upserts } = depsDaAgenda({ apagados: [TELEFONE_CANONICO] });
+  it("The marker matches both number spellings", async () => {
+    const { deps, upserts } = depsOfCalendar({ apagados: [PHONE_CANONICAL] });
 
-    await sincronizar(deps);
+    await sync(deps);
 
     expect(upserts).toEqual([]);
   });
 
-  it("a pergunta falha: falha fechada — nada é criado", async () => {
-    const { deps, upserts } = depsDaAgenda({ erroDaPergunta: "rpc indisponível" });
+  it("Failed lookup fails closed and creates nothing", async () => {
+    const { deps, upserts } = depsOfCalendar({ erroDaPergunta: "rpc indisponível" });
 
-    await expect(sincronizar(deps)).rejects.toThrow(/titular_apagado/);
+    await expect(sync(deps)).rejects.toThrow(/titular_apagado/);
     expect(upserts).toEqual([]);
   });
 
-  it("controle: titular não apagado segue o fluxo e cria a ficha", async () => {
-    const { deps, upserts } = depsDaAgenda({ apagados: [] });
+  it("Control: a nonerased holder follows normal record creation", async () => {
+    const { deps, upserts } = depsOfCalendar({ apagados: [] });
 
-    const resumo = await sincronizar(deps);
+    const summaryLocal = await sync(deps);
 
-    expect(upserts).toEqual([{ telefone: TELEFONE_DA_AGENDA }]);
-    expect(resumo.importados).toBe(1);
-    expect(resumo.ignorados).toBe(0);
+    expect(upserts).toEqual([{ telefone: PHONE_OF_CALENDAR }]);
+    expect(summaryLocal.importados).toBe(1);
+    expect(summaryLocal.ignorados).toBe(0);
   });
 });

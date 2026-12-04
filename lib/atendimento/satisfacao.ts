@@ -5,18 +5,15 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { idiomaDoTexto } from "@/lib/i18n/idiomas";
 import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
 
-/** A PESQUISA DE SATISFAÇÃO DO ENCERRAMENTO (#4023). */
 
-/** Janela padrão para o cliente responder. Uma volta por dia é o teto barato. */
+
+
 export const JANELA_DA_NOTA_HORAS = 24;
 
-/** Teto da janela por organização: acima disso o pedido deixaria de ser pesquisa. */
+
 export const JANELA_MAXIMA_HORAS = 168;
 
-/**
- * O texto que o cliente lê. Curto de propósito: a resposta procurada é um
- * dígito, e pergunta longa convida a resposta em texto livre que o leitor de …
- */
+
 export const TEXTO_DA_PERGUNTA_PADRAO =
   "From 1 to 5, how would you rate this support? Reply with just the number.";
 
@@ -26,39 +23,39 @@ export interface OpcaoDaSatisfacao {
   pergunta: string;
 }
 
-/** Lê a opção da organização em `organizations.settings.satisfacao`. */
+
 export function lerOpcaoDaSatisfacao(settings: unknown): OpcaoDaSatisfacao {
-  const raiz = (settings ?? {}) as Record<string, unknown>;
-  const bloco = (raiz.satisfacao ?? null) as Record<string, unknown> | null;
-  const janela = Number(bloco?.janela_horas);
-  const pergunta = typeof bloco?.pergunta === "string" ? bloco.pergunta.trim() : "";
+  const root = (settings ?? {}) as Record<string, unknown>;
+  const block = (root.satisfacao ?? null) as Record<string, unknown> | null;
+  const window = Number(block?.janela_horas);
+  const question = typeof block?.pergunta === "string" ? block.pergunta.trim() : "";
   return {
-    ligado: bloco?.ligado === true,
+    ligado: block?.ligado === true,
     janela_horas:
-      Number.isFinite(janela) && janela >= 1 && janela <= JANELA_MAXIMA_HORAS
-        ? Math.round(janela)
+      Number.isFinite(window) && window >= 1 && window <= JANELA_MAXIMA_HORAS
+        ? Math.round(window)
         : JANELA_DA_NOTA_HORAS,
-    pergunta: pergunta || TEXTO_DA_PERGUNTA_PADRAO,
+    pergunta: question || TEXTO_DA_PERGUNTA_PADRAO,
   };
 }
 
-/** A NOTA que a resposta carrega, ou `null` quando a mensagem não é uma nota. */
-export function lerNotaDaResposta(texto: string | null | undefined): number | null {
-  if (typeof texto !== "string") return null;
-  const limpo = texto
+
+export function lerNotaDaResposta(text: string | null | undefined): number | null {
+  if (typeof text !== "string") return null;
+  const cleaned = text
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{2705}\u{274C}]/gu, " ")
     .replace(/^(?:nota|minha nota(?: e| é)?)\s*[:\-]?\s*/iu, "")
     .trim();
-  const casou = /^([1-5])(?:[.,!;:)\]]|\s*(?:de\s*)?5)?$/.exec(limpo.replace(/["'”’]/g, "").trim());
-  if (!casou) return null;
-  return Number(casou[1]);
+  const matched = /^([1-5])(?:[.,!;:)\]]|\s*(?:de\s*)?5)?$/.exec(cleaned.replace(/["'”’]/g, "").trim());
+  if (!matched) return null;
+  return Number(matched[1]);
 }
 
-/** Uma resposta que chega DEPOIS da janela não vira nota — o pedido já venceu. */
-function venceu(expiraEm: string | null | undefined, quando: Date): boolean {
-  if (!expiraEm) return false;
-  const limite = new Date(expiraEm).getTime();
-  return Number.isFinite(limite) && quando.getTime() > limite;
+
+function expired(expiresAt: string | null | undefined, when: Date): boolean {
+  if (!expiresAt) return false;
+  const limit = new Date(expiresAt).getTime();
+  return Number.isFinite(limit) && when.getTime() > limit;
 }
 
 export type DesfechoDoPedido =
@@ -77,150 +74,144 @@ export type DesfechoDoPedido =
         | "erro";
     };
 
-interface LinhaDaOrganizacao {
+interface OrganizationRow {
   settings?: unknown;
   locale?: string | null;
 }
 
-/**
- * Pergunta UMA vez, ao encerrar. Nunca lança: fechar aconteceu antes e não pode
- * ser desfeito por causa da pesquisa.
- */
+
 export async function pedirSatisfacaoAoEncerrar(
   admin: SupabaseClient,
-  entrada: {
+  input: {
     organizationId: string;
     conversationId: string;
     contactId: string | null;
-    /** O número da conversa: é dele a janela de envio. */
+
     channelSessionId?: string | null;
     settings?: unknown;
     agora?: Date;
   },
 ): Promise<DesfechoDoPedido> {
-  let pedidoId: string | undefined;
+  let requestId: string | undefined;
   try {
-    let settings = entrada.settings;
+    let settings = input.settings;
     let locale: string | null = null;
     if (settings === undefined) {
       const { data } = await admin
         .from("organizations")
         .select("settings, locale")
-        .eq("id", entrada.organizationId)
+        .eq("id", input.organizationId)
         .maybeSingle();
-      settings = (data as LinhaDaOrganizacao | null)?.settings;
-      locale = (data as LinhaDaOrganizacao | null)?.locale ?? null;
+      settings = (data as OrganizationRow | null)?.settings;
+      locale = (data as OrganizationRow | null)?.locale ?? null;
     }
-    const opcao = lerOpcaoDaSatisfacao(settings);
-    if (!opcao.ligado) return { pedida: false, motivo: "desligada" };
-    if (!entrada.contactId) return { pedida: false, motivo: "sem_contato" };
+    const option = lerOpcaoDaSatisfacao(settings);
+    if (!option.ligado) return { pedida: false, motivo: "desligada" };
+    if (!input.contactId) return { pedida: false, motivo: "sem_contato" };
 
-    // Os portões de qualquer envio ao cliente, ANTES de o pedido nascer: um
-    // pedido sem pergunta ficaria aberto à espera de um número.
-    const { data: contato } = await admin
+
+
+    const { data: contact } = await admin
       .from("contacts")
       .select("is_blocked, is_personal")
-      .eq("organization_id", entrada.organizationId)
-      .eq("id", entrada.contactId)
+      .eq("organization_id", input.organizationId)
+      .eq("id", input.contactId)
       .maybeSingle();
-    const linhaDoContato = contato as { is_blocked?: boolean; is_personal?: boolean } | null;
-    if (!linhaDoContato) return { pedida: false, motivo: "sem_contato" };
-    if (linhaDoContato.is_blocked === true) return { pedida: false, motivo: "contato_bloqueado" };
-    if (linhaDoContato.is_personal === true) return { pedida: false, motivo: "contato_pessoal" };
+    const contactRow = contact as { is_blocked?: boolean; is_personal?: boolean } | null;
+    if (!contactRow) return { pedida: false, motivo: "sem_contato" };
+    if (contactRow.is_blocked === true) return { pedida: false, motivo: "contato_bloqueado" };
+    if (contactRow.is_personal === true) return { pedida: false, motivo: "contato_pessoal" };
 
-    const agora = entrada.agora ?? new Date();
+    const now = input.agora ?? new Date();
     if (
-      entrada.channelSessionId &&
-      (await adiarAteAJanelaAbrir(admin, entrada.organizationId, entrada.channelSessionId, agora)) !== null
+      input.channelSessionId &&
+      (await adiarAteAJanelaAbrir(admin, input.organizationId, input.channelSessionId, now)) !== null
     ) {
       return { pedida: false, motivo: "fora_da_janela" };
     }
-    const expira = new Date(agora.getTime() + opcao.janela_horas * 60 * 60 * 1000);
+    const expires = new Date(now.getTime() + option.janela_horas * 60 * 60 * 1000);
 
-    // O PEDIDO NASCE ANTES DO ENVIO. Se o envio falhar, existe um pedido que
-    // pode ser fechado;
-    const { data: criado, error: erroDoPedido } = await admin
+
+
+    const { data: createdValue, error: requestError } = await admin
       .from("satisfacao_do_atendimento")
       .insert({
-        organization_id: entrada.organizationId,
-        conversation_id: entrada.conversationId,
-        contact_id: entrada.contactId,
+        organization_id: input.organizationId,
+        conversation_id: input.conversationId,
+        contact_id: input.contactId,
         status: "aguardando",
-        perguntado_em: agora.toISOString(),
-        expira_em: expira.toISOString(),
+        perguntado_em: now.toISOString(),
+        expira_em: expires.toISOString(),
       })
       .select("id")
       .maybeSingle();
 
-    if (erroDoPedido) {
-      // 23505 = o índice parcial: já há pedido aberto nesta conversa.
-      if (erroDoPedido.code === "23505") return { pedida: false, motivo: "ja_pedida" };
+    if (requestError) {
+
+      if (requestError.code === "23505") return { pedida: false, motivo: "ja_pedida" };
       return { pedida: false, motivo: "erro" };
     }
-    pedidoId = (criado as { id?: string } | null)?.id;
-    if (!pedidoId) return { pedida: false, motivo: "erro" };
-    // A pergunta padrão sai no idioma da organização; a escrita pela empresa
-    // sai como foi escrita.
-    const pergunta =
-      opcao.pergunta === TEXTO_DA_PERGUNTA_PADRAO
+    requestId = (createdValue as { id?: string } | null)?.id;
+    if (!requestId) return { pedida: false, motivo: "erro" };
+
+
+    const question =
+      option.pergunta === TEXTO_DA_PERGUNTA_PADRAO
         ? traduzir(TEXTO_DA_PERGUNTA_PADRAO, idiomaDoTexto(locale))
-        : opcao.pergunta;
+        : option.pergunta;
 
     const { sendMessageHandler } = await import("@/app/api/v1/messages/_handler");
-    const mensagem = await sendMessageHandler(
+    const message = await sendMessageHandler(
       admin,
       {
-        organization_id: entrada.organizationId,
+        organization_id: input.organizationId,
         actor: { type: "ai_agent", id: "pesquisa-de-satisfacao", role: "agent" },
-        requestId: `satisfacao-${entrada.conversationId}`,
+        requestId: `satisfacao-${input.conversationId}`,
       },
       {
-        conversation_id: entrada.conversationId,
+        conversation_id: input.conversationId,
         type: "text",
-        body: pergunta,
-        metadata: { pesquisa_de_satisfacao: true, pedido_id: pedidoId },
+        body: question,
+        metadata: { pesquisa_de_satisfacao: true, pedido_id: requestId },
       },
     );
 
-    // `queued` é canal fora do ar: a mensagem pode nunca sair. Fechar o pedido
-    // como `sem_nota` é a verdade disponível — não há pergunta para responder.
-    if (mensagem.status !== "sent" && mensagem.status !== "queued") {
-      await fecharSemNota(admin, entrada.organizationId, pedidoId);
+
+
+    if (message.status !== "sent" && message.status !== "queued") {
+      await closeWithoutScore(admin, input.organizationId, requestId);
       return { pedida: false, motivo: "falha_ao_enviar" };
     }
-    return { pedida: true, pedidoId };
-  } catch (erro) {
-    // Encerramento não é desfeito por pesquisa. Quem investiga acha pelo log do
-    // chamador; aqui a resposta é "não perguntei".
-    if (pedidoId) {
+    return { pedida: true, pedidoId: requestId };
+  } catch (error) {
+
+
+    if (requestId) {
       try {
-        await fecharSemNota(admin, entrada.organizationId, pedidoId);
+        await closeWithoutScore(admin, input.organizationId, requestId);
       } catch {
         // O banco caiu entre o envio e o fechamento: o desfecho continua "não
         // perguntei", e a varredura de vencidos fecha o pedido no fim da janela.
       }
     }
-    if (erro instanceof OrgNaoOperanteError) return { pedida: false, motivo: "org_parada" };
+    if (error instanceof OrgNaoOperanteError) return { pedida: false, motivo: "org_parada" };
     return { pedida: false, motivo: "erro" };
   }
 }
 
-async function fecharSemNota(admin: SupabaseClient, organizationId: string, pedidoId: string): Promise<void> {
+async function closeWithoutScore(admin: SupabaseClient, organizationId: string, requestId: string): Promise<void> {
   await admin
     .from("satisfacao_do_atendimento")
     .update({ status: "sem_nota" })
-    .eq("id", pedidoId)
+    .eq("id", requestId)
     .eq("organization_id", organizationId)
     .eq("status", "aguardando");
 }
 
-/**
- * A resposta do cliente pela entrada NORMAL do WhatsApp (o mesmo webhook, a
- * mesma mensagem que já está em `messages`) vira a nota do pedido aberto.
- */
+
 export async function capturarRespostaDeSatisfacao(
   admin: SupabaseClient,
-  entrada: {
+  input: {
     organizationId: string;
     conversationId: string;
     texto: string | null | undefined;
@@ -233,73 +224,73 @@ export async function capturarRespostaDeSatisfacao(
   pedidoId?: string;
   motivo?: "sem_pedido" | "nao_e_nota" | "vencida" | "conversa_seguiu";
 }> {
-  const nota = lerNotaDaResposta(entrada.texto);
-  if (nota === null) return { capturada: false, motivo: "nao_e_nota" };
+  const score = lerNotaDaResposta(input.texto);
+  if (score === null) return { capturada: false, motivo: "nao_e_nota" };
 
   try {
-    const { data: pedido } = await admin
+    const { data: request } = await admin
       .from("satisfacao_do_atendimento")
       .select("id, expira_em, perguntado_em")
-      .eq("organization_id", entrada.organizationId)
-      .eq("conversation_id", entrada.conversationId)
+      .eq("organization_id", input.organizationId)
+      .eq("conversation_id", input.conversationId)
       .eq("status", "aguardando")
       .maybeSingle();
-    const linha = pedido as { id?: string; expira_em?: string; perguntado_em?: string } | null;
-    if (!linha?.id) return { capturada: false, motivo: "sem_pedido" };
+    const row = request as { id?: string; expira_em?: string; perguntado_em?: string } | null;
+    if (!row?.id) return { capturada: false, motivo: "sem_pedido" };
 
-    const quando = entrada.enviadaEm ?? new Date();
-    if (venceu(linha.expira_em, quando)) {
+    const when = input.enviadaEm ?? new Date();
+    if (expired(row.expira_em, when)) {
       await admin
         .from("satisfacao_do_atendimento")
         .update({ status: "sem_nota" })
-        .eq("id", linha.id)
+        .eq("id", row.id)
         .eq("status", "aguardando");
       return { capturada: false, motivo: "vencida" };
     }
 
-    // A conversa ainda espera a nota? Se, desde a pergunta, saiu QUALQUER outra
-    // mensagem ao cliente (a equipe reabriu, a IA mandou um menu), o número é …
-    const { data: enviadasDepois, error: erroDasEnviadas } = await admin
+
+
+    const { data: sentAfter, error: sentMessagesError } = await admin
       .from("messages")
       .select("id, metadata")
-      .eq("organization_id", entrada.organizationId)
-      .eq("conversation_id", entrada.conversationId)
+      .eq("organization_id", input.organizationId)
+      .eq("conversation_id", input.conversationId)
       .eq("direction", "outbound")
-      .gt("sent_at", linha.perguntado_em ?? "1970-01-01T00:00:00.000Z")
+      .gt("sent_at", row.perguntado_em ?? "1970-01-01T00:00:00.000Z")
       .limit(5);
-    // Sem saber se a conversa seguiu, o número NÃO vira nota: engolir uma
-    // resposta de menu é pior do que perder uma nota.
-    if (erroDasEnviadas) return { capturada: false, motivo: "sem_pedido" };
-    const outras = ((enviadasDepois ?? []) as Array<{ metadata?: Record<string, unknown> | null }>).filter(
+
+
+    if (sentMessagesError) return { capturada: false, motivo: "sem_pedido" };
+    const otherItems = ((sentAfter ?? []) as Array<{ metadata?: Record<string, unknown> | null }>).filter(
       (m) => m.metadata?.pesquisa_de_satisfacao !== true,
     );
-    if (outras.length > 0) {
-      await fecharSemNota(admin, entrada.organizationId, linha.id);
+    if (otherItems.length > 0) {
+      await closeWithoutScore(admin, input.organizationId, row.id);
       return { capturada: false, motivo: "conversa_seguiu" };
     }
 
-    // O `eq("status","aguardando")` é o CAS: duas mensagens "5" quase
-    // simultâneas não gravam duas notas, e a segunda não sobrescreve a primeira.
-    const { data: gravado } = await admin
+
+
+    const { data: recorded } = await admin
       .from("satisfacao_do_atendimento")
       .update({
         status: "respondida",
-        nota,
-        respondido_em: quando.toISOString(),
-        mensagem_da_resposta_id: entrada.messageId ?? null,
+        nota: score,
+        respondido_em: when.toISOString(),
+        mensagem_da_resposta_id: input.messageId ?? null,
       })
-      .eq("id", linha.id)
+      .eq("id", row.id)
       .eq("status", "aguardando")
       .select("id")
       .maybeSingle();
-    if (!gravado) return { capturada: false, motivo: "sem_pedido" };
-    return { capturada: true, nota, pedidoId: linha.id };
+    if (!recorded) return { capturada: false, motivo: "sem_pedido" };
+    return { capturada: true, nota: score, pedidoId: row.id };
   } catch {
     return { capturada: false, motivo: "nao_e_nota" };
   }
 }
 
-/** Fecha os pedidos vencidos da organização. Devolve quantos viraram `sem_nota`. */
+
 export async function fecharPedidosVencidos(
   admin: SupabaseClient,
   organizationId: string,
@@ -327,28 +318,28 @@ export interface ResumoDaSatisfacao {
  */
 export async function resumoDaSatisfacao(
   admin: SupabaseClient,
-  entrada: { organizationId: string; de?: string | null; ate?: string | null },
+  input: { organizationId: string; de?: string | null; ate?: string | null },
 ): Promise<ResumoDaSatisfacao> {
   const { data, error } = await admin.rpc("fn_satisfacao_resumo", {
-    p_org: entrada.organizationId,
-    p_de: entrada.de ?? null,
-    p_ate: entrada.ate ?? null,
+    p_org: input.organizationId,
+    p_de: input.de ?? null,
+    p_ate: input.ate ?? null,
   });
   if (error) throw new Error(error.message);
-  const bruto = (data ?? {}) as Record<string, unknown>;
-  const numero = (chave: string): number => {
-    const valor = Number(bruto[chave]);
-    return Number.isFinite(valor) ? valor : 0;
+  const raw = (data ?? {}) as Record<string, unknown>;
+  const number = (key: string): number => {
+    const value = Number(raw[key]);
+    return Number.isFinite(value) ? value : 0;
   };
-  const media = bruto.media === null || bruto.media === undefined ? null : Number(bruto.media);
+  const media = raw.media === null || raw.media === undefined ? null : Number(raw.media);
   return {
-    // Sem nota, a média é `null` — nunca 0. "Não medido" e "nota zero" são
-    // coisas diferentes, e a tela mostra "—" para a primeira.
+
+
     media: media !== null && Number.isFinite(media) ? media : null,
-    respostas: numero("respostas"),
-    pedidos: numero("pedidos"),
-    sem_nota: numero("sem_nota"),
-    aguardando: numero("aguardando"),
-    notas: (bruto.notas ?? {}) as Record<string, number>,
+    respostas: number("respostas"),
+    pedidos: number("pedidos"),
+    sem_nota: number("sem_nota"),
+    aguardando: number("aguardando"),
+    notas: (raw.notas ?? {}) as Record<string, number>,
   };
 }

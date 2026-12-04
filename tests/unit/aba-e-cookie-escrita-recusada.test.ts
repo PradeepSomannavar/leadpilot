@@ -25,9 +25,9 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("sonner", () => ({ toast: { warning: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
-/** Duas organizações do MESMO usuário — só o cookie muda de uma para a outra. */
-const ORG_DA_ABA = "org-A";
-const ORG_DO_COOKIE = "org-B";
+
+const ORG_OF_TAB = "org-A";
+const ORG_OF_COOKIE = "org-B";
 
 const user = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -38,31 +38,31 @@ const user = {
   platform_admin_scope: null,
   idioma: "en" as const,
   organizations: [
-    { organization_id: ORG_DA_ABA, organization_name: "A", role: "admin" as Role, org_status: "active" },
-    { organization_id: ORG_DO_COOKIE, organization_name: "B", role: "admin" as Role, org_status: "active" },
+    { organization_id: ORG_OF_TAB, organization_name: "A", role: "admin" as Role, org_status: "active" },
+    { organization_id: ORG_OF_COOKIE, organization_name: "B", role: "admin" as Role, org_status: "active" },
   ],
 } as unknown as AuthUser;
 
-/** O que a REQUISIÇÃO traz: cookie `active_org` já resolvido + header da aba. */
-function requisicao(opts: { cookie: string | null; aba?: string | null }) {
+
+function request(opts: { cookie: string | null; aba?: string | null }) {
   vi.mocked(orgAtivaSemPortao).mockResolvedValue(
     opts.cookie
       ? {
           orgId: opts.cookie,
-          name: opts.cookie === ORG_DO_COOKIE ? "B" : "A",
+          name: opts.cookie === ORG_OF_COOKIE ? "B" : "A",
           role: "admin",
           org_status: "active",
         }
       : null,
   );
   vi.mocked(headers).mockResolvedValue({
-    get: (chave: string) =>
-      chave === HEADER_ORG_DA_ABA && opts.aba ? opts.aba : null,
+    get: (key: string) =>
+      key === HEADER_ORG_DA_ABA && opts.aba ? opts.aba : null,
   } as never);
 }
 
-function resposta(status: number, corpo: unknown): Response {
-  return new Response(JSON.stringify(corpo), {
+function answer(status: number, bodyLocal: unknown): Response {
+  return new Response(JSON.stringify(bodyLocal), {
     status,
     headers: { "Content-Type": "application/json" },
   });
@@ -70,7 +70,7 @@ function resposta(status: number, corpo: unknown): Response {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  definirOrgDaAba({ orgId: ORG_DA_ABA, nome: "A", idioma: "en" });
+  definirOrgDaAba({ orgId: ORG_OF_TAB, nome: "A", idioma: "en" });
   vi.mocked(loadAuthUser).mockResolvedValue(user);
   vi.mocked(createClient).mockResolvedValue({
     rpc: vi.fn(async () => ({ data: "admin", error: null })),
@@ -83,19 +83,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("apiClient — a aba declara a própria organização na escrita", () => {
-  it("carimba o header X-Org-Da-Aba em toda mutação", async () => {
-    const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => resposta(200, { ok: true }));
+describe("apiClient — the tab declares its own organization in writing", () => {
+  it("stamps the X-Org-Da-Aba header in every mutation", async () => {
+    const fetcher = vi.fn(async (url: string, initLocal?: RequestInit) => answer(200, { ok: true }));
     vi.stubGlobal("fetch", fetcher);
 
     await apiClient.post("/api/v1/contatos", { nome: "Ana" });
 
     const init = fetcher.mock.calls[0]![1]!;
-    expect((init.headers as Record<string, string>)[HEADER_ORG_DA_ABA]).toBe(ORG_DA_ABA);
+    expect((init.headers as Record<string, string>)[HEADER_ORG_DA_ABA]).toBe(ORG_OF_TAB);
   });
 
-  it("leitura não carrega o header — a recusa é sobre escrita", async () => {
-    const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => resposta(200, { ok: true }));
+  it("reading does not load the header — refusal is about writing", async () => {
+    const fetcher = vi.fn(async (url: string, initLocal?: RequestInit) => answer(200, { ok: true }));
     vi.stubGlobal("fetch", fetcher);
 
     await apiClient.get("/api/v1/contatos");
@@ -104,15 +104,15 @@ describe("apiClient — a aba declara a própria organização na escrita", () =
     expect((init.headers as Record<string, string>)[HEADER_ORG_DA_ABA]).toBeUndefined();
   });
 
-  it("a recusa do servidor vira o MESMO aviso da leitura (#2335, metade 1)", async () => {
+  it("the server's refusal becomes the SAME warning as the reading (#2335, half 1)", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
-        resposta(409, {
+        answer(409, {
           error: {
             code: CODIGO_ORG_DIVERGENTE,
             message: "This tab is on a different organization than the session. Reload?",
-            details: { organization_id: ORG_DO_COOKIE, organization_name: "B" },
+            details: { organization_id: ORG_OF_COOKIE, organization_name: "B" },
           },
         }),
       ),
@@ -123,17 +123,17 @@ describe("apiClient — a aba declara a própria organização na escrita", () =
     );
 
     expect(toast.warning).toHaveBeenCalledOnce();
-    const [mensagem] = vi.mocked(toast.warning).mock.calls[0]!;
-    expect(mensagem).toContain("This tab is on a different organization than the session.");
-    expect(mensagem).toContain("(A → B)");
-    const opcoes = vi.mocked(toast.warning).mock.calls[0]![1] as { action: { label: string } };
-    expect(opcoes.action.label).toBe("Reload");
+    const [message] = vi.mocked(toast.warning).mock.calls[0]!;
+    expect(message).toContain("This tab is on a different organization than the session.");
+    expect(message).toContain("(A → B)");
+    const options = vi.mocked(toast.warning).mock.calls[0]![1] as { action: { label: string } };
+    expect(options.action.label).toBe("Reload");
   });
 });
 
-describe("requireRole — o gate único recusa a divergência", () => {
-  it("409 org_divergente quando a aba está em outra organização do cookie", async () => {
-    requisicao({ cookie: ORG_DO_COOKIE, aba: ORG_DA_ABA });
+describe("requireRole — single gate refuses divergence", () => {
+  it("409 org_divergent when the tab is in another cookie organization", async () => {
+    request({ cookie: ORG_OF_COOKIE, aba: ORG_OF_TAB });
 
     const res = await requireRole("viewer", { requestId: "req-1" });
 
@@ -142,38 +142,38 @@ describe("requireRole — o gate único recusa a divergência", () => {
     expect(res.response.status).toBe(409);
     const body = await res.response.json();
     expect(body.error.code).toBe(CODIGO_ORG_DIVERGENTE);
-    // Os detalhes são o que a tela põe no aviso — nada de uuid cru sozinho.
-    expect(body.error.details).toEqual({ organization_id: ORG_DO_COOKIE, organization_name: "B" });
+
+    expect(body.error.details).toEqual({ organization_id: ORG_OF_COOKIE, organization_name: "B" });
   });
 
-  it("aba e cookie na mesma organização segue passando", async () => {
-    requisicao({ cookie: ORG_DO_COOKIE, aba: ORG_DO_COOKIE });
+  it("tab and cookie in the same organization continues to pass", async () => {
+    request({ cookie: ORG_OF_COOKIE, aba: ORG_OF_COOKIE });
 
     const res = await requireRole("viewer");
 
     expect(res.ok).toBe(true);
   });
 
-  it("sem header (leitura, ou quem não usa o apiClient) nada muda", async () => {
-    requisicao({ cookie: ORG_DO_COOKIE, aba: null });
+  it("without header (reading, or who doesn't use apiClient) nothing changes", async () => {
+    request({ cookie: ORG_OF_COOKIE, aba: null });
 
     const res = await requireRole("viewer");
 
     expect(res.ok).toBe(true);
   });
 
-  it("com organizationId (org do RECURSO) a régua continua sendo o cookie", async () => {
-    // LGPD anonymize escreve na org do CONTATO: o override é esperado e não
-    // pode ser confundido com a divergência aba × cookie.
-    requisicao({ cookie: ORG_DO_COOKIE, aba: ORG_DO_COOKIE });
+  it("with organizationId (org of RESOURCE) the ruler continues to be the cookie", async () => {
 
-    const res = await requireRole("viewer", { organizationId: ORG_DA_ABA });
+
+    request({ cookie: ORG_OF_COOKIE, aba: ORG_OF_COOKIE });
+
+    const res = await requireRole("viewer", { organizationId: ORG_OF_TAB });
 
     expect(res.ok).toBe(true);
   });
 });
 
-describe("requireRole — o header só RECUSA, nunca escolhe a organização", () => {
+describe("requireRole — the header only REFUSES, never chooses the organization", () => {
   function rpcEspiao() {
     const rpc = vi.fn(async () => ({ data: "admin", error: null }));
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -181,9 +181,9 @@ describe("requireRole — o header só RECUSA, nunca escolhe a organização", (
     return rpc;
   }
 
-  it("header com organização da qual a pessoa NÃO é membro → 409, papel nunca resolvido", async () => {
+  it("header with organization the person is NOT a member of → 409, role never resolved", async () => {
     const rpc = rpcEspiao();
-    requisicao({ cookie: ORG_DO_COOKIE, aba: "org-alheia" });
+    request({ cookie: ORG_OF_COOKIE, aba: "org-alheia" });
 
     const res = await requireRole("viewer");
 
@@ -193,26 +193,26 @@ describe("requireRole — o header só RECUSA, nunca escolhe a organização", (
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("membro das duas, header numa e cookie na outra → 409, e o papel nunca é lido na org do header", async () => {
+  it("member of both, header in one and cookie in the other → 409, and the role is never read in the header org", async () => {
     const rpc = rpcEspiao();
-    requisicao({ cookie: ORG_DO_COOKIE, aba: ORG_DA_ABA });
+    request({ cookie: ORG_OF_COOKIE, aba: ORG_OF_TAB });
 
     const res = await requireRole("viewer");
 
     expect(res.ok).toBe(false);
     if (res.ok) throw new Error("unreachable");
     expect(res.response.status).toBe(409);
-    expect(rpc).not.toHaveBeenCalledWith("fn_user_role_in_org", { p_org: ORG_DA_ABA });
+    expect(rpc).not.toHaveBeenCalledWith("fn_user_role_in_org", { p_org: ORG_OF_TAB });
   });
 
-  it("headers() lançando (fora de requisição) não recusa nada", async () => {
-    requisicao({ cookie: ORG_DO_COOKIE });
+  it("headers() launching (outside of request) does not reject anything", async () => {
+    request({ cookie: ORG_OF_COOKIE });
     vi.mocked(headers).mockRejectedValue(new Error("fora de requisição"));
 
     const res = await requireRole("viewer");
 
     expect(res.ok).toBe(true);
     if (!res.ok) throw new Error("unreachable");
-    expect(res.org.orgId).toBe(ORG_DO_COOKIE);
+    expect(res.org.orgId).toBe(ORG_OF_COOKIE);
   });
 });

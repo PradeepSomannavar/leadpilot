@@ -21,17 +21,14 @@ export function camposDeAutorizacaoDoFormulario(payload: Record<string, unknown>
  * iniciais, e um formulário grande cortaria o consentimento — ou a recusa …
  */
 export function camposDaCaptacao(
-  camposDoFormulario: Record<string, unknown>,
+  formFields: Record<string, unknown>,
   payload: Record<string, unknown>,
-  autorizaIA: boolean,
+  authorizesAI: boolean,
 ): Record<string, unknown> {
-  return { ...(autorizaIA ? camposDeAutorizacaoDoFormulario(payload) : {}), ...camposDoFormulario };
+  return { ...(authorizesAI ? camposDeAutorizacaoDoFormulario(payload) : {}), ...formFields };
 }
 
-/**
- * A decisão e a escrita são atômicas no banco; falha deixa a captação para humano.
- * A validade vai do servidor para o banco:
- */
+
 export async function autorizarCaptacaoParaIA(
   admin: SupabaseClient,
   input: {

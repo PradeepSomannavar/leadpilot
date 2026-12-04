@@ -16,8 +16,8 @@ window.matchMedia = vi.fn().mockImplementation((query: string) => ({
   removeEventListener: vi.fn(),
 })) as unknown as typeof window.matchMedia;
 
-/** Consumidor sem Provider próprio, como o `TenantBadge`. */
-function UsaTooltipSemProviderProprio() {
+
+function UsesTooltipWithoutProviderOwn() {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -35,13 +35,13 @@ describe("AdminShell", () => {
     ["e-mail preenchido", "dono@exemplo.com"],
     ["e-mail vazio, como em user.email ?? ''", ""],
   ])(
-    "provê o TooltipProvider aos filhos com %s — tela nova nasce funcionando",
-    (_rotulo, userEmail) => {
+    "provides the TooltipProvider to children with %s — new screen is born working",
+    (label, userEmail) => {
       expect(() =>
         render(
           <ThemeProvider>
             <AdminShell userEmail={userEmail}>
-              <UsaTooltipSemProviderProprio />
+              <UsesTooltipWithoutProviderOwn />
             </AdminShell>
           </ThemeProvider>,
         ),
@@ -51,8 +51,8 @@ describe("AdminShell", () => {
     },
   );
 
-  it("o mesmo filho SEM a casca lança — prova que a guarda vem do AdminShell", () => {
-    expect(() => render(<UsaTooltipSemProviderProprio />)).toThrow(
+  it("the same child WITHOUT the spear shell — proves that the guard comes from the AdminShell", () => {
+    expect(() => render(<UsesTooltipWithoutProviderOwn />)).toThrow(
       /must be used within `TooltipProvider`/,
     );
   });

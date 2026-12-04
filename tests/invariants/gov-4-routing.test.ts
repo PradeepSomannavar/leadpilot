@@ -16,17 +16,17 @@ beforeAll(() => {
   seedGov();
 });
 
-describe("eixo 4 — roteamento/fila", () => {
-  it("base da fila de não-atribuídas existe: índice parcial idx_conversations_open_unassigned (spec 04 §8.3)", () => {
+describe("axis 4 — routing/queue", () => {
+  it("unassigned queue base exists: partial index idx_conversations_open_unassigned (spec 04 §8.3)", () => {
     expect(indexExists("idx_conversations_open_unassigned")).toBe(true);
   });
 
-  // G5-01: disponibilidade/horário/capacidade por atendente.
-  it("disponibilidade por atendente: tabela attendant_availability existe (spec 13 §3)", () => {
+
+  it("availability per attendant: table attendant_availability exists (spec 13 §3)", () => {
     expect(tableExists("attendant_availability")).toBe(true);
   });
 
-  it("attendant_availability tem as colunas de elegibilidade/heartbeat (spec 13 §3.4)", () => {
+  it("attendant_availability has the eligibility/heartbeat columns (spec 13 §3.4)", () => {
     expect(columnExists("attendant_availability", "is_available")).toBe(true);
     expect(columnExists("attendant_availability", "capacity")).toBe(true);
     expect(columnExists("attendant_availability", "schedule")).toBe(true);
@@ -34,21 +34,21 @@ describe("eixo 4 — roteamento/fila", () => {
     expect(indexExists("idx_attendant_availability_available")).toBe(true);
   });
 
-  // RLS write-scope (spec 13 §3.4): a própria linha OU manager+. É a superfície
-  // de segurança nova (o SELECT é org-wide, igual às demais tabelas).
+
+
   const insertAvail = (userId: string) =>
     `insert into public.attendant_availability (organization_id, user_id, is_available)
        values ('${GOV_ORG}', '${userId}', true)`;
 
-  it("agent grava a PRÓPRIA disponibilidade (user_id = auth.uid())", () => {
+  it("agent writes OWN availability (user_id = auth.uid())", () => {
     expect(writeCountAs(GOV_AGENT_A, insertAvail(GOV_AGENT_A))).toBe(1);
   });
 
-  it("agent NÃO grava a disponibilidade de OUTRO agent (own-scope)", () => {
+  it("agent DOES NOT record the availability of ANOTHER agent (own-scope)", () => {
     expect(writeCountAs(GOV_AGENT_A, insertAvail(GOV_AGENT_B))).toBe(0);
   });
 
-  it("manager grava a disponibilidade de QUALQUER atendente da org", () => {
+  it("manager records the availability of ANY attendant in the organization", () => {
     expect(writeCountAs(GOV_MANAGER, insertAvail(GOV_AGENT_B))).toBe(1);
   });
 });

@@ -1,25 +1,25 @@
-/** A RECORRÊNCIA DO NEGÓCIO — #3602, fatias 3 e 4. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { recorrenciaNoGanhoLigada } from "@/lib/schemas/settings";
 
-/** A direção do molde: a recorrência do negócio é receita. */
+
 export const DIRECAO_DA_RECORRENCIA_DO_NEGOCIO = "in" as const;
 
 export interface EntradaDaRecorrenciaDoNegocio {
   organizationId: string;
   leadId: string;
-  /** `crm_leads.pipeline_id` — o nome do funil entra na descrição do molde. */
+
   pipelineId: string | null;
-  /** `crm_leads.recurring_value_cents` — bigint, que o PostgREST pode devolver como texto. */
+
   valorCents?: number | string | null;
-  /** `crm_leads.created_at` — a origem do `day_of_month`. */
+
   criadoEm: string | null;
-  /** `crm_leads.owner_user_id`: autor do molde, pode ser nulo (a IA move sem dono). */
+
   userId: string | null;
-  /** `crm_leads.recurring_months` — duração do contrato; nulo = sem prazo. */
+
   meses?: number | null;
 }
 
@@ -44,45 +44,39 @@ export type DesfechoDaDesativacao =
   | { estado: "nada_a_desativar" }
   | { estado: "falhou"; erro: string };
 
-/**
- * `value_cents` é bigint. Aceito número inteiro positivo OU texto só com
- * dígitos (a forma que o PostgREST devolve bigint em algumas configurações) …
- */
-function valorLancavel(bruto: unknown): number | null {
-  if (typeof bruto === "number") {
-    return Number.isInteger(bruto) && bruto > 0 ? bruto : null;
+
+function valuePostable(raw: unknown): number | null {
+  if (typeof raw === "number") {
+    return Number.isInteger(raw) && raw > 0 ? raw : null;
   }
-  if (typeof bruto === "string" && /^\d+$/.test(bruto)) {
-    const n = Number(bruto);
+  if (typeof raw === "string" && /^\d+$/.test(raw)) {
+    const n = Number(raw);
     return n > 0 ? n : null;
   }
   return null;
 }
 
-/** O dia do mês do molde, a partir do `created_at` do negócio. */
-export function diaDoMesDoNegocio(criadoEm: string | null): number {
-  if (!criadoEm) return 1;
-  const data = new Date(criadoEm);
-  const dia = data.getUTCDate();
-  return Number.isFinite(dia) && dia >= 1 && dia <= 31 ? dia : 1;
+
+export function diaDoMesDoNegocio(createdIn: string | null): number {
+  if (!createdIn) return 1;
+  const data = new Date(createdIn);
+  const day = data.getUTCDate();
+  return Number.isFinite(day) && day >= 1 && day <= 31 ? day : 1;
 }
 
-/**
- * A última competência do contrato de `meses` meses que começa no mês de
- * `agora` (UTC), no dia do molde — mesma régua de `competenciaDoMes` do cron …
- */
+
 export function fimDaRecorrencia(
-  meses: number | null | undefined,
-  diaDoMes: number,
-  agora: Date = new Date(),
+  months: number | null | undefined,
+  dayOfMonth: number,
+  now: Date = new Date(),
 ): string | null {
-  if (typeof meses !== "number" || !Number.isInteger(meses) || meses < 1) return null;
-  // `Date.UTC` com mês estourado vira o ano seguinte sozinho.
-  const alvo = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth() + meses - 1, 1));
-  const ano = alvo.getUTCFullYear();
-  const mes = alvo.getUTCMonth() + 1;
-  const dia = Math.min(diaDoMes, new Date(Date.UTC(ano, mes, 0)).getUTCDate());
-  return `${ano}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+  if (typeof months !== "number" || !Number.isInteger(months) || months < 1) return null;
+
+  const target = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + months - 1, 1));
+  const year = target.getUTCFullYear();
+  const month = target.getUTCMonth() + 1;
+  const dayLocal = Math.min(dayOfMonth, new Date(Date.UTC(year, month, 0)).getUTCDate());
+  return `${year}-${String(month).padStart(2, "0")}-${String(dayLocal).padStart(2, "0")}`;
 }
 
 /**
@@ -91,140 +85,140 @@ export function fimDaRecorrencia(
  */
 export async function recorrenciaDoNegocio(
   supabase: SupabaseClient,
-  entrada: EntradaDaRecorrenciaDoNegocio,
+  input: EntradaDaRecorrenciaDoNegocio,
 ): Promise<DesfechoDaRecorrenciaDoNegocio> {
-  const valor = valorLancavel(entrada.valorCents);
-  if (valor === null) return { estado: "ignorado", motivo: "sem_valor_valido" };
+  const value = valuePostable(input.valorCents);
+  if (value === null) return { estado: "ignorado", motivo: "sem_valor_valido" };
 
-  // Doc 312 = A: a opção da empresa, desligada de fábrica. Lida antes de
-  // qualquer escrita; banco que não respondeu conta como desligada.
+
+
   const { data: org } = await supabase
     .from("organizations")
     .select("settings")
-    .eq("id", entrada.organizationId)
+    .eq("id", input.organizationId)
     .maybeSingle();
   if (!recorrenciaNoGanhoLigada((org as { settings?: unknown } | null)?.settings)) {
     return { estado: "ignorado", motivo: "opcao_desligada" };
   }
 
-  // `recurring_entries` é tabela do módulo financeiro (ADR-0002, #1907):
+
   if (!(await moduloLigado(supabase, "financeiro"))) {
     return { estado: "ignorado", motivo: "modulo_financeiro_nao_instalado" };
   }
 
-  const diaDoMes = diaDoMesDoNegocio(entrada.criadoEm);
-  const fim = fimDaRecorrencia(entrada.meses, diaDoMes);
+  const dayOfMonthLocal = diaDoMesDoNegocio(input.criadoEm);
+  const end = fimDaRecorrencia(input.meses, dayOfMonthLocal);
 
-  // A leitura antes da escrita: fechar, reabrir e fechar de novo é fluxo normal
-  // do funil, e o segundo fecho não pode criar um segundo molde.
-  const { data: existente, error: erroLeitura } = await supabase
+
+
+  const { data: existing, error: errorRead } = await supabase
     .from("recurring_entries")
     .select("id, is_active, desativada_pela_perda")
-    .eq("organization_id", entrada.organizationId)
-    .eq("crm_lead_id", entrada.leadId)
+    .eq("organization_id", input.organizationId)
+    .eq("crm_lead_id", input.leadId)
     .limit(1)
     .maybeSingle();
-  if (erroLeitura) return { estado: "falhou", erro: `molde: ${erroLeitura.message}` };
-  if (existente) {
-    const molde = existente as { id: string; is_active?: boolean; desativada_pela_perda?: boolean };
-    if (molde.is_active !== false) return { estado: "ja_existia", recorrenciaId: String(molde.id) };
-    // Desligado, mas NÃO pela perda: foi alguém da equipe, no catálogo do
-    // financeiro.
-    if (molde.desativada_pela_perda !== true) {
-      return { estado: "desligado_pela_equipe", recorrenciaId: String(molde.id) };
+  if (errorRead) return { estado: "falhou", erro: `molde: ${errorRead.message}` };
+  if (existing) {
+    const template = existing as { id: string; is_active?: boolean; desativada_pela_perda?: boolean };
+    if (template.is_active !== false) return { estado: "ja_existia", recorrenciaId: String(template.id) };
+
+
+    if (template.desativada_pela_perda !== true) {
+      return { estado: "desligado_pela_equipe", recorrenciaId: String(template.id) };
     }
-    // Re-ganho depois de uma perda (doc 312): o MESMO molde volta a valer, com o
-    // valor e o prazo deste ganho — nunca uma segunda linha.
-    const { error: erroReativa } = await supabase
+
+
+    const { error: errorReactivates } = await supabase
       .from("recurring_entries")
       .update({
         is_active: true,
         desativada_pela_perda: false,
-        amount_cents: valor,
-        ends_on: fim,
+        amount_cents: value,
+        ends_on: end,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", molde.id)
-      .eq("organization_id", entrada.organizationId);
-    if (erroReativa) return { estado: "falhou", erro: `molde: ${erroReativa.message}` };
-    return { estado: "reativado", recorrenciaId: String(molde.id) };
+      .eq("id", template.id)
+      .eq("organization_id", input.organizationId);
+    if (errorReactivates) return { estado: "falhou", erro: `molde: ${errorReactivates.message}` };
+    return { estado: "reativado", recorrenciaId: String(template.id) };
   }
 
-  const { data: conta, error: erroConta } = await supabase
+  const { data: account, error: accountError } = await supabase
     .from("financial_accounts")
     .select("id")
-    .eq("organization_id", entrada.organizationId)
+    .eq("organization_id", input.organizationId)
     .eq("is_active", true)
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
-  if (erroConta) return { estado: "falhou", erro: `conta: ${erroConta.message}` };
-  if (!conta) return { estado: "ignorado", motivo: "sem_conta_financeira" };
+  if (accountError) return { estado: "falhou", erro: `conta: ${accountError.message}` };
+  if (!account) return { estado: "ignorado", motivo: "sem_conta_financeira" };
 
-  // A descrição vem do FUNIL, nunca do `crm_leads.title` (que costuma ser o
-  // nome ou o telefone do contato e fica fora da cascata de redact da LGPD) …
-  const { data: funil } = await supabase
+
+
+  const { data: pipeline } = await supabase
     .from("crm_pipelines")
     .select("name")
-    .eq("id", entrada.pipelineId ?? "")
-    .eq("organization_id", entrada.organizationId)
+    .eq("id", input.pipelineId ?? "")
+    .eq("organization_id", input.organizationId)
     .maybeSingle();
-  const nomeDoFunil = (funil as { name?: unknown } | null)?.name;
-  const descricao =
-    typeof nomeDoFunil === "string" && nomeDoFunil.trim()
-      ? `Recurrence · ${nomeDoFunil.trim()}`
+  const nameOfPipeline = (pipeline as { name?: unknown } | null)?.name;
+  const description =
+    typeof nameOfPipeline === "string" && nameOfPipeline.trim()
+      ? `Recurrence · ${nameOfPipeline.trim()}`
       : "Deal recurrence";
 
-  const { data: criado, error: erroInsert } = await supabase
+  const { data: created, error: errorInsert } = await supabase
     .from("recurring_entries")
     .insert({
-      organization_id: entrada.organizationId,
-      crm_lead_id: entrada.leadId,
-      name: descricao,
-      account_id: (conta as { id: string }).id,
+      organization_id: input.organizationId,
+      crm_lead_id: input.leadId,
+      name: description,
+      account_id: (account as { id: string }).id,
       direction: DIRECAO_DA_RECORRENCIA_DO_NEGOCIO,
-      amount_cents: valor,
-      currency: await moedaDaOrganizacao(supabase, entrada.organizationId),
-      day_of_month: diaDoMes,
-      ends_on: fim,
+      amount_cents: value,
+      currency: await moedaDaOrganizacao(supabase, input.organizationId),
+      day_of_month: dayOfMonthLocal,
+      ends_on: end,
       is_active: true,
-      created_by_user_id: entrada.userId,
+      created_by_user_id: input.userId,
     })
     .select("id")
     .maybeSingle();
 
-  if (erroInsert) {
-    // 23505 = o índice único pegou: outra requisição criou o molde entre a
-    // leitura e o insert. É o desfecho correto, não erro.
-    if (erroInsert.code === "23505") return { estado: "ja_existia", recorrenciaId: null };
-    return { estado: "falhou", erro: `molde: ${erroInsert.message}` };
+  if (errorInsert) {
+
+
+    if (errorInsert.code === "23505") return { estado: "ja_existia", recorrenciaId: null };
+    return { estado: "falhou", erro: `molde: ${errorInsert.message}` };
   }
-  if (!criado) return { estado: "falhou", erro: "template: insert with no return" };
+  if (!created) return { estado: "falhou", erro: "template: insert with no return" };
 
   return {
     estado: "criado",
-    recorrenciaId: String((criado as { id: string }).id),
-    valorCents: valor,
-    diaDoMes,
+    recorrenciaId: String((created as { id: string }).id),
+    valorCents: value,
+    diaDoMes: dayOfMonthLocal,
   };
 }
 
-/** Desativa o molde do negócio perdido — só o DELE, e só na organização dele. */
+
 export async function desativaRecorrenciaDoNegocio(
   supabase: SupabaseClient,
-  entrada: { organizationId: string; leadId: string },
+  inputLocal: { organizationId: string; leadId: string },
 ): Promise<DesfechoDaDesativacao> {
-  const { data: desativados, error } = await supabase
+  const { data: disabled, error } = await supabase
     .from("recurring_entries")
     // A marca diz ao re-ganho que foi a PERDA quem desligou (e não a equipe).
     .update({ is_active: false, desativada_pela_perda: true, updated_at: new Date().toISOString() })
-    .eq("organization_id", entrada.organizationId)
-    .eq("crm_lead_id", entrada.leadId)
+    .eq("organization_id", inputLocal.organizationId)
+    .eq("crm_lead_id", inputLocal.leadId)
     .eq("is_active", true)
     .select("id");
 
   if (error) return { estado: "falhou", erro: `molde: ${error.message}` };
-  const [primeira] = (desativados ?? []) as Array<{ id: string }>;
-  if (!primeira) return { estado: "nada_a_desativar" };
-  return { estado: "desativado", recorrenciaId: String(primeira.id) };
+  const [first] = (disabled ?? []) as Array<{ id: string }>;
+  if (!first) return { estado: "nada_a_desativar" };
+  return { estado: "desativado", recorrenciaId: String(first.id) };
 }

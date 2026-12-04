@@ -24,12 +24,12 @@ beforeAll(() => {
 
 const ANA = "c405a1bb-0000-4000-8000-000000000001";
 const BETO = "d7e2f9aa-0000-4000-8000-000000000002";
-const MEMBROS: AssignableMember[] = [
+const MEMBERS: AssignableMember[] = [
   { user_id: ANA, role: "agent", full_name: "Ana Souza" },
   { user_id: BETO, role: "agent", full_name: "Beto Lima" },
 ];
 
-const RODIZIO: ActionItem = {
+const ROTATION: ActionItem = {
   type: "assign_owner",
   config: {
     modo: "rodizio",
@@ -40,8 +40,8 @@ const RODIZIO: ActionItem = {
   },
 };
 
-/** A resposta de `/api/v1/team/assignable` fica nas mãos do teste. */
-function membrosAte() {
+
+function membersUntil() {
   let responder: (m: AssignableMember[]) => void = () => undefined;
   vi.mocked(apiClient.get).mockImplementation(
     () =>
@@ -52,53 +52,53 @@ function membrosAte() {
   return (m: AssignableMember[]) => responder(m);
 }
 
-function montar() {
-  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function build() {
+  const customer = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={cliente}>
-      <ActionConfigForm action={RODIZIO} onChange={() => undefined} />
+    <QueryClientProvider client={customer}>
+      <ActionConfigForm action={ROTATION} onChange={() => undefined} />
     </QueryClientProvider>,
   );
 }
 
-describe("fila do rodízio no editor", () => {
-  it("enquanto os membros carregam, mostra esqueleto — nunca o começo do user_id", async () => {
-    const responder = membrosAte();
-    montar();
+describe("rotation queue in the editor", () => {
+  it("while members load, shows skeleton — never the beginning of the user_id", async () => {
+    const responder = membersUntil();
+    build();
 
-    const fila = screen.getByTestId("fila-do-rodizio");
-    expect(fila.getAttribute("aria-busy")).toBe("true");
-    expect(fila.querySelectorAll("[data-esqueleto]")).toHaveLength(2);
-    expect(fila.textContent).not.toContain(ANA.slice(0, 8));
-    expect(fila.textContent).not.toContain(BETO.slice(0, 8));
+    const queue = screen.getByTestId("fila-do-rodizio");
+    expect(queue.getAttribute("aria-busy")).toBe("true");
+    expect(queue.querySelectorAll("[data-esqueleto]")).toHaveLength(2);
+    expect(queue.textContent).not.toContain(ANA.slice(0, 8));
+    expect(queue.textContent).not.toContain(BETO.slice(0, 8));
 
-    responder(MEMBROS);
+    responder(MEMBERS);
 
-    expect(await within(fila).findByText("Ana Souza")).toBeTruthy();
-    expect(within(fila).getByText("Beto Lima")).toBeTruthy();
-    expect(fila.querySelectorAll("[data-esqueleto]")).toHaveLength(0);
-    expect(fila.getAttribute("aria-busy")).toBe("false");
+    expect(await within(queue).findByText("Ana Souza")).toBeTruthy();
+    expect(within(queue).getByText("Beto Lima")).toBeTruthy();
+    expect(queue.querySelectorAll("[data-esqueleto]")).toHaveLength(0);
+    expect(queue.getAttribute("aria-busy")).toBe("false");
   });
 
-  it("nome e selo 'pausado' ficam num grupo próprio; os botões, fora dele, podem quebrar de linha", async () => {
-    vi.mocked(apiClient.get).mockResolvedValue({ data: MEMBROS } as never);
-    montar();
+  it("name and 'paused' label are in their own group; the buttons, outside of it, can break the line", async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: MEMBERS } as never);
+    build();
 
-    const fila = screen.getByTestId("fila-do-rodizio");
-    await within(fila).findByText("Ana Souza");
-    const itens = within(fila).getAllByRole("listitem");
-    expect(itens).toHaveLength(2);
+    const queue = screen.getByTestId("fila-do-rodizio");
+    await within(queue).findByText("Ana Souza");
+    const items = within(queue).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
 
-    for (const item of itens) {
+    for (const item of items) {
       expect(item.className).toContain("flex-wrap");
-      const grupo = within(item).getByTestId("pessoa-da-fila");
-      // os 4 botões NÃO disputam a linha do nome dentro do grupo
-      expect(within(grupo).queryAllByRole("button")).toHaveLength(0);
+      const group = within(item).getByTestId("pessoa-da-fila");
+
+      expect(within(group).queryAllByRole("button")).toHaveLength(0);
       expect(within(item).getAllByRole("button")).toHaveLength(4);
     }
 
-    const grupoDoBeto = within(itens[1]!).getByTestId("pessoa-da-fila");
-    expect(within(grupoDoBeto).getByText("Beto Lima")).toBeTruthy();
-    expect(within(grupoDoBeto).getByText("paused")).toBeTruthy();
+    const groupDoBeto = within(items[1]!).getByTestId("pessoa-da-fila");
+    expect(within(groupDoBeto).getByText("Beto Lima")).toBeTruthy();
+    expect(within(groupDoBeto).getByText("paused")).toBeTruthy();
   });
 });

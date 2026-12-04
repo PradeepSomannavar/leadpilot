@@ -5,34 +5,34 @@ import { ehAvisoDeEtapa, tituloDoAvisoDeEtapa } from "@/lib/leads/aviso-de-etapa
 import { IDIOMAS } from "@/lib/i18n/idiomas";
 import { farejarAudio, somDoAviso, sonsNovos } from "@/lib/notifications/sons-da-org";
 
-const bytes = (...partes: (string | number[])[]) =>
-  new Uint8Array(partes.flatMap((p) => (typeof p === "string" ? [...p].map((c) => c.charCodeAt(0)) : p)).concat(Array(16).fill(0)));
+const bytes = (...parts: (string | number[])[]) =>
+  new Uint8Array(parts.flatMap((p) => (typeof p === "string" ? [...p].map((c) => c.charCodeAt(0)) : p)).concat(Array(16).fill(0)));
 
-const avisoDeEtapa = (idioma: (typeof IDIOMAS)[number]) => ({
+const noticeOfStage = (idioma: (typeof IDIOMAS)[number]) => ({
   kind: "other",
   ref_kind: "lead",
   title: tituloDoAvisoDeEtapa("Pedido confirmado", idioma),
 });
 
-describe("qual som cada aviso pede", () => {
-  it("pedido de pessoa → som de pessoa; negócio na etapa que avisa → som da etapa", () => {
+describe("what sound does each warning ask for", () => {
+  it("person request → person sound; business in stage warning → stage sound", () => {
     expect(somDoAviso({ kind: "handoff", ref_kind: "conversation" })).toBe("pessoa");
-    expect(somDoAviso(avisoDeEtapa("en"))).toBe("venda");
+    expect(somDoAviso(noticeOfStage("en"))).toBe("venda");
     expect(somDoAviso({ kind: "job_dead", ref_kind: "conversation" })).toBeNull();
     expect(somDoAviso({ kind: "other", ref_kind: "channel_session" })).toBeNull();
   });
 
-  it("o aviso de etapa é reconhecido em todo idioma servido", () => {
+  it("the step warning is recognized in every language served", () => {
     expect(IDIOMAS.length).toBeGreaterThan(0);
     for (const idioma of IDIOMAS) {
-      expect(ehAvisoDeEtapa(avisoDeEtapa(idioma)), idioma).toBe(true);
-      expect(somDoAviso(avisoDeEtapa(idioma)), idioma).toBe("venda");
+      expect(ehAvisoDeEtapa(noticeOfStage(idioma)), idioma).toBe(true);
+      expect(somDoAviso(noticeOfStage(idioma)), idioma).toBe("venda");
     }
   });
 
-  it("o aviso do espelho recusado (também `other` + negócio) NÃO toca o som da etapa", () => {
-    // TODOS os motivos: os warn-only devolvem `null` e não entram na conta.
-    const motivos: MirrorReason[] = [
+  it("the mirror refused warning (also `other` + business) does NOT play the step sound", () => {
+
+    const reasons: MirrorReason[] = [
       "not_configured",
       "human_conflict",
       "fora_do_escopo",
@@ -42,59 +42,59 @@ describe("qual som cada aviso pede", () => {
       "crm_unavailable",
     ];
     let medidos = 0;
-    for (const motivo of motivos) {
-      const aviso = avisoDoEspelhoRecusado({ motivo, detalhe: "detalhe", etapaDeDestino: "Pedido confirmado" });
-      if (!aviso) continue;
+    for (const reason of reasons) {
+      const notice = avisoDoEspelhoRecusado({ motivo: reason, detalhe: "detalhe", etapaDeDestino: "Pedido confirmado" });
+      if (!notice) continue;
       medidos += 1;
-      const item = { kind: "other", ref_kind: "lead", title: aviso.title };
-      expect(ehAvisoDeEtapa(item), aviso.title).toBe(false);
-      expect(somDoAviso(item), aviso.title).toBeNull();
+      const item = { kind: "other", ref_kind: "lead", title: notice.title };
+      expect(ehAvisoDeEtapa(item), notice.title).toBe(false);
+      expect(somDoAviso(item), notice.title).toBeNull();
     }
-    // Guarda de vacuidade: os motivos que abrem aviso de verdade foram medidos.
+
     expect(medidos).toBeGreaterThanOrEqual(3);
   });
 
-  it("`other` + negócio sem o título do aviso de etapa não toca nada", () => {
+  it("`other` + business without stage notice title does not touch anything", () => {
     expect(somDoAviso({ kind: "other", ref_kind: "lead", title: "Outro aviso qualquer" })).toBeNull();
     expect(somDoAviso({ kind: "other", ref_kind: "lead" })).toBeNull();
   });
 
-  it("IA sem saldo no provedor → som de pessoa (as respostas param até alguém recarregar)", () => {
+  it("AI without balance at provider → person sound (responses stop until someone recharges)", () => {
     expect(somDoAviso({ kind: "other", ref_kind: "ai_provider_credential" })).toBe("pessoa");
   });
 
-  it("proposta rascunhada pela IA → som de pessoa (só uma pessoa revisa e envia)", () => {
+  it("proposal drafted by AI → person sound (only one person reviews and sends)", () => {
     expect(somDoAviso({ kind: "proposta_pronta_para_revisao", ref_kind: "proposal" })).toBe("pessoa");
-    // E o aviso de proposta TRAVADA continua fora: ele pede conferir, não uma
-    // pessoa agora — o cron devolve a rascunho sozinho.
+
+
     expect(somDoAviso({ kind: "proposta_travada", ref_kind: "proposal" })).toBeNull();
   });
 
-  it("a proposta nova entre os sons que tocam — e um aviso já visto não repete", () => {
-    const vistos = new Set(["a"]);
+  it("the new proposal among the sounds that play — and a warning already seen does not repeat", () => {
+    const seen = new Set(["a"]);
     expect(
-      sonsNovos(vistos, [
+      sonsNovos(seen, [
         { id: "a", kind: "proposta_pronta_para_revisao", ref_kind: "proposal" },
         { id: "p1", kind: "proposta_pronta_para_revisao", ref_kind: "proposal" },
       ]),
     ).toEqual(["pessoa"]);
   });
 
-  it("abrir a página com avisos antigos não toca nada", () => {
+  it("opening the page with old warnings doesn't touch anything", () => {
     expect(sonsNovos(null, [{ id: "a", kind: "handoff", ref_kind: null }])).toEqual([]);
   });
 
 });
 
-describe("o tipo do arquivo vem dos bytes", () => {
-  it("MP3 (com e sem ID3), OGG e WAV são aceitos", () => {
+describe("the file type comes from the bytes", () => {
+  it("MP3 (with and without ID3), OGG and WAV are supported", () => {
     expect(farejarAudio(bytes("ID3"))).toBe("audio/mpeg");
     expect(farejarAudio(bytes([0xff, 0xfb]))).toBe("audio/mpeg");
     expect(farejarAudio(bytes("OggS"))).toBe("audio/ogg");
     expect(farejarAudio(bytes("RIFF", [0, 0, 0, 0], "WAVE"))).toBe("audio/wav");
   });
 
-  it("imagem ou texto com extensão .mp3 é recusado", () => {
+  it("image or text with .mp3 extension is rejected", () => {
     expect(farejarAudio(bytes([0x89], "PNG"))).toBeNull();
     expect(farejarAudio(bytes("hola"))).toBeNull();
   });

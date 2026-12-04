@@ -14,7 +14,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), message: v
 import { buildState } from "@/app/app/ai/agents/[id]/_components/AgentForm";
 import { AgentForm } from "@/app/app/ai/agents/[id]/_components/AgentForm";
 
-function renderizarEditorNovo() {
+function renderEditorNew() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
@@ -27,8 +27,8 @@ function renderizarEditorNovo() {
   );
 }
 
-describe("configuração de callbacks do editor de agentes", () => {
-  it("abre versões legadas como habilitadas sem mexer nos fluxos normais", () => {
+describe("agent editor callback configuration", () => {
+  it("opens legacy versions as enabled without touching normal flows", () => {
     const state = buildState({
       version: {
         followup: { enabled: true, flow_pointer_ids: ["flow-1"] },
@@ -41,7 +41,7 @@ describe("configuração de callbacks do editor de agentes", () => {
     expect(state.followup.flow_pointer_ids).toEqual(["flow-1"]);
   });
 
-  it("carrega callback_enabled=false sem desligar os fluxos normais", () => {
+  it("loads callback_enabled=false without turning off normal flows", () => {
     const state = buildState({
       version: {
         followup: {
@@ -58,8 +58,8 @@ describe("configuração de callbacks do editor de agentes", () => {
     expect(state.followup.flow_pointer_ids).toEqual(["flow-1"]);
   });
 
-  it("expõe controles separados na tela de configuração", () => {
-    renderizarEditorNovo();
+  it("exposes separate controls on configuration screen", () => {
+    renderEditorNew();
 
     expect(
       screen.getByRole("switch", {

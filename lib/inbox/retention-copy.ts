@@ -1,8 +1,8 @@
-/** Tradução leiga (pt-br) dos vetos da cadeia before_send (Operação Visível F2-i). */
+
 
 import { cidadeDoFuso } from "@/lib/tempo/fusos";
 
-/** Contexto dos knobs efetivos do número — interpola janela/horário na copy. */
+
 export interface RetentionContext {
   window_start_hour: number;
   window_end_hour: number;
@@ -22,23 +22,20 @@ const TITLES: Record<RetentionKind, string> = {
   protection: "Reply held back by number protection",
   compliance: "Reply blocked for compliance",
   quality: "Reply held for correction",
-  // #3310: família própria porque as outras três mentem aqui. A resposta não foi
-  // segurada por proteção do número, nem bloqueada por conformidade (nada de …
+
+
   handoff: "Reply paused: the conversation is with the team",
 };
 
-/**
- * Copy por código de veto. Códigos de proteção (pacing/spinning) tranquilizam:
- * foi proteção anti-bloqueio, não erro.
- */
+
 export function retentionCopy(
   code: string | null,
   ctx: RetentionContext,
-  t: (texto: string) => string = (texto) => texto,
+  t: (text: string) => string = (text) => text,
 ): RetentionCopy {
-  // O fuso vai escrito: "22h" sem dizer DE ONDE foi o que escondeu, por meses,
-  // uma janela avaliada em São Paulo numa operação de Manaus.
-  const janela = `${ctx.window_start_hour}h–${ctx.window_end_hour}h, ${t("hours for")} ${cidadeDoFuso(ctx.timezone)}${ctx.allow_sunday ? "" : `, ${t("no Sundays")}`}`;
+
+
+  const window = `${ctx.window_start_hour}h–${ctx.window_end_hour}h, ${t("hours for")} ${cidadeDoFuso(ctx.timezone)}${ctx.allow_sunday ? "" : `, ${t("no Sundays")}`}`;
   const make = (kind: RetentionKind, description: string): RetentionCopy => ({
     kind,
     title: t(TITLES[kind]),
@@ -49,7 +46,7 @@ export function retentionCopy(
     case "outside_window":
       return make(
         "protection",
-        `${t("Outside the sending window")} (${janela}). ${t("The reply is scheduled for the next time the window opens, at")} ${ctx.window_start_hour}h — ${t("this protects the number from being blocked by WhatsApp.")}`,
+        `${t("Outside the sending window")} (${window}). ${t("The reply is scheduled for the next time the window opens, at")} ${ctx.window_start_hour}h — ${t("this protects the number from being blocked by WhatsApp.")}`,
       );
     case "warmup_cap":
       return make(
@@ -74,8 +71,8 @@ export function retentionCopy(
         t("The contact asked not to receive messages (opt-out). Nothing will be sent to them."),
       );
     case "atendimento_com_humano":
-      // #3310: este código é o `force_human` SOZINHO — a conversa foi passada
-      // para a equipe (ou alguém a pausou à mão), e o contato NÃO pediu para …
+
+
       return make(
         "handoff",
         t(

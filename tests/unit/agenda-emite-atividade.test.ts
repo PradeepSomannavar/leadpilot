@@ -16,40 +16,40 @@ vi.mock("@/lib/agenda/consulta", async (original) => {
   return { ...real, horariosLivresDaOrg: vi.fn() };
 });
 
-const { horariosLivresDaOrg } = await import("@/lib/agenda/consulta");
-const { marcarAgendamentoHandler, alterarAgendamentoHandler, cancelarAgendamentoHandler } =
+const { horariosLivresDaOrg: timesFreeOfOrg } = await import("@/lib/agenda/consulta");
+const { marcarAgendamentoHandler: markAppointmentHandler, alterarAgendamentoHandler: changeAppointmentHandler, cancelarAgendamentoHandler: cancelAppointmentHandler } =
   await import("@/app/api/v1/agenda/agendamentos/_handler");
 
 const ORG = "aaaaaaaa-0000-4000-8000-00000000000a";
-const USUARIO = "bbbbbbbb-0000-4000-8000-00000000000b";
-const TIPO = "cccccccc-0000-4000-8000-00000000000c";
-const CONTATO = "dddddddd-0000-4000-8000-00000000000d";
-const NEGOCIO = "eeeeeeee-0000-4000-8000-00000000000e";
-const AGENDAMENTO = "ffffffff-0000-4000-8000-00000000000f";
+const USER = "bbbbbbbb-0000-4000-8000-00000000000b";
+const TYPE = "cccccccc-0000-4000-8000-00000000000c";
+const CONTACT = "dddddddd-0000-4000-8000-00000000000d";
+const DEAL = "eeeeeeee-0000-4000-8000-00000000000e";
+const APPOINTMENT = "ffffffff-0000-4000-8000-00000000000f";
 
-const HORARIO = "2026-09-02T13:00:00.000Z";
-const OUTRO_HORARIO = "2026-09-02T15:00:00.000Z";
+const SCHEDULE = "2026-09-02T13:00:00.000Z";
+const OTHER_SCHEDULE = "2026-09-02T15:00:00.000Z";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-interface Banco {
-  tipo: Linha | null;
-  contato: Linha | null;
-  agendamento: Linha | null;
-  negocios: Linha[];
-  criado: Linha | null;
+interface Database {
+  tipo: Row | null;
+  contato: Row | null;
+  agendamento: Row | null;
+  negocios: Row[];
+  criado: Row | null;
   erroAoGravar: Record<string, string>;
-  inserido: Record<string, Linha[]>;
-  rpc: Array<{ fn: string; args: Linha }>;
+  inserido: Record<string, Row[]>;
+  rpc: Array<{ fn: string; args: Row }>;
 }
 
-let banco: Banco;
-/** O horário que a coleta oferece; a escrita só aceita slot que ela ofereceu. */
-let horarioOfertado: string;
+let database: Database;
 
-function negocioAberto(): Linha {
+let scheduleOfertado: string;
+
+function dealOpen(): Row {
   return {
-    id: NEGOCIO,
+    id: DEAL,
     organization_id: ORG,
     pipeline_id: "11111111-0000-4000-8000-000000000011",
     status: "open",
@@ -59,10 +59,10 @@ function negocioAberto(): Linha {
 }
 
 function coletaOk(): ResultadoDaConsulta {
-  const inicio = new Date(horarioOfertado);
+  const start = new Date(scheduleOfertado);
   return {
     ok: true,
-    slots: [{ inicio, fim: new Date(inicio.getTime() + 30 * 60_000) }],
+    slots: [{ inicio: start, fim: new Date(start.getTime() + 30 * 60_000) }],
     fusoDaRegra: "America/Sao_Paulo",
     publicouHorarios: true,
     fusoSuposto: false,
@@ -72,16 +72,16 @@ function coletaOk(): ResultadoDaConsulta {
   };
 }
 
-function dadoDaTabela(tabela: string): unknown {
-  switch (tabela) {
+function dadoOfTable(table: string): unknown {
+  switch (table) {
     case "calendar_event_types":
-      return banco.tipo;
+      return database.tipo;
     case "contacts":
-      return banco.contato;
+      return database.contato;
     case "calendar_appointments":
-      return banco.agendamento;
+      return database.agendamento;
     case "crm_leads":
-      return banco.negocios;
+      return database.negocios;
     case "crm_pipelines":
       return null;
     default:
@@ -89,50 +89,50 @@ function dadoDaTabela(tabela: string): unknown {
   }
 }
 
-function cliente(): SupabaseClient {
-  const leitura = (tabela: string) => {
-    const cadeia: Record<string, unknown> = {};
+function customer(): SupabaseClient {
+  const reading = (table: string) => {
+    const chain: Record<string, unknown> = {};
     for (const m of ["eq", "neq", "in", "is", "not", "or", "gte", "lte", "lt", "gt", "order", "limit"]) {
-      cadeia[m] = () => cadeia;
+      chain[m] = () => chain;
     }
-    const resposta = () => ({ data: dadoDaTabela(tabela), error: null });
-    cadeia.maybeSingle = async () => resposta();
-    cadeia.single = async () => resposta();
-    cadeia.then = (r: (v: unknown) => unknown) =>
-      r(tabela === "calendar_appointments" ? { data: [], error: null } : resposta());
-    return cadeia;
+    const answer = () => ({ data: dadoOfTable(table), error: null });
+    chain.maybeSingle = async () => answer();
+    chain.single = async () => answer();
+    chain.then = (r: (v: unknown) => unknown) =>
+      r(table === "calendar_appointments" ? { data: [], error: null } : answer());
+    return chain;
   };
 
   return {
-    from: (tabela: string) => ({
-      select: () => leitura(tabela),
-      insert: (linha: Linha) => {
-        const erro = banco.erroAoGravar[tabela];
-        if (!erro) (banco.inserido[tabela] ??= []).push(linha);
-        const resposta = {
-          data: erro ? null : (banco.criado ?? linha),
-          error: erro ? { message: erro } : null,
+    from: (table: string) => ({
+      select: () => reading(table),
+      insert: (row: Row) => {
+        const error = database.erroAoGravar[table];
+        if (!error) (database.inserido[table] ??= []).push(row);
+        const answer = {
+          data: error ? null : (database.criado ?? row),
+          error: error ? { message: error } : null,
         };
         return {
-          select: () => ({ single: async () => resposta, maybeSingle: async () => resposta }),
-          then: (r: (v: unknown) => unknown) => r(resposta),
+          select: () => ({ single: async () => answer, maybeSingle: async () => answer }),
+          then: (r: (v: unknown) => unknown) => r(answer),
         };
       },
-      update: (patch: Linha) => {
-        const cadeia: Record<string, unknown> = {};
-        const resposta = () => ({ data: { ...(banco.agendamento ?? {}), ...patch }, error: null });
-        for (const m of ["eq", "in"]) cadeia[m] = () => cadeia;
-        cadeia.select = () => cadeia;
-        cadeia.single = async () => resposta();
-        cadeia.then = (r: (v: unknown) => unknown) => r(resposta());
-        return cadeia;
+      update: (patch: Row) => {
+        const chain: Record<string, unknown> = {};
+        const answer = () => ({ data: { ...(database.agendamento ?? {}), ...patch }, error: null });
+        for (const m of ["eq", "in"]) chain[m] = () => chain;
+        chain.select = () => chain;
+        chain.single = async () => answer();
+        chain.then = (r: (v: unknown) => unknown) => r(answer());
+        return chain;
       },
     }),
-    rpc: async (fn: string, args: Linha) => {
-      banco.rpc.push({ fn, args });
+    rpc: async (fn: string, args: Row) => {
+      database.rpc.push({ fn, args });
       if(fn==="fn_appointment_change") {
-        expect(args.p_org).toBe(ORG);expect(args.p_id).toBe(AGENDAMENTO);
-        return {data:{...banco.agendamento,...args.p_patch as Linha,revision:2},error:null};
+        expect(args.p_org).toBe(ORG);expect(args.p_id).toBe(APPOINTMENT);
+        return {data:{...database.agendamento,...args.p_patch as Row,revision:2},error:null};
       }
       return { data: null, error: null };
     },
@@ -141,51 +141,51 @@ function cliente(): SupabaseClient {
 
 const ctx: HandlerCtx = {
   organization_id: ORG,
-  actor: { type: "user", id: USUARIO, role: "admin" },
+  actor: { type: "user", id: USER, role: "admin" },
   requestId: "req-1",
 };
 
-/** As linhas que chegaram à timeline. */
-function atividades(): Linha[] {
-  return banco.inserido["crm_lead_activities"] ?? [];
+
+function activities(): Row[] {
+  return database.inserido["crm_lead_activities"] ?? [];
 }
 
-/** Os avisos de rastro perdido que chegaram ao `event_log`. */
-function avisosDeRastroPerdido(): Array<{ fn: string; args: Linha }> {
-  return banco.rpc.filter(
+
+function noticesOfTraceLost(): Array<{ fn: string; args: Row }> {
+  return database.rpc.filter(
     (c) => c.fn === "emit_event" && c.args.p_event_type === "crm.activity_write_failed",
   );
 }
 
 beforeEach(() => {
-  // O mock de `audit` acumula chamadas entre casos; limpar ANTES de configurar.
+
   vi.clearAllMocks();
-  horarioOfertado = HORARIO;
-  banco = {
+  scheduleOfertado = SCHEDULE;
+  database = {
     tipo: {
-      id: TIPO,
+      id: TYPE,
       name: "Consultation",
       is_active: true,
       duration_minutes: 30,
-      default_owner_user_id: USUARIO,
+      default_owner_user_id: USER,
       requires_confirmation: false,
       location_kind: "in_person",
       location_details: null,
     },
-    contato: { id: CONTATO },
+    contato: { id: CONTACT },
     agendamento: {
-      id: AGENDAMENTO,
-      event_type_id: TIPO,
-      owner_user_id: USUARIO,
-      contact_id: CONTATO,
-      starts_at: HORARIO,
+      id: APPOINTMENT,
+      event_type_id: TYPE,
+      owner_user_id: USER,
+      contact_id: CONTACT,
+      starts_at: SCHEDULE,
       status: "confirmed",
       time_zone: "America/Sao_Paulo",
     },
-    negocios: [negocioAberto()],
+    negocios: [dealOpen()],
     criado: {
-      id: AGENDAMENTO,
-      starts_at: HORARIO,
+      id: APPOINTMENT,
+      starts_at: SCHEDULE,
       ends_at: "2026-09-02T13:30:00.000Z",
       status: "confirmed",
       time_zone: "America/Sao_Paulo",
@@ -194,242 +194,242 @@ beforeEach(() => {
     inserido: {},
     rpc: [],
   };
-  vi.mocked(horariosLivresDaOrg).mockImplementation(async () => coletaOk());
+  vi.mocked(timesFreeOfOrg).mockImplementation(async () => coletaOk());
 });
 
-describe("a agenda grava na timeline", () => {
-  it("marcar nasce como `appointment_scheduled` no negócio do contato", async () => {
-    await marcarAgendamentoHandler(cliente(), ctx, {
-      event_type_id: TIPO,
-      starts_at: HORARIO,
-      contact_id: CONTATO,
+describe("the agenda records in the timeline", () => {
+  it("marking is born as `appointment_scheduled` in the contact business", async () => {
+    await markAppointmentHandler(customer(), ctx, {
+      event_type_id: TYPE,
+      starts_at: SCHEDULE,
+      contact_id: CONTACT,
     });
 
     expect(
-      atividades(),
+      activities(),
       "marcar não gravou atividade nenhuma: a equipe abre o dossiê do cliente e não vê que há consulta marcada — e quem lê a timeline conclui que ninguém falou com ele",
     ).toHaveLength(1);
-    const linha = atividades()[0]!;
+    const row = activities()[0]!;
     expect(
-      linha.type,
+      row.type,
       "a atividade nasceu com outro tipo: a timeline mostra uma frase errada sobre o que aconteceu, e ninguém desconfia de uma linha que existe",
     ).toBe("appointment_scheduled");
     expect(
-      linha.lead_id,
+      row.lead_id,
       "a atividade foi ancorada no negócio errado (ou no id do contato): o rastro da consulta aparece no dossiê de outra pessoa",
-    ).toBe(NEGOCIO);
+    ).toBe(DEAL);
     expect(
-      linha.source_id,
+      row.source_id,
       "a atividade não aponta para o compromisso: quem vê a linha na timeline não tem como chegar ao horário marcado",
-    ).toBe(AGENDAMENTO);
+    ).toBe(APPOINTMENT);
     expect(
-      linha.actor_kind,
+      row.actor_kind,
       "o autor humano virou outra coisa na timeline: a tela deixa de dizer que foi a atendente quem marcou",
     ).toBe("user");
     expect(
-      linha.organization_id,
+      row.organization_id,
       "a atividade nasceu carimbada com outra organização: a consulta aparece na timeline de um cliente de OUTRA empresa e some da do dono — a RLS não pega, porque a linha saiu de dentro já com o id errado",
     ).toBe(ORG);
   });
 
-  it("o TOKEN de servidor não é a IA: a agenda e a timeline dizem a MESMA autoria", async () => {
+  it("the server TOKEN is not the AI: the agenda and timeline say the SAME authorship", async () => {
     const TOKEN_ID = "99999999-9999-4999-8999-999999999999";
     const token = { type: "api_token" as const, id: TOKEN_ID };
 
-    await marcarAgendamentoHandler(cliente(), { ...ctx, actor: token }, {
-      event_type_id: TIPO,
-      starts_at: HORARIO,
-      contact_id: CONTATO,
+    await markAppointmentHandler(customer(), { ...ctx, actor: token }, {
+      event_type_id: TYPE,
+      starts_at: SCHEDULE,
+      contact_id: CONTACT,
     });
 
-    const gravado = banco.inserido["calendar_appointments"]?.[0];
+    const recorded = database.inserido["calendar_appointments"]?.[0];
     expect(
-      gravado?.created_by_kind,
+      recorded?.created_by_kind,
       "o agendamento nascido por token ficou carimbado como `ai`: a agenda atribui à IA o que a integração marcou, e a leitura de 'o que a IA marcou' incha",
     ).toBe("system");
     expect(
-      atividades()[0]?.actor_kind,
+      activities()[0]?.actor_kind,
       "a timeline discordou do agendamento sobre o MESMO gesto — é esta divergência que a issue descreve",
     ).toBe("system");
     expect(
-      gravado?.created_by_user_id,
+      recorded?.created_by_user_id,
       "o id do TOKEN foi para a coluna com FK para auth.users — em Postgres isso é violação de FK e a marcação morre com 500",
     ).toBeNull();
   });
 
-  it("o compromisso PERTENCE ao negócio — sem o vínculo o dossiê não acha o que foi marcado", async () => {
-    await marcarAgendamentoHandler(cliente(), ctx, {
-      event_type_id: TIPO,
-      starts_at: HORARIO,
-      contact_id: CONTATO,
+  it("the commitment BELONGS to the business — without the link the dossier does not find what was marked", async () => {
+    await markAppointmentHandler(customer(), ctx, {
+      event_type_id: TYPE,
+      starts_at: SCHEDULE,
+      contact_id: CONTACT,
     });
 
-    const vinculos = banco.inserido["crm_lead_links"] ?? [];
+    const links = database.inserido["crm_lead_links"] ?? [];
     expect(
-      vinculos,
+      links,
       "o compromisso não foi vinculado ao negócio: a timeline diz que há consulta marcada, mas o dossiê não lista o horário — quem abre o negócio para ligar não acha o que foi combinado",
     ).toHaveLength(1);
     expect(
-      vinculos[0],
+      links[0],
       "o vínculo nasceu apontando para outro lugar (negócio errado, alvo errado ou tipo de vínculo errado): o dossiê certo continua vazio e o compromisso pendura no de outra pessoa",
     ).toMatchObject({
       organization_id: ORG,
-      lead_id: NEGOCIO,
+      lead_id: DEAL,
       target_kind: ALVO_DE_VINCULO_DO_AGENDAMENTO,
-      target_id: AGENDAMENTO,
+      target_id: APPOINTMENT,
       link_kind: VINCULO_DE_AGENDAMENTO,
     });
   });
 
-  it("marcar SEM contato não inventa atividade — o par que prova que a sonda enxerga", async () => {
-    await marcarAgendamentoHandler(cliente(), ctx, { event_type_id: TIPO, starts_at: HORARIO });
+  it("marking NO contact does not invent activity — the pair that proves that the probe sees", async () => {
+    await markAppointmentHandler(customer(), ctx, { event_type_id: TYPE, starts_at: SCHEDULE });
 
     expect(
-      atividades(),
+      activities(),
       "nasceu atividade para um compromisso sem contato: a timeline de alguém recebeu um agendamento que não é dele",
     ).toHaveLength(0);
     expect(
-      banco.inserido["calendar_appointments"],
+      database.inserido["calendar_appointments"],
       "o compromisso sem contato nem chegou a ser criado — a sonda está medindo um caminho que não aconteceu",
     ).toHaveLength(1);
   });
 
-  it("cancelar nasce como `appointment_cancelled` — é a operação que alguém pode querer negar ter feito", async () => {
-    await cancelarAgendamentoHandler(cliente(), ctx, { id: AGENDAMENTO, reason: "cliente pediu" });
+  it("cancel is born as `appointment_cancelled` — it is the operation that someone may want to deny having done", async () => {
+    await cancelAppointmentHandler(customer(), ctx, { id: APPOINTMENT, reason: "cliente pediu" });
 
     expect(
-      atividades().map((l) => l.type),
+      activities().map((l) => l.type),
       "cancelar não deixou rastro na timeline: o horário some da grade e ninguém consegue dizer quem desmarcou nem quando",
     ).toEqual(["appointment_cancelled"]);
   });
 
-  it("remarcar nasce como `appointment_rescheduled`, não como cancelamento seguido de marcação", async () => {
-    horarioOfertado = OUTRO_HORARIO;
-    await alterarAgendamentoHandler(cliente(), ctx, { id: AGENDAMENTO, starts_at: OUTRO_HORARIO });
+  it("rescheduling is born as `appointment_rescheduled`, not as cancellation followed by booking", async () => {
+    scheduleOfertado = OTHER_SCHEDULE;
+    await changeAppointmentHandler(customer(), ctx, { id: APPOINTMENT, starts_at: OTHER_SCHEDULE });
 
     expect(
-      atividades().map((l) => l.type),
+      activities().map((l) => l.type),
       "remarcar contou outra história: a timeline diz que o cliente desistiu e voltou, quando ele só mudou de horário",
     ).toEqual(["appointment_rescheduled"]);
   });
 });
 
-describe("quando a gravação da timeline falha", () => {
-  it("a mutação NÃO cai junto — a linha do agendamento continua nascendo", async () => {
-    // Registro é fire-and-forget POR DECISÃO (activity-write-failure.ts): a
-    // timeline não pode derrubar a operação que ela descreve.
-    banco.erroAoGravar["crm_lead_activities"] = "23514: actor_kind inválido";
+describe("when timeline recording fails", () => {
+  it("the mutation does NOT fall together — the agenda line continues to be born", async () => {
 
-    const criado = await marcarAgendamentoHandler(cliente(), ctx, {
-      event_type_id: TIPO,
-      starts_at: HORARIO,
-      contact_id: CONTATO,
+
+    database.erroAoGravar["crm_lead_activities"] = "23514: actor_kind inválido";
+
+    const created = await markAppointmentHandler(customer(), ctx, {
+      event_type_id: TYPE,
+      starts_at: SCHEDULE,
+      contact_id: CONTACT,
     });
 
     expect(
-      criado.id,
+      created.id,
       "a falha ao registrar derrubou a marcação: o cliente ouviu 'deu erro' e desligou, quando o horário dele estava livre e a operação era possível",
-    ).toBe(AGENDAMENTO);
+    ).toBe(APPOINTMENT);
     expect(
-      banco.inserido["calendar_appointments"],
+      database.inserido["calendar_appointments"],
       "o compromisso não foi gravado: a timeline levou a mutação junto com ela",
     ).toHaveLength(1);
     expect(
-      atividades(),
+      activities(),
       "a atividade nasceu apesar do erro — o dublê não está simulando a recusa do banco, e o caso mede outra coisa",
     ).toHaveLength(0);
   });
 
-  it("o ramo SEM NEGÓCIO conta a perda — controle que prova que a sonda de aviso enxerga", async () => {
-    banco.negocios = [];
+  it("the NO BUSINESS branch counts the loss — control that proves the warning probe sees", async () => {
+    database.negocios = [];
 
-    await marcarAgendamentoHandler(cliente(), ctx, {
-      event_type_id: TIPO,
-      starts_at: HORARIO,
-      contact_id: CONTATO,
+    await markAppointmentHandler(customer(), ctx, {
+      event_type_id: TYPE,
+      starts_at: SCHEDULE,
+      contact_id: CONTACT,
     });
 
     expect(
-      avisosDeRastroPerdido(),
+      noticesOfTraceLost(),
       "nem o ramo previsto avisa: nenhuma perda de rastro desta feature chega ao event_log, e a garantia de '100% das mutações geram atividade' passa a ser afirmação sem medição",
     ).toHaveLength(1);
-    expect(avisosDeRastroPerdido()[0]!.args.p_payload).toMatchObject({
+    expect(noticesOfTraceLost()[0]!.args.p_payload).toMatchObject({
       activity_type: "appointment_scheduled",
     });
-    // O PAR do caso do vínculo: sem negócio não há onde ancorar, e nada é
-    // pendurado. Sem esta linha, um INSERT incondicional passaria nos dois.
+
+
     expect(
-      banco.inserido["crm_lead_links"] ?? [],
+      database.inserido["crm_lead_links"] ?? [],
       "nasceu vínculo mesmo sem negócio para ancorar: o compromisso ficou pendurado num id que não é de negócio nenhum, e o dossiê que o listar mostra o dado de outro",
     ).toHaveLength(0);
   });
 
-  it("⚠️ DÍVIDA CONGELADA: o ramo de ERRO não conta a perda — engoliu por esquecimento", async () => {
-    banco.erroAoGravar["crm_lead_activities"] = "23503: actor_agent_id viola FK";
+  it("⚠️ FROZEN DEBT: the ERROR branch does not count the loss — swallowed due to forgetfulness", async () => {
+    database.erroAoGravar["crm_lead_activities"] = "23503: actor_agent_id viola FK";
 
-    await marcarAgendamentoHandler(cliente(), ctx, {
-      event_type_id: TIPO,
-      starts_at: HORARIO,
-      contact_id: CONTATO,
+    await markAppointmentHandler(customer(), ctx, {
+      event_type_id: TYPE,
+      starts_at: SCHEDULE,
+      contact_id: CONTACT,
     });
 
     expect(
-      avisosDeRastroPerdido(),
+      noticesOfTraceLost(),
       "o handler passou a contar a falha de escrita da timeline (o que é o comportamento CERTO): troque este caso para exigir 1 aviso — a dívida foi paga",
     ).toHaveLength(0);
   });
 });
 
-describe("marcar grava local e observação neste compromisso", () => {
-  function linhaDoCompromisso(): Linha {
-    const linhas = banco.inserido["calendar_appointments"] ?? [];
-    expect(linhas, "o compromisso nem chegou a nascer — a sonda está no caminho errado").toHaveLength(
+describe("schedule recording location and observation in this appointment", () => {
+  function rowOfCommitment(): Row {
+    const rows = database.inserido["calendar_appointments"] ?? [];
+    expect(rows, "o compromisso nem chegou a nascer — a sonda está no caminho errado").toHaveLength(
       1,
     );
-    return linhas[0]!;
+    return rows[0]!;
   }
 
-  it("o que a tela mandou vence o default do tipo, e não cai em notes", async () => {
-    banco.tipo = { ...banco.tipo, location_details: "Sala 2" };
-    await marcarAgendamentoHandler(cliente(), ctx, {
-      event_type_id: TIPO,
-      starts_at: HORARIO,
-      contact_id: CONTATO,
+  it("what the screen sent beats the type's default, and does not fall into notes", async () => {
+    database.tipo = { ...database.tipo, location_details: "Sala 2" };
+    await markAppointmentHandler(customer(), ctx, {
+      event_type_id: TYPE,
+      starts_at: SCHEDULE,
+      contact_id: CONTACT,
       location_details: "Rua das Flores, 10",
       description: "Trazer exames",
     });
 
-    const linha = linhaDoCompromisso();
-    expect(linha.location_details).toBe("Rua das Flores, 10");
-    expect(linha.description).toBe("Trazer exames");
+    const row = rowOfCommitment();
+    expect(row.location_details).toBe("Rua das Flores, 10");
+    expect(row.description).toBe("Trazer exames");
     expect(
-      linha.notes,
+      row.notes,
       "observação gravada em notes: o calendário não publica notes, e o compromisso nasce mudo",
     ).toBeNull();
   });
 
-  it("endereço em branco NÃO herda o do tipo — quem apagou quis apagar", async () => {
-    banco.tipo = { ...banco.tipo, location_details: "Sala 2" };
-    await marcarAgendamentoHandler(cliente(), ctx, {
-      event_type_id: TIPO,
-      starts_at: HORARIO,
-      contact_id: CONTATO,
+  it("blank address does NOT inherit the type address — whoever deleted it wanted to delete it", async () => {
+    database.tipo = { ...database.tipo, location_details: "Sala 2" };
+    await markAppointmentHandler(customer(), ctx, {
+      event_type_id: TYPE,
+      starts_at: SCHEDULE,
+      contact_id: CONTACT,
       location_details: "   ",
     });
 
-    expect(linhaDoCompromisso().location_details).toBeNull();
+    expect(rowOfCommitment().location_details).toBeNull();
   });
 
-  it("sem os campos, herda o local do tipo e nasce sem observação", async () => {
-    banco.tipo = { ...banco.tipo, location_details: "Sala 2" };
-    await marcarAgendamentoHandler(cliente(), ctx, {
-      event_type_id: TIPO,
-      starts_at: HORARIO,
-      contact_id: CONTATO,
+  it("without the fields, inherits the location of the type and is born without observation", async () => {
+    database.tipo = { ...database.tipo, location_details: "Sala 2" };
+    await markAppointmentHandler(customer(), ctx, {
+      event_type_id: TYPE,
+      starts_at: SCHEDULE,
+      contact_id: CONTACT,
     });
 
-    const linha = linhaDoCompromisso();
-    expect(linha.location_details).toBe("Sala 2");
-    expect(linha.description).toBeNull();
+    const row = rowOfCommitment();
+    expect(row.location_details).toBe("Sala 2");
+    expect(row.description).toBeNull();
   });
 });

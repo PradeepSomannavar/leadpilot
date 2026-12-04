@@ -1,56 +1,47 @@
-/**
- * Feriados nacionais do Brasil — CALCULADOS, não listados à mão.
- * Usados pelo cálculo do prazo da LGPD para saltar dias não úteis.
- */
+
 
 import { diaEmTornoDaPascoa } from "./pascoa";
 
-/** Primeiro ano coberto pelo calendário gerado. */
+
 export const PRIMEIRO_ANO_COBERTO = 2000;
 
-/**
- * Último ano coberto. O teste vigia que ele alcance o ano atual + 2; quando a
- * data chegar perto, o vermelho é o pedido de estender.
- */
+
 export const ULTIMO_ANO_COBERTO = 2100;
 
-/** Feriados fixos — mesma data em todo ano (`MM-DD`). */
+
 const FIXED_DATES = [
-  "01-01", // Confraternização Universal
+  "01-01",
   "04-21", // Tiradentes
-  "05-01", // Dia do Trabalho
-  "09-07", // Independência
-  "10-12", // Nossa Senhora Aparecida
-  "11-02", // Finados
-  "11-15", // Proclamação da República
-  "12-25", // Natal
+  "05-01",
+  "09-07",
+  "10-12",
+  "11-02",
+  "11-15",
+  "12-25",
 ];
 
-/** Primeiro ano em que o 20/11 é feriado nacional (Lei 14.759/2023). */
+
 export const PRIMEIRO_ANO_DA_CONSCIENCIA_NEGRA = 2024;
 
-/**
- * Os feriados de um ano: os oito fixos, o 20/11 a partir de 2024, a segunda e a
- * terça de Carnaval (Páscoa − 48 e − 47), a Sexta-feira Santa (Páscoa − 2) e o …
- */
-export function feriadosDoBrasilDoAno(ano: number): string[] {
+
+export function feriadosDoBrasilDoAno(year: number): string[] {
   return [
-    ...FIXED_DATES.map((md) => `${ano}-${md}`),
-    // Dia Nacional de Zumbi e da Consciência Negra — doc 108, A (Lei 14.759/2023)
-    ...(ano >= PRIMEIRO_ANO_DA_CONSCIENCIA_NEGRA ? [`${ano}-11-20`] : []),
-    diaEmTornoDaPascoa(ano, -48), // Segunda-feira de Carnaval
-    diaEmTornoDaPascoa(ano, -47), // Terça-feira de Carnaval
-    diaEmTornoDaPascoa(ano, -2), // Sexta-feira Santa
-    diaEmTornoDaPascoa(ano, 60), // Corpo de Deus
+    ...FIXED_DATES.map((md) => `${year}-${md}`),
+
+    ...(year >= PRIMEIRO_ANO_DA_CONSCIENCIA_NEGRA ? [`${year}-11-20`] : []),
+    diaEmTornoDaPascoa(year, -48),
+    diaEmTornoDaPascoa(year, -47),
+    diaEmTornoDaPascoa(year, -2),
+    diaEmTornoDaPascoa(year, 60),
   ];
 }
 
 export const HOLIDAYS_BR_ISO: string[] = (() => {
-  const lista: string[] = [];
-  for (let ano = PRIMEIRO_ANO_COBERTO; ano <= ULTIMO_ANO_COBERTO; ano++) {
-    lista.push(...feriadosDoBrasilDoAno(ano));
+  const list: string[] = [];
+  for (let year = PRIMEIRO_ANO_COBERTO; year <= ULTIMO_ANO_COBERTO; year++) {
+    list.push(...feriadosDoBrasilDoAno(year));
   }
-  return lista;
+  return list;
 })();
 
 const _holidaySet = new Set(HOLIDAYS_BR_ISO);
@@ -60,7 +51,7 @@ const _holidaySet = new Set(HOLIDAYS_BR_ISO);
  * Comparison is done in America/Sao_Paulo timezone.
  */
 export function isHolidayBR(date: Date): boolean {
-  // Format: YYYY-MM-DD in São Paulo timezone
+
   const isoDate = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "America/Sao_Paulo",
     year: "numeric",

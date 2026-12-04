@@ -1,4 +1,4 @@
-/** OUVIDORIA — A LISTA DA TELA DE GESTÃO (#3611, fatia 3). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
@@ -11,7 +11,7 @@ import { ehStatusDaOuvidoria } from "./transicao";
 /** Manifestações por página. Constante do servidor, nunca da URL (ver cabeçalho). */
 export const MANIFESTACOES_POR_PAGINA = 25;
 
-/** Uma linha da lista. Sem `texto`: o relato é do detalhe. */
+
 export interface ManifestacaoNaLista {
   id: string;
   protocolo: string;
@@ -22,10 +22,10 @@ export interface ManifestacaoNaLista {
 
 export interface PaginaDaLista {
   manifestacoes: ManifestacaoNaLista[];
-  /** A página que foi lida (1 quando a URL não pedia nenhuma). */
+
   pagina: number;
   porPagina: number;
-  /** Total de manifestações que casam com o filtro — não o tamanho da página. */
+
   total: number;
   temMais: boolean;
 }
@@ -40,16 +40,16 @@ export interface DepsDaLista {
   organizationId: string;
 }
 
-/** O pedido como ele chega da URL: texto solto, sem tipo. */
+
 export interface PedidoDaLista {
   status?: string | null;
   pagina?: string | null;
 }
 
-const COLUNAS = "id, protocolo, canal, status, created_at";
+const COLUMNS = "id, protocolo, canal, status, created_at";
 
-/** A linha como o banco a devolve. Os enums são os mesmos CHECKs da tabela. */
-const linhaDaLista = z.object({
+
+const rowOfList = z.object({
   id: z.string(),
   protocolo: z.string(),
   canal: z.enum(CANAIS_DA_OUVIDORIA),
@@ -61,38 +61,38 @@ const linhaDaLista = z.object({
  * O status pedido, ou `null` para "todos". Valor desconhecido NÃO é erro: cai em
  * "todos" (ver cabeçalho). `null` aqui nunca significa "nenhum status".
  */
-export function statusPedido(bruto: unknown): StatusDaOuvidoria | null {
-  if (typeof bruto !== "string") return null;
-  const limpo = bruto.trim();
-  return ehStatusDaOuvidoria(limpo) ? limpo : null;
+export function statusPedido(raw: unknown): StatusDaOuvidoria | null {
+  if (typeof raw !== "string") return null;
+  const clean = raw.trim();
+  return ehStatusDaOuvidoria(clean) ? clean : null;
 }
 
 /** Uma página da lista da organização. Nunca lança. */
 export async function listarManifestacoes(
   deps: DepsDaLista,
-  pedido: PedidoDaLista = {},
+  request: PedidoDaLista = {},
 ): Promise<ResultadoDaLista> {
-  const pagina = paginaDaUrl(pedido.pagina ?? null);
-  const status = statusPedido(pedido.status);
-  const [de, ate] = intervaloDaPagina(pagina, MANIFESTACOES_POR_PAGINA);
+  const page = paginaDaUrl(request.pagina ?? null);
+  const status = statusPedido(request.status);
+  const [from, until] = intervaloDaPagina(page, MANIFESTACOES_POR_PAGINA);
 
-  let consulta = deps.supabase
+  let query = deps.supabase
     .from("ouvidoria_manifestacoes")
-    .select(COLUNAS, { count: "exact" })
+    .select(COLUMNS, { count: "exact" })
     // A cerca de tenant: sem esta linha a lista mostra o acervo do vizinho, e
     // não há sintoma na tela (ver cabeçalho e o caso de tenant do teste).
     .eq("organization_id", deps.organizationId);
 
-  if (status) consulta = consulta.eq("status", status);
+  if (status) query = query.eq("status", status);
 
-  const { data, error, count } = await consulta
-    // Mais recentes primeiro — é a pergunta da tela. O desempate por `id` existe
-    // para a página ser determinística quando duas manifestações entram no
-    // mesmo instante (o `created_at` empata, e sem desempate a linha pode
-    // aparecer em duas páginas ou em nenhuma).
+  const { data, error, count } = await query
+
+
+
+
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
-    .range(de, ate);
+    .range(from, until);
 
   if (error) {
     // Página além da última: lista vazia, não erro (ver cabeçalho).
@@ -101,7 +101,7 @@ export async function listarManifestacoes(
         ok: true,
         pagina: {
           manifestacoes: [],
-          pagina,
+          pagina: page,
           porPagina: MANIFESTACOES_POR_PAGINA,
           total: 0,
           temMais: false,
@@ -115,29 +115,29 @@ export async function listarManifestacoes(
     return { ok: false, erro: "erro_ao_ler" };
   }
 
-  const linhas = Array.isArray(data) ? data : [];
-  const manifestacoes = linhas.flatMap<ManifestacaoNaLista>((bruta) => {
-    const lida = linhaDaLista.safeParse(bruta);
-    if (!lida.success) {
-      // Os CHECKs da tabela tornam isto impossível; se acontecer, fica no log
-      // em vez de a linha sumir da lista sem rastro.
+  const rows = Array.isArray(data) ? data : [];
+  const reports = rows.flatMap<ManifestacaoNaLista>((rawLocal) => {
+    const read = rowOfList.safeParse(rawLocal);
+    if (!read.success) {
+
+
       logger.warn("[ouvidoria] linha fora do formato na lista", { organization_id: deps.organizationId });
       return [];
     }
-    const l = lida.data;
+    const l = read.data;
     return [{ id: l.id, protocolo: l.protocolo, canal: l.canal, status: l.status, createdAt: l.created_at }];
   });
 
-  const total = typeof count === "number" ? count : manifestacoes.length;
+  const total = typeof count === "number" ? count : reports.length;
 
   return {
     ok: true,
     pagina: {
-      manifestacoes,
-      pagina,
+      manifestacoes: reports,
+      pagina: page,
       porPagina: MANIFESTACOES_POR_PAGINA,
       total,
-      temMais: pagina * MANIFESTACOES_POR_PAGINA < total,
+      temMais: page * MANIFESTACOES_POR_PAGINA < total,
     },
   };
 }

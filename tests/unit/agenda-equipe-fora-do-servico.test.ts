@@ -9,23 +9,23 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const ORG = "00000000-0000-4000-8000-000000000001";
-const DONO = "00000000-0000-4000-8000-0000000000aa";
-const COLEGA = "00000000-0000-4000-8000-0000000000bb";
-const TIPO = "00000000-0000-4000-8000-0000000000dd";
+const OWNER = "00000000-0000-4000-8000-0000000000aa";
+const COLLEAGUE = "00000000-0000-4000-8000-0000000000bb";
+const TYPE = "00000000-0000-4000-8000-0000000000dd";
 
-function sbDeTeste(chamadas: string[]) {
+function sbOfTeste(calls: string[]) {
   const q = {
     select: () => q,
     eq: () => q,
     maybeSingle: async () => ({
-      data: { id: TIPO, name: "Aula", is_active: true, duration_minutes: 30, service_enabled: true },
+      data: { id: TYPE, name: "Aula", is_active: true, duration_minutes: 30, service_enabled: true },
       error: null,
     }),
   };
   return {
     from: () => q,
-    rpc: async (nome: string) => {
-      chamadas.push(nome);
+    rpc: async (name: string) => {
+      calls.push(name);
       return { data: null, error: null };
     },
   } as unknown as SupabaseClient;
@@ -34,35 +34,35 @@ function sbDeTeste(chamadas: string[]) {
 const ctx = {
   organization_id: ORG,
   requestId: "req-4006",
-  actor: { type: "user", id: DONO, role: "agent" },
+  actor: { type: "user", id: OWNER, role: "agent" },
 } as unknown as HandlerCtx;
 
-const marcacao = {
-  event_type_id: TIPO,
+const marking = {
+  event_type_id: TYPE,
   starts_at: "2026-09-21T13:00:00.000Z",
-  team_guest_user_ids: [COLEGA],
+  team_guest_user_ids: [COLLEAGUE],
 };
 
-describe("#4006 · a equipe fica de fora do tipo de serviço", () => {
-  it("POST com convidados é 422 nomeado e a reserva não é chamada", async () => {
-    const chamadas: string[] = [];
-    await expect(marcarAgendamentoHandler(sbDeTeste(chamadas), ctx, marcacao)).rejects.toMatchObject({
+describe("#4006 · the team is left out of the type of service", () => {
+  it("POST with guests is 422 named and reservation is not called", async () => {
+    const calls: string[] = [];
+    await expect(marcarAgendamentoHandler(sbOfTeste(calls), ctx, marking)).rejects.toMatchObject({
       status: 422,
       code: "agenda_equipe_no_servico",
     });
-    expect(chamadas).toEqual([]);
+    expect(calls).toEqual([]);
   });
 
-  const tela = readFileSync("app/app/agenda/_client.tsx", "utf8");
+  const screen = readFileSync("app/app/agenda/_client.tsx", "utf8");
 
-  it("a tela não mostra os botões de convidado num serviço", () => {
-    expect(tela).toMatch(/\{!(?:tipo|eventType)\?\.servico \? \(\n              <fieldset>/);
+  it("the screen does not show the guest buttons in a service", () => {
+    expect(screen).toMatch(/\{!(?:tipo|eventType)\?\.servico \? \(\n              <fieldset>/);
   });
 
-  it("marcar a equipe e depois trocar para um serviço não envia a lista", () => {
-    const inicio = tela.search(/return (?:marcar|book)\b/);
-    expect(inicio).toBeGreaterThan(-1);
-    const bloco = tela.slice(inicio, tela.indexOf(".then((r) => {", inicio));
-    expect(bloco).toMatch(/team_guest_user_ids:\s*(?:convidadosDaEquipe|teamGuestIds)\.length && !(?:tipo|eventType)\.servico/);
+  it("marking the team and then switching to a service does not send the list", () => {
+    const start = screen.search(/return (?:marcar|book)\b/);
+    expect(start).toBeGreaterThan(-1);
+    const block = screen.slice(start, screen.indexOf(".then((r) => {", start));
+    expect(block).toMatch(/team_guest_user_ids:\s*(?:convidadosDaEquipe|teamGuestIds)\.length && !(?:tipo|eventType)\.servico/);
   });
 });

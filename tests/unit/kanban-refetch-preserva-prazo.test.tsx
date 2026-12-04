@@ -5,20 +5,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useBoard } from "@/hooks/kanban/useBoard";
 
 vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
-  useRealtimeChannel: () => ({ status: "subscribed", ultimaEntrega: ultima }),
+  useRealtimeChannel: () => ({ status: "subscribed", ultimaEntrega: last }),
 }));
-const { ultima } = vi.hoisted(() => ({ ultima: { current: null } }));
+const { ultima: last } = vi.hoisted(() => ({ ultima: { current: null } }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: async () => ({ data: { leads: [] } }) } }));
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
 
-describe("quadro mantém o prazo da releitura de segurança", () => {
-  it("redesenhos não adiam indefinidamente os 45 segundos de revogação", async () => {
+describe("framework maintains the security review deadline", () => {
+  it("redesigns do not indefinitely postpone the 45 second repeal", async () => {
     vi.useFakeTimers();
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const reler = vi.spyOn(qc, "refetchQueries").mockResolvedValue(undefined);
+    const reread = vi.spyOn(qc, "refetchQueries").mockResolvedValue(undefined);
     function wrapper({ children }: { children: ReactNode }) {
       return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
     }
@@ -29,11 +29,11 @@ describe("quadro mantém o prazo da releitura de segurança", () => {
       });
       hook.rerender();
     }
-    expect(reler).not.toHaveBeenCalled();
+    expect(reread).not.toHaveBeenCalled();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5_000);
     });
-    expect(reler).toHaveBeenCalledExactlyOnceWith({
+    expect(reread).toHaveBeenCalledExactlyOnceWith({
       queryKey: ["board", "pipeline-a"],
       exact: true,
     });
@@ -42,7 +42,7 @@ describe("quadro mantém o prazo da releitura de segurança", () => {
   });
 });
 
-it("trocar o funil reinicia o prazo e não consulta o funil anterior", async () => {
+it("changing the funnel resets the deadline and does not consult the previous funnel", async () => {
   vi.useFakeTimers();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const refetch = vi.spyOn(qc, "refetchQueries").mockResolvedValue(undefined);

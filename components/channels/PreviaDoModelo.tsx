@@ -1,12 +1,11 @@
 "use client";
-/** A prévia de um modelo aprovado — cabeçalho, corpo, rodapé, botões e carrossel. */
 import { useT } from "@/hooks/i18n/useT";
 import type { BlocoDaPrevia, PreviaDaMensagem } from "@/lib/channels/meta/render-template";
 
-type Tom = "aviso" | "neutro";
+type Tone = "aviso" | "neutro";
 
-const CORES: Record<
-  Tom,
+const COLORS: Record<
+  Tone,
   { moldura: string; rotulo: string; texto: string; borda: string; tracejado: string }
 > = {
   aviso: {
@@ -25,110 +24,105 @@ const CORES: Record<
   },
 };
 
-/** Um trecho do texto da prévia — com cada `{{n}}` SEM valor destacado. */
-function Trecho({ texto }: { texto: string }) {
-  const partes = texto.split(/(\{\{\w+\}\})/g);
+function Excerpt({ texto: text }: { texto: string }) {
+  const parts = text.split(/(\{\{\w+\}\})/g);
   return (
     <>
-      {partes.map((parte, i) =>
-        /^\{\{\w+\}\}$/.test(parte) ? (
+      {parts.map((part, i) =>
+        /^\{\{\w+\}\}$/.test(part) ? (
           <span
             key={i}
             data-testid="parametro-em-falta"
             className="rounded-md bg-primary/10 px-1 py-0.5 font-mono text-[11px] font-medium text-primary ring-1 ring-primary/20"
           >
-            {parte}
+            {part}
           </span>
         ) : (
-          <span key={i}>{parte}</span>
+          <span key={i}>{part}</span>
         ),
       )}
     </>
   );
 }
 
-/** Mídia do cabeçalho, corpo e cabeçalho de UM bloco — o de cima ou o de um card. */
-function Bloco({ bloco, prefixo, tom }: { bloco: BlocoDaPrevia; prefixo: string; tom: Tom }) {
+function Block({ bloco: block, prefixo: prefix, tom: tone }: { bloco: BlocoDaPrevia; prefixo: string; tom: Tone }) {
   const t = useT();
-  const cor = CORES[tom];
+  const color = COLORS[tone];
   return (
     <>
-      {bloco.midia && (
-        <div data-testid={`${prefixo}midia`} className="min-w-0">
-          {bloco.midia.link ? (
-            bloco.midia.formato === "image" ? (
+      {block.midia && (
+        <div data-testid={`${prefix}midia`} className="min-w-0">
+          {block.midia.link ? (
+            block.midia.formato === "image" ? (
               <img
-                src={bloco.midia.link}
+                src={block.midia.link}
                 alt={t("Header media preview")}
-                className={`max-h-36 w-full rounded-md border object-cover ${cor.borda}`}
+                className={`max-h-36 w-full rounded-md border object-cover ${color.borda}`}
               />
-            ) : bloco.midia.formato === "video" ? (
+            ) : block.midia.formato === "video" ? (
               <video
-                src={bloco.midia.link}
+                src={block.midia.link}
                 controls
                 preload="metadata"
-                className={`max-h-36 w-full rounded-md border ${cor.borda}`}
+                className={`max-h-36 w-full rounded-md border ${color.borda}`}
               />
             ) : (
               <a
-                href={bloco.midia.link}
+                href={block.midia.link}
                 target="_blank"
                 rel="noreferrer"
                 className="block truncate rounded-md border border-input bg-background px-2 py-1 text-xs underline"
               >
-                {bloco.midia.link}
+                {block.midia.link}
               </a>
             )
           ) : (
-            // Sem link não há o que desenhar. Dizer isso é melhor que um
-            // retângulo de imagem quebrada — e o campo acima é onde ele entra.
-            <p className={`text-xs ${cor.rotulo}`}>
+            <p className={`text-xs ${color.rotulo}`}>
               {t("Paste the media link to see the preview here.")}
             </p>
           )}
         </div>
       )}
 
-      {bloco.cabecalho && (
+      {block.cabecalho && (
         <p
-          data-testid={`${prefixo}cabecalho`}
-          className={`text-sm font-semibold wrap-anywhere ${cor.texto}`}
+          data-testid={`${prefix}cabecalho`}
+          className={`text-sm font-semibold wrap-anywhere ${color.texto}`}
         >
-          <Trecho texto={bloco.cabecalho} />
+          <Excerpt texto={block.cabecalho} />
         </p>
       )}
 
-      {bloco.corpo && (
+      {block.corpo && (
         <p
-          data-testid={`${prefixo}corpo`}
-          className={`text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap ${cor.texto}`}
+          data-testid={`${prefix}corpo`}
+          className={`text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap ${color.texto}`}
         >
-          <Trecho texto={bloco.corpo} />
+          <Excerpt texto={block.corpo} />
         </p>
       )}
     </>
   );
 }
 
-/** Os botões do bloco, na ordem da definição — é o cliente quem escolhe um deles. */
-function Botoes({ bloco, prefixo, tom }: { bloco: BlocoDaPrevia; prefixo: string; tom: Tom }) {
-  if (bloco.botoes.length === 0) return null;
+function Buttons({ bloco: blockLocal, prefixo: prefixLocal, tom: toneLocal }: { bloco: BlocoDaPrevia; prefixo: string; tom: Tone }) {
+  if (blockLocal.botoes.length === 0) return null;
   return (
     <div
-      data-testid={`${prefixo}botoes`}
-      className={`flex flex-col gap-1 border-t pt-1.5 ${CORES[tom].borda}`}
+      data-testid={`${prefixLocal}botoes`}
+      className={`flex flex-col gap-1 border-t pt-1.5 ${COLORS[toneLocal].borda}`}
     >
-      {bloco.botoes.map((botao, i) => (
+      {blockLocal.botoes.map((button, i) => (
         <div
-          key={`${botao.tipo}:${i}`}
+          key={`${button.tipo}:${i}`}
           className="flex items-center justify-between gap-2 rounded-md border border-input bg-background px-2 py-1 text-xs"
         >
           <span className="font-medium">
-            <Trecho texto={botao.texto} />
+            <Excerpt texto={button.texto} />
           </span>
-          {botao.url && (
+          {button.url && (
             <span className="min-w-0 truncate text-muted-foreground">
-              <Trecho texto={botao.url} />
+              <Excerpt texto={button.url} />
             </span>
           )}
         </div>
@@ -137,44 +131,40 @@ function Botoes({ bloco, prefixo, tom }: { bloco: BlocoDaPrevia; prefixo: string
   );
 }
 
-/**
- * A prévia da mensagem COMPLETA. Quem preenche a olha ENQUANTO preenche: é ela
- * que responde "como vai ficar para o cliente?", antes do envio.
- */
-export function PreviaDoModelo({ previa, tom = "aviso" }: { previa: PreviaDaMensagem; tom?: Tom }) {
+export function PreviaDoModelo({ previa: preview, tom: toneLocal2 = "aviso" }: { previa: PreviaDaMensagem; tom?: Tone }) {
   const t = useT();
-  const cor = CORES[tom];
+  const colorLocal = COLORS[toneLocal2];
   return (
     <div
       data-testid="previa-modelo"
       role="group"
       aria-label={t("Message preview")}
-      className={`mt-2 flex flex-col gap-1.5 rounded-md border p-2.5 ${cor.moldura}`}
+      className={`mt-2 flex flex-col gap-1.5 rounded-md border p-2.5 ${colorLocal.moldura}`}
     >
-      <span className={`text-[10px] font-medium tracking-wide uppercase ${cor.rotulo}`}>
+      <span className={`text-[10px] font-medium tracking-wide uppercase ${colorLocal.rotulo}`}>
         {t("Message preview")}
       </span>
 
-      <Bloco bloco={previa} prefixo="previa-" tom={tom} />
+      <Block bloco={preview} prefixo="previa-" tom={toneLocal2} />
 
-      {previa.rodape && (
-        <p data-testid="previa-rodape" className={`text-[11px] ${cor.rotulo}`}>
-          {previa.rodape}
+      {preview.rodape && (
+        <p data-testid="previa-rodape" className={`text-[11px] ${colorLocal.rotulo}`}>
+          {preview.rodape}
         </p>
       )}
 
-      <Botoes bloco={previa} prefixo="previa-" tom={tom} />
+      <Buttons bloco={preview} prefixo="previa-" tom={toneLocal2} />
 
-      {previa.cards.map((card) => (
+      {preview.cards.map((card) => (
         <div
           key={card.indice}
-          className={`flex flex-col gap-1.5 rounded-md border border-dashed p-1.5 ${cor.tracejado}`}
+          className={`flex flex-col gap-1.5 rounded-md border border-dashed p-1.5 ${colorLocal.tracejado}`}
         >
-          <span className={`text-[10px] font-medium tracking-wide uppercase ${cor.rotulo}`}>
+          <span className={`text-[10px] font-medium tracking-wide uppercase ${colorLocal.rotulo}`}>
             {t("Carousel item")} {card.indice + 1}
           </span>
-          <Bloco bloco={card} prefixo={`previa-card-${card.indice}-`} tom={tom} />
-          <Botoes bloco={card} prefixo={`previa-card-${card.indice}-`} tom={tom} />
+          <Block bloco={card} prefixo={`previa-card-${card.indice}-`} tom={toneLocal2} />
+          <Buttons bloco={card} prefixo={`previa-card-${card.indice}-`} tom={toneLocal2} />
         </div>
       ))}
     </div>

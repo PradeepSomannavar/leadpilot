@@ -1,117 +1,117 @@
-# Runbook — o worker congelado: diagnóstico e remediação
+# Runbook — the frozen worker: diagnosis and remediation
 
-> ## Estado do ensaio: **U6-b EXECUTADO em 2026-08-13, com uma ressalva que muda o procedimento**
+> ## Test status: **U6-b PERFORMED on 2026-08-13, with a caveat that changes the procedure**
 >
-> O ensaio rodou numa VPS real, com estado legado **reproduzido** (não simulado): clone
-> no commit `ee520110` de 2026-07-31 — o mesmo em que o worker era `build:`-only —,
-> baseline daquela época aplicado, e a stack subida por `docker compose up -d`, que
-> construiu o worker na máquina, como acontece na instalação de um cliente.
+> The test ran on a real VPS, with legacy state **reproduced** (not simulated): clone
+> no commit `ee520110` of 2026-07-31 — the same one where the worker was `build:`-only —,
+> baseline from that time applied, and the stack raised by `docker compose up -d`, which
+> built the worker on the machine, as happens when installing a client.
 >
-> **O que passou:** o worker migrou de imagem local (`2174fb4f`) para a publicada
-> (`ghcr.io/…/deskcomm-worker`, `revision=31096584…`); as três imagens ficaram pinadas
-> na mesma versão; o volume do WAHA, a customização do operador no `.env` e o banco
-> sobreviveram (69 → 73 tabelas, a migração esperada).
+> **What happened:** the worker migrated from the local image (`2174fb4f`) to the published one
+> (`ghcr.io/…/deskcomm-worker`, `revision=31096584…`); the three images were pinned
+> in the same version; the volume of WAHA, the operator customization on `.env` and the bank
+> survived (69 → 73 tables, the expected migration).
 >
-> **A ressalva, e ela é o motivo de este aviso continuar aqui:** a **primeira** execução
-> do `update.sh` NÃO consertou o worker. Quem executa a transição é o `update.sh` que
-> está no disco do cliente — o antigo —, e ele só sabe gravar `APP_IMAGE`. O worker cai
-> no default do compose novo, e enquanto o canal `stable` não existir no registry esse
-> default não resolve. Só a **segunda** execução, já com o kit novo em disco, pinou as
-> três e trocou a imagem. Ver §5.0.
+> **The caveat, and it's the reason this warning remains here:** the **first** run
+> do `update.sh` did NOT fix the worker. The one who executes the transition is the `update.sh` who
+> is on the client's disk — the old one — and he only knows how to record `APP_IMAGE`. The worker falls
+> in the default of the new compose, and as long as the channel `stable` does not exist in the registry this
+> default does not resolve. Only the **second** execution, with the new kit on disc, pinned the
+> three and changed the image. See §5.0.
 >
-> **Não coberto PELO ENSAIO** — e o escopo desta frase importa, porque ela já mentiu sem
-> ele: nos **ensaios**, o app não subiu contra um Supabase real (usaram um Postgres em
-> contêiner como `SUPABASE_DB_URL`), então auth, storage e PostgREST não foram exercitados,
-> e a sessão do WhatsApp foi representada por um arquivo marcador no volume.
+> **Not covered by the essay** — and the scope of this sentence matters, because she already lied without
+> ele: in **tests**, the app did not go up against a real Supabase (they used a Postgres in
+> container as `SUPABASE_DB_URL`), so auth, storage and PostgREST were not exercised,
+> and the WhatsApp session was represented by a marker file on the volume.
 >
-> **A execução real cobriu os dois** — está no §P4 deste mesmo documento, 340 linhas abaixo:
-> a remediação rodou na produção do projeto, contra o Supabase de verdade
-> (`/api/v1/health` → `1.3.0, healthy`, `supabase: ok`) e com a sessão pareada de verdade no
-> volume (48.607 arquivos, `waha: ok`). Sem a palavra "ensaio", este aviso — que é a primeira
-> coisa que qualquer leitor vê — declarava não provado exatamente o que o documento prova
-> depois, e teria feito alguém repetir um trabalho já feito.
+> **The actual execution covered both** — it's in §P4 of this same document, 340 lines below:
+> the remediation ran in the project's production, against the real Supabase
+> (`/api/v1/health` → `1.3.0, healthy`, `supabase: ok`) and with the truly paired session on the
+> volume (48,607 files, `waha: ok`). Without the word "essay", this warning — which is the first
+> thing that any reader sees — it declared exactly what the document proves unproven
+> later, and it would have made someone repeat work already done.
 
 ---
 
-## 1. O que aconteceu
+## 1. What happened
 
-O serviço `worker` — o processo que faz o agente de IA atender 24/7 — não tinha `image:`
-no `docker-compose.prod.yml`, só `build:`. Duas consequências do Docker Compose, ambas
-medidas:
+The `worker` service — the process that makes the AI agent serve 24/7 — did not have `image:`
+at `docker-compose.prod.yml`, just `build:`. Two consequences of Docker Compose, both
+measurements:
 
-- `docker compose pull` **pula** serviço build-only (`"Skipped - No image to be pulled"`);
-- `docker compose up -d` **sem `--build`** recria o contêiner sobre a imagem que já existe.
+- `docker compose pull` **skip** build-only service (`"Skipped - No image to be pulled"`);
+- `docker compose up -d` **without `--build`** recreates the container over the image that already exists.
 
-Resultado: o worker era compilado na VPS no dia da instalação e **nenhum `update.sh`
-jamais o reconstruiu**. O app, o banco e todo o resto atualizavam normalmente; só o
-agente ficava parado.
+Resultado: the worker was compiled on the VPS on the day of installation and **none `update.sh`
+never rebuilt it**. The app, the bank and everything else updated normally; just the
+agent stood still.
 
-**Não é teoria.** Medido na instalação de produção do projeto em 2026-08-13:
+**Not theory.** Measured at the project production facility on 2026-08-13:
 
-| serviço | imagem | criada |
+| service | image | created |
 |---|---|---|
 | app | `ghcr.io/melgarafael/deskcommcrm:1.2.1` (registry) | 2026-08-12 |
-| worker | `deskcommcrm-worker` (local, sem labels OCI) | **2026-07-31** |
+| worker | `deskcommcrm-worker` (local, without OCI labels) | **2026-07-31** |
 
-O contêiner do worker havia sido **reiniciado naquele mesmo dia** e continuava rodando a
-imagem de 31/07 — restart não reconstrói.
+The worker container had been **restarted that same day** and continued to run at
+image from 07/31 — restart does not rebuild.
 
-## 2. Impacto — o que o cliente perdeu
+## 2. Impact — what the customer missed
 
-Entre a data da imagem do worker e a versão instalada do app, **9 commits e 399 linhas**
-em `workers/` nunca chegaram. Traduzido para o que se sente na operação:
+Between the date of the worker image and the installed version of the app, **9 commits and 399 lines**
+at `workers/` they never arrived. Translated into what it feels like in the operation:
 
-| O que o cliente percebe | O que estava por trás | Corrigido em |
+| What the customer perceives | What was behind | Fixed in |
 |---|---|---|
-| **O agente responde duas vezes à mesma mensagem** | dois runtimes consumiam o mesmo evento de despacho | `#129`, 2026-08-06 |
-| **Áudio e imagem que o cliente manda não viram conteúdo** — a IA responde como se nada tivesse chegado | a mídia só era derivada num dos canais | 2026-08-11 |
-| **O agente vaza dado interno na conversa** (URL de sistema, ID, jargão de CRM) | não havia separação entre quem fala e quem executa | `#181`, 2026-08-07 — vazamento medido caiu de 3-em-10 para 1-em-10 turnos |
-| **Sentimento classificado errado, sem erro visível** | a classificação falhava por truncamento e ficava em silêncio | 2026-08-01 |
-| **Resposta atribuída ao canal errado no histórico** | `sent_via` inválido | `#126`, 2026-08-04 |
+| **The agent responds twice to the same message** | two runtimes consumed the same dispatch event | `#129`, 2026-08-06 |
+| **Audio and image that the client sends do not become content** — the AI responds as if nothing had arrived | the media was only derived from one of the channels | 2026-08-11 |
+| **The agent leaks internal data in the conversation** (system URL, ID, CRM jargon) | there was no separation between those who speak and those who execute | `#181`, 2026-08-07 — measured leakage dropped from 3-in-10 to 1-in-10 shifts |
+| **Sentiment classified wrong, no visible error** | classification failed due to truncation and remained silent | 2026-08-01 |
+| **Response attributed to the wrong channel in history** | `sent_via` invalid | `#126`, 2026-08-04 |
 
-**O que NÃO aconteceu:** nenhum dado foi perdido ou corrompido. Conversas, contatos,
-leads, mídia no storage e a sessão pareada do WhatsApp são estado do banco e dos volumes
-— o worker congelado deixou de *melhorar*, não de funcionar. Uma instalação afetada
-atendeu o tempo todo; atendeu com o agente de dois meses atrás.
+**What DID NOT happen:** No data was lost or corrupted. Conversations, contacts,
+leads, media in storage and the paired session of WhatsApp are the state of the bank and volumes
+— the frozen worker stopped *improving*, not working. An affected installation
+answered all the time; met with the agent two months ago.
 
-## 3. Diagnóstico — antes de qualquer conserto
+## 3. Diagnosis — before any repairs
 
-Read-only, seguro em produção, não precisa de clone:
+Read-only, safe in production, no clone required:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/melgarafael/DeskcommCRM/main/hostgator-setup-kit/diagnostico.sh | bash
 ```
 
-Ou, se o operador já tem o projeto no disco:
+Or, if the operator already has the project on disk:
 
 ```bash
 cd /caminho/do/projeto && bash hostgator-setup-kit/diagnostico.sh
 ```
 
-Códigos de saída: `0` não afetada · `1` afetada · `2` inconclusivo (Docker parado, stack
-no chão, instalação não encontrada).
+Exit codes: `0` not affected · `1` affected · `2` inconclusive (Docker stopped, stack
+on the floor, installation not found).
 
-**Por que não basta olhar o `/api/v1/health`:** até a versão que conserta isto, ele lê
-`npm_package_version`, que é `undefined` sob `CMD ["node","server.js"]`. Toda instalação
-responde `0.1.0` — afetada ou não. Foi medido na produção.
+**Why don't you just look at `/api/v1/health`:** for the version that fixes this, it reads
+`npm_package_version`, which is `undefined` under `CMD ["node","server.js"]`. All installation
+responds `0.1.0` — affected or not. It was measured in production.
 
 ---
 
-## 4. As duas rotas
+## 4. The two routes
 
 ### Rota A — Completa: `update.sh` (**recomendada**)
 
-Leva a instalação para a versão nova inteira: app, worker e scheduler pinados na mesma
-versão, `.env` com as chaves novas, `baseline.sql` re-aplicado, backup antes.
+Takes the installation to the entire new version: app, worker and scheduler pinned to the same
+version, `.env` with new keys, `baseline.sql` re-applied, backup before.
 
 ```bash
 cd /caminho/do/projeto
 bash hostgator-setup-kit/update.sh
 ```
 
-### Rota B — Cirúrgica: só o worker passa a puxar imagem publicada
+### Route B — Surgical: only the worker starts pulling published images
 
-Blast radius mínimo — não toca no banco, não muda o app, não re-aplica o baseline.
+Minimum blast radius — doesn't touch the bank, doesn't change the app, doesn't re-apply the baseline.
 
 ```bash
 cd /caminho/do/projeto
@@ -125,51 +125,51 @@ printf 'WORKER_PULL_POLICY=missing\n' >> .env
 docker compose -f docker-compose.prod.yml up -d --no-deps worker
 ```
 
-> Numa VPS com proxy reverso próprio, **todo** `docker compose` leva também
-> `-f docker-compose.traefik.yml`. Omitir recria o contêiner sem as labels de roteamento
-> e o domínio inteiro passa a responder 404, com o contêiner `healthy`.
+> On a VPS with its own reverse proxy, **all** `docker compose` also takes
+> `-f docker-compose.traefik.yml`. Omit recreates the container without the routing labels
+> and the entire domain responds 404, with the container `healthy`.
 
-### Qual usar, e por quê
+### Which one to use, and why
 
-**Recomendo a Rota A.** A B parece mais segura por mexer em menos, e essa aparência é
-justamente o risco: ela deixa o worker numa versão nova e o **banco** na versão antiga.
-O worker é o consumidor de `ai_agent.dispatch_requested` e escreve em tabelas que
-migrations recentes alteraram — parear código novo com schema velho é a combinação que
-nem o CI nem o ensaio cobrem, porque não é um estado que o produto produz sozinho.
+**I recommend Route A.** B seems safer because it involves less, and that appearance is
+precisely the risk: it leaves the worker in a new version and the **bank** in the old version.
+The worker is the consumer of `ai_agent.dispatch_requested` and writes to tables that
+recent migrations have changed — pairing new code with old schema is the combination that
+Neither the IC nor the test covers it, because it is not a state that the product produces on its own.
 
-A Rota A é mais longa e é o caminho que o `update.sh` já percorre em toda atualização:
-backup do banco antes, `baseline.sql` idempotente, healthcheck no fim, e rollback
-automático do app se ele não voltar.
+Route A is longer and is the path that `update.sh` already takes in every update:
+database backup before, `baseline.sql` idempotent, healthcheck at the end, and rollback
+automatically from the app if it doesn't come back.
 
-**A B tem um uso legítimo:** quando o `update.sh` não pode rodar agora — janela de
-manutenção fechada, ou o operador quer separar o conserto do agente da atualização geral.
-Nesse caso, escolha a tag do worker **igual à do app** (`grep APP_IMAGE .env`), nunca a
-mais nova. É o que mantém código e schema no mesmo par.
+**B has a legitimate use:** when `update.sh` cannot run now — window
+closed maintenance, or the operator wants to separate the agent repair from the general update.
+In this case, choose the worker tag **same as the app** (`grep APP_IMAGE .env`), never the
+younger. It's what keeps code and schema in the same pair.
 
 ---
 
-## 5. Passo a passo — Rota A
+## 5. Step by step — Route A
 
-Cada passo traz o rollback ao lado. `[ENSAIADO]` foi executado no U6-b de 2026-08-13;
-`[NÃO VERIFICADO]` continua sem prova.
+Each step brings the rollback to the side. `[ENSAIADO]` was run on U6-b from 2026-08-13;
+`[NÃO VERIFICADO]` remains unproven.
 
-### 5.0. Leia isto antes: **rode duas vezes, e a razão mudou**
+### 5.0. Read this first: **run twice, and the ratio changed**
 
-Duas medições, em ensaios diferentes, e o desfecho não é o mesmo — por isso a instrução
-vale nos dois casos, mas o motivo depende de haver ou não uma release publicada.
+Two measurements, in different trials, and the outcome is not the same — hence the instruction
+It applies in both cases, but the reason depends on whether or not there is a release published.
 
-**U6-b (2026-08-13, antes de existir o canal `stable`).** A primeira execução **não trocou
-o worker**. Quem conduz a transição é o `update.sh` que está no disco do cliente — o antigo —
-e ele só sabe gravar `APP_IMAGE`; o worker cai no default do compose novo, `:stable`, que
-naquele momento não resolvia:
+**U6-b (2026-08-13, before channel `stable` existed).** The first run **did not switch
+the worker**. The one who conducts the transition is the `update.sh` that is on the client's disk — the old one —
+and he only knows how to record `APP_IMAGE`; the worker falls into the new compose default, `:stable`, which
+At that moment it didn't resolve:
 
 ```
 dc pull → Error: ghcr.io/…/deskcomm-worker:stable: not found
 worker  → antes 2174fb4f · depois 2174fb4f   (NÃO mudou)
 ```
 
-**U6-c (2026-08-13, já com a v1.3.0 e o `stable` publicados).** A primeira execução **trocou
-o worker**, e o digest bate com o da release:
+**U6-c (2026-08-13, already with v1.3.0 and `stable` published).** The first run **switched
+the worker**, and the digest matches the release:
 
 ```
 worker → antes deskcomm-u6c-worker (local, 7f53521f)
@@ -177,7 +177,7 @@ worker → antes deskcomm-u6c-worker (local, 7f53521f)
          sha256:3fe292cad2bd…  revision=9bd59e93  version=1.3.0
 ```
 
-**Mas ela deixou o worker SEM PIN**, e é isto que mantém a segunda execução obrigatória:
+**But she left the worker WITHOUT PIN**, and this is what keeps the second execution mandatory:
 
 ```
 .env depois da 1ª execução:
@@ -185,57 +185,57 @@ worker → antes deskcomm-u6c-worker (local, 7f53521f)
   WORKER_IMAGE                                        ← AUSENTE
 ```
 
-O app fica numa versão e o worker fica **seguindo um canal móvel**. Na próxima release o
-`stable` se move, e um `up -d` qualquer — com `pull_policy: always`, que é o default para tag
-móvel — levaria o worker para a versão nova enquanto o app permanece na antiga. É uma mistura
-de versões que acontece **sozinha**, e é exatamente o que o invariante 3 da doutrina existe
-para impedir.
+The app stays in one version and the worker is **following a mobile channel**. In the next release the
+`stable` moves, and any `up -d` — with `pull_policy: always`, which is the default for tag
+mobile — would take the worker to the new version while the app remains on the old one. It's a mix
+of versions that happens **alone**, and that is exactly what invariant 3 of the doctrine exists
+to prevent.
 
-A segunda execução, já com o kit novo em disco, chama `gravar_imagens` e pina as três na
-mesma versão. Medido: `APP_IMAGE`, `WORKER_IMAGE` e `SCHEDULER_IMAGE` em `1.3.0`, com
+The second execution, with the new kit on disk, calls `gravar_imagens` and pins the three on the
+same version. Measured: `APP_IMAGE`, `WORKER_IMAGE` and `SCHEDULER_IMAGE` in `1.3.0`, with
 `pull_policy: missing`.
 
-**Consequências práticas:**
+**Practical consequences:**
 
-1. **Rode `update.sh` duas vezes** numa instalação legada — sempre. Com release publicada, a
-   primeira traz o worker e a segunda o pina; sem release, a primeira não traz nada e a
-   segunda faz as duas coisas.
-2. **A partir da PRÓXIMA release, o agente completa parte disso sozinho — em até 5 minutos.**
-   O `agent.sh` (cron do host) é o único que roda depois da 1ª execução já com o kit novo em
-   disco, e ele preenche a chave que faltou usando **a versão que o contêiner já está
-   rodando** — congelamento puro, nada muda de comportamento agora.
+1. **Run `update.sh` twice** on a legacy installation — every time. With a published release, the
+the first brings the worker and the second the pin; without release, the first brings nothing and the
+second does both.
+2. **Starting with the NEXT release, the agent completes part of this alone — in up to 5 minutes.**
+`agent.sh` (host cron) is the only one that runs after the 1st execution with the new kit in
+disk, and it fills in the missing key using **the version the container already has
+running** — pure freezing, nothing changes behavior now.
 
-   > **Não conte com isso hoje, e esta linha já mentiu.** Ela dizia *"desde a 1.3.0"*. O
-   > `completar_pin_ausente` entrou em `81b3bd5d` (2026-08-14), **posterior** à v1.3.0
-   > (2026-08-13), e a v1.3.0 continua sendo a tag mais recente:
+   > **Don't count on it today, and this line already lied.** It said *"since 1.3.0"*. THE
+   > `completar_pin_ausente` joined `81b3bd5d` (2026-08-14), **later** than v1.3.0
+   > (2026-08-13), and v1.3.0 remains the latest tag:
    >
    > ```console
    > $ git show v1.3.0:hostgator-setup-kit/_common.sh | grep -c completar_pin_ausente
    > 0
    > ```
    >
-   > Ou seja: **nenhuma instalação existente tem esse comportamento.** Quem atendesse um
-   > cliente lendo a versão anterior desta linha diria "espere cinco minutos que se resolve",
-   > e nada aconteceria — para sempre. O erro é o mesmo que este runbook documenta em outro
-   > lugar: **provei presença na `main` e afirmei comportamento na versão publicada.** O kit
-   > que roda na VPS é o da tag (`update.sh` faz `git checkout "$TARGET_TAG"`), não o da
-   > `main`. Confira antes de prometer: `git show <tag>:hostgator-setup-kit/_common.sh`.
+   > In other words: **no existing installation has this behavior.** Whoever answered a
+   > customer reading the previous version of this line would say "wait five minutes and it will be resolved",
+   > and nothing would happen — forever. The error is the same as this runbook documents elsewhere
+   > place: **I proved my presence at `main` and confirmed my behavior in the published version.** The kit
+   > that runs on the VPS is the one from the tag (`update.sh` does `git checkout "$TARGET_TAG"`), not the one from
+   > `main`. Check before promising: `git show <tag>:hostgator-setup-kit/_common.sh`.
 
-   **O que ele nunca faz:** sobrescrever valor que já existe no `.env`. Chave ausente é
-   omissão do script antigo; chave presente é decisão de quem opera, inclusive a de seguir
-   um canal móvel de propósito. Ensaiado com cron real numa VPS: um `.env` com `:stable`
-   escrito à mão sai intacto do ciclo.
+**What it never does:** overwrite a value that already exists in `.env`. Missing key is
+omission of the old script; The key present is the decision of whoever operates, including the decision to follow
+a mobile channel on purpose. Tested with real cron on a VPS: a `.env` with `:stable`
+handwritten leaves the cycle intact.
 
-   Isso **não dispensa a segunda execução** — o agente congela o que está rodando; a
-   segunda execução alinha as três imagens na versão da release.
+This **does not eliminate the need for a second execution** — the agent freezes what is running; the
+second run aligns the three images in the release version.
 
-3. **Confira com o `diagnostico.sh` entre uma e outra.** Ele responde a primeira pergunta
-   ("o worker é publicado?") e, quando o `.env` não fixa a versão, diz isso na saída.
-4. **A release precisa existir antes de o parque atualizar.** É a diferença entre os dois
-   ensaios acima, e é o motivo de a ordem do [runbook de ativação](ativar-packaging.md)
-   ser precondição, não burocracia.
+3. **Check with `diagnostico.sh` between one another.** He answers the first question
+("is the worker published?") and, when `.env` does not fix the version, it says so in the output.
+4. **The release must exist before the park can be updated.** It is the difference between the two
+tests above, and is the reason for the order of the [activation runbook](ativar-packaging.md)
+be a precondition, not bureaucracy.
 
-### A1. Diagnosticar e registrar o antes `[ENSAIADO]`
+### A1. Diagnose and record the before `[ENSAIADO]`
 
 ```bash
 cd /caminho/do/projeto
@@ -245,46 +245,46 @@ cp .env /root/.env.antes-remediacao        # o .env tem segredos: chmod 600
 chmod 600 /root/.env.antes-remediacao
 ```
 
-**Rollback:** nada a desfazer — só leitura e cópia.
+**Rollback:** nothing to undo — just read and copy.
 
-### A2. Confirmar que há espaço em disco `[NÃO VERIFICADO]`
+### A2. Confirm there is disk space `[NÃO VERIFICADO]`
 
-O update baixa três imagens novas sem apagar as antigas, e faz um dump do banco.
+The update downloads three new images without deleting the old ones, and dumps the database.
 
 ```bash
 df -h / | tail -1
 docker system df
 ```
 
-**Se faltar espaço:** `docker image prune -a` remove imagens **sem contêiner usando**.
-Não use `docker system prune --volumes` — ele apaga volumes, e é lá que mora a sessão
-pareada do WhatsApp.
+**If space is missing:** `docker image prune -a` removes images **without container using**.
+Don't use `docker system prune --volumes` — it deletes volumes, and that's where the session lives
+paired with WhatsApp.
 
-### A3. Rodar o update `[ENSAIADO — ver §5.0: pode exigir duas execuções]`
+### A3. Run update `[ENSAIADO — ver §5.0: pode exigir duas execuções]`
 
 ```bash
 bash hostgator-setup-kit/update.sh
 ```
 
-O que ele faz, na ordem (lido do script, não ensaiado ponta a ponta): instala o cron do
-agente de atualização → **backup do banco** → `git checkout` da tag → re-aplica o
-`baseline.sql` → grava as três imagens no `.env` → `dc pull` → `dc up -d` → espera o app
-ficar saudável.
+What it does, in order (read from the script, not rehearsed end to end): installs the cron
+update agent → **bank backup** → `git checkout` of the tag → re-apply the
+`baseline.sql` → save the three images on `.env` → `dc pull` → `dc up -d` → wait for the app
+stay healthy.
 
-**Rollback:** se o app não voltar, o script sai com código 1 e **não** reverte sozinho
-quando executado à mão (o rollback automático existe no `agent.sh`, o caminho do botão na
-tela). Manual:
+**Rollback:** if the app doesn't roll back, the script exits with code 1 and **doesn't** roll back on its own
+when executed by hand (automatic rollback exists at `agent.sh`, the button path at
+screen). Manual:
 
 ```bash
 cp /root/.env.antes-remediacao .env
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-O banco **não** volta com isso, e o `restore.sh` também não o volta por cima do banco em uso:
-ele só restaura num banco vazio e, num banco com as tabelas do sistema, para sem alterar nada
-(#2120). Guarde o dump que o A3 gerou e peça ajuda.
+The bank **doesn't** return this, and `restore.sh` also doesn't return it over the bank in use:
+it only restores to an empty database and, to a database with system tables, without changing anything
+(#2120). Save the dump that A3 generated and ask for help.
 
-### A4. Verificar que o worker mudou de verdade `[ENSAIADO]`
+### A4. Verify that the worker actually changed `[ENSAIADO]`
 
 ```bash
 bash hostgator-setup-kit/diagnostico.sh          # esperado: exit 0, "NÃO está afetada"
@@ -292,58 +292,58 @@ curl -s localhost:3000/api/v1/health | grep -o '"version":"[^"]*"'
 grep -E '^(APP|WORKER|SCHEDULER)_IMAGE=' .env    # as três na MESMA versão
 ```
 
-### A5. Verificar que nada se perdeu `[ENSAIADO em parte — ver a tabela]`
+### A5. Check that nothing was lost `[ENSAIADO em parte — ver a tabela]`
 
-O que precisa estar intacto, e o que responde por cada um:
+What needs to be intact, and what accounts for each one:
 
-| O quê | Como conferir | Onde mora |
+| What | How to check | Where do you live |
 |---|---|---|
-| Sessão do WhatsApp pareada | a conexão continua `WORKING` na tela de Conexões, **sem pedir QR de novo** | volume `waha-data` |
-| Mídia recebida | uma conversa antiga ainda abre áudio/imagem | Supabase Storage |
-| Conversas, contatos, leads | contagens iguais às de antes | banco (Supabase) |
-| Certificado HTTPS | o domínio responde 200 (página inicial pública) sem aviso de certificado | volume do Caddy |
-| Customizações do operador no `.env` | `diff /root/.env.antes-remediacao .env` mostra **só** as chaves de imagem | `.env` |
+| Paired WhatsApp session | the connection continues `WORKING` on the Connections screen, **without asking for a QR again** | volume `waha-data` |
+| Media received | an old conversation still opens audio/image | SupabaseStorage |
+| Conversations, contacts, leads | counts the same as before | bank (Supabase) |
+| HTTPS Certificate | domain responds 200 (public homepage) without certificate warning | Caddy volume |
+| Operator customizations in `.env` | `diff /root/.env.antes-remediacao .env` shows **only** image keys | `.env` |
 
-O `update.sh` mexe em exatamente três chaves do `.env` (`APP_IMAGE`, `APP_PULL_POLICY` e
-— desde esta versão — as do worker e do scheduler) e preserva o resto, inclusive o que o
-operador acrescentou à mão. **O `diff` do A5 é o que prova isso, e é uma das coisas que o
-U6-b precisa confirmar.**
+`update.sh` moves exactly three keys from `.env` (`APP_IMAGE`, `APP_PULL_POLICY` and
+— since this version — those of the worker and the scheduler) and preserves the rest, including what the
+operator added by hand. **The `diff` of the A5 is what proves this, and is one of the things that the
+U6-b needs to confirm.**
 
 ---
 
-## 6. Evidência do ensaio (U6-b, 2026-08-13)
+## 6. Essay Evidence (U6-b, 2026-08-13)
 
-**Ambiente.** VPS real, num diretório isolado (`deskcomm-ensaio`, projeto compose próprio,
-sem publicar portas), lado a lado com uma instalação de produção que **não foi tocada** —
-confirmado antes e depois: 7 contêineres, mesmo uptime, Caddy respondendo 308.
+**Environment.** Real VPS, in an isolated directory (`deskcomm-ensaio`, own compose project,
+without publishing ports), side by side with a production facility that was **untouched** —
+confirmed before and after: 7 containers, same uptime, Caddy responding 308.
 
-**Estado legado reproduzido, não simulado.** Clone no commit `ee520110` (2026-07-31), o
-mesmo em que `docker-compose.prod.yml` tinha o worker `build:`-only; `baseline.sql`
-daquela época aplicado (69 tabelas); `docker compose up -d` construiu o worker na
-máquina — imagem `deskcomm-ensaio-worker` (`2174fb4f`), **sem labels OCI**, diferente da
-imagem da produção, provando que foi construída ali e não reaproveitada.
+**Legacy state reproduced, not simulated.** Clone into commit `ee520110` (2026-07-31), the
+even though `docker-compose.prod.yml` had the worker `build:`-only; `baseline.sql`
+from that time applied (69 tables); `docker compose up -d` built the worker in
+machine — image `deskcomm-ensaio-worker` (`2174fb4f`), **without OCI labels**, different from
+image of the production, proving that it was built there and not reused.
 
-**Sintoma confirmado antes de consertar:** `diagnostico.sh` → exit 1, "ESTÁ afetada".
+**Symptom confirmed before fix:** `diagnostico.sh` → exit 1, "IS affected".
 
-| Verificação | Antes | Depois | |
+| Verification | Before | After | |
 |---|---|---|---|
-| imagem do worker | `deskcomm-ensaio-worker` (`2174fb4f`, sem labels) | `ghcr.io/…/deskcomm-worker:docs-doutrina-packaging` (`2082c65e`, `revision=31096584…`) | ✅ |
-| `.env` — as três imagens | só `APP_IMAGE` | as três na mesma versão, `pull_policy: missing` | ✅ |
+| worker image | `deskcomm-ensaio-worker` (`2174fb4f`, no labels) | `ghcr.io/…/deskcomm-worker:docs-doutrina-packaging` (`2082c65e`, `revision=31096584…`) | ✅ |
+| `.env` — the three images | only `APP_IMAGE` | all three in the same version, `pull_policy: missing` | ✅ |
 | marcador no volume `waha-data` | presente | **presente** | ✅ |
-| customização do operador no `.env` | presente | **presente** | ✅ |
-| tabelas no banco | 69 | 73 (a migração esperada) | ✅ |
-| `diagnostico.sh` | exit 1 (afetada) | **exit 0 (não afetada)** | ✅ |
+| operator customization in `.env` | gift | **gift** | ✅ |
+| tables in the bank | 69 | 73 (the expected migration) | ✅ |
+| `diagnostico.sh` | exit 1 (affected) | **exit 0 (not affected)** | ✅ |
 
-**O que exigiu duas execuções:** ver §5.0. A primeira não trocou o worker.
+**Which required two runs:** see §5.0. The first one didn't change the worker.
 
-### O rollback tem um efeito colateral, e ele foi medido
+### Rollback has a side effect, and it has been measured
 
-Restaurar o `.env` anterior (sem `WORKER_IMAGE`) e subir **não devolve o estado exato**.
-O compose no disco já é o novo, então o worker volta ao default `:stable`; como `stable`
-não existia, o Compose **construiu localmente e taggeou a imagem como
+Restoring the previous `.env` (without `WORKER_IMAGE`) and moving up **does not return the exact state**.
+The compose on disk is already the new one, so the worker returns to the default `:stable`; like `stable`
+didn't exist, Compose **built it locally and tagged the image as
 `ghcr.io/melgarafael/deskcomm-worker:stable`**.
 
-O resultado é uma imagem local **com nome de registry** — que parece publicada e não é:
+The result is a local image **named registry** — which appears published and is not:
 
 ```
 revision: []                                          ← vazio: não veio do CI
@@ -351,56 +351,56 @@ source:   [https://github.com/melgarafael/DeskcommCRM] ← veio do LABEL do Dock
 está no registry de verdade? NAO
 ```
 
-O `diagnostico.sh` detectou corretamente (exit 1). Vale registrar por quê: esse é
-exatamente o caso que uma sabotagem do detector tinha inventado — imagem local
-retagueada — e que a primeira versão dele, decidindo pelo **nome** da imagem, deixava
-passar. O caso apareceu sozinho, na vida real, produzido pelo próprio rollback.
+`diagnostico.sh` detected correctly (exit 1). It's worth noting why: this is
+exactly the case that a detector sabotage had invented — local image
+reworked — and that his first version, deciding on the **name** of the image, left
+to spend. The case appeared alone, in real life, produced by the rollback itself.
 
-**Portanto:** depois de um rollback, rode o `diagnostico.sh`. Voltar o `.env` desfaz a
-pinagem, não o estado da imagem.
+**Therefore:** after a rollback, run `diagnostico.sh`. Returning `.env` undoes the
+pinout, not the state of the image.
 
-### U6-c — o reensaio, com a v1.3.0 publicada (2026-08-13)
+### U6-c — the rerun with published v1.3.0 (2026-08-13)
 
-Mesmo desenho isolado, mesmo commit legado (`ee520110`), estado produzido pelo `up -d`. A
-diferença: o canal `stable` passou a existir. **Uma única execução** do `update.sh` antigo:
+Same isolated design, same legacy commit (`ee520110`), state produced by `up -d`. THE
+difference: the channel `stable` came into existence. **A single run** of the old `update.sh`:
 
-| Pergunta | Resposta medida |
+| Question | Measured answer |
 |---|---|
-| O worker trocou numa execução só? | **Sim.** `deskcomm-u6c-worker` (local, `7f53521f`) → `ghcr.io/…/deskcomm-worker:stable`, `sha256:3fe292cad2bd…`, `revision=9bd59e93`, `version=1.3.0` — o digest bate com o da release |
-| O `.env` ficou pinado? | **Não.** `APP_IMAGE=…:1.3.0`, e `WORKER_IMAGE` **ausente** — o worker segue o canal móvel |
-| `diagnostico.sh` | **exit 0** (não afetada), com a nota de que o `.env` ainda não fixa a versão |
-| O rollback produz imagem local disfarçada de registry? | **Não.** Com `stable` existindo, o Compose puxa em vez de construir — o efeito colateral do U6-b desapareceu |
-| Nada se perdeu? | marcador do volume WAHA, customização do `.env` e banco (96 → 102 tabelas) intactos |
+| Did the worker change in a single execution? | **Yes.** `deskcomm-u6c-worker` (local, `7f53521f`) → `ghcr.io/…/deskcomm-worker:stable`, `sha256:3fe292cad2bd…`, `revision=9bd59e93`, `version=1.3.0` — the digest matches the release |
+| Was `.env` pinned? | **No.** `APP_IMAGE=…:1.3.0`, and `WORKER_IMAGE` **missing** — worker follows the mobile channel |
+| `diagnostico.sh` | **exit 0** (not affected), with the note that `.env` does not yet fix the version |
+| Does rollback produce a local image disguised as a registry? | **No.** With `stable` existing, Compose pulls instead of builds — U6-b side effect is gone |
+| Was nothing lost? | volume marker WAHA, customization of `.env` and bank (96 → 102 tables) intact |
 
-**O achado:** a remediação em uma execução **viola o invariante 3** — deixa o worker numa tag
-móvel. Ver §5.0.
+**The finding:** remediation in one execution **violates invariant 3** — leaves the worker in a tag
+mobile. See §5.0.
 
-**Uma correção de método que o U6-c exigiu:** a primeira tentativa deste ensaio foi
-invalidada por defeito do ambiente, não do produto. O baseline exige os schemas `auth`,
-`storage` e `extensions`, que um Postgres puro não tem, e o `update.sh` abortava neles. O
-ensaio passou a usar o mesmo *prelude* de stubs que `scripts/test-db.sh` aplica no job
-`invariants` — com ele, o baseline da época aplica com `ON_ERROR_STOP=1` e **zero erros**
-(96 tabelas). Sem essa correção, o ensaio estaria medindo o próprio ambiente.
+**A method correction that U6-c required:** the first attempt of this test was
+invalidated due to a defect in the environment, not the product. The baseline requires the schemas `auth`,
+`storage` and `extensions`, which a pure Postgres does not have, and the `update.sh` aborted in them. O
+rehearsal started using the same *prelude* of stubs that `scripts/test-db.sh` applies in the job
+`invariants` — with it, the baseline of the time applies with `ON_ERROR_STOP=1` and **zero errors**
+(96 tables). Without this correction, the test would be measuring the environment itself.
 
-### P4 — a execução real, na produção do projeto (2026-08-13)
+### P4 — the actual execution, in project production (2026-08-13)
 
-Primeira aplicação em instalação de verdade, com dados de verdade. **A produção reproduziu o
-U6-c com exatidão** — o ensaio previu o campo, que é o que dá valor ao ensaio.
+First application in a real installation, with real data. **The production reproduced the
+U6-c accurately** — the assay predicted the field, which is what gives the assay its value.
 
-| | antes | depois da 1ª | depois da 2ª |
+| | before | after the 1st | after the 2nd |
 |---|---|---|---|
 | worker | `deskcommcrm-worker` local, `fb42e47c`, de **31/07** | `deskcomm-worker:stable` `3fe292cad2bd` `version=1.3.0` | `deskcomm-worker:1.3.0` |
-| `.env` | sem `WORKER_IMAGE` | ainda **sem pin** (como o U6-c previu) | as três em `1.3.0`, `pull_policy: missing` |
+| `.env` | without `WORKER_IMAGE` | still **no pin** (as U6-c predicted) | the three in `1.3.0`, `pull_policy: missing` |
 | `/api/v1/health` | `0.1.0` | — | **`1.3.0`, healthy** |
-| detector | exit 1 | exit 0 + aviso de tag móvel | **exit 0, sem ressalva** |
+| detector | exit 1 | exit 0 + mobile tag warning | **exit 0, without reservation** |
 
-**Nada se perdeu, medido item a item:** volume WAHA com **48.607 arquivos** antes e depois,
-sessão `noweb` presente, 4 volumes intactos, **nenhuma** chave do `.env` sumiu (39 → 43: as 4
-novas são as de imagem). De fora da VPS: `HTTP 307`, e o health com `supabase: ok`,
+**Nothing was lost, measured item by item:** volume WAHA with **48,607 files** before and after,
+`noweb` session present, 4 volumes intact, **no** `.env` keys missing (39 → 43: at 4
+new are the image ones). From outside the VPS: `HTTP 307`, and health with `supabase: ok`,
 `redis: ok`, `waha: ok`.
 
-**O código chegou** — prova por hash, não por data. Os arquivos que os 9 commits tocaram, na
-imagem que a produção roda, têm SHA-256 idêntico ao da tag `v1.3.0`:
+**The code arrived** — proof by hash, not by date. The files that the 9 commits touched, in
+image that production runs, have identical SHA-256 to the `v1.3.0` tag:
 
 ```
 ai-response-worker.ts    0c097cc60fd98196   (tag e imagem)
@@ -409,14 +409,14 @@ media-derive-worker.ts   3b84df05e71847e1
 agent-worker/main.ts     255c9934f84cddaa
 ```
 
-O backup precedeu tudo e foi verificado antes de qualquer escrita: dump de 11 MB, `gunzip -t`
-íntegro, 69.523 linhas, 145 `CREATE TABLE`, mais o `.tgz` das sessões do WhatsApp.
+Backup preceded everything and was checked before any writing: 11 MB dump, `gunzip -t`
+complete, 69,523 lines, 145 `CREATE TABLE`, plus the `.tgz` of the WhatsApp sessions.
 
-#### O que a execução real ensinou, e o ensaio não tinha mostrado
+#### What the actual execution taught that the rehearsal hadn't shown
 
-**O pin do WAHA não alcança instalação legada.** O `.env` do parque tem
-`WAHA_IMAGE='devlikeapro/waha'` — sem tag, gravado pelo install antigo —, e o `.env` vence o
-default do compose. O `update.sh` não reescreve essa chave, então a remediação deixa o WAHA
+**The WAHA pin does not reach legacy installation.** The park's `.env` has
+`WAHA_IMAGE='devlikeapro/waha'` — no tag, recorded by the old install —, and `.env` wins the
+compose default. `update.sh` doesn't rewrite this key, so remediation leaves WAHA
 seguindo `:latest`:
 
 ```
@@ -425,29 +425,29 @@ compose (default): ${WAHA_IMAGE:-devlikeapro/waha:latest-2026.7.2}
 em uso:            devlikeapro/waha          ← sem tag
 ```
 
-É o mesmo padrão do defeito que o `install.sh` já teve — o `.env` vencendo o compose — só que
-agora do lado de quem já instalou. Consequência: a cada `dc pull` a instalação recebe qualquer
-versão que o upstream tiver publicado, sem ninguém ter testado, o que o invariante 4 proíbe.
+It's the same defect pattern that `install.sh` already had — `.env` beating compose — only
+now on the side of those who have already installed it. Consequence: every `dc pull` the installation receives any
+version that the upstream has published, without anyone having tested it, which invariant 4 prohibits.
 
-**Ainda não consertado — mas a razão que escrevi aqui estava errada, e a medição a derrubou.**
+**Not fixed yet — but the reason I wrote here was wrong, and the measurement knocked it out.**
 
-A versão anterior deste parágrafo dizia que reescrever `WAHA_IMAGE` num `.env` alheio *"troca a
-versão do WhatsApp de uma instalação em produção"*. **Não troca.** Medido em 2026-08-14, direto
-no registry:
+The previous version of this paragraph said that rewriting `WAHA_IMAGE` in someone else's `.env` *"changes the
+version of WhatsApp from a production installation"*. **No swap.** Measured on 2026-08-14, direct
+in the registry:
 
 ```
 devlikeapro/waha:latest          → sha256:65e593e30bb702f891550b9da5d65e9e0eff8a926f5451fac6a582db84d3a323
 devlikeapro/waha:latest-2026.7.2 → sha256:65e593e30bb702f891550b9da5d65e9e0eff8a926f5451fac6a582db84d3a323
 ```
 
-As duas tags apontam para a **mesma imagem**. Aplicar o pin hoje não muda um byte do que roda —
-e é por isso que o `dc pull` das duas execuções da remediação não trocou nada: o upstream não
-moveu o `latest` desde 2026-07-29. Foi **sorte de calendário, não desenho**. No dia em que o
-devlikeapro publicar, o próximo `update.sh` de qualquer instalação legada troca a versão do
-WhatsApp sem ninguém pedir — porque `dc pull` sem argumento inclui o `waha`.
+Both tags point to the **same image**. Applying the pin today doesn't change a byte of what runs —
+and that's why the `dc pull` of the two remediation runs didn't change anything: the upstream didn't
+moved `latest` since 2026-07-29. It was **calendar luck, not drawing**. On the day that the
+devlikeapro publish, the next `update.sh` of any legacy installation switches the version of
+WhatsApp without anyone asking — because `dc pull` without argument includes `waha`.
 
-O custo real de aplicar o pin é outro, e também está medido: mudar a **string** da imagem muda
-o `config-hash` do serviço, então o `up -d` **recria o contêiner** mesmo com digest idêntico.
+The real cost of applying the pin is different, and is also measured: changing the **string** of the image changes
+the `config-hash` of the service, then the `up -d` **recreates the container** even with identical digest.
 
 ```console
 $ WAHA_IMAGE=devlikeapro/waha            docker compose -f docker-compose.prod.yml config --hash=waha
@@ -456,35 +456,35 @@ $ WAHA_IMAGE=devlikeapro/waha:latest-2026.7.2 docker compose … --hash=waha
 waha d81a5132fc863c838147bbebddc9d7166aac570285ef6197dc35ef8c51cc3349
 ```
 
-Um restart do WhatsApp, não uma troca de versão. **NÃO MEDIDO:** se uma sessão pareada volta
-`WORKING` depois desse restart — o volume sobrevive (provado aqui), a sessão não foi exercitada.
+A restart of WhatsApp, not a version change. **NOT MEASURED:** if a paired session returns
+`WORKING` after this restart — the volume survives (proven here), the session was not exercised.
 
-Segue não consertado porque a decisão é de quem opera e a janela ainda está aberta; o
-enquadramento e as opções estão na issue do resíduo.
+It remains unrepaired because the decision belongs to whoever operates and the window is still open; the
+framework and options are in the residue issue.
 
-### O que estes ensaios NÃO cobriram
+### What these essays did NOT cover
 
-- **Supabase real.** O `SUPABASE_DB_URL` apontou para um Postgres em contêiner
-  (`pgvector/pgvector:pg17`, o mesmo do CI). O `baseline.sql` foi exercitado de verdade;
-  auth, storage e PostgREST não.
-- **Sessão de WhatsApp pareada de verdade.** Foi representada por um arquivo marcador
-  dentro do volume `waha-data`. Prova que o volume sobrevive ao ciclo; não prova que uma
-  sessão pareada continua `WORKING`.
-- **`install.sh` da época de ponta a ponta.** Ele exige um projeto Supabase (bootstrap do
-  owner pela Admin API). O estado legado foi produzido pelo `docker compose up -d` — que
-  é literalmente a linha que o passo 9 do `install.sh` executa, e é a que produz o worker
-  construído localmente.
-- **Uma release de verdade.** O ensaio usou uma tag local (`vdocs-doutrina-packaging`)
-  apontando para as imagens já publicadas da branch. Foi o artifício que permitiu ensaiar
-  o caminho completo antes de haver release — e é por isso que o cenário do `stable`
+- **Supabase real.** The `SUPABASE_DB_URL` pointed to a containerized Postgres
+(`pgvector/pgvector:pg17`, same as CI). `baseline.sql` was really exercised;
+auth, storage and PostgREST do not.
+- **Really paired WhatsApp session.** Was represented by a marker file
+inside volume `waha-data`. Proves that the volume survives the cycle; does not prove that a
+paired session continues `WORKING`.
+- **`install.sh` of the end-to-end epoch.** It requires a Supabase project (bootstrap of
+owner via the Admin API). The legacy state was produced by `docker compose up -d` — which
+is literally the line that step 9 of `install.sh` executes, and is the one that produces the worker
+built locally.
+- **A real release.** The essay used a local tag (`vdocs-doutrina-packaging`)
+pointing to the already published images of the branch. It was the artifice that allowed us to rehearse
+the full path before release — which is why the `stable` scenario
   inexistente apareceu.
 
-## 7. Decisão do operador — sempre
+## 7. Operator decision — always
 
-Nada aqui roda sozinho. Não existe atualização automática nem compulsória: o agente de
-atualização da tela só age quando alguém clica em "Atualizar agora", e o `update.sh` só
-roda quando alguém o executa.
+Nothing here runs alone. There is no automatic or compulsory update: the
+screen refresh only acts when someone clicks "Update now", and `update.sh` only
+runs when someone runs it.
 
-Uma instalação afetada **está funcionando** — atende, responde, registra. O que ela não
-tem são as correções dos últimos dois meses no agente. Quem escolhe o momento de fechar
-essa distância é quem opera o servidor.
+An affected facility **is working** — answers, responds, records. What she doesn't
+have are the corrections from the last two months in the agent. Who chooses the moment to close
+That distance is whoever operates the server.

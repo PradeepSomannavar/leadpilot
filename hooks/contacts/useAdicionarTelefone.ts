@@ -11,10 +11,6 @@ export interface AdicionarTelefoneInput {
   label?: string;
 }
 
-/**
- * `became_primary: true` quando a ficha não tinha principal e o número virou o
- * principal; senão o extra criado volta com o `id` que as outras ações usam.
- */
 export interface ResultadoAdicionarTelefone {
   became_primary?: boolean;
   id?: string;

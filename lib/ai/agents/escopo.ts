@@ -1,4 +1,4 @@
-/** O ESCOPO DE UMA VERSÃO APONTA PARA COISAS QUE EXISTEM. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -9,18 +9,12 @@ import {
 export interface EscopoDaVersao {
   pipeline_ids?: string[];
   knowledge_source_ids?: string[];
-  /**
-   * Skills por agente (9107). `null`/ausente = todas, e `[]` = nenhuma: nos dois
-   * não há nome para conferir.
-   */
+
   skill_names?: string[] | null;
-  /** `null`/ausente = a chave da instalação; não há o que conferir. */
+
   credential_id?: string | null;
   channel_session_id?: string | null;
-  /**
-   * O provedor também é escopo: o Zod (compartilhado com o browser) confere que
-   * o sistema o CONHECE;
-   */
+
   provider?: string;
 }
 
@@ -42,42 +36,42 @@ export type ResultadoDoEscopo =
 export async function validarEscopoDaVersao(
   supabase: SupabaseClient,
   organizationId: string,
-  escopo: EscopoDaVersao,
+  scope: EscopoDaVersao,
 ): Promise<ResultadoDoEscopo> {
   // O `supabase` aqui é o cliente de serviço em todo chamador; com o de sessão,
   // a leitura do módulo falha e a assinatura é recusada (falha fechada).
-  if (await provedorDesligadoNaInstalacao(supabase, escopo.provider)) {
-    return { ok: false, campo: "provider", ausentes: [escopo.provider ?? ""] };
+  if (await provedorDesligadoNaInstalacao(supabase, scope.provider)) {
+    return { ok: false, campo: "provider", ausentes: [scope.provider ?? ""] };
   }
 
-  const funis = escopo.pipeline_ids ?? [];
-  if (funis.length > 0) {
+  const pipelines = scope.pipeline_ids ?? [];
+  if (pipelines.length > 0) {
     const { data } = await supabase
       .from("crm_pipelines")
       .select("id")
       .eq("organization_id", organizationId)
-      .in("id", funis);
-    const achados = new Set(((data ?? []) as Array<{ id: string }>).map((r) => r.id));
-    const ausentes = funis.filter((id) => !achados.has(id));
-    if (ausentes.length > 0) return { ok: false, campo: "pipeline_ids", ausentes };
+      .in("id", pipelines);
+    const foundItems = new Set(((data ?? []) as Array<{ id: string }>).map((r) => r.id));
+    const missing = pipelines.filter((id) => !foundItems.has(id));
+    if (missing.length > 0) return { ok: false, campo: "pipeline_ids", ausentes: missing };
   }
 
-  const materiais = escopo.knowledge_source_ids ?? [];
-  if (materiais.length > 0) {
-    // `is_active` entra na conferência: marcar material ARQUIVADO é a mesma
-    // configuração muda de marcar um que não existe — o agente não acha nada …
+  const materials = scope.knowledge_source_ids ?? [];
+  if (materials.length > 0) {
+
+
     const { data } = await supabase
       .from("ai_knowledge_sources")
       .select("id")
       .eq("organization_id", organizationId)
       .eq("is_active", true)
-      .in("id", materiais);
-    const achados = new Set(((data ?? []) as Array<{ id: string }>).map((r) => r.id));
-    const ausentes = materiais.filter((id) => !achados.has(id));
-    if (ausentes.length > 0) return { ok: false, campo: "knowledge_source_ids", ausentes };
+      .in("id", materials);
+    const foundItems = new Set(((data ?? []) as Array<{ id: string }>).map((r) => r.id));
+    const missing = materials.filter((id) => !foundItems.has(id));
+    if (missing.length > 0) return { ok: false, campo: "knowledge_source_ids", ausentes: missing };
   }
 
-  const skills = escopo.skill_names ?? [];
+  const skills = scope.skill_names ?? [];
   if (skills.length > 0) {
     // Uma skill da organização ou de plataforma (`organization_id is null`): a de
     // plataforma vale sem instalar, e marcá-la é escolha legítima.
@@ -86,32 +80,32 @@ export async function validarEscopoDaVersao(
       .select("name")
       .or(`organization_id.eq.${organizationId},organization_id.is.null`)
       .in("name", skills);
-    const achados = new Set(((data ?? []) as Array<{ name: string }>).map((r) => r.name));
-    const ausentes = skills.filter((nome) => !achados.has(nome));
-    if (ausentes.length > 0) return { ok: false, campo: "skill_names", ausentes };
+    const foundItems = new Set(((data ?? []) as Array<{ name: string }>).map((r) => r.name));
+    const missing = skills.filter((name) => !foundItems.has(name));
+    if (missing.length > 0) return { ok: false, campo: "skill_names", ausentes: missing };
   }
 
   // Credencial e canal são referências únicas, e a FK do banco só confere que
   // a linha EXISTE — não que é desta organização.
-  const referencias = [
-    ["credential_id", "ai_provider_credentials", escopo.credential_id],
-    ["channel_session_id", "channel_sessions", escopo.channel_session_id],
+  const references = [
+    ["credential_id", "ai_provider_credentials", scope.credential_id],
+    ["channel_session_id", "channel_sessions", scope.channel_session_id],
   ] as const;
-  for (const [campo, tabela, id] of referencias) {
+  for (const [field, table, id] of references) {
     if (!id) continue;
     const { data } = await supabase
-      .from(tabela)
+      .from(table)
       .select("id")
       .eq("organization_id", organizationId)
       .eq("id", id)
       .maybeSingle();
-    if (!data) return { ok: false, campo, ausentes: [id] };
+    if (!data) return { ok: false, campo: field, ausentes: [id] };
   }
 
   return { ok: true };
 }
 
-/** Frase para quem lê na tela — nunca o id cru sem contexto. */
+
 export function mensagemDoEscopo(r: Extract<ResultadoDoEscopo, { ok: false }>): string {
   switch (r.campo) {
     case "pipeline_ids":
@@ -129,7 +123,7 @@ export function mensagemDoEscopo(r: Extract<ResultadoDoEscopo, { ok: false }>): 
   }
 }
 
-/** O código do erro: o provedor desligado tem o seu, como no PUT de `/ai/providers`. */
+
 export function codigoDoEscopo(r: Extract<ResultadoDoEscopo, { ok: false }>): string {
   return r.campo === "provider" ? "provedor_desligado" : "validation_failed";
 }

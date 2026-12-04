@@ -16,20 +16,17 @@ export const MOTIVO_API_INCOMPATIVEL =
 export const MOTIVO_PACOTE_ILEGIVEL =
   "The saved package couldn't be verified by this version of the CRM.";
 
-type ArtefatoGravado = { sha256: string; byte_length: number; document: string };
-type Leitura =
+type StoredArtifact = { sha256: string; byte_length: number; document: string };
+type ReadResult =
   | { ok: true; manifest: ExtensionManifest }
   | { ok: false; code: "extension_storage_failed" | ExtensionErrorCode };
 
-/**
- * Relê o documento admitido: confere tamanho e hash gravados e revalida o manifesto pelo
- * contrato DESTA versão.
- */
-export function lerManifestoAdmitido(artefato: ArtefatoGravado): Leitura {
-  const bytes = new TextEncoder().encode(artefato.document);
+
+export function lerManifestoAdmitido(artifactLocal: StoredArtifact): ReadResult {
+  const bytes = new TextEncoder().encode(artifactLocal.document);
   if (
-    bytes.byteLength !== artefato.byte_length ||
-    createHash("sha256").update(bytes).digest("hex") !== artefato.sha256
+    bytes.byteLength !== artifactLocal.byte_length ||
+    createHash("sha256").update(bytes).digest("hex") !== artifactLocal.sha256
   ) {
     return { ok: false, code: "extension_storage_failed" };
   }
@@ -41,43 +38,37 @@ export function lerManifestoAdmitido(artefato: ArtefatoGravado): Leitura {
   }
 }
 
-/**
- * A versão para a qual "Desfazer a última troca" volta. A versão vem do manifesto gravado mesmo
- * quando esta versão do CRM já não o lê:
- */
+
 export function montarAnterior(
-  artefato: (ArtefatoGravado & { manifest: unknown }) | undefined,
-  identidade: { publisher: string; name: string },
-  entradas: readonly CatalogEntry[],
+  artifactLocal2: (StoredArtifact & { manifest: unknown }) | undefined,
+  identity: { publisher: string; name: string },
+  inputs: readonly CatalogEntry[],
 ): PreviousVersionView {
-  const gravado = artefato?.manifest as { version?: unknown } | null | undefined;
-  const version = typeof gravado?.version === "string" ? gravado.version : "";
-  const leitura = artefato ? lerManifestoAdmitido(artefato) : null;
-  const compatibilidade = leitura?.ok ? checkCompatibility(leitura.manifest) : null;
+  const recorded = artifactLocal2?.manifest as { version?: unknown } | null | undefined;
+  const version = typeof recorded?.version === "string" ? recorded.version : "";
+  const read = artifactLocal2 ? lerManifestoAdmitido(artifactLocal2) : null;
+  const compatibilityLocal = read?.ok ? checkCompatibility(read.manifest) : null;
   return {
     version,
-    compatible: compatibilidade?.compatible ?? false,
-    compatibility_reason: !compatibilidade
+    compatible: compatibilityLocal?.compatible ?? false,
+    compatibility_reason: !compatibilityLocal
       ? MOTIVO_PACOTE_ILEGIVEL
-      : compatibilidade.compatible
+      : compatibilityLocal.compatible
         ? null
         : MOTIVO_API_INCOMPATIVEL,
     in_catalog:
-      !!artefato &&
-      entradas.some(
-        (entrada) =>
-          entrada.publisher === identidade.publisher &&
-          entrada.name === identidade.name &&
-          entrada.version === version &&
-          entrada.sha256 === artefato.sha256,
+      !!artifactLocal2 &&
+      inputs.some(
+        (input) =>
+          input.publisher === identity.publisher &&
+          input.name === identity.name &&
+          input.version === version &&
+          input.sha256 === artifactLocal2.sha256,
       ),
   };
 }
 
-/**
- * Uma linha da gestão. Pacote que esta versão não consegue ler — atualização do CRM que
- * estreitou o contrato, documento adulterado, artefato ausente — vira linha incompatível …
- */
+
 export function montarInstalada({
   item,
   artifact,
@@ -95,7 +86,7 @@ export function montarInstalada({
     revision: number;
     removed_at: string | null;
   };
-  artifact: ArtefatoGravado | undefined;
+  artifact: StoredArtifact | undefined;
   catalog: { origin: string } | undefined;
   binding:
     | {
@@ -108,8 +99,8 @@ export function montarInstalada({
   previous?: PreviousVersionView | null;
   activeOrganizations?: number | null;
 }): InstalledExtensionView {
-  const leitura = artifact && catalog ? lerManifestoAdmitido(artifact) : null;
-  const comum = {
+  const readLocal = artifact && catalog ? lerManifestoAdmitido(artifact) : null;
+  const common = {
     id: item.id,
     catalog_id: item.catalog_id,
     origin: catalog?.origin ?? "",
@@ -121,45 +112,45 @@ export function montarInstalada({
     enabled: binding?.enabled ?? false,
     revision: binding?.revision ?? 0,
     installation_revision: item.revision,
-    // Instalação removida não tem troca a desfazer: voltar é reinstalar pelo catálogo.
+
     previous: item.removed_at ? null : previous,
     active_organizations: activeOrganizations,
     removed_at: item.removed_at,
     deactivated_by_removal_at: binding?.deactivated_by_removal_at ?? null,
   };
-  if (!leitura?.ok) {
-    const identidade = `${item.publisher}/${item.name}`;
+  if (!readLocal?.ok) {
+    const identityLocal = `${item.publisher}/${item.name}`;
     return {
-      ...comum,
+      ...common,
       display: {
-        title: { "pt-BR": identidade },
-        summary: { "pt-BR": `${identidade}@${item.version}` },
+        title: { "pt-BR": identityLocal },
+        summary: { "pt-BR": `${identityLocal}@${item.version}` },
         category: "productivity",
         icon: "BookOpen",
       },
       configuration: binding?.configuration ?? { density: "comfortable", show_description: true },
-      // Pacote que esta versão não lê não OFERECE tema: o campo não pode nascer de um
-      // manifesto que o host recusou (a mesma razão pela qual a paleta gravada continua …
+
+
       theme_palette: null,
       compatible: false,
       compatibility_reason: MOTIVO_PACOTE_ILEGIVEL,
     };
   }
-  const compatibility = checkCompatibility(leitura.manifest);
+  const compatibility = checkCompatibility(readLocal.manifest);
   return {
-    ...comum,
-    display: leitura.manifest.display,
-    permissions: leitura.manifest.permissions,
-    // Um pacote de DADOS não tem card para configurar, então o manifesto dele traz `configuration`
-    // vazia (ADR-0005).
+    ...common,
+    display: readLocal.manifest.display,
+    permissions: readLocal.manifest.permissions,
+
+
     configuration:
       binding?.configuration ??
-      (temConfiguracaoDeCard(leitura.manifest.configuration)
-        ? leitura.manifest.configuration
+      (temConfiguracaoDeCard(readLocal.manifest.configuration)
+        ? readLocal.manifest.configuration
         : { density: "comfortable", show_description: true }),
-    // O QUE O MANIFESTO DECLARA, e nada mais: a tela alimenta o campo de paleta com
-    // esta chave em vez de uma lista fixa de paletas, e a extensão que não declara …
-    theme_palette: leitura.manifest.contributions.theme?.palette ?? null,
+
+
+    theme_palette: readLocal.manifest.contributions.theme?.palette ?? null,
     compatible: compatibility.compatible,
     compatibility_reason: compatibility.compatible ? null : MOTIVO_API_INCOMPATIVEL,
   };

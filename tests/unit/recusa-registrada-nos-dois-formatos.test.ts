@@ -8,7 +8,7 @@ import { recusouMarketing } from "@/lib/campanhas/elegibilidade";
 import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
 import { contactMayBeProspected } from "@/lib/prospecting/guard";
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 const LEITORES = [
   "lib/automation/guarda-do-contato.ts",
   "lib/automation/actions/send-email.ts",
@@ -16,7 +16,7 @@ const LEITORES = [
   "lib/prospecting/guard.ts",
 ];
 
-describe("a régua", () => {
+describe("the ruler", () => {
   it.each([
     ["`declined_at` da captação", { marketing: { granted_at: null, declined_at: "2026-11-08T10:00:00.000Z" } }, true],
     ["`granted: false` da ficha", { marketing: { granted: false, granted_at: null } }, true],
@@ -27,49 +27,49 @@ describe("a régua", () => {
     ["sem a finalidade", { transactional: { granted: false } }, false],
     ["consentimento nulo", null, false],
     ["consentimento que não é objeto", "recusado", false],
-  ] as const)("%s → %s", (_r, consent, esperado) => {
-    expect(recusaRegistrada(consent)).toBe(esperado);
+  ] as const)("%s → %s", (r, consent, expected) => {
+    expect(recusaRegistrada(consent)).toBe(expected);
   });
 
-  it("a finalidade é a que se pergunta", () => {
+  it("the purpose is what is asked", () => {
     expect(recusaRegistrada({ transactional: { granted: false } }, "transactional")).toBe(true);
     expect(recusaRegistrada({ marketing: { granted: false } }, "transactional")).toBe(false);
   });
 });
 
-describe("as guardas de envio leem a recusa da ficha", () => {
-  const DA_FICHA = { marketing: { granted: false, granted_at: null } };
+describe("the shipping guards read the refusal form", () => {
+  const OF_RECORD = { marketing: { granted: false, granted_at: null } };
 
-  it("a da automação (WhatsApp, mensagem da IA, fluxo de mensagens)", () => {
-    const contato = { id: "c1", is_blocked: false, phone_number: "+5511900000001" };
-    expect(checarGuardasDeContato({ context: { contact: { ...contato, consent: DA_FICHA } } } as never)).toEqual({
+  it("that of automation (WhatsApp, AI messaging, message flow)", () => {
+    const contact = { id: "c1", is_blocked: false, phone_number: "+5511900000001" };
+    expect(checarGuardasDeContato({ context: { contact: { ...contact, consent: OF_RECORD } } } as never)).toEqual({
       ok: false,
       reason: "consent_declined",
     });
-    expect(checarGuardasDeContato({ context: { contact: { ...contato, consent: { marketing: { granted: true } } } } } as never).ok).toBe(true);
+    expect(checarGuardasDeContato({ context: { contact: { ...contact, consent: { marketing: { granted: true } } } } } as never).ok).toBe(true);
   });
 
-  it("a elegibilidade das campanhas", () => {
-    expect(recusouMarketing(DA_FICHA)).toBe(true);
+  it("campaign eligibility", () => {
+    expect(recusouMarketing(OF_RECORD)).toBe(true);
     expect(recusouMarketing({ marketing: { granted: true } })).toBe(false);
   });
 
-  it("a guarda da prospecção", () => {
+  it("the guard of prospecting", () => {
     const base = { is_blocked: false, force_human: false, is_anonymized: false, source: "prospecting" };
-    const comBase = { legitimate_interest: { ref: "base-legal-teste" } };
-    expect(contactMayBeProspected({ ...base, consent: comBase }), "controle: sem recusa, a base legal deixa prospectar").toBe(true);
-    expect(contactMayBeProspected({ ...base, consent: { ...comBase, ...DA_FICHA } })).toBe(false);
+    const withBase = { legitimate_interest: { ref: "base-legal-teste" } };
+    expect(contactMayBeProspected({ ...base, consent: withBase }), "controle: sem recusa, a base legal deixa prospectar").toBe(true);
+    expect(contactMayBeProspected({ ...base, consent: { ...withBase, ...OF_RECORD } })).toBe(false);
   });
 
-  it("nenhuma das quatro lê `declined_at` direto (a régua é uma só) — e todas chamam `recusaRegistrada`", () => {
-    for (const arquivo of LEITORES) {
-      const codigo = readFileSync(join(RAIZ, arquivo), "utf8")
+  it("none of the four reads `declined_at` directly (the ruler is just one) — and they all call `recusaRegistrada`", () => {
+    for (const file of LEITORES) {
+      const code = readFileSync(join(ROOT, file), "utf8")
         .split("\n")
         .filter((l) => !/^\s*(\*|\/\/|\/\*)/.test(l))
         .map((l) => l.replace(/\/\/.*$/, ""))
         .join("\n");
-      expect(codigo, arquivo).not.toMatch(/declined_at/);
-      expect(codigo, arquivo).toMatch(/recusaRegistrada\(/);
+      expect(code, file).not.toMatch(/declined_at/);
+      expect(code, file).toMatch(/recusaRegistrada\(/);
     }
   });
 });

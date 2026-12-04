@@ -6,49 +6,49 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 
-/** `.upsert(<algo>, { onConflict: "a,b" })` — a tabela vem do `.from("x")` acima. */
-interface Uso {
+
+interface Use {
   arquivo: string;
   tabela: string;
   colunas: string[];
 }
 
-function arquivosDoRepo(): string[] {
+function filesOfRepo(): string[] {
   return execFileSync("git", ["ls-files", "lib", "app", "workers", "scripts"], {
     encoding: "utf8",
-    cwd: RAIZ,
+    cwd: ROOT,
   })
     .split("\n")
     .filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f));
 }
 
-function usosDe(arquivo: string): { usos: Uso[]; naoResolvidos: string[] } {
-  const texto = readFileSync(join(RAIZ, arquivo), "utf8");
-  const usos: Uso[] = [];
-  const naoResolvidos: string[] = [];
+function usosOf(file: string): { usos: Use[]; naoResolvidos: string[] } {
+  const text = readFileSync(join(ROOT, file), "utf8");
+  const usos: Use[] = [];
+  const notResolved: string[] = [];
 
   const re = /onConflict:\s*"([^"]+)"/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(texto)) !== null) {
-    const antes = texto.slice(0, m.index);
-    const from = [...antes.matchAll(/\.from\(\s*"([a-z0-9_]+)"(?:\s+as\s+\w+)?\s*\)/g)].pop();
-    const colunas = (m[1] ?? "")
+  while ((m = re.exec(text)) !== null) {
+    const before = text.slice(0, m.index);
+    const from = [...before.matchAll(/\.from\(\s*"([a-z0-9_]+)"(?:\s+as\s+\w+)?\s*\)/g)].pop();
+    const columns = (m[1] ?? "")
       .split(",")
       .map((c) => c.trim())
       .filter((c) => c.length > 0);
     if (!from) {
-      naoResolvidos.push(`${arquivo}: onConflict "${m[1]}" sem .from() antes`);
+      notResolved.push(`${file}: onConflict "${m[1]}" sem .from() antes`);
       continue;
     }
-    usos.push({ arquivo, tabela: from[1] as string, colunas });
+    usos.push({ arquivo: file, tabela: from[1] as string, colunas: columns });
   }
-  return { usos, naoResolvidos };
+  return { usos, naoResolvidos: notResolved };
 }
 
-/** Conjuntos de colunas que o Postgres aceita em `ON CONFLICT` para a tabela. */
-function conjuntosUnicos(tabela: string): string[][] {
+
+function setsUnique(table: string): string[][] {
   const out = sql(`
     select string_agg(a.attname, ',' order by a.attname)
       from pg_class t
@@ -56,7 +56,7 @@ function conjuntosUnicos(tabela: string): string[][] {
       join pg_attribute a on a.attrelid = t.oid and a.attnum = any(i.indkey)
       join pg_namespace n on n.oid = t.relnamespace
      where n.nspname = 'public'
-       and t.relname = '${tabela}'
+       and t.relname = '${table}'
        and i.indisunique
      group by i.indexrelid;
   `);
@@ -68,36 +68,36 @@ function conjuntosUnicos(tabela: string): string[][] {
 }
 
 describe("onConflict × constraints reais", () => {
-  const arquivos = arquivosDoRepo();
-  const todos = arquivos.map(usosDe);
-  const usos = todos.flatMap((t) => t.usos);
-  const naoResolvidos = todos.flatMap((t) => t.naoResolvidos);
+  const files = filesOfRepo();
+  const all = files.map(usosOf);
+  const usos = all.flatMap((t) => t.usos);
+  const notResolved = all.flatMap((t) => t.naoResolvidos);
 
-  it("a varredura ENXERGA usos — controle positivo", () => {
+  it("SEES scan uses — positive control", () => {
     expect(usos.length, "a varredura não achou nenhum onConflict — instrumento quebrado").toBeGreaterThan(10);
   });
 
-  it("todo onConflict resolve a tabela dele", () => {
-    expect(naoResolvidos, "usos que a varredura não soube atribuir a uma tabela").toEqual([]);
+  it("every onConflict resolves its table", () => {
+    expect(notResolved, "usos que a varredura não soube atribuir a uma tabela").toEqual([]);
   });
 
-  it("todo onConflict casa com uma constraint única que existe no banco", () => {
+  it("every onConflict matches a unique constraint that exists in the database", () => {
     const quebrados: string[] = [];
 
-    for (const uso of usos) {
-      const conjuntos = conjuntosUnicos(uso.tabela);
-      if (conjuntos.length === 0) {
-        quebrados.push(`${uso.arquivo}: tabela "${uso.tabela}" não tem NENHUM índice único`);
+    for (const use of usos) {
+      const sets = setsUnique(use.tabela);
+      if (sets.length === 0) {
+        quebrados.push(`${use.arquivo}: tabela "${use.tabela}" não tem NENHUM índice único`);
         continue;
       }
-      const alvo = [...uso.colunas].sort();
-      const casa = conjuntos.some(
-        (c) => c.length === alvo.length && c.every((col, i) => col === alvo[i]),
+      const target = [...use.colunas].sort();
+      const matches = sets.some(
+        (c) => c.length === target.length && c.every((col, i) => col === target[i]),
       );
-      if (!casa) {
+      if (!matches) {
         quebrados.push(
-          `${uso.arquivo}: ON CONFLICT (${uso.colunas.join(", ")}) em "${uso.tabela}" — ` +
-            `únicos disponíveis: ${conjuntos.map((c) => `(${c.join(", ")})`).join(" | ")}`,
+          `${use.arquivo}: ON CONFLICT (${use.colunas.join(", ")}) em "${use.tabela}" — ` +
+            `únicos disponíveis: ${sets.map((c) => `(${c.join(", ")})`).join(" | ")}`,
         );
       }
     }
@@ -112,14 +112,14 @@ describe("onConflict × constraints reais", () => {
     ).toEqual([]);
   });
 
-  it("CONTROLE: um alvo inventado é reprovado pelo mesmo instrumento", () => {
-    // Sem esta metade, "nenhum quebrado" passaria com `conjuntosUnicos`
-    // devolvendo lixo, ou com a comparação sempre verdadeira.
-    const conjuntos = conjuntosUnicos("ai_chunks");
-    const inventado = ["organization_id", "kb_version_id", "content_hash"].sort();
-    const casa = conjuntos.some(
-      (c) => c.length === inventado.length && c.every((col, i) => col === inventado[i]),
+  it("CONTROL: an invented target is failed by the same instrument", () => {
+
+
+    const sets = setsUnique("ai_chunks");
+    const invented = ["organization_id", "kb_version_id", "content_hash"].sort();
+    const matches = sets.some(
+      (c) => c.length === invented.length && c.every((col, i) => col === invented[i]),
     );
-    expect(casa, "o alvo que a ingestão de conversas usava passou como válido").toBe(false);
+    expect(matches, "o alvo que a ingestão de conversas usava passou como válido").toBe(false);
   });
 });

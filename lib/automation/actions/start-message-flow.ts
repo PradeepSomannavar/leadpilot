@@ -1,8 +1,5 @@
 import { serviceForAutomation } from "@/lib/atendimento/origem-automacao";
-/**
- * Ação `start_message_flow` — arma um fluxo publicado para o contato do
- * contexto. organization_id vem da regra, nunca do body.
- */
+
 import { registerAction } from "@/lib/automation/actions";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
@@ -12,49 +9,46 @@ import { moduloLigado } from "@/lib/instalacao/modulos";
 
 const TYPE = "start_message_flow";
 
-/** Os estados de `idx_followup_enrollments_one_live`: os que bloqueiam a inscrição nova. */
-const VIVOS = ["active", "waiting_reply", "paused_handoff", "paused_manual"] as const;
-/** Os que a regra pode encerrar. Pausado é decisão de uma pessoa, e a regra não passa por cima. */
-const SUBSTITUIVEIS = ["active", "waiting_reply"] as const;
+
+const LIVE = ["active", "waiting_reply", "paused_handoff", "paused_manual"] as const;
+
+const REPLACEABLE = ["active", "waiting_reply"] as const;
 export const MOTIVO_SUBSTITUIDO_POR_REGRA =
   "Replaced by another flow started by an automation";
 export const EVENTO_SUBSTITUIDO_POR_REGRA = "replaced_by_rule";
 
-type Substituicao =
+type Replacement =
   | { ok: true; enrollmentId: string; pointerId: string }
   | { ok: false; reason: "same_flow" | "live_enrollment_paused" | "not_replaced" };
 
-/**
- * Encerra a inscrição viva do contato em OUTRO fluxo. O `.in("status", ...)` no
- * UPDATE é a trava contra a corrida com o motor (mesma de `gatilho-caso.ts`):
- */
-async function substituirInscricaoViva(
+
+async function replaceLiveEnrollment(
   ctx: ActionCtx,
   contactId: string,
   pointerId: string,
-): Promise<Substituicao> {
-  const { data: viva, error } = await ctx.admin
+): Promise<Replacement> {
+  const { data: live, error } = await ctx.admin
     .from("followup_enrollments")
     .select("id, pointer_id, status, current_node_id")
     .eq("organization_id", ctx.organizationId)
     .eq("contact_id", contactId)
-    .in("status", [...VIVOS])
+    .in("status", [...LIVE])
     .maybeSingle();
   if (error) throw new Error(error.message);
-  const atual = viva as {
+  const current = live as {
     id: string;
     pointer_id: string;
     status: string;
     current_node_id: string | null;
   } | null;
-  if (!atual) return { ok: false, reason: "not_replaced" };
-  if (atual.pointer_id === pointerId) return { ok: false, reason: "same_flow" };
-  if (!(SUBSTITUIVEIS as readonly string[]).includes(atual.status)) {
+  if (!current) return { ok: false, reason: "not_replaced" };
+  if (current.pointer_id === pointerId) return { ok: false, reason: "same_flow" };
+  if (!(REPLACEABLE as readonly string[]).includes(current.status)) {
     return { ok: false, reason: "live_enrollment_paused" };
   }
 
-  const agora = new Date().toISOString();
-  const { data: encerradas, error: updErr } = await ctx.admin
+  const now = new Date().toISOString();
+  const { data: closed, error: updErr } = await ctx.admin
     .from("followup_enrollments")
     .update({
       status: "cancelled",
@@ -62,30 +56,30 @@ async function substituirInscricaoViva(
       outcome: null,
       next_eval_at: null,
       claimed_until: null,
-      completed_at: agora,
-      updated_at: agora,
+      completed_at: now,
+      updated_at: now,
     })
     .eq("organization_id", ctx.organizationId)
-    .eq("id", atual.id)
-    .in("status", [...SUBSTITUIVEIS])
+    .eq("id", current.id)
+    .in("status", [...REPLACEABLE])
     .select("id");
   if (updErr) throw new Error(updErr.message);
-  if ((encerradas ?? []).length === 0) return { ok: false, reason: "not_replaced" };
+  if ((closed ?? []).length === 0) return { ok: false, reason: "not_replaced" };
 
-  // O dossiê do fluxo encerrado diz POR QUE ele parou e qual regra o tirou.
+
   const { error: evErr } = await ctx.admin.from("followup_enrollment_events").insert({
     organization_id: ctx.organizationId,
-    enrollment_id: atual.id,
-    node_id: atual.current_node_id,
+    enrollment_id: current.id,
+    node_id: current.current_node_id,
     event_type: EVENTO_SUBSTITUIDO_POR_REGRA,
     payload: { rule_id: ctx.ruleId, rule_name: ctx.ruleName, new_pointer_id: pointerId },
   });
   if (evErr) throw new Error(evErr.message);
-  return { ok: true, enrollmentId: atual.id, pointerId: atual.pointer_id };
+  return { ok: true, enrollmentId: current.id, pointerId: current.pointer_id };
 }
 
-/** As superfícies que a ação enxerga. Ausente = follow-up, o de sempre. */
-type Superficie = "followup" | "atendimento";
+
+type Surface = "followup" | "atendimento";
 
 function contactIdFromCtx(ctx: ActionCtx): string | null {
   const contact = ctx.context.contact as { id?: string } | undefined;
@@ -109,19 +103,19 @@ export async function executeStartMessageFlow(
     return { type: TYPE, status: "skipped", detail: { reason: "no_contact" } };
   }
 
-  // Quem pediu opt-out não é inscrito em fluxo nenhum, das DUAS superfícies.
+
   if ((ctx.context.contact as { is_blocked?: boolean } | undefined)?.is_blocked === true) {
     return { type: TYPE, status: "skipped", detail: { reason: "contact_blocked" } };
   }
 
-  // Só `atendimento` desvia. Qualquer outra valor — incluindo ausente — é o
-  // follow-up de sempre, que é o que toda regra existente aponta.
-  const superficie: Superficie = config.surface === "atendimento" ? "atendimento" : "followup";
-  if (superficie === "atendimento") {
-    return armarRoteiroDeAtendimento(ctx, pointerId, contactId);
+
+
+  const surface: Surface = config.surface === "atendimento" ? "atendimento" : "followup";
+  if (surface === "atendimento") {
+    return armScriptOfCustomerService(ctx, pointerId, contactId);
   }
 
-  const inscrever = () =>
+  const enroll = () =>
     enrollFollowupFlow(ctx.admin, {
       resolveServiceBoundary: () => serviceForAutomation(ctx, contactId),
       organizationId: ctx.organizationId,
@@ -131,14 +125,14 @@ export async function executeStartMessageFlow(
       requestId: `rule:${ctx.ruleId}`,
     });
 
-  let result = await inscrever();
-  let substituida: { enrollmentId: string; pointerId: string } | null = null;
+  let result = await enroll();
+  let replaced: { enrollmentId: string; pointerId: string } | null = null;
 
   if (!result.ok && result.code === "conflict" && config.replace_live_flow === true) {
-    const troca = await substituirInscricaoViva(ctx, contactId, pointerId);
-    // Motivos LITERAIS, um por ramo: a aba Atividade traduz cada `reason` por
-    // frase (`tests/unit/motivo-de-parada-tem-frase.test.ts` cobra o mapa).
-    if (!troca.ok && troca.reason === "same_flow") {
+    const change = await replaceLiveEnrollment(ctx, contactId, pointerId);
+
+
+    if (!change.ok && change.reason === "same_flow") {
       return {
         type: TYPE,
         status: "failed",
@@ -146,7 +140,7 @@ export async function executeStartMessageFlow(
         detail: { reason: "same_flow" },
       };
     }
-    if (!troca.ok && troca.reason === "live_enrollment_paused") {
+    if (!change.ok && change.reason === "live_enrollment_paused") {
       return {
         type: TYPE,
         status: "failed",
@@ -154,10 +148,10 @@ export async function executeStartMessageFlow(
         detail: { reason: "live_enrollment_paused" },
       };
     }
-    if (troca.ok) substituida = { enrollmentId: troca.enrollmentId, pointerId: troca.pointerId };
-    // Uma tentativa só: se outra inscrição entrou no meio, o conflito volta
-    // como sempre, em vez de a regra ficar disputando o contato.
-    result = await inscrever();
+    if (change.ok) replaced = { enrollmentId: change.enrollmentId, pointerId: change.pointerId };
+
+
+    result = await enroll();
   }
 
   if (!result.ok) {
@@ -180,27 +174,24 @@ export async function executeStartMessageFlow(
     status: "success",
     detail: {
       enrollment_id: result.enrollment.id,
-      ...(substituida
+      ...(replaced
         ? {
-            replaced_enrollment_id: substituida.enrollmentId,
-            replaced_pointer_id: substituida.pointerId,
+            replaced_enrollment_id: replaced.enrollmentId,
+            replaced_pointer_id: replaced.pointerId,
           }
         : {}),
     },
   };
 }
 
-/**
- * O roteiro de atendimento (#2647): entre no MESMO ponto em que entram
- * palavra-gatilho e roteador — `iniciarFluxoDeAtendimento` grava o enrollment …
- */
-async function armarRoteiroDeAtendimento(
+
+async function armScriptOfCustomerService(
   ctx: ActionCtx,
   pointerId: string,
   contactId: string,
 ): Promise<ActionResultDetail> {
-  // O módulo é opcional e por instalação: desligado, ninguém conduz o roteiro
-  // (a tela some e o turno do agente não o lê). Armar ali seria um sucesso falso.
+
+
   if (!(await moduloLigado(ctx.admin, "fluxos_atendimento"))) {
     return { type: TYPE, status: "skipped", detail: { reason: "modulo_desligado" } };
   }
@@ -217,8 +208,8 @@ async function armarRoteiroDeAtendimento(
     };
   }
 
-  // O MESMO destino de serviço que o enroll de follow-up resolve: o roteiro
-  // herda a conversa do contato em vez de nascer pendurado no vazio.
+
+
   const boundary = await serviceForAutomation(ctx, contactId);
 
   const enrollmentId = await iniciarFluxoDeAtendimento(pool, {
@@ -229,7 +220,7 @@ async function armarRoteiroDeAtendimento(
     origem: "automacao",
   });
 
-  // `null` cobre, de propósito, o que a própria função recusa:
+
   if (enrollmentId === null) {
     return { type: TYPE, status: "skipped", detail: { reason: "roteiro_nao_iniciado" } };
   }

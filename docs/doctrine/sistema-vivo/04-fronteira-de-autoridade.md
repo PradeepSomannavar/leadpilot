@@ -1,32 +1,32 @@
-# 4. Fronteira de autoridade
+# 4. Authority boundary
 
-> Quem decide o quê entre automação, humano e sistema — e por onde o propósito vaza.
+> Who decides what between automation, human and system — and where the purpose leaks.
 
 ---
 
-# Princípio
+# Principle
 
-## 4.1 Separe por autoridade, não por tarefa
+## 4.1 Separate by authority, not task
 
-A divisão intuitiva é por tarefa: *a automação faz X, o humano faz Y*. Ela envelhece mal, porque a fronteira de capacidade se move a cada modelo novo, e o desenho inteiro precisa ser refeito.
+The intuitive division is by task: *automation does X, humans do Y*. It ages poorly, because the capacity boundary moves with each new model, and the entire design needs to be redone.
 
-A divisão que dura é por **tipo de autoridade**:
+The division that lasts is by **type of authority**:
 
-| Papel | Autoridade | Formulação |
+| Paper | Authority | Formulation |
 |---|---|---|
-| **Automação** | Executa | Conduz o processo até onde consegue e onde não há restrição |
-| **Humano** | Julga | Decisor final: cria estratégia, resolve o que a automação não pode, analisa, otimiza, define quem vê o quê |
-| **Sistema** | Governa | Fornece recursos, mostra o ocorrido, impõe limites, permite a intervenção humana |
+| **Automation** | Execute | Conduct the process as far as you can and where there are no restrictions |
+| **Human** | Judge | Final decision maker: creates strategy, solves what automation cannot, analyzes, optimizes, defines who sees what |
+| **System** | Governs | Provides resources, shows what happened, imposes limits, allows human intervention |
 
-Isso não é organograma; é onde cada tipo de erro é contido. E sobrevive ao avanço da capacidade: quando a automação passa a conseguir mais, ela ganha mais **execução** — nunca mais **julgamento**. A fronteira não se move; o volume dentro dela sim.
+This is not an organizational chart; This is where each type of error is contained. And it survives the advancement of capacity: when automation achieves more, it gains more **execution** — never more **judgment**. The border does not move; the volume inside it does.
 
-A frase operacional: **a automação propõe, o sistema valida, o humano decide o que sobra.**
+The operational phrase: **automation proposes, the system validates, the human decides what is left.**
 
-## 4.2 Amplificar variedade na fala, atenuar na ação
+## 4.2 Amplify variety in speech, attenuate in action
 
-Direto da lei de Ashby (capítulo 1.6). O que chega do mundo tem variedade praticamente ilimitada — uma pessoa pode dizer qualquer coisa, de qualquer jeito, em qualquer ordem. Nenhuma lista de regras absorve isso.
+Straight from Ashby's law (chapter 1.6). What comes from the world has practically unlimited variety — a person can say anything, in any way, in any order. No list of rules absorbs this.
 
-Portanto: **alta variedade na entrada, baixa variedade na ação.**
+Portanto: **high variety in entry, low variety in action.**
 
 ```
     entrada          interpretação        decisão         ação
@@ -34,86 +34,86 @@ Portanto: **alta variedade na entrada, baixa variedade na ação.**
                    modelo generativo     determinística   conjunto fechado
 ```
 
-A interpretação precisa de um componente de variedade equivalente à do mundo — hoje, um modelo generativo. A ação precisa ser um **conjunto fechado e verificável** de coisas que o sistema pode fazer, cada uma validada antes de acontecer.
+Interpretation needs a component of variety equivalent to that of the world — today, a generative model. The action needs to be a **closed and verifiable set** of things the system can do, each validated before it happens.
 
-Três regras que decorrem disso:
+Three rules that follow from this:
 
-**1. O efeito colateral é sempre explícito.** A automação não age escrevendo texto livre; ela age chamando uma ação nomeada. Texto que não passou pela ação declarada não vira efeito no mundo — é descartado. Isso torna o conjunto de efeitos possíveis enumerável, e portanto auditável.
+**1. The side effect is always explicit.** Automation does not act by writing free text; it acts by calling a named action. Text that did not go through the declared action has no effect on the world — it is discarded. This makes the set of possible effects enumerable, and therefore auditable.
 
-**2. A validação é do sistema, não do modelo.** Toda ação proposta passa por validação determinística: o payload é conferido contra um esquema estrito, a transição de estado contra a máquina de estados, o envio contra a cadeia de gates. Recusa vira **erro instrutivo de volta para o modelo** — que é como o sistema ensina sem depender de o modelo lembrar da regra.
+**2. Validation is for the system, not the model.** Every proposed action goes through deterministic validation: the payload is checked against a strict scheme, the state transition against the state machine, the send against the gate chain. Refusal becomes an **instructive error back to the model** — which is how the system teaches without depending on the model remembering the rule.
 
-**3. Comportamento crítico é determinístico, sempre.** Onde o erro é caro ou irreversível — dinheiro, promessa contratual, exclusão de dado, envio externo — a decisão é código, não modelo. O modelo pode *marcar* que algo aconteceu; quem valida e grava é a máquina.
+**3. Critical behavior is deterministic, always.** Where the error is costly or irreversible — money, contractual promise, data deletion, external submission — the decision is code, not model. The model can *mark* that something happened; The machine is the one who validates and records.
 
-Isto é a arquitetura em dois níveis do sistema imune (1.6): filtro barato e rápido na frente, especialista caro atrás — e nada do especialista alcança o mundo sem passar por um portão determinístico.
+This is the two-tier architecture of the immune system (1.6): cheap and fast filter at the front, expensive specialist at the back — and none of the specialist reaches the world without passing through a deterministic gate.
 
-## 4.3 O handoff é o ponto de maior risco do sistema
+## 4.3 The handoff is the system's greatest risk point
 
-O handoff parece a solução: quando a automação não dá conta, o humano assume. Na prática é **por onde o propósito vaza**, e por três razões que se somam.
+Handoff seems like the solution: when automation can't handle it, humans take over. In practice, this is **where the purpose leaks**, and for three reasons that add up.
 
-**Primeira: é uma troca de regime de tempo.** A automação responde em segundos e é observável. A fila humana responde em horas e é opaca. A pessoa sai de um regime e entra em outro sem ser avisada — e a queda de qualidade percebida é atribuída ao sistema inteiro.
+**First: it is a time regime change.** Automation responds in seconds and is observable. The human queue responds within hours and is opaque. A person leaves one regime and enters another without being warned — and the perceived drop in quality is attributed to the entire system.
 
-**Segunda: é onde o custo se acumula.** Tudo que a automação não absorveu vai para o recurso de menor capacidade e maior custo do sistema. **A fila humana é um estoque** — e estoque sem gestão de fluxo transborda (capítulo 1.4).
+**Second: this is where the cost accumulates.** Everything that automation did not absorb goes to the resource with the lowest capacity and highest cost in the system. **The human queue is a stock** — and stock without flow management overflows (chapter 1.4).
 
-**Terceira: é o menos governado.** Quase todo sistema define *quando* escalar e quase nenhum define *o que fazer quando não há para quem escalar*. A regra de entrada existe; a regra de saturação, não.
+**Third: it is the least governed.** Almost every system defines *when* to escalate, and almost none defines *what to do when no one can receive the escalation*. The entry rule exists; the saturation rule does not.
 
-## 4.4 Governança de carga
+## 4.4 Load governance
 
-Se a fila humana é um estoque, ela precisa de um **loop de equilíbrio**: um mecanismo que, ao ultrapassar um limite, muda o comportamento do sistema em vez de continuar empilhando.
+If the human queue is a stock, it needs a **balancing loop**: a mechanism that, when exceeding a limit, changes the system's behavior instead of continuing to stack.
 
-As quatro respostas possíveis, em ordem de preferência:
+The four possible answers, in order of preference:
 
-**1. Priorizar** — reordenar a fila por risco de perda e valor, não por chegada. É a mais barata e nunca é ruim.
+**1. Prioritize** — reorder the queue by risk of loss and value, not by arrival. It's the cheapest and it's never bad.
 
-**2. Comunicar honestamente** — quando a espera vai passar do prometido, avisar antes que a pessoa perceba sozinha. Espera comunicada custa uma fração da espera silenciosa; é o item de atrito mais barato de eliminar que existe.
+**2. Communicate honestly** — when the wait is going to be longer than promised, let the person know before they realize it on their own. Communicated waiting costs a fraction of silent waiting; It's the cheapest friction item there is to eliminate.
 
-**3. Redistribuir** — usar disponibilidade real, não atribuição nominal. Isso exige que o sistema saiba quem está livre, o que exige o invariante 6.
+**3. Redistribute** — use actual availability, not nominal assignment. This requires the system to know who is free, which requires invariant 6.
 
-**4. Elevar o critério de escalada** — devolver à automação o que ela consegue fazer com risco aceitável, explicitamente e com registro. É a última, porque troca qualidade por vazão, e essa troca precisa ser uma decisão visível — nunca um efeito colateral silencioso da saturação.
+**4. Raise the escalation criteria** — return to automation what it can do with acceptable risk, explicitly and with record. It is the last one, because it trades quality for flow, and this trade-off needs to be a visible decision — never a silent side effect of saturation.
 
-O que **não** é resposta aceitável: enfileirar e torcer. É o padrão da indústria e é o oposto do invariante 4 — uma demanda enfileirada sem previsão nem próximo passo já está morrendo, apenas devagar.
+What is **not** an acceptable answer: lining up and twisting. It's the industry standard and is the opposite of invariant 4 — a queued demand with no prediction or next step is already dying, just slowly.
 
-## 4.5 Degradação honesta
+## 4.5 Honest degradation
 
-Quando o sistema não consegue cumprir o padrão, ele tem duas saídas: **fingir** ou **declarar**.
+When the system cannot meet the standard, it has two options: **pretend** or **declare**.
 
-Fingir custa mais. A pessoa descobre de qualquer forma — pela espera, pela resposta genérica, pela promessa não cumprida — e descobre no pior momento possível, que é depois de já ter confiado.
+Pretending costs more. The person finds out anyway — by waiting, by the generic response, by the unfulfilled promise — and finds out at the worst possible moment, which is after having already trusted.
 
 A regra:
 
-> **Falhe fechado na ação, aberto na informação.**
+> **Fail closed in action, open in information.**
 
-Na dúvida sobre agir — não aja: o custo de uma ação errada e irreversível é maior que o de uma ação não tomada. Na dúvida sobre informar — informe: o custo de uma pessoa mal informada é sempre maior que o de uma pessoa informada de algo desconfortável.
+When in doubt about acting — don't act: the cost of a wrong and irreversible action is greater than that of an action not taken. When in doubt about informing — inform: the cost of a misinformed person is always greater than that of a person informed of something uncomfortable.
 
-O erro clássico é o inverso: agir por não saber o suficiente para parar, e calar por não ter certeza. Isso produz sistemas que fazem besteira em silêncio.
+The classic mistake is the opposite: acting because you don't know enough to stop, and remaining silent because you're not sure. This produces systems that silently screw up.
 
-## 4.6 O humano precisa de superfície, não só de fila
+## 4.6 Humans need surfaces, not just lines
 
-Se o humano é o decisor final, o sistema precisa dar a ele o que decisor final precisa — e não apenas uma caixa de entrada:
+If the human is the final decision maker, the system needs to give them what the final decision maker needs — not just an inbox:
 
-- **Ver o que aconteceu** sem reconstruir a conversa (invariante 2).
-- **Ver o que está valendo** — qual configuração, qual agente, qual regra produziu aquilo (invariante 6).
-- **Interromper** — poder tomar a conversa a qualquer momento, e o sistema respeitar imediatamente.
-- **Corrigir na origem** — se o comportamento está errado, o caminho para mudar a regra deve ser visível a partir do lugar onde o erro apareceu. Ver o erro e não saber onde consertar é a forma mais comum de doutrina virar frustração.
+- **See what happened** without reconstructing the conversation (invariant 2).
+- **See what is valid** — which configuration, which agent, which rule produced that (invariant 6).
+- **Interrupt** — be able to take over the conversation at any time, and the system will respect it immediately.
+- **Fix at source** — if the behavior is wrong, the path to changing the rule must be visible from the place where the error appeared. Seeing the error and not knowing where to fix it is the most common way for doctrine to turn into frustration.
 
-O item mais esquecido é o último. Ele transforma cada erro observado em uma melhoria possível — e é, na prática, o invariante 7 chegando ao humano.
+The most forgotten item is the last one. It transforms each observed error into a possible improvement — and is, in practice, invariant 7 reaching the human.
 
 ---
 
-# Aplicação de referência — DeskcommCRM
+# Reference application — DeskcommCRM
 
-**Os três papéis, como desenhados:** o humano atendente (juiz e decisor final: cria estratégia, resolve o que a IA não pode, analisa métricas, otimiza os agentes, administra permissões); a IA (executa a conversão de etapas até onde consegue e onde não há restrição); o Sistema Operacional (fornece recursos, mostra o ocorrido, cuida da governança, permite a interação do humano com os processos gerados).
+**The three roles, as designed:** the human attendant (judge and final decision maker: creates strategy, solves what AI cannot, analyzes metrics, optimizes agents, manages permissions); AI (performs step conversion as far as it can and where there is no restriction); the Operating System (provides resources, shows what happened, takes care of governance, allows human interaction with the generated processes).
 
-**A atenuação de variedade, onde ela mora:**
+**Variety attenuation, where she lives:**
 
-| Camada | Mecanismo |
+| Layer | Mechanism |
 |---|---|
-| Ação nomeada | Enviar mensagem é sempre uma chamada de ferramenta; texto direto do modelo é descartado |
-| Validação de payload | Esquema estrito por ferramenta — campo extra vira erro instrutivo, nunca descarte silencioso |
-| Máquina de estados | Grafo fixo de estágios no código; regressão e salto são recusados com ensino |
-| Cadeia de envio | Gates em ordem constante e versionada, com veto instrutivo e trilha durável |
-| Teto de custo | Verificado antes de qualquer byte sair para o provedor |
-| Fechamento de turno | Imposto pelo runtime — não depende de o modelo lembrar de chamar |
+| Named action | Sending a message is always a tool call; direct text from the template is discarded |
+| Payload validation | Strict scheme per tool — extra field becomes instructional error, never silent discard |
+| State machine | Fixed graph of stages in the code; regression and leap are rejected with teaching |
+| Shipping chain | Gates in constant and versioned order, with instructive veto and durable trail |
+| Cost ceiling | Checked before any bytes go out to the provider |
+| Shift closing | Enforced by the runtime — does not depend on the model remembering to call |
 
-**O que está vivo no handoff:** resumo contextual montado para o humano (resumo corrente, compromissos, objeções, próxima ação), entregue ao inbox e não a um registro. Palavra-chave sentinela e detecção de pedido de humano acionam a passagem.
+**What is alive in the handoff:** contextual summary assembled for the human (current summary, commitments, objections, next action), delivered to the inbox and not to a record. Sentinel keyword and human request detection trigger passage.
 
-**O que falta — dívida declarada:** não existe loop de equilíbrio sobre a carga da fila humana. Não há limite que mude o comportamento do sistema quando a fila cresce, nem comunicação automática de prazo real ao cliente, nem devolução explícita à automação sob saturação. O sistema sabe *quando* escalar e não sabe *o que fazer quando não há para quem*. Este é o vazamento de maior impacto sobre o propósito declarado, e o capítulo 3 não consegue medi-lo enquanto a espera na fila humana não for instrumentada.
+**What is missing — declared debt:** there is no balancing loop on the human queue load. There is no limit that changes the system's behavior when the queue grows, no automatic communication of the actual deadline to the customer, no explicit return to automation under saturation. The system knows *when* to escalate and doesn't know *what to do when there is no one for it*. This is the leak with the greatest impact on the stated purpose, and chapter 3 cannot measure it until waiting in the human queue is instrumented.

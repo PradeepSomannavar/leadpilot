@@ -11,70 +11,70 @@ vi.mock("@/lib/users/nome-do-atendente", () => ({
   nomesDosAtendentes: vi.fn(async () => new Map<string, string>()),
 }));
 
-type Linha = Record<string, unknown>;
-type Predicado = (linha: Linha) => boolean;
+type Row = Record<string, unknown>;
+type Predicate = (row: Row) => boolean;
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const OUTRA_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const OTHER_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const LEAD = "11111111-1111-4111-8111-111111111111";
-const IRMAO = "22222222-2222-4222-8222-222222222222";
-const CONTATO = "33333333-3333-4333-8333-333333333333";
+const SIBLING = "22222222-2222-4222-8222-222222222222";
+const CONTACT = "33333333-3333-4333-8333-333333333333";
 
-function separarNoTopo(expr: string): string[] {
-  const partes: string[] = [];
-  let profundidade = 0;
-  let atual = "";
-  for (const caractere of expr) {
-    if (caractere === "(") profundidade += 1;
-    if (caractere === ")") profundidade -= 1;
-    if (caractere === "," && profundidade === 0) {
-      partes.push(atual);
-      atual = "";
+function separateInTop(expr: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let current = "";
+  for (const character of expr) {
+    if (character === "(") depth += 1;
+    if (character === ")") depth -= 1;
+    if (character === "," && depth === 0) {
+      parts.push(current);
+      current = "";
       continue;
     }
-    atual += caractere;
+    current += character;
   }
-  if (atual.trim() !== "") partes.push(atual);
-  return partes;
+  if (current.trim() !== "") parts.push(current);
+  return parts;
 }
 
-function interpretar(expr: string): Predicado {
+function parse(expr: string): Predicate {
   const e = expr.trim();
   if (e.startsWith("and(") && e.endsWith(")")) {
-    const partes = separarNoTopo(e.slice(4, -1)).map(interpretar);
-    return (linha) => partes.every((p) => p(linha));
+    const parts = separateInTop(e.slice(4, -1)).map(parse);
+    return (row) => parts.every((p) => p(row));
   }
   if (e.startsWith("or(") && e.endsWith(")")) {
-    const partes = separarNoTopo(e.slice(3, -1)).map(interpretar);
-    return (linha) => partes.some((p) => p(linha));
+    const parts = separateInTop(e.slice(3, -1)).map(parse);
+    return (row) => parts.some((p) => p(row));
   }
-  const primeiro = e.indexOf(".");
-  const segundo = e.indexOf(".", primeiro + 1);
-  if (primeiro < 0 || segundo < 0) throw new Error(`condição que o duble não entende: ${e}`);
-  const coluna = e.slice(0, primeiro);
-  const operador = e.slice(primeiro + 1, segundo);
-  const valor = e.slice(segundo + 1);
-  return (linha) => {
-    const atual = linha[coluna];
-    if (operador === "eq") return String(atual) === valor;
-    if (operador === "is" && valor === "null") return atual === null || atual === undefined;
-    if (operador === "lt") return atual !== null && atual !== undefined && String(atual) < valor;
-    throw new Error(`operador que o duble não entende: ${operador}`);
+  const first = e.indexOf(".");
+  const second = e.indexOf(".", first + 1);
+  if (first < 0 || second < 0) throw new Error(`condição que o duble não entende: ${e}`);
+  const column = e.slice(0, first);
+  const operator = e.slice(first + 1, second);
+  const value = e.slice(second + 1);
+  return (row) => {
+    const current = row[column];
+    if (operator === "eq") return String(current) === value;
+    if (operator === "is" && value === "null") return current === null || current === undefined;
+    if (operator === "lt") return current !== null && current !== undefined && String(current) < value;
+    throw new Error(`operador que o duble não entende: ${operator}`);
   };
 }
 
-function interpretarListaOu(expr: string): Predicado {
-  const partes = separarNoTopo(expr.trim()).map(interpretar);
-  return (linha) => partes.some((p) => p(linha));
+function parseListOr(expr: string): Predicate {
+  const parts = separateInTop(expr.trim()).map(parse);
+  return (row) => parts.some((p) => p(row));
 }
 
-class ConsultaFalsa implements PromiseLike<{ data: Linha[]; error: null }> {
-  private readonly filtros: Predicado[] = [];
+class QueryFake implements PromiseLike<{ data: Row[]; error: null }> {
+  private readonly filtros: Predicate[] = [];
   private readonly ordem: Array<{ coluna: string; asc: boolean }> = [];
   private limite = Number.POSITIVE_INFINITY;
 
   constructor(
-    private readonly linhas: Linha[],
+    private readonly linhas: Row[],
     private readonly registro: string[],
     private readonly limites: number[],
   ) {}
@@ -82,56 +82,56 @@ class ConsultaFalsa implements PromiseLike<{ data: Linha[]; error: null }> {
   select(): this {
     return this;
   }
-  order(coluna: string, opcoes?: { ascending?: boolean }): this {
-    this.ordem.push({ coluna, asc: opcoes?.ascending !== false });
+  order(column: string, options?: { ascending?: boolean }): this {
+    this.ordem.push({ coluna: column, asc: options?.ascending !== false });
     return this;
   }
-  limit(quantidade: number): this {
-    this.limite = quantidade;
-    this.limites.push(quantidade);
+  limit(quantity: number): this {
+    this.limite = quantity;
+    this.limites.push(quantity);
     return this;
   }
-  eq(coluna: string, valor: unknown): this {
-    this.registro.push(`${coluna}.eq.${String(valor)}`);
-    this.filtros.push((linha) => String(linha[coluna]) === String(valor));
+  eq(column: string, value: unknown): this {
+    this.registro.push(`${column}.eq.${String(value)}`);
+    this.filtros.push((row) => String(row[column]) === String(value));
     return this;
   }
-  in(coluna: string, valores: readonly unknown[]): this {
-    const alvos = valores.map(String);
-    this.filtros.push((linha) => alvos.includes(String(linha[coluna])));
+  in(column: string, values: readonly unknown[]): this {
+    const targets = values.map(String);
+    this.filtros.push((row) => targets.includes(String(row[column])));
     return this;
   }
   or(expr: string): this {
     this.registro.push(expr);
-    this.filtros.push(interpretarListaOu(expr));
+    this.filtros.push(parseListOr(expr));
     return this;
   }
-  async maybeSingle(): Promise<{ data: Linha | null; error: null }> {
+  async maybeSingle(): Promise<{ data: Row | null; error: null }> {
     return { data: this.resultado()[0] ?? null, error: null };
   }
-  then<T1 = { data: Linha[]; error: null }, T2 = never>(
-    onfulfilled?: ((valor: { data: Linha[]; error: null }) => T1 | PromiseLike<T1>) | null,
-    onrejected?: ((motivo: unknown) => T2 | PromiseLike<T2>) | null,
+  then<T1 = { data: Row[]; error: null }, T2 = never>(
+    onfulfilled?: ((value: { data: Row[]; error: null }) => T1 | PromiseLike<T1>) | null,
+    onrejected?: ((reason: unknown) => T2 | PromiseLike<T2>) | null,
   ): Promise<T1 | T2> {
     return Promise.resolve({ data: this.resultado(), error: null }).then(onfulfilled, onrejected);
   }
 
-  private resultado(): Linha[] {
-    const filtradas = this.linhas.filter((linha) => this.filtros.every((p) => p(linha)));
-    const ordenadas = [...filtradas].sort((a, b) => {
-      for (const { coluna, asc } of this.ordem) {
-        const va = String(a[coluna] ?? "");
-        const vb = String(b[coluna] ?? "");
+  private resultado(): Row[] {
+    const filtered = this.linhas.filter((row) => this.filtros.every((p) => p(row)));
+    const sorted = [...filtered].sort((a, b) => {
+      for (const { coluna: column, asc } of this.ordem) {
+        const va = String(a[column] ?? "");
+        const vb = String(b[column] ?? "");
         if (va === vb) continue;
         return (va < vb ? -1 : 1) * (asc ? 1 : -1);
       }
       return 0;
     });
-    return ordenadas.slice(0, this.limite);
+    return sorted.slice(0, this.limite);
   }
 }
 
-function atividade(id: string, performedAt: string, extra: Linha): Linha {
+function activity(id: string, performedAt: string, extra: Row): Row {
   return {
     id,
     organization_id: ORG,
@@ -152,126 +152,126 @@ function atividade(id: string, performedAt: string, extra: Linha): Linha {
   };
 }
 
-/** Atividade do NEGÓCIO (lado 1 do dossiê). */
-const DO_NEGOCIO = atividade("00000000-0000-4000-8000-000000000001", "2026-11-09T10:00:00.000+00:00", {
+
+const OF_DEAL = activity("00000000-0000-4000-8000-000000000001", "2026-11-09T10:00:00.000+00:00", {
   lead_id: LEAD,
 });
-/** Atividade que nasce da CONVERSA (lado 2: contato do lead e lead nulo). */
-const DA_CONVERSA = atividade("00000000-0000-4000-8000-000000000002", "2026-11-09T11:00:00.000+00:00", {
-  contact_id: CONTATO,
+
+const OF_CONVERSATION = activity("00000000-0000-4000-8000-000000000002", "2026-11-09T11:00:00.000+00:00", {
+  contact_id: CONTACT,
   type: "mensagem",
 });
-/** Atividade do negócio IRMÃO — mesmo contato, outro lead: fica de fora. */
-const DO_IRMAO = atividade("00000000-0000-4000-8000-000000000003", "2026-11-09T12:00:00.000+00:00", {
-  lead_id: IRMAO,
-  contact_id: CONTATO,
+
+const OF_SIBLING = activity("00000000-0000-4000-8000-000000000003", "2026-11-09T12:00:00.000+00:00", {
+  lead_id: SIBLING,
+  contact_id: CONTACT,
 });
-/** Mesmo `lead_id`, OUTRA empresa: não é deste dossiê. */
-const DE_OUTRA_EMPRESA = atividade("00000000-0000-4000-8000-000000000004", "2026-11-09T13:00:00.000+00:00", {
-  organization_id: OUTRA_ORG,
+
+const OF_OTHER_COMPANY = activity("00000000-0000-4000-8000-000000000004", "2026-11-09T13:00:00.000+00:00", {
+  organization_id: OTHER_ORG,
   lead_id: LEAD,
 });
 
-function bancoFalso(opcoes: { contactId: string | null; atividades: Linha[] }) {
-  const filtrosDaAtividade: string[] = [];
-  const limitesDaAtividade: number[] = [];
-  const lead: Linha = { id: LEAD, contact_id: opcoes.contactId, organization_id: ORG };
-  const cliente = {
+function databaseFake(options: { contactId: string | null; atividades: Row[] }) {
+  const filtersOfActivity: string[] = [];
+  const limitsOfActivity: number[] = [];
+  const lead: Row = { id: LEAD, contact_id: options.contactId, organization_id: ORG };
+  const customer = {
     auth: { getUser: async () => ({ data: { user: { id: "usuario-da-sessao" } }, error: null }) },
-    from: (tabela: string) => {
-      if (tabela === "crm_leads") return new ConsultaFalsa([lead], [], []);
-      if (tabela === "crm_lead_activities")
-        return new ConsultaFalsa(opcoes.atividades, filtrosDaAtividade, limitesDaAtividade);
-      return new ConsultaFalsa([], [], []);
+    from: (table: string) => {
+      if (table === "crm_leads") return new QueryFake([lead], [], []);
+      if (table === "crm_lead_activities")
+        return new QueryFake(options.atividades, filtersOfActivity, limitsOfActivity);
+      return new QueryFake([], [], []);
     },
   };
-  return { cliente, filtrosDaAtividade, limitesDaAtividade };
+  return { cliente: customer, filtrosDaAtividade: filtersOfActivity, limitesDaAtividade: limitsOfActivity };
 }
 
-async function pedirTimeline(
-  banco: ReturnType<typeof bancoFalso>,
-  consulta = "",
-): Promise<{ status: number; corpo: { data: Linha[] } }> {
-  vi.mocked(createClient).mockResolvedValue(banco.cliente as never);
-  const resposta = await GET(new NextRequest(`http://x/api/v1/leads/${LEAD}/timeline${consulta}`), {
+async function requestTimeline(
+  database: ReturnType<typeof databaseFake>,
+  query = "",
+): Promise<{ status: number; corpo: { data: Row[] } }> {
+  vi.mocked(createClient).mockResolvedValue(database.cliente as never);
+  const response = await GET(new NextRequest(`http://x/api/v1/leads/${LEAD}/timeline${query}`), {
     params: Promise.resolve({ id: LEAD }),
   });
-  return { status: resposta.status, corpo: (await resposta.json()) as { data: Linha[] } };
+  return { status: response.status, corpo: (await response.json()) as { data: Row[] } };
 }
 
 beforeEach(() => {
   vi.mocked(createClient).mockReset();
 });
 
-describe("a consulta da timeline do negócio diz de qual empresa é", () => {
-  it("a primeira página carrega a organização, junto dos dois lados do dossiê", async () => {
-    const banco = bancoFalso({ contactId: CONTATO, atividades: [DO_NEGOCIO, DA_CONVERSA, DO_IRMAO] });
-    const { status } = await pedirTimeline(banco);
+describe("deal timeline query states its organization", () => {
+  it("first page carries organization with both dossier sides", async () => {
+    const database = databaseFake({ contactId: CONTACT, atividades: [OF_DEAL, OF_CONVERSATION, OF_SIBLING] });
+    const { status } = await requestTimeline(database);
 
     expect(status).toBe(200);
-    expect(banco.filtrosDaAtividade).toHaveLength(1);
-    const filtro = banco.filtrosDaAtividade[0]!;
-    expect(filtro).toContain(`organization_id.eq.${ORG}`);
-    // O conserto acrescenta o eixo da empresa; NÃO troca nem simplifica os dois
-    // lados do dossiê.
-    expect(filtro).toContain(`lead_id.eq.${LEAD}`);
-    expect(filtro).toContain(`contact_id.eq.${CONTATO}`);
-    expect(filtro).toContain("lead_id.is.null");
-    // `limit + 1` continua: é ele que diz se há próxima página.
-    expect(banco.limitesDaAtividade).toEqual([51]);
+    expect(database.filtrosDaAtividade).toHaveLength(1);
+    const filter = database.filtrosDaAtividade[0]!;
+    expect(filter).toContain(`organization_id.eq.${ORG}`);
+
+
+    expect(filter).toContain(`lead_id.eq.${LEAD}`);
+    expect(filter).toContain(`contact_id.eq.${CONTACT}`);
+    expect(filter).toContain("lead_id.is.null");
+
+    expect(database.limitesDaAtividade).toEqual([51]);
   });
 
-  it("o cursor também carrega a organização, e não só a chave da paginação", async () => {
-    const banco = bancoFalso({ contactId: CONTATO, atividades: [DO_NEGOCIO] });
+  it("cursor also carries organization, not just pagination key", async () => {
+    const database = databaseFake({ contactId: CONTACT, atividades: [OF_DEAL] });
     const cursor = encodeCursor({ performed_at: "2026-11-09T12:30:00.000+00:00", id: "00000000-0000-4000-8000-000000000009" });
-    const { status } = await pedirTimeline(banco, `?cursor=${cursor}`);
+    const { status } = await requestTimeline(database, `?cursor=${cursor}`);
 
     expect(status).toBe(200);
-    expect(banco.filtrosDaAtividade).toHaveLength(2);
-    // O primeiro filtro é o do eixo (coberto acima); o SEGUNDO é o do cursor, e
-    // é este que precisa carregar a organização por conta própria.
-    const filtroDoCursor = banco.filtrosDaAtividade[1]!;
-    expect(filtroDoCursor).toContain(`organization_id.eq.${ORG}`);
-    // E o cursor continua sendo o cursor: só o que vem depois do último item.
-    expect(filtroDoCursor).toContain("performed_at.lt.2026-11-09T12:30:00.000+00:00");
-    expect(filtroDoCursor).toContain("id.lt.00000000-0000-4000-8000-000000000009");
+    expect(database.filtrosDaAtividade).toHaveLength(2);
+
+
+    const filterOfCursor = database.filtrosDaAtividade[1]!;
+    expect(filterOfCursor).toContain(`organization_id.eq.${ORG}`);
+
+    expect(filterOfCursor).toContain("performed_at.lt.2026-11-09T12:30:00.000+00:00");
+    expect(filterOfCursor).toContain("id.lt.00000000-0000-4000-8000-000000000009");
   });
 });
 
-describe("as linhas que voltam são as do dossiê da organização dona", () => {
-  it("atividade do negócio e atividade da conversa voltam; a do irmão não", async () => {
-    const banco = bancoFalso({ contactId: CONTATO, atividades: [DO_NEGOCIO, DA_CONVERSA, DO_IRMAO] });
-    const { corpo } = await pedirTimeline(banco);
+describe("returned rows belong to owning organization's dossier", () => {
+  it("deal and conversation activities return; sibling activity does not", async () => {
+    const database = databaseFake({ contactId: CONTACT, atividades: [OF_DEAL, OF_CONVERSATION, OF_SIBLING] });
+    const { corpo: body } = await requestTimeline(database);
 
-    // Ordem preservada: performed_at desc, id desc.
-    expect(corpo.data.map((l) => l.id)).toEqual([DA_CONVERSA.id, DO_NEGOCIO.id]);
-    expect(corpo.data.map((l) => l.id)).not.toContain(DO_IRMAO.id);
+
+    expect(body.data.map((l) => l.id)).toEqual([OF_CONVERSATION.id, OF_DEAL.id]);
+    expect(body.data.map((l) => l.id)).not.toContain(OF_SIBLING.id);
   });
 
-  it("atividade de OUTRA organização com o mesmo lead_id não volta", async () => {
-    const banco = bancoFalso({
-      contactId: CONTATO,
-      atividades: [DO_NEGOCIO, DE_OUTRA_EMPRESA],
+  it("ANOTHER organization's activity with same lead_id does not return", async () => {
+    const database = databaseFake({
+      contactId: CONTACT,
+      atividades: [OF_DEAL, OF_OTHER_COMPANY],
     });
-    const { corpo } = await pedirTimeline(banco);
+    const { corpo: body } = await requestTimeline(database);
 
-    // O duble devolve a linha intrusa de propósito: quem tem de descartá-la é a
-    // consulta. Se a rota parar de pedir a organização, esta linha reaparece.
-    expect(corpo.data.map((l) => l.id)).not.toContain(DE_OUTRA_EMPRESA.id);
-    expect(corpo.data.map((l) => l.id)).toEqual([DO_NEGOCIO.id]);
-    expect(banco.filtrosDaAtividade[0]).toContain(`organization_id.eq.${ORG}`);
+
+
+    expect(body.data.map((l) => l.id)).not.toContain(OF_OTHER_COMPANY.id);
+    expect(body.data.map((l) => l.id)).toEqual([OF_DEAL.id]);
+    expect(database.filtrosDaAtividade[0]).toContain(`organization_id.eq.${ORG}`);
   });
 
-  it("negócio sem contato continua com a porta que o eixo antigo não dava", async () => {
-    const banco = bancoFalso({ contactId: null, atividades: [DO_NEGOCIO, DA_CONVERSA, DO_IRMAO] });
-    const { status, corpo } = await pedirTimeline(banco);
+  it("deal without contact retains entry absent from old axis", async () => {
+    const database = databaseFake({ contactId: null, atividades: [OF_DEAL, OF_CONVERSATION, OF_SIBLING] });
+    const { status, corpo: body } = await requestTimeline(database);
 
     expect(status).toBe(200);
-    // Sem contato, o lado da conversa não existe — mas o lado do negócio vale.
-    expect(corpo.data.map((l) => l.id)).toEqual([DO_NEGOCIO.id]);
-    const filtro = banco.filtrosDaAtividade[0]!;
-    expect(filtro).toContain(`lead_id.eq.${LEAD}`);
-    expect(filtro).toContain(`organization_id.eq.${ORG}`);
-    expect(filtro).not.toContain("contact_id");
+
+    expect(body.data.map((l) => l.id)).toEqual([OF_DEAL.id]);
+    const filter = database.filtrosDaAtividade[0]!;
+    expect(filter).toContain(`lead_id.eq.${LEAD}`);
+    expect(filter).toContain(`organization_id.eq.${ORG}`);
+    expect(filter).not.toContain("contact_id");
   });
 });

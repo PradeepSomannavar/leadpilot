@@ -43,7 +43,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app\//);
 }
 
-test("filtro por responsável reflete na URL e esconde leads com dono", async ({ page }) => {
+test("filter by person responsible reflects the URL and hides leads with owner", async ({ page }) => {
   await login(page, creds.users.manager!.email);
   await page.goto(`/app/pipelines/${creds.kanban!.pipeline_id}`);
 
@@ -51,10 +51,8 @@ test("filtro por responsável reflete na URL e esconde leads com dono", async ({
   const unowned = page.getByRole("heading", { name: "Pedido E2E sem responsavel" });
   await expect(owned).toBeVisible();
   await expect(unowned).toBeVisible();
-  // A badge de ausência de dono está presente em ao menos um card.
   await expect(page.getByText("No owner").first()).toBeVisible();
 
-  // Abre o filtro de responsável e escolhe "Sem responsável".
   await page.getByRole("button", { name: /^Responsável:/ }).click();
   await page.getByRole("menuitem", { name: "No owner" }).click();
 
@@ -63,27 +61,27 @@ test("filtro por responsável reflete na URL e esconde leads com dono", async ({
   await expect(owned).toHaveCount(0);
 });
 
-test.describe("arrastar o mesmo card duas vezes seguidas (#916)", () => {
+test.describe("dragging the same card twice in a row (#916)", () => {
   test.describe.configure({ timeout: 240_000 });
 
   const env = carregarEnvLocal();
   const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
-  const SUFIXO = `${Date.now()}`.slice(-7);
-  const TITULO = `Arrasto ${SUFIXO} duas vezes`;
-  const EVIDENCIA = path.join(process.cwd(), "evidence", "arrastar-duas-vezes");
-  let funilId = "";
+  const SUFFIX = `${Date.now()}`.slice(-7);
+  const TITULO = `Arrasto ${SUFFIX} duas vezes`;
+  const EVIDENCE = path.join(process.cwd(), "evidence", "arrastar-duas-vezes");
+  let pipelineId = "";
   let leadId = "";
-  const etapas: string[] = [];
+  const stages: string[] = [];
 
-  async function limpar(): Promise<void> {
-    const { data } = await admin
+  async function clean(): Promise<void> {
+    const { data: date } = await admin
       .from("crm_pipelines")
       .select("id")
       .eq("organization_id", creds.org_id)
       .like("name", "Arrasto E2E %");
-    const ids = ((data ?? []) as { id: string }[]).map((p) => p.id);
+    const ids = ((date ?? []) as { id: string }[]).map((p) => p.id);
     if (ids.length === 0) return;
     await admin.from("crm_lead_activities").delete().in("pipeline_id", ids);
     await admin.from("crm_leads").delete().in("pipeline_id", ids);
@@ -92,64 +90,63 @@ test.describe("arrastar o mesmo card duas vezes seguidas (#916)", () => {
   }
 
   test.beforeAll(async () => {
-    await limpar();
-    const { data: funil, error } = await admin
+    await clean();
+    const { data: pipeline, error } = await admin
       .from("crm_pipelines")
       .insert({
         organization_id: creds.org_id,
-        name: `Arrasto E2E ${SUFIXO}`,
-        slug: `arrasto-e2e-${SUFIXO}`,
+        name: `Arrasto E2E ${SUFFIX}`,
+        slug: `arrasto-e2e-${SUFFIX}`,
       })
       .select("id")
       .single();
     if (error) throw new Error(`funil: ${error.message}`);
-    funilId = (funil as { id: string }).id;
-    for (const [nome, posicao] of [
+    pipelineId = (pipeline as { id: string }).id;
+    for (const [name, position] of [
       ["Income", 1000],
       ["Conversation", 2000],
       ["Proposal", 3000],
     ] as [string, number][]) {
-      const { data, error: erroEtapa } = await admin
+      const { data: date, error: errorStage } = await admin
         .from("crm_stages")
         .insert({
           organization_id: creds.org_id,
-          pipeline_id: funilId,
-          name: nome,
-          slug: `${nome.toLowerCase()}-${SUFIXO}`,
-          position: posicao,
+          pipeline_id: pipelineId,
+          name: name,
+          slug: `${name.toLowerCase()}-${SUFFIX}`,
+          position: position,
         })
         .select("id")
         .single();
-      if (erroEtapa) throw new Error(`etapa ${nome}: ${erroEtapa.message}`);
-      etapas.push((data as { id: string }).id);
+      if (errorStage) throw new Error(`etapa ${name}: ${errorStage.message}`);
+      stages.push((date as { id: string }).id);
     }
-    const { data: lead, error: erroLead } = await admin
+    const { data: lead, error: errorLead } = await admin
       .from("crm_leads")
       .insert({
         organization_id: creds.org_id,
-        pipeline_id: funilId,
-        stage_id: etapas[0],
+        pipeline_id: pipelineId,
+        stage_id: stages[0],
         title: TITULO,
         position_in_stage: 1000,
         source: "manual",
       })
       .select("id")
       .single();
-    if (erroLead) throw new Error(`lead: ${erroLead.message}`);
+    if (errorLead) throw new Error(`lead: ${errorLead.message}`);
     leadId = (lead as { id: string }).id;
   });
 
   test.afterAll(async () => {
-    await limpar();
+    await clean();
   });
 
-  function listaDaEtapa(page: Page, etapaId: string): Locator {
-    return page.locator(`[data-rfd-droppable-id="${etapaId}"]`);
+  function listOfStage(page: Page, stageId: string): Locator {
+    return page.locator(`[data-rfd-droppable-id="${stageId}"]`);
   }
 
-  /** O arrasto acessível do @hello-pangea/dnd — o mesmo `onDragEnd` do mouse. */
-  async function arrastarParaADireita(page: Page, card: Locator): Promise<number> {
-    const resposta = page.waitForResponse(
+  async function dragToRight(page: Page, card: Locator): Promise<number> {
+    const response = page.waitForResponse(
       (r) => r.url().includes(`/api/v1/leads/${leadId}/move`) && r.request().method() === "POST",
       { timeout: 60_000 },
     );
@@ -159,40 +156,38 @@ test.describe("arrastar o mesmo card duas vezes seguidas (#916)", () => {
     await page.keyboard.press("ArrowRight");
     await page.waitForTimeout(400);
     await page.keyboard.press("Space");
-    return (await resposta).status();
+    return (await response).status();
   }
 
-  test("o segundo arrasto, logo depois do primeiro, não cai em 'modificado por outro usuário'", async ({
+  test("the second drag, right after the first, does not fall under 'modified by another user'", async ({
     page,
   }) => {
     await login(page, creds.users.manager!.email);
-    await page.goto(`/app/pipelines/${funilId}`);
+    await page.goto(`/app/pipelines/${pipelineId}`);
     const card = page.getByRole("group", { name: `Negócio: ${TITULO}` });
     await expect(card).toBeVisible({ timeout: 60_000 });
 
-    // Primeira carga feita: daqui em diante o refetch do quadro demora a voltar.
-    await page.route(`**/api/v1/pipelines/${funilId}/board**`, async (rota) => {
-      await new Promise((resolver) => setTimeout(resolver, 15_000));
-      await rota.continue().catch(() => undefined);
+    await page.route(`**/api/v1/pipelines/${pipelineId}/board**`, async (route) => {
+      await new Promise((resolves) => setTimeout(resolves, 15_000));
+      await route.continue().catch(() => undefined);
     });
 
-    expect(await arrastarParaADireita(page, card), "primeiro arrasto").toBe(200);
-    await expect(listaDaEtapa(page, etapas[1]!).getByRole("group", { name: `Negócio: ${TITULO}` })).toBeVisible();
-    fs.mkdirSync(EVIDENCIA, { recursive: true });
-    await page.screenshot({ path: path.join(EVIDENCIA, "01-depois-do-primeiro.png"), fullPage: true });
+    expect(await dragToRight(page, card), "primeiro arrasto").toBe(200);
+    await expect(listOfStage(page, stages[1]!).getByRole("group", { name: `Negócio: ${TITULO}` })).toBeVisible();
+    fs.mkdirSync(EVIDENCE, { recursive: true });
+    await page.screenshot({ path: path.join(EVIDENCE, "01-depois-do-primeiro.png"), fullPage: true });
 
-    // O gesto seguinte, sem recarregar e sem esperar o quadro se atualizar sozinho.
-    expect(await arrastarParaADireita(page, card), "segundo arrasto").toBe(200);
-    await expect(listaDaEtapa(page, etapas[2]!).getByRole("group", { name: `Negócio: ${TITULO}` })).toBeVisible();
+    expect(await dragToRight(page, card), "segundo arrasto").toBe(200);
+    await expect(listOfStage(page, stages[2]!).getByRole("group", { name: `Negócio: ${TITULO}` })).toBeVisible();
     await expect(page.getByText(/modificado por outro/i)).toHaveCount(0);
-    await page.screenshot({ path: path.join(EVIDENCIA, "02-depois-do-segundo.png"), fullPage: true });
+    await page.screenshot({ path: path.join(EVIDENCE, "02-depois-do-segundo.png"), fullPage: true });
 
-    const { data } = await admin.from("crm_leads").select("stage_id").eq("id", leadId).single();
-    expect((data as { stage_id: string }).stage_id, "o banco guardou a terceira etapa").toBe(etapas[2]);
+    const { data: date } = await admin.from("crm_leads").select("stage_id").eq("id", leadId).single();
+    expect((date as { stage_id: string }).stage_id, "o banco guardou a terceira etapa").toBe(stages[2]);
   });
 });
 
-test.describe("Atendente cria negócio no modo 'Só os seus' (#2547)", () => {
+test.describe("Attendant creates business in 'Only yours' mode (#2547)", () => {
   const env = carregarEnvLocal();
   const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
@@ -200,38 +195,38 @@ test.describe("Atendente cria negócio no modo 'Só os seus' (#2547)", () => {
   const TITULO = `Novo negócio do Atendente ${`${Date.now()}`.slice(-7)}`;
   let modoOriginal: unknown = undefined;
 
-  async function gravarModo(modo: unknown): Promise<void> {
-    const { data, error } = await admin.from("organizations").select("settings").eq("id", creds.org_id).single();
+  async function writeModo(modo: unknown): Promise<void> {
+    const { data: date, error } = await admin.from("organizations").select("settings").eq("id", creds.org_id).single();
     if (error) throw new Error(`settings da org: ${error.message}`);
-    const settings = { ...((data as { settings: Record<string, unknown> | null }).settings ?? {}) };
+    const settings = { ...((date as { settings: Record<string, unknown> | null }).settings ?? {}) };
     if (modo === undefined) delete settings.visibility_mode;
     else settings.visibility_mode = modo;
-    const { error: erro } = await admin.from("organizations").update({ settings }).eq("id", creds.org_id);
-    if (erro) throw new Error(`gravar settings da org: ${erro.message}`);
+    const { error: errorLocal } = await admin.from("organizations").update({ settings }).eq("id", creds.org_id);
+    if (errorLocal) throw new Error(`gravar settings da org: ${errorLocal.message}`);
   }
 
   test.beforeAll(async () => {
-    const { data } = await admin.from("organizations").select("settings").eq("id", creds.org_id).single();
-    modoOriginal = (data as { settings: Record<string, unknown> | null } | null)?.settings?.visibility_mode;
-    await gravarModo("own");
+    const { data: date } = await admin.from("organizations").select("settings").eq("id", creds.org_id).single();
+    modoOriginal = (date as { settings: Record<string, unknown> | null } | null)?.settings?.visibility_mode;
+    await writeModo("own");
   });
 
   test.afterAll(async () => {
     await admin.from("crm_leads").delete().eq("organization_id", creds.org_id).eq("title", TITULO);
-    await gravarModo(modoOriginal);
+    await writeModo(modoOriginal);
   });
 
-  test("o botão 'Novo negócio' cria, e o negócio aparece no quadro do Atendente como dele", async ({ page }) => {
+  test("the 'New business' button creates it, and the business appears on the Attendant's board as his", async ({ page }) => {
     await login(page, creds.users.agent!.email);
     await page.goto(`/app/pipelines/${creds.kanban!.pipeline_id}`);
 
     await page.getByRole("button", { name: "New deal", exact: true }).click();
     await page.locator("#title").fill(TITULO);
-    const resposta = page.waitForResponse(
+    const response = page.waitForResponse(
       (r) => r.url().endsWith("/api/v1/leads") && r.request().method() === "POST",
     );
     await page.getByRole("button", { name: "Create deal" }).click();
-    expect((await resposta).status(), "a criação não pode ser recusada").toBe(201);
+    expect((await response).status(), "a criação não pode ser recusada").toBe(201);
 
     await expect(page.getByRole("heading", { name: TITULO })).toBeVisible({ timeout: 30_000 });
     fs.mkdirSync(path.join(process.cwd(), "evidence", "atendente-cria-no-so-os-seus"), { recursive: true });
@@ -240,13 +235,13 @@ test.describe("Atendente cria negócio no modo 'Só os seus' (#2547)", () => {
       fullPage: true,
     });
 
-    const { data } = await admin
+    const { data: date } = await admin
       .from("crm_leads")
       .select("owner_user_id, owner_kind, assigned_at")
       .eq("organization_id", creds.org_id)
       .eq("title", TITULO)
       .single();
-    const lead = data as { owner_user_id: string | null; owner_kind: string | null; assigned_at: string | null };
+    const lead = date as { owner_user_id: string | null; owner_kind: string | null; assigned_at: string | null };
     expect(lead.owner_user_id, "o responsável é o próprio Atendente").toBe(creds.users.agent!.id);
     expect(lead.owner_kind).toBe("user");
     expect(lead.assigned_at, "entra como atribuído, com a data").not.toBeNull();

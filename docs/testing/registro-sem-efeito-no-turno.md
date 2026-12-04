@@ -1,59 +1,59 @@
-# Conferência do registro no envio
+# Registration check upon shipment
 
-Resgate creditado a @webtecnica, fonte #3529 no head literal
-`83e8e198b3345ab10906a1c99c032a1c92d3c6a8`. A main
-`9785581cdb1242802c18f86e331ade8dcb4afa42` foi composta por merge normal.
+Redemption credited to @webtecnica, source #3529 in literal head
+`83e8e198b3345ab10906a1c99c032a1c92d3c6a8`. The main
+`9785581cdb1242802c18f86e331ade8dcb4afa42` was composed by normal merge.
 
-O contrato desta entrega é limitado: **sem nenhum efeito confirmado da
-ferramenta neste turno, uma afirmação correspondente é recusada**. O coletor é
-por nome de ferramenta; ele não identifica o objeto afirmado. Refs #3333, que
-permanece aberta. O R5 do banco externo (#3328) não foi incorporado neste lote.
+The contract for this delivery is limited: **without any confirmed effect of
+tool this turn, a corresponding assertion is declined**. The collector is
+by tool name; it does not identify the asserted object. Refs #3333, which
+remains open. The R5 of the external database (#3328) was not incorporated in this batch.
 
-## Reparo e prova causal
+## Repair and causal proof
 
-O turno entregava `registro` ao objeto de argumentos, mas `runBeforeSend`
-reconstruía seu `GateContext` sem repassar esse campo. O gate via ausência e
-passava. Agora o argumento é tipado e o mesmo coletor chega ao contexto.
+The shift delivered `registro` to the arguments object, but `runBeforeSend`
+reconstructed your `GateContext` without passing this field. The gate via absence and
+passed. Now the argument is typed and the same collector arrives in the context.
 
-`registro-no-envio-real.test.ts` executa o `runBeforeSend` real, com a cadeia
-padrão, pool e transporte controlados. Não simula o gate nem o runner. Sem
-tentativa, com falha e com incerteza, a afirmação é vetada e o transporte fica
-com zero chamadas. O controle com efeito confirmado envia a mesma frase uma
-vez. Isso não é prova de PostgreSQL, WAHA ou de gravação de um negócio real.
+`registro-no-envio-real.test.ts` executes the real `runBeforeSend`, with the string
+controlled pattern, pool and transport. It does not simulate the gate or the runner. Without
+attempt, failed and with uncertainty, the statement is vetoed and the transport is
+with zero calls. The control with confirmed effect sends the same sentence one
+time. This is not proof of PostgreSQL, WAHA, or recording a real deal.
 
-O primeiro RED teve seis falhas e trinta controles verdes: três envios indevidos,
-dois futuros/possibilidades recusados no gate puro e a contagem antiga do painel.
-Depois de corrigir só a fiação, o segundo RED teve duas falhas e quatro controles
-verdes na cadeia real: “será registrado” e “pode ser registrado” eram vetados.
-O padrão de particípio passou a exigir estado afirmado no presente/passado.
+The first RED had six failures and thirty green checks: three improper shipments,
+two futures/possibilities declined in the pure gate and the old panel count.
+After correcting just the wiring, the second RED had two failures and four controls
+green in the real chain: “will be registered” and “may be registered” were vetoed.
+The participle pattern began to require affirmed state in the present/past.
 
-O painel confere o conjunto nominal das conferências sem interruptor, incluindo
-todos os nomes antigos e `registro_sem_efeito`. Ele continua exigindo a razão
-visível de cada uma. Uma troca de nomes com a mesma contagem também reprova.
+The panel provides the nominal set of conferences without switching, including
+all old names and `registro_sem_efeito`. He keeps demanding the reason
+visible from each. A change of names with the same count also fails.
 
-O conjunto focado passou com 82 casos em sete arquivos, um worker. A prova
-controlada complementa os testes puros e as cercas de fonte do autor; não
-substitui o CI do head publicado nem mede um turno completo com modelo.
+The focused set passed with 82 cases in seven files, one worker. The proof
+controlled complements the author's pure tests and source fences; no
+replaces the published head CI nor measures a complete shift with model.
 
-A prova visual específica passou no caso existente “o papel que confere
-mostra a lista inteira, aberta, e sem interruptor decorativo”, em
-`agente-papeis-operador.spec.ts`, no [job da parte 1](https://github.com/melgarafael/DeskcommCRM/actions/runs/40499697633/job/122174067862)
-do head `1041c3e7`: 1,9 segundo, com login e agente semeado reais. O caso
-confere a linha, o motivo fixo e zero interruptores, sem `page.route`.
+The specific visual proof passed in the existing case “the paper that confers
+shows the entire list, open, and without decorative switch”, in
+`agente-papeis-operador.spec.ts`, in [part 1 job](https://github.com/melgarafael/DeskcommCRM/actions/runs/40499697633/job/122174067862)
+from head `1041c3e7`: 1.9 seconds, with real login and seeded agent. The case
+checks the line, the fixed motif and zero switches, without `page.route`.
 
-A captura real da linha fixa está em `evidence/registro-no-envio/linha-fixa.png`.
+The actual landline pickup is at `evidence/registro-no-envio/linha-fixa.png`.
 
-O PNG é a captura original do elemento após as asserções, sem edição. O
-[recibo de origem](../../evidence/registro-no-envio/origem.json) registra head,
-checkout, run, job, artefato e SHA256. A imagem prova a linha renderizada;
-não mede um turno completo nem efeito por objeto. Os cinco checks do próximo
-head continuam necessários; o verde desta parte não encerra a composição.
+The PNG is the original capture of the element after the assertions, without editing. O
+[source receipt](../../evidence/registro-no-envio/origem.json) registers head,
+checkout, run, job, artifact and SHA256. The image proves the rendered line;
+does not measure a full turn or effect per object. The five checks of the next
+head are still necessary; the green in this part does not complete the composition.
 
-## Lacuna mantida na issue
+## Gap maintained in issue
 
-Um turno pode chamar `crm_create_lead` para títulos ou funis diferentes. Se A
-produz efeito e B falha, o mapa monotônico continua indicando efeito para esse
-nome. Assim, a presença de efeito não comprova uma afirmação sobre B. Essa
-lacuna permanece na #3333; não há nova expectativa verde que trate tal afirmação
-como correta. Identidade por objeto exige um contrato próprio e ficou fora
-deste reparo incremental.
+A shift can call `crm_create_lead` for different titles or funnels. If A
+produces an effect and B fails, the monotonic map continues to indicate an effect for that
+name. Thus, the presence of an effect does not prove a statement about B. This
+gap remains at #3333; there is no new green expectation that addresses such a statement
+as correct. Identity by object requires its own contract and was left out
+of this incremental repair.

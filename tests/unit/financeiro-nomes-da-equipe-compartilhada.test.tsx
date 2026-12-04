@@ -10,24 +10,24 @@ import { Faturamento } from "@/app/app/faturamento/_client";
 import { CatalogoFinanceiro } from "@/app/app/settings/tenant/financeiro/_client";
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 
-// O contrato real não oferece e-mail: o nome permitido vem em full_name.
-const equipe = [
+
+const team = [
   { user_id: "pessoa-azul", full_name: "Técnica Azul", role: "agent" },
   { user_id: "pessoa-sem-nome", full_name: null, role: "agent" },
 ];
-const responsaveis = ["pessoa-azul", "pessoa-sem-nome", "pessoa-desconhecida", null];
+const responsible = ["pessoa-azul", "pessoa-sem-nome", "pessoa-desconhecida", null];
 
-function InboxComEquipe() {
-  const membros = useAssignableMembers(true);
-  return <p>{membros.isSuccess ? "Equipe carregada no atendimento" : "Carregando equipe"}</p>;
+function InboxWithTeam() {
+  const members = useAssignableMembers(true);
+  return <p>{members.isSuccess ? "Equipe carregada no atendimento" : "Carregando equipe"}</p>;
 }
 
-async function atendimentoNoMesmoCache() {
+async function serviceInSameCache() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  const view = render(<InboxComEquipe />, { wrapper });
+  const view = render(<InboxWithTeam />, { wrapper });
   await screen.findByText("Equipe carregada no atendimento");
   return view;
 }
@@ -35,10 +35,10 @@ async function atendimentoNoMesmoCache() {
 beforeEach(() => {
   get.mockReset();
   get.mockImplementation(async (url: string) => {
-    if (url === "/api/v1/team/assignable") return { data: equipe };
+    if (url === "/api/v1/team/assignable") return { data: team };
     if (url.endsWith("/regras_de_comissao"))
       return {
-        data: responsaveis
+        data: responsible
           .filter((id) => id !== null)
           .map((id, i) => ({
             id: `regra-${i}`,
@@ -48,7 +48,7 @@ beforeEach(() => {
             percent: 10,
           })),
       };
-    // Os rankings de negócios ganhos (#4280) moram na tela de Faturamento; aqui, sem venda.
+
     if (url.startsWith("/api/v1/reports/comercial")) return { data: { sem_dados: true } };
     if (url.startsWith("/api/v1/reports/financeiro?"))
       return {
@@ -65,7 +65,7 @@ beforeEach(() => {
           por_forma: [],
           por_servico: [],
           por_cliente: [],
-          por_profissional: responsaveis.map((id) => ({
+          por_profissional: responsible.map((id) => ({
             attendant_user_id: id,
             itens: 1,
             comissao_cents: 100,
@@ -76,42 +76,42 @@ beforeEach(() => {
   });
 });
 
-describe("nomes financeiros no contrato compartilhado com o atendimento", () => {
-  it("Comissão mostra full_name nas opções e regras, com a régua única para quem não tem nome (#3023)", async () => {
-    const view = await atendimentoNoMesmoCache();
+describe("financial names in the contract shared with the service", () => {
+  it("Commission shows full_name in options and rules, with a single ruler for those without a name (#3023)", async () => {
+    const view = await serviceInSameCache();
     view.rerender(<CatalogoFinanceiro podeEditar comissaoDisponivel />);
-    const pessoas = await screen.findByRole("combobox", { name: "Person" });
-    expect(await within(pessoas).findByRole("option", { name: "Técnica Azul" })).toHaveValue(
+    const people = await screen.findByRole("combobox", { name: "Person" });
+    expect(await within(people).findByRole("option", { name: "Técnica Azul" })).toHaveValue(
       "pessoa-azul",
     );
-    // Membro conhecido sem nome não vira "Sem nome": a régua do #3023 dá
-    // `Atendente <sufixo do hash do id>` — estável e sem uuid na tela.
-    expect(within(pessoas).getByRole("option", { name: "Agent CIHS" })).toHaveValue(
+
+
+    expect(within(people).getByRole("option", { name: "Agent CIHS" })).toHaveValue(
       "pessoa-sem-nome",
     );
     const titulo = screen.getByRole("heading", { name: "Commission", level: 2 });
-    const secao = titulo.closest("section")!;
+    const section = titulo.closest("section")!;
     expect(
-      await within(secao).findByText("Técnica Azul · 10%", { selector: "span" }),
+      await within(section).findByText("Técnica Azul · 10%", { selector: "span" }),
     ).toBeVisible();
-    // A regra da pessoa sem nome mostra o rótulo do helper; só o id DESCONHECIDO
-    // (que não está na equipe) cai em "alguém".
-    expect(within(secao).getAllByText("someone · 10%")).toHaveLength(1);
-    expect(within(secao).getAllByText("Agent CIHS · 10%")).toHaveLength(1);
+
+
+    expect(within(section).getAllByText("someone · 10%")).toHaveLength(1);
+    expect(within(section).getAllByText("Agent CIHS · 10%")).toHaveLength(1);
   });
 
-  it("Faturamento nomeia a pessoa pelo full_name; null e desconhecido seguem «Sem responsável»", async () => {
-    const view = await atendimentoNoMesmoCache();
+  it("Billing names the person by their full_name; null and unknown follow «No responsible»", async () => {
+    const view = await serviceInSameCache();
     view.rerender(<Faturamento podeLancar={false} moedaDaOrg="BRL" />);
-    const nome = await screen.findByRole("cell", { name: /^Técnica Azul$/ });
-    const tabela = nome.closest("table")!;
-    // `null` e id fora da equipe continuam "Sem responsável" (2 linhas); a
-    // pessoa CONHECIDA sem nome ganha o rótulo do helper, não o genérico.
+    const name = await screen.findByRole("cell", { name: /^Técnica Azul$/ });
+    const table = name.closest("table")!;
+
+
     expect(
-      within(tabela).getAllByRole("cell", { name: /^No owner$/ }),
+      within(table).getAllByRole("cell", { name: /^No owner$/ }),
     ).toHaveLength(2);
     expect(
-      within(tabela).getAllByRole("cell", { name: /^Agent CIHS$/ }),
+      within(table).getAllByRole("cell", { name: /^Agent CIHS$/ }),
     ).toHaveLength(1);
   });
 });

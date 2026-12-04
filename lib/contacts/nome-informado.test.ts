@@ -16,9 +16,9 @@ const job = { id: 'job-a', kind: 'inbound_turn', organization_id: 'org-a', conta
 const ids = { organizationId: 'org-a', contactId: 'contato-a', conversationId: 'conversa-a', messageId: 'mensagem-a', serviceRevision: 3 };
 const guard = async () => {};
 
-test('contexto confiável amarra organização, contato, job, mensagem, conversa e revisão', () => {
+test("Trusted context binds organization, contact, job, message, conversation and revision", () => {
   assert.deepEqual(origemConfiavelDoNome(ctx, 'contato-a', job, boundary), ids);
-  for (const [contexto, contato, trabalho, limite] of [
+  for (const [context, contact, work, limit] of [
     [{ ...ctx, organizationId: 'outra' }, 'contato-a', job, boundary],
     [{ ...ctx, contatoDoTurno: 'outro' }, 'contato-a', job, boundary],
     [{ ...ctx, sourceJobId: 'outro' }, 'contato-a', job, boundary],
@@ -29,10 +29,10 @@ test('contexto confiável amarra organização, contato, job, mensagem, conversa
     [ctx, 'contato-a', { ...job, payload: { ...job.payload, conversation_id: 'outra' } }, boundary],
     [ctx, 'contato-a', job, { ...boundary, service_revision: 4 }],
     [ctx, 'contato-a', job, { ...boundary, demanda_id: 'outra' }],
-  ] as const) assert.equal(origemConfiavelDoNome(contexto, contato, trabalho, limite), null);
+  ] as const) assert.equal(origemConfiavelDoNome(context, contact, work, limit), null);
 });
 
-test('MCP externo, preview sem job, operator e followup nunca ganham autoaplicação', () => {
+test("External MCP, jobless preview, operator and followup never gain automatic application", () => {
   assert.equal(origemConfiavelDoNome({ organizationId: 'org-a' }, 'contato-a', null, null), null);
   assert.equal(origemConfiavelDoNome(ctx, 'contato-a', null, boundary), null);
   for (const kind of ['operator_turn', 'followup_turn', 'case_reply_turn'] satisfies JobKind[]) {
@@ -40,18 +40,18 @@ test('MCP externo, preview sem job, operator e followup nunca ganham autoaplica�
   }
 });
 
-test('valor selecionado corresponde ao corpo inteiro ou apresentação própria ancorada', () => {
-  for (const [valor, corpo, esperado] of [
+test("Selected value matches the full body or an anchored self-introduction", () => {
+  for (const [value, bodyLocal, expected] of [
     ['Ana María de Souza', '  Ana   María de Souza ', 'Ana María de Souza'],
     ['Maria Silva', 'Meu nome é Maria Silva.', 'Maria Silva'],
     ['João D’Ávila', 'Me chamo João D’Ávila', 'João D’Ávila'],
     ['Maria Silva', 'Pode me chamar de Maria Silva', 'Maria Silva'],
     ['José Silva', 'Jose\u0301 Silva', 'José Silva'],
-  ] as const) assert.equal(nomeCorrespondeAMensagem(valor, corpo), esperado);
+  ] as const) assert.equal(nomeCorrespondeAMensagem(value, bodyLocal), expected);
 });
 
-test('recusa substring, terceiro, trecho inventado, conteúdo misto e caracteres de instrução', () => {
-  for (const [valor, corpo] of [
+test("Rejects substrings, third parties, invented excerpts, mixed content and instruction characters", () => {
+  for (const [valueLocal, bodyLocal2] of [
     ['Ana Silva', 'Para Ana Silva'],
     ['Ana Silva', 'Minha filha se chama Ana Silva'],
     ['Maria Silva', 'Tudo bem'],
@@ -62,90 +62,88 @@ test('recusa substring, terceiro, trecho inventado, conteúdo misto e caracteres
     ['Maria Silva', '<b>Maria Silva</b>'],
     ['Maria 123', 'Maria 123'],
     ['Maria', 'Meu nome é Maria'],
-  ] as const) assert.equal(nomeCorrespondeAMensagem(valor, corpo), null);
+  ] as const) assert.equal(nomeCorrespondeAMensagem(valueLocal, bodyLocal2), null);
 });
 
-test('correspondência não alega classificar linguagem: seleção semântica continua na tool', () => {
-  // Se o modelo chamar a tool erradamente com o próprio texto, igualdade não prova nome.
-  // Este limite é deliberadamente explícito; não existe blacklist ou segundo capturador.
+test("Matching does not claim language classification; semantic selection stays in the tool", () => {
   assert.equal(nomeCorrespondeAMensagem('Tudo bem', 'Tudo bem'), 'Tudo bem');
 });
 
-function banco({ nome = null, mensagem = 'Meu nome é Maria Silva', elegivel = true, antesDoUpdate }: {
+function database({ nome: nameLocal = null, mensagem: message = 'Meu nome é Maria Silva', elegivel: eligible = true, antesDoUpdate: beforeOfUpdate }: {
   nome?: string | null; mensagem?: string; elegivel?: boolean; antesDoUpdate?: 'humano' | 'mensagem';
 } = {}) {
-  let atual = nome; let corpo = mensagem; let auditorias = 0;
-  const consultas: { sql: string; args: unknown[] }[] = [];
-  const resultado = <R extends QueryResultRow>(rows: Record<string, unknown>[]): QueryResult<R> => ({
+  let current = nameLocal; let bodyLocal3 = message; let audits = 0;
+  const queries: { sql: string; args: unknown[] }[] = [];
+  const result = <R extends QueryResultRow>(rows: Record<string, unknown>[]): QueryResult<R> => ({
     rows: rows as R[], command: '', rowCount: rows.length, oid: 0, fields: [],
   });
   return {
-    consultas,
-    get nome() { return atual; }, get auditorias() { return auditorias; },
+    consultas: queries,
+    get nome() { return current; }, get auditorias() { return audits; },
     async query<R extends QueryResultRow>(sql: string, args: unknown[] = []): Promise<QueryResult<R>> {
-      consultas.push({ sql, args });
-      if (args.slice(0, 5).join('|') !== Object.values(ids).join('|') || !elegivel) return resultado<R>([]);
-      if (sql.startsWith('select m.body')) return resultado<R>([{ body: corpo, name: atual }]);
+      queries.push({ sql, args });
+      if (args.slice(0, 5).join('|') !== Object.values(ids).join('|') || !eligible) return result<R>([]);
+      if (sql.startsWith('select m.body')) return result<R>([{ body: bodyLocal3, name: current }]);
       if (sql.startsWith('with aplicado')) {
-        if (antesDoUpdate === 'humano') atual = 'Nome digitado pela equipe';
-        if (antesDoUpdate === 'mensagem') corpo = 'Texto editado';
-        if (atual?.trim() || args[6] !== corpo) return resultado<R>([]);
-        atual = args[5] as string; auditorias++;
-        return resultado<R>([{ id: ids.contactId, name: atual }]);
+        if (beforeOfUpdate === 'humano') current = 'Nome digitado pela equipe';
+        if (beforeOfUpdate === 'mensagem') bodyLocal3 = 'Texto editado';
+        if (current?.trim() || args[6] !== bodyLocal3) return result<R>([]);
+        current = args[5] as string; audits++;
+        return result<R>([{ id: ids.contactId, name: current }]);
       }
       throw new Error('Consulta inesperada');
     },
   };
 }
 
-test('seleção válida preenche nome vazio uma vez; replay cai na proposta/igual existente', async () => {
-  const db = banco();
+test("A valid selection fills an empty name once; replay uses the existing proposal/equality path", async () => {
+  const db = database();
   assert.deepEqual(await registrarNomeInformado(db, ids, 'Maria Silva', guard), { aplicado: true, nome: 'Maria Silva' });
   assert.equal((await registrarNomeInformado(db, ids, 'Maria Silva', guard)).aplicado, false);
   assert.equal(db.auditorias, 1);
 });
 
-test('nome conflitante preservado oferece texto real à proposta existente', async () => {
-  const db = banco({ nome: 'Nome confirmado' });
+test("A preserved conflicting name offers actual text to the existing proposal", async () => {
+  const db = database({ nome: 'Nome confirmado' });
   assert.deepEqual(await registrarNomeInformado(db, ids, 'Maria Silva', guard),
     { aplicado: false, textoOriginal: 'Meu nome é Maria Silva' });
   assert.equal(db.nome, 'Nome confirmado'); assert.equal(db.auditorias, 0);
 });
 
-test('escopo ou revisão diferente, opção desligada e contato inelegível não escrevem', async () => {
-  for (const campo of Object.keys(ids) as (keyof NomeDoTurnoIds)[]) {
-    const db = banco();
-    assert.equal((await registrarNomeInformado(db, { ...ids, [campo]: campo === 'serviceRevision' ? 4 : 'outro' }, 'Maria Silva', guard)).aplicado, false);
+test("Different scope/revision, disabled option and ineligible contacts produce no writes", async () => {
+  for (const field of Object.keys(ids) as (keyof NomeDoTurnoIds)[]) {
+    const db = database();
+    assert.equal((await registrarNomeInformado(db, { ...ids, [field]: field === 'serviceRevision' ? 4 : 'outro' }, 'Maria Silva', guard)).aplicado, false);
     assert.equal(db.nome, null);
   }
-  const desligado = banco({ elegivel: false });
-  assert.deepEqual(await registrarNomeInformado(desligado, ids, 'Maria Silva', guard), { aplicado: false });
-  assert.equal(desligado.auditorias, 0);
+  const disabled = database({ elegivel: false });
+  assert.deepEqual(await registrarNomeInformado(disabled, ids, 'Maria Silva', guard), { aplicado: false });
+  assert.equal(disabled.auditorias, 0);
 });
 
-test('CAS protege nome editado e texto original alterado entre leitura e escrita', async () => {
-  for (const antesDoUpdate of ['humano', 'mensagem'] as const) {
-    const db = banco({ antesDoUpdate });
+test("CAS protects edited names and original text changed between reading and writing", async () => {
+  for (const beforeOfUpdateLocal of ['humano', 'mensagem'] as const) {
+    const db = database({ antesDoUpdate: beforeOfUpdateLocal });
     assert.equal((await registrarNomeInformado(db, ids, 'Maria Silva', guard)).aplicado, false);
     assert.equal(db.auditorias, 0);
   }
 });
 
-test('guarda perdida recusa antes da escrita', async () => {
-  const db = banco();
+test("A lost guard rejects before writing", async () => {
+  const db = database();
   await assert.rejects(registrarNomeInformado(db, ids, 'Maria Silva', async () => { throw new Error('atendimento mudou'); }), /atendimento mudou/);
   assert.equal(db.consultas.length, 1); assert.equal(db.nome, null);
 });
 
-test('modelo inventa valor não contido na mensagem: somente proposta, sem escrita', async () => {
-  const db = banco({ mensagem: 'Tudo bem' });
+test("A model-invented value absent from the message creates only a proposal without a write", async () => {
+  const db = database({ mensagem: 'Tudo bem' });
   assert.deepEqual(await registrarNomeInformado(db, ids, 'Maria Silva', guard),
     { aplicado: false, textoOriginal: 'Tudo bem' });
   assert.equal(db.nome, null); assert.equal(db.auditorias, 0);
 });
 
-test('duas chamadas concorrentes têm uma escrita e uma auditoria', async () => {
-  const db = banco();
-  const resultados = await Promise.all([registrarNomeInformado(db, ids, 'Maria Silva', guard), registrarNomeInformado(db, ids, 'Maria Silva', guard)]);
-  assert.equal(resultados.filter((r) => r.aplicado).length, 1); assert.equal(db.auditorias, 1);
+test("Two concurrent calls produce one write and one audit", async () => {
+  const db = database();
+  const results = await Promise.all([registrarNomeInformado(db, ids, 'Maria Silva', guard), registrarNomeInformado(db, ids, 'Maria Silva', guard)]);
+  assert.equal(results.filter((r) => r.aplicado).length, 1); assert.equal(db.auditorias, 1);
 });

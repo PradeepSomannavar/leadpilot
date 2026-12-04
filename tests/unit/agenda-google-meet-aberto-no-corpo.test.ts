@@ -9,30 +9,30 @@ const ORG = "11111111-1111-4111-8111-111111111111";
 const CONN = "33333333-3333-4333-8333-333333333333";
 const ID = "22222222-2222-4222-8222-222222222222";
 const OWNER = "44444444-4444-4444-8444-444444444444";
-const CONTATO = "55555555-5555-4555-8555-555555555555";
-const EVENTO = "deskcommapp22222222222242228222222222222222";
-const PEDIDO = "66666666-6666-4666-8666-666666666666";
+const CONTACT = "55555555-5555-4555-8555-555555555555";
+const EVENT = "deskcommapp22222222222242228222222222222222";
+const ORDER = "66666666-6666-4666-8666-666666666666";
 const TOKEN = "77777777-7777-4777-8777-777777777777";
 const LINK = "https://meet.google.com/abc-defg-hij";
 const EMAIL = "cliente@clinica.test";
 const DETALHE = "Atendimento online";
 
-const json = (corpo: unknown, status = 200) =>
-  new Response(JSON.stringify(corpo), { status, headers: { "content-type": "application/json" } });
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-/** O `conferenceData` que o Calendar devolve quando ELE cria o Meet. */
-const conferenciaDoCalendar = () => ({
-  createRequest: { requestId: PEDIDO, status: { statusCode: "success" } },
+
+const checkOfCalendar = () => ({
+  createRequest: { requestId: ORDER, status: { statusCode: "success" } },
   conferenceSolution: { key: { type: "hangoutsMeet" } },
   entryPoints: [{ entryPointType: "video", uri: LINK }],
 });
 
-function banco(opcaoLigada: boolean) {
-  const linha: Record<string, unknown> = {
+function database(optionEnabled: boolean) {
+  const row: Record<string, unknown> = {
     id: ID,
     organization_id: ORG,
     owner_user_id: OWNER,
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     title: "Consulta de avaliação",
     description: null,
     starts_at: "2026-09-02T17:00:00+00:00",
@@ -47,7 +47,7 @@ function banco(opcaoLigada: boolean) {
     google_synced_local_revision: "0",
     google_connection_id: CONN,
     google_calendar_id: "primary",
-    google_event_id: EVENTO,
+    google_event_id: EVENT,
     google_etag: null,
     google_base_projection: null,
     google_conflict: null,
@@ -57,7 +57,7 @@ function banco(opcaoLigada: boolean) {
     google_claim_until: null,
     meeting_allowed_types: ["hangoutsMeet"],
     meeting_state: "pending",
-    meeting_request_id: PEDIDO,
+    meeting_request_id: ORDER,
     meeting_requested_at: "2026-09-02T10:00:00+00:00",
     meeting_received_at: null,
     meeting_ready_at: null,
@@ -67,324 +67,324 @@ function banco(opcaoLigada: boolean) {
     meeting_next_attempt_at: new Date(Date.now() - 60_000).toISOString(),
   };
   const snapshot = () => ({
-    ...linha,
-    revision: String(linha.revision),
-    google_local_revision: String(linha.google_local_revision),
-    google_synced_local_revision: String(linha.google_synced_local_revision),
+    ...row,
+    revision: String(row.revision),
+    google_local_revision: String(row.google_local_revision),
+    google_synced_local_revision: String(row.google_synced_local_revision),
     claim: {
       token: TOKEN,
-      epoch: String(linha.google_claim_epoch),
+      epoch: String(row.google_claim_epoch),
       lease_until: new Date(Date.now() + 90_000).toISOString(),
     },
   });
-  // `fn_meet_observe`: o recuso é o estado, não a linha inteira.
-  const observar = (r: Record<string, unknown>) => {
-    const agora = new Date().toISOString();
-    linha.meeting_state = r.state;
-    linha.meeting_url = r.state === "ready" ? r.url : null;
-    linha.meeting_last_error = r.error ?? null;
-    if (r.received) linha.meeting_received_at = linha.meeting_received_at ?? agora;
-    linha.meeting_ready_at = r.state === "ready" ? (linha.meeting_ready_at ?? agora) : null;
-    linha.meeting_attempts = Number(linha.meeting_attempts) + 1;
-    if (r.etag) linha.google_etag = r.etag;
+
+  const observe = (r: Record<string, unknown>) => {
+    const now = new Date().toISOString();
+    row.meeting_state = r.state;
+    row.meeting_url = r.state === "ready" ? r.url : null;
+    row.meeting_last_error = r.error ?? null;
+    if (r.received) row.meeting_received_at = row.meeting_received_at ?? now;
+    row.meeting_ready_at = r.state === "ready" ? (row.meeting_ready_at ?? now) : null;
+    row.meeting_attempts = Number(row.meeting_attempts) + 1;
+    if (r.etag) row.google_etag = r.etag;
   };
-  const confirmar = (resultado: Record<string, unknown>) => {
-    if (resultado.base) linha.google_base_projection = resultado.base;
-    if ("etag" in resultado) linha.google_etag = resultado.etag ?? null;
-    if ("conflict" in resultado) linha.google_conflict = resultado.conflict ?? null;
-    // Como `fn_google_appointment` em `retry_creation`: o POST que falhou
-    // volta a ser reserva, para a MESMA criação ser repetida, não outra.
+  const confirm = (result: Record<string, unknown>) => {
+    if (result.base) row.google_base_projection = result.base;
+    if ("etag" in result) row.google_etag = result.etag ?? null;
+    if ("conflict" in result) row.google_conflict = result.conflict ?? null;
+
+
     if (
-      resultado.retry_creation &&
-      !linha.google_base_projection &&
-      (linha.google_pending_write as { method?: string } | null)?.method === "POST"
+      result.retry_creation &&
+      !row.google_base_projection &&
+      (row.google_pending_write as { method?: string } | null)?.method === "POST"
     ) {
-      linha.google_pending_write = { reservation: true };
-    } else if (resultado.clear_pending) linha.google_pending_write = null;
-    if (resultado.ack) linha.google_synced_local_revision = linha.google_local_revision;
+      row.google_pending_write = { reservation: true };
+    } else if (result.clear_pending) row.google_pending_write = null;
+    if (result.ack) row.google_synced_local_revision = row.google_local_revision;
   };
-  const tabela = (registro: unknown) => {
-    const nó: Record<string, unknown> = { maybeSingle: async () => ({ data: registro, error: null }) };
-    nó.eq = () => nó;
-    return { select: () => nó };
+  const table = (record: unknown) => {
+    const n: Record<string, unknown> = { maybeSingle: async () => ({ data: record, error: null }) };
+    n.eq = () => n;
+    return { select: () => n };
   };
-  const tabelas: Record<string, ReturnType<typeof tabela>> = {
-    organizations: tabela({ settings: opcaoLigada ? { google_meet_acesso_aberto: true } : {} }),
-    calendar_connections: tabela({ scopes: [ESCOPO_MEET_ESPACO_ABERTO] }),
-    contacts: tabela({ email: EMAIL, name: null, display_name: null, is_anonymized: false }),
+  const tables: Record<string, ReturnType<typeof table>> = {
+    organizations: table({ settings: optionEnabled ? { google_meet_acesso_aberto: true } : {} }),
+    calendar_connections: table({ scopes: [ESCOPO_MEET_ESPACO_ABERTO] }),
+    contacts: table({ email: EMAIL, name: null, display_name: null, is_anonymized: false }),
   };
   const db = {
-    linha,
-    from: (tabelaNome: string) => tabelas[tabelaNome] ?? tabela(null),
-    rpc: async (_nome: string, args: Record<string, unknown>) => ({
-      data: await acao(args),
+    linha: row,
+    from: (tableName: string) => tables[tableName] ?? table(null),
+    rpc: async (name: string, args: Record<string, unknown>) => ({
+      data: await action(args),
       error: null,
     }),
   };
-  /** `fn_google_appointment` de mentira: a ação devolve a linha, o `rpc` o envelope. */
-  async function acao(args: Record<string, unknown>): Promise<unknown> {
+
+  async function action(args: Record<string, unknown>): Promise<unknown> {
     {
-      const nomeDaAcao = String(args.p_action);
+      const nameOfAction = String(args.p_action);
       const p = (args.p_args ?? {}) as Record<string, Record<string, unknown>>;
-      if (nomeDaAcao === "claim") {
-        linha.google_claim_token = TOKEN;
-        linha.google_claim_epoch = Number(linha.google_claim_epoch) + 1;
-        linha.google_claim_until = new Date(Date.now() + 90_000).toISOString();
+      if (nameOfAction === "claim") {
+        row.google_claim_token = TOKEN;
+        row.google_claim_epoch = Number(row.google_claim_epoch) + 1;
+        row.google_claim_until = new Date(Date.now() + 90_000).toISOString();
         return snapshot();
       }
-      if (nomeDaAcao === "release") {
-        linha.google_claim_token = null;
-        linha.google_claim_until = null;
+      if (nameOfAction === "release") {
+        row.google_claim_token = null;
+        row.google_claim_until = null;
         return "true";
       }
-      if (nomeDaAcao === "renew" || nomeDaAcao === "idle") return "true";
-      if (nomeDaAcao === "prepare") {
-        linha.google_pending_write = p.operation;
+      if (nameOfAction === "renew" || nameOfAction === "idle") return "true";
+      if (nameOfAction === "prepare") {
+        row.google_pending_write = p.operation;
         return "true";
       }
-      if (nomeDaAcao === "meet") {
-        observar(p.result ?? {});
+      if (nameOfAction === "meet") {
+        observe(p.result ?? {});
         return snapshot();
       }
-      if (nomeDaAcao === "commit") {
-        confirmar(p.result ?? {});
+      if (nameOfAction === "commit") {
+        confirm(p.result ?? {});
         return snapshot();
       }
-      if (nomeDaAcao === "error") return "true";
-      throw new Error(`ação desconhecida: ${nomeDaAcao}`);
+      if (nameOfAction === "error") return "true";
+      throw new Error(`ação desconhecida: ${nameOfAction}`);
     }
   }
-  return { db, linha, snapshot };
+  return { db, linha: row, snapshot };
 }
 
-/** O Google de mentira: guarda o evento escrito e devolve o eco de sempre. */
-function google(eventoInicial?: Record<string, unknown>, falharPrimeiraEscrita: boolean | number = false) {
-  // `true` falha a primeira escrita (503 transitório); um número N falha as N
-  // primeiras — é o retry com backoff do review de 09/10, medido duas vezes.
-  let falhas = typeof falharPrimeiraEscrita === "number" ? falharPrimeiraEscrita : falharPrimeiraEscrita ? 1 : 0;
-  let remoto: Record<string, unknown> | null = eventoInicial ?? null;
-  const escritas: Array<{ metodo: string; corpo: Record<string, unknown> }> = [];
-  const espacosCriados: unknown[] = [];
-  const transporte = async (url: RequestInfo | URL, init?: RequestInit) => {
-    const destino = String(url);
+
+function google(eventInitial?: Record<string, unknown>, failFirstWrite: boolean | number = false) {
+
+
+  let failures = typeof failFirstWrite === "number" ? failFirstWrite : failFirstWrite ? 1 : 0;
+  let remoto: Record<string, unknown> | null = eventInitial ?? null;
+  const writes: Array<{ metodo: string; corpo: Record<string, unknown> }> = [];
+  const spacesCreated: unknown[] = [];
+  const transport = async (url: RequestInfo | URL, init?: RequestInit) => {
+    const destination = String(url);
     const metodo = init?.method ?? "GET";
-    if (destino.startsWith("https://meet.googleapis.com/")) {
-      espacosCriados.push(init?.body);
+    if (destination.startsWith("https://meet.googleapis.com/")) {
+      spacesCreated.push(init?.body);
       return json({ name: "spaces/abc", meetingUri: LINK, config: { accessType: "OPEN" } });
     }
-    const corpo = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
-    // Falha transitória (429/5xx/rede) na escrita, DEPOIS de o espaço já ter
-    // nascido — exatamente a janela que o review de 09/10 mediu.
-    if (falhas > 0 && (metodo === "POST" || metodo === "PATCH")) {
-      falhas -= 1;
+    const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+
+
+    if (failures > 0 && (metodo === "POST" || metodo === "PATCH")) {
+      failures -= 1;
       return json({ error: { code: 503 } }, 503);
     }
     if (metodo === "GET") {
-      if (destino.includes("/events/")) return remoto ? json(remoto) : json({ error: { code: 404 } }, 404);
+      if (destination.includes("/events/")) return remoto ? json(remoto) : json({ error: { code: 404 } }, 404);
       return json({ id: "primary" });
     }
     if (metodo === "POST") {
-      escritas.push({ metodo, corpo });
+      writes.push({ metodo, corpo: body });
       remoto = {
-        id: EVENTO,
+        id: EVENT,
         etag: "etag-1",
         status: "confirmed",
-        summary: corpo.summary,
-        description: corpo.description ?? null,
-        location: corpo.location ?? null,
-        start: corpo.start,
-        end: corpo.end,
-        attendees: corpo.attendees ?? [],
-        ...(corpo.conferenceData ? { conferenceData: conferenciaDoCalendar() } : {}),
+        summary: body.summary,
+        description: body.description ?? null,
+        location: body.location ?? null,
+        start: body.start,
+        end: body.end,
+        attendees: body.attendees ?? [],
+        ...(body.conferenceData ? { conferenceData: checkOfCalendar() } : {}),
       };
       return json(remoto);
     }
     if (metodo === "PATCH") {
-      escritas.push({ metodo, corpo });
-      remoto = { ...remoto!, ...corpo, etag: `etag-${escritas.length + 1}` };
+      writes.push({ metodo, corpo: body });
+      remoto = { ...remoto!, ...body, etag: `etag-${writes.length + 1}` };
       return json(remoto);
     }
     if (metodo === "DELETE") {
-      escritas.push({ metodo, corpo: {} });
+      writes.push({ metodo, corpo: {} });
       remoto = { ...remoto!, status: "cancelled" };
       return json(remoto);
     }
-    throw new Error(`chamada inesperada: ${metodo} ${destino}`);
+    throw new Error(`chamada inesperada: ${metodo} ${destination}`);
   };
-  return { transporte, escritas, espacosCriados, evento: () => remoto };
+  return { transporte: transport, escritas: writes, espacosCriados: spacesCreated, evento: () => remoto };
 }
 
-const passada = (db: unknown, transporte: unknown) =>
-  reconcileAppointment(db as never, ORG, ID, { token: "token-de-teste", transport: transporte } as never);
+const past = (db: unknown, transport: unknown) =>
+  reconcileAppointment(db as never, ORG, ID, { token: "token-de-teste", transport: transport } as never);
 
-describe("espaço aberto — a primeira escrita já leva o link (#2063)", () => {
-  it("publica o evento COM o link, sem conferenceData, e a passada seguinte não escreve nada", async () => {
-    const { db } = banco(true);
+describe("open space — the first writing already contains the link (#2063)", () => {
+  it("publishes the event WITH the link, without conferenceData, and the next pass does not write anything", async () => {
+    const { db } = database(true);
     const g = google();
 
-    expect(await passada(db, g.transporte)).toBe("processed");
+    expect(await past(db, g.transporte)).toBe("processed");
 
-    // Item 3: UM convite, já com a sala.
+
     expect(g.espacosCriados).toHaveLength(1);
     expect(g.escritas).toHaveLength(1);
     const post = g.escritas[0]!;
     expect(post.metodo).toBe("POST");
     expect(post.corpo.location).toBe(LINK);
     expect(post.corpo).not.toHaveProperty("conferenceData");
-    // O convite do POST é o da ficha do compromisso novo — decisão do doc 36.
+
     expect(post.corpo.attendees).toEqual([{ email: EMAIL, responseStatus: "needsAction" }]);
 
-    // O marcador persistiu no registro da publicação, sem coluna nova.
-    expect(linhaMeetingUrl(db)).toBe(LINK);
-    expect(basePublicada(db).local.location).toBe(hash(LINK));
 
-    // Item 2/3: a passada seguinte converge — NENHUMA escrita, nenhum
-    // "evento alterado" com sendUpdates=all para os convidados.
-    const antes = g.escritas.length;
-    expect(await passada(db, g.transporte)).toBe("unchanged");
-    expect(g.escritas).toHaveLength(antes);
+    expect(rowMeetingUrl(db)).toBe(LINK);
+    expect(basePublished(db).local.location).toBe(hash(LINK));
 
-    // E uma edição posterior manda SÓ o título: o link não é republicado e o
-    // e-mail da ficha não vira convite retroativo.
-    editar(db, { title: "Avaliação com a dra. Ana", revision: "2", google_local_revision: "2" });
-    expect(await passada(db, g.transporte)).toBe("processed");
-    expect(g.escritas).toHaveLength(antes + 1);
+
+
+    const before = g.escritas.length;
+    expect(await past(db, g.transporte)).toBe("unchanged");
+    expect(g.escritas).toHaveLength(before);
+
+
+
+    edit(db, { title: "Avaliação com a dra. Ana", revision: "2", google_local_revision: "2" });
+    expect(await past(db, g.transporte)).toBe("processed");
+    expect(g.escritas).toHaveLength(before + 1);
     const patch = g.escritas.at(-1)!;
     expect(patch.metodo).toBe("PATCH");
     expect(patch.corpo).toEqual({ summary: "Avaliação com a dra. Ana" });
   });
 
-  it("o PATCH de reunião do caminho aberto também leva o link na mesma escrita", async () => {
-    const { db } = banco(true);
-    const g = google(EVENTO_JA_PUBLICADO);
-    // Compromisso já publicado (sem Meet) e a reunião pedida agora: o link do
-    // espaço aberto entra no MESMO PATCH que sai, não numa passada seguinte.
-    publicarSemMeet(db);
-    editar(db, { title: "Consulta reagendada", revision: "2", google_local_revision: "2" });
+  it("the open path meeting PATCH also takes the link in the same writing", async () => {
+    const { db } = database(true);
+    const g = google(EVENT_ALREADY_PUBLISHED);
 
-    expect(await passada(db, g.transporte)).toBe("processed");
+
+    publishWithoutMeet(db);
+    edit(db, { title: "Consulta reagendada", revision: "2", google_local_revision: "2" });
+
+    expect(await past(db, g.transporte)).toBe("processed");
     expect(g.espacosCriados).toHaveLength(1);
     const patch = g.escritas.at(-1)!;
     expect(patch.metodo).toBe("PATCH");
     expect(patch.corpo).toMatchObject({ summary: "Consulta reagendada", location: LINK });
-    // O convite da ficha vai junto da ALTERAÇÃO (doc 36, opção b) — e só ele.
+
     expect(patch.corpo.attendees).toEqual([{ email: EMAIL, responseStatus: "needsAction" }]);
   });
 });
 
-describe("desligada (o padrão) — o comportamento da main, medido", () => {
-  it("o POST sai com conferenceData e SEM o link; o link do Calendar que chega depois não vira escrita", async () => {
-    const { db } = banco(false);
+describe("off (the default) — the behavior of the main, measured", () => {
+  it("the POST comes out with conferenceData and WITHOUT the link; the Calendar link that arrives later does not become written", async () => {
+    const { db } = database(false);
     const g = google();
 
-    expect(await passada(db, g.transporte)).toBe("processed");
+    expect(await past(db, g.transporte)).toBe("processed");
     expect(g.espacosCriados).toHaveLength(0);
     expect(g.escritas).toHaveLength(1);
     const post = g.escritas[0]!;
     expect(post.metodo).toBe("POST");
     expect(post.corpo.location).toBe(DETALHE);
     expect(post.corpo).toMatchObject({
-      conferenceData: { createRequest: { requestId: PEDIDO, conferenceSolutionKey: { type: "hangoutsMeet" } } },
+      conferenceData: { createRequest: { requestId: ORDER, conferenceSolutionKey: { type: "hangoutsMeet" } } },
     });
-    // O link do Calendar nasceu na resposta do POST: o recuso gravou o link,
-    // e a projeção continuou a mesma. Nenhum PATCH sai por causa dele.
-    expect(linhaMeetingUrl(db)).toBe(LINK);
-    expect(basePublicada(db).local.location).toBe(hash(DETALHE));
 
-    const antes = g.escritas.length;
-    expect(await passada(db, g.transporte)).toBe("unchanged");
-    expect(g.escritas).toHaveLength(antes);
+
+    expect(rowMeetingUrl(db)).toBe(LINK);
+    expect(basePublished(db).local.location).toBe(hash(DETALHE));
+
+    const before = g.escritas.length;
+    expect(await past(db, g.transporte)).toBe("unchanged");
+    expect(g.escritas).toHaveLength(before);
   });
 
-  it("sem o escopo opcional, a opção ligada não cria espaço nenhum", async () => {
-    const { db } = banco(true);
-    const nóSemEscopo: Record<string, unknown> = {
+  it("without the optional scope, the linked option does not create any space", async () => {
+    const { db } = database(true);
+    const nWithoutScope: Record<string, unknown> = {
       maybeSingle: async () => ({ data: { scopes: [] }, error: null }),
     };
-    nóSemEscopo.eq = () => nóSemEscopo;
-    (db.from("calendar_connections") as { select: () => unknown }).select = () => nóSemEscopo;
+    nWithoutScope.eq = () => nWithoutScope;
+    (db.from("calendar_connections") as { select: () => unknown }).select = () => nWithoutScope;
     const g = google();
-    expect(await passada(db, g.transporte)).toBe("processed");
+    expect(await past(db, g.transporte)).toBe("processed");
     expect(g.espacosCriados).toHaveLength(0);
     expect(g.escritas[0]!.corpo).toHaveProperty("conferenceData");
   });
 });
 
-describe("o gate do executor lê o ENVELOPE do PostgREST (#2063)", () => {
-  it("opção ligada + escopo na conexão abre; qualquer outra coisa fecha", async () => {
-    const { db } = banco(true);
+describe("executor gate reads PostgREST ENVELOPE (#2063)", () => {
+  it("option on + scope on connection opens; anything else closes", async () => {
+    const { db } = database(true);
     await expect(decidirEspacoAberto(db as never, ORG, CONN)).resolves.toBe(true);
 
-    const { db: apagado } = banco(false);
+    const { db: apagado } = database(false);
     await expect(decidirEspacoAberto(apagado as never, ORG, CONN)).resolves.toBe(false);
 
-    // Sem conexão nem se pergunta ao banco.
+
     await expect(decidirEspacoAberto(db as never, ORG, null)).resolves.toBe(false);
 
-    // Erro de leitura vale como desligado — falha fechada.
-    const fora = { from: () => ({ select: () => { throw new Error("banco fora"); } }) };
-    await expect(decidirEspacoAberto(fora as never, ORG, CONN)).resolves.toBe(false);
+
+    const out = { from: () => ({ select: () => { throw new Error("banco fora"); } }) };
+    await expect(decidirEspacoAberto(out as never, ORG, CONN)).resolves.toBe(false);
   });
 });
 
-describe("espaço aberto — a escrita no Google cai uma vez depois do spaces.create", () => {
-  it("controle, opção desligada: o retry do POST sai com conferenceData", async () => {
-    const { db } = banco(false);
+describe("open space — Google writing drops once after spaces.create", () => {
+  it("control, option off: POST retry exits with conferenceData", async () => {
+    const { db } = database(false);
     const g = google(undefined, true);
-    await passada(db, g.transporte);
-    await passada(db, g.transporte);
+    await past(db, g.transporte);
+    await past(db, g.transporte);
     expect(g.escritas.at(-1)!.metodo).toBe("POST");
     expect(g.escritas.at(-1)!.corpo).toHaveProperty("conferenceData");
   });
 
-  it("POST cai: o retry reaproveita o espaço e leva o link", async () => {
-    const { db } = banco(true);
+  it("POST drops: retry reuses the space and takes the link", async () => {
+    const { db } = database(true);
     const g = google(undefined, true);
-    const r1 = await passada(db, g.transporte);
-    expect(linhaMeetingUrl(db)).toBe(LINK);
-    const r2 = await passada(db, g.transporte);
+    const r1 = await past(db, g.transporte);
+    expect(rowMeetingUrl(db)).toBe(LINK);
+    const r2 = await past(db, g.transporte);
     expect([r1, r2]).toEqual(["failed", "processed"]);
     expect(g.espacosCriados).toHaveLength(1);
     expect(g.escritas.at(-1)!.metodo).toBe("POST");
     expect(g.escritas.at(-1)!.corpo.location).toBe(LINK);
   });
 
-  it("PATCH de reunião cai: o retry leva o link", async () => {
-    const { db } = banco(true);
-    const g = google(EVENTO_JA_PUBLICADO, true);
-    publicarSemMeet(db);
-    editar(db, { title: "Consulta reagendada", revision: "2", google_local_revision: "2" });
-    await passada(db, g.transporte);
-    await passada(db, g.transporte);
+  it("Meeting PATCH drops: retry takes link", async () => {
+    const { db } = database(true);
+    const g = google(EVENT_ALREADY_PUBLISHED, true);
+    publishWithoutMeet(db);
+    edit(db, { title: "Consulta reagendada", revision: "2", google_local_revision: "2" });
+    await past(db, g.transporte);
+    await past(db, g.transporte);
     expect(g.espacosCriados).toHaveLength(1);
     expect(g.evento()?.location).toBe(LINK);
   });
 
-  it("a segunda falha seguida não cria outro espaço nem repete escrita sem fim", async () => {
-    const { db } = banco(true);
+  it("the second failure in a row does not create another space or repeat endless writing", async () => {
+    const { db } = database(true);
     const g = google(undefined, 2);
-    expect(await passada(db, g.transporte)).toBe("failed");
-    expect(await passada(db, g.transporte)).toBe("failed");
-    // A terceira passada publica — um espaço só, e a ÚNICA escrita que o
-    // Google registrou é a que sai com o link (as recusas nem entram no eco).
-    expect(await passada(db, g.transporte)).toBe("processed");
+    expect(await past(db, g.transporte)).toBe("failed");
+    expect(await past(db, g.transporte)).toBe("failed");
+
+
+    expect(await past(db, g.transporte)).toBe("processed");
     expect(g.espacosCriados).toHaveLength(1);
     expect(g.escritas).toHaveLength(1);
     expect(g.escritas.at(-1)!.corpo.location).toBe(LINK);
-    // E converge: nenhuma escrita depois do link publicado.
-    expect(await passada(db, g.transporte)).toBe("unchanged");
+
+    expect(await past(db, g.transporte)).toBe("unchanged");
     expect(g.escritas).toHaveLength(1);
   });
 
-  it("controle: o Meet confiável do Calendar não vira falso positivo do marcador", async () => {
-    const { db } = banco(true);
-    const g = google(EVENTO_COM_MEET_DO_CALENDAR, true);
-    publicarSemMeet(db);
-    editar(db, { title: "Consulta reagendada", revision: "2", google_local_revision: "2" });
-    // O PATCH do título cai uma vez; o retry NÃO pode pôr o link do Calendar
-    // no `location` nem criar espaço aberto nenhum.
-    expect(await passada(db, g.transporte)).toBe("failed");
-    expect(await passada(db, g.transporte)).toBe("processed");
+  it("Control: Reliable Calendar Meet does not turn marker false positive", async () => {
+    const { db } = database(true);
+    const g = google(EVENT_WITH_MEET_OF_CALENDAR, true);
+    publishWithoutMeet(db);
+    edit(db, { title: "Consulta reagendada", revision: "2", google_local_revision: "2" });
+
+
+    expect(await past(db, g.transporte)).toBe("failed");
+    expect(await past(db, g.transporte)).toBe("processed");
     expect(g.espacosCriados).toHaveLength(0);
     expect(g.escritas.at(-1)!.metodo).toBe("PATCH");
     expect(g.escritas.at(-1)!.corpo).toEqual({
@@ -395,15 +395,15 @@ describe("espaço aberto — a escrita no Google cai uma vez depois do spaces.cr
   });
 });
 
-// ─── atalhos de leitura do banco falso ──────────────────────────────────────
-const linhaDe = (db: unknown) => (db as { linha: Record<string, unknown> }).linha;
-const linhaMeetingUrl = (db: unknown) => linhaDe(db).meeting_url;
-const basePublicada = (db: unknown) =>
-  linhaDe(db).google_base_projection as { local: Record<string, string>; remote: Record<string, string> };
 
-/** O mesmo evento, já publicado SEM Meet nenhum — o estado do PATCH abaixo. */
-const EVENTO_JA_PUBLICADO: Record<string, unknown> = {
-  id: EVENTO,
+const rowOf = (db: unknown) => (db as { linha: Record<string, unknown> }).linha;
+const rowMeetingUrl = (db: unknown) => rowOf(db).meeting_url;
+const basePublished = (db: unknown) =>
+  rowOf(db).google_base_projection as { local: Record<string, string>; remote: Record<string, string> };
+
+
+const EVENT_ALREADY_PUBLISHED: Record<string, unknown> = {
+  id: EVENT,
   etag: "etag-0",
   status: "confirmed",
   summary: "Consulta de avaliação",
@@ -413,42 +413,42 @@ const EVENTO_JA_PUBLICADO: Record<string, unknown> = {
   attendees: [],
 };
 
-/** O MESMO evento publicado, com o Meet "confiável" do Calendar já confirmado. */
-const EVENTO_COM_MEET_DO_CALENDAR: Record<string, unknown> = {
-  ...EVENTO_JA_PUBLICADO,
-  conferenceData: conferenciaDoCalendar(),
+
+const EVENT_WITH_MEET_OF_CALENDAR: Record<string, unknown> = {
+  ...EVENT_ALREADY_PUBLISHED,
+  conferenceData: checkOfCalendar(),
 };
 
-/** Uma publicação prévia SEM Meet, para o caso do PATCH de reunião. */
-function publicarSemMeet(db: unknown) {
-  const linha = linhaDe(db);
+
+function publishWithoutMeet(db: unknown) {
+  const row = rowOf(db);
   const local = {
     shared: {
-      starts_at: String(linha.starts_at),
-      ends_at: String(linha.ends_at),
-      time_zone: String(linha.time_zone),
+      starts_at: String(row.starts_at),
+      ends_at: String(row.ends_at),
+      time_zone: String(row.time_zone),
       cancelled: false,
     },
     outbound: {
-      title: hash(String(linha.title)),
+      title: hash(String(row.title)),
       description: hash(""),
       location: hash(DETALHE),
       guest: hash(""),
     },
   };
-  linha.google_base_projection = {
+  row.google_base_projection = {
     shared: local.shared,
     local: { ...local.outbound },
     remote: { ...local.outbound },
   };
-  linha.google_etag = "etag-0";
-  linha.google_pending_write = null;
-  linha.google_synced_local_revision = linha.google_local_revision;
-  // O Google já tem o evento, e ele vem sem Meet nenhum.
+  row.google_etag = "etag-0";
+  row.google_pending_write = null;
+  row.google_synced_local_revision = row.google_local_revision;
+
   return { local };
 }
 
-/** Simula a edição de alguém na tela: domínio novo e revisão nova. */
-function editar(db: unknown, mudancas: Record<string, unknown>) {
-  Object.assign(linhaDe(db), mudancas);
+
+function edit(db: unknown, mudancas: Record<string, unknown>) {
+  Object.assign(rowOf(db), mudancas);
 }

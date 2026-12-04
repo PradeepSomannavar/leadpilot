@@ -1,14 +1,9 @@
-/**
- * O PISO OCIOSO DO CRON (#3731, parte 1) — a saída antecipada que NÃO custa
- * requisição ao Supabase.
- */
 import type pg from "pg";
 
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { CANAIS_QUE_RESPONDEM_ANTES } from "@/lib/channels/capabilities";
 import { logger } from "@/lib/logger";
 
-/** Os recursos cujo cron pode ficar ocioso sem que a organização perca nada. */
 export const RECURSOS_DO_CRON = [
   "prospeccao",
   "campanhas",
@@ -36,23 +31,11 @@ export const RECURSOS_DO_CRON = [
 ] as const;
 export type RecursoDoCron = (typeof RECURSOS_DO_CRON)[number];
 
-/**
- * Validade do retrato. 30 s = ~60 consultas/h para a instalação inteira (uma
- * por batida do crond), contra 60/h POR ROTA antes.
- */
 export const TTL_DO_RETRATO_MS = 30_000;
 
-/**
- * Teto da consulta do retrato. Um banco que aceita conexão e não responde não
- * pode segurar um cron de minuto a minuto:
- */
-const TETO_DA_LEITURA_MS = 2_000;
+const LIMIT_OF_READ_MS = 2_000;
 
-/**
- * Uma linha, um booleano por recurso. `exists` para na primeira linha encontrada — é o
- * predicado mais barato que responde "esta fila tem trabalho?" sem contar nada.
- */
-const SQL_DO_RETRATO = `
+const SQL_OF_SNAPSHOT = `
 select
   exists (
     select 1 from prospecting_campaigns
@@ -192,111 +175,89 @@ select
   ) as catalogo_do_feed
 `;
 
-type Retrato = { emUso: Record<RecursoDoCron, boolean>; ate: number };
+type Snapshot = { emUso: Record<RecursoDoCron, boolean>; ate: number };
 
-let retrato: Retrato | null = null;
-/**
- * A leitura em andamento. Sem ela, os crons que batem na mesma janela
- * (o crontab dispara vários no mesmo segundo) começariam uma leitura cada, em …
- */
-let carregando: Promise<Record<RecursoDoCron, boolean>> | null = null;
-/**
- * Conta as invalidações. A leitura que já estava em voo quando alguém
- * invalidou NÃO pode gravar o retrato de antes do evento — seria devolver 30 s …
- */
-let geracao = 0;
+let snapshot: Snapshot | null = null;
+let loading: Promise<Record<RecursoDoCron, boolean>> | null = null;
+let generation = 0;
 
-/** O banco do portão. Só `query` é usado — o pool inteiro não entra aqui. */
 export type BancoDoPortao = Pick<pg.Pool, "query">;
 
-function retratoCompleto(linha: Record<string, unknown> | undefined): Record<RecursoDoCron, boolean> {
-  return Object.fromEntries(RECURSOS_DO_CRON.map((r) => [r, linha?.[r] === true])) as Record<RecursoDoCron, boolean>;
+function snapshotComplete(row: Record<string, unknown> | undefined): Record<RecursoDoCron, boolean> {
+  return Object.fromEntries(RECURSOS_DO_CRON.map((r) => [r, row?.[r] === true])) as Record<RecursoDoCron, boolean>;
 }
 
-/** O retrato de "tudo em uso" — o lado seguro, usado quando a leitura falha. */
-const TUDO_EM_USO = Object.fromEntries(RECURSOS_DO_CRON.map((r) => [r, true])) as Record<RecursoDoCron, boolean>;
+const ALL_IN_USAGE = Object.fromEntries(RECURSOS_DO_CRON.map((r) => [r, true])) as Record<RecursoDoCron, boolean>;
 
-function comTeto<T>(promessa: Promise<T>, ms: number): Promise<T> {
+function withLimit<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const relogio = setTimeout(() => reject(new Error(`reading the snapshot exceeded ${ms} ms`)), ms);
-    promessa.then(
-      (valor) => {
-        clearTimeout(relogio);
-        resolve(valor);
+    const clock = setTimeout(() => reject(new Error(`reading the snapshot exceeded ${ms} ms`)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(clock);
+        resolve(value);
       },
-      (erro) => {
-        clearTimeout(relogio);
-        reject(erro);
+      (error) => {
+        clearTimeout(clock);
+        reject(error);
       },
     );
   });
 }
 
-async function lerRetrato(db?: BancoDoPortao): Promise<Record<RecursoDoCron, boolean>> {
+async function readSnapshot(db?: BancoDoPortao): Promise<Record<RecursoDoCron, boolean>> {
   try {
-    const banco = db ?? getRequestPool();
-    const { rows } = await comTeto(
-      Promise.resolve(banco.query(SQL_DO_RETRATO, [[...CANAIS_QUE_RESPONDEM_ANTES]])) as Promise<{ rows: unknown[] }>,
-      TETO_DA_LEITURA_MS,
+    const database = db ?? getRequestPool();
+    const { rows } = await withLimit(
+      Promise.resolve(database.query(SQL_OF_SNAPSHOT, [[...CANAIS_QUE_RESPONDEM_ANTES]])) as Promise<{ rows: unknown[] }>,
+      LIMIT_OF_READ_MS,
     );
-    return retratoCompleto(rows[0] as Record<string, unknown> | undefined);
-  } catch (erro) {
-    // Falha fechada ao contrário: "não sei" vira "tem trabalho" e a rota segue.
+    return snapshotComplete(rows[0] as Record<string, unknown> | undefined);
+  } catch (errorLocal) {
     logger.warn("piso ocioso do cron: leitura do retrato falhou — as rotas seguem o caminho normal", {
-      detalhe: erro instanceof Error ? erro.message : String(erro),
+      detalhe: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),
     });
-    return TUDO_EM_USO;
+    return ALL_IN_USAGE;
   }
 }
 
-/**
- * `true` = o recurso tem trabalho nesta instalação, a rota deve rodar.
- * `false` = fila vazia, a rota pode sair ANTES de qualquer outra ida ao banco.
- */
 export async function recursoTemTrabalho(
-  recurso: RecursoDoCron,
-  agora: number = Date.now(),
+  feature: RecursoDoCron,
+  nowLocal: number = Date.now(),
   db?: BancoDoPortao,
 ): Promise<boolean> {
-  if (retrato !== null && retrato.ate > agora) return retrato.emUso[recurso];
-  const minhaGeracao = geracao;
-  carregando ??= lerRetrato(db);
-  const emUso = await carregando;
-  // Só grava se ninguém invalidou no meio do caminho (ver `geracao`).
-  if (geracao === minhaGeracao) {
-    carregando = null;
-    retrato = { emUso, ate: agora + TTL_DO_RETRATO_MS };
+  if (snapshot !== null && snapshot.ate > nowLocal) return snapshot.emUso[feature];
+  const mineGeneration = generation;
+  loading ??= readSnapshot(db);
+  const inUsage = await loading;
+  if (generation === mineGeneration) {
+    loading = null;
+    snapshot = { emUso: inUsage, ate: nowLocal + TTL_DO_RETRATO_MS };
   }
-  return emUso[recurso];
+  return inUsage[feature];
 }
 
-/** O atalho que as rotas chamam: `true` = pode sair. */
 export async function recursoOcioso(
-  recurso: RecursoDoCron,
-  agora: number = Date.now(),
+  featureLocal: RecursoDoCron,
+  nowLocal2: number = Date.now(),
   db?: BancoDoPortao,
 ): Promise<boolean> {
-  return !(await recursoTemTrabalho(recurso, agora, db));
+  return !(await recursoTemTrabalho(featureLocal, nowLocal2, db));
 }
 
-/**
- * Esquece o retrato: a próxima batida relê. Quem cria trabalho DENTRO deste
- * processo chama (ver "Quem cria trabalho no processo avisa", no cabeçalho) …
- */
 export function invalidarRetrato(): void {
-  retrato = null;
-  carregando = null;
-  geracao += 1;
+  snapshot = null;
+  loading = null;
+  generation += 1;
 }
 
-/** O nome que os testes usam para zerar o estado entre casos. */
 export const esquecerRetrato = invalidarRetrato;
 
 /** Semeia o retrato sem tocar no banco. Só o teste usa (`tests/unit/piso-ocioso-dos-crons.test.ts`): */
 export function semearRetrato(
-  emUso: Record<RecursoDoCron, boolean>,
-  ate: number = Date.now() + TTL_DO_RETRATO_MS,
+  inUsageLocal: Record<RecursoDoCron, boolean>,
+  until: number = Date.now() + TTL_DO_RETRATO_MS,
 ): void {
-  retrato = { emUso, ate };
-  carregando = null;
+  snapshot = { emUso: inUsageLocal, ate: until };
+  loading = null;
 }

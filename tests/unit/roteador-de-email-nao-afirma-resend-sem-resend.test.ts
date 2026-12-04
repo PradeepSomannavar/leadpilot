@@ -1,63 +1,63 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const estado = { smtp: false, resend: false };
+const state = { smtp: false, resend: false };
 
 vi.mock("@/lib/email/config", () => ({
   getSmtpConfig: async () => ({}),
 }));
 vi.mock("@/lib/email/smtp", () => ({
-  isSmtpConfigured: () => estado.smtp,
+  isSmtpConfigured: () => state.smtp,
   sendEmail: vi.fn(),
 }));
 vi.mock("@/lib/email/resend", () => ({
-  // ASSÍNCRONA, como ficou no #1194 — é exatamente a mudança que expôs o defeito.
-  isEmailConfigured: async () => estado.resend,
+
+  isEmailConfigured: async () => state.resend,
   sendEmail: vi.fn(),
 }));
 
-describe("transporteEmVigor — quem entrega DE FATO", () => {
+describe("transportationEmVigor — who actually delivers", () => {
   beforeEach(() => {
-    estado.smtp = false;
-    estado.resend = false;
+    state.smtp = false;
+    state.resend = false;
   });
 
-  it("instalação recém-subida, sem SMTP e sem Resend: 'nenhum', nunca 'resend'", async () => {
-    // O CASO DO DEFEITO. Com a promessa testada no lugar do valor, isto dava
-    // "resend" — e a tela mentia.
-    const { transporteEmVigor } = await import("@/lib/email/roteador");
-    expect(await transporteEmVigor()).toBe("nenhum");
+  it("freshly uploaded installation, without SMTP and without Resend: 'none', never 'resend'", async () => {
+
+
+    const { transporteEmVigor: transportInEffective } = await import("@/lib/email/roteador");
+    expect(await transportInEffective()).toBe("nenhum");
   });
 
-  it("sem SMTP e COM Resend: 'resend'", async () => {
-    // Controle positivo: sem ele, um roteador que devolvesse sempre "nenhum"
-    // passaria no caso acima e o teste não distinguiria nada.
-    estado.resend = true;
-    const { transporteEmVigor } = await import("@/lib/email/roteador");
-    expect(await transporteEmVigor()).toBe("resend");
+  it("without SMTP and COM Resend: 'resend'", async () => {
+
+
+    state.resend = true;
+    const { transporteEmVigor: transportInEffective } = await import("@/lib/email/roteador");
+    expect(await transportInEffective()).toBe("resend");
   });
 
-  it("com SMTP: 'smtp', mesmo com Resend configurada", async () => {
-    estado.smtp = true;
-    estado.resend = true;
-    const { transporteEmVigor } = await import("@/lib/email/roteador");
-    expect(await transporteEmVigor()).toBe("smtp");
+  it("with SMTP: 'smtp', even with Resend configured", async () => {
+    state.smtp = true;
+    state.resend = true;
+    const { transporteEmVigor: transportInEffective } = await import("@/lib/email/roteador");
+    expect(await transportInEffective()).toBe("smtp");
   });
 });
 
-describe("emailConfigurado — existe algum caminho?", () => {
+describe("emailConfigurado — is there a way?", () => {
   beforeEach(() => {
-    estado.smtp = false;
-    estado.resend = false;
+    state.smtp = false;
+    state.resend = false;
   });
 
-  it("sem nada configurado: false", async () => {
-    const { emailConfigurado } = await import("@/lib/email/roteador");
-    expect(await emailConfigurado()).toBe(false);
+  it("with nothing configured: false", async () => {
+    const { emailConfigurado: emailConfigured } = await import("@/lib/email/roteador");
+    expect(await emailConfigured()).toBe(false);
   });
 
-  it("só com Resend: true", async () => {
-    estado.resend = true;
-    const { emailConfigurado } = await import("@/lib/email/roteador");
-    expect(await emailConfigurado()).toBe(true);
+  it("only with Resend: true", async () => {
+    state.resend = true;
+    const { emailConfigurado: emailConfigured } = await import("@/lib/email/roteador");
+    expect(await emailConfigured()).toBe(true);
   });
 });

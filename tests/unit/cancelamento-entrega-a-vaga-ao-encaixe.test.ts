@@ -3,108 +3,108 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = join(__dirname, "..", "..");
+const ROOT = join(__dirname, "..", "..");
 
-function ler(caminho: string): string {
-  return readFileSync(join(RAIZ, caminho), "utf8");
+function read(path: string): string {
+  return readFileSync(join(ROOT, path), "utf8");
 }
 
-/** O corpo de uma função de topo, até o próximo `export` de mesmo nível. */
-function corpoDaFuncao(fonte: string, assinatura: string): string {
-  const inicio = fonte.indexOf(assinatura);
-  if (inicio < 0) throw new Error(`função não encontrada: ${assinatura}`);
-  const proximo = fonte.indexOf("\nexport ", inicio + assinatura.length);
-  return fonte.slice(inicio, proximo < 0 ? undefined : proximo);
+
+function bodyOfFunction(source: string, signature: string): string {
+  const start = source.indexOf(signature);
+  if (start < 0) throw new Error(`função não encontrada: ${signature}`);
+  const next = source.indexOf("\nexport ", start + signature.length);
+  return source.slice(start, next < 0 ? undefined : next);
 }
 
-describe("o cancelamento entrega a vaga", () => {
-  const handler = ler("app/api/v1/agenda/agendamentos/_handler.ts");
+describe("Cancellation gives away the vacancy", () => {
+  const handler = read("app/api/v1/agenda/agendamentos/_handler.ts");
 
-  it("`cancelarAgendamentoHandler` chama o encaixe com o compromisso que abriu", () => {
-    const corpo = corpoDaFuncao(handler, "export async function cancelarAgendamentoHandler");
-    expect(corpo).toContain("aposVagaLiberada(");
-    expect(corpo).toContain("appointmentId: atual.id");
+  it("`cancelarAgendamentoHandler` calls the fitting with the appointment that opened", () => {
+    const body = bodyOfFunction(handler, "export async function cancelarAgendamentoHandler");
+    expect(body).toContain("aposVagaLiberada(");
+    expect(body).toContain("appointmentId: atual.id");
   });
 
-  it("a chamada vem DEPOIS de a desmarcação estar gravada", () => {
-    const corpo = corpoDaFuncao(handler, "export async function cancelarAgendamentoHandler");
-    // `alteraComRevisao` é quem grava (via `fn_appointment_change`); oferecer
-    // antes dela ofereceria uma vaga que ainda não abriu.
-    expect(corpo.indexOf("alteraComRevisao(")).toBeGreaterThan(-1);
-    expect(corpo.indexOf("aposVagaLiberada(")).toBeGreaterThan(
-      corpo.indexOf("alteraComRevisao("),
+  it("the call comes AFTER the cancellation is recorded", () => {
+    const body = bodyOfFunction(handler, "export async function cancelarAgendamentoHandler");
+
+
+    expect(body.indexOf("alteraComRevisao(")).toBeGreaterThan(-1);
+    expect(body.indexOf("aposVagaLiberada(")).toBeGreaterThan(
+      body.indexOf("alteraComRevisao("),
     );
   });
 
-  it("o encaixe não derruba a resposta do cancelamento", () => {
-    const corpo = corpoDaFuncao(handler, "export async function cancelarAgendamentoHandler");
-    expect(corpo).toMatch(/await aposVagaLiberada\(/);
+  it("docking does not drop cancellation response", () => {
+    const body = bodyOfFunction(handler, "export async function cancelarAgendamentoHandler");
+    expect(body).toMatch(/await aposVagaLiberada\(/);
   });
 });
 
-describe("a confirmação fecha a inscrição", () => {
-  const handler = ler("app/api/v1/agenda/agendamentos/_handler.ts");
+describe("confirmation closes registration", () => {
+  const handler = read("app/api/v1/agenda/agendamentos/_handler.ts");
 
-  it("`alterarAgendamentoHandler` fecha a inscrição quando o status vira `confirmed`", () => {
-    const corpo = corpoDaFuncao(handler, "export async function alterarAgendamentoHandler");
-    expect(corpo).toContain("fecharEncaixeConfirmado(");
-    expect(corpo).toContain('"confirmed"');
+  it("`alterarAgendamentoHandler` closes registration when the status becomes `confirmed`", () => {
+    const body = bodyOfFunction(handler, "export async function alterarAgendamentoHandler");
+    expect(body).toContain("fecharEncaixeConfirmado(");
+    expect(body).toContain('"confirmed"');
   });
 });
 
-describe("o cron solta a oferta vencida", () => {
-  const rota = ler("app/api/v1/cron/agenda-expira-pendentes/route.ts");
+describe("cron releases the expired offer", () => {
+  const route = read("app/api/v1/cron/agenda-expira-pendentes/route.ts");
 
-  it("a varredura de encaixe roda na mesma rodada dos pendentes", () => {
-    expect(rota).toContain("varrerOfertasVencidas(admin");
+  it("the snap sweep runs on the same round as the pendants", () => {
+    expect(route).toContain("varrerOfertasVencidas(admin");
   });
 
-  it("o que a varredura fez volta no corpo da resposta", () => {
-    expect(rota).toContain("encaixes: encaixes.vencidas");
+  it("what the scan did comes back in the response body", () => {
+    expect(route).toContain("encaixes: encaixes.vencidas");
   });
 
-  it("o módulo desligado não toca na tabela: a chave vem antes da consulta", () => {
-    const fonte = ler("lib/agenda/encaixe-supabase.ts");
-    const varredura = corpoDaFuncao(fonte, "export async function varrerOfertasVencidas");
-    expect(varredura.indexOf("moduloLigado(")).toBeGreaterThan(-1);
-    expect(varredura.indexOf("moduloLigado(")).toBeLessThan(varredura.indexOf('from("calendar_waitlist")'));
-    const gancho = corpoDaFuncao(fonte, "export async function aposVagaLiberada");
+  it("the disconnected module does not touch the table: the key comes before the query", () => {
+    const source = read("lib/agenda/encaixe-supabase.ts");
+    const scan = bodyOfFunction(source, "export async function varrerOfertasVencidas");
+    expect(scan.indexOf("moduloLigado(")).toBeGreaterThan(-1);
+    expect(scan.indexOf("moduloLigado(")).toBeLessThan(scan.indexOf('from("calendar_waitlist")'));
+    const gancho = bodyOfFunction(source, "export async function aposVagaLiberada");
     expect(gancho.indexOf("moduloLigadoComMemo(")).toBeGreaterThan(-1);
     expect(gancho.indexOf("moduloLigadoComMemo(")).toBeLessThan(gancho.indexOf('from("calendar_waitlist")'));
   });
 });
 
-describe("toda vaga que abre chama o encaixe", () => {
-  it("a expiração de pendentes passa cada id efetivado", () => {
-    const rota = ler("app/api/v1/cron/agenda-expira-pendentes/route.ts");
-    expect(rota.indexOf("aposVagaLiberada(")).toBeGreaterThan(rota.indexOf("efetivados"));
+describe("every vacancy that opens calls the fit", () => {
+  it("pending expiration passes each effective id", () => {
+    const route = read("app/api/v1/cron/agenda-expira-pendentes/route.ts");
+    expect(route.indexOf("aposVagaLiberada(")).toBeGreaterThan(route.indexOf("efetivados"));
   });
 
-  it("o cancelamento vindo do Google também", () => {
-    expect(ler("lib/agenda/google/mudanca-vinda-do-google.ts")).toContain("aposVagaLiberada(");
+  it("the cancellation coming from Google too", () => {
+    expect(read("lib/agenda/google/mudanca-vinda-do-google.ts")).toContain("aposVagaLiberada(");
   });
 });
 
-describe("o módulo nasce pela provisionadora (ADR-0002)", () => {
-  const migration = ler("supabase/migrations/20261106103010_9235_lista_de_espera_modulo_opcional.sql");
-  const baseline = ler("supabase/baseline.sql");
-  const corpo = (sql: string) => {
-    const inicio = sql.indexOf("create or replace function public.fn_lista_de_espera_provisionar()");
-    return sql.slice(inicio, sql.indexOf("$f$;", inicio));
+describe("the module is created by the provisioner (ADR-0002)", () => {
+  const migration = read("supabase/migrations/20261106103010_9235_lista_de_espera_modulo_opcional.sql");
+  const baseline = read("supabase/baseline.sql");
+  const body = (sql: string) => {
+    const start = sql.indexOf("create or replace function public.fn_lista_de_espera_provisionar()");
+    return sql.slice(start, sql.indexOf("$f$;", start));
   };
 
-  it("a tabela só existe dentro da função, nos dois artefatos", () => {
+  it("the table only exists within the function, in the two artifacts", () => {
     for (const sql of [migration, baseline]) {
       expect(sql.split("create table if not exists public.calendar_waitlist").length).toBe(2);
-      expect(corpo(sql)).toContain("create table if not exists public.calendar_waitlist");
+      expect(body(sql)).toContain("create table if not exists public.calendar_waitlist");
     }
   });
 
-  it("os dois artefatos trazem o mesmo corpo", () => {
-    expect(corpo(baseline)).toBe(corpo(migration));
+  it("the two artifacts have the same body", () => {
+    expect(body(baseline)).toBe(body(migration));
   });
 
-  it("o CHECK de `source` do núcleo não muda", () => {
+  it("core `source` CHECK does not change", () => {
     expect(migration).not.toContain("calendar_appointments_source_check");
     expect(baseline).not.toContain("'public_page','waitlist'");
   });

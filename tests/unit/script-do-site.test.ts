@@ -39,11 +39,11 @@ afterEach(() => {
   windows.splice(0).forEach((dom) => dom.window.close());
 });
 
-describe("script público do site", () => {
-  it("a lista da página acompanha as chaves de campanha que o servidor aceita", () => {
-    for (const chave of CHAVES_DE_CAPTURA_GOOGLE) expect(source).toContain(`"${chave}"`);
+describe("public website script", () => {
+  it("the page list follows the campaign keys that the server accepts", () => {
+    for (const keyLocal of CHAVES_DE_CAPTURA_GOOGLE) expect(source).toContain(`"${keyLocal}"`);
   });
-  it("preserva IDs decimais longos e rótulos, descarta macros e dados privados", () => {
+  it("preserves long decimal IDs and labels, discards macros and private data", () => {
     const { link, window, key } = site(`?${new URLSearchParams({
       gclid: "click-real",
       campaignid: "90071992547409930001",
@@ -72,7 +72,7 @@ describe("script público do site", () => {
     expect(window.sessionStorage.getItem(key)).not.toContain("{creative}");
   });
   it.each(["gclid", "gbraid", "wbraid"])(
-    "preserva %s, filtra parâmetros e só muda o número configurado",
+    "preserves %s, filters parameters and only changes the configured number",
     (name) => {
       const { window, link, key } = site(`?${name}=real-123&utm_campaign=oferta&email=privado`);
       const url = new URL(link.href);
@@ -90,44 +90,44 @@ describe("script público do site", () => {
       );
     },
   );
-  it("recupera a origem na próxima página e envia UTMs ao caminho do site", () => {
+  it("retrieves the origin on the next page and sends UTMs to the site path", () => {
     const first = site("?utm_source=instagram&utm_campaign=oferta&utm_adset=grupo");
     const next = site("catalogo", first.window.sessionStorage.getItem(first.key)!);
     expect(next.link.href).toContain("/anuncios/meta/loja?");
     expect(new URL(next.link.href).searchParams.get("utm_adset")).toBe("grupo");
   });
-  it("parâmetro genérico de conta numa página comum não troca a origem da sessão", () => {
+  it("generic account parameter on a common page does not change the session origin", () => {
     const { link } = site("?customer_id=1234567890", JSON.stringify({ gclid: "clique-anterior", utm_campaign: "Previous" }));
     expect(Object.fromEntries(new URL(link.href).searchParams)).toEqual({ gclid: "clique-anterior", utm_campaign: "Previous" });
   });
-  it("UTM não Google mantém a truncagem anterior", () => {
+  it("Non-Google UTM keeps previous truncation", () => {
     const { link } = site(`?utm_campaign=${"a".repeat(201)}`);
     expect(new URL(link.href).searchParams.get("utm_campaign")).toBe("a".repeat(200));
   });
-  it("não mistura campanhas novas com um clique antigo", () => {
+  it("does not mix new campaigns with an old click", () => {
     const { link } = site(
       "?wbraid=novo",
       JSON.stringify({ gclid: "velho", utm_campaign: "antiga" }),
     );
     expect(new URL(link.href).searchParams.toString()).toBe("wbraid=novo");
   });
-  it("sem origem, com macro ou storage corrompido mantém o WhatsApp", () => {
+  it("without origin, with macro or corrupted storage keeps WhatsApp", () => {
     for (const query of ["", "?gclid=%7Bgclid%7D", "?gclid=%3Cscript%3E"]) {
       expect(site(query, "bad-json").link.href).toBe("https://wa.me/5511999999999?text=original");
     }
   });
-  it("uma origem explícita inválida limpa a anterior em vez de reaproveitar outro clique", () => {
+  it("an invalid explicit source clears the previous one rather than reusing another click", () => {
     const { link, window, key } = site("?gclid=%7Bgclid%7D", JSON.stringify({ gclid: "antigo" }));
     expect(link.href).toBe("https://wa.me/5511999999999?text=original");
     expect(window.sessionStorage.getItem(key)).toBe("{}");
   });
-  it("storage bloqueado ou desligado não impede capturar a página atual", () => {
+  it("Storage blocked or turned off does not prevent capturing the current page", () => {
     expect(site("?gclid=real", undefined, "", true).link.href).toContain("gclid=real");
     const disabled = site("?gclid=real", undefined, 'data-storage="none"');
     expect(disabled.link.href).toContain("gclid=real");
     expect(disabled.window.sessionStorage.getItem(disabled.key)).toBeNull();
   });
-  it("links dinâmicos, exclusão e alteração pelo site não geram loop", async () => {
+  it("dynamic links, deletion and changes across the site do not generate a loop", async () => {
     const { window, link } = site("?gclid=real");
     const dynamic = window.document.createElement("a");
     dynamic.href = "https://api.whatsapp.com/send?phone=5511999999999";
@@ -141,7 +141,7 @@ describe("script público do site", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(dynamic.href).toBe("https://example.org/");
   });
-  it("duas inclusões e cliques com teclado preservam uma única captura", () => {
+  it("two includes and keyboard clicks preserve a single capture", () => {
     const { window, link, run } = site("?gclid=primeiro");
     run();
     window.history.pushState({}, "", "/novo?wbraid=segundo");
@@ -150,7 +150,7 @@ describe("script público do site", () => {
       cancelable: true,
       ctrlKey: true,
     });
-    // Evita navegação apenas no teste; o script não pode cancelar o clique.
+
     link.addEventListener("click", (e) => {
       expect(e.defaultPrevented).toBe(false);
       e.preventDefault();
@@ -160,21 +160,21 @@ describe("script público do site", () => {
   });
 });
 
-describe("script com link nomeado", () => {
+describe("named link script", () => {
   const id = "11223344-1111-4111-8111-112233445566";
   const attrs = `data-link-id="${id}" data-whatsapp="5511999999999"`;
-  it("captura clique orgânico sem alterar o outro número", () => {
+  it("captures organic click without changing the other number", () => {
     const { link, window } = site("", undefined, attrs);
     expect(link.href).toBe(`https://crm.example/api/v1/rastreio/${id}`);
     expect(window.document.querySelector<HTMLAnchorElement>("#other")!.href).toBe(
       "https://wa.me/5521888888888",
     );
   });
-  it("preserva identificadores sem parâmetros privados", () => {
+  it("preserves identifiers without private parameters", () => {
     const { link } = site("?gbraid=abc&utm_campaign=teste&email=privado", undefined, attrs);
     expect(new URL(link.href).searchParams.toString()).toBe("gbraid=abc&utm_campaign=teste");
   });
-  it("UUID inválido desliga o script em vez de construir rota arbitrária", () => {
+  it("Invalid UUID shuts down script instead of building arbitrary route", () => {
     expect(
       site("?gclid=real", undefined, 'data-link-id="../admin" data-whatsapp="5511999999999"').link
         .href,

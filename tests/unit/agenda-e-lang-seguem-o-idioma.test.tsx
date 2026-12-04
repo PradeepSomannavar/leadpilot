@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { GradeDaAgenda } from "@/components/agenda/GradeDaAgenda";
 import { IdiomaProvider, useT } from "@/lib/i18n/IdiomaProvider";
 
-function gradeComFalhaDeCarga(locale: "pt-BR" | "es") {
+function gridWithFailureOfLoad(locale: "pt-BR" | "es") {
   return render(
     createElement(IdiomaProvider, {
       locale,
@@ -22,47 +22,47 @@ function gradeComFalhaDeCarga(locale: "pt-BR" | "es") {
   );
 }
 
-describe("o bloco da agenda fala o idioma de quem lê", () => {
-  it("em espanhol, a data, a hora e o motivo saem traduzidos", () => {
-    gradeComFalhaDeCarga("es");
-    const bloco = screen.getByTestId("bloco-2026-09-14-09:00");
-    expect(bloco).toBeDisabled();
-    expect(bloco.getAttribute("aria-label")).toBe(
+describe("the agenda block speaks the language of the reader", () => {
+  it("in Spanish, the date, time and reason are translated", () => {
+    gridWithFailureOfLoad("es");
+    const block = screen.getByTestId("bloco-2026-09-14-09:00");
+    expect(block).toBeDisabled();
+    expect(block.getAttribute("aria-label")).toBe(
       "September 14 at 09:00 — I couldn't load the time slots",
     );
-    expect(bloco.getAttribute("title")).toBe("I couldn't load the time slots");
+    expect(block.getAttribute("title")).toBe("I couldn't load the time slots");
   });
 
-  it("em português, a frase é a mesma de antes de passar por t()", () => {
-    gradeComFalhaDeCarga("pt-BR");
-    const bloco = screen.getByTestId("bloco-2026-09-14-09:00");
-    expect(bloco.getAttribute("aria-label")).toBe(
+  it("in Portuguese, the sentence is the same as before going through t()", () => {
+    gridWithFailureOfLoad("pt-BR");
+    const block = screen.getByTestId("bloco-2026-09-14-09:00");
+    expect(block.getAttribute("aria-label")).toBe(
       "September 14 at 09:00 — I couldn't load the time slots",
     );
-    expect(bloco.getAttribute("title")).toBe("I couldn't load the time slots");
+    expect(block.getAttribute("title")).toBe("I couldn't load the time slots");
   });
 });
 
-describe("o atributo lang do documento acompanha o idioma", () => {
-  it("troca junto com o provider, e o texto troca junto", () => {
-    function BotaoSalvar() {
+describe("the lang attribute of the document follows the language", () => {
+  it("exchanges together with the provider, and the text changes together", () => {
+    function ButtonSave() {
       const t = useT();
       return createElement("button", null, t("Save"));
     }
-    const pagina = (locale: "pt-BR" | "es" | "en") =>
-      createElement(IdiomaProvider, { locale, children: createElement(BotaoSalvar) });
+    const page = (locale: "pt-BR" | "es" | "en") =>
+      createElement(IdiomaProvider, { locale, children: createElement(ButtonSave) });
 
-    const { rerender } = render(pagina("es"));
+    const { rerender } = render(page("es"));
     expect(screen.getByRole("button")).toHaveTextContent("Save");
-    // Leitor de tela e hifenização leem o `lang`; sem isto, o espanhol era
-    // lido com a voz do português.
+
+
     expect(document.documentElement.lang).toBe("en");
 
-    rerender(pagina("pt-BR"));
+    rerender(page("pt-BR"));
     expect(screen.getByRole("button")).toHaveTextContent("Save");
     expect(document.documentElement.lang).toBe("en");
 
-    rerender(pagina("en"));
+    rerender(page("en"));
     expect(screen.getByRole("button")).toHaveTextContent("Save");
     expect(document.documentElement.lang).toBe("en");
   });

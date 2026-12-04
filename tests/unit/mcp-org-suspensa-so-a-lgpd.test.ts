@@ -3,15 +3,15 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const auditSpy = vi.fn();
-const tetoSpy = vi.fn(async () => undefined);
-const tabelas: string[] = [];
+const ceilingSpy = vi.fn(async () => undefined);
+const tables: string[] = [];
 vi.mock("@/lib/mcp/audit", () => ({ auditMcpToolCall: (e: unknown) => auditSpy(e) }));
-vi.mock("@/lib/mcp/rate-limit", () => ({ verificarTetoMcp: (...a: unknown[]) => tetoSpy(...(a as [])) }));
+vi.mock("@/lib/mcp/rate-limit", () => ({ verificarTetoMcp: (...a: unknown[]) => ceilingSpy(...(a as [])) }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      tabelas.push(tabela);
-      if (tabela !== "lgpd_requests") throw new Error(`tabela_inesperada:${tabela}`);
+    from: (table: string) => {
+      tables.push(table);
+      if (table !== "lgpd_requests") throw new Error(`tabela_inesperada:${table}`);
       const c: Record<string, unknown> = {};
       for (const m of ["select", "eq", "order", "limit"]) c[m] = () => c;
       c.then = (ok: (v: unknown) => unknown) =>
@@ -32,12 +32,12 @@ const AUTH = {
   scopes: ["mcp:read"],
 };
 
-async function chamar(orgSuspensa: boolean, name: string, args: Record<string, unknown>) {
-  const server = createMcpServer(orgSuspensa ? { ...AUTH, orgSuspensa: true } : AUTH, "req-1");
-  const [cliente, servidor] = InMemoryTransport.createLinkedPair();
-  await server.connect(servidor);
+async function call(orgSuspended: boolean, name: string, args: Record<string, unknown>) {
+  const server = createMcpServer(orgSuspended ? { ...AUTH, orgSuspensa: true } : AUTH, "req-1");
+  const [customer, serverLocal] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverLocal);
   const client = new Client({ name: "teste", version: "0.0.0" });
-  await client.connect(cliente);
+  await client.connect(customer);
   const r = (await client.callTool({ name, arguments: args })) as {
     isError?: boolean;
     content: Array<{ text: string }>;
@@ -48,36 +48,36 @@ async function chamar(orgSuspensa: boolean, name: string, args: Record<string, u
 
 beforeEach(() => {
   auditSpy.mockClear();
-  tetoSpy.mockClear();
-  tabelas.length = 0;
+  ceilingSpy.mockClear();
+  tables.length = 0;
 });
 
-describe("MCP com a empresa suspensa", () => {
-  it("só a ferramenta de privacidade declara que atende empresa suspensa", () => {
+describe("MCP with the company suspended", () => {
+  it("only the privacy tool declares that it serves a suspended company", () => {
     expect(allTools.filter((t) => t.permiteOrgSuspensa).map((t) => t.name)).toEqual([
       "crm_list_privacy_requests",
     ]);
   });
 
-  it("empresa suspensa + ferramenta de privacidade → responde", async () => {
-    const r = await chamar(true, "crm_list_privacy_requests", {});
+  it("company suspended + privacy tool → responds", async () => {
+    const r = await call(true, "crm_list_privacy_requests", {});
     expect(r.isError, r.texto).toBe(false);
     expect(JSON.parse(r.texto).pedidos).toHaveLength(1);
     expect(auditSpy).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   });
 
-  it("empresa suspensa + qualquer outra ferramenta → recusada antes da tool, auditada e contada no teto", async () => {
-    const r = await chamar(true, "crm_search_contacts", { query: "ana" });
+  it("suspended company + any other tool → refused before the tool, audited and counted towards the ceiling", async () => {
+    const r = await call(true, "crm_search_contacts", { query: "ana" });
     expect(r.isError).toBe(true);
     expect(r.texto).toMatch(/suspended/i);
-    expect(tabelas, "a tool rodou com a empresa suspensa").toEqual([]);
-    expect(tetoSpy).toHaveBeenCalledOnce();
+    expect(tables, "a tool rodou com a empresa suspensa").toEqual([]);
+    expect(ceilingSpy).toHaveBeenCalledOnce();
     expect(auditSpy).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
   });
 
-  it("controle: empresa que opera chega ao handler da outra ferramenta", async () => {
-    const r = await chamar(false, "crm_search_contacts", { query: "ana" });
+  it("control: operating company reaches the handler of the other tool", async () => {
+    const r = await call(false, "crm_search_contacts", { query: "ana" });
     expect(r.texto).not.toMatch(/suspended/i);
-    expect(tabelas).toContain("contacts");
+    expect(tables).toContain("contacts");
   });
 });

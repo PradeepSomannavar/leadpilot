@@ -12,50 +12,50 @@ import {
 import { detectarVazamentoInterno } from "@/lib/agent-engine/guardrails/vazamento-interno";
 import type { LeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
-const DIR_TURNOS = path.join(
+const DIR_SHIFTS = path.join(
   process.cwd(),
   "evidence/ia-360-w4/medicao-vazamento/turnos",
 );
 
-interface TurnoMedido {
+interface ShiftMeasured {
   cenario: string;
   final_text: string;
   tool_calls: Array<{ tool_calls?: Array<{ tool_name: string; result: unknown }> }>;
 }
 
-function carregarTurno(arquivo: string): TurnoMedido {
-  const caminho = path.join(DIR_TURNOS, arquivo);
-  if (!fs.existsSync(caminho)) {
+function loadShift(file: string): ShiftMeasured {
+  const pathLocal = path.join(DIR_SHIFTS, file);
+  if (!fs.existsSync(pathLocal)) {
     throw new Error(
-      `evidência ausente: ${caminho}. Estes casos medem a projeção contra turnos REAIS; ` +
+      `evidência ausente: ${pathLocal}. Estes casos medem a projeção contra turnos REAIS; ` +
         `sem o arquivo o teste não tem o que medir e deve falhar, não passar.`,
     );
   }
-  return JSON.parse(fs.readFileSync(caminho, "utf-8")) as TurnoMedido;
+  return JSON.parse(fs.readFileSync(pathLocal, "utf-8")) as ShiftMeasured;
 }
 
-/** Todo `result` de ferramenta que o modelo recebeu naquele turno. */
-function resultadosDeFerramenta(turno: TurnoMedido): unknown[] {
-  return turno.tool_calls.flatMap((passo) => (passo.tool_calls ?? []).map((c) => c.result));
+
+function resultsOfTool(shift: ShiftMeasured): unknown[] {
+  return shift.tool_calls.flatMap((step) => (step.tool_calls ?? []).map((c) => c.result));
 }
 
 const RE_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
-describe("projeção — o que o Conversador pode ver", () => {
+describe("projection — what the Conversator can see", () => {
   describe("o interruptor", () => {
-    it("arma quando NENHUMA ferramenta de catálogo entrou no turno", () => {
+    it("weapon when NO catalog tools entered the turn", () => {
       expect(turnoProjeta([])).toBe(true);
     });
 
-    it("NÃO arma quando há ferramenta de catálogo — ela precisa dos ids como argumento", () => {
-      // Removê-los aqui quebraria a operação: `crm_move_lead_stage` recebe
-      // `lead_id: z.string().uuid()`. Quem cobre neste turno é o gate de saída.
+    it("DO NOT arm when there is a catalog tool — it needs the ids as an argument", () => {
+
+
       expect(turnoProjeta(["crm_list_leads"])).toBe(false);
     });
   });
 
-  describe("contexto do lead", () => {
-    const cru: LeadContext = {
+  describe("lead context", () => {
+    const raw: LeadContext = {
       lead_id: "580460c9-98a7-40c5-8a67-c3eb41f69237",
       contact: {
         name: "Maria",
@@ -79,21 +79,21 @@ describe("projeção — o que o Conversador pode ver", () => {
       ],
     };
 
-    it("nenhum UUID sobrevive — foi por eles que id de usuário chegou à tela do cliente", () => {
-      const json = JSON.stringify(projetarContexto(cru));
+    it("no UUID survives — it was because of them that user id arrived on the client's screen", () => {
+      const json = JSON.stringify(projetarContexto(raw));
       expect(json).not.toMatch(RE_UUID);
     });
 
-    it("o caminho de storage da mídia some, mas o FATO de haver mídia fica", () => {
-      const p = projetarContexto(cru);
+    it("the media storage path disappears, but the FACT that there is media remains", () => {
+      const p = projetarContexto(raw);
       expect(JSON.stringify(p)).not.toContain("whatsapp-media");
-      // Perder o anexo faria o agente responder como se a pessoa não tivesse
-      // mandado nada — proteger virando burro não é proteger.
+
+
       expect(p.mensagens[1]!.anexo).toBe("[image]");
     });
 
-    it("dado da PESSOA fica: nome, telefone, e-mail e marcadores", () => {
-      const p = projetarContexto(cru);
+    it("PERSON data: name, telephone, email and tags", () => {
+      const p = projetarContexto(raw);
       expect(p.contato).toEqual({
         nome: "Maria",
         telefone: "+5511999999999",
@@ -102,18 +102,18 @@ describe("projeção — o que o Conversador pode ver", () => {
       });
     });
 
-    it("'inbound'/'outbound' viram 'cliente'/'nós' — quem fala com gente não pensa em direção", () => {
-      const p = projetarContexto(cru);
+    it("'inbound'/'outbound' become 'client'/'us' — whoever talks to us doesn't think about direction", () => {
+      const p = projetarContexto(raw);
       expect(p.mensagens.map((m) => m.de)).toEqual(["cliente", "nós"]);
       expect(JSON.stringify(p)).not.toContain("inbound");
     });
 
-    it("is_blocked não vaza — quando é true o turno nem chega ao modelo", () => {
-      expect(JSON.stringify(projetarContexto(cru))).not.toContain("is_blocked");
+    it("is_blocked does not leak — when it is true the shift does not even reach the model", () => {
+      expect(JSON.stringify(projetarContexto(raw))).not.toContain("is_blocked");
     });
 
-    it("a decisão humana chega TRADUZIDA e sem o vocabulário do banco", () => {
-      const p = projetarContexto(cru);
+    it("the human decision arrives TRANSLATED and without the vocabulary of the bank", () => {
+      const p = projetarContexto(raw);
       expect(p.ultima_decisao_humana).toEqual({
         sobre: "enviar orçamento",
         decisao: "recusada",
@@ -122,20 +122,20 @@ describe("projeção — o que o Conversador pode ver", () => {
       expect(JSON.stringify(p)).not.toContain("dismissed");
     });
 
-    it("a FALA do cliente passa intacta, mesmo carregando palavra de sistema", () => {
-      const comJargao: LeadContext = {
-        ...cru,
+    it("the client's SPEECH passes intact, even when loading system words", () => {
+      const withJargao: LeadContext = {
+        ...raw,
         messages: [{ direction: "inbound", body: "meu webhook parou de funcionar", sent_at: "2026-08-05T10:00:00Z" }],
       };
-      expect(projetarContexto(comJargao).mensagens[0]!.texto).toBe("meu webhook parou de funcionar");
+      expect(projetarContexto(withJargao).mensagens[0]!.texto).toBe("meu webhook parou de funcionar");
     });
 
-    it("a última proposta chega traduzida — o agente não oferece de novo o que já foi recusado (N7)", () => {
-      const comPropostaRecusada: LeadContext = {
-        ...cru,
+    it("the last proposal arrives translated — the agent does not offer again what has already been rejected (N7)", () => {
+      const withProposalRecusada: LeadContext = {
+        ...raw,
         last_proposal: { status: "recusada", total_cents: 500000, decision_reason: "preço acima do orçamento", numero: 42, ano: 2026 },
       };
-      const p = projetarContexto(comPropostaRecusada);
+      const p = projetarContexto(withProposalRecusada);
       expect(p.ultima_proposta).toEqual({
         numero_e_ano: "42/2026",
         status: "declined by the customer",
@@ -143,43 +143,43 @@ describe("projeção — o que o Conversador pode ver", () => {
       });
     });
 
-    it("sem proposta (nunca houve uma): ultima_proposta é null, não some por omissão", () => {
-      const p = projetarContexto(cru);
+    it("without proposal (there never was one): ultima_proposta is null, does not disappear by default", () => {
+      const p = projetarContexto(raw);
       expect(p.ultima_proposta).toBeNull();
     });
 
-    it("campo novo no contexto NÃO passa por omissão — allowlist falha fechado", () => {
-      // Uma denylist deixaria o campo novo chegar ao cliente até alguém lembrar
-      // de bani-lo. Aqui o default é não aparecer.
-      const comCampoNovo = { ...cru, internal_risk_score: 0.97, owner_user_id: "abc" } as LeadContext;
-      const json = JSON.stringify(projetarContexto(comCampoNovo));
+    it("new field in context does NOT pass by default — allowlist fails closed", () => {
+
+
+      const withFieldNew = { ...raw, internal_risk_score: 0.97, owner_user_id: "abc" } as LeadContext;
+      const json = JSON.stringify(projetarContexto(withFieldNew));
       expect(json).not.toContain("internal_risk_score");
       expect(json).not.toContain("owner_user_id");
     });
   });
 
-  describe("tradução de erro cru", () => {
-    it("o erro MEDIDO em produção vira consequência que a pessoa entende", () => {
-      const traduzido = traduzirErroCru("unsafe_url:https_required");
-      expect(traduzido).toContain("the address set for this integration doesn't use a secure connection");
-      expect(traduzido).not.toContain("unsafe_url");
+  describe("raw error translation", () => {
+    it("the error MEASURED in production becomes a consequence that the person understands", () => {
+      const translated = traduzirErroCru("unsafe_url:https_required");
+      expect(translated).toContain("the address set for this integration doesn't use a secure connection");
+      expect(translated).not.toContain("unsafe_url");
     });
 
-    it("erro desconhecido COM vocabulário interno falha fechado", () => {
-      // O pior momento para deixar passar é justamente aquele em que não se
-      // sabe o que o texto revela.
+    it("unknown error COM internal vocabulary failed closed", () => {
+
+
       const t = traduzirErroCru("pg_error: relation crm_lead_activities does not exist");
       expect(detectarVazamentoInterno(t).achou).toBe(false);
     });
 
-    it("texto limpo passa INTACTO — a projeção não pode empobrecer o que já estava bom", () => {
+    it("clean text passes INTACT — projection cannot impoverish what was already good", () => {
       const limpo = "não encontrei nenhuma consulta marcada para esta semana";
       expect(traduzirErroCru(limpo)).toBe(limpo);
     });
   });
 
-  describe("retorno de ferramenta", () => {
-    it("chaves de identificador somem com o valor junto", () => {
+  describe("tool return", () => {
+    it("identifier keys disappear with the value together", () => {
       const projetado = projetarRetornoDeTool({
         ok: true,
         results: [{ chunk_id: "abc-123", knowledge_source_id: "def-456", content: "texto", similarity: 0.9 }],
@@ -190,23 +190,23 @@ describe("projeção — o que o Conversador pode ver", () => {
       expect(json).toContain("texto");
     });
 
-    it("o CONTEÚDO da base de conhecimento sobrevive intacto, mesmo falando 'webhook'", () => {
-      const trecho = "Para integrar, configure o webhook no painel e informe a URL de callback.";
-      const p = projetarRetornoDeTool({ ok: true, results: [{ content: trecho, similarity: 0.9 }] }) as {
+    it("the CONTENT of the knowledge base survives intact, even using 'webhook'", () => {
+      const excerpt = "Para integrar, configure o webhook no painel e informe a URL de callback.";
+      const p = projetarRetornoDeTool({ ok: true, results: [{ content: excerpt, similarity: 0.9 }] }) as {
         results: Array<{ content: string }>;
       };
-      expect(p.results[0]!.content).toBe(trecho);
+      expect(p.results[0]!.content).toBe(excerpt);
     });
 
-    it("mas o campo de ERRO continua sendo traduzido — a restrição não desarmou a defesa", () => {
+    it("but the ERROR field continues to be translated — the restriction did not disarm the defense", () => {
       const p = projetarRetornoDeTool({ execucoes: [{ erro: "unsafe_url:https_required" }] }) as {
         execucoes: Array<{ erro: string }>;
       };
       expect(p.execucoes[0]!.erro).toContain("the address set for this integration doesn't use a secure connection");
     });
 
-    it("a estrutura ok/error sobrevive — é por ela que o runtime ensina o modelo", () => {
-      // Removê-la cegaria o loop de correção que esta base usa em toda tool.
+    it("the ok/error structure survives — it is through this that the runtime teaches the model", () => {
+
       const p = projetarRetornoDeTool({ ok: false, error: { code: "no_knowledge_base", message: "siga sem ela." } }) as {
         ok: boolean;
         error: { message: string };
@@ -216,30 +216,30 @@ describe("projeção — o que o Conversador pode ver", () => {
     });
   });
 
-  describe("contra os turnos REAIS que vazaram (evidence/)", () => {
-    it("o payload que produziu 'unsafe_url:https_required' sai limpo depois da projeção", () => {
-      const turno = carregarTurno("operador__7-automacoes-e-falhas.json");
-      // Primeiro: a evidência é o que eu penso que é. Sem este controle, um
-      // arquivo trocado faria o caso passar sem medir nada.
-      const cruJson = JSON.stringify(resultadosDeFerramenta(turno));
-      expect(cruJson, "controle: o payload real deve conter o erro cru").toContain("unsafe_url:https_required");
+  describe("against the REAL shifts that were leaked (evidence/)", () => {
+    it("the payload that produced 'unsafe_url:https_required' comes out clean after projection", () => {
+      const shift = loadShift("operador__7-automacoes-e-falhas.json");
 
-      const projetadoJson = JSON.stringify(projetarRetornoDeTool(resultadosDeFerramenta(turno)));
+
+      const rawJson = JSON.stringify(resultsOfTool(shift));
+      expect(rawJson, "controle: o payload real deve conter o erro cru").toContain("unsafe_url:https_required");
+
+      const projetadoJson = JSON.stringify(projetarRetornoDeTool(resultsOfTool(shift)));
       expect(projetadoJson).not.toContain("unsafe_url");
       expect(projetadoJson).not.toContain("https_required");
       expect(projetadoJson).toContain("the address set for this integration doesn't use a secure connection");
     });
 
-    it("os UUIDs que o mesmo turno trazia não sobrevivem", () => {
-      const turno = carregarTurno("operador__7-automacoes-e-falhas.json");
-      expect(JSON.stringify(resultadosDeFerramenta(turno)), "controle").toMatch(RE_UUID);
-      expect(JSON.stringify(projetarRetornoDeTool(resultadosDeFerramenta(turno)))).not.toMatch(RE_UUID);
+    it("the UUIDs that the same shift carried do not survive", () => {
+      const shift = loadShift("operador__7-automacoes-e-falhas.json");
+      expect(JSON.stringify(resultsOfTool(shift)), "controle").toMatch(RE_UUID);
+      expect(JSON.stringify(projetarRetornoDeTool(resultsOfTool(shift)))).not.toMatch(RE_UUID);
     });
 
-    it("o turno que despejou UUID de usuário na tela do cliente sai sem nenhum", () => {
-      const turno = carregarTurno("operador__9-quem-pode-mexer.json");
-      expect(JSON.stringify(resultadosDeFerramenta(turno)), "controle").toMatch(RE_UUID);
-      expect(JSON.stringify(projetarRetornoDeTool(resultadosDeFerramenta(turno)))).not.toMatch(RE_UUID);
+    it("the shift that dumped user UUID on the client's screen exits with none", () => {
+      const shift = loadShift("operador__9-quem-pode-mexer.json");
+      expect(JSON.stringify(resultsOfTool(shift)), "controle").toMatch(RE_UUID);
+      expect(JSON.stringify(projetarRetornoDeTool(resultsOfTool(shift)))).not.toMatch(RE_UUID);
     });
   });
 });

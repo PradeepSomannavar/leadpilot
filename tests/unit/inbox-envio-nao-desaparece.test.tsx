@@ -40,8 +40,8 @@ function setup() {
 
 afterEach(() => post.mockReset());
 
-describe("envio no inbox", () => {
-  it("mostra a resposta na página recente e substitui o provisório sem duplicar o evento do Realtime", async () => {
+describe("send to inbox", () => {
+  it("shows the response on the recent page and replaces the interim without duplicating the Realtime event", async () => {
     let finish!: (value: { data: Message }) => void;
     post.mockReturnValue(
       new Promise((resolve) => {
@@ -56,7 +56,7 @@ describe("envio no inbox", () => {
     expect(pages()[1]!.data.map((m) => m.id)).toEqual(["old"]);
 
     const real = message("server-id", "Reply");
-    // O canal pode entregar a linha real antes da resposta HTTP.
+
     qc.setQueryData<InfiniteData<Page>>(["messages", conversationId], (old) => ({
       ...old!,
       pages: [{ ...old!.pages[0]!, data: [...old!.pages[0]!.data, real] }, old!.pages[1]!],
@@ -70,10 +70,10 @@ describe("envio no inbox", () => {
     ).toEqual(["recent", "server-id", "old"]);
   });
 
-  it("remove somente o provisório quando a API falha e preserva o histórico", async () => {
+  it("only removes the interim when the API fails and preserves the history", async () => {
     let fail!: (error: Error) => void;
     post.mockReturnValue(
-      new Promise((_resolve, reject) => {
+      new Promise((resolveLocal, reject) => {
         fail = reject;
       }),
     );

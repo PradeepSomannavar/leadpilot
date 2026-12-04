@@ -39,81 +39,81 @@ vi.mock("@/components/shell/VersionFooter", () => ({
   VersionFooter: () => null,
 }));
 
-function comoPapel(role: ActiveOrg["role"]) {
+function howRole(role: ActiveOrg["role"]) {
   authRef.user = { is_platform_admin: false };
   authRef.activeOrg = { orgId: "org-1", name: "Org", role };
 }
 
-function linhaDaLogo(): Element | null {
+function rowOfLogo(): Element | null {
   return document.querySelector(".h-14");
 }
 
-function rodape(): Element | null {
+function footer(): Element | null {
   return document.querySelector(".border-t");
 }
 
 afterEach(cleanup);
 
-describe("Sidebar — controle de recolher no alto (#2722)", () => {
-  it("aberta: o botão vive na linha da logo, e o rodapé não o contém", () => {
-    comoPapel("admin");
+describe("Sidebar — top collapse control (#2722)", () => {
+  it("open: the button lives in the logo row, and the footer does not contain it", () => {
+    howRole("admin");
     render(<Sidebar collapsed={false} />);
-    const botao = screen.getByRole("button", { name: "Collapse sidebar" });
-    expect(linhaDaLogo()?.contains(botao)).toBe(true);
-    expect(rodape()?.contains(botao)).toBe(false);
+    const button = screen.getByRole("button", { name: "Collapse sidebar" });
+    expect(rowOfLogo()?.contains(button)).toBe(true);
+    expect(footer()?.contains(button)).toBe(false);
   });
 
-  it("aberta: clicar grava a preferência com o estado atual (false)", async () => {
-    comoPapel("admin");
+  it("open: clicking saves the preference with the current state (false)", async () => {
+    howRole("admin");
     const user = userEvent.setup();
     render(<Sidebar collapsed={false} />);
     await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
     expect(vi.mocked(toggleSidebar)).toHaveBeenCalledWith(false);
   });
 
-  it("recolhida: o «» existe fora da linha da logo, antes do menu", () => {
-    comoPapel("admin");
+  it("collapsed: the «» exists outside the logo line, before the menu", () => {
+    howRole("admin");
     render(<Sidebar collapsed={true} />);
-    const botao = screen.getByRole("button", { name: "Expand sidebar" });
-    expect(linhaDaLogo()?.contains(botao)).toBe(false);
-    expect(rodape()?.contains(botao)).toBe(false);
-    // Antes do menu, não depois: o controle é o primeiro thing do alto.
+    const button = screen.getByRole("button", { name: "Expand sidebar" });
+    expect(rowOfLogo()?.contains(button)).toBe(false);
+    expect(footer()?.contains(button)).toBe(false);
+
     const menu = document.querySelector("nav")!;
     expect(
-      menu.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_PRECEDING,
+      menu.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_PRECEDING,
     ).toBeTruthy();
   });
 });
 
-describe("Sidebar — a marca não disputa a barra com o botão (#2722 / review #2723)", () => {
-  it("aberta: o botão é só o ícone, mas mantém aria-label e ganha title", () => {
-    comoPapel("admin");
+describe("Sidebar — the brand does not compete for the bar with the button (#2722 / review #2723)", () => {
+  it("open: the button is just the icon, but it keeps the aria-label and gains title", () => {
+    howRole("admin");
     render(<Sidebar collapsed={false} />);
-    const botao = screen.getByRole("button", { name: "Collapse sidebar" });
-    // O rótulo deixa de ser texto visível: no review ele custava ~54px de uma
-    // linha com ~207px úteis, e uma logo-palavra 5:1 (140px) já estourava.
+    const button = screen.getByRole("button", { name: "Collapse sidebar" });
+
+
     expect(screen.queryByText("Collapse")).toBeNull();
-    // Acessibilidade intacta: mesmo nome para leitor de tela, tooltip no hover.
-    expect(botao.getAttribute("aria-label")).toBe("Collapse sidebar");
-    expect(botao).toHaveAttribute("title", "Collapse sidebar");
+
+    expect(button.getAttribute("aria-label")).toBe("Collapse sidebar");
+    expect(button).toHaveAttribute("title", "Collapse sidebar");
   });
 
-  it("recolhida: o tooltip diz o que o clique faz — Expandir, não Recolher", () => {
-    comoPapel("admin");
+  it("collapsed: the tooltip tells what the click does — Expand, not Collapse", () => {
+    howRole("admin");
     render(<Sidebar collapsed={true} />);
-    const botao = screen.getByRole("button", { name: "Expand sidebar" });
-    expect(botao).toHaveAttribute("title", "Expand sidebar");
+    const button = screen.getByRole("button", { name: "Expand sidebar" });
+    expect(button).toHaveAttribute("title", "Expand sidebar");
   });
 
-  it("aberta: o wrapper do botão é shrink-0, para não ser o primeiro espremido", () => {
-    comoPapel("admin");
+  it("open: the button wrapper is shrink-0, so as not to be the first squeezed", () => {
+    howRole("admin");
     render(<Sidebar collapsed={false} />);
-    const botao = screen.getByRole("button", { name: "Collapse sidebar" });
-    // O botão é o CONTROLE — se ele encolher, some o que o usuário clica.
-    expect(botao.parentElement?.className).toContain("shrink-0");
+    const button = screen.getByRole("button", { name: "Collapse sidebar" });
+
+    expect(button.parentElement?.className).toContain("shrink-0");
   });
 
-  it("com marca própria: a imagem tem teto que encolhe, e o wrapper é min-w-0", () => {
+  it("with private label: the image has a shrinking roof, and the wrapper is min-w-0", () => {
     authRef.user = { is_platform_admin: false };
     authRef.activeOrg = {
       orgId: "org-1",
@@ -123,15 +123,15 @@ describe("Sidebar — a marca não disputa a barra com o botão (#2722 / review 
     };
     render(<Sidebar collapsed={false} />);
     const img = document.querySelector("img")!;
-    // O review provou a pegadinha: `max-w-full` + `max-w-[10rem]` disputam a
-    // MESMA propriedade e só um vale. O teto tem de ser um único `min()`.
+
+
     expect(img.className).toContain("max-w-[min(10rem,100%)]");
     expect(img.className).not.toContain("max-w-[10rem]");
-    // `min-w-0` porque item de flex não encolhe abaixo do `min-width: auto`.
+
     expect(img.parentElement?.className).toContain("min-w-0");
   });
 
-  it("sem logo: o nome longo trunca, com o nome completo no title", () => {
+  it("without logo: the long name truncates, with the full name in the title", () => {
     authRef.user = { is_platform_admin: false };
     authRef.activeOrg = {
       orgId: "org-1",
@@ -146,13 +146,13 @@ describe("Sidebar — a marca não disputa a barra com o botão (#2722 / review 
         <Sidebar collapsed={false} />
       </MarcaDaInstalacaoProvider>,
     );
-    // Medido no review: 3 linhas (72px) dentro de uma linha de 56px.
-    const nome = screen.getByText("Clínica Odontológica Sorriso Feliz");
-    expect(nome.className).toContain("truncate");
-    expect(nome).toHaveAttribute("title", "Clínica Odontológica Sorriso Feliz");
+
+    const name = screen.getByText("Clínica Odontológica Sorriso Feliz");
+    expect(name.className).toContain("truncate");
+    expect(name).toHaveAttribute("title", "Clínica Odontológica Sorriso Feliz");
   });
 
-  it("só com a arte do escuro: o nome do tema claro também trunca (é bloco)", () => {
+  it("only with dark art: light theme name also truncates (it's block)", () => {
     authRef.user = { is_platform_admin: false };
     authRef.activeOrg = {
       orgId: "org-1",
@@ -171,8 +171,8 @@ describe("Sidebar — a marca não disputa a barra com o botão (#2722 / review 
         <Sidebar collapsed={false} />
       </MarcaDaInstalacaoProvider>,
     );
-    const nome = screen.getByText("Clínica Odontológica Sorriso Feliz");
-    expect(nome.className).toContain("truncate");
-    expect(nome.className.split(/\s+/)).toContain("block");
+    const name = screen.getByText("Clínica Odontológica Sorriso Feliz");
+    expect(name.className).toContain("truncate");
+    expect(name.className.split(/\s+/)).toContain("block");
   });
 });

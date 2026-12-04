@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { buscarComRelaxamento, ordenarPorRelevancia, pontuar, tokenizar } from "@/lib/catalogo/busca";
 
-const CATALOGO = [
+const CATALOG = [
   { codigo: "IP15-128-PRE", nome: "iPhone 15 128GB Preto", marca: "Apple", categoria: "Mobile" },
   { codigo: "IP15P-256-TIT", nome: "iPhone 15 Pro 256GB Titânio", marca: "Apple", categoria: "Mobile" },
   { codigo: "IP15PM-256-TIT", nome: "iPhone 15 Pro Max 256GB Titânio", marca: "Apple", categoria: "Mobile" },
@@ -13,144 +13,144 @@ const CATALOGO = [
   { codigo: "FONE-A54", nome: "Fone Bluetooth A54", marca: "Genérico", categoria: "Fone" },
 ];
 
-const nomes = (consulta: string): string[] =>
-  ordenarPorRelevancia(CATALOGO, consulta).map((a) => a.produto.nome);
+const names = (query: string): string[] =>
+  ordenarPorRelevancia(CATALOG, query).map((a) => a.produto.nome);
 
-describe("a capacidade que o cliente disse ELIMINA quem não a tem", () => {
-  it("quem pede 128 NÃO vê o 256 — nem em segundo lugar", () => {
-    // O caso que justifica a busca inteira. Se este falhar, o agente pode
-    // responder o preço do 256GB para quem perguntou do 128GB.
-    const r = nomes("iphone 15 128");
+describe("the ability that the client said ELIMINATES those who don't have it", () => {
+  it("whoever asks for 128 DOES NOT see 256 — not even in second place", () => {
+
+
+    const r = names("iphone 15 128");
 
     expect(r).toEqual(["iPhone 15 128GB Preto"]);
     expect(r.join(" ")).not.toContain("256");
   });
 
-  it("quem pede 256 não vê o 128", () => {
-    const r = nomes("iphone 15 pro 256");
+  it("whoever asks for 256 doesn't see 128", () => {
+    const r = names("iphone 15 pro 256");
 
     expect(r).toContain("iPhone 15 Pro 256GB Titânio");
     expect(r.join(" ")).not.toContain("128");
   });
 
-  it("o número casa a unidade colada, mas NÃO um número que só começa igual", () => {
+  it("the number matches the pasted unit, but NOT a number that only starts the same", () => {
     expect(pontuar({ nome: "iPhone 15 128GB", codigo: "X" }, tokenizar("128"))).not.toBeNull();
     expect(pontuar({ nome: "Perfume 153ml", codigo: "X" }, tokenizar("15"))).toBeNull();
     expect(pontuar({ nome: "Memória 1256GB", codigo: "X" }, tokenizar("256"))).toBeNull();
   });
 });
 
-describe("a palavra é difusa — o cliente erra a digitação", () => {
-  it('"ifone" acha os iPhones', () => {
-    const r = nomes("ifone 15");
+describe("the word is fuzzy — the customer makes a typo", () => {
+  it('"ifone" finds iPhones', () => {
+    const r = names("ifone 15");
 
     expect(r.length).toBeGreaterThan(0);
     expect(r.every((n) => n.startsWith("iPhone"))).toBe(true);
   });
 
-  it('"ifone" prefere o iPhone ao Fone — a nota é a QUALIDADE do casamento', () => {
-    const achados = ordenarPorRelevancia(CATALOGO, "ifone");
+  it('"ifone" prefers the iPhone to the Fone — the score is the QUALITY of the marriage', () => {
+    const achados = ordenarPorRelevancia(CATALOG, "ifone");
 
     expect(achados[0]?.produto.nome).toContain("iPhone");
-    const fone = achados.find((a) => a.produto.nome.startsWith("Fone"));
+    const phone = achados.find((a) => a.produto.nome.startsWith("Fone"));
     const iphone = achados.find((a) => a.produto.nome.startsWith("iPhone"));
-    if (fone && iphone) expect(iphone.nota).toBeGreaterThan(fone.nota);
+    if (phone && iphone) expect(iphone.nota).toBeGreaterThan(phone.nota);
   });
 
-  it('"macbook ar" acha o MacBook Air, e só ele', () => {
-    expect(nomes("macbook ar")).toEqual(["MacBook Air M3 256GB"]);
+  it('"macbook air" finds the MacBook Air, and only it', () => {
+    expect(names("macbook ar")).toEqual(["MacBook Air M3 256GB"]);
   });
 
-  it("acha por marca e por categoria, não só pelo nome", () => {
-    // O cliente diz "perfume", e a palavra não está no nome de nenhum produto —
-    // está na categoria. Sem isso, "perfume 212" não acharia nada.
-    expect(nomes("perfume 212")).toEqual(["212 Sexy Men 100ml", "212 VIP Men 100ml"]);
+  it("find by brand and category, not just by name", () => {
+
+
+    expect(names("perfume 212")).toEqual(["212 Sexy Men 100ml", "212 VIP Men 100ml"]);
   });
 
-  it("acha pelo código interno, que é como a loja pergunta", () => {
-    expect(nomes("IP15P-256-TIT")).toContain("iPhone 15 Pro 256GB Titânio");
+  it("find it through the internal code, which is how the store asks", () => {
+    expect(names("IP15P-256-TIT")).toContain("iPhone 15 Pro 256GB Titânio");
   });
 });
 
-describe("o número que NÃO é atributo não pode zerar a busca", () => {
-  it('"quero 2 iphone 15" acha o iPhone 15 — o "2" é quantidade, não capacidade', () => {
-    expect(nomes("quero 2 iphone 15")).toContain("iPhone 15 128GB Preto");
+describe("the number that is NOT an attribute cannot reset the search", () => {
+  it('"I want 2 iPhone 15s" finds the iPhone 15 — the "2" is quantity, not capacity', () => {
+    expect(names("quero 2 iphone 15")).toContain("iPhone 15 128GB Preto");
   });
 
-  it('"tenho 3000 pra gastar num iphone" não zera por causa do orçamento', () => {
-    const r = nomes("tenho 3000 pra gastar num iphone");
+  it('"I have 3000 to spend on an iPhone" doesn\'t reset because of the budget', () => {
+    const r = names("tenho 3000 pra gastar num iphone");
     expect(r.length).toBeGreaterThan(0);
     expect(r.every((n) => n.startsWith("iPhone"))).toBe(true);
   });
 
-  it("⚠️ o número que EXISTE no catálogo continua eliminando, e devolve VAZIO", () => {
-    // "512" está no catálogo (no MacBook), então é vocabulário de atributo:
-    // quem pede um iPhone de 512 recebe vazio, que é a resposta certa.
-    const comMacBook = [...CATALOGO, { codigo: "MBP-512", nome: "MacBook Pro 512GB", marca: "Apple", categoria: "Notebook" }];
-    expect(ordenarPorRelevancia(comMacBook, "iphone 15 512")).toEqual([]);
+  it("⚠️ the number that EXISTS in the catalog continues to be deleted, and returns EMPTY", () => {
+
+
+    const withMacBook = [...CATALOG, { codigo: "MBP-512", nome: "MacBook Pro 512GB", marca: "Apple", categoria: "Notebook" }];
+    expect(ordenarPorRelevancia(withMacBook, "iphone 15 512")).toEqual([]);
   });
 
-  it("⚠️ NA LOJA QUE NÃO TEM 512 EM LUGAR NENHUM, o achado vem MARCADO como relaxado", () => {
-    const r = buscarComRelaxamento(CATALOGO, "iphone 15 pro 512");
+  it("⚠️ IN THE STORE THAT DOESN'T HAVE 512 ANYWHERE, the find is MARKED as relaxed", () => {
+    const r = buscarComRelaxamento(CATALOG, "iphone 15 pro 512");
     expect(r.ignorados).toEqual(["512"]);
     expect(r.achados.length).toBeGreaterThan(0);
   });
 
-  it("a busca que acha SEM relaxar não marca nada (controle positivo)", () => {
-    // Sem este caso, "marca sempre" satisfaria o anterior — e aí o agente
-    // pediria confirmação de tudo, que é ruído até virar ignorado.
-    const r = buscarComRelaxamento(CATALOGO, "iphone 15 128");
+  it("the search that finds WITHOUT relaxing does not score anything (positive control)", () => {
+
+
+    const r = buscarComRelaxamento(CATALOG, "iphone 15 128");
     expect(r.ignorados).toEqual([]);
     expect(r.achados.map((a) => a.produto.nome)).toEqual(["iPhone 15 128GB Preto"]);
   });
 
-  it('"quero 2 iphone 15" vem marcado: o "2" foi ignorado', () => {
-    const r = buscarComRelaxamento(CATALOGO, "quero 2 iphone 15");
+  it('"I want 2 iPhone 15" is marked: the "2" was ignored', () => {
+    const r = buscarComRelaxamento(CATALOG, "quero 2 iphone 15");
     expect(r.ignorados).toEqual(["2"]);
     expect(r.achados.length).toBeGreaterThan(0);
   });
 
-  it("consulta que vira só quantidade não devolve o catálogo inteiro", () => {
-    // Descartar todos os números pode esvaziar a consulta. Devolver tudo seria
-    // pior que devolver nada: o agente listaria 50 produtos para quem disse "2".
-    expect(nomes("quero 2")).toEqual([]);
+  it("query that only turns on quantity does not return the entire catalog", () => {
+
+
+    expect(names("quero 2")).toEqual([]);
   });
 });
 
-describe("o que a busca recusa — e recusar é a função", () => {
-  it("produto que não existe devolve NADA, não o parecido", () => {
-    // Devolver "o mais próximo" aqui seria o pior desfecho: o agente
-    // responderia preço de geladeira com o valor de um iPhone.
-    expect(nomes("geladeira brastemp")).toEqual([]);
+describe("what the search refuses — and refusing is the function", () => {
+  it("product that does not exist returns NOTHING, not similar", () => {
+
+
+    expect(names("geladeira brastemp")).toEqual([]);
   });
 
-  it('"1 million" não aparece para quem pediu 212', () => {
-    // O controle do filtro numérico: os três são perfume de 100ml, e só o
-    // número separa.
-    const r = nomes("perfume 212 masculino");
+  it('"1 million" does not appear for those who requested 212', () => {
+
+
+    const r = names("perfume 212 masculino");
 
     expect(r.join(" ")).not.toContain("1 Million");
   });
 
-  it("consulta vazia ou só de ruído não devolve o catálogo inteiro", () => {
-    expect(nomes("")).toEqual([]);
-    expect(nomes("de do com para")).toEqual([]);
+  it("Empty or noise-only query does not return the entire catalog", () => {
+    expect(names("")).toEqual([]);
+    expect(names("de do com para")).toEqual([]);
   });
 });
 
-describe("o empate é PRESERVADO — quem escolhe é a pessoa", () => {
-  it('"iphone 15 pro 256" devolve o Pro e o Pro Max, os dois', () => {
-    // A ambiguidade é real: os dois casam tudo que foi dito. Esconder um seria
-    // o modelo escolhendo por conta própria entre dois preços diferentes.
-    const achados = ordenarPorRelevancia(CATALOGO, "iphone 15 pro 256");
+describe("the tie is PRESERVED — the person who chooses is", () => {
+  it('"iphone 15 pro 256" returns the Pro and Pro Max, both', () => {
+
+
+    const achados = ordenarPorRelevancia(CATALOG, "iphone 15 pro 256");
 
     expect(achados).toHaveLength(2);
     expect(achados[0]?.nota).toBe(achados[1]?.nota);
   });
 
-  it('"iphone 15 pro max 256" desempata para o Pro Max', () => {
-    // O controle do caso acima: com mais uma palavra, a ambiguidade some. Se
-    // este falhasse, o empate anterior seria incapacidade e não fidelidade.
-    expect(nomes("iphone 15 pro max 256")[0]).toBe("iPhone 15 Pro Max 256GB Titânio");
+  it('"iphone 15 pro max 256" breaks the tie for the Pro Max', () => {
+
+
+    expect(names("iphone 15 pro max 256")[0]).toBe("iPhone 15 Pro Max 256GB Titânio");
   });
 });

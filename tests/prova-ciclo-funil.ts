@@ -18,12 +18,12 @@ const creds = JSON.parse(fs.readFileSync(".e2e-creds.json", "utf8")) as {
 
 const APP = "http://localhost:3000";
 const ORG = "6e567068-fd1c-4f94-ae1f-40e0334be190";
-const CLINICA = "35bf4ac9-c5e0-4f7d-846a-99b1bcc92d69";
-/** O passo que hoje não tem destino — é o que a tela vai passar a mapear. */
-const PASSO = "qualified" as const;
-const ROTULO = "Qualified";
+const CLINIC = "35bf4ac9-c5e0-4f7d-846a-99b1bcc92d69";
 
-interface Etapa {
+const STEP = "qualified" as const;
+const LABEL = "Qualified";
+
+interface Stage {
   id: string;
   name: string;
   is_won: boolean;
@@ -31,34 +31,34 @@ interface Etapa {
   agent_stage_hint: string | null;
 }
 
-async function etapas(): Promise<Etapa[]> {
+async function stages(): Promise<Stage[]> {
   const { data } = await admin
     .from("crm_stages")
     .select("id, name, is_won, is_lost, agent_stage_hint")
-    .eq("pipeline_id", CLINICA)
+    .eq("pipeline_id", CLINIC)
     .order("position");
-  return (data ?? []) as Etapa[];
+  return (data ?? []) as Stage[];
 }
 
-async function contagens(): Promise<Record<string, number>> {
-  const conta = async (tabela: string) => {
+async function counts(): Promise<Record<string, number>> {
+  const account = async (table: string) => {
     const { count } = await admin
-      .from(tabela)
+      .from(table)
       .select("id", { count: "exact", head: true })
       .eq("organization_id", ORG);
     return count ?? -1;
   };
   return {
-    contacts: await conta("contacts"),
-    crm_leads: await conta("crm_leads"),
-    crm_lead_activities: await conta("crm_lead_activities"),
+    contacts: await account("contacts"),
+    crm_leads: await account("crm_leads"),
+    crm_lead_activities: await account("crm_lead_activities"),
   };
 }
 
-/** O mapa como a tela o mostra: passo → nome da etapa. */
-function mapaLegivel(lista: Etapa[]): Record<string, string> {
+
+function mapReadable(list: Stage[]): Record<string, string> {
   return Object.fromEntries(
-    lista.filter((e) => e.agent_stage_hint).map((e) => [e.agent_stage_hint!, e.name]),
+    list.filter((e) => e.agent_stage_hint).map((e) => [e.agent_stage_hint!, e.name]),
   );
 }
 
@@ -70,81 +70,81 @@ async function login(page: Page): Promise<void> {
   await page.waitForURL(/\/app\//);
 }
 
-async function escolherNaTela(page: Page, nomeDaEtapa: string): Promise<void> {
+async function chooseInScreen(page: Page, nameOfStage: string): Promise<void> {
   await page.goto(`${APP}/app/settings/tenant/pipelines`);
-  const cabecalhoDoFunil = page.getByTestId(`abrir-funil-${CLINICA}`);
-  if ((await cabecalhoDoFunil.getAttribute("aria-expanded")) === "false") {
-    await cabecalhoDoFunil.click();
+  const headerPipeline = page.getByTestId(`abrir-funil-${CLINIC}`);
+  if ((await headerPipeline.getAttribute("aria-expanded")) === "false") {
+    await headerPipeline.click();
   }
-  const secao = page.locator(`[data-testid="mapeamento-${CLINICA}"]`);
-  await secao.locator(`[data-testid="etapa-${PASSO}"]`).waitFor({ state: "visible" });
-  await secao.locator(`[data-testid="etapa-${PASSO}"]`).click();
-  await page.getByRole("option", { name: nomeDaEtapa, exact: true }).click();
-  await secao.locator('[data-testid="salvar-mapeamento"]').click();
+  const section = page.locator(`[data-testid="mapeamento-${CLINIC}"]`);
+  await section.locator(`[data-testid="etapa-${STEP}"]`).waitFor({ state: "visible" });
+  await section.locator(`[data-testid="etapa-${STEP}"]`).click();
+  await page.getByRole("option", { name: nameOfStage, exact: true }).click();
+  await section.locator('[data-testid="salvar-mapeamento"]').click();
   await page.getByText("Choices saved.").waitFor({ state: "visible", timeout: 15_000 });
 }
 
 async function main(): Promise<void> {
-  const antes = await etapas();
-  const contagensAntes = await contagens();
-  const alvo = antes.find((e) => !e.agent_stage_hint && !e.is_won && !e.is_lost);
-  if (!alvo) throw new Error("o funil não tem etapa livre — a prova precisa de uma");
-  if (antes.some((e) => e.agent_stage_hint === PASSO)) {
-    throw new Error(`«${ROTULO}» já tem etapa; a prova depende de partir de "não mover"`);
+  const before = await stages();
+  const countsBefore = await counts();
+  const target = before.find((e) => !e.agent_stage_hint && !e.is_won && !e.is_lost);
+  if (!target) throw new Error("o funil não tem etapa livre — a prova precisa de uma");
+  if (before.some((e) => e.agent_stage_hint === STEP)) {
+    throw new Error(`«${LABEL}» já tem etapa; a prova depende de partir de "não mover"`);
   }
-  console.info("MAPA ANTES:", mapaLegivel(antes));
-  console.info(`ETAPA ESCOLHIDA NA TELA: «${alvo.name}» para o passo «${ROTULO}»`);
+  console.info("MAPA ANTES:", mapReadable(before));
+  console.info(`ETAPA ESCOLHIDA NA TELA: «${target.name}» para o passo «${LABEL}»`);
 
   const contactId = randomUUID();
   await admin
     .from("contacts")
     .insert({ id: contactId, organization_id: ORG, name: "prova ciclo funil" });
   const leadId = randomUUID();
-  const primeiro = antes[0]!;
+  const first = before[0]!;
   await admin.from("crm_leads").insert({
     id: leadId,
     organization_id: ORG,
-    pipeline_id: CLINICA,
-    stage_id: primeiro.id,
+    pipeline_id: CLINIC,
+    stage_id: first.id,
     contact_id: contactId,
     title: "prova ciclo funil",
     position_in_stage: 1,
   });
 
-  // `leadId` do engine = contact_id do CRM (o funil do agente é por contato).
-  const ponte = () =>
+
+  const bridge = () =>
     mirrorLeadStageToCrm({} as never, { supabase: admin }, {
       tenantId: ORG,
       leadId: contactId,
-      toStage: PASSO,
+      toStage: STEP,
     });
-  const ondeEsta = async (lista: Etapa[]) => {
+  const whereIs = async (list: Stage[]) => {
     const { data } = await admin.from("crm_leads").select("stage_id").eq("id", leadId).maybeSingle();
-    return lista.find((e) => e.id === (data as { stage_id: string }).stage_id)!;
+    return list.find((e) => e.id === (data as { stage_id: string }).stage_id)!;
   };
 
-  const controle = await ponte();
-  const posControle = await ondeEsta(antes);
-  console.info(`\nCONTROLE (antes de qualquer clique): ${JSON.stringify(controle)}`);
-  console.info(`CARD: continua em «${posControle.name}»`);
+  const control = await bridge();
+  const postControl = await whereIs(before);
+  console.info(`\nCONTROLE (antes de qualquer clique): ${JSON.stringify(control)}`);
+  console.info(`CARD: continua em «${postControl.name}»`);
 
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await login(page);
-  await escolherNaTela(page, alvo.name);
+  await chooseInScreen(page, target.name);
   await page.screenshot({ path: "evidence/ciclo-funil-tela.png", fullPage: true });
 
-  const depoisDoClique = await etapas();
-  const gravada = depoisDoClique.find((e) => e.agent_stage_hint === PASSO);
+  const afterDoClick = await stages();
+  const recorded = afterDoClick.find((e) => e.agent_stage_hint === STEP);
   console.info(
-    `\nBANCO DEPOIS DO CLIQUE: «${ROTULO}» → ${gravada ? `«${gravada.name}»` : "nenhuma etapa"}`,
+    `\nBANCO DEPOIS DO CLIQUE: «${LABEL}» → ${recorded ? `«${recorded.name}»` : "nenhuma etapa"}`,
   );
-  if (gravada?.id !== alvo.id) throw new Error("a tela não gravou a etapa escolhida");
+  if (recorded?.id !== target.id) throw new Error("a tela não gravou a etapa escolhida");
 
-  const r = await ponte();
-  const onde = await ondeEsta(depoisDoClique);
-  console.info(`PONTE (mirrorLeadStageToCrm, passo "${PASSO}"): ${JSON.stringify(r)}`);
-  console.info(`CARD: «${primeiro.name}» → «${onde.name}»`);
+  const r = await bridge();
+  const where = await whereIs(afterDoClick);
+  console.info(`PONTE (mirrorLeadStageToCrm, passo "${STEP}"): ${JSON.stringify(r)}`);
+  console.info(`CARD: «${first.name}» → «${where.name}»`);
   const { data: ativ } = await admin
     .from("crm_lead_activities")
     .select("type, reason, actor_kind")
@@ -155,32 +155,32 @@ async function main(): Promise<void> {
     console.info(`TIMELINE: ${a.type} · ${a.reason} · ator=${a.actor_kind}`);
   }
 
-  // O controle precisa ter RECUSADO por falta de mapeamento: se ele tivesse
-  // movido, o "depois" não estaria medindo o clique.
-  const controleMudo =
-    !controle.ok && controle.reason === "not_configured" && posControle.id === primeiro.id;
-  const fechou = controleMudo && r.ok && onde.id === alvo.id;
+
+
+  const controlMudo =
+    !control.ok && control.reason === "not_configured" && postControl.id === first.id;
+  const closed = controlMudo && r.ok && where.id === target.id;
   console.info(
-    fechou
-      ? `\n✅ CICLO FECHADO: mesma chamada, mesmo card — sem a escolha na tela o agente recusou (${controle.ok ? "?" : controle.reason}); com ela o card foi para «${onde.name}», a etapa escolhida.`
-      : `\n❌ CICLO ABERTO: controle=${JSON.stringify(controle)} · card em «${onde.name}», esperado «${alvo.name}».`,
+    closed
+      ? `\n✅ CICLO FECHADO: mesma chamada, mesmo card — sem a escolha na tela o agente recusou (${control.ok ? "?" : control.reason}); com ela o card foi para «${where.name}», a etapa escolhida.`
+      : `\n❌ CICLO ABERTO: controle=${JSON.stringify(control)} · card em «${where.name}», esperado «${target.name}».`,
   );
 
-  // ---- limpeza: o tenant volta ao estado anterior, e pela PRÓPRIA TELA ----
+
   await admin.from("crm_lead_activities").delete().eq("lead_id", leadId);
   await admin.from("crm_leads").delete().eq("id", leadId);
   await admin.from("contacts").delete().eq("id", contactId);
-  await escolherNaTela(page, "Don't move the card");
+  await chooseInScreen(page, "Don't move the card");
   await browser.close();
 
-  const depois = await etapas();
-  const contagensDepois = await contagens();
-  console.info("MAPA DEPOIS DA RESTAURAÇÃO:", mapaLegivel(depois));
-  console.info("CONTAGENS antes:", contagensAntes, "depois:", contagensDepois);
-  const mapaIgual = JSON.stringify(mapaLegivel(antes)) === JSON.stringify(mapaLegivel(depois));
-  const contagemIgual = JSON.stringify(contagensAntes) === JSON.stringify(contagensDepois);
-  console.info(`ESTADO RESTAURADO: mapa ${mapaIgual ? "igual" : "DIFERENTE"} · contagens ${contagemIgual ? "iguais" : "DIFERENTES"}`);
-  if (!fechou || !mapaIgual || !contagemIgual) process.exitCode = 1;
+  const after = await stages();
+  const countsAfter = await counts();
+  console.info("MAPA DEPOIS DA RESTAURAÇÃO:", mapReadable(after));
+  console.info("CONTAGENS antes:", countsBefore, "depois:", countsAfter);
+  const mapIgual = JSON.stringify(mapReadable(before)) === JSON.stringify(mapReadable(after));
+  const countIgual = JSON.stringify(countsBefore) === JSON.stringify(countsAfter);
+  console.info(`ESTADO RESTAURADO: mapa ${mapIgual ? "igual" : "DIFERENTE"} · contagens ${countIgual ? "iguais" : "DIFERENTES"}`);
+  if (!closed || !mapIgual || !countIgual) process.exitCode = 1;
 }
 
 void main();

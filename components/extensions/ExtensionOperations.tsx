@@ -21,8 +21,7 @@ const OPERATION_STATUS: Record<
   cancelled: { label: "Canceled", variant: "neutral" },
 };
 
-/** Título do recibo. `update` para uma versão menor não é "Atualização": é troca de versão. */
-function operationTitle(operation: ExtensionOperationView, t: (texto: string) => string): string {
+function operationTitle(operation: ExtensionOperationView, t: (text: string) => string): string {
   switch (operation.kind) {
     case "catalog_admission":
       return t("Catalog admission");
@@ -41,8 +40,7 @@ function operationTitle(operation: ExtensionOperationView, t: (texto: string) =>
   }
 }
 
-function operationSubject(operation: ExtensionOperationView, t: (texto: string) => string): string {
-  // O recibo de módulo não tem editor: `name` é o nome do módulo, e `publisher` fica nulo.
+function operationSubject(operation: ExtensionOperationView, t: (textLocal: string) => string): string {
   if (operation.kind === "module_install" && operation.name) return t("Module {nome}").replace("{nome}", operation.name);
   if (!operation.publisher || !operation.name) return t("Platform operation");
   const identity = `${operation.publisher}/${operation.name}`;
@@ -61,18 +59,15 @@ export function ExtensionOperations({
   actorId,
   installBusy,
   operations,
-  ocupado,
+  ocupado: busy,
   actionsDisabled,
   onVerify,
   onCancel,
 }: {
-  /** Quem está vendo. Só o autor do pedido retoma uma preparação; qualquer responsável cancela. */
   actorId: string;
-  /** O pedido desta aba para a mesma identidade ainda está em curso: retomar dispararia um segundo download. */
   installBusy: (operation: ExtensionOperationView) => boolean;
   operations: ExtensionOperationView[];
-  /** Este alvo tem pedido desta aba em voo (ver `emVoo` na gestão). */
-  ocupado: (alvo: string) => boolean;
+  ocupado: (target: string) => boolean;
   actionsDisabled: boolean;
   onVerify: (operation: ExtensionOperationView) => Promise<void>;
   onCancel: (operation: ExtensionOperationView) => Promise<void>;
@@ -145,7 +140,7 @@ export function ExtensionOperations({
                       size="sm"
                       disabled={
                         actionsDisabled ||
-                        ocupado(`operation:${operation.id}`) ||
+                        busy(`operation:${operation.id}`) ||
                         installBusy(operation)
                       }
                       onClick={() => void onVerify(operation)}
@@ -162,7 +157,7 @@ export function ExtensionOperations({
                       data-testid={`extension-operation-cancel-${operation.id}`}
                       variant="ghost"
                       size="sm"
-                      disabled={actionsDisabled || ocupado(`cancel:${operation.id}`)}
+                      disabled={actionsDisabled || busy(`cancel:${operation.id}`)}
                       onClick={() => void onCancel(operation)}
                     >
                       <X aria-hidden />

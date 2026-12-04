@@ -14,9 +14,9 @@ function sql(script: string): string {
   ).trim();
 }
 
-const ORG_NOVA = "5eed0000-0000-4000-8000-00000000000a";
+const ORG_NEW = "5eed0000-0000-4000-8000-00000000000a";
 
-function tipos(org: string): string[] {
+function types(org: string): string[] {
   return sql(`select slug from public.calendar_event_types
                where organization_id = '${org}' order by position;`)
     .split("\n").map((s) => s.trim()).filter(Boolean);
@@ -24,49 +24,49 @@ function tipos(org: string): string[] {
 
 beforeAll(() => {
   sql(`insert into public.organizations (id, slug, legal_name, display_name)
-       values ('${ORG_NOVA}', 'agenda-seed', 'Agenda Seed', 'Agenda Seed')
+       values ('${ORG_NEW}', 'agenda-seed', 'Agenda Seed', 'Agenda Seed')
        on conflict (id) do nothing;`);
 });
 
-describe("a agenda nasce com o que marcar", () => {
-  it("organização NOVA nasce com o piso — é o trigger", () => {
-    expect(tipos(ORG_NOVA)).toEqual(["consulta", "reuniao", "atendimento"]);
+describe("the agenda is born with what to mark", () => {
+  it("NEW organization is born with the floor — it is the trigger", () => {
+    expect(types(ORG_NEW)).toEqual(["consulta", "reuniao", "atendimento"]);
   });
 
-  it("os tipos semeados são VÁLIDOS contra o CHECK de categoria", () => {
-    const validas = sql(`select count(*) from public.calendar_event_types
-                          where organization_id = '${ORG_NOVA}'
+  it("seeded types are VALID against category CHECK", () => {
+    const valid = sql(`select count(*) from public.calendar_event_types
+                          where organization_id = '${ORG_NEW}'
                             and category in ('consulta','procedimento','retorno','visita',
                                              'vistoria','reuniao','call','orcamento',
                                              'demonstracao','outro');`);
-    expect(Number(validas)).toBe(3);
+    expect(Number(valid)).toBe(3);
   });
 
-  it("TODA organização do banco tem pelo menos um tipo — é o backfill", () => {
-    // Sem o backfill, o trigger cobriria só as futuras e todo clone já instalado
-    // continuaria sem nada. Este caso mede as duas metades de uma vez.
-    const vazias = sql(`select count(*) from public.organizations o
+  it("EVERY bank organization has at least one type — it's backfill", () => {
+
+
+    const empty = sql(`select count(*) from public.organizations o
                          where not exists (
                            select 1 from public.calendar_event_types t
                             where t.organization_id = o.id
                          );`);
-    expect(Number(vazias)).toBe(0);
+    expect(Number(empty)).toBe(0);
   });
 
-  it("o que o dono EDITOU sobrevive a re-semear", () => {
+  it("what the owner EDITED survives re-seeding", () => {
     sql(`update public.calendar_event_types
             set name = 'Consulta de avaliação', duration_minutes = 50
-          where organization_id = '${ORG_NOVA}' and slug = 'consulta';`);
-    sql(`select public.fn_semear_tipos_de_agendamento('${ORG_NOVA}');`);
-    const nome = sql(`select name from public.calendar_event_types
-                       where organization_id = '${ORG_NOVA}' and slug = 'consulta';`);
-    const duracao = sql(`select duration_minutes from public.calendar_event_types
-                          where organization_id = '${ORG_NOVA}' and slug = 'consulta';`);
-    expect(nome).toBe("Consulta de avaliação");
-    expect(duracao).toBe("50");
+          where organization_id = '${ORG_NEW}' and slug = 'consulta';`);
+    sql(`select public.fn_semear_tipos_de_agendamento('${ORG_NEW}');`);
+    const name = sql(`select name from public.calendar_event_types
+                       where organization_id = '${ORG_NEW}' and slug = 'consulta';`);
+    const duration = sql(`select duration_minutes from public.calendar_event_types
+                          where organization_id = '${ORG_NEW}' and slug = 'consulta';`);
+    expect(name).toBe("Consulta de avaliação");
+    expect(duration).toBe("50");
   });
 
-  it("...e re-semear não duplica", () => {
-    expect(tipos(ORG_NOVA).length).toBe(3);
+  it("...and reseeding doesn't duplicate", () => {
+    expect(types(ORG_NEW).length).toBe(3);
   });
 });

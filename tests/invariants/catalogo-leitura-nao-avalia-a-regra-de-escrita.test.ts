@@ -20,7 +20,7 @@ function sql(script: string): string {
   ).trim();
 }
 
-function comoUsuario(userId: string, script: string): string {
+function user(userId: string, script: string): string {
   return sql(`
     set role authenticated;
     select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);
@@ -28,7 +28,7 @@ function comoUsuario(userId: string, script: string): string {
   `);
 }
 
-function noBanco(script: string): string {
+function inDatabase(script: string): string {
   return sql(`reset role;\n${script}`).split("\n").pop() ?? "";
 }
 
@@ -52,21 +52,21 @@ beforeAll(() => {
   `);
 });
 
-describe("catalog_products — a leitura não avalia a regra de escrita", () => {
-  it("o plano da contagem do catálogo não chama fn_role_at_least nem o _full", () => {
-    const plano = comoUsuario(
+describe("catalog_products — reading does not evaluate the write rule", () => {
+  it("catalog count plan does not call fn_role_at_least nor _full", () => {
+    const plan = user(
       MANAGER,
       `explain (costs off, verbose) select count(*) from public.catalog_products
         where organization_id = '${ORG}' and nome ilike '%iphone%';`,
     );
-    // Controle positivo: é mesmo o plano com a RLS (sem ele, um plano vazio passaria).
-    expect(plano).toContain("fn_user_org_ids");
-    expect(plano).not.toContain("fn_role_at_least");
-    expect(plano).not.toContain("fn_is_platform_admin_full");
+
+    expect(plan).toContain("fn_user_org_ids");
+    expect(plan).not.toContain("fn_role_at_least");
+    expect(plan).not.toContain("fn_is_platform_admin_full");
   });
 
-  it("nenhuma policy além da de leitura vale para SELECT", () => {
-    const n = noBanco(`
+  it("no policy other than reading is valid for SELECT", () => {
+    const n = inDatabase(`
       select count(*) from pg_policies
        where schemaname = 'public' and tablename = 'catalog_products'
          and cmd in ('ALL', 'SELECT') and policyname <> 'catalog_products_select';
@@ -74,29 +74,29 @@ describe("catalog_products — a leitura não avalia a regra de escrita", () => 
     expect(n).toBe("0");
   });
 
-  it("o manager CADASTRA e APAGA; o agent não apaga (o trio cobre o que o for all cobria)", () => {
-    const quantos = () =>
-      noBanco(`select count(*) from public.catalog_products where codigo = 'INV-0553';`);
+  it("the manager REGISTERS and DELETES; the agent does not erase (the trio covers what for all covered)", () => {
+    const howMany = () =>
+      inDatabase(`select count(*) from public.catalog_products where codigo = 'INV-0553';`);
 
-    comoUsuario(
+    user(
       MANAGER,
       `insert into public.catalog_products (organization_id, codigo, nome, preco_cents)
          values ('${ORG}', 'INV-0553', 'Sonda da 0553', 100) on conflict do nothing;`,
     );
-    expect(quantos()).toBe("1");
+    expect(howMany()).toBe("1");
 
-    comoUsuario(
+    user(
       AGENT,
       `do $$ begin
          delete from public.catalog_products where organization_id = '${ORG}' and codigo = 'INV-0553';
        exception when others then null; end $$;`,
     );
-    expect(quantos()).toBe("1");
+    expect(howMany()).toBe("1");
 
-    comoUsuario(
+    user(
       MANAGER,
       `delete from public.catalog_products where organization_id = '${ORG}' and codigo = 'INV-0553';`,
     );
-    expect(quantos()).toBe("0");
+    expect(howMany()).toBe("0");
   });
 });

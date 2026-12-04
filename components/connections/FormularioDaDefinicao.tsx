@@ -29,19 +29,13 @@ import { useT } from "@/hooks/i18n/useT";
 import { useLocaleDaOrgAtiva } from "@/hooks/auth/AuthProvider";
 import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
 
-/**
- * O FORMULÁRIO de uma definição aprovada — criar ou editar. Mora num componente
- * próprio porque DUAS telas o usam:
- */
 export interface ModeloEmEdicao {
   name: string;
   language: string;
   category: string | null;
-  /** A definição crua que a plataforma devolveu — de onde o texto é preenchido. */
   components: unknown[];
 }
 
-/** O corpo que as duas rotas aceitam em `POST …/templates` com `acao`. */
 export interface CorpoDoModelo {
   acao: "criar" | "editar";
   name: string;
@@ -51,108 +45,93 @@ export interface CorpoDoModelo {
 }
 
 export function FormularioDaDefinicao({
-  editando = null,
-  salvando = false,
-  rotaDeMidia = "/api/v1/channels/partner/templates/media",
-  onEnviar,
+  editando: editing = null,
+  salvando: saving = false,
+  rotaDeMidia: routeOfMedia = "/api/v1/channels/partner/templates/media",
+  onEnviar: onSend,
 }: {
-  /** `null` = criação. Preenchido = edição daquela variante. */
   editando?: ModeloEmEdicao | null;
   salvando?: boolean;
-  /**
-   * Onde a imagem do cabeçalho é guardada. O arquivo vai para o NOSSO storage e
-   * a rota devolve um link assinado — o mesmo caminho para qualquer canal, que é …
-   */
   rotaDeMidia?: string;
-  onEnviar: (corpo: CorpoDoModelo) => void;
+  onEnviar: (bodyLocal: CorpoDoModelo) => void;
 }) {
   const t = useT();
-  const telefoneExemplo = useTelefoneExemplo();
+  const phoneExample = useTelefoneExemplo();
 
-  // O texto aprovado vira o formulário: quem edita uma vírgula não redigita a
-  // definição inteira.
-  const inicial = editando ? paraFormulario(lerConteudo(editando.components)) : null;
+  const initial = editing ? paraFormulario(lerConteudo(editing.components)) : null;
 
-  const [nome, setNome] = useState(editando?.name ?? "");
-  const localeDaOrg = useLocaleDaOrgAtiva();
-  const [idioma, setIdioma] = useState(editando?.language ?? idiomaInicialDaDefinicao(localeDaOrg));
-  const [categoria, setCategoria] = useState(editando?.category ?? "UTILITY");
-  const [corpo, setCorpo] = useState(inicial?.corpo ?? "");
-  const [rodape, setRodape] = useState(inicial?.rodape ?? "");
-  const [exemplos, setExemplos] = useState<string[]>(inicial?.exemplos ?? []);
-  const [cabecalho, setCabecalho] = useState(inicial?.cabecalho ?? "");
-  const [midiaUrl, setMidiaUrl] = useState(inicial?.midiaUrl ?? "");
-  const [botoes, setBotoes] = useState<BotaoDaDefinicao[]>(inicial?.botoes ?? []);
-  const [subindo, setSubindo] = useState(false);
+  const [nameLocal, setName] = useState(editing?.name ?? "");
+  const localeOfOrg = useLocaleDaOrgAtiva();
+  const [languageLocal, setLanguage] = useState(editing?.language ?? idiomaInicialDaDefinicao(localeOfOrg));
+  const [categoria, setCategory] = useState(editing?.category ?? "UTILITY");
+  const [bodyLocal2, setBody] = useState(initial?.corpo ?? "");
+  const [footerLocal, setFooter] = useState(initial?.rodape ?? "");
+  const [exemplos, setExamples] = useState<string[]>(initial?.exemplos ?? []);
+  const [cabecalho, setCabecalho] = useState(initial?.cabecalho ?? "");
+  const [mediaUrl, setMidiaUrl] = useState(initial?.midiaUrl ?? "");
+  const [buttons, setButtons] = useState<BotaoDaDefinicao[]>(initial?.botoes ?? []);
+  const [uploading, setUploading] = useState(false);
 
-  // Quantas amostras a revisão vai exigir. Recalculado enquanto se digita:
-  const nVariaveis = contarVariaveis(corpo);
+  const nVariaveis = contarVariaveis(bodyLocal2);
 
-  /** A RÉGUA, enquanto se digita (#3635). */
   const problemas = problemasDoModelo({
-    corpo,
+    corpo: bodyLocal2,
     cabecalhoTexto: cabecalho,
-    rodape,
-    botoes,
+    rodape: footerLocal,
+    botoes: buttons,
     exemplos,
   });
-  const problemaDe = (campo: CampoDoModelo, botao?: number): ProblemaDoModelo | undefined =>
-    problemas.find((p) => p.campo === campo && (botao === undefined || p.botao === botao));
+  const problemOf = (field: CampoDoModelo, buttonLocal?: number): ProblemaDoModelo | undefined =>
+    problemas.find((p) => p.campo === field && (buttonLocal === undefined || p.botao === buttonLocal));
 
-  /** O contador de um campo — cinza enquanto cabe, VERMELHO quando estoura. */
-  const contador = (campo: CampoDoModelo, atual: number, limite: number) => {
-    const estourou = atual > limite;
+  const counter = (fieldLocal: CampoDoModelo, current: number, limit: number) => {
+    const exceeded = current > limit;
     return (
       <span
-        data-contador={campo}
-        data-excedido={estourou ? "true" : undefined}
+        data-contador={fieldLocal}
+        data-excedido={exceeded ? "true" : undefined}
         className={cn(
           "self-end text-[10px]",
-          estourou ? "font-semibold text-destructive" : "text-muted-foreground",
+          exceeded ? "font-semibold text-destructive" : "text-muted-foreground",
         )}
       >
-        {atual}/{limite}
+        {current}/{limit}
       </span>
     );
   };
 
-  /** A mensagem do campo culpado — diz o atual, o limite e o número quando há. */
-  const erroDoCampo = (campo: CampoDoModelo, problema: ProblemaDoModelo | undefined) =>
-    problema ? (
+  const errorOfField = (fieldLocal2: CampoDoModelo, problem: ProblemaDoModelo | undefined) =>
+    problem ? (
       <p
-        data-erro-do-campo={campo}
+        data-erro-do-campo={fieldLocal2}
         role="alert"
         className="basis-full text-[11px] font-medium text-destructive"
       >
-        {textoDoProblema(problema, t)}
+        {textoDoProblema(problem, t)}
       </p>
     ) : null;
 
-  // Contadores e recusas calculados FORA do JSX: são nome de campo e número,
-  // não texto de tela — e o guarda de i18n lê literal em JSX como prosa crua.
-  const contadorDoCabecalho = contador(
+  const counterOfHeader = counter(
     "cabecalhoTexto",
     cabecalho.length,
     LIMITES_DO_MODELO.cabecalhoTexto,
   );
-  const erroDoCabecalho = erroDoCampo("cabecalhoTexto", problemaDe("cabecalhoTexto"));
-  const contadorDoCorpo = contador("corpo", corpo.length, LIMITE_CORPO);
-  const erroDoCorpo = erroDoCampo("corpo", problemaDe("corpo"));
-  const contadorDoRodape = contador("rodape", rodape.length, LIMITE_RODAPE);
-  const erroDoRodape = erroDoCampo("rodape", problemaDe("rodape"));
-  // Fora do JSX de propósito: a cerca de botão mudo (`controle-decorativo`) lê o
-  // atributo até o primeiro `>`, e um `problemas.length > 0` inline a cortaria.
+  const errorOfHeader = errorOfField("cabecalhoTexto", problemOf("cabecalhoTexto"));
+  const counterOfBody = counter("corpo", bodyLocal2.length, LIMITE_CORPO);
+  const errorOfBody = errorOfField("corpo", problemOf("corpo"));
+  const counterOfFooter = counter("rodape", footerLocal.length, LIMITE_RODAPE);
+  const errorOfFooter = errorOfField("rodape", problemOf("rodape"));
   const temProblema = problemas.length > 0;
 
   return (
     <div
       className="grid scroll-mt-4 grid-cols-1 gap-4 rounded-md border border-border p-3 lg:grid-cols-[1fr_20rem]"
-      data-formulario-do-modelo={editando ? "editar" : "criar"}
+      data-formulario-do-modelo={editing ? "editar" : "criar"}
     >
       <div className="flex min-w-0 flex-col gap-2">
-        {editando && (
+        {editing && (
           <p className="break-words text-sm font-medium">
-            {t("Editing")} <span className="break-all font-mono">{editando.name}</span>{" "}
+            {t("Editing")} <span className="break-all font-mono">{editing.name}</span>{" "}
             <span className="text-xs font-normal text-muted-foreground">
               — {t("name, language, and category don't change after it's created.")}
             </span>
@@ -160,22 +139,18 @@ export function FormularioDaDefinicao({
         )}
         <div className="flex flex-wrap gap-2">
           <input
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
+            value={nameLocal}
+            onChange={(e) => setName(e.target.value)}
             placeholder="nome_do_modelo"
             aria-label={t("Template name")}
-            disabled={!!editando}
+            disabled={!!editing}
             className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-60"
           />
-          {/* LISTA, e não campo livre. O contrato descreve o formato e não
-              enumera os valores; digitar é onde o erro nasce — `esp`, `ES`,
-              `es-AR` e `español` são todos recusados, e a recusa volta como
-              "language not supported" horas depois. */}
           <select
-            value={idioma}
-            onChange={(e) => setIdioma(e.target.value)}
+            value={languageLocal}
+            onChange={(e) => setLanguage(e.target.value)}
             aria-label={t("Language")}
-            disabled={!!editando}
+            disabled={!!editing}
             className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-60 sm:w-56"
           >
             {IDIOMAS_DA_DEFINICAO.map((i) => (
@@ -185,16 +160,11 @@ export function FormularioDaDefinicao({
             ))}
           </select>
         </div>
-        {/* A CATEGORIA é obrigatória no contrato e não era oferecida: tudo
-            saía como UTILITY. Mandar promoção como utility é reclassificado
-            (ou recusado) pela revisão — e a tarifa da categoria errada é mais
-            cara. O padrão continua UTILITY porque é o caso comum de
-            atendimento, mas agora é escolha. */}
         <select
           value={categoria}
-          onChange={(e) => setCategoria(e.target.value)}
+          onChange={(e) => setCategory(e.target.value)}
           aria-label={t("Category")}
-          disabled={!!editando}
+          disabled={!!editing}
           className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-60"
         >
           <option value="UTILITY">
@@ -204,8 +174,6 @@ export function FormularioDaDefinicao({
           <option value="AUTHENTICATION">{t("Authentication — verification code")}</option>
         </select>
 
-        {/* CABEÇALHO opcional: texto OU mídia, nunca os dois — a plataforma
-            aceita um formato por definição, e mandar ambos é recusa. */}
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap gap-2">
             <input
@@ -216,22 +184,18 @@ export function FormularioDaDefinicao({
               }}
               placeholder={t("Text header (optional)")}
               aria-label={t("Text header")}
-              disabled={!!midiaUrl}
+              disabled={!!mediaUrl}
               className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-50"
             />
-            {/* SUBIR, e não colar URL. Colar exigia que o operador já tivesse a
-                imagem hospedada em algum lugar público — que é justamente o que
-                ele não tem. O arquivo vai para o nosso storage e a rota devolve
-                um link assinado, que é o que a plataforma baixa na revisão. */}
             <label
               className={cn(
                 "flex h-9 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-md border border-dashed border-input px-2 text-sm text-muted-foreground hover:bg-muted",
                 cabecalho && "pointer-events-none opacity-50",
               )}
             >
-              {subindo
+              {uploading
                 ? t("Uploading…")
-                : midiaUrl
+                : mediaUrl
                   ? t("Change image")
                   : t("Upload image (JPG/PNG)")}
               <input
@@ -242,125 +206,110 @@ export function FormularioDaDefinicao({
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (!f) return;
-                  setSubindo(true);
+                  setUploading(true);
                   try {
                     const fd = new FormData();
                     fd.append("file", f);
-                    const r = await fetch(rotaDeMidia, {
+                    const r = await fetch(routeOfMedia, {
                       method: "POST",
                       body: fd,
                     });
                     const j = (await r.json()) as { data?: { url?: string }; error?: { message?: string } };
                     if (!r.ok || !j.data?.url) {
-                      // A mensagem da rota CHEGA ao operador: é ela que
-                      // distingue "formato" de "tamanho" de "erro nosso".
                       toast.error(t(j.error?.message ?? "I couldn't upload the image."));
                       return;
                     }
                     setMidiaUrl(j.data.url);
                     setCabecalho("");
                   } finally {
-                    setSubindo(false);
+                    setUploading(false);
                     e.target.value = "";
                   }
                 }}
               />
             </label>
           </div>
-          {contadorDoCabecalho}
-          {erroDoCabecalho}
+          {counterOfHeader}
+          {errorOfHeader}
         </div>
 
         <div className="flex flex-col gap-1">
           <textarea
-            value={corpo}
-            onChange={(e) => setCorpo(e.target.value)}
+            value={bodyLocal2}
+            onChange={(e) => setBody(e.target.value)}
             placeholder={t("Message text. Use {{1}}, {{2}} for values that change.")}
             aria-label={t("Content")}
             className={cn(
               "min-h-20 w-full min-w-0 rounded-md border border-input bg-background px-2 py-1.5 text-sm",
-              problemaDe("corpo") && "border-destructive",
+              problemOf("corpo") && "border-destructive",
             )}
           />
-          {/* O contador existe porque passar do limite é RECUSA, e a recusa
-              chega horas depois sem dizer que o problema era o tamanho. */}
-          {contadorDoCorpo}
-          {erroDoCorpo}
+          {counterOfBody}
+          {errorOfBody}
         </div>
 
         <div className="flex flex-col gap-1">
           <input
-            value={rodape}
-            onChange={(e) => setRodape(e.target.value)}
+            value={footerLocal}
+            onChange={(e) => setFooter(e.target.value)}
             placeholder={t("Footer (optional) — small text at the end of the message")}
             aria-label={t("Footer")}
             className={cn(
               "h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm",
-              problemaDe("rodape") && "border-destructive",
+              problemOf("rodape") && "border-destructive",
             )}
           />
-          {contadorDoRodape}
-          {erroDoRodape}
+          {counterOfFooter}
+          {errorOfFooter}
         </div>
 
-        {/* BOTÕES: até três, e cada tipo pede um campo diferente. URL sem
-            endereço e telefone sem número são recusados — por isso o campo
-            extra aparece junto com o tipo, e não escondido atrás de outro
-            clique. */}
         <div className="flex flex-col gap-1.5">
-          {botoes.map((b, i) => {
-            // Por botão, e fora do JSX: o nome do campo não é texto de tela.
-            const contadorDoTexto = contador(
+          {buttons.map((b, i) => {
+            const counterOfText = counter(
               "textoDoBotao",
               b.texto.length,
               LIMITES_DO_MODELO.textoDoBotao,
             );
-            const erroDoTexto = erroDoCampo("textoDoBotao", problemaDe("textoDoBotao", i + 1));
-            const erroDaUrl = erroDoCampo("urlDoBotao", problemaDe("urlDoBotao", i + 1));
+            const errorOfText = errorOfField("textoDoBotao", problemOf("textoDoBotao", i + 1));
+            const errorOfUrl = errorOfField("urlDoBotao", problemOf("urlDoBotao", i + 1));
             return (
             <div key={i} className="flex flex-wrap items-center gap-2">
               <select
                 value={b.tipo}
                 onChange={(e) => {
-                  const p = [...botoes];
+                  const p = [...buttons];
                   p[i] = { ...b, tipo: e.target.value as BotaoDaDefinicao["tipo"] };
-                  setBotoes(p);
+                  setButtons(p);
                 }}
                 aria-label={`${t("Button type")} ${i + 1}`}
                 className="h-8 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm sm:w-40"
               >
                 <option value="quick_reply">{t("Quick reply")}</option>
                 <option value="url">{t("Open link")}</option>
-                {/* NÃO usar t("Ligar") aqui: essa chave já existe no dicionário
-                    traduzida como "Activar" (o toggle de automações em
-                    RulesTab.tsx) — mesma palavra fonte, sentido diferente
-                    ("Llamar", não "Activar"). Texto puro evita a tradução errada. */}
                 <option value="phone_number">Ligar</option>
               </select>
               <input
                 value={b.texto}
                 onChange={(e) => {
-                  const p = [...botoes];
+                  const p = [...buttons];
                   p[i] = { ...b, texto: e.target.value };
-                  setBotoes(p);
+                  setButtons(p);
                 }}
                 placeholder={t("Button text")}
                 aria-label={`${t("Button text")} ${i + 1}`}
                 className={cn(
                   "h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm",
-                  problemaDe("textoDoBotao", i + 1) && "border-destructive",
+                  problemOf("textoDoBotao", i + 1) && "border-destructive",
                 )}
               />
-              {/* 25 caracteres é o teto da plataforma para o rótulo do botão —
-                  e o texto que não cabe é recusado na revisão, não na tela. */}
-              {contadorDoTexto}
+              {counterOfText}
               {b.tipo === "url" && (
                 <input
                   value={b.url ?? ""}
                   onChange={(e) => {
-                    const p = [...botoes];
+                    const p = [...buttons];
                     p[i] = { ...b, url: e.target.value };
-                    setBotoes(p);
+                    setButtons(p);
                   }}
                   placeholder="https://…"
                   aria-label={`${t("Button URL")} ${i + 1}`}
@@ -371,49 +320,46 @@ export function FormularioDaDefinicao({
                 <input
                   value={b.telefone ?? ""}
                   onChange={(e) => {
-                    const p = [...botoes];
+                    const p = [...buttons];
                     p[i] = { ...b, telefone: e.target.value };
-                    setBotoes(p);
+                    setButtons(p);
                   }}
-                  placeholder={telefoneExemplo}
+                  placeholder={phoneExample}
                   aria-label={`${t("Button phone number")} ${i + 1}`}
                   className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
                 />
               )}
               <button
                 type="button"
-                onClick={() => setBotoes(botoes.filter((_, j) => j !== i))}
+                onClick={() => setButtons(buttons.filter((_, j) => j !== i))}
                 className="text-xs text-muted-foreground hover:text-destructive"
                 aria-label={`${t("Remove button")} ${i + 1}`}
               >
                 {t("remove")}
               </button>
-              {/* O erro do botão fica NA LINHA dele: com dois botões, "texto
-                  grande demais" sem número não diz qual corrigir. */}
-              {erroDoTexto}
-              {erroDaUrl}
+              {errorOfText}
+              {errorOfUrl}
             </div>
             );
           })}
-          {botoes.length < LIMITE_BOTOES && (
+          {buttons.length < LIMITE_BOTOES && (
             <button
               type="button"
-              onClick={() => setBotoes([...botoes, { tipo: "quick_reply", texto: "" }])}
+              onClick={() => setButtons([...buttons, { tipo: "quick_reply", texto: "" }])}
               className="self-start text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
             >
-              + {t("Add button")} ({botoes.length}/{LIMITE_BOTOES})
+              + {t("Add button")} ({buttons.length}/{LIMITE_BOTOES})
             </button>
           )}
         </div>
 
         {nVariaveis > 0 && (
-          /* ESTE É O CAMPO QUE FALTAVA, e a causa das recusas. */
           <div className="flex flex-col gap-1.5 rounded-md border border-amber-300 bg-amber-50/50 p-2 dark:border-amber-800/60 dark:bg-amber-950/20">
             <p className="text-[11px] text-amber-900 dark:text-amber-200">
               {t("Review requires an example for each value. Without them the template is rejected.")}
             </p>
             {Array.from({ length: nVariaveis }, (_, i) => {
-              const semExemplo = problemas.some(
+              const withoutExample = problemas.some(
                 (p) => p.campo === "exemploDaVariavel" && p.variavel === i + 1,
               );
               return (
@@ -424,22 +370,20 @@ export function FormularioDaDefinicao({
                   <input
                     value={exemplos[i] ?? ""}
                     onChange={(e) => {
-                      const proximo = [...exemplos];
-                      proximo[i] = e.target.value;
-                      setExemplos(proximo);
+                      const next = [...exemplos];
+                      next[i] = e.target.value;
+                      setExamples(next);
                     }}
                     placeholder={t("e.g.: Maria")}
                     aria-label={`${t("Value example")} ${i + 1}`}
                     className={cn(
                       "h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm",
-                      semExemplo && "border-destructive",
+                      withoutExample && "border-destructive",
                     )}
                   />
                 </div>
               );
             })}
-            {/* A exigência é por VARIÁVEL: "falta um exemplo" não diz qual dos
-                campos acima está vazio, e a recusa da plataforma também não. */}
             {problemas
               .filter((p) => p.campo === "exemploDaVariavel")
               .map((p) => (
@@ -455,11 +399,8 @@ export function FormularioDaDefinicao({
           </div>
         )}
 
-        {/* O formato do nome e o texto são validados PELA PLATAFORMA, e a
-            recusa dela chega inteira ao operador. Repetir a regra aqui a faria
-            envelhecer separado da fonte. */}
         <p className="text-[11px] text-muted-foreground">
-          {editando
+          {editing
             ? t(
                 "When you save, the platform reviews the template again. Meta limits how many times an approved template can be edited; if you go over the limit, its response appears here.",
               )
@@ -467,29 +408,26 @@ export function FormularioDaDefinicao({
                 "The platform reviews before approving — the template starts pending and disappears from the send list until it decides.",
               )}
         </p>
-        {/* Bloqueado enquanto houver QUALQUER problema de limite ou de exemplo:
-            enviar assim manda para a revisão algo que já se sabe recusado, e o
-            retorno demora horas. */}
         <div className="flex sm:justify-end">
           <Button
             type="button"
             size="sm"
-            disabled={!nome.trim() || !corpo.trim() || salvando || temProblema}
+            disabled={!nameLocal.trim() || !bodyLocal2.trim() || saving || temProblema}
             onClick={() => {
               const components = montarComponents({
-                body: corpo,
-                footer: rodape,
+                body: bodyLocal2,
+                footer: footerLocal,
                 exemplos,
-                cabecalho: { texto: cabecalho, midiaUrl },
-                botoes,
+                cabecalho: { texto: cabecalho, midiaUrl: mediaUrl },
+                botoes: buttons,
               });
-              onEnviar(
-                editando
-                  ? { acao: "editar", name: editando.name, language: editando.language, components }
+              onSend(
+                editing
+                  ? { acao: "editar", name: editing.name, language: editing.language, components }
                   : {
                       acao: "criar",
-                      name: nome.trim(),
-                      language: idioma.trim(),
+                      name: nameLocal.trim(),
+                      language: languageLocal.trim(),
                       category: categoria,
                       components,
                     },
@@ -497,20 +435,18 @@ export function FormularioDaDefinicao({
             }}
             className="w-full sm:w-auto"
           >
-            {editando ? t("Save and submit for review") : t("Submit for review")}
+            {editing ? t("Save and submit for review") : t("Submit for review")}
           </Button>
         </div>
       </div>
 
-      {/* A prévia fica AO LADO, não embaixo: embaixo ela sai da tela junto
-          com o botão de enviar, e o operador manda sem ter olhado. */}
       <div className="min-w-0 lg:sticky lg:top-4 lg:self-start">
         <PreviaDaDefinicao
           cabecalho={cabecalho}
-          midiaUrl={midiaUrl}
-          corpo={corpo}
-          rodape={rodape}
-          botoes={botoes}
+          midiaUrl={mediaUrl}
+          corpo={bodyLocal2}
+          rodape={footerLocal}
+          botoes={buttons}
         />
       </div>
     </div>

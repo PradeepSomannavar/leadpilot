@@ -19,7 +19,7 @@ vi.mock("@/lib/instalacao/config", () => ({
 import { EstiloDoTemaDaPlataforma } from "@/app/tema-da-plataforma";
 import { invalidarTemaDaPlataforma } from "@/lib/extensions/tema-da-plataforma";
 
-const INSTALACAO = {
+const INSTALLATION = {
   id: "11111111-1111-4111-8111-111111111111",
   publisher: "acme",
   name: "tema-do-cliente",
@@ -48,68 +48,68 @@ const INSTALACAO = {
   },
 };
 
-function clienteFalso(resultado: () => { data: unknown; error: unknown }) {
-  const construtor = {
-    select: () => construtor,
-    eq: () => construtor,
-    is: () => construtor,
-    order: () => construtor,
-    limit: () => construtor,
-    maybeSingle: async () => resultado(),
+function customerFalse(result: () => { data: unknown; error: unknown }) {
+  const functionObjectnativecode = {
+    select: () => functionObjectnativecode,
+    eq: () => functionObjectnativecode,
+    is: () => functionObjectnativecode,
+    order: () => functionObjectnativecode,
+    limit: () => functionObjectnativecode,
+    maybeSingle: async () => result(),
     then: (ok: (v: { data: unknown; error: unknown }) => unknown) =>
-      Promise.resolve(resultado()).then(ok),
+      Promise.resolve(result()).then(ok),
   };
-  return { from: () => construtor };
+  return { from: () => functionObjectnativecode };
 }
 
-async function documentoDoLayout() {
+async function documentLayout() {
   return renderToStaticMarkup(
     <html lang="pt-BR" data-theme="light">
-      {/* eslint-disable-next-line @next/next/no-head-element -- o documento do teste É
-          o `<html>` do layout raiz; não é página do Next, e sim o SSR que ele faz. */}
+      {/* eslint-disable-next-line @next/next/no-head-element -- the test document IS
+          the root layout `<html>`; it is not a Next page, but the SSR it performs. */}
       <head>{await EstiloDoTemaDaPlataforma()}</head>
       <body />
     </html>,
   );
 }
 
-describe("tema da plataforma — da gravação ao `<style>` do documento", () => {
+describe("platform theme — from recording to document `<style>`", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // O memo de PROCESSO sobrevive ao teste: sem esta invalidação o caso "sem
-    // escolha" leria o CSS do caso anterior e a asserção de ausência mentiria.
+
+
     invalidarTemaDaPlataforma();
     mocks.valorDaInstalacao.mockResolvedValue({ valor: null, fonte: "env" });
-    mocks.admin.mockReturnValue(clienteFalso(() => ({ data: null, error: null })));
+    mocks.admin.mockReturnValue(customerFalse(() => ({ data: null, error: null })));
   });
 
-  it("com a escolha gravada, o documento recebe o bloco em `:root:root` e sem accent", async () => {
-    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALACAO.id, fonte: "banco" });
-    mocks.admin.mockReturnValue(clienteFalso(() => ({ data: INSTALACAO, error: null })));
+  it("with the choice saved, the document receives the block in `:root:root` and without accent", async () => {
+    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALLATION.id, fonte: "banco" });
+    mocks.admin.mockReturnValue(customerFalse(() => ({ data: INSTALLATION, error: null })));
 
-    const html = await documentoDoLayout();
+    const html = await documentLayout();
 
     expect(html).toContain('<style id="tema-da-plataforma">');
     expect(html).toContain(":root:root {");
     expect(html).toContain(':root:root[data-theme="dark"] {');
     expect(html).toContain("--color-bg: #f6f6f4");
-    // A cor de ação continua vindo da tela Marca: nenhuma chave de accent aqui.
+
     expect(html).not.toContain("--color-accent");
-    // E o seletor da organização não aparece no bloco da instalação.
+
     expect(html).not.toContain("body:has");
   });
 
-  it("sem escolha gravada, o documento NÃO ganha `<style>` nenhum", async () => {
-    const html = await documentoDoLayout();
+  it("without recorded choice, the document does NOT gain `<style>` none", async () => {
+    const html = await documentLayout();
 
     expect(html).not.toContain("<style");
     expect(html).not.toContain("--color-bg");
   });
 
-  it("escolha que envelheceu (instalação sumiu) também não pinta nada", async () => {
-    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALACAO.id, fonte: "banco" });
-    mocks.admin.mockReturnValue(clienteFalso(() => ({ data: null, error: null })));
+  it("choice that has aged (installation disappeared) also doesn't paint anything", async () => {
+    mocks.valorDaInstalacao.mockResolvedValue({ valor: INSTALLATION.id, fonte: "banco" });
+    mocks.admin.mockReturnValue(customerFalse(() => ({ data: null, error: null })));
 
-    expect(await documentoDoLayout()).not.toContain("<style");
+    expect(await documentLayout()).not.toContain("<style");
   });
 });

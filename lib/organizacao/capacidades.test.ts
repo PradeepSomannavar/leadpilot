@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { capacidadesDaOrganizacao, capacidadesLigadas } from "./capacidades";
 
-describe("capacidadesLigadas — só o booleano true liga", () => {
-  it("proposals.enabled === true liga propostas, com o módulo da instalação ligado", () => {
+describe("capacidadesLigadas — só the booleano true liga", () => {
+  it("proposals.enabled === true liga propostas, with the módulo of the instalaçãthe enabled", () => {
     expect(capacidadesLigadas({ proposals: { enabled: true } }, ["propostas"])).toEqual(["propostas"]);
   });
-  it("false, ausente, string e lixo: desligado, sem lançar", () => {
+  it("false, ausente, string and lixo: disabled, without lançar", () => {
     for (const s of [
       { proposals: { enabled: false } },
       { proposals: {} },
@@ -21,24 +21,24 @@ describe("capacidadesLigadas — só o booleano true liga", () => {
       expect(capacidadesLigadas(s, ["propostas"]), JSON.stringify(s)).toEqual([]);
     }
   });
-  it("a capacidade do produto liga só com settings.catalogo.capacidade === true, sem módulo", () => {
+  it("the capacidade of the produto liga só with settings.catalogo.capacidade === true, without módulo", () => {
     expect(capacidadesLigadas({ catalogo: { capacidade: true } }, [])).toEqual(["capacidade_do_produto"]);
     for (const s of [{ catalogo: { capacidade: false } }, { catalogo: { capacidade: "true" } }, { catalogo: true }, {}, null]) {
       expect(capacidadesLigadas(s, []), JSON.stringify(s)).toEqual([]);
     }
   });
-  // Doc 79: com a chave da INSTALAÇÃO desligada, a da empresa não liga nada.
-  it("módulo da instalação desligado: a empresa ligada não conta", () => {
+
+  it("módulo of the instalaçãthe disabled: the company ligada nãthe conta", () => {
     expect(capacidadesLigadas({ proposals: { enabled: true } }, [])).toEqual([]);
     expect(capacidadesLigadas({ proposals: { enabled: true } }, ["banco_externo"])).toEqual([]);
   });
 });
 
-describe("capacidadesLigadas — apresentação do catálogo", () => {
-  it("settings.catalogo.apresentacao === true liga, sem depender de módulo da instalação", () => {
+describe("capacidadesLigadas — apresentaçãthe of the catálogo", () => {
+  it("settings.catalogo.apresentacao === true liga, without depender of módulo of the instalaçãthe", () => {
     expect(capacidadesLigadas({ catalogo: { apresentacao: true } }, [])).toEqual(["apresentacao_do_catalogo"]);
   });
-  it("nasce desligada: ausente, false, string e lixo não ligam", () => {
+  it("nasce desligada: ausente, false, string and lixo nãthe ligam", () => {
     for (const s of [
       {},
       null,
@@ -52,72 +52,72 @@ describe("capacidadesLigadas — apresentação do catálogo", () => {
   });
 });
 
-function dbQueDevolve(
-  resultado: { data: unknown; error: unknown } | Error,
-  chaves: Array<{ chave: string; valor: string }> = [{ chave: "MODULO_PROPOSTAS", valor: "ligado" }],
+function dbThatReturns(
+  result: { data: unknown; error: unknown } | Error,
+  keys: Array<{ chave: string; valor: string }> = [{ chave: "MODULO_PROPOSTAS", valor: "ligado" }],
   /** `true` = esta organização salvou o tronco SIP (telefonia em uso). */
-  tronco = false,
+  root = false,
 ) {
   const maybeSingle = vi.fn(async () => {
-    if (resultado instanceof Error) throw resultado;
-    return resultado;
+    if (result instanceof Error) throw result;
+    return result;
   });
   const eq = vi.fn(() => ({ maybeSingle }));
-  const inFn = vi.fn(async () => ({ data: chaves, error: null }));
+  const inFn = vi.fn(async () => ({ data: keys, error: null }));
   const select = vi.fn(() => ({ eq, in: inFn }));
-  const from = vi.fn((tabela: string) => {
-    if (tabela === "voip_trunk_settings") {
+  const from = vi.fn((table: string) => {
+    if (table === "voip_trunk_settings") {
       // O sinal lê `.eq(...).limit(1)` e espera uma LISTA (lib/telefonia/em-uso.ts).
-      const eqDoTronco = vi.fn(() => ({
-        limit: vi.fn(async () => ({ data: tronco ? [{ organization_id: "org-1" }] : [], error: null })),
+      const eqOfRoot = vi.fn(() => ({
+        limit: vi.fn(async () => ({ data: root ? [{ organization_id: "org-1" }] : [], error: null })),
       }));
-      return { select: vi.fn(() => ({ eq: eqDoTronco })) };
+      return { select: vi.fn(() => ({ eq: eqOfRoot })) };
     }
     return { select };
   });
   return { db: { from } as never, from, select, eq };
 }
 
-describe("capacidadesDaOrganizacao — falha fechada", () => {
-  it("lê a linha da própria organização", async () => {
-    const { db, from, eq } = dbQueDevolve({ data: { settings: { proposals: { enabled: true } } }, error: null });
+describe("capacidadesDaOrganizacao — failure fechada", () => {
+  it("lê the row of the própria organizaçãthe", async () => {
+    const { db, from, eq } = dbThatReturns({ data: { settings: { proposals: { enabled: true } } }, error: null });
     expect(await capacidadesDaOrganizacao(db, "org-1")).toEqual(["propostas"]);
     expect(from).toHaveBeenCalledWith("organizations");
     expect(from).toHaveBeenCalledWith("platform_config");
     expect(eq).toHaveBeenCalledWith("id", "org-1");
   });
-  it("⭐ empresa ligada, instalação sem a linha MODULO_PROPOSTAS: nenhuma", async () => {
-    const { db } = dbQueDevolve({ data: { settings: { proposals: { enabled: true } } }, error: null }, []);
+  it("⭐ company ligada, instalaçãthe without the row MODULO_PROPOSTAS: none", async () => {
+    const { db } = dbThatReturns({ data: { settings: { proposals: { enabled: true } } }, error: null }, []);
     expect(await capacidadesDaOrganizacao(db, "org-1")).toEqual([]);
   });
-  it("empresa ligada, instalação com MODULO_PROPOSTAS = desligado: nenhuma", async () => {
-    const { db } = dbQueDevolve({ data: { settings: { proposals: { enabled: true } } }, error: null }, [
+  it("company ligada, instalaçãthe with MODULO_PROPOSTAS = disabled: none", async () => {
+    const { db } = dbThatReturns({ data: { settings: { proposals: { enabled: true } } }, error: null }, [
       { chave: "MODULO_PROPOSTAS", valor: "desligado" },
     ]);
     expect(await capacidadesDaOrganizacao(db, "org-1")).toEqual([]);
   });
-  it("erro do banco = nenhuma capacidade", async () => {
-    const { db } = dbQueDevolve({ data: null, error: { message: "boom" } });
+  it("error of the database = none capacidade", async () => {
+    const { db } = dbThatReturns({ data: null, error: { message: "boom" } });
     expect(await capacidadesDaOrganizacao(db, "org-1")).toEqual([]);
   });
-  it("exceção = nenhuma capacidade, sem relançar", async () => {
-    const { db } = dbQueDevolve(new Error("rede"));
+  it("exceçãthe = none capacidade, without relançar", async () => {
+    const { db } = dbThatReturns(new Error("rede"));
     await expect(capacidadesDaOrganizacao(db, "org-1")).resolves.toEqual([]);
   });
-  it("organização inexistente = nenhuma", async () => {
-    const { db } = dbQueDevolve({ data: null, error: null });
+  it("organizaçãthe inexistente = none", async () => {
+    const { db } = dbThatReturns({ data: null, error: null });
     expect(await capacidadesDaOrganizacao(db, "org-1")).toEqual([]);
   });
 });
 
-describe("capacidadesLigadas — telefonia pelo sinal da organização (#1290)", () => {
-  it("sem tronco salvo: a capacidade não existe, mesmo com as propostas ligadas", () => {
+describe("capacidadesLigadas — telefonia by the sinal of the organizaçãthe (#1290)", () => {
+  it("without tronco salvo: the capacidade nãthe existe, same with the propostas ligadas", () => {
     expect(capacidadesLigadas({ proposals: { enabled: true } }, ["propostas"])).toEqual([
       "propostas",
     ]);
   });
 
-  it("com tronco salvo: entra na MESMA lista que o menu lê, sem consultar módulo", () => {
+  it("with tronco salvo: enters in the MESMA lista that the menu lê, without consultar módulo", () => {
     expect(capacidadesLigadas({}, [], true)).toEqual(["telefonia"]);
     expect(capacidadesLigadas({ proposals: { enabled: true } }, ["propostas"], true)).toEqual([
       "propostas",
@@ -125,25 +125,25 @@ describe("capacidadesLigadas — telefonia pelo sinal da organização (#1290)",
     ]);
   });
 
-  it("tronco não depende do módulo de propostas estar ligado", () => {
+  it("tronco nãthe depende of the módulo of propostas estar enabled", () => {
     expect(capacidadesLigadas({ proposals: { enabled: true } }, [], true)).toEqual(["telefonia"]);
   });
 });
 
-describe("capacidadesDaOrganizacao — o tronco entra pela mesma leitura (#1290)", () => {
-  it("organização com tronco salvo: telefonia aparece", async () => {
-    const { db, from } = dbQueDevolve({ data: { settings: {} }, error: null }, [], true);
+describe("capacidadesDaOrganizacao — the tronco enters by the mesma reading (#1290)", () => {
+  it("organizaçãthe with tronco salvo: telefonia aparece", async () => {
+    const { db, from } = dbThatReturns({ data: { settings: {} }, error: null }, [], true);
     expect(await capacidadesDaOrganizacao(db, "org-1")).toEqual(["telefonia"]);
     expect(from).toHaveBeenCalledWith("voip_trunk_settings");
   });
 
-  it("sem tronco: nenhuma capacidade (o caso que abriu a issue)", async () => {
-    const { db } = dbQueDevolve({ data: { settings: {} }, error: null }, [], false);
+  it("without tronco: none capacidade (the case that abriu the issue)", async () => {
+    const { db } = dbThatReturns({ data: { settings: {} }, error: null }, [], false);
     expect(await capacidadesDaOrganizacao(db, "org-1")).toEqual([]);
   });
 
-  it("erro do banco na linha da organização: nenhuma, e a leitura do tronco não relança", async () => {
-    const { db } = dbQueDevolve({ data: null, error: { message: "boom" } }, [], true);
+  it("error of the database in the row of the organizaçãthe: none, and the reading of the tronco nãthe relançthe", async () => {
+    const { db } = dbThatReturns({ data: null, error: { message: "boom" } }, [], true);
     await expect(capacidadesDaOrganizacao(db, "org-1")).resolves.toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 // lib/propostas/documento/negocio-do-documento.ts
-/** A QUARTA FONTE do documento da proposta: o NEGÓCIO (#4533). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { anexarCamposDoFunil, valorComRotulo } from "@/lib/automation/campos-do-render";
@@ -11,98 +11,98 @@ import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
 
 import { CHAVES_FIXAS_DO_NEGOCIO, rotulosDoNegocio } from "./rotulos-das-variaveis";
 
-/** O que a leitura do card precisa entregar — e o rótulo de cada variável. */
+
 export interface NegocioDoDocumento {
   /** `{{lead.<chave>}}` já formatado pelo tipo; chave vazia NÃO aparece. */
   dados: Record<string, unknown>;
-  /** `lead.<chave>` → o rótulo que a empresa deu ao campo (editor e pendências). */
+
   rotulos: Record<string, string>;
 }
 
-/** A linha do negócio como o documento a lê. */
+
 export interface NegocioParaDocumento {
   titulo: string | null;
   etapa: string | null;
   responsavel_nome: string | null;
   responsavel_telefone: string | null;
-  /** `crm_leads.currency` — a moeda em que o campo `currency` foi digitado. */
+
   moeda: string | null;
   custom_fields: unknown;
 }
 
-/** Texto com conteúdo depois do `trim`; `null` para null/branco/não-texto. */
-function textoComConteudo(valor: unknown): string | null {
-  if (typeof valor !== "string") return null;
-  const limpo = valor.trim();
-  return limpo === "" ? null : limpo;
+
+function textWithContent(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const clean = value.trim();
+  return clean === "" ? null : clean;
 }
 
 /** O `custom_fields` como record tolerante — lixo vira objeto vazio. */
-function camposGravados(valor: unknown): Record<string, unknown> {
-  return valor && typeof valor === "object" && !Array.isArray(valor) ? (valor as Record<string, unknown>) : {};
+function fieldsStored(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
-/** `YYYY-MM-DD` → `dd/mm/aaaa`. */
-function diaMesAno(valor: string): string | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor.trim());
+
+function dayMonthYear(value: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
   if (!m) return null;
-  const [ano, mes, dia] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const data = new Date(Date.UTC(ano, mes - 1, dia));
-  const existe =
-    data.getUTCFullYear() === ano && data.getUTCMonth() === mes - 1 && data.getUTCDate() === dia;
-  return existe ? `${m[3]}/${m[2]}/${m[1]}` : null;
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const data = new Date(Date.UTC(year, month - 1, day));
+  const exists =
+    data.getUTCFullYear() === year && data.getUTCMonth() === month - 1 && data.getUTCDate() === day;
+  return exists ? `${m[3]}/${m[2]}/${m[1]}` : null;
 }
 
-/** Centavos em moeda — o caminho do valor que veio como TEXTO digitado. */
-function moedaDoTexto(valor: string, moeda: string): string | null {
-  const cents = parseReaisToCents(semAMoeda(valor, moeda), moeda);
-  return cents === null ? null : formatCents(cents, moeda);
+
+function currencyOfText(value: string, currency: string): string | null {
+  const cents = parseReaisToCents(semAMoeda(value, currency), currency);
+  return cents === null ? null : formatCents(cents, currency);
 }
 
 /** O valor de UM campo, pelo TIPO declarado no funil — ou `null` para vazio. */
-function textoDoCampo(
-  campo: CustomFieldDef,
-  valor: unknown,
-  contexto: Record<string, unknown>,
-  moeda: string,
+function textOfField(
+  field: CustomFieldDef,
+  value: unknown,
+  context: Record<string, unknown>,
+  currency: string,
 ): string | null {
-  if (valor === null || valor === undefined) return null;
-  if (Array.isArray(valor) && valor.length === 0) return null;
+  if (value === null || value === undefined) return null;
+  if (Array.isArray(value) && value.length === 0) return null;
 
-  switch (campo.type) {
+  switch (field.type) {
     case "currency": {
-      if (typeof valor === "number" && Number.isFinite(valor)) return valorDoCampoDeMoeda(valor, moeda);
-      if (typeof valor === "string") return moedaDoTexto(valor, moeda) ?? textoComConteudo(valor);
+      if (typeof value === "number" && Number.isFinite(value)) return valorDoCampoDeMoeda(value, currency);
+      if (typeof value === "string") return currencyOfText(value, currency) ?? textWithContent(value);
       return null;
     }
     case "date": {
-      if (typeof valor !== "string") return null;
-      return diaMesAno(valor) ?? textoComConteudo(valor);
+      if (typeof value !== "string") return null;
+      return dayMonthYear(value) ?? textWithContent(value);
     }
     case "boolean": {
-      if (typeof valor === "boolean") return valor ? "Yes" : "No";
-      // jsonb de importação pode trazer o booleano como texto.
-      const texto = textoComConteudo(valor);
-      if (texto === "true") return "Yes";
-      if (texto === "false") return "No";
-      return texto;
+      if (typeof value === "boolean") return value ? "Yes" : "No";
+
+      const text = textWithContent(value);
+      if (text === "true") return "Yes";
+      if (text === "false") return "No";
+      return text;
     }
     case "select":
     case "multiselect":
     case "searchable_select": {
-      const comRotulo = valorComRotulo(contexto, campo.key, valor);
-      if (Array.isArray(comRotulo)) {
-        const lista = comRotulo.filter((item): item is string => typeof item === "string" && item.trim() !== "");
-        return lista.length > 0 ? lista.join(", ") : null;
+      const withLabel = valorComRotulo(context, field.key, value);
+      if (Array.isArray(withLabel)) {
+        const list = withLabel.filter((item): item is string => typeof item === "string" && item.trim() !== "");
+        return list.length > 0 ? list.join(", ") : null;
       }
-      return textoComConteudo(comRotulo);
+      return textWithContent(withLabel);
     }
     case "number": {
-      if (typeof valor === "number" && Number.isFinite(valor)) return String(valor);
-      return textoComConteudo(valor);
+      if (typeof value === "number" && Number.isFinite(value)) return String(value);
+      return textWithContent(value);
     }
     default:
-      return textoComConteudo(valor);
+      return textWithContent(value);
   }
 }
 
@@ -111,57 +111,57 @@ function textoDoCampo(
  * banco. As chaves vazias ficam de fora de propósito:
  */
 export function dadosDoNegocio(
-  negocio: NegocioParaDocumento,
+  deal: NegocioParaDocumento,
   settings: Record<string, unknown> | null | undefined,
-  moedaDaProposta: string,
+  currencyOfProposal: string,
 ): Record<string, unknown> {
-  const saida: Record<string, unknown> = {};
+  const output: Record<string, unknown> = {};
 
-  const titulo = textoComConteudo(negocio.titulo);
-  if (titulo !== null) saida.titulo = titulo;
-  const etapa = textoComConteudo(negocio.etapa);
-  if (etapa !== null) saida.etapa = etapa;
-  const responsavelNome = textoComConteudo(negocio.responsavel_nome);
-  if (responsavelNome !== null) saida.responsavel_nome = responsavelNome;
-  const responsavelTelefone = textoComConteudo(negocio.responsavel_telefone);
-  if (responsavelTelefone !== null) saida.responsavel_telefone = responsavelTelefone;
+  const title = textWithContent(deal.titulo);
+  if (title !== null) output.titulo = title;
+  const stage = textWithContent(deal.etapa);
+  if (stage !== null) output.etapa = stage;
+  const assigneeName = textWithContent(deal.responsavel_nome);
+  if (assigneeName !== null) output.responsavel_nome = assigneeName;
+  const assigneePhone = textWithContent(deal.responsavel_telefone);
+  if (assigneePhone !== null) output.responsavel_telefone = assigneePhone;
 
-  const gravados = camposGravados(negocio.custom_fields);
-  const declarados = camposPorEscopo(camposDoFunil(settings), "negocio").filter(
-    // Arquivo não é valor no jsonb: o anexo mora em `crm_lead_attachments`.
-    // Homônimo de variável fixa também fica de fora — o fixo vence (doc 343).
-    (campo) => campo.type !== "file" && !CHAVES_FIXAS_DO_NEGOCIO.has(campo.key),
+  const stored = fieldsStored(deal.custom_fields);
+  const declared = camposPorEscopo(camposDoFunil(settings), "negocio").filter(
+
+
+    (field) => field.type !== "file" && !CHAVES_FIXAS_DO_NEGOCIO.has(field.key),
   );
 
-  const contexto: Record<string, unknown> = {};
-  anexarCamposDoFunil(contexto, declarados);
+  const context: Record<string, unknown> = {};
+  anexarCamposDoFunil(context, declared);
 
-  // A moeda do campo é a do NEGÓCIO (como no card); a da proposta é o
-  // fallback para funil/moeda que a linha não declarou.
-  const moeda = textoComConteudo(negocio.moeda) ?? moedaDaProposta;
 
-  for (const campo of declarados) {
-    const texto = textoDoCampo(campo, gravados[campo.key], contexto, moeda);
-    if (texto !== null) saida[campo.key] = texto;
+
+  const currency = textWithContent(deal.moeda) ?? currencyOfProposal;
+
+  for (const field of declared) {
+    const text = textOfField(field, stored[field.key], context, currency);
+    if (text !== null) output[field.key] = text;
   }
 
-  // Chave GRAVADA que o funil não declara (campo removido depois, importação
-  // por API):
-  for (const [chave, valor] of Object.entries(gravados)) {
-    if (Object.hasOwn(saida, chave)) continue;
-    if (CHAVES_FIXAS_DO_NEGOCIO.has(chave)) continue;
-    if (declarados.some((campo) => campo.key === chave)) continue;
-    const texto = Array.isArray(valor)
-      ? valor.filter((item) => typeof item === "string" && item.trim() !== "").join(", ")
-      : textoComConteudo(valor) ?? (typeof valor === "number" && Number.isFinite(valor) ? String(valor) : null);
-    if (texto !== null && texto !== "") saida[chave] = texto;
+
+
+  for (const [key, value] of Object.entries(stored)) {
+    if (Object.hasOwn(output, key)) continue;
+    if (CHAVES_FIXAS_DO_NEGOCIO.has(key)) continue;
+    if (declared.some((field) => field.key === key)) continue;
+    const text = Array.isArray(value)
+      ? value.filter((item) => typeof item === "string" && item.trim() !== "").join(", ")
+      : textWithContent(value) ?? (typeof value === "number" && Number.isFinite(value) ? String(value) : null);
+    if (text !== null && text !== "") output[key] = text;
   }
 
-  return saida;
+  return output;
 }
 
 /** O `settings` do funil, filtrado pela organização; `null` quando ilegível. */
-async function settingsDoFunil(
+async function settingsOfPipeline(
   db: SupabaseClient,
   organizationId: string,
   pipelineId: string | null,
@@ -180,7 +180,7 @@ async function settingsDoFunil(
 }
 
 /** O nome da ETAPA do card, filtrado pela organização. */
-async function nomeDaEtapa(
+async function stageName(
   db: SupabaseClient,
   organizationId: string,
   stageId: string | null,
@@ -192,14 +192,14 @@ async function nomeDaEtapa(
     .eq("organization_id", organizationId)
     .eq("id", stageId)
     .maybeSingle();
-  return textoComConteudo((data as { name?: unknown } | null)?.name);
+  return textWithContent((data as { name?: unknown } | null)?.name);
 }
 
 /**
  * O WhatsApp do responsável — `user_organizations.whatsapp_e164`, o único
  * telefone de um membro que o produto guarda (o mesmo número do aviso de caso).
  */
-async function whatsappDoResponsavel(
+async function whatsappOfAssignee(
   db: SupabaseClient,
   organizationId: string,
   userId: string | null,
@@ -211,10 +211,10 @@ async function whatsappDoResponsavel(
     .eq("organization_id", organizationId)
     .eq("user_id", userId)
     .maybeSingle();
-  return textoComConteudo((data as { whatsapp_e164?: unknown } | null)?.whatsapp_e164);
+  return textWithContent((data as { whatsapp_e164?: unknown } | null)?.whatsapp_e164);
 }
 
-interface LinhaDoNegocio {
+interface RowOfDeal {
   title?: unknown;
   stage_id?: unknown;
   owner_user_id?: unknown;
@@ -223,12 +223,12 @@ interface LinhaDoNegocio {
   currency?: unknown;
 }
 
-/** Lê o NEGÓCIO da proposta e devolve o dataset `lead` + os rótulos. */
+
 export async function lerNegocioDoDocumento(
   db: SupabaseClient,
   organizationId: string,
   leadId: string | null | undefined,
-  moedaDaProposta: string,
+  currencyOfProposal: string,
 ): Promise<NegocioDoDocumento | null> {
   if (!leadId) return null;
   try {
@@ -239,36 +239,36 @@ export async function lerNegocioDoDocumento(
       .eq("id", leadId)
       .maybeSingle();
     if (error) return null;
-    const linha = (data ?? null) as LinhaDoNegocio | null;
-    if (!linha) return null;
+    const row = (data ?? null) as RowOfDeal | null;
+    if (!row) return null;
 
-    const pipelineId = textoComConteudo(linha.pipeline_id);
-    const stageId = textoComConteudo(linha.stage_id);
-    const userId = textoComConteudo(linha.owner_user_id);
+    const pipelineId = textWithContent(row.pipeline_id);
+    const stageId = textWithContent(row.stage_id);
+    const userId = textWithContent(row.owner_user_id);
 
-    const [settings, etapa, nomes, telefone] = await Promise.all([
-      settingsDoFunil(db, organizationId, pipelineId),
-      nomeDaEtapa(db, organizationId, stageId),
+    const [settings, stage, names, phone] = await Promise.all([
+      settingsOfPipeline(db, organizationId, pipelineId),
+      stageName(db, organizationId, stageId),
       userId ? nomesDosAtendentesCom(db, organizationId, [userId]) : Promise.resolve(new Map<string, string | null>()),
-      whatsappDoResponsavel(db, organizationId, userId),
+      whatsappOfAssignee(db, organizationId, userId),
     ]);
 
-    const negocio: NegocioParaDocumento = {
-      titulo: textoComConteudo(linha.title),
-      etapa,
-      responsavel_nome: userId ? (nomes.get(userId) ?? null) : null,
-      responsavel_telefone: telefone,
-      moeda: textoComConteudo(linha.currency),
-      custom_fields: linha.custom_fields,
+    const deal: NegocioParaDocumento = {
+      titulo: textWithContent(row.title),
+      etapa: stage,
+      responsavel_nome: userId ? (names.get(userId) ?? null) : null,
+      responsavel_telefone: phone,
+      moeda: textWithContent(row.currency),
+      custom_fields: row.custom_fields,
     };
 
     return {
-      dados: dadosDoNegocio(negocio, settings, moedaDaProposta),
+      dados: dadosDoNegocio(deal, settings, currencyOfProposal),
       rotulos: rotulosDoNegocio(camposPorEscopo(camposDoFunil(settings), "negocio")),
     };
   } catch {
-    // Silencioso por desenho: o documento de hoje já tem uma leitura de apoio
-    // a menos, e o cliente continua recebendo a proposta.
+
+
     return null;
   }
 }

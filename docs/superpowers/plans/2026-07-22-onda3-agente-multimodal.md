@@ -1,56 +1,56 @@
-# Onda 3 — Agente Multimodal Model-Agnóstico Implementation Plan
+# Wave 3 — Multimodal Agent Model-Agnostic Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** O agente de IA passa a entender imagem (visão), áudio (transcrição) e PDF (texto) que o lead envia — funcionando com Claude, OpenAI e Gemini, e universal para qualquer modelo futuro.
+**Goal:** The AI agent now understands image (vision), audio (transcription) and PDF (text) that the lead sends — working with Claude, OpenAI and Gemini, and universal for any future model.
 
-**Architecture:** Duas camadas. (1) **Universal**: um worker de derivação gera `media_derived_text` (transcrição/OCR/visão) por mídia — texto puro que QUALQUER modelo lê, injetado no contexto do agente no lugar de `[image]`/`[audio]`. (2) **Aprimoramento**: para a mídia do turno corrente, se o modelo é capaz (capability registry), anexa-se a content part nativa da AI SDK v7 (`{type:'image'}`/`{type:'file'}`) — o seam `run-model-call.ts` já passa `ModelMessage[]` cru e a AI SDK normaliza por provider. Modelo desconhecido → só derivado, nunca quebra.
+**Architecture:** Two layers. (1) **Universal**: a derivation worker generates `media_derived_text` (transcript/OCR/vision) per media — plain text that ANY model reads, injected into the agent context in place of `[image]`/`[audio]`. (2) **Improvement**: for the media of the current shift, if the model is capable (capability registry), the native content part of the AI SDK v7 (`{type:'image'}`/`{type:'file'}`) is attached — the seam `run-model-call.ts` already passes `ModelMessage[]` raw and the AI SDK normalizes it per provider. Unknown model → only derived, never breaks.
 
-**Tech Stack:** AI SDK v7 (`ai@7.0.31`, `@ai-sdk/{anthropic,openai,google}` já instalados), Supabase Storage (`whatsapp-media`), `pdf-parse`/`pdfjs-dist` (via `extractPdfText` do RAG), event_log + workers, Vitest. **Este stack é o estado de 2026-07-22:** o `pdf-parse` foi removido do `package.json` na issue #238 — hoje `extractPdfText` roda só `pdfjs-dist`.
+**Tech Stack:** AI SDK v7 (`ai@7.0.31`, `@ai-sdk/{anthropic,openai,google}` already installed), Supabase Storage (`whatsapp-media`), `pdf-parse`/`pdfjs-dist` (via RAG's `extractPdfText`), event_log + workers, Vitest. **This stack is as of 2026-07-22:** `pdf-parse` was removed from `package.json` in issue #238 — today `extractPdfText` only runs `pdfjs-dist`.
 
 ## Global Constraints
 
-- Spec mestre (Onda 3): `docs/superpowers/specs/2026-07-21-inbox-multimodal-design.md`. Handoff `HANDOFF-inbox-multimodal.md` (protocolo de prova visível OBRIGATÓRIO).
-- **Model-agnóstico é o requisito nº 1**: o derivado textual (camada universal) DEVE funcionar com qualquer modelo; a parte nativa é gated por capability e nunca é a única fonte.
-- Provider e model são **campos separados** no runtime (`config.provider` = `"anthropic"`/`"openai"`/`"google"`; `modelId` = id puro). NÃO usar slug `"provider/model"`.
-- BYOK: chave resolvida por turno via `resolveOrgLlmConfig` (`lib/agent-engine/edge/llm/credentials.ts`) da tabela `ai_provider_credentials` (check aceita anthropic/openai/google). Plaintext só em memória, nunca logado.
-- Egress do worker passa pela allowlist (`allowlistedFetch`/`buildAllowlist` de `../egress`) — todo provider novo declara seu endpoint canônico.
-- Trigger Postgres NUNCA faz HTTP; derivação é worker consumindo `event_log`.
-- Admin client (service role) filtra `organization_id` manualmente em toda query.
-- Migration: arquivo versionado + apêndice idempotente no `supabase/baseline.sql` + linha no `MANIFEST.md`. Próximo número: **0056** (último é 0055).
-- Zod em input externo; sem `console.log` (usar `logger`/`console.error` no padrão local do arquivo); typecheck/lint/testes verdes por task (nunca validar via `cmd | tail`).
-- **Vídeo fica FORA desta onda** (Onda 3.1): requer ffmpeg no worker image, flag off por default. As colunas/flag são provisionadas aqui (T1), mas a derivação de vídeo NÃO é implementada.
-- Prova final: agente respondendo a imagem/áudio/PDF reais numa conversa real, provado em **≥2 providers** (Claude + OpenAI ou Gemini) trocando a config do agente.
+- Master Spec (Wave 3): `docs/superpowers/specs/2026-07-21-inbox-multimodal-design.md`. Handoff `HANDOFF-inbox-multimodal.md` (MANDATORY visible proof protocol).
+- **Model-agnostic is requirement #1**: the textual derivative (universal layer) MUST work with any model; the native part is gated by capability and is never the only source.
+- Provider and model are **separate fields** at runtime (`config.provider` = `"anthropic"`/`"openai"`/`"google"`; `modelId` = pure id). DO NOT use slug `"provider/model"`.
+- BYOK: key resolved per turn via `resolveOrgLlmConfig` (`lib/agent-engine/edge/llm/credentials.ts`) from table `ai_provider_credentials` (check accepts anthropic/openai/google). Plaintext only in memory, never logged in.
+- Egress from the worker goes through the allowlist (`allowlistedFetch`/`buildAllowlist` of `../egress`) — every new provider declares its canonical endpoint.
+- Trigger Postgres NEVER does HTTP; derivation is worker consuming `event_log`.
+- Admin client (service role) filters `organization_id` manually in every query.
+- Migration: versioned file + idempotent appendix in `supabase/baseline.sql` + line in `MANIFEST.md`. Next number: **0056** (last is 0055).
+- Zod in external input; without `console.log` (use `logger`/`console.error` in the file's local pattern); typecheck/lint/green tests by task (never validate via `cmd | tail`).
+- **Video is OUT of this wave** (Wave 3.1): requires ffmpeg in the worker image, flag off by default. Columns/flag are provisioned here (T1), but video derivation is NOT implemented.
+- Final proof: agent responding to real image/audio/PDF in a real conversation, tested on **≥2 providers** (Claude + OpenAI or Gemini) changing the agent's config.
 
 ## File Structure
 
-| Arquivo | Responsabilidade |
+| Archive | Responsibility |
 |---|---|
-| `lib/agent-engine/edge/llm/capabilities.ts` (novo) | Capability registry: `modelCapabilities(provider, modelId)` → `{image, pdf}`. Metadata model-agnóstica, default conservador. |
+| `lib/agent-engine/edge/llm/capabilities.ts` (new) | Capability registry: `modelCapabilities(provider, modelId)` → `{image, pdf}`. Model-agnostic metadata, conservative default. |
 | `lib/agent-engine/edge/llm/providers.ts` (mod) | +factories `openai`, `google` (endpoints + fetch contido). |
-| `lib/messaging/media/transcription.ts` (novo) | `TranscriptionProvider` plugável; default API (OpenAI Whisper via BYOK). |
-| `lib/messaging/media/derive.ts` (novo) | `deriveMediaText({kind, buffer, mime, ...})` — despacha visão/transcrição/pdf. Puro (deps injetadas). |
-| `workers/media-derive-worker.ts` + `.handler.ts` (novo) | Consome `media.derive_requested`; preenche `media_derived_text`/`media_derived_status`. |
-| `workers/media-persist-worker.ts` (mod) | Emite `media.derive_requested` ao persistir com sucesso. |
-| `lib/event-log/register-handlers.ts` (mod) | Registra `mediaDeriveHandler`. |
+| `lib/messaging/media/transcription.ts` (new) | `TranscriptionProvider` pluggable; default API (OpenAI Whisper via BYOK). |
+| `lib/messaging/media/derive.ts` (new) | `deriveMediaText({kind, buffer, mime, ...})` — dispatch vision/transcript/pdf. Pure (injected deps). |
+| `workers/media-derive-worker.ts` + `.handler.ts` (new) | Consumes `media.derive_requested`; fills `media_derived_text`/`media_derived_status`. |
+| `workers/media-persist-worker.ts` (mod) | Emits `media.derive_requested` after successful persistence. |
+| `lib/event-log/register-handlers.ts` (mod) | Registers `mediaDeriveHandler`. |
 | `lib/agent-engine/edge/crm/get-lead-context.ts` (mod) | Carrega `media_storage_path/media_mime/type/media_derived_text`; usa derivado no lugar de `[tipo]`. |
-| `lib/agent-engine/agent/agent-config.ts` (mod) | Lê flag `multimodal_input` da versão publicada. |
-| `lib/agent-engine/agent/media-parts.ts` (novo) | `buildNativeMediaParts(...)` — busca binário do Storage + monta content parts nativas (capability-gated). |
+| `lib/agent-engine/agent/agent-config.ts` (mod) | Reads flag `multimodal_input` of the published version. |
+| `lib/agent-engine/agent/media-parts.ts` (new) | `buildNativeMediaParts(...)` — fetches binary from Storage + mounts native content parts (capability-gated). |
 | `lib/agent-engine/agent/inbound-turn.ts` (mod) | Injeta as parts no `openingMessages`; pruna no checkpoint. |
 | `supabase/migrations/..._0056_...` + baseline + MANIFEST | Colunas `media_derived_text`, `media_derived_status`, flags `multimodal_input`/`video_frames_enabled`. |
 
 ---
 
-### Task 1: Migration 0056 — colunas de derivado + flags multimodais por-agente
+### Task 1: Migration 0056 — derivative columns + per-agent multimodal flags
 
 **Files:**
 - Create: `supabase/migrations/20260722120000_0056_media_multimodal.sql`
-- Modify: `supabase/baseline.sql` (apêndice), `supabase/migrations/MANIFEST.md`, `lib/database.types.ts` (2 tabelas)
+- Modify: `supabase/baseline.sql` (appendix), `supabase/migrations/MANIFEST.md`, `lib/database.types.ts` (2 tables)
 
 **Interfaces:**
 - Produces: `messages.media_derived_text text`, `messages.media_derived_status text` (null|'pending'|'ready'|'failed'); `ai_agent_versions.multimodal_input boolean not null default true`, `ai_agent_versions.video_frames_enabled boolean not null default false`.
 
-- [ ] **Step 1: Criar a migration**
+- [ ] **Step 1: Create the migration**
 
 ```sql
 -- 0056: derivado textual de mídia (Onda 3 multimodal) + flags por-agente.
@@ -65,7 +65,7 @@ alter table ai_agent_versions
   add column if not exists video_frames_enabled boolean not null default false;
 ```
 
-- [ ] **Step 2: Apêndice idempotente no `supabase/baseline.sql`** (ao fim, padrão dos blocos existentes)
+- [ ] **Step 2: Idempotent appendix in `supabase/baseline.sql`** (at the end, pattern of existing blocks)
 
 ```sql
 -- ---- media multimodal: derivado + flags (migration 0056) ----
@@ -77,13 +77,13 @@ alter table ai_agent_versions
   add column if not exists video_frames_enabled boolean not null default false;
 ```
 
-- [ ] **Step 3: Linha no MANIFEST**
+- [ ] **Step 3: Line in MANIFEST**
 
 ```markdown
 | 0056 | 20260722120000_0056_media_multimodal | Colunas `media_derived_text`/`media_derived_status` em messages + flags `multimodal_input`/`video_frames_enabled` em ai_agent_versions (Onda 3 agente multimodal). |
 ```
 
-- [ ] **Step 4: Aplicar e provar** — via `mcp__plugin_supabase_supabase__apply_migration` ou `supabase db query --linked`. SQL de prova:
+- [ ] **Step 4: Apply and prove** — via `mcp__plugin_supabase_supabase__apply_migration` or `supabase db query --linked`. Proof SQL:
 
 ```sql
 select column_name from information_schema.columns
@@ -96,7 +96,7 @@ order by column_name;
 
 Expected: 4 linhas.
 
-- [ ] **Step 5: Refletir em `lib/database.types.ts`** — nas Row/Insert/Update de `messages` adicionar `media_derived_text: string | null` e `media_derived_status: string | null`; nas de `ai_agent_versions` adicionar `multimodal_input: boolean` e `video_frames_enabled: boolean`. (Se `supabase gen types` estiver disponível, regenerar; senão edição manual das 3 variantes por tabela.)
+- [ ] **Step 5: Reflect on `lib/database.types.ts`** — in the Row/Insert/Update of `messages` add `media_derived_text: string | null` and `media_derived_status: string | null`; to `ai_agent_versions` add `multimodal_input: boolean` and `video_frames_enabled: boolean`. (If `supabase gen types` is available, regenerate; otherwise manual editing of the 3 variants per table.)
 
 - [ ] **Step 6: Typecheck + commit**
 
@@ -108,16 +108,16 @@ git commit -m "feat(multimodal): migration 0056 — derivado de mídia + flags m
 
 ---
 
-### Task 2: Capability registry (metadata model-agnóstica)
+### Task 2: Capability registry (model-agnostic metadata)
 
 **Files:**
 - Create: `lib/agent-engine/edge/llm/capabilities.ts`
 - Test: `tests/unit/agent-llm-capabilities.test.ts`
 
 **Interfaces:**
-- Produces: `interface ModelCapabilities { image: boolean; pdf: boolean }` e `modelCapabilities(provider: string, modelId: string): ModelCapabilities`. Default conservador `{image:false, pdf:false}` para provider desconhecido — garante que modelo novo funciona via derivado sem parte nativa.
+- Produces: `interface ModelCapabilities { image: boolean; pdf: boolean }` and `modelCapabilities(provider: string, modelId: string): ModelCapabilities`. Conservative default `{image:false, pdf:false}` for an unknown provider — ensures a new model works through derived content without native content parts.
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 ```ts
 // tests/unit/agent-llm-capabilities.test.ts
@@ -183,7 +183,7 @@ export function modelCapabilities(provider: string, modelId: string): ModelCapab
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar** — PASS (3 testes).
+- [ ] **Step 4: Run and see pass** — PASS (3 tests).
 
 - [ ] **Step 5: Commit**
 
@@ -202,9 +202,9 @@ git commit -m "feat(multimodal): capability registry model-agnóstico (default c
 
 **Interfaces:**
 - Consumes: `createDefaultRegistry` existente.
-- Produces: registry com chaves `anthropic`, `openai`, `google` (cada uma factory `(apiKey, modelId) => LanguageModel`).
+- Produces: registry with keys `anthropic`, `openai`, `google` (each factory `(apiKey, modelId) => LanguageModel`).
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 ```ts
 // tests/unit/agent-providers-registry.test.ts
@@ -226,11 +226,11 @@ describe("createDefaultRegistry", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar** — FAIL (só `anthropic` registrado).
+- [ ] **Step 2: Run and see fail** — FAIL (only `anthropic` registered).
 
 - [ ] **Step 3: Implementar** — em `lib/agent-engine/edge/llm/providers.ts`:
 
-Trocar os imports do topo:
+Swap the top imports:
 
 ```ts
 import { createAnthropic } from '@ai-sdk/anthropic';
@@ -240,14 +240,14 @@ import type { LanguageModel } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
 ```
 
-Adicionar as constantes de endpoint junto de `ANTHROPIC_ENDPOINT`:
+Add the endpoint constants next to `ANTHROPIC_ENDPOINT`:
 
 ```ts
 const OPENAI_ENDPOINT = 'https://api.openai.com';
 const GOOGLE_ENDPOINT = 'https://generativelanguage.googleapis.com';
 ```
 
-Substituir o corpo de `createDefaultRegistry` para conter os 3, cada um com seu fetch contido:
+Replace the body of `createDefaultRegistry` to contain the 3, each with its contained fetch:
 
 ```ts
 export function createDefaultRegistry(opts?: { allowedHosts?: string[] }): ProviderRegistry {
@@ -272,7 +272,7 @@ export function createDefaultRegistry(opts?: { allowedHosts?: string[] }): Provi
 
 - [ ] **Step 4: Rodar e ver passar** — `npx vitest run tests/unit/agent-providers-registry.test.ts` → PASS.
 
-- [ ] **Step 5: Typecheck + suíte do agente + commit**
+- [ ] **Step 5: Typecheck + agent suite + commit**
 
 ```bash
 npm run typecheck
@@ -283,7 +283,7 @@ git commit -m "feat(multimodal): registra providers OpenAI e Google (multi-model
 
 ---
 
-### Task 4: TranscriptionProvider plugável (default API)
+### Task 4: TranscriptionProvider pluggable (default API)
 
 **Files:**
 - Create: `lib/messaging/media/transcription.ts`
@@ -293,9 +293,9 @@ git commit -m "feat(multimodal): registra providers OpenAI e Google (multi-model
 - Produces:
   - `interface TranscriptionProvider { transcribe(audio: Buffer, mime: string): Promise<string> }`
   - `interface TranscriptionCreds { apiKey: string; model?: string; baseUrl?: string }`
-  - `apiTranscriptionProvider(creds: TranscriptionCreds, fetchImpl?: typeof fetch): TranscriptionProvider` — POSTa multipart pro endpoint OpenAI-compatível `/v1/audio/transcriptions` (Whisper); default model `whisper-1`.
+  - `apiTranscriptionProvider(creds: TranscriptionCreds, fetchImpl?: typeof fetch): TranscriptionProvider` — POSTa multipart pro OpenAI-compatible endpoint `/v1/audio/transcriptions` (Whisper); default model `whisper-1`.
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 ```ts
 // tests/unit/media-transcription.test.ts
@@ -328,7 +328,7 @@ describe("apiTranscriptionProvider", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar** — FAIL.
+- [ ] **Step 2: Run and watch fail** — FAIL.
 
 - [ ] **Step 3: Implementar**
 
@@ -391,7 +391,7 @@ export function apiTranscriptionProvider(
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar** — PASS (2 testes).
+- [ ] **Step 4: Run and see pass** — PASS (2 tests).
 
 - [ ] **Step 5: Commit**
 
@@ -402,7 +402,7 @@ git commit -m "feat(multimodal): TranscriptionProvider plugável (API Whisper de
 
 ---
 
-### Task 5: `deriveMediaText` — despacho puro de derivação
+### Task 5: `deriveMediaText` — pure branch dispatch
 
 **Files:**
 - Create: `lib/messaging/media/derive.ts`
@@ -415,7 +415,7 @@ git commit -m "feat(multimodal): TranscriptionProvider plugável (API Whisper de
   - `interface DeriveDeps { transcriber: TranscriptionProvider; describeImage(buffer: Buffer, mime: string): Promise<string>; extractPdf(buffer: Buffer): Promise<string> }`
   - `deriveMediaText(kind: string, buffer: Buffer, mime: string, deps: DeriveDeps): Promise<string>` — audio→transcribe, document(pdf)→extractPdf, image→describeImage; outros → `""`. Trunca a 8000 chars.
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 ```ts
 // tests/unit/media-derive.test.ts
@@ -465,7 +465,7 @@ describe("deriveMediaText", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar** — FAIL.
+- [ ] **Step 2: Run and watch fail** — FAIL.
 
 - [ ] **Step 3: Implementar**
 
@@ -506,7 +506,7 @@ export async function deriveMediaText(
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar** — PASS (6 testes).
+- [ ] **Step 4: Run and see pass** — PASS (6 tests).
 
 - [ ] **Step 5: Commit**
 
@@ -517,18 +517,18 @@ git commit -m "feat(multimodal): deriveMediaText — despacho puro (áudio/pdf/i
 
 ---
 
-### Task 6: Worker de derivação — preenche `media_derived_text`
+### Task 6: Derivation Worker — fills in `media_derived_text`
 
 **Files:**
 - Create: `workers/media-derive-worker.ts`, `workers/media-derive-worker.handler.ts`
-- Modify: `workers/media-persist-worker.ts` (emitir `media.derive_requested` no sucesso), `lib/event-log/register-handlers.ts`
+- Modify: `workers/media-persist-worker.ts` (emit `media.derive_requested` on success), `lib/event-log/register-handlers.ts`
 - Test: `tests/unit/media-derive-worker.test.ts`
 
 **Interfaces:**
 - Consumes: `deriveMediaText`/`DeriveDeps` (T5), `apiTranscriptionProvider` (T4), `resolveOrgLlmConfig` (`lib/agent-engine/edge/llm/credentials.ts` → `OrgLlmConfig{provider,apiKey,defaultModel}`), `createDefaultRegistry` (T3), `modelCapabilities` (T2), `extractPdfText` de `@/lib/ai/rag/extractors/pdf`, `generateText` de `ai`, `EventHandler`/`EventRow`/`HandlerResult` de `@/lib/event-log/dispatcher`, `createAdminClient`.
-- Produces: `deriveMessageMedia(row: EventRow): Promise<HandlerResult>` e `mediaDeriveHandler: EventHandler` (key `"media_derive_v1"`, events `["media.derive_requested"]`). Efeito: `messages.media_derived_text` + `media_derived_status` ('ready'|'failed'). Idempotente (pula se já 'ready').
+- Produces: `deriveMessageMedia(row: EventRow): Promise<HandlerResult>` and `mediaDeriveHandler: EventHandler` (key `"media_derive_v1"`, events `["media.derive_requested"]`). Effect: `messages.media_derived_text` + `media_derived_status` ('ready'|'failed'). Idempotent (skips if already 'ready').
 
-- [ ] **Step 1: Escrever o teste que falha** (mocka storage + deriveMediaText — testa orquestração/idempotência/estado, não as APIs externas)
+- [ ] **Step 1: Write the test that fails** (mocka storage + deriveMediaText — tests orchestration/idempotence/state, not external APIs)
 
 ```ts
 // tests/unit/media-derive-worker.test.ts
@@ -634,7 +634,7 @@ describe("deriveMessageMedia", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar** — FAIL.
+- [ ] **Step 2: Run and watch fail** — FAIL.
 
 - [ ] **Step 3: Implementar o worker**
 
@@ -751,7 +751,7 @@ function buildDeriveDeps(llm: { provider: string; apiKey: string; defaultModel: 
 }
 ```
 
-> **Nota de implementação:** o worker precisa de um `pg.Pool` para `resolveOrgLlmConfig`. Verifique como o `workers/agent-worker/main.ts` obtém seu pool (ex.: um singleton exportado). Se não houver `@/workers/agent-worker/pool`, reutilize o mesmo mecanismo de pool que o agent-worker usa (importe de onde ele cria o `pg.Pool`), ou crie um helper `getAgentPool()` fino ali. Ajuste o import na primeira linha de erro do typecheck — NÃO invente um módulo; siga o padrão existente do daemon.
+> **Implementation note:** the worker needs a `pg.Pool` for `resolveOrgLlmConfig`. Check how `workers/agent-worker/main.ts` gets its pool (e.g. an exported singleton). If there is no `@/workers/agent-worker/pool`, reuse the same pooling mechanism that the agent-worker uses (import where it creates the `pg.Pool` from), or create a thin `getAgentPool()` helper there. Adjust import in the first typecheck error line — DO NOT invent a module; follow the existing daemon pattern.
 
 - [ ] **Step 4: Implementar o handler + registrar**
 
@@ -767,9 +767,9 @@ export const mediaDeriveHandler: EventHandler = {
 };
 ```
 
-Em `lib/event-log/register-handlers.ts`, adicionar import + `registerHandler(mediaDeriveHandler);` (junto dos existentes, sem reordenar).
+In `lib/event-log/register-handlers.ts`, add the import + `registerHandler(mediaDeriveHandler);` (alongside the existing handlers, without reordering).
 
-- [ ] **Step 5: Emitir `media.derive_requested` no persist worker** — em `workers/media-persist-worker.ts`, no ponto em que marca `media_status='stored'` com sucesso (após o upload+update ok, antes do `return { ...status:"ok" }`), emitir o evento de derivação:
+- [ ] **Step 5: Emit `media.derive_requested` in the persist worker** — at `workers/media-persist-worker.ts`, at the point where it marks `media_status='stored'` successfully (after upload+update ok, before `return { ...status:"ok" }`), emit the derivation event:
 
 ```ts
     await admin.rpc("emit_event" as never, {
@@ -782,9 +782,9 @@ Em `lib/event-log/register-handlers.ts`, adicionar import + `registerHandler(med
     } as never);
 ```
 
-(fire-and-forget no padrão do arquivo; falha de emit não reverte a persistência.)
+(fire-and-forget on file pattern; failed emit does not reverse persistence.)
 
-- [ ] **Step 6: Rodar tudo + commit**
+- [ ] **Step 6: Run all + commit**
 
 ```bash
 npm run typecheck
@@ -795,20 +795,20 @@ git commit -m "feat(multimodal): worker media_derive_v1 — preenche media_deriv
 
 ---
 
-### Task 7: Contexto do agente carrega mídia + usa derivado
+### Task 7: Agent context loads media + uses derivative
 
 **Files:**
 - Modify: `lib/agent-engine/edge/crm/get-lead-context.ts` (HistoryRow, SELECT, LeadContextMessage, flattening), `lib/agent-engine/agent/agent-config.ts` (flag `multimodalInput`)
 - Test: `tests/unit/get-lead-context-media.test.ts`
 
 **Interfaces:**
-- Consumes: nada novo além do schema.
+- Consumes: nothing new besides the schema.
 - Produces:
   - `LeadContextMessage` ganha campos opcionais: `type?: string; media_storage_path?: string | null; media_mime?: string | null`.
-  - Flattening: `body` usa `media_derived_text` quando presente; senão `[tipo]`.
+  - Flattening: `body` uses `media_derived_text` when present; else `[tipo]`.
   - `PublishedAgentConfig.multimodalInput: boolean` (lido de `v.multimodal_input`).
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 ```ts
 // tests/unit/get-lead-context-media.test.ts
@@ -845,7 +845,7 @@ describe("fitToBudget — mídia no contexto", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar** — FAIL (campos e `__test_fitToBudget` não existem).
+- [ ] **Step 2: Run and see fail** — FAIL (fields and `__test_fitToBudget` do not exist).
 
 - [ ] **Step 3: Implementar** — em `lib/agent-engine/edge/crm/get-lead-context.ts`:
 
@@ -864,7 +864,7 @@ interface HistoryRow {
 }
 ```
 
-Ampliar o SELECT do histórico (L128-135):
+Expand history SELECT (L128-135):
 
 ```ts
           `select direction, type, body, media_url, media_storage_path, media_mime,
@@ -905,16 +905,16 @@ Trocar o flattening em `fitToBudget` (L181-186):
   }));
 ```
 
-Exportar `fitToBudget` para teste (ao lado da definição):
+Export `fitToBudget` for testing (next to the definition):
 
 ```ts
 /** @internal exposto p/ teste — não usar fora de testes. */
 export const __test_fitToBudget = fitToBudget;
 ```
 
-- [ ] **Step 4: Adicionar a flag em `agent-config.ts`** — em `PublishedAgentConfig` (após `handoffToolEnabled`): `multimodalInput: boolean;`; em `Row`: `multimodal_input: boolean;`; no SELECT (após `v.handoff_tool_enabled,`): `v.multimodal_input,`; no return: `multimodalInput: r.multimodal_input,`.
+- [ ] **Step 4: Add the flag at `agent-config.ts`** — at `PublishedAgentConfig` (after `handoffToolEnabled`): `multimodalInput: boolean;`; at `Row`: `multimodal_input: boolean;`; in SELECT (after `v.handoff_tool_enabled,`): `v.multimodal_input,`; no return: `multimodalInput: r.multimodal_input,`.
 
-- [ ] **Step 5: Rodar tudo + commit**
+- [ ] **Step 5: Run everything + commit**
 
 ```bash
 npm run typecheck
@@ -925,7 +925,7 @@ git commit -m "feat(multimodal): contexto do agente carrega mídia + usa derivad
 
 ---
 
-### Task 8: Injeção da parte nativa no turno (capability-gated)
+### Task 8: Injection of the native part in turn (capability-gated)
 
 **Files:**
 - Create: `lib/agent-engine/agent/media-parts.ts`
@@ -933,10 +933,10 @@ git commit -m "feat(multimodal): contexto do agente carrega mídia + usa derivad
 - Test: `tests/unit/agent-media-parts.test.ts`
 
 **Interfaces:**
-- Consumes: `modelCapabilities` (T2); `LeadContextMessage` com campos de mídia (T7); admin storage (signed URL/bytes).
-- Produces: `buildNativeMediaParts(args): Promise<Array<{type:'image',image:URL}|{type:'file',data:URL,mediaType:string}>>` — para as mensagens INBOUND de mídia recentes do contexto, se `capabilities` permite a modalidade, gera a part com **signed URL** (TTL 300s). Retorna `[]` se flag off, provider incapaz, ou sem mídia.
+- Consumes: `modelCapabilities` (T2); `LeadContextMessage` with media fields (T7); admin storage (signed URL/bytes).
+- Produces: `buildNativeMediaParts(args): Promise<Array<{type:'image',image:URL}|{type:'file',data:URL,mediaType:string}>>` — for the context's recent media INBOUND messages, if `capabilities` enables the modality, generates the part with **signed URL** (TTL 300s). Returns `[]` if flag off, provider unable, or no media.
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 ```ts
 // tests/unit/agent-media-parts.test.ts
@@ -991,7 +991,7 @@ describe("buildNativeMediaParts", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar** — FAIL.
+- [ ] **Step 2: Run and watch fail** — FAIL.
 
 - [ ] **Step 3: Implementar**
 
@@ -1053,7 +1053,7 @@ export async function buildNativeMediaParts(args: BuildNativeMediaPartsArgs): Pr
 }
 ```
 
-- [ ] **Step 4: Injetar no `inbound-turn.ts`** — a montagem de `openingMessages` (L1150-1155) passa a incluir as parts quando houver. Substituir o bloco por:
+- [ ] **Step 4: Inject into `inbound-turn.ts`** — the assembly of `openingMessages` (L1150-1155) now includes the parts when available. Replace the block with:
 
 ```ts
   const openingText =
@@ -1071,15 +1071,15 @@ export async function buildNativeMediaParts(args: BuildNativeMediaPartsArgs): Pr
       : [{ role: 'user', content: [{ type: 'text', text: openingText }, ...nativeParts] }];
 ```
 
-Adicionar o import no topo do arquivo:
+Add import at the top of the file:
 
 ```ts
 import { buildNativeMediaParts } from '@/lib/agent-engine/agent/media-parts';
 ```
 
-> Ajuste os acessos `effectiveContext.messages`, `deps.crmCfg.supabase` e `deps.llmCfg.defaultProvider` ao shape real (o Explore confirmou `deps.crmCfg.supabase` = admin client e `effectiveContext` = o `LeadContext`). Se `deps.llmCfg` não tiver `defaultProvider`, use `'anthropic'` como fallback literal — a flag `multimodalInput` só liga quando há agente publicado, que sempre traz `provider`.
+> Adjust the accesses `effectiveContext.messages`, `deps.crmCfg.supabase` and `deps.llmCfg.defaultProvider` to the real shape (Explore confirmed `deps.crmCfg.supabase` = admin client and `effectiveContext` = o `LeadContext`). If `deps.llmCfg` does not have `defaultProvider`, use `'anthropic'` as a literal fallback — the `multimodalInput` flag only turns on when there is a published agent, which always has `provider`.
 
-- [ ] **Step 5: Prune da mídia no checkpoint** — na chamada de fechamento (~L1214-1236) que reusa `openingMessages`, garantir que a part de mídia NÃO seja re-enviada (custo). Trocar o reuso de `...openingMessages` por uma versão só-texto:
+- [ ] **Step 5: Prune media at checkpoint** — in the closing call (~L1214-1236) that reuses `openingMessages`, ensure that the media piece is NOT re-sent (cost). Swap the reuse of `...openingMessages` for a text-only version:
 
 ```ts
   const openingTextOnly: ModelMessage[] = [{ role: 'user', content: openingText }];
@@ -1087,9 +1087,9 @@ import { buildNativeMediaParts } from '@/lib/agent-engine/agent/media-parts';
   //   [...openingTextOnly, ...responseMessages, { role:'user', content: CHECKPOINT_INSTRUCTION }]
 ```
 
-(Declare `openingTextOnly` junto de `openingMessages` no Step 4 e use-o no bloco de checkpoint.)
+(Declare `openingTextOnly` next to `openingMessages` in Step 4 and use it in the checkpoint block.)
 
-- [ ] **Step 6: Rodar tudo + commit**
+- [ ] **Step 6: Run all + commit**
 
 ```bash
 npm run typecheck
@@ -1101,15 +1101,15 @@ git commit -m "feat(multimodal): injeta parte nativa no turno (capability-gated)
 
 ---
 
-### Task 9: Prova E2E real — multimodal em ≥2 modelos + HANDOFF
+### Task 9: Real E2E proof — multimodal in ≥2 models + HANDOFF
 
 **Files:**
 - Modify: `HANDOFF-inbox-multimodal.md`
-- Evidência: `.superpowers/evidence/inbox-multimodal-onda3-*.png`
+- Evidence: `.superpowers/evidence/inbox-multimodal-onda3-*.png`
 
-- [ ] **Step 1: Ambiente** — dev server + WAHA + worker de agente rodando; sessão WhatsApp WORKING; um agente publicado na org de teste com `multimodal_input=true` e uma credencial BYOK válida (Anthropic). Confirmar o worker de agente e o de derivação drenando `event_log`.
+- [ ] **Step 1: Environment** — dev server + WAHA + agent worker running; session WhatsApp WORKING; an agent published in the test org with `multimodal_input=true` and a valid BYOK credential (Anthropic). Commit the agent and branch worker by draining `event_log`.
 
-- [ ] **Step 2: Derivação provada (SQL)** — enviar do WhatsApp real: 1 imagem (ex.: foto de um produto), 1 áudio de voz (falando um pedido), 1 PDF. Drenar. SQL:
+- [ ] **Step 2: Proved derivation (SQL)** — send from the real WhatsApp: 1 image (e.g.: photo of a product), 1 voice audio (speaking an order), 1 PDF. Drain. SQL:
 
 ```sql
 select type, media_derived_status, left(media_derived_text, 80) as derivado
@@ -1117,19 +1117,19 @@ from messages where organization_id = '<org>' and media_storage_path is not null
   and created_at > now() - interval '15 minutes' order by created_at desc;
 ```
 
-Expected: `media_derived_status='ready'` e `media_derived_text` com transcrição/descrição/texto coerentes.
+Expected: `media_derived_status='ready'` and `media_derived_text` with coherent transcription/description/text.
 
-- [ ] **Step 3: Agente entende a mídia (Claude)** — deixar o agente responder ao lead. Na conversa (Playwright), verificar que a resposta do agente demonstra ter entendido o conteúdo da imagem/áudio/PDF (ex.: cita o produto da foto, responde ao pedido falado). Screenshot.
+- [ ] **Step 3: Agent understands the media (Claude)** — let the agent respond to the lead. In the conversation (Playwright), check that the agent's response demonstrates understanding of the content of the image/audio/PDF (e.g.: mentions the product in the photo, responds to the spoken request). Screenshot.
 
-- [ ] **Step 4: Prova de MODEL-AGNOSTICISMO** — trocar a config do agente para um segundo provider (OpenAI ou Google) publicando nova versão com `provider`/`model`/`credentialId` do segundo provider (credencial BYOK real fornecida pelo Rafael — PEDIR se não houver). Reenviar uma mídia (ou reprocessar o turno) e verificar que o agente responde entendendo a mídia com o SEGUNDO modelo. Screenshot lado a lado. Se o Rafael só tiver credencial de um provider, provar o segundo via o derivado textual (que é model-agnóstico por construção) + registrar que a parte nativa do 2º provider ficou pendente de credencial.
+- [ ] **Step 4: MODEL-AGNOSTICISM Test** — change the agent's config to a second provider (OpenAI or Google) publishing a new version with `provider`/`model`/`credentialId` of the second provider (real BYOK credential provided by Rafael — ASK if none exists). Resend a media (or reprocess the shift) and verify that the agent responds by understanding the media with the SECOND model. Side-by-side screenshot. If Rafael only has credentials from one provider, prove the second via the textual derivative (which is model-agnostic by construction) + record that the native part of the 2nd provider was pending credentials.
 
-- [ ] **Step 5: UX + suíte + HANDOFF** — console limpo; sem custo explosivo (a mídia entra depois do prefixo cacheável); `npm run typecheck` + `npm run lint` + `npx vitest run` verdes. Atualizar `HANDOFF-inbox-multimodal.md` (Onda 3 → status, provas dos 2 modelos, nota Onda 3.1 vídeo). Commit.
+- [ ] **Step 5: UX + suite + HANDOFF** — clean console; no explosive cost (the media comes after the cacheable prefix); `npm run typecheck` + `npm run lint` + `npx vitest run` green. Update `HANDOFF-inbox-multimodal.md` (Wave 3 → status, tests of the 2 models, Wave 3.1 video note). Commit.
 
 ---
 
 ## Self-review (feito na escrita)
 
-- **Cobertura do spec (Onda 3):** camada universal (derivado) = T4+T5+T6; usa derivado no contexto = T7; camada nativa capability-gated = T2+T8; multi-modelo (openai+google) = T3; flag por-agente = T1+T7; transcrição plugável = T4; colunas = T1. Vídeo explicitamente diferido (Onda 3.1) — coerente com "flag off default" e ausência de ffmpeg. Prova ≥2 modelos = T9.
-- **Model-agnóstico garantido:** T6 preenche derivado (texto) para qualquer org/provider; T7 injeta esse texto no contexto → qualquer modelo lê; T8 só ADICIONA nativo quando capability confirma, default conservador (T2) nunca quebra modelo novo.
-- **Sem placeholders:** todo step tem código/comando/expected. As duas notas de implementação (pool do worker; shapes de `deps` no inbound-turn) apontam o padrão existente a seguir, não deixam lógica em aberto.
-- **Consistência de tipos:** `ModelCapabilities{image,pdf}` (T2) usado em T6/T8; `DeriveDeps` (T5) montado em T6; `LeadContextMessage` estendido (T7) consumido em T8; `MEDIA_DERIVE_CONSUMER_KEY` idem T6; `multimodalInput` (T7) lido em T8.
+- **Spec coverage (Wave 3):** universal layer (derived) = T4+T5+T6; uses derivative in context = T7; native layer capability-gated = T2+T8; multi-model (openai+google) = T3; flag per-agent = T1+T7; pluggable transcript = T4; columns = T1. Explicitly deferred video (Wave 3.1) — consistent with "flag off default" and absence of ffmpeg. Test ≥2 models = T9.
+- **Guaranteed model-agnostic:** T6 fills derivative (text) for any org/provider; T7 injects this text into the context → any model reads it; T8 only ADDS native when capability confirms, conservative default (T2) never breaks new model.
+- **No placeholders:** every step has code/command/expected. The two implementation notes (worker pool; `deps` shapes in inbound-turn) point to the existing pattern below, leaving no logic open.
+- **Type consistency:** `ModelCapabilities{image,pdf}` (T2) used in T6/T8; `DeriveDeps` (T5) mounted on T6; `LeadContextMessage` extended (T7) consumed in T8; `MEDIA_DERIVE_CONSUMER_KEY` ditto T6; `multimodalInput` (T7) read at T8.

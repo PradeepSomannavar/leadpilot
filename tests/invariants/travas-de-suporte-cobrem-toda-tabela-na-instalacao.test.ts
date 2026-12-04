@@ -3,16 +3,16 @@ import { execFileSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const container = process.env.TEST_DB_CONTAINER;
-const moldeDuasAplicacoes = process.env.TEST_DB_TEMPLATE;
-const moldeUmaAplicacao = process.env.TEST_DB_TEMPLATE_UMA_APLICACAO;
-if (!container || !moldeDuasAplicacoes || !moldeUmaAplicacao) {
+const moldTwoApplications = process.env.TEST_DB_TEMPLATE;
+const moldOneApplication = process.env.TEST_DB_TEMPLATE_UMA_APLICACAO;
+if (!container || !moldTwoApplications || !moldOneApplication) {
   throw new Error(
     "TEST_DB_CONTAINER/TEST_DB_TEMPLATE/TEST_DB_TEMPLATE_UMA_APLICACAO ausentes — rode via `pnpm test:db` " +
       "(scripts/test-db.sh), que tira o molde de aplicação única entre o install e o update.",
   );
 }
 
-const BANCO = "inv_travas_de_suporte_uma_aplicacao";
+const DATABASE = "inv_travas_de_suporte_uma_aplicacao";
 
 function psql(db: string, script: string): string {
   return execFileSync(
@@ -22,13 +22,13 @@ function psql(db: string, script: string): string {
   ).trim();
 }
 
-/** Quantas aplicações do baseline o banco registrou (uma linha por aplicação, gravada por scripts/test-db.sh). */
-const APLICACOES_DO_BASELINE = `
+
+const APPLICATIONS_OF_BASELINE = `
   select case when to_regclass('test_db.aplicacoes_do_baseline') is null then 'sem contador'
               else (select count(*)::text from test_db.aplicacoes_do_baseline) end;`;
 
-/** A regra de seleção da função, sobre o catálogo aplicado. `gravavel` escolhe o lado. */
-const REGRA = (gravavel: boolean) => `
+
+const RULE = (gravavel: boolean) => `
   select c.oid, c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity
      and (exists (select 1 from pg_attribute a
@@ -38,8 +38,8 @@ const REGRA = (gravavel: boolean) => `
           or has_table_privilege('authenticated', c.oid, 'update')
           or has_table_privilege('authenticated', c.oid, 'delete'))`;
 
-/** Trava CORRETA: nome, restritiva, só `authenticated`, comando certo, guarda na expressão. */
-const TRAVA_CORRETA = `
+
+const LOCK_CORRETA = `
   select p.polrelid, p.polname from pg_policy p
    where not p.polpermissive
      and p.polroles = array[(select oid from pg_roles where rolname = 'authenticated')]::oid[]
@@ -51,13 +51,13 @@ const TRAVA_CORRETA = `
           or (p.polname = 'support_write_delete' and p.polcmd = 'd'
               and pg_get_expr(p.polqual, p.polrelid) like '%fn_support_write_allowed(%'))`;
 
-const CONJUNTO_DE_TRAVAS = `
+const SET_OF_TRAVAS = `
   select count(*) || '|' || coalesce(string_agg(c.relname || ':' || p.polname, ',' order by c.relname, p.polname), '')
     from pg_policy p join pg_class c on c.oid = p.polrelid join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and p.polname like 'support_write\\_%';`;
 
-const TABELA_CRIADA_POR_ULTIMO = `
-  with alvo as (${REGRA(true)})
+const TABLE_CREATED_BY_LAST = `
+  with alvo as (${RULE(true)})
   select quote_ident(alvo.relname) from alvo
    where has_table_privilege('authenticated', alvo.oid, 'insert')
      and has_table_privilege('authenticated', alvo.oid, 'update')
@@ -85,104 +85,104 @@ const TABELA_CRIADA_POR_ULTIMO = `
    limit 1;`;
 
 beforeAll(() => {
-  // DROP/CREATE DATABASE não rodam em bloco de transação: `-f -` manda statement a statement.
+
   psql(
     "template1",
-    `drop database if exists ${BANCO} with (force);\ncreate database ${BANCO} template ${moldeUmaAplicacao};\n`,
+    `drop database if exists ${DATABASE} with (force);\ncreate database ${DATABASE} template ${moldOneApplication};\n`,
   );
 });
 
 afterAll(() => {
-  psql("template1", `drop database if exists ${BANCO} with (force);\n`);
+  psql("template1", `drop database if exists ${DATABASE} with (force);\n`);
 });
 
-describe("travas do modo somente leitura do suporte — baseline aplicado UMA vez", () => {
-  describe("o instrumento: o banco medido é de uma aplicação do baseline", () => {
-    it("o molde padrão registra DUAS aplicações (o contador está vivo)", () => {
+describe("support read-only mode locks — baseline applied ONCE", () => {
+  describe("the instrument: the measured bank is from a baseline application", () => {
+    it("the standard mold records TWO applications (the counter is alive)", () => {
       expect(
-        psql(moldeDuasAplicacoes, APLICACOES_DO_BASELINE),
+        psql(moldTwoApplications, APPLICATIONS_OF_BASELINE),
         "scripts/test-db.sh deixou de registrar cada aplicação do baseline em test_db.aplicacoes_do_baseline " +
           "(install + update = 2) — sem o contador, o caso seguinte não prova nada.",
       ).toBe("2");
     });
 
-    it("o banco medido registra UMA aplicação (molde tirado entre o install e o update)", () => {
-      const aplicacoes = psql(BANCO, APLICACOES_DO_BASELINE);
+    it("the measured bank records ONE application (template taken between install and update)", () => {
+      const applications = psql(DATABASE, APPLICATIONS_OF_BASELINE);
       expect(
-        aplicacoes,
-        `o molde $TEST_DB_TEMPLATE_UMA_APLICACAO registra ${aplicacoes} aplicação(ões) do baseline, e não 1: ` +
+        applications,
+        `o molde $TEST_DB_TEMPLATE_UMA_APLICACAO registra ${applications} aplicação(ões) do baseline, e não 1: ` +
           "scripts/test-db.sh tem de tirá-lo DEPOIS do install e ANTES do update. Tirado depois do update, " +
           "este arquivo mede a atualização e fica verde mesmo quando a instalação nova difere dela.",
       ).toBe("1");
     });
   });
 
-  it("toda tabela do escopo gravável pela sessão tem as três travas restritivas", () => {
-    const saida = psql(
-      BANCO,
-      `with alvo as (${REGRA(true)}), trava as (${TRAVA_CORRETA})
+  it("every table in the scope writable by the session has the three restrictive locks", () => {
+    const output = psql(
+      DATABASE,
+      `with alvo as (${RULE(true)}), trava as (${LOCK_CORRETA})
        select count(*) || '|' || coalesce(string_agg(relname, ',' order by relname)
                 filter (where (select count(*) from trava t where t.polrelid = alvo.oid) <> 3), '')
          from alvo;`,
     );
-    const [alcancadas, semAsTres] = saida.split("|");
+    const [alcancadas, withoutThree] = output.split("|");
 
-    // Vacuidade: uma regra que não alcança nada deixaria a lista abaixo vazia por ausência de dado.
+
     expect(Number(alcancadas), "a regra de seleção não alcançou tabela nenhuma").toBeGreaterThan(0);
-    expect(semAsTres, `tabelas sem as três travas corretas após UMA aplicação: ${semAsTres}`).toBe("");
+    expect(withoutThree, `tabelas sem as três travas corretas após UMA aplicação: ${withoutThree}`).toBe("");
   });
 
-  it("tabela do escopo só do servidor segue sem nenhuma trava support_write", () => {
-    const saida = psql(
-      BANCO,
-      `with alvo as (${REGRA(false)})
+  it("server-only scope table continues without any locks support_write", () => {
+    const output = psql(
+      DATABASE,
+      `with alvo as (${RULE(false)})
        select count(*) || '|' || coalesce(string_agg(relname, ',' order by relname)
                 filter (where exists (select 1 from pg_policy p
                                        where p.polrelid = alvo.oid and p.polname like 'support_write\\_%')), '')
          from alvo;`,
     );
-    const [alcancadas, comTrava] = saida.split("|");
+    const [alcancadas, withLock] = output.split("|");
 
     expect(Number(alcancadas), "nenhuma tabela de organização só do servidor foi encontrada").toBeGreaterThan(0);
-    expect(comTrava, `tabela só do servidor com trava support_write: ${comTrava}`).toBe("");
+    expect(withLock, `tabela só do servidor com trava support_write: ${withLock}`).toBe("");
   });
 
-  it("uma aplicação e duas aplicações chegam ao mesmo conjunto de travas", () => {
-    const uma = psql(BANCO, CONJUNTO_DE_TRAVAS);
-    const duas = psql(moldeDuasAplicacoes, CONJUNTO_DE_TRAVAS);
+  it("one application and two applications reach the same set of locks", () => {
+    const one = psql(DATABASE, SET_OF_TRAVAS);
+    const two = psql(moldTwoApplications, SET_OF_TRAVAS);
 
-    expect(Number(uma.split("|")[0]), "nenhuma trava support_write em public").toBeGreaterThan(0);
-    expect(uma).toBe(duas);
+    expect(Number(one.split("|")[0]), "nenhuma trava support_write em public").toBeGreaterThan(0);
+    expect(one).toBe(two);
   });
 
-  describe("comportamento: vale para toda tabela do escopo, inclusive a criada por último", () => {
-    const ator = "f2740000-0000-4000-8000-000000000001";
-    const sessao = "f2740000-0000-4000-8000-000000000002";
-    const orgA = "f2740000-0000-4000-8000-000000000004";
+  describe("behavior: applies to every table in the scope, including the last one created", () => {
+    const actor = "f2740000-0000-4000-8000-000000000001";
+    const session = "f2740000-0000-4000-8000-000000000002";
+    const org = "f2740000-0000-4000-8000-000000000004";
     const orgB = "f2740000-0000-4000-8000-000000000005";
 
-    let tabelaMemo: string | undefined;
-    /** `public.<nome citado>` da tabela escolhida pelo catálogo; lança se não houver nenhuma. */
-    function tabela(): string {
-      tabelaMemo ??= psql(BANCO, TABELA_CRIADA_POR_ULTIMO);
-      if (tabelaMemo === "") {
+    let tableMemo: string | undefined;
+
+    function table(): string {
+      tableMemo ??= psql(DATABASE, TABLE_CREATED_BY_LAST);
+      if (tableMemo === "") {
         throw new Error(
           "nenhuma tabela do escopo aceita uma linha só com organization_id e é gravável por authenticated",
         );
       }
-      return `public.${tabelaMemo}`;
+      return `public.${tableMemo}`;
     }
 
     const semente = `begin;
-insert into auth.users(id,email) values('${ator}','support-trava@invariant.test');
-insert into auth.sessions(id,user_id,aal) values('${sessao}','${ator}','aal1');
-insert into organizations(id,slug,display_name,legal_name) values('${orgA}','trava-a','A','A'),('${orgB}','trava-b','B','B');
-insert into user_organizations(organization_id,user_id,role,accepted_at) values('${orgA}','${ator}','admin',now());
-insert into platform_admins(user_id,granted_by,scope,mfa_required,reason) values('${ator}','${ator}','full',false,'Local test');`;
+insert into auth.users(id,email) values('${actor}','support-trava@invariant.test');
+insert into auth.sessions(id,user_id,aal) values('${session}','${actor}','aal1');
+insert into organizations(id,slug,display_name,legal_name) values('${org}','trava-a','A','A'),('${orgB}','trava-b','B','B');
+insert into user_organizations(organization_id,user_id,role,accepted_at) values('${org}','${actor}','admin',now());
+insert into platform_admins(user_id,granted_by,scope,mfa_required,reason) values('${actor}','${actor}','full',false,'Local test');`;
 
-    const entrar = (modo: "full" | "support_readonly") => `
-select fn_start_support('${ator}','${sessao}','${orgB}','${orgA}','${modo}',3600);
-select set_config('request.jwt.claims','{"sub":"${ator}","session_id":"${sessao}","aal":"aal1"}',true);
+    const signIn = (modo: "full" | "support_readonly") => `
+select fn_start_support('${actor}','${session}','${orgB}','${org}','${modo}',3600);
+select set_config('request.jwt.claims','{"sub":"${actor}","session_id":"${session}","aal":"aal1"}',true);
 do $$ begin
   if fn_support_context()->>'access_mode' is distinct from '${modo}' or fn_support_context()->>'status' <> 'active' then
     raise exception 'sessão de suporte não ficou ativa no modo ${modo}: %', fn_support_context();
@@ -190,19 +190,19 @@ do $$ begin
 end $$;
 set local role authenticated;`;
 
-    function provar(corpo: string) {
-      expect(psql(BANCO, `${semente}\n${corpo}\nrollback;\nselect 'provado';`)).toContain("provado");
+    function prove(body: string) {
+      expect(psql(DATABASE, `${semente}\n${body}\nrollback;\nselect 'provado';`)).toContain("provado");
     }
 
-    it("a tabela do escopo criada por último é encontrada pelo catálogo", () => {
-      expect(tabela()).toMatch(/^public\./);
+    it("the last created scope table is found by the catalog", () => {
+      expect(table()).toMatch(/^public\./);
     });
 
-    it("modo somente leitura: insert é recusado pela trava", () =>
-      provar(`${entrar("support_readonly")}
+    it("read-only mode: insert is refused by lock", () =>
+      prove(`${signIn("support_readonly")}
 do $$ begin
   begin
-    insert into ${tabela()}(organization_id) values ('${orgB}');
+    insert into ${table()}(organization_id) values ('${orgB}');
     raise exception 'insert passou em modo somente leitura';
   exception when insufficient_privilege then
     if sqlerrm not like '%support_write_insert%' then
@@ -211,33 +211,33 @@ do $$ begin
   end;
 end $$;`));
 
-    it("modo somente leitura: update e delete não alcançam a linha", () =>
-      provar(`insert into ${tabela()}(organization_id) values ('${orgB}');
-select set_config('inv.ctid', (select ctid::text from ${tabela()} where organization_id = '${orgB}'), true);
-${entrar("support_readonly")}
+    it("read-only mode: update and delete do not reach the line", () =>
+      prove(`insert into ${table()}(organization_id) values ('${orgB}');
+select set_config('inv.ctid', (select ctid::text from ${table()} where organization_id = '${orgB}'), true);
+${signIn("support_readonly")}
 do $$ declare n int; begin
-  update ${tabela()} set organization_id = organization_id where organization_id = '${orgB}';
+  update ${table()} set organization_id = organization_id where organization_id = '${orgB}';
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'update alcançou % linha(s) em modo somente leitura', n; end if;
-  delete from ${tabela()} where organization_id = '${orgB}';
+  delete from ${table()} where organization_id = '${orgB}';
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'delete alcançou % linha(s) em modo somente leitura', n; end if;
 end $$;
 reset role;
 do $$ begin
-  if (select ctid::text from ${tabela()} where organization_id = '${orgB}') is distinct from current_setting('inv.ctid') then
+  if (select ctid::text from ${table()} where organization_id = '${orgB}') is distinct from current_setting('inv.ctid') then
     raise exception 'a linha mudou ou sumiu em modo somente leitura';
   end if;
 end $$;`));
 
-    it("modo completo (controle): insert, update e delete gravam na mesma tabela", () =>
-      provar(`${entrar("full")}
+    it("full mode (control): insert, update and delete write to the same table", () =>
+      prove(`${signIn("full")}
 do $$ declare n int; begin
-  insert into ${tabela()}(organization_id) values ('${orgB}');
-  update ${tabela()} set organization_id = organization_id where organization_id = '${orgB}';
+  insert into ${table()}(organization_id) values ('${orgB}');
+  update ${table()} set organization_id = organization_id where organization_id = '${orgB}';
   get diagnostics n = row_count;
   if n <> 1 then raise exception 'update em modo completo alcançou % linha(s)', n; end if;
-  delete from ${tabela()} where organization_id = '${orgB}';
+  delete from ${table()} where organization_id = '${orgB}';
   get diagnostics n = row_count;
   if n <> 1 then raise exception 'delete em modo completo alcançou % linha(s)', n; end if;
 end $$;`));

@@ -14,13 +14,13 @@ import { useEditLead } from "@/hooks/kanban/useUpdateLead";
 const PIPELINE = "p-1";
 let titulo = "Antes";
 
-function paginasPedidas() {
+function pagesRequests() {
   return api.get.mock.calls.filter(([url]) =>
     String(url).startsWith(`/api/v1/pipelines/${PIPELINE}/leads?page=1`),
   ).length;
 }
 
-function montar<T>(hook: () => T) {
+function build<T>(hook: () => T) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
@@ -39,29 +39,29 @@ beforeEach(() => {
   }));
 });
 
-describe("a Lista se atualiza depois de uma escrita no funil", () => {
-  it("Novo Lead com a Lista aberta pede a página 1 de novo", async () => {
+describe("the List is updated after writing to the funnel", () => {
+  it("New Lead with the List open asks for page 1 again", async () => {
     api.post.mockResolvedValue({ data: { id: "l-2" } });
-    const { result } = montar(() => ({
+    const { result } = build(() => ({
       lista: useLeadsPaginados(PIPELINE, 1),
       criar: useCreateLead(PIPELINE),
     }));
     await waitFor(() => expect(result.current.lista.isSuccess).toBe(true));
-    expect(paginasPedidas()).toBe(1);
+    expect(pagesRequests()).toBe(1);
 
     await act(async () => {
       await result.current.criar.mutateAsync({ title: "New" } as never);
     });
 
-    await waitFor(() => expect(paginasPedidas()).toBe(2));
+    await waitFor(() => expect(pagesRequests()).toBe(2));
   });
 
-  it("editar pela ficha aberta na Lista traz o valor novo sem recarregar", async () => {
+  it("editing from the open tab in the List brings the new value without reloading", async () => {
     api.patch.mockImplementation(async () => {
       titulo = "Depois";
       return { data: { id: "l-1", title: "Depois" } };
     });
-    const { result } = montar(() => ({
+    const { result } = build(() => ({
       lista: useLeadsPaginados(PIPELINE, 1),
       editar: useEditLead(PIPELINE),
     }));
@@ -72,6 +72,6 @@ describe("a Lista se atualiza depois de uma escrita no funil", () => {
     });
 
     await waitFor(() => expect(result.current.lista.data?.leads[0]?.title).toBe("Depois"));
-    expect(paginasPedidas()).toBe(2);
+    expect(pagesRequests()).toBe(2);
   });
 });

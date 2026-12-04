@@ -12,8 +12,8 @@ import {
   type MotivoDaQueda,
 } from "@/lib/ai/pontos/reserva-da-assinatura";
 
-describe("classificarFalhaDaAssinatura — o que aconteceu", () => {
-  const casos: [string, number | null, string | null, MotivoDaQueda | null][] = [
+describe("classifySubscriptionFailed — what happened", () => {
+  const cases: [string, number | null, string | null, MotivoDaQueda | null][] = [
     ["janela de uso estourada", 429, null, "limite_de_uso"],
     ["crédito esgotado devolve 402", 402, null, "limite_de_uso"],
     [
@@ -38,111 +38,111 @@ describe("classificarFalhaDaAssinatura — o que aconteceu", () => {
     ["sem resposta com detalhe de rede", null, "fetch failed", "rede"],
   ];
 
-  it.each(casos)("%s", (_nome, status, detalhe, esperado) => {
-    expect(classificarFalhaDaAssinatura(status, detalhe)).toBe(esperado);
+  it.each(cases)("%s", (name, status, detail, expected) => {
+    expect(classificarFalhaDaAssinatura(status, detail)).toBe(expected);
   });
 
-  it("200 e 201 não são queda", () => {
+  it("200 and 201 are not falling", () => {
     expect(classificarFalhaDaAssinatura(200)).toBeNull();
     expect(classificarFalhaDaAssinatura(201, "created")).toBeNull();
   });
 });
 
-describe("decidirQuedaDaAssinatura — para onde vai", () => {
-  it("com reserva, cai para a chave de API da organização", () => {
-    const decisao = decidirQuedaDaAssinatura({ motivo: "limite_de_uso", temChaveDeReserva: true });
-    expect(decisao).toEqual({
+describe("decideQuedaDaSubscription — where is it going", () => {
+  it("with reservation, falls to the organization's API key", () => {
+    const decision = decidirQuedaDaAssinatura({ motivo: "limite_de_uso", temChaveDeReserva: true });
+    expect(decision).toEqual({
       acao: "tentar_reserva",
       provedorDeReserva: PROVEDOR_DE_RESERVA_DA_ASSINATURA,
       motivo: "limite_de_uso",
     });
   });
 
-  it("vida longa ao 429: a queda vale para os cinco motivos", () => {
-    const motivos: MotivoDaQueda[] = [
+  it("Long live the 429: the fall applies to the five reasons", () => {
+    const reasons: MotivoDaQueda[] = [
       "limite_de_uso",
       "token_expirado",
       "sem_autorizacao",
       "falha_do_provedor",
       "rede",
     ];
-    for (const motivo of motivos) {
-      const decisao = decidirQuedaDaAssinatura({ motivo, temChaveDeReserva: true });
-      expect(decisao?.acao, `${motivo} deveria cair para a reserva`).toBe("tentar_reserva");
+    for (const reason of reasons) {
+      const decision = decidirQuedaDaAssinatura({ motivo: reason, temChaveDeReserva: true });
+      expect(decision?.acao, `${reason} deveria cair para a reserva`).toBe("tentar_reserva");
     }
   });
 
-  it("sem chave de reserva, a conversa vai para um humano — nunca fica calada", () => {
-    const decisao = decidirQuedaDaAssinatura({ motivo: "token_expirado", temChaveDeReserva: false });
-    expect(decisao).toEqual({ acao: "passar_para_humano", motivo: "token_expirado" });
-    // O motivo é o que o chamador registra no painel para explicar a troca.
-    expect(decisao && "motivo" in decisao ? decisao.motivo : null).toBe("token_expirado");
+  it("without a spare key, the conversation goes to a human — never silent", () => {
+    const decision = decidirQuedaDaAssinatura({ motivo: "token_expirado", temChaveDeReserva: false });
+    expect(decision).toEqual({ acao: "passar_para_humano", motivo: "token_expirado" });
+
+    expect(decision && "motivo" in decision ? decision.motivo : null).toBe("token_expirado");
   });
 
-  it("sem reserva, o erro de pedido TAMBÉM passa para um humano — a falha não vira silêncio (#3371)", () => {
-    // Antes da #3371 o 400 nosso não gerava motivo nenhum: sem reserva, o turno
-    // morria calado, do mesmo jeito que o 400 de cota estourada.
-    const decisao = decidirQuedaDaAssinatura({ motivo: "erro_de_pedido", temChaveDeReserva: false });
-    expect(decisao).toEqual({ acao: "passar_para_humano", motivo: "erro_de_pedido" });
+  it("without reservation, the order error ALSO passes to a human — failure does not become silence (#3371)", () => {
+
+
+    const decision = decidirQuedaDaAssinatura({ motivo: "erro_de_pedido", temChaveDeReserva: false });
+    expect(decision).toEqual({ acao: "passar_para_humano", motivo: "erro_de_pedido" });
   });
 
-  it("com reserva, o erro de pedido NÃO cai: o mesmo corpo seria recusado de novo", () => {
+  it("with reservation, the order error DOES NOT fall: the same body would be refused again", () => {
     expect(decidirQuedaDaAssinatura({ motivo: "erro_de_pedido", temChaveDeReserva: true })).toBeNull();
   });
 
-  it("sem falha não há decisão", () => {
+  it("without failure there is no decision", () => {
     expect(decidirQuedaDaAssinatura({ motivo: null, temChaveDeReserva: true })).toBeNull();
     expect(decidirQuedaDaAssinatura({ motivo: null, temChaveDeReserva: false })).toBeNull();
   });
 });
 
-describe("decidirQuedaDoProvedor — quem tem direito a cair", () => {
-  it("a assinatura que falhou cai para a chave da organização", () => {
-    const decisao = decidirQuedaDoProvedor({
+describe("decideQuedaDoProvedor — who has the right to fall", () => {
+  it("the failed subscription drops to the organization key", () => {
+    const decision = decidirQuedaDoProvedor({
       provider: PROVEDOR_POR_ASSINATURA,
       status: 429,
       temChaveDeReserva: true,
     });
-    expect(decisao?.acao).toBe("tentar_reserva");
+    expect(decision?.acao).toBe("tentar_reserva");
   });
 
-  it("o 400 NÃO cai, mesmo com reserva cadastrada", () => {
-    // O corpo recusado seria recusado de novo pela outra credencial: duas
-    // chamadas para colher dois erros, e o defeito nosso sai de vista.
-    const decisao: DecisaoDaQueda | null = decidirQuedaDoProvedor({
+  it("the 400 DOES NOT drop, even with a registered reservation", () => {
+
+
+    const decision: DecisaoDaQueda | null = decidirQuedaDoProvedor({
       provider: PROVEDOR_POR_ASSINATURA,
       status: 400,
       detalhe: "invalid request",
       temChaveDeReserva: true,
     });
-    expect(decisao).toBeNull();
+    expect(decision).toBeNull();
   });
 
-  it("o 400 que DIZ ser limite de uso é limite de uso — e cai para a reserva (#3371)", () => {
-    const decisao = decidirQuedaDoProvedor({
+  it("the 400 that SAYS to be a usage limit is a usage limit — and falls to the reserve (#3371)", () => {
+    const decision = decidirQuedaDoProvedor({
       provider: PROVEDOR_POR_ASSINATURA,
       status: 400,
       detalhe: "The ChatGPT user has reached their Subscription Sharing usage limit",
       temChaveDeReserva: true,
     });
-    expect(decisao).toEqual({
+    expect(decision).toEqual({
       acao: "tentar_reserva",
       provedorDeReserva: PROVEDOR_DE_RESERVA_DA_ASSINATURA,
       motivo: "limite_de_uso",
     });
   });
 
-  it("o 400 que é nosso, sem reserva, passa para um humano — nunca silêncio (#3371)", () => {
-    const decisao = decidirQuedaDoProvedor({
+  it("the 400 that is ours, without reserve, passes to a human — never silence (#3371)", () => {
+    const decision = decidirQuedaDoProvedor({
       provider: PROVEDOR_POR_ASSINATURA,
       status: 400,
       detalhe: "invalid tool schema",
       temChaveDeReserva: false,
     });
-    expect(decisao).toEqual({ acao: "passar_para_humano", motivo: "erro_de_pedido" });
+    expect(decision).toEqual({ acao: "passar_para_humano", motivo: "erro_de_pedido" });
   });
 
-  it("provedor nativo que falha segue com o desfecho de sempre — não cai para chave alheia", () => {
+  it("native provider that fails continues with the usual outcome — it does not fall to someone else’s key", () => {
     for (const id of IDS_DE_PROVEDOR.filter((x) => x !== PROVEDOR_POR_ASSINATURA)) {
       expect(
         decidirQuedaDoProvedor({ provider: id, status: 401, temChaveDeReserva: true }),
@@ -151,26 +151,26 @@ describe("decidirQuedaDoProvedor — quem tem direito a cair", () => {
     }
   });
 
-  it("o provedor desconhecido também não cai", () => {
+  it("the unknown provider doesn't crash either", () => {
     expect(
       decidirQuedaDoProvedor({ provider: "openai-assinatura-antiga", status: 429, temChaveDeReserva: true }),
     ).toBeNull();
   });
 });
 
-describe("a reserva é um par declarado, e a queda é assimétrica", () => {
-  it("a assinatura tem reserva, e é a chave de API da OpenAI", () => {
+describe("the reserve is a declared pair, and the drop is asymmetric", () => {
+  it("the signature is reserved, and is the OpenAI API key", () => {
     expect(provedorDeReserva(PROVEDOR_POR_ASSINATURA)).toBe("openai");
     expect(PROVEDOR_DE_RESERVA_DA_ASSINATURA).toBe("openai");
   });
 
-  it("o id da assinatura é NOVO — não se disfarça de `openai`", () => {
-    // Se os dois fossem o mesmo id, a reserva seria o caminho que falhou: a
-    // queda cairia em si mesma e o cliente ficaria sem resposta.
+  it("subscription id is NEW — not disguised as `openai`", () => {
+
+
     expect(PROVEDOR_POR_ASSINATURA).not.toBe(PROVEDOR_DE_RESERVA_DA_ASSINATURA);
   });
 
-  it("`openai` não tem reserva: a queda nunca é da chave para a assinatura", () => {
+  it("`openai` has no reserve: the fall is never the key to the signature", () => {
     expect(provedorDeReserva("openai")).toBeNull();
     expect(provedorDeReserva("anthropic")).toBeNull();
     expect(provedorDeReserva("custom")).toBeNull();

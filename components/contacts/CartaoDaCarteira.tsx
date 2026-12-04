@@ -16,37 +16,28 @@ interface Props {
   contactId: string;
 }
 
-/** CARTÃO "CARTEIRA" DA FICHA DO CONTATO (#2591, regra 2). */
 export function CartaoDaCarteira({ contactId }: Props) {
   const t = useT();
-  const carteira = useCarteiraDoContato(contactId, true);
-  // A capacidade vem do SERVIDOR (#3746): é a mesma régua que o PATCH aplica.
-  const podeMudar = carteira.data?.pode_alterar === true;
-  // A lista de membros serve DUAS coisas: o nome do dono (regra 2 — quem atende
-  // precisa ver o NOME de quem é o cliente) e as opções do seletor.
-  const membros = useAssignableMembers(true);
-  const definir = useDefinirCarteira(contactId);
-  // O cartão monta DUAS vezes na conversa (painel xl, oculto mas montado, e o
-  // diálogo "Ficha"): id fixo fazia o label do diálogo apontar para o select oculto.
-  const idDoSeletor = useId();
+  const portfolio = useCarteiraDoContato(contactId, true);
+  const canChange = portfolio.data?.pode_alterar === true;
+  const members = useAssignableMembers(true);
+  const set = useDefinirCarteira(contactId);
+  const idOfSelector = useId();
 
-  // `__sem_dono__` é o sentinela de "sem dono" no select nativo (a opção de valor
-  // vazio existe no HTML, mas o sentinela deixa o estado explícito no código).
-  const [selecionado, setSelecionado] = useState<string>("__sem_dono__");
-  const donoAtual = carteira.data?.dono_user_id ?? null;
+  const [selected, setSelected] = useState<string>("__sem_dono__");
+  const ownerCurrent = portfolio.data?.dono_user_id ?? null;
 
   useEffect(() => {
-    if (carteira.data) setSelecionado(carteira.data.dono_user_id ?? "__sem_dono__");
-  }, [carteira.data]);
+    if (portfolio.data) setSelected(portfolio.data.dono_user_id ?? "__sem_dono__");
+  }, [portfolio.data]);
 
-  const membroDoDono = (membros.data ?? []).find((m) => m.user_id === donoAtual) ?? null;
-  const nomeDoDono = membroDoDono?.full_name ?? null;
-  const conta = carteira.data?.qualificado === true;
-  const selecionadoLimpo = selecionado === "__sem_dono__" ? null : selecionado;
-  const mudou = selecionadoLimpo !== donoAtual;
+  const memberOfOwner = (members.data ?? []).find((m) => m.user_id === ownerCurrent) ?? null;
+  const nameOfOwner = memberOfOwner?.full_name ?? null;
+  const account = portfolio.data?.qualificado === true;
+  const selectedClean = selected === "__sem_dono__" ? null : selected;
+  const changed = selectedClean !== ownerCurrent;
 
-  // Erro de leitura não é "sem dono": afirmar ausência sem ter lido seria mentir.
-  if (carteira.isError) return null;
+  if (portfolio.isError) return null;
 
   return (
     <Card className="p-4" data-testid="carteira-do-contato">
@@ -58,15 +49,15 @@ export function CartaoDaCarteira({ contactId }: Props) {
             {t("The salesperson who owns this customer. Without an owner, support follows the usual flow.")}
           </p>
 
-          {!carteira.data ? (
+          {!portfolio.data ? (
             <Skeleton className="mt-3 h-6 w-40" />
-          ) : donoAtual ? (
+          ) : ownerCurrent ? (
             <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="carteira-dono">
               <span className="text-sm">
                 {t("Portfolio owner:")}{" "}
-                <strong>{nomeDoDono ?? t("Team member")}</strong>
+                <strong>{nameOfOwner ?? t("Team member")}</strong>
               </span>
-              {!conta && (
+              {!account && (
                 <Badge variant="warning" data-testid="carteira-dono-inativo">
                   {t("Doesn't count: left the team or is read-only")}
                 </Badge>
@@ -78,23 +69,19 @@ export function CartaoDaCarteira({ contactId }: Props) {
             </p>
           )}
 
-          {podeMudar && (
+          {canChange && (
             <div className="mt-3 flex flex-wrap items-end gap-2">
               <div className="space-y-1">
-                <Label htmlFor={idDoSeletor}>{t("Choose the owning salesperson")}</Label>
-                {/* Select NATIVO, como o das telas de cobrança e agenda: o dono é um
-                    punhado de ids e o rótulo é o nome do membro — a lista não pede
-                    um combobox com busca, e um `<select>` é alcançável por teclado
-                    e leitor de tela sem mais uma camada de JS. */}
+                <Label htmlFor={idOfSelector}>{t("Choose the owning salesperson")}</Label>
                 <select
-                  id={idDoSeletor}
+                  id={idOfSelector}
                   className="h-11 w-full lg:h-9 max-w-xs rounded-md border bg-background px-2 text-sm"
-                  value={selecionado}
+                  value={selected}
                   data-testid="carteira-seletor"
-                  onChange={(e) => setSelecionado(e.target.value)}
+                  onChange={(e) => setSelected(e.target.value)}
                 >
                   <option value="__sem_dono__">{t("No owning salesperson")}</option>
-                  {(membros.data ?? []).map((m) => (
+                  {(members.data ?? []).map((m) => (
                     <option key={m.user_id} value={m.user_id}>
                       {rotuloDoMembro(m, t)}
                     </option>
@@ -103,11 +90,11 @@ export function CartaoDaCarteira({ contactId }: Props) {
               </div>
               <Button
                 size="sm"
-                disabled={!mudou || definir.isPending}
+                disabled={!changed || set.isPending}
                 data-testid="carteira-salvar"
-                onClick={() => definir.mutate(selecionadoLimpo)}
+                onClick={() => set.mutate(selectedClean)}
               >
-                {definir.isPending ? t("Saving...") : t("Save portfolio")}
+                {set.isPending ? t("Saving...") : t("Save portfolio")}
               </Button>
             </div>
           )}

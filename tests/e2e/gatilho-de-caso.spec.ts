@@ -12,9 +12,7 @@ const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const ARTIFACTS_DIR = path.join(process.cwd(), "evidence", "gatilho-de-caso");
 fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
 
-/** Esta máquina roda saturada; os 5s do default viram vermelho por azar, e
- *  suíte que falha por azar desliga o gate inteiro. */
-const ESPERA = 60_000;
+const WAIT = 60_000;
 
 interface Creds {
   password: string;
@@ -44,26 +42,25 @@ function helper<T>(...args: string[]): T {
   const saida = execFileSync("npx", ["tsx", "scripts/e2e-followup-journey-helpers.ts", ...args], {
     encoding: "utf8",
   });
-  // O helper imprime JSON na última linha não-vazia.
-  const linha = saida.trim().split("\n").filter(Boolean).pop()!;
-  return JSON.parse(linha) as T;
+  const row = saida.trim().split("\n").filter(Boolean).pop()!;
+  return JSON.parse(row) as T;
 }
 
-function segredoInterno(): string {
+function secretInternal(): string {
   const secret = carregarEnvLocal().INTERNAL_SECRET?.trim();
   if (!secret) throw new Error("INTERNAL_SECRET não encontrado no ambiente");
   return secret;
 }
 
-async function loginComTotp(page: Page, email: string, secret: string): Promise<void> {
+async function loginWithTotp(page: Page, email: string, secret: string): Promise<void> {
   await page.goto("/login");
-  await expect(page.locator("#email")).toBeVisible({ timeout: ESPERA });
+  await expect(page.locator("#email")).toBeVisible({ timeout: WAIT });
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
-  await page.waitForURL(/\/login\/mfa/, { timeout: ESPERA });
+  await page.waitForURL(/\/login\/mfa/, { timeout: WAIT });
 
-  for (let tentativa = 0; tentativa < 3; tentativa++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     if (msUntilNextTotpWindow() < 3_000) await page.waitForTimeout(msUntilNextTotpWindow() + 200);
     await page.locator('input[aria-label="Dígito 1"]').click();
     await page.keyboard.type(generateTotp(secret), { delay: 40 });
@@ -77,9 +74,7 @@ async function loginComTotp(page: Page, email: string, secret: string): Promise<
   throw new Error("MFA falhou depois de 2 tentativas de TOTP");
 }
 
-/** Fluxo mínimo publicável: gatilho → fim. O nó de espera não entra porque o
- *  que esta spec prova é o GATILHO; a espera é escolha de quem monta o fluxo. */
-const GRAFO_MINIMO = {
+const GRAPH_MINIMUM = {
   nodes: [
     { id: "trigger-1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
     { id: "end-1", type: "end", label: "End", position: { x: 0, y: 200 }, config: { outcome: "exhausted" } },
@@ -92,11 +87,11 @@ async function drena(page: Page, secret: string): Promise<void> {
     headers: { authorization: `Bearer ${secret}` },
   });
   expect(r.status(), "o dreno tem que responder 200").toBe(200);
-  const resumo = ((await r.json()) as { data: { failed: number; dead: number } }).data;
-  expect(resumo.failed + resumo.dead, "nenhum handler pode ter falhado no dreno").toBe(0);
+  const summary = ((await r.json()) as { data: { failed: number; dead: number } }).data;
+  expect(summary.failed + summary.dead, "nenhum handler pode ter falhado no dreno").toBe(0);
 }
 
-test.describe("gatilho de caso aberto", () => {
+test.describe("open case trigger", () => {
   test.beforeAll(() => {
     if (!creds.followup_agent_fixtures) {
       execFileSync("npx", ["tsx", "scripts/seed-e2e-followup-agent.ts"], { stdio: "inherit" });
@@ -107,72 +102,66 @@ test.describe("gatilho de caso aberto", () => {
     });
   });
 
-  test("o caso aberto pelo agente arma o follow-up, e resolvê-lo o cancela", async ({ page }) => {
+  test("the case opened by the agent sets up the follow-up, and resolving it cancels it", async ({ page }) => {
     test.setTimeout(240_000);
     expect(creds.admin_totp?.secret, "seed deve gravar admin_totp").toBeTruthy();
 
-    await loginComTotp(page, creds.users.admin!.email, creds.admin_totp!.secret);
-    const secret = segredoInterno();
+    await loginWithTotp(page, creds.users.admin!.email, creds.admin_totp!.secret);
+    const secret = secretInternal();
 
-    const marca = Date.now();
+    const brand = Date.now();
     let flowId = "";
     let agentId = "";
 
     try {
-      // ---- cenário: contato + conversa (o caso precisa de uma conversa) ----
-      const cenario = helper<{ contactId: string; contactName: string; conversationId: string }>(
+      const scenario = helper<{ contactId: string; contactName: string; conversationId: string }>(
         "seed-silent-contact",
         "5",
-        `caso-${marca}`,
+        `caso-${brand}`,
       );
 
-      // ---- 1. o fluxo, e o gatilho armado PELA TELA ----
-      const criaFluxo = await page.request.post("/api/v1/ai/followup-flows", {
-        data: { name: `E2E Gatilho Caso ${marca}` },
+      const createsFlow = await page.request.post("/api/v1/ai/followup-flows", {
+        data: { name: `E2E Gatilho Caso ${brand}` },
       });
-      expect(criaFluxo.status()).toBe(201);
-      flowId = ((await criaFluxo.json()) as { data: { id: string } }).data.id;
+      expect(createsFlow.status()).toBe(201);
+      flowId = ((await createsFlow.json()) as { data: { id: string } }).data.id;
       expect(
-        (await page.request.patch(`/api/v1/ai/followup-flows/${flowId}`, { data: { draft_graph: GRAFO_MINIMO } }))
+        (await page.request.patch(`/api/v1/ai/followup-flows/${flowId}`, { data: { draft_graph: GRAPH_MINIMUM } }))
           .status(),
       ).toBe(200);
 
       await page.goto(`/app/ai/followups/${flowId}`);
-      await expect(page.getByTestId("flow-builder-shell")).toBeVisible({ timeout: ESPERA });
+      await expect(page.getByTestId("flow-builder-shell")).toBeVisible({ timeout: WAIT });
 
-      const botaoDoGatilho = page.getByTestId("trigger-config-button");
-      await expect(botaoDoGatilho).toHaveText("Gatilho: Manual", { timeout: ESPERA });
-      await botaoDoGatilho.click();
+      const buttonOfTrigger = page.getByTestId("trigger-config-button");
+      await expect(buttonOfTrigger).toHaveText("Gatilho: Manual", { timeout: WAIT });
+      await buttonOfTrigger.click();
 
-      const painel = page.getByTestId("trigger-config-panel");
-      await expect(painel).toBeVisible({ timeout: ESPERA });
-      await painel.getByRole("combobox").first().click();
-      await page.getByRole("option", { name: "Agent asked for help", exact: true }).click({ timeout: ESPERA });
+      const panel = page.getByTestId("trigger-config-panel");
+      await expect(panel).toBeVisible({ timeout: WAIT });
+      await panel.getByRole("combobox").first().click();
+      await page.getByRole("option", { name: "Agent asked for help", exact: true }).click({ timeout: WAIT });
 
-      await expect(painel.getByText(/Comece o fluxo por uma espera/i)).toBeVisible({ timeout: ESPERA });
+      await expect(panel.getByText(/Comece o fluxo por uma espera/i)).toBeVisible({ timeout: WAIT });
 
       await page.screenshot({ path: path.join(ARTIFACTS_DIR, "caso-01-gatilho-armado.png"), fullPage: true });
 
-      await painel.getByTestId("trigger-config-save").click();
-      await expect(botaoDoGatilho).toHaveText("Gatilho: quando o agente pede ajuda", { timeout: ESPERA });
+      await panel.getByTestId("trigger-config-save").click();
+      await expect(buttonOfTrigger).toHaveText("Gatilho: quando o agente pede ajuda", { timeout: WAIT });
 
-      // O rótulo prova o que a tela mostra; o kind persistido prova o que foi
-      // gravado. Se um dia divergirem, é esta linha que reprova.
-      const salvo = await page.request.get(`/api/v1/ai/followup-flows/${flowId}`);
+      const saved = await page.request.get(`/api/v1/ai/followup-flows/${flowId}`);
       expect(
-        ((await salvo.json()) as { data: { trigger_config: { kind: string } } }).data.trigger_config.kind,
+        ((await saved.json()) as { data: { trigger_config: { kind: string } } }).data.trigger_config.kind,
       ).toBe("case_opened");
 
-      // ---- 2. publica pela tela (o selo vira "Ativo"; não existe "Publicado") ----
       await page.getByRole("button", { name: /^Publicar$/ }).click();
-      await expect(page.getByText("Flow published.").first()).toBeVisible({ timeout: ESPERA });
+      await expect(page.getByText("Flow published.").first()).toBeVisible({ timeout: WAIT });
       await page.screenshot({ path: path.join(ARTIFACTS_DIR, "caso-02-publicado.png"), fullPage: true });
 
-      // ---- 3. cenário: o agente publicado que ARMA o fluxo (o gate) ----
       const fixtures = creds.followup_agent_fixtures!;
-      const criaAgente = await page.request.post("/api/v1/ai/agents", {
+      const createsAgent = await page.request.post("/api/v1/ai/agents", {
         data: {
-          name: `E2E Agente Caso ${marca}`,
+          name: `E2E Agente Caso ${brand}`,
           version: {
             system_prompt: "Agente de teste E2E do gatilho de caso.",
             provider: "anthropic",
@@ -183,29 +172,27 @@ test.describe("gatilho de caso aberto", () => {
           },
         },
       });
-      expect(criaAgente.status()).toBe(201);
-      const criado = (await criaAgente.json()) as { data: { agent: { id: string }; version: { id: string } } };
-      agentId = criado.data.agent.id;
+      expect(createsAgent.status()).toBe(201);
+      const created = (await createsAgent.json()) as { data: { agent: { id: string }; version: { id: string } } };
+      agentId = created.data.agent.id;
       expect(
-        (await page.request.post(`/api/v1/ai/agents/${agentId}/publish`, { data: { version_id: criado.data.version.id } })).status(),
+        (await page.request.post(`/api/v1/ai/agents/${agentId}/publish`, { data: { version_id: created.data.version.id } })).status(),
         "o gate só libera com agente PUBLICADO",
       ).toBe(200);
 
-      // ---- 4. O AGENTE ABRE O CASO (trigger 0148 emite ai.case_opened) ----
-      const caso = helper<{ caseId: string }>("abrir-caso", cenario.conversationId, "agent");
-      expect(caso.caseId).toBeTruthy();
+      const caseValue = helper<{ caseId: string }>("abrir-caso", scenario.conversationId, "agent");
+      expect(caseValue.caseId).toBeTruthy();
 
-      // ---- 5. o dreno, e o follow-up aparece na fila sozinho ----
       await expect
         .poll(
           async () => {
             await drena(page, secret);
-            const fila = await page.request.get("/api/v1/ai/followups/queue?limit=100");
-            const { data } = (await fila.json()) as {
+            const queue = await page.request.get("/api/v1/ai/followups/queue?limit=100");
+            const { data: date } = (await queue.json()) as {
               data: { items?: Array<{ contact: { id: string } }> } | Array<{ contact: { id: string } }>;
             };
-            const itens = Array.isArray(data) ? data : (data.items ?? []);
-            return itens.some((i) => i.contact.id === cenario.contactId);
+            const items = Array.isArray(date) ? date : (date.items ?? []);
+            return items.some((i) => i.contact.id === scenario.contactId);
           },
           { timeout: 60_000, message: "o follow-up tem que nascer do caso aberto" },
         )
@@ -213,23 +200,23 @@ test.describe("gatilho de caso aberto", () => {
 
       await page.goto("/app/ai/followups");
       await page.getByRole("tab", { name: "Queue" }).click();
-      const linha = page.getByTestId("queue-row").filter({ hasText: cenario.contactName });
-      await expect(linha).toHaveCount(1, { timeout: ESPERA });
+      const row = page.getByTestId("queue-row").filter({ hasText: scenario.contactName });
+      await expect(row).toHaveCount(1, { timeout: WAIT });
       await page.screenshot({ path: path.join(ARTIFACTS_DIR, "caso-03-fila-com-o-followup.png"), fullPage: true });
 
-      helper("fechar-caso", caso.caseId);
+      helper("fechar-caso", caseValue.caseId);
       await expect
         .poll(
           async () => {
             await drena(page, secret);
-            const fila = await page.request.get("/api/v1/ai/followups/queue?limit=100");
-            const { data } = (await fila.json()) as {
+            const queue = await page.request.get("/api/v1/ai/followups/queue?limit=100");
+            const { data: date } = (await queue.json()) as {
               data:
                 | { items?: Array<{ contact: { id: string }; status: string }> }
                 | Array<{ contact: { id: string }; status: string }>;
             };
-            const itens = Array.isArray(data) ? data : (data.items ?? []);
-            return itens.find((i) => i.contact.id === cenario.contactId)?.status ?? "(sumiu da fila)";
+            const items = Array.isArray(date) ? date : (date.items ?? []);
+            return items.find((i) => i.contact.id === scenario.contactId)?.status ?? "(sumiu da fila)";
           },
           {
             timeout: 60_000,
@@ -241,12 +228,10 @@ test.describe("gatilho de caso aberto", () => {
 
       await page.reload();
       await page.getByRole("tab", { name: "Queue" }).click();
-      await page.getByLabel("Search contact").fill(cenario.contactName);
-      const linhaCancelada = page.getByTestId("queue-row").filter({ hasText: cenario.contactName });
-      await expect(linhaCancelada).toHaveCount(1, { timeout: ESPERA });
-      // Pela TELA, e em português: o operador tem que conseguir ler que aquele
-      // follow-up foi cancelado, não deduzir pela ausência.
-      await expect(linhaCancelada.getByText("Canceled", { exact: true })).toBeVisible({ timeout: ESPERA });
+      await page.getByLabel("Search contact").fill(scenario.contactName);
+      const rowCanceled = page.getByTestId("queue-row").filter({ hasText: scenario.contactName });
+      await expect(rowCanceled).toHaveCount(1, { timeout: WAIT });
+      await expect(rowCanceled.getByText("Canceled", { exact: true })).toBeVisible({ timeout: WAIT });
       await page.screenshot({ path: path.join(ARTIFACTS_DIR, "caso-04-cancelado-apos-resolver.png"), fullPage: true });
     } finally {
       if (flowId) await page.request.post(`/api/v1/ai/followup-flows/${flowId}/disable`, { data: {} });

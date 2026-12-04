@@ -38,22 +38,22 @@ function baseCtx(overrides: Partial<GateContext> = {}): GateContext {
   };
 }
 
-const AFIRMA = "Pela foto, você tem uma micose de unha. Passe uma pomada antifúngica.";
+const STATES = "Pela foto, você tem uma micose de unha. Passe uma pomada antifúngica.";
 
-describe("clinicalClaimGate — só arma para quem ligou a camada", () => {
-  it("armado: veta a afirmação clínica", () => {
-    const v = clinicalClaimGate.evaluate(baseCtx({ clinicalClaimEnforced: true, body: AFIRMA }));
+describe("clinicalClaimGate — only armed for those who linked the layer", () => {
+  it("armed: vetoes the clinical statement", () => {
+    const v = clinicalClaimGate.evaluate(baseCtx({ clinicalClaimEnforced: true, body: STATES }));
     expect(v.pass).toBe(false);
     if (v.pass) throw new Error("inalcançável");
     expect(v.code).toBe("clinical_claim");
     expect(v.reason).toMatch(/say the doctor is the one who evaluates, in a consultation, and offer to book\./);
   });
 
-  it("DESARMADO (campo ausente) é no-op — organização que não é de saúde não sente nada", () => {
-    expect(clinicalClaimGate.evaluate(baseCtx({ body: AFIRMA })).pass).toBe(true);
+  it("DISARMED (absent field) is no-op — non-health organization does not feel anything", () => {
+    expect(clinicalClaimGate.evaluate(baseCtx({ body: STATES })).pass).toBe(true);
   });
 
-  it("armado + rotina da recepção passa", () => {
+  it("armed + reception routine passes", () => {
     const v = clinicalClaimGate.evaluate(
       baseCtx({
         clinicalClaimEnforced: true,
@@ -63,24 +63,24 @@ describe("clinicalClaimGate — só arma para quem ligou a camada", () => {
     expect(v.pass).toBe(true);
   });
 
-  it("o detail vai ao trace SEM o texto — só as categorias", () => {
-    // `detail` é persistido em `before_send_traces`. A frase pode citar a queixa do
-    // paciente (dado de saúde); a categoria é rótulo nosso, de vocabulário fechado.
-    const v = clinicalClaimGate.evaluate(baseCtx({ clinicalClaimEnforced: true, body: AFIRMA }));
+  it("the detail goes to the trace WITHOUT the text — just the categories", () => {
+
+
+    const v = clinicalClaimGate.evaluate(baseCtx({ clinicalClaimEnforced: true, body: STATES }));
     if (v.pass) throw new Error("inalcançável");
     expect(v.detail).toEqual({ clinical_kinds: "diagnostico,prescricao" });
     expect(JSON.stringify(v.detail)).not.toMatch(/micose|pomada/);
   });
 
-  it("está na cadeia global e é o mesmo objeto exportado", () => {
+  it("is in the global chain and is the same exported object", () => {
     expect(BEFORE_SEND_GATES).toContain(clinicalClaimGate);
   });
 });
 
-/** A PROPAGAÇÃO pela cadeia REAL: o mesmo corpo, só o flag muda, e o desfecho vira. */
-const COMERCIAL = new Date("2026-07-28T13:00:00Z"); // 10h BRT, terça — dentro da janela
 
-function chamaCadeiaReal(args: { body: string; armado: boolean }): {
+const SALES = new Date("2026-07-28T13:00:00Z");
+
+function callsChainReal(args: { body: string; armado: boolean }): {
   run: ReturnType<typeof runBeforeSend>;
   inserts: ReturnType<typeof vi.fn>;
 } {
@@ -100,7 +100,7 @@ function chamaCadeiaReal(args: { body: string; armado: boolean }): {
       body: args.body,
       optedOutThisTurn: false,
       crmDailyLimit: null,
-      now: COMERCIAL,
+      now: SALES,
       rng: () => 0,
       sleep: async () => {},
       ...(args.armado ? { enforceClinicalClaim: true } : {}),
@@ -109,9 +109,9 @@ function chamaCadeiaReal(args: { body: string; armado: boolean }): {
   };
 }
 
-describe("a cadeia REAL barra a afirmação clínica — e só quando armada", () => {
-  it("armada: veta no gate certo e o trace leva só as categorias", async () => {
-    const { run, inserts } = chamaCadeiaReal({ body: AFIRMA, armado: true });
+describe("the REAL chain bars clinical assertion — and only when armed", () => {
+  it("armada: vetoes at the right gate and the trace only takes the categories", async () => {
+    const { run, inserts } = callsChainReal({ body: STATES, armado: true });
     const r = await run;
     expect(r.status).toBe("vetoed");
     if (r.status !== "vetoed") throw new Error("inalcançável");
@@ -127,69 +127,69 @@ describe("a cadeia REAL barra a afirmação clínica — e só quando armada", (
     expect(sql).toMatch(/insert into before_send_traces/);
   });
 
-  it("DESARMADA: o MESMO corpo é enviado", async () => {
-    const r = await chamaCadeiaReal({ body: AFIRMA, armado: false }).run;
+  it("UNARMED: the SAME body is sent", async () => {
+    const r = await callsChainReal({ body: STATES, armado: false }).run;
     expect(r.status).toBe("sent");
     expect(r.trace).toContainEqual({ gate: "clinical_claim", verdict: "pass" });
   });
 });
 
-const FONTE_INBOUND = fs.readFileSync(
+const SOURCE_INBOUND = fs.readFileSync(
   path.join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
   "utf8",
 );
-const FONTE_FOLLOWUP = fs.readFileSync(
+const SOURCE_FOLLOW_UP = fs.readFileSync(
   path.join(process.cwd(), "lib/agent-engine/agent/followup-turn.ts"),
   "utf8",
 );
-const FONTE_PREVIEW = fs.readFileSync(
+const SOURCE_PREVIEW = fs.readFileSync(
   path.join(process.cwd(), "lib/agent-engine/agent/preview.ts"),
   "utf8",
 );
 
-function corpoDoExecute(ancora: string, fim: string): string {
-  const i = FONTE_INBOUND.indexOf(ancora);
+function bodyExecute(ancora: string, end: string): string {
+  const i = SOURCE_INBOUND.indexOf(ancora);
   expect(i, `âncora \`${ancora}\` sumiu do turno`).toBeGreaterThan(-1);
-  const j = FONTE_INBOUND.indexOf(fim, i);
-  expect(j, `âncora de fim \`${fim}\` sumiu`).toBeGreaterThan(i);
-  return FONTE_INBOUND.slice(i, j);
+  const j = SOURCE_INBOUND.indexOf(end, i);
+  expect(j, `âncora de fim \`${end}\` sumiu`).toBeGreaterThan(i);
+  return SOURCE_INBOUND.slice(i, j);
 }
 
-describe("fiação do gate — a escolha da organização chega ao send_message", () => {
-  it("send_message arma pela camada da organização, com padrão desligado", () => {
-    expect(corpoDoExecute("send_message: tool({", "update_lead_state: tool({")).toMatch(
+describe("gate wiring — organization choice arrives at send_message", () => {
+  it("send_message is set by the organization layer, with default off", () => {
+    expect(bodyExecute("send_message: tool({", "update_lead_state: tool({")).toMatch(
       /enforceClinicalClaim:\s*camadaLigada\(camadas\.afirmacao_clinica,\s*false\)/,
     );
   });
 
-  it("o follow-up determinístico NÃO arma — lá o veto seria drop silencioso", () => {
-    expect(FONTE_FOLLOWUP).not.toMatch(/enforceClinicalClaim/);
+  it("deterministic follow-up DOES NOT arm — there the veto would be silent drop", () => {
+    expect(SOURCE_FOLLOW_UP).not.toMatch(/enforceClinicalClaim/);
   });
 
-  it("send_template NÃO arma — o texto é do humano e já aprovado pela Meta", () => {
-    expect(corpoDoExecute("send_template: tool({", "search_knowledge: tool({")).not.toMatch(
+  it("send_template DOES NOT arm — the text is from the human and already approved by Meta", () => {
+    expect(bodyExecute("send_template: tool({", "search_knowledge: tool({")).not.toMatch(
       /enforceClinicalClaim/,
     );
   });
 
-  it("o fail-safe abre caso e NUNCA libera a frase desarmando o gate", () => {
-    // Ao contrário do vocabulário interno, não existe "diagnóstico, mas melhor que
-    // silêncio": a insistência chama a equipe, não solta a mensagem.
-    const corpo = corpoDoExecute("send_message: tool({", "update_lead_state: tool({");
-    expect(corpo).toMatch(/chain\.code === 'clinical_claim'/);
-    expect(corpo).toMatch(/clinicalClaimVetoCount \+= 1/);
-    expect(corpo).toMatch(/clinicalClaimVetoCount >= MAX_VETOS_DE_AFIRMACAO_CLINICA/);
-    const bloco = corpo.slice(corpo.indexOf("chain.code === 'clinical_claim'"));
-    expect(bloco.slice(0, bloco.indexOf("internal_vocabulary_leak"))).toMatch(/openCase\(/);
-    expect(FONTE_INBOUND).not.toMatch(/enforceClinicalClaim:\s*false/);
+  it("the fail-safe opens the case and NEVER releases the phrase disarming the gate", () => {
+
+
+    const body = bodyExecute("send_message: tool({", "update_lead_state: tool({");
+    expect(body).toMatch(/chain\.code === 'clinical_claim'/);
+    expect(body).toMatch(/clinicalClaimVetoCount \+= 1/);
+    expect(body).toMatch(/clinicalClaimVetoCount >= MAX_VETOS_DE_AFIRMACAO_CLINICA/);
+    const block = body.slice(body.indexOf("chain.code === 'clinical_claim'"));
+    expect(block.slice(0, block.indexOf("internal_vocabulary_leak"))).toMatch(/openCase\(/);
+    expect(SOURCE_INBOUND).not.toMatch(/enforceClinicalClaim:\s*false/);
   });
 
-  it("o teto do fail-safe deixa ao menos UMA chance de reescrita", () => {
+  it("the fail-safe ceiling leaves at least ONE chance for a rewrite", () => {
     expect(MAX_VETOS_DE_AFIRMACAO_CLINICA).toBeGreaterThanOrEqual(2);
   });
 
-  it("o preview do agente arma igual ao turno real — senão o teste na tela mente", () => {
-    expect(FONTE_PREVIEW).toMatch(/lerCamadasDaOrg/);
-    expect(FONTE_PREVIEW).toMatch(/clinicalClaimEnforced:/);
+  it("the agent's weapon preview is the same as the real shift - otherwise the on-screen test lies", () => {
+    expect(SOURCE_PREVIEW).toMatch(/lerCamadasDaOrg/);
+    expect(SOURCE_PREVIEW).toMatch(/clinicalClaimEnforced:/);
   });
 });

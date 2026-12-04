@@ -3,27 +3,27 @@ import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { assertDestinoResolvidoSeguro } from "@/lib/automation/outbound-ip";
 import { env } from "@/lib/env";
 
-function ehUrlAssinadaDoProprioStorage(url: URL): boolean {
+function isUrlSignedOfOwnStorage(url: URL): boolean {
   let base: URL;
   try {
     base = new URL(env.NEXT_PUBLIC_SUPABASE_URL);
   } catch {
     return false;
   }
-  // `new URL` já normalizou `..`: `/storage/v1/object/sign/../../rest` não
-  // chega aqui com o prefixo.
+
+
   return url.origin === base.origin && url.pathname.startsWith("/storage/v1/object/sign/");
 }
 
-/** Lança `unsafe_url:*` quando a URL não pode ser entregue ao gateway. */
-export async function assertUrlDeMidiaSegura(bruta: string): Promise<void> {
+
+export async function assertUrlDeMidiaSegura(raw: string): Promise<void> {
   let url: URL;
   try {
-    url = new URL(bruta);
+    url = new URL(raw);
   } catch {
     throw new Error("unsafe_url:invalid");
   }
-  if (ehUrlAssinadaDoProprioStorage(url)) return;
-  assertSafeOutboundUrl(bruta);
+  if (isUrlSignedOfOwnStorage(url)) return;
+  assertSafeOutboundUrl(raw);
   await assertDestinoResolvidoSeguro(url.hostname);
 }

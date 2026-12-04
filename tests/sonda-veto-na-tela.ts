@@ -14,7 +14,7 @@ const ORG = CREDS.org_id as string;
 async function main(): Promise<void> {
   const pool = new pg.Pool({ connectionString: env.SUPABASE_DB_URL });
   const traceId = randomUUID();
-  let emitiu = false;
+  let issued = false;
 
   try {
     const { rows } = await pool.query(
@@ -25,24 +25,24 @@ async function main(): Promise<void> {
         limit 1`,
       [ORG],
     );
-    const alvo = rows[0];
-    if (!alvo) throw new Error("sem lead aberto com contato na org de e2e");
+    const target = rows[0];
+    if (!target) throw new Error("sem lead aberto com contato na org de e2e");
 
-    const { rows: agentes } = await pool.query(
+    const { rows: agents } = await pool.query(
       `select id from ai_agents where organization_id = $1 limit 1`,
       [ORG],
     );
 
     const r = await emitVetoActivity({
       pool,
-      organizationId: alvo.organization_id,
-      contactId: alvo.contact_id,
+      organizationId: target.organization_id,
+      contactId: target.contact_id,
       traceId,
       gate: "pacing",
       code: "rate_limited",
-      agentId: agentes[0]?.id ?? null,
+      agentId: agents[0]?.id ?? null,
     });
-    emitiu = true;
+    issued = true;
     console.info(`emissor de produção devolveu: ${JSON.stringify(r)}`);
 
     const browser = await chromium.launch();
@@ -50,33 +50,33 @@ async function main(): Promise<void> {
       .newContext({ viewport: { width: 1440, height: 900 } })
       .then((c) => c.newPage());
     await login(page, "admin");
-    await page.goto(`${BASE}/app/contacts/${alvo.contact_id}`, { waitUntil: "networkidle" });
+    await page.goto(`${BASE}/app/contacts/${target.contact_id}`, { waitUntil: "networkidle" });
     await page.getByRole("tab", { name: "Timeline" }).click();
 
-    // Aceita os DOIS desfechos: sem o `or`, uma falha viraria timeout de 15s em
-    // vez de veredito — o teste diria "demorou" onde devia dizer "não apareceu".
-    const painel = page.locator("main");
-    await painel
+
+
+    const panel = page.locator("main");
+    await panel
       .getByText(/Envio bloqueado|Nenhuma atividade registrada/)
       .first()
       .waitFor({ state: "visible", timeout: 15_000 });
 
-    const texto = await painel.innerText();
+    const text = await panel.innerText();
     await shotPage(page, "wave-3-c11-veto-na-tela.png");
     await browser.close();
 
-    const rotulado = /Envio bloqueado/.test(texto);
-    const comMotivo = /Não enviei/.test(texto);
-    const semUuid = !/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/i.test(texto);
+    const rotulado = /Envio bloqueado/.test(text);
+    const withReason = /Não enviei/.test(text);
+    const withoutUuid = !/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/i.test(text);
 
     console.info(`rótulo em pt-BR ("Envio bloqueado"): ${rotulado ? "SIM" : "NÃO"}`);
-    console.info(`motivo legível na linha: ${comMotivo ? "SIM" : "NÃO"}`);
-    console.info(`sem UUID visível: ${semUuid ? "SIM" : "NÃO"}`);
+    console.info(`motivo legível na linha: ${withReason ? "SIM" : "NÃO"}`);
+    console.info(`sem UUID visível: ${withoutUuid ? "SIM" : "NÃO"}`);
     console.info(`print: ${EVIDENCE}/wave-3-c11-veto-na-tela.png`);
 
-    if (!(rotulado && comMotivo && semUuid)) process.exitCode = 1;
+    if (!(rotulado && withReason && withoutUuid)) process.exitCode = 1;
   } finally {
-    if (emitiu) {
+    if (issued) {
       const { rowCount } = await pool.query(
         `delete from crm_lead_activities where type = 'send_vetoed' and source_id = $1`,
         [traceId],

@@ -1,4 +1,4 @@
-/** Recusa do provedor de voz sobre a VOZ pedida (id inexistente, voz sem acesso). */
+
 export class ErroDoProvedorDeVoz extends Error {
   constructor(
     public readonly status: number,

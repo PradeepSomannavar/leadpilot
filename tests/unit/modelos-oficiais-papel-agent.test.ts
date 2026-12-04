@@ -13,7 +13,7 @@ vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(),
   resolveActiveOrg: vi.fn(),
   orgAtivaSemPortao: vi.fn(),
-  // Sessão sem dívida de MFA: o que se mede aqui é RBAC, não o segundo fator.
+
   mfaEmDivida: vi.fn(async () => false),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -35,7 +35,7 @@ const FIXTURE = JSON.parse(
   readFileSync("tests/fixtures/meta/message-templates.json", "utf8"),
 ) as { data: Array<{ name: string; language: string; status: string; category: string; components: unknown[] }> };
 
-const LINHAS = [
+const ROWS = [
   ...FIXTURE.data
     .filter((t) => t.status === "APPROVED")
     .slice(0, 2)
@@ -67,24 +67,24 @@ const LINHAS = [
   },
 ];
 
-/** Cadeia PostgREST thenável: `.select().eq().order()…` resolve em `{data,error}`. */
-function cadeiaEspelho() {
-  const alvo: Record<string, unknown> = {};
-  const encadear = () => alvo;
-  alvo.select = encadear;
-  alvo.eq = encadear;
-  alvo.order = encadear;
-  alvo.limit = encadear;
-  Object.defineProperty(alvo, "then", {
+
+function chainMirror() {
+  const target: Record<string, unknown> = {};
+  const encadear = () => target;
+  target.select = encadear;
+  target.eq = encadear;
+  target.order = encadear;
+  target.limit = encadear;
+  Object.defineProperty(target, "then", {
     configurable: true,
     value: (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) =>
-      Promise.resolve({ data: LINHAS, error: null }).then(resolve, reject),
+      Promise.resolve({ data: ROWS, error: null }).then(resolve, reject),
   });
-  return alvo;
+  return target;
 }
 
-/** O `rpc fn_user_role_in_org` que o `requireRole` lê do banco. */
-function clienteDoUsuario(role: Role | null) {
+
+function customerUser(role: Role | null) {
   return {
     auth: {
       getUser: async () =>
@@ -96,7 +96,7 @@ function clienteDoUsuario(role: Role | null) {
   };
 }
 
-/** Sessão autenticada na MESMA conta, com o papel que o caso pede. */
+
 function session(role: Role | null) {
   const user: AuthUser | null = role
     ? {
@@ -115,9 +115,9 @@ function session(role: Role | null) {
     role ? { orgId: ORG_ID, name: "Conta 2328", role, org_status: "active" } : null,
   );
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  vi.mocked(createClient).mockResolvedValue(clienteDoUsuario(role) as any);
+  vi.mocked(createClient).mockResolvedValue(customerUser(role) as any);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  vi.mocked(createAdminClient).mockReturnValue({ from: () => cadeiaEspelho() } as any);
+  vi.mocked(createAdminClient).mockReturnValue({ from: () => chainMirror() } as any);
 }
 
 const req = (method?: string, body?: unknown) =>
@@ -126,69 +126,69 @@ const req = (method?: string, body?: unknown) =>
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-/** A saída LITERAL da rota, para o registro da medição no PR. */
-async function medir(papel: Role): Promise<{ status: number; corpo: string }> {
-  session(papel);
-  const res = await GET();
-  return { status: res.status, corpo: await res.text() };
+
+async function measure(roleLocal: Role): Promise<{ status: number; corpo: string }> {
+  session(roleLocal);
+  const response = await GET();
+  return { status: response.status, corpo: await response.text() };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("GET /api/v1/channels/templates — mesma conta, papel diferente", () => {
-  it("agent recebe a lista completa: o seletor aprovado não nasce vazio", async () => {
-    const { status, corpo } = await medir("agent");
-    console.info(`AGENT → GET /api/v1/channels/templates → ${status} ${corpo}`);
+describe("GET /api/v1/channels/templates — same account, different role", () => {
+  it("agent receives the complete list: the approved selector is not born empty", async () => {
+    const { status, corpo: bodyLocal } = await measure("agent");
+    console.info(`AGENT → GET /api/v1/channels/templates → ${status} ${bodyLocal}`);
 
     expect(status).toBe(200);
-    const { data } = JSON.parse(corpo) as {
+    const { data } = JSON.parse(bodyLocal) as {
       data: { waba: string | null; templates: Array<{ name: string; status: string; components: unknown[] }> };
     };
-    // O mesmo filtro que `JanelaFechadaAviso` faz no cliente.
-    const aprovados = data.templates.filter((t) => t.status?.toUpperCase() === "APPROVED");
-    expect(aprovados.length).toBeGreaterThan(0);
-    // Com corpo derivado da definição aprovada, sem cair no nome técnico.
-    expect(aprovados[0]!.components.length).toBeGreaterThan(0);
-    // E a definição em revisão continua fora da lista do seletor.
+
+    const approved = data.templates.filter((t) => t.status?.toUpperCase() === "APPROVED");
+    expect(approved.length).toBeGreaterThan(0);
+
+    expect(approved[0]!.components.length).toBeGreaterThan(0);
+
     expect(data.templates.some((t) => t.name === "pedido_em_revisao_v1")).toBe(true);
-    expect(aprovados.some((t) => t.name === "pedido_em_revisao_v1")).toBe(false);
+    expect(approved.some((t) => t.name === "pedido_em_revisao_v1")).toBe(false);
     expect(data.waba).toBe("WABA-2328");
   });
 
-  it("admin da MESMA conta recebe a MESMA lista", async () => {
-    const { status, corpo } = await medir("admin");
-    console.info(`ADMIN → GET /api/v1/channels/templates → ${status} ${corpo}`);
+  it("admin of the SAME account receives the SAME list", async () => {
+    const { status, corpo: bodyLocal } = await measure("admin");
+    console.info(`ADMIN → GET /api/v1/channels/templates → ${status} ${bodyLocal}`);
 
     expect(status).toBe(200);
-    const { data } = JSON.parse(corpo) as { data: { templates: Array<{ name: string }> } };
+    const { data } = JSON.parse(bodyLocal) as { data: { templates: Array<{ name: string }> } };
     expect(data.templates.map((t) => t.name)).toContain("pedido_em_revisao_v1");
   });
 
-  it("viewer continua barrado: o leitor mínimo desta lista é agent", async () => {
-    const { status, corpo } = await medir("viewer");
-    console.info(`VIEWER → GET /api/v1/channels/templates → ${status} ${corpo}`);
+  it("viewer remains barred: the minimum reader in this list is agent", async () => {
+    const { status, corpo: bodyLocal } = await measure("viewer");
+    console.info(`VIEWER → GET /api/v1/channels/templates → ${status} ${bodyLocal}`);
 
     expect(status).toBe(403);
-    expect(JSON.parse(corpo)).toMatchObject({ error: { code: "forbidden_role" } });
+    expect(JSON.parse(bodyLocal)).toMatchObject({ error: { code: "forbidden_role" } });
   });
 });
 
-describe("a escrita continua de admin", () => {
-  it("agent não sincroniza modelos (POST 403)", async () => {
+describe("writing continues by admin", () => {
+  it("agent does not synchronize models (POST 403)", async () => {
     session("agent");
-    const res = await POST(req("POST"));
-    expect(res.status).toBe(403);
-    await expect(res.json()).resolves.toMatchObject({ error: { code: "forbidden_role" } });
+    const response = await POST(req("POST"));
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({ error: { code: "forbidden_role" } });
   });
 
-  it("agent não grava link de mídia no modelo (PATCH 403)", async () => {
+  it("agent does not write media link to model (PATCH 403)", async () => {
     session("agent");
-    const res = await PATCH(
+    const response = await PATCH(
       req("PATCH", { name: "hello_world", language: "en_US", values: { "1": "https://x/y.png" } }),
     );
-    expect(res.status).toBe(403);
-    await expect(res.json()).resolves.toMatchObject({ error: { code: "forbidden_role" } });
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({ error: { code: "forbidden_role" } });
   });
 });

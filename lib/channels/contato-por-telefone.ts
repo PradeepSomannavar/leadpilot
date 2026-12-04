@@ -1,149 +1,122 @@
-/**
- * Reencontra o cadastro pelas grafias do mesmo número (nono dígito BR).
- * Sem isto, captação e WhatsApp viram dois contatos e o follow-up não vê a resposta.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { canonicalPhoneBR, phoneLookupVariants } from "./phone-variants";
 
-/** O que toda busca por telefone precisa saber para escolher, e mais nada. */
 export interface ContatoCandidato {
   id: string;
   phone_number: string | null;
 }
 
-/** QUAL DAS GRAFIAS VENCE — a regra, separada da consulta de propósito. */
 export function escolherContatoCanonico<T extends ContatoCandidato>(
-  candidatos: readonly T[],
+  candidates: readonly T[],
   rawPhone: string,
 ): T | null {
-  if (candidatos.length === 0) return null;
-  const canonica = canonicalPhoneBR(rawPhone);
-  const exata = candidatos.filter((c) => c.phone_number === canonica);
-  const pool = exata.length > 0 ? exata : candidatos;
+  if (candidates.length === 0) return null;
+  const canonical = canonicalPhoneBR(rawPhone);
+  const exact = candidates.filter((c) => c.phone_number === canonical);
+  const pool = exact.length > 0 ? exact : candidates;
   return [...pool].sort((a, b) => a.id.localeCompare(b.id))[0]!;
 }
 
-/** Busca por todas as grafias e devolve UMA, sempre a mesma. */
-/**
- * Telefone EXTRA: a ficha guarda vários números (`contact_phones`), e a busca do
- * principal (`contacts.phone_number`) não os enxerga.
- */
-async function contatoDonoDoExtra(
+async function contactOwnerOfExtra(
   admin: SupabaseClient,
   orgId: string,
   rawPhone: string,
 ): Promise<{ contactId: string; numero: string } | null> {
-  const numero = canonicalPhoneBR(rawPhone);
-  if (!numero) return null;
+  const number = canonicalPhoneBR(rawPhone);
+  if (!number) return null;
   const { data: extra } = await admin
     .from("contact_phones")
     .select("contact_id")
     .eq("organization_id", orgId)
-    .eq("phone_number", numero)
+    .eq("phone_number", number)
     .maybeSingle();
   const contactId = (extra as { contact_id: string } | null)?.contact_id;
   if (!contactId) return null;
-  const { data: viva } = await admin
+  const { data: live } = await admin
     .from("contacts")
     .select("id")
     .eq("organization_id", orgId)
     .eq("id", contactId)
     .is("is_merged_into", null)
     .maybeSingle();
-  if (!viva) return null;
-  return { contactId, numero };
+  if (!live) return null;
+  return { contactId, numero: number };
 }
 
-/**
- * Lista dos números extras de fichas vivas da organização: forma canônica → id
- * da ficha dona.
- */
 export async function contatosDonosDosExtras(
   admin: SupabaseClient,
   orgId: string,
-  numeros: readonly string[],
+  numbers: readonly string[],
 ): Promise<Map<string, string>> {
-  const canonicos = [...new Set(numeros.map((n) => canonicalPhoneBR(n)).filter((n) => n !== ""))];
-  const achados = new Map<string, string>();
-  if (canonicos.length === 0) return achados;
+  const canonicalItems = [...new Set(numbers.map((n) => canonicalPhoneBR(n)).filter((n) => n !== ""))];
+  const matches = new Map<string, string>();
+  if (canonicalItems.length === 0) return matches;
   const { data: extras, error } = await admin
     .from("contact_phones")
     .select("phone_number, contact_id")
     .eq("organization_id", orgId)
-    .in("phone_number", canonicos);
+    .in("phone_number", canonicalItems);
   if (error) throw new Error(error.message);
-  const linhas = extras ?? [];
-  if (linhas.length === 0) return achados;
-  const donas = [...new Set(linhas.map((r) => r.contact_id))];
-  const { data: vivas, error: erroVivas } = await admin
+  const rows = extras ?? [];
+  if (rows.length === 0) return matches;
+  const owners = [...new Set(rows.map((r) => r.contact_id))];
+  const { data: liveItems, error: errorLiveItems } = await admin
     .from("contacts")
     .select("id")
     .eq("organization_id", orgId)
-    .in("id", donas)
+    .in("id", owners)
     .is("is_merged_into", null);
-  if (erroVivas) throw new Error(erroVivas.message);
-  const idsVivos = new Set((vivas ?? []).map((r) => r.id));
-  for (const r of linhas) {
-    if (idsVivos.has(r.contact_id)) achados.set(r.phone_number, r.contact_id);
+  if (errorLiveItems) throw new Error(errorLiveItems.message);
+  const idsLiveItems = new Set((liveItems ?? []).map((r) => r.id));
+  for (const r of rows) {
+    if (idsLiveItems.has(r.contact_id)) matches.set(r.phone_number, r.contact_id);
   }
-  return achados;
+  return matches;
 }
 
-/**
- * A ficha dona do extra, com as MESMAS colunas que a busca do principal devolve.
- * `achado_pelo_extra` avisa quem chama que o número NÃO é principal da ficha:
- */
-async function buscarPeloExtra(
+async function searchByExtra(
   admin: SupabaseClient,
   orgId: string,
   rawPhone: string,
-  colunas: string,
+  columns: string,
 ): Promise<Record<string, unknown> | null> {
-  const dona = await contatoDonoDoExtra(admin, orgId, rawPhone);
-  if (!dona) return null;
+  const owner = await contactOwnerOfExtra(admin, orgId, rawPhone);
+  if (!owner) return null;
   const { data } = await admin
     .from("contacts")
-    .select(colunas)
+    .select(columns)
     .eq("organization_id", orgId)
-    .eq("id", dona.contactId)
+    .eq("id", owner.contactId)
     .is("is_merged_into", null)
     .maybeSingle();
   if (!data) return null;
-  // `phone_number` é o número que a busca achou (o extra), não o principal da
-  // ficha — que pode nem existir.
   return {
     ...(data as unknown as Record<string, unknown>),
-    phone_number: dona.numero,
+    phone_number: owner.numero,
     achado_pelo_extra: true,
   };
 }
 
-async function buscarPorVariantes(
+async function searchByVariants(
   admin: SupabaseClient,
   orgId: string,
   rawPhone: string,
-  colunas: string,
+  columnsLocal: string,
 ): Promise<Record<string, unknown> | null> {
-  const variantes = phoneLookupVariants(rawPhone);
-  if (variantes.length === 0) return null;
+  const variants = phoneLookupVariants(rawPhone);
+  if (variants.length === 0) return null;
   const { data } = await admin
     .from("contacts")
-    .select(colunas)
+    .select(columnsLocal)
     .eq("organization_id", orgId)
-    .in("phone_number", variantes)
-    // Contato FUNDIDO não é alvo: ele aponta para o vencedor da fusão, e
-    // escrever nele é escrever num cadastro que ninguém mais lê. Dois dos
-    // quatro chamadores desta busca não filtravam isto — ver o cabeçalho do
-    // conserto.
+    .in("phone_number", variants)
     .is("is_merged_into", null)
     .limit(4);
-  const linhas = (data ?? []) as unknown as ContatoCandidato[];
-  const principal = (escolherContatoCanonico(linhas, rawPhone) as Record<string, unknown> | null) ?? null;
-  if (principal) return principal;
-  // Só depois do principal: quem tem o número como principal ganha sempre.
-  // Ficha sem extra nunca passa por aqui com resultado diferente de hoje.
-  return buscarPeloExtra(admin, orgId, rawPhone, colunas);
+  const rowsLocal = (data ?? []) as unknown as ContatoCandidato[];
+  const primary = (escolherContatoCanonico(rowsLocal, rawPhone) as Record<string, unknown> | null) ?? null;
+  if (primary) return primary;
+  return searchByExtra(admin, orgId, rawPhone, columnsLocal);
 }
 
 export async function encontrarContatoPorTelefone(
@@ -151,14 +124,10 @@ export async function encontrarContatoPorTelefone(
   orgId: string,
   rawPhone: string,
 ): Promise<{ id: string; phone_number: string; achado_pelo_extra?: boolean } | null> {
-  const linha = await buscarPorVariantes(admin, orgId, rawPhone, "id, phone_number");
-  return (linha as { id: string; phone_number: string; achado_pelo_extra?: boolean } | null) ?? null;
+  const rowLocal = await searchByVariants(admin, orgId, rawPhone, "id, phone_number");
+  return (rowLocal as { id: string; phone_number: string; achado_pelo_extra?: boolean } | null) ?? null;
 }
 
-/**
- * Como `encontrarContatoPorTelefone`, mas trazendo `is_blocked` E `is_personal`
- * NA MESMA consulta (bloqueado e pessoal na ligação são recusados).
- */
 export async function encontrarContatoPorTelefoneComBloqueio(
   admin: SupabaseClient,
   orgId: string,
@@ -167,14 +136,12 @@ export async function encontrarContatoPorTelefoneComBloqueio(
   id: string;
   phone_number: string | null;
   is_blocked: boolean | null;
-  /** Spec 21: pessoal na ligação é recusado como bloqueado (etapa 14). */
   is_personal: boolean | null;
-  /** Verdadeiro quando a ficha foi achada pelo EXTRA (o número não é o principal dela). */
   achado_pelo_extra?: boolean;
 } | null> {
-  const linha = await buscarPorVariantes(admin, orgId, rawPhone, "id, phone_number, is_blocked, is_personal");
+  const rowLocal2 = await searchByVariants(admin, orgId, rawPhone, "id, phone_number, is_blocked, is_personal");
   return (
-    (linha as {
+    (rowLocal2 as {
       id: string;
       phone_number: string | null;
       is_blocked: boolean | null;
@@ -183,10 +150,6 @@ export async function encontrarContatoPorTelefoneComBloqueio(
   );
 }
 
-/**
- * Como `encontrarContatoPorTelefone`, mas dizendo se a ficha achada está
- * ANONIMIZADA.
- */
 export async function encontrarContatoPorTelefoneComAnonimizacao(
   admin: SupabaseClient,
   orgId: string,
@@ -197,14 +160,14 @@ export async function encontrarContatoPorTelefoneComAnonimizacao(
   is_anonymized: boolean | null;
   achado_pelo_extra?: boolean;
 } | null> {
-  const linha = await buscarPorVariantes(
+  const rowLocal3 = await searchByVariants(
     admin,
     orgId,
     rawPhone,
     "id, phone_number, is_anonymized",
   );
   return (
-    (linha as {
+    (rowLocal3 as {
       id: string;
       phone_number: string | null;
       is_anonymized: boolean | null;
@@ -213,17 +176,15 @@ export async function encontrarContatoPorTelefoneComAnonimizacao(
   );
 }
 
-/** Como `encontrarContatoPorTelefone`, mas trazendo o nome de quem já existia. */
 export async function encontrarContatoPorTelefoneComNome(
   admin: SupabaseClient,
   orgId: string,
   rawPhone: string,
 ): Promise<{ id: string; phone_number: string | null; name: string | null; achado_pelo_extra?: boolean } | null> {
-  const linha = await buscarPorVariantes(admin, orgId, rawPhone, "id, phone_number, name");
-  return (linha as { id: string; phone_number: string | null; name: string | null; achado_pelo_extra?: boolean } | null) ?? null;
+  const rowLocal4 = await searchByVariants(admin, orgId, rawPhone, "id, phone_number, name");
+  return (rowLocal4 as { id: string; phone_number: string | null; name: string | null; achado_pelo_extra?: boolean } | null) ?? null;
 }
 
-/** O contato da mensagem e os gêmeos gravados com a outra grafia do número. */
 export async function idsDoContatoEGemeos(
   admin: SupabaseClient,
   orgId: string,
@@ -238,22 +199,18 @@ export async function idsDoContatoEGemeos(
     .maybeSingle();
   const phone = typeof me?.phone_number === "string" ? me.phone_number : null;
   if (!phone) return [...ids];
-  const variantes = phoneLookupVariants(phone);
-  if (variantes.length === 0) return [...ids];
-  // Aqui NÃO se escolhe uma: o objetivo é o conjunto inteiro dos gêmeos, e
-  // `limit` nenhum entra. Esta busca nunca teve o defeito das outras.
-  const { data: gemeos } = await admin
+  const variantsLocal = phoneLookupVariants(phone);
+  if (variantsLocal.length === 0) return [...ids];
+  const { data: twins } = await admin
     .from("contacts")
     .select("id")
     .eq("organization_id", orgId)
-    .in("phone_number", variantes)
+    .in("phone_number", variantsLocal)
     .is("is_merged_into", null);
-  for (const row of gemeos ?? []) {
+  for (const row of twins ?? []) {
     if (typeof row.id === "string") ids.add(row.id);
   }
-  // A ficha que tem este número como EXTRA também é gêmea: a mensagem que chega
-  // por ele pertence a ela, e o follow-up precisa vê-la como o mesmo contato.
-  const dona = await contatoDonoDoExtra(admin, orgId, phone);
-  if (dona) ids.add(dona.contactId);
+  const ownerLocal = await contactOwnerOfExtra(admin, orgId, phone);
+  if (ownerLocal) ids.add(ownerLocal.contactId);
   return [...ids];
 }

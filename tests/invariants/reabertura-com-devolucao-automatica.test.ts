@@ -15,7 +15,7 @@ const pool = new pg.Pool({
   max: 3,
 });
 
-const PRAZO_MINUTOS = 60;
+const DEADLINE_MINUTES = 60;
 
 beforeAll(async () => {
   seedGov();
@@ -26,13 +26,13 @@ beforeAll(async () => {
             || jsonb_build_object('conversation_stays_with_attendant', true,
                                   'handoff_return_after_minutes', $2::int))
       where id = $1`,
-    [GOV_ORG, PRAZO_MINUTOS],
+    [GOV_ORG, DEADLINE_MINUTES],
   );
 });
 afterAll(async () => pool.end());
 
-/** Um episódio que terminou há 3 dias, com todos os sinais humanos daquela época. */
-async function episodioAntigoEncerrado() {
+
+async function episodeOldClosed() {
   const contact = randomUUID();
   const conversation = randomUUID();
   await pool.query(
@@ -60,7 +60,7 @@ async function episodioAntigoEncerrado() {
   return { contact, conversation };
 }
 
-async function clienteEscreve(contact: string, conversation: string) {
+async function customerWrites(contact: string, conversation: string) {
   await pool.query(
     `insert into messages
       (id,organization_id,conversation_id,channel_session_id,contact_id,type,direction,status,sent_via,body,sent_at)
@@ -69,8 +69,8 @@ async function clienteEscreve(contact: string, conversation: string) {
   );
 }
 
-/** A linha como o cron a lê, e o relógio do próprio banco como `agora`. */
-async function estado(conversation: string) {
+
+async function state(conversation: string) {
   const { rows } = await pool.query(
     `select c.id, c.organization_id, c.channel_session_id, c.status, c.assignee_kind,
             c.assigned_to_user_id, c.assigned_at, c.bot_silenced_until::text bot_silenced_until,
@@ -82,7 +82,7 @@ async function estado(conversation: string) {
   );
   const r = rows[0];
   const iso = (v: Date | null) => (v ? new Date(v).toISOString() : null);
-  const conversa: ConversaEmHandoff = {
+  const conversationLocal: ConversaEmHandoff = {
     id: r.id,
     organization_id: r.organization_id,
     channel_session_id: r.channel_session_id,
@@ -96,41 +96,41 @@ async function estado(conversation: string) {
     status_changed_at: iso(r.status_changed_at),
     metadata: r.metadata,
   };
-  const prazo = lerPrazoDeDevolucaoMinutos(r.settings);
-  expect(prazo, "o prazo de devolução precisa estar ligado nesta organização").toBe(PRAZO_MINUTOS);
-  const sel = (agoraMs: number) => ({
-    prazoPorOrg: new Map([[GOV_ORG, prazo!]]),
+  const deadline = lerPrazoDeDevolucaoMinutos(r.settings);
+  expect(deadline, "o prazo de devolução precisa estar ligado nesta organização").toBe(DEADLINE_MINUTES);
+  const sel = (nowMs: number) => ({
+    prazoPorOrg: new Map([[GOV_ORG, deadline!]]),
     sessoesComAgente: new Map([[GOV_ORG, new Set([GOV_SESSION])]]),
-    agoraMs,
+    agoraMs: nowMs,
   });
-  return { conversa, agoraMs: new Date(r.agora).getTime(), sel };
+  return { conversa: conversationLocal, agoraMs: new Date(r.agora).getTime(), sel };
 }
 
-describe("reabertura com o último atendente e devolução automática ligadas juntas", () => {
-  it("a conversa reaberta não volta para a IA no primeiro tick do cron", async () => {
-    const { contact, conversation } = await episodioAntigoEncerrado();
-    await clienteEscreve(contact, conversation);
-    const { conversa, agoraMs, sel } = await estado(conversation);
+describe("reopening with last attendant and automatic return linked together", () => {
+  it("the reopened conversation does not return to the AI on the first cron tick", async () => {
+    const { contact, conversation } = await episodeOldClosed();
+    await customerWrites(contact, conversation);
+    const { conversa: conversationLocal, agoraMs: nowMs, sel } = await state(conversation);
 
-    expect(conversa).toMatchObject({
+    expect(conversationLocal).toMatchObject({
       status: "claimed",
       assigned_to_user_id: GOV_AGENT_A,
       bot_silenced_until: "infinity",
     });
-    expect(avaliarDevolucao(conversa, sel(agoraMs))).toEqual({
+    expect(avaliarDevolucao(conversationLocal, sel(nowMs))).toEqual({
       devolver: false,
       motivo: "dentro_do_prazo",
     });
   });
 
-  it("controle: passado o prazo sem sinal humano, a mesma linha é devolvida", async () => {
-    const { contact, conversation } = await episodioAntigoEncerrado();
-    await clienteEscreve(contact, conversation);
-    const { conversa, agoraMs, sel } = await estado(conversation);
+  it("control: after the deadline without human signal, the same line is returned", async () => {
+    const { contact, conversation } = await episodeOldClosed();
+    await customerWrites(contact, conversation);
+    const { conversa: conversationLocal, agoraMs: nowMs, sel } = await state(conversation);
 
-    expect(avaliarDevolucao(conversa, sel(agoraMs + (PRAZO_MINUTOS + 1) * 60_000))).toEqual({
+    expect(avaliarDevolucao(conversationLocal, sel(nowMs + (DEADLINE_MINUTES + 1) * 60_000))).toEqual({
       devolver: true,
-      minutos: PRAZO_MINUTOS,
+      minutos: DEADLINE_MINUTES,
     });
   });
 });

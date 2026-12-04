@@ -1,11 +1,11 @@
-/** Quais ferramentas do turno são LEITURA de um servidor MCP externo (#2147). */
-const leituras = new WeakSet<object>();
 
-export function marcarLeituraRemota<T extends object>(ferramenta: T): T {
-  leituras.add(ferramenta);
-  return ferramenta;
+const reads = new WeakSet<object>();
+
+export function marcarLeituraRemota<T extends object>(tool: T): T {
+  reads.add(tool);
+  return tool;
 }
 
-export function ehLeituraRemota(ferramenta: unknown): boolean {
-  return typeof ferramenta === "object" && ferramenta !== null && leituras.has(ferramenta);
+export function ehLeituraRemota(tool: unknown): boolean {
+  return typeof tool === "object" && tool !== null && reads.has(tool);
 }

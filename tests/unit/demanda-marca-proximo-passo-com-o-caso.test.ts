@@ -2,39 +2,39 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const RAIZ = join(process.cwd(), "supabase");
-const MANIFEST = readFileSync(join(RAIZ, "migrations", "MANIFEST.md"), "utf8");
-const BASELINE = readFileSync(join(RAIZ, "baseline.sql"), "utf8");
+const ROOT = join(process.cwd(), "supabase");
+const MANIFEST = readFileSync(join(ROOT, "migrations", "MANIFEST.md"), "utf8");
+const BASELINE = readFileSync(join(ROOT, "baseline.sql"), "utf8");
 
-/** O arquivo da migration 0505 (a fonte da verdade da cadeia). */
+
 const migration = (() => {
-  const nome = readdirSync(join(RAIZ, "migrations"))
+  const name = readdirSync(join(ROOT, "migrations"))
     .filter((f) => /_0505_demanda_marca_proximo_passo_com_o_caso\.sql$/.test(f))
     .sort()
     .at(-1);
-  return nome ? { nome, sql: readFileSync(join(RAIZ, "migrations", nome), "utf8") } : null;
+  return name ? { nome: name, sql: readFileSync(join(ROOT, "migrations", name), "utf8") } : null;
 })();
 
-/** O trecho do `update` — é ele que decide o que a demanda ganha e o que ela NÃO perde. */
-function trechoDoUpdate(sql: string): string {
+
+function excerptUpdate(sql: string): string {
   const i = sql.indexOf("update public.demandas");
   if (i === -1) return "";
-  const fim = sql.indexOf("return new;", i);
-  return sql.slice(i, fim === -1 ? undefined : fim);
+  const end = sql.indexOf("return new;", i);
+  return sql.slice(i, end === -1 ? undefined : end);
 }
 
-function corpoDe(sql: string, fn: string): string | null {
-  // Normaliza só o essencial (marca de delimitador e espaços) para comparar o
-  // corpo da migration com o apêndice do baseline sem acusar estilo.
-  const busca = new RegExp(`create or replace function public\\.${fn}\\b`);
-  const i = sql.search(busca);
+function bodyOf(sql: string, fn: string): string | null {
+
+
+  const search = new RegExp(`create or replace function public\\.${fn}\\b`);
+  const i = sql.search(search);
   if (i === -1) return null;
-  const abre = /\$[a-z_]*\$/i.exec(sql.slice(i, i + 600));
-  if (!abre) return null;
-  const fim = sql.indexOf(abre[0], i + abre.index + abre[0].length);
-  if (fim === -1) return null;
+  const opens = /\$[a-z_]*\$/i.exec(sql.slice(i, i + 600));
+  if (!opens) return null;
+  const end = sql.indexOf(opens[0], i + opens.index + opens[0].length);
+  if (end === -1) return null;
   return sql
-    .slice(i, fim + abre[0].length)
+    .slice(i, end + opens[0].length)
     .replace(/--.*$/gm, "")
     .replace(/\$[a-z_]*\$/g, "$$")
     .replace(/\s+/g, " ")
@@ -44,18 +44,18 @@ function corpoDe(sql: string, fn: string): string | null {
 
 const FN = "fn_demanda_marca_proximo_passo_com_o_caso";
 
-describe("a demanda do caso encerrado ganha próximo passo (fix 0505 · #2035)", () => {
-  it("a migration 0505 existe (sabotagem: apagar o arquivo derruba este caso)", () => {
+describe("the closed case demand gets the next step (fix 0505 · #2035)", () => {
+  it("migration 0505 exists (sabotage: deleting the file drops this case)", () => {
     expect(migration, "migration 0505 ausente da cadeia").not.toBeNull();
   });
 
-  it("se descreve SÓ no `-- manifest:` do próprio .sql (doutrina 02/10/2026)", () => {
+  it("is ONLY described in `-- manifest:` of the .sql itself (doctrine 02/10/2026)", () => {
     expect(migration?.sql ?? "").toMatch(/^-- manifest: .{40,}/m);
     expect(MANIFEST).not.toContain("0505_demanda_marca_proximo_passo_com_o_caso");
   });
 
-  describe("gatilho em agent_cases", () => {
-    it("cria a função de gatilho e a revoga de public/anon/authenticated", () => {
+  describe("trigger in agent_cases", () => {
+    it("creates trigger function and revokes it from public/anon/authenticated", () => {
       const fn = migration?.sql ?? "";
       expect(fn).toMatch(new RegExp(`create or replace function public\\.${FN}\\(\\)`));
       expect(fn).toMatch(/returns trigger/);
@@ -64,7 +64,7 @@ describe("a demanda do caso encerrado ganha próximo passo (fix 0505 · #2035)",
       expect(fn).toMatch(new RegExp(`revoke execute on function public\\.${FN}\\(\\) from authenticated;`));
     });
 
-    it("dispara APÓS a virada de status, quando o caso chega a resolved|cancelled", () => {
+    it("fires AFTER the status changes, when the case reaches resolved|cancelled", () => {
       const fn = migration?.sql ?? "";
       expect(fn).toMatch(/after update of status on public\.agent_cases/);
       expect(fn).toMatch(
@@ -73,16 +73,16 @@ describe("a demanda do caso encerrado ganha próximo passo (fix 0505 · #2035)",
       expect(fn).toMatch(new RegExp(`execute function public\\.${FN}\\(\\);`));
     });
 
-    it("NÃO mexe no caso que é apenas escalado (problema segue em trabalho)", () => {
-      const quando = /when \([^)]*new\.status in \(([^)]*)\)/i.exec(migration?.sql ?? "");
-      expect(quando).not.toBeNull();
-      expect(quando![1]).not.toContain("escalated");
+    it("DO NOT touch the case that is just escalated (problem is still being worked on)", () => {
+      const when = /when \([^)]*new\.status in \(([^)]*)\)/i.exec(migration?.sql ?? "");
+      expect(when).not.toBeNull();
+      expect(when![1]).not.toContain("escalated");
     });
   });
 
-  describe("o que o update da demanda faz — e o que ele deliberadamente NÃO faz", () => {
-    it("preenche o próximo passo com o mesmo gesto do fn_service_status, por agent_case_id", () => {
-      const up = trechoDoUpdate(migration?.sql ?? "");
+  describe("What the demand update does — and what it deliberately DOESN’T do", () => {
+    it("fill in the next step with the same gesture as fn_service_status, by agent_case_id", () => {
+      const up = excerptUpdate(migration?.sql ?? "");
       expect(up, "update em demandas não encontrado").not.toBe("");
       expect(up).toContain(
         "set proximo_passo = 'Revisar o caso encerrado e registrar o desfecho da demanda'",
@@ -91,49 +91,49 @@ describe("a demanda do caso encerrado ganha próximo passo (fix 0505 · #2035)",
       expect(up).toMatch(/agent_case_id\s*=\s*new\.id/);
     });
 
-    it("NÃO decide o desfecho: estado, desfecho e fechada_em ficam intocados", () => {
-      const up = trechoDoUpdate(migration?.sql ?? "");
+    it("DOES NOT decide the outcome: state, outcome and closed_em remain untouched", () => {
+      const up = excerptUpdate(migration?.sql ?? "");
       expect(up).not.toMatch(/\bestado\s*=/);
       expect(up).not.toMatch(/\bdesfecho\s*=/);
       expect(up).not.toMatch(/\bfechada_em\s*=/);
       expect(up).not.toMatch(/\bproximo_passo_em\s*=/);
     });
 
-    it("só escreve onde ainda não há passo e a demanda segue aberta (idempotente)", () => {
-      const up = trechoDoUpdate(migration?.sql ?? "");
+    it("only writes where there is no step yet and the demand remains open (idempotent)", () => {
+      const up = excerptUpdate(migration?.sql ?? "");
       expect(up).toMatch(/proximo_passo\s+is null/);
       expect(up).toMatch(/fechada_em\s+is null/);
     });
   });
 
-  describe("apêndice idempotente no baseline (o que o self-host aplica)", () => {
-    it("o apêndice espelha o corpo da função ANTES da VARREDURA anon", () => {
-      // O marcador do BLOCO (não a palavra solta "VARREDURA anon", que também
-      // aparece em prosa no corpo do dump — seria âncora errada).
-      const varredura = BASELINE.indexOf("---- VARREDURA anon:");
-      // Âncora no marcador ÚNICO do apêndice, e não no nome da função (que se
-      // repete na função, nos revokes e no gatilho) — CLAUDE.md item 10.
-      const apendice = BASELINE.indexOf(
+  describe("idempotent appendage in the baseline (what the self-host applies)", () => {
+    it("appendix mirrors function body BEFORE SCAN anon", () => {
+
+
+      const scan = BASELINE.indexOf("---- VARREDURA anon:");
+
+
+      const appendix = BASELINE.indexOf(
         "---- a demanda do caso encerrado ganha próximo passo (migration 0505",
       );
-      expect(varredura, "marca do bloco da VARREDURA anon não encontrada").toBeGreaterThan(0);
-      expect(apendice, "função não está no apêndice do baseline").toBeGreaterThan(-1);
-      // Função nova nasce exposta no update.sh; a doutrina (0116) proíbe
-      // `create function` DEPOIS da varredura — o apêndice tem de vir antes.
+      expect(scan, "marca do bloco da VARREDURA anon não encontrada").toBeGreaterThan(0);
+      expect(appendix, "função não está no apêndice do baseline").toBeGreaterThan(-1);
+
+
       expect(
-        apendice,
+        appendix,
         "função criada DEPOIS da VARREDURA anon — self-host esquecerá de revogar",
-      ).toBeLessThan(varredura);
-      expect(existsSync(join(RAIZ, "baseline.sql"))).toBe(true);
+      ).toBeLessThan(scan);
+      expect(existsSync(join(ROOT, "baseline.sql"))).toBe(true);
     });
 
-    it("o corpo do apêndice NÃO diverge do da migration 0505", () => {
-      const corpoMigration = corpoDe(migration?.sql ?? "", FN);
-      const corpoApendice = corpoDe(BASELINE, FN);
-      expect(corpoMigration, "corpo na migration não lido").not.toBeNull();
-      expect(corpoApendice, "corpo no baseline não lido").not.toBeNull();
-      // Quem aplica a cadeia e quem aplica o baseline recebem o mesmo gatilho.
-      expect(corpoApendice).toBe(corpoMigration);
+    it("the body of the appendix does NOT differ from that of migration 0505", () => {
+      const bodyMigration = bodyOf(migration?.sql ?? "", FN);
+      const bodyAppendix = bodyOf(BASELINE, FN);
+      expect(bodyMigration, "corpo na migration não lido").not.toBeNull();
+      expect(bodyAppendix, "corpo no baseline não lido").not.toBeNull();
+
+      expect(bodyAppendix).toBe(bodyMigration);
     });
   });
 });

@@ -1,7 +1,7 @@
-/**
- * Seed E2E da gestão de funis: uma SEGUNDA organização com o mesmo manager
- * dentro dela.
- */
+
+
+
+
 
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
@@ -9,14 +9,14 @@ import * as path from "node:path";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-funis", credenciais);
+const credentials = credenciaisSupabaseDeTeste();
+anunciarDestino("seed-e2e-funis", credentials);
 const env = {
-  NEXT_PUBLIC_SUPABASE_URL: credenciais.url,
-  SUPABASE_SERVICE_ROLE_KEY: credenciais.serviceRole,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: credenciais.anonKey,
-  NEXT_PUBLIC_APP_URL: credenciais.appUrl,
-  SUPABASE_DB_URL: credenciais.dbUrl,
+  NEXT_PUBLIC_SUPABASE_URL: credentials.url,
+  SUPABASE_SERVICE_ROLE_KEY: credentials.serviceRole,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: credentials.anonKey,
+  NEXT_PUBLIC_APP_URL: credentials.appUrl,
+  SUPABASE_DB_URL: credentials.dbUrl,
 } as Record<string, string>;
 
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -30,7 +30,7 @@ const admin = createClient(SUPABASE_URL, SERVICE_ROLE, {
 });
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const SEGUNDA_SLUG = "e2e-segunda-org";
+const SECOND_SLUG = "e2e-segunda-org";
 
 interface Creds {
   org_id: string;
@@ -42,29 +42,29 @@ async function main(): Promise<void> {
   const creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   const managerId = creds.users.manager!.id;
 
-  const { data: existente } = await admin
+  const { data: existing } = await admin
     .from("organizations")
     .select("id")
-    .eq("slug", SEGUNDA_SLUG)
+    .eq("slug", SECOND_SLUG)
     .maybeSingle();
 
-  let segundaOrgId = (existente as { id: string } | null)?.id ?? null;
+  let secondOrgId = (existing as { id: string } | null)?.id ?? null;
 
-  /** ⚠️ O SEED GARANTE O FIXTURE QUE ELE DECLARA — inclusive na org que reencontra. */
-  if (segundaOrgId) {
+
+  if (secondOrgId) {
     const { error: fixErr } = await admin
       .from("organizations")
       .update({ onboarded_at: null })
-      .eq("id", segundaOrgId)
+      .eq("id", secondOrgId)
       .not("onboarded_at", "is", null);
     if (fixErr) throw new Error(`garantir a org NÃO configurada: ${fixErr.message}`);
   }
 
-  if (!segundaOrgId) {
+  if (!secondOrgId) {
     const { data, error } = await admin
       .from("organizations")
       .insert({
-        slug: SEGUNDA_SLUG,
+        slug: SECOND_SLUG,
         legal_name: "E2E Segunda Org LTDA",
         display_name: "E2E Segunda Org",
         // ⚠️ SEM `onboarded_at` DE PROPÓSITO — e agora isso é o fixture, não um
@@ -82,17 +82,17 @@ async function main(): Promise<void> {
       .select("id")
       .single();
     if (error) throw new Error(`falha ao criar a segunda org: ${error.message}`);
-    segundaOrgId = (data as { id: string }).id;
+    secondOrgId = (data as { id: string }).id;
     // O gatilho `trg_seed_default_pipeline_for_org` já semeou o funil "Pedidos"
     // aqui dentro — é exatamente esse homônimo que o spec não pode ver na lista.
   }
 
-  // `revoked_at is null` é o que `fn_user_org_ids()` exige para o vínculo valer —
-  // sem ele a segunda org não entra na policy e o cenário do bug não se monta.
+
+
   const { error: vincErr } = await admin.from("user_organizations").upsert(
     {
       user_id: managerId,
-      organization_id: segundaOrgId,
+      organization_id: secondOrgId,
       role: "manager",
       accepted_at: new Date().toISOString(),
       revoked_at: null,
@@ -101,15 +101,15 @@ async function main(): Promise<void> {
   );
   if (vincErr) throw new Error(`falha ao vincular o manager: ${vincErr.message}`);
 
-  creds.funis = { segunda_org_id: segundaOrgId };
+  creds.funis = { segunda_org_id: secondOrgId };
   fs.writeFileSync(CREDS_PATH, JSON.stringify(creds, null, 2));
 
   const { count } = await admin
     .from("crm_pipelines")
     .select("id", { count: "exact", head: true })
-    .eq("organization_id", segundaOrgId);
+    .eq("organization_id", secondOrgId);
 
-  console.log(`✅ segunda org ${segundaOrgId} com ${count ?? 0} funil(is); manager vinculado.`);
+  console.log(`✅ segunda org ${secondOrgId} com ${count ?? 0} funil(is); manager vinculado.`);
 }
 
 main().catch((e) => {

@@ -7,31 +7,31 @@ import { describe, expect, it } from "vitest";
 import { AuditFiltersAdmin } from "@/components/admin/audit/AuditFiltersAdmin";
 import { AUDIT_ACTIONS, type AuditAction } from "@/lib/audit/actions";
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 
-function leia(relativo: string): string {
-  return fs.readFileSync(path.join(RAIZ, relativo), "utf8");
+function read(relativo: string): string {
+  return fs.readFileSync(path.join(ROOT, relativo), "utf8");
 }
 
-/** Todo literal de string do fonte, já sem comentários. */
-function literais(fonte: string): string[] {
-  const semComentario = fonte
+
+function literals(source: string): string[] {
+  const withoutComment = source
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/\/\/.*/g, "");
-  return [...semComentario.matchAll(/"([^"\n]*)"/g)].map((m) => m[1]!);
+  return [...withoutComment.matchAll(/"([^"\n]*)"/g)].map((m) => m[1]!);
 }
 
-/** `contact.field_proposed` sim; `@/lib/audit/actions` e `h-9 gap-1.5` não. */
-const FORMA_DE_CODIGO = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/;
 
-const VOCABULARIO = new Set<string>(AUDIT_ACTIONS);
+const SHAPE_OF_CODE = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/;
 
-type NaoDegradouParaString<T> = string extends T ? never : true;
-const _tipoNaoDegradou: NaoDegradouParaString<AuditAction> = true;
-void _tipoNaoDegradou;
+const VOCABULARY = new Set<string>(AUDIT_ACTIONS);
 
-describe("audit: a lista do painel é derivada do vocabulário", () => {
-  it("o vocabulário foi REALMENTE lido (guarda de vacuidade)", () => {
+type NotDegradouToString<T> = string extends T ? never : true;
+const type_not_Degradou: NotDegradouToString<AuditAction> = true;
+void type_not_Degradou;
+
+describe("audit: panel list is derived from vocabulary", () => {
+  it("vocabulary was REALLY read (void guard)", () => {
     expect(
       AUDIT_ACTIONS.length,
       "AUDIT_ACTIONS implausivelmente curto — import quebrado deixaria todo este arquivo verde sobre nada",
@@ -39,24 +39,24 @@ describe("audit: a lista do painel é derivada do vocabulário", () => {
     expect(new Set(AUDIT_ACTIONS).size, "código repetido em AUDIT_ACTIONS").toBe(
       AUDIT_ACTIONS.length,
     );
-    // Âncora de conteúdo: se o import trouxesse outro módulo, isto cai.
+
     expect(AUDIT_ACTIONS).toContain("org.branding_updated");
     expect(AUDIT_ACTIONS).toContain("auth.login_success");
   });
 
-  it("nenhum arquivo do painel voltou a redigitar a lista", () => {
-    const dir = path.join(RAIZ, "components/admin/audit");
-    const arquivos = fs
+  it("no panel files re-entered the list", () => {
+    const dir = path.join(ROOT, "components/admin/audit");
+    const files = fs
       .readdirSync(dir)
       .filter((f) => f.endsWith(".ts") || f.endsWith(".tsx"));
 
-    expect(arquivos.length, "varredura não achou arquivo nenhum em components/admin/audit").toBeGreaterThan(0);
+    expect(files.length, "varredura não achou arquivo nenhum em components/admin/audit").toBeGreaterThan(0);
 
-    const copias = arquivos
+    const copias = files
       .map((f) => ({
         arquivo: f,
-        quantos: literais(leia(`components/admin/audit/${f}`)).filter((s) =>
-          VOCABULARIO.has(s),
+        quantos: literals(read(`components/admin/audit/${f}`)).filter((s) =>
+          VOCABULARY.has(s),
         ).length,
       }))
       .filter((x) => x.quantos > 0);
@@ -76,15 +76,15 @@ describe("audit: a lista do painel é derivada do vocabulário", () => {
     ).toBe(false);
   });
 
-  it("o painel consome a derivação em vez de literais", () => {
-    const fonte = leia("components/admin/audit/AuditFiltersAdmin.tsx");
+  it("panel consumes derivation instead of literals", () => {
+    const source = read("components/admin/audit/AuditFiltersAdmin.tsx");
 
     expect(
-      /import\s*\{[^}]*\bAUDIT_ACTIONS\b[^}]*\}\s*from\s*"@\/lib\/audit\/actions"/.test(fonte),
+      /import\s*\{[^}]*\bAUDIT_ACTIONS\b[^}]*\}\s*from\s*"@\/lib\/audit\/actions"/.test(source),
       "AuditFiltersAdmin.tsx deixou de importar AUDIT_ACTIONS de @/lib/audit/actions",
     ).toBe(true);
 
-    const suspeitos = literais(fonte).filter((s) => FORMA_DE_CODIGO.test(s));
+    const suspeitos = literals(source).filter((s) => SHAPE_OF_CODE.test(s));
     expect(
       suspeitos,
       "Literal com forma de código de auditoria dentro do componente do filtro. " +
@@ -93,35 +93,35 @@ describe("audit: a lista do painel é derivada do vocabulário", () => {
     ).toEqual([]);
   });
 
-  it("lib/audit/actions.ts não importa nada (é o que o cliente carrega)", () => {
-    const fonte = leia("lib/audit/actions.ts");
-    const importa = /^\s*(import|require)\b|^\s*export\b[^;]*\bfrom\b/m.exec(fonte);
+  it("lib/audit/actions.ts doesn't matter at all (it's what the client loads)", () => {
+    const source = read("lib/audit/actions.ts");
+    const matters = /^\s*(import|require)\b|^\s*export\b[^;]*\bfrom\b/m.exec(source);
     expect(
-      importa?.[0] ?? null,
+      matters?.[0] ?? null,
       "lib/audit/actions.ts passou a importar algo, e um componente \"use client\" o importa: " +
         "o que for importado aqui viaja para o bundle do browser junto com as 209 strings.\n",
     ).toBeNull();
   });
 
-  it("o popover oferece EXATAMENTE o vocabulário, e a busca recorta a família", () => {
+  it("the popover offers EXACTLY the vocabulary, and the search cuts out the family", () => {
     render(<AuditFiltersAdmin filters={{}} onChange={() => {}} tenants={[]} />);
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));
 
-    const painel = screen.getByRole("dialog");
-    const opcoes = () =>
-      within(painel)
+    const panel = screen.getByRole("dialog");
+    const options = () =>
+      within(panel)
         .getAllByRole("button")
         .map((b) => b.textContent ?? "");
 
-    // Igualdade de CONJUNTO, não contagem: acrescentar um código no array faz a
-    // opção nascer aqui sem tocar em nada — é este caso que prova a derivação.
-    expect(new Set(opcoes())).toEqual(new Set(AUDIT_ACTIONS));
 
-    const busca = within(painel).getByPlaceholderText("Search...");
-    fireEvent.change(busca, { target: { value: "followup" } });
 
-    const esperado = AUDIT_ACTIONS.filter((a) => a.includes("followup"));
-    expect(esperado.length, "vocabulário sem nenhum código de follow-up — caso virou vacuidade").toBeGreaterThan(5);
-    expect(new Set(opcoes())).toEqual(new Set(esperado));
+    expect(new Set(options())).toEqual(new Set(AUDIT_ACTIONS));
+
+    const search = within(panel).getByPlaceholderText("Search...");
+    fireEvent.change(search, { target: { value: "followup" } });
+
+    const expected = AUDIT_ACTIONS.filter((a) => a.includes("followup"));
+    expect(expected.length, "vocabulário sem nenhum código de follow-up — caso virou vacuidade").toBeGreaterThan(5);
+    expect(new Set(options())).toEqual(new Set(expected));
   });
 });

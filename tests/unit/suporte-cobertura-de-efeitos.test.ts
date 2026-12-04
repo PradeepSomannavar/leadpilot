@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 import { emBarraNormal } from "./helpers/caminho";
 function files(dir:string):string[]{return readdirSync(dir,{withFileTypes:true}).flatMap(item=>item.isDirectory()?files(join(dir,item.name)):[join(dir,item.name)]).map(emBarraNormal);}
 
-function mensagemDaGuardaDeSuporte(uncovered: string[]): string {
+function messageOfStoresOfSupport(uncovered: string[]): string {
  return [
   "Handlers mutantes de app/api/v1 sem requireSupportWrite():",
   ...uncovered.map(path => `  - ${path}`),
@@ -17,8 +17,8 @@ function mensagemDaGuardaDeSuporte(uncovered: string[]): string {
  ].join("\n");
 }
 
-it("a falha do gate ensina como corrigir requireSupportWrite",()=>{
- const message=mensagemDaGuardaDeSuporte(["app/api/v1/exemplo/route.ts:POST"]);
+it("gate failure teaches you how to fix requireSupportWrite",()=>{
+ const message=messageOfStoresOfSupport(["app/api/v1/exemplo/route.ts:POST"]);
  expect(message).toContain("app/api/v1/exemplo/route.ts:POST");
  expect(message).toContain("guarda de EFEITO");
  expect(message).toContain("support_readonly");
@@ -26,35 +26,35 @@ it("a falha do gate ensina como corrigir requireSupportWrite",()=>{
  expect(message).toContain("lib/impersonate/support.ts");
 });
 
-it("a varredura enxerga os handlers e as actions que ela diz cobrir",()=>{
+it("the scan sees the handlers and actions it claims to cover",()=>{
  expect(files("app/api/v1").filter(p=>p.endsWith("/route.ts")).length).toBeGreaterThan(100);
  expect(files("app/actions").filter(p=>!p.endsWith(".test.ts")).length).toBeGreaterThan(10);
 });
-it("todo handler mutante do app declara guarda de suporte ou é infraestrutura identificada",()=>{
+it("every mutant handler of the app declares support guard or is identified infrastructure",()=>{
  const uncovered:string[]=[];
  for(const path of files("app/api/v1").filter(p=>p.endsWith("/route.ts"))){
   if(/app\/api\/v1\/(cron|webhooks)\//.test(path)||path==="app/api/v1/system/agent/route.ts")continue;
   if(path==="app/api/v1/tenants/provision/route.ts")continue;
-  // Encerrar delegação só revoga a própria sessão, validada por auth.uid/session_id
-  // no RPC. Precisa funcionar mesmo depois da revogação da agência.
+
+
   if(path==="app/api/v1/agencia/sessao/encerrar/route.ts")continue;
-  if(path.includes("/impersonate"))continue; // início/fim autenticam a posse e têm contrato próprio
+  if(path.includes("/impersonate"))continue;
   const source=ts.createSourceFile(path,readFileSync(path,"utf8"),ts.ScriptTarget.Latest,true);
-  const trechos:Array<[string,string]>=[];
+  const excerpts:Array<[string,string]>=[];
   for(const node of source.statements){
    if(ts.isFunctionDeclaration(node)&&node.name&&node.body&&["POST","PUT","PATCH","DELETE"].includes(node.name.text))
-    trechos.push([node.name.text,node.body.getText(source)]);
+    excerpts.push([node.name.text,node.body.getText(source)]);
    if(ts.isVariableStatement(node))for(const decl of node.declarationList.declarations)
     if(ts.isIdentifier(decl.name)&&["POST","PUT","PATCH","DELETE"].includes(decl.name.text)&&decl.initializer)
-     trechos.push([decl.name.text,decl.getText(source)]);
+     excerpts.push([decl.name.text,decl.getText(source)]);
   }
-  for(const [nome,texto] of trechos)
-   if(!texto.includes("requireSupportWrite(")&&!texto.includes("methodNotAllowed("))uncovered.push(`${path}:${nome}`);
+  for(const [name,textLocal] of excerpts)
+   if(!textLocal.includes("requireSupportWrite(")&&!textLocal.includes("methodNotAllowed("))uncovered.push(`${path}:${name}`);
  }
- expect(uncovered, mensagemDaGuardaDeSuporte(uncovered)).toEqual([]);
+ expect(uncovered, messageOfStoresOfSupport(uncovered)).toEqual([]);
 });
-it("Server Actions que resolvem tenant declaram efeito ou uma exceção pessoal/transição",()=>{
- const exceptions=new Set(["updateProfile.ts","trocarIdioma.ts","recoverOrganization.ts"]); // preferências próprias e recuperação sem org
+it("Server Actions that resolve tenant declare effect or a personal/transition exception",()=>{
+ const exceptions=new Set(["updateProfile.ts","trocarIdioma.ts","recoverOrganization.ts"]);
  const uncovered=files("app/actions").filter(p=>!p.endsWith(".test.ts")&&!exceptions.has(p.split("/").at(-1)!)).filter(p=>{
   const text=readFileSync(p,"utf8");return /await resolveActiveOrg\(/.test(text)&&!text.includes("supportWriteError(");
  });expect(uncovered).toEqual([]);

@@ -14,60 +14,60 @@ import {
 } from "@/lib/lgpd/sem-interesse";
 import { deriveLgpdFromContact } from "@/lib/agent-engine/guardrails/lgpd/legal-basis";
 
-const AGORA = "2026-11-14T12:00:00.000Z";
+const NOW = "2026-11-14T12:00:00.000Z";
 
 describe("consentComSemInteresse", () => {
-  it("grava a recusa no formato que recusaRegistrada lê, sem apagar as outras finalidades", () => {
-    const novo = consentComSemInteresse(
+  it("stores refusal in recusaRegistrada format without deleting other purposes", () => {
+    const newValue = consentComSemInteresse(
       { transactional: { granted: true }, legitimate_interest: { ref: "LIA-1" } },
-      { agora: AGORA, origem: "ficha" },
+      { agora: NOW, origem: "ficha" },
     );
-    expect(novo).not.toBeNull();
-    expect(recusaRegistrada(novo)).toBe(true);
-    expect(ehRecusaSemInteresse(novo)).toBe(true);
-    expect(novo).toMatchObject({
+    expect(newValue).not.toBeNull();
+    expect(recusaRegistrada(newValue)).toBe(true);
+    expect(ehRecusaSemInteresse(newValue)).toBe(true);
+    expect(newValue).toMatchObject({
       transactional: { granted: true },
       legitimate_interest: { ref: "LIA-1" },
-      marketing: { granted: false, declined_at: AGORA, motivo: "sem_interesse", origem: "ficha", anterior: null },
+      marketing: { granted: false, declined_at: NOW, motivo: "sem_interesse", origem: "ficha", anterior: null },
     });
   });
 
-  it("o consentimento de marketing que existia deixa de contar como base legal, e fica guardado para desfazer", () => {
-    const antes = { marketing: { granted_at: "2026-01-01T00:00:00Z" } };
-    const novo = consentComSemInteresse(antes, { agora: AGORA, origem: "conversa_de_prospeccao" });
-    const lgpd = deriveLgpdFromContact({ consent: novo, source: "prospecting" } as never, true);
+  it("existing marketing consent stops counting as legal basis and is kept for undo", () => {
+    const before = { marketing: { granted_at: "2026-01-01T00:00:00Z" } };
+    const newValue = consentComSemInteresse(before, { agora: NOW, origem: "conversa_de_prospeccao" });
+    const lgpd = deriveLgpdFromContact({ consent: newValue, source: "prospecting" } as never, true);
     expect(lgpd.legalBasis.consentGranted).toBe(false);
-    expect((novo?.marketing as Record<string, unknown>).anterior).toEqual(antes.marketing);
+    expect((newValue?.marketing as Record<string, unknown>).anterior).toEqual(before.marketing);
   });
 
   it.each([
     ["declined_at da captação", { marketing: { declined_at: "2026-02-01T00:00:00Z" } }],
     ["granted:false da ficha", { marketing: { granted: false } }],
-  ])("não reescreve uma recusa que já existe (%s)", (_r, consent) => {
-    expect(consentComSemInteresse(consent, { agora: AGORA, origem: "ficha" })).toBeNull();
+  ])("does not rewrite existing refusal (%s)", (_r, consent) => {
+    expect(consentComSemInteresse(consent, { agora: NOW, origem: "ficha" })).toBeNull();
   });
 
-  it("tolera consent nulo ou malformado", () => {
-    expect(recusaRegistrada(consentComSemInteresse(null, { agora: AGORA, origem: "ficha" }))).toBe(true);
-    expect(recusaRegistrada(consentComSemInteresse([], { agora: AGORA, origem: "ficha" }))).toBe(true);
+  it("tolerates null or malformed consent", () => {
+    expect(recusaRegistrada(consentComSemInteresse(null, { agora: NOW, origem: "ficha" }))).toBe(true);
+    expect(recusaRegistrada(consentComSemInteresse([], { agora: NOW, origem: "ficha" }))).toBe(true);
   });
 });
 
-describe("consentSemASemInteresse (desfazer)", () => {
-  it("devolve o marketing de antes da recusa", () => {
-    const antes = { marketing: { granted_at: "2026-01-01T00:00:00Z" }, profiling: { granted: true } };
-    const comRecusa = consentComSemInteresse(antes, { agora: AGORA, origem: "ficha" });
-    expect(consentSemASemInteresse(comRecusa)).toEqual(antes);
+describe("consentSemASemInteresse (undo)", () => {
+  it("restores marketing from before refusal", () => {
+    const before = { marketing: { granted_at: "2026-01-01T00:00:00Z" }, profiling: { granted: true } };
+    const withRejection = consentComSemInteresse(before, { agora: NOW, origem: "ficha" });
+    expect(consentSemASemInteresse(withRejection)).toEqual(before);
   });
 
-  it("sem marketing antes, a ausência volta a ser ausência", () => {
-    const comRecusa = consentComSemInteresse({ profiling: { granted: true } }, { agora: AGORA, origem: "ficha" });
-    const desfeito = consentSemASemInteresse(comRecusa);
-    expect(desfeito).toEqual({ profiling: { granted: true } });
-    expect(recusaRegistrada(desfeito)).toBe(false);
+  it("without previous marketing, absence returns to absence", () => {
+    const withRejection = consentComSemInteresse({ profiling: { granted: true } }, { agora: NOW, origem: "ficha" });
+    const undone = consentSemASemInteresse(withRejection);
+    expect(undone).toEqual({ profiling: { granted: true } });
+    expect(recusaRegistrada(undone)).toBe(false);
   });
 
-  it("não desfaz a revogação que veio de outro lugar", () => {
+  it("does not undo revocation originating elsewhere", () => {
     expect(consentSemASemInteresse({ marketing: { declined_at: "2026-02-01T00:00:00Z" } })).toBeNull();
     expect(consentSemASemInteresse({ marketing: { granted: false } })).toBeNull();
     expect(consentSemASemInteresse({})).toBeNull();
@@ -81,18 +81,18 @@ describe("motivoDePerdaSemInteresse", () => {
     [["NÃO TENHO INTERESSE!"], "NÃO TENHO INTERESSE!"],
     [["Price", "Concorrente"], "other"],
     [[], "other"],
-  ])("lost_reasons %j → %s", (lista, esperado) => {
-    expect(motivoDePerdaSemInteresse({ lost_reasons: lista })).toBe(esperado);
+  ])("lost_reasons %j → %s", (list, expected) => {
+    expect(motivoDePerdaSemInteresse({ lost_reasons: list })).toBe(expected);
   });
 
-  it("funil sem settings cai em 'other'", () => {
+  it("pipeline without settings falls back to 'other'", () => {
     expect(motivoDePerdaSemInteresse(null)).toBe("other");
     expect(motivoDePerdaSemInteresse({})).toBe("other");
   });
 });
 
 describe("campanhaDeProspeccaoDaConversa", () => {
-  it("só a conversa com prospecting_campaign_id é de prospecção", () => {
+  it("only conversation with prospecting_campaign_id is prospecting", () => {
     expect(campanhaDeProspeccaoDaConversa({ prospecting_campaign_id: "c-1" })).toBe("c-1");
     expect(campanhaDeProspeccaoDaConversa({ prospecting_campaign_id: "" })).toBeNull();
     expect(campanhaDeProspeccaoDaConversa({ prospecting_campaign_id: 7 })).toBeNull();
@@ -101,30 +101,30 @@ describe("campanhaDeProspeccaoDaConversa", () => {
   });
 });
 
-describe("lerRecusaSemInteresse — o leitor da forma gravada", () => {
-  it("devolve a data e a origem da recusa gravada por aqui", () => {
-    const consent = consentComSemInteresse({}, { agora: AGORA, origem: "conversa_de_prospeccao" });
-    expect(lerRecusaSemInteresse(consent)).toEqual({ declinedAt: AGORA, origem: "conversa_de_prospeccao" });
+describe("lerRecusaSemInteresse — reader of stored format", () => {
+  it("returns date and source of refusal stored here", () => {
+    const consent = consentComSemInteresse({}, { agora: NOW, origem: "conversa_de_prospeccao" });
+    expect(lerRecusaSemInteresse(consent)).toEqual({ declinedAt: NOW, origem: "conversa_de_prospeccao" });
   });
 
-  it("a recusa que veio da captação não é a 'sem interesse'", () => {
-    expect(lerRecusaSemInteresse({ marketing: { granted: false, declined_at: AGORA } })).toBeNull();
+  it("acquisition refusal is not the no-interest refusal", () => {
+    expect(lerRecusaSemInteresse({ marketing: { granted: false, declined_at: NOW } })).toBeNull();
     expect(lerRecusaSemInteresse({})).toBeNull();
     expect(lerRecusaSemInteresse(null)).toBeNull();
   });
 
-  it("data ilegível vira null, e a origem desconhecida vira 'ficha'", () => {
+  it("unreadable date becomes null; unknown source becomes 'ficha'", () => {
     const consent = { marketing: { granted: false, declined_at: "ontem", motivo: "sem_interesse", origem: "x" } };
     expect(lerRecusaSemInteresse(consent)).toEqual({ declinedAt: null, origem: "ficha" });
   });
 });
 
-describe("situacaoDaRecusaDeOfertas — o que o painel da conversa recebe", () => {
-  it("separa a recusa 'sem interesse', a recusa de outra origem e a ausência", () => {
-    const semInteresse = consentComSemInteresse({}, { agora: AGORA, origem: "ficha" });
-    expect(situacaoDaRecusaDeOfertas(semInteresse)).toBe("sem_interesse");
-    // As duas grafias da recusa de outra origem (captação e ficha), a mesma régua das guardas.
-    expect(situacaoDaRecusaDeOfertas({ marketing: { declined_at: AGORA } })).toBe("outra");
+describe("situacaoDaRecusaDeOfertas — data received by conversation panel", () => {
+  it("separates no-interest refusal, other-source refusal and absence", () => {
+    const withoutInterest = consentComSemInteresse({}, { agora: NOW, origem: "ficha" });
+    expect(situacaoDaRecusaDeOfertas(withoutInterest)).toBe("sem_interesse");
+
+    expect(situacaoDaRecusaDeOfertas({ marketing: { declined_at: NOW } })).toBe("outra");
     expect(situacaoDaRecusaDeOfertas({ marketing: { granted: false } })).toBe("outra");
     expect(situacaoDaRecusaDeOfertas({ marketing: { granted: true } })).toBeNull();
     expect(situacaoDaRecusaDeOfertas({})).toBeNull();
@@ -132,22 +132,22 @@ describe("situacaoDaRecusaDeOfertas — o que o painel da conversa recebe", () =
   });
 });
 
-describe("recusaSemInteresseRecente — a janela da despedida", () => {
-  const agora = Date.parse(AGORA);
-  const consentDe = (msAtras: number) =>
-    consentComSemInteresse({}, { agora: new Date(agora - msAtras).toISOString(), origem: "conversa_de_prospeccao" });
+describe("recusaSemInteresseRecente — farewell window", () => {
+  const now = Date.parse(NOW);
+  const consentOf = (msAgo: number) =>
+    consentComSemInteresse({}, { agora: new Date(now - msAgo).toISOString(), origem: "conversa_de_prospeccao" });
 
-  it("dentro da janela, sim; passada a janela, não", () => {
-    expect(recusaSemInteresseRecente(consentDe(60 * 1000), agora)).toBe(true);
-    expect(recusaSemInteresseRecente(consentDe(JANELA_SEM_CARD_DEPOIS_DA_RECUSA_MS - 1000), agora)).toBe(true);
-    expect(recusaSemInteresseRecente(consentDe(JANELA_SEM_CARD_DEPOIS_DA_RECUSA_MS), agora)).toBe(false);
-    expect(recusaSemInteresseRecente(consentDe(20 * 24 * 60 * 60 * 1000), agora)).toBe(false);
+  it("within window yes; after window no", () => {
+    expect(recusaSemInteresseRecente(consentOf(60 * 1000), now)).toBe(true);
+    expect(recusaSemInteresseRecente(consentOf(JANELA_SEM_CARD_DEPOIS_DA_RECUSA_MS - 1000), now)).toBe(true);
+    expect(recusaSemInteresseRecente(consentOf(JANELA_SEM_CARD_DEPOIS_DA_RECUSA_MS), now)).toBe(false);
+    expect(recusaSemInteresseRecente(consentOf(20 * 24 * 60 * 60 * 1000), now)).toBe(false);
   });
 
-  it("sem recusa, ou com data ilegível, não trava", () => {
-    expect(recusaSemInteresseRecente({}, agora)).toBe(false);
+  it("without refusal or with unreadable date, does not lock", () => {
+    expect(recusaSemInteresseRecente({}, now)).toBe(false);
     expect(
-      recusaSemInteresseRecente({ marketing: { granted: false, declined_at: "x", motivo: "sem_interesse" } }, agora),
+      recusaSemInteresseRecente({ marketing: { granted: false, declined_at: "x", motivo: "sem_interesse" } }, now),
     ).toBe(false);
   });
 });

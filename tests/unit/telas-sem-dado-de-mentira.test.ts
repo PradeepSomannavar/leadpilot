@@ -5,44 +5,44 @@ import { describe, expect, it } from "vitest";
 
 import { relativoEmBarraNormal } from "./helpers/caminho";
 
-const RAIZ = process.cwd();
-const AREA_DO_TENANT = path.join(RAIZ, "app/app");
+const ROOT = process.cwd();
+const AREA_DO_TENANT = path.join(ROOT, "app/app");
 
 const PROIBIDOS = /(dados-de-mentira|fixtures?|mock|stub|dados-falsos|seed-de-tela)/i;
 
-const PERMITIDOS: Record<string, string> = {};
+const ALLOWED: Record<string, string> = {};
 
-function arquivosDeTela(dir: string): string[] {
+function filesOfScreen(dir: string): string[] {
   const achados: string[] = [];
-  for (const entrada of readdirSync(dir)) {
-    const completo = path.join(dir, entrada);
-    if (statSync(completo).isDirectory()) {
-      achados.push(...arquivosDeTela(completo));
-    } else if (/\.tsx?$/.test(entrada)) {
-      achados.push(completo);
+  for (const entry of readdirSync(dir)) {
+    const complete = path.join(dir, entry);
+    if (statSync(complete).isDirectory()) {
+      achados.push(...filesOfScreen(complete));
+    } else if (/\.tsx?$/.test(entry)) {
+      achados.push(complete);
     }
   }
   return achados;
 }
 
-/** Só o que é IMPORT — a palavra num comentário explicando a regra não conta. */
-function importesDe(fonte: string): string[] {
+
+function importesOf(source: string): string[] {
   const alvos: string[] = [];
   const re =
     /(?:import[^"']*from\s*|export[^"']*from\s*|import\s*\(\s*|require\s*\(\s*)["']([^"']+)["']/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(fonte)) !== null) alvos.push(m[1]!);
+  while ((m = re.exec(source)) !== null) alvos.push(m[1]!);
   return alvos;
 }
 
-/** Resolve `@/x` e `./x` para um arquivo do repo. `null` para pacote externo. */
-function resolverLocal(especificador: string, deOndeVeio: string): string | null {
+
+function resolveLocal(especificador: string, ofWhereCame: string): string | null {
   let base: string;
-  if (especificador.startsWith("@/")) base = path.join(RAIZ, especificador.slice(2));
-  else if (especificador.startsWith(".")) base = path.resolve(path.dirname(deOndeVeio), especificador);
+  if (especificador.startsWith("@/")) base = path.join(ROOT, especificador.slice(2));
+  else if (especificador.startsWith(".")) base = path.resolve(path.dirname(ofWhereCame), especificador);
   else return null;
 
-  for (const tentativa of [
+  for (const attempt of [
     base,
     `${base}.ts`,
     `${base}.tsx`,
@@ -50,64 +50,64 @@ function resolverLocal(especificador: string, deOndeVeio: string): string | null
     path.join(base, "index.tsx"),
   ]) {
     try {
-      if (statSync(tentativa).isFile()) return tentativa;
+      if (statSync(attempt).isFile()) return attempt;
     } catch {
-      /* não existe: tenta a próxima extensão */
+
     }
   }
   return null;
 }
 
-const ARESTAS = new Map<string, { proibidos: string[]; locais: string[] }>();
+const EDGES = new Map<string, { proibidos: string[]; locais: string[] }>();
 
-function arestasDe(arquivo: string): { proibidos: string[]; locais: string[] } {
-  const guardado = ARESTAS.get(arquivo);
-  if (guardado) return guardado;
-  const arestas = { proibidos: [] as string[], locais: [] as string[] };
-  let fonte: string | null = null;
+function edgesOf(file: string): { proibidos: string[]; locais: string[] } {
+  const stored = EDGES.get(file);
+  if (stored) return stored;
+  const edges = { proibidos: [] as string[], locais: [] as string[] };
+  let source: string | null = null;
   try {
-    fonte = readFileSync(arquivo, "utf8");
+    source = readFileSync(file, "utf8");
   } catch {
-    /* não deu para ler: arquivo sem arestas, como antes */
+
   }
-  if (fonte !== null) {
-    for (const especificador of importesDe(fonte)) {
+  if (source !== null) {
+    for (const especificador of importesOf(source)) {
       if (PROIBIDOS.test(especificador)) {
-        arestas.proibidos.push(`${relativoEmBarraNormal(RAIZ, arquivo)} → ${especificador}`);
+        edges.proibidos.push(`${relativoEmBarraNormal(ROOT, file)} → ${especificador}`);
         continue;
       }
-      const local = resolverLocal(especificador, arquivo);
-      if (local) arestas.locais.push(local);
+      const local = resolveLocal(especificador, file);
+      if (local) edges.locais.push(local);
     }
   }
-  ARESTAS.set(arquivo, arestas);
-  return arestas;
+  EDGES.set(file, edges);
+  return edges;
 }
 
-function cadeiaDeImports(arquivo: string, vistos = new Set<string>()): string[] {
-  if (vistos.has(arquivo)) return [];
-  vistos.add(arquivo);
-  const { proibidos, locais } = arestasDe(arquivo);
+function chainOfImports(file: string, seen = new Set<string>()): string[] {
+  if (seen.has(file)) return [];
+  seen.add(file);
+  const { proibidos, locais } = edgesOf(file);
   const achados = [...proibidos];
-  for (const local of locais) achados.push(...cadeiaDeImports(local, vistos));
+  for (const local of locais) achados.push(...chainOfImports(local, seen));
   return achados;
 }
 
-describe("tela alcançável não come dado de mentira", () => {
-  const arquivos = arquivosDeTela(AREA_DO_TENANT);
+describe("reachable screen does not eat fake data", () => {
+  const files = filesOfScreen(AREA_DO_TENANT);
 
-  it("a varredura enxerga a área do tenant (senão o verde não vale nada)", () => {
-    expect(arquivos.length).toBeGreaterThan(50);
+  it("the scan sees the tenant's area (otherwise the green is worthless)", () => {
+    expect(files.length).toBeGreaterThan(50);
   });
 
-  it("nenhuma tela do tenant CHEGA a uma fixture, nem por caminho indireto", () => {
+  it("no tenant screen REACHES a fixture, not even through an indirect path", () => {
     const infratores: string[] = [];
-    for (const arquivo of arquivos) {
-      const rel = relativoEmBarraNormal(RAIZ, arquivo);
-      if (PERMITIDOS[rel]) continue;
-      // A cadeia inteira, não só o import direto: o caminho provável é a tela
-      // importar um componente limpo que importa a fixture.
-      const proibidos = cadeiaDeImports(arquivo);
+    for (const file of files) {
+      const rel = relativoEmBarraNormal(ROOT, file);
+      if (ALLOWED[rel]) continue;
+
+
+      const proibidos = chainOfImports(file);
       if (proibidos.length > 0) infratores.push(`${rel}: ${[...new Set(proibidos)].join(" | ")}`);
     }
     expect(
@@ -119,9 +119,9 @@ describe("tela alcançável não come dado de mentira", () => {
     ).toEqual([]);
   });
 
-  it("toda exceção explica o porquê", () => {
-    for (const [rota, motivo] of Object.entries(PERMITIDOS)) {
-      expect(motivo.length, `${rota} está na allowlist sem motivo escrito`).toBeGreaterThan(30);
+  it("every exception explains why", () => {
+    for (const [route, reason] of Object.entries(ALLOWED)) {
+      expect(reason.length, `${route} está na allowlist sem motivo escrito`).toBeGreaterThan(30);
     }
   });
 });

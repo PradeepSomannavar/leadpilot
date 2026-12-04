@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# #2099 — instalação single-server atrás de um proxy reverso PRÓPIO (Traefik ou
-# Nginx Proxy Manager) já ocupando as portas 80/443 — a topologia que o
-# `unico_traefik()` do kit documenta (Traefik em `--network host`, Hostinger).
+# #2099 — single-server installation behind an OWN reverse proxy (Traefik or
+# Nginx Proxy Manager) already occupying the ports 80/443 — the topology that
+# the kit's `unico_traefik()` documents (Traefik on `--network host`, Hostinger).
 #
 # Dois defeitos, dois blocos aqui:
 #
 #   1. install-single-server.sh gravava `REVERSE_PROXY=caddy` fixo, sobrepondo
-#      o `REVERSE_PROXY=traefik` exportado no ambiente de quem chama o
-#      instalador — a escolha sumia do .env gravado.
-#   2. `dc()` e `dc_files()` do _common.sh retornavam ANTES do seletor de proxy
-#      quando SINGLE_SERVER=1, então o `docker-compose.traefik.yml` (ou o npm)
-#      nunca era aplicado: o Caddy do single-server subia e perdia o bind das
-#      80/443 para o proxy da hospedagem.
+#      the `REVERSE_PROXY=traefik` exported in the environment of whoever
+#      called the installer — the choice disappeared from the recorded .env.
+#   2. `dc()` and `dc_files()` from _common.sh returned BEFORE the proxy selector
+#      when SINGLE_SERVER=1, then
+#      `docker-compose.traefik.yml` (or npm) was never applied: the
+#      single-server Caddy went up and lost the 80/443 bind to the hosting proxy.
 #
 #   bash tests/shell/single-server-traefik.test.sh
 #
-# Nada aqui toca a máquina de quem roda: o `docker` é um dublê que só registra
-# o comando que recebeu, e a linha do instalador é executada num .env
-# descartável em $WORK. Sem Docker, sem rede, sem suíte.
+# Nothing here touches the machine of the person running it: `docker` is a
+# double that only records the command it received, and the installer line
+# is executed in a disposable .env in $WORK. No Docker, no network, no suite.
 set -uo pipefail
 unset COMPOSE_PROJECT_NAME SINGLE_SERVER REVERSE_PROXY PSQL_DOCKER_NETWORK
 
@@ -28,14 +28,14 @@ WORK="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$WORK"' EXIT
 
 FAILS=0
-check() {  # check <descrição> <comando...>
+check() {  # check <description> <command...>
   local d="$1"; shift
   if "$@"; then printf '  ✓ %s\n' "$d"; else printf '  ✗ %s\n' "$d"; FAILS=$((FAILS + 1)); fi
 }
 igual() { [ "$1" = "$2" ] || { printf '    esperado [%s], veio [%s]\n' "$2" "$1"; return 1; }; }
 tem() { case "$1" in *"$2"*) return 0 ;; *) printf '    [%s] não está em [%s]\n' "$2" "$1"; return 1 ;; esac; }
 
-# ── Dublê de docker: registra o comando, nunca sobe nada ─────────────────────
+# ── docker's double: registers the command, nothing ever goes up ─────────────────────
 export DUBLE_LOG="$WORK/docker.log"
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/docker" <<'STUB'
@@ -47,11 +47,11 @@ chmod +x "$WORK/bin/docker"
 PATH="$WORK/bin:$PATH"
 
 # ════════════════════════════════════════════════════════════════════════════
-# (1) O que o instalador GRAVA no .env — com a linha REAL do instalador.
+# (1) What the installer WRITE to the .env — with the installer's REAL line.
 # ════════════════════════════════════════════════════════════════════════════
-# A linha é lida do install-single-server.sh e executada de verdade (com o
-# set_env_var do _common.sh), num .env descartável: se o instalador voltar a
-# gravar `caddy` fixo, os casos de proxy caem sozinhos.
+# The line is read from install-single-server.sh and actually
+# executed (with set_env_var from _common.sh), in a disposable .env: if
+# the installer writes fixed `caddy` again, the proxy cases fall alone.
 linha_do_instalador="$(grep -E '^[[:space:]]*set_env_var "\$app_env" REVERSE_PROXY ' \
   "$INSTALLER" | head -1)"
 cat > "$WORK/grava.sh" <<'GRAVA'
@@ -83,7 +83,7 @@ check "controle: sem REVERSE_PROXY no ambiente o padrão segue sendo caddy" \
   igual "$(env_gravado __ausente__)" 'REVERSE_PROXY=caddy'
 
 # ════════════════════════════════════════════════════════════════════════════
-# (2) O que dc()/dc_files() MONTAM em modo single-server
+# (2) What dc()/dc_files() MOUNT in single-server mode
 # ════════════════════════════════════════════════════════════════════════════
 dc_de() {  # dc_de <single|comum> <traefik|npm|ausente> <dc|dc_files> → o comando/lista
   local modo="$1" proxy="$2" fn="$3" vars=()

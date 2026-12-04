@@ -1,58 +1,56 @@
 import { IDS_POR_LOTE } from "./em-lotes";
 
-/** Leitura de uma tabela por PÁGINAS, com o fim provado — nunca por página curta. */
 export const TAMANHO_DA_PAGINA = 1000;
 export const PAGINAS_MAXIMAS = 5;
 
 export async function lerPaginado<T>(
-  pagina: (
-    inicio: number,
-    fim: number,
-    contar: boolean,
+  page: (
+    start: number,
+    end: number,
+    countLocal: boolean,
   ) => PromiseLike<{ data: T[] | null; error: { message: string } | null; count: number | null }>,
-): Promise<{ linhas: T[]; truncado: boolean; erro: string | null }> {
-  const linhas: T[] = [];
+ ): Promise<{ linhas: T[]; truncado: boolean; erro: string | null }> {
+  const rows: T[] = [];
   let total: number | null = null;
   for (let i = 0; i < PAGINAS_MAXIMAS; i++) {
-    const { data, error, count } = await pagina(
-      linhas.length,
-      linhas.length + TAMANHO_DA_PAGINA - 1,
+    const { data, error, count } = await page(
+      rows.length,
+      rows.length + TAMANHO_DA_PAGINA - 1,
       i === 0,
     );
-    if (error) return { linhas, truncado: false, erro: error.message };
+  if (error) return { linhas: rows, truncado: false, erro: error.message };
     if (i === 0) total = count;
-    const lote = data ?? [];
-    linhas.push(...lote);
-    if (lote.length === 0 || (total !== null && linhas.length >= total)) {
-      return { linhas, truncado: false, erro: null };
+    const batch = data ?? [];
+    rows.push(...batch);
+    if (batch.length === 0 || (total !== null && rows.length >= total)) {
+  return { linhas: rows, truncado: false, erro: null };
     }
   }
-  return { linhas, truncado: true, erro: null };
+  return { linhas: rows, truncado: true, erro: null };
 }
 
-/** A MESMA prova de fim, aplicada a cada LOTE de um `.in(coluna, ids)`. */
 export async function lerPaginadoEmLotes<T>(
   ids: readonly string[],
-  pagina: (
-    lote: string[],
-    inicio: number,
-    fim: number,
-    contar: boolean,
+  pageLocal: (
+    batchLocal: string[],
+    startLocal: number,
+    endLocal: number,
+    countLocal2: boolean,
   ) => PromiseLike<{
     data: T[] | null;
     error: { message: string } | null;
     count: number | null;
   }>,
-): Promise<{ linhas: T[]; truncado: boolean; erro: string | null }> {
+ ): Promise<{ linhas: T[]; truncado: boolean; erro: string | null }> {
   if (ids.length === 0) return { linhas: [], truncado: false, erro: null };
-  const linhas: T[] = [];
-  let truncado = false;
+  const rowsLocal: T[] = [];
+  let truncated = false;
   for (let i = 0; i < ids.length; i += IDS_POR_LOTE) {
-    const lote = ids.slice(i, i + IDS_POR_LOTE);
-    const r = await lerPaginado<T>((inicio, fim, contar) => pagina(lote, inicio, fim, contar));
-    if (r.erro) return { linhas, truncado: false, erro: r.erro };
-    linhas.push(...r.linhas);
-    if (r.truncado) truncado = true;
+    const batchLocal2 = ids.slice(i, i + IDS_POR_LOTE);
+    const r = await lerPaginado<T>((startLocal2, endLocal2, countLocal3) => pageLocal(batchLocal2, startLocal2, endLocal2, countLocal3));
+  if (r.erro) return { linhas: rowsLocal, truncado: false, erro: r.erro };
+    rowsLocal.push(...r.linhas);
+    if (r.truncado) truncated = true;
   }
-  return { linhas, truncado, erro: null };
+  return { linhas: rowsLocal, truncado: truncated, erro: null };
 }

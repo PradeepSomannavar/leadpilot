@@ -19,10 +19,7 @@ export class ApiError extends Error {
     public readonly details: Record<string, unknown> | undefined,
     public readonly requestId: string,
     message?: string,
-    /**
-     * `true` quando a resposta NÃO trouxe o envelope da casa (proxy, HTML de
-     * erro):
-     */
+
     public readonly semEnvelope: boolean = false,
   ) {
     super(message ?? code);

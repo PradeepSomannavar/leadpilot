@@ -8,7 +8,7 @@ import { extrairTextoDoArquivo } from "@/lib/ai/rag/ingest/documento";
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/ai/embed", () => ({
   embedTexts: vi.fn(),
-  SemChaveDeEmbeddingError: class SemChaveDeEmbeddingError extends Error {},
+  SemChaveDeEmbeddingError: class WithoutKeyOfEmbeddingError extends Error {},
 }));
 vi.mock("@/lib/ai/embeddings/chave", () => ({ resolverChaveDeEmbedding: vi.fn() }));
 vi.mock("@/lib/ai/rag/debounce", () => ({ acquireDebounce: vi.fn() }));
@@ -23,7 +23,7 @@ vi.mock("@/lib/ai/rag/version", () => ({
   activateVersion: vi.fn(),
 }));
 
-const FONTE = {
+const SOURCE = {
   id: "ks-doc",
   organization_id: "org-1",
   agent_id: null,
@@ -34,7 +34,7 @@ const FONTE = {
   source_metadata: { blob_path: "org-1/tabela.pdf", filename: "tabela.pdf", ext: "pdf" },
 };
 
-const EVENTO = {
+const EVENT = {
   id: "ev-1",
   organization_id: "org-1",
   event_type: "knowledge_source.updated",
@@ -46,73 +46,73 @@ const EVENTO = {
 };
 
 let carimbos: Array<Record<string, unknown>> = [];
-let avisos: Array<Record<string, unknown>> = [];
+let notices: Array<Record<string, unknown>> = [];
 
 beforeEach(async () => {
   vi.clearAllMocks();
   carimbos = [];
-  avisos = [];
+  notices = [];
 
   vi.mocked(createAdminClient).mockReturnValue({
-    from: (tabela: string) => {
-      if (tabela === "ai_knowledge_sources") {
-        const leitura = {
-          select: () => leitura,
-          eq: () => leitura,
-          maybeSingle: () => Promise.resolve({ data: FONTE, error: null }),
+    from: (table: string) => {
+      if (table === "ai_knowledge_sources") {
+        const reading = {
+          select: () => reading,
+          eq: () => reading,
+          maybeSingle: () => Promise.resolve({ data: SOURCE, error: null }),
         };
         return {
-          ...leitura,
-          update: (campos: Record<string, unknown>) => {
-            carimbos.push(campos);
-            const escrita = { eq: () => escrita, then: (ok: (v: unknown) => void) => ok({ error: null }) };
-            return escrita;
+          ...reading,
+          update: (fields: Record<string, unknown>) => {
+            carimbos.push(fields);
+            const write = { eq: () => write, then: (ok: (v: unknown) => void) => ok({ error: null }) };
+            return write;
           },
         };
       }
-      if (tabela === "agent_inbox_items") {
-        const leitura = {
-          select: () => leitura,
-          eq: () => leitura,
-          is: () => leitura,
+      if (table === "agent_inbox_items") {
+        const reading = {
+          select: () => reading,
+          eq: () => reading,
+          is: () => reading,
           maybeSingle: () => Promise.resolve({ data: null, error: null }),
         };
         return {
-          ...leitura,
-          insert: (linha: Record<string, unknown>) => {
-            avisos.push(linha);
+          ...reading,
+          insert: (row: Record<string, unknown>) => {
+            notices.push(row);
             return Promise.resolve({ error: null });
           },
         };
       }
-      throw new Error(`tabela não dublada no teste: ${tabela}`);
+      throw new Error(`tabela não dublada no teste: ${table}`);
     },
   } as never);
 
   vi.mocked(acquireDebounce).mockResolvedValue(true as never);
   vi.mocked(resolverChaveDeEmbedding).mockResolvedValue({ origem: "org" } as never);
 
-  const { ErroDeExtracao } = await import("@/lib/ai/rag/ingest/documento");
+  const { ErroDeExtracao: ErrorExtraction } = await import("@/lib/ai/rag/ingest/documento");
   vi.mocked(extrairTextoDoArquivo).mockRejectedValue(
-    new ErroDeExtracao(
+    new ErrorExtraction(
       "The file is no longer stored. Send it again.",
       "Object not found: org-1/tabela.pdf",
     ),
   );
 });
 
-describe("rag-indexer — falha de extração guarda a causa", () => {
-  it("last_index_error e o aviso da Central trazem a chave E o detalhe", async () => {
-    const resultado = await processRagIndexer(EVENTO as never);
+describe("rag-indexer — extraction failure keeps the cause", () => {
+  it("last_index_error and the Central warning bring the key AND the detail", async () => {
+    const result = await processRagIndexer(EVENT as never);
 
-    expect(resultado.status).toBe("error");
+    expect(result.status).toBe("error");
 
-    const falha = carimbos.find((c) => c["last_index_status"] === "failed");
-    expect(falha, "a fonte precisa ser carimbada como failed").toBeDefined();
-    expect(String(falha!["last_index_error"])).toContain("The file is no longer stored.");
-    expect(String(falha!["last_index_error"])).toContain("Object not found: org-1/tabela.pdf");
+    const failure = carimbos.find((c) => c["last_index_status"] === "failed");
+    expect(failure, "a fonte precisa ser carimbada como failed").toBeDefined();
+    expect(String(failure!["last_index_error"])).toContain("The file is no longer stored.");
+    expect(String(failure!["last_index_error"])).toContain("Object not found: org-1/tabela.pdf");
 
-    expect(avisos).toHaveLength(1);
-    expect(String(avisos[0]!["body"])).toContain("Object not found: org-1/tabela.pdf");
+    expect(notices).toHaveLength(1);
+    expect(String(notices[0]!["body"])).toContain("Object not found: org-1/tabela.pdf");
   });
 });

@@ -10,20 +10,19 @@ export interface ReceitasDaConexao {
   receitas: InstanciaDeReceita[];
 }
 
-interface ReceitasResponse {
+interface RecipesResponse {
   data: ReceitasDaConexao;
 }
 
 export const receitasQueryKey = (connectionId: string) =>
   ["external-db", "connections", connectionId, "receitas"] as const;
 
-/** As instâncias de receita da conexão (qualquer autenticado lê; só o admin grava). */
 export function useReceitasDaConexao(connectionId: string) {
   return useQuery({
     queryKey: receitasQueryKey(connectionId),
     queryFn: async () => {
       try {
-        const res = await apiClient.get<ReceitasResponse>(
+        const res = await apiClient.get<RecipesResponse>(
           `/api/v1/external-db/connections/${connectionId}/recipes`,
         );
         return res.data;
@@ -35,14 +34,13 @@ export function useReceitasDaConexao(connectionId: string) {
   });
 }
 
-/** Troca a lista inteira de instâncias de uma vez (a rota é idempotente). */
 export async function salvarReceitas(
   connectionId: string,
-  receitas: InstanciaDeReceita[],
+  recipes: InstanciaDeReceita[],
 ): Promise<ReceitasDaConexao> {
-  const res = await apiClient.put<ReceitasResponse>(
+  const res = await apiClient.put<RecipesResponse>(
     `/api/v1/external-db/connections/${connectionId}/recipes`,
-    { receitas },
+    { receitas: recipes },
   );
   return res.data;
 }
@@ -59,12 +57,12 @@ interface PreviewResponse {
 
 export async function previewReceita(
   connectionId: string,
-  instancia_id: string,
-  busca: unknown,
+  instance_id: string,
+  search: unknown,
 ): Promise<PreviewResponse["data"]> {
   const res = await apiClient.post<PreviewResponse>(
     `/api/v1/external-db/connections/${connectionId}/recipes/preview`,
-    { instancia_id, busca },
+    { instancia_id: instance_id, busca: search },
   );
   return res.data;
 }

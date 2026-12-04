@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { test, expect, type Page } from "./helpers/test";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA = path.join(process.cwd(), ".superpowers", "evidence");
+const EVIDENCE = path.join(process.cwd(), ".superpowers", "evidence");
 
 interface Creds {
   password: string;
@@ -30,8 +30,8 @@ function loadCreds(): Creds {
 }
 
 const creds = loadCreds();
-const NOME = `Clinica E2E ${Date.now()}`;
-const RENOMEADO = `${NOME} renomeado`;
+const NAME = `Clinica E2E ${Date.now()}`;
+const RENAMED = `${NAME} renomeado`;
 
 async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
@@ -41,101 +41,88 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app(\/|$)/);
 }
 
-/** A linha do funil pelo nome visível — a lista não expõe id para o usuário. */
-function linhaDoFunil(page: Page, nome: string) {
-  return page.locator('li[data-testid^="funil-"]').filter({ hasText: nome });
+function rowOfPipeline(page: Page, name: string) {
+  return page.locator('li[data-testid^="funil-"]').filter({ hasText: name });
 }
 
-async function idDoFunil(page: Page, nome: string): Promise<string> {
-  const testid = await linhaDoFunil(page, nome).getAttribute("data-testid");
-  if (!testid) throw new Error(`funil «${nome}» não está na lista`);
+async function idOfPipeline(page: Page, name: string): Promise<string> {
+  const testid = await rowOfPipeline(page, name).getAttribute("data-testid");
+  if (!testid) throw new Error(`funil «${name}» não está na lista`);
   return testid.replace(/^funil-/, "");
 }
 
-test.describe("gestão de funis", () => {
+test.describe("funnel management", () => {
   test.beforeEach(async ({ page }) => {
     await login(page, creds.users.manager!.email);
     await page.goto("/app/kanban");
     await expect(page.getByRole("heading", { name: "Pipelines" })).toBeVisible();
   });
 
-  test("a lista mostra só a organização ativa, mesmo com funil homônimo em outra", async ({
+  test("the list only shows the active organization, even with the same funnel in another", async ({
     page,
   }) => {
     await expect(page.getByText("Orders", { exact: true })).toHaveCount(1);
   });
 
-  test("cria funil com colunas, edita, e as recusas aparecem explicadas", async ({ page }) => {
-    // ---- criar ----
+  test("create funnel with columns, edit, and refusals appear explained", async ({ page }) => {
     await page.getByTestId("novo-funil").click();
-    await page.getByTestId("nome-do-novo-funil").fill(NOME);
+    await page.getByTestId("nome-do-novo-funil").fill(NAME);
     await page.getByTestId("confirmar-novo-funil").click();
-    await expect(linhaDoFunil(page, NOME)).toBeVisible();
-    await page.screenshot({ path: path.join(EVIDENCIA, "funis-01-criado.png"), fullPage: true });
+    await expect(rowOfPipeline(page, NAME)).toBeVisible();
+    await page.screenshot({ path: path.join(EVIDENCE, "funis-01-criado.png"), fullPage: true });
 
-    // ---- o funil nasce com as quatro colunas (senão o quadro é morto) ----
-    await linhaDoFunil(page, NOME).getByRole("link").click();
+    await rowOfPipeline(page, NAME).getByRole("link").click();
     await page.waitForURL(/\/app\/pipelines\//);
-    // Quem cria funil é manager+: para ele o nome da etapa é o campo editável
-    // do cabeçalho (#1738), e `getByText` não lê o valor de um <input>.
-    for (const coluna of ["New", "In progress", "Won", "Lost"]) {
-      const nome = page.getByRole("textbox", { name: `«${coluna}»` }).first();
-      await expect(nome).toHaveValue(coluna);
-      await expect(nome).toBeVisible();
+    for (const column of ["New", "In progress", "Won", "Lost"]) {
+      const name = page.getByRole("textbox", { name: `«${column}»` }).first();
+      await expect(name).toHaveValue(column);
+      await expect(name).toBeVisible();
     }
-    await page.screenshot({ path: path.join(EVIDENCIA, "funis-02-quadro-novo.png"), fullPage: true });
+    await page.screenshot({ path: path.join(EVIDENCE, "funis-02-quadro-novo.png"), fullPage: true });
 
     await page.goto("/app/kanban");
 
-    // ---- renomear ----
-    const id = await idDoFunil(page, NOME);
+    const id = await idOfPipeline(page, NAME);
     await page.getByTestId(`renomear-${id}`).click();
-    await page.getByTestId(`nome-${id}`).fill(RENOMEADO);
+    await page.getByTestId(`nome-${id}`).fill(RENAMED);
     await page.getByTestId(`salvar-nome-${id}`).click();
-    await expect(linhaDoFunil(page, RENOMEADO)).toBeVisible();
+    await expect(rowOfPipeline(page, RENAMED)).toBeVisible();
 
-    // ---- reordenar: sobe para o topo ----
     await page.getByTestId(`subir-${id}`).click();
-    await expect(page.locator('li[data-testid^="funil-"]').first()).toContainText(RENOMEADO);
+    await expect(page.locator('li[data-testid^="funil-"]').first()).toContainText(RENAMED);
 
-    // ---- tornar padrão ----
     await page.getByTestId(`padrao-${id}`).click();
-    await expect(linhaDoFunil(page, RENOMEADO).getByText("Default")).toBeVisible();
-    await page.screenshot({ path: path.join(EVIDENCIA, "funis-03-padrao.png"), fullPage: true });
+    await expect(rowOfPipeline(page, RENAMED).getByText("Default")).toBeVisible();
+    await page.screenshot({ path: path.join(EVIDENCE, "funis-03-padrao.png"), fullPage: true });
 
-    // ---- recusa: arquivar o funil padrão ----
     await page.getByTestId(`arquivar-${id}`).click();
     await page.getByTestId(`arquivar-confirmar-${id}`).click();
     await expect(page.getByTestId(`arquivar-erro-${id}`)).toContainText(/padrão/i);
     await page.screenshot({
-      path: path.join(EVIDENCIA, "funis-04-recusa-padrao.png"),
+      path: path.join(EVIDENCE, "funis-04-recusa-padrao.png"),
       fullPage: true,
     });
 
-    // ---- devolve o padrão e arquiva de verdade ----
-    const idPedidos = await idDoFunil(page, "Orders");
-    await page.getByTestId(`padrao-${idPedidos}`).click();
-    await expect(linhaDoFunil(page, "Orders").getByText("Default")).toBeVisible();
+    const idOrders = await idOfPipeline(page, "Orders");
+    await page.getByTestId(`padrao-${idOrders}`).click();
+    await expect(rowOfPipeline(page, "Orders").getByText("Default")).toBeVisible();
 
     await page.getByTestId(`arquivar-${id}`).click();
     await page.getByTestId(`arquivar-confirmar-${id}`).click();
-    await expect(linhaDoFunil(page, RENOMEADO)).toHaveCount(0);
+    await expect(rowOfPipeline(page, RENAMED)).toHaveCount(0);
 
-    // ---- recusa: arquivar o último funil ----
-    await page.getByTestId(`arquivar-${idPedidos}`).click();
-    await page.getByTestId(`arquivar-confirmar-${idPedidos}`).click();
-    await expect(page.getByTestId(`arquivar-erro-${idPedidos}`)).toContainText(/único/i);
+    await page.getByTestId(`arquivar-${idOrders}`).click();
+    await page.getByTestId(`arquivar-confirmar-${idOrders}`).click();
+    await expect(page.getByTestId(`arquivar-erro-${idOrders}`)).toContainText(/único/i);
     await page.screenshot({
-      path: path.join(EVIDENCIA, "funis-05-recusa-ultimo.png"),
+      path: path.join(EVIDENCE, "funis-05-recusa-ultimo.png"),
       fullPage: true,
     });
   });
 
 });
 
-test("quem não pode gerenciar vê a lista sem os controles de escrita", async ({ page }) => {
-  // Botão que o servidor recusaria é promessa que não se cumpre: `requireRole`
-  // cobra manager nas rotas, então agent não vê "Novo funil" nem "Arquivar".
+test("those who cannot manage see the list without writing controls", async ({ page }) => {
   await login(page, creds.users.agent!.email);
   await page.goto("/app/kanban");
   await expect(page.getByRole("heading", { name: "Pipelines" })).toBeVisible();

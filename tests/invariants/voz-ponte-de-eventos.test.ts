@@ -14,18 +14,18 @@ import {
   sql,
 } from "./gov-helpers";
 
-/** Fixtures próprias: este arquivo mexe em `bot_silenced_until` e em `channel_sessions`. */
-const VOZ_SESSAO = "cccccccc-2222-4000-8000-0000000000v1".replace("v", "a");
-const VOZ_CONTATO = "cccccccc-3333-4000-8000-0000000000f1";
-const VOZ_CONVERSA = "cccccccc-4444-4000-8000-0000000000f1";
-const VOZ_NEGOCIO = "cccccccc-6666-4000-8000-0000000000f1";
-const SESSAO_UPSTREAM = "wacalls-sessao-de-teste";
-const TELEFONE = "5511977770000";
-const TELEFONE_E164 = `+${TELEFONE}`;
 
-const PORTA = process.env.TEST_DB_PORT ?? "54329";
+const VOICE_SESSION = "cccccccc-2222-4000-8000-0000000000v1".replace("v", "a");
+const VOICE_CONTACT = "cccccccc-3333-4000-8000-0000000000f1";
+const VOICE_CONVERSATION = "cccccccc-4444-4000-8000-0000000000f1";
+const VOICE_DEAL = "cccccccc-6666-4000-8000-0000000000f1";
+const SESSION_UPSTREAM = "wacalls-sessao-de-teste";
+const PHONE = "5511977770000";
+const PHONE_E_164 = `+${PHONE}`;
+
+const PORT = process.env.TEST_DB_PORT ?? "54329";
 const pool = new pg.Pool({
-  connectionString: `postgres://postgres:postgres@127.0.0.1:${PORTA}/postgres`,
+  connectionString: `postgres://postgres:postgres@127.0.0.1:${PORT}/postgres`,
   max: 2,
 });
 
@@ -36,48 +36,48 @@ const logMudo = {
   error: () => undefined,
 } as unknown as Parameters<typeof despacharEventoWacalls>[3];
 
-/** Cache vazio a cada despacho: força a resolução real da sessão pelo banco. */
-function despachar(ev: Record<string, unknown>): Promise<void> {
+
+function dispatch(ev: Record<string, unknown>): Promise<void> {
   const cache = new Map<string, WacallsSessionMap>();
   return despacharEventoWacalls(pool, cache, JSON.stringify(ev), logMudo);
 }
 
-async function um<T extends pg.QueryResultRow>(texto: string, params: unknown[] = []): Promise<T | undefined> {
-  const { rows } = await pool.query<T>(texto, params);
+async function one<T extends pg.QueryResultRow>(text: string, params: unknown[] = []): Promise<T | undefined> {
+  const { rows } = await pool.query<T>(text, params);
   return rows[0];
 }
 
-const CHAMADA = "chamada-de-teste-1";
+const CALL = "chamada-de-teste-1";
 
 beforeAll(async () => {
   seedGov();
   sql(`
     insert into public.channel_sessions
       (id, organization_id, provider, wacalls_session_id, status, webhook_secret_encrypted)
-      values ('${VOZ_SESSAO}', '${GOV_ORG}', 'wacalls', '${SESSAO_UPSTREAM}', 'STARTING', '\\x00'::bytea)
+      values ('${VOICE_SESSION}', '${GOV_ORG}', 'wacalls', '${SESSION_UPSTREAM}', 'STARTING', '\\x00'::bytea)
       on conflict (id) do update set wacalls_session_id = excluded.wacalls_session_id,
                                      wacalls_paired_at = null, status = 'STARTING';
     insert into public.contacts (id, organization_id, display_name, phone_number)
-      values ('${VOZ_CONTATO}', '${GOV_ORG}', 'Contato da Voz', '${TELEFONE_E164}')
+      values ('${VOICE_CONTACT}', '${GOV_ORG}', 'Contato da Voz', '${PHONE_E_164}')
       on conflict (id) do update set phone_number = excluded.phone_number;
     insert into public.conversations (id, organization_id, contact_id, channel_session_id, status)
-      values ('${VOZ_CONVERSA}', '${GOV_ORG}', '${VOZ_CONTATO}', '${GOV_SESSION}', 'ai_handling')
+      values ('${VOICE_CONVERSATION}', '${GOV_ORG}', '${VOICE_CONTACT}', '${GOV_SESSION}', 'ai_handling')
       on conflict (id) do update set bot_silenced_until = null, last_handoff_reason = null;
     insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, contact_id, title, status, last_activity_at)
-      values ('${VOZ_NEGOCIO}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', '${VOZ_CONTATO}', 'Negocio da voz', 'open', now() - interval '30 days')
+      values ('${VOICE_DEAL}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', '${VOICE_CONTACT}', 'Negocio da voz', 'open', now() - interval '30 days')
       on conflict (id) do update set last_activity_at = now() - interval '30 days';
     delete from public.voice_calls where organization_id = '${GOV_ORG}';
     delete from public.agent_inbox_items where organization_id = '${GOV_ORG}' and kind = 'voice_call_missed';
     delete from public.event_log where organization_id = '${GOV_ORG}' and event_type = 'voice_call.ended';
     delete from public.crm_lead_activities where organization_id = '${GOV_ORG}' and source_module = 'voice_calls';
   `);
-  // Controle do instrumento: pool no MESMO banco do helper psql.
-  const linha = await um<{ n: string }>(
+
+  const row = await one<{ n: string }>(
     `select count(*)::text as n from public.channel_sessions where id = $1`,
-    [VOZ_SESSAO],
+    [VOICE_SESSION],
   );
-  if (linha?.n !== "1") {
-    throw new Error(`o pool não vê a sessão de voz semeada (porta ${PORTA})`);
+  if (row?.n !== "1") {
+    throw new Error(`o pool não vê a sessão de voz semeada (porta ${PORT})`);
   }
 });
 
@@ -85,179 +85,179 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("pareamento — o heartbeat não reescreve a sessão a cada minuto", () => {
-  it("o primeiro auth-state pareia; os seguintes não tocam na linha", async () => {
-    await despachar({ type: "auth-state", sessionId: SESSAO_UPSTREAM, paired: true, state: "open" });
-    const depois = await um<{ pareada: string; status: string; atualizada: string }>(
+describe("pairing — heartbeat does not rewrite the session every minute", () => {
+  it("the first auth-state pairs; the following do not touch the line", async () => {
+    await dispatch({ type: "auth-state", sessionId: SESSION_UPSTREAM, paired: true, state: "open" });
+    const after = await one<{ pareada: string; status: string; atualizada: string }>(
       `select wacalls_paired_at::text as pareada, status, updated_at::text as atualizada
          from public.channel_sessions where id = $1`,
-      [VOZ_SESSAO],
+      [VOICE_SESSION],
     );
-    expect(depois?.pareada).not.toBeNull();
-    expect(depois?.status).toBe("WORKING");
+    expect(after?.pareada).not.toBeNull();
+    expect(after?.status).toBe("WORKING");
 
-    // O SEGUNDO heartbeat. Com a guarda antiga (`is distinct from now()`) esta
-    // linha era reescrita — `now()` é sempre distinto de qualquer valor.
-    await despachar({ type: "auth-state", sessionId: SESSAO_UPSTREAM, paired: true, state: "open" });
-    const denovo = await um<{ pareada: string; atualizada: string }>(
+
+
+    await dispatch({ type: "auth-state", sessionId: SESSION_UPSTREAM, paired: true, state: "open" });
+    const denovo = await one<{ pareada: string; atualizada: string }>(
       `select wacalls_paired_at::text as pareada, updated_at::text as atualizada
          from public.channel_sessions where id = $1`,
-      [VOZ_SESSAO],
+      [VOICE_SESSION],
     );
-    expect(denovo?.pareada).toBe(depois?.pareada);
-    expect(denovo?.atualizada).toBe(depois?.atualizada);
+    expect(denovo?.pareada).toBe(after?.pareada);
+    expect(denovo?.atualizada).toBe(after?.atualizada);
   });
 
-  it("sessão que caiu e voltou é remarcada como WORKING", async () => {
-    // A guarda não pode ser só "já pareou": uma queda deixaria a linha parada
-    // em STOPPED para sempre.
+  it("session that fell and came back is rescheduled as WORKING", async () => {
+
+
     await pool.query(`update public.channel_sessions set status = 'STOPPED' where id = $1`, [
-      VOZ_SESSAO,
+      VOICE_SESSION,
     ]);
-    await despachar({ type: "auth-state", sessionId: SESSAO_UPSTREAM, paired: true, state: "open" });
-    const linha = await um<{ status: string }>(
+    await dispatch({ type: "auth-state", sessionId: SESSION_UPSTREAM, paired: true, state: "open" });
+    const row = await one<{ status: string }>(
       `select status from public.channel_sessions where id = $1`,
-      [VOZ_SESSAO],
+      [VOICE_SESSION],
     );
-    expect(linha?.status).toBe("WORKING");
+    expect(row?.status).toBe("WORKING");
   });
 });
 
-describe("a IA se cala enquanto a ligação está de pé", () => {
-  it("connected silencia a conversa do contato; ended devolve a voz", async () => {
-    await despachar({
+describe("the AI is silent while the call is on", () => {
+  it("connected mutes the contact's conversation; ended returns the voice", async () => {
+    await dispatch({
       type: "call-status",
-      sessionId: SESSAO_UPSTREAM,
-      id: CHAMADA,
+      sessionId: SESSION_UPSTREAM,
+      id: CALL,
       status: "ringing",
-      peer: `${TELEFONE}@s.whatsapp.net`,
+      peer: `${PHONE}@s.whatsapp.net`,
       direction: "inbound",
       startedAt: Date.now(),
     });
-    // Tocando ainda não é falar: ninguém foi calado.
-    let conv = await um<{ ate: string | null }>(
+
+    let conv = await one<{ ate: string | null }>(
       `select bot_silenced_until::text as ate from public.conversations where id = $1`,
-      [VOZ_CONVERSA],
+      [VOICE_CONVERSATION],
     );
     expect(conv?.ate).toBeNull();
 
-    await despachar({
+    await dispatch({
       type: "call-status",
-      sessionId: SESSAO_UPSTREAM,
-      id: CHAMADA,
+      sessionId: SESSION_UPSTREAM,
+      id: CALL,
       status: "connected",
-      peer: `${TELEFONE}@s.whatsapp.net`,
+      peer: `${PHONE}@s.whatsapp.net`,
       direction: "inbound",
       startedAt: Date.now(),
       owner: GOV_AGENT_A,
     });
-    conv = await um<{ ate: string | null }>(
+    conv = await one<{ ate: string | null }>(
       `select bot_silenced_until::text as ate from public.conversations where id = $1`,
-      [VOZ_CONVERSA],
+      [VOICE_CONVERSATION],
     );
     expect(conv?.ate).not.toBeNull();
-    const vigente = await um<{ calada: boolean }>(
+    const current = await one<{ calada: boolean }>(
       `select (bot_silenced_until > now()) as calada from public.conversations where id = $1`,
-      [VOZ_CONVERSA],
+      [VOICE_CONVERSATION],
     );
-    expect(vigente?.calada).toBe(true);
+    expect(current?.calada).toBe(true);
 
-    // Teto, não 'infinity': se esta ponte morrer entre o connected e o ended, o
-    // silêncio expira sozinho em vez de deixar a conversa muda para sempre.
-    const teto = await um<{ finito: boolean }>(
+
+
+    const ceiling = await one<{ finito: boolean }>(
       `select (bot_silenced_until < 'infinity'::timestamptz) as finito
          from public.conversations where id = $1`,
-      [VOZ_CONVERSA],
+      [VOICE_CONVERSATION],
     );
-    expect(teto?.finito).toBe(true);
+    expect(ceiling?.finito).toBe(true);
 
-    await despachar({
+    await dispatch({
       type: "call-ended",
-      sessionId: SESSAO_UPSTREAM,
-      id: CHAMADA,
+      sessionId: SESSION_UPSTREAM,
+      id: CALL,
       reason: "user_ended",
       endedAt: Date.now(),
       owner: GOV_AGENT_A,
     });
-    conv = await um<{ ate: string | null }>(
+    conv = await one<{ ate: string | null }>(
       `select bot_silenced_until::text as ate from public.conversations where id = $1`,
-      [VOZ_CONVERSA],
+      [VOICE_CONVERSATION],
     );
     expect(conv?.ate).toBeNull();
   });
 
-  it("desligar NÃO apaga o silêncio que outro dono pôs", async () => {
+  it("turning off DOES NOT erase the silence that another owner has set", async () => {
     await pool.query(
       `update public.conversations
           set bot_silenced_until = 'infinity', last_handoff_reason = 'Atendente assumiu'
         where id = $1`,
-      [VOZ_CONVERSA],
+      [VOICE_CONVERSATION],
     );
     await pool.query(`delete from public.voice_calls where organization_id = $1`, [GOV_ORG]);
-    const outra = "chamada-de-teste-2";
-    await despachar({
+    const other = "chamada-de-teste-2";
+    await dispatch({
       type: "call-status",
-      sessionId: SESSAO_UPSTREAM,
-      id: outra,
+      sessionId: SESSION_UPSTREAM,
+      id: other,
       status: "connected",
-      peer: `${TELEFONE}@s.whatsapp.net`,
+      peer: `${PHONE}@s.whatsapp.net`,
       direction: "inbound",
       startedAt: Date.now(),
       owner: GOV_AGENT_A,
     });
-    await despachar({
+    await dispatch({
       type: "call-ended",
-      sessionId: SESSAO_UPSTREAM,
-      id: outra,
+      sessionId: SESSION_UPSTREAM,
+      id: other,
       reason: "user_ended",
       endedAt: Date.now(),
     });
-    const conv = await um<{ motivo: string | null; duravel: boolean | null }>(
+    const conv = await one<{ motivo: string | null; duravel: boolean | null }>(
       `select last_handoff_reason as motivo,
               (bot_silenced_until = 'infinity'::timestamptz) as duravel
          from public.conversations where id = $1`,
-      [VOZ_CONVERSA],
+      [VOICE_CONVERSATION],
     );
     expect(conv?.motivo).toBe("Atendente assumiu");
     expect(conv?.duravel).toBe(true);
-    // Limpa para os casos seguintes.
+
     await pool.query(
       `update public.conversations set bot_silenced_until = null, last_handoff_reason = null where id = $1`,
-      [VOZ_CONVERSA],
+      [VOICE_CONVERSATION],
     );
   });
 });
 
-describe("chamada perdida vira aviso com porta, e o motivo vira frase de gente", () => {
-  const PERDIDA = "chamada-de-teste-3";
+describe("Missed call becomes a warning with a door, and the reason becomes a phrase from people", () => {
+  const LOST = "chamada-de-teste-3";
 
   beforeAll(async () => {
     await pool.query(
       `update public.crm_leads set last_activity_at = now() - interval '30 days' where id = $1`,
-      [VOZ_NEGOCIO],
+      [VOICE_DEAL],
     );
   });
 
-  it("o aviso aponta para o contato e não carrega token do upstream", async () => {
+  it("the warning points to the contact and does not load upstream token", async () => {
     await pool.query(`delete from public.voice_calls where organization_id = $1`, [GOV_ORG]);
-    await despachar({
+    await dispatch({
       type: "call-status",
-      sessionId: SESSAO_UPSTREAM,
-      id: PERDIDA,
+      sessionId: SESSION_UPSTREAM,
+      id: LOST,
       status: "ringing",
-      peer: `${TELEFONE}@s.whatsapp.net`,
+      peer: `${PHONE}@s.whatsapp.net`,
       direction: "inbound",
       startedAt: Date.now(),
     });
-    await despachar({
+    await dispatch({
       type: "call-ended",
-      sessionId: SESSAO_UPSTREAM,
-      id: PERDIDA,
+      sessionId: SESSION_UPSTREAM,
+      id: LOST,
       reason: "do_not_disturb",
       endedAt: Date.now(),
     });
 
-    const aviso = await um<{
+    const notice = await one<{
       kind: string;
       title: string;
       body: string;
@@ -269,90 +269,90 @@ describe("chamada perdida vira aviso com porta, e o motivo vira frase de gente",
         order by created_at desc limit 1`,
       [GOV_ORG],
     );
-    expect(aviso).toBeDefined();
-    // `contact` existe em REFERENCIAS_DE_AVISO; `voice_call` não existia, e o
-    // aviso caía em "indisponível" com botão nenhum.
-    expect(aviso?.ref_kind).toBe("contact");
-    expect(aviso?.ref_id).toBe(VOZ_CONTATO);
-    expect(aviso?.title).toContain(TELEFONE);
-    expect(aviso?.body).not.toContain("do_not_disturb");
-    expect(aviso?.body).toMatch(/não perturbe/i);
+    expect(notice).toBeDefined();
+
+
+    expect(notice?.ref_kind).toBe("contact");
+    expect(notice?.ref_id).toBe(VOICE_CONTACT);
+    expect(notice?.title).toContain(PHONE);
+    expect(notice?.body).not.toContain("do_not_disturb");
+    expect(notice?.body).toMatch(/não perturbe/i);
   });
 
-  it("chamada perdida NÃO quebra o silêncio do negócio", async () => {
-    const lead = await um<{ velho: boolean }>(
+  it("Missed call DOES NOT break business silence", async () => {
+    const lead = await one<{ velho: boolean }>(
       `select (last_activity_at < now() - interval '20 days') as velho
          from public.crm_leads where id = $1`,
-      [VOZ_NEGOCIO],
+      [VOICE_DEAL],
     );
     expect(lead?.velho).toBe(true);
-    const atividade = await um<{ tipo: string; ator: string }>(
+    const activity = await one<{ tipo: string; ator: string }>(
       `select type as tipo, actor_kind as ator from public.crm_lead_activities
         where organization_id = $1 and source_module = 'voice_calls'
         order by created_at desc limit 1`,
       [GOV_ORG],
     );
-    expect(atividade?.tipo).toBe("voice_call_missed");
+    expect(activity?.tipo).toBe("voice_call_missed");
   });
 });
 
-describe("ligação atendida: dono, silêncio quebrado, evento consumido", () => {
-  const ATENDIDA = "chamada-de-teste-4";
+describe("call answered: owner, silence broken, event consumed", () => {
+  const SERVED = "chamada-de-teste-4";
 
-  it("quem atendeu assina a linha do tempo e o negócio deixa de ser frio", async () => {
+  it("Whoever answered signs the timeline and the deal stops being cold", async () => {
     await pool.query(`delete from public.voice_calls where organization_id = $1`, [GOV_ORG]);
-    await despachar({
+    await dispatch({
       type: "call-status",
-      sessionId: SESSAO_UPSTREAM,
-      id: ATENDIDA,
+      sessionId: SESSION_UPSTREAM,
+      id: SERVED,
       status: "connected",
-      peer: `${TELEFONE}@s.whatsapp.net`,
+      peer: `${PHONE}@s.whatsapp.net`,
       direction: "inbound",
       startedAt: Date.now() - 60_000,
       owner: GOV_AGENT_A,
     });
-    await despachar({
+    await dispatch({
       type: "call-ended",
-      sessionId: SESSAO_UPSTREAM,
-      id: ATENDIDA,
+      sessionId: SESSION_UPSTREAM,
+      id: SERVED,
       reason: "user_ended",
       endedAt: Date.now(),
       owner: GOV_AGENT_A,
     });
 
-    const chamada = await um<{ dono: string | null; atendida: string | null }>(
+    const call = await one<{ dono: string | null; atendida: string | null }>(
       `select owner_user_id as dono, answered_at::text as atendida
          from public.voice_calls where organization_id = $1 and wacalls_call_id = $2`,
-      [GOV_ORG, ATENDIDA],
+      [GOV_ORG, SERVED],
     );
-    expect(chamada?.dono).toBe(GOV_AGENT_A);
-    expect(chamada?.atendida).not.toBeNull();
+    expect(call?.dono).toBe(GOV_AGENT_A);
+    expect(call?.atendida).not.toBeNull();
 
-    const atividade = await um<{ tipo: string; ator: string; quem: string | null }>(
+    const activity = await one<{ tipo: string; ator: string; quem: string | null }>(
       `select type as tipo, actor_kind as ator, performed_by_user_id as quem
          from public.crm_lead_activities
         where organization_id = $1 and source_module = 'voice_calls'
         order by created_at desc limit 1`,
       [GOV_ORG],
     );
-    expect(atividade?.tipo).toBe("voice_call");
-    // Dizia 'system' — a linha do tempo do negócio nomeava "Sistema" onde havia
-    // uma pessoa, porque o `owner` que o upstream manda era descartado.
-    expect(atividade?.ator).toBe("user");
-    expect(atividade?.quem).toBe(GOV_AGENT_A);
+    expect(activity?.tipo).toBe("voice_call");
 
-    // 0079: ligação ATENDIDA é interação. Sem esta linha o Radar de Risco
-    // seguia marcando como frio quem acabou de falar ao telefone.
-    const lead = await um<{ quente: boolean }>(
+
+    expect(activity?.ator).toBe("user");
+    expect(activity?.quem).toBe(GOV_AGENT_A);
+
+
+
+    const lead = await one<{ quente: boolean }>(
       `select (last_activity_at > now() - interval '1 minute') as quente
          from public.crm_leads where id = $1`,
-      [VOZ_NEGOCIO],
+      [VOICE_DEAL],
     );
     expect(lead?.quente).toBe(true);
   });
 
-  it("o evento de registro nasce 'done', não pendurado na fila para sempre", async () => {
-    const ev = await um<{ status: string }>(
+  it("the registration event is born 'done', not hanging in the queue forever", async () => {
+    const ev = await one<{ status: string }>(
       `select status from public.event_log
         where organization_id = $1 and event_type = 'voice_call.ended'
         order by created_at desc limit 1`,
@@ -361,8 +361,8 @@ describe("ligação atendida: dono, silêncio quebrado, evento consumido", () =>
     expect(ev?.status).toBe("done");
   });
 
-  it("o trabalho ao telefone aparece nas métricas do atendente", async () => {
-    const metricas = await um<{ atendidas: number }>(
+  it("work on the phone appears in the agent's metrics", async () => {
+    const metrics = await one<{ atendidas: number }>(
       `select coalesce((
          select (a ->> 'calls_answered')::int
            from jsonb_array_elements(
@@ -372,57 +372,57 @@ describe("ligação atendida: dono, silêncio quebrado, evento consumido", () =>
        ), 0) as atendidas`,
       [GOV_ORG, GOV_AGENT_A],
     );
-    expect(metricas?.atendidas).toBeGreaterThanOrEqual(1);
+    expect(metrics?.atendidas).toBeGreaterThanOrEqual(1);
   });
 });
 
-describe("LGPD: o telefone de quem ligou não sobrevive à anonimização", () => {
-  it("a cascata alcança voice_calls", async () => {
-    const antes = await um<{ n: string }>(
+describe("LGPD: the caller's phone number does not survive anonymization", () => {
+  it("cascade reaches voice_calls", async () => {
+    const before = await one<{ n: string }>(
       `select count(*)::text as n from public.voice_calls
         where organization_id = $1 and contact_id = $2 and peer_phone = $3`,
-      [GOV_ORG, VOZ_CONTATO, TELEFONE],
+      [GOV_ORG, VOICE_CONTACT, PHONE],
     );
-    expect(Number(antes?.n)).toBeGreaterThan(0);
+    expect(Number(before?.n)).toBeGreaterThan(0);
 
     await pool.query(`select public.fn_lgpd_cascade_redact_contact($1, $2, gen_random_uuid())`, [
       GOV_ORG,
-      VOZ_CONTATO,
+      VOICE_CONTACT,
     ]);
 
-    const sobrou = await um<{ n: string }>(
+    const left = await one<{ n: string }>(
       `select count(*)::text as n from public.voice_calls
         where organization_id = $1 and peer_phone = $2`,
-      [GOV_ORG, TELEFONE],
+      [GOV_ORG, PHONE],
     );
-    // Sobrevivendo, o número real reidentifica quem pediu para ser esquecido.
-    expect(sobrou?.n).toBe("0");
 
-    // O REGISTRO fica: duração e desfecho sustentam métrica e fatura e não
-    // identificam ninguém. Anonimizar não é apagar a contabilidade.
-    const restou = await um<{ n: string }>(
+    expect(left?.n).toBe("0");
+
+
+
+    const restou = await one<{ n: string }>(
       `select count(*)::text as n from public.voice_calls where organization_id = $1`,
       [GOV_ORG],
     );
     expect(Number(restou?.n)).toBeGreaterThan(0);
-    const dono = await um<{ n: string }>(
+    const owner = await one<{ n: string }>(
       `select count(*)::text as n from public.voice_calls
         where organization_id = $1 and owner_user_id is not null`,
       [GOV_ORG],
     );
-    expect(dono?.n).toBe("0");
+    expect(owner?.n).toBe("0");
   });
 });
 
-describe("apagar o canal não apaga o histórico de ligações", () => {
-  it("a FK recusa a exclusão em vez de cascatear o histórico embora", async () => {
+describe("Deleting the channel does not delete the call history", () => {
+  it("FK refuses deletion instead of cascading the history although", async () => {
     await expect(
-      pool.query(`delete from public.channel_sessions where id = $1`, [VOZ_SESSAO]),
+      pool.query(`delete from public.channel_sessions where id = $1`, [VOICE_SESSION]),
     ).rejects.toThrow(/violates foreign key constraint|voice_calls/i);
-    const sobrou = await um<{ n: string }>(
+    const left = await one<{ n: string }>(
       `select count(*)::text as n from public.voice_calls where channel_session_id = $1`,
-      [VOZ_SESSAO],
+      [VOICE_SESSION],
     );
-    expect(Number(sobrou?.n)).toBeGreaterThan(0);
+    expect(Number(left?.n)).toBeGreaterThan(0);
   });
 });

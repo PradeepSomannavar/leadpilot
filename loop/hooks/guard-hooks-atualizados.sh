@@ -1,39 +1,39 @@
 #!/usr/bin/env bash
-# guard-hooks-atualizados.sh — o guard que roda não pode ser uma versão ATRASADA
-# do guard.
+# guard-hooks-atualizados.sh — the guard that
+# runs cannot be a DELAYED version of the guard.
 #
-# ## O caso, medido nesta máquina em 19/09/2026
+# ## The case, measured on this machine at 19/09/2026
 #
-#   core.hooksPath ............. /Users/…/DeskcommCRM/loop/hooks   (ABSOLUTO)
+#   core.hooksPath ............. /Users/…/DeskcommCRM/loop/hooks (ABSOLUTE)
 #   loop/hooks/pre-commit:6 .... top="$(git rev-parse --show-toplevel)"
-#   checkout principal ......... branch 3026 commits atrás, árvore suja
-#   freeze-invariants.sh ali ... 26 linhas (não trata merge)
-#   em origin/main ............. 230 linhas (trata, desde 20796abf7)
+#   main checkout ......... branch 3026 commits ago, dirty tree
+#   freeze-invariants.sh there ... 26 lines (does not handle merge)
+#   in origin/main ............. 230 lines (does, since 20796abf7)
 #
-# O `$top` faz cada worktree rodar os guards DELA — o que salva quem trabalha em
-# branch atualizada e NÃO salva quem commita do checkout principal, porque lá o
-# `$top` é o próprio checkout atrasado. O resultado é o pior tipo de falha: o
-# commit passa, o guard "rodou", e a versão que rodou é mais fraca do que a que
-# está na `main`. Ninguém vê.
+# `$top` makes each worktree run HER guards — which saves those who work
+# on the updated branch and DOES NOT save those who commit from the main
+# checkout, because there `$top` is the delayed checkout itself. The
+# result is the worst type of failure: the commit passes, the guard
+# "rodou", and the version that ran is weaker than the one in `main`. Nobody sees.
 #
-# ## A régua: ATRASADO bloqueia, MODIFICADO só avisa
+# ## The rule: LATE blocks, MODIFIED only warns
 #
-# São dois estados diferentes, e tratá-los igual quebraria todo PR que mexe em
-# hook (inclusive este):
+# They are two different states, and treating them the same
+# would break every PR that touches the hook (including this one):
 #
-#   - **ATRASADO** — o arquivo aqui é IDÊNTICO ao da base comum com a
-#     `origin/main`, e a `origin/main` mudou desde então. A branch não tocou no
-#     guard; ele só envelheceu. Isso BLOQUEIA: guard velho é guard mais fraco, e
-#     o conserto é uma linha (`git merge origin/main`).
-#   - **MODIFICADO** — o arquivo difere da base comum: a branch mexeu nele de
-#     propósito. Isso só AVISA; a mudança está sob revisão como qualquer código.
+#   - **DELAYED** — the file here is IDENTICAL to the one in the common base with the
+#     `origin/main`, and `origin/main` has since changed. The branch did
+#     not touch the guard; he just got older. This BLOCKS: an old guard
+#     is a weaker guard, and the fix is a line (`git merge origin/main`).
+#   - **CHANGED** — the file differs from the common base: the branch changed it
+#     purpose. This just WARNS; the change is under review like any code.
 #
-# ## O que este guard NÃO faz, declarado
+# ## What this guard DOES NOT do, declared
 #
-# Sem `origin/main` no clone (fetch nunca feito, máquina offline), ele não tem
-# com o que comparar e SEGUE, dizendo que não mediu. Bloquear commit por falta
-# de rede seria trocar um risco raro por um travamento diário — e o aviso deixa
-# o não-medido visível em vez de silencioso.
+# Without `origin/main` in the clone (fetch never done, machine offline), he
+# has nothing to compare it to and CONTINUES, saying he didn't measure it.
+# Blocking commits due to lack of network would be trading a rare risk for a
+# daily crash — and the warning leaves the unmeasured visible instead of silent.
 set -uo pipefail
 
 [ "${DESKCOMM_GOV_HOOKS_ATRASADOS_OK:-0}" = "1" ] && exit 0
@@ -59,9 +59,9 @@ for guard in loop/hooks/*.sh loop/hooks/pre-commit loop/hooks/pre-push; do
   na_base="$(git rev-parse -q --verify "${fusao}:${guard}" 2>/dev/null || true)"
   no_remoto="$(git rev-parse -q --verify "${base_remota}:${guard}" 2>/dev/null || true)"
 
-  # Sem versão no remoto: guard novo, nascido nesta branch. Nada a comparar.
+  # No remote version: new guard, born in this branch. Nothing to compare.
   [ -z "$no_remoto" ] && continue
-  # Igual ao remoto: em dia.
+  # Same as remote: up to date.
   [ "$aqui" = "$no_remoto" ] && continue
 
   if [ "$aqui" = "$na_base" ]; then

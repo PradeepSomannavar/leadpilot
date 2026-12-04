@@ -1,45 +1,37 @@
 import { LOGOTIPO, SIMBOLO } from "@/lib/branding/desenho";
 import { cn } from "@/lib/utils";
 
-/**
- * A marca do PRODUTO desenhada em SVG inline — o que a tela mostra quando
- * ninguém configurou marca própria (`marcaEhADoProduto`, em `lib/branding.ts`).
- */
 
 type Props = {
   readonly nome: string;
   readonly className?: string;
-  /** `true` quando o texto ao lado já nomeia a marca — evita ler duas vezes. */
   readonly decorativo?: boolean;
 };
 
-const SIMBOLO_CLARO_ESCURO = "fill-[#506d48] dark:fill-[#82a077]";
-const NOME_CLARO_ESCURO = "fill-[#1c1a16] dark:fill-[#f5f4ef]";
-const SUFIXO_CLARO_ESCURO = "fill-[#5d594f] dark:fill-[#8e8b7f]";
+const SYMBOL_LIGHT_DARK = "fill-[#506d48] dark:fill-[#82a077]";
+const NAME_LIGHT_DARK = "fill-[#1c1a16] dark:fill-[#f5f4ef]";
+const SUFFIX_LIGHT_DARK = "fill-[#5d594f] dark:fill-[#8e8b7f]";
 
-// As classes acima repetem os hexes de `CORES_DA_MARCA` porque o Tailwind só
-// gera utilitário para valor LITERAL no fonte.
 export const CLASSES_DE_COR = {
-  simbolo: SIMBOLO_CLARO_ESCURO,
-  nome: NOME_CLARO_ESCURO,
-  sufixo: SUFIXO_CLARO_ESCURO,
+  simbolo: SYMBOL_LIGHT_DARK,
+  nome: NAME_LIGHT_DARK,
+  sufixo: SUFFIX_LIGHT_DARK,
 } as const;
 
-function acessibilidade(nome: string, decorativo: boolean) {
-  return decorativo
+function accessibility(name: string, decorative: boolean) {
+  return decorative
     ? ({ "aria-hidden": true } as const)
-    : ({ role: "img", "aria-label": nome } as const);
+    : ({ role: "img", "aria-label": name } as const);
 }
 
-/** O símbolo sozinho — para a barra recolhida, avatar e cantos apertados. */
-export function SimboloDoProduto({ nome, className, decorativo = false }: Props) {
+export function SimboloDoProduto({ nome: nameLocal, className, decorativo: decorativeLocal = false }: Props) {
   return (
     <svg
       viewBox={SIMBOLO.viewBox}
       className={cn("shrink-0", className)}
-      {...acessibilidade(nome, decorativo)}
+      {...accessibility(nameLocal, decorativeLocal)}
     >
-      <g className={SIMBOLO_CLARO_ESCURO} transform={SIMBOLO.transform}>
+      <g className={SYMBOL_LIGHT_DARK} transform={SIMBOLO.transform}>
         <path d={SIMBOLO.d} />
         <rect {...SIMBOLO.modulo} />
       </g>
@@ -47,24 +39,23 @@ export function SimboloDoProduto({ nome, className, decorativo = false }: Props)
   );
 }
 
-/** Símbolo + nome — para a barra aberta e a fachada de entrada. */
-export function LogotipoDoProduto({ nome, className, decorativo = false }: Props) {
+export function LogotipoDoProduto({ nome: nameLocal2, className, decorativo: decorativeLocal2 = false }: Props) {
   return (
     <svg
       viewBox={LOGOTIPO.viewBox}
       className={cn("shrink-0", className)}
-      {...acessibilidade(nome, decorativo)}
+      {...accessibility(nameLocal2, decorativeLocal2)}
     >
-      <g className={SIMBOLO_CLARO_ESCURO} transform={LOGOTIPO.simbolo.transform}>
+      <g className={SYMBOL_LIGHT_DARK} transform={LOGOTIPO.simbolo.transform}>
         <path d={LOGOTIPO.simbolo.d} />
         <rect {...LOGOTIPO.simbolo.modulo} />
       </g>
-      <g className={NOME_CLARO_ESCURO}>
+      <g className={NAME_LIGHT_DARK}>
         {LOGOTIPO.nome.map((g) => (
           <path key={g.transform} transform={g.transform} d={g.d} />
         ))}
       </g>
-      <g className={SUFIXO_CLARO_ESCURO}>
+      <g className={SUFFIX_LIGHT_DARK}>
         {LOGOTIPO.sufixo.map((g) => (
           <path key={g.transform} transform={g.transform} d={g.d} />
         ))}

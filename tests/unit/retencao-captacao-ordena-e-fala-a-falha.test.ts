@@ -19,108 +19,108 @@ vi.mock("@sentry/nextjs", () => ({
   captureException: (...args: unknown[]) => capturou(...args),
 }));
 
-/** O que o DELETE da captação devolve nesta rodada. */
-let respostaDelete: { data: { id: string }[]; error: { message: string } | null };
-/** As linhas que a busca do arquivo forense enxerga (o outro par da rodada). */
-let linhasDoArquivo: { id: string; received_at?: string }[] = [];
-/** O que a poda mandou ao banco, na ordem em que mandou. */
-let ordensPedidas: { coluna: string }[] = [];
-/** O tamanho do lote que chegou no `limit`. */
-let lotePedido = 0;
+
+let answerDelete: { data: { id: string }[]; error: { message: string } | null };
+
+let rowsFile: { id: string; received_at?: string }[] = [];
+
+let ordersRequests: { coluna: string }[] = [];
+
+let batchOrder = 0;
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      if (tabela === "webhook_lead_captures") {
-        // O heart da cerca: `limit` sem `order` LANÇA, como o PostgREST 12.2
-        // faz (400 PGRST109). O `ordenado` é lido pelo `limit` abaixo.
-        let ordenado = false;
-        const apagando: Record<string, unknown> = {
-          delete: () => apagando,
-          lt: () => apagando,
-          select: () => apagando,
-          order: (coluna: string) => {
-            ordenado = true;
-            ordensPedidas.push({ coluna });
-            return apagando;
+    from: (table: string) => {
+      if (table === "webhook_lead_captures") {
+
+
+        let ordered = false;
+        const erasing: Record<string, unknown> = {
+          delete: () => erasing,
+          lt: () => erasing,
+          select: () => erasing,
+          order: (column: string) => {
+            ordered = true;
+            ordersRequests.push({ coluna: column });
+            return erasing;
           },
           limit: (n: number) => {
-            if (!ordenado) {
+            if (!ordered) {
               throw new Error("PGRST109: A 'limit' was applied without an explicit 'order'");
             }
-            lotePedido = n;
-            return apagando;
+            batchOrder = n;
+            return erasing;
           },
-          then: (r: (v: unknown) => unknown) => Promise.resolve(respostaDelete).then(r),
+          then: (r: (v: unknown) => unknown) => Promise.resolve(answerDelete).then(r),
         };
-        return apagando;
+        return erasing;
       }
-      const busca: Record<string, unknown> = {
-        select: () => busca,
-        is: () => busca,
-        lt: () => busca,
-        // `lte`: desde o #2324 o esvaziamento corta por DATA (o `received_at` da
-        // última linha do lote), não por lista de ids na URL.
-        lte: () => busca,
-        order: () => busca,
-        update: () => busca,
-        in: () => busca,
-        delete: () => buscaApagadas,
-        limit: () => busca,
+      const search: Record<string, unknown> = {
+        select: () => search,
+        is: () => search,
+        lt: () => search,
+
+
+        lte: () => search,
+        order: () => search,
+        update: () => search,
+        in: () => search,
+        delete: () => searchDeleted,
+        limit: () => search,
         then: (r: (v: unknown) => unknown) =>
-          Promise.resolve({ data: linhasDoArquivo, error: null }).then(r),
+          Promise.resolve({ data: rowsFile, error: null }).then(r),
       };
-      const buscaApagadas: Record<string, unknown> = {
-        select: () => buscaApagadas,
-        is: () => buscaApagadas,
-        lt: () => buscaApagadas,
-        order: () => buscaApagadas,
-        limit: () => buscaApagadas,
+      const searchDeleted: Record<string, unknown> = {
+        select: () => searchDeleted,
+        is: () => searchDeleted,
+        lt: () => searchDeleted,
+        order: () => searchDeleted,
+        limit: () => searchDeleted,
         then: (r: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(r),
       };
-      return busca;
+      return search;
     },
   }),
 }));
 
-async function banco(sobrescreve?: Partial<typeof respostaDelete>) {
-  respostaDelete = { data: [], error: null, ...sobrescreve };
-  ordensPedidas = [];
-  lotePedido = 0;
-  linhasDoArquivo = [];
+async function database(overwrites?: Partial<typeof answerDelete>) {
+  answerDelete = { data: [], error: null, ...overwrites };
+  ordersRequests = [];
+  batchOrder = 0;
+  rowsFile = [];
   const { createAdminClient } = await import("@/lib/supabase/admin");
   return createAdminClient() as never;
 }
 
-describe("o DELETE da captação ordena o lote antes de limitá-lo", () => {
-  it("manda `order` pela chave primária, e na ordem crescente", async () => {
-    const admin = await banco({ data: [{ id: "c1" }] });
+describe("capture DELETE sorts the batch before limiting it", () => {
+  it("send `order` by primary key, and in ascending order", async () => {
+    const admin = await database({ data: [{ id: "c1" }] });
     await podarHistoricoDeCaptacao(admin, { diasBrutos: "365" });
-    expect(ordensPedidas).toEqual([{ coluna: "id" }]);
+    expect(ordersRequests).toEqual([{ coluna: "id" }]);
   });
 
-  it("ordena ANTES de limitar — o dublê recusa `limit` sem `order` (PGRST109)", async () => {
-    const admin = await banco({ data: [{ id: "c1" }] });
+  it("orders BEFORE limiting — stuntman refuses `limit` without `order` (PGRST109)", async () => {
+    const admin = await database({ data: [{ id: "c1" }] });
     const r = await podarHistoricoDeCaptacao(admin, { diasBrutos: "365", lote: 7 });
-    // Chega aqui porque o `order` veio antes do `limit` — e o lote pedido é o
-    // que o chamador mandou.
+
+
     expect(r.apagadas).toBe(1);
-    expect(lotePedido).toBe(7);
+    expect(batchOrder).toBe(7);
   });
 
-  it("a ordem deixa a drenagem REPRODUZÍVEL: dois lotes do mesmo recorte, mesma ordem", async () => {
-    const admin = await banco({ data: [{ id: "c1" }] });
+  it("order leaves drainage REPRODUCABLE: two batches of the same clipping, same order", async () => {
+    const admin = await database({ data: [{ id: "c1" }] });
     await podarHistoricoDeCaptacao(admin, { diasBrutos: "365", lote: 500 });
-    const primeira = JSON.stringify(ordensPedidas);
-    ordensPedidas = [];
+    const first = JSON.stringify(ordersRequests);
+    ordersRequests = [];
     await podarHistoricoDeCaptacao(admin, { diasBrutos: "365", lote: 500 });
-    expect(JSON.stringify(ordensPedidas)).toBe(primeira);
+    expect(JSON.stringify(ordersRequests)).toBe(first);
   });
 });
 
-describe("a falha do DELETE sobe — ela não vira `apagadas: 0`", () => {
-  it("propaga a mensagem do banco, com o nome da tabela na frente", async () => {
-    const admin = await banco({
+describe("the DELETE failure goes up — it doesn't become `apagadas: 0`", () => {
+  it("propagates the bank's message, with the table name in front", async () => {
+    const admin = await database({
       error: { message: "permission denied for table webhook_lead_captures" },
     });
     await expect(podarHistoricoDeCaptacao(admin, { diasBrutos: "365" })).rejects.toThrow(
@@ -128,22 +128,22 @@ describe("a falha do DELETE sobe — ela não vira `apagadas: 0`", () => {
     );
   });
 
-  it("NÃO devolve um resultado de sucesso — o chamador não pode ler `apagadas: 0`", async () => {
-    const admin = await banco({ error: { message: "connection reset by peer" } });
+  it("DOES NOT return a success result — the caller cannot read `apagadas: 0`", async () => {
+    const admin = await database({ error: { message: "connection reset by peer" } });
     await expect(podarHistoricoDeCaptacao(admin, { diasBrutos: "365" })).rejects.toBeInstanceOf(
       Error,
     );
   });
 });
 
-describe("o handler do cron — a falha da captação sai pelo mesmo canal das irmãs", () => {
+describe("the cron handler — the capture failure comes out through the same channel as the sisters", () => {
   beforeEach(() => {
     auditou.mockClear();
     capturou.mockClear();
   });
 
-  /** O handler com o cron autorizado, montando a `url` que ele também lê. */
-  async function chamarCron(): Promise<Response> {
+
+  async function callCron(): Promise<Response> {
     const { GET } = await import("@/app/api/v1/cron/webhook-log-retention/route");
     return GET({
       url: "http://localhost/api/v1/cron/webhook-log-retention",
@@ -151,18 +151,18 @@ describe("o handler do cron — a falha da captação sai pelo mesmo canal das i
     } as never);
   }
 
-  it("rodada em dia responde 200 e a captação apagou o que veio", async () => {
-    await banco({ data: [{ id: "c1" }, { id: "c2" }] });
-    const resposta = await chamarCron();
-    expect(resposta.status).toBe(200);
-    const corpo = (await resposta.json()) as { data: { captacao: { apagadas: number } } };
-    expect(corpo.data.captacao.apagadas).toBe(2);
+  it("round in a day responds 200 and the capture erased what came", async () => {
+    await database({ data: [{ id: "c1" }, { id: "c2" }] });
+    const answer = await callCron();
+    expect(answer.status).toBe(200);
+    const body = (await answer.json()) as { data: { captacao: { apagadas: number } } };
+    expect(body.data.captacao.apagadas).toBe(2);
     expect(auditou).not.toHaveBeenCalled();
   });
 
-  it("banco recusa o DELETE: a linha `falhou` ENTRA na trilha", async () => {
-    await banco({ error: { message: "permission denied for table webhook_lead_captures" } });
-    await chamarCron();
+  it("bank refuses DELETE: line `falhou` ENTERS the track", async () => {
+    await database({ error: { message: "permission denied for table webhook_lead_captures" } });
+    await callCron();
     expect(auditou).toHaveBeenCalledTimes(1);
     expect(auditou.mock.calls[0]?.[0]).toMatchObject({
       action: "retention.sweep_run",
@@ -170,23 +170,23 @@ describe("o handler do cron — a falha da captação sai pelo mesmo canal das i
     });
   });
 
-  it("banco recusa o DELETE: a rodada responde 500, como as irmãs", async () => {
-    await banco({ error: { message: "connection reset by peer" } });
-    linhasDoArquivo = [{ id: "e1", received_at: "2026-01-01T00:00:00.000000+00:00" }];
-    const resposta = await chamarCron();
-    expect(resposta.status).toBe(500);
-    const corpo = (await resposta.json()) as {
+  it("bank refuses DELETE: the round responds 500, like the sisters", async () => {
+    await database({ error: { message: "connection reset by peer" } });
+    rowsFile = [{ id: "e1", received_at: "2026-01-01T00:00:00.000000+00:00" }];
+    const answer = await callCron();
+    expect(answer.status).toBe(500);
+    const body = (await answer.json()) as {
       error: { code: string; details: { arquivo_forense: { esvaziadas: number } } };
     };
-    expect(corpo.error.code).toBe("internal_error");
-    // E o que o arquivo forense JÁ tinha feito fica no erro — a rodada falhou,
-    // e mesmo assim isto é verdade, e descartar seria perder trabalho feito.
-    expect(corpo.error.details.arquivo_forense.esvaziadas).toBe(1);
+    expect(body.error.code).toBe("internal_error");
+
+
+    expect(body.error.details.arquivo_forense.esvaziadas).toBe(1);
   });
 
-  it("banco recusa o DELETE: o Sentry é chamado", async () => {
-    await banco({ error: { message: "connection reset by peer" } });
-    await chamarCron();
+  it("bank refuses DELETE: Sentry is called", async () => {
+    await database({ error: { message: "connection reset by peer" } });
+    await callCron();
     await new Promise((r) => setTimeout(r, 0));
     expect(capturou).toHaveBeenCalledTimes(1);
     expect((capturou.mock.calls[0]?.[0] as Error).message).toMatch(/webhook_lead_captures/);

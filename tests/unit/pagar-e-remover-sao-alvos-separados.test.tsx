@@ -7,7 +7,7 @@ import { ListaDeLancamentos, type Lancamento } from "@/app/app/faturamento/_lanc
 
 afterEach(cleanup);
 
-const PENDENTE: Lancamento = {
+const PENDING: Lancamento = {
   id: "l-pendente",
   direction: "out",
   amount_cents: 12000,
@@ -18,13 +18,13 @@ const PENDENTE: Lancamento = {
   origin: "manual",
 };
 
-const ALVO_DE_DEDO = ["max-md:inline-flex", "max-md:min-h-11", "max-md:min-w-11"];
+const TARGET_OF_DEDO = ["max-md:inline-flex", "max-md:min-h-11", "max-md:min-w-11"];
 
-describe("pagar e remover no celular", () => {
-  it("os dois botões do lançamento pendente têm 44px de piso abaixo de md", () => {
+describe("pay and remove on mobile", () => {
+  it("the two pending launch buttons have 44px of floor below md", () => {
     render(
       <ListaDeLancamentos
-        lancamentos={[PENDENTE]}
+        lancamentos={[PENDING]}
         contas={[]}
         moeda="BRL"
         podeLancar
@@ -34,15 +34,15 @@ describe("pagar e remover no celular", () => {
       />,
     );
 
-    const pagar = screen.getByTestId("pagar-l-pendente");
-    const remover = screen.getByRole("button", { name: "Remove entry" });
-    for (const botao of [pagar, remover]) {
-      for (const classe of ALVO_DE_DEDO) {
-        expect(botao.classList.contains(classe), `${botao.textContent} sem ${classe}`).toBe(true);
+    const pay = screen.getByTestId("pagar-l-pendente");
+    const remove = screen.getByRole("button", { name: "Remove entry" });
+    for (const button of [pay, remove]) {
+      for (const classValue of TARGET_OF_DEDO) {
+        expect(button.classList.contains(classValue), `${button.textContent} sem ${classValue}`).toBe(true);
       }
     }
-    // Continuam dois botões separados, não um alvo só.
-    expect(pagar).not.toBe(remover);
-    expect(remover.classList.contains("ml-2")).toBe(true);
+
+    expect(pay).not.toBe(remove);
+    expect(remove.classList.contains("ml-2")).toBe(true);
   });
 });

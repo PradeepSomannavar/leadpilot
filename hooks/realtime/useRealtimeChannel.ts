@@ -23,10 +23,8 @@ export interface UseRealtimeChannelOpts {
   enabled?: boolean;
 }
 
-/** ONDE MORA A AUTENTICAÇÃO DESTE CANAL — não é aqui, e isso é o conserto. */
 export function useRealtimeChannel(opts: UseRealtimeChannelOpts): {
   status: RealtimeStatus;
-  /** Instante da última entrega deste canal (`.current` é null se nunca entregou). */
   ultimaEntrega: RefObject<number | null>;
 } {
   const { name, postgresChanges, broadcast, onChange, enabled = true } = opts;
@@ -37,8 +35,7 @@ export function useRealtimeChannel(opts: UseRealtimeChannelOpts): {
     onChangeRef.current = onChange;
   }, [onChange]);
 
-  /** QUANDO este canal entregou algo pela última vez. */
-  const ultimaEntrega = useRef<number | null>(null);
+  const lastDelivery = useRef<number | null>(null);
 
   const [status, setStatus] = useState<RealtimeStatus>(enabled ? "connecting" : "closed");
 
@@ -55,34 +52,28 @@ export function useRealtimeChannel(opts: UseRealtimeChannelOpts): {
     const channelName = `${name}::${instanceId}`;
 
     const handler = (payload: unknown) => {
-      // Carimba ANTES de entregar: se o consumidor lançar, a entrega ainda
-      // aconteceu — e o refetch de segurança precisa saber disso para não …
-      ultimaEntrega.current = Date.now();
+      lastDelivery.current = Date.now();
       onChangeRef.current(payload);
     };
 
-    // `active` guarda o canal VIGENTE. Cada tentativa cria um objeto novo, e a
-    // comparação `active !== novo` nos callbacks descarta o que sobrou de uma …
     let active: RealtimeChannel | null = null;
     let cancelado = false;
     let tentativas = 0;
     let retomada: ReturnType<typeof setTimeout> | null = null;
     setStatus("connecting");
 
-    /** Monta o canal do zero e assina. */
-    const agendarRetomada = () => {
+    const scheduleResumption = () => {
       if (cancelado) return;
-      const espera = Math.min(30_000, 1_000 * 2 ** tentativas);
+      const wait = Math.min(30_000, 1_000 * 2 ** tentativas);
       tentativas++;
       if (retomada) clearTimeout(retomada);
       retomada = setTimeout(() => {
         if (cancelado) return;
-        // `active` é SOLTO antes de remover, e a ordem é o conserto.
         const velho = active;
         active = null;
         if (velho) supabase.removeChannel(velho);
         montar();
-      }, espera);
+      }, wait);
     };
     const montar = async () => {
       if (cancelado) return;
@@ -91,7 +82,7 @@ export function useRealtimeChannel(opts: UseRealtimeChannelOpts): {
       } catch {
         if (cancelado) return;
         setStatus("channel_error");
-        agendarRetomada();
+        scheduleResumption();
         return;
       }
       if (cancelado) return;
@@ -112,8 +103,6 @@ export function useRealtimeChannel(opts: UseRealtimeChannelOpts): {
       if (broadcast) novo = novo.on("broadcast", { event: broadcast.event }, handler);
       active = novo;
 
-      // Bootstrap concluído antes do primeiro join; a callback do client mantém
-      // a renovação. Nenhum canal anônimo nasce enquanto o token está em voo.
       novo.subscribe((s) => {
         if (cancelado || active !== novo) return;
         // s is one of "SUBSCRIBED" | "CHANNEL_ERROR" | "TIMED_OUT" | "CLOSED"
@@ -126,8 +115,6 @@ export function useRealtimeChannel(opts: UseRealtimeChannelOpts): {
         setStatus(map[s] ?? "connecting");
 
         if (s === "SUBSCRIBED") {
-          // Voltou depois de ter caído. O que aconteceu enquanto ele estava
-          // morto NÃO vai chegar — o Realtime não guarda nada para entregar …
           if (tentativas > 0) {
             tentativas = 0;
             handler({ tipo: "reassinado" });
@@ -136,9 +123,7 @@ export function useRealtimeChannel(opts: UseRealtimeChannelOpts): {
         }
 
         if (s === "CHANNEL_ERROR" || s === "TIMED_OUT" || s === "CLOSED") {
-          // Antes daqui não havia NADA: o estado era anotado e o canal ficava
-          // morto até a pessoa recarregar a página.
-          agendarRetomada();
+          scheduleResumption();
         }
       });
     };
@@ -157,5 +142,5 @@ export function useRealtimeChannel(opts: UseRealtimeChannelOpts): {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, enabled, instanceId, postgresChanges?.event, postgresChanges?.table, postgresChanges?.filter, postgresChanges?.schema, broadcast?.event]);
 
-  return { status, ultimaEntrega };
+  return { status, ultimaEntrega: lastDelivery };
 }

@@ -10,9 +10,9 @@ import type { McpAuthResult } from "@/lib/mcp/auth";
 import type { McpContext } from "@/lib/mcp/types";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
-const CONTATO = "11111111-1111-4111-8111-111111111111";
+const CONTACT = "11111111-1111-4111-8111-111111111111";
 
-const FERRAMENTAS: FerramentaRemota[] = [
+const TOOLS: FerramentaRemota[] = [
   { name: "consultar_agendamentos", somenteLeitura: true },
   { name: "sem_hint" },
   { name: "com_hint", somenteLeitura: true },
@@ -27,9 +27,9 @@ const auth = {
   scopes: ["mcp:read", "mcp:write"],
 } as unknown as McpAuthResult;
 
-function montar(toolIds: string[], opts: { contato?: string; identidadeDoContato?: string } = {}) {
+function build(toolIds: string[], opts: { contato?: string; identidadeDoContato?: string } = {}) {
   const supabase = { from: () => ({}) } as never;
-  const leiturasRemotas = new Set<string>();
+  const readingsRemotas = new Set<string>();
   const tools = pickToolsFromMcp({
     supabase,
     ctx: {
@@ -47,47 +47,47 @@ function montar(toolIds: string[], opts: { contato?: string; identidadeDoContato
     ...(opts.contato ? { contatoDoTurno: opts.contato } : {}),
     servidorMcpExterno: {
       servidor: { endpoint: "https://erp.clinica/mcp", chave: "segredo" },
-      ferramentas: FERRAMENTAS,
+      ferramentas: TOOLS,
       ...(opts.identidadeDoContato ? { contato: opts.identidadeDoContato } : {}),
     },
-    leiturasRemotas,
+    leiturasRemotas: readingsRemotas,
   });
-  return { tools, leituras: [...leiturasRemotas] };
+  return { tools, leituras: [...readingsRemotas] };
 }
 
-describe("o coletor de leituras remotas segue a classificação de quem monta", () => {
-  it("leitura marcada pelo admin e declarada pelo servidor entra", () => {
-    const { tools, leituras } = montar([toolIdRemoto("consultar_agendamentos", "leitura")]);
+describe("the remote reading collector follows the classification of whoever assembles it", () => {
+  it("reading marked by the admin and declared by the server enters", () => {
+    const { tools, leituras: readings } = build([toolIdRemoto("consultar_agendamentos", "leitura")]);
     expect(tools.consultar_agendamentos).toBeDefined();
-    expect(leituras).toEqual(["consultar_agendamentos"]);
+    expect(readings).toEqual(["consultar_agendamentos"]);
   });
 
-  it("uma metade só não basta: monta como escrita e fica fora do coletor", () => {
-    const { tools, leituras } = montar([
+  it("just one half is not enough: it mounts as writing and remains outside the collector", () => {
+    const { tools, leituras: readings } = build([
       toolIdRemoto("sem_hint", "leitura"),
       toolIdRemoto("com_hint", "escrita"),
     ]);
     expect(Object.keys(tools).sort()).toEqual(["com_hint", "sem_hint"]);
-    expect(leituras).toEqual([]);
+    expect(readings).toEqual([]);
   });
 
-  it("nome do catálogo compilado nunca é tratado como remota", () => {
-    expect(montar([toolIdRemoto("crm_get_contact", "leitura")]).leituras).toEqual([]);
+  it("Compiled catalog name is never treated as remote", () => {
+    expect(build([toolIdRemoto("crm_get_contact", "leitura")]).leituras).toEqual([]);
   });
 
-  it("em conversa, sem a identidade do contato no servidor, a leitura não monta nem entra", () => {
-    const { tools, leituras } = montar([toolIdRemoto("consultar_agendamentos", "leitura")], {
-      contato: CONTATO,
+  it("in conversation, without the contact's identity on the server, the reading does not mount or enter", () => {
+    const { tools, leituras: readings } = build([toolIdRemoto("consultar_agendamentos", "leitura")], {
+      contato: CONTACT,
     });
     expect(tools.consultar_agendamentos).toBeUndefined();
-    expect(leituras).toEqual([]);
+    expect(readings).toEqual([]);
   });
 
-  it("em conversa, com a identidade DESTE contato, entra", () => {
-    const { leituras } = montar([toolIdRemoto("consultar_agendamentos", "leitura")], {
-      contato: CONTATO,
-      identidadeDoContato: CONTATO,
+  it("in conversation, with the identity of THIS contact, enter", () => {
+    const { leituras: readings } = build([toolIdRemoto("consultar_agendamentos", "leitura")], {
+      contato: CONTACT,
+      identidadeDoContato: CONTACT,
     });
-    expect(leituras).toEqual(["consultar_agendamentos"]);
+    expect(readings).toEqual(["consultar_agendamentos"]);
   });
 });

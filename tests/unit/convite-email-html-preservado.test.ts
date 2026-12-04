@@ -5,9 +5,9 @@ import type { MarcaDeSaida } from "@/lib/branding/saida";
 import { montarTemplateDeAcesso, type ModeloDeAcesso } from "@/lib/email/templates/acesso-gotrue";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
 
-// Gravado contra a main antes do porte, com entradas sintéticas. A extração da
-// moldura não autoriza trocar cor, fonte, texto ou idioma de quem já recebia.
-const opcoes = {
+
+
+const options = {
   inviterName: "Ana",
   orgName: "Equipe sintética",
   role: "agent",
@@ -15,37 +15,37 @@ const opcoes = {
   expiresAt: new Date("2026-11-01T12:00:00Z"),
 };
 
-describe("limpeza dos e-mails preserva a identidade distribuída", () => {
-  it.each(fixture.casos)("$tipo, logo $marca.logoUrl: branded English output", (caso) => {
-    const marca = caso.marca as MarcaDeSaida;
-    if (caso.tipo === "convite") {
-      const atual = buildInviteEmail({ ...opcoes, marca });
-      expect(atual.subject).toContain(marca.nome);
-      expect(atual.subject).toContain("invited you");
-      expect(atual.html).toContain("Accept invitation");
-      expect(atual.text).toContain(opcoes.acceptUrl);
-      expect(atual.html).toContain("<!doctype html>");
-      expect(atual.html).toContain(`lang="en"`);
-      expect(atual.html).toContain(marca.nome.replaceAll("&", "&amp;"));
-      expect(JSON.stringify(atual)).not.toMatch(/Você foi convidado|convidou você/i);
-      if (marca.logoUrl) expect(atual.html).toContain(marca.logoUrl.replaceAll("&", "&amp;"));
+describe("Cleaning emails preserves distributed identity", () => {
+  it.each(fixture.casos)("$tipo, logo $marca.logoUrl: branded English output", (caseValue) => {
+    const brand = caseValue.marca as MarcaDeSaida;
+    if (caseValue.tipo === "convite") {
+      const current = buildInviteEmail({ ...options, marca: brand });
+      expect(current.subject).toContain(brand.nome);
+      expect(current.subject).toContain("invited you");
+      expect(current.html).toContain("Accept invitation");
+      expect(current.text).toContain(options.acceptUrl);
+      expect(current.html).toContain("<!doctype html>");
+      expect(current.html).toContain(`lang="en"`);
+      expect(current.html).toContain(brand.nome.replaceAll("&", "&amp;"));
+      expect(JSON.stringify(current)).not.toMatch(/Você foi convidado|convidou você/i);
+      if (brand.logoUrl) expect(current.html).toContain(brand.logoUrl.replaceAll("&", "&amp;"));
     } else {
-      const atual = montarTemplateDeAcesso(caso.tipo as ModeloDeAcesso, marca);
-      expect(atual).toContain("<!doctype html>");
-      expect(atual).toContain(`lang="en"`);
-      expect(atual).toContain(marca.nome.replaceAll("&", "&amp;"));
-      expect(atual).toContain("{{ .TokenHash }}");
-      expect(atual).not.toMatch(/Confirme seu e-mail|Redefinir sua senha/i);
-      if (marca.logoUrl) expect(atual).toContain(marca.logoUrl.replaceAll("&", "&amp;"));
+      const current = montarTemplateDeAcesso(caseValue.tipo as ModeloDeAcesso, brand);
+      expect(current).toContain("<!doctype html>");
+      expect(current).toContain(`lang="en"`);
+      expect(current).toContain(brand.nome.replaceAll("&", "&amp;"));
+      expect(current).toContain("{{ .TokenHash }}");
+      expect(current).not.toMatch(/Confirme seu e-mail|Redefinir sua senha/i);
+      if (brand.logoUrl) expect(current).toContain(brand.logoUrl.replaceAll("&", "&amp;"));
     }
   });
 
-  it("a URL do convite não vira atributo nem elemento HTML, e continua copiável", () => {
+  it("the invitation URL does not become an attribute or HTML element, and remains copyable", () => {
     const acceptUrl = 'https://crm.example.test/aceitar?a=1&b="><img src=x onerror=alert(1)>';
-    const caso = fixture.casos[0];
-    if (!caso) throw new Error("Falta o caso sintético de convite no fixture da main.");
-    const marca = caso.marca as MarcaDeSaida;
-    const { html, text } = buildInviteEmail({ ...opcoes, marca, acceptUrl });
+    const caseValue = fixture.casos[0];
+    if (!caseValue) throw new Error("Falta o caso sintético de convite no fixture da main.");
+    const brand = caseValue.marca as MarcaDeSaida;
+    const { html, text } = buildInviteEmail({ ...options, marca: brand, acceptUrl });
     const doc = new DOMParser().parseFromString(html, "text/html");
     expect(doc.querySelector("a")?.getAttribute("href")).toBe(acceptUrl);
     expect(doc.querySelector("img[onerror]")).toBeNull();

@@ -36,78 +36,75 @@ export interface OpcoesDeRede {
   timeoutMs?: number;
 }
 
-const TIMEOUT_PADRAO_MS = 10_000;
+const TIMEOUT_DEFAULT_MS = 10_000;
 /** Teto do corpo JSON de qualquer resposta OAuth (metadados, registro, token). */
 export const TETO_DO_CORPO_BYTES = 64 * 1024;
 
-function saida(urls: readonly string[], opcoes?: OpcoesDeRede): FetchLike {
-  return opcoes?.fetch ?? fetchDeSaida(urls);
+function output(urls: readonly string[], options?: OpcoesDeRede): FetchLike {
+  return options?.fetch ?? fetchDeSaida(urls);
 }
 
-/**
- * O prazo vale até o FIM da leitura do corpo: `AbortSignal.timeout` continua
- * armado depois que os cabeçalhos chegam, e o abort cancela o stream — um …
- */
-async function pedir(
+
+async function request(
   url: string,
   init: RequestInit,
-  opcoes?: OpcoesDeRede,
+  options?: OpcoesDeRede,
 ): Promise<Response> {
   try {
-    return await saida([url], opcoes)(url, {
+    return await output([url], options)(url, {
       ...init,
-      signal: AbortSignal.timeout(opcoes?.timeoutMs ?? TIMEOUT_PADRAO_MS),
+      signal: AbortSignal.timeout(options?.timeoutMs ?? TIMEOUT_DEFAULT_MS),
     });
   } catch {
     throw new ErroDeOauth("rede");
   }
 }
 
-/** JSON com teto de bytes; corpo grande demais, cortado ou inválido = `null`. */
-async function json(resposta: Response): Promise<unknown> {
-  const declarado = Number(resposta.headers.get("content-length") ?? "0");
-  const leitor = resposta.body?.getReader();
-  if (!leitor) return null;
-  if (declarado > TETO_DO_CORPO_BYTES) {
-    await leitor.cancel().catch(() => undefined);
+
+async function json(response: Response): Promise<unknown> {
+  const declared = Number(response.headers.get("content-length") ?? "0");
+  const reader = response.body?.getReader();
+  if (!reader) return null;
+  if (declared > TETO_DO_CORPO_BYTES) {
+    await reader.cancel().catch(() => undefined);
     return null;
   }
-  const pedacos: Uint8Array[] = [];
-  let recebido = 0;
+  const pieces: Uint8Array[] = [];
+  let received = 0;
   try {
     for (;;) {
-      const { done, value } = await leitor.read();
+      const { done, value } = await reader.read();
       if (done) break;
-      recebido += value.byteLength;
-      if (recebido > TETO_DO_CORPO_BYTES) {
-        await leitor.cancel().catch(() => undefined);
+      received += value.byteLength;
+      if (received > TETO_DO_CORPO_BYTES) {
+        await reader.cancel().catch(() => undefined);
         return null;
       }
-      pedacos.push(value);
+      pieces.push(value);
     }
-    return JSON.parse(Buffer.concat(pedacos).toString("utf8"));
+    return JSON.parse(Buffer.concat(pieces).toString("utf8"));
   } catch {
     return null;
   }
 }
 
-// ─── Descoberta ──────────────────────────────────────────────────────────────
+
 
 /** O valor de um parâmetro do `WWW-Authenticate` (`resource_metadata`, `scope`, `error`). */
-export function parametroDoDesafio(desafio: string | null, nome: string): string | null {
-  if (!desafio) return null;
-  const re = new RegExp(`(?:^|[\\s,])${nome}\\s*=\\s*(?:"([^"]*)"|([^\\s,]+))`, "i");
-  const m = desafio.match(re);
+export function parametroDoDesafio(challenge: string | null, name: string): string | null {
+  if (!challenge) return null;
+  const re = new RegExp(`(?:^|[\\s,])${name}\\s*=\\s*(?:"([^"]*)"|([^\\s,]+))`, "i");
+  const m = challenge.match(re);
   return m ? (m[1] ?? m[2] ?? null) : null;
 }
 
-const RecursoProtegidoSchema = z.object({
+const ResourceProtectedSchema = z.object({
   resource: z.url().optional(),
   authorization_servers: z.array(z.url()).min(1),
   scopes_supported: z.array(z.string()).optional(),
 });
 
-const ServidorDeAutorizacaoSchema = z.object({
+const ServerOfAuthorizationSchema = z.object({
   issuer: z.url().optional(),
   authorization_endpoint: z.url(),
   token_endpoint: z.url(),
@@ -118,55 +115,55 @@ const ServidorDeAutorizacaoSchema = z.object({
   token_endpoint_auth_methods_supported: z.array(z.string()).optional(),
 });
 
-/** Os endereços `.well-known` de RFC 9728 §3.1 para um endpoint MCP. */
-function candidatosDeRecursoProtegido(endpoint: string): string[] {
+
+function candidatesOfResourceProtected(endpoint: string): string[] {
   const u = new URL(endpoint);
-  const caminho = u.pathname === "/" ? "" : u.pathname.replace(/\/$/, "");
-  const lista = [`${u.origin}/.well-known/oauth-protected-resource${caminho}`];
-  if (caminho !== "") lista.push(`${u.origin}/.well-known/oauth-protected-resource`);
-  return lista;
+  const path = u.pathname === "/" ? "" : u.pathname.replace(/\/$/, "");
+  const list = [`${u.origin}/.well-known/oauth-protected-resource${path}`];
+  if (path !== "") list.push(`${u.origin}/.well-known/oauth-protected-resource`);
+  return list;
 }
 
-/** RFC 8414 §3.1 (inserção do path) e o fallback OIDC. */
-function candidatosDeServidorDeAutorizacao(emissor: string): string[] {
-  const u = new URL(emissor);
-  const caminho = u.pathname === "/" ? "" : u.pathname.replace(/\/$/, "");
+
+function candidatesOfServerOfAuthorization(issuer: string): string[] {
+  const u = new URL(issuer);
+  const path = u.pathname === "/" ? "" : u.pathname.replace(/\/$/, "");
   return [
-    `${u.origin}/.well-known/oauth-authorization-server${caminho}`,
-    `${u.origin}/.well-known/openid-configuration${caminho}`,
-    ...(caminho !== "" ? [`${u.origin}${caminho}/.well-known/openid-configuration`] : []),
+    `${u.origin}/.well-known/oauth-authorization-server${path}`,
+    `${u.origin}/.well-known/openid-configuration${path}`,
+    ...(path !== "" ? [`${u.origin}${path}/.well-known/openid-configuration`] : []),
   ];
 }
 
-/** Esquema e host em minúsculo (o `URL` já faz) e sem a barra final, como o `iss` em `retorno.ts`. */
-function identificadorNormalizado(u: string): string {
+
+function identifierNormalized(u: string): string {
   return new URL(u).href.replace(/\/+$/, "");
 }
 
-async function primeiroQueResponde<T>(
+async function firstThatRespond<T>(
   urls: readonly string[],
   schema: z.ZodType<T>,
-  opcoes?: OpcoesDeRede,
+  options?: OpcoesDeRede,
 ): Promise<T | null> {
   for (const url of urls) {
-    let resposta: Response;
+    let response: Response;
     try {
-      resposta = await pedir(url, { method: "GET", headers: { Accept: "application/json" } }, opcoes);
+      response = await request(url, { method: "GET", headers: { Accept: "application/json" } }, options);
     } catch {
       continue;
     }
-    if (!resposta.ok) continue;
-    const lido = schema.safeParse(await json(resposta));
-    if (lido.success) return lido.data;
+    if (!response.ok) continue;
+    const read = schema.safeParse(await json(response));
+    if (read.success) return read.data;
   }
   return null;
 }
 
 /** Pergunta ao endpoint MCP, sem token, onde mora o authorization server. */
-async function urlsDoRecursoProtegido(endpoint: string, opcoes?: OpcoesDeRede): Promise<string[]> {
-  const candidatos = candidatosDeRecursoProtegido(endpoint);
+async function urlsOfResourceProtected(endpoint: string, options?: OpcoesDeRede): Promise<string[]> {
+  const candidates = candidatesOfResourceProtected(endpoint);
   try {
-    const resposta = await pedir(
+    const response = await request(
       endpoint,
       {
         method: "POST",
@@ -182,57 +179,57 @@ async function urlsDoRecursoProtegido(endpoint: string, opcoes?: OpcoesDeRede): 
           },
         }),
       },
-      opcoes,
+      options,
     );
-    const indicado = parametroDoDesafio(resposta.headers.get("www-authenticate"), "resource_metadata");
-    if (indicado) return [indicado, ...candidatos];
+    const specified = parametroDoDesafio(response.headers.get("www-authenticate"), "resource_metadata");
+    if (specified) return [specified, ...candidates];
   } catch {
     // Endpoint mudo: os `.well-known` ainda podem responder.
   }
-  return candidatos;
+  return candidates;
 }
 
-/** A descoberta inteira, para o cadastro e para o "Testar conexão". */
+
 export async function descobrir(
   endpoint: string,
-  opcoes?: OpcoesDeRede,
+  options?: OpcoesDeRede,
 ): Promise<Omit<MetadadosOauth, "cliente_dinamico" | "descoberto_em" | "ferramentas_vistas"> & {
   metodosDeAutenticacaoNoToken: string[];
 }> {
-  const recurso = await primeiroQueResponde(
-    await urlsDoRecursoProtegido(endpoint, opcoes),
-    RecursoProtegidoSchema,
-    opcoes,
+  const resource = await firstThatRespond(
+    await urlsOfResourceProtected(endpoint, options),
+    ResourceProtectedSchema,
+    options,
   );
-  if (!recurso) throw new ErroDeOauth("descoberta_falhou");
-  // RFC 9728 §3.3: a metadata tem de ser DESTE recurso. A régua é a do SDK do
-  // MCP (mesma origem, endpoint dentro do caminho do `resource`), e não a …
+  if (!resource) throw new ErroDeOauth("descoberta_falhou");
+
+
   if (
-    recurso.resource &&
+    resource.resource &&
     !checkResourceAllowed({
-      requestedResource: identificadorNormalizado(endpoint),
-      configuredResource: identificadorNormalizado(recurso.resource),
+      requestedResource: identifierNormalized(endpoint),
+      configuredResource: identifierNormalized(resource.resource),
     })
   ) {
     throw new ErroDeOauth("metadados_divergentes");
   }
-  const emissor = recurso.authorization_servers[0]!;
-  const as = await primeiroQueResponde(candidatosDeServidorDeAutorizacao(emissor), ServidorDeAutorizacaoSchema, opcoes);
+  const issuer = resource.authorization_servers[0]!;
+  const as = await firstThatRespond(candidatesOfServerOfAuthorization(issuer), ServerOfAuthorizationSchema, options);
   if (!as) throw new ErroDeOauth("descoberta_falhou");
-  // RFC 8414 §3.3: `issuer` idêntico ao identificador em que o `.well-known` foi inserido.
-  if (as.issuer && identificadorNormalizado(as.issuer) !== identificadorNormalizado(emissor)) {
+
+  if (as.issuer && identifierNormalized(as.issuer) !== identifierNormalized(issuer)) {
     throw new ErroDeOauth("metadados_divergentes");
   }
   if (!(as.code_challenge_methods_supported ?? []).includes("S256")) throw new ErroDeOauth("sem_s256");
 
   return {
-    recurso: recurso.resource ?? endpoint,
-    emissor,
+    recurso: resource.resource ?? endpoint,
+    emissor: issuer,
     authorization_endpoint: as.authorization_endpoint,
     token_endpoint: as.token_endpoint,
     ...(as.registration_endpoint ? { registration_endpoint: as.registration_endpoint } : {}),
     ...(as.revocation_endpoint ? { revocation_endpoint: as.revocation_endpoint } : {}),
-    escopos_suportados: recurso.scopes_supported ?? as.scopes_supported ?? [],
+    escopos_suportados: resource.scopes_supported ?? as.scopes_supported ?? [],
     metodosDeAutenticacaoNoToken: as.token_endpoint_auth_methods_supported ?? [],
   };
 }
@@ -247,48 +244,48 @@ export function hostsDoServidor(endpoint: string, m: MetadadosOauth | null): str
   return [...new Set(urls.filter(Boolean).map((u) => new URL(u).host))];
 }
 
-// ─── Registro dinâmico (RFC 7591) ────────────────────────────────────────────
 
-const RespostaDeRegistroSchema = z.object({ client_id: z.string().min(1) });
+
+const ResponseOfRegistrationSchema = z.object({ client_id: z.string().min(1) });
 
 /** Cliente PÚBLICO (`token_endpoint_auth_method: none`) — o PKCE é a prova. */
 export async function registrarCliente(
   registrationEndpoint: string,
-  entrada: { redirectUri: string; nomeDoCliente: string; escopos: readonly string[] },
-  opcoes?: OpcoesDeRede,
+  entry: { redirectUri: string; nomeDoCliente: string; escopos: readonly string[] },
+  options?: OpcoesDeRede,
 ): Promise<string> {
-  const resposta = await pedir(
+  const response = await request(
     registrationEndpoint,
     {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
-        redirect_uris: [entrada.redirectUri],
+        redirect_uris: [entry.redirectUri],
         grant_types: ["authorization_code", "refresh_token"],
         response_types: ["code"],
         token_endpoint_auth_method: "none",
-        client_name: entrada.nomeDoCliente.slice(0, 120),
-        ...(entrada.escopos.length > 0 ? { scope: entrada.escopos.join(" ") } : {}),
+        client_name: entry.nomeDoCliente.slice(0, 120),
+        ...(entry.escopos.length > 0 ? { scope: entry.escopos.join(" ") } : {}),
       }),
     },
-    opcoes,
+    options,
   );
-  if (!resposta.ok) throw new ErroDeOauth("registro_falhou");
-  const lido = RespostaDeRegistroSchema.safeParse(await json(resposta));
-  if (!lido.success) throw new ErroDeOauth("registro_falhou");
-  return lido.data.client_id;
+  if (!response.ok) throw new ErroDeOauth("registro_falhou");
+  const read = ResponseOfRegistrationSchema.safeParse(await json(response));
+  if (!read.success) throw new ErroDeOauth("registro_falhou");
+  return read.data.client_id;
 }
 
-// ─── PKCE e URL de autorização ───────────────────────────────────────────────
 
-/** O `state` de um pedido: 256 bits, base64url (43 caracteres). */
+
+
 export function novoState(): string {
   return randomBytes(32).toString("base64url");
 }
 
 export { gerarCodeVerifier, codeChallengeS256 };
 
-export function montarUrlDeAutorizacao(entrada: {
+export function montarUrlDeAutorizacao(entry: {
   authorizationEndpoint: string;
   clientId: string;
   redirectUri: string;
@@ -297,21 +294,21 @@ export function montarUrlDeAutorizacao(entrada: {
   escopos: readonly string[];
   recurso: string;
 }): string {
-  const url = new URL(entrada.authorizationEndpoint);
+  const url = new URL(entry.authorizationEndpoint);
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("client_id", entrada.clientId);
-  url.searchParams.set("redirect_uri", entrada.redirectUri);
-  url.searchParams.set("state", entrada.state);
-  url.searchParams.set("code_challenge", codeChallengeS256(entrada.codeVerifier));
+  url.searchParams.set("client_id", entry.clientId);
+  url.searchParams.set("redirect_uri", entry.redirectUri);
+  url.searchParams.set("state", entry.state);
+  url.searchParams.set("code_challenge", codeChallengeS256(entry.codeVerifier));
   url.searchParams.set("code_challenge_method", "S256");
-  if (entrada.escopos.length > 0) url.searchParams.set("scope", entrada.escopos.join(" "));
-  url.searchParams.set("resource", entrada.recurso);
+  if (entry.escopos.length > 0) url.searchParams.set("scope", entry.escopos.join(" "));
+  url.searchParams.set("resource", entry.recurso);
   return url.toString();
 }
 
 // ─── Token ───────────────────────────────────────────────────────────────────
 
-const RespostaDeTokenSchema = z.object({
+const ResponseOfTokenSchema = z.object({
   access_token: z.string().min(1).max(16_384),
   token_type: z.string().refine((t) => t.toLowerCase() === "bearer"),
   expires_in: z.coerce.number().int().positive().optional(),
@@ -335,86 +332,86 @@ export interface ClienteOauth {
   recurso: string;
 }
 
-function corpoECabecalhos(
-  cliente: ClienteOauth,
-  campos: Record<string, string>,
+function bodyAndHeaders(
+  customer: ClienteOauth,
+  fields: Record<string, string>,
 ): { body: string; headers: Record<string, string> } {
-  const params = new URLSearchParams({ ...campos, resource: cliente.recurso });
+  const params = new URLSearchParams({ ...fields, resource: customer.recurso });
   const headers: Record<string, string> = {
     "Content-Type": "application/x-www-form-urlencoded",
     Accept: "application/json",
   };
   // O AS diz que só aceita cliente público (`none`)? Então segredo não sai, nem
-  // que exista: Basic sem `client_id` no corpo vira invalid_grant num AS público.
-  const metodos = cliente.metodos ?? [];
-  const aceitaSegredo =
-    metodos.length === 0 || metodos.includes("client_secret_basic") || metodos.includes("client_secret_post");
-  if (cliente.clientSecret && aceitaSegredo) {
-    const soPost = (cliente.metodos ?? []).includes("client_secret_post") &&
-      !(cliente.metodos ?? []).includes("client_secret_basic");
-    if (soPost) {
-      params.set("client_id", cliente.clientId);
-      params.set("client_secret", cliente.clientSecret);
+
+  const methods = customer.metodos ?? [];
+  const acceptsSecret =
+    methods.length === 0 || methods.includes("client_secret_basic") || methods.includes("client_secret_post");
+  if (customer.clientSecret && acceptsSecret) {
+    const onlyPost = (customer.metodos ?? []).includes("client_secret_post") &&
+      !(customer.metodos ?? []).includes("client_secret_basic");
+    if (onlyPost) {
+      params.set("client_id", customer.clientId);
+      params.set("client_secret", customer.clientSecret);
     } else {
-      const par = `${encodeURIComponent(cliente.clientId)}:${encodeURIComponent(cliente.clientSecret)}`;
-      headers.Authorization = "Basic" + " " + Buffer.from(par).toString("base64");
+      const pair = `${encodeURIComponent(customer.clientId)}:${encodeURIComponent(customer.clientSecret)}`;
+      headers.Authorization = "Basic" + " " + Buffer.from(pair).toString("base64");
     }
   } else {
-    params.set("client_id", cliente.clientId);
+    params.set("client_id", customer.clientId);
   }
   return { body: params.toString(), headers };
 }
 
-async function pedirToken(
-  cliente: ClienteOauth,
-  campos: Record<string, string>,
-  escoposAnteriores: readonly string[],
-  opcoes?: OpcoesDeRede,
+async function requestToken(
+  customer: ClienteOauth,
+  fields: Record<string, string>,
+  scopesPrevious: readonly string[],
+  options?: OpcoesDeRede,
 ): Promise<TokensDoContato> {
-  const { body, headers } = corpoECabecalhos(cliente, campos);
-  const resposta = await pedir(cliente.tokenEndpoint, { method: "POST", headers, body }, opcoes);
-  const corpo = await json(resposta);
-  if (!resposta.ok) {
-    const erro = (corpo as { error?: unknown } | null)?.error;
-    throw new ErroDeOauth(erro === "invalid_grant" ? "invalid_grant" : "recusado");
+  const { body, headers } = bodyAndHeaders(customer, fields);
+  const response = await request(customer.tokenEndpoint, { method: "POST", headers, body }, options);
+  const bodyLocal = await json(response);
+  if (!response.ok) {
+    const error = (bodyLocal as { error?: unknown } | null)?.error;
+    throw new ErroDeOauth(error === "invalid_grant" ? "invalid_grant" : "recusado");
   }
-  const lido = RespostaDeTokenSchema.safeParse(corpo);
-  if (!lido.success) throw new ErroDeOauth("recusado");
+  const read = ResponseOfTokenSchema.safeParse(bodyLocal);
+  if (!read.success) throw new ErroDeOauth("recusado");
   return {
-    accessToken: lido.data.access_token,
-    refreshToken: lido.data.refresh_token ?? null,
-    expiraEm: lido.data.expires_in ? new Date(Date.now() + lido.data.expires_in * 1000) : null,
-    escopos: lido.data.scope ? lido.data.scope.split(/\s+/).filter(Boolean) : [...escoposAnteriores],
+    accessToken: read.data.access_token,
+    refreshToken: read.data.refresh_token ?? null,
+    expiraEm: read.data.expires_in ? new Date(Date.now() + read.data.expires_in * 1000) : null,
+    escopos: read.data.scope ? read.data.scope.split(/\s+/).filter(Boolean) : [...scopesPrevious],
   };
 }
 
 export function trocarCodigo(
-  cliente: ClienteOauth,
-  entrada: { code: string; codeVerifier: string; redirectUri: string; escopos: readonly string[] },
-  opcoes?: OpcoesDeRede,
+  customer: ClienteOauth,
+  entry: { code: string; codeVerifier: string; redirectUri: string; escopos: readonly string[] },
+  options?: OpcoesDeRede,
 ): Promise<TokensDoContato> {
-  return pedirToken(
-    cliente,
+  return requestToken(
+    customer,
     {
       grant_type: "authorization_code",
-      code: entrada.code,
-      code_verifier: entrada.codeVerifier,
-      redirect_uri: entrada.redirectUri,
+      code: entry.code,
+      code_verifier: entry.codeVerifier,
+      redirect_uri: entry.redirectUri,
     },
-    entrada.escopos,
-    opcoes,
+    entry.escopos,
+    options,
   );
 }
 
 /** Renova. Sem `refresh_token` novo na resposta, o antigo continua valendo (RFC 6749 §6). */
 export async function renovar(
-  cliente: ClienteOauth,
+  customer: ClienteOauth,
   refreshToken: string,
-  escopos: readonly string[],
-  opcoes?: OpcoesDeRede,
+  scopes: readonly string[],
+  options?: OpcoesDeRede,
 ): Promise<TokensDoContato> {
-  const novos = await pedirToken(cliente, { grant_type: "refresh_token", refresh_token: refreshToken }, escopos, opcoes);
-  return novos.refreshToken ? novos : { ...novos, refreshToken };
+  const newValues = await requestToken(customer, { grant_type: "refresh_token", refresh_token: refreshToken }, scopes, options);
+  return newValues.refreshToken ? newValues : { ...newValues, refreshToken };
 }
 
 /**
@@ -422,18 +419,18 @@ export async function renovar(
  * qualquer outro desfecho; quem chama apaga o token local de qualquer jeito.
  */
 export async function revogar(
-  cliente: Omit<ClienteOauth, "tokenEndpoint"> & { revocationEndpoint: string },
+  customer: Omit<ClienteOauth, "tokenEndpoint"> & { revocationEndpoint: string },
   token: string,
-  dica: "refresh_token" | "access_token",
-  opcoes?: OpcoesDeRede,
+  hint: "refresh_token" | "access_token",
+  options?: OpcoesDeRede,
 ): Promise<boolean> {
-  const { body, headers } = corpoECabecalhos(
-    { ...cliente, tokenEndpoint: cliente.revocationEndpoint },
-    { token, token_type_hint: dica },
+  const { body, headers } = bodyAndHeaders(
+    { ...customer, tokenEndpoint: customer.revocationEndpoint },
+    { token, token_type_hint: hint },
   );
   try {
-    const resposta = await pedir(cliente.revocationEndpoint, { method: "POST", headers, body }, opcoes);
-    return resposta.ok;
+    const response = await request(customer.revocationEndpoint, { method: "POST", headers, body }, options);
+    return response.ok;
   } catch {
     return false;
   }

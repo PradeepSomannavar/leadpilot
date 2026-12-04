@@ -1,50 +1,50 @@
-# O canal oficial passa a receber — provado nos dois sentidos
+# The official channel starts receiving — proven both ways
 
-2026-07-29/30. Mensagem enviada de um celular real para `+1 555-632-0979`, entregue
-pela Meta ao webhook da aplicação por túnel público.
+2026-07-29/30. Message sent from a real cell phone to `+1 555-632-0979`, delivered
+by Meta to the application webhook via public tunnel.
 
-## O que entrou
+## What came in
 
 ```
 type=text  body="oi"  external_id=wamid.HBgMNTUzMTk4OTY2Mzk4…  status=delivered
 last_inbound_at = 2026-07-29 16:20:28+00
 ```
 
-O `last_inbound_at` é o item que fecha o épico: é dele que
-`lib/agent-engine/guardrails/messaging-window.ts` deriva a janela de 24h. Sem inbound,
-ele nunca se moveria no canal oficial e o gate da Fase 4 vetaria **para sempre** —
-o sistema só saberia falar por template, sem volta.
+The `last_inbound_at` is the item that closes the epic: it is his that
+`lib/agent-engine/guardrails/messaging-window.ts` derives the 24h window. Without inbound,
+he would never move on the official channel and the Phase 4 gate would veto it **forever** —
+the system would only know how to speak via template, with no return.
 
-## O nono dígito, provado com contraprova
+## The ninth digit, proven with counterproof
 
-O cenário que importa (contato gravado com 13 dígitos, `wa_id` chegando com 12) **não
-acontece sozinho** — a primeira medição não o exercitou porque não havia contato
-prévio, e eu quase reportei "não duplicou" como se fosse prova. Foi preciso construí-lo:
+The scenario that matters (contact recorded with 13 digits, `wa_id` arriving with 12) **does not
+happens alone** — the first measurement did not exercise it because there was no contact
+prior, and I almost reported "didn't duplicate" as if it were proof. It was necessary to build it:
 
 | | Resultado |
 |---|---|
-| COM `phoneLookupVariants` | **1 contato**, conversa `156fa752…`, formato gravado preservado |
-| SEM (sabotado para buscar só o número cru) | **2 contatos**, conversa `4fc3474a…` — **duplicou** |
+| WITH `phoneLookupVariants` | **1 contact**, conversation `156fa752…`, recorded format preserved |
+| WITHOUT (sabotaged to only search for the raw number) | **2 contacts**, conversation `4fc3474a…` — **duplicated** |
 
-Duas conversas para a mesma pessoa. É o defeito acontecendo em dado real, e é o que dá
-sentido ao módulo — sem a contraprova, "1 contato" não distingue conserto de sorte.
+Two conversations for the same person. It is the defect occurring in real data, and it is what gives
+sense to the module — without the countertest, "1 contact" does not distinguish repair from luck.
 
 ## Dois defeitos meus encontrados aqui
 
-**1. Falha silenciosa que eu escrevi.** A rota fazia `await ingestMetaInbound(...)` e
-**descartava o retorno**. O insert falhava por `channel_session_id` NOT NULL e a
-resposta era `{"received": 1}` — "chegou e falhou" indistinguível de "não chegou".
-Custou uma hora de diagnóstico no túnel e na Meta, que estavam certos.
+**1. Silent failure I wrote.** The route was `await ingestMetaInbound(...)` and
+**discarded the return value**. The insert failed because of `channel_session_id` NOT NULL and the
+answer was `{"received": 1}` — "arrived and failed" indistinguishable from "did not arrive."
+It cost an hour of diagnosis in the tunnel and Meta, who were right.
 
-Corrigido: a rota devolve `outcomes` no corpo e loga estruturado. O 2xx continua
-(senão a Meta re-entrega em backoff por horas), mas o silêncio acabou.
+Corrigido: the route returns `outcomes` in the body and logs structured. The 2xx continues
+(otherwise Meta re-delivery on backoff for hours), but the silence ended.
 
-**2. `wa_identity` é coluna GERADA.** Meu primeiro `update` do cenário falhou tentando
-escrevê-la; ela deriva de `phone_number`.
+**2. `wa_identity` is a GENERATED column.** My first `update` of the scenario failed trying
+write it down; it derives from `phone_number`.
 
 ## Reproduzir
 
-Túnel efêmero (`cloudflared tunnel --url http://localhost:3007`), subscription via
-`POST /{app-id}/subscriptions` apontando para
-`/api/v1/webhooks/meta/<webhook_path_token>`, e uma mensagem real. A subscription foi
-removida ao fim — callback morto faz a Meta re-tentar e pode sinalizar o app.
+Ephemeral Tunnel (`cloudflared tunnel --url http://localhost:3007`), subscription via
+`POST /{app-id}/subscriptions` pointing to
+`/api/v1/webhooks/meta/<webhook_path_token>`, and a real message. The subscription was
+removed at the end — dead callback causes Meta to retry and may flag the app.

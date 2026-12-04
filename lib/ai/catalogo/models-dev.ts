@@ -6,7 +6,7 @@ import type { LinhaDeCatalogo } from "./openrouter";
 
 export const FONTE_MODELS_DEV = "models.dev";
 
-const modelo = z.object({
+const model = z.object({
   id: z.string().regex(/^[a-zA-Z0-9._-]+$/),
   name: z.string().trim().min(1),
   description: z.string().optional(),
@@ -22,14 +22,14 @@ const modelo = z.object({
     })
     .optional(),
 });
-const provedor = z.object({ models: z.record(z.string(), modelo) });
-const catalogo = z.object({ openai: provedor, anthropic: provedor });
+const provider = z.object({ models: z.record(z.string(), model) });
+const catalog = z.object({ openai: provider, anthropic: provider });
 
-/** IDs do endpoint NATIVO, sem converter os aliases de um gateway em nomes do fabricante. */
-export function traduzirCatalogoNativo(resposta: unknown): LinhaDeCatalogo[] {
-  const validado = catalogo.parse(resposta);
-  return Object.entries(validado).flatMap(([provider, dados]) =>
-    Object.entries(dados.models).flatMap(([id, m]): LinhaDeCatalogo[] => {
+
+export function traduzirCatalogoNativo(response: unknown): LinhaDeCatalogo[] {
+  const validated = catalog.parse(response);
+  return Object.entries(validated).flatMap(([provider, data]) =>
+    Object.entries(data.models).flatMap(([id, m]): LinhaDeCatalogo[] => {
       if (id !== m.id) throw new Error("catalogo_nativo_id_divergente");
       if (
         m.status === "deprecated" ||
@@ -59,40 +59,37 @@ export function traduzirCatalogoNativo(resposta: unknown): LinhaDeCatalogo[] {
   );
 }
 
-/**
- * Catálogo público: https://github.com/anomalyco/models.dev#api.
- * Só acrescenta modelos.
- */
+
 export async function sincronizarModelosNativos(
   admin: ReturnType<typeof createAdminClient>,
-  buscar: () => Promise<unknown> = buscarCatalogoNativo,
+  searchFor: () => Promise<unknown> = fetchNativeCatalog,
 ) {
-  const linhas = traduzirCatalogoNativo(await buscar());
+  const rows = traduzirCatalogoNativo(await searchFor());
   if (
     !["openai", "anthropic"].every((provider) =>
-      linhas.some((linha) => linha.provider === provider),
+      rows.some((row) => row.provider === provider),
     )
   ) {
     throw new Error("catalogo_nativo_vazio");
   }
-  const agora = new Date().toISOString();
+  const now = new Date().toISOString();
   const { data, error } = await admin
     .from("ai_models")
     .upsert(
-      linhas.map((linha) => ({ ...linha, synced_at: agora })),
+      rows.map((row) => ({ ...row, synced_at: now })),
       { onConflict: "provider,model_id", ignoreDuplicates: true },
     )
     .select("provider,model_id");
   if (error) throw new Error(`catalogo_nativo_gravacao_falhou: ${error.message}`);
-  return { fonte: FONTE_MODELS_DEV, recebidos: linhas.length, gravados: data?.length ?? 0 };
+  return { fonte: FONTE_MODELS_DEV, recebidos: rows.length, gravados: data?.length ?? 0 };
 }
 
-async function buscarCatalogoNativo(): Promise<unknown> {
-  const resposta = await fetch("https://models.dev/api.json", {
+async function fetchNativeCatalog(): Promise<unknown> {
+  const response = await fetch("https://models.dev/api.json", {
     headers: { accept: "application/json" },
     cache: "no-store",
     signal: AbortSignal.timeout(20_000),
   });
-  if (!resposta.ok) throw new Error(`catalogo_nativo_status_${resposta.status}`);
-  return resposta.json();
+  if (!response.ok) throw new Error(`catalogo_nativo_status_${response.status}`);
+  return response.json();
 }

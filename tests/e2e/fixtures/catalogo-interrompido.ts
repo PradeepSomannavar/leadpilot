@@ -7,11 +7,11 @@ const HOST = "127.0.0.1";
 const PORT = 56331;
 
 function deferred(): { promise: Promise<void>; resolve: () => void } {
-  let resolve!: () => void;
+  let resolves!: () => void;
   const promise = new Promise<void>((done) => {
-    resolve = done;
+    resolves = done;
   });
-  return { promise, resolve };
+  return { promise, resolve: resolves };
 }
 
 export interface CatalogoInterrompido {
@@ -29,24 +29,24 @@ export interface CatalogoInterrompido {
 }
 
 export async function iniciarCatalogoInterrompido(
-  catalogo: CatalogoDeExtensoes,
+  catalog: CatalogoDeExtensoes,
 ): Promise<CatalogoInterrompido> {
-  if (catalogo.estaLigado()) {
+  if (catalog.estaLigado()) {
     throw new Error("Encerre o catálogo Python próprio antes de assumir a porta de ensaio.");
   }
-  if (catalogo.origem !== `http://${HOST}:${PORT}`) {
+  if (catalog.origem !== `http://${HOST}:${PORT}`) {
     throw new Error("A origem do catálogo controlado não corresponde à porta E2E reservada.");
   }
 
-  const downloadPausado = deferred();
-  const liberarPausa = deferred();
-  const socketInterrompido = deferred();
+  const downloadPaused = deferred();
+  const releasePause = deferred();
+  const socketInterrupted = deferred();
   const sockets = new Set<Socket>();
-  let pausaLiberada = false;
-  let respostaPausadaAberta = false;
-  let bytesPausadosEnviados = 0;
-  let downloadPausadoFinalizado = false;
-  let bytesInterrompidosEnviados = 0;
+  let pauseReleased = false;
+  let responsePausedOpen = false;
+  let bytesPausedSent = 0;
+  let downloadPausedFinalizado = false;
+  let bytesInterrompidosSent = 0;
   let socketsInterrompidos = 0;
 
   const server: Server = createServer((request, response) => {
@@ -55,12 +55,12 @@ export async function iniciarCatalogoInterrompido(
       return;
     }
 
-    const path = new URL(request.url ?? "/", catalogo.origem).pathname;
-    const pausedPath = `/packages/${catalogo.pacote.digest}.json`;
-    const interruptedPath = `/packages/${catalogo.pacoteAlterado.digestAdmitido}.json`;
+    const path = new URL(request.url ?? "/", catalog.origem).pathname;
+    const pausedPath = `/packages/${catalog.pacote.digest}.json`;
+    const interruptedPath = `/packages/${catalog.pacoteAlterado.digestAdmitido}.json`;
 
     if (path === pausedPath) {
-      const bytes = catalogo.pacote.bytes;
+      const bytes = catalog.pacote.bytes;
       const split = Math.max(1, Math.floor(bytes.byteLength / 2));
       response.writeHead(200, {
         "Content-Type": "application/json; charset=utf-8",
@@ -68,21 +68,21 @@ export async function iniciarCatalogoInterrompido(
         "Content-Encoding": "identity",
       });
       response.write(bytes.subarray(0, split));
-      bytesPausadosEnviados = split;
-      respostaPausadaAberta = true;
-      downloadPausado.resolve();
-      void liberarPausa.promise.then(() => {
+      bytesPausedSent = split;
+      responsePausedOpen = true;
+      downloadPaused.resolve();
+      void releasePause.promise.then(() => {
         if (!response.destroyed) {
           response.end(bytes.subarray(split));
-          downloadPausadoFinalizado = true;
+          downloadPausedFinalizado = true;
         }
-        respostaPausadaAberta = false;
+        responsePausedOpen = false;
       });
       return;
     }
 
     if (path === interruptedPath) {
-      const bytes = catalogo.pacoteAlterado.bytes;
+      const bytes = catalog.pacoteAlterado.bytes;
       const split = Math.max(1, Math.floor(bytes.byteLength / 2));
       response.writeHead(200, {
         "Content-Type": "application/json; charset=utf-8",
@@ -90,11 +90,11 @@ export async function iniciarCatalogoInterrompido(
         "Content-Encoding": "identity",
       });
       response.write(bytes.subarray(0, split));
-      bytesInterrompidosEnviados = split;
+      bytesInterrompidosSent = split;
       setImmediate(() => {
         socketsInterrompidos += 1;
         response.destroy();
-        socketInterrompido.resolve();
+        socketInterrupted.resolve();
       });
       return;
     }
@@ -108,7 +108,7 @@ export async function iniciarCatalogoInterrompido(
     socket.once("close", () => sockets.delete(socket));
   });
 
-  await new Promise<void>((resolve, reject) => {
+  await new Promise<void>((resolves, reject) => {
     const onError = (error: Error) => reject(error);
     server.once("error", onError);
     server.listen(PORT, HOST, () => {
@@ -118,34 +118,34 @@ export async function iniciarCatalogoInterrompido(
         reject(new Error("O receiver de recuperação abriu endereço inesperado."));
         return;
       }
-      resolve();
+      resolves();
     });
   });
 
   return {
-    esperarDownloadPausado: () => downloadPausado.promise,
-    downloadPausadoContinuaAberto: () => respostaPausadaAberta && !pausaLiberada,
+    esperarDownloadPausado: () => downloadPaused.promise,
+    downloadPausadoContinuaAberto: () => responsePausedOpen && !pauseReleased,
     liberarDownloadPausado() {
-      if (pausaLiberada) return;
-      pausaLiberada = true;
-      liberarPausa.resolve();
+      if (pauseReleased) return;
+      pauseReleased = true;
+      releasePause.resolve();
     },
-    esperarSocketInterrompido: () => socketInterrompido.promise,
+    esperarSocketInterrompido: () => socketInterrupted.promise,
     estatisticas: () => ({
-      bytesPausadosEnviados,
-      downloadPausadoFinalizado,
-      bytesInterrompidosEnviados,
+      bytesPausadosEnviados: bytesPausedSent,
+      downloadPausadoFinalizado: downloadPausedFinalizado,
+      bytesInterrompidosEnviados: bytesInterrompidosSent,
       socketsInterrompidos,
     }),
     async encerrar() {
-      if (!pausaLiberada) {
-        pausaLiberada = true;
-        liberarPausa.resolve();
+      if (!pauseReleased) {
+        pauseReleased = true;
+        releasePause.resolve();
       }
       for (const socket of sockets) socket.destroy();
       if (!server.listening) return;
-      await new Promise<void>((resolve, reject) => {
-        server.close((error) => (error ? reject(error) : resolve()));
+      await new Promise<void>((resolves, reject) => {
+        server.close((error) => (error ? reject(error) : resolves()));
       });
     },
   };

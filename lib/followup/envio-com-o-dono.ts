@@ -1,4 +1,4 @@
-/** A OPÇÃO POR FLUXO "enviar mesmo com a conversa atribuída a uma pessoa" (#3974). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type pg from "pg";
 
@@ -6,28 +6,25 @@ import { ehContatoInterno, sqlContatoInterno } from "@/lib/contacts/tags-interna
 import { tagsInternasDaOrg } from "@/lib/schemas/settings";
 import { instanteDoBanco } from "@/lib/tempo/agora";
 
-/** O que a régua da posse precisa saber do contato e das conversas dele. */
+
 export interface EstadoDoComando {
   /** `force_human`, `ai_opt_out`, `is_blocked` ou etiqueta de contato interno. A opção NÃO vence. */
   contatoVetado: boolean;
-  /** Existe conversa ABERTA do contato com uma pessoa como dona (`assigned_to_user_id`). */
+
   conversaComDono: boolean;
-  /** Existe conversa calada SEM dono (resposta pela tela, pausa manual). */
+
   conversaSilenciadaSemDono: boolean;
 }
 
-/**
- * A REGRA. `true` = o envio programado pode sair apesar de haver uma pessoa no
- * comando. `false` = vale o comportamento de sempre (cancela ou adia).
- */
-export function opcaoLiberaEnvio(opcao: boolean, estado: EstadoDoComando | null): boolean {
-  if (!opcao || estado === null) return false;
+
+export function opcaoLiberaEnvio(option: boolean, state: EstadoDoComando | null): boolean {
+  if (!option || state === null) return false;
   return (
-    !estado.contatoVetado && estado.conversaComDono && !estado.conversaSilenciadaSemDono
+    !state.contatoVetado && state.conversaComDono && !state.conversaSilenciadaSemDono
   );
 }
 
-/** A opção gravada no fluxo da inscrição (coluna `followup_flow_pointers.send_when_assigned`). */
+
 export async function lerOpcaoDaInscricao(
   pool: pg.Pool,
   p: { organizationId: string; enrollmentId: string | null | undefined },
@@ -44,7 +41,7 @@ export async function lerOpcaoDaInscricao(
   return rows[0]?.send_when_assigned === true;
 }
 
-/** O estado do comando pelo pool `pg` (turno do worker e checagem por ocupação do nó). */
+
 export async function lerEstadoDoComando(
   db: pg.Pool,
   p: { organizationId: string; contactId: string },
@@ -73,19 +70,16 @@ export async function lerEstadoDoComando(
      where c.organization_id = $1 and c.id = $2`,
     [p.organizationId, p.contactId],
   );
-  const linha = rows[0];
-  if (!linha) return null;
+  const row = rows[0];
+  if (!row) return null;
   return {
-    contatoVetado: linha.contato_vetado === true,
-    conversaComDono: linha.com_dono === true,
-    conversaSilenciadaSemDono: linha.outro_silenciado === true,
+    contatoVetado: row.contato_vetado === true,
+    conversaComDono: row.com_dono === true,
+    conversaSilenciadaSemDono: row.outro_silenciado === true,
   };
 }
 
-/**
- * A decisão completa pelo `pg`: lê a opção e, só quando ela está ligada, o
- * estado do comando.
- */
+
 export async function liberaEnvioComODono(
   pool: pg.Pool,
   p: { organizationId: string; contactId: string; enrollmentId: string | null | undefined },
@@ -94,49 +88,49 @@ export async function liberaEnvioComODono(
   return opcaoLiberaEnvio(true, await lerEstadoDoComando(pool, { ...p }));
 }
 
-/** A mesma opção, pelo `supabase-js` do atalho inline. */
+
 export async function lerOpcaoDaInscricaoViaSupabase(
   admin: Pick<SupabaseClient, "from">,
   p: { organizationId: string; enrollmentId: string | null | undefined },
 ): Promise<boolean> {
   if (!p.enrollmentId) return false;
-  const { data: inscricao, error } = await admin
+  const { data: enrollment, error } = await admin
     .from("followup_enrollments")
     .select("pointer_id")
     .eq("organization_id", p.organizationId)
     .eq("id", p.enrollmentId)
     .maybeSingle();
   if (error) throw new Error(`owned sending: reading the enrollment failed — ${error.message}`);
-  const pointerId = (inscricao as { pointer_id?: string | null } | null)?.pointer_id ?? null;
+  const pointerId = (enrollment as { pointer_id?: string | null } | null)?.pointer_id ?? null;
   if (!pointerId) return false;
 
-  const { data: fluxo, error: erroDoFluxo } = await admin
+  const { data: flow, error: errorOfFlow } = await admin
     .from("followup_flow_pointers")
     .select("send_when_assigned")
     .eq("organization_id", p.organizationId)
     .eq("id", pointerId)
     .maybeSingle();
-  if (erroDoFluxo) throw new Error(`owned sending: reading the flow failed — ${erroDoFluxo.message}`);
-  return (fluxo as { send_when_assigned?: boolean } | null)?.send_when_assigned === true;
+  if (errorOfFlow) throw new Error(`owned sending: reading the flow failed — ${errorOfFlow.message}`);
+  return (flow as { send_when_assigned?: boolean } | null)?.send_when_assigned === true;
 }
 
-/** O estado do comando pelo `supabase-js`. */
+
 export async function lerEstadoDoComandoViaSupabase(
   admin: Pick<SupabaseClient, "from">,
   p: { organizationId: string; contactId: string },
 ): Promise<EstadoDoComando | null> {
-  const { data: contato, error: erroDoContato } = await admin
+  const { data: contact, error: errorOfContact } = await admin
     .from("contacts")
     .select("force_human, ai_opt_out, is_blocked, tags, organizations:organization_id(settings)")
     .eq("organization_id", p.organizationId)
     .eq("id", p.contactId)
     .maybeSingle();
-  if (erroDoContato) {
-    throw new Error(`owned sending: reading the contact failed — ${erroDoContato.message}`);
+  if (errorOfContact) {
+    throw new Error(`owned sending: reading the contact failed — ${errorOfContact.message}`);
   }
-  if (!contato) return null;
+  if (!contact) return null;
 
-  const linha = contato as unknown as {
+  const rowLocal = contact as unknown as {
     force_human: boolean | null;
     ai_opt_out: boolean | null;
     is_blocked: boolean | null;
@@ -144,42 +138,42 @@ export async function lerEstadoDoComandoViaSupabase(
     organizations: { settings?: unknown } | null;
   };
 
-  const { data: conversas, error: erroDasConversas } = await admin
+  const { data: conversations, error: errorOfConversations } = await admin
     .from("conversations")
     .select("assigned_to_user_id, bot_silenced_until, status")
     .eq("organization_id", p.organizationId)
     .eq("contact_id", p.contactId);
-  if (erroDasConversas) {
-    throw new Error(`owned sending: reading the conversations failed — ${erroDasConversas.message}`);
+  if (errorOfConversations) {
+    throw new Error(`owned sending: reading the conversations failed — ${errorOfConversations.message}`);
   }
 
-  const agora = Date.now();
-  let conversaComDono = false;
-  let conversaSilenciadaSemDono = false;
-  for (const conversa of (conversas ?? []) as Array<{
+  const nowLocal = Date.now();
+  let conversationWithOwner = false;
+  let conversationMutedWithoutOwner = false;
+  for (const conversation of (conversations ?? []) as Array<{
     assigned_to_user_id: string | null;
     bot_silenced_until: string | null;
     status: string | null;
   }>) {
-    const encerrada = conversa.status === "closed" || conversa.status === "archived" || conversa.status === "resolved";
-    if (encerrada) continue;
-    if (conversa.assigned_to_user_id !== null) conversaComDono = true;
-    const ate = conversa.bot_silenced_until;
-    if (ate === null || conversa.assigned_to_user_id !== null) continue;
-    // O Postgres devolve `'infinity'` como string, e `instanteDoBanco` a lê como
-    // ilegível (`null`); por isso ela é conferida antes.
-    const fim = instanteDoBanco(ate);
-    if (ate === "infinity" || (fim !== null && new Date(fim).getTime() > agora)) conversaSilenciadaSemDono = true;
+    const closed = conversation.status === "closed" || conversation.status === "archived" || conversation.status === "resolved";
+    if (closed) continue;
+    if (conversation.assigned_to_user_id !== null) conversationWithOwner = true;
+    const until = conversation.bot_silenced_until;
+    if (until === null || conversation.assigned_to_user_id !== null) continue;
+
+
+    const end = instanteDoBanco(until);
+    if (until === "infinity" || (end !== null && new Date(end).getTime() > nowLocal)) conversationMutedWithoutOwner = true;
   }
 
   return {
     contatoVetado:
-      linha.force_human === true ||
-      linha.ai_opt_out === true ||
-      linha.is_blocked === true ||
-      ehContatoInterno(linha.tags, tagsInternasDaOrg(linha.organizations?.settings)),
-    conversaComDono,
-    conversaSilenciadaSemDono,
+      rowLocal.force_human === true ||
+      rowLocal.ai_opt_out === true ||
+      rowLocal.is_blocked === true ||
+      ehContatoInterno(rowLocal.tags, tagsInternasDaOrg(rowLocal.organizations?.settings)),
+    conversaComDono: conversationWithOwner,
+    conversaSilenciadaSemDono: conversationMutedWithoutOwner,
   };
 }
 

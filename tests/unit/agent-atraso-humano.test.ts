@@ -12,51 +12,51 @@ import {
 } from "@/lib/agent-engine/agent/atraso-humano";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
-/** Logger de teste — guarda as linhas em vez de escrever em stdout. */
-function logDeTeste(): Logger & { linhas: Array<{ nivel: string; msg: string }> } {
-  const linhas: Array<{ nivel: string; msg: string }> = [];
+
+function logOfTeste(): Logger & { linhas: Array<{ nivel: string; msg: string }> } {
+  const rows: Array<{ nivel: string; msg: string }> = [];
   return {
-    linhas,
-    info: (msg) => linhas.push({ nivel: "info", msg }),
-    warn: (msg) => linhas.push({ nivel: "warn", msg }),
-    error: (msg) => linhas.push({ nivel: "error", msg }),
+    linhas: rows,
+    info: (msg) => rows.push({ nivel: "info", msg }),
+    warn: (msg) => rows.push({ nivel: "warn", msg }),
+    error: (msg) => rows.push({ nivel: "error", msg }),
   };
 }
 
 describe("calcularAtrasoHumano", () => {
-  it("resposta de duas palavras espera o PISO, não uma eternidade", () => {
+  it("two-word answer waits for the FLOOR, not an eternity", () => {
     expect(calcularAtrasoHumano("Oi, tudo bem?")).toBe(ATRASO_MINIMO_MS);
   });
 
-  it("parágrafo longo é limitado pelo TETO", () => {
-    const paragrafo = "a".repeat(4000);
-    expect(calcularAtrasoHumano(paragrafo)).toBe(ATRASO_MAXIMO_MS);
+  it("long paragraph is limited by the CEILING", () => {
+    const paragraph = "a".repeat(4000);
+    expect(calcularAtrasoHumano(paragraph)).toBe(ATRASO_MAXIMO_MS);
   });
 
-  it("entre piso e teto, o atraso CRESCE com o tamanho do texto", () => {
-    const curta = calcularAtrasoHumano("Temos sim, o sítio está livre nessa data.");
-    const media = calcularAtrasoHumano(
+  it("between floor and ceiling, the delay GROWS with the size of the text", () => {
+    const short = calcularAtrasoHumano("Temos sim, o sítio está livre nessa data.");
+    const average = calcularAtrasoHumano(
       "Temos sim, o sítio está livre nessa data. O pacote de casamento inclui " +
         "a cerimônia no jardim, o salão climatizado e a suíte dos noivos.",
     );
-    expect(media).toBeGreaterThan(curta);
-    expect(media).toBeLessThanOrEqual(ATRASO_MAXIMO_MS);
+    expect(average).toBeGreaterThan(short);
+    expect(average).toBeLessThanOrEqual(ATRASO_MAXIMO_MS);
   });
 
-  it("o piso não fica abaixo do piso anti-ban de 1,2s", () => {
-    // Doutrina WAHA (CLAUDE.md): throttle 1 msg/1.2s. Um atraso "humano" menor
-    // que o piso do anti-ban seria decoração que não protege nada.
+  it("the floor does not go below the 1.2s anti-ban floor", () => {
+
+
     expect(ATRASO_MINIMO_MS).toBeGreaterThanOrEqual(1200);
     expect(calcularAtrasoHumano("")).toBeGreaterThanOrEqual(1200);
   });
 
-  it("devolve inteiro de milissegundos (é argumento de setTimeout)", () => {
+  it("returns an integer of milliseconds (it is an argument to setTimeout)", () => {
     expect(Number.isInteger(calcularAtrasoHumano("um texto de tamanho médio aqui"))).toBe(true);
   });
 });
 
 describe("esperarComoHumano", () => {
-  it("processamento longo já paga o alvo: não acrescenta sleep nem presença", async () => {
+  it("long processing already pays for the target: it does not add sleep or presence", async () => {
     const sleep = vi.fn();
     const sinalizarDigitando = vi.fn();
     expect(
@@ -65,70 +65,70 @@ describe("esperarComoHumano", () => {
         processamentoMs: 29_800,
         sleep,
         sinalizarDigitando,
-        log: logDeTeste(),
+        log: logOfTeste(),
       }),
     ).toBe(0);
     expect(sleep).not.toHaveBeenCalled();
     expect(sinalizarDigitando).not.toHaveBeenCalled();
   });
 
-  it("processamento rápido paga apenas o restante do alvo", async () => {
+  it("fast processing only pays the remainder of the target", async () => {
     const sleep = vi.fn();
     expect(
-      await esperarComoHumano({ texto: "Hi!", processamentoMs: 500, sleep, log: logDeTeste() }),
+      await esperarComoHumano({ texto: "Hi!", processamentoMs: 500, sleep, log: logOfTeste() }),
     ).toBe(700);
     expect(sleep).toHaveBeenCalledWith(700);
   });
 
   it.each([-100, NaN, Infinity])(
-    "tempo inválido %s não encurta o alvo",
-    async (processamentoMs) => {
+    "invalid time %s does not shorten the target",
+    async (processingMs) => {
       const sleep = vi.fn();
       expect(
-        await esperarComoHumano({ texto: "Hi!", processamentoMs, sleep, log: logDeTeste() }),
+        await esperarComoHumano({ texto: "Hi!", processamentoMs: processingMs, sleep, log: logOfTeste() }),
       ).toBe(1200);
     },
   );
 
-  it("sinaliza 'digitando' ANTES de esperar — a ordem é o produto", async () => {
-    const ordem: string[] = [];
+  it("signals 'typing' BEFORE waiting — the order is the product", async () => {
+    const order: string[] = [];
     const sinalizarDigitando = vi.fn(async () => {
-      ordem.push("digitando");
+      order.push("digitando");
     });
     const sleep = vi.fn(async () => {
-      ordem.push("espera");
+      order.push("espera");
     });
 
     await esperarComoHumano({
       texto: "Claro! Vou conferir a agenda do sítio para essa data.",
       sleep,
-      log: logDeTeste(),
+      log: logOfTeste(),
       sinalizarDigitando,
     });
 
-    // Esperar primeiro e só depois mostrar "digitando" entregaria os três
-    // segundos de silêncio que o dono do produto reclamou.
-    expect(ordem).toEqual(["digitando", "espera"]);
+
+
+    expect(order).toEqual(["digitando", "espera"]);
   });
 
-  it("espera exatamente o que a fórmula calculou", async () => {
-    const texto = "Claro! Vou conferir a agenda do sítio para essa data.";
+  it("expect exactly what the formula calculated", async () => {
+    const text = "Claro! Vou conferir a agenda do sítio para essa data.";
     const sleep = vi.fn(async () => undefined);
 
-    await esperarComoHumano({ texto, sleep, log: logDeTeste() });
+    await esperarComoHumano({ texto: text, sleep, log: logOfTeste() });
 
     expect(sleep).toHaveBeenCalledTimes(1);
-    expect(sleep).toHaveBeenCalledWith(calcularAtrasoHumano(texto));
+    expect(sleep).toHaveBeenCalledWith(calcularAtrasoHumano(text));
   });
 
-  it("presença que FALHA não derruba o envio nem encurta a espera", async () => {
-    const texto = "Claro! Vou conferir a agenda do sítio para essa data.";
+  it("presence that FAILS does not drop the shipment or shorten the wait", async () => {
+    const text = "Claro! Vou conferir a agenda do sítio para essa data.";
     const sleep = vi.fn(async () => undefined);
-    const log = logDeTeste();
+    const log = logOfTeste();
 
     await expect(
       esperarComoHumano({
-        texto,
+        texto: text,
         sleep,
         log,
         sinalizarDigitando: async () => {
@@ -137,40 +137,40 @@ describe("esperarComoHumano", () => {
       }),
     ).resolves.toBeDefined();
 
-    expect(sleep).toHaveBeenCalledWith(calcularAtrasoHumano(texto));
+    expect(sleep).toHaveBeenCalledWith(calcularAtrasoHumano(text));
     expect(log.linhas.some((l) => l.nivel === "warn")).toBe(true);
   });
 
-  it("canal que não sabe sinalizar presença apenas espera", async () => {
+  it("channel that doesn't know how to signal presence just waits", async () => {
     const sleep = vi.fn(async () => undefined);
-    await esperarComoHumano({ texto: "Bom dia!", sleep, log: logDeTeste() });
+    await esperarComoHumano({ texto: "Bom dia!", sleep, log: logOfTeste() });
     expect(sleep).toHaveBeenCalledTimes(1);
   });
 
-  it("devolve os ms esperados, para o log do turno poder afirmá-los", async () => {
-    const texto = "Uma resposta de tamanho médio para o cliente do sítio.";
-    const ms = await esperarComoHumano({ texto, sleep: async () => undefined, log: logDeTeste() });
-    expect(ms).toBe(calcularAtrasoHumano(texto));
+  it("returns the expected ms, so the shift log can confirm them", async () => {
+    const text = "Uma resposta de tamanho médio para o cliente do sítio.";
+    const ms = await esperarComoHumano({ texto: text, sleep: async () => undefined, log: logOfTeste() });
+    expect(ms).toBe(calcularAtrasoHumano(text));
   });
 });
 
-describe("acenderDigitando — presença no início do turno", () => {
-  it("chama o canal e NÃO espera a resposta dele", () => {
-    let resolver: () => void = () => {};
+describe("light upTyping — presence at the beginning of the shift", () => {
+  it("calls the channel and DOES NOT wait for their response", () => {
+    let resolves: () => void = () => {};
     const sinalizarDigitando = vi.fn(
       () => new Promise<void>((r) => {
-        resolver = r;
+        resolves = r;
       }),
     );
 
-    // Síncrono de propósito: o turno segue para o modelo sem pagar a ida à rede.
-    expect(acenderDigitando(sinalizarDigitando, logDeTeste())).toBeUndefined();
+
+    expect(acenderDigitando(sinalizarDigitando, logOfTeste())).toBeUndefined();
     expect(sinalizarDigitando).toHaveBeenCalledTimes(1);
-    resolver();
+    resolves();
   });
 
-  it("recusa do canal vira warn, nunca rejeição solta", async () => {
-    const log = logDeTeste();
+  it("channel refusal becomes a warn, never a loose rejection", async () => {
+    const log = logOfTeste();
     acenderDigitando(() => Promise.reject(new Error("waha_500")), log);
     await new Promise((r) => setTimeout(r, 0));
     expect(log.linhas).toEqual([
@@ -179,30 +179,30 @@ describe("acenderDigitando — presença no início do turno", () => {
   });
 });
 
-function relogioDeTeste() {
-  let agora = 0;
+function clockOfTeste() {
+  let now = 0;
   let tick: (() => void) | null = null;
-  let intervalo = 0;
+  let interval = 0;
   let cancelado = false;
   return {
     opts: {
-      agora: () => agora,
+      agora: () => now,
       setInterval: (fn: () => void, ms: number) => {
         tick = fn;
-        intervalo = ms;
+        interval = ms;
         return "handle";
       },
       clearInterval: () => {
         cancelado = true;
       },
     },
-    /** Avança `ms` e dispara o tick do intervalo, como o agendador faria. */
+
     avancar(ms: number) {
-      agora += ms;
+      now += ms;
       if (!cancelado) tick?.();
     },
     get intervalo() {
-      return intervalo;
+      return interval;
     },
     get cancelado() {
       return cancelado;
@@ -210,59 +210,59 @@ function relogioDeTeste() {
   };
 }
 
-describe("manterDigitando — o indicador não apaga no meio de um turno longo", () => {
-  it("acende na hora e renova a cada intervalo enquanto o turno trabalha", () => {
-    const relogio = relogioDeTeste();
+describe("keepTyping — indicator does not go out in the middle of a long shift", () => {
+  it("Lights up instantly and renews at each break while the shift works", () => {
+    const clock = clockOfTeste();
     const sinalizar = vi.fn(() => Promise.resolve());
-    manterDigitando(sinalizar, logDeTeste(), relogio.opts);
+    manterDigitando(sinalizar, logOfTeste(), clock.opts);
 
-    // Na hora: o cliente vê o indicador sem esperar o primeiro intervalo.
+
     expect(sinalizar).toHaveBeenCalledTimes(1);
-    expect(relogio.intervalo).toBe(DIGITANDO_RENOVAR_MS);
+    expect(clock.intervalo).toBe(DIGITANDO_RENOVAR_MS);
 
-    // Medido numa VPS: ~67s até a resposta. O WhatsApp apaga em ~25s sem sinal.
-    for (let i = 0; i < 6; i++) relogio.avancar(DIGITANDO_RENOVAR_MS);
+
+    for (let i = 0; i < 6; i++) clock.avancar(DIGITANDO_RENOVAR_MS);
     expect(sinalizar).toHaveBeenCalledTimes(7);
   });
 
-  it("o renovar fica dentro da janela em que o WhatsApp mantém o indicador", () => {
-    // ~25s é quanto o WhatsApp segura o "digitando…" sem novo sinal.
+  it("The renew is within the window where WhatsApp maintains the indicator", () => {
+
     expect(DIGITANDO_RENOVAR_MS).toBeLessThan(25_000);
   });
 
-  it("depois de `parar`, não sinaliza mais — a mensagem já saiu", () => {
-    const relogio = relogioDeTeste();
+  it("after `parar`, it no longer signals — the message has already gone out", () => {
+    const clock = clockOfTeste();
     const sinalizar = vi.fn(() => Promise.resolve());
-    const parar = manterDigitando(sinalizar, logDeTeste(), relogio.opts);
+    const stop = manterDigitando(sinalizar, logOfTeste(), clock.opts);
 
-    relogio.avancar(DIGITANDO_RENOVAR_MS);
-    parar();
-    parar(); // idempotente: o envio e o `finally` do turno param os dois
-    relogio.avancar(DIGITANDO_RENOVAR_MS);
+    clock.avancar(DIGITANDO_RENOVAR_MS);
+    stop();
+    stop();
+    clock.avancar(DIGITANDO_RENOVAR_MS);
 
     expect(sinalizar).toHaveBeenCalledTimes(2);
-    expect(relogio.cancelado).toBe(true);
+    expect(clock.cancelado).toBe(true);
   });
 
-  it("para sozinho no teto: turno travado não finge que alguém está escrevendo", () => {
-    const relogio = relogioDeTeste();
+  it("stops alone on the ceiling: locked shift does not pretend that someone is writing", () => {
+    const clock = clockOfTeste();
     const sinalizar = vi.fn(() => Promise.resolve());
-    manterDigitando(sinalizar, logDeTeste(), relogio.opts);
+    manterDigitando(sinalizar, logOfTeste(), clock.opts);
 
     const ticks = Math.ceil(DIGITANDO_TETO_MS / DIGITANDO_RENOVAR_MS) + 5;
-    for (let i = 0; i < ticks; i++) relogio.avancar(DIGITANDO_RENOVAR_MS);
+    for (let i = 0; i < ticks; i++) clock.avancar(DIGITANDO_RENOVAR_MS);
 
-    expect(relogio.cancelado).toBe(true);
-    // 1 na hora + os ticks antes de alcançar o teto.
+    expect(clock.cancelado).toBe(true);
+
     expect(sinalizar).toHaveBeenCalledTimes(DIGITANDO_TETO_MS / DIGITANDO_RENOVAR_MS);
   });
 
-  it("canal recusando a cada renovação vira UM warn, nunca rejeição solta", async () => {
-    const relogio = relogioDeTeste();
-    const log = logDeTeste();
-    manterDigitando(() => Promise.reject(new Error("waha_500")), log, relogio.opts);
-    relogio.avancar(DIGITANDO_RENOVAR_MS);
-    relogio.avancar(DIGITANDO_RENOVAR_MS);
+  it("channel refusing with each renewal becomes a warn, never loose rejection", async () => {
+    const clock = clockOfTeste();
+    const log = logOfTeste();
+    manterDigitando(() => Promise.reject(new Error("waha_500")), log, clock.opts);
+    clock.avancar(DIGITANDO_RENOVAR_MS);
+    clock.avancar(DIGITANDO_RENOVAR_MS);
     await new Promise((r) => setTimeout(r, 0));
 
     expect(log.linhas).toEqual([

@@ -1,4 +1,3 @@
-/** Carregador reutilizável de atendentes elegíveis (G5-02/G5-03 → G6-01/INB-12). */
 import type { Json } from "@/lib/database.types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -8,13 +7,6 @@ import { availabilityScheduleSchema } from "@/lib/schemas/routing";
 
 export type RoutingScope =
   | { kind: "conversation_channel"; channelSessionId: string }
-  /**
-   * A FILA da conversa (migration 9062). `channelSessionId` opcional porque a
-   * conversa pode não ter número (canal interno): quando tem, a política do
-   * número continua valendo e o resultado é a INTERSEÇÃO — fila ∧ responsáveis
-   * do número. Escopo novo, régua velha: nada aqui reimplementa carga, folga ou
-   * horário do atendente.
-   */
   | { kind: "sector"; sectorId: string; channelSessionId: string | null }
   | { kind: "organization_summary" };
 export class InvalidRoutingChannel extends Error {
@@ -24,10 +16,6 @@ export class InvalidRoutingSector extends Error {
   constructor() { super("routing_sector_invalid"); }
 }
 
-/**
- * A fila existe e está aberta agora? Janela vazia (`{}`) = 24/7 — janela existe
- * para RESTRINGIR, igual à jornada da pessoa.
- */
 export async function loadSectorWindow(
   supabase: SupabaseClient,
   organizationId: string,
@@ -45,7 +33,6 @@ export async function loadSectorWindow(
 }
 
 
-/** Elegíveis = disponíveis ∧ dentro do horário ∧ com folga (carga < capacidade). */
 export async function loadEligibleAttendants(
   supabase: SupabaseClient,
   organizationId: string,
@@ -53,7 +40,6 @@ export async function loadEligibleAttendants(
   scope: RoutingScope,
 ): Promise<RoutingCandidate[]> {
   let allowed: Set<string> | null = null;
-  // A política do NÚMERO vale nos dois escopos que sabem qual é o número.
   const channelSessionId =
     scope.kind === "conversation_channel"
       ? scope.channelSessionId
@@ -73,13 +59,10 @@ export async function loadEligibleAttendants(
         .select("user_id").eq("organization_id", organizationId).eq("policy_id", policy.id);
       if (error) throw new Error(error.message);
       allowed = new Set((responsibles ?? []).map((r: { user_id: string }) => r.user_id));
-      // Policy existente vazia é restrição explícita, não ausência de configuração.
       if (allowed.size === 0) return [];
     }
   }
 
-  // (migration 9062) FILA: existe ∧ está aberta ∧ só quem é membro recebe.
-  // A restrição do número, quando existe, continua valendo em cima:
   if (scope.kind === "sector") {
     const { data: sector, error: sectorError } = await supabase.from("attendant_sectors")
       .select("id, schedule").eq("organization_id", organizationId).eq("id", scope.sectorId).maybeSingle();
@@ -88,8 +71,6 @@ export async function loadEligibleAttendants(
     const sectorSchedule = availabilityScheduleSchema.parse(
       (sector as { schedule?: unknown }).schedule ?? {},
     );
-    // Fila fechada = ninguém elegível AGORA. O worker reenfileira (backoff),
-    // então a conversa espera a abertura em vez de ser entregue fora do horário.
     if (!isWithinSchedule(sectorSchedule, now)) return [];
     const { data: links, error: linksError } = await supabase.from("attendant_sector_members")
       .select("user_id").eq("organization_id", organizationId).eq("sector_id", scope.sectorId);
@@ -98,8 +79,6 @@ export async function loadEligibleAttendants(
     allowed = allowed === null
       ? members
       : new Set([...members].filter((id) => allowed!.has(id)));
-    // Fila sem ninguém capaz de atender por este número: vazio, e isso é fato a
-    // registrar — não silêncio (ver invariante da migration).
     if (allowed.size === 0) return [];
   }
 
@@ -118,7 +97,6 @@ export async function loadEligibleAttendants(
 
   const userIds = rows.map((r) => r.user_id);
 
-  // Carga atual: conversas abertas atribuídas, contadas por dono (1 query).
   const { data: openConvs, error: loadError } = await supabase
     .from("conversations")
     .select("assigned_to_user_id")
@@ -133,7 +111,6 @@ export async function loadEligibleAttendants(
     }
   }
 
-  // Última atribuição recebida (rodízio real, sem coluna de estado).
   let history = supabase
     .from("conversation_assignment_events")
     .select("to_user_id, created_at, conversations!inner(organization_id, channel_session_id)")
@@ -144,8 +121,6 @@ export async function loadEligibleAttendants(
     history = history.eq("conversations.organization_id", organizationId)
       .eq("conversations.channel_session_id", scope.channelSessionId);
   } else if (scope.kind === "sector") {
-    // Rodízio da FILA: "quem recebeu há mais tempo" dentro da própria fila — sem
-    // isso, uma pessoa que acabou de receber 5 conversas pelo outro setor …
     history = history.eq("conversations.organization_id", organizationId)
       .eq("conversations.sector_id", scope.sectorId);
   }

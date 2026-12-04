@@ -1,19 +1,15 @@
-/** O QUADRO DE TAREFAS — as colunas são as SITUAÇÕES, e nada some. */
 import { SITUACOES_DA_TAREFA, type SituacaoDaTarefa, type Tarefa } from "./tipos";
 
-/** A coluna de tudo o que não é uma situação conhecida. Não é valor de banco. */
 export const COLUNA_SEM_SITUACAO = "sem_situacao" as const;
 export type ColunaDoQuadro = SituacaoDaTarefa | typeof COLUNA_SEM_SITUACAO;
 
-/** O teto de carga do quadro — o mesmo número que a tela manda em `?limite=`. */
 export const LIMITE_DO_QUADRO = 200;
 
-const CONHECIDAS = new Set<string>(SITUACOES_DA_TAREFA);
+const KNOWN = new Set<string>(SITUACOES_DA_TAREFA);
 
-/** Em que coluna a tarefa cai. Desconhecido ou nulo vai para "Sem situação". */
-export function colunaDaTarefa(tarefa: Pick<Tarefa, "status">): ColunaDoQuadro {
-  const status = tarefa.status as string | null | undefined;
-  return status && CONHECIDAS.has(status) ? (status as SituacaoDaTarefa) : COLUNA_SEM_SITUACAO;
+export function colunaDaTarefa(task: Pick<Tarefa, "status">): ColunaDoQuadro {
+  const status = task.status as string | null | undefined;
+  return status && KNOWN.has(status) ? (status as SituacaoDaTarefa) : COLUNA_SEM_SITUACAO;
 }
 
 export interface ColunaDeTarefas<T> {
@@ -21,36 +17,31 @@ export interface ColunaDeTarefas<T> {
   tarefas: T[];
 }
 
-/**
- * Agrupa para o quadro preservando a ordem em que as tarefas chegaram (a rota
- * já entrega por prazo).
- */
 export function colunasDoQuadro<T extends Pick<Tarefa, "status">>(
-  tarefas: readonly T[],
+  tasks: readonly T[],
 ): Array<ColunaDeTarefas<T>> {
-  const porColuna = new Map<ColunaDoQuadro, T[]>();
-  for (const coluna of SITUACOES_DA_TAREFA) porColuna.set(coluna, []);
-  porColuna.set(COLUNA_SEM_SITUACAO, []);
+  const byColumn = new Map<ColunaDoQuadro, T[]>();
+  for (const column of SITUACOES_DA_TAREFA) byColumn.set(column, []);
+  byColumn.set(COLUNA_SEM_SITUACAO, []);
 
-  for (const tarefa of tarefas) {
-    porColuna.get(colunaDaTarefa(tarefa))!.push(tarefa);
+  for (const taskLocal of tasks) {
+    byColumn.get(colunaDaTarefa(taskLocal))!.push(taskLocal);
   }
 
-  const colunas: Array<ColunaDeTarefas<T>> = SITUACOES_DA_TAREFA.map((coluna) => ({
-    coluna,
-    tarefas: porColuna.get(coluna) ?? [],
+  const columns: Array<ColunaDeTarefas<T>> = SITUACOES_DA_TAREFA.map((columnLocal) => ({
+    coluna: columnLocal,
+    tarefas: byColumn.get(columnLocal) ?? [],
   }));
 
-  const semSituacao = porColuna.get(COLUNA_SEM_SITUACAO) ?? [];
-  if (semSituacao.length > 0) colunas.push({ coluna: COLUNA_SEM_SITUACAO, tarefas: semSituacao });
+  const withoutStatus = byColumn.get(COLUNA_SEM_SITUACAO) ?? [];
+  if (withoutStatus.length > 0) columns.push({ coluna: COLUNA_SEM_SITUACAO, tarefas: withoutStatus });
 
-  return colunas;
+  return columns;
 }
 
-/** A carga veio no teto? Então pode haver mais tarefa do que a tela mostra. */
 export function cargaAtingiuOLimite<T>(
-  tarefas: readonly T[],
-  limite: number = LIMITE_DO_QUADRO,
+  tasksLocal: readonly T[],
+  limit: number = LIMITE_DO_QUADRO,
 ): boolean {
-  return tarefas.length >= limite;
+  return tasksLocal.length >= limit;
 }

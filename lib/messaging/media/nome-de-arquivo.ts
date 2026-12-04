@@ -1,28 +1,25 @@
-/** Nome original de um anexo recebido, pronto para ser gravado e exibido (#2613). */
-const INVISIVEIS = /[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 
-/** A mesma classe, exportada para o envio (#4524) — a limpeza é UMA. */
-export const INVISIVEIS_DO_NOME = INVISIVEIS;
+const INVISIBLE = /[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+
+
+export const INVISIVEIS_DO_NOME = INVISIBLE;
 
 /** Teto em caracteres (code points) — o limite usual de nome de arquivo. */
 export const NOME_DE_ARQUIVO_MAX = 255;
 
-export function nomeDeArquivoLimpo(bruto: unknown): string | null {
-  if (typeof bruto !== "string") return null;
-  const nome = Array.from(bruto.replace(INVISIVEIS, "").trim())
+export function nomeDeArquivoLimpo(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const name = Array.from(raw.replace(INVISIBLE, "").trim())
     .slice(0, NOME_DE_ARQUIVO_MAX)
     .join("")
     .trim();
-  return nome ? nome : null;
+  return name ? name : null;
 }
 
-/** A chave de `messages.metadata` onde a ingestão guarda o nome (#2613). */
+
 export const CHAVE_DO_NOME_NA_METADATA = "media_filename" as const;
 
-/**
- * O nome original que a ingestão guardou em `metadata.media_filename`, lido por
- * VALOR — a mesma guarda de `nomeDeArquivoLimpo`, porque o JSONB é entrada de …
- */
+
 export function nomeOriginalDaMensagem(metadata: unknown): string | null {
   if (!metadata || typeof metadata !== "object") return null;
   return nomeDeArquivoLimpo(
@@ -30,7 +27,7 @@ export function nomeOriginalDaMensagem(metadata: unknown): string | null {
   );
 }
 
-/** O nome que um anexo ENVIADO leva para o WhatsApp (#4457). */
+
 export function nomeDoAnexoParaEnviar(
   original: unknown,
   storagePath: string,

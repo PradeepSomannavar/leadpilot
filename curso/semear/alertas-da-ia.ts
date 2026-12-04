@@ -1,28 +1,22 @@
-/**
- * Semente do módulo "Alertas" (Agente de IA › Ver tudo em IA › Alertas,
- * /app/ai/inbox):
- */
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 import { type Contexto, conversaId, ha, semErro } from "../semear-demonstracao";
 
-const avisoId = (n: number) => `f1d00001-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const noticeId = (n: number) => `f1d00001-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-type Aviso = {
+type Notice = {
   n: number;
   kind: string;
   severity: "info" | "warn" | "critical";
   title: string;
   body: string;
-  /** Conversa da base (`conversaId`); ausente = aviso da organização (orçamento). */
   conversa?: number;
   em: string;
   resolvidoEm?: string;
 };
 
-const AVISOS: Aviso[] = [
+const NOTICES: Notice[] = [
   {
     n: 1, kind: "message_send_stuck", severity: "critical", conversa: 6, em: ha(14),
-    // o título e o corpo que o cron recover-stuck-messages grava para UMA mensagem
     title: "Uma resposta não chegou ao cliente",
     body: "Ficou mais de 5 minutos aguardando envio e foi marcada como falha. Verifique se a conexão do WhatsApp está ativa. Nada foi reenviado automaticamente — reenviar sem saber a causa arrisca mandar a mesma mensagem duas vezes.",
   },
@@ -53,10 +47,9 @@ const AVISOS: Aviso[] = [
   },
 ];
 
-/** Limpeza chamada antes de QUALQUER aula: sem ela o sino de todas as telas contaria estes avisos. */
 export async function limpar(c: Contexto) {
   semErro(
-    await c.db.from("agent_inbox_items").delete().eq("organization_id", c.org).in("id", AVISOS.map((a) => avisoId(a.n))),
+    await c.db.from("agent_inbox_items").delete().eq("organization_id", c.org).in("id", NOTICES.map((a) => noticeId(a.n))),
     "limpar avisos da Central",
   );
 }
@@ -65,15 +58,14 @@ export async function semear(c: Contexto) {
   await limpar(c);
   semErro(
     await c.db.from("agent_inbox_items").insert(
-      AVISOS.map((a) => ({
-        id: avisoId(a.n),
+      NOTICES.map((a) => ({
+        id: noticeId(a.n),
         organization_id: c.org,
         kind: a.kind,
         severity: a.severity,
         title: demo(a.title),
         body: demo(a.body),
         ref_kind: a.conversa ? "conversation" : "ai_budget",
-        // o aviso de orçamento aponta para a própria organização, como `orcamento.ts` grava
         ref_id: a.conversa ? conversaId(a.conversa) : c.org,
         status: a.resolvidoEm ? "resolved" : "open",
         resolved_at: a.resolvidoEm ?? null,

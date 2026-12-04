@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-// A base vem de `env`; este mock é quem decide se a variável existe em cada
-// caso, para o `.env` de quem roda o teste não mandar no resultado.
+
+
 const envMock = vi.hoisted(() => ({ JEV_API_BASE_URL: "" as string | undefined }));
 vi.mock("@/lib/env", () => ({
   get env() {
@@ -11,19 +11,19 @@ vi.mock("@/lib/env", () => ({
 
 import { decidir, MODELO_DO_JEV, TETO_PADRAO_MS } from "@/lib/ai/decisao/cliente";
 
-const CHAVE = "tsk_teste";
-const PERGUNTAS = {
+const KEY = "tsk_teste";
+const QUESTIONS = {
   clima: { tipo: "score", instrucao: "Qual o clima?", criterios: ["péssimo", "neutro", "ótimo"] },
 } as const;
 
-function respostaHttp(status: number, corpo: unknown, cabecalhos: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(corpo), {
+function httpResponse(status: number, body: unknown, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json", ...cabecalhos },
+    headers: { "content-type": "application/json", ...headers },
   });
 }
 
-const CORPO_OK = {
+const VALID_BODY = {
   model: "jev-1.13.0",
   answers: {
     clima: {
@@ -37,11 +37,11 @@ const CORPO_OK = {
   usage: { input_tokens: 412, output_tokens: 0 },
 };
 
-describe("cliente do System One", () => {
-  it("monta a requisição no contrato do fornecedor", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(respostaHttp(200, CORPO_OK));
+describe("System One client", () => {
+  it("builds the request according to the vendor contract", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(httpResponse(200, VALID_BODY));
     await decidir(
-      { chave: CHAVE, estado: "cliente disse: adorei!", perguntas: PERGUNTAS },
+      { chave: KEY, estado: "cliente disse: adorei!", perguntas: QUESTIONS },
       { fetchImpl },
     );
 
@@ -49,10 +49,10 @@ describe("cliente do System One", () => {
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect(String(url)).toBe("https://api.typesafe.ai/v1/systemone");
     expect(init.method).toBe("POST");
-    expect(init.headers.Authorization).toBe(`Bearer ${CHAVE}`);
+    expect(init.headers.Authorization).toBe(`Bearer ${KEY}`);
     const body = JSON.parse(init.body as string) as Record<string, unknown>;
-    // A versão FIXADA, nunca o apelido móvel: o limiar de passagem para humano
-    // foi calibrado sobre ela, e o apelido anda sozinho.
+
+
     expect(body.model).toBe("jev-1.13.0");
     expect(MODELO_DO_JEV).toBe("jev-1.13.0");
     expect(body.state).toBe("cliente disse: adorei!");
@@ -61,28 +61,28 @@ describe("cliente do System One", () => {
     });
   });
 
-  it("devolve a resposta tipada, com o uso para a telemetria", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(respostaHttp(200, CORPO_OK));
-    const r = await decidir({ chave: CHAVE, estado: "x", perguntas: PERGUNTAS }, { fetchImpl });
+  it("returns the typed response with telemetry usage", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(httpResponse(200, VALID_BODY));
+    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
 
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    const clima = r.respostas.clima;
-    expect(clima?.tipo).toBe("score");
-    if (clima?.tipo !== "score") return;
-    expect(clima.score).toBe(1.4);
-    expect(clima.confianca).toBe(0.82);
+    const sentiment = r.respostas.clima;
+    expect(sentiment?.tipo).toBe("score");
+    if (sentiment?.tipo !== "score") return;
+    expect(sentiment.score).toBe(1.4);
+    expect(sentiment.confianca).toBe(0.82);
     expect(r.uso).toEqual({ tokensDeEntrada: 412, tokensDeSaida: 0 });
     expect(r.modelo, "a versão que DE FATO respondeu vai à telemetria").toBe("jev-1.13.0");
   });
 
   it.each([
-    // status, motivo, exigeAcao, defeitoNosso
+
     [401, "credencial_invalida", true, false],
     [403, "credencial_invalida", true, false],
     [402, "sem_credito", true, false],
-    // 4xx que o fornecedor não documenta conta como crédito: o contrato só diz
-    // que ele "pode recusar gerar", sem dizer com que status.
+
+
     [404, "sem_credito", true, false],
     [400, "contrato_invalido", true, true],
     [422, "contrato_invalido", true, true],
@@ -91,72 +91,72 @@ describe("cliente do System One", () => {
     [500, "provedor_indisponivel", false, false],
     [503, "provedor_indisponivel", false, false],
   ] as const)(
-    "HTTP %i não lança — motivo %s, exigeAcao %s, defeitoNosso %s",
-    async (status, motivo, exigeAcao, defeitoNosso) => {
-      const fetchImpl = vi.fn().mockResolvedValue(respostaHttp(status, { error: "x" }));
-      const r = await decidir({ chave: CHAVE, estado: "x", perguntas: PERGUNTAS }, { fetchImpl });
+    "HTTP %i does not throw — reason %s, requiresAction %s, ourFault %s",
+    async (status, reason, requiresAction, ourFault) => {
+      const fetchImpl = vi.fn().mockResolvedValue(httpResponse(status, { error: "x" }));
+      const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
       expect(r.ok).toBe(false);
       if (r.ok) return;
-      expect(r.motivo).toBe(motivo);
-      expect(r.exigeAcao).toBe(exigeAcao);
-      expect(r.defeitoNosso).toBe(defeitoNosso);
+      expect(r.motivo).toBe(reason);
+      expect(r.exigeAcao).toBe(requiresAction);
+      expect(r.defeitoNosso).toBe(ourFault);
       expect(r.status).toBe(status);
     },
   );
 
-  it("o 401 NÃO é defeito nosso: chave revogada é ação do operador", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(respostaHttp(401, {}));
-    const r = await decidir({ chave: CHAVE, estado: "x", perguntas: PERGUNTAS }, { fetchImpl });
+  it("401 is NOT our fault: a revoked key requires operator action", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(httpResponse(401, {}));
+    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok === false && r.defeitoNosso).toBe(false);
     expect(r.ok === false && r.exigeAcao).toBe(true);
   });
 
-  it("repassa o retry-after (segundos) para o disjuntor", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(respostaHttp(429, {}, { "retry-after": "30" }));
-    const r = await decidir({ chave: CHAVE, estado: "x", perguntas: PERGUNTAS }, { fetchImpl });
+  it("passes retry-after seconds to the circuit breaker", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(httpResponse(429, {}, { "retry-after": "30" }));
+    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok === false && r.retryAfterMs).toBe(30_000);
   });
 
-  it("repassa o retry-after em data HTTP", async () => {
-    const daqui = new Date(Date.now() + 60_000).toUTCString();
-    const fetchImpl = vi.fn().mockResolvedValue(respostaHttp(429, {}, { "retry-after": daqui }));
-    const r = await decidir({ chave: CHAVE, estado: "x", perguntas: PERGUNTAS }, { fetchImpl });
+  it("passes retry-after as an HTTP date", async () => {
+    const fromHere = new Date(Date.now() + 60_000).toUTCString();
+    const fetchImpl = vi.fn().mockResolvedValue(httpResponse(429, {}, { "retry-after": fromHere }));
+    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    // A data HTTP tem resolução de segundo: entre 58 e 60 s a partir de agora.
+
     expect(r.retryAfterMs).toBeGreaterThan(58_000);
     expect(r.retryAfterMs).toBeLessThanOrEqual(60_000);
   });
 
-  it("sem retry-after, não inventa espera", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(respostaHttp(429, {}));
-    const r = await decidir({ chave: CHAVE, estado: "x", perguntas: PERGUNTAS }, { fetchImpl });
+  it("without retry-after, invents no wait", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(httpResponse(429, {}));
+    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.retryAfterMs).toBeUndefined();
   });
 
-  it("fornecedor lento é cortado no teto padrão de 1,5 s", async () => {
+  it("cuts off a slow vendor at the default 1,5 s cap", async () => {
     expect(TETO_PADRAO_MS).toBe(1_500);
     vi.useFakeTimers();
     try {
-      // O dublê só responde quando o sinal aborta — um fetch que nunca volta.
+
       const fetchImpl = vi.fn(
         (_url: RequestInfo | URL, init?: RequestInit) =>
           new Promise<Response>((_resolve, reject) => {
             init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
           }),
       );
-      const promessa = decidir({ chave: CHAVE, estado: "x", perguntas: PERGUNTAS }, { fetchImpl });
+      const promise = decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
       await vi.advanceTimersByTimeAsync(1_499);
-      let terminou = false;
-      void promessa.then(() => {
-        terminou = true;
+      let finished = false;
+      void promise.then(() => {
+        finished = true;
       });
       await Promise.resolve();
-      expect(terminou, "não pode desistir antes do teto").toBe(false);
+      expect(finished, "não pode desistir antes do teto").toBe(false);
       await vi.advanceTimersByTimeAsync(1);
-      const r = await promessa;
+      const r = await promise;
       expect(r.ok).toBe(false);
       if (r.ok) return;
       expect(r.motivo).toBe("provedor_indisponivel");
@@ -166,71 +166,71 @@ describe("cliente do System One", () => {
     }
   });
 
-  it("a base da API vem da instalação (o dublê do e2e), e vazio vale o padrão", async () => {
+  it("the API base comes from the installation (e2e stub); empty means default", async () => {
     envMock.JEV_API_BASE_URL = "http://127.0.0.1:4010/";
     try {
-      const fetchImpl = vi.fn().mockResolvedValue(respostaHttp(200, CORPO_OK));
-      await decidir({ chave: CHAVE, estado: "x", perguntas: PERGUNTAS }, { fetchImpl });
+      const fetchImpl = vi.fn().mockResolvedValue(httpResponse(200, VALID_BODY));
+      await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
       expect(String(fetchImpl.mock.calls[0]![0])).toBe("http://127.0.0.1:4010/v1/systemone");
     } finally {
       envMock.JEV_API_BASE_URL = "";
     }
-    const fetchImpl = vi.fn().mockResolvedValue(respostaHttp(200, CORPO_OK));
-    await decidir({ chave: CHAVE, estado: "x", perguntas: PERGUNTAS }, { fetchImpl });
+    const fetchImpl = vi.fn().mockResolvedValue(httpResponse(200, VALID_BODY));
+    await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(String(fetchImpl.mock.calls[0]![0])).toBe("https://api.typesafe.ai/v1/systemone");
   });
 
-  it("falha de rede não lança", async () => {
+  it("network failure does not throw", async () => {
     const fetchImpl = vi.fn().mockRejectedValue(new Error("fetch failed"));
-    const r = await decidir({ chave: CHAVE, estado: "x", perguntas: PERGUNTAS }, { fetchImpl });
+    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.motivo).toBe("provedor_indisponivel");
   });
 
-  it("corpo fora do contrato não lança e não inventa resposta", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(respostaHttp(200, { answers: { clima: { type: "?" } } }));
-    const r = await decidir({ chave: CHAVE, estado: "x", perguntas: PERGUNTAS }, { fetchImpl });
+  it("an out-of-contract body does not throw or invent a response", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(httpResponse(200, { answers: { clima: { type: "?" } } }));
+    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.motivo).toBe("resposta_ilegivel");
   });
 
-  it("200 com página HTML (proxy) é resposta ilegível, não 'fora do ar'", async () => {
-    // "Fora do ar" diz "costuma se resolver sozinho"; um proxy que responde HTML
-    // não passa sozinho.
+  it("a 200 HTML proxy page is unreadable response, not downtime", async () => {
+
+
     const fetchImpl = vi.fn().mockResolvedValue(
       new Response("<html>bad gateway</html>", { status: 200, headers: { "content-type": "text/html" } }),
     );
-    const r = await decidir({ chave: CHAVE, estado: "x", perguntas: PERGUNTAS }, { fetchImpl });
+    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.motivo).toBe("resposta_ilegivel");
     expect(r.status).toBe(200);
   });
 
-  it("sem chave, nem sai da máquina", async () => {
+  it("without a key, never leaves the machine", async () => {
     const fetchImpl = vi.fn();
-    const r = await decidir({ chave: "", estado: "x", perguntas: PERGUNTAS }, { fetchImpl });
+    const r = await decidir({ chave: "", estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.motivo).toBe("sem_credencial");
     expect(fetchImpl, "sem credencial não se gasta requisição").not.toHaveBeenCalled();
   });
 
-  it("o 422 é defeito nosso; a sobrecarga do fornecedor não é", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(respostaHttp(422, { error: "malformed" }));
-    const r = await decidir({ chave: CHAVE, estado: "x", perguntas: PERGUNTAS }, { fetchImpl });
+  it("422 is our fault; vendor overload is not", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(httpResponse(422, { error: "malformed" }));
+    const r = await decidir({ chave: KEY, estado: "x", perguntas: QUESTIONS }, { fetchImpl });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.defeitoNosso, "422 sinaliza pergunta malformada nossa").toBe(true);
 
-    const indisponivel = await decidir(
-      { chave: CHAVE, estado: "x", perguntas: PERGUNTAS },
-      { fetchImpl: vi.fn().mockResolvedValue(respostaHttp(529, {})) },
+    const unavailable = await decidir(
+      { chave: KEY, estado: "x", perguntas: QUESTIONS },
+      { fetchImpl: vi.fn().mockResolvedValue(httpResponse(529, {})) },
     );
-    expect(indisponivel.ok).toBe(false);
-    if (indisponivel.ok) return;
-    expect(indisponivel.defeitoNosso).toBe(false);
+    expect(unavailable.ok).toBe(false);
+    if (unavailable.ok) return;
+    expect(unavailable.defeitoNosso).toBe(false);
   });
 });

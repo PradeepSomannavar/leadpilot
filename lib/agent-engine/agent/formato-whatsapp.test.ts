@@ -19,88 +19,88 @@ vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({
 }));
 
 describe("formatarParaWhatsApp", () => {
-  it("troca o \\n literal por salto de linha de verdade (caso medido)", () => {
+  it("replaces literal \\n with a real newline (measured case)", () => {
     expect(
       formatarParaWhatsApp("¡Claro, Ana Claudia! 😊 Tómate tu tiempo.\\n\\nCualquier duda, aquí estoy."),
     ).toBe("¡Claro, Ana Claudia! 😊 Tómate tu tiempo.\n\nCualquier duda, aquí estoy.");
   });
 
-  it("converte negrito de Markdown para o do WhatsApp", () => {
+  it("converts Markdown bold to WhatsApp bold", () => {
     expect(formatarParaWhatsApp("✨ **Endolifting de papada**: desde S/ 1,100")).toBe(
       "✨ *Endolifting de papada*: desde S/ 1,100",
     );
   });
 
-  it("título de Markdown vira negrito", () => {
+  it("Markdown headings become bold", () => {
     expect(formatarParaWhatsApp("## Nuestros servicios\nEndolifting")).toBe(
       "*Nuestros servicios*\nEndolifting",
     );
   });
 
-  it("não mexe no negrito que já está no formato do WhatsApp", () => {
+  it("leaves existing WhatsApp bold unchanged", () => {
     expect(formatarParaWhatsApp("El *endolifting* usa láser")).toBe("El *endolifting* usa láser");
   });
 
-  it("junta linhas em branco em excesso e apara as pontas", () => {
+  it("collapses excessive blank lines and trims ends", () => {
     expect(formatarParaWhatsApp("  Hola 😊 \n\n\n\n¿En qué te ayudo?  ")).toBe("Hola 😊\n\n¿En qué te ayudo?");
   });
 });
 
-describe("formatarParaWhatsApp — o que não é ênfase não muda", () => {
-  it("link com __ na query string sai intacto", () => {
+describe("formatarParaWhatsApp — non-emphasis text is unchanged", () => {
+  it("links with __ in query strings remain intact", () => {
     const link = "Pague aqui: https://loja.com/p?__hstc=123&__hssc=456";
     expect(formatarParaWhatsApp(link)).toBe(link);
   });
 
-  it("** e __ colados em palavra (senha, código) saem intactos", () => {
+  it("** and __ inside words (passwords, codes) remain intact", () => {
     expect(formatarParaWhatsApp("Código: ab**cd**ef")).toBe("Código: ab**cd**ef");
     expect(formatarParaWhatsApp("ref a__b__c")).toBe("ref a__b__c");
   });
 
-  it("caminho de link com __ sai intacto", () => {
+  it("link paths containing __ remain intact", () => {
     expect(formatarParaWhatsApp("Veja https://x.com/__init__")).toBe("Veja https://x.com/__init__");
     expect(formatarParaWhatsApp("https://x.com/__init__/docs")).toBe("https://x.com/__init__/docs");
     expect(formatarParaWhatsApp("o arquivo __init__.py")).toBe("o arquivo __init__.py");
   });
 
-  it("ênfase colada em pontuação ainda converte, e __x__ é negrito", () => {
+  it("emphasis next to punctuation still converts, and __x__ is bold", () => {
     expect(formatarParaWhatsApp("(**Oferta**), __hoje__!")).toBe("(*Oferta*), *hoje*!");
   });
 });
 
-describe("formatarParaWhatsApp — título com negrito dentro", () => {
-  // O título rodava DEPOIS do negrito e reembrulhava: `## **X**` → `**X**`.
-  it("não devolve os asteriscos duplos", () => {
+describe("formatarParaWhatsApp — headings containing bold", () => {
+
+  it("does not return double asterisks", () => {
     expect(formatarParaWhatsApp("## **Nuestros servicios**\nEndolifting")).toBe(
       "*Nuestros servicios*\nEndolifting",
     );
   });
 
-  it("negrito no meio do título não vira negrito aninhado", () => {
+  it("bold within a heading does not become nested bold", () => {
     expect(formatarParaWhatsApp("### Planos com **Básico**")).toBe("*Planos com Básico*");
     expect(formatarParaWhatsApp("## *Já no formato*")).toBe("*Já no formato*");
   });
 });
 
-describe("o send_message formata ANTES da cadeia de envio", () => {
-  // O teste puro acima fica verde se a chamada sumir do turno; este vigia a ligação.
-  // A posição importa: os gates (corpo vazio, guardrails, bolhas) têm de medir o que sai.
-  const fonte = readFileSync(join(__dirname, "inbound-turn.ts"), "utf8");
-  const execute = fonte.slice(fonte.indexOf("send_message: tool({"));
+describe("send_message formats BEFORE the send chain", () => {
 
-  it("formata o corpo do modelo antes do corpo vazio e do runBeforeSend", () => {
-    const formata = execute.indexOf("formatarParaWhatsApp(");
-    expect(formata).toBeGreaterThan(-1);
+
+  const source = readFileSync(join(__dirname, "inbound-turn.ts"), "utf8");
+  const execute = source.slice(source.indexOf("send_message: tool({"));
+
+  it("formats the model body before the empty-body check and runBeforeSend", () => {
+    const formats = execute.indexOf("formatarParaWhatsApp(");
+    expect(formats).toBeGreaterThan(-1);
     expect(execute.indexOf("if (semConteudoVisivel(body)) {")).toBeGreaterThan(-1);
-    expect(formata).toBeLessThan(execute.indexOf("if (semConteudoVisivel(body)) {"));
-    expect(formata).toBeLessThan(execute.indexOf("runBeforeSend("));
+    expect(formats).toBeLessThan(execute.indexOf("if (semConteudoVisivel(body)) {"));
+    expect(formats).toBeLessThan(execute.indexOf("runBeforeSend("));
   });
 });
 
-describe("a mensagem escrita pela IA na automação sai no mesmo formato", () => {
-  // `send_ai_message` e a prospecção mandam este texto ao cliente sem passar
-  // pelo `send_message`: sem a formatação aqui, `**x**` chegava na tela.
-  it("gerarAbordagemDeFormulario devolve o texto já formatado", async () => {
+describe("AI-written automation messages use the same format", () => {
+
+
+  it("gerarAbordagemDeFormulario returns already formatted text", async () => {
     const r = await gerarAbordagemDeFormulario({} as never, {} as never, {
       tenantId: "t",
       agentId: "a",

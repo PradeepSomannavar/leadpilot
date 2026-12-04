@@ -9,10 +9,10 @@ const APP: AppDoGoogleConfigurado = {
   clientSecret: "GOCSPX-segredo",
   redirectUri: "https://crm.exemplo/api/v1/agenda/google/callback",
 };
-const AGORA = new Date("2026-08-26T12:00:00.000Z");
+const NOW = new Date("2026-08-26T12:00:00.000Z");
 
-function respostaDoGoogle(corpo: unknown, status = 200): Response {
-  return { status, json: async () => corpo } as unknown as Response;
+function answerOfGoogle(body: unknown, status = 200): Response {
+  return { status, json: async () => body } as unknown as Response;
 }
 
 beforeEach(() => {
@@ -24,105 +24,105 @@ afterEach(() => {
 });
 
 describe("trocarCodigoPorToken", () => {
-  it("manda o MESMO redirect_uri do consentimento", async () => {
-    // O Google compara os dois byte a byte; divergir dá `redirect_uri_mismatch`,
-    // um erro que aponta para o Google e não para a divergência.
+  it("send the SAME redirect_uri as the consent", async () => {
+
+
     vi.mocked(fetch).mockResolvedValue(
-      respostaDoGoogle({ access_token: "ya29.x", expires_in: 3599, refresh_token: "1//r", token_type: "Bearer" }),
+      answerOfGoogle({ access_token: "ya29.x", expires_in: 3599, refresh_token: "1//r", token_type: "Bearer" }),
     );
-    const r = await trocarCodigoPorToken(APP, "o-codigo", { agora: AGORA });
+    const r = await trocarCodigoPorToken(APP, "o-codigo", { agora: NOW });
 
     expect(r.ok).toBe(true);
-    const corpo = new URLSearchParams(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
-    expect(corpo.get("redirect_uri")).toBe(APP.redirectUri);
-    expect(corpo.get("grant_type")).toBe("authorization_code");
-    expect(corpo.get("code")).toBe("o-codigo");
+    const body = new URLSearchParams(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
+    expect(body.get("redirect_uri")).toBe(APP.redirectUri);
+    expect(body.get("grant_type")).toBe("authorization_code");
+    expect(body.get("code")).toBe("o-codigo");
   });
 
-  it("transforma o `expires_in` relativo em instante absoluto", async () => {
+  it("transforms relative `expires_in` into absolute instant", async () => {
     vi.mocked(fetch).mockResolvedValue(
-      respostaDoGoogle({ access_token: "ya29.x", expires_in: 3599, token_type: "Bearer" }),
+      answerOfGoogle({ access_token: "ya29.x", expires_in: 3599, token_type: "Bearer" }),
     );
-    const r = await trocarCodigoPorToken(APP, "c", { agora: AGORA });
+    const r = await trocarCodigoPorToken(APP, "c", { agora: NOW });
     expect(r.ok && r.token.expira_em).toBe("2026-08-26T12:59:59.000Z");
   });
 
-  it("LÊ o corpo mesmo em HTTP 400 — é lá que mora o `invalid_grant`", async () => {
+  it("READS the body even on HTTP 400 — that's where `invalid_grant` lives", async () => {
     vi.mocked(fetch).mockResolvedValue(
-      respostaDoGoogle({ error: "invalid_grant", error_description: "Bad Request" }, 400),
+      answerOfGoogle({ error: "invalid_grant", error_description: "Bad Request" }, 400),
     );
-    const r = await trocarCodigoPorToken(APP, "c", { agora: AGORA });
+    const r = await trocarCodigoPorToken(APP, "c", { agora: NOW });
     expect(r).toMatchObject({ ok: false, motivo: "erro_do_google" });
     if (!r.ok) expect(r.detalhe).toContain("invalid_grant");
-    // O status viaja junto (#2393): é ele que faz a frase dizer HTTP 400.
+
     if (!r.ok) expect(r.status).toBe(400);
   });
 
-  it("rede caída não lança — vira recusa legível", async () => {
+  it("fallen net does not launch — becomes legible refusal", async () => {
     vi.mocked(fetch).mockRejectedValue(new Error("fetch failed"));
-    const r = await trocarCodigoPorToken(APP, "c", { agora: AGORA });
+    const r = await trocarCodigoPorToken(APP, "c", { agora: NOW });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.detalhe).toContain("no response from Google:");
-    // Sem resposta HTTP, o status é `null` — não inventa 0 nem 500.
+
     if (!r.ok) expect(r.status).toBeNull();
   });
 
-  it("corpo que não é JSON também não lança", async () => {
+  it("body that is not JSON also does not throw", async () => {
     vi.mocked(fetch).mockResolvedValue({
       status: 502,
       json: async () => {
         throw new Error("Unexpected token < in JSON");
       },
     } as unknown as Response);
-    const r = await trocarCodigoPorToken(APP, "c", { agora: AGORA });
+    const r = await trocarCodigoPorToken(APP, "c", { agora: NOW });
     expect(r).toMatchObject({ ok: false, motivo: "resposta_invalida" });
     if (!r.ok) expect(r.detalhe).toContain("502");
     if (!r.ok) expect(r.status).toBe(502);
   });
 
-  it("desiste depois de um prazo, em vez de pendurar a requisição", async () => {
-    vi.mocked(fetch).mockResolvedValue(respostaDoGoogle({ access_token: "ya29.x", expires_in: 60 }));
-    await trocarCodigoPorToken(APP, "c", { agora: AGORA });
+  it("withdraws after a deadline, rather than hanging the request", async () => {
+    vi.mocked(fetch).mockResolvedValue(answerOfGoogle({ access_token: "ya29.x", expires_in: 60 }));
+    await trocarCodigoPorToken(APP, "c", { agora: NOW });
     expect(vi.mocked(fetch).mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
   });
 });
 
 describe("renovarToken", () => {
-  it("usa grant_type de renovação e manda o refresh_token", async () => {
-    vi.mocked(fetch).mockResolvedValue(respostaDoGoogle({ access_token: "ya29.novo", expires_in: 3600 }));
-    await renovarToken(APP, "1//refresh-original", { agora: AGORA });
-    const corpo = new URLSearchParams(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
-    expect(corpo.get("grant_type")).toBe("refresh_token");
-    expect(corpo.get("refresh_token")).toBe("1//refresh-original");
-    // Renovação não manda redirect_uri: o Google recusa o parâmetro aqui.
-    expect(corpo.get("redirect_uri")).toBeNull();
+  it("uses renewal grant_type and sends the refresh_token", async () => {
+    vi.mocked(fetch).mockResolvedValue(answerOfGoogle({ access_token: "ya29.novo", expires_in: 3600 }));
+    await renovarToken(APP, "1//refresh-original", { agora: NOW });
+    const body = new URLSearchParams(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
+    expect(body.get("grant_type")).toBe("refresh_token");
+    expect(body.get("refresh_token")).toBe("1//refresh-original");
+
+    expect(body.get("redirect_uri")).toBeNull();
   });
 
-  it("NÃO funde e NÃO inventa refresh_token — devolve o que veio", async () => {
-    // Esta é a armadilha nº 1 de quem implementa isto do zero. A separação
-    // existe justamente para obrigar quem persiste a passar por `fundirTokens`.
-    vi.mocked(fetch).mockResolvedValue(respostaDoGoogle({ access_token: "ya29.novo", expires_in: 3600 }));
-    const r = await renovarToken(APP, "1//refresh-original", { agora: AGORA });
+  it("DOES NOT merge and DO NOT invent refresh_token — returns what it came for", async () => {
+
+
+    vi.mocked(fetch).mockResolvedValue(answerOfGoogle({ access_token: "ya29.novo", expires_in: 3600 }));
+    const r = await renovarToken(APP, "1//refresh-original", { agora: NOW });
     expect(r.ok && r.token.refresh_token).toBeNull();
 
-    // E o caminho certo de quem grava, provado ao lado do errado:
-    const antigo = {
+
+    const old = {
       access_token: "ya29.velho",
       refresh_token: "1//refresh-original",
       scope: ["https://www.googleapis.com/auth/calendar.events"],
       token_type: "Bearer",
       expira_em: "2026-08-26T12:30:00.000Z",
     };
-    expect(r.ok && fundirTokens(antigo, r.token).refresh_token).toBe("1//refresh-original");
+    expect(r.ok && fundirTokens(old, r.token).refresh_token).toBe("1//refresh-original");
   });
 
-  it("`invalid_grant` na renovação é o sinal de que a pessoa revogou", async () => {
-    vi.mocked(fetch).mockResolvedValue(respostaDoGoogle({ error: "invalid_grant" }, 400));
-    const r = await renovarToken(APP, "1//morto", { agora: AGORA });
+  it("`invalid_grant` on renewal is the sign that the person has revoked", async () => {
+    vi.mocked(fetch).mockResolvedValue(answerOfGoogle({ error: "invalid_grant" }, 400));
+    const r = await renovarToken(APP, "1//morto", { agora: NOW });
     expect(r).toMatchObject({ ok: false, motivo: "erro_do_google" });
   });
 
-  it("200 com o corpo cortado no meio (timeout/reset na LEITURA) não leva status — é rede, não recusa", async () => {
+  it("200 with the body cut in the middle (timeout/reset on READING) does not take status — it is network, does not refuse", async () => {
     vi.mocked(fetch).mockResolvedValue({
       ok: true,
       status: 200,
@@ -130,15 +130,15 @@ describe("renovarToken", () => {
         throw new TypeError("terminated");
       },
     } as unknown as Response);
-    const r = await renovarToken(APP, "1//refresh", { agora: AGORA });
+    const r = await renovarToken(APP, "1//refresh", { agora: NOW });
     expect(r).toMatchObject({ ok: false, motivo: "resposta_invalida", status: null });
-    // O texto ainda conta o que aconteceu, para quem investiga.
+
     if (!r.ok) expect(r.detalhe).toContain("HTTP 200");
   });
 
-  it("200 sem `access_token` também não leva status — o Google não recusou", async () => {
+  it("200 without `access_token` also doesn't get status — Google didn't refuse", async () => {
     vi.mocked(fetch).mockResolvedValue({ ok: true, status: 200, json: async () => ({}) } as unknown as Response);
-    const r = await renovarToken(APP, "1//refresh", { agora: AGORA });
+    const r = await renovarToken(APP, "1//refresh", { agora: NOW });
     expect(r).toMatchObject({ ok: false, motivo: "sem_access_token", status: null });
   });
 });

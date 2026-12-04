@@ -16,8 +16,8 @@ vi.mock("sonner", () => ({
 }));
 
 const MSG = "22222222-2222-4222-8222-222222222222";
-const DESTINO_A = "44444444-4444-4444-8444-444444444444";
-const DESTINO_B = "55555555-5555-4555-8555-555555555555";
+const DESTINATION = "44444444-4444-4444-8444-444444444444";
+const DESTINATION_B = "55555555-5555-4555-8555-555555555555";
 
 const qc = new QueryClient({
   defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -26,12 +26,12 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
 }
 
-/** A chave que a N-ésima chamada levou no `Idempotency-Key`. */
-function chaveDa(n: number): string {
+
+function keyOf(n: number): string {
   return (post.mock.calls[n]?.[2] as { idempotencyKey?: string } | undefined)?.idempotencyKey ?? "";
 }
 
-const vars = { id: MSG, conversationIdDestino: DESTINO_A };
+const vars = { id: MSG, conversationIdDestino: DESTINATION };
 
 beforeEach(() => {
   post.mockReset();
@@ -39,9 +39,9 @@ beforeEach(() => {
   toastError.mockReset();
 });
 
-describe("encaminhar: a chave de idempotência é estável POR INTENÇÃO", () => {
-  it("o segundo clique de um duplo clique não vira um segundo POST", async () => {
-    let responder!: (valor: unknown) => void;
+describe("forward: idempotence key is stable BY INTENT", () => {
+  it("the second click of a double click does not become a second POST", async () => {
+    let responder!: (value: unknown) => void;
     post.mockImplementation(() => new Promise((resolve) => (responder = resolve)));
 
     const { result } = renderHook(() => useEncaminharMensagem(), { wrapper });
@@ -52,16 +52,16 @@ describe("encaminhar: a chave de idempotência é estável POR INTENÇÃO", () =
       await Promise.resolve();
     });
 
-    // UM POST, e ele levou chave: é a mesma intenção (mensagem + destino).
+
     expect(post).toHaveBeenCalledTimes(1);
-    expect(chaveDa(0)).toBeTruthy();
+    expect(keyOf(0)).toBeTruthy();
 
     await act(async () => {
       responder({ data: { status: "sent" } });
     });
 
-    // A barreira é da intenção EM VOO, não um cadeado: concluído o primeiro, um
-    // encaminhamento deliberado (mesma mensagem, mesmo destino) sai de novo.
+
+
     post.mockResolvedValue({ data: { status: "sent" } });
     await act(async () => {
       result.current.mutate(vars);
@@ -69,7 +69,7 @@ describe("encaminhar: a chave de idempotência é estável POR INTENÇÃO", () =
     expect(post).toHaveBeenCalledTimes(2);
   });
 
-  it("repetir a MESMA intenção depois de uma falha reusa a chave (retentativa idempotente)", async () => {
+  it("repeating the SAME intent after a failure reuses the key (idempotent retry)", async () => {
     post.mockRejectedValueOnce(new Error("rede caiu"));
     const { result } = renderHook(() => useEncaminharMensagem(), { wrapper });
 
@@ -82,13 +82,13 @@ describe("encaminhar: a chave de idempotência é estável POR INTENÇÃO", () =
     });
 
     expect(post).toHaveBeenCalledTimes(2);
-    expect(chaveDa(0)).toBeTruthy();
-    // A primeira tentativa pode ter CHEGADO ao servidor: repetir com a mesma
-    // chave é o que faz o `comIdempotencia` da rota reconhecer a repetição.
-    expect(chaveDa(1)).toBe(chaveDa(0));
+    expect(keyOf(0)).toBeTruthy();
+
+
+    expect(keyOf(1)).toBe(keyOf(0));
   });
 
-  it("trocar o DESTINO depois de uma falha NÃO reusa a chave (seria conflito no servidor)", async () => {
+  it("changing the DESTINATION after a failure DOES NOT reuse the key (it would be a conflict on the server)", async () => {
     post.mockRejectedValueOnce(new Error("rede caiu"));
     const { result } = renderHook(() => useEncaminharMensagem(), { wrapper });
 
@@ -97,15 +97,15 @@ describe("encaminhar: a chave de idempotência é estável POR INTENÇÃO", () =
     });
     post.mockResolvedValueOnce({ data: { status: "sent" } });
     await act(async () => {
-      result.current.mutate({ id: MSG, conversationIdDestino: DESTINO_B });
+      result.current.mutate({ id: MSG, conversationIdDestino: DESTINATION_B });
     });
 
     expect(post).toHaveBeenCalledTimes(2);
-    expect(chaveDa(1)).not.toBe(""); 
-    expect(chaveDa(1)).not.toBe(chaveDa(0));
+    expect(keyOf(1)).not.toBe("");
+    expect(keyOf(1)).not.toBe(keyOf(0));
   });
 
-  it("diálogo fechado zera a intenção: a mesma dupla ganha chave nova", async () => {
+  it("closed dialogue nullifies the intention: the same pair gets a new key", async () => {
     post.mockResolvedValue({ data: { status: "sent" } });
     const { result } = renderHook(() => useEncaminharMensagem(), { wrapper });
 
@@ -120,12 +120,12 @@ describe("encaminhar: a chave de idempotência é estável POR INTENÇÃO", () =
     });
 
     expect(post).toHaveBeenCalledTimes(2);
-    expect(chaveDa(1)).not.toBe(chaveDa(0));
+    expect(keyOf(1)).not.toBe(keyOf(0));
   });
 });
 
-describe("encaminhar: o toast diz a verdade sobre o desfecho", () => {
-  it("envio FALHOU (201 com status failed): toast de erro com o motivo, sem toast verde", async () => {
+describe("forward: toast tells the truth about the outcome", () => {
+  it("sending FAILED (201 with status failed): error toast with reason, no green toast", async () => {
     post.mockResolvedValueOnce({
       data: { status: "failed", error_code: "waha_error", error_message: null },
     });
@@ -142,7 +142,7 @@ describe("encaminhar: o toast diz a verdade sobre o desfecho", () => {
     );
   });
 
-  it("a frase nossa do código vence o texto gravado, sem falar de automação", async () => {
+  it("our phrase from the code beats the recorded text, not to mention automation", async () => {
     post.mockResolvedValueOnce({
       data: {
         status: "failed", error_code: "channel_archived",
@@ -162,12 +162,12 @@ describe("encaminhar: o toast diz a verdade sobre o desfecho", () => {
     expect(toastError.mock.calls[0]![0]).not.toContain("automation");
   });
 
-  // O texto livre do TRANSPORTE pode trazer o endereço interno do serviço: com
-  // frase própria no código, vale a frase; sem ela, a genérica.
+
+
   it.each([
     ["waha_error", "Couldn't forward: We couldn't reach the WhatsApp service. Check that it's up and running."],
     ["codigo_sem_frase", "Couldn't forward: This message couldn't be sent."],
-  ])("o texto cru do canal não chega ao toast (%s)", async (error_code, esperado) => {
+  ])("the channel's raw text does not reach toast (%s)", async (error_code, expected) => {
     post.mockResolvedValueOnce({
       data: {
         status: "failed", error_code,
@@ -181,10 +181,10 @@ describe("encaminhar: o toast diz a verdade sobre o desfecho", () => {
     });
 
     expect(toastError).toHaveBeenCalledTimes(1);
-    expect(toastError.mock.calls[0]![0]).toBe(esperado);
+    expect(toastError.mock.calls[0]![0]).toBe(expected);
   });
 
-  it("envio ENTREGUE: toast de sucesso, sem toast de erro", async () => {
+  it("send DELIVERED: success toast, no error toast", async () => {
     post.mockResolvedValueOnce({ data: { status: "sent" } });
     const { result } = renderHook(() => useEncaminharMensagem(), { wrapper });
 

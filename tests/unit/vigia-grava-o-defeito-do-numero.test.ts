@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const SEGREDO = "segredo-do-vigia-do-defeito";
+const SECRET = "segredo-do-vigia-do-defeito";
 
 vi.mock("@/lib/env", () => ({
-  env: { INTERNAL_CRON_SECRET: SEGREDO, INTERNAL_SECRET: "" },
+  env: { INTERNAL_CRON_SECRET: SECRET, INTERNAL_SECRET: "" },
 }));
 
 vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
@@ -29,25 +29,25 @@ vi.mock("@/lib/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-let linhas: Array<Record<string, unknown>> = [];
+let rows: Array<Record<string, unknown>> = [];
 const updates: Array<{ tabela: string; patch: Record<string, unknown> }> = [];
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      const cadeia: Record<string, unknown> = {};
-      for (const m of ["select", "is", "eq"]) cadeia[m] = () => cadeia;
-      cadeia.update = (patch: Record<string, unknown>) => {
-        updates.push({ tabela, patch });
-        return cadeia;
+    from: (table: string) => {
+      const chain: Record<string, unknown> = {};
+      for (const m of ["select", "is", "eq"]) chain[m] = () => chain;
+      chain.update = (patch: Record<string, unknown>) => {
+        updates.push({ tabela: table, patch });
+        return chain;
       };
-      cadeia.limit = async () => ({ data: linhas, error: null });
-      cadeia.maybeSingle = async () => ({ data: tabela === "organizations" ? { locale: "es" } : null, error: null });
-      return cadeia;
+      chain.limit = async () => ({ data: rows, error: null });
+      chain.maybeSingle = async () => ({ data: table === "organizations" ? { locale: "es" } : null, error: null });
+      return chain;
     },
   }),
 }));
 
-function sessao(over: Record<string, unknown> = {}): Record<string, unknown> {
+function session(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: "sess-oficial",
     organization_id: "org-1",
@@ -65,38 +65,38 @@ function sessao(over: Record<string, unknown> = {}): Record<string, unknown> {
   };
 }
 
-function sonda(platformConnection: Record<string, unknown>) {
+function probe(platformConnection: Record<string, unknown>) {
   return vi.fn(async () =>
     new Response(JSON.stringify({ status: "healthy", messagingRestriction: null, platformConnection }), { status: 200 }),
   );
 }
 
-async function rodar() {
+async function run() {
   const { GET } = await import("@/app/api/v1/cron/channel-health/route");
-  const res = await GET({ headers: new Headers({ authorization: `Bearer ${SEGREDO}` }) } as never);
-  return res.status;
+  const response = await GET({ headers: new Headers({ authorization: `Bearer ${SECRET}` }) } as never);
+  return response.status;
 }
 
-const motivosGravados = () =>
+const reasonsRecorded = () =>
   updates.filter((u) => u.tabela === "channel_sessions" && "status_reason" in u.patch).map((u) => u.patch.status_reason);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  linhas = [];
+  rows = [];
   updates.length = 0;
 });
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("o vigia e o motivo do número de pé", () => {
-  it("⭐ a sonda diz que o número não recebe: o motivo vai ao banco, o status não muda, e o aviso sai no idioma da organização", async () => {
-    linhas = [sessao()];
-    vi.stubGlobal("fetch", sonda({ status: "connected", phoneStatus: "CONNECTED", metaError: null, inboundWebhookSubscribed: false }));
+describe("the watchman and the reason for the standing number", () => {
+  it("⭐ the probe says that the number is not received: the reason goes to the bank, the status does not change, and the warning comes out in the organization's language", async () => {
+    rows = [session()];
+    vi.stubGlobal("fetch", probe({ status: "connected", phoneStatus: "CONNECTED", metaError: null, inboundWebhookSubscribed: false }));
 
-    expect(await rodar()).toBe(200);
+    expect(await run()).toBe(200);
 
-    expect(motivosGravados()).toEqual(["numero_nao_recebe_mensagens"]);
+    expect(reasonsRecorded()).toEqual(["numero_nao_recebe_mensagens"]);
     expect(
       updates.some((u) => u.tabela === "channel_sessions" && "status" in u.patch),
       "o vigia mudou o status — barrar o envio é pior que o defeito",
@@ -107,34 +107,34 @@ describe("o vigia e o motivo do número de pé", () => {
     expect(args[5], "unsupported locale falls back to English").toBe("en");
   });
 
-  it("⭐ a sonda volta limpa: o motivo que o vigia gravou é limpo", async () => {
-    linhas = [sessao({ status_reason: "numero_nao_recebe_mensagens" })];
-    vi.stubGlobal("fetch", sonda({ status: "connected", phoneStatus: "CONNECTED", metaError: null, inboundWebhookSubscribed: true }));
+  it("⭐ the probe comes back clean: the motif that the watchman recorded is clean", async () => {
+    rows = [session({ status_reason: "numero_nao_recebe_mensagens" })];
+    vi.stubGlobal("fetch", probe({ status: "connected", phoneStatus: "CONNECTED", metaError: null, inboundWebhookSubscribed: true }));
 
-    await rodar();
+    await run();
 
-    expect(motivosGravados()).toEqual([null]);
+    expect(reasonsRecorded()).toEqual([null]);
   });
 
-  it("⭐ a sonda não informa o recebimento: o motivo fica, e a regra do aviso recebe o que está aberto", async () => {
-    linhas = [sessao({ status_reason: "numero_nao_recebe_mensagens" })];
-    vi.stubGlobal("fetch", sonda({ status: "connected", phoneStatus: "CONNECTED", metaError: null, inboundWebhookSubscribed: null }));
+  it("⭐ the probe does not report receipt: the reason remains, and the notice rule receives what is open", async () => {
+    rows = [session({ status_reason: "numero_nao_recebe_mensagens" })];
+    vi.stubGlobal("fetch", probe({ status: "connected", phoneStatus: "CONNECTED", metaError: null, inboundWebhookSubscribed: null }));
 
-    await rodar();
+    await run();
 
-    expect(motivosGravados()).toEqual([]);
+    expect(reasonsRecorded()).toEqual([]);
     const args = sincronizou.mock.calls[0]!;
     expect(args[1]).toMatchObject({ status_reason: "numero_nao_recebe_mensagens" });
     expect(args[2]).toMatchObject({ defeitosSemMedida: ["nao_recebe"] });
   });
 
-  it("controle: número inteiro sem motivo gravado — nenhuma escrita de motivo", async () => {
-    linhas = [sessao()];
-    vi.stubGlobal("fetch", sonda({ status: "connected", phoneStatus: "CONNECTED", metaError: null, inboundWebhookSubscribed: true }));
+  it("control: integer with no motif recorded — no motif written", async () => {
+    rows = [session()];
+    vi.stubGlobal("fetch", probe({ status: "connected", phoneStatus: "CONNECTED", metaError: null, inboundWebhookSubscribed: true }));
 
-    await rodar();
+    await run();
 
-    expect(motivosGravados()).toEqual([]);
+    expect(reasonsRecorded()).toEqual([]);
     expect(sincronizou.mock.calls[0]![5]).toBe("en");
   });
 });

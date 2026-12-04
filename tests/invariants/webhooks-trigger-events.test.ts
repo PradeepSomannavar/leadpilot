@@ -17,14 +17,14 @@ function sqlLiteral(v: unknown): string {
   if (typeof v === "number") return String(v);
   if (typeof v === "boolean") return v ? "true" : "false";
   if (Array.isArray(v)) return `ARRAY[${v.map((x) => sqlString(String(x))).join(",")}]::text[]`;
-  // jsonb (evidence, payload): sem isto o objeto viraria a string "[object Object]".
+
   if (typeof v === "object") return `${sqlString(JSON.stringify(v))}::jsonb`;
   return sqlString(String(v));
 }
 
 type QResult = { data: unknown; error: { message: string } | null };
 
-/** Double mínimo de um PostgrestQueryBuilder — só os métodos que os handlers usam. */
+
 class FakeQB {
   private mode: "select" | "update" = "select";
   private cols = "*";
@@ -43,10 +43,10 @@ class FakeQB {
     return this;
   }
 
-  async insert(data: Record<string, unknown>): Promise<QResult> {
+  async insert(date: Record<string, unknown>): Promise<QResult> {
     try {
-      const cols = Object.keys(data);
-      const vals = cols.map((c) => sqlLiteral(data[c]));
+      const cols = Object.keys(date);
+      const vals = cols.map((c) => sqlLiteral(date[c]));
       sql(`insert into public.${this.table} (${cols.join(", ")}) values (${vals.join(", ")});`);
       return { data: null, error: null };
     } catch (err) {
@@ -54,9 +54,9 @@ class FakeQB {
     }
   }
 
-  update(data: Record<string, unknown>): this {
+  update(date: Record<string, unknown>): this {
     this.mode = "update";
-    this.updateData = data;
+    this.updateData = date;
     return this;
   }
 
@@ -147,71 +147,71 @@ const ctx: HandlerCtx = {
   requestId: "test3-request-id",
 };
 
-const T3_STAGE_2 = "eeeeeeee-5555-4000-8000-000000000001";
-const T3_LEAD = "eeeeeeee-6666-4000-8000-000000000001";
-const T3_CONTACT = "eeeeeeee-3333-4000-8000-000000000001";
+const T_3_STAGE_2 = "eeeeeeee-5555-4000-8000-000000000001";
+const T_3_LEAD = "eeeeeeee-6666-4000-8000-000000000001";
+const T_3_CONTACT = "eeeeeeee-3333-4000-8000-000000000001";
 
 beforeAll(() => {
   seedGov();
   sql(`
     insert into public.crm_stages (id, organization_id, pipeline_id, name, slug, position)
-      values ('${T3_STAGE_2}', '${GOV_ORG}', '${GOV_PIPELINE}', 'T3 Stage 2', 't3-stage-2', 2000)
+      values ('${T_3_STAGE_2}', '${GOV_ORG}', '${GOV_PIPELINE}', 'T3 Stage 2', 't3-stage-2', 2000)
       on conflict do nothing;
     insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, title)
-      values ('${T3_LEAD}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', 'Task 3 invariant lead')
+      values ('${T_3_LEAD}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', 'Task 3 invariant lead')
       on conflict do nothing;
     insert into public.contacts (id, organization_id, display_name)
-      values ('${T3_CONTACT}', '${GOV_ORG}', 'Task 3 invariant contact')
+      values ('${T_3_CONTACT}', '${GOV_ORG}', 'Task 3 invariant contact')
       on conflict do nothing;
   `);
 });
 
-describe("webhooks trigger events — emissões faltantes (Task 3)", () => {
-  it("moveLeadHandler emite lead.stage_changed com pipeline_id/from_stage_id/to_stage_id", async () => {
-    await moveLeadHandler(fakeAdminClient(), ctx, T3_LEAD, {
-      to_stage_id: T3_STAGE_2,
+describe("webhooks trigger events — missing emissions (Task 3)", () => {
+  it("moveLeadHandler issues lead.stage_changed with pipeline_id/from_stage_id/to_stage_id", async () => {
+    await moveLeadHandler(fakeAdminClient(), ctx, T_3_LEAD, {
+      to_stage_id: T_3_STAGE_2,
       position_in_stage: 3000,
     });
 
-    const rows = eventRows("lead.stage_changed", "crm_lead", T3_LEAD);
+    const rows = eventRows("lead.stage_changed", "crm_lead", T_3_LEAD);
     expect(rows.length).toBe(1);
     expect(rows[0]!.payload.pipeline_id).toBe(GOV_PIPELINE);
     expect(rows[0]!.payload.from_stage_id).toBe(GOV_STAGE);
-    expect(rows[0]!.payload.to_stage_id).toBe(T3_STAGE_2);
+    expect(rows[0]!.payload.to_stage_id).toBe(T_3_STAGE_2);
 
-    const atividade = JSON.parse(
+    const activity = JSON.parse(
       sql(
         `select coalesce(json_agg(t), '[]') from (
            select organization_id, actor_kind, reason, source_module
              from public.crm_lead_activities
-            where lead_id = ${sqlString(T3_LEAD)} and type = 'stage_changed'
+            where lead_id = ${sqlString(T_3_LEAD)} and type = 'stage_changed'
          ) t;`,
       ) || "[]",
     ) as Array<Record<string, unknown>>;
-    expect(atividade.length).toBe(1);
-    expect(atividade[0]!.organization_id).toBe(GOV_ORG);
-    expect(atividade[0]!.actor_kind).toBe("user");
-    expect(atividade[0]!.source_module).toBe("crm");
-    expect(String(atividade[0]!.reason)).toMatch(/^Movido de .+ para .+$/);
+    expect(activity.length).toBe(1);
+    expect(activity[0]!.organization_id).toBe(GOV_ORG);
+    expect(activity[0]!.actor_kind).toBe("user");
+    expect(activity[0]!.source_module).toBe("crm");
+    expect(String(activity[0]!.reason)).toMatch(/^Movido de .+ para .+$/);
   });
 
-  it("updateLeadHandler emite lead.tag_added só quando há tag NOVA", async () => {
-    await updateLeadHandler(fakeAdminClient(), ctx, T3_LEAD, { tags: ["vip"] });
+  it("updateLeadHandler emits lead.tag_added only when there is NEW tag", async () => {
+    await updateLeadHandler(fakeAdminClient(), ctx, T_3_LEAD, { tags: ["vip"] });
 
-    const rows = eventRows("lead.tag_added", "crm_lead", T3_LEAD);
+    const rows = eventRows("lead.tag_added", "crm_lead", T_3_LEAD);
     expect(rows.length).toBe(1);
     expect(rows[0]!.payload.added_tags).toEqual(["vip"]);
     expect(rows[0]!.payload.tags).toEqual(["vip"]);
 
-    // Reenvia a MESMA tag — nenhuma tag nova, nenhuma linha nova.
-    await updateLeadHandler(fakeAdminClient(), ctx, T3_LEAD, { tags: ["vip"] });
-    expect(eventRows("lead.tag_added", "crm_lead", T3_LEAD).length).toBe(1);
+
+    await updateLeadHandler(fakeAdminClient(), ctx, T_3_LEAD, { tags: ["vip"] });
+    expect(eventRows("lead.tag_added", "crm_lead", T_3_LEAD).length).toBe(1);
   });
 
-  it("patchContactHandler emite contact.tag_added quando há tag NOVA", async () => {
-    await patchContactHandler(fakeAdminClient(), ctx, T3_CONTACT, { tags: ["cliente"] });
+  it("patchContactHandler emits contact.tag_added when there is NEW tag", async () => {
+    await patchContactHandler(fakeAdminClient(), ctx, T_3_CONTACT, { tags: ["cliente"] });
 
-    const rows = eventRows("contact.tag_added", "contact", T3_CONTACT);
+    const rows = eventRows("contact.tag_added", "contact", T_3_CONTACT);
     expect(rows.length).toBe(1);
     expect(rows[0]!.payload.added_tags).toEqual(["cliente"]);
     expect(rows[0]!.payload.tags).toEqual(["cliente"]);

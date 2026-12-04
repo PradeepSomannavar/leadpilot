@@ -1,4 +1,4 @@
-import { criarOrigemDeFollowup } from "./followup-service-origin";
+import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import pg from "pg";
 
@@ -32,7 +32,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-// ---- pg-backed ReactivityAdminClient (test-only; prod usa createSupabaseReactivityClient) ----
+
 
 function reactivityDb(): ReactivityAdminClient {
   return {
@@ -85,8 +85,8 @@ function reactivityDb(): ReactivityAdminClient {
         ...values,
       ]);
     },
-    // Migration 0143: quem acorda um enrollment grava o relógio do BANCO,
-    // porque o claim compara com now() e o processo fica à frente.
+
+
     async agoraNoBanco() {
       const { rows } = await pool.query<{ agora: string }>(`select public.fn_agora() as agora`);
       return rows[0]!.agora;
@@ -94,7 +94,7 @@ function reactivityDb(): ReactivityAdminClient {
   };
 }
 
-// ---- pg-backed AdminClient (engine) — mesmo adapter usado em followup-engine.test.ts ----
+
 
 function toIso(v: unknown): string | null {
   if (v === null || v === undefined) return null;
@@ -194,7 +194,7 @@ function engineDb(): AdminClient {
   };
 }
 
-// ---- seed helpers ----
+
 
 let orgSeq = 0;
 function nextOrgId(): string {
@@ -265,7 +265,7 @@ async function seedEnrollment(params: {
   currentNodeId: string;
   status?: string;
   stepsTaken?: number;
-  /** ISO timestamp, or omit for "due 1h from now" (default), or pass null explicitly (paused_handoff). */
+
   nextEvalAt?: string | null;
 }): Promise<string> {
   const status = params.status ?? "active";
@@ -275,7 +275,7 @@ async function seedEnrollment(params: {
       : status === "paused_handoff"
         ? null
         : new Date(Date.now() + 3_600_000).toISOString();
-  const boundary = await criarOrigemDeFollowup(pool, params.org, params.contactId);
+  const boundary = await createOrigemDeFollowup(pool, params.org, params.contactId);
   const { rows } = await pool.query<{ id: string }>(
     `insert into followup_enrollments
        (organization_id, pointer_id, version_id, contact_id, current_node_id, status, next_eval_at, steps_taken, conversation_id, service_boundary)
@@ -311,7 +311,7 @@ function eventRow(overrides: Partial<EventRow> & Pick<EventRow, "event_type" | "
   };
 }
 
-// ---- graphs ----
+
 
 const CLASSIFY_GRAPH: FlowGraph = {
   nodes: [
@@ -348,10 +348,10 @@ beforeEach(async () => {
   await isolarFixtureDeFollowup(pool);
 });
 
-// ---- 1. STOP cancela tudo ----
+
 
 describe("applyReactivityEvent — STOP/opt-out (message.received + is_blocked)", () => {
-  it("cancela o enrollment VIVO do contato (outcome='opted_out') e ignora os já terminais", async () => {
+  it("cancels the contact's VIVO enrollment (outcome='opted_out') and ignores the already terminal ones", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org, { isBlocked: true });
@@ -370,10 +370,10 @@ describe("applyReactivityEvent — STOP/opt-out (message.received + is_blocked)"
     expect(afterLive.next_eval_at).toBeNull();
 
     const afterDone = await getEnrollment(done);
-    expect(afterDone.status).toBe("completed"); // terminal intocado pelo STOP
+    expect(afterDone.status).toBe("completed");
   });
 
-  it("controle positivo: a fixture consegue mesmo criar um enrollment paused_manual", async () => {
+  it("positive control: the fixture can even create a paused_manual enrollment", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -392,7 +392,7 @@ describe("applyReactivityEvent — STOP/opt-out (message.received + is_blocked)"
     expect(row.status).toBe("paused_manual");
   });
 
-  it("controle positivo: aplicar o evento de STOP com enrollment pausado não estoura", async () => {
+  it("positive control: applying the STOP event with a paused enrollment does not overflow", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org, { isBlocked: true });
@@ -409,10 +409,10 @@ describe("applyReactivityEvent — STOP/opt-out (message.received + is_blocked)"
 
     const row = eventRow({ organization_id: org, event_type: "message.received", payload: { contact_id: contactId } });
     const summary = await applyReactivityEvent(reactivityDb(), () => new Date(), row);
-    expect(summary.matched).toBe(true); // completou; o QUANTO é o caso abaixo
+    expect(summary.matched).toBe(true);
   });
 
-  it("STOP alcança também o enrollment PAUSADO MANUALMENTE — opt-out não abre exceção de estado", async () => {
+  it("STOP also reaches MANUALLY PAUSED enrollment — opt-out does not open status exception", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org, { isBlocked: true });
@@ -440,7 +440,7 @@ describe("applyReactivityEvent — STOP/opt-out (message.received + is_blocked)"
     expect(events.filter((e) => e.event_type === "reactivity_opted_out")).toHaveLength(1);
   });
 
-  it("mensagem comum NÃO toca a pausa manual — só o opt-out a alcança", async () => {
+  it("common message DOES NOT touch manual pause — only opt-out reaches it", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -465,7 +465,7 @@ describe("applyReactivityEvent — STOP/opt-out (message.received + is_blocked)"
     expect((await getEvents(id)).filter((e) => e.event_type.startsWith("reactivity_"))).toEqual([]);
   });
 
-  it("handoff aberto NÃO toma a pausa manual — ela não vira paused_handoff", async () => {
+  it("open handoff does NOT take manual pause — it does not become paused_handoff", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -491,7 +491,7 @@ describe("applyReactivityEvent — STOP/opt-out (message.received + is_blocked)"
     expect((await getEnrollment(id)).status).toBe("paused_manual");
   });
 
-  it("re-drenar o MESMO event_log row é idempotente — sem efeito duplicado", async () => {
+  it("re-draining the SAME event_log row is idempotent — no duplicate effect", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org, { isBlocked: true });
@@ -503,23 +503,23 @@ describe("applyReactivityEvent — STOP/opt-out (message.received + is_blocked)"
     const s1 = await applyReactivityEvent(db, () => new Date(), row);
     const s2 = await applyReactivityEvent(db, () => new Date(), row);
     expect(s1.reacted).toBe(1);
-    expect(s2.reacted).toBe(0); // já cancelado — status não bate mais em LIVE_STATUSES
+    expect(s2.reacted).toBe(0);
 
     const events = await getEvents(e1);
     expect(events.filter((e) => e.event_type === "reactivity_opted_out")).toHaveLength(1);
   });
 });
 
-// ---- 2. inbound acorda waiting_reply (sem cancel_on_reply) — a corrida classify-lento ----
 
-describe("applyReactivityEvent — inbound wake (waiting_reply, sem cancel_on_reply)", () => {
-  it("marca next_eval_at=now + wake marker; o TICK do engine classifica em vez de rotear no_reply", async () => {
+
+describe("applyReactivityEvent — inbound wake (waiting_reply, without cancel_on_reply)", () => {
+  it("mark next_eval_at=now + wake marker; engine TICK sorts instead of routing no_reply", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
     const { pointerId, versionId } = await seedFlow(org, CLASSIFY_GRAPH);
 
-    // 1º tick: entra no ai_classify, enfileira o classify (status vira waiting_reply).
+
     const jobs: FollowupJobRequest[] = [];
     const eDb = engineDb();
     const tickDeps: TickDeps = { db: eDb, clock: relogioAncoradoNoBanco(), enqueueJob: async (j) => void jobs.push(j) };
@@ -529,7 +529,7 @@ describe("applyReactivityEvent — inbound wake (waiting_reply, sem cancel_on_re
       versionId,
       contactId,
       currentNodeId: "ac1",
-      nextEvalAt: new Date(Date.now() - 1_000).toISOString(), // due agora — o 1º tick reclama
+      nextEvalAt: new Date(Date.now() - 1_000).toISOString(),
     });
 
     const tick1 = await runFollowupTick(tickDeps, { limit: 5 });
@@ -548,25 +548,25 @@ describe("applyReactivityEvent — inbound wake (waiting_reply, sem cancel_on_re
 
     const afterWake = await getEnrollment(enrollmentId);
     expect(new Date(afterWake.next_eval_at as string).getTime()).toBeLessThanOrEqual(Date.now() + 2_000);
-    expect(afterWake.status).toBe("waiting_reply"); // reactivity não muda status, só acorda
+    expect(afterWake.status).toBe("waiting_reply");
 
     await pool.query(`update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1`, [
       enrollmentId,
     ]);
 
     const tick2 = await runFollowupTick(tickDeps, { limit: 5 });
-    expect(tick2.scheduled).toBe(1); // reenfileirou, NÃO avançou pra no-reply-node
+    expect(tick2.scheduled).toBe(1);
     expect(jobs).toHaveLength(2);
 
     const afterTick2 = await getEnrollment(enrollmentId);
-    expect(afterTick2.current_node_id).toBe("ac1"); // continua no MESMO nó — não foi pro no-reply-node
+    expect(afterTick2.current_node_id).toBe("ac1");
     expect(afterTick2.status).toBe("waiting_reply");
 
     const events = await getEvents(enrollmentId);
     expect(events.map((e) => e.event_type)).toEqual(["classify_enqueued", "inbound_woke", "classify_enqueued"]);
   });
 
-  it("cancel_on_reply=true no trigger_config do pointer: cancela (outcome='replied') em vez de acordar", async () => {
+  it("cancel_on_reply=true in pointer's trigger_config: cancels (outcome='replied') instead of waking up", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -584,7 +584,7 @@ describe("applyReactivityEvent — inbound wake (waiting_reply, sem cancel_on_re
     expect(after.outcome).toBe("replied");
   });
 
-  it("cancel_on_reply cancela também a inscrição active, não só a waiting_reply", async () => {
+  it("cancel_on_reply also cancels the active subscription, not just the waiting_reply", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -606,11 +606,11 @@ describe("applyReactivityEvent — inbound wake (waiting_reply, sem cancel_on_re
     expect(events.map((e) => e.event_type)).toEqual(["reactivity_replied"]);
   });
 
-  it("cancel_on_reply ausente (schema antigo) — comportamento inalterado: acorda, não cancela", async () => {
+  it("cancel_on_reply missing (old schema) — unchanged behavior: wakes up, doesn't cancel", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
-    const { pointerId, versionId } = await seedFlow(org, CLASSIFY_GRAPH); // default {kind:'manual'}, sem cancel_on_reply
+    const { pointerId, versionId } = await seedFlow(org, CLASSIFY_GRAPH);
     const enrollmentId = await seedEnrollment({ org, pointerId, versionId, contactId, currentNodeId: "ac1", status: "waiting_reply" });
 
     const row = eventRow({ organization_id: org, event_type: "message.received", payload: { contact_id: contactId } });
@@ -621,13 +621,13 @@ describe("applyReactivityEvent — inbound wake (waiting_reply, sem cancel_on_re
     expect(after.outcome).toBeNull();
   });
 
-  it("semAcordar: espera SEM cancel_on_reply não acorda (nem evento, nem next_eval_at novo)", async () => {
+  it("semAcordar: wait WITHOUT cancel_on_reply does not wake up (neither event nor next_eval_at new)", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
     const { pointerId, versionId } = await seedFlow(org, CLASSIFY_GRAPH);
     const enrollmentId = await seedEnrollment({ org, pointerId, versionId, contactId, currentNodeId: "ac1", status: "waiting_reply" });
-    const antes = await getEnrollment(enrollmentId);
+    const beforeLocal = await getEnrollment(enrollmentId);
 
     const row = eventRow({ organization_id: org, event_type: "message.received", payload: { contact_id: contactId } });
     const summary = await applyReactivityEvent(reactivityDb(), () => new Date(), row, { semAcordar: true });
@@ -635,11 +635,11 @@ describe("applyReactivityEvent — inbound wake (waiting_reply, sem cancel_on_re
 
     const after = await getEnrollment(enrollmentId);
     expect(after.status).toBe("waiting_reply");
-    expect(after.next_eval_at).toEqual(antes.next_eval_at);
+    expect(after.next_eval_at).toEqual(beforeLocal.next_eval_at);
     expect(await getEvents(enrollmentId)).toEqual([]);
   });
 
-  it("semAcordar: o fluxo que pede cancel_on_reply continua sendo cancelado", async () => {
+  it("semAcordar: the flow that requests cancel_on_reply continues to be canceled", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -658,10 +658,10 @@ describe("applyReactivityEvent — inbound wake (waiting_reply, sem cancel_on_re
   });
 });
 
-// ---- 3. handoff aberto: pause/cancel/allow ----
 
-describe("applyReactivityEvent — ai.handoff_triggered (aberto)", () => {
-  it("handoff_policy='pause': status vira paused_handoff, next_eval_at=null", async () => {
+
+describe("applyReactivityEvent — ai.handoff_triggered (open)", () => {
+  it("handoff_policy='pause': status becomes paused_handoff, next_eval_at=null", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -684,7 +684,7 @@ describe("applyReactivityEvent — ai.handoff_triggered (aberto)", () => {
     expect(events.map((e) => e.event_type)).toContain("handoff_paused");
   });
 
-  it("handoff_policy='cancel': cancela (outcome='handoff')", async () => {
+  it("handoff_policy='cancel': cancel (outcome='handoff')", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -704,7 +704,7 @@ describe("applyReactivityEvent — ai.handoff_triggered (aberto)", () => {
     expect(after.outcome).toBe("handoff");
   });
 
-  it("handoff_policy='allow': no-op — enrollment segue intocado", async () => {
+  it("handoff_policy='allow': no-op — enrollment remains untouched", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -727,10 +727,10 @@ describe("applyReactivityEvent — ai.handoff_triggered (aberto)", () => {
   });
 });
 
-// ---- 4. O CENTERPIECE anti-Tomik: pausa → fecha → retoma, NUNCA presa ----
 
-describe("applyReactivityEvent — anti-Tomik: paused_handoff SEMPRE tem consumidor de retomada", () => {
-  it("handoff abre (pause) → handoff fecha (ai.handoff_resolved) → enrollment retoma pra active com next_eval_at setado", async () => {
+
+describe("applyReactivityEvent — anti-Tomik: paused_handoff ALWAYS has resume consumer", () => {
+  it("handoff opens (pause) → handoff closes (ai.handoff_resolved) → enrollment resumes to active with next_eval_at set", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -748,7 +748,7 @@ describe("applyReactivityEvent — anti-Tomik: paused_handoff SEMPRE tem consumi
 
     const paused = await getEnrollment(enrollmentId);
     expect(paused.status).toBe("paused_handoff");
-    expect(paused.next_eval_at).toBeNull(); // sem relógio — só o consumidor de retomada resolve isso
+    expect(paused.next_eval_at).toBeNull();
 
     const beforeResume = Date.now();
     const closeRow = eventRow({
@@ -761,7 +761,7 @@ describe("applyReactivityEvent — anti-Tomik: paused_handoff SEMPRE tem consumi
 
     const resumed = await getEnrollment(enrollmentId);
     expect(resumed.status).toBe("active");
-    expect(resumed.next_eval_at).not.toBeNull(); // NUNCA preso — sempre tem relógio de novo
+    expect(resumed.next_eval_at).not.toBeNull();
     const nextEvalAt = new Date(resumed.next_eval_at as string).getTime();
     expect(nextEvalAt).toBeGreaterThanOrEqual(beforeResume + RESUME_GRACE_MS - 2_000);
     expect(nextEvalAt).toBeLessThanOrEqual(beforeResume + RESUME_GRACE_MS + 5_000);
@@ -772,13 +772,13 @@ describe("applyReactivityEvent — anti-Tomik: paused_handoff SEMPRE tem consumi
     await pool.query(`update followup_enrollments set next_eval_at = now() - interval '1 second' where id = $1`, [
       enrollmentId,
     ]);
-    expect(resumed.steps_taken).toBe(0); // reactivity nunca mexe em steps_taken (não é passo de grafo)
+    expect(resumed.steps_taken).toBe(0);
     await runFollowupTick({ db: engineDb(), clock: relogioAncoradoNoBanco(), enqueueJob: async () => {} }, { limit: 50 });
     const afterTick = await getEnrollment(enrollmentId);
-    expect(Number(afterTick.steps_taken)).toBe(1); // ESTE enrollment foi processado pelo tick de verdade
+    expect(Number(afterTick.steps_taken)).toBe(1);
   });
 
-  it("re-drenar o fechamento (mesmo event_log row) é idempotente — não reagenda 2x", async () => {
+  it("re-drain closure (same event_log row) is idempotent — doesn't reschedule 2x", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
@@ -805,24 +805,24 @@ describe("applyReactivityEvent — anti-Tomik: paused_handoff SEMPRE tem consumi
     const afterSecond = await getEnrollment(enrollmentId);
 
     expect(s1.reacted).toBe(1);
-    expect(s2.reacted).toBe(0); // já não está mais paused_handoff — no LIVE filtro do close
-    expect(afterSecond.next_eval_at).toEqual(afterFirst.next_eval_at); // não reagendou de novo
+    expect(s2.reacted).toBe(0);
+    expect(afterSecond.next_eval_at).toEqual(afterFirst.next_eval_at);
   });
 });
 
-// ---- 5. FIX DE REVIEW (Critical) — turn-bridge respeita paused_handoff ----
 
-describe("completeTurnForEnrollment (turn-bridge) — respeita paused_handoff", () => {
-  it("classify job em voo quando o handoff pausa: a conclusão tardia é NO-OP — não reativa nem avança por baixo do reactToHandoffClose", async () => {
+
+describe("completeTurnForEnrollment (turn-bridge) — respects paused_handoff", () => {
+  it("classify job in flight when handoff pauses: late completion is NO-OP — does not reactivate or advance below reactToHandoffClose", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const contactId = await seedContact(org);
     const conversationId = await seedConversation(org, contactId);
     const { pointerId, versionId } = await seedFlow(org, CLASSIFY_GRAPH, { handoffPolicy: "pause" });
 
-    // 1º tick real: entra no ai_classify, enfileira o job de classify (o job
-    // "em voo" que o cenário descreve) — status vira waiting_reply.
-    const pgDb = createPgAdminClient(pool); // TurnBridgeAdminClient — superset de AdminClient
+
+
+    const pgDb = createPgAdminClient(pool);
     const jobs: FollowupJobRequest[] = [];
     const enrollmentId = await seedEnrollment({
       org,
@@ -839,7 +839,7 @@ describe("completeTurnForEnrollment (turn-bridge) — respeita paused_handoff", 
     expect(afterTick1.status).toBe("waiting_reply");
     expect(afterTick1.current_node_id).toBe("ac1");
 
-    // Handoff abre ANTES do job de classify (ainda em voo) terminar — pausa.
+
     const reactDb = reactivityDb();
     await applyReactivityEvent(
       reactDb,
@@ -853,14 +853,14 @@ describe("completeTurnForEnrollment (turn-bridge) — respeita paused_handoff", 
     await completeTurnForEnrollment(pgDb, org, enrollmentId, "ac1", { kind: "classified", class: "hot" });
 
     const afterStaleComplete = await getEnrollment(enrollmentId);
-    expect(afterStaleComplete.status).toBe("paused_handoff"); // NÃO reativou
-    expect(afterStaleComplete.current_node_id).toBe("ac1"); // NÃO avançou pro hot-node
-    expect(afterStaleComplete.next_eval_at).toBeNull(); // continua sem relógio — só o close resolve
+    expect(afterStaleComplete.status).toBe("paused_handoff");
+    expect(afterStaleComplete.current_node_id).toBe("ac1");
+    expect(afterStaleComplete.next_eval_at).toBeNull();
 
     const eventsWhilePaused = await getEvents(enrollmentId);
     expect(eventsWhilePaused.map((e) => e.event_type)).not.toContain("ai_classified");
 
-    // Handoff fecha — retoma NORMALMENTE (reactToHandoffClose, não o turno stale).
+
     const closeSummary = await applyReactivityEvent(
       reactDb,
       () => new Date(),
@@ -870,7 +870,7 @@ describe("completeTurnForEnrollment (turn-bridge) — respeita paused_handoff", 
 
     const resumed = await getEnrollment(enrollmentId);
     expect(resumed.status).toBe("active");
-    expect(resumed.current_node_id).toBe("ac1"); // segue no MESMO nó — o resultado stale foi descartado, não aplicado
+    expect(resumed.current_node_id).toBe("ac1");
     expect(resumed.next_eval_at).not.toBeNull();
   });
 });

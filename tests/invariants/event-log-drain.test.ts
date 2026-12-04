@@ -51,9 +51,9 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: { message: string
     return this;
   }
 
-  update(data: Record<string, unknown>): this {
+  update(date: Record<string, unknown>): this {
     this.mode = "update";
-    this.updateData = data;
+    this.updateData = date;
     return this;
   }
 
@@ -116,10 +116,10 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: { message: string
       if (f.op === "lt") return `${f.col} < ${sqlLiteral(f.val)}`;
       if (f.op === "in") return `${f.col} in (${(f.val as unknown[]).map(sqlLiteral).join(",")})`;
       if (f.op === "or") {
-        // Parses PostgREST-style "col.is.null,col.lte.<iso>" (the only shape drain.ts emits).
+
         const parts = f.raw!.split(",").map((p) => {
-          const [col, kind, ...resto] = p.split(".");
-          const arg = resto.join("."); // conserva os milissegundos e o Z do ISO
+          const [col, kind, ...rest] = p.split(".");
+          const arg = rest.join(".");
           if (kind === "is" && arg === "null") return `${col} is null`;
           if (kind === "lte") return `${col} <= ${sqlLiteral(arg)}`;
           throw new Error(`fakeAdminClient: unsupported .or() clause: ${p}`);
@@ -179,14 +179,14 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: { message: string
   }
 }
 
-function fakeAdminClient(antesDoClaim?: () => Promise<void>): SupabaseClient {
-  // Uma intercalação por cliente: o outro dreno termina entre a leitura do lote
-  // e o UPDATE do primeiro claim, ambos contra o Postgres real.
-  let pendente = antesDoClaim;
+function fakeAdminClient(beforeOfClaim?: () => Promise<void>): SupabaseClient {
+
+
+  let pending = beforeOfClaim;
   const intercalar = async () => {
-    const executar = pendente;
-    pendente = undefined;
-    await executar?.();
+    const execute = pending;
+    pending = undefined;
+    await execute?.();
   };
   return { from: (table: string) => new FakeQuery(table, intercalar) } as unknown as SupabaseClient;
 }
@@ -235,8 +235,8 @@ registerHandler({
   },
 });
 
-// Segundo handler no mesmo event_type "test.drain_multi": um sempre erra,
-// outro sempre pede retry (+1h) — cobre o mix retry+error num mesmo tick.
+
+
 registerHandler({
   key: "test-drain-multi-err",
   naOrgParada: "roda",
@@ -258,8 +258,8 @@ registerHandler({
   },
 });
 
-// Handler isolado no event_type "test.drain_retry_no_backoff": pede retry SEM
-// retry_at — cobre o fallback de backoff (senão busy-loop a cada tick).
+
+
 registerHandler({
   key: "test-drain-retry-no-backoff",
   naOrgParada: "roda",
@@ -269,15 +269,15 @@ registerHandler({
   },
 });
 
-describe("drainEventLog — cron driver genérico do event_log (migration 0037)", () => {
+describe("drainEventLog — cron generic event_log driver (migration 0037)", () => {
   let idOk: string;
   let idError: string;
   let idDead: string;
   let idRetry: string;
-  let idNoHandler: string;
+  let idInHandler: string;
   let idFuture: string;
   let idMulti: string;
-  let idRetryNoBackoff: string;
+  let idRetryInBackoff: string;
 
   beforeAll(() => {
     seedGov();
@@ -285,22 +285,22 @@ describe("drainEventLog — cron driver genérico do event_log (migration 0037)"
     idError = emitDrainCase("error");
     idDead = emitDrainCase("error");
     idRetry = emitDrainCase("retry");
-    idNoHandler = emitDrainCase("ok", "test.no_handler");
+    idInHandler = emitDrainCase("ok", "test.no_handler");
     idFuture = emitDrainCase("ok");
     idMulti = emitDrainCase("n/a", "test.drain_multi");
-    idRetryNoBackoff = emitDrainCase("n/a", "test.drain_retry_no_backoff");
+    idRetryInBackoff = emitDrainCase("n/a", "test.drain_retry_no_backoff");
 
-    // Case 3: pré-seta attempts=4 — próximo erro deve levar a status='dead'.
+
     sql(`update public.event_log set attempts = 4 where id = '${idDead}';`);
-    // Case 6: agenda pro futuro — não deve ser tocado neste tick.
+
     sql(`update public.event_log set next_attempt_at = now() + interval '1 hour' where id = '${idFuture}';`);
   });
 
-  it("processa o batch e devolve um resumo consistente com os estados finais", async () => {
+  it("processes the batch and returns a summary consistent with the final states", async () => {
     const summary = await drainEventLog(fakeAdminClient(), { limit: 50 });
 
-    // scanned = ok + error + dead + retry + multi + retry_no_backoff (6);
-    // no_handler e future ficam de fora.
+
+
     expect(summary.scanned).toBe(6);
     expect(summary.done).toBe(1);
     expect(summary.retried).toBe(3);
@@ -308,13 +308,13 @@ describe("drainEventLog — cron driver genérico do event_log (migration 0037)"
     expect(summary.dead).toBe(1);
   });
 
-  it("caso 1 — mode=ok: status='done', consumed_by contém a key", () => {
+  it("case 1 — mode=ok: status='done', consumed_by contains the key", () => {
     const row = rowState(idOk);
     expect(row.status).toBe("done");
     expect(row.consumed_by).toContain("test-drain-handler");
   });
 
-  it("caso 2 — mode=error: status='pending', attempts=1, next_attempt_at no futuro (backoff)", () => {
+  it("case 2 — mode=error: status='pending', attempts=1, next_attempt_at in the future (backoff)", () => {
     const row = rowState(idError);
     expect(row.status).toBe("pending");
     expect(row.attempts).toBe(1);
@@ -323,14 +323,14 @@ describe("drainEventLog — cron driver genérico do event_log (migration 0037)"
     expect(new Date(row.next_attempt_at!).getTime()).toBeGreaterThan(Date.now());
   });
 
-  it("caso 3 — mode=error com attempts=4 pré-setado: status='dead', last_error='...boom'", () => {
+  it("case 3 — mode=error with attempts=4 pre-set: status='dead', last_error='...boom'", () => {
     const row = rowState(idDead);
     expect(row.status).toBe("dead");
     expect(row.attempts).toBe(5);
     expect(row.last_error).toContain("boom");
   });
 
-  it("caso 4 — mode=retry: status='pending', attempts INALTERADO (0), next_attempt_at ≈ +1h", () => {
+  it("case 4 — mode=retry: status='pending', attempts UNCHANGED (0), next_attempt_at ≈ +1h", () => {
     const row = rowState(idRetry);
     expect(row.status).toBe("pending");
     expect(row.attempts).toBe(0);
@@ -340,21 +340,21 @@ describe("drainEventLog — cron driver genérico do event_log (migration 0037)"
     expect(deltaMs).toBeLessThan(65 * 60_000);
   });
 
-  it("caso 5 — evento de tipo SEM handler registrado: não é tocado (segue 'pending')", () => {
-    const row = rowState(idNoHandler);
+  it("case 5 — type event WITHOUT registered handler: not touched (follows 'pending')", () => {
+    const row = rowState(idInHandler);
     expect(row.status).toBe("pending");
     expect(row.consumed_by).toEqual([]);
-    expect(calls).not.toContain(idNoHandler);
+    expect(calls).not.toContain(idInHandler);
   });
 
-  it("caso 6 — next_attempt_at no futuro: não processado neste tick", () => {
+  it("case 6 — next_attempt_at in the future: not processed at this tick", () => {
     const row = rowState(idFuture);
     expect(row.status).toBe("pending");
     expect(row.consumed_by).toEqual([]);
     expect(calls).not.toContain(idFuture);
   });
 
-  it("caso 7 — dois handlers no mesmo tick (um error, um retry): retry vence mas preserva last_error do erro, sem contar attempt", () => {
+  it("case 7 — two handlers on the same tick (one error, one retry): retry wins but preserves last_error of the error, not counting attempt", () => {
     const row = rowState(idMulti);
     expect(row.status).toBe("pending");
     expect(row.attempts).toBe(0);
@@ -366,15 +366,15 @@ describe("drainEventLog — cron driver genérico do event_log (migration 0037)"
     expect(deltaMs).toBeLessThan(65 * 60_000);
   });
 
-  it("caso 8 — retry sem retry_at: aplica backoff (não busy-loopa), attempts inalterado", () => {
-    const row = rowState(idRetryNoBackoff);
+  it("case 8 — retry without retry_at: applies backoff (not busy-loopa), attempts unchanged", () => {
+    const row = rowState(idRetryInBackoff);
     expect(row.status).toBe("pending");
     expect(row.attempts).toBe(0);
     expect(row.next_attempt_at).not.toBeNull();
     expect(new Date(row.next_attempt_at!).getTime()).toBeGreaterThan(Date.now());
   });
 
-  it("caso 9 — evento preso em `processing` há mais de 10 min volta para `pending`", async () => {
+  it("case 9 — event stuck in `processing` for more than 10 minutes returns to `pending`", async () => {
     const preso = emitDrainCase("ok");
     sql(`
       alter table public.event_log disable trigger trg_event_log_touch;
@@ -387,72 +387,72 @@ describe("drainEventLog — cron driver genérico do event_log (migration 0037)"
     await drainEventLog(fakeAdminClient(), { limit: 50 });
 
     const row = rowState(preso);
-    // Voltou para a fila E foi processado no MESMO tique: reclamar depois da
-    // seleção faria o evento esperar o próximo, e a espera é o defeito.
+
+
     expect(row.status, "o órfão não voltou para a fila").toBe("done");
   });
 
-  it("caso 10 — CONTROLE: `processing` RECENTE não é reclamado", async () => {
-    const emCurso = emitDrainCase("ok");
-    // Aqui o trigger pode agir à vontade: o que se quer É o instante de agora.
+  it("case 10 — CONTROL: `processing` RECENT is not claimed", async () => {
+    const inCourse = emitDrainCase("ok");
+
     sql(`
       update public.event_log
          set status = 'processing'
-       where id = '${emCurso}';
+       where id = '${inCourse}';
     `);
 
     await drainEventLog(fakeAdminClient(), { limit: 50 });
 
-    expect(rowState(emCurso).status, "reclamou um evento que estava em curso").toBe("processing");
+    expect(rowState(inCourse).status, "reclamou um evento que estava em curso").toBe("processing");
   });
 
-  it.each(["retry", "error"] as const)("claim tardio respeita o %s gravado pelo outro dreno", async (modo) => {
-    const tipo = `test.drain_concorrente_${modo}`;
-    const chave = `test-drain-concorrente-${modo}`;
+  it.each(["retry", "error"] as const)("late claim respects the %s written by the other drain", async (modeLocal) => {
+    const type = `test.drain_concorrente_${modeLocal}`;
+    const key = `test-drain-concorrente-${modeLocal}`;
     const retryAt = new Date(Date.now() + 60 * 60_000).toISOString();
-    let execucoes = 0;
+    let executions = 0;
     registerHandler({
-      key: chave,
+      key: key,
       naOrgParada: "roda",
-      events: [tipo],
+      events: [type],
       async handle() {
-        execucoes += 1;
-        return { consumer_key: chave, status: modo, retry_at: retryAt, detail: "falha transitória" };
+        executions += 1;
+        return { consumer_key: key, status: modeLocal, retry_at: retryAt, detail: "falha transitória" };
       },
     });
-    const id = emitDrainCase("n/a", tipo);
-    let estadoAposPrimeiro: ReturnType<typeof rowState> | undefined;
-    const atrasado = fakeAdminClient(async () => {
+    const id = emitDrainCase("n/a", type);
+    let stateAfterFirst: ReturnType<typeof rowState> | undefined;
+    const late = fakeAdminClient(async () => {
       await drainEventLog(fakeAdminClient(), { limit: 50 });
-      estadoAposPrimeiro = rowState(id);
+      stateAfterFirst = rowState(id);
     });
 
-    await drainEventLog(atrasado, { limit: 50 });
+    await drainEventLog(late, { limit: 50 });
 
-    expect(estadoAposPrimeiro?.status).toBe("pending");
-    expect(estadoAposPrimeiro?.attempts).toBe(modo === "error" ? 1 : 0);
-    expect(new Date(estadoAposPrimeiro!.next_attempt_at!).getTime()).toBeGreaterThan(Date.now());
-    expect(execucoes, "o segundo dreno ignorou o prazo futuro gravado pelo primeiro").toBe(1);
-    expect(rowState(id), "o claim recusado não deve reescrever o adiamento").toEqual(estadoAposPrimeiro);
+    expect(stateAfterFirst?.status).toBe("pending");
+    expect(stateAfterFirst?.attempts).toBe(modeLocal === "error" ? 1 : 0);
+    expect(new Date(stateAfterFirst!.next_attempt_at!).getTime()).toBeGreaterThan(Date.now());
+    expect(executions, "o segundo dreno ignorou o prazo futuro gravado pelo primeiro").toBe(1);
+    expect(rowState(id), "o claim recusado não deve reescrever o adiamento").toEqual(stateAfterFirst);
   });
 
-  it("a fachada SQL preserva milissegundos e UTC na fronteira do prazo", async () => {
-    // Relógio materializado no banco: não congela Date nem os processos psql.
-    // Sem conservar `.987Z` no parser do OR, até a igualdade exclui esta linha.
+  it("SQL facade preserves milliseconds and UTC on deadline boundary", async () => {
+
+
     const id = emitDrainCase("ok");
-    const prazo = "2100-03-18T11:00:00.987Z";
-    sql(`update public.event_log set next_attempt_at = '${prazo}' where id = '${id}';`);
-    const noLimite = (limite: string) => fakeAdminClient()
+    const deadline = "2100-03-18T11:00:00.987Z";
+    sql(`update public.event_log set next_attempt_at = '${deadline}' where id = '${id}';`);
+    const inLimit = (limit: string) => fakeAdminClient()
       .from("event_log")
       .select("id")
       .eq("id", id)
-      .or(`next_attempt_at.is.null,next_attempt_at.lte.${limite}`);
+      .or(`next_attempt_at.is.null,next_attempt_at.lte.${limit}`);
 
-    const antes = await noLimite("2100-03-18T11:00:00.986Z");
-    expect(antes.error).toBeNull();
-    expect(antes.data).toEqual([]);
-    const exato = await noLimite(prazo);
-    expect(exato.error).toBeNull();
-    expect(exato.data).toEqual([{ id }]);
+    const before = await inLimit("2100-03-18T11:00:00.986Z");
+    expect(before.error).toBeNull();
+    expect(before.data).toEqual([]);
+    const exact = await inLimit(deadline);
+    expect(exact.error).toBeNull();
+    expect(exact.data).toEqual([{ id }]);
   });
 });

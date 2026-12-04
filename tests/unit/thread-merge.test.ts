@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mergeThreadItems } from "@/components/inbox/ChatThread";
 
 describe("mergeThreadItems", () => {
-  it("intercala mensagens e notas por tempo", () => {
+  it("Interleave messages and notes by time", () => {
     const msgs = [
       { id: "m1", sent_at: "2026-07-23T10:00:00Z" },
       { id: "m2", sent_at: "2026-07-23T10:02:00Z" },
@@ -13,52 +13,52 @@ describe("mergeThreadItems", () => {
     expect(out[1]!.kind).toBe("note");
   });
 
-  it("sem notas → só mensagens", () => {
+  it("no notes → just messages", () => {
     const msgs = [{ id: "m1", sent_at: "2026-07-23T10:00:00Z" }] as never;
     expect(mergeThreadItems(msgs, []).every((i) => i.kind === "message")).toBe(true);
   });
 
-  it("empate de timestamp mantém ordem estável (mensagem antes da nota)", () => {
+  it("timestamp tie maintains stable order (message before note)", () => {
     const msgs = [{ id: "m1", sent_at: "2026-07-23T10:00:00Z" }] as never;
     const notes = [{ id: "n1", created_at: "2026-07-23T10:00:00Z" }] as never;
     const out = mergeThreadItems(msgs, notes);
     expect(out.map((i) => i.data.id)).toEqual(["m1", "n1"]);
   });
 
-  it("array vazio de ambos retorna vazio", () => {
+  it("empty array of both returns empty", () => {
     expect(mergeThreadItems([], [])).toEqual([]);
   });
 });
 
-describe("mergeThreadItems — a passagem entra no fio", () => {
-  const cartao = (id: string, criadoEm: string) => ({ id, criadoEm }) as never;
+describe("mergeThreadItems — the thread enters the thread", () => {
+  const card = (id: string, createdIn: string) => ({ id, criadoEm: createdIn }) as never;
 
-  it("o cartão entra pelo `criadoEm`, no meio das mensagens", () => {
+  it("the card enters through `criadoEm`, in the middle of the messages", () => {
     const msgs = [
       { id: "m1", sent_at: "2026-09-18T10:00:00Z" },
       { id: "m2", sent_at: "2026-09-18T10:05:00Z" },
     ] as never;
-    const out = mergeThreadItems(msgs, [], [cartao("p1", "2026-09-18T10:02:00Z")]);
+    const out = mergeThreadItems(msgs, [], [card("p1", "2026-09-18T10:02:00Z")]);
     expect(out.map((i) => i.data.id)).toEqual(["m1", "p1", "m2"]);
     expect(out[1]!.kind).toBe("passagem");
   });
 
-  it("no MESMO instante da mensagem que a causou, o cartão vem DEPOIS dela", () => {
+  it("at the SAME moment as the message that caused it, the card comes AFTER it", () => {
     const msgs = [{ id: "m1", sent_at: "2026-09-18T10:00:00Z" }] as never;
     const notes = [{ id: "n1", created_at: "2026-09-18T10:00:00Z" }] as never;
-    const out = mergeThreadItems(msgs, notes, [cartao("p1", "2026-09-18T10:00:00Z")]);
+    const out = mergeThreadItems(msgs, notes, [card("p1", "2026-09-18T10:00:00Z")]);
     expect(out.map((i) => i.data.id)).toEqual(["m1", "n1", "p1"]);
   });
 
-  it("o terceiro argumento é OPCIONAL — conversa que nunca saiu do automático não tem nenhuma", () => {
-    // Guarda de compatibilidade: o fio existe desde antes da passagem, e os dois
-    // chamadores de duas linhas acima continuam válidos.
+  it("the third argument is OPTIONAL — conversation that never left automatic has no", () => {
+
+
     const msgs = [{ id: "m1", sent_at: "2026-09-18T10:00:00Z" }] as never;
     expect(mergeThreadItems(msgs, []).map((i) => i.kind)).toEqual(["message"]);
   });
 
-  it("só passagens, sem mensagem nenhuma, ainda é um fio com conteúdo", () => {
-    const out = mergeThreadItems([], [], [cartao("p1", "2026-09-18T10:00:00Z")]);
+  it("just passages, without any message, it is still a thread with content", () => {
+    const out = mergeThreadItems([], [], [card("p1", "2026-09-18T10:00:00Z")]);
     expect(out).toHaveLength(1);
     expect(out[0]!.kind).toBe("passagem");
   });

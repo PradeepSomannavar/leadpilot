@@ -24,7 +24,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 
 import { FlowsList } from "@/app/app/ai/followups/_components/FlowsList";
 
-const FLUXO: FollowupFlowPointerRow = {
+const FLOW: FollowupFlowPointerRow = {
   id: "11111111-1111-4111-8111-111111111111",
   name: "Relance devis",
   status: "draft",
@@ -33,7 +33,7 @@ const FLUXO: FollowupFlowPointerRow = {
   updated_at: "2026-10-19T12:00:00Z",
 } as FollowupFlowPointerRow;
 
-function tela() {
+function screenLocal() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={client}>
@@ -42,29 +42,29 @@ function tela() {
   );
 }
 
-describe("a primeira sequência importada", () => {
+describe("the first imported sequence", () => {
   beforeEach(() => {
     h.lista = [];
     h.importar.mockReset();
-    h.importar.mockImplementation((_vars: unknown, opts?: { onSuccess?: (d: unknown) => void }) =>
+    h.importar.mockImplementation((vars: unknown, opts?: { onSuccess?: (d: unknown) => void }) =>
       opts?.onSuccess?.({
-        flow: FLUXO,
+        flow: FLOW,
         pendencias: [{ codigo: "gatilho_trocado_para_manual", bloqueia: true, referencia: "Devis envoyé · Pipeline Ventes" }],
       }),
     );
   });
 
-  it("o resultado e o link continuam na tela quando a lista deixa de ser vazia", async () => {
+  it("the result and the link remain on the screen when the list is no longer empty", async () => {
     const user = userEvent.setup({ delay: null });
-    const { rerender } = render(tela());
+    const { rerender } = render(screenLocal());
     await user.click(screen.getByRole("button", { name: "Import flow" }));
     fireEvent.change(screen.getByLabelText("Or paste the file contents"), { target: { value: '{"format":"followup_flow"}' } });
     await user.click(screen.getByRole("button", { name: "Import" }));
     expect(screen.getByRole("link", { name: "Open the flow" })).toBeTruthy();
 
-    // O servidor devolve a lista com a sequência nova: a tela troca o cartão vazio pela lista.
-    h.lista = [FLUXO];
-    rerender(tela());
+
+    h.lista = [FLOW];
+    rerender(screenLocal());
 
     expect(screen.getByRole("link", { name: "Open the flow" })).toBeTruthy();
     expect(screen.getByText(/was reset to Manual/)).toBeTruthy();

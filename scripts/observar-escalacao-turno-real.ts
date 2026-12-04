@@ -1,7 +1,7 @@
-/**
- * OBSERVAÇÃO (não é teste): um agente de verdade, com as capacidades de
- * escalação ligadas, atendendo pelo caminho de produção.
- */
+
+
+
+
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -19,11 +19,11 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 });
 const pool = new pg.Pool({ connectionString: env.SUPABASE_DB_URL! });
 
-const SESSAO = "w3-observacao";
-const TELEFONE = "+5531955554444";
-const NOME = "Observacao Escalacao";
+const SESSION = "w3-observacao";
+const PHONE = "+5531955554444";
+const NAME = "Observacao Escalacao";
 
-/** As capacidades sob observação + o mínimo para o agente conseguir trabalhar. */
+
 const TOOLS = [
   "crm_list_available_attendants",
   "crm_list_human_cases",
@@ -55,30 +55,30 @@ async function main(): Promise<void> {
   ) as { org_id: string };
   const orgId = creds.org_id;
 
-  // --- sessão de canal própria ---
-  const { data: sessaoExistente } = await admin
+
+  const { data: sessionExisting } = await admin
     .from("channel_sessions")
     .select("id, webhook_path_token")
     .eq("organization_id", orgId)
-    .eq("waha_session_name", SESSAO)
+    .eq("waha_session_name", SESSION)
     .maybeSingle();
 
-  let sessaoId: string;
-  if (sessaoExistente) {
-    sessaoId = (sessaoExistente as { id: string }).id;
+  let sessionId: string;
+  if (sessionExisting) {
+    sessionId = (sessionExisting as { id: string }).id;
   } else {
     const { data, error } = await admin
       .from("channel_sessions")
       .insert({
         organization_id: orgId,
-        waha_session_name: SESSAO,
+        waha_session_name: SESSION,
         webhook_secret_encrypted: "\\x00",
         webhook_path_token: randomUUID().replace(/-/g, ""),
       })
       .select("id")
       .single();
     if (error || !data) throw new Error(`channel_sessions: ${error?.message}`);
-    sessaoId = (data as { id: string }).id;
+    sessionId = (data as { id: string }).id;
   }
 
   // --- credencial real (o turno morre sem ela) ---
@@ -86,13 +86,13 @@ async function main(): Promise<void> {
   const key = process.env.OPENAI_API_KEY ?? env.OPENAI_API_KEY;
   if (!key) throw new Error("OPENAI_API_KEY ausente — sem ela não há turno real");
   const label = "Observacao W3 (chave real openai)";
-  const { data: credExistente } = await admin
+  const { data: credExisting } = await admin
     .from("ai_provider_credentials")
     .select("id")
     .eq("organization_id", orgId)
     .eq("label", label)
     .maybeSingle();
-  let credId = (credExistente as { id: string } | null)?.id ?? null;
+  let credId = (credExisting as { id: string } | null)?.id ?? null;
   if (!credId) {
     const enc = encryptKey(key);
     const { data, error } = await admin
@@ -114,15 +114,15 @@ async function main(): Promise<void> {
     credId = (data as { id: string }).id;
   }
 
-  // --- agente + versão publicada, amarrada À MINHA sessão ---
-  const { data: agenteExistente } = await admin
+
+  const { data: agentExisting } = await admin
     .from("ai_agents")
     .select("id")
     .eq("organization_id", orgId)
     .eq("name", "W3 Observação Escalação")
     .maybeSingle();
-  let agenteId = (agenteExistente as { id: string } | null)?.id ?? null;
-  if (!agenteId) {
+  let agentId = (agentExisting as { id: string } | null)?.id ?? null;
+  if (!agentId) {
     const { data, error } = await admin
       .from("ai_agents")
       .insert({
@@ -134,84 +134,84 @@ async function main(): Promise<void> {
       .select("id")
       .single();
     if (error || !data) throw new Error(`ai_agents: ${error?.message}`);
-    agenteId = (data as { id: string }).id;
+    agentId = (data as { id: string }).id;
   }
 
-  // Versões antigas ficam: `ai_agent_runs` referencia a versão que rodou, e
-  // apagar isso apagaria o histórico do que já foi observado.
-  const { rows: proxima } = await pool.query<{ n: number }>(
+
+
+  const { rows: next } = await pool.query<{ n: number }>(
     `select coalesce(max(version_number), 0) + 1 as n from ai_agent_versions where agent_id = $1`,
-    [agenteId],
+    [agentId],
   );
   await pool.query(
     `update ai_agent_versions set status = 'superseded', superseded_at = now()
       where agent_id = $1 and status = 'published'`,
-    [agenteId],
+    [agentId],
   );
-  const { rows: versao } = await pool.query<{ id: string }>(
+  const { rows: version } = await pool.query<{ id: string }>(
     `insert into ai_agent_versions
        (organization_id, agent_id, version_number, system_prompt, provider, model,
         credential_id, tool_ids, channel_session_id, status, published_at,
         handoff_tool_enabled, cases_enabled, max_steps)
      values ($1,$2,$7,$3,'openai','gpt-5.6-terra',$4,$5,$6,'published',now(),true,true,12)
      returning id`,
-    [orgId, agenteId, PROMPT, credId, TOOLS, sessaoId, proxima[0]!.n],
+    [orgId, agentId, PROMPT, credId, TOOLS, sessionId, next[0]!.n],
   );
   await pool.query(`update ai_agents set published_version_id = $2 where id = $1`, [
-    agenteId,
-    versao[0]!.id,
+    agentId,
+    version[0]!.id,
   ]);
 
-  // --- contato + conversa limpos para a observação ---
+
   await pool.query(`delete from messages where organization_id = $1 and channel_session_id = $2`, [
     orgId,
-    sessaoId,
+    sessionId,
   ]);
   await pool.query(
     `delete from agent_cases where organization_id = $1 and conversation_id in
        (select id from conversations where channel_session_id = $2)`,
-    [orgId, sessaoId],
+    [orgId, sessionId],
   );
   await pool.query(
     `delete from lead_checkpoints where organization_id = $1 and contact_id in
        (select id from contacts where organization_id = $1 and phone_number = $2)`,
-    [orgId, TELEFONE],
+    [orgId, PHONE],
   );
   await pool.query(
     `delete from conversation_notes where organization_id = $1 and conversation_id in
        (select id from conversations where channel_session_id = $2)`,
-    [orgId, sessaoId],
+    [orgId, sessionId],
   );
   await pool.query(
     `delete from conversations where organization_id = $1 and channel_session_id = $2`,
-    [orgId, sessaoId],
+    [orgId, sessionId],
   );
-  // A memória durável do lead TAMBÉM entra no reset. Sem isto, uma observação
-  // herda o que a anterior aprendeu (medido:
+
+
   await pool.query(
     `delete from lead_notes where organization_id = $1 and contact_id in
        (select id from contacts where organization_id = $1 and phone_number = $2)`,
-    [orgId, TELEFONE],
+    [orgId, PHONE],
   );
 
-  const { data: sessaoFinal } = await admin
+  const { data: sessionFinal } = await admin
     .from("channel_sessions")
     .select("webhook_path_token")
-    .eq("id", sessaoId)
+    .eq("id", sessionId)
     .single();
 
   console.info(
     JSON.stringify(
       {
         org: orgId,
-        sessao: SESSAO,
-        sessao_id: sessaoId,
-        agente_id: agenteId,
-        versao_id: versao[0]!.id,
+        sessao: SESSION,
+        sessao_id: sessionId,
+        agente_id: agentId,
+        versao_id: version[0]!.id,
         tools: TOOLS.length,
-        telefone: TELEFONE,
+        telefone: PHONE,
         // PREFIXO, não o token. `webhook_path_token` é credencial viva:
-        webhook_token_prefixo: `${(sessaoFinal as { webhook_path_token: string }).webhook_path_token.slice(0, 8)}…`,
+        webhook_token_prefixo: `${(sessionFinal as { webhook_path_token: string }).webhook_path_token.slice(0, 8)}…`,
       },
       null,
       2,

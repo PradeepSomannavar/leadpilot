@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AvisoDb, PacingDoAviso, TransporteDoAviso } from './aviso-ao-suporte';
 import { avisoDeTransferenciaLigado } from '@/lib/schemas/settings';
 
-/** Opt-in: usa somente o destinatário que o administrador já configurou. */
+
 export const EVENTO_AVISO_HANDOFF = 'ai.handoff_aviso_solicitado';
 export const HANDLER_AVISO_HANDOFF = 'escalacao-aviso-handoff.v1';
 export const MARCA_EPISODIO_HANDOFF = 'aviso_handoff_episodio';
@@ -32,23 +32,23 @@ export interface AvisoHandoffDeps {
   clock(): Date;
   urlPublica: string;
   origemDoDreno(): 'worker' | 'request';
-  contexto(org: string, conversa: string): Promise<ContextoAvisoHandoff | null>;
+  contexto(org: string, conversation: string): Promise<ContextoAvisoHandoff | null>;
   estado(row: EventRow): Promise<EstadoEnvioHandoff | null>;
-  /** `settings.crm.avisar_transferencia_no_whatsapp`; ausente = ligado. */
+
   transferenciasLigadas(org: string): Promise<boolean>;
-  /** Compare-and-set durável: só o vencedor pode chamar o transporte. */
-  reservar(row: EventRow, em: string): Promise<boolean>;
-  concluir(row: EventRow, estado: EstadoEnvioHandoff): Promise<void>;
+
+  reservar(row: EventRow, inValue: string): Promise<boolean>;
+  concluir(row: EventRow, state: EstadoEnvioHandoff): Promise<void>;
 }
 
-/** Sem nome, motivo livre, transcrição ou dado clínico na notificação externa. */
-export function textoDoAvisoHandoff(urlPublica: string, conversa: string): string | null {
-  if (!UUID.test(conversa)) return null;
-  let origem: URL;
-  try { origem = new URL(urlPublica); } catch { return null; }
-  if (origem.protocol !== 'https:' || origem.username || origem.password) return null;
-  const link = new URL('/app/inbox', origem.origin);
-  link.searchParams.set('id', conversa);
+
+export function textoDoAvisoHandoff(urlPublic: string, conversationLocal: string): string | null {
+  if (!UUID.test(conversationLocal)) return null;
+  let originLocal: URL;
+  try { originLocal = new URL(urlPublic); } catch { return null; }
+  if (originLocal.protocol !== 'https:' || originLocal.username || originLocal.password) return null;
+  const link = new URL('/app/inbox', originLocal.origin);
+  link.searchParams.set('id', conversationLocal);
   return `A conversation needs a person from the team.
 
 Open conversation: ${link.href}
@@ -56,200 +56,197 @@ Open conversation: ${link.href}
 Reply through the CRM; replying to this notification doesn't reach the customer.`;
 }
 
-/** Um recibo por episódio na Central; CAS no adapter preserva adendos concorrentes. */
-export function corpoComResultadoHandoff(corpo: string, eventoId: string, estado: EstadoEnvioHandoff): string {
-  const prefixo = `Team notification (${eventoId}): `;
-  const prefixoLegado = `Aviso à equipe (${eventoId}): `;
-  const mensagem = estado.estado === 'enviado'
+
+export function corpoComResultadoHandoff(bodyLocal: string, eventId: string, stateLocal: EstadoEnvioHandoff): string {
+  const prefix = `Team notification (${eventId}): `;
+  const legacyPrefix = `Aviso à equipe (${eventId}): `;
+  const message = stateLocal.estado === 'enviado'
     ? 'accepted by the WhatsApp channel.'
-    : estado.estado === 'incerto' || estado.estado === 'reservado'
+    : stateLocal.estado === 'incerto' || stateLocal.estado === 'reservado'
       ? 'delivery not confirmed; check WhatsApp. There will be no automatic resend.'
       : 'not sent; follow this conversation through the CRM.';
-  const linhas = corpo.split('\n').filter(
-    (linha) => !linha.startsWith(prefixo) && !linha.startsWith(prefixoLegado),
+  const rows = bodyLocal.split('\n').filter(
+    (rowLocal) => !rowLocal.startsWith(prefix) && !rowLocal.startsWith(legacyPrefix),
   );
-  return [...linhas, `${prefixo}${mensagem}`].join('\n');
+  return [...rows, `${prefix}${message}`].join('\n');
 }
 
-function resposta(status: HandlerResult['status'], detail: string, retryAt?: Date): HandlerResult {
+function reply(status: HandlerResult['status'], detail: string, retryAt?: Date): HandlerResult {
   return { consumer_key: HANDLER_AVISO_HANDOFF, status, detail,
     ...(retryAt ? { retry_at: retryAt.toISOString() } : {}) };
 }
 
-/**
- * Uma tentativa de transporte por episódio, inclusive após crash/retry.
- * A reserva nunca vence para autorizar outro envio:
- */
+
 export async function aplicaAvisoHandoff(deps: AvisoHandoffDeps, row: EventRow): Promise<HandlerResult> {
-  if (row.event_type !== EVENTO_AVISO_HANDOFF) return resposta('skipped', 'evento_ignorado');
-  const conversa = row.entity_id;
-  if (row.entity_kind !== 'conversation' || !conversa || !UUID.test(conversa) ||
+  if (row.event_type !== EVENTO_AVISO_HANDOFF) return reply('skipped', 'evento_ignorado');
+  const conversationLocal2 = row.entity_id;
+  if (row.entity_kind !== 'conversation' || !conversationLocal2 || !UUID.test(conversationLocal2) ||
       !UUID.test(row.id) || typeof row.payload.central_id !== 'string' || !UUID.test(row.payload.central_id)) {
-    return resposta('skipped', 'evento_invalido');
+    return reply('skipped', 'evento_invalido');
   }
-  const agora = deps.clock();
-  const anterior = await deps.estado(row);
-  if (anterior) {
-    if (anterior.estado === 'reservado' && agora.getTime() - Date.parse(anterior.em) < RESERVA_AVISO_HANDOFF_MS) {
-      return resposta('retry', 'envio_em_andamento', new Date(agora.getTime() + 15_000));
+  const nowLocal = deps.clock();
+  const previous = await deps.estado(row);
+  if (previous) {
+    if (previous.estado === 'reservado' && nowLocal.getTime() - Date.parse(previous.em) < RESERVA_AVISO_HANDOFF_MS) {
+      return reply('retry', 'envio_em_andamento', new Date(nowLocal.getTime() + 15_000));
     }
-    const final = anterior.estado === 'reservado'
-      ? { ...anterior, estado: 'incerto' as const, motivo: 'tentativa_interrompida' } : anterior;
+    const final = previous.estado === 'reservado'
+      ? { ...previous, estado: 'incerto' as const, motivo: 'tentativa_interrompida' } : previous;
     await deps.concluir(row, final);
-    return resposta('skipped', `ja_reivindicado:${final.estado}`);
+    return reply('skipped', `ja_reivindicado:${final.estado}`);
   }
-  const cancelar = async (motivo: string): Promise<HandlerResult> => {
-    await deps.concluir(row, { estado: 'cancelado', em: agora.toISOString(), motivo });
-    return resposta('skipped', motivo);
+  const cancel = async (reason: string): Promise<HandlerResult> => {
+    await deps.concluir(row, { estado: 'cancelado', em: nowLocal.toISOString(), motivo: reason });
+    return reply('skipped', reason);
   };
-  const criado = Date.parse(row.created_at ?? '');
-  if (!Number.isFinite(criado) || agora.getTime() - criado > VALIDADE_AVISO_HANDOFF_MS) return cancelar('aviso_expirado');
-  if (deps.origemDoDreno() === 'request') return resposta('retry', 'aguardando_worker', new Date(agora.getTime() + 15_000));
-  const contexto = await deps.contexto(row.organization_id, conversa);
-  if (!contexto?.emHandoff || contexto.episodio !== row.id) return cancelar('episodio_encerrado');
-  if (await deps.db.contatoAnonimizado(row.organization_id, contexto.contactId)) return cancelar('contato_anonimizado');
-  const texto = textoDoAvisoHandoff(deps.urlPublica, conversa);
-  if (!texto) return cancelar('endereco_publico_invalido');
+  const created = Date.parse(row.created_at ?? '');
+  if (!Number.isFinite(created) || nowLocal.getTime() - created > VALIDADE_AVISO_HANDOFF_MS) return cancel('aviso_expirado');
+  if (deps.origemDoDreno() === 'request') return reply('retry', 'aguardando_worker', new Date(nowLocal.getTime() + 15_000));
+  const context = await deps.contexto(row.organization_id, conversationLocal2);
+  if (!context?.emHandoff || context.episodio !== row.id) return cancel('episodio_encerrado');
+  if (await deps.db.contatoAnonimizado(row.organization_id, context.contactId)) return cancel('contato_anonimizado');
+  const text = textoDoAvisoHandoff(deps.urlPublica, conversationLocal2);
+  if (!text) return cancel('endereco_publico_invalido');
   const config = await deps.db.carregaConfig(row.organization_id);
-  if (!config?.ligado || !config.channel_session_id || !config.telefone_destino) return cancelar('aviso_desligado');
-  const canal = await deps.db.carregaCanal(row.organization_id, config.channel_session_id);
-  if (!canal || canal.archived_at || canal.desativado || !canal.aceitaMensagemLivre) return cancelar('canal_indisponivel');
-  if (canal.status !== 'WORKING') return resposta('retry', 'canal_desconectado', new Date(agora.getTime() + 300_000));
-  if (await deps.db.destinoEhDaPropriaOrganizacao(row.organization_id, config.telefone_destino)) return cancelar('destino_circular');
-  if (!(await deps.transporte.configurado(row.organization_id, canal))) return cancelar('canal_sem_chave');
-  const destino = await deps.transporte.resolveDestino(row.organization_id, canal, config.telefone_destino);
-  if (!destino) return cancelar('destino_invalido');
-  const pacing = await deps.pacing.decide(row.organization_id, canal.id, agora);
-  if (!pacing.liberado) return resposta('retry', pacing.motivo, pacing.liberaEm);
-  // Releitura antes da reserva: retirada do opt-in ou atendimento retomado vence.
-  const [configAtual, contextoAtual, transferencias] = await Promise.all([
-    deps.db.carregaConfig(row.organization_id), deps.contexto(row.organization_id, conversa),
+  if (!config?.ligado || !config.channel_session_id || !config.telefone_destino) return cancel('aviso_desligado');
+  const channel = await deps.db.carregaCanal(row.organization_id, config.channel_session_id);
+  if (!channel || channel.archived_at || channel.desativado || !channel.aceitaMensagemLivre) return cancel('canal_indisponivel');
+  if (channel.status !== 'WORKING') return reply('retry', 'canal_desconectado', new Date(nowLocal.getTime() + 300_000));
+  if (await deps.db.destinoEhDaPropriaOrganizacao(row.organization_id, config.telefone_destino)) return cancel('destino_circular');
+  if (!(await deps.transporte.configurado(row.organization_id, channel))) return cancel('canal_sem_chave');
+  const destination = await deps.transporte.resolveDestino(row.organization_id, channel, config.telefone_destino);
+  if (!destination) return cancel('destino_invalido');
+  const pacing = await deps.pacing.decide(row.organization_id, channel.id, nowLocal);
+  if (!pacing.liberado) return reply('retry', pacing.motivo, pacing.liberaEm);
+
+  const [configCurrent, contextCurrent, transfers] = await Promise.all([
+    deps.db.carregaConfig(row.organization_id), deps.contexto(row.organization_id, conversationLocal2),
     deps.transferenciasLigadas(row.organization_id),
   ]);
-  if (!transferencias) return cancelar('desligado_em_transferencias');
-  if (!configAtual?.ligado || configAtual.channel_session_id !== config.channel_session_id ||
-      configAtual.telefone_destino !== config.telefone_destino) return cancelar('configuracao_alterada');
-  if (!contextoAtual?.emHandoff || contextoAtual.episodio !== row.id) return cancelar('episodio_encerrado');
-  if (!(await deps.reservar(row, agora.toISOString()))) return resposta('retry', 'reserva_concorrente', new Date(agora.getTime() + 15_000));
-  // Depois daqui NENHUMA falha autoriza outra chamada ao transporte.
-  let resultado: EstadoEnvioHandoff;
+  if (!transfers) return cancel('desligado_em_transferencias');
+  if (!configCurrent?.ligado || configCurrent.channel_session_id !== config.channel_session_id ||
+      configCurrent.telefone_destino !== config.telefone_destino) return cancel('configuracao_alterada');
+  if (!contextCurrent?.emHandoff || contextCurrent.episodio !== row.id) return cancel('episodio_encerrado');
+  if (!(await deps.reservar(row, nowLocal.toISOString()))) return reply('retry', 'reserva_concorrente', new Date(nowLocal.getTime() + 15_000));
+
+  let result: EstadoEnvioHandoff;
   try {
-    const envio = await deps.transporte.envia(row.organization_id, canal, destino, texto);
-    resultado = { estado: envio.externalId ? 'enviado' : 'incerto', em: agora.toISOString(),
-      motivo: envio.externalId ? 'aceito_pelo_canal' : 'sem_recibo_do_canal' };
+    const send = await deps.transporte.envia(row.organization_id, channel, destination, text);
+    result = { estado: send.externalId ? 'enviado' : 'incerto', em: nowLocal.toISOString(),
+      motivo: send.externalId ? 'aceito_pelo_canal' : 'sem_recibo_do_canal' };
   } catch {
-    resultado = { estado: 'incerto', em: agora.toISOString(), motivo: 'resultado_do_transporte_incerto' };
+    result = { estado: 'incerto', em: nowLocal.toISOString(), motivo: 'resultado_do_transporte_incerto' };
   }
-  // Conta até a tentativa incerta, conservadoramente, no pacing nativo.
-  await deps.pacing.registraEnvio(row.organization_id, canal.id, agora);
-  await deps.concluir(row, resultado);
-  if (resultado.estado === 'enviado') await deps.db.registraJidDoAviso(row.organization_id, destino);
-  return resposta(resultado.estado === 'enviado' ? 'ok' : 'skipped', resultado.motivo ?? resultado.estado);
+
+  await deps.pacing.registraEnvio(row.organization_id, channel.id, nowLocal);
+  await deps.concluir(row, result);
+  if (result.estado === 'enviado') await deps.db.registraJidDoAviso(row.organization_id, destination);
+  return reply(result.estado === 'enviado' ? 'ok' : 'skipped', result.motivo ?? result.estado);
 }
 type Admin = SupabaseClient;
 type Metadata = Record<string, unknown>;
 
-function lerEstado(metadata: Metadata): EstadoEnvioHandoff | null {
-  const valor = metadata[MARCA_ENVIO_HANDOFF];
-  if (valor === undefined || valor === null) return null;
-  if (typeof valor === 'object' && !Array.isArray(valor)) {
-    const estado = valor as Record<string, unknown>;
-    if (['reservado', 'enviado', 'incerto', 'cancelado'].includes(String(estado.estado)) &&
-        typeof estado.em === 'string' && Number.isFinite(Date.parse(estado.em))) {
-      return estado as unknown as EstadoEnvioHandoff;
+function readState(metadata: Metadata): EstadoEnvioHandoff | null {
+  const value = metadata[MARCA_ENVIO_HANDOFF];
+  if (value === undefined || value === null) return null;
+  if (typeof value === 'object' && !Array.isArray(value)) {
+    const stateLocal2 = value as Record<string, unknown>;
+    if (['reservado', 'enviado', 'incerto', 'cancelado'].includes(String(stateLocal2.estado)) &&
+        typeof stateLocal2.em === 'string' && Number.isFinite(Date.parse(stateLocal2.em))) {
+      return stateLocal2 as unknown as EstadoEnvioHandoff;
     }
   }
-  // Uma marca ilegível nunca é licença para repetir uma chamada externa.
+
   return { estado: 'incerto', em: new Date(0).toISOString(), motivo: 'marca_ilegivel' };
 }
 
-/** Só este consumidor altera a metadata deste tipo de evento; o dreno altera status/attempts. */
+
 export function criarPersistenciaAvisoHandoff(admin: Admin): Pick<AvisoHandoffDeps,
   'contexto' | 'estado' | 'reservar' | 'concluir' | 'transferenciasLigadas'> {
-  async function metadataDoEvento(row: EventRow): Promise<Metadata> {
+  async function metadataOfEvent(row: EventRow): Promise<Metadata> {
     const { data, error } = await admin.from('event_log').select('metadata')
       .eq('organization_id', row.organization_id).eq('id', row.id)
       .eq('event_type', EVENTO_AVISO_HANDOFF).maybeSingle();
     if (error || !data) throw new Error('aviso_handoff_evento_indisponivel');
     return (data.metadata ?? {}) as Metadata;
   }
-  async function gravarSeIgual(row: EventRow, anterior: Metadata, estado: EstadoEnvioHandoff): Promise<boolean> {
+  async function recordIfEqual(row: EventRow, previousLocal: Metadata, stateLocal3: EstadoEnvioHandoff): Promise<boolean> {
     const { data, error } = await admin.from('event_log')
-      .update({ metadata: { ...anterior, [MARCA_ENVIO_HANDOFF]: estado } })
+      .update({ metadata: { ...previousLocal, [MARCA_ENVIO_HANDOFF]: stateLocal3 } })
       .eq('organization_id', row.organization_id).eq('id', row.id)
-      .eq('event_type', EVENTO_AVISO_HANDOFF).eq('metadata', JSON.stringify(anterior)).select('id');
+      .eq('event_type', EVENTO_AVISO_HANDOFF).eq('metadata', JSON.stringify(previousLocal)).select('id');
     if (error) throw new Error('aviso_handoff_reserva_nao_gravada');
     return (data?.length ?? 0) === 1;
   }
-  async function reciboNaCentral(row: EventRow): Promise<void> {
-    for (let tentativa = 0; tentativa < 3; tentativa++) {
+  async function receiptInCentral(row: EventRow): Promise<void> {
+    for (let attempt = 0; attempt < 3; attempt++) {
       const { data, error } = await admin.from('agent_inbox_items').select('id, body')
         .eq('organization_id', row.organization_id).eq('id', row.payload.central_id)
         .eq('ref_kind', 'conversation').eq('ref_id', row.entity_id).maybeSingle();
       if (error || !data) throw new Error('aviso_handoff_central_indisponivel');
-      // Ler o corpo ANTES do estado: se outro consumidor publicar um recibo
-      // positivo depois desta leitura, o CAS do corpo perde e relê os dois. …
-      const vigente = lerEstado(await metadataDoEvento(row));
-      if (!vigente || vigente.estado === 'reservado') return;
-      const corpo = corpoComResultadoHandoff(data.body ?? '', row.id, vigente);
-      if (data.body === corpo) return;
-      let update = admin.from('agent_inbox_items').update({ body: corpo })
+
+
+      const current = readState(await metadataOfEvent(row));
+      if (!current || current.estado === 'reservado') return;
+      const bodyLocal2 = corpoComResultadoHandoff(data.body ?? '', row.id, current);
+      if (data.body === bodyLocal2) return;
+      let update = admin.from('agent_inbox_items').update({ body: bodyLocal2 })
         .eq('organization_id', row.organization_id).eq('id', data.id)
         .eq('ref_kind', 'conversation').eq('ref_id', row.entity_id);
       update = data.body === null ? update.is('body', null) : update.eq('body', data.body);
-      const gravacao = await update.select('id');
-      if (gravacao.error) throw new Error('aviso_handoff_recibo_nao_gravado');
-      if (gravacao.data?.length === 1) return;
+      const recording = await update.select('id');
+      if (recording.error) throw new Error('aviso_handoff_recibo_nao_gravado');
+      if (recording.data?.length === 1) return;
     }
     throw new Error('aviso_handoff_central_concorrente');
   }
   return {
-    async contexto(org, conversa) {
+    async contexto(org, conversationLocal3) {
       const { data, error } = await admin.from('conversations')
         .select('contact_id, status, bot_silenced_until, metadata')
-        .eq('organization_id', org).eq('id', conversa).maybeSingle();
+        .eq('organization_id', org).eq('id', conversationLocal3).maybeSingle();
       if (error) throw new Error('aviso_handoff_contexto_indisponivel');
       if (!data) return null;
-      const silencio = data.bot_silenced_until;
-      const episodio = data.metadata?.[MARCA_EPISODIO_HANDOFF];
+      const silence = data.bot_silenced_until;
+      const episode = data.metadata?.[MARCA_EPISODIO_HANDOFF];
       return { contactId: data.contact_id,
-        episodio: typeof episodio === 'string' ? episodio : null,
+        episodio: typeof episode === 'string' ? episode : null,
         emHandoff: !['closed', 'resolved', 'archived'].includes(data.status) &&
-          (silencio === 'infinity' || (typeof silencio === 'string' && Date.parse(silencio) > Date.now())),
+          (silence === 'infinity' || (typeof silence === 'string' && Date.parse(silence) > Date.now())),
       };
     },
-    async estado(row) { return lerEstado(await metadataDoEvento(row)); },
+    async estado(row) { return readState(await metadataOfEvent(row)); },
     async transferenciasLigadas(org) {
-      // Erro de leitura LANÇA (o handler devolve error e o dreno tenta de novo):
-      // nunca vira "ligado" para autorizar uma chamada externa.
+
+
       const { data, error } = await admin.from('organizations').select('settings')
         .eq('id', org).maybeSingle();
       if (error || !data) throw new Error('aviso_handoff_opcao_indisponivel');
       return avisoDeTransferenciaLigado((data as { settings?: unknown }).settings);
     },
-    async reservar(row, em) {
-      const anterior = await metadataDoEvento(row);
-      if (lerEstado(anterior)) return false;
-      return gravarSeIgual(row, anterior, { estado: 'reservado', em });
+    async reservar(row, inValueLocal) {
+      const previousLocal2 = await metadataOfEvent(row);
+      if (readState(previousLocal2)) return false;
+      return recordIfEqual(row, previousLocal2, { estado: 'reservado', em: inValueLocal });
     },
-    async concluir(row, pedido) {
-      // Cancelamento concorrente não pode sobrescrever a reserva de quem ganhou.
-      // Recibo positivo tardio pode esclarecer 'incerto'; nunca se faz o inverso.
-      for (let tentativa = 0; tentativa < 3; tentativa++) {
-        const metadata = await metadataDoEvento(row);
-        const atual = lerEstado(metadata);
-        const permitido = atual === null ? pedido.estado === 'cancelado'
-          : atual.estado === 'reservado' ? pedido.estado !== 'cancelado'
-          : atual.estado === 'incerto' ? pedido.estado === 'enviado' && atual.em === pedido.em
+    async concluir(row, request) {
+
+
+      for (let attemptLocal = 0; attemptLocal < 3; attemptLocal++) {
+        const metadata = await metadataOfEvent(row);
+        const currentLocal = readState(metadata);
+        const allowed = currentLocal === null ? request.estado === 'cancelado'
+          : currentLocal.estado === 'reservado' ? request.estado !== 'cancelado'
+          : currentLocal.estado === 'incerto' ? request.estado === 'enviado' && currentLocal.em === request.em
           : false;
-        let final = atual;
-        if (permitido) {
-          if (!(await gravarSeIgual(row, metadata, pedido))) continue;
-          final = pedido;
+        let final = currentLocal;
+        if (allowed) {
+          if (!(await recordIfEqual(row, metadata, request))) continue;
+          final = request;
         }
         if (final === null) throw new Error('aviso_handoff_sem_reserva');
-        // O vencedor ainda está enviando. O perdedor não declara cancelamento.
-        if (final.estado !== 'reservado') await reciboNaCentral(row);
+
+        if (final.estado !== 'reservado') await receiptInCentral(row);
         return;
       }
       throw new Error('aviso_handoff_resultado_concorrente');

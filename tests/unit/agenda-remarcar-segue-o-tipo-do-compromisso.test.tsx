@@ -4,8 +4,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { AgendaClient } from "@/app/app/agenda/_client";
 
-// A tela pergunta a largura da janela num efeito (no celular a visão padrão é a
-// do dia) e o ambiente de teste não traz `matchMedia`.
+
+
 beforeAll(() => {
   Object.defineProperty(window, "matchMedia", {
     writable: true,
@@ -47,21 +47,21 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   }),
 }));
 
-const traduzir = Object.assign((texto: string) => texto, { t: (texto: string) => texto });
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => traduzir }));
+const translate = Object.assign((text: string) => text, { t: (text: string) => text });
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => translate }));
 
 vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   const { ptBR } = await import("date-fns/locale");
   return { useLocaleDeData: () => ptBR, useTagDeIdioma: () => "pt-BR" };
 });
 
-const corposDoPost = vi.hoisted(() => [] as Array<Record<string, unknown>>);
-const corposDoPatch = vi.hoisted(() => [] as Array<Record<string, unknown>>);
+const corposOfPost = vi.hoisted(() => [] as Array<Record<string, unknown>>);
+const corposOfPatch = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 
 vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
   useMarcarAgendamento: () => ({
-    mutateAsync: async (novo: Record<string, unknown>) => {
-      corposDoPost.push(novo);
+    mutateAsync: async (newValue: Record<string, unknown>) => {
+      corposOfPost.push(newValue);
       return { data: { id: "novo-1" } };
     },
     isPending: false,
@@ -70,9 +70,9 @@ vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
 
 vi.mock("@/hooks/agenda/useRemarcarAgendamento", () => ({
   useRemarcarAgendamento: () => ({
-    mutateAsync: async (entrada: Record<string, unknown>) => {
-      corposDoPatch.push(entrada);
-      return { data: { id: String(entrada.id) } };
+    mutateAsync: async (entry: Record<string, unknown>) => {
+      corposOfPatch.push(entry);
+      return { data: { id: String(entry.id) } };
     },
     isPending: false,
   }),
@@ -80,10 +80,10 @@ vi.mock("@/hooks/agenda/useRemarcarAgendamento", () => ({
   useRegistrarDesfecho: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
-/** Quarta 16/09 tem dois horários publicados; o resto do mês não. */
-const filtrosDaConsulta = vi.hoisted(() => [] as Array<Record<string, unknown> | null>);
+
+const filtersOfQuery = vi.hoisted(() => [] as Array<Record<string, unknown> | null>);
 vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
-  useHorariosLivres: (filtro: Record<string, unknown> | null) => (filtrosDaConsulta.push(filtro), {
+  useHorariosLivres: (filter: Record<string, unknown> | null) => (filtersOfQuery.push(filter), {
     data: {
       slots: [{ inicio: "2026-09-16T13:00:00.000Z" }, { inicio: "2026-09-16T14:00:00.000Z" }],
       fuso_da_regra: "America/Sao_Paulo",
@@ -112,7 +112,7 @@ vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
   }),
 }));
 
-const ATENDIMENTO = {
+const SERVICE = {
   id: "tipo-atendimento",
   nome: "Support",
   duracaoMin: 30,
@@ -120,14 +120,14 @@ const ATENDIMENTO = {
   localKind: null,
   localDetalhes: null,
 };
-const AULA = { ...ATENDIMENTO, id: "tipo-aula", nome: "Aula Coletiva", duracaoMin: 40, servico: true };
+const AULA = { ...SERVICE, id: "tipo-aula", nome: "Aula Coletiva", duracaoMin: 40, servico: true };
 
-function montar(agendamentos: Array<Record<string, unknown>>) {
-  const cliente = new QueryClient({
+function build(appointments: Array<Record<string, unknown>>) {
+  const customer = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
-    <QueryClientProvider client={cliente}>
+    <QueryClientProvider client={customer}>
       <AgendaClient
         fusoDaAgenda="America/Sao_Paulo"
         fusoDeApresentacao="America/Sao_Paulo"
@@ -135,28 +135,28 @@ function montar(agendamentos: Array<Record<string, unknown>>) {
         usuarioId="u-atendente"
         googleConfigurado={false}
         faltaNoGoogle={[]}
-        // "Atendimento" primeiro: é o selecionado sem `?tipo=`, como na prova.
-        tiposIniciais={[ATENDIMENTO, AULA]}
-        agendamentosIniciais={agendamentos as never}
+
+        tiposIniciais={[SERVICE, AULA]}
+        agendamentosIniciais={appointments as never}
         podeMarcar
       />
     </QueryClientProvider>,
   );
 }
 
-const compromisso = (tipoId: string, termina: string) => ({
+const commitment = (typeId: string, ends: string) => ({
   id: "a1",
   revision: 3,
   titulo: "Appointment",
   responsavelId: "",
-  tipoId,
+  tipoId: typeId,
   comeca: "2026-09-16T13:00:00.000Z",
-  termina,
+  termina: ends,
   origem: "ui",
   situacao: "confirmed",
 });
 
-function remarcarPara10h() {
+function rescheduleTo10H() {
   fireEvent.click(screen.getByTestId("remarcar-a1"));
   fireEvent.click(screen.getByTestId("dia-2026-09-16"));
   fireEvent.click(screen.getByTestId("horario-10:00"));
@@ -164,8 +164,8 @@ function remarcarPara10h() {
 }
 
 beforeEach(() => {
-  corposDoPatch.length = 0;
-  filtrosDaConsulta.length = 0;
+  corposOfPatch.length = 0;
+  filtersOfQuery.length = 0;
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-09-16T12:00:00.000Z"));
 });
@@ -175,36 +175,36 @@ afterEach(() => {
   cleanup();
 });
 
-describe("remarcar um SERVIÇO com outro tipo selecionado na grade", () => {
-  it("⭐ o painel é do serviço, sem campo de duração, e o PATCH não leva duration_minutes", async () => {
-    montar([compromisso(AULA.id, "2026-09-16T13:40:00.000Z")]);
+describe("reschedule a SERVICE with another type selected in the grid", () => {
+  it("⭐ the panel is from the service, without duration field, and PATCH does not take duration_minutes", async () => {
+    build([commitment(AULA.id, "2026-09-16T13:40:00.000Z")]);
 
     fireEvent.click(screen.getByTestId("remarcar-a1"));
     expect(screen.getByText(/Schedule\s+Aula Coletiva/)).not.toBeNull();
     expect(screen.queryByTestId("duracao-do-atendimento")).toBeNull();
-    // A lista de horários do painel é a do serviço, e sem duração: quem manda é
-    // a agenda publicada. (A grade atrás também consulta, com o tipo DELA.)
-    const doPainel = filtrosDaConsulta.filter((f) => f?.event_type_id === AULA.id);
-    expect(doPainel.length).toBeGreaterThan(0);
-    expect(doPainel.every((f) => f?.duracao_minutos === undefined)).toBe(true);
+
+
+    const ofPanel = filtersOfQuery.filter((f) => f?.event_type_id === AULA.id);
+    expect(ofPanel.length).toBeGreaterThan(0);
+    expect(ofPanel.every((f) => f?.duracao_minutos === undefined)).toBe(true);
 
     fireEvent.click(screen.getByTestId("dia-2026-09-16"));
     fireEvent.click(screen.getByTestId("horario-10:00"));
     fireEvent.click(screen.getByTestId("confirmar-marcacao"));
 
-    await waitFor(() => expect(corposDoPatch).toHaveLength(1));
-    expect(corposDoPatch[0]).toMatchObject({ id: "a1", starts_at: "2026-09-16T13:00:00.000Z" });
-    expect(corposDoPatch[0]).not.toHaveProperty("duration_minutes", expect.anything());
+    await waitFor(() => expect(corposOfPatch).toHaveLength(1));
+    expect(corposOfPatch[0]).toMatchObject({ id: "a1", starts_at: "2026-09-16T13:00:00.000Z" });
+    expect(corposOfPatch[0]).not.toHaveProperty("duration_minutes", expect.anything());
   });
 });
 
-describe("controle: remarcar um atendimento comum continua levando a duração (#4450)", () => {
-  it("o PATCH leva o comprimento do bloco como duração", async () => {
-    montar([compromisso(ATENDIMENTO.id, "2026-09-16T13:50:00.000Z")]);
+describe("control: rescheduling a common appointment continues to take the duration (#4450)", () => {
+  it("PATCH takes the block length as duration", async () => {
+    build([commitment(SERVICE.id, "2026-09-16T13:50:00.000Z")]);
 
-    remarcarPara10h();
+    rescheduleTo10H();
 
-    await waitFor(() => expect(corposDoPatch).toHaveLength(1));
-    expect(corposDoPatch[0]).toMatchObject({ id: "a1", duration_minutes: 50 });
+    await waitFor(() => expect(corposOfPatch).toHaveLength(1));
+    expect(corposOfPatch[0]).toMatchObject({ id: "a1", duration_minutes: 50 });
   });
 });

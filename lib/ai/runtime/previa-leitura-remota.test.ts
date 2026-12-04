@@ -15,9 +15,9 @@ import type { ServidorDoAgenteNoTurno } from "@/lib/mcp/servidor-externo/do-agen
 import { toolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
-const SERVIDOR_ID = "5e5e5e5e-0000-4000-8000-000000000748";
+const SERVER_ID = "5e5e5e5e-0000-4000-8000-000000000748";
 
-function anunciada(
+function announced(
   name: string,
   description: string,
   annotations?: { readOnlyHint?: unknown },
@@ -29,31 +29,31 @@ function anunciada(
   };
 }
 
-const FERRAMENTAS: FerramentaRemota[] = [
-  // Leitura declarada pelo servidor E marcada pelo admin: roda na prévia.
-  anunciada("consultar_pedido", "Consulta um pedido", { readOnlyHint: true }),
-  // Sem `readOnlyHint`: o admin pode marcar "leitura", mas a definição sai
-  // `write` (as duas metades são necessárias).
-  anunciada("consultar_saldo", "Consulta o saldo (não declarado leitura)"),
-  // `readOnlyHint: false` explícito: também é escrita para a classificação.
-  anunciada("alterar_pedido", "Altera um pedido", { readOnlyHint: false }),
+const TOOLS: FerramentaRemota[] = [
+
+  announced("consultar_pedido", "Consulta um pedido", { readOnlyHint: true }),
+
+
+  announced("consultar_saldo", "Consulta o saldo (não declarado leitura)"),
+
+  announced("alterar_pedido", "Altera um pedido", { readOnlyHint: false }),
 ];
 
 const TOOL_IDS = [
-  toolIdRemoto("consultar_pedido", "leitura", SERVIDOR_ID),
-  toolIdRemoto("consultar_saldo", "leitura", SERVIDOR_ID),
-  toolIdRemoto("alterar_pedido", "leitura", SERVIDOR_ID),
+  toolIdRemoto("consultar_pedido", "leitura", SERVER_ID),
+  toolIdRemoto("consultar_saldo", "leitura", SERVER_ID),
+  toolIdRemoto("alterar_pedido", "leitura", SERVER_ID),
 ];
 
-const fetchDaPrevia = vi.fn(async () => {
+const previewFetch = vi.fn(async () => {
   throw new Error("a prévia não deveria falar com o servidor neste teste");
 }) as unknown as FetchLike & ReturnType<typeof vi.fn>;
 
-function servidorDoAgente(): ServidorDoAgenteNoTurno {
+function agentServer(): ServidorDoAgenteNoTurno {
   return {
     estado: "pronto",
     servidor: {
-      id: SERVIDOR_ID,
+      id: SERVER_ID,
       organizationId: ORG,
       agentId: "a9e1c111-0000-4000-8000-000000000001",
       nome: "ERP do agente",
@@ -69,9 +69,9 @@ function servidorDoAgente(): ServidorDoAgenteNoTurno {
       retencaoHoras: 24,
       ativo: true,
     },
-    ferramentas: FERRAMENTAS,
+    ferramentas: TOOLS,
     chamavel: { endpoint: "https://erp.example.com/mcp", chave: "chave-de-teste" },
-    fetch: fetchDaPrevia,
+    fetch: previewFetch,
   };
 }
 
@@ -89,8 +89,8 @@ const auth: McpAuthResult = {
   scopes: ["mcp:read", "mcp:write", "actor:ai_agent"],
 };
 
-/** A ponte como o turno do engine a chama (`buildMcpTurnTools` → esta função). */
-function montarNaPonte() {
+
+function buildInBridge() {
   const supabase = {} as SupabaseClient;
   const handoffSignal: RuntimeHandoffSignal = { triggered: false };
   const ctx = {
@@ -108,7 +108,7 @@ function montarNaPonte() {
     toolIds: TOOL_IDS,
     handoffToolEnabled: false,
     handoffSignal,
-    servidoresDoAgente: [servidorDoAgente()],
+    servidoresDoAgente: [agentServer()],
   });
 }
 
@@ -117,8 +117,8 @@ const preview = (): TurnPreview =>
     kind: "sandbox",
     organizationId: ORG,
     runId: "preview-4317",
-    // Testar roda sem contato; é o caso em que a lista de leituras do catálogo
-    // não salva nada e a marca é a única porta.
+
+
     contactId: null,
     channelId: null,
     agent: {},
@@ -148,48 +148,48 @@ const gate = (): GateContext =>
     openedCaseThisTurn: false,
   }) as GateContext;
 
-async function executar(
+async function execute(
   tools: ReturnType<typeof applyPreviewPolicy>,
-  nome: string,
+  name: string,
 ): Promise<unknown> {
-  return tools[nome]!.execute!({}, { toolCallId: "t", messages: [], context: undefined });
+  return tools[name]!.execute!({}, { toolCallId: "t", messages: [], context: undefined });
 }
 
-describe("#4317 — consultas dos servidores MCP do agente na prévia", () => {
-  it("aceita a Leitura com readOnlyHint: true do servidor do agente", () => {
+describe("#4317 — agent MCP-server queries in preview", () => {
+  it("accepts an agent-server Read tool with readOnlyHint: true", () => {
     const p = preview();
-    const ponte = montarNaPonte();
-    // A ponte montou a remota namespaced e a classificou como leitura.
-    expect(Object.keys(ponte)).toContain("erp__consultar_pedido");
-    const politica = applyPreviewPolicy(ponte, p, gate(), () => []);
-    expect(politica["erp__consultar_pedido"]).toBe(ponte["erp__consultar_pedido"]);
+    const bridge = buildInBridge();
+
+    expect(Object.keys(bridge)).toContain("erp__consultar_pedido");
+    const policy = applyPreviewPolicy(bridge, p, gate(), () => []);
+    expect(policy["erp__consultar_pedido"]).toBe(bridge["erp__consultar_pedido"]);
     expect(p.result.impediments).toEqual([]);
-    expect(fetchDaPrevia).not.toHaveBeenCalled();
+    expect(previewFetch).not.toHaveBeenCalled();
   });
 
-  it("recusa quando o readOnlyHint está ausente ou é false, mesmo marcada Leitura pelo admin", async () => {
+  it("rejects absent/false readOnlyHint even when marked Read by admin", async () => {
     const p = preview();
-    const politica = applyPreviewPolicy(montarNaPonte(), p, gate(), () => []);
+    const policy = applyPreviewPolicy(buildInBridge(), p, gate(), () => []);
 
-    const semHint = await executar(politica, "erp__consultar_saldo");
-    expect(semHint).toMatchObject({ ok: false, error: { code: "unknown_preview_tool" } });
+    const withoutHint = await execute(policy, "erp__consultar_saldo");
+    expect(withoutHint).toMatchObject({ ok: false, error: { code: "unknown_preview_tool" } });
 
-    const hintFalso = await executar(politica, "erp__alterar_pedido");
-    expect(hintFalso).toMatchObject({ ok: false, error: { code: "unknown_preview_tool" } });
+    const fakeHint = await execute(policy, "erp__alterar_pedido");
+    expect(fakeHint).toMatchObject({ ok: false, error: { code: "unknown_preview_tool" } });
 
     expect(p.result.impediments.map((i) => i.message)).toEqual([
       "erp__consultar_saldo",
       "erp__alterar_pedido",
     ]);
-    expect(fetchDaPrevia).not.toHaveBeenCalled();
+    expect(previewFetch).not.toHaveBeenCalled();
   });
 
-  it("recusa a Escrita marcada como Leitura pelo admin (o servidor não a declarou leitura)", async () => {
+  it("rejects Write marked Read by admin when the server did not declare read-only", async () => {
     const p = preview();
-    // Mesma bridge, mas a escolha do admin vira `escrita`: a definição já não
-    // sai `read` e o objeto não recebe a marca.
+
+
     const supabase = {} as SupabaseClient;
-    const ponte = pickToolsFromMcp({
+    const bridge = pickToolsFromMcp({
       supabase,
       ctx: {
         organizationId: ORG,
@@ -200,32 +200,32 @@ describe("#4317 — consultas dos servidores MCP do agente na prévia", () => {
         supabase,
       } as unknown as McpContext,
       auth,
-      toolIds: [toolIdRemoto("consultar_pedido", "escrita", SERVIDOR_ID)],
+      toolIds: [toolIdRemoto("consultar_pedido", "escrita", SERVER_ID)],
       handoffToolEnabled: false,
       handoffSignal: { triggered: false },
-      servidoresDoAgente: [servidorDoAgente()],
+      servidoresDoAgente: [agentServer()],
     });
-    const politica = applyPreviewPolicy(ponte, p, gate(), () => []);
+    const policy = applyPreviewPolicy(bridge, p, gate(), () => []);
 
-    const recusa = await executar(politica, "erp__consultar_pedido");
-    expect(recusa).toMatchObject({ ok: false, error: { code: "unknown_preview_tool" } });
-    expect(fetchDaPrevia).not.toHaveBeenCalled();
+    const refusal = await execute(policy, "erp__consultar_pedido");
+    expect(refusal).toMatchObject({ ok: false, error: { code: "unknown_preview_tool" } });
+    expect(previewFetch).not.toHaveBeenCalled();
   });
 
-  it("não regride o caso do #3575: cópia do objeto marcado não tem autoridade", async () => {
+  it("no regression for #3575: a copy of the marked object has no authority", async () => {
     const p = preview();
-    const ponte = montarNaPonte();
-    const marcada = ponte["erp__consultar_pedido"]!;
-    const politica = applyPreviewPolicy(
-      // Cópia: a marca é por identidade, e o nome não está no catálogo nativo.
-      { erp__consultar_pedido: { ...marcada } },
+    const bridge = buildInBridge();
+    const marked = bridge["erp__consultar_pedido"]!;
+    const policy = applyPreviewPolicy(
+
+      { erp__consultar_pedido: { ...marked } },
       p,
       gate(),
       () => [],
     );
-    const recusa = await executar(politica, "erp__consultar_pedido");
-    expect(recusa).toMatchObject({ ok: false, error: { code: "unknown_preview_tool" } });
+    const refusal = await execute(policy, "erp__consultar_pedido");
+    expect(refusal).toMatchObject({ ok: false, error: { code: "unknown_preview_tool" } });
     expect(p.result.impediments[0]?.code).toBe("unknown_preview_tool");
-    expect(fetchDaPrevia).not.toHaveBeenCalled();
+    expect(previewFetch).not.toHaveBeenCalled();
   });
 });

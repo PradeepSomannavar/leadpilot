@@ -4,74 +4,74 @@ import { buildContext } from "@/lib/automation/engine";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const OUTRA_ORG = "22222222-2222-4222-8222-222222222222";
-const CONTATO = "33333333-3333-4333-8333-333333333333";
-const CONTATO_SEM_NEGOCIO = "44444444-4444-4444-8444-444444444444";
-const NEGOCIO_ANTIGO = "55555555-5555-4555-8555-555555555555";
-const NEGOCIO_NOVO = "66666666-6666-4666-8666-666666666666";
-const NEGOCIO_DE_OUTRA_ORG = "77777777-7777-4777-8777-777777777777";
+const OTHER_ORG = "22222222-2222-4222-8222-222222222222";
+const CONTACT = "33333333-3333-4333-8333-333333333333";
+const CONTACT_WITHOUT_DEAL = "44444444-4444-4444-8444-444444444444";
+const OLD_DEAL = "55555555-5555-4555-8555-555555555555";
+const NEW_DEAL = "66666666-6666-4666-8666-666666666666";
+const DEAL_OF_OTHER_ORG = "77777777-7777-4777-8777-777777777777";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-const CONTATOS: Linha[] = [
-  { id: CONTATO, organization_id: ORG, name: "Marisa Fontenelle", phone_number: "+5511900000000" },
-  { id: CONTATO_SEM_NEGOCIO, organization_id: ORG, name: "Sem card", phone_number: "+5511900000001" },
+const CONTACTS: Row[] = [
+  { id: CONTACT, organization_id: ORG, name: "Marisa Fontenelle", phone_number: "+5511900000000" },
+  { id: CONTACT_WITHOUT_DEAL, organization_id: ORG, name: "Sem card", phone_number: "+5511900000001" },
 ];
 
-const NEGOCIOS: Linha[] = [
-  // O mais RECENTE do contato é de outra organização: se o filtro de org
-  // faltasse, seria ele a aparecer no contexto.
+const DEALS: Row[] = [
+
+
   {
-    id: NEGOCIO_DE_OUTRA_ORG,
-    organization_id: OUTRA_ORG,
-    contact_id: CONTATO,
+    id: DEAL_OF_OTHER_ORG,
+    organization_id: OTHER_ORG,
+    contact_id: CONTACT,
     status: "open",
     created_at: "2026-11-01T12:00:00Z",
   },
   {
-    id: NEGOCIO_ANTIGO,
+    id: OLD_DEAL,
     organization_id: ORG,
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     status: "open",
     stage_id: "88888888-8888-4888-8888-888888888888",
     created_at: "2026-10-01T12:00:00Z",
   },
   {
-    id: NEGOCIO_NOVO,
+    id: NEW_DEAL,
     organization_id: ORG,
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     status: "open",
     stage_id: "99999999-9999-4999-8999-999999999999",
     created_at: "2026-10-20T12:00:00Z",
   },
 ];
 
-/** Dublê mínimo do service-role: aplica `eq` e `order`, tudo mais vira cadeia. */
-function cliente(tabelas: Record<string, Linha[]>) {
+
+function customer(tables: Record<string, Row[]>) {
   return {
-    from(tabela: string) {
-      const filtros: Array<[string, unknown]> = [];
-      let ordem: string | null = null;
-      let decrescente = false;
+    from(table: string) {
+      const filters: Array<[string, unknown]> = [];
+      let order: string | null = null;
+      let descending = false;
       const q = {
         select: () => q,
-        eq: (coluna: string, valor: unknown) => (filtros.push([coluna, valor]), q),
-        order: (coluna: string, opcoes?: { ascending?: boolean }) => {
-          ordem = coluna;
-          decrescente = opcoes?.ascending === false;
+        eq: (column: string, value: unknown) => (filters.push([column, value]), q),
+        order: (column: string, options?: { ascending?: boolean }) => {
+          order = column;
+          descending = options?.ascending === false;
           return q;
         },
         limit: () => q,
         maybeSingle: async () => {
-          const linhas = (tabelas[tabela] ?? []).filter((l) => filtros.every(([c, v]) => l[c] === v));
-          if (ordem) {
-            linhas.sort((a, b) => {
-              const va = String(a[ordem!] ?? "");
-              const vb = String(b[ordem!] ?? "");
-              return decrescente ? vb.localeCompare(va) : va.localeCompare(vb);
+          const rows = (tables[table] ?? []).filter((l) => filters.every(([c, v]) => l[c] === v));
+          if (order) {
+            rows.sort((a, b) => {
+              const va = String(a[order!] ?? "");
+              const vb = String(b[order!] ?? "");
+              return descending ? vb.localeCompare(va) : va.localeCompare(vb);
             });
           }
-          return { data: linhas[0] ?? null, error: null };
+          return { data: rows[0] ?? null, error: null };
         },
       };
       return q;
@@ -79,8 +79,8 @@ function cliente(tabelas: Record<string, Linha[]>) {
   } as never;
 }
 
-/** A linha que o `fn_emit_message_event` grava para mensagem de ENTRADA. */
-function eventoDeMensagem(contactId = CONTATO): EventRow {
+
+function eventOfMessage(contactId = CONTACT): EventRow {
   return {
     id: "aaaaaaaa-0000-4000-8000-000000000001",
     organization_id: ORG,
@@ -92,28 +92,28 @@ function eventoDeMensagem(contactId = CONTATO): EventRow {
   } as unknown as EventRow;
 }
 
-describe("contexto de mensagem recebida (#3974)", () => {
-  it("traz o negócio do contato, e não só o contato", async () => {
-    const contexto = await buildContext(cliente({ contacts: CONTATOS, crm_leads: NEGOCIOS }), eventoDeMensagem());
+describe("received-message context (#3974)", () => {
+  it("includes the contact's deal, not just the contact", async () => {
+    const context = await buildContext(customer({ contacts: CONTACTS, crm_leads: DEALS }), eventOfMessage());
 
-    expect(contexto.contact).toMatchObject({ id: CONTATO });
-    expect(contexto.lead).toMatchObject({ id: NEGOCIO_NOVO });
+    expect(context.contact).toMatchObject({ id: CONTACT });
+    expect(context.lead).toMatchObject({ id: NEW_DEAL });
   });
 
-  it("com vários negócios abertos, vence o MAIS RECENTE da organização do evento", async () => {
-    const contexto = await buildContext(cliente({ contacts: CONTATOS, crm_leads: NEGOCIOS }), eventoDeMensagem());
+  it("multiple open deals: the MOST RECENT within the event organization wins", async () => {
+    const context = await buildContext(customer({ contacts: CONTACTS, crm_leads: DEALS }), eventOfMessage());
 
-    // O de outra organização é mais novo; se o recorte de org faltasse, seria ele.
-    expect(contexto.lead).toMatchObject({ id: NEGOCIO_NOVO });
+
+    expect(context.lead).toMatchObject({ id: NEW_DEAL });
   });
 
-  it("contato sem negócio não quebra e não inventa `lead`", async () => {
-    const contexto = await buildContext(
-      cliente({ contacts: CONTATOS, crm_leads: NEGOCIOS }),
-      eventoDeMensagem(CONTATO_SEM_NEGOCIO),
+  it("contact without a deal neither crashes nor invents `lead`", async () => {
+    const context = await buildContext(
+      customer({ contacts: CONTACTS, crm_leads: DEALS }),
+      eventOfMessage(CONTACT_WITHOUT_DEAL),
     );
 
-    expect(contexto.contact).toMatchObject({ id: CONTATO_SEM_NEGOCIO });
-    expect(contexto.lead).toBeUndefined();
+    expect(context.contact).toMatchObject({ id: CONTACT_WITHOUT_DEAL });
+    expect(context.lead).toBeUndefined();
   });
 });

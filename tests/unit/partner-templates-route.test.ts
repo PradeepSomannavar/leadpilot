@@ -10,8 +10,8 @@ const h = vi.hoisted(() => ({
   create: vi.fn(),
   list: vi.fn(),
   upserts: [] as Record<string, unknown>[],
-  // O sincronizar espelha: apaga os modelos de OUTRA conta da mesma conexão
-  // (`delete().eq().eq().neq("waba_id", …)`) antes do upsert.
+
+
   deletes: [] as Array<{ tabela: string; filtros: Array<[string, string, unknown]> }>,
   erroDoDelete: null as { message: string } | null,
   apagadas: 0,
@@ -29,39 +29,39 @@ vi.mock("@/lib/channels", async (original) => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
+    from: (table: string) => {
       const q = {
         select: () => q,
         eq: () => q,
         delete: () => {
-          const registro = { tabela, filtros: [] as Array<[string, string, unknown]> };
-          h.deletes.push(registro);
-          h.ordem.push(`delete:${tabela}`);
+          const record = { tabela: table, filtros: [] as Array<[string, string, unknown]> };
+          h.deletes.push(record);
+          h.ordem.push(`delete:${table}`);
           const d = {
-            eq: (c: string, v: unknown) => (registro.filtros.push(["eq", c, v]), d),
-            neq: (c: string, v: unknown) => (registro.filtros.push(["neq", c, v]), d),
+            eq: (c: string, v: unknown) => (record.filtros.push(["eq", c, v]), d),
+            neq: (c: string, v: unknown) => (record.filtros.push(["neq", c, v]), d),
             then: (ok: (r: unknown) => unknown) => ok({ error: h.erroDoDelete, count: h.apagadas }),
           };
           return d;
         },
         limit: () => q,
         update: () => q,
-        insert: async (linha: Record<string, unknown>) => {
-          if (tabela === "agent_inbox_items") h.avisos.push(linha);
+        insert: async (row: Record<string, unknown>) => {
+          if (table === "agent_inbox_items") h.avisos.push(row);
           return { error: null };
         },
         order: () => q,
         maybeSingle: async () => ({
-          // `agent_inbox_items`: nenhum aviso aberto.
+
           data:
-            tabela === "agent_inbox_items"
+            table === "agent_inbox_items"
               ? null
               : { id: "sess-1", provider: "zernio", zernio_account_id: "ACC" },
           error: null,
         }),
-        upsert: async (linha: Record<string, unknown>) => {
-          h.upserts.push(linha);
-          h.ordem.push(`upsert:${tabela}`);
+        upsert: async (row: Record<string, unknown>) => {
+          h.upserts.push(row);
+          h.ordem.push(`upsert:${table}`);
           return { error: null };
         },
         then: (ok: (r: unknown) => unknown) => ok({ data: [], error: null }),
@@ -73,13 +73,13 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { GET, POST } from "@/app/api/v1/channels/partner/templates/route";
 
-const URL_ = "https://crm.test/api/v1/channels/partner/templates";
+const URL = "https://crm.test/api/v1/channels/partner/templates";
 const post = (body: unknown) =>
-  POST(new NextRequest(URL_, { method: "POST", body: JSON.stringify(body) }));
+  POST(new NextRequest(URL, { method: "POST", body: JSON.stringify(body) }));
 
-const CORPO = [{ type: "BODY", text: "Olá {{1}}", example: { body_text: [["Ana"]] } }];
-const PERMITIDO = { ok: true, org: { orgId: "org-da-sessao" }, user: { id: "u-1", idioma: "pt-BR" } };
-const RECUSADO = () => ({ ok: false, response: new Response(null, { status: 403 }) });
+const BODY = [{ type: "BODY", text: "Olá {{1}}", example: { body_text: [["Ana"]] } }];
+const ALLOWED = { ok: true, org: { orgId: "org-da-sessao" }, user: { id: "u-1", idioma: "pt-BR" } };
+const REFUSED = () => ({ ok: false, response: new Response(null, { status: 403 }) });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -89,24 +89,24 @@ beforeEach(() => {
   h.apagadas = 0;
   h.avisos = [];
   h.ordem = [];
-  h.role.mockResolvedValue(PERMITIDO);
+  h.role.mockResolvedValue(ALLOWED);
   h.find.mockResolvedValue({ id: "sess-1", archivedAt: null });
   h.list.mockResolvedValue([
-    { name: "boas_vindas", language: "pt_BR", status: "APPROVED", category: "UTILITY", components: CORPO },
+    { name: "boas_vindas", language: "pt_BR", status: "APPROVED", category: "UTILITY", components: BODY },
   ]);
   h.create.mockResolvedValue({});
 });
 
-describe("rota de modelos do canal intermediado", () => {
-  it("ler pede agent; sincronizar e criar pedem admin", async () => {
+describe("brokered channel model route", () => {
+  it("read asks agent; sync and create ask admin", async () => {
     expect((await GET()).status).toBe(200);
     expect((await post({ acao: "sincronizar" })).status).toBe(200);
     expect(h.role.mock.calls.map((c) => c[0])).toEqual(["agent", "admin"]);
   });
 
-  it("papel recusado (viewer no POST) devolve 403 antes de olhar conexão ou corpo", async () => {
-    h.role.mockResolvedValue(RECUSADO());
-    // Corpo inválido de propósito: o 403 vem antes do 422 e do 404.
+  it("role refused (viewer on POST) returns 403 before looking at connection or body", async () => {
+    h.role.mockResolvedValue(REFUSED());
+
     h.find.mockResolvedValue(null);
     expect((await post({ acao: "apagar" })).status).toBe(403);
     expect((await GET()).status).toBe(403);
@@ -115,33 +115,33 @@ describe("rota de modelos do canal intermediado", () => {
     expect(h.list).not.toHaveBeenCalled();
   });
 
-  it("corpo inválido é 422 e não toca a plataforma", async () => {
-    for (const corpo of [
+  it("invalid body is 422 and does not touch the platform", async () => {
+    for (const bodyLocal of [
       null,
       {},
       { acao: "apagar" },
       { acao: "criar", name: "x", language: "pt_BR" },
-      { acao: "criar", name: "x", language: "pt_BR", category: "OUTRA", components: CORPO },
+      { acao: "criar", name: "x", language: "pt_BR", category: "OUTRA", components: BODY },
     ]) {
-      expect((await post(corpo)).status, JSON.stringify(corpo)).toBe(422);
+      expect((await post(bodyLocal)).status, JSON.stringify(bodyLocal)).toBe(422);
     }
     expect(h.create).not.toHaveBeenCalled();
     expect(h.list).not.toHaveBeenCalled();
   });
 
-  it("criar usa a organização da SESSÃO (não do corpo) e audita com o autor", async () => {
+  it("create uses the SESSION organization (not the body) and audits with the author", async () => {
     const r = await post({
       acao: "criar",
       organization_id: "org-do-corpo",
       name: "boas_vindas",
       language: "pt_BR",
-      components: CORPO,
+      components: BODY,
     });
     expect(r.status).toBe(200);
     expect(h.create).toHaveBeenCalledWith({
       organizationId: "org-da-sessao",
       sessionRef: "ACC",
-      draft: { name: "boas_vindas", language: "pt_BR", category: "UTILITY", components: CORPO },
+      draft: { name: "boas_vindas", language: "pt_BR", category: "UTILITY", components: BODY },
     });
     expect(h.audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "template.created", actorUserId: "u-1", organizationId: "org-da-sessao" }),
@@ -149,7 +149,7 @@ describe("rota de modelos do canal intermediado", () => {
     expect(h.upserts[0]).toMatchObject({ organization_id: "org-da-sessao", channel_session_id: "sess-1" });
   });
 
-  it("⭐ sincronizar apaga, antes do upsert, só os modelos de OUTRA conta desta conexão", async () => {
+  it("⭐ synchronize deletes, before upsert, only models from ANOTHER account in this connection", async () => {
     expect((await post({ acao: "sincronizar" })).status).toBe(200);
 
     expect(h.deletes).toEqual([
@@ -165,26 +165,26 @@ describe("rota de modelos do canal intermediado", () => {
     expect(h.ordem).toEqual(["delete:meta_templates", "upsert:meta_templates"]);
   });
 
-  it("a limpeza que falha não derruba a sincronização — o upsert segue e a rota responde 200", async () => {
+  it("the cleanup that fails does not drop the synchronization — the upsert follows and the route responds 200", async () => {
     h.erroDoDelete = { message: "permission denied" };
     expect((await post({ acao: "sincronizar" })).status).toBe(200);
     expect(h.upserts).toHaveLength(1);
     expect(h.avisos).toHaveLength(1);
   });
 
-  it("sincronizar que tirou modelos de outra conta avisa na Central", async () => {
+  it("synchronizing that you took models from another account will notify you in the Center", async () => {
     h.apagadas = 2;
     expect((await post({ acao: "sincronizar" })).status).toBe(200);
     expect(h.avisos).toHaveLength(1);
     expect(h.avisos[0]).toMatchObject({ organization_id: "org-da-sessao", kind: "channel_template_review" });
   });
 
-  it("sincronizar sem nada a tirar não abre aviso", async () => {
+  it("synchronizing without anything to remove does not open a warning", async () => {
     expect((await post({ acao: "sincronizar" })).status).toBe(200);
     expect(h.avisos).toEqual([]);
   });
 
-  it("⭐ sincronizar que tirou modelos audita template.deleted, com o motivo e a contagem", async () => {
+  it("⭐ Sync that took template.deleted audits templates, with reason and count", async () => {
     h.apagadas = 2;
     expect((await post({ acao: "sincronizar" })).status).toBe(200);
     expect(h.audit).toHaveBeenCalledTimes(1);
@@ -200,12 +200,12 @@ describe("rota de modelos do canal intermediado", () => {
     );
   });
 
-  it("sincronizar sem nada a tirar não audita apagamento", async () => {
+  it("sync with nothing to remove does not audit deletion", async () => {
     expect((await post({ acao: "sincronizar" })).status).toBe(200);
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("limpeza recusada não audita apagamento: nenhum modelo saiu", async () => {
+  it("cleaning refused does not audit deletion: no model left", async () => {
     h.erroDoDelete = { message: "service_configuration_invalid" };
     h.apagadas = 2;
     expect((await post({ acao: "sincronizar" })).status).toBe(200);

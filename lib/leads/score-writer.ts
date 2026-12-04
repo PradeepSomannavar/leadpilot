@@ -3,11 +3,11 @@ import { calculaScore, type SinaisDoLead } from "@/lib/leads/score-formula";
 import { classifyRisk, resolveStageWindow } from "@/lib/leads/risk-radar";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 
-/** Lê os sinais de UM lead e grava (ou apaga) o score dele. */
+
 export interface ResultadoDaEscrita {
   leadId: string;
   gravou: boolean;
-  /** Quando não gravou, o porquê — para o log, nunca para a tela. */
+
   motivo?: string;
 }
 
@@ -15,7 +15,7 @@ export async function recalculaScoreDoLead(
   db: Queryable,
   organizationId: string,
   leadId: string,
-  agora = new Date(),
+  now = new Date(),
 ): Promise<ResultadoDaEscrita> {
   const { rows } = await db.query<{
     status: "open" | "won" | "lost";
@@ -52,34 +52,34 @@ export async function recalculaScoreDoLead(
   const lead = rows[0];
   if (!lead) return { leadId, gravou: false, motivo: "lead_inexistente" };
 
-  // Recência SEMPRE pelo classificador único — a fórmula recebe o bucket
-  // pronto e não conhece hora nenhuma.
-  const referencia = lead.last_activity_at ?? lead.created_at;
-  const agenda = lead.contact_id ? await protecaoAgendaPg(db, organizationId, lead.contact_id, agora) : undefined;
-  if (agenda?.motivo === "leitura_indisponivel") return { leadId, gravou: false, motivo: "agenda_indisponivel" };
-  const risco = classifyRisk({
-    agenda,
-    lastActivityAt: new Date(referencia),
-    now: agora,
+
+
+  const reference = lead.last_activity_at ?? lead.created_at;
+  const calendar = lead.contact_id ? await protecaoAgendaPg(db, organizationId, lead.contact_id, now) : undefined;
+  if (calendar?.motivo === "leitura_indisponivel") return { leadId, gravou: false, motivo: "agenda_indisponivel" };
+  const risk = classifyRisk({
+    agenda: calendar,
+    lastActivityAt: new Date(reference),
+    now: now,
     inFlight: false,
     window: resolveStageWindow({ expected_duration_hours: lead.expected_duration_hours }),
   }).bucket;
 
-  const sinais: SinaisDoLead = {
+  const signals: SinaisDoLead = {
     commitments: lead.commitments ?? [],
     objections: lead.objections ?? [],
     checkpointId: lead.checkpoint_id,
     qualification: lead.qualification ?? {},
-    risco,
+    risco: risk,
     status: lead.status,
     bandAnterior: lead.band_anterior,
   };
 
-  const calculado = calculaScore(sinais);
+  const calculated = calculaScore(signals);
 
-  if (calculado.score === null || calculado.band === null) {
-    // APAGA em vez de deixar o número velho. Score que deixou de ter lastro é
-    // pior que score nenhum:
+  if (calculated.score === null || calculated.band === null) {
+
+
     await db.query(
       `update crm_lead_scores
           set ai_probability = null, ai_probability_reason = null,
@@ -89,11 +89,11 @@ export async function recalculaScoreDoLead(
         where organization_id = $1 and lead_id = $2`,
       [organizationId, leadId],
     );
-    return { leadId, gravou: false, motivo: calculado.semSinal ?? "sem_score" };
+    return { leadId, gravou: false, motivo: calculated.semSinal ?? "sem_score" };
   }
 
-  // `band_since` só se move quando a FAIXA muda — é o que permite dizer "está
-  // quente há dois dias" sem recalcular nada.
+
+
   await db.query(
     `insert into crm_lead_scores (
        lead_id, organization_id, ai_probability, ai_probability_reason,
@@ -113,10 +113,10 @@ export async function recalculaScoreDoLead(
     [
       leadId,
       organizationId,
-      calculado.score,
-      calculado.reason,
-      JSON.stringify(calculado.evidence),
-      calculado.band,
+      calculated.score,
+      calculated.reason,
+      JSON.stringify(calculated.evidence),
+      calculated.band,
     ],
   );
   return { leadId, gravou: true };

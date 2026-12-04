@@ -35,8 +35,8 @@ function loadCreds(): Creds {
 }
 
 function loadInternalSecret(): string {
-  const envDeTeste = carregarEnvLocal();
-  const match = [null, envDeTeste.INTERNAL_SECRET];
+  const envOfTeste = carregarEnvLocal();
+  const match = [null, envOfTeste.INTERNAL_SECRET];
   const secret = match?.[1]?.trim();
   if (!secret) throw new Error("INTERNAL_SECRET não encontrado em .env.local");
   return secret;
@@ -49,7 +49,6 @@ test.beforeAll(async () => {
 });
 const secret = loadInternalSecret();
 
-/** Roda 1 subcomando do helper de SQL cru e devolve o JSON impresso na última linha. */
 function runHelper(args: string[]): unknown {
   const stdout = execFileSync("npx", ["tsx", "scripts/e2e-followup-journey-helpers.ts", ...args], {
     encoding: "utf8",
@@ -90,8 +89,6 @@ async function connectHandles(
   targetNodeId: string,
   sourceHandleId?: string,
 ): Promise<void> {
-  // Nó que ramifica tem uma bolinha por saída: `.source` sozinho casa várias e o
-  // modo estrito recusa. Quem arrasta de um nó desses diz de qual saída.
   const sourceSel = sourceHandleId
     ? `.react-flow__node[data-id="${sourceNodeId}"] .react-flow__handle.source[data-handleid="${sourceHandleId}"]`
     : `.react-flow__node[data-id="${sourceNodeId}"] .react-flow__handle.source`;
@@ -157,7 +154,7 @@ interface EnrollmentRow {
   completed_at: string | null;
 }
 
-test.describe("followup — jornada completa (Task 8.3)", () => {
+test.describe("followup — complete journey (Task 8.3)", () => {
   test.use({ viewport: { width: 1600, height: 1000 } });
 
   test.beforeAll(() => {
@@ -165,7 +162,7 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   });
 
-  test("silêncio → enroll → trigger→wait→action→classify → resposta → outcome → fila", async ({ page }) => {
+  test("silence → enroll → trigger→wait→action→classify → response → outcome → queue", async ({ page }) => {
     test.setTimeout(300_000);
     expect(creds.admin_totp?.secret, "seed deve gravar admin_totp em .e2e-creds.json").toBeTruthy();
     expect(creds.followup_agent_fixtures, "seed-e2e-followup-agent.ts deve gravar followup_agent_fixtures").toBeTruthy();
@@ -197,8 +194,8 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     const waitId = await page.locator('.react-flow__node[data-id^="wait-"]').getAttribute("data-id");
     const actionId = await page.locator('.react-flow__node[data-id^="action-"]').getAttribute("data-id");
     const classifyId = await page.locator('.react-flow__node[data-id^="ai_classify-"]').getAttribute("data-id");
-    const [endPositivoId, endNoReplyId, endFallbackId] = await nodeIdsByPrefix(page, "end");
-    if (!triggerId || !waitId || !actionId || !classifyId || !endPositivoId || !endNoReplyId || !endFallbackId) {
+    const [endPositiveId, endInReplyId, endFallbackId] = await nodeIdsByPrefix(page, "end");
+    if (!triggerId || !waitId || !actionId || !classifyId || !endPositiveId || !endInReplyId || !endFallbackId) {
       throw new Error("node ids ausentes após montar a paleta");
     }
 
@@ -212,16 +209,14 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     await moveNodeTo(page, waitId, ...at(150, 190));
     await moveNodeTo(page, actionId, ...at(150, 330));
     await moveNodeTo(page, classifyId, ...at(150, 470));
-    await moveNodeTo(page, endPositivoId, ...at(60, 650));
-    await moveNodeTo(page, endNoReplyId, ...at(260, 650));
+    await moveNodeTo(page, endPositiveId, ...at(60, 650));
+    await moveNodeTo(page, endInReplyId, ...at(260, 650));
     await moveNodeTo(page, endFallbackId, ...at(460, 650));
 
     await page.locator(`[data-testid="node-card-${classifyId}"]`).click();
     const panel = page.getByTestId("node-config-panel");
     await panel.getByLabel("Classes (comma-separated)").fill("positivo");
     await panel.getByLabel("Classes (comma-separated)").blur();
-    // "1 classe", não "1 classes": o card conta em português, e esta linha fixava
-    // o plural errado que o produto mostrava.
     await expect(page.locator(`[data-testid="node-card-${classifyId}"]`)).toContainText("1 classe · espera");
 
     await page.locator(`[data-testid="node-card-${actionId}"]`).click();
@@ -230,21 +225,20 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     await panel.getByLabel("Instruction for the AI").blur();
     await expect(page.locator(`[data-testid="node-card-${actionId}"]`)).toContainText("Pergunte com simpatia");
 
-    await page.locator(`[data-testid="node-card-${endPositivoId}"]`).click();
+    await page.locator(`[data-testid="node-card-${endPositiveId}"]`).click();
     await panel.locator("#end-outcome").click();
     await page.getByRole("option", { name: "Converted", exact: true }).click();
-    await expect(page.locator(`[data-testid="node-card-${endPositivoId}"]`)).toContainText("Converted");
+    await expect(page.locator(`[data-testid="node-card-${endPositiveId}"]`)).toContainText("Converted");
 
     await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
     await expect(page.getByTestId("node-config-sheet")).toHaveCount(0);
 
-    // Conecta — ordem fixa os ids das arestas (edge-1..edge-6, contador monotônico).
-    await connectHandles(page, triggerId, waitId); // edge-1
-    await connectHandles(page, waitId, actionId); // edge-2
+    await connectHandles(page, triggerId, waitId);
+    await connectHandles(page, waitId, actionId);
     await connectHandles(page, actionId, classifyId);
-    await connectHandles(page, classifyId, endPositivoId, "else"); // edge-4 → class_match positivo
-    await connectHandles(page, classifyId, endNoReplyId, "else"); // edge-5 → class_match no_reply
-    await connectHandles(page, classifyId, endFallbackId, "else"); // edge-6 → always (fica no default)
+    await connectHandles(page, classifyId, endPositiveId, "else");
+    await connectHandles(page, classifyId, endInReplyId, "else");
+    await connectHandles(page, classifyId, endFallbackId, "else");
     await expect(page.locator(".react-flow__edge")).toHaveCount(6);
 
     await setEdgeCondition(page, "edge-4", "positivo");
@@ -266,7 +260,7 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     let seed: { contactId: string; contactName: string; conversationId: string; channelSessionId: string } | undefined;
 
     try {
-      runHelper(["prepare-agent-fixtures"]); // credential.validated_at + channel_session=WORKING
+      runHelper(["prepare-agent-fixtures"]);
       const fixtures = creds.followup_agent_fixtures!;
       const agentName = `E2E Agente Jornada ${stamp}`;
       const createAgentRes = await page.request.post("/api/v1/ai/agents", {
@@ -310,7 +304,6 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
       });
       expect(publishAgentRes.status()).toBe(200);
 
-      // Prova via API (não só UI): a version publicada carrega o pointer.
       const versionRes = await page.request.get(`/api/v1/ai/agents/${agentId}/versions/${versionId}`);
       expect(versionRes.status()).toBe(200);
       const { data: persisted } = (await versionRes.json()) as {
@@ -357,8 +350,6 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
         enrollment = runHelper(["find-enrollment", creds.org_id, flowId, seed.contactId]) as EnrollmentRow | null;
       }
       if (!enrollment) throw new Error("varredura de silêncio não enrollou o contato a tempo");
-      // pointer_id/contact_id não precisam de assert: find-enrollment já
-      // filtra por eles no SQL (WHERE), não podem divergir independentemente.
       expect(enrollment.current_node_id).toBe(triggerId);
       expect(enrollment.status).toBe("active");
       const enrollmentId = enrollment.id;
@@ -386,7 +377,7 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
       "wait iniciado (next_eval_at em ~5min)",
     );
 
-    runHelper(["fast-forward-enrollment", enrollmentId]); // pula os 5min reais do wait
+    runHelper(["fast-forward-enrollment", enrollmentId]);
 
     await pollEnrollment(enrollmentId, (e) => e.current_node_id === actionId, "wait elapsed → action");
     const atAction = await pollEnrollment(
@@ -403,8 +394,6 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     expect(sendJob!.payload.node_id).toBe(actionId);
     expect(sendJob!.payload.prompt_hint).toBe(promptHint);
 
-    // [INJETADO] — aqui é onde um LLM real geraria a mensagem e o worker
-    // chamaria completeTurnForEnrollment('sent') depois de enviar via WAHA.
     runHelper(["complete-turn", creds.org_id, enrollmentId, actionId, JSON.stringify({ kind: "sent" })]);
 
     const afterSent = runHelper(["get-enrollment", enrollmentId]) as EnrollmentRow;
@@ -428,25 +417,23 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     expect(classifyJob!.payload.classes).toEqual(["positivo"]);
 
     runHelper(["complete-turn", creds.org_id, enrollmentId, classifyId, JSON.stringify({ kind: "awaiting_reply" })]);
-    const aindaEsperando = runHelper(["get-enrollment", enrollmentId]) as EnrollmentRow;
-    expect(aindaEsperando).toMatchObject({ current_node_id: classifyId, status: "waiting_reply", steps_taken: 6 });
+    const stillWaiting = runHelper(["get-enrollment", enrollmentId]) as EnrollmentRow;
+    expect(stillWaiting).toMatchObject({ current_node_id: classifyId, status: "waiting_reply", steps_taken: 6 });
     expect(runHelper(["list-events", enrollmentId]) as string[]).toContain("classify_waiting");
 
-    // [REAL UI] O operador abre o dossiê pela fila (clique no contato) e lê
-    // que o fluxo ESPERA a resposta — não que travou.
     await page.goto("/app/ai/followups");
     await page.getByRole("tab", { name: "Queue" }).click();
     await page.getByLabel("Search contact").fill(seed.contactName);
-    const rowEsperando = page
+    const rowWaiting = page
       .locator('[data-testid="queue-row"]', { hasText: seed.contactName })
       .filter({ hasText: flowName });
-    await expect(rowEsperando).toBeVisible({ timeout: 30_000 });
-    await rowEsperando.getByTestId("queue-abrir-dossie").click();
+    await expect(rowWaiting).toBeVisible({ timeout: 30_000 });
+    await rowWaiting.getByTestId("queue-abrir-dossie").click();
     await page.waitForURL(new RegExp(`/app/ai/followups/enrollments/${enrollmentId}`));
-    const historia = page.getByTestId("dossie-timeline");
-    await expect(historia).toContainText("Waiting for the client's reply", { timeout: 30_000 });
-    await expect(historia).toContainText("o fluxo segue sem a resposta");
-    await expect(historia).not.toContainText("classify_waiting");
+    const history = page.getByTestId("dossie-timeline");
+    await expect(history).toContainText("Waiting for the client's reply", { timeout: 30_000 });
+    await expect(history).toContainText("o fluxo segue sem a resposta");
+    await expect(history).not.toContainText("classify_waiting");
     await page.screenshot({
       path: path.join(ARTIFACTS_DIR, "followup-8.3-035-dossie-esperando-resposta.png"),
       fullPage: true,
@@ -461,8 +448,6 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
       "Sim, ainda tenho interesse! Pode me mandar mais detalhes?",
     ]);
 
-    // Drena o event_log real (mesmo cron que produção usa) até a reatividade
-    // acordar o enrollment (marker `inbound_woke`, next_eval_at=now).
     let woke = false;
     for (let i = 0; i < 5 && !woke; i++) {
       const drainRes = await page.request.post("/api/v1/cron/event-log-drain", {
@@ -474,7 +459,6 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     }
     expect(woke, "reactivity deveria ter gravado o evento inbound_woke").toBe(true);
 
-    // [INJETADO]
     runHelper([
       "complete-turn",
       creds.org_id,
@@ -484,7 +468,7 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
     ]);
 
     const afterClassified = runHelper(["get-enrollment", enrollmentId]) as EnrollmentRow;
-    expect(afterClassified.current_node_id).toBe(endPositivoId);
+    expect(afterClassified.current_node_id).toBe(endPositiveId);
     expect(afterClassified.status).toBe("active");
     const eventsAfterClassified = runHelper(["list-events", enrollmentId]) as string[];
     expect(eventsAfterClassified).toContain("ai_classified");
@@ -494,19 +478,18 @@ test.describe("followup — jornada completa (Task 8.3)", () => {
       (e) => e.status === "completed",
       "end node → outcome converted",
     );
-    expect(completed.current_node_id).toBe(endPositivoId);
+    expect(completed.current_node_id).toBe(endPositiveId);
     expect(completed.outcome).toBe("converted");
     expect(completed.completed_at).toBeTruthy();
 
-      // `goto`, não `reload`: a página aberta agora é o dossiê (passo 6).
       await page.goto("/app/ai/followups");
       await page.getByRole("tab", { name: "Queue" }).click();
       await page.getByLabel("Search contact").fill(seed.contactName);
-      const finalRow = page
+      const endRow = page
         .locator('[data-testid="queue-row"]', { hasText: seed.contactName })
         .filter({ hasText: flowName });
-      await expect(finalRow).toBeVisible();
-      await expect(finalRow.getByText("Completed", { exact: true })).toBeVisible();
+      await expect(endRow).toBeVisible();
+      await expect(endRow.getByText("Completed", { exact: true })).toBeVisible();
       await page.screenshot({
         path: path.join(ARTIFACTS_DIR, "followup-8.3-04-queue-completed.png"),
         fullPage: true,

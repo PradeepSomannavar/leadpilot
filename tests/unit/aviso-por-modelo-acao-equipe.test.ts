@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const transporte = vi.hoisted(() => ({
+const transport = vi.hoisted(() => ({
   configurado: vi.fn(async () => true),
-  resolveDestino: vi.fn(async (_org: string, _canal: unknown, telefone: string) => telefone),
+  resolveDestino: vi.fn(async (org: string, channel: unknown, phone: string) => phone),
   envia: vi.fn(async () => ({ externalId: "modelo.TESTE" })),
 }));
 vi.mock("@/lib/escalacao/aviso-ao-suporte.handler", () => ({
-  criarTransporteDoAviso: vi.fn(async () => transporte),
+  criarTransporteDoAviso: vi.fn(async () => transport),
 }));
 const pacing = vi.hoisted(() => ({
   decide: vi.fn(async () => ({ liberado: true })),
@@ -15,12 +15,12 @@ const pacing = vi.hoisted(() => ({
 vi.mock("@/lib/agent-engine/pacing/ledger-supabase", () => ({
   criarPacingDoCanal: vi.fn(async () => pacing),
 }));
-// O número da equipe é o oficial: fora da janela, só modelo.
+
 vi.mock("@/lib/channels/capabilities", () => ({
   capabilitiesOf: vi.fn(() => ({ freeformOutsideWindow: false })),
 }));
-const carregarModeloDoAviso = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/escalacao/modelo-do-aviso", () => ({ carregarModeloDoAviso }));
+const loadTemplateOfNotice = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/escalacao/modelo-do-aviso", () => ({ carregarModeloDoAviso: loadTemplateOfNotice }));
 
 import { getAction } from "@/lib/automation/actions";
 import "@/lib/automation/actions/notify-team";
@@ -29,52 +29,52 @@ import type { ModeloDoAviso } from "@/lib/escalacao/modelo-do-aviso";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const LEAD = "33333333-3333-4333-8333-333333333333";
-const CONTATO = "44444444-4444-4444-8444-444444444444";
-const CANAL = "55555555-5555-4555-8555-555555555555";
-const MODELO_ID = "66666666-6666-4666-8666-666666666666";
-const DESTINO = "+5531900000001";
+const CONTACT = "44444444-4444-4444-8444-444444444444";
+const CHANNEL = "55555555-5555-4555-8555-555555555555";
+const TEMPLATE_ID = "66666666-6666-4666-8666-666666666666";
+const DESTINATION = "+5531900000001";
 
-const MODELO: ModeloDoAviso = {
-  id: MODELO_ID,
+const TEMPLATE: ModeloDoAviso = {
+  id: TEMPLATE_ID,
   name: "aviso_da_equipe",
   language: "pt_BR",
   chave: "1",
   corpo: "🔔 Aviso\n\n{{1}}\n\nAbra o CRM.",
 };
 
-function adminFake(tabelas: Record<string, Array<Record<string, unknown>>>): ActionCtx["admin"] {
-  function builder(nome: string) {
-    const filtros: Array<[string, unknown]> = [];
-    const consulta = {
-      select: () => consulta,
+function adminFake(tables: Record<string, Array<Record<string, unknown>>>): ActionCtx["admin"] {
+  function builder(name: string) {
+    const filters: Array<[string, unknown]> = [];
+    const query = {
+      select: () => query,
       eq: (col: string, val: unknown) => {
-        filtros.push([col, val]);
-        return consulta;
+        filters.push([col, val]);
+        return query;
       },
       is: (col: string, val: unknown) => {
-        filtros.push([col, val]);
-        return consulta;
+        filters.push([col, val]);
+        return query;
       },
-      order: () => consulta,
-      limit: () => consulta,
+      order: () => query,
+      limit: () => query,
       maybeSingle: async () => {
-        const acha = (tabelas[nome] ?? []).find((linha) => filtros.every(([c, v]) => linha[c] === v));
-        return { data: acha ?? null, error: null };
+        const thinks = (tables[name] ?? []).find((row) => filters.every(([c, v]) => row[c] === v));
+        return { data: thinks ?? null, error: null };
       },
     };
-    return consulta;
+    return query;
   }
-  return { from: (nome: string) => builder(nome) } as unknown as ActionCtx["admin"];
+  return { from: (name: string) => builder(name) } as unknown as ActionCtx["admin"];
 }
 
-function tabelas(config: Record<string, unknown>) {
+function tables(config: Record<string, unknown>) {
   return {
     organizations: [{ id: ORG, locale: "pt-BR" }],
     config_aviso_de_caso: [
-      { organization_id: ORG, channel_session_id: CANAL, telefone_destino: DESTINO, ligado: true, ...config },
+      { organization_id: ORG, channel_session_id: CHANNEL, telefone_destino: DESTINATION, ligado: true, ...config },
     ],
     channel_sessions: [
-      { id: CANAL, organization_id: ORG, status: "WORKING", archived_at: null, provider: "oficial-do-teste", metadata: {} },
+      { id: CHANNEL, organization_id: ORG, status: "WORKING", archived_at: null, provider: "oficial-do-teste", metadata: {} },
     ],
   };
 }
@@ -87,7 +87,7 @@ function ctx(admin: ActionCtx["admin"]): ActionCtx {
     ruleName: "Formulário: aviso à equipe",
     event: {} as ActionCtx["event"],
     context: {
-      lead: { id: LEAD, title: "Test", status: "open", contact_id: CONTATO },
+      lead: { id: LEAD, title: "Test", status: "open", contact_id: CONTACT },
       contact: { name: "Ana Teste", display_name: "Ana Teste", phone_number: "+5531900000002" },
     },
     requestId: "req-1",
@@ -96,56 +96,56 @@ function ctx(admin: ActionCtx["admin"]): ActionCtx {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  transporte.configurado.mockResolvedValue(true);
-  transporte.envia.mockResolvedValue({ externalId: "modelo.TESTE" });
+  transport.configurado.mockResolvedValue(true);
+  transport.envia.mockResolvedValue({ externalId: "modelo.TESTE" });
 });
 
-describe("notify_team — número oficial", () => {
-  it("sem modelo escolhido, pula com o MESMO motivo de antes, sem tocar a rede", async () => {
-    const r = await getAction("notify_team")!.execute(ctx(adminFake(tabelas({ modelo_id: null }))), {
+describe("notify_team — official number", () => {
+  it("without a chosen model, jump with the SAME reason as before, without touching the net", async () => {
+    const r = await getAction("notify_team")!.execute(ctx(adminFake(tables({ modelo_id: null }))), {
       canal: "whatsapp",
     });
     expect(r).toMatchObject({ status: "skipped", detail: { reason: "canal_nao_aceita_texto_livre" } });
-    expect(carregarModeloDoAviso).not.toHaveBeenCalled();
-    expect(transporte.envia).not.toHaveBeenCalled();
+    expect(loadTemplateOfNotice).not.toHaveBeenCalled();
+    expect(transport.envia).not.toHaveBeenCalled();
   });
 
-  it("com o modelo aprovado escolhido em Avisos, o resumo sai DENTRO do modelo", async () => {
-    carregarModeloDoAviso.mockResolvedValue({ ok: true, modelo: MODELO });
-    const r = await getAction("notify_team")!.execute(ctx(adminFake(tabelas({ modelo_id: MODELO_ID }))), {
+  it("with the approved model chosen in Notices, the summary appears INSIDE the model", async () => {
+    loadTemplateOfNotice.mockResolvedValue({ ok: true, modelo: TEMPLATE });
+    const r = await getAction("notify_team")!.execute(ctx(adminFake(tables({ modelo_id: TEMPLATE_ID }))), {
       canal: "whatsapp",
     });
     expect(r).toMatchObject({
       status: "success",
       detail: { reason: "whatsapp_enviado", canal: "whatsapp", modelo: "aviso_da_equipe" },
     });
-    // A regra única conferiu o modelo DESTA conexão, desta organização.
-    expect(carregarModeloDoAviso).toHaveBeenCalledWith(expect.anything(), {
+
+    expect(loadTemplateOfNotice).toHaveBeenCalledWith(expect.anything(), {
       organizationId: ORG,
-      channelSessionId: CANAL,
-      modeloId: MODELO_ID,
+      channelSessionId: CHANNEL,
+      modeloId: TEMPLATE_ID,
     });
-    expect(transporte.envia).toHaveBeenCalledTimes(1);
-    const [, , destino, corpo, opcoes] = transporte.envia.mock.calls[0] as unknown as [
+    expect(transport.envia).toHaveBeenCalledTimes(1);
+    const [, , destination, body, options] = transport.envia.mock.calls[0] as unknown as [
       string,
       unknown,
       string,
       string,
       { modelo: ModeloDoAviso },
     ];
-    expect(destino).toBe(DESTINO);
-    expect(corpo).toContain("Ana");
-    expect(opcoes).toEqual({ modelo: MODELO });
-    // O envio entra no ledger como qualquer aviso: teto diário e espaçamento.
+    expect(destination).toBe(DESTINATION);
+    expect(body).toContain("Ana");
+    expect(options).toEqual({ modelo: TEMPLATE });
+
     expect(pacing.registraEnvio).toHaveBeenCalledTimes(1);
   });
 
-  it("o modelo que deixou de servir volta a pular — conferido no disparo", async () => {
-    carregarModeloDoAviso.mockResolvedValue({ ok: false, motivo: "nao_aprovado" });
-    const r = await getAction("notify_team")!.execute(ctx(adminFake(tabelas({ modelo_id: MODELO_ID }))), {
+  it("the model that no longer serves jumps again — checked in the shot", async () => {
+    loadTemplateOfNotice.mockResolvedValue({ ok: false, motivo: "nao_aprovado" });
+    const r = await getAction("notify_team")!.execute(ctx(adminFake(tables({ modelo_id: TEMPLATE_ID }))), {
       canal: "whatsapp",
     });
     expect(r).toMatchObject({ status: "skipped", detail: { reason: "canal_nao_aceita_texto_livre" } });
-    expect(transporte.envia).not.toHaveBeenCalled();
+    expect(transport.envia).not.toHaveBeenCalled();
   });
 });

@@ -18,8 +18,8 @@ vi.mock("@/hooks/inbox/useReleaseConversation", () => ({
 vi.mock("@/hooks/inbox/useResumeAiAttendance", () => ({
   useResumeAiAttendance: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-// O header monta o discador (`DialButton`), que exige o `VoiceCallProvider` do
-// shell autenticado. Aqui só a largura importa: o discador fica fora da conta.
+
+
 vi.mock("@/components/voice/DialButton", () => ({ DialButton: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
@@ -47,35 +47,35 @@ function renderHeader(conv = conversation) {
   );
 }
 
-function barraDeAcoes() {
-  const barra = screen.getByTestId("menu-de-acoes").parentElement;
-  expect(barra, "a barra de ações não renderizou").toBeTruthy();
-  return barra as HTMLElement;
+function barOfActions() {
+  const bar = screen.getByTestId("menu-de-acoes").parentElement;
+  expect(bar, "a barra de ações não renderizou").toBeTruthy();
+  return bar as HTMLElement;
 }
 
-/** Abre o ⋯ (Radix abre no `pointerdown`) e devolve o conteúdo portalizado. */
-function abrirOMenu(): HTMLElement {
+
+function openMenu(): HTMLElement {
   fireEvent.pointerDown(screen.getByTestId("menu-de-acoes"), {
     button: 0,
     ctrlKey: false,
     pointerId: 1,
   });
-  const conteudo = screen.getByTestId("menu-de-acoes-conteudo");
-  expect(conteudo, "o menu ⋯ não abriu").toBeTruthy();
-  return conteudo;
+  const content = screen.getByTestId("menu-de-acoes-conteudo");
+  expect(content, "o menu ⋯ não abriu").toBeTruthy();
+  return content;
 }
 
-describe("header do inbox — não trava a largura da tela", () => {
-  it("a barra de ações NÃO é shrink-0 — era isso que impunha o piso de 707px", () => {
+describe("inbox header — does not block the screen width", () => {
+  it("the action bar is NOT shrink-0 — that's what imposed the 707px floor", () => {
     const { container } = renderHeader();
     const header = container.firstElementChild as HTMLElement;
-    // Guarda de vacuidade: sem header renderizado, todas as asserções abaixo
-    // passariam por não haver o que verificar.
+
+
     expect(header, "o header não renderizou").toBeTruthy();
 
-    const coluna = header.children[1] as HTMLElement;
-    expect(coluna, "a coluna de ações não renderizou").toBeTruthy();
-    for (const el of [coluna, barraDeAcoes()]) {
+    const column = header.children[1] as HTMLElement;
+    expect(column, "a coluna de ações não renderizou").toBeTruthy();
+    for (const el of [column, barOfActions()]) {
       expect(
         el.className.split(/\s+/),
         "`shrink-0` de volta na barra de ações: o header volta a travar em 707px e o painel de CRM sai da tela em 1280px",
@@ -84,25 +84,25 @@ describe("header do inbox — não trava a largura da tela", () => {
     }
   });
 
-  it("o header pode reorganizar em vez de esconder ação", () => {
+  it("header can rearrange instead of hiding action", () => {
     const { container } = renderHeader();
     const header = container.firstElementChild as HTMLElement;
-    const acoes = barraDeAcoes();
+    const actions = barOfActions();
     expect(header.className).toContain("flex-wrap");
-    expect(acoes.className).toContain("flex-wrap");
-    expect(acoes.className).toContain("min-w-0");
+    expect(actions.className).toContain("flex-wrap");
+    expect(actions.className).toContain("min-w-0");
   });
 
-  it("as ações continuam TODAS no header — reorganizar não é esconder", () => {
+  it("the actions remain ALL in the header — reorganizing is not hiding", () => {
     renderHeader();
-    // Se um dia alguém "resolver" o aperto colapsando ações num menu, este caso
-    // reprova. Esconder ação de quem atende é pior que uma segunda linha.
-    for (const rotulo of ["Take over", "Transfer", "Close"]) {
-      expect(screen.getByText(rotulo), `a ação "${rotulo}" sumiu do header`).toBeTruthy();
+
+
+    for (const label of ["Take over", "Transfer", "Close"]) {
+      expect(screen.getByText(label), `a ação "${label}" sumiu do header`).toBeTruthy();
     }
   });
 
-  it("com o selo do automático, nenhuma ação some e o selo não divide linha com nome nem ações (#1625)", () => {
+  it("with the automatic seal, no action disappears and the seal does not share a line with name or actions (#1625)", () => {
     renderHeader({
       ...conversation,
       assigned_to_user_id: "u-1",
@@ -111,71 +111,71 @@ describe("header do inbox — não trava a largura da tela", () => {
       bot_silenced_until: new Date(Date.now() + 10 * 60_000).toISOString(),
     } as typeof conversation);
 
-    const selo = screen.getByTestId("badge-atendimento-humano");
-    expect(selo.textContent).toBe("Automatic resumes shortly");
+    const badge = screen.getByTestId("badge-atendimento-humano");
+    expect(badge.textContent).toBe("Automatic resumes shortly");
 
-    const barra = barraDeAcoes();
-    expect(barra.contains(selo), "o selo voltou para a linha das ações").toBe(false);
-    const linhaDoNome = screen.getByRole("heading", { name: "Fulana" }).parentElement as HTMLElement;
-    expect(linhaDoNome.contains(selo), "o selo voltou para a linha do nome").toBe(false);
+    const bar = barOfActions();
+    expect(bar.contains(badge), "o selo voltou para a linha das ações").toBe(false);
+    const rowName = screen.getByRole("heading", { name: "Fulana" }).parentElement as HTMLElement;
+    expect(rowName.contains(badge), "o selo voltou para a linha do nome").toBe(false);
 
-    const menu = abrirOMenu();
-    for (const rotulo of ["Release", "Return to automatic", "Transfer", "Remind", "Close", "Archive"]) {
+    const menu = openMenu();
+    for (const label of ["Release", "Return to automatic", "Transfer", "Remind", "Close", "Archive"]) {
       expect(
-        screen.queryAllByText(rotulo).length,
-        `a ação "${rotulo}" sumiu do cabeçalho — nem na barra, nem no menu`,
+        screen.queryAllByText(label).length,
+        `a ação "${label}" sumiu do cabeçalho — nem na barra, nem no menu`,
       ).toBeGreaterThan(0);
     }
-    // As do dia a dia seguem à vista...
-    for (const rotulo of ["Release", "Return to automatic", "Transfer", "Close"]) {
+
+    for (const label of ["Release", "Return to automatic", "Transfer", "Close"]) {
       expect(
-        within(barra).queryAllByText(rotulo).length,
-        `a ação "${rotulo}" saiu da barra sem ser do dia a dia`,
+        within(bar).queryAllByText(label).length,
+        `a ação "${label}" saiu da barra sem ser do dia a dia`,
       ).toBeGreaterThan(0);
     }
-    // ...e as secundárias estão no menu, com nome.
-    for (const rotulo of ["Remind", "Archive"]) {
+
+    for (const label of ["Remind", "Archive"]) {
       expect(
-        within(menu).queryAllByText(rotulo).length,
-        `"${rotulo}" saiu da barra e não está no menu: ação de quem atende escondida`,
+        within(menu).queryAllByText(label).length,
+        `"${label}" saiu da barra e não está no menu: ação de quem atende escondida`,
       ).toBeGreaterThan(0);
     }
   });
 
-  it("no celular a barra é UMA fileira que rola, não três ou quatro que comem a conversa", () => {
+  it("on cell phones the bar is ONE row that scrolls, not three or four that eat up the conversation", () => {
     renderHeader();
-    const classes = barraDeAcoes().className.split(/\s+/);
+    const classes = barOfActions().className.split(/\s+/);
     for (const c of ["max-md:flex-nowrap", "max-md:overflow-x-auto", "max-md:[&>*]:shrink-0"]) {
       expect(classes, `sem \`${c}\` a barra volta a empilhar fileiras no celular`).toContain(c);
     }
   });
 
-  it("no celular Assumir vem primeiro, a fileira mostra que rola e some com o teclado (F2)", () => {
-    // Só CSS: a ordem do DOM (a do computador e a do teclado) não muda.
-    renderHeader();
-    const assumir = screen.getByRole("button", { name: "Take over" });
-    expect(assumir.className.split(/\s+/)).toContain("max-md:order-first");
+  it("on cell phones Assume comes first, the row shows that it scrolls and disappears with the keyboard (F2)", () => {
 
-    const barra = barraDeAcoes();
-    expect(barra.className, "sem a máscara nada indica que há botões à direita").toMatch(
+    renderHeader();
+    const assume = screen.getByRole("button", { name: "Take over" });
+    expect(assume.className.split(/\s+/)).toContain("max-md:order-first");
+
+    const bar = barOfActions();
+    expect(bar.className, "sem a máscara nada indica que há botões à direita").toMatch(
       /max-md:\[mask-image:linear-gradient\(/,
     );
-    // Com o teclado aberto a coluna das ações sai, e o fio fica com a altura.
-    // `max-md:` é obrigatório: no computador encolher a janela não é teclado.
-    const coluna = barra.parentElement as HTMLElement;
-    expect(coluna.className.split(/\s+/)).toContain("max-md:group-data-[teclado-aberto]/conversa:hidden");
-    expect(coluna.className).not.toMatch(/(?:^|\s)group-data-\[teclado-aberto\]/);
+
+
+    const column = bar.parentElement as HTMLElement;
+    expect(column.className.split(/\s+/)).toContain("max-md:group-data-[teclado-aberto]/conversa:hidden");
+    expect(column.className).not.toMatch(/(?:^|\s)group-data-\[teclado-aberto\]/);
   });
 
-  it("no celular o telefone sai do cabeçalho (continua na Ficha)", () => {
+  it("on cell phones the phone leaves the header (continues in the Sheet)", () => {
     renderHeader();
-    const telefone = screen.getByText(/5511999|\+55/).closest("p") as HTMLElement;
-    expect(telefone.className.split(/\s+/)).toContain("max-md:hidden");
+    const phone = screen.getByText(/5511999|\+55/).closest("p") as HTMLElement;
+    expect(phone.className.split(/\s+/)).toContain("max-md:hidden");
   });
 
-  it('"Ver contato" existe no DOM — agora no menu ⋯, em qualquer largura', () => {
+  it('"View contact" exists in the DOM — now in the menu ⋯, in any width', () => {
     renderHeader();
-    const menu = abrirOMenu();
+    const menu = openMenu();
     const link = within(menu).getByText("View contact").closest("a") as HTMLElement;
     expect(link, "o link para o contato sumiu do markup").toBeTruthy();
     expect(link.getAttribute("href")).toBe("/app/contacts/ct-1");

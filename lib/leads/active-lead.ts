@@ -1,22 +1,16 @@
 import type { LeadStatus } from "@/lib/types/leads";
 
-/** O mínimo para decidir qual negócio da pessoa está em jogo agora. */
+
 export interface LeadCandidate {
   id: string;
-  /**
-   * Obrigatório para a função poder RECUSAR uma lista misturada — ver
-   * `assertMesmaOrg`. Ela é pura e não consulta nada;
-   */
+
   organization_id: string;
   pipeline_id: string;
   status: LeadStatus;
-  /** ISO; null quando o lead nunca teve atividade. */
+
   last_activity_at: string | null;
   created_at: string;
-  /**
-   * Como o contato chega a este negócio (#3669). `principal` é
-   * `crm_leads.contact_id`;
-   */
+
   via?: "principal" | "relacionado";
 }
 
@@ -24,62 +18,62 @@ export type ActiveLeadResolution =
   | { routed: true; leadId: string }
   | {
       routed: false;
-      /** Vai para `event_log` como motivo do `agent.activity_unrouted`. */
+
       reason: "no_open_lead" | "ambiguous_open_leads";
       candidateIds: string[];
     };
 
-/** Qual negócio da pessoa recebe a atividade que acabou de acontecer. */
+
 export function resolveActiveLeadForContact(
   candidates: LeadCandidate[],
   opts: { defaultPipelineId?: string | null } = {},
 ): ActiveLeadResolution {
-  assertMesmaOrg(candidates);
-  const todosAbertos = semRepetir(candidates.filter((c) => c.status === "open"));
-  const comoPrincipal = todosAbertos.filter((c) => c.via !== "relacionado");
-  const abertos = comoPrincipal.length > 0 ? comoPrincipal : todosAbertos;
+  assertSameOrg(candidates);
+  const allOpenItems = withoutRepeat(candidates.filter((c) => c.status === "open"));
+  const asPrimary = allOpenItems.filter((c) => c.via !== "relacionado");
+  const openItems = asPrimary.length > 0 ? asPrimary : allOpenItems;
 
-  if (abertos.length === 0) {
+  if (openItems.length === 0) {
     return { routed: false, reason: "no_open_lead", candidateIds: [] };
   }
 
-  // Um único negócio aberto não é ambíguo, esteja em que pipeline estiver:
-  // é o negócio da pessoa.
-  if (abertos.length === 1) {
-    return { routed: true, leadId: abertos[0]!.id };
+
+
+  if (openItems.length === 1) {
+    return { routed: true, leadId: openItems[0]!.id };
   }
 
-  const noDefault = opts.defaultPipelineId
-    ? abertos.filter((c) => c.pipeline_id === opts.defaultPipelineId)
+  const inDefault = opts.defaultPipelineId
+    ? openItems.filter((c) => c.pipeline_id === opts.defaultPipelineId)
     : [];
-  const pool = noDefault.length > 0 ? noDefault : abertos;
+  const pool = inDefault.length > 0 ? inDefault : openItems;
 
   if (pool.length === 1) {
     return { routed: true, leadId: pool[0]!.id };
   }
 
-  const ordenados = [...pool].sort((a, b) => atividade(b) - atividade(a));
-  const topo = atividade(ordenados[0]!);
-  const empatados = ordenados.filter((c) => atividade(c) === topo);
+  const sorted = [...pool].sort((a, b) => activity(b) - activity(a));
+  const top = activity(sorted[0]!);
+  const tied = sorted.filter((c) => activity(c) === top);
 
-  if (empatados.length > 1) {
-    // Dois negócios da mesma pessoa tocados no mesmo instante: qualquer escolha
-    // aqui é chute com 50% de chance de mover o card errado.
+  if (tied.length > 1) {
+
+
     return {
       routed: false,
       reason: "ambiguous_open_leads",
-      candidateIds: empatados.map((c) => c.id),
+      candidateIds: tied.map((c) => c.id),
     };
   }
 
-  return { routed: true, leadId: ordenados[0]!.id };
+  return { routed: true, leadId: sorted[0]!.id };
 }
 
 /**
  * A lista JÁ tem de vir filtrada por `organization_id` — esta função é pura e
  * não consulta o banco, então não consegue verificar tenancy sozinha.
  */
-function assertMesmaOrg(candidates: LeadCandidate[]): void {
+function assertSameOrg(candidates: LeadCandidate[]): void {
   if (candidates.length < 2) return;
   const orgs = new Set(candidates.map((c) => c.organization_id));
   if (orgs.size > 1) {
@@ -89,21 +83,18 @@ function assertMesmaOrg(candidates: LeadCandidate[]): void {
   }
 }
 
-/**
- * O mesmo negócio duas vezes (principal E relacionado) conta uma vez só, como
- * principal.
- */
-function semRepetir(candidates: LeadCandidate[]): LeadCandidate[] {
-  const porId = new Map<string, LeadCandidate>();
+
+function withoutRepeat(candidates: LeadCandidate[]): LeadCandidate[] {
+  const byId = new Map<string, LeadCandidate>();
   for (const c of candidates) {
-    const visto = porId.get(c.id);
-    if (!visto || (visto.via === "relacionado" && c.via !== "relacionado")) porId.set(c.id, c);
+    const seen = byId.get(c.id);
+    if (!seen || (seen.via === "relacionado" && c.via !== "relacionado")) byId.set(c.id, c);
   }
-  return [...porId.values()];
+  return [...byId.values()];
 }
 
-/** Quando este negócio se mexeu pela última vez (cai para a criação). */
-function atividade(lead: LeadCandidate): number {
+
+function activity(lead: LeadCandidate): number {
   const iso = lead.last_activity_at ?? lead.created_at;
   const t = new Date(iso).getTime();
   return Number.isFinite(t) ? t : 0;

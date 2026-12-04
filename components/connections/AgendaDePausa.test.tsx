@@ -13,7 +13,7 @@ vi.mock("@/lib/api/client", () => ({
         agendas: [
           {
             id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-            channel_session_id: LOJA,
+            channel_session_id: STORE,
             starts_at: "2026-10-10T18:00:00.000Z",
             ends_at: "2026-10-10T20:00:00.000Z",
             status: "scheduled",
@@ -28,35 +28,34 @@ vi.mock("@/lib/api/client", () => ({
 
 import { AgendaDePausa, paredeParaInstante } from "./AgendaDePausa";
 
-const LOJA = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const SEM_NOME = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const STORE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const WITHOUT_NAME = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 beforeAll(() => {
-  // Radix Select usa pointer capture e scrollIntoView; o jsdom não implementa.
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.setPointerCapture ??= () => {};
   Element.prototype.releasePointerCapture ??= () => {};
   Element.prototype.scrollIntoView ??= () => {};
 });
 
-describe("paredeParaInstante — a hora digitada vira instante no fuso da organização", () => {
-  it("03:00 em São Paulo é 06:00 UTC, e não 03:00 UTC", () => {
+describe("paredeParaInstante — typed time becomes an instant in the organization timezone", () => {
+  it("03:00 in São Paulo is 06:00 UTC, not 03:00 UTC", () => {
     expect(paredeParaInstante("2026-10-10T03:00", "America/Sao_Paulo")).toBe("2026-10-10T06:00:00.000Z");
   });
 
-  it("03:00 em Tóquio é 18:00 UTC do dia anterior", () => {
+  it("03:00 in Tokyo is 18:00 UTC on the previous day", () => {
     expect(paredeParaInstante("2026-10-10T03:00", "Asia/Tokyo")).toBe("2026-10-09T18:00:00.000Z");
   });
 
-  it("valor fora do formato do datetime-local é null", () => {
+  it("A value outside the datetime-local format is null", () => {
     expect(paredeParaInstante("", "America/Sao_Paulo")).toBeNull();
     expect(paredeParaInstante("2026-10-10 03:00", "America/Sao_Paulo")).toBeNull();
   });
 });
 
-describe("AgendaDePausa — o que o operador lê", () => {
+describe("AgendaDePausa — what the operator reads", () => {
   it(
-    "o seletor mostra o nome da conexão, e a lista mostra a hora no fuso da organização",
+    "The selector shows the connection name and the list shows time in the organization timezone",
     { timeout: 30_000 },
     async () => {
       const user = userEvent.setup({ delay: null });
@@ -64,8 +63,8 @@ describe("AgendaDePausa — o que o operador lê", () => {
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
           <AgendaDePausa
             canais={[
-              { id: LOJA, display_name: "Loja Centro", phone_number: "5511999990000" },
-              { id: SEM_NOME, display_name: null, phone_number: "5511888880000" },
+              { id: STORE, display_name: "Loja Centro", phone_number: "5511999990000" },
+              { id: WITHOUT_NAME, display_name: null, phone_number: "5511888880000" },
             ]}
           />
         </QueryClientProvider>,
@@ -73,14 +72,13 @@ describe("AgendaDePausa — o que o operador lê", () => {
 
       await user.click(screen.getByRole("button", { name: "Schedule pause" }));
 
-      // 18:00 UTC de 10/10 é 03:00 de 11/10 em Tóquio — o fuso que veio do GET.
-      const linha = await screen.findByText(/Loja Centro/);
-      expect(linha.textContent).toMatch(/10\/11\/26.*3:00 AM/);
+      const row = await screen.findByText(/Loja Centro/);
+      expect(row.textContent).toMatch(/10\/11\/26.*3:00 AM/);
 
       await user.click(screen.getByRole("combobox"));
-      const opcoes = (await screen.findAllByRole("option")).map((o) => o.textContent);
-      expect(opcoes).toEqual(["For all connections", "Loja Centro", "5511888880000"]);
-      expect(opcoes.join(" ")).not.toContain(LOJA);
+      const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
+      expect(options).toEqual(["For all connections", "Loja Centro", "5511888880000"]);
+      expect(options.join(" ")).not.toContain(STORE);
     },
   );
 });

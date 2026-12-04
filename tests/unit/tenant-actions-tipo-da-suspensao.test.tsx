@@ -10,8 +10,8 @@ vi.mock("@/components/admin/ImpersonateButton", () => ({ ImpersonateButton: () =
 import { TenantActions } from "@/components/admin/tenants/TenantActions";
 import type { TenantCounts, TenantOrganization } from "@/hooks/useTenantDetail";
 
-// O #1967 passou a entregar a organização inteira ao componente (Editar e
-// Excluir precisam dos dados cadastrais e das contagens).
+
+
 function org(status: TenantOrganization["status"], suspended_kind?: TenantOrganization["suspended_kind"]): TenantOrganization {
   return {
     id: "bbbbbbbb-0000-4000-8000-000000000001", slug: "b", display_name: "B", legal_name: null, cnpj: null,
@@ -24,21 +24,21 @@ function org(status: TenantOrganization["status"], suspended_kind?: TenantOrgani
 const COUNTS = {} as TenantCounts;
 afterEach(cleanup);
 
-describe("TenantActions — o tipo da suspensão decide a saída", () => {
-  it("⭐ suspensa por cobrança: diz o tipo, esconde 'Reativar tenant' e aponta o card Cobrança", () => {
+describe("TenantActions — Suspension type decides exit", () => {
+  it("⭐ suspended due to charges: says the type, hides 'Reactivate tenant' and points to the Charge card", () => {
     render(<TenantActions organization={org("suspended", "cobranca")} counts={COUNTS} />);
     expect(screen.getByTestId("tipo-da-suspensao").textContent).toBe("Suspended for non-payment");
     expect(screen.queryByRole("button", { name: "Reactivate tenant" })).toBeNull();
     expect(screen.getByText("To reactivate, use the Billing card: Give extension or Make exempt.")).toBeTruthy();
   });
 
-  it("suspensão administrativa: diz o tipo e mantém 'Reativar tenant'", () => {
+  it("administrative suspension: says the type and keeps 'Reactivate tenant'", () => {
     render(<TenantActions organization={org("suspended", "administrativa")} counts={COUNTS} />);
     expect(screen.getByTestId("tipo-da-suspensao").textContent).toBe("Administrative suspension");
     expect(screen.getByRole("button", { name: "Reactivate tenant" })).toBeTruthy();
   });
 
-  it("ativa: nenhum tipo, e 'Suspender tenant' presente", () => {
+  it("active: no type, and 'Suspend tenant' present", () => {
     render(<TenantActions organization={org("active")} counts={COUNTS} />);
     expect(screen.queryByTestId("tipo-da-suspensao")).toBeNull();
     expect(screen.getByRole("button", { name: "Suspend tenant" })).toBeTruthy();

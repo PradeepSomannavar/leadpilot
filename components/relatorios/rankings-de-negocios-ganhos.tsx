@@ -1,6 +1,5 @@
 "use client";
 
-/** OS DOIS RANKINGS DE NEGÓCIOS GANHOS, dentro da tela de Faturamento (#4280). */
 import type { ReactNode } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,14 +16,14 @@ import { useCommercialReport } from "@/hooks/reports/useCommercialReport";
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { formatCents } from "@/lib/money";
 
-const CELULA_DE_NUMERO = "text-right tabular-nums";
+const CELL_OF_NUMBER = "text-right tabular-nums";
 
-export function RankingsDeNegociosGanhos({ de, ate }: { de: string; ate: string }) {
+export function RankingsDeNegociosGanhos({ de: of, ate: until }: { de: string; ate: string }) {
   const t = useT();
-  const { data, isLoading, isError } = useCommercialReport({ de, ate });
-  const relatorio = data?.data;
+  const { data, isLoading, isError } = useCommercialReport({ de: of, ate: until });
+  const report = data?.data;
 
-  const moldura = (conteudo: ReactNode) => (
+  const frame = (content: ReactNode) => (
     <section data-testid="rankings-de-negocios-ganhos" className="flex flex-col gap-3">
       <div>
         <h2 className="text-base font-semibold">{t("Deals won")}</h2>
@@ -34,59 +33,59 @@ export function RankingsDeNegociosGanhos({ de, ate }: { de: string; ate: string 
           )}
         </p>
       </div>
-      {conteudo}
+      {content}
     </section>
   );
 
-  if (isLoading) return moldura(<p className="text-sm text-text-muted">{t("Loading…")}</p>);
+  if (isLoading) return frame(<p className="text-sm text-text-muted">{t("Loading…")}</p>);
 
-  if (isError || !relatorio) {
-    return moldura(<p className="text-sm text-danger">{t("Error loading the report.")}</p>);
+  if (isError || !report) {
+    return frame(<p className="text-sm text-danger">{t("Error loading the report.")}</p>);
   }
 
-  if (relatorio.sem_dados) {
-    return moldura(
+  if (report.sem_dados) {
+    return frame(
       <p className="text-sm text-text-muted">{t("No deals won in the period.")}</p>,
     );
   }
 
-  const avisos: string[] = [];
-  if (relatorio.truncado) {
-    avisos.push(
+  const notices: string[] = [];
+  if (report.truncado) {
+    notices.push(
       t("The numbers are a floor: reading was interrupted before the end of the period."),
     );
   }
-  if (relatorio.negocios_sem_valor > 0) {
-    avisos.push(
-      `${relatorio.negocios_sem_valor} ${t("deal(s) without a value filled in count as zero — a missing value, not a zero sale.")}`,
+  if (report.negocios_sem_valor > 0) {
+    notices.push(
+      `${report.negocios_sem_valor} ${t("deal(s) without a value filled in count as zero — a missing value, not a zero sale.")}`,
     );
   }
-  if (relatorio.excluidos.outra_moeda > 0) {
-    avisos.push(
-      `${relatorio.excluidos.outra_moeda} ${t("deal(s) in another currency were left out: the panel adds up in the company's currency and doesn't convert.")}`,
+  if (report.excluidos.outra_moeda > 0) {
+    notices.push(
+      `${report.excluidos.outra_moeda} ${t("deal(s) in another currency were left out: the panel adds up in the company's currency and doesn't convert.")}`,
     );
   }
-  if (relatorio.excluidos.sem_data_de_ganho > 0) {
-    avisos.push(
-      `${relatorio.excluidos.sem_data_de_ganho} ${t("won deal(s) without a close date aren't included in any period slice.")}`,
+  if (report.excluidos.sem_data_de_ganho > 0) {
+    notices.push(
+      `${report.excluidos.sem_data_de_ganho} ${t("won deal(s) without a close date aren't included in any period slice.")}`,
     );
   }
-  if (relatorio.negocios_sem_contato > 0) {
-    avisos.push(
-      `${relatorio.negocios_sem_contato} ${t("won deal(s) without a contact aren't included in the customer ranking.")}`,
+  if (report.negocios_sem_contato > 0) {
+    notices.push(
+      `${report.negocios_sem_contato} ${t("won deal(s) without a contact aren't included in the customer ranking.")}`,
     );
   }
 
-  const nomeDoContato = (contactId: string) => {
-    const contato = relatorio.contatos[contactId] ?? null;
-    if (!contato) return t("Contact");
+  const nameOfContact = (contactId: string) => {
+    const contact = report.contatos[contactId] ?? null;
+    if (!contact) return t("Contact");
     return rotuloDoContato(
-      { display_name: contato.display_name, name: contato.name, phone_number: contato.phone_number },
+      { display_name: contact.display_name, name: contact.name, phone_number: contact.phone_number },
       t,
     );
   };
 
-  return moldura(
+  return frame(
     <>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
@@ -94,7 +93,7 @@ export function RankingsDeNegociosGanhos({ de, ate }: { de: string; ate: string 
             <CardTitle className="text-base">{t("Top-selling tags")}</CardTitle>
           </CardHeader>
           <CardContent>
-            {relatorio.tags.length === 0 ? (
+            {report.tags.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t("No deal won in the period has a tag.")}
               </p>
@@ -108,12 +107,12 @@ export function RankingsDeNegociosGanhos({ de, ate }: { de: string; ate: string 
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {relatorio.tags.map((linha) => (
-                    <TableRow key={linha.tag}>
-                      <TableCell className="max-w-[16rem] truncate">{linha.tag}</TableCell>
-                      <TableCell className={CELULA_DE_NUMERO}>{linha.negocios}</TableCell>
-                      <TableCell className={CELULA_DE_NUMERO}>
-                        {formatCents(linha.centavos, relatorio.moeda)}
+                  {report.tags.map((row) => (
+                    <TableRow key={row.tag}>
+                      <TableCell className="max-w-[16rem] truncate">{row.tag}</TableCell>
+                      <TableCell className={CELL_OF_NUMBER}>{row.negocios}</TableCell>
+                      <TableCell className={CELL_OF_NUMBER}>
+                        {formatCents(row.centavos, report.moeda)}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -128,7 +127,7 @@ export function RankingsDeNegociosGanhos({ de, ate }: { de: string; ate: string 
             <CardTitle className="text-base">{t("Top-buying customers")}</CardTitle>
           </CardHeader>
           <CardContent>
-            {relatorio.clientes.length === 0 ? (
+            {report.clientes.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t("No deal won in the period has a contact.")}
               </p>
@@ -142,14 +141,14 @@ export function RankingsDeNegociosGanhos({ de, ate }: { de: string; ate: string 
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {relatorio.clientes.map((linha) => (
-                    <TableRow key={linha.contact_id}>
+                  {report.clientes.map((rowLocal) => (
+                    <TableRow key={rowLocal.contact_id}>
                       <TableCell className="max-w-[16rem] truncate">
-                        {nomeDoContato(linha.contact_id)}
+                        {nameOfContact(rowLocal.contact_id)}
                       </TableCell>
-                      <TableCell className={CELULA_DE_NUMERO}>{linha.negocios}</TableCell>
-                      <TableCell className={CELULA_DE_NUMERO}>
-                        {formatCents(linha.centavos, relatorio.moeda)}
+                      <TableCell className={CELL_OF_NUMBER}>{rowLocal.negocios}</TableCell>
+                      <TableCell className={CELL_OF_NUMBER}>
+                        {formatCents(rowLocal.centavos, report.moeda)}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -160,10 +159,10 @@ export function RankingsDeNegociosGanhos({ de, ate }: { de: string; ate: string 
         </Card>
       </div>
 
-      {avisos.length > 0 && (
+      {notices.length > 0 && (
         <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
-          {avisos.map((aviso) => (
-            <li key={aviso}>{aviso}</li>
+          {notices.map((notice) => (
+            <li key={notice}>{notice}</li>
           ))}
         </ul>
       )}

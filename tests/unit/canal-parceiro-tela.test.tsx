@@ -10,17 +10,17 @@ vi.mock("@/lib/api/client", () => ({
   },
 }));
 const toastOk = vi.fn();
-const toastErro = vi.fn();
+const toastError = vi.fn();
 vi.mock("sonner", () => ({
-  toast: { success: (m: string) => toastOk(m), error: (m: string) => toastErro(m) },
+  toast: { success: (m: string) => toastOk(m), error: (m: string) => toastError(m) },
 }));
 vi.mock("@/lib/clipboard", () => ({ copyToClipboard: vi.fn(async () => true) }));
 const replaceMock = vi.fn();
-const roteador = { replace: (...a: unknown[]) => replaceMock(...a) };
-let paramsDaUrl = new URLSearchParams();
+const router = { replace: (...a: unknown[]) => replaceMock(...a) };
+let paramsOfUrl = new URLSearchParams();
 vi.mock("next/navigation", () => ({
-  useRouter: () => roteador,
-  useSearchParams: () => paramsDaUrl,
+  useRouter: () => router,
+  useSearchParams: () => paramsOfUrl,
 }));
 
 import { CanalParceiroClient } from "@/components/connections/CanalParceiroClient";
@@ -38,7 +38,7 @@ const desconectado = {
   },
 };
 
-const conectado = {
+const connected = {
   data: {
     ...desconectado.data,
     connected: true,
@@ -55,45 +55,45 @@ beforeEach(() => {
   getMock.mockReset();
   postMock.mockReset();
   toastOk.mockReset();
-  toastErro.mockReset();
+  toastError.mockReset();
   replaceMock.mockReset();
-  paramsDaUrl = new URLSearchParams();
+  paramsOfUrl = new URLSearchParams();
 });
 
-describe("estado inicial", () => {
-  it("mostra a marca que veio do SERVIDOR, não uma string da tela", async () => {
-    // O rótulo vem do servidor porque a tela não pode nomear provider — e para
-    // que um segundo parceiro não exija mudar este componente.
+describe("initial state", () => {
+  it("shows the brand that came from the SERVER, not a string from the screen", async () => {
+
+
     getMock.mockResolvedValue(desconectado);
     render(<CanalParceiroClient />);
     expect(await screen.findByText(/Connect via Zernio/)).toBeInTheDocument();
   });
 
-  it("diz que não está conectado quando não está", async () => {
+  it("says it's not connected when it's not", async () => {
     getMock.mockResolvedValue(desconectado);
     render(<CanalParceiroClient />);
     expect(await screen.findByText("Not connected")).toBeInTheDocument();
   });
 
-  it("mostra o número quando já está conectado", async () => {
-    getMock.mockResolvedValue(conectado);
+  it("shows the number when already connected", async () => {
+    getMock.mockResolvedValue(connected);
     render(<CanalParceiroClient />);
     expect(await screen.findByText("Connected")).toBeInTheDocument();
     expect(screen.getByText(/\+19392301037/)).toBeInTheDocument();
   });
 
-  it("com chave gravada, o campo diz que existe — nunca mostra qual é", async () => {
-    getMock.mockResolvedValue(conectado);
+  it("with a recorded key, the field says it exists — it never shows which one it is", async () => {
+    getMock.mockResolvedValue(connected);
     render(<CanalParceiroClient />);
-    const campo = await screen.findByLabelText(/API key/);
+    const field = await screen.findByLabelText(/API key/);
     await waitFor(() =>
-      expect(campo).toHaveAttribute("placeholder", "saved — fill in to replace it"),
+      expect(field).toHaveAttribute("placeholder", "saved — fill in to replace it"),
     );
-    expect((campo as HTMLInputElement).value).toBe("");
-    expect(campo).toHaveAttribute("type", "password");
+    expect((field as HTMLInputElement).value).toBe("");
+    expect(field).toHaveAttribute("type", "password");
   });
 
-  it("falha ao ler o estado não trava a tela — o formulário continua servindo", async () => {
+  it("failure to read the status does not lock the screen — the form continues to serve", async () => {
     getMock.mockRejectedValue(new Error("500"));
     render(<CanalParceiroClient />);
     expect(await screen.findByLabelText(/API key/)).toBeInTheDocument();
@@ -101,21 +101,21 @@ describe("estado inicial", () => {
 });
 
 describe("conectar", () => {
-  const preencher = async () => {
+  const fill = async () => {
     fireEvent.change(await screen.findByLabelText("Account"), { target: { value: "acc_1" } });
     fireEvent.change(screen.getByLabelText(/API key/), { target: { value: "sk_live_x" } });
   };
 
-  it("o botão fica desabilitado sem os dois campos", async () => {
+  it("the button is disabled without both fields", async () => {
     getMock.mockResolvedValue(desconectado);
     render(<CanalParceiroClient />);
-    const botao = await screen.findByRole("button", { name: /Connect/i });
-    expect(botao).toBeDisabled();
+    const button = await screen.findByRole("button", { name: /Connect/i });
+    expect(button).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Account"), { target: { value: "acc_1" } });
-    expect(botao).toBeDisabled();
+    expect(button).toBeDisabled();
   });
 
-  it("manda conta e chave para a rota", async () => {
+  it("send account and key for the route", async () => {
     getMock.mockResolvedValue(desconectado);
     postMock.mockResolvedValue({
       data: {
@@ -126,7 +126,7 @@ describe("conectar", () => {
       },
     });
     render(<CanalParceiroClient />);
-    await preencher();
+    await fill();
     fireEvent.click(screen.getByRole("button", { name: /Connect/i }));
 
     await waitFor(() =>
@@ -137,7 +137,7 @@ describe("conectar", () => {
     );
   });
 
-  it("DEPOIS de conectar mostra a URL e o segredo, com o aviso de que sem isso não recebe", async () => {
+  it("AFTER connecting, it shows the URL and secret, with the warning that without this you will not receive", async () => {
     getMock.mockResolvedValue(desconectado);
     postMock.mockResolvedValue({
       data: {
@@ -148,7 +148,7 @@ describe("conectar", () => {
       },
     });
     render(<CanalParceiroClient />);
-    await preencher();
+    await fill();
     fireEvent.click(screen.getByRole("button", { name: /Connect/i }));
 
     expect(await screen.findByText(/Receiving isn't connected yet/)).toBeInTheDocument();
@@ -156,15 +156,15 @@ describe("conectar", () => {
       screen.getByText("https://crm.exemplo/api/v1/webhooks/channel/tok123"),
     ).toBeInTheDocument();
     expect(screen.getByText("segredo-do-webhook")).toBeInTheDocument();
-    // O aviso é o que impede o operador parar no passo 1 e achar que terminou.
+
     expect(screen.getByText(/sends but doesn't receive/)).toBeInTheDocument();
   });
 
-  it("a chave sai do campo depois de gravada — não deixa uma cópia a mais do segredo", async () => {
+  it("the key leaves the field after being recorded — it does not leave an additional copy of the secret", async () => {
     getMock.mockResolvedValue(desconectado);
     postMock.mockResolvedValue({ data: { webhook_url: "https://x/w/1", webhook_secret: "s" } });
     render(<CanalParceiroClient />);
-    await preencher();
+    await fill();
     fireEvent.click(screen.getByRole("button", { name: /Connect/i }));
 
     await waitFor(() =>
@@ -172,20 +172,20 @@ describe("conectar", () => {
     );
   });
 
-  it("credencial recusada mostra o motivo do provedor, não um erro genérico", async () => {
+  it("credential refused shows the provider's reason, not a generic error", async () => {
     getMock.mockResolvedValue(desconectado);
     postMock.mockRejectedValue(new Error("Key refused by the provider."));
     render(<CanalParceiroClient />);
-    await preencher();
+    await fill();
     fireEvent.click(screen.getByRole("button", { name: /Connect/i }));
 
-    await waitFor(() => expect(toastErro).toHaveBeenCalledWith("Key refused by the provider."));
-    // E NÃO mostra o passo 2: não há webhook a colar se a conexão falhou.
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Key refused by the provider."));
+
     expect(screen.queryByText(/Receiving isn't connected yet/)).not.toBeInTheDocument();
   });
 
-  it("já conectado mostra a URL do webhook mas NÃO o segredo", async () => {
-    getMock.mockResolvedValue(conectado);
+  it("already connected shows the webhook URL but NOT the secret", async () => {
+    getMock.mockResolvedValue(connected);
     render(<CanalParceiroClient />);
     expect(
       await screen.findByText("https://crm.exemplo/api/v1/webhooks/channel/tok123"),
@@ -194,8 +194,8 @@ describe("conectar", () => {
   });
 });
 
-describe("um clique, pela conta do provedor da instalação", () => {
-  const comUmClique = { data: { ...desconectado.data, um_clique: true } };
+describe("one click, through the installation provider's account", () => {
+  const withOneClick = { data: { ...desconectado.data, um_clique: true } };
   const assign = vi.fn();
   beforeEach(() => {
     assign.mockReset();
@@ -205,8 +205,8 @@ describe("um clique, pela conta do provedor da instalação", () => {
     });
   });
 
-  it("sem conexão: o botão de um clique aparece, e a chave própria fica a um passo", async () => {
-    getMock.mockResolvedValue(comUmClique);
+  it("no connection: the one-click button appears, and the self-key is one step away", async () => {
+    getMock.mockResolvedValue(withOneClick);
     render(<CanalParceiroClient />);
     expect(
       await screen.findByRole("button", { name: "Connect my WhatsApp" }),
@@ -217,8 +217,8 @@ describe("um clique, pela conta do provedor da instalação", () => {
     expect(screen.getByLabelText(/API key/)).toBeInTheDocument();
   });
 
-  it("o botão pede a página ao servidor, com a escolha de coexistência, e navega para ela", async () => {
-    getMock.mockResolvedValue(comUmClique);
+  it("the button asks the server for the page, with the coexistence choice, and navigates to it", async () => {
+    getMock.mockResolvedValue(withOneClick);
     postMock.mockResolvedValue({ data: { url: "https://provedor.test/cadastro?x=1" } });
     render(<CanalParceiroClient />);
     fireEvent.click(await screen.findByLabelText(/New number, or one already on the official API/));
@@ -232,14 +232,14 @@ describe("um clique, pela conta do provedor da instalação", () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://provedor.test/cadastro?x=1"));
   });
 
-  it("a volta na URL é entregue ao servidor UMA vez, e a URL é limpa", async () => {
-    paramsDaUrl = new URLSearchParams({
+  it("The return URL is delivered to the server once, and the URL is cleaned", async () => {
+    paramsOfUrl = new URLSearchParams({
       aba: "parceiro",
       parceiro_estado: "estado-assinado",
       parceiro_conta: "b".repeat(24),
       parceiro_perfil: "a".repeat(24),
     });
-    getMock.mockResolvedValue(comUmClique);
+    getMock.mockResolvedValue(withOneClick);
     postMock.mockResolvedValue({ data: { connected: true } });
     render(<CanalParceiroClient />);
     await waitFor(() =>
@@ -256,17 +256,17 @@ describe("um clique, pela conta do provedor da instalação", () => {
     expect(postMock).toHaveBeenCalledTimes(1);
   });
 
-  it("volta com recusa da Meta: o motivo do servidor aparece", async () => {
-    paramsDaUrl = new URLSearchParams({
+  it("returns with Meta refusal: the server's reason appears", async () => {
+    paramsOfUrl = new URLSearchParams({
       aba: "parceiro",
       parceiro_estado: "e",
       parceiro_erro: "connection_cancelled",
     });
-    getMock.mockResolvedValue(comUmClique);
+    getMock.mockResolvedValue(withOneClick);
     postMock.mockRejectedValue(new Error("The connection was canceled in the Meta window."));
     render(<CanalParceiroClient />);
     await waitFor(() =>
-      expect(toastErro).toHaveBeenCalledWith("The connection was canceled in the Meta window."),
+      expect(toastError).toHaveBeenCalledWith("The connection was canceled in the Meta window."),
     );
     expect(postMock.mock.calls[0]?.[1]).toMatchObject({
       acao: "concluir",
@@ -274,10 +274,10 @@ describe("um clique, pela conta do provedor da instalação", () => {
     });
   });
 
-  it("conectado pela instalação: sem campo de chave, com reconectar e webhook automático", async () => {
+  it("connected by installation: without key field, with reconnect and automatic webhook", async () => {
     getMock.mockResolvedValue({
       data: {
-        ...conectado.data,
+        ...connected.data,
         has_api_key: false,
         um_clique: true,
         pela_instalacao: true,
@@ -290,15 +290,15 @@ describe("um clique, pela conta do provedor da instalação", () => {
     ).toBeInTheDocument();
     expect(screen.queryByLabelText(/API key/)).not.toBeInTheDocument();
     expect(screen.getByText(/Set up automatically at the provider:/)).toBeInTheDocument();
-    // Nada a colar: o webhook não é do operador.
+
     expect(
       screen.queryByText("https://crm.exemplo/api/v1/webhooks/channel/tok123"),
     ).not.toBeInTheDocument();
   });
 });
 
-describe("chave própria com webhook registrado pela rota", () => {
-  it("não pede para colar nada quando o provedor aceitou o webhook", async () => {
+describe("own key with webhook registered by route", () => {
+  it("does not ask to paste anything when the provider accepted the webhook", async () => {
     getMock.mockResolvedValue(desconectado);
     postMock.mockResolvedValue({
       data: {

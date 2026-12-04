@@ -41,33 +41,30 @@ export interface DocumentoPdfInput {
   condicoes: string | null;
   /** SÓ a organização (D6 da spec-mãe) — quem monta é `marcaDaOrganizacaoParaPdf`. */
   marca: { app_name: string | null; accent_hex: string | null; logoUrl: string | null };
-  /**
-   * PRÉVIA DE TELA ("Ver como o cliente recebe"): o arquivo é o mesmo que o
-   * envio faria, mas o número ainda não existe — e o lugar dele diz isso, em vez …
-   */
+
   previa?: boolean;
 }
 
 export type BlocoDoPdf = { tipo: "secao"; secao: SecaoRenderizada } | { tipo: "itens" };
 
-const ID_DA_SECAO_DE_INVESTIMENTO = "investment";
+const ID_OF_SECTION_OF_INVESTMENT = "investment";
 
-/** A ordem de leitura da §6.2 da spec de 21/09: a tabela de itens mora dentro do investimento. */
-export function blocosDoDocumento(secoes: SecaoRenderizada[]): BlocoDoPdf[] {
-  const blocos: BlocoDoPdf[] = [];
-  let itensColocados = false;
-  for (const secao of secoes) {
-    blocos.push({ tipo: "secao", secao });
-    if (secao.id === ID_DA_SECAO_DE_INVESTIMENTO && !itensColocados) {
-      blocos.push({ tipo: "itens" });
-      itensColocados = true;
+
+export function blocosDoDocumento(sections: SecaoRenderizada[]): BlocoDoPdf[] {
+  const blocks: BlocoDoPdf[] = [];
+  let itemsPlaced = false;
+  for (const section of sections) {
+    blocks.push({ tipo: "secao", secao: section });
+    if (section.id === ID_OF_SECTION_OF_INVESTMENT && !itemsPlaced) {
+      blocks.push({ tipo: "itens" });
+      itemsPlaced = true;
     }
   }
-  if (!itensColocados) blocos.push({ tipo: "itens" });
-  return blocos;
+  if (!itemsPlaced) blocks.push({ tipo: "itens" });
+  return blocks;
 }
 
-function Itens({ d, accent }: { d: DocumentoPdfInput; accent: string | undefined }): React.ReactElement {
+function Items({ d, accent }: { d: DocumentoPdfInput; accent: string | undefined }): React.ReactElement {
   return (
     <View style={{ marginTop: 8 }}>
       {d.itens.map((it, i) => (
@@ -86,7 +83,7 @@ function Itens({ d, accent }: { d: DocumentoPdfInput; accent: string | undefined
   );
 }
 
-function DocumentoPdfDoc({ d }: { d: DocumentoPdfInput }): React.ReactElement {
+function DocumentPdfDoc({ d }: { d: DocumentoPdfInput }): React.ReactElement {
   const accent = d.marca.accent_hex ?? undefined;
   return (
     <Document>
@@ -112,13 +109,13 @@ function DocumentoPdfDoc({ d }: { d: DocumentoPdfInput }): React.ReactElement {
 
         <Text>Para: {d.destinatario.nome}</Text>
 
-        {blocosDoDocumento(d.secoes).map((bloco, i) =>
-          bloco.tipo === "itens" ? (
-            <Itens key={`itens-${i}`} d={d} accent={accent} />
+        {blocosDoDocumento(d.secoes).map((block, i) =>
+          block.tipo === "itens" ? (
+            <Items key={`itens-${i}`} d={d} accent={accent} />
           ) : (
-            <View key={bloco.secao.id} wrap>
-              <Text style={styles.secaoTitulo}>{bloco.secao.title}</Text>
-              <Text style={styles.secaoBody}>{bloco.secao.body}</Text>
+            <View key={block.secao.id} wrap>
+              <Text style={styles.secaoTitulo}>{block.secao.title}</Text>
+              <Text style={styles.secaoBody}>{block.secao.body}</Text>
             </View>
           ),
         )}
@@ -139,6 +136,6 @@ function DocumentoPdfDoc({ d }: { d: DocumentoPdfInput }): React.ReactElement {
 }
 
 export async function renderDocumentoPdf(input: DocumentoPdfInput): Promise<Buffer> {
-  const buf = await renderToBuffer(<DocumentoPdfDoc d={input} />);
+  const buf = await renderToBuffer(<DocumentPdfDoc d={input} />);
   return buf as Buffer;
 }

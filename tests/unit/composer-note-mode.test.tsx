@@ -6,7 +6,7 @@ const sendMock = vi.fn();
 const createNoteMock = vi.fn();
 const uploadMock = vi.fn();
 
-const UPLOAD_DE_NOTA = {
+const UPLOAD_OF_NOTE = {
   storage_path: "org-1/conv-1/note-abc.png",
   media_mime: "image/png",
   media_size_bytes: 3,
@@ -23,7 +23,7 @@ vi.mock("@/hooks/inbox/useUploadMedia", () => ({
   useUploadMedia: () => ({ mutateAsync: uploadMock, isPending: false }),
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
-  // Sem grupo (#3245): a barra e o slash-menu são os de antes dos grupos.
+
   useGruposDeRespostas: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: [], isLoading: false }),
 }));
@@ -42,24 +42,24 @@ function renderComposer() {
   );
 }
 
-/** Abre o menu "+" e escolhe um arquivo — o caminho que o operador usa. */
-async function escolherArquivo(nome: string, tipo: string) {
+
+async function chooseFile(name: string, type: string) {
   fireEvent.click(screen.getByRole("button", { name: /Attach/i }));
   const input = document.querySelector('input[accept^="image"]') as HTMLInputElement;
-  const file = new File([new Uint8Array([1, 2, 3])], nome, { type: tipo });
+  const file = new File([new Uint8Array([1, 2, 3])], name, { type: type });
   fireEvent.change(input, { target: { files: [file] } });
   return await screen.findByRole("dialog");
 }
 
-describe("Composer + modo nota interna", () => {
+describe("Composer + internal note mode", () => {
   beforeEach(() => {
     sendMock.mockClear();
     createNoteMock.mockClear();
     uploadMock.mockClear();
-    uploadMock.mockResolvedValue(UPLOAD_DE_NOTA);
+    uploadMock.mockResolvedValue(UPLOAD_OF_NOTE);
   });
 
-  it("modo reply (default): envia normal via useSendMessage", () => {
+  it("reply mode (default): sends normally via useSendMessage", () => {
     renderComposer();
     fireEvent.change(screen.getByLabelText(/Message/i), { target: { value: "oi cliente" } });
     fireEvent.click(screen.getByRole("button", { name: /^Send$/i }));
@@ -71,9 +71,9 @@ describe("Composer + modo nota interna", () => {
     expect(createNoteMock).not.toHaveBeenCalled();
   });
 
-  it("limpa o input na hora do envio, sem esperar onSuccess da API", () => {
+  it("cleans the input at submission time, without waiting for onSuccess from the API", () => {
     sendMock.mockImplementation(() => {
-      /* simula request lento — onSuccess não é chamado */
+
     });
     renderComposer();
     const input = screen.getByLabelText(/Message/i);
@@ -83,7 +83,7 @@ describe("Composer + modo nota interna", () => {
     expect(input).toHaveValue("");
   });
 
-  it("alterna pra modo nota interna: some rascunho/áudio, muda placeholder — e o ANEXO FICA", () => {
+  it("switches to internal note mode: add draft/audio, change placeholder — and the ATTACHMENT STAYS", () => {
     renderComposer();
     expect(screen.getByRole("button", { name: /Attach/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Suggest reply/i })).toBeInTheDocument();
@@ -96,7 +96,7 @@ describe("Composer + modo nota interna", () => {
     expect(screen.getByPlaceholderText(/Internal note/i)).toBeInTheDocument();
   });
 
-  it("modo nota interna: enviar chama useCreateNote e NÃO useSendMessage", () => {
+  it("internal note mode: send calls useCreateNote and DOES NOT useSendMessage", () => {
     renderComposer();
     fireEvent.click(screen.getByRole("button", { name: /Internal note/i }));
 
@@ -110,10 +110,10 @@ describe("Composer + modo nota interna", () => {
     expect(sendMock).not.toHaveBeenCalled();
   });
 
-  it("ANEXO em modo NOTA: upload em notes/media + useCreateNote — e NÃO vai para o cliente", async () => {
+  it("ATTACHMENT in NOTE mode: upload to notes/media + useCreateNote — and does NOT go to the client", async () => {
     renderComposer();
     fireEvent.click(screen.getByRole("button", { name: /Internal note/i }));
-    const dialog = await escolherArquivo("print.png", "image/png");
+    const dialog = await chooseFile("print.png", "image/png");
 
     fireEvent.click(within(dialog).getByRole("button", { name: /^Send$/i }));
 
@@ -134,13 +134,13 @@ describe("Composer + modo nota interna", () => {
         expect.anything(),
       ),
     );
-    // A asserção que importa: nada saiu pelo caminho de mensagem.
+
     expect(sendMock).not.toHaveBeenCalled();
   });
 
-  it("ANEXO em modo REPLY: upload em media + useSendMessage — o comportamento de antes", async () => {
+  it("ATTACHMENT in REPLY mode: media upload + useSendMessage — the same behavior as before", async () => {
     renderComposer();
-    const dialog = await escolherArquivo("foto.jpg", "image/jpeg");
+    const dialog = await chooseFile("foto.jpg", "image/jpeg");
     fireEvent.change(within(dialog).getByLabelText(/Caption/i), { target: { value: "olha isso" } });
 
     fireEvent.click(within(dialog).getByRole("button", { name: /^Send$/i }));
@@ -164,16 +164,16 @@ describe("Composer + modo nota interna", () => {
     expect(createNoteMock).not.toHaveBeenCalled();
   });
 
-  it("escolhido em NOTA e enviado depois em REPLY: continua nota — o destino é o da ESCOLHA", async () => {
+  it("chosen in NOTE and then sent in REPLY: continues note — the destination is that of the CHOICE", async () => {
     renderComposer();
     fireEvent.click(screen.getByRole("button", { name: /Internal note/i }));
-    const dialog = await escolherArquivo("print.png", "image/png");
+    const dialog = await chooseFile("print.png", "image/png");
 
-    const botaoResponder = [...document.querySelectorAll("button")].find(
+    const buttonResponder = [...document.querySelectorAll("button")].find(
       (b) => b.textContent?.trim() === "Reply",
     );
-    expect(botaoResponder, "o toggle Responder existe, escondido pelo modal").toBeTruthy();
-    fireEvent.click(botaoResponder!);
+    expect(buttonResponder, "o toggle Responder existe, escondido pelo modal").toBeTruthy();
+    fireEvent.click(buttonResponder!);
 
     fireEvent.click(within(dialog).getByRole("button", { name: /^Send$/i }));
 

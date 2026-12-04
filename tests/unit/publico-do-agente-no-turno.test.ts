@@ -7,8 +7,8 @@ const mocks = vi.hoisted(() => ({
   cancel: vi.fn(),
 }));
 
-// Só os EFEITOS do handoff são dublados; as detecções seguem as reais (o que se
-// prova aqui é o silêncio, não a detecção).
+
+
 vi.mock("@/lib/agent-engine/agent/human-handoff", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   isLeadInHandoff: mocks.emHandoff,
@@ -26,13 +26,13 @@ vi.mock("@/lib/agent-engine/cron/scheduler", async (importOriginal) => ({
 import { runAgentTurn } from "@/lib/agent-engine/agent/inbound-turn";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
-const CANAL = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
+const CHANNEL = "44444444-4444-4444-8444-444444444444";
 const JOB = "55555555-5555-4555-8555-555555555555";
-const MENSAGEM = "66666666-6666-4666-8666-666666666666";
+const MESSAGE = "66666666-6666-4666-8666-666666666666";
 
-const CONTATO_LINHA = {
+const CONTACT_ROW = {
   name: "Cliente com contrato",
   display_name: null,
   email: null,
@@ -45,12 +45,12 @@ const CONTATO_LINHA = {
   is_anonymized: false,
 };
 
-/** O mínimo que a abertura real consulta; o resto cai em `rows: []`. */
-function poolDaConversa() {
+
+function poolOfConversation() {
   return {
     query: vi.fn(async (sql: string) => {
       if (/from contacts where organization_id = \$1 and id = \$2/.test(sql)) {
-        return { rows: [CONTATO_LINHA] };
+        return { rows: [CONTACT_ROW] };
       }
       if (sql.includes("playbook_pointers")) {
         return { rows: [{ layer: "platform", version_id: "v1", content: "plataforma" }] };
@@ -60,20 +60,20 @@ function poolDaConversa() {
   } as never;
 }
 
-function logFalso() {
+function logFalse() {
   const info = vi.fn();
   return { info, warn: vi.fn(), error: vi.fn(), debug: vi.fn(), infoChamado: info };
 }
 
-async function turno(
+async function shift(
   pool: never,
-  log: ReturnType<typeof logFalso>,
-  silencioPeloPublico: boolean,
+  log: ReturnType<typeof logFalse>,
+  silenceByPublic: boolean,
 ): Promise<void> {
   const job = {
     id: JOB,
     organization_id: ORG,
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     kind: "inbound_turn",
     payload: {},
     attempts: 1,
@@ -95,16 +95,16 @@ async function turno(
       intentName: null,
       confidence: null,
       outcome: "no_router",
-      ...(silencioPeloPublico ? { silencioPeloPublico: true } : {}),
+      ...(silenceByPublic ? { silencioPeloPublico: true } : {}),
     },
-    channelSessionId: CANAL,
-    conversationId: CONVERSA,
-    inboundMessageId: MENSAGEM,
+    channelSessionId: CHANNEL,
+    conversationId: CONVERSATION,
+    inboundMessageId: MESSAGE,
     buildOpening: () => "",
   } as never);
 }
 
-const mensagensDeLog = (log: ReturnType<typeof logFalso>): string[] =>
+const messagesOfLog = (log: ReturnType<typeof logFalse>): string[] =>
   log.infoChamado.mock.calls.map((c) => String(c[0]));
 
 beforeEach(() => {
@@ -115,18 +115,18 @@ beforeEach(() => {
   mocks.cancel.mockResolvedValue(0);
 });
 
-describe("turno REAL — o público que barra cala o turno (e o genérico não assume)", () => {
-  it("nenhum agente elegível: o turno encerra sem modelo e com o motivo no log", async () => {
-    const log = logFalso();
-    await expect(turno(poolDaConversa(), log, true)).resolves.toBeUndefined();
+describe("REAL turn — the public that bars shuts down the turn (and the generic one does not take over)", () => {
+  it("no eligible agent: the shift ends without a model and with the reason in the log", async () => {
+    const log = logFalse();
+    await expect(shift(poolOfConversation(), log, true)).resolves.toBeUndefined();
     expect(
-      mensagensDeLog(log).some((m) => m.includes("turno pulado") && m.includes("público")),
+      messagesOfLog(log).some((m) => m.includes("turno pulado") && m.includes("público")),
       "o motivo do silêncio tem de estar no log — sem ele o operador não descobre por que o cliente ficou sem resposta",
     ).toBe(true);
     expect(mocks.passagem, "público barrado não é passagem para humano").not.toHaveBeenCalled();
   });
 
-  it("CONTROLE — sem o marcador do público, o mesmo turno cai no genérico (/config LLM/)", async () => {
-    await expect(turno(poolDaConversa(), logFalso(), false)).rejects.toThrow(/resolving the LLM config/);
+  it("CONTROL — without the audience marker, the same turn falls into the generic (/config LLM/)", async () => {
+    await expect(shift(poolOfConversation(), logFalse(), false)).rejects.toThrow(/resolving the LLM config/);
   });
 });

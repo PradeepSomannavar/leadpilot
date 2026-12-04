@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 
-function renderPainel() {
+function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -39,7 +39,7 @@ const LEAD = {
   field_defs: [{ key: "empresa", label: "Business", type: "text" as const }],
 };
 
-const RESPOSTA = {
+const ANSWER = {
   leads: [LEAD],
   orders: [],
   activities: [],
@@ -55,7 +55,7 @@ vi.mock("@/lib/api/client", () => ({
     patch: (...args: unknown[]) => patch(...args),
   },
 }));
-const ETAPA = {
+const STAGE = {
   id: "s-1", organization_id: "org-1", pipeline_id: "p-1", name: "New", slug: "novo",
   position: 1000, color: null, is_won: false, is_lost: false, is_archived: false,
   expected_duration_hours: null,
@@ -67,7 +67,7 @@ vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({
         id: "p-1", organization_id: "org-1", name: "Pipeline", slug: "funil", description: null,
         is_default: true, is_archived: false, position: 1000, vocabulary: {}, settings: {},
       },
-      stages: [ETAPA],
+      stages: [STAGE],
     },
     isError: false,
     isLoading: false,
@@ -91,51 +91,51 @@ beforeEach(() => {
   patch.mockResolvedValue({ data: { ...LEAD } });
 });
 
-describe("painel do inbox — campos do lead", () => {
-  it("mostra SÓ os campos do funil — título e valor não entram nesta barra", async () => {
-    get.mockResolvedValue({ data: RESPOSTA });
-    renderPainel();
+describe("inbox panel — lead fields", () => {
+  it("shows ONLY the funnel fields — title and value do not enter this bar", async () => {
+    get.mockResolvedValue({ data: ANSWER });
+    renderPanel();
 
-    const secao = await screen.findByTestId("inbox-campos-lead");
-    expect(secao.querySelector("#title")).toBeNull();
-    expect(secao.querySelector("#valueReais")).toBeNull();
+    const section = await screen.findByTestId("inbox-campos-lead");
+    expect(section.querySelector("#title")).toBeNull();
+    expect(section.querySelector("#valueReais")).toBeNull();
 
-    const empresa = await screen.findByLabelText("Business");
-    expect((empresa as HTMLInputElement).value).toBe("ACME");
+    const company = await screen.findByLabelText("Business");
+    expect((company as HTMLInputElement).value).toBe("ACME");
   });
 
-  it("funil sem campos extras diz isso — não inventa o formulário padrão", async () => {
+  it("funnel without extra fields says this — doesn't invent the standard form", async () => {
     get.mockResolvedValue({
-      data: { ...RESPOSTA, leads: [{ ...LEAD, field_defs: [] }] },
+      data: { ...ANSWER, leads: [{ ...LEAD, field_defs: [] }] },
     });
-    renderPainel();
+    renderPanel();
 
-    const secao = await screen.findByTestId("inbox-campos-lead");
-    await waitFor(() => expect(secao.textContent).toMatch(/This pipeline has no extra fields\./i));
+    const section = await screen.findByTestId("inbox-campos-lead");
+    await waitFor(() => expect(section.textContent).toMatch(/This pipeline has no extra fields\./i));
     expect(screen.queryByLabelText("Business")).toBeNull();
   });
 
-  it("gravar manda o campo customizado no PATCH do lead", async () => {
-    get.mockResolvedValue({ data: RESPOSTA });
-    renderPainel();
+  it("recording sends the custom field in the lead's PATCH", async () => {
+    get.mockResolvedValue({ data: ANSWER });
+    renderPanel();
 
-    const empresa = await screen.findByLabelText("Business");
-    await userEvent.clear(empresa);
-    await userEvent.type(empresa, "Nova Co");
-    const chamadasAntes = get.mock.calls.length;
+    const company = await screen.findByLabelText("Business");
+    await userEvent.clear(company);
+    await userEvent.type(company, "Nova Co");
+    const callsBefore = get.mock.calls.length;
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(patch).toHaveBeenCalled());
-    const [rota, corpo] = patch.mock.calls[0] as [string, Record<string, unknown>];
-    expect(rota).toBe("/api/v1/leads/l-1");
-    expect(corpo.custom_fields).toEqual({ empresa: "Nova Co" });
-    await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(chamadasAntes));
+    const [route, body] = patch.mock.calls[0] as [string, Record<string, unknown>];
+    expect(route).toBe("/api/v1/leads/l-1");
+    expect(body.custom_fields).toEqual({ empresa: "Nova Co" });
+    await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(callsBefore));
   });
 
-  it("dois negócios: trocar o selecionado troca o formulário", async () => {
+  it("two deals: exchanging the selected exchanges the form", async () => {
     get.mockResolvedValue({
       data: {
-        ...RESPOSTA,
+        ...ANSWER,
         leads: [
           LEAD,
           {
@@ -148,7 +148,7 @@ describe("painel do inbox — campos do lead", () => {
         ],
       },
     });
-    renderPainel();
+    renderPanel();
 
     await screen.findByTestId("inbox-lead-l-1");
     expect((screen.getByLabelText("Business") as HTMLInputElement).value).toBe("ACME");
@@ -156,35 +156,35 @@ describe("painel do inbox — campos do lead", () => {
     expect((screen.getByLabelText("Business") as HTMLInputElement).value).toBe("");
   });
 
-  it("leitura que FALHA não vira 'Sem negócios.'", async () => {
+  it("reading that FAILS does not become 'No business.'", async () => {
     get.mockRejectedValue(new Error("500"));
-    renderPainel();
+    renderPanel();
 
-    const secao = await screen.findByTestId("inbox-campos-lead");
-    await waitFor(() => expect(secao.textContent).toMatch(/Couldn't read this data\./i));
-    expect(secao.textContent).not.toMatch(/No deals/i);
+    const section = await screen.findByTestId("inbox-campos-lead");
+    await waitFor(() => expect(section.textContent).toMatch(/Couldn't read this data\./i));
+    expect(section.textContent).not.toMatch(/No deals/i);
   });
 });
 
-describe("painel do inbox — o botão diz o que faz (issue #908)", () => {
-  // "Lead" era lido como "ver o lead deste contato", mas abre o diálogo que
-  // CRIA um novo; o card existente se edita em "Negócios recentes", logo abaixo.
-  it("o botão que cria se chama 'Novo negócio' — e abre o diálogo de criação", async () => {
-    get.mockResolvedValue({ data: RESPOSTA });
-    renderPainel();
+describe("inbox panel — the button says what it does (issue #908)", () => {
 
-    const botao = await screen.findByRole("button", { name: "New deal" });
+
+  it("the button it creates is called 'New business' — and opens the creation dialog", async () => {
+    get.mockResolvedValue({ data: ANSWER });
+    renderPanel();
+
+    const button = await screen.findByRole("button", { name: "New deal" });
     expect(screen.queryByRole("button", { name: "Lead" })).toBeNull();
 
-    // O rótulo sozinho não diz de QUEM ele é: sem o clique, trocá-lo com o do
-    // editor de tags mantinha o caso verde.
-    await userEvent.click(botao);
+
+
+    await userEvent.click(button);
     expect(await screen.findByRole("dialog", { name: "New deal" })).toBeTruthy();
   });
 });
 
-// A seção de tarefas do painel (#4630) aparece em toda conversa com contato e tem
-// testes próprios (tarefa-da-demanda-no-inbox, tarefas-da-demanda-no-painel).
+
+
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { support: null } }),

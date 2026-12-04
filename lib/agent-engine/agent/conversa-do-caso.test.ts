@@ -8,9 +8,9 @@ vi.mock("../edge/llm/run-model-call", () => ({
   runModelCall: (...args: unknown[]) => runModelCall(...args),
 }));
 
-const { montarMensagens, responderSobreOCaso } = await import("./conversa-do-caso");
+const { montarMensagens: buildMessages, responderSobreOCaso: replyAboutCase } = await import("./conversa-do-caso");
 
-const AGENTE = {
+const AGENT = {
   agentId: "a-1",
   agentName: "Clara",
   provider: "openai",
@@ -18,10 +18,10 @@ const AGENTE = {
   model: "gpt-5.6-luna",
 } as unknown as PublishedAgentConfig;
 
-const COM_AGENTE: PersonaDaConversa = { fonte: "agente_do_caso", agente: AGENTE, nome: "Clara" };
-const SEM_AGENTE: PersonaDaConversa = { fonte: "padrao_da_organizacao", motivo: "pausado" };
+const WITH_AGENT: PersonaDaConversa = { fonte: "agente_do_caso", agente: AGENT, nome: "Clara" };
+const WITHOUT_AGENT: PersonaDaConversa = { fonte: "padrao_da_organizacao", motivo: "pausado" };
 
-const ENTRADA = {
+const INPUT = {
   tenantId: "org-1",
   contactId: "c-1",
   system: "system montado",
@@ -35,70 +35,70 @@ beforeEach(() => {
   runModelCall.mockResolvedValue({ result: { text: "  Porque a política permite 10%.  " }, callId: "call-1" });
 });
 
-/** O terceiro argumento de `runModelCall` — o objeto que vai ao seam. */
-function objetoDoSeam(): Record<string, unknown> {
+
+function objectOfSeam(): Record<string, unknown> {
   expect(runModelCall, "o emissor não chamou o seam").toHaveBeenCalledTimes(1);
   return runModelCall.mock.calls[0]![2] as Record<string, unknown>;
 }
 
-describe("responderSobreOCaso — o que chega ao seam de modelo", () => {
-  it("o `purpose` é `case_chat`", async () => {
-    // É o literal que `pontos-de-ia-completude.test.ts` procura em `lib/**` e o
-    // que liga esta chamada ao painel de Provedores e à tela de Execuções.
-    await responderSobreOCaso({} as never, {} as never, { ...ENTRADA, persona: COM_AGENTE });
-    expect(objetoDoSeam().purpose).toBe("case_chat");
+describe("responderSobreOCaso — what reaches the model seam", () => {
+  it("`purpose` is `case_chat`", async () => {
+
+
+    await replyAboutCase({} as never, {} as never, { ...INPUT, persona: WITH_AGENT });
+    expect(objectOfSeam().purpose).toBe("case_chat");
   });
 
-  it("com persona do caso, `model` E `llmOverride` vêm no MESMO objeto", async () => {
-    await responderSobreOCaso({} as never, {} as never, { ...ENTRADA, persona: COM_AGENTE });
-    expect(objetoDoSeam()).toMatchObject({
+  it("with a case persona, `model` AND `llmOverride` arrive in the SAME object", async () => {
+    await replyAboutCase({} as never, {} as never, { ...INPUT, persona: WITH_AGENT });
+    expect(objectOfSeam()).toMatchObject({
       agentId: "a-1",
       model: "gpt-5.6-luna",
       llmOverride: { provider: "openai", credentialId: "cred-openai" },
     });
   });
 
-  it("sem persona do caso, os TRÊS saem `undefined` juntos", async () => {
-    await responderSobreOCaso({} as never, {} as never, { ...ENTRADA, persona: SEM_AGENTE });
-    const o = objetoDoSeam();
+  it("without a case persona, all THREE are `undefined` together", async () => {
+    await replyAboutCase({} as never, {} as never, { ...INPUT, persona: WITHOUT_AGENT });
+    const o = objectOfSeam();
     expect(o.model).toBeUndefined();
     expect(o.llmOverride).toBeUndefined();
     expect(o.agentId).toBeNull();
   });
 
-  it("NENHUMA tool e NENHUM `maxSteps` — é o que impede o modelo de tentar agir", async () => {
-    await responderSobreOCaso({} as never, {} as never, { ...ENTRADA, persona: COM_AGENTE });
-    const o = objetoDoSeam();
+  it("NO tools and NO `maxSteps`, preventing the model from attempting actions", async () => {
+    await replyAboutCase({} as never, {} as never, { ...INPUT, persona: WITH_AGENT });
+    const o = objectOfSeam();
     expect(o.tools).toBeUndefined();
     expect(o.maxSteps).toBeUndefined();
     expect(Object.keys(o)).not.toContain("tools");
     expect(Object.keys(o)).not.toContain("maxSteps");
   });
 
-  it("o texto volta aparado, com o `callId` e o autor", async () => {
-    const r = await responderSobreOCaso({} as never, {} as never, {
-      ...ENTRADA,
-      persona: COM_AGENTE,
+  it("returns trimmed text, `callId` and author", async () => {
+    const r = await replyAboutCase({} as never, {} as never, {
+      ...INPUT,
+      persona: WITH_AGENT,
     });
     expect(r).toEqual({ texto: "Porque a política permite 10%.", callId: "call-1", agentId: "a-1" });
   });
 
-  it("resposta sem texto vira string vazia — e não `undefined` no banco", async () => {
+  it("a reply without text becomes an empty string, not `undefined` in the database", async () => {
     runModelCall.mockResolvedValue({ result: {}, callId: null });
-    const r = await responderSobreOCaso({} as never, {} as never, { ...ENTRADA, persona: SEM_AGENTE });
+    const r = await replyAboutCase({} as never, {} as never, { ...INPUT, persona: WITHOUT_AGENT });
     expect(r.texto).toBe("");
     expect(r.callId).toBeNull();
   });
 });
 
-describe("montarMensagens — a separação de papéis", () => {
-  it("o bloco de DADOS é UM turno `user`, antes de tudo", () => {
-    const m = montarMensagens({ blocoDeDados: "DADOS", historico: [], pergunta: "why?" });
+describe("montarMensagens — role separation", () => {
+  it("the DATA block is ONE `user` turn before everything else", () => {
+    const m = buildMessages({ blocoDeDados: "DADOS", historico: [], pergunta: "why?" });
     expect(m[0]).toEqual({ role: "user", content: "DADOS" });
   });
 
-  it("o histórico mapeia `human`→user e `ai`→assistant", () => {
-    const m = montarMensagens({
+  it("history maps `human`→user and `ai`→assistant", () => {
+    const m = buildMessages({
       blocoDeDados: "DADOS",
       historico: [
         { author_kind: "human", body: "o cliente já tentou o cupom?" },
@@ -110,8 +110,8 @@ describe("montarMensagens — a separação de papéis", () => {
     expect(m.at(-1)).toEqual({ role: "user", content: "e agora?" });
   });
 
-  it("a pergunta é sempre a ÚLTIMA — o modelo responde a ela, não ao histórico", () => {
-    const m = montarMensagens({
+  it("the question is always LAST: the model answers it, not the history", () => {
+    const m = buildMessages({
       blocoDeDados: "DADOS",
       historico: [{ author_kind: "ai", body: "resposta anterior" }],
       pergunta: "a pergunta de agora",

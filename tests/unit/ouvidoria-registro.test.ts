@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-// O módulo da instalação (`modulos_instalados`) — o dublê de banco não serve essa
-// tabela; a leitura real é medida em `lib/instalacao/modulos.test.ts`.
-const { moduloLigado } = vi.hoisted(() => ({ moduloLigado: vi.fn() }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado }));
+
+
+const { moduloLigado: moduleEnabled } = vi.hoisted(() => ({ moduloLigado: vi.fn() }));
+vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: moduleEnabled }));
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -12,62 +12,62 @@ import { lerManifestacao } from "@/lib/ouvidoria/leitura";
 import { gerarProtocolo, registrarManifestacao } from "@/lib/ouvidoria/registro";
 import { OUTRA_ORG, ORG_ID, makeDb } from "@/tests/helpers/stages-db-double";
 
-const CONTATO = "55555555-5555-4555-8555-555555555555";
-const LIGADO = { ouvidoria: { ativa: true } };
+const CONTACT = "55555555-5555-4555-8555-555555555555";
+const ENABLED = { ouvidoria: { ativa: true } };
 
 function deps(db: ReturnType<typeof makeDb>, organizationId = ORG_ID) {
   return { supabase: db.client as unknown as SupabaseClient, organizationId };
 }
 
-function comContato(db: ReturnType<typeof makeDb>, org = ORG_ID) {
-  db.tabelas.contacts.push({ id: CONTATO, organization_id: org, display_name: "Quem reclamou" });
+function withContact(db: ReturnType<typeof makeDb>, org = ORG_ID) {
+  db.tabelas.contacts.push({ id: CONTACT, organization_id: org, display_name: "Quem reclamou" });
   return db;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  moduloLigado.mockResolvedValue(true);
+  moduleEnabled.mockResolvedValue(true);
 });
 
-describe("gerarProtocolo — o número é do servidor", () => {
-  it("segue OUV-AAAAMMDD-XXXXXXXX, com o dia em UTC", () => {
-    const protocolo = gerarProtocolo(new Date("2026-10-28T23:30:00-03:00"), () =>
+describe("generateProtocol — the number is from the server", () => {
+  it("follows OUV-YYYYMMDD-XXXXXXXX, with the day in UTC", () => {
+    const protocol = gerarProtocolo(new Date("2026-10-28T23:30:00-03:00"), () =>
       Buffer.from([0x0a, 0x1b, 0x2c, 0x3d]),
     );
 
-    // 29/10 em UTC — e é de propósito: o protocolo é identificador, não data de
-    // exibição (a tela mostra `created_at` no fuso da organização).
-    expect(protocolo).toBe("OUV-20261029-0A1B2C3D");
-    expect(protocolo).toMatch(/^OUV-\d{8}-[0-9A-F]{8}$/);
+
+
+    expect(protocol).toBe("OUV-20261029-0A1B2C3D");
+    expect(protocol).toMatch(/^OUV-\d{8}-[0-9A-F]{8}$/);
   });
 
-  it("dois protocolos seguidos não são o mesmo número", () => {
+  it("two protocols in a row are not the same number", () => {
     expect(gerarProtocolo()).not.toBe(gerarProtocolo());
   });
 });
 
-describe("registrarManifestacao — a linha nasce com protocolo do servidor", () => {
-  it("grava a manifestação com protocolo gerado aqui, status recebida", async () => {
-    const db = makeDb({ organizationSettings: LIGADO });
+describe("registerManifestation — the line is born with the server protocol", () => {
+  it("records the manifestation with protocol generated here, status received", async () => {
+    const db = makeDb({ organizationSettings: ENABLED });
 
-    const resultado = await registrarManifestacao(deps(db), {
+    const result = await registrarManifestacao(deps(db), {
       texto: "  O pedido nunca chegou e ninguém respondeu.  ",
       canal: "whatsapp",
     });
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
-    expect(resultado.manifestacao.protocolo).toMatch(/^OUV-\d{8}-[0-9A-F]{8}$/);
-    expect(resultado.manifestacao.status).toBe("recebida");
-    expect(resultado.manifestacao.createdAt).toEqual(expect.any(String));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.manifestacao.protocolo).toMatch(/^OUV-\d{8}-[0-9A-F]{8}$/);
+    expect(result.manifestacao.status).toBe("recebida");
+    expect(result.manifestacao.createdAt).toEqual(expect.any(String));
 
-    // A escrita é EXATAMENTE esta: nem coluna do funil, nem protocolo vindo de
-    // fora (ele é o que a função gerou).
+
+
     expect(db.escritas).toHaveLength(1);
     expect(db.escritas[0]!.table).toBe("ouvidoria_manifestacoes");
     expect(db.escritas[0]!.patch).toEqual({
       organization_id: ORG_ID,
-      protocolo: resultado.manifestacao.protocolo,
+      protocolo: result.manifestacao.protocolo,
       canal: "whatsapp",
       texto: "O pedido nunca chegou e ninguém respondeu.",
       contact_id: null,
@@ -75,78 +75,78 @@ describe("registrarManifestacao — a linha nasce com protocolo do servidor", ()
     });
   });
 
-  it("⭐ protocolo vindo do cliente é RECUSADO, e nada é gravado", async () => {
-    const db = makeDb({ organizationSettings: LIGADO });
+  it("⭐ protocol coming from the client is REFUSED, and nothing is recorded", async () => {
+    const db = makeDb({ organizationSettings: ENABLED });
 
-    const resultado = await registrarManifestacao(deps(db), {
+    const result = await registrarManifestacao(deps(db), {
       texto: "Quero reclamar do atendimento.",
       canal: "web",
-      // O cliente não escolhe o número: `strictObject` recusa o objeto inteiro.
+
       protocolo: "OUV-20260101-00000000",
     });
 
-    expect(resultado).toEqual({ ok: false, erro: "validacao" });
+    expect(result).toEqual({ ok: false, erro: "validacao" });
     expect(db.escritas).toHaveLength(0);
   });
 
-  it("⭐ registrar NÃO cria negócio no funil — nem lê o funil", async () => {
-    const db = makeDb({ organizationSettings: LIGADO, leads: [] });
+  it("⭐ registering DOES NOT create business in the funnel — nor does it read the funnel", async () => {
+    const db = makeDb({ organizationSettings: ENABLED, leads: [] });
     db.tabelas.crm_stages.push({ id: "e1", organization_id: ORG_ID, pipeline_id: "p1" });
 
-    const resultado = await registrarManifestacao(deps(db), {
+    const result = await registrarManifestacao(deps(db), {
       texto: "A entrega atrasou duas semanas.",
       canal: "telefone",
     });
 
-    expect(resultado.ok).toBe(true);
-    // O controle central da issue, medido nas três tabelas do funil.
-    const tabelasEscritas = db.escritas.map((e) => e.table);
-    expect(tabelasEscritas).toEqual(["ouvidoria_manifestacoes"]);
+    expect(result.ok).toBe(true);
+
+    const tablesWrites = db.escritas.map((e) => e.table);
+    expect(tablesWrites).toEqual(["ouvidoria_manifestacoes"]);
     expect(db.tabelas.crm_leads).toHaveLength(0);
     expect(db.tabelas.crm_lead_activities).toHaveLength(0);
-    // Nenhuma RPC: o registro não chama a criação de negócio nem o evento.
+
     expect(db.rpcs).toHaveLength(0);
   });
 
-  it("módulo desligado (ou sem a chave) não registra nada", async () => {
+  it("module turned off (or without the key) does not register anything", async () => {
     for (const settings of [null, {}, { ouvidoria: { ativa: false } }, { ouvidoria: { ativa: "true" } }]) {
       const db = makeDb({ organizationSettings: settings });
-      const resultado = await registrarManifestacao(deps(db), {
+      const result = await registrarManifestacao(deps(db), {
         texto: "Reclamação de um módulo desligado.",
         canal: "web",
       });
 
-      // `"true"` como STRING é lixo, não liga: a régua é o booleano explícito.
-      expect(resultado).toEqual({ ok: false, erro: "modulo_desligado" });
+
+      expect(result).toEqual({ ok: false, erro: "modulo_desligado" });
       expect(db.escritas).toHaveLength(0);
     }
   });
 
-  it("⭐ módulo NÃO instalado: a chave ligada não leva o insert a uma tabela que não existe", async () => {
-    moduloLigado.mockResolvedValue(false);
-    const db = makeDb({ organizationSettings: LIGADO });
+  it("⭐ module NOT installed: the switched on does not take the insert to a table that does not exist", async () => {
+    moduleEnabled.mockResolvedValue(false);
+    const db = makeDb({ organizationSettings: ENABLED });
 
-    const resultado = await registrarManifestacao(deps(db), {
+    const result = await registrarManifestacao(deps(db), {
       texto: "Reclamação numa instalação sem o módulo.",
       canal: "whatsapp",
     });
 
-    expect(resultado).toEqual({ ok: false, erro: "modulo_desligado" });
+    expect(result).toEqual({ ok: false, erro: "modulo_desligado" });
     expect(db.escritas).toHaveLength(0);
-    expect(moduloLigado).toHaveBeenCalledWith(db.client, "ouvidoria");
+    expect(moduleEnabled).toHaveBeenCalledWith(db.client, "ouvidoria");
   });
 
-  it("texto vazio, canal inventado e texto acima do teto são validação", async () => {
-    const db = makeDb({ organizationSettings: LIGADO });
+  it("empty text, invented channel and text above the ceiling are validation", async () => {
+    const db = makeDb({ organizationSettings: ENABLED });
 
-    for (const entrada of [
+    for (const entry of [
       { texto: "   ", canal: "whatsapp" },
       { texto: "ok", canal: "pombo-correio" },
       { texto: "x".repeat(20001), canal: "whatsapp" },
       { texto: "ok", canal: "whatsapp", status: "concluida" },
       {},
     ]) {
-      await expect(registrarManifestacao(deps(db), entrada)).resolves.toEqual({
+      await expect(registrarManifestacao(deps(db), entry)).resolves.toEqual({
         ok: false,
         erro: "validacao",
       });
@@ -154,52 +154,52 @@ describe("registrarManifestacao — a linha nasce com protocolo do servidor", ()
     expect(db.escritas).toHaveLength(0);
   });
 
-  it("contato de OUTRA organização não é aceito como autor do relato", async () => {
-    const db = comContato(makeDb({ organizationSettings: LIGADO }), OUTRA_ORG);
+  it("contact from ANOTHER organization is not accepted as the author of the report", async () => {
+    const db = withContact(makeDb({ organizationSettings: ENABLED }), OUTRA_ORG);
 
-    const resultado = await registrarManifestacao(deps(db), {
+    const result = await registrarManifestacao(deps(db), {
       texto: "Relato com contato do vizinho.",
       canal: "web",
-      contactId: CONTATO,
+      contactId: CONTACT,
     });
 
-    expect(resultado).toEqual({ ok: false, erro: "contato_invalido" });
+    expect(result).toEqual({ ok: false, erro: "contato_invalido" });
     expect(db.escritas).toHaveLength(0);
   });
 
-  it("contato da própria organização é gravado na linha", async () => {
-    const db = comContato(makeDb({ organizationSettings: LIGADO }));
+  it("organization's own contact is recorded on the line", async () => {
+    const db = withContact(makeDb({ organizationSettings: ENABLED }));
 
-    const resultado = await registrarManifestacao(deps(db), {
+    const result = await registrarManifestacao(deps(db), {
       texto: "Relato identificado.",
       canal: "presencial",
-      contactId: CONTATO,
+      contactId: CONTACT,
     });
 
-    expect(resultado.ok).toBe(true);
-    expect(db.escritas[0]!.patch).toMatchObject({ contact_id: CONTATO });
+    expect(result.ok).toBe(true);
+    expect(db.escritas[0]!.patch).toMatchObject({ contact_id: CONTACT });
   });
 
-  it("colisão de protocolo repete UMA vez, com número novo", async () => {
+  it("protocol collision repeats ONCE, with new number", async () => {
     const db = makeDb({
-      organizationSettings: LIGADO,
+      organizationSettings: ENABLED,
       writeError: (n) => (n === 1 ? { code: "23505", message: "duplicate key value" } : null),
     });
 
-    const resultado = await registrarManifestacao(deps(db), {
+    const result = await registrarManifestacao(deps(db), {
       texto: "Duas manifestações no mesmo segundo.",
       canal: "whatsapp",
     });
 
-    expect(resultado.ok).toBe(true);
+    expect(result.ok).toBe(true);
     const protocolos = db.escritas.map((e) => (e.patch as Record<string, unknown>).protocolo);
     expect(protocolos).toHaveLength(2);
     expect(protocolos[0]).not.toBe(protocolos[1]);
   });
 
-  it("erro do banco devolve `erro_ao_gravar` — nunca lança no turno do canal", async () => {
+  it("bank error returns `erro_ao_gravar` — never launches during the channel shift", async () => {
     const db = makeDb({
-      organizationSettings: LIGADO,
+      organizationSettings: ENABLED,
       writeError: () => ({ code: "08006", message: "connection failure" }),
     });
 
@@ -209,8 +209,8 @@ describe("registrarManifestacao — a linha nasce com protocolo do servidor", ()
   });
 });
 
-describe("lerManifestacao — a organização é a chave, sempre", () => {
-  const MANIFESTACAO = {
+describe("readManifestacao — organization is the key, always", () => {
+  const MANIFESTATION = {
     id: "66666666-6666-4666-8666-666666666666",
     organization_id: OUTRA_ORG,
     protocolo: "OUV-20261028-ABCD1234",
@@ -222,21 +222,21 @@ describe("lerManifestacao — a organização é a chave, sempre", () => {
     updated_at: "2026-10-28T12:00:00.000Z",
   };
 
-  it("⭐ outra organização NÃO lê a manifestação da vizinha", async () => {
-    const db = makeDb({ manifestacoes: [MANIFESTACAO] });
+  it("⭐ another organization DOES NOT read the neighbor’s statement", async () => {
+    const db = makeDb({ manifestacoes: [MANIFESTATION] });
 
-    await expect(lerManifestacao(deps(db, ORG_ID), MANIFESTACAO.id)).resolves.toEqual({
+    await expect(lerManifestacao(deps(db, ORG_ID), MANIFESTATION.id)).resolves.toEqual({
       ok: false,
       erro: "nao_encontrada",
     });
-    // A dona lê a mesma linha (o controle positivo do caso acima).
-    await expect(lerManifestacao(deps(db, OUTRA_ORG), MANIFESTACAO.id)).resolves.toMatchObject({
+
+    await expect(lerManifestacao(deps(db, OUTRA_ORG), MANIFESTATION.id)).resolves.toMatchObject({
       ok: true,
     });
   });
 
-  it("id que não é uuid responde `nao_encontrada`, sem consultar o banco", async () => {
-    const db = makeDb({ manifestacoes: [MANIFESTACAO] });
+  it("id that is not uuid responds `nao_encontrada`, without consulting the bank", async () => {
+    const db = makeDb({ manifestacoes: [MANIFESTATION] });
 
     await expect(lerManifestacao(deps(db), "1")).resolves.toEqual({
       ok: false,
@@ -245,15 +245,15 @@ describe("lerManifestacao — a organização é a chave, sempre", () => {
     expect(db.escritas).toHaveLength(0);
   });
 
-  it("a linha lida devolve o texto e o protocolo, com o contato opcional nulo", async () => {
-    const db = makeDb({ manifestacoes: [MANIFESTACAO] });
+  it("the read line returns the text and protocol, with the optional null contact", async () => {
+    const db = makeDb({ manifestacoes: [MANIFESTATION] });
 
-    const resultado = await lerManifestacao(deps(db, OUTRA_ORG), MANIFESTACAO.id);
+    const result = await lerManifestacao(deps(db, OUTRA_ORG), MANIFESTATION.id);
 
-    expect(resultado).toEqual({
+    expect(result).toEqual({
       ok: true,
       manifestacao: {
-        id: MANIFESTACAO.id,
+        id: MANIFESTATION.id,
         protocolo: "OUV-20261028-ABCD1234",
         canal: "whatsapp",
         texto: "Relato sigiloso da empresa vizinha.",

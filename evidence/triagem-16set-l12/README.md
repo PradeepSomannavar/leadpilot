@@ -1,188 +1,188 @@
-# Prova em tela do lote 12 da triagem — 16/set/2026
+# On-screen test of batch 12 of the sorting — 16/Sep/2026
 
-Integração `integracao/triagem-15set-l12`, testada no SHA
+Integration `integracao/triagem-15set-l12`, tested on SHA
 **`778d1dcb27bff20fd465659b12de339ae419a0ca`** (`778d1dcb2`, "Merge
-triagem/lote-12-g5: os consertos do grupo G5 no lote 12"), num worktree próprio
-`qa/lote-12`. Dezesseis PRs no lote; o que segue diz, item a item, o que foi
-PROVADO pela tela, o que FALHOU e o que ficou NÃO MEDIDO — e por quê.
+sorting/lot-12-g5: repairs to group G5 in lot 12"), in its own worktree
+`qa/lote-12`. Sixteen PRs in lot; What follows says, item by item, what was
+PROVEN by the screen, what FAILED and what remained UNMEASURED — and why.
 
-## Ambiente, o mais perto possível de uma VPS recém-instalada
-## Ambiente, o mais perto possível de uma VPS recém-instalada
+## Environment, as close as possible to a newly installed VPS
+## Environment, as close as possible to a newly installed VPS
 
-- Worktree próprio `qa/lote-12` em `/Users/rafaelmelgaco/wt/qa-l12`, criado de
-  `origin/integracao/triagem-15set-l12`. O checkout de trabalho de outra sessão
-  não foi tocado.
-- Supabase local **Postgres 17.6**, projeto próprio `qa-l12` (portas **6232x**),
-  CLI 2.95.4. Banco montado **só pelo `supabase/baseline.sql`** — a pasta
-  `supabase/migrations/` saiu do caminho antes do `supabase start`, como o CI
-  faz, e voltou ao lugar no fim.
-- **`psql -v ON_ERROR_STOP=1 -f supabase/baseline.sql` → exit 0, zero linha de
-  ERROR/FATAL, em 7 min 48 s** (a máquina estava em load 80; numa VPS ociosa é
-  ordem de minuto). 129 tabelas em `public` depois dele.
-- Chave de cifra semeada em `private.app_secrets` (`nuvemshop_oauth_key`, 64
-  chars), como o `ensure_encryption_key` do `hostgator-setup-kit/_common.sh`.
-- Dono criado por `scripts/bootstrap-owner.ts` (`dona.l12@qa.local`, org
-  "Clinica Bem Viver"). As jornadas do lote correm na organização de teste que
-  `scripts/seed-e2e-credentials.ts` semeia, porque quatro delas precisam da
-  matriz de papéis (`admin`, `manager`, `agent`, `viewer`) — é o mesmo caminho
-  do job `e2e` do CI.
-- **Sem WhatsApp, sem chave de IA, sem Resend, sem Google, sem Redis.** O
-  servidor anuncia isso no boot: *"Nenhuma chave de IA configurada … o agente vai
-  pular toda resposta com reason='ai_gateway_key_missing'"*. É o estado de um
-  primeiro deploy, de propósito.
-- `.env.e2e` escrito **à mão** para ESTE stack. O `scripts/gerar-env-e2e.sh` não
-  serviria: ele grava `SUPABASE_DB_URL=…@127.0.0.1:54322`, que é o banco de
-  outra sessão.
-- `pnpm e2e:build` → **exit 0**, com o controle positivo do próprio script:
-  *"OK (controle): o host local (127.0.0.1:62321) ESTÁ no bundle — o grep está
-  vivo."* `next start` na porta **3052**.
+- Worktree own `qa/lote-12` on `/Users/rafaelmelgaco/wt/qa-l12`, created by
+  `origin/integracao/triagem-15set-l12`. Checking out work from another session
+  was not touched.
+- Supabase local **Postgres 17.6**, own project `qa-l12` (ports **6232x**),
+  CLI 2.95.4. Bank assembled **only by `supabase/baseline.sql`** — the folder
+  `supabase/migrations/` got out of the way before `supabase start`, as the CI
+  does, and returned to its place in the end.
+- **`psql -v ON_ERROR_STOP=1 -f supabase/baseline.sql` → exit 0, zero line
+  ERROR/FATAL, in 7 min 48 s** (the machine was at load 80; on an idle VPS it is
+  minute order). 129 tables in `public` after it.
+- Cipher key seeded at `private.app_secrets` (`nuvemshop_oauth_key`, 64
+  chars), like `ensure_encryption_key` of `hostgator-setup-kit/_common.sh`.
+- Owner created by `scripts/bootstrap-owner.ts` (`dona.l12@qa.local`, org
+  "Clinica Bem Viver"). Batch journeys run in the test organization that
+  `scripts/seed-e2e-credentials.ts` sows, because four of them need the
+  role matrix (`admin`, `manager`, `agent`, `viewer`) — it's the same path
+  from CI job `e2e`.
+- **Without WhatsApp, without AI key, without Resend, without Google, without Redis.**
+  server announces this at boot: *"No AI key configured... the agent will
+  skip every answer with reason='ai_gateway_key_missing'"*. It is the state of a
+  first deploy, on purpose.
+- `.env.e2e` handwritten for THIS stack. The `scripts/gerar-env-e2e.sh` does not
+  serviria: it records `SUPABASE_DB_URL=…@127.0.0.1:54322`, which is the database
+  another session.
+- `pnpm e2e:build` → **exit 0**, with positive control from the script itself:
+  *"OK (control): localhost (127.0.0.1:62321) IS in the bundle — grep is
+  alive."* `next start` on port **3052**.
 
-### Três coisas do ambiente que valem para quem repetir (nenhuma é do lote)
+### Three things about the environment that are worth repeating (none are from the lot)
 
-1. **`drop schema public cascade` derruba as extensões junto.** A primeira
-   aplicação do baseline morreu pela metade (o `psql` de fundo foi morto pelo
-   harness), e limpar para recomeçar levou `vector`, `citext` e `pg_trgm`, que
-   moram em `public`. O baseline seguinte parou em
-   `ERROR: type public.vector does not exist` — o baseline **não cria** as
-   extensões (é um `pg_dump --schema-only`); quem as cria é o prelude do
-   `scripts/test-db.sh` (linhas 204-212). Recriá-las antes resolveu.
-2. **A máquina estava saturada** (load 80-120, 33 contêineres de outras sessões,
-   3,3 GiB de teto no Docker). O efeito não é "lento": o PostgREST deste stack
-   perdia a conexão com o Postgres e respondia **503 `PGRST002`** por ~5 s
-   enquanto recarregava o cache de schema, e o GoTrue devolvia `login_failed` com
-   `could not translate host name`. Isso derruba preparo de fixture e faz a
-   sessão medir o VIZINHO em vez do lote. A saída foi **reenvio no preparo e no
-   login** (nenhuma asserção do lote passa por ali) e parar os contêineres
-   próprios que não eram usados (`studio`, `pg_meta`, `inbucket`, `realtime`).
-   **Consequência declarada: nada aqui exercita o Realtime.**
-3. **O `webServer` do Playwright tem 120 s de teto e eles não bastaram.** O
-   `next start` levou mais que isso para responder na porta e o run inteiro
-   morria antes do primeiro teste (`Timed out waiting 120000ms from
-   config.webServer`). Para esta sessão o teto virou
-   `Number(process.env.E2E_WEBSERVER_TIMEOUT_MS ?? 120_000)` — **revertido antes
-   do commit**, e `git status` do `playwright.config.ts` está limpo.
+1. **`drop schema public cascade` drops the extensions together.** The first
+   baseline application died in half (the background `psql` was killed by the
+   harness), and clearing to start over took `vector`, `citext` and `pg_trgm`, which
+   live in `public`. The next baseline stopped at
+   `ERROR: type public.vector does not exist` — the baseline **does not create** the
+   extensions (it's a `pg_dump --schema-only`); whoever creates them is the prelude to the
+   `scripts/test-db.sh` (lines 204-212). Recreating them before did the trick.
+2. **The machine was saturated** (load 80-120, 33 containers from other sessions,
+   3.3 GiB ceiling at Docker). The effect is not "slow": this stack's PostgREST
+lost connection with Postgres and responded **503 `PGRST002`** for ~5 s
+while reloading the schema cache, and GoTrue returned `login_failed` with
+`could not translate host name`. This drops fixture preparation and makes the
+session measure the NEIGHBOR instead of the batch. The solution was **reshipment in preparation and
+login** (no batch assertions go through there) and stop the containers
+that were not used (`studio`, `pg_meta`, `inbucket`, `realtime`).
+**Stated consequence: nothing here exercises Realtime.**
+3. **The `webServer` of Playwright has a 120 s ceiling and they weren't enough.** The
+`next start` took more than that to answer the door and the entire run
+died before the first test (`Timed out waiting 120000ms from
+   config.webServer`). For this session the ceiling turned
+`Number(process.env.E2E_WEBSERVER_TIMEOUT_MS ?? 120_000)` — **reverted from before
+from commit**, and `git status` from `playwright.config.ts` is clean.
 
-**Todas as medições brutas desta sessão estão em `medicoes.txt`**, na ordem em
-que foram feitas: status HTTP, corpo de requisição e resposta, leitura no
-Postgres, `scrollWidth`/`clientWidth`, opacidade computada. Nenhuma afirmação
-deste documento sai de olhar a imagem — a imagem é o lastro, o número é a régua.
+**All raw measurements for this session are `medicoes.txt`**, in the order in which
+that were made: HTTP status, request and response body, reading in the
+Postgres, `scrollWidth`/`clientWidth`, computed opacity. No statement
+of this document comes from looking at the image — the image is the ballast, the number is the ruler.
 
 ---
 
-## O quadro do funil — #935/#938, #948, #911, #919
+## The pipeline chart — #935/#938, #948, #911, #919
 
-### #938 — marcar como perdido pelo MENU do card oferece os motivos DO FUNIL
+### #938 — marking as lost via the card MENU offers the pipeline reasons
 
-Funil próprio com `settings.lost_reasons = ["Sem orçamento","Fora do perfil"]` —
-nenhum deles canônico, que é o que os distingue do padrão do produto.
+Own pipeline with `settings.lost_reasons = ["Sem orçamento","Fora do perfil"]` —
+none of them canonical, which is what distinguishes them from the product standard.
 
-- `938-01-menu-motivos-do-funil.png` — a janela "Marcar como perdido" aberta
-  pelo menu do card. Os `value` dos rádios, lidos por ferramenta:
-  `["Sem orçamento","Fora do perfil","other"]`. O padrão do produto não sobra:
-  "Falha no pagamento" tem contagem **0** na tela.
-- `938-02-menu-card-perdido.png` — depois de escolher "Sem orçamento" e
-  confirmar: `POST /leads/{id}/lose` = **200**, e o banco no mesmo instante diz
-  `{"status":"lost","lost_reason":"Sem orçamento"}`.
+- `938-01-menu-motivos-do-funil.png` — the "Mark as lost" window opens
+through the card menu. The `value` of the radios, read by tool:
+`["Sem orçamento","Fora do perfil","other"]`. The product pattern does not remain:
+"Payment Failed" has count **0** on the screen.
+- `938-02-menu-card-perdido.png` — after choosing "No quote" and
+  confirmar: `POST /leads/{id}/lose` = **200**, and the bank immediately says
+`{"status":"lost","lost_reason":"Sem orçamento"}`.
 
-### #938 — "Outro" com e sem detalhe
+### #938 — "Other" with and without detail
 
-- `938-03-outro-texto-recusado.png` — "Outro motivo" com o texto livre
-  *"Mudou de ideia"*: a tela recusa **antes do clique**, com
-  *"Esse motivo de perda não está na lista deste funil — escolha um dos motivos
+- `938-03-outro-texto-recusado.png` — "Another reason" with free text
+*"Change your mind"*: the screen refuses **before the click**, with
+*"This loss reason is not in the list for this pipeline — choose one of the reasons
   configurados."* e `Confirmar` **desabilitado** (`isEnabled() === false`). A
-  janela ainda diz onde cadastrar: *"Para usar um motivo que não está aqui,
-  cadastre em Configurações › Funis."* — sem essa frase "Outro" seria beco sem
-  saída.
-- `938-04-outro-vazio-gravado.png` — "Outro" **sem** detalhe: `Confirmar`
-  habilitado (`isEnabled() === true`), `POST` = **200**, banco
-  `{"status":"lost","lost_reason":"other"}`. É o escape que o trigger aceita em
-  qualquer funil, e é deliberado: cadastrar motivo novo é admin-only.
+window still says where to register: *"To use a reason that is not here,
+register in Settings › Funnels."* — without this phrase "Other" would be a dead end
+exit.
+- `938-04-outro-vazio-gravado.png` — "Other" **no** detail: `Confirmar`
+  enabled (`isEnabled() === true`), `POST` = **200**, database
+`{"status":"lost","lost_reason":"other"}`. It is the escape that the trigger accepts in
+any pipeline, and it is deliberate: registering a new reason is admin-only.
 
-### #935 — os outros dois caminhos RECUSAM, e não movem nada
+### #935 — the other two paths REFUSE, and do not move anything
 
-- `935-05-arrasto-recusado-com-aviso.png` — arrasto (pelo teclado do
-  `@hello-pangea/dnd`, o **mesmo `onDragEnd` do mouse**) da coluna "Entrada"
-  para "Perdido": `POST /leads/{id}/move` = **422**
+- `935-05-arrasto-recusado-com-aviso.png` — drag (via the keyboard
+  `@hello-pangea/dnd`, the **same `onDragEnd` as the mouse**) from the "Input" column
+  for "Lost": `POST /leads/{id}/move` = **422**
   `{"error":{"code":"lost_reason_required","message":"Informe o motivo da perda."}}`.
-  O card **volta** para "Entrada" na tela e o banco fica intacto
-  (`status=open`, `stage_id` = o de origem, `lost_reason=null`).
-- `935-06-lote-dois-selecionados.png` e `935-07-lote-recusado.png` — dois cards
-  selecionados (`data-lote-selecionados="2"`), "Mover para… › Perdido":
-  `POST /leads/bulk` = **422** e a recusa **nomeia os dois cards ofensores** em
-  `details.lead_ids`. Os dois seguem `open` na etapa de origem — a transação não
-  chegou a ser tentada.
+  The card **returns** to "Input" on the screen and the bank remains intact
+  (`status=open`, `stage_id` = the origin, `lost_reason=null`).
+- `935-06-lote-dois-selecionados.png` and `935-07-lote-recusado.png` — two cards
+  selected (`data-lote-selecionados="2"`), "Move to… › Lost":
+  `POST /leads/bulk` = **422** and refusal **names the two offending cards** in
+  `details.lead_ids`. Both follow `open` in the originating step — the transaction does not
+  was attempted.
 
-> **Ressalva medida, e ela é do produto, não do teste.** O aviso que o operador
-> lê nos dois caminhos é só *"Informe o motivo da perda."* (mais `ID: <requestId>`
-> como descrição). O fragmento `.changes/etapa-de-perda-exige-motivo.md` promete
-> *"a recusa de negócio, **com o que fazer**"* e, na prosa dele, diz que o
-> caminho é *"use 'Marcar como perdido' no menu do próprio card"*. **Esse segundo
-> pedaço não está na tela.** Quem arrastou o card vê a recusa e não recebe o
-> caminho. Reportado, não consertado: o texto é do servidor e serve aos três
-> caminhos (arrasto, lote e agente), o slot de descrição do toast já está ocupado
-> pelo id da requisição, e decidir qual das duas informações fica é decisão de
-> produto.
+> **Measurement reservation, and it belongs to the product, not the test.** The warning that the operator
+> read both ways, just *"Inform the reason for the loss."* (more `ID: <requestId>`
+> as description). The fragment `.changes/etapa-de-perda-exige-motivo.md` promises
+> *"the business refusal, **with what to do**"* and, in his prose, he says that the
+> path is *"use 'Mark as lost' in the card menu"*. **This second
+> piece is not on the screen.** Whoever dragged the card sees the refusal and does not receive the
+> path. Reported, not fixed: the text is from the server and serves all three
+> paths (drag, batch and agent), the toast description slot is already occupied
+> by the request id, and deciding which of the two pieces of information remains is a decision of
+> product.
 
-### #948 — tag em lote oferece as tags que já existem
+### #948 — batch tag offers the tags that already exist
 
-- `948-08-tags-existentes-no-menu.png` — com dois cards selecionados, o menu
-  "Tag…" lista as tags dos leads do quadro. **Este é o caso que a J4.39 pedia e
-  faltava**: o quadro tem **13 tags distintas** e o menu oferece **10** — o teto
-  do `.slice(0, 10)`, medido contra a conta real do banco, não contra um número
-  escrito à mão.
-- `948-09-typeahead-nao-rouba-o-foco.png` — **a prova do conserto**: com `vip` na
-  lista, digitar `verão` deixa o campo com **`"verão"` inteiro**
-  (`inputValue() === "verão"`), e a lista filtra para `["verão"]`. Sem o conserto
-  o typeahead do menu do Radix levava o foco para `vip` já na primeira tecla.
-- `948-10-tag-aplicada.png` — o `Enter` envia
-  `{"action":"tag","lead_ids":[…2…],"params":{"add":["verão"]}}` → **200**, e o
-  banco fica `["vip","google ads","verão"]` e `["orçamento","verão"]`. **A tag do
-  MENU não foi aplicada a ninguém** — que era o outro lado do defeito.
+- `948-08-tags-existentes-no-menu.png` — with two cards selected, the menu
+  "Tag…" lists the tags for the leads on the board. **This is the case that J4.39 requested and
+  missing**: the board has **13 distinct tags** and the menu offers **10** — the ceiling
+  of `.slice(0, 10)`, measured against the actual bank account, not against a number
+  handwritten.
+- `948-09-typeahead-nao-rouba-o-foco.png` — **proof of repair**: with `vip` in
+  list, typing `verão` leaves the field with the entire **`"verão"`**
+  (`inputValue() === "verão"`), and the list filters to `["verão"]`. Without repair
+  the typeahead of the Radix menu took the focus to `vip` on the first key.
+- `948-10-tag-aplicada.png` — `Enter` sends
+  `{"action":"tag","lead_ids":[…2…],"params":{"add":["verão"]}}` → **200**, and the
+  bank becomes `["vip","google ads","verão"]` and `["orçamento","verão"]`. **The tag
+  MENU was not applied to anyone** — which was the other side of the defect.
 
-### #911 — excluir pelo menu do próprio card, inclusive no toque
+### #911 — delete via the card menu itself, including on tap
 
-- `911-11-excluir-aviso-destrutivo.png` — o menu do card (manager) traz
+- `911-11-excluir-aviso-destrutivo.png` — the card menu (manager) brings
   `["Editar","Responsável","Marcar como ganho","Marcar como perdido","Excluir"]`,
-  e "Excluir" abre o `AlertDialog` da doutrina destrutiva, que nomeia o card e o
-  que vai junto: *"O card sai do funil com o histórico de atividades. O contato e
-  as conversas continuam. Esta ação não pode ser desfeita."*
-- `911-12-card-excluido.png` — confirmar envia
-  `{"action":"delete","lead_ids":[…],"params":{}}` → **200**; o card some da tela
-  e o banco devolve `[]` para aquele id.
-- `911-13-toque-botao-visivel.png` e `911-14-toque-menu-com-excluir.png` — em
-  390×844 com `hasTouch`, **sem nenhum hover**, a **opacidade COMPUTADA** do
-  botão "Ações do lead" é **`1`** (não a string do `className`), e o menu traz
+  and "Delete" opens the `AlertDialog` of the destructive doctrine, which names the card and the
+  that goes along with it: *"The card leaves the pipeline with the activity history. The contact and
+  the conversations continue. This action cannot be undone."*
+- `911-12-card-excluido.png` — confirm send
+  `{"action":"delete","lead_ids":[…],"params":{}}` → **200**; the card disappears from the screen
+and the bank returns `[]` for that id.
+- `911-13-toque-botao-visivel.png` and `911-14-toque-menu-com-excluir.png` — in
+390×844 with `hasTouch`, **without any hover**, the **COMPUTED opacity** of the
+"Lead Actions" button is **`1`** (not the `className` string), and the menu brings
   "Excluir".
 - `911-15-quadro-400px-escuro.png` — o quadro em 400 px no tema escuro:
-  `scrollWidth=400`, `clientWidth=400` — **não rola na horizontal**. Em 390 px, o
-  mesmo: `390` contra `390`.
+`scrollWidth=400`, `clientWidth=400` — **does not scroll horizontally**. At 390 px, the
+  mesmo: `390` against `390`.
 
 ### #919 — arrastar o MESMO card duas vezes seguidas
 
-Provado pela spec que o próprio lote trouxe,
-`tests/e2e/kanban-owner-filter.spec.ts` (bloco *"arrastar o mesmo card duas
-vezes seguidas (#916)"*), rodada neste ambiente. Ela é a medição honesta porque
-**segura o refetch do quadro em 15 s** (`page.route` sobre
-`/api/v1/pipelines/<id>/board`) antes do primeiro arrasto: numa rede rápida o
-refetch fecha a janela do defeito e o teste fica verde mesmo com o conserto
-revertido. Evidência versionada pela própria spec em
+Proven by the spec that the batch itself brought,
+`tests/e2e/kanban-owner-filter.spec.ts` (block *"drag the same card twice
+times in a row (#916)"*), run in this environment. It is the honest measurement because
+**holds frame refetch in 15 s** (`page.route` about
+`/api/v1/pipelines/<id>/board`) before the first haul: in a fast net the
+refetch closes the defect window and the test remains green even with the repair
+reversed. Evidence versioned by the spec itself in
 `evidence/arrastar-duas-vezes/`.
 
 ---
 
-## O painel do contato no Inbox — #909, #944, #946
+## The contact panel in Inbox — #909, #944, #946
 
-### #909 — o botão tem o MESMO nome do diálogo que abre
+### #909 — the button has the SAME name as the dialog it opens
 
-`909-01-painel-com-botao-novo-lead.png` e `909-02-dialogo-mesmo-nome.png` — o
-botão da fileira lê **"Novo Lead"**; o título do diálogo que ele abre lê
-**"Novo Lead"**. Medido pelo texto dos dois elementos, não a olho.
+`909-01-painel-com-botao-novo-lead.png` and `909-02-dialogo-mesmo-nome.png` — the
+row button reads **"New Lead"**; the title of the dialogue it opens reads
+**"New Lead"**. Measured by the text of the two elements, not by eye.
 
-### #944 — "Leads recentes" diz Funil · Etapa, e o desfecho é Ganho/Perdido
+### #944 — "Recent leads" says Funil · Stage, and the outcome is Win/Lost
 
-`944-03-leads-recentes-funil-e-etapa.png`. O contato tem **dois leads de mesmo
-título** em etapas diferentes do mesmo funil (era o caso que ficava `"open · —"`
-duas vezes) e **um terceiro num funil ARQUIVADO**. A seção, lida por ferramenta:
+`944-03-leads-recentes-funil-e-etapa.png`. The contact has **two of the same leads
+title** in different stages of the same pipeline (this was the case where it was `"open · —"`
+twice) and **a third in an ARCHIVED pipeline**. The section, read by tool:
 
 ```
 Leads recentes
@@ -194,142 +194,142 @@ Funil de Vendas Consultivas B2B Enterprise <n> · Proposta enviada ao comitê
 Aberto · —
 ```
 
-- O lead do funil arquivado **não aparece** (contagem 0 do título dele).
-- O desfecho é **"Ganho"**, e a palavra "Pago" tem contagem **0** — apesar de o
-  `crm_pipelines.vocabulary` daquele funil, lido no banco no mesmo instante, ser
-  `{"won":"Pago","lost":"Cancelado","lead":"Cliente",…}`. **A tela ignora a
-  coluna de propósito**, e é isso que impede uma clínica recém-instalada de ler
-  "Pago" ao lado de "Consulta marcada".
+- The archived pipeline lead **does not appear** (count 0 of its title).
+- The outcome is **"Won"**, and the word "Paid" counts **0** — even though the
+`crm_pipelines.vocabulary` of that pipeline, read at the bank at the same moment, will be
+`{"won":"Pago","lost":"Cancelado","lead":"Cliente",…}`. **The screen ignores the
+column on purpose**, and this is what prevents a newly established clinic from reading
+"Paid" next to "Appointment booked".
 
-### L12.G2.1 — `GET /api/v1/contact-tags` responde 200, e não um 400 do PostgREST
+### L12.G2.1 — `GET /api/v1/contact-tags` responds 200, not a 400 from PostgREST
 
-Este era o caso que a seção "Lote 12 · G2" do mapa de jornadas marcava
-**NÃO MEDIDO**, e a razão estava escrita: `.neq("tags", "{}")` sobre coluna
-`text[]` é sintaxe que só o PostgREST decide, e o dublê de
-`tests/unit/tags-do-contato-rota.test.ts` a define ele mesmo.
+This was the case that the "Lot 12 · G2" section of the journey map marked
+**NOT MEASURE**, and the reason was written: `.neq("tags", "{}")` on column
+`text[]` is syntax that only PostgREST decides, and the double of
+`tests/unit/tags-do-contato-rota.test.ts` defines it himself.
 
-Medido numa organização com contato **SEM** tag e contatos **COM** tag, pela
-tela (a rota só é pedida quando o editor de tags monta, no clique em "Tag"):
+Measured in an organization with contacts **WITHOUT** tag and contacts **WITH** tag, by
+screen (the route is only requested when the tag editor mounts it, when clicking on "Tag"):
 
 ```
 L12.G2.1 · GET /api/v1/contact-tags = 200 · corpo = {"data":["obra","obra…-renomeada","reforma…","vip"]}
 ```
 
-**200, com corpo.** A sintaxe é aceita.
+**200, with body.** The syntax is accepted.
 
-### #946 — a sugestão colapsa caixa mista e duplicata
+### #946 — suggestion collapses mixed case and duplicates
 
-`946-04-sugestao-de-tags.png` e `946-05-tag-gravada-normalizada.png`. Três
-contatos vizinhos carregam `"VIP"`, `"vip "` e `"vip"`; o contato da conversa já
-tem `"VIP"` em caixa alta.
+`946-04-sugestao-de-tags.png` and `946-05-tag-gravada-normalizada.png`. Three
+neighboring contacts carry `"VIP"`, `"vip "` and `"vip"`; the conversation contact now
+has `"VIP"` in upper case.
 
-- Os chips oferecidos vêm **todos em minúscula** e **sem repetição** — as três
-  grafias de `vip` colapsam numa só.
-- **`+ vip` NÃO é oferecido**, porque o contato já a tem — e a rota conhece
-  `vip` (ela está no corpo acima), o que separa *"não oferece"* de *"não existe"*.
-- Clicar em `+ obra` grava a **forma normalizada**: `PATCH /contacts/{id}` e o
-  banco passa a ter `obra` em minúscula.
+- The chips offered are **all in lowercase** and **without repetition** — all three
+spellings of `vip` collapse into one.
+- **`+ vip` is NOT offered**, because the contact already has it — and the route knows
+`vip` (she is in the body above), which separates *"does not offer"* from *"does not exist"*.
+- Clicking `+ obra` writes the **standard form**: `PATCH /contacts/{id}` and the
+bank now has `obra` in lower case.
 
-### L12.G2.2 e L12.G2.3 — o encaixe, medido por ferramenta
+### L12.G2.2 and L12.G2.3 — the fit, measured by tool
 
-| medida | régua | resultado |
+| measure | ruler | result |
 |---|---|---|
-| L12.G2.2 · painel do Inbox em **400 px, tema escuro** | `documentElement.scrollWidth` × `clientWidth` | **400 × 400** — não rola na horizontal |
-| L12.G2.3 · a linha "Funil · Etapa" com nome de funil longo, 1440 px | `scrollWidth` × `clientWidth` do `div.line-clamp-2` | **245 × 245** — não transborda |
+| L12.G2.2 · Inbox panel at **400 px, dark theme** | `documentElement.scrollWidth` × `clientWidth` | **400 × 400** — does not scroll horizontally |
+| L12.G2.3 · the "pipeline · Step" line with long pipeline name, 1440 px | `scrollWidth` × `clientWidth` do `div.line-clamp-2` | **245 × 245** — does not overflow |
 
-`g2-06-inbox-400px-escuro.png` é a foto do primeiro.
-
----
-
-## Etiquetas — #955, a tela que foi para o lote sem ninguém clicar nela
-
-A seção **J24** do mapa de jornadas registra que a tela de Configurações ›
-Tags entrou "sem ninguém ter clicado nos botões uma vez". Os três botões foram
-clicados aqui, numa organização com três contatos etiquetados e **uma regra de
-automação que escreve a etiqueta**.
-
-- `955-01-porta-em-configuracoes.png` — **a porta existe e é alcançável pela
-  navegação**, não pela URL: o cartão em `/app/settings` aponta para
-  `/app/settings/tags` com o texto "Tags · O vocabulário de etiquetas da empresa:
-  onde cada uma é usada e como renomear, juntar ou excluir."
-- `955-02-lista-com-contagens.png` — a lista com as contagens. A linha da
-  etiqueta `obra…` traz **2** contatos e **1** regra de agente, e a linha oferece
-  os três botões: "Renomear", "Juntar", "Excluir".
-- `955-03-renomear-formulario.png` e `955-04-renomeada-na-tela.png` —
-  **J24.1 pela tela**: renomear devolve **200** e, no mesmo instante, o banco
-  mostra os contatos com o nome novo **e a regra de automação também**
-  (`actions:[{"type":"add_tag","config":{"tags":["obra…-renomeada"]}}]`), com
-  **todas** as suas ações preservadas.
-- `955-05-juntar-formulario.png` e `955-06-juntadas.png` — **J24.2 pela tela**:
-  o `<select>` "Etiqueta de destino" lista as etiquetas existentes; juntar
-  devolve `{"acao":"juntar","contatos":1,"alterou":true,…}` e o contato que tinha
-  as DUAS fica com a de destino **uma única vez** — nada de `{VIP, VIP}`.
-- `955-07-excluir-aviso-de-regras.png` — **J24.4, que ninguém tinha visto**: o
-  aviso lido por ferramenta é
-
-  > Excluir obra…-renomeada de 2 contato(s), 0 lead(s) e 0 conversa(s).
-  > **Atenção:** 1 regra(s) de agente continuam escrevendo esta etiqueta. Excluir
-  > aqui não apaga a regra — o agente vai recriar a etiqueta no próximo
-  > atendimento.
-
-- `955-08-excluida.png` — confirmar devolve **200** e a regra **continua no
-  banco**, intacta. O aviso diz a verdade.
-- `955-09-viewer-recusado.png` e `955-09-agent-recusado.png` — **J24.5**:
-  `viewer` e `agent` que abrem `/app/settings/tags` param em
-  `http://localhost:3052/403`, e a porta em `/app/settings` tem contagem **0**
-  para os dois. Não há botão que devolva 403 depois do clique.
-
-> **NÃO MEDIDO em #955:** o painel em **espanhol** (J24.6) e o aviso de teto com
-> **≥500 etiquetas**. O primeiro tem guarda em
-> `tests/unit/tags-vocabulario-painel-em-espanhol.test.tsx`; o segundo exigiria
-> semear 500 etiquetas distintas, o que mede o `limit 500` da função e não o
-> conserto do lote.
+`g2-06-inbox-400px-escuro.png` is the photo of the first one.
 
 ---
 
-## Radar — #941, e o nome escolhido (#907) nele
+## Tags — #955, the screen that went to the batch without anyone clicking on it
 
-`941-10-radar-sem-funil-arquivado.png`. Dois funis, um **ativo** e um
-**arquivado**, cada um com um lead aberto e frio (`last_activity_at` de 30 dias
-atrás), os dois ligados ao MESMO contato — que tem `display_name` do WhatsApp
-*"Ze do Pix …"* e `name` escolhido *"Maria Escolhida …"*.
+The **J24** section of the journey map notes that the Settings ›
+Tags came in "without anyone clicking the buttons once." The three buttons were
+clicked here, in an organization with three labeled contacts and **a
+automation that writes the label**.
 
-| pergunta | medida na tela |
+- `955-01-porta-em-configuracoes.png` — **the door exists and is reachable by
+  navigation**, not by URL: the card at `/app/settings` points to
+  `/app/settings/tags` with the text "Tags · The company's tag vocabulary:
+  where each is used and how to rename, merge or delete."
+- `955-02-lista-com-contagens.png` — the list with counts. The line of
+  tag `obra…` brings **2** contacts and **1** agent rule, and the line offers
+  the three buttons: "Rename", "Join", "Delete".
+- `955-03-renomear-formulario.png` and `955-04-renomeada-na-tela.png` —
+  **J24.1 on screen**: renaming returns **200** and, at the same time, the bank
+  shows the contacts with the new name **and the automation rule too**
+  (`actions:[{"type":"add_tag","config":{"tags":["obra…-renomeada"]}}]`), with
+  **all** your actions preserved.
+- `955-05-juntar-formulario.png` and `955-06-juntadas.png` — **J24.2 on screen**:
+  o `<select>` "Destination tag" lists existing tags; join
+  returns `{"acao":"juntar","contatos":1,"alterou":true,…}` and the contact you had
+  BOTH gets the destination **once** — no `{VIP, VIP}`.
+- `955-07-excluir-aviso-de-regras.png` — **J24.4, which no one had seen**: the
+  warning read by tool is
+
+  > Delete work…-renamed from 2 contact(s), 0 lead(s) and 0 conversation(s).
+  > **Attention:** 1 agent rule(s) continue to write this label. Delete
+  > here does not delete the rule — the agent will recreate the label in the next
+  > service.
+
+- `955-08-excluida.png` — confirm returns **200** and the rule **continues in
+  bench**, intact. The warning tells the truth.
+- `955-09-viewer-recusado.png` and `955-09-agent-recusado.png` — **J24.5**:
+  `viewer` and `agent` that open `/app/settings/tags` stop at
+  `http://localhost:3052/403`, and the port at `/app/settings` has count **0**
+  for both. There is no button that returns 403 after clicking.
+
+> **NOT MEASURED at #955:** the panel in **Spanish** (J24.6) and the ceiling sign with
+> **≥500 tags**. The first has guard in
+> `tests/unit/tags-vocabulario-painel-em-espanhol.test.tsx`; the second would require
+> seed 500 distinct labels, which measures the `limit 500` of the function and not the
+> lot repair.
+
+---
+
+## Radar — #941, and the chosen name (#907) on it
+
+`941-10-radar-sem-funil-arquivado.png`. Two funnels, one **active** and one
+**archived**, each with a cold open lead (`last_activity_at` of 30 days
+ago), both connected to the SAME contact — which has `display_name` of WhatsApp
+*"Ze do Pix …"* and `name` chosen *"Maria Escolhida …"*.
+
+| question | measure on screen |
 |---|---|
-| o lead do funil **ativo** aparece? | **sim** |
-| o lead do funil **arquivado** aparece? | **não** |
-| o radar chama o contato pelo nome **escolhido**? | **sim** |
-| o nome do perfil do WhatsApp sobra em algum canto? | **não** (contagem 0) |
+| Does the **active** pipeline lead appear? | **yes** |
+| Does the **archived** pipeline lead appear? | **no** |
+| Does the radar call the contact by the **chosen** name? | **yes** |
+| Is WhatsApp's profile name left somewhere? | **no** (count 0) |
 
 ---
 
-## Levar o negócio para outro funil — #936
+## Take the business to another pipeline — #936
 
-**Não há botão, e isso é declarado pelo próprio lote.** O fragmento
-`.changes/negocio-para-outro-funil.md` diz: *"por enquanto pela API (`POST
-/api/v1/leads/[id]/clone`); o botão no quadro vem na fatia seguinte"*. O que a
-tela responde, então, são os EFEITOS — e a chamada sai do **navegador logado**,
-com o cookie de sessão, que é o mesmo caminho que o botão vai usar.
+**There is no button, and this is declared by the batch itself.** The fragment
+`.changes/negocio-para-outro-funil.md` says: *"for now via the API (`POST
+/api/v1/leads/[id]/clone`); the button on the board comes in the next slice"*. What does
+screen responds, then, it's the EFFECTS — and the call leaves the **logged in browser**,
+with the session cookie, which is the same path that the button will use.
 
-- `936-01-origem-antes.png` — o card no funil de origem, com
+- `936-01-origem-antes.png` — the card in the source pipeline, with
   `custom_fields = {orcamento: "R$ 42.000", bairro: "Savassi"}`.
 - `POST /api/v1/leads/{id}/clone` → **201**, e o clone nasce com
-  `custom_fields` **inteiro**: `{"bairro":"Savassi","orcamento":"R$ 42.000"}`.
-- `936-02-destino-com-o-card.png` — o card no funil de **destino**, na primeira
-  etapa aberta.
-- `936-03-linha-do-tempo-do-clone.png` — o dossiê do clone, lido por ferramenta:
+  **entire** `custom_fields`: `{"bairro":"Savassi","orcamento":"R$ 42.000"}`.
+- `936-02-destino-com-o-card.png` — the card in the **destination** pipeline, in the first
+open stage.
+- `936-03-linha-do-tempo-do-clone.png` — the clone dossier, read by tool:
 
-  > LINHA DO TEMPO · **Veio de outro funil** · *Veio do funil Troca Origem …*
+  > TIMELINE · **Came from another pipeline** · *Came from the Swap Origin pipeline …*
 
-  e os **campos personalizados** com os valores copiados, lidos pelo `value` dos
-  `<input>` (o `innerText` não os enxerga — rótulo não é valor).
-- `936-04-linha-do-tempo-da-origem.png` — a origem fica `status = "lost"`, com
-  a atividade que nomeia o funil de destino, e `source_metadata` guardando o
-  ponteiro para onde o negócio foi. **Não é uma perda comum.**
+and the **custom fields** with the copied values, read by the `value` of the
+`<input>` (`innerText` doesn't see them — label is not value).
+- `936-04-linha-do-tempo-da-origem.png` — the origin is `status = "lost"`, with
+the activity that names the target pipeline, and `source_metadata` holding the
+pointer to where the business went. **Not a common loss.**
 
-### A fronteira, e uma frase que não é para um leigo
+### The border, and a phrase that is not for laymen
 
-Arrastar um card para a etapa de OUTRO funil devolve **422**:
+Dragging a card to the OTHER pipeline step returns **422**:
 
 ```json
 {"error":{"code":"pipeline_immutable_use_clone",
@@ -337,260 +337,260 @@ Arrastar um card para a etapa de OUTRO funil devolve **422**:
  "details":{"use":"/api/v1/leads/{id}/clone"}}}
 ```
 
-**Reportado, não consertado, e com a ressalva que muda a leitura.** A frase é
-jargão de desenvolvedor num campo `message` que o `ApiErrorToast` mostra cru
-(não há entrada para este código no `COPY`, então o toast cai em
-`toast.error(t(err.message))`). A `main` já dizia *"Move cross-pipeline não é
-permitido. Clone o lead para o pipeline alvo."* — o lote **manteve o jargão e
-acrescentou o verbo HTTP e a rota**. Só que **não consegui alcançá-la pela
-tela**: o quadro desenha as etapas de UM funil, então nenhum arrasto produz um
-`stage_id` de outro. Ou seja, hoje ela é mensagem de consumidor de API, e é por
-isso que fica como observação e não como defeito de tela. Quando o botão da
-fatia seguinte chegar, essa frase passa a ser lida por gente.
+**Reported, not fixed, and with the caveat that changes the reading.** The sentence is
+developer jargon in a field `message` that `ApiErrorToast` shows raw
+(there is no entry for this code in `COPY`, so toast falls into
+`toast.error(t(err.message))`). `main` already said *"Move cross-pipeline is not
+allowed. Clone the lead to the target pipeline."* — batch **kept the jargon and
+added the HTTP verb and route**. But **I couldn't reach her through
+canvas**: the frame draws the steps of ONE pipeline, so no dragging produces a
+`stage_id` from another. In other words, today it is an API consumer message, and that is why
+This remains as an observation and not a screen defect. When the button
+next slice arrives, this sentence starts to be read by people.
 
 ---
 
-## Agenda — #931/#933 e #915
+## Agenda — #931/#933 and #915
 
-### #931/#933 — a ida ao Google
+### #931/#933 — the trip to Google
 
-`931-01-agenda-sem-google.png` — **numa instalação sem Google**, que é o estado
-deste ambiente e o de um primeiro deploy, a tela **não oferece** o botão
-"Conectar Google" (contagem **0** de `[data-testid="conectar-google"]`) e mostra
-o endereço de retorno para registrar no console do Google:
-`http://localhost:3052/api/v1/agenda/google/callback`. Não há botão que não leve
+`931-01-agenda-sem-google.png` — **in an installation without Google**, which is the state
+of this environment and that of a first deployment, the screen **does not offer** the button
+"Connect Google" (count **0** of `[data-testid="conectar-google"]`) and shows
+the return address to log to the Google console:
+`http://localhost:3052/api/v1/agenda/google/callback`. There is no button that does not take
 a lugar nenhum.
 
-**NÃO MEDIDO — e é a metade que interessa ao #933:** a URL de autorização com
-`prompt=consent select_account` e `login_hint`. Ela exige `GOOGLE_CALENDAR_CLIENT_ID`
-e `GOOGLE_CALENDAR_CLIENT_SECRET` configurados, e semear credencial de app do
-Google numa instalação que não tem nenhuma mede a configuração, não o conserto.
-O que o CRM ENVIA está preso por `tests/unit/agenda-google-connect-route.test.ts`
-(sobre o header `Location` de verdade) e `tests/unit/agenda-google-oauth.test.ts`;
-o elo tela→rota, por `tests/unit/agenda-cartao-conexao-google.test.tsx`.
-**E que o Google DESENHE o seletor com duas contas segue sendo dedução** — é a
-dívida nº 1 já declarada no mapa de jornadas para este grupo, e ela continua de pé.
+**NOT MEASURED — and it's the half that interests #933:** the authorization URL with
+`prompt=consent select_account` and `login_hint`. It requires `GOOGLE_CALENDAR_CLIENT_ID`
+and `GOOGLE_CALENDAR_CLIENT_SECRET` configured, and seed app credentials from
+Google in an installation that doesn't have any measures the configuration, not the repair.
+What CRM SENDS is stuck by `tests/unit/agenda-google-connect-route.test.ts`
+(over the real `Location` header) and `tests/unit/agenda-google-oauth.test.ts`;
+the screen→route link, by `tests/unit/agenda-cartao-conexao-google.test.tsx`.
+**And that the Google DRAW the selector with two accounts remains a deduction** — it is the
+Debt No. 1 already declared on the journey map for this group, and it still stands.
 
-### #915 — o compromisso que cruza a borda da janela
+### #915 — the appointment that crosses the edge of the window
 
-`915-04-agenda-com-bloco-ocupado.png`. Evento do Google semeado de **ontem
-23:30 até hoje 00:30** (`02:30Z → 03:30Z`), com o título sensível
-`"SEGREDO <n>"`, numa conexão `healthy` com cobertura de sincronização.
+`915-04-agenda-com-bloco-ocupado.png`. Google event seeded from **yesterday
+23:30 until today 00:30** (`02:30Z → 03:30Z`), with the sensitive title
+`"SEGREDO <n>"`, on a connection `healthy` with synchronization coverage.
 
-| pergunta | medida |
+| question | measurement |
 |---|---|
-| a rota devolve o bloco? | **sim** — `{"titulo":"Ocupado","origem":"google_sync","situacao":"confirmed",…}` |
-| a tela desenha "Ocupado"? | **sim** |
-| o título do evento chega à TELA? | **não** (contagem 0) |
-| o título do evento chega à ROTA? | **não** |
+| Does the route return the block? | **yes** — `{"titulo":"Ocupado","origem":"google_sync","situacao":"confirmed",…}` |
+| the screen says "Busy"? | **yes** |
+| Does the event title reach the SCREEN? | **no** (count 0) |
+| Does the event title reach ROTA? | **no** |
 
-O corpo traz só `id`, `titulo: "Ocupado"`, `donoId` e os dois instantes — nunca o
-conteúdo do evento, que é a promessa do #897 e continua valendo depois do #915.
+The body only brings `id`, `titulo: "Ocupado"`, `donoId` and both instants — never the
+event content, which is #897's promise and continues to be valid after #915.
 
-> **Ressalva que muda a leitura, e eu só a vi porque medi a janela junto.** A
-> tela abre na visão **Semana** e pediu `de=2026-09-13T03:00Z` ate
-> `2026-09-20T03:00Z`. O evento (16/09 `02:30Z→03:30Z`) cai **inteiro dentro**
-> dessa janela — logo **o RECORTE não foi exercitado aqui**. O que esta prova
-> mostra é que um evento que atravessa a meia-noite **aparece** e que o título
-> nunca vaza; a promessa do fragmento de que "o instante de começo nunca é
-> anterior ao período" continua presa por
-> `tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts`, não por esta
-> tela. Exercitá-la exigiria abrir a visão **Dia** do dia seguinte, onde a janela
-> tem 24 h e a borda cai no meio do evento. **NÃO MEDIDO.**
+> **Note that the reading changes, and I only saw it because I measured the window together.**
+> screen opens in **Week** view and asks `de=2026-09-13T03:00Z` until
+> `2026-09-20T03:00Z`. The event (09/16 `02:30Z→03:30Z`) falls **entirely inside**
+> this window — therefore **CROPPING was not exercised here**. What does this prove
+> shows is that an event that crosses midnight **appears** and that the title
+> never leaks; the fragment's promise that "the moment of beginning is never
+> prior to the period" continues to be imprisoned for
+> `tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts`, not for this
+> screen. Exercising it would require opening the **Day** view of the next day, where the window
+> has 24 hours and the edge falls in the middle of the event. **NOT MEASURED.**
 
 ---
 
-## Contatos — #907, o nome editado vence o nome do perfil do WhatsApp
+## Contacts — #907, the edited name wins over WhatsApp's profile name
 
-`907-05-ficha-com-nome-do-whatsapp.png` e `907-06-ficha-com-nome-escolhido.png`
-e `907-07-inbox-com-nome-escolhido.png`.
+`907-05-ficha-com-nome-do-whatsapp.png` and `907-06-ficha-com-nome-escolhido.png`
+and `907-07-inbox-com-nome-escolhido.png`.
 
-Contato nascido **só** com `display_name = "Ze do Pix <n>"` (o nome do perfil do
-WhatsApp), com uma conversa aberta. Depois de editar **pela tela** (Editar
-contato › Nome › Salvar, `PATCH` = 200), o banco mantém as DUAS colunas
-preenchidas — `{"name":"Maria Silva <n>","display_name":"Ze do Pix <n>"}` — e é
-a precedência que decide o que se lê:
+Contact born **only** with `display_name = "Ze do Pix <n>"` (the profile name of the
+WhatsApp), with an open conversation. After editing **from the screen** (Edit
+contact › Name › Save, `PATCH` = 200), the bank maintains BOTH columns
+filled in — `{"name":"Maria Silva <n>","display_name":"Ze do Pix <n>"}` — and it is
+the precedence that decides what is read:
 
-| superfície | "Maria Silva" (escolhido) | "Ze do Pix" (WhatsApp) |
+| surface | "Maria Silva" (chosen) | "Ze do Pix" (WhatsApp) |
 |---|---|---|
-| ficha do contato, depois de recarregar | presente | ausente |
-| Inbox (lista, cabeçalho e painel) | presente | **ausente em canto nenhum** |
-| `GET /api/v1/conversations` — a MESMA linha que o título da notificação lê | presente | ausente |
+| contact form, after recharging | gift | absent |
+| Inbox (list, header and panel) | gift | **absent nowhere** |
+| `GET /api/v1/conversations` — the SAME line that the notification title reads | gift | absent |
 | Radar de risco | presente | ausente |
 
-> **Sobre a notificação do navegador.** `useInboundMessageAlerts` monta o título
-> com `nomeDoContato(row)` sobre a linha que `GET /api/v1/conversations` devolve
-> — a mesma medida na tabela. Medir a linha é medir o título; encenar a permissão
-> de notificação do Chrome não acrescentaria régua nenhuma, e a afirmação ficaria
-> mais fraca, não mais forte.
+> **About browser notification.** `useInboundMessageAlerts` mount title
+> with `nomeDoContato(row)` on the line that `GET /api/v1/conversations` returns
+> — the same measurement in the table. To measure the line is to measure the title; stage permission
+> Chrome notification would not add any ruler, and the statement would be
+> weaker, not stronger.
 
 ---
 
-## Agente de IA — #942, a ferramenta que confere e marca na mesma chamada
+## AI Agent — #942, the tool that checks and schedules in the same call
 
-`942-00-pacotes-do-agente.png` e `942-01-capacidade-na-tela-do-agente.png`.
+`942-00-pacotes-do-agente.png` and `942-01-capacidade-na-tela-do-agente.png`.
 
-**O COMPORTAMENTO é NÃO MEDIDO, e o que faltou tem nome:** a chave de IA. Esta
-instalação não tem `AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY` nem
-`OPENROUTER_API_KEY` — de propósito, é o estado de um primeiro deploy — e o
-servidor anuncia no boot que *"o agente vai pular toda resposta com
-reason='ai_gateway_key_missing'"*. Sem ela não há turno de agente, logo não há
-como ver o agente conferir um horário e reservá-lo numa conversa.
+**BEHAVIOR is UNMEASURED, and what was missing has a name:** the AI key. This
+installation does not have `AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY` or
+`OPENROUTER_API_KEY` — on purpose, it is the status of a first deploy — and the
+server announces at boot that *"the agent will skip every response with
+reason='ai_gateway_key_missing'"*. Without it there is no agent shift, therefore there is no
+like seeing the agent check a time slot and book it in a conversation.
 
-O que a tela responde, e foi medido:
+What the screen responds to, and it was measured:
 
-- O caminho padrão da tela é o **pacote**: "Vender e mover o funil" está lá, com
-  a explicação e a contagem `0 de 22 capacidades ligadas`.
-- A capacidade individual mora atrás de **"Escolher uma a uma (modo avançado)"**
-  — um leigo precisa desse clique para chegar nela.
-- Depois dele, a caixa **"Ver se o horário está livre e já marcar"** existe
-  (contagem 1), com a explicação *"Confere o horário que o cliente pediu e, se
-  estiver livre, já reserva na mesma conversa…"*, marcada como
+- The default screen path is the **package**: "Sell and move pipeline" is there, with
+the explanation and the count `0 de 22 capacidades ligadas`.
+- Individual ability lives behind **"Choose one by one (advanced mode)"**
+— a layman needs this click to get to it.
+- After it, the box **"See if the time is free and book now"** exists
+(count 1), with the explanation *"Check the time the customer requested and, if
+is free, already booked in the same conversation..."*, marked as
   `data-risco="atencao"`.
-- Nesta instalação ela **nasce desligada** (`isChecked() === false`), e o agente
-  semeado consome `0 de 25` do teto — logo não é o teto que a segura.
-- **Ligar funciona**, medido como `admin`: `data-marcada=nao`,
-  `caixa desabilitada = false`, e depois do clique
-  `a capacidade está ligada = true`. Foto em `942-02-capacidade-ligada.png`.
+- In this installation it **is born disconnected** (`isChecked() === false`), and the agent
+sown consumes `0 de 25` from the ceiling — therefore it is not the ceiling that holds it.
+- **Power on works**, measured as `admin`: `data-marcada=nao`,
+`caixa desabilitada = false`, and after clicking
+`a capacidade está ligada = true`. Photo at `942-02-capacidade-ligada.png`.
 
-> **O papel importa, e a primeira medição errou por isso.** Como `manager` a
-> mesma caixa aparece e vem `disabled` — a porta de "Agentes" é
+> **The paper matters, and that's why the first measurement was wrong.** How `manager`
+> same box appears and comes `disabled` — the "Agents" port is
 > `minRole: "manager"`, mas `app/app/ai/agents/[id]/page.tsx:68` faz
-> `readOnly = ROLE_RANK[role] < ROLE_RANK.admin`. Está escrito aqui porque essa
-> primeira leitura parecia defeito do lote e era papel errado na medição.
+> `readOnly = ROLE_RANK[role] < ROLE_RANK.admin`. It is written here because this
+> first reading it looked like a batch defect and it was the wrong paper when measured.
 
 ---
 
-## Placar — jornada por jornada
+## Scoreboard — round by round
 
 | PR | o que o lote promete | estado | prova |
 |---|---|---|---|
-| **#938** | marcar como perdido oferece os motivos DO FUNIL | **PROVADO** | `938-01-menu-motivos-do-funil.png`, `938-02-menu-card-perdido.png` |
-| **#938** | "Outro" com detalhe fora da lista é recusado ANTES do clique; sem detalhe passa | **PROVADO** | `938-03-outro-texto-recusado.png`, `938-04-outro-vazio-gravado.png` |
-| **#935** | arrasto para etapa de perda recusa 422 e não move nada | **PROVADO** | `935-05-arrasto-recusado-com-aviso.png` |
-| **#935** | lote para etapa de perda recusa 422 nomeando os cards | **PROVADO** | `935-06-lote-dois-selecionados.png`, `935-07-lote-recusado.png` |
-| **#935** | a recusa diz **o que fazer** | **FALHOU** (observação, não conserto) | a tela diz só "Informe o motivo da perda."; ver a ressalva acima |
-| **#919** | arrastar o mesmo card duas vezes seguidas | **PROVADO** | `evidence/arrastar-duas-vezes/` (spec do próprio lote, com o refetch segurado) |
-| **#911** | excluir pelo menu do card, com aviso destrutivo | **PROVADO** | `911-11-excluir-aviso-destrutivo.png`, `911-12-card-excluido.png` |
-| **#911** | o menu do card alcançável no TOQUE | **PROVADO** | `911-13-toque-botao-visivel.png`, `911-14-toque-menu-com-excluir.png` |
-| **#948** | tag em lote oferece as tags existentes (13 no quadro, 10 no menu) e o typeahead não rouba o foco | **PROVADO** | `948-08-tags-existentes-no-menu.png`, `948-09-typeahead-nao-rouba-o-foco.png`, `948-10-tag-aplicada.png` |
-| **#936** | o negócio chega ao outro funil com os campos, e as duas linhas do tempo contam | **PROVADO** (pela API, efeitos na tela — não há botão) | `936-01-origem-antes.png`, `936-02-destino-com-o-card.png`, `936-03-linha-do-tempo-do-clone.png`, `936-04-linha-do-tempo-da-origem.png` |
-| **#941** | radar sem leads de funil arquivado | **PROVADO** | `941-10-radar-sem-funil-arquivado.png` |
-| **#909** | o botão que cria o lead tem o nome do diálogo | **PROVADO** | `909-01-painel-com-botao-novo-lead.png`, `909-02-dialogo-mesmo-nome.png` |
-| **#944** | "Leads recentes" diz Funil · Etapa, e Ganho/Perdido | **PROVADO** | `944-03-leads-recentes-funil-e-etapa.png` |
-| **L12.G2.1** | `GET /api/v1/contact-tags` responde 200 | **PROVADO** (era NÃO MEDIDO) | corpo em `medicoes.txt` |
-| **L12.G2.2/G2.3** | o painel cabe em 400 px e a linha Funil · Etapa não transborda | **PROVADO** | `g2-06-inbox-400px-escuro.png` + as duas réguas |
-| **#946** | sugestão de tags com caixa mista e duplicata | **PROVADO** | `946-04-sugestao-de-tags.png`, `946-05-tag-gravada-normalizada.png` |
-| **#955** | a tela de etiquetas: renomear, juntar, excluir | **PROVADO** (J24.1 a J24.5, pela tela) | `955-01`…`955-09` |
-| **#955** | o painel em espanhol (J24.6) e o aviso de teto com ≥500 etiquetas | **NÃO MEDIDO** | guarda em `tests/unit/tags-vocabulario-painel-em-espanhol.test.tsx` |
-| **#931/#933** | a instalação sem Google não oferece botão sem destino | **PROVADO** | `931-01-agenda-sem-google.png` |
-| **#931/#933** | a URL de autorização com `prompt=consent select_account` | **NÃO MEDIDO** — exige credencial de app do Google | `tests/unit/agenda-google-connect-route.test.ts` |
-| **#915** | o compromisso que atravessa a meia-noite aparece, e o título nunca sai | **PROVADO** | `915-04-agenda-com-bloco-ocupado.png` |
-| **#915** | o RECORTE na borda, pela tela | **NÃO MEDIDO** — a visão Semana não cruza a borda; ver a ressalva | `tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts` |
-| **#907** | o nome editado vence o do WhatsApp na tela, na notificação e no radar | **PROVADO** | `907-05`…`907-07`, `941-10-radar-sem-funil-arquivado.png` |
-| **#942** | a capacidade que confere e marca na mesma chamada | **PARCIAL** — a configuração está provada na tela; o COMPORTAMENTO é **NÃO MEDIDO** por falta de chave de IA | `942-00-pacotes-do-agente.png`, `942-01-capacidade-na-tela-do-agente.png` |
+| **#938** | marking as lost offers the reasons FOR THE FUNIL | **PROVEN** | `938-01-menu-motivos-do-funil.png`, `938-02-menu-card-perdido.png` |
+| **#938** | "Other" with details outside the list is rejected BEFORE clicking; no detail passes | **PROVEN** | `938-03-outro-texto-recusado.png`, `938-04-outro-vazio-gravado.png` |
+| **#935** | drag to loss step refuses 422 and doesn't move anything | **PROVEN** | `935-05-arrasto-recusado-com-aviso.png` |
+| **#935** | lot for loss stage refuses 422 naming the cards | **PROVEN** | `935-06-lote-dois-selecionados.png`, `935-07-lote-recusado.png` |
+| **#935** | refusal tells you **what to do** | **FAILED** (note, not fix) | the screen just says "Enter the reason for the loss."; see caveat above |
+| **#919** | drag the same card twice in a row | **PROVEN** | `evidence/arrastar-duas-vezes/` (spec of the batch itself, with the refetch insured) |
+| **#911** | delete via card menu, with destructive warning | **PROVEN** | `911-11-excluir-aviso-destrutivo.png`, `911-12-card-excluido.png` |
+| **#911** | the card menu accessible on TOUCH | **PROVEN** | `911-13-toque-botao-visivel.png`, `911-14-toque-menu-com-excluir.png` |
+| **#948** | batch tag offers existing tags (13 in frame, 10 in menu) and typeahead doesn't steal focus | **PROVEN** | `948-08-tags-existentes-no-menu.png`, `948-09-typeahead-nao-rouba-o-foco.png`, `948-10-tag-aplicada.png` |
+| **#936** | the deal reaches the other pipeline with the fields, and the two timelines count | **PROVEN** (via API, on-screen effects — there is no button) | `936-01-origem-antes.png`, `936-02-destino-com-o-card.png`, `936-03-linha-do-tempo-do-clone.png`, `936-04-linha-do-tempo-da-origem.png` |
+| **#941** | pipeline lead-free radar archived | **PROVEN** | `941-10-radar-sem-funil-arquivado.png` |
+| **#909** | the button that creates the lead has the name of the dialog | **PROVEN** | `909-01-painel-com-botao-novo-lead.png`, `909-02-dialogo-mesmo-nome.png` |
+| **#944** | "Recent leads" says pipeline · Stage, and Gain/Lost | **PROVEN** | `944-03-leads-recentes-funil-e-etapa.png` |
+| **L12.G2.1** | `GET /api/v1/contact-tags` responds 200 | **PROVEN** (was NOT MEASURED) | body in `medicoes.txt` |
+| **L12.G2.2/G2.3** | the panel fits at 400 px and the line pipeline · Step does not overflow | **PROVEN** | `g2-06-inbox-400px-escuro.png` + the two rulers |
+| **#946** | tag suggestion with mixed case and duplicates | **PROVEN** | `946-04-sugestao-de-tags.png`, `946-05-tag-gravada-normalizada.png` |
+| **#955** | the tags screen: rename, join, delete | **PROVEN** (J24.1 to J24.5, on screen) | `955-01`…`955-09` |
+| **#955** | the panel in Spanish (J24.6) and the ceiling warning with ≥500 tags | **NOT MEASURED** | guard at `tests/unit/tags-vocabulario-painel-em-espanhol.test.tsx` |
+| **#931/#933** | installation without Google does not offer a button without destination | **PROVEN** | `931-01-agenda-sem-google.png` |
+| **#931/#933** | the authorization URL with `prompt=consent select_account` | **NOT MEASURED** — requires Google app credential | `tests/unit/agenda-google-connect-route.test.ts` |
+| **#915** | the appointment that crosses midnight appears, and the title never comes out | **PROVEN** | `915-04-agenda-com-bloco-ocupado.png` |
+| **#915** | o CUTOUT on the edge, through the screen | **NOT MEASURED** — Week view does not cross the border; see caveat | `tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts` |
+| **#907** | the edited name beats that of WhatsApp on the screen, in the notification and on the radar | **PROVEN** | `907-05`…`907-07`, `941-10-radar-sem-funil-arquivado.png` |
+| **#942** | the ability to check and dial in the same call | **PARTIAL** — the configuration is shown on the screen; BEHAVIOR is **NOT MEASURED** due to lack of AI key | `942-00-pacotes-do-agente.png`, `942-01-capacidade-na-tela-do-agente.png` |
 
 ---
 
-## O que esta sessão achou — e o que fez com cada coisa
+## What this session found — and what you did with each thing
 
-### 1. A recusa da perda não diz ONDE informar o motivo (no lote · REPORTADO)
+### 1. Refusal of loss does not say WHERE to report the reason (in the batch · REPORTED)
 
-**Passo a passo.** Quadro do funil › arrastar um card para a coluna de perda.
-**O que acontece.** O card volta para a coluna de origem e sobe o aviso
-*"Informe o motivo da perda."*, com `ID: <requestId>` como descrição. Nada mais.
-**Por que é achado.** `.changes/etapa-de-perda-exige-motivo.md` diz que agora a
-resposta é *"a recusa de negócio, **com o que fazer**"*, e o texto do fragmento
-completa: *"use 'Marcar como perdido' no menu do próprio card, que já pede o
-motivo"*. **Esse complemento não existe na tela.** Quem arrastou sabe que falta
-um motivo e não sabe por onde dar.
-**Prova.** `935-05-arrasto-recusado-com-aviso.png` e a linha `#935 arrasto` de
+**Step by step.** pipeline table › drag a card to the loss column.
+**What happens.** The card returns to the original column and the warning appears
+*"Enter the reason for the loss."*, with `ID: <requestId>` as description. Nothing more.
+**Why is it found.** `.changes/etapa-de-perda-exige-motivo.md` says that now the
+answer is *"the refusal to do business, **with what to do**"*, and the text of the fragment
+completa: *"use 'Mark as lost' in the menu on the card itself, which already asks for the
+reason"*. **This add-on does not exist on the screen.** Those who dragged it know that it is missing
+a reason and don't know where to give it.
+**Proof.** `935-05-arrasto-recusado-com-aviso.png` and the line `#935 arrasto` of
 `medicoes.txt`.
-**Por que não consertei.** O texto é do SERVIDOR
-(`MOTIVO_DA_PERDA_OBRIGATORIO`, em `lib/leads/motivo-da-perda.ts`) e serve aos
-TRÊS caminhos — arrasto, lote e agente —, e o caminho de saída é diferente em
-cada um. O slot de descrição do toast já está ocupado pelo id da requisição.
-Qual informação fica e onde é **decisão de produto**, não conserto mecânico.
+**Why didn't I fix it.** The text is from the SERVER
+(`MOTIVO_DA_PERDA_OBRIGATORIO`, in `lib/leads/motivo-da-perda.ts`) and serves the
+THREE paths — drag, batch and agent — and the output path is different in
+each one. The toast description slot is already occupied by the request id.
+What information stays and where is **product decision**, not mechanical repair.
 
-### 2. `Move cross-pipeline … Use POST /api/v1/leads/[id]/clone` (no lote · REPORTADO com ressalva)
+### 2. `Move cross-pipeline … Use POST /api/v1/leads/[id]/clone` (in batch · REPORTED with reservations)
 
-Frase de desenvolvedor num campo `message` que o `ApiErrorToast` mostra cru. A
-`main` já dizia *"Move cross-pipeline não é permitido. Clone o lead para o
-pipeline alvo."*; o lote manteve o jargão e **acrescentou o verbo HTTP e a
-rota**. **A ressalva que muda a leitura:** não consegui alcançá-la pela tela — o
-quadro desenha as etapas de UM funil, então nenhum arrasto produz `stage_id` de
-outro. Hoje é mensagem de API. Quando o botão da fatia seguinte chegar, ela passa
-a ser lida por gente.
+Developer phrase in a field `message` that `ApiErrorToast` shows raw. THE
+`main` already said *"Move cross-pipeline is not allowed. Clone the lead to the
+target pipeline."*; the batch kept the jargon and **added the HTTP verb and the
+route**. **The caveat that changes the reading:** I couldn't reach it through the screen — the
+frame draws the steps of ONE pipeline, so no dragging produces `stage_id` of
+other. Today it is API messaging. When the button for the next slice arrives, it passes
+to be read by people.
 
-### 3. `Display name` em inglês na ficha do contato (ANTERIOR ao lote · REPORTADO)
+### 3. `Display name` in English in the contact form (PRIOR to the batch · REPORTED)
 
-**Passo a passo.** Contatos › abrir um contato › o bloco de dados.
-**O que se vê.** Duas etiquetas lado a lado: **"NOME"** e **"DISPLAY NAME"** — a
-segunda em inglês, crua, sem passar por `t()`, num produto que serve pt-BR e es.
-**Prova.** `907-06-ficha-com-nome-escolhido.png`; a linha está em
+**Step by step.** Contacts › open a contact › the data block.
+**What you see.** Two labels side by side: **"NAME"** and **"DISPLAY NAME"** — a
+second in English, raw, without going by `t()`, in a product that serves pt-BR and es.
+**Proof.** `907-06-ficha-com-nome-escolhido.png`; the line is in
 `app/app/contacts/[id]/_client.tsx:148`.
-**Por que não consertei.** Está igual na `main`
+**Because I didn't fix it.** It's the same as `main`
 (`git show origin/main:app/app/contacts/[id]/_client.tsx | grep "Display name"`),
-logo é anterior ao lote — e é um rótulo de tela, não um defeito de
-comportamento do lote.
+logo is prior to the batch — and it is a screen label, not a manufacturing defect.
+batch behavior.
 
-### 4. O papel que a tela do agente exige para ESCREVER (medido, não é defeito)
+### 4. The paper that the agent screen requires to WRITE on (measured, not a defect)
 
-A porta de "Agentes" é `minRole: "manager"`, mas
+The "Agents" port is `minRole: "manager"`, but
 `app/app/ai/agents/[id]/page.tsx:68` faz
-`readOnly = ROLE_RANK[role] < ROLE_RANK.admin`. **Medido nos dois papéis:** como
-`manager`, a caixa da capacidade nova aparece e vem `disabled`
-(`caixa desabilitada = true`), com `0 de 25` do teto usado — ou seja não é o
-teto; como `admin` (entrando pelo segundo fator com o TOTP da semente), a mesma
-caixa vem habilitada e o clique a liga (`está ligada = true`).
+`readOnly = ROLE_RANK[role] < ROLE_RANK.admin`. **Measured on both papers:** as
+`manager`, the new capability box appears and comes `disabled`
+(`caixa desabilitada = true`), with `0 de 25` of the ceiling used — that is, it is not the
+roof; as `admin` (entering through the second factor with the TOTP of the seed), the same
+box is enabled and click turns it on (`está ligada = true`).
 
-Fica registrado porque foi o que fez a primeira medição de #942 parecer defeito
-do lote e não era: a medição estava com o papel errado. É também o antídoto para
-quem repetir — medir capacidade de escrita com papel de leitura mede o papel.
-
----
-
-## Nada foi consertado neste worktree
-
-Os três achados acima ou dependem de decisão de produto, ou são anteriores ao
-lote, ou não são defeito. **Nenhum conserto de produto saiu desta sessão** — o
-que sai é prova, medição e o que ficou de fora.
-
-O que mudou no disco, além desta pasta: as specs `tests/e2e/qa-l12-*.spec.ts`
-(o instrumento desta sessão) e `supabase/config.toml` (projeto e portas do stack
-próprio, **não commitado**). O `playwright.config.ts` foi tocado durante a sessão
-para afrouxar o teto do `webServer` e **revertido antes do commit**.
+It is recorded because it was what made the first measurement of #942 appear to be defective
+of the batch and it wasn't: the measurement was on the wrong paper. It is also the antidote for
+whoever repeats — measuring writing ability with reading paper measures the paper.
 
 ---
 
-## As specs desta sessão
+## Nothing was fixed in this worktree
 
-`tests/e2e/qa-l12-comum.ts` (helpers) e cinco arquivos:
+The three findings above either depend on product decisions, or are prior to the
+batch, or they are not defect. **No product fixes came out of this session** — the
+What comes out is proof, measurement and what was left out.
 
-| arquivo | cobre |
+What changed on the disk, besides this folder: the specs `tests/e2e/qa-l12-*.spec.ts`
+(the instrument of this session) and `supabase/config.toml` (project and stack ports
+own, **not committed**). The `playwright.config.ts` was played during the session
+to loosen `webServer`'s ceiling and **reverted before commit**.
+
+---
+
+## The specs of this session
+
+`tests/e2e/qa-l12-comum.ts` (helpers) and five files:
+
+| file | copper |
 |---|---|
-| `tests/e2e/qa-l12-funil.spec.ts` | #935, #938, #948, #911 (desktop e toque) |
+| `tests/e2e/qa-l12-funil.spec.ts` | #935, #938, #948, #911 (desktop and touch) |
 | `tests/e2e/qa-l12-inbox.spec.ts` | #909, #944, #946, L12.G2.1/2/3 |
-| `tests/e2e/qa-l12-tags-radar.spec.ts` | #955 (J24.1-J24.5), #941, #907 no radar |
-| `tests/e2e/qa-l12-troca-de-funil.spec.ts` | #936 e a recusa de fronteira |
+| `tests/e2e/qa-l12-tags-radar.spec.ts` | #955 (J24.1-J24.5), #941, #907 on radar |
+| `tests/e2e/qa-l12-troca-de-funil.spec.ts` | #936 and the border refusal |
 | `tests/e2e/qa-l12-agenda-contatos.spec.ts` | #931/#933, #915, #907 |
-| `tests/e2e/qa-l12-agente-ia.spec.ts` | #942 (configuração) |
+| `tests/e2e/qa-l12-agente-ia.spec.ts` | #942 (configuration) |
 
-**Elas NÃO são gate.** Nenhuma está em `SPECS_PARTE_*` do `e2e.yml`, e nenhuma
-deve entrar: são o instrumento de UMA sessão de QA, com fixtures que semeiam e
-apagam na organização de teste. O que vigia cada conserto a cada PR continua
-sendo o teste de unidade/invariante que o próprio grupo trouxe — e é por isso que
-`tests/unit/e2e-cobertura-completa.test.ts` as exige declaradas em `FORA_DO_CI`
-**com motivo escrito** se um dia forem para `tests/e2e/` de forma permanente.
+**They are NOT gated.** None are in `SPECS_PARTE_*` of `e2e.yml`, and none
+must enter: they are the instrument of a QA session, with fixtures that seed and
+erase in the test organization. The one who watches over each repair and each PR continues
+being the unit/invariant test that the group itself brought — which is why
+`tests/unit/e2e-cobertura-completa.test.ts` requires them declared in `FORA_DO_CI`
+**with written reason** if one day they go to `tests/e2e/` permanently.
 
-Duas coisas nelas existem **contra a INFRA e nunca contra o produto**, e nenhuma
-asserção do lote passa por ali: o reenvio de `insere()` (o PostgREST deste stack
-respondia 503 `PGRST002` sob carga) e o reenvio de `login()` (o GoTrue devolvia
-`login_failed` com falha de resolução de nome). As duas registram cada tentativa
-em `medicoes.txt` com o prefixo `[ambiente]`, para que ninguém confunda lentidão
-de máquina com comportamento do produto.
+There are two things in them **against INFRA and never against the product**, and neither
+batch assertion goes through there: the forwarding of `insere()` (the PostgREST of this stack
+responded 503 `PGRST002` under load) and resending `login()` (the GoTrue returned
+`login_failed` name resolution failed). Both record each attempt
+at `medicoes.txt` with the prefix `[ambiente]`, so that no one confuses slowness
+of machine with product behavior.
 
-Última rodada verde, com tudo já corrigido do lado do instrumento: **12 casos,
-12 verdes** (`qa-l12-agente-ia` + `qa-l12-funil` + `qa-l12-inbox`), mais
+Last green round, with everything already corrected on the instrument side: **12 cases,
+12 green** (`qa-l12-agente-ia` + `qa-l12-funil` + `qa-l12-inbox`), more
 `qa-l12-tags-radar` 6/6, `qa-l12-troca-de-funil` 2/2,
 `qa-l12-agenda-contatos` 3/3 e `kanban-owner-filter` 2/2.

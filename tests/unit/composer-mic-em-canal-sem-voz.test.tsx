@@ -41,47 +41,47 @@ function renderComposer(props: { recusaNotaDeVoz?: boolean } = {}) {
   );
 }
 
-describe("recusaNotaDeVoz — a matriz decide, canal a canal", () => {
-  it.each([...PROVIDERS_DE_MENSAGEM])("%s: recusa só quando declara voiceNote none", (provider) => {
+describe("refusalNotaDeVoz — the head office decides, channel by channel", () => {
+  it.each([...PROVIDERS_DE_MENSAGEM])("%s: refuses only when declaring voiceNote none", (provider) => {
     expect(recusaNotaDeVoz(provider)).toBe(CHANNEL_CAPABILITIES[provider].voiceNote === "none");
   });
 
-  it("a rede social recusa; o WhatsApp por QR não", () => {
+  it("the social network refuses; WhatsApp via QR does not", () => {
     expect(recusaNotaDeVoz(CHANNEL_PROVIDER_SOCIAL)).toBe(true);
     expect(recusaNotaDeVoz(CHANNEL_PROVIDER_WAHA)).toBe(false);
   });
 
-  it("canal ausente ou mais novo que este build fica com o microfone", () => {
+  it("channel missing or newer than this build gets the microphone", () => {
     expect(recusaNotaDeVoz(null)).toBe(false);
     expect(recusaNotaDeVoz(undefined)).toBe(false);
     expect(recusaNotaDeVoz("rede_que_ainda_nao_existe")).toBe(false);
   });
 });
 
-describe("Composer — o microfone só onde a nota de voz chega", () => {
-  it("canal que recusa: sem microfone, e o Enviar ocupa o lugar desabilitado", () => {
+describe("Composer — the microphone only where the voice note arrives", () => {
+  it("channel that refuses: no microphone, and Send occupies the disabled place", () => {
     renderComposer({ recusaNotaDeVoz: true });
     expect(screen.queryByRole("button", { name: /Record audio/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Send$/i })).toBeDisabled();
   });
 
-  it("canal que recusa: digitar habilita o Enviar, como em qualquer canal", () => {
+  it("channel that refuses: typing enables Send, as with any channel", () => {
     renderComposer({ recusaNotaDeVoz: true });
     fireEvent.change(screen.getByLabelText(/Message/i), { target: { value: "oi" } });
     expect(screen.getByRole("button", { name: /^Send$/i })).toBeEnabled();
   });
 
-  it("sem a marca (o padrão, e o WhatsApp): o microfone continua", () => {
+  it("without the brand (the default, and WhatsApp): the microphone continues", () => {
     renderComposer();
     expect(screen.getByRole("button", { name: /Record audio/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Send$/i })).not.toBeInTheDocument();
   });
 });
 
-describe("Inbox — a prop vem da capability da conversa aberta", () => {
-  it("o InboxLayout passa recusaNotaDeVoz(provider da conversa) ao Composer", () => {
-    const fonte = readFileSync(join(process.cwd(), "components/inbox/InboxLayout.tsx"), "utf8");
-    expect(fonte).toMatch(
+describe("Inbox — the prop comes from the open conversation capability", () => {
+  it("InboxLayout passes VoiceNote (conversation provider) to Composer", () => {
+    const source = readFileSync(join(process.cwd(), "components/inbox/InboxLayout.tsx"), "utf8");
+    expect(source).toMatch(
       /recusaNotaDeVoz=\{recusaNotaDeVoz\(selectedConversation\.channel_sessions\?\.provider\)\}/,
     );
   });

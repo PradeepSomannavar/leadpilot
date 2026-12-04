@@ -1,4 +1,3 @@
-/** Valida uma credencial do canal oficial ANTES de gravá-la. */
 import { graphVersion } from "@/lib/graph-version";
 
 import { graphBaseUrl } from "./graph-base";
@@ -10,10 +9,6 @@ export type ValidacaoCredencial =
 export async function validateMetaCredentials(input: {
   phoneNumberId: string;
   token: string;
-  /**
-   * Quando informado, a validação também pergunta se o número PERTENCE a esta WABA
-   * (issue #850, fatia F1).
-   */
   wabaId?: string;
   graphVersion?: string;
 }): Promise<ValidacaoCredencial> {
@@ -34,21 +29,18 @@ export async function validateMetaCredentials(input: {
     if (!res.ok || body.error) {
       return {
         ok: false,
-        // O `details` é o que distingue token vencido de número errado de permissão
-        // faltando. Sem ele o operador só sabe que "não deu".
         motivo: body.error?.error_data?.details ?? body.error?.message ?? `http_${res.status}`,
       };
     }
 
-    // A checagem acima só pergunta se o NÚMERO responde à credencial.
     if (input.wabaId) {
-      const pertence = await numeroPertenceAWaba({
+      const belongs = await numberBelongsAWaba({
         wabaId: input.wabaId,
         phoneNumberId: input.phoneNumberId,
         token: input.token,
         version,
       });
-      if (!pertence.ok) return { ok: false, motivo: pertence.motivo };
+      if (!belongs.ok) return { ok: false, motivo: belongs.motivo };
     }
 
     return {
@@ -58,14 +50,11 @@ export async function validateMetaCredentials(input: {
       qualityRating: body.quality_rating ?? null,
     };
   } catch (err) {
-    // Rede caída não é credencial ruim — o motivo precisa dizer isso, senão o
-    // operador troca um token que estava certo.
     return { ok: false, motivo: `network unavailable: ${err instanceof Error ? err.message : "erro"}` };
   }
 }
 
-/** Este número está na lista de números DESTA WABA? */
-async function numeroPertenceAWaba(input: {
+async function numberBelongsAWaba(input: {
   wabaId: string;
   phoneNumberId: string;
   token: string;

@@ -7,9 +7,9 @@ import { createClient } from "@/lib/supabase/server";
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/poder-de-plataforma", () => ({ agindoPeloPoderDePlataforma: vi.fn() }));
 
-function sessaoAal1ComFatorReconhecidaPeloBanco() {
+function sessionAal1WithFactorRecognizedByDatabase() {
   return {
-    rpc: vi.fn(async (nome: string) => ({ data: nome === "fn_session_mfa_proven", error: null })),
+    rpc: vi.fn(async (name: string) => ({ data: name === "fn_session_mfa_proven", error: null })),
     auth: {
       getUser: vi.fn(async () => ({
         data: { user: { id: "u1", factors: [{ id: "f1", factor_type: "totp", status: "verified" }] } },
@@ -28,17 +28,17 @@ function sessaoAal1ComFatorReconhecidaPeloBanco() {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(createClient).mockResolvedValue(
-    sessaoAal1ComFatorReconhecidaPeloBanco() as unknown as Awaited<ReturnType<typeof createClient>>,
+    sessionAal1WithFactorRecognizedByDatabase() as unknown as Awaited<ReturnType<typeof createClient>>,
   );
 });
 
-describe("mfaEmDivida — dispositivo confiável e poder de plataforma", () => {
-  it("CONTROLE: fora do poder de plataforma, a sessão que o banco reconhece não deve o código", async () => {
+describe("mfaEmDivida — trusted device and platform power", () => {
+  it("CONTROL: outside of the platform power, the session that the bank recognizes should not code", async () => {
     vi.mocked(agindoPeloPoderDePlataforma).mockResolvedValue(false);
     expect(await mfaEmDivida()).toBe(false);
   });
 
-  it("agindo pelo poder de plataforma, a mesma sessão DEVE o código", async () => {
+  it("acting by platform power, the same session MUST code", async () => {
     vi.mocked(agindoPeloPoderDePlataforma).mockResolvedValue(true);
     expect(await mfaEmDivida()).toBe(true);
   });

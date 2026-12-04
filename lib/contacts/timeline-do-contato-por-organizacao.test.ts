@@ -10,21 +10,21 @@ vi.mock("@/lib/users/nome-do-atendente", () => ({
   nomesDosAtendentes: vi.fn(async () => new Map<string, string>()),
 }));
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const OUTRA_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const CONTATO = "33333333-3333-4333-8333-333333333333";
-const OUTRO_CONTATO = "44444444-4444-4444-8444-444444444444";
-const NEGOCIO = "11111111-1111-4111-8111-111111111111";
-const NEGOCIO_IRMAO = "22222222-2222-4222-8222-222222222222";
+const OTHER_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const CONTACT = "33333333-3333-4333-8333-333333333333";
+const OTHER_CONTACT = "44444444-4444-4444-8444-444444444444";
+const DEAL = "11111111-1111-4111-8111-111111111111";
+const DEAL_SIBLING = "22222222-2222-4222-8222-222222222222";
 
-function atividade(id: string, performedAt: string, extra: Linha = {}): Linha {
+function activity(id: string, performedAt: string, extra: Row = {}): Row {
   return {
     id,
     organization_id: ORG,
     lead_id: null,
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     type: "nota",
     payload: {},
     performed_at: performedAt,
@@ -34,43 +34,38 @@ function atividade(id: string, performedAt: string, extra: Linha = {}): Linha {
   };
 }
 
-/** Atividade direta do contato: lado 1 da consulta. */
-const DIRETA = atividade("00000000-0000-4000-8000-000000000001", "2026-11-09T10:00:00.000+00:00");
-/** Atividade de um negócio DESTE contato: lado 2. */
-const DO_NEGOCIO = atividade("00000000-0000-4000-8000-000000000002", "2026-11-09T11:00:00.000+00:00", {
+const DIRECT = activity("00000000-0000-4000-8000-000000000001", "2026-11-09T10:00:00.000+00:00");
+const OF_DEAL = activity("00000000-0000-4000-8000-000000000002", "2026-11-09T11:00:00.000+00:00", {
   contact_id: null,
-  lead_id: NEGOCIO,
+  lead_id: DEAL,
 });
-/** Mesmo `contact_id`, OUTRA empresa: não é deste dossiê. */
-const DE_OUTRA_EMPRESA = atividade(
+const OF_OTHER_COMPANY = activity(
   "00000000-0000-4000-8000-000000000003",
   "2026-11-09T12:00:00.000+00:00",
-  { organization_id: OUTRA_ORG },
+  { organization_id: OTHER_ORG },
 );
-/** Atividade de outro contato da MESMA empresa: também não é deste dossiê. */
-const DE_OUTRO_CONTATO = atividade(
+const OF_OTHER_CONTACT = activity(
   "00000000-0000-4000-8000-000000000004",
   "2026-11-09T13:00:00.000+00:00",
-  { contact_id: OUTRO_CONTATO },
+  { contact_id: OTHER_CONTACT },
 );
-/** Atividade do negócio IRMÃO (de outro contato): fica de fora por construção. */
-const DO_IRMAO = atividade("00000000-0000-4000-8000-000000000005", "2026-11-09T14:00:00.000+00:00", {
+const OF_SIBLING = activity("00000000-0000-4000-8000-000000000005", "2026-11-09T14:00:00.000+00:00", {
   contact_id: null,
-  lead_id: NEGOCIO_IRMAO,
+  lead_id: DEAL_SIBLING,
 });
 
-type Predicado = (linha: Linha) => boolean;
+type Predicate = (row: Row) => boolean;
 
-class ConsultaFalsa implements PromiseLike<{ data: Linha[]; error: null }> {
-  private readonly filtros: Predicado[] = [];
+class QueryFake implements PromiseLike<{ data: Row[]; error: null }> {
+  private readonly filtros: Predicate[] = [];
   private readonly registro: Array<Record<string, unknown>>;
   private limite = Number.POSITIVE_INFINITY;
 
   constructor(
-    private readonly linhas: Linha[],
-    registro: Array<Record<string, unknown>>,
+    private readonly linhas: Row[],
+    record: Array<Record<string, unknown>>,
   ) {
-    this.registro = registro;
+    this.registro = record;
   }
 
   select(): this {
@@ -79,113 +74,107 @@ class ConsultaFalsa implements PromiseLike<{ data: Linha[]; error: null }> {
   order(): this {
     return this;
   }
-  limit(quantidade: number): this {
-    this.limite = quantidade;
+  limit(quantity: number): this {
+    this.limite = quantity;
     return this;
   }
-  eq(coluna: string, valor: unknown): this {
-    this.registro.push({ tipo: "eq", coluna, valor });
-    this.filtros.push((linha) => String(linha[coluna]) === String(valor));
+  eq(column: string, value: unknown): this {
+    this.registro.push({ tipo: "eq", coluna: column, valor: value });
+    this.filtros.push((rowLocal) => String(rowLocal[column]) === String(value));
     return this;
   }
-  in(coluna: string, valores: readonly unknown[]): this {
-    this.registro.push({ tipo: "in", coluna, valores });
-    const conjunto = new Set(valores.map(String));
-    this.filtros.push((linha) => conjunto.has(String(linha[coluna])));
+  in(columnLocal: string, values: readonly unknown[]): this {
+    this.registro.push({ tipo: "in", coluna: columnLocal, valores: values });
+    const set = new Set(values.map(String));
+    this.filtros.push((rowLocal2) => set.has(String(rowLocal2[columnLocal])));
     return this;
   }
-  /** O `contacts`/`crm_leads` desta rota são lidos com `maybeSingle()`. */
-  async maybeSingle(): Promise<{ data: Linha | null; error: null }> {
-    const casadas = this.linhas.filter((linha) => this.filtros.every((p) => p(linha)));
-    return { data: casadas[0] ?? null, error: null };
+  async maybeSingle(): Promise<{ data: Row | null; error: null }> {
+    const matchedItems = this.linhas.filter((rowLocal3) => this.filtros.every((p) => p(rowLocal3)));
+    return { data: matchedItems[0] ?? null, error: null };
   }
-  or(expressao: string): this {
-    // O cursor é o único `or` desta rota; sem cursor ele não aparece. Falhar
-    // alto é melhor do que ignorar e devolver tudo.
-    throw new Error(`or() inesperado neste teste: ${expressao}`);
+  or(expression: string): this {
+    throw new Error(`or() inesperado neste teste: ${expression}`);
   }
 
-  then<T1 = { data: Linha[]; error: null }, T2 = never>(
-    aoConcluir?: ((v: { data: Linha[]; error: null }) => T1 | PromiseLike<T1>) | null,
-    aoFalhar?: ((r: T2) => unknown) | null,
+  then<T1 = { data: Row[]; error: null }, T2 = never>(
+    onComplete?: ((v: { data: Row[]; error: null }) => T1 | PromiseLike<T1>) | null,
+    onFail?: ((r: T2) => unknown) | null,
   ): PromiseLike<T1 | T2> {
-    const casadas = this.linhas
-      .filter((linha) => this.filtros.every((predicado) => predicado(linha)))
+    const matchedItemsLocal = this.linhas
+      .filter((rowLocal4) => this.filtros.every((predicate) => predicate(rowLocal4)))
       .sort((a, b) => (String(a["performed_at"]) < String(b["performed_at"]) ? 1 : -1));
-    const resultado = { data: casadas.slice(0, this.limite), error: null as null };
-    return Promise.resolve(resultado).then(aoConcluir, aoFalhar) as PromiseLike<T1 | T2>;
+    const result = { data: matchedItemsLocal.slice(0, this.limite), error: null as null };
+    return Promise.resolve(result).then(onComplete, onFail) as PromiseLike<T1 | T2>;
   }
 }
 
-function bancoFalso(atividades: Linha[]) {
-  const registroDaAtividade: Array<Record<string, unknown>> = [];
-  const cliente = {
+function databaseFake(activities: Row[]) {
+  const recordOfActivity: Array<Record<string, unknown>> = [];
+  const customer = {
     auth: { getUser: async () => ({ data: { user: { id: "usuario-da-sessao" } }, error: null }) },
-    from: (tabela: string) => {
-      if (tabela === "contacts") {
-        return new ConsultaFalsa(
-          [{ id: CONTATO, organization_id: ORG }],
-          registroDaAtividade,
+    from: (table: string) => {
+      if (table === "contacts") {
+        return new QueryFake(
+          [{ id: CONTACT, organization_id: ORG }],
+          recordOfActivity,
         );
       }
-      if (tabela === "crm_leads") {
-        return new ConsultaFalsa(
-          [{ id: NEGOCIO, contact_id: CONTATO }],
-          registroDaAtividade,
+      if (table === "crm_leads") {
+        return new QueryFake(
+          [{ id: DEAL, contact_id: CONTACT }],
+          recordOfActivity,
         );
       }
-      if (tabela === "crm_lead_activities") {
-        return new ConsultaFalsa(atividades, registroDaAtividade);
+      if (table === "crm_lead_activities") {
+        return new QueryFake(activities, recordOfActivity);
       }
-      return new ConsultaFalsa([], registroDaAtividade);
+      return new QueryFake([], recordOfActivity);
     },
   };
-  return { cliente, registroDaAtividade };
+  return { cliente: customer, registroDaAtividade: recordOfActivity };
 }
 
-async function pedirTimeline(banco: ReturnType<typeof bancoFalso>) {
-  vi.mocked(createClient).mockResolvedValue(banco.cliente as never);
-  const resposta = await GET(
-    new NextRequest(`http://x/api/v1/contacts/${CONTATO}/timeline`),
-    { params: Promise.resolve({ id: CONTATO }) },
+async function requestTimeline(database: ReturnType<typeof databaseFake>) {
+  vi.mocked(createClient).mockResolvedValue(database.cliente as never);
+  const response = await GET(
+    new NextRequest(`http://x/api/v1/contacts/${CONTACT}/timeline`),
+    { params: Promise.resolve({ id: CONTACT }) },
   );
-  return { status: resposta.status, corpo: (await resposta.json()) as { data: Linha[] } };
+  return { status: response.status, corpo: (await response.json()) as { data: Row[] } };
 }
 
 beforeEach(() => {
   vi.mocked(createClient).mockReset();
 });
 
-describe("a timeline do CONTATO não mistura empresas (#4324)", () => {
-  it("a consulta das atividades diz de qual empresa é", async () => {
-    const banco = bancoFalso([DIRETA, DO_NEGOCIO]);
-    const { status } = await pedirTimeline(banco);
+describe("CONTACT timeline never mixes companies (#4324)", () => {
+  it("The activity query identifies its company", async () => {
+    const databaseLocal = databaseFake([DIRECT, OF_DEAL]);
+    const { status } = await requestTimeline(databaseLocal);
 
     expect(status).toBe(200);
-    // Duas consultas (lado do contato e lado dos negócios dele), e as DUAS com a
-    // organização — o defeito original era nenhuma das duas dizer a empresa.
-    const daAtividade = banco.registroDaAtividade.filter(
+    const ofActivity = databaseLocal.registroDaAtividade.filter(
       (r) => r["tipo"] === "eq" && r["coluna"] === "organization_id",
     );
-    expect(daAtividade).toEqual([
+    expect(ofActivity).toEqual([
       { tipo: "eq", coluna: "organization_id", valor: ORG },
       { tipo: "eq", coluna: "organization_id", valor: ORG },
     ]);
   });
 
-  it("atividade de OUTRA empresa com o mesmo contact_id não volta", async () => {
-    const banco = bancoFalso([DIRETA, DE_OUTRA_EMPRESA]);
-    const { corpo } = await pedirTimeline(banco);
+  it("ANOTHER company's activity with the same contact_id is excluded", async () => {
+    const databaseLocal2 = databaseFake([DIRECT, OF_OTHER_COMPANY]);
+    const { corpo: body } = await requestTimeline(databaseLocal2);
 
-    // O duble entrega a linha intrusa; quem tem de descartá-la é a consulta.
-    expect(corpo.data.map((l) => l.id)).toEqual([DIRETA.id]);
-    expect(corpo.data.map((l) => l.id)).not.toContain(DE_OUTRA_EMPRESA.id);
+    expect(body.data.map((l) => l.id)).toEqual([DIRECT.id]);
+    expect(body.data.map((l) => l.id)).not.toContain(OF_OTHER_COMPANY.id);
   });
 
-  it("atividade de outro contato e do negócio irmão também ficam de fora", async () => {
-    const banco = bancoFalso([DIRETA, DO_NEGOCIO, DE_OUTRO_CONTATO, DO_IRMAO]);
-    const { corpo } = await pedirTimeline(banco);
+  it("Another contact's activity and the sibling deal's activity are also excluded", async () => {
+    const databaseLocal3 = databaseFake([DIRECT, OF_DEAL, OF_OTHER_CONTACT, OF_SIBLING]);
+    const { corpo: bodyLocal } = await requestTimeline(databaseLocal3);
 
-    expect(corpo.data.map((l) => l.id)).toEqual([DO_NEGOCIO.id, DIRETA.id]);
+    expect(bodyLocal.data.map((l) => l.id)).toEqual([OF_DEAL.id, DIRECT.id]);
   });
 });

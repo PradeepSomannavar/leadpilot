@@ -25,8 +25,8 @@ afterEach(async () => {
       .map((server) => new Promise<void>((resolve) => server.close(() => resolve()))),
   );
 });
-describe("fronteira imutável de atendimento", () => {
-  it("reabrir não ressuscita job, demanda encerrada e tenant diferente também vetam", () => {
+describe("immutable frontier of service", () => {
+  it("reopening does not resurrect job, demand closed and different tenant also vetoes", () => {
     expect(() => assertCurrentServiceBoundary(boundary, boundary)).not.toThrow();
     for (const changed of [
       { service_revision: 3 },
@@ -42,26 +42,26 @@ describe("fronteira imutável de atendimento", () => {
     }
     expect(() => assertCurrentServiceBoundary(null, boundary)).toThrow("service_boundary_stale");
   });
-  it("a resposta do lead abre a 1ª demanda e NÃO vence o acompanhamento; fechar, trocar ou virar revisão vencem", () => {
-    const semDemanda = { ...boundary, demanda_id: null, demanda_revision: null };
-    expect(() => assertCurrentServiceBoundary(semDemanda, boundary)).not.toThrow();
-    // O afrouxamento é só para o `null` de partida: tudo que indica atendimento
-    // OUTRO continua vetando.
+  it("the lead's response opens the 1st demand and does NOT expire the follow-up; close, exchange or turn review expire", () => {
+    const withoutRequest = { ...boundary, demanda_id: null, demanda_revision: null };
+    expect(() => assertCurrentServiceBoundary(withoutRequest, boundary)).not.toThrow();
+
+
     for (const changed of [
       { demanda_fechada_em: "2026-01-01" },
       { service_revision: 2 },
       { status: "closed" },
     ]) {
-      expect(() => assertCurrentServiceBoundary(semDemanda, { ...boundary, ...changed })).toThrow(
+      expect(() => assertCurrentServiceBoundary(withoutRequest, { ...boundary, ...changed })).toThrow(
         "service_boundary_stale",
       );
     }
   });
-  it("fechamento entre geração e tool impede o transporte HTTP real; reabertura também", async () => {
+  it("closure between generation and tool prevents real HTTP transport; reopening too", async () => {
     let received = 0;
-    const server = createServer((_req, res) => {
+    const server = createServer((req, response) => {
       received++;
-      res.writeHead(204).end();
+      response.writeHead(204).end();
     });
     servers.push(server);
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -101,7 +101,7 @@ describe("fronteira imutável de atendimento", () => {
     });
     expect(received).toBe(0);
   });
-  it("trabalho legado não ganha validade no claim", async () => {
+  it("legacy work does not gain validity in the claim", async () => {
     const db = { query: async () => ({ rows: [boundary] }) } as unknown as Queryable;
     let operated = false;
     await expect(

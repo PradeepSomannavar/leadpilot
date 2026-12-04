@@ -4,21 +4,21 @@ import { automationRulesHandler } from "./engine.handler";
 import { gatilhoDaTransicao } from "@/lib/agenda/laco";
 import { ENTIDADE_ESPERADA_POR_GATILHO, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
 
-describe("gatilhos de automação", () => {
-  it("o handler assina exatamente o que a tela deixa escolher", () => {
+describe("automation triggers", () => {
+  it("handler subscribes to exactly the options offered by the screen", () => {
     expect([...automationRulesHandler.events].sort()).toEqual([...TRIGGER_EVENTS].sort());
   });
 
-  it("todo gatilho declara a entidade que o guard do motor espera", () => {
-    for (const gatilho of TRIGGER_EVENTS) {
-      expect(ENTIDADE_ESPERADA_POR_GATILHO[gatilho], gatilho).toBeTruthy();
+  it("every trigger declares the entity expected by the engine guard", () => {
+    for (const trigger of TRIGGER_EVENTS) {
+      expect(ENTIDADE_ESPERADA_POR_GATILHO[trigger], trigger).toBeTruthy();
     }
   });
 
-  it("todo gatilho que a agenda emite é reconhecido pelo motor", () => {
-    // A ponta emissora, contra a ponta consumidora. Um `appointment.x` emitido
-    // e não declarado é evento sem consumer — anti-pattern nº 3 da doutrina.
-    const daAgenda = new Set(
+  it("every calendar-emitted trigger is recognized by the engine", () => {
+
+
+    const ofCalendar = new Set(
       (
         [
           [null, "pending"],
@@ -26,19 +26,19 @@ describe("gatilhos de automação", () => {
           ["pending", "confirmed"],
           ["confirmed", "rescheduled"],
           ["confirmed", "cancelled"],
-          // O desfecho (#1612): os dois gatilhos novos, nascidos da transição.
+
           ["confirmed", "completed"],
           ["confirmed", "no_show"],
         ] as const
       )
-        .map(([de, para]) => gatilhoDaTransicao(de, para))
+        .map(([from, to]) => gatilhoDaTransicao(from, to))
         .filter((g): g is string => g !== null),
     );
 
-    expect(daAgenda.size).toBeGreaterThan(0);
-    for (const gatilho of daAgenda) {
-      expect(TRIGGER_EVENTS as readonly string[], gatilho).toContain(gatilho);
-      expect(ENTIDADE_ESPERADA_POR_GATILHO[gatilho as keyof typeof ENTIDADE_ESPERADA_POR_GATILHO])
+    expect(ofCalendar.size).toBeGreaterThan(0);
+    for (const trigger of ofCalendar) {
+      expect(TRIGGER_EVENTS as readonly string[], trigger).toContain(trigger);
+      expect(ENTIDADE_ESPERADA_POR_GATILHO[trigger as keyof typeof ENTIDADE_ESPERADA_POR_GATILHO])
         .toBe("calendar_appointment");
     }
   });

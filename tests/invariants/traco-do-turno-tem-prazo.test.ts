@@ -6,23 +6,23 @@ import { lastLine, sql } from "./gov-helpers";
 
 const ORG = "07780778-0000-4000-8000-000000000001";
 const ORG_2 = "07780778-0000-4000-8000-000000000002";
-const CONVERSA = "07780778-0000-4000-8000-000000000003";
+const CONVERSATION = "07780778-0000-4000-8000-000000000003";
 
-const conta = (q: string): number => Number(lastLine(sql(q)));
+const account = (q: string): number => Number(lastLine(sql(q)));
 
 function traco(opts: { idadeDias: number; org?: string; previa?: boolean }): string {
   const org = opts.org ?? ORG;
-  const colunas = opts.previa === true ? "preview_run_id, is_dry_run" : "job_id, is_dry_run";
-  const valores = opts.previa === true ? `'run-${randomUUID()}', true` : `'${randomUUID()}', false`;
+  const columns = opts.previa === true ? "preview_run_id, is_dry_run" : "job_id, is_dry_run";
+  const values = opts.previa === true ? `'run-${randomUUID()}', true` : `'${randomUUID()}', false`;
   return lastLine(
-    // Por CTE, e não `insert ... returning`: o psql imprime `INSERT 0 1` depois
-    // da linha e a última linha deixaria de ser o id.
+
+
     sql(`
       with novo as (
         insert into agent_turn_traces
-          (organization_id, ${colunas}, conversation_id, status, provider, model,
+          (organization_id, ${columns}, conversation_id, status, provider, model,
            tokens_in, tokens_out, latency_ms, created_at, updated_at)
-        values ('${org}', ${valores}, '${CONVERSA}', 'completed', 'anthropic', 'claude',
+        values ('${org}', ${values}, '${CONVERSATION}', 'completed', 'anthropic', 'claude',
                 10, 5, 900, now() - interval '${opts.idadeDias} days',
                 now() - interval '${opts.idadeDias} days')
         returning id
@@ -32,8 +32,8 @@ function traco(opts: { idadeDias: number; org?: string; previa?: boolean }): str
   );
 }
 
-const existe = (id: string): boolean =>
-  conta(`select count(*) from agent_turn_traces where id = '${id}'`) === 1;
+const there = (id: string): boolean =>
+  account(`select count(*) from agent_turn_traces where id = '${id}'`) === 1;
 
 beforeAll(() => {
   sql(`
@@ -48,110 +48,110 @@ beforeEach(() => {
   sql(`delete from agent_turn_traces where organization_id in ('${ORG}', '${ORG_2}')`);
 });
 
-describe("fn_expurgar_traco_do_turno_vencido — apaga o vencido, guarda o resto", () => {
-  it("apaga o traço mais velho que a janela e guarda o recente, nas duas formas da chave", () => {
-    const velho = traco({ idadeDias: 150 });
-    const recente = traco({ idadeDias: 20 });
-    const previaVelha = traco({ idadeDias: 150, previa: true });
+describe("fn_expurgar_traco_do_turno_vincido — deletes the expired one, keeps the rest", () => {
+  it("deletes the trace older than the window and saves the recent one, in both forms of the key", () => {
+    const old = traco({ idadeDias: 150 });
+    const recent = traco({ idadeDias: 20 });
+    const previewOld = traco({ idadeDias: 150, previa: true });
 
-    // knob 0 → piso 100: o de 150 dias sai, o de 20 fica.
-    expect(conta("select public.fn_expurgar_traco_do_turno_vencido(0, 10000)")).toBe(2);
-    expect([existe(velho), existe(recente), existe(previaVelha)]).toEqual([false, true, false]);
+
+    expect(account("select public.fn_expurgar_traco_do_turno_vencido(0, 10000)")).toBe(2);
+    expect([there(old), there(recent), there(previewOld)]).toEqual([false, true, false]);
   });
 
-  it("o piso de 100 dias não é furado por knob nenhum", () => {
-    const deNoventa = traco({ idadeDias: 90 });
-    const deCentoEVinte = traco({ idadeDias: 120 });
+  it("the 100 day floor is not punctured by any knob", () => {
+    const ofNoventa = traco({ idadeDias: 90 });
+    const ofCentoEVinte = traco({ idadeDias: 120 });
 
-    // knob 1 → piso 100: só o de 120 sai. O de 90 fica, mesmo com o operador
-    // pedindo 1 dia — investigação de turno é coisa de semanas, não de horas.
-    expect(conta("select public.fn_expurgar_traco_do_turno_vencido(1, 10000)")).toBe(1);
-    expect([existe(deNoventa), existe(deCentoEVinte)]).toEqual([true, false]);
+
+
+    expect(account("select public.fn_expurgar_traco_do_turno_vencido(1, 10000)")).toBe(1);
+    expect([there(ofNoventa), there(ofCentoEVinte)]).toEqual([true, false]);
   });
 
-  it("sem argumento nenhum, a janela é a da telemetria da IA: 400 dias", () => {
-    const deTrezentosENoventa = traco({ idadeDias: 390 });
-    const deQuatrocentosEDez = traco({ idadeDias: 410 });
+  it("without any arguments, the window is that of AI telemetry: 400 days", () => {
+    const ofTrezentosENoventa = traco({ idadeDias: 390 });
+    const ofQuatrocentosETen = traco({ idadeDias: 410 });
 
-    // Default da função = default de AI_TELEMETRY_RETENTION_DAYS (400).
-    expect(conta("select public.fn_expurgar_traco_do_turno_vencido()")).toBe(1);
-    expect([existe(deTrezentosENoventa), existe(deQuatrocentosEDez)]).toEqual([true, false]);
+
+    expect(account("select public.fn_expurgar_traco_do_turno_vencido()")).toBe(1);
+    expect([there(ofTrezentosENoventa), there(ofQuatrocentosETen)]).toEqual([true, false]);
   });
 
-  it("o lote é respeitado: p_limite 2 apaga 2, e a sobra fica para a próxima rodada", () => {
-    // 500+ dias: vencidos para o prazo de 400 pedido abaixo. O piso é 100, então
-    // qualquer coisa acima disso obedece ao `p_retencao_dias` que a chamada passa.
+  it("the lot is respected: p_limite 2 erases 2, and the remainder is left for the next round", () => {
+
+
     const velhos = [0, 1, 2].map((i) => traco({ idadeDias: 500 + i }));
 
-    // A ordem do dreno é `created_at` ascendente: o "mais velho" é o de 502
-    // dias, então os dois primeiros lotes levam os mais antigos — o de 500 fica.
-    expect(conta("select public.fn_expurgar_traco_do_turno_vencido(400, 2)")).toBe(2);
-    expect(velhos.map(existe)).toEqual([true, false, false]);
 
-    // O segundo lote fecha o dreno — o laço do cron não gira à toa.
-    expect(conta("select public.fn_expurgar_traco_do_turno_vencido(400, 2)")).toBe(1);
-    expect(velhos.map(existe)).toEqual([false, false, false]);
+
+    expect(account("select public.fn_expurgar_traco_do_turno_vencido(400, 2)")).toBe(2);
+    expect(velhos.map(there)).toEqual([true, false, false]);
+
+
+    expect(account("select public.fn_expurgar_traco_do_turno_vencido(400, 2)")).toBe(1);
+    expect(velhos.map(there)).toEqual([false, false, false]);
   });
 
-  it("a poda não tem seletor de linha: apaga de TODAS as organizações", () => {
-    // É o contrato da família da 0587 — e o que impede a função de virar porta
-    // para apagar o traço de um vizinho escolhendo a organização.
-    const daOrgA = traco({ idadeDias: 500 });
-    const daOrgB = traco({ idadeDias: 500, org: ORG_2 });
+  it("pruning does not have a line selector: deletes from ALL organizations", () => {
 
-    expect(conta("select public.fn_expurgar_traco_do_turno_vencido(400, 10000)")).toBe(2);
-    expect([existe(daOrgA), existe(daOrgB)]).toEqual([false, false]);
+
+    const ofOrg = traco({ idadeDias: 500 });
+    const ofOrgB = traco({ idadeDias: 500, org: ORG_2 });
+
+    expect(account("select public.fn_expurgar_traco_do_turno_vencido(400, 10000)")).toBe(2);
+    expect([there(ofOrg), there(ofOrgB)]).toEqual([false, false]);
   });
 });
 
-describe("o leitor alcança exatamente o que a poda guarda", () => {
-  it("nada que o leitor mostra (janela recente) é apagado", () => {
-    const agora = traco({ idadeDias: 0 });
-    const deCincoDias = traco({ idadeDias: 5 });
-    const deTrintaDias = traco({ idadeDias: 30 });
+describe("the reader achieves exactly what pruning holds", () => {
+  it("nothing the reader shows (recent window) is deleted", () => {
+    const now = traco({ idadeDias: 0 });
+    const ofFiveDays = traco({ idadeDias: 5 });
+    const ofTrintaDays = traco({ idadeDias: 30 });
 
-    // A rodada diária, com o padrão de 400 dias.
-    expect(conta("select public.fn_expurgar_traco_do_turno_vencido()")).toBe(0);
 
-    // A MESMA pergunta que a rota faz: o traço da janela dela, da organização.
-    const lidosPeloLeitor = conta(`
+    expect(account("select public.fn_expurgar_traco_do_turno_vencido()")).toBe(0);
+
+
+    const readByReader = account(`
       select count(*) from agent_turn_traces
        where organization_id = '${ORG}'
          and created_at >= now() - interval '7 days'
     `);
-    expect(lidosPeloLeitor).toBe(2);
-    expect([existe(agora), existe(deCincoDias), existe(deTrintaDias)]).toEqual([true, true, true]);
+    expect(readByReader).toBe(2);
+    expect([there(now), there(ofFiveDays), there(ofTrintaDays)]).toEqual([true, true, true]);
   });
 
-  it("depois do expurgo o leitor continua lendo o que ficou (a linha do turno não desaparece)", () => {
-    const velho = traco({ idadeDias: 200 });
-    const novo = traco({ idadeDias: 1 });
-    expect(conta("select public.fn_expurgar_traco_do_turno_vencido(100, 10000)")).toBe(1);
-    expect(existe(velho)).toBe(false);
+  it("After the purge, the reader continues reading what was left (the shift line does not disappear)", () => {
+    const old = traco({ idadeDias: 200 });
+    const newValue = traco({ idadeDias: 1 });
+    expect(account("select public.fn_expurgar_traco_do_turno_vencido(100, 10000)")).toBe(1);
+    expect(there(old)).toBe(false);
 
-    // O que o leitor devolve do sobrevivente: os metadados que ele consome.
-    const linha = lastLine(
+
+    const row = lastLine(
       sql(`
         select status || '|' || provider || '|' || model || '|' || tokens_in
           from agent_turn_traces
-         where organization_id = '${ORG}' and id = '${novo}'
+         where organization_id = '${ORG}' and id = '${newValue}'
       `),
     );
-    expect(linha).toBe("completed|anthropic|claude|10");
+    expect(row).toBe("completed|anthropic|claude|10");
   });
 });
 
-describe("a função não é executável por anon nem authenticated", () => {
-  it.each(["anon", "authenticated"])("%s não executa", (papel) => {
+describe("the function is not executable by anon nor authenticated", () => {
+  it.each(["anon", "authenticated"])("%s does not execute", (role) => {
     expect(
       sql(
-        `select has_function_privilege('${papel}', 'public.fn_expurgar_traco_do_turno_vencido(int,int)', 'EXECUTE')`,
+        `select has_function_privilege('${role}', 'public.fn_expurgar_traco_do_turno_vencido(int,int)', 'EXECUTE')`,
       ),
     ).toBe("f");
   });
 
-  it("controle positivo: service_role executa", () => {
-    // Revogar de todos deixaria os dois casos acima verdes e o cron morto.
+  it("positive control: service_role executes", () => {
+
     expect(
       sql(
         "select has_function_privilege('service_role', 'public.fn_expurgar_traco_do_turno_vencido(int,int)', 'EXECUTE')",

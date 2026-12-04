@@ -18,118 +18,101 @@ import {
   type Resolvedor,
 } from "@/lib/variaveis/catalogo";
 
-/**
- * Um item que a tela conhece e o catálogo não enumera: campo criado pela
- * organização no funil (vocabulário aberto — a chave nasce em runtime).
- */
 export interface AtalhoDeVariavel {
-  /** A chave como ela entra no texto, sem `{{` nem `}}`. */
   chave: string;
-  /** O rótulo que o formulário do funil deu ao campo. */
   rotulo: string;
-  /** Em que grupo da lista ele aparece (padrão: campo do negócio). */
   grupo?: GrupoDeVariavel;
 }
 
-/** O SELETOR ÚNICO DE VARIÁVEL (#3687). */
 export function SeletorDeVariavel({
   fonte,
-  onInserir,
+  onInserir: onInsert,
   extras = [],
-  rotulo,
+  rotulo: label,
 }: {
   fonte: Resolvedor;
   onInserir: (token: string) => void;
   extras?: readonly AtalhoDeVariavel[];
-  /** Texto do botão; o padrão é "Inserir variável". */
   rotulo?: string;
 }) {
   const t = useT();
-  const [aberto, setAberto] = React.useState(false);
-  const [busca, setBusca] = React.useState("");
-  const idDoSeletor = React.useId();
+  const [openLocal, setOpen] = React.useState(false);
+  const [search, setSearch] = React.useState("");
+  const idOfSelector = React.useId();
 
-  const grupos = React.useMemo(() => {
-    // O curinga (`lead.*`) NÃO é item de inserir: `{{lead.*}}` não casa com a
-    // marcação e iria literal para o cliente.
-    const doCatalogo = entradasDe(fonte).map((v) => {
-      const raiz = raizDoCuringa(v.nome);
+  const groups = React.useMemo(() => {
+    const ofCatalog = entradasDe(fonte).map((v) => {
+      const root = raizDoCuringa(v.nome);
       return {
         chave: v.nome,
         rotulo: t(v.descricao),
         grupo: v.grupo,
-        dica: raiz === null ? null : t(DICA_DO_CURINGA[raiz]),
+        dica: root === null ? null : t(DICA_DO_CURINGA[root]),
       };
     });
-    // O extra sem grupo é campo do negócio (o padrão declarado em
-    // `AtalhoDeVariavel`):
-    const chavesDoCatalogo = new Set(doCatalogo.map((v) => v.chave));
-    const dosExtras = extras
-      .filter((item) => !chavesDoCatalogo.has(item.chave.toLowerCase()))
+    const keysOfCatalog = new Set(ofCatalog.map((v) => v.chave));
+    const ofExtras = extras
+      .filter((item) => !keysOfCatalog.has(item.chave.toLowerCase()))
       .map((item) => ({
         ...item,
         grupo: item.grupo ?? ("campo-do-negocio" as const),
         dica: null,
       }));
-    const todos = [...doCatalogo, ...dosExtras];
-    // A busca ignora ACENTO (#4481), não só a caixa: `lower('Á')` continua
-    // `'á'`, então comparar `.toLowerCase()` com `.toLowerCase()` só casava com …
-    const termo = termoSemAcento(busca.trim());
-    const filtrados = termo
-      ? todos.filter(
+    const all = [...ofCatalog, ...ofExtras];
+    const term = termoSemAcento(search.trim());
+    const filtered = term
+      ? all.filter(
           (item) =>
-            termoSemAcento(item.chave).includes(termo) ||
-            termoSemAcento(item.rotulo).includes(termo),
+            termoSemAcento(item.chave).includes(term) ||
+            termoSemAcento(item.rotulo).includes(term),
         )
-      : todos;
-    return GRUPOS_DE_VARIAVEL.map((grupo) => ({
-      grupo,
-      itens: filtrados.filter((item) => item.grupo === grupo),
+      : all;
+    return GRUPOS_DE_VARIAVEL.map((group) => ({
+      grupo: group,
+      itens: filtered.filter((item) => item.grupo === group),
     })).filter((g) => g.itens.length > 0);
-  }, [fonte, extras, busca, t]);
+  }, [fonte, extras, search, t]);
 
-  const inserir = (chave: string) => {
-    onInserir(`{{${chave}}}`);
-    setAberto(false);
-    setBusca("");
+  const insert = (keyLocal: string) => {
+    onInsert(`{{${keyLocal}}}`);
+    setOpen(false);
+    setSearch("");
   };
 
   return (
-    <Popover open={aberto} onOpenChange={setAberto}>
+    <Popover open={openLocal} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button type="button" variant="secondary" size="sm">
-          {rotulo ?? t("Insert variable")}
+          {label ?? t("Insert variable")}
           <ChevronDown className="ml-1 h-3 w-3" aria-hidden />
         </Button>
       </PopoverTrigger>
-      {/* A lista abre num diálogo (Radix): sem nome, o leitor de tela anuncia só
-          "diálogo". Cada grupo vira `group` com o título que já está na tela. */}
       <PopoverContent align="start" className="w-80 p-2" aria-label={t("Insert variable")}>
         <div className="relative mb-2">
           <Search className="absolute top-2.5 left-2 h-3.5 w-3.5 text-muted-foreground" aria-hidden />
           <Input
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
             placeholder={t("Search variable")}
             aria-label={t("Search variable")}
             className="h-8 pl-7"
           />
         </div>
         <div className="max-h-72 space-y-2 overflow-y-auto">
-          {grupos.map(({ grupo, itens }) => (
+          {groups.map(({ grupo: groupLocal, itens: items }) => (
             <div
-              key={grupo}
+              key={groupLocal}
               role="group"
-              aria-labelledby={`${idDoSeletor}-${grupo}`}
+              aria-labelledby={`${idOfSelector}-${groupLocal}`}
               className="space-y-0.5"
             >
               <p
-                id={`${idDoSeletor}-${grupo}`}
+                id={`${idOfSelector}-${groupLocal}`}
                 className="px-2 pt-1 text-xs font-medium text-muted-foreground"
               >
-                {t(ROTULO_DO_GRUPO[grupo])}
+                {t(ROTULO_DO_GRUPO[groupLocal])}
               </p>
-              {itens.map((item) =>
+              {items.map((item) =>
                 item.dica !== null ? (
                   <div key={item.chave} className="px-2 py-1 text-xs text-muted-foreground">
                     <p>{item.dica}</p>
@@ -139,7 +122,7 @@ export function SeletorDeVariavel({
                   <button
                     key={item.chave}
                     type="button"
-                    onClick={() => inserir(item.chave)}
+                    onClick={() => insert(item.chave)}
                     className="flex w-full items-baseline gap-2 rounded-md px-2 py-1 text-left hover:bg-surface-elevated"
                   >
                     <span className="font-mono text-xs">{`{{${item.chave}}}`}</span>
@@ -149,7 +132,7 @@ export function SeletorDeVariavel({
               )}
             </div>
           ))}
-          {grupos.length === 0 && (
+          {groups.length === 0 && (
             <p className="px-2 py-1 text-xs text-muted-foreground">
               {t("No variable found")}
             </p>

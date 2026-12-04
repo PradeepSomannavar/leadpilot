@@ -14,7 +14,7 @@ vi.mock("@hello-pangea/dnd", () => ({
   Draggable: ({ children }: { children: (p: unknown, s: unknown) => ReactNode }) =>
     children({ innerRef: () => {}, draggableProps: {}, dragHandleProps: {} }, { isDragging: false }),
 }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
   useMoedaDaOrgAtiva: () => null,
@@ -42,7 +42,7 @@ import { apiClient } from "@/lib/api/client";
 const PIPELINE = "p-1";
 const UPDATED_AT = "2026-11-07T12:00:00.000Z";
 
-function etapa(id: string, name: string, position: number, extra: Partial<Stage> = {}): Stage {
+function stage(id: string, name: string, position: number, extra: Partial<Stage> = {}): Stage {
   return {
     id,
     organization_id: "o-1",
@@ -59,7 +59,7 @@ function etapa(id: string, name: string, position: number, extra: Partial<Stage>
   };
 }
 
-function lead(id: string, stageId: string, pos: number): Lead {
+function lead(id: string, stageId: string, post: number): Lead {
   return {
     id,
     organization_id: "o-1",
@@ -70,7 +70,7 @@ function lead(id: string, stageId: string, pos: number): Lead {
     description: null,
     status: "open",
     lost_reason: null,
-    position_in_stage: pos,
+    position_in_stage: post,
     value_cents: null,
     currency: null,
     owner_user_id: null,
@@ -88,60 +88,60 @@ function lead(id: string, stageId: string, pos: number): Lead {
     tags: [],
     created_at: UPDATED_AT,
     updated_at: UPDATED_AT,
-    // Fixture parcial de propósito: este teste lê `stage_id` e `position_in_stage`
-    // e nada mais. O duplo cast é o que o CI cobra quando o objeto não cobre
-    // todos os campos que a tabela ganhou — inventar os ausentes esconderia
-    // que o teste não os usa.
+
+
+
+
   } as unknown as Lead;
 }
 
 const DESORDENADAS: Stage[] = [
-  etapa("s-3", "Negociação", 3000),
-  etapa("s-0", "Coluna antiga", 500, { is_archived: true }),
-  etapa("s-1", "Income", 1000),
-  etapa("s-2", "Contact", 2000),
+  stage("s-3", "Negociação", 3000),
+  stage("s-0", "Coluna antiga", 500, { is_archived: true }),
+  stage("s-1", "Income", 1000),
+  stage("s-2", "Contact", 2000),
 ];
 
-const ESPERADA = ["s-1", "s-2", "s-3"];
+const EXPECTED = ["s-1", "s-2", "s-3"];
 
 let qc: QueryClient;
 
-function comQuery(filho: ReactNode) {
-  return <QueryClientProvider client={qc}>{filho}</QueryClientProvider>;
+function withQuery(child: ReactNode) {
+  return <QueryClientProvider client={qc}>{child}</QueryClientProvider>;
 }
 
-function montarQuadro() {
-  const funil: BoardData = {
+function buildBoard() {
+  const pipeline: BoardData = {
     pipeline: { id: PIPELINE, settings: {} } as unknown as BoardData["pipeline"],
     stages: DESORDENADAS,
     leads: [lead("l-1", "s-1", 1000), lead("l-2", "s-2", 1000)],
   };
-  qc.setQueryData<BoardData>(chaveDoQuadro(PIPELINE), funil);
+  qc.setQueryData<BoardData>(chaveDoQuadro(PIPELINE), pipeline);
   render(
-    comQuery(
+    withQuery(
       <KanbanBoard
         pipelineId={PIPELINE}
         stages={DESORDENADAS}
-        leads={funil.leads}
-        pipeline={funil.pipeline}
+        leads={pipeline.leads}
+        pipeline={pipeline.pipeline}
       />,
     ),
   );
 }
 
-/** As colunas na ordem em que o DOM as desenhou. */
-function colunas(): string[] {
+
+function columns(): string[] {
   return Array.from(document.querySelectorAll("[data-etapa-do-quadro]")).map(
     (el) => el.getAttribute("data-etapa-do-quadro") ?? "",
   );
 }
 
-/** Os itens do bloco «Mover para…», na ordem do DOM. */
-function itensDoSeletor(): string[] {
-  const nomes = new Set(DESORDENADAS.map((e) => e.name));
+
+function itemsSelector(): string[] {
+  const names = new Set(DESORDENADAS.map((e) => e.name));
   return Array.from(document.querySelectorAll('[role="menuitem"]'))
     .map((el) => (el.textContent ?? "").trim())
-    .filter((texto) => nomes.has(texto));
+    .filter((text) => names.has(text));
 }
 
 beforeEach(() => {
@@ -159,36 +159,36 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("a ordem do funil é uma só: quadro e seletor do card", () => {
-  it("as COLUNAS seguem `position`, mesmo chegando embaralhadas, e a etapa desativada não vira coluna", async () => {
-    montarQuadro();
+describe("the order of the funnel is the same: board and card selector", () => {
+  it("the COLUMNS follow `position`, even when they arrive scrambled, and the deactivated step does not become a column", async () => {
+    buildBoard();
 
-    await waitFor(() => expect(colunas()).toEqual(ESPERADA));
-    expect(colunas()).not.toContain("s-0");
+    await waitFor(() => expect(columns()).toEqual(EXPECTED));
+    expect(columns()).not.toContain("s-0");
   });
 
-  it("o seletor «Mover para…» do card usa a MESMA ordem do quadro e esconde a etapa atual", async () => {
+  it("the card's \"Move to…\" selector uses the SAME order as the board and hides the current step", async () => {
     const user = userEvent.setup();
-    montarQuadro();
-    await waitFor(() => expect(colunas()).toEqual(ESPERADA));
+    buildBoard();
+    await waitFor(() => expect(columns()).toEqual(EXPECTED));
 
     const card = screen.getByRole("group", { name: "Business: Negócio l-1" });
-    const botao = Array.from(card.querySelectorAll("button")).find(
+    const button = Array.from(card.querySelectorAll("button")).find(
       (b) => b.getAttribute("aria-label") === "Deal actions",
     )!;
-    await user.click(botao);
+    await user.click(button);
     await screen.findByRole("menuitem", { name: "Edit" });
 
-    // A etapa do card é «Entrada» (s-1): sai da lista. «Negociação» fica por
-    // último porque é a última do funil — não porque chegou primeiro.
-    expect(itensDoSeletor()).toEqual(["Contact", "Negociação"]);
-    expect(itensDoSeletor()).not.toContain("Coluna antiga");
+
+
+    expect(itemsSelector()).toEqual(["Contact", "Negociação"]);
+    expect(itemsSelector()).not.toContain("Coluna antiga");
   });
 
-  it("negócio numa etapa desativada ainda tem SAÍDA: o seletor oferece todas as ativas, na ordem do quadro", async () => {
+  it("business in a deactivated stage still has OUTPUT: the selector offers all active ones, in the order of the table", async () => {
     const user = userEvent.setup();
     render(
-      comQuery(
+      withQuery(
         <KanbanCardActions
           lead={lead("l-9", "s-0", 1000)}
           pipelineId={PIPELINE}
@@ -198,22 +198,22 @@ describe("a ordem do funil é uma só: quadro e seletor do card", () => {
       ),
     );
 
-    // Aqui só o menu é montado (sem o card em volta): o alvo é o seletor.
+
     await user.click(screen.getByRole("button", { name: "Deal actions" }));
     await screen.findByRole("menuitem", { name: "Edit" });
 
-    expect(itensDoSeletor()).toEqual(["Income", "Contact", "Negociação"]);
+    expect(itemsSelector()).toEqual(["Income", "Contact", "Negociação"]);
   });
 });
 
-describe("escrever etapa em Configurações chega ao quadro", () => {
-  it("reordenar e desativar invalidam o cache do QUADRO, não só o da tela de etapas", async () => {
+describe("write step in Settings comes to the board", () => {
+  it("reordering and deactivating invalidate the QUADRO cache, not just that of the steps screen", async () => {
     qc.setQueryData(chaveDoQuadro(PIPELINE), { pipeline: {}, stages: [], leads: [] });
     qc.setQueryData(chaveDoFunil(PIPELINE), { etapas: [] });
 
-    const editar = renderHook(() => useEditarEtapa(PIPELINE), { wrapper: ({ children }) => comQuery(children) });
+    const edit = renderHook(() => useEditarEtapa(PIPELINE), { wrapper: ({ children }) => withQuery(children) });
     await act(async () => {
-      await editar.result.current.mutateAsync({ stageId: "s-3", patch: { depois_de: "s-1" } });
+      await edit.result.current.mutateAsync({ stageId: "s-3", patch: { depois_de: "s-1" } });
     });
 
     expect(apiClient.patch).toHaveBeenCalledWith(
@@ -223,12 +223,12 @@ describe("escrever etapa em Configurações chega ao quadro", () => {
     expect(qc.getQueryState(chaveDoQuadro(PIPELINE))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(chaveDoFunil(PIPELINE))?.isInvalidated).toBe(true);
 
-    const arquivar = renderHook(() => useArquivarEtapa(PIPELINE), {
-      wrapper: ({ children }) => comQuery(children),
+    const archive = renderHook(() => useArquivarEtapa(PIPELINE), {
+      wrapper: ({ children }) => withQuery(children),
     });
     qc.setQueryData(chaveDoQuadro(PIPELINE), { pipeline: {}, stages: [], leads: [] });
     await act(async () => {
-      await arquivar.result.current.mutateAsync({ stageId: "s-2", destinoId: "s-1" });
+      await archive.result.current.mutateAsync({ stageId: "s-2", destinoId: "s-1" });
     });
 
     expect(apiClient.delete).toHaveBeenCalledWith(

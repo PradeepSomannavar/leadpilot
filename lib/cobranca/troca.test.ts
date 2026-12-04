@@ -13,26 +13,26 @@ import { ErroDoProvedor, type AdaptadorDeCobranca } from "@/lib/cobranca/provedo
 import { trocarPlanoDaOrg } from "./troca";
 
 const ORG = "eeeeeeee-0000-4000-8000-000000000001";
-const AGORA = new Date("2026-10-10T12:00:00Z");
-const plano = (id: string, extra: Record<string, unknown> = {}) => ({
+const NOW = new Date("2026-10-10T12:00:00Z");
+const plan = (id: string, extra: Record<string, unknown> = {}) => ({
   id, nome: id, preco_cents: 4990, moeda: "BRL", intervalo: "mes", max_assentos: 5, max_canais: 2, arquivado_em: null, oferecido_ao_cliente: true, ...extra,
 });
-const PLANOS = [
-  plano("basico"), plano("pro", { preco_cents: 9990 }), plano("mini", { max_assentos: 1 }), plano("anual", { intervalo: "ano" }),
-  plano("negociado", { preco_cents: 2990, oferecido_ao_cliente: false }),
-  plano("dolar", { preco_cents: 9990, moeda: "USD" }),
+const PLANS = [
+  plan("basico"), plan("pro", { preco_cents: 9990 }), plan("mini", { max_assentos: 1 }), plan("anual", { intervalo: "ano" }),
+  plan("negociado", { preco_cents: 2990, oferecido_ao_cliente: false }),
+  plan("dolar", { preco_cents: 9990, moeda: "USD" }),
 ];
 
-interface Mundo { linha: Record<string, unknown> | null; assentos: number; canais: number; casPerdido: boolean; falharAoRegistrarPagamento: boolean }
-let m: Mundo;
-let banco: BancoFalso;
-const trocarNoProvedor = vi.fn<AdaptadorDeCobranca["trocarPlano"]>();
-const expirarSessao = vi.fn<AdaptadorDeCobranca["expirarSessao"]>();
-const iniciarAjusteProporcional = vi.fn<AdaptadorDeCobranca["iniciarAjusteProporcional"]>();
-const lerPagamentoProporcional = vi.fn<AdaptadorDeCobranca["lerPagamentoProporcional"]>();
+interface World { linha: Record<string, unknown> | null; assentos: number; canais: number; casPerdido: boolean; falharAoRegistrarPagamento: boolean }
+let m: World;
+let database: BancoFalso;
+const switchInProvider = vi.fn<AdaptadorDeCobranca["trocarPlano"]>();
+const expireSession = vi.fn<AdaptadorDeCobranca["expirarSessao"]>();
+const startAdjustmentProportional = vi.fn<AdaptadorDeCobranca["iniciarAjusteProporcional"]>();
+const readPaymentProportional = vi.fn<AdaptadorDeCobranca["lerPagamentoProporcional"]>();
 
-function responder(c: Cadeia): Resposta {
-  if (c.tabela === "cobranca_planos") return { data: PLANOS.find((p) => p.id === valorDoFiltro(c, "eq", "id")) ?? null };
+function reply(c: Cadeia): Resposta {
+  if (c.tabela === "cobranca_planos") return { data: PLANS.find((p) => p.id === valorDoFiltro(c, "eq", "id")) ?? null };
   if (c.tabela === "user_organizations") return { count: m.assentos };
   if (c.tabela === "channel_sessions") return { count: m.canais };
   if (m.falharAoRegistrarPagamento && operacao(c) === "update" && argumentos(c, "update")?.[0] &&
@@ -43,231 +43,224 @@ function responder(c: Cadeia): Resposta {
   return m.casPerdido ? { data: null } : { data: { organization_id: ORG } };
 }
 
-const trocar = (planoId: string, origem?: "empresa" | "dono") =>
-  trocarPlanoDaOrg(banco.cliente as never, ORG, planoId, {
-    adaptador: () => ({ trocarPlano: trocarNoProvedor, expirarSessao, iniciarAjusteProporcional, lerPagamentoProporcional } as unknown as AdaptadorDeCobranca),
-    agora: () => AGORA,
-    origem,
+const switchLocal = (planId: string, source?: "empresa" | "dono") =>
+  trocarPlanoDaOrg(database.cliente as never, ORG, planId, {
+    adaptador: () => ({ trocarPlano: switchInProvider, expirarSessao: expireSession, iniciarAjusteProporcional: startAdjustmentProportional, lerPagamentoProporcional: readPaymentProportional } as unknown as AdaptadorDeCobranca),
+    agora: () => NOW,
+    origem: source,
   });
-const escritas = () => banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operacao(c) === "update");
-const EM_TESTE = { plano_id: "basico", plano_agendado_id: null, estado: "trial", trial_ate: "2026-10-20T00:00:00Z", provedor: null, provedor_assinatura_id: null, proximo_vencimento: null, checkout_url: null, checkout_expira_em: null, checkout_sessao_id: null };
-const PAGANDO = { ...EM_TESTE, estado: "ativa", provedor: "stripe", provedor_cliente_id: "cus_1", provedor_assinatura_id: "sub_1", periodo_pago_desde: "2026-10-01T00:00:00Z", proximo_vencimento: "2026-11-01T00:00:00Z" };
+const writes = () => database.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operacao(c) === "update");
+const IN_TEST = { plano_id: "basico", plano_agendado_id: null, estado: "trial", trial_ate: "2026-10-20T00:00:00Z", provedor: null, provedor_assinatura_id: null, proximo_vencimento: null, checkout_url: null, checkout_expira_em: null, checkout_sessao_id: null };
+const PAYING = { ...IN_TEST, estado: "ativa", provedor: "stripe", provedor_cliente_id: "cus_1", provedor_assinatura_id: "sub_1", periodo_pago_desde: "2026-10-01T00:00:00Z", proximo_vencimento: "2026-11-01T00:00:00Z" };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m = { linha: { ...EM_TESTE }, assentos: 1, canais: 1, casPerdido: false, falharAoRegistrarPagamento: false };
-  banco = bancoFalso(responder);
-  trocarNoProvedor.mockResolvedValue(undefined);
-  expirarSessao.mockResolvedValue(undefined);
-  iniciarAjusteProporcional.mockResolvedValue({ pagamentoRef: "pay_adjustment_1", url: "https://pay.example/adjustment" });
-  lerPagamentoProporcional.mockResolvedValue("pendente");
+  m = { linha: { ...IN_TEST }, assentos: 1, canais: 1, casPerdido: false, falharAoRegistrarPagamento: false };
+  database = bancoFalso(reply);
+  switchInProvider.mockResolvedValue(undefined);
+  expireSession.mockResolvedValue(undefined);
+  startAdjustmentProportional.mockResolvedValue({ pagamentoRef: "pay_adjustment_1", url: "https://pay.example/adjustment" });
+  readPaymentProportional.mockResolvedValue("pendente");
 });
 
-describe("trocarPlanoDaOrg", () => {
-  it("teste grátis sem provedor: vale na hora, por compare-and-set no plano lido", async () => {
-    expect(await trocar("pro")).toMatchObject({ ok: true, changed: true, quando: "imediato", planoId: "pro" });
-    expect(Object.keys(argumentos(escritas()[0]!, "update")?.[0] as object).sort()).toEqual(["plano_agendado_id", "plano_id", "updated_at"]);
-    expect(filtros(escritas()[0]!)).toEqual([["eq", "organization_id", ORG], ["eq", "plano_id", "basico"], ["is", "plano_agendado_id", null], ["is", "provedor", null], ["is", "checkout_expira_em", null]]);
-    expect(trocarNoProvedor).not.toHaveBeenCalled();
+describe("Change organization plan", () => {
+  it("Providerless free trial applies immediately using compare-and-set on the read plan", async () => {
+    expect(await switchLocal("pro")).toMatchObject({ ok: true, changed: true, quando: "imediato", planoId: "pro" });
+    expect(Object.keys(argumentos(writes()[0]!, "update")?.[0] as object).sort()).toEqual(["plano_agendado_id", "plano_id", "updated_at"]);
+    expect(filtros(writes()[0]!)).toEqual([["eq", "organization_id", ORG], ["eq", "plano_id", "basico"], ["is", "plano_agendado_id", null], ["is", "provedor", null], ["is", "checkout_expira_em", null]]);
+    expect(switchInProvider).not.toHaveBeenCalled();
   });
 
-  it("⭐ teste grátis com provedor: o preço da 1ª cobrança muda no provedor e a troca vale na hora (D-13)", async () => {
-    m.linha = { ...EM_TESTE, provedor: "stripe", provedor_assinatura_id: "sub_1" };
-    expect(await trocar("pro")).toMatchObject({ ok: true, quando: "imediato", planoId: "pro" });
-    expect(trocarNoProvedor).toHaveBeenCalledWith({ assinaturaRef: "sub_1", plano: { id: "pro", nome: "pro", precoCents: 9990, moeda: "BRL", intervalo: "mes" } });
+  it("⭐ Free trial with a provider changes the first charge price remotely and applies immediately (D-13)", async () => {
+    m.linha = { ...IN_TEST, provedor: "stripe", provedor_assinatura_id: "sub_1" };
+    expect(await switchLocal("pro")).toMatchObject({ ok: true, quando: "imediato", planoId: "pro" });
+    expect(switchInProvider).toHaveBeenCalledWith({ assinaturaRef: "sub_1", plano: { id: "pro", nome: "pro", precoCents: 9990, moeda: "BRL", intervalo: "mes" } });
   });
 
-  // Se a assinatura está ativa, upgrade usa o fluxo proporcional. Sem dados
-  // suficientes do período pago, a operação falha fechada e não agenda plano.
-  it("⭐ upgrade com cobrança cheia em aberto e a linha atrasada: recusa, sem ajuste sobre o período antigo", async () => {
-    m.linha = { ...PAGANDO, provedor: "asaas", provedor_assinatura_id: "sub_nova", checkout_url: "https://pay.example/cheia", checkout_expira_em: "2026-10-11T12:00:00Z" };
-    expect(await trocar("pro", "empresa")).toMatchObject({ ok: false, status: 409, code: "pagamento_do_periodo_pendente" });
-    expect(iniciarAjusteProporcional).not.toHaveBeenCalled();
-    expect(escritas()).toHaveLength(0);
+  it("⭐ Upgrade with a full open charge and overdue row rejects without adjustment against an old period", async () => {
+    m.linha = { ...PAYING, provedor: "asaas", provedor_assinatura_id: "sub_nova", checkout_url: "https://pay.example/cheia", checkout_expira_em: "2026-10-11T12:00:00Z" };
+    expect(await switchLocal("pro", "empresa")).toMatchObject({ ok: false, status: 409, code: "pagamento_do_periodo_pendente" });
+    expect(startAdjustmentProportional).not.toHaveBeenCalled();
+    expect(writes()).toHaveLength(0);
   });
 
-  it("⭐ upgrade com período pago desconhecido: recusa sem alterar plano ou preço", async () => {
-    m.linha = { ...PAGANDO, periodo_pago_desde: null };
-    expect(await trocar("pro")).toMatchObject({ ok: false, status: 409, code: "periodo_indisponivel" });
-    expect(escritas()).toEqual([]);
-    expect(trocarNoProvedor).not.toHaveBeenCalled();
+  it("⭐ Upgrade with an unknown paid period rejects without changing plan or price", async () => {
+    m.linha = { ...PAYING, periodo_pago_desde: null };
+    expect(await switchLocal("pro")).toMatchObject({ ok: false, status: 409, code: "periodo_indisponivel" });
+    expect(writes()).toEqual([]);
+    expect(switchInProvider).not.toHaveBeenCalled();
   });
 
-  it("voltar ao plano atual desfaz o agendamento (e o preço volta no provedor)", async () => {
-    m.linha = { ...PAGANDO, plano_agendado_id: "pro" };
-    expect(await trocar("basico")).toMatchObject({ ok: true, quando: "agendado", planoAgendadoId: null });
-    expect(argumentos(escritas()[0]!, "update")?.[0]).toMatchObject({ plano_agendado_id: null });
+  it("Returning to the current plan undoes scheduling and restores provider price", async () => {
+    m.linha = { ...PAYING, plano_agendado_id: "pro" };
+    expect(await switchLocal("basico")).toMatchObject({ ok: true, quando: "agendado", planoAgendadoId: null });
+    expect(argumentos(writes()[0]!, "update")?.[0]).toMatchObject({ plano_agendado_id: null });
   });
 
-  const COM_AJUSTE = { ...PAGANDO, troca_id: "troca-1", plano_troca_pendente_id: "pro", troca_status: "aguardando_pagamento", troca_pagamento_ref: "pay-1", troca_reserva_ate: "2026-11-01T00:00:00Z" };
-  const limpouATroca = () => escritas().some((c) => (argumentos(c, "update")?.[0] as Record<string, unknown>).troca_id === null);
+  const WITH_ADJUSTMENT = { ...PAYING, troca_id: "troca-1", plano_troca_pendente_id: "pro", troca_status: "aguardando_pagamento", troca_pagamento_ref: "pay-1", troca_reserva_ate: "2026-11-01T00:00:00Z" };
+  const clearedAChange = () => writes().some((c) => (argumentos(c, "update")?.[0] as Record<string, unknown>).troca_id === null);
 
-  it("⭐ outro plano com o ajuste em aberto: a cobrança morre NO PROVEDOR antes, a linha a esquece, e o pedido novo segue", async () => {
-    m.linha = { ...COM_AJUSTE };
-    expect(await trocar("mini")).toMatchObject({ ok: true, quando: "agendado", planoAgendadoId: "mini" });
-    expect(expirarSessao).toHaveBeenCalledWith("pay-1");
-    expect(expirarSessao.mock.invocationCallOrder[0]!).toBeLessThan(trocarNoProvedor.mock.invocationCallOrder[0]!);
-    const limpeza = escritas().find((c) => (argumentos(c, "update")?.[0] as Record<string, unknown>).troca_id === null);
-    expect(filtros(limpeza!)).toContainEqual(["eq", "troca_id", "troca-1"]);
+  it("⭐ Another plan with an open adjustment first expires the provider charge, forgets it locally and proceeds", async () => {
+    m.linha = { ...WITH_ADJUSTMENT };
+    expect(await switchLocal("mini")).toMatchObject({ ok: true, quando: "agendado", planoAgendadoId: "mini" });
+    expect(expireSession).toHaveBeenCalledWith("pay-1");
+    expect(expireSession.mock.invocationCallOrder[0]!).toBeLessThan(switchInProvider.mock.invocationCallOrder[0]!);
+    const cleanup = writes().find((c) => (argumentos(c, "update")?.[0] as Record<string, unknown>).troca_id === null);
+    expect(filtros(cleanup!)).toContainEqual(["eq", "troca_id", "troca-1"]);
   });
 
-  it("⭐ outro plano com o ajuste JÁ PAGO: não há desistência — 409 troca_pendente, nada expirado nem limpo", async () => {
-    m.linha = { ...COM_AJUSTE };
-    lerPagamentoProporcional.mockResolvedValue("pago");
-    expect(await trocar("mini")).toMatchObject({ ok: false, status: 409, code: "troca_pendente" });
-    expect(expirarSessao).not.toHaveBeenCalled();
-    expect(escritas()).toEqual([]);
-    expect(trocarNoProvedor).not.toHaveBeenCalled();
+  it("⭐ Another plan with an ALREADY PAID adjustment cannot withdraw: 409 troca_pendente without expiration or cleanup", async () => {
+    m.linha = { ...WITH_ADJUSTMENT };
+    readPaymentProportional.mockResolvedValue("pago");
+    expect(await switchLocal("mini")).toMatchObject({ ok: false, status: 409, code: "troca_pendente" });
+    expect(expireSession).not.toHaveBeenCalled();
+    expect(writes()).toEqual([]);
+    expect(switchInProvider).not.toHaveBeenCalled();
   });
 
-  it("outro plano e o provedor recusa expirar (boleto já emitido): 409 troca_pendente e a linha não esquece a cobrança", async () => {
-    m.linha = { ...COM_AJUSTE };
-    expirarSessao.mockRejectedValue(new ErroDoProvedor(400, "sessao_nao_expiravel", false));
-    expect(await trocar("mini")).toMatchObject({ ok: false, status: 409, code: "troca_pendente" });
-    expect(limpouATroca()).toBe(false);
-    expect(trocarNoProvedor).not.toHaveBeenCalled();
+  it("Another plan whose provider refuses expiration for an issued boleto returns 409 troca_pendente and retains the charge", async () => {
+    m.linha = { ...WITH_ADJUSTMENT };
+    expireSession.mockRejectedValue(new ErroDoProvedor(400, "sessao_nao_expiravel", false));
+    expect(await switchLocal("mini")).toMatchObject({ ok: false, status: 409, code: "troca_pendente" });
+    expect(clearedAChange()).toBe(false);
+    expect(switchInProvider).not.toHaveBeenCalled();
   });
 
-  it("pedido recusado (uso acima do plano) não custa o ajuste em aberto", async () => {
-    m.linha = { ...COM_AJUSTE };
+  it("A rejected request for excessive usage does not sacrifice the open adjustment", async () => {
+    m.linha = { ...WITH_ADJUSTMENT };
     m.assentos = 3;
-    expect(await trocar("mini")).toMatchObject({ ok: false, code: "plan_limit_reached" });
-    expect(expirarSessao).not.toHaveBeenCalled();
-    expect(escritas()).toEqual([]);
+    expect(await switchLocal("mini")).toMatchObject({ ok: false, code: "plan_limit_reached" });
+    expect(expireSession).not.toHaveBeenCalled();
+    expect(writes()).toEqual([]);
   });
 
-  it("⭐ o DONO pede upgrade depois do teste: agenda (plano negociado não paga diferença) — nenhuma cobrança avulsa", async () => {
-    m.linha = { ...PAGANDO };
-    expect(await trocar("pro", "dono")).toMatchObject({ ok: true, changed: true, quando: "agendado", planoAgendadoId: "pro" });
-    expect(iniciarAjusteProporcional).not.toHaveBeenCalled();
-    expect(trocarNoProvedor).toHaveBeenCalledOnce();
+  it("⭐ An OWNER requesting upgrade after trial schedules a negotiated plan without a standalone difference charge", async () => {
+    m.linha = { ...PAYING };
+    expect(await switchLocal("pro", "dono")).toMatchObject({ ok: true, changed: true, quando: "agendado", planoAgendadoId: "pro" });
+    expect(startAdjustmentProportional).not.toHaveBeenCalled();
+    expect(switchInProvider).toHaveBeenCalledOnce();
   });
 
-  it("o DONO pede o MESMO plano do ajuste em aberto: desiste do ajuste e agenda", async () => {
-    m.linha = { ...COM_AJUSTE };
-    expect(await trocar("pro", "dono")).toMatchObject({ ok: true, quando: "agendado", planoAgendadoId: "pro" });
-    expect(expirarSessao).toHaveBeenCalledWith("pay-1");
-    expect(iniciarAjusteProporcional).not.toHaveBeenCalled();
+  it("An OWNER requesting the SAME plan as the open adjustment discards the adjustment and schedules", async () => {
+    m.linha = { ...WITH_ADJUSTMENT };
+    expect(await switchLocal("pro", "dono")).toMatchObject({ ok: true, quando: "agendado", planoAgendadoId: "pro" });
+    expect(expireSession).toHaveBeenCalledWith("pay-1");
+    expect(startAdjustmentProportional).not.toHaveBeenCalled();
   });
 
-  it("⭐ ajuste abaixo do mínimo do provedor: agenda em vez de mandar ao provedor uma cobrança que ele recusaria", async () => {
-    // A 6 h do fim do período, R$ 50,00 de diferença dá ~R$ 0,40.
-    m.linha = { ...PAGANDO, proximo_vencimento: "2026-10-10T18:00:00Z", periodo_pago_desde: "2026-09-10T18:00:00Z" };
-    expect(await trocar("pro")).toMatchObject({ ok: true, quando: "agendado", planoAgendadoId: "pro" });
-    expect(iniciarAjusteProporcional).not.toHaveBeenCalled();
+  it("⭐ Adjustment below provider minimum schedules rather than submitting a charge the provider would reject", async () => {
+    m.linha = { ...PAYING, proximo_vencimento: "2026-10-10T18:00:00Z", periodo_pago_desde: "2026-09-10T18:00:00Z" };
+    expect(await switchLocal("pro")).toMatchObject({ ok: true, quando: "agendado", planoAgendadoId: "pro" });
+    expect(startAdjustmentProportional).not.toHaveBeenCalled();
   });
 
-  it("⭐ mesmo upgrade com o ajuste vencido (o período do cálculo acabou): a cobrança velha morre e sai uma nova, com a conta de agora", async () => {
-    m.linha = { ...COM_AJUSTE, troca_reserva_ate: "2026-10-01T00:00:00Z" };
-    expect(await trocar("pro")).toMatchObject({ ok: true, quando: "pagamento_pendente", urlPagamento: "https://pay.example/adjustment" });
-    expect(expirarSessao).toHaveBeenCalledWith("pay-1");
-    expect(iniciarAjusteProporcional).toHaveBeenCalledOnce();
+  it("⭐ Repeating an upgrade after its calculated period expires replaces the old charge using the current calculation", async () => {
+    m.linha = { ...WITH_ADJUSTMENT, troca_reserva_ate: "2026-10-01T00:00:00Z" };
+    expect(await switchLocal("pro")).toMatchObject({ ok: true, quando: "pagamento_pendente", urlPagamento: "https://pay.example/adjustment" });
+    expect(expireSession).toHaveBeenCalledWith("pay-1");
+    expect(startAdjustmentProportional).toHaveBeenCalledOnce();
   });
 
-  it("solicitação repetida do mesmo upgrade devolve o link pendente sem duplicar cobrança", async () => {
-    m.linha = { ...PAGANDO, troca_id: "troca-1", plano_troca_pendente_id: "pro", troca_status: "aguardando_pagamento", troca_pagamento_ref: "pay-1", troca_pagamento_url: "https://pay.example/existing" };
-    expect(await trocar("pro")).toMatchObject({ ok: true, changed: false, quando: "pagamento_pendente", urlPagamento: "https://pay.example/existing" });
-    expect(lerPagamentoProporcional).toHaveBeenCalledWith("pay-1");
-    expect(iniciarAjusteProporcional).not.toHaveBeenCalled();
-    expect(escritas()).toEqual([]);
+  it("Repeating the same upgrade request returns the pending link without duplicate billing", async () => {
+    m.linha = { ...PAYING, troca_id: "troca-1", plano_troca_pendente_id: "pro", troca_status: "aguardando_pagamento", troca_pagamento_ref: "pay-1", troca_pagamento_url: "https://pay.example/existing" };
+    expect(await switchLocal("pro")).toMatchObject({ ok: true, changed: false, quando: "pagamento_pendente", urlPagamento: "https://pay.example/existing" });
+    expect(readPaymentProportional).toHaveBeenCalledWith("pay-1");
+    expect(startAdjustmentProportional).not.toHaveBeenCalled();
+    expect(writes()).toEqual([]);
   });
 
-  it("persiste a cobrança proporcional antes de devolver o link", async () => {
-    m.linha = { ...PAGANDO, provedor_cliente_id: "cus_1", periodo_pago_desde: "2026-10-01T00:00:00Z" };
-    expect(await trocar("pro")).toMatchObject({ ok: true, quando: "pagamento_pendente", urlPagamento: "https://pay.example/adjustment" });
-    expect(iniciarAjusteProporcional).toHaveBeenCalledOnce();
-    const salvar = escritas().find((c) => (argumentos(c, "update")?.[0] as Record<string, unknown>).troca_status === "aguardando_pagamento");
-    expect(salvar).toBeDefined();
-    expect(filtros(salvar!)).toContainEqual(["eq", "troca_id", expect.any(String)]);
-    expect(filtros(salvar!)).toContainEqual(["eq", "troca_status", "criando"]);
-    // O prazo da cobrança é o fim do período em que a conta foi feita.
-    expect(argumentos(salvar!, "update")?.[0]).toMatchObject({ troca_reserva_ate: "2026-11-01T00:00:00Z" });
-    expect(expirarSessao).not.toHaveBeenCalled();
+  it("Persists proration charge before returning the link", async () => {
+    m.linha = { ...PAYING, provedor_cliente_id: "cus_1", periodo_pago_desde: "2026-10-01T00:00:00Z" };
+    expect(await switchLocal("pro")).toMatchObject({ ok: true, quando: "pagamento_pendente", urlPagamento: "https://pay.example/adjustment" });
+    expect(startAdjustmentProportional).toHaveBeenCalledOnce();
+    const save = writes().find((c) => (argumentos(c, "update")?.[0] as Record<string, unknown>).troca_status === "aguardando_pagamento");
+    expect(save).toBeDefined();
+    expect(filtros(save!)).toContainEqual(["eq", "troca_id", expect.any(String)]);
+    expect(filtros(save!)).toContainEqual(["eq", "troca_status", "criando"]);
+    expect(argumentos(save!, "update")?.[0]).toMatchObject({ troca_reserva_ate: "2026-11-01T00:00:00Z" });
+    expect(expireSession).not.toHaveBeenCalled();
   });
 
-  it("se não registrar o pagamento criado, não devolve link e tenta invalidar a cobrança", async () => {
-    m.linha = { ...PAGANDO, provedor_cliente_id: "cus_1", periodo_pago_desde: "2026-10-01T00:00:00Z" };
+  it("If a created payment cannot be recorded, returns no link and attempts charge invalidation", async () => {
+    m.linha = { ...PAYING, provedor_cliente_id: "cus_1", periodo_pago_desde: "2026-10-01T00:00:00Z" };
     m.falharAoRegistrarPagamento = true;
-    expect(await trocar("pro")).toMatchObject({ ok: false, status: 500, code: "pagamento_nao_registrado" });
-    expect(expirarSessao).toHaveBeenCalledWith("pay_adjustment_1");
+    expect(await switchLocal("pro")).toMatchObject({ ok: false, status: 500, code: "pagamento_nao_registrado" });
+    expect(expireSession).toHaveBeenCalledWith("pay_adjustment_1");
   });
 
-  it.each(["em_atraso", "cancelada"])("estado %s: 409 pagamento_pendente, e o provedor nem é chamado", async (estado) => {
-    m.linha = { ...PAGANDO, estado };
-    expect(await trocar("pro")).toMatchObject({ ok: false, status: 409, code: "pagamento_pendente" });
-    expect(trocarNoProvedor).not.toHaveBeenCalled();
+  it.each(["em_atraso", "cancelada"])("State %s: 409 pagamento_pendente without calling the provider", async (state) => {
+    m.linha = { ...PAYING, estado: state };
+    expect(await switchLocal("pro")).toMatchObject({ ok: false, status: 409, code: "pagamento_pendente" });
+    expect(switchInProvider).not.toHaveBeenCalled();
   });
 
-  it("uso acima do plano novo: 409 plan_limit_reached com o que remover, antes do provedor", async () => {
+  it("Usage beyond the new plan returns 409 plan_limit_reached with required removals before provider access", async () => {
     m.assentos = 3;
-    expect(await trocar("mini")).toMatchObject({ ok: false, code: "plan_limit_reached", details: { excedente: { assentos: 2 } } });
-    expect(trocarNoProvedor).not.toHaveBeenCalled();
+    expect(await switchLocal("mini")).toMatchObject({ ok: false, code: "plan_limit_reached", details: { excedente: { assentos: 2 } } });
+    expect(switchInProvider).not.toHaveBeenCalled();
   });
 
-  it("⭐ provedor fora do ar: 503 provedor_indisponivel e nada gravado", async () => {
-    m.linha = { ...PAGANDO };
-    trocarNoProvedor.mockRejectedValue(new ErroDoProvedor(503, "api_error", true));
-    expect(await trocar("mini")).toMatchObject({ ok: false, status: 503, code: "provedor_indisponivel" });
-    expect(escritas()).toEqual([]);
+  it("⭐ Provider outage returns 503 provedor_indisponivel without saving", async () => {
+    m.linha = { ...PAYING };
+    switchInProvider.mockRejectedValue(new ErroDoProvedor(503, "api_error", true));
+    expect(await switchLocal("mini")).toMatchObject({ ok: false, status: 503, code: "provedor_indisponivel" });
+    expect(writes()).toEqual([]);
   });
 
-  it("⭐ o provedor recusa por período corrente pendente (Asaas): 409 com o código da spec, e nada gravado", async () => {
-    m.linha = { ...PAGANDO };
-    trocarNoProvedor.mockRejectedValue(new ErroDoProvedor(null, "pagamento_do_periodo_pendente", false));
-    expect(await trocar("mini")).toMatchObject({
-      ok: false, status: 409, code: "pagamento_do_periodo_pendente", message: FRASE_DO_PERIODO_PENDENTE,
+  it("⭐ Asaas refusal for a pending current period returns the specified 409 code without saving", async () => {
+    m.linha = { ...PAYING };
+    switchInProvider.mockRejectedValue(new ErroDoProvedor(null, "pagamento_do_periodo_pendente", false));
+    expect(await switchLocal("mini")).toMatchObject({
+      ok: false, status: 409, code: "pagamento_do_periodo_pendente", message: PHRASE_OF_PERIOD_PENDING,
     });
-    expect(escritas()).toEqual([]);
+    expect(writes()).toEqual([]);
   });
 
-  it("outro intervalo: 422 plano_invalido", async () => {
-    expect(await trocar("anual")).toMatchObject({ ok: false, status: 422, code: "plano_invalido" });
+  it("Another interval returns 422 plano_invalido", async () => {
+    expect(await switchLocal("anual")).toMatchObject({ ok: false, status: 422, code: "plano_invalido" });
   });
 
-  it("⭐ outra moeda (migration 9332): 422 plano_invalido, nem a empresa nem o dono trocam", async () => {
-    expect(await trocar("dolar")).toMatchObject({ ok: false, status: 422, code: "plano_invalido", message: "Choose a plan in the same currency as the current subscription." });
-    expect(await trocar("dolar", "dono")).toMatchObject({ ok: false, status: 422, code: "plano_invalido" });
-    expect(escritas()).toEqual([]);
+  it("⭐ Another currency (migration 9332) returns 422 plano_invalido for both company and owner", async () => {
+    expect(await switchLocal("dolar")).toMatchObject({ ok: false, status: 422, code: "plano_invalido", message: "Choose a plan in the same currency as the current subscription." });
+    expect(await switchLocal("dolar", "dono")).toMatchObject({ ok: false, status: 422, code: "plano_invalido" });
+    expect(writes()).toEqual([]);
   });
 
-  it("⭐ plano negociado (não oferecido): a EMPRESA não o escolhe; o DONO o atribui", async () => {
-    expect(await trocar("negociado")).toMatchObject({ ok: false, status: 422, code: "plano_invalido" });
-    expect(await trocar("negociado", "dono")).toMatchObject({ ok: true, quando: "imediato", planoId: "negociado" });
+  it("⭐ A negotiated unoffered plan cannot be selected by the COMPANY but can be assigned by the OWNER", async () => {
+    expect(await switchLocal("negociado")).toMatchObject({ ok: false, status: 422, code: "plano_invalido" });
+    expect(await switchLocal("negociado", "dono")).toMatchObject({ ok: true, quando: "imediato", planoId: "negociado" });
   });
-  // O link (ou a reserva dele) gravado entre a leitura e a escrita faz a troca perder:
-  // o compare-and-set confere o prazo do link como foi LIDO.
-  it("⭐ teste grátis: o compare-and-set confere o link como foi lido", async () => {
-    await trocar("pro");
-    expect(filtros(escritas()[0]!)).toContainEqual(["is", "checkout_expira_em", null]);
-    m.linha = { ...EM_TESTE, provedor: "stripe", checkout_url: "https://checkout.stripe.com/c/pay/cs_x", checkout_expira_em: "2026-10-01T00:00:00Z" };
-    await trocar("pro");
-    expect(filtros(escritas()[1]!)).toContainEqual(["eq", "checkout_expira_em", "2026-10-01T00:00:00Z"]);
+  it("⭐ Free-trial compare-and-set checks the link as read", async () => {
+    await switchLocal("pro");
+    expect(filtros(writes()[0]!)).toContainEqual(["is", "checkout_expira_em", null]);
+    m.linha = { ...IN_TEST, provedor: "stripe", checkout_url: "https://checkout.stripe.com/c/pay/cs_x", checkout_expira_em: "2026-10-01T00:00:00Z" };
+    await switchLocal("pro");
+    expect(filtros(writes()[1]!)).toContainEqual(["eq", "checkout_expira_em", "2026-10-01T00:00:00Z"]);
   });
 
-  it("⭐ CAS perdido depois de o provedor aceitar: 409 e o preço volta ao que o banco registra", async () => {
-    m.linha = { ...PAGANDO };
+  it("⭐ Losing CAS after provider acceptance returns 409 and restores the database-recorded price", async () => {
+    m.linha = { ...PAYING };
     m.casPerdido = true;
-    // outra troca venceu a corrida: a releitura mostra pro agendado
-    trocarNoProvedor.mockImplementationOnce(async () => { m.linha = { ...PAGANDO, plano_agendado_id: "pro" }; });
-    expect(await trocar("mini")).toMatchObject({ ok: false, status: 409, code: "state_conflict" });
-    expect(trocarNoProvedor).toHaveBeenCalledTimes(2);
-    expect(trocarNoProvedor.mock.calls[1]![0].plano.id).toBe("pro");
-    expect(filtros(escritas()[0]!)).toContainEqual(["is", "plano_agendado_id", null]);
+    switchInProvider.mockImplementationOnce(async () => { m.linha = { ...PAYING, plano_agendado_id: "pro" }; });
+    expect(await switchLocal("mini")).toMatchObject({ ok: false, status: 409, code: "state_conflict" });
+    expect(switchInProvider).toHaveBeenCalledTimes(2);
+    expect(switchInProvider.mock.calls[1]![0].plano.id).toBe("pro");
+    expect(filtros(writes()[0]!)).toContainEqual(["is", "plano_agendado_id", null]);
   });
 
-  it("CAS perdido e o desfazer também falha: a divergência é dita", async () => {
-    m.linha = { ...PAGANDO };
+  it("Lost CAS followed by failed rollback reports the divergence", async () => {
+    m.linha = { ...PAYING };
     m.casPerdido = true;
-    trocarNoProvedor.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
-    const r = await trocar("mini");
+    switchInProvider.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
+    const r = await switchLocal("mini");
     expect(r).toMatchObject({ ok: false, status: 409 });
     expect((r as { message: string }).message).toContain("The price at the payment provider may differ from the recorded plan; check with whoever administers the system.");
   });
 
-  it("provedor transitório: não afirma 'Nada mudou'", async () => {
-    m.linha = { ...PAGANDO };
-    trocarNoProvedor.mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
-    const r = await trocar("mini");
+  it("A transient provider outcome does not claim nothing changed", async () => {
+    m.linha = { ...PAYING };
+    switchInProvider.mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
+    const r = await switchLocal("mini");
     expect(r).toMatchObject({ ok: false, status: 503 });
     expect((r as { message: string }).message).not.toContain("Nothing changed");
   });
@@ -275,85 +268,85 @@ describe("trocarPlanoDaOrg", () => {
   it.each([
     ["plano atual arquivado", { arquivado_em: "2026-01-01T00:00:00Z" }],
     ["plano atual negociado", { oferecido_ao_cliente: false }],
-  ])("⭐ desfazer o agendamento não é recusado por %s", async (_n, extra) => {
-    PLANOS.push(plano("atualx", extra));
+  ])("⭐ Undoing scheduling is not rejected by %s", async (_n, extra) => {
+    PLANS.push(plan("atualx", extra));
     try {
-      m.linha = { ...PAGANDO, plano_id: "atualx", plano_agendado_id: "pro" };
-      expect(await trocar("atualx")).toMatchObject({ ok: true, quando: "agendado", planoAgendadoId: null });
-    } finally { PLANOS.pop(); }
+      m.linha = { ...PAYING, plano_id: "atualx", plano_agendado_id: "pro" };
+      expect(await switchLocal("atualx")).toMatchObject({ ok: true, quando: "agendado", planoAgendadoId: null });
+    } finally { PLANS.pop(); }
   });
 
-  it("⭐ teste grátis com link de pagamento em aberto: a troca é recusada com 409 checkout_em_aberto e nada muda", async () => {
-    m.linha = { ...EM_TESTE, provedor: "stripe", checkout_url: "https://pagar.exemplo/s1", checkout_expira_em: "2026-10-10T13:00:00Z" };
-    expect(await trocar("pro")).toMatchObject({ ok: false, status: 409, code: "checkout_em_aberto" });
-    expect(escritas()).toEqual([]);
-    expect(trocarNoProvedor).not.toHaveBeenCalled();
+  it("⭐ Free trial with an open payment link rejects the switch with 409 checkout_em_aberto and changes nothing", async () => {
+    m.linha = { ...IN_TEST, provedor: "stripe", checkout_url: "https://pagar.exemplo/s1", checkout_expira_em: "2026-10-10T13:00:00Z" };
+    expect(await switchLocal("pro")).toMatchObject({ ok: false, status: 409, code: "checkout_em_aberto" });
+    expect(writes()).toEqual([]);
+    expect(switchInProvider).not.toHaveBeenCalled();
   });
 
-  it("⭐ #2609 link em aberto com a sessão guardada: a troca expira a sessão no provedor, conclui e limpa o link", async () => {
+  it("⭐ #2609 An open link with a stored session expires remotely, completes the switch and clears the link", async () => {
     m.linha = {
-      ...EM_TESTE, provedor: "stripe",
+      ...IN_TEST, provedor: "stripe",
       checkout_url: "https://pagar.exemplo/s1", checkout_expira_em: "2026-10-10T13:00:00Z", checkout_sessao_id: "cs_aberta_1",
     };
-    expect(await trocar("pro")).toMatchObject({ ok: true, changed: true, quando: "imediato", planoId: "pro" });
-    expect(expirarSessao).toHaveBeenCalledOnce();
-    expect(expirarSessao).toHaveBeenCalledWith("cs_aberta_1");
-    expect(trocarNoProvedor).not.toHaveBeenCalled();
-    expect(argumentos(escritas()[0]!, "update")?.[0]).toMatchObject({
+    expect(await switchLocal("pro")).toMatchObject({ ok: true, changed: true, quando: "imediato", planoId: "pro" });
+    expect(expireSession).toHaveBeenCalledOnce();
+    expect(expireSession).toHaveBeenCalledWith("cs_aberta_1");
+    expect(switchInProvider).not.toHaveBeenCalled();
+    expect(argumentos(writes()[0]!, "update")?.[0]).toMatchObject({
       plano_id: "pro", checkout_url: null, checkout_expira_em: null, checkout_sessao_id: null,
     });
   });
 
-  it("#2609 o provedor não confirmou a expiração: 503 e nada muda — o link antigo continua valendo", async () => {
+  it("#2609 Unconfirmed provider expiration returns 503 without changes because the old link remains valid", async () => {
     m.linha = {
-      ...EM_TESTE, provedor: "stripe",
+      ...IN_TEST, provedor: "stripe",
       checkout_url: "https://pagar.exemplo/s1", checkout_expira_em: "2026-10-10T13:00:00Z", checkout_sessao_id: "cs_aberta_1",
     };
-    expirarSessao.mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
-    expect(await trocar("pro")).toMatchObject({ ok: false, status: 503, code: "provedor_indisponivel" });
-    expect(escritas()).toEqual([]);
+    expireSession.mockRejectedValueOnce(new ErroDoProvedor(503, "api_error", true));
+    expect(await switchLocal("pro")).toMatchObject({ ok: false, status: 503, code: "provedor_indisponivel" });
+    expect(writes()).toEqual([]);
   });
 
-  it("#2609 o provedor recusou expirar (sessão já paga): a mesma recusa de sempre, e nada muda", async () => {
+  it("#2609 Provider expiration refusal for an already paid session preserves the usual rejection without changes", async () => {
     m.linha = {
-      ...EM_TESTE, provedor: "stripe",
+      ...IN_TEST, provedor: "stripe",
       checkout_url: "https://pagar.exemplo/s1", checkout_expira_em: "2026-10-10T13:00:00Z", checkout_sessao_id: "cs_paga_1",
     };
-    expirarSessao.mockRejectedValueOnce(new ErroDoProvedor(400, "invalid_request_error", false));
-    expect(await trocar("pro")).toMatchObject({ ok: false, status: 409, code: "checkout_em_aberto" });
-    expect(escritas()).toEqual([]);
-    expect(trocarNoProvedor).not.toHaveBeenCalled();
+    expireSession.mockRejectedValueOnce(new ErroDoProvedor(400, "invalid_request_error", false));
+    expect(await switchLocal("pro")).toMatchObject({ ok: false, status: 409, code: "checkout_em_aberto" });
+    expect(writes()).toEqual([]);
+    expect(switchInProvider).not.toHaveBeenCalled();
   });
 
-  it("teste grátis com link de pagamento já expirado: a troca vale na hora e o link sai junto", async () => {
-    m.linha = { ...EM_TESTE, provedor: "stripe", checkout_url: "https://pagar.exemplo/s1", checkout_expira_em: "2026-10-10T11:00:00Z" };
-    expect(await trocar("pro")).toMatchObject({ ok: true, quando: "imediato", planoId: "pro" });
-    expect(argumentos(escritas()[0]!, "update")?.[0]).toMatchObject({ plano_id: "pro", checkout_url: null, checkout_expira_em: null });
+  it("Free trial with an expired payment link switches immediately and removes the link", async () => {
+    m.linha = { ...IN_TEST, provedor: "stripe", checkout_url: "https://pagar.exemplo/s1", checkout_expira_em: "2026-10-10T11:00:00Z" };
+    expect(await switchLocal("pro")).toMatchObject({ ok: true, quando: "imediato", planoId: "pro" });
+    expect(argumentos(writes()[0]!, "update")?.[0]).toMatchObject({ plano_id: "pro", checkout_url: null, checkout_expira_em: null });
   });
 
-  it("desfazer o agendamento com uso acima do plano atual não dá 409 plan_limit_reached", async () => {
-    m.linha = { ...PAGANDO, plano_id: "mini", plano_agendado_id: "pro" };
+  it("Undoing scheduling with usage exceeding the current plan does not return 409 plan_limit_reached", async () => {
+    m.linha = { ...PAYING, plano_id: "mini", plano_agendado_id: "pro" };
     m.assentos = 3;
-    expect(await trocar("mini")).toMatchObject({ ok: true, planoAgendadoId: null });
+    expect(await switchLocal("mini")).toMatchObject({ ok: true, planoAgendadoId: null });
   });
 });
 
-const FRASE_DO_PERIODO_PENDENTE =
+const PHRASE_OF_PERIOD_PENDING =
   'The current monthly fee hasn\'t been paid yet. Pay in "Pay now" and change plans after the payment is confirmed (Pix: minutes; bank slip: up to 1 business day).';
 
-describe("troca no teste grátis com a assinatura já criada no provedor (Asaas, PR 3b)", () => {
-  const FATURA = "https://sandbox.asaas.com/i/pay_1";
+describe("Free-trial change with an existing Asaas subscription (PR 3b)", () => {
+  const INVOICE = "https://sandbox.asaas.com/i/pay_1";
 
-  it("⭐ o provedor leva o preço novo à fatura aberta, e o link dela FICA (o próximo Assinar devolve a mesma fatura)", async () => {
-    m.linha = { ...EM_TESTE, provedor: "asaas", provedor_assinatura_id: "sub_asaas_1", checkout_url: FATURA };
-    expect(await trocar("pro")).toMatchObject({ ok: true, quando: "imediato", planoId: "pro" });
-    expect(trocarNoProvedor).toHaveBeenCalledWith({ assinaturaRef: "sub_asaas_1", plano: { id: "pro", nome: "pro", precoCents: 9990, moeda: "BRL", intervalo: "mes" } });
-    expect(Object.keys(argumentos(escritas()[0]!, "update")?.[0] as object).sort()).toEqual(["plano_agendado_id", "plano_id", "updated_at"]);
+  it("⭐ Provider updates the open invoice price and PRESERVES its link; the next subscribe action returns that invoice", async () => {
+    m.linha = { ...IN_TEST, provedor: "asaas", provedor_assinatura_id: "sub_asaas_1", checkout_url: INVOICE };
+    expect(await switchLocal("pro")).toMatchObject({ ok: true, quando: "imediato", planoId: "pro" });
+    expect(switchInProvider).toHaveBeenCalledWith({ assinaturaRef: "sub_asaas_1", plano: { id: "pro", nome: "pro", precoCents: 9990, moeda: "BRL", intervalo: "mes" } });
+    expect(Object.keys(argumentos(writes()[0]!, "update")?.[0] as object).sort()).toEqual(["plano_agendado_id", "plano_id", "updated_at"]);
   });
 
-  it("controle: sem assinatura no provedor, o link pendente saiu com o preço antigo e é limpo, como no PR 3a", async () => {
-    m.linha = { ...EM_TESTE, checkout_url: "https://checkout.stripe.com/c/pay/cs_1" };
-    await trocar("pro");
-    expect(argumentos(escritas()[0]!, "update")?.[0]).toMatchObject({ checkout_url: null, checkout_expira_em: null });
+  it("Control: without a provider subscription, clears the pending old-price link as in PR 3a", async () => {
+    m.linha = { ...IN_TEST, checkout_url: "https://checkout.stripe.com/c/pay/cs_1" };
+    await switchLocal("pro");
+    expect(argumentos(writes()[0]!, "update")?.[0]).toMatchObject({ checkout_url: null, checkout_expira_em: null });
   });
 });

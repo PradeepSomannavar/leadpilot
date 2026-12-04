@@ -1,4 +1,4 @@
-/** Capacidades de HONORÁRIOS — módulo opcional de advocacia (ADR-0002). */
+
 import { declararTools } from "./tipos";
 
 export const TOOLS_HONORARIOS = declararTools([
@@ -11,7 +11,7 @@ export const TOOLS_HONORARIOS = declararTools([
     oQueToca: "Fee contract",
     risco: "seguro",
     // Só `atender`, nunca `vender` (o pacote padrão do onboarding — CLAUDE.md /
-    // `pacote-reserva-vaga-da-critica.test.ts`):
+
     pacotes: ["atender"],
     modulo: "honorarios",
   },

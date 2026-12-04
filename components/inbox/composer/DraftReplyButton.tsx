@@ -11,14 +11,11 @@ interface Props {
   disabled?: boolean;
 }
 
-/** Onda 5.1: botão "Sugerir resposta" — gera rascunho via agente publicado, sem enviar. */
 export function DraftReplyButton({ conversationId, onDraft, disabled }: Props) {
   const t = useT();
   const mutation = useDraftReply();
 
   return (
-    // #3268: a dica do TERCEIRO ícone da linha de ações — o "+" e o emoji já a
-    // têm (AttachMenu/EmojiButton).
     <TooltipProvider delayDuration={200}>
       <Tooltip>
         <TooltipTrigger asChild>

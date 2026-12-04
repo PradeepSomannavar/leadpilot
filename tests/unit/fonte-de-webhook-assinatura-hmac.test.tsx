@@ -10,24 +10,24 @@ const patch = vi.hoisted(() => vi.fn());
 const get = vi.hoisted(() => vi.fn());
 const toastSuccess = vi.hoisted(() => vi.fn());
 const toastError = vi.hoisted(() => vi.fn());
-const permissao = vi.hoisted(() => vi.fn((_chave: string) => true));
-const copiado = vi.hoisted(() => vi.fn());
+const permission = vi.hoisted(() => vi.fn((key: string) => true));
+const copied = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/api/client", () => ({
   apiClient: { patch, get, post: vi.fn(), delete: vi.fn() },
 }));
 vi.mock("sonner", () => ({ toast: { success: toastSuccess, error: toastError } }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  usePermission: (chave: string) => permissao(chave),
+  usePermission: (keyLocal: string) => permission(keyLocal),
 }));
 vi.mock("@/lib/clipboard", () => ({
-  copyToClipboard: (texto: string) => {
-    copiado(texto);
+  copyToClipboard: (text: string) => {
+    copied(text);
     return Promise.resolve(true);
   },
 }));
 
-const FONTE: WebhookSourceRow = {
+const SOURCE: WebhookSourceRow = {
   id: "src-1",
   organization_id: "org-1",
   name: "Landing page",
@@ -53,18 +53,18 @@ const FONTE: WebhookSourceRow = {
   last_change_at: null,
 };
 
-function renderPainel(fonte: Partial<WebhookSourceRow> = {}) {
+function renderPanel(source: Partial<WebhookSourceRow> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <SourceDetail source={{ ...FONTE, ...fonte }} open onOpenChange={() => {}} />
+      <SourceDetail source={{ ...SOURCE, ...source }} open onOpenChange={() => {}} />
     </QueryClientProvider>,
   );
 }
 
-function segredoEnviado(): string {
-  const corpo = patch.mock.calls[0]?.[1] as { secret?: string } | undefined;
-  return corpo?.secret ?? "";
+function secretSent(): string {
+  const body = patch.mock.calls[0]?.[1] as { secret?: string } | undefined;
+  return body?.secret ?? "";
 }
 
 beforeEach(() => {
@@ -73,88 +73,88 @@ beforeEach(() => {
   get.mockResolvedValue({ data: [] });
   toastSuccess.mockReset();
   toastError.mockReset();
-  copiado.mockReset();
-  permissao.mockReset();
-  permissao.mockImplementation((chave) => chave === "webhooks.manage");
+  copied.mockReset();
+  permission.mockReset();
+  permission.mockImplementation((keyLocal) => keyLocal === "webhooks.manage");
 });
 
-describe("fonte de webhook — assinatura (HMAC)", () => {
-  it("sem assinatura: badge Desligada e só o botão de gerar", () => {
-    renderPainel({ has_secret: false });
+describe("webhook source — subscription (HMAC)", () => {
+  it("no signature: badge Off and just the generate button", () => {
+    renderPanel({ has_secret: false });
 
     expect(screen.getByText("Off")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Generate secret" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Change secret" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remove secret" })).toBeNull();
-    // A chave exata, não "algum gate".
-    expect(permissao).toHaveBeenCalledWith("webhooks.manage");
+
+    expect(permission).toHaveBeenCalledWith("webhooks.manage");
   });
 
-  it("⭐ gerar manda 64 hex no PATCH, mostra o valor uma vez e liga o badge", async () => {
-    patch.mockResolvedValue({ data: { ...FONTE, has_secret: true } });
+  it("⭐ generate sends 64 hex in PATCH, shows the value once and turns on the badge", async () => {
+    patch.mockResolvedValue({ data: { ...SOURCE, has_secret: true } });
     const user = userEvent.setup();
-    renderPainel({ has_secret: false });
+    renderPanel({ has_secret: false });
 
     await user.click(screen.getByRole("button", { name: "Generate secret" }));
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
 
     expect(patch.mock.calls[0]?.[0]).toBe("/api/v1/webhook-sources/src-1");
-    // 32 bytes em hex. O tamanho importa: o schema da rota recusa < 16.
-    expect(segredoEnviado()).toMatch(/^[0-9a-f]{64}$/);
 
-    // O valor aparece na tela, com o aviso de que não volta.
-    expect(await screen.findByText(segredoEnviado())).toBeTruthy();
+    expect(secretSent()).toMatch(/^[0-9a-f]{64}$/);
+
+
+    expect(await screen.findByText(secretSent())).toBeTruthy();
     expect(screen.getByText("Save it now. It won't be shown again.")).toBeTruthy();
-    // E o badge segue a RESPOSTA do servidor, não um palpite otimista.
+
     await waitFor(() => expect(screen.getByText("On")).toBeTruthy());
   });
 
-  it("⭐ o valor não vai para o toast — toast sobrevive à troca de tela", async () => {
-    patch.mockResolvedValue({ data: { ...FONTE, has_secret: true } });
+  it("⭐ the value does not go to toast — toast survives the screen change", async () => {
+    patch.mockResolvedValue({ data: { ...SOURCE, has_secret: true } });
     const user = userEvent.setup();
-    renderPainel({ has_secret: false });
+    renderPanel({ has_secret: false });
 
     await user.click(screen.getByRole("button", { name: "Generate secret" }));
     await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
 
-    const valor = segredoEnviado();
-    for (const [texto] of toastSuccess.mock.calls) {
-      expect(String(texto)).not.toContain(valor);
+    const value = secretSent();
+    for (const [text] of toastSuccess.mock.calls) {
+      expect(String(text)).not.toContain(value);
     }
     expect(toastSuccess).toHaveBeenCalledWith("Signature turned on.");
   });
 
-  it("copiar leva o valor para a área de transferência, e só ele", async () => {
-    patch.mockResolvedValue({ data: { ...FONTE, has_secret: true } });
+  it("copy takes the value to the clipboard, and only it", async () => {
+    patch.mockResolvedValue({ data: { ...SOURCE, has_secret: true } });
     const user = userEvent.setup();
-    renderPainel({ has_secret: false });
+    renderPanel({ has_secret: false });
 
     await user.click(screen.getByRole("button", { name: "Generate secret" }));
-    // Pelo `screen`, e não pelo `container` do render: o Sheet do Radix vai
-    // para um portal no <body>, fora da árvore que o render devolve.
-    const codigo = await screen.findByText(segredoEnviado());
 
-    // O botão de copiar da seção da assinatura: o irmão do <code> do segredo.
-    await user.click(codigo.parentElement!.querySelector("button")!);
 
-    await waitFor(() => expect(copiado).toHaveBeenCalledWith(segredoEnviado()));
+    const code = await screen.findByText(secretSent());
+
+
+    await user.click(code.parentElement!.querySelector("button")!);
+
+    await waitFor(() => expect(copied).toHaveBeenCalledWith(secretSent()));
   });
 
-  it("os botões de copiar têm nomes acessíveis", async () => {
-    patch.mockResolvedValue({ data: { ...FONTE, has_secret: true } });
+  it("copy buttons have accessible names", async () => {
+    patch.mockResolvedValue({ data: { ...SOURCE, has_secret: true } });
     const user = userEvent.setup();
-    renderPainel({ has_secret: false });
+    renderPanel({ has_secret: false });
 
     expect(screen.getByRole("button", { name: "Copy address" })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Generate secret" }));
-    await screen.findByText(segredoEnviado());
+    await screen.findByText(secretSent());
 
     expect(screen.getByRole("button", { name: "Copy secret" })).toBeTruthy();
   });
 
-  it("⭐ com assinatura ligada, a tela abre sem valor nenhum", () => {
-    renderPainel({ has_secret: true });
+  it("⭐ with subscription turned on, the screen opens without any value", () => {
+    renderPanel({ has_secret: true });
 
     expect(screen.getByText("On")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Change secret" })).toBeTruthy();
@@ -164,27 +164,27 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
     expect(document.body.textContent).toContain("Signature (HMAC)");
   });
 
-  it("⭐ com assinatura ligada, o teste sem assinatura não é oferecido", () => {
-    renderPainel({ has_secret: true });
+  it("⭐ with subscription turned on, trial without subscription is not offered", () => {
+    renderPanel({ has_secret: true });
 
-    const botao = screen.getByRole("button", { name: "Send test lead" });
-    expect((botao as HTMLButtonElement).disabled).toBe(true);
+    const button = screen.getByRole("button", { name: "Send test lead" });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(
       screen.getByText("With the signature on, test from the system that sends the data."),
     ).toBeTruthy();
   });
 
-  it("CONTROLE: sem assinatura, o teste continua clicável", () => {
-    renderPainel({ has_secret: false });
+  it("CONTROL: without subscription, the test remains clickable", () => {
+    renderPanel({ has_secret: false });
 
-    const botao = screen.getByRole("button", { name: "Send test lead" });
-    expect((botao as HTMLButtonElement).disabled).toBe(false);
+    const button = screen.getByRole("button", { name: "Send test lead" });
+    expect((button as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("trocar avisa que as integrações param, e só então gera outro", async () => {
-    patch.mockResolvedValue({ data: { ...FONTE, has_secret: true } });
+  it("switching warns that the integrations stop, and only then generates another", async () => {
+    patch.mockResolvedValue({ data: { ...SOURCE, has_secret: true } });
     const user = userEvent.setup();
-    renderPainel({ has_secret: true });
+    renderPanel({ has_secret: true });
 
     await user.click(screen.getByRole("button", { name: "Change secret" }));
     expect(
@@ -196,13 +196,13 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
 
     await user.click(screen.getByRole("button", { name: "Switch" }));
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
-    expect(segredoEnviado()).toMatch(/^[0-9a-f]{64}$/);
+    expect(secretSent()).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("remover manda secret nulo e apaga o valor da tela", async () => {
-    patch.mockResolvedValue({ data: { ...FONTE, has_secret: false } });
+  it("remove sends null secret and erases the value from the screen", async () => {
+    patch.mockResolvedValue({ data: { ...SOURCE, has_secret: false } });
     const user = userEvent.setup();
-    renderPainel({ has_secret: true });
+    renderPanel({ has_secret: true });
 
     await user.click(screen.getByRole("button", { name: "Remove secret" }));
     await user.click(await screen.findByRole("button", { name: "Remove" }));
@@ -212,10 +212,10 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
     await waitFor(() => expect(screen.getByText("Off")).toBeTruthy());
   });
 
-  it("⭐ PATCH que falha não mente: a tela continua no estado de antes", async () => {
+  it("⭐ PATCH that fails doesn't lie: the screen remains in the same state as before", async () => {
     patch.mockRejectedValue(new Error("encryption_unavailable"));
     const user = userEvent.setup();
-    renderPainel({ has_secret: false });
+    renderPanel({ has_secret: false });
 
     await user.click(screen.getByRole("button", { name: "Generate secret" }));
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
@@ -224,27 +224,27 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
     expect(screen.queryByText("Save it now. It won't be shown again.")).toBeNull();
     expect(document.body.textContent ?? "").not.toMatch(/[0-9a-f]{64}/);
     expect(toastSuccess).not.toHaveBeenCalled();
-    // O botão continua oferecido: a falha é do servidor, e tentar de novo é a
-    // ação certa depois de ligar a chave de cifra.
+
+
     expect(screen.getByRole("button", { name: "Generate secret" })).toBeTruthy();
   });
 
-  it("o snippet de curl ensina a assinatura quando ela está ligada", () => {
-    // A seção "Para desenvolvedores" existe para ensinar a integrar. Um exemplo
-    // sem o cabeçalho, numa fonte que exige assinatura, ensina a levar 401.
-    const { unmount } = renderPainel({ has_secret: true });
+  it("curl snippet teaches signature when it is on", () => {
+
+
+    const { unmount } = renderPanel({ has_secret: true });
     expect(document.body.textContent).toContain("x-deskcomm-signature");
     unmount();
 
-    renderPainel({ has_secret: false });
+    renderPanel({ has_secret: false });
     expect(document.body.textContent).not.toContain("x-deskcomm-signature:");
   });
 
-  it("⭐ quem não gere webhooks não vê botão de assinatura nenhum", () => {
-    permissao.mockImplementation(() => false);
-    renderPainel({ has_secret: true });
+  it("⭐ those who don't generate webhooks won't see any subscription buttons", () => {
+    permission.mockImplementation(() => false);
+    renderPanel({ has_secret: true });
 
-    // O estado continua legível — esconder o botão não é esconder o fato.
+
     expect(screen.getByText("On")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Change secret" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remove secret" })).toBeNull();
@@ -253,24 +253,24 @@ describe("fonte de webhook — assinatura (HMAC)", () => {
 });
 
 
-describe("autorização de IA por fonte de formulário", () => {
-  it("abre desligada e só confirma a mudança depois da resposta persistida", async () => {
-    patch.mockResolvedValue({ data: { ...FONTE, authorize_ai_on_capture: true } });
-    renderPainel({ has_secret: true });
+describe("AI authorization by form source", () => {
+  it("opens when turned off and only confirms the change after the persisted response", async () => {
+    patch.mockResolvedValue({ data: { ...SOURCE, authorize_ai_on_capture: true } });
+    renderPanel({ has_secret: true });
     const control = screen.getByRole("switch", { name: "Authorize AI for leads from this form" });
     expect(control.getAttribute("aria-checked")).toBe("false");
     await userEvent.setup().click(control);
     await waitFor(() => expect(patch).toHaveBeenCalledWith("/api/v1/webhook-sources/src-1", { authorize_ai_on_capture: true }));
     await waitFor(() => expect(control.getAttribute("aria-checked")).toBe("true"));
   });
-  it("respeita permissão de gestão da fonte", () => {
-    permissao.mockReturnValue(false);
-    renderPainel({ has_secret: true });
+  it("respects source management permission", () => {
+    permission.mockReturnValue(false);
+    renderPanel({ has_secret: true });
     expect((screen.getByRole("switch", { name: "Authorize AI for leads from this form" }) as HTMLButtonElement).disabled).toBe(true);
   });
-  it("falha de gravação mantém a opção desligada", async () => {
+  it("write failure keeps the option off", async () => {
     patch.mockRejectedValue(new Error("synthetic failure"));
-    renderPainel({ has_secret: true });
+    renderPanel({ has_secret: true });
     const control = screen.getByRole("switch", { name: "Authorize AI for leads from this form" });
     await userEvent.setup().click(control);
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
@@ -279,7 +279,7 @@ describe("autorização de IA por fonte de formulário", () => {
   });
 });
 
-it("a fonte sem assinatura não permite habilitar autorização de IA", () => {
-  renderPainel({ has_secret: false });
+it("source without signature does not allow enabling AI authorization", () => {
+  renderPanel({ has_secret: false });
   expect((screen.getByRole("switch", { name: "Authorize AI for leads from this form" }) as HTMLButtonElement).disabled).toBe(true);
 });

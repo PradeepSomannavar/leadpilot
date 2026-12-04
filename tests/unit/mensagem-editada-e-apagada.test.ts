@@ -5,30 +5,30 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { parseZernioEdicao } from "@/lib/channels/zernio/webhook";
 import { aplicarEdicaoZernio } from "@/lib/channels/zernio/ingest";
 
-const zEvento = (event: string, extra: Record<string, unknown> = {}) => ({
+const zEvent = (event: string, extra: Record<string, unknown> = {}) => ({
   event,
   message: { platform: "whatsapp", platformMessageId: "wamid.ABC", ...extra },
 });
 
-describe("leitura do evento (Zernio)", () => {
-  it("reconhece edição e traz o corpo novo", () => {
-    const e = parseZernioEdicao(zEvento("message.edited", { content: "preço novo: 300" }));
+describe("event reading (Zernio)", () => {
+  it("recognizes edition and brings the new body", () => {
+    const e = parseZernioEdicao(zEvent("message.edited", { content: "preço novo: 300" }));
     expect(e).toMatchObject({ externalId: "wamid.ABC", tipo: "edited", body: "preço novo: 300" });
   });
 
-  it("reconhece apagamento — que não tem corpo a trazer", () => {
-    const e = parseZernioEdicao(zEvento("message.deleted"));
+  it("recognizes erasure — that there is no body to bring", () => {
+    const e = parseZernioEdicao(zEvent("message.deleted"));
     expect(e).toMatchObject({ externalId: "wamid.ABC", tipo: "deleted" });
   });
 
-  it("mensagem nova NÃO entra por aqui — tem outro caminho", () => {
-    // Misturá-las faria uma edição criar conversa do nada.
-    expect(parseZernioEdicao(zEvento("message.received"))).toBeNull();
+  it("new message DOES NOT enter here — there is another way", () => {
+
+    expect(parseZernioEdicao(zEvent("message.received"))).toBeNull();
     expect(parseZernioEdicao(null)).toBeNull();
   });
 
-  it("edição de outra plataforma é ignorada", () => {
-    // A mesma conta serve Instagram e Facebook; não há linha nossa para corrigir.
+  it("editing from another platform is ignored", () => {
+
     expect(
       parseZernioEdicao({
         event: "message.edited",
@@ -37,25 +37,25 @@ describe("leitura do evento (Zernio)", () => {
     ).toBeNull();
   });
 
-  it("sem id da mensagem não há o que corrigir", () => {
+  it("without message id there is nothing to fix", () => {
     expect(parseZernioEdicao({ event: "message.edited", message: { platform: "whatsapp" } })).toBeNull();
   });
 });
 
 const ops: { tabela: string; op: string; payload?: unknown; filtros: [string, unknown][] }[] = [];
-let afetadas: unknown[] = [{ id: "m1" }];
+let affected: unknown[] = [{ id: "m1" }];
 
-function chain(tabela: string, op: string, payload?: unknown): Record<string, unknown> {
-  const filtros: [string, unknown][] = [];
-  ops.push({ tabela, op, payload, filtros });
+function chain(table: string, op: string, payload?: unknown): Record<string, unknown> {
+  const filters: [string, unknown][] = [];
+  ops.push({ tabela: table, op, payload, filtros: filters });
   const proxy: Record<string, unknown> = new Proxy(
     {},
     {
-      get(_t, prop) {
+      get(tLocal, prop) {
         if (prop === "then")
-          return (ok: (v: unknown) => unknown) => ok({ data: afetadas, error: null });
+          return (ok: (v: unknown) => unknown) => ok({ data: affected, error: null });
         return (...args: unknown[]) => {
-          if (prop === "eq") filtros.push([String(args[0]), args[1]]);
+          if (prop === "eq") filters.push([String(args[0]), args[1]]);
           return proxy;
         };
       },
@@ -74,11 +74,11 @@ const admin = {
 
 beforeEach(() => {
   ops.length = 0;
-  afetadas = [{ id: "m1" }];
+  affected = [{ id: "m1" }];
 });
 
-describe("aplicar na linha que já existe", () => {
-  it("edição sobrescreve o corpo e carimba quando", async () => {
+describe("apply to the line that already exists", () => {
+  it("edition overwrites the body and stamps when", async () => {
     const r = await aplicarEdicaoZernio(admin, "org", {
       externalId: "wamid.ABC",
       tipo: "edited",
@@ -90,36 +90,36 @@ describe("aplicar na linha que já existe", () => {
     expect(up?.payload).toHaveProperty("edited_at");
   });
 
-  it("apagar NÃO apaga a linha — carimba `revoked_at`", async () => {
-    // Sumir com a linha deixaria a resposta seguinte respondendo ao nada, e
-    // levaria junto o histórico de quem atendeu.
+  it("erase DOES NOT erase the line — stamp `revoked_at`", async () => {
+
+
     await aplicarEdicaoZernio(admin, "org", { externalId: "wamid.ABC", tipo: "deleted", body: null });
     expect(ops.some((o) => o.op === "delete")).toBe(false);
     const up = ops.find((o) => o.op === "update");
     expect(up?.payload).toHaveProperty("revoked_at");
-    // E não mexe no corpo: quem decide o que mostrar é a tela, e limpar aqui
-    // impediria o atendente de entender depois o que tinha sido combinado.
+
+
     expect(up?.payload).not.toHaveProperty("body");
   });
 
-  it("edição sem corpo novo não ZERA o texto", async () => {
-    // Trocar a versão velha (útil) por vazio (inútil) é pior que não aplicar.
+  it("edition without new body does not RESET the text", async () => {
+
     await aplicarEdicaoZernio(admin, "org", { externalId: "wamid.ABC", tipo: "edited", body: null });
     const up = ops.find((o) => o.op === "update");
     expect(up?.payload).not.toHaveProperty("body");
     expect(up?.payload).toHaveProperty("edited_at");
   });
 
-  it("casa por organização E por id externo — nunca só pelo id", async () => {
-    // O id do provider não é garantidamente único entre tenants; sem a org,
-    // uma edição de um cliente poderia reescrever a mensagem de outro.
+  it("house by organization AND by external id — never just by id", async () => {
+
+
     await aplicarEdicaoZernio(admin, "org", { externalId: "wamid.ABC", tipo: "deleted", body: null });
     const f = Object.fromEntries(ops.find((o) => o.op === "update")!.filtros);
     expect(f).toMatchObject({ organization_id: "org", external_id: "wamid.ABC" });
   });
 
-  it("mensagem desconhecida devolve `sem_alvo`, sem inventar linha", async () => {
-    afetadas = [];
+  it("unknown message returns `sem_alvo`, without inventing line", async () => {
+    affected = [];
     expect(
       await aplicarEdicaoZernio(admin, "org", { externalId: "nao-existe", tipo: "edited", body: "x" }),
     ).toBe("sem_alvo");
@@ -127,47 +127,47 @@ describe("aplicar na linha que já existe", () => {
   });
 });
 
-describe("os elos que somem sem barulho", () => {
-  it("o seam aplica a edição ANTES da ingestão", () => {
-    // Deixá-la cair no `ingest` faria uma edição criar conversa e contato do
-    // nada, com um texto sem nada antes dele.
-    const fonte = readFileSync("lib/channels/inbound.ts", "utf8");
-    expect(fonte).toMatch(/await aplicarEdicaoZernio\(/);
-    expect(fonte.indexOf("parseZernioEdicao")).toBeLessThan(fonte.indexOf("ingestZernioInbound(admin"));
+describe("the links that disappear without noise", () => {
+  it("seam applies the edit BEFORE ingestion", () => {
+
+
+    const source = readFileSync("lib/channels/inbound.ts", "utf8");
+    expect(source).toMatch(/await aplicarEdicaoZernio\(/);
+    expect(source.indexOf("parseZernioEdicao")).toBeLessThan(source.indexOf("ingestZernioInbound(admin"));
   });
 
-  it("WAHA casa pela mensagem ORIGINAL, não pelo id do evento", () => {
-    const fonte = readFileSync("lib/waha/ingest.ts", "utf8");
-    expect(fonte).toMatch(/p\.editedMessageId/);
-    expect(fonte).toMatch(/p\.revokedMessageId/);
-    expect(fonte).toMatch(/eventType === "message\.edited"/);
-    expect(fonte).toMatch(/eventType === "message\.revoked"/);
+  it("WAHA matches by ORIGINAL message, not by event ID", () => {
+    const source = readFileSync("lib/waha/ingest.ts", "utf8");
+    expect(source).toMatch(/p\.editedMessageId/);
+    expect(source).toMatch(/p\.revokedMessageId/);
+    expect(source).toMatch(/eventType === "message\.edited"/);
+    expect(source).toMatch(/eventType === "message\.revoked"/);
   });
 
-  it("o canal por QR ASSINA os dois eventos — sem isso nada chega", () => {
-    for (const arquivo of ["docker-compose.prod.yml", "docker-compose.yml"]) {
-      const compose = readFileSync(arquivo, "utf8");
-      const linha = compose.split("\n").find((l) => l.includes("WHATSAPP_HOOK_EVENTS")) ?? "";
-      expect(linha, `${arquivo} não assina message.edited`).toContain("message.edited");
-      expect(linha, `${arquivo} não assina message.revoked`).toContain("message.revoked");
+  it("the channel via QR SUBSCRIBE to both events — without this nothing arrives", () => {
+    for (const file of ["docker-compose.prod.yml", "docker-compose.yml"]) {
+      const compose = readFileSync(file, "utf8");
+      const row = compose.split("\n").find((l) => l.includes("WHATSAPP_HOOK_EVENTS")) ?? "";
+      expect(row, `${file} não assina message.edited`).toContain("message.edited");
+      expect(row, `${file} não assina message.revoked`).toContain("message.revoked");
     }
   });
 
-  it("as colunas novas chegam à tela — sem elas a bolha nunca sabe", () => {
-    // O `select` do handler é a única porta: coluna fora dele não chega, e
-    // `conv as unknown as Joined` faz isso NÃO ser erro de tipo.
-    const fonte = readFileSync("app/api/v1/messages/_handler.ts", "utf8");
-    expect(fonte).toMatch(/edited_at, revoked_at/);
+  it("new columns arrive on the screen — without them the bubble never knows", () => {
+
+
+    const source = readFileSync("app/api/v1/messages/_handler.ts", "utf8");
+    expect(source).toMatch(/edited_at, revoked_at/);
   });
 
-  it("a bolha DIZ que foi editada, e consulta a régua do texto apagado", () => {
-    const fonte = readFileSync("components/inbox/MessageBubble.tsx", "utf8");
-    expect(fonte).toMatch(/revoked_at/);
-    expect(fonte).toMatch(/edited/);
-    // Quem decide se o texto da apagada aparece na bolha é
-    // `lib/messaging/apagada.ts`, não uma condição solta dentro dela.
-    expect(fonte).toMatch(/textoDaApagadaApareceNaInbox/);
-    const regua = readFileSync("lib/messaging/apagada.ts", "utf8");
-    expect(regua).toMatch(/This message was deleted by the contact/);
+  it("the bubble SAYS that it was edited, and consults the ruler of the deleted text", () => {
+    const source = readFileSync("components/inbox/MessageBubble.tsx", "utf8");
+    expect(source).toMatch(/revoked_at/);
+    expect(source).toMatch(/edited/);
+
+
+    expect(source).toMatch(/textoDaApagadaApareceNaInbox/);
+    const rule = readFileSync("lib/messaging/apagada.ts", "utf8");
+    expect(rule).toMatch(/This message was deleted by the contact/);
   });
 });

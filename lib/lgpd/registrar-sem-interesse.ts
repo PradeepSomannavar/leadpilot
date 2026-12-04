@@ -1,7 +1,4 @@
-/**
- * GRAVAR E DESFAZER o "não tem interesse" (decisão D3): a recusa de marketing, a
- * auditoria `lgpd.consent_changed` e o negócio da prospecção encerrado.
- */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
@@ -24,13 +21,13 @@ export interface PedidoDeSemInteresse {
   origem: OrigemDoSemInteresse;
   actor: Actor;
   requestId: string;
-  /** A conversa em que a frase chegou (só no gatilho da conversa). */
+
   conversationId?: string;
-  /** A campanha de prospecção daquela conversa (só no gatilho da conversa). */
+
   campanhaId?: string;
 }
 
-/** O que a recusa encerrou: o negócio da prospecção e o follow-up dela. */
+
 export interface EfeitosDaRecusa {
   negociosFechados: number;
   followupsEncerrados: number;
@@ -45,21 +42,21 @@ export type ResultadoDoDesfazer =
   | { desfeito: true }
   | { desfeito: false; motivo: "nao_encontrado" | "sem_recusa" | "erro" };
 
-interface LinhaDoContato {
+interface ContactRow {
   id: string;
   consent: unknown;
   is_anonymized: boolean | null;
   updated_at: string | null;
 }
 
-/** Quantas vezes a gravação relê quando outra escrita chegou no meio. */
-const TENTATIVAS_DE_GRAVACAO = 3;
 
-async function lerContato(
+const ATTEMPTS_OF_RECORDING = 3;
+
+async function readContact(
   admin: SupabaseClient,
   organizationId: string,
   contactId: string,
-): Promise<LinhaDoContato | null | "erro"> {
+): Promise<ContactRow | null | "erro"> {
   const { data, error } = await admin
     .from("contacts")
     .select("id, consent, is_anonymized, updated_at")
@@ -67,143 +64,137 @@ async function lerContato(
     .eq("id", contactId)
     .maybeSingle();
   if (error) return "erro";
-  return (data as LinhaDoContato | null) ?? null;
+  return (data as ContactRow | null) ?? null;
 }
 
-/**
- * Grava `consent` só se o contato não mudou desde a leitura (`updated_at` igual).
- * `"mudou"` quando outra escrita chegou no meio: quem chama relê e recalcula.
- */
-async function gravarConsent(
+
+async function saveConsent(
   admin: SupabaseClient,
   organizationId: string,
-  contato: LinhaDoContato,
+  contact: ContactRow,
   consent: Record<string, unknown>,
 ): Promise<"gravado" | "mudou" | { erro: string }> {
   let q = admin
     .from("contacts")
     .update({ consent })
     .eq("organization_id", organizationId)
-    .eq("id", contato.id);
-  if (contato.updated_at) q = q.eq("updated_at", contato.updated_at);
+    .eq("id", contact.id);
+  if (contact.updated_at) q = q.eq("updated_at", contact.updated_at);
   const { data, error } = await q.select("id");
   if (error) return { erro: error.message };
   return (data ?? []).length > 0 ? "gravado" : "mudou";
 }
 
-/**
- * Grava a recusa "sem interesse". Idempotente: repetir não grava nem audita de novo,
- * mas volta a encerrar o negócio e o follow-up da prospecção.
- */
+
 export async function registrarSemInteresse(
   admin: SupabaseClient,
-  pedido: PedidoDeSemInteresse,
+  request: PedidoDeSemInteresse,
 ): Promise<ResultadoDoSemInteresse> {
-  for (let tentativa = 1; tentativa <= TENTATIVAS_DE_GRAVACAO; tentativa += 1) {
-    const contato = await lerContato(admin, pedido.organizationId, pedido.contactId);
-    if (contato === "erro") return { gravado: false, motivo: "erro" };
-    if (!contato) return { gravado: false, motivo: "nao_encontrado" };
-    if (contato.is_anonymized) return { gravado: false, motivo: "anonimizado" };
+  for (let attempt = 1; attempt <= ATTEMPTS_OF_RECORDING; attempt += 1) {
+    const contact = await readContact(admin, request.organizationId, request.contactId);
+    if (contact === "erro") return { gravado: false, motivo: "erro" };
+    if (!contact) return { gravado: false, motivo: "nao_encontrado" };
+    if (contact.is_anonymized) return { gravado: false, motivo: "anonimizado" };
 
-    const novo = consentComSemInteresse(contato.consent, {
+    const newValue = consentComSemInteresse(contact.consent, {
       agora: new Date().toISOString(),
-      origem: pedido.origem,
+      origem: request.origem,
     });
-    if (!novo) {
-      // Recusa de outra origem (captação, ficha antiga): ela já tira o contato das
-      // ofertas, e não é desta régua fechar negócio por ela.
-      if (!ehRecusaSemInteresse(contato.consent))
+    if (!newValue) {
+
+
+      if (!ehRecusaSemInteresse(contact.consent))
         return { gravado: false, motivo: "ja_recusado", negociosFechados: 0, followupsEncerrados: 0 };
-      return { gravado: false, motivo: "ja_recusado", ...(await encerrarOQueARecusaAlcanca(admin, pedido)) };
+      return { gravado: false, motivo: "ja_recusado", ...(await closeRefusalTargets(admin, request)) };
     }
 
-    const gravacao = await gravarConsent(admin, pedido.organizationId, contato, novo);
-    if (gravacao === "mudou") continue;
-    if (gravacao !== "gravado") {
-      // `error`, não `warn`: o cliente disse que não quer, e a recusa não ficou gravada.
+    const recording = await saveConsent(admin, request.organizationId, contact, newValue);
+    if (recording === "mudou") continue;
+    if (recording !== "gravado") {
+
       logger.error("sem-interesse: recusa NAO gravada — o contato segue elegível a ofertas", {
-        organization_id: pedido.organizationId,
-        contact_id: pedido.contactId,
-        origem: pedido.origem,
-        detail: gravacao.erro.slice(0, 160),
+        organization_id: request.organizationId,
+        contact_id: request.contactId,
+        origem: request.origem,
+        detail: recording.erro.slice(0, 160),
       });
       return { gravado: false, motivo: "erro" };
     }
 
     await audit({
       action: "lgpd.consent_changed",
-      actorUserId: pedido.actor.type === "user" ? pedido.actor.id : null,
-      organizationId: pedido.organizationId,
+      actorUserId: request.actor.type === "user" ? request.actor.id : null,
+      organizationId: request.organizationId,
       resourceType: "contact",
-      resourceId: pedido.contactId,
-      requestId: pedido.requestId,
+      resourceId: request.contactId,
+      requestId: request.requestId,
       bypassedRls: true,
-      // Sem nome nem texto da mensagem: a auditoria é append-only e a anonimização não a alcança.
+
       metadata: {
-        contact_id: pedido.contactId,
+        contact_id: request.contactId,
         finalidade: "marketing",
         consentimento: "recusado",
         motivo: MOTIVO_SEM_INTERESSE,
-        origem: pedido.origem,
-        ...(pedido.conversationId ? { conversation_id: pedido.conversationId } : {}),
-        ...(pedido.campanhaId ? { prospecting_campaign_id: pedido.campanhaId } : {}),
+        origem: request.origem,
+        ...(request.conversationId ? { conversation_id: request.conversationId } : {}),
+        ...(request.campanhaId ? { prospecting_campaign_id: request.campanhaId } : {}),
       },
     });
 
-    return { gravado: true, ...(await encerrarOQueARecusaAlcanca(admin, pedido)) };
+    return { gravado: true, ...(await closeRefusalTargets(admin, request)) };
   }
   logger.error("sem-interesse: recusa NAO gravada — o contato mudou a cada tentativa", {
-    organization_id: pedido.organizationId,
-    contact_id: pedido.contactId,
-    origem: pedido.origem,
+    organization_id: request.organizationId,
+    contact_id: request.contactId,
+    origem: request.origem,
   });
   return { gravado: false, motivo: "erro" };
 }
 
-/** O negócio e o follow-up da prospecção. Os dois NUNCA lançam. */
-async function encerrarOQueARecusaAlcanca(
+
+async function closeRefusalTargets(
   admin: SupabaseClient,
-  pedido: PedidoDeSemInteresse,
+  request: PedidoDeSemInteresse,
 ): Promise<EfeitosDaRecusa> {
-  const negociosFechados = await fecharNegociosDaProspeccao(admin, pedido);
-  const followupsEncerrados = await encerrarFollowupsDaProspeccao(admin, {
-    organizationId: pedido.organizationId,
-    contactId: pedido.contactId,
-    ...(pedido.conversationId ? { conversationId: pedido.conversationId } : {}),
+  const dealsClosed = await closeDealsOfProspecting(admin, request);
+  const followupsClosed = await encerrarFollowupsDaProspeccao(admin, {
+    organizationId: request.organizationId,
+    contactId: request.contactId,
+    ...(request.conversationId ? { conversationId: request.conversationId } : {}),
   });
-  return { negociosFechados, followupsEncerrados };
+  return { negociosFechados: dealsClosed, followupsEncerrados: followupsClosed };
 }
 
-/** Desfaz a recusa "sem interesse" (aba LGPD). Não reabre negócio. */
+
 export async function desfazerSemInteresse(
   admin: SupabaseClient,
-  pedido: Omit<PedidoDeSemInteresse, "origem" | "conversationId" | "campanhaId">,
+  request: Omit<PedidoDeSemInteresse, "origem" | "conversationId" | "campanhaId">,
 ): Promise<ResultadoDoDesfazer> {
-  let desfeito = false;
-  for (let tentativa = 1; tentativa <= TENTATIVAS_DE_GRAVACAO && !desfeito; tentativa += 1) {
-    const contato = await lerContato(admin, pedido.organizationId, pedido.contactId);
-    if (contato === "erro") return { desfeito: false, motivo: "erro" };
-    if (!contato) return { desfeito: false, motivo: "nao_encontrado" };
+  let undone = false;
+  for (let attempt = 1; attempt <= ATTEMPTS_OF_RECORDING && !undone; attempt += 1) {
+    const contact = await readContact(admin, request.organizationId, request.contactId);
+    if (contact === "erro") return { desfeito: false, motivo: "erro" };
+    if (!contact) return { desfeito: false, motivo: "nao_encontrado" };
 
-    const novo = consentSemASemInteresse(contato.consent);
-    if (!novo) return { desfeito: false, motivo: "sem_recusa" };
+    const newValue = consentSemASemInteresse(contact.consent);
+    if (!newValue) return { desfeito: false, motivo: "sem_recusa" };
 
-    const gravacao = await gravarConsent(admin, pedido.organizationId, contato, novo);
-    if (gravacao === "gravado") desfeito = true;
-    else if (gravacao !== "mudou") return { desfeito: false, motivo: "erro" };
+    const recording = await saveConsent(admin, request.organizationId, contact, newValue);
+    if (recording === "gravado") undone = true;
+    else if (recording !== "mudou") return { desfeito: false, motivo: "erro" };
   }
-  if (!desfeito) return { desfeito: false, motivo: "erro" };
+  if (!undone) return { desfeito: false, motivo: "erro" };
 
   await audit({
     action: "lgpd.consent_changed",
-    actorUserId: pedido.actor.type === "user" ? pedido.actor.id : null,
-    organizationId: pedido.organizationId,
+    actorUserId: request.actor.type === "user" ? request.actor.id : null,
+    organizationId: request.organizationId,
     resourceType: "contact",
-    resourceId: pedido.contactId,
-    requestId: pedido.requestId,
+    resourceId: request.contactId,
+    requestId: request.requestId,
     bypassedRls: true,
     metadata: {
-      contact_id: pedido.contactId,
+      contact_id: request.contactId,
       finalidade: "marketing",
       consentimento: "recusa_desfeita",
       motivo: MOTIVO_SEM_INTERESSE,
@@ -213,23 +204,23 @@ export async function desfazerSemInteresse(
   return { desfeito: true };
 }
 
-/** Encerra como perdido o negócio ABERTO que a prospecção criou para o contato. */
-async function fecharNegociosDaProspeccao(
+
+async function closeDealsOfProspecting(
   admin: SupabaseClient,
-  pedido: PedidoDeSemInteresse,
+  request: PedidoDeSemInteresse,
 ): Promise<number> {
   try {
     const { data, error } = await admin
       .from("crm_leads")
       .select("id, pipeline_id")
-      .eq("organization_id", pedido.organizationId)
-      .eq("contact_id", pedido.contactId)
+      .eq("organization_id", request.organizationId)
+      .eq("contact_id", request.contactId)
       .eq("source", "prospecting")
       .eq("status", "open");
     if (error) {
       logger.warn("sem-interesse: negócios da prospecção não lidos", {
-        organization_id: pedido.organizationId,
-        contact_id: pedido.contactId,
+        organization_id: request.organizationId,
+        contact_id: request.contactId,
         detail: error.message.slice(0, 160),
       });
       return 0;
@@ -238,48 +229,48 @@ async function fecharNegociosDaProspeccao(
     if (leads.length === 0) return 0;
 
     const pipelineIds = [...new Set(leads.map((l) => l.pipeline_id))];
-    const { data: funis } = await admin
+    const { data: pipelines } = await admin
       .from("crm_pipelines")
       .select("id, settings")
-      .eq("organization_id", pedido.organizationId)
+      .eq("organization_id", request.organizationId)
       .in("id", pipelineIds);
-    const settingsPorFunil = new Map(
-      ((funis ?? []) as Array<{ id: string; settings: unknown }>).map((f) => [f.id, f.settings]),
+    const settingsByPipeline = new Map(
+      ((pipelines ?? []) as Array<{ id: string; settings: unknown }>).map((f) => [f.id, f.settings]),
     );
 
-    let fechados = 0;
+    let closed = 0;
     for (const lead of leads) {
       try {
         await encerraDemanda(
           admin,
-          { organization_id: pedido.organizationId, actor: pedido.actor, requestId: pedido.requestId },
+          { organization_id: request.organizationId, actor: request.actor, requestId: request.requestId },
           {
             leadId: lead.id,
             desfecho: "lost",
-            motivo: motivoDePerdaSemInteresse(settingsPorFunil.get(lead.pipeline_id)),
+            motivo: motivoDePerdaSemInteresse(settingsByPipeline.get(lead.pipeline_id)),
             razaoNaTimeline: "The client said they are not interested",
             payloadNaTimeline: {
               motivo: MOTIVO_SEM_INTERESSE,
-              origem: pedido.origem,
-              ...(pedido.conversationId ? { conversation_id: pedido.conversationId } : {}),
+              origem: request.origem,
+              ...(request.conversationId ? { conversation_id: request.conversationId } : {}),
             },
           },
         );
-        fechados += 1;
+        closed += 1;
       } catch (err) {
         logger.warn("sem-interesse: negócio da prospecção não foi fechado", {
-          organization_id: pedido.organizationId,
-          contact_id: pedido.contactId,
+          organization_id: request.organizationId,
+          contact_id: request.contactId,
           lead_id: lead.id,
           detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
         });
       }
     }
-    return fechados;
+    return closed;
   } catch (err) {
     logger.warn("sem-interesse: fechamento dos negócios da prospecção falhou", {
-      organization_id: pedido.organizationId,
-      contact_id: pedido.contactId,
+      organization_id: request.organizationId,
+      contact_id: request.contactId,
       detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
     });
     return 0;

@@ -4,27 +4,27 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TabelaDeCampanhas } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
 import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 afterEach(() => {
   cleanup();
-  // A ordem escolhida é lembrada no navegador (#4480): um caso não herda a do outro.
+
   window.localStorage.clear();
 });
 
-function linha(
-  campanhaId: string,
-  criadaEm: string | null,
-  ajustes: Partial<LinhaDeCampanha> = {},
+function row(
+  campaignId: string,
+  createdIn: string | null,
+  adjustments: Partial<LinhaDeCampanha> = {},
 ): LinhaDeCampanha {
   return {
-    campanhaId,
-    nome: campanhaId,
+    campanhaId: campaignId,
+    nome: campaignId,
     status: "ACTIVE",
     veiculacao: "ACTIVE",
     objetivo: "OUTCOME_LEADS",
-    criadaEm,
-    iniciadaEm: criadaEm,
+    criadaEm: createdIn,
+    iniciadaEm: createdIn,
     resultado: { valor: null, custoPorResultado: null, indicador: null },
     gasto: 10,
     impressoes: 100,
@@ -36,47 +36,47 @@ function linha(
     cpc: 0.5,
     hookRate: null,
     thruPlays: null,
-    ...ajustes,
+    ...adjustments,
   };
 }
 
-/** Os nomes no corpo da tabela, na ordem desenhada (vazio se não há tabela). */
-function nomesNaTela(): string[] {
-  const corpo = screen.queryAllByRole("rowgroup")[1];
-  if (!corpo) return [];
-  return within(corpo)
+
+function namesInScreen(): string[] {
+  const body = screen.queryAllByRole("rowgroup")[1];
+  if (!body) return [];
+  return within(body)
     .getAllByRole("row")
-    .map((linha) => within(linha).getAllByRole("cell")[0]?.textContent?.trim() ?? "");
+    .map((row) => within(row).getAllByRole("cell")[0]?.textContent?.trim() ?? "");
 }
 
-function caixa(): HTMLInputElement {
+function box(): HTMLInputElement {
   return screen.getByLabelText("Active only") as HTMLInputElement;
 }
 
-const FRASE_DO_FILTRO = "No active campaign in this period.";
+const PHRASE_FILTER = "No active campaign in this period.";
 
-/** Da mais antiga para a mais nova, como a plataforma entrega. */
+
 const MISTURADAS = [
-  linha("Captação: janeiro", "2024-01-09T11:00:00+0000", {
+  row("Captação: janeiro", "2024-01-09T11:00:00+0000", {
     status: "ARCHIVED",
     veiculacao: "ARCHIVED",
   }),
-  linha("Cadastro: Agenda Cheia", "2026-03-02T08:15:00+0000", {
+  row("Cadastro: Agenda Cheia", "2026-03-02T08:15:00+0000", {
     status: "PAUSED",
     veiculacao: "PAUSED",
   }),
-  linha("Engajamento: Astra Mídia", "2026-08-14T09:31:10+0000"),
-  // Ativa, mas o conjunto está pausado: o filtro olha o status da CAMPANHA.
-  linha("Remarketing: carrinho", "2026-09-20T10:00:00+0000", { veiculacao: "ADSET_PAUSED" }),
-  linha("No status", "2026-10-01T10:00:00+0000", { status: null, veiculacao: null }),
+  row("Engajamento: Astra Mídia", "2026-08-14T09:31:10+0000"),
+
+  row("Remarketing: carrinho", "2026-09-20T10:00:00+0000", { veiculacao: "ADSET_PAUSED" }),
+  row("No status", "2026-10-01T10:00:00+0000", { status: null, veiculacao: null }),
 ];
 
-describe('a caixa "Só ativas" da tabela de campanhas', () => {
-  it("existe, desmarcada, e a tabela mostra tudo como antes", () => {
+describe('the "Only active" box in the campaign table', () => {
+  it("exists, unchecked, and the table shows everything as before", () => {
     render(<TabelaDeCampanhas linhas={MISTURADAS} moeda="BRL" />);
 
-    expect(caixa().checked).toBe(false);
-    expect(nomesNaTela()).toEqual([
+    expect(box().checked).toBe(false);
+    expect(namesInScreen()).toEqual([
       "No status",
       "Remarketing: carrinho",
       "Engajamento: Astra Mídia",
@@ -85,54 +85,54 @@ describe('a caixa "Só ativas" da tabela de campanhas', () => {
     ]);
   });
 
-  it("marcada, deixa só as ACTIVE, na ordem do seletor", () => {
+  it("checked, leaves only the ACTIVE ones, in the order of the selector", () => {
     render(<TabelaDeCampanhas linhas={MISTURADAS} moeda="BRL" />);
 
-    fireEvent.click(caixa());
+    fireEvent.click(box());
 
-    expect(caixa().checked).toBe(true);
-    expect(nomesNaTela()).toEqual(["Remarketing: carrinho", "Engajamento: Astra Mídia"]);
+    expect(box().checked).toBe(true);
+    expect(namesInScreen()).toEqual(["Remarketing: carrinho", "Engajamento: Astra Mídia"]);
   });
 
-  it("trocar a ordem com a caixa marcada reordena só as ativas", () => {
+  it("changing the order with the box checked reorders only the active ones", () => {
     render(<TabelaDeCampanhas linhas={MISTURADAS} moeda="BRL" />);
 
-    fireEvent.click(caixa());
+    fireEvent.click(box());
     fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "mais_antigas" } });
 
-    expect(nomesNaTela()).toEqual(["Engajamento: Astra Mídia", "Remarketing: carrinho"]);
+    expect(namesInScreen()).toEqual(["Engajamento: Astra Mídia", "Remarketing: carrinho"]);
   });
 
-  it("desmarcar devolve todas as linhas", () => {
+  it("uncheck returns all lines", () => {
     render(<TabelaDeCampanhas linhas={MISTURADAS} moeda="BRL" />);
 
-    fireEvent.click(caixa());
-    fireEvent.click(caixa());
+    fireEvent.click(box());
+    fireEvent.click(box());
 
-    expect(nomesNaTela()).toHaveLength(MISTURADAS.length);
-    expect(screen.queryByText(FRASE_DO_FILTRO)).toBeNull();
+    expect(namesInScreen()).toHaveLength(MISTURADAS.length);
+    expect(screen.queryByText(PHRASE_FILTER)).toBeNull();
   });
 
-  it("marcada e sem nenhuma ativa, mostra a frase do filtro e mantém a caixa à mão", () => {
-    const semAtivas = MISTURADAS.filter((l) => l.status !== "ACTIVE");
-    render(<TabelaDeCampanhas linhas={semAtivas} moeda="BRL" />);
+  it("checked and none active, shows the filter phrase and keeps the box at hand", () => {
+    const withoutActive = MISTURADAS.filter((l) => l.status !== "ACTIVE");
+    render(<TabelaDeCampanhas linhas={withoutActive} moeda="BRL" />);
 
-    expect(screen.queryByText(FRASE_DO_FILTRO)).toBeNull();
-    fireEvent.click(caixa());
+    expect(screen.queryByText(PHRASE_FILTER)).toBeNull();
+    fireEvent.click(box());
 
-    expect(screen.getByText(FRASE_DO_FILTRO)).toBeTruthy();
+    expect(screen.getByText(PHRASE_FILTER)).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByText(/Ou a conta ainda não tem campanhas/)).toBeNull();
 
-    // A caixa continua na tela: desmarcar ali mesmo traz a tabela de volta.
-    fireEvent.click(caixa());
-    expect(nomesNaTela()).toHaveLength(semAtivas.length);
+
+    fireEvent.click(box());
+    expect(namesInScreen()).toHaveLength(withoutActive.length);
   });
 
-  it("conta sem campanha nenhuma segue com a frase de conta vazia, não a do filtro", () => {
+  it("account without any campaign continues with the empty account phrase, not the one in the filter", () => {
     render(<TabelaDeCampanhas linhas={[]} moeda="BRL" />);
 
     expect(screen.getByText(/No campaigns in this period\./)).toBeTruthy();
-    expect(screen.queryByText(FRASE_DO_FILTRO)).toBeNull();
+    expect(screen.queryByText(PHRASE_FILTER)).toBeNull();
   });
 });

@@ -1,54 +1,54 @@
-# ACL do bootstrap antes do baseline
+# bootstrap ACL before baseline
 
-Melhoria do harness resgatada do PR #3542, de @webtecnica. A issue #887 já teve
-seu conserto publicado na1.92. Esta prova adicional não muda SQL de produto nem
-obriga tabelas finais a conservar permissões amplas.
+Harness improvement rescued from PR #3542, by @webtecnica. Issue #887 has already had
+its fix published in 1.92. This additional proof does not change product SQL or
+forces end tables to retain broad permissions.
 
-O prelude reproduz o perfil legado ALL observado nas imagens Supabase usadas
-na medição. Projetos que adotam permissões explícitas continuam com sua própria
-política: o perfil de teste permite verificar se um REVOKE do produto funciona
-contra uma concessão realmente existente, não restaurar essa concessão no produto.
+The prelude reproduces the legacy ALL profile observed in the Supabase images used
+in measurement. Projects that adopt explicit permissions continue with their own
+policy: the test profile allows you to check whether a product REVOKE works
+against an actually existing concession, do not restore that concession in the product.
 
-Antes de aplicar o baseline, as sondas próprias de função, tabela e sequence
-registram nove combinações de família e papel em `test_db.acl_do_bootstrap`.
-Cada linha guarda a major observada, o perfil, os privilégios diretos e efetivos
-e os testemunhos de captura/remoção anteriores ao produto. Só o recibo permanece
-nos moldes; os objetos sintéticos são removidos antes do install.
+Before applying the baseline, the proper function, table and sequence probes
+record nine combinations of family and role in `test_db.acl_do_bootstrap`.
+Each line keeps the observed major, the profile, the direct and effective privileges
+and pre-product capture/removal testimonials. Only the receipt remains
+in the molds; synthetic objects are removed before install.
 
-O invariante consulta o catálogo, exige a matriz inteira e rejeita recibos vazios,
-incompletos, de outra major/perfil ou sem os testemunhos. O perfil de tabela tem
-sete privilégios noPG15 e inclui também MAINTAIN noPG17. Sequence registra
-SELECT/UPDATE/USAGE; função registra EXECUTE. A tabela nova do recibo é fechada
-aos papéis da API, sem alterar a ACL compartilhada do schema de teste.
+The invariant queries the catalog, demands the entire array and rejects empty receipts,
+incomplete, from another major/profile or without testimonials. The table profile has
+seven privileges noPG15 and also includes MAINTAIN noPG17. Sequence records
+SELECT/UPDATE/USAGE; function registers EXECUTE. New receipt table is closed
+to the API roles, without changing the shared ACL of the test schema.
 
-O estado final do produto é conferido só nos seus contratos próprios: negação
-de UPDATE/DELETE/TRUNCATE na auditoria e TRUNCATE de idempotency_keys por papel.
-Um REVOKE final legítimo em outra tabela, executado e desfeito em transação,
-não invalida a prova anterior do bootstrap.
+The final state of the product is only confirmed in its own contracts: denial
+of UPDATE/DELETE/TRUNCATE in audit and TRUNCATE of idempotency_keys per role.
+A legitimate final REVOKE on another table, executed and undone in transaction,
+does not invalidate the previous bootstrap proof.
 
-## Medição dirigida
+## Directed measurement
 
-No candidato `de50432bfcde`, antes da composição posterior com a main:
+In candidate `de50432bfcde`, before further composition with main:
 
-| Major | RED: uma concessão direta removida | GREEN normal | Ignorados |
+| Major | RED: a direct grant removed | GREEN normal | Ignored |
 | --- | --- | --- | --- |
-| PG15 |18 falhas e7 controles aprovados |3 arquivos,35 testes aprovados |0 |
-| PG17 |18 falhas e7 controles aprovados |3 arquivos,35 testes aprovados |0 |
+| PG15 |18 failures and 7 approved controls |3 files, 35 approved tests |0 |
+| PG17 |18 failures and 7 approved controls |3 files, 35 approved tests |0 |
 
-A previsão foi registrada antes da bancada. O RED retirou somente a linha real
-de concessão de funções a authenticated no prelude, sem neutralizar sondas.
-Direto ficou vazio e efetivo continuou EXECUTE, medidos nas duas majors. As
-sondas antigas e install/update passaram; o consumidor novo reprovou pela origem
-direta faltante. Cada GREEN usou a cópia normal intacta em container novo.
+The prediction was recorded before the bench. RED removed only the real line
+granting functions to authenticated in the prelude, without neutralizing probes.
+Direct was empty and effective continued EXECUTE, measured in the two majors. To the
+old probes and install/update passed; the new consumer disapproved due to the origin
+missing line. Each GREEN used the normal, intact copy in a new container.
 
-Foi executado um trecho literal contíguo do próprio harness, recortado
-mecanicamente da criação do molde ao fim do UPDATE, em container previamente
-limitado. Vitest, configuração e setupFile eram os originais, com um worker e
-Docker SSH remoto. Install e reaplicação foram estritos, com moldes de uma e duas
-aplicações; o controle de REVOKE e rollback passou nas duas majors.
+A literal contiguous section of the harness itself was executed, cut
+mechanically from the creation of the mold to the end of the UPDATE, in a container previously
+limited. Vitest, configuration and setupFile were the originals, with a worker and
+Docker Remote SSH. Installation and reapplication were strict, with one and two molds
+applications; REVOKE and rollback control passed both majors.
 
-Essa bancada não executou o script inteiro, a conferência do kit ou todos os
-invariantes. Não mediu um projeto Supabase na nuvem nem executou typegen,
-typecheck ou build. Os gates completos continuam sendo os do CI. A composição
-posterior com a main conserva exatamente os quatro arquivos de código medidos e
-recebe baseline, migrations e tipos da main sem alterações próprias.
+This workbench did not run the entire script, the kit check, or all
+invariants. Didn't measure a project Supabase in the cloud or run typegen,
+typecheck or build. The complete gates continue to be those of the CI. The composition
+later with main preserves exactly the four measured code files and
+receives baseline, migrations and types from main without its own changes.

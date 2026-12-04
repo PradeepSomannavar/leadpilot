@@ -17,12 +17,12 @@ export class StaleServiceBoundaryError extends Error {
     this.name = "StaleServiceBoundaryError";
   }
 }
-/** `followup_stale` deixou de ser 40001 (serialization_failure): o cliente retentava para sempre. */
+
 export function isFollowupCasRecusado(error: { code?: string; message?: string } | null | undefined): boolean {
   return error?.code === "PT409" || error?.code === "40001" || error?.message === "followup_stale";
 }
-/** ABRIR A PRIMEIRA DEMANDA NÃO É ATENDIMENTO NOVO — e quem diz isso é o schema. */
-function demandaTrocou(expected: ServiceBoundary, current: CurrentServiceBoundary): boolean {
+
+function requestChanged(expected: ServiceBoundary, current: CurrentServiceBoundary): boolean {
   if (expected.demanda_id === null) return false;
   return (
     expected.demanda_id !== current.demanda_id ||
@@ -44,12 +44,12 @@ export function assertCurrentServiceBoundary(
     expected.contact_id !== current.contact_id ||
     expected.conversation_id !== current.conversation_id ||
     expected.service_revision !== current.service_revision ||
-    demandaTrocou(expected, current)
+    requestChanged(expected, current)
   ) {
     throw new StaleServiceBoundaryError();
   }
 }
-/** Mesma identidade de atendimento: org, contato, conversa, revisão e demanda. */
+
 export function mesmaFronteira(a: ServiceBoundary | null, b: ServiceBoundary | null): boolean {
   return (
     !!a &&

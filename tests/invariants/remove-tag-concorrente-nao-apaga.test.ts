@@ -13,29 +13,29 @@ const pool = new pg.Pool({
 });
 afterAll(() => pool.end());
 
-type Resultado = { data: unknown; error: { message: string; code?: string } | null };
+type Result = { data: unknown; error: { message: string; code?: string } | null };
 
-const FUNCOES: Record<string, "p_lead" | "p_contato"> = {
+const FUNCTIONS: Record<string, "p_lead" | "p_contato"> = {
   fn_lead_adicionar_etiquetas: "p_lead",
   fn_contato_adicionar_etiquetas: "p_contato",
   fn_lead_remover_etiquetas: "p_lead",
   fn_contato_remover_etiquetas: "p_contato",
 };
 
-/** O client admin PRESO a uma transação: o commit é do teste. */
-function adminDaTransacao(client: pg.PoolClient): ActionCtx["admin"] {
+
+function adminOfTransaction(client: pg.PoolClient): ActionCtx["admin"] {
   return {
-    rpc: async (nome: string, params: Record<string, unknown>): Promise<Resultado> => {
+    rpc: async (name: string, params: Record<string, unknown>): Promise<Result> => {
       try {
-        const chaveDoId = FUNCOES[nome];
-        if (chaveDoId) {
+        const keyOfId = FUNCTIONS[name];
+        if (keyOfId) {
           const r = await client.query(
-            `select public.${nome}($1::uuid, $2::uuid, $3::text[]) as resposta;`,
-            [params.p_org, params[chaveDoId], params.p_etiquetas],
+            `select public.${name}($1::uuid, $2::uuid, $3::text[]) as resposta;`,
+            [params.p_org, params[keyOfId], params.p_etiquetas],
           );
           return { data: r.rows[0].resposta, error: null };
         }
-        if (nome === "emit_event") {
+        if (name === "emit_event") {
           await client.query(
             `select public.emit_event($1::text, $2::text, $3::uuid, $4::jsonb, $5::jsonb, $6::uuid);`,
             [
@@ -49,7 +49,7 @@ function adminDaTransacao(client: pg.PoolClient): ActionCtx["admin"] {
           );
           return { data: null, error: null };
         }
-        throw new Error(`dublê: rpc desconhecida ${nome}`);
+        throw new Error(`dublê: rpc desconhecida ${name}`);
       } catch (err) {
         return { data: null, error: { message: (err as Error).message } };
       }
@@ -57,12 +57,12 @@ function adminDaTransacao(client: pg.PoolClient): ActionCtx["admin"] {
   } as unknown as ActionCtx["admin"];
 }
 
-async function fixture(etiquetasDoNegocio: string[] = [], etiquetasDoContato: string[] = []) {
+async function fixture(labelsOfDeal: string[] = [], labelsOfContact: string[] = []) {
   const org = randomUUID();
   const pipeline = randomUUID();
   const stage = randomUUID();
   const lead = randomUUID();
-  const contato = randomUUID();
+  const contact = randomUUID();
   await pool.query(
     "insert into organizations(id,slug,legal_name,display_name) values($1::uuid,$1::text,'RemoveTag','RemoveTag')",
     [org],
@@ -77,34 +77,34 @@ async function fixture(etiquetasDoNegocio: string[] = [], etiquetasDoContato: st
   );
   await pool.query(
     "insert into contacts(id,organization_id,display_name,tags) values($1,$2,'Contato',$3)",
-    [contato, org, etiquetasDoContato],
+    [contact, org, labelsOfContact],
   );
   await pool.query(
     "insert into crm_leads(id,organization_id,pipeline_id,stage_id,title,contact_id,tags) values($1,$2,$3,$4,'Negócio',$5,$6)",
-    [lead, org, pipeline, stage, contato, etiquetasDoNegocio],
+    [lead, org, pipeline, stage, contact, labelsOfDeal],
   );
-  return { org, lead, contato };
+  return { org, lead, contato: contact };
 }
 
-function eventoDaRegra(org: string, client: pg.PoolClient, contexto: Record<string, unknown>): ActionCtx {
-  const regra = randomUUID();
+function eventOfRule(org: string, client: pg.PoolClient, context: Record<string, unknown>): ActionCtx {
+  const rule = randomUUID();
   return {
-    admin: adminDaTransacao(client),
+    admin: adminOfTransaction(client),
     organizationId: org,
-    ruleId: regra,
-    ruleName: regra,
+    ruleId: rule,
+    ruleName: rule,
     event: { id: randomUUID() } as unknown as EventRow,
-    requestId: `rule:${regra}`,
-    context: contexto,
+    requestId: `rule:${rule}`,
+    context: context,
   } as ActionCtx;
 }
 
-const tagsDoNegocio = async (id: string) =>
+const tagsOfDeal = async (id: string) =>
   (await pool.query("select tags from crm_leads where id=$1", [id])).rows[0].tags as string[];
-const tagsDoContato = async (id: string) =>
+const tagsOfContact = async (id: string) =>
   (await pool.query("select tags from contacts where id=$1", [id])).rows[0].tags as string[];
 
-async function esperandoTrava(observer: pg.PoolClient, pid: number) {
+async function waitingLock(observer: pg.PoolClient, pid: number) {
   await expect
     .poll(
       async () => {
@@ -118,10 +118,10 @@ async function esperandoTrava(observer: pg.PoolClient, pid: number) {
     .toBe(true);
 }
 
-/** A tira e segura a linha; B roda a sua ação e tem de esperar o commit de A. */
-async function corrida(
-  primeira: (c: pg.PoolClient) => Promise<unknown>,
-  segunda: (c: pg.PoolClient) => Promise<unknown>,
+
+async function race(
+  first: (c: pg.PoolClient) => Promise<unknown>,
+  second: (c: pg.PoolClient) => Promise<unknown>,
 ) {
   const a = await pool.connect();
   const b = await pool.connect();
@@ -130,13 +130,13 @@ async function corrida(
   try {
     await a.query("begin; set local statement_timeout='10s'");
     await b.query("begin; set local statement_timeout='10s'");
-    await primeira(a);
-    const pendenteB = segunda(b);
-    await esperandoTrava(observer, bpid);
+    await first(a);
+    const pendingB = second(b);
+    await waitingLock(observer, bpid);
     await a.query("commit");
-    const resultadoB = await pendenteB;
+    const resultB = await pendingB;
     await b.query("commit");
-    return resultadoB;
+    return resultB;
   } finally {
     await a.query("rollback").catch(() => undefined);
     await b.query("rollback").catch(() => undefined);
@@ -146,70 +146,70 @@ async function corrida(
   }
 }
 
-describe("remove_tag concorrente", () => {
-  it("⭐ negócio: tirar e pôr ao mesmo tempo — a tirada não volta e a posta não some", async () => {
+describe("remove_tag competitor", () => {
+  it("⭐ business: taking out and putting in at the same time — the taken doesn't come back and the post doesn't disappear", async () => {
     const f = await fixture(["vip", "quente"]);
-    const foto = () => ({ lead: { id: f.lead, contact_id: f.contato, tags: ["vip", "quente"] } });
+    const photo = () => ({ lead: { id: f.lead, contact_id: f.contato, tags: ["vip", "quente"] } });
 
-    await corrida(
-      (c) => getAction("remove_tag")!.execute(eventoDaRegra(f.org, c, foto()), { tags: ["vip"] }),
-      (c) => getAction("add_tag")!.execute(eventoDaRegra(f.org, c, foto()), { tags: ["novo"] }),
+    await race(
+      (c) => getAction("remove_tag")!.execute(eventOfRule(f.org, c, photo()), { tags: ["vip"] }),
+      (c) => getAction("add_tag")!.execute(eventOfRule(f.org, c, photo()), { tags: ["novo"] }),
     );
 
-    expect(await tagsDoNegocio(f.lead)).toEqual(["quente", "novo"]);
+    expect(await tagsOfDeal(f.lead)).toEqual(["quente", "novo"]);
   });
 
-  it("⭐ negócio: dois eventos tiram etiquetas DIFERENTES — as duas saem", async () => {
+  it("⭐ business: two events get DIFFERENT tags — both come out", async () => {
     const f = await fixture(["vip", "quente", "cliente"]);
-    const foto = () => ({ lead: { id: f.lead, contact_id: f.contato, tags: ["vip", "quente", "cliente"] } });
+    const photo = () => ({ lead: { id: f.lead, contact_id: f.contato, tags: ["vip", "quente", "cliente"] } });
 
-    const resultadoB = await corrida(
-      (c) => getAction("remove_tag")!.execute(eventoDaRegra(f.org, c, foto()), { tags: ["vip"] }),
-      (c) => getAction("remove_tag")!.execute(eventoDaRegra(f.org, c, foto()), { tags: ["quente"] }),
+    const resultB = await race(
+      (c) => getAction("remove_tag")!.execute(eventOfRule(f.org, c, photo()), { tags: ["vip"] }),
+      (c) => getAction("remove_tag")!.execute(eventOfRule(f.org, c, photo()), { tags: ["quente"] }),
     );
 
-    expect(await tagsDoNegocio(f.lead)).toEqual(["cliente"]);
-    expect(resultadoB).toMatchObject({ status: "success", detail: { removed: ["quente"] } });
+    expect(await tagsOfDeal(f.lead)).toEqual(["cliente"]);
+    expect(resultB).toMatchObject({ status: "success", detail: { removed: ["quente"] } });
   });
 
-  it("⭐ contato: dois eventos tiram etiquetas DIFERENTES — as duas saem", async () => {
+  it("⭐ contact: two events take DIFFERENT labels — both come out", async () => {
     const f = await fixture([], ["vip", "quente", "cliente"]);
-    const foto = () => ({ contact: { id: f.contato, tags: ["vip", "quente", "cliente"] } });
+    const photo = () => ({ contact: { id: f.contato, tags: ["vip", "quente", "cliente"] } });
 
-    const resultadoB = await corrida(
-      (c) => getAction("remove_tag")!.execute(eventoDaRegra(f.org, c, foto()), { tags: ["vip"] }),
-      (c) => getAction("remove_tag")!.execute(eventoDaRegra(f.org, c, foto()), { tags: ["quente"] }),
+    const resultB = await race(
+      (c) => getAction("remove_tag")!.execute(eventOfRule(f.org, c, photo()), { tags: ["vip"] }),
+      (c) => getAction("remove_tag")!.execute(eventOfRule(f.org, c, photo()), { tags: ["quente"] }),
     );
 
-    expect(await tagsDoContato(f.contato)).toEqual(["cliente"]);
-    expect(resultadoB).toMatchObject({ status: "success", detail: { removed: ["quente"] } });
+    expect(await tagsOfContact(f.contato)).toEqual(["cliente"]);
+    expect(resultB).toMatchObject({ status: "success", detail: { removed: ["quente"] } });
   });
 });
 
-describe("etiqueta longa no contato", () => {
-  const longa = "etiqueta de campanha com quarenta e cinco car";
+describe("long label on contact", () => {
+  const long = "etiqueta de campanha com quarenta e cinco car";
 
   it.each([
-    ["cortada em 40", longa.slice(0, 40)],
-    ["inteira", longa],
-  ])("a regra de 45 caracteres tira a etiqueta gravada %s", async (_caso, gravada) => {
-    const f = await fixture([], [gravada, "fica"]);
+    ["cortada em 40", long.slice(0, 40)],
+    ["inteira", long],
+  ])("45 character rule strips engraved label %s", async (caseValue, recorded) => {
+    const f = await fixture([], [recorded, "fica"]);
     const c = await pool.connect();
     try {
       const r = await getAction("remove_tag")!.execute(
-        eventoDaRegra(f.org, c, { contact: { id: f.contato } }),
-        { tags: [longa] },
+        eventOfRule(f.org, c, { contact: { id: f.contato } }),
+        { tags: [long] },
       );
-      expect(r).toMatchObject({ status: "success", detail: { removed: [gravada] } });
+      expect(r).toMatchObject({ status: "success", detail: { removed: [recorded] } });
     } finally {
       c.release();
     }
-    expect(await tagsDoContato(f.contato)).toEqual(["fica"]);
+    expect(await tagsOfContact(f.contato)).toEqual(["fica"]);
   });
 });
 
-describe("a função de remoção", () => {
-  it("casa pela chave canônica e preserva a ordem das que ficam", async () => {
+describe("the removal function", () => {
+  it("matches by the canonical key and preserves the order of those that remain", async () => {
     const f = await fixture(["A", " VIP ", "b", "vip"]);
     const r = await pool.query("select public.fn_lead_remover_etiquetas($1::uuid,$2::uuid,$3::text[]) as r", [
       f.org,
@@ -217,28 +217,28 @@ describe("a função de remoção", () => {
       ["Vip", null, "  "],
     ]);
     expect(r.rows[0].r).toEqual({ tags: ["A", "b"], removidas: [" VIP ", "vip"] });
-    expect(await tagsDoNegocio(f.lead)).toEqual(["A", "b"]);
+    expect(await tagsOfDeal(f.lead)).toEqual(["A", "b"]);
   });
 
-  it("pedido só com vazios recusa (22023), sem tocar na linha", async () => {
+  it("request with only empties refuses (22023), without touching the line", async () => {
     const f = await fixture(["vip"]);
     await expect(
       pool.query("select public.fn_lead_remover_etiquetas($1::uuid,$2::uuid,$3::text[])", [f.org, f.lead, [" "]]),
     ).rejects.toMatchObject({ code: "22023" });
-    expect(await tagsDoNegocio(f.lead)).toEqual(["vip"]);
+    expect(await tagsOfDeal(f.lead)).toEqual(["vip"]);
   });
 
-  it("nem anon nem authenticated executam — só service_role", async () => {
+  it("neither anon nor authenticated execute — only service_role", async () => {
     const f = await fixture(["vip"], ["vip"]);
     for (const [fn, id] of [
       ["fn_lead_remover_etiquetas", f.lead],
       ["fn_contato_remover_etiquetas", f.contato],
     ] as const) {
-      for (const papel of ["anon", "authenticated"]) {
+      for (const role of ["anon", "authenticated"]) {
         const c = await pool.connect();
         try {
           await c.query("begin");
-          await c.query(`set local role ${papel}`);
+          await c.query(`set local role ${role}`);
           await expect(
             c.query(`select public.${fn}($1::uuid,$2::uuid,$3::text[])`, [f.org, id, ["vip"]]),
           ).rejects.toMatchObject({ code: "42501" });
@@ -248,25 +248,25 @@ describe("a função de remoção", () => {
         }
       }
     }
-    expect(await tagsDoNegocio(f.lead)).toEqual(["vip"]);
-    expect(await tagsDoContato(f.contato)).toEqual(["vip"]);
+    expect(await tagsOfDeal(f.lead)).toEqual(["vip"]);
+    expect(await tagsOfContact(f.contato)).toEqual(["vip"]);
   });
 
-  it("linha de OUTRA organização devolve nulo e não é tocada", async () => {
-    const dono = await fixture(["intacto"], ["intacto"]);
-    const outra = await fixture();
+  it("row from ANOTHER organization returns null and is not touched", async () => {
+    const owner = await fixture(["intacto"], ["intacto"]);
+    const other = await fixture();
     const lead = await pool.query("select public.fn_lead_remover_etiquetas($1::uuid,$2::uuid,$3::text[]) as r", [
-      outra.org,
-      dono.lead,
+      other.org,
+      owner.lead,
       ["intacto"],
     ]);
-    const contato = await pool.query(
+    const contact = await pool.query(
       "select public.fn_contato_remover_etiquetas($1::uuid,$2::uuid,$3::text[]) as r",
-      [outra.org, dono.contato, ["intacto"]],
+      [other.org, owner.contato, ["intacto"]],
     );
     expect(lead.rows[0].r).toBeNull();
-    expect(contato.rows[0].r).toBeNull();
-    expect(await tagsDoNegocio(dono.lead)).toEqual(["intacto"]);
-    expect(await tagsDoContato(dono.contato)).toEqual(["intacto"]);
+    expect(contact.rows[0].r).toBeNull();
+    expect(await tagsOfDeal(owner.lead)).toEqual(["intacto"]);
+    expect(await tagsOfContact(owner.contato)).toEqual(["intacto"]);
   });
 });

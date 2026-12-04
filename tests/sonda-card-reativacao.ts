@@ -39,26 +39,26 @@ async function main(): Promise<void> {
 
   const card = page.locator(`[${CARD_ATTR}="${leadId}"]`);
   await card.waitFor({ timeout: 15000 });
-  const alturaComProposta = (await card.boundingBox())?.height ?? 0;
-  const texto = (await card.textContent())?.replace(/\s+/g, " ").trim() ?? "";
+  const heightWithProposal = (await card.boundingBox())?.height ?? 0;
+  const text = (await card.textContent())?.replace(/\s+/g, " ").trim() ?? "";
 
-  // Um card VIZINHO sem proposta, para a altura ser comparada e não julgada.
-  const vizinho = page.locator(`[${CARD_ATTR}]`).filter({ hasNotText: "Retomada — prova" }).first();
-  const alturaSemProposta = (await vizinho.boundingBox())?.height ?? 0;
 
-  console.info(`1. a faixa mostra a proposta? ${texto.includes("Resume contact?") ? "SIM" : "NÃO"}`);
-  console.info(`2. mostra o PRAZO? ${/· \d+[hdm]/.test(texto) ? "SIM — " + (texto.match(/· \d+[hdm]/)?.[0] ?? "") : "NÃO ← proposta com prazo que esconde o prazo"}`);
+  const neighbor = page.locator(`[${CARD_ATTR}]`).filter({ hasNotText: "Retomada — prova" }).first();
+  const heightWithoutProposal = (await neighbor.boundingBox())?.height ?? 0;
+
+  console.info(`1. a faixa mostra a proposta? ${text.includes("Resume contact?") ? "SIM" : "NÃO"}`);
+  console.info(`2. mostra o PRAZO? ${/· \d+[hdm]/.test(text) ? "SIM — " + (text.match(/· \d+[hdm]/)?.[0] ?? "") : "NÃO ← proposta com prazo que esconde o prazo"}`);
   console.info(`3. os dois botões existem? Retomar=${await card.getByRole("button", { name: /Retomar contato com/ }).count()} Encerrar=${await card.getByRole("button", { name: /Encerrar/ }).count()}`);
-  console.info(`4. o card cresceu? com=${alturaComProposta}px sem=${alturaSemProposta}px → ${Math.abs(alturaComProposta - alturaSemProposta) <= 2 ? "NÃO (mesma altura)" : "SIM ← quebra o orçamento do card"}`);
+  console.info(`4. o card cresceu? com=${heightWithProposal}px sem=${heightWithoutProposal}px → ${Math.abs(heightWithProposal - heightWithoutProposal) <= 2 ? "NÃO (mesma altura)" : "SIM ← quebra o orçamento do card"}`);
   await page.screenshot({ path: "evidence/wave7-card-reativacao.png" });
 
-  // 5. o clique DECIDE — e o card volta ao estado sem proposta.
+
   await card.getByRole("button", { name: /Retomar contato com/ }).click();
   await page.waitForTimeout(3500);
-  const { data: depois } = await admin
+  const { data: after } = await admin
     .from("crm_lead_reactivations").select("status").eq("id", p.id).maybeSingle();
-  const textoDepois = (await card.textContent())?.replace(/\s+/g, " ").trim() ?? "";
-  console.info(`5. clicar em Retomar → status=${(depois as { status: string }).status} · a faixa ainda oferece? ${textoDepois.includes("Resume contact?") ? "SIM ← defeito" : "NÃO"}`);
+  const textAfter = (await card.textContent())?.replace(/\s+/g, " ").trim() ?? "";
+  console.info(`5. clicar em Retomar → status=${(after as { status: string }).status} · a faixa ainda oferece? ${textAfter.includes("Resume contact?") ? "SIM ← defeito" : "NÃO"}`);
   await page.screenshot({ path: "evidence/wave7-card-reativacao-decidido.png" });
 
   await admin.from("crm_leads").delete().eq("id", leadId);

@@ -8,43 +8,43 @@ import { limparMemoCheckExists } from "@/lib/waha/resolve-contact-whatsapp-id";
 const ORG = "00000000-0000-4000-8000-000000002981";
 const WAHA_BASE = "http://localhost:3030";
 
-interface Pedido {
+interface Order {
   url: string;
   method: string;
   body: Record<string, unknown> | null;
 }
 
-function stubWaha(opcoes: {
+function stubWaha(options: {
   resposta?: unknown;
   statusDoVisto?: number;
   checkExists?: (phone: string) => { numberExists: boolean; pn?: string; chatId?: string };
 } = {}) {
   vi.stubEnv("WAHA_API_BASE_URL", WAHA_BASE);
   vi.stubEnv("WAHA_API_KEY", "hash123");
-  const pedidos: Pedido[] = [];
+  const orders: Order[] = [];
   const fetchMock = vi.fn().mockImplementation((url: unknown, init?: RequestInit) => {
     const href = String(url);
-    const cru = typeof init?.body === "string" ? init.body : null;
-    pedidos.push({
+    const raw = typeof init?.body === "string" ? init.body : null;
+    orders.push({
       url: href,
       method: init?.method ?? "GET",
-      body: cru ? (JSON.parse(cru) as Record<string, unknown>) : null,
+      body: raw ? (JSON.parse(raw) as Record<string, unknown>) : null,
     });
     if (href.includes("/api/sendSeen")) {
-      return Promise.resolve(new Response("{}", { status: opcoes.statusDoVisto ?? 200 }));
+      return Promise.resolve(new Response("{}", { status: options.statusDoVisto ?? 200 }));
     }
     if (href.includes("/api/contacts/check-exists")) {
       const phone = new URL(href).searchParams.get("phone") ?? "";
-      const body = opcoes.checkExists?.(phone) ?? { numberExists: true, chatId: `${phone}@c.us` };
+      const body = options.checkExists?.(phone) ?? { numberExists: true, chatId: `${phone}@c.us` };
       return Promise.resolve(Response.json(body));
     }
-    return Promise.resolve(Response.json(opcoes.resposta ?? { id: { _serialized: "ABC123" } }));
+    return Promise.resolve(Response.json(options.resposta ?? { id: { _serialized: "ABC123" } }));
   });
   vi.stubGlobal("fetch", fetchMock);
-  return pedidos;
+  return orders;
 }
 
-const envio = (to: string, extra: Partial<OutboundEnvelope> = {}) =>
+const send = (to: string, extra: Partial<OutboundEnvelope> = {}) =>
   getAdapter("waha").send({
     organizationId: ORG,
     sessionRef: "default",
@@ -54,8 +54,8 @@ const envio = (to: string, extra: Partial<OutboundEnvelope> = {}) =>
     ...extra,
   });
 
-const doVisto = (pedidos: Pedido[]) => pedidos.filter((p) => p.url.includes("/api/sendSeen"));
-const doTexto = (pedidos: Pedido[]) => pedidos.filter((p) => p.url.includes("/api/sendText"));
+const visaLocal = (orders: Order[]) => orders.filter((p) => p.url.includes("/api/sendSeen"));
+const doText = (orders: Order[]) => orders.filter((p) => p.url.includes("/api/sendText"));
 
 afterEach(() => {
   limparMemoCheckExists();
@@ -64,65 +64,65 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** O visto não segura o retorno: a falha dele aparece DEPOIS, no log. */
-const warnDoVisto = () =>
+
+const warnVisa = () =>
   vi.spyOn(logger, "warn").mockImplementation(() => undefined);
 
-describe("o visto azul ao responder (#2981)", () => {
-  it("a conversa é marcada como lida — POST /api/sendSeen, com a sessão no CORPO", async () => {
-    const pedidos = stubWaha();
+describe("the blue tick when responding (#2981)", () => {
+  it("the conversation is marked as read — POST /api/sendSeen, with the session in the BODY", async () => {
+    const orders = stubWaha();
 
-    await envio("5531999998888@c.us");
+    await send("5531999998888@c.us");
 
-    const visto = doVisto(pedidos);
-    expect(visto, "nenhuma marcação de leitura saiu no envio").toHaveLength(1);
-    expect(visto[0]!.url).toBe(`${WAHA_BASE}/api/sendSeen`);
-    expect(visto[0]!.method).toBe("POST");
-    expect(visto[0]!.body).toEqual({ session: "default", chatId: "5531999998888@c.us" });
+    const visa = visaLocal(orders);
+    expect(visa, "nenhuma marcação de leitura saiu no envio").toHaveLength(1);
+    expect(visa[0]!.url).toBe(`${WAHA_BASE}/api/sendSeen`);
+    expect(visa[0]!.method).toBe("POST");
+    expect(visa[0]!.body).toEqual({ session: "default", chatId: "5531999998888@c.us" });
   });
 
-  it("marca DEPOIS de enviar: a resposta não espera o recibo de leitura", async () => {
-    const pedidos = stubWaha();
+  it("mark AFTER sending: response does not wait for read receipt", async () => {
+    const orders = stubWaha();
 
-    await envio("5531999998888@c.us");
+    await send("5531999998888@c.us");
 
-    const caminho = pedidos
+    const path = orders
       .filter((p) => p.url.includes("/api/sendText") || p.url.includes("/api/sendSeen"))
       .map((p) => (p.url.includes("/api/sendText") ? "texto" : "visto"));
-    expect(caminho).toEqual(["texto", "visto"]);
+    expect(path).toEqual(["texto", "visto"]);
   });
 
-  it("marca o MESMO endereço resolvido do envio (o @lid que o check-exists devolveu)", async () => {
-    const pedidos = stubWaha({
+  it("marks the SAME resolved shipping address (the @lid that check-exists returned)", async () => {
+    const orders = stubWaha({
       checkExists: () => ({ numberExists: true, chatId: "23423462304912@lid", pn: "5532984793302@c.us" }),
     });
 
-    await envio("5532984793302@c.us");
+    await send("5532984793302@c.us");
 
-    // O CRM endereça por telefone e o WhatsApp responde pelo @lid: marcar o
-    // telefone deixaria sem visto exatamente a conversa que foi respondida.
-    expect(doTexto(pedidos).at(-1)!.body?.chatId).toBe("23423462304912@lid");
-    expect(doVisto(pedidos).at(-1)!.body?.chatId).toBe("23423462304912@lid");
+
+
+    expect(doText(orders).at(-1)!.body?.chatId).toBe("23423462304912@lid");
+    expect(visaLocal(orders).at(-1)!.body?.chatId).toBe("23423462304912@lid");
   });
 
-  it("mídia também marca — o visto não é enfeite do caminho de texto", async () => {
-    const pedidos = stubWaha({ resposta: { key: { id: "VOICE1" } } });
+  it("media also marks — the check mark is not a decoration of the text path", async () => {
+    const orders = stubWaha({ resposta: { key: { id: "VOICE1" } } });
 
-    await envio("5531999998888@c.us", {
+    await send("5531999998888@c.us", {
       kind: "audio",
       body: undefined,
       media: { url: "https://x/a.ogg", mime: "audio/ogg" },
     });
 
-    expect(pedidos.some((p) => p.url.includes("/api/sendVoice"))).toBe(true);
-    expect(doVisto(pedidos)).toHaveLength(1);
+    expect(orders.some((p) => p.url.includes("/api/sendVoice"))).toBe(true);
+    expect(visaLocal(orders)).toHaveLength(1);
   });
 
-  it("visto que FALHA (500) não derruba a resposta, e a resposta é a de sempre", async () => {
-    const pedidos = stubWaha({ statusDoVisto: 500 });
-    const warn = warnDoVisto();
+  it("since FAIL (500) does not overturn the answer, and the answer is the usual one", async () => {
+    const orders = stubWaha({ statusDoVisto: 500 });
+    const warn = warnVisa();
 
-    await expect(envio("5531999998888@c.us")).resolves.toEqual({ externalId: "ABC123" });
+    await expect(send("5531999998888@c.us")).resolves.toEqual({ externalId: "ABC123" });
     await vi.waitFor(() =>
       expect(warn).toHaveBeenCalledWith(
         expect.stringContaining("não marcada como lida"),
@@ -130,32 +130,32 @@ describe("o visto azul ao responder (#2981)", () => {
       ),
     );
 
-    // As duas metades de novo, no MESMO caso: tentou marcar e a mensagem saiu.
-    expect(doVisto(pedidos)).toHaveLength(1);
-    expect(doTexto(pedidos).at(-1)!.body).toEqual({
+
+    expect(visaLocal(orders)).toHaveLength(1);
+    expect(doText(orders).at(-1)!.body).toEqual({
       session: "default",
       chatId: "5531999998888@c.us",
       text: "oi",
     });
   });
 
-  it("visto que EXPLODE na rede (fetch rejeitado) também não derruba a resposta", async () => {
+  it("since it EXPLODES on the network (rejected fetch) it also does not drop the response", async () => {
     vi.stubEnv("WAHA_API_BASE_URL", WAHA_BASE);
     vi.stubEnv("WAHA_API_KEY", "hash123");
-    let vistoTentado = false;
+    let visaTried = false;
     vi.stubGlobal(
       "fetch",
       vi.fn().mockImplementation((url: unknown) =>
         String(url).includes("/api/sendSeen")
-          ? ((vistoTentado = true), Promise.reject(new TypeError("fetch failed")))
+          ? ((visaTried = true), Promise.reject(new TypeError("fetch failed")))
           : Promise.resolve(Response.json({ id: { _serialized: "ABC123" } })),
       ),
     );
 
-    const warn = warnDoVisto();
+    const warn = warnVisa();
 
-    await expect(envio("5531999998888@c.us")).resolves.toEqual({ externalId: "ABC123" });
-    expect(vistoTentado, "o caminho do visto não foi exercitado").toBe(true);
+    await expect(send("5531999998888@c.us")).resolves.toEqual({ externalId: "ABC123" });
+    expect(visaTried, "o caminho do visto não foi exercitado").toBe(true);
     await vi.waitFor(() =>
       expect(warn).toHaveBeenCalledWith(
         expect.stringContaining("não marcada como lida"),
@@ -164,45 +164,45 @@ describe("o visto azul ao responder (#2981)", () => {
     );
   });
 
-  it("sendSeen PENDURADO não segura o send: o externalId volta sem esperar o visto", async () => {
+  it("sendSeen HANGING does not hold the send: the externalId returns without waiting for the visa", async () => {
     vi.stubEnv("WAHA_API_BASE_URL", WAHA_BASE);
     vi.stubEnv("WAHA_API_KEY", "hash123");
-    let vistoTentado = false;
+    let visaTried = false;
     vi.stubGlobal(
       "fetch",
       vi.fn().mockImplementation((url: unknown) =>
         String(url).includes("/api/sendSeen")
-          ? ((vistoTentado = true), new Promise<Response>(() => undefined))
+          ? ((visaTried = true), new Promise<Response>(() => undefined))
           : Promise.resolve(Response.json({ id: { _serialized: "ABC123" } })),
       ),
     );
 
-    await expect(envio("5531999998888@c.us")).resolves.toEqual({ externalId: "ABC123" });
-    expect(vistoTentado, "o visto nem chegou a sair").toBe(true);
+    await expect(send("5531999998888@c.us")).resolves.toEqual({ externalId: "ABC123" });
+    expect(visaTried, "o visto nem chegou a sair").toBe(true);
   }, 2_000);
 
-  it("resposta em GRUPO sai, mas sem visto: marcaria como lidas as mensagens dos outros", async () => {
-    const pedidos = stubWaha();
+  it("response in GROUP leaves, but without a checkmark: it would mark the messages of others as read", async () => {
+    const orders = stubWaha();
 
-    await expect(envio("120363000000000000@g.us")).resolves.toEqual({ externalId: "ABC123" });
+    await expect(send("120363000000000000@g.us")).resolves.toEqual({ externalId: "ABC123" });
 
-    expect(doTexto(pedidos).at(-1)!.body?.chatId).toBe("120363000000000000@g.us");
-    expect(doVisto(pedidos)).toHaveLength(0);
+    expect(doText(orders).at(-1)!.body?.chatId).toBe("120363000000000000@g.us");
+    expect(visaLocal(orders)).toHaveLength(0);
   });
 
-  it("sem env do WAHA nada sai pela rede — nem o visto", async () => {
+  it("without WAHA env nothing goes through the network — not even the visa", async () => {
     vi.stubEnv("WAHA_API_BASE_URL", "");
     vi.stubEnv("WAHA_API_KEY", "");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(envio("5531999998888@c.us")).resolves.toEqual({ externalId: null });
+    await expect(send("5531999998888@c.us")).resolves.toEqual({ externalId: null });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
 describe("WahaClient.sendSeen", () => {
-  it("status de erro vira throw `waha_<status>`", async () => {
+  it("error status becomes throw `waha_<status>`", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 503 })));
     const { WahaClient } = await import("@/lib/waha/client");
 

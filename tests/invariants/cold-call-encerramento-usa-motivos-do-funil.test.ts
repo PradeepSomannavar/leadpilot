@@ -12,14 +12,14 @@ vi.mock("@/lib/auth/require-role", () => ({
   requireRole: async () => ({
     ok: true,
     user: { id: "00000000-0000-4000-8000-000000000001", idioma: "pt-BR" },
-    org: { orgId: organizacaoDaVez(), role: "manager" },
+    org: { orgId: organizationOfTime(), role: "manager" },
   }),
 }));
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => true }));
 vi.mock("@/lib/audit", () => ({ audit: async () => undefined }));
 vi.mock("@/lib/leads/activity-emitter", () => ({ emitLeadActivity: async () => ({ ok: true }) }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => clienteDoSgbd() }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => clienteDoSgbd() }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerOfSgbd() }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => customerOfSgbd() }));
 
 import { POST as criarFunil } from "@/app/api/v1/cold-call/route";
 import { POST as registrarResultado } from "@/app/api/v1/cold-call/resultado/route";
@@ -31,17 +31,17 @@ const pool = new pg.Pool({
 });
 afterAll(() => pool.end());
 
-let orgAtual = "";
-const organizacaoDaVez = () => orgAtual;
+let orgCurrent = "";
+const organizationOfTime = () => orgCurrent;
 
-type Resposta = { data: unknown; error: { message: string; code?: string } | null };
+type Response = { data: unknown; error: { message: string; code?: string } | null };
 
-/** O embed do PostgREST que a rota de resultado usa, traduzido para subconsulta. */
-const EMBED_DO_FUNIL =
+
+const EMBEDDOPIPELINE =
   "(select jsonb_build_object('settings', p.settings) from public.crm_pipelines p where p.id = crm_leads.pipeline_id) as crm_pipelines";
 
-/** O mínimo do `PostgrestQueryBuilder` que este caminho usa, preso ao pool do harness. */
-class Consulta {
+
+class Query {
   private modo: "select" | "update" | "insert" = "select";
   private colunas = "*";
   private retorno: string | null = null;
@@ -53,33 +53,33 @@ class Consulta {
 
   constructor(private readonly tabela: string) {}
 
-  select(colunas = "*"): this {
-    const traduzidas = colunas.replace("crm_pipelines(settings)", EMBED_DO_FUNIL);
+  select(columns = "*"): this {
+    const traduzidas = columns.replace("crm_pipelines(settings)", EMBEDDOPIPELINE);
     if (this.modo === "select") this.colunas = traduzidas;
     else this.retorno = traduzidas;
     return this;
   }
 
-  insert(dados: Record<string, unknown> | Record<string, unknown>[]): this {
+  insert(dateLocal: Record<string, unknown> | Record<string, unknown>[]): this {
     this.modo = "insert";
-    this.dados = dados;
+    this.dados = dateLocal;
     return this;
   }
 
-  update(dados: Record<string, unknown>): this {
+  update(dateLocal: Record<string, unknown>): this {
     this.modo = "update";
-    this.dados = dados;
+    this.dados = dateLocal;
     return this;
   }
 
-  eq(coluna: string, valor: unknown): this {
-    this.filtros.push(`${coluna} = $${this.params.length + 1}`);
-    this.params.push(valor);
+  eq(column: string, value: unknown): this {
+    this.filtros.push(`${column} = $${this.params.length + 1}`);
+    this.params.push(value);
     return this;
   }
 
-  order(coluna: string, opcoes?: { ascending?: boolean }): this {
-    this.ordenacao = ` order by ${coluna}${opcoes?.ascending === false ? " desc" : ""}`;
+  order(column: string, options?: { ascending?: boolean }): this {
+    this.ordenacao = ` order by ${column}${options?.ascending === false ? " desc" : ""}`;
     return this;
   }
 
@@ -92,7 +92,7 @@ class Consulta {
     return this.filtros.length ? ` where ${this.filtros.join(" and ")}` : "";
   }
 
-  private async executar(): Promise<Resposta> {
+  private async executar(): Promise<Response> {
     try {
       if (this.modo === "select") {
         const r = await pool.query(
@@ -102,28 +102,28 @@ class Consulta {
         return { data: r.rows, error: null };
       }
       if (this.modo === "update") {
-        const dados = this.dados as Record<string, unknown>;
-        const colunas = Object.keys(dados);
-        const sets = colunas.map((c, i) => `${c} = $${this.params.length + i + 1}`).join(", ");
+        const dateLocal = this.dados as Record<string, unknown>;
+        const columns = Object.keys(dateLocal);
+        const sets = columns.map((c, i) => `${c} = $${this.params.length + i + 1}`).join(", ");
         const r = await pool.query(
           `update public.${this.tabela} set ${sets}${this.where()} returning ${this.retorno ?? "*"}`,
-          [...this.params, ...colunas.map((c) => dados[c])],
+          [...this.params, ...columns.map((c) => dateLocal[c])],
         );
         return { data: r.rows, error: null };
       }
-      const linhas = Array.isArray(this.dados) ? this.dados : [this.dados!];
-      const colunas = Object.keys(linhas[0]!);
-      const valores: unknown[] = [];
-      const tuplas = linhas.map((linha) => {
-        const marcas = colunas.map((c) => {
-          valores.push(linha[c]);
-          return `$${valores.length}`;
+      const rowsLocal = Array.isArray(this.dados) ? this.dados : [this.dados!];
+      const columns = Object.keys(rowsLocal[0]!);
+      const values: unknown[] = [];
+      const tuplas = rowsLocal.map((row) => {
+        const brands = columns.map((c) => {
+          values.push(row[c]);
+          return `$${values.length}`;
         });
-        return `(${marcas.join(", ")})`;
+        return `(${brands.join(", ")})`;
       });
       const r = await pool.query(
-        `insert into public.${this.tabela} (${colunas.join(", ")}) values ${tuplas.join(", ")} returning ${this.retorno ?? "*"}`,
-        valores,
+        `insert into public.${this.tabela} (${columns.join(", ")}) values ${tuplas.join(", ")} returning ${this.retorno ?? "*"}`,
+        values,
       );
       return { data: r.rows, error: null };
     } catch (err) {
@@ -132,82 +132,82 @@ class Consulta {
     }
   }
 
-  async maybeSingle(): Promise<Resposta> {
+  async maybeSingle(): Promise<Response> {
     const r = await this.executar();
     if (r.error) return r;
     return { data: (r.data as unknown[])[0] ?? null, error: null };
   }
 
-  async single(): Promise<Resposta> {
+  async single(): Promise<Response> {
     return this.maybeSingle();
   }
 
-  then<R1 = Resposta, R2 = never>(
-    ok?: ((v: Resposta) => R1 | PromiseLike<R1>) | null,
-    falha?: ((e: unknown) => R2 | PromiseLike<R2>) | null,
-  ): Promise<R1 | R2> {
-    return this.executar().then(ok, falha);
+  then<R_1 = Response, R_2 = never>(
+    ok?: ((v: Response) => R_1 | PromiseLike<R_1>) | null,
+    failure?: ((e: unknown) => R_2 | PromiseLike<R_2>) | null,
+  ): Promise<R_1 | R_2> {
+    return this.executar().then(ok, failure);
   }
 }
 
-function clienteDoSgbd(): unknown {
+function customerOfSgbd(): unknown {
   return {
-    from: (tabela: string) => new Consulta(tabela),
-    rpc: async (nome: string) => ({ data: null, error: { message: `dublê: rpc não dublada ${nome}` } }),
+    from: (table: string) => new Query(table),
+    rpc: async (name: string) => ({ data: null, error: { message: `dublê: rpc não dublada ${name}` } }),
     auth: { getUser: async () => ({ data: { user: null }, error: null }) },
   };
 }
 
-async function novaOrganizacao(): Promise<string> {
+async function newOrganization(): Promise<string> {
   const org = randomUUID();
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name) values ($1, $2, 'Cold LTDA', 'Cold')`,
     [org, `cold-${org.slice(0, 8)}`],
   );
-  orgAtual = org;
+  orgCurrent = org;
   return org;
 }
 
-/** O funil como o POST da main o criava: marcado como cold call e SEM `lost_reasons`. */
-async function funilAntigo(org: string): Promise<string> {
+
+async function pipelineOld(org: string): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into crm_pipelines (organization_id, name, slug, position, settings)
      values ($1, 'Cold Call', $2, 100, $3) returning id`,
     [org, `cold-call-${org.slice(0, 8)}`, { cold_call: { ativo: true, roteiro: "" } }],
   );
-  const funil = rows[0]!.id;
+  const pipeline = rows[0]!.id;
   for (const [i, e] of ETAPAS_DO_COLD_CALL.entries()) {
     await pool.query(
       `insert into crm_stages (organization_id, pipeline_id, name, slug, position, is_won, is_lost)
        values ($1, $2, $3, $4, $5, $6, $7)`,
-      [org, funil, e.name, e.slug, (i + 1) * 1000, e.is_won, e.is_lost],
+      [org, pipeline, e.name, e.slug, (i + 1) * 1000, e.is_won, e.is_lost],
     );
   }
-  return funil;
+  return pipeline;
 }
 
-async function leadNaFila(org: string, funil: string): Promise<string> {
+async function leadInQueue(org: string, pipeline: string): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into crm_leads (organization_id, pipeline_id, stage_id, title, status)
      select $1, $2, s.id, 'Padaria', 'open' from crm_stages s where s.pipeline_id = $2 and s.slug = 'na-fila'
      returning id`,
-    [org, funil],
+    [org, pipeline],
   );
   return rows[0]!.id;
 }
 
-async function registrar(leadId: string, resultado: string) {
-  const resposta = await registrarResultado(
+async function record(leadId: string, result: string) {
+  const response = await registrarResultado(
     new NextRequest("http://localhost/api/v1/cold-call/resultado", {
       method: "POST",
-      body: JSON.stringify({ lead_id: leadId, resultado }),
+      body: JSON.stringify({ lead_id: leadId, resultado: result }),
       headers: { "content-type": "application/json" },
     }),
   );
-  return { status: resposta.status, corpo: (await resposta.json()) as { error?: { code: string } } };
+  return { status: response.status, corpo: (await response.json()) as { error?: { code: string } } };
 }
 
-async function estadoDoLead(leadId: string) {
+async function stateOfLead(leadId: string) {
   const { rows } = await pool.query<{ status: string; lost_reason: string | null; slug: string }>(
     `select l.status, l.lost_reason, s.slug from crm_leads l join crm_stages s on s.id = l.stage_id where l.id = $1`,
     [leadId],
@@ -215,79 +215,79 @@ async function estadoDoLead(leadId: string) {
   return rows[0]!;
 }
 
-async function motivosDoFunil(funil: string): Promise<unknown[]> {
+async function reasonsOfPipeline(pipeline: string): Promise<unknown[]> {
   const { rows } = await pool.query<{ lista: unknown[] | null }>(
     `select settings->'lost_reasons' as lista from crm_pipelines where id = $1`,
-    [funil],
+    [pipeline],
   );
   return rows[0]!.lista ?? [];
 }
 
-const QUE_ENCERRAM = (Object.keys(RESULTADOS) as (keyof typeof RESULTADOS)[]).filter(
+const THAT_ENCERRAM = (Object.keys(RESULTADOS) as (keyof typeof RESULTADOS)[]).filter(
   (r) => "perde" in RESULTADOS[r],
 );
 
-describe("resultados do Cold Call que encerram o lead", () => {
-  it("a lista vem das regras: três resultados encerram", () => {
-    expect(QUE_ENCERRAM).toEqual(["sem_interesse", "numero_errado", "removido"]);
-    expect(MOTIVOS_DE_PERDA_DO_COLD_CALL).toEqual(QUE_ENCERRAM.map((r) => RESULTADOS[r].rotulo));
+describe("Cold Call results that close the lead", () => {
+  it("the list comes from the rules: three results end", () => {
+    expect(THAT_ENCERRAM).toEqual(["sem_interesse", "numero_errado", "removido"]);
+    expect(MOTIVOS_DE_PERDA_DO_COLD_CALL).toEqual(THAT_ENCERRAM.map((r) => RESULTADOS[r].rotulo));
   });
 
-  it("o funil nasce com os motivos", async () => {
-    await novaOrganizacao();
-    const criado = await criarFunil();
-    expect(criado.status).toBe(201);
-    const { data } = (await criado.json()) as { data: { id: string } };
-    expect(await motivosDoFunil(data.id)).toEqual(expect.arrayContaining([...MOTIVOS_DE_PERDA_DO_COLD_CALL]));
+  it("the funnel is born with the reasons", async () => {
+    await newOrganization();
+    const created = await criarFunil();
+    expect(created.status).toBe(201);
+    const { data: date } = (await created.json()) as { data: { id: string } };
+    expect(await reasonsOfPipeline(date.id)).toEqual(expect.arrayContaining([...MOTIVOS_DE_PERDA_DO_COLD_CALL]));
   });
 
-  for (const resultado of QUE_ENCERRAM) {
-    it(`funil recém-criado: ${resultado} responde 200 e o lead sai da fila`, async () => {
-      const org = await novaOrganizacao();
-      const criado = await criarFunil();
-      const { data } = (await criado.json()) as { data: { id: string } };
-      const lead = await leadNaFila(org, data.id);
+  for (const result of THAT_ENCERRAM) {
+    it(`newly created funnel: ${result} responds 200 and the lead leaves the queue`, async () => {
+      const org = await newOrganization();
+      const created = await criarFunil();
+      const { data: date } = (await created.json()) as { data: { id: string } };
+      const lead = await leadInQueue(org, date.id);
 
-      const r = await registrar(lead, resultado);
+      const r = await record(lead, result);
       expect(r.corpo.error?.code).toBeUndefined();
       expect(r.status).toBe(200);
-      expect(await estadoDoLead(lead)).toEqual({ status: "lost", lost_reason: RESULTADOS[resultado].rotulo, slug: "perdido" });
+      expect(await stateOfLead(lead)).toEqual({ status: "lost", lost_reason: RESULTADOS[result].rotulo, slug: "perdido" });
     });
 
-    it(`funil antigo sem os motivos: ${resultado} responde 200 e o lead sai da fila`, async () => {
-      const org = await novaOrganizacao();
-      const funil = await funilAntigo(org);
-      const lead = await leadNaFila(org, funil);
+    it(`old funnel without the reasons: ${result} responds 200 and the lead leaves the queue`, async () => {
+      const org = await newOrganization();
+      const pipeline = await pipelineOld(org);
+      const lead = await leadInQueue(org, pipeline);
 
-      const r = await registrar(lead, resultado);
+      const r = await record(lead, result);
       expect(r.corpo.error?.code).toBeUndefined();
       expect(r.status).toBe(200);
-      expect(await estadoDoLead(lead)).toEqual({ status: "lost", lost_reason: RESULTADOS[resultado].rotulo, slug: "perdido" });
+      expect(await stateOfLead(lead)).toEqual({ status: "lost", lost_reason: RESULTADOS[result].rotulo, slug: "perdido" });
     });
   }
 
-  it("funil antigo: acrescentar é idempotente e preserva o que já estava", async () => {
-    const org = await novaOrganizacao();
-    const funil = await funilAntigo(org);
+  it("old funnel: adding is idempotent and preserves what was already there", async () => {
+    const org = await newOrganization();
+    const pipeline = await pipelineOld(org);
     await pool.query(
       `update crm_pipelines set settings = settings || '{"lost_reasons": [{"label": "Sem orçamento", "categoria": "Cliente"}]}'::jsonb where id = $1`,
-      [funil],
+      [pipeline],
     );
-    for (const resultado of QUE_ENCERRAM) {
-      expect((await registrar(await leadNaFila(org, funil), resultado)).status).toBe(200);
+    for (const result of THAT_ENCERRAM) {
+      expect((await record(await leadInQueue(org, pipeline), result)).status).toBe(200);
     }
-    expect(await motivosDoFunil(funil)).toEqual([
+    expect(await reasonsOfPipeline(pipeline)).toEqual([
       { label: "No budget", categoria: "Client" },
       ...MOTIVOS_DE_PERDA_DO_COLD_CALL,
     ]);
   });
 
-  it("funil comum não ganha motivo: a rota recusa antes", async () => {
-    const org = await novaOrganizacao();
-    const funil = await funilAntigo(org);
-    await pool.query(`update crm_pipelines set settings = '{}'::jsonb where id = $1`, [funil]);
-    const r = await registrar(await leadNaFila(org, funil), "removido");
+  it("common funnel does not gain reason: the route refuses before", async () => {
+    const org = await newOrganization();
+    const pipeline = await pipelineOld(org);
+    await pool.query(`update crm_pipelines set settings = '{}'::jsonb where id = $1`, [pipeline]);
+    const r = await record(await leadInQueue(org, pipeline), "removido");
     expect(r.status).toBe(422);
-    expect(await motivosDoFunil(funil)).toEqual([]);
+    expect(await reasonsOfPipeline(pipeline)).toEqual([]);
   });
 });

@@ -8,7 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA = path.join(process.cwd(), "evidence/inbox-selecionada-no-escuro");
+const EVIDENCE = path.join(process.cwd(), "evidence/inbox-selecionada-no-escuro");
 
 interface Creds {
   password: string;
@@ -21,50 +21,50 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-const PREFIXO = "Selecionada no Escuro E2E";
-const NOME_DO_CONTATO = `${PREFIXO} ${Date.now()}`;
-const MENSAGEM = "Oi, ainda tem disponível?";
+const PREFIX = "Selecionada no Escuro E2E";
+const NAME_OF_CONTACT = `${PREFIX} ${Date.now()}`;
+const MESSAGE = "Oi, ainda tem disponível?";
 
 let creds: Creds;
-let conversaId = "";
+let conversationId = "";
 
-async function login(page: Page, email: string, senha: string): Promise<void> {
+async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
+  await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
-async function limpar(): Promise<void> {
-  const { data } = await admin
+async function clean(): Promise<void> {
+  const { data: date } = await admin
     .from("contacts")
     .select("id")
     .eq("organization_id", creds.org_id)
-    .like("display_name", `${PREFIXO}%`);
-  const ids = ((data as Array<{ id: string }> | null) ?? []).map((c) => c.id);
+    .like("display_name", `${PREFIX}%`);
+  const ids = ((date as Array<{ id: string }> | null) ?? []).map((c) => c.id);
   if (ids.length === 0) return;
   await admin.from("messages").delete().in("contact_id", ids);
   await admin.from("conversations").delete().in("contact_id", ids);
   await admin.from("contacts").delete().in("id", ids);
 }
 
-function medir(el: Element): { contraste: number; fundo: [number, number, number] } {
+function measure(el: Element): { contraste: number; fundo: [number, number, number] } {
   const rgba = (s: string) => {
     const n = s.match(/[\d.]+/g)!.map(Number);
     return { r: n[0]!, g: n[1]!, b: n[2]!, a: n[3] ?? 1 };
   };
   const camadas: Array<{ r: number; g: number; b: number; a: number }> = [];
-  for (let no: Element | null = el; no; no = no.parentElement) {
-    const c = rgba(getComputedStyle(no).backgroundColor);
+  for (let inValue: Element | null = el; inValue; inValue = inValue.parentElement) {
+    const c = rgba(getComputedStyle(inValue).backgroundColor);
     if (c.a > 0) camadas.push(c);
     if (c.a >= 1) break;
   }
-  let fundo = { r: 255, g: 255, b: 255 };
+  let background = { r: 255, g: 255, b: 255 };
   for (const c of camadas.reverse()) {
-    fundo = { r: c.r * c.a + fundo.r * (1 - c.a), g: c.g * c.a + fundo.g * (1 - c.a), b: c.b * c.a + fundo.b * (1 - c.a) };
+    background = { r: c.r * c.a + background.r * (1 - c.a), g: c.g * c.a + background.g * (1 - c.a), b: c.b * c.a + background.b * (1 - c.a) };
   }
-  const texto = rgba(getComputedStyle(el).color);
+  const text = rgba(getComputedStyle(el).color);
   const lum = ({ r, g, b }: { r: number; g: number; b: number }) => {
     const f = (v: number) => {
       const s = v / 255;
@@ -72,11 +72,11 @@ function medir(el: Element): { contraste: number; fundo: [number, number, number
     };
     return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
   };
-  const [a, b] = [lum(texto), lum(fundo)].sort((x, y) => y - x);
-  return { contraste: (a! + 0.05) / (b! + 0.05), fundo: [fundo.r, fundo.g, fundo.b].map(Math.round) as [number, number, number] };
+  const [a, b] = [lum(text), lum(background)].sort((x, y) => y - x);
+  return { contraste: (a! + 0.05) / (b! + 0.05), fundo: [background.r, background.g, background.b].map(Math.round) as [number, number, number] };
 }
 
-test.describe("Inbox — a conversa selecionada é legível no tema escuro", () => {
+test.describe("Inbox — selected conversation is readable in dark theme", () => {
   test.describe.configure({ timeout: 180_000 });
 
   test.beforeAll(async () => {
@@ -84,17 +84,17 @@ test.describe("Inbox — a conversa selecionada é legível no tema escuro", () 
       execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
     }
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-    await limpar();
+    await clean();
 
-    const { data: sessaoExistente } = await admin
+    const { data: sessionExisting } = await admin
       .from("channel_sessions")
       .select("id")
       .eq("organization_id", creds.org_id)
       .limit(1)
       .maybeSingle();
-    let sessaoId = (sessaoExistente as { id: string } | null)?.id ?? null;
-    if (!sessaoId) {
-      const { data, error } = await admin
+    let sessionId = (sessionExisting as { id: string } | null)?.id ?? null;
+    if (!sessionId) {
+      const { data: date, error } = await admin
         .from("channel_sessions")
         .insert({
           organization_id: creds.org_id,
@@ -104,131 +104,123 @@ test.describe("Inbox — a conversa selecionada é legível no tema escuro", () 
         .select("id")
         .single();
       if (error) throw new Error(`channel_sessions: ${error.message}`);
-      sessaoId = (data as { id: string }).id;
+      sessionId = (date as { id: string }).id;
     }
 
-    const agora = new Date().toISOString();
-    const { data: contato, error: erroContato } = await admin
+    const now = new Date().toISOString();
+    const { data: contact, error: errorContact } = await admin
       .from("contacts")
       .insert({
         organization_id: creds.org_id,
-        display_name: NOME_DO_CONTATO,
+        display_name: NAME_OF_CONTACT,
         phone_number: `+55119${String(Date.now()).slice(-8)}`,
       })
       .select("id")
       .single();
-    if (erroContato) throw new Error(`contacts: ${erroContato.message}`);
-    const contatoId = (contato as { id: string }).id;
+    if (errorContact) throw new Error(`contacts: ${errorContact.message}`);
+    const contactId = (contact as { id: string }).id;
 
-    const { data: conversa, error: erroConversa } = await admin
+    const { data: conversation, error: errorConversation } = await admin
       .from("conversations")
       .insert({
         organization_id: creds.org_id,
-        contact_id: contatoId,
-        channel_session_id: sessaoId,
+        contact_id: contactId,
+        channel_session_id: sessionId,
         status: "open",
-        last_message_at: agora,
-        last_inbound_at: agora,
-        last_message_preview: MENSAGEM,
+        last_message_at: now,
+        last_inbound_at: now,
+        last_message_preview: MESSAGE,
       })
       .select("id")
       .single();
-    if (erroConversa) throw new Error(`conversations: ${erroConversa.message}`);
-    conversaId = (conversa as { id: string }).id;
+    if (errorConversation) throw new Error(`conversations: ${errorConversation.message}`);
+    conversationId = (conversation as { id: string }).id;
 
     const { error } = await admin.from("messages").insert({
       organization_id: creds.org_id,
-      conversation_id: conversaId,
-      channel_session_id: sessaoId,
-      contact_id: contatoId,
+      conversation_id: conversationId,
+      channel_session_id: sessionId,
+      contact_id: contactId,
       direction: "inbound",
       status: "received",
       sent_via: "external_device",
       type: "text",
-      body: MENSAGEM,
-      sent_at: agora,
+      body: MESSAGE,
+      sent_at: now,
     });
     if (error) throw new Error(`messages: ${error.message}`);
   });
 
   test.afterAll(async () => {
-    await limpar();
+    await clean();
   });
 
-  test("no tema escuro, nome e prévia da conversa aberta têm contraste ≥ 4,5, também marcada no lote", async ({ page }) => {
+  test("in dark theme, name and preview of open conversation have contrast ≥ 4.5, also marked in batch", async ({ page }) => {
     await page.addInitScript(() => {
       try {
         window.localStorage.setItem("deskcomm-theme", "dark");
       } catch {
-        /* sem storage o teste reprova no poll abaixo, que é o que deve acontecer */
+        /* without storage the test fails in the poll below, which is what should happen */
       }
     });
     await login(page, creds.users.agent!.email, creds.password);
-    await page.goto(`/app/inbox?filter=all&id=${conversaId}`);
+    await page.goto(`/app/inbox?filter=all&id=${conversationId}`);
 
-    const linha = page.locator(`[data-conversation-id="${conversaId}"]`);
-    await expect(linha).toHaveAttribute("aria-current", "true", { timeout: 60_000 });
+    const row = page.locator(`[data-conversation-id="${conversationId}"]`);
+    await expect(row).toHaveAttribute("aria-current", "true", { timeout: 60_000 });
     await expect
       .poll(() => page.evaluate(() => document.documentElement.getAttribute("data-theme")))
       .toBe("dark");
-    const nome = linha.getByText(NOME_DO_CONTATO, { exact: true });
-    const previa = linha.locator("p", { hasText: MENSAGEM });
-    await expect(nome).toBeVisible();
-    await expect(previa).toBeVisible();
+    const name = row.getByText(NAME_OF_CONTACT, { exact: true });
+    const preview = row.locator("p", { hasText: MESSAGE });
+    await expect(name).toBeVisible();
+    await expect(preview).toBeVisible();
 
-    const medidas: string[] = [];
-    // Poll, não leitura única: o botão tem `transition-colors`, e uma leitura
-    // no meio da transição mede uma cor que nunca fica na tela.
-    const exigir = async (rotulo: string, alvo: typeof nome) => {
-      let ultimo = 0;
+    const measurements: string[] = [];
+    const require = async (label: string, target: typeof name) => {
+      let last = 0;
       await expect
-        .poll(async () => (ultimo = (await alvo.evaluate(medir)).contraste), { message: rotulo })
+        .poll(async () => (last = (await target.evaluate(measure)).contraste), { message: label })
         .toBeGreaterThanOrEqual(4.5);
-      medidas.push(`${rotulo}: ${ultimo.toFixed(2)}`);
+      measurements.push(`${label}: ${last.toFixed(2)}`);
     };
-    await exigir("aberta, nome", nome);
-    await exigir("aberta, prévia", previa);
+    await require("aberta, nome", name);
+    await require("aberta, prévia", preview);
 
-    // A captura com a conversa carregada (lista + thread), e os números ao lado.
-    await expect(page.getByText(MENSAGEM, { exact: true })).toHaveCount(2, { timeout: 60_000 });
-    fs.mkdirSync(EVIDENCIA, { recursive: true });
-    await page.screenshot({ path: path.join(EVIDENCIA, "01-selecionada-no-escuro.png"), animations: "disabled" });
+    await expect(page.getByText(MESSAGE, { exact: true })).toHaveCount(2, { timeout: 60_000 });
+    fs.mkdirSync(EVIDENCE, { recursive: true });
+    await page.screenshot({ path: path.join(EVIDENCE, "01-selecionada-no-escuro.png"), animations: "disabled" });
 
-    // ABERTA E MARCADA NO LOTE: o wrapper da linha pinta o `accent-soft`; se o
-    // botão também pintasse, a camada translúcida somava (prévia a 3,2:1).
-    const caixa = page.getByTestId(`selecao-em-lote-${conversaId}`);
-    await caixa.click();
-    await expect(caixa).toHaveAttribute("aria-checked", "true");
-    await exigir("aberta+marcada, nome", nome);
-    await exigir("aberta+marcada, prévia", previa);
+    const box = page.getByTestId(`selecao-em-lote-${conversationId}`);
+    await box.click();
+    await expect(box).toHaveAttribute("aria-checked", "true");
+    await require("aberta+marcada, nome", name);
+    await require("aberta+marcada, prévia", preview);
 
-    // Hover e foco não podem partir a linha em dois tons (coluna da caixa verde,
-    // resto cinza): o fundo atrás da prévia é o MESMO do wrapper.
-    const wrapper = linha.locator("xpath=..");
-    const mesmoFundo = async (rotulo: string) => {
-      let par = "";
+    const wrapper = row.locator("xpath=..");
+    const sameBackground = async (label: string) => {
+      let pair = "";
       await expect
         .poll(
           async () => {
-            const [p, w] = [(await previa.evaluate(medir)).fundo, (await wrapper.evaluate(medir)).fundo];
-            return (par = `prévia ${p.join(",")} / wrapper ${w.join(",")}`);
+            const [p, w] = [(await preview.evaluate(measure)).fundo, (await wrapper.evaluate(measure)).fundo];
+            return (pair = `prévia ${p.join(",")} / wrapper ${w.join(",")}`);
           },
-          { message: `${rotulo}: o fundo atrás da prévia tem de ser o do wrapper` },
+          { message: `${label}: o fundo atrás da prévia tem de ser o do wrapper` },
         )
         .toMatch(/^prévia (\S+) \/ wrapper \1$/);
-      medidas.push(`${rotulo}: ${par}`);
+      measurements.push(`${label}: ${pair}`);
     };
-    await linha.hover();
-    await mesmoFundo("aberta+marcada, hover");
-    await exigir("aberta+marcada, hover, prévia", previa);
+    await row.hover();
+    await sameBackground("aberta+marcada, hover");
+    await require("aberta+marcada, hover, prévia", preview);
     await page.mouse.move(0, 0);
-    await page.keyboard.press("Tab"); // da caixa para o botão da linha, por teclado (:focus-visible)
-    await expect(linha).toBeFocused();
-    await mesmoFundo("aberta+marcada, foco");
-    // O foco continua visível: vira anel, já que o fundo não muda.
-    expect(await linha.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
+    await page.keyboard.press("Tab");
+    await expect(row).toBeFocused();
+    await sameBackground("aberta+marcada, foco");
+    expect(await row.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
 
-    await page.screenshot({ path: path.join(EVIDENCIA, "02-aberta-e-marcada-com-foco.png"), animations: "disabled" });
-    fs.writeFileSync(path.join(EVIDENCIA, "01-contraste.txt"), medidas.join("\n") + "\n");
+    await page.screenshot({ path: path.join(EVIDENCE, "02-aberta-e-marcada-com-foco.png"), animations: "disabled" });
+    fs.writeFileSync(path.join(EVIDENCE, "01-contraste.txt"), measurements.join("\n") + "\n");
   });
 });

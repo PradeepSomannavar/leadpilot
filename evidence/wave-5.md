@@ -1,182 +1,182 @@
-# Wave 5 — CORE 3 · score com evidência, e a faixa que não pode piscar · 2026-07-25
+# Wave 5 — CORE 3 · score with evidence, and the track that cannot blink · 2026-07-25
 
-**Placar final: banco 18 verdes · 0 vermelhos · 0 bloqueados · tela 8 verdes · 0 vermelhos.**
+**Final score: database 18 green · 0 red · 0 blocked · screen 8 green · 0 red.**
 
-> ## Os três cenários do briefing, e o que cada rótulo prova
+> ## The three briefing scenarios, and what each label proves
 >
-> | cenário do briefing | estado |
+> | briefing scenario | status |
 > |---|---|
-> | **15** — card mostra medidor + número; o porquê a um gesto | **FEITO** (`T15.*`) |
-> | **16** — gravar score sem lastro é rejeitado pelo banco | **FEITO** (`C16.*`) |
-> | **17** — lead sem sinal não mostra score inventado | **FEITO** (`T17`) |
+> | **15** — card shows meter + number; why a gesture | **DONE** (`T15.*`) |
+> | **16** — recording an unsupported score is rejected by the database | **DONE** (`C16.*`) |
+> | **17** — unsigned lead does not show invented score | **DONE** (`T17`) |
 >
-> Meus rótulos internos eram `15.a..15.j` e provavam o cenário **16** — ler
-> "15 verdes, cenários 15.a–15.j" levava direto a concluir que o cenário 15
-> estava pronto quando ele não tinha começado. Renumerados para `C16.*` (a
-> constraint), `H.*` (a histerese, que é condição acrescentada ao contrato e não
-> cenário do briefing) e `T15`/`T17` (a tela). **Placar que parece cobrir o que
-> não cobre é pior que placar ausente: ninguém vai atrás do que já parece feito.**
+> My internal labels were `15.a..15.j` and proved scenario **16** — read
+> "15 greens, scenarios 15.a–15.j" led directly to the conclusion that scenario 15
+> was ready when he hadn't started. Renumbered to `C16.*` (the
+> constraint), `H.*` (hysteresis, which is a condition added to the contract and not
+> briefing scenario) and `T15`/`T17` (the screen). **Score that appears to cover what
+> not covering is worse than an absent score: no one goes after what already seems done.**
 
 | | |
 |---|---|
-| Carimbo | `HEAD=1ff6990`, cinco dependências declaradas, **todas limpas** |
-| Aparato | `tests/capture-wave-5-cenarios.ts` (modo normal e `SELFCHECK=1`) |
+| Stamp | `HEAD=1ff6990`, five dependencies declared, **all clean** |
+| Apparatus | `tests/capture-wave-5-cenarios.ts` (normal mode and `SELFCHECK=1`) |
 
-> **Recarimbada depois da mudança de schema.** O primeiro placar (15/0/0 em
-> `c8156e3`) valia para o estado em que as colunas do score moravam em
-> `crm_leads`; a migration 0075 as moveu para `crm_lead_scores`. Alvo que se move
-> depois da medição não invalida a medição — invalida o **alcance** dela. Este
-> placar é o de depois da mudança, e a migration 0075 entrou nas dependências
-> declaradas do carimbo.
+> **Reposted after schema change.** The first score (15/0/0 in
+> `c8156e3`) was valid for the state in which the score columns lived in
+> `crm_leads`; migration 0075 moved them to `crm_lead_scores`. Target that moves
+> after measurement does not invalidate the measurement — it invalidates its **range**. This
+> placar is the one after the change, and migration 0075 entered the premises
+> declared from the stamp.
 
-## O que a mudança de schema revelou no MEU instrumento
+## What the schema change revealed on MY instrument
 
-Ao rodar contra a tabela nova, **seis das oito linhas da tabela-verdade
-continuaram verdes** — e estavam erradas. A coluna tinha sumido de `crm_leads`,
-então toda escrita falhava com `42703` (coluna inexistente), e eu só perguntava
-*"o banco recusou?"*. Um teste que afirma "score sem razão é recusado" ficou
-verde num banco onde a coluna do score não existia mais.
+When running against the new table, **six of the eight rows of the truth table
+they remained green** — and they were wrong. The column was gone from `crm_leads`,
+so every write failed with `42703` (non-existent column), and I just asked
+*"the bank refused?"*. A test that states "score without reason is rejected" has become
+green in a database where the score column no longer existed.
 
-A asserção agora exige o código **`23514`** — violação de CHECK. Qualquer outro
-código significa que o caso está mal montado, e isso é falha do instrumento, não
-do produto. **"Recusou" não é a pergunta; "recusou pelo motivo certo" é.**
+The assertion now requires the code **`23514`** — CHECK violation. Any other
+code means that the case is poorly assembled, and this is a failure of the instrument, not
+of the product. **"Refused" is not the question; "refused for the right reason" is.**
 
-## O defeito dos dois vocabulários — e por que a cerca dele fica barata
+## The defect of both vocabularies — and why his fence is cheap
 
-Durante a wave, o `CHECK` contava `activity_ids`/`message_ids`/`checkpoint_ids` e
-o board lia `evidence.factors`. **Interseção vazia**: um score gravado como a
-constraint exigia mostrava *"Sem evidências registradas"* na tela, e um gravado
-como a tela lia era recusado pelo banco. A lei do porquê estava sendo cobrada
-numa chave que a UI nunca lia — e o score podia nascer *com* evidência para o
-banco e *sem* evidência para o humano, que é a pessoa para quem a lei existe.
+During the wave, `CHECK` counted `activity_ids`/`message_ids`/`checkpoint_ids` and
+the board read `evidence.factors`. **Empty intersection**: a score recorded as the
+constraint required showed *"No evidence recorded"* on the screen, and a recorded
+as the screen read it was rejected by the database. The law of why it was being charged
+in a key that the UI never read — and the score could be born *with* evidence for the
+database and *without* evidence for the human, who is the person for whom the law exists.
 
-Provado por A/B com par de controle: sem o segundo lead, o vermelho teria duas
-explicações — "a tela não sabe mostrar evidência" e "a tela lê outra chave" — e
-nenhuma conclusão.
+Proved by A/B with control pair: without the second lead, red would have two
+explanations — "the screen doesn't know how to show evidence" and "the screen reads another key" — and
+no conclusion.
 
-**O conserto não corrigiu o defeito: tornou-o inescrevível.** A constraint passou
-a exigir `factors` não vazio **com a âncora dentro**
-(`evidence @? '$."factors"[*]."ancora"'`). Os dois vocabulários viraram um, e a
-âncora deixou de poder existir sem a frase que a explica.
+**The fix did not correct the defect: it made it unwriteable.** The constraint passed
+demanding `factors` non-empty **with anchor inside**
+(`evidence @? '$."factors"[*]."ancora"'`). The two vocabularies became one, and the
+anchor can no longer exist without the phrase that explains it.
 
-### A pergunta que decide a permanência de cada cerca
+### The question that decides the permanence of each fence
 
-*Depois do conserto, alguém ainda consegue escrever o estado ruim?*
+*After the repair, can anyone still write the bad condition?*
 
-| cerca | o estado ruim ainda é escrevível? | consequência |
+| fence | Is the bad state still writeable? | consequence |
 |---|---|---|
-| `C16.l` / `C16.m` — âncora fora de `factors`, factor sem âncora | **não** — o banco recusa | guarda a **eliminação**: existe para o dia em que alguém afrouxar a constraint |
-| `T15.d2` — as evidências gravadas aparecem | **não**, pela mesma trava | virou cerca: perdeu a pergunta original e ganhou a guarda |
-| `H.c` / `H.d` — a faixa nunca fica a duas da régua crua | **sim** — é código, e código volta | guarda **comportamento**: tem de continuar rodando sempre |
-| `T15.b` — a faixa exibida é a persistida | **sim** — derivar do número é uma linha | guarda comportamento |
+| `C16.l` / `C16.m` — anchor outside `factors`, factor without anchor | **no** — the database refuses | guard the **elimination**: it exists for the day when someone loosens the constraint |
+| `T15.d2` — recorded evidence appears | **no**, for the same lock | became a fence: lost the original question and gained custody |
+| `H.c` / `H.d` — the strip is never two steps away from the raw ruler | **yes** — it's code, and code comes back | guard **behavior**: always has to keep running |
+| `T15.b` — the displayed track is the persisted one | **yes** — deriving from number is one line | guard behavior |
 
-Cercas que guardam eliminação são baratas e raras; as que guardam comportamento
-precisam rodar sempre. **São durabilidades diferentes, e por isso custos
-diferentes.**
+Fences that guard elimination are cheap and rare; those who behave
+need to run all the time. **They have different durability, and therefore costs
+different.**
 
-## As capturas da tela
+## Screenshots
 
-| prova | imagem |
+| proof | image |
 |---|---|
-| card com score 72 e faixa `morno` persistida | ![card com score](wave-5-tela-com-score-CASO-CONSTRUIDO.png) |
-| o par: um card com score ao lado de um sem | ![o par](wave-5-tela-par-com-e-sem-score-CASO-CONSTRUIDO.png) |
+| card with score 72 and track `morno` persisted | ![card with score](wave-5-tela-com-score-CASO-CONSTRUIDO.png) |
+| the pair: a card with a score next to one without | ![the pair](wave-5-tela-par-com-e-sem-score-CASO-CONSTRUIDO.png) |
 
-As duas nasceram de **caso construído**, e o nome do arquivo diz isso: o dado
-real não tem o par zero/ausente, e prova fabricada sem o rótulo sugere um fluxo
-que ninguém exercita.
+Both were born from **constructed case**, and the file name says this: the data
+real does not have the zero/missing pair, and manufactured proof without the label suggests a flow
+that no one exercises.
 
-## O que faltava está MEDIDO, não omitido
+## What was missing is MEASURED, not omitted
 
-Gravei um score de 72 num lead da demo, abri o board e olhei o card: nenhum
-número, nenhum medidor. O card continua dizendo apenas título, valor, dono e
-estágio. Nenhum arquivo de aplicação referencia `crm_lead_scores` — por isso os
-três entram como **BLOQUEADO**, que acusa quem planejou, e não como reprovação de
-quem construiu.
+I recorded a score of 72 in a demo lead, opened the board and looked at the card: none
+number, no meter. The card continues to say only title, value, owner and
+stage. No application files reference `crm_lead_scores` — so
+three enter as **BLOCKED**, which accuses whoever planned it, and not as a reproof of
+who built it.
 
-O cenário **17** merece o destaque, porque é o verde vazio perfeito: *"lead sem
-sinal não mostra score inventado"* é trivialmente verdadeiro num produto que não
-mostra score **nenhum**. Medido hoje, ele passaria — e passaria pelo motivo
-errado. Fica preso ao 15.
+Scenario **17** deserves to be highlighted, because it is the perfect empty green: *"lead without
+sign does not show invented score"* is trivially true in a product that does not
+shows score **none**. Measured today, it would pass—and it would pass for the reason
+wrong. It's stuck at 15.
 
-## O resto desta wave não tem imagem, e isso é um dado
+## The rest of this wave has no image, and that's a given
 
-Não há captura porque **não há tela**: a faixa (`frio`/`morno`/`quente`) ainda não
-chega ao card — o slot mostra o medidor e o número, não o rótulo. Fabricar um
-print aqui seria fabricar prova. Fica **nomeado como lacuna**: no minuto em que a
-faixa subir para o card, a Wave 5 passa a precisar de prova visual que hoje não
-existe, e o sintoma que essa prova procuraria é o card dizendo "Frio" ao lado de
+There is no capture because **there is no screen**: the track (`frio`/`morno`/`quente`) has not yet
+reaches the card — the slot shows the meter and number, not the label. Make a
+print here would be fabricating proof. It is **named as a gap**: the minute the
+track moves up to the card, Wave 5 now needs visual proof that today is not
+exists, and the symptom this test would look for is the card saying "Cold" next to
 72%.
 
-## Lacunas NOMEADAS (não são esquecimento)
+## NAMED gaps (not forgetfulness)
 
-| lacuna | por que ficou aberta |
+| gap | why it stayed open |
 |---|---|
-| **Foco por teclado não revela o porquê** | O hover revela e o clique também — quem usa toque alcança. O foco por teclado **não abre**. Isso é acessibilidade, e merece critério próprio em vez de virar apêndice do hover: embutido aqui, ele seria julgado pela régua errada e sumiria no verde do gesto que funciona. Vira item quando a entrega chegar em acessibilidade. |
-| **A faixa não tinha imagem enquanto não chegou ao card** | Ver a seção abaixo — ausência de tela registrada como dado. |
+| **Keyboard focus does not reveal why** | The hover reveals and so does the click — those who use touch reach it. Keyboard focus **does not open**. This is accessibility, and deserves its own criteria instead of becoming an appendage to hover: embedded here, it would be judged by the wrong ruler and would disappear into the green of the gesture that works. It becomes an item when delivery arrives in accessibility. |
+| **The track had no image until it reached the card** | See section below — no screen recorded as data. |
 
-## A) A lei mora no banco — então se cobra do banco
+## A) The law lives in the database — so the database is charged
 
-Ler a migration prova que **alguém escreveu** a constraint. Não prova que ela foi
-aplicada, nem que pega o caso do array vazio que a própria migration nomeia como
-armadilha. Tabela-verdade de oito linhas contra Postgres real, dentro de
-transação desfeita no fim:
+Reading the migration proves that **someone wrote** the constraint. Doesn't prove she was
+applied, nor does it take the case of the empty array that the migration itself names as
+trap. Eight-line truth table against real Postgres, within
+transaction undone at the end:
 
-| caso | veredito do banco |
+| case | database verdict |
 |---|---|
-| score com razão e lastro | **aceito** |
-| score sem razão | recusado `23514` |
-| razão só com espaços | recusado |
-| razão sem lastro nenhum | recusado |
+| score with reason and support | **accepted** |
+| score for no reason | refused `23514` |
+| reason with spaces only | refused |
+| reason without any basis | refused |
 | `activity_ids: []` | recusado |
-| ausência de score | **aceito** |
+| absence of score | **accepted** |
 | score 101 | recusado |
-| faixa `morninho` | recusado |
+| track `morninho` | refused |
 
-As duas linhas em negrito são o que faz "recusou" significar alguma coisa: se
-tudo fosse recusado, a asserção não distinguiria uma constraint correta de uma
-que recusa qualquer escrita.
+The two bold lines are what makes "refused" mean something: if
+everything was rejected, the assertion would not distinguish a correct constraint from an incorrect one.
+who refuses any writing.
 
-### A borda foi descoberta, não afirmada
+### The edge was discovered, not asserted
 
-O briefing escrevia `score ≤ 45` num parágrafo e `< 45` no outro. Reprovar por
-essa diferença seria reprovar o produto por defeito do **texto** — e, mais
-honestamente: eu tinha dois números defensáveis e nenhum critério para escolher.
-**Asserção que não se justifica sem chutar não é asserção, é preferência.**
+The briefing wrote `score ≤ 45` in one paragraph and `< 45` in the other. Fail by
+this difference would be to disapprove the product due to a defect in the **text** — and, moreover,
+honestamente: I had two defensible numbers and no criteria to choose from.
+**An assertion that cannot be justified without guessing is not an assertion, it is a preference.**
 
-Então varri 0..100 por faixa e li de volta o que o banco aceita. O intervalo
-virou **saída**, não disputa:
+So I scanned 0..100 per band and read back what the database accepts. The break
+became **exit**, no dispute:
 
 ```
 frio 0..45 · morno 35..75 · quente 65..100   (bordas inclusivas)
 ```
 
-### A inclusão deixou de ser declarada
+### Inclusion is no longer declared
 
-O briefing afirmava que o conjunto **aceito** pelo CHECK é superconjunto do
-conjunto **produzido** pela caminhada — e que precisa ser, senão rejeitaria
-escrita legítima na fronteira. O critério 15.j percorre os 303 estados, pergunta
-à função de produção que faixa ela devolve e manda o par ao Postgres pelo mesmo
-caminho do worker: **303 gravaram**. Não há par produzível fora do aceito.
+The briefing stated that the set **accepted** by CHECK is a superset of
+set **produced** by walking — and which needs to be, otherwise I would reject
+legitimate writing on the border. Criterion 15.j goes through the 303 states, asks
+to the production function which track it returns and sends the pair to Postgres for the same
+worker path: **303 recorded**. There is no producible pair outside the accepted one.
 
-E ele não é verde por ausência: sem constraint, tudo gravaria. Quem impede a
-vacuidade é o critério vizinho, que prova a **mesma** trava recusando a zona
-incoerente. Uma é a perna positiva da outra.
+And it is not green due to absence: without constraints, everything would record. Who prevents
+emptiness is the neighboring criterion, which proves the **same** lock refusing the zone
+inconsistent. One is the positive leg of the other.
 
-## B) A histerese, com o valor dançando
+## B) Hysteresis, with the value dancing
 
-"Não pisca" é propriedade **fraca**: uma faixa que nunca muda também não pisca.
-São três, e as duas últimas foram o que achou o defeito.
+"Doesn't blink" is a **weak** property: a track that never changes doesn't blink either.
+There are three, and the last two were what found the defect.
 
-| propriedade | o que afirma |
+| property | what does it say |
 |---|---|
-| ANTI-PISCA | série oscilando em volta de **cada** limiar muda a faixa no máximo uma vez |
-| NÃO-MENTIRA | a faixa nunca fica a **duas** faixas da régua crua |
-| FIDELIDADE | a função concorda com a régua escrita no próprio módulo |
+| ANTI-FLASHING | series oscillating around **each** threshold changes the range at most once |
+| NON-LIE | the track is never **two** tracks away from the raw ruler |
+| LOYALTY | the function agrees with the ruler written in the module itself |
 
-### Varredura, não exemplos
+### Scan, not examples
 
-Exemplo escolhido a mão acha o que quem escreveu já suspeitava. Meus quatro
-exemplos acharam quatro casos; a varredura do domínio inteiro — 101 scores × 3
+Hand-picked example finds what the writer already suspected. My four
+examples found four cases; the entire domain scan — 101 scores × 3
 faixas anteriores — achou **nove**, e deu a forma:
 
 ```
@@ -184,49 +184,49 @@ vindo de "frio",   score 70-74 exibe "frio"    (a régua crua diz "quente")
 vindo de "quente", score 36-39 exibe "quente"  (a régua crua diz "frio")
 ```
 
-Contíguas, e só na zona do meio: fora dela a função acertava. **Defeito com forma
-precisa, não instrumento quebrado** — e a saída comprime as violações em faixas
-justamente porque nove linhas soltas mostram nove casos e deixam a forma para
-quem lê adivinhar.
+Contiguous, and only in the middle zone: outside of it the function was correct. **Defect with shape
+precise, not broken instrument** — and the output compresses violations into bands
+precisely because nine loose lines show nine cases and leave the shape to
+whoever reads guesses.
 
-### O episódio da divergência
+### The divergence episode
 
-A meio caminho do conserto, os instrumentos **discordaram**: não-mentira 5/303,
-escrita real 5/303, fidelidade 9/303. Instrumentos independentes que divergem
-significam mais de um defeito ou um instrumento errado — hora de parar de
+Halfway through the repair, the instruments **disagreed**: non-lie 5/303,
+actual writing 5/303, fidelity 9/303. Independent instruments that diverge
+mean more than one defect or a wrong instrument — time to stop
 consertar e voltar a medir.
 
-Tinha conteúdo: a descida havia trocado um defeito por outro. Era **rótulo velho**
-(parava duas faixas atrás), virou **degrau perdido** (pulava `morno` e ia direto a
-`frio`). Só a fidelidade via — a não-mentira não, porque `frio` *é* a régua crua
-ali; a escrita não, porque o banco aceita os dois em 38.
+It had content: the descent had exchanged one defect for another. It was **old label**
+(it stopped two lanes behind), turned **missing step** (jumped `morno` and went straight to
+`frio`). Only fidelity saw — not non-lying, because `frio` *is* the raw ruler
+there; not writing, because the database accepts both in 38.
 
-No fim os três voltaram a 0/303, e concordarem é a evidência de que era **um**
-defeito, não dois sobrepostos.
+In the end, the three returned to 0/303, and agreeing is evidence that it was **one**
+defect, not two overlapping.
 
-## A cerca de regressão, e a prova de que ela morde
+## About regression, and proof that it bites
 
-Zerar as violações quebrando os acertos é **troca de defeito, não correção**. Daí
-14 âncoras escritas **à mão** a partir da régua declarada — derivá-las de qualquer
-uma das fórmulas faria a cerca concordar com o instrumento que deveria vigiar.
-São as bordas: o primeiro valor que confirma cada transição e o último que não.
+Resolving violations by breaking adjustments is **defect replacement, not correction**. Hence
+14 **handwritten** anchors from the declared ruler — derive them from any
+one of the formulas would make the fence agree with the instrument it was supposed to monitor.
+These are the edges: the first value that confirms each transition and the last that does not.
 
-E a cerca não fica só afirmada. `SELFCHECK=1` a submete ao conserto **errado** mais
-plausível — devolver sempre a régua crua:
+And the fence is not just affirmed. `SELFCHECK=1` submits it to the **wrong** repair more
+plausible — always return the raw ruler:
 
 | | |
 |---|---|
-| a régua crua zera a varredura | **0 violações** — pareceria consertado |
-| o anti-pisca a reprova | 6 trocas na série oscilante (limite 1) |
-| as âncoras a reprovam | 4 de 14 quebradas |
+| raw ruler zeros sweep | **0 violations** — would appear fixed |
+| the anti-blinker disapproves | 6 changes in the oscillating series (limit 1) |
+| the anchors disapprove of her | 4 of 14 broken |
 
-O atalho passa na invariante nova e é barrado pelas outras duas. **Cerca que nunca
-reprovou é decoração**; e cerca que só morde antes do conserto caduca junto com o
-bug — esta continua mordendo depois.
+The shortcut passes through the new invariant and is blocked by the other two. **Fence never
+disapproved is decoration**; and fence that only bites before repair expires along with the
+bug — this one continues to bite afterwards.
 
-> Nota de higiene: o auto-teste **não** muta `lib/kanban/score-band.ts`. O caminho
-> óbvio era mutar a função real, como nos outros casos desta entrega — e foi
-> recusado porque o arquivo estava sendo escrito por outra sessão naquele minuto.
-> Mutação vale contra código commitado ou próprio, nunca contra arquivo que outra
-> sessão tem aberto: o dano não apareceria como erro, apareceria como resultado
-> que ninguém consegue reproduzir.
+> Hygiene note: the self-test **does not** mutate `lib/kanban/score-band.ts`. The way
+> obvious thing was to change the real function, as in the other cases of this delivery — and it was
+> refused because the file was being written by another session at that minute.
+> Mutation is valid against committed or own code, never against a file that is otherwise
+> session is open: the damage would not appear as an error, it would appear as a result
+> that no one can reproduce.

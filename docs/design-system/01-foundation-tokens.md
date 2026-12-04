@@ -2,87 +2,87 @@
 
 > **Source of truth:** `app/design/lib/tokens.ts` (`SPACING`, `RADII`, `BORDERS`, `SHADOWS`, `Z_INDEX`, `MOTION`)
 
-Todos os tokens primitivos do DeskcommCRM. Componentes compõem **só** a partir desta camada — nunca digite valores literais (`16px`, `#000`, `300ms`) em CSS de feature.
+All DeskcommCRM primitive tokens. Components compose **only** from this layer — never enter literal values (`16px`, `#000`, `300ms`) in feature CSS.
 
 ## Spacing
 
-Base 4px. Escala não-linear (4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 / 48 / 64 / 80). Sem 56, 72 ou 96 — se precisar, repense o layout.
+Base 4px. Non-linear scale (4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 / 48 / 64 / 80). No 56, 72 or 96 — if necessary, rethink the layout.
 
-| Token | px | Uso típico |
+| Token | px | Typical usage |
 |-------|----|------------|
 | `space-0` | 0 | Reset |
-| `space-1` | 4 | Gap interno em badge/pill, ícone+label muito próximos |
-| `space-2` | 8 | Gap entre tags, gap interno em controle compacto |
-| `space-3` | 12 | Gap entre itens em lista densa, padding de ícone-button |
-| `space-4` | 16 | Padding interno default de cards pequenos, gap em densidade equilibrada |
-| `space-5` | 20 | Padding-x default de cards (Aerada) |
-| `space-6` | 24 | Gap entre rows em Aerada, padding interno de containers |
-| `space-8` | 32 | Margin entre seções dentro de uma view |
-| `space-10` | 40 | Padding interno de modals e sheets |
-| `space-12` | 48 | Margin entre blocos maiores em página de settings |
-| `space-16` | 64 | Margin top/bottom de hero sections |
-| `space-20` | 80 | Padding bottom da última seção de scroll (`.ds-scroll`) |
+| `space-1` | 4 | Internal gap in badge/pill, icon+label too close together |
+| `space-2` | 8 | Gap between tags, internal gap in compact control |
+| `space-3` | 12 | Gap between items in dense list, icon-button padding |
+| `space-4` | 16 | Default internal padding for small cards, gap in balanced density |
+| `space-5` | 20 | Padding-x default cards (Aerada) |
+| `space-6` | 24 | Gap between rows in Aerada, internal container padding |
+| `space-8` | 32 | Margin between sections within a view |
+| `space-10` | 40 | Internal padding of modals and sheets |
+| `space-12` | 48 | Margin between larger blocks on settings page |
+| `space-16` | 64 | Margin top/bottom of hero sections |
+| `space-20` | 80 | Padding bottom of the last scroll section (`.ds-scroll`) |
 
-**Tailwind:** mapeia direto pro `theme.spacing` (`p-4`, `gap-6`, `mb-12`).
+**Tailwind:** maps directly to `theme.spacing` (`p-4`, `gap-6`, `mb-12`).
 
 ## Radius
 
-5 stops + uma pill. Cada stop tem prescrição de uso. Não invente valores intermediários.
+5 stops + a pill. Each stop has a prescription for use. Don't invent intermediate values.
 
-| Token | Valor | Use quando |
+| Token | Value | Use when |
 |-------|-------|------------|
-| `radius-none` | 0 | Tabelas de dados, cabeçalhos de coluna, qualquer grid denso onde radius distrai |
-| `radius-xs` | 4px | **Default** para controles: botão, input, badge, dropdown menu item |
-| `radius-sm` | 8px | Cards de lista (item de inbox), kanban card, message bubble |
-| `radius-md` | 12px | Containers maiores (panel, side-card), modais menores |
-| `radius-lg` | 16px | Modal full-size, popover grande, sheet |
-| `radius-full` | 9999 | Avatar, pill badge, dot indicator, icon-button circular |
+| `radius-none` | 0 | Data tables, column headers, any dense grid where radius distracts |
+| `radius-xs` | 4px | **Default** for controls: button, input, badge, dropdown menu item |
+| `radius-sm` | 8px | List cards (inbox item), kanban card, message bubble |
+| `radius-md` | 12px | Larger containers (panel, side-card), smaller modals |
+| `radius-lg` | 16px | Modal full-size, large popover, sheet |
+| `radius-full` | 9999 | Avatar, pill badge, dot indicator, circular icon-button |
 
-Regra: **suba de radius só quando o componente for hierarquicamente "mais alto"**. Card (8) > Modal (16). Button (4) sempre menor que Card que o contém.
+Regra: **go up in radius only when the component is hierarchically "higher"**. Card (8) > Modal (16). Button (4) always smaller than the Card that contains it.
 
 ## Border
 
-Hairline foi removido na densidade Aerada (deixa o layout sem definição). Mantemos:
+Hairline was removed in Air density (leave the layout undefined). We maintain:
 
-| Token | Valor | Uso |
+| Token | Value | Usage |
 |-------|-------|-----|
-| `border-thin` | `1px solid var(--ds-border)` | **Default** universal — cards, inputs, dividers, separadores |
-| `border-focus` | `2px solid var(--ds-accent)` | Focus ring (a11y). **Sempre 2px**, com `outline-offset: 2px` |
+| `border-thin` | `1px solid var(--ds-border)` | **Default** universal — cards, inputs, dividers, separators |
+| `border-focus` | `2px solid var(--ds-accent)` | Focus ring (a11y). **Always 2px**, with `outline-offset: 2px` |
 
-Borda 4px ou maior é proibida fora de elementos decorativos isolados (não usados no produto).
+Border 4px or larger is prohibited outside of isolated decorative elements (not used in the product).
 
 ## Shadow
 
-Sombras em **color-mix com a cor de texto neutra (`rgba(20, 18, 14, X)`)**, não preto puro. Isso preserva o tom warm da paleta.
+Shadows in **color-mix with the neutral text color (`rgba(20, 18, 14, X)`)**, not pure black. This preserves the warm tone of the palette.
 
-| Token | Valor | Uso |
+| Token | Value | Usage |
 |-------|-------|-----|
-| `shadow-none` | `none` | **Default**. Use whitespace + border. 90% dos componentes ficam aqui. |
-| `shadow-sm` | `0 1px 2px 0 rgba(20,18,14,0.04)` | Hover discreto em cards interativos |
+| `shadow-none` | `none` | **Default**. Use whitespace + border. 90% of the components are here. |
+| `shadow-sm` | `0 1px 2px 0 rgba(20,18,14,0.04)` | Discreet hover on interactive cards |
 | `shadow-md` | `0 4px 12px -2px rgba(20,18,14,0.06), 0 2px 4px -1px rgba(20,18,14,0.04)` | Popover, dropdown, toast |
 | `shadow-lg` | `0 12px 32px -6px rgba(20,18,14,0.10), 0 4px 12px -2px rgba(20,18,14,0.06)` | Modal, sheet |
-| `shadow-inset` | `inset 0 1px 0 0 rgba(255,255,255,0.04)` | Highlight superior em superfícies dark (subtileza) |
+| `shadow-inset` | `inset 0 1px 0 0 rgba(255,255,255,0.04)` | Superior highlight on dark surfaces (subtlety) |
 
-**Anti-pattern:** `0 4px 24px rgba(0,0,0,0.2)`. Preto puro com saturação alta = visual genérico.
+**Anti-pattern:** `0 4px 24px rgba(0,0,0,0.2)`. Pure black with high saturation = generic look.
 
 ## Z-index
 
-6 stops nomeados. Nunca use literais (`z-[9999]`).
+6 named stops. Never use literals (`z-[9999]`).
 
-| Token | Valor | Uso |
+| Token | Value | Usage |
 |-------|-------|-----|
-| `z-base` | 0 | Conteúdo |
-| `z-raised` | 10 | Sticky headers, badges flutuantes sobre lista |
-| `z-dropdown` | 20 | Select, popover, menu contextual |
+| `z-base` | 0 | Content |
+| `z-raised` | 10 | Sticky headers, floating badges on the list |
+| `z-dropdown` | 20 | Select, popover, contextual menu |
 | `z-overlay` | 30 | Tooltip |
 | `z-modal` | 40 | Dialog, sheet, drawer |
-| `z-toast` | 50 | Sonner, system messages globais |
+| `z-toast` | 50 | Sonner, global system messages |
 
 ## Motion
 
-Todas as transições usam uma das 4 curvas canônicas + uma das 4 durations. Combinações fora desta tabela não são aceitas em PR.
+All transitions use one of the 4 canonical curves + one of the 4 durations. Combinations outside this table are not accepted in PR.
 
-| Token | Duration | Easing | Uso |
+| Token | Duration | Easing | Usage |
 |-------|----------|--------|-----|
 | `motion-fast` | 120ms | `cubic-bezier(0.2, 0, 0, 1)` | Hover, press, micro-feedback (cor/border) |
 | `motion-base` | 200ms | `cubic-bezier(0.25, 0.1, 0.25, 1)` | Default UI (modal fade, color shift) |
@@ -91,11 +91,11 @@ Todas as transições usam uma das 4 curvas canônicas + uma das 4 durations. Co
 
 Detalhes em `07-motion-language.md`.
 
-## Como tokens são consumidos
+## How tokens are consumed
 
-Dois caminhos, dependendo do contexto:
+Two paths, depending on context:
 
-### 1. CSS variables (preferido para showcase e estilos globais)
+### 1. CSS variables (preferred for showcase and global styles)
 
 Definidas em `:root` por `app/design/lib/variant-context.tsx` ou `app/globals.css`. Lidas em CSS comum:
 
@@ -111,13 +111,13 @@ Definidas em `:root` por `app/design/lib/variant-context.tsx` ou `app/globals.cs
 
 ### 2. Tailwind classes (preferido em componentes React)
 
-Mapeadas no bloco `@theme inline` de `app/globals.css` para consumir as mesmas
-CSS vars. (Era `tailwind.config.ts` até o Tailwind 4; o arquivo não existe
-mais — a ponte token → utilitário vive no próprio CSS, logo abaixo dos blocos
+Mapped in the `@theme inline` block of `app/globals.css` to consume the same
+CSS vars. (It was `tailwind.config.ts` until Tailwind 4; the file does not exist
+more — the token bridge → utility lives in the CSS itself, right below the blocks
 `:root` / `[data-theme]`.)
 
 ```tsx
 <div className="p-5 rounded-sm border border-border shadow-sm transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)]">
 ```
 
-**Regra:** se você precisa de valor que não existe na escala, primeiro pergunte se a escala é o problema. Adicionar token novo é OK quando justificado em PR; usar valor literal nunca é.
+**Rule:** If you need a value that doesn't exist on the scale, first ask if the scale is the problem. Adding new token is OK when justified in PR; using literal value is never.

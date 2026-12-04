@@ -1,37 +1,37 @@
-# Aula 1 · Do servidor vazio ao Coolify
+# Class 1 · From empty server to Coolify
 
-**Entrega:** uma VPS com o Coolify instalado, o painel fechado para a internet e a portaria
-(o proxy) no ar.
-**Guia de referência:** [`../coolify.md`](../coolify.md), Antes de começar e Passos 0 a 4.
+**Delivery:** a VPS with Coolify installed, the panel closed to the internet and the reception
+(the proxy) in the air.
+**Reference Guide:** [`../coolify.md`](../coolify.md), Before You Begin and Steps 0 to 4.
 
-## Preparar antes de gravar
+## Prepare before recording
 
-- VPS nova, 8 GB de memória, com IP, porta de SSH e senha do root à mão.
-- Um subdomínio de teste já apontado para o IP (o DNS leva tempo; não grave esperando).
+- New VPS, 8 GB of memory, with IP, SSH port and root password at hand.
+- A test subdomain already pointed to the IP (DNS takes time; don't record waiting).
 
 ## Cenas
 
-1. **As peças em uma frase cada:** VPS (o terreno), Coolify (o condomínio, com portaria),
-   CRM (a casa), domínio (o endereço). Por que 8 GB: o CRM, o banco e o Coolify moram juntos.
-2. **Entrar na VPS** (Passo 0). Mostre a senha que não aparece ao digitar e o "yes" da
-   primeira conexão.
-3. **Apontar o domínio** (Passo 1) e conferir com `nslookup`.
-4. **Instalar o Coolify** (Passo 2), **sem número de versão no fim do comando**. Explique o
+1. **The pieces in one sentence each:** VPS (the land), Coolify (the condominium, with concierge),
+CRM (the house), domain (the address). Why 8GB: CRM, banking and Coolify live together.
+2. **Join VPS** (Step 0). Show the password that does not appear when typing and the "yes" in the
+first connection.
+3. **Point out the domain** (Step 1) and check with `nslookup`.
+4. **Install Coolify** (Step 2), **without version number at the end of the command**. Explain the
    `AUTOUPDATE=false`.
-5. **Túnel e conta** (Passo 3): por que o painel não pode ficar aberto, o túnel, a regra de senha.
-6. **Fechar o painel para fora** (Passo 3, item 4): o bloco, os números `3` e `3`, e a prova
-   de fora (o endereço com `:8000` não abre mais).
-7. **A porta 22022** (Passo 4): a caixa "Server is not reachable", a troca da porta, o Check
+5. **Tunnel and account** (Step 3): why the panel cannot be open, the tunnel, the password rule.
+6. **Close the panel out** (Step 3, item 4): the block, the numbers `3` and `3`, and the proof
+from outside (the address with `:8000` no longer opens).
+7. **Port 22022** (Step 4): the "Server is not reachable" box, changing the port, Check
    Again e o **Skip setup**.
-8. **Esperar o proxy**: o comando `docker ps --filter name=coolify-proxy …` até aparecer
+8. **Wait for proxy**: command `docker ps --filter name=coolify-proxy …` until appears
    `(healthy)`.
 
-## O erro que vale mostrar
+## The error worth showing
 
-A caixa "Server is not reachable" com a porta 22. Todo aluno com HostGator vai vê-la, e quem
-já a viu acontecer na aula não trava.
+The "Server is not reachable" box with port 22. Every student with HostGator will see it, and whoever
+You've seen it happen in class, it doesn't stop.
 
-## Tarefa do aluno
+## Student task
 
-Chegar ao `coolify-proxy … (healthy)` e mandar um print **sem IP** do painel depois do
+Get to `coolify-proxy … (healthy)` and send a print **without IP** of the panel after the
 Skip setup.

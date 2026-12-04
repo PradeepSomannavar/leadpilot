@@ -9,11 +9,11 @@ vi.mock("@/lib/agenda/consulta", async (original) => {
   return { ...real, horariosLivresDaOrg: vi.fn() };
 });
 
-const { alterarAgendamentoHandler } = await import("@/app/api/v1/agenda/agendamentos/_handler");
+const { alterarAgendamentoHandler: changeAppointmentHandler } = await import("@/app/api/v1/agenda/agendamentos/_handler");
 const { ApiError } = await import("@/lib/api/types");
 
 const ORG = "aaaaaaaa-1111-4000-8000-00000000000a";
-const AGENDAMENTO = "ffffffff-1111-4000-8000-00000000000f";
+const APPOINTMENT = "ffffffff-1111-4000-8000-00000000000f";
 
 const ctx: HandlerCtx = {
   organization_id: ORG,
@@ -21,13 +21,13 @@ const ctx: HandlerCtx = {
   requestId: "req-1",
 } as unknown as HandlerCtx;
 
-const DIA = 86_400_000;
-let atualizado: Record<string, unknown> | null;
+const DAY = 86_400_000;
+let updated: Record<string, unknown> | null;
 
-/** Dublê mínimo: só o que `exigeAgendamento` lê e o que o update grava. */
-function clienteCom(startsAt: string, status: string): SupabaseClient {
-  const linha = {
-    id: AGENDAMENTO,
+
+function customerWith(startsAt: string, status: string): SupabaseClient {
+  const row = {
+    id: APPOINTMENT,
     revision: 1,
     event_type_id: "cccccccc-1111-4000-8000-00000000000c",
     owner_user_id: "dddddddd-1111-4000-8000-00000000000d",
@@ -36,79 +36,79 @@ function clienteCom(startsAt: string, status: string): SupabaseClient {
     status,
     time_zone: "America/Sao_Paulo",
   };
-  const leitura = () => {
-    const cadeia: Record<string, unknown> = {};
-    for (const m of ["eq", "order", "limit", "in", "is", "not"]) cadeia[m] = () => cadeia;
-    cadeia.maybeSingle = async () => ({ data: linha, error: null });
-    cadeia.single = async () => ({ data: linha, error: null });
-    return cadeia;
+  const reading = () => {
+    const chain: Record<string, unknown> = {};
+    for (const m of ["eq", "order", "limit", "in", "is", "not"]) chain[m] = () => chain;
+    chain.maybeSingle = async () => ({ data: row, error: null });
+    chain.single = async () => ({ data: row, error: null });
+    return chain;
   };
   return {
     from: () => ({
-      select: () => leitura(),
-      update: (mudanca: Record<string, unknown>) => {
-        atualizado = mudanca;
-        const cadeia: Record<string, unknown> = {};
-        for (const m of ["eq"]) cadeia[m] = () => cadeia;
-        cadeia.select = () => cadeia;
-        cadeia.single = async () => ({ data: { ...linha, ...mudanca }, error: null });
-        return cadeia;
+      select: () => reading(),
+      update: (change: Record<string, unknown>) => {
+        updated = change;
+        const chain: Record<string, unknown> = {};
+        for (const m of ["eq"]) chain[m] = () => chain;
+        chain.select = () => chain;
+        chain.single = async () => ({ data: { ...row, ...change }, error: null });
+        return chain;
       },
       insert: () => ({ select: () => ({ single: async () => ({ data: {}, error: null }) }) }),
     }),
     rpc: async (name:string,args:Record<string,unknown>) => {
       if(name!=="fn_appointment_change") return {data:null,error:null};
-      expect(args.p_org).toBe(ORG);expect(args.p_id).toBe(AGENDAMENTO);expect(args.p_revision).toBe(1);
-      atualizado=args.p_patch as Record<string,unknown>;
-      return {data:{...linha,...atualizado,revision:2},error:null};
+      expect(args.p_org).toBe(ORG);expect(args.p_id).toBe(APPOINTMENT);expect(args.p_revision).toBe(1);
+      updated=args.p_patch as Record<string,unknown>;
+      return {data:{...row,...updated,revision:2},error:null};
     },
   } as unknown as SupabaseClient;
 }
 
 beforeEach(() => {
-  atualizado = null;
+  updated = null;
 });
 
-describe("desfecho de compromisso futuro é recusado", () => {
-  for (const desfecho of ["completed", "no_show"] as const) {
-    it(`\`${desfecho}\` num compromisso de amanhã é recusado, e nada é gravado`, async () => {
-      const amanha = new Date(Date.now() + DIA).toISOString();
+describe("outcome of future commitment is refused", () => {
+  for (const outcome of ["completed", "no_show"] as const) {
+    it(`\`${outcome}\` in an appointment tomorrow is refused, and nothing is recorded`, async () => {
+      const tomorrow = new Date(Date.now() + DAY).toISOString();
 
-      const erro = await alterarAgendamentoHandler(
-        clienteCom(amanha, "confirmed"),
+      const error = await changeAppointmentHandler(
+        customerWith(tomorrow, "confirmed"),
         ctx,
-        { id: AGENDAMENTO, status: desfecho },
+        { id: APPOINTMENT, status: outcome },
       ).catch((e: unknown) => e);
 
-      expect(erro).toBeInstanceOf(ApiError);
-      expect((erro as InstanceType<typeof ApiError>).code).toBe("agenda_ainda_nao_aconteceu");
-      // A recusa tem de ser ANTES do update: uma que só reclamasse depois de
-      // gravar teria liberado o horário do mesmo jeito.
-      expect(atualizado).toBeNull();
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as InstanceType<typeof ApiError>).code).toBe("agenda_ainda_nao_aconteceu");
+
+
+      expect(updated).toBeNull();
     });
   }
 
-  it("o MESMO desfecho, num compromisso de ontem, é aceito — a guarda não vira muro", async () => {
-    // O controle. Sem ele, uma guarda que recusasse SEMPRE satisfaria os casos
-    // acima e quebraria o registro de falta, que é trabalho legítimo da recepção.
-    const ontem = new Date(Date.now() - DIA).toISOString();
+  it("the SAME outcome, in yesterday's commitment, is accepted - the guard does not become a wall", async () => {
 
-    await alterarAgendamentoHandler(clienteCom(ontem, "confirmed"), ctx, {
-      id: AGENDAMENTO,
+
+    const yesterday = new Date(Date.now() - DAY).toISOString();
+
+    await changeAppointmentHandler(customerWith(yesterday, "confirmed"), ctx, {
+      id: APPOINTMENT,
       status: "no_show",
     });
 
-    expect(atualizado).toMatchObject({ status: "no_show" });
+    expect(updated).toMatchObject({ status: "no_show" });
   });
 
-  it("CONFIRMAR um compromisso futuro segue liberado — é o caso normal", async () => {
-    const amanha = new Date(Date.now() + DIA).toISOString();
+  it("CONFIRMING a future appointment is still released — this is the normal case", async () => {
+    const tomorrow = new Date(Date.now() + DAY).toISOString();
 
-    await alterarAgendamentoHandler(clienteCom(amanha, "pending"), ctx, {
-      id: AGENDAMENTO,
+    await changeAppointmentHandler(customerWith(tomorrow, "pending"), ctx, {
+      id: APPOINTMENT,
       status: "confirmed",
     });
 
-    expect(atualizado).toMatchObject({ status: "confirmed" });
+    expect(updated).toMatchObject({ status: "confirmed" });
   });
 });

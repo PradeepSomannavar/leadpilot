@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const enviado = vi.hoisted(() => ({ html: "", text: "" }));
+const sent = vi.hoisted(() => ({ html: "", text: "" }));
 vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
 vi.mock("@/lib/email/roteador", () => ({
   sendEmail: vi.fn(async (e: { html: string; text: string }) => {
-    enviado.html = e.html;
-    enviado.text = e.text;
+    sent.html = e.html;
+    sent.text = e.text;
     return { ok: true };
   }),
 }));
@@ -20,7 +20,7 @@ import { triggerSlaAlarm } from "./sla-alarm";
 import type { LgpdRequest } from "./types";
 
 const ID = "22222222-2222-4222-8222-222222222222";
-const pedido = {
+const request = {
   id: ID,
   organization_id: "00000000-0000-4000-8000-00000000000b",
   request_type: "data_request",
@@ -31,9 +31,9 @@ const pedido = {
   request_payload: {},
 } as unknown as LgpdRequest;
 
-async function alarmar() {
+async function raiseAlarm() {
   await triggerSlaAlarm({
-    request: pedido,
+    request: request,
     threshold: "data_request_d5",
     organizationDpoEmail: "dpo@empresa.test",
     organizationName: "Empresa B",
@@ -43,16 +43,16 @@ async function alarmar() {
 }
 
 beforeEach(() => {
-  enviado.html = "";
-  enviado.text = "";
+  sent.html = "";
+  sent.text = "";
 });
 
-describe("sla-alarm: o link do e-mail abre o pedido", () => {
-  it("o link é a porta neutra, nem /app nem o hub: quem decide é o clique", async () => {
-    await alarmar();
-    expect(enviado.html).toContain(`href="https://crm.test/lgpd/pedido/${ID}"`);
-    expect(enviado.text).toContain(`https://crm.test/lgpd/pedido/${ID}`);
-    expect(enviado.text).not.toContain("/app/lgpd/requests/");
-    expect(enviado.text).not.toContain("/account-suspended");
+describe("sla-alarm: email link opens request", () => {
+  it("link is neutral entry, neither /app nor hub: click decides", async () => {
+    await raiseAlarm();
+    expect(sent.html).toContain(`href="https://crm.test/lgpd/pedido/${ID}"`);
+    expect(sent.text).toContain(`https://crm.test/lgpd/pedido/${ID}`);
+    expect(sent.text).not.toContain("/app/lgpd/requests/");
+    expect(sent.text).not.toContain("/account-suspended");
   });
 });

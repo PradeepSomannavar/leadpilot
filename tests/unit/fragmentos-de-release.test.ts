@@ -7,27 +7,27 @@ import { calcularBump, FragmentoInvalido, parseFragmento } from "@/lib/release/f
 
 const DIR = path.join(process.cwd(), ".changes");
 
-function arquivos(): string[] {
+function files(): string[] {
   if (!fs.existsSync(DIR)) return [];
   return fs.readdirSync(DIR).filter((f) => f.endsWith(".md")).sort();
 }
 
-/** kebab-case: o nome vira parte do diff, e maiúscula/espaço quebram em outro SO. */
-const NOME_VALIDO = /^[a-z0-9][a-z0-9-]*\.md$/;
 
-describe("os fragmentos de .changes/ estão em forma de chegar à tela", () => {
-  it("o diretório existe — sem ele o corte de release não tem de onde ler", () => {
+const NAME_VALIDO = /^[a-z0-9][a-z0-9-]*\.md$/;
+
+describe(".changes/ fragments are in shape to reach the screen", () => {
+  it("the directory exists — without it the release cut has nowhere to read it", () => {
     expect(fs.existsSync(DIR), ".changes/ sumiu: veja docs/doctrine/versionamento.md").toBe(true);
   });
 
-  it.each(arquivos())("%s é legível, válido e nomeado em kebab-case", (arquivo) => {
-    expect(arquivo, `nome fora do padrão kebab-case: ${arquivo}`).toMatch(NOME_VALIDO);
-    const texto = fs.readFileSync(path.join(DIR, arquivo), "utf8");
-    expect(() => parseFragmento(arquivo, texto)).not.toThrow();
+  it.each(files())("%s is readable, valid and named in kebab-case", (file) => {
+    expect(file, `nome fora do padrão kebab-case: ${file}`).toMatch(NAME_VALIDO);
+    const text = fs.readFileSync(path.join(DIR, file), "utf8");
+    expect(() => parseFragmento(file, text)).not.toThrow();
   });
 
-  it("o conjunto produz um número, ou não há release a cortar", () => {
-    const impactos = arquivos().map((a) => parseFragmento(a, fs.readFileSync(path.join(DIR, a), "utf8")).impacto);
+  it("the set produces a number, or there is no release to cut", () => {
+    const impactos = files().map((a) => parseFragmento(a, fs.readFileSync(path.join(DIR, a), "utf8")).impacto);
     if (impactos.length === 0) {
       expect(() => calcularBump(impactos)).toThrow(FragmentoInvalido);
       return;
@@ -35,25 +35,25 @@ describe("os fragmentos de .changes/ estão em forma de chegar à tela", () => {
     expect(["patch", "minor", "major"]).toContain(calcularBump(impactos));
   });
 
-  it("um fragmento malformado É recusado (a validação está viva, com o diretório vazio ou não)", () => {
+  it("a malformed fragment is rejected (validation is alive, empty directory or not)", () => {
     expect(() => parseFragmento("ruim.md", "sem frontmatter nenhum")).toThrow(FragmentoInvalido);
     expect(() =>
       parseFragmento("ruim.md", "---\nimpacto: minor\nsecao: corrigido\ntitulo: x\n---\n\ncorpo"),
     ).toThrow(FragmentoInvalido);
   });
 
-  it("título com aspa NO MEIO chega inteiro à tela", () => {
-    const comAspa = parseFragmento(
+  it("title with quotation mark IN THE MIDDLE reaches the screen in full", () => {
+    const withAspa = parseFragmento(
       "x.md",
       ['---', 'impacto: nada_mudou', 'secao: corrigido',
        'titulo: "Quero 2 iPhone 15" volta a encontrar o iPhone 15', '---', '', 'corpo.'].join("\n"),
     );
-    expect(comAspa.titulo).toBe('"Quero 2 iPhone 15" volta a encontrar o iPhone 15');
+    expect(withAspa.titulo).toBe('"Quero 2 iPhone 15" volta a encontrar o iPhone 15');
   });
 
-  it("aspas que ENVOLVEM o título inteiro continuam sendo removidas (controle)", () => {
-    // Sem este caso, "nunca tirar aspa" satisfaria o anterior — e aí todo
-    // título escrito no estilo YAML chegaria com as aspas na tela.
+  it("quotation marks surrounding the entire title continue to be removed (control)", () => {
+
+
     const envolvido = parseFragmento(
       "x.md",
       ['---', 'impacto: nada_mudou', 'secao: corrigido',

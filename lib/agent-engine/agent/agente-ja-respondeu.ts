@@ -1,7 +1,4 @@
-/**
- * O AGENTE QUE VAI RESPONDER JÁ FALOU NESTE ATENDIMENTO? — a âncora do "já
- * engajado" que o filtro de palavra-chave lê (#3142).
- */
+
 import type pg from 'pg';
 
 type Queryable = Pick<pg.Pool, 'query'>;
@@ -9,17 +6,14 @@ type Queryable = Pick<pg.Pool, 'query'>;
 export interface AlvoDoEngajamento {
   organizationId: string;
   conversationId: string;
-  /** `ai_agents.id` do agente que vai responder ESTE turno (`config.agentId`). */
+
   agentId: string;
 }
 
-/**
- * `true` quando ESTE agente já enviou algo neste atendimento — a âncora do
- * portão do filtro de palavra-chave (#3142).
- */
+
 export async function agenteJaRespondeuNoAtendimento(
   db: Queryable,
-  alvo: AlvoDoEngajamento,
+  target: AlvoDoEngajamento,
 ): Promise<boolean> {
   const { rows } = await db.query<{ respondeu: boolean }>(
     `select exists (
@@ -35,7 +29,7 @@ export async function agenteJaRespondeuNoAtendimento(
           and m.status <> 'failed'
           and (c.service_started_at is null or m.sent_at >= c.service_started_at)
      ) as respondeu`,
-    [alvo.organizationId, alvo.conversationId, alvo.agentId],
+    [target.organizationId, target.conversationId, target.agentId],
   );
   return rows[0]?.respondeu === true;
 }

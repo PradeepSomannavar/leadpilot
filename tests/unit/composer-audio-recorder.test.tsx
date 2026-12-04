@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const uploadMock = vi.fn(
-  async (_args: { conversationId: string; file: File | Blob; filename?: string; notaDeVoz?: boolean }) => ({
+  async (args: { conversationId: string; file: File | Blob; filename?: string; notaDeVoz?: boolean }) => ({
     storage_path: "org/conv/out-a.ogg",
     media_mime: "audio/ogg",
     media_size_bytes: 5,
@@ -26,7 +26,7 @@ class FakeRecorder {
   onstop: (() => void) | null = null;
   state = "inactive";
   mimeType = "audio/webm;codecs=opus";
-  constructor(_stream: unknown, opts?: { mimeType?: string }) {
+  constructor(stream: unknown, opts?: { mimeType?: string }) {
     if (opts?.mimeType) this.mimeType = opts.mimeType;
     FakeRecorder.instances.push(this);
   }
@@ -76,14 +76,14 @@ describe("AudioRecorder", () => {
     expect(sendMock).not.toHaveBeenCalled();
   });
 
-  it("mic inicia gravação e mostra timer + cancelar", async () => {
+  it("mic starts recording and shows timer + cancel", async () => {
     render(<AudioRecorder conversationId="conv-1" />);
     fireEvent.click(screen.getByRole("button", { name: /Record audio/i }));
     expect(await screen.findByRole("button", { name: /Cancel recording/i })).toBeInTheDocument();
     expect(screen.getByText(/0:0\d/)).toBeInTheDocument();
   });
 
-  it("enviar para a gravação, sobe o blob com mime real e envia type audio", async () => {
+  it("send to recording, upload the blob with real mime and send type audio", async () => {
     render(<AudioRecorder conversationId="conv-1" />);
     fireEvent.click(screen.getByRole("button", { name: /Record audio/i }));
     await screen.findByRole("button", { name: /Send audio/i });
@@ -101,7 +101,7 @@ describe("AudioRecorder", () => {
     );
   });
 
-  it("cancelar descarta sem upload", async () => {
+  it("cancel discard without upload", async () => {
     render(<AudioRecorder conversationId="conv-1" />);
     fireEvent.click(screen.getByRole("button", { name: /Record audio/i }));
     fireEvent.click(await screen.findByRole("button", { name: /Cancel recording/i }));
@@ -109,7 +109,7 @@ describe("AudioRecorder", () => {
     expect(screen.getByRole("button", { name: /Record audio/i })).toBeInTheDocument();
   });
 
-  it("desmontar durante a gravação libera o microfone", async () => {
+  it("dismounting during recording frees up the microphone", async () => {
     const { unmount } = render(<AudioRecorder conversationId="conv-1" />);
     fireEvent.click(screen.getByRole("button", { name: /Record audio/i }));
     await screen.findByRole("button", { name: /Cancel recording/i });
@@ -118,7 +118,7 @@ describe("AudioRecorder", () => {
     expect(trackStopMock).toHaveBeenCalled();
   });
 
-  it("clicar em enviar duas vezes rápido não quebra e sobe uma vez só", async () => {
+  it("clicking send twice quickly doesn't break and goes up only once", async () => {
     render(<AudioRecorder conversationId="conv-1" />);
     fireEvent.click(screen.getByRole("button", { name: /Record audio/i }));
     const sendBtn = await screen.findByRole("button", { name: /Send audio/i });
@@ -131,7 +131,7 @@ describe("AudioRecorder", () => {
     await waitFor(() => expect(uploadMock).toHaveBeenCalledTimes(1));
   });
 
-  it("iPhone: mp4 sobe como ptt.m4a e marcado como nota de voz", async () => {
+  it("iPhone: mp4 uploads as ptt.m4a and marked as voice note", async () => {
     vi.stubGlobal(
       "MediaRecorder",
       class extends FakeRecorder {
@@ -141,15 +141,15 @@ describe("AudioRecorder", () => {
     );
     render(<AudioRecorder conversationId="conv-1" />);
     fireEvent.click(screen.getByRole("button", { name: /Record audio/i }));
-    const enviar = await screen.findByRole("button", { name: /Send audio/i });
+    const send = await screen.findByRole("button", { name: /Send audio/i });
     await act(async () => {
-      fireEvent.click(enviar);
+      fireEvent.click(send);
     });
     await waitFor(() => expect(uploadMock).toHaveBeenCalled());
     expect(uploadMock.mock.calls[0]![0]).toMatchObject({ filename: "ptt.m4a", notaDeVoz: true });
   });
 
-  it("Chrome: webm continua ptt.webm, também marcado como nota de voz", async () => {
+  it("Chrome: webm remains ptt.webm, also marked as voice note", async () => {
     vi.stubGlobal(
       "MediaRecorder",
       class extends FakeRecorder {
@@ -158,9 +158,9 @@ describe("AudioRecorder", () => {
     );
     render(<AudioRecorder conversationId="conv-1" />);
     fireEvent.click(screen.getByRole("button", { name: /Record audio/i }));
-    const enviar = await screen.findByRole("button", { name: /Send audio/i });
+    const send = await screen.findByRole("button", { name: /Send audio/i });
     await act(async () => {
-      fireEvent.click(enviar);
+      fireEvent.click(send);
     });
     await waitFor(() => expect(uploadMock).toHaveBeenCalled());
     expect(uploadMock.mock.calls[0]![0]).toMatchObject({ filename: "ptt.webm", notaDeVoz: true });

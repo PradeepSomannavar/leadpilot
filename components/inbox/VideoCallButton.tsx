@@ -21,69 +21,48 @@ import { ArrowSquareOut, VideoCamera } from "@/lib/ui/icons";
 import { novaSala, servidorDeVideo, urlDaSala } from "@/lib/video/jitsi";
 
 interface Props {
-  /** A conversa de quem envia o link — a sala em si é aleatória (#2441). */
   conversationId: string;
-  /** Mesma régua do composer: `channel_sessions.provider` da conversa. */
   provider: string | null;
-  /** Mesma régua do composer: `last_inbound_at` da conversa. */
   lastInboundAt: string | null;
-  /**
-   * O motivo de contato bloqueado/anonimizado, já com o texto do composer
-   * (`motivoDoContato`): um lugar decide o que é "não pode enviar".
-   */
   bloqueio?: string | null;
-  /** Conversa encerrada: desabilita o envio sem texto próprio, como o composer. */
   encerrada?: boolean;
-  /** Renderiza como ITEM DE MENU (#3003) em vez de botão da barra. */
   comoItemDeMenu?: boolean;
 }
 
-/** O BOTÃO "VÍDEO" DO HEADER (#2440) — videochamada por Jitsi Meet. */
 export function VideoCallButton({
   conversationId,
   provider,
   lastInboundAt,
-  bloqueio,
-  encerrada = false,
-  comoItemDeMenu = false,
+  bloqueio: lock,
+  encerrada: closed = false,
+  comoItemDeMenu: asItemOfMenu = false,
 }: Props) {
   const t = useT();
-  const servidor = useMemo(() => servidorDeVideo(), []);
-  const [aberto, setAberto] = useState(false);
-  // A sala nasce quando o diálogo abre e morre quando ele fecha: nada de
-  // gravar, nada de reusar o link da chamada anterior desta conversa.
-  const [sala, setSala] = useState<string | null>(null);
+  const server = useMemo(() => servidorDeVideo(), []);
+  const [openLocal, setOpen] = useState(false);
+  const [room, setRoom] = useState<string | null>(null);
 
-  // Reavaliada a cada render, como o selo de janela faz: a régua é uma conta
-  // sobre `last_inbound_at`, não estado guardado (cabeçalho de lib/channels/janela.ts).
-  const janela = estadoDaJanela(provider, lastInboundAt, new Date());
-  const janelaFechada = janela.tipo === "fechada";
-  // O MESMO texto do composer, inclusive o da rede sem modelo aprovado.
-  const motivoJanela = motivoDaJanelaFechada(janela, provider, t);
-  const envioLiberado = !bloqueio && !janelaFechada && !encerrada;
+  const window = estadoDaJanela(provider, lastInboundAt, new Date());
+  const windowClosed = window.tipo === "fechada";
+  const reasonWindow = motivoDaJanelaFechada(window, provider, t);
+  const sendingReleased = !lock && !windowClosed && !closed;
 
-  // Sala nova a cada abertura: fechar e reabrir é OUTRA chamada, e o link da
-  // anterior deixa de apontar para este encontro.
-  const abrir = (vaiAbrir: boolean) => {
-    if (vaiAbrir) setSala(novaSala());
-    setAberto(vaiAbrir);
+  const openLocal2 = (willOpen: boolean) => {
+    if (willOpen) setRoom(novaSala());
+    setOpen(willOpen);
   };
 
-  if (!servidor) return null;
+  if (!server) return null;
 
   return (
     <>
-      {comoItemDeMenu ? (
+      {asItemOfMenu ? (
         <DropdownMenuItem
           data-testid="btn-videochamada"
-          // GUIA CURTA (#3003): "Vídeo" não diz que o link vai pelo CHAT — e é
-          // ele que o cliente recebe, não uma chamada que toca sozinha.
           title={t("Opens a video room and sends its link through this conversation's chat.")}
-          // O menu não fecha no clique: o diálogo é FILHO deste componente, e
-          // fechar o menu o desmontaria junto.
           onSelect={(e) => {
             e.preventDefault();
-            abrir(true);
+            openLocal2(true);
           }}
         >
           <VideoCamera size={16} weight="bold" aria-hidden className="mr-2" />
@@ -93,7 +72,7 @@ export function VideoCallButton({
         <Button
           variant="outline"
           className="shrink-0"
-          onClick={() => abrir(true)}
+          onClick={() => openLocal2(true)}
           title={t("Opens a video room and sends its link through this conversation's chat.")}
           data-testid="btn-videochamada"
         >
@@ -102,72 +81,63 @@ export function VideoCallButton({
         </Button>
       )}
 
-      {/* O diálogo só existe ABERTO: é a condição que segura a mutação
-          (`useSendMessage`) para dentro — ver o cabeçalho deste arquivo.
-          `key={sala}` remonta a cada chamada, então nada da anterior sobrevive. */}
-      {aberto && sala && (
-        <DialogoVideo
-          key={sala}
+      {openLocal && room && (
+        <DialogVideo
+          key={room}
           conversationId={conversationId}
-          sala={sala}
-          envioLiberado={envioLiberado}
-          bloqueio={bloqueio ?? motivoJanela}
-          onFechar={() => abrir(false)}
+          sala={room}
+          envioLiberado={sendingReleased}
+          bloqueio={lock ?? reasonWindow}
+          onFechar={() => openLocal2(false)}
         />
       )}
     </>
   );
 }
 
-/** O diálogo da videochamada — a parte que manda a mensagem. */
-function DialogoVideo({
+function DialogVideo({
   conversationId,
-  sala,
-  envioLiberado,
-  bloqueio,
-  onFechar,
+  sala: roomLocal,
+  envioLiberado: sendingReleasedLocal,
+  bloqueio: lockLocal,
+  onFechar: onClose,
 }: {
   conversationId: string;
   sala: string;
   envioLiberado: boolean;
-  /** O motivo pronto para mostrar — janela fechada ou bloqueio do composer. */
   bloqueio: string | null;
   onFechar: () => void;
 }) {
   const t = useT();
-  const enviar = useSendMessage();
-  const url = urlDaSala(servidorDeVideo(), sala);
+  const send = useSendMessage();
+  const url = urlDaSala(servidorDeVideo(), roomLocal);
 
-  const copiar = useCallback(async () => {
+  const copy = useCallback(async () => {
     if (!url) return;
-    // `copyToClipboard` e nunca a API crua de clipboard: self-host em
-    // http://IP não tem isSecureContext, e lá o clipboard direto nem existe.
     const ok = await copyToClipboard(url);
     if (ok) toast.success(t("Video call link copied."));
     else
       toast.error(t("I couldn't copy the link. Select it and copy it from the address bar."));
   }, [url, t]);
 
-  const enviarLink = useCallback(() => {
+  const sendLink = useCallback(() => {
     if (!url) return;
-    enviar.mutate(
+    send.mutate(
       { conversation_id: conversationId, body: url },
       {
         onSuccess: () => {
           toast.success(t("Video call link sent in the conversation."));
-          onFechar();
+          onClose();
         },
         onError: () => {
-          // O erro detalhado já vem do showApiError; aqui só o convite a
-          // copiar o link, que é a saída que não depende do canal.
           toast.error(t("I couldn't send the link. Copy and paste it into the conversation."));
         },
       },
     );
-  }, [url, conversationId, enviar, t, onFechar]);
+  }, [url, conversationId, send, t, onClose]);
 
   return (
-    <Dialog open onOpenChange={(v) => !v && onFechar()}>
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-4">
         <DialogHeader>
           <DialogTitle>{t("Video call")}</DialogTitle>
@@ -186,9 +156,6 @@ function DialogoVideo({
 
         {url && (
           <Button asChild className="w-full justify-between" data-testid="btn-abrir-sala">
-            {/* target="_blank" + rel="noopener": a aba nova não recebe
-                `window.opener` — sem isso, a sala aberta manipularia a tela
-                do atendimento de quem abriu. */}
             <a href={url} target="_blank" rel="noopener noreferrer">
               <span className="truncate">{t("Open room in new tab")}</span>
               <ArrowSquareOut size={16} aria-hidden />
@@ -196,31 +163,29 @@ function DialogoVideo({
           </Button>
         )}
 
-        {/* A trava NÃO some: o operador precisa ver POR QUE o link não sai,
-            senão ele descobre a regra pelo erro da plataforma (#1614). */}
-        {!envioLiberado && bloqueio && (
+        {!sendingReleasedLocal && lockLocal && (
           <p
             className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
             data-testid="video-bloqueio"
           >
-            {bloqueio}
+            {lockLocal}
           </p>
         )}
 
         <DialogFooter className="gap-2 sm:justify-between">
-          <Button variant="ghost" onClick={onFechar}>
+          <Button variant="ghost" onClick={onClose}>
             {t("Close")}
           </Button>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={copiar} data-testid="btn-copiar-link-video">
+            <Button variant="outline" onClick={copy} data-testid="btn-copiar-link-video">
               {t("Copy link")}
             </Button>
             <Button
-              onClick={enviarLink}
-              disabled={enviar.isPending || !envioLiberado}
+              onClick={sendLink}
+              disabled={send.isPending || !sendingReleasedLocal}
               data-testid="btn-enviar-link-video"
             >
-              {enviar.isPending ? t("Sending…") : t("Send link in the conversation")}
+              {send.isPending ? t("Sending…") : t("Send link in the conversation")}
             </Button>
           </div>
         </DialogFooter>

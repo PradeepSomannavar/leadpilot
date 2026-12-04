@@ -29,7 +29,6 @@ interface Props {
 
 
 
-/** Cartão de contato compartilhado — toque abre a conversa no inbox (mesma sessão). */
 
 export function ContactCard({ message }: Props) {
 

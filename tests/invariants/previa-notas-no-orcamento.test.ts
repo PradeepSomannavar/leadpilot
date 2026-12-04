@@ -51,11 +51,11 @@ function deps(prompts: string[], noteId: string, envExtra: Record<string, string
     }),
     registry: createFakeRegistry(async (options) => {
       prompts.push(JSON.stringify(options.prompt));
-      const uso = {
+      const use = {
         inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
         outputTokens: { total: 1, text: 1, reasoning: 0 },
       };
-      // Chamada sem ferramentas (auxiliar): só texto, como o modelo de verdade.
+
       if (!options.tools?.length)
         return {
           content: [
@@ -65,41 +65,41 @@ function deps(prompts: string[], noteId: string, envExtra: Record<string, string
             },
           ],
           finishReason: { unified: "stop" as const, raw: undefined },
-          usage: uso,
+          usage: use,
           warnings: [],
         };
-      const resultados = options.prompt.filter((m) => m.role === "tool").flatMap((m) => m.content);
-      const viu = (n: string) => resultados.some((r) => "toolName" in r && r.toolName === n);
-      const tem = (n: string) => options.tools?.some((t) => t.type === "function" && t.name === n);
-      const nome =
-        tem("get_lead_note") && !viu("get_lead_note")
+      const results = options.prompt.filter((m) => m.role === "tool").flatMap((m) => m.content);
+      const saw = (n: string) => results.some((r) => "toolName" in r && r.toolName === n);
+      const has = (n: string) => options.tools?.some((t) => t.type === "function" && t.name === n);
+      const name =
+        has("get_lead_note") && !saw("get_lead_note")
           ? "get_lead_note"
-          : !viu("send_message")
+          : !saw("send_message")
             ? "send_message"
             : null;
-      const content = nome
+      const content = name
         ? [
             {
               type: "tool-call" as const,
               toolCallId: randomUUID(),
-              toolName: nome,
+              toolName: name,
               input: JSON.stringify(
-                nome === "get_lead_note" ? { note_id: noteId } : { body: "Anotado, obrigado!" },
+                name === "get_lead_note" ? { note_id: noteId } : { body: "Anotado, obrigado!" },
               ),
             },
           ]
         : [{ type: "text" as const, text: "Concluído." }];
       return {
         content,
-        finishReason: { unified: nome ? ("tool-calls" as const) : ("stop" as const), raw: undefined },
-        usage: uso,
+        finishReason: { unified: name ? ("tool-calls" as const) : ("stop" as const), raw: undefined },
+        usage: use,
         warnings: [],
       };
     }),
   };
 }
 
-async function rascunho(
+async function draft(
   notas: Array<{ headline: string; body: string }>,
   envExtra: Record<string, string> = {},
 ) {
@@ -129,17 +129,17 @@ async function rascunho(
   return { prompts, ids };
 }
 
-/** O prompt de abertura do turno — o que carrega o bloco de memória do lead. */
-function abertura(prompts: string[]): string {
+
+function opening(prompts: string[]): string {
   const p = prompts.find((x) => x.includes("Memória do lead"));
   expect(p, "nenhum prompt levou a abertura do turno").toBeDefined();
   return p!;
 }
 
-function resultadoDoGetLeadNote(prompts: string[]): string {
+function resultOfGetLeadNote(prompts: string[]): string {
   for (const p of prompts) {
-    const mensagens = JSON.parse(p) as Array<{ role: string; content: unknown }>;
-    for (const m of mensagens) {
+    const messages = JSON.parse(p) as Array<{ role: string; content: unknown }>;
+    for (const m of messages) {
       if (m.role !== "tool" || !Array.isArray(m.content)) continue;
       const item = (m.content as Array<{ toolName?: string; output?: unknown }>).find(
         (c) => c.toolName === "get_lead_note",
@@ -150,39 +150,39 @@ function resultadoDoGetLeadNote(prompts: string[]): string {
   throw new Error("o get_lead_note não chegou a responder");
 }
 
-it("CONTROLE: notas pequenas vão inteiras no prompt, e get_lead_note devolve todas, como antes", async () => {
-  const { prompts } = await rascunho([
+it("CONTROL: small notes go whole in the prompt, and get_lead_note returns them all, as before", async () => {
+  const { prompts } = await draft([
     { headline: "Prefere manhã", body: "CORPO-SENTINELA-91" },
     { headline: "Tem filho", body: "CORPO-SENTINELA-92" },
   ]);
-  expect(abertura(prompts)).toContain("Prefere manhã: CORPO-SENTINELA-91");
-  expect(abertura(prompts)).toContain("Tem filho: CORPO-SENTINELA-92");
-  const resposta = resultadoDoGetLeadNote(prompts);
-  expect(resposta).toContain('"notes":[{"headline":"Prefere manhã","body":"CORPO-SENTINELA-91"}');
-  expect(resposta).not.toContain('"note_id"');
+  expect(opening(prompts)).toContain("Prefere manhã: CORPO-SENTINELA-91");
+  expect(opening(prompts)).toContain("Tem filho: CORPO-SENTINELA-92");
+  const response = resultOfGetLeadNote(prompts);
+  expect(response).toContain('"notes":[{"headline":"Prefere manhã","body":"CORPO-SENTINELA-91"}');
+  expect(response).not.toContain('"note_id"');
 });
 
-it("acima do teto inline, o prompt leva o índice sem corpo, e get_lead_note busca UM corpo pelo id", async () => {
-  const { prompts, ids } = await rascunho(
+it("above the inline ceiling, the prompt takes the index without a body, and get_lead_note searches ONE body by id", async () => {
+  const { prompts, ids } = await draft(
     [0, 1, 2, 3].map((i) => ({ headline: `Nota ${i}`, body: `CORPO-LONGO-${i} ` + "x".repeat(3_980) })),
   );
-  const inicio = abertura(prompts);
-  expect(inicio).toContain(`- [${ids[0]}] Nota 0`);
-  expect(inicio).toContain(`- [${ids[3]}] Nota 3`);
-  expect(inicio).not.toContain("CORPO-LONGO-");
-  const resposta = resultadoDoGetLeadNote(prompts);
-  expect(resposta).toContain(`"note_id":"${ids[0]}"`);
-  expect(resposta).toContain("CORPO-LONGO-0");
-  expect(resposta).not.toContain("CORPO-LONGO-1");
+  const start = opening(prompts);
+  expect(start).toContain(`- [${ids[0]}] Nota 0`);
+  expect(start).toContain(`- [${ids[3]}] Nota 3`);
+  expect(start).not.toContain("CORPO-LONGO-");
+  const response = resultOfGetLeadNote(prompts);
+  expect(response).toContain(`"note_id":"${ids[0]}"`);
+  expect(response).toContain("CORPO-LONGO-0");
+  expect(response).not.toContain("CORPO-LONGO-1");
 });
 
-it("LEAD_CONTEXT_HISTORY_FORMAT: ausente = histórico em JSON; linhas = uma linha por mensagem", async () => {
-  const comoSempre = abertura((await rascunho([])).prompts);
-  expect(comoSempre).toContain('\\"de\\":\\"cliente\\"');
-  expect(comoSempre).not.toContain("Mensagens (da mais antiga para a mais recente):");
+it("LEAD_CONTEXT_HISTORY_FORMAT: missing = history in JSON; lines = one line per message", async () => {
+  const howAlways = opening((await draft([])).prompts);
+  expect(howAlways).toContain('\\"de\\":\\"cliente\\"');
+  expect(howAlways).not.toContain("Mensagens (da mais antiga para a mais recente):");
 
-  const emLinhas = abertura((await rascunho([], { LEAD_CONTEXT_HISTORY_FORMAT: "linhas" })).prompts);
-  expect(emLinhas).toContain("Mensagens (da mais antiga para a mais recente):");
-  expect(emLinhas).toContain('] cliente: \\"Bom dia, tudo bem?\\"');
-  expect(emLinhas).not.toContain('\\"de\\":\\"cliente\\"');
+  const inRows = opening((await draft([], { LEAD_CONTEXT_HISTORY_FORMAT: "linhas" })).prompts);
+  expect(inRows).toContain("Mensagens (da mais antiga para a mais recente):");
+  expect(inRows).toContain('] cliente: \\"Bom dia, tudo bem?\\"');
+  expect(inRows).not.toContain('\\"de\\":\\"cliente\\"');
 });

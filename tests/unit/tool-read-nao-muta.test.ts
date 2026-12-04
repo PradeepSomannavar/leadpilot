@@ -5,60 +5,60 @@ import { describe, expect, it } from "vitest";
 
 import { TOOL_CATALOG } from "@/lib/mcp/tools/catalogo";
 
-const RAIZ = process.cwd();
-const DIR = path.join(RAIZ, "lib/mcp/tools");
+const ROOT = process.cwd();
+const DIR = path.join(ROOT, "lib/mcp/tools");
 
-/** Infra do catálogo — não declaram tools. */
-const NAO_SAO_DOMINIO = new Set([
+
+const NOT_ARE_DOMINIO = new Set([
   "index.ts", "catalog.ts", "catalogo-servido.ts", "pacotes.ts",
   "selecao-por-pacote.ts", "types.ts", "audit.ts", "recusa-para-o-modelo.ts", "tipos.ts",
 ]);
 
-const MUTA = /\.(insert|update|delete|upsert)\s*\(/;
+const MUTATES = /\.(insert|update|delete|upsert)\s*\(/;
 
-interface Definicao {
+interface Definition {
   name: string;
   category: string;
   corpo: string;
   arquivo: string;
 }
 
-function definicoesDeTool(): Definicao[] {
-  const achadas: Definicao[] = [];
-  for (const arquivo of readdirSync(DIR)) {
-    if (!arquivo.endsWith(".ts") || arquivo.endsWith(".test.ts")) continue;
-    if (NAO_SAO_DOMINIO.has(arquivo)) continue;
-    const txt = readFileSync(path.join(DIR, arquivo), "utf8");
-    // Cada `export const x: McpToolDefinition` abre um bloco que vai até o próximo.
-    for (const bloco of txt.split(/(?=export const \w+: McpToolDefinition)/)) {
-      const nome = /name:\s*"([^"]+)"/.exec(bloco);
-      const cat = /category:\s*"(\w+)"/.exec(bloco);
-      if (!nome || !cat) continue;
-      achadas.push({ name: nome[1]!, category: cat[1]!, corpo: bloco, arquivo });
+function definitionsOfTool(): Definition[] {
+  const achadas: Definition[] = [];
+  for (const file of readdirSync(DIR)) {
+    if (!file.endsWith(".ts") || file.endsWith(".test.ts")) continue;
+    if (NOT_ARE_DOMINIO.has(file)) continue;
+    const txt = readFileSync(path.join(DIR, file), "utf8");
+
+    for (const block of txt.split(/(?=export const \w+: McpToolDefinition)/)) {
+      const name = /name:\s*"([^"]+)"/.exec(block);
+      const cat = /category:\s*"(\w+)"/.exec(block);
+      if (!name || !cat) continue;
+      achadas.push({ name: name[1]!, category: cat[1]!, corpo: block, arquivo: file });
     }
   }
   return achadas;
 }
 
-describe("tool declarada read não grava no banco", () => {
-  const definicoes = definicoesDeTool();
+describe("tool declared read does not write to the database", () => {
+  const definitions = definitionsOfTool();
 
-  it("CONTROLE: a varredura vê todas as tools do catálogo", () => {
-    expect(definicoes.length).toBe(TOOL_CATALOG.length);
+  it("CONTROL: the scan sees all tools in the catalog", () => {
+    expect(definitions.length).toBe(TOOL_CATALOG.length);
   });
 
-  it("CONTROLE: o detector reconhece mutação quando ela existe", () => {
-    // Exercita o predicado, não só a varredura — os dois instrumentos deste arquivo
-    // precisam de controle próprio, senão um deles pode morrer sozinho.
-    expect(MUTA.test('await ctx.supabase.from("x").insert({ a: 1 })')).toBe(true);
-    expect(MUTA.test('await ctx.supabase.from("x").update({ a: 1 })')).toBe(true);
-    expect(MUTA.test('await ctx.supabase.from("x").delete()')).toBe(true);
-    expect(MUTA.test('await ctx.supabase.from("x").select("a")')).toBe(false);
+  it("CONTROL: the detector recognizes mutation when it exists", () => {
+
+
+    expect(MUTATES.test('await ctx.supabase.from("x").insert({ a: 1 })')).toBe(true);
+    expect(MUTATES.test('await ctx.supabase.from("x").update({ a: 1 })')).toBe(true);
+    expect(MUTATES.test('await ctx.supabase.from("x").delete()')).toBe(true);
+    expect(MUTATES.test('await ctx.supabase.from("x").select("a")')).toBe(false);
   });
 
-  it("nenhuma tool `read` tem insert/update/delete no corpo do handler", () => {
-    const suspeitas = definicoes
-      .filter((d) => d.category === "read" && MUTA.test(d.corpo))
+  it("no `read` tool has insert/update/delete in the handler body", () => {
+    const suspeitas = definitions
+      .filter((d) => d.category === "read" && MUTATES.test(d.corpo))
       .map((d) => `${d.arquivo} → ${d.name}`);
 
     expect(

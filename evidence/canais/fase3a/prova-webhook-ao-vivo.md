@@ -1,59 +1,59 @@
-# Prova ao vivo do webhook da Meta — 2026-07-28
+# Live proof of Meta webhook — 2026-07-28
 
-Cadeia completa, sem mock em nenhum ponto: **Meta real → HTTPS público → verificação
-HMAC SHA-256 → efeito no banco**.
+Complete string, no mock at any point: **Meta real → public HTTPS → verification
+HMAC SHA-256 → effect on the bank**.
 
-## Montagem
+## Assembly
 
-| Peça | Valor |
+| Ask | Value |
 |---|---|
 | App | `1296891732408534` |
-| WABA | `2434045433735175` (número de teste `+1 555-632-0979`) |
-| Túnel | `cloudflared` quick tunnel → `https://<efêmero>.trycloudflare.com` |
+| WABA | `2434045433735175` (test number `+1 555-632-0979`) |
+| Tunnel | `cloudflared` quick tunnel → `https://<efêmero>.trycloudflare.com` |
 | Callback | `<túnel>/api/v1/webhooks/meta/<webhook_path_token>` |
-| Sessão | linha `channel_sessions` com `provider='meta_cloud'` (exercita a união marcada da migration 0087) |
+| Session | line `channel_sessions` with `provider='meta_cloud'` (exercises the marked union of migration 0087) |
 
-Escolhi túnel em vez de deploy na VPS: mesma prova, zero mudança de infra, e o
-endpoint morre sozinho quando a sessão acaba.
+I chose tunnel instead of deploying on VPS: same proof, zero infrastructure changes, and the
+endpoint dies alone when the session ends.
 
-## O que foi medido
+## What was measured
 
-1. **Handshake local** — `GET` com verify token certo devolve `PROVA123` em texto
-   puro; com token errado, **403**.
-2. **Handshake pelo túnel** — mesma resposta (`TUNEL456`) pela URL pública.
+1. **Local handshake** — `GET` with verify token right returns `PROVA123` in text
+pure; with wrong token, **403**.
+2. **Handshake via tunnel** — same response (`TUNEL456`) via public URL.
 3. **Registro na Meta** — `POST /{app-id}/subscriptions` → `{"success": true}`.
-   Isso significa que **a Meta chamou nosso GET e aceitou o challenge**: ela só
-   registra depois de verificar.
-4. **Túnel contabilizou 3 requisições** (`cloudflared_tunnel_total_requests`),
+This means that **Meta called our GET and accepted the challenge**: she just
+records after checking.
+4. **The tunnel recorded 3 requests** (`cloudflared_tunnel_total_requests`),
    `cloudflared_tunnel_request_errors 0`.
 5. **WABA inscrita no app** — `POST /{waba-id}/subscribed_apps` → `{"success": true}`.
 6. **Sync contra a API real** — `{"inserted":6,"updated":0,"unchanged":0,"disabled":0}`.
 7. **Evento de verdade** — criei o template `deskcomm_prova_webhook_0088` (pt_BR,
-   UTILITY, 2 parâmetros no corpo). Nasceu `PENDING`.
-8. **A Meta aprovou e o webhook chegou sozinho.** A linha virou:
+UTILITY, 2 parameters on the body). `PENDING` was born.
+8. **Meta approved and the webhook arrived on its own.** The line turned:
 
 ```
 deskcomm_prova_webhook_0088 | APPROVED | 2026-07-28 17:41:21.726+00
 ```
 
-Nenhuma ação minha entre o passo 7 e o 8 — o `updated_at` é do handler, não de um
-comando meu.
+No action from me between step 7 and 8 — the `updated_at` is from the handler, not from a
+my command.
 
-## Bug real que só a prova ao vivo revelou
+## Real bug that only the live test revealed
 
-A Meta manda `reason: "NONE"` em template **aprovado**. O handler gravava o literal;
-o sync (`template-sync.ts`) normalizava para `null`. **A mesma coluna com duas
-convenções**, dependendo de quem escreveu por último — e a tela anunciaria um motivo
-de recusa inexistente.
+Meta sends `reason: "NONE"` for an **approved** template. The handler stored the literal;
+sync (`template-sync.ts`) normalized it to `null`. **The same column with two
+conventions**, depending on who wrote last — and the screen would announce a reason
+of non-existent refusal.
 
-Corrigido movendo `normalizeRejectedReason` para o módulo puro
-(`lib/channels/meta/webhook.ts`) e fazendo os dois escritores usarem a mesma regra.
-Travado por teste + sabotagem verificada.
+Fixed moving `normalizeRejectedReason` to pure module
+(`lib/channels/meta/webhook.ts`) and making both writers use the same rule.
+Locked by test + sabotage verified.
 
-Nenhum teste de unidade pegaria isso: os dois lados estavam certos isoladamente.
+No unit test would catch this: both sides were right in isolation.
 
 ## Reproduzir
 
-O túnel é efêmero — a URL de então já morreu. Para repetir:
+The tunnel is ephemeral — the URL of that time is already dead. To repeat:
 `cloudflared tunnel --url http://localhost:3007`, registrar a subscription com o
-app access token (`<app_id>|<app_secret>`), e criar um template pela Graph API.
+app access token (`<app_id>|<app_secret>`), and create a template via the Graph API.

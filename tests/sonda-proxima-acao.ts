@@ -7,7 +7,7 @@ import { BASE, CARD_ATTR, carimbar, login } from "./qa-helpers";
 import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
 
 const OUT = "evidence";
-const sufixo = carimbar([
+const suffix = carimbar([
   "tests/sonda-proxima-acao.ts",
   "lib/leads/next-action.ts",
   "components/kanban/NextActionSlot.tsx",
@@ -21,8 +21,8 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-async function foto(page: Page, nome: string): Promise<void> {
-  await page.screenshot({ path: `${OUT}/wave4-${nome}${sufixo}.png` });
+async function photo(page: Page, name: string): Promise<void> {
+  await page.screenshot({ path: `${OUT}/wave4-${name}${suffix}.png` });
 }
 
 async function main(): Promise<void> {
@@ -38,55 +38,55 @@ async function main(): Promise<void> {
     .maybeSingle();
   const org = (pipeline as { organization_id: string }).organization_id;
 
-  // Alvo REAL: um negócio cujo contato tem `next_action` escrita pelo agente.
-  const { data: estados } = await admin
+
+  const { data: states } = await admin
     .from("lead_state")
     .select("contact_id, next_action")
     .eq("organization_id", org)
     .not("next_action", "is", null);
-  const contatos = (estados ?? []).map((e) => (e as { contact_id: string }).contact_id);
+  const contacts = (states ?? []).map((e) => (e as { contact_id: string }).contact_id);
   const { data: leads } = await admin
     .from("crm_leads")
     .select("id, title, contact_id")
     .eq("pipeline_id", pipelineId)
     .eq("status", "open")
-    .in("contact_id", contatos);
-  const alvo = (leads ?? [])[0] as { id: string; title: string; contact_id: string } | undefined;
-  if (!alvo) throw new Error("nenhum negócio com próxima ação — nada a provar");
-  const proposta = (estados ?? []).find(
-    (e) => (e as { contact_id: string }).contact_id === alvo.contact_id,
+    .in("contact_id", contacts);
+  const target = (leads ?? [])[0] as { id: string; title: string; contact_id: string } | undefined;
+  if (!target) throw new Error("nenhum negócio com próxima ação — nada a provar");
+  const proposal = (states ?? []).find(
+    (e) => (e as { contact_id: string }).contact_id === target.contact_id,
   ) as { next_action: string };
 
-  // Lead SEM proposta, para o cenário 14 — na MESMA tela, senão a comparação
-  // seria entre dois estados do produto em momentos diferentes.
-  const { data: semProposta } = await admin
+
+
+  const { data: withoutProposal } = await admin
     .from("crm_leads")
     .select("id, title")
     .eq("pipeline_id", pipelineId)
     .eq("status", "open")
-    .not("contact_id", "in", `(${contatos.join(",")})`)
+    .not("contact_id", "in", `(${contacts.join(",")})`)
     .limit(1);
-  const controle = (semProposta ?? [])[0] as { id: string; title: string } | undefined;
+  const control = (withoutProposal ?? [])[0] as { id: string; title: string } | undefined;
 
-  console.info(`alvo COM proposta: "${alvo.title}"`);
-  console.info(`  proposta do agente: "${proposta.next_action}"`);
-  console.info(`controle SEM proposta: "${controle?.title ?? "(nenhum)"}"`);
+  console.info(`alvo COM proposta: "${target.title}"`);
+  console.info(`  proposta do agente: "${proposal.next_action}"`);
+  console.info(`controle SEM proposta: "${control?.title ?? "(nenhum)"}"`);
 
-  async function reescreveProposta(texto: string): Promise<void> {
-    const { data: atual } = await admin
+  async function reescreveProposal(text: string): Promise<void> {
+    const { data: current } = await admin
       .from("lead_state")
       .select("next_action_seq")
       .eq("organization_id", org)
-      .eq("contact_id", alvo!.contact_id)
+      .eq("contact_id", target!.contact_id)
       .maybeSingle();
     await admin
       .from("lead_state")
       .update({
-        next_action: texto,
-        next_action_seq: ((atual as { next_action_seq: number } | null)?.next_action_seq ?? 0) + 1,
+        next_action: text,
+        next_action_seq: ((current as { next_action_seq: number } | null)?.next_action_seq ?? 0) + 1,
       })
       .eq("organization_id", org)
-      .eq("contact_id", alvo!.contact_id);
+      .eq("contact_id", target!.contact_id);
   }
 
   const browser = await chromium.launch();
@@ -96,111 +96,111 @@ async function main(): Promise<void> {
   await login(page, "manager");
   await page.goto(`${BASE}/app/pipelines/${pipelineId}`, { waitUntil: "networkidle" });
 
-  const card = page.locator(`[${CARD_ATTR}="${alvo.id}"]`);
+  const card = page.locator(`[${CARD_ATTR}="${target.id}"]`);
   await card.waitFor({ state: "visible", timeout: 20_000 });
   await card.scrollIntoViewIfNeeded();
   await page.waitForTimeout(1_200);
-  await foto(page, "13-antes");
+  await photo(page, "13-antes");
 
-  // CENÁRIO 13 — o texto do agente está na tela, com decisão ao lado.
-  const textoNaTela = (await card.textContent()) ?? "";
-  const mostraProposta = textoNaTela.includes(proposta.next_action.slice(0, 30));
-  const temAprovar = await card.getByRole("button", { name: /^Aprovar:/ }).isVisible();
-  const temDescartar = await card.getByRole("button", { name: /^Ignorar:/ }).isVisible();
-  console.info(`13a. o card mostra o texto que o agente escreveu: ${mostraProposta}`);
-  console.info(`13b. botões de decisão visíveis: aprovar=${temAprovar} ignorar=${temDescartar}`);
 
-  // CENÁRIO 14 — o card sem proposta não inventa slot vazio nem "—".
-  let semSlotVazio = true;
-  if (controle) {
-    const cardCtrl = page.locator(`[${CARD_ATTR}="${controle.id}"]`);
+  const textInScreen = (await card.textContent()) ?? "";
+  const showsProposal = textInScreen.includes(proposal.next_action.slice(0, 30));
+  const hasApprove = await card.getByRole("button", { name: /^Aprovar:/ }).isVisible();
+  const hasDiscard = await card.getByRole("button", { name: /^Ignorar:/ }).isVisible();
+  console.info(`13a. o card mostra o texto que o agente escreveu: ${showsProposal}`);
+  console.info(`13b. botões de decisão visíveis: aprovar=${hasApprove} ignorar=${hasDiscard}`);
+
+
+  let withoutSlotEmpty = true;
+  if (control) {
+    const cardCtrl = page.locator(`[${CARD_ATTR}="${control.id}"]`);
     await cardCtrl.waitFor({ state: "visible", timeout: 10_000 });
-    const temBotao = await cardCtrl.getByRole("button", { name: /^(Aprovar|Ignorar):/ }).count();
-    const texto = (await cardCtrl.textContent()) ?? "";
-    semSlotVazio = temBotao === 0 && !texto.includes("Proposes:");
-    console.info(`14. card sem proposta fica no estado normal: ${semSlotVazio}`);
+    const hasButton = await cardCtrl.getByRole("button", { name: /^(Aprovar|Ignorar):/ }).count();
+    const text = (await cardCtrl.textContent()) ?? "";
+    withoutSlotEmpty = hasButton === 0 && !text.includes("Proposes:");
+    console.info(`14. card sem proposta fica no estado normal: ${withoutSlotEmpty}`);
   }
 
-  // APROVAR gera atividade.
-  const antes = await admin
+
+  const before = await admin
     .from("crm_lead_activities")
     .select("id", { count: "exact", head: true })
-    .eq("lead_id", alvo.id);
+    .eq("lead_id", target.id);
   await card.getByRole("button", { name: /^Aprovar:/ }).click();
   await page.waitForTimeout(2_500);
-  await foto(page, "13-depois-de-aprovar");
-  const { data: atividades } = await admin
+  await photo(page, "13-depois-de-aprovar");
+  const { data: activities } = await admin
     .from("crm_lead_activities")
     .select("type, reason, actor_kind")
-    .eq("lead_id", alvo.id)
+    .eq("lead_id", target.id)
     .in("type", ["next_action_approved", "next_action_dismissed"]);
-  const aprovou = (atividades ?? []).some(
+  const approved = (activities ?? []).some(
     (a) => (a as { type: string }).type === "next_action_approved",
   );
-  console.info(`13c. aprovar gerou atividade: ${aprovou} (antes havia ${antes.count ?? 0} no total)`);
-  if (aprovou) {
-    const a = (atividades ?? []).find(
+  console.info(`13c. aprovar gerou atividade: ${approved} (antes havia ${before.count ?? 0} no total)`);
+  if (approved) {
+    const a = (activities ?? []).find(
       (x) => (x as { type: string }).type === "next_action_approved",
     ) as { reason: string; actor_kind: string };
     console.info(`     motivo legível: "${a.reason}" · ator: ${a.actor_kind}`);
   }
 
-  // O slot some depois de decidido — senão o card pediria a mesma decisão de novo.
-  const aindaPede = await card.getByRole("button", { name: /^Aprovar:/ }).count();
-  console.info(`13d. a proposta sai de cena depois de decidida: ${aindaPede === 0}`);
 
-  await reescreveProposta(proposta.next_action);
+  const stillAsk = await card.getByRole("button", { name: /^Aprovar:/ }).count();
+  console.info(`13d. a proposta sai de cena depois de decidida: ${stillAsk === 0}`);
+
+  await reescreveProposal(proposal.next_action);
   await page.reload({ waitUntil: "networkidle" });
   await card.getByRole("button", { name: /^Ignorar:/ }).click();
   await page.waitForTimeout(2_500);
-  await foto(page, "13-depois-de-ignorar");
-  const { data: apósIgnorar } = await admin
+  await photo(page, "13-depois-de-ignorar");
+  const { data: apSIgnorar } = await admin
     .from("crm_lead_activities")
     .select("type, reason")
-    .eq("lead_id", alvo.id)
+    .eq("lead_id", target.id)
     .eq("type", "next_action_dismissed");
-  const ignorou = (apósIgnorar ?? []).length > 0;
+  const ignorou = (apSIgnorar ?? []).length > 0;
   console.info(`13e. ignorar gerou atividade: ${ignorou}`);
   if (ignorou) {
-    console.info(`     motivo: "${(apósIgnorar ?? [])[0]!.reason}"`);
+    console.info(`     motivo: "${(apSIgnorar ?? [])[0]!.reason}"`);
   }
 
-  // AUTORIZAÇÃO VENCIDA: o agente reescreve a proposta entre o render e o
-  // clique. O sistema não pode executar a NOVA em nome de quem leu a ANTIGA.
-  await reescreveProposta(proposta.next_action);
+
+
+  await reescreveProposal(proposal.next_action);
   await page.reload({ waitUntil: "networkidle" });
   await card.getByRole("button", { name: /^Aprovar:/ }).waitFor({ timeout: 10_000 });
-  await reescreveProposta(proposta.next_action);
-  const antesDaTrava = (
+  await reescreveProposal(proposal.next_action);
+  const beforeOfLock = (
     await admin
       .from("crm_lead_activities")
       .select("id", { count: "exact", head: true })
-      .eq("lead_id", alvo.id)
+      .eq("lead_id", target.id)
   ).count ?? 0;
-  const resposta = page.waitForResponse((r) => r.url().includes("/next-action"), {
+  const answer = page.waitForResponse((r) => r.url().includes("/next-action"), {
     timeout: 15_000,
   });
   await card.getByRole("button", { name: /^Aprovar:/ }).click();
-  const status = (await resposta).status();
+  const status = (await answer).status();
   await page.waitForTimeout(1_500);
-  const depoisDaTrava = (
+  const afterOfLock = (
     await admin
       .from("crm_lead_activities")
       .select("id", { count: "exact", head: true })
-      .eq("lead_id", alvo.id)
+      .eq("lead_id", target.id)
   ).count ?? 0;
-  const travou = status === 409 && depoisDaTrava === antesDaTrava;
+  const locked = status === 409 && afterOfLock === beforeOfLock;
   console.info(
-    `13f. autorização vencida recusada: ${travou} (HTTP ${status}, atividades ${antesDaTrava} → ${depoisDaTrava})`,
+    `13f. autorização vencida recusada: ${locked} (HTTP ${status}, atividades ${beforeOfLock} → ${afterOfLock})`,
   );
-  await foto(page, "13-autorizacao-vencida");
+  await photo(page, "13-autorizacao-vencida");
 
-  // Limpa o que escreveu: a sonda não pode deixar o banco diferente de como
-  // achou, senão a próxima execução mede outro produto.
-  await reescreveProposta(proposta.next_action);
+
+
+  await reescreveProposal(proposal.next_action);
 
   const passou =
-    mostraProposta && temAprovar && temDescartar && semSlotVazio && aprovou && ignorou && travou;
+    showsProposal && hasApprove && hasDiscard && withoutSlotEmpty && approved && ignorou && locked;
   console.info(passou ? "PASS   cenários 13 e 14" : "FALHA  ver linhas acima");
   if (!passou) process.exitCode = 1;
 

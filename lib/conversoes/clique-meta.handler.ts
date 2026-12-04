@@ -1,4 +1,3 @@
-/** LeadSubmitted por clique inbound, independente de nascimento de card. */
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { ativacaoLeadMeta, leadNasceuAposAtivacao } from "./ativacao-lead-meta";
 import { lerCredencial } from "@/lib/plataformas-de-anuncio/credenciais";
@@ -6,23 +5,23 @@ import { transporteDe } from "@/lib/plataformas-de-anuncio/registry";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const KEY = "conversoes.clique_meta";
-const ESPERA_MS = 5 * 60 * 1000;
+const WAIT_MS = 5 * 60 * 1000;
 const uuid = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
-const resultado = (status: HandlerResult["status"], detail: string): HandlerResult => ({
+const result = (status: HandlerResult["status"], detail: string): HandlerResult => ({
   consumer_key: KEY,
   status,
   detail,
 });
 const retry = (detail: string): HandlerResult => ({
-  ...resultado("retry", detail),
-  retry_at: new Date(Date.now() + ESPERA_MS).toISOString(),
+  ...result("retry", detail),
+  retry_at: new Date(Date.now() + WAIT_MS).toISOString(),
 });
 
 async function handle(row: EventRow): Promise<HandlerResult> {
   const fromMessage = row.event_type === "message.received";
   const fromRetry = row.event_type === "ad_conversion.click_retry_requested";
-  if (!fromMessage && !fromRetry) return resultado("skipped", "outro_evento");
+  if (!fromMessage && !fromRetry) return result("skipped", "outro_evento");
   const messageId = row.payload.message_id;
   const clickId = row.payload.click_id;
   if (
@@ -32,7 +31,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       typeof messageId !== "string" ||
       !uuid.test(messageId))
   )
-    return resultado("skipped", "sem_mensagem");
+    return result("skipped", "sem_mensagem");
   if (
     fromRetry &&
     (row.entity_kind !== "meta_ctwa_click" ||
@@ -40,7 +39,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       !uuid.test(clickId) ||
       row.entity_id !== clickId)
   )
-    return resultado("skipped", "sem_clique");
+    return result("skipped", "sem_clique");
 
   const admin = createAdminClient();
   try {
@@ -53,18 +52,17 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       .eq(fromMessage ? "first_message_id" : "id", fromMessage ? messageId : clickId)
       .maybeSingle();
     if (clickError) return retry("leitura_do_clique");
-    // Mensagem organica ou segunda mensagem do mesmo clique nao tem linha.
-    if (!click) return resultado("skipped", fromMessage ? "sem_clique_novo" : "clique_inexistente");
-    if (click.status === "sent") return resultado("skipped", "ja_enviada");
+    if (!click) return result("skipped", fromMessage ? "sem_clique_novo" : "clique_inexistente");
+    if (click.status === "sent") return result("skipped", "ja_enviada");
     if (
       !click.activation_at_capture ||
       !leadNasceuAposAtivacao(click.activation_at_capture, click.captured_at)
     )
-      return resultado("skipped", "lead_submitted_desativado_no_clique");
+      return result("skipped", "lead_submitted_desativado_no_clique");
     if (click.event_id !== `${click.id}:LeadSubmitted`)
-      return resultado("error", "identidade_do_clique_invalida");
+      return result("error", "identidade_do_clique_invalida");
 
-    const conferirAtivacao = async (): Promise<"liberado" | "desativado" | "indisponivel"> => {
+    const checkActivation = async (): Promise<"liberado" | "desativado" | "indisponivel"> => {
       const { data: org, error } = await admin
         .from("organizations")
         .select("meta_lead_birth_enabled_at")
@@ -73,7 +71,6 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       if (error) return "indisponivel";
       const current = (org as { meta_lead_birth_enabled_at?: unknown } | null)
         ?.meta_lead_birth_enabled_at;
-      // Igualdade do epoch impede que reativacao recupere clique da ativacao anterior.
       return ativacaoLeadMeta(current) !== null &&
         ativacaoLeadMeta(current) === ativacaoLeadMeta(click.activation_at_capture)
         ? "liberado"
@@ -84,16 +81,16 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       p_click: click.id,
     });
     if (claimError) return retry("claim_indisponivel");
-    const posse = claim as { acquired?: boolean; token?: string; status?: string } | null;
-    if (!posse?.acquired || !posse.token) {
-      if (posse?.status === "busy") return retry("lease_vigente");
-      if (posse?.status === "sent") return resultado("skipped", "ja_enviada");
-      if (posse?.status === "legacy_sent")
-        return resultado("skipped", "lead_submitted_legado_enviado");
-      return resultado("error", posse?.status ?? "claim_recusado");
+    const ownership = claim as { acquired?: boolean; token?: string; status?: string } | null;
+    if (!ownership?.acquired || !ownership.token) {
+      if (ownership?.status === "busy") return retry("lease_vigente");
+      if (ownership?.status === "sent") return result("skipped", "ja_enviada");
+      if (ownership?.status === "legacy_sent")
+        return result("skipped", "lead_submitted_legado_enviado");
+      return result("error", ownership?.status ?? "claim_recusado");
     }
 
-    const concluir = async (
+    const complete = async (
       status: "sent" | "skipped" | "error",
       reason: string | null,
       detail: string | null,
@@ -101,25 +98,25 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       const { data, error } = await admin.rpc("fn_settle_meta_ctwa_click", {
         p_org: row.organization_id,
         p_click: click.id,
-        p_token: posse.token,
+        p_token: ownership.token,
         p_status: status,
         p_reason: reason,
         p_detail: detail,
       });
       if (error || data !== true) return retry("settlement_indisponivel");
-      return resultado(
+      return result(
         status === "sent" ? "ok" : status === "error" ? "error" : "skipped",
         reason ?? "enviado",
       );
     };
 
-    const ativacao = await conferirAtivacao();
-    if (ativacao === "indisponivel") {
-      const settled = await concluir("skipped", "nova_tentativa_agendada", "leitura_da_ativacao");
+    const activation = await checkActivation();
+    if (activation === "indisponivel") {
+      const settled = await complete("skipped", "nova_tentativa_agendada", "leitura_da_ativacao");
       return settled.status === "skipped" ? retry("leitura_da_ativacao") : settled;
     }
-    if (ativacao === "desativado")
-      return await concluir("skipped", "lead_submitted_desativado", null);
+    if (activation === "desativado")
+      return await complete("skipped", "lead_submitted_desativado", null);
 
     const { data: contact, error: contactError } = await admin
       .from("contacts")
@@ -128,31 +125,30 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       .eq("id", click.contact_id)
       .maybeSingle();
     if (contactError) return retry("leitura_do_contato");
-    if (!contact) return await concluir("skipped", "contato_excluido", null);
+    if (!contact) return await complete("skipped", "contato_excluido", null);
 
-    const credencial = await lerCredencial(admin, row.organization_id, "meta_ads", {
+    const credential = await lerCredencial(admin, row.organization_id, "meta_ads", {
       exigirAcaoDeVenda: false,
     });
-    if (!credencial.ok) {
-      if (credencial.motivo === "leitura_indisponivel") {
-        const settled = await concluir("skipped", "nova_tentativa_agendada", credencial.motivo);
-        return settled.status === "skipped" ? retry(credencial.motivo) : settled;
+    if (!credential.ok) {
+      if (credential.motivo === "leitura_indisponivel") {
+        const settled = await complete("skipped", "nova_tentativa_agendada", credential.motivo);
+        return settled.status === "skipped" ? retry(credential.motivo) : settled;
       }
-      return await concluir("skipped", credencial.motivo, null);
+      return await complete("skipped", credential.motivo, null);
     }
-    const transporte = transporteDe("meta_ads");
-    if (!transporte) return await concluir("skipped", "plataforma_sem_transporte", null);
+    const transport = transporteDe("meta_ads");
+    if (!transport) return await complete("skipped", "plataforma_sem_transporte", null);
 
-    // Ultima leitura imediatamente antes do POST; uma chamada ja iniciada pode terminar.
-    const aindaAtiva = await conferirAtivacao();
-    if (aindaAtiva === "indisponivel") {
-      const settled = await concluir("skipped", "nova_tentativa_agendada", "leitura_da_ativacao");
+    const stillActive = await checkActivation();
+    if (stillActive === "indisponivel") {
+      const settled = await complete("skipped", "nova_tentativa_agendada", "leitura_da_ativacao");
       return settled.status === "skipped" ? retry("leitura_da_ativacao") : settled;
     }
-    if (aindaAtiva !== "liberado")
-      return await concluir("skipped", "lead_submitted_desativado", null);
+    if (stillActive !== "liberado")
+      return await complete("skipped", "lead_submitted_desativado", null);
 
-    const envio = await transporte.enviar(credencial.credencial, {
+    const sending = await transport.enviar(credential.credencial, {
       organizationId: row.organization_id,
       leadId: null,
       evento: "LeadSubmitted",
@@ -164,21 +160,20 @@ async function handle(row: EventRow): Promise<HandlerResult> {
       valorCentavos: null,
       moeda: "",
     });
-    if (envio.tipo === "transitorio" || envio.tipo === "processando") {
+    if (sending.tipo === "transitorio" || sending.tipo === "processando") {
       const reason =
-        envio.tipo === "processando" ? "aguardando_processamento" : "nova_tentativa_agendada";
-      const settled = await concluir("skipped", reason, envio.detalhe);
+        sending.tipo === "processando" ? "aguardando_processamento" : "nova_tentativa_agendada";
+      const settled = await complete("skipped", reason, sending.detalhe);
       return settled.status === "skipped" ? retry(reason) : settled;
     }
-    if (envio.tipo === "permanente")
-      return await concluir("error", "recusado_pela_plataforma", envio.detalhe);
-    return await concluir(
-      credencial.credencial.testEventCode ? "skipped" : "sent",
-      credencial.credencial.testEventCode ? "evento_de_teste" : null,
+    if (sending.tipo === "permanente")
+      return await complete("error", "recusado_pela_plataforma", sending.detalhe);
+    return await complete(
+      credential.credencial.testEventCode ? "skipped" : "sent",
+      credential.credencial.testEventCode ? "evento_de_teste" : null,
       null,
     );
   } catch {
-    // A lease expira; o event_id por clique permanece igual na proxima tentativa.
     return retry("falha_no_processamento");
   }
 }

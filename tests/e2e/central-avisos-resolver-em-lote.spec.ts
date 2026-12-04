@@ -12,46 +12,45 @@ const db = createClient(credentials.url, credentials.serviceRole, {
 });
 const password = `Local-${randomUUID()}!`;
 
-/** Título com dado de gente dentro — é assim que o runtime grava de verdade. */
 const TITULO = (n: number) => `Fulano de Tal ${n} pediu para falar com uma pessoa`;
-const TITULO_VIZINHA = "Aviso da organização vizinha";
-const QUANTOS = 6;
+const TITULO_NEIGHBOR = "Aviso da organização vizinha";
+const HOWMANY = 6;
 
-let usuario = { id: "", email: "" };
+let user = { id: "", email: "" };
 const orgs: string[] = [];
 
 async function insert(table: string, value: Record<string, unknown>) {
-  const { data, error } = await db.from(table).insert(value).select("id").single();
+  const { data: date, error } = await db.from(table).insert(value).select("id").single();
   if (error) throw error;
-  return data.id as string;
+  return date.id as string;
 }
 
 async function login(page: Page) {
   await page.goto("/login");
-  await page.getByLabel(/e-?mail/i).fill(usuario.email);
+  await page.getByLabel(/e-?mail/i).fill(user.email);
   await page.getByLabel(/senha/i).fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
 }
 
-const linha = (page: Page, titulo: string) =>
+const row = (page: Page, titulo: string) =>
   page.getByTestId("inbox-item").filter({ hasText: titulo });
 
-async function evidencia(page: Page, info: TestInfo, nome: string) {
-  const diretorio = info.outputPath(nome);
-  mkdirSync(diretorio, { recursive: true });
-  await page.screenshot({ path: `${diretorio}/central.png`, fullPage: true });
+async function evidence(page: Page, info: TestInfo, name: string) {
+  const directory = info.outputPath(name);
+  mkdirSync(directory, { recursive: true });
+  await page.screenshot({ path: `${directory}/central.png`, fullPage: true });
 }
 
 test.beforeAll(async () => {
   const email = `lote-${randomUUID()}@invariant.test`;
-  const { data, error } = await db.auth.admin.createUser({
+  const { data: date, error } = await db.auth.admin.createUser({
     email,
     password,
     email_confirm: true,
   });
-  if (error || !data.user) throw error;
-  usuario = { id: data.user.id, email };
+  if (error || !date.user) throw error;
+  user = { id: date.user.id, email };
 
   for (const n of [0, 1]) {
     const org = await insert("organizations", {
@@ -62,15 +61,15 @@ test.beforeAll(async () => {
     });
     orgs.push(org);
   }
-  const membro = await db.from("user_organizations").insert({
+  const member = await db.from("user_organizations").insert({
     organization_id: orgs[0],
-    user_id: usuario.id,
+    user_id: user.id,
     role: "agent",
     accepted_at: new Date().toISOString(),
   });
-  if (membro.error) throw membro.error;
+  if (member.error) throw member.error;
 
-  for (let i = 0; i < QUANTOS; i += 1) {
+  for (let i = 0; i < HOWMANY; i += 1) {
     await insert("agent_inbox_items", {
       organization_id: orgs[0],
       kind: "handoff",
@@ -84,7 +83,7 @@ test.beforeAll(async () => {
     organization_id: orgs[1],
     kind: "handoff",
     severity: "warn",
-    title: TITULO_VIZINHA,
+    title: TITULO_NEIGHBOR,
     status: "open",
   });
 });
@@ -94,11 +93,11 @@ test.afterAll(async () => {
     const r = await db.from("organizations").delete().eq("id", id);
     if (r.error) throw r.error;
   }
-  const r = await db.auth.admin.deleteUser(usuario.id);
+  const r = await db.auth.admin.deleteUser(user.id);
   if (r.error) throw r.error;
 });
 
-test("um clique fecha os abertos da minha organização e não encosta na vizinha", async ({
+test("One click closes my organization's open accounts and doesn't touch the neighboring one", async ({
   page,
 }, info) => {
   test.setTimeout(180_000);
@@ -106,38 +105,37 @@ test("um clique fecha os abertos da minha organização e não encosta na vizinh
   await login(page);
   await page.goto("/app/ai/inbox");
 
-  await expect(linha(page, TITULO(0))).toBeVisible();
-  await expect(page.getByTestId("inbox-item")).toHaveCount(QUANTOS);
-  await evidencia(page, info, "antes");
+  await expect(row(page, TITULO(0))).toBeVisible();
+  await expect(page.getByTestId("inbox-item")).toHaveCount(HOWMANY);
+  await evidence(page, info, "antes");
 
   await page.getByRole("button", { name: "Mark all resolved" }).click();
 
   await expect(page.getByText("No open notifications")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Mark all resolved" })).toHaveCount(0);
-  await evidencia(page, info, "depois");
+  await evidence(page, info, "depois");
 
   await page.getByRole("tab", { name: "Resolved" }).click();
-  await expect(page.getByTestId("inbox-item")).toHaveCount(QUANTOS);
+  await expect(page.getByTestId("inbox-item")).toHaveCount(HOWMANY);
 
-  // O que o service role NÃO podia alcançar: a organização vizinha.
-  const vizinha = await db
+  const neighbor = await db
     .from("agent_inbox_items")
     .select("status")
     .eq("organization_id", orgs[1]);
-  if (vizinha.error) throw vizinha.error;
-  expect(vizinha.data.map((l) => l.status)).toEqual(["open"]);
+  if (neighbor.error) throw neighbor.error;
+  expect(neighbor.data.map((l) => l.status)).toEqual(["open"]);
 });
 
-test("em espanhol, o título do aviso continua o que foi gravado (issue #603)", async ({
+test("in Spanish, the title of the notice remains what was recorded (issue #603)", async ({
   page,
 }) => {
   test.setTimeout(120_000);
-  const reabre = await db
+  const reopens = await db
     .from("agent_inbox_items")
     .update({ status: "open" })
     .eq("organization_id", orgs[0]);
-  if (reabre.error) throw reabre.error;
-  const idioma = await db.auth.admin.updateUserById(usuario.id, {
+  if (reopens.error) throw reopens.error;
+  const idioma = await db.auth.admin.updateUserById(user.id, {
     user_metadata: { locale: "es" },
   });
   if (idioma.error) throw idioma.error;
@@ -145,8 +143,6 @@ test("em espanhol, o título do aviso continua o que foi gravado (issue #603)", 
   await login(page);
   await page.goto("/app/ai/inbox");
 
-  // O rótulo NOSSO traduz…
   await expect(page.getByRole("button", { name: "Marcar todos como resueltos" })).toBeVisible();
-  // …e o dado sai como veio.
-  await expect(linha(page, TITULO(0))).toBeVisible();
+  await expect(row(page, TITULO(0))).toBeVisible();
 });

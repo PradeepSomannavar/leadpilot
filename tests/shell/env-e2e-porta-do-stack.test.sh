@@ -1,33 +1,33 @@
 #!/usr/bin/env bash
-# O `.env.e2e` aponta para o Postgres do stack QUE ESTÁ DE PÉ — a prova da porta.
+# The `.env.e2e` points to the Postgres of the STANDING stack — proof of the door.
 #
 #   bash tests/shell/env-e2e-porta-do-stack.test.sh
 #
-# ── POR QUE ESTE ARQUIVO EXISTE ──────────────────────────────────────────────
-# `scripts/gerar-env-e2e.sh` gravava `SUPABASE_DB_URL=…@127.0.0.1:54322/postgres`
-# com a porta padrão LITERAL. Com dois stacks locais no mesmo host (cada checkout
-# tem o próprio `project_id`, e portanto a própria faixa de portas — a #1091
-# reproduz com o banco em 55312), o `.env.e2e` de uma sessão mandava os seeds que
-# abrem conexão DIRETA para o banco da outra. Não dá erro nenhum: a conexão é
-# válida, o schema é o mesmo, a suíte fica verde, e o dado de teste de uma sessão
-# aparece na outra. É a mesma família do `.env.local` de produção que o gerador
-# existe para impedir.
+# ── WHY THIS FILE EXISTS ─────────────────────── ───────────────────────
+# `scripts/gerar-env-e2e.sh` wrote
+# `SUPABASE_DB_URL=…@127.0.0.1:54322/postgres` with the default port LITERAL. With
+# two local stacks on the same host (each checkout has its own `project_id`, and
+# therefore its own range of ports — #1091 reproduces with the database in 55312), the
+# `.env.e2e` of one session sent the seeds that opened a DIRECT connection to the
+# database of the other. There is no error: the connection is valid, the schema is the
+# same, the suite turns green, and the test data from one session appears in the other.
+# It's the same family as the production `.env.local` that the generator exists to stop.
 #
-# ── O QUE ESTÁ SOB PROVA ────────────────────────────────────────────────────
-#   1. CONTROLE POSITIVO (o pedido da issue): com um stack fora das portas
-#      padrão, o `SUPABASE_DB_URL` gravado acompanha a porta que o
-#      `supabase status -o env` respondeu;
-#   2. CONTROLE DA VOLTA DO LITERAL: o mesmo run não pode deixar a porta padrão
-#      aparecer no arquivo — se alguém reintroduzir o literal, 1 e 2 ficam
-#      vermelhos;
-#   3. stack nas portas padrão continua funcionando: o valor vem do status, e
-#      não de um "qualquer coisa menos a porta padrão";
-#   4. sem `DB_URL` na resposta do stack, o gerador RECUSA (exit 1) em vez de
-#      chutar a porta padrão — o modo de falha silencioso é o caro.
+# ── WHAT IS UNDER TEST ────────────────────────── ──────────────────────────
+#   1. POSITIVE CONTROL (the issue's request): with a stack out of doors
+#      By default, the recorded `SUPABASE_DB_URL` follows
+#      the port that the `supabase status -o env` responded to;
+#   2. LITERAL RETURN CONTROL: the same run cannot leave the default port
+#      appear in the file — if someone
+#      reintroduces the literal, 1 and 2 turn red;
+#   3. stack on standard ports continues to work: the value comes from the status, and
+#      not from a "qualquer coisa menos a porta padrão";
+#   4. without `DB_URL` in the stack response, the generator REFUSES (exit 1) instead of
+#      kick the default door — the silent failure mode is the expensive one.
 #
-# Não precisa de Docker, de Supabase de verdade nem de rede: o `supabase` do PATH
-# é um dublê que só responde `status` e `status -o env`, e o gerador roda num
-# diretório temporário (ele faz `cd "$(dirname "$0")/.."`).
+# You don't need Docker, real Supabase or a network: PATH's `supabase` is a double
+# that only responds to `status` and `status -o env`, and the generator runs on a
+# temporary directory (it does `cd "$(dirname "$0")/.."`).
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -41,8 +41,8 @@ casos=0
 ok()   { printf '  ok     %s\n' "$1"; }
 falha(){ printf '  FALHA  %s\n' "$1"; falhas=$((falhas + 1)); }
 
-# Monta o diretório do caso com o gerador REAL e um `supabase` de dublê.
-# uso: preparar <caso> <linha…>   (as linhas são a resposta de `status -o env`)
+# Assemble the case directory with the REAL generator and a stunt
+# `supabase`. usage: prepare <case> <line…> (lines are `status -o env`'s answer)
 preparar() {
   local caso="$1"; shift
   mkdir -p "$TMP/$caso/bin" "$TMP/$caso/scripts"
@@ -61,14 +61,14 @@ preparar() {
     echo 'exit 2'
   } > "$TMP/$caso/bin/supabase"
   chmod +x "$TMP/$caso/bin/supabase"
-  # Chaves de cifra já prontas: o gerador só as regenera quando faltam, então a
-  # prova não depende de `openssl`.
+  # Cipher keys ready: the generator only regenerates them when
+  # they are missing, so the proof does not depend on `openssl`.
   local chave="chave-de-teste-com-mais-de-44-caracteres-000000000000"
   printf 'CPF_ENCRYPTION_KEY=%s\nWAHA_BYO_ENCRYPTION_KEY=%s\nAI_CRED_AES_KEY=%s\n' \
     "$chave" "$chave" "$chave" > "$TMP/$caso/.env.e2e"
 }
 
-# uso: rodar <caso>  → SAIDA recebe stdout+stderr e RC o código de saída
+# usage: run <case> → OUTPUT receives stdout+stderr and RC the exit code
 rodar() {
   SAIDA="$(cd "$TMP/$1" && PATH="$TMP/$1/bin:$PATH" bash scripts/gerar-env-e2e.sh 2>&1)"
   RC=$?
@@ -77,7 +77,7 @@ rodar() {
 contem()     { grep -qF -- "$2" "$1"; }
 nao_contem() { ! grep -qF -- "$2" "$1"; }
 
-# ── 1 e 2. Stack fora das portas padrão: é o cenário da #1091 ────────────────
+# ── 1 and 2. Stack outside standard ports: this is the #1091 scenario ────────────────
 casos=$((casos + 1))
 printf 'caso 1: o stack está com o banco em 55312 — o .env.e2e tem que acompanhar\n'
 preparar fora \
@@ -106,7 +106,7 @@ case "$SAIDA" in
   *)       falha "o recado final não diz onde os seeds escrevem — saída: $SAIDA" ;;
 esac
 
-# ── 3. Stack nas portas padrão continua funcionando ─────────────────────────
+# ── 3. Stack on standard ports continues to work ─────────────────────────
 casos=$((casos + 1))
 printf 'caso 2: o stack está nas portas padrão — o .env.e2e segue o status\n'
 preparar padrao \
@@ -126,7 +126,7 @@ else
   falha "SUPABASE_DB_URL não bateu com o status — arquivo: $(grep -n '^SUPABASE_DB_URL=' "$TMP/padrao/.env.e2e" || echo 'sem a linha')"
 fi
 
-# ── 4. Sem DB_URL no status, recusa — nunca o chute da porta padrão ─────────
+# ── 4. Without DB_URL in status, refuse — never the standard door kick ─────────
 casos=$((casos + 1))
 printf 'caso 3: o stack não diz a DB_URL — o gerador tem que recusar\n'
 preparar sem-dburl \

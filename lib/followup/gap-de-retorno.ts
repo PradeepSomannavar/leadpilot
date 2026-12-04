@@ -1,39 +1,36 @@
-/** O BURACO QUE FAZ UM INBOUND SER RETORNO, não conversa em curso. */
+
 
 export const UNIDADES_DE_LIMIAR = ["minutes", "hours", "days"] as const;
 export type UnidadeDeLimiar = (typeof UNIDADES_DE_LIMIAR)[number];
 
-/** Piso: 1 hora. Abaixo disso é rajada, não cliente que voltou. */
+
 export const MIN_THRESHOLD_MINUTES = 60;
-/** Teto: 90 dias. Decisão de produto para negócio com cliente recorrente. */
+
 export const MAX_THRESHOLD_MINUTES = 90 * 24 * 60;
-/** Padrão da tela: 1 dia. */
+
 export const DEFAULT_THRESHOLD_MINUTES = 24 * 60;
 
-const MINUTOS_POR: Record<UnidadeDeLimiar, number> = {
+const MINUTES_BY: Record<UnidadeDeLimiar, number> = {
   minutes: 1,
   hours: 60,
   days: 24 * 60,
 };
 
-export function minutosDoLimiar(valor: number, unidade: UnidadeDeLimiar): number {
-  if (!Number.isFinite(valor) || valor <= 0) return Number.NaN;
-  return Math.round(valor * MINUTOS_POR[unidade]);
+export function minutosDoLimiar(value: number, unit: UnidadeDeLimiar): number {
+  if (!Number.isFinite(value) || value <= 0) return Number.NaN;
+  return Math.round(value * MINUTES_BY[unit]);
 }
 
-/**
- * Reconstrói valor + unidade a partir dos minutos gravados.
- * Prefere a maior unidade que divide inteiro — 1440 vira "1 dia", não "1440 minutos".
- */
+
 export function limiarDaTela(minutes: number): { valor: number; unidade: UnidadeDeLimiar } {
   if (!Number.isFinite(minutes) || minutes <= 0) {
     return { valor: 1, unidade: "days" };
   }
-  if (minutes % MINUTOS_POR.days === 0) {
-    return { valor: minutes / MINUTOS_POR.days, unidade: "days" };
+  if (minutes % MINUTES_BY.days === 0) {
+    return { valor: minutes / MINUTES_BY.days, unidade: "days" };
   }
-  if (minutes % MINUTOS_POR.hours === 0) {
-    return { valor: minutes / MINUTOS_POR.hours, unidade: "hours" };
+  if (minutes % MINUTES_BY.hours === 0) {
+    return { valor: minutes / MINUTES_BY.hours, unidade: "hours" };
   }
   return { valor: minutes, unidade: "minutes" };
 }
@@ -42,23 +39,20 @@ export function limiarValido(minutes: number): boolean {
   return Number.isInteger(minutes) && minutes >= MIN_THRESHOLD_MINUTES && minutes <= MAX_THRESHOLD_MINUTES;
 }
 
-/**
- * `anterior === null` é o primeiro inbound da vida: não é retorno.
- * O limiar é inclusivo: exatamente X minutos depois, dispara.
- */
+
 export function gapQualificaRetorno(
-  anterior: Date | null,
-  agora: Date,
+  previous: Date | null,
+  now: Date,
   thresholdMinutes: number,
 ): boolean {
-  if (anterior === null) return false;
+  if (previous === null) return false;
   if (!limiarValido(thresholdMinutes)) return false;
-  const gapMs = agora.getTime() - anterior.getTime();
+  const gapMs = now.getTime() - previous.getTime();
   if (!Number.isFinite(gapMs) || gapMs < 0) return false;
   return gapMs >= thresholdMinutes * 60_000;
 }
 
-/** Segmentos vazios = todo mundo. Um tag em comum basta. */
+
 export function segmentoCasa(segments: string[], tags: string[]): boolean {
   if (segments.length === 0) return true;
   const set = new Set(tags);

@@ -25,7 +25,7 @@ const BASE: TenantInput = {
   privacy_policy_url: null,
 };
 
-function tela(country: string | null, locale: "en" = "en") {
+function screenLocal(country: string | null, locale: "en" = "en") {
   render(
     <IdiomaProvider locale={locale}>
       <TenantForm initial={{ ...BASE, country }} />
@@ -33,43 +33,43 @@ function tela(country: string | null, locale: "en" = "en") {
   );
 }
 
-describe("os rótulos da organização seguem o perfil do país", () => {
-  it("Brasil rotula 'Razão social' e 'CNPJ', e nada de rótulo português", () => {
-    tela("BR");
+describe("the organization's labels follow the country profile", () => {
+  it("Brazil labels 'Social name' and 'CNPJ', and no Portuguese label", () => {
+    screenLocal("BR");
     expect(screen.getByLabelText("Legal name")).toBeTruthy();
     expect(screen.getByLabelText("CNPJ")).toBeTruthy();
     expect(screen.queryByLabelText("Corporate name")).toBeNull();
     expect(screen.queryByLabelText("NIPC")).toBeNull();
   });
 
-  it("Portugal rotula 'Denominação social' e 'NIPC', e nada de rótulo brasileiro", () => {
-    tela("PT");
+  it("Portugal labels 'Social denomination' and 'NIPC', and no Brazilian label", () => {
+    screenLocal("PT");
     expect(screen.getByLabelText("Corporate name")).toBeTruthy();
     expect(screen.getByLabelText("NIPC")).toBeTruthy();
     expect(screen.queryByLabelText("Legal name")).toBeNull();
     expect(screen.queryByLabelText("CNPJ")).toBeNull();
   });
 
-  it("país vazio (a coluna nula) vale Brasil — o mesmo degrau do resto do perfil", () => {
-    tela(null);
+  it("empty country (the null column) is worth Brazil — the same step as the rest of the profile", () => {
+    screenLocal(null);
     expect(screen.getByLabelText("Legal name")).toBeTruthy();
     expect(screen.getByLabelText("CNPJ")).toBeTruthy();
   });
 
   it("Portuguese corporate labels remain English for an English-only interface", () => {
-    tela("PT");
+    screenLocal("PT");
     expect(screen.getByLabelText("Corporate name")).toBeTruthy();
     expect(screen.getByLabelText("NIPC")).toBeTruthy();
   });
 
-  it("o arquivo não guarda mais os literais brasileiros — o defeito era literal", () => {
-    const fonte = readFileSync(
+  it("the file no longer stores Brazilian literals — the defect was literal", () => {
+    const source = readFileSync(
       join(__dirname, "..", "..", "app", "app", "settings", "tenant", "_form.tsx"),
       "utf8",
     );
-    expect(fonte).not.toContain('t("Razão social")');
-    expect(fonte).not.toContain('t("CNPJ")');
-    expect(fonte).toContain("perfil.empresa.rotuloNomeLegal");
-    expect(fonte).toContain("perfil.empresa.rotuloNumero");
+    expect(source).not.toContain('t("Razão social")');
+    expect(source).not.toContain('t("CNPJ")');
+    expect(source).toContain("perfil.empresa.rotuloNomeLegal");
+    expect(source).toContain("perfil.empresa.rotuloNumero");
   });
 });

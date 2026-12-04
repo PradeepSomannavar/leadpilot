@@ -16,7 +16,7 @@ import { invalidarUsuario } from "@/lib/auth/cache-curto";
 import { loadAuthUser } from "@/lib/auth/server";
 import { supportWriteError } from "@/lib/impersonate/support";
 
-const ESCOLHA = {
+const CHOICE = {
   ligada: true,
   funilId: "3f1c2a9e-7b1d-4a55-9c2f-6e8b0d1a2c34",
   campo: "data_inicio",
@@ -30,62 +30,62 @@ beforeEach(() => {
   vi.mocked(supportWriteError).mockReturnValue(null);
 });
 
-describe("definirCamadaDatasDosNegocios — a escolha vai para o metadata da pessoa", () => {
-  it("grava a escolha INTEIRA sob a chave da camada, e invalida o cache da sessão", async () => {
-    const resposta = await definirCamadaDatasDosNegocios(ESCOLHA);
+describe("defineCamadaDatasDosNegocios — the choice goes to the person’s metadata", () => {
+  it("writes the ENTIRE choice under the layer key, and invalidates the session cache", async () => {
+    const answer = await definirCamadaDatasDosNegocios(CHOICE);
 
-    expect(resposta).toEqual({ ok: true, escolha: ESCOLHA });
-    // O objeto inteiro: é o que o RSC lê na visita seguinte.
+    expect(answer).toEqual({ ok: true, escolha: CHOICE });
+
     expect(updateUserMock).toHaveBeenCalledTimes(1);
-    expect(updateUserMock).toHaveBeenCalledWith({ data: { [CHAVE_DA_CAMADA]: ESCOLHA } });
-    // Sem isto, a próxima tela leria o metadata VELHO e a camada voltaria
-    // desligada — o defeito que esta entrega fecha.
+    expect(updateUserMock).toHaveBeenCalledWith({ data: { [CHAVE_DA_CAMADA]: CHOICE } });
+
+
     expect(invalidarUsuario).toHaveBeenCalledWith("user-1");
   });
 
-  it("grava também a camada DESLIGADA com o funil e o campo — desligar não esquece a escolha", async () => {
-    const desligada = { ...ESCOLHA, ligada: false };
+  it("also records the OFF layer with the funnel and field — turning off does not forget the choice", async () => {
+    const disabled = { ...CHOICE, ligada: false };
 
-    expect(await definirCamadaDatasDosNegocios(desligada)).toEqual({ ok: true, escolha: desligada });
-    expect(updateUserMock).toHaveBeenCalledWith({ data: { [CHAVE_DA_CAMADA]: desligada } });
+    expect(await definirCamadaDatasDosNegocios(disabled)).toEqual({ ok: true, escolha: disabled });
+    expect(updateUserMock).toHaveBeenCalledWith({ data: { [CHAVE_DA_CAMADA]: disabled } });
   });
 
-  it("NÃO grava escolha fora da régua da consulta: id que não é uuid e chave de campo inválida", async () => {
-    const idTorto = { ...ESCOLHA, funilId: "p-viagens" };
-    const chaveTorta = { ...ESCOLHA, campo: "data inicio" };
+  it("DOES NOT record choice outside the query rule: id that is not uuid and invalid field key", async () => {
+    const idTorto = { ...CHOICE, funilId: "p-viagens" };
+    const keyTorta = { ...CHOICE, campo: "data inicio" };
 
     expect(await definirCamadaDatasDosNegocios(idTorto)).toEqual({
       ok: false,
       erro: "validacao",
     });
-    expect(await definirCamadaDatasDosNegocios(chaveTorta)).toEqual({
+    expect(await definirCamadaDatasDosNegocios(keyTorta)).toEqual({
       ok: false,
       erro: "validacao",
     });
     expect(updateUserMock).not.toHaveBeenCalled();
   });
 
-  it("sem sessão não grava", async () => {
+  it("Without a session, it doesn't record", async () => {
     vi.mocked(loadAuthUser).mockResolvedValue(null);
 
-    expect(await definirCamadaDatasDosNegocios(ESCOLHA)).toEqual({ ok: false, erro: "sessao" });
+    expect(await definirCamadaDatasDosNegocios(CHOICE)).toEqual({ ok: false, erro: "sessao" });
     expect(updateUserMock).not.toHaveBeenCalled();
   });
 
-  it("em acompanhamento somente-leitura não grava", async () => {
+  it("in read-only monitoring does not record", async () => {
     vi.mocked(supportWriteError).mockReturnValue("Este acompanhamento permite somente leitura.");
 
-    expect(await definirCamadaDatasDosNegocios(ESCOLHA)).toEqual({
+    expect(await definirCamadaDatasDosNegocios(CHOICE)).toEqual({
       ok: false,
       erro: "somente_leitura",
     });
     expect(updateUserMock).not.toHaveBeenCalled();
   });
 
-  it("falha do GoTrue vira código, não exceção: a camada não pode quebrar a Agenda", async () => {
+  it("GoTrue failure becomes code, not exception: the layer cannot break the Agenda", async () => {
     updateUserMock.mockResolvedValue({ error: { message: "indisponível" } });
 
-    await expect(definirCamadaDatasDosNegocios(ESCOLHA)).resolves.toEqual({
+    await expect(definirCamadaDatasDosNegocios(CHOICE)).resolves.toEqual({
       ok: false,
       erro: "falha",
     });

@@ -109,16 +109,16 @@ async function rendered(data: ExportPayload) {
   }
 }
 
-// O que responde ao titular é o byte, não a árvore React: um motor de renderização
-// novo pode mudar o formato do arquivo sem que nenhum teste da árvore perceba.
-it("os bytes entregues são um PDF: começam com o cabeçalho %PDF- e têm páginas", async () => {
+
+
+it("the delivered bytes are a PDF: they start with the header %PDF- and have pages", async () => {
   const pdf = await rendered(payload());
-  const cabecalho = Buffer.from(pdf.bytes.subarray(0, 5)).toString("latin1");
-  expect(cabecalho).toBe("%PDF-");
+  const header = Buffer.from(pdf.bytes.subarray(0, 5)).toString("latin1");
+  expect(header).toBe("%PDF-");
   expect(pdf.pages).toBeGreaterThan(0);
 });
 
-it("PDF efetivamente entregue contém registros, datas, estados e controlador sem material privado", async () => {
+it("Effectively delivered PDF contains records, dates, states and controller without private material", async () => {
   const data = payload();
   Object.assign(data.meeting_deliveries[0]!, {
     payload: { authorization: "SEGREDO-DO-JOB" },
@@ -154,7 +154,7 @@ it("PDF efetivamente entregue contém registros, datas, estados e controlador se
     "DeskcommCRM",
   ])
     expect(pdf.text).not.toContain(value);
-  // Artefatos opcionais do runner; o teste funciona em qualquer checkout/CI.
+
   const evidence = process.env.MEET_PDF_EVIDENCE_PATH;
   if (evidence) {
     writeFileSync(evidence, pdf.bytes);
@@ -162,7 +162,7 @@ it("PDF efetivamente entregue contém registros, datas, estados e controlador se
   }
 });
 
-it("arrays vazios ou ausentes em payload legado não criam seções nem quebram o PDF", async () => {
+it("empty or missing arrays in legacy payload do not create sections or break the PDF", async () => {
   for (const arrays of [[], undefined]) {
     const data = {
       ...payload(),
@@ -177,7 +177,7 @@ it("arrays vazios ou ausentes em payload legado não criam seções nem quebram 
   }
 });
 
-it("quebra de páginas conserva todos os avisos e o controlador nas páginas seguintes", async () => {
+it("Page break keeps all warnings and the controller on the following pages", async () => {
   const data = payload();
   data.appointment_notices = Array.from({ length: 24 }, (_, n) => ({
     ...data.appointment_notices[0]!,

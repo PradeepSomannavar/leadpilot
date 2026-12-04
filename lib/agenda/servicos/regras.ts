@@ -8,17 +8,17 @@ export type ModoDeReserva = (typeof MODOS_DE_RESERVA)[number];
 export type RegraDeCapacidade = (typeof REGRAS_DE_CAPACIDADE)[number];
 
 const uuid = z.string().uuid();
-const inteiro = (min: number, max: number) => z.number().int().min(min).max(max);
+const integer = (min: number, max: number) => z.number().int().min(min).max(max);
 export const horarioDoServicoSchema = z.object({
   id: uuid.optional(),
-  weekday: inteiro(0, 6).nullish(),
+  weekday: integer(0, 6).nullish(),
   on_date: z.iso.date().nullish(),
   timing_kind: z.enum(["fixed", "window"]),
-  start_minute: inteiro(0, 1439),
-  end_minute: inteiro(1, 1440).nullish(),
-  duration_minutes: inteiro(5, 1440).nullish(),
+  start_minute: integer(0, 1439),
+  end_minute: integer(1, 1440).nullish(),
+  duration_minutes: integer(5, 1440).nullish(),
   capacity_rule: z.enum(REGRAS_DE_CAPACIDADE).default("inherit"),
-  capacity_limit: inteiro(1, 100_000).nullish(),
+  capacity_limit: integer(1, 100_000).nullish(),
 }).superRefine((value, ctx) => {
   if ((value.weekday == null) === (value.on_date == null))
     ctx.addIssue({ code: "custom", path: ["weekday"], message: "Choose every week or a single date." });
@@ -29,20 +29,19 @@ export const horarioDoServicoSchema = z.object({
 });
 export type HorarioDoServico = z.infer<typeof horarioDoServicoSchema>;
 
-/** O mesmo contrato do formulário, da rota e da ferramenta; nenhum path JSON privado na tela. */
 export const configuracaoDoServicoSchema = z.object({
   event_type_id: uuid,
-  expected_revision: inteiro(1, Number.MAX_SAFE_INTEGER),
+  expected_revision: integer(1, Number.MAX_SAFE_INTEGER),
   service_enabled: z.boolean(),
   is_active: z.boolean().optional(),
   requires_confirmation: z.boolean().optional(),
   booking_mode: z.enum(MODOS_DE_RESERVA),
-  service_capacity: inteiro(1, 100_000).nullish(),
+  service_capacity: integer(1, 100_000).nullish(),
   service_timezone: z.string().refine(fusoValido, "Choose a valid time zone."),
   destination_calendar_id: uuid.nullish(),
   service_publication_mode: z.enum(["none", "service", "professional"]).default("none"),
   professionals: z.array(uuid).max(100).refine((v) => new Set(v).size === v.length),
-  resources: z.array(z.object({ resource_id: uuid, units: inteiro(1, 100_000) })).max(50)
+  resources: z.array(z.object({ resource_id: uuid, units: integer(1, 100_000) })).max(50)
     .refine((v) => new Set(v.map((r) => r.resource_id)).size === v.length),
   calendar_sources: z.array(uuid).max(100).refine((v) => new Set(v).size === v.length),
   schedule: z.array(horarioDoServicoSchema).max(256),
@@ -93,11 +92,11 @@ export interface RegraDoServico {
   duration_minutes: number;
   slot_interval_minutes?: number | null;
 }
-export function capacidadeEfetiva(servico: RegraDoServico, horario: HorarioDoServico): number | null {
-  if (servico.booking_mode === "individual") return 1;
-  if (horario.capacity_rule === "unlimited") return null;
-  if (horario.capacity_rule === "limited") return horario.capacity_limit ?? null;
-  return servico.booking_mode === "collective_limited" ? servico.service_capacity : null;
+export function capacidadeEfetiva(service: RegraDoServico, time: HorarioDoServico): number | null {
+  if (service.booking_mode === "individual") return 1;
+  if (time.capacity_rule === "unlimited") return null;
+  if (time.capacity_rule === "limited") return time.capacity_limit ?? null;
+  return service.booking_mode === "collective_limited" ? service.service_capacity : null;
 }
 
 export interface CandidatoDoServico {
@@ -109,55 +108,53 @@ export interface CandidatoDoServico {
   rule_id?: string;
 }
 
-/** Uma regra de data substitui só o trecho que declara, nunca os bloqueios ou a jornada pessoal. */
 export function horarioEfetivo(
-  rows: readonly HorarioDoServico[], dia: string, weekday: number, minuto: number,
+  rows: readonly HorarioDoServico[], dayLocal: string, weekday: number, minute: number,
 ): HorarioDoServico | null {
-  const contem = (r: HorarioDoServico) => r.timing_kind === "fixed"
-    ? r.start_minute === minuto
-    : r.start_minute <= minuto && r.end_minute != null && minuto < r.end_minute;
-  const candidatos = rows.filter((r) => (r.on_date === dia || (r.on_date == null && r.weekday === weekday)) && contem(r));
-  // Faixas sobrepostas com regras concorrentes não se resolvem pela ordem de INSERT.
-  const datados = candidatos.filter((r) => r.on_date === dia);
-  const prioridade = datados.length ? datados : candidatos;
-  const fixos = prioridade.filter((r) => r.timing_kind === "fixed");
-  const escolhidos = fixos.length ? fixos : prioridade;
-  return escolhidos.length === 1 ? escolhidos[0] ?? null : null;
+  const contains = (r: HorarioDoServico) => r.timing_kind === "fixed"
+    ? r.start_minute === minute
+    : r.start_minute <= minute && r.end_minute != null && minute < r.end_minute;
+  const candidates = rows.filter((r) => (r.on_date === dayLocal || (r.on_date == null && r.weekday === weekday)) && contains(r));
+  const dated = candidates.filter((r) => r.on_date === dayLocal);
+  const priority = dated.length ? dated : candidates;
+  const fixed = priority.filter((r) => r.timing_kind === "fixed");
+  const chosen = fixed.length ? fixed : priority;
+  return chosen.length === 1 ? chosen[0] ?? null : null;
 }
 
 export function candidatosDoServico(
-  servico: RegraDoServico, rows: readonly HorarioDoServico[], de: Date, ate: Date,
+  service: RegraDoServico, rows: readonly HorarioDoServico[], from: Date, until: Date,
 ): CandidatoDoServico[] {
-  if (!fusoValido(servico.service_timezone) || !(ate > de) || ate.getTime() - de.getTime() > 62 * 86_400_000)
+  if (!fusoValido(service.service_timezone) || !(until > from) || until.getTime() - from.getTime() > 62 * 86_400_000)
     throw new Error("Invalid period or time zone.");
   const result = new Map<string, CandidatoDoServico>();
-  const primeiraData = diaLocalISO(de, servico.service_timezone);
-  const ultimaData = diaLocalISO(ate, servico.service_timezone);
-  for (let civil = new Date(`${primeiraData}T12:00:00Z`); civil.toISOString().slice(0, 10) <= ultimaData; civil = new Date(civil.getTime() + 86_400_000)) {
-    const dia = civil.toISOString().slice(0, 10);
-    const [year = Number.NaN, month = Number.NaN, day = Number.NaN] = dia.split("-").map(Number);
-    const meioDia = instanteDe({ ano: year, mes: month, dia: day, hora: 12, minuto: 0 }, servico.service_timezone);
-    const weekday = diaDaSemanaLocal(meioDia, servico.service_timezone);
-    const minutos = new Set<number>();
-    for (const r of rows.filter((r) => r.on_date === dia || (r.on_date == null && r.weekday === weekday))) {
-      const duration = r.duration_minutes ?? servico.duration_minutes;
-      const step = servico.slot_interval_minutes ?? duration;
+  const firstDate = diaLocalISO(from, service.service_timezone);
+  const lastDate = diaLocalISO(until, service.service_timezone);
+  for (let civil = new Date(`${firstDate}T12:00:00Z`); civil.toISOString().slice(0, 10) <= lastDate; civil = new Date(civil.getTime() + 86_400_000)) {
+    const dayLocal = civil.toISOString().slice(0, 10);
+    const [year = Number.NaN, month = Number.NaN, day = Number.NaN] = dayLocal.split("-").map(Number);
+    const noon = instanteDe({ ano: year, mes: month, dia: day, hora: 12, minuto: 0 }, service.service_timezone);
+    const weekday = diaDaSemanaLocal(noon, service.service_timezone);
+    const minutes = new Set<number>();
+    for (const r of rows.filter((r) => r.on_date === dayLocal || (r.on_date == null && r.weekday === weekday))) {
+      const duration = r.duration_minutes ?? service.duration_minutes;
+      const step = service.slot_interval_minutes ?? duration;
       if (!(step > 0)) throw new Error("Invalid range.");
-      if (r.timing_kind === "fixed") minutos.add(r.start_minute);
-      else for (let m = r.start_minute; m + duration <= (r.end_minute ?? 0); m += step) minutos.add(m);
+      if (r.timing_kind === "fixed") minutes.add(r.start_minute);
+      else for (let m = r.start_minute; m + duration <= (r.end_minute ?? 0); m += step) minutes.add(m);
     }
-    for (const minuto of minutos) {
-      const regra = horarioEfetivo(rows, dia, weekday, minuto);
-      if (!regra) continue;
-      const duration = regra.duration_minutes ?? servico.duration_minutes;
-      if (regra.timing_kind === "window" && minuto + duration > (regra.end_minute ?? 0)) continue;
-      const start = instanteDe({ ano: year, mes: month, dia: day, hora: Math.floor(minuto / 60), minuto: minuto % 60 }, servico.service_timezone);
+    for (const minute of minutes) {
+      const rule = horarioEfetivo(rows, dayLocal, weekday, minute);
+      if (!rule) continue;
+      const duration = rule.duration_minutes ?? service.duration_minutes;
+      if (rule.timing_kind === "window" && minute + duration > (rule.end_minute ?? 0)) continue;
+      const start = instanteDe({ ano: year, mes: month, dia: day, hora: Math.floor(minute / 60), minuto: minute % 60 }, service.service_timezone);
       const end = new Date(start.getTime() + duration * 60_000);
-      if (start < de || start >= ate) continue;
+      if (start < from || start >= until) continue;
       result.set(start.toISOString(), {
         starts_at: start.toISOString(), ends_at: end.toISOString(), duration_minutes: duration,
-        capacity_rule: regra.capacity_rule, capacity_limit: capacidadeEfetiva(servico, regra),
-        ...(regra.id ? { rule_id: regra.id } : {}),
+        capacity_rule: rule.capacity_rule, capacity_limit: capacidadeEfetiva(service, rule),
+        ...(rule.id ? { rule_id: rule.id } : {}),
       });
       if (result.size > 500) throw new Error("The lookup has more than 500 time slots. Choose a shorter period.");
     }

@@ -9,51 +9,51 @@ import { runAutomationForEvent } from "@/lib/automation/engine";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "66666666-6666-4666-8666-666666666666";
-const REGRA = "77777777-7777-4777-8777-777777777701";
+const CONTACT = "66666666-6666-4666-8666-666666666666";
+const RULE = "77777777-7777-4777-8777-777777777701";
 
-const chamadas: unknown[] = [];
+const calls: unknown[] = [];
 registerAction({
   type: "call_webhook",
   async execute(ctx) {
-    chamadas.push(ctx.context.contact);
+    calls.push(ctx.context.contact);
     return { type: "call_webhook", status: "success" };
   },
 });
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-/** O recorte do PostgREST que o motor usa: select/eq/order/insert/update/maybeSingle. */
-function bancoFalso(tabelas: Record<string, Linha[]>): SupabaseClient {
-  function consulta(tabela: string) {
-    const filtros: Array<[string, unknown]> = [];
-    const linhas = () =>
-      (tabelas[tabela] ?? []).filter((l) => filtros.every(([c, v]) => l[c] === v));
+
+function databaseFake(tables: Record<string, Row[]>): SupabaseClient {
+  function query(table: string) {
+    const filters: Array<[string, unknown]> = [];
+    const rows = () =>
+      (tables[table] ?? []).filter((l) => filters.every(([c, v]) => l[c] === v));
     const q = {
       select: () => q,
       insert: () => q,
       update: () => q,
       order: () => q,
       eq: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return q;
       },
-      maybeSingle: async () => ({ data: linhas()[0] ?? { id: "run-1" }, error: null }),
-      then: (ok: (r: { data: Linha[]; error: null }) => unknown) =>
-        Promise.resolve({ data: linhas(), error: null }).then(ok),
+      maybeSingle: async () => ({ data: rows()[0] ?? { id: "run-1" }, error: null }),
+      then: (ok: (r: { data: Row[]; error: null }) => unknown) =>
+        Promise.resolve({ data: rows(), error: null }).then(ok),
     };
     return q;
   }
-  return { from: consulta } as unknown as SupabaseClient;
+  return { from: query } as unknown as SupabaseClient;
 }
 
-function aniversario(): EventRow {
+function birthday(): EventRow {
   return {
     id: "evt-1",
     organization_id: ORG,
     event_type: "contact.birthday",
     entity_kind: "contact",
-    entity_id: CONTATO,
+    entity_id: CONTACT,
     payload: { local_date: "2026-10-06" },
     metadata: {},
     consumed_by: [],
@@ -61,12 +61,12 @@ function aniversario(): EventRow {
   };
 }
 
-function mundo(isPersonal: boolean): SupabaseClient {
-  return bancoFalso({
-    contacts: [{ id: CONTATO, organization_id: ORG, name: "Mãe", is_personal: isPersonal }],
+function world(isPersonal: boolean): SupabaseClient {
+  return databaseFake({
+    contacts: [{ id: CONTACT, organization_id: ORG, name: "Mãe", is_personal: isPersonal }],
     automation_rules: [
       {
-        id: REGRA,
+        id: RULE,
         organization_id: ORG,
         trigger_event: "contact.birthday",
         is_active: true,
@@ -78,18 +78,18 @@ function mundo(isPersonal: boolean): SupabaseClient {
   });
 }
 
-describe("motor de automação × contato pessoal pela entidade do evento", () => {
-  it("controle: aniversário de contato comum chega à ação", async () => {
-    chamadas.length = 0;
-    const r = await runAutomationForEvent(mundo(false), aniversario());
+describe("automation engine × personal contact through event entity", () => {
+  it("control: an ordinary contact's birthday reaches the action", async () => {
+    calls.length = 0;
+    const r = await runAutomationForEvent(world(false), birthday());
     expect(r.status).toBe("ok");
-    expect(chamadas).toHaveLength(1);
+    expect(calls).toHaveLength(1);
   });
 
-  it("aniversário de contato pessoal: skipped/contato_pessoal e nenhuma ação", async () => {
-    chamadas.length = 0;
-    const r = await runAutomationForEvent(mundo(true), aniversario());
+  it("personal contact birthday: skipped/contato_pessoal and no action", async () => {
+    calls.length = 0;
+    const r = await runAutomationForEvent(world(true), birthday());
     expect(r).toMatchObject({ status: "skipped", detail: "contato_pessoal" });
-    expect(chamadas).toHaveLength(0);
+    expect(calls).toHaveLength(0);
   });
 });

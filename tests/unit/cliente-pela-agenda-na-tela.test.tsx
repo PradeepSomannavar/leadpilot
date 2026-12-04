@@ -9,19 +9,19 @@ import { ContactsTable } from "@/components/contacts/ContactsTable";
 import { FunisClient } from "@/app/app/kanban/_client";
 import type { Contact } from "@/lib/types/contacts";
 
-let ligada = false;
+let enabled = false;
 const ORG = { orgId: "org-1", name: "Clínica", role: "admin", cliente_pela_agenda: false };
 const USER = { id: "u-1", is_platform_admin: false, support: null };
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useActiveOrg: () => ({ ...ORG, cliente_pela_agenda: ligada }),
+  useActiveOrg: () => ({ ...ORG, cliente_pela_agenda: enabled }),
   usePermission: () => true,
-  useAuth: () => ({ user: USER, activeOrg: { ...ORG, cliente_pela_agenda: ligada } }),
+  useAuth: () => ({ user: USER, activeOrg: { ...ORG, cliente_pela_agenda: enabled } }),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/hooks/contacts/useContact", () => ({
-  useContact: () => ({ isLoading: false, isError: false, data: { data: CONTATO }, refetch: vi.fn() }),
+  useContact: () => ({ isLoading: false, isError: false, data: { data: CONTACT }, refetch: vi.fn() }),
 }));
 vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({ useDefaultPipeline: () => ({ data: null }) }));
 vi.mock("@/components/contacts/TimelineView", () => ({ TimelineView: () => null }));
@@ -34,8 +34,8 @@ vi.mock("@/hooks/contacts/useContactList", () => ({
   useContactList: () => ({
     isLoading: false,
     isError: false,
-    // Nenhum contato carregado tem etiqueta: a única opção possível é a fixa.
-    data: { pages: [{ data: [{ ...CONTATO, tags: [] }] }] },
+
+    data: { pages: [{ data: [{ ...CONTACT, tags: [] }] }] },
     hasNextPage: false,
   }),
 }));
@@ -49,7 +49,7 @@ vi.mock("@/hooks/pipelines/usePipelines", () => ({
 }));
 vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({ ImportarLeads: () => null }));
 
-const CONTATO = {
+const CONTACT = {
   id: "c-1",
   organization_id: "org-1",
   name: "Joana Prado",
@@ -78,80 +78,80 @@ const CONTATO = {
   ai_opt_out: false,
 } satisfies Contact;
 
-function comQuery(ui: ReactNode) {
+function withQuery(ui: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
 }
 
 beforeEach(() => {
-  ligada = false;
+  enabled = false;
 });
 
-describe("selo 'Cliente' na lista de contatos", () => {
-  it("desligada: contato com data congelada NÃO ganha selo", () => {
-    render(comQuery(<ContactsTable contacts={[CONTATO]} orderBy="last_activity_at" orderDir="desc" onSort={() => {}} />));
+describe("'Customer' badge in contact list", () => {
+  it("off: contact with frozen date DOES NOT receive a seal", () => {
+    render(withQuery(<ContactsTable contacts={[CONTACT]} orderBy="last_activity_at" orderDir="desc" onSort={() => {}} />));
     expect(screen.queryByText("Client")).toBeNull();
   });
 
-  it("ligada: o mesmo contato ganha selo", () => {
-    ligada = true;
-    render(comQuery(<ContactsTable contacts={[CONTATO]} orderBy="last_activity_at" orderDir="desc" onSort={() => {}} />));
+  it("connected: the same contact gets a seal", () => {
+    enabled = true;
+    render(withQuery(<ContactsTable contacts={[CONTACT]} orderBy="last_activity_at" orderDir="desc" onSort={() => {}} />));
     expect(screen.getByText("Client")).toBeInTheDocument();
   });
 });
 
-describe("'Cliente desde' na ficha do contato", () => {
+describe("'Customer from' in the contact form", () => {
 
-  it("desligada: a linha não aparece", () => {
-    render(comQuery(<ContactDetailClient contactId="c-1" />));
+  it("off: line does not appear", () => {
+    render(withQuery(<ContactDetailClient contactId="c-1" />));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Joana");
     expect(screen.queryByText("Client since")).toBeNull();
   });
 
-  it("ligada: a linha aparece com a data", () => {
-    ligada = true;
-    render(comQuery(<ContactDetailClient contactId="c-1" />));
+  it("on: the line appears with the date", () => {
+    enabled = true;
+    render(withQuery(<ContactDetailClient contactId="c-1" />));
     expect(screen.getByText("Client since")).toBeInTheDocument();
     expect(screen.getByText("12/03/2025")).toBeInTheDocument();
   });
 });
 
-describe("nome do perfil do WhatsApp na ficha do contato", () => {
-  it("identifica o campo sem expor o rótulo técnico em inglês", () => {
-    render(comQuery(<ContactDetailClient contactId="c-1" />));
+describe("WhatsApp profile name in contact file", () => {
+  it("identifies the field without exposing the technical label in English", () => {
+    render(withQuery(<ContactDetailClient contactId="c-1" />));
     expect(screen.getByText("Name · WhatsApp")).toBeInTheDocument();
     expect(screen.queryByText("Display name")).toBeNull();
   });
 });
 
-describe("opção fixa 'cliente' no filtro de etiquetas", () => {
+describe("fixed 'customer' option in tag filter", () => {
 
-  const botaoDeTag = () => screen.getByRole("button", { name: /^Tag:/ });
+  const buttonOfTag = () => screen.getByRole("button", { name: /^Tag:/ });
 
-  it("desligada: sem etiquetas carregadas, o filtro fica sem opção (desabilitado)", () => {
-    render(comQuery(<ContactsListClient />));
-    expect(botaoDeTag()).toBeDisabled();
+  it("off: no labels loaded, the filter has no option (disabled)", () => {
+    render(withQuery(<ContactsListClient />));
+    expect(buttonOfTag()).toBeDisabled();
   });
 
-  it("ligada: 'cliente' está sempre lá, então o filtro abre", () => {
-    ligada = true;
-    render(comQuery(<ContactsListClient />));
-    expect(botaoDeTag()).toBeEnabled();
+  it("on: 'client' is always there, so the filter opens", () => {
+    enabled = true;
+    render(withQuery(<ContactsListClient />));
+    expect(buttonOfTag()).toBeEnabled();
   });
 });
 
-describe("funil de clientes na tela de Funis", () => {
+describe("customer funnel on the Funnels screen", () => {
 
-  const FUNIS = [
+  const PIPELINES = [
     { id: "f1", name: "Income", slug: "entrada", description: null, position: 1, is_default: true, is_client_pipeline: false },
     { id: "f2", name: "Clients", slug: "clientes", description: null, position: 2, is_default: false, is_client_pipeline: true },
   ];
 
-  it("desligada: sem botão, sem selo 'Clientes', e o rodapé aponta onde ligar", () => {
-    render(comQuery(<FunisClient funis={FUNIS} arquivados={[]} podeGerenciar podeImportar />));
+  it("off: no button, no 'Customers' seal, and the footer points where to connect", () => {
+    render(withQuery(<FunisClient funis={PIPELINES} arquivados={[]} podeGerenciar podeImportar />));
     expect(screen.queryByTestId("clientes-f1")).toBeNull();
     expect(screen.queryByTestId("clientes-f2")).toBeNull();
-    // "Clientes" é também o NOME do funil f2: o selo é o SEGUNDO texto igual.
+
     expect(screen.getAllByText("Clients")).toHaveLength(1);
     expect(screen.getByTestId("funis-rodape-clientes")).toHaveTextContent(
       "To separate out who's already a client, turn on “Clients by calendar” in Settings › Appointment types.",
@@ -159,9 +159,9 @@ describe("funil de clientes na tela de Funis", () => {
     expect(screen.getByTestId("funis-rodape-ligar")).toHaveAttribute("href", "/app/settings/tenant/agenda");
   });
 
-  it("ligada: botão em cada funil, selo no marcado, e o rodapé do roteamento", () => {
-    ligada = true;
-    render(comQuery(<FunisClient funis={FUNIS} arquivados={[]} podeGerenciar podeImportar />));
+  it("on: button on each funnel, seal on marked, and routing footer", () => {
+    enabled = true;
+    render(withQuery(<FunisClient funis={PIPELINES} arquivados={[]} podeGerenciar podeImportar />));
     expect(screen.getByTestId("clientes-f1")).toHaveTextContent("Client pipeline");
     expect(screen.getByTestId("clientes-f2")).toHaveTextContent("Stop being the client pipeline");
     expect(screen.getAllByText("Clients")).toHaveLength(2);

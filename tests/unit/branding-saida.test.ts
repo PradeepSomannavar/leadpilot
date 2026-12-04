@@ -4,19 +4,19 @@ import { melhorFrenteSobre } from "@/lib/branding/contraste";
 import { stop } from "@/lib/branding/rampa";
 import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
 
-/** O que a leitura de `organizations` vai devolver no caso corrente. */
-let respostaDaOrganizacao: { data: unknown; error: unknown } = { data: null, error: null };
-/** Quando ligado, `createAdminClient()` explode — a simulação do banco fora. */
-let clienteExplode = false;
+
+let answerOfOrganization: { data: unknown; error: unknown } = { data: null, error: null };
+
+let customerExplode = false;
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => {
-    if (clienteExplode) throw new Error("conexão recusada");
+    if (customerExplode) throw new Error("conexão recusada");
     return {
       from: () => ({
         select: () => ({
           eq: () => ({
-            maybeSingle: async () => respostaDaOrganizacao,
+            maybeSingle: async () => answerOfOrganization,
           }),
         }),
       }),
@@ -24,31 +24,31 @@ vi.mock("@/lib/supabase/admin", () => ({
   },
 }));
 
-let linhaDaInstalacao: {
+let rowOfInstallation: {
   app_name?: string | null;
   logo_url?: string | null;
   accent_hex?: string | null;
 } | null = null;
 
 vi.mock("@/lib/branding/instalacao", () => ({
-  marcaDaInstalacao: async () => linhaDaInstalacao,
+  marcaDaInstalacao: async () => rowOfInstallation,
 }));
 
-/** A régua manda: nada de literal. Grau 600 do tema claro do produto. */
-const ACCENT_DO_PRODUTO = stop(
+
+const ACCENT_OF_PRODUCT = stop(
   REGUA_DO_PRODUTO.rampaDoProduto,
   REGUA_DO_PRODUTO.claro.indices.accent,
 );
 
-async function carregar() {
+async function load() {
   vi.resetModules();
   return import("@/lib/branding/saida");
 }
 
 beforeEach(() => {
-  respostaDaOrganizacao = { data: null, error: null };
-  clienteExplode = false;
-  linhaDaInstalacao = null;
+  answerOfOrganization = { data: null, error: null };
+  customerExplode = false;
+  rowOfInstallation = null;
   vi.stubEnv("APP_NAME", "");
   vi.stubEnv("APP_ACCENT_HEX", "");
 });
@@ -58,156 +58,156 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("marcaDaSaida — o piso", () => {
-  it("sem marca em lugar nenhum, devolve o accent DO PRODUTO, lido da régua", async () => {
-    const { marcaDaSaida } = await carregar();
-    const marca = await marcaDaSaida(null);
+describe("MarcaDaSaida — the floor", () => {
+  it("without a mark anywhere, returns the PRODUCT accent, read from the ruler", async () => {
+    const { marcaDaSaida: brandOfOutput } = await load();
+    const brand = await brandOfOutput(null);
 
-    expect(marca.accent).toBe(ACCENT_DO_PRODUTO);
-    expect(marca.origens.cor).toBe("padrao");
+    expect(brand.accent).toBe(ACCENT_OF_PRODUCT);
+    expect(brand.origens.cor).toBe("padrao");
   });
 
-  it("o piso é o grau que a régua declara como accent claro, não um hex escrito aqui", async () => {
+  it("the floor is the degree that the ruler declares as a clear accent, not a hex written here", async () => {
     expect(REGUA_DO_PRODUTO.claro.indices.accent).toBe(6);
-    expect(ACCENT_DO_PRODUTO).toBe(REGUA_DO_PRODUTO.rampaDoProduto[6]);
+    expect(ACCENT_OF_PRODUCT).toBe(REGUA_DO_PRODUTO.rampaDoProduto[6]);
   });
 
-  it("a frente do accent é CALCULADA, nunca branco fixo", async () => {
-    const { marcaDaSaida } = await carregar();
-    // Amarelo é o caso que o `#ffffff` fixo estragava: texto branco sobre
-    // amarelo é ilegível, e é justamente a cor que um cliente cola sem avisar.
-    linhaDaInstalacao = { accent_hex: "#f5c518" };
+  it("the front of the accent is CALCULATED, never fixed white", async () => {
+    const { marcaDaSaida: brandOfOutput } = await load();
 
-    const marca = await marcaDaSaida(null);
-    expect(marca.accentFg).toBe(melhorFrenteSobre(marca.accent));
-    expect(["#000000", "#ffffff"]).toContain(marca.accentFg);
+
+    rowOfInstallation = { accent_hex: "#f5c518" };
+
+    const brand = await brandOfOutput(null);
+    expect(brand.accentFg).toBe(melhorFrenteSobre(brand.accent));
+    expect(["#000000", "#ffffff"]).toContain(brand.accentFg);
   });
 });
 
-describe("marcaDaSaida — as duas classes", () => {
-  it("classe B (sem organização) resolve a marca da INSTALAÇÃO", async () => {
-    const { marcaDaSaida } = await carregar();
-    linhaDaInstalacao = { app_name: "Vendas Turbo", accent_hex: "#2563eb" };
+describe("MarcaDaSaida — the two classes", () => {
+  it("class B (without organization) resolves the INSTALLATION mark", async () => {
+    const { marcaDaSaida: brandOfOutput } = await load();
+    rowOfInstallation = { app_name: "Vendas Turbo", accent_hex: "#2563eb" };
 
-    const marca = await marcaDaSaida(null);
-    expect(marca.nome).toBe("Vendas Turbo");
-    expect(marca.origens.nome).toBe("banco");
-    expect(marca.accent).not.toBe(ACCENT_DO_PRODUTO);
+    const brand = await brandOfOutput(null);
+    expect(brand.nome).toBe("Vendas Turbo");
+    expect(brand.origens.nome).toBe("banco");
+    expect(brand.accent).not.toBe(ACCENT_OF_PRODUCT);
   });
 
-  it("divergência: nome do BANCO vence o do `.env` quando os dois existem", async () => {
-    const { marcaDaSaida } = await carregar();
-    linhaDaInstalacao = { app_name: "Marca Configurada na Tela", accent_hex: "#2563eb" };
+  it("divergence: name of the BANK wins over that of `.env` when both exist", async () => {
+    const { marcaDaSaida: brandOfOutput } = await load();
+    rowOfInstallation = { app_name: "Marca Configurada na Tela", accent_hex: "#2563eb" };
     vi.stubEnv("APP_NAME", "Nome Velho do Arquivo");
 
-    const marca = await marcaDaSaida(null);
-    expect(marca.nome).toBe("Marca Configurada na Tela");
-    expect(marca.origens.nome).toBe("banco");
+    const brand = await brandOfOutput(null);
+    expect(brand.nome).toBe("Marca Configurada na Tela");
+    expect(brand.origens.nome).toBe("banco");
   });
 
-  it("classe A (com organização) põe a marca da ORGANIZAÇÃO acima da instalação", async () => {
-    const { marcaDaSaida } = await carregar();
-    linhaDaInstalacao = { app_name: "Vendas Turbo", accent_hex: "#2563eb" };
-    respostaDaOrganizacao = {
+  it("class A (with organization) puts the ORGANIZATION mark above the installation", async () => {
+    const { marcaDaSaida: brandOfOutput } = await load();
+    rowOfInstallation = { app_name: "Vendas Turbo", accent_hex: "#2563eb" };
+    answerOfOrganization = {
       data: { settings: { branding: { app_name: "Clínica Bem Viver" } } },
       error: null,
     };
 
-    const marca = await marcaDaSaida("11111111-1111-4111-8111-111111111111");
-    expect(marca.nome).toBe("Clínica Bem Viver");
-    expect(marca.origens.nome).toBe("organizacao");
-    expect(marca.origens.cor).toBe("banco");
+    const brand = await brandOfOutput("11111111-1111-4111-8111-111111111111");
+    expect(brand.nome).toBe("Clínica Bem Viver");
+    expect(brand.origens.nome).toBe("organizacao");
+    expect(brand.origens.cor).toBe("banco");
   });
 
-  it("organização sem marca própria herda a do revendedor, sem virar padrão", async () => {
-    const { marcaDaSaida } = await carregar();
-    linhaDaInstalacao = { app_name: "Vendas Turbo" };
-    respostaDaOrganizacao = { data: { settings: {} }, error: null };
+  it("organization without its own brand inherits that of the reseller, without becoming a standard", async () => {
+    const { marcaDaSaida: brandOfOutput } = await load();
+    rowOfInstallation = { app_name: "Vendas Turbo" };
+    answerOfOrganization = { data: { settings: {} }, error: null };
 
-    const marca = await marcaDaSaida("11111111-1111-4111-8111-111111111111");
-    expect(marca.nome).toBe("Vendas Turbo");
+    const brand = await brandOfOutput("11111111-1111-4111-8111-111111111111");
+    expect(brand.nome).toBe("Vendas Turbo");
   });
 });
 
-describe("marcaDaSaida — o tema é CLARO, sempre", () => {
-  it("devolve o accent do tema claro, não o do escuro", async () => {
-    const { marcaDaSaida } = await carregar();
+describe("MarcaDaSaida — the theme is CLEAR, always", () => {
+  it("returns the accent of the light theme, not the dark one", async () => {
+    const { marcaDaSaida: brandOfOutput } = await load();
     const semente = "#2563eb";
-    linhaDaInstalacao = { accent_hex: semente };
+    rowOfInstallation = { accent_hex: semente };
 
-    const marca = await marcaDaSaida(null);
+    const brand = await brandOfOutput(null);
 
-    const { derivarMarca } = await import("@/lib/branding/contraste");
-    const derivada = derivarMarca(semente, REGUA_DO_PRODUTO);
-    expect(marca.accent).toBe(derivada.claro.accent);
-    expect(marca.accent).not.toBe(derivada.escuro.accent);
+    const { derivarMarca: derivarBrand } = await import("@/lib/branding/contraste");
+    const derivada = derivarBrand(semente, REGUA_DO_PRODUTO);
+    expect(brand.accent).toBe(derivada.claro.accent);
+    expect(brand.accent).not.toBe(derivada.escuro.accent);
   });
 });
 
-describe("marcaDaSaida — NUNCA LANÇA", () => {
+describe("brandDaSaida — NEVER LAUNCHES", () => {
 
-  it("banco fora do ar não derruba a saída — degrada para o padrão do produto", async () => {
-    const { marcaDaSaida } = await carregar();
-    clienteExplode = true;
+  it("bank out of air does not drop output — degrades to product standard", async () => {
+    const { marcaDaSaida: brandOfOutput } = await load();
+    customerExplode = true;
 
-    const marca = await marcaDaSaida("11111111-1111-4111-8111-111111111111");
-    expect(marca.nome).toBe("DeskcommCRM");
-    expect(marca.accent).toBe(ACCENT_DO_PRODUTO);
-    expect(marca.accentFg).toBe(melhorFrenteSobre(ACCENT_DO_PRODUTO));
+    const brand = await brandOfOutput("11111111-1111-4111-8111-111111111111");
+    expect(brand.nome).toBe("DeskcommCRM");
+    expect(brand.accent).toBe(ACCENT_OF_PRODUCT);
+    expect(brand.accentFg).toBe(melhorFrenteSobre(ACCENT_OF_PRODUCT));
   });
 
-  it("erro do PostgREST na leitura da organização não lança, e a marca de cima vale", async () => {
-    const { marcaDaSaida } = await carregar();
-    linhaDaInstalacao = { app_name: "Vendas Turbo" };
-    respostaDaOrganizacao = { data: null, error: { code: "42P01", message: "relation missing" } };
+  it("PostgREST error when reading the organization does not launch, and the top mark is valid", async () => {
+    const { marcaDaSaida: brandOfOutput } = await load();
+    rowOfInstallation = { app_name: "Vendas Turbo" };
+    answerOfOrganization = { data: null, error: { code: "42P01", message: "relation missing" } };
 
-    const marca = await marcaDaSaida("11111111-1111-4111-8111-111111111111");
-    // Falha na camada de CIMA não apaga a de baixo: a marca do revendedor
-    // continua valendo, que é o desfecho certo para o cliente dele.
-    expect(marca.nome).toBe("Vendas Turbo");
+    const brand = await brandOfOutput("11111111-1111-4111-8111-111111111111");
+
+
+    expect(brand.nome).toBe("Vendas Turbo");
   });
 
-  it("jsonb corrompido em settings não lança", async () => {
-    const { marcaDaSaida } = await carregar();
-    // `settings` é jsonb livre: escrita manual, versão futura e migração pela
-    // metade produzem qualquer uma destas formas.
+  it("corrupted jsonb in settings does not launch", async () => {
+    const { marcaDaSaida: brandOfOutput } = await load();
+
+
     for (const settings of ["texto", 42, [], { branding: "isto era um objeto" }, null]) {
-      respostaDaOrganizacao = { data: { settings }, error: null };
-      const marca = await marcaDaSaida("11111111-1111-4111-8111-111111111111");
-      expect(marca.nome).toBe("DeskcommCRM");
+      answerOfOrganization = { data: { settings }, error: null };
+      const brand = await brandOfOutput("11111111-1111-4111-8111-111111111111");
+      expect(brand.nome).toBe("DeskcommCRM");
     }
   });
 
-  it("hex inválido gravado no banco não lança, e a cor cai para a do produto", async () => {
-    const { marcaDaSaida } = await carregar();
-    respostaDaOrganizacao = {
+  it("Invalid hex engraved on the bank does not launch, and the color drops to that of the product", async () => {
+    const { marcaDaSaida: brandOfOutput } = await load();
+    answerOfOrganization = {
       data: { settings: { branding: { app_name: "Acme", accent_hex: "azul-piscina" } } },
       error: null,
     };
 
-    const marca = await marcaDaSaida("11111111-1111-4111-8111-111111111111");
-    // Falhar fechado na AÇÃO (não pintar com lixo) e aberto na INFORMAÇÃO: o
-    // nome, que é válido, continua valendo.
-    expect(marca.nome).toBe("Acme");
-    expect(marca.accent).toBe(ACCENT_DO_PRODUTO);
-    expect(marca.origens.cor).toBe("padrao");
+    const brand = await brandOfOutput("11111111-1111-4111-8111-111111111111");
+
+
+    expect(brand.nome).toBe("Acme");
+    expect(brand.accent).toBe(ACCENT_OF_PRODUCT);
+    expect(brand.origens.cor).toBe("padrao");
   });
 });
 
 describe("emailDeSuporte", () => {
-  it("vazio quando ninguém configurou — para a tela não mostrar endereço nenhum", async () => {
+  it("empty when no one has configured it — so the screen does not show any address", async () => {
     const original = process.env.SUPPORT_EMAIL;
     delete process.env.SUPPORT_EMAIL;
-    const { emailDeSuporte } = await carregar();
-    expect(await emailDeSuporte()).toBe("");
+    const { emailDeSuporte: emailOfSupport } = await load();
+    expect(await emailOfSupport()).toBe("");
     if (original !== undefined) process.env.SUPPORT_EMAIL = original;
   });
 
-  it("devolve o endereço do operador, sem espaço em volta", async () => {
+  it("returns the operator's address, with no space around it", async () => {
     const original = process.env.SUPPORT_EMAIL;
     process.env.SUPPORT_EMAIL = "  ajuda@revenda.com.br  ";
-    const { emailDeSuporte } = await carregar();
-    expect(await emailDeSuporte()).toBe("ajuda@revenda.com.br");
+    const { emailDeSuporte: emailOfSupport } = await load();
+    expect(await emailOfSupport()).toBe("ajuda@revenda.com.br");
     if (original === undefined) delete process.env.SUPPORT_EMAIL;
     else process.env.SUPPORT_EMAIL = original;
   });

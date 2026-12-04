@@ -30,242 +30,242 @@ import {
 } from "./desenho-da-regra";
 
 const U = (n: number) => `${String(n).repeat(8).slice(0, 8)}-1111-4111-8111-111111111111`;
-const CANAL = U(1);
-const FUNIL = U(2);
-const ETAPA = U(3);
-const PESSOA = U(4);
-const AGENTE = U(5);
-const FLUXO = U(6);
-const FONTE = U(7);
+const CHANNEL = U(1);
+const PIPELINE = U(2);
+const STAGE = U(3);
+const PERSON = U(4);
+const AGENT = U(5);
+const FLOW = U(6);
+const SOURCE = U(7);
 
-const ACOES_FIXAS: RegraGravada["actions"] = [
-  { type: "create_or_move_lead", config: { pipeline_id: FUNIL, stage_id: ETAPA } },
-  { type: "send_whatsapp_message", config: { channel_session_id: CANAL, template: "Oi {{nome}}" } },
+const FIXED_ACTIONS: RegraGravada["actions"] = [
+  { type: "create_or_move_lead", config: { pipeline_id: PIPELINE, stage_id: STAGE } },
+  { type: "send_whatsapp_message", config: { channel_session_id: CHANNEL, template: "Oi {{nome}}" } },
   { type: "add_tag", config: { tags: ["vip", "site"] } },
-  { type: "send_ai_message", config: { agent_id: AGENTE, channel_session_id: CANAL, instruction: "Agradeça." } },
+  { type: "send_ai_message", config: { agent_id: AGENT, channel_session_id: CHANNEL, instruction: "Agradeça." } },
   { type: "call_webhook", config: { url: "https://erp.exemplo.com.br/hook", secret_enc: "abc123", include_owner: true } },
-  { type: "start_message_flow", config: { flow_pointer_id: FLUXO } },
+  { type: "start_message_flow", config: { flow_pointer_id: FLOW } },
   {
     type: "create_task",
-    config: { titulo: "Ligar para {{contact.name}}", vence_em_dias: 2, atribuir_a: { usuario_id: PESSOA }, prioridade: "high" },
+    config: { titulo: "Ligar para {{contact.name}}", vence_em_dias: 2, atribuir_a: { usuario_id: PERSON }, prioridade: "high" },
   },
   { type: "apply_task_plan", config: { plano_id: "onboarding-comprador" } },
-  { type: "assign_owner", config: { user_id: PESSOA } },
+  { type: "assign_owner", config: { user_id: PERSON } },
 ];
 
-const PASSO_DA_IA = {
+const AI_STEP = {
   type: "ai_decide",
   config: {
     custo_de_token: true,
     instrucao: "Decida se o cliente quer visita ou só tem dúvida.",
     opcoes: [
-      { id: "visita", rotulo: "Quer visita", acao: { type: "create_or_move_lead", config: { pipeline_id: FUNIL, stage_id: ETAPA } } },
+      { id: "visita", rotulo: "Quer visita", acao: { type: "create_or_move_lead", config: { pipeline_id: PIPELINE, stage_id: STAGE } } },
       { id: "duvida", rotulo: "Só dúvida", acao: { type: "add_tag", config: { tags: ["duvida"] } } },
     ],
   },
 };
 
-/** Uma regra de cada forma que importa: gatilho com e sem configuração, com e sem condições, IA no meio. */
-const REGRAS: Array<[string, RegraGravada]> = [
-  ["todas as ações fixas, sem condição", { trigger_event: "lead.stage_changed", trigger_config: {}, conditions: [], actions: ACOES_FIXAS }],
+
+const RULES: Array<[string, RegraGravada]> = [
+  ["todas as ações fixas, sem condição", { trigger_event: "lead.stage_changed", trigger_config: {}, conditions: [], actions: FIXED_ACTIONS }],
   [
     "contato novo de uma fonte, com condições de lista e de texto",
     {
       trigger_event: "lead.created",
-      trigger_config: { webhook_source_id: FONTE, uma_vez_por_contato: false },
+      trigger_config: { webhook_source_id: SOURCE, uma_vez_por_contato: false },
       conditions: [
         { field: "lead.tags", op: "contains", value: "vip" },
         { field: "lead.source_metadata.utm_source", op: "eq", value: "google" },
         { field: "lead.custom_fields.bairro", op: "neq", value: "Centro" },
       ],
-      actions: [ACOES_FIXAS[1]!],
+      actions: [FIXED_ACTIONS[1]!],
     },
   ],
   [
     "data do funil com N negativo",
-    { trigger_event: "lead.date_field_due", trigger_config: { pipeline_id: FUNIL, campo: "data_assinatura", dias: -60 }, conditions: [], actions: [ACOES_FIXAS[6]!] },
+    { trigger_event: "lead.date_field_due", trigger_config: { pipeline_id: PIPELINE, campo: "data_assinatura", dias: -60 }, conditions: [], actions: [FIXED_ACTIONS[6]!] },
   ],
   [
     "silêncio do cliente protegido pela agenda",
-    { trigger_event: "lead.silent_for", trigger_config: { dias: 3, direcao: "do_cliente", proteger_pela_agenda: true }, conditions: [], actions: [ACOES_FIXAS[6]!] },
+    { trigger_event: "lead.silent_for", trigger_config: { dias: 3, direcao: "do_cliente", proteger_pela_agenda: true }, conditions: [], actions: [FIXED_ACTIONS[6]!] },
   ],
   [
     "etapa parada com etapa de destino",
     {
       trigger_event: "lead.stage_stale",
       trigger_config: { dias: 7, proteger_pela_agenda: false },
-      conditions: [{ field: "event.to_stage_id", op: "eq", value: ETAPA }],
-      actions: [ACOES_FIXAS[6]!],
+      conditions: [{ field: "event.to_stage_id", op: "eq", value: STAGE }],
+      actions: [FIXED_ACTIONS[6]!],
     },
   ],
   [
     "passo a IA decide no meio da fila (gravado pela API)",
-    { trigger_event: "message.received", trigger_config: {}, conditions: [{ field: "contact.tags", op: "contains", value: "cliente" }], actions: [PASSO_DA_IA, ACOES_FIXAS[2]!] },
+    { trigger_event: "message.received", trigger_config: {}, conditions: [{ field: "contact.tags", op: "contains", value: "cliente" }], actions: [AI_STEP, FIXED_ACTIONS[2]!] },
   ],
   [
     "contato novo com o limite de uma vez por contato (#2974)",
     {
       trigger_event: "lead.created",
-      trigger_config: { webhook_source_id: FONTE, uma_vez_por_contato: true },
+      trigger_config: { webhook_source_id: SOURCE, uma_vez_por_contato: true },
       conditions: [],
-      actions: [ACOES_FIXAS[1]!],
+      actions: [FIXED_ACTIONS[1]!],
     },
   ],
 ];
 
-/** O que a API grava para a regra — o lado de referência da comparação. */
-function oQueAApiGrava(nome: string, regra: RegraGravada) {
-  return createAutomationRuleSchema.parse({ name: nome, ...regra, trigger_config: regra.trigger_config ?? {} });
+
+function whatApiStores(name: string, rule: RegraGravada) {
+  return createAutomationRuleSchema.parse({ name: name, ...rule, trigger_config: rule.trigger_config ?? {} });
 }
 
-function caixaDeAcao(id: string, acao: DadosDaAcao["acao"]): CaixaDoDesenho {
-  return { id, type: "acao", position: { x: 0, y: 0 }, data: { kind: "acao", acao } };
+function boxOfAction(id: string, action: DadosDaAcao["acao"]): CaixaDoDesenho {
+  return { id, type: "acao", position: { x: 0, y: 0 }, data: { kind: "acao", acao: action } };
 }
 
-describe("ida e volta: abrir no designer e salvar sem mexer não muda a regra", () => {
-  it("o controle positivo: as regras de referência são válidas para o schema", () => {
-    for (const [nome, regra] of REGRAS) expect(() => oQueAApiGrava(nome, regra), nome).not.toThrow();
+describe("round trip: opening and saving unchanged in the designer preserves the rule", () => {
+  it("positive control: reference rules satisfy the schema", () => {
+    for (const [name, rule] of RULES) expect(() => whatApiStores(name, rule), name).not.toThrow();
   });
 
-  it.each(REGRAS)("%s", (nome, regra) => {
-    const resultado = validarDesenho({ nome, desenho: desenhoDaRegra(regra), regraGravada: regra });
-    expect(resultado.problemas).toEqual([]);
-    expect(resultado.ok).toBe(true);
-    expect(resultado.corpo).toEqual(oQueAApiGrava(nome, regra));
+  it.each(RULES)("%s", (name, rule) => {
+    const result = validarDesenho({ nome: name, desenho: desenhoDaRegra(rule), regraGravada: rule });
+    expect(result.problemas).toEqual([]);
+    expect(result.ok).toBe(true);
+    expect(result.corpo).toEqual(whatApiStores(name, rule));
   });
 
-  it("o passo a IA decide volta byte a byte, na mesma posição da fila", () => {
-    const regra = REGRAS[5]![1];
-    const corpo = corpoDoDesenho({ nome: "x", desenho: desenhoDaRegra(regra), regraGravada: regra });
-    expect(corpo.actions[0]).toBe(PASSO_DA_IA);
-    expect(corpo.actions.map((a) => a.type)).toEqual(["ai_decide", "add_tag"]);
+  it("the AI decision step returns byte for byte in the same queue position", () => {
+    const rule = RULES[5]![1];
+    const body = corpoDoDesenho({ nome: "x", desenho: desenhoDaRegra(rule), regraGravada: rule });
+    expect(body.actions[0]).toBe(AI_STEP);
+    expect(body.actions.map((a) => a.type)).toEqual(["ai_decide", "add_tag"]);
   });
 
-  it("o que só a API grava no gatilho sobrevive ao salvar (issue #2483)", () => {
-    const regra: RegraGravada = {
+  it("API-only trigger configuration survives saving (issue #2483)", () => {
+    const rule: RegraGravada = {
       trigger_event: "lead.stage_stale",
-      trigger_config: { dias: 5, proteger_pela_agenda: false, pipeline_id: FUNIL, stage_id: ETAPA },
+      trigger_config: { dias: 5, proteger_pela_agenda: false, pipeline_id: PIPELINE, stage_id: STAGE },
       conditions: [],
-      actions: [ACOES_FIXAS[2]!],
+      actions: [FIXED_ACTIONS[2]!],
     };
-    const corpo = corpoDoDesenho({ nome: "x", desenho: desenhoDaRegra(regra), regraGravada: regra });
-    expect(corpo.trigger_config).toEqual({ dias: 5, proteger_pela_agenda: false, pipeline_id: FUNIL, stage_id: ETAPA });
+    const body = corpoDoDesenho({ nome: "x", desenho: desenhoDaRegra(rule), regraGravada: rule });
+    expect(body.trigger_config).toEqual({ dias: 5, proteger_pela_agenda: false, pipeline_id: PIPELINE, stage_id: STAGE });
   });
 
-  it("trocar o gatilho não arrasta a configuração do gatilho antigo", () => {
-    const regra = REGRAS[3]![1];
-    const desenho = desenhoDaRegra(regra);
-    const gatilho = desenho.caixas[0]!;
-    if (gatilho.data.kind !== "gatilho") throw new Error("a primeira caixa é o gatilho");
-    gatilho.data.evento = "lead.won";
-    expect(corpoDoDesenho({ nome: "x", desenho, regraGravada: regra }).trigger_config).toEqual({});
+  it("changing the trigger does not carry over the old trigger's configuration", () => {
+    const rule = RULES[3]![1];
+    const design = desenhoDaRegra(rule);
+    const trigger = design.caixas[0]!;
+    if (trigger.data.kind !== "gatilho") throw new Error("a primeira caixa é o gatilho");
+    trigger.data.evento = "lead.won";
+    expect(corpoDoDesenho({ nome: "x", desenho: design, regraGravada: rule }).trigger_config).toEqual({});
   });
 
-  it("condições incompletas são descartadas, como no editor de hoje", () => {
-    const desenho = desenhoDaRegra(REGRAS[1]![1]);
-    const condicoes = desenho.caixas.find((c) => c.id === ID_DAS_CONDICOES)!;
-    if (condicoes.data.kind !== "condicoes") throw new Error("caixa de condições");
-    condicoes.data.linhas.push({ field: "lead.title", op: "eq", value: "  " }, { field: "", op: "eq", value: "x" });
-    const corpo = corpoDoDesenho({ nome: "x", desenho, regraGravada: null });
-    expect(corpo.conditions).toHaveLength(3);
+  it("incomplete conditions are discarded as in the existing editor", () => {
+    const design = desenhoDaRegra(RULES[1]![1]);
+    const conditions = design.caixas.find((c) => c.id === ID_DAS_CONDICOES)!;
+    if (conditions.data.kind !== "condicoes") throw new Error("caixa de condições");
+    conditions.data.linhas.push({ field: "lead.title", op: "eq", value: "  " }, { field: "", op: "eq", value: "x" });
+    const body = corpoDoDesenho({ nome: "x", desenho: design, regraGravada: null });
+    expect(body.conditions).toHaveLength(3);
   });
 
-  it("automação nova: só o gatilho, sem evento", () => {
-    const desenho = desenhoDaRegra(null);
-    expect(desenho.caixas.map((c) => c.id)).toEqual([ID_DO_GATILHO]);
-    const r = validarDesenho({ nome: "New", desenho, regraGravada: null });
+  it("new automation: only the trigger, without an event", () => {
+    const design = desenhoDaRegra(null);
+    expect(design.caixas.map((c) => c.id)).toEqual([ID_DO_GATILHO]);
+    const r = validarDesenho({ nome: "New", desenho: design, regraGravada: null });
     expect(r.ok).toBe(false);
     expect(r.problemas).toContainEqual({ caixa: ID_DO_GATILHO, mensagem: PROBLEMAS.semAcao });
     expect(r.problemas).toContainEqual({ caixa: ID_DO_GATILHO, mensagem: PROBLEMAS.semEvento });
   });
 });
 
-describe("a volta pela tela: o que só a tela usa não apaga a regra", () => {
-  /** Os nós como o canvas os entrega: a regra mais a etapa, o evento da regra e os problemas da última gravação. */
-  const naTela = (d: Desenho, evento: string) =>
+describe("screen round trip: UI-only data does not erase the rule", () => {
+
+  const inScreen = (d: Desenho, event: string) =>
     d.caixas.map((c) => ({
       ...c,
-      data: { ...c.data, etapa: "When", eventoDaRegra: evento, problemas: [{ caixa: c.id, mensagem: "da gravação anterior" }] },
+      data: { ...c.data, etapa: "When", eventoDaRegra: event, problemas: [{ caixa: c.id, mensagem: "da gravação anterior" }] },
     }));
 
-  it.each(REGRAS)("%s", (nome, regra) => {
-    const desenho = desenhoDaRegra(regra);
-    const volta = desenhoDaTela(naTela(desenho, regra.trigger_event), desenho.ligacoes);
-    expect(volta).toEqual(desenho);
-    expect(validarDesenho({ nome, desenho: volta, regraGravada: regra }).corpo).toEqual(oQueAApiGrava(nome, regra));
+  it.each(RULES)("%s", (name, rule) => {
+    const design = desenhoDaRegra(rule);
+    const returnValue = desenhoDaTela(inScreen(design, rule.trigger_event), design.ligacoes);
+    expect(returnValue).toEqual(design);
+    expect(validarDesenho({ nome: name, desenho: returnValue, regraGravada: rule }).corpo).toEqual(whatApiStores(name, rule));
   });
 
-  it("o gatilho de ganho continua de ganho depois da tela — é dele que a paleta tira a trava de laço", () => {
-    const regra: RegraGravada = {
+  it("the win trigger remains a win trigger after editing, preserving the palette's loop guard", () => {
+    const rule: RegraGravada = {
       trigger_event: "lead.won",
       trigger_config: {},
       conditions: [],
       actions: [{ type: "add_tag", config: { tags: ["ganho"] } }],
     };
-    const desenho = desenhoDaRegra(regra);
-    const gatilho = percorrer(desenhoDaTela(naTela(desenho, "lead.won"), desenho.ligacoes)).gatilho;
-    expect(gatilho?.data).toMatchObject({ kind: "gatilho", evento: "lead.won" });
+    const design = desenhoDaRegra(rule);
+    const trigger = percorrer(desenhoDaTela(inScreen(design, "lead.won"), design.ligacoes)).gatilho;
+    expect(trigger?.data).toMatchObject({ kind: "gatilho", evento: "lead.won" });
   });
 });
 
-describe("a fila: inserir, excluir e ligar mantêm uma fila", () => {
-  const base = () => desenhoDaRegra(REGRAS[1]![1]); // gatilho → condições → acao-1
-  const ordem = (d: Desenho) => percorrer(d).fila.map((c) => c.id);
+describe("queue: inserting, deleting and linking preserve a queue", () => {
+  const base = () => desenhoDaRegra(RULES[1]![1]);
+  const order = (d: Desenho) => percorrer(d).fila.map((c) => c.id);
 
-  it("o clique na paleta põe a ação no fim quando nada está selecionado", () => {
-    const d = inserirDepois(base(), null, caixaDeAcao("acao-2", ACOES_FIXAS[2]!));
-    expect(ordem(d)).toEqual([ID_DO_GATILHO, ID_DAS_CONDICOES, "acao-1", "acao-2"]);
+  it("palette clicks append the action when nothing is selected", () => {
+    const d = inserirDepois(base(), null, boxOfAction("acao-2", FIXED_ACTIONS[2]!));
+    expect(order(d)).toEqual([ID_DO_GATILHO, ID_DAS_CONDICOES, "acao-1", "acao-2"]);
   });
 
-  it("e logo depois da caixa selecionada quando há seleção, religando o resto", () => {
-    let d = inserirDepois(base(), null, caixaDeAcao("acao-2", ACOES_FIXAS[2]!));
-    d = inserirDepois(d, "acao-1", caixaDeAcao("acao-3", ACOES_FIXAS[8]!));
-    expect(ordem(d)).toEqual([ID_DO_GATILHO, ID_DAS_CONDICOES, "acao-1", "acao-3", "acao-2"]);
+  it("with a selection, inserts after the selected box and reconnects the remainder", () => {
+    let d = inserirDepois(base(), null, boxOfAction("acao-2", FIXED_ACTIONS[2]!));
+    d = inserirDepois(d, "acao-1", boxOfAction("acao-3", FIXED_ACTIONS[8]!));
+    expect(order(d)).toEqual([ID_DO_GATILHO, ID_DAS_CONDICOES, "acao-1", "acao-3", "acao-2"]);
     expect(percorrer(d).problemas).toEqual([]);
   });
 
-  it("uma ação nunca entra entre o gatilho e as condições", () => {
-    const d = inserirDepois(base(), ID_DO_GATILHO, caixaDeAcao("acao-2", ACOES_FIXAS[2]!));
-    expect(ordem(d)).toEqual([ID_DO_GATILHO, ID_DAS_CONDICOES, "acao-2", "acao-1"]);
+  it("actions never go between the trigger and conditions", () => {
+    const d = inserirDepois(base(), ID_DO_GATILHO, boxOfAction("acao-2", FIXED_ACTIONS[2]!));
+    expect(order(d)).toEqual([ID_DO_GATILHO, ID_DAS_CONDICOES, "acao-2", "acao-1"]);
   });
 
-  it("condições entram logo depois do gatilho", () => {
-    const semCondicao = desenhoDaRegra({ ...REGRAS[0]![1], actions: [ACOES_FIXAS[2]!] });
-    const d = inserirDepois(semCondicao, "acao-1", {
+  it("conditions go immediately after the trigger", () => {
+    const withoutCondition = desenhoDaRegra({ ...RULES[0]![1], actions: [FIXED_ACTIONS[2]!] });
+    const d = inserirDepois(withoutCondition, "acao-1", {
       id: ID_DAS_CONDICOES,
       type: "condicoes",
       position: { x: 0, y: 0 },
       data: { kind: "condicoes", linhas: [] },
     });
-    expect(ordem(d)).toEqual([ID_DO_GATILHO, ID_DAS_CONDICOES, "acao-1"]);
+    expect(order(d)).toEqual([ID_DO_GATILHO, ID_DAS_CONDICOES, "acao-1"]);
   });
 
-  it("excluir uma caixa do meio fecha a fila; o gatilho não sai", () => {
+  it("deleting a middle box closes the queue; the trigger cannot be removed", () => {
     const d = excluirCaixa(base(), ID_DAS_CONDICOES);
-    expect(ordem(d)).toEqual([ID_DO_GATILHO, "acao-1"]);
+    expect(order(d)).toEqual([ID_DO_GATILHO, "acao-1"]);
     expect(excluirCaixa(base(), ID_DO_GATILHO)).toEqual(base());
   });
 
-  it("ligar recusa o que quebraria a fila", () => {
-    const d = inserirDepois(base(), null, caixaDeAcao("acao-2", ACOES_FIXAS[2]!));
+  it("linking rejects changes that would break the queue", () => {
+    const d = inserirDepois(base(), null, boxOfAction("acao-2", FIXED_ACTIONS[2]!));
     expect(ligar(d, "acao-1", ID_DO_GATILHO)).toEqual({ ok: false, recusa: RECUSAS_DE_LIGACAO.noGatilho });
     expect(ligar(d, "acao-2", ID_DAS_CONDICOES)).toEqual({ ok: false, recusa: RECUSAS_DE_LIGACAO.condicoesDepoisDoGatilho });
     expect(ligar(d, "acao-2", "acao-1")).toEqual({ ok: false, recusa: RECUSAS_DE_LIGACAO.circulo });
   });
 
-  it("ligar numa caixa que já tinha entrada troca a ligação e avisa", () => {
-    let d = inserirDepois(base(), null, caixaDeAcao("acao-2", ACOES_FIXAS[2]!));
-    d = { ...d, caixas: [...d.caixas, caixaDeAcao("acao-3", ACOES_FIXAS[8]!)] };
+  it("linking into an already-connected box replaces the link and warns", () => {
+    let d = inserirDepois(base(), null, boxOfAction("acao-2", FIXED_ACTIONS[2]!));
+    d = { ...d, caixas: [...d.caixas, boxOfAction("acao-3", FIXED_ACTIONS[8]!)] };
     const r = ligar(d, "acao-3", "acao-2");
     if (!r.ok) throw new Error("devia ligar");
     expect(r.aviso).toBe(AVISO_LIGACAO_TROCADA);
     expect(r.desenho.ligacoes.filter((l) => l.target === "acao-2")).toHaveLength(1);
-    // acao-3 não está ligada a nada que venha do gatilho: o desenho aponta isso.
+
     expect(percorrer(r.desenho).problemas).toContainEqual({ caixa: "acao-3", mensagem: PROBLEMAS.foraDaAutomacao });
   });
 
-  it("organizar põe a fila numa coluna, na ordem, e o que está solto à esquerda", () => {
-    const d = organizar({ ...base(), caixas: [...base().caixas, caixaDeAcao("solta-1", ACOES_FIXAS[2]!)] });
+  it("organizing places the queue in one ordered column and disconnected boxes on the left", () => {
+    const d = organizar({ ...base(), caixas: [...base().caixas, boxOfAction("solta-1", FIXED_ACTIONS[2]!)] });
     const y = (id: string) => d.caixas.find((c) => c.id === id)!.position.y;
     const x = (id: string) => d.caixas.find((c) => c.id === id)!.position.x;
     expect(y(ID_DO_GATILHO)).toBeLessThan(y(ID_DAS_CONDICOES));
@@ -274,70 +274,70 @@ describe("a fila: inserir, excluir e ligar mantêm uma fila", () => {
   });
 });
 
-describe("cada problema aparece na caixa que o causou", () => {
-  const regra = REGRAS[0]![1];
+describe("each problem appears on the box that caused it", () => {
+  const rule = RULES[0]![1];
 
-  it("campo vazio de uma ação vira a frase daquele campo, na caixa daquela ação", () => {
-    const desenho = desenhoDaRegra({ ...regra, actions: [{ type: "send_whatsapp_message", config: { channel_session_id: "", template: "" } }] });
-    const r = validarDesenho({ nome: "x", desenho, regraGravada: null });
+  it("empty action fields produce field-specific messages on that action's box", () => {
+    const design = desenhoDaRegra({ ...rule, actions: [{ type: "send_whatsapp_message", config: { channel_session_id: "", template: "" } }] });
+    const r = validarDesenho({ nome: "x", desenho: design, regraGravada: null });
     expect(r.problemas).toContainEqual({ caixa: "acao-1", mensagem: PROBLEMA_DO_CAMPO.channel_session_id });
     expect(r.problemas).toContainEqual({ caixa: "acao-1", mensagem: PROBLEMA_DO_CAMPO.template });
   });
 
-  it("o laço dos gatilhos de encerramento marca a ação que o fecharia", () => {
-    const desenho = desenhoDaRegra({ ...regra, trigger_event: "lead.won", actions: [ACOES_FIXAS[2]!, ACOES_FIXAS[8]!] });
-    const r = validarDesenho({ nome: "x", desenho, regraGravada: null });
+  it("closing-trigger loops mark the action that would close the loop", () => {
+    const design = desenhoDaRegra({ ...rule, trigger_event: "lead.won", actions: [FIXED_ACTIONS[2]!, FIXED_ACTIONS[8]!] });
+    const r = validarDesenho({ nome: "x", desenho: design, regraGravada: null });
     expect(r.problemas).toEqual([{ caixa: "acao-2", mensagem: MENSAGEM_DO_LACO_DE_LEAD }]);
   });
 
-  it("o laço escondido numa opção da IA marca o passo da IA", () => {
-    const desenho = desenhoDaRegra({ ...regra, trigger_event: "lead.won", actions: [PASSO_DA_IA] });
-    const r = validarDesenho({ nome: "x", desenho, regraGravada: null });
+  it("loops hidden in an AI option mark the AI step", () => {
+    const design = desenhoDaRegra({ ...rule, trigger_event: "lead.won", actions: [AI_STEP] });
+    const r = validarDesenho({ nome: "x", desenho: design, regraGravada: null });
     expect(r.problemas).toEqual([{ caixa: "acao-1", mensagem: MENSAGEM_DO_LACO_DE_LEAD }]);
   });
 
-  it("o rodízio escondido numa opção da IA diz por que, no passo da IA (#2041)", () => {
-    const rodizio = { type: "assign_owner", config: { modo: "rodizio", fila: [{ user_id: PESSOA, pausado: false }] } };
-    const passo = { ...PASSO_DA_IA, config: { ...PASSO_DA_IA.config, opcoes: [...PASSO_DA_IA.config.opcoes, { id: "r", rotulo: "Rotation", acao: rodizio }] } };
-    const desenho = desenhoDaRegra({ ...regra, actions: [passo] });
-    const r = validarDesenho({ nome: "x", desenho, regraGravada: null });
+  it("rotation hidden in an AI option explains the issue on the AI step (#2041)", () => {
+    const rotation = { type: "assign_owner", config: { modo: "rodizio", fila: [{ user_id: PERSON, pausado: false }] } };
+    const step = { ...AI_STEP, config: { ...AI_STEP.config, opcoes: [...AI_STEP.config.opcoes, { id: "r", rotulo: "Rotation", acao: rotation }] } };
+    const design = desenhoDaRegra({ ...rule, actions: [step] });
+    const r = validarDesenho({ nome: "x", desenho: design, regraGravada: null });
     expect(r.problemas).toEqual([{ caixa: "acao-1", mensagem: MENSAGEM_DO_RODIZIO_FORA_DO_LUGAR }]);
   });
 
-  it("gatilho de data sem funil usa a frase do próprio schema, no gatilho", () => {
-    const desenho = desenhoDaRegra({ ...regra, trigger_event: "lead.date_field_due", trigger_config: {} });
-    const r = validarDesenho({ nome: "x", desenho, regraGravada: null });
+  it("date trigger without a pipeline uses the schema's own message on the trigger", () => {
+    const design = desenhoDaRegra({ ...rule, trigger_event: "lead.date_field_due", trigger_config: {} });
+    const r = validarDesenho({ nome: "x", desenho: design, regraGravada: null });
     expect(r.problemas).toEqual([{ caixa: ID_DO_GATILHO, mensagem: "Choose the pipeline, the date field and how many days ahead to notify." }]);
   });
 
-  it("sem nome, o problema é da automação, não de uma caixa", () => {
-    const r = validarDesenho({ nome: "", desenho: desenhoDaRegra(regra), regraGravada: null });
+  it("missing name is an automation problem, not a box problem", () => {
+    const r = validarDesenho({ nome: "", desenho: desenhoDaRegra(rule), regraGravada: null });
     expect(r.problemas).toEqual([{ caixa: null, mensagem: PROBLEMAS.semNome }]);
   });
 
-  it("onze ações: a décima primeira é a marcada", () => {
-    const onze = Array.from({ length: 11 }, () => ACOES_FIXAS[2]!);
-    const r = validarDesenho({ nome: "x", desenho: desenhoDaRegra({ ...regra, actions: onze }), regraGravada: null });
+  it("eleven actions: the eleventh is marked", () => {
+    const eleven = Array.from({ length: 11 }, () => FIXED_ACTIONS[2]!);
+    const r = validarDesenho({ nome: "x", desenho: desenhoDaRegra({ ...rule, actions: eleven }), regraGravada: null });
     expect(r.problemas).toEqual([{ caixa: "acao-11", mensagem: PROBLEMAS.acoesDemais }]);
   });
 
-  it("uma caixa solta impede salvar, mesmo com o resto válido", () => {
-    const d = desenhoDaRegra(regra);
-    const r = validarDesenho({ nome: "x", desenho: { ...d, caixas: [...d.caixas, caixaDeAcao("acao-99", ACOES_FIXAS[2]!)] }, regraGravada: null });
+  it("a disconnected box prevents saving even when everything else is valid", () => {
+    const d = desenhoDaRegra(rule);
+    const r = validarDesenho({ nome: "x", desenho: { ...d, caixas: [...d.caixas, boxOfAction("acao-99", FIXED_ACTIONS[2]!)] }, regraGravada: null });
     expect(r.ok).toBe(false);
     expect(r.problemas).toEqual([{ caixa: "acao-99", mensagem: PROBLEMAS.foraDaAutomacao }]);
   });
 
-  it("condições depois de uma ação são apontadas como fora do lugar", () => {
-    const d = desenhoDaRegra({ ...regra, actions: [ACOES_FIXAS[2]!] });
+  it("conditions after an action are flagged as misplaced", () => {
+    const d = desenhoDaRegra({ ...rule, actions: [FIXED_ACTIONS[2]!] });
     d.caixas.push({ id: ID_DAS_CONDICOES, type: "condicoes", position: { x: 0, y: 0 }, data: { kind: "condicoes", linhas: [] } });
     d.ligacoes.push({ id: "ligacao-9", source: "acao-1", target: ID_DAS_CONDICOES });
     expect(percorrer(d).problemas).toContainEqual({ caixa: ID_DAS_CONDICOES, mensagem: PROBLEMAS.condicoesForaDoLugar });
   });
 });
 
-describe("o desenho não destrói a regra que não representa (#2727)", () => {
-  const QUALQUER_UMA: RegraGravada = {
+describe("the designer does not destroy rules it cannot represent (#2727)", () => {
+  const ANY_ONE: RegraGravada = {
     trigger_event: "lead.created",
     trigger_config: {},
     conditions: {
@@ -346,223 +346,223 @@ describe("o desenho não destrói a regra que não representa (#2727)", () => {
         { field: "lead.custom_fields.b", op: "gte", value: "5" },
       ],
     },
-    actions: [ACOES_FIXAS[2]!],
+    actions: [FIXED_ACTIONS[2]!],
   };
 
-  it("`{any:[…]}` volta com o MESMO combinador — nunca achatado na lista", () => {
-    const desenho = desenhoDaRegra(QUALQUER_UMA);
-    const caixa = desenho.caixas.find((c) => c.id === ID_DAS_CONDICOES)!;
-    if (caixa.data.kind !== "condicoes") throw new Error("a caixa de condições");
-    // A caixa GUARDA o grupo: é ele que o salvar devolve, e a tela sabe que não
-    // o edita (mostra o aviso e manda para o formulário).
-    expect(caixa.data.grupoPreservado).toEqual(QUALQUER_UMA.conditions);
+  it("`{any:[…]}` returns with the SAME combinator, never flattened into a list", () => {
+    const design = desenhoDaRegra(ANY_ONE);
+    const box = design.caixas.find((c) => c.id === ID_DAS_CONDICOES)!;
+    if (box.data.kind !== "condicoes") throw new Error("a caixa de condições");
 
-    const corpo = corpoDoDesenho({ nome: "Qualquer uma", desenho, regraGravada: QUALQUER_UMA });
-    expect(corpo.conditions).toEqual(QUALQUER_UMA.conditions);
 
-    const r = validarDesenho({ nome: "Qualquer uma", desenho, regraGravada: QUALQUER_UMA });
+    expect(box.data.grupoPreservado).toEqual(ANY_ONE.conditions);
+
+    const body = corpoDoDesenho({ nome: "Qualquer uma", desenho: design, regraGravada: ANY_ONE });
+    expect(body.conditions).toEqual(ANY_ONE.conditions);
+
+    const r = validarDesenho({ nome: "Qualquer uma", desenho: design, regraGravada: ANY_ONE });
     expect(r.problemas).toEqual([]);
     expect(r.ok).toBe(true);
-    expect(r.corpo.conditions).toEqual(QUALQUER_UMA.conditions);
+    expect(r.corpo.conditions).toEqual(ANY_ONE.conditions);
   });
 
-  it("a lista achatada NÃO é o mesmo: `[a,b]` é \"todas\"", () => {
-    // Prova que o defeito era de COMPORTAMENTO, não de bytes: o mesmo contexto
-    // que o mantenedor mediu decide diferente no grupo e na lista achatada.
-    const contexto = { lead: { custom_fields: { a: "1", b: "2" } } };
-    const grupo = QUALQUER_UMA.conditions;
-    const achatado = Array.isArray(grupo) ? grupo : grupo.any!;
-    expect(evaluateConditions(grupo, contexto)).toBe(true);
-    expect(evaluateConditions(achatado, contexto)).toBe(false);
+  it("a flattened list is NOT equivalent: `[a,b]` means \"all\"", () => {
+
+
+    const context = { lead: { custom_fields: { a: "1", b: "2" } } };
+    const group = ANY_ONE.conditions;
+    const flattened = Array.isArray(group) ? group : group.any!;
+    expect(evaluateConditions(group, context)).toBe(true);
+    expect(evaluateConditions(flattened, context)).toBe(false);
   });
 
-  it("`is_empty` volta como condição — o filtro do `value.trim()` não a engole", () => {
-    const regra: RegraGravada = {
+  it("`is_empty` returns as a condition without being swallowed by `value.trim()`", () => {
+    const rule: RegraGravada = {
       trigger_event: "message.received",
       trigger_config: {},
       conditions: [{ field: "contact.name", op: "is_empty", value: "" }],
-      actions: [ACOES_FIXAS[2]!],
+      actions: [FIXED_ACTIONS[2]!],
     };
-    const corpo = corpoDoDesenho({ nome: "No name", desenho: desenhoDaRegra(regra), regraGravada: regra });
-    expect(corpo.conditions).toEqual([{ field: "contact.name", op: "is_empty", value: "" }]);
+    const body = corpoDoDesenho({ nome: "No name", desenho: desenhoDaRegra(rule), regraGravada: rule });
+    expect(body.conditions).toEqual([{ field: "contact.name", op: "is_empty", value: "" }]);
   });
 
-  it("`is_not_empty` também volta — e o valor é gravado vazio, como o formulário faz", () => {
-    const regra: RegraGravada = {
+  it("`is_not_empty` also returns with an empty stored value, as in the form", () => {
+    const rule: RegraGravada = {
       trigger_event: "message.received",
       trigger_config: {},
       conditions: [{ field: "contact.name", op: "is_not_empty", value: "lixo" }],
-      actions: [ACOES_FIXAS[2]!],
+      actions: [FIXED_ACTIONS[2]!],
     };
-    const desenho = desenhoDaRegra(regra);
-    const caixa = desenho.caixas.find((c) => c.id === ID_DAS_CONDICOES)!;
-    if (caixa.data.kind !== "condicoes") throw new Error("a caixa de condições");
-    caixa.data.linhas[0] = { ...caixa.data.linhas[0]!, value: "  lixo  " };
-    expect(corpoDoDesenho({ nome: "x", desenho, regraGravada: regra }).conditions).toEqual([
+    const design = desenhoDaRegra(rule);
+    const box = design.caixas.find((c) => c.id === ID_DAS_CONDICOES)!;
+    if (box.data.kind !== "condicoes") throw new Error("a caixa de condições");
+    box.data.linhas[0] = { ...box.data.linhas[0]!, value: "  lixo  " };
+    expect(corpoDoDesenho({ nome: "x", desenho: design, regraGravada: rule }).conditions).toEqual([
       { field: "contact.name", op: "is_not_empty", value: "" },
     ]);
   });
 
-  it("o CONTROLE: `[x eq 1]` continua voltando com a condição", () => {
-    const regra: RegraGravada = {
+  it("CONTROL: `[x eq 1]` still returns its condition", () => {
+    const rule: RegraGravada = {
       trigger_event: "message.received",
       trigger_config: {},
       conditions: [{ field: "contact.name", op: "eq", value: "1" }],
-      actions: [ACOES_FIXAS[2]!],
+      actions: [FIXED_ACTIONS[2]!],
     };
-    expect(corpoDoDesenho({ nome: "x", desenho: desenhoDaRegra(regra), regraGravada: regra }).conditions).toEqual([
+    expect(corpoDoDesenho({ nome: "x", desenho: desenhoDaRegra(rule), regraGravada: rule }).conditions).toEqual([
       { field: "contact.name", op: "eq", value: "1" },
     ]);
   });
 
-  it("um grupo VAZIO (`{any:[]}`, sempre falso) continua tendo a sua caixa: nunca vira `[]`", () => {
-    // Sem caixa, o salvar mandaria `[]`, que vale "todas" — o OPOSTO de um
-    // `any` vazio. A regra passaria a disparar para todo mundo.
-    const regra: RegraGravada = { ...QUALQUER_UMA, conditions: { any: [] } };
-    const desenho = desenhoDaRegra(regra);
-    expect(desenho.caixas.some((c) => c.id === ID_DAS_CONDICOES)).toBe(true);
-    const corpo = corpoDoDesenho({ nome: "x", desenho, regraGravada: regra });
-    expect(corpo.conditions).toEqual({ any: [] });
-    expect(validarDesenho({ nome: "x", desenho, regraGravada: regra }).problemas).toEqual([]);
+  it("an EMPTY group (`{any:[]}`, always false) keeps its box and never becomes `[]`", () => {
+
+
+    const rule: RegraGravada = { ...ANY_ONE, conditions: { any: [] } };
+    const design = desenhoDaRegra(rule);
+    expect(design.caixas.some((c) => c.id === ID_DAS_CONDICOES)).toBe(true);
+    const body = corpoDoDesenho({ nome: "x", desenho: design, regraGravada: rule });
+    expect(body.conditions).toEqual({ any: [] });
+    expect(validarDesenho({ nome: "x", desenho: design, regraGravada: rule }).problemas).toEqual([]);
   });
 
-  it("o que o desenho grava para um grupo é o que a API grava — o schema aceita", () => {
-    const desenho = desenhoDaRegra(QUALQUER_UMA);
-    const r = validarDesenho({ nome: "Qualquer uma", desenho, regraGravada: QUALQUER_UMA });
+  it("designer group output matches API output and satisfies the schema", () => {
+    const design = desenhoDaRegra(ANY_ONE);
+    const r = validarDesenho({ nome: "Qualquer uma", desenho: design, regraGravada: ANY_ONE });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(createAutomationRuleSchema.parse(r.corpo).conditions).toEqual(QUALQUER_UMA.conditions);
+    expect(createAutomationRuleSchema.parse(r.corpo).conditions).toEqual(ANY_ONE.conditions);
   });
 });
 
-describe("o limite de uma vez por contato sobrevive ao desenho (#2974)", () => {
-  const regraComLimite = (trigger_event: string, ligado: boolean): RegraGravada => ({
+describe("once-per-contact limit survives the designer (#2974)", () => {
+  const ruleWithLimit = (trigger_event: string, enabled: boolean): RegraGravada => ({
     trigger_event,
-    trigger_config: { uma_vez_por_contato: ligado },
+    trigger_config: { uma_vez_por_contato: enabled },
     conditions: [],
-    actions: [ACOES_FIXAS[2]!],
+    actions: [FIXED_ACTIONS[2]!],
   });
 
-  const telaDoGatilho = (desenho: Desenho) => {
-    const caixa = desenho.caixas[0]!;
-    if (caixa.data.kind !== "gatilho") throw new Error("a primeira caixa é o gatilho");
-    return caixa.data.tela;
+  const triggerScreen = (design: Desenho) => {
+    const box = design.caixas[0]!;
+    if (box.data.kind !== "gatilho") throw new Error("a primeira caixa é o gatilho");
+    return box.data.tela;
   };
 
-  it("⭐ abrir e salvar sem mexer mantém o ligado", () => {
-    const regra = regraComLimite("lead.created", true);
-    const desenho = desenhoDaRegra(regra);
-    expect(telaDoGatilho(desenho).umaVezPorContato, "o desenho não mostrou a opção ligada").toBe(true);
+  it("⭐ opening and saving unchanged preserves the enabled state", () => {
+    const rule = ruleWithLimit("lead.created", true);
+    const design = desenhoDaRegra(rule);
+    expect(triggerScreen(design).umaVezPorContato, "o desenho não mostrou a opção ligada").toBe(true);
 
-    expect(corpoDoDesenho({ nome: "x", desenho, regraGravada: regra }).trigger_config).toEqual({
-      // A caixa de fonte desenha "qualquer fonte" quando o gravado não é um id:
-      // o `null` é o valor da tela, e não uma chave inventada.
+    expect(corpoDoDesenho({ nome: "x", desenho: design, regraGravada: rule }).trigger_config).toEqual({
+
+
       webhook_source_id: null,
       uma_vez_por_contato: true,
     });
-    expect(validarDesenho({ nome: "x", desenho, regraGravada: regra }).ok).toBe(true);
+    expect(validarDesenho({ nome: "x", desenho: design, regraGravada: rule }).ok).toBe(true);
   });
 
-  it("⭐ desligar na caixa grava `false` — o merge não mantém o `true` guardado", () => {
-    const regra = regraComLimite("lead.created", true);
-    const desenho = desenhoDaRegra(regra);
-    telaDoGatilho(desenho).umaVezPorContato = false;
+  it("⭐ disabling the checkbox writes `false`: merge does not retain stored `true`", () => {
+    const rule = ruleWithLimit("lead.created", true);
+    const design = desenhoDaRegra(rule);
+    triggerScreen(design).umaVezPorContato = false;
 
-    expect(corpoDoDesenho({ nome: "x", desenho, regraGravada: regra }).trigger_config).toEqual({
+    expect(corpoDoDesenho({ nome: "x", desenho: design, regraGravada: rule }).trigger_config).toEqual({
       webhook_source_id: null,
       uma_vez_por_contato: false,
     });
   });
 
-  it("num gatilho que o desenho não configura, o gravado atravessa o salvar", () => {
-    const regra = regraComLimite("message.received", true);
-    const corpo = corpoDoDesenho({ nome: "x", desenho: desenhoDaRegra(regra), regraGravada: regra });
-    expect(corpo.trigger_config).toEqual({ uma_vez_por_contato: true });
+  it("stored configuration survives saving for triggers the designer cannot configure", () => {
+    const rule = ruleWithLimit("message.received", true);
+    const body = corpoDoDesenho({ nome: "x", desenho: desenhoDaRegra(rule), regraGravada: rule });
+    expect(body.trigger_config).toEqual({ uma_vez_por_contato: true });
   });
 
-  it("o CONTROLE: gatilho sem configuração nenhuma continua saindo `{}`", () => {
-    const regra: RegraGravada = {
+  it("CONTROL: a trigger without configuration still returns `{}`", () => {
+    const rule: RegraGravada = {
       trigger_event: "message.received",
       trigger_config: {},
       conditions: [],
-      actions: [ACOES_FIXAS[2]!],
+      actions: [FIXED_ACTIONS[2]!],
     };
-    expect(corpoDoDesenho({ nome: "x", desenho: desenhoDaRegra(regra), regraGravada: regra }).trigger_config).toEqual({});
+    expect(corpoDoDesenho({ nome: "x", desenho: desenhoDaRegra(rule), regraGravada: rule }).trigger_config).toEqual({});
   });
 });
 
-describe("o intervalo mínimo por contato sobrevive ao desenho (#2974, fatia 2)", () => {
-  const regraComIntervalo = (trigger_config: Record<string, unknown>): RegraGravada => ({
+describe("minimum per-contact interval survives the designer (#2974, slice 2)", () => {
+  const ruleWithInterval = (trigger_config: Record<string, unknown>): RegraGravada => ({
     trigger_event: "lead.created",
     trigger_config,
     conditions: [],
-    actions: [ACOES_FIXAS[2]!],
+    actions: [FIXED_ACTIONS[2]!],
   });
 
-  const telaDoGatilho = (desenho: Desenho) => {
-    const caixa = desenho.caixas[0]!;
-    if (caixa.data.kind !== "gatilho") throw new Error("a primeira caixa é o gatilho");
-    return caixa.data.tela;
+  const triggerScreen = (design: Desenho) => {
+    const box = design.caixas[0]!;
+    if (box.data.kind !== "gatilho") throw new Error("a primeira caixa é o gatilho");
+    return box.data.tela;
   };
 
-  const configDe = (regra: RegraGravada, desenho = desenhoDaRegra(regra)) =>
-    corpoDoDesenho({ nome: "x", desenho, regraGravada: regra }).trigger_config;
+  const configOf = (rule: RegraGravada, design = desenhoDaRegra(rule)) =>
+    corpoDoDesenho({ nome: "x", desenho: design, regraGravada: rule }).trigger_config;
 
-  it("⭐ abrir e salvar preserva o N; com o campo vazio a chave NÃO é inventada", () => {
-    const regra = regraComIntervalo({ uma_vez_por_contato: false, repetir_apos_horas: 24 });
-    const desenho = desenhoDaRegra(regra);
+  it("⭐ opening and saving preserves N; an empty field does NOT invent the key", () => {
+    const rule = ruleWithInterval({ uma_vez_por_contato: false, repetir_apos_horas: 24 });
+    const design = desenhoDaRegra(rule);
 
-    expect(telaDoGatilho(desenho).repetirAposHoras, "o desenho não mostrou o N gravado").toBe("24");
-    expect(configDe(regra, desenho)).toEqual({
+    expect(triggerScreen(design).repetirAposHoras, "o desenho não mostrou o N gravado").toBe("24");
+    expect(configOf(rule, design)).toEqual({
       webhook_source_id: null,
       uma_vez_por_contato: false,
       repetir_apos_horas: 24,
     });
 
-    const semIntervalo = regraComIntervalo({ uma_vez_por_contato: false });
-    const desenhoSem = desenhoDaRegra(semIntervalo);
-    expect(telaDoGatilho(desenhoSem).repetirAposHoras).toBe("");
-    const corpo = configDe(semIntervalo, desenhoSem);
-    expect(corpo).toEqual({ webhook_source_id: null, uma_vez_por_contato: false });
-    expect("repetir_apos_horas" in corpo, "a chave foi inventada num trigger_config que não a tinha").toBe(
+    const withoutInterval = ruleWithInterval({ uma_vez_por_contato: false });
+    const designWithout = desenhoDaRegra(withoutInterval);
+    expect(triggerScreen(designWithout).repetirAposHoras).toBe("");
+    const body = configOf(withoutInterval, designWithout);
+    expect(body).toEqual({ webhook_source_id: null, uma_vez_por_contato: false });
+    expect("repetir_apos_horas" in body, "a chave foi inventada num trigger_config que não a tinha").toBe(
       false,
     );
   });
 
-  it("⭐ limpar o campo APAGA o N gravado — o merge não mantém o que a tela tirou", () => {
-    const regra = regraComIntervalo({ repetir_apos_horas: 48 });
-    const desenho = desenhoDaRegra(regra);
-    telaDoGatilho(desenho).repetirAposHoras = "";
+  it("⭐ clearing the field DELETES stored N rather than retaining it during merge", () => {
+    const rule = ruleWithInterval({ repetir_apos_horas: 48 });
+    const design = desenhoDaRegra(rule);
+    triggerScreen(design).repetirAposHoras = "";
 
-    const corpo = configDe(regra, desenho);
-    expect(corpo).toEqual({ webhook_source_id: null, uma_vez_por_contato: false });
-    expect("repetir_apos_horas" in corpo).toBe(false);
+    const body = configOf(rule, design);
+    expect(body).toEqual({ webhook_source_id: null, uma_vez_por_contato: false });
+    expect("repetir_apos_horas" in body).toBe(false);
   });
 
-  it("⭐ com “uma vez por contato” ligado o desenho não grava as duas réguas", () => {
-    const regra = regraComIntervalo({ uma_vez_por_contato: true, repetir_apos_horas: 24 });
+  it("⭐ with once-per-contact enabled, the designer does not store both limits", () => {
+    const rule = ruleWithInterval({ uma_vez_por_contato: true, repetir_apos_horas: 24 });
 
-    expect(configDe(regra)).toEqual({
+    expect(configOf(rule)).toEqual({
       webhook_source_id: null,
       uma_vez_por_contato: true,
     });
   });
 
-  it("valor guardado fora da régua abre como vazio e não é propagado", () => {
-    const regra = regraComIntervalo({ repetir_apos_horas: "sim" });
-    const desenho = desenhoDaRegra(regra);
+  it("out-of-range stored values open as empty and are not propagated", () => {
+    const rule = ruleWithInterval({ repetir_apos_horas: "sim" });
+    const design = desenhoDaRegra(rule);
 
-    expect(telaDoGatilho(desenho).repetirAposHoras).toBe("");
-    expect("repetir_apos_horas" in configDe(regra, desenho)).toBe(false);
+    expect(triggerScreen(design).repetirAposHoras).toBe("");
+    expect("repetir_apos_horas" in configOf(rule, design)).toBe(false);
   });
 
-  it("o N que a tela grava passa pelo schema da API", () => {
-    const regra = regraComIntervalo({ repetir_apos_horas: 720 });
-    const resultado = validarDesenho({ nome: "x", desenho: desenhoDaRegra(regra), regraGravada: regra });
+  it("the N stored by the screen passes API schema validation", () => {
+    const rule = ruleWithInterval({ repetir_apos_horas: 720 });
+    const result = validarDesenho({ nome: "x", desenho: desenhoDaRegra(rule), regraGravada: rule });
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
-    expect(createAutomationRuleSchema.parse(resultado.corpo).trigger_config).toMatchObject({
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(createAutomationRuleSchema.parse(result.corpo).trigger_config).toMatchObject({
       repetir_apos_horas: 720,
     });
   });

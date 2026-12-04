@@ -2,28 +2,28 @@ import { chromium, type Page } from "@playwright/test";
 
 import { BASE, EVIDENCE, login, shotPage } from "./qa-helpers";
 
-const CONTATO = "Ana Souza LGPD E2E";
-const ROTA = "**/crm-summary**";
+const CONTACT = "Ana Souza LGPD E2E";
+const ROUTE = "**/crm-summary**";
 
-const resultados: { nome: string; ok: boolean; detalhe: string }[] = [];
-function record(nome: string, ok: boolean, detalhe: string): void {
-  resultados.push({ nome, ok, detalhe });
-  console.info(`${ok ? "PASS " : "FALHA"} ${nome} — ${detalhe}`);
+const results: { nome: string; ok: boolean; detalhe: string }[] = [];
+function record(name: string, ok: boolean, detail: string): void {
+  results.push({ nome: name, ok, detalhe: detail });
+  console.info(`${ok ? "PASS " : "FALHA"} ${name} — ${detail}`);
 }
 
-/** Abre o inbox e CLICA na conversa — passar id na URL não seleciona nada. */
-async function abrirConversa(page: Page): Promise<void> {
+
+async function openConversation(page: Page): Promise<void> {
   await page.goto(`${BASE}/app/inbox`, { waitUntil: "networkidle" });
 
-  const resposta = page.waitForResponse((r) => r.url().includes("/crm-summary"), {
+  const answer = page.waitForResponse((r) => r.url().includes("/crm-summary"), {
     timeout: 20_000,
   });
-  await page.getByText(CONTATO).first().click();
-  await resposta;
+  await page.getByText(CONTACT).first().click();
+  await answer;
 
-  // E depois, o DOM assentado: alguma das TRÊS saídas possíveis da seção.
-  const painel = page.getByRole("complementary").last();
-  await painel
+
+  const panel = page.getByRole("complementary").last();
+  await panel
     .getByText(/Sem leads\.|Não consegui ler|R\$|Movido de/)
     .first()
     .waitFor({ state: "visible", timeout: 15_000 });
@@ -35,41 +35,41 @@ async function main(): Promise<void> {
   const page = await ctx.newPage();
   await login(page, "admin");
 
-  // ---------- A) caminho feliz ----------
-  await abrirConversa(page);
-  // `.last()` porque HÁ DOIS <aside>: a navegação lateral e o painel. Contar
-  // com "o único" foi o erro que eu mesmo cataloguei três vezes hoje.
-  const painel = page.getByRole("complementary").last();
-  const textoOk = await painel.innerText();
 
-  const temLead = /Titular LGPD E2E/.test(textoOk);
-  const temAtividade = /Mudou de estágio|Anotação|Atendimento da IA/.test(textoOk);
+  await openConversation(page);
+
+
+  const panel = page.getByRole("complementary").last();
+  const textOk = await panel.innerText();
+
+  const hasLead = /Titular LGPD E2E/.test(textOk);
+  const hasActivity = /Mudou de estágio|Anotação|Atendimento da IA/.test(textOk);
   record(
     "2.8.a-dados",
-    temLead && temAtividade,
-    `lead ${temLead ? "visível" : "AUSENTE"} · atividade ${temAtividade ? "visível" : "AUSENTE"}`,
+    hasLead && hasActivity,
+    `lead ${hasLead ? "visível" : "AUSENTE"} · atividade ${hasActivity ? "visível" : "AUSENTE"}`,
   );
   record(
     "2.8.b-motivo",
-    /Movido de .+ para .+/.test(textoOk),
-    /Movido de .+ para .+/.test(textoOk)
+    /Movido de .+ para .+/.test(textOk),
+    /Movido de .+ para .+/.test(textOk)
       ? "o motivo humano aparece na 2ª superfície"
       : "o motivo humano NÃO aparece",
   );
-  const uuid = textoOk.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/i);
+  const uuid = textOk.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/i);
   record("2.8.c-uuid", !uuid, uuid ? `UUID visível: ${uuid[0]}` : "nenhum UUID visível");
   await shotPage(page, "wave-3-2.8-painel-ok.png");
 
-  await page.route(ROTA, (r) =>
+  await page.route(ROUTE, (r) =>
     r.fulfill({ status: 500, contentType: "application/json", body: '{"error":{"code":"boom"}}' }),
   );
-  await abrirConversa(page);
-  const textoFalha = await painel.innerText();
+  await openConversation(page);
+  const textFailure = await panel.innerText();
 
   const mente = /Sem leads\.|Sem atividade\.|Sem pedidos\.|Nenhuma demanda aberta\./.test(
-    textoFalha,
+    textFailure,
   );
-  const confessa = /Não consegui ler/i.test(textoFalha);
+  const confessa = /Não consegui ler/i.test(textFailure);
   record(
     "2.8.d-falha-confessa",
     confessa && !mente,
@@ -82,8 +82,8 @@ async function main(): Promise<void> {
   await shotPage(page, "wave-3-2.8-painel-falha.png");
 
   await browser.close();
-  const reprovados = resultados.filter((r) => !r.ok);
-  console.info(`\n=== ${resultados.length - reprovados.length}/${resultados.length} ===`);
+  const reprovados = results.filter((r) => !r.ok);
+  console.info(`\n=== ${results.length - reprovados.length}/${results.length} ===`);
   console.info(`prints em ${EVIDENCE}`);
   if (reprovados.length) process.exitCode = 1;
 }

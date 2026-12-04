@@ -3,28 +3,28 @@ import { NextRequest } from "next/server";
 
 import { esquecerRetrato, RECURSOS_DO_CRON } from "@/lib/cron/piso-ocioso";
 
-const estado = vi.hoisted(() => ({
-  /** A linha que o "banco" devolve à consulta do retrato. */
+const state = vi.hoisted(() => ({
+
   retrato: {} as Record<string, boolean>,
-  /** Quantas leituras do retrato o banco recebeu. */
+
   leituras: 0,
-  /** Quantas inscrições a varredura de silêncio cria nesta batida. */
+
   enrolled: 0,
-  /** Quantas vezes o motor de follow-up rodou. */
+
   ticks: 0,
 }));
 
-const clienteFalso = {
-  // `from()` vazio: o que as rotas leem de verdade está mockado abaixo.
+const customerFalse = {
+
   from: () => {
-    const passo: Record<string, unknown> = {};
+    const step: Record<string, unknown> = {};
     for (const verbo of ["select", "eq", "neq", "in", "is", "lt", "lte", "gt", "gte", "order", "limit", "update", "delete"]) {
-      passo[verbo] = () => passo;
+      step[verbo] = () => step;
     }
-    passo.maybeSingle = async () => ({ data: null, error: null });
-    passo.single = async () => ({ data: null, error: null });
-    passo.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve);
-    return passo;
+    step.maybeSingle = async () => ({ data: null, error: null });
+    step.single = async () => ({ data: null, error: null });
+    step.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve);
+    return step;
   },
   rpc: () => Promise.resolve({ data: 0, error: null }),
 };
@@ -32,19 +32,19 @@ const clienteFalso = {
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({
   getRequestPool: () => ({
     query: async () => {
-      estado.leituras += 1;
-      return { rows: [{ ...estado.retrato }], rowCount: 1 };
+      state.leituras += 1;
+      return { rows: [{ ...state.retrato }], rowCount: 1 };
     },
   }),
 }));
 
 vi.mock("@/lib/auth/cron-auth", () => ({ autorizaCron: () => true }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => clienteFalso }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse }));
 vi.mock("@/lib/followup/engine", () => ({
   createSupabaseAdminClient: () => ({}) as never,
   runFollowupTick: async () => {
-    estado.ticks += 1;
+    state.ticks += 1;
     return { claimed: 0, advanced: 0, scheduled: 0, failed: 0, dead: 0 };
   },
 }));
@@ -52,7 +52,7 @@ vi.mock("@/lib/followup/agent-followup-gate", () => ({ createSupabaseFollowupGat
 vi.mock("@/lib/followup/silence-sweep", () => ({
   createSupabaseSilenceSweepDb: () => ({}) as never,
   runSilenceSweep: async () => ({
-    enrolled: estado.enrolled,
+    enrolled: state.enrolled,
     pointers_gated_out: 0,
     skipped_existing: 0,
     skipped_cooldown: 0,
@@ -63,47 +63,47 @@ vi.mock("@/lib/followup/atendimento", () => ({ encerrarRoteirosVencidos: async (
 
 import { GET } from "@/app/api/v1/cron/followup-flow-worker/route";
 
-const batida = () =>
+const beat = () =>
   GET(new NextRequest("http://local/api/v1/cron/followup-flow-worker", { headers: { authorization: "Bearer t" } }));
 
 beforeEach(() => {
   esquecerRetrato();
-  estado.retrato = Object.fromEntries(RECURSOS_DO_CRON.map((r) => [r, false])) as Record<string, boolean>;
-  estado.leituras = 0;
-  estado.ticks = 0;
-  estado.enrolled = 0;
+  state.retrato = Object.fromEntries(RECURSOS_DO_CRON.map((r) => [r, false])) as Record<string, boolean>;
+  state.leituras = 0;
+  state.ticks = 0;
+  state.enrolled = 0;
 });
 
-describe("followup-flow-worker: o trabalho criado na própria batida é visto na seguinte (#3694)", () => {
-  it("varredura inscreveu → a batida seguinte RElÊ os recursos e o motor roda", async () => {
-    // Instalação parada: nada vencido, mas há um fluxo ativo esperando silêncio.
-    estado.retrato.followup = false;
-    estado.retrato.followup_silencio = true;
-    estado.enrolled = 1; // a varredura inscreve um contato nesta batida
+describe("followup-flow-worker: work created in the beat itself is seen in the following (#3694)", () => {
+  it("scan entered → the next beat RE-reads the resources and the engine runs", async () => {
 
-    await batida();
-    expect(estado.ticks).toBe(0); // nada vencido ainda: o gate fez o trabalho dele
+    state.retrato.followup = false;
+    state.retrato.followup_silencio = true;
+    state.enrolled = 1;
 
-    // O banco agora TEM inscrição vencida — a anterior acabou de criar.
-    estado.enrolled = 0;
-    estado.retrato.followup = true;
+    await beat();
+    expect(state.ticks).toBe(0);
 
-    // Segunda batida DENTRO da janela de 30 s (o cenário do e2e: POSTs em
-    // rajada). Só roda porque a primeira invalidou a leitura.
-    await batida();
 
-    expect(estado.leituras).toBe(2);
-    expect(estado.ticks).toBe(1);
+    state.enrolled = 0;
+    state.retrato.followup = true;
+
+
+
+    await beat();
+
+    expect(state.leituras).toBe(2);
+    expect(state.ticks).toBe(1);
   });
 
-  it("sem movimento, a batida seguinte é servida pelo cache — a economia da issue continua de pé", async () => {
-    estado.retrato.followup = false; // instalação parada
-    estado.retrato.followup_silencio = false;
+  it("without movement, the next beat is served from the cache — the issue economy still stands", async () => {
+    state.retrato.followup = false;
+    state.retrato.followup_silencio = false;
 
-    await batida();
-    await batida(); // 1 s depois, dentro da janela de 30 s
+    await beat();
+    await beat();
 
-    expect(estado.leituras).toBe(1); // uma ida ao banco para as duas batidas
-    expect(estado.ticks).toBe(0); // e nenhum tick — nada a fazer, como antes do #3694
+    expect(state.leituras).toBe(1);
+    expect(state.ticks).toBe(0);
   });
 });

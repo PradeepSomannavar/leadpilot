@@ -6,17 +6,17 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-const RAIZ = path.resolve(__dirname, "../..");
-const DOCKERFILE = path.join(RAIZ, "Dockerfile.worker");
+const ROOT = path.resolve(__dirname, "../..");
+const DOCKERFILE = path.join(ROOT, "Dockerfile.worker");
 
-/** O CMD na forma de exec (array JSON), como o Docker Runtime o executa. */
+
 function cmdDoWorker(): string[] {
-  const linha = readFileSync(DOCKERFILE, "utf8")
+  const row = readFileSync(DOCKERFILE, "utf8")
     .split("\n")
     .map((l) => l.trim())
     .find((l) => l.startsWith("CMD "));
-  if (!linha) throw new Error("Dockerfile.worker sem linha CMD");
-  return JSON.parse(linha.slice("CMD ".length)) as string[];
+  if (!row) throw new Error("Dockerfile.worker sem linha CMD");
+  return JSON.parse(row.slice("CMD ".length)) as string[];
 }
 
 const PROBE = `
@@ -33,74 +33,74 @@ process.stdout.write("pronto\\n");
 setInterval(() => undefined, 1000);
 `;
 
-let pasta: string | null = null;
+let folder: string | null = null;
 
 afterEach(() => {
-  if (pasta) rmSync(pasta, { recursive: true, force: true });
-  pasta = null;
+  if (folder) rmSync(folder, { recursive: true, force: true });
+  folder = null;
 });
 
-interface Ensaio {
+interface DryRun {
   code: number | null;
   signal: NodeJS.Signals | null;
   ms: number;
   recibo: boolean;
 }
 
-/** Sobe o launcher do CMD, espera o handshake e manda SIGTERM nele — como o `docker stop`. */
-async function sigtermComEnvioEmVoo(): Promise<Ensaio> {
+
+async function sigtermWithSendInVoo(): Promise<DryRun> {
   const cmd = cmdDoWorker();
-  const launcher = cmd.slice(0, -1); // tudo menos o entrypoint: é a camada que vira PID 1
-  pasta = mkdtempSync(path.join(os.tmpdir(), "probe-2823-"));
-  const probe = path.join(pasta, "envio-em-voo.ts");
-  const recibo = path.join(pasta, "recibo.json");
+  const launcher = cmd.slice(0, -1);
+  folder = mkdtempSync(path.join(os.tmpdir(), "probe-2823-"));
+  const probe = path.join(folder, "envio-em-voo.ts");
+  const receipt = path.join(folder, "recibo.json");
   writeFileSync(probe, PROBE);
 
-  const filho = spawn(launcher[0]!, [...launcher.slice(1), probe], {
-    cwd: RAIZ,
-    env: { ...process.env, PROBE_RECEIPT: recibo },
+  const child = spawn(launcher[0]!, [...launcher.slice(1), probe], {
+    cwd: ROOT,
+    env: { ...process.env, PROBE_RECEIPT: receipt },
     stdio: ["ignore", "pipe", "pipe"],
   });
-  filho.stderr?.resume(); // órfão do sabotagem cospe erro ao escrever recibo em pasta apagada
+  child.stderr?.resume();
 
   await new Promise<void>((resolve, reject) => {
     let buf = "";
-    filho.stdout?.on("data", (d: Buffer) => {
+    child.stdout?.on("data", (d: Buffer) => {
       buf += d.toString();
       if (buf.includes("pronto")) resolve();
     });
-    filho.once("error", reject);
-    filho.once("exit", () => reject(new Error(`o probe morreu antes do handshake: ${buf}`)));
+    child.once("error", reject);
+    child.once("exit", () => reject(new Error(`o probe morreu antes do handshake: ${buf}`)));
   });
 
-  return new Promise<Ensaio>((resolve) => {
+  return new Promise<DryRun>((resolve) => {
     const t0 = Date.now();
-    filho.once("exit", (code, signal) => {
-      resolve({ code, signal, ms: Date.now() - t0, recibo: existsSync(recibo) });
+    child.once("exit", (code, signal) => {
+      resolve({ code, signal, ms: Date.now() - t0, recibo: existsSync(receipt) });
     });
-    filho.kill("SIGTERM");
+    child.kill("SIGTERM");
   });
 }
 
-describe("o PID 1 do worker drena o envio em voo (#2823)", () => {
-  it("o CMD é node --import tsx — sem pnpm/execa entre o supervisor e o worker", () => {
+describe("worker PID 1 drains sending in flight (#2823)", () => {
+  it("CMD is node --import tsx — no pnpm/execa between supervisor and worker", () => {
     expect(cmdDoWorker()).toEqual(["node", "--import", "tsx", "workers/agent-worker/main.ts"]);
   });
 
   it(
-    "SIGTERM com envio em voo: o PID 1 termina a drenagem, sai 0 e o recibo está gravado",
+    "SIGTERM with in-flight sending: PID 1 finishes draining, 0 comes out and the receipt is saved",
     async () => {
-      const ensaio = await sigtermComEnvioEmVoo();
+      const dryRun = await sigtermWithSendInVoo();
       expect(
-        ensaio.code,
-        `o PID 1 saiu como ${ensaio.signal ?? ensaio.code} depois de ${ensaio.ms} ms`,
+        dryRun.code,
+        `o PID 1 saiu como ${dryRun.signal ?? dryRun.code} depois de ${dryRun.ms} ms`,
       ).toBe(0);
       expect(
-        ensaio.ms,
+        dryRun.ms,
         "o PID 1 morreu antes da drenagem terminar — o envio em voo perde o dono",
       ).toBeGreaterThanOrEqual(5_500);
       expect(
-        ensaio.recibo,
+        dryRun.recibo,
         "no instante em que o PID 1 sai, o recibo já tem de estar no disco",
       ).toBe(true);
     },

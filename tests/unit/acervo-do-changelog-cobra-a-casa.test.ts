@@ -13,43 +13,43 @@ import {
 } from "@/lib/release/cabe-na-tela";
 import type { Fragmento } from "@/lib/release/fragmento";
 
-const RAIZ = process.cwd();
-const RAW = fs.readFileSync(path.join(RAIZ, "CHANGELOG.md"), "utf8");
-const AGENT_SH = fs.readFileSync(path.join(RAIZ, "hostgator-setup-kit", "agent.sh"), "utf8");
-const CI = fs.readFileSync(path.join(RAIZ, ".github/workflows/ci.yml"), "utf8");
-const PKG = JSON.parse(fs.readFileSync(path.join(RAIZ, "package.json"), "utf8")) as {
+const ROOT = process.cwd();
+const RAW = fs.readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8");
+const AGENT_SH = fs.readFileSync(path.join(ROOT, "hostgator-setup-kit", "agent.sh"), "utf8");
+const CI = fs.readFileSync(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")) as {
   scripts: Record<string, string>;
 };
-const TETO = tetoDoAgente(AGENT_SH);
+const CEILING = tetoDoAgente(AGENT_SH);
 
-/** Um fragmento de tamanho controlado — `x` é ASCII, então 1 char = 1 byte. */
-function sintetico(bytesDeCorpo: number, atencao: string | null = null): Fragmento {
+
+function sintetico(bytesOfBody: number, attention: string | null = null): Fragmento {
   return {
     arquivo: "sintetico.md",
-    impacto: atencao === null ? "nada_mudou" : "exige_acao",
+    impacto: attention === null ? "nada_mudou" : "exige_acao",
     secao: "corrigido",
     titulo: "fragmento sintético",
-    corpo: "x".repeat(Math.max(1, bytesDeCorpo)),
-    atencao,
+    corpo: "x".repeat(Math.max(1, bytesOfBody)),
+    atencao: attention,
   };
 }
 
-function medirAcervo(bytesDeCorpo: number, atencao: string | null = null): Medida {
-  const candidata = candidataDoAcervo(RAW, [sintetico(bytesDeCorpo, atencao)]);
-  expect(candidata, "candidataDoAcervo devolveu null com fragmento na mão").not.toBeNull();
-  return medir(candidata!, AGENT_SH);
+function measureAcervo(bytesOfBody: number, attention: string | null = null): Medida {
+  const candidate = candidataDoAcervo(RAW, [sintetico(bytesOfBody, attention)]);
+  expect(candidate, "candidataDoAcervo devolveu null com fragmento na mão").not.toBeNull();
+  return medir(candidate!, AGENT_SH);
 }
 
-function corpoParaTerminarEm(alvo: number): number {
+function bodyToFinishIn(target: number): number {
   const base = 1000;
-  const fimBase = medirAcervo(base).fim;
-  return base + (alvo - fimBase);
+  const endBase = measureAcervo(base).fim;
+  return base + (target - endBase);
 }
 
-describe("a medição do acervo de .changes/ saiu do PR e continua viva", () => {
-  describe("1. a régua continua VIVA", () => {
-    it("controle positivo: acervo pequeno passa, sem aviso", () => {
-      const m = medirAcervo(corpoParaTerminarEm(TETO - 20_000));
+describe("the measurement of the .changes/ collection left PR and is still alive", () => {
+  describe("1. the ruler is still ALIVE", () => {
+    it("positive control: small collection passes, without warning", () => {
+      const m = measureAcervo(bodyToFinishIn(CEILING - 20_000));
       expect(m.cabe).toBe(true);
       expect(m.completa, "sem `completa` a segunda régua não está sendo exercida").toBe(true);
       const v = vereditoDoAcervo(m);
@@ -57,35 +57,35 @@ describe("a medição do acervo de .changes/ saiu do PR e continua viva", () => 
       expect(v.avisa, `folga ${m.folga} B contra seção de ${m.tamanhoDaSecao} B`).toBe(false);
     });
 
-    it("acervo que passa do teto REPROVA — é o defeito de 20/09 com o ator certo", () => {
-      const m = medirAcervo(corpoParaTerminarEm(TETO + 2_686));
+    it("collection that goes beyond the ceiling REPROVA — it's the defect of 20/09 with the right actor", () => {
+      const m = measureAcervo(bodyToFinishIn(CEILING + 2_686));
       expect(m.cabe, `fim ${m.fim} contra teto ${m.teto}`).toBe(false);
       expect(vereditoDoAcervo(m).reprova).toBe(true);
     });
 
-    it("a faixa cega também reprova: cabe em bytes e o histórico NÃO alcança a instalada", () => {
-      const m = medirAcervo(corpoParaTerminarEm(TETO));
+    it("the blind strip also fails: it fits in bytes and the history DOES NOT reach the installed", () => {
+      const m = measureAcervo(bodyToFinishIn(CEILING));
       expect(m.cabe, "controle: este caso só vale se a conta de bytes PASSAR").toBe(true);
       expect(m.completa, "a segunda régua morreu: só a conta de bytes sobrou").toBe(false);
       expect(vereditoDoAcervo(m).reprova).toBe(true);
     });
 
-    it("a terceira régua está ligada: o aviso de ação manual é medido, e sobrevive ao corte", () => {
-      const m = medirAcervo(2_000, "Rode `docker compose pull` antes de subir.");
+    it("the third ruler is on: the manual action warning is measured, and survives the cut", () => {
+      const m = measureAcervo(2_000, "Rode `docker compose pull` antes de subir.");
       expect(m.avisoSobrevive, "a régua do aviso não foi exercida: veio `null` com bloco presente").not.toBeNull();
       expect(m.avisoSobrevive).toBe(true);
     });
   });
 
-  describe("2. o aviso antecipado tem régua DERIVADA, nunca digitada", () => {
-    it("avisa quando outro ciclo do tamanho deste não caberia", () => {
-      const m = medirAcervo(corpoParaTerminarEm(TETO - 5_000));
+  describe("2. advance notice has a DERIVED ruler, never typed", () => {
+    it("warns you when another cycle the size of this one would not fit", () => {
+      const m = measureAcervo(bodyToFinishIn(CEILING - 5_000));
       expect(m.cabe).toBe(true);
       expect(m.tamanhoDaSecao).toBeGreaterThan(m.folga);
       expect(vereditoDoAcervo(m).avisa).toBe(true);
     });
 
-    it("a régua é o acervo, e só ele: nenhum número constante decide o aviso", () => {
+    it("the ruler is the collection, and only it: no constant number decides the warning", () => {
       const base: Medida = {
         nome: "sintética",
         conserto: "",
@@ -104,39 +104,39 @@ describe("a medição do acervo de .changes/ saiu do PR e continua viva", () => 
       ).toBe(false);
     });
 
-    it("quem já reprovou não recebe aviso — o vermelho não vira amarelo", () => {
-      const m = medirAcervo(corpoParaTerminarEm(TETO + 1_000));
+    it("Those who have already failed do not receive a warning — red does not turn into yellow", () => {
+      const m = measureAcervo(bodyToFinishIn(CEILING + 1_000));
       const v = vereditoDoAcervo(m);
       expect(v.reprova).toBe(true);
       expect(v.avisa).toBe(false);
     });
   });
 
-  describe("3. a régua continua LIGADA no CI, fora de pull_request", () => {
+  describe("3. the ruler remains ON in the CI, outside of pull_request", () => {
     const verify = (() => {
-      const inicio = CI.indexOf("\n  verify-parte:\n");
-      expect(inicio, "o job verify-parte sumiu do ci.yml").toBeGreaterThan(-1);
-      const resto = CI.slice(inicio + 1);
-      const fim = resto.slice(1).search(/\n {2}[a-zA-Z0-9_-]+:\n/);
-      return fim < 0 ? resto : resto.slice(0, fim + 1);
+      const start = CI.indexOf("\n  verify-parte:\n");
+      expect(start, "o job verify-parte sumiu do ci.yml").toBeGreaterThan(-1);
+      const rest = CI.slice(start + 1);
+      const end = rest.slice(1).search(/\n {2}[a-zA-Z0-9_-]+:\n/);
+      return end < 0 ? rest : rest.slice(0, end + 1);
     })();
 
-    it("controle positivo: o recorte pegou o job que roda a suíte", () => {
+    it("positive control: the cut got the job that runs the suite", () => {
       expect(verify).toContain("pnpm test:unit");
       expect(verify.length).toBeGreaterThan(500);
     });
 
-    it("o alias existe no package.json e aponta para o script", () => {
-      // O elo que uma sonda por nome de ARQUIVO não atravessa: é ele que liga o
-      // nome usado no workflow ao arquivo de verdade.
+    it("the alias exists in package.json and points to the script", () => {
+
+
       expect(PKG.scripts["release:acervo-cabe"]).toMatch(/scripts\/acervo-cabe-na-tela\.ts/);
     });
 
-    it("o script existe em disco", () => {
-      expect(fs.existsSync(path.join(RAIZ, "scripts/acervo-cabe-na-tela.ts"))).toBe(true);
+    it("the script exists on disk", () => {
+      expect(fs.existsSync(path.join(ROOT, "scripts/acervo-cabe-na-tela.ts"))).toBe(true);
     });
 
-    it("o verify invoca a guarda por QUALQUER um dos dois nomes", () => {
+    it("verify invokes the guard by ANY of the two names", () => {
       const invoca =
         /pnpm release:acervo-cabe/.test(verify) || /tsx scripts\/acervo-cabe-na-tela\.ts/.test(verify);
       expect(
@@ -145,43 +145,43 @@ describe("a medição do acervo de .changes/ saiu do PR e continua viva", () => 
       ).toBe(true);
     });
 
-    it("e a invoca FORA de pull_request — é lá que quem vê o vermelho pode cortar release", () => {
+    it("and invokes it OUTSIDE pull_request — that's where anyone who sees red can cut release", () => {
       const i = verify.search(/- name: O acervo de \.changes\/ cabe na tela da VPS\?/);
       expect(i, "o passo do acervo sumiu ou foi renomeado").toBeGreaterThan(-1);
-      const passo = verify.slice(i, i + 400);
+      const step = verify.slice(i, i + 400);
       expect(
-        passo.match(/^\s+if: (.*)$/m)?.[1],
+        step.match(/^\s+if: (.*)$/m)?.[1],
         "em pull_request o autor não pode pagar esta dívida; fora dele, quem a vê corta release",
       ).toBe("matrix.parte == 1 && github.event_name != 'pull_request'");
     });
   });
 
-  describe("4. a régua continua FORA do caminho do PR", () => {
-    it("nenhuma candidata do PR é a do acervo", () => {
-      const nomes = candidatasDoPr(RAW).map((c) => c.nome);
-      expect(nomes.length, "controle: o caminho do PR ficou sem candidata nenhuma").toBeGreaterThan(0);
-      for (const nome of nomes) {
-        expect(nome, `a candidata do acervo voltou ao caminho do PR: ${nome}`).not.toMatch(/\.changes/);
+  describe("4. the ruler remains OUT of the PR path", () => {
+    it("no candidate from PR is the one from the archive", () => {
+      const names = candidatasDoPr(RAW).map((c) => c.nome);
+      expect(names.length, "controle: o caminho do PR ficou sem candidata nenhuma").toBeGreaterThan(0);
+      for (const name of names) {
+        expect(name, `a candidata do acervo voltou ao caminho do PR: ${name}`).not.toMatch(/\.changes/);
       }
     });
 
-    it("o teste que roda em pull_request não importa a candidata do acervo", () => {
-      // A regressão natural é alguém "completar" o teste do PR somando a
-      // terceira candidata de volta. Ela tem de entrar por aqui, não por lá.
-      const doPr = fs.readFileSync(path.join(RAIZ, "tests/unit/changelog-cabe-na-tela-da-vps.test.ts"), "utf8");
+    it("the test that runs in pull_request does not matter the candidate in the collection", () => {
+
+
+      const ofPr = fs.readFileSync(path.join(ROOT, "tests/unit/changelog-cabe-na-tela-da-vps.test.ts"), "utf8");
       expect(
-        doPr,
+        ofPr,
         "o teste do PR voltou a medir o acervo — é o vermelho que o autor não pode consertar",
       ).not.toMatch(/candidataDoAcervo/);
     });
   });
 
-  describe("5. a mensagem do vermelho é da casa, não do contribuinte", () => {
-    const SCRIPT = fs.readFileSync(path.join(RAIZ, "scripts/acervo-cabe-na-tela.ts"), "utf8");
-    const REGUA = fs.readFileSync(path.join(RAIZ, "lib/release/cabe-na-tela.ts"), "utf8");
+  describe("5. the message in red is from the house, not from the taxpayer", () => {
+    const SCRIPT = fs.readFileSync(path.join(ROOT, "scripts/acervo-cabe-na-tela.ts"), "utf8");
+    const RULE = fs.readFileSync(path.join(ROOT, "lib/release/cabe-na-tela.ts"), "utf8");
     const ACUSACAO = /enxug(?:ue|ar) o corpo d[oa]s fragmentos/i;
 
-    it("o conserto do acervo nomeia o dono da dívida — a casa, nunca o PR", () => {
+    it("the repair of the collection names the owner of the debt — the house, never the PR", () => {
       const c = candidataDoAcervo(RAW, [sintetico(1500)]);
       expect(c, "candidataDoAcervo devolveu null com fragmento na mão").not.toBeNull();
       expect(
@@ -191,7 +191,7 @@ describe("a medição do acervo de .changes/ saiu do PR e continua viva", () => 
       expect(c!.conserto, "o conserto do acervo voltou a culpar o autor do PR").not.toMatch(ACUSACAO);
     });
 
-    it("nenhuma mensagem que o AUTOR DO PR vê aponta para .changes/", () => {
+    it("no message the PR AUTHOR sees points to .changes/", () => {
       const candidatas = candidatasDoPr(RAW);
       expect(candidatas.length, "controle: o caminho do PR ficou sem candidata").toBeGreaterThan(0);
       for (const c of candidatas) {
@@ -203,14 +203,14 @@ describe("a medição do acervo de .changes/ saiu do PR e continua viva", () => 
       }
     });
 
-    it("a frase que acusa não existe em nenhum arquivo que produz a mensagem", () => {
-      expect(REGUA, "a régua compartilhada voltou a carregar a acusação").not.toMatch(ACUSACAO);
+    it("the phrase that accuses does not exist in any file that produces the message", () => {
+      expect(RULE, "a régua compartilhada voltou a carregar a acusação").not.toMatch(ACUSACAO);
       expect(SCRIPT, "o CLI do acervo voltou a carregar a acusação").not.toMatch(ACUSACAO);
     });
 
-    it("e o CLI diz QUEM paga — a frase que substitui a acusação está lá", () => {
-      // Proibir sem substituir viraria silêncio: quem lê o vermelho precisaria
-      // adivinhar o conserto. O par abaixo é o que o issue #558 pediu no lugar.
+    it("and the CLI says WHO pays — the phrase that replaces the accusation is there", () => {
+
+
       expect(SCRIPT, "o CLI perdeu a frase que separa a dívida da casa da do PR").toMatch(
         /dívida da casa, não de um PR/,
       );

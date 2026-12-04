@@ -184,10 +184,10 @@ export const crmManageTags: McpToolDefinition<typeof tagsInputShape> = {
     const table = TAG_TARGET_TABLE[input.target_kind];
 
     // O contato do negócio entra na origem do atendimento do evento "ganhou tag".
-    const colunas: string = input.target_kind === "lead" ? "id, tags, contact_id" : "id, tags";
+    const columns: string = input.target_kind === "lead" ? "id, tags, contact_id" : "id, tags";
     const { data, error: fetchErr } = await ctx.supabase
       .from(table)
-      .select(colunas)
+      .select(columns)
       .eq("id", input.target_id)
       .eq("organization_id", ctx.organizationId)
       .maybeSingle();
@@ -204,15 +204,15 @@ export const crmManageTags: McpToolDefinition<typeof tagsInputShape> = {
 
     // Só as tags que o alvo NÃO tinha: pôr de novo a que já estava não é "ganhar".
     const addedTags = nextTags.filter((t) => !current.includes(t));
-    const eventoDeTag = input.target_kind === "conversation" ? null : TAG_ADDED_EVENT[input.target_kind];
-    const contatoDoAlvo =
+    const eventOfTag = input.target_kind === "conversation" ? null : TAG_ADDED_EVENT[input.target_kind];
+    const contactOfTarget =
       input.target_kind === "contact"
         ? input.target_id
         : (row.contact_id ?? null);
     // Observada ANTES da escrita, como a tela faz: é o atendimento em que a tag entrou.
     const tagServiceOrigin =
-      eventoDeTag && addedTags.length > 0
-        ? await observeServiceOrigin(ctx.supabase, ctx.organizationId, contatoDoAlvo)
+      eventOfTag && addedTags.length > 0
+        ? await observeServiceOrigin(ctx.supabase, ctx.organizationId, contactOfTarget)
         : null;
 
     const { error: updateErr } = await ctx.supabase
@@ -234,12 +234,12 @@ export const crmManageTags: McpToolDefinition<typeof tagsInputShape> = {
       metadata: { ...a.metadataActor, tags: nextTags, via: "mcp" },
     });
 
-    if (eventoDeTag && addedTags.length > 0) {
+    if (eventOfTag && addedTags.length > 0) {
       // Mesmo envelope da tela. A tag já está gravada: falha ao emitir vira log,
       // nunca desfaz a escrita nem derruba a ferramenta.
       const { error: emitErr } = await ctx.supabase.rpc("emit_event", {
-        p_event_type: eventoDeTag.eventType,
-        p_entity_kind: eventoDeTag.entityKind,
+        p_event_type: eventOfTag.eventType,
+        p_entity_kind: eventOfTag.entityKind,
         p_entity_id: input.target_id,
         p_payload: { added_tags: addedTags, tags: nextTags, service_origin: tagServiceOrigin },
         p_metadata: { request_id: ctx.requestId, ...a.metadataActor, via: "mcp" },
@@ -248,7 +248,7 @@ export const crmManageTags: McpToolDefinition<typeof tagsInputShape> = {
       if (emitErr) {
         logger.error("[crm_manage_tags] emit_event falhou", {
           organization_id: ctx.organizationId,
-          event_type: eventoDeTag.eventType,
+          event_type: eventOfTag.eventType,
           error: emitErr.message,
         });
       }
@@ -278,7 +278,7 @@ const setSectorInputShape = {
  * O motivo da recusa vira CÓDIGO na borda da ferramenta: o modelo lê o código e
  * o runtime o registra.
  */
-const RECUSA_DO_SETOR_MCP: Record<RecusaDoSetor, string> = {
+const REFUSAL_OF_SECTOR_MCP: Record<RecusaDoSetor, string> = {
   conversa_nao_encontrada: "conversation_not_found",
   setor_inexistente: "sector_not_found",
   conversa_encerrada: "conversation_closed",
@@ -298,7 +298,7 @@ export const crmSetConversationSector: McpToolDefinition<typeof setSectorInputSh
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
     const a = actorAudit(ctx);
-    const resultado = await definirSetorDaConversa({
+    const result = await definirSetorDaConversa({
       // Service role: a IA não tem sessão. As três cercas viraram explícitas na
       // régua compartilhada (organização da fonte confiável, conversa conferida …
       db: ctx.supabase,
@@ -315,14 +315,14 @@ export const crmSetConversationSector: McpToolDefinition<typeof setSectorInputSh
       },
       requestId: ctx.requestId,
     });
-    if (!resultado.ok) throw new Error(RECUSA_DO_SETOR_MCP[resultado.motivo]);
+    if (!result.ok) throw new Error(REFUSAL_OF_SECTOR_MCP[result.motivo]);
 
     return {
       conversation_id: input.conversation_id,
-      sector_id: resultado.para,
-      previous_sector_id: resultado.de,
-      changed: resultado.mudou,
-      requeued: resultado.redistribuiu,
+      sector_id: result.para,
+      previous_sector_id: result.de,
+      changed: result.mudou,
+      requeued: result.redistribuiu,
     };
   },
 };

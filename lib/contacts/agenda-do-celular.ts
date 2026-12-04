@@ -1,4 +1,3 @@
-/** lib/contacts/agenda-do-celular.ts — o "Sincronizar agenda do celular" (#2736). */
 import { audit as auditReal } from "@/lib/audit";
 import type { ContatoDoAparelho } from "@/lib/channels";
 import { contatosDonosDosExtras } from "@/lib/channels/contato-por-telefone";
@@ -11,173 +10,113 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-/** O que o transporte traz por chamada — o mesmo `limit` que a doc do aparelho usa de fábrica. */
 export const TAMANHO_DA_PAGINA = 100;
 
-/** Teto de contatos LIDOS do aparelho por sincronização (10 páginas). */
 export const TETO_DE_LEITURA = 1000;
 
-/**
- * Teto de contatos CRIADOS por sincronização — a mesma régua de 500 linhas do
- * import de planilha (`CSV_MAX_DATA_ROWS`).
- */
 export const TETO_DE_IMPORTACOES = 500;
 
-/** Telefones por consulta de pré-leitura. */
-const TELEFONES_POR_CONSULTA = 100;
+const PHONES_BY_QUERY = 100;
 
 export interface ResumoDaAgenda {
-  /** Contatos lidos na agenda do aparelho (todas as páginas). */
   lidos: number;
-  /** Criados no CRM nesta sincronização. */
   importados: number;
-  /** Já estavam no CRM pelo mesmo telefone — nada foi reescrito nem duplicado. */
   ja_existentes: number;
-  /** Fora da régua (não salvo na agenda, número do operador, grupo, sem WhatsApp ou sem número utilizável), repetido na própria agenda, ou titular apagado a pedido (LGPD — ver `titularesApagados`). */
   ignorados: number;
-  /** Falhas de gravação — cada uma logada, e as demais seguem. */
   erros: number;
-  /** Bateu num teto (leitura ou importação) — clicar de novo continua. */
   truncado: boolean;
-  /**
-   * A LINHA da agenda do aparelho por onde o próximo clique começa, ou `null`
-   * quando não há mais nada a ler.
-   */
   proximo_offset: number | null;
 }
 
-/** O que a agenda devolveu e passou na régua — pronto para a RPC do webhook. */
-interface Candidato {
-  /** `<número>@c.us` — o mesmo chatId que o webhook passa como auditoria. */
+interface Candidate {
   chatId: string;
-  /** E.164 com `+`. A RPC canônica (nono dígito) faz o resto. */
   telefone: string;
-  /** O apelido do PERFIL (`pushname`) — o mesmo dado que o webhook passa à RPC. */
   notify: string | null;
-  /**
-   * O nome que a equipe SALVOU no celular. Vai para `address_book_name`, o
-   * campo que só a equipe vê — nunca para `name`/`display_name`, que o …
-   */
   agenda: string | null;
-  /**
-   * A linha da agenda do aparelho de onde este candidato veio. É o cursor: se a
-   * importação parar ANTES dele, o próximo clique recomeça exatamente aqui.
-   */
   linha: number;
 }
 
 export interface AgendaDeps {
-  /** Uma página crua do transporte. Pode lançar (rede/teto/HTTP) — ver `listarAgendaDoAparelho`. */
-  listarPagina(session: string, pagina: { limit: number; offset: number }): Promise<ContatoDoAparelho[]>;
-  /** Telefones da organização que já batem com estas variantes. */
-  telefonesExistentes(organizationId: string, variantes: string[]): Promise<Set<string>>;
-  /** O upsert ATÔMICO do webhook (`fn_upsert_wa_contact`). Devolve o id do contato. */
+  listarPagina(session: string, page: { limit: number; offset: number }): Promise<ContatoDoAparelho[]>;
+  telefonesExistentes(organizationId: string, variants: string[]): Promise<Set<string>>;
   upsertContato(e: { organizationId: string; telefone: string; chatId: string; notify: string | null }): Promise<string | null>;
-  /**
-   * "Este número foi apagado a pedido?" — a MESMA pergunta que a porta da
-   * coexistência faz antes de escrever, em LOTE (o helper …
-   */
-  titularesApagados(organizationId: string, telefones: string[]): Promise<RespostaDoLote>;
-  /** `contact.created` para o contato que NASCEU agora — o mesmo evento do import de planilha. */
+  titularesApagados(organizationId: string, phones: string[]): Promise<RespostaDoLote>;
   emitirContatoCriado(e: { organizationId: string; contactId: string; requestId: string }): Promise<void>;
-  /**
-   * Carimba `source = 'whatsapp_agenda'` nos contatos que NASCERAM nesta
-   * sincronização.
-   */
   marcarOrigem(organizationId: string, contactIds: string[]): Promise<void>;
-  /** Grava o nome da agenda em `address_book_name` do contato que NASCEU agora. */
-  gravarNomeDaAgenda(organizationId: string, contactId: string, nome: string): Promise<void>;
-  /** A trilha do gesto — o MESMO `audit()` que o resto do sistema escreve. */
+  gravarNomeDaAgenda(organizationId: string, contactId: string, nameLocal: string): Promise<void>;
   audit: (entry: Parameters<typeof auditReal>[0]) => Promise<void>;
 }
 
-/** Grupos, newsletters e difusão não são pessoa — o mesmo corte do inbound. */
-const SUFIXOS_DE_PESSOA = ["@c.us", "@s.whatsapp.net"];
+const SUFFIXES_OF_PERSON = ["@c.us", "@s.whatsapp.net"];
 
-/** O contato do aparelho ESTÁ salvo na agenda dele? */
-function salvoNaAgenda(c: ContatoDoAparelho): boolean {
+function savedInCalendar(c: ContatoDoAparelho): boolean {
   if (c.isMyContact === true) return true;
   if (c.isMyContact === false) return false;
   return (c.name ?? "").trim() !== "";
 }
 
-/** O contato do aparelho É uma pessoa SALVA na agenda, com número utilizável? */
 export function candidatoDaAgenda(c: ContatoDoAparelho): { telefone: string } | { ignorado: string } {
-  if (!salvoNaAgenda(c)) return { ignorado: "nao_salvo_na_agenda" };
+  if (!savedInCalendar(c)) return { ignorado: "nao_salvo_na_agenda" };
   if (c.isMe === true) return { ignorado: "numero_do_operador" };
   if (c.isWAContact === false) return { ignorado: "sem_whatsapp" };
-  if (SUFIXOS_DE_PESSOA.every((s) => !c.id.endsWith(s))) return { ignorado: "nao_e_pessoa" };
-  // Teto antes de qualquer varredura: o id vem de FORA (resposta do canal),
-  // mesma disciplina de `telefoneDoJid` no ingest.
-  const semSufixo = c.id.length > 128 ? "" : c.id.slice(0, c.id.indexOf("@"));
-  let digitos = "";
-  for (const ch of semSufixo) if (ch >= "0" && ch <= "9") digitos += ch;
-  // Faixa E.164: 8 a 15 dígitos — fora disso não é número discável.
-  if (digitos.length < 8 || digitos.length > 15) return { ignorado: "sem_numero_utilizavel" };
-  return { telefone: `+${digitos}` };
+  if (SUFFIXES_OF_PERSON.every((s) => !c.id.endsWith(s))) return { ignorado: "nao_e_pessoa" };
+  const withoutSuffix = c.id.length > 128 ? "" : c.id.slice(0, c.id.indexOf("@"));
+  let digits = "";
+  for (const ch of withoutSuffix) if (ch >= "0" && ch <= "9") digits += ch;
+  if (digits.length < 8 || digits.length > 15) return { ignorado: "sem_numero_utilizavel" };
+  return { telefone: `+${digits}` };
 }
 
-/**
- * Lê a agenda página a página, A PARTIR de `inicio`, e devolve os candidatos +
- * o resumo da leitura + o cursor do próximo clique.
- */
-async function lerAgenda(
+async function readCalendar(
   deps: AgendaDeps,
   session: string,
-  inicio: number,
-): Promise<{ candidatos: Candidato[]; lidos: number; truncado: boolean; proximoOffset: number | null }> {
-  const candidatos: Candidato[] = [];
-  const vistos = new Set<string>();
-  let lidos = 0;
-  let offset = inicio;
+  start: number,
+): Promise<{ candidatos: Candidate[]; lidos: number; truncado: boolean; proximoOffset: number | null }> {
+  const candidates: Candidate[] = [];
+  const seenItems = new Set<string>();
+  let readItems = 0;
+  let offset = start;
   for (;;) {
-    const pagina = await deps.listarPagina(session, { limit: TAMANHO_DA_PAGINA, offset });
-    lidos += pagina.length;
-    for (const [i, c] of pagina.entries()) {
+    const pageLocal = await deps.listarPagina(session, { limit: TAMANHO_DA_PAGINA, offset });
+    readItems += pageLocal.length;
+    for (const [i, c] of pageLocal.entries()) {
       const r = candidatoDaAgenda(c);
       if ("ignorado" in r) continue;
-      const telefone = r.telefone;
-      const variantes = phoneLookupVariants(telefone);
-      // O MESMO número duas vezes na agenda (com e sem nono dígito) é UM
-      // contato — a segunda entrada não cria nada nem conta como importada.
-      if (variantes.some((v) => vistos.has(v))) continue;
-      for (const v of variantes) vistos.add(v);
-      candidatos.push({
+      const phone = r.telefone;
+      const variantsLocal = phoneLookupVariants(phone);
+      if (variantsLocal.some((v) => seenItems.has(v))) continue;
+      for (const v of variantsLocal) seenItems.add(v);
+      candidates.push({
         chatId: c.id,
-        telefone,
+        telefone: phone,
         notify: c.pushname ?? null,
         agenda: nomeGravavel(c.name),
-        // A linha ABSOLUTA da agenda — é ela que o próximo clique passa como
-        // offset, e não a posição do candidato na lista desta passada (as …
         linha: offset + i,
       });
     }
-    // Página curta = o aparelho não tem mais. Não há próximo clique.
-    if (pagina.length < TAMANHO_DA_PAGINA) {
-      return { candidatos, lidos, truncado: false, proximoOffset: null };
+    if (pageLocal.length < TAMANHO_DA_PAGINA) {
+      return { candidatos: candidates, lidos: readItems, truncado: false, proximoOffset: null };
     }
     offset += TAMANHO_DA_PAGINA;
-    // Teto de leitura: tem mais, e a próxima passada começa AQUI (não no zero).
-    if (lidos >= TETO_DE_LEITURA) {
-      return { candidatos, lidos, truncado: true, proximoOffset: offset };
+    if (readItems >= TETO_DE_LEITURA) {
+      return { candidatos: candidates, lidos: readItems, truncado: true, proximoOffset: offset };
     }
   }
 }
 
-/** Os telefones que JÁ são contato da org, em consultas de tamanho honesto. */
-async function telefonesExistentesEmBlocos(
+async function phonesExistingInBlocks(
   deps: AgendaDeps,
   organizationId: string,
-  candidatos: Candidato[],
+  candidatesLocal: Candidate[],
 ): Promise<Set<string>> {
-  const achados = new Set<string>();
-  for (let i = 0; i < candidatos.length; i += TELEFONES_POR_CONSULTA) {
-    const bloco = candidatos.slice(i, i + TELEFONES_POR_CONSULTA);
-    const variantes = [...new Set(bloco.flatMap((c) => phoneLookupVariants(c.telefone)))];
-    const doBanco = await deps.telefonesExistentes(organizationId, variantes);
-    for (const v of doBanco) achados.add(v);
+  const matches = new Set<string>();
+  for (let i = 0; i < candidatesLocal.length; i += PHONES_BY_QUERY) {
+    const block = candidatesLocal.slice(i, i + PHONES_BY_QUERY);
+    const variantsLocal2 = [...new Set(block.flatMap((c) => phoneLookupVariants(c.telefone)))];
+    const ofDatabase = await deps.telefonesExistentes(organizationId, variantsLocal2);
+    for (const v of ofDatabase) matches.add(v);
   }
-  return achados;
+  return matches;
 }
 
 export async function sincronizarAgendaDoCelular(
@@ -187,11 +126,10 @@ export async function sincronizarAgendaDoCelular(
     session: string;
     actorUserId: string;
     requestId: string;
-    /** De onde ESTE clique começa na agenda — o `proximo_offset` do anterior. */
     offset?: number;
   },
 ): Promise<ResumoDaAgenda> {
-  const resumo: ResumoDaAgenda = {
+  const summary: ResumoDaAgenda = {
     lidos: 0,
     importados: 0,
     ja_existentes: 0,
@@ -201,79 +139,63 @@ export async function sincronizarAgendaDoCelular(
     proximo_offset: null,
   };
 
-  // Offset vem de fora (body da rota): nem negativo, nem fracionário, nem NaN.
-  const inicio = Math.max(0, Math.trunc(e.offset ?? 0));
-  const leitura = await lerAgenda(deps, e.session, inicio);
-  resumo.lidos = leitura.lidos;
-  resumo.truncado = leitura.truncado;
-  resumo.proximo_offset = leitura.proximoOffset;
-  // O que a leitura DESCARTOU (não salvo na agenda, grupo, sem WhatsApp…) —
-  // contado aqui, porque o resumo sem este número parece "o aparelho só tinha …
-  resumo.ignorados = leitura.lidos - leitura.candidatos.length;
+  const startLocal = Math.max(0, Math.trunc(e.offset ?? 0));
+  const read = await readCalendar(deps, e.session, startLocal);
+  summary.lidos = read.lidos;
+  summary.truncado = read.truncado;
+  summary.proximo_offset = read.proximoOffset;
+  summary.ignorados = read.lidos - read.candidatos.length;
 
-  const existentes = await telefonesExistentesEmBlocos(deps, e.organizationId, leitura.candidatos);
+  const existing = await phonesExistingInBlocks(deps, e.organizationId, read.candidatos);
 
-  // A MESMA pergunta da porta da coexistência (`ingestMetaAppContactSync`), pelo
-  // MESMO helper — aqui em LOTE, porque a agenda entrega até 1.000 números de …
-  const apagados = await deps.titularesApagados(
+  const deletedItems = await deps.titularesApagados(
     e.organizationId,
-    leitura.candidatos.map((c) => c.telefone),
+    read.candidatos.map((c) => c.telefone),
   );
-  if (apagados.erro) {
-    // Falha FECHADA: sem a resposta, nenhum contato do lote é criado — a mesma
-    // régua do histórico e da coexistência.
+  if (deletedItems.erro) {
     logger.error("contacts.sync-agenda: a pergunta do titular apagado não foi respondida — nada foi criado", {
       organization_id: e.organizationId,
       request_id: e.requestId,
-      detail: apagados.erro.slice(0, 160),
+      detail: deletedItems.erro.slice(0, 160),
     });
-    throw new Error(`titular_apagado: ${apagados.erro}`);
+    throw new Error(`titular_apagado: ${deletedItems.erro}`);
   }
 
-  const criados: string[] = [];
+  const createdItems: string[] = [];
 
-  for (const candidato of leitura.candidatos) {
-    if (resumo.importados >= TETO_DE_IMPORTACOES) {
-      resumo.truncado = true;
-      // Retoma NA LINHA deste candidato: ele NÃO foi gravado, e o fim da
-      // leitura (que pode estar bem à frente) o pularia para sempre.
-      resumo.proximo_offset = candidato.linha;
+  for (const candidate of read.candidatos) {
+    if (summary.importados >= TETO_DE_IMPORTACOES) {
+      summary.truncado = true;
+      summary.proximo_offset = candidate.linha;
       break;
     }
-    // Titular que pediu anonimização não volta: a resposta veio canônica, e a
-    // comparação é na mesma forma canônica do número do aparelho.
-    if (apagados.apagados.has(canonicalPhoneBR(candidato.telefone))) {
-      resumo.ignorados += 1;
+    if (deletedItems.apagados.has(canonicalPhoneBR(candidate.telefone))) {
+      summary.ignorados += 1;
       continue;
     }
-    const variantes = phoneLookupVariants(candidato.telefone);
-    // No CRM (pela pré-leitura) ou recém-criado neste mesmo lote: não toca.
-    if (variantes.some((v) => existentes.has(v))) {
-      resumo.ja_existentes += 1;
+    const variantsLocal3 = phoneLookupVariants(candidate.telefone);
+    if (variantsLocal3.some((v) => existing.has(v))) {
+      summary.ja_existentes += 1;
       continue;
     }
     try {
       const id = await deps.upsertContato({
         organizationId: e.organizationId,
-        telefone: candidato.telefone,
-        chatId: candidato.chatId,
-        notify: candidato.notify,
+        telefone: candidate.telefone,
+        chatId: candidate.chatId,
+        notify: candidate.notify,
       });
       if (!id) {
-        resumo.erros += 1;
+        summary.erros += 1;
         continue;
       }
-      resumo.importados += 1;
-      criados.push(id);
-      // Reserva as variantes ANTES do evento: a próxima entrada de mesmo número
-      // neste lote cai em "já existente" em vez de pagar a RPC de novo.
-      for (const v of variantes) existentes.add(v);
-      if (candidato.agenda) {
+      summary.importados += 1;
+      createdItems.push(id);
+      for (const v of variantsLocal3) existing.add(v);
+      if (candidate.agenda) {
         try {
-          await deps.gravarNomeDaAgenda(e.organizationId, id, candidato.agenda);
+          await deps.gravarNomeDaAgenda(e.organizationId, id, candidate.agenda);
         } catch (err) {
-          // O contato já existe e não se desfaz; o cron de nomes da agenda
-          // (`contact-names`) pergunta de novo a quem ficou sem.
           logger.warn("contacts.sync-agenda: contato criado sem o nome da agenda", {
             organization_id: e.organizationId,
             request_id: e.requestId,
@@ -284,8 +206,6 @@ export async function sincronizarAgendaDoCelular(
       try {
         await deps.emitirContatoCriado({ organizationId: e.organizationId, contactId: id, requestId: e.requestId });
       } catch (err) {
-        // Mesma régua do import de planilha: o evento é para quem consome
-        // `contact.created`; a criação JÁ aconteceu e não pode desfazer-se.
         logger.warn("contacts.sync-agenda: contato criado sem evento contact.created", {
           organization_id: e.organizationId,
           request_id: e.requestId,
@@ -293,9 +213,7 @@ export async function sincronizarAgendaDoCelular(
         });
       }
     } catch (err) {
-      // Falha de um contato não pode matar o lote — a planilha de 400 nomes não
-      // morre pelo telefone malformado da linha 7, e esta lista não morre …
-      resumo.erros += 1;
+      summary.erros += 1;
       logger.warn("contacts.sync-agenda: contato não gravado (o lote seguiu)", {
         organization_id: e.organizationId,
         request_id: e.requestId,
@@ -304,11 +222,10 @@ export async function sincronizarAgendaDoCelular(
     }
   }
 
-  for (let i = 0; i < criados.length; i += TELEFONES_POR_CONSULTA) {
+  for (let i = 0; i < createdItems.length; i += PHONES_BY_QUERY) {
     try {
-      await deps.marcarOrigem(e.organizationId, criados.slice(i, i + TELEFONES_POR_CONSULTA));
+      await deps.marcarOrigem(e.organizationId, createdItems.slice(i, i + PHONES_BY_QUERY));
     } catch (err) {
-      // O contato já existe e não se desfaz; o que falta é só o carimbo.
       logger.warn("contacts.sync-agenda: contatos criados sem a origem da agenda", {
         organization_id: e.organizationId,
         request_id: e.requestId,
@@ -324,48 +241,42 @@ export async function sincronizarAgendaDoCelular(
     resourceType: "contact",
     resourceId: null,
     requestId: e.requestId,
-    metadata: { ...resumo },
+    metadata: { ...summary },
   });
 
-  return resumo;
+  return summary;
 }
 
-/** Quem LÊ a agenda chega de fora, já resolvido na fronteira de canal: */
 export function criarDepsDeAgenda(
   admin: Admin,
-  listarPagina: AgendaDeps["listarPagina"],
+  listPage: AgendaDeps["listarPagina"],
 ): AgendaDeps {
   return {
-    listarPagina,
-    telefonesExistentes: async (organizationId, variantes) => {
+    listarPagina: listPage,
+    telefonesExistentes: async (organizationId, variantsLocal4) => {
       const { data, error } = await admin
         .from("contacts")
         .select("phone_number")
         .eq("organization_id", organizationId)
         .not("phone_number", "is", null)
-        // Mesma régua do `on conflict`/select da RPC e do índice parcial
-        // `uniq_contacts_org_phone`: contato mesclado não é reencontro — ele já
-        // aponta para o vencedor da fusão.
         .is("is_merged_into", null)
-        .in("phone_number", variantes);
+        .in("phone_number", variantsLocal4);
       if (error) throw new Error(error.message);
-      const achados = new Set<string>();
+      const matchesLocal = new Set<string>();
       for (const r of data ?? []) {
-        for (const v of phoneLookupVariants((r as { phone_number: string }).phone_number)) achados.add(v);
+        for (const v of phoneLookupVariants((r as { phone_number: string }).phone_number)) matchesLocal.add(v);
       }
-      // Número que é EXTRA de uma ficha viva também já é contato da org: sem isto a
-      // agenda criava uma ficha nova por cima dele (o banco recusaria com 23505).
-      const extras = await contatosDonosDosExtras(admin, organizationId, variantes);
-      for (const numero of extras.keys()) {
-        for (const v of phoneLookupVariants(numero)) achados.add(v);
+      const extras = await contatosDonosDosExtras(admin, organizationId, variantsLocal4);
+      for (const number of extras.keys()) {
+        for (const v of phoneLookupVariants(number)) matchesLocal.add(v);
       }
-      return achados;
+      return matchesLocal;
     },
-    upsertContato: async ({ organizationId, telefone, chatId, notify }) => {
+    upsertContato: async ({ organizationId, telefone: phoneLocal, chatId, notify }) => {
       const { data, error } = await admin.rpc("fn_upsert_wa_contact" as never, {
         p_org: organizationId,
         p_kind: "phone",
-        p_phone: telefone,
+        p_phone: phoneLocal,
         p_lid: null,
         p_chat_id: chatId,
         p_notify: notify,
@@ -373,8 +284,8 @@ export function criarDepsDeAgenda(
       if (error) throw new Error(error.message);
       return (data as string) ?? null;
     },
-    titularesApagados: (organizationId, telefones) =>
-      perguntarTitularesApagadosNoLote(admin, organizationId, telefones),
+    titularesApagados: (organizationId, phonesLocal) =>
+      perguntarTitularesApagadosNoLote(admin, organizationId, phonesLocal),
     emitirContatoCriado: async ({ organizationId, contactId, requestId }) => {
       await admin
         .rpc("emit_event", {
@@ -386,7 +297,6 @@ export function criarDepsDeAgenda(
           p_organization_id: organizationId,
         })
         .then(({ error }) => {
-          // Lança para o `catch` de quem chama, que já registra pelo logger.
           if (error) throw new Error(error.message);
         });
     },
@@ -395,19 +305,16 @@ export function criarDepsDeAgenda(
         .from("contacts")
         .update({ source: ORIGEM_AGENDA_DO_CELULAR })
         .eq("organization_id", organizationId)
-        // Só o que a RPC acabou de gravar como `whatsapp`: um contato que outro
-        // caminho criou com outra origem no meio do lote não é reescrito.
         .eq("source", "whatsapp")
         .in("id", contactIds);
       if (error) throw new Error(error.message);
     },
-    gravarNomeDaAgenda: async (organizationId, contactId, nome) => {
+    gravarNomeDaAgenda: async (organizationId, contactId, nameLocal2) => {
       const { error } = await admin
         .from("contacts")
-        .update({ address_book_name: nome })
+        .update({ address_book_name: nameLocal2 })
         .eq("organization_id", organizationId)
         .eq("id", contactId)
-        // Não reescreve um nome da agenda que outro caminho já gravou.
         .is("address_book_name", null);
       if (error) throw new Error(error.message);
     },

@@ -14,11 +14,11 @@ const conversation = {
   contacts: { id: CONTACT, display_name: "Fulana", name: null, phone_number: "5511999", tags: [] },
 } as unknown as React.ComponentProps<typeof CRMSidePanel>["conversation"];
 
-function leadRow(id: string, funil: string, etapa: string, status: string) {
+function leadRow(id: string, pipeline: string, stage: string, status: string) {
   return {
     id, title: "Felipe", status, value_cents: null, currency: null,
     updated_at: "2026-09-15T12:00:00Z", pipeline_id: `p-${id}`, custom_fields: {}, field_defs: [],
-    funil_nome: funil, etapa_nome: etapa,
+    funil_nome: pipeline, etapa_nome: stage,
   };
 }
 
@@ -40,12 +40,12 @@ vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-// A seção de tarefas do painel (#4630) aparece em toda conversa com contato e tem
-// testes próprios (tarefa-da-demanda-no-inbox, tarefas-da-demanda-no-painel).
+
+
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => ({ user: { support: null } }) }));
 
-function renderPainel() {
+function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -54,67 +54,67 @@ function renderPainel() {
   );
 }
 
-function resposta(leads: unknown[]) {
+function answer(leads: unknown[]) {
   return { data: { leads, orders: [], activities: [], demandas: [], fatos: [], historico: [] } };
 }
 
 beforeEach(() => get.mockReset());
 
-describe("painel do inbox — leads recentes dizem funil, etapa e status traduzido", () => {
-  it("dois leads de mesmo título mostram funis diferentes, e 'Aberto' no lugar de 'open'", async () => {
-    get.mockResolvedValue(resposta([
+describe("inbox dashboard — recent leads say funnel, stage and translated status", () => {
+  it("two leads with the same title show different funnels, and 'Open' instead of 'open'", async () => {
+    get.mockResolvedValue(answer([
       leadRow("l-1", "GMN Advogados", "New", "open"),
       leadRow("l-2", "Default", "Qualificação", "won"),
     ]));
-    renderPainel();
+    renderPanel();
 
-    const um = await screen.findByTestId("inbox-lead-l-1");
-    const dois = screen.getByTestId("inbox-lead-l-2");
-    expect(um.textContent).toContain("GMN Advogados · New");
-    expect(um.textContent).toContain("Open");
-    expect(dois.textContent).toContain("Default · Qualificação");
-    expect(dois.textContent).toContain("Won");
-    expect(`${um.textContent}${dois.textContent}`).not.toMatch(/\b(open|won)\b/);
+    const one = await screen.findByTestId("inbox-lead-l-1");
+    const two = screen.getByTestId("inbox-lead-l-2");
+    expect(one.textContent).toContain("GMN Advogados · New");
+    expect(one.textContent).toContain("Open");
+    expect(two.textContent).toContain("Default · Qualificação");
+    expect(two.textContent).toContain("Won");
+    expect(`${one.textContent}${two.textContent}`).not.toMatch(/\b(open|won)\b/);
   });
 
-  it("nome longo de funil não engole a etapa: duas linhas e o inteiro no title", async () => {
-    const longo = "Funil de Vendas Consultivas B2B";
-    get.mockResolvedValue(resposta([
-      leadRow("l-1", longo, "Sent proposal", "open"),
-      leadRow("l-2", longo, "New", "open"),
+  it("Long funnel name does not include the step: two lines and the integer in the title", async () => {
+    const long = "Funil de Vendas Consultivas B2B";
+    get.mockResolvedValue(answer([
+      leadRow("l-1", long, "Sent proposal", "open"),
+      leadRow("l-2", long, "New", "open"),
     ]));
-    renderPainel();
+    renderPanel();
 
-    const linha = (await screen.findByTestId("inbox-lead-l-1")).querySelector<HTMLElement>(
+    const row = (await screen.findByTestId("inbox-lead-l-1")).querySelector<HTMLElement>(
       "[title]",
     );
-    expect(linha?.title).toBe(`${longo} · Sent proposal`);
-    expect(linha?.className).toContain("line-clamp-2");
-    expect(linha?.className).not.toContain("truncate");
+    expect(row?.title).toBe(`${long} · Sent proposal`);
+    expect(row?.className).toContain("line-clamp-2");
+    expect(row?.className).not.toContain("truncate");
   });
 
-  it("clínica com o vocabulário que a coluna herda do e-commerce lê 'Ganho', não 'Pago'", async () => {
-    const herdado = { lead: "Client", deal: "Pedido", won: "Pago", lost: "Canceled" };
-    get.mockResolvedValue(resposta([
-      { ...leadRow("l-1", "Clínica", "Consulta marcada", "won"), vocabulario: herdado, vocabulary: herdado },
-      { ...leadRow("l-2", "Clínica", "Didn't show up", "lost"), vocabulario: herdado, vocabulary: herdado },
+  it("clinic with the vocabulary that the column inherits from e-commerce reads 'Earned', not 'Paid'", async () => {
+    const inherited = { lead: "Client", deal: "Pedido", won: "Pago", lost: "Canceled" };
+    get.mockResolvedValue(answer([
+      { ...leadRow("l-1", "Clínica", "Consulta marcada", "won"), vocabulario: inherited, vocabulary: inherited },
+      { ...leadRow("l-2", "Clínica", "Didn't show up", "lost"), vocabulario: inherited, vocabulary: inherited },
     ]));
-    renderPainel();
+    renderPanel();
 
-    const um = await screen.findByTestId("inbox-lead-l-1");
-    const dois = screen.getByTestId("inbox-lead-l-2");
-    expect(um.textContent).toContain("Won");
-    expect(dois.textContent).toContain("Lost");
-    expect(`${um.textContent}${dois.textContent}`).not.toMatch(/Pago|Cancelado/);
+    const one = await screen.findByTestId("inbox-lead-l-1");
+    const two = screen.getByTestId("inbox-lead-l-2");
+    expect(one.textContent).toContain("Won");
+    expect(two.textContent).toContain("Lost");
+    expect(`${one.textContent}${two.textContent}`).not.toMatch(/Pago|Cancelado/);
   });
 
-  it("com um lead só, a linha também diz funil, etapa e status traduzido", async () => {
-    get.mockResolvedValue(resposta([leadRow("l-1", "GMN Advogados", "New", "lost")]));
-    renderPainel();
+  it("with just one lead, the line also says funnel, stage and translated status", async () => {
+    get.mockResolvedValue(answer([leadRow("l-1", "GMN Advogados", "New", "lost")]));
+    renderPanel();
 
-    const linha = await screen.findByTestId("inbox-lead-unico");
-    expect(linha.textContent).toContain("GMN Advogados · New");
-    expect(linha.textContent).toContain("Lost");
-    expect(linha.textContent).not.toMatch(/\blost\b/);
+    const row = await screen.findByTestId("inbox-lead-unico");
+    expect(row.textContent).toContain("GMN Advogados · New");
+    expect(row.textContent).toContain("Lost");
+    expect(row.textContent).not.toMatch(/\blost\b/);
   });
 });

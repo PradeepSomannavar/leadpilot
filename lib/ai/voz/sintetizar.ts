@@ -1,7 +1,4 @@
-/**
- * Síntese de voz (ElevenLabs Text-to-Speech) — a chamada em si, sem decisão de
- * negócio nenhuma embutida.
- */
+
 import {
   ehContainerOgg,
   MIME_DA_NOTA_DE_VOZ_OPUS,
@@ -12,56 +9,50 @@ import {
 export interface SintetizarVozInput {
   apiKey: string;
   voiceId: string;
-  /** Default da própria ElevenLabs: `eleven_multilingual_v2`. */
+
   modelId?: string;
   texto: string;
-  /** 0–1. Default 0.5 — o mesmo default documentado pela ElevenLabs. */
+
   stability?: number;
-  /** 0–1. Default 0.75 — idem. */
+
   similarityBoost?: number;
-  /**
-   * `mp3` (o default de sempre) ou `ogg_opus`, o que o canal oficial exige para
-   * nota de voz — quem escolhe é `formatoDaVozParaCanal` (`./formato.ts`).
-   */
+
   formato?: FormatoDaVoz;
 }
 
 export interface SintetizarVozResultado {
   audio: Buffer;
-  /**
-   * `audio/mpeg` no formato padrão (`mp3_44100_128`); `audio/ogg;codecs=opus`
-   * quando `formato` é `ogg_opus` — a etiqueta que o canal oficial aceita, não o …
-   */
+
   mimeType: string;
-  /** Caracteres de `texto` — a unidade de cobrança (`custoDeVozCents` em pricing.ts). */
+
   caracteres: number;
 }
 
 const DEFAULT_MODEL = "eleven_multilingual_v2";
 
-/** A recusa do provedor, com o motivo que ELE deu. */
-// A classe mora em arquivo próprio: quem a consome na ROTA não pode depender
-// do módulo que fala com o provedor — teste que troca `sintetizar` por dublê …
+
+
+
 import { ErroDoProvedorDeVoz } from "./erro-do-provedor";
 
 export { ErroDoProvedorDeVoz };
 
-/** O `detail` do ElevenLabs é `{status, message}` — mas texto puro também aparece. */
-function motivoDaRecusa(corpo: string): string | null {
-  const texto = corpo.trim();
-  if (texto === "") return null;
+
+function refusalReason(body: string): string | null {
+  const text = body.trim();
+  if (text === "") return null;
   try {
-    const json = JSON.parse(texto) as { detail?: unknown };
-    const detalhe = json.detail;
-    if (typeof detalhe === "string" && detalhe.trim() !== "") return detalhe.trim().slice(0, 300);
-    if (detalhe && typeof detalhe === "object") {
-      const mensagem = (detalhe as { message?: unknown }).message;
-      if (typeof mensagem === "string" && mensagem.trim() !== "") return mensagem.trim().slice(0, 300);
+    const json = JSON.parse(text) as { detail?: unknown };
+    const detail = json.detail;
+    if (typeof detail === "string" && detail.trim() !== "") return detail.trim().slice(0, 300);
+    if (detail && typeof detail === "object") {
+      const message = (detail as { message?: unknown }).message;
+      if (typeof message === "string" && message.trim() !== "") return message.trim().slice(0, 300);
     }
   } catch {
     // Corpo não-JSON: o texto cru já é a melhor mensagem disponível.
   }
-  return texto.slice(0, 300);
+  return text.slice(0, 300);
 }
 
 export async function sintetizarVoz(
@@ -79,8 +70,8 @@ export async function sintetizarVoz(
       headers: {
         "xi-api-key": input.apiKey,
         "content-type": "application/json",
-        // mp3_44100_128 é o default da própria API — explícito aqui para o
-        // contrato não depender de um default que a ElevenLabs pode mudar.
+
+
         accept: opus ? "*/*" : "audio/mpeg",
       },
       body: JSON.stringify({
@@ -94,15 +85,15 @@ export async function sintetizarVoz(
     },
   );
   if (!res.ok) {
-    // Só LÊ o corpo depois de saber que a chamada falhou: no caminho feliz o
-    // corpo é o áudio, e consumi-lo como texto o destruiria.
-    const corpo = await res.text().catch(() => "");
-    throw new ErroDoProvedorDeVoz(res.status, motivoDaRecusa(corpo));
+
+
+    const body = await res.text().catch(() => "");
+    throw new ErroDoProvedorDeVoz(res.status, refusalReason(body));
   }
   const audio = Buffer.from(await res.arrayBuffer());
   if (opus) {
-    // Conferido no BYTE, não no cabeçalho: um opus cru (sem contêiner) ou um mp3
-    // de volta chegariam ao canal oficial como anexo — ou nem chegariam (131053). …
+
+
     if (!ehContainerOgg(audio)) throw new Error("synthesis_formato_inesperado");
     return { audio, mimeType: MIME_DA_NOTA_DE_VOZ_OPUS, caracteres: input.texto.length };
   }

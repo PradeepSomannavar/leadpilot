@@ -44,7 +44,7 @@ import { mediaDeriveHandler } from "@/workers/media-derive-worker.handler";
 import { mediaPersistHandler } from "@/workers/media-persist-worker.handler";
 import { ragIndexerHandler } from "@/workers/rag-indexer.handler";
 
-const RODA: EventHandler[] = [
+const WHEEL: EventHandler[] = [
   followupReactivityHandler,
   campanhaRespostaHandler,
   avisoDeEtapaHandler,
@@ -54,13 +54,13 @@ const RODA: EventHandler[] = [
   lgpdExportHandler,
   lgpdRedactHandler,
   cobrancaSinalHandler,
-  // #2591 — tarefa interna para o dono da carteira: escrita no próprio banco,
-  // sem rede, roda com a organização parada (mesma régua do aviso de etapa).
+
+
   avisoAoDonoDaCarteira,
   followupSaidaDaEtapaHandler,
 ];
 
-const PULA: EventHandler[] = [
+const JUMP: EventHandler[] = [
   aiResponseHandler,
   aiSentimentHandler,
   aiHandoffFromSentimentHandler,
@@ -83,22 +83,22 @@ const PULA: EventHandler[] = [
   conversaoDeNascimentoMetaHandler,
   conversaoDeCliqueMetaHandler,
   pinoReintentoHandler,
-  // Reenviar a mensagem que o canal mandou desacelerar é falar com o cliente.
+
   reenvioDesaceleradoHandler,
 ];
 
-const PREFIXO_DE_TESTE = "teste-org-parada";
-const EVENTO_DE_TESTE = "teste.org_parada";
-const handleRoda = vi.fn(async () => ({ consumer_key: `${PREFIXO_DE_TESTE}-roda`, status: "ok" as const }));
-const handlePula = vi.fn(async () => ({ consumer_key: `${PREFIXO_DE_TESTE}-pula`, status: "ok" as const }));
-registerHandler({ key: `${PREFIXO_DE_TESTE}-roda`, events: [EVENTO_DE_TESTE], naOrgParada: "roda", handle: handleRoda });
-registerHandler({ key: `${PREFIXO_DE_TESTE}-pula`, events: [EVENTO_DE_TESTE], naOrgParada: "pula", handle: handlePula });
+const PREFIX_OF_TEST = "teste-org-parada";
+const EVENT_OF_TEST = "teste.org_parada";
+const handleWheel = vi.fn(async () => ({ consumer_key: `${PREFIX_OF_TEST}-roda`, status: "ok" as const }));
+const handleJump = vi.fn(async () => ({ consumer_key: `${PREFIX_OF_TEST}-pula`, status: "ok" as const }));
+registerHandler({ key: `${PREFIX_OF_TEST}-roda`, events: [EVENT_OF_TEST], naOrgParada: "roda", handle: handleWheel });
+registerHandler({ key: `${PREFIX_OF_TEST}-pula`, events: [EVENT_OF_TEST], naOrgParada: "pula", handle: handleJump });
 
-function linha(): EventRow {
+function row(): EventRow {
   return {
     id: "ev-1",
     organization_id: "org-1",
-    event_type: EVENTO_DE_TESTE,
+    event_type: EVENT_OF_TEST,
     entity_kind: "teste",
     entity_id: null,
     payload: {},
@@ -109,26 +109,26 @@ function linha(): EventRow {
   };
 }
 
-type Resposta = { data: unknown; error: { message: string } | null };
+type Answer = { data: unknown; error: { message: string } | null };
 
-/** Dublê do supabase-js: responde ao que o dreno pede e registra os updates do `event_log`. */
+
 function dublarAdmin(opts: {
   linhas: EventRow[];
   orgs: Array<{ id: string; status: string }> | { erro: string };
 }) {
   const updates: Array<{ tabela: string; payload: Record<string, unknown> }> = [];
-  const from = (tabela: string) => {
-    let ehUpdate = false;
-    let pedeProcessing = false;
+  const from = (table: string) => {
+    let isUpdate = false;
+    let askProcessing = false;
     const q: Record<string, unknown> = {
       select: () => q,
       update: (payload: Record<string, unknown>) => {
-        ehUpdate = true;
-        updates.push({ tabela, payload });
+        isUpdate = true;
+        updates.push({ tabela: table, payload });
         return q;
       },
-      eq: (coluna: string, valor: unknown) => {
-        if (coluna === "status" && valor === "processing") pedeProcessing = true;
+      eq: (column: string, value: unknown) => {
+        if (column === "status" && value === "processing") askProcessing = true;
         return q;
       },
       lt: () => q,
@@ -136,16 +136,16 @@ function dublarAdmin(opts: {
       in: () => q,
       order: () => q,
       limit: () => q,
-      then: (resolve: (r: Resposta) => unknown) => {
-        if (ehUpdate) return resolve({ data: [{ id: "ev-1" }], error: null });
-        if (tabela === "organizations") {
+      then: (resolve: (r: Answer) => unknown) => {
+        if (isUpdate) return resolve({ data: [{ id: "ev-1" }], error: null });
+        if (table === "organizations") {
           return resolve(
             "erro" in opts.orgs
               ? { data: null, error: { message: opts.orgs.erro } }
               : { data: opts.orgs, error: null },
           );
         }
-        if (tabela === "event_log") return resolve({ data: pedeProcessing ? [] : opts.linhas, error: null });
+        if (table === "event_log") return resolve({ data: askProcessing ? [] : opts.linhas, error: null });
         return resolve({ data: null, error: null });
       },
     };
@@ -154,89 +154,89 @@ function dublarAdmin(opts: {
   return { admin: { from } as never, updates };
 }
 
-describe("classificação literal dos handlers registrados", () => {
-  it.each(RODA.map((h) => [h.key, h] as const))("%s roda na org parada", (_chave, h) => {
+describe("literal classification of registered handlers", () => {
+  it.each(WHEEL.map((h) => [h.key, h] as const))("%s runs in stopped org", (key, h) => {
     expect(h.naOrgParada).toBe("roda");
   });
 
-  it.each(PULA.map((h) => [h.key, h] as const))("%s pula na org parada", (_chave, h) => {
+  it.each(JUMP.map((h) => [h.key, h] as const))("%s jumps into the stopped org", (key, h) => {
     expect(h.naOrgParada).toBe("pula");
   });
 
-  it("a lista literal cobre EXATAMENTE o registro de produção — handler novo tem de entrar aqui", () => {
+  it("the literal list covers the production record EXACTLY — new handler must enter here", () => {
     ensureHandlersRegistered();
-    const registrados = getRegisteredHandlers()
+    const registered = getRegisteredHandlers()
       .map((h) => h.key)
-      .filter((k) => !k.startsWith(PREFIXO_DE_TESTE))
+      .filter((k) => !k.startsWith(PREFIX_OF_TEST))
       .sort();
-    expect(registrados).toEqual([...RODA, ...PULA].map((h) => h.key).sort());
+    expect(registered).toEqual([...WHEEL, ...JUMP].map((h) => h.key).sort());
   });
 });
 
-describe("dispatchEvent × org parada", () => {
-  it("org parada: 'pula' vira skipped/org_nao_operante SEM rodar; 'roda' roda", async () => {
-    handleRoda.mockClear();
-    handlePula.mockClear();
-    const r = await dispatchEvent(linha(), { orgParada: true });
-    expect(handlePula).not.toHaveBeenCalled();
-    expect(handleRoda).toHaveBeenCalledOnce();
+describe("dispatchEvent × org stop", () => {
+  it("stopped org: 'pula' becomes skipped/org_nao_operante WITHOUT running; 'wheel' wheel", async () => {
+    handleWheel.mockClear();
+    handleJump.mockClear();
+    const r = await dispatchEvent(row(), { orgParada: true });
+    expect(handleJump).not.toHaveBeenCalled();
+    expect(handleWheel).toHaveBeenCalledOnce();
     expect(r).toContainEqual({
-      consumer_key: `${PREFIXO_DE_TESTE}-pula`,
+      consumer_key: `${PREFIX_OF_TEST}-pula`,
       status: "skipped",
       detail: "org_nao_operante",
     });
   });
 
-  it("org operante: os dois rodam (controle)", async () => {
-    handleRoda.mockClear();
-    handlePula.mockClear();
-    await dispatchEvent(linha(), { orgParada: false });
-    expect(handlePula).toHaveBeenCalledOnce();
-    expect(handleRoda).toHaveBeenCalledOnce();
+  it("org operating: both run (control)", async () => {
+    handleWheel.mockClear();
+    handleJump.mockClear();
+    await dispatchEvent(row(), { orgParada: false });
+    expect(handleJump).toHaveBeenCalledOnce();
+    expect(handleWheel).toHaveBeenCalledOnce();
   });
 });
 
-describe("drainEventLog lê o status das orgs do lote", () => {
-  it("org parada: o 'pula' entra em consumed_by e o evento fecha done — não volta na reativação", async () => {
-    handlePula.mockClear();
-    const { admin, updates } = dublarAdmin({ linhas: [linha()], orgs: [{ id: "org-1", status: "suspended" }] });
-    const resumo = await drainEventLog(admin);
-    const fim = updates.filter((u) => u.tabela === "event_log").pop()!.payload;
-    expect(fim.status).toBe("done");
-    expect(fim.consumed_by).toEqual(
-      expect.arrayContaining([`${PREFIXO_DE_TESTE}-pula`, `${PREFIXO_DE_TESTE}-roda`]),
+describe("drainEventLog reads status of batch orgs", () => {
+  it("org stop: 'pula' enters consumed_by and the event closes done — does not return on reactivation", async () => {
+    handleJump.mockClear();
+    const { admin, updates } = dublarAdmin({ linhas: [row()], orgs: [{ id: "org-1", status: "suspended" }] });
+    const summary = await drainEventLog(admin);
+    const end = updates.filter((u) => u.tabela === "event_log").pop()!.payload;
+    expect(end.status).toBe("done");
+    expect(end.consumed_by).toEqual(
+      expect.arrayContaining([`${PREFIX_OF_TEST}-pula`, `${PREFIX_OF_TEST}-roda`]),
     );
-    expect(String(fim.last_error)).toContain(`${PREFIXO_DE_TESTE}-pula: org_nao_operante`);
-    expect(handlePula).not.toHaveBeenCalled();
-    expect(resumo.pulados).toContain(`${EVENTO_DE_TESTE}/${PREFIXO_DE_TESTE}-pula: org_nao_operante`);
+    expect(String(end.last_error)).toContain(`${PREFIX_OF_TEST}-pula: org_nao_operante`);
+    expect(handleJump).not.toHaveBeenCalled();
+    expect(summary.pulados).toContain(`${EVENT_OF_TEST}/${PREFIX_OF_TEST}-pula: org_nao_operante`);
   });
 
-  it("org operante: o handler 'pula' roda e o evento fecha done com a chave em consumed_by, sem org_nao_operante", async () => {
-    handlePula.mockClear();
-    const { admin, updates } = dublarAdmin({ linhas: [linha()], orgs: [{ id: "org-1", status: "active" }] });
-    const resumo = await drainEventLog(admin);
-    const fim = updates.filter((u) => u.tabela === "event_log").pop()!.payload;
-    expect(handlePula).toHaveBeenCalledOnce();
-    expect(fim.status).toBe("done");
-    expect(fim.consumed_by).toEqual(expect.arrayContaining([`${PREFIXO_DE_TESTE}-pula`]));
-    expect(String(fim.last_error ?? "")).not.toContain("org_nao_operante");
-    expect(resumo.pulados ?? []).not.toContain(`${EVENTO_DE_TESTE}/${PREFIXO_DE_TESTE}-pula: org_nao_operante`);
+  it("operating org: the 'jump' handler runs and the event closes done with the key in consumed_by, without org_nao_operante", async () => {
+    handleJump.mockClear();
+    const { admin, updates } = dublarAdmin({ linhas: [row()], orgs: [{ id: "org-1", status: "active" }] });
+    const summary = await drainEventLog(admin);
+    const end = updates.filter((u) => u.tabela === "event_log").pop()!.payload;
+    expect(handleJump).toHaveBeenCalledOnce();
+    expect(end.status).toBe("done");
+    expect(end.consumed_by).toEqual(expect.arrayContaining([`${PREFIX_OF_TEST}-pula`]));
+    expect(String(end.last_error ?? "")).not.toContain("org_nao_operante");
+    expect(summary.pulados ?? []).not.toContain(`${EVENT_OF_TEST}/${PREFIX_OF_TEST}-pula: org_nao_operante`);
   });
 
-  it("org que não volta da leitura conta como parada (falha fechada)", async () => {
-    handlePula.mockClear();
-    const { admin } = dublarAdmin({ linhas: [linha()], orgs: [] });
+  it("org that does not return from reading counts as stopped (closed failure)", async () => {
+    handleJump.mockClear();
+    const { admin } = dublarAdmin({ linhas: [row()], orgs: [] });
     await drainEventLog(admin);
-    expect(handlePula).not.toHaveBeenCalled();
+    expect(handleJump).not.toHaveBeenCalled();
   });
 
-  it("leitura do status falha: nada é reclamado, o lote espera o próximo tique", async () => {
-    handlePula.mockClear();
-    handleRoda.mockClear();
-    const { admin, updates } = dublarAdmin({ linhas: [linha()], orgs: { erro: "connection reset" } });
+  it("status reading fails: nothing is claimed, batch waits for next tick", async () => {
+    handleJump.mockClear();
+    handleWheel.mockClear();
+    const { admin, updates } = dublarAdmin({ linhas: [row()], orgs: { erro: "connection reset" } });
     await drainEventLog(admin);
     expect(updates.some((u) => u.payload.status === "processing")).toBe(false);
-    expect(handlePula).not.toHaveBeenCalled();
-    expect(handleRoda).not.toHaveBeenCalled();
+    expect(handleJump).not.toHaveBeenCalled();
+    expect(handleWheel).not.toHaveBeenCalled();
   });
 });

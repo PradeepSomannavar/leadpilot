@@ -12,12 +12,12 @@ const pool = new Pool({
 const query = (text: string, values: unknown[] = []) => pool.query(text, values);
 const hash = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 
-const orgA = "d1a50000-0000-4000-8000-000000000001";
+const orgLocal = "d1a50000-0000-4000-8000-000000000001";
 const orgB = "d1a50000-0000-4000-8000-000000000002";
-const dono = "d1a50000-0000-4000-8000-000000000003";
+const owner = "d1a50000-0000-4000-8000-000000000003";
 
-/** Um manifesto `data` mínimo: um objeto, campos de tipos distintos, uma referência ao contato. */
-function manifesto(overrides: Record<string, unknown> = {}) {
+
+function manifest(overrides: Record<string, unknown> = {}) {
   const base = {
     format_version: 1,
     profile: "data",
@@ -51,8 +51,8 @@ function manifesto(overrides: Record<string, unknown> = {}) {
   return { ...base, ...overrides };
 }
 
-/** Grava o artefato como se a admissão já o tivesse publicado. O caminho de admissão tem provas próprias. */
-async function artefato(m: Record<string, unknown> = manifesto()) {
+
+async function artefato(m: Record<string, unknown> = manifest()) {
   const doc = JSON.stringify(m);
   const r = await query(
     `insert into public.extension_artifacts(sha256, byte_length, manifest, document)
@@ -67,11 +67,11 @@ const compilar = async (artifactId: string) => {
   return r.rows[0].resultado;
 };
 
-/** `relname` da tabela que o compilador deve ter criado para o objeto dado. */
-const tabela = "m_clinica_odontograma_marcacao";
 
-async function limpar() {
-  await query("delete from public.extension_operations where actor_id = $1", [dono]);
+const table = "m_clinica_odontograma_marcacao";
+
+async function clear() {
+  await query("delete from public.extension_operations where actor_id = $1", [owner]);
   await query("delete from public.extension_installations where publisher = 'clinica'");
   await query("delete from public.extension_catalogs where origin like 'https://dados%.invariant.test'");
   await query(`do $$ declare t record; begin
@@ -81,17 +81,17 @@ async function limpar() {
   await query("delete from public.extension_artifacts where manifest->>'publisher' = 'clinica'");
 }
 
-/** Chama uma RPC `fn_extensions_*` como `service_role`, que é quem tem o grant. */
-async function rpc(nome: string, args: unknown[]) {
+
+async function rpc(name: string, args: unknown[]) {
   const c = await pool.connect();
   try {
     await c.query("begin");
     await c.query("set local role service_role");
     await c.query("select set_config('request.jwt.claims', $1, true)", [
-      JSON.stringify({ sub: dono, role: "service_role" }),
+      JSON.stringify({ sub: owner, role: "service_role" }),
     ]);
     const r = await c.query(
-      `select public.fn_extensions_${nome}(${args.map((_, i) => `$${i + 1}`).join(",")}) resultado`,
+      `select public.fn_extensions_${name}(${args.map((_, i) => `$${i + 1}`).join(",")}) resultado`,
       args,
     );
     await c.query("commit");
@@ -104,8 +104,8 @@ async function rpc(nome: string, args: unknown[]) {
   }
 }
 
-/** A entrada do catálogo que corresponde a um manifesto: o catálogo anuncia, o pacote confirma. */
-function entrada(m: Record<string, unknown>) {
+
+function entry(m: Record<string, unknown>) {
   const doc = JSON.stringify(m);
   return {
     publisher: m.publisher,
@@ -122,16 +122,16 @@ function entrada(m: Record<string, unknown>) {
 
 beforeAll(async () => {
   await query("insert into auth.users(id, email) values ($1, $2) on conflict(id) do nothing", [
-    dono,
-    `${dono}@invariant.test`,
+    owner,
+    `${owner}@invariant.test`,
   ]);
   await query(
     `insert into platform_admins(user_id, granted_by, scope, mfa_required, reason)
      values ($1, $1, 'full', false, 'Teste de módulo de dados')
      on conflict(user_id) do update set revoked_at = null, scope = 'full'`,
-    [dono],
+    [owner],
   );
-  for (const [id, slug] of [[orgA, "modulo-dados-a"], [orgB, "modulo-dados-b"]]) {
+  for (const [id, slug] of [[orgLocal, "modulo-dados-a"], [orgB, "modulo-dados-b"]]) {
     await query(
       `insert into organizations(id, slug, legal_name, display_name)
        values ($1, $2, 'Módulo de dados', 'Módulo de dados') on conflict(id) do nothing`,
@@ -139,174 +139,174 @@ beforeAll(async () => {
     );
   }
 });
-beforeEach(limpar);
+beforeEach(clear);
 afterAll(async () => {
-  await limpar();
+  await clear();
   await pool.end();
 });
 
-describe("módulo de dados: o banco compila o que o artefato declara", () => {
-  it("cria a tabela do objeto com o nome prefixado, isolada por organização e fechada ao navegador", async () => {
+describe("data module: the database compiles what the artifact declares", () => {
+  it("creates the object table with the prefixed name, isolated by organization and closed to the browser", async () => {
     await compilar(await artefato());
 
-    const existe = (await query("select to_regclass($1) reg", [`public.${tabela}`])).rows[0].reg;
-    expect(existe).toBe(tabela);
+    const exists = (await query("select to_regclass($1) reg", [`public.${table}`])).rows[0].reg;
+    expect(exists).toBe(table);
 
-    // Tabela de organização: a coluna existe, é obrigatória e aponta para organizations.
+
     const org = (await query(
       `select a.attnotnull, exists(
          select 1 from pg_constraint k where k.conrelid = a.attrelid and k.contype = 'f'
            and a.attnum = any(k.conkey) and k.confrelid = 'public.organizations'::regclass
        ) tem_fk
        from pg_attribute a where a.attrelid = $1::regclass and a.attname = 'organization_id'`,
-      [`public.${tabela}`],
+      [`public.${table}`],
     )).rows[0];
     expect(org).toMatchObject({ attnotnull: true, tem_fk: true });
 
-    // RLS ligada e nenhum GRANT para os papéis do navegador: toda mutação passa pela rota auditada.
-    const rls = (await query("select relrowsecurity from pg_class where oid = $1::regclass", [`public.${tabela}`])).rows[0];
+
+    const rls = (await query("select relrowsecurity from pg_class where oid = $1::regclass", [`public.${table}`])).rows[0];
     expect(rls.relrowsecurity).toBe(true);
 
     const grants = await query(
       `select grantee, privilege_type from information_schema.role_table_grants
        where table_schema = 'public' and table_name = $1 and grantee in ('anon', 'authenticated')`,
-      [tabela],
+      [table],
     );
     expect(grants.rows).toEqual([]);
   });
 
-  it("cada campo declarado vira coluna com o tipo do vocabulário, e `obrigatorio` vira not null", async () => {
+  it("each declared field becomes a column with the vocabulary type, and `obrigatorio` becomes not null", async () => {
     await compilar(await artefato());
 
-    const colunas = await query(
+    const columns = await query(
       `select a.attname, format_type(a.atttypid, a.atttypmod) tipo, a.attnotnull
          from pg_attribute a
         where a.attrelid = $1::regclass and a.attnum > 0 and not a.attisdropped
         order by a.attnum`,
-      [`public.${tabela}`],
+      [`public.${table}`],
     );
-    const porNome = Object.fromEntries(colunas.rows.map((c) => [c.attname, c]));
+    const byName = Object.fromEntries(columns.rows.map((c) => [c.attname, c]));
 
-    expect(porNome.dente).toMatchObject({ tipo: "integer", attnotnull: true });
-    expect(porNome.condicao).toMatchObject({ tipo: "text", attnotnull: true });
-    expect(porNome.feito_em).toMatchObject({ tipo: "date", attnotnull: false });
+    expect(byName.dente).toMatchObject({ tipo: "integer", attnotnull: true });
+    expect(byName.condicao).toMatchObject({ tipo: "text", attnotnull: true });
+    expect(byName.feito_em).toMatchObject({ tipo: "date", attnotnull: false });
 
-    // Dinheiro segue a régua do projeto: inteiro de centavos + moeda ISO-4217, nunca `numeric` solto.
-    expect(porNome.valor_cents).toMatchObject({ tipo: "bigint", attnotnull: false });
-    expect(porNome.valor_moeda).toMatchObject({ tipo: "text" });
 
-    // E o campo não declarado não aparece: o vocabulário é fechado, não um passe livre.
-    expect(porNome.laudo).toBeUndefined();
+    expect(byName.valor_cents).toMatchObject({ tipo: "bigint", attnotnull: false });
+    expect(byName.valor_moeda).toMatchObject({ tipo: "text" });
+
+
+    expect(byName.laudo).toBeUndefined();
   });
 
-  it("a referência ao contato é COMPOSTA por organização: contato de outro tenant é recusado", async () => {
+  it("reference to contact is COMPOSED by organization: contact from another tenant is declined", async () => {
     await compilar(await artefato());
 
-    const contatoA = (await query(
+    const contact = (await query(
       "insert into public.contacts(organization_id, name) values ($1, 'Paciente A') returning id",
-      [orgA],
+      [orgLocal],
     )).rows[0].id;
 
-    // Mesma organização: passa.
+
     await query(
-      `insert into public.${tabela}(organization_id, paciente_id, dente, condicao) values ($1, $2, 11, 'higido')`,
-      [orgA, contatoA],
+      `insert into public.${table}(organization_id, paciente_id, dente, condicao) values ($1, $2, 11, 'higido')`,
+      [orgLocal, contact],
     );
 
-    // Organização diferente, apontando para o contato da primeira: a chave composta recusa.
+
     await expect(
       query(
-        `insert into public.${tabela}(organization_id, paciente_id, dente, condicao) values ($1, $2, 11, 'higido')`,
-        [orgB, contatoA],
+        `insert into public.${table}(organization_id, paciente_id, dente, condicao) values ($1, $2, 11, 'higido')`,
+        [orgB, contact],
       ),
     ).rejects.toThrow(/violates foreign key constraint/);
   });
 });
 
-describe("módulo de dados: instala pelo caminho das extensões, que já tem recibo e tela", () => {
-  it("concluir a instalação de um pacote `data` cria as tabelas na MESMA transação do recibo", async () => {
-    const m = manifesto();
-    const e = entrada(m);
+describe("data module: installs via the extensions path, which already has a receipt and screen", () => {
+  it("completing the installation of a `data` package creates the tables in the SAME transaction as the receipt", async () => {
+    const m = manifest();
+    const e = entry(m);
     const snapshot = { format_version: 1, origin: "https://dados.invariant.test", revision: 1, entries: [e] };
-    const catalogo = (await rpc("admit_catalog", [dono, randomUUID(), JSON.stringify(snapshot), hash(snapshot)]))
+    const catalog = (await rpc("admit_catalog", [owner, randomUUID(), JSON.stringify(snapshot), hash(snapshot)]))
       .catalog_id as string;
 
-    const preparo = await rpc("prepare_install", [
-      dono, randomUUID(), catalogo, e.publisher, e.name, e.version, null,
+    const preparation = await rpc("prepare_install", [
+      owner, randomUUID(), catalog, e.publisher, e.name, e.version, null,
     ]);
 
-    const recibo = await rpc("finish_install", [
-      dono, preparo.id, JSON.stringify(m), e.sha256, e.byte_length, JSON.stringify(m),
+    const receipt = await rpc("finish_install", [
+      owner, preparation.id, JSON.stringify(m), e.sha256, e.byte_length, JSON.stringify(m),
     ]);
 
-    expect(recibo.status).toBe("completed");
+    expect(receipt.status).toBe("completed");
 
-    // O efeito do perfil `data`: a tabela do objeto declarado existe.
-    const reg = (await query("select to_regclass($1) reg", [`public.${tabela}`])).rows[0].reg;
-    expect(reg).toBe(tabela);
 
-    // E continua sendo uma instalação de extensão como qualquer outra: ponteiro gravado.
-    const instalacao = (await query(
+    const reg = (await query("select to_regclass($1) reg", [`public.${table}`])).rows[0].reg;
+    expect(reg).toBe(table);
+
+
+    const installation = (await query(
       "select artifact_id from extension_installations where publisher = $1 and name = $2",
       [e.publisher, e.name],
     )).rows[0];
-    expect(instalacao.artifact_id).toBeTruthy();
+    expect(installation.artifact_id).toBeTruthy();
   });
 });
 
-describe("módulo de dados: mesclar contatos não deixa a ficha presa no contato morto", () => {
-  it("a ficha do módulo passa a apontar para o contato que ficou", async () => {
+describe("data module: merging contacts does not leave the plug stuck on the dead contact", () => {
+  it("the module plug now points to the contact that was left", async () => {
     await compilar(await artefato());
 
-    const principal = (await query(
+    const primary = (await query(
       "insert into public.contacts(organization_id, name) values ($1, 'Quem fica') returning id",
-      [orgA],
+      [orgLocal],
     )).rows[0].id;
-    const secundario = (await query(
+    const secondary = (await query(
       "insert into public.contacts(organization_id, name) values ($1, 'Quem sai') returning id",
-      [orgA],
+      [orgLocal],
     )).rows[0].id;
 
-    const ficha = (await query(
-      `insert into public.${tabela}(organization_id, paciente_id, dente, condicao)
+    const record = (await query(
+      `insert into public.${table}(organization_id, paciente_id, dente, condicao)
        values ($1, $2, 21, 'restaurado') returning id`,
-      [orgA, secundario],
+      [orgLocal, secondary],
     )).rows[0].id;
 
-    const marca = (await query(
+    const brand = (await query(
       `insert into public.meta_ads_click_refs(organization_id, contact_id, token, utm)
        values ($1, $2, $3, '{"utm_source":"teste"}'::jsonb) returning id`,
-      [orgA, secundario, `tok-${secundario}`],
+      [orgLocal, secondary, `tok-${secondary}`],
     )).rows[0].id;
 
-    await query("select public.fn_mesclar_contatos($1, $2, $3::uuid[])", [orgA, principal, [secundario]]);
+    await query("select public.fn_mesclar_contatos($1, $2, $3::uuid[])", [orgLocal, primary, [secondary]]);
 
-    const nucleo = (await query("select contact_id from public.meta_ads_click_refs where id = $1", [
-      marca,
+    const core = (await query("select contact_id from public.meta_ads_click_refs where id = $1", [
+      brand,
     ])).rows[0];
-    expect(nucleo.contact_id).toBe(principal);
+    expect(core.contact_id).toBe(primary);
 
-    const depois = (await query(`select paciente_id from public.${tabela} where id = $1`, [ficha]))
+    const after = (await query(`select paciente_id from public.${table} where id = $1`, [record]))
       .rows[0];
-    expect(depois.paciente_id).toBe(principal);
+    expect(after.paciente_id).toBe(primary);
   });
 });
 
-describe("módulo de dados: o TypeScript e o SQL calculam o MESMO nome de tabela", () => {
-  it("o nome que o resolvedor calcula é a tabela que o compilador criou", async () => {
-    const criadas = (await compilar(await artefato())).tabelas as string[];
-    const m = manifesto() as unknown as {
+describe("data module: TypeScript and SQL calculate the SAME table name", () => {
+  it("the name that the resolver calculates is the table that the compiler created", async () => {
+    const created = (await compilar(await artefato())).tabelas as string[];
+    const m = manifest() as unknown as {
       publisher: string;
       name: string;
       data: { objetos: { slug: string }[] };
     };
-    const esperado = m.data.objetos.map((o) => nomeDaTabela(m.publisher, m.name, o.slug));
+    const expected = m.data.objetos.map((o) => nomeDaTabela(m.publisher, m.name, o.slug));
 
-    expect(criadas).toEqual(esperado);
-    // E a tabela existe com esse nome — o controle contra os dois lados estarem igualmente errados.
-    for (const nome of esperado) {
-      const reg = (await query("select to_regclass($1) reg", [`public.${nome}`])).rows[0].reg;
-      expect(reg).toBe(nome);
+    expect(created).toEqual(expected);
+
+    for (const name of expected) {
+      const reg = (await query("select to_regclass($1) reg", [`public.${name}`])).rows[0].reg;
+      expect(reg).toBe(name);
     }
   });
 });

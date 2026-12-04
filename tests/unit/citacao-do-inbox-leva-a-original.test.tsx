@@ -4,39 +4,39 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Message } from "@/lib/types/messaging";
 
-const estado = vi.hoisted(() => ({
-  /** Páginas já carregadas, da mais nova para a mais antiga (como a rota devolve). */
+const state = vi.hoisted(() => ({
+
   paginas: [] as { data: unknown[] }[],
-  /** Páginas antigas que o `fetchNextPage` ainda pode trazer, uma a cada chamada. */
+
   proximas: [] as unknown[][],
   fetchNextPage: vi.fn(),
   forcarRender: null as null | (() => void),
 }));
 
-const aviso = vi.hoisted(() => ({ info: vi.fn(), success: vi.fn(), error: vi.fn() }));
+const notice = vi.hoisted(() => ({ info: vi.fn(), success: vi.fn(), error: vi.fn() }));
 
-vi.mock("sonner", () => ({ toast: aviso }));
+vi.mock("sonner", () => ({ toast: notice }));
 
 vi.mock("@/hooks/inbox/useMessagesRealtime", async () => {
   const { useState } = await import("react");
   return {
     useMessagesRealtime: () => {
-      const [, forcar] = useState(0);
-      estado.forcarRender = () => forcar((n) => n + 1);
+      const [, fork] = useState(0);
+      state.forcarRender = () => fork((n) => n + 1);
       return {
-        data: { pages: estado.paginas },
+        data: { pages: state.paginas },
         isLoading: false,
         isError: false,
-        hasNextPage: estado.proximas.length > 0,
+        hasNextPage: state.proximas.length > 0,
         isFetchingNextPage: false,
         fetchNextPage: async () => {
-          estado.fetchNextPage();
-          const antigas = estado.proximas.shift();
-          if (antigas) estado.paginas = [...estado.paginas, { data: antigas }];
-          // O commit da página nova acontece fora do clique: devolver o estado
-          // novo e acordar a tela é o que o React Query faz de verdade.
-          estado.forcarRender?.();
-          return { hasNextPage: estado.proximas.length > 0 };
+          state.fetchNextPage();
+          const old = state.proximas.shift();
+          if (old) state.paginas = [...state.paginas, { data: old }];
+
+
+          state.forcarRender?.();
+          return { hasNextPage: state.proximas.length > 0 };
         },
         refetch: vi.fn(),
       };
@@ -100,37 +100,37 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 const rolar = vi.fn();
 const original = Element.prototype.scrollIntoView;
 
-/** O clique no trecho citado — o mesmo alvo em toda a tela (uma citação por teste). */
-function clicarNaCitacao() {
+
+function clickInCitation() {
   fireEvent.click(screen.getByRole("button", { name: "Go to the quoted message" }));
 }
 
-/** Os elementos que receberam `scrollIntoView`, como atributo de identidade. */
-function alvosDaRolagem(): (string | null)[] {
+
+function alvosOfScroll(): (string | null)[] {
   return (rolar.mock.contexts as Element[]).map((el) => el.getAttribute("data-message-id"));
 }
 
-describe("Inbox: clicar na mensagem citada leva até a original", () => {
+describe("Inbox: clicking on the mentioned message takes you to the original", () => {
   beforeEach(() => {
     qc = new QueryClient();
     rolar.mockClear();
-    aviso.info.mockClear();
-    estado.fetchNextPage.mockClear();
-    estado.paginas = [];
-    estado.proximas = [];
+    notice.info.mockClear();
+    state.fetchNextPage.mockClear();
+    state.paginas = [];
+    state.proximas = [];
     Element.prototype.scrollIntoView = rolar;
   });
   afterEach(() => {
     Element.prototype.scrollIntoView = original;
   });
 
-  it("com a original carregada, rola até ela e acende o destaque", async () => {
-    const citadaOriginal = msg("m-1", "O orçamento é o B, com frete incluso");
-    estado.paginas = [
+  it("with the original loaded, scroll to it and turn on the highlight", async () => {
+    const citedOriginal = msg("m-1", "O orçamento é o B, com frete incluso");
+    state.paginas = [
       {
         data: [
-          citadaOriginal,
-          // Resposta da EQUIPE (#4575 pede as duas direções).
+          citedOriginal,
+
           msg("m-2", "Fechado, vou emitir o B", {
             direction: "outbound",
             sent_via: "user",
@@ -144,25 +144,25 @@ describe("Inbox: clicar na mensagem citada leva até a original", () => {
 
     const { container } = render(<ChatThread conversationId="c-1" />, { wrapper });
 
-    clicarNaCitacao();
+    clickInCitation();
 
-    await waitFor(() => expect(alvosDaRolagem()).toContain("m-1"));
-    // O alvo é a bolha da ORIGINAL, não a da resposta que citou.
-    const alvo = container.querySelector('[data-message-id="m-1"]');
-    expect(alvo).not.toBeNull();
-    expect(rolar.mock.contexts).toContain(alvo);
-    expect(alvo?.getAttribute("data-destacada")).toBe("true");
-    // O outro balão não pisca: o destaque é do alvo, não da tela toda.
+    await waitFor(() => expect(alvosOfScroll()).toContain("m-1"));
+
+    const target = container.querySelector('[data-message-id="m-1"]');
+    expect(target).not.toBeNull();
+    expect(rolar.mock.contexts).toContain(target);
+    expect(target?.getAttribute("data-destacada")).toBe("true");
+
     expect(container.querySelector('[data-message-id="m-2"]')?.getAttribute("data-destacada")).toBeNull();
-    // Nada foi buscado: a original já estava na tela.
-    expect(estado.fetchNextPage).not.toHaveBeenCalled();
+
+    expect(state.fetchNextPage).not.toHaveBeenCalled();
   });
 
-  it("com a original fora da página, carrega o histórico até ela e rola", async () => {
-    const antiga = msg("m-velha", "Segue a lista de documentos", {
+  it("with the original off the page, load the history to it and scroll", async () => {
+    const oldLocal = msg("m-velha", "Segue a lista de documentos", {
       sent_at: "2026-09-20T12:00:00.000Z",
     });
-    estado.paginas = [
+    state.paginas = [
       {
         data: [
           msg("m-nova", "Recebi, obrigado", {
@@ -172,29 +172,29 @@ describe("Inbox: clicar na mensagem citada leva até a original", () => {
         ],
       },
     ];
-    estado.proximas = [[antiga]];
+    state.proximas = [[oldLocal]];
 
     const { container } = render(<ChatThread conversationId="c-1" />, { wrapper });
 
-    // O fio continua desenhado mesmo sem a original carregada: sem ele não
-    // haveria o que clicar, e o item 2 do pedido não teria como existir.
+
+
     expect(screen.getByRole("button", { name: "Go to the quoted message" })).toBeInTheDocument();
     expect(screen.getByText("Tap to load the original")).toBeInTheDocument();
 
-    clicarNaCitacao();
+    clickInCitation();
 
-    await waitFor(() => expect(alvosDaRolagem()).toContain("m-velha"));
-    expect(estado.fetchNextPage).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(alvosOfScroll()).toContain("m-velha"));
+    expect(state.fetchNextPage).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[data-message-id="m-velha"]')).not.toBeNull();
     expect(
       container.querySelector('[data-message-id="m-velha"]')?.getAttribute("data-destacada"),
     ).toBe("true");
-    // A original carregada toma o lugar do rótulo genérico.
+
     expect(screen.queryByText("Tap to load the original")).toBeNull();
   });
 
-  it("com a original apagada (linha ainda existe), o clique alcança e não quebra", async () => {
-    estado.paginas = [
+  it("with the original erased (line still exists), the click reaches and does not break", async () => {
+    state.paginas = [
       {
         data: [
           msg("m-apagada", "texto que não volta mais", {
@@ -211,35 +211,35 @@ describe("Inbox: clicar na mensagem citada leva até a original", () => {
 
     const { container } = render(<ChatThread conversationId="c-1" />, { wrapper });
 
-    // O fio permanece (a citação some, a resposta não) e continua clicável.
+
     expect(screen.getByText("This message was deleted")).toBeInTheDocument();
 
-    clicarNaCitacao();
+    clickInCitation();
 
-    await waitFor(() => expect(alvosDaRolagem()).toContain("m-apagada"));
+    await waitFor(() => expect(alvosOfScroll()).toContain("m-apagada"));
     expect(container.querySelector('[data-message-id="m-apagada"]')).not.toBeNull();
-    expect(aviso.info).not.toHaveBeenCalled();
+    expect(notice.info).not.toHaveBeenCalled();
   });
 
-  it("com a original inexistente, avisa em vez de não fazer nada", async () => {
-    estado.paginas = [
+  it("with the original non-existent, warn instead of doing nothing", async () => {
+    state.paginas = [
       {
         data: [
           msg("m-orfa", "respondendo a algo que sumiu", { reply_to_message_id: "m-fantasma" }),
         ],
       },
     ];
-    estado.proximas = []; // não há mais página: a original não está em lugar nenhum
+    state.proximas = [];
 
     render(<ChatThread conversationId="c-1" />, { wrapper });
 
-    clicarNaCitacao();
+    clickInCitation();
 
     await waitFor(() =>
-      expect(aviso.info).toHaveBeenCalledWith("The original message is no longer in the conversation."),
+      expect(notice.info).toHaveBeenCalledWith("The original message is no longer in the conversation."),
     );
-    // Não inventa rolagem para um alvo que não existe.
-    expect(alvosDaRolagem()).not.toContain("m-fantasma");
-    expect(estado.fetchNextPage).not.toHaveBeenCalled();
+
+    expect(alvosOfScroll()).not.toContain("m-fantasma");
+    expect(state.fetchNextPage).not.toHaveBeenCalled();
   });
 });

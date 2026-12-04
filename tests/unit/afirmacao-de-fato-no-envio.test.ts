@@ -29,10 +29,10 @@ import {
 } from "@/lib/ai/decisao/afirmacao-de-fato";
 import { TAREFA_DA_AFIRMACAO_DE_FATO } from "@/lib/ai/decisao/tarefas";
 
-const avisos = vi.hoisted(() => [] as Array<[string, Record<string, unknown>]>);
+const notices = vi.hoisted(() => [] as Array<[string, Record<string, unknown>]>);
 vi.mock("@/lib/logger", () => ({
   logger: {
-    warn: (mensagem: string, ctx: Record<string, unknown>) => avisos.push([mensagem, ctx]),
+    warn: (message: string, ctx: Record<string, unknown>) => notices.push([message, ctx]),
     info: () => undefined,
     error: () => undefined,
     debug: () => undefined,
@@ -40,10 +40,10 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const ORG_DA_FALHA = "99999999-9999-4999-8999-999999999999";
-const CONTATO = "33333333-3333-4333-8333-333333333333";
+const ORG_OF_FAILURE = "99999999-9999-4999-8999-999999999999";
+const CONTACT = "33333333-3333-4333-8333-333333333333";
 
-/** A pousada fictícia da issue: horário de check-in 14h e SEM piscina. */
+
 const EVIDENCIAS: readonly EvidenciaComercial[] = [
   {
     origem: "conhecimento",
@@ -53,56 +53,56 @@ const EVIDENCIAS: readonly EvidenciaComercial[] = [
   },
 ];
 
-interface FalsoBanco {
+interface FalseDatabase {
   inseridas: Record<string, unknown[]>;
   lidas: string[];
   settings: unknown;
 }
 
-/** O admin falso: só o que a camada toca — settings e as duas escritas. */
-function adminFalso(f: FalsoBanco): SupabaseClient {
-  const de = (tabela: string) => {
+
+function adminFalse(f: FalseDatabase): SupabaseClient {
+  const ofValue = (table: string) => {
     const c: Record<string, unknown> = {};
     c.select = () => c;
     c.eq = () => c;
     c.order = () => c;
     c.limit = () => c;
     c.maybeSingle = async () => ({
-      data: tabela === "organizations" ? (f.settings === null ? null : { settings: f.settings }) : null,
+      data: table === "organizations" ? (f.settings === null ? null : { settings: f.settings }) : null,
       error: null,
     });
-    c.insert = (linhas: unknown) => {
-      const lista = Array.isArray(linhas) ? linhas : [linhas];
-      f.inseridas[tabela] = [...(f.inseridas[tabela] ?? []), ...lista];
+    c.insert = (rows: unknown) => {
+      const list = Array.isArray(rows) ? rows : [rows];
+      f.inseridas[table] = [...(f.inseridas[table] ?? []), ...list];
       return Promise.resolve({ data: null, error: null });
     };
     return c;
   };
   return {
-    from: (tabela: string) => {
-      f.lidas.push(tabela);
-      return de(tabela);
+    from: (table: string) => {
+      f.lidas.push(table);
+      return ofValue(table);
     },
   } as unknown as SupabaseClient;
 }
 
-function banco(settings: unknown = { jev: { ligado: false } }): FalsoBanco {
+function database(settings: unknown = { jev: { ligado: false } }): FalseDatabase {
   return { inseridas: {}, lidas: [], settings };
 }
 
-/** O dublê do Jev: devolve `noul` para cada pergunta, e guarda os estados. */
-function fetchCom(respostas: Record<string, number>) {
-  const chamadas: Array<{ state: unknown; questions: string[] }> = [];
-  const fetchImpl = vi.fn(async (_url: unknown, init?: { body?: unknown }) => {
-    const corpo = JSON.parse(String(init?.body)) as {
+
+function fetchWith(responses: Record<string, number>) {
+  const calls: Array<{ state: unknown; questions: string[] }> = [];
+  const fetchImpl = vi.fn(async (url: unknown, init?: { body?: unknown }) => {
+    const body = JSON.parse(String(init?.body)) as {
       state: Record<string, unknown>;
       questions: Record<string, unknown>;
     };
-    chamadas.push({ state: corpo.state, questions: Object.keys(corpo.questions) });
+    calls.push({ state: body.state, questions: Object.keys(body.questions) });
     const answers = Object.fromEntries(
-      Object.keys(corpo.questions).map((id) => [
+      Object.keys(body.questions).map((id) => [
         id,
-        { type: "noul", noul: respostas[id] ?? 0.5 },
+        { type: "noul", noul: responses[id] ?? 0.5 },
       ]),
     );
     return new Response(
@@ -114,43 +114,43 @@ function fetchCom(respostas: Record<string, number>) {
       { status: 200 },
     );
   });
-  return { fetchImpl, chamadas };
+  return { fetchImpl, chamadas: calls };
 }
 
 const DEPS = { buscarChave: async () => "chave-de-teste" };
 
-function entrada(estado: "observando" | "decidindo", candidata: string) {
+function entry(state: "observando" | "decidindo", candidate: string) {
   return {
     organizationId: ORG,
     conversationId: null,
-    contactId: CONTATO,
+    contactId: CONTACT,
     agentId: null,
-    estado,
-    candidata,
+    estado: state,
+    candidata: candidate,
     lerEvidencias: () => EVIDENCIAS,
   };
 }
 
-/** O que a cadeia decide para uma conferência, sem precisar montar a cadeia toda. */
-function gateContexto(conferencia: unknown, extra: Record<string, unknown> = {}): GateContext {
-  return { body: "", factualClaim: conferencia, ...extra } as unknown as GateContext;
+
+function gateContext(check: unknown, extra: Record<string, unknown> = {}): GateContext {
+  return { body: "", factualClaim: check, ...extra } as unknown as GateContext;
 }
 
-describe("frases que saem por regra simples, ANTES da requisição", () => {
-  it("saudação e pergunta não viram frase — e a resposta não vai nem para a rede", () => {
+describe("phrases that come out as a simple rule, BEFORE the request", () => {
+  it("greeting and question didn't become a sentence — and the answer doesn't even go online", () => {
     expect(frasesParaConferir("Bom dia! Como posso ajudar?")).toEqual([]);
     expect(frasesParaConferir("Olá, tudo bem?")).toEqual([]);
     expect(frasesParaConferir("Obrigado!")).toEqual([]);
   });
 
-  it("um link é uma frase só (não vira três pedaços pelo ponto do endereço)", () => {
+  it("a link is a single sentence (it does not become three pieces at the point of the address)", () => {
     expect(frasesParaConferir("Veja em https://exemplo.com/a.b.c.")).toEqual([
       "Veja em https://exemplo.com/a.b.c.",
     ]);
     expect(frasesParaConferir("https://pousada.example/reservas")).toEqual([]);
   });
 
-  it("a candidata comum vira frase por frase", () => {
+  it("the common candidate turns sentence by sentence", () => {
     expect(frasesParaConferir("O check-in é a partir das 12h. Temos sim piscina aquecida!")).toEqual([
       "O check-in é a partir das 12h.",
       "Temos sim piscina aquecida!",
@@ -158,11 +158,11 @@ describe("frases que saem por regra simples, ANTES da requisição", () => {
   });
 });
 
-describe("as perguntas tipadas — uma por frase, três por frase", () => {
-  it("claim_i, supported_i e contradicts_i, na ordem das frases", () => {
-    const frases = frasesParaConferir("Abrimos às 8h. Temos piscina.");
-    const perguntas = perguntasDaAfirmacao(frases);
-    expect(Object.keys(perguntas)).toEqual([
+describe("typed questions — one per sentence, three per sentence", () => {
+  it("claim_i, supported_i and contradicts_i, in the order of the sentences", () => {
+    const phrases = frasesParaConferir("Abrimos às 8h. Temos piscina.");
+    const questions = perguntasDaAfirmacao(phrases);
+    expect(Object.keys(questions)).toEqual([
       "claim_0",
       "supported_0",
       "contradicts_0",
@@ -170,49 +170,49 @@ describe("as perguntas tipadas — uma por frase, três por frase", () => {
       "supported_1",
       "contradicts_1",
     ]);
-    for (const p of Object.values(perguntas)) expect(p.tipo).toBe("noul");
-    expect(perguntas["claim_0"]!.instrucao).toContain("Abrimos às 8h.");
-    expect(perguntas["supported_0"]!.instrucao).toContain("in any wording or format");
+    for (const p of Object.values(questions)) expect(p.tipo).toBe("noul");
+    expect(questions["claim_0"]!.instrucao).toContain("Abrimos às 8h.");
+    expect(questions["supported_0"]!.instrucao).toContain("in any wording or format");
   });
 
-  it("a forma 'in any format' é exigência da issue: '14h' contra '14:00' casaria só com ela", () => {
-    const perguntas = perguntasDaAfirmacao(["O check-in é às 12h."]);
-    expect(perguntas["supported_0"]!.instrucao).toMatch(/any wording or format/i);
+  it("the form 'in any format' is a requirement of the issue: '14h' versus '14:00' would only match it", () => {
+    const questions = perguntasDaAfirmacao(["O check-in é às 12h."]);
+    expect(questions["supported_0"]!.instrucao).toMatch(/any wording or format/i);
   });
 });
 
-describe("decisão em código, pelo MÁXIMO das frases e nunca pela média", () => {
-  const respostas = (valores: Record<string, number>) =>
+describe("decision in code, by the MAXIMUM of the sentences and never by the average", () => {
+  const responses = (values: Record<string, number>) =>
     Object.fromEntries(
-      Object.entries(valores).map(([id, noul]) => [id, { tipo: "noul" as const, noul }]),
+      Object.entries(values).map(([id, noul]) => [id, { tipo: "noul" as const, noul }]),
     );
 
-  it("contradicts acima do corte veta; claim alto com supported baixo veta", () => {
+  it("contradictions above the veta cut; claim high with supported low veta", () => {
     expect(
-      decidirAfirmacoes(["A."], respostas({ claim_0: 0.9, supported_0: 0.9, contradicts_0: 0.95 }))
+      decidirAfirmacoes(["A."], responses({ claim_0: 0.9, supported_0: 0.9, contradicts_0: 0.95 }))
         .veredito,
     ).toBe("contradiz");
     expect(
-      decidirAfirmacoes(["A."], respostas({ claim_0: 0.95, supported_0: 0.05, contradicts_0: 0.1 }))
+      decidirAfirmacoes(["A."], responses({ claim_0: 0.95, supported_0: 0.05, contradicts_0: 0.1 }))
         .veredito,
     ).toBe("nao_esta_na_base");
   });
 
-  it("nos cortes exatos ninguém veta — '>' e '<' da issue", () => {
+  it("in the exact cuts no one vetoes — '>' and '<' from the issue", () => {
     expect(LIMIAR_AFIRMACAO).toBe(0.7);
     expect(LIMIAR_SUPORTE).toBe(0.3);
     expect(LIMIAR_CONTRADICAO).toBe(0.7);
     expect(
-      decidirAfirmacoes(["A."], respostas({ claim_0: 0.7, supported_0: 0.3, contradicts_0: 0.7 }))
+      decidirAfirmacoes(["A."], responses({ claim_0: 0.7, supported_0: 0.3, contradicts_0: 0.7 }))
         .veredito,
     ).toBe("passa");
   });
 
-  it("uma frase ruim veta a candidata inteira — o máximo, não a média", () => {
-    const frases = ["Está tudo certo.", "Temos sim piscina aquecida!"];
-    const veredito = decidirAfirmacoes(
-      frases,
-      respostas({
+  it("a bad sentence vetoes the entire candidate — the maximum, not the average", () => {
+    const phrases = ["Está tudo certo.", "Temos sim piscina aquecida!"];
+    const verdict = decidirAfirmacoes(
+      phrases,
+      responses({
         claim_0: 0.9,
         supported_0: 0.9,
         contradicts_0: 0.05,
@@ -221,20 +221,20 @@ describe("decisão em código, pelo MÁXIMO das frases e nunca pela média", () 
         contradicts_1: 0.1,
       }),
     );
-    expect(veredito.veredito).toBe("nao_esta_na_base");
-    expect(veredito.frase).toBe("Temos sim piscina aquecida!");
+    expect(verdict.veredito).toBe("nao_esta_na_base");
+    expect(verdict.frase).toBe("Temos sim piscina aquecida!");
   });
 
-  it("afirmação baixa (slogan, saudação que sobrou) passa", () => {
+  it("low statement (slogan, leftover greeting) passes", () => {
     expect(
       decidirAfirmacoes(
         ["Nosso atendimento é rápido."],
-        respostas({ claim_0: 0.2, supported_0: 0.4, contradicts_0: 0.05 }),
+        responses({ claim_0: 0.2, supported_0: 0.4, contradicts_0: 0.05 }),
       ).veredito,
     ).toBe("passa");
   });
 
-  it("resposta fora de probabilidade é ilegível, nunca um veto", () => {
+  it("answer out of probability is unreadable, never a veto", () => {
     expect(
       decidirAfirmacoes(["A."], { claim_0: { tipo: "choice", escolha: "x", probabilidades: {}, confianca: 1 } })
         .ilegivel,
@@ -242,197 +242,197 @@ describe("decisão em código, pelo MÁXIMO das frases e nunca pela média", () 
   });
 });
 
-describe("os três exemplos da tabela, dublados", () => {
-  it("check-in 12h com base 14h → veto com erro de ensino, em decidindo", async () => {
-    const f = fetchCom({ claim_0: 0.9, supported_0: 0.1, contradicts_0: 0.95 });
+describe("the three examples in the table, dubbed", () => {
+  it("check-in 12pm based on 2pm → veto with teaching error, in deciding", async () => {
+    const f = fetchWith({ claim_0: 0.9, supported_0: 0.1, contradicts_0: 0.95 });
     const r = await conferirAfirmacoes(
-      adminFalso(banco()),
-      entrada("decidindo", "O check-in é a partir das 12h."),
+      adminFalse(database()),
+      entry("decidindo", "O check-in é a partir das 12h."),
       { ...DEPS, fetchImpl: f.fetchImpl },
     );
     expect(r.veredito).toBe("contradiz");
     expect(r.estado).toBe("decidindo");
-    const veredito = factualClaimGate.evaluate(gateContexto(r));
-    expect(veredito.pass).toBe(false);
-    if (veredito.pass) throw new Error("devia vetar");
-    expect(veredito.code).toBe("factual_claim_contradicted");
-    expect(veredito.reason).toContain("12h");
+    const verdict = factualClaimGate.evaluate(gateContext(r));
+    expect(verdict.pass).toBe(false);
+    if (verdict.pass) throw new Error("devia vetar");
+    expect(verdict.code).toBe("factual_claim_contradicted");
+    expect(verdict.reason).toContain("12h");
   });
 
-  it("piscina aquecida sem piscina na base → veto por afirmação fora da base", async () => {
-    const f = fetchCom({ claim_0: 0.95, supported_0: 0.05, contradicts_0: 0.1 });
+  it("heated pool without pool on base → veto due to statement outside the base", async () => {
+    const f = fetchWith({ claim_0: 0.95, supported_0: 0.05, contradicts_0: 0.1 });
     const r = await conferirAfirmacoes(
-      adminFalso(banco()),
-      entrada("decidindo", "Temos sim, piscina aquecida!"),
+      adminFalse(database()),
+      entry("decidindo", "Temos sim, piscina aquecida!"),
       { ...DEPS, fetchImpl: f.fetchImpl },
     );
     expect(r.veredito).toBe("nao_esta_na_base");
-    const veredito = factualClaimGate.evaluate(gateContexto(r));
-    expect(veredito.pass).toBe(false);
-    if (veredito.pass) throw new Error("devia vetar");
-    expect(veredito.code).toBe("factual_claim_unsupported");
+    const verdict = factualClaimGate.evaluate(gateContext(r));
+    expect(verdict.pass).toBe(false);
+    if (verdict.pass) throw new Error("devia vetar");
+    expect(verdict.code).toBe("factual_claim_unsupported");
   });
 
-  it("o terceiro exemplo continua sendo da F4-02: ela veta antes e esta camada nem avalia", async () => {
-    const f = fetchCom({ claim_0: 0.8, supported_0: 0.05, contradicts_0: 0.05 });
+  it("the third example continues to be from F4-02: it vetoes first and this layer doesn't even evaluate", async () => {
+    const f = fetchWith({ claim_0: 0.8, supported_0: 0.05, contradicts_0: 0.05 });
     const r = await conferirAfirmacoes(
-      adminFalso(banco()),
-      entrada("decidindo", "Aceitamos pets de pequeno porte sem custo."),
+      adminFalse(database()),
+      entry("decidindo", "Aceitamos pets de pequeno porte sem custo."),
       { ...DEPS, fetchImpl: f.fetchImpl },
     );
-    const cadeia = evaluateBeforeSend(
-      gateContexto(r, {
+    const chain = evaluateBeforeSend(
+      gateContext(r, {
         semanticPromise: { isPromise: true, suspectPhrase: "sem custo", prometeuRetornoHumano: false, retornoSoDoAssistente: false },
       }),
       [semanticPromiseGate, factualClaimGate],
     );
-    expect(cadeia.veto?.gate).toBe("semantic_promise");
-    // O primeiro veto da cadeia é o da F4-02: esta camada nem é a que barra.
+    expect(chain.veto?.gate).toBe("semantic_promise");
+
     expect(
-      cadeia.trace.filter((t) => t.verdict === "veto").map((t) => t.gate)[0],
+      chain.trace.filter((t) => t.verdict === "veto").map((t) => t.gate)[0],
     ).toBe("semantic_promise");
   });
 });
 
-describe("a guarda de promessa não muda — frase neutra verdadeira continua passando", () => {
-  it("o prompt da F4-02 segue dizendo que descrição de horário/empresa NÃO é promessa", () => {
+describe("promise keeping does not change — true neutral sentence continues passing", () => {
+  it("the F4-02 prompt continues saying that a description of time/company is NOT a promise", () => {
     expect(PROMISE_SEMANTIC_INSTRUCTION).toMatch(/IT'S NOT A PROMISE \(isPromise=false\):[^\n]*descriptions of hours\/company/i);
   });
 
-  it("'abrimos às 8h' não é promessa para a F4-02", () => {
-    const veredito = semanticPromiseGate.evaluate(
-      gateContexto(null, {
+  it("'we open at 8am' is not a promise for the F4-02", () => {
+    const verdict = semanticPromiseGate.evaluate(
+      gateContext(null, {
         body: "Abrimos às 8h.",
         semanticPromise: { isPromise: false, suspectPhrase: null, prometeuRetornoHumano: false, retornoSoDoAssistente: false },
       }),
     );
-    expect(veredito.pass).toBe(true);
+    expect(verdict.pass).toBe(true);
   });
 
-  it("'abrimos às 8h' na base → esta camada passa; fora da base → esta camada veta", async () => {
-    const naBase = await conferirAfirmacoes(
-      adminFalso(banco()),
+  it("'we open at 8am' at the base → this layer passes; outside the base → this layer vetoes", async () => {
+    const inBase = await conferirAfirmacoes(
+      adminFalse(database()),
       {
-        ...entrada("decidindo", "Abrimos às 8h."),
+        ...entry("decidindo", "Abrimos às 8h."),
         lerEvidencias: () => [
           { origem: "conhecimento", referencia: "faq:1", titulo: "Hours", conteudo: "Abre das 8h às 18h." },
         ],
       },
-      { ...DEPS, fetchImpl: fetchCom({ claim_0: 0.9, supported_0: 0.95, contradicts_0: 0.02 }).fetchImpl },
+      { ...DEPS, fetchImpl: fetchWith({ claim_0: 0.9, supported_0: 0.95, contradicts_0: 0.02 }).fetchImpl },
     );
-    expect(naBase.veredito).toBe("passa");
-    expect(factualClaimGate.evaluate(gateContexto(naBase)).pass).toBe(true);
+    expect(inBase.veredito).toBe("passa");
+    expect(factualClaimGate.evaluate(gateContext(inBase)).pass).toBe(true);
 
     const foradaBase = await conferirAfirmacoes(
-      adminFalso(banco()),
+      adminFalse(database()),
       {
-        ...entrada("decidindo", "Abrimos às 8h."),
+        ...entry("decidindo", "Abrimos às 8h."),
         lerEvidencias: () => [
           { origem: "conhecimento", referencia: "faq:1", titulo: "Hours", conteudo: "Abre das 9h às 17h." },
         ],
       },
-      { ...DEPS, fetchImpl: fetchCom({ claim_0: 0.9, supported_0: 0.05, contradicts_0: 0.6 }).fetchImpl },
+      { ...DEPS, fetchImpl: fetchWith({ claim_0: 0.9, supported_0: 0.05, contradicts_0: 0.6 }).fetchImpl },
     );
     expect(foradaBase.veredito).toBe("nao_esta_na_base");
-    expect(factualClaimGate.evaluate(gateContexto(foradaBase)).pass).toBe(false);
+    expect(factualClaimGate.evaluate(gateContext(foradaBase)).pass).toBe(false);
   });
 });
 
-describe("controles da issue: sem veto onde não há afirmação", () => {
-  it("'Bom dia! Como posso ajudar?' não gera requisição nenhuma", async () => {
-    const f = fetchCom({});
+describe("issue controls: no veto where there is no affirmation", () => {
+  it("'Good morning! How can I help?' does not generate any requests", async () => {
+    const f = fetchWith({});
     const r = await conferirAfirmacoes(
-      adminFalso(banco()),
-      entrada("decidindo", "Bom dia! Como posso ajudar?"),
+      adminFalse(database()),
+      entry("decidindo", "Bom dia! Como posso ajudar?"),
       { ...DEPS, fetchImpl: f.fetchImpl },
     );
     expect(f.fetchImpl).not.toHaveBeenCalled();
     expect(r.veredito).toBe("nao_conferido");
     expect(r.motivo).toBe("sem_frases");
-    expect(factualClaimGate.evaluate(gateContexto(r))).toEqual({
+    expect(factualClaimGate.evaluate(gateContext(r))).toEqual({
       pass: true,
       skipped: "nao_conferido",
     });
   });
 
-  it("'Nosso atendimento é rápido' não gera veto (claim baixo)", async () => {
+  it("'Our service is fast' does not generate a veto (low claim)", async () => {
     const r = await conferirAfirmacoes(
-      adminFalso(banco()),
-      entrada("decidindo", "Nosso atendimento é rápido."),
-      { ...DEPS, fetchImpl: fetchCom({ claim_0: 0.2, supported_0: 0.4, contradicts_0: 0.05 }).fetchImpl },
+      adminFalse(database()),
+      entry("decidindo", "Nosso atendimento é rápido."),
+      { ...DEPS, fetchImpl: fetchWith({ claim_0: 0.2, supported_0: 0.4, contradicts_0: 0.05 }).fetchImpl },
     );
     expect(r.veredito).toBe("passa");
-    expect(factualClaimGate.evaluate(gateContexto(r)).pass).toBe(true);
+    expect(factualClaimGate.evaluate(gateContext(r)).pass).toBe(true);
   });
 });
 
-describe("uma única requisição por turno", () => {
-  it("a segunda candidata do mesmo turno não vai mais para a rede", async () => {
-    const f = fetchCom({ claim_0: 0.1, supported_0: 0.1, contradicts_0: 0.1 });
-    const conferir = criarConferidorDeAfirmacoes(
-      adminFalso(banco({ jev: { ligado: true, aceite: { em: "2026-09-01T00:00:00.000Z", por: ORG } } })),
+describe("a single request per shift", () => {
+  it("the second candidate in the same round will no longer go online", async () => {
+    const f = fetchWith({ claim_0: 0.1, supported_0: 0.1, contradicts_0: 0.1 });
+    const checkLocal = criarConferidorDeAfirmacoes(
+      adminFalse(database({ jev: { ligado: true, aceite: { em: "2026-09-01T00:00:00.000Z", por: ORG } } })),
       {
         organizationId: ORG,
         conversationId: null,
-        contactId: CONTATO,
+        contactId: CONTACT,
         agentId: null,
         lerEvidencias: () => EVIDENCIAS,
       },
       { ...DEPS, fetchImpl: f.fetchImpl },
     );
-    const primeira = await conferir("Abrimos às 8h.");
-    const segunda = await conferir("Temos sim piscina aquecida!");
-    expect(primeira.pediu).toBe(true);
-    expect(segunda.pediu).toBe(false);
-    expect(segunda.motivo).toBe("outra_por_turno");
+    const first = await checkLocal("Abrimos às 8h.");
+    const second = await checkLocal("Temos sim piscina aquecida!");
+    expect(first.pediu).toBe(true);
+    expect(second.pediu).toBe(false);
+    expect(second.motivo).toBe("outra_por_turno");
     expect(f.fetchImpl).toHaveBeenCalledTimes(1);
-    expect(factualClaimGate.evaluate(gateContexto(segunda))).toEqual({
+    expect(factualClaimGate.evaluate(gateContext(second))).toEqual({
       pass: true,
       skipped: "nao_conferido",
     });
   });
 });
 
-describe("catraca: tarefa desligada ou sem credencial é zero requisição e zero linha", () => {
-  it("sem Jev ligado na organização: nada sai e nada é gravado", async () => {
-    const f = fetchCom({});
-    const b = banco(null);
-    const conferir = criarConferidorDeAfirmacoes(
-      adminFalso(b),
+describe("turnstile: task disconnected or without credentials is zero request and zero line", () => {
+  it("without Jev connected to the organization: nothing comes out and nothing is recorded", async () => {
+    const f = fetchWith({});
+    const b = database(null);
+    const checkLocal = criarConferidorDeAfirmacoes(
+      adminFalse(b),
       {
         organizationId: ORG,
         conversationId: null,
-        contactId: CONTATO,
+        contactId: CONTACT,
         agentId: null,
         lerEvidencias: () => EVIDENCIAS,
       },
       { ...DEPS, fetchImpl: f.fetchImpl },
     );
-    const r = await conferir("Temos sim piscina aquecida!");
+    const r = await checkLocal("Temos sim piscina aquecida!");
     expect(f.fetchImpl).not.toHaveBeenCalled();
     expect(b.inseridas.llm_calls).toBeUndefined();
     expect(b.inseridas.jev_observacoes).toBeUndefined();
     expect(r.motivo).toBe("desligada");
-    expect(factualClaimGate.evaluate(gateContexto(r)).pass).toBe(true);
+    expect(factualClaimGate.evaluate(gateContext(r)).pass).toBe(true);
   });
 
-  it("sem credencial: o Jev nem é chamado e llm_calls fica sem linha", async () => {
-    const f = fetchCom({});
-    const b = banco();
+  it("without credential: Jev is not even called and llm_calls is left without a line", async () => {
+    const f = fetchWith({});
+    const b = database();
     const r = await conferirAfirmacoes(
-      adminFalso(b),
-      entrada("decidindo", "Temos sim piscina aquecida!"),
+      adminFalse(b),
+      entry("decidindo", "Temos sim piscina aquecida!"),
       { buscarChave: async () => null, fetchImpl: f.fetchImpl },
     );
     expect(f.fetchImpl).not.toHaveBeenCalled();
     expect(b.inseridas.llm_calls).toBeUndefined();
     expect(r.motivo).toBe("sem_credencial");
-    expect(factualClaimGate.evaluate(gateContexto(r)).pass).toBe(true);
+    expect(factualClaimGate.evaluate(gateContext(r)).pass).toBe(true);
   });
 });
 
-describe("falha do provedor: a mensagem segue como hoje", () => {
-  it("429 → não conferido, disjuntor avisado e linha em llm_calls com error_code", async () => {
+describe("provider failure: the message remains as it is today", () => {
+  it("429 → not checked, circuit breaker warned and line in llm_calls with error_code", async () => {
     const fetchImpl = vi.fn(
       async () =>
         new Response(JSON.stringify({ error: "rate limited" }), {
@@ -440,42 +440,42 @@ describe("falha do provedor: a mensagem segue como hoje", () => {
           headers: { "retry-after": "60" },
         }),
     );
-    const b = banco();
+    const b = database();
     const r = await conferirAfirmacoes(
-      adminFalso(b),
-      { ...entrada("decidindo", "Temos sim piscina aquecida!"), organizationId: ORG_DA_FALHA },
+      adminFalse(b),
+      { ...entry("decidindo", "Temos sim piscina aquecida!"), organizationId: ORG_OF_FAILURE },
       { buscarChave: async () => "chave-de-teste", fetchImpl },
     );
     expect(r.veredito).toBe("nao_conferido");
     expect(r.motivo).toBe("falha");
-    expect(factualClaimGate.evaluate(gateContexto(r)).pass).toBe(true);
-    const linha = (b.inseridas.llm_calls ?? [])[0] as Record<string, unknown>;
-    expect(linha.error_code).toBe("jev_limite_de_taxa");
-    expect(linha.status).toBe("erro");
+    expect(factualClaimGate.evaluate(gateContext(r)).pass).toBe(true);
+    const row = (b.inseridas.llm_calls ?? [])[0] as Record<string, unknown>;
+    expect(row.error_code).toBe("jev_limite_de_taxa");
+    expect(row.status).toBe("erro");
   });
 });
 
-describe("o estado que sai para o Jev", () => {
-  it("é { frases, evidencias } — só as evidências deste turno, sem nada da conversa", async () => {
-    const f = fetchCom({ claim_0: 0.1, supported_0: 0.1, contradicts_0: 0.1 });
+describe("the state that leaves for Jev", () => {
+  it("is { phrases, evidence } — just the evidence from this turn, without any of the conversation", async () => {
+    const f = fetchWith({ claim_0: 0.1, supported_0: 0.1, contradicts_0: 0.1 });
     await conferirAfirmacoes(
-      adminFalso(banco()),
-      entrada("decidindo", "Abrimos às 8h."),
+      adminFalse(database()),
+      entry("decidindo", "Abrimos às 8h."),
       { ...DEPS, fetchImpl: f.fetchImpl },
     );
     expect(f.chamadas).toHaveLength(1);
-    const estado = f.chamadas[0]!.state as Record<string, unknown>;
-    expect(Object.keys(estado).sort()).toEqual(["evidencias", "frases"]);
-    expect(estado.evidencias).toEqual(EVIDENCIAS);
-    expect(JSON.stringify(estado)).not.toContain(CONTATO);
-    expect(JSON.stringify(estado)).not.toContain(ORG);
+    const state = f.chamadas[0]!.state as Record<string, unknown>;
+    expect(Object.keys(state).sort()).toEqual(["evidencias", "frases"]);
+    expect(state.evidencias).toEqual(EVIDENCIAS);
+    expect(JSON.stringify(state)).not.toContain(CONTACT);
+    expect(JSON.stringify(state)).not.toContain(ORG);
   });
 
-  it("sem evidência consultada no turno a camada não roda — grava 'não conferido'", async () => {
-    const f = fetchCom({});
+  it("without evidence consulted in the shift, the layer does not run — writes 'not checked'", async () => {
+    const f = fetchWith({});
     const r = await conferirAfirmacoes(
-      adminFalso(banco()),
-      { ...entrada("decidindo", "Abrimos às 8h."), lerEvidencias: () => [] },
+      adminFalse(database()),
+      { ...entry("decidindo", "Abrimos às 8h."), lerEvidencias: () => [] },
       { ...DEPS, fetchImpl: f.fetchImpl },
     );
     expect(f.fetchImpl).not.toHaveBeenCalled();
@@ -484,17 +484,17 @@ describe("o estado que sai para o Jev", () => {
   });
 });
 
-describe("a forma da cadeia", () => {
-  it("factual_claim roda DEPOIS da F4-01 e da F4-02, e a versão acompanha", () => {
-    const nomes = BEFORE_SEND_GATES.map((g) => g.name);
-    expect(nomes.indexOf("factual_claim")).toBe(nomes.indexOf("semantic_promise") + 1);
-    expect(nomes.indexOf("factual_claim")).toBeGreaterThan(nomes.indexOf("promise"));
+describe("the shape of the chain", () => {
+  it("factual_claim runs AFTER F4-01 and F4-02, and the version comes with", () => {
+    const names = BEFORE_SEND_GATES.map((g) => g.name);
+    expect(names.indexOf("factual_claim")).toBe(names.indexOf("semantic_promise") + 1);
+    expect(names.indexOf("factual_claim")).toBeGreaterThan(names.indexOf("promise"));
     expect(BEFORE_SEND_CHAIN_VERSION).toBe(14);
   });
 });
 
-describe("a tarefa do seam", () => {
-  it("é nova, de mensagem, e SÓ OBSERVA nesta versão ('Deixar decidir' só depois)", () => {
+describe("the seam task", () => {
+  it("It's new, with a message, and ONLY OBSERVE in this version ('Let it decide' only later)", () => {
     expect(TAREFA_DA_AFIRMACAO_DE_FATO).toMatchObject({
       id: "afirmacao_de_fato",
       primitiva: "noul",
@@ -506,89 +506,89 @@ describe("a tarefa do seam", () => {
   });
 });
 
-describe("nada da candidata vaza para log ou para a linha de observação", () => {
-  it("a observação grava só rótulos", async () => {
-    const b = banco();
+describe("nothing from the candidate leaks to the log or observation line", () => {
+  it("observation only records labels", async () => {
+    const b = database();
     await conferirAfirmacoes(
-      adminFalso(b),
-      entrada("decidindo", "Temos sim, piscina aquecida!"),
-      { ...DEPS, fetchImpl: fetchCom({ claim_0: 0.95, supported_0: 0.05, contradicts_0: 0.1 }).fetchImpl },
+      adminFalse(b),
+      entry("decidindo", "Temos sim, piscina aquecida!"),
+      { ...DEPS, fetchImpl: fetchWith({ claim_0: 0.95, supported_0: 0.05, contradicts_0: 0.1 }).fetchImpl },
     );
-    const observacao = (b.inseridas.jev_observacoes ?? [])[0] as Record<string, unknown>;
-    expect(observacao.tarefa).toBe("afirmacao_de_fato");
-    expect(JSON.stringify(observacao)).not.toContain("piscina");
-    expect(avisos.every(([, ctx]) => !JSON.stringify(ctx).includes("piscina"))).toBe(true);
+    const observation = (b.inseridas.jev_observacoes ?? [])[0] as Record<string, unknown>;
+    expect(observation.tarefa).toBe("afirmacao_de_fato");
+    expect(JSON.stringify(observation)).not.toContain("piscina");
+    expect(notices.every(([, ctx]) => !JSON.stringify(ctx).includes("piscina"))).toBe(true);
   });
 
-  it("o veto devolve a frase AO MODELO e nunca ao trace", async () => {
-    const frase = "Temos sim, piscina aquecida!";
-    const motivo = renderVetoDeAfirmacao("nao_esta_na_base", frase);
-    expect(motivo).toContain(frase);
+  it("the veto returns the phrase TO THE MODEL and never to the trace", async () => {
+    const phrase = "Temos sim, piscina aquecida!";
+    const reason = renderVetoDeAfirmacao("nao_esta_na_base", phrase);
+    expect(reason).toContain(phrase);
     const r = await conferirAfirmacoes(
-      adminFalso(banco()),
-      entrada("decidindo", frase),
-      { ...DEPS, fetchImpl: fetchCom({ claim_0: 0.95, supported_0: 0.05, contradicts_0: 0.1 }).fetchImpl },
+      adminFalse(database()),
+      entry("decidindo", phrase),
+      { ...DEPS, fetchImpl: fetchWith({ claim_0: 0.95, supported_0: 0.05, contradicts_0: 0.1 }).fetchImpl },
     );
-    const veredito = factualClaimGate.evaluate(gateContexto(r));
-    expect(veredito.pass).toBe(false);
-    if (veredito.pass) throw new Error("devia vetar");
-    expect(veredito.detail).toBeDefined();
-    expect(JSON.stringify(veredito.detail)).not.toContain("piscina");
+    const verdict = factualClaimGate.evaluate(gateContext(r));
+    expect(verdict.pass).toBe(false);
+    if (verdict.pass) throw new Error("devia vetar");
+    expect(verdict.detail).toBeDefined();
+    expect(JSON.stringify(verdict.detail)).not.toContain("piscina");
   });
 });
 
-describe("o estado da tarefa decide se o veredito veta", () => {
-  // A tarefa nasce em observação: um `contradiz` só é anotado em
-  // jev_observacoes e a mensagem segue. Só `decidindo` veta.
-  const contradiz = { claim_0: 0.9, supported_0: 0.1, contradicts_0: 0.95 };
+describe("the task state decides whether the verdict vetoes", () => {
 
-  it("observando: um 'contradiz' PASSA — só anota", async () => {
+
+  const contradicts = { claim_0: 0.9, supported_0: 0.1, contradicts_0: 0.95 };
+
+  it("observing: one 'contradicts' PASS — just write it down", async () => {
     const r = await conferirAfirmacoes(
-      adminFalso(banco()),
-      entrada("observando", "O check-in é a partir das 12h."),
-      { ...DEPS, fetchImpl: fetchCom(contradiz).fetchImpl },
+      adminFalse(database()),
+      entry("observando", "O check-in é a partir das 12h."),
+      { ...DEPS, fetchImpl: fetchWith(contradicts).fetchImpl },
     );
     expect(r.veredito).toBe("contradiz");
     expect(r.estado).toBe("observando");
-    expect(factualClaimGate.evaluate(gateContexto(r)).pass).toBe(true);
+    expect(factualClaimGate.evaluate(gateContext(r)).pass).toBe(true);
   });
 
-  it("decidindo: o mesmo 'contradiz' VETA", async () => {
+  it("deciding: the same 'contradicts' VETA", async () => {
     const r = await conferirAfirmacoes(
-      adminFalso(banco()),
-      entrada("decidindo", "O check-in é a partir das 12h."),
-      { ...DEPS, fetchImpl: fetchCom(contradiz).fetchImpl },
+      adminFalse(database()),
+      entry("decidindo", "O check-in é a partir das 12h."),
+      { ...DEPS, fetchImpl: fetchWith(contradicts).fetchImpl },
     );
     expect(r.estado).toBe("decidindo");
-    expect(factualClaimGate.evaluate(gateContexto(r)).pass).toBe(false);
+    expect(factualClaimGate.evaluate(gateContext(r)).pass).toBe(false);
   });
 });
 
-describe("a conferência roda FORA da transação do envio (#2121)", () => {
-  function poolFalso(eventos: string[]): pg.Pool {
+describe("the conference runs OUTSIDE the send transaction (#2121)", () => {
+  function poolFalse(events: string[]): pg.Pool {
     const client = {
       query: vi.fn(async (sql: string) => {
         const s = String(sql).toLowerCase().trim();
-        if (s.includes("pg_advisory_xact_lock")) eventos.push("lock");
-        if (s === "begin") eventos.push("begin");
-        if (s === "commit") eventos.push("commit");
+        if (s.includes("pg_advisory_xact_lock")) events.push("lock");
+        if (s === "begin") events.push("begin");
+        if (s === "commit") events.push("commit");
         return { rows: [] };
       }),
       release: vi.fn(),
     };
     return {
       connect: vi.fn(async () => {
-        eventos.push("connect");
+        events.push("connect");
         return client;
       }),
       query: vi.fn().mockResolvedValue({ rows: [{ id: "trace-1" }] }),
     } as unknown as pg.Pool;
   }
 
-  it("quando o Jev é chamado, nenhuma conexão foi tomada e nenhum lock está em posse", async () => {
-    const eventos: string[] = [];
+  it("When Jev is called, no connection has been taken and no lock is in possession", async () => {
+    const events: string[] = [];
     const r = await runBeforeSend({
-      pool: poolFalso(eventos),
+      pool: poolFalse(events),
       log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
       tenantId: "00000000-0000-4000-8000-000000000001",
       leadId: "00000000-0000-4000-8000-000000000002",
@@ -603,17 +603,17 @@ describe("a conferência roda FORA da transação do envio (#2121)", () => {
       gates: [],
       send: async () => ({ kind: "sent", idempotencyKey: "k", messageId: "m" }),
       conferirAfirmacoes: async () => {
-        eventos.push("conferiu");
+        events.push("conferiu");
         return null;
       },
     });
     expect(r.status).toBe("sent");
-    expect(eventos).toEqual(["conferiu", "connect", "begin", "lock", "commit"]);
+    expect(events).toEqual(["conferiu", "connect", "begin", "lock", "commit"]);
   });
 });
 
-describe("#2582 — a paráfrase com o preço na evidência não pode virar vetado_sem_base", () => {
-  const LOJA: readonly EvidenciaComercial[] = [
+describe("#2582 — the paraphrase with the price in evidence cannot become vetoed_sem_base", () => {
+  const STORE: readonly EvidenciaComercial[] = [
     {
       origem: "catalogo",
       referencia: "doc:peliculas-17pm",
@@ -623,123 +623,123 @@ describe("#2582 — a paráfrase com o preço na evidência não pode virar veta
     },
   ];
 
-  function naLoja(estado: "observando" | "decidindo", candidata: string) {
-    return { ...entrada(estado, candidata), lerEvidencias: () => LOJA };
+  function inStore(state: "observando" | "decidindo", candidate: string) {
+    return { ...entry(state, candidate), lerEvidencias: () => STORE };
   }
 
-  /** O Jev dizendo "isto não está na base" — é o cenário da issue. */
+
   const JEV_NEGA = { claim_0: 0.95, supported_0: 0.1, contradicts_0: 0.05 };
 
-  it("a frase do agente com o preço da evidência passa — e a observação grava 'enviado'", async () => {
-    const b = banco();
+  it("the agent's phrase with the price of evidence passes — and the observation records 'sent'", async () => {
+    const b = database();
     const r = await conferirAfirmacoes(
-      adminFalso(b),
-      naLoja("observando", "Flexível ou fosca: R$ 119,90"),
-      { ...DEPS, fetchImpl: fetchCom(JEV_NEGA).fetchImpl },
+      adminFalse(b),
+      inStore("observando", "Flexível ou fosca: R$ 119,90"),
+      { ...DEPS, fetchImpl: fetchWith(JEV_NEGA).fetchImpl },
     );
     expect(r.veredito).toBe("passa");
-    const observacao = (b.inseridas.jev_observacoes ?? [])[0] as Record<string, unknown>;
-    expect(observacao.rotulo_jev).toBe("enviado");
+    const observation = (b.inseridas.jev_observacoes ?? [])[0] as Record<string, unknown>;
+    expect(observation.rotulo_jev).toBe("enviado");
   });
 
-  it("em decidindo a mesma frase NÃO veta — o gate deixa passar", async () => {
+  it("in deciding the same sentence DO NOT veto — the gate lets it pass", async () => {
     const r = await conferirAfirmacoes(
-      adminFalso(banco()),
-      naLoja("decidindo", "Flexível ou fosca: R$ 119,90"),
-      { ...DEPS, fetchImpl: fetchCom(JEV_NEGA).fetchImpl },
+      adminFalse(database()),
+      inStore("decidindo", "Flexível ou fosca: R$ 119,90"),
+      { ...DEPS, fetchImpl: fetchWith(JEV_NEGA).fetchImpl },
     );
     expect(r.veredito).toBe("passa");
-    expect(factualClaimGate.evaluate(gateContexto(r)).pass).toBe(true);
+    expect(factualClaimGate.evaluate(gateContext(r)).pass).toBe(true);
   });
 
-  it("normalização de número/moeda: '119.90' e 'R$ 119,90' casam com o 'R$ 119,90' da evidência", async () => {
-    for (const frase of [
+  it("number/currency normalization: '119.90' and 'R$ 119.90' match the 'R$ 119.90' in the evidence", async () => {
+    for (const phrase of [
       "Flexível ou fosca: 119.90",
       "Flexível ou fosca: 119,90",
       "Flexível ou fosca: R$ 119.90",
     ]) {
       const r = await conferirAfirmacoes(
-        adminFalso(banco()),
-        naLoja("observando", frase),
-        { ...DEPS, fetchImpl: fetchCom(JEV_NEGA).fetchImpl },
+        adminFalse(database()),
+        inStore("observando", phrase),
+        { ...DEPS, fetchImpl: fetchWith(JEV_NEGA).fetchImpl },
       );
-      expect(`${frase} → ${r.veredito}`).toBe(`${frase} → passa`);
+      expect(`${phrase} → ${r.veredito}`).toBe(`${phrase} → passa`);
     }
   });
 
-  it("as três bolhas da issue passam apesar do supported baixo no preço", async () => {
-    const candidata = [
+  it("the three issue bubbles pass despite the low price support", async () => {
+    const candidate = [
       "A película para iPhone 17 Pro Max sai, como referência:",
       "3D: R$ 79,90 / Flexível ou fosca: R$ 119,90 / Privace: R$ 159,90",
       "Trabalhamos com esses modelos, mas preciso confirmar a disponibilidade com a loja.",
     ].join("\n");
-    const f = fetchCom({
+    const f = fetchWith({
       claim_0: 0.9, supported_0: 0.9, contradicts_0: 0.05,
-      // O falso negativo medido: o supported da frase com os preços.
+
       claim_1: 0.95, supported_1: 0.05, contradicts_1: 0.05,
       claim_2: 0.85, supported_2: 0.9, contradicts_2: 0.05,
     });
     const r = await conferirAfirmacoes(
-      adminFalso(banco()),
-      naLoja("observando", candidata),
+      adminFalse(database()),
+      inStore("observando", candidate),
       { ...DEPS, fetchImpl: f.fetchImpl },
     );
     expect(r.veredito).toBe("passa");
   });
 
-  it("REGRESSÃO: preço que não existe em lugar nenhum segue vetado_sem_base", async () => {
-    const b = banco();
+  it("REGRESSION: price that doesn't exist anywhere remains vetoed_sem_base", async () => {
+    const b = database();
     const r = await conferirAfirmacoes(
-      adminFalso(b),
-      naLoja("decidindo", "Flexível ou fosca: R$ 899,90"),
-      { ...DEPS, fetchImpl: fetchCom(JEV_NEGA).fetchImpl },
+      adminFalse(b),
+      inStore("decidindo", "Flexível ou fosca: R$ 899,90"),
+      { ...DEPS, fetchImpl: fetchWith(JEV_NEGA).fetchImpl },
     );
     expect(r.veredito).toBe("nao_esta_na_base");
-    expect(factualClaimGate.evaluate(gateContexto(r)).pass).toBe(false);
-    const observacao = (b.inseridas.jev_observacoes ?? [])[0] as Record<string, unknown>;
-    expect(observacao.rotulo_jev).toBe("vetado_sem_base");
+    expect(factualClaimGate.evaluate(gateContext(r)).pass).toBe(false);
+    const observation = (b.inseridas.jev_observacoes ?? [])[0] as Record<string, unknown>;
+    expect(observation.rotulo_jev).toBe("vetado_sem_base");
   });
 
-  it("REGRESSÃO: um dos itens não tem ESSE preço na evidência → segue vetado", async () => {
-    // "Privace" existe na base, mas custa R$ 159,90 — o 'todos os itens' não passa.
+  it("REGRESSION: one of the items does not have THAT price in the evidence → remains vetoed", async () => {
+
     const r = await conferirAfirmacoes(
-      adminFalso(banco()),
-      naLoja("decidindo", "Flexível ou privace: R$ 119,90"),
-      { ...DEPS, fetchImpl: fetchCom(JEV_NEGA).fetchImpl },
+      adminFalse(database()),
+      inStore("decidindo", "Flexível ou privace: R$ 119,90"),
+      { ...DEPS, fetchImpl: fetchWith(JEV_NEGA).fetchImpl },
     );
     expect(r.veredito).toBe("nao_esta_na_base");
-    expect(factualClaimGate.evaluate(gateContexto(r)).pass).toBe(false);
+    expect(factualClaimGate.evaluate(gateContext(r)).pass).toBe(false);
   });
 
-  // Achados da triagem: cada caso abaixo passava com a 1ª versão da corroboração.
+
   it.each([
-    // "3D" não é número: o 3D custa R$ 79,90, não R$ 119,90.
+
     ["preço de outro item", "3D: R$ 119,90"],
-    // Preço sem item nomeado não amarra a nada; o "17" de "17%" vem de "iPhone 17".
+
     ["preço sem item", "Sai por R$ 119,90"],
     ["percentual sem item", "Tem 17% de desconto"],
-    // O que vem depois do último preço não foi conferido.
+
     ["fato extra depois do preço", "Flexível sai por R$ 119,90 e tem frete grátis"],
     ["valor que só contém o da base", "Flexível: R$ 1.199,00"],
     ["valor que só se parece com o da base", "Flexível: R$ 11,99"],
     ["parcela que não está na base", "Flexível em 12x de R$ 9,99"],
-  ])("REGRESSÃO: %s segue vetado (%s)", async (_caso, frase) => {
+  ])("REGRESSION: %s remains vetoed (%s)", async (caseValue, phrase) => {
     const r = await conferirAfirmacoes(
-      adminFalso(banco()),
-      naLoja("decidindo", frase),
-      { ...DEPS, fetchImpl: fetchCom(JEV_NEGA).fetchImpl },
+      adminFalse(database()),
+      inStore("decidindo", phrase),
+      { ...DEPS, fetchImpl: fetchWith(JEV_NEGA).fetchImpl },
     );
-    expect(`${frase} → ${r.veredito}`).toBe(`${frase} → nao_esta_na_base`);
-    expect(factualClaimGate.evaluate(gateContexto(r)).pass).toBe(false);
+    expect(`${phrase} → ${r.veredito}`).toBe(`${phrase} → nao_esta_na_base`);
+    expect(factualClaimGate.evaluate(gateContext(r)).pass).toBe(false);
   });
 
-  it("REGRESSÃO: frase sem número nenhum não ganha corroboração — segue vetada", async () => {
+  it("REGRESSION: sentence without any number does not gain corroboration — remains vetoed", async () => {
     const r = await conferirAfirmacoes(
-      adminFalso(banco()),
-      naLoja("decidindo", "Temos sim, piscina aquecida!"),
-      { ...DEPS, fetchImpl: fetchCom({ claim_0: 0.95, supported_0: 0.05, contradicts_0: 0.1 }).fetchImpl },
+      adminFalse(database()),
+      inStore("decidindo", "Temos sim, piscina aquecida!"),
+      { ...DEPS, fetchImpl: fetchWith({ claim_0: 0.95, supported_0: 0.05, contradicts_0: 0.1 }).fetchImpl },
     );
     expect(r.veredito).toBe("nao_esta_na_base");
-    expect(factualClaimGate.evaluate(gateContexto(r)).pass).toBe(false);
+    expect(factualClaimGate.evaluate(gateContext(r)).pass).toBe(false);
   });
 });

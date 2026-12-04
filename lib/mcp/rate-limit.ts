@@ -1,57 +1,57 @@
-/** Teto de chamadas do MCP server (Spec 11 §7). */
+
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 
 import { McpAuthError } from "./auth";
 import type { McpAuthResult } from "./auth";
 import type { McpToolCategory } from "./types";
 
-/** Spec 11 §7 — os três números, em um lugar só. */
+
 export const TETO_POR_TOKEN = 60;
 export const TETO_POR_ORGANIZACAO = 600;
 export const TETO_DE_ESCRITA = 30;
 export const JANELA_SEGUNDOS = 60;
 
-/** MCP error code para 429 (Spec 11 §2.3). */
+
 const MCP_RATE_LIMITED = -32004;
 
 /** Cobra os tetos ANTES de a tool rodar. Estoura `McpAuthError(-32004)`. */
 export async function verificarTetoMcp(
   auth: McpAuthResult,
-  categoria: McpToolCategory,
+  category: McpToolCategory,
 ): Promise<void> {
-  const ehEscrita = categoria === "write";
+  const isWrite = category === "write";
 
-  // Sequencial, e não `Promise.all`: o `allowed` de cada bucket INCREMENTA o
-  // contador.
-  const porToken = await checkRateLimit(
+
+
+  const byToken = await checkRateLimit(
     `mcp:tok:${auth.apiTokenId}`,
     TETO_POR_TOKEN,
     JANELA_SEGUNDOS,
   );
-  if (!porToken.allowed) throw recusa("token");
+  if (!byToken.allowed) throw refusal("token");
 
-  const porOrganizacao = await checkRateLimit(
+  const byOrganization = await checkRateLimit(
     `mcp:org:${auth.organizationId}`,
     TETO_POR_ORGANIZACAO,
     JANELA_SEGUNDOS,
   );
-  if (!porOrganizacao.allowed) throw recusa("organização");
+  if (!byOrganization.allowed) throw refusal("organização");
 
-  if (!ehEscrita) return;
+  if (!isWrite) return;
 
-  const porEscrita = await checkRateLimit(
+  const byWrite = await checkRateLimit(
     `mcp:w:${auth.apiTokenId}`,
     TETO_DE_ESCRITA,
     JANELA_SEGUNDOS,
   );
-  if (!porEscrita.allowed) throw recusa("escrita");
+  if (!byWrite.allowed) throw refusal("escrita");
 }
 
-/** A mensagem diz QUAL teto e QUANDO tentar de novo. */
-function recusa(qual: string): McpAuthError {
+
+function refusal(which: string): McpAuthError {
   return new McpAuthError(
     MCP_RATE_LIMITED,
     429,
-    `MCP call cap exceeded (${qual}). Try again in ${JANELA_SEGUNDOS}s.`,
+    `MCP call cap exceeded (${which}). Try again in ${JANELA_SEGUNDOS}s.`,
   );
 }

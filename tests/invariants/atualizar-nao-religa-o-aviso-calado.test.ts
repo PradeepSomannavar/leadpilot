@@ -9,16 +9,16 @@ import { sql } from "./psql-transporte";
 const BASELINE = join(process.cwd(), "supabase", "baseline.sql");
 
 const ORG = "93510000-0000-4000-8000-000000000001";
-const USUARIO = "93510000-1111-4000-8000-000000000001";
+const USER = "93510000-1111-4000-8000-000000000001";
 const CALOU = "93510000-2222-4000-8000-000000000001";
-const NAO_CALOU = "93510000-2222-4000-8000-000000000002";
+const NOTCALOU = "93510000-2222-4000-8000-000000000002";
 
-/** Re-aplicar o baseline leva dezenas de segundos sob carga — o default de 30s não cabe. */
-const TEMPO_DE_UM_UPDATE = 300_000;
 
-// ponytail: cópia de `atualizar-nao-desliga-o-lembrete.test.ts` (já são três); vira helper
-// em `psql-transporte.ts` quando alguém mexer nas outras duas.
-function reaplicarOBaseline(): void {
+const TIME_OF_ONE_UPDATE = 300_000;
+
+
+
+function reaplicarBaseline(): void {
   const psqlLocal = process.env.TEST_DB_PSQL;
   const container = process.env.TEST_DB_CONTAINER;
   const argsPsql = ["-v", "ON_ERROR_STOP=1", "-q", "-f", "-"];
@@ -35,42 +35,42 @@ function reaplicarOBaseline(): void {
   expect(r.status, `re-aplicar o baseline falhou:\n${r.stderr.slice(-2000)}`).toBe(0);
 }
 
-function caladosDe(id: string): string {
+function caladosOf(id: string): string {
   return sql(`select array_to_string(tipos_calados, ',') from public.push_subscriptions where id = '${id}';`);
 }
 
-describe("o aviso calado sobrevive a um update.sh", () => {
+describe("silent warning survives an update.sh", () => {
   beforeAll(() => {
     sql(`
-      insert into auth.users (id, email) values ('${USUARIO}', 'aviso-calado-9351@invariant.test')
+      insert into auth.users (id, email) values ('${USER}', 'aviso-calado-9351@invariant.test')
       on conflict (id) do nothing;
       insert into public.organizations (id, slug, legal_name, display_name, settings)
       values ('${ORG}', 'inv-9351-aviso-calado', 'Aviso Calado LTDA', 'Aviso Calado', '{}'::jsonb)
       on conflict (id) do nothing;
       insert into public.push_subscriptions (id, organization_id, user_id, endpoint, p256dh, auth, tipos_calados)
-      values ('${CALOU}', '${ORG}', '${USUARIO}', 'https://fcm.googleapis.com/fcm/send/inv-9351-calou', 'p', 'a',
+      values ('${CALOU}', '${ORG}', '${USER}', 'https://fcm.googleapis.com/fcm/send/inv-9351-calou', 'p', 'a',
               array['message', 'handoff']);
       insert into public.push_subscriptions (id, organization_id, user_id, endpoint, p256dh, auth)
-      values ('${NAO_CALOU}', '${ORG}', '${USUARIO}', 'https://fcm.googleapis.com/fcm/send/inv-9351-nao-calou', 'p', 'a');
+      values ('${NOTCALOU}', '${ORG}', '${USER}', 'https://fcm.googleapis.com/fcm/send/inv-9351-nao-calou', 'p', 'a');
     `);
   });
 
   it(
-    "re-aplicar o baseline não mexe nos tipos que cada aparelho calou",
+    "re-applying the baseline does not change the types that each device has silenced",
     () => {
-      // Ponto de partida conferido: sem isto, um banco que já chegasse vazio
-      // deixaria o caso verde por vacuidade.
-      expect(caladosDe(CALOU)).toBe("message,handoff");
-      expect(caladosDe(NAO_CALOU)).toBe("");
 
-      reaplicarOBaseline();
+
+      expect(caladosOf(CALOU)).toBe("message,handoff");
+      expect(caladosOf(NOTCALOU)).toBe("");
+
+      reaplicarBaseline();
 
       expect(
-        caladosDe(CALOU),
+        caladosOf(CALOU),
         "a atualização religou avisos que o aparelho tinha calado — o celular volta a tocar sem a pessoa ter mexido",
       ).toBe("message,handoff");
-      expect(caladosDe(NAO_CALOU), "o aparelho que não calou nada deixou de receber algum tipo").toBe("");
+      expect(caladosOf(NOTCALOU), "o aparelho que não calou nada deixou de receber algum tipo").toBe("");
     },
-    TEMPO_DE_UM_UPDATE,
+    TIME_OF_ONE_UPDATE,
   );
 });

@@ -1,127 +1,127 @@
-# W2 — Não perder o cliente (pacote `reter`)
+# W2 — Don't lose the customer (package `reter`)
 
 **Worktree:** `/Users/rafaelmelgaco/DeskcommCRM-ia360-w2-reter` (branch `feat/ia-360-w2-reter`, base `d25cd1c`)
-**Pacote alvo:** `reter` — hoje **vazio**. Esta é a wave mais importante do épico.
+**Target package:** `reter` — today **empty**. This is the most important wave of the epic.
 
 ---
 
-## CONTEXTO
+## CONTEXT
 
-Leia **antes de tudo**, nesta ordem:
+Read **first of all**, in this order:
 
-1. `docs/handoffs/BRIEFING-ia-360.md` — o contrato inteiro. Não é opcional.
-2. `docs/doctrine/sistema-vivo.md` — a lei de arquitetura. **Leia o invariante 4 duas vezes.**
-3. `HANDOFF-ia-360.md` — a linha de base medida.
+1. `docs/handoffs/BRIEFING-ia-360.md` — the entire contract. It is not optional.
+2. `docs/doctrine/sistema-vivo.md` — the law of architecture. **Read invariant 4 twice.**
+3. `HANDOFF-ia-360.md` — the measured baseline.
 
-### Por que esta wave existe
+### Why does this wave exist
 
-A doutrina do repo diz, em uma frase:
+The repo doctrine says, in one sentence:
 
-> Chegou uma demanda — um lead interessado ou um usuário com um problema — e o sistema é
-> responsável pela linha do tempo inteira dessa demanda até a resolução ou o encerramento
-> declarado pelo próprio lead. **Nada pode morrer no sistema por falta de resposta.**
+> A demand has arrived — an interested lead or a user with a problem — and the system is
+> responsible for the entire timeline of this demand until resolution or closure
+> declared by the lead itself. **Nothing can die in the system due to lack of response.**
 
-E o invariante 4 diz que follow-up **não é uma feature de agendamento — é o mecanismo anti-morte.**
+And invariant 4 says that follow-up **is not a scheduling feature — it's the anti-death mechanism.**
 
-Medição na linha de base (`687716a`): existem **zero** capacidades de follow-up no catálogo MCP.
-O agente configurado na tela **não consegue agendar um retorno**. A máquina de follow-up existe e
-funciona (`lib/agent-engine/agent/schedule-followup.ts`, `followup-turn.ts`, `cron/scheduler.ts`,
-o worker em `app/api/v1/cron/followup-flow-worker/`), mas o agente só a alcança por um caminho
-hardcoded no engine — invisível e não configurável.
+Baseline Measurement (`687716a`): There are **zero** follow-up capabilities in the MCP catalog.
+The agent configured on the screen is **unable to schedule a return**. The follow-up machine exists and
+works (`lib/agent-engine/agent/schedule-followup.ts`, `followup-turn.ts`, `cron/scheduler.ts`,
+the worker at `app/api/v1/cron/followup-flow-worker/`), but the agent only reaches it via one path
+hardcoded in the engine — invisible and not configurable.
 
-Ou seja: **o invariante mais importante da doutrina não tem como ser cumprido pelo agente que o
-usuário configura.** É isso que você vai consertar.
+In other words: **the most important invariant of the doctrine cannot be fulfilled by the agent who
+user configures.** This is what you will fix.
 
-## FUNÇÃO
+## FUNCTION
 
-Você entrega as mãos que impedem uma demanda de morrer.
+You hand over the hands that prevent a demand from dying.
 
-## DIRECIONAMENTO
+## DIRECTION
 
-### O que já existe e você REUSA (Decisão 4 do briefing: a tool é fachada fina)
+### What already exists and you REUSE (Decision 4 of the briefing: the tool is a thin façade)
 
-Rotas com a regra de negócio já implementada:
+Routes with the business rule already implemented:
 
-- `app/api/v1/ai/followups/enrollments/` e `.../[id]/cancel/`
+- `app/api/v1/ai/followups/enrollments/` and `.../[id]/cancel/`
 - `app/api/v1/ai/followups/queue/`
 - `app/api/v1/ai/followup-flows/` (+ `[id]/publish`, `[id]/disable`, `[id]/rollback`)
-- `app/api/v1/leads/at-risk/` — o Radar de Risco
+- `app/api/v1/leads/at-risk/` — the Risk Radar
 - `app/api/v1/leads/[id]/reactivation/`, `app/api/v1/leads/reactivations/`
 - `app/api/v1/leads/[id]/next-action/`
 
-Libs de domínio já extraídas: `lib/leads/risk-radar.ts`, `lib/leads/reactivation.ts`,
+Already extracted domain libs: `lib/leads/risk-radar.ts`, `lib/leads/reactivation.ts`,
 `lib/leads/next-action.ts`, `lib/leads/risk-since.ts`, `lib/followup/`.
 
-**Nunca duplique o SQL.** Se a regra estiver dentro do `route.ts`, extraia para
-`lib/<dominio>/operations.ts` e faça o `route.ts` chamar a função extraída — o teste existente da
-rota é a sua rede de segurança. Se a IA e o humano operarem por regras diferentes, o sistema mente
-para um dos dois.
+**Never duplicate the SQL.** If the rule is within `route.ts`, extract it to
+`lib/<dominio>/operations.ts` and have `route.ts` call the extracted function — the existing test of the
+route is your safety net. If the AI and the human operate by different rules, the system lies
+for one of the two.
 
 ### Capacidades a entregar
 
-Declare em `lib/mcp/tools/catalogo/retencao.ts` (arquivo **novo**, seu; ninguém mais escreve nele)
-e os handlers em `lib/mcp/tools/retencao.ts`. Registre em `lib/mcp/tools/index.ts` e no agregador
-`lib/mcp/tools/catalogo/index.ts` — **uma linha de import e uma de spread**, não toque no resto.
+Declare in `lib/mcp/tools/catalogo/retencao.ts` (your **new** file; no one else writes to it)
+and the handlers at `lib/mcp/tools/retencao.ts`. Register at `lib/mcp/tools/index.ts` and the aggregator
+`lib/mcp/tools/catalogo/index.ts` — **one import line and one spread line**, don't touch the rest.
 
-Cobertura esperada (leitura, escrita, atualização, encerramento):
+Expected coverage (reading, writing, updating, closing):
 
-- **Agendar retorno** para um cliente ou oportunidade, com prazo e motivo.
-- **Cancelar retorno agendado** — quando o cliente já respondeu, insistir é dano.
-- **Listar retornos agendados** de um cliente/oportunidade, e o que está por vir.
-- **Consultar quem esfriou** — o Radar de Risco, com a classificação (crítico / em risco / em voo).
-- **Registrar encerramento da demanda** — o outro lado do invariante 4: uma demanda aberta precisa
-  ter *próximo passo* **ou** *resolução registrada*. Sem isto o anti-morte fica pela metade.
-- **Propor reativação** de um cliente que esfriou.
+- **Schedule feedback** for a client or opportunity, with deadline and reason.
+- **Cancel scheduled return** — when the customer has already responded, insisting is harmful.
+- **List scheduled returns** of a client/opportunity, and what's coming up.
+- **Check who got cold** — the Risk Radar, with the classification (critical / at risk / in flight).
+- **Record demand closure** — the other side of invariant 4: an open demand needs
+have *next step* **or** *recorded resolution*. Without this, anti-death is half done.
+- **Propose reactivation** of a client that has gone cold.
 
-Nomes técnicos: siga o padrão `crm_*` do catálogo. Rótulos em português de gente — o gate
-`tests/unit/catalogo-tools-leigo-friendly.test.ts` reprova jargão, e a palavra "follow-up" está na
-lista de jargão proibido: para o dono da clínica isso se chama **retorno** ou **acompanhamento**.
+Technical names: follow the catalog pattern `crm_*`. Portuguese labels for people — the gate
+`tests/unit/catalogo-tools-leigo-friendly.test.ts` disapproves of jargon, and the word "follow-up" is in the
+list of prohibited jargon: for the clinic owner this is called **return** or **follow-up**.
 
-### O gate do sistema vivo (por capacidade)
+### The live system gate (by capacity)
 
-Nenhuma entra sem as 7 respostas do checklist (briefing §5). Em especial:
+None enter without the 7 answers on the checklist (briefing §5). In particular:
 
-- **Emite atividade visível.** Agendar um retorno é evento de vida do lead: emita
-  `crm_lead_activities` via `lib/leads/activity-emitter.ts`. **Não invente emissor novo** e **nunca
-  use string literal** para o tipo — use a constante compartilhada (`lib/leads/activity-vocabulary.ts`).
-  Leia o cabeçalho de `tests/invariants/vocabulario-banco-x-typescript.test.ts` antes: essa coluna é
-  de vocabulário ABERTO e deliberadamente não tem CHECK constraint — entender o porquê evita que
-  você "complete" o schema e quebre o `update.sh` dos clones.
-- **Aparece na tela.** O retorno agendado pelo agente tem que ser visível ao humano — o Radar
-  (`/app/radar`) e a timeline do inbox são os lugares naturais. Se não aparecer, é ilha.
-- **Continuidade nas duas direções.** Se o humano cancela um retorno, o agente precisa saber ao
+- **Imits visible activity.** Scheduling a callback is a lead life event: emit
+`crm_lead_activities` via `lib/leads/activity-emitter.ts`. **Do not invent a new transmitter** and **never
+  use a string literal** for the type — use the shared constant (`lib/leads/activity-vocabulary.ts`).
+Read `tests/invariants/vocabulario-banco-x-typescript.test.ts`'s header first: this column is
+of OPEN vocabulary and deliberately has no CHECK constraint — understanding why prevents
+you "complete" the schema and break the `update.sh` of the clones.
+- **Appears on the screen.** The return scheduled by the agent must be visible to the human — the Radar
+(`/app/radar`) and the inbox timeline are the natural places. If it doesn't appear, it's an island.
+- **Continuity in both directions.** If the human cancels a return, the agent needs to know at the time
   retomar.
 
-### Quando você tirar `reter` da dívida
+### When you get `reter` out of debt
 
 `tests/unit/catalogo-tools-leigo-friendly.test.ts` declara `PACOTES_VAZIOS_CONHECIDOS = ["reter",
-"evoluir"]`. Ao entregar, **remova `"reter"` dessa lista.** Há uma segunda guarda que reprova se
-você preencher o pacote e esquecer de tirar da dívida — ela existe para impedir que a lista
-envelheça e minta para a próxima pessoa.
+"evoluir"]`. Ao entregar, **remova `"reter"` from this list.** There is a second guard who disapproves if
+you fill out the packet and forget to take out the debt — it exists to prevent the list
+get old and lie to the next person.
 
 ## OBJETIVO
 
-Que nenhum cliente interessado morra no sistema por falta de resposta — e que o agente que o dono
-da clínica configura na tela seja capaz de garantir isso sozinho.
+That no interested customer dies in the system due to lack of response — and that the agent who owns it
+of the clinic sets up on the screen be able to guarantee this yourself.
 
 ## RESULTADO ESPERADO
 
-- `pnpm typecheck` limpo, `pnpm lint` sem erros novos, `pnpm test:unit` verde.
-- `pnpm test:db` verde — você toca emissão de atividade; `test:unit` **não** inclui
-  `tests/invariants/**`, então concluir "tudo verde" só com ele é falso verde.
-- **E2E em tela com Playwright**: um lead esfria, o agente agenda o retorno, o retorno aparece no
-  Radar e na timeline, o humano cancela, e o agente vê o cancelamento. Evidência visual salva.
-- Mudança de schema (se houver): **migration versionada + apêndice idempotente no
-  `supabase/baseline.sql` + linha no `MANIFEST.md`**. Os três, sempre juntos — o kit self-host
-  aplica só o baseline; migration que não chega lá não chega ao cliente.
-- `HANDOFF-ia-360.md` alimentado a cada marco, com SHA.
+- Clean `pnpm typecheck`, no new errors in `pnpm lint`, green `pnpm test:unit`.
+- `pnpm test:db` green — you touch activity broadcast; `test:unit` **not** includes
+`tests/invariants/**`, so concluding "all green" with just it is false green.
+- **E2E on screen with Playwright**: a lead goes cold, the agent schedules the return, the return appears in the
+Radar and timeline, the human cancels, and the agent sees the cancellation. Visual evidence saved.
+- Schema change (if any): **versioned migration + idempotent appendix in
+`supabase/baseline.sql` + line in `MANIFEST.md`**. All three, always together — the self-host kit
+applies only the baseline; migration that doesn't get there doesn't reach the client.
+- `HANDOFF-ia-360.md` fed at each milestone, with SHA.
 
-**Sabote antes de confiar.** Todo teste novo: quebre a propriedade de propósito, confirme que
-reprova, desfaça.
+**Sabotage before you trust.** Every new test: break the property on purpose, confirm that
+reprove, undo.
 
 ## LIMITES
 
-- Não toque em `lib/mcp/tools/catalogo/` além do **seu** arquivo + as 2 linhas no agregador.
-- Não renomeie nenhum `name` de tool existente.
-- Não mexa no engine de envio / anti-ban (`runBeforeSend`) — se precisar, avise o Maestro.
-- Bug encontrado é para consertar na causa raiz, não para devolver.
+- Don't touch `lib/mcp/tools/catalogo/` other than **your** file + the 2 lines in the aggregator.
+- Do not rename any existing tool `name`.
+- Don't touch the sending / anti-ban engine (`runBeforeSend`) — if necessary, let the Maestro know.
+- Bug found is to fix at the root cause, not to return.

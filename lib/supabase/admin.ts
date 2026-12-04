@@ -11,8 +11,6 @@ export function createAdminClient(): SupabaseClient {
   if (_admin) return _admin;
 
   _admin = createSupabaseClient(
-    // #1082: base na URL pública (origem dos links que este client gera) e o
-    // endereço interno só no transporte, no `global.fetch` — mesma regra de …
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.SUPABASE_SERVICE_ROLE_KEY,
     {

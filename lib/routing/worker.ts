@@ -1,4 +1,3 @@
-/** Worker de roteamento de conversas (G5-02 — AT-03, spec 13 §5). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -31,14 +30,8 @@ export type RoutingOutcome =
   | "skipped_conv_missing"
   | "skipped_invalid_payload"
   | "skipped_contato_pessoal"
-  /** #3937: contato do tipo `fornecedor` não entra na distribuição automática. */
   | "skipped_contato_fornecedor"
-  /** #3717: o caso mais recente da conversa não pede uma pessoa agora. */
   | "skipped_caso_sem_humano"
-  /**
-   * #3966: o número pediu para esperar a IA qualificar. O pedido NÃO foi
-   * consumido — ficou guardado até o prazo máximo, ou até a passagem para humano.
-   */
   | "waiting_ia_qualificando"
   | "assign_lost_race"
   | "error";
@@ -49,15 +42,14 @@ export interface RoutingSummary {
   errors: string[];
 }
 
-/** A linha como ela sai da VARREDURA (#3878, item 3): sem `payload`/`metadata`. */
-interface EventoDaFila {
+interface EventOfQueue {
   id: string;
   organization_id: string;
   consumed_by: string[];
   attempts: number;
 }
 
-interface EventRow extends EventoDaFila {
+interface EventRow extends EventOfQueue {
   payload: Record<string, unknown>;
   metadata: Record<string, unknown> | null;
   claimed_at?: string;
@@ -83,7 +75,6 @@ const EMPTY_OUTCOMES = (): Record<RoutingOutcome, number> => ({
 
 export interface RoutingWorkerOptions {
   batchSize?: number;
-  /** Relógio injetável (testes) — usado na elegibilidade (horário) e no backoff. */
   now?: Date;
 }
 
@@ -93,8 +84,6 @@ export async function runRoutingWorker(opts: RoutingWorkerOptions = {}): Promise
   const batchSize = Math.min(Math.max(opts.batchSize ?? DEFAULT_BATCH_SIZE, 1), 500);
   const summary: RoutingSummary = { batch_size: 0, outcomes: EMPTY_OUTCOMES(), errors: [] };
 
-  // Recupera execução interrompida sem criar outro evento. O timestamp do
-  // claim cerca o fechamento: um worker antigo não conclui a nova tentativa.
   const { data: abandoned, error: recoveryError } = await admin
     .from("event_log")
     .select("id, organization_id, updated_at")
@@ -116,8 +105,6 @@ export async function runRoutingWorker(opts: RoutingWorkerOptions = {}): Promise
       .eq("updated_at", previous.updated_at);
     if (error) summary.errors.push("routing_recovery_failed");
   }
-  // `payload`/`metadata` são o JSONB gordo da linha, e este pull traz até 100
-  // eventos por tique só para decidir QUAIS reclamar.
   const { data: rawEvents, error: pullErr } = await admin
     .from("event_log")
     .select("id, organization_id, consumed_by, attempts")
@@ -132,14 +119,12 @@ export async function runRoutingWorker(opts: RoutingWorkerOptions = {}): Promise
     return summary;
   }
 
-  const naFila = (rawEvents ?? []).filter(
+  const inQueue = (rawEvents ?? []).filter(
     (e) => !(Array.isArray(e.consumed_by) && e.consumed_by.includes(ROUTING_WORKER_KEY)),
-  ) as EventoDaFila[];
+  ) as EventOfQueue[];
 
-  for (const candidato of naFila) {
-    // O claim devolve a linha COM o corpo; quem perde a corrida (outro worker
-    // pegou) não custa um byte de `payload`/`metadata`.
-    const event = await claimEvent(candidato);
+  for (const candidateLocal of inQueue) {
+    const event = await claimEvent(candidateLocal);
     if (!event) continue;
     summary.batch_size += 1;
     try {
@@ -191,35 +176,29 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
     return "skipped_conv_missing";
   }
 
-  // Contato pessoal não distribui (spec 21, caminho 9): depois da leitura da
-  // conversa — o pulo precisa do contato, que só ela tem.
-  const { data: contato } = await admin
+  const { data: contact } = await admin
     .from("contacts")
     .select("is_personal, contact_type")
     .eq("id", conv.contact_id)
     .eq("organization_id", orgId)
     .maybeSingle();
-  const contatoDaConversa = contato as
+  const contactOfConversation = contact as
     | { is_personal?: boolean; contact_type?: string | null }
     | null;
-  if (contatoDaConversa?.is_personal === true) {
+  if (contactOfConversation?.is_personal === true) {
     await markDone(event, "skipped_contato_pessoal");
     return "skipped_contato_pessoal";
   }
-  // Fornecedor: `contact_type` nasce 'cliente' no banco (migration 0763), então
-  // quem nunca falou de tipo continua distribuindo.
-  if (contatoDaConversa?.contact_type === "fornecedor") {
+  if (contactOfConversation?.contact_type === "fornecedor") {
     await markDone(event, "skipped_contato_fornecedor");
     return "skipped_contato_fornecedor";
   }
 
-  // O CASO DA CONVERSA (#3717): a pergunta que a fila nunca fazia.
-  const motivoDoCaso = await motivoDoCasoParaRoteamento(admin, orgId, {
+  const reasonOfCase = await motivoDoCasoParaRoteamento(admin, orgId, {
     id: conversationId,
     last_inbound_at: (conv as { last_inbound_at?: string | null }).last_inbound_at ?? null,
   });
 
-  // organizations.settings.routing → Zod (default manual; knobs = config, não hardcode).
   const { data: org, error: orgError } = await admin
     .from("organizations")
     .select("settings")
@@ -230,40 +209,25 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
   const settings = (org?.settings ?? {}) as { routing?: unknown };
   const config = routingConfigSchema.parse(settings.routing ?? {});
 
-  // Regra POR NÚMERO (#2331): o canal pode ter modo próprio e um atendente de
-  // destino padrão.
-  const regraDoNumero = await carregarRegraDoNumero(admin, orgId, conv.channel_session_id);
-  const efetivo = resolverRoteamentoPorNumero(config, regraDoNumero);
+  const ruleOfNumber = await carregarRegraDoNumero(admin, orgId, conv.channel_session_id);
+  const effective = resolverRoteamentoPorNumero(config, ruleOfNumber);
 
   const alreadyAssigned = Boolean(conv.assigned_to_user_id);
-  /**
-   * (migration 9062) A FILA da conversa. Quando existe, ela manda em QUEM pode
-   * receber — é o que transforma "setor que agrupa" em "fila que distribui". …
-   */
-  // (revisão do mantenedor, 31/10) O `sector_id` PRECISA vir no select acima.
-  const sectorIdBruto = strOrNull(conv.sector_id);
-  // Módulo `setores` desligado ⇒ a fila não manda: quem desligou o módulo não
-  // espera que a conversa pare de ser distribuída pelo número.
-  const sectorId = sectorIdBruto && (await moduloLigado(admin, "setores")) ? sectorIdBruto : null;
-  /**
-   * O destino padrão NÃO depende da lista de elegíveis do modo: é entrega
-   * direta. Mas ele não pode furar a fila:
-   */
-  const viaDestinoPadrao = !alreadyAssigned && Boolean(efetivo.defaultAssigneeUserId)
-    && (!sectorId || await ehMembroDaFila(admin, orgId, sectorId, efetivo.defaultAssigneeUserId as string));
+  const sectorIdRaw = strOrNull(conv.sector_id);
+  const sectorId = sectorIdRaw && (await moduloLigado(admin, "setores")) ? sectorIdRaw : null;
+  const viaDestinationDefault = !alreadyAssigned && Boolean(effective.defaultAssigneeUserId)
+    && (!sectorId || await ehMembroDaFila(admin, orgId, sectorId, effective.defaultAssigneeUserId as string));
 
-  // A IA AINDA ESTÁ QUALIFICANDO? (#3966) — só é perguntado quando o NÚMERO
-  // ligou a opção (`ai_wait_minutes`, desligada de fábrica; doc 311).
-  let esperaPelaIAAte: string | null = null;
-  const minutosDeEspera = regraDoNumero?.ai_wait_minutes ?? null;
+  let waitByAiUntil: string | null = null;
+  const minutesOfWait = ruleOfNumber?.ai_wait_minutes ?? null;
   if (
-    minutosDeEspera !== null &&
+    minutesOfWait !== null &&
     !alreadyAssigned &&
-    !motivoDoCaso &&
-    !viaDestinoPadrao &&
-    (efetivo.mode === "round_robin" || efetivo.mode === "load")
+    !reasonOfCase &&
+    !viaDestinationDefault &&
+    (effective.mode === "round_robin" || effective.mode === "load")
   ) {
-    const qualificando = await lerQualificacaoDaIA(admin, orgId, {
+    const qualifying = await lerQualificacaoDaIA(admin, orgId, {
       channel_session_id: conv.channel_session_id,
       active_ai_agent_id:
         (conv as { active_ai_agent_id?: string | null }).active_ai_agent_id ?? null,
@@ -272,21 +236,19 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
       last_handoff_at: (conv as { last_handoff_at?: string | null }).last_handoff_at ?? null,
       assigned_to_user_id: conv.assigned_to_user_id ?? null,
     }, now);
-    const marca = lerEsperaPelaIA(event.metadata);
-    if (qualificando) {
-      const prazo = prazoDaEspera(marca, now, minutosDeEspera);
-      if (!prazo.vencida) {
-        esperaPelaIAAte = prazo.ate;
-        event.metadata = { ...(event.metadata ?? {}), espera_pela_ia: { desde: prazo.desde } };
-      } else if (!prazo.avisada && (await avisarEsperaVencida(orgId, conversationId, minutosDeEspera))) {
+    const brand = lerEsperaPelaIA(event.metadata);
+    if (qualifying) {
+      const deadline = prazoDaEspera(brand, now, minutesOfWait);
+      if (!deadline.vencida) {
+        waitByAiUntil = deadline.ate;
+        event.metadata = { ...(event.metadata ?? {}), espera_pela_ia: { desde: deadline.desde } };
+      } else if (!deadline.avisada && (await notifyWaitExpired(orgId, conversationId, minutesOfWait))) {
         event.metadata = {
           ...(event.metadata ?? {}),
-          espera_pela_ia: { desde: prazo.desde, avisada: true },
+          espera_pela_ia: { desde: deadline.desde, avisada: true },
         };
       }
-    } else if (marca) {
-      // A IA saiu do caminho (passou para humano, foi pausada): a espera
-      // acabou.
+    } else if (brand) {
       event.metadata = { ...(event.metadata ?? {}), espera_pela_ia: null };
     }
   }
@@ -294,9 +256,9 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
   let eligibles: Awaited<ReturnType<typeof loadEligibleAttendants>> = [];
   if (
     !alreadyAssigned &&
-    esperaPelaIAAte === null &&
-    !viaDestinoPadrao &&
-    (efetivo.mode === "round_robin" || efetivo.mode === "load")
+    waitByAiUntil === null &&
+    !viaDestinationDefault &&
+    (effective.mode === "round_robin" || effective.mode === "load")
   ) {
     try {
       eligibles = await loadEligibleAttendants(admin, orgId, now, sectorId
@@ -304,8 +266,6 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
         : { kind: "conversation_channel", channelSessionId: conv.channel_session_id });
     } catch (error) {
       if (error instanceof InvalidRoutingSector) {
-        // A fila sumiu entre o enfileiramento e o processamento. A conversa não
-        // perde nada: o `set null` da FK já a deixou sem fila;
         await notice(orgId, conversationId, "invalid_sector");
         await markDone(event, "skipped_invalid_sector");
         return "skipped_invalid_sector";
@@ -317,29 +277,23 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
     }
   }
 
-  // A EXCLUSÃO DE 24 H DA DEVOLUÇÃO AO RODÍZIO (issue #2985). Quem recebeu esta
-  // conversa do rodízio e não respondeu no prazo fica fora dela por um dia …
-  const elegiveis = filtrarCandidatosExcluidos(eligibles, conv.metadata, now.getTime());
+  const eligibleItems = filtrarCandidatosExcluidos(eligibles, conv.metadata, now.getTime());
 
   const action = decideRouting({
-    mode: efetivo.mode,
+    mode: effective.mode,
     alreadyAssigned,
-    eligibles: elegiveis,
+    eligibles: eligibleItems,
     config,
-    // (revisão do mantenedor, 31/10) O destino padrão só entra no decide quando
-    // ele PODE receber.
-    defaultAssigneeUserId: viaDestinoPadrao ? efetivo.defaultAssigneeUserId : null,
+    defaultAssigneeUserId: viaDestinationDefault ? effective.defaultAssigneeUserId : null,
     attempts: event.attempts,
     now,
-    motivoDoCaso,
-    esperaPelaIAAte,
+    motivoDoCaso: reasonOfCase,
+    esperaPelaIAAte: waitByAiUntil,
   });
 
   switch (action.kind) {
     case "assign": {
-      // O destino padrão não passou pela régua de elegibilidade (não é
-      // rodízio):
-      const schedule = viaDestinoPadrao
+      const schedule = viaDestinationDefault
         ? null
         : (eligibles.find((candidate) => candidate.userId === action.userId)?.scheduleSnapshot ??
           {});
@@ -362,7 +316,6 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
             "candidate_revoked",
             "candidate_not_allowed",
             "capacity_changed",
-            // (9062) a fila mudou entre a leitura e o claim: reenfileira, não quebra.
             "candidate_not_in_sector",
           ].includes(String(result))
         ) {
@@ -400,8 +353,6 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
           mode: config.mode,
         });
       }
-      // #3717: o motivo do caso vai para o `metadata` do evento. As duas causas
-      // ("esperando o cliente" × "caso concluído") viram o MESMO outcome de …
       await markDone(
         event,
         outcome,
@@ -421,8 +372,6 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
       return "requeued_no_eligible";
     }
     case "wait_ai": {
-      // Um reagendamento só, para o PRAZO — não a cada minuto. O pedido some da
-      // varredura até lá, então não ocupa o lote nem gera rodada de trabalho. …
       await requeueEvent(
         event,
         now,
@@ -435,25 +384,20 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
   }
 }
 
-/** Título fixo: é por ele que quem lê a Central reconhece o aviso. */
-const TITULO_DA_ESPERA_VENCIDA = "The AI didn't hand off the conversation in time";
+const TITLE_OF_WAIT_EXPIRED = "The AI didn't hand off the conversation in time";
 
-/**
- * O aviso do prazo vencido (#3966). Insere direto, sem `on conflict`: quem
- * impede a repetição é a marca `avisada` no `metadata` do pedido.
- */
-async function avisarEsperaVencida(
+async function notifyWaitExpired(
   orgId: string,
   conversationId: string,
-  minutos: number,
+  minutes: number,
 ): Promise<boolean> {
   const { error } = await createAdminClient().from("agent_inbox_items").insert({
     organization_id: orgId,
     kind: "routing_ia_wait_expired",
     severity: "warn",
-    title: TITULO_DA_ESPERA_VENCIDA,
+    title: TITLE_OF_WAIT_EXPIRED,
     body:
-      `The AI handled this conversation for ${minutos} minutes, the time limit set for this number, and didn't pass it to the team. The conversation went into distribution. If this keeps happening, check this number's AI agent and the time limit in Settings → Service.`,
+      `The AI handled this conversation for ${minutes} minutes, the time limit set for this number, and didn't pass it to the team. The conversation went into distribution. If this keeps happening, check this number's AI agent and the time limit in Settings → Service.`,
     ref_kind: "conversation",
     ref_id: conversationId,
   });
@@ -468,28 +412,25 @@ async function avisarEsperaVencida(
   return true;
 }
 
-// --- event lifecycle (mesma mecânica do agent-dispatcher; status ∈ pending|processing|done|dead) ---
 
-async function claimEvent(naFila: EventoDaFila): Promise<EventRow | null> {
+async function claimEvent(inQueueLocal: EventOfQueue): Promise<EventRow | null> {
   const admin = createAdminClient();
   const claimedAt = new Date().toISOString();
-  // O corpo do evento vem DAQUI (#3878, item 3): a varredura acima só trouxe
-  // `id/organization_id/consumed_by/attempts`, e este `update ...
   const { data, error } = await admin
     .from("event_log")
     .update({ status: "processing", updated_at: claimedAt })
-    .eq("id", naFila.id)
-    .eq("organization_id", naFila.organization_id)
+    .eq("id", inQueueLocal.id)
+    .eq("organization_id", inQueueLocal.organization_id)
     .eq("status", "pending")
     .select("id, updated_at, payload, metadata")
     .maybeSingle();
   if (error) {
-    logger.warn("[routing-worker] claim failed", { event_id: naFila.id, error: error.message });
+    logger.warn("[routing-worker] claim failed", { event_id: inQueueLocal.id, error: error.message });
     return null;
   }
   if (!data) return null;
   return {
-    ...naFila,
+    ...inQueueLocal,
     payload: (data.payload ?? {}) as Record<string, unknown>,
     metadata: (data.metadata ?? null) as Record<string, unknown> | null,
     claimed_at: data.updated_at,
@@ -561,7 +502,6 @@ function strOrNull(v: unknown): string | null {
   return t.length > 0 ? t : null;
 }
 
-/** A pessoa atende esta fila? (migration 9062) */
 export async function ehMembroDaFila(
   admin: Pick<SupabaseClient, "from">,
   orgId: string,
@@ -579,7 +519,6 @@ export async function ehMembroDaFila(
   return Boolean(data);
 }
 
-/** Lê a regra do NÚMERO (#2331) de `channel_routing_policies`. */
 export async function carregarRegraDoNumero(
   admin: Pick<SupabaseClient, "from">,
   orgId: string,
@@ -606,23 +545,16 @@ export async function carregarRegraDoNumero(
   };
 }
 
-/**
- * Lê o caso MAIS RECENTE da conversa e responde se ele tira a conversa da fila
- * (issue #3717). `null` = a fila pode distribuir.
- */
 export async function motivoDoCasoParaRoteamento(
   admin: Pick<SupabaseClient, "from">,
   orgId: string,
-  conversa: { id: string; last_inbound_at?: string | null },
+  conversation: { id: string; last_inbound_at?: string | null },
 ): Promise<MotivoDoCaso | null> {
   const { data, error } = await admin
     .from("agent_cases")
     .select("status, closed_at, updated_at")
     .eq("organization_id", orgId)
-    .eq("conversation_id", conversa.id)
-    // O MAIS RECENTE, com desempate determinístico: `created_at` sozinho pode
-    // empatar (dois casos no mesmo instante) e dois ticks leriam linhas
-    // diferentes para a mesma conversa.
+    .eq("conversation_id", conversation.id)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .limit(1)
@@ -630,32 +562,28 @@ export async function motivoDoCasoParaRoteamento(
   if (error) {
     logger.warn("[routing-worker] não consegui ler o caso da conversa — seguindo para a fila", {
       organization_id: orgId,
-      conversation_id: conversa.id,
+      conversation_id: conversation.id,
       error: error.message,
     });
     return null;
   }
-  const caso = data as {
+  const caseLocal = data as {
     status: string;
     closed_at: string | null;
     updated_at: string | null;
   } | null;
   return motivoParaNaoRotear(
-    caso
+    caseLocal
       ? {
-          status: caso.status,
-          encerradoEm: caso.closed_at ?? null,
-          atualizadoEm: caso.updated_at ?? null,
+          status: caseLocal.status,
+          encerradoEm: caseLocal.closed_at ?? null,
+          atualizadoEm: caseLocal.updated_at ?? null,
         }
       : null,
-    conversa.last_inbound_at ?? null,
+    conversation.last_inbound_at ?? null,
   );
 }
 
-/**
- * O rodízio distribui CONVERSA. Sem esta função ele não distribui LEAD — e é o
- * lead que o dono do negócio olha no funil (issue #144).
- */
 export async function adotarLeadsDoContato(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,

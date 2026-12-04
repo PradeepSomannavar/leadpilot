@@ -2,10 +2,6 @@
 
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 
-/**
- * Conversas visíveis no Inbox e no painel flutuante. Cada provider registra
- * sua própria entrada:
- */
 const publishedIds = new Map<symbol, string>();
 
 export function getOpenConversationId(candidate?: string | null): string | null {

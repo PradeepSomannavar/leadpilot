@@ -9,10 +9,6 @@ import { useSonsDaCentral } from "@/hooks/notifications/useSonsDaCentral";
 import { useT } from "@/hooks/i18n/useT";
 import { Bell } from "@/lib/ui/icons";
 
-/**
- * Sino da central de avisos (Operação Visível F1): contador de avisos abertos
- * do runtime do agente no header; clique leva a /app/ai/inbox.
- */
 export function AlertsBell() {
   const { user, activeOrg } = useAuth();
   if (
@@ -28,19 +24,14 @@ export function AlertsBell() {
 function VisibleAlertsBell() {
   const t = useT();
   const { data } = useAgentInbox("open");
-  // O som da organização para a etapa que avisa e o pedido de pessoa.
   useSonsDaCentral(data?.items);
   const count = data?.open_count ?? 0;
-  /**
-   * O sino aparece em TODA tela de `/app`, e o `<Link>` do App Router prefetcharia
-   * `/app/ai/inbox` sozinho na montagem — um render RSC completo (`proxy.ts` + …
-   */
-  const intencao = usePrefetchPorIntencao();
+  const intent = usePrefetchPorIntencao();
 
   return (
     <Link
       href="/app/ai/inbox"
-      {...intencao("/app/ai/inbox")}
+      {...intent("/app/ai/inbox")}
       aria-label={
         count > 0
           ? `${t("Notification center")} — ${count} ${t("open")}`

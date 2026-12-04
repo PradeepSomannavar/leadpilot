@@ -1,7 +1,4 @@
-/**
- * Evidências já consultadas pelo servidor NESTE turno. Não são uma lista de
- * exceções:
- */
+
 export interface EvidenciaComercial {
   origem: OrigemDaEvidencia;
   referencia: string;
@@ -9,13 +6,10 @@ export interface EvidenciaComercial {
   conteudo: string;
 }
 
-/**
- * `servidor_externo`: resultado de uma ferramenta do servidor MCP externo
- * montada como LEITURA (`category: "read"` de
- */
+
 export type OrigemDaEvidencia = "catalogo" | "conhecimento" | "servidor_externo";
 
-const ORIGENS: readonly OrigemDaEvidencia[] = ["conhecimento", "catalogo", "servidor_externo"];
+const ORIGINS: readonly OrigemDaEvidencia[] = ["conhecimento", "catalogo", "servidor_externo"];
 
 import { anonymize } from "@/lib/ai/anonymize";
 import { canonizarTipoDeFonte, type TipoDeFonteId } from "@/lib/ai/rag/tipos-de-fonte";
@@ -25,46 +19,46 @@ import type { Queryable } from "../../queue/queue";
  * Lista de PERMISSÃO, não de bloqueio: "Conversas anteriores" guarda o que o
  * CLIENTE escreveu, e um cliente não autoriza oferta.
  */
-const TIPOS_QUE_PROVAM_OFERTA: ReadonlySet<TipoDeFonteId> = new Set([
+const OFFER_EVIDENCE_TYPES: ReadonlySet<TipoDeFonteId> = new Set([
   "faq",
   "documento",
   "catalogo",
 ]);
 
 export function fontesQueProvamOferta(
-  fontes: readonly { id: string; source_type: string }[],
+  sources: readonly { id: string; source_type: string }[],
 ): string[] {
-  return fontes
+  return sources
     .filter((f) => {
-      const tipo = canonizarTipoDeFonte(f.source_type);
-      return tipo !== null && TIPOS_QUE_PROVAM_OFERTA.has(tipo);
+      const type = canonizarTipoDeFonte(f.source_type);
+      return type !== null && OFFER_EVIDENCE_TYPES.has(type);
     })
     .map((f) => f.id);
 }
 
-/** Fontes do agente que podem provar oferta. Org da linha do job, nunca do modelo. */
+
 export async function carregarFontesQueProvamOferta(
   db: Queryable,
   tenantId: string,
-  fontesDoAgente: readonly string[],
+  agentSources: readonly string[],
 ): Promise<string[]> {
-  if (fontesDoAgente.length === 0) return [];
+  if (agentSources.length === 0) return [];
   const { rows } = await db.query<{ id: string; source_type: string }>(
     "select id::text as id, source_type from ai_knowledge_sources where organization_id = $1 and id = any($2::uuid[])",
-    [tenantId, fontesDoAgente],
+    [tenantId, agentSources],
   );
   return fontesQueProvamOferta(rows);
 }
 
-const MAX_EVIDENCIAS = 20;
-const MAX_CARACTERES = 16_000;
-const MAX_POR_EVIDENCIA = 4_000;
-// O orçamento enviado ao revisor é menor que o acervo do turno. Um catálogo
-// amplo não deve eliminar a política antes de sabermos o que será afirmado.
-const MAX_ACERVO_POR_ORIGEM = 100;
-const MAX_CARACTERES_POR_ORIGEM = 100_000;
+const MAX_EVIDENCE = 20;
+const MAX_CHARACTERS = 16_000;
+const MAX_PER_EVIDENCE = 4_000;
 
-function termos(value: string): Set<string> {
+
+const MAX_COLLECTION_PER_ORIGIN = 100;
+const MAX_CHARACTERS_PER_ORIGIN = 100_000;
+
+function terms(value: string): Set<string> {
   return new Set(
     (
       value
@@ -78,159 +72,159 @@ function termos(value: string): Set<string> {
   );
 }
 
-function objeto(value: unknown): Record<string, unknown> | null {
+function object(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
 }
 
-function texto(value: unknown): string | null {
+function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 }
 
-export function criarEvidenciasComerciaisDoTurno(fontesHabilitadas: readonly string[]) {
-  const fontes = new Set(fontesHabilitadas);
-  const evidencias = new Map<string, EvidenciaComercial>();
+export function criarEvidenciasComerciaisDoTurno(enabledSources: readonly string[]) {
+  const sources = new Set(enabledSources);
+  const evidenceItems = new Map<string, EvidenciaComercial>();
 
-  /** `false` quando a evidência passa do teto e fica de fora. */
-  function guardar(evidencia: EvidenciaComercial): boolean {
-    const chave = `${evidencia.origem}:${evidencia.referencia}`;
-    evidencias.delete(chave);
+
+  function storeItem(evidence: EvidenciaComercial): boolean {
+    const key = `${evidence.origem}:${evidence.referencia}`;
+    evidenceItems.delete(key);
     // Nunca cortar uma frase: a ressalva no fim pode mudar toda a autorização.
-    if (JSON.stringify(evidencia).length > MAX_POR_EVIDENCIA) return false;
-    evidencias.set(chave, evidencia);
-    const daOrigem = () =>
-      [...evidencias.entries()].filter(([, e]) => e.origem === evidencia.origem);
+    if (JSON.stringify(evidence).length > MAX_PER_EVIDENCE) return false;
+    evidenceItems.set(key, evidence);
+    const fromOrigin = () =>
+      [...evidenceItems.entries()].filter(([, e]) => e.origem === evidence.origem);
     while (
-      daOrigem().length > MAX_ACERVO_POR_ORIGEM ||
-      JSON.stringify(daOrigem().map(([, e]) => e)).length > MAX_CARACTERES_POR_ORIGEM
+      fromOrigin().length > MAX_COLLECTION_PER_ORIGIN ||
+      JSON.stringify(fromOrigin().map(([, e]) => e)).length > MAX_CHARACTERS_PER_ORIGIN
     ) {
-      const primeira = daOrigem()[0]?.[0];
-      if (primeira === undefined) break;
-      evidencias.delete(primeira);
+      const first = fromOrigin()[0]?.[0];
+      if (first === undefined) break;
+      evidenceItems.delete(first);
     }
     return true;
   }
 
-  function registrarConhecimento(resultado: unknown) {
-    const r = objeto(resultado);
+  function recordKnowledge(result: unknown) {
+    const r = object(result);
     if (!r || r.error || r.erro || r.ok === false) return;
-    const trechos = r.results ?? r.trechos;
-    if (!Array.isArray(trechos)) return;
-    for (const item of trechos) {
-      const t = objeto(item);
+    const excerpts = r.results ?? r.trechos;
+    if (!Array.isArray(excerpts)) return;
+    for (const item of excerpts) {
+      const t = object(item);
       if (!t) continue;
-      const fonte = texto(t.knowledge_source_id);
-      const id = texto(t.chunk_id);
-      const conteudo = texto(t.content);
+      const source = text(t.knowledge_source_id);
+      const id = text(t.chunk_id);
+      const content = text(t.content);
       // Nem outro agente, nem o índice legado sem fonte identificável autorizam
       // uma oferta aqui. A consulta original continua disponível ao Conversador.
-      if (!fonte || !fontes.has(fonte) || !id || !conteudo) continue;
-      guardar({
+      if (!source || !sources.has(source) || !id || !content) continue;
+      storeItem({
         origem: "conhecimento",
-        referencia: `${fonte}:${id}`,
-        titulo: texto(t.source_name) ?? "Material enabled for the agent",
-        conteudo,
+        referencia: `${source}:${id}`,
+        titulo: text(t.source_name) ?? "Material enabled for the agent",
+        conteudo: content,
       });
     }
   }
 
-  /** Apenas retornos bem-sucedidos da busca de produtos ativos da organização. */
-  function registrarCatalogo(resultado: unknown) {
-    const r = objeto(resultado);
+
+  function recordCatalog(result: unknown) {
+    const r = object(result);
     if (!r || r.error || r.erro || r.ok === false || !Array.isArray(r.produtos)) return;
     for (const item of r.produtos) {
-      const p = objeto(item);
+      const p = object(item);
       if (!p) continue;
-      const codigo = texto(p.codigo);
-      const nome = texto(p.nome);
-      const descricao = texto(p.descricao);
-      const preco = texto(p.preco);
-      if (!codigo || !nome || !descricao || !preco || p.disponivel !== true) continue;
-      guardar({
+      const code = text(p.codigo);
+      const name = text(p.nome);
+      const description = text(p.descricao);
+      const price = text(p.preco);
+      if (!code || !name || !description || !price || p.disponivel !== true) continue;
+      storeItem({
         origem: "catalogo",
-        referencia: codigo,
-        titulo: nome,
-        conteudo: JSON.stringify({ nome, preco, descricao }),
+        referencia: code,
+        titulo: name,
+        conteudo: JSON.stringify({ nome: name, preco: price, descricao: description }),
       });
     }
   }
 
-  let consultasRemotas = 0;
+  let remoteQueries = 0;
 
-  /** Só retornos bem-sucedidos (`{ texto, dados? }` de `definirFerramentasRemotas`). */
-  function registrarLeituraRemota(nome: string, resultado: unknown): number[] {
-    const r = objeto(resultado);
+
+  function recordRemoteRead(name: string, result: unknown): number[] {
+    const r = object(result);
     if (!r || r.error || r.erro || r.ok === false || r.permitido === false) return [];
-    const temDados = r.dados !== undefined && r.dados !== null;
-    const partes = !temDados ? [r.texto] : Array.isArray(r.dados) ? r.dados : [r.dados];
-    consultasRemotas += 1;
-    const descartadas: number[] = [];
-    partes.forEach((parte, i) => {
-      const bruto =
-        typeof parte === "string" ? texto(parte) : parte == null ? null : JSON.stringify(parte);
-      if (!bruto) return;
-      const evidencia: EvidenciaComercial = {
+    const hasData = r.dados !== undefined && r.dados !== null;
+    const parts = !hasData ? [r.texto] : Array.isArray(r.dados) ? r.dados : [r.dados];
+    remoteQueries += 1;
+    const discarded: number[] = [];
+    parts.forEach((part, i) => {
+      const raw =
+        typeof part === "string" ? text(part) : part == null ? null : JSON.stringify(part);
+      if (!raw) return;
+      const evidence: EvidenciaComercial = {
         origem: "servidor_externo",
-        referencia: `${nome}:${consultasRemotas}${partes.length > 1 ? `.${i + 1}` : ""}`,
-        titulo: `Lookup in the external system: ${nome}`,
-        conteudo: anonymize(bruto).anonymized,
+        referencia: `${name}:${remoteQueries}${parts.length > 1 ? `.${i + 1}` : ""}`,
+        titulo: `Lookup in the external system: ${name}`,
+        conteudo: anonymize(raw).anonymized,
       };
-      if (!guardar(evidencia)) descartadas.push(JSON.stringify(evidencia).length);
+      if (!storeItem(evidence)) discarded.push(JSON.stringify(evidence).length);
     });
-    return descartadas;
+    return discarded;
   }
 
   return {
-    registrarConhecimento,
-    registrarCatalogo,
-    registrarLeituraRemota,
+    registrarConhecimento: recordKnowledge,
+    registrarCatalogo: recordCatalog,
+    registrarLeituraRemota: recordRemoteRead,
     // Relevância escolhe o CONTEXTO, nunca concede autorização. O classificador
     // recebe os trechos completos, inclusive condições/negações, e decide.
-    ler: (candidata = ""): EvidenciaComercial[] => {
-      const consulta = termos(candidata);
-      const acervo = [...evidencias.values()].map((e, ordem) => ({
+    ler: (candidate = ""): EvidenciaComercial[] => {
+      const query = terms(candidate);
+      const collection = [...evidenceItems.values()].map((e, order) => ({
         e,
-        ordem,
-        palavras: termos(`${e.titulo} ${e.conteudo}`),
+        ordem: order,
+        palavras: terms(`${e.titulo} ${e.conteudo}`),
       }));
-      const frequencias = new Map<string, number>();
-      for (const { palavras } of acervo)
-        for (const palavra of palavras)
-          frequencias.set(palavra, (frequencias.get(palavra) ?? 0) + 1);
-      const ordenadas = acervo
+      const frequencies = new Map<string, number>();
+      for (const { palavras: words } of collection)
+        for (const word of words)
+          frequencies.set(word, (frequencies.get(word) ?? 0) + 1);
+      const sorted = collection
         .map((item) => ({
           ...item,
-          pontos: [...consulta].reduce(
-            (n, t) => n + (item.palavras.has(t) ? 1 / (frequencias.get(t) ?? 1) : 0),
+          pontos: [...query].reduce(
+            (n, t) => n + (item.palavras.has(t) ? 1 / (frequencies.get(t) ?? 1) : 0),
             0,
           ),
         }))
         .sort((a, b) => b.pontos - a.pontos || b.ordem - a.ordem);
-      const escolhidas: EvidenciaComercial[] = [];
-      const usadas = new Set<EvidenciaComercial>();
-      function adicionar(e: EvidenciaComercial) {
-        if (usadas.has(e) || escolhidas.length >= MAX_EVIDENCIAS) return;
-        if (JSON.stringify([...escolhidas, e]).length > MAX_CARACTERES) return;
-        escolhidas.push(e);
-        usadas.add(e);
+      const chosenItems: EvidenciaComercial[] = [];
+      const used = new Set<EvidenciaComercial>();
+      function addItem(e: EvidenciaComercial) {
+        if (used.has(e) || chosenItems.length >= MAX_EVIDENCE) return;
+        if (JSON.stringify([...chosenItems, e]).length > MAX_CHARACTERS) return;
+        chosenItems.push(e);
+        used.add(e);
       }
-      // Reserva mínima para cada origem: política e produto complementam-se.
-      // O restante segue a relevância global, sem duplicar ou truncar itens.
+
+
       for (let i = 0; i < 3; i++)
-        for (const origem of ORIGENS) {
-          const item = ordenadas.filter(({ e }) => e.origem === origem)[i];
-          if (item) adicionar(item.e);
+        for (const origin of ORIGINS) {
+          const item = sorted.filter(({ e }) => e.origem === origin)[i];
+          if (item) addItem(item.e);
         }
-      for (const { e } of ordenadas) adicionar(e);
-      return escolhidas.map((e) => ({ ...e }));
+      for (const { e } of sorted) addItem(e);
+      return chosenItems.map((e) => ({ ...e }));
     },
-    // Inclui também itens fora do pacote selecionado: uma consulta pode mudar
-    // qual item é pertinente à mesma candidata. Usado só no memo do turno.
-    contexto: (): string => JSON.stringify([...evidencias.values()]),
+
+
+    contexto: (): string => JSON.stringify([...evidenceItems.values()]),
     // O que a ORGANIZAÇÃO escreveu ou cadastrou, para o lastro de concessão. O
     // registro do servidor externo fica fora: ele relata, não autoriza.
     materialDaOrganizacao: (): string =>
-      JSON.stringify([...evidencias.values()].filter((e) => e.origem !== "servidor_externo")),
+      JSON.stringify([...evidenceItems.values()].filter((e) => e.origem !== "servidor_externo")),
   };
 }

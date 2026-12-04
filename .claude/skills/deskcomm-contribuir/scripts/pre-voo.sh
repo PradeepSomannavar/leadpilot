@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# pre-voo.sh — mede, ANTES do PR, o que a triagem do mantenedor mede DEPOIS.
+# pre-voo.sh — checks BEFORE the PR what the maintainer's triage checks AFTER.
 #
-# Só lê. Nunca edita, nunca bloqueia: imprime uma linha por item, com a medida
-# e o comando que a produziu, para a pessoa (ou o assistente) decidir. Sai com
-# 0 mesmo cheio de ✗ — o veredito é de quem lê, e um script que "reprova" o
-# próprio autor vira script que ninguém roda.
+# Read-only. Never edits or blocks: prints one line per item, with the
+# measurement and the command that produced it, for the user (or
+# assistant) to assess. Exits with 0 even when every item is ✗ — the reader
+# decides; a script that "reprova" its own author becomes a script nobody runs.
 #
-#   ✓ medido e limpo   ⚠ olhe isto   ✗ vai travar na triagem   · não se aplica
+#   ✓ checked and clean ⚠ review this ✗ will block triage · not applicable
 #
-# Uso: bash .agents/skills/deskcomm-contribuir/scripts/pre-voo.sh
+# Usage: bash .agents/skills/deskcomm-contribuir/scripts/pre-voo.sh
 set -uo pipefail
 
 raiz="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "✗ fora de um clone git"; exit 0; }
 cd "$raiz"
 
-# A POPULAÇÃO da unicidade de NNNN é a mesma dos hooks (#1273) e vive num lugar
-# só, `scripts/migration-populacao.sh`. Sem a biblioteca (clone antigo, ou a
-# cópia da skill de uma versão anterior), o pré-voo segue medindo o que media —
-# e a linha de migration DIZ que não achou a população nova.
+# The POPULATION of the uniqueness of NNNN is the same as the hooks (#1273) and lives
+# in one place, `scripts/migration-populacao.sh`. Without the library (old clone, or
+# a copy of the skill from a previous version), the pre-flight continues measuring
+# what it measured — and the migration line SAYS that it did not find the new population.
 BIBLIOTECA="$raiz/scripts/migration-populacao.sh"
 [ -r "$BIBLIOTECA" ] && { . "$BIBLIOTECA" || true; }
 
@@ -28,7 +28,7 @@ nao()  { printf '· %s\n' "$*"; }
 
 echo "── pré-voo do contribuidor · $(date -u +%Y-%m-%dT%H:%MZ) ──"
 
-# ── 0. Âncora ────────────────────────────────────────────────────────────────
+# ── 0. Anchor ──────────────────────────────── ────────────────────────────────
 if git fetch origin -q 2>/dev/null; then :; else olhe "sem rede: origin/main pode estar velha (git fetch origin)"; fi
 if ! git rev-parse -q --verify origin/main >/dev/null 2>&1; then
   trava "origin/main não existe neste clone — adicione o remoto do repositório principal: git remote add upstream https://github.com/melgarafael/DeskcommCRM.git && git fetch upstream && git branch --track main-upstream upstream/main"
@@ -43,7 +43,7 @@ case "$branch" in
   main|master) trava "você está na '$branch' — abra uma branch nomeada a partir de origin/main: git switch -c fix/o-que-conserta origin/main" ;;
 esac
 
-# ── 1. Atraso e sobreposição ─────────────────────────────────────────────────
+# ── 1. Branch lag and overlap ─────────────────────────────────────────────────
 atraso="$(git rev-list --count "$B..origin/main")"
 proprios="$(git rev-list --count "$B..HEAD")"
 if [ "$atraso" -gt 0 ]; then
@@ -64,7 +64,7 @@ sujo="$(git status --porcelain | wc -l | tr -d ' ')"
 
 [ "$proprios" = 0 ] && { nao "sem commits próprios ainda — o resto do pré-voo mede o diff, que está vazio"; exit 0; }
 
-# ── 2. Higiene do diff ───────────────────────────────────────────────────────
+# ── 2. diff hygiene ─────────────────────────── ────────────────────────────
 diff_nomes="$(git diff --name-only "$B" HEAD)"
 
 fora="$(git diff --diff-filter=A --name-only "$B" HEAD | grep -vE '^(app|components|lib|hooks|workers|tests|docs|supabase|scripts|evidence|public|types|hostgator-setup-kit|\.changes|\.github|\.agents|\.claude|\.cursor|\.opencode|loop|triagem)/' | grep -vE '^(package\.json|pnpm-lock\.yaml|proxy\.ts|next\.config\.(ts|mjs)|README(\.[a-z]+)?\.md|CHANGELOG\.md|CLAUDE\.md|AGENTS\.md|CONTRIBUTING\.md|\.gitignore|\.dockerignore|\.gitattributes|docker-compose[^ ]*\.yml|Dockerfile[^ ]*|Caddyfile)$' || true)"
@@ -100,12 +100,12 @@ else
   elif [ "$tem_mani" = 1 ]; then ok "migration nova COM linha no MANIFEST.md (jeito antigo; prefira \`-- manifest:\` no .sql)"
   else trava "migration nova SEM descrição:$sem_desc — ponha uma linha \`-- manifest: <o quê e por quê>\` no cabeçalho do .sql (não no MANIFEST.md)"
   fi
-  # A POPULAÇÃO da unicidade: a main do PRODUTO (o remoto que aponta para
-  # melgarafael/DeskcommCRM, com qualquer nome) mais `refs/heads` E
-  # `refs/remotes` (#1273). O `origin/main` de antes, num clone de fork, é a main
-  # DO FORK — que pode estar atrás da do principal, e aí o pré-voo dizia "NNNN
-  # livre" com exit 0 sobre um número que o principal já tinha (caso medido:
-  # fork parado em 0323, principal em 0324).
+  # The POPULATION checked for uniqueness: the PRODUCT's main (the
+  # remote pointing to melgarafael/DeskcommCRM, with any name) plus
+  # `refs/heads` AND `refs/remotes` (#1273). In a fork clone, the
+  # previous `origin/main` is the FORK's main — it may lag behind
+  # upstream, yet preflight reported "NNNN livre" with exit 0 for a number
+  # already used upstream (measured case: fork at 0323, upstream at 0324).
   pop_base=""
   if declare -F pop_main_do_produto >/dev/null 2>&1; then
     pop_base="$(pop_main_do_produto || true)"
@@ -113,10 +113,10 @@ else
       pop_base=""
     fi
   fi
-  # pop_sem_produto=1: há remoto de GitHub (um fork) e nenhum é o principal. Aí
-  # nenhum "livre" sai com ✓: o fork pode estar atrás do principal, e o ✓ sobre
-  # ele é o "livre" falso da #1273. (Fixture sem remoto de GitHub só tem o que
-  # tem; biblioteca ausente já sai declarada acima.)
+  # pop_sem_produto=1: there is remote from GitHub (a fork) and none is the main one. There
+  # no "livre" comes out with ✓: the fork may be behind the main one, and
+  # the ✓ over it is the fake "livre" of #1273. (Fixture without remote from
+  # GitHub only has what it has; missing library is already declared above.)
   pop_sem_produto=0
   if [ -z "$pop_base" ]; then
     if declare -F pop_tem_remoto_de_github >/dev/null 2>&1 && pop_tem_remoto_de_github; then
@@ -135,14 +135,14 @@ else
   [ -n "${pop_refs// /}" ] || pop_refs="HEAD"
   pop_migs=""
   if declare -F pop_migrations >/dev/null 2>&1; then
-    # O HEAD entra SEMPRE: `pop_refs_de_outrem` tira a ref cujo SHA é o do HEAD,
-    # e sem devolvê-lo aqui a migration que a PRÓPRIA branch já commitou sumia da
-    # conta — o próximo NNNN apontava para o número que a branch já usava. O
-    # próprio arquivo não é acusado: o `grep -vE` abaixo o tira.
+    # The HEAD ALWAYS enters: `pop_refs_de_outrem` removes the ref whose SHA is that of the
+    # HEAD, and without returning it here the migration that the OWN branch had already
+    # committed disappeared from the account — the next NNNN pointed to the number that the
+    # branch already used. The file itself is not accused: the `grep -vE` below takes it away.
     pop_migs="$(pop_migrations $pop_refs HEAD 2>/dev/null || true)"
   else
-    # Sem a biblioteca, a lista é a de sempre: "<ref> <nome>", montada na mão,
-    # para o `grep` de baixo achar a mesma coisa que achava antes.
+    # Without the library, the list is the same as usual: "<ref> <nome>",
+    # assembled by hand, so that the `grep` below can find the same thing it found before.
     for ref in $pop_refs HEAD; do
       [ -n "$ref" ] || continue
       arquivos="$(git ls-tree -r --name-only "$ref" -- supabase/migrations 2>/dev/null \
@@ -153,21 +153,21 @@ else
   if [ "$pop_sem_produto" = 1 ]; then
     olhe "NÃO MEDIDO contra a main do PRODUTO: nenhum remoto aponta para melgarafael/DeskcommCRM — a unicidade abaixo sai sobre '${pop_base:-nenhuma base}' e a cópia local. Corrija com: git remote add upstream https://github.com/melgarafael/DeskcommCRM.git && git fetch upstream"
   fi
-  # "livre" sobre a base errada não é ✓: é ⚠ com o nome da régua.
+  # "livre" against the wrong base is not ✓: it is ⚠, identifying the measurement reference.
   livre() { if [ "$pop_sem_produto" = 1 ]; then olhe "$* (NÃO MEDIDO contra a main do produto)"; else ok "$*"; fi; }
   for m in $migs; do
     nome="$(basename "$m")"
     nnnn="$(sed -nE 's/^[0-9]{14}_([0-9]{4})_.+\.sql$/\1/p' <<<"$nome")"
     ts="$(sed -nE 's/^([0-9]{14})_[0-9]{4}_.+\.sql$/\1/p' <<<"$nome")"
     if [ -z "$nnnn" ]; then trava "'$nome' não segue <timestamp14>_<NNNN>_<slug>.sql"; continue; fi
-    # A âncora é a POSIÇÃO do nome canônico (`^[0-9]{14}_NNNN_`), e o `grep` roda
-    # sobre a LINHA INTEIRA ("<ref> <nome>") para o dono poder ser nomeado. O
-    # `^[0-9]{14}_${nnnn}_` sem o campo da ref casaria a linha errada em silêncio.
+    # Anchor the canonical name's POSITION (`^[0-9]{14}_NNNN_`) and run `grep`
+    # against the ENTIRE LINE ("<ref> <nome>") so the owner can be named. The
+    # `^[0-9]{14}_${nnnn}_` without the ref field would match the wrong line silently.
     cn="$(grep -E "^[A-Za-z0-9_./-]+ [0-9]{14}_${nnnn}_.+\.sql$" <<<"$pop_migs" | grep -vE " ${nome}\$" || true)"
     ct="$(grep -E "^[A-Za-z0-9_./-]+ ${ts}_[0-9]{4}_.+\.sql$" <<<"$pop_migs" | grep -vE " ${nome}\$" || true)"
     dono="$(awk '{printf "%s(%s) ", $1, $2}' <<<"$cn" | sed 's/ $//')"
-    # "livre" sem dizer sobre QUAL população é a afirmação sem régua que a
-    # #1155 registrou — e o número que se renumera errado sai daqui.
+    # "livre" without identifying WHICH population is an unsupported claim, as
+    # recorded in #1155 — and the incorrectly renumbered value originates here.
     pop_desc="$pop_base ∪ outras refs do clone"
     [ -z "$cn" ] && livre "NNNN $nnnn livre em $pop_desc" \
       || trava "NNNN $nnnn já existe em $pop_desc: $dono — renumere E troque o timestamp (date -u +%Y%m%d%H%M%S)"
@@ -180,9 +180,9 @@ else
       olhe "'$nome' cria função sem 'revoke execute … from public, anon' — função nova em public nasce exposta como RPC"
     fi
   done
-  # O resto da população — os PRs ABERTOS, inclusive de fork — NÃO é medido aqui:
-  # o pré-voo não vai à rede. Declarar é o contrato; com o `gh` logado, o mesmo
-  # `gh pr list` do #1269 fecha a conta (issue #1273).
+  # The rest of the population — OPEN PRs, including forks — is NOT checked here:
+  # preflight never accesses the network. Declaring this limitation is the contract; when
+  # `gh` is authenticated, the same `gh pr list` from #1269 completes the check (issue #1273).
   pop_teto="$(cut -d' ' -f2- <<<"$pop_migs" | sed -nE 's/^[0-9]{14}_([0-9]{4})_.*$/\1/p' | sort -n | tail -1)"
   if [ -n "$pop_teto" ]; then
     pop_prox="$(printf '%04d' $((10#$pop_teto + 1)))"
@@ -190,9 +190,9 @@ else
   else
     nao "nenhum NNNN entrou na população medida (base '${pop_base:-nenhuma}'; PRs abertos fora daqui — use pnpm checar:colisao-de-migration)"
   fi
-  # A fila de PRs abertos é do repositório do PRODUTO, com qualquer nome de
-  # remoto — é o mesmo cuidado do #1269: listar o fork devolve zero, e esse zero
-  # sairia como medição.
+  # The queue of open PRs is from the PRODUCT repository, with any
+  # remote name — it's the same precaution as #1269: listing the
+  # fork returns zero, and this zero would come out as a measurement.
   pop_repo="$(pop_repo_do_produto 2>/dev/null || true)"
   if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
     if [ -n "$pop_repo" ]; then
@@ -207,7 +207,7 @@ else
   fi
 fi
 
-# ── 4. Release: fragmento sim, CHANGELOG à mão não ──────────────────────────
+# ── 4. Release: add a fragment, never edit CHANGELOG manually ──────────────────────────
 secao="$(git diff "$B" HEAD -- CHANGELOG.md | grep -E '^\+## \[' || true)"
 [ -z "$secao" ] && ok "CHANGELOG.md sem seção de versão escrita à mão" || trava "seção de versão à mão no CHANGELOG.md ($secao) — o corte é automático; remova e escreva um fragmento em .changes/"
 frag="$(git diff --diff-filter=A --name-only "$B" HEAD | grep -E '^\.changes/.*\.md$' || true)"
@@ -219,9 +219,9 @@ elif [ "$toca_produto" -gt 0 ]; then
 else
   nao "sem fragmento, e o diff não toca o produto"
 fi
-# A skill de operação ensina onde fica cada tela; fragmento novo (ou menu
-# mexido) pode trazer tela que o mapa ainda não cita. Só AVISA: quem decide
-# se o mapa acompanha é quem escreve, não este script.
+# The operations skill explains where each screen is; a new fragment (or a
+# menu change) may introduce a screen the map does not mention yet. WARNING
+# only: the author decides whether the map needs updating, not this script.
 mapa_tocado="$(echo "$diff_nomes" | grep -c '^lib/navigation/catalogo\.ts$' || true)"
 if [ -n "$frag" ] || [ "$mapa_tocado" -gt 0 ]; then
   conferir="$raiz/.agents/skills/deskcomm-operacao/scripts/conferir-mapa.sh"
@@ -239,7 +239,7 @@ else
   nao "sem fragmento nem mudança no menu: mapa da skill não conferido"
 fi
 
-# ── 5. Env var nova ──────────────────────────────────────────────────────────
+# ── 5. New environment variable ──────────────────────────────────────────────────────────
 env_novas="$(git diff "$B" HEAD -- lib/env.ts | grep -oE '^\+\s+([A-Z][A-Z0-9_]+):' | sed -E 's/^\+\s+//; s/:$//' || true)"
 if [ -n "$env_novas" ]; then
   for v in $env_novas; do
@@ -247,11 +247,11 @@ if [ -n "$env_novas" ]; then
   done
 fi
 
-# ── 6. Documento de autoridade tocado ────────────────────────────────────────
+# ── 6. Authoritative document changed ────────────────────────────────────────
 autoridade="$(echo "$diff_nomes" | grep -E '^(CLAUDE|AGENTS|CONTRIBUTING|ARCHITECTURE|README|SECURITY)\.md$|^docs/(doctrine|runbooks|adr|index\.md|current-state|harness-audit|threat-model|DEPLOY-CHECKLIST|SETUP)|^triagem/|^\.agents/skills/' || true)"
 [ -z "$autoridade" ] && nao "nenhum documento de autoridade tocado" || olhe "documento(s) de autoridade tocado(s): releia as afirmações de estado do trecho ('é obrigatório', 'ainda não', 'N de M') e troque número por comando — $(echo "$autoridade" | tr '\n' ' ')"
 
-# ── 7. Teste que falta ───────────────────────────────────────────────────────
+# ── 7. Missing test ─────────────────────────── ────────────────────────────
 codigo="$(echo "$diff_nomes" | grep -E '^(app|lib|components|workers|hooks)/.*\.(ts|tsx)$' | grep -vE '\.(test|spec)\.tsx?$' || true)"
 testes="$(echo "$diff_nomes" | grep -E '\.(test|spec)\.tsx?$' || true)"
 if [ -n "$codigo" ] && [ -z "$testes" ]; then
@@ -265,7 +265,7 @@ for s in $specs; do
   grep -q "$nome" .github/workflows/e2e.yml && ok "spec $nome está no e2e.yml" || trava "spec nova $nome fora do .github/workflows/e2e.yml — entre em SPECS_PARTE_N ou FORA_DO_CI com motivo (tests/unit/e2e-cobertura-completa.test.ts reprova)"
 done
 
-# ── 8. Identidade dos commits ────────────────────────────────────────────────
+# ── 8. Identity of commits ──────────────────────── ────────────────────────
 autores="$(git log --format='%an <%ae>' "$B..HEAD" | sort -u)"
 if echo "$autores" | grep -qiE '<root@|<[^@]*@(localhost|vps|srv)|<>$|@[^>]*\.local>'; then
   olhe "commit(s) assinados como máquina, não pessoa — o trabalho não aparece no seu perfil: $(echo "$autores" | tr '\n' ' ') → git config --global user.email <e-mail da sua conta> e refaça a autoria dos seus commits"
@@ -273,7 +273,7 @@ else
   ok "autoria dos commits: $(echo "$autores" | tr '\n' ' ')"
 fi
 
-# ── 9. A régua real, se o gh estiver logado ──────────────────────────────────
+# ── 9. Actual verification criteria, when gh is authenticated ──────────────────────────────────
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
   checks="$(gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")' 2>/dev/null || true)"
   [ -n "$checks" ] && ok "checks obrigatórios na main hoje: $checks" || nao "não consegui ler a branch protection (sem permissão?) — a lista em CLAUDE.md pode estar velha"

@@ -9,7 +9,7 @@ import { HREF_MINHAS_TAREFAS } from "../../lib/tarefas/tipos";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA =
+const EVIDENCE =
   process.env.E2E_EVIDENCIA ?? path.join(process.cwd(), "evidence/minhas-tarefas-no-celular");
 
 interface Creds {
@@ -24,44 +24,43 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 });
 
 let creds: Creds;
-const SUFIXO = `${Date.now()}`.slice(-7);
-const PREFIXO = "Tarefa celular E2E";
-const MINHA = `${PREFIXO} minha ${SUFIXO}`;
-const ALHEIA = `${PREFIXO} alheia ${SUFIXO}`;
+const SUFFIX = `${Date.now()}`.slice(-7);
+const PREFIX = "Tarefa celular E2E";
+const MY = `${PREFIX} minha ${SUFFIX}`;
+const ALHEIA = `${PREFIX} alheia ${SUFFIX}`;
 
-async function login(page: Page, email: string, senha: string): Promise<void> {
+async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
+  await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
-async function captura(page: Page, nome: string): Promise<void> {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true });
+async function capture(page: Page, name: string): Promise<void> {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  await page.screenshot({ path: path.join(EVIDENCE, `${name}.png`), fullPage: true });
 }
 
-async function limparFixtures(): Promise<void> {
+async function cleanFixtures(): Promise<void> {
   await admin
     .from("crm_tasks")
     .delete()
     .eq("organization_id", creds.org_id)
-    .like("title", `${PREFIXO} %`);
+    .like("title", `${PREFIX} %`);
 }
 
-/** A linha da tarefa: o ancestral mais próximo com a classe `group` (ver `ListaDeTarefas.tsx`). */
-function linha(page: Page, titulo: string): Locator {
+function row(page: Page, titulo: string): Locator {
   return page
     .getByText(titulo, { exact: true })
     .locator("xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' group ')][1]");
 }
 
-async function altura(alvo: Locator): Promise<number> {
-  return alvo.evaluate((el) => el.getBoundingClientRect().height);
+async function height(target: Locator): Promise<number> {
+  return target.evaluate((el) => el.getBoundingClientRect().height);
 }
 
-test.describe("Minhas tarefas no celular — o que o lembrete abre", () => {
+test.describe("My tasks on my phone — what the reminder opens", () => {
   test.describe.configure({ timeout: 180_000 });
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -70,17 +69,15 @@ test.describe("Minhas tarefas no celular — o que o lembrete abre", () => {
       execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
     }
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-    // O worker reinicia depois de um vermelho e o `beforeAll` roda de novo com
-    // outro `SUFIXO`: sem esta linha as tarefas da rodada anterior ficam.
-    await limparFixtures();
+    await cleanFixtures();
 
-    const prazo = new Date(Date.now() + 2 * 3_600_000).toISOString();
+    const deadline = new Date(Date.now() + 2 * 3_600_000).toISOString();
     const { error } = await admin.from("crm_tasks").insert([
       {
         organization_id: creds.org_id,
-        title: MINHA,
+        title: MY,
         status: "pending",
-        due_date: prazo,
+        due_date: deadline,
         assigned_to: creds.users.agent!.id,
         created_by: creds.users.manager!.id,
       },
@@ -88,7 +85,7 @@ test.describe("Minhas tarefas no celular — o que o lembrete abre", () => {
         organization_id: creds.org_id,
         title: ALHEIA,
         status: "pending",
-        due_date: prazo,
+        due_date: deadline,
         assigned_to: creds.users.manager!.id,
         created_by: creds.users.manager!.id,
       },
@@ -97,45 +94,42 @@ test.describe("Minhas tarefas no celular — o que o lembrete abre", () => {
   });
 
   test.afterAll(async () => {
-    await limparFixtures();
+    await cleanFixtures();
   });
 
-  test("pela URL do lembrete só as minhas; 'Todos' traz as outras; alvos de dedo; tocar conclui", async ({
+  test("only mine via the reminder URL; 'All' brings the others; finger targets; play completes", async ({
     page,
   }) => {
     await login(page, creds.users.agent!.email, creds.password);
-    // A MESMA constante que o lembrete e o push levam: trocar o endereço sem
-    // trocar a página (ou o inverso) quebra aqui, e não só no celular de alguém.
     await page.goto(HREF_MINHAS_TAREFAS);
-    const tela = page.getByRole("main");
+    const screen = page.getByRole("main");
 
-    await expect(tela.getByText(MINHA, { exact: true })).toBeVisible({ timeout: 30_000 });
-    await expect(tela.getByText(ALHEIA, { exact: true })).toHaveCount(0);
-    await captura(page, "01-minhas-pela-url-do-lembrete");
+    await expect(screen.getByText(MY, { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(screen.getByText(ALHEIA, { exact: true })).toHaveCount(0);
+    await capture(page, "01-minhas-pela-url-do-lembrete");
 
-    // Pré-condição da emulação: sem ela, as réguas abaixo mediriam o desktop.
     expect(
       await page.evaluate(() => matchMedia("(pointer: coarse)").matches && matchMedia("(hover: none)").matches),
       "o navegador precisa se apresentar como toque (pointer: coarse, hover: none)",
     ).toBe(true);
 
-    const seletor = tela.getByRole("combobox", { name: "Owner" });
-    await expect(seletor).toContainText("Mine");
-    const hSeletor = await altura(seletor);
-    expect(hSeletor, `"Responsável" com ${hSeletor}px de altura — alvo de dedo é 44px`).toBeGreaterThanOrEqual(44);
-    for (const nome of ["Refresh", "New task"]) {
-      const h = await altura(tela.getByRole("button", { name: nome, exact: true }));
-      expect(h, `"${nome}" com ${h}px de altura — alvo de dedo é 44px`).toBeGreaterThanOrEqual(44);
+    const selector = screen.getByRole("combobox", { name: "Owner" });
+    await expect(selector).toContainText("Mine");
+    const hSelector = await height(selector);
+    expect(hSelector, `"Responsável" com ${hSelector}px de altura — alvo de dedo é 44px`).toBeGreaterThanOrEqual(44);
+    for (const name of ["Refresh", "New task"]) {
+      const h = await height(screen.getByRole("button", { name: name, exact: true }));
+      expect(h, `"${name}" com ${h}px de altura — alvo de dedo é 44px`).toBeGreaterThanOrEqual(44);
     }
-    await expect(tela.getByRole("button", { name: "Calendar", exact: true })).toBeHidden();
+    await expect(screen.getByRole("button", { name: "Calendar", exact: true })).toBeHidden();
 
-    const minha = linha(page, MINHA);
-    const caixa = minha.getByRole("checkbox", { name: "Mark as complete" });
-    const alcance = await caixa.evaluate((el) => {
+    const my = row(page, MY);
+    const box = my.getByRole("checkbox", { name: "Mark as complete" });
+    const range = await box.evaluate((el) => {
       const r = el.getBoundingClientRect();
       const cx = r.left + r.width / 2;
       const cy = r.top + r.height / 2;
-      const pontos: Array<[number, number]> = [
+      const points: Array<[number, number]> = [
         [cx - 20, cy],
         [cx + 20, cy],
         [cx, cy - 20],
@@ -143,51 +137,50 @@ test.describe("Minhas tarefas no celular — o que o lembrete abre", () => {
       ];
       return {
         desenho: r.width,
-        acertos: pontos.map(([x, y]) => document.elementFromPoint(x, y)?.closest("button") === el),
+        acertos: points.map(([x, y]) => document.elementFromPoint(x, y)?.closest("button") === el),
       };
     });
-    expect(alcance.desenho, "o desenho da caixa continua pequeno").toBeLessThan(24);
-    expect(alcance.acertos, "a 20px do centro, o toque ainda cai na caixa").toEqual([true, true, true, true]);
+    expect(range.desenho, "o desenho da caixa continua pequeno").toBeLessThan(24);
+    expect(range.acertos, "a 20px do centro, o toque ainda cai na caixa").toEqual([true, true, true, true]);
 
-    const lapis = minha.getByRole("button", { name: "Edit the task" });
-    const medidaDoLapis = await lapis.evaluate((el) => {
+    const lapis = my.getByRole("button", { name: "Edit the task" });
+    const measurementOfLapis = await lapis.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { w: r.width, h: r.height, opacidade: Number(getComputedStyle(el.parentElement!).opacity) };
     });
-    expect(medidaDoLapis.w).toBeGreaterThanOrEqual(44);
-    expect(medidaDoLapis.h).toBeGreaterThanOrEqual(44);
-    expect(medidaDoLapis.opacidade, "sem hover, o lápis precisa estar à vista").toBeGreaterThan(0.9);
+    expect(measurementOfLapis.w).toBeGreaterThanOrEqual(44);
+    expect(measurementOfLapis.h).toBeGreaterThanOrEqual(44);
+    expect(measurementOfLapis.opacidade, "sem hover, o lápis precisa estar à vista").toBeGreaterThan(0.9);
 
-    const sobra = await page.evaluate(
+    const surplus = await page.evaluate(
       () => document.body.scrollWidth - document.documentElement.clientWidth,
     );
-    expect(sobra, `a página rola ${sobra}px para o lado`).toBeLessThanOrEqual(1);
-    const sobraNoMain = await tela.evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(sobraNoMain, `o conteúdo rola ${sobraNoMain}px para o lado dentro do <main>`).toBeLessThanOrEqual(1);
+    expect(surplus, `a página rola ${surplus}px para o lado`).toBeLessThanOrEqual(1);
+    const surplusInMain = await screen.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(surplusInMain, `o conteúdo rola ${surplusInMain}px para o lado dentro do <main>`).toBeLessThanOrEqual(1);
 
-    await seletor.tap();
+    await selector.tap();
     await page.getByRole("option", { name: "All", exact: true }).tap();
-    await expect(tela.getByText(ALHEIA, { exact: true })).toBeVisible({ timeout: 30_000 });
-    await expect(tela.getByText(MINHA, { exact: true })).toBeVisible();
-    await captura(page, "02-todos");
+    await expect(screen.getByText(ALHEIA, { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(screen.getByText(MY, { exact: true })).toBeVisible();
+    await capture(page, "02-todos");
 
-    await caixa.tap();
+    await box.tap();
     await expect
       .poll(
         async () => {
-          const { data } = await admin
+          const { data: date } = await admin
             .from("crm_tasks")
             .select("status")
             .eq("organization_id", creds.org_id)
-            .eq("title", MINHA)
+            .eq("title", MY)
             .single();
-          return (data as { status: string } | null)?.status;
+          return (date as { status: string } | null)?.status;
         },
         { timeout: 30_000 },
       )
       .toBe("done");
-    // Com "Em aberto" (o padrão), a concluída sai da lista: é isso que a 03 mostra.
-    await expect(tela.getByText(MINHA, { exact: true })).toHaveCount(0, { timeout: 30_000 });
-    await captura(page, "03-concluida-pelo-toque");
+    await expect(screen.getByText(MY, { exact: true })).toHaveCount(0, { timeout: 30_000 });
+    await capture(page, "03-concluida-pelo-toque");
   });
 });

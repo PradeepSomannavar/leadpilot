@@ -1,7 +1,4 @@
-/**
- * Import writer de skill instalável (Fase 2 do épico harness — spec 2026-07-23).
- * `importSkillPackage`:
- */
+
 import type pg from 'pg';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -10,10 +7,7 @@ import type { ParsedSkillPackage } from './package';
 
 const SKILL_ASSETS_BUCKET = 'skill-assets';
 
-/**
- * Ordem importa: insere a `skill_version` PRIMEIRO (o path de storage precisa do
- * versionId), depois sobe cada arquivo, só então move o ponteiro — a versão só fica …
- */
+
 export async function importSkillPackage(
   deps: { db: pg.Pool; admin: SupabaseClient },
   input: { organizationId: string; pkg: ParsedSkillPackage; createdBy: string | null },

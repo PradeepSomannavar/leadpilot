@@ -7,7 +7,6 @@ import type { TeamMember } from "@/hooks/team/useTeamMembers";
 
 const MEMBERS_KEY = ["team", "members"] as const;
 
-/** Revoga o acesso de um membro. */
 export function useRevokeMember() {
   const qc = useQueryClient();
   return useMutation({

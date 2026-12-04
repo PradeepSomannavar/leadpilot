@@ -12,21 +12,21 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 
 const ORG = CREDS.org_id as string;
 const RUN = randomUUID().slice(0, 6);
-const PIPELINE_VIVO = "48c02b4a-0ca1-4bca-8ef0-206b6d240d23";
+const PIPELINE_ALIVE = "48c02b4a-0ca1-4bca-8ef0-206b6d240d23";
 
-/** Vocabulário de degradação. Deliberadamente largo: o critério é "a tela diz
- *  ALGUMA coisa", não "a tela diz do meu jeito". */
-const AVISO =
+
+
+const NOTICE =
   /(offline|sem conex|desconect|reconect|desatualiz|atualiz(ando|e a p)|tempo real|ao vivo|pausad|erro de conex|stale|parad)/i;
 
-interface Superficie {
+interface Surface {
   nome: string;
   abrir: (p: Page) => Promise<void>;
   gatilho: () => Promise<string>;
   desfazer: () => Promise<void>;
 }
 
-function ehQuadroDeDados(bruto: string): boolean {
+function isBoardOfData(bruto: string): boolean {
   try {
     const q: unknown = JSON.parse(bruto);
     return Array.isArray(q) && q[3] === "postgres_changes";
@@ -35,30 +35,30 @@ function ehQuadroDeDados(bruto: string): boolean {
   }
 }
 
-async function texto(p: Page): Promise<string> {
+async function text(p: Page): Promise<string> {
   return ((await p.locator("body").innerText().catch(() => "")) ?? "").replace(/\s+/g, " ");
 }
 
-async function medir(sup: Superficie, engolir: boolean): Promise<Record<string, string>> {
+async function measure(sup: Surface, engolir: boolean): Promise<Record<string, string>> {
   const browser = await chromium.launch();
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   page.setDefaultTimeout(60_000);
 
   let engolidos = 0;
-  let repassados = 0;
-  let quadrosTotais = 0;
+  let passedOn = 0;
+  let quadrosTotals = 0;
   await page.routeWebSocket(/realtime/i, (route) => {
-    const servidor = route.connectToServer();
-    route.onMessage((m) => servidor.send(m));
-    servidor.onMessage((m) => {
+    const server = route.connectToServer();
+    route.onMessage((m) => server.send(m));
+    server.onMessage((m) => {
       const s = String(m);
-      quadrosTotais++;
-      if (ehQuadroDeDados(s)) {
+      quadrosTotals++;
+      if (isBoardOfData(s)) {
         if (engolir) {
           engolidos++;
           return;
         }
-        repassados++;
+        passedOn++;
       }
       route.send(m);
     });
@@ -68,20 +68,20 @@ async function medir(sup: Superficie, engolir: boolean): Promise<Record<string, 
   await sup.abrir(page);
   await page.waitForTimeout(4000);
 
-  const antes = await texto(page);
-  const statusAntes = (await page.locator("[data-realtime-status]").first().getAttribute("data-realtime-status").catch(() => null)) ?? "(não exposto)";
-  const marca = await sup.gatilho();
+  const before = await text(page);
+  const statusBefore = (await page.locator("[data-realtime-status]").first().getAttribute("data-realtime-status").catch(() => null)) ?? "(não exposto)";
+  const brand = await sup.gatilho();
 
-  let quandoApareceu = -1;
+  let whenAppeared = -1;
   for (let t = 2; t <= 30; t += 2) {
     await page.waitForTimeout(2000);
-    if ((await texto(page)).includes(marca)) {
-      quandoApareceu = t;
+    if ((await text(page)).includes(brand)) {
+      whenAppeared = t;
       break;
     }
   }
-  let recuperouNoFoco = "não testado";
-  if (quandoApareceu < 0) {
+  let recoveredInFocus = "não testado";
+  if (whenAppeared < 0) {
     await page.evaluate(() => {
       Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
       document.dispatchEvent(new Event("visibilitychange"));
@@ -94,29 +94,29 @@ async function medir(sup: Superficie, engolir: boolean): Promise<Record<string, 
       window.dispatchEvent(new Event("focus"));
     });
     await page.waitForTimeout(6000);
-    recuperouNoFoco = (await texto(page)).includes(marca) ? "SIM, ao voltar para a aba" : "não";
+    recoveredInFocus = (await text(page)).includes(brand) ? "SIM, ao voltar para a aba" : "não";
   }
 
-  const depois = await texto(page);
-  const statusDepois = (await page.locator("[data-realtime-status]").first().getAttribute("data-realtime-status").catch(() => null)) ?? "(não exposto)";
-  const avisoNovo = (depois.match(AVISO) ?? [])[0] ?? "";
-  const avisoJaEstava = AVISO.test(antes);
+  const after = await text(page);
+  const statusAfter = (await page.locator("[data-realtime-status]").first().getAttribute("data-realtime-status").catch(() => null)) ?? "(não exposto)";
+  const noticeNew = (after.match(NOTICE) ?? [])[0] ?? "";
+  const noticeAlreadyEstava = NOTICE.test(before);
 
   await shotPage(page, `raio-${sup.nome}-${engolir ? "MORTO" : "controle"}.png`, false);
   await sup.desfazer();
   await browser.close();
 
   return {
-    apareceu: quandoApareceu > 0 ? `sim, em ~${quandoApareceu}s` : "NÃO, em 30s",
-    foco: recuperouNoFoco,
-    aviso: avisoNovo && !avisoJaEstava ? `"${avisoNovo}"` : "NENHUM",
-    status: statusAntes === statusDepois ? statusAntes : `${statusAntes}→${statusDepois}`,
+    apareceu: whenAppeared > 0 ? `sim, em ~${whenAppeared}s` : "NÃO, em 30s",
+    foco: recoveredInFocus,
+    aviso: noticeNew && !noticeAlreadyEstava ? `"${noticeNew}"` : "NENHUM",
+    status: statusBefore === statusAfter ? statusBefore : `${statusBefore}→${statusAfter}`,
     quadros:
-      quadrosTotais === 0
+      quadrosTotals === 0
         ? "PROXY FORA DO CAMINHO (0 quadros) — esta linha não mede nada"
         : engolir
-          ? `${engolidos} engolido(s) de ${quadrosTotais}`
-          : `${repassados} repassado(s) de ${quadrosTotais}`,
+          ? `${engolidos} engolido(s) de ${quadrosTotals}`
+          : `${passedOn} repassado(s) de ${quadrosTotals}`,
   };
 }
 
@@ -133,7 +133,7 @@ async function main(): Promise<void> {
   const { data: leads } = await admin
     .from("crm_leads")
     .select("id,title")
-    .eq("pipeline_id", PIPELINE_VIVO)
+    .eq("pipeline_id", PIPELINE_ALIVE)
     .order("id")
     .limit(1);
   const lead = (leads ?? [])[0] as { id: string; title: string };
@@ -143,24 +143,24 @@ async function main(): Promise<void> {
     .eq("organization_id", ORG)
     .order("id")
     .limit(1);
-  const conversa = (convs ?? [])[0] as { id: string; channel_session_id: string; contact_id: string };
+  const conversation = (convs ?? [])[0] as { id: string; channel_session_id: string; contact_id: string };
 
-  // O que a superfície de inbox plantou, para o `desfazer` apagar pelo ID.
+
   let plantada: Awaited<ReturnType<typeof mensagemDeSonda>> | null = null;
-  const superficies: Superficie[] = [
+  const surfaces: Surface[] = [
     {
       nome: "board",
       abrir: async (p) => {
-        await p.goto(`${BASE}/app/pipelines/${PIPELINE_VIVO}`);
+        await p.goto(`${BASE}/app/pipelines/${PIPELINE_ALIVE}`);
       },
       gatilho: async () => {
-        const marca = `RAIO${RUN}`;
+        const brand = `RAIO${RUN}`;
         const { error } = await admin
           .from("crm_leads")
-          .update({ title: `${lead.title} ${marca}` })
+          .update({ title: `${lead.title} ${brand}` })
           .eq("id", lead.id);
         if (error) throw new Error(`gatilho board: ${error.message}`);
-        return marca;
+        return brand;
       },
       desfazer: async () => {
         await admin.from("crm_leads").update({ title: lead.title }).eq("id", lead.id);
@@ -169,25 +169,25 @@ async function main(): Promise<void> {
     {
       nome: "dossie",
       abrir: async (p) => {
-        await p.goto(`${BASE}/app/pipelines/${PIPELINE_VIVO}`);
+        await p.goto(`${BASE}/app/pipelines/${PIPELINE_ALIVE}`);
         await p.waitForTimeout(2500);
         await p.locator(`[data-rfd-draggable-id="${lead.id}"]`).first().click();
         await p.waitForTimeout(1500);
       },
       gatilho: async () => {
-        const marca = `RAIO${RUN}`;
+        const brand = `RAIO${RUN}`;
         const { error } = await admin.from("crm_lead_activities").insert({
           organization_id: ORG,
           lead_id: lead.id,
           source_module: "qa",
           type: "note",
           actor_kind: "system",
-          reason: `nota do raio ${marca}`,
+          reason: `nota do raio ${brand}`,
           evidence: {},
           performed_at: new Date().toISOString(),
         } as never);
         if (error) throw new Error(`gatilho dossiê: ${error.message}`);
-        return marca;
+        return brand;
       },
       desfazer: async () => {
         await admin.from("crm_lead_activities").delete().like("reason", `nota do raio RAIO${RUN}%`);
@@ -196,22 +196,22 @@ async function main(): Promise<void> {
     {
       nome: "inbox",
       abrir: async (p) => {
-        await p.goto(`${BASE}/app/inbox?id=${conversa.id}`);
+        await p.goto(`${BASE}/app/inbox?id=${conversation.id}`);
         await p.waitForTimeout(2500);
       },
       gatilho: async () => {
-        const marca = `RAIO${RUN}`;
+        const brand = `RAIO${RUN}`;
         plantada = await mensagemDeSonda(admin, {
           organizationId: ORG,
-          conversationId: conversa.id,
-          contactId: conversa.contact_id,
-          channelSessionId: conversa.channel_session_id,
+          conversationId: conversation.id,
+          contactId: conversation.contact_id,
+          channelSessionId: conversation.channel_session_id,
           direction: "inbound",
-          // A marca no COMEÇO: a lista mostra prévia truncada, e marca no fim
-          // seria cortada pela apresentação — falso vermelho por forma.
-          body: `${marca} mensagem do raio`,
+
+
+          body: `${brand} mensagem do raio`,
         });
-        return marca;
+        return brand;
       },
       desfazer: async () => {
         await plantada?.apaga();
@@ -220,26 +220,26 @@ async function main(): Promise<void> {
     },
   ];
 
-  const linhas: string[] = [];
-  const so = process.env.SUPERFICIE;
-  const condicoes: boolean[] =
+  const rows: string[] = [];
+  const only = process.env.SUPERFICIE;
+  const conditions: boolean[] =
     process.env.CONDICAO === "morta" ? [true] : process.env.CONDICAO === "viva" ? [false] : [false, true];
-  const REPETIR = Number(process.env.REPETIR ?? "1");
-  for (const sup of superficies.filter((x) => !so || x.nome === so)) {
-    for (const engolir of condicoes) {
-      for (let r = 0; r < REPETIR; r++) {
-      const r = await medir(sup, engolir);
-      const rotulo = `${sup.nome.padEnd(7)} ${engolir ? "ENTREGA MORTA" : "controle vivo "}`;
-      const linha =
-        `${rotulo} · mudou sozinha: ${r.apareceu!.padEnd(14)} · volta ao focar: ${r.foco!.padEnd(24)} · avisa: ${r.aviso!.padEnd(8)} · ` +
+  const REPEAT = Number(process.env.REPETIR ?? "1");
+  for (const sup of surfaces.filter((x) => !only || x.nome === only)) {
+    for (const engolir of conditions) {
+      for (let r = 0; r < REPEAT; r++) {
+      const r = await measure(sup, engolir);
+      const label = `${sup.nome.padEnd(7)} ${engolir ? "ENTREGA MORTA" : "controle vivo "}`;
+      const row =
+        `${label} · mudou sozinha: ${r.apareceu!.padEnd(14)} · volta ao focar: ${r.foco!.padEnd(24)} · avisa: ${r.aviso!.padEnd(8)} · ` +
         `status exposto: ${r.status} · ${r.quadros}`;
-      console.info(`  ${linha}`);
-      linhas.push(linha);
+      console.info(`  ${row}`);
+      rows.push(row);
       }
     }
   }
 
-  console.info(`\n=== RAIO DO SILÊNCIO ===\n  ${linhas.join("\n  ")}`);
+  console.info(`\n=== RAIO DO SILÊNCIO ===\n  ${rows.join("\n  ")}`);
   process.exit(0);
 }
 

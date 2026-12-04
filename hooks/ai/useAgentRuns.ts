@@ -1,5 +1,4 @@
 "use client";
-/** useAgentRuns — lista runs de um agent (S-13.12). */
 import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -36,10 +35,6 @@ export interface AgentRunRow {
   latency_ms: number | null;
   steps_count: number | null;
   tool_calls: unknown;
-  /**
-   * A pergunta e a resposta de uma execução de TESTE (#4426). `null` nas
-   * execuções reais — o motor não guarda texto de conversa em `llm_calls`.
-   */
   input_text: string | null;
   output_text: string | null;
   is_dry_run: boolean;
@@ -97,7 +92,6 @@ export function useAgentRuns(
     [agentId, qc, t],
   );
 
-  // Pelo hook compartilhado. Este canal foi o PROVADO MORTO pelo @QAVivo:
   useRealtimeChannel({
     name: agentId ? `ai-agent-runs-${agentId}` : "ai-agent-runs-disabled",
     postgresChanges: agentId

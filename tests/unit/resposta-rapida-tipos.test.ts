@@ -11,19 +11,19 @@ import {
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const TPL = "22222222-2222-4222-8222-222222222222";
-const caminho = (arquivo: string) => `${ORG}/templates/${TPL}/${arquivo}`;
-const imagem = (n: number) => ({
-  storage_path: caminho(`aaaaaaa${n}-0000-4000-8000-000000000000.jpg`),
+const path = (file: string) => `${ORG}/templates/${TPL}/${file}`;
+const image = (n: number) => ({
+  storage_path: path(`aaaaaaa${n}-0000-4000-8000-000000000000.jpg`),
   media_mime: "image/jpeg",
   media_size_bytes: 10,
 });
 const audio = (n: number) => ({
-  storage_path: caminho(`bbbbbbb${n}-0000-4000-8000-000000000000.ogg`),
+  storage_path: path(`bbbbbbb${n}-0000-4000-8000-000000000000.ogg`),
   media_mime: "audio/ogg",
   media_size_bytes: 10,
 });
 
-describe("os sete tipos de resposta rápida (#3009)", () => {
+describe("the seven types of quick response (#3009)", () => {
   it.each([
     ["texto", { texto: "Oi", imagens: 0, audios: 0 }, ["texto"]],
     ["imagem", { texto: "", imagens: 1, audios: 0 }, ["imagem"]],
@@ -36,77 +36,77 @@ describe("os sete tipos de resposta rápida (#3009)", () => {
       { texto: "Oi", imagens: 1, audios: 1 },
       ["texto", "imagem", "audio"],
     ],
-  ] as const)("%s é aceito e vira um discriminante", (tipo, conteudo, conteudos) => {
-    const leitura = lerRespostaRapida(conteudo);
-    expect(leitura.ok).toBe(true);
-    if (!leitura.ok) return;
-    expect(leitura.tipo).toBe(tipo);
-    expect(leitura.conteudos).toEqual(conteudos);
-    // O tipo é SEMPRE um dos sete — o vocabulário é fechado e o nome é a ordem
-    // canônica, não a ordem em que o operador preencheu a tela.
-    expect(TIPOS_DE_RESPOSTA_RAPIDA).toContain(leitura.tipo);
+  ] as const)("%s is accepted and becomes a discriminant", (type, content, contents) => {
+    const reading = lerRespostaRapida(content);
+    expect(reading.ok).toBe(true);
+    if (!reading.ok) return;
+    expect(reading.tipo).toBe(type);
+    expect(reading.conteudos).toEqual(contents);
+
+
+    expect(TIPOS_DE_RESPOSTA_RAPIDA).toContain(reading.tipo);
   });
 
-  it("a ordem do nome é canônica: imagem+áudio não vira 'audio+imagem'", () => {
-    const leitura = lerRespostaRapida({ texto: "", imagens: 3, audios: 1 });
-    expect(leitura.ok && leitura.tipo).toBe("imagem+audio");
+  it("the name order is canonical: image+audio does not become 'audio+image'", () => {
+    const reading = lerRespostaRapida({ texto: "", imagens: 3, audios: 1 });
+    expect(reading.ok && reading.tipo).toBe("imagem+audio");
   });
 
-  it("as contagens voltam como vieram — é delas que a tela tira os ícones", () => {
-    const leitura = lerRespostaRapida({ texto: "Oi", imagens: 3, audios: 1 });
-    expect(leitura).toMatchObject({ ok: true, texto: "Oi", imagens: 3, audios: 1 });
+  it("the counts return as they came — it is from them that the screen takes the icons", () => {
+    const reading = lerRespostaRapida({ texto: "Oi", imagens: 3, audios: 1 });
+    expect(reading).toMatchObject({ ok: true, texto: "Oi", imagens: 3, audios: 1 });
   });
 
-  it("o texto volta como o operador escreveu, sem aparo da régua", () => {
-    // Quem envia usa o corpo do jeito que está — a régua só decide se ele CONTA
-    // como conteúdo (espaço em branco não conta).
-    const leitura = lerRespostaRapida({ texto: "  Oi  ", imagens: 0, audios: 1 });
-    expect(leitura.ok && leitura.texto).toBe("  Oi  ");
+  it("the text returns as the operator wrote, without ruler trimming", () => {
+
+
+    const reading = lerRespostaRapida({ texto: "  Oi  ", imagens: 0, audios: 1 });
+    expect(reading.ok && reading.texto).toBe("  Oi  ");
   });
 });
 
-describe("as duas recusas da régua", () => {
-  it("sem conteúdo nenhum: motivo, não uma resposta vazia", () => {
-    for (const conteudo of [
+describe("the two refusals of the ruler", () => {
+  it("no content at all: reason, not an empty answer", () => {
+    for (const content of [
       { texto: "", imagens: 0, audios: 0 },
       { texto: "   \n\t ", imagens: 0, audios: 0 },
       { texto: null, imagens: 0, audios: 0 },
     ]) {
-      expect(lerRespostaRapida(conteudo)).toEqual({
+      expect(lerRespostaRapida(content)).toEqual({
         ok: false,
         motivo: MOTIVO_RESPOSTA_RAPIDA_SEM_CONTEUDO,
       });
     }
   });
 
-  it("texto em branco com mídia continua valendo (o branco não conta, a mídia conta)", () => {
+  it("blank text with media is still valid (white does not count, media does)", () => {
     expect(lerRespostaRapida({ texto: "   ", imagens: 1, audios: 0 })).toMatchObject({
       ok: true,
       tipo: "imagem",
     });
   });
 
-  it("mais de um áudio: recusado, porque dois áudios são uma fila e não um tipo", () => {
+  it("more than one audio: rejected, because two audios are a queue and not a type", () => {
     expect(lerRespostaRapida({ texto: "", imagens: 0, audios: 2 })).toEqual({
       ok: false,
       motivo: MOTIVO_RESPOSTA_RAPIDA_AUDIOS_DEMAIS,
     });
-    // Com texto ou imagem junto, a recusa é a mesma: o problema é o segundo
-    // áudio, não o que veio acompanhando.
+
+
     expect(lerRespostaRapida({ texto: "Oi", imagens: 1, audios: 2 })).toEqual({
       ok: false,
       motivo: MOTIVO_RESPOSTA_RAPIDA_AUDIOS_DEMAIS,
     });
   });
 
-  it("as contagens não podem ser negativas (nem viram tipo por acidente)", () => {
-    const leitura = lerRespostaRapida({ texto: "", imagens: -1, audios: -1 });
-    expect(leitura).toEqual({ ok: false, motivo: MOTIVO_RESPOSTA_RAPIDA_SEM_CONTEUDO });
+  it("Counts cannot be negative (nor do they change type by accident)", () => {
+    const reading = lerRespostaRapida({ texto: "", imagens: -1, audios: -1 });
+    expect(reading).toEqual({ ok: false, motivo: MOTIVO_RESPOSTA_RAPIDA_SEM_CONTEUDO });
   });
 });
 
-describe("a leitura da LINHA gravada", () => {
-  it("`midias` ausente ou null é só texto — a linha anterior à 0643 chega assim", () => {
+describe("reading the recorded LINE", () => {
+  it("`midias` missing or null is just text — the line before 0643 arrives like this", () => {
     expect(conteudoDaRespostaRapida({ body: "Oi" })).toEqual({
       texto: "Oi",
       imagens: 0,
@@ -120,9 +120,9 @@ describe("a leitura da LINHA gravada", () => {
     expect(lerRespostaRapidaGravada({ body: "Oi" })).toMatchObject({ ok: true, tipo: "texto" });
   });
 
-  it("o TIPO de cada mídia sai do caminho, não do `media_mime` da coluna", () => {
-    // A coluna é gravável pelo PostgREST: um `.ogg` com mime mentiroso continua
-    // sendo áudio, e um `.jpg` "declarado" áudio continua sendo imagem.
+  it("the TYPE of each media moves out of the way, not from the `media_mime` of the column", () => {
+
+
     expect(
       conteudoDaRespostaRapida({
         body: "Oi",
@@ -132,17 +132,17 @@ describe("a leitura da LINHA gravada", () => {
     expect(
       conteudoDaRespostaRapida({
         body: "Oi",
-        midias: [{ ...imagem(1), media_mime: "audio/ogg" }],
+        midias: [{ ...image(1), media_mime: "audio/ogg" }],
       }),
     ).toEqual({ texto: "Oi", imagens: 1, audios: 0 });
   });
 
-  it("uma linha com imagem E áudio lê como texto+imagem+audio", () => {
-    const leitura = lerRespostaRapidaGravada({
+  it("one line with image AND audio reads as text+image+audio", () => {
+    const reading = lerRespostaRapidaGravada({
       body: "Olha o áudio e a tabela",
-      midias: [imagem(1), audio(1)],
+      midias: [image(1), audio(1)],
     });
-    expect(leitura).toMatchObject({
+    expect(reading).toMatchObject({
       ok: true,
       tipo: "texto+imagem+audio",
       imagens: 1,
@@ -150,7 +150,7 @@ describe("a leitura da LINHA gravada", () => {
     });
   });
 
-  it("a resposta de áudio da #2833 (corpo vazio + 1 áudio) continua válida", () => {
+  it("the audio response from #2833 (empty body + 1 audio) is still valid", () => {
     expect(lerRespostaRapidaGravada({ body: "", midias: [audio(1)] })).toMatchObject({
       ok: true,
       tipo: "audio",

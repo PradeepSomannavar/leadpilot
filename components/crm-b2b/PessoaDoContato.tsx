@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { BuscarEEscolher, mensagemDeErro, type Opcao } from "@/components/crm-b2b/BuscarEEscolher";
 import { useT } from "@/hooks/i18n/useT";
 
-interface Estado {
+interface State {
   person: { id: string; full_name: string; email: string | null } | null;
   companies: Array<{
     id: string;
@@ -18,110 +18,101 @@ interface Estado {
   }>;
 }
 
-function opcaoDePessoa(linha: Record<string, unknown>): Opcao {
+function optionOfPerson(row: Record<string, unknown>): Opcao {
   return {
-    id: linha.id as string,
-    titulo: linha.full_name as string,
+    id: row.id as string,
+    titulo: row.full_name as string,
     detalhe:
-      (Array.isArray(linha.emails) ? (linha.emails as string[]).join(" · ") : null) ||
-      (linha.email as string) ||
+      (Array.isArray(row.emails) ? (row.emails as string[]).join(" · ") : null) ||
+      (row.email as string) ||
       null,
   };
 }
 
-/**
- * De quem é este telefone (issue #3198). Só existe com o módulo "Empresas e
- * pessoas" ligado:
- */
 export function PessoaDoContato({
   contactId,
-  podeEditar,
-  podeCriarPessoa = false,
-  nomeSugerido = "",
+  podeEditar: canEdit,
+  podeCriarPessoa: canCreatePerson = false,
+  nomeSugerido: nameSuggested = "",
 }: {
   contactId: string;
   podeEditar: boolean;
   podeCriarPessoa?: boolean;
-  /** O nome do contato, já na busca: o caminho comum é achar ou criar com ele. */
   nomeSugerido?: string;
 }) {
   const t = useT();
-  const [estado, setEstado] = useState<Estado | null>(null);
-  const [aberto, setAberto] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
+  const [state, setState] = useState<State | null>(null);
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/v1/contacts/${contactId}/person`);
     const json = await res.json().catch(() => null);
-    if (res.ok) setEstado(json.data as Estado);
+    if (res.ok) setState(json.data as State);
   }, [contactId]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  async function ligar(personId: string | null) {
+  async function enable(personId: string | null) {
     const res = await fetch(`/api/v1/contacts/${contactId}/person`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ person_id: personId }),
     });
-    const falha = await mensagemDeErro(res, t("Couldn't save."));
-    if (!falha) void load();
-    return falha;
+    const failure = await mensagemDeErro(res, t("Couldn't save."));
+    if (!failure) void load();
+    return failure;
   }
 
-  /**
-   * O lead do WhatsApp ainda não tem pessoa: cria com o nome digitado e liga
-   * este telefone a ela.
-   */
-  async function criarPessoa(nome: string) {
+  async function createPerson(name: string) {
     const res = await fetch("/api/v1/people", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ full_name: nome }),
+      body: JSON.stringify({ full_name: name }),
     });
-    const falha = await mensagemDeErro(res, t("Couldn't save."));
-    if (falha) return falha;
+    const failureLocal = await mensagemDeErro(res, t("Couldn't save."));
+    if (failureLocal) return failureLocal;
     const json = await res.json().catch(() => null);
-    const novoId = json?.data?.id as string | undefined;
-    if (!novoId) return t("Couldn't save.");
-    return ligar(novoId);
+    const newId = json?.data?.id as string | undefined;
+    if (!newId) return t("Couldn't save.");
+    return enable(newId);
   }
 
-  async function desligar() {
-    setErro(null);
-    const falha = await ligar(null);
-    if (falha) setErro(falha);
+  async function disable() {
+    setError(null);
+    const failureLocal2 = await enable(null);
+    if (failureLocal2) setError(failureLocal2);
   }
 
-  if (!estado) return null;
+  if (!state) return null;
 
   return (
     <Card className="space-y-2 p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-medium">{t("Person")}</h2>
-        {podeEditar ? (
+        {canEdit ? (
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => setAberto(true)}>
-              {estado.person ? t("Switch") : t("Link to a person")}
+            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+              {state.person ? t("Switch") : t("Link to a person")}
             </Button>
-            {estado.person ? (
-              <Button size="sm" variant="ghost" onClick={() => void desligar()}>
+            {state.person ? (
+              <Button size="sm" variant="ghost" onClick={() => void disable()}>
                 {t("Unlink")}
               </Button>
             ) : null}
           </div>
         ) : null}
       </div>
-      {estado.person ? (
+      {state.person ? (
         <div className="space-y-1 text-sm">
-          <Link href={`/app/people/${estado.person.id}`} className="font-medium hover:underline">
-            {estado.person.full_name}
+          <Link href={`/app/people/${state.person.id}`} className="font-medium hover:underline">
+            {state.person.full_name}
           </Link>
-          {estado.companies.length > 0 ? (
+          {state.companies.length > 0 ? (
             <ul className="space-y-1 text-muted-foreground">
-              {estado.companies.map((l) => (
+              {state.companies.map((l) => (
                 <li key={l.id} className="flex flex-wrap items-center gap-2">
                   {l.companies ? (
                     <Link href={`/app/companies/${l.companies.id}`} className="hover:underline">
@@ -142,25 +133,25 @@ export function PessoaDoContato({
           {t("This phone isn't linked to a person yet.")}
         </p>
       )}
-      {erro ? (
+      {error ? (
         <p className="text-sm text-destructive" role="alert">
-          {erro}
+          {error}
         </p>
       ) : null}
 
       <BuscarEEscolher
-        aberto={aberto}
-        onAbertoChange={setAberto}
+        aberto={open}
+        onAbertoChange={setOpen}
         titulo={t("Link to a person")}
         endpoint="/api/v1/people"
-        mapear={opcaoDePessoa}
-        ocultar={estado.person ? [estado.person.id] : []}
+        mapear={optionOfPerson}
+        ocultar={state.person ? [state.person.id] : []}
         placeholder={t("Search person by name or email")}
-        buscaInicial={estado.person ? "" : nomeSugerido}
+        buscaInicial={state.person ? "" : nameSuggested}
         rotuloConfirmar={t("Link")}
-        onConfirmar={(p) => ligar(p.id)}
+        onConfirmar={(p) => enable(p.id)}
         criarNovo={
-          podeCriarPessoa ? { rotulo: t("Create new person"), acao: criarPessoa } : undefined
+          canCreatePerson ? { rotulo: t("Create new person"), acao: createPerson } : undefined
         }
       />
     </Card>

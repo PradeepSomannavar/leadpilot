@@ -10,11 +10,11 @@ import {
   recordRunMetrics,
 } from './metrics';
 
-function poolFalso(llmCalls: number) {
-  const consultas: Array<{ sql: string; params: unknown[] }> = [];
+function fakePool(llmCalls: number) {
+  const queries: Array<{ sql: string; params: unknown[] }> = [];
   const pool = {
     query: async (sql: string, params: unknown[] = []) => {
-      consultas.push({ sql, params });
+      queries.push({ sql, params });
       if (sql.includes('from llm_calls')) {
         return {
           rows: [
@@ -32,7 +32,7 @@ function poolFalso(llmCalls: number) {
       return { rows: [] };
     },
   };
-  return { pool: pool as unknown as pg.Pool, consultas };
+  return { pool: pool as unknown as pg.Pool, consultas: queries };
 }
 
 const JOB = {
@@ -41,98 +41,98 @@ const JOB = {
   contact_id: '33333333-3333-4333-8333-333333333333',
   kind: 'inbound_turn' as const,
   created_at: new Date('2026-10-02T12:00:00.000Z'),
-  // o texto que o claim devolve (`locked_at::text`), no formato do Postgres
+
   claim_acquired_at: '2026-10-02 12:00:07.250000+00',
 };
 
-function insertDe(consultas: Array<{ sql: string; params: unknown[] }>) {
-  const insert = consultas.find((c) => c.sql.includes('insert into metrics'));
+function insertFrom(queries: Array<{ sql: string; params: unknown[] }>) {
+  const insert = queries.find((c) => c.sql.includes('insert into metrics'));
   if (!insert) throw new Error('nenhuma métrica foi gravada');
   const [org, labels, names, values, claim] = insert.params as [string, string, string[], number[], string | null];
   return { sql: insert.sql, org, labels: JSON.parse(labels) as Record<string, unknown>, names, values, claim };
 }
 
-describe('recordRunMetrics: tempo de fila e duração do job', () => {
-  it('grava a espera na fila como claim − created_at', async () => {
-    const { pool, consultas } = poolFalso(3);
+describe("recordRunMetrics: queue waiting time and job duration", () => {
+  it("records queue waiting as claim − created_at", async () => {
+    const { pool, consultas: queries } = fakePool(3);
     const calls = await recordRunMetrics(pool, JOB);
 
     expect(calls).toBe(3);
-    const ins = insertDe(consultas);
+    const ins = insertFrom(queries);
     const i = ins.names.indexOf(QUEUE_WAIT_METRIC);
     expect(i).toBeGreaterThanOrEqual(0);
     expect(ins.values[i]).toBe(7250);
   });
 
-  it('a duração do job sai do relógio do banco, a partir do claim — nunca de locked_at', async () => {
-    const { pool, consultas } = poolFalso(3);
+  it("job duration uses the database clock since claim, never locked_at", async () => {
+    const { pool, consultas: queries } = fakePool(3);
     await recordRunMetrics(pool, JOB);
 
-    const ins = insertDe(consultas);
+    const ins = insertFrom(queries);
     expect(ins.sql).toContain(`'${WALL_METRIC}'`);
     expect(ins.sql).toContain('clock_timestamp() - $5::timestamptz');
     expect(ins.claim).toBe(JOB.claim_acquired_at);
-    expect(consultas.some((c) => c.sql.includes('locked_at'))).toBe(false);
+    expect(queries.some((c) => c.sql.includes('locked_at'))).toBe(false);
   });
 
-  it('job sem chamada de modelo ainda grava os tempos, e devolve 0 para o alerta de cache', async () => {
-    const { pool, consultas } = poolFalso(0);
+  it("a job without model calls still records timings and returns 0 for the cache alert", async () => {
+    const { pool, consultas: queries } = fakePool(0);
     const calls = await recordRunMetrics(pool, JOB);
 
     expect(calls).toBe(0);
-    const ins = insertDe(consultas);
+    const ins = insertFrom(queries);
     expect(ins.names).toEqual([QUEUE_WAIT_METRIC]);
   });
 
-  it('labels só com ids — nada de conteúdo da conversa', async () => {
-    const { pool, consultas } = poolFalso(1);
+  it("labels contain ids only, never conversation content", async () => {
+    const { pool, consultas: queries } = fakePool(1);
     await recordRunMetrics(pool, JOB);
 
-    expect(insertDe(consultas).labels).toEqual({
+    expect(insertFrom(queries).labels).toEqual({
       job_id: JOB.id,
       contact_id: JOB.contact_id,
       kind: JOB.kind,
     });
   });
 
-  it('sem claim conhecido e sem chamada, não grava nada', async () => {
-    const { pool, consultas } = poolFalso(0);
+  it("without a known claim or a call, records nothing", async () => {
+    const { pool, consultas: queries } = fakePool(0);
     const calls = await recordRunMetrics(pool, { ...JOB, claim_acquired_at: undefined });
 
     expect(calls).toBe(0);
-    expect(consultas.some((c) => c.sql.includes('insert into metrics'))).toBe(false);
+    expect(queries.some((c) => c.sql.includes('insert into metrics'))).toBe(false);
   });
 });
 
-interface ChamadaFalsa {
+interface FakeCall {
   purpose: string;
   provider: string;
   input_tokens: number;
   cache_read_tokens: number;
 }
 
-function poolComChamadas(chamadas: ChamadaFalsa[]) {
-  const consultas: Array<{ sql: string; params: unknown[] }> = [];
-  const filtro = `input_tokens >= ${CACHEABLE_INPUT_TOKENS_MIN}`;
+function poolWithCalls(calls: FakeCall[]) {
+  const queries: Array<{ sql: string; params: unknown[] }> = [];
+  const filter = `input_tokens >= ${CACHEABLE_INPUT_TOKENS_MIN}`;
   const pool = {
     query: async (sql: string, params: unknown[] = []) => {
-      consultas.push({ sql, params });
+      queries.push({ sql, params });
       if (sql.includes('from llm_calls')) {
-        const cacheaveis = sql.includes(filtro)
-          ? chamadas.filter((c) => c.input_tokens >= CACHEABLE_INPUT_TOKENS_MIN)
-          : chamadas;
-        const soma = (lista: ChamadaFalsa[], ler: (c: ChamadaFalsa) => number): number =>
-          lista.reduce((t, c) => t + ler(c), 0);
+        const cacheable = sql.includes(filter)
+          ? calls.filter((c) => c.input_tokens >= CACHEABLE_INPUT_TOKENS_MIN)
+          : calls;
+        const sum = (list: FakeCall[], read: (c: FakeCall) => number): number =>
+          list.reduce((t, c) => t + read(c), 0);
         return {
           rows: [
             {
-              calls: chamadas.length,
-              input_tokens: soma(chamadas, (c) => c.input_tokens),
+              calls: calls.length,
+              input_tokens: sum(calls, (c) => c.input_tokens),
               output_tokens: 0,
-              cache_read_tokens: soma(chamadas, (c) => c.cache_read_tokens),
-              cacheable_calls: cacheaveis.length,
-              cacheable_input_tokens: soma(cacheaveis, (c) => c.input_tokens),
-              cacheable_cache_read_tokens: soma(cacheaveis, (c) => c.cache_read_tokens),
+              cache_read_tokens: sum(calls, (c) => c.cache_read_tokens),
+              cacheable_calls: cacheable.length,
+              cacheable_input_tokens: sum(cacheable, (c) => c.input_tokens),
+              cacheable_cache_read_tokens: sum(cacheable, (c) => c.cache_read_tokens),
               cost_cents: null,
               llm_latency_ms: 0,
             },
@@ -142,55 +142,55 @@ function poolComChamadas(chamadas: ChamadaFalsa[]) {
       return { rows: [] };
     },
   };
-  return { pool: pool as unknown as pg.Pool, consultas };
+  return { pool: pool as unknown as pg.Pool, consultas: queries };
 }
 
-describe('recordRunMetrics: razão de cache só com chamadas cacheáveis (#4362)', () => {
-  it('soma no denominador apenas a chamada cacheável — a de 800 tokens fica fora', async () => {
-    const { pool, consultas } = poolComChamadas([
-      // chamada principal do turno: 3.700 tokens de entrada, 50% já em cache
+describe("recordRunMetrics: cache ratio uses only cacheable calls (#4362)", () => {
+  it("sums only cacheable calls in the denominator, excluding the 800-token call", async () => {
+    const { pool, consultas: queries } = poolWithCalls([
+
       { purpose: 'agent_turn', provider: 'anthropic', input_tokens: 3_700, cache_read_tokens: 1_850 },
-      // classificador: 800 tokens de entrada — nunca entra em cache
+
       { purpose: 'classifier', provider: 'anthropic', input_tokens: 800, cache_read_tokens: 700 },
     ]);
 
     await recordRunMetrics(pool, JOB);
 
-    const ins = insertDe(consultas);
+    const ins = insertFrom(queries);
     const i = ins.names.indexOf(CACHE_RATIO_METRIC);
     expect(i).toBeGreaterThanOrEqual(0);
-    // 1.850 / 3.700. Com o classificador na conta daria 2.550 / 4.500 = 56,7%.
+
     expect(ins.values[i]).toBeCloseTo(0.5, 6);
-    // os totais do run seguem sendo o total de todas as chamadas (custo real)
+
     expect(ins.values[ins.names.indexOf('run_input_tokens')]).toBe(4_500);
-    expect(consultas.some((c) => c.sql.includes(`input_tokens >= ${CACHEABLE_INPUT_TOKENS_MIN}`))).toBe(true);
+    expect(queries.some((c) => c.sql.includes(`input_tokens >= ${CACHEABLE_INPUT_TOKENS_MIN}`))).toBe(true);
   });
 
-  it('run só com classificador não grava razão: não há chamada cacheável a medir', async () => {
-    const { pool, consultas } = poolComChamadas([
+  it("a classifier-only run records no ratio: no cacheable calls to measure", async () => {
+    const { pool, consultas: queries } = poolWithCalls([
       { purpose: 'classifier', provider: 'anthropic', input_tokens: 800, cache_read_tokens: 700 },
     ]);
 
     await recordRunMetrics(pool, JOB);
 
-    const ins = insertDe(consultas);
+    const ins = insertFrom(queries);
     expect(ins.names).not.toContain(CACHE_RATIO_METRIC);
     expect(ins.names).toContain('run_llm_calls');
   });
 
-  it('controle positivo: todas as chamadas cacheáveis e a razão é a esperada', async () => {
-    const { pool, consultas } = poolComChamadas([
+  it("positive control: all calls cacheable and ratio matches expectations", async () => {
+    const { pool, consultas: queries } = poolWithCalls([
       { purpose: 'agent_turn', provider: 'anthropic', input_tokens: 3_000, cache_read_tokens: 2_580 },
     ]);
 
     await recordRunMetrics(pool, JOB);
 
-    const ins = insertDe(consultas);
+    const ins = insertFrom(queries);
     expect(ins.values[ins.names.indexOf(CACHE_RATIO_METRIC)]).toBeCloseTo(0.86, 6);
   });
 });
 
-interface GrupoFalso {
+interface FakeGroup {
   purpose: string;
   provider: string;
   calls: number;
@@ -198,17 +198,17 @@ interface GrupoFalso {
   cache_read_tokens: number;
 }
 
-function poolDoAlerta(runs: number, grupos: GrupoFalso[]) {
-  const consultas: Array<{ sql: string; params: unknown[] }> = [];
+function alertPool(runs: number, groups: FakeGroup[]) {
+  const queries: Array<{ sql: string; params: unknown[] }> = [];
   const inserts: unknown[][] = [];
   const pool = {
     query: async (sql: string, params: unknown[] = []) => {
-      consultas.push({ sql, params });
+      queries.push({ sql, params });
       if (sql.includes('from metrics')) {
         return { rows: [{ runs, avg_ratio: 0.2 }] };
       }
       if (sql.includes('from llm_calls')) {
-        return { rows: grupos };
+        return { rows: groups };
       }
       if (sql.includes('insert into agent_inbox_items')) {
         inserts.push(params);
@@ -217,27 +217,27 @@ function poolDoAlerta(runs: number, grupos: GrupoFalso[]) {
       return { rows: [] };
     },
   };
-  return { pool: pool as unknown as pg.Pool, consultas, inserts };
+  return { pool: pool as unknown as pg.Pool, consultas: queries, inserts };
 }
 
-function poolDoAlertaDeChamadas(runs: number, chamadas: ChamadaFalsa[]) {
-  const consultas: Array<{ sql: string; params: unknown[] }> = [];
+function callAlertPool(runs: number, calls: FakeCall[]) {
+  const queries: Array<{ sql: string; params: unknown[] }> = [];
   const inserts: unknown[][] = [];
-  const filtro = `input_tokens >= ${CACHEABLE_INPUT_TOKENS_MIN}`;
+  const filter = `input_tokens >= ${CACHEABLE_INPUT_TOKENS_MIN}`;
   const pool = {
     query: async (sql: string, params: unknown[] = []) => {
-      consultas.push({ sql, params });
+      queries.push({ sql, params });
       if (sql.includes('from metrics')) {
         return { rows: [{ runs, avg_ratio: 0.2 }] };
       }
       if (sql.includes('from llm_calls')) {
-        const elegiveis = sql.includes(filtro)
-          ? chamadas.filter((c) => c.input_tokens >= CACHEABLE_INPUT_TOKENS_MIN)
-          : chamadas;
-        const grupos = new Map<string, GrupoFalso>();
-        for (const c of elegiveis) {
-          const chave = `${c.purpose}|${c.provider}`;
-          const g = grupos.get(chave) ?? {
+        const eligible = sql.includes(filter)
+          ? calls.filter((c) => c.input_tokens >= CACHEABLE_INPUT_TOKENS_MIN)
+          : calls;
+        const groups = new Map<string, FakeGroup>();
+        for (const c of eligible) {
+          const key = `${c.purpose}|${c.provider}`;
+          const g = groups.get(key) ?? {
             purpose: c.purpose,
             provider: c.provider,
             calls: 0,
@@ -247,9 +247,9 @@ function poolDoAlertaDeChamadas(runs: number, chamadas: ChamadaFalsa[]) {
           g.calls += 1;
           g.input_tokens += c.input_tokens;
           g.cache_read_tokens += c.cache_read_tokens;
-          grupos.set(chave, g);
+          groups.set(key, g);
         }
-        return { rows: [...grupos.values()].sort((a, b) => b.input_tokens - a.input_tokens) };
+        return { rows: [...groups.values()].sort((a, b) => b.input_tokens - a.input_tokens) };
       }
       if (sql.includes('insert into agent_inbox_items')) {
         inserts.push(params);
@@ -258,16 +258,16 @@ function poolDoAlertaDeChamadas(runs: number, chamadas: ChamadaFalsa[]) {
       return { rows: [] };
     },
   };
-  return { pool: pool as unknown as pg.Pool, consultas, inserts };
+  return { pool: pool as unknown as pg.Pool, consultas: queries, inserts };
 }
 
 const KNOBS = { windowMs: 86_400_000, cacheHitAlertThreshold: 0.4, cacheHitAlertMinRuns: 3 };
 
-describe('evaluateCacheHitAlert: decidido só pelas chamadas cacheáveis (#4362)', () => {
-  it('não dispara com o recorte cacheável acima do alvo, ainda que a métrica antiga esteja em 20%', async () => {
-    // 36.000/60.000 = 60% no agent_turn; 50/10.000 = 0,5% no checkpoint;
-    // ponderado = 36.050/70.000 = 51,5% — acima do alvo.
-    const { pool, inserts } = poolDoAlerta(5, [
+describe("evaluateCacheHitAlert: decided only by cacheable calls (#4362)", () => {
+  it("does not trigger when cacheable ratio is above target even if the old metric is 20%", async () => {
+
+
+    const { pool, inserts } = alertPool(5, [
       { purpose: 'agent_turn', provider: 'anthropic', calls: 30, input_tokens: 60_000, cache_read_tokens: 36_000 },
       { purpose: 'checkpoint', provider: 'anthropic', calls: 3, input_tokens: 10_000, cache_read_tokens: 50 },
     ]);
@@ -279,8 +279,8 @@ describe('evaluateCacheHitAlert: decidido só pelas chamadas cacheáveis (#4362)
     expect(inserts).toHaveLength(0);
   });
 
-  it('sem chamada cacheável na janela não há razão a avaliar — e nada é afirmado', async () => {
-    const { pool, inserts } = poolDoAlerta(5, []);
+  it("without cacheable calls in the window, no ratio is evaluated or claimed", async () => {
+    const { pool, inserts } = alertPool(5, []);
 
     const res = await evaluateCacheHitAlert(pool, 'org-1', KNOBS);
 
@@ -289,10 +289,10 @@ describe('evaluateCacheHitAlert: decidido só pelas chamadas cacheáveis (#4362)
     expect(inserts).toHaveLength(0);
   });
 
-  it('dispara abaixo do alvo e mostra o recorte por finalidade e por provedor no texto', async () => {
-    // agent_turn 10.000/50.000 = 20%; checkpoint 23/10.000 = 0,23%;
-    // ponderado = 10.023/60.000 = 16,7%
-    const { pool, inserts } = poolDoAlerta(318, [
+  it("triggers below target and shows purpose/provider breakdown in the text", async () => {
+
+
+    const { pool, inserts } = alertPool(318, [
       { purpose: 'agent_turn', provider: 'anthropic', calls: 10, input_tokens: 50_000, cache_read_tokens: 10_000 },
       { purpose: 'checkpoint', provider: 'anthropic', calls: 318, input_tokens: 10_000, cache_read_tokens: 23 },
     ]);
@@ -307,12 +307,12 @@ describe('evaluateCacheHitAlert: decidido só pelas chamadas cacheáveis (#4362)
     expect(body).toContain('agent_turn 20.0% (10 chamadas)');
     expect(body).toContain('checkpoint 0.2% (318 chamadas)');
     expect(body).toContain('anthropic 16.7% (328 chamadas)');
-    // o texto antigo afirmava uma causa não medida
+
     expect(body).not.toContain('Prefixo do prompt possivelmente');
   });
 
-  it('o classificador de 800 tokens não volta ao denominador: sem o filtro na consulta, o aviso dispararia', async () => {
-    const chamadas: ChamadaFalsa[] = [
+  it("the 800-token classifier stays outside the denominator: without the query filter, the alert would trigger", async () => {
+    const calls: FakeCall[] = [
       ...Array.from({ length: 10 }, () => ({
         purpose: 'agent_turn',
         provider: 'openai',
@@ -326,7 +326,7 @@ describe('evaluateCacheHitAlert: decidido só pelas chamadas cacheáveis (#4362)
         cache_read_tokens: 0,
       })),
     ];
-    const { pool, inserts } = poolDoAlertaDeChamadas(318, chamadas);
+    const { pool, inserts } = callAlertPool(318, calls);
 
     const res = await evaluateCacheHitAlert(pool, 'org-1', KNOBS);
 

@@ -1,17 +1,16 @@
-/** A PERGUNTA AO BANCO QUANDO A SESSÃO NÃO TEM HISTÓRICO (issue #3224). */
 import type { EventoDeNegocio } from "./aviso-de-negocio";
 
-function ehEvento(v: unknown): v is EventoDeNegocio {
+function isEvent(v: unknown): v is EventoDeNegocio {
   if (!v || typeof v !== "object" || Array.isArray(v)) return false;
-  const evento = v as Record<string, unknown>;
-  const id = evento.entity_id;
-  const para = evento.to_user_id;
+  const event = v as Record<string, unknown>;
+  const id = event.entity_id;
+  const to = event.to_user_id;
   return (
-    typeof evento.organization_id === "string" &&
-    typeof evento.event_type === "string" &&
-    typeof evento.created_at === "string" &&
+    typeof event.organization_id === "string" &&
+    typeof event.event_type === "string" &&
+    typeof event.created_at === "string" &&
     (typeof id === "string" || id === null) &&
-    (typeof para === "string" || para === null)
+    (typeof to === "string" || to === null)
   );
 }
 
@@ -22,9 +21,9 @@ export async function buscaEventosDoNegocio(leadId: string): Promise<EventoDeNeg
     });
     if (!r.ok) return [];
     const json = (await r.json()) as { data?: { eventos?: unknown } | null };
-    const linhas = json?.data?.eventos;
-    if (!Array.isArray(linhas)) return [];
-    return linhas.filter(ehEvento);
+    const rows = json?.data?.eventos;
+    if (!Array.isArray(rows)) return [];
+    return rows.filter(isEvent);
   } catch {
     return [];
   }

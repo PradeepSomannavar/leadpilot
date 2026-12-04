@@ -11,12 +11,12 @@ import { generateTotp } from "../tests/e2e/utils/totp";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-credentials", credenciais);
-const SUPABASE_URL = credenciais.url;
-const SERVICE_ROLE = credenciais.serviceRole;
-const ANON_KEY = credenciais.anonKey;
-const APP_URL = credenciais.appUrl;
+const credentials = credenciaisSupabaseDeTeste();
+anunciarDestino("seed-e2e-credentials", credentials);
+const SUPABASE_URL = credentials.url;
+const SERVICE_ROLE = credentials.serviceRole;
+const ANON_KEY = credentials.anonKey;
+const APP_URL = credentials.appUrl;
 
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE, {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -26,10 +26,10 @@ const ORG_NAME = "E2E Test Org";
 const ORG_SLUG = "e2e-test-org";
 const PASSWORD = "E2E!Test1234";
 
-/**
- * `chave` é o nome sob o qual o usuário aparece em `creds.users.*`, e existe
- * porque ela deixou de ser igual ao `role`:
- */
+
+
+
+
 const USERS: Array<{
   chave: "admin" | "manager" | "agent" | "viewer" | "dono";
   email: string;
@@ -40,8 +40,8 @@ const USERS: Array<{
   { chave: "manager", email: "e2e-manager@deskcomm.test", role: "manager", full_name: "E2E Manager" },
   { chave: "agent", email: "e2e-agent@deskcomm.test", role: "agent", full_name: "E2E Agent" },
   { chave: "viewer", email: "e2e-viewer@deskcomm.test", role: "viewer", full_name: "E2E Viewer" },
-  // Dono do servidor. Quem `seed-e2e-system-update.ts` promove a `platform_admins`
-  // — nunca mais o `admin`.
+
+
   { chave: "dono", email: "e2e-dono@deskcomm.test", role: "admin", full_name: "E2E Dono do Servidor" },
 ];
 
@@ -52,20 +52,20 @@ async function ensureOrg(): Promise<string> {
     .eq("slug", ORG_SLUG)
     .maybeSingle();
   if (existing) {
-    const orgExistente = (existing as { id: string }).id;
+    const orgExisting = (existing as { id: string }).id;
 
-    /** O SEED E DONO DO ESTADO QUE PROMETE, nao so da primeira escrita dele. */
-    const { error: erroOnboard } = await admin
+
+    const { error: errorOnboard } = await admin
       .from("organizations")
       .update({ onboarded_at: new Date().toISOString() } as never)
-      .eq("id", orgExistente)
+      .eq("id", orgExisting)
       .is("onboarded_at", null);
-    if (erroOnboard) {
-      throw new Error(`reafirmar org onboarded: ${erroOnboard.message}`);
+    if (errorOnboard) {
+      throw new Error(`reafirmar org onboarded: ${errorOnboard.message}`);
     }
 
-    console.log(`[seed] org existing: ${orgExistente}`);
-    return orgExistente;
+    console.log(`[seed] org existing: ${orgExisting}`);
+    return orgExisting;
   }
   const { data, error } = await admin
     .from("organizations")
@@ -86,7 +86,7 @@ async function ensureOrg(): Promise<string> {
 }
 
 async function ensureUser(email: string, full_name: string): Promise<string> {
-  // listUsers paginado — perPage default 50; nosso pool é pequeno
+
   const { data: list } = await admin.auth.admin.listUsers({ perPage: 200 });
   const existing = list.users.find((u) => u.email === email);
   if (existing) {
@@ -180,10 +180,10 @@ interface AdminTotp {
  * Garante um factor TOTP verified com secret conhecido (MFA é mandatório pra
  * role admin e pra platform admin;
  */
-async function garantirTotp(
+async function ensureTotp(
   userId: string,
   email: string,
-  campoNoCreds: "admin_totp" | "dono_totp",
+  fieldInCreds: "admin_totp" | "dono_totp",
 ): Promise<AdminTotp> {
   let prev: AdminTotp | null = null;
   try {
@@ -191,8 +191,8 @@ async function garantirTotp(
       string,
       AdminTotp | undefined
     >;
-    const gravado = raw[campoNoCreds];
-    if (gravado?.factor_id && gravado.secret) prev = gravado;
+    const stored = raw[fieldInCreds];
+    if (stored?.factor_id && stored.secret) prev = stored;
   } catch {
     prev = null; // sem creds anteriores — enroll do zero
   }
@@ -204,7 +204,7 @@ async function garantirTotp(
   const factors = listed?.factors ?? [];
 
   if (prev && factors.some((f) => f.id === prev!.factor_id && f.status === "verified")) {
-    console.log(`[seed] ${campoNoCreds} factor reused: ${prev.factor_id}`);
+    console.log(`[seed] ${fieldInCreds} factor reused: ${prev.factor_id}`);
     return prev;
   }
 
@@ -212,7 +212,7 @@ async function garantirTotp(
   for (const f of factors) {
     const { error } = await admin.auth.admin.mfa.deleteFactor({ id: f.id, userId });
     if (error) throw new Error(`deleteFactor ${f.id}: ${error.message}`);
-    console.log(`[seed] ${campoNoCreds} factor removed (rotating): ${f.id}`);
+    console.log(`[seed] ${fieldInCreds} factor removed (rotating): ${f.id}`);
   }
 
   const anon = createClient(SUPABASE_URL, ANON_KEY, {
@@ -244,7 +244,7 @@ async function garantirTotp(
   if (verifyErr) throw new Error("mfa.verify: " + verifyErr.message);
   await anon.auth.signOut();
 
-  console.log(`[seed] ${campoNoCreds} factor enrolled: ${enrolled.id}`);
+  console.log(`[seed] ${fieldInCreds} factor enrolled: ${enrolled.id}`);
   return { factor_id: enrolled.id, secret };
 }
 
@@ -259,25 +259,25 @@ async function main(): Promise<void> {
   }
 
   const agentId = await ensureAgent(orgId);
-  const adminTotp = await garantirTotp(users.admin!.id, users.admin!.email, "admin_totp");
-  const donoTotp = await garantirTotp(users.dono!.id, users.dono!.email, "dono_totp");
+  const adminTotp = await ensureTotp(users.admin!.id, users.admin!.email, "admin_totp");
+  const ownerTotp = await ensureTotp(users.dono!.id, users.dono!.email, "dono_totp");
 
-  // Os outros seeds (`seed-e2e-escalacao`, `seed-e2e-queue`, ...) gravam os
-  // blocos deles NESTE arquivo.
-  const gravado: Record<string, unknown> = fs.existsSync(".e2e-creds.json")
+
+
+  const storedLocal: Record<string, unknown> = fs.existsSync(".e2e-creds.json")
     ? (JSON.parse(fs.readFileSync(".e2e-creds.json", "utf8")) as Record<string, unknown>)
     : {};
-  const anteriores = gravado.org_id === orgId ? gravado : {};
+  const previous = storedLocal.org_id === orgId ? storedLocal : {};
 
   const creds = {
-    ...anteriores,
+    ...previous,
     org_id: orgId,
     org_slug: ORG_SLUG,
     org_name: ORG_NAME,
     password: PASSWORD,
     users,
     admin_totp: adminTotp,
-    dono_totp: donoTotp,
+    dono_totp: ownerTotp,
     default_agent_id: agentId,
     app_url: APP_URL,
     supabase_url: SUPABASE_URL,
@@ -290,7 +290,7 @@ async function main(): Promise<void> {
   console.log(`agent default: ${agentId}`);
   console.log(
     `users: ${Object.entries(users)
-      .map(([chave, u]) => `${chave}(${u.role})=${u.email}`)
+      .map(([key, u]) => `${key}(${u.role})=${u.email}`)
       .join(", ")}`,
   );
 }

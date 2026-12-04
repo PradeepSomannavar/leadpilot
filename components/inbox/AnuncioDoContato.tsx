@@ -10,66 +10,65 @@ import { useT } from "@/hooks/i18n/useT";
 export type AnuncioDeOrigem = AnuncioParaMostrar & { ad_id: string | null; capturado_em: string | null };
 export type AnuncioMaisRecente = AnuncioParaMostrar & { ad_id: string | null; recebido_em: string };
 
-/** De qual anúncio a pessoa veio — no painel, sem abrir a ficha do contato. */
 export function AnuncioDoContato({
   contactId,
-  origem,
-  recente,
+  origem: source,
+  recente: recent,
 }: {
   contactId: string;
   origem: AnuncioDeOrigem | null;
   recente: AnuncioMaisRecente | null;
 }) {
   const t = useT();
-  const localeDaData = useLocaleDeData();
-  const hierarquia = useHierarquiaDoAnuncio(contactId, Boolean(origem?.ad_id));
-  if (!origem && !recente) return null;
+  const localeOfData = useLocaleDeData();
+  const hierarchy = useHierarquiaDoAnuncio(contactId, Boolean(source?.ad_id));
+  if (!source && !recent) return null;
 
-  const quando = (iso: string | null) => {
+  const when = (iso: string | null) => {
     if (!iso) return null;
     const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? null : format(d, "dd/MM/yyyy HH:mm", { locale: localeDaData });
+    return Number.isNaN(d.getTime()) ? null : format(d, "dd/MM/yyyy HH:mm", { locale: localeOfData });
   };
-  const nomes = [
-    [t("Campaign"), hierarquia.data?.campaign_name],
-    [t("Ad set"), hierarquia.data?.adset_name],
-    [t("Ad"), hierarquia.data?.ad_name],
-  ].filter((par): par is [string, string] => typeof par[1] === "string" && par[1].trim() !== "");
+  const names = [
+    [t("Campaign"), hierarchy.data?.campaign_name],
+    [t("Ad set"), hierarchy.data?.adset_name],
+    [t("Ad"), hierarchy.data?.ad_name],
+  ].filter((pair): pair is [string, string] => typeof pair[1] === "string" && pair[1].trim() !== "");
 
   return (
     <section data-testid="inbox-anuncio">
       <h3 className="text-xs font-semibold text-text">
-        {origem ? t("Source ad") : t("Ad")}
+        {source ? t("Source ad") : t("Ad")}
       </h3>
-      {origem && (
+      {source && (
         <div className="mt-2 space-y-1.5">
-          <AnuncioCard anuncio={origem} />
-          {nomes.length > 0 && (
+          <AnuncioCard anuncio={source} />
+          {names.length > 0 && (
             <dl className="space-y-0.5 text-[11px]">
-              {nomes.map(([rotulo, valor]) => (
-                <div key={rotulo} className="flex gap-1">
-                  <dt className="shrink-0 text-muted-foreground">{rotulo}:</dt>
-                  <dd className="min-w-0 truncate">{valor}</dd>
+              {names.map(([label, value]) => (
+                <div key={label} className="flex gap-1">
+                  <dt className="shrink-0 text-muted-foreground">{label}:</dt>
+                  <dd className="min-w-0 truncate">{value}</dd>
                 </div>
               ))}
             </dl>
           )}
-          {quando(origem.capturado_em) && (
+          {when(source.capturado_em) && (
             <p className="text-[11px] text-muted-foreground">
-              {t("Clicked on {data}").replace("{data}", quando(origem.capturado_em)!)}
+              {t("Clicked on {data}").replace("{data}", when(source.capturado_em)!)}
             </p>
           )}
         </div>
       )}
-      {recente && (
+      {recent && (
         <div className="mt-3 space-y-1.5">
-          {origem && (
+          {source && (
             <div className="text-[11px] font-medium text-muted-foreground">{t("Came back through another ad")}</div>
           )}
-          <AnuncioCard anuncio={recente} />
-          {quando(recente.recebido_em) && (
+          <AnuncioCard anuncio={recent} />
+          {when(recent.recebido_em) && (
             <p className="text-[11px] text-muted-foreground">
-              {t("Clicked on {data}").replace("{data}", quando(recente.recebido_em)!)}
+              {t("Clicked on {data}").replace("{data}", when(recent.recebido_em)!)}
             </p>
           )}
         </div>

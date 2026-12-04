@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const enviados = vi.hoisted(() => [] as Array<{ subject: string; html: string; text: string }>);
+const sent = vi.hoisted(() => [] as Array<{ subject: string; html: string; text: string }>);
 vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
 vi.mock("@/lib/email/roteador", () => ({
   sendEmail: vi.fn(async (e: { subject: string; html: string; text: string }) => {
-    enviados.push(e);
+    sent.push(e);
     return { ok: true, id: "m1" };
   }),
 }));
@@ -23,7 +23,7 @@ import { PERFIS_DO_PAIS, perfilDoPais, type PerfilDoPais } from "@/lib/legal/per
 import { triggerSlaAlarm, type AlarmThreshold } from "@/lib/lgpd/sla-alarm";
 import type { LgpdRequest } from "@/lib/lgpd/types";
 
-const MARCA = {
+const BRAND = {
   nome: "Silva & Filhos",
   logoUrl: null,
   accent: "#2f6f4e",
@@ -38,11 +38,11 @@ const SULISTAO: PerfilDoPais = {
   idioma: "es",
 };
 
-/** País SINTÉTICO sem lei revisada (mesmo perfil do irmão `lgpd-texto-segue-o-pais`). */
+
 const XISTAO: PerfilDoPais = { ...perfilDoPais("PT"), codigo: "XI", nome: "Xistão", lei: null };
 
 beforeEach(() => {
-  enviados.length = 0;
+  sent.length = 0;
   vi.useFakeTimers();
   PERFIS_DO_PAIS.SL = SULISTAO;
 });
@@ -51,12 +51,12 @@ afterEach(() => {
   delete PERFIS_DO_PAIS.SL;
 });
 
-/** O pedido de 40 dias da issue: recebido em 20/08, alarmado em 05/10. */
-const RECEBIDO_HA_MAIS_DE_UM_MES = "2026-08-20T12:00:00.000Z";
-const RECEBIDO_HA_MENOS_DE_UM_MES = "2026-09-20T12:00:00.000Z";
-const AGORA = "2026-10-05T12:00:00.000Z";
 
-async function alarme(opcoes: {
+const RECEIVED_AGO_MORE_OF_ONE_MONTH = "2026-08-20T12:00:00.000Z";
+const RECEIVED_AGO_LESS_OF_ONE_MONTH = "2026-09-20T12:00:00.000Z";
+const NOW = "2026-10-05T12:00:00.000Z";
+
+async function alarme(options: {
   country: string | null;
   recebido?: string;
   agora?: string;
@@ -64,79 +64,79 @@ async function alarme(opcoes: {
   threshold?: AlarmThreshold;
   nome?: string;
 }) {
-  vi.setSystemTime(new Date(opcoes.agora ?? AGORA));
-  enviados.length = 0;
+  vi.setSystemTime(new Date(options.agora ?? NOW));
+  sent.length = 0;
   await triggerSlaAlarm({
     request: {
       id: "22222222-2222-4222-8222-222222222222",
       organization_id: "org-1",
-      request_type: opcoes.tipo ?? "data_request",
+      request_type: options.tipo ?? "data_request",
       status: "pending",
       attempts: 0,
-      received_at: opcoes.recebido ?? RECEBIDO_HA_MENOS_DE_UM_MES,
+      received_at: options.recebido ?? RECEIVED_AGO_LESS_OF_ONE_MONTH,
       due_at: "2026-10-01",
       request_payload: {},
     } as unknown as LgpdRequest,
-    threshold: opcoes.threshold ?? "data_request_d5",
+    threshold: options.threshold ?? "data_request_d5",
     organizationDpoEmail: "dpo@x.test",
-    organizationName: opcoes.nome ?? "Empresa <B>",
-    marca: MARCA,
-    country: opcoes.country,
+    organizationName: options.nome ?? "Empresa <B>",
+    marca: BRAND,
+    country: options.country,
   });
-  return enviados[0]!;
+  return sent[0]!;
 }
 
-describe("item 1 — o rodapé depois do mês legal vencido", () => {
-  const VENCEU = "The GDPR Art. 12(3) deadline (one month) has passed.";
-  const AINDA_HA_FOLGA = "System internal deadline, shorter than the legal deadline (GDPR: one month, Art. 12(3)).";
+describe("item 1 — the footer after the legal month has expired", () => {
+  const WON = "The GDPR Art. 12(3) deadline (one month) has passed.";
+  const STILL_AGO_SLACK = "System internal deadline, shorter than the legal deadline (GDPR: one month, Art. 12(3)).";
 
-  it("passado o mês, o rodapé diz que o prazo do art. 12.º, n.º 3 venceu", async () => {
+  it("after the month, the footer says that the deadline in art. 12th, no. 3 won", async () => {
     const { html, text, subject } = await alarme({
       country: "PT",
-      recebido: RECEBIDO_HA_MAIS_DE_UM_MES,
+      recebido: RECEIVED_AGO_MORE_OF_ONE_MONTH,
     });
 
-    expect(html).toContain(VENCEU);
-    expect(text).toContain(VENCEU);
+    expect(html).toContain(WON);
+    expect(text).toContain(WON);
     expect(`${subject}\n${html}\n${text}`).not.toContain("mais curto que o prazo legal");
   });
 
-  it("ANTES do mês o rodapé continua como era, palavra por palavra", async () => {
-    const { html, text } = await alarme({ country: "PT", recebido: RECEBIDO_HA_MENOS_DE_UM_MES });
+  it("BEFORE the month the footer remains as it was, word for word", async () => {
+    const { html, text } = await alarme({ country: "PT", recebido: RECEIVED_AGO_LESS_OF_ONE_MONTH });
 
-    expect(html).toContain(AINDA_HA_FOLGA);
-    expect(text).toContain(AINDA_HA_FOLGA);
+    expect(html).toContain(STILL_AGO_SLACK);
+    expect(text).toContain(STILL_AGO_SLACK);
     expect(`${html}\n${text}`).not.toContain("venceu");
   });
 
-  it("o mês é de CALENDÁRIO: 31/01 vence no fim de fevereiro, não em 03/03", async () => {
-    const recebido = "2026-01-31T12:00:00.000Z";
+  it("the month is CALENDAR: 01/31 expires at the end of February, not 03/03", async () => {
+    const received = "2026-01-31T12:00:00.000Z";
 
-    const antes = await alarme({ country: "PT", recebido, agora: "2026-02-28T11:00:00.000Z" });
-    expect(antes.text).toContain(AINDA_HA_FOLGA);
+    const before = await alarme({ country: "PT", recebido: received, agora: "2026-02-28T11:00:00.000Z" });
+    expect(before.text).toContain(STILL_AGO_SLACK);
 
-    // O último dia legal ainda NÃO venceu às 13h: vale até o fim do dia.
-    const noUltimoDia = await alarme({ country: "PT", recebido, agora: "2026-02-28T13:00:00.000Z" });
-    expect(noUltimoDia.text).toContain(AINDA_HA_FOLGA);
 
-    const depois = await alarme({ country: "PT", recebido, agora: "2026-03-01T00:00:00.000Z" });
-    expect(depois.text).toContain(VENCEU);
+    const inLastDay = await alarme({ country: "PT", recebido: received, agora: "2026-02-28T13:00:00.000Z" });
+    expect(inLastDay.text).toContain(STILL_AGO_SLACK);
+
+    const after = await alarme({ country: "PT", recebido: received, agora: "2026-03-01T00:00:00.000Z" });
+    expect(after.text).toContain(WON);
   });
 
-  it("o mês legal vale até o FIM do dia correspondente, não até a hora do recebimento", async () => {
-    const recebido = "2026-08-20T12:00:00.000Z";
+  it("the legal month is valid until the END of the corresponding day, not until the time of receipt", async () => {
+    const received = "2026-08-20T12:00:00.000Z";
 
-    const noUltimoDia = await alarme({ country: "PT", recebido, agora: "2026-09-20T23:30:00.000Z" });
-    expect(noUltimoDia.text).toContain(AINDA_HA_FOLGA);
+    const inLastDay = await alarme({ country: "PT", recebido: received, agora: "2026-09-20T23:30:00.000Z" });
+    expect(inLastDay.text).toContain(STILL_AGO_SLACK);
 
-    const diaSeguinte = await alarme({ country: "PT", recebido, agora: "2026-09-21T00:00:00.000Z" });
-    expect(diaSeguinte.text).toContain(VENCEU);
+    const dayNext = await alarme({ country: "PT", recebido: received, agora: "2026-09-21T00:00:00.000Z" });
+    expect(dayNext.text).toContain(WON);
   });
 
-  it("país sem lei revisada não afirma vencimento de lei nenhuma", async () => {
+  it("country without revised law does not declare expiration of any law", async () => {
     PERFIS_DO_PAIS.XI = XISTAO;
     try {
-      const { text } = await alarme({ country: "XI", recebido: RECEBIDO_HA_MAIS_DE_UM_MES });
+      const { text } = await alarme({ country: "XI", recebido: RECEIVED_AGO_MORE_OF_ONE_MONTH });
 
       expect(text).toContain("System internal deadline, shorter than the legal deadline.");
       expect(text).not.toMatch(/RGPD|LGPD|venceu/);
@@ -145,10 +145,10 @@ describe("item 1 — o rodapé depois do mês legal vencido", () => {
     }
   });
 
-  it("o apagamento da loja continua com o prazo interno, sem prazo legal", async () => {
+  it("the deletion of the store continues with the internal deadline, without a legal deadline", async () => {
     const { text } = await alarme({
       country: "PT",
-      recebido: RECEBIDO_HA_MAIS_DE_UM_MES,
+      recebido: RECEIVED_AGO_MORE_OF_ONE_MONTH,
       tipo: "store_redact",
     });
 
@@ -157,7 +157,7 @@ describe("item 1 — o rodapé depois do mês legal vencido", () => {
   });
 });
 
-describe("item 2 — o alarme é por IDIOMA do destinatário, não por país", () => {
+describe("item 2 — the alarm is by recipient's LANGUAGE, not by country", () => {
   it("all recipient emails use English", async () => {
     const { html, text } = await alarme({ country: "PT" });
 
@@ -176,9 +176,9 @@ describe("item 2 — o alarme é por IDIOMA do destinatário, não por país", (
     expect(html).toContain("View request in the dashboard");
     expect(html).toContain("Hello,");
     expect(html).toContain("Current status:");
-    // A LEI não é do idioma: continua vindo do país (aqui, o RGPD de Portugal).
+
     expect(text).toContain("GDPR");
-    // No translated locale leaks into system-generated copy.
+
     expect(`${subject}\n${html}\n${text}`).not.toContain("mais curto que o prazo legal");
     expect(text).not.toContain("Acceda:");
   });
@@ -191,7 +191,7 @@ describe("item 2 — o alarme é por IDIOMA do destinatário, não por país", (
     expect(text).toContain("[LGPD]");
   });
 
-  it("país sem lei revisada e que não fala português: idioma sim, lei não", async () => {
+  it("country without revised law and that does not speak Portuguese: language yes, law no", async () => {
     PERFIS_DO_PAIS.XT = { ...XISTAO, codigo: "XT", idioma: "es" };
     try {
       const { html, text } = await alarme({ country: "XT" });
@@ -205,15 +205,15 @@ describe("item 2 — o alarme é por IDIOMA do destinatário, não por país", (
   });
 });
 
-describe("o nome da organização chega verbatim, com `$` e chaves", () => {
+describe("the name of the organization arrives verbatim, with `$` and curly braces", () => {
   const html = (s: string) =>
     s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-  for (const nome of ["Ca$$h Store", "Loja $& Cia", "A$'B", "{limiar} Ltda"]) {
-    it(`BR: "${nome}" sai igual no texto e no HTML`, async () => {
-      const email = await alarme({ country: "BR", nome });
-      expect(email.text).toContain(`The LGPD request #22222222 from ${nome} reached the threshold D+5 (data access).`);
+  for (const name of ["Ca$$h Store", "Loja $& Cia", "A$'B", "{limiar} Ltda"]) {
+    it(`BR: "${name}" is the same in text and HTML`, async () => {
+      const email = await alarme({ country: "BR", nome: name });
+      expect(email.text).toContain(`The LGPD request #22222222 from ${name} reached the threshold D+5 (data access).`);
       expect(email.html).toContain(
-        `The LGPD request <strong>#22222222</strong> from <strong>${html(nome)}</strong> reached the threshold <strong>D+5 (data access)</strong>.`,
+        `The LGPD request <strong>#22222222</strong> from <strong>${html(name)}</strong> reached the threshold <strong>D+5 (data access)</strong>.`,
       );
     });
   }

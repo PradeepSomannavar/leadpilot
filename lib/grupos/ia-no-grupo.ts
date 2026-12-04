@@ -1,4 +1,4 @@
-/** A chave POR GRUPO: "Permitir que a IA responda neste grupo" (#2729). */
-export function grupoLiberaIa(iaResponde: unknown): boolean {
-  return iaResponde === true;
+
+export function grupoLiberaIa(aiReplies: unknown): boolean {
+  return aiReplies === true;
 }

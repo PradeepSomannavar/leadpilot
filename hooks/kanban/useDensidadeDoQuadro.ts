@@ -1,23 +1,21 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 
-/** Onde a escolha mora. Constante exportada para o teste não repetir o literal. */
 export const CHAVE_DA_DENSIDADE = "quadro:densidade";
 
 export type DensidadeDoQuadro = "confortavel" | "compacta";
 
-/** A densidade do quadro (issue #3461, item 2), guardada no NAVEGADOR. */
 export function useDensidadeDoQuadro(): {
   densidade: DensidadeDoQuadro;
   compacta: boolean;
   alternar: () => void;
 } {
-  const [densidade, setDensidade] = useState<DensidadeDoQuadro>("confortavel");
+  const [density, setDensity] = useState<DensidadeDoQuadro>("confortavel");
 
   useEffect(() => {
     try {
       if (window.localStorage.getItem(CHAVE_DA_DENSIDADE) === "compacta") {
-        setDensidade("compacta");
+        setDensity("compacta");
       }
     } catch {
       // `localStorage` bloqueado (modo privado de alguns navegadores, política
@@ -26,17 +24,17 @@ export function useDensidadeDoQuadro(): {
     }
   }, []);
 
-  const alternar = useCallback(() => {
-    setDensidade((atual) => {
-      const proxima: DensidadeDoQuadro = atual === "compacta" ? "confortavel" : "compacta";
+  const toggle = useCallback(() => {
+    setDensity((current) => {
+      const next: DensidadeDoQuadro = current === "compacta" ? "confortavel" : "compacta";
       try {
-        window.localStorage.setItem(CHAVE_DA_DENSIDADE, proxima);
+        window.localStorage.setItem(CHAVE_DA_DENSIDADE, next);
       } catch {
         // idem: gravar é o ideal, não o requisito.
       }
-      return proxima;
+      return next;
     });
   }, []);
 
-  return { densidade, compacta: densidade === "compacta", alternar };
+  return { densidade: density, compacta: density === "compacta", alternar: toggle };
 }

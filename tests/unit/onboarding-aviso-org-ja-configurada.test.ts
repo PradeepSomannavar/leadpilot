@@ -1,52 +1,52 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/** A organização que a aba de boas-vindas aponta. */
+
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const USER = "11111111-1111-4111-8111-111111111111";
 
-interface Linha {
+interface Row {
   id: string;
   display_name: string;
   onboarding_state: Record<string, unknown>;
   onboarded_at: string | null;
 }
 
-/** A "linha" da tabela `organizations`. */
-let linha: Linha;
-/** Payloads que o dublê efetivamente aplicou (a prova de que NADA foi gravado). */
-let escritas: Record<string, unknown>[] = [];
 
-interface Consulta {
+let row: Row;
+
+let writes: Record<string, unknown>[] = [];
+
+interface Query {
   table: string;
   op: "select" | "update";
   payload: Record<string, unknown> | null;
   filtros: Record<string, unknown>;
   colunas: string;
 }
-type ErroDb = { code?: string; message: string } | null;
-interface Resposta {
+type ErrorDb = { code?: string; message: string } | null;
+interface Answer {
   data: unknown;
-  error: ErroDb;
+  error: ErrorDb;
 }
 
-let responder: (c: Consulta) => Resposta;
+let responder: (c: Query) => Answer;
 
-/** Mundo compartilhado entre os mocks (o `vi.mock` é içado para o topo). */
-const mundo = vi.hoisted(() => ({
+
+const world = vi.hoisted(() => ({
   membros: [] as unknown[],
   redirects: [] as string[],
 }));
 
 vi.mock("next/navigation", () => ({
-  redirect: (destino: string) => {
-    mundo.redirects.push(destino);
+  redirect: (destination: string) => {
+    world.redirects.push(destination);
     throw new Error("NEXT_REDIRECT");
   },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => clienteFalso() }));
-/** O client de SESSÃO não escreve em `organizations` (policy de platform admin). */
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => customerFalse() }));
+
 vi.mock("@/lib/supabase/server", () => ({
   createClient: () => {
     throw new Error("o submit não pode gravar em `organizations` pelo client de sessão");
@@ -57,7 +57,7 @@ vi.mock("@/lib/auth/server", () => ({
     id: USER,
     email: "dono@qa.local",
     full_name: "Dona",
-    organizations: mundo.membros,
+    organizations: world.membros,
     support: null,
   })),
   resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, name: "Org Antiga", role: "admin" })),
@@ -65,14 +65,14 @@ vi.mock("@/lib/auth/server", () => ({
 
 import { acceptWelcome } from "@/app/actions/onboarding/acceptWelcome";
 
-/** Construtor de consulta no formato do PostgREST: encadeável, thenable. */
-function clienteFalso() {
-  const abrir = (table: string) => {
-    const c: Consulta = { table, op: "select", payload: null, filtros: {}, colunas: "" };
-    const resolver = () => Promise.resolve(responder(c));
+
+function customerFalse() {
+  const open = (table: string) => {
+    const c: Query = { table, op: "select", payload: null, filtros: {}, colunas: "" };
+    const resolve = () => Promise.resolve(responder(c));
     const b = {
-      select: (colunas?: string) => {
-        if (typeof colunas === "string") c.colunas = colunas;
+      select: (columns?: string) => {
+        if (typeof columns === "string") c.colunas = columns;
         return b;
       },
       update: (payload: Record<string, unknown>) => {
@@ -80,27 +80,27 @@ function clienteFalso() {
         c.payload = payload;
         return b;
       },
-      eq: (coluna: string, valor: unknown) => {
-        c.filtros[coluna] = valor;
+      eq: (column: string, value: unknown) => {
+        c.filtros[column] = value;
         return b;
       },
-      is: (coluna: string, valor: unknown) => {
-        c.filtros[`is:${coluna}`] = valor;
+      is: (column: string, value: unknown) => {
+        c.filtros[`is:${column}`] = value;
         return b;
       },
       limit: () => b,
-      single: () => resolver(),
+      single: () => resolve(),
       maybeSingle: () =>
-        resolver().then((r) => ({ ...r, data: Array.isArray(r.data) ? (r.data[0] ?? null) : r.data })),
-      then: (ok: (r: Resposta) => unknown, no?: (e: unknown) => unknown) => resolver().then(ok, no),
+        resolve().then((r) => ({ ...r, data: Array.isArray(r.data) ? (r.data[0] ?? null) : r.data })),
+      then: (ok: (r: Answer) => unknown, inValue?: (e: unknown) => unknown) => resolve().then(ok, inValue),
     };
     return b;
   };
-  return { from: abrir } as never;
+  return { from: open } as never;
 }
 
-function montarBanco(opts: { onboardedAt: string | null; falhaDb?: string }) {
-  linha = {
+function buildDatabase(opts: { onboardedAt: string | null; falhaDb?: string }) {
+  row = {
     id: ORG,
     display_name: "Nome Antigo",
     onboarding_state: {
@@ -112,34 +112,34 @@ function montarBanco(opts: { onboardedAt: string | null; falhaDb?: string }) {
     },
     onboarded_at: opts.onboardedAt,
   };
-  escritas = [];
+  writes = [];
   responder = (c) => {
     if (c.table !== "organizations") throw new Error(`tabela não dublada no teste: ${c.table}`);
     if (c.op === "select") {
-      return { data: { onboarding_state: linha.onboarding_state, onboarded_at: linha.onboarded_at }, error: null };
+      return { data: { onboarding_state: row.onboarding_state, onboarded_at: row.onboarded_at }, error: null };
     }
     if (opts.falhaDb) return { data: null, error: { message: opts.falhaDb } };
-    const idBate = String(c.filtros.id ?? "") === linha.id;
-    const filtroOnboarded = c.filtros["is:onboarded_at"];
+    const idBate = String(c.filtros.id ?? "") === row.id;
+    const filterOnboarded = c.filtros["is:onboarded_at"];
     const onboardedBate =
-      !("is:onboarded_at" in c.filtros) || (filtroOnboarded === null && linha.onboarded_at === null);
+      !("is:onboarded_at" in c.filtros) || (filterOnboarded === null && row.onboarded_at === null);
     if (!idBate || !onboardedBate) return { data: [], error: null };
-    escritas.push({ ...(c.payload ?? {}) });
-    linha = { ...linha, ...(c.payload as Partial<Linha>) };
-    return { data: [{ id: linha.id }], error: null };
+    writes.push({ ...(c.payload ?? {}) });
+    row = { ...row, ...(c.payload as Partial<Row>) };
+    return { data: [{ id: row.id }], error: null };
   };
 }
 
-function formulario(nome = "Clínica Nova"): FormData {
+function form(name = "Clínica Nova"): FormData {
   const fd = new FormData();
-  fd.set("display_name", nome);
+  fd.set("display_name", name);
   fd.set("timezone", "America/Sao_Paulo");
   fd.set("organization_id", ORG);
   return fd;
 }
 
-/** Engole só o sinal terminal do `redirect` — o caminho de sucesso não retorna. */
-async function executar(formData: FormData) {
+
+async function run(formData: FormData) {
   try {
     return await acceptWelcome(formData);
   } catch (err) {
@@ -150,50 +150,50 @@ async function executar(formData: FormData) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mundo.membros = [{ organization_id: ORG, organization_name: "Org Antiga", role: "admin", org_status: "active" }];
-  mundo.redirects = [];
+  world.membros = [{ organization_id: ORG, organization_name: "Org Antiga", role: "admin", org_status: "active" }];
+  world.redirects = [];
 });
 
-describe("acceptWelcome: organização já configurada não vira db_error na tela (#2146)", () => {
-  it("org já configurada: o submit sai para /app/inbox e nunca devolve db_error", async () => {
-    montarBanco({ onboardedAt: "2026-01-01T00:00:00.000Z" });
+describe("acceptWelcome: organization already configured does not show db_error on the screen (#2146)", () => {
+  it("org already configured: submit goes to /app/inbox and never returns db_error", async () => {
+    buildDatabase({ onboardedAt: "2026-01-01T00:00:00.000Z" });
 
-    const r = await executar(formulario("Clínica Nova"));
+    const r = await run(form("Clínica Nova"));
 
     expect(r).toBe("REDIRECT");
-    expect(mundo.redirects).toEqual(["/app/inbox"]);
-    // A recusa continua certa: nada foi gravado.
-    expect(escritas).toEqual([]);
-    expect(linha.display_name).toBe("Nome Antigo");
+    expect(world.redirects).toEqual(["/app/inbox"]);
+
+    expect(writes).toEqual([]);
+    expect(row.display_name).toBe("Nome Antigo");
   });
 
-  it("controle: erro de banco de verdade continua db_error com o mesmo details de hoje", async () => {
-    montarBanco({ onboardedAt: null, falhaDb: "permission denied for table organizations" });
+  it("control: real bank error continues db_error with the same details as today", async () => {
+    buildDatabase({ onboardedAt: null, falhaDb: "permission denied for table organizations" });
 
-    const r = await executar(formulario("Clínica Nova"));
+    const r = await run(form("Clínica Nova"));
 
     expect(r).toEqual({
       ok: false,
       error: "db_error",
       details: "permission denied for table organizations",
     });
-    expect(mundo.redirects).toEqual([]);
-    expect(escritas).toEqual([]);
+    expect(world.redirects).toEqual([]);
+    expect(writes).toEqual([]);
   });
 
-  it("controle: entrada inválida continua invalid_input com o flatten do zod", async () => {
-    montarBanco({ onboardedAt: null });
+  it("control: invalid input continues invalid_input with zod flatten", async () => {
+    buildDatabase({ onboardedAt: null });
 
-    // display_name com 1 caractere: `welcomeSchema` exige `.min(2)`.
-    const r = await executar(formulario("x"));
+
+    const r = await run(form("x"));
 
     expect(r).toMatchObject({ ok: false, error: "invalid_input" });
-    const detalhes = (r as { details?: { fieldErrors?: Record<string, string[]> } }).details;
-    expect(detalhes?.fieldErrors?.display_name).toEqual([
+    const details = (r as { details?: { fieldErrors?: Record<string, string[]> } }).details;
+    expect(details?.fieldErrors?.display_name).toEqual([
       "Too small: expected string to have >=2 characters",
     ]);
-    expect(mundo.redirects).toEqual([]);
-    // A validação acontece ANTES da escrita: nada chegou ao banco.
-    expect(escritas).toEqual([]);
+    expect(world.redirects).toEqual([]);
+
+    expect(writes).toEqual([]);
   });
 });

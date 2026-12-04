@@ -1,8 +1,4 @@
 "use client";
-/**
- * Os acessos que o contato deu a servidores MCP externos (OAuth por contato,
- * migration 9095):
- */
 import { format } from "date-fns";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -15,27 +11,26 @@ import type { AcessoDoContato } from "@/lib/mcp/servidor-externo/do-agente/crede
 
 export function AcessosMcpDoContato({ contactId }: { contactId: string }) {
   const t = useT();
-  const [acessos, setAcessos] = useState<AcessoDoContato[] | null>(null);
-  const [visivel, setVisivel] = useState(true);
-  const [revogando, setRevogando] = useState<string | null>(null);
+  const [accesses, setAccesses] = useState<AcessoDoContato[] | null>(null);
+  const [visible, setVisible] = useState(true);
+  const [revoking, setRevoking] = useState<string | null>(null);
 
-  const carregar = useCallback(async () => {
+  const load = useCallback(async () => {
     const r = await listarAcessosMcpDoContato(contactId).catch(() => ({ ok: false as const }));
     if (!r.ok) {
-      setVisivel(false);
+      setVisible(false);
       return;
     }
-    setAcessos(r.data);
+    setAccesses(r.data);
   }, [contactId]);
 
   useEffect(() => {
-    // Carga inicial a partir de server action (sistema externo ao React).
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void carregar();
-  }, [carregar]);
+    void load();
+  }, [load]);
 
-  async function revogar(id: string) {
-    setRevogando(id);
+  async function revoke(id: string) {
+    setRevoking(id);
     try {
       const r = await revogarAcessoMcpDoContato(contactId, id);
       if (!r.ok) {
@@ -47,13 +42,13 @@ export function AcessosMcpDoContato({ contactId }: { contactId: string }) {
           ? t("Access revoked in the external system and deleted here.")
           : t("Access deleted here. The external system did not confirm the revocation."),
       );
-      await carregar();
+      await load();
     } finally {
-      setRevogando(null);
+      setRevoking(null);
     }
   }
 
-  if (!visivel) return null;
+  if (!visible) return null;
   return (
     <Card className="space-y-3 p-4" data-testid="acessos-mcp-do-contato">
       <div>
@@ -62,15 +57,15 @@ export function AcessosMcpDoContato({ contactId }: { contactId: string }) {
           {t("Accounts in other systems that this customer authorized the agent to access through the conversation.")}
         </p>
       </div>
-      {acessos === null ? <p className="text-sm text-muted-foreground">{t("Loading…")}</p> : null}
-      {acessos !== null && acessos.length === 0 ? (
+      {accesses === null ? <p className="text-sm text-muted-foreground">{t("Loading…")}</p> : null}
+      {accesses !== null && accesses.length === 0 ? (
         <p className="text-sm text-muted-foreground" data-testid="sem-acessos-mcp">
           {t("No active access.")}
         </p>
       ) : null}
-      {acessos && acessos.length > 0 ? (
+      {accesses && accesses.length > 0 ? (
         <ul className="flex flex-col gap-2">
-          {acessos.map((a) => (
+          {accesses.map((a) => (
             <li key={a.id} className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-border p-3" data-testid={`acesso-mcp-${a.id}`}>
               <div className="space-y-0.5 text-sm">
                 <p className="font-medium">{a.servidorNome}</p>
@@ -85,8 +80,8 @@ export function AcessosMcpDoContato({ contactId }: { contactId: string }) {
                   </p>
                 ) : null}
               </div>
-              <Button size="sm" variant="destructive" disabled={revogando !== null} onClick={() => void revogar(a.id)} data-testid={`revogar-acesso-${a.id}`}>
-                {revogando === a.id ? t("Revoking…") : t("Revoke")}
+              <Button size="sm" variant="destructive" disabled={revoking !== null} onClick={() => void revoke(a.id)} data-testid={`revogar-acesso-${a.id}`}>
+                {revoking === a.id ? t("Revoking…") : t("Revoke")}
               </Button>
             </li>
           ))}

@@ -6,18 +6,17 @@ import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 
-interface MarcarArgs {
+interface BookArgs {
   conversation_id: string;
   enabled: boolean;
 }
 
-/** MARCA A CONVERSA COMO EXEMPLO PARA O AGENTE APRENDER (#3006). */
 export function useMarcarComoExemplo() {
   const qc = useQueryClient();
   const t = useT();
 
-  const marcar = useMutation({
-    mutationFn: (args: MarcarArgs) =>
+  const book = useMutation({
+    mutationFn: (args: BookArgs) =>
       apiClient.post<{ data: { id: string; usable_for_rag: boolean } }>(
         `/api/v1/conversations/${args.conversation_id}/usable-for-rag`,
         { enabled: args.enabled },
@@ -26,8 +25,6 @@ export function useMarcarComoExemplo() {
     onSuccess: (_data, args) => {
       qc.invalidateQueries({ queryKey: ["conversations"] });
       qc.invalidateQueries({ queryKey: ["conversation", args.conversation_id] });
-      // O selo só aparece depois do refetch. Sem esta frase, o clique parece
-      // não ter feito nada no instante em que mais importa.
       toast.success(
         args.enabled
           ? t("Conversation marked as an example for the AI.")
@@ -36,9 +33,9 @@ export function useMarcarComoExemplo() {
     },
   });
 
-  const alternar = (conversation_id: string, enabled: boolean): void => {
-    marcar.mutate({ conversation_id, enabled });
+  const toggle = (conversation_id: string, enabled: boolean): void => {
+    book.mutate({ conversation_id, enabled });
   };
 
-  return { alternar, salvando: marcar.isPending };
+  return { alternar: toggle, salvando: book.isPending };
 }

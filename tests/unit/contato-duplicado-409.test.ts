@@ -13,90 +13,90 @@ vi.mock("@/lib/audit", () => ({
   hashEmail: (e: string) => e,
 }));
 
-// Só as fronteiras da rota são dubladas — sessão, cookie e o guarda de
-// acompanhamento. O handler e o `fail()` que monta o corpo são os de verdade.
+
+
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-// A conversa do contato novo abre pelo cliente de serviço; sem canal nenhum
-// aqui, ela não abre e o cadastro segue — sem rede de verdade no teste.
+
+
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => ({ from: (tabela: string) => cadeiaQualquer(tabela) }),
+  createAdminClient: () => ({ from: (table: string) => chainAny(table) }),
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 
 const ORG = "c05e7a00-0000-4000-8000-000000000001";
-const OUTRA_ORG = "c05e7a00-0000-4000-8000-000000000002";
-const EXISTENTE = "c05e7a00-0000-4000-8000-0000000000c1";
-const NOVO = "c05e7a00-0000-4000-8000-0000000000c2";
-const USUARIO = "c05e7a00-0000-4000-8000-0000000000a1";
-const TELEFONE = "(32) 98479-3302";
+const OTHER_ORG = "c05e7a00-0000-4000-8000-000000000002";
+const EXISTING = "c05e7a00-0000-4000-8000-0000000000c1";
+const NEW = "c05e7a00-0000-4000-8000-0000000000c2";
+const USER = "c05e7a00-0000-4000-8000-0000000000a1";
+const PHONE = "(32) 98479-3302";
 
-interface LinhaContato {
+interface RowContact {
   id: string;
   organization_id: string;
   phone_number: string | null;
   is_merged_into?: string | null;
 }
 
-interface OpcoesFake {
-  /** O que já está gravado na tabela antes do POST. */
-  contatos?: LinhaContato[];
-  /** Erro cru do INSERT, no lugar do simulador do índice (ex.: e-mail, CPF, FK). */
+interface OptionsFake {
+
+  contatos?: RowContact[];
+
   falhaDoInsert?: { code: string; message: string } | null;
 }
 
-interface Cadeia {
-  select: (colunas?: string, opcoes?: unknown) => Cadeia;
-  insert: (linha: Record<string, unknown>) => Cadeia;
-  update: (linha: Record<string, unknown>) => Cadeia;
-  eq: (coluna: string, valor: unknown) => Cadeia;
-  in: (coluna: string, valores: unknown) => Cadeia;
-  is: (coluna: string, valor: unknown) => Cadeia;
-  order: (coluna: string, opcoes?: unknown) => Cadeia;
-  limit: (n: number) => Cadeia;
+interface Chain {
+  select: (columns?: string, options?: unknown) => Chain;
+  insert: (row: Record<string, unknown>) => Chain;
+  update: (row: Record<string, unknown>) => Chain;
+  eq: (column: string, value: unknown) => Chain;
+  in: (column: string, values: unknown) => Chain;
+  is: (column: string, value: unknown) => Chain;
+  order: (column: string, options?: unknown) => Chain;
+  limit: (n: number) => Chain;
   single: () => Promise<{ data: unknown; error: unknown }>;
   maybeSingle: () => Promise<{ data: unknown; error: unknown }>;
   then: (resolve: (v: unknown) => unknown) => unknown;
 }
 
-const buscas: Array<{ tabela: string; filtros: Array<[string, unknown]> }> = [];
+const searches: Array<{ tabela: string; filtros: Array<[string, unknown]> }> = [];
 const inserts: Array<Record<string, unknown>> = [];
 
-/** Cadeia de qualquer tabela que não seja `contacts`: responde vazio. */
-function cadeiaQualquer(tabela: string): Cadeia {
-  const cadeia: Cadeia = {
-    select: () => cadeia,
-    insert: () => cadeia,
-    update: () => cadeia,
-    eq: () => cadeia,
-    in: () => cadeia,
-    is: () => cadeia,
-    order: () => cadeia,
-    limit: () => cadeia,
+
+function chainAny(table: string): Chain {
+  const chain: Chain = {
+    select: () => chain,
+    insert: () => chain,
+    update: () => chain,
+    eq: () => chain,
+    in: () => chain,
+    is: () => chain,
+    order: () => chain,
+    limit: () => chain,
     single: async () => ({ data: null, error: null }),
     maybeSingle: async () => ({ data: null, error: null }),
-    then: (resolve) => resolve({ data: [], error: null, tabela }),
+    then: (resolve) => resolve({ data: [], error: null, tabela: table }),
   };
-  return cadeia;
+  return chain;
 }
 
-function cadeiaDeContatos(opts?: OpcoesFake, gravados: LinhaContato[] = []): Cadeia {
-  const filtros: Array<[string, unknown]> = [];
-  let variantes: string[] = [];
-  let limite: number | null = null;
-  let linhaDoInsert: Record<string, unknown> | null = null;
+function chainOfContacts(opts?: OptionsFake, recorded: RowContact[] = []): Chain {
+  const filters: Array<[string, unknown]> = [];
+  let variants: string[] = [];
+  let limit: number | null = null;
+  let rowInsert: Record<string, unknown> | null = null;
 
-  const erroDeIndex = (linha: Record<string, unknown>) => {
+  const errorOfIndex = (row: Record<string, unknown>) => {
     if (opts?.falhaDoInsert) return opts.falhaDoInsert;
-    const telefone = typeof linha.phone_number === "string" ? linha.phone_number : null;
-    if (!telefone) return null;
-    const repetido = gravados.some(
+    const phone = typeof row.phone_number === "string" ? row.phone_number : null;
+    if (!phone) return null;
+    const repeated = recorded.some(
       (c) =>
-        c.organization_id === linha.organization_id &&
+        c.organization_id === row.organization_id &&
         !c.is_merged_into &&
-        canonicalPhoneBR(c.phone_number ?? "") === canonicalPhoneBR(telefone),
+        canonicalPhoneBR(c.phone_number ?? "") === canonicalPhoneBR(phone),
     );
-    return repetido
+    return repeated
       ? {
           code: "23505",
           message: 'duplicate key value violates unique constraint "uniq_contacts_org_phone"',
@@ -104,41 +104,41 @@ function cadeiaDeContatos(opts?: OpcoesFake, gravados: LinhaContato[] = []): Cad
       : null;
   };
 
-  const cadeia: Cadeia = {
-    select: () => cadeia,
-    insert: (linha) => {
-      linhaDoInsert = linha;
-      inserts.push(linha);
-      return cadeia;
+  const chain: Chain = {
+    select: () => chain,
+    insert: (row) => {
+      rowInsert = row;
+      inserts.push(row);
+      return chain;
     },
-    update: () => cadeia,
-    eq: (coluna, valor) => {
-      filtros.push([coluna, valor]);
-      return cadeia;
+    update: () => chain,
+    eq: (column, value) => {
+      filters.push([column, value]);
+      return chain;
     },
-    in: (coluna, valores) => {
-      filtros.push([coluna, valores]);
-      variantes = Array.isArray(valores) ? (valores as string[]) : [];
-      return cadeia;
+    in: (column, values) => {
+      filters.push([column, values]);
+      variants = Array.isArray(values) ? (values as string[]) : [];
+      return chain;
     },
-    is: (coluna, valor) => {
-      filtros.push([coluna, valor]);
-      return cadeia;
+    is: (column, value) => {
+      filters.push([column, value]);
+      return chain;
     },
-    order: () => cadeia,
+    order: () => chain,
     limit: (n) => {
-      limite = n;
-      return cadeia;
+      limit = n;
+      return chain;
     },
     maybeSingle: async () => ({ data: null, error: null }),
     single: async () => {
-      if (!linhaDoInsert) return { data: null, error: null };
-      const error = erroDeIndex(linhaDoInsert);
+      if (!rowInsert) return { data: null, error: null };
+      const error = errorOfIndex(rowInsert);
       if (error) return { data: null, error };
       return {
         data: {
-          ...linhaDoInsert,
-          id: NOVO,
+          ...rowInsert,
+          id: NEW,
           created_at: "2026-01-01T00:00:00.000Z",
           updated_at: "2026-01-01T00:00:00.000Z",
         },
@@ -146,150 +146,150 @@ function cadeiaDeContatos(opts?: OpcoesFake, gravados: LinhaContato[] = []): Cad
       };
     },
     then: (resolve) => {
-      buscas.push({ tabela: "contacts", filtros });
-      const daOrg = filtros.find(([coluna]) => coluna === "organization_id")?.[1];
-      const soVivos = filtros.some(([coluna]) => coluna === "is_merged_into");
-      const achados = gravados
-        .filter((c) => c.organization_id === daOrg)
-        .filter((c) => !soVivos || !c.is_merged_into)
-        .filter((c) => variantes.length === 0 || variantes.includes(c.phone_number ?? ""))
+      searches.push({ tabela: "contacts", filtros: filters });
+      const ofOrg = filters.find(([column]) => column === "organization_id")?.[1];
+      const onlyVivos = filters.some(([column]) => column === "is_merged_into");
+      const achados = recorded
+        .filter((c) => c.organization_id === ofOrg)
+        .filter((c) => !onlyVivos || !c.is_merged_into)
+        .filter((c) => variants.length === 0 || variants.includes(c.phone_number ?? ""))
         .map((c) => ({ id: c.id, phone_number: c.phone_number }));
-      return resolve({ data: limite === null ? achados : achados.slice(0, limite), error: null });
+      return resolve({ data: limit === null ? achados : achados.slice(0, limit), error: null });
     },
   };
-  return cadeia;
+  return chain;
 }
 
-function clienteFalso(opts?: OpcoesFake): unknown {
+function customerFalse(opts?: OptionsFake): unknown {
   return {
-    from: (tabela: string) =>
-      tabela === "contacts"
-        ? cadeiaDeContatos(opts, [...(opts?.contatos ?? [])])
-        : cadeiaQualquer(tabela),
+    from: (table: string) =>
+      table === "contacts"
+        ? chainOfContacts(opts, [...(opts?.contatos ?? [])])
+        : chainAny(table),
     rpc: () => ({ then: (r: (v: unknown) => unknown) => r({ error: null }) }),
   };
 }
 
-function ctxFalso(organizationId = ORG): HandlerCtx {
-  return { organization_id: organizationId, actor: { type: "user", id: USUARIO }, requestId: "req-1" };
+function ctxFalse(organizationId = ORG): HandlerCtx {
+  return { organization_id: organizationId, actor: { type: "user", id: USER }, requestId: "req-1" };
 }
 
-function criar(cliente: unknown, entrada: Record<string, unknown> = { name: "Ana" }) {
+function create(customer: unknown, entry: Record<string, unknown> = { name: "Ana" }) {
   return import("@/app/api/v1/contacts/_handler").then(({ createContactHandler }) =>
-    createContactHandler(cliente as never, ctxFalso(), {
-      phone_number: TELEFONE,
-      ...entrada,
+    createContactHandler(customer as never, ctxFalse(), {
+      phone_number: PHONE,
+      ...entry,
     } as never),
   );
 }
 
-async function erroDe(promessa: Promise<unknown>): Promise<Record<string, unknown>> {
+async function errorOf(promise: Promise<unknown>): Promise<Record<string, unknown>> {
   try {
-    await promessa;
+    await promise;
   } catch (e) {
     return e as unknown as Record<string, unknown>;
   }
   throw new Error("esperava que o handler falhasse, e ele resolveu");
 }
 
-const contatoDaOrg = (organization_id: string): LinhaContato => ({
-  id: EXISTENTE,
+const contactOfOrg = (organization_id: string): RowContact => ({
+  id: EXISTING,
   organization_id,
-  phone_number: canonicalPhoneBR(TELEFONE),
+  phone_number: canonicalPhoneBR(PHONE),
 });
 
-describe("createContactHandler — telefone repetido (fatia S1 da #852)", () => {
+describe("createContactHandler — repeated phone (slice S1 of #852)", () => {
   beforeEach(() => {
     auditSpy.mockClear();
-    buscas.length = 0;
+    searches.length = 0;
     inserts.length = 0;
   });
 
-  it("telefone que já existe na organização: 409 contact_exists com o id de quem já estava lá", async () => {
-    const erro = await erroDe(criar(clienteFalso({ contatos: [contatoDaOrg(ORG)] })));
+  it("phone number that already exists in the organization: 409 contact_exists with the id of someone who was already there", async () => {
+    const errorLocal = await errorOf(create(customerFalse({ contatos: [contactOfOrg(ORG)] })));
 
-    expect(erro).toMatchObject({
+    expect(errorLocal).toMatchObject({
       status: 409,
       code: "contact_exists",
-      details: { contact_id: EXISTENTE },
+      details: { contact_id: EXISTING },
     });
 
-    // O telefone vai para o insert na forma canônica e a releitura repete o
-    // filtro por organização: sem ele, contato de OUTRA org seria oferecido.
-    expect(inserts[0]?.phone_number).toBe(canonicalPhoneBR(TELEFONE));
-    expect(buscas).toEqual([
+
+
+    expect(inserts[0]?.phone_number).toBe(canonicalPhoneBR(PHONE));
+    expect(searches).toEqual([
       {
         tabela: "contacts",
         filtros: [
           ["organization_id", ORG],
-          ["phone_number", phoneLookupVariants(TELEFONE)],
+          ["phone_number", phoneLookupVariants(PHONE)],
           ["is_merged_into", null],
         ],
       },
     ]);
-    // Nada foi criado: não há audit de `contact.created` para um cadastro que
-    // não passou.
+
+
     expect(auditSpy).not.toHaveBeenCalledWith(expect.objectContaining({ action: "contact.created" }));
   });
 
-  it("mesmo telefone em OUTRA organização: cria normalmente", async () => {
-    const out = (await criar(clienteFalso({ contatos: [contatoDaOrg(OUTRA_ORG)] }))) as {
+  it("same phone in ANOTHER organization: creates normally", async () => {
+    const out = (await create(customerFalse({ contatos: [contactOfOrg(OTHER_ORG)] }))) as {
       contact: { id: string };
       action: string;
     };
 
     expect(out.action).toBe("created");
-    expect(out.contact.id).toBe(NOVO);
-    expect(buscas).toEqual([]);
+    expect(out.contact.id).toBe(NEW);
+    expect(searches).toEqual([]);
     expect(auditSpy).toHaveBeenCalledWith(
       expect.objectContaining({ action: "contact.created", organizationId: ORG }),
     );
   });
 
-  it("23505 sem nenhum contato vivo com aquele telefone: continua 500, sem inventar 409", async () => {
-    // Conflito de outra trava única da tabela (e-mail/CPF): o 23505 não diz qual
-    // índice bateu, então quem decide é a releitura do telefone.
-    const erro = await erroDe(
-      criar(clienteFalso({ falhaDoInsert: { code: "23505", message: "uniq_contacts_org_email" } })),
+  it("23505 without any live contact with that phone: continues 500, without inventing 409", async () => {
+
+
+    const errorLocal = await errorOf(
+      create(customerFalse({ falhaDoInsert: { code: "23505", message: "uniq_contacts_org_email" } })),
     );
 
-    expect(erro).toMatchObject({ status: 500, code: "internal_error" });
-    expect(erro.details).toBeUndefined();
+    expect(errorLocal).toMatchObject({ status: 500, code: "internal_error" });
+    expect(errorLocal.details).toBeUndefined();
   });
 
-  it("23505 cru: se existe contato vivo com o telefone, o estado já garante a trava de telefone", async () => {
-    const erro = await erroDe(
-      criar(
-        clienteFalso({
-          contatos: [contatoDaOrg(ORG)],
+  it("23505 raw: if there is live contact with the phone, the state already guarantees the phone lock", async () => {
+    const errorLocal = await errorOf(
+      create(
+        customerFalse({
+          contatos: [contactOfOrg(ORG)],
           falhaDoInsert: { code: "23505", message: 'duplicate key value violates unique constraint "contacts_pkey"' },
         }),
       ),
     );
 
-    expect(erro).toMatchObject({ status: 409, code: "contact_exists", details: { contact_id: EXISTENTE } });
+    expect(errorLocal).toMatchObject({ status: 409, code: "contact_exists", details: { contact_id: EXISTING } });
   });
 
-  it("erro de outra natureza (23503) mantém o desfecho de antes", async () => {
-    const erro = await erroDe(
-      criar(clienteFalso({ falhaDoInsert: { code: "23503", message: "fk de organização" } })),
+  it("error of another nature (23503) maintains the outcome as before", async () => {
+    const errorLocal = await errorOf(
+      create(customerFalse({ falhaDoInsert: { code: "23503", message: "fk de organização" } })),
     );
 
-    expect(erro).toMatchObject({ status: 500, code: "internal_error" });
-    // Não é 23505: nem chega a procurar contato pelo telefone.
-    expect(buscas).toEqual([]);
+    expect(errorLocal).toMatchObject({ status: 500, code: "internal_error" });
+
+    expect(searches).toEqual([]);
   });
 });
 
-describe("POST /api/v1/contacts — o 409 chega inteiro ao corpo da resposta", () => {
-  // A rota valida E.164; a forma canônica dele é a que o índice guarda.
-  const TELEFONE_E164 = "+5532984793302";
+describe("POST /api/v1/contacts — 409 reaches the entire response body", () => {
+
+  const PHONE_AND_164 = "+5532984793302";
 
   beforeEach(() => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
       user: {
-        id: USUARIO,
+        id: USER,
         email: "agente@example.com",
         full_name: null,
         avatar_url: null,
@@ -301,30 +301,30 @@ describe("POST /api/v1/contacts — o 409 chega inteiro ao corpo da resposta", (
     });
   });
 
-  it("telefone repetido: status 409, error.code contact_exists e error.details.contact_id do contato existente", async () => {
+  it("repeated phone: status 409, error.code contact_exists and error.details.contact_id of existing contact", async () => {
     vi.mocked(createClient).mockResolvedValue(
-      clienteFalso({
-        contatos: [{ id: EXISTENTE, organization_id: ORG, phone_number: canonicalPhoneBR(TELEFONE_E164) }],
+      customerFalse({
+        contatos: [{ id: EXISTING, organization_id: ORG, phone_number: canonicalPhoneBR(PHONE_AND_164) }],
       }) as never,
     );
     const { POST } = await import("@/app/api/v1/contacts/route");
 
-    const res = await POST(
+    const response = await POST(
       new NextRequest("http://localhost/api/v1/contacts", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name: "Ana", phone_number: TELEFONE_E164 }),
+        body: JSON.stringify({ name: "Ana", phone_number: PHONE_AND_164 }),
       }),
     );
 
-    expect(res.status).toBe(409);
-    const corpo = (await res.json()) as {
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as {
       error: { code: string; message: string; details?: Record<string, unknown> };
     };
-    expect(corpo.error.code).toBe("contact_exists");
-    expect(corpo.error.details).toEqual({ contact_id: EXISTENTE });
-    // É esta frase que o toast mostra: `contact_exists` não tem entrada própria
-    // em `components/feedback/ApiErrorToast.tsx`, então passa o texto da rota.
-    expect(corpo.error.message).toBe("A contact with this phone number already exists.");
+    expect(body.error.code).toBe("contact_exists");
+    expect(body.error.details).toEqual({ contact_id: EXISTING });
+
+
+    expect(body.error.message).toBe("A contact with this phone number already exists.");
   });
 });

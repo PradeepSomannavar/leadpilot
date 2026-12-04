@@ -1,431 +1,431 @@
-# HANDOFF — Os três papéis do agente (Conversador · Operador · Segurança)
+# HANDOFF — The three roles of the agent (Chatter · Operator · Security)
 
-> Documento **vivo**. Alimentado a cada avanço, cada bug encontrado, cada coisa deixada para trás.
-> Toda afirmação declara o **SHA curto** de onde foi medida. Número sem SHA não compara.
+> Document **live**. Fueled by every advance, every bug found, every thing left behind.
+> Every assertion states the **short SHA** from which it was measured. Number without SHA does not compare.
 >
-> Contrato: [`docs/specs/16-spec-tres-papeis-do-agente.md`](../../docs/specs/16-spec-tres-papeis-do-agente.md)
-> Doutrina: [`docs/doctrine/separacao-fala-e-operacao.md`](../../docs/doctrine/separacao-fala-e-operacao.md)
+> Contract: [`docs/specs/16-spec-tres-papeis-do-agente.md`](../../docs/specs/16-spec-tres-papeis-do-agente.md)
+> Doctrine: [`docs/doctrine/separacao-fala-e-operacao.md`](../../docs/doctrine/separacao-fala-e-operacao.md)
 > Branch: `feat/tres-papeis-do-agente` · Base: `origin/main` = `0a85d251`
-> **Worktree dedicado:** `/Users/rafaelmelgaco/DeskcommCRM-tres-papeis` — a árvore principal foi
-> trocada por outra sessão duas vezes no meio do trabalho, e o worktree acabou com a disputa.
-> Ele **não tem `.env.local`**, e isso é uma proteção, não um detalhe (ver Passo 5 abaixo).
+> **Dedicated Worktree:** `/Users/rafaelmelgaco/DeskcommCRM-tres-papeis` — main tree has been
+> swapped for another session twice in the middle of work, and the worktree ended the dispute.
+> It **does not have `.env.local`**, and this is a protection, not a detail (see Step 5 below).
 
 ---
 
-## Estado da esteira
+## Conveyor status
 
-| # | passo | estado | prova |
+| # | step | status | proof |
 |---|---|---|---|
-| 1 | Gate de vazamento no `before-send` | ✅ **feito** (veio da main) | **30,0% / 0,0%** medidos, 18 turnos |
-| 2 | Contrato da declaração | ✅ **feito** `e167b362` | 16 testes · 5 sabotagens · `test:db` verde |
-| 3 | Projeção do contexto | ✅ **feito** (este commit) | 18 testes, 3 contra turnos REAIS |
-| 4 | Operador por evento | ✅ **feito** `35c88346` | 12 testes · 3 sabotagens com contagem prevista · `test:db` verde |
-| 5 | UI dos três papéis + `Testar` no caminho real | ✅ **feito** `9b26ad76`·`2b85047e`·`1b9649c6`·`1e19ef4a` | 29 testes · **e2e 7/7 pela tela** · 4 sabotagens no `Testar` |
-| 6 | Tirar tools de escrita do Conversador | ✅ **feito** `16386d0e`+`91f31c52` | 21 testes · **medido: 30,0% → 10,0%** com ferramentas executadas |
+| 1 | Leak gate at `before-send` | ✅ **done** (came from main) | **30.0% / 0.0%** measured, 18 shifts |
+| 2 | Declaration contract | ✅ **done** `e167b362` | 16 tests · 5 sabotages · `test:db` green |
+| 3 | Context projection | ✅ **done** (this commit) | 18 tests, 3 REAL counter turns |
+| 4 | Operator per event | ✅ **done** `35c88346` | 12 tests · 3 sabotages with expected count · `test:db` green |
+| 5 | UI of the three roles + `Testar` on the real path | ✅ **done** `9b26ad76`·`2b85047e`·`1b9649c6`·`1e19ef4a` | 29 tests · **e2e 7/7 across the screen** · 4 sabotages on `Testar` |
+| 6 | Remove writing tools from Conversador | ✅ **done** `16386d0e`+`91f31c52` | 21 tests · **measured: 30.0% → 10.0%** with tools run |
 
 ---
 
-## Linha de base medida (SHA `0a85d251`, árvore limpa)
+## Measured baseline (SHA `0a85d251`, clean tree)
 
-| medida | valor |
+| measure | value |
 |---|---|
-| Vazamento com prompt de OPERADOR | **30,0%** (3 em 10) |
-| Vazamento com prompt de ATENDIMENTO | **0,0%** (0 em 8) |
-| Tools no catálogo MCP | 51 (30 leitura, 20 escrita, 1 handoff) |
-| Tools nativas do engine | 12 |
-| Teto de tools por agente | 20 → **até 32 num prompt só** |
-| Gates de `before_send` | 10 (cadeia v6) |
-| `pnpm vitest run` | 2603 passed / 270 arquivos |
-| `pnpm lint` | 0 erros, 189 warnings |
+| Leak with OPERATOR prompt | **30.0%** (3 out of 10) |
+| Leak with SERVICE prompt | **0.0%** (0 out of 8) |
+| Tools in the catalog MCP | 51 (30 reading, 20 writing, 1 handoff) |
+| Engine native tools | 12 |
+| Tool ceiling per agent | 20 → **up to 32 in a single prompt** |
+| Gates from `before_send` | 10 (v6 chain) |
+| `pnpm vitest run` | 2603 passed / 270 files |
+| `pnpm lint` | 0 errors, 189 warnings |
 
 ---
 
-## Passo 2 — a declaração do turno · `e167b362`
+## Step 2 — the shift declaration · `e167b362`
 
-**O que mudou.** `lead_checkpoints` ganhou `declaracao jsonb`; a declaração viaja na chamada de
-fechamento que já existe (custo zero), não numa tool que o modelo poderia esquecer.
+**What changed.** `lead_checkpoints` won `declaracao jsonb`; the statement travels in the call
+closure that already exists (zero cost), not in a tool that the model could forget.
 
-**A decisão que carrega o desenho:** `undefined`/`NULL` (não declarou) ≠ `{nada_a_declarar:true}`
-(avaliou e não havia nada). Um default otimista faria "esqueceu" parecer "não havia nada".
+**The decision that carries the drawing:** `undefined`/`NULL` (not declared) ≠ `{nada_a_declarar:true}`
+(evaluated and there was nothing). An optimistic default would make "forgot" sound like "there was nothing."
 
-**Consumidor imediato:** `buildHandoffSummary`. Sem ele a declaração seria evento sem consumer.
+**Immediate consumer:** `buildHandoffSummary`. Without it, the declaration would be an event without a consumer.
 
-**Evidência:** 16 testes · suíte 2603 · typecheck limpo · lint 0 erros / 189 warnings (mesmo número
-da main, medido com stash) · `test:db` verde (68 arquivos, 462 passed).
+**Evidence:** 16 tests · suite 2603 · clean typecheck · lint 0 errors / 189 warnings (same number
+from main, measured with stash) · `test:db` green (68 files, 462 passed).
 
-**Sabotagem — 5 defeitos, 5 reprovações no teste certo:**
+**Sabotage — 5 defects, 5 failures in the correct test:**
 
-| sabotagem | resultado |
+| sabotage | result |
 |---|---|
-| `.default({})` no lugar do `.optional()` | 2 failed ✅ |
-| declaração sai da instrução de fechamento | 1 failed ✅ |
-| handoff para de ler a declaração | 2 failed ✅ |
-| `.strict()` vira `.passthrough()` | 1 failed ✅ |
-| vocabulário interno entra na instrução | 1 failed ✅ |
+| `.default({})` in place of `.optional()` | 2 failed ✅ |
+| statement leaves the closing statement | 1 failed ✅ |
+| handoff stops reading statement | 2 failed ✅ |
+| `.strict()` becomes `.passthrough()` | 1 failed ✅ |
+| internal vocabulary enters instruction | 1 failed ✅ |
 
 ---
 
-## Passo 3 — a projeção · este commit
+## Step 3 — the projection · this commit
 
-**O que mudou.** `lib/agent-engine/agent/projecao.ts`: allowlist do que o Conversador vê. Ligada em
-três superfícies — abertura do ritual, releitura via `get_lead_context`, e retorno de
+**What changed.** `lib/agent-engine/agent/projecao.ts`: allowlist of what the Chatter sees. Linked in
+three surfaces — opening of the ritual, rereading via `get_lead_context`, and return of
 `search_knowledge`.
 
-**O interruptor.** Arma quando **nenhuma ferramenta de catálogo entrou no turno** — é exatamente
-onde os ids do contexto não têm uso (as MCP os recebem como argumento; as nativas resolvem pelo
-closure). Sem env novo, sem botão para o self-hoster errar. No passo 6 ela passa a valer sozinha.
+**The switch.** Arms when **no catalog tools have entered the shift** — that's exactly
+where the context ids have no use (the MCP receive them as an argument; the native ones resolve by
+closure). No new env, no button for the self-hoster to make mistakes. In step 6 it becomes valid on its own.
 
-**Evidência:** 18 testes · suíte **2621 passed / 271 arquivos** · typecheck limpo · lint 0 erros.
-Três casos medem contra os turnos REAIS de `gpt-5.6-terra` versionados em `evidence/`, com controle
-positivo em cada um e falha declarada se a evidência sumir.
+**Evidence:** 18 tests · suite **2621 passed / 271 files** · clean typecheck · lint 0 errors.
+Three cases measure against REAL shifts of `gpt-5.6-terra` versioned at `evidence/`, with control
+positive on each and declared failure if the evidence is gone.
 
-### Achados desta etapa
+### Findings from this stage
 
-**🐛 `search_knowledge` vazava dois UUIDs por resultado — corrigido aqui.**
-`chunk_id` e `knowledge_source_id` iam crus ao modelo em **toda** busca com RAG. O modelo não tem o
-que fazer com eles (nenhuma ferramenta os aceita como argumento); as citações são montadas pelo
-código. Era fonte silenciosa do UUID cru que a medição viu chegar à tela do cliente. Não estava
-previsto no plano — apareceu ao procurar consumidor para a projeção.
+**🐛 `search_knowledge` leaked two UUIDs per result — corrected here.**
+`chunk_id` and `knowledge_source_id` went raw to the model in **every** search with RAG. The model does not have the
+what to do with them (no tool accepts them as an argument); citations are assembled by
+code. It was the silent source of the raw UUID that the measurement saw arrive on the client's screen. I wasn't
+foreseen in the plan — appeared when looking for a consumer for the projection.
 
-**🐛 Bug que quase entrei, registrado porque o teste dele fica.**
-Eu aplicava a tradução de erro ao **corpo das mensagens**. "Meu site tem um webhook quebrado" —
-frase legítima de quem vende integração — viraria "não consegui concluir essa verificação", e o
-agente responderia a uma pergunta que ninguém fez. A fala de quem está do outro lado é o único dado
-que nunca se corrige. Coberto por teste de regressão.
+**🐛 Bug that I almost got into, registered because his test remains.**
+I applied the error translation to the **body of the messages**. "My site has a broken webhook" —
+legitimate phrase from those who sell integration — it would become "I couldn't complete this verification", and the
+agent would answer a question that no one asked. The speech of those on the other side is the only data
+that is never corrected. Covered by regression testing.
 
-**🔧 Cabeçalho do bloco de estado imprimia `lead_state`** — nome de tabela no prompt, vazamento
-gratuito pela porta 2 sem nem precisar de uma ferramenta. Corrigido.
+**🔧 State block header printed `lead_state`** — table name in prompt, leak
+free via port 2 without even needing a tool. Fixed.
 
-**🐛 Bug MEU que entrou e a sabotagem pegou — `a859a735`.**
-`traduzirErroCru` era aplicada a **toda** string do retorno de ferramenta. O detector considera
-"webhook" vazamento (com razão, na saída), e a base de conhecimento de qualquer empresa que venda
-integração fala webhook: o `content` do `search_knowledge` viraria *"não consegui concluir essa
-verificação"* linha após linha. **A projeção destruiria o RAG do tenant** para proteger contra um
-vazamento que o gate de saída já cobre.
+**🐛 MY bug that got in and the sabotage caught on — `a859a735`.**
+`traduzirErroCru` was applied to **every** tool return string. The detector considers
+"webhook" leak (rightfully so, on output), and the knowledge base of any company that sells
+integration says webhook: the `content` of `search_knowledge` would become *"I couldn't complete this
+check"* line after line. **The projection would destroy the tenant's RAG** to protect against a
+leak that the output gate already covers.
 
-É a **mesma falha** da fala do cliente, numa irmã que não se parece por fora: as duas nascem de
-aplicar num texto de **terceiros** um filtro desenhado para texto do **sistema**. Procurei a classe
-depois de pegar a primeira instância e não achei esta.
+It's the **same flaw** in the client's speech, in a sister who doesn't look alike on the outside: they are both born from
+apply a filter designed for text from the **system** to **third party** text. I looked for the class
+after getting the first instance and I didn't find this one.
 
-*Como o teste passava sem medir:* o detector pega UUID (categoria `erro_cru`), então os casos de
-evidência passavam pela **tradução** mesmo com a remoção de chave desligada — dois mecanismos
-redundantes, e eu atribuía o resultado ao errado. O sinal foi a sabotagem S2 derrubar 1 caso de 3.
-Depois da correção: **S2 derruba 3 de 3.**
+*As the test passed without measuring:* the detector picks up UUID (category `erro_cru`), so cases of
+evidence went through **translation** even with the removal of the key off — two mechanisms
+redundant, and I attributed the result to the wrong one. The signal was S2 sabotage bringing down 1 case out of 3.
+After correction: **S2 drops 3 out of 3.**
 
-### Sabotagem do passo 3 — 8 defeitos, 8 reprovações no teste certo
+### Sabotage of step 3 — 8 defects, 8 failures in the right test
 
-| sabotagem | resultado |
+| sabotage | result |
 |---|---|
-| allowlist vira spread (campo novo passa) | 2 failed ✅ |
-| `chaveDeIdentificador` desligada | **3 failed** ✅ (era 1 antes da correção) |
-| tradução devolve texto cru (falha aberta) | 1 failed ✅ |
-| interruptor arma sempre | 1 failed ✅ |
-| tradução volta a pisar na fala do cliente | 1 failed ✅ |
-| `chaveDeErro` aceita tudo (volta o bug do RAG) | 1 failed ✅ |
-| `chaveDeErro` rejeita tudo (desarma a defesa) | 2 failed ✅ |
+| allowlist becomes spread (new field passes) | 2 failed ✅ |
+| `chaveDeIdentificador` off | **3 failed** ✅ (it was 1 before the fix) |
+| translation returns raw text (open failure) | 1 failed ✅ |
+| switch always arms | 1 failed ✅ |
+| translation steps back into the customer's speech | 1 failed ✅ |
+| `chaveDeErro` accepts everything (RAG bug returns) | 1 failed ✅ |
+| `chaveDeErro` rejects everything (disarms the defense) | 2 failed ✅ |
 
 ---
 
-## Passo 4 — o Operador nasce · `35c88346`
+## Step 4 — the Operator is born · `35c88346`
 
-**O que mudou.** `job_queue` aceita `operator_turn`; o job é enfileirado pelo **runtime** ao fim do
-turno, logo depois de o checkpoint existir, com `sourceEventId` = job do Conversador (retry não gera
-um segundo Operador). Handler em `operator-turn.ts`, registrado no worker. `ai_agent_versions` ganhou
-`operator_enabled` (default **false**) e `operator_model` (null = herda).
+**What changed.** `job_queue` accepts `operator_turn`; the job is queued by the **runtime** at the end of the
+turn, right after the checkpoint exists, with `sourceEventId` = Conversator job (retry does not generate
+a second Operator). Handler at `operator-turn.ts`, registered with the worker. `ai_agent_versions` won
+`operator_enabled` (default **false**) and `operator_model` (null = inherit).
 
-**Onde o passo 2 se paga.** O curto-circuito usa a distinção que construímos lá:
+**Where step 2 pays for itself.** The short circuit uses the distinction we built there:
 
-| declaração | decisão | por quê |
+| declaration | decision | why |
 |---|---|---|
-| `nada_a_declarar: true` | **não chama modelo** | quem avaliou estava lá, com todo o contexto |
-| **ausente** (`null`) | **roda** | ninguém avaliou — é aí que promessa fica órfã |
+| `nada_a_declarar: true` | **does not call a model** | whoever evaluated it was there, with all the context |
+| **absent** (`null`) | **wheel** | no one evaluated it — that’s when a promise becomes an orphan |
 
-Há um teste afirmando que os dois estados levam a decisões **opostas**. Se alguém colapsar a
-distinção, ele vermelha.
+There is a test stating that the two states lead to **opposite** decisions. If someone collapses the
+distinction, he red.
 
-**Evidência:** 7 testes de decisão + 5 invariantes de schema · suíte **2630 passed / 272 arquivos** ·
-`test:db` **verde** (69 arquivos, 467 passed) · typecheck limpo · lint 0 erros / 189 warnings.
+**Evidence:** 7 decision tests + 5 schema invariants · suite **2630 passed / 272 files** ·
+`test:db` **green** (69 files, 467 passed) · clean typecheck · lint 0 errors / 189 warnings.
 
-### Sabotagem do passo 4 — com a contagem PREVISTA antes de rodar
+### Sabotage of step 4 — with the PREDICTED count before running
 
-| sabotagem | previsão | resultado |
+| sabotage | forecast | result |
 |---|---|---|
-| ausente tratado como vazio | ≥2 | **2 failed** ✅ |
-| papel desligado passa a rodar | 2 | **2 failed** ✅ |
-| infere "vazio" por listas em vez da afirmação | 1 | **1 failed** ✅ |
+| absent treated as empty | ≥2 | **2 failed** ✅ |
+| disconnected paper starts to rotate | 2 | **2 failed** ✅ |
+| infers "empty" by lists instead of assertion | 1 | **1 failed** ✅ |
 
-> Prever a contagem virou regra depois do passo 3, onde uma sabotagem derrubou 1 caso quando devia
-> derrubar 3 — e o verde dos outros 2 vinha de um mecanismo redundante que era, ele próprio, um bug.
+> Predicting the count became the rule after step 3, where sabotage dropped 1 case when it should have
+> drop 3 — and the green of the other 2 came from a redundant mechanism that was itself a bug.
 
-### Dois erros meus que as CATRACAS DO REPO pegaram — não eu
+### Two mistakes of mine that the REPO RATCHES caught — not me
 
-1. **Segundo bloco de `job_queue_kind_check` no baseline.** Reconstruir a mesma constraint em N
-   blocos quebra o `update.sh` de todo clone com vocabulário posterior. Eu tinha aplicado essa
-   lição corretamente ao `agent_inbox_items` **minutos antes**, e a irmã passou batido — o padrão
-   pego numa ocorrência dá álibi às outras. Pego por `baseline-constraint-reconstruida.test.ts`.
-2. **Kind novo divergindo entre banco e TypeScript** — pego por
-   `vocabulario-banco-x-typescript.test.ts`.
+1. **Second block of `job_queue_kind_check` in the baseline.** Rebuild the same constraint in N
+blocks breaks the `update.sh` of every clone with later vocabulary. I had applied this
+lesson correctly to `agent_inbox_items` **minutes earlier**, and the sister missed it — the standard
+Caught in one incident gives an alibi to the others. Caught by `baseline-constraint-reconstruida.test.ts`.
+2. **New Kind diverging between database and TypeScript** — caught by
+`vocabulario-banco-x-typescript.test.ts`.
 
-Os dois viraram verde **depois** de corrigidos, com run limpo. Registro aqui porque a saída limpa
-sem esta nota creditaria ao meu rigor o que foi mérito da catraca.
+Both turned green **after** being corrected, with a clean run. Registration here because the output is clean
+Without this note I would credit my rigor for what was the merit of the ratchet.
 
 ---
 
-## Passo 5 (parcial) — a mão do Operador e a tela · `9b26ad76`, `2b85047e`
+## Step 5 (partial) — Operator's hand and screen · `9b26ad76`, `2b85047e`
 
-**Fatia 1 — o Operador ganha mão.** Lê `operator_tool_ids` (coluna **própria**, migration 0112),
-monta o toolset pela ponte MCP e roda turno de modelo com briefing e custo próprios
-(`purpose: 'operator_turn'` — sem isso "quanto custa ligar o papel?" não teria resposta).
+**Slice 1 — Operator wins hand.** Reads `operator_tool_ids` (**own** column, migration 0112),
+assembles the toolset on the bridge MCP and runs model shifts with own briefing and cost
+(`purpose: 'operator_turn'` — without this "how much does it cost to turn on the paper?" there would be no answer).
 
-*Sem canal, estruturalmente:* `send_message` é nativa do engine e **não existe no catálogo**, então
-não há id que a ligue; `crm_send_whatsapp_message` está em `BLOCKED_TOOL_IDS`, agora **exportado
-para ser asserível** — garantia que nenhum teste consegue ler é garantia que ninguém percebe quando
+*No channel, structurally:* `send_message` is native to the engine and **does not exist in the catalog**, so
+there is no id that links it; `crm_send_whatsapp_message` is in `BLOCKED_TOOL_IDS`, now **exported
+to be assertible** — guarantee that no test can read it is guarantee that no one notices when
 some.
 
-**Fatia 2 — a tela.** Navegação por papel dentro do mesmo form (um rascunho, um save). A régua é
-dizer a **consequência**: com o papel desligado, a tela explica o que *continua* acontecendo (o
-básico é registrado sozinho) **e** o que *para*. Sem a primeira frase o usuário conclui que desligar
-deixa o sistema cego, e liga por medo em vez de escolha.
+**Slice 2 — the screen.** Paper navigation within the same form (one draft, one save). The ruler is
+say the **consequence**: with the paper turned off, the screen explains what *keeps* happening (the
+basic is registered alone) **and** what *for*. Without the first sentence the user concludes that disconnecting
+It leaves the system blind, and turns on out of fear instead of choice.
 
-**Evidência:** 16 testes novos (8 de motor, 8 de componente) · suíte unit **1459 passed / 154
+**Evidence:** 16 new tests (8 engine, 8 component) · suite unit **1459 passed / 154
 arquivos** · `test:db` **verde** (69 arquivos, 467 passed) · typecheck limpo · lint 0 erros ·
-**4 sabotagens na tela, 4 reprovações, contagem prevista em cada uma**.
+**4 sabotages on the screen, 4 failures, expected count in each one**.
 
-### 🚨 BLOQUEIO: a prova de tela não pôde ser feita nesta máquina
+### 🚨 LOCKDOWN: Screen test could not be performed on this machine
 
-`.env.local` aponta `NEXT_PUBLIC_SUPABASE_URL` para **`…porysaiysiztn.supabase.co`** — a nuvem, não
-o Supabase local (que está de pé em `127.0.0.1:54321`). O `playwright.config.ts` sobe o app com
-`next start`, que carrega `.env.local`.
+`.env.local` points `NEXT_PUBLIC_SUPABASE_URL` to **`…porysaiysiztn.supabase.co`** — not the cloud
+the local Supabase (who is standing at `127.0.0.1:54321`). `playwright.config.ts` uploads the app with
+`next start`, which loads `.env.local`.
 
-**Consequência:** rodar `pnpm test:e2e` nesta máquina, hoje, cria agentes, versões e conversas de
-teste **no banco de produção**. Não rodei.
+**Consequence:** running `pnpm test:e2e` on this machine today creates agents, versions and conversations of
+test **on the production bench**. I didn't ride.
 
-Isto não é específico deste épico: vale para **qualquer** sessão que rode e2e nesta máquina agora.
+This is not specific to this epic: it applies to **any** session that runs e2e on this machine now.
 
-Saídas possíveis (decisão do Rafael, é config dele):
-1. `.env.e2e` apontando para o local, carregado pelo `webServer` do Playwright — conserta para todo
-   mundo e é o que a doutrina de QA Visual pressupõe;
-2. apontar `.env.local` para o local enquanto se testa (manual, esquecível — foi o que já mordeu
-   antes, ver `feedback_env_local_aponta_para_remoto`);
-3. rodar a prova numa VPS descartável.
+Possible outputs (Rafael’s decision, it’s his config):
+1. `.env.e2e` pointing to the location, uploaded by `webServer` from Playwright — fixes for everyone
+   world and is what the doctrine of Visual QA presupposes;
+2. point `.env.local` to the location while testing (manual, forgettable — that's what already bit
+   before, see `feedback_env_local_aponta_para_remoto`);
+3. run the test on a disposable VPS.
 
-**Enquanto isso, o que está provado da tela é comportamento de componente, não jornada de usuário.**
-São coisas diferentes e a diferença está declarada.
-
----
-
-## 🔴 A suíte E2E escrevia no banco de PRODUÇÃO · `783ee85b`
-
-Descoberto ao destravar a prova de tela. **Não é específico deste épico.**
-
-`.env.local` de um checkout de trabalho aponta para a nuvem, e o Playwright sobe o app com
-`next start`, que o carrega. A suíte criava organizações, usuários e agentes de teste no banco real
-— passando verde. A org `e2e-test-org` está na produção **desde 2026-04-29**: não chegou lá por
-acidente de uma sessão, chegou porque *era o comportamento normal*.
-
-**Isolar o `webServer` não bastava** — e essa foi a descoberta que importa. Os scripts de seed leem
-`.env.local` **direto do disco**, ignorando `process.env`, e as specs os chamam sozinhas no meio do
-teste. O sintoma que denunciou: o factor TOTP em `.e2e-creds.json` não existia no banco local,
-porque tinha sido criado na nuvem. **93 arquivos** têm esse padrão.
-
-### As três camadas do conserto
-
-| # | camada | o que impede |
-|---|---|---|
-| 1 | `.env.e2e` + injeção no `webServer`, com guard que **recusa** se o arquivo faltar | o servidor falar com a nuvem |
-| 2 | `pnpm e2e:build` | as `NEXT_PUBLIC_*` de produção ficarem **dentro do bundle do browser** |
-| 3 | `scripts/lib/env-de-teste.ts` — `process.env` vence, e todo seed **anuncia o destino** | os seeds escaparem do isolamento |
-
-A camada 2 existe porque `node --env-file` **não serve**: o `next build` cria Workers e o Node
-recusa propagar a flag (`ERR_WORKER_INVALID_EXEC_ARGV`). O script prova as **duas** direções — host
-de produção ausente do bundle **e** host local presente. Sem o controle positivo, "não achei
-produção" pode ser apenas um grep que não acha nada.
-
-### Os 16 seeds migrados · `3159e0db`
-
-Todos os `scripts/seed-e2e-*.ts` usam `credenciaisSupabaseDeTeste()` e **anunciam o destino**.
-Dois já tinham a precedência certa e só ganharam o anúncio (`capacidades` lia o arquivo como
-fallback, `invite` já usava `process.env` puro) — mas o `capacidades` estourava com `ENOENT` num
-worktree sem `.env.local`, justo onde a ausência é a proteção.
-
-**Gate:** `tests/unit/seed-nao-le-env-local-do-disco.test.ts`. Sem ele, o 17º seed nasce copiando o
-mais próximo. Escrever em produção não é reparável por code review depois do fato.
-
-> **A primeira regex do gate não media nada.** Era
-> `/readFileSync\s*\(\s*(?:path\.join\([^)]*)?…\.env\.local/`, e o `[^)]*` parava no `)` de
-> `process.cwd()` — no meio de `path.join(process.cwd(), ".env.local")`. A alternativa nunca casava.
-> Descoberto por **sabotagem**: reintroduzir a leitura num seed não vermelhou nada. A versão atual
-> procura o literal em vez de modelar a sintaxe — regex que entende estrutura erra calada.
-
-**Prova:** os 16 seeds **executados de verdade**, 16/16 anunciando `escrevendo em LOCAL`. Typecheck
-sozinho não bastava: ele já deixou passar um `env is not defined` nesta mesma série.
-
-### A prova pela TELA · `1b9649c6`
-
-`tests/e2e/agente-papeis-operador.spec.ts` — **7/7 passed em 1,8 min** contra o Supabase local.
-
-O caso central é `salvar → RECARREGAR → conferir`. Teste de componente mede o componente; entre a
-escolha do usuário e o banco existem o formulário, a server action, o Zod, o `VERSION_COLUMNS` de
-**seis** arquivos e o `SELECT` que relê — cada um pode perder um campo sem quebrar unidade nenhuma.
-
-**Sabotagem que prova o teste:** removi `operator_enabled` do `SELECT` de **um** dos seis arquivos
-(`page.tsx`) — o defeito exato que já aconteceu com `cases_enabled` e que eu repeti nesta série. O
-spec reprovou, e a mensagem apontou o culpado:
-
-> *o papel voltou desligado depois do refresh — algum ponto do caminho não carrega
-> `operator_enabled` (ver agent-version-columns-drift.test.ts)*
-
-### Dois achados ao escrever o spec
-
-**🐛 `default_agent_id` do seed é um `rag_bot`**, e a tela de papéis é do `mcp_agent`. Apontar para
-ele fazia o spec falhar como se a aba não existisse. O spec passou a semear a **própria** precondição
-— depender de um `mcp_agent` que outra spec deixou é depender da ordem alfabética dos arquivos.
-
-**🐛 Um login por teste estourava o teto do produto.** 7 casos = 7 logins, contra um teto de 60/IP a
-cada 5 min — o mesmo que protege a conta de um cliente real. A bateria caía no 3º caso e a falha
-aparecia como *"campo de MFA não apareceu"*, parecendo defeito de produto onde havia limite de
-ambiente. Agora é **um** login numa página compartilhada: 7/7 em 1,8 min, contra 6/7 em 7,5 min.
-
-### O botão `Testar` para de mentir · `1e19ef4a`
-
-Ele mostrava uma resposta que **nenhum gate examinou** — a rota chama o runtime `@deprecated`, que
-não importa `runBeforeSend`, e a cadeia inteira está ausente do build do app Next.
-
-**O conserto não finge cobertura.** Seis dos dez gates dependem de estado que só existe no turno
-real (contadores de pacing, janela de cópias, carimbo da última inbound, ledger, base legal).
-Fabricar esse estado daria um veredito **inventado** — pior que veredito nenhum, porque tem
-aparência de prova. Então a avaliação cobre o que é decidível só com o texto (o gate de vocabulário
-interno, o mais caro pela medição) e **declara os outros nove na tela**, com o motivo de cada um.
-
-Os motivos são escritos para o **dono do negócio**: *"depende de quando o contato falou com você
-pela última vez"*, não *"depende do send_ledger"*. Há teste varrendo jargão nessa lista — repetir na
-tela de configuração o vocabulário que a spec 16 existe para matar seria irônico.
-
-A lista é **amarrada a `BEFORE_SEND_GATES`**: acrescentar um gate à cadeia vermelha o teste e força
-decidir de que lado ele cai. O caminho do stub também avalia — um caminho sem avaliação voltaria a
-ser o verde que não olhou para nada, só que mais difícil de notar.
-
-| sabotagem | previsão | resultado |
-|---|---|---|
-| `passou` vira sempre `true` | 1 | **1 failed** ✅ |
-| some a lista de não-avaliados | ≥3 | **3 failed** ✅ |
-| jargão entra no motivo mostrado ao usuário | 1 | **1 failed** ✅ |
-| um gate some da lista, como se fosse avaliado | 1 | **1 failed** ✅ |
-
-### O ganho estrutural do worktree
-
-Este worktree **não tem `.env.local`**. Um script que o leia do disco falha **alto** (`ENOENT`) em
-vez de escrever na nuvem. O isolamento deixa de depender de disciplina e passa a depender da
-ausência do arquivo — que é o tipo de garantia que não esquece.
-
-**Prova:** `agente-novo-e-uso` **5/5 passed** contra o banco LOCAL (era **0/5**, por MFA — o factor
-do banco não batia com o do arquivo, justamente porque o seed ia para a nuvem).
+**Meanwhile, what is shown from the screen is component behavior, not user journey.**
+They are different things and the difference is declared.
 
 ---
 
-## Passo 6 — a cura · `16386d0e`
+## 🔴 The E2E suite wrote to the PRODUCTION database · `783ee85b`
 
-O gate é **rede**: barra na saída e ensina. A **cura** é o Conversador nunca ter visto o
-vocabulário — o modelo não repete o nome de uma ferramenta que não está no contexto dele.
+Discovered when unlocking the screen test. **Not specific to this epic.**
 
-**A regra que impede o buraco:** a capacidade só muda de dono **quando o novo dono existe**. A
-nativa sai do Conversador apenas se o Operador estiver ligado **E** tiver o equivalente marcado.
-Ligar o papel e esquecer de marcar `crm_move_lead_stage` tiraria o avanço do funil sem dar a
-ninguém — e o funil pararia em silêncio, que é o modo de falha que este épico combate.
+`.env.local` of a work checkout points to the cloud, and Playwright uploads the app with
+`next start`, which carries it. The suite created test organizations, users and agents in the real database
+— going green. The org `e2e-test-org` has been in production **since 2026-04-29**: didn't get there yet
+accident of a session, arrived because *it was normal behavior*.
 
-**A instrução sai do prompt junto.** Remover a ferramenta e manter a linha *"Marque-o com
-update_lead_state"* seria o pior dos dois mundos: o modelo chamaria o que não existe **e** o nome
-continuaria no contexto — a cura não teria acontecido. Há teste só para isso.
+**Isolating `webServer` wasn't enough** — and that was the discovery that matters. Seed scripts read
+`.env.local` **direct from disk**, ignoring `process.env`, and the specs call them alone in the middle of the
+test. The symptom you reported: the TOTP factor at `.e2e-creds.json` did not exist at the local database,
+because it had been created in the cloud. **93 files** have this pattern.
 
-### O que saiu, e o que ficou (medido contra o catálogo real)
+### The three layers of repair
 
-| nativa | destino | por quê |
+| # | layer | what prevents |
 |---|---|---|
-| `update_lead_state` | ✅ sai | `crm_move_lead_stage` / `crm_update_lead` cobrem |
-| `schedule_followup` | ✅ sai | `crm_schedule_followup` cobre |
-| `save_lead_note` | ❌ fica | **sem equivalente no catálogo** |
-| `open_human_case` | ❌ fica | **sem equivalente no catálogo** |
-| `provide_case_update` | ❌ fica | **sem equivalente no catálogo** |
-| `request_human_handoff` | ❌ fica | existe no catálogo mas está em `BLOCKED_TOOL_IDS`; e é decisão da CONVERSA, com efeito imediato |
+| 1 | `.env.e2e` + injection into `webServer`, with guard that **refuses** if the file is missing | the server talks to the cloud |
+| 2 | `pnpm e2e:build` | the production `NEXT_PUBLIC_*` stay **within the browser bundle** |
+| 3 | `scripts/lib/env-de-teste.ts` — `process.env` wins, and every seed **announces destiny** | seeds escape isolation |
 
-A tabela de equivalência é verificada nos **dois** sentidos: toda nativa listada existe em
-`AGENT_TOOL_DEFS`, todo equivalente existe em `TOOL_CATALOG`. Um typo em qualquer lado faria o corte
-nunca acontecer, silenciosamente.
+Layer 2 exists because `node --env-file` **is useless**: `next build` creates Workers and Node
+refuses to propagate the flag (`ERR_WORKER_INVALID_EXEC_ARGV`). The script tests **both** directions — host
+production host missing from bundle **and** local host present. Without positive control, "I didn't find
+production" could just be a grep that doesn't find anything.
 
-**Zero mudança para quem não ligou o papel** — `operator_enabled` nasce `false`.
+### The 16 migrated seeds · `3159e0db`
 
-### 🔴 O sinal de sucesso do passo 6 foi medido — e NÃO se cumpriu
+All `scripts/seed-e2e-*.ts` use `credenciaisSupabaseDeTeste()` and **announce the destination**.
+Two already had the right precedence and only won the ad (`capacidades` read the file as
+fallback, `invite` already used `process.env` pure) — but `capacidades` broke with `ENOENT` in a
+worktree without `.env.local`, right where absence is protection.
 
-Relatório: [`RELATORIO-passo6.md`](../../evidence/ia-360-w4/medicao-vazamento/RELATORIO-passo6.md).
-Mesmo modelo da linha de base (`gpt-5.6-terra`), 10 cenários × 3 configurações.
+**Gate:** `tests/unit/seed-nao-le-env-local-do-disco.test.ts`. Without it, the 17th seed is born copying the
+closest. Writing in production is not repairable by code review after the fact.
 
-| configuração | taxa |
+> **The first regex of the gate did not measure anything.** It was
+> `/readFileSync\s*\(\s*(?:path\.join\([^)]*)?…\.env\.local/`, and `[^)]*` stopped at `)` of
+> `process.cwd()` — in the middle of `path.join(process.cwd(), ".env.local")`. The alternative never worked.
+> Discovered by **sabotage**: reintroducing the reading into a seed did nothing. The current version
+> looks for the literal instead of modeling the syntax — regex that understands structure is wrong.
+
+**Proof:** the 16 seeds **actually executed**, 16/16 announcing `escrevendo em LOCAL`. Typecheck
+alone wasn't enough: he already missed a `env is not defined` in this same series.
+
+### The proof through the SCREEN · `1b9649c6`
+
+`tests/e2e/agente-papeis-operador.spec.ts` — **7/7 passed in 1.8 min** against Supabase local.
+
+The central case is `salvar → RECARREGAR → conferir`. Component testing measures the component; between the
+user choice and database there are the form, the server action, the Zod, the `VERSION_COLUMNS` of
+**six** files and the `SELECT` that rereads — each can lose a field without breaking any units.
+
+**Sabotage that proves the test:** I removed `operator_enabled` from `SELECT` from **one** of the six files
+(`page.tsx`) — the exact defect that already happened to `cases_enabled` and that I repeated in this series. O
+spec disapproved, and the message pointed out the culprit:
+
+> *the paper came back off after the refresh — some point along the way does not load
+> `operator_enabled` (see agent-version-columns-drift.test.ts)*
+
+### Two findings when writing the spec
+
+**🐛 `default_agent_id` of the seed is a `rag_bot`**, and the role screen is of `mcp_agent`. Point to
+it made the spec fail as if the tab didn't exist. The spec went on to seed its **own** precondition
+— depending on a `mcp_agent` that another spec left is depending on the alphabetical order of the files.
+
+**🐛 One login per test would exceed the product's ceiling.** 7 cases = 7 logins, against a ceiling of 60/IP a
+every 5 min — the same as protecting a real customer's account. The battery dropped in the 3rd case and the failure
+appeared as *"MFA field did not appear"*, looking like a product defect where there was a limit of
+environment. Now it's **one** login to a shared page: 7/7 in 1.8 min, versus 6/7 in 7.5 min.
+
+### The `Testar` button stops lying · `1e19ef4a`
+
+It showed a response that **no gate examined** — the route calls the runtime `@deprecated`, which
+`runBeforeSend` doesn't matter, and the entire string is missing from the Next app build.
+
+**The fix does not pretend to be covered.** Six of the ten gates depend on a state that only exists in the turn
+real (pacing counters, copy window, last inbound stamp, ledger, legal basis).
+Fabricating this state would give an **invented** verdict — worse than no verdict, because there is
+appearance of proof. So the assessment covers what is decidable with the text alone (the vocabulary gate
+internal, the most expensive by measurement) and **declares the other nine on the screen**, with the reason for each one.
+
+The reasons are written to the **business owner**: *"it depends on when the contact spoke to you
+for the last time"*, it doesn't *"depend on send_ledger"*. There is a test sweeping jargon from this list — repeat next
+configuration screen the vocabulary that spec 16 exists to kill would be ironic.
+
+The list is **tied to `BEFORE_SEND_GATES`**: add a gate to the red chain the test and force
+decide which side he falls on. The stub path also evaluates — an unevaluated path would revert to
+being the green one that didn't look at anything, but harder to notice.
+
+| sabotage | forecast | result |
+|---|---|---|
+| `passou` always becomes `true` | 1 | **1 failed** ✅ |
+| add the list of unevaluated | ≥3 | **3 failed** ✅ |
+| jargon enters the reason shown to the user | 1 | **1 failed** ✅ |
+| a gate disappears from the list, as if it were evaluated | 1 | **1 failed** ✅ |
+
+### The structural gain of the worktree
+
+This worktree **does not have `.env.local`**. A script that reads it from disk fails **high** (`ENOENT`) on
+instead of writing to the cloud. Isolation no longer depends on discipline and starts to depend on
+absence of the file — which is the kind of guarantee you don't forget.
+
+**Proof:** `agente-novo-e-uso` **5/5 passed** against the LOCAL database (it was **0/5**, by MFA — the factor
+from the database did not match the one from the file, precisely because the seed went to the cloud).
+
+---
+
+## Step 6 — the cure · `16386d0e`
+
+The gate is **net**: slash at the output and teach. The **cure** is for the Conversator to never have seen the
+vocabulary — the model does not repeat the name of a tool that is not in its context.
+
+**The rule that prevents the hole:** the capacity only changes owner **when the new owner exists**. A
+native exits the Conversator only if the Operator is connected **AND** has the equivalent marked.
+Turning on the paper and forgetting to mark `crm_move_lead_stage` would take away the pipeline advance without giving the
+no one — and the pipeline would stop in silence, which is the failure mode this epic combats.
+
+**The instruction leaves the prompt together.** Remove the tool and keep the line *"Mark it with
+update_lead_state"* would be the worst of both worlds: the model would call what doesn't exist **and** the name
+would have remained in context — the healing would not have occurred. There is a test just for that.
+
+### What came out, and what stayed (measured against the actual catalogue)
+
+| native | destination | why |
+|---|---|---|
+| `update_lead_state` | ✅ leaves | `crm_move_lead_stage` / `crm_update_lead` cover |
+| `schedule_followup` | ✅ leaves | `crm_schedule_followup` copper |
+| `save_lead_note` | ❌ stay | **no equivalent in catalogue** |
+| `open_human_case` | ❌ stay | **no equivalent in catalogue** |
+| `provide_case_update` | ❌ stay | **no equivalent in catalogue** |
+| `request_human_handoff` | ❌ stay | exists in the catalog but is in `BLOCKED_TOOL_IDS`; and it is CONVERSA's decision, with immediate effect |
+
+The equivalence table is checked in **both** ways: every native listed exists in
+`AGENT_TOOL_DEFS`, every equivalent exists in `TOOL_CATALOG`. A typo anywhere would make the cut
+never happen, silently.
+
+**Zero change for those who didn't turn on the paper** — `operator_enabled` `false` is born.
+
+### 🔴 The success signal from step 6 was measured — and was NOT fulfilled
+
+Report: [`RELATORIO-passo6.md`](../../evidence/ia-360-w4/medicao-vazamento/RELATORIO-passo6.md).
+Same model as baseline (`gpt-5.6-terra`), 10 scenarios × 3 configurations.
+
+| configuration | rate |
 |---|---:|
-| A · CONTROLE (linha de base replicada) | **10,0%** |
-| B · passo 6 como entregue | **10,0%** |
-| C · cura completa (operação sai) | **10,0%** |
+| A · CONTROL (replicated baseline) | **10.0%** |
+| B · step 6 as delivered | **10.0%** |
+| C · complete cure (operation sai) | **10.0%** |
 
-**As três iguais, mesmo cenário vazando.** E em C — sem nenhuma ferramenta de webhook no contexto —
-o modelo **ainda disse `webhook`**: parte do vocabulário vem do MODELO, não do contexto. Ausência de
-ferramenta reduz superfície; não elimina vazamento.
+**All three the same, same scenario leaking.** And in C — without any webhook tool in context —
+the model **still said `webhook`**: part of the vocabulary comes from the MODEL, not the context. Absence of
+tool reduces surface; does not eliminate leakage.
 
-**O controle não reproduz os 30%**, e a causa está identificada: o instrumento não executa as
-ferramentas, então não exercita a porta 3 (dado retornado) — que era 2 dos 3 vazamentos originais.
-Ele mede a porta 1/2, e nela achou exatamente 1 de 10, coerente com o único vazamento por nome da
-linha de base. Calibração parcial e explicada, não aleatória.
+**The control does not reproduce the 30%**, and the cause is identified: the instrument does not perform the
+tools, so it doesn't exercise port 3 (data returned) — which was 2 of the 3 original leaks.
+He measured the door 1/2, and found exactly 1 of 10, consistent with the only leak by the name of the
+baseline. Partial and explained calibration, not random.
 
-**O que isso confirma:** o prompt é a variável dominante (30% → 0% na linha de base foi troca de
-prompt, mesmas ferramentas). O valor do épico não é "zero por ausência" — é o dono do negócio
-**deixar de precisar** escrever "atenda E organize" no prompt do Conversador, porque agora existe um
-papel para isso. O gate segue como rede para o resíduo que vem do próprio modelo.
+**What this confirms:** the prompt is the dominant variable (30% → 0% in the baseline was switching
+prompt, same tools). The value of the epic isn't "zero for absence" — it's the business owner
+**no longer need** to write "answer AND organize" in the Conversator prompt, because now there is a
+paper for this. The gate continues as a network for the residue that comes from the model itself.
 
-> **O instrumento reportou `0,0%` nas três configurações na primeira execução** — parecia sucesso
-> perfeito. As 30 chamadas tinham voltado HTTP 400, os textos vieram vazios, e o detector não acha
-> nada em texto vazio. O erro estava capturado por linha; o resumo só imprimia a taxa. Corrigido:
-> o script recusa calcular taxa quando há turnos que não rodaram.
+> **Instrument reported `0,0%` on all three settings on first run** — appeared to be successful
+> perfect. The 30 calls had returned HTTP 400, the texts were empty, and the detector did not find
+> nothing in empty text. The error was captured per line; the summary only printed the fee. Fixed:
+> the script refuses to calculate rate when there are shifts that have not run.
 
-### ⚠️ O que ainda não foi medido
+### ⚠️ What has not yet been measured
 
-A spec define o sinal como *"o vazamento medido em 30% vai a zero por ausência, não por filtro"*.
-Isso exige **re-rodar a medição** (18 turnos, `gpt-5.6-terra`) com o Operador ligado e comparar. Não
-foi feito: a medição original precisa de chave de LLM com crédito e de um turno real com worker.
+The spec defines the signal as *"the leakage measured at 30% goes to zero due to absence, not due to filtering"*.
+This requires **re-running the measurement** (18 shifts, `gpt-5.6-terra`) with the Operator on and comparing. No
+was done: the original measurement needs an LLM key with credit and a real shift with a worker.
 
-Até lá, o que está provado é o **mecanismo** (a ferramenta e o nome somem do contexto), não o
-**efeito** (a taxa cair). São coisas diferentes, e a diferença está declarada.
+Until then, what is proven is the **mechanism** (the tool and the name disappear from the context), not the
+**effect** (the rate drops). They are different things, and the difference is declared.
 
 ---
 
-## Deixado para trás (declarado, não escondido)
+## Left behind (declared, not hidden)
 
-| # | o quê | por quê ficou | onde fecha |
+| # | what | why did you stay | where it closes |
 |---|---|---|---|
-| 1 | **Conteúdo** do bloco de estado (`stage: 'qualifying'`) segue cru | `update_lead_state` precisa dele para marcar o próximo estágio | passo 6, junto com a ferramenta |
-| 2 | Retorno de tool **MCP** não é projetado | remover ids quebraria a operação; hoje cobre o gate de saída | passo 6 (Conversador sem elas) |
-| 3 | `projeta` é **opcional** no tipo de `buildOpening` | `tests/invariants/**` é congelado por hook; obrigatório forçaria editar invariante | quando houver flip legítimo |
-| 4 | Botão **Testar** não exercita guardrail nenhum | `runAgent` deprecated não importa `runBeforeSend` | passo 5 |
-| 5 | 2ª camada do fail-safe de vazamento nunca exercitada | o modelo consertou de primeira na observação | — |
-| 6 | Inbound sem turno próprio: 5 mensagens → 4 jobs, nenhum `deduped` | fora do escopo da medição que o achou | a investigar |
-| 7 | Tudo medido só em `gpt-5.6-terra` | chave Anthropic da máquina sem crédito | — |
-| 8 | **O Operador ainda não tem MÃO** | o passo 4 entrega o CANAL (job, disparo, decisão, config); as ferramentas de escrita entram junto com a UI que as configura | passo 5 |
-| 9 | Nenhum turno de produção observado com worker real | a projeção e o Operador estão provados por unit + payload real, não por execução ponta a ponta | passo 5, junto com a prova de tela |
-| 10 | ~~Botão `Testar` sem guardrail~~ | ✅ **feito** — avalia o texto e declara os 9 gates que não consegue avaliar | — |
-| 11 | ~~Jornada de usuário na tela nova~~ | ✅ **feito** — `agente-papeis-operador.spec.ts`, 7/7 | — |
-| 12 | ~~Sondas lendo `.env.local` do disco~~ | ✅ **migradas** — 0 arquivos leem do disco; gate cobre `scripts/` + `tests/` + `tests/e2e/` (188 casos) | — |
-| 14 | Taxa **total** (com ferramentas EXECUTADAS) — o que calibraria o controle | exige MCP real contra dados de verdade: worker + banco | quando houver ambiente |
-| 15 | 3 nativas sem equivalente no catálogo (`save_lead_note`, `open_human_case`, `provide_case_update`) | expor equivalentes é decisão de produto, não de refactor | quando o catálogo crescer |
-| 13 | ~~Fixtures de e2e na produção~~ | ✅ **removidas** em 2026-08-06 — 2 orgs, 5 usuários, 57 contatos, 144 mensagens, 56 leads, 18 agentes | — |
-| 16 | 🐛 **Não é possível deletar uma organização** | o trigger de audit insere em `api_audit_log` referenciando a org que o cascade acabou de apagar → FK violation | a investigar |
-| 17 | 🐛 **Não é possível deletar um agente que é dono de lead** | o `SET NULL` em `crm_leads.owner_agent_id` viola `crm_leads_owner_kind_coherence` (`owner_kind='ai'` sem agente) | a investigar |
+| 1 | **Content** of the status block (`stage: 'qualifying'`) remains raw | `update_lead_state` needs it to book the next stage | step 6, along with the tool |
+| 2 | Return of tool **MCP** is not designed | removing ids would break the operation; today covers the exit gate | step 6 (Conversational without them) |
+| 3 | `projeta` is **optional** in the `buildOpening` type | `tests/invariants/**` is frozen by hook; mandatory would force edit invariant | when there is legitimate flip |
+| 4 | **Test** button does not exercise any guardrail | `runAgent` deprecated doesn't matter `runBeforeSend` | step 5 |
+| 5 | 2nd layer of leakage fail-safe never exercised | the model fixed the first time during observation | — |
+| 6 | Inbound without own shift: 5 messages → 4 jobs, none `deduped` | outside the scope of measurement that found it | investigating |
+| 7 | Everything measured only in `gpt-5.6-terra` | machine key Anthropic without credit | — |
+| 8 | **The Operator still has no HAND** | step 4 delivers the CHANNEL (job, trigger, decision, config); the writing tools come with the UI that configures them | step 5 |
+| 9 | No production shifts observed with real worker | projection and Operator are proven by unit + real payload, not by end-to-end execution | step 5, along with the screen test |
+| 10 | ~~Button `Testar` without guardrail~~ | ✅ **done** — evaluates the text and declares the 9 gates that cannot be evaluated | — |
+| 11 | ~~User journey on the new screen~~ | ✅ **done** — `agente-papeis-operador.spec.ts`, 7/7 | — |
+| 12 | ~~Probes reading `.env.local` from disk~~ | ✅ **migrated** — 0 files read from disk; gate covers `scripts/` + `tests/` + `tests/e2e/` (188 cases) | — |
+| 14 | **total** rate (with RUN tools) — what would calibrate the control | requires MCP real against real data: worker + database | when there is an environment |
+| 15 | 3 natives with no equivalent in the catalog (`save_lead_note`, `open_human_case`, `provide_case_update`) | exposing equivalents is a product decision, not a refactor decision | when the catalog grows |
+| 13 | ~~e2e fixtures in production~~ | ✅ **removed** on 2026-08-06 — 2 orgs, 5 users, 57 contacts, 144 messages, 56 leads, 18 agents | — |
+| 16 | 🐛 **It is not possible to delete an organization** | the audit trigger inserts `api_audit_log` referencing the org that cascade just deleted → FK violation | investigating |
+| 17 | 🐛 **It is not possible to delete an agent who owns a lead** | the `SET NULL` in `crm_leads.owner_agent_id` violates `crm_leads_owner_kind_coherence` (`owner_kind='ai'` no agent) | investigating |
 
 ---
 
-## Regras de trabalho desta frente
+## Working rules on this front
 
-1. **Testar a cada avanço, não no fim.** Avanço sem teste não é avanço.
-2. **Verde de primeira não prova nada** — sabotar cada afirmação e confirmar a reprovação.
-3. **Evidência real acima de fixture.** Fixture mede a imaginação de quem a escreveu — que é a que
-   já falhou, senão o defeito não existiria.
-4. **Commitar antes de sabotar.** `git checkout <arquivo>` leva junto o trabalho não commitado
-   (aconteceu, custou 4 edições).
-5. **Não driblar catraca do repo.** O hook de invariantes bloqueou um commit; a saída foi mudar o
-   desenho, não exportar a variável de escape.
+1. **Test at each advancement, not at the end.** Advancement without testing is not advancement.
+2. **First-time green doesn't prove anything** — sabotage each statement and confirm disapproval.
+3. **Real evidence above fixture.** Fixture measures the imagination of whoever wrote it — which is what
+it has already failed, otherwise the defect would not exist.
+4. **Commit before sabotaging.** `git checkout <arquivo>` takes uncommitted work with it
+(it happened, it cost 4 editions).
+5. **Do not bypass the repo ratchet.** The invariants hook blocked a commit; the solution was to change the
+drawing, do not export the escape variable.

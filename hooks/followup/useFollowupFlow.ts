@@ -16,10 +16,8 @@ export interface FollowupFlowDetailRow {
   active_version_id: string | null;
   draft_graph: FlowGraph | null;
   handoff_policy: "pause" | "cancel" | "allow";
-  /** #3974 — "enviar mesmo com a conversa atribuída a uma pessoa". */
   send_when_assigned: boolean;
   trigger_config: Record<string, unknown>;
-  /** Superfície do fluxo: decide a paleta, os controles da barra e o Fim. */
   surface: FollowupFlowSurface;
   created_at: string;
   updated_at: string;
@@ -51,7 +49,6 @@ export function useFollowupFlow(id: string, opts?: { initialData?: FollowupFlowD
   });
 }
 
-/** PATCH draft_graph — "Salvar". Errors handled by the caller (dirty-state UI), no toast noise. */
 export function useSaveFollowupFlowDraft(id: string) {
   const t = useT();
   const qc = useQueryClient();
@@ -88,10 +85,9 @@ export function usePublishFollowupFlow(id: string) {
       qc.invalidateQueries({ queryKey: followupFlowQueryKey(id) });
       qc.invalidateQueries({ queryKey: ["followup", "flows", "list"] });
       toast.success(t("Flow published."));
-      // OS AVISOS DO GATILHO, um a um, no momento em que a pessoa está olhando.
-      const avisos = (data as { avisos?: Array<{ code: string; message: string }> } | undefined)?.avisos;
-      for (const aviso of avisos ?? []) {
-        toast.warning(t(aviso.message), { duration: 12_000 });
+      const notices = (data as { avisos?: Array<{ code: string; message: string }> } | undefined)?.avisos;
+      for (const notice of notices ?? []) {
+        toast.warning(t(notice.message), { duration: 12_000 });
       }
     },
   });
@@ -151,7 +147,6 @@ export function useRollbackFollowupFlow(id: string) {
   });
 }
 
-/** PATCH trigger_config — controle de gatilho (Manual/Silêncio) na PublishBar. */
 export function useUpdateTriggerConfig(id: string) {
   const t = useT();
   const qc = useQueryClient();
@@ -210,7 +205,6 @@ export function useUpdateHandoffPolicy(id: string) {
   });
 }
 
-/** #3974 — a opção "enviar mesmo com a conversa atribuída a uma pessoa". */
 export function useUpdateSendWhenAssigned(id: string) {
   const t = useT();
   const qc = useQueryClient();

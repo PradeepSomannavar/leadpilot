@@ -1,4 +1,4 @@
-/** MediaSource do WAHA: baixa o binário hospedado pelo container WAHA. */
+
 import {
   MAX_MEDIA_BYTES,
   MediaTooLargeError,
@@ -15,7 +15,7 @@ export async function fetchWahaMedia(
   let url: URL;
   try {
     const advertised = new URL(mediaUrl);
-    // Host/porta descartados: só path+query sobrevivem, resolvidos na base.
+
     url = new URL(advertised.pathname + advertised.search, base ?? "");
   } catch {
     throw new Error("waha_media_untrusted_host");

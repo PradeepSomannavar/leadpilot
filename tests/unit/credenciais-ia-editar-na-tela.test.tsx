@@ -19,7 +19,7 @@ vi.mock("@/app/app/ai/credentials/_actions", () => ({
 
 let client: QueryClient;
 
-const credencial: CredentialRow = {
+const credential: CredentialRow = {
   id: "22222222-2222-4222-8222-222222222222",
   organization_id: "11111111-1111-4111-8111-111111111111",
   provider: "anthropic",
@@ -34,11 +34,11 @@ const credencial: CredentialRow = {
   updated_at: new Date().toISOString(),
 };
 
-function montar(usageCount: number) {
+function build(usageCount: number) {
   return render(
     <IdiomaProvider locale="pt-BR">
       <QueryClientProvider client={client}>
-        <CredentialCard credential={credencial} canWrite usageCount={usageCount} />
+        <CredentialCard credential={credential} canWrite usageCount={usageCount} />
       </QueryClientProvider>
     </IdiomaProvider>,
   );
@@ -47,24 +47,24 @@ function montar(usageCount: number) {
 beforeEach(() => {
   vi.clearAllMocks();
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  api.patch.mockResolvedValue({ data: credencial });
+  api.patch.mockResolvedValue({ data: credential });
 });
 afterEach(() => {
   cleanup();
   client.clear();
 });
 
-describe("CredentialCard — editar/rotacionar", () => {
-  it("mesmo em uso, o botão de editar está disponível e salva a chave nova", async () => {
-    montar(3);
+describe("CredentialCard — edit/rotate", () => {
+  it("even in use, the edit button is available and saves the new key", async () => {
+    build(3);
 
-    const editar = screen.getByRole("button", { name: /Edit credential/i });
-    expect(editar).toBeEnabled();
-    fireEvent.click(editar);
+    const edit = screen.getByRole("button", { name: /Edit credential/i });
+    expect(edit).toBeEnabled();
+    fireEvent.click(edit);
 
-    // Abre com o nome atual — editar não é recriar.
-    const campoNome = await screen.findByLabelText("Name");
-    expect((campoNome as HTMLInputElement).value).toBe("Production");
+
+    const fieldName = await screen.findByLabelText("Name");
+    expect((fieldName as HTMLInputElement).value).toBe("Production");
 
     fireEvent.change(screen.getByLabelText("New key (optional)"), {
       target: { value: "sk-ant-api03-NOVA-1234567890" },
@@ -73,30 +73,30 @@ describe("CredentialCard — editar/rotacionar", () => {
 
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledWith(
-        `/api/v1/ai/credentials/${credencial.id}`,
+        `/api/v1/ai/credentials/${credential.id}`,
         { api_key: "sk-ant-api03-NOVA-1234567890" },
       ),
     );
   });
 
-  it("só renomear manda apenas o rótulo — não gira a chave", async () => {
-    montar(0);
+  it("renaming only sends the label — does not rotate the key", async () => {
+    build(0);
 
     fireEvent.click(screen.getByRole("button", { name: /Edit credential/i }));
-    const campoNome = await screen.findByLabelText("Name");
-    fireEvent.change(campoNome, { target: { value: "Production 2" } });
+    const fieldName = await screen.findByLabelText("Name");
+    fireEvent.change(fieldName, { target: { value: "Production 2" } });
     fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
 
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledWith(
-        `/api/v1/ai/credentials/${credencial.id}`,
+        `/api/v1/ai/credentials/${credential.id}`,
         { label: "Production 2" },
       ),
     );
   });
 
-  it("sem mudança, salvar fica desabilitado (não há requisição vazia)", async () => {
-    montar(0);
+  it("without change, saving is disabled (there is no empty request)", async () => {
+    build(0);
     fireEvent.click(screen.getByRole("button", { name: /Edit credential/i }));
     await screen.findByLabelText("Name");
     expect(screen.getByRole("button", { name: /^Save$/i })).toBeDisabled();

@@ -22,8 +22,8 @@ vi.mock("@/lib/notifications/prefs", () => ({
 }));
 
 vi.mock("@/lib/notifications/deliver", () => ({
-  entregarAviso: (aviso: Record<string, unknown>) => {
-    fakes.avisos.push(aviso);
+  entregarAviso: (notice: Record<string, unknown>) => {
+    fakes.avisos.push(notice);
   },
 }));
 
@@ -39,20 +39,20 @@ vi.mock("@/lib/supabase/browser", () => ({
 
 import { useInboundCallAlerts } from "./useInboundCallAlerts";
 
-const linha = (campos: Record<string, unknown>) => ({ new: { provider: "sip", ...campos } });
+const row = (fields: Record<string, unknown>) => ({ new: { provider: "sip", ...fields } });
 
-async function descarregar() {
+async function unload() {
   await new Promise((r) => setTimeout(r, 20));
 }
 
-describe("fio do alerta de chamada entrante", () => {
+describe("incoming call alert wiring", () => {
   beforeEach(() => {
     fakes.avisos = [];
     renderHook(() => useInboundCallAlerts());
     if (!fakes.onChange) throw new Error("onChange não capturado");
   });
 
-  it("recusada de bloqueado não avisa", async () => {
+  it("a refused blocked call does not notify", async () => {
     fakes.onChange!({
       new: {
         provider: "sip",
@@ -64,13 +64,13 @@ describe("fio do alerta de chamada entrante", () => {
         id: "chamada-1",
       },
     });
-    await descarregar();
+    await unload();
     expect(fakes.avisos).toHaveLength(0);
   });
 
-  it("ringing normal avisa", async () => {
+  it("normal ringing notifies", async () => {
     fakes.onChange!(
-      linha({
+      row({
         direction: "inbound",
         status: "ringing",
         peer_phone: "+5511999999999",

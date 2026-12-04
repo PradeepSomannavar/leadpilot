@@ -1,78 +1,78 @@
-# Spec 17 — A conversa vira lead
+# Spec 17 — The conversation becomes a lead
 
-> Doutrina: [`sistema-vivo.md`](../doctrine/sistema-vivo.md) (invariantes 1, 3, 4 e 7) e
-> [`separacao-fala-e-operacao.md`](../doctrine/separacao-fala-e-operacao.md) (quem opera é o Operador).
-> Depende da [spec 16](16-spec-tres-papeis-do-agente.md): o papel Operador é quem move o funil.
+> Doctrine: [`sistema-vivo.md`](../doctrine/sistema-vivo.md) (invariants 1, 3, 4 and 7) and
+> [`separacao-fala-e-operacao.md`](../doctrine/separacao-fala-e-operacao.md) (the operator is the operator).
+> Depends on [spec 16](16-spec-tres-papeis-do-agente.md): the Operator role is the one who moves the pipeline.
 >
-> Base medida: `a9ac78e9`, produção do projeto em 2026-08-06.
+> Base measurement: `a9ac78e9`, project production on 2026-08-06.
 
 ---
 
-## 1. O problema é UM só
+## 1. The problem is just ONE
 
-A conversa e o CRM são **dois mundos que não se tocam**. O WhatsApp cria contato; o CRM tem lead;
-e nada liga um no outro. Kanban vazio, agente sem regra e contato sem dado são **sintomas disso**,
-não problemas separados.
+Conversation and CRM are **two worlds that don't touch**. WhatsApp creates contact; CRM has leads;
+and nothing connects with each other. Empty Kanban, agent without rules and contact without data are **symptoms of this**,
+not separate problems.
 
-### Medido na produção
+### Measured in production
 
-| medida | valor | o que significa |
+| measure | value | what does it mean |
 |---|---:|---|
-| contatos **sem telefone** | **49 / 58 · 84%** | o ingest não consegue gravar o número |
-| contatos sem email | 52 / 58 · 90% | não há caminho para capturar |
-| leads **sem contato vinculado** | **13 / 15 · 87%** | o vínculo existe e está vazio |
-| conversas × leads | **32 × 15** | quase toda conversa morre fora do funil |
-| etapas mapeadas para o agente | **6 / 36 · 17%** | ele não sabe para onde mover |
+| contacts **no phone** | **49 / 58 · 84%** | ingest cannot record the number |
+| contacts without email | 52 / 58 · 90% | no path to capture |
+| leads **no linked contact** | **13 / 15 · 87%** | the link exists and is empty |
+| conversations × leads | **32 × 15** | almost every conversation dies outside the pipeline |
+| steps mapped to the agent | **6 / 36 · 17%** | he doesn't know where to move |
 
-### As causas, uma a uma
+### The causes, one by one
 
-**Telefone.** O campo existe (`contacts.phone_number`). O WhatsApp entrega **`@lid`** — identificador
-opaco — e `fn_upsert_wa_contact` só grava o telefone quando o tipo é `phone`. Efeito colateral
-medido: `display_name` vira **`Contato 543134@lid`**. Vocabulário técnico na tela de quem atende — a
-mesma doença que a spec 16 mediu em 30% dos turnos.
+**Phone.** The field exists (`contacts.phone_number`). WhatsApp delivers **`@lid`** — identifier
+opaque — and `fn_upsert_wa_contact` only records the phone when the type is `phone`. Side effect
+medido: `display_name` becomes **`Contato 543134@lid`**. Technical vocabulary on the customer’s screen — the
+same disease that spec 16 measured in 30% of shifts.
 
-**Lead da conversa.** Não existe. Varredura em todo o repo: **nenhum código insere em `crm_leads` a
-partir de conversa**.
+**Conversation lead.** Does not exist. Repo-wide scan: **no code inserts into `crm_leads` a
+start conversation**.
 
-**Kanban "sem vínculo".** ⚠️ **O vínculo EXISTE** — `crm_leads.contact_id` está no schema e a UI já o
-usa (`LeadDossier` abre timeline por contato; `NewLeadDialog` permite ligar). Ele está **vazio**,
-porque nada o preenche. Não é construir: é popular. A distinção muda o tamanho do trabalho.
+**Kanban "without link".** ⚠️ **The link EXISTS** — `crm_leads.contact_id` is in the schema and the UI already has it
+use (`LeadDossier` opens timeline by contact; `NewLeadDialog` allows you to call). It is **empty**,
+because nothing fills it. It's not building: it's popular. The distinction changes the size of the work.
 
-**Escopo do agente.** `crm_move_lead_stage` move qualquer lead em qualquer funil. A produção tem 6
-funis, incluindo "Comercial - Andrea", "Comercial - Julia" e "Suporte - IA" — nada impede o agente
-de mexer no funil da Andrea.
+**Agent scope.** `crm_move_lead_stage` moves any lead into any pipeline. The production has 6
+funnels, including "Commercial - Andrea", "Commercial - Julia", and "Support - IA" — nothing stops the agent
+to touch Andrea's pipeline.
 
-**Regras de movimentação.** Existe metade: `lib/leads/agent-mapping.ts` traduz os 7 estágios do
-agente para as etapas do funil do tenant, com tela em `settings/tenant/pipelines`. Mas **6 de 36
-etapas mapeadas**, e os funis Comercial/Suporte têm **zero** — nesses, o agente não sabe para onde
-mover.
+**Movement rules.** There is half: `lib/leads/agent-mapping.ts` translates the 7 stages of
+agent for the tenant pipeline steps, with screen at `settings/tenant/pipelines`. But **6 of 36
+mapped steps**, and the Commercial/Support funnels have **zero** — in these, the agent does not know where
+move.
 
 ---
 
-## 2. Decisões fechadas
+## 2. Closed decisions
 
-| # | decisão | consequência |
+| # | decision | consequence |
 |---|---|---|
-| **a** | **O lead nasce sempre**, na etapa de entrada | funil enche de curioso — e é o certo: o invariante 4 diz que nada fica fora do radar. Quem não avança morre na primeira etapa, **visivelmente** |
-| **b** | **Funil de entrada é CONFIGURÁVEL**, nunca fixo | vale para o produto, não para uma org. Ver §3 |
-| **c** | **O sistema cria; o agente cria e move** | a criação de entrada é determinística (não depende de modelo); o agente pode abrir oportunidade nova e mover, **dentro do escopo marcado** |
+| **a** | **The lead is always born**, at the entry stage | pipeline is full of curiosity — and it’s true: invariant 4 says that nothing stays off the radar. Anyone who doesn't advance dies in the first stage, **visibly** |
+| **b** | **Input pipeline is CONFIGURABLE**, never fixed | It applies to the product, not to an org. See §3 |
+| **c** | **The system creates; the agent creates and moves** | input creation is deterministic (not model dependent); the agent can open a new opportunity and move, **within the marked scope** |
 
-### Sobre (b), que é a decisão estruturante
+### About (b), which is the structuring decision
 
-Nada de "o funil é o Pedidos". O produto é self-host, multi-tenant e o funil é do dono do negócio —
-uma clínica, uma imobiliária e um infoprodutor não têm o mesmo desenho.
+No “the pipeline is the Orders”. The product is self-host, multi-tenant and the pipeline belongs to the business owner —
+a clinic, a real estate agency and an info producer do not have the same design.
 
-**O funil de entrada reusa `crm_pipelines.is_default`**, que já existe, já tem tela e já tem regra de
-exclusividade (`lib/pipelines/pipeline-editing.ts`). Não se cria campo novo para o mesmo conceito
-(DIRC — *Duplicar?* não: já vive aqui).
+**The input pipeline reuses `crm_pipelines.is_default`**, which already exists, already has a screen and already has a
+exclusivity (`lib/pipelines/pipeline-editing.ts`). No new field is created for the same concept
+(DIRC — *Duplicate?* no: already lives here).
 
-**A etapa de entrada é a de menor `position`** entre as não-arquivadas. Não se cria flag
-`is_entry`: a ordem do funil **já** diz qual é a primeira, e um segundo lugar para a mesma verdade
-é onde a divergência nasce.
+**The input stage is the lowest `position`** among the non-archived ones. Flag is not created
+`is_entry`: the order of the pipeline **already** tells you which is the first, and a second place for the same truth
+This is where divergence is born.
 
 ---
 
-## 3. O elo que falta
+## 3. The missing link
 
 ```
 mensagem chega → contato (existe) → [LEAD]  ← a peça nova
@@ -80,143 +80,143 @@ mensagem chega → contato (existe) → [LEAD]  ← a peça nova
                               kanban · timeline · Operador · follow-up
 ```
 
-**Quando:** primeira mensagem **inbound** de um contato que não tem lead aberto.
-**Onde:** funil `is_default` da organização, etapa de menor `position`.
-**Quem:** o runtime, determinístico — não o modelo (mesma razão do checkpoint imposto na spec 16).
+**When:** first **inbound** message from a contact that does not have an open lead.
+**Where:** organization pipeline `is_default`, lowest stage `position`.
+**Who:** the runtime, deterministic — not the model (same reason as the checkpoint imposed in spec 16).
 
-**Não nasce lead** quando: é grupo (`@g.us`), o contato está bloqueado/opt-out, ou já existe lead
-aberto para ele. Cada recusa é registrada — silêncio não distingue "não devia" de "falhou".
-
----
-
-## 4. O contato para de nascer anônimo
-
-1. **Telefone do `@lid`** quando o WAHA o fornecer em qualquer campo do payload; quando não,
-   `phone_number` fica nulo — mas o **`display_name` nunca exibe identificador técnico**.
-2. **O Operador ganha capacidade de salvar dado que o cliente disser** (email, nome real). É assim
-   que um CRM se preenche num negócio de verdade: alguém diz o email na conversa, e ele fica.
+**No lead is born** when: it is a group (`@g.us`), the contact is blocked/opt-out, or there is already a lead
+open to him. Each refusal is recorded — silence does not distinguish "shouldn't" from "failed."
 
 ---
 
-## 4b. O dado que o cliente diz na conversa — fila, não escrita direta
+## 4. The contact stops being born anonymous
 
-> Decidido pelo Rafael em 2026-08-06, depois de a medição mostrar que não havia política nenhuma.
+1. **`@lid`**'s telephone number when WAHA provides it in any field of the payload; when not,
+`phone_number` is null — but **`display_name` never displays technical identifier**.
+2. **The Operator gains the ability to save given what the customer says** (email, real name). It's like this
+that a CRM is fulfilled in a real business: someone says the email in the conversation, and it stays.
 
-**Por padrão, o Operador PROPÕE; um humano CONFIRMA.** A IA não sobrescreve os dados da ficha. O problema não é
-hipotético: `contactPatchSchema` aceita e-mail livre, o handler não lê o valor anterior antes de
-sobrescrever, e o audit grava só os NOMES dos campos alterados — um e-mail dito de brincadeira
-substituiria o correto e **o valor antigo não existiria em lugar nenhum**.
+---
 
-Note a assimetria que ficaria sem esta decisão: o `pushName` do WhatsApp é CONGELADO pelo
-`coalesce` do upsert, e o e-mail dito ao robô seria sobrescrevível à vontade.
+## 4b. The data that the customer says in the conversation — queue, not direct writing
 
-**Exceções opt-in do contrato atual:** a organização pode permitir preencher telefone vazio
-e, nesta contribuição, nome vazio em **Configurações → Distribuição de atendimento**. O nome
-exige seleção pela capacidade `crm_propose_contact_field`, mensagem inbound real do próprio
-contato, contexto e revisão do runtime, correspondência com o texto e CAS que preserva edição
-humana. As opções vêm desligadas; nome existente diferente, e-mail e nascimento continuam
-aguardando revisão. O percurso e seus limites estão em
+> Decided by Rafael on 2026-08-06, after the measurement showed that there was no policy.
+
+**By default, the PROPOSE Operator; a human CONFIRMS.** The AI does not overwrite the data in the form. The problem is not
+hypothetical: `contactPatchSchema` accepts free email, the handler does not read the previous value before
+overwrite, and the audit only records the NAMES of the changed fields — an email said as a joke
+would replace the correct one and **the old value would not exist anywhere**.
+
+Note the asymmetry that would be left without this decision: the `pushName` of WhatsApp is FROZEN by
+`coalesce` of the upsert, and the email said to the robot would be overwriteable at will.
+
+**Current contract opt-in exceptions:** Organization may allow fill in empty phone number
+and, in this contribution, empty name in **Settings → Service distribution**. The name
+requires selection by capacity `crm_propose_contact_field`, actual inbound message from own
+contact, context and runtime review, text matching and CAS that preserves editing
+human. The options are turned off; different existing name, email and birth continue
+awaiting review. The route and its limits are in
 [`Aviso de transferência humana e nome informado`](../features/atendimento-alerta-humano-nome-informado.md).
-A aplicação automática do nome registra auditoria, muda a ficha e deixa uma linha na timeline
-do contato (como o telefone aplicado); não grava consentimento. A seção abaixo descreve a confirmação humana, não transforma a
-autoaplicação em confirmação ou consentimento do titular.
+The automatic application of the name registers the audit, changes the record and leaves a line on the timeline
+of the contact (such as the applied telephone number); does not record consent. The section below describes human confirmation, does not transform the
+self-application in confirmation or consent of the holder.
 
-### Base legal — aplicada, não inventada
+### Legal basis — applied, not invented
 
-A regra **L-05** já existe no catálogo e já define o vocabulário: categorias `marketing` /
-`transactional` / `profiling`, campo `contacts.consent.<categoria>.granted_at`. E a exceção dela diz
-que comunicação **`transactional` originada pelo próprio cliente** é dispensada de verificação.
+The rule **L-05** already exists in the catalog and already defines the vocabulary: categories `marketing` /
+`transactional` / `profiling`, field `contacts.consent.<categoria>.granted_at`. And her exception says
+that communication **`transactional` originated by the client itself** is exempt from verification.
 
-Um dado que a pessoa digita espontaneamente num atendimento **que ela iniciou** é exatamente esse
-caso. Logo: escopo `transactional`, `granted_at` = o instante da confirmação humana, `source` =
-quem confirmou e de onde veio.
+A piece of data that a person enters spontaneously during a service **that they initiated** is exactly this
+case. Therefore: scope `transactional`, `granted_at` = the instant of human confirmation, `source` =
+who confirmed it and where it came from.
 
-**Nada disso é formato novo.** `lib/lgpd/export-collector.ts:197-215` já LÊ
-`{escopo: {granted, granted_at, source}}` de `contacts.consent` — o leitor existe há tempo e o
-escritor nunca foi escrito. Preencher o que já é lido é o oposto de criar um segundo lugar para a
-mesma verdade.
+**None of this is a new format.** `lib/lgpd/export-collector.ts:197-215` already READ
+`{escopo: {granted, granted_at, source}}` from `contacts.consent` — the reader has existed for a long time and the
+writer has never been written. Filling in what is already read is the opposite of creating a second place for
+same truth.
 
-### O que a confirmação fecha, de graça
+### What confirmation closes, for free
 
-| exigência | como a fila resolve |
+| requirement | how the queue solves |
 |---|---|
-| **L-06** — audit com `from/to` em mutação de `contacts.email` (exceção: "Nenhuma") | a proposta guarda o valor anterior; a confirmação tem os dois lados |
-| **L-04** — anonimização é irreversível | proposta pendente sobre contato anonimizado é descartada, não aplicada |
-| invariante 3 (log visível) | a pendência aparece na Central, não só no banco |
-| invariante 7 (todo laço se fecha) | rejeitar é sinal: o que o humano recusa diz onde a IA erra |
+| **L-06** — audit with `from/to` mutated from `contacts.email` (exception: "None") | the proposal keeps the previous value; confirmation has both sides |
+| **L-04** — anonymization is irreversible | pending proposal on anonymized contact is discarded, not applied |
+| invariant 3 (visible log) | the pending issue appears at the Central, not just at the database |
+| invariant 7 (every loop closes) | rejecting is a sign: what the human refuses tells us where the AI goes wrong |
 
 ---
 
-## 5. Escopo e regras do agente
+## 5. Agent scope and rules
 
-**Escopo:** o agente opera só nos funis marcados. Sem marcação, **nenhum** — falha fechada: um
-agente novo não sai movendo card de ninguém.
+**Scope:** the agent only operates on the marked funnels. No flag, **none** — failed closed: one
+New agent doesn't move anyone's card.
 
-**Regras:** a área de CRM na configuração do agente é a ideia do Rafael, com uma correção de rumo
-declarada: **não é campo de prosa para "treinar"**. Prosa vira o defeito da spec 16 — instrução que
-o modelo esquece, ou repete ao cliente. É uma **tabela de tradução**: para cada etapa do funil, o
-que precisa ser verdade para o agente mover para lá. É o `agent_stage_hint` que já existe, com
-superfície boa e cobrança de completude.
+**Rules:** the CRM area in the agent configuration is Rafael's idea, with a course correction
+declarada: **is not a prose field for "training"**. Prose becomes the defect of spec 16 — instruction that
+the model forgets, or repeats to the client. It's a **translation table**: for each stage of the pipeline, the
+which needs to be true for the agent to move there. It is the `agent_stage_hint` that already exists, with
+good surface and completeness charge.
 
 ---
 
 ## 6. Living System Checklist
 
-| # | pergunta | resposta |
+| # | question | reply |
 |---|---|---|
-| 1 | quem me alimenta? | ingest do WAHA (`lib/waha/`), na primeira inbound |
-| 2 | quem eu alimento? | kanban, timeline do lead, Operador (spec 16), motor de follow-up, Radar de Risco |
-| 3 | que registro emito? | `crm_lead_activities` (nascimento e cada movimentação, com evidência) |
-| 4 | onde apareço na tela? | card no kanban + linha na timeline do contato |
-| 5 | por qual porta? | `/app/kanban` (já registrada) |
-| 6 | anti-morte? | o lead entra no funil ⇒ passa a ser visto pelo Radar e pelo follow-up. **É o anti-morte que hoje não existe: conversa fora do funil não é cobrada por ninguém** |
-| 7 | onde se configura? | funil de entrada (`is_default`, tela de funis) · escopo do agente (aba do Operador) · tradução de etapas (`settings/tenant/pipelines`) |
-| 8 | continuidade IA↔humano? | o lead carrega o contato ⇒ o handoff entrega histórico **e** posição no funil |
-| 9 | laço de retorno? | movimentação do agente que o humano **desfaz** vira sinal — sem isso ele erra igual amanhã (invariante 7) |
-| 10 | mapa atualizado? | `docs/architecture/` ganha a aresta conversa→lead |
+| 1 | who feeds me? | ingest from WAHA (`lib/waha/`), in the first inbound |
+| 2 | Who do I feed? | kanban, lead timeline, Operator (spec 16), follow-up engine, Risk Radar |
+| 3 | What registration do I issue? | `crm_lead_activities` (birth and each movement, with evidence) |
+| 4 | Where do I appear on screen? | card in kanban + line in the contact's timeline |
+| 5 | which door? | `/app/kanban` (already registered) |
+| 6 | anti-death? | the lead enters the pipeline ⇒ starts to be seen by Radar and follow-up. **It's the anti-death that doesn't exist today: conversations outside the pipeline are not charged for by anyone** |
+| 7 | where is it configured? | input pipeline (`is_default`, funnels screen) · agent scope (Operator tab) · step translation (`settings/tenant/pipelines`) |
+| 8 | AI↔human continuity? | the lead carries the contact ⇒ the handoff delivers history **and** position in the pipeline |
+| 9 | loopback? | movement of the agent that the human **undoes** becomes a signal — without it, he makes the same mistake tomorrow (invariant 7) |
+| 10 | updated map? | `docs/architecture/` wins the edge conversation→lead |
 
 ---
 
-## 7. Ordem de construção
+## 7. Construction order
 
-| # | passo | sinal de sucesso | estado |
+| # | step | success sign | status |
 |---|---|---|---|
-| 1 | **conversa vira lead** (elo que falta) | conversa nova ⇒ card no kanban ligado ao contato | ✅ provado na tela |
-| 2 | **contato deixa de ser anônimo** | zero `display_name` com `@lid`; telefone quando o payload traz | ✅ provado na tela |
-| 3 | **escopo por pipeline** | agente sem marcação não move nada | ✅ código + tela; ⏳ prova de tela |
-| 4 | **tradução de etapas com superfície** | as 36 etapas mapeadas, ou a falta visível | ✅ a lacuna aparece onde custa |
-| 5 | **o laço** | desfazer movimentação do agente vira sinal | ✅ detectado, registrado e agregado |
+| 1 | **conversation becomes lead** (missing link) | new conversation ⇒ card in kanban linked to the contact | ✅ proven on screen |
+| 2 | **contact is no longer anonymous** | zero `display_name` with `@lid`; phone when the payload brings | ✅ proven on screen |
+| 3 | **scope per pipeline** | unmarked agent doesn't move anything | ✅ code + screen; ⏳ screen proof |
+| 4 | **translation of steps with surface** | the 36 mapped steps, or the visible lack | ✅ the gap appears where it costs |
+| 5 | **the bond** | undoing the agent's movement becomes a signal | ✅ detected, registered and aggregated |
 
-### O que cada passo virou, na prática
+### What each step turned into, in practice
 
-**1.** O lead nasce no funil `is_default`, na primeira etapa aberta, com o contato vinculado — e
-com atividade na timeline dizendo de onde veio. Achado no caminho: toda organização nasce com um
-funil de **e-commerce** (`Pedidos`, com *Carrinho abandonado*), então numa clínica o lead nasce ali.
+**1.** The lead is born in the `is_default` pipeline, in the first open stage, with the linked contact — and
+with activity on the timeline saying where it came from. Found on the way: every organization is born with a
+**e-commerce** pipeline (`Pedidos`, with *Abandoned cart*), so in a clinic the lead is born there.
 
-**2.** O telefone **sempre chegou** em `_data.key.remoteJidAlt` (76 de 76 payloads `@lid`) e nunca
-foi lido. Gravá-lo exigiu `contacts.wa_lid`, porque preencher `phone_number` mudava a identidade
-gerada e duplicava o contato. E o canal de envio NÃO muda: conversa que veio por `@lid` continua
-saindo por `@lid`.
+**2.** The phone **always arrived** at `_data.key.remoteJidAlt` (76 of 76 payloads `@lid`) and never
+was read. Recording it required `contacts.wa_lid`, because filling in `phone_number` changed the identity
+generated and duplicated the contact. And the sending channel DOES NOT change: conversation that came from `@lid` continues
+leaving for `@lid`.
 
-**3.** `ai_agent_versions.pipeline_ids`, com backfill derivado do histórico real (sem ele, todo
-agente pararia de mexer em card no dia do deploy). O gate é uma função pura chamada onde se sabe
-que quem age é o agente — não nos handlers, que são compartilhados com pessoas e automações.
+**3.** `ai_agent_versions.pipeline_ids`, with backfill derived from actual history (without it, all
+agent would stop touching the card on the day of deployment). The gate is a pure function called where we know
+that the agent is the one who acts — not the handlers, which are shared with people and automations.
 
-**4.** A lacuna de tradução aparece **ao lado da marcação do funil**, no momento da decisão — e só
-para funil marcado, porque fora do escopo ela não custa nada.
+**4.** The translation gap appears **next to the pipeline marking**, at the time of decision — and only
+for marked pipeline, because outside the scope it costs nothing.
 
-**5.** Um humano mover um card que a IA moveu por último vira atividade própria, com a etapa que a
-IA escolheu — o dado que responde "onde ele mais erra".
+**5.** A human moving a card that the AI last moved becomes its own activity, with the step that the AI
+AI chose — the data that answers “where it makes the most mistakes”.
 
-**O passo 1 vem primeiro porque sem ele os outros não têm o que mover.**
+**Step 1 comes first because without it the others have nothing to move.**
 
 ---
 
-## 8. Não-objetivos
+## 8. Non-goals
 
-- **Não** criar campo `is_entry_pipeline`: `is_default` já é isso.
-- **Não** criar flag de primeira etapa: `position` já ordena.
-- **Não** dar ao agente um campo de prosa para "aprender o CRM" (§5).
-- **Não** deixar o agente criar lead sem escopo marcado.
-- **Não** resolver identidade probabilística (juntar contatos que talvez sejam a mesma pessoa) —
-  fora do MVP, e a spec 02 já trata do determinístico.
+- **No** create field `is_entry_pipeline`: `is_default` that's it.
+- **No** create first stage flag: `position` already orders.
+- **Don't** give the agent a prose field to "learn CRM" (§5).
+- **Don't** let the agent create a lead without a scope marked.
+- **No** resolve probabilistic identity (join contacts that may be the same person) —
+outside of MVP, and spec 02 already deals with deterministic.

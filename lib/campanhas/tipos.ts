@@ -1,7 +1,4 @@
-/**
- * O vocabulário do módulo de Campanhas — os dois conjuntos de estado e os
- * motivos de exclusão, num lugar só.
- */
+
 
 export const STATUS_DA_CAMPANHA = [
   "draft",
@@ -17,18 +14,12 @@ export const STATUS_DA_CAMPANHA = [
 
 export type StatusDaCampanha = (typeof STATUS_DA_CAMPANHA)[number];
 
-/**
- * O que a campanha manda (migrations 0710 e 9334). `text` = corpo livre em
- * `message_body`, para número por QR;
- */
+
 export const MODOS_DA_MENSAGEM = ["text", "template", "email"] as const;
 
 export type ModoDaMensagem = (typeof MODOS_DA_MENSAGEM)[number];
 
-/**
- * Em que velocidade a campanha sai (migration 0711). `gradual` = uma mensagem
- * por número a cada rodada do cron (uma por minuto) — a proteção do número por …
- */
+
 export const VELOCIDADES_DA_CAMPANHA = ["gradual", "rapida", "transmissao"] as const;
 
 export type VelocidadeDaCampanha = (typeof VELOCIDADES_DA_CAMPANHA)[number];
@@ -49,13 +40,13 @@ export const STATUS_DO_DESTINATARIO = [
   "skipped",
   "cancelled",
   "opted_out",
-  /** Spec 21: saída própria de quem vira pessoal — nunca `opted_out` (D7). */
+
   "personal",
 ] as const;
 
 export type StatusDoDestinatario = (typeof STATUS_DO_DESTINATARIO)[number];
 
-/** Estados dos quais o despacho não tira mais ninguém. */
+
 export const TERMINAIS_DE_DESPACHO: ReadonlySet<StatusDoDestinatario> = new Set([
   "sent",
   "delivered",
@@ -68,7 +59,7 @@ export const TERMINAIS_DE_DESPACHO: ReadonlySet<StatusDoDestinatario> = new Set(
   "personal",
 ]);
 
-/** Por que alguém do recorte não vai receber. */
+
 export const MOTIVOS_DE_EXCLUSAO = [
   "sem_telefone",
   "telefone_invalido",
@@ -80,16 +71,16 @@ export const MOTIVOS_DE_EXCLUSAO = [
   "variavel_ausente",
   "ja_em_campanha",
   "suprimido",
-  /** Spec 21: o contato virou pessoal e saiu da campanha com a saída própria. */
+
   "contato_pessoal",
-  /** Campanha de e-mail (#3441): o recorte é o mesmo, o ENDEREÇO muda. */
+
   "sem_email",
   "email_invalido",
 ] as const;
 
 export type MotivoDeExclusao = (typeof MOTIVOS_DE_EXCLUSAO)[number];
 
-/** O que o operador lê na tela. Espanhol entra pelo `traduzir()` da borda. */
+
 export const TEXTO_DA_EXCLUSAO: Record<MotivoDeExclusao, string> = {
   sem_telefone: "No phone on file",
   telefone_invalido: "Phone not in a valid format for sending",
@@ -97,8 +88,8 @@ export const TEXTO_DA_EXCLUSAO: Record<MotivoDeExclusao, string> = {
   anonimizado: "Anonymized contact (LGPD)",
   recusou_marketing: "Declined to receive business contact",
   excluido_manualmente: "Manually excluded from this campaign",
-  // "Endereço", e não "telefone": a unicidade é do canal, e na campanha de
-  // e-mail o que se repete é o e-mail (#3441).
+
+
   duplicado: "Same address as another contact in the list",
   variavel_ausente: "Missing a piece of data the message uses",
   ja_em_campanha: "Already in another campaign that hasn't finished yet",

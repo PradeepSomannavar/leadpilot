@@ -7,34 +7,34 @@ vi.mock("ai", () => ({
   embedMany: (args: unknown) => embedManySpy(args),
 }));
 
-let chaveMock: () => unknown;
+let mockKey: () => unknown;
 vi.mock("@/lib/ai/embeddings/chave", async () => {
   const real =
     await vi.importActual<typeof import("@/lib/ai/embeddings/chave")>("@/lib/ai/embeddings/chave");
   return {
     ...real,
-    resolverChaveDeEmbedding: async () => chaveMock(),
+    resolverChaveDeEmbedding: async () => mockKey(),
   };
 });
 
 import { embedText, embedTexts, SemChaveDeEmbeddingError } from "@/lib/ai/embed";
 
-const vetor = (semente: number) => Array.from({ length: 1536 }, (_, i) => (i + semente) / 1536);
+const vector = (seed: number) => Array.from({ length: 1536 }, (_, i) => (i + seed) / 1536);
 
 beforeEach(() => {
   embedSpy.mockReset();
   embedManySpy.mockReset();
   embedManySpy.mockImplementation((args: { values: string[] }) => ({
-    embeddings: args.values.map((_, i) => vetor(i)),
+    embeddings: args.values.map((_, i) => vector(i)),
     usage: { tokens: 7 * args.values.length },
   }));
   embedSpy.mockResolvedValue({
-    // 1536 dimensões: `embedText` assere a dimensão a cada chamada, porque
-    // divergir de modelo quebra o recall em SILÊNCIO.
+
+
     embedding: Array.from({ length: 1536 }, (_, i) => i / 1536),
     usage: { tokens: 7 },
   });
-  chaveMock = () => ({
+  mockKey = () => ({
     apiKey: "sk-da-organizacao",
     baseUrl: null,
     provedor: "openai",
@@ -48,22 +48,22 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("embedText", () => {
-  it("SEM gateway, usa o provider OpenAI explícito — nunca a string com barra", async () => {
+  it("WITHOUT gateway, uses explicit OpenAI provider, never a slash string", async () => {
     await embedText("oi", { organizationId: "org-1" });
 
     const arg = embedSpy.mock.calls[0]?.[0] as { model: unknown; headers?: unknown };
-    // String aqui = o gateway resolve = plano anônimo = teto. É o defeito.
+
     expect(
       typeof arg.model,
       "modelo chegou como string: o gateway vai resolver e cair no plano anônimo",
     ).not.toBe("string");
     expect(arg.model).toBeTypeOf("object");
-    // Sem gateway não há tenant para observar: headers não fazem sentido.
+
     expect(arg.headers).toBeUndefined();
   });
 
-  it("COM gateway, mantém a string (é ele quem roteia) e anexa os headers do tenant", async () => {
-    chaveMock = () => ({
+  it("WITH gateway, keeps the routing string and adds tenant headers", async () => {
+    mockKey = () => ({
       apiKey: null,
       baseUrl: null,
       provedor: "gateway",
@@ -80,19 +80,19 @@ describe("embedText", () => {
     expect(arg.headers?.["X-AI-Gateway-Tenant-Id"]).toBe("org-1");
   });
 
-  it("devolve a contagem de tokens que o SDK reporta", async () => {
+  it("returns the SDK-reported token count", async () => {
     const r = await embedText("oi", { organizationId: "org-1" });
     expect(r.embedding).toHaveLength(1536);
     expect(r.promptTokens).toBe(7);
   });
 
-  it("OpenRouter recebe o id completo do modelo fixo de embedding", async () => {
+  it("OpenRouter receives the full fixed embedding model id", async () => {
     const fetchSpy = vi.fn(async () => new Response(JSON.stringify({
       data: [{ object: "embedding", index: 0, embedding: Array(1536).fill(0) }],
       usage: { prompt_tokens: 1, total_tokens: 1 },
     }), { status: 200, headers: { "content-type": "application/json" } }));
     vi.stubGlobal("fetch", fetchSpy);
-    chaveMock = () => ({
+    mockKey = () => ({
       apiKey: "chave-ficticia-openrouter",
       baseUrl: "https://openrouter.ai/api/v1",
       provedor: "openrouter",
@@ -118,13 +118,13 @@ describe("embedText", () => {
     expect(request.headers).toMatchObject({ authorization: "Bearer chave-ficticia-openrouter" });
   });
 
-  it("Google: provider explícito, 1536 dimensões pedidas ao provedor e o par documento×pergunta", async () => {
+  it("Google: explicit provider, requested 1536 dimensions and document/question pair", async () => {
     const fetchSpy = vi.fn(async () => new Response(JSON.stringify({
-      // Um valor só = `:embedContent`, cuja resposta é `{ embedding: { values } }`.
+
       embedding: { values: Array(1536).fill(0) },
     }), { status: 200, headers: { "content-type": "application/json" } }));
     vi.stubGlobal("fetch", fetchSpy);
-    chaveMock = () => ({
+    mockKey = () => ({
       apiKey: "chave-ficticia-google",
       baseUrl: null,
       provedor: "google",
@@ -138,21 +138,21 @@ describe("embedText", () => {
     await embedText("oi", { organizationId: "org-1" });
 
     expect(r.model).toBe("google/gemini-embedding-001");
-    const [consulta, indexacao] = embedSpy.mock.calls.map((c) => c[0]) as Array<{
+    const [query, indexing] = embedSpy.mock.calls.map((c) => c[0]) as Array<{
       model: {
         modelId: string;
         doEmbed: (args: { values: string[]; providerOptions?: unknown }) => Promise<unknown>;
       };
       providerOptions?: { google?: Record<string, unknown> };
     }>;
-    expect(consulta!.providerOptions?.google).toEqual({
+    expect(query!.providerOptions?.google).toEqual({
       outputDimensionality: 1536,
       taskType: "RETRIEVAL_QUERY",
     });
-    expect(indexacao!.providerOptions?.google?.taskType).toBe("RETRIEVAL_DOCUMENT");
-    expect(consulta!.model.modelId).toBe("gemini-embedding-001");
+    expect(indexing!.providerOptions?.google?.taskType).toBe("RETRIEVAL_DOCUMENT");
+    expect(query!.model.modelId).toBe("gemini-embedding-001");
 
-    await consulta!.model.doEmbed({ values: ["oi"], providerOptions: consulta!.providerOptions });
+    await query!.model.doEmbed({ values: ["oi"], providerOptions: query!.providerOptions });
     const [url, request] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain("generativelanguage.googleapis.com");
     expect(url).toContain("gemini-embedding-001");
@@ -160,26 +160,26 @@ describe("embedText", () => {
     expect(request.headers).toMatchObject({ "x-goog-api-key": "chave-ficticia-google" });
   });
 
-  it("OpenAI não recebe opção do Google", async () => {
+  it("OpenAI does not receive Google options", async () => {
     await embedText("oi", { organizationId: "org-1", ponto: "embedding_consultar" });
     const arg = embedSpy.mock.calls[0]?.[0] as { providerOptions?: unknown };
     expect(arg.providerOptions).toBeUndefined();
   });
 
-  it("organização SEM chave nenhuma vira erro tipado, não uma falha genérica", async () => {
-    chaveMock = () => null;
+  it("an organization WITHOUT any key gets a typed error, not a generic failure", async () => {
+    mockKey = () => null;
 
     await expect(embedText("oi", { organizationId: "org-1" })).rejects.toBeInstanceOf(
       SemChaveDeEmbeddingError,
     );
-    // E não chega a chamar o SDK: falhar depois de gastar a chamada seria pior.
+
     expect(embedSpy).not.toHaveBeenCalled();
   });
 
-  it("chave já resolvida NÃO é re-resolvida — indexar 200 trechos decifra a credencial uma vez", async () => {
-    let resolucoes = 0;
-    chaveMock = () => {
-      resolucoes++;
+  it("an already resolved key is NOT resolved again: indexing 200 chunks decrypts once", async () => {
+    let resolutions = 0;
+    mockKey = () => {
+      resolutions++;
       return {
         apiKey: "sk-x",
         baseUrl: null,
@@ -190,7 +190,7 @@ describe("embedText", () => {
       };
     };
 
-    const chave = {
+    const key = {
       apiKey: "sk-x",
       baseUrl: null,
       provedor: "openai" as const,
@@ -199,14 +199,14 @@ describe("embedText", () => {
       rotulo: "x",
       avisos: [],
     };
-    await embedText("a", { organizationId: "org-1", chave });
-    await embedText("b", { organizationId: "org-1", chave });
+    await embedText("a", { organizationId: "org-1", chave: key });
+    await embedText("b", { organizationId: "org-1", chave: key });
 
-    expect(resolucoes, "a chave passada por parâmetro foi ignorada e re-resolvida").toBe(0);
+    expect(resolutions, "a chave passada por parâmetro foi ignorada e re-resolvida").toBe(0);
     expect(embedSpy).toHaveBeenCalledTimes(2);
   });
 
-  it("dimensão diferente do contrato é ERRO — recall quebrado em silêncio é pior", async () => {
+  it("a dimension-contract mismatch is an ERROR: silent broken recall is worse", async () => {
     embedSpy.mockResolvedValue({ embedding: [0.1, 0.2], usage: { tokens: 1 } });
 
     await expect(embedText("oi", { organizationId: "org-1" })).rejects.toThrow(/1536/);
@@ -214,7 +214,7 @@ describe("embedText", () => {
 });
 
 describe("embedTexts", () => {
-  it("manda a lista inteira numa chamada e devolve um vetor por texto, na ordem", async () => {
+  it("sends the whole list in one call and returns one vector per text in order", async () => {
     const r = await embedTexts(["a", "b", "c"], { organizationId: "org-1" });
 
     expect(embedManySpy).toHaveBeenCalledTimes(1);
@@ -225,7 +225,7 @@ describe("embedTexts", () => {
     expect(r.promptTokens).toBe(21);
   });
 
-  it("lista vazia não chama o provedor, mas confere a chave e devolve o modelo", async () => {
+  it("an empty list skips the provider but checks the key and returns the model", async () => {
     const r = await embedTexts([], { organizationId: "org-1" });
 
     expect(embedManySpy).not.toHaveBeenCalled();
@@ -236,32 +236,32 @@ describe("embedTexts", () => {
     });
   });
 
-  it("lista vazia com organização SEM chave ainda recusa", async () => {
-    chaveMock = () => null;
+  it("an empty list with an organization WITHOUT a key still refuses", async () => {
+    mockKey = () => null;
 
     await expect(embedTexts([], { organizationId: "org-1" })).rejects.toBeInstanceOf(
       SemChaveDeEmbeddingError,
     );
   });
 
-  it("menos vetores que textos é ERRO — a ordem deixaria de casar", async () => {
-    embedManySpy.mockResolvedValue({ embeddings: [vetor(0)], usage: { tokens: 1 } });
+  it("fewer vectors than texts is an ERROR: order would mismatch", async () => {
+    embedManySpy.mockResolvedValue({ embeddings: [vector(0)], usage: { tokens: 1 } });
 
     await expect(embedTexts(["a", "b"], { organizationId: "org-1" })).rejects.toThrow(
       /1 vectors for 2 texts/,
     );
   });
 
-  it("dimensão diferente do contrato é ERRO, em qualquer posição do lote", async () => {
+  it("a dimension-contract mismatch is an ERROR anywhere in the batch", async () => {
     embedManySpy.mockResolvedValue({
-      embeddings: [vetor(0), [0.1, 0.2]],
+      embeddings: [vector(0), [0.1, 0.2]],
       usage: { tokens: 2 },
     });
 
     await expect(embedTexts(["a", "b"], { organizationId: "org-1" })).rejects.toThrow(/1536/);
   });
 
-  it("a mesma régua de provedor do caminho de um texto: nunca a string com barra", async () => {
+  it("same provider rule as single-text path: never the slash string", async () => {
     await embedTexts(["a"], { organizationId: "org-1" });
 
     const arg = embedManySpy.mock.calls[0]?.[0] as { model: unknown };

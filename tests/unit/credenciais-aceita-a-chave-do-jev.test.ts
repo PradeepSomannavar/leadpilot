@@ -25,11 +25,11 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-function postar(corpo: unknown) {
+function postar(body: unknown) {
   return POST(
     new NextRequest("http://localhost/api/v1/ai/credentials", {
       method: "POST",
-      body: JSON.stringify(corpo),
+      body: JSON.stringify(body),
     }),
   );
 }
@@ -44,25 +44,25 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/ai/credentials", () => {
-  it("aceita provider=typesafe e guarda pelo miolo de sempre (cifra, audita, valida)", async () => {
-    const res = await postar({ provider: "typesafe", label: "Jev", api_key: "apikey_de_teste_123456" });
-    expect(res.status).toBe(201);
+  it("accepts provider=typesafe and keeps it as usual (encrypt, audit, validate)", async () => {
+    const response = await postar({ provider: "typesafe", label: "Jev", api_key: "apikey_de_teste_123456" });
+    expect(response.status).toBe(201);
     expect(guardarCredencial).toHaveBeenCalledWith(
       expect.objectContaining({ provider: "typesafe", orgId: ORG, apiKey: "apikey_de_teste_123456" }),
     );
   });
 
-  it("a assinatura do ChatGPT colada responde 422 apontando o login, não 500", async () => {
+  it("the ChatGPT signature pasted responds 422 pointing to the login, not 500", async () => {
     vi.mocked(guardarCredencial).mockResolvedValueOnce({ ok: false, motivo: "assinatura_so_pelo_login" });
-    const res = await postar({ provider: "openai-assinatura", label: "X", api_key: "texto-colado-123" });
-    expect(res.status).toBe(422);
-    const corpo = (await res.json()) as { error: { message: string } };
-    expect(corpo.error.message).toMatch(/it connects through the login button in AI › Credentials\./);
+    const response = await postar({ provider: "openai-assinatura", label: "X", api_key: "texto-colado-123" });
+    expect(response.status).toBe(422);
+    const body = (await response.json()) as { error: { message: string } };
+    expect(body.error.message).toMatch(/it connects through the login button in AI › Credentials\./);
   });
 
-  it("provedor que ninguém declarou segue recusado (a catraca não virou peneira)", async () => {
-    const res = await postar({ provider: "foobar", label: "X", api_key: "chave-qualquer-123" });
-    expect(res.status).toBe(422);
+  it("provider that no one declared remains refused (the turnstile did not become a sieve)", async () => {
+    const response = await postar({ provider: "foobar", label: "X", api_key: "chave-qualquer-123" });
+    expect(response.status).toBe(422);
     expect(guardarCredencial).not.toHaveBeenCalled();
   });
 });

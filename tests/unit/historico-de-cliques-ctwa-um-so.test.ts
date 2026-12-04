@@ -3,111 +3,111 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = join(__dirname, "../..");
-const RAIZ_E2E = join(RAIZ, "tests/e2e");
-const RAIZ_APP = join(RAIZ, "app");
+const ROOT = join(__dirname, "../..");
+const ROOT_AND_2_AND = join(ROOT, "tests/e2e");
+const ROOT_APP = join(ROOT, "app");
 const TESTID = "historico-de-cliques-ctwa";
-/** O componente que é a ÚNICA origem do testid na árvore do produto. */
-const COMPONENTE_DO_PAINEL = "app/app/settings/conversoes/_historicoCliques.tsx";
-const ESPERA = "esperarARevelacao(";
 
-/** Uma leitura do testid dentro de uma spec. */
+const COMPONENT_PANEL = "app/app/settings/conversoes/_historicoCliques.tsx";
+const WAIT = "esperarARevelacao(";
+
+
 export type Leitura = {
-  /** Linha (1-based) do `getByTestId(...)`. */
+
   linha: number;
-  /** `true` quando há uma espera da revelação entre o último clique e a leitura. */
+
   protegida: boolean;
 };
 
-export function leiturasDoTestid(fonte: string, testid = TESTID): Leitura[] {
-  const linhas = fonte.split("\n");
-  const leituras: Leitura[] = [];
-  let ultimoClique = -1;
+export function leiturasDoTestid(source: string, testid = TESTID): Leitura[] {
+  const rows = source.split("\n");
+  const readings: Leitura[] = [];
+  let lastClick = -1;
 
-  linhas.forEach((linha, indice) => {
-    if (/\.click\s*\(/.test(linha)) ultimoClique = indice;
-    const citaTestid =
-      linha.includes(`getByTestId("${testid}")`) || linha.includes(`getByTestId('${testid}')`);
-    if (!citaTestid) return;
+  rows.forEach((row, index) => {
+    if (/\.click\s*\(/.test(row)) lastClick = index;
+    const quoteTestid =
+      row.includes(`getByTestId("${testid}")`) || row.includes(`getByTestId('${testid}')`);
+    if (!quoteTestid) return;
 
-    const janela = linhas.slice(ultimoClique + 1, indice + 1).join("\n");
-    // Sem clique antes, não há navegação de cliente a revelar: a página já veio
-    // revelada pela carga (`goto`/`reload` da fixture).
-    leituras.push({ linha: indice + 1, protegida: ultimoClique === -1 || janela.includes(ESPERA) });
+    const window = rows.slice(lastClick + 1, index + 1).join("\n");
+
+
+    readings.push({ linha: index + 1, protegida: lastClick === -1 || window.includes(WAIT) });
   });
 
-  return leituras;
+  return readings;
 }
 
-function arquivos(diretorio: string, extensao: string): string[] {
-  return readdirSync(diretorio, { recursive: true, encoding: "utf8" })
-    .filter((arquivo) => arquivo.endsWith(extensao))
-    .map((arquivo) => join(diretorio, arquivo));
+function files(directory: string, extension: string): string[] {
+  return readdirSync(directory, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(extension))
+    .map((file) => join(directory, file));
 }
 
-describe("o histórico de cliques CTWA é um só, lido depois da revelação (#4618)", () => {
-  it("a sonda enxerga clique sem espera, clique com espera e leitura sem clique", () => {
-    const semEspera = [
+describe("CTWA click history is one, read after disclosure (#4618)", () => {
+  it("the probe sees click without waiting, click with waiting and reading without clicking", () => {
+    const withoutWait = [
       'import { expect, test } from "./helpers/test";',
       'await page.getByRole("link", { name: "Histórico de envios" }).click();',
       'const painel = page.getByTestId("historico-de-cliques-ctwa");',
     ].join("\n");
-    expect(leiturasDoTestid(semEspera)).toEqual([{ linha: 3, protegida: false }]);
+    expect(leiturasDoTestid(withoutWait)).toEqual([{ linha: 3, protegida: false }]);
 
-    const comEspera = [
+    const withWait = [
       'await page.getByRole("link", { name: "Histórico de envios" }).click();',
       "await esperarARevelacao(page);",
       'const painel = page.getByTestId("historico-de-cliques-ctwa");',
     ].join("\n");
-    expect(leiturasDoTestid(comEspera)).toEqual([{ linha: 3, protegida: true }]);
+    expect(leiturasDoTestid(withWait)).toEqual([{ linha: 3, protegida: true }]);
 
-    // Sem clique antes (a página já veio revelada pelo `goto` da fixture) não há
-    // corrida a proteger: a leitura conta como protegida.
-    const semClique = 'const painel = page.getByTestId("historico-de-cliques-ctwa");';
-    expect(leiturasDoTestid(semClique)).toEqual([{ linha: 1, protegida: true }]);
 
-    // A espera ANTES do clique não vale: a corrida nasce no clique.
-    const esperaAntesDoClique = [
+
+    const withoutClick = 'const painel = page.getByTestId("historico-de-cliques-ctwa");';
+    expect(leiturasDoTestid(withoutClick)).toEqual([{ linha: 1, protegida: true }]);
+
+
+    const waitBeforeDoClick = [
       "await esperarARevelacao(page);",
       'await page.getByRole("link", { name: "Histórico de envios" }).click();',
       'const painel = page.getByTestId("historico-de-cliques-ctwa");',
     ].join("\n");
-    expect(leiturasDoTestid(esperaAntesDoClique)).toEqual([{ linha: 3, protegida: false }]);
+    expect(leiturasDoTestid(waitBeforeDoClick)).toEqual([{ linha: 3, protegida: false }]);
   });
 
-  it("nenhuma spec lê o painel depois de um clique sem esperar a revelação", () => {
-    const specs = arquivos(RAIZ_E2E, ".spec.ts");
+  it("no spec reads the panel after a click without waiting for the reveal", () => {
+    const specs = files(ROOT_AND_2_AND, ".spec.ts");
     expect(specs.length).toBeGreaterThan(0);
 
-    const pendentes: string[] = [];
+    const pending: string[] = [];
     for (const spec of specs) {
-      const fonte = readFileSync(spec, "utf8");
-      if (!fonte.includes(TESTID)) continue;
-      for (const leitura of leiturasDoTestid(fonte)) {
-        if (leitura.protegida) continue;
-        pendentes.push(
-          `${spec.slice(RAIZ.length + 1)}:${leitura.linha} — lê \`${TESTID}\` depois de um clique sem ` +
-            `\`${ESPERA}page)\`: até o React esvaziar a caixa do streaming o bloco existe 2x e o modo estrito reprova`,
+      const source = readFileSync(spec, "utf8");
+      if (!source.includes(TESTID)) continue;
+      for (const reading of leiturasDoTestid(source)) {
+        if (reading.protegida) continue;
+        pending.push(
+          `${spec.slice(ROOT.length + 1)}:${reading.linha} — lê \`${TESTID}\` depois de um clique sem ` +
+            `\`${WAIT}page)\`: até o React esvaziar a caixa do streaming o bloco existe 2x e o modo estrito reprova`,
         );
       }
     }
 
     expect(
-      pendentes,
+      pending,
       "o clique que troca de aba é navegação de cliente, e a fixture só espera `goto`/`reload`/`goBack`/`goForward`: " +
         "espere a revelação antes de ler o testid",
     ).toEqual([]);
   });
 
-  it("o painel tem um componente só, montado uma vez na página", () => {
-    const comOTestid = arquivos(RAIZ_APP, ".tsx").filter((arquivo) =>
-      readFileSync(arquivo, "utf8").includes(`data-testid="${TESTID}"`),
+  it("the panel has a single component, mounted once on the page", () => {
+    const withTestid = files(ROOT_APP, ".tsx").filter((file) =>
+      readFileSync(file, "utf8").includes(`data-testid="${TESTID}"`),
     );
-    expect(comOTestid.map((arquivo) => arquivo.slice(RAIZ.length + 1))).toEqual([
-      COMPONENTE_DO_PAINEL,
+    expect(withTestid.map((file) => file.slice(ROOT.length + 1))).toEqual([
+      COMPONENT_PANEL,
     ]);
 
-    const pagina = readFileSync(join(RAIZ, "app/app/settings/conversoes/page.tsx"), "utf8");
-    expect(pagina.match(/<HistoricoDeCliques\b/g) ?? []).toHaveLength(1);
+    const page = readFileSync(join(ROOT, "app/app/settings/conversoes/page.tsx"), "utf8");
+    expect(page.match(/<HistoricoDeCliques\b/g) ?? []).toHaveLength(1);
   });
 });

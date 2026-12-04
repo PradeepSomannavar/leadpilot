@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { formatProductForRag, type NuvemshopProduct } from "./format-product";
 
-// O formato que a API de produtos da Nuvemshop devolve: nome e descrição por
-// idioma da loja, preço e SKU nas variantes.
-const daApi: NuvemshopProduct = {
+
+
+const fromApi: NuvemshopProduct = {
   id: "378140699",
   name: { pt: "Camiseta Básica Algodão" },
   description: { pt: "<p>Malha <strong>100%</strong> algodão.</p>" },
@@ -13,37 +13,37 @@ const daApi: NuvemshopProduct = {
   permalink: "https://loja.exemplo/produtos/camiseta",
 };
 
-describe("formatProductForRag — produto como a Nuvemshop manda", () => {
-  it("lê a descrição por idioma e tira o HTML", () => {
-    const texto = formatProductForRag(daApi);
-    expect(texto).toContain("Produto: Camiseta Básica Algodão");
-    expect(texto).toContain("Description: Malha 100% algodão.");
-    expect(texto).toContain("Price: R$ 59.90, SKU: DEMO-001");
-    expect(texto).toContain("Categorias: Camisetas");
+describe("formatProductForRag — product as Nuvemshop sends it", () => {
+  it("reads the localized description and strips HTML", () => {
+    const text = formatProductForRag(fromApi);
+    expect(text).toContain("Produto: Camiseta Básica Algodão");
+    expect(text).toContain("Description: Malha 100% algodão.");
+    expect(text).toContain("Price: R$ 59.90, SKU: DEMO-001");
+    expect(text).toContain("Categorias: Camisetas");
   });
 
-  it("produto sem descrição (o idioma vem vazio) não quebra a fonte inteira", () => {
-    const texto = formatProductForRag({ ...daApi, description: { pt: "" } });
-    expect(texto).toContain("Description: N/A");
+  it("a product without a description (empty language) does not break the whole source", () => {
+    const text = formatProductForRag({ ...fromApi, description: { pt: "" } });
+    expect(text).toContain("Description: N/A");
   });
 
-  it("descrição nula vira N/A", () => {
-    expect(formatProductForRag({ ...daApi, description: null })).toContain("Description: N/A");
+  it("null description becomes N/A", () => {
+    expect(formatProductForRag({ ...fromApi, description: null })).toContain("Description: N/A");
   });
 
-  it("loja só em espanhol usa o idioma que existe", () => {
-    const texto = formatProductForRag({
-      ...daApi,
+  it("a Spanish-only store uses the available language", () => {
+    const text = formatProductForRag({
+      ...fromApi,
       name: { es: "Camiseta Básica" },
       description: { es: "Algodón" },
     });
-    expect(texto).toContain("Produto: Camiseta Básica");
-    expect(texto).toContain("Description: Algodón");
+    expect(text).toContain("Produto: Camiseta Básica");
+    expect(text).toContain("Description: Algodón");
   });
 
-  it("texto puro continua aceito", () => {
-    const texto = formatProductForRag({ ...daApi, name: "Boné", description: "<b>Aba curva</b>" });
-    expect(texto).toContain("Produto: Boné");
-    expect(texto).toContain("Description: Aba curva");
+  it("plain text remains accepted", () => {
+    const text = formatProductForRag({ ...fromApi, name: "Boné", description: "<b>Aba curva</b>" });
+    expect(text).toContain("Produto: Boné");
+    expect(text).toContain("Description: Aba curva");
   });
 });

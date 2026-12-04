@@ -12,49 +12,49 @@ import { sintetizarVoz } from "@/lib/ai/voz/sintetizar";
 import { resolverCaminhoDeVoz, VozLedgerTerminalError } from "@/lib/agent-engine/edge/crm/send-voice";
 import type { LedgerStore, Row } from "@/lib/agent-engine/edge/crm/send-ledger";
 
-function storeEmMemoria(linhaInicial?: Partial<Row>): LedgerStore & { linha: () => Row | null } {
-  let linha: Row | null = linhaInicial
-    ? { id: "ledger-1", status: "requested", crm_message_id: null, media_storage_path: null, ...linhaInicial }
+function storeInMemory(rowInitial?: Partial<Row>): LedgerStore & { linha: () => Row | null } {
+  let row: Row | null = rowInitial
+    ? { id: "ledger-1", status: "requested", crm_message_id: null, media_storage_path: null, ...rowInitial }
     : null;
   return {
-    linha: () => linha,
+    linha: () => row,
     async create(i, hash) {
-      if (linha) throw { code: "23505" };
-      linha = { id: "ledger-1", status: "requested", crm_message_id: null, media_storage_path: null };
+      if (row) throw { code: "23505" };
+      row = { id: "ledger-1", status: "requested", crm_message_id: null, media_storage_path: null };
       void i;
       void hash;
-      return linha.id;
+      return row.id;
     },
     async find() {
-      return linha;
+      return row;
     },
-    async rotate(_i, _hash) {
-      linha = { id: "ledger-2", status: "requested", crm_message_id: null, media_storage_path: null };
-      return linha.id;
+    async rotate(iLocal, hashLocal) {
+      row = { id: "ledger-2", status: "requested", crm_message_id: null, media_storage_path: null };
+      return row.id;
     },
     async message() {
       return null;
     },
     async update() {},
-    async setMediaPath(_org, _key, path) {
-      if (!linha) throw new Error("linha inexistente");
-      linha = { ...linha, media_storage_path: linha.media_storage_path ?? path };
-      return linha.media_storage_path!;
+    async setMediaPath(org, key, path) {
+      if (!row) throw new Error("linha inexistente");
+      row = { ...row, media_storage_path: row.media_storage_path ?? path };
+      return row.media_storage_path!;
     },
   };
 }
 
-const identidade = { tenantId: "org1", leadId: "contact1", jobId: "job1", seq: 1 };
-const upload = vi.fn(async (_audio: Buffer, _mime: string) => "org1/conv1/voz-agente-job1-1.mp3");
+const identity = { tenantId: "org1", leadId: "contact1", jobId: "job1", seq: 1 };
+const upload = vi.fn(async (audio: Buffer, mime: string) => "org1/conv1/voz-agente-job1-1.mp3");
 
 describe("resolverCaminhoDeVoz", () => {
-  it("primeira vez: sintetiza, sobe e grava o path", async () => {
+  it("first time: synthesize, upload and record the path", async () => {
     upload.mockClear();
     vi.mocked(sintetizarVoz).mockClear();
-    const store = storeEmMemoria();
+    const store = storeInMemory();
     const r = await resolverCaminhoDeVoz({
       store,
-      identidade,
+      identidade: identity,
       textoFalado: "boa tarde, tudo certo com o pedido",
       voz: { apiKey: "sk", voiceId: "v1" },
       upload,
@@ -66,13 +66,13 @@ describe("resolverCaminhoDeVoz", () => {
     expect(store.linha()?.media_storage_path).toBe("org1/conv1/voz-agente-job1-1.mp3");
   });
 
-  it("retry com a MESMA linha requested e path já gravado: reusa, não sintetiza de novo", async () => {
+  it("retry with the SAME requested line and path already recorded: reuse, do not synthesize again", async () => {
     upload.mockClear();
     vi.mocked(sintetizarVoz).mockClear();
-    const store = storeEmMemoria({ status: "requested", media_storage_path: "ja-existe.mp3" });
+    const store = storeInMemory({ status: "requested", media_storage_path: "ja-existe.mp3" });
     const r = await resolverCaminhoDeVoz({
       store,
-      identidade,
+      identidade: identity,
       textoFalado: "boa tarde, tudo certo com o pedido",
       voz: { apiKey: "sk", voiceId: "v1" },
       upload,
@@ -83,12 +83,12 @@ describe("resolverCaminhoDeVoz", () => {
     expect(upload).not.toHaveBeenCalled();
   });
 
-  it("retry de uma nota de voz em opus (.ogg): reusa com a etiqueta do opus, não audio/mpeg", async () => {
+  it("retry of a voice note in opus (.ogg): reuse with the opus tag, not audio/mpeg", async () => {
     vi.mocked(sintetizarVoz).mockClear();
-    const store = storeEmMemoria({ status: "requested", media_storage_path: "org1/conv1/voz-agente-job1-1.ogg" });
+    const store = storeInMemory({ status: "requested", media_storage_path: "org1/conv1/voz-agente-job1-1.ogg" });
     const r = await resolverCaminhoDeVoz({
       store,
-      identidade,
+      identidade: identity,
       textoFalado: "boa tarde, tudo certo com o pedido",
       voz: { apiKey: "sk", voiceId: "v1", formato: "ogg_opus" },
       upload,
@@ -98,11 +98,11 @@ describe("resolverCaminhoDeVoz", () => {
     expect(sintetizarVoz).not.toHaveBeenCalled();
   });
 
-  it("o retry de um mp3 continua audio/mpeg", async () => {
-    const store = storeEmMemoria({ status: "requested", media_storage_path: "ja-existe.mp3" });
+  it("retrying an mp3 remains audio/mpeg", async () => {
+    const store = storeInMemory({ status: "requested", media_storage_path: "ja-existe.mp3" });
     const r = await resolverCaminhoDeVoz({
       store,
-      identidade,
+      identidade: identity,
       textoFalado: "boa tarde, tudo certo com o pedido",
       voz: { apiKey: "sk", voiceId: "v1" },
       upload,
@@ -110,13 +110,13 @@ describe("resolverCaminhoDeVoz", () => {
     expect(r.mimeType).toBe("audio/mpeg");
   });
 
-  it("retry com a linha requested mas SEM path (crash entre sintetizar e gravar): sintetiza agora", async () => {
+  it("retry with the requested line but WITHOUT path (crash between synthesize and record): synthesize now", async () => {
     upload.mockClear();
     vi.mocked(sintetizarVoz).mockClear();
-    const store = storeEmMemoria({ status: "requested", media_storage_path: null });
+    const store = storeInMemory({ status: "requested", media_storage_path: null });
     const r = await resolverCaminhoDeVoz({
       store,
-      identidade,
+      identidade: identity,
       textoFalado: "boa tarde",
       voz: { apiKey: "sk", voiceId: "v1" },
       upload,
@@ -125,28 +125,28 @@ describe("resolverCaminhoDeVoz", () => {
     expect(sintetizarVoz).toHaveBeenCalledTimes(1);
   });
 
-  it("linha FAILED (tentativa lógica anterior falhou): rotaciona e sintetiza de novo, nunca reusa o path antigo", async () => {
+  it("FAILED line (previous logical attempt failed): rotates and synthesizes again, never reuses the old path", async () => {
     upload.mockClear();
     vi.mocked(sintetizarVoz).mockClear();
-    const store = storeEmMemoria({ status: "failed", media_storage_path: "audio-da-tentativa-anterior.mp3" });
+    const store = storeInMemory({ status: "failed", media_storage_path: "audio-da-tentativa-anterior.mp3" });
     const r = await resolverCaminhoDeVoz({
       store,
-      identidade,
+      identidade: identity,
       textoFalado: "texto revisado desta vez",
       voz: { apiKey: "sk", voiceId: "v1" },
       upload,
     });
     expect(r.sintetizouAgora).toBe(true);
     expect(r.mediaStoragePath).not.toBe("audio-da-tentativa-anterior.mp3");
-    expect(store.linha()?.id).toBe("ledger-2"); // rotacionou — identidade nova
+    expect(store.linha()?.id).toBe("ledger-2");
   });
 
-  it("linha ACCEPTED (já enviada): recusa sintetizar — VozLedgerTerminalError", async () => {
-    const store = storeEmMemoria({ status: "accepted", crm_message_id: "msg1" });
+  it("ACCEPTED line (already sent): refuses to synthesize — VoiceLedgerTerminalError", async () => {
+    const store = storeInMemory({ status: "accepted", crm_message_id: "msg1" });
     await expect(
       resolverCaminhoDeVoz({
         store,
-        identidade,
+        identidade: identity,
         textoFalado: "x",
         voz: { apiKey: "sk", voiceId: "v1" },
         upload,
@@ -154,12 +154,12 @@ describe("resolverCaminhoDeVoz", () => {
     ).rejects.toThrow(VozLedgerTerminalError);
   });
 
-  it("linha VETOED (opt-out): recusa sintetizar", async () => {
-    const store = storeEmMemoria({ status: "vetoed" });
+  it("VETOED line (opt-out): refuses to synthesize", async () => {
+    const store = storeInMemory({ status: "vetoed" });
     await expect(
       resolverCaminhoDeVoz({
         store,
-        identidade,
+        identidade: identity,
         textoFalado: "x",
         voz: { apiKey: "sk", voiceId: "v1" },
         upload,

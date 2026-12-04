@@ -1,4 +1,3 @@
-/** Helpers puros da renderização de mídia no inbox (Onda 1). */
 import { extFromMime } from "@/lib/messaging/media/types";
 import { nomeOriginalDaMensagem } from "@/lib/messaging/media/nome-de-arquivo";
 
@@ -6,15 +5,10 @@ export function mediaSrc(messageId: string): string {
   return `/api/v1/messages/${messageId}/media`;
 }
 
-/** Link do DOWNLOAD: a mesma rota, com `?baixar=1` (#2613). */
 export function mediaDownloadSrc(messageId: string): string {
   return `${mediaSrc(messageId)}?baixar=1`;
 }
 
-/**
- * Nome ORIGINAL do documento quando a ingestão o persistiu em
- * `metadata.media_filename` (#2613).
- */
 export function nomeOriginalDoDocumento(metadata: unknown): string | null {
   return nomeOriginalDaMensagem(metadata);
 }
@@ -28,27 +22,22 @@ export function formatBytes(bytes: number | null | undefined): string {
   return `${mb.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
 }
 
-/** A extensão do documento (`PDF`, `XLSX`), ou `null` quando não há como dizer. */
 export function extensaoDoDocumento(
   mime: string | null,
   storagePath: string | null,
 ): string | null {
   const ext = storagePath?.split(".").pop()?.toLowerCase();
   if (ext && ext !== "bin") return ext.toUpperCase();
-  const peloMime = extFromMime(mime ?? "");
-  return peloMime === "bin" ? null : peloMime.toUpperCase();
+  const byMime = extFromMime(mime ?? "");
+  return byMime === "bin" ? null : byMime.toUpperCase();
 }
 
-/**
- * Rótulo do arquivo: NOME ORIGINAL quando o payload o trouxer (#2613) >
- * extensão do path ("PDF") > mapa canônico de MIME > "Arquivo".
- */
 export function mediaFileLabel(
   mime: string | null,
   storagePath: string | null,
   fileName?: string | null,
 ): string {
-  const nome = fileName?.trim();
-  if (nome) return nome;
+  const name = fileName?.trim();
+  if (name) return name;
   return extensaoDoDocumento(mime, storagePath) ?? "File";
 }

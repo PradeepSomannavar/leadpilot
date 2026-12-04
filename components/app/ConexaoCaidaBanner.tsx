@@ -1,7 +1,4 @@
-/** A conexão caiu — e você vê isso na tela em que já está. */
 "use client";
-// Client de propósito, e a razão não é interatividade: a faixa é renderizada
-// pelo layout de /app, que é servidor, mas fica DENTRO do `IdiomaProvider`.
 import Link from "next/link";
 
 import { useAuth } from "@/hooks/auth/AuthProvider";
@@ -9,19 +6,15 @@ import { useT } from "@/hooks/i18n/useT";
 import { ROLE_RANK } from "@/lib/auth/types";
 import type { ConexaoCaida } from "@/lib/channels/health";
 
-/**
- * `precisaEscanear` muda o texto do botão, não só a cor: reconectar por QR é uma
- * ação concreta ("Escanear"), enquanto um canal em FAILED exige olhar o que …
- */
-export function ConexaoCaidaBanner({ caidas }: { caidas: ConexaoCaida[] }) {
+export function ConexaoCaidaBanner({ caidas: dropped }: { caidas: ConexaoCaida[] }) {
   const t = useT();
   const { user, activeOrg } = useAuth();
-  if (caidas.length === 0) return null;
+  if (dropped.length === 0) return null;
 
-  const podeAbrirConexoes = (user.is_platform_admin && !user.support)
+  const canOpenConnections = (user.is_platform_admin && !user.support)
     || (activeOrg !== null && ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin);
-  const uma = caidas.length === 1 ? caidas[0] : null;
-  const precisaEscanear = caidas.some((c) => c.status === "SCAN_QR_CODE");
+  const one = dropped.length === 1 ? dropped[0] : null;
+  const needsScan = dropped.some((c) => c.status === "SCAN_QR_CODE");
 
   return (
     <div
@@ -32,15 +25,15 @@ export function ConexaoCaidaBanner({ caidas }: { caidas: ConexaoCaida[] }) {
       <div className="flex items-center gap-2">
         <span aria-hidden>🔌</span>
         <span>
-          {uma ? (
+          {one ? (
             <>
-              WhatsApp <strong className="font-semibold">{uma.apelido}</strong>{" "}
+              WhatsApp <strong className="font-semibold">{one.apelido}</strong>{" "}
               {t("is disconnected")}
             </>
           ) : (
             <>
               <strong className="font-semibold">
-                {caidas.length} {t("connections")}
+                {dropped.length} {t("connections")}
               </strong>{" "}
               {t("of WhatsApp are disconnected")}
             </>
@@ -48,11 +41,11 @@ export function ConexaoCaidaBanner({ caidas }: { caidas: ConexaoCaida[] }) {
           {` — ${t("no messages come in or go out.")}`}
         </span>
       </div>
-      {podeAbrirConexoes ? <Link
+      {canOpenConnections ? <Link
         href="/app/connections"
         className="rounded-md border border-red-400 bg-white/70 px-3 py-1 font-medium max-md:inline-flex max-md:min-h-11 max-md:items-center text-red-950 hover:bg-white dark:border-red-700 dark:bg-red-900/40 dark:text-red-50 dark:hover:bg-red-900/70"
       >
-        {precisaEscanear ? t("Scan the QR code") : t("View connections")}
+        {needsScan ? t("Scan the QR code") : t("View connections")}
       </Link> : <span>{t("Ask an administrator to review the WhatsApp connection.")}</span>}
     </div>
   );

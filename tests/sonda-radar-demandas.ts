@@ -5,8 +5,8 @@ const c = JSON.parse(readFileSync("/Users/rafaelmelgaco/DeskcommCRM/.e2e-creds.j
 async function main() {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
-  const erros: string[] = [];
-  p.on("console", (m) => { if (m.type() === "error") erros.push(m.text()); });
+  const errors: string[] = [];
+  p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   p.on("response", (r) => { if (r.url().includes("/leads/at-risk")) console.log(`  REDE ${r.status()} at-risk`); });
 
   await p.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
@@ -40,7 +40,7 @@ async function main() {
     };
   })()`);
   console.log(JSON.stringify(m, null, 2));
-  console.log("erros de console:", erros.length ? erros.slice(0, 3) : "nenhum");
+  console.log("erros de console:", errors.length ? errors.slice(0, 3) : "nenhum");
   await p.screenshot({ path: "/private/tmp/claude-501/-Users-rafaelmelgaco-DeskcommCRM/10ffaf65-ac1a-4b1b-b62d-368cbdeef6c5/scratchpad/radar.png", fullPage: true });
   await b.close();
 }

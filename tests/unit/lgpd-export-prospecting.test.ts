@@ -133,8 +133,8 @@ beforeEach(() => {
   mock.admin.mockReturnValue({ from: (table: string) => new ReadQuery(table) });
 });
 
-describe("LGPD: dados da prospecção no pedido de acesso", () => {
-  it("entrega a pesquisa do titular sem dados de outros contatos/tenants nem material interno", async () => {
+describe("LGPD: prospecting data in the access request", () => {
+  it("delivers the owner's research without data from other contacts/tenants or internal material", async () => {
     const payload = await collectExportData(request);
     expect(payload.prospecting_candidates).toEqual([
       expect.objectContaining({
@@ -157,7 +157,7 @@ describe("LGPD: dados da prospecção no pedido de acesso", () => {
     expect(reads.filter((read) => read.table === "prospecting_candidates")).toHaveLength(1);
   });
 
-  it("pagina para entregar registros além dos primeiros 500", async () => {
+  it("page to deliver records beyond the first 500", async () => {
     rows.prospecting_candidates = Array.from({ length: 501 }, (_, index) =>
       candidate(`mine-${index}`),
     );
@@ -172,9 +172,9 @@ describe("LGPD: dados da prospecção no pedido de acesso", () => {
     ]);
   });
 
-  it("pagina as propostas de campo do titular, sem teto", async () => {
-    // A fila de propostas é alimentada pela IA enquanto a conversa dura: um `limit`
-    // aqui entregaria um relatório de acesso incompleto — e em silêncio.
+  it("page the field proposals of the holder, homeless", async () => {
+
+
     rows.contact_field_proposals = Array.from({ length: 501 }, (_, index) => ({
       id: `proposta-${index}`,
       organization_id: ORG,
@@ -200,14 +200,14 @@ describe("LGPD: dados da prospecção no pedido de acesso", () => {
     ]);
   });
 
-  it("entrega o rascunho e as propostas DO titular, nunca de outro contato ou de outro tenant", async () => {
-    // O gate de paridade só vê que a tabela é visitada; perder o filtro de contato
-    // entregaria ao titular o texto escrito para OUTRA pessoa — e nada reprovaria.
+  it("deliver the draft and proposals FROM the owner, never from another contact or another tenant", async () => {
+
+
     rows.conversations = [
       { id: "conv-a", organization_id: ORG, contact_id: CONTACT },
       { id: "conv-b", organization_id: ORG, contact_id: OTHER_CONTACT },
     ];
-    const rascunho = (id: string, organization_id: string, conversation_id: string): Row => ({
+    const draftLocal = (id: string, organization_id: string, conversation_id: string): Row => ({
       id,
       organization_id,
       conversation_id,
@@ -219,11 +219,11 @@ describe("LGPD: dados da prospecção no pedido de acesso", () => {
       consumed_by_user_id: "PRIVATE-USER",
     });
     rows.conversation_drafts = [
-      rascunho("d-mine", ORG, "conv-a"),
-      rascunho("d-other-contact", ORG, "conv-b"),
-      rascunho("d-other-tenant", OTHER_ORG, "conv-a"),
+      draftLocal("d-mine", ORG, "conv-a"),
+      draftLocal("d-other-contact", ORG, "conv-b"),
+      draftLocal("d-other-tenant", OTHER_ORG, "conv-a"),
     ];
-    const proposta = (id: string, organization_id: string, contact_id: string): Row => ({
+    const proposalLocal = (id: string, organization_id: string, contact_id: string): Row => ({
       id,
       organization_id,
       contact_id,
@@ -240,9 +240,9 @@ describe("LGPD: dados da prospecção no pedido de acesso", () => {
       decided_by_user_id: "PRIVATE-USER",
     });
     rows.contact_field_proposals = [
-      proposta("p-mine", ORG, CONTACT),
-      proposta("p-other-contact", ORG, OTHER_CONTACT),
-      proposta("p-other-tenant", OTHER_ORG, CONTACT),
+      proposalLocal("p-mine", ORG, CONTACT),
+      proposalLocal("p-other-contact", ORG, OTHER_CONTACT),
+      proposalLocal("p-other-tenant", OTHER_ORG, CONTACT),
     ];
     const payload = await collectExportData(request);
     expect(payload.conversation_drafts?.map((draft) => draft.id)).toEqual(["d-mine"]);
@@ -252,13 +252,13 @@ describe("LGPD: dados da prospecção no pedido de acesso", () => {
     ).not.toMatch(/PRIVATE|other-contact|other-tenant/);
   });
 
-  it("sem titular mantém a seção vazia e não consulta registros pessoais", async () => {
+  it("without owner keeps the section empty and does not consult personal records", async () => {
     const payload = await collectExportData({ ...request, contactId: null });
     expect(payload.prospecting_candidates).toEqual([]);
     expect(reads.map((read) => read.table)).toEqual(["organizations"]);
   });
 
-  it("não entrega export aparentemente completo quando a coleta de prospecção falha", async () => {
+  it("does not deliver apparently complete export when prospecting collection fails", async () => {
     failure = { message: "database unavailable" };
     await expect(collectExportData(request)).rejects.toEqual(failure);
   });

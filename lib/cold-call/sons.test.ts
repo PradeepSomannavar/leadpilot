@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const osciladores: { frequency: number[] }[] = [];
-const desconectadas = vi.fn();
+const oscillators: { frequency: number[] }[] = [];
+const disconnected = vi.fn();
 
-class AudioContextDeTeste {
+class AudioContextOfTest {
   currentTime = 0;
   destination = {};
   resume = async () => {};
   createOscillator() {
     const o = { frequency: [] as number[] };
-    osciladores.push(o);
+    oscillators.push(o);
     return {
       frequency: { setValueAtTime: (hz: number) => o.frequency.push(hz) },
       connect: () => {},
@@ -21,18 +21,18 @@ class AudioContextDeTeste {
     return {
       gain: { setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} },
       connect: () => {},
-      disconnect: desconectadas,
+      disconnect: disconnected,
     };
   }
 }
 
-describe("os sons da ligação", () => {
+describe("Call sounds", () => {
   beforeEach(() => {
-    osciladores.length = 0;
-    desconectadas.mockClear();
+    oscillators.length = 0;
+    disconnected.mockClear();
     vi.useFakeTimers();
     vi.stubGlobal("window", globalThis);
-    vi.stubGlobal("AudioContext", AudioContextDeTeste);
+    vi.stubGlobal("AudioContext", AudioContextOfTest);
     vi.resetModules();
   });
   afterEach(() => {
@@ -40,31 +40,31 @@ describe("os sons da ligação", () => {
     vi.unstubAllGlobals();
   });
 
-  it("discando toca o toque brasileiro em ciclo e para quando mandam parar", async () => {
-    const { tocarDiscando } = await import("./sons");
-    const parar = tocarDiscando();
-    const toques = () => osciladores.filter((o) => o.frequency[0] === 425).length;
-    expect(toques()).toBe(1);
+  it("Dialing loops the Brazilian ringtone and stops on request", async () => {
+    const { tocarDiscando: playDialing } = await import("./sons");
+    const stopLocal = playDialing();
+    const rings = () => oscillators.filter((o) => o.frequency[0] === 425).length;
+    expect(rings()).toBe(1);
     vi.advanceTimersByTime(5000);
-    expect(toques()).toBe(2);
-    parar();
-    expect(desconectadas).toHaveBeenCalledOnce();
+    expect(rings()).toBe(2);
+    stopLocal();
+    expect(disconnected).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(20000);
-    expect(toques()).toBe(2);
+    expect(rings()).toBe(2);
   });
 
-  it("recusou toca o sinal de ocupado", async () => {
-    const { tocarRecusada } = await import("./sons");
-    tocarRecusada();
-    expect(osciladores.map((o) => o.frequency[0])).toEqual([425, 425, 425, 425, 425]);
+  it("Rejection plays the busy signal", async () => {
+    const { tocarRecusada: playRejected } = await import("./sons");
+    playRejected();
+    expect(oscillators.map((o) => o.frequency[0])).toEqual([425, 425, 425, 425, 425]);
   });
 
-  it("atendeu sobe e encerrou desce", async () => {
-    const { tocarAtendeu, tocarEncerrou } = await import("./sons");
-    tocarAtendeu();
-    expect(osciladores.map((o) => o.frequency[0])).toEqual([659, 880, 1175]);
-    osciladores.length = 0;
-    tocarEncerrou();
-    expect(osciladores.map((o) => o.frequency[0])).toEqual([494, 330]);
+  it("Answering raises the tone; ending lowers it", async () => {
+    const { tocarAtendeu: playAnswered, tocarEncerrou: playClosed } = await import("./sons");
+    playAnswered();
+    expect(oscillators.map((o) => o.frequency[0])).toEqual([659, 880, 1175]);
+    oscillators.length = 0;
+    playClosed();
+    expect(oscillators.map((o) => o.frequency[0])).toEqual([494, 330]);
   });
 });

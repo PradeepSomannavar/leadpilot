@@ -26,9 +26,9 @@ const ORG = "ddd10000-0000-4000-8000-000000000001";
 const CONTACT = "ddd10000-0000-4000-8000-000000000002";
 const SESSION = "ddd10000-0000-4000-8000-000000000003";
 const CONV = "ddd10000-0000-4000-8000-000000000004";
-const OUTRA_CONV = "ddd10000-0000-4000-8000-000000000005";
-// Outro número: o schema só admite uma conversa 1:1 por contato e número.
-const OUTRA_SESSION = "ddd10000-0000-4000-8000-000000000006";
+const OTHER_CONV = "ddd10000-0000-4000-8000-000000000005";
+
+const OTHER_SESSION = "ddd10000-0000-4000-8000-000000000006";
 
 type Modules = {
   createInboundTurnHandler: typeof InboundTurn.createInboundTurnHandler;
@@ -39,23 +39,23 @@ type Modules = {
 };
 let m: Modules;
 
-let modeloChamado = 0;
-let enviados = 0;
+let templateCalled = 0;
+let sent = 0;
 
 const T = (hhmmss: string): string => `2026-09-24T14:${hhmmss}-03:00`;
 
-async function inbound(texto: string, em: string, conv = CONV): Promise<string> {
+async function inbound(text: string, inValue: string, conv = CONV): Promise<string> {
   const id = crypto.randomUUID();
   await pool.query(
     `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
        type, direction, status, body, sent_via, sent_at, created_at)
      values ($1,$2,$3,$4,$5,'text','inbound','delivered',$6,'external_device',$7,$7)`,
-    [id, ORG, conv, conv === CONV ? SESSION : OUTRA_SESSION, CONTACT, texto, em],
+    [id, ORG, conv, conv === CONV ? SESSION : OTHER_SESSION, CONTACT, text, inValue],
   );
   return id;
 }
 
-async function turnoTerminado(opts: {
+async function shiftFinished(opts: {
   vistoAte: string | null;
   envio?: { status: "accepted" | "queued" | "vetoed" | "failed"; em: string; conv?: string };
   kind?: "inbound_turn" | "followup_turn";
@@ -74,7 +74,7 @@ async function turnoTerminado(opts: {
       `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
          type, direction, status, body, sent_via, sent_at, created_at)
        values ($1,$2,$3,$4,$5,'text','outbound','sent','Perfeito…','ai',$6,$6)`,
-      [msgId, ORG, opts.envio.conv ?? CONV, opts.envio.conv === OUTRA_CONV ? OUTRA_SESSION : SESSION, CONTACT, opts.envio.em],
+      [msgId, ORG, opts.envio.conv ?? CONV, opts.envio.conv === OTHER_CONV ? OTHER_SESSION : SESSION, CONTACT, opts.envio.em],
     );
     await pool.query(
       `insert into send_ledger (organization_id, contact_id, job_id, seq, body_hash, status, crm_message_id)
@@ -85,19 +85,19 @@ async function turnoTerminado(opts: {
   return jobId;
 }
 
-const alvo = (jobId: string, conversationId = CONV) => ({
+const target = (jobId: string, conversationId = CONV) => ({
   organizationId: ORG,
   contactId: CONTACT,
   conversationId,
   jobId,
 });
 
-const USO = {
+const USE = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-function montaHandler() {
+function buildsHandler() {
   return m.createInboundTurnHandler({
     crmCfg: { supabase: {} as never },
     llmCfg: { anthropicApiKey: "fake" } as never,
@@ -118,7 +118,7 @@ function montaHandler() {
     },
     log: m.createLogger(),
     registry: m.createFakeRegistry((async () => {
-      modeloChamado += 1;
+      templateCalled += 1;
       return {
         content: [
           {
@@ -132,7 +132,7 @@ function montaHandler() {
           },
         ],
         finishReason: { unified: "stop" as const, raw: undefined },
-        usage: USO,
+        usage: USE,
         warnings: [],
       };
     }) as never),
@@ -140,21 +140,21 @@ function montaHandler() {
       ({
         channel: "captura",
         send: async () => {
-          enviados += 1;
-          return { kind: "sent" as const, idempotencyKey: `k${enviados}`, messageId: `m${enviados}` };
+          sent += 1;
+          return { kind: "sent" as const, idempotencyKey: `k${sent}`, messageId: `m${sent}` };
         },
         sessionHealth: async () => ({ healthy: true, status: "WORKING" }),
         capabilities: () => ({ freeform: true, media: true, audio: true }),
         costPerMessage: () => ({ currency: "BRL", cents: 0 }),
       }) as never,
-    // Dentro da janela anti-ban (7h-22h BRT), como os vizinhos.
+
     clock: () => new Date("2026-07-28T18:00:00Z"),
     sleep: async () => {},
   });
 }
 
-/** Enfileira, reivindica e roda o handler real para a inbound `msgId`. */
-async function rodaHandler(msgId: string): Promise<string> {
+
+async function wheelHandler(msgId: string): Promise<string> {
   const { job } = await m.queue.enqueueJob(pool, ORG, {
     kind: "inbound_turn",
     leadId: CONTACT,
@@ -170,7 +170,7 @@ async function rodaHandler(msgId: string): Promise<string> {
   const [claimed] = await m.queue.claimJobs(pool, { workerId: "dup", maxConcurrency: 1 });
   expect(claimed?.id).toBe(job.id);
   try {
-    await montaHandler()(claimed!, pool, { workerId: "dup" });
+    await buildsHandler()(claimed!, pool, { workerId: "dup" });
     await m.queue.completeJob(pool, claimed!.id, "dup");
   } catch (err) {
     await m.queue.failJob(pool, claimed!.id, "dup", err);
@@ -197,7 +197,7 @@ beforeAll(async () => {
     `insert into channel_sessions (id, organization_id, waha_session_name, status, webhook_secret_encrypted)
      values ($1,$2,'turno-duplicado-session','WORKING','\\x00'::bytea),
             ($3,$2,'turno-duplicado-outra','WORKING','\\x00'::bytea) on conflict (id) do nothing`,
-    [SESSION, ORG, OUTRA_SESSION],
+    [SESSION, ORG, OTHER_SESSION],
   );
   await pool.query(
     `with v as (
@@ -211,8 +211,8 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  modeloChamado = 0;
-  enviados = 0;
+  templateCalled = 0;
+  sent = 0;
   await pool.query("delete from send_ledger where organization_id = $1", [ORG]);
   await pool.query("delete from messages where organization_id = $1", [ORG]);
   await pool.query("delete from job_queue where organization_id = $1", [ORG]);
@@ -226,96 +226,96 @@ beforeEach(async () => {
   await pool.query(
     `insert into conversations (id, organization_id, contact_id, channel_session_id, status, is_group)
      values ($1,$2,$3,$4,'ai_handling',false), ($5,$2,$3,$6,'ai_handling',false)`,
-    [CONV, ORG, CONTACT, SESSION, OUTRA_CONV, OUTRA_SESSION],
+    [CONV, ORG, CONTACT, SESSION, OTHER_CONV, OTHER_SESSION],
   );
 });
 
-describe("a régua: outro turno já viu e respondeu a última mensagem do cliente?", () => {
-  it("o caso medido — o turno anterior leu o 365 e respondeu: o job do 365 cala", async () => {
+describe("the ruler: has another shift seen and responded to the customer's last message?", () => {
+  it("the measured case — the previous shift read 365 and responded: the 365 job shuts down", async () => {
     await inbound("Yes", T("02:39"));
     await inbound("365,00 2x na semana", T("04:04"));
-    await turnoTerminado({ vistoAte: T("04:04"), envio: { status: "accepted", em: T("04:26") } });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, alvo(crypto.randomUUID()))).toBe(true);
+    await shiftFinished({ vistoAte: T("04:04"), envio: { status: "accepted", em: T("04:26") } });
+    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(true);
   });
 
-  it("envio ainda na fila do WhatsApp (queued) também é resposta", async () => {
+  it("sending while still in the WhatsApp queue (queued) is also a response", async () => {
     await inbound("365,00 2x na semana", T("04:04"));
-    await turnoTerminado({ vistoAte: T("04:04"), envio: { status: "queued", em: T("04:26") } });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, alvo(crypto.randomUUID()))).toBe(true);
+    await shiftFinished({ vistoAte: T("04:04"), envio: { status: "queued", em: T("04:26") } });
+    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(true);
   });
 
-  it("turno que leu ANTES de a mensagem chegar e enviou depois não cala o turno dela", async () => {
+  it("shift that read it BEFORE the message arrived and sent it afterwards does not shut up its shift", async () => {
     await inbound("Yes", T("02:39"));
     await inbound("365,00 2x na semana", T("04:04"));
-    // Viu só até o "Sim"; a resposta saiu depois do 365, mas sem tê-lo lido.
-    await turnoTerminado({ vistoAte: T("02:39"), envio: { status: "accepted", em: T("04:26") } });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, alvo(crypto.randomUUID()))).toBe(false);
+
+    await shiftFinished({ vistoAte: T("02:39"), envio: { status: "accepted", em: T("04:26") } });
+    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(false);
   });
 
-  it("turno que viu a mensagem mas não enviou (veto ou falha) não cala o seguinte", async () => {
+  it("shift that saw the message but did not send it (veto or failure) does not silence the following", async () => {
     await inbound("365,00 2x na semana", T("04:04"));
-    await turnoTerminado({ vistoAte: T("04:04"), envio: { status: "vetoed", em: T("04:26") } });
-    await turnoTerminado({ vistoAte: T("04:04"), envio: { status: "failed", em: T("04:27") } });
-    await turnoTerminado({ vistoAte: T("04:04") });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, alvo(crypto.randomUUID()))).toBe(false);
+    await shiftFinished({ vistoAte: T("04:04"), envio: { status: "vetoed", em: T("04:26") } });
+    await shiftFinished({ vistoAte: T("04:04"), envio: { status: "failed", em: T("04:27") } });
+    await shiftFinished({ vistoAte: T("04:04") });
+    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(false);
   });
 
-  it("mensagem nova do cliente depois da resposta: responde de novo", async () => {
+  it("new message from the customer after the response: responds again", async () => {
     await inbound("365,00 2x na semana", T("04:04"));
-    await turnoTerminado({ vistoAte: T("04:04"), envio: { status: "accepted", em: T("04:26") } });
+    await shiftFinished({ vistoAte: T("04:04"), envio: { status: "accepted", em: T("04:26") } });
     await inbound("e como funciona o teste?", T("04:40"));
-    expect(await m.regua.ultimaInboundJaRespondida(pool, alvo(crypto.randomUUID()))).toBe(false);
+    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(false);
   });
 
-  it("o próprio job não conta (retentativa depois de enviar é assunto do send_ledger)", async () => {
+  it("the job itself does not count (retrying after sending is a matter of send_ledger)", async () => {
     await inbound("365,00 2x na semana", T("04:04"));
-    const proprio = await turnoTerminado({
+    const own = await shiftFinished({
       vistoAte: T("04:04"),
       envio: { status: "accepted", em: T("04:26") },
     });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, alvo(proprio))).toBe(false);
+    expect(await m.regua.ultimaInboundJaRespondida(pool, target(own))).toBe(false);
   });
 
-  it("resposta enviada em OUTRA conversa do contato não conta", async () => {
+  it("response sent in ANOTHER contact conversation does not count", async () => {
     await inbound("365,00 2x na semana", T("04:04"));
-    await turnoTerminado({
+    await shiftFinished({
       vistoAte: T("04:04"),
-      envio: { status: "accepted", em: T("04:26"), conv: OUTRA_CONV },
+      envio: { status: "accepted", em: T("04:26"), conv: OTHER_CONV },
     });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, alvo(crypto.randomUUID()))).toBe(false);
+    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(false);
   });
 
-  it("follow-up não é resposta à pergunta do cliente", async () => {
+  it("follow-up is not an answer to the customer's question", async () => {
     await inbound("365,00 2x na semana", T("04:04"));
-    await turnoTerminado({
+    await shiftFinished({
       vistoAte: T("04:04"),
       envio: { status: "accepted", em: T("04:26") },
       kind: "followup_turn",
     });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, alvo(crypto.randomUUID()))).toBe(false);
+    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(false);
   });
 
-  it("job anterior a esta mudança (sem anotação) não cala ninguém", async () => {
+  it("job prior to this change (without annotation) doesn't shut anyone up", async () => {
     await inbound("365,00 2x na semana", T("04:04"));
-    await turnoTerminado({ vistoAte: null, envio: { status: "accepted", em: T("04:26") } });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, alvo(crypto.randomUUID()))).toBe(false);
+    await shiftFinished({ vistoAte: null, envio: { status: "accepted", em: T("04:26") } });
+    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(false);
   });
 
-  it("conversa sem inbound: nada a calar", async () => {
-    await turnoTerminado({ vistoAte: T("04:04"), envio: { status: "accepted", em: T("04:26") } });
-    expect(await m.regua.ultimaInboundJaRespondida(pool, alvo(crypto.randomUUID()))).toBe(false);
+  it("conversation without inbound: nothing to keep quiet", async () => {
+    await shiftFinished({ vistoAte: T("04:04"), envio: { status: "accepted", em: T("04:26") } });
+    expect(await m.regua.ultimaInboundJaRespondida(pool, target(crypto.randomUUID()))).toBe(false);
   });
 
-  it("a anotação grava a inbound mais nova e não apaga outra chave do payload", async () => {
+  it("the annotation writes the newest inbound and does not delete another key from the payload", async () => {
     await inbound("Yes", T("02:39"));
     await inbound("365,00 2x na semana", T("04:04"));
-    await inbound("de outra conversa", T("04:30"), OUTRA_CONV);
-    const jobId = await turnoTerminado({ vistoAte: null });
+    await inbound("de outra conversa", T("04:30"), OTHER_CONV);
+    const jobId = await shiftFinished({ vistoAte: null });
     await pool.query(
       `update job_queue set payload = payload || '{"held_run_after":"x"}' where id = $1`,
       [jobId],
     );
-    await m.regua.anotarUltimaInboundVista(pool, alvo(jobId));
+    await m.regua.anotarUltimaInboundVista(pool, target(jobId));
     const { rows } = await pool.query<{ visto: string; held: string | null; conv: string | null }>(
       `select (payload->>'ultima_inbound_vista_em')::timestamptz = $2::timestamptz as visto,
               payload->>'held_run_after' as held, payload->>'conversation_id' as conv
@@ -326,27 +326,27 @@ describe("a régua: outro turno já viu e respondeu a última mensagem do client
   });
 });
 
-describe("a porta: o handler real de inbound_turn", () => {
-  it("não chama o modelo nem envia quando outro turno já respondeu à última mensagem", async () => {
+describe("the port: the actual inbound_turn handler", () => {
+  it("does not call the model or send it when another shift has already responded to the last message", async () => {
     await inbound("Yes", T("02:39"));
     const msg365 = await inbound("365,00 2x na semana", T("04:04"));
-    await turnoTerminado({ vistoAte: T("04:04"), envio: { status: "accepted", em: T("04:26") } });
+    await shiftFinished({ vistoAte: T("04:04"), envio: { status: "accepted", em: T("04:26") } });
 
-    await rodaHandler(msg365);
+    await wheelHandler(msg365);
 
-    expect(modeloChamado).toBe(0);
-    expect(enviados).toBe(0);
+    expect(templateCalled).toBe(0);
+    expect(sent).toBe(0);
   });
 
-  it("controle: sem resposta anterior, o turno roda e anota no próprio job o que viu", async () => {
+  it("control: without a previous response, the shift runs and writes down what it saw in the job itself", async () => {
     await inbound("Yes", T("02:39"));
     const msg365 = await inbound("365,00 2x na semana", T("04:04"));
-    // Quem respondeu leu só até o "Sim": o 365 continua sem resposta.
-    await turnoTerminado({ vistoAte: T("02:39"), envio: { status: "accepted", em: T("04:26") } });
 
-    const jobId = await rodaHandler(msg365);
+    await shiftFinished({ vistoAte: T("02:39"), envio: { status: "accepted", em: T("04:26") } });
 
-    expect(modeloChamado).toBeGreaterThan(0);
+    const jobId = await wheelHandler(msg365);
+
+    expect(templateCalled).toBeGreaterThan(0);
     const { rows } = await pool.query<{ ok: boolean }>(
       `select (payload->>'ultima_inbound_vista_em')::timestamptz = $2::timestamptz as ok
          from job_queue where id = $1`,
@@ -356,82 +356,82 @@ describe("a porta: o handler real de inbound_turn", () => {
   });
 });
 
-describe("resposta obsoleta: o cliente escreveu de novo enquanto o turno pensava?", () => {
-  // A régua compara com `now()`, então os instantes são relativos ao relógio real.
-  const haSegundos = (s: number): string => new Date(Date.now() - s * 1000).toISOString();
-  const TETO = 120_000;
+describe("obsolete answer: did the client write again while the shift was thinking?", () => {
 
-  /** Job em andamento que anotou ter visto até `vistoAte`. */
-  async function turnoEmAndamento(vistoAte: string | null): Promise<string> {
-    return turnoTerminado({ vistoAte });
+  const agoSeconds = (s: number): string => new Date(Date.now() - s * 1000).toISOString();
+  const CEILING = 120_000;
+
+
+  async function shiftInProgress(visaUntil: string | null): Promise<string> {
+    return shiftFinished({ vistoAte: visaUntil });
   }
 
-  it("o caso medido — leu os cumprimentos, a pergunta chegou durante o turno: não envia", async () => {
-    await inbound("Oi", haSegundos(40));
-    await inbound("Boa tarde", haSegundos(36));
-    const job = await turnoEmAndamento(haSegundos(36));
-    await inbound("Eu precisava comprar um pneu para a minha D01", haSegundos(15));
-    expect(await m.regua.respostaFicouObsoleta(pool, alvo(job), TETO)).toBe(true);
+  it("the measured case — read the greetings, the question arrived during the shift: do not send", async () => {
+    await inbound("Oi", agoSeconds(40));
+    await inbound("Boa tarde", agoSeconds(36));
+    const job = await shiftInProgress(agoSeconds(36));
+    await inbound("Eu precisava comprar um pneu para a minha D01", agoSeconds(15));
+    expect(await m.regua.respostaFicouObsoleta(pool, target(job), CEILING)).toBe(true);
   });
 
-  it("nada chegou depois da leitura: envia", async () => {
-    await inbound("Oi", haSegundos(40));
-    const job = await turnoEmAndamento(haSegundos(40));
-    expect(await m.regua.respostaFicouObsoleta(pool, alvo(job), TETO)).toBe(false);
+  it("nothing arrived after reading: send", async () => {
+    await inbound("Oi", agoSeconds(40));
+    const job = await shiftInProgress(agoSeconds(40));
+    expect(await m.regua.respostaFicouObsoleta(pool, target(job), CEILING)).toBe(false);
   });
 
-  it("cliente sem resposta há mais que o teto: envia mesmo desatualizada (silêncio é pior)", async () => {
-    await inbound("Oi", haSegundos(300));
-    const job = await turnoEmAndamento(haSegundos(300));
-    await inbound("alguém aí?", haSegundos(10));
-    expect(await m.regua.respostaFicouObsoleta(pool, alvo(job), TETO)).toBe(false);
+  it("customer without response for more than the ceiling: sends even out of date (silence is worse)", async () => {
+    await inbound("Oi", agoSeconds(300));
+    const job = await shiftInProgress(agoSeconds(300));
+    await inbound("alguém aí?", agoSeconds(10));
+    expect(await m.regua.respostaFicouObsoleta(pool, target(job), CEILING)).toBe(false);
   });
 
-  it("o teto conta desde a última resposta nossa, não desde a primeira mensagem da conversa", async () => {
-    await inbound("mensagem de ontem", haSegundos(86_400));
-    await turnoTerminado({ vistoAte: haSegundos(86_400), envio: { status: "accepted", em: haSegundos(86_000) } });
-    await inbound("Oi de novo", haSegundos(30));
-    const job = await turnoEmAndamento(haSegundos(30));
-    await inbound("queria marcar revisão", haSegundos(5));
-    expect(await m.regua.respostaFicouObsoleta(pool, alvo(job), TETO)).toBe(true);
+  it("the ceiling counts from our last response, not from the first message in the conversation", async () => {
+    await inbound("mensagem de ontem", agoSeconds(86_400));
+    await shiftFinished({ vistoAte: agoSeconds(86_400), envio: { status: "accepted", em: agoSeconds(86_000) } });
+    await inbound("Oi de novo", agoSeconds(30));
+    const job = await shiftInProgress(agoSeconds(30));
+    await inbound("queria marcar revisão", agoSeconds(5));
+    expect(await m.regua.respostaFicouObsoleta(pool, target(job), CEILING)).toBe(true);
   });
 
-  it("mensagem nova em OUTRA conversa do contato não torna esta obsoleta", async () => {
-    await inbound("Oi", haSegundos(40));
-    const job = await turnoEmAndamento(haSegundos(40));
-    await inbound("em outro número", haSegundos(5), OUTRA_CONV);
-    expect(await m.regua.respostaFicouObsoleta(pool, alvo(job), TETO)).toBe(false);
+  it("new message in ANOTHER contact conversation does not make this one obsolete", async () => {
+    await inbound("Oi", agoSeconds(40));
+    const job = await shiftInProgress(agoSeconds(40));
+    await inbound("em outro número", agoSeconds(5), OTHER_CONV);
+    expect(await m.regua.respostaFicouObsoleta(pool, target(job), CEILING)).toBe(false);
   });
 
-  it("job sem anotação (follow-up, ou anterior à mudança) nunca é obsoleto", async () => {
-    await inbound("Oi", haSegundos(40));
-    const job = await turnoEmAndamento(null);
-    await inbound("pergunta", haSegundos(5));
-    expect(await m.regua.respostaFicouObsoleta(pool, alvo(job), TETO)).toBe(false);
+  it("job without annotation (follow-up, or prior to the change) is never obsolete", async () => {
+    await inbound("Oi", agoSeconds(40));
+    const job = await shiftInProgress(null);
+    await inbound("pergunta", agoSeconds(5));
+    expect(await m.regua.respostaFicouObsoleta(pool, target(job), CEILING)).toBe(false);
   });
 
-  it("teto 0 desliga a régua", async () => {
-    await inbound("Oi", haSegundos(40));
-    const job = await turnoEmAndamento(haSegundos(40));
-    await inbound("pergunta", haSegundos(5));
-    expect(await m.regua.respostaFicouObsoleta(pool, alvo(job), 0)).toBe(false);
+  it("ceiling 0 turns off the ruler", async () => {
+    await inbound("Oi", agoSeconds(40));
+    const job = await shiftInProgress(agoSeconds(40));
+    await inbound("pergunta", agoSeconds(5));
+    expect(await m.regua.respostaFicouObsoleta(pool, target(job), 0)).toBe(false);
   });
 });
 
-describe("resposta obsoleta — a porta: o handler real não envia o que ficou desatualizado", () => {
-  const haSegundos = (s: number): string => new Date(Date.now() - s * 1000).toISOString();
+describe("obsolete response — the port: the real handler does not send what has become outdated", () => {
+  const agoSeconds = (s: number): string => new Date(Date.now() - s * 1000).toISOString();
 
-  function modeloQueDemora(resultados: unknown[]) {
-    let chamadas = 0;
+  function templateThatDelay(results: unknown[]) {
+    let calls = 0;
     return async (opts: { prompt?: unknown }) => {
       for (const msg of (opts.prompt ?? []) as Array<{ content?: unknown }>) {
         if (!Array.isArray(msg.content)) continue;
-        for (const parte of msg.content as Array<Record<string, unknown>>) {
-          if (parte.type === "tool-result") resultados.push(parte.output ?? parte);
+        for (const part of msg.content as Array<Record<string, unknown>>) {
+          if (part.type === "tool-result") results.push(part.output ?? part);
         }
       }
-      chamadas += 1;
-      if (chamadas === 1) {
+      calls += 1;
+      if (calls === 1) {
         await inbound("Eu precisava comprar um pneu para a minha D01", new Date().toISOString());
         return {
           content: [
@@ -443,7 +443,7 @@ describe("resposta obsoleta — a porta: o handler real não envia o que ficou d
             },
           ],
           finishReason: { unified: "tool-calls" as const, raw: undefined },
-          usage: USO,
+          usage: USE,
           warnings: [],
         };
       }
@@ -455,16 +455,16 @@ describe("resposta obsoleta — a porta: o handler real não envia o que ficou d
           },
         ],
         finishReason: { unified: "stop" as const, raw: undefined },
-        usage: USO,
+        usage: USE,
         warnings: [],
       };
     };
   }
 
-  async function rodar(tetoMs: number): Promise<unknown[]> {
-    const resultados: unknown[] = [];
-    await inbound("Oi", haSegundos(20));
-    const msg = await inbound("Tudo bem?", haSegundos(15));
+  async function run(ceilingMs: number): Promise<unknown[]> {
+    const results: unknown[] = [];
+    await inbound("Oi", agoSeconds(20));
+    const msg = await inbound("Tudo bem?", agoSeconds(15));
     const { job } = await m.queue.enqueueJob(pool, ORG, {
       kind: "inbound_turn",
       leadId: CONTACT,
@@ -488,7 +488,7 @@ describe("resposta obsoleta — a porta: o handler real não envia o que ficou d
         notesIndexMaxTokens: 500,
         maxSteps: 12,
         queuedRetryDelayMs: 1000,
-        respostaObsoletaTetoMs: tetoMs,
+        respostaObsoletaTetoMs: ceilingMs,
         breaker: {
           exactFailureWarn: 2,
           exactFailureBlock: 5,
@@ -499,13 +499,13 @@ describe("resposta obsoleta — a porta: o handler real não envia o que ficou d
         },
       },
       log: m.createLogger(),
-      registry: m.createFakeRegistry(modeloQueDemora(resultados) as never),
+      registry: m.createFakeRegistry(templateThatDelay(results) as never),
       channel: () =>
         ({
           channel: "captura",
           send: async () => {
-            enviados += 1;
-            return { kind: "sent" as const, idempotencyKey: `k${enviados}`, messageId: `m${enviados}` };
+            sent += 1;
+            return { kind: "sent" as const, idempotencyKey: `k${sent}`, messageId: `m${sent}` };
           },
           sessionHealth: async () => ({ healthy: true, status: "WORKING" }),
           capabilities: () => ({ freeform: true, media: true, audio: true }),
@@ -516,18 +516,18 @@ describe("resposta obsoleta — a porta: o handler real não envia o que ficou d
     });
     await handler(claimed!, pool, { workerId: "obs" });
     await m.queue.completeJob(pool, claimed!.id, "obs");
-    return resultados;
+    return results;
   }
 
-  it("a pergunta chegou enquanto o modelo pensava: a resposta desatualizada não sai", async () => {
-    const resultados = await rodar(120_000);
-    expect(enviados).toBe(0);
-    expect(JSON.stringify(resultados)).toContain("resposta_obsoleta");
+  it("the question arrived while the model was thinking: the outdated answer does not come out", async () => {
+    const results = await run(120_000);
+    expect(sent).toBe(0);
+    expect(JSON.stringify(results)).toContain("resposta_obsoleta");
   });
 
-  it("controle: com a régua desligada, a mesma cena envia (é o defeito de antes)", async () => {
-    await rodar(0);
-    expect(enviados).toBe(1);
+  it("control: with the ruler off, the same scene sends (it is the defect as before)", async () => {
+    await run(0);
+    expect(sent).toBe(1);
   });
 });
 

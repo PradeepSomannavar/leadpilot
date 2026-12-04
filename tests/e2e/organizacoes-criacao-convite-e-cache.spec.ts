@@ -8,9 +8,9 @@ const credentials = credenciaisSupabaseDeTeste();
 const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 const password = `Local-${randomUUID()}!`;
 async function insert(table: string, value: Record<string, unknown>) {
-  const { data, error } = await db.from(table).insert(value).select("id").single();
+  const { data: date, error } = await db.from(table).insert(value).select("id").single();
   if (error) throw new Error(`${table}: ${error.message}`);
-  return data.id as string;
+  return date.id as string;
 }
 async function login(page: Page, email: string) {
   await page.goto("/login");
@@ -29,7 +29,7 @@ async function conversation(org: string, name: string) {
     last_message_preview: `Mensagem de ${name}` });
 }
 
-test("org única oferece criação, responsável aceita e A→B→A não mistura inbox", async ({ page, browser }) => {
+test("Single org offers creation, responsible accepts and A→B→A does not mix inbox", async ({ page, browser }) => {
   test.setTimeout(240_000);
   const suffix = randomUUID().slice(0, 8);
   const ownerEmail = `owner-${suffix}@invariant.test`;
@@ -39,25 +39,25 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
   let guestContext;
   try {
     for (const email of [ownerEmail, guestEmail]) {
-      const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true });
-      if (error || !data.user) throw error ?? new Error("user missing");
-      users.push(data.user.id);
+      const { data: date, error } = await db.auth.admin.createUser({ email, password, email_confirm: true });
+      if (error || !date.user) throw error ?? new Error("user missing");
+      users.push(date.user.id);
     }
-    const orgA = await insert("organizations", { display_name: `Empresa A ${suffix}`, legal_name: `Empresa A ${suffix}`, slug: `a-${suffix}`, onboarded_at: new Date().toISOString() });
-    orgs.push(orgA);
-    for (const user of users) await insert("user_organizations", { organization_id: orgA, user_id: user, role: "admin", accepted_at: new Date().toISOString() });
+    const orgLocal = await insert("organizations", { display_name: `Empresa A ${suffix}`, legal_name: `Empresa A ${suffix}`, slug: `a-${suffix}`, onboarded_at: new Date().toISOString() });
+    orgs.push(orgLocal);
+    for (const user of users) await insert("user_organizations", { organization_id: orgLocal, user_id: user, role: "admin", accepted_at: new Date().toISOString() });
     const pa = await db.from("platform_admins").insert({ user_id: users[0], granted_by: users[0], scope: "full", mfa_required: false, reason: "Local E2E fixture" });
     if (pa.error) throw pa.error;
     const forgedTarget = await insert("organizations", { display_name: `Alvo ${suffix}`, legal_name: "Alvo", slug: `alvo-${suffix}` });
     orgs.push(forgedTarget);
-    await conversation(orgA, `Cliente A ${suffix}`);
+    await conversation(orgLocal, `Cliente A ${suffix}`);
     await login(page, ownerEmail);
     await page.getByTestId("tenant-switcher").click();
     await page.getByRole("menuitem", { name: "Manage organizations" }).click();
     await page.getByRole("link", { name: /Novo tenant/i }).click();
     await page.getByLabel("Display name").fill(`Empresa B ${suffix}`);
     await page.getByLabel("Responsible party’s email").fill(guestEmail);
-    // O servidor confirma, mas todas as respostas da primeira tentativa se perdem.
+
     let loseResponse = true;
     const lost: Array<{ id: string; owner_invitation: { accept_url: string } }> = [];
     const keys: string[] = [];
@@ -65,8 +65,8 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
       if (route.request().method() !== "POST") return route.continue();
       keys.push(route.request().headers()["idempotency-key"]!);
       if (keys.length === 1) {
-        // Simula recibo legado adulterado antes da 0219: mesmo ator, chave e hash.
-        const forged = await db.from("idempotency_keys").insert({ organization_id: orgA,
+
+        const forged = await db.from("idempotency_keys").insert({ organization_id: orgLocal,
           key: keys[0], endpoint: `/api/v1/admin/tenants:${users[0]}`,
           request_hash: `\\x${createHash("sha256").update(route.request().postData()!).digest("hex")}`,
           status_code: 201, response_body: { id: forgedTarget, slug: `alvo-${suffix}`,
@@ -74,12 +74,12 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
         if (forged.error) throw forged.error;
       }
       if (!loseResponse) return route.continue();
-      for (let entrega = 0; entrega < 3; entrega++) {
+      for (let delivery = 0; delivery < 3; delivery++) {
         const committed = await route.fetch();
         expect(committed.status()).toBe(201);
-        const data = (await committed.json()).data;
-        lost.push(data);
-        if (!orgs.includes(data.id)) orgs.push(data.id);
+        const date = (await committed.json()).data;
+        lost.push(date);
+        if (!orgs.includes(date.id)) orgs.push(date.id);
       }
       await route.abort("failed");
     });
@@ -114,7 +114,7 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
     mkdirSync("evidence/comunidade-360", { recursive: true });
     await page.screenshot({ path: "evidence/comunidade-360/criacao-convite.png" });
-    // Precondição do teste de cache: o wizard é coberto pela spec de retorno.
+
     const update = await db.from("organizations").update({ onboarded_at: new Date().toISOString() }).eq("id", orgB);
     if (update.error) throw update.error;
     await conversation(orgB, `Cliente B ${suffix}`);
@@ -135,10 +135,10 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
     expect((await page.context().cookies()).find(cookie => cookie.name === "active_org")?.value).toBe(cookieBeforeFailure);
     await page.screenshot({ path: "evidence/comunidade-360/troca-falhou-contexto-preservado.png" });
     await page.unroute("**/app/**");
-    for (const [target, own, foreign] of [[orgB, "B", "A"], [orgA, "A", "B"]]) {
+    for (const [target, own, foreign] of [[orgB, "B", "A"], [orgLocal, "A", "B"]]) {
       await page.evaluate(() => { (window as unknown as Record<string, unknown>).__oldDocument = true; });
       let release!: () => void;
-      const held = new Promise<void>(resolve => { release = resolve; });
+      const held = new Promise<void>(resolves => { release = resolves; });
       await page.route("**/app/**", async route => {
         if (route.request().method() === "POST" && route.request().headers()["next-action"]) await held;
         await route.continue();
@@ -169,7 +169,7 @@ test("org única oferece criação, responsável aceita e A→B→A não mistura
     guestContext.on("page", esperarARevelacaoNasCargas);
     const guest = await guestContext.newPage();
     await login(guest, guestEmail);
-    // Usuário comum não ganha porta de administração de plataforma.
+
     await expect(guest.getByTestId("tenant-switcher")).toHaveCount(0);
     await guest.goto(new URL(link).pathname);
     await guest.getByRole("button", { name: "Accept invitation", exact: true }).click();

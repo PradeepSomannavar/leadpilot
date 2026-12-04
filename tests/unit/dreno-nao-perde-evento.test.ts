@@ -12,7 +12,7 @@ vi.mock("@/lib/event-log/dispatcher", () => ({
 import { DETALHE_TECNICO, IA_QUE_NAO_RESPONDEU } from "@/lib/event-log/aviso-de-evento-morto";
 import { drainEventLog } from "@/lib/event-log/drain";
 
-interface Chamada {
+interface Call {
   tabela: string;
   op: string;
   payload?: Record<string, unknown>;
@@ -20,95 +20,95 @@ interface Chamada {
 }
 
 function dublarAdmin(
-  linhas: Array<Record<string, unknown>>,
-  avisoAberto:
+  rows: Array<Record<string, unknown>>,
+  noticeOpen:
     | Record<string, unknown>
     | null
-    | ((chamadas: Chamada[]) => Record<string, unknown> | null) = null,
-  /** O que está preso em `processing` além da janela. Só a consulta que filtra por esse status as vê. */
+    | ((calls: Call[]) => Record<string, unknown> | null) = null,
+
   presos: Array<Record<string, unknown>> = [],
 ) {
-  const chamadas: Chamada[] = [];
+  const calls: Call[] = [];
 
-  function cadeia(tabela: string) {
-    const registro: Chamada = { tabela, op: "select", filtros: [] };
-    let ehUpdateDeReclamacao = false;
-    let ehClaim = false;
+  function chain(table: string) {
+    const record: Call = { tabela: table, op: "select", filtros: [] };
+    let isUpdateComplaint = false;
+    let isClaim = false;
 
     const self: Record<string, unknown> = {
       select: () => {
-        // `.select()` depois de `.update()` é o retorno do update, não uma
-        // consulta nova: não sobrescreve a operação registrada.
-        if (registro.op === "select") chamadas.push(registro);
+
+
+        if (record.op === "select") calls.push(record);
         return self;
       },
       update: (payload: Record<string, unknown>) => {
-        registro.op = "update";
-        registro.payload = payload;
-        chamadas.push(registro);
-        ehUpdateDeReclamacao = payload.attempts !== undefined && payload.last_error !== undefined;
-        ehClaim = payload.status === "processing";
+        record.op = "update";
+        record.payload = payload;
+        calls.push(record);
+        isUpdateComplaint = payload.attempts !== undefined && payload.last_error !== undefined;
+        isClaim = payload.status === "processing";
         return self;
       },
       eq: (c: string, v: unknown) => {
-        registro.filtros.push(["eq", c, v]);
+        record.filtros.push(["eq", c, v]);
         return self;
       },
       neq: (c: string, v: unknown) => {
-        registro.filtros.push(["neq", c, v]);
+        record.filtros.push(["neq", c, v]);
         return self;
       },
       lt: (c: string, v: unknown) => {
-        registro.filtros.push(["lt", c, v]);
+        record.filtros.push(["lt", c, v]);
         return self;
       },
       or: (v: unknown) => {
-        registro.filtros.push(["or", "", v]);
+        record.filtros.push(["or", "", v]);
         return self;
       },
       in: (c: string, v: unknown) => {
-        registro.filtros.push(["in", c, v]);
+        record.filtros.push(["in", c, v]);
         return self;
       },
       insert: (payload: Record<string, unknown>) => {
-        registro.op = "insert";
-        registro.payload = payload;
-        chamadas.push(registro);
+        record.op = "insert";
+        record.payload = payload;
+        calls.push(record);
         return self;
       },
       order: () => self,
       limit: () => self,
       maybeSingle: () => self,
       then: (resolve: (r: unknown) => void) => {
-        if (registro.op === "insert") {
+        if (record.op === "insert") {
           resolve({ error: null });
           return;
         }
-        if (registro.op === "update") {
-          const id = registro.filtros.find(([tipo, col]) => tipo === "eq" && col === "id")?.[2];
-          resolve({ data: ehClaim || ehUpdateDeReclamacao ? [{ id: id ?? "e1" }] : [{ id: "e1" }] });
+        if (record.op === "update") {
+          const id = record.filtros.find(([type, col]) => type === "eq" && col === "id")?.[2];
+          resolve({ data: isClaim || isUpdateComplaint ? [{ id: id ?? "e1" }] : [{ id: "e1" }] });
           return;
         }
-        if (tabela === "agent_inbox_items") {
+        if (table === "agent_inbox_items") {
           resolve({
-            data: typeof avisoAberto === "function" ? avisoAberto(chamadas) : avisoAberto,
+            data: typeof noticeOpen === "function" ? noticeOpen(calls) : noticeOpen,
             error: null,
           });
           return;
         }
-        const pedePresos = registro.filtros.some(
-          ([tipo, col, val]) => tipo === "eq" && col === "status" && val === "processing",
+        const askPresos = record.filtros.some(
+          ([type, col, val]) => type === "eq" && col === "status" && val === "processing",
         );
-        resolve({ data: pedePresos ? presos : linhas, error: null });
+        resolve({ data: askPresos ? presos : rows, error: null });
       },
     };
     return self;
   }
 
-  return { admin: { from: (t: string) => cadeia(t) }, chamadas };
+  return { admin: { from: (t: string) => chain(t) }, chamadas: calls };
 }
 
-const LINHA = {
+const ROW = {
   id: "e1",
   organization_id: "org-1",
   event_type: "knowledge_source.updated",
@@ -127,271 +127,271 @@ beforeEach(() => {
   handlers.mockReturnValue([{ key: "k", events: ["knowledge_source.updated"] }]);
 });
 
-describe("drainEventLog — evento preso volta para a fila, e a volta conta", () => {
-  const PRESO = { id: "p1", organization_id: "org-1", event_type: "knowledge_source.updated", attempts: 0 };
+describe("drainEventLog — trapped event returns to the queue, and the return counts", () => {
+  const STUCK = { id: "p1", organization_id: "org-1", event_type: "knowledge_source.updated", attempts: 0 };
 
-  function reclamacoes(chamadas: Chamada[]) {
-    return chamadas.filter(
+  function complaints(calls: Call[]) {
+    return calls.filter(
       (c) =>
         c.tabela === "event_log" &&
         c.op === "update" &&
         c.payload?.attempts !== undefined &&
-        c.filtros.some(([tipo, col, val]) => tipo === "eq" && col === "status" && val === "processing"),
+        c.filtros.some(([type, col, val]) => type === "eq" && col === "status" && val === "processing"),
     );
   }
 
-  it("procura `processing` velho com janela de tempo, e devolve para `pending`", async () => {
+  it("looks for old `processing` with time window, and returns it to `pending`", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "ok" }]);
-    const { admin, chamadas } = dublarAdmin([], null, [PRESO]);
+    const { admin, chamadas: calls } = dublarAdmin([], null, [STUCK]);
 
     await drainEventLog(admin as never);
 
-    const busca = chamadas.find(
+    const search = calls.find(
       (c) =>
         c.tabela === "event_log" &&
         c.op === "select" &&
-        c.filtros.some(([tipo, col, val]) => tipo === "eq" && col === "status" && val === "processing"),
+        c.filtros.some(([type, col, val]) => type === "eq" && col === "status" && val === "processing"),
     );
-    expect(busca, "nada procura evento preso em processing").toBeDefined();
-    // A janela existe: sem ela, a reclamação pegaria o evento que ESTÁ sendo
-    // processado agora e dois workers agiriam sobre o mesmo evento.
+    expect(search, "nada procura evento preso em processing").toBeDefined();
+
+
     expect(
-      busca!.filtros.some(([tipo, col]) => tipo === "lt" && col === "updated_at"),
+      search!.filtros.some(([type, col]) => type === "lt" && col === "updated_at"),
       "reclamou sem janela de tempo — trocaria evento parado por efeito em dobro",
     ).toBe(true);
-    const [volta] = reclamacoes(chamadas);
-    expect(volta, "nada devolve o evento preso").toBeDefined();
-    expect(volta!.payload?.status).toBe("pending");
-    expect(volta!.filtros).toContainEqual(["eq", "id", "p1"]);
+    const [returns] = complaints(calls);
+    expect(returns, "nada devolve o evento preso").toBeDefined();
+    expect(returns!.payload?.status).toBe("pending");
+    expect(returns!.filtros).toContainEqual(["eq", "id", "p1"]);
   });
 
-  it("a volta CONTA como tentativa — e a PRIMEIRA volta fica pronta para o mesmo tique", async () => {
+  it("the lap COUNTS as an attempt — and the FIRST lap is ready for the same tick", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "ok" }]);
-    const { admin, chamadas } = dublarAdmin([], null, [PRESO]);
+    const { admin, chamadas: calls } = dublarAdmin([], null, [STUCK]);
 
     await drainEventLog(admin as never);
 
-    const [volta] = reclamacoes(chamadas);
-    expect(volta!.payload?.attempts, "voltou para a fila com as tentativas intactas").toBe(1);
-    expect(String(volta!.payload?.last_error)).toMatch(/attempt didn't come back within 10 min \(process killed\?\)/);
+    const [returns] = complaints(calls);
+    expect(returns!.payload?.attempts, "voltou para a fila com as tentativas intactas").toBe(1);
+    expect(String(returns!.payload?.last_error)).toMatch(/attempt didn't come back within 10 min \(process killed\?\)/);
     expect(
-      volta!.payload?.next_attempt_at,
+      returns!.payload?.next_attempt_at,
       "primeira volta com backoff: o órfão de deploy passaria a esperar, e a espera é o defeito do caso 9",
     ).toBeNull();
   });
 
-  it("da SEGUNDA volta em diante o backoff entra — é ele que quebra o laço do evento envenenado", async () => {
+  it("from the SECOND round onwards the backoff enters — it is what breaks the loop of the poisoned event", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "ok" }]);
-    const { admin, chamadas } = dublarAdmin([], null, [{ ...PRESO, attempts: 1 }]);
+    const { admin, chamadas: calls } = dublarAdmin([], null, [{ ...STUCK, attempts: 1 }]);
 
     await drainEventLog(admin as never);
 
-    const [volta] = reclamacoes(chamadas);
-    expect(volta!.payload?.attempts).toBe(2);
-    expect(volta!.payload?.next_attempt_at, "segunda volta sem backoff").toBeTruthy();
+    const [returns] = complaints(calls);
+    expect(returns!.payload?.attempts).toBe(2);
+    expect(returns!.payload?.next_attempt_at, "segunda volta sem backoff").toBeTruthy();
     expect(
-      new Date(String(volta!.payload?.next_attempt_at)).getTime(),
+      new Date(String(returns!.payload?.next_attempt_at)).getTime(),
       "o backoff da segunda volta é 2^2 = 4 min",
     ).toBeGreaterThan(Date.now() + 60_000);
   });
 
-  it("na quinta volta o evento morre e avisa a Central — igual à quinta falha", async () => {
+  it("on the fifth lap the event dies and notifies the Central — same as the fifth failure", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "ok" }]);
-    const { admin, chamadas } = dublarAdmin([], null, [{ ...PRESO, attempts: 4 }]);
+    const { admin, chamadas: calls } = dublarAdmin([], null, [{ ...STUCK, attempts: 4 }]);
 
-    const resumo = await drainEventLog(admin as never);
+    const summary = await drainEventLog(admin as never);
 
-    const [volta] = reclamacoes(chamadas);
-    expect(volta!.payload?.status).toBe("dead");
-    expect(volta!.payload?.attempts).toBe(5);
-    expect(volta!.payload?.next_attempt_at).toBeNull();
-    expect(resumo.dead).toBe(1);
-    const aviso = chamadas.find((c) => c.op === "insert" && c.tabela === "agent_inbox_items");
-    expect(aviso, "evento envenenado morreu sem abrir aviso na Central").toBeDefined();
-    expect(aviso!.payload).toMatchObject({ organization_id: "org-1", kind: "event_dead" });
-    expect(String(aviso!.payload?.body)).toContain("attempt didn't come back within 10 min (process killed?)");
+    const [returns] = complaints(calls);
+    expect(returns!.payload?.status).toBe("dead");
+    expect(returns!.payload?.attempts).toBe(5);
+    expect(returns!.payload?.next_attempt_at).toBeNull();
+    expect(summary.dead).toBe(1);
+    const notice = calls.find((c) => c.op === "insert" && c.tabela === "agent_inbox_items");
+    expect(notice, "evento envenenado morreu sem abrir aviso na Central").toBeDefined();
+    expect(notice!.payload).toMatchObject({ organization_id: "org-1", kind: "event_dead" });
+    expect(String(notice!.payload?.body)).toContain("attempt didn't come back within 10 min (process killed?)");
   });
 
-  it("a reclamação acontece ANTES da seleção, senão o evento devolvido só rodaria no próximo tique", async () => {
+  it("the complaint happens BEFORE the selection, otherwise the returned event would only run on the next tick", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "ok" }]);
-    const { admin, chamadas } = dublarAdmin([], null, [PRESO]);
+    const { admin, chamadas: calls } = dublarAdmin([], null, [STUCK]);
 
     await drainEventLog(admin as never);
 
-    const iReclama = chamadas.findIndex((c) => c.op === "update" && c.payload?.status === "pending");
-    const iSeleciona = chamadas.findIndex(
-      (c) => c.op === "select" && c.filtros.some(([tipo, col, val]) => tipo === "eq" && col === "status" && val === "pending"),
+    const iReclama = calls.findIndex((c) => c.op === "update" && c.payload?.status === "pending");
+    const iSeleciona = calls.findIndex(
+      (c) => c.op === "select" && c.filtros.some(([type, col, val]) => type === "eq" && col === "status" && val === "pending"),
     );
     expect(iReclama).toBeGreaterThanOrEqual(0);
     expect(iSeleciona).toBeGreaterThan(iReclama);
   });
 
-  it("varredura desligada num tick não deixa o preso fora da fila para sempre (#3693)", async () => {
+  it("scanning turned off on a tick does not leave the prisoner out of the queue forever (#3693)", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "ok" }]);
 
-    function buscaDeProcessing(chamadas: Chamada[]) {
-      return chamadas.filter(
+    function searchOfProcessing(calls: Call[]) {
+      return calls.filter(
         (c) =>
           c.tabela === "event_log" &&
           c.op === "select" &&
-          c.filtros.some(([tipo, col, val]) => tipo === "eq" && col === "status" && val === "processing"),
+          c.filtros.some(([type, col, val]) => type === "eq" && col === "status" && val === "processing"),
       );
     }
 
-    const semVarredura = dublarAdmin([], null, [PRESO]);
-    const resumo = await drainEventLog(semVarredura.admin as never, { varrerPresos: false });
+    const withoutScan = dublarAdmin([], null, [STUCK]);
+    const summary = await drainEventLog(withoutScan.admin as never, { varrerPresos: false });
 
     expect(
-      buscaDeProcessing(semVarredura.chamadas),
+      searchOfProcessing(withoutScan.chamadas),
       "o tick que pulou a varredura consultou `processing` mesmo assim",
     ).toHaveLength(0);
-    expect(reclamacoes(semVarredura.chamadas)).toHaveLength(0);
-    expect(resumo.dead).toBe(0);
+    expect(complaints(withoutScan.chamadas)).toHaveLength(0);
+    expect(summary.dead).toBe(0);
 
-    // O tick seguinte, com a varredura de volta (o default é varrer), recupera o
-    // MESMO evento — varredura menos frequente é atraso, não abandono.
-    const depois = dublarAdmin([], null, [PRESO]);
-    await drainEventLog(depois.admin as never);
 
-    const [volta] = reclamacoes(depois.chamadas);
-    expect(volta, "o preso nunca mais foi procurado depois de um tick sem varredura").toBeDefined();
-    expect(volta!.filtros).toContainEqual(["eq", "id", "p1"]);
+
+    const after = dublarAdmin([], null, [STUCK]);
+    await drainEventLog(after.admin as never);
+
+    const [returns] = complaints(after.chamadas);
+    expect(returns, "o preso nunca mais foi procurado depois de um tick sem varredura").toBeDefined();
+    expect(returns!.filtros).toContainEqual(["eq", "id", "p1"]);
   });
 
-  it("sem evento preso, nada é reclamado (controle)", async () => {
+  it("no stuck event, nothing is claimed (control)", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "ok" }]);
-    const { admin, chamadas } = dublarAdmin([]);
+    const { admin, chamadas: calls } = dublarAdmin([]);
 
     await drainEventLog(admin as never);
 
-    expect(reclamacoes(chamadas)).toHaveLength(0);
+    expect(complaints(calls)).toHaveLength(0);
   });
 });
 
-describe("drainEventLog — o motivo de um `skipped` sobrevive à linha", () => {
-  it("grava o detail do skip em last_error, sem mudar o desfecho", async () => {
+describe("drainEventLog — the reason a `skipped` survives the line", () => {
+  it("writes the skip detail to last_error, without changing the outcome", async () => {
     dispatch.mockResolvedValue([
       { consumer_key: "rag-indexer.v1", status: "skipped", detail: "conversas_tem_pipeline_proprio" },
     ]);
-    const { admin, chamadas } = dublarAdmin([LINHA]);
+    const { admin, chamadas: calls } = dublarAdmin([ROW]);
 
-    const resumo = await drainEventLog(admin as never);
+    const summary = await drainEventLog(admin as never);
 
-    expect(resumo.done, "skipped continua contando como concluído").toBe(1);
-    const final = chamadas.filter((c) => c.op === "update" && c.payload?.status === "done").pop();
-    expect(final, "o evento não foi concluído").toBeDefined();
-    expect(String(final!.payload?.last_error)).toContain("conversas_tem_pipeline_proprio");
+    expect(summary.done, "skipped continua contando como concluído").toBe(1);
+    const end = calls.filter((c) => c.op === "update" && c.payload?.status === "done").pop();
+    expect(end, "o evento não foi concluído").toBeDefined();
+    expect(String(end!.payload?.last_error)).toContain("conversas_tem_pipeline_proprio");
   });
 
-  it("skip SEM detail não inventa last_error (controle)", async () => {
-    // Sem este controle, o caso acima passaria com o dreno escrevendo qualquer
-    // coisa em `last_error` — inclusive `undefined` virando texto.
+  it("skip SEM detail does not invent last_error (control)", async () => {
+
+
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "skipped" }]);
-    const { admin, chamadas } = dublarAdmin([LINHA]);
+    const { admin, chamadas: calls } = dublarAdmin([ROW]);
 
     await drainEventLog(admin as never);
 
-    const final = chamadas.filter((c) => c.op === "update" && c.payload?.status === "done").pop();
-    expect(final!.payload).not.toHaveProperty("last_error");
+    const end = calls.filter((c) => c.op === "update" && c.payload?.status === "done").pop();
+    expect(end!.payload).not.toHaveProperty("last_error");
   });
 });
 
-describe("drainEventLog — evento morto abre aviso na Central", () => {
-  const MORIBUNDO = { ...LINHA, attempts: 4 }; // a 5ª falha é a que mata
+describe("drainEventLog — dead event opens warning in Central", () => {
+  const MORIBUNDO = { ...ROW, attempts: 4 };
 
-  function avisos(chamadas: Chamada[]) {
-    return chamadas.filter((c) => c.op === "insert" && c.tabela === "agent_inbox_items");
+  function notices(calls: Call[]) {
+    return calls.filter((c) => c.op === "insert" && c.tabela === "agent_inbox_items");
   }
 
-  it("na tentativa que mata, insere `event_dead` com o motivo e a organização", async () => {
+  it("in the attempt that kills, insert `event_dead` with the reason and organization", async () => {
     dispatch.mockResolvedValue([
       { consumer_key: "media-derive.v1", status: "error", detail: "transcription_401" },
     ]);
-    const { admin, chamadas } = dublarAdmin([MORIBUNDO]);
+    const { admin, chamadas: calls } = dublarAdmin([MORIBUNDO]);
 
-    const resumo = await drainEventLog(admin as never);
+    const summary = await drainEventLog(admin as never);
 
-    expect(resumo.dead, "o evento não foi dado como morto").toBe(1);
-    const [aviso] = avisos(chamadas);
-    expect(aviso, "evento morreu sem abrir aviso na Central").toBeDefined();
-    expect(aviso!.payload).toMatchObject({
+    expect(summary.dead, "o evento não foi dado como morto").toBe(1);
+    const [notice] = notices(calls);
+    expect(notice, "evento morreu sem abrir aviso na Central").toBeDefined();
+    expect(notice!.payload).toMatchObject({
       organization_id: "org-1",
       kind: "event_dead",
       severity: "critical",
     });
-    expect(String(aviso!.payload?.body)).toContain("transcription_401");
-    // O nome do evento sai do título (quem lê a Central não programa) e fica no corpo, no detalhe técnico.
-    expect(String(aviso!.payload?.title)).not.toContain(MORIBUNDO.event_type);
-    expect(String(aviso!.payload?.body)).toContain(MORIBUNDO.event_type);
-    // No corpo, o nome do evento vai para o detalhe técnico, no fim — o começo é
-    // lido por quem não programa (ver `aviso-de-evento-morto.ts`).
-    const corpo = String(aviso!.payload?.body);
-    expect(corpo.indexOf(DETALHE_TECNICO), "o corpo sem o rótulo de detalhe técnico").toBeGreaterThan(0);
-    expect(corpo.slice(corpo.indexOf(DETALHE_TECNICO))).toContain(MORIBUNDO.event_type);
-    expect(String(aviso!.payload?.body)).not.toMatch(/reprocess/i);
-    expect(String(aviso!.payload?.body)).toContain("once the cause is fixed, mark it as resolved to be notified again.");
-    expect(aviso!.payload).not.toHaveProperty("ref_kind");
+    expect(String(notice!.payload?.body)).toContain("transcription_401");
+
+    expect(String(notice!.payload?.title)).not.toContain(MORIBUNDO.event_type);
+    expect(String(notice!.payload?.body)).toContain(MORIBUNDO.event_type);
+
+
+    const body = String(notice!.payload?.body);
+    expect(body.indexOf(DETALHE_TECNICO), "o corpo sem o rótulo de detalhe técnico").toBeGreaterThan(0);
+    expect(body.slice(body.indexOf(DETALHE_TECNICO))).toContain(MORIBUNDO.event_type);
+    expect(String(notice!.payload?.body)).not.toMatch(/reprocess/i);
+    expect(String(notice!.payload?.body)).toContain("once the cause is fixed, mark it as resolved to be notified again.");
+    expect(notice!.payload).not.toHaveProperty("ref_kind");
   });
 
-  it("falha que ainda VAI tentar de novo não avisa (controle)", async () => {
-    // Sem este controle, o caso acima passaria com o dreno abrindo aviso a cada
-    // tentativa — cinco avisos por evento, que é como a Central deixa de ser lida.
+  it("failure that will still try again does not warn (control)", async () => {
+
+
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "error", detail: "timeout" }]);
-    const { admin, chamadas } = dublarAdmin([{ ...LINHA, attempts: 0 }]);
+    const { admin, chamadas: calls } = dublarAdmin([{ ...ROW, attempts: 0 }]);
 
-    const resumo = await drainEventLog(admin as never);
+    const summary = await drainEventLog(admin as never);
 
-    expect(resumo.failed).toBe(1);
-    expect(resumo.dead).toBe(0);
-    expect(avisos(chamadas), "avisou antes de o evento morrer").toHaveLength(0);
+    expect(summary.failed).toBe(1);
+    expect(summary.dead).toBe(0);
+    expect(notices(calls), "avisou antes de o evento morrer").toHaveLength(0);
   });
 
-  it("com aviso do mesmo kind já aberto, não abre outro", async () => {
+  it("with warning of the same kind already opened, do not open another", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "error", detail: "boom" }]);
-    const { admin, chamadas } = dublarAdmin([MORIBUNDO], { id: "aviso-1" });
+    const { admin, chamadas: calls } = dublarAdmin([MORIBUNDO], { id: "aviso-1" });
 
     await drainEventLog(admin as never);
 
-    expect(avisos(chamadas), "Central inundada é Central que ninguém abre").toHaveLength(0);
+    expect(notices(calls), "Central inundada é Central que ninguém abre").toHaveLength(0);
   });
 
-  it("o aviso aberto da IA que deixou de responder NÃO cala o de outro processamento", async () => {
+  it("the open warning of the AI that has stopped responding DOES NOT silence that of other processing", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "media-derive.v1", status: "error", detail: "timeout" }]);
-    const soOAvisoDaIaAberto = (feitas: Chamada[]) => {
-      const consulta = [...feitas]
+    const onlyNoticeOfIaOpen = (feitas: Call[]) => {
+      const query = [...feitas]
         .reverse()
         .find((c) => c.tabela === "agent_inbox_items" && c.op === "select");
-      const excluiAIa = consulta?.filtros.some(
-        ([op, coluna, valor]) => op === "neq" && coluna === "title" && valor === IA_QUE_NAO_RESPONDEU.titulo,
+      const deletesIa = query?.filtros.some(
+        ([op, column, value]) => op === "neq" && column === "title" && value === IA_QUE_NAO_RESPONDEU.titulo,
       );
-      return excluiAIa ? null : { id: "aviso-da-ia" };
+      return deletesIa ? null : { id: "aviso-da-ia" };
     };
-    const { admin, chamadas } = dublarAdmin([MORIBUNDO], soOAvisoDaIaAberto);
+    const { admin, chamadas: calls } = dublarAdmin([MORIBUNDO], onlyNoticeOfIaOpen);
 
     await drainEventLog(admin as never);
 
-    const [aviso] = avisos(chamadas);
-    expect(aviso, "o aviso aberto da IA engoliu a morte de outro processamento").toBeDefined();
-    // O nome do evento sai do título (quem lê a Central não programa) e fica no corpo, no detalhe técnico.
-    expect(String(aviso!.payload?.title)).not.toContain(MORIBUNDO.event_type);
-    expect(String(aviso!.payload?.body)).toContain(MORIBUNDO.event_type);
-    expect(String(aviso!.payload?.body)).toContain("While this warning is open, other automatic tasks that stop trying don't open a new warning (an AI that stops replying to a customer opens its own):");
+    const [notice] = notices(calls);
+    expect(notice, "o aviso aberto da IA engoliu a morte de outro processamento").toBeDefined();
+
+    expect(String(notice!.payload?.title)).not.toContain(MORIBUNDO.event_type);
+    expect(String(notice!.payload?.body)).toContain(MORIBUNDO.event_type);
+    expect(String(notice!.payload?.body)).toContain("While this warning is open, other automatic tasks that stop trying don't open a new warning (an AI that stops replying to a customer opens its own):");
   });
 
-  it("mil eventos mortos na mesma rodada abrem UM aviso, não mil", async () => {
+  it("a thousand dead events in the same round open ONE warning, not a thousand", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "error", detail: "boom" }]);
-    const mil = Array.from({ length: 1000 }, (_, i) => ({ ...MORIBUNDO, id: `e${i}` }));
-    const { admin, chamadas } = dublarAdmin(mil, (feitas) =>
+    const thousand = Array.from({ length: 1000 }, (_, i) => ({ ...MORIBUNDO, id: `e${i}` }));
+    const { admin, chamadas: calls } = dublarAdmin(thousand, (feitas) =>
       feitas.some((c) => c.op === "insert" && c.tabela === "agent_inbox_items") ? { id: "aviso-1" } : null,
     );
 
-    const resumo = await drainEventLog(admin as never, { limit: 1000 });
+    const summary = await drainEventLog(admin as never, { limit: 1000 });
 
-    expect(resumo.dead, "o dublê não matou os mil").toBe(1000);
-    expect(avisos(chamadas), "Central inundada é Central que ninguém abre").toHaveLength(1);
+    expect(summary.dead, "o dublê não matou os mil").toBe(1000);
+    expect(notices(calls), "Central inundada é Central que ninguém abre").toHaveLength(1);
   });
 
-  it("recusa do INSERT não derruba o dreno", async () => {
+  it("INSERT refusal does not knock down the drain", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "k", status: "error", detail: "boom" }]);
     const { admin } = dublarAdmin([MORIBUNDO]);
     const original = admin.from;
@@ -407,8 +407,8 @@ describe("drainEventLog — evento morto abre aviso na Central", () => {
       return c as never;
     };
 
-    const resumo = await drainEventLog(admin as never);
+    const summary = await drainEventLog(admin as never);
 
-    expect(resumo.dead, "aviso recusado derrubou o dreno").toBe(1);
+    expect(summary.dead, "aviso recusado derrubou o dreno").toBe(1);
   });
 });

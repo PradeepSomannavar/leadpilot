@@ -13,7 +13,7 @@ vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() })
 const PIPELINE = "p-1";
 const LEAD = "l-1";
 
-function quadro(): BoardData {
+function board(): BoardData {
   return {
     pipeline: { id: PIPELINE } as BoardData["pipeline"],
     stages: [],
@@ -36,11 +36,11 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 beforeEach(() => {
   post.mockReset();
   qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  qc.setQueryData(["board", PIPELINE], quadro());
+  qc.setQueryData(["board", PIPELINE], board());
 });
 
-describe("mover o mesmo card duas vezes seguidas", () => {
-  it("o segundo movimento manda o updated_at que o servidor devolveu no primeiro", async () => {
+describe("move the same card twice in a row", () => {
+  it("the second movement sends the updated_at that the server returned in the first", async () => {
     post.mockResolvedValueOnce({
       data: { id: LEAD, stage_id: "s-2", position_in_stage: 1500, updated_at: "2026-09-15T12:00:01.500Z" },
     });
@@ -56,7 +56,7 @@ describe("mover o mesmo card duas vezes seguidas", () => {
       }),
     );
 
-    // O que o quadro passa no segundo arrastar é o `updated_at` do card no cache.
+
     const card = qc.getQueryData<BoardData>(["board", PIPELINE])!.leads.find((l) => l.id === LEAD)!;
     expect(card.updated_at).toBe("2026-09-15T12:00:01.500Z");
     expect(card.stage_id).toBe("s-2");

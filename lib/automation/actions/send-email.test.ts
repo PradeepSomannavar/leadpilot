@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-// A cifragem da conta Resend precisa da chave ANTES de `lib/env` carregar.
+
 vi.hoisted(() => {
   process.env.AI_CRED_AES_KEY = "iBc1Z2gYaAH4rEHs1dHQ2dvNQ6t4OfrdE1/Y6OSvtZY=";
 });
@@ -9,7 +9,7 @@ vi.mock("@/lib/email/roteador", () => ({ sendEmail: vi.fn() }));
 
 const { orgSendMock } = vi.hoisted(() => ({ orgSendMock: vi.fn() }));
 vi.mock("resend", () => ({
-  // `function` (não arrow) para ser CONSTRUÍVEL: a ação faz `new Resend(...)`.
+
   Resend: vi.fn(function () {
     return { emails: { send: orgSendMock }, domains: { list: vi.fn() } };
   }),
@@ -26,7 +26,7 @@ import {
   LIMITE_DE_EMAILS_POR_JANELA,
 } from "@/lib/automation/actions/send-email";
 
-const enviar = vi.mocked(sendEmail);
+const send = vi.mocked(sendEmail);
 
 const CONFIG = {
   destinatario: "contato",
@@ -35,8 +35,8 @@ const CONFIG = {
   formato: "texto",
 };
 
-/** O contexto que o motor entrega: lead com campos personalizados + contato. */
-function contexto(): Record<string, unknown> {
+
+function context(): Record<string, unknown> {
   return {
     lead: {
       id: "lead-1",
@@ -54,37 +54,37 @@ function contexto(): Record<string, unknown> {
   };
 }
 
-/** Linha de `user_organizations` como o banco a guarda. */
-interface Vinculo {
+
+interface Link {
   user_id: string;
   organization_id: string;
   revoked_at: string | null;
 }
 
-const EQUIPE_ATIVA: Vinculo[] = [{ user_id: "dono-1", organization_id: "org-1", revoked_at: null }];
+const ACTIVE_TEAM: Link[] = [{ user_id: "dono-1", organization_id: "org-1", revoked_at: null }];
 
-function tabelaDeVinculos(linhas: Vinculo[], falha: { message: string } | null) {
-  let restantes = [...linhas];
-  const consulta = {
-    select: () => consulta,
-    eq: (coluna: keyof Vinculo, valor: string) => {
-      restantes = restantes.filter((l) => l[coluna] === valor);
-      return consulta;
+function linksTable(rows: Link[], failure: { message: string } | null) {
+  let remaining = [...rows];
+  const query = {
+    select: () => query,
+    eq: (column: keyof Link, value: string) => {
+      remaining = remaining.filter((l) => l[column] === value);
+      return query;
     },
-    is: (coluna: keyof Vinculo, valor: null) => {
-      restantes = restantes.filter((l) => l[coluna] === valor);
-      return consulta;
+    is: (column: keyof Link, value: null) => {
+      remaining = remaining.filter((l) => l[column] === value);
+      return query;
     },
     maybeSingle: async () =>
-      falha ? { data: null, error: falha } : { data: restantes[0] ?? null, error: null },
+      failure ? { data: null, error: failure } : { data: remaining[0] ?? null, error: null },
   };
-  return consulta;
+  return query;
 }
 
-/** Uma linha de qualquer tabela do resumo, como o PostgREST a devolve. */
-type Linha = Record<string, unknown>;
 
-function tabelasDoResumo(): Record<string, Linha[]> {
+type Row = Record<string, unknown>;
+
+function tablesOfSummary(): Record<string, Row[]> {
   return {
     organizations: [{ id: "org-1", locale: "pt-BR" }],
     crm_lead_scores: [
@@ -108,87 +108,87 @@ function tabelasDoResumo(): Record<string, Linha[]> {
   };
 }
 
-/** O mesmo dublê, para as tabelas do resumo: aplica os filtros e devolve a primeira linha. */
-function tabelaGenerica(linhas: Linha[]) {
-  let restantes = [...linhas];
-  const consulta = {
-    select: () => consulta,
-    eq: (coluna: string, valor: unknown) => {
-      restantes = restantes.filter((l) => l[coluna] === valor);
-      return consulta;
+
+function genericTable(rows: Row[]) {
+  let remaining = [...rows];
+  const query = {
+    select: () => query,
+    eq: (column: string, value: unknown) => {
+      remaining = remaining.filter((l) => l[column] === value);
+      return query;
     },
-    is: () => consulta,
-    order: () => consulta,
-    limit: () => consulta,
-    maybeSingle: async () => ({ data: restantes[0] ?? null, error: null }),
+    is: () => query,
+    order: () => query,
+    limit: () => query,
+    maybeSingle: async () => ({ data: remaining[0] ?? null, error: null }),
   };
-  return consulta;
+  return query;
 }
 
-/** Quais tabelas a ação LEU — é assim que o teste prova que o resumo é sob demanda. */
-interface Leitura {
-  tabelas: Record<string, Linha[]>;
+
+interface Reading {
+  tabelas: Record<string, Row[]>;
   lidas: string[];
 }
 
-function tabelaDaOrganizacao(marca: Record<string, unknown> | null, leitura: Leitura | null) {
-  const linha: Linha = {
+function organizationTable(brand: Record<string, unknown> | null, reading: Reading | null) {
+  const row: Row = {
     id: "org-1",
     locale: "pt-BR",
-    settings: marca === null ? null : { branding: marca },
+    settings: brand === null ? null : { branding: brand },
   };
-  let restantes: Linha[] = [linha];
-  let colunas = "";
-  const consulta = {
+  let remaining: Row[] = [row];
+  let columns = "";
+  const query = {
     select: (c: string) => {
-      colunas = c;
-      return consulta;
+      columns = c;
+      return query;
     },
-    eq: (coluna: string, valor: unknown) => {
-      restantes = restantes.filter((l) => l[coluna] === valor);
-      return consulta;
+    eq: (column: string, value: unknown) => {
+      remaining = remaining.filter((l) => l[column] === value);
+      return query;
     },
-    is: () => consulta,
+    is: () => query,
     maybeSingle: async () => {
-      if (colunas.includes("locale")) {
-        // A leitura do idioma só existe junto com o resumo: se ela acontecer sem
-        // `{{resumo}}` no modelo, o dublê diz isso em vez de devolver um valor.
-        if (leitura === null) throw new Error("leitura do resumo sem {{resumo}} no modelo");
-        leitura.lidas.push("organizations");
+      if (columns.includes("locale")) {
+
+
+        if (reading === null) throw new Error("leitura do resumo sem {{resumo}} no modelo");
+        reading.lidas.push("organizations");
       }
-      return { data: restantes[0] ?? null, error: null };
+      return { data: remaining[0] ?? null, error: null };
     },
   };
-  return consulta;
+  return query;
 }
 
 function ctx(
   override: Record<string, unknown> = {},
-  vinculos: Vinculo[] = EQUIPE_ATIVA,
-  falhaDaConsulta: { message: string } | null = null,
-  resumo: Leitura | null = null,
-  emailDoAcesso: (id: string) => string | null = () => "dono@estudio.com",
-  /** O `settings.branding` da organização — o remetente da automação (#3287). */
-  marcaDaOrganizacao: Record<string, unknown> | null = null,
-  /** A linha de `organization_resend_accounts` — a conta Resend conectada (#3287). */
-  contaResend: Linha | null = null,
+  links: Link[] = ACTIVE_TEAM,
+  failureOfQuery: { message: string } | null = null,
+  summary: Reading | null = null,
+  emailOfAccess: (id: string) => string | null = () => "dono@estudio.com",
+
+  organizationBrand: Record<string, unknown> | null = null,
+
+  accountResend: Row | null = null,
 ): ActionCtx {
   return {
     admin: {
       auth: {
         admin: {
-          getUserById: vi.fn(async (id: string) => ({ data: { user: { email: emailDoAcesso(id) } } })),
+          getUserById: vi.fn(async (id: string) => ({ data: { user: { email: emailOfAccess(id) } } })),
         },
       },
-      from: (tabela: string) => {
-        if (tabela === "user_organizations") return tabelaDeVinculos(vinculos, falhaDaConsulta);
-        if (tabela === "organization_resend_accounts") {
-          return tabelaGenerica(contaResend === null ? [] : [contaResend]);
+      from: (table: string) => {
+        if (table === "user_organizations") return linksTable(links, failureOfQuery);
+        if (table === "organization_resend_accounts") {
+          return genericTable(accountResend === null ? [] : [accountResend]);
         }
-        if (tabela === "organizations") return tabelaDaOrganizacao(marcaDaOrganizacao, resumo);
-        if (resumo === null) throw new Error(`tabela inesperada: ${tabela}`);
-        resumo.lidas.push(tabela);
-        return tabelaGenerica(resumo.tabelas[tabela] ?? []);
+        if (table === "organizations") return organizationTable(organizationBrand, summary);
+        if (summary === null) throw new Error(`tabela inesperada: ${table}`);
+        summary.lidas.push(table);
+        return genericTable(summary.tabelas[table] ?? []);
       },
     } as unknown as ActionCtx["admin"],
     organizationId: "org-1",
@@ -206,67 +206,67 @@ function ctx(
       consumed_by: [],
       attempts: 0,
     },
-    context: { ...contexto(), ...override },
+    context: { ...context(), ...override },
   } as ActionCtx;
 }
 
-const acao = () => getAction("send_email");
+const action = () => getAction("send_email");
 
 beforeEach(() => {
-  enviar.mockReset();
+  send.mockReset();
   orgSendMock.mockReset();
-  enviar.mockResolvedValue({ ok: true, id: "e-mail-padrao", via: "smtp" });
+  send.mockResolvedValue({ ok: true, id: "e-mail-padrao", via: "smtp" });
   orgSendMock.mockResolvedValue({ data: { id: "e-mail-da-org" }, error: null });
 });
 
-describe("send_email no schema", () => {
-  it("a regra com a ação é aceita, com destinatário, assunto e corpo", () => {
+describe("send_email in the schema", () => {
+  it("accepts the rule action with recipient, subject and body", () => {
     const parsed = actionSchema.parse({ type: "send_email", config: CONFIG });
     expect(parsed).toEqual({ type: "send_email", config: CONFIG });
   });
 
-  it("destinatário fora do conjunto é recusado na porta", () => {
+  it("rejects recipients outside the supported set at the boundary", () => {
     expect(() =>
       actionSchema.parse({ type: "send_email", config: { ...CONFIG, destinatario: "fax" } }),
     ).toThrow();
   });
 });
 
-describe("a automação dispara send_email", () => {
+describe("automation triggers send_email", () => {
   it.each([
     { nome: null, esperado: "aluno" },
     { nome: "Ana Souza", esperado: "Ana" },
-  ])("reserva chega ao transporte com nome=$nome", async ({ nome, esperado }) => {
-    const contact = { ...(contexto().contact as Record<string, unknown>), name: nome };
-    const r = await acao()!.execute(ctx({ contact }), {
+  ])("booking reaches the transport with name=$nome", async ({ nome: name, esperado: expected }) => {
+    const contact = { ...(context().contact as Record<string, unknown>), name: name };
+    const r = await action()!.execute(ctx({ contact }), {
       ...CONFIG,
       assunto: 'Olá {{primeiro_nome|"aluno"}}',
       corpo: 'Oi {{primeiro_nome|"aluno"}}!',
     });
 
     expect(r.status).toBe("success");
-    expect(enviar).toHaveBeenCalledTimes(1);
-    expect(enviar.mock.calls[0]![0].subject).toBe(`Olá ${esperado}`);
-    expect(enviar.mock.calls[0]![0].text).toBe(`Oi ${esperado}!`);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![0].subject).toBe(`Olá ${expected}`);
+    expect(send.mock.calls[0]![0].text).toBe(`Oi ${expected}!`);
   });
 
-  it("destinatário e variáveis já resolvidos no envio", async () => {
-    enviar.mockResolvedValue({ ok: true, id: "e-mail-1", via: "resend" });
+  it("recipient and variables are resolved before sending", async () => {
+    send.mockResolvedValue({ ok: true, id: "e-mail-1", via: "resend" });
 
-    const r = await acao()!.execute(ctx(), CONFIG);
+    const r = await action()!.execute(ctx(), CONFIG);
 
-    expect(enviar).toHaveBeenCalledTimes(1);
-    const pedido = enviar.mock.calls[0]![0];
-    // O destinatário vem do CONTATO, resolvido pela ação — a tela não manda
-    // endereço cru para o motor.
-    expect(pedido.to).toBe("ana@exemplo.com");
-    // Assunto e corpo já sem nenhuma marcação: `{{destino}}` é campo
-    // personalizado do lead, `{{primeiro_nome}}`/`{{nome}}` são do contato.
-    expect(pedido.subject).toBe("Your trip to Gramado");
-    expect(pedido.text).toContain("Oi Ana,");
-    expect(pedido.text).toContain("Gramado");
-    expect(pedido.text).toContain("Ana Souza");
-    expect(JSON.stringify(pedido)).not.toContain("{{");
+    expect(send).toHaveBeenCalledTimes(1);
+    const request = send.mock.calls[0]![0];
+
+
+    expect(request.to).toBe("ana@exemplo.com");
+
+
+    expect(request.subject).toBe("Your trip to Gramado");
+    expect(request.text).toContain("Oi Ana,");
+    expect(request.text).toContain("Gramado");
+    expect(request.text).toContain("Ana Souza");
+    expect(JSON.stringify(request)).not.toContain("{{");
 
     expect(r).toEqual({
       type: "send_email",
@@ -275,10 +275,10 @@ describe("a automação dispara send_email", () => {
     });
   });
 
-  it("corpo em HTML simples sai como está, e o texto sem as tags", async () => {
-    enviar.mockResolvedValue({ ok: true, id: "e-mail-2", via: "smtp" });
+  it("simple HTML body sends unchanged, with a tag-free text alternative", async () => {
+    send.mockResolvedValue({ ok: true, id: "e-mail-2", via: "smtp" });
 
-    await acao()!.execute(
+    await action()!.execute(
       ctx(),
       {
         destinatario: "fixo",
@@ -289,18 +289,18 @@ describe("a automação dispara send_email", () => {
       },
     );
 
-    const pedido = enviar.mock.calls[0]![0];
-    expect(pedido.to).toBe("equipe@estudio.com");
-    expect(pedido.html).toBe("<p>Oi <strong>Ana Souza</strong></p>");
-    expect(pedido.text).toBe("Oi Ana Souza");
+    const request = send.mock.calls[0]![0];
+    expect(request.to).toBe("equipe@estudio.com");
+    expect(request.html).toBe("<p>Oi <strong>Ana Souza</strong></p>");
+    expect(request.text).toBe("Oi Ana Souza");
   });
 
-  it("no HTML, o valor vindo do contato entra como texto, e a marcação do operador fica", async () => {
-    enviar.mockResolvedValue({ ok: true, id: "e-mail-4", via: "smtp" });
-    const contato = contexto().contact as Record<string, unknown>;
-    contato.name = '<a href="https://exemplo.invalid">Ana</a> & "Bia"';
+  it("HTML contact values are escaped as text while operator markup is preserved", async () => {
+    send.mockResolvedValue({ ok: true, id: "e-mail-4", via: "smtp" });
+    const contactLocal = context().contact as Record<string, unknown>;
+    contactLocal.name = '<a href="https://exemplo.invalid">Ana</a> & "Bia"';
 
-    await acao()!.execute(ctx({ contact: contato }), {
+    await action()!.execute(ctx({ contact: contactLocal }), {
       destinatario: "fixo",
       email_fixo: "equipe@estudio.com",
       assunto: "Voucher",
@@ -308,248 +308,248 @@ describe("a automação dispara send_email", () => {
       formato: "html",
     });
 
-    const pedido = enviar.mock.calls[0]![0];
-    expect(pedido.html).toBe(
+    const request = send.mock.calls[0]![0];
+    expect(request.html).toBe(
       "<p>Oi <strong>&lt;a href=&quot;https://exemplo.invalid&quot;&gt;Ana&lt;/a&gt; &amp; &quot;Bia&quot;</strong></p>",
     );
-    // A versão em texto leva o valor como a pessoa o escreveu, sem entidades.
-    expect(pedido.text).toContain('& "Bia"');
+
+    expect(request.text).toContain('& "Bia"');
   });
 
-  it("destinatário dono_do_lead resolve o e-mail do responsável", async () => {
-    enviar.mockResolvedValue({ ok: true, id: "e-mail-3", via: "resend" });
+  it("dono_do_lead recipient resolves the assignee's email", async () => {
+    send.mockResolvedValue({ ok: true, id: "e-mail-3", via: "resend" });
 
-    const r = await acao()!.execute(ctx(), { ...CONFIG, destinatario: "dono_do_lead" });
+    const r = await action()!.execute(ctx(), { ...CONFIG, destinatario: "dono_do_lead" });
 
-    expect(enviar.mock.calls[0]![0].to).toBe("dono@estudio.com");
+    expect(send.mock.calls[0]![0].to).toBe("dono@estudio.com");
     expect(r.status).toBe("success");
   });
 });
 
-describe("o responsável do negócio só recebe se ainda for da equipe", () => {
-  it("ex-membro (vínculo revogado): skipped com dono_fora_da_equipe, sem tentar enviar", async () => {
-    const r = await acao()!.execute(
+describe("the deal assignee receives only while still on the team", () => {
+  it("former member with revoked membership: skipped with dono_fora_da_equipe without sending", async () => {
+    const r = await action()!.execute(
       ctx({}, [{ user_id: "dono-1", organization_id: "org-1", revoked_at: "2026-09-01T00:00:00Z" }]),
       { ...CONFIG, destinatario: "dono_do_lead" },
     );
 
     expect(r).toEqual({ type: "send_email", status: "skipped", detail: { reason: "dono_fora_da_equipe" } });
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("membro ativo de OUTRA empresa não conta como da equipe", async () => {
-    const r = await acao()!.execute(
+  it("an active member of ANOTHER company does not count as a team member", async () => {
+    const r = await action()!.execute(
       ctx({}, [{ user_id: "dono-1", organization_id: "org-2", revoked_at: null }]),
       { ...CONFIG, destinatario: "dono_do_lead" },
     );
 
     expect(r.detail).toEqual({ reason: "dono_fora_da_equipe" });
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("consulta de equipe que não volta: não envia, e diz que foi a consulta", async () => {
-    const r = await acao()!.execute(ctx({}, EQUIPE_ATIVA, { message: "fetch failed" }), {
+  it("failed team query: does not send and identifies the query failure", async () => {
+    const r = await action()!.execute(ctx({}, ACTIVE_TEAM, { message: "fetch failed" }), {
       ...CONFIG,
       destinatario: "dono_do_lead",
     });
 
     expect(r.detail).toEqual({ reason: "membro_indeterminado" });
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 });
 
-describe("a falha do transporte não vira sucesso", () => {
-  it("recusa do provedor vira failed com motivo e o detalhe cru", async () => {
-    enviar.mockResolvedValue({
+describe("transport failure does not become success", () => {
+  it("provider rejection returns failed with the reason and raw detail", async () => {
+    send.mockResolvedValue({
       ok: false,
       error: "dominio_nao_verificado",
       details: "Domain not verified",
       via: "resend",
     });
 
-    const r = await acao()!.execute(ctx(), CONFIG);
+    const r = await action()!.execute(ctx(), CONFIG);
 
     expect(r.status).toBe("failed");
-    // O código é o que a aba Atividade traduz (MOTIVO_DA_PARADA); a mensagem
-    // crua do provedor fica no `detail.error` como detalhe técnico.
+
+
     expect(r.error).toBe("dominio_nao_verificado");
     expect(r.detail).toMatchObject({ destinatario: "contato", error: "Domain not verified" });
   });
 
-  it("instalação sem e-mail configurado vira failed, nunca sucesso", async () => {
-    enviar.mockResolvedValue({ ok: false, error: "not_configured" });
+  it("installation without configured email returns failed, never success", async () => {
+    send.mockResolvedValue({ ok: false, error: "not_configured" });
 
-    const r = await acao()!.execute(ctx(), CONFIG);
+    const r = await action()!.execute(ctx(), CONFIG);
 
     expect(r.status).toBe("failed");
     expect(r.error).toBe("email_nao_configurado");
   });
 });
 
-describe("as recusas que nem tentam", () => {
-  it("contato sem e-mail: skipped com o motivo, e o transporte não é chamado", async () => {
-    const semEmail = contexto();
-    delete (semEmail.contact as Record<string, unknown>).email;
+describe("rejections that never attempt sending", () => {
+  it("contact without email: skipped with the reason, transport never called", async () => {
+    const withoutEmail = context();
+    delete (withoutEmail.contact as Record<string, unknown>).email;
 
-    const r = await acao()!.execute(ctx({ contact: semEmail.contact }), CONFIG);
+    const r = await action()!.execute(ctx({ contact: withoutEmail.contact }), CONFIG);
 
     expect(r).toEqual({ type: "send_email", status: "skipped", detail: { reason: "no_email" } });
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("contato bloqueado: skipped com contact_blocked, sem tentar enviar", async () => {
-    // As irmãs têm este caso na guarda compartilhada (guarda-do-contato.test.ts);
-    // esta ação tem guarda própria, então o caso mora aqui.
-    const bloqueado = contexto();
-    (bloqueado.contact as { is_blocked: boolean }).is_blocked = true;
+  it("blocked contact: skipped with contact_blocked without attempting to send", async () => {
 
-    const r = await acao()!.execute(ctx({ contact: bloqueado.contact }), CONFIG);
+
+    const blocked = context();
+    (blocked.contact as { is_blocked: boolean }).is_blocked = true;
+
+    const r = await action()!.execute(ctx({ contact: blocked.contact }), CONFIG);
 
     expect(r).toEqual({ type: "send_email", status: "skipped", detail: { reason: "contact_blocked" } });
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("opt-out registrado: skipped com consent_declined, sem tentar enviar", async () => {
-    const recusado = contexto();
-    (recusado.contact as { consent: { marketing: { declined_at: string } } }).consent.marketing.declined_at =
+  it("recorded opt-out: skipped with consent_declined without attempting to send", async () => {
+    const refused = context();
+    (refused.contact as { consent: { marketing: { declined_at: string } } }).consent.marketing.declined_at =
       "2026-01-01T00:00:00Z";
 
-    const r = await acao()!.execute(ctx({ contact: recusado.contact }), CONFIG);
+    const r = await action()!.execute(ctx({ contact: refused.contact }), CONFIG);
 
     expect(r).toEqual({
       type: "send_email",
       status: "skipped",
       detail: { reason: "consent_declined" },
     });
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("endereço fixo sem valor: failed com missing_config, sem tentar enviar", async () => {
-    const r = await acao()!.execute(
+  it("empty fixed address: failed with missing_config without attempting to send", async () => {
+    const r = await action()!.execute(
       ctx(),
       { destinatario: "fixo", email_fixo: "", assunto: "Oi", corpo: "Text" },
     );
 
     expect(r.status).toBe("failed");
     expect(r.error).toBe("missing_config");
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 });
 
-describe("limite de envio por organização", () => {
-  const FIXO = { destinatario: "fixo", email_fixo: "equipe@estudio.com", assunto: "Oi", corpo: "Text" };
-  // Relógio parado no meio de uma janela: o laço não pode atravessar a virada.
+describe("per-organization sending limit", () => {
+  const FIXED = { destinatario: "fixo", email_fixo: "equipe@estudio.com", assunto: "Oi", corpo: "Text" };
+
   beforeAll(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-12T10:30:00Z"));
   });
   afterAll(() => vi.useRealTimers());
 
-  /** Cada caso numa organização própria: o contador vive na memória do processo. */
-  const daOrg = (org: string, override: Record<string, unknown> = {}): ActionCtx => ({
+
+  const ofOrg = (org: string, override: Record<string, unknown> = {}): ActionCtx => ({
     ...ctx(override),
     organizationId: org,
   });
 
-  it("os envios de verdade enchem a janela, e aí o evento é adiado até a virada", async () => {
-    enviar.mockResolvedValue({ ok: true, id: "e-mail", via: "smtp" });
-    const c = daOrg("org-limite-cheio");
+  it("real sends fill the window, then the event is postponed until rollover", async () => {
+    send.mockResolvedValue({ ok: true, id: "e-mail", via: "smtp" });
+    const c = ofOrg("org-limite-cheio");
 
     for (let i = 0; i < LIMITE_DE_EMAILS_POR_JANELA; i++) {
-      expect(await acao()!.postponeUntil!(c, FIXO)).toBeNull();
-      await acao()!.execute(c, FIXO);
+      expect(await action()!.postponeUntil!(c, FIXED)).toBeNull();
+      await action()!.execute(c, FIXED);
     }
 
-    const ate = await acao()!.postponeUntil!(c, FIXO);
-    expect(ate).not.toBeNull();
-    const ms = Date.parse(ate!);
+    const until = await action()!.postponeUntil!(c, FIXED);
+    expect(until).not.toBeNull();
+    const ms = Date.parse(until!);
     expect(ms).toBeGreaterThan(Date.now());
     expect(ms).toBeLessThanOrEqual(Date.now() + JANELA_DO_LIMITE_SEG * 1000);
-    // Outra empresa não herda o teto desta.
-    expect(await acao()!.postponeUntil!(daOrg("org-limite-vizinha"), FIXO)).toBeNull();
+
+    expect(await action()!.postponeUntil!(ofOrg("org-limite-vizinha"), FIXED)).toBeNull();
   });
 
-  it("sem a pré-checagem (eventos em paralelo), o envio mesmo segura o teto", async () => {
-    enviar.mockResolvedValue({ ok: true, id: "e-mail", via: "smtp" });
-    const c = daOrg("org-limite-paralelo");
+  it("without prechecks on parallel events, sending itself enforces the limit", async () => {
+    send.mockResolvedValue({ ok: true, id: "e-mail", via: "smtp" });
+    const c = ofOrg("org-limite-paralelo");
 
-    const resultados = [];
-    for (let i = 0; i <= LIMITE_DE_EMAILS_POR_JANELA; i++) resultados.push(await acao()!.execute(c, FIXO));
+    const results = [];
+    for (let i = 0; i <= LIMITE_DE_EMAILS_POR_JANELA; i++) results.push(await action()!.execute(c, FIXED));
 
-    expect(enviar).toHaveBeenCalledTimes(LIMITE_DE_EMAILS_POR_JANELA);
-    expect(resultados.at(-1)).toMatchObject({ status: "skipped", detail: { reason: "email_limite_atingido" } });
-    expect(resultados.filter((r) => r.status === "success")).toHaveLength(LIMITE_DE_EMAILS_POR_JANELA);
+    expect(send).toHaveBeenCalledTimes(LIMITE_DE_EMAILS_POR_JANELA);
+    expect(results.at(-1)).toMatchObject({ status: "skipped", detail: { reason: "email_limite_atingido" } });
+    expect(results.filter((r) => r.status === "success")).toHaveLength(LIMITE_DE_EMAILS_POR_JANELA);
   });
 
-  it("recusa que nem tenta (contato bloqueado) não consome o orçamento", async () => {
-    const bloqueado = contexto();
-    (bloqueado.contact as { is_blocked: boolean }).is_blocked = true;
-    const c = daOrg("org-limite-recusas", { contact: bloqueado.contact });
+  it("rejection without an attempt (blocked contact) consumes no budget", async () => {
+    const blocked = context();
+    (blocked.contact as { is_blocked: boolean }).is_blocked = true;
+    const c = ofOrg("org-limite-recusas", { contact: blocked.contact });
 
-    for (let i = 0; i <= LIMITE_DE_EMAILS_POR_JANELA; i++) await acao()!.execute(c, CONFIG);
+    for (let i = 0; i <= LIMITE_DE_EMAILS_POR_JANELA; i++) await action()!.execute(c, CONFIG);
 
-    expect(enviar).not.toHaveBeenCalled();
-    expect(await acao()!.postponeUntil!(c, CONFIG)).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+    expect(await action()!.postponeUntil!(c, CONFIG)).toBeNull();
   });
 
-  it("a pré-checagem repetida (evento adiado por outra ação) não consome o orçamento", async () => {
-    const c = daOrg("org-limite-precheca");
+  it("repeated prechecks for an event postponed by another action consume no budget", async () => {
+    const c = ofOrg("org-limite-precheca");
 
     for (let i = 0; i <= LIMITE_DE_EMAILS_POR_JANELA; i++) {
-      expect(await acao()!.postponeUntil!(c, FIXO)).toBeNull();
+      expect(await action()!.postponeUntil!(c, FIXED)).toBeNull();
     }
   });
 });
 
-const MEMBRO_ID = "66666666-6666-4666-8666-666666666666";
-const EQUIPE_COM_MEMBRO: Vinculo[] = [
-  { user_id: MEMBRO_ID, organization_id: "org-1", revoked_at: null },
+const MEMBER_ID = "66666666-6666-4666-8666-666666666666";
+const TEAM_WITH_MEMBER: Link[] = [
+  { user_id: MEMBER_ID, organization_id: "org-1", revoked_at: null },
 ];
-const ACESSO_DO_MEMBRO = (id: string) => (id === MEMBRO_ID ? "pessoa@estudio.com" : null);
+const MEMBER_ACCESS = (id: string) => (id === MEMBER_ID ? "pessoa@estudio.com" : null);
 
-/** O modelo sem `{{resumo}}`: é o que a maioria das regras de e-mail tem. */
-const CONFIG_MEMBRO = {
+
+const CONFIG_MEMBER = {
   destinatario: "membro_da_equipe",
-  membro_id: MEMBRO_ID,
+  membro_id: MEMBER_ID,
   assunto: "Negócio ganho: {{lead.title}}",
   corpo: "Oi! O negócio {{lead.title}} foi ganho.",
   formato: "texto",
 };
 
-/** O mesmo destinatário, com o resumo automático no corpo. */
-const CONFIG_COM_RESUMO = { ...CONFIG_MEMBRO, corpo: "Oi!\n\n{{resumo}}" };
 
-/** O lead do contexto, com o `contact_id` que liga o negócio ao checkpoint. */
-function contextoDoResumo(): Record<string, unknown> {
-  return { lead: { ...(contexto().lead as Record<string, unknown>), contact_id: "contato-1" } };
+const CONFIG_WITH_SUMMARY = { ...CONFIG_MEMBER, corpo: "Oi!\n\n{{resumo}}" };
+
+
+function contextOfSummary(): Record<string, unknown> {
+  return { lead: { ...(context().lead as Record<string, unknown>), contact_id: "contato-1" } };
 }
 
-describe("send_email — o destinatário \"membro da equipe\" (#2642)", () => {
-  it("no schema: aceita com a pessoa escolhida, e recusa sem ela", () => {
+describe("send_email — team-member recipient (#2642)", () => {
+  it("schema accepts a chosen person and rejects absence", () => {
     expect(
-      actionSchema.safeParse({ type: "send_email", config: CONFIG_MEMBRO }).success,
+      actionSchema.safeParse({ type: "send_email", config: CONFIG_MEMBER }).success,
     ).toBe(true);
 
-    // Sem `membro_id` a regra salvaria e só falharia no disparo — a mesma
-    // recusa que o endereço fixo sem endereço já tem.
+
+
     expect(
       actionSchema.safeParse({
         type: "send_email",
-        config: { ...CONFIG_MEMBRO, membro_id: "" },
+        config: { ...CONFIG_MEMBER, membro_id: "" },
       }).success,
     ).toBe(false);
   });
 
-  it("entrega no e-mail do ACESSO da pessoa, não num endereço da regra", async () => {
-    enviar.mockResolvedValue({ ok: true, id: "e-mail-membro", via: "smtp" });
+  it("delivers to the person's ACCOUNT email, not an address stored in the rule", async () => {
+    send.mockResolvedValue({ ok: true, id: "e-mail-membro", via: "smtp" });
 
-    const r = await acao()!.execute(
-      ctx({}, EQUIPE_COM_MEMBRO, null, null, ACESSO_DO_MEMBRO),
-      CONFIG_MEMBRO,
+    const r = await action()!.execute(
+      ctx({}, TEAM_WITH_MEMBER, null, null, MEMBER_ACCESS),
+      CONFIG_MEMBER,
     );
 
-    expect(enviar).toHaveBeenCalledTimes(1);
-    expect(enviar.mock.calls[0]![0].to).toBe("pessoa@estudio.com");
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![0].to).toBe("pessoa@estudio.com");
     expect(r).toEqual({
       type: "send_email",
       status: "success",
@@ -557,154 +557,154 @@ describe("send_email — o destinatário \"membro da equipe\" (#2642)", () => {
     });
   });
 
-  it("MEMBRO REMOVIDO da organização não recebe: o vínculo é conferido no envio", async () => {
-    // O vínculo continua gravado, mas revogado — exatamente o caso do #2794:
-    // revogar não reescreve a regra, então quem barra é a checagem do disparo.
-    const vinculos: Vinculo[] = [
-      { user_id: MEMBRO_ID, organization_id: "org-1", revoked_at: "2026-01-01T00:00:00Z" },
+  it("a REMOVED organization member receives nothing: membership is checked at send time", async () => {
+
+
+    const links: Link[] = [
+      { user_id: MEMBER_ID, organization_id: "org-1", revoked_at: "2026-01-01T00:00:00Z" },
     ];
-    const r = await acao()!.execute(
-      ctx({}, vinculos, null, null, ACESSO_DO_MEMBRO),
-      CONFIG_MEMBRO,
+    const r = await action()!.execute(
+      ctx({}, links, null, null, MEMBER_ACCESS),
+      CONFIG_MEMBER,
     );
 
     expect(r.status).toBe("skipped");
     expect((r.detail as { reason: string }).reason).toBe("membro_fora_da_equipe");
-    expect(enviar, "e-mail saiu para quem já não é da equipe").not.toHaveBeenCalled();
+    expect(send, "e-mail saiu para quem já não é da equipe").not.toHaveBeenCalled();
   });
 
-  it("membro de OUTRA organização também não recebe", async () => {
-    const vinculos: Vinculo[] = [
-      { user_id: MEMBRO_ID, organization_id: "org-2", revoked_at: null },
+  it("a member of ANOTHER organization also receives nothing", async () => {
+    const links: Link[] = [
+      { user_id: MEMBER_ID, organization_id: "org-2", revoked_at: null },
     ];
-    const r = await acao()!.execute(
-      ctx({}, vinculos, null, null, ACESSO_DO_MEMBRO),
-      CONFIG_MEMBRO,
+    const r = await action()!.execute(
+      ctx({}, links, null, null, MEMBER_ACCESS),
+      CONFIG_MEMBER,
     );
 
     expect(r.status).toBe("skipped");
     expect((r.detail as { reason: string }).reason).toBe("membro_fora_da_equipe");
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("consulta do vínculo que não volta não envia, e diz que foi a consulta", async () => {
-    const r = await acao()!.execute(
-      ctx({}, EQUIPE_COM_MEMBRO, { message: "timeout" }, null, ACESSO_DO_MEMBRO),
-      CONFIG_MEMBRO,
+  it("failed membership query prevents sending and identifies the query failure", async () => {
+    const r = await action()!.execute(
+      ctx({}, TEAM_WITH_MEMBER, { message: "timeout" }, null, MEMBER_ACCESS),
+      CONFIG_MEMBER,
     );
 
     expect(r.status).toBe("skipped");
     expect((r.detail as { reason: string }).reason).toBe("membro_indeterminado");
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("pessoa sem e-mail no acesso: skipped com o motivo, sem tentar enviar", async () => {
-    const r = await acao()!.execute(
-      ctx({}, EQUIPE_COM_MEMBRO, null, null, () => null),
-      CONFIG_MEMBRO,
+  it("person without an account email: skipped with the reason without sending", async () => {
+    const r = await action()!.execute(
+      ctx({}, TEAM_WITH_MEMBER, null, null, () => null),
+      CONFIG_MEMBER,
     );
 
     expect(r.status).toBe("skipped");
     expect((r.detail as { reason: string }).reason).toBe("membro_sem_email");
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("sem a pessoa escolhida na execução, a regra não roda (missing_config)", async () => {
-    const r = await acao()!.execute(
-      ctx({}, EQUIPE_COM_MEMBRO, null, null, ACESSO_DO_MEMBRO),
-      { ...CONFIG_MEMBRO, membro_id: "" },
+  it("without a chosen person at execution, the rule does not run (missing_config)", async () => {
+    const r = await action()!.execute(
+      ctx({}, TEAM_WITH_MEMBER, null, null, MEMBER_ACCESS),
+      { ...CONFIG_MEMBER, membro_id: "" },
     );
 
     expect(r).toEqual({ type: "send_email", status: "failed", error: "missing_config" });
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 });
 
-describe("send_email — a variável {{resumo}} (#2642)", () => {
-  it("resolve só com dado de forma fixa: a pontuação sai sem o motivo, e a passagem não sai", async () => {
-    enviar.mockResolvedValue({ ok: true, id: "e-mail-resumo", via: "smtp" });
-    const leitura: Leitura = { tabelas: tabelasDoResumo(), lidas: [] };
+describe("send_email — the {{resumo}} variable (#2642)", () => {
+  it("resolves only fixed-shape data: numeric score without the reason or handoff text", async () => {
+    send.mockResolvedValue({ ok: true, id: "e-mail-resumo", via: "smtp" });
+    const reading: Reading = { tabelas: tablesOfSummary(), lidas: [] };
 
-    await acao()!.execute(
-      ctx(contextoDoResumo(), EQUIPE_COM_MEMBRO, null, leitura, ACESSO_DO_MEMBRO),
-      CONFIG_COM_RESUMO,
+    await action()!.execute(
+      ctx(contextOfSummary(), TEAM_WITH_MEMBER, null, reading, MEMBER_ACCESS),
+      CONFIG_WITH_SUMMARY,
     );
 
-    const pedido = enviar.mock.calls[0]![0];
-    expect(pedido.to).toBe("pessoa@estudio.com");
-    // O resumo vem do MESMO montador do WhatsApp da equipe: só o número da
-    // pontuação; o texto livre da conversa não vai na mensagem (doc 176, A).
-    expect((pedido.text ?? "").split("\n")).toContain("Pontuação: 72%");
-    expect(pedido.text).not.toContain("dois compromissos marcados");
-    expect(pedido.text).not.toContain("enviar proposta até sexta");
-    expect(pedido.subject).toBe("Negócio ganho: Lua de mel");
-    // Nada de marcação sobrando no que sai.
-    expect(JSON.stringify(pedido)).not.toContain("{{");
-    // As duas leituras do resumo aconteceram, e só elas: o checkpoint nem é lido.
-    expect([...new Set(leitura.lidas)].sort()).toEqual(["crm_lead_scores", "organizations"]);
+    const request = send.mock.calls[0]![0];
+    expect(request.to).toBe("pessoa@estudio.com");
+
+
+    expect((request.text ?? "").split("\n")).toContain("Pontuação: 72%");
+    expect(request.text).not.toContain("dois compromissos marcados");
+    expect(request.text).not.toContain("enviar proposta até sexta");
+    expect(request.subject).toBe("Negócio ganho: Lua de mel");
+
+    expect(JSON.stringify(request)).not.toContain("{{");
+
+    expect([...new Set(reading.lidas)].sort()).toEqual(["crm_lead_scores", "organizations"]);
   });
 
-  it("modelo SEM {{resumo}} não lê as tabelas do resumo", async () => {
-    enviar.mockResolvedValue({ ok: true, id: "e-mail-simples", via: "smtp" });
-    const leitura: Leitura = { tabelas: tabelasDoResumo(), lidas: [] };
+  it("templates WITHOUT {{resumo}} do not read summary tables", async () => {
+    send.mockResolvedValue({ ok: true, id: "e-mail-simples", via: "smtp" });
+    const reading: Reading = { tabelas: tablesOfSummary(), lidas: [] };
 
-    const r = await acao()!.execute(
-      ctx(contextoDoResumo(), EQUIPE_COM_MEMBRO, null, leitura, ACESSO_DO_MEMBRO),
-      CONFIG_MEMBRO,
+    const r = await action()!.execute(
+      ctx(contextOfSummary(), TEAM_WITH_MEMBER, null, reading, MEMBER_ACCESS),
+      CONFIG_MEMBER,
     );
 
     expect(r.status).toBe("success");
-    expect(leitura.lidas).toEqual([]);
+    expect(reading.lidas).toEqual([]);
   });
 
-  it("no HTML, o resumo entra escapado — a fala do modelo não vira marcação", async () => {
-    enviar.mockResolvedValue({ ok: true, id: "e-mail-html", via: "smtp" });
-    const leitura: Leitura = { tabelas: tabelasDoResumo(), lidas: [] };
+  it("HTML summary is escaped: model text cannot become markup", async () => {
+    send.mockResolvedValue({ ok: true, id: "e-mail-html", via: "smtp" });
+    const reading: Reading = { tabelas: tablesOfSummary(), lidas: [] };
 
-    await acao()!.execute(
-      ctx(contextoDoResumo(), EQUIPE_COM_MEMBRO, null, leitura, ACESSO_DO_MEMBRO),
-      { ...CONFIG_COM_RESUMO, corpo: "<p>{{resumo}}</p>", formato: "html" },
+    await action()!.execute(
+      ctx(contextOfSummary(), TEAM_WITH_MEMBER, null, reading, MEMBER_ACCESS),
+      { ...CONFIG_WITH_SUMMARY, corpo: "<p>{{resumo}}</p>", formato: "html" },
     );
 
-    const pedido = enviar.mock.calls[0]![0];
-    expect(pedido.html).toContain("Pontuação: 72%");
-    expect(pedido.html).toContain("<p>");
+    const request = send.mock.calls[0]![0];
+    expect(request.html).toContain("Pontuação: 72%");
+    expect(request.html).toContain("<p>");
   });
 });
 
-describe("send_email — o remetente da organização (#3287, fatia 1)", () => {
-  /** A configuração da organização como a tela de marca a grava em `settings.branding`. */
-  const COM_REMETENTE = { email_from_name: "Loja da Ana", email_reply_to: "contato@lojadaana.com" };
+describe("send_email — organization sender (#3287, slice 1)", () => {
 
-  it("com nome e responder-para configurados, os dois chegam ao envio", async () => {
-    enviar.mockResolvedValue({ ok: true, id: "e-mail-org", via: "resend" });
+  const WITH_SENDER = { email_from_name: "Loja da Ana", email_reply_to: "contato@lojadaana.com" };
 
-    const r = await acao()!.execute(
-      ctx({}, EQUIPE_ATIVA, null, null, undefined, COM_REMETENTE),
+  it("configured display name and reply-to both reach the send", async () => {
+    send.mockResolvedValue({ ok: true, id: "e-mail-org", via: "resend" });
+
+    const r = await action()!.execute(
+      ctx({}, ACTIVE_TEAM, null, null, undefined, WITH_SENDER),
       CONFIG,
     );
 
-    expect(enviar).toHaveBeenCalledTimes(1);
-    const pedido = enviar.mock.calls[0]![0];
-    expect(pedido.fromName).toBe("Loja da Ana");
-    expect(pedido.replyTo).toBe("contato@lojadaana.com");
-    // O endereço do `From` continua sendo decidido pelo roteador: a ação NÃO
-    // manda `from`, então o domínio da plataforma segue no cabeçalho.
-    expect("from" in pedido).toBe(false);
+    expect(send).toHaveBeenCalledTimes(1);
+    const request = send.mock.calls[0]![0];
+    expect(request.fromName).toBe("Loja da Ana");
+    expect(request.replyTo).toBe("contato@lojadaana.com");
+
+
+    expect("from" in request).toBe(false);
     expect(r.status).toBe("success");
   });
 
-  it("sem configuração da organização, o envio sai como hoje: sem fromName e sem replyTo", async () => {
-    enviar.mockResolvedValue({ ok: true, id: "e-mail-hoje", via: "smtp" });
+  it("without organization configuration, sends as before without fromName or replyTo", async () => {
+    send.mockResolvedValue({ ok: true, id: "e-mail-hoje", via: "smtp" });
 
-    await acao()!.execute(ctx(), CONFIG);
+    await action()!.execute(ctx(), CONFIG);
 
-    const pedido = enviar.mock.calls[0]![0];
-    // AUSENTES, não `null`: o SMTP da plataforma usa o `fromName` dele quando a
-    // chave não vem, e é esse o comportamento de hoje.
-    expect("fromName" in pedido).toBe(false);
-    expect("replyTo" in pedido).toBe(false);
-    expect(pedido).toEqual({
+    const request = send.mock.calls[0]![0];
+
+
+    expect("fromName" in request).toBe(false);
+    expect("replyTo" in request).toBe(false);
+    expect(request).toEqual({
       to: "ana@exemplo.com",
       subject: "Sua viagem para Gramado",
       html: expect.stringContaining("Ana Souza"),
@@ -713,52 +713,52 @@ describe("send_email — o remetente da organização (#3287, fatia 1)", () => {
     });
   });
 
-  it("organização com marca mas SEM o remetente: nada muda no envio", async () => {
-    enviar.mockResolvedValue({ ok: true, id: "e-mail-marca", via: "smtp" });
+  it("organization with branding but WITHOUT a sender: sending is unchanged", async () => {
+    send.mockResolvedValue({ ok: true, id: "e-mail-marca", via: "smtp" });
 
-    await acao()!.execute(
-      ctx({}, EQUIPE_ATIVA, null, null, undefined, { app_name: "Loja da Ana", accent_hex: "#b3261e" }),
+    await action()!.execute(
+      ctx({}, ACTIVE_TEAM, null, null, undefined, { app_name: "Loja da Ana", accent_hex: "#b3261e" }),
       CONFIG,
     );
 
-    const pedido = enviar.mock.calls[0]![0];
-    expect("fromName" in pedido).toBe(false);
-    expect("replyTo" in pedido).toBe(false);
+    const request = send.mock.calls[0]![0];
+    expect("fromName" in request).toBe(false);
+    expect("replyTo" in request).toBe(false);
   });
 
-  it("responder-para torto não vira cabeçalho: só o nome vai", async () => {
-    enviar.mockResolvedValue({ ok: true, id: "e-mail-torto", via: "smtp" });
+  it("malformed reply-to cannot become a header: only the name is sent", async () => {
+    send.mockResolvedValue({ ok: true, id: "e-mail-torto", via: "smtp" });
 
-    await acao()!.execute(
-      ctx({}, EQUIPE_ATIVA, null, null, undefined, {
+    await action()!.execute(
+      ctx({}, ACTIVE_TEAM, null, null, undefined, {
         email_from_name: "Loja da Ana",
         email_reply_to: "não é endereço",
       }),
       CONFIG,
     );
 
-    const pedido = enviar.mock.calls[0]![0];
-    expect(pedido.fromName).toBe("Loja da Ana");
-    expect("replyTo" in pedido).toBe(false);
+    const request = send.mock.calls[0]![0];
+    expect(request.fromName).toBe("Loja da Ana");
+    expect("replyTo" in request).toBe(false);
   });
 
-  it("leitura da organização que não volta degrada para o de hoje, e o e-mail sai", async () => {
-    enviar.mockResolvedValue({ ok: true, id: "e-mail-degradado", via: "smtp" });
+  it("failed organization read falls back to existing behavior and sends the email", async () => {
+    send.mockResolvedValue({ ok: true, id: "e-mail-degradado", via: "smtp" });
 
-    const r = await acao()!.execute(ctx(), CONFIG);
+    const r = await action()!.execute(ctx(), CONFIG);
 
     expect(r.status).toBe("success");
-    expect("fromName" in enviar.mock.calls[0]![0]).toBe(false);
+    expect("fromName" in send.mock.calls[0]![0]).toBe(false);
   });
 });
 
 
-describe("a conta Resend da organização na automação (#3287)", () => {
-  const CHAVE_ORG = "re_org_key_1234567890";
+describe("the organization's Resend account in automation (#3287)", () => {
+  const KEY_ORG = "re_org_key_1234567890";
 
-  /** Uma linha CIFRADA de verdade da conta da organização. */
-  function linhaContaResend(fromEmail = "contato@lojadaana.com") {
-    const env = encryptKey(CHAVE_ORG);
+
+  function rowAccountResend(fromEmail = "contato@lojadaana.com") {
+    const env = encryptKey(KEY_ORG);
     return {
       organization_id: "org-1",
       api_key_ciphertext: bufToBytea(env.ciphertext),
@@ -769,49 +769,49 @@ describe("a conta Resend da organização na automação (#3287)", () => {
     };
   }
 
-  it("cifra ilegível falha sem tentar o remetente da plataforma", async () => {
-    const linha = { ...linhaContaResend(), api_key_tag: "invalida" };
-    const r = await acao()!.execute(ctx({}, EQUIPE_ATIVA, null, null, undefined, null, linha), CONFIG);
+  it("unreadable ciphertext fails without trying the platform sender", async () => {
+    const row = { ...rowAccountResend(), api_key_tag: "invalida" };
+    const r = await action()!.execute(ctx({}, ACTIVE_TEAM, null, null, undefined, null, row), CONFIG);
     expect(r).toMatchObject({ status: "failed", error: "conta_de_email_indisponivel" });
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
     expect(orgSendMock).not.toHaveBeenCalled();
   });
 
-  it("com conta conectada, o envio sai pela CONTA da organização e o roteador não é chamado", async () => {
-    const r = await acao()!.execute(ctx({}, EQUIPE_ATIVA, null, null, undefined, null, linhaContaResend()), CONFIG);
+  it("connected account sends through the organization's ACCOUNT without calling the router", async () => {
+    const r = await action()!.execute(ctx({}, ACTIVE_TEAM, null, null, undefined, null, rowAccountResend()), CONFIG);
 
-    // O caminho da conta: o `send` da SDK (Resend da ORGANIZAÇÃO) recebeu o envio.
+
     expect(orgSendMock).toHaveBeenCalledTimes(1);
     expect(orgSendMock.mock.calls[0]![0].from).toContain("@lojadaana.com");
-    // ...e o roteador da plataforma NÃO foi chamado (o da conta prevalece).
-    expect(enviar).not.toHaveBeenCalled();
+
+    expect(send).not.toHaveBeenCalled();
     expect(r.status).toBe("success");
-    // `via` é "resend" — a conta é Resend, só que a da organização.
+
     expect(r).toMatchObject({ detail: { via: "resend" } });
   });
 
-  it("sem conta conectada, é o roteador de sempre — a SDK não toca nada (regressão zero)", async () => {
-    const r = await acao()!.execute(ctx(), CONFIG);
+  it("without a connected account, uses the existing router without touching the SDK", async () => {
+    const r = await action()!.execute(ctx(), CONFIG);
 
-    expect(enviar).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
     expect(orgSendMock).not.toHaveBeenCalled();
     expect(r.status).toBe("success");
   });
 
-  it("o NOME de exibição da fatia 1 continua valendo no envio pela conta da organização", async () => {
-    await acao()!.execute(
-      ctx({}, EQUIPE_ATIVA, null, null, undefined, { email_from_name: "Loja da Ana" }, linhaContaResend()),
+  it("the slice 1 display NAME still applies through the organization's account", async () => {
+    await action()!.execute(
+      ctx({}, ACTIVE_TEAM, null, null, undefined, { email_from_name: "Loja da Ana" }, rowAccountResend()),
       CONFIG,
     );
     expect(orgSendMock.mock.calls[0]![0].from).toBe('Loja da Ana <contato@lojadaana.com>');
   });
 
-  it("erro de domínio não verificado na conta vira `dominio_nao_verificado`, não falha opaca", async () => {
+  it("unverified account domain returns `dominio_nao_verificado`, not an opaque failure", async () => {
     orgSendMock.mockResolvedValue({
       data: null,
       error: { name: "validation_error", message: "The domain is not verified" },
     });
-    const r = await acao()!.execute(ctx({}, EQUIPE_ATIVA, null, null, undefined, null, linhaContaResend()), CONFIG);
+    const r = await action()!.execute(ctx({}, ACTIVE_TEAM, null, null, undefined, null, rowAccountResend()), CONFIG);
     expect(r.status).toBe("failed");
     expect(r.error).toBe("dominio_nao_verificado");
   });

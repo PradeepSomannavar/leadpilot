@@ -5,7 +5,7 @@ import { reciboDoTraco } from "@/lib/agent-engine/agent/recibo-do-traco";
 
 const ID = "b3201000-0000-4000-8000-000000000001";
 
-function linha(campos: Record<string, unknown>) {
+function row(fields: Record<string, unknown>) {
   return {
     id: ID,
     job_id: ID,
@@ -31,23 +31,23 @@ function linha(campos: Record<string, unknown>) {
     ferramentas_truncadas: false,
     kb_sources: [],
     created_at: new Date().toISOString(),
-    ...campos,
+    ...fields,
   } as never;
 }
 
-describe("o recibo do traço conhece o turno adiado", () => {
-  it("o código que o turno adiado grava chega ao leitor inteiro", () => {
-    const erro = new JobSettledError("envio fixo vetado pelo sink (is_blocked)");
-    expect(erro.name).toBe("job_settled");
+describe("dash receipt know shift postponed", () => {
+  it("the code that the postponed shift writes reaches the entire reader", () => {
+    const error = new JobSettledError("envio fixo vetado pelo sink (is_blocked)");
+    expect(error.name).toBe("job_settled");
 
-    const recibo = reciboDoTraco(linha({ status: "aborted", error_code: erro.name }));
-    expect(recibo.error_code).toBe("job_settled");
+    const receipt = reciboDoTraco(row({ status: "aborted", error_code: error.name }));
+    expect(receipt.error_code).toBe("job_settled");
   });
 
-  it("texto livre continua virando internal_error", () => {
-    const recibo = reciboDoTraco(
-      linha({ status: "failed", error_code: "o cliente pediu desconto e o modelo enrolou" }),
+  it("free text keeps turning internal_error", () => {
+    const receipt = reciboDoTraco(
+      row({ status: "failed", error_code: "o cliente pediu desconto e o modelo enrolou" }),
     );
-    expect(recibo.error_code).toBe("internal_error");
+    expect(receipt.error_code).toBe("internal_error");
   });
 });

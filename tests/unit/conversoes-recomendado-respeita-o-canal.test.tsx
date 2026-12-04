@@ -18,49 +18,49 @@ import {
   eventoRecomendadoParaMeta,
 } from "@/lib/conversoes/regras-meta";
 
-const QUALIFICACAO: EtapaAberta = {
+const QUALIFICATION: EtapaAberta = {
   id: "et-qualificacao",
   nome: "Qualificação",
   funil: "Comercial",
   primeira: false,
 };
-const ORCAMENTO: EtapaAberta = {
+const BUDGET: EtapaAberta = {
   id: "et-orcamento",
   nome: "Orçamento enviado",
   funil: "Comercial",
   primeira: false,
 };
 
-function abrir(conexaoDireta: boolean) {
+function open(connectionDirect: boolean) {
   return render(
     <RegrasDeConversaoMeta
-      etapas={[QUALIFICACAO, ORCAMENTO]}
+      etapas={[QUALIFICATION, BUDGET]}
       regras={[]}
       idioma="en"
-      conexaoDireta={conexaoDireta}
+      conexaoDireta={connectionDirect}
     />,
   );
 }
 
-const switchDaEtapa = (id: string) =>
+const switchOfStage = (id: string) =>
   within(screen.getByTestId(`regra-meta-${id}`)).getByRole("switch");
 
-const eventoDaEtapa = (id: string) =>
+const eventOfStage = (id: string) =>
   within(screen.getByTestId(`regra-meta-${id}`)).getByLabelText("Event sent to Meta");
 
-const usarRecomendado = () =>
+const useRecommended = () =>
   fireEvent.click(screen.getByRole("button", { name: "Use the recommended setup" }));
 
-describe("a sugestão não recomenda evento sem saída (#2890)", () => {
+describe("suggestion does not recommend dead end event (#2890)", () => {
   it.each([
     ["Qualified lead", "QualifiedLead"],
     ["Interessado", "QualifiedLead"],
     ["Diagnostics", "QualifiedLead"],
     ["Cliente qualificado", "QualifiedLead"],
   ])(
-    "⭐ sem conexão direta, etapa de nome %s sugere QualifiedLead — o canal o repassa",
-    (nome, esperado) => {
-      expect(eventoRecomendadoParaMeta(nome, false)).toBe(esperado);
+    "⭐ no direct connection, stage name %s suggests QualifiedLead — the channel passes it on",
+    (name, expected) => {
+      expect(eventoRecomendadoParaMeta(name, false)).toBe(expected);
     },
   );
 
@@ -69,9 +69,9 @@ describe("a sugestão não recomenda evento sem saída (#2890)", () => {
     ["Proposal", "InitiateCheckout"],
     ["VISITA AGENDADA", "LeadSubmitted"],
   ])(
-    "sem conexão direta, etapa de nome %s continua sugerindo o evento do canal",
-    (nome, esperado) => {
-      expect(eventoRecomendadoParaMeta(nome, false)).toBe(esperado);
+    "without direct connection, step name %s continues to suggest the channel event",
+    (name, expected) => {
+      expect(eventoRecomendadoParaMeta(name, false)).toBe(expected);
     },
   );
 
@@ -80,21 +80,21 @@ describe("a sugestão não recomenda evento sem saída (#2890)", () => {
     ["ORÇAMENTO ENVIADO", "InitiateCheckout"],
     ["VISITA AGENDADA", "LeadSubmitted"],
   ])(
-    "com conexão direta, o comportamento é o de sempre: %s → %s",
-    (nome, esperado) => {
-      expect(eventoRecomendadoParaMeta(nome, true)).toBe(esperado);
+    "with direct connection, the behavior is as usual: %s → %s",
+    (name, expected) => {
+      expect(eventoRecomendadoParaMeta(name, true)).toBe(expected);
     },
   );
 
-  it("etapa sem nome reconhecível fica sem sugestão", () => {
+  it("stage without recognizable name is left without suggestion", () => {
     expect(eventoRecomendadoParaMeta("New", false)).toBeNull();
   });
 
-  it("sem conexão direta, nenhuma sugestão está fora da lista do canal", () => {
-    // Não vacuidade: a etapa de qualificação, que era o caso do defeito, agora
-    // sugere algo — e é justamente ela que a invariante precisa vigiar.
+  it("no direct connection, no suggestion is outside the channel list", () => {
+
+
     expect(eventoRecomendadoParaMeta("Qualificação", false)).toBe("QualifiedLead");
-    for (const nome of [
+    for (const name of [
       "Qualificação",
       "Qualified lead",
       "Interessado",
@@ -103,45 +103,45 @@ describe("a sugestão não recomenda evento sem saída (#2890)", () => {
       "Proposal",
       "Visita agendada",
     ]) {
-      const sugestao = eventoRecomendadoParaMeta(nome, false);
-      if (sugestao === null) continue;
+      const suggestion = eventoRecomendadoParaMeta(name, false);
+      if (suggestion === null) continue;
       expect(
-        (EVENTOS_DE_ETAPA_NO_CANAL as readonly string[]).includes(sugestao),
-        `sem conexão direta, ${nome} sugeriria ${sugestao}, que o canal não repassa`,
+        (EVENTOS_DE_ETAPA_NO_CANAL as readonly string[]).includes(suggestion),
+        `sem conexão direta, ${name} sugeriria ${suggestion}, que o canal não repassa`,
       ).toBe(true);
     }
   });
 });
 
-describe("o botão \"Usar o recomendado\" respeita o canal (#2890)", () => {
-  it("⭐ sem conexão direta: liga a etapa de qualificação com QualifiedLead, e a de orçamento com InitiateCheckout", () => {
-    abrir(false);
+describe("the \"Use recommended\" button respects the channel (#2890)", () => {
+  it("⭐ without direct connection: connect the qualification stage with QualifiedLead, and the budget stage with InitiateCheckout", () => {
+    open(false);
 
-    // Não vacuidade: a tela das regras está montada, com os dois switches
-    // desligados — sem isto, "ligou" valeria por outro motivo.
+
+
     expect(screen.getByTestId("regras-meta-por-etapa")).toBeInTheDocument();
-    expect(switchDaEtapa(QUALIFICACAO.id)).not.toBeChecked();
-    expect(switchDaEtapa(ORCAMENTO.id)).not.toBeChecked();
+    expect(switchOfStage(QUALIFICATION.id)).not.toBeChecked();
+    expect(switchOfStage(BUDGET.id)).not.toBeChecked();
 
-    usarRecomendado();
+    useRecommended();
 
-    expect(switchDaEtapa(QUALIFICACAO.id)).toBeChecked();
-    expect(eventoDaEtapa(QUALIFICACAO.id)).toHaveValue("QualifiedLead");
+    expect(switchOfStage(QUALIFICATION.id)).toBeChecked();
+    expect(eventOfStage(QUALIFICATION.id)).toHaveValue("QualifiedLead");
     expect(
-      screen.queryByTestId(`aviso-evento-fora-do-canal-${QUALIFICACAO.id}`),
+      screen.queryByTestId(`aviso-evento-fora-do-canal-${QUALIFICATION.id}`),
       "a recomendação ligou a etapa e, no mesmo instante, avisou que ela não tem saída",
     ).toBeNull();
-    expect(switchDaEtapa(ORCAMENTO.id)).toBeChecked();
-    expect(eventoDaEtapa(ORCAMENTO.id)).toHaveValue("InitiateCheckout");
+    expect(switchOfStage(BUDGET.id)).toBeChecked();
+    expect(eventOfStage(BUDGET.id)).toHaveValue("InitiateCheckout");
   });
 
-  it("com conexão direta: o botão liga a etapa de qualificação com QualifiedLead, como sempre", () => {
-    abrir(true);
-    usarRecomendado();
+  it("with direct connection: the button connects the qualification step with QualifiedLead, as always", () => {
+    open(true);
+    useRecommended();
 
-    expect(switchDaEtapa(QUALIFICACAO.id)).toBeChecked();
-    expect(eventoDaEtapa(QUALIFICACAO.id)).toHaveValue("QualifiedLead");
-    expect(switchDaEtapa(ORCAMENTO.id)).toBeChecked();
-    expect(eventoDaEtapa(ORCAMENTO.id)).toHaveValue("InitiateCheckout");
+    expect(switchOfStage(QUALIFICATION.id)).toBeChecked();
+    expect(eventOfStage(QUALIFICATION.id)).toHaveValue("QualifiedLead");
+    expect(switchOfStage(BUDGET.id)).toBeChecked();
+    expect(eventOfStage(BUDGET.id)).toHaveValue("InitiateCheckout");
   });
 });

@@ -12,75 +12,75 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-/** Uma linha para exercitar UPDATE; o INSERT é exercitado em outra camada. */
-const CAMADA_EXISTENTE = "jailbreak";
-const CAMADA_NOVA = "promessa_semantica";
-/** Nome fora do vocabulário real, só para o caso do admin não colidir com os demais. */
-const CAMADA_SO_DO_ADMIN = "sonda_do_invariante";
+
+const LAYER_EXISTING = "jailbreak";
+const LAYER_NEW = "promessa_semantica";
+
+const LAYER_ONLY_OF_ADMIN = "sonda_do_invariante";
 
 beforeAll(() => {
   seedGov();
   sql(`
     delete from public.org_guardrail_layers where organization_id = '${GOV_ORG}';
     insert into public.org_guardrail_layers (organization_id, layer, enabled)
-      values ('${GOV_ORG}', '${CAMADA_EXISTENTE}', true);
+      values ('${GOV_ORG}', '${LAYER_EXISTING}', true);
   `);
 });
 
-describe("escrita em org_guardrail_layers exige admin", () => {
-  for (const [rotulo, usuario] of [
+describe("writing to org_guardrail_layers requires admin", () => {
+  for (const [label, user] of [
     ["viewer", GOV_VIEWER],
     ["agent", GOV_AGENT_A],
     ["manager", GOV_MANAGER],
   ] as const) {
-    it(`${rotulo} NÃO desliga uma camada já escolhida`, () => {
-      const escritas = writeCountAs(
-        usuario,
+    it(`${label} DOES NOT turn off an already chosen layer`, () => {
+      const writes = writeCountAs(
+        user,
         `update public.org_guardrail_layers set enabled = false
-           where organization_id = '${GOV_ORG}' and layer = '${CAMADA_EXISTENTE}'`,
+           where organization_id = '${GOV_ORG}' and layer = '${LAYER_EXISTING}'`,
       );
-      expect(escritas).toBe(0);
+      expect(writes).toBe(0);
     });
 
-    it(`${rotulo} NÃO cria escolha para uma camada sem linha`, () => {
-      const escritas = writeCountAs(
-        usuario,
+    it(`${label} does NOT create choice for a non-line layer`, () => {
+      const writes = writeCountAs(
+        user,
         `insert into public.org_guardrail_layers (organization_id, layer, enabled)
-           values ('${GOV_ORG}', '${CAMADA_NOVA}', false)`,
+           values ('${GOV_ORG}', '${LAYER_NEW}', false)`,
       );
-      expect(escritas).toBe(0);
+      expect(writes).toBe(0);
     });
   }
 
-  it("admin ESCREVE — guarda de vacuidade da suíte", () => {
-    // Sem este caso, uma policy que barra TODO MUNDO passaria em todos os de cima e
-    // deixaria a tela de segurança sem efeito nenhum para quem tem direito a ela.
-    const atualizadas = writeCountAs(
+  it("admin WRITE — suite vacuum guard", () => {
+
+
+    const updated = writeCountAs(
       GOV_ADMIN,
       `update public.org_guardrail_layers set enabled = false
-         where organization_id = '${GOV_ORG}' and layer = '${CAMADA_EXISTENTE}'`,
+         where organization_id = '${GOV_ORG}' and layer = '${LAYER_EXISTING}'`,
     );
-    expect(atualizadas).toBe(1);
+    expect(updated).toBe(1);
 
     const inseridas = writeCountAs(
       GOV_ADMIN,
       `insert into public.org_guardrail_layers (organization_id, layer, enabled)
-         values ('${GOV_ORG}', '${CAMADA_SO_DO_ADMIN}', false)`,
+         values ('${GOV_ORG}', '${LAYER_ONLY_OF_ADMIN}', false)`,
     );
     expect(inseridas).toBe(1);
   });
 
-  it("o valor barrado NÃO mudou no banco — contar 0 escrita não é o mesmo que não escrever", () => {
-    const comoAdmin = sql(`
+  it("the barred value has NOT changed in the bank — counting 0 writing is not the same as not writing", () => {
+    const admin = sql(`
       select enabled from public.org_guardrail_layers
-        where organization_id = '${GOV_ORG}' and layer = '${CAMADA_EXISTENTE}';
+        where organization_id = '${GOV_ORG}' and layer = '${LAYER_EXISTING}';
     `).trim();
-    expect(comoAdmin).toBe("f");
+    expect(admin).toBe("f");
   });
 });
 
-describe("leitura é org-flat, e isso é escolha declarada", () => {
-  it("membro de papel baixo LÊ a configuração", () => {
+describe("reading is org-flat, and this is declared choice", () => {
+  it("low role member READS the configuration", () => {
     expect(
       countAs(
         GOV_VIEWER,
@@ -90,27 +90,27 @@ describe("leitura é org-flat, e isso é escolha declarada", () => {
   });
 });
 
-describe("a anon key não alcança a tabela", () => {
-  it("`anon` não tem privilégio nenhum — o revoke da 0142 está no baseline", () => {
-    const privilegios = sql(`
+describe("the anon key does not reach the table", () => {
+  it("`anon` does not have any privileges — 0142 revoke is in the baseline", () => {
+    const privileges = sql(`
       select coalesce(string_agg(privilege_type, ',' order by privilege_type), 'NENHUM')
         from information_schema.role_table_grants
        where table_schema = 'public'
          and table_name = 'org_guardrail_layers'
          and grantee = 'anon';
     `).trim();
-    expect(privilegios).toBe("NENHUM");
+    expect(privileges).toBe("NENHUM");
   });
 
-  it("mas `authenticated` CONTINUA com privilégio — a rota usa client de sessão", () => {
-    const privilegios = sql(`
+  it("but `authenticated` CONTINUES with privilege — the route uses session client", () => {
+    const privileges = sql(`
       select coalesce(string_agg(distinct privilege_type, ',' order by privilege_type), 'NENHUM')
         from information_schema.role_table_grants
        where table_schema = 'public'
          and table_name = 'org_guardrail_layers'
          and grantee = 'authenticated';
     `).trim();
-    expect(privilegios).toContain("SELECT");
-    expect(privilegios).toContain("UPDATE");
+    expect(privileges).toContain("SELECT");
+    expect(privileges).toContain("UPDATE");
   });
 });

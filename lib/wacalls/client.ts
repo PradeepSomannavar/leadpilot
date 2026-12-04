@@ -1,7 +1,3 @@
-/**
- * Cliente REST do WaCalls (chamada de voz WhatsApp) — spec
- * docs/specs/18-spec-voice-calls-wacalls.md §4.1.
- */
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
@@ -36,8 +32,6 @@ export class WacallsClient {
       ...init,
       headers: {
         "Content-Type": "application/json",
-        // Bearer em TODA chamada. `/healthz` é a única rota aberta do upstream
-        // e não passa por aqui.
         Authorization: `Bearer ${this.apiToken}`,
         ...init?.headers,
       },
@@ -51,43 +45,35 @@ export class WacallsClient {
     return (await res.json()) as T;
   }
 
-  /** POST /api/sessions — cria a conta E JÁ INICIA O PAREAMENTO. */
   async createSession(name: string): Promise<{ id: string }> {
     return this.req("/api/sessions", { method: "POST", body: JSON.stringify({ name }) });
   }
 
-  /** GET /api/sessions — lista todas as contas conhecidas pelo processo. */
   async listSessions(): Promise<WacallsSessionInfo[]> {
     const out = await this.req<{ sessions: WacallsSessionInfo[] }>("/api/sessions");
     return out.sessions;
   }
 
-  /** DELETE /api/sessions/{sid} — remove a conta do WaCalls. */
   async deleteSession(sessionId: string): Promise<void> {
     await this.req(`/api/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
   }
 
-  /** POST /api/sessions/{sid}/logout — derruba o vínculo com o WhatsApp. */
   async logoutSession(sessionId: string): Promise<void> {
     await this.req(`/api/sessions/${encodeURIComponent(sessionId)}/logout`, { method: "POST" });
   }
 
-  /** POST /api/sessions/{sid}/calls — inicia chamada outbound. */
   async startCall(sessionId: string, clientId: string, phone: string): Promise<{ callId: string }> {
     const out = await this.req<{ call: { callId: string } }>(
       `/api/sessions/${encodeURIComponent(sessionId)}/calls`,
       {
         method: "POST",
         headers: { "X-Client-Id": clientId },
-        // record NUNCA true aqui — gravação fora de escopo desta versão
-        // (spec §1.2 item 2, LGPD).
         body: JSON.stringify({ phone }),
       },
     );
     return out.call;
   }
 
-  /** POST /api/sessions/{sid}/calls/{id}/webrtc — relay puro do SDP. */
   async exchangeWebrtc(
     sessionId: string,
     callId: string,
@@ -121,15 +107,14 @@ export class WacallsClient {
     );
   }
 
-  /** GET /api/sessions/{sid}/history — chamadas encerradas, com cursor. */
   async history(
     sessionId: string,
     opts: { limit?: number; cursor?: string } = {},
   ): Promise<{ calls: WacallsCallRecord[]; nextCursor: string | null }> {
-    const busca = new URLSearchParams();
-    if (opts.limit !== undefined) busca.set("limit", String(opts.limit));
-    if (opts.cursor) busca.set("cursor", opts.cursor);
-    const qs = busca.toString();
+    const search = new URLSearchParams();
+    if (opts.limit !== undefined) search.set("limit", String(opts.limit));
+    if (opts.cursor) search.set("cursor", opts.cursor);
+    const qs = search.toString();
     const out = await this.req<{ calls: WacallsCallRecord[]; nextCursor?: string | null }>(
       `/api/sessions/${encodeURIComponent(sessionId)}/history${qs ? `?${qs}` : ""}`,
     );
@@ -137,7 +122,6 @@ export class WacallsClient {
   }
 }
 
-/** `null` quando não configurado — o chamador degrada para "indisponível". */
 export function getWacallsClient(): WacallsClient | null {
   const url = (env.WACALLS_API_BASE_URL ?? "").trim();
   const token = (env.WACALLS_API_TOKEN ?? "").trim();
@@ -146,15 +130,12 @@ export function getWacallsClient(): WacallsClient | null {
     return null;
   }
   if (!token) {
-    // `warn`, e não `debug`: aqui há intenção declarada (a URL está no .env) e
-    // uma configuração pela metade.
     logger.warn("wacalls: WACALLS_API_TOKEN ausente — a API do WaCalls exige Bearer", {});
     return null;
   }
   return new WacallsClient(url, token);
 }
 
-/** "websocket not connected" DE DENTRO DO WHATSMEOW — o que é, e o que não é. */
 export function wacallsSemConexao(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
   return msg.includes("websocket not connected");
@@ -174,8 +155,6 @@ export function wacallsFriendlyError(err: unknown): string {
   if (msg.includes("not paired")) {
     return "The voice calling number hasn't been paired yet. Set it up in Settings › Channels.";
   }
-  // O upstream escreve `no session <id>` (`Manager.Get` falhando); a versão
-  // anterior só procurava "no such session", que ele nunca emite.
   if (msg.includes("no such session") || /\bno session\b/.test(msg)) {
     return "Voice call session not found.";
   }

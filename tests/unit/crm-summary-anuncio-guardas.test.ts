@@ -10,11 +10,11 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: "user-a" } }, error: null }) },
     from: (table: string) => {
-      const filtros: unknown[][] = (state.filtros[table] ??= []);
+      const filters: unknown[][] = (state.filtros[table] ??= []);
       const q: Record<string, unknown> = {};
       for (const name of ["select", "order", "limit", "is", "not"]) q[name] = () => q;
       q.eq = (...args: unknown[]) => {
-        filtros.push(args);
+        filters.push(args);
         return q;
       };
       q.maybeSingle = async () => {
@@ -56,7 +56,7 @@ const run = async () => {
   return (await r.json()).data as { anuncio_de_origem: unknown; anuncio_mais_recente: unknown };
 };
 
-const contatoDeAnuncio = (is_anonymized: boolean) => ({
+const contactOfAd = (is_anonymized: boolean) => ({
   organization_id: "org-a",
   is_anonymized,
   source_metadata: {
@@ -71,20 +71,20 @@ beforeEach(() => {
   state.filtros = {};
 });
 
-describe("anúncios no resumo de CRM", () => {
-  it("lê o anúncio mais recente só da organização do contato", async () => {
-    state.contact = contatoDeAnuncio(false);
+describe("ads in CRM summary", () => {
+  it("reads the most recent announcement only from the contact organization", async () => {
+    state.contact = contactOfAd(false);
     const data = await run();
-    // Controle positivo: sem anonimização os dois anúncios chegam — é o que dá
-    // sentido ao caso de baixo devolver null.
+
+
     expect(data.anuncio_de_origem).toMatchObject({ ad_id: "ad-origem" });
     expect(data.anuncio_mais_recente).toMatchObject({ ad_id: "ad-recente" });
     expect(state.filtros.messages).toContainEqual(["organization_id", "org-a"]);
     expect(state.filtros.messages).toContainEqual(["contact_id", "contact-a"]);
   });
 
-  it("contato anonimizado não mostra anúncio nenhum, mesmo com o dado ainda lá", async () => {
-    state.contact = contatoDeAnuncio(true);
+  it("anonymized contact does not show any advertisement, even though the data is still there", async () => {
+    state.contact = contactOfAd(true);
     const data = await run();
     expect(data.anuncio_de_origem).toBeNull();
     expect(data.anuncio_mais_recente).toBeNull();

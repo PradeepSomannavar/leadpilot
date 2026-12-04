@@ -5,234 +5,234 @@ import { describe, expect, it } from "vitest";
 
 const SQL = readFileSync(join(process.cwd(), "supabase/baseline.sql"), "utf8");
 
-type Guarda = "nenhuma" | "existencia" | "condicao";
+type Stores = "nenhuma" | "existencia" | "condicao";
 
-interface Par {
+interface Pair {
   nome: string;
   linhaDaCriacao: number;
   linhaDoDrop: number;
-  guarda: Guarda;
+  guarda: Stores;
 }
 
-interface Ocorrencia {
+interface Incident {
   chave: string;
   nomeProprio: string;
   pos: number;
 }
 
-const QUEBRAS_POR_TEXTO = new Map<string, number[]>();
-function linhaDe(sql: string, pos: number): number {
-  let quebras = QUEBRAS_POR_TEXTO.get(sql);
+const QUEBRAS_BY_TEXT = new Map<string, number[]>();
+function rowOf(sql: string, post: number): number {
+  let quebras = QUEBRAS_BY_TEXT.get(sql);
   if (!quebras) {
     quebras = [];
     for (let i = sql.indexOf("\n"); i !== -1; i = sql.indexOf("\n", i + 1)) quebras.push(i);
-    QUEBRAS_POR_TEXTO.set(sql, quebras);
+    QUEBRAS_BY_TEXT.set(sql, quebras);
   }
-  let baixo = 0;
+  let bottom = 0;
   let alto = quebras.length;
-  while (baixo < alto) {
-    const meio = (baixo + alto) >> 1;
-    if (quebras[meio]! < pos) baixo = meio + 1;
-    else alto = meio;
+  while (bottom < alto) {
+    const medium = (bottom + alto) >> 1;
+    if (quebras[medium]! < post) bottom = medium + 1;
+    else alto = medium;
   }
-  return baixo + 1;
+  return bottom + 1;
 }
 
-/** O bloco `do $tag$ … $tag$` que contém a posição, se houver. Fecha no próximo `$tag$`. */
-function blocoDoEm(sql: string, pos: number): { tag: string; corpo: string; inicio: number } | null {
-  let achado: { tag: string; corpo: string; inicio: number } | null = null;
+
+function blockOfIn(sql: string, post: number): { tag: string; corpo: string; inicio: number } | null {
+  let find: { tag: string; corpo: string; inicio: number } | null = null;
   for (const m of sql.matchAll(/^\s*do\s+(\$[a-z_]*\$)/gim)) {
-    const inicio = m.index! + m[0].length;
-    if (inicio > pos) break;
+    const start = m.index! + m[0].length;
+    if (start > post) break;
     const tag = m[1]!;
-    const fim = sql.indexOf(tag, inicio);
-    if (fim !== -1 && fim < pos) continue;
-    achado = { tag: tag.toLowerCase(), corpo: sql.slice(inicio, fim === -1 ? sql.length : fim), inicio };
+    const end = sql.indexOf(tag, start);
+    if (end !== -1 && end < post) continue;
+    find = { tag: tag.toLowerCase(), corpo: sql.slice(start, end === -1 ? sql.length : end), inicio: start };
   }
-  return achado;
+  return find;
 }
 
-function faixasDeIf(corpo: string): Array<{ condicao: string; inicio: number; fim: number }> {
-  const marcas = [...corpo.matchAll(/\bend\s+if\b|(?<!\bend\s{1,10})\bif\b/gi)];
-  const pilha: number[] = [];
+function faixasOfIf(body: string): Array<{ condicao: string; inicio: number; fim: number }> {
+  const brands = [...body.matchAll(/\bend\s+if\b|(?<!\bend\s{1,10})\bif\b/gi)];
+  const stack: number[] = [];
   const faixas: Array<{ condicao: string; inicio: number; fim: number }> = [];
-  for (const m of marcas) {
+  for (const m of brands) {
     if (!/^end/i.test(m[0])) {
-      const resto = corpo.slice(m.index! + m[0].length);
-      const ate = resto.search(/;/);
-      const then = resto.search(/\bthen\b/i);
-      if (then === -1 || (ate !== -1 && ate < then)) continue;
+      const rest = body.slice(m.index! + m[0].length);
+      const until = rest.search(/;/);
+      const then = rest.search(/\bthen\b/i);
+      if (then === -1 || (until !== -1 && until < then)) continue;
     }
     if (/^end/i.test(m[0])) {
-      const inicio = pilha.pop();
-      if (inicio !== undefined) {
-        const depoisDoThen = corpo.slice(inicio).match(/\bthen\b/i);
+      const start = stack.pop();
+      if (start !== undefined) {
+        const afterOfThen = body.slice(start).match(/\bthen\b/i);
         faixas.push({
-          condicao: depoisDoThen ? corpo.slice(inicio, inicio + depoisDoThen.index!).toLowerCase() : "",
-          inicio,
+          condicao: afterOfThen ? body.slice(start, start + afterOfThen.index!).toLowerCase() : "",
+          inicio: start,
           fim: m.index! + m[0].length,
         });
       }
     } else {
-      pilha.push(m.index!);
+      stack.push(m.index!);
     }
   }
   return faixas;
 }
 
-function guardaEm(sql: string, pos: number, nomeProprio: string): Guarda {
-  const bloco = blocoDoEm(sql, pos);
-  if (!bloco) return "nenhuma";
-  const posNoCorpo = pos - bloco.inicio;
-  const cercando = faixasDeIf(bloco.corpo).filter((f) => f.inicio < posNoCorpo && posNoCorpo < f.fim);
+function storesIn(sql: string, post: number, nameOwn: string): Stores {
+  const block = blockOfIn(sql, post);
+  if (!block) return "nenhuma";
+  const postInBody = post - block.inicio;
+  const cercando = faixasOfIf(block.corpo).filter((f) => f.inicio < postInBody && postInBody < f.fim);
   if (cercando.length === 0) {
-    return /exception\s+when\s+duplicate_object/i.test(bloco.corpo) ? "existencia" : "nenhuma";
+    return /exception\s+when\s+duplicate_object/i.test(block.corpo) ? "existencia" : "nenhuma";
   }
-  return cercando.every((f) => f.condicao.includes(nomeProprio.toLowerCase())) ? "existencia" : "condicao";
+  return cercando.every((f) => f.condicao.includes(nameOwn.toLowerCase())) ? "existencia" : "condicao";
 }
 
-function ocorrencias(sql: string, rx: RegExp, chave: (m: RegExpMatchArray) => [string, string]): Ocorrencia[] {
+function incidents(sql: string, rx: RegExp, key: (m: RegExpMatchArray) => [string, string]): Incident[] {
   return [...sql.matchAll(rx)].map((m) => {
-    const [k, nomeProprio] = chave(m);
-    return { chave: k.toLowerCase(), nomeProprio: nomeProprio.toLowerCase(), pos: m.index! };
+    const [k, nameOwn] = key(m);
+    return { chave: k.toLowerCase(), nomeProprio: nameOwn.toLowerCase(), pos: m.index! };
   });
 }
 
-function pares(sql: string, drops: Ocorrencia[], criacoes: Ocorrencia[], recriacoes: Ocorrencia[]): Par[] {
-  const ultimoDrop = new Map<string, number>();
-  for (const d of [...drops].sort((a, b) => a.pos - b.pos)) ultimoDrop.set(d.chave, d.pos);
-  const achados: Par[] = [];
-  for (const [chave, posDrop] of ultimoDrop) {
-    if (recriacoes.some((r) => r.chave === chave && r.pos > posDrop)) continue;
-    for (const c of criacoes.filter((c) => c.chave === chave && c.pos < posDrop)) {
+function pairs(sql: string, drops: Incident[], creations: Incident[], recriacoes: Incident[]): Pair[] {
+  const lastDrop = new Map<string, number>();
+  for (const d of [...drops].sort((a, b) => a.pos - b.pos)) lastDrop.set(d.chave, d.pos);
+  const achados: Pair[] = [];
+  for (const [key, postDrop] of lastDrop) {
+    if (recriacoes.some((r) => r.chave === key && r.pos > postDrop)) continue;
+    for (const c of creations.filter((c) => c.chave === key && c.pos < postDrop)) {
       achados.push({
-        nome: chave,
-        linhaDaCriacao: linhaDe(sql, c.pos),
-        linhaDoDrop: linhaDe(sql, posDrop),
-        guarda: guardaEm(sql, c.pos, c.nomeProprio),
+        nome: key,
+        linhaDaCriacao: rowOf(sql, c.pos),
+        linhaDoDrop: rowOf(sql, postDrop),
+        guarda: storesIn(sql, c.pos, c.nomeProprio),
       });
     }
   }
   return achados;
 }
 
-const nome = (m: RegExpMatchArray): [string, string] => [m[1]!, m[1]!];
-const nomeNaTabela = (m: RegExpMatchArray): [string, string] => [`${m[1]} on ${m[2]}`, m[1]!];
+const name = (m: RegExpMatchArray): [string, string] => [m[1]!, m[1]!];
+const nameInTable = (m: RegExpMatchArray): [string, string] => [`${m[1]} on ${m[2]}`, m[1]!];
 
-function criacoesDeIndice(sql: string): Ocorrencia[] {
-  return ocorrencias(sql, /create (?:unique )?index (?:concurrently )?(?:if not exists )?"?([a-z0-9_]+)"?(?=\s|$)/gi, nome);
+function creationsOfIndex(sql: string): Incident[] {
+  return incidents(sql, /create (?:unique )?index (?:concurrently )?(?:if not exists )?"?([a-z0-9_]+)"?(?=\s|$)/gi, name);
 }
 
-function paresDeIndice(sql: string): Par[] {
-  const criacoes = criacoesDeIndice(sql);
-  const drops = ocorrencias(sql, /drop index (?:concurrently )?(?:if exists )?(?:"?public"?\.)?"?([a-z0-9_]+)"?/gi, nome);
-  return pares(sql, drops, criacoes, criacoes);
+function pairsOfIndex(sql: string): Pair[] {
+  const creations = creationsOfIndex(sql);
+  const drops = incidents(sql, /drop index (?:concurrently )?(?:if exists )?(?:"?public"?\.)?"?([a-z0-9_]+)"?/gi, name);
+  return pairs(sql, drops, creations, creations);
 }
 
-/** Só as que constroem índice: é o índice que custa lock e que falha por duplicata. */
-function paresDeConstraint(sql: string): Par[] {
-  const drops = ocorrencias(sql, /drop constraint (?:if exists )?"?([a-z0-9_]+)"?/gi, nome);
-  const criacoes = ocorrencias(sql, /add constraint\s+"?([a-z0-9_]+)"?\s+(?:unique|primary key|exclude)\b/gi, nome);
+
+function pairsOfConstraint(sql: string): Pair[] {
+  const drops = incidents(sql, /drop constraint (?:if exists )?"?([a-z0-9_]+)"?/gi, name);
+  const creations = incidents(sql, /add constraint\s+"?([a-z0-9_]+)"?\s+(?:unique|primary key|exclude)\b/gi, name);
   const recriacoes = [
-    ...ocorrencias(sql, /add constraint\s+"?([a-z0-9_]+)"?(?=\s)/gi, nome),
-    ...criacoesDeIndice(sql),
+    ...incidents(sql, /add constraint\s+"?([a-z0-9_]+)"?(?=\s)/gi, name),
+    ...creationsOfIndex(sql),
   ];
-  return pares(sql, drops, criacoes, recriacoes);
+  return pairs(sql, drops, creations, recriacoes);
 }
 
-const ALVO_DE_POLICY = String.raw`"?([a-z0-9_]+)"?\s+on\s+(?:"?[a-z0-9_]+"?\s*\.\s*)?"?([a-z0-9_]+)"?(?![\w".])`;
+const TARGET_OF_POLICY = String.raw`"?([a-z0-9_]+)"?\s+on\s+(?:"?[a-z0-9_]+"?\s*\.\s*)?"?([a-z0-9_]+)"?(?![\w".])`;
 
-/** `foreach t in array[...] loop … format('… policy x_%s_y on public.%I …')`, expandido por tabela. */
-function policiesEmLaco(sql: string, verbo: "create" | "drop"): Ocorrencia[] {
-  const achadas: Ocorrencia[] = [];
-  const laco = /foreach\s+\w+\s+in\s+array\s+(?:array\s*)?\[([^\]]*)\]\s*loop([\s\S]*?)end\s+loop/gi;
-  const comando =
+
+function policiesInLoop(sql: string, verbo: "create" | "drop"): Incident[] {
+  const achadas: Incident[] = [];
+  const loop = /foreach\s+\w+\s+in\s+array\s+(?:array\s*)?\[([^\]]*)\]\s*loop([\s\S]*?)end\s+loop/gi;
+  const command =
     verbo === "create"
       ? /create policy\s+([a-z0-9_]*)%s([a-z0-9_]*)\s+on\s+public\.%I/gi
       : /drop policy\s+(?:if exists\s+)?([a-z0-9_]*)%s([a-z0-9_]*)\s+on\s+public\.%I/gi;
-  for (const m of sql.matchAll(laco)) {
-    const tabelas = [...m[1]!.matchAll(/'([a-z0-9_]+)'/g)].map((t) => t[1]!);
-    const inicioDoCorpo = m.index! + m[0].indexOf(m[2]!);
-    for (const f of m[2]!.matchAll(comando)) {
-      for (const t of tabelas) {
-        const nomeDaPolicy = `${f[1]}${t}${f[2]}`;
-        achadas.push({ chave: `${nomeDaPolicy} on ${t}`, nomeProprio: nomeDaPolicy, pos: inicioDoCorpo + f.index! });
+  for (const m of sql.matchAll(loop)) {
+    const tables = [...m[1]!.matchAll(/'([a-z0-9_]+)'/g)].map((t) => t[1]!);
+    const startOfBody = m.index! + m[0].indexOf(m[2]!);
+    for (const f of m[2]!.matchAll(command)) {
+      for (const t of tables) {
+        const nameOfPolicy = `${f[1]}${t}${f[2]}`;
+        achadas.push({ chave: `${nameOfPolicy} on ${t}`, nomeProprio: nameOfPolicy, pos: startOfBody + f.index! });
       }
     }
   }
   return achadas;
 }
 
-function policiesEmLacoDeCatalogo(sql: string, verbo: "create" | "drop"): Ocorrencia[] {
-  const achadas: Ocorrencia[] = [];
-  const laco = /\bfor\s+(\w+)\s+in\s+(?=[\s\S]{0,2000}?\bselect\b)([\s\S]*?)\bloop\b([\s\S]*?)end\s+loop/gi;
-  const comando =
+function policiesInLoopOfCatalog(sql: string, verbo: "create" | "drop"): Incident[] {
+  const achadas: Incident[] = [];
+  const loop = /\bfor\s+(\w+)\s+in\s+(?=[\s\S]{0,2000}?\bselect\b)([\s\S]*?)\bloop\b([\s\S]*?)end\s+loop/gi;
+  const command =
     verbo === "create"
       ? /create policy\s+((?:[a-z0-9_]|%s)+)\s+on\s+public\.%I/gi
       : /drop policy\s+(?:if exists\s+)?((?:[a-z0-9_]|%s)+)\s+on\s+public\.%I/gi;
-  for (const m of sql.matchAll(laco)) {
-    const variavel = m[1]!;
-    const corpo = m[3]!;
-    const inicioDoCorpo = m.index! + m[0].lastIndexOf(corpo);
-    for (const f of corpo.matchAll(comando)) {
-      const nomeDaPolicy = f[1]!.replaceAll("%s", `<${variavel}>`);
+  for (const m of sql.matchAll(loop)) {
+    const variable = m[1]!;
+    const body = m[3]!;
+    const startOfBody = m.index! + m[0].lastIndexOf(body);
+    for (const f of body.matchAll(command)) {
+      const nameOfPolicy = f[1]!.replaceAll("%s", `<${variable}>`);
       achadas.push({
-        chave: `${nomeDaPolicy} on <catálogo:${variavel}>`,
-        nomeProprio: nomeDaPolicy,
-        pos: inicioDoCorpo + f.index!,
+        chave: `${nameOfPolicy} on <catálogo:${variable}>`,
+        nomeProprio: nameOfPolicy,
+        pos: startOfBody + f.index!,
       });
     }
   }
   return achadas;
 }
 
-function criacoesDePolicy(sql: string): Ocorrencia[] {
+function creationsOfPolicy(sql: string): Incident[] {
   return [
-    ...ocorrencias(sql, new RegExp(String.raw`create policy\s+` + ALVO_DE_POLICY, "gi"), nomeNaTabela),
-    ...policiesEmLaco(sql, "create"),
-    ...policiesEmLacoDeCatalogo(sql, "create"),
+    ...incidents(sql, new RegExp(String.raw`create policy\s+` + TARGET_OF_POLICY, "gi"), nameInTable),
+    ...policiesInLoop(sql, "create"),
+    ...policiesInLoopOfCatalog(sql, "create"),
   ];
 }
 
-function paresDePolicy(sql: string): Par[] {
-  const criacoes = criacoesDePolicy(sql);
+function pairsOfPolicy(sql: string): Pair[] {
+  const creations = creationsOfPolicy(sql);
   const drops = [
-    ...ocorrencias(sql, new RegExp(String.raw`drop policy\s+(?:if exists\s+)?` + ALVO_DE_POLICY, "gi"), nomeNaTabela),
-    ...policiesEmLaco(sql, "drop"),
-    ...policiesEmLacoDeCatalogo(sql, "drop"),
+    ...incidents(sql, new RegExp(String.raw`drop policy\s+(?:if exists\s+)?` + TARGET_OF_POLICY, "gi"), nameInTable),
+    ...policiesInLoop(sql, "drop"),
+    ...policiesInLoopOfCatalog(sql, "drop"),
   ];
-  return pares(sql, drops, criacoes, criacoes);
+  return pairs(sql, drops, creations, creations);
 }
 
-const ALVO_DE_TRIGGER = String.raw`"?([a-z0-9_]+)"?[\s\S]{0,240}?\son\s+(?:"?[a-z0-9_]+"?\s*\.\s*)?"?([a-z0-9_]+)"?(?![\w".])`;
+const TARGET_OF_TRIGGER = String.raw`"?([a-z0-9_]+)"?[\s\S]{0,240}?\son\s+(?:"?[a-z0-9_]+"?\s*\.\s*)?"?([a-z0-9_]+)"?(?![\w".])`;
 
-function criacoesDeTrigger(sql: string): Ocorrencia[] {
-  return ocorrencias(
+function creationsOfTrigger(sql: string): Incident[] {
+  return incidents(
     sql,
-    new RegExp(String.raw`create\s+(?:or\s+replace\s+)?trigger\s+` + ALVO_DE_TRIGGER, "gi"),
-    nomeNaTabela,
+    new RegExp(String.raw`create\s+(?:or\s+replace\s+)?trigger\s+` + TARGET_OF_TRIGGER, "gi"),
+    nameInTable,
   );
 }
 
-function paresDeTrigger(sql: string): Par[] {
-  const criacoes = criacoesDeTrigger(sql);
-  const drops = ocorrencias(
+function pairsOfTrigger(sql: string): Pair[] {
+  const creations = creationsOfTrigger(sql);
+  const drops = incidents(
     sql,
-    new RegExp(String.raw`drop\s+trigger\s+(?:if\s+exists\s+)?` + ALVO_DE_TRIGGER, "gi"),
-    nomeNaTabela,
+    new RegExp(String.raw`drop\s+trigger\s+(?:if\s+exists\s+)?` + TARGET_OF_TRIGGER, "gi"),
+    nameInTable,
   );
-  return pares(sql, drops, criacoes, criacoes);
+  return pairs(sql, drops, creations, creations);
 }
 
-interface ConcessaoTransitoria {
+interface GrantTransient {
   chave: string;
   linhaDoGrant: number;
-  /** O último evento da sequência: revogação aqui = estado final não concede. */
+
   linhaDoRevoke: number;
   maiorJanela: { grant: number; revoke: number; distancia: number };
 }
 
-function objetoCanonico(bruto: string): string {
+function objectCanonical(bruto: string): string {
   return bruto
     .replace(/"/g, "")
     .replace(/\s+/g, " ")
@@ -242,46 +242,46 @@ function objetoCanonico(bruto: string): string {
     .replace(/^public\./, "");
 }
 
-function concessoesTransitorias(sql: string): ConcessaoTransitoria[] {
-  const semComentarios = sql.replace(/--[^\n]*/g, (m) => " ".repeat(m.length));
-  const historico = new Map<string, { tipo: "grant" | "revoke"; linha: number }[]>();
-  for (const m of semComentarios.matchAll(/\b(grant|revoke)\b[^;]*;/gi)) {
-    const texto = m[0].replace(/\s+/g, " ");
-    if (/alter\s+default\s+privileges/i.test(texto)) continue;
-    const alvo = /\bon\s+([\s\S]*?)\s+(?:to|from)\s+([\s\S]*)$/i.exec(texto.replace(/;\s*$/, ""));
-    if (!alvo) continue;
-    const objeto = objetoCanonico(alvo[1]!);
-    for (const papel of alvo[2]!.toLowerCase().split(",").map((x) => x.replace(/"/g, "").trim())) {
-      if (papel !== "anon" && papel !== "public" && papel !== "service_role") continue;
-      const chave = `${objeto} :: ${papel}`;
-      historico.set(chave, [
-        ...(historico.get(chave) ?? []),
-        { tipo: m[1]!.toLowerCase() as "grant" | "revoke", linha: linhaDe(sql, m.index!) },
+function concessoesTransitorias(sql: string): GrantTransient[] {
+  const withoutComments = sql.replace(/--[^\n]*/g, (m) => " ".repeat(m.length));
+  const history = new Map<string, { tipo: "grant" | "revoke"; linha: number }[]>();
+  for (const m of withoutComments.matchAll(/\b(grant|revoke)\b[^;]*;/gi)) {
+    const text = m[0].replace(/\s+/g, " ");
+    if (/alter\s+default\s+privileges/i.test(text)) continue;
+    const target = /\bon\s+([\s\S]*?)\s+(?:to|from)\s+([\s\S]*)$/i.exec(text.replace(/;\s*$/, ""));
+    if (!target) continue;
+    const object = objectCanonical(target[1]!);
+    for (const role of target[2]!.toLowerCase().split(",").map((x) => x.replace(/"/g, "").trim())) {
+      if (role !== "anon" && role !== "public" && role !== "service_role") continue;
+      const key = `${object} :: ${role}`;
+      history.set(key, [
+        ...(history.get(key) ?? []),
+        { tipo: m[1]!.toLowerCase() as "grant" | "revoke", linha: rowOf(sql, m.index!) },
       ]);
     }
   }
-  const achadas: ConcessaoTransitoria[] = [];
-  for (const [chave, seq] of historico) {
-    const ultimo = seq[seq.length - 1]!;
-    if (ultimo.tipo !== "revoke") continue; // estado final concedido: a concessão é real
-    const primeiro = seq.find((x) => x.tipo === "grant");
-    if (!primeiro) continue;
-    let maiorJanela = { grant: primeiro.linha, revoke: ultimo.linha, distancia: -1 };
+  const achadas: GrantTransient[] = [];
+  for (const [key, seq] of history) {
+    const last = seq[seq.length - 1]!;
+    if (last.tipo !== "revoke") continue;
+    const first = seq.find((x) => x.tipo === "grant");
+    if (!first) continue;
+    let maiorWindow = { grant: first.linha, revoke: last.linha, distancia: -1 };
     for (const g of seq.filter((x) => x.tipo === "grant")) {
-      const seguinte = seq.find((x) => x.tipo === "revoke" && x.linha > g.linha);
-      if (!seguinte) continue;
-      const distancia = seguinte.linha - g.linha;
-      if (distancia > maiorJanela.distancia) {
-        maiorJanela = { grant: g.linha, revoke: seguinte.linha, distancia };
+      const next = seq.find((x) => x.tipo === "revoke" && x.linha > g.linha);
+      if (!next) continue;
+      const distancia = next.linha - g.linha;
+      if (distancia > maiorWindow.distancia) {
+        maiorWindow = { grant: g.linha, revoke: next.linha, distancia };
       }
     }
-    if (maiorJanela.distancia < 0) continue;
-    achadas.push({ chave, linhaDoGrant: primeiro.linha, linhaDoRevoke: ultimo.linha, maiorJanela });
+    if (maiorWindow.distancia < 0) continue;
+    achadas.push({ chave: key, linhaDoGrant: first.linha, linhaDoRevoke: last.linha, maiorJanela: maiorWindow });
   }
   return achadas.sort((a, b) => a.chave.localeCompare(b.chave));
 }
 
-const CONCESSOES_ACEITAS = new Map<string, string>([
+const CONCESSOES_ACCEPTED = new Map<string, string>([
   [
     "ai_budgets :: anon",
     "O snapshot concede ALL e o bloco da 0160 + a companheira revogam I/U/D/T (só o serviço escreve " +
@@ -317,11 +317,11 @@ const CONCESSOES_ACEITAS = new Map<string, string>([
   ],
 ]);
 
-function textoDaPolicy(sql: string, pos: number): string {
-  const semComentario = sql.slice(pos).replace(/--[^\n]*/g, "");
-  const fim = semComentario.indexOf(";");
-  return semComentario
-    .slice(0, fim === -1 ? semComentario.length : fim)
+function textOfPolicy(sql: string, post: number): string {
+  const withoutComment = sql.slice(post).replace(/--[^\n]*/g, "");
+  const end = withoutComment.indexOf(";");
+  return withoutComment
+    .slice(0, end === -1 ? withoutComment.length : end)
     .replace(/"/g, "")
     .replace(/\s+/g, " ")
     .trim()
@@ -329,32 +329,32 @@ function textoDaPolicy(sql: string, pos: number): string {
 }
 
 function redefinicoesIntermediarias(sql: string): string[] {
-  const porChave = new Map<string, Ocorrencia[]>();
-  for (const c of ocorrencias(sql, new RegExp(String.raw`create policy\s+` + ALVO_DE_POLICY, "gi"), nomeNaTabela)) {
-    porChave.set(c.chave, [...(porChave.get(c.chave) ?? []), c]);
+  const byKey = new Map<string, Incident[]>();
+  for (const c of incidents(sql, new RegExp(String.raw`create policy\s+` + TARGET_OF_POLICY, "gi"), nameInTable)) {
+    byKey.set(c.chave, [...(byKey.get(c.chave) ?? []), c]);
   }
   const achadas: string[] = [];
-  for (const [chave, lista] of porChave) {
-    if (lista.length < 2) continue;
-    const final = lista[lista.length - 1]!;
-    for (const c of lista.slice(0, -1)) {
-      if (guardaEm(sql, c.pos, c.nomeProprio) !== "nenhuma") continue;
-      if (textoDaPolicy(sql, c.pos) !== textoDaPolicy(sql, final.pos)) {
-        achadas.push(`${chave}: linha ${linhaDe(sql, c.pos)} difere da final na linha ${linhaDe(sql, final.pos)}`);
+  for (const [key, list] of byKey) {
+    if (list.length < 2) continue;
+    const endLocal = list[list.length - 1]!;
+    for (const c of list.slice(0, -1)) {
+      if (storesIn(sql, c.pos, c.nomeProprio) !== "nenhuma") continue;
+      if (textOfPolicy(sql, c.pos) !== textOfPolicy(sql, endLocal.pos)) {
+        achadas.push(`${key}: linha ${rowOf(sql, c.pos)} difere da final na linha ${rowOf(sql, endLocal.pos)}`);
       }
     }
   }
   return achadas;
 }
 
-function proibidos(achados: Par[]): string[] {
+function proibidos(achados: Pair[]): string[] {
   return achados
     .filter((p) => p.guarda !== "condicao")
     .map((p) => `${p.nome}: criado na linha ${p.linhaDaCriacao}, derrubado na ${p.linhaDoDrop}`);
 }
 
-const nomes = (achados: Par[]) => [...new Set(achados.map((p) => p.nome))].sort();
-const nomesProibidos = (achados: Par[]) => nomes(achados.filter((p) => p.guarda !== "condicao"));
+const names = (achados: Pair[]) => [...new Set(achados.map((p) => p.nome))].sort();
+const namesProibidos = (achados: Pair[]) => names(achados.filter((p) => p.guarda !== "condicao"));
 
 const SINTETICO = `
 CREATE UNIQUE INDEX IF NOT EXISTS "velho_idx" ON "public"."t" USING "btree" ("a") WHERE "ativo";
@@ -480,69 +480,69 @@ revoke all on public.t6 from anon;
 revoke truncate on public.t7 from anon;
 `;
 
-describe("o instrumento, contra formas conhecidas", () => {
-  it("índice: acha a criação incondicional e poupa a condicional", () => {
-    expect(proibidos(paresDeIndice(SINTETICO))).toEqual([
+describe("the instrument, against known forms", () => {
+  it("index: finds the unconditional creation and spares the conditional", () => {
+    expect(proibidos(pairsOfIndex(SINTETICO))).toEqual([
       expect.stringMatching(/^velho_idx: criado na linha 2, derrubado na \d+$/),
     ]);
-    expect(paresDeIndice(SINTETICO).find((p) => p.nome === "cond_idx")?.guarda).toBe("condicao");
+    expect(pairsOfIndex(SINTETICO).find((p) => p.nome === "cond_idx")?.guarda).toBe("condicao");
   });
 
-  it("constraint: a régua enxerga UNIQUE, PRIMARY KEY e EXCLUDE, com drop com ou sem if exists", () => {
-    expect(nomes(paresDeConstraint(SINTETICO))).toEqual(expect.arrayContaining(["velha_ex", "velha_pk", "velha_uk"]));
+  it("constraint: the ruler sees UNIQUE, PRIMARY KEY and EXCLUDE, with drop with or without if exists", () => {
+    expect(names(pairsOfConstraint(SINTETICO))).toEqual(expect.arrayContaining(["velha_ex", "velha_pk", "velha_uk"]));
   });
 
-  it("guarda de existência não é condição: nem a do dump, nem exception when duplicate_object", () => {
-    expect(paresDeConstraint(SINTETICO).find((p) => p.nome === "velha_uk")?.guarda).toBe("existencia");
-    expect(paresDePolicy(SINTETICO).find((p) => p.nome === "pol_duplicate_object on t")?.guarda).toBe("existencia");
+  it("Existence guard is not a condition: neither the dump nor the exception when duplicate_object", () => {
+    expect(pairsOfConstraint(SINTETICO).find((p) => p.nome === "velha_uk")?.guarda).toBe("existencia");
+    expect(pairsOfPolicy(SINTETICO).find((p) => p.nome === "pol_duplicate_object on t")?.guarda).toBe("existencia");
   });
 
-  it("constraint: voltar como índice único do mesmo nome é redefinição, e drop + add também", () => {
-    const achados = nomes(paresDeConstraint(SINTETICO));
+  it("constraint: returning as a single index of the same name is redefinition, and drop + add too", () => {
+    const achados = names(pairsOfConstraint(SINTETICO));
     expect(achados).not.toContain("vira_indice");
     expect(achados).not.toContain("redefinida_uk");
   });
 
-  it("policy: casa nome E tabela", () => {
-    const achados = nomesProibidos(paresDePolicy(SINTETICO));
+  it("policy: house name AND table", () => {
+    const achados = namesProibidos(pairsOfPolicy(SINTETICO));
     expect(achados).toContain("velha_pol on t");
     expect(achados).not.toContain("mesmo_nome on outra");
   });
 
-  it("um bloco fechado com end$$ colado não esconde o que vem depois dele", () => {
-    expect(nomesProibidos(paresDePolicy(SINTETICO))).toContain("depois_de_end_colado on t");
+  it("a closed block with end$$ pasted does not hide what comes after it", () => {
+    expect(namesProibidos(pairsOfPolicy(SINTETICO))).toContain("depois_de_end_colado on t");
   });
 
-  it("do sem if nenhum não é condicional", () => {
-    expect(paresDePolicy(SINTETICO).find((p) => p.nome === "pol_sem_if on t")?.guarda).toBe("nenhuma");
+  it("do without if none is not conditional", () => {
+    expect(pairsOfPolicy(SINTETICO).find((p) => p.nome === "pol_sem_if on t")?.guarda).toBe("nenhuma");
   });
 
-  it("só o if que CONTÉM a criação isenta — um if ao lado, no mesmo do, não", () => {
-    expect(paresDePolicy(SINTETICO).find((p) => p.nome === "pol_fora_do_if on t")?.guarda).toBe("nenhuma");
+  it("only the if that CONTAINS the exempt creation — an if next to, in the same as, not", () => {
+    expect(pairsOfPolicy(SINTETICO).find((p) => p.nome === "pol_fora_do_if on t")?.guarda).toBe("nenhuma");
   });
 
-  it("laço foreach … format('… %s … public.%I') é expandido por tabela", () => {
-    const achados = nomesProibidos(paresDePolicy(SINTETICO));
+  it("foreach loop … format('… %s … public.%I') is expanded by table", () => {
+    const achados = namesProibidos(pairsOfPolicy(SINTETICO));
     expect(achados).toContain("tenant_isolation_tab_a_all on tab_a");
     expect(achados).not.toContain("tenant_isolation_tab_b_all on tab_b");
   });
 
-  it("redefinição intermediária: acusa a que difere da final e poupa a idêntica", () => {
+  it("intermediate redefinition: accuses the one that differs from the final one and spares the identical one", () => {
     expect(redefinicoesIntermediarias(SINTETICO)).toEqual([expect.stringMatching(/^sel_larga on t: /)]);
   });
 
-  it("trigger: casa nome E tabela, poupa o par drop+create e classifica a guarda", () => {
-    const achados = nomesProibidos(paresDeTrigger(SINTETICO));
+  it("trigger: matches name AND table, saves the drop+create pair and classifies the guard", () => {
+    const achados = namesProibidos(pairsOfTrigger(SINTETICO));
     expect(achados).toContain("trg_velho on t");
     expect(achados).not.toContain("trg_par on t");
     expect(achados).toContain("trg_mesmo on t");
     expect(achados).not.toContain("trg_mesmo on outra");
-    expect(paresDeTrigger(SINTETICO).find((p) => p.nome === "trg_guardado on t")?.guarda).toBe(
+    expect(pairsOfTrigger(SINTETICO).find((p) => p.nome === "trg_guardado on t")?.guarda).toBe(
       "existencia",
     );
   });
 
-  it("concessão transitória: casa as grafias, poupa o re-grant e vê a janela do RE-grant", () => {
+  it("transitional grant: match the spellings, save the re-grant and see the RE-grant window", () => {
     const achados = concessoesTransitorias(SINTETICO);
     expect(achados.map((c) => c.chave)).toEqual([
       "t2 :: anon",
@@ -552,25 +552,25 @@ describe("o instrumento, contra formas conhecidas", () => {
     ]);
     expect(achados.every((c) => c.maiorJanela.distancia > 0)).toBe(true);
     const t7 = achados.find((c) => c.chave === "t7 :: anon")!;
-    const primeira = SINTETICO.indexOf("grant all on table public.t7 to anon;");
-    const segunda = SINTETICO.indexOf("grant all on table public.t7 to anon;", primeira + 1);
-    const linha = (pos: number) => SINTETICO.slice(0, pos).split("\n").length;
-    expect(t7.linhaDoGrant).toBe(linha(primeira));
-    expect(t7.maiorJanela.grant).toBe(linha(segunda));
+    const firstLocal = SINTETICO.indexOf("grant all on table public.t7 to anon;");
+    const second = SINTETICO.indexOf("grant all on table public.t7 to anon;", firstLocal + 1);
+    const row = (post: number) => SINTETICO.slice(0, post).split("\n").length;
+    expect(t7.linhaDoGrant).toBe(row(firstLocal));
+    expect(t7.maiorJanela.grant).toBe(row(second));
   });
 });
 
-describe("baseline.sql não reconstrói o que ele mesmo derruba ou substitui", () => {
-  it("o instrumento está vivo no arquivo real: acha pares, laços e redefinições", () => {
-    expect(paresDeIndice(SQL).length, "nenhum par cria→derruba encontrado — o parser mudou?").toBeGreaterThan(0);
-    const emLaco = policiesEmLaco(SQL, "create").length + policiesEmLacoDeCatalogo(SQL, "create").length;
-    expect(emLaco, "nenhum laço de policy encontrado, nas DUAS formas — o parser mudou?").toBeGreaterThan(0);
+describe("baseline.sql does not rebuild what it tears down or replaces", () => {
+  it("the instrument is alive in the real file: it finds pairs, loops and redefinitions", () => {
+    expect(pairsOfIndex(SQL).length, "nenhum par cria→derruba encontrado — o parser mudou?").toBeGreaterThan(0);
+    const inLoop = policiesInLoop(SQL, "create").length + policiesInLoopOfCatalog(SQL, "create").length;
+    expect(inLoop, "nenhum laço de policy encontrado, nas DUAS formas — o parser mudou?").toBeGreaterThan(0);
     expect(
-      criacoesDePolicy(SQL).map((c) => c.chave),
+      creationsOfPolicy(SQL).map((c) => c.chave),
       "a expansão do laço não chega ao localizador de pares",
     ).toContain("tenant_isolation_<r>_all on <catálogo:r>");
     expect(
-      criacoesDeTrigger(SQL).length,
+      creationsOfTrigger(SQL).length,
       "nenhum trigger literal encontrado — o parser mudou?",
     ).toBeGreaterThan(0);
     expect(
@@ -579,48 +579,48 @@ describe("baseline.sql não reconstrói o que ele mesmo derruba ou substitui", (
     ).toMatch(/grant[^;]*\bto\b[^;]*\banon\b/i);
   });
 
-  it("nenhuma criação de índice antes do próprio drop, fora de condição de verdade", () => {
+  it("no index creation before drop itself, outside of truth condition", () => {
     expect(
-      proibidos(paresDeIndice(SQL)),
+      proibidos(pairsOfIndex(SQL)),
       "Índice construído e jogado fora a cada install/update. Tire a criação (ou a torne " +
         "condicional ao mesmo predicado do drop, invertido).\n",
     ).toEqual([]);
   });
 
-  it("nenhuma constraint que constrói índice é criada antes do próprio drop", () => {
+  it("no constraint that builds index is created before the drop itself", () => {
     expect(
-      proibidos(paresDeConstraint(SQL)),
+      proibidos(pairsOfConstraint(SQL)),
       "Constraint UNIQUE/PK/EXCLUDE construída e derrubada a cada install/update — e num clone " +
         "com dados do modelo novo ela falha por duplicata. Tire a criação.\n",
     ).toEqual([]);
   });
 
-  it("nenhuma policy é criada antes do próprio drop", () => {
+  it("no policy is created before the drop itself", () => {
     expect(
-      proibidos(paresDePolicy(SQL)),
+      proibidos(pairsOfPolicy(SQL)),
       "Policy recriada e derrubada a cada install/update: entre as duas, a regra antiga volta a " +
         "valer somada às novas. Tire a criação.\n",
     ).toEqual([]);
   });
 
-  it("nenhum trigger é criado antes do próprio drop", () => {
+  it("no trigger is created before the drop itself", () => {
     expect(
-      proibidos(paresDeTrigger(SQL)),
+      proibidos(pairsOfTrigger(SQL)),
       "Trigger criado e derrubado adiante a cada install/update: entre os dois pontos, o gatilho " +
         "antigo volta a valer. Tire a criação (ou a torne condicional ao mesmo predicado do drop, " +
         "invertido).\n",
     ).toEqual([]);
   });
 
-  it("concessões transitórias: só as declaradas, e nenhuma declarada envelhece", () => {
-    const chaves = concessoesTransitorias(SQL).map((c) => c.chave);
+  it("transitional concessions: only those declared, and none declared age", () => {
+    const keys = concessoesTransitorias(SQL).map((c) => c.chave);
     expect(
-      [...chaves].sort(),
+      [...keys].sort(),
       "Concessão reaplicada a cada install/update só para ser revogada adiante — conserte ou declare " +
         "com o motivo escrito em CONCESSOES_ACEITAS.\n",
-    ).toEqual([...CONCESSOES_ACEITAS.keys()].sort());
+    ).toEqual([...CONCESSOES_ACCEPTED.keys()].sort());
     expect(
-      [...CONCESSOES_ACEITAS.keys()].filter((k) => !chaves.includes(k)),
+      [...CONCESSOES_ACCEPTED.keys()].filter((k) => !keys.includes(k)),
       "a concessão declarada sumiu do arquivo: remova de CONCESSOES_ACEITAS",
     ).toEqual([]);
     const largas = concessoesTransitorias(SQL)
@@ -635,16 +635,16 @@ describe("baseline.sql não reconstrói o que ele mesmo derruba ou substitui", (
     ).toEqual([]);
   });
 
-  it("a linha achada por busca binária é a mesma do slice + split, em todo grant e revoke do arquivo", () => {
-    // O `linhaDe` de antes, inline, como régua: o atalho só vale se não mudar a resposta (R43, regra 3).
-    const devagar = (pos: number) => SQL.slice(0, pos).split("\n").length;
-    const posicoes = [...SQL.matchAll(/\b(grant|revoke)\b/gi)].map((m) => m.index!);
-    expect(posicoes.length).toBeGreaterThan(100);
-    const amostra = posicoes.filter((_, i) => i % Math.ceil(posicoes.length / 60) === 0);
-    for (const pos of [0, ...amostra, SQL.length]) expect(linhaDe(SQL, pos), `posição ${pos}`).toBe(devagar(pos));
+  it("the line found by binary search is the same as slice + split, in every grant and revoke of the file", () => {
+
+    const slowly = (post: number) => SQL.slice(0, post).split("\n").length;
+    const positions = [...SQL.matchAll(/\b(grant|revoke)\b/gi)].map((m) => m.index!);
+    expect(positions.length).toBeGreaterThan(100);
+    const sample = positions.filter((_, i) => i % Math.ceil(positions.length / 60) === 0);
+    for (const post of [0, ...sample, SQL.length]) expect(rowOf(SQL, post), `posição ${post}`).toBe(slowly(post));
   });
 
-  it("nenhuma policy é reinstalada numa versão intermediária diferente da final", () => {
+  it("no policy is reinstalled in an intermediate version different from the final one", () => {
     expect(
       redefinicoesIntermediarias(SQL),
       "Definição intermediária roda a cada update e vale até a final chegar. Tire a intermediária " +
@@ -652,12 +652,12 @@ describe("baseline.sql não reconstrói o que ele mesmo derruba ou substitui", (
     ).toEqual([]);
   });
 
-  it("a criação condicional de ai_models_provider_model_unique depende da AUSÊNCIA da constraint", () => {
-    const par = paresDeIndice(SQL).find((p) => p.nome === "ai_models_provider_model_unique");
-    expect(par, "a criação da 0127 sumiu — confira se a unicidade ainda tem fallback").toBeDefined();
-    expect(par!.guarda).toBe("condicao");
-    const linhas = SQL.split("\n");
-    const janela = linhas.slice(Math.max(0, par!.linhaDaCriacao - 8), par!.linhaDaCriacao).join("\n");
-    expect(janela).toMatch(/if not exists \(\s*select 1 from pg_constraint\s+where conname = 'ai_models_unique'/);
+  it("the conditional creation of ai_models_provider_model_unique depends on the ABSENCE of the constraint", () => {
+    const pair = pairsOfIndex(SQL).find((p) => p.nome === "ai_models_provider_model_unique");
+    expect(pair, "a criação da 0127 sumiu — confira se a unicidade ainda tem fallback").toBeDefined();
+    expect(pair!.guarda).toBe("condicao");
+    const rows = SQL.split("\n");
+    const window = rows.slice(Math.max(0, pair!.linhaDaCriacao - 8), pair!.linhaDaCriacao).join("\n");
+    expect(window).toMatch(/if not exists \(\s*select 1 from pg_constraint\s+where conname = 'ai_models_unique'/);
   });
 });

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Consultas OCI somente-leitura. Pode ser sourced sem iniciar Docker ou rede.
+# Read-only OCI queries. Can be sourced without starting Docker or networking.
 
 plataforma_oci_do_host() { # <uname -m> -> linux/amd64 | linux/arm64
   case "${1:-}" in
@@ -20,9 +20,9 @@ manifesto_tem_plataforma() { # <ref> <linux/platform>
     printf 'Registry unavailable or access denied for %s\n' "$ref" >&2
     return 1
   fi
-  # O Buildx já parseia o JSON do registry. A sonda bruta só distingue índice
-  # de manifesto simples; não exigimos jq numa VPS limpa. A plataforma vem do
-  # Go template do próprio Buildx, nunca de grep sobre os campos do JSON.
+  # Buildx already parses JSON from the registry. The raw probe only
+  # distinguishes simple manifest index; we do not require jq on a clean VPS. The
+  # platform comes from Buildx's own Go template, never grep over the JSON fields.
   if [ -z "$bruto" ] || ! grep -Eq '"schemaVersion"[[:space:]]*:[[:space:]]*2' <<<"$bruto" \
     || { ! grep -Fq '"manifests"' <<<"$bruto" && ! grep -Fq '"config"' <<<"$bruto"; }; then
     printf 'Invalid or empty OCI manifest for %s\n' "$ref" >&2
@@ -36,8 +36,8 @@ manifesto_tem_plataforma() { # <ref> <linux/platform>
       return 1
     fi
   else
-    # Um manifesto de imagem simples não declara plataforma; ela está no config.
-    # Buildx resolve o config remoto e expõe os campos .Image.os/.architecture.
+    # A simple image manifest does not declare a platform; it is in the config.
+    # Buildx resolves the remote config and exposes the .Image.os/.architecture fields.
     if ! plataformas="$(docker buildx imagetools inspect --format '{{.Image.OS}}/{{.Image.Architecture}}' "$ref" 2>/dev/null)"; then
       printf 'Registry unavailable while checking the OCI configuration for %s\n' "$ref" >&2
       return 1
@@ -48,7 +48,7 @@ manifesto_tem_plataforma() { # <ref> <linux/platform>
   return 1
 }
 
-preflight_imagens_crm() { # <tag> <linux/platform>; IMG_NS e ghcr_status vêm de _common.sh
+preflight_imagens_crm() { # <tag> <linux/platform>; IMG_NS and ghcr_status come from _common.sh
   local tag="${1:-}" plataforma="${2:-}" img status ref
   [ -n "$tag" ] || { printf 'Image version is empty\n' >&2; return 1; }
   for img in deskcommcrm deskcomm-worker deskcomm-scheduler deskcomm-voice-agent; do

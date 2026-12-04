@@ -27,7 +27,7 @@ function confirmOnOs(on: boolean): void {
   });
 }
 
-function permissaoNoServidor(): NotificationPermissionState {
+function serverPermission(): NotificationPermissionState {
   return "unsupported";
 }
 
@@ -37,8 +37,7 @@ export function useNotificationPermission(): {
   request: () => Promise<NotificationPermissionState>;
   setEnabled: (on: boolean) => void;
 } {
-  /** ⚠️ LIDA NO RENDER, NÃO NUM EFEITO — e isso conserta uma tela, não um teste. */
-  const permission = useSyncExternalStore(assinarPermissao, getPermission, permissaoNoServidor);
+  const permission = useSyncExternalStore(assinarPermissao, getPermission, serverPermission);
   const [enabled, setEnabledState] = useState(false);
 
   useEffect(() => {

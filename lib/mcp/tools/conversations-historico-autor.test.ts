@@ -1,26 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const createSignedUrl = vi.fn();
-const membrosDaOrg = vi.fn();
+const membersOfOrg = vi.fn();
 const getUserById = vi.fn();
 
-const consultas = { vinculo: 0, nomes: 0, storage: 0 };
-let membros: Record<string, string[]> = {};
-const NOMES: Record<string, string> = {};
+const queries = { vinculo: 0, nomes: 0, storage: 0 };
+let members: Record<string, string[]> = {};
+const NAMES: Record<string, string> = {};
 
-function adminFalso() {
+function adminFake() {
   return {
-    from: (tabela: string) => {
-      if (tabela !== "user_organizations") throw new Error(`tabela inesperada: ${tabela}`);
+    from: (table: string) => {
+      if (table !== "user_organizations") throw new Error(`tabela inesperada: ${table}`);
       return {
         select: () => ({
-          eq: (_coluna: string, orgId: string) => ({
+          eq: (_column: string, orgId: string) => ({
             in: async (_c: string, ids: string[]) => {
-              consultas.vinculo += 1;
-              membrosDaOrg(orgId, ids);
+              queries.vinculo += 1;
+              membersOfOrg(orgId, ids);
               return {
                 data: ids
-                  .filter((id) => (membros[orgId] ?? []).includes(id))
+                  .filter((id) => (members[orgId] ?? []).includes(id))
                   .map((user_id) => ({ user_id })),
                 error: null,
               };
@@ -29,31 +29,31 @@ function adminFalso() {
         }),
       };
     },
-    rpc: async (funcao: string, args: { p_org: string; p_ids: string[] }) => {
-      if (funcao !== "fn_nomes_dos_membros") throw new Error(`função inesperada: ${funcao}`);
-      consultas.vinculo += 1;
-      membrosDaOrg(args.p_org, args.p_ids);
+    rpc: async (functionValue: string, args: { p_org: string; p_ids: string[] }) => {
+      if (functionValue !== "fn_nomes_dos_membros") throw new Error(`função inesperada: ${functionValue}`);
+      queries.vinculo += 1;
+      membersOfOrg(args.p_org, args.p_ids);
       return {
         data: args.p_ids
-          .filter((id) => (membros[args.p_org] ?? []).includes(id))
-          .map((user_id) => ({ user_id, full_name: NOMES[user_id] ?? null })),
+          .filter((id) => (members[args.p_org] ?? []).includes(id))
+          .map((user_id) => ({ user_id, full_name: NAMES[user_id] ?? null })),
         error: null,
       };
     },
     auth: {
       admin: {
         getUserById: async (id: string) => {
-          consultas.nomes += 1;
+          queries.nomes += 1;
           getUserById(id);
-          if (!NOMES[id]) return { data: { user: null }, error: { message: "no name" } };
-          return { data: { user: { user_metadata: { full_name: NOMES[id] } } }, error: null };
+          if (!NAMES[id]) return { data: { user: null }, error: { message: "no name" } };
+          return { data: { user: { user_metadata: { full_name: NAMES[id] } } }, error: null };
         },
       },
     },
     storage: {
       from: () => ({
         createSignedUrl: async () => {
-          consultas.storage += 1;
+          queries.storage += 1;
           return { data: { signedUrl: "https://s/assinado" }, error: null };
         },
       }),
@@ -61,7 +61,7 @@ function adminFalso() {
   };
 }
 
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => adminFalso() }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => adminFake() }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({ listMessagesHandler: vi.fn() }));
 vi.mock("@/app/api/v1/conversations/_handler", () => ({
   getConversationHandler: vi.fn(),
@@ -89,7 +89,7 @@ const ctx = {
   apiTokenId: "tok",
   tokenScopes: ["mcp:read"],
   requestId: "req",
-  supabase: adminFalso(),
+  supabase: adminFake(),
 } as unknown as McpContext;
 
 const msg = (o: Record<string, unknown>) => ({
@@ -110,9 +110,9 @@ const msg = (o: Record<string, unknown>) => ({
   ...o,
 });
 
-async function historico(context: McpContext, mensagens: Record<string, unknown>[], q = {}) {
+async function history(context: McpContext, messages: Record<string, unknown>[], q = {}) {
   mockedList.mockResolvedValue({
-    messages: mensagens,
+    messages: messages,
     cursor: null,
     has_more: false,
   } as never);
@@ -123,22 +123,22 @@ async function historico(context: McpContext, mensagens: Record<string, unknown>
 }
 
 beforeEach(() => {
-  consultas.vinculo = 0;
-  consultas.nomes = 0;
-  consultas.storage = 0;
-  membrosDaOrg.mockClear();
+  queries.vinculo = 0;
+  queries.nomes = 0;
+  queries.storage = 0;
+  membersOfOrg.mockClear();
   getUserById.mockClear();
   createSignedUrl.mockClear();
   mockedList.mockReset();
-  membros = { [ORG]: ["u-andreia", "u-thamyres"] };
-  for (const k of Object.keys(NOMES)) delete NOMES[k];
-  NOMES["u-andreia"] = "Andreia Cristina de Souza";
-  NOMES["u-thamyres"] = "Thamyres";
+  members = { [ORG]: ["u-andreia", "u-thamyres"] };
+  for (const k of Object.keys(NAMES)) delete NAMES[k];
+  NAMES["u-andreia"] = "Andreia Cristina de Souza";
+  NAMES["u-thamyres"] = "Thamyres";
 });
 
-describe("#4077 — autor da mensagem no histórico MCP", () => {
-  it("mensagem de pessoa da equipe sai com o id e o nome; a do cliente sai sem autor", async () => {
-    const out = await historico(ctx, [
+describe("#4077 — autor of the message in the histórico MCP", () => {
+  it("message of pessoa of the equipe leaves with the id and the name; the of the cliente leaves without autor", async () => {
+    const out = await history(ctx, [
       msg({ id: "in", direction: "inbound", body: "bom dia" }),
       msg({ id: "out", direction: "outbound", sent_via: "user", sent_by_user_id: "u-andreia" }),
     ]);
@@ -155,8 +155,8 @@ describe("#4077 — autor da mensagem no histórico MCP", () => {
     });
   });
 
-  it("áudio transcrito vem com o texto; áudio ainda sem transcrição diz o estado e não inventa", async () => {
-    const out = await historico(
+  it("áudio transcrito vem with the texto; áudio still without transcriçãthe diz the estado and nãthe inventa", async () => {
+    const out = await history(
       { ...ctx, tokenScopes: ["mcp:read", "messages:derived:read"] } as McpContext,
       [
         msg({
@@ -189,44 +189,44 @@ describe("#4077 — autor da mensagem no histórico MCP", () => {
     });
   });
 
-  it("mensagem sem mídia não ganha campo derivado sem o escopo próprio", async () => {
-    const out = await historico(ctx, [msg({ id: "texto", body: "oi" })]);
+  it("message without míday nãthe ganha field derivado without the escopo próprio", async () => {
+    const out = await history(ctx, [msg({ id: "texto", body: "oi" })]);
 
     expect(out.messages[0]).not.toHaveProperty("media_derived_text");
     expect(out.messages[0]).not.toHaveProperty("media_derived_status");
     expect(out.messages[0]).toMatchObject({ media_status: "none" });
   });
 
-  it("UMA consulta por página — nenhuma chamada por autor nem por mensagem", async () => {
-    await historico(ctx, [
+  it("the consulta by página — none call by autor nem by message", async () => {
+    await history(ctx, [
       msg({ id: "m1", direction: "outbound", sent_by_user_id: "u-andreia" }),
       msg({ id: "m2", direction: "outbound", sent_by_user_id: "u-andreia" }),
       msg({ id: "m3", direction: "outbound", sent_by_user_id: "u-thamyres" }),
       msg({ id: "m4", direction: "outbound", sent_by_user_id: "u-andreia" }),
     ]);
 
-    expect(consultas.vinculo).toBe(1);
-    // Era 2 (um `getUserById` por autor distinto) até o #4336 trocar o leitor
-    // por uma consulta só; o teto ficou mais apertado, não mais frouxo.
-    expect(consultas.nomes).toBe(0);
-    expect(membrosDaOrg).toHaveBeenCalledWith(ORG, ["u-andreia", "u-thamyres"]);
+    expect(queries.vinculo).toBe(1);
+
+
+    expect(queries.nomes).toBe(0);
+    expect(membersOfOrg).toHaveBeenCalledWith(ORG, ["u-andreia", "u-thamyres"]);
   });
 
-  it("IA, automação, sistema e celular não pagam lookup e saem com nome vazio", async () => {
-    const out = await historico(ctx, [
+  it("IA, automaçãthe, sistema and celular nãthe pagam lookup and saem with name vazio", async () => {
+    const out = await history(ctx, [
       msg({ id: "ia", direction: "outbound", sent_via: "ai", sent_by_user_id: null }),
       msg({ id: "auto", direction: "outbound", sent_via: "automation", sent_by_user_id: null }),
       msg({ id: "sis", direction: "outbound", sent_via: "system", sent_by_user_id: null }),
       msg({ id: "cel", direction: "outbound", sent_via: "external_device", sent_by_user_id: null }),
     ]);
 
-    expect(consultas.vinculo).toBe(0);
-    expect(consultas.nomes).toBe(0);
+    expect(queries.vinculo).toBe(0);
+    expect(queries.nomes).toBe(0);
     expect(out.messages.map((m) => m.sent_by_user_name)).toEqual([null, null, null, null]);
   });
 
-  it("autor de OUTRA organização sai sem nome: o id não vira nome na resposta", async () => {
-    const out = await historico(ctx, [
+  it("autor of OUTRA organizaçãthe leaves without name: the id nãthe vira name in the resposta", async () => {
+    const out = await history(ctx, [
       msg({ id: "de-fora", direction: "outbound", sent_by_user_id: "u-de-fora" }),
     ]);
 
@@ -237,9 +237,9 @@ describe("#4077 — autor da mensagem no histórico MCP", () => {
     expect(getUserById).not.toHaveBeenCalled();
   });
 
-  it("nome não resolvido não derruba o histórico: sai vazio e o id continua sendo a verdade", async () => {
-    delete NOMES["u-thamyres"];
-    const out = await historico(ctx, [
+  it("name nãthe resolvido nãthe derruba the histórico: leaves vazio and the id continues being the verdade", async () => {
+    delete NAMES["u-thamyres"];
+    const out = await history(ctx, [
       msg({ id: "m1", direction: "outbound", sent_by_user_id: "u-thamyres" }),
     ]);
 
@@ -249,7 +249,7 @@ describe("#4077 — autor da mensagem no histórico MCP", () => {
     });
   });
 
-  it("limite, cursor, `cursor` e `has_more` passam iguais ao de antes", async () => {
+  it("limite, cursor, `cursor` and `has_more` passam iguais to the of before", async () => {
     mockedList.mockResolvedValue({
       messages: [msg({ id: "m1", body: "oi" })],
       cursor: "proximo",
@@ -268,7 +268,7 @@ describe("#4077 — autor da mensagem no histórico MCP", () => {
     expect(out.messages).toHaveLength(1);
   });
 
-  it("chamador sem `mcp:read` continua recusado", () => {
+  it("chamador without `mcp:read` continues recusado", () => {
     expect(crmGetConversationHistory.requiresScope).toBe("mcp:read");
     expect(() => ensureScope([], "mcp:read")).toThrow(McpAuthError);
   });

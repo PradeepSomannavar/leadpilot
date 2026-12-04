@@ -7,145 +7,143 @@ import { decidirEspacamento } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { ESPERA_MAXIMA_DO_GRUPO_MS, enviarTesteDoAvisoDeAgendamento } from "./teste-do-aviso-de-agendamento";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
-const TELEFONE = "+5531998966398";
-const GRUPO = "120363000000000001@g.us";
-const AGORA = new Date("2026-10-25T12:00:00.000Z");
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
+const PHONE = "+5531998966398";
+const GROUP = "120363000000000001@g.us";
+const NOW = new Date("2026-10-25T12:00:00.000Z");
 
-const canal: CanalDoAviso = { id: CANAL, status: "WORKING", archived_at: null, aceitaMensagemLivre: true };
+const channel: CanalDoAviso = { id: CHANNEL, status: "WORKING", archived_at: null, aceitaMensagemLivre: true };
 
-type Decisao = Awaited<ReturnType<DepsDoAvisoDeTeste["pacing"]["decide"]>>;
+type Decision = Awaited<ReturnType<DepsDoAvisoDeTeste["pacing"]["decide"]>>;
 
-function cenario(opcoes: { decisoes?: Decisao[]; enviaGrupo?: () => Promise<{ externalId: string | null }> } = {}) {
-  const enviados: string[] = [];
-  let relogio = AGORA.getTime();
-  const decisoes = [...(opcoes.decisoes ?? [])];
+function scenario(options: { decisoes?: Decision[]; enviaGrupo?: () => Promise<{ externalId: string | null }> } = {}) {
+  const sent: string[] = [];
+  let clock = NOW.getTime();
+  const decisions = [...(options.decisoes ?? [])];
   const deps: DepsDoAvisoDeTeste = {
     db: {
-      carregaCanal: vi.fn(async () => canal),
+      carregaCanal: vi.fn(async () => channel),
       marcaDaOrganizacao: vi.fn(async () => ({ nome: "Acme", idioma: "en" as const })),
       destinoEhDaPropriaOrganizacao: vi.fn(async () => false),
     },
     transporte: {
       configurado: vi.fn(async () => true),
-      resolveDestino: vi.fn(async (_o, _c, destino: string) =>
-        destino.endsWith("@g.us") ? destino : `${destino.slice(1)}@c.us`,
+      resolveDestino: vi.fn(async (_o, _c, destination: string) =>
+        destination.endsWith("@g.us") ? destination : `${destination.slice(1)}@c.us`,
       ),
       envia: vi.fn(async (_o, _c, to: string) => {
-        if (to.endsWith("@g.us") && opcoes.enviaGrupo) return await opcoes.enviaGrupo();
-        enviados.push(to);
+        if (to.endsWith("@g.us") && options.enviaGrupo) return await options.enviaGrupo();
+        sent.push(to);
         return { externalId: "wamid.TESTE" };
       }),
     },
     pacing: {
-      decide: vi.fn(async () => decisoes.shift() ?? ({ liberado: true } as Decisao)),
+      decide: vi.fn(async () => decisions.shift() ?? ({ liberado: true } as Decision)),
       registraEnvio: vi.fn(async () => {}),
     },
-    clock: () => new Date(relogio),
+    clock: () => new Date(clock),
     urlPublica: "https://crm.exemplo.com.br",
   };
-  const esperar = vi.fn(async (ms: number) => {
-    relogio += ms;
+  const wait = vi.fn(async (ms: number) => {
+    clock += ms;
   });
-  return { deps, enviados, esperar };
+  return { deps, enviados: sent, esperar: wait };
 }
 
-const entrada = (grupo: string | null) => ({
+const entry = (group: string | null) => ({
   organizationId: ORG,
-  channelSessionId: CANAL,
-  telefone: TELEFONE,
-  grupo,
+  channelSessionId: CHANNEL,
+  telefone: PHONE,
+  grupo: group,
   corpo: () => "appointment alert test",
 });
 
-describe("'Enviar teste' do aviso de agendamento manda também para o grupo (issue #1)", () => {
-  it("sem grupo escolhido, manda só ao número e diz que não há grupo", async () => {
-    const { deps, enviados, esperar } = cenario();
-    const r = await enviarTesteDoAvisoDeAgendamento(deps, entrada(null), esperar);
+describe("'Send test' for appointment notices also sends to the group (issue #1)", () => {
+  it("without a chosen group sends only to the number and reports no group", async () => {
+    const { deps, enviados: sent, esperar: wait } = scenario();
+    const r = await enviarTesteDoAvisoDeAgendamento(deps, entry(null), wait);
 
     expect(r.enviado).toBe(true);
     expect(r.grupo).toBeNull();
-    expect(enviados).toEqual(["5531998966398@c.us"]);
+    expect(sent).toEqual(["5531998966398@c.us"]);
   });
 
-  it("com grupo escolhido, manda ao número e ao grupo, e diz que os dois saíram", async () => {
-    const { deps, enviados, esperar } = cenario();
-    const r = await enviarTesteDoAvisoDeAgendamento(deps, entrada(GRUPO), esperar);
+  it("with a chosen group sends to both number and group and reports both sent", async () => {
+    const { deps, enviados: sent, esperar: wait } = scenario();
+    const r = await enviarTesteDoAvisoDeAgendamento(deps, entry(GROUP), wait);
 
     expect(r.enviado).toBe(true);
     expect(r.grupo).toEqual({ enviado: true });
-    expect(enviados).toEqual(["5531998966398@c.us", GRUPO]);
+    expect(sent).toEqual(["5531998966398@c.us", GROUP]);
     expect(deps.pacing.registraEnvio).toHaveBeenCalledTimes(2);
-    // O endereço do grupo não volta na resposta.
     expect(JSON.stringify(r)).not.toContain("120363");
   });
 
-  it("o intervalo do anti-ban entre número e grupo é esperado, e o grupo sai na segunda tentativa", async () => {
-    const liberaEm = new Date(AGORA.getTime() + 1_500);
-    const { deps, enviados, esperar } = cenario({
-      decisoes: [{ liberado: true }, { liberado: false, motivo: "espacamento", liberaEm } as Decisao],
+  it("waits for anti-ban spacing between number and group; the group sends on the second attempt", async () => {
+    const releaseAt = new Date(NOW.getTime() + 1_500);
+    const { deps, enviados: sent, esperar: wait } = scenario({
+      decisoes: [{ liberado: true }, { liberado: false, motivo: "espacamento", liberaEm: releaseAt } as Decision],
     });
-    const r = await enviarTesteDoAvisoDeAgendamento(deps, entrada(GRUPO), esperar);
+    const r = await enviarTesteDoAvisoDeAgendamento(deps, entry(GROUP), wait);
 
-    expect(esperar).toHaveBeenCalledWith(1_500);
+    expect(wait).toHaveBeenCalledWith(1_500);
     expect(r.grupo).toEqual({ enviado: true });
-    expect(enviados).toEqual(["5531998966398@c.us", GRUPO]);
+    expect(sent).toEqual(["5531998966398@c.us", GROUP]);
   });
 
-  it("o jitter sorteado de novo a cada consulta não derruba o grupo: espera até liberar, sem furar o espaçamento", async () => {
-    const { deps, enviados, esperar } = cenario();
-    const sorteios = [0.1, 0.9, 0.5];
-    let ultimoEnvio: Date | null = null;
-    const liberadoEm: number[] = [];
-    deps.pacing.decide = vi.fn(async (_o, _c, agora: Date) => {
+  it("jitter redrawn on every query does not drop the group: waits until allowed without bypassing spacing", async () => {
+    const { deps, enviados: sent, esperar: wait } = scenario();
+    const draws = [0.1, 0.9, 0.5];
+    let lastSent: Date | null = null;
+    const releasedAt: number[] = [];
+    deps.pacing.decide = vi.fn(async (_o, _c, now: Date) => {
       const d = decidirEspacamento({
-        agora,
-        estado: { lastSentAt: ultimoEnvio, sentToday: 0, numberActivatedAt: null },
+        agora: now,
+        estado: { lastSentAt: lastSent, sentToday: 0, numberActivatedAt: null },
         throttleMs: 1_200,
         jitterMaxMs: 800,
         timezone: "America/Sao_Paulo",
         warmupDailyCaps: [],
         crmDailyLimit: null,
-        rng: () => sorteios.shift() ?? 0,
+        rng: () => draws.shift() ?? 0,
       });
-      if (d.liberado) liberadoEm.push(agora.getTime() - AGORA.getTime());
+      if (d.liberado) releasedAt.push(now.getTime() - NOW.getTime());
       return d;
     });
-    deps.pacing.registraEnvio = vi.fn(async (_o, _c, agora: Date) => {
-      ultimoEnvio = agora;
+    deps.pacing.registraEnvio = vi.fn(async (_o, _c, now: Date) => {
+      lastSent = now;
     });
 
-    const r = await enviarTesteDoAvisoDeAgendamento(deps, entrada(GRUPO), esperar);
+    const r = await enviarTesteDoAvisoDeAgendamento(deps, entry(GROUP), wait);
 
     expect(r.grupo).toEqual({ enviado: true });
-    expect(enviados).toEqual(["5531998966398@c.us", GRUPO]);
-    expect(esperar.mock.calls.map(([ms]) => ms)).toEqual([1_280, 640]);
-    // O grupo só saiu quando a regra liberou: nunca antes de 1,2 s do número.
-    expect(liberadoEm).toEqual([0, 1_920]);
+    expect(sent).toEqual(["5531998966398@c.us", GROUP]);
+    expect(wait.mock.calls.map(([ms]) => ms)).toEqual([1_280, 640]);
+    expect(releasedAt).toEqual([0, 1_920]);
   });
 
-  it("espera longa demais não é esperada: o grupo volta com o motivo, e o número segue enviado", async () => {
-    const liberaEm = new Date(AGORA.getTime() + ESPERA_MAXIMA_DO_GRUPO_MS + 1);
-    const { deps, esperar } = cenario({
-      decisoes: [{ liberado: true }, { liberado: false, motivo: "espacamento", liberaEm } as Decisao],
+  it("does not wait excessively: the group returns a reason and the number remains sent", async () => {
+    const releaseAt = new Date(NOW.getTime() + ESPERA_MAXIMA_DO_GRUPO_MS + 1);
+    const { deps, esperar: wait } = scenario({
+      decisoes: [{ liberado: true }, { liberado: false, motivo: "espacamento", liberaEm: releaseAt } as Decision],
     });
-    const r = await enviarTesteDoAvisoDeAgendamento(deps, entrada(GRUPO), esperar);
+    const r = await enviarTesteDoAvisoDeAgendamento(deps, entry(GROUP), wait);
 
-    expect(esperar).not.toHaveBeenCalled();
+    expect(wait).not.toHaveBeenCalled();
     expect(r.enviado).toBe(true);
-    expect(r.grupo).toEqual({ enviado: false, codigo: "espacamento", liberaEm: liberaEm.toISOString() });
+    expect(r.grupo).toEqual({ enviado: false, codigo: "espacamento", liberaEm: releaseAt.toISOString() });
   });
 
-  it("envio recusado no grupo devolve a falha só do grupo; o número saiu", async () => {
-    const { deps, enviados, esperar } = cenario({
+  it("group delivery refusal returns only the group's failure; the number was sent", async () => {
+    const { deps, enviados: sent, esperar: wait } = scenario({
       enviaGrupo: async () => {
         throw new Error("group not found");
       },
     });
-    const r = await enviarTesteDoAvisoDeAgendamento(deps, entrada(GRUPO), esperar);
+    const r = await enviarTesteDoAvisoDeAgendamento(deps, entry(GROUP), wait);
 
     expect(r.enviado).toBe(true);
     expect(r.grupo).toEqual({ enviado: false, codigo: "falha_no_envio" });
-    expect(enviados).toEqual(["5531998966398@c.us"]);
+    expect(sent).toEqual(["5531998966398@c.us"]);
   });
 });

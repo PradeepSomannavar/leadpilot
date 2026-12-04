@@ -1,4 +1,4 @@
-/** Helpers de SQL cru para os E2E do GATE DE ELEGIBILIDADE DA IA (J20): */
+
 import * as fs from "node:fs";
 import * as path from "node:path";
 import pg from "pg";
@@ -35,8 +35,8 @@ function out(value: unknown): void {
   console.info(JSON.stringify(value));
 }
 
-/** E.164 único por chamada — `contacts_phone_e164_format` exige `^\+\d{8,15}$`. */
-function telefoneUnico(): string {
+
+function phoneUnique(): string {
   return `+55119${String(Date.now()).slice(-8)}`;
 }
 
@@ -46,8 +46,8 @@ async function main(): Promise<void> {
 
   try {
     switch (cmd) {
-      // UM tick do drain do agent-engine (consumidor de
-      // `ai_agent.dispatch_requested`). `debounceMs:
+
+
       case "drain-once": {
         const log = createLogger();
         const drained = await drainTick(
@@ -65,8 +65,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // A linha de `job_queue` que PROVA que o drain liberou a IA para o turno.
-      // `null` = nenhum job (a IA NÃO foi liberada).
+
+
       case "job-inbound-turn": {
         const contactId = args[0];
         if (!contactId) throw new Error("contactId obrigatório");
@@ -81,8 +81,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // O estado do `ai_agent.dispatch_requested` deste contato após o drain:
-      // `done` sem job = o gate barrou (turno pulado, sem gasto).
+
+
       case "dispatch-event": {
         const contactId = args[0];
         if (!contactId) throw new Error("contactId obrigatório");
@@ -98,8 +98,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // Carimba `contacts.ai_authorized_at = now()` como uma origem elegível
-      // faria (J20.18 quer partir de uma conversa JÁ autorizada).
+
+
       case "set-authorized": {
         const contactId = args[0];
         const reason = args[1] ?? "respondi:e2e-form:e2e-sub";
@@ -138,8 +138,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // O valor CRU de `bot_silenced_until` (`infinity` é literal, não data) +
-      // o rastro de handoff.
+
+
       case "conversation-silence": {
         const conversationId = args[0];
         if (!conversationId) throw new Error("conversationId obrigatório");
@@ -153,8 +153,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // O contato que o webhook do Respondi criou (a spec passa os dígitos que
-      // mandou no payload). `phone_number` é normalizado para E.164 na ingestão.
+
+
       case "find-contact-by-phone": {
         const digits = (args[0] ?? "").replace(/\D/g, "");
         if (digits.length < 8) throw new Error("phoneDigits inválido");
@@ -171,10 +171,10 @@ async function main(): Promise<void> {
         break;
       }
 
-      // Igual a seed-conversa mas com `last_inbound_at` mais VELHO que o
-      // threshold do gatilho de silêncio — o estado que a varredura de …
+
+
       case "seed-silent-contact": {
-        const autorizado = args[0] === "1";
+        const authorized = args[0] === "1";
         const thresholdMinutes = Number(args[1] ?? "5");
         if (!Number.isFinite(thresholdMinutes)) throw new Error("thresholdMinutes inválido");
         const creds = loadCreds();
@@ -182,38 +182,38 @@ async function main(): Promise<void> {
         if (!fix)
           throw new Error("bloco `elegibilidade` ausente — rode scripts/seed-e2e-elegibilidade.ts");
 
-        const phone = telefoneUnico();
-        const nome = `Silêncio Elegibilidade ${autorizado ? "autorizado" : "sem-autorizacao"} ${Date.now()}`;
+        const phone = phoneUnique();
+        const name = `Silêncio Elegibilidade ${authorized ? "autorizado" : "sem-autorizacao"} ${Date.now()}`;
         const { rows: cRows } = await pool.query<{ id: string }>(
-          `insert into contacts (organization_id, display_name, phone_number${autorizado ? ", ai_authorized_at, ai_authorized_reason" : ""})
-           values ($1, $2, $3${autorizado ? ", now(), 'respondi:e2e-form:e2e-sub'" : ""})
+          `insert into contacts (organization_id, display_name, phone_number${authorized ? ", ai_authorized_at, ai_authorized_reason" : ""})
+           values ($1, $2, $3${authorized ? ", now(), 'respondi:e2e-form:e2e-sub'" : ""})
            returning id`,
-          [creds.org_id, nome, phone],
+          [creds.org_id, name, phone],
         );
         const contactId = cRows[0]!.id;
-        const velho = new Date(Date.now() - (thresholdMinutes + 5) * 60_000).toISOString();
+        const old = new Date(Date.now() - (thresholdMinutes + 5) * 60_000).toISOString();
         const { rows: convRows } = await pool.query<{ id: string }>(
           `insert into conversations
              (organization_id, contact_id, channel_session_id, status,
               last_message_preview, last_message_at, last_inbound_at)
            values ($1, $2, $3, 'open', 'Oi, tudo bem?', $4, $4)
            returning id`,
-          [creds.org_id, contactId, fix.channel_session_id, velho],
+          [creds.org_id, contactId, fix.channel_session_id, old],
         );
-        // A MENSAGEM PRECISA EXISTIR, e carimbada.
+
         await pool.query(
           `insert into messages
              (organization_id, conversation_id, channel_session_id, contact_id,
               type, direction, status, sent_via, body, sent_at)
            values ($1, $2, $3, $4, 'text', 'inbound', 'received', 'ai', 'Oi, tudo bem?', $5)`,
-          [creds.org_id, convRows[0]!.id, fix.channel_session_id, contactId, velho],
+          [creds.org_id, convRows[0]!.id, fix.channel_session_id, contactId, old],
         );
         out({ contactId, conversationId: convRows[0]!.id, phone });
         break;
       }
 
-      // A linha de `followup_enrollments` (ou `null`). J20.12: o autorizado TEM,
-      // o não autorizado NÃO.
+
+
       case "enrollment-for-contact": {
         const contactId = args[0];
         if (!contactId) throw new Error("contactId obrigatório");
@@ -227,8 +227,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // Ordem que respeita as FKs do baseline. Não deixa lixo no dev DB
-      // compartilhado.
+
+
       case "cleanup-contact": {
         const contactId = args[0];
         if (!contactId) throw new Error("contactId obrigatório");
@@ -246,16 +246,16 @@ async function main(): Promise<void> {
         );
         await pool.query(`delete from event_log where payload->>'contact_id' = $1`, [contactId]);
         await pool.query(`delete from conversations where contact_id = $1`, [contactId]);
-        // Um lead pode ter nascido pelo webhook do Respondi (J20.6). Timeline
-        // (`crm_lead_activities`) sai no cascade do lead.
+
+
         await pool.query(`delete from crm_leads where contact_id = $1`, [contactId]);
         await pool.query(`delete from contacts where id = $1`, [contactId]);
         out({ ok: true });
         break;
       }
 
-      // Desativa o pointer e apaga os enrollments que ticks intermediários
-      // possam ter criado (a varredura de silêncio é cross-contato — pode ter …
+
+
       case "cleanup-flow": {
         const pointerId = args[0];
         if (!pointerId) throw new Error("pointerId obrigatório");
@@ -275,15 +275,15 @@ async function main(): Promise<void> {
         break;
       }
 
-      // Insere `ai_agents` (mcp_agent) + `ai_agent_versions` PUBLICADA, ligada
-      // ao canal do gate. É SETUP, não o que está sob teste:
+
+
       case "publish-agent": {
         const pointerId = args[0] ?? null;
         const creds = loadCreds();
         const fix = creds.elegibilidade;
         if (!fix)
           throw new Error("bloco `elegibilidade` ausente — rode scripts/seed-e2e-elegibilidade.ts");
-        const nome = pointerId
+        const nameLocal = pointerId
           ? "E2E Elegibilidade — agente publicado (followup)"
           : "E2E Elegibilidade — agente publicado";
         const followup = pointerId
@@ -293,10 +293,10 @@ async function main(): Promise<void> {
         const cli = await pool.connect();
         try {
           await cli.query("begin");
-          // As specs J20 rodam em paralelo contra o MESMO banco e mais de uma
-          // chama `publish-agent` para o MESMO agente (mesmo `name`).
+
+
           await cli.query("select pg_advisory_xact_lock(hashtext($1))", [
-            `publish-agent:${creds.org_id}:${nome}`,
+            `publish-agent:${creds.org_id}:${nameLocal}`,
           ]);
 
           const { rows: aRows } = await cli.query<{
@@ -307,12 +307,10 @@ async function main(): Promise<void> {
              values ($1, $2, 'Agente de teste E2E do gate de elegibilidade.', 'mcp_agent', null)
              on conflict (organization_id, name) do update set archived_at = null, kind = 'mcp_agent'
              returning id, published_version_id`,
-            [creds.org_id, nome],
+            [creds.org_id, nameLocal],
           );
           const agentId = aRows[0]!.id;
 
-          // Uma versão publicada cujo canal/credencial JÁ batem com a fixture
-          // serve os três casos — só o `followup` (coluna FORA do trigger de …
           const { rows: pub } = await cli.query<{ id: string }>(
             `select id from ai_agent_versions
               where agent_id = $1 and status = 'published'
@@ -329,8 +327,8 @@ async function main(): Promise<void> {
               [versionId, followup],
             );
           } else {
-            // Nenhuma versão publicada com o conteúdo certo. Um draft existente
-            // pode ser promovido (o trigger só veta UPDATE de linha NÃO-draft) …
+
+
             const { rows: dr } = await cli.query<{ id: string }>(
               `select id from ai_agent_versions where agent_id = $1 and status = 'draft'
                 order by version_number desc limit 1`,
@@ -375,8 +373,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // `ai_agents.archived_at` sozinho já tira o agente do `tem_agente` do
-      // drain (a query dele filtra `a.archived_at is null`) e do gate de …
+
+
       case "archive-agent": {
         const agentId = args[0];
         if (!agentId) throw new Error("agentId obrigatório");

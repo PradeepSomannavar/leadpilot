@@ -2,37 +2,37 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-const CIFRA_DO_SEGREDO = "\\x_cifra_do_segredo_da_meta";
-const CIFRA_DO_TOKEN = "\\x_cifra_do_token_da_meta";
-const SEGREDO_DO_ENV = "segredo-do-env-que-nao-pode-vazar";
-const TOKEN_DO_ENV = "token-do-env-que-nao-pode-vazar";
-const TOKEN_GERADO = "tOkEn_gerado_pelo_servidor_0123456789abcdef";
+const CIPHER_OF_SECRET = "\\x_cifra_do_segredo_da_meta";
+const CIPHER_OF_TOKEN = "\\x_cifra_do_token_da_meta";
+const SECRET_OF_ENV = "segredo-do-env-que-nao-pode-vazar";
+const TOKEN_OF_ENV = "token-do-env-que-nao-pode-vazar";
+const TOKEN_GENERATED = "tOkEn_gerado_pelo_servidor_0123456789abcdef";
 
-let linha: Record<string, string | null> | null = null;
-let erroDaLeitura: { code: string; message: string } | null = null;
-let usuario: { is_platform_admin: boolean; idioma: "pt-BR" } | null = null;
+let row: Record<string, string | null> | null = null;
+let errorOfReading: { code: string; message: string } | null = null;
+let user: { is_platform_admin: boolean; idioma: "pt-BR" } | null = null;
 
-vi.mock("@/lib/auth/server", () => ({ loadAuthUser: async () => usuario }));
+vi.mock("@/lib/auth/server", () => ({ loadAuthUser: async () => user }));
 
 vi.mock("@/lib/supabase/admin", () => ({
-  // Sem `rpc`: se a página tentasse decifrar alguma coisa, estouraria aqui.
+
   createAdminClient: () => ({
     from: () => ({
       select: () => ({
-        eq: () => ({ maybeSingle: async () => ({ data: linha, error: erroDaLeitura }) }),
+        eq: () => ({ maybeSingle: async () => ({ data: row, error: errorOfReading }) }),
       }),
     }),
   }),
 }));
 
-const decifrar = vi.fn();
-vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: (...a: unknown[]) => decifrar(...a) }));
+const decode = vi.fn();
+vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: (...a: unknown[]) => decode(...a) }));
 
-const updateMetaApp = vi.fn();
-const rotacionarVerifyTokenDaMeta = vi.fn();
+const updateGoalApp = vi.fn();
+const rotacionarVerifyTokenOfGoal = vi.fn();
 vi.mock("@/app/actions/settings/updateMetaApp", () => ({
-  updateMetaApp: (...a: unknown[]) => updateMetaApp(...a),
-  rotacionarVerifyTokenDaMeta: (...a: unknown[]) => rotacionarVerifyTokenDaMeta(...a),
+  updateMetaApp: (...a: unknown[]) => updateGoalApp(...a),
+  rotacionarVerifyTokenDaMeta: (...a: unknown[]) => rotacionarVerifyTokenOfGoal(...a),
 }));
 
 const refresh = vi.fn();
@@ -43,11 +43,11 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh, push: vi.fn(), replace: vi.fn() }),
 }));
 
-const toastErro = vi.fn();
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: (m: string) => toastErro(m) } }));
+const toastError = vi.fn();
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: (m: string) => toastError(m) } }));
 
-const copiar = vi.fn(async (_valor: string) => true);
-vi.mock("@/lib/clipboard", () => ({ copyToClipboard: (v: string) => copiar(v) }));
+const copy = vi.fn(async (value: string) => true);
+vi.mock("@/lib/clipboard", () => ({ copyToClipboard: (v: string) => copy(v) }));
 
 import Page from "@/app/admin/(protected)/meta/page";
 import { FormularioDaMeta } from "@/app/admin/(protected)/meta/_form";
@@ -55,17 +55,17 @@ import { FormularioDaMeta } from "@/app/admin/(protected)/meta/_form";
 const ORIGINAL = { ...process.env };
 
 beforeEach(() => {
-  usuario = { is_platform_admin: true, idioma: "pt-BR" };
-  linha = null;
-  erroDaLeitura = null;
-  process.env.META_APP_SECRET = SEGREDO_DO_ENV;
-  process.env.META_WEBHOOK_VERIFY_TOKEN = TOKEN_DO_ENV;
-  decifrar.mockReset();
-  updateMetaApp.mockReset();
-  rotacionarVerifyTokenDaMeta.mockReset();
+  user = { is_platform_admin: true, idioma: "pt-BR" };
+  row = null;
+  errorOfReading = null;
+  process.env.META_APP_SECRET = SECRET_OF_ENV;
+  process.env.META_WEBHOOK_VERIFY_TOKEN = TOKEN_OF_ENV;
+  decode.mockReset();
+  updateGoalApp.mockReset();
+  rotacionarVerifyTokenOfGoal.mockReset();
   refresh.mockReset();
-  toastErro.mockReset();
-  copiar.mockClear();
+  toastError.mockReset();
+  copy.mockClear();
 });
 
 afterEach(() => {
@@ -75,28 +75,28 @@ afterEach(() => {
 
 type Props = Parameters<typeof FormularioDaMeta>[0];
 
-async function propsDaPagina(): Promise<Props> {
-  const elemento = (await Page()) as { type: unknown; props: Props };
-  expect(elemento.type).toBe(FormularioDaMeta);
-  return elemento.props;
+async function propsOfPage(): Promise<Props> {
+  const element = (await Page()) as { type: unknown; props: Props };
+  expect(element.type).toBe(FormularioDaMeta);
+  return element.props;
 }
 
-describe("/admin/meta — o que a página entrega ao navegador", () => {
-  it("⭐ com tudo configurado, nenhum segredo atravessa — nem cifrado, nem o do .env", async () => {
-    linha = {
-      app_secret_encrypted: CIFRA_DO_SEGREDO,
-      verify_token_encrypted: CIFRA_DO_TOKEN,
+describe("/admin/meta — what the page delivers to the browser", () => {
+  it("⭐ with everything configured, no secrets get through — neither encrypted nor .env", async () => {
+    row = {
+      app_secret_encrypted: CIPHER_OF_SECRET,
+      verify_token_encrypted: CIPHER_OF_TOKEN,
       verify_token_created_at: "2026-09-15T13:00:00.000Z",
       updated_at: "2026-09-15T13:00:00.000Z",
     };
 
-    const props = await propsDaPagina();
+    const props = await propsOfPage();
     const payload = JSON.stringify(props);
 
-    for (const segredo of [CIFRA_DO_SEGREDO, CIFRA_DO_TOKEN, SEGREDO_DO_ENV, TOKEN_DO_ENV]) {
-      expect(payload, `a página entregou ${segredo} ao navegador`).not.toContain(segredo);
+    for (const secret of [CIPHER_OF_SECRET, CIPHER_OF_TOKEN, SECRET_OF_ENV, TOKEN_OF_ENV]) {
+      expect(payload, `a página entregou ${secret} ao navegador`).not.toContain(secret);
     }
-    // O que atravessa: SE existe, e QUANDO. Nada que abra o que existe.
+
     expect(props).toMatchObject({
       temSegredoSalvo: true,
       temTokenSalvo: true,
@@ -104,11 +104,11 @@ describe("/admin/meta — o que a página entrega ao navegador", () => {
       leituraFalhou: false,
     });
     expect(props.tokenGeradoEm).toBe("9/15/26, 10:00 AM");
-    expect(decifrar).not.toHaveBeenCalled();
+    expect(decode).not.toHaveBeenCalled();
   });
 
-  it("instalação que nunca configurou: tudo falso, e o .env aparece como reserva", async () => {
-    const props = await propsDaPagina();
+  it("installation that you never configured: everything is false, and the .env appears as a reserve", async () => {
+    const props = await propsOfPage();
 
     expect(props).toMatchObject({
       temSegredoSalvo: false,
@@ -120,20 +120,20 @@ describe("/admin/meta — o que a página entrega ao navegador", () => {
     });
   });
 
-  it("leitura que falha não vira 'nunca configurado' sem aviso", async () => {
-    erroDaLeitura = { code: "42P01", message: 'relation "platform_meta_app" does not exist' };
+  it("reading that fails does not become 'never configured' without warning", async () => {
+    errorOfReading = { code: "42P01", message: 'relation "platform_meta_app" does not exist' };
 
-    expect((await propsDaPagina()).leituraFalhou).toBe(true);
+    expect((await propsOfPage()).leituraFalhou).toBe(true);
   });
 
-  it("quem não administra a instalação não enxerga a tela", async () => {
-    usuario = { is_platform_admin: false, idioma: "pt-BR" };
+  it("Those who don't manage the installation don't see the screen", async () => {
+    user = { is_platform_admin: false, idioma: "pt-BR" };
 
     await expect(Page()).rejects.toThrow("NEXT_NOT_FOUND");
   });
 });
 
-const NADA_CONFIGURADO: Props = {
+const NADA_CONFIGURED: Props = {
   temSegredoSalvo: false,
   temTokenSalvo: false,
   tokenGeradoEm: null,
@@ -142,30 +142,30 @@ const NADA_CONFIGURADO: Props = {
   leituraFalhou: false,
 };
 
-const TUDO_CONFIGURADO: Props = {
-  ...NADA_CONFIGURADO,
+const EVERYTHING_CONFIGURED: Props = {
+  ...NADA_CONFIGURED,
   temSegredoSalvo: true,
   temTokenSalvo: true,
   tokenGeradoEm: "15/09/2026, 10:00",
   atualizadoEm: "15/09/2026, 10:00",
 };
 
-describe("/admin/meta — o formulário", () => {
-  it("sem nada configurado: pede a chave, explica que o token nasce sozinho e não oferece rotação", async () => {
-    render(<FormularioDaMeta {...NADA_CONFIGURADO} />);
+describe("/admin/meta — the form", () => {
+  it("without anything configured: asks for the key, explains that the token is born alone and does not offer rotation", async () => {
+    render(<FormularioDaMeta {...NADA_CONFIGURED} />);
 
     expect(screen.getByTestId("meta-token-estado").textContent).toMatch(/It doesn't exist yet\./);
     expect(screen.queryByTestId("meta-gerar-token")).toBeNull();
     expect(screen.queryByTestId("meta-token-gerado")).toBeNull();
 
-    const salvar = screen.getByTestId("meta-salvar") as HTMLButtonElement;
-    expect(salvar.disabled).toBe(true);
+    const save = screen.getByTestId("meta-salvar") as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
     await userEvent.type(screen.getByLabelText("App secret key"), "curta");
-    expect(salvar.disabled).toBe(true);
+    expect(save.disabled).toBe(true);
   });
 
-  it("configurado: diz que existe e quando nasceu, sem mostrar valor nenhum", () => {
-    render(<FormularioDaMeta {...TUDO_CONFIGURADO} />);
+  it("configured: says it exists and when it was born, without showing any value", () => {
+    render(<FormularioDaMeta {...EVERYTHING_CONFIGURED} />);
 
     expect(screen.getByLabelText("App secret key").getAttribute("placeholder")).toMatch(
       /••••••••  \(already registered\)/,
@@ -175,10 +175,10 @@ describe("/admin/meta — o formulário", () => {
     expect(screen.queryByTestId("meta-token-gerado")).toBeNull();
   });
 
-  it("⭐ o primeiro save mostra o token que o servidor gerou, pronto para copiar — sem ler nada de volta", async () => {
+  it("⭐ the first save shows the token the server generated, ready to copy — without reading anything back", async () => {
     const fetch = vi.spyOn(globalThis, "fetch");
-    updateMetaApp.mockResolvedValue({ ok: true, verifyToken: TOKEN_GERADO });
-    render(<FormularioDaMeta {...NADA_CONFIGURADO} />);
+    updateGoalApp.mockResolvedValue({ ok: true, verifyToken: TOKEN_GENERATED });
+    render(<FormularioDaMeta {...NADA_CONFIGURED} />);
 
     await userEvent.type(
       screen.getByLabelText("App secret key"),
@@ -186,47 +186,47 @@ describe("/admin/meta — o formulário", () => {
     );
     await userEvent.click(screen.getByTestId("meta-salvar"));
 
-    const campo = (await screen.findByTestId("meta-token-gerado")) as HTMLInputElement;
-    expect(campo.value).toBe(TOKEN_GERADO);
-    expect(updateMetaApp).toHaveBeenCalledWith({ app_secret: "0123456789abcdef0123456789abcdef" });
+    const field = (await screen.findByTestId("meta-token-gerado")) as HTMLInputElement;
+    expect(field.value).toBe(TOKEN_GENERATED);
+    expect(updateGoalApp).toHaveBeenCalledWith({ app_secret: "0123456789abcdef0123456789abcdef" });
     expect(screen.getByText("Copy it now.")).toBeTruthy();
 
     await userEvent.click(screen.getByTestId("meta-copiar-token"));
-    expect(copiar).toHaveBeenCalledWith(TOKEN_GERADO);
+    expect(copy).toHaveBeenCalledWith(TOKEN_GENERATED);
 
-    // A URL de callback mora em Conexões. Na mesma aba, ir buscá-la apagaria o
-    // token desta página — que não tem como ser lido de novo.
+
+
     expect(screen.getByTestId("meta-abrir-conexoes").getAttribute("target")).toBe("_blank");
 
-    // O token veio da resposta da action, e só dela: a tela não buscou nada.
+
     expect(fetch).not.toHaveBeenCalled();
     expect(refresh).toHaveBeenCalled();
     fetch.mockRestore();
   });
 
-  it("gerar novo token pede confirmação com o efeito, e só então roda", async () => {
-    rotacionarVerifyTokenDaMeta.mockResolvedValue({ ok: true, verifyToken: TOKEN_GERADO });
-    render(<FormularioDaMeta {...TUDO_CONFIGURADO} />);
+  it("generating new token asks for confirmation with the effect, and only then runs", async () => {
+    rotacionarVerifyTokenOfGoal.mockResolvedValue({ ok: true, verifyToken: TOKEN_GENERATED });
+    render(<FormularioDaMeta {...EVERYTHING_CONFIGURED} />);
 
     await userEvent.click(screen.getByTestId("meta-gerar-token"));
 
     expect(await screen.findByText(/The current token stops working immediately\./)).toBeTruthy();
-    expect(rotacionarVerifyTokenDaMeta).not.toHaveBeenCalled();
+    expect(rotacionarVerifyTokenOfGoal).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByTestId("meta-confirmar-novo-token"));
 
-    await waitFor(() => expect(rotacionarVerifyTokenDaMeta).toHaveBeenCalledTimes(1));
-    expect(((await screen.findByTestId("meta-token-gerado")) as HTMLInputElement).value).toBe(TOKEN_GERADO);
+    await waitFor(() => expect(rotacionarVerifyTokenOfGoal).toHaveBeenCalledTimes(1));
+    expect(((await screen.findByTestId("meta-token-gerado")) as HTMLInputElement).value).toBe(TOKEN_GENERATED);
   });
 
-  it("recusa da action vira frase para leigo, e nenhum token aparece", async () => {
-    updateMetaApp.mockResolvedValue({ ok: false, error: "invalid_input" });
-    render(<FormularioDaMeta {...NADA_CONFIGURADO} />);
+  it("refusal of the action becomes a phrase for laymen, and no token appears", async () => {
+    updateGoalApp.mockResolvedValue({ ok: false, error: "invalid_input" });
+    render(<FormularioDaMeta {...NADA_CONFIGURED} />);
 
     await userEvent.type(screen.getByLabelText("App secret key"), "0123456789abcdef-x");
     await userEvent.click(screen.getByTestId("meta-salvar"));
 
-    await waitFor(() => expect(toastErro).toHaveBeenCalledWith(expect.stringMatching(/32 characters/)));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/32 characters/)));
     expect(screen.queryByTestId("meta-token-gerado")).toBeNull();
   });
 });

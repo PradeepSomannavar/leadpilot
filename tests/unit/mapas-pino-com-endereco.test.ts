@@ -17,7 +17,7 @@ vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
 
 const comp = (long_name: string, ...types: string[]) => ({ long_name, short_name: long_name, types });
 
-/** O primeiro resultado já é a rua com número (e bairro, que não sai). */
+
 const CURITIBA = {
   status: "OK",
   results: [
@@ -36,8 +36,8 @@ const CURITIBA = {
   ],
 };
 
-/** O primeiro resultado é um estabelecimento SEM bairro nem município; o segundo tem o bairro. */
-const SAO_PAULO = {
+
+const ARE_PAULO = {
   status: "OK",
   results: [
     {
@@ -59,21 +59,21 @@ const SAO_PAULO = {
   ],
 };
 
-describe("a resposta do Google vira endereço aproximado", () => {
-  it("rua, cidade e estado — sem bairro nem número", () => {
+describe("Google's response becomes an approximate address", () => {
+  it("street, city and state — without neighborhood or number", () => {
     const r = lerRespostaDoGoogle(CURITIBA);
     expect(r).toEqual({ ok: true, endereco: { rua: "Rua XV de Novembro", cidade: "Curitiba", regiao: "Paraná" } });
     expect(r.ok && textoDoEnderecoAproximado(r.endereco)).toBe("Rua XV de Novembro, Curitiba, Paraná");
   });
 
-  it("o estado igual à cidade não se repete, e sem município vale a localidade", () => {
-    const r = lerRespostaDoGoogle(SAO_PAULO);
+  it("the state equal to the city is not repeated, and without a municipality the locality is worth", () => {
+    const r = lerRespostaDoGoogle(ARE_PAULO);
     expect(r.ok && textoDoEnderecoAproximado(r.endereco)).toBe("Praça da Sé, São Paulo");
   });
 
-  it("⭐ zona rural: a cidade é o MUNICÍPIO, não o povoado que o Google chama de localidade", () => {
-    // Medido num pedido confirmado (28/09/2026): a `locality` era o povoado, o
-    // `administrative_area_level_2` era o município — e o cliente escreveu o município.
+  it("⭐ rural area: the city is the MUNICIPALITY, not the town that Google calls a location", () => {
+
+
     const r = lerRespostaDoGoogle({
       status: "OK",
       results: [
@@ -91,9 +91,9 @@ describe("a resposta do Google vira endereço aproximado", () => {
     expect(r.ok && textoDoEnderecoAproximado(r.endereco)).toBe("Estrada Municipal, Município Exemplo, Minas Gerais");
   });
 
-  it("\"Unnamed Road\" não é rua, e \"Canelones Department\" é Canelones", () => {
-    // As duas formas medidas em pinos reais de 28/09: a rua sem nome e o
-    // departamento em inglês mesmo com `language=es`.
+  it("\"Unnamed Road\" is not a street, and \"Canelones Department\" is Canelones", () => {
+
+
     const r = lerRespostaDoGoogle({
       status: "OK",
       results: [
@@ -109,8 +109,8 @@ describe("a resposta do Google vira endereço aproximado", () => {
     expect(r).toEqual({ ok: true, endereco: { cidade: "Pando", regiao: "Canelones" } });
   });
 
-  it("⭐ API não habilitada e chave recusada são motivos DIFERENTES — pedem ações diferentes", () => {
-    // Texto real de 28/09/2026, com a Geocoding API ainda desligada no projeto.
+  it("⭐ API not enabled and key refused are DIFFERENT reasons — they require different actions", () => {
+
     expect(
       lerRespostaDoGoogle({ status: "REQUEST_DENIED", error_message: "This API is not activated on your API project." }),
     ).toMatchObject({ ok: false, motivo: "api_desativada" });
@@ -122,25 +122,25 @@ describe("a resposta do Google vira endereço aproximado", () => {
     expect(lerRespostaDoGoogle("lixo")).toMatchObject({ ok: false, motivo: "desconhecido" });
   });
 
-  it("OK sem nenhum componente útil não inventa endereço", () => {
+  it("OK without any useful component does not invent address", () => {
     expect(lerRespostaDoGoogle({ status: "OK", results: [{ address_components: [comp("Brasil", "country")] }] })).toEqual({
       ok: false,
       motivo: "sem_resultado",
     });
   });
 
-  it("o idioma dos nomes segue o da organização, pelo registro de idiomas", () => {
+  it("the language of the names follows that of the organization, through the language registry", () => {
     expect(idiomaDaConsulta("en")).toBe("en");
     expect(idiomaDaConsulta("es-MX")).toBe("en");
     expect(idiomaDaConsulta("pt-BR")).toBe("en");
     expect(idiomaDaConsulta(null)).toBe("en");
-    // Um idioma que o produto não serve cai no padrão, como na tela.
+
     expect(idiomaDaConsulta("xx-YY")).toBe("en");
   });
 });
 
-describe("a chamada ao Google", () => {
-  it("manda coordenadas, idioma e chave; não lança em rede fora nem em resposta sem JSON", async () => {
+describe("the call to Google", () => {
+  it("sends coordinates, language and key; does not launch on the network or in response without JSON", async () => {
     const f = vi.fn(async () => new Response(JSON.stringify(CURITIBA), { status: 200 }));
     const r = await geocodificarReverso("CHAVE", { latitude: -25.4284, longitude: -49.2733 }, { idioma: "es", fetchImpl: f as never });
     expect(r.ok).toBe(true);
@@ -150,10 +150,10 @@ describe("a chamada ao Google", () => {
     expect(url.searchParams.get("language")).toBe("es");
     expect(url.searchParams.get("key")).toBe("CHAVE");
 
-    const fora = vi.fn(async () => {
+    const out = vi.fn(async () => {
       throw new DOMException("tempo", "TimeoutError");
     });
-    expect(await geocodificarReverso("CHAVE", { latitude: 1, longitude: 2 }, { fetchImpl: fora as never })).toMatchObject({
+    expect(await geocodificarReverso("CHAVE", { latitude: 1, longitude: 2 }, { fetchImpl: out as never })).toMatchObject({
       ok: false,
       motivo: "rede",
     });
@@ -165,28 +165,28 @@ describe("a chamada ao Google", () => {
   });
 });
 
-describe("o corpo do pino — o que o agente lê", () => {
-  it("⭐ com endereço aproximado: marcado (aprox.), antes do link", () => {
+describe("the body of the pin — what the agent reads", () => {
+  it("⭐ with approximate address: marked (approx.), before the link", () => {
     const loc = { latitude: -25.4284, longitude: -49.2733, aproximado: { rua: "Rua XV de Novembro", cidade: "Curitiba", regiao: "Paraná" } };
     expect(corpoDaLocalizacao(loc)).toBe("📍 Rua XV de Novembro, Curitiba, Paraná (aprox.) — https://maps.google.com/?q=-25.4284,-49.2733");
   });
 
-  it("controle: sem endereço aproximado, o corpo é o mesmo de antes", () => {
+  it("control: no approximate address, the body is the same as before", () => {
     expect(corpoDaLocalizacao({ latitude: -23.55, longitude: -46.63 })).toBe("📍 https://maps.google.com/?q=-23.55,-46.63");
   });
 
-  it("o endereço gravado no metadata volta na leitura (a tela o mostra), e lixo nele é ignorado", () => {
-    const lida = lerLocalizacao({ latitude: -23.55, longitude: -46.63, aproximado: { cidade: "Osasco", bairro: 7, x: "y" } });
-    expect(lida?.aproximado).toEqual({ cidade: "Osasco" });
+  it("the address recorded in the metadata comes back when read (the screen shows it), and garbage in it is ignored", () => {
+    const read = lerLocalizacao({ latitude: -23.55, longitude: -46.63, aproximado: { cidade: "Osasco", bairro: 7, x: "y" } });
+    expect(read?.aproximado).toEqual({ cidade: "Osasco" });
     expect(lerLocalizacao({ latitude: -23.55, longitude: -46.63, aproximado: {} })?.aproximado).toBeUndefined();
   });
 });
 
-// ─── o recebimento do pino (Zernio), de ponta a ponta com rede de mentira ─────
+
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 
-const PINO = {
+const PIN = {
   direction: "inbound",
   kind: "message",
   conversationId: "conv",
@@ -196,77 +196,77 @@ const PINO = {
   attachments: [],
   sentAt: null,
   identity: {},
-  // O que `parseZernioInbound` lê de `metadata.location` no webhook.
+
   location: { latitude: -25.4284, longitude: -49.2733 },
 } as unknown as ZernioInboundMessage;
 
-function adminFalso(opcoes: { temChave: boolean }) {
-  const rpc = vi.fn(async (nome: string) => ({ data: nome === "fn_decrypt_oauth" ? "CHAVE_DE_MAPAS" : null, error: null }));
+function adminFalse(options: { temChave: boolean }) {
+  const rpc = vi.fn(async (name: string) => ({ data: name === "fn_decrypt_oauth" ? "CHAVE_DE_MAPAS" : null, error: null }));
   return {
     rpc,
-    from(tabela: string) {
-      const linhas: Record<string, unknown> = {
-        map_provider_credentials: opcoes.temChave ? { api_key_encrypted: "\\xabc" } : null,
+    from(table: string) {
+      const rows: Record<string, unknown> = {
+        map_provider_credentials: options.temChave ? { api_key_encrypted: "\\xabc" } : null,
         organizations: { locale: "es" },
       };
       const q = {
         select: () => q,
         eq: () => q,
-        maybeSingle: async () => ({ data: linhas[tabela] ?? null, error: null }),
+        maybeSingle: async () => ({ data: rows[table] ?? null, error: null }),
       };
       return q;
     },
   };
 }
 
-/** Só o Google responde; qualquer chamada ao provedor do canal é defeito e fica contada. */
-function redeFalsa(google: () => Response) {
+
+function networkFalse(google: () => Response) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
     if (String(url).includes("maps.googleapis.com")) return google();
     return new Response("{}", { status: 500 });
   });
 }
-const chamouOProvedor = (f: ReturnType<typeof redeFalsa>) =>
+const calledProvider = (f: ReturnType<typeof networkFalse>) =>
   f.mock.calls.some(([u]) => !String(u).includes("maps.googleapis.com"));
 
-describe("o pino que chega pelo canal", () => {
+describe("the pin that arrives through the channel", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("⭐ com a chave de Mapas: o pino entra com rua, cidade e estado", async () => {
-    const f = redeFalsa(() => new Response(JSON.stringify(CURITIBA), { status: 200 }));
-    const msg = await completarLocalizacao(adminFalso({ temChave: true }) as never, ORG, PINO);
+  it("⭐ with the Maps key: the pin enters street, city and state", async () => {
+    const f = networkFalse(() => new Response(JSON.stringify(CURITIBA), { status: 200 }));
+    const msg = await completarLocalizacao(adminFalse({ temChave: true }) as never, ORG, PIN);
     expect(msg.location?.aproximado).toEqual({ rua: "Rua XV de Novembro", cidade: "Curitiba", regiao: "Paraná" });
     expect(corpoDaLocalizacao(msg.location!)).toContain("Rua XV de Novembro, Curitiba, Paraná (aprox.)");
     const google = f.mock.calls.find(([u]) => String(u).includes("maps.googleapis.com"));
     expect(new URL(String(google![0])).searchParams.get("language")).toBe("en");
-    expect(chamouOProvedor(f), "as coordenadas já vieram no webhook").toBe(false);
+    expect(calledProvider(f), "as coordenadas já vieram no webhook").toBe(false);
   });
 
-  it("⭐ sem chave: nenhuma chamada ao Google, e o pino é o de antes", async () => {
-    const f = redeFalsa(() => new Response("{}", { status: 200 }));
-    const msg = await completarLocalizacao(adminFalso({ temChave: false }) as never, ORG, PINO);
+  it("⭐ keyless: no calls to Google, and the pin is the same as before", async () => {
+    const f = networkFalse(() => new Response("{}", { status: 200 }));
+    const msg = await completarLocalizacao(adminFalse({ temChave: false }) as never, ORG, PIN);
     expect(msg.location).toEqual({ latitude: -25.4284, longitude: -49.2733 });
     expect(f).not.toHaveBeenCalled();
   });
 
-  it("Google recusando ou fora do ar: o pino entra com as coordenadas, sem endereço", async () => {
-    redeFalsa(() => new Response(JSON.stringify({ status: "REQUEST_DENIED", error_message: "This API is not activated on your API project." }), { status: 200 }));
-    const recusado = await completarLocalizacao(adminFalso({ temChave: true }) as never, ORG, PINO);
-    expect(recusado.location).toEqual({ latitude: -25.4284, longitude: -49.2733 });
+  it("Google refusing or offline: the pin enters with the coordinates, without an address", async () => {
+    networkFalse(() => new Response(JSON.stringify({ status: "REQUEST_DENIED", error_message: "This API is not activated on your API project." }), { status: 200 }));
+    const refused = await completarLocalizacao(adminFalse({ temChave: true }) as never, ORG, PIN);
+    expect(refused.location).toEqual({ latitude: -25.4284, longitude: -49.2733 });
 
     vi.restoreAllMocks();
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
       throw new TypeError("fetch failed");
     });
-    const foraDoAr = await completarLocalizacao(adminFalso({ temChave: true }) as never, ORG, PINO);
-    expect(foraDoAr.location).toEqual({ latitude: -25.4284, longitude: -49.2733 });
+    const outDoAr = await completarLocalizacao(adminFalse({ temChave: true }) as never, ORG, PIN);
+    expect(outDoAr.location).toEqual({ latitude: -25.4284, longitude: -49.2733 });
   });
 
-  it("⭐ pino SEM coordenadas no webhook: nenhuma chamada de rede dentro do recebimento", async () => {
-    const f = redeFalsa(() => new Response(JSON.stringify(CURITIBA), { status: 200 }));
-    const semCoordenadas = { ...PINO, location: undefined } as ZernioInboundMessage;
-    const msg = await completarLocalizacao(adminFalso({ temChave: true }) as never, ORG, semCoordenadas);
-    expect(msg).toBe(semCoordenadas);
+  it("⭐ NO pin coordinates in the webhook: no network calls within the receive", async () => {
+    const f = networkFalse(() => new Response(JSON.stringify(CURITIBA), { status: 200 }));
+    const withoutCoordinates = { ...PIN, location: undefined } as ZernioInboundMessage;
+    const msg = await completarLocalizacao(adminFalse({ temChave: true }) as never, ORG, withoutCoordinates);
+    expect(msg).toBe(withoutCoordinates);
     expect(f).not.toHaveBeenCalled();
   });
 });

@@ -34,7 +34,6 @@ import { ArrowRight, Archive, Check, Pause, Robot, X } from "@/lib/ui/icons";
 import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 
 interface Props {
-  /** Quantas conversas estão marcadas. Zero = a barra não existe. */
   quantidade: number;
   pendente: boolean;
   onFechar: () => void;
@@ -42,41 +41,39 @@ interface Props {
   onMarcarComoLida: () => void;
   onPausarIa: () => void;
   onDevolverAoAutomatico: () => void;
-  /** Abre o diálogo de destino e devolve `(to_user_id, reason)`. */
   onTransferir: (toUserId: string, reason?: string) => void;
   onLimpar: () => void;
 }
 
-/** A barra de ações do lote da Inbox (#2484, fatia F1). */
 export function BarraDeAcoesEmLote({
-  quantidade,
-  pendente,
-  onFechar,
-  onArquivar,
-  onMarcarComoLida,
-  onPausarIa,
-  onDevolverAoAutomatico,
-  onTransferir,
-  onLimpar,
+  quantidade: quantity,
+  pendente: pending,
+  onFechar: onClose,
+  onArquivar: onArchive,
+  onMarcarComoLida: onMarkAsRead,
+  onPausarIa: onPauseAi,
+  onDevolverAoAutomatico: onReleaseOnAutomatic,
+  onTransferir: onTransfer,
+  onLimpar: onClear,
 }: Props) {
   const t = useT();
-  const [transferirAberto, setTransferirAberto] = useState(false);
-  const [destino, setDestino] = useState("");
-  const [motivo, setMotivo] = useState("");
-  const membros = useAssignableMembers(transferirAberto);
-  const lista = membros.data ?? [];
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [destination, setDestination] = useState("");
+  const [reasonLocal, setReason] = useState("");
+  const members = useAssignableMembers(transferOpen);
+  const list = members.data ?? [];
 
-  if (quantidade === 0) return null;
+  if (quantity === 0) return null;
 
-  const confirmarTransferencia = () => {
-    if (!destino) {
+  const confirmTransfer = () => {
+    if (!destination) {
       toast.error(t("Choose who to transfer to."));
       return;
     }
-    onTransferir(destino, motivo.trim() || undefined);
-    setTransferirAberto(false);
-    setDestino("");
-    setMotivo("");
+    onTransfer(destination, reasonLocal.trim() || undefined);
+    setTransferOpen(false);
+    setDestination("");
+    setReason("");
   };
 
   return (
@@ -87,15 +84,15 @@ export function BarraDeAcoesEmLote({
       data-testid="barra-de-acoes-em-lote"
     >
       <span className="mr-1 text-xs font-medium text-foreground">
-        {quantidade === 1
+        {quantity === 1
           ? t("1 conversation selected")
-          : `${quantidade} ${t("conversations selected")}`}
+          : `${quantity} ${t("conversations selected")}`}
       </span>
       <Button
         size="sm"
         variant="outline"
-        disabled={pendente}
-        onClick={onFechar}
+        disabled={pending}
+        onClick={onClose}
         data-testid="lote-fechar"
       >
         {t("Close")}
@@ -103,33 +100,33 @@ export function BarraDeAcoesEmLote({
       <Button
         size="sm"
         variant="outline"
-        disabled={pendente}
-        onClick={onMarcarComoLida}
+        disabled={pending}
+        onClick={onMarkAsRead}
         data-testid="lote-marcar-como-lida"
       >
         {t("Mark as read")}
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="outline" disabled={pendente}>
+          <Button size="sm" variant="outline" disabled={pending}>
             {t("More actions")}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           <DropdownMenuLabel>{t("Bulk actions")}</DropdownMenuLabel>
           <DropdownMenuItem
-            onSelect={onArquivar}
+            onSelect={onArchive}
             data-testid="lote-arquivar"
           >
             <Archive size={14} className="mr-2" aria-hidden />
             {t("Archive")}
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onPausarIa} data-testid="lote-pausar-ia">
+          <DropdownMenuItem onSelect={onPauseAi} data-testid="lote-pausar-ia">
             <Pause size={14} className="mr-2" aria-hidden />
             {t("Pause AI")}
           </DropdownMenuItem>
           <DropdownMenuItem
-            onSelect={onDevolverAoAutomatico}
+            onSelect={onReleaseOnAutomatic}
             data-testid="lote-devolver-ao-automatico"
           >
             <Robot size={14} className="mr-2" aria-hidden />
@@ -137,7 +134,7 @@ export function BarraDeAcoesEmLote({
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            onSelect={() => setTransferirAberto(true)}
+            onSelect={() => setTransferOpen(true)}
             data-testid="lote-transferir"
           >
             <ArrowRight size={14} className="mr-2" aria-hidden />
@@ -148,7 +145,7 @@ export function BarraDeAcoesEmLote({
       <Button
         size="sm"
         variant="ghost"
-        onClick={onLimpar}
+        onClick={onClear}
         className="ml-auto"
         aria-label={t("Clear selection")}
         data-testid="lote-limpar"
@@ -157,21 +154,21 @@ export function BarraDeAcoesEmLote({
       </Button>
 
       <Dialog
-        open={transferirAberto}
+        open={transferOpen}
         onOpenChange={(v) => {
-          setTransferirAberto(v);
+          setTransferOpen(v);
           if (!v) {
-            setDestino("");
-            setMotivo("");
+            setDestination("");
+            setReason("");
           }
         }}
       >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {quantidade === 1
+              {quantity === 1
                 ? t("Transfer the selected conversation")
-                : `${t("Transfer")} ${quantidade} ${t("conversations selected")}`}
+                : `${t("Transfer")} ${quantity} ${t("conversations selected")}`}
             </DialogTitle>
             <DialogDescription>
               {t("Each conversation is transferred the usual way, with its own event and audit.")}
@@ -180,19 +177,19 @@ export function BarraDeAcoesEmLote({
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label htmlFor="lote-destino">{t("For whom")}</Label>
-              <Select value={destino} onValueChange={setDestino}>
+              <Select value={destination} onValueChange={setDestination}>
                 <SelectTrigger id="lote-destino">
                   <SelectValue placeholder={t("Choose an agent")} />
                 </SelectTrigger>
                 <SelectContent>
-                  {lista.map((m) => (
+                  {list.map((m) => (
                     <SelectItem key={m.user_id} value={m.user_id}>
                       {rotuloDoMembro(m, t)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              {!membros.isLoading && lista.length === 0 && (
+              {!members.isLoading && list.length === 0 && (
                 <p className="text-xs text-text-subtle">
                   {t("No agent available to transfer to.")}
                 </p>
@@ -202,19 +199,19 @@ export function BarraDeAcoesEmLote({
               <Label htmlFor="lote-motivo">{t("Reason (optional)")}</Label>
               <Textarea
                 id="lote-motivo"
-                value={motivo}
+                value={reasonLocal}
                 maxLength={500}
-                onChange={(e) => setMotivo(e.target.value)}
+                onChange={(e) => setReason(e.target.value)}
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setTransferirAberto(false)}>
+            <Button variant="outline" onClick={() => setTransferOpen(false)}>
               {t("Cancel")}
             </Button>
             <Button
-              onClick={confirmarTransferencia}
-              disabled={pendente || destino.length === 0}
+              onClick={confirmTransfer}
+              disabled={pending || destination.length === 0}
               data-testid="lote-transferir-confirmar"
             >
               <Check size={14} className="mr-1.5" aria-hidden />

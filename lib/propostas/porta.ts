@@ -12,7 +12,7 @@ export async function sePropostasDesligadas(
   organizationId: string,
   requestId: string,
 ): Promise<NextResponse<ApiError> | null> {
-  const ligadas = await capacidadesDaOrganizacao(createAdminClient(), organizationId);
-  if (ligadas.includes("propostas")) return null;
+  const enabled = await capacidadesDaOrganizacao(createAdminClient(), organizationId);
+  if (enabled.includes("propostas")) return null;
   return fail("not_found", "Not found.", 404, { requestId });
 }

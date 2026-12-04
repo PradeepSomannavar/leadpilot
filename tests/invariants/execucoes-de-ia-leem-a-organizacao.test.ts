@@ -12,15 +12,15 @@ const MIGRATION = join(
   "20261112200947_9362_reparar_leitura_de_llm_calls.sql",
 );
 
-const ORG_A = "eeeeeeee-0000-4000-8000-000000000001";
+const ORG = "eeeeeeee-0000-4000-8000-000000000001";
 const ORG_B = "eeeeeeee-0000-4000-8000-000000000002";
-const USER_A = "eeeeeeee-1111-4000-8000-000000000001";
+const USER = "eeeeeeee-1111-4000-8000-000000000001";
 const USER_B = "eeeeeeee-1111-4000-8000-000000000002";
 
-const CUSTO_A_CENTS = 350;
+const COST_CENTS = 350;
 
-/** Roda a consulta como a sessão do usuário (role + claims), devolvendo a última linha. */
-function asUser(userId: string, query: string): string {
+
+function user(userId: string, query: string): string {
   return lastLine(
     sql(`
       set role authenticated;
@@ -30,8 +30,8 @@ function asUser(userId: string, query: string): string {
   );
 }
 
-/** O `select` da rota de Execuções, coluna por coluna, com o filtro dela. */
-function consultaDaTelaDeExecucoes(org: string): string {
+
+function queryOfScreenOfExecutions(org: string): string {
   return `
     select id, purpose, provider, model, status, error_code, error_message, http_status,
            origem_da_escolha, input_tokens, output_tokens, cost_cents, latency_ms, created_at
@@ -42,35 +42,35 @@ function consultaDaTelaDeExecucoes(org: string): string {
   `;
 }
 
-/** O que a tela de custo lê: a RPC `fn_uso_de_ia` (security invoker). */
-function consultaDoCusto(org: string): string {
+
+function queryOfCost(org: string): string {
   return `select public.fn_uso_de_ia('${org}', now() - interval '30 days', now() + interval '1 day', null, null)::text;`;
 }
 
 beforeAll(() => {
   sql(`
     insert into auth.users (id, email) values
-      ('${USER_A}', 'exec-ia-a@invariant.test'),
+      ('${USER}', 'exec-ia-a@invariant.test'),
       ('${USER_B}', 'exec-ia-b@invariant.test')
     on conflict (id) do nothing;
 
     insert into public.organizations (id, slug, legal_name, display_name) values
-      ('${ORG_A}', 'exec-ia-a', 'Exec IA A', 'Exec IA A'),
+      ('${ORG}', 'exec-ia-a', 'Exec IA A', 'Exec IA A'),
       ('${ORG_B}', 'exec-ia-b', 'Exec IA B', 'Exec IA B')
     on conflict (id) do nothing;
 
     -- manager: é o papel mínimo que a tela de Execuções aceita
     -- (app/app/ai/runs/page.tsx) e o mesmo que a rota exige.
     insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
-      ('${USER_A}', '${ORG_A}', 'manager', now()),
+      ('${USER}', '${ORG}', 'manager', now()),
       ('${USER_B}', '${ORG_B}', 'manager', now())
     on conflict do nothing;
 
     insert into public.llm_calls
       (id, organization_id, purpose, provider, model, input_tokens, output_tokens, cost_cents, latency_ms, status, created_at)
     values
-      ('eeeeeeee-9999-4000-8000-000000000001', '${ORG_A}', 'agent_turn', 'openai', 'gpt-ficticio', 1200, 300, 200, 900, 'ok', now() - interval '2 hours'),
-      ('eeeeeeee-9999-4000-8000-000000000002', '${ORG_A}', 'classifier', 'openai', 'gpt-ficticio', 400, 40, 150, 300, 'erro', now() - interval '1 hour'),
+      ('eeeeeeee-9999-4000-8000-000000000001', '${ORG}', 'agent_turn', 'openai', 'gpt-ficticio', 1200, 300, 200, 900, 'ok', now() - interval '2 hours'),
+      ('eeeeeeee-9999-4000-8000-000000000002', '${ORG}', 'classifier', 'openai', 'gpt-ficticio', 400, 40, 150, 300, 'erro', now() - interval '1 hour'),
       ('eeeeeeee-9999-4000-8000-000000000003', '${ORG_B}', 'agent_turn', 'openai', 'gpt-ficticio', 999, 111, 780, 800, 'ok', now() - interval '3 hours')
     on conflict (id) do nothing;
   `);
@@ -78,16 +78,16 @@ beforeAll(() => {
         where id = 'eeeeeeee-9999-4000-8000-000000000002';`);
 });
 
-describe("IA › Execuções e Custo da IA leem na sessão do usuário (#4527)", () => {
-  it("controle: as linhas das duas organizações existem no banco", () => {
-    // Sem este controle, um seed que não gravou nada faria todo caso abaixo
-    // passar por vacuidade — inclusive os de isolamento, que esperam zero.
-    expect(sql(`select count(*)::text from public.llm_calls where organization_id = '${ORG_A}'`)).toBe("2");
+describe("AI › AI Executions and Cost read in user session (#4527)", () => {
+  it("control: lines of both organizations exist in the bank", () => {
+
+
+    expect(sql(`select count(*)::text from public.llm_calls where organization_id = '${ORG}'`)).toBe("2");
     expect(sql(`select count(*)::text from public.llm_calls where organization_id = '${ORG_B}'`)).toBe("1");
   });
 
-  it("a instalação que sai do baseline/update tem policy de leitura PERMISSIVA nas três tabelas da 0050", () => {
-    const linhas = sql(`
+  it("the installation that leaves the baseline/update has a PERMISSIVE reading policy in the three tables of 0050", () => {
+    const rows = sql(`
       select p.tablename || ' ' || p.cmd || ' ' || p.permissive
         from pg_policies p
        where p.schemaname = 'public'
@@ -96,51 +96,51 @@ describe("IA › Execuções e Custo da IA leem na sessão do usuário (#4527)",
          and p.cmd in ('ALL', 'SELECT')
        order by 1;
     `);
-    for (const tabela of ["llm_calls", "before_send_traces", "flywheel_judge_verdicts"]) {
+    for (const table of ["llm_calls", "before_send_traces", "flywheel_judge_verdicts"]) {
       expect(
-        linhas,
-        `${tabela} está com RLS ligada e sem policy permissiva de leitura: a sessão do usuário lê 0 linha. ` +
+        rows,
+        `${table} está com RLS ligada e sem policy permissiva de leitura: a sessão do usuário lê 0 linha. ` +
           "A varredura da 0325 pula esta tabela (ela só age com RLS desligada) — o conserto é a migration 9362.",
-      ).toContain(tabela);
+      ).toContain(table);
     }
   });
 
-  it("o membro lê as execuções da própria organização — a consulta da tela, coluna por coluna", () => {
-    const linhas = sql(`
+  it("the member reads the organization's own executions — querying the screen, column by column", () => {
+    const rows = sql(`
       set role authenticated;
-      select set_config('request.jwt.claims', '{"sub":"${USER_A}"}', false);
-      ${consultaDaTelaDeExecucoes(ORG_A)}
+      select set_config('request.jwt.claims', '{"sub":"${USER}"}', false);
+      ${queryOfScreenOfExecutions(ORG)}
     `)
       .split("\n")
       .filter((l) => l.trim() !== "");
-    // Uma linha por execução (mais o eco do set_config, que não tem pipe).
-    expect(linhas.filter((l) => l.includes("|")).length).toBe(2);
-    // O "o que deu errado" da tela: a falha vem com código e mensagem.
-    expect(linhas.some((l) => l.includes("classifier") && l.includes("credential_denied"))).toBe(true);
+
+    expect(rows.filter((l) => l.includes("|")).length).toBe(2);
+
+    expect(rows.some((l) => l.includes("classifier") && l.includes("credential_denied"))).toBe(true);
   });
 
-  it("o Custo da IA não é zero — a RPC da tela soma as chamadas da organização", () => {
-    const uso = JSON.parse(asUser(USER_A, consultaDoCusto(ORG_A))) as {
+  it("the cost of AI is not zero — screen RPC adds up to the organization's calls", () => {
+    const use = JSON.parse(user(USER, queryOfCost(ORG))) as {
       totais: { chamadas: number; custo_cents: number };
     };
-    expect(uso.totais.chamadas).toBe(2);
-    expect(uso.totais.custo_cents).toBe(CUSTO_A_CENTS);
+    expect(use.totais.chamadas).toBe(2);
+    expect(use.totais.custo_cents).toBe(COST_CENTS);
   });
 
-  it("a leitura é POR ORGANIZAÇÃO: o vizinho lê zero nos dois sentidos", () => {
-    expect(countAs(USER_B, `select count(*) from public.llm_calls where organization_id = '${ORG_A}'`)).toBe(0);
-    expect(countAs(USER_A, `select count(*) from public.llm_calls where organization_id = '${ORG_B}'`)).toBe(0);
-    // E o controle positivo do outro lado, para o zero não ser falta de seed.
+  it("reading is BY ORGANIZATION: the neighbor reads zero in both directions", () => {
+    expect(countAs(USER_B, `select count(*) from public.llm_calls where organization_id = '${ORG}'`)).toBe(0);
+    expect(countAs(USER, `select count(*) from public.llm_calls where organization_id = '${ORG_B}'`)).toBe(0);
+
     expect(countAs(USER_B, `select count(*) from public.llm_calls where organization_id = '${ORG_B}'`)).toBe(1);
-    // A tela de custo do vizinho também não enxerga o gasto alheio.
-    const usoB = JSON.parse(asUser(USER_B, consultaDoCusto(ORG_A))) as {
+
+    const useB = JSON.parse(user(USER_B, queryOfCost(ORG))) as {
       totais: { chamadas: number; custo_cents: number };
     };
-    expect(usoB.totais.chamadas).toBe(0);
-    expect(usoB.totais.custo_cents).toBe(0);
+    expect(useB.totais.chamadas).toBe(0);
+    expect(useB.totais.custo_cents).toBe(0);
   });
 
-  it("reconstruído o estado da instalação (sem policy permissiva), o membro lê 0 e o service role lê as MESMAS linhas; a 9362 devolve a leitura", () => {
+  it("rebuilt the installation state (without permissive policy), the member reads 0 and the service role reads the SAME lines; 9362 returns the reading", () => {
     sql(`
       drop policy if exists tenant_isolation_llm_calls_all on public.llm_calls;
       drop policy if exists tenant_isolation_llm_calls_select on public.llm_calls;
@@ -150,40 +150,40 @@ describe("IA › Execuções e Custo da IA leem na sessão do usuário (#4527)",
       drop policy if exists tenant_isolation_flywheel_judge_verdicts_select on public.flywheel_judge_verdicts;
     `);
 
-    // Vazio para quem usa a tela…
-    expect(countAs(USER_A, `select count(*) from public.llm_calls where organization_id = '${ORG_A}'`)).toBe(0);
-    const semPolicy = JSON.parse(asUser(USER_A, consultaDoCusto(ORG_A))) as {
+
+    expect(countAs(USER, `select count(*) from public.llm_calls where organization_id = '${ORG}'`)).toBe(0);
+    const withoutPolicy = JSON.parse(user(USER, queryOfCost(ORG))) as {
       totais: { chamadas: number; custo_cents: number };
     };
-    expect(semPolicy.totais.chamadas).toBe(0);
-    expect(semPolicy.totais.custo_cents).toBe(0);
+    expect(withoutPolicy.totais.chamadas).toBe(0);
+    expect(withoutPolicy.totais.custo_cents).toBe(0);
 
-    expect(sql(`select count(*)::text from public.llm_calls where organization_id = '${ORG_A}'`)).toBe("2");
+    expect(sql(`select count(*)::text from public.llm_calls where organization_id = '${ORG}'`)).toBe("2");
 
-    // ── o conserto: a migration, aplicada como o `update.sh` faria ───────────
+
     const migration = readFileSync(MIGRATION, "utf8");
     sql(migration);
 
-    expect(countAs(USER_A, `select count(*) from public.llm_calls where organization_id = '${ORG_A}'`)).toBe(2);
-    expect(countAs(USER_B, `select count(*) from public.llm_calls where organization_id = '${ORG_A}'`)).toBe(0);
-    const comPolicy = JSON.parse(asUser(USER_A, consultaDoCusto(ORG_A))) as {
+    expect(countAs(USER, `select count(*) from public.llm_calls where organization_id = '${ORG}'`)).toBe(2);
+    expect(countAs(USER_B, `select count(*) from public.llm_calls where organization_id = '${ORG}'`)).toBe(0);
+    const withPolicy = JSON.parse(user(USER, queryOfCost(ORG))) as {
       totais: { chamadas: number; custo_cents: number };
     };
-    expect(comPolicy.totais.chamadas).toBe(2);
-    expect(comPolicy.totais.custo_cents).toBe(CUSTO_A_CENTS);
+    expect(withPolicy.totais.chamadas).toBe(2);
+    expect(withPolicy.totais.custo_cents).toBe(COST_CENTS);
 
-    // ── e é IDEMPOTENTE: banco que já tem a policy parcial reaplica sem erro ──
+
     expect(() => sql(migration)).not.toThrow();
-    expect(countAs(USER_A, `select count(*) from public.llm_calls where organization_id = '${ORG_A}'`)).toBe(2);
+    expect(countAs(USER, `select count(*) from public.llm_calls where organization_id = '${ORG}'`)).toBe(2);
   });
 
-  it("o contorno aplicado à mão não deixa policy duplicada depois da migration", () => {
+  it("the contour applied by hand does not leave a duplicate policy after migration", () => {
     sql(`
       create policy contorno_da_comunidade on public.llm_calls
         for select to authenticated
         using (organization_id in (select public.fn_user_org_ids()));
     `);
-    expect(countAs(USER_A, `select count(*) from public.llm_calls where organization_id = '${ORG_A}'`)).toBe(2);
+    expect(countAs(USER, `select count(*) from public.llm_calls where organization_id = '${ORG}'`)).toBe(2);
 
     sql(readFileSync(MIGRATION, "utf8"));
 
@@ -194,11 +194,11 @@ describe("IA › Execuções e Custo da IA leem na sessão do usuário (#4527)",
          and permissive = 'PERMISSIVE' and cmd = 'SELECT';
     `);
     expect(permissivas).toBe("tenant_isolation_llm_calls_select");
-    // E a leitura continua de pé depois da limpeza.
-    expect(countAs(USER_A, `select count(*) from public.llm_calls where organization_id = '${ORG_A}'`)).toBe(2);
+
+    expect(countAs(USER, `select count(*) from public.llm_calls where organization_id = '${ORG}'`)).toBe(2);
   });
 
-  it("reaplicar o `baseline.sql` (o caminho do `update.sh`) recria a policy — a varredura da 0325 não cura sozinha", () => {
+  it("reapplying `baseline.sql` (the `update.sh` path) recreates the policy — the 0325 scan does not cure it alone", () => {
     sql(`
       drop policy if exists tenant_isolation_llm_calls_select on public.llm_calls;
       drop policy if exists tenant_isolation_before_send_traces_select on public.before_send_traces;
@@ -207,16 +207,16 @@ describe("IA › Execuções e Custo da IA leem na sessão do usuário (#4527)",
       drop policy if exists tenant_isolation_before_send_traces_all on public.before_send_traces;
       drop policy if exists tenant_isolation_flywheel_judge_verdicts_all on public.flywheel_judge_verdicts;
     `);
-    expect(countAs(USER_A, `select count(*) from public.llm_calls where organization_id = '${ORG_A}'`)).toBe(0);
+    expect(countAs(USER, `select count(*) from public.llm_calls where organization_id = '${ORG}'`)).toBe(0);
 
     sql(readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8"));
 
-    expect(countAs(USER_A, `select count(*) from public.llm_calls where organization_id = '${ORG_A}'`)).toBe(2);
-    expect(countAs(USER_B, `select count(*) from public.llm_calls where organization_id = '${ORG_A}'`)).toBe(0);
-    const depoisDoUpdate = JSON.parse(asUser(USER_A, consultaDoCusto(ORG_A))) as {
+    expect(countAs(USER, `select count(*) from public.llm_calls where organization_id = '${ORG}'`)).toBe(2);
+    expect(countAs(USER_B, `select count(*) from public.llm_calls where organization_id = '${ORG}'`)).toBe(0);
+    const afterOfUpdate = JSON.parse(user(USER, queryOfCost(ORG))) as {
       totais: { chamadas: number; custo_cents: number };
     };
-    expect(depoisDoUpdate.totais.chamadas).toBe(2);
-    expect(depoisDoUpdate.totais.custo_cents).toBe(CUSTO_A_CENTS);
+    expect(afterOfUpdate.totais.chamadas).toBe(2);
+    expect(afterOfUpdate.totais.custo_cents).toBe(COST_CENTS);
   }, 300_000);
 });

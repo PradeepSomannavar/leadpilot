@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Prova as duas garantias do instalador local: ele não apaga o ambiente de
-# quem já usa o clone, e a senha do dono não nasce publicada.
+# It proves the two guarantees of the local installer: it does not delete the
+# environment of those who already use the clone, and the owner's password is not published.
 
 set -uo pipefail
 
@@ -29,23 +29,23 @@ for arquivo in "$INSTALADOR" "$STACK" "$SUPA" "$ENVGEN"; do
   check "sintaxe Bash válida: ${arquivo#"$ROOT_DIR"/}" bash -n "$arquivo"
 done
 
-# ── A versão do Supabase CLI ───────────────────────────────────────────────
+# ── The Supabase CLI version ─────────────────────── ────────────────────────
 #
-# `npx supabase` sem versão baixa o `latest`, e a 3.0.0 recusou o config.toml
-# deste repositório: o instalador local parava no `supabase start`. O pino tem
-# de ser o MESMO do e2e, que é quem prova esse stack no CI.
+# `npx supabase` without version downloads `latest`, and 3.0.0 rejected
+# config.toml from this repository: the local installer stopped at `supabase
+# start`. The pin must be the SAME as the e2e, which is what proves this stack on the IC.
 VERSAO_CI="$(awk '/supabase\/setup-cli@/{a=1} a && /version:/{print $2; exit}' "$ROOT_DIR/.github/workflows/e2e.yml")"
 check "local-supabase.sh fixa o Supabase CLI na versão do e2e ($VERSAO_CI)" bash -c '
   [[ "$2" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
   grep -qx "SUPABASE_CLI_VERSION=$2" "$1" &&
   grep -q "npx --yes \"supabase@\$SUPABASE_CLI_VERSION\"" "$1"' _ "$SUPA" "$VERSAO_CI"
 
-# ── A senha do dono ────────────────────────────────────────────────────────
+# ── The owner's password ──────────────────────────── ────────────────────────────
 #
-# O instalador publica as credenciais na tela no fim. Se a senha for literal
-# no arquivo, ela está publicada NO REPOSITÓRIO — e o `.env.local` que este
-# mesmo script gera aponta a aplicação para o IP da VM na rede, não para
-# 127.0.0.1. Qualquer máquina da rede alcançaria o CRM com a senha do GitHub.
+# The installer publishes the credentials on the screen at the end. If the password is
+# literal in the file, it is published IN THE REPOSITORY — and the `.env.local` that
+# this same script generates points the application to the VM's IP on the network, not
+# to 127.0.0.1. Any machine on the network would reach the CRM with the GitHub password.
 check "a senha do dono não é literal no script" bash -c '
   ! grep -qE "^export OWNER_PASSWORD=\"[^$]" "$1"' _ "$INSTALADOR"
 check "a senha do dono nasce aleatória" bash -c '
@@ -53,17 +53,17 @@ check "a senha do dono nasce aleatória" bash -c '
 check "quem quiser escolher a senha consegue (OWNER_PASSWORD respeitado)" bash -c '
   grep -q "OWNER_PASSWORD:-" "$1"' _ "$INSTALADOR"
 
-# ── A chave da API do WAHA ─────────────────────────────────────────────────
+# ── The WAHA API key ──────────────────────── ─────────────────────────
 #
-# Ela comanda a sessão de WhatsApp. Literal no arquivo = publicada NESTE
-# repositório — o mesmo argumento da senha do dono, e pior, porque o painel do
-# WAHA fica de pé. As duas checagens abaixo EXECUTAM as linhas em vez de as
-# lerem: além do literal, elas pegam o erro irmão de derivar a chave e o hash
-# de dois `openssl rand` diferentes, que passa em qualquer grep e rende 401.
+# She runs the WhatsApp session. Literal in the file = published in THIS
+# repository — the same argument as the owner's password, and worse, because WAHA's
+# panel remains standing. The two checks below EXECUTE the lines instead of reading
+# them: in addition to the literal, they catch the sister error of deriving the key
+# and hash from two different `openssl rand`, which passes any grep and yields 401.
 #
-# `sha512sum` é do GNU e não existe no macOS, onde este teste roda antes de
-# chegar ao Ubuntu do CI; o stub abaixo o troca por um marcador visível, porque
-# o que se prova aqui é a PROCEDÊNCIA do hash, não o algoritmo.
+# `sha512sum` is from GNU and does not exist on macOS, where this test runs
+# before reaching Ubuntu from CI; the stub below exchanges it for a visible
+# marker, because what is proven here is the PROCEDENCE of the hash, not the algorithm.
 check "instalador: o hash do WAHA deriva da chave, e a chave nasce aleatória" bash -c '
   sha512sum() { sed "s/^/marca:/"; }
   eval "$(grep -E "^WAHA_KEY(_HASH)?=" "$1")"
@@ -82,29 +82,29 @@ check "gerador de .env.local: o hash do WAHA deriva da MESMA chave" bash -c '
 check "gerador de .env.local: a chave do WAHA nasce aleatória" bash -c '
   grep -qF "waha_key=\"\$(openssl rand" "$1"' _ "$ENVGEN"
 
-# ── O painel do WAHA não atende a rede ─────────────────────────────────────
+# ── The WAHA panel does not serve the network ─────────────────────────────────────
 #
-# O dashboard está LIGADO neste compose e tem autenticação própria, com o
-# padrão do WAHA — a chave da API não o protege. Publicar a porta sem endereço
-# de bind entrega o comando da sessão de WhatsApp a qualquer máquina da rede da
-# VM. `docker-compose.prod.yml` fecha o mesmo buraco desligando o dashboard e
-# não publicando porta nenhuma; aqui ele serve quem desenvolve, em 127.0.0.1.
+# The dashboard is ON in this compose and has its own authentication, with the
+# default WAHA — the API key does not protect it. Publishing the port without a
+# bind address delivers the WhatsApp session command to any machine on the VM's
+# network. `docker-compose.prod.yml` closes the same hole by turning off the
+# dashboard and not publishing any ports; here he serves those who develop, in 127.0.0.1.
 #
-# Range de awk (`/^  waha:/,/^  [a-z]/`) NÃO serve: `  waha:` casa com o próprio
-# padrão de fim e o bloco colapsa em 1 linha — sonda quebrada devolve zero e
-# lê exatamente como "nenhuma porta exposta". Por isso a flag `f`, e por isso a
-# checagem de controle logo abaixo.
+# awk range (`/^ waha:/,/^ [a-z]/`) does NOT work: ` waha:`
+# matches its own end pattern and the block collapses on the 1
+# line — broken probe returns zero and reads exactly as "nenhuma
+# porta exposta". Hence the `f` flag, and hence the control check below.
 BLOCO_WAHA='awk "/^  waha:/{f=1;next} f && /^  [a-z]/{f=0} f"'
 check "a sonda enxerga o bloco do WAHA no compose" bash -c '
   eval "$2" "$1" | grep -q WAHA_DASHBOARD_ENABLED' _ "$COMPOSE" "$BLOCO_WAHA"
 check "nenhuma porta do WAHA é publicada sem endereço de bind" bash -c '
   ! eval "$2" "$1" | grep -qE "^ +- \"[0-9]+:[0-9]+\"$"' _ "$COMPOSE" "$BLOCO_WAHA"
 
-# ── O .env.local de quem já usa o clone ────────────────────────────────────
+# ── The .env.local of those who already use the clone ────────────────────────────────────
 #
-# O instalador roda DENTRO de um clone existente (ele só clona quando não acha
-# `package.json`), e 93 scripts deste repositório leem `.env.local`. Escrever
-# por cima sem cópia apaga o ambiente de trabalho de quem rodar por curiosidade.
+# The installer runs INSIDE an existing clone (it only clones when it doesn't find
+# `package.json`), and 93 scripts from this repository read `.env.local`. Writing
+# over it without copying erases the desktop of anyone who runs it out of curiosity.
 check "o instalador faz backup de um .env.local que não é local" bash -c '
   grep -q "cloud-backup" "$1"' _ "$INSTALADOR"
 check "o instalador reconhece o ambiente local pela marca DESKCOMM_ENV_MODE" bash -c '
@@ -112,15 +112,15 @@ check "o instalador reconhece o ambiente local pela marca DESKCOMM_ENV_MODE" bas
 check "o .env.local gerado carrega a marca (senão o próximo run apaga sem backup)" bash -c '
   awk "/^cat <<EOF > .env.local\$/,/^EOF\$/" "$1" | grep -q "^DESKCOMM_ENV_MODE=local\$"' _ "$INSTALADOR"
 
-# ── O COMPORTAMENTO, e não só o texto ──────────────────────────────────────
+# ── BEHAVIOR, not just the text ──────────────────────────────────────
 #
-# As checagens acima leem o arquivo; esta EXECUTA o trecho da guarda contra um
-# `.env.local` de mentira, que é a única forma de saber que a condição casa.
+# The checks above read the file; this EXECUTES the guard stretch against a
+# fake `.env.local`, which is the only way to know that the condition matches.
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 guarda() {
-  # O mesmo bloco do instalador, extraído por marcador — se ele mudar lá, esta
-  # extração falha e o teste fica vermelho em vez de medir um texto obsoleto.
+  # The same installer block, extracted by marker — if it changes there, this
+  # extraction fails and the test turns red instead of measuring stale text.
   awk '/^if \[\[ -s .env.local \]\]/,/^fi$/' "$INSTALADOR"
 }
 [[ -n "$(guarda)" ]] || { printf '  ✗ não achei a guarda no instalador\n'; FAILS=$((FAILS + 1)); }

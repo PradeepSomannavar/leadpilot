@@ -9,7 +9,7 @@ const O = "22222222-2222-4222-8222-222222222222";
 
 const h = vi.hoisted(() => ({
   caminho: "/app/inbox",
-  /** Cabeçalhos que chegam SEM passar pelo proxy (caminho que o `matcher` exclui). */
+
   semProxy: null as null | Record<string, string>,
   org: null as null | { orgId: string; role: string; interface_settings: null },
   politica: false,
@@ -34,14 +34,14 @@ vi.mock("@/lib/auth/server", async (importOriginal) => {
     requiresMfa: async () => h.politica,
   };
 });
-// Os cabeçalhos são os que o `proxy.ts` REAL entrega para a URL do caso — o
-// `next` do desafio sai do que a página de fato recebe, não de um valor posto à mão.
+
+
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
   headers: async () => {
     if (h.semProxy) return new Headers(h.semProxy);
-    const { cabecalhosQueOProxyEntrega } = await import("./helpers/cabecalhos-do-proxy");
-    return cabecalhosQueOProxyEntrega(`https://crm.exemplo${h.caminho}`);
+    const { cabecalhosQueOProxyEntrega: headersThatProxyDelivery } = await import("./helpers/cabecalhos-do-proxy");
+    return headersThatProxyDelivery(`https://crm.exemplo${h.caminho}`);
   },
 }));
 vi.mock("@supabase/ssr", async (importOriginal) => ({
@@ -51,14 +51,14 @@ vi.mock("@supabase/ssr", async (importOriginal) => ({
     rpc: async () => ({ data: true, error: null }),
   }),
 }));
-// O `digest` é o que o runtime do Next lê para redirecionar (o formato do `redirect()` real).
+
 vi.mock("next/navigation", () => ({
   redirect: (d: string) => {
     throw Object.assign(new Error(`REDIRECT:${d}`), { digest: `NEXT_REDIRECT;replace;${d};307;` });
   },
 }));
-// O atalho de plataforma (#3200) mora em módulo próprio; aqui ninguém age por
-// ele — o usuário não é admin da plataforma.
+
+
 vi.mock("@/lib/auth/poder-de-plataforma", () => ({ agindoPeloPoderDePlataforma: async () => false }));
 vi.mock("@/lib/channels/health", () => ({ listarConexoesCaidas: async () => [] }));
 vi.mock("@/lib/instalacao/modulos", () => ({ modulosLigados: async () => [] }));
@@ -79,36 +79,36 @@ vi.mock("@/app/actions/onboarding/_shared", () => ({
   loadOnboardingState: async () => ({ state: {}, onboardedAt: null }),
 }));
 
-type Fatores = { status: string }[] | "falha";
+type Factors = { status: string }[] | "falha";
 
-/** O que a sessão diz sobre si: fatores (pela rede) e nível de garantia (do token). */
-function sessao(fatores: Fatores, nivel: string | null, paRow: unknown = null, dispositivoConfiavel = false) {
-  const consulta: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "is"]) consulta[m] = () => consulta;
-  consulta.maybeSingle = async () => ({ data: paRow, error: null });
+
+function session(factors: Factors, level: string | null, paRow: unknown = null, deviceTrustworthy = false) {
+  const query: Record<string, unknown> = {};
+  for (const m of ["select", "eq", "is"]) query[m] = () => query;
+  query.maybeSingle = async () => ({ data: paRow, error: null });
   vi.mocked(createClient).mockResolvedValue({
-    from: () => consulta,
-    // `fn_session_mfa_proven` (#3200): a sessão `aal1` reconhecida por um
-    // dispositivo confiável conta como provada; as demais, não.
-    rpc: async () => ({ data: dispositivoConfiavel, error: null }),
+    from: () => query,
+
+
+    rpc: async () => ({ data: deviceTrustworthy, error: null }),
     auth: {
-      // A forma da falha é a do `getUser()` do auth-js: não lança, DEVOLVE o erro.
-      // `isMfaEnrolled` lê os fatores dessa mesma ida (#3122), não do `listFactors()`.
+
+
       getUser: async () =>
-        fatores === "falha"
+        factors === "falha"
           ? { data: { user: null }, error: new Error("GoTrue indisponível") }
           : {
               data: {
                 user: {
                   id: U,
-                  factors: fatores.map((f) => ({ factor_type: "totp", status: f.status })),
+                  factors: factors.map((f) => ({ factor_type: "totp", status: f.status })),
                 },
               },
               error: null,
             },
       mfa: {
         getAuthenticatorAssuranceLevel: async () => ({
-          data: nivel === null ? null : { currentLevel: nivel },
+          data: level === null ? null : { currentLevel: level },
           error: null,
         }),
       },
@@ -116,13 +116,13 @@ function sessao(fatores: Fatores, nivel: string | null, paRow: unknown = null, d
   } as unknown as Awaited<ReturnType<typeof createClient>>);
 }
 
-function bancoDaOrganizacao() {
-  const linhas: Record<string, unknown> = {
+function databaseOfOrganization() {
+  const rows: Record<string, unknown> = {
     organizations: { onboarded_at: "2026-01-01", status: "active", settings: null, timezone: null },
   };
   vi.mocked(createAdminClient).mockReturnValue({
     from(t: string) {
-      const r = async () => ({ data: linhas[t] ?? null, error: null });
+      const r = async () => ({ data: rows[t] ?? null, error: null });
       const q: Record<string, unknown> = {};
       for (const m of ["select", "eq", "is", "order", "limit", "in"]) q[m] = () => q;
       q.maybeSingle = r;
@@ -132,20 +132,20 @@ function bancoDaOrganizacao() {
   } as unknown as ReturnType<typeof createAdminClient>);
 }
 
-/** Procura um componente pelo nome na árvore devolvida pelo layout. */
-function acha(no: unknown, nome: string): ReactElement<Record<string, unknown>> | null {
-  if (!no || typeof no !== "object") return null;
-  if (Array.isArray(no)) {
-    for (const filho of no) {
-      const r = acha(filho, nome);
+
+function thinks(inValue: unknown, name: string): ReactElement<Record<string, unknown>> | null {
+  if (!inValue || typeof inValue !== "object") return null;
+  if (Array.isArray(inValue)) {
+    for (const child of inValue) {
+      const r = thinks(child, name);
       if (r) return r;
     }
     return null;
   }
-  const el = no as ReactElement<Record<string, unknown>>;
-  const tipo = el.type as { name?: string } | string | undefined;
-  if (typeof tipo === "function" && tipo.name === nome) return el;
-  return acha(el.props?.children, nome);
+  const el = inValue as ReactElement<Record<string, unknown>>;
+  const type = el.type as { name?: string } | string | undefined;
+  if (typeof type === "function" && type.name === name) return el;
+  return thinks(el.props?.children, name);
 }
 
 async function casca() {
@@ -159,100 +159,100 @@ beforeEach(() => {
   h.semProxy = null;
   h.org = { orgId: O, role: "admin", interface_settings: null };
   h.politica = false;
-  bancoDaOrganizacao();
+  databaseOfOrganization();
 });
 
-describe("/app: quem tem fator prova a sessão antes de ver a casca", () => {
-  it("fator verificado + sessão aal1 → desafio, de volta ao caminho atual", async () => {
-    sessao([{ status: "verified" }], "aal1");
+describe("/app: whoever has the factor tries the session before seeing the shell", () => {
+  it("factor checked + session aal1 → challenge, back to current path", async () => {
+    session([{ status: "verified" }], "aal1");
     await expect(casca()).rejects.toThrow("REDIRECT:/login/mfa?next=%2Fapp%2Finbox");
   });
 
-  it("o mesmo sem organização ativa (o outro ramo do layout)", async () => {
+  it("the same without active organization (the other branch of the layout)", async () => {
     h.org = null;
     h.caminho = "/app";
-    sessao([{ status: "verified" }], "aal1");
+    session([{ status: "verified" }], "aal1");
     await expect(casca()).rejects.toThrow("REDIRECT:/login/mfa?next=%2Fapp");
   });
 
   it.each(["//evil.example", "https://evil.example", "/\\evil.example"])(
-    "x-pathname que não veio do proxy (%j) → o destino é /app",
-    async (forjado) => {
-      h.semProxy = { "x-pathname": forjado };
-      sessao([{ status: "verified" }], "aal1");
+    "x-pathname that did not come from the proxy (%j) → destination is /app",
+    async (forged) => {
+      h.semProxy = { "x-pathname": forged };
+      session([{ status: "verified" }], "aal1");
       await expect(casca()).rejects.toThrow("REDIRECT:/login/mfa?next=%2Fapp");
     },
   );
 
-  it("nível de garantia ilegível conta como não provado (falha fechada)", async () => {
-    sessao([{ status: "verified" }], null);
+  it("illegible warranty level counts as unproven (closed failure)", async () => {
+    session([{ status: "verified" }], null);
     await expect(casca()).rejects.toThrow(/^REDIRECT:\/login\/mfa/);
   });
 
-  it("falha ao ler os fatores: a casca NÃO renderiza (lança, como nas rotas)", async () => {
-    sessao("falha", "aal1");
+  it("fails to read factors: shell DOES NOT render (throws, as in routes)", async () => {
+    session("falha", "aal1");
     await expect(casca()).rejects.toThrow("GoTrue indisponível");
   });
 
-  it("controle: sem fator → renderiza", async () => {
-    sessao([], "aal1");
+  it("control: no factor → render", async () => {
+    session([], "aal1");
     await expect(casca()).resolves.toBeTruthy();
   });
 
-  it("controle: fator NÃO verificado não conta como inscrito → renderiza", async () => {
-    sessao([{ status: "unverified" }], "aal1");
+  it("control: factor NOT checked does not count as subscribed → render", async () => {
+    session([{ status: "unverified" }], "aal1");
     await expect(casca()).resolves.toBeTruthy();
   });
 
-  it("controle: fator verificado + sessão aal2 → renderiza", async () => {
-    sessao([{ status: "verified" }], "aal2");
-    const arvore = await casca();
-    expect(acha(arvore, "AppShell")).not.toBeNull();
-    expect(acha(arvore, "MfaEnrollGate")).toBeNull();
+  it("control: checked factor + aal2 session → render", async () => {
+    session([{ status: "verified" }], "aal2");
+    const tree = await casca();
+    expect(thinks(tree, "AppShell")).not.toBeNull();
+    expect(thinks(tree, "MfaEnrollGate")).toBeNull();
   });
 
-  it("dispositivo confiável (#3200): sessão aal1 reconhecida pelo banco → renderiza", async () => {
-    sessao([{ status: "verified" }], "aal1", null, true);
-    const arvore = await casca();
-    expect(acha(arvore, "AppShell")).not.toBeNull();
+  it("trusted device (#3200): session aal1 recognized by bank → render", async () => {
+    session([{ status: "verified" }], "aal1", null, true);
+    const tree = await casca();
+    expect(thinks(tree, "AppShell")).not.toBeNull();
   });
 
-  it("controle: política exige e não há fator → o bloqueador de CADASTRO segue igual", async () => {
+  it("control: policy requires it and there is no factor → the REGISTRATION blocker remains the same", async () => {
     h.politica = true;
-    sessao([], "aal1");
-    const gate = acha(await casca(), "MfaEnrollGate");
+    session([], "aal1");
+    const gate = thinks(await casca(), "MfaEnrollGate");
     expect(gate).not.toBeNull();
     expect(gate?.props.enrolled).toBe(false);
   });
 });
 
-describe("/onboarding: a mesma regra", () => {
+describe("/onboarding: same rule", () => {
   async function onboarding() {
     const { default: OnboardingLayout } = await import("@/app/onboarding/layout");
     return OnboardingLayout({ children: null });
   }
 
-  it("fator verificado + sessão aal1 → desafio", async () => {
+  it("factor checked + session aal1 → challenge", async () => {
     h.caminho = "/onboarding/welcome";
-    sessao([{ status: "verified" }], "aal1");
+    session([{ status: "verified" }], "aal1");
     await expect(onboarding()).rejects.toThrow("REDIRECT:/login/mfa?next=%2Fonboarding%2Fwelcome");
   });
 
-  it("controle: sem fator → renderiza", async () => {
-    sessao([], "aal1");
+  it("control: no factor → render", async () => {
+    session([], "aal1");
     await expect(onboarding()).resolves.toBeTruthy();
   });
 });
 
-describe("/admin: a mesma regra, com a política da plataforma desligada", () => {
-  const linha = { user_id: U, scope: "full", mfa_required: false, revoked_at: null };
-  /** Na tela, o redirect ao desafio (o `digest`); na rota, a recusa `mfa_required`. */
-  const desafio = (next: string) => ({
+describe("/admin: same rule, with platform policy turned off", () => {
+  const row = { user_id: U, scope: "full", mfa_required: false, revoked_at: null };
+
+  const challenge = (next: string) => ({
     code: "mfa_required",
     digest: `NEXT_REDIRECT;replace;/login/mfa?next=${encodeURIComponent(next)};307;`,
   });
   const TENANT = "44444444-4444-4444-8444-444444444444";
-  async function guarda() {
+  async function stores() {
     const { requirePlatformAdmin } = await import("@/lib/auth/requirePlatformAdmin");
     return requirePlatformAdmin();
   }
@@ -261,26 +261,26 @@ describe("/admin: a mesma regra, com a política da plataforma desligada", () =>
     h.caminho = "/admin";
   });
 
-  it("fator verificado + sessão aal1 → desafio", async () => {
-    sessao([{ status: "verified" }], "aal1", linha);
-    await expect(guarda()).rejects.toMatchObject(desafio("/admin"));
+  it("factor checked + session aal1 → challenge", async () => {
+    session([{ status: "verified" }], "aal1", row);
+    await expect(stores()).rejects.toMatchObject(challenge("/admin"));
   });
 
-  it("dispositivo confiável NÃO abre o painel da plataforma (#3200): aal1 reconhecida → desafio", async () => {
-    sessao([{ status: "verified" }], "aal1", linha, true);
-    await expect(guarda()).rejects.toMatchObject(desafio("/admin"));
+  it("trusted device DOES NOT open platform panel (#3200): aal1 recognized → challenge", async () => {
+    session([{ status: "verified" }], "aal1", row, true);
+    await expect(stores()).rejects.toMatchObject(challenge("/admin"));
   });
 
-  it("caminho profundo do painel → o desafio volta para ele mesmo", async () => {
+  it("deep path of the panel → the challenge returns to itself", async () => {
     h.caminho = `/admin/tenants/${TENANT}`;
-    sessao([{ status: "verified" }], "aal1", linha);
-    await expect(guarda()).rejects.toMatchObject(desafio(`/admin/tenants/${TENANT}`));
+    session([{ status: "verified" }], "aal1", row);
+    await expect(stores()).rejects.toMatchObject(challenge(`/admin/tenants/${TENANT}`));
   });
 
-  it("caminho fora do painel (a URL de uma rota de API) → o destino é /admin", async () => {
+  it("path outside the panel (the URL of an API route) → destination is /admin", async () => {
     h.caminho = "/api/v1/admin/users";
-    sessao([{ status: "verified" }], "aal1", linha);
-    await expect(guarda()).rejects.toMatchObject(desafio("/admin"));
+    session([{ status: "verified" }], "aal1", row);
+    await expect(stores()).rejects.toMatchObject(challenge("/admin"));
   });
 
   it.each([
@@ -288,29 +288,29 @@ describe("/admin: a mesma regra, com a política da plataforma desligada", () =>
     "https://evil.example/admin",
     "/admin/\\evil.example",
     "/admin/x\ty",
-  ])("x-pathname que não veio do proxy (%j) → o destino é /admin", async (forjado) => {
-    h.semProxy = { "x-pathname": forjado };
-    sessao([{ status: "verified" }], "aal1", linha);
-    await expect(guarda()).rejects.toMatchObject(desafio("/admin"));
+  ])("x-pathname that did not come from the proxy (%j) → destination is /admin", async (forged) => {
+    h.semProxy = { "x-pathname": forged };
+    session([{ status: "verified" }], "aal1", row);
+    await expect(stores()).rejects.toMatchObject(challenge("/admin"));
   });
 
-  it("controle: sem fator → entra", async () => {
-    sessao([], "aal1", linha);
-    await expect(guarda()).resolves.toMatchObject({ platformAdmin: { scope: "full" } });
+  it("control: no factor → enter", async () => {
+    session([], "aal1", row);
+    await expect(stores()).resolves.toMatchObject({ platformAdmin: { scope: "full" } });
   });
 
-  it("controle: fator NÃO verificado → entra", async () => {
-    sessao([{ status: "unverified" }], "aal1", linha);
-    await expect(guarda()).resolves.toMatchObject({ platformAdmin: { scope: "full" } });
+  it("control: factor NOT checked → enters", async () => {
+    session([{ status: "unverified" }], "aal1", row);
+    await expect(stores()).resolves.toMatchObject({ platformAdmin: { scope: "full" } });
   });
 
-  it("controle: fator verificado + sessão aal2 → entra", async () => {
-    sessao([{ status: "verified" }], "aal2", linha);
-    await expect(guarda()).resolves.toMatchObject({ platformAdmin: { scope: "full" } });
+  it("control: factor checked + session aal2 → enter", async () => {
+    session([{ status: "verified" }], "aal2", row);
+    await expect(stores()).resolves.toMatchObject({ platformAdmin: { scope: "full" } });
   });
 
-  it("controle: política exige + aal1 → desafio, como antes", async () => {
-    sessao([], "aal1", { ...linha, mfa_required: true });
-    await expect(guarda()).rejects.toMatchObject(desafio("/admin"));
+  it("control: policy demands + aal1 → challenge, as before", async () => {
+    session([], "aal1", { ...row, mfa_required: true });
+    await expect(stores()).rejects.toMatchObject(challenge("/admin"));
   });
 });

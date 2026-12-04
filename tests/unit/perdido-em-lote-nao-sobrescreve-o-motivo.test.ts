@@ -29,25 +29,25 @@ import { POST } from "@/app/api/v1/leads/bulk/route";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const PIPELINE_ID = "55555555-5555-4555-8555-555555555555";
-const PERDIDO_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const PERDIDO_ANTIGO_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const LOST_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const LOST_OLD_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const NEGOCIANDO_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
-/** O negócio que ESTA operação perde agora. */
-const CARD_ABERTO = "44444444-4444-4444-8444-444444444444";
-/** O negócio que JÁ estava perdido antes do lote. */
-const CARD_JA_PERDIDO = "66666666-6666-4666-8666-666666666666";
 
-const MOTIVO_ANTIGO = "price";
-const MOTIVO_DO_LOTE = "no_response";
+const CARD_OPEN = "44444444-4444-4444-8444-444444444444";
 
-interface Estado {
+const CARD_ALREADY_LOST = "66666666-6666-4666-8666-666666666666";
+
+const REASON_OLD = "price";
+const REASON_BATCH = "no_response";
+
+interface State {
   rpcArgs: Record<string, unknown> | null;
 }
 
-function clienteStub(estado: Estado) {
+function customerStub(state: State) {
   const leads = [
     {
-      id: CARD_ABERTO,
+      id: CARD_OPEN,
       organization_id: ORG_ID,
       tags: [],
       stage_id: NEGOCIANDO_ID,
@@ -57,22 +57,22 @@ function clienteStub(estado: Estado) {
       status: "open",
     },
     {
-      id: CARD_JA_PERDIDO,
+      id: CARD_ALREADY_LOST,
       organization_id: ORG_ID,
       tags: [],
-      // Etapa de perda de OUTRO funil: o card já estava perdido e o lote o
-      // leva para a etapa de perda deste.
-      stage_id: PERDIDO_ANTIGO_ID,
+
+
+      stage_id: LOST_OLD_ID,
       pipeline_id: PIPELINE_ID,
       contact_id: "88888888-8888-4888-8888-888888888888",
-      lost_reason: MOTIVO_ANTIGO,
+      lost_reason: REASON_OLD,
       status: "lost",
     },
   ];
 
   return {
-    from: (tabela: string) => {
-      if (tabela === "crm_leads") {
+    from: (table: string) => {
+      if (table === "crm_leads") {
         const b = {
           select: () => b,
           eq: () => b,
@@ -82,33 +82,33 @@ function clienteStub(estado: Estado) {
         };
         return b;
       }
-      if (tabela === "crm_stages") {
+      if (table === "crm_stages") {
         const b = {
           select: () => b,
           eq: () => b,
           in: () => b,
           is: () => b,
-          // A etapa de DESTINO do lote.
+
           maybeSingle: () =>
             Promise.resolve({
-              data: { id: PERDIDO_ID, name: "Lost", is_lost: true, is_won: false },
+              data: { id: LOST_ID, name: "Lost", is_lost: true, is_won: false },
               error: null,
             }),
-          // Os NOMES das etapas envolvidas (origem de cada card + destino).
+
           then: (onF: (v: unknown) => unknown) =>
             Promise.resolve({
               data: [
                 { id: NEGOCIANDO_ID, name: "Negociando" },
-                { id: PERDIDO_ANTIGO_ID, name: "Perdido (antigo)" },
-                { id: PERDIDO_ID, name: "Lost" },
+                { id: LOST_OLD_ID, name: "Perdido (antigo)" },
+                { id: LOST_ID, name: "Lost" },
               ],
               error: null,
             }).then(onF),
         };
         return b;
       }
-      // `crm_pipelines`: settings vazio — a régua de reabertura e a de campos
-      // não recusam, então o teste isola a perda em si.
+
+
       const d = {
         select: () => d,
         eq: () => d,
@@ -120,16 +120,16 @@ function clienteStub(estado: Estado) {
       };
       return d;
     },
-    rpc(nome: string, args: Record<string, unknown>) {
-      if (nome !== "fn_mover_leads_em_lote") {
+    rpc(name: string, args: Record<string, unknown>) {
+      if (name !== "fn_mover_leads_em_lote") {
         return Promise.resolve({ data: null, error: null });
       }
-      estado.rpcArgs = { nome, ...args };
-      // A etapa de ORIGEM de cada card, como a função do banco devolve.
+      state.rpcArgs = { nome: name, ...args };
+
       return Promise.resolve({
         data: [
-          { lead_id: CARD_ABERTO, from_stage_id: NEGOCIANDO_ID, pipeline_id: PIPELINE_ID },
-          { lead_id: CARD_JA_PERDIDO, from_stage_id: PERDIDO_ANTIGO_ID, pipeline_id: PIPELINE_ID },
+          { lead_id: CARD_OPEN, from_stage_id: NEGOCIANDO_ID, pipeline_id: PIPELINE_ID },
+          { lead_id: CARD_ALREADY_LOST, from_stage_id: LOST_OLD_ID, pipeline_id: PIPELINE_ID },
         ],
         error: null,
       });
@@ -148,7 +148,7 @@ function adminStub() {
   return { from: () => chain, rpc: () => Promise.resolve({ data: null, error: null }) };
 }
 
-function sessao(estado: Estado) {
+function session(state: State) {
   const user: AuthUser = {
     id: USER_ID,
     email: "m@example.com",
@@ -163,95 +163,95 @@ function sessao(estado: Estado) {
     user,
     org: { orgId: ORG_ID, name: "Org", role: "manager" as Role },
   }));
-  vi.mocked(createClient).mockResolvedValue(clienteStub(estado) as never);
+  vi.mocked(createClient).mockResolvedValue(customerStub(state) as never);
   vi.mocked(createAdminClient).mockReturnValue(adminStub() as never);
 }
 
-function pedido() {
+function order() {
   return new NextRequest("http://local/api/v1/leads/bulk", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       action: "move",
-      lead_ids: [CARD_ABERTO, CARD_JA_PERDIDO],
-      params: { stage_id: PERDIDO_ID, lost_reason: MOTIVO_DO_LOTE },
+      lead_ids: [CARD_OPEN, CARD_ALREADY_LOST],
+      params: { stage_id: LOST_ID, lost_reason: REASON_BATCH },
     }),
   });
 }
 
-describe("perder em lote (#2887) não sobrescreve o motivo de quem já estava perdido", () => {
-  let estado: Estado;
+describe("losing in batch (#2887) does not overwrite the reason for those who were already lost", () => {
+  let state: State;
 
   beforeEach(() => {
-    estado = { rpcArgs: null };
+    state = { rpcArgs: null };
     vi.clearAllMocks();
-    sessao(estado);
+    session(state);
   });
 
-  it("o motivo do lote vai para a função do banco — quem decide a quem ele se aplica é a função", async () => {
-    const res = await POST(pedido());
-    expect(res.status).toBe(200);
+  it("the reason for the batch goes to the bank's function — the function is the one who decides who it applies to", async () => {
+    const response = await POST(order());
+    expect(response.status).toBe(200);
 
-    // O payload do lote manda UM motivo para N cards; a #2887 é sobre o banco
-    // não o escrever em quem já tinha o dele.
-    expect(estado.rpcArgs?.p_lost_reason).toBe(MOTIVO_DO_LOTE);
-    expect(estado.rpcArgs?.p_lead_ids).toEqual([CARD_ABERTO, CARD_JA_PERDIDO]);
+
+
+    expect(state.rpcArgs?.p_lost_reason).toBe(REASON_BATCH);
+    expect(state.rpcArgs?.p_lead_ids).toEqual([CARD_OPEN, CARD_ALREADY_LOST]);
   });
 
-  it("quem É perdido agora leva a linha da perda, com o motivo e o desfecho", async () => {
-    const res = await POST(pedido());
-    expect(res.status).toBe(200);
+  it("whoever is lost now takes the line of loss, with the reason and outcome", async () => {
+    const response = await POST(order());
+    expect(response.status).toBe(200);
 
-    const atividades = vi.mocked(emitLeadActivity).mock.calls.map((c) => c[1]);
-    expect(atividades).toHaveLength(2);
+    const activities = vi.mocked(emitLeadActivity).mock.calls.map((c) => c[1]);
+    expect(activities).toHaveLength(2);
 
-    // O TIPO segue `stage_changed`: ele é a fonte de `lib/metrics/taxa-da-etapa.ts`
-    // / `win-rates` (#1753). O que a #2887 cobra é o MOTIVO no `reason`.
-    const doAberto = atividades.find((a) => a.leadId === CARD_ABERTO);
-    expect(doAberto?.type).toBe("stage_changed");
-    expect(doAberto?.reason).toBe(`Perdido — ${MOTIVO_DO_LOTE}`);
-    expect(doAberto?.payload).toMatchObject({
+
+
+    const doOpen = activities.find((a) => a.leadId === CARD_OPEN);
+    expect(doOpen?.type).toBe("stage_changed");
+    expect(doOpen?.reason).toBe(`Perdido — ${REASON_BATCH}`);
+    expect(doOpen?.payload).toMatchObject({
       desfecho: "lost",
       from_stage_id: NEGOCIANDO_ID,
-      to_stage_id: PERDIDO_ID,
+      to_stage_id: LOST_ID,
       bulk: true,
     });
   });
 
-  it("quem JÁ estava perdido leva a linha da TRANSIÇÃO — não uma perda que não houve", async () => {
-    const res = await POST(pedido());
-    expect(res.status).toBe(200);
+  it("those who were ALREADY lost take the line of TRANSITION — not a loss that did not occur", async () => {
+    const response = await POST(order());
+    expect(response.status).toBe(200);
 
-    const atividades = vi.mocked(emitLeadActivity).mock.calls.map((c) => c[1]);
-    const doJaPerdido = atividades.find((a) => a.leadId === CARD_JA_PERDIDO);
-    expect(doJaPerdido?.type).toBe("stage_changed");
-    expect(doJaPerdido?.reason).toBe("Moved from Perdido (antigo) to Lost");
-    expect(doJaPerdido?.reason).not.toContain(MOTIVO_DO_LOTE);
-    expect(doJaPerdido?.payload).not.toHaveProperty("desfecho");
+    const activities = vi.mocked(emitLeadActivity).mock.calls.map((c) => c[1]);
+    const alreadyLost = activities.find((a) => a.leadId === CARD_ALREADY_LOST);
+    expect(alreadyLost?.type).toBe("stage_changed");
+    expect(alreadyLost?.reason).toBe("Moved from Perdido (antigo) to Lost");
+    expect(alreadyLost?.reason).not.toContain(REASON_BATCH);
+    expect(alreadyLost?.payload).not.toHaveProperty("desfecho");
   });
 
-  it("a auditoria da perda é `lead.lost` POR LEAD, e o agregado da operação continua", async () => {
-    const res = await POST(pedido());
-    expect(res.status).toBe(200);
+  it("the audit of the loss is `lead.lost` BY LEAD, and the aggregate of the operation continues", async () => {
+    const response = await POST(order());
+    expect(response.status).toBe(200);
 
-    const chamadas = vi.mocked(audit).mock.calls.map((c) => c[0]);
-    const porLead = chamadas.filter((c) => c.action === "lead.lost");
-    expect(porLead).toHaveLength(1);
-    expect(porLead[0]).toMatchObject({
+    const calls = vi.mocked(audit).mock.calls.map((c) => c[0]);
+    const byLead = calls.filter((c) => c.action === "lead.lost");
+    expect(byLead).toHaveLength(1);
+    expect(byLead[0]).toMatchObject({
       actorUserId: USER_ID,
       organizationId: ORG_ID,
       resourceType: "crm_lead",
-      resourceId: CARD_ABERTO,
+      resourceId: CARD_OPEN,
       metadata: {
         actor_type: "user",
         from_stage_id: NEGOCIANDO_ID,
-        to_stage_id: PERDIDO_ID,
-        lost_reason: MOTIVO_DO_LOTE,
+        to_stage_id: LOST_ID,
+        lost_reason: REASON_BATCH,
       },
     });
 
-    // O agregado da OPERAÇÃO continua: ele não é a perda de ninguém, é o
-    // registro de que N negócios foram alterados numa chamada só.
-    expect(chamadas.filter((c) => c.action === "lead.bulk_action")).toHaveLength(1);
+
+
+    expect(calls.filter((c) => c.action === "lead.bulk_action")).toHaveLength(1);
   });
 });

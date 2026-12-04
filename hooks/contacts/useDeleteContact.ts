@@ -7,16 +7,12 @@ import { toast } from "sonner";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { idiomaAtual } from "@/lib/i18n/IdiomaProvider";
 
-/**
- * A pré-checagem do handler põe `{ vinculos, por_tabela }` em `error.details`
- * (issue #1925).
- */
 export function mensagemDeBloqueioPorVinculo(
   details: Record<string, unknown> | undefined,
-  t: (texto: string) => string,
+  t: (text: string) => string,
 ): string | null {
-  const porTabela = details?.por_tabela as Record<string, unknown> | undefined;
-  const n = porTabela?.calendar_appointments;
+  const byTable = details?.por_tabela as Record<string, unknown> | undefined;
+  const n = byTable?.calendar_appointments;
   if (typeof n !== "number" || n < 1) return null;
   return n === 1
     ? t("This contact has 1 appointment in the Calendar. Cancel or delete the appointment before deleting the contact.")
@@ -26,11 +22,11 @@ export function mensagemDeBloqueioPorVinculo(
       );
 }
 
-function toastDeBloqueioPorVinculo(err: ApiError): boolean {
+function linkedBlockToast(err: ApiError): boolean {
   const t = (s: string) => traduzir(s, idiomaAtual());
-  const mensagem = mensagemDeBloqueioPorVinculo(err.details, t);
-  if (!mensagem) return false;
-  toast.error(mensagem, {
+  const message = mensagemDeBloqueioPorVinculo(err.details, t);
+  if (!message) return false;
+  toast.error(message, {
     action: {
       label: t("Open Calendar"),
       onClick: () => {
@@ -47,7 +43,7 @@ export function useDeleteContact() {
     mutationFn: async (contactId: string) =>
       apiClient.delete<unknown>(`/api/v1/contacts/${contactId}`),
     onError: (err) => {
-      if (err instanceof ApiError && toastDeBloqueioPorVinculo(err)) return;
+      if (err instanceof ApiError && linkedBlockToast(err)) return;
       showApiError(err);
     },
     onSuccess: () => {

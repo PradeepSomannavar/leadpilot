@@ -6,8 +6,8 @@ import { requireRole } from "@/lib/auth/require-role";
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-// Sem a chave de sessão de impersonação a rota devolve 503 ANTES do papel —
-// o mesmo mock do `route.test.ts` vizinho, que mede a edição, não o suporte.
+
+
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/impersonate/support")>()),
   requireSupportWrite: vi.fn(async () => null),
@@ -24,13 +24,13 @@ import {
   makeDb,
 } from "@/tests/helpers/stages-db-double";
 
-const urlFunil = `http://localhost/api/v1/pipelines/${PIPE}/stages`;
+const urlPipeline = `http://localhost/api/v1/pipelines/${PIPE}/stages`;
 
-const ctxFunil = { params: Promise.resolve({ id: PIPE }) };
-const ctxEtapa = { params: Promise.resolve({ id: PIPE, stageId: "e2" }) };
+const ctxPipeline = { params: Promise.resolve({ id: PIPE }) };
+const ctxStage = { params: Promise.resolve({ id: PIPE, stageId: "e2" }) };
 
 function reqPatch(body: unknown) {
-  return new NextRequest(`${urlFunil}/e2`, {
+  return new NextRequest(`${urlPipeline}/e2`, {
     method: "PATCH",
     body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
@@ -38,142 +38,142 @@ function reqPatch(body: unknown) {
 }
 
 function reqPost(body: unknown) {
-  return new NextRequest(urlFunil, {
+  return new NextRequest(urlPipeline, {
     method: "POST",
     body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
 }
 
-/** O `flatten()` do Zod, como a rota o manda em `error.details`. */
-type Detalhes = { formErrors?: string[]; fieldErrors?: Record<string, string[]> };
 
-/** Uma etapa como a resposta a devolve — campos soltos, id obrigatório. */
-type EtapaVista = Record<string, unknown> & { id: string };
+type Details = { formErrors?: string[]; fieldErrors?: Record<string, string[]> };
 
-type Corpo = {
-  data?: { etapas?: EtapaVista[] } | EtapaVista[];
-  error?: { message?: string; details?: Detalhes };
+
+type StageView = Record<string, unknown> & { id: string };
+
+type Body = {
+  data?: { etapas?: StageView[] } | StageView[];
+  error?: { message?: string; details?: Details };
 };
 
-/** As etapas do corpo, seja qual for o formato da rota. */
-function etapasDe(json: Corpo): EtapaVista[] {
+
+function stagesOf(json: Body): StageView[] {
   const data = json.data;
   if (!data) return [];
   return Array.isArray(data) ? data : (data.etapas ?? []);
 }
 
-/** A etapa `id` como a resposta a devolve. */
-function etapaDe(json: Corpo, id = "e2") {
-  return etapasDe(json).find((e) => e.id === id);
+
+function stageOf(json: Body, id = "e2") {
+  return stagesOf(json).find((e) => e.id === id);
 }
 
 async function patch(body: unknown) {
   const { PATCH } = await import("@/app/api/v1/pipelines/[id]/stages/[stageId]/route");
-  const res = await PATCH(reqPatch(body), ctxEtapa);
-  return { res, json: (await res.json()) as Corpo };
+  const response = await PATCH(reqPatch(body), ctxStage);
+  return { res: response, json: (await response.json()) as Body };
 }
 
 async function post(body: unknown) {
   const { POST } = await import("@/app/api/v1/pipelines/[id]/stages/route");
-  const res = await POST(reqPost(body), ctxFunil);
-  return { res, json: (await res.json()) as Corpo };
+  const response = await POST(reqPost(body), ctxPipeline);
+  return { res: response, json: (await response.json()) as Body };
 }
 
 async function get() {
   const { GET } = await import("@/app/api/v1/pipelines/[id]/stages/route");
-  const res = await GET(new NextRequest(urlFunil, { method: "GET" }), ctxFunil);
-  return { res, json: (await res.json()) as Corpo };
+  const response = await GET(new NextRequest(urlPipeline, { method: "GET" }), ctxPipeline);
+  return { res: response, json: (await response.json()) as Body };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("PATCH …/stages/[stageId] — a janela de esfriando", () => {
-  it("grava `expected_duration_hours` e a DEVOLVE na etapa", async () => {
+describe("PATCH …/stages/[stageId] — the cooling window", () => {
+  it("writes `expected_duration_hours` and RETURNS it in step", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
 
-    const { res, json } = await patch({ expected_duration_hours: 48 });
+    const { res: response, json } = await patch({ expected_duration_hours: 48 });
 
-    expect(res.status).toBe(200);
-    // Um update só, com os filtros de tenant e a autoria de sempre.
+    expect(response.status).toBe(200);
+
     expect(db.escritas).toHaveLength(1);
     expect(db.escritas[0]?.patch).toEqual(comAutoria({ expected_duration_hours: 48 }));
     expect(db.escritas[0]?.filtros).toContainEqual(["id", "e2"]);
     expect(db.escritas[0]?.filtros).toContainEqual(["organization_id", ORG_ID]);
     expect(db.escritas[0]?.filtros).toContainEqual(["pipeline_id", PIPE]);
 
-    // O dado chegou ao banco…
+
     expect(db.tabelas.crm_stages.find((e) => e.id === "e2")?.expected_duration_hours).toBe(48);
-    // …e voltou para quem pediu: sem isto a tela reabriria vazia e a próxima
-    // edição gravaria por cima da configuração.
-    expect(etapaDe(json)?.expected_duration_hours).toBe(48);
-    // Os campos de sempre continuam na resposta, com os mesmos valores.
-    expect(etapaDe(json)?.name).toBe("Proposal");
-    expect(etapaDe(json)?.is_won).toBe(false);
+
+
+    expect(stageOf(json)?.expected_duration_hours).toBe(48);
+
+    expect(stageOf(json)?.name).toBe("Proposal");
+    expect(stageOf(json)?.is_won).toBe(false);
   });
 
-  it("`null` limpa a janela e a etapa volta ao padrão (não some da resposta)", async () => {
+  it("`null` clears the window and the step returns to default (does not disappear from the answer)", async () => {
     authOk();
     const db = makeDb({
       stages: funil().map((e) => (e.id === "e2" ? { ...e, expected_duration_hours: 96 } : e)),
     });
 
-    const { res, json } = await patch({ expected_duration_hours: null });
+    const { res: response, json } = await patch({ expected_duration_hours: null });
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(db.escritas[0]?.patch).toEqual(comAutoria({ expected_duration_hours: null }));
     expect(db.tabelas.crm_stages.find((e) => e.id === "e2")?.expected_duration_hours).toBeNull();
-    // `null` na resposta = "usa o padrão de 24 h/72 h", não "campo sumiu".
-    expect(etapaDe(json)).toHaveProperty("expected_duration_hours", null);
+
+    expect(stageOf(json)).toHaveProperty("expected_duration_hours", null);
   });
 
   it.each([0, -1, 0.5, 48.5, 8761, 100000])(
-    "janela fora da faixa (%p) → 422, nenhuma escrita, recusa pelo intervalo",
-    async (valor) => {
+    "window out of range (%p) → 422, no writing, refuse for range",
+    async (value) => {
       authOk();
       const db = makeDb({ stages: funil() });
 
-      const { res, json } = await patch({ expected_duration_hours: valor });
+      const { res: response, json } = await patch({ expected_duration_hours: value });
 
-      expect(res.status).toBe(422);
+      expect(response.status).toBe(422);
       expect(db.escritas).toEqual([]);
       expect(db.tabelas.crm_stages.find((e) => e.id === "e2")?.expected_duration_hours).toBeNull();
 
-      const detalhes = json.error?.details;
-      expect(detalhes?.fieldErrors).toHaveProperty("expected_duration_hours");
-      expect((detalhes?.formErrors ?? []).join(" ")).not.toContain("Unrecognized");
+      const details = json.error?.details;
+      expect(details?.fieldErrors).toHaveProperty("expected_duration_hours");
+      expect((details?.formErrors ?? []).join(" ")).not.toContain("Unrecognized");
     },
   );
 
-  // ─── CONTROLE 1: PATCH sem o campo é o de HOJE, byte a byte ───────────────
-  it("controle: PATCH sem `expected_duration_hours` continua idêntico ao de hoje", async () => {
+
+  it("control: PATCH without `expected_duration_hours` remains identical to today", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
 
-    const { res, json } = await patch({ name: "Budget" });
+    const { res: response, json } = await patch({ name: "Budget" });
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(db.escritas).toHaveLength(1);
     expect(db.escritas[0]?.patch).toEqual(comAutoria({ name: "Budget" }));
     expect(db.escritas[0]?.patch).not.toHaveProperty("expected_duration_hours");
-    // E a leitura continua devolvendo o que ela sempre devolveu para a tela.
-    expect(etapaDe(json)?.name).toBe("Budget");
+
+    expect(stageOf(json)?.name).toBe("Budget");
   });
 
-  // ─── CONTROLE 2: name / is_won / is_lost / depois_de não mudam ────────────
-  it("controle: name, is_won, is_lost e depois_de continuam exatamente como hoje", async () => {
-    // Renomear: um update, só o nome, com autoria.
+
+  it("control: name, is_won, is_lost and caso_de remain exactly as they are today", async () => {
+
     authOk();
     let db = makeDb({ stages: funil() });
     let r = await patch({ name: "Budget" });
     expect(r.res.status).toBe(200);
     expect(db.escritas[0]?.patch).toEqual(comAutoria({ name: "Budget" }));
 
-    // Ganho: DESMARCA a etapa de ganho antiga ANTES de marcar a nova
-    // (`uniq_crm_stages_pipeline_won` é imediato) — dois updates, nesta ordem.
+
+
     db = makeDb({ stages: funil() });
     r = await patch({ is_won: true });
     expect(r.res.status).toBe(200);
@@ -184,7 +184,7 @@ describe("PATCH …/stages/[stageId] — a janela de esfriando", () => {
     expect(db.escritas[0]?.filtros).toContainEqual(["id", "e3"]);
     expect(db.escritas[1]?.filtros).toContainEqual(["id", "e2"]);
 
-    // Perda: mesma ordem, com a etapa de perda antiga.
+
     db = makeDb({ stages: funil() });
     r = await patch({ is_lost: true });
     expect(r.res.status).toBe(200);
@@ -194,8 +194,8 @@ describe("PATCH …/stages/[stageId] — a janela de esfriando", () => {
     ]);
     expect(db.escritas[0]?.filtros).toContainEqual(["id", "e4"]);
 
-    // Ordem: `depois_de: null` manda a etapa para a primeira coluna — só
-    // `position` viaja, nunca `expected_duration_hours`.
+
+
     db = makeDb({ stages: funil() });
     r = await patch({ depois_de: null });
     expect(r.res.status).toBe(200);
@@ -206,63 +206,63 @@ describe("PATCH …/stages/[stageId] — a janela de esfriando", () => {
   });
 });
 
-describe("POST e GET …/stages — a mesma coluna na outra ponta", () => {
-  it("POST com a janela grava a coluna na etapa nova", async () => {
+describe("POST and GET …/stages — the same column at the other end", () => {
+  it("POST with the window writes the column in the new step", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
 
-    const { res, json } = await post({ name: "Budget", expected_duration_hours: 72 });
+    const { res: response, json } = await post({ name: "Budget", expected_duration_hours: 72 });
 
-    expect(res.status).toBe(201);
+    expect(response.status).toBe(201);
     expect(db.escritas).toHaveLength(1);
     expect(db.escritas[0]?.patch).toMatchObject({ expected_duration_hours: 72 });
-    const criada = (db.tabelas.crm_stages as Array<Record<string, unknown>>).find(
+    const created = (db.tabelas.crm_stages as Array<Record<string, unknown>>).find(
       (e) => e.name === "Budget",
     );
-    expect(criada?.expected_duration_hours).toBe(72);
+    expect(created?.expected_duration_hours).toBe(72);
     expect(
-      etapasDe(json).find((e) => e.name === "Budget")?.expected_duration_hours,
+      stagesOf(json).find((e) => e.name === "Budget")?.expected_duration_hours,
     ).toBe(72);
   });
 
-  it("controle: POST sem a janela nasce como hoje — sem a chave no insert", async () => {
+  it("control: POST without the window is born as today — without the key in the insert", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
 
-    const { res } = await post({ name: "Budget" });
+    const { res: response } = await post({ name: "Budget" });
 
-    expect(res.status).toBe(201);
+    expect(response.status).toBe(201);
     expect(db.escritas).toHaveLength(1);
     expect(db.escritas[0]?.patch).not.toHaveProperty("expected_duration_hours");
     expect(vi.mocked(audit).mock.calls[0]?.[0]?.action).toBe("pipeline.stage_created");
   });
 
-  it("POST fora da faixa → 422 e nenhuma escrita", async () => {
+  it("POST out of range → 422 and no writing", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
 
-    const { res, json } = await post({ name: "Budget", expected_duration_hours: 0 });
+    const { res: response, json } = await post({ name: "Budget", expected_duration_hours: 0 });
 
-    expect(res.status).toBe(422);
+    expect(response.status).toBe(422);
     expect(db.escritas).toEqual([]);
-    const detalhes = json.error?.details;
-    expect(detalhes?.fieldErrors).toHaveProperty("expected_duration_hours");
+    const details = json.error?.details;
+    expect(details?.fieldErrors).toHaveProperty("expected_duration_hours");
   });
 
-  it("GET devolve a janela de cada etapa — inclusive o `null` do padrão", async () => {
+  it("GET returns the window for each step — including the `null` of the pattern", async () => {
     authOk();
     const db = makeDb({
       stages: funil().map((e) => (e.id === "e1" ? { ...e, expected_duration_hours: 4 } : e)),
     });
 
-    const { res, json } = await get();
+    const { res: response, json } = await get();
 
-    expect(res.status).toBe(200);
-    const lista = etapasDe(json);
-    expect(lista.find((e) => e.id === "e1")?.expected_duration_hours).toBe(4);
-    expect(lista.find((e) => e.id === "e2")).toHaveProperty("expected_duration_hours", null);
-    // O select continua trazendo o resto — a projeção não foi trocada.
-    expect(lista.find((e) => e.id === "e3")).toMatchObject({ name: "Pago", is_won: true });
+    expect(response.status).toBe(200);
+    const list = stagesOf(json);
+    expect(list.find((e) => e.id === "e1")?.expected_duration_hours).toBe(4);
+    expect(list.find((e) => e.id === "e2")).toHaveProperty("expected_duration_hours", null);
+
+    expect(list.find((e) => e.id === "e3")).toMatchObject({ name: "Pago", is_won: true });
     void db;
   });
 });

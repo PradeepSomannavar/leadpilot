@@ -17,18 +17,18 @@ vi.mock("@/components/ui/sheet", () => ({
   SheetTitle: ({ children }: { children: React.ReactNode }) => <h1>{children}</h1>,
 }));
 
-const ANOTACAO =
+const ANNOTATION =
   "Reunião — Clalber / Cloudtracking / SaaS / De 71 a 100 mil\nDecisor: o próprio Clalber";
 
-const compromisso = {
+const commitment = {
   id: "appointment",
   title: "Meeting",
   description: null,
   notes: null as string | null,
   location_kind: null,
   location_details: null,
-  // No PASSADO, de propósito: com o compromisso no futuro o painel desabilita as
-  // decisões, e o que este arquivo mede é a LEITURA — que não depende disso.
+
+
   starts_at: "2026-09-02T12:00:00Z",
   ends_at: "2026-09-02T13:00:00Z",
   time_zone: "America/Sao_Paulo",
@@ -54,7 +54,7 @@ afterEach(() => {
   client.clear();
 });
 
-function abrir() {
+function open() {
   render(
     <IdiomaProvider locale="pt-BR">
       <QueryClientProvider client={client}>
@@ -64,36 +64,36 @@ function abrir() {
   );
 }
 
-describe("a anotação interna do compromisso chega à tela de quem atende", () => {
-  it("o painel do compromisso mostra o resumo que o assistente gravou", async () => {
-    api.get.mockResolvedValue({ data: { ...compromisso, notes: ANOTACAO } });
-    abrir();
-    const bloco = await screen.findByTestId("compromisso-anotacao");
-    expect(bloco.textContent).toContain("Reunião — Clalber / Cloudtracking / SaaS / De 71 a 100 mil");
-    // As duas quebras de linha sobrevivem: o resumo é lido, não embaralhado.
-    expect(bloco.textContent).toContain("Decisor: o próprio Clalber");
-    // Com rótulo, e não o texto solto: a observação publicável pode estar logo
-    // acima, e sem rótulo ninguém sabe qual das duas é interna.
-    expect(bloco.textContent).toContain("Note");
+describe("the internal note of the appointment arrives on the screen of the person answering the call", () => {
+  it("the appointment dashboard shows the summary that the assistant recorded", async () => {
+    api.get.mockResolvedValue({ data: { ...commitment, notes: ANNOTATION } });
+    open();
+    const block = await screen.findByTestId("compromisso-anotacao");
+    expect(block.textContent).toContain("Reunião — Clalber / Cloudtracking / SaaS / De 71 a 100 mil");
+
+    expect(block.textContent).toContain("Decisor: o próprio Clalber");
+
+
+    expect(block.textContent).toContain("Note");
   });
 
-  it("sem anotação, o painel não inventa um rótulo órfão", async () => {
-    api.get.mockResolvedValue({ data: { ...compromisso, notes: "   " } });
-    abrir();
+  it("without annotation, the panel does not invent an orphan label", async () => {
+    api.get.mockResolvedValue({ data: { ...commitment, notes: "   " } });
+    open();
     await screen.findByTestId("compromisso-horario");
     expect(screen.queryByTestId("compromisso-anotacao")).toBeNull();
   });
 
-  it("a rota do detalhe lê a coluna que o assistente escreve", () => {
+  it("the detail route reads the column that the wizard writes", () => {
     const get = readFileSync("app/api/v1/agenda/agendamentos/[id]/route.ts", "utf8");
     expect(get).toMatch(/select\(\s*"id,title,description,notes,location_kind,location_details,/);
   });
 
-  it("a anotação NÃO entra na listagem — ela é interna, e a listagem também serve o assistente", () => {
-    const consulta = readFileSync("lib/agenda/consulta.ts", "utf8");
-    const inicio = consulta.indexOf('.from("calendar_appointments")');
-    const bloco = consulta.slice(inicio, consulta.indexOf("contacts(name, display_name)", inicio));
-    expect(bloco, "anotação na listagem volta a expor o texto interno ao assistente").not.toContain(
+  it("the annotation does NOT enter the list — it is internal, and the list also serves the assistant", () => {
+    const query = readFileSync("lib/agenda/consulta.ts", "utf8");
+    const start = query.indexOf('.from("calendar_appointments")');
+    const block = query.slice(start, query.indexOf("contacts(name, display_name)", start));
+    expect(block, "anotação na listagem volta a expor o texto interno ao assistente").not.toContain(
       "notes",
     );
   });

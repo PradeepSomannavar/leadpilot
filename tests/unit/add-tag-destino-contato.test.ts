@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-// A origem do serviço leria o banco num client dublado; aqui não é o sob teste.
+
 vi.mock("@/lib/atendimento/origem-automacao", () => ({
   originFromAutomationEvent: async () => null,
 }));
@@ -14,54 +14,54 @@ import "@/lib/automation/actions/add-tag";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 const LEAD = "1ea1-0000-0000-0000-000000000001";
-const CONTATO = "c0c0c0c0-0000-0000-0000-000000000001";
+const CONTACT = "c0c0c0c0-0000-0000-0000-000000000001";
 
-type Juncao = { rpc: string; args: Record<string, unknown> };
+type Join = { rpc: string; args: Record<string, unknown> };
 
-function adminFalso(
-  contatoNoBanco: { id: string; tags?: string[] } | null,
-  leadNoBanco: { id: string; tags?: string[] } | null,
+function adminFalse(
+  contactInDatabase: { id: string; tags?: string[] } | null,
+  leadInDatabase: { id: string; tags?: string[] } | null,
 ) {
-  const juncoes: Juncao[] = [];
-  const eventos: Record<string, unknown>[] = [];
-  const linhas: Record<string, string[]> = {};
-  if (contatoNoBanco) linhas[contatoNoBanco.id] = contatoNoBanco.tags ?? [];
-  if (leadNoBanco) linhas[leadNoBanco.id] = leadNoBanco.tags ?? [];
+  const joins: Join[] = [];
+  const events: Record<string, unknown>[] = [];
+  const rows: Record<string, string[]> = {};
+  if (contactInDatabase) rows[contactInDatabase.id] = contactInDatabase.tags ?? [];
+  if (leadInDatabase) rows[leadInDatabase.id] = leadInDatabase.tags ?? [];
 
   const admin = {
-    rpc: async (nome: string, args: Record<string, unknown>) => {
-      if (nome === "emit_event") {
-        eventos.push(args);
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      if (name === "emit_event") {
+        events.push(args);
         return { data: null, error: null };
       }
-      const daJuncao = nome === "fn_contato_adicionar_etiquetas" || nome === "fn_lead_adicionar_etiquetas";
-      if (!daJuncao) throw new Error(`dublê: rpc desconhecida ${nome}`);
-      juncoes.push({ rpc: nome, args });
+      const ofJoin = name === "fn_contato_adicionar_etiquetas" || name === "fn_lead_adicionar_etiquetas";
+      if (!ofJoin) throw new Error(`dublê: rpc desconhecida ${name}`);
+      joins.push({ rpc: name, args });
 
-      const id = String(nome === "fn_contato_adicionar_etiquetas" ? args.p_contato : args.p_lead);
-      if (!(id in linhas)) return { data: null, error: null };
-      const antes = linhas[id]!;
-      const adicionadas = (args.p_etiquetas as string[]).filter((t) => !antes.includes(t));
-      if (adicionadas.length) linhas[id] = [...antes, ...adicionadas];
-      return { data: { tags: linhas[id]!, adicionadas }, error: null };
+      const id = String(name === "fn_contato_adicionar_etiquetas" ? args.p_contato : args.p_lead);
+      if (!(id in rows)) return { data: null, error: null };
+      const before = rows[id]!;
+      const added = (args.p_etiquetas as string[]).filter((t) => !before.includes(t));
+      if (added.length) rows[id] = [...before, ...added];
+      return { data: { tags: rows[id]!, adicionadas: added }, error: null };
     },
   };
-  return { admin, juncoes, eventos, linhas };
+  return { admin, juncoes: joins, eventos: events, linhas: rows };
 }
 
-function contexto(opcoes: {
+function contextLocal(options: {
   lead?: { id: string; contact_id?: string; tags?: string[] } | undefined;
   contact?: { id: string; tags?: string[] } | undefined;
   contatoNoBanco?: { id: string; tags?: string[] } | null;
   leadNoBanco?: { id: string; tags?: string[] } | null;
 }) {
-  const { admin, juncoes, eventos, linhas } = adminFalso(
-    opcoes.contatoNoBanco ?? null,
-    opcoes.leadNoBanco ?? null,
+  const { admin, juncoes: joins, eventos: events, linhas: rows } = adminFalse(
+    options.contatoNoBanco ?? null,
+    options.leadNoBanco ?? null,
   );
   const context: Record<string, unknown> = {};
-  if (opcoes.lead !== undefined) context.lead = opcoes.lead;
-  if (opcoes.contact !== undefined) context.contact = opcoes.contact;
+  if (options.lead !== undefined) context.lead = options.lead;
+  if (options.contact !== undefined) context.contact = options.contact;
   const ctx = {
     admin,
     organizationId: ORG,
@@ -81,93 +81,93 @@ function contexto(opcoes: {
     context,
     requestId: "rule:r0r0r0r0-0000-0000-0000-000000000001",
   } as unknown as ActionCtx;
-  return { ctx, juncoes, eventos, linhas };
+  return { ctx, juncoes: joins, eventos: events, linhas: rows };
 }
 
-const acao = () => getAction("add_tag")!;
+const action = () => getAction("add_tag")!;
 
-describe("destino 'contato' — grava no contato, preservando as etiquetas atuais dele", () => {
-  it("somando às etiquetas que o CONTATO JÁ tem no banco", async () => {
-    const { ctx, juncoes, eventos } = contexto({
-      lead: { id: LEAD, contact_id: CONTATO, tags: ["do-card"] },
-      // O contexto traz etiqueta VELHA: o que a função devolveu prova que a
-      // junção aconteceu sobre o banco, e não sobre o que o evento lembra.
-      contact: { id: CONTATO, tags: ["desatualizada"] },
-      contatoNoBanco: { id: CONTATO, tags: ["antiga"] },
+describe("destination 'contact' — writes to the contact, preserving the contact's current tags", () => {
+  it("adding to the tags that the CONTACT ALREADY has in the bank", async () => {
+    const { ctx, juncoes: joins, eventos: events } = contextLocal({
+      lead: { id: LEAD, contact_id: CONTACT, tags: ["do-card"] },
+
+
+      contact: { id: CONTACT, tags: ["desatualizada"] },
+      contatoNoBanco: { id: CONTACT, tags: ["antiga"] },
     });
 
-    const resultado = await acao().execute(ctx, { tags: ["nova"], destino: "contato" });
+    const result = await action().execute(ctx, { tags: ["nova"], destino: "contato" });
 
-    expect(resultado.status).toBe("success");
-    expect(resultado.detail).toMatchObject({ added: ["nova"] });
-    // A junção foi na tabela do CONTATO, com o filtro de organização na própria
-    // instrução — é a função que garante as duas coisas.
-    expect(juncoes).toHaveLength(1);
-    expect(juncoes[0]).toMatchObject({
+    expect(result.status).toBe("success");
+    expect(result.detail).toMatchObject({ added: ["nova"] });
+
+
+    expect(joins).toHaveLength(1);
+    expect(joins[0]).toMatchObject({
       rpc: "fn_contato_adicionar_etiquetas",
-      args: { p_org: ORG, p_contato: CONTATO, p_etiquetas: ["nova"] },
+      args: { p_org: ORG, p_contato: CONTACT, p_etiquetas: ["nova"] },
     });
-    // O card não foi tocado — é justamente o que a issue pede para deixar de fazer.
-    expect(juncoes.some((j) => j.args.p_lead !== undefined)).toBe(false);
-    expect(eventos[0]).toMatchObject({
+
+    expect(joins.some((j) => j.args.p_lead !== undefined)).toBe(false);
+    expect(events[0]).toMatchObject({
       p_event_type: "contact.tag_added",
       p_entity_kind: "contact",
-      p_entity_id: CONTATO,
+      p_entity_id: CONTACT,
       p_organization_id: ORG,
-      // `tags` é o que o RETURNING devolveu; `added_tags`, o que ESTA chamada somou.
+
       p_payload: { added_tags: ["nova"], tags: ["antiga", "nova"] },
       p_metadata: { caused_by_rule: "r0r0r0r0-0000-0000-0000-000000000001" },
     });
   });
 
-  it("repetindo a mesma etiqueta não duplica nem regrava à toa", async () => {
-    const { ctx, eventos, linhas } = contexto({
-      lead: { id: LEAD, contact_id: CONTATO, tags: ["do-card"] },
-      contatoNoBanco: { id: CONTATO, tags: ["antiga"] },
+  it("repeating the same label does not duplicate or rewrite it for nothing", async () => {
+    const { ctx, eventos: events, linhas: rows } = contextLocal({
+      lead: { id: LEAD, contact_id: CONTACT, tags: ["do-card"] },
+      contatoNoBanco: { id: CONTACT, tags: ["antiga"] },
     });
 
-    const resultado = await acao().execute(ctx, { tags: ["antiga"], destino: "contato" });
+    const result = await action().execute(ctx, { tags: ["antiga"], destino: "contato" });
 
-    expect(resultado.status).toBe("success");
-    expect(resultado.detail).toMatchObject({ added: [] });
-    expect(linhas[CONTATO]).toEqual(["antiga"]);
-    expect(eventos).toHaveLength(0);
+    expect(result.status).toBe("success");
+    expect(result.detail).toMatchObject({ added: [] });
+    expect(rows[CONTACT]).toEqual(["antiga"]);
+    expect(events).toHaveLength(0);
   });
 
-  it("sem contato resolvível a ação é IGNORADA — nunca troca de destino em silêncio", async () => {
-    const { ctx, juncoes, eventos } = contexto({
-      // Lead existe (é por isso que o destino foi pedido), mas não tem contato.
+  it("without resolvable contact the action is IGNORED — never silently changes destination", async () => {
+    const { ctx, juncoes: joins, eventos: events } = contextLocal({
+
       lead: { id: LEAD, tags: ["do-card"] },
     });
 
-    const resultado = await acao().execute(ctx, { tags: ["nova"], destino: "contato" });
+    const result = await action().execute(ctx, { tags: ["nova"], destino: "contato" });
 
-    expect(resultado.status).toBe("skipped");
-    expect(resultado.detail).toMatchObject({ reason: "no_contact" });
-    expect(eventos).toHaveLength(0);
-    // Sem contato não há o que gravar: nenhuma instrução nasce na conta.
-    expect(juncoes).toHaveLength(0);
+    expect(result.status).toBe("skipped");
+    expect(result.detail).toMatchObject({ reason: "no_contact" });
+    expect(events).toHaveLength(0);
+
+    expect(joins).toHaveLength(0);
   });
 });
 
-describe("sem destino — mantém o alvo card e preserva as etiquetas gravadas", () => {
-  it("regra antiga (só `tags`) continua marcando o CARD", async () => {
-    const { ctx, juncoes, eventos } = contexto({
-      lead: { id: LEAD, contact_id: CONTATO, tags: ["contexto-antigo"] },
+describe("no destination — keeps the target card and preserves recorded tags", () => {
+  it("old rule (only `tags`) continues to mark the CARD", async () => {
+    const { ctx, juncoes: joins, eventos: events } = contextLocal({
+      lead: { id: LEAD, contact_id: CONTACT, tags: ["contexto-antigo"] },
       leadNoBanco: { id: LEAD, tags: ["do-card"] },
-      contact: { id: CONTATO, tags: ["antiga"] },
-      contatoNoBanco: { id: CONTATO, tags: ["antiga"] },
+      contact: { id: CONTACT, tags: ["antiga"] },
+      contatoNoBanco: { id: CONTACT, tags: ["antiga"] },
     });
 
-    const resultado = await acao().execute(ctx, { tags: ["nova"] });
+    const result = await action().execute(ctx, { tags: ["nova"] });
 
-    expect(resultado.status).toBe("success");
-    expect(juncoes).toHaveLength(1);
-    expect(juncoes[0]).toMatchObject({
+    expect(result.status).toBe("success");
+    expect(joins).toHaveLength(1);
+    expect(joins[0]).toMatchObject({
       rpc: "fn_lead_adicionar_etiquetas",
       args: { p_org: ORG, p_lead: LEAD, p_etiquetas: ["nova"] },
     });
-    expect(eventos[0]).toMatchObject({
+    expect(events[0]).toMatchObject({
       p_event_type: "lead.tag_added",
       p_entity_kind: "crm_lead",
       p_entity_id: LEAD,
@@ -175,45 +175,45 @@ describe("sem destino — mantém o alvo card e preserva as etiquetas gravadas",
     });
   });
 
-  it("`destino: \"card\"` explícito é o mesmo caminho do default", async () => {
-    const { ctx, juncoes, eventos } = contexto({
-      lead: { id: LEAD, contact_id: CONTATO, tags: ["contexto-antigo"] },
+  it("Explicit `destino: \"card\"` is the same path as the default", async () => {
+    const { ctx, juncoes: joins, eventos: events } = contextLocal({
+      lead: { id: LEAD, contact_id: CONTACT, tags: ["contexto-antigo"] },
       leadNoBanco: { id: LEAD, tags: ["do-card"] },
-      contatoNoBanco: { id: CONTATO, tags: ["antiga"] },
+      contatoNoBanco: { id: CONTACT, tags: ["antiga"] },
     });
 
-    const resultado = await acao().execute(ctx, { tags: ["nova"], destino: "card" });
+    const result = await action().execute(ctx, { tags: ["nova"], destino: "card" });
 
-    expect(resultado.status).toBe("success");
-    expect(juncoes[0]!.rpc).toBe("fn_lead_adicionar_etiquetas");
-    expect(eventos[0]).toMatchObject({ p_event_type: "lead.tag_added" });
+    expect(result.status).toBe("success");
+    expect(joins[0]!.rpc).toBe("fn_lead_adicionar_etiquetas");
+    expect(events[0]).toMatchObject({ p_event_type: "lead.tag_added" });
   });
 
-  it("sem lead e sem contato continua sendo `no_target` (nada mudou por lá)", async () => {
-    const { ctx, juncoes } = contexto({});
+  it("no lead and no contact continues to be `no_target` (nothing has changed there)", async () => {
+    const { ctx, juncoes: joins } = contextLocal({});
 
-    const resultado = await acao().execute(ctx, { tags: ["nova"] });
+    const result = await action().execute(ctx, { tags: ["nova"] });
 
-    expect(resultado.status).toBe("skipped");
-    expect(resultado.detail).toMatchObject({ reason: "no_target" });
-    expect(juncoes).toHaveLength(0);
+    expect(result.status).toBe("skipped");
+    expect(result.detail).toMatchObject({ reason: "no_target" });
+    expect(joins).toHaveLength(0);
   });
 });
 
-describe("o schema da regra guarda o destino", () => {
-  it("`destino: \"contato\"` sobrevive ao parse do save", () => {
-    const puro = actionSchema.parse({ type: "add_tag", config: { tags: ["x"], destino: "contato" } });
-    // Sem tipar `puro.config.destino`: o TIPO do add_tag é o de antes, e é o
-    // parse (e não o compilador) que decide o que a rota grava.
-    expect((puro.config as Record<string, unknown>).destino).toBe("contato");
+describe("the rule schema stores the destination", () => {
+  it("`destino: \"contato\"` survives save parse", () => {
+    const pure = actionSchema.parse({ type: "add_tag", config: { tags: ["x"], destino: "contato" } });
+
+
+    expect((pure.config as Record<string, unknown>).destino).toBe("contato");
   });
 
-  it("regra sem destino continua válida e continua SEM a chave nova", () => {
-    const velho = actionSchema.parse({ type: "add_tag", config: { tags: ["x"] } });
-    expect((velho.config as Record<string, unknown>).destino).toBeUndefined();
+  it("rule without destination remains valid and continues WITHOUT the new key", () => {
+    const old = actionSchema.parse({ type: "add_tag", config: { tags: ["x"] } });
+    expect((old.config as Record<string, unknown>).destino).toBeUndefined();
   });
 
-  it("destino fora do enum é RECUSADO — não vira card em silêncio", () => {
+  it("destination outside the enum is REFUSED — does not become a card silently", () => {
     expect(() =>
       actionSchema.parse({ type: "add_tag", config: { tags: ["x"], destino: "coluna" } }),
     ).toThrow();

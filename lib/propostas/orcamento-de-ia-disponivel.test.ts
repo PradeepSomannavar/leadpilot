@@ -2,22 +2,22 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { orcamentoDeIaDisponivel } from "./orcamento-de-ia-disponivel";
 
-interface MundoOpts {
-  /** Linha de ai_budgets. `undefined` = sem linha (maybeSingle null). `"erro"` = a query lança. */
+interface WorldOpts {
+
   orcamento?: Record<string, unknown> | "erro" | undefined;
-  /** Gasto devolvido pelo rpc (pode ser number ou string numérica, como o PostgREST devolve numeric). */
+
   gasto?: number | string;
-  /** "erro" = o rpc lança. */
+
   gastoErro?: boolean;
-  /** Já houve budget_warning neste mês. */
+
   avisadoNesteMes?: boolean;
 }
 
-function montarDb(opts: MundoOpts = {}) {
+function buildDb(opts: WorldOpts = {}) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db: any = {
-    from: vi.fn((tabela: string) => {
-      if (tabela === "ai_budgets") {
+    from: vi.fn((table: string) => {
+      if (table === "ai_budgets") {
         return {
           select: () => ({
             eq: () => ({
@@ -30,7 +30,7 @@ function montarDb(opts: MundoOpts = {}) {
           }),
         };
       }
-      if (tabela === "agent_inbox_items") {
+      if (table === "agent_inbox_items") {
         return {
           select: () => ({
             eq: () => ({
@@ -43,7 +43,7 @@ function montarDb(opts: MundoOpts = {}) {
           }),
         };
       }
-      throw new Error(`tabela não mockada: ${tabela}`);
+      throw new Error(`tabela não mockada: ${table}`);
     }),
     rpc: vi.fn(async (fn: string, _args: unknown) => {
       expect(fn).toBe("fn_gasto_de_ia_do_mes");
@@ -54,7 +54,7 @@ function montarDb(opts: MundoOpts = {}) {
   return db;
 }
 
-const ORCAMENTO_HARD = {
+const BUDGET_HARD = {
   monthly_limit_cents: 10000,
   enforcement_mode: "bloquear",
   enforcement_effective_at: "2026-01-01T00:00:00Z",
@@ -64,50 +64,50 @@ const ORCAMENTO_HARD = {
 describe("orcamentoDeIaDisponivel", () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it("modo 'off' ou sem linha em ai_budgets: sempre disponível", async () => {
-    expect(await orcamentoDeIaDisponivel(montarDb(), "org-1")).toEqual({ disponivel: true, motivo: null });
-    const dbOff = montarDb({ orcamento: { ...ORCAMENTO_HARD, enforcement_mode: "off" }, gasto: 999999 });
+  it("modo 'off' or without row in ai_budgets: sempre disponível", async () => {
+    expect(await orcamentoDeIaDisponivel(buildDb(), "org-1")).toEqual({ disponivel: true, motivo: null });
+    const dbOff = buildDb({ orcamento: { ...BUDGET_HARD, enforcement_mode: "off" }, gasto: 999999 });
     expect(await orcamentoDeIaDisponivel(dbOff, "org-1")).toEqual({ disponivel: true, motivo: null });
   });
 
-  it("gasto abaixo do teto: disponível", async () => {
-    const db = montarDb({ orcamento: ORCAMENTO_HARD, gasto: 5000, avisadoNesteMes: true });
+  it("gasto abaixo of the teto: disponível", async () => {
+    const db = buildDb({ orcamento: BUDGET_HARD, gasto: 5000, avisadoNesteMes: true });
     expect(await orcamentoDeIaDisponivel(db, "org-1")).toEqual({ disponivel: true, motivo: null });
   });
 
-  it("gasto ACIMA do teto com enforcement 'bloquear' e aviso já dado no mês: indisponível, com motivo legível para leigo", async () => {
-    const db = montarDb({ orcamento: ORCAMENTO_HARD, gasto: 15000, avisadoNesteMes: true });
+  it("gasto ACIMA of the teto with enforcement 'bloquear' and aviso já dado in the mês: indisponível, with reason legível for leigo", async () => {
+    const db = buildDb({ orcamento: BUDGET_HARD, gasto: 15000, avisadoNesteMes: true });
     const r = await orcamentoDeIaDisponivel(db, "org-1");
     expect(r.disponivel).toBe(false);
     expect(r.motivo).toContain("monthly AI budget");
   });
 
-  it("acima do teto mas SEM aviso no mês: disponível (ninguém é bloqueado sem ter sido avisado)", async () => {
-    const db = montarDb({ orcamento: ORCAMENTO_HARD, gasto: 15000, avisadoNesteMes: false });
+  it("acima of the teto mas without aviso in the mês: disponível (ninguém é bloqueado without ter sido avisado)", async () => {
+    const db = buildDb({ orcamento: BUDGET_HARD, gasto: 15000, avisadoNesteMes: false });
     expect(await orcamentoDeIaDisponivel(db, "org-1")).toEqual({ disponivel: true, motivo: null });
   });
 
-  it("erro ao consultar (banco fora, RLS, rpc negado): degrada para DISPONÍVEL, nunca lança (falha aberta)", async () => {
-    expect(await orcamentoDeIaDisponivel(montarDb({ orcamento: "erro" }), "org-1")).toEqual({
+  it("error to the consultar (database fora, RLS, rpc negado): degrada for DISPONÍVEL, NEVER lançthe (failure aberta)", async () => {
+    expect(await orcamentoDeIaDisponivel(buildDb({ orcamento: "erro" }), "org-1")).toEqual({
       disponivel: true, motivo: null,
     });
-    expect(await orcamentoDeIaDisponivel(montarDb({ orcamento: ORCAMENTO_HARD, gastoErro: true }), "org-1")).toEqual({
+    expect(await orcamentoDeIaDisponivel(buildDb({ orcamento: BUDGET_HARD, gastoErro: true }), "org-1")).toEqual({
       disponivel: true, motivo: null,
     });
-    await expect(orcamentoDeIaDisponivel(montarDb({ orcamento: "erro" }), "org-1")).resolves.toEqual({
+    await expect(orcamentoDeIaDisponivel(buildDb({ orcamento: "erro" }), "org-1")).resolves.toEqual({
       disponivel: true, motivo: null,
     });
   });
 
-  it("o purpose passado chega a decidirOrcamento: purpose isento não bloqueia mesmo acima do teto", async () => {
-    const db = montarDb({ orcamento: ORCAMENTO_HARD, gasto: 15000, avisadoNesteMes: true });
+  it("the purpose passado chega the decidirOrcamento: purpose isento nãthe bloqueia same acima of the teto", async () => {
+    const db = buildDb({ orcamento: BUDGET_HARD, gasto: 15000, avisadoNesteMes: true });
     expect(await orcamentoDeIaDisponivel(db, "org-1", "on", "connection_test")).toEqual({
       disponivel: true, motivo: null,
     });
   });
 
-  it("sem o 4º argumento, o purpose cai no default proposal_assistant (bloqueia acima do teto)", async () => {
-    const db = montarDb({ orcamento: ORCAMENTO_HARD, gasto: 15000, avisadoNesteMes: true });
+  it("without the 4º argumento, the purpose cai in the default proposal_assistant (bloqueia acima of the teto)", async () => {
+    const db = buildDb({ orcamento: BUDGET_HARD, gasto: 15000, avisadoNesteMes: true });
     const r = await orcamentoDeIaDisponivel(db, "org-1");
     expect(r.disponivel).toBe(false);
   });

@@ -30,7 +30,7 @@ async function customize(page: Page, email: string, only?: string) {
   await dialog.getByRole("button", { name: "Save interface" }).click();
   await expect(dialog).toHaveCount(0);
 }
-test("interface por membro atualiza ao vivo, preserva formulário e convite aplica seleção", async ({
+test("interface per member updates live, preserves form and invitation applies selection", async ({
   page,
   browser,
 }) => {
@@ -49,16 +49,16 @@ test("interface por membro atualiza ao vivo, preserva formulário e convite apli
   guestContext.on("page", esperarARevelacaoNasCargas);
   try {
     for (const email of emails) {
-      const { data, error } = await db.auth.admin.createUser({
+      const { data: date, error } = await db.auth.admin.createUser({
         email,
         password,
         email_confirm: true,
       });
-      if (error || !data.user) throw error;
-      users.push(data.user.id);
+      if (error || !date.user) throw error;
+      users.push(date.user.id);
     }
     for (const label of ["A", "B"]) {
-      const { data, error } = await db
+      const { data: date, error } = await db
         .from("organizations")
         .insert({
           slug: `interface-${label.toLowerCase()}-${suffix}`,
@@ -69,7 +69,7 @@ test("interface por membro atualiza ao vivo, preserva formulário e convite apli
         .select("id")
         .single();
       if (error) throw error;
-      orgs.push(data.id);
+      orgs.push(date.id);
     }
     const membership = await db
       .from("user_organizations")
@@ -101,7 +101,6 @@ test("interface por membro atualiza ao vivo, preserva formulário e convite apli
     await expect(nav(member).getByRole("link", { name: "Radar", exact: true })).toBeVisible();
     const framesBefore = realtime.length;
     await customize(page, emails[1]!);
-    // Evento real precisa chegar; polling não pode aprovar a observação em tempo real.
     await expect.poll(() => realtime.length, { timeout: 15_000 }).toBeGreaterThan(framesBefore);
     await expect(nav(member).getByRole("link", { name: "Radar", exact: true })).toHaveCount(0);
     await expect(nav(other).getByRole("link", { name: "Radar", exact: true })).toBeVisible();
@@ -116,7 +115,6 @@ test("interface por membro atualiza ao vivo, preserva formulário e convite apli
         })
       ).status(),
     ).toBe(403);
-    // Área oculta autorizada continua disponível diretamente.
     await member.goto("/app/radar");
     await expect(member.getByRole("heading", { name: /Radar/ }).first()).toBeVisible();
     await member.goto("/app/settings/profile");
@@ -142,7 +140,6 @@ test("interface por membro atualiza ao vivo, preserva formulário e convite apli
       ),
     ).toBe(true);
     await member.screenshot({ path: `${evidence}/interface-mobile.png` });
-    // Convite pela tela, sem serviço de e-mail e com configuração anterior ao aceite.
     await page.goto("/app/team/invite");
     await page.getByLabel("Emails").fill(emails[3]!);
     await page.getByLabel("Interface profile").selectOption("simplificada");
@@ -178,7 +175,6 @@ test("interface por membro atualiza ao vivo, preserva formulário e convite apli
     await guest.goto(link);
     await guest.getByRole("button", { name: /aceitar/i }).click();
     await guest.waitForURL("**/app/products");
-    // A coluna também descreve a seleção para quem só pode consultar a equipe.
     await customize(page, emails[2]!, "Products");
     await page.getByRole("combobox", { name: `Papel de ${emails[2]}` }).click();
     await page.getByRole("option", { name: "Manager", exact: true }).click();

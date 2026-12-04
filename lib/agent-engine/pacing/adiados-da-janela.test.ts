@@ -10,19 +10,19 @@ import {
 } from './adiados-da-janela';
 
 const ORG = '11111111-1111-4111-8111-111111111111';
-const SESSAO = '22222222-2222-4222-8222-222222222222';
-/** Terça, 22h11 em São Paulo — fora da janela 7h–22h, dentro de 0h–24h. */
-const AS_22H11 = new Date('2026-07-28T01:11:00Z');
+const SESSION = '22222222-2222-4222-8222-222222222222';
 
-/** Linha de `channel_knobs` como `loadChannelKnobs` a lê (left join + fuso da org). */
-function knobsRow(respostaStartHour: number | null, respostaEndHour: number | null) {
+const AT_22H11 = new Date('2026-07-28T01:11:00Z');
+
+
+function knobsRow(replyStartHour: number | null, replyEndHour: number | null) {
   return {
     throttle_ms: null,
     jitter_max_ms: null,
     window_start_hour: null,
     window_end_hour: null,
-    resposta_start_hour: respostaStartHour,
-    resposta_end_hour: respostaEndHour,
+    resposta_start_hour: replyStartHour,
+    resposta_end_hour: replyEndHour,
     atraso_notar_ms: null,
     ms_por_caractere: null,
     atraso_minimo_ms: null,
@@ -36,11 +36,11 @@ function knobsRow(respostaStartHour: number | null, respostaEndHour: number | nu
   };
 }
 
-/** Pool falso no padrão do repo: responde por leitura do SQL e guarda as chamadas. */
-function poolFalso(opts: { row?: unknown; leituraFalha?: boolean } = {}) {
-  const chamadas: string[] = [];
+
+function fakePool(opts: { row?: unknown; leituraFalha?: boolean } = {}) {
+  const calls: string[] = [];
   const query = vi.fn().mockImplementation((sql: string) => {
-    chamadas.push(sql);
+    calls.push(sql);
     if (sql.includes('k.resposta_start_hour')) {
       if (opts.leituraFalha) throw new Error('banco indisponível');
       return { rows: opts.row === undefined ? [] : [opts.row], rowCount: 1 };
@@ -48,80 +48,80 @@ function poolFalso(opts: { row?: unknown; leituraFalha?: boolean } = {}) {
     if (sql.includes('update job_queue')) return { rows: [{ id: 'job-1' }], rowCount: 1 };
     return { rows: [], rowCount: 0 };
   });
-  return { pool: { query } as unknown as pg.Pool, chamadas };
+  return { pool: { query } as unknown as pg.Pool, chamadas: calls };
 }
 
-// ── O rastro ───────────────────────────────────────────────────────────────
 
-it('adiadoPorJanela grava a chave com tipo, abertura e janela — é o payloadPatch do rescheduleJob', () => {
-  const rastro = adiadoPorJanela({
+
+it("adiadoPorJanela records type, opening and window in the rescheduleJob payloadPatch key", () => {
+  const trace = adiadoPorJanela({
     tipo: 'resposta',
     abertura: '2026-07-29T10:00:00.000Z',
     janela: '7h-22h',
   });
-  expect(rastro).toEqual({
+  expect(trace).toEqual({
     adiado_por_janela: { tipo: 'resposta', abertura: '2026-07-29T10:00:00.000Z', janela: '7h-22h' },
   });
 });
 
-it('adiadoPelaJanelaDeResposta só aceita o rastro da JANELA DE RESPOSTA', () => {
+it("adiadoPelaJanelaDeResposta only accepts the REPLY WINDOW trace", () => {
   expect(adiadoPelaJanelaDeResposta({ adiado_por_janela: { tipo: 'resposta' } })).toBe(true);
-  // Retomada adiada pela janela de DISPARO: não é assunto deste fix.
+
   expect(adiadoPelaJanelaDeResposta({ adiado_por_janela: { tipo: 'disparo' } })).toBe(false);
-  // Job de debounce, cap, saldo, sessão: sem rastro, comportamento de sempre.
+
   expect(adiadoPelaJanelaDeResposta({ conversation_id: 'c1' })).toBe(false);
   expect(adiadoPelaJanelaDeResposta(undefined)).toBe(false);
   expect(adiadoPelaJanelaDeResposta(null)).toBe(false);
   expect(adiadoPelaJanelaDeResposta('held_run_after')).toBe(false);
 });
 
-// ── A leitura da janela (a mesma régua do motor, fuso do tenant) ───────────
 
-it('janelaDeRespostaAberta: 0h–24h está aberta às 22h11, 7h–22h não está', async () => {
-  const aberta = poolFalso({ row: knobsRow(0, 24) });
+
+it("janelaDeRespostaAberta: 0h–24h is open at 22h11, 7h–22h is not", async () => {
+  const open = fakePool({ row: knobsRow(0, 24) });
   expect(
-    await janelaDeRespostaAberta(aberta.pool, {
+    await janelaDeRespostaAberta(open.pool, {
       organizationId: ORG,
-      channelSessionId: SESSAO,
-      agora: AS_22H11,
+      channelSessionId: SESSION,
+      agora: AT_22H11,
     }),
   ).toBe(true);
 
-  const fechada = poolFalso({ row: knobsRow(7, 22) });
+  const closed = fakePool({ row: knobsRow(7, 22) });
   expect(
-    await janelaDeRespostaAberta(fechada.pool, {
+    await janelaDeRespostaAberta(closed.pool, {
       organizationId: ORG,
-      channelSessionId: SESSAO,
-      agora: AS_22H11,
+      channelSessionId: SESSION,
+      agora: AT_22H11,
     }),
   ).toBe(false);
 });
 
-it('janelaDeRespostaAberta: leitura que falha devolve false — quem não sabe não decide que abriu', async () => {
-  const pool = poolFalso({ leituraFalha: true });
+it("janelaDeRespostaAberta: a failed read returns false; uncertainty cannot decide the window opened", async () => {
+  const pool = fakePool({ leituraFalha: true });
   expect(
     await janelaDeRespostaAberta(pool.pool, {
       organizationId: ORG,
-      channelSessionId: SESSAO,
-      agora: AS_22H11,
+      channelSessionId: SESSION,
+      agora: AT_22H11,
       log: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } as never,
     }),
   ).toBe(false);
 });
 
-// ── O acordar do PUT /api/v1/ai/pacing (cenário C) ────────────────────────
 
-it('cenário C: janela aberta para 0h–24h — o PUT acorda os turnos adiados da conexão', async () => {
-  const { pool, chamadas } = poolFalso({ row: knobsRow(0, 24) });
 
-  const soltos = await soltarAdiadosDaSessao(pool, {
+it("scenario C: window open for 0h–24h — PUT wakes deferred connection turns", async () => {
+  const { pool, chamadas: calls } = fakePool({ row: knobsRow(0, 24) });
+
+  const loose = await soltarAdiadosDaSessao(pool, {
     organizationId: ORG,
-    channelSessionId: SESSAO,
-    agora: AS_22H11,
+    channelSessionId: SESSION,
+    agora: AT_22H11,
   });
 
-  expect(soltos).toBe(1);
-  const update = chamadas.find((s) => s.includes('update job_queue'));
+  expect(loose).toBe(1);
+  const update = calls.find((s) => s.includes('update job_queue'));
   expect(update, 'a reavaliação tem de existir — sem ela o job dorme até o horário velho').toBeTruthy();
   expect(update).toContain('run_after = now()');
   expect(update).toContain("status = 'pending'");
@@ -129,51 +129,51 @@ it('cenário C: janela aberta para 0h–24h — o PUT acorda os turnos adiados d
   expect(update).toContain('held_run_after');
   expect(update).toContain('adiado_por_janela');
   expect(update).toContain("payload ->> 'channel_session_id'");
-  // Idempotência: a reavaliação REAGE a uma linha, nunca cria um turno novo —
-  // é o insert que faria o mesmo turno disparar duas vezes.
+
+
   expect(update).not.toContain('insert');
-  // A leitura dos knobs vem ANTES de qualquer escrita.
-  expect(chamadas.findIndex((s) => s.includes('k.resposta_start_hour'))).toBeLessThan(chamadas.indexOf(update as string));
+
+  expect(calls.findIndex((s) => s.includes('k.resposta_start_hour'))).toBeLessThan(calls.indexOf(update as string));
 });
 
-it('cenário B: com a janela 7h–22h fechada às 22h11 o PUT não mexe em ninguém', async () => {
-  const { pool, chamadas } = poolFalso({ row: knobsRow(7, 22) });
+it("scenario B: with the 7h–22h window closed at 22h11, PUT touches nobody", async () => {
+  const { pool, chamadas: calls } = fakePool({ row: knobsRow(7, 22) });
 
-  const soltos = await soltarAdiadosDaSessao(pool, {
+  const loose = await soltarAdiadosDaSessao(pool, {
     organizationId: ORG,
-    channelSessionId: SESSAO,
-    agora: AS_22H11,
+    channelSessionId: SESSION,
+    agora: AT_22H11,
   });
 
-  expect(soltos).toBe(0);
-  expect(chamadas.some((s) => s.includes('update job_queue')), 'janela fechada = adiamento de hoje continua').toBe(
+  expect(loose).toBe(0);
+  expect(calls.some((s) => s.includes('update job_queue')), 'janela fechada = adiamento de hoje continua').toBe(
     false,
   );
 });
 
-it('a reavaliação falha FECHADA: sem leitura de knobs não há update (o PUT não pode quebrar por isto)', async () => {
-  const { pool, chamadas } = poolFalso({ leituraFalha: true });
+it("reevaluation fails CLOSED: without knobs there is no update (PUT must not break)", async () => {
+  const { pool, chamadas: calls } = fakePool({ leituraFalha: true });
 
-  const soltos = await soltarAdiadosDaSessao(pool, {
+  const loose = await soltarAdiadosDaSessao(pool, {
     organizationId: ORG,
-    channelSessionId: SESSAO,
-    agora: AS_22H11,
+    channelSessionId: SESSION,
+    agora: AT_22H11,
     log: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } as never,
   });
 
-  expect(soltos).toBe(0);
-  expect(chamadas.some((s) => s.includes('update job_queue'))).toBe(false);
+  expect(loose).toBe(0);
+  expect(calls.some((s) => s.includes('update job_queue'))).toBe(false);
 });
 
-// ── O acordar pelo drain ───────────────────────────────────────────────────
 
-it('soltarAdiadoPelaJanela mexe só em pendente FUTURO com o rastro — o MESMO turno nunca arma duas vezes', async () => {
-  const { pool, chamadas } = poolFalso();
 
-  const acordado = await soltarAdiadoPelaJanela(pool, 'job-1');
+it("soltarAdiadoPelaJanela touches only FUTURE pending jobs with the trace: the SAME turn never arms twice", async () => {
+  const { pool, chamadas: calls } = fakePool();
 
-  expect(acordado).toBe(true);
-  const update = chamadas.find((s) => s.includes('update job_queue'));
+  const awakened = await soltarAdiadoPelaJanela(pool, 'job-1');
+
+  expect(awakened).toBe(true);
+  const update = calls.find((s) => s.includes('update job_queue'));
   expect(update).toContain('where id = $1');
   expect(update, 'um job que já rodou (running) não pode voltar para a frente').toContain("status = 'pending'");
   expect(update, 'já acordado = sem efeito: a segunda chamada não acha nada').toContain('run_after > now()');
@@ -182,15 +182,15 @@ it('soltarAdiadoPelaJanela mexe só em pendente FUTURO com o rastro — o MESMO 
   expect(update, 'acordar é reagendar, nunca enfileirar de novo').not.toContain('insert');
 });
 
-it('sem linhas pendentes o acordar devolve false — nada aconteceu duas vezes', async () => {
-  const chamadas: string[] = [];
+it("without pending rows, waking returns false: nothing happened twice", async () => {
+  const calls: string[] = [];
   const pool = {
     query: vi.fn().mockImplementation((sql: string) => {
-      chamadas.push(sql);
+      calls.push(sql);
       return { rows: [], rowCount: 0 };
     }),
   } as unknown as pg.Pool;
 
   expect(await soltarAdiadoPelaJanela(pool, 'job-1')).toBe(false);
-  expect(chamadas).toHaveLength(1);
+  expect(calls).toHaveLength(1);
 });

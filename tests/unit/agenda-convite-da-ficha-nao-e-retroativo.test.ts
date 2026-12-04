@@ -12,7 +12,7 @@ import {
 } from "@/lib/agenda/google/sync-model";
 import type { AgendamentoParaGoogle } from "@/lib/agenda/google/evento";
 
-const antigo: AgendamentoParaGoogle & { guest_email: string | null } = {
+const old: AgendamentoParaGoogle & { guest_email: string | null } = {
   id: "a",
   organization_id: "o",
   title: "Consultation",
@@ -23,56 +23,56 @@ const antigo: AgendamentoParaGoogle & { guest_email: string | null } = {
   location_kind: "in_person",
   guest_email: null,
 };
-/** Já publicado ANTES da atualização: no Google, sem o e-mail da ficha. */
-const evento = {
+
+const event = {
   id: "remote",
   summary: "Consultation",
-  start: { dateTime: antigo.starts_at, timeZone: antigo.time_zone },
-  end: { dateTime: antigo.ends_at },
+  start: { dateTime: old.starts_at, timeZone: old.time_zone },
+  end: { dateTime: old.ends_at },
 };
-const local = localProjection(antigo);
-const remoto = remoteProjection(evento, local, null);
+const local = localProjection(old);
+const remoto = remoteProjection(event, local, null);
 const base = checkpoint(null, local, remoto, ["title", "description", "location", "guest"], true);
 
-const FICHA_SEM_CONVITE = { temEmail: true, eventoJaTemOEmail: false, cancelado: false };
+const RECORD_WITHOUT_INVITATION = { temEmail: true, eventoJaTemOEmail: false, cancelado: false };
 
-describe("convite da ficha só acompanha alteração (doc 36 = b)", () => {
-  it("compromisso antigo que ninguém tocou: continua convergido, sem grupo guest", () => {
-    const decisao = comConviteDaFicha(compare(base, local, remoto), FICHA_SEM_CONVITE);
+describe("form invitation only comes with changes (doc 36 = b)", () => {
+  it("old commitment that no one touched: remains converged, without guest group", () => {
+    const decisao = comConviteDaFicha(compare(base, local, remoto), RECORD_WITHOUT_INVITATION);
     expect(decisao.kind).toBe("converged");
     expect(decisao.groups).not.toContain("guest");
   });
 
-  it("compromisso alterado depois da atualização: o convite vai junto da alteração", () => {
-    const remarcado = { ...antigo, starts_at: "2026-10-10T14:00:00Z", ends_at: "2026-10-10T15:00:00Z" };
+  it("appointment changed after update: the invitation goes with the change", () => {
+    const remarcado = { ...old, starts_at: "2026-10-10T14:00:00Z", ends_at: "2026-10-10T15:00:00Z" };
     const l = localProjection(remarcado);
-    const decisao = comConviteDaFicha(compare(base, l, remoteProjection(evento, l, base)), FICHA_SEM_CONVITE);
+    const decisao = comConviteDaFicha(compare(base, l, remoteProjection(event, l, base)), RECORD_WITHOUT_INVITATION);
     expect(decisao.kind).toBe("publish");
     expect(decisao.groups).toContain("guest");
   });
 
-  it("alterado, mas o evento já tem o e-mail: nada a acrescentar", () => {
-    const remarcado = { ...antigo, starts_at: "2026-10-10T14:00:00Z", ends_at: "2026-10-10T15:00:00Z" };
+  it("changed, but the event already has the email: nothing to add", () => {
+    const remarcado = { ...old, starts_at: "2026-10-10T14:00:00Z", ends_at: "2026-10-10T15:00:00Z" };
     const l = localProjection(remarcado);
-    const decisao = comConviteDaFicha(compare(base, l, remoteProjection(evento, l, base)), {
-      ...FICHA_SEM_CONVITE,
+    const decisao = comConviteDaFicha(compare(base, l, remoteProjection(event, l, base)), {
+      ...RECORD_WITHOUT_INVITATION,
       eventoJaTemOEmail: true,
     });
     expect(decisao.groups).not.toContain("guest");
   });
 
-  it("cancelado ou ficha sem e-mail: nunca convida", () => {
+  it("canceled or form without email: never invites", () => {
     const publish = { kind: "publish" as const, shared: true, groups: [] };
-    expect(comConviteDaFicha(publish, { ...FICHA_SEM_CONVITE, cancelado: true }).groups).toEqual([]);
-    expect(comConviteDaFicha(publish, { ...FICHA_SEM_CONVITE, temEmail: false }).groups).toEqual([]);
+    expect(comConviteDaFicha(publish, { ...RECORD_WITHOUT_INVITATION, cancelado: true }).groups).toEqual([]);
+    expect(comConviteDaFicha(publish, { ...RECORD_WITHOUT_INVITATION, temEmail: false }).groups).toEqual([]);
   });
 
-  it("o executor decide pela regra — não por uma condição própria", () => {
-    const fonte = fs.readFileSync(
+  it("the executor decides by the rule — not by a specific condition", () => {
+    const source = fs.readFileSync(
       path.join(__dirname, "..", "..", "lib", "agenda", "google", "sync-executor.ts"),
       "utf8",
     );
-    expect(fonte).toMatch(/const decision = comConviteDaFicha\(compare\(base, local, remote\)/);
-    expect(fonte).not.toMatch(/decision\.kind === "converged" \|\| decision\.kind === "publish"/);
+    expect(source).toMatch(/const decision = comConviteDaFicha\(compare\(base, local, remote\)/);
+    expect(source).not.toMatch(/decision\.kind === "converged" \|\| decision\.kind === "publish"/);
   });
 });

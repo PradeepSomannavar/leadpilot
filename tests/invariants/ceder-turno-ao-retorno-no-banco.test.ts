@@ -20,9 +20,9 @@ afterAll(async () => {
   await pool.end();
 });
 
-// Grafo só de texto: o ramo do `nasceu_depois` vem antes do gate de agente, mas
-// o ponteiro tem de ser um que o produtor de verdade armaria.
-const GRAFO = {
+
+
+const GRAPH = {
   nodes: [
     { id: "t1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
     { id: "e1", type: "end", label: "End", position: { x: 0, y: 0 }, config: { outcome: "converted" } },
@@ -30,10 +30,10 @@ const GRAFO = {
   edges: [{ id: "t1-e1", source: "t1", target: "e1", priority: 0, condition: { type: "always" } }],
 };
 
-const RETORNO = { kind: "inbound_after_silence", params: { threshold_minutes: 60 } };
+const RETURN = { kind: "inbound_after_silence", params: { threshold_minutes: 60 } };
 const MANUAL = { kind: "manual" };
 
-interface Cenario {
+interface Scenario {
   org: string;
   contactId: string;
   conversationId: string;
@@ -51,17 +51,17 @@ async function seedPointer(org: string, versionId: string, triggerConfig: unknow
   return rows[0]!.id;
 }
 
-/** Ponteiro de retorno armado + contato + conversa sem humano + inbound há 10 min. */
-async function seedCenario(): Promise<Cenario> {
+
+async function seedScenario(): Promise<Scenario> {
   const org = randomUUID();
-  const nome = `ceder-turno-${org.slice(0, 8)}`;
-  // `slug` é citext e os nomes são text: um único `$2` para os três dá
-  // "inconsistent types deduced for parameter" — um parâmetro por coluna.
+  const name = `ceder-turno-${org.slice(0, 8)}`;
+
+
   await pool.query(`insert into organizations (id, slug, legal_name, display_name) values ($1, $2, $3, $4)`, [
     org,
-    nome,
-    nome,
-    nome,
+    name,
+    name,
+    name,
   ]);
   const { rows: ct } = await pool.query<{ id: string }>(
     `insert into contacts (organization_id, display_name) values ($1, 'Cliente que voltou') returning id`,
@@ -90,15 +90,15 @@ async function seedCenario(): Promise<Cenario> {
   );
   const { rows: vs } = await pool.query<{ id: string }>(
     `insert into followup_flow_versions (organization_id, graph) values ($1, $2) returning id`,
-    [org, JSON.stringify(GRAFO)],
+    [org, JSON.stringify(GRAPH)],
   );
   const versionId = vs[0]!.id;
-  const pointerRetorno = await seedPointer(org, versionId, RETORNO);
-  return { org, contactId, conversationId, messageId, pointerRetorno, versionId };
+  const pointerReturn = await seedPointer(org, versionId, RETURN);
+  return { org, contactId, conversationId, messageId, pointerRetorno: pointerReturn, versionId };
 }
 
-/** `minutosAtras` controla `started_at`; a mensagem foi há 10 minutos. */
-async function seedInscricao(c: Cenario, pointerId: string, minutosAtras: number): Promise<string> {
+
+async function seedRegistration(c: Scenario, pointerId: string, minutesAgo: number): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into followup_enrollments
        (organization_id, pointer_id, version_id, contact_id, conversation_id, current_node_id, status,
@@ -106,12 +106,12 @@ async function seedInscricao(c: Cenario, pointerId: string, minutosAtras: number
      values ($1, $2, $3, $4, $5, 't1', 'active', now(),
              now() - make_interval(mins => $6::int))
      returning id`,
-    [c.org, pointerId, c.versionId, c.contactId, c.conversationId, minutosAtras],
+    [c.org, pointerId, c.versionId, c.contactId, c.conversationId, minutesAgo],
   );
   return rows[0]!.id;
 }
 
-function ceder(c: Cenario): Promise<boolean> {
+function ceder(c: Scenario): Promise<boolean> {
   return deveCederTurnoAoRetorno(pool, {
     organizationId: c.org,
     contactId: c.contactId,
@@ -120,29 +120,29 @@ function ceder(c: Cenario): Promise<boolean> {
   });
 }
 
-describe("deveCederTurnoAoRetorno — o SQL dos vivos contra Postgres real", () => {
-  it("inscrição de retorno nascida DEPOIS da mensagem, ainda sem o evento de inscrição → cede", async () => {
-    const c = await seedCenario();
-    await seedInscricao(c, c.pointerRetorno, 5);
+describe("mustCederTurnoAoRetorno — the SQL of the living against real Postgres", () => {
+  it("return subscription born AFTER the message, still without the subscription event → yields", async () => {
+    const c = await seedScenario();
+    await seedRegistration(c, c.pointerRetorno, 5);
     expect(await ceder(c)).toBe(true);
   });
 
-  it("inscrição de retorno nascida ANTES da mensagem → outro fluxo no slot, não cede", async () => {
-    const c = await seedCenario();
-    await seedInscricao(c, c.pointerRetorno, 20);
+  it("return inscription born BEFORE message → other flow in slot, does not yield", async () => {
+    const c = await seedScenario();
+    await seedRegistration(c, c.pointerRetorno, 20);
     expect(await ceder(c)).toBe(false);
   });
 
-  it("inscrição viva de ponteiro que NÃO é de retorno, nascida depois → não cede", async () => {
-    const c = await seedCenario();
+  it("living registration of a pointer that is NOT a return, born later → does not yield", async () => {
+    const c = await seedScenario();
     const manual = await seedPointer(c.org, c.versionId, MANUAL);
-    await seedInscricao(c, manual, 5);
+    await seedRegistration(c, manual, 5);
     expect(await ceder(c)).toBe(false);
   });
 
-  it("evento de inscrição com o message_id desta mensagem → cede, mesmo com a inscrição mais velha", async () => {
-    const c = await seedCenario();
-    const enrollmentId = await seedInscricao(c, c.pointerRetorno, 20);
+  it("subscription event with the message_id of this message → gives in, even with the oldest subscription", async () => {
+    const c = await seedScenario();
+    const enrollmentId = await seedRegistration(c, c.pointerRetorno, 20);
     await pool.query(
       `insert into followup_enrollment_events (organization_id, enrollment_id, node_id, event_type, payload)
        values ($1, $2, 't1', 'enrolled_by_inbound_after_silence', $3)`,

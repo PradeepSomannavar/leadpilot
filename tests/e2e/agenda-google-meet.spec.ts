@@ -21,14 +21,14 @@ const link = "https://meet.google.com/abc-defg-hij";
 test.use({ trace: "on", timezoneId: "America/Sao_Paulo", viewport: { width: 1440, height: 1000 } });
 test.describe.configure({ timeout: 180_000 });
 async function insert(table: string, value: Record<string, unknown>) {
-  const { data, error } = await db.from(table).insert(value).select("id").single();
-  if (error) throw error;
-  return data.id as string;
+  const { data: date, error: errorr } = await db.from(table).insert(value).select("id").single();
+  if (errorr) throw errorr;
+  return date.id as string;
 }
 async function rpc(name: string, args: Record<string, unknown>) {
-  const { data, error } = await db.rpc(name, args);
-  if (error) throw error;
-  return data;
+  const { data: date, error: errorr } = await db.rpc(name, args);
+  if (errorr) throw errorr;
+  return date;
 }
 async function fixture() {
   expect(["127.0.0.1", "localhost"]).toContain(new URL(credentials.dbUrl).hostname);
@@ -112,7 +112,7 @@ async function fixture() {
     window_end_hour: 24,
   });
   if (knobs.error) throw knobs.error;
-  const contact = await insert("contacts", {
+  const accountct = await insert("contacts", {
     organization_id: org,
     name: "Maria Meet",
     display_name: "Maria Meet",
@@ -121,14 +121,14 @@ async function fixture() {
   });
   const conversation = await insert("conversations", {
     organization_id: org,
-    contact_id: contact,
+    contact_id: accountct,
     channel_session_id: session,
     status: "open",
     assignee_kind: "user",
     assigned_to_user_id: user,
     bot_silenced_until: "infinity",
   });
-  return { org, user, email, session, sessionName, connection, contact, conversation };
+  return { org, user, email, session, sessionName, connection, contact: accountct, conversation };
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 async function inbound(f: Fixture, body: string) {
@@ -206,8 +206,6 @@ async function book(page: Page, f: Fixture) {
 const meet = (page: Page) => page.locator('section[aria-label="Google Meet"]');
 async function detail(page: Page, id: string) {
   await page.goto(`/app/agenda?compromisso=${id}`);
-  // O painel abre em "Carregando…" e só depois traz o título. No primeiro caso da parte, os 5 s
-  // padrão não bastaram para essa primeira leitura.
   await expect(
     page.getByRole("dialog").getByRole("heading", { name: "Consulta Meet", exact: true }),
   ).toBeVisible({ timeout: 20_000 });
@@ -304,7 +302,7 @@ async function googleReceiver() {
     remote = next;
     res.end(JSON.stringify(remote));
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolves) => server.listen(0, "127.0.0.1", resolves));
   const address = server.address();
   if (!address || typeof address === "string") throw Error("receiver");
   return {
@@ -352,7 +350,7 @@ async function pollGoogle(
 }
 async function close(server: Server) {
   server.closeAllConnections();
-  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await new Promise<void>((resolves) => server.close(() => resolves()));
 }
 async function deliveryReceiver() {
   const bodies: Record<string, unknown>[] = [];
@@ -369,16 +367,15 @@ async function deliveryReceiver() {
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ id: randomUUID() }));
   });
-  await new Promise<void>((resolve, reject) => {
+  await new Promise<void>((resolves, reject) => {
     server.once("error", reject);
-    server.listen(Number(target.port), target.hostname, resolve);
+    server.listen(Number(target.port), target.hostname, resolves);
   });
   return { server, bodies };
 }
 async function deliver(f: Fixture, id: string, pool: pg.Pool) {
   const a = await row(f, id);
   expect(a.meeting_delivery_job_id).toBeTruthy();
-  // Aquisição SQL manual só desta fixture; consumer/ledger/HTTP reais, sem provar scheduler.
   const { rows } = await pool.query(
     "update job_queue set status='running',locked_by='meet-browser',locked_at=clock_timestamp(),attempts=attempts+1 where organization_id=$1 and id=$2 and status='pending' returning *,locked_at::text claim_acquired_at",
     [f.org, a.meeting_delivery_job_id],
@@ -402,7 +399,7 @@ test.afterAll(async () => {
     if (result.error) throw result.error;
   }
 });
-test("marca Meet, copia link, autoriza em atendimento humano e entrega novamente após reabrir mesmo UUID", async ({
+test("Meet brand, copy link, authorize in human service and deliver again after reopening same UUID", async ({
   page,
 }, info) => {
   const f = await fixture(),
@@ -460,13 +457,12 @@ test("marca Meet, copia link, autoriza em atendimento humano e entrega novamente
     await detail(page, id);
     await expect(meet(page).getByRole("button", { name: "Send again" })).toBeEnabled();
     await meet(page).getByRole("button", { name: "Send again" }).click();
-    const confirmacao = page.getByRole("dialog", { name: "Confirm resend" });
+    const confirmation = page.getByRole("dialog", { name: "Confirm resend" });
     await expect(
-      confirmacao.getByText("Send this meeting's link to the client again?"),
+      confirmation.getByText("Send this meeting's link to the client again?"),
     ).toBeVisible();
-    await confirmacao.getByRole("button", { name: "Cancel" }).click();
-    await expect(confirmacao).toHaveCount(0);
-    // CONTROLE: cancelar não mexeu no estado da entrega.
+    await confirmation.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirmation).toHaveCount(0);
     expect((await row(f, id)).meeting_delivery.state).toBe("sent");
     const after = (
       await db
@@ -479,11 +475,11 @@ test("marca Meet, copia link, autoriza em atendimento humano e entrega novamente
     expect(after).toEqual(before);
     expect((await db.from("contacts").select("force_human,ai_authorized_at").eq("organization_id",f.org).eq("id",f.contact).single()).data).toEqual({force_human:true,ai_authorized_at:null});
     await capture(page, info, "sent-desktop", "Send again");
-    const noOp = await page.request.post(`/api/v1/agenda/agendamentos/${id}/google/meet/deliver`, {
+    const inOp = await page.request.post(`/api/v1/agenda/agendamentos/${id}/google/meet/deliver`, {
       data: sentRequest,
     });
-    expect(noOp.status()).toBe(200);
-    expect((await noOp.json()).data.changed).toBe(false);
+    expect(inOp.status()).toBe(200);
+    expect((await inOp.json()).data.changed).toBe(false);
     expect(channel.bodies).toHaveLength(1);
     const oldLedger = (
       await pool.query("select * from send_ledger where organization_id=$1 and job_id=$2", [
@@ -541,7 +537,6 @@ test("marca Meet, copia link, autoriza em atendimento humano e entrega novamente
     ).toEqual(oldLedger);
     expect((await pool.query("select * from job_queue where organization_id=$1 and id=$2", [f.org, firstJob])).rows).toEqual(oldJob);
     await detail(page, id);
-    // Mesma troca da primeira ocorrência: o botão destrava em vez de morrer.
     await expect(meet(page).getByRole("button", { name: "Send again" })).toBeEnabled();
     expect(google.requests.filter((r) => r.method === "POST")).toHaveLength(1);
   } finally {
@@ -551,7 +546,7 @@ test("marca Meet, copia link, autoriza em atendimento humano e entrega novamente
     await pool.end();
   }
 });
-test("falha chega à Central, navegação conserva aviso e retry humano mantém identidade do evento", async ({
+test("failure reaches the Central, navigation maintains warning and human retry maintains event identity", async ({
   page,
 }, info) => {
   const f = await fixture(),
@@ -563,7 +558,6 @@ test("falha chega à Central, navegação conserva aviso e retry humano mantém 
     google.state("failure");
     await pollGoogle(f, id, google);
     await page.goto("/app/ai/inbox");
-    // A Central resolve o destino no servidor e não liquida o aviso ao navegar.
     const destination = page.getByRole("link", { name: "Open appointment", exact: true });
     await expect(destination).toHaveAttribute("href", `/app/agenda?compromisso=${id}`);
     await destination.click();

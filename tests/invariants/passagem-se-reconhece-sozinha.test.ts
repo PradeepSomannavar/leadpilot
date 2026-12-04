@@ -3,26 +3,26 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { motivoDoErro, sql } from "./psql-transporte";
 
 const ORG = "02930003-0000-4000-8000-000000000001";
-const SESSAO = "02930003-2222-4000-8000-000000000001";
-const CONTATO = "02930003-3333-4000-8000-000000000001";
-const OUTRO_CONTATO = "02930003-3333-4000-8000-000000000002";
-const CONVERSA = "02930003-4444-4000-8000-000000000001";
-const OUTRA_CONVERSA = "02930003-4444-4000-8000-000000000002";
-const DONO = "02930003-5555-4000-8000-000000000001";
+const SESSION = "02930003-2222-4000-8000-000000000001";
+const CONTACT = "02930003-3333-4000-8000-000000000001";
+const OTHERCONTACT = "02930003-3333-4000-8000-000000000002";
+const CONVERSATION = "02930003-4444-4000-8000-000000000001";
+const OTHERCONVERSATION = "02930003-4444-4000-8000-000000000002";
+const OWNER = "02930003-5555-4000-8000-000000000001";
 const ESPECTADOR = "02930003-5555-4000-8000-000000000002";
 
-function texto(consulta: string): string {
-  return (sql(consulta).trim().split("\n").at(-1) ?? "").trim();
+function text(query: string): string {
+  return (sql(query).trim().split("\n").at(-1) ?? "").trim();
 }
 
-function valor(consulta: string): number {
-  const saida = texto(consulta);
-  if (!/^-?\d+$/.test(saida)) throw new Error(`saída inesperada do psql: ${saida}`);
-  return Number(saida);
+function value(query: string): number {
+  const output = text(query);
+  if (!/^-?\d+$/.test(output)) throw new Error(`saída inesperada do psql: ${output}`);
+  return Number(output);
 }
 
-/** Uma passagem em aberto + o aviso `handoff` daquela conversa, como os motores os criam. */
-function semear(conversa = CONVERSA): void {
+
+function seed(conversation = CONVERSATION): void {
   sql(`
     delete from public.passagens_de_atendimento where organization_id = '${ORG}';
     delete from public.agent_inbox_items where organization_id = '${ORG}';
@@ -30,24 +30,24 @@ function semear(conversa = CONVERSA): void {
       where organization_id = '${ORG}';
     insert into public.passagens_de_atendimento
       (organization_id, contact_id, conversation_id, motor, origem, motivo_codigo, body)
-      values ('${ORG}', '${CONTATO}', '${conversa}', 'engine', 'pedido_explicito',
+      values ('${ORG}', '${CONTACT}', '${conversation}', 'engine', 'pedido_explicito',
               'requested_human', 'o briefing que quem assume le');
     insert into public.agent_inbox_items
       (organization_id, kind, severity, title, body, ref_kind, ref_id, status)
       values ('${ORG}', 'handoff', 'critical', 'assumir a conversa',
-              'O cliente pediu para falar com uma pessoa', 'conversation', '${conversa}', 'open');
+              'O cliente pediu para falar com uma pessoa', 'conversation', '${conversation}', 'open');
   `);
 }
 
-function reconhecidas(): number {
-  return valor(
+function recognized(): number {
+  return value(
     `select count(*) from public.passagens_de_atendimento
       where organization_id = '${ORG}' and reconhecido_em is not null;`,
   );
 }
 
-function avisosAbertos(): number {
-  return valor(
+function noticesAbertos(): number {
+  return value(
     `select count(*) from public.agent_inbox_items
       where organization_id = '${ORG}' and kind = 'handoff' and status = 'open';`,
   );
@@ -61,7 +61,7 @@ beforeAll(() => {
     -- pulado: o rodape diz '10 skipped', nao '10 failed'. Medido.
     -- (sem crase nesta prosa: o bloco inteiro e um template literal de JS.)
     insert into auth.users (id, email)
-      values ('${DONO}',        'passagem-0293-dono@invariant.test'),
+      values ('${OWNER}',        'passagem-0293-dono@invariant.test'),
              ('${ESPECTADOR}',  'passagem-0293-viewer@invariant.test')
       on conflict do nothing;
     insert into public.organizations (id, slug, legal_name, display_name)
@@ -73,20 +73,20 @@ beforeAll(() => {
     -- o gatilho nunca chegaria a ser exercitado.
     -- (sem crase nesta prosa: o bloco inteiro e um template literal de JS.)
     insert into public.user_organizations (user_id, organization_id, role, accepted_at)
-      values ('${DONO}', '${ORG}', 'agent', now()),
+      values ('${OWNER}', '${ORG}', 'agent', now()),
              ('${ESPECTADOR}', '${ORG}', 'viewer', now()) on conflict do nothing;
     do $seed$ begin
       insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
-        values ('${SESSAO}', '${ORG}', 'passagem-0293', '\\x00'::bytea);
+        values ('${SESSION}', '${ORG}', 'passagem-0293', '\\x00'::bytea);
     exception when unique_violation then null; end $seed$;
     insert into public.contacts (id, organization_id, display_name) values
-      ('${CONTATO}',       '${ORG}', 'Passagem 0293 Contato'),
-      ('${OUTRO_CONTATO}', '${ORG}', 'Passagem 0293 Vizinho')
+      ('${CONTACT}',       '${ORG}', 'Passagem 0293 Contato'),
+      ('${OTHERCONTACT}', '${ORG}', 'Passagem 0293 Vizinho')
       on conflict do nothing;
     -- Contatos DIFERENTES de propósito -- ver OUTRO_CONTATO.
     insert into public.conversations (id, organization_id, contact_id, channel_session_id, status)
-      values ('${CONVERSA}',       '${ORG}', '${CONTATO}',       '${SESSAO}', 'open'),
-             ('${OUTRA_CONVERSA}', '${ORG}', '${OUTRO_CONTATO}', '${SESSAO}', 'open')
+      values ('${CONVERSATION}',       '${ORG}', '${CONTACT}',       '${SESSION}', 'open'),
+             ('${OTHERCONVERSATION}', '${ORG}', '${OTHERCONTACT}', '${SESSION}', 'open')
       on conflict do nothing;
     -- CONTROLE DA SEMENTE: sem isto, uma conversa engolida pelo unique parcial
     -- faria o caso da vizinha reprovar por violacao de FK, e quem lesse o
@@ -99,154 +99,154 @@ beforeAll(() => {
   `);
 });
 
-beforeEach(() => semear());
+beforeEach(() => seed());
 
-describe("0293 — o gatilho de reconhecimento", () => {
-  it("CONTROLE POSITIVO: a semente nasce aberta nos dois lados", () => {
-    // Sem isto, um gatilho que apagasse tudo passaria nos casos seguintes por
-    // vacuidade: zero abertas é verdade quando não há nada.
-    expect(reconhecidas()).toBe(0);
-    expect(avisosAbertos()).toBe(1);
+describe("0293 — the recognition trigger", () => {
+  it("POSITIVE CONTROL: the seed is born open on both sides", () => {
+
+
+    expect(recognized()).toBe(0);
+    expect(noticesAbertos()).toBe(1);
   });
 
-  it("assumir a conversa marca a passagem E resolve o aviso", () => {
+  it("taking over the conversation marks the passage and resolves the warning", () => {
     sql(
-      `select public.fn_conversation_assign('${ORG}', '${CONVERSA}', '${DONO}', 'claim', null, false);`,
+      `select public.fn_conversation_assign('${ORG}', '${CONVERSATION}', '${OWNER}', 'claim', null, false);`,
     );
-    expect(reconhecidas()).toBe(1);
+    expect(recognized()).toBe(1);
     expect(
-      texto(`select coalesce(reconhecido_por::text, '<null>')
+      text(`select coalesce(reconhecido_por::text, '<null>')
                from public.passagens_de_atendimento where organization_id = '${ORG}';`),
-    ).toBe(DONO);
-    expect(avisosAbertos(), "o aviso ficaria aberto para sempre").toBe(0);
+    ).toBe(OWNER);
+    expect(noticesAbertos(), "o aviso ficaria aberto para sempre").toBe(0);
   });
 
-  it("LIBERAR (to_user_id null) NÃO marca — ninguém assumiu", () => {
-    // Soltar a conversa devolve o problema à fila; a passagem continua sendo
-    // demanda viva. Quem fecha o episódio sem dono é `fn_passagem_devolvida`.
+  it("RELEASE (to_user_id null) DOES NOT mark — no one took over", () => {
+
+
     sql(
-      `select public.fn_conversation_assign('${ORG}', '${CONVERSA}', '${DONO}', 'claim', null, false);
+      `select public.fn_conversation_assign('${ORG}', '${CONVERSATION}', '${OWNER}', 'claim', null, false);
        delete from public.passagens_de_atendimento where organization_id = '${ORG}';
        insert into public.passagens_de_atendimento
          (organization_id, contact_id, conversation_id, motor, origem, motivo_codigo, body)
-         values ('${ORG}', '${CONTATO}', '${CONVERSA}', 'engine', 'pedido_explicito',
+         values ('${ORG}', '${CONTACT}', '${CONVERSATION}', 'engine', 'pedido_explicito',
                  'requested_human', 'segunda passagem');
-       select public.fn_conversation_assign('${ORG}', '${CONVERSA}', null, 'release', null, false);`,
+       select public.fn_conversation_assign('${ORG}', '${CONVERSATION}', null, 'release', null, false);`,
     );
-    expect(reconhecidas()).toBe(0);
+    expect(recognized()).toBe(0);
   });
 
-  it("o gatilho só alcança a conversa DAQUELE evento", () => {
+  it("the trigger only reaches the conversation from THAT event", () => {
     sql(`
       insert into public.passagens_de_atendimento
         (organization_id, contact_id, conversation_id, motor, origem, motivo_codigo, body)
-        values ('${ORG}', '${OUTRO_CONTATO}', '${OUTRA_CONVERSA}', 'crm', 'sentimento',
+        values ('${ORG}', '${OTHERCONTACT}', '${OTHERCONVERSATION}', 'crm', 'sentimento',
                 'low_sentiment', 'passagem de outra conversa');
     `);
     sql(
-      `select public.fn_conversation_assign('${ORG}', '${CONVERSA}', '${DONO}', 'claim', null, false);`,
+      `select public.fn_conversation_assign('${ORG}', '${CONVERSATION}', '${OWNER}', 'claim', null, false);`,
     );
     expect(
-      valor(`select count(*) from public.passagens_de_atendimento
-               where organization_id = '${ORG}' and conversation_id = '${OUTRA_CONVERSA}'
+      value(`select count(*) from public.passagens_de_atendimento
+               where organization_id = '${ORG}' and conversation_id = '${OTHERCONVERSATION}'
                  and reconhecido_em is null;`),
       "reconheceu a passagem de uma conversa que ninguém assumiu",
     ).toBe(1);
   });
 
-  it("INSERT direto com estado incoerente não marca nada", () => {
+  it("Direct INSERT with incoherent state does not mark anything", () => {
     sql(`
       insert into public.conversation_assignment_events
         (organization_id, conversation_id, from_user_id, to_user_id, changed_by, reason)
-        values ('${ORG}', '${CONVERSA}', null, '${DONO}', null, 'claim');
+        values ('${ORG}', '${CONVERSATION}', null, '${OWNER}', null, 'claim');
     `);
-    expect(reconhecidas()).toBe(0);
-    expect(avisosAbertos()).toBe(1);
+    expect(recognized()).toBe(0);
+    expect(noticesAbertos()).toBe(1);
   });
 
-  it("depois do reconhecimento, a passagem SEGUINTE nasce aberta de novo", () => {
-    // O defeito nº 3 do cabeçalho: sem o reconhecimento, o aviso aberto bloqueia
-    // o próximo, e o cliente que pede um atendente de novo não gera aviso nenhum.
+  it("After recognition, the NEXT passage is opened again", () => {
+
+
     sql(
-      `select public.fn_conversation_assign('${ORG}', '${CONVERSA}', '${DONO}', 'claim', null, false);`,
+      `select public.fn_conversation_assign('${ORG}', '${CONVERSATION}', '${OWNER}', 'claim', null, false);`,
     );
-    expect(avisosAbertos()).toBe(0);
+    expect(noticesAbertos()).toBe(0);
     sql(`
       insert into public.passagens_de_atendimento
         (organization_id, contact_id, conversation_id, motor, origem, motivo_codigo, body)
-        values ('${ORG}', '${CONTATO}', '${CONVERSA}', 'engine', 'pedido_explicito',
+        values ('${ORG}', '${CONTACT}', '${CONVERSATION}', 'engine', 'pedido_explicito',
                 'requested_human', 'ele pediu de novo');
       insert into public.agent_inbox_items
         (organization_id, kind, severity, title, body, ref_kind, ref_id, status)
         values ('${ORG}', 'handoff', 'critical', 'assumir a conversa',
-                'O cliente pediu para falar com uma pessoa', 'conversation', '${CONVERSA}', 'open');
+                'O cliente pediu para falar com uma pessoa', 'conversation', '${CONVERSATION}', 'open');
     `);
-    expect(avisosAbertos(), "o segundo pedido do cliente nasceu invisível").toBe(1);
+    expect(noticesAbertos(), "o segundo pedido do cliente nasceu invisível").toBe(1);
     expect(
-      valor(`select count(*) from public.passagens_de_atendimento
+      value(`select count(*) from public.passagens_de_atendimento
                where organization_id = '${ORG}' and reconhecido_em is null;`),
     ).toBe(1);
   });
 });
 
-describe("0293 — fn_passagem_devolvida", () => {
-  it("fecha o episódio SEM dono: `reconhecido_em` sim, `reconhecido_por` não", () => {
-    expect(valor(`select public.fn_passagem_devolvida('${ORG}', '${CONVERSA}');`)).toBe(1);
+describe("0293 — fn_passagem_returnida", () => {
+  it("closes the episode WITHOUT owner: `reconhecido_em` yes, `reconhecido_por` no", () => {
+    expect(value(`select public.fn_passagem_devolvida('${ORG}', '${CONVERSATION}');`)).toBe(1);
     expect(
-      texto(`select coalesce(reconhecido_por::text, '<null>')
+      text(`select coalesce(reconhecido_por::text, '<null>')
                from public.passagens_de_atendimento where organization_id = '${ORG}';`),
       "devolver ao automático não dá dono a ninguém",
     ).toBe("<null>");
-    expect(reconhecidas()).toBe(1);
-    expect(avisosAbertos()).toBe(0);
+    expect(recognized()).toBe(1);
+    expect(noticesAbertos()).toBe(0);
   });
 
-  it("é idempotente: a segunda chamada fecha zero e não reescreve o carimbo", () => {
-    sql(`select public.fn_passagem_devolvida('${ORG}', '${CONVERSA}');`);
-    const antes = texto(
+  it("is idempotent: the second call closes zero and does not rewrite the stamp", () => {
+    sql(`select public.fn_passagem_devolvida('${ORG}', '${CONVERSATION}');`);
+    const before = text(
       `select reconhecido_em::text from public.passagens_de_atendimento where organization_id = '${ORG}';`,
     );
-    expect(valor(`select public.fn_passagem_devolvida('${ORG}', '${CONVERSA}');`)).toBe(0);
+    expect(value(`select public.fn_passagem_devolvida('${ORG}', '${CONVERSATION}');`)).toBe(0);
     expect(
-      texto(
+      text(
         `select reconhecido_em::text from public.passagens_de_atendimento where organization_id = '${ORG}';`,
       ),
       "o carimbo foi reescrito — a hora do fechamento é um fato, não um relógio",
-    ).toBe(antes);
+    ).toBe(before);
   });
 
-  it("não atravessa a organização", () => {
-    // Guarda de tenancy na própria função: ela é `security definer` e roda com
-    // os privilégios do dono, então o filtro de organização é a única barreira.
+  it("does not cross the organization", () => {
+
+
     expect(
-      valor(`select public.fn_passagem_devolvida('00000000-0000-4000-8000-000000000999', '${CONVERSA}');`),
+      value(`select public.fn_passagem_devolvida('00000000-0000-4000-8000-000000000999', '${CONVERSATION}');`),
     ).toBe(0);
-    expect(reconhecidas()).toBe(0);
+    expect(recognized()).toBe(0);
   });
 
-  it("um `viewer` da própria organização NÃO fecha a passagem", () => {
-    let erro: string | null = null;
+  it("a `viewer` from the organization itself DOES NOT close the passage", () => {
+    let error: string | null = null;
     try {
       sql(`set role authenticated;
            select set_config('request.jwt.claims', '{"sub":"${ESPECTADOR}"}', false);
-           select public.fn_passagem_devolvida('${ORG}', '${CONVERSA}');`);
+           select public.fn_passagem_devolvida('${ORG}', '${CONVERSATION}');`);
     } catch (err) {
-      erro = motivoDoErro(err);
+      error = motivoDoErro(err);
     }
-    expect(erro, "um viewer fechou a passagem — a guarda de papel não pegou").not.toBeNull();
-    expect(erro).toContain("caller_not_authorized_for_org");
-    expect(reconhecidas(), "a linha foi tocada mesmo com o erro").toBe(0);
+    expect(error, "um viewer fechou a passagem — a guarda de papel não pegou").not.toBeNull();
+    expect(error).toContain("caller_not_authorized_for_org");
+    expect(recognized(), "a linha foi tocada mesmo com o erro").toBe(0);
   });
 
-  it("NÃO é executável por `anon` — a chave anônima vai para o browser", () => {
-    let erro: string | null = null;
+  it("NOT executable by `anon` — anonymous key goes to browser", () => {
+    let error: string | null = null;
     try {
       sql(`set role anon;
-           select public.fn_passagem_devolvida('${ORG}', '${CONVERSA}');`);
+           select public.fn_passagem_devolvida('${ORG}', '${CONVERSATION}');`);
     } catch (err) {
-      erro = motivoDoErro(err);
+      error = motivoDoErro(err);
     }
-    expect(erro, "a função está exposta como RPC pela anon key").not.toBeNull();
-    expect(erro).toContain("permission denied");
+    expect(error, "a função está exposta como RPC pela anon key").not.toBeNull();
+    expect(error).toContain("permission denied");
   });
 });

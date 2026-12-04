@@ -2,7 +2,6 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { fail } from "@/lib/api/wrappers";
 
-/** O papel da plataforma não substitui o vínculo direto da agência. */
 export async function requireAgencia(requestId: string) {
   const auth = await requireRole("admin", { requestId, allowPlatformAdmin: false });
   if (!auth.ok) return auth;

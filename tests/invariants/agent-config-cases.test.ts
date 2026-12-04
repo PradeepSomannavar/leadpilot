@@ -60,7 +60,7 @@ beforeAll(async () => {
      values ($1, $2, 'Agente sem casos', 'system') on conflict (id) do nothing`,
     [AGENT_OFF, ORG],
   );
-  // cases_enabled OMITIDO de propósito — cobre o default da coluna (false).
+
   await pool.query(
     `insert into ai_agent_versions
        (id, organization_id, agent_id, version_number, system_prompt, provider, model, channel_session_id, status)
@@ -75,14 +75,14 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("wave 3a — casesEnabled no config publicado", () => {
-  it("casesEnabled=true quando ai_agent_versions.cases_enabled=true", async () => {
+describe("wave 3a — casesEnabled in published config", () => {
+  it("casesEnabled=true when ai_agent_versions.cases_enabled=true", async () => {
     const config = await loadPublishedAgentConfig(pool, ORG, SESSION_ON);
     expect(config).not.toBeNull();
     expect(config?.casesEnabled).toBe(true);
   });
 
-  it("casesEnabled=false (default da coluna) quando não setado na publicação", async () => {
+  it("casesEnabled=false (column default) when not set in publication", async () => {
     const config = await loadPublishedAgentConfig(pool, ORG, SESSION_OFF);
     expect(config).not.toBeNull();
     expect(config?.casesEnabled).toBe(false);

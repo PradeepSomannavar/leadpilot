@@ -7,8 +7,8 @@ import {
   ehNomeDeAgenteRepetido,
 } from "./nome-repetido";
 
-/** O erro que o PostgREST devolve quando o índice composto recusa o insert. */
-const DUPLICADO = {
+
+const DUPLICATE = {
   code: "23505",
   message: `duplicate key value violates unique constraint "${INDICE_NOME_DE_AGENTE}"`,
   details:
@@ -17,11 +17,11 @@ const DUPLICADO = {
 };
 
 describe("ehNomeDeAgenteRepetido", () => {
-  it("reconhece o índice pelo nome na mensagem do banco", () => {
-    expect(ehNomeDeAgenteRepetido(DUPLICADO)).toBe(true);
+  it("recognizes the index name in the database message", () => {
+    expect(ehNomeDeAgenteRepetido(DUPLICATE)).toBe(true);
   });
 
-  it("reconhece pelo `details` quando a mensagem perde o nome do índice", () => {
+  it("recognizes `details` when the message loses the index name", () => {
     expect(
       ehNomeDeAgenteRepetido({
         code: "23505",
@@ -38,7 +38,7 @@ describe("ehNomeDeAgenteRepetido", () => {
     ).toBe(true);
   });
 
-  it("NÃO reconhece outro índice único da mesma tabela", () => {
+  it("does NOT recognize another unique index on the same table", () => {
     expect(
       ehNomeDeAgenteRepetido({
         code: "23505",
@@ -48,7 +48,7 @@ describe("ehNomeDeAgenteRepetido", () => {
     ).toBe(false);
   });
 
-  it("NÃO reconhece um 23505 de outra tabela, nem um índice de coluna única", () => {
+  it("does NOT recognize a 23505 from another table or a single-column index", () => {
     expect(
       ehNomeDeAgenteRepetido({
         code: "23505",
@@ -67,7 +67,7 @@ describe("ehNomeDeAgenteRepetido", () => {
     ).toBe(false);
   });
 
-  it("NÃO reconhece erro que não é unicidade", () => {
+  it("does NOT recognize a nonuniqueness error", () => {
     expect(
       ehNomeDeAgenteRepetido({
         code: "23503",
@@ -79,15 +79,15 @@ describe("ehNomeDeAgenteRepetido", () => {
     expect(ehNomeDeAgenteRepetido({ code: "42501", message: "permission denied" })).toBe(false);
   });
 
-  it("não estoura com erro que não é objeto (o `catch` da rota pode trazer qualquer coisa)", () => {
-    for (const entrada of [null, undefined, "23505", 42, new Error("boom")]) {
-      expect(() => ehNomeDeAgenteRepetido(entrada)).not.toThrow();
-      expect(ehNomeDeAgenteRepetido(entrada)).toBe(false);
+  it("does not crash on a nonobject error: a route catch can receive anything", () => {
+    for (const input of [null, undefined, "23505", 42, new Error("boom")]) {
+      expect(() => ehNomeDeAgenteRepetido(input)).not.toThrow();
+      expect(ehNomeDeAgenteRepetido(input)).toBe(false);
     }
   });
 
-  it("o código e a frase são os mesmos que a rota devolve", () => {
-    // Contrato de wire: mudar aqui sem mudar o consumidor quebra a tela.
+  it("the code and phrase match the route response", () => {
+
     expect(CODIGO_NOME_DE_AGENTE_EM_USO).toBe("agent_name_taken");
     expect(NOME_DE_AGENTE_EM_USO).toBe("An agent with this name already exists.");
   });

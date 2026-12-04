@@ -1,10 +1,7 @@
-/** Classificação determinística de site de candidato da prospecção. */
 import { conteudoDoTitulo, temDescricaoLonga } from "@/lib/prospecting/leitura-do-html";
 
 
-/** A auditoria já disse à empresa duas coisas diferentes como se fossem uma só: */
 
-/** Classes de auditoria. `dns-morto` é problema, não classe: a classe é `fora-do-ar`. */
 export const CLASSES_DE_SITE = [
   "agregador",
   "sem-site",
@@ -16,36 +13,24 @@ export const CLASSES_DE_SITE = [
 ] as const;
 export type ClasseDeSite = (typeof CLASSES_DE_SITE)[number];
 
-/**
- * Status HTTP em que quem responde é o FIREWALL do site, não o site: o nosso IP
- * de datacenter sendo barrado.
- */
 export const STATUS_DE_MEDICAO_BLOQUEADA: ReadonlySet<number> = new Set([401, 403, 406, 429, 451, 503]);
 
 export function statusBloqueiaMedicao(status: number): boolean {
   return STATUS_DE_MEDICAO_BLOQUEADA.has(status);
 }
 
-/** `falta-*` = o que o checklist não achou na página: melhoria, não defeito. */
-export function ehMelhoria(codigo: string): boolean {
-  return codigo.startsWith("falta-");
+export function ehMelhoria(code: string): boolean {
+  return code.startsWith("falta-");
 }
 
-/** Os problemas que a MEDIÇÃO sustenta — o resto é melhoria e não classifica. */
-export function problemasMedidos(problemas: readonly string[]): string[] {
-  return problemas.filter((p) => !ehMelhoria(p));
+export function problemasMedidos(problems: readonly string[]): string[] {
+  return problems.filter((p) => !ehMelhoria(p));
 }
 
-/**
- * Citável no argumento de venda? Regra única, usada pela tela, pela prévia e
- * pelo envio: só o que foi MEDIDO e está DEFINITIVO.
- */
 export function citavelNoArgumento(site: { classe: ClasseDeSite; provisorio: boolean }): boolean {
   return !site.provisorio && site.classe !== "nao-medido";
 }
 
-/** Domínios que NÃO são site próprio (rede social, agregador, formulário, chat).
- * Medido na VPS em 2026-10-10: 8 de 20 `website` caíram aqui, zero fetch. */
 export const DOMINIOS_AGREGADORES = [
   "instagram.com",
   "facebook.com",
@@ -63,18 +48,13 @@ export const DOMINIOS_AGREGADORES = [
   "wa.me",
 ] as const;
 
-/**
- * Redes sociais reconhecidas pelo host, com o tipo de link que lhes cabe na ficha
- * (Spec 26). Separada de `DOMINIOS_AGREGADORES` de propósito:
- */
 export const DOMINIOS_DE_REDE = [
   ["instagram.com", "instagram"],
   ["facebook.com", "facebook"],
   ["linkedin.com", "linkedin"],
 ] as const;
 
-/** Assinatura de construtor pronto por URL final → rótulo único. */
-const CONSTRUTORES_POR_URL: ReadonlyArray<readonly [string, string]> = [
+const CONSTRUCTORS_BY_URL: ReadonlyArray<readonly [string, string]> = [
   [".wixsite.com", "Wix"],
   ["sites.google.com", "Google Sites"],
   [".negocio.site", "Google Business Profile"],
@@ -87,12 +67,10 @@ const CONSTRUTORES_POR_URL: ReadonlyArray<readonly [string, string]> = [
   [".lojaintegrada.com.br", "Loja Integrada"],
   [".comercioplus.com.br", "Comércio Plus"],
   [".goomer.app", "Goomer"],
-  // Medido na amostra real da VPS em 2026-10-10 (redirect de agendamento morto).
   ["automatizo.dev.br", "Automatizo"],
 ];
 
-/** Assinatura de construtor pronto por conteúdo do HTML → rótulo único. */
-const CONSTRUTORES_POR_HTML: ReadonlyArray<readonly [string, string]> = [
+const CONSTRUCTORS_BY_HTML: ReadonlyArray<readonly [string, string]> = [
   ["static.wixstatic.com", "Wix"],
   ["static.parastorage.com", "Wix"],
   ['generator" content="wix', "Wix"],
@@ -102,7 +80,6 @@ const CONSTRUTORES_POR_HTML: ReadonlyArray<readonly [string, string]> = [
   ["websitebuilder", "construtor de site"],
 ];
 
-/** Códigos do raio-X. Vocabulário fechado: nada fora disto chega à tela nem ao prompt. */
 export const ITENS_DO_RAIO_X = [
   "whatsapp",
   "tel",
@@ -119,14 +96,9 @@ export type ItemDoRaioX = (typeof ITENS_DO_RAIO_X)[number];
 export interface RaioXDoSite {
   tem: ItemDoRaioX[];
   falta: ItemDoRaioX[];
-  /**
-   * Verdadeiro quando a página foi montada por JavaScript (construtor pronto) e
-   * o HTML baixado não traz o conteúdo:
-   */
   inconclusivo?: boolean;
 }
 
-/** Host canônico para comparação (`www.` fora, minúsculo) ou null se não for http(s). */
 export function hostDeSite(url: string | null | undefined): string | null {
   if (!url) return null;
   try {
@@ -138,89 +110,73 @@ export function hostDeSite(url: string | null | undefined): string | null {
   }
 }
 
-/** True quando o `website` não é site próprio (ou nem URL é). Barato: sem rede. */
 export function ehAgregador(url: string | null | undefined): boolean {
   const host = hostDeSite(url);
   if (!host) return true;
   return DOMINIOS_AGREGADORES.some((d) => host === d || host.endsWith(`.${d}`));
 }
 
-/** True quando não há o que buscar (nulo, vazio, só espaço). */
 export function ehSemSite(url: string | null | undefined): boolean {
   return !url || url.trim() === "";
 }
 
-/**
- * Detecta construtor pronto pela URL final + HTML. Retorna UM rótulo mesmo
- * quando várias assinaturas casam (medido: `wix.com` triga 3 de uma vez).
- */
 export function detectarConstrutor(urlFinal: string, html: string): string | null {
-  const urlMinuscula = (urlFinal || "").toLowerCase();
-  for (const [assinatura, nome] of CONSTRUTORES_POR_URL) {
-    if (urlMinuscula.includes(assinatura)) return nome;
+  const lowercaseUrl = (urlFinal || "").toLowerCase();
+  for (const [subscription, name] of CONSTRUCTORS_BY_URL) {
+    if (lowercaseUrl.includes(subscription)) return name;
   }
-  const htmlMinusculo = (html || "").toLowerCase();
-  for (const [assinatura, nome] of CONSTRUTORES_POR_HTML) {
-    if (htmlMinusculo.includes(assinatura)) return nome;
+  const lowercaseHtml = (html || "").toLowerCase();
+  for (const [subscriptionLocal, nameLocal] of CONSTRUCTORS_BY_HTML) {
+    if (lowercaseHtml.includes(subscriptionLocal)) return nameLocal;
   }
   return null;
 }
 
-const TITULOS_VAZIOS = new Set(["home", "index", "início", "inicio", "untitled"]);
+const TITLES_EMPTY_ITEMS = new Set(["home", "index", "início", "inicio", "untitled"]);
 
-/**
- * Raio-X do HTML: o que o site TEM e o que FALTA para transformar visita em
- * contato. Tudo derivado da página baixada — nada aqui é chute.
- */
 export function montarChecklist(
   html: string,
-  opcoes: { inconclusivo?: boolean } = {},
+  options: { inconclusivo?: boolean } = {},
 ): RaioXDoSite {
-  if (opcoes.inconclusivo) return { tem: [], falta: [], inconclusivo: true };
-  const fonte = html || "";
-  const minusculo = fonte.toLowerCase();
-  // O link de WhatsApp é contato clicável: `wa.me/55…` e `api.whatsapp.com/send`
-  // abrem a conversa com o número da empresa.
-  const temWhatsapp =
-    minusculo.includes("wa.me/") || minusculo.includes("api.whatsapp.com");
-  const presente: Array<[ItemDoRaioX, boolean]> = [
+  if (options.inconclusivo) return { tem: [], falta: [], inconclusivo: true };
+  const source = html || "";
+  const lowercase = source.toLowerCase();
+  const hasWhatsapp =
+    lowercase.includes("wa.me/") || lowercase.includes("api.whatsapp.com");
+  const present: Array<[ItemDoRaioX, boolean]> = [
     [
       "whatsapp",
-      temWhatsapp || minusculo.includes("whatsapp"),
+      hasWhatsapp || lowercase.includes("whatsapp"),
     ],
-    ["tel", minusculo.includes('href="tel:') || minusculo.includes("href='tel:") || temWhatsapp],
-    ["mailto", minusculo.includes("mailto:")],
-    ["social", minusculo.includes("instagram.com") || minusculo.includes("facebook.com")],
+    ["tel", lowercase.includes('href="tel:') || lowercase.includes("href='tel:") || hasWhatsapp],
+    ["mailto", lowercase.includes("mailto:")],
+    ["social", lowercase.includes("instagram.com") || lowercase.includes("facebook.com")],
     [
       "mapa",
-      minusculo.includes("google.com/maps") ||
-        minusculo.includes("maps.google") ||
-        minusculo.includes("<address") ||
-        /\b\d{5}-\d{3}\b/.test(fonte),
+      lowercase.includes("google.com/maps") ||
+        lowercase.includes("maps.google") ||
+        lowercase.includes("<address") ||
+        /\b\d{5}-\d{3}\b/.test(source),
     ],
-    ["fotos", (minusculo.match(/<img\b/g) ?? []).length >= 3],
+    ["fotos", (lowercase.match(/<img\b/g) ?? []).length >= 3],
     [
       "titulo",
-      // Título curto é título: basta não ser vazio nem genérico. O mínimo de 8
-      // caracteres reprovava marca de 7 letras ("VittaSP"), que é o nome que a …
       (() => {
-        const texto = (conteudoDoTitulo(fonte) ?? "").replace(/\s+/g, " ").trim();
-        return texto.length > 0 && !TITULOS_VAZIOS.has(texto.toLowerCase());
+        const text = (conteudoDoTitulo(source) ?? "").replace(/\s+/g, " ").trim();
+        return text.length > 0 && !TITLES_EMPTY_ITEMS.has(text.toLowerCase());
       })(),
     ],
-    ["description", temDescricaoLonga(fonte)],
-    ["favicon", /rel=["'](?:shortcut )?icon/i.test(minusculo)],
+    ["description", temDescricaoLonga(source)],
+    ["favicon", /rel=["'](?:shortcut )?icon/i.test(lowercase)],
   ];
   return {
-    tem: presente.filter(([, ok]) => ok).map(([nome]) => nome),
-    falta: presente.filter(([, ok]) => !ok).map(([nome]) => nome),
+    tem: present.filter(([, ok]) => ok).map(([nameLocal2]) => nameLocal2),
+    falta: present.filter(([, ok]) => !ok).map(([nameLocal3]) => nameLocal3),
   };
 }
 
-/** Página "quase vazia": existe mas não apresenta nada. Limiar pinado por teste. */
 export const MINIMO_CHARS_PAGINA_REAL = 800;
 
-/** Erros de rede classificados sem adivinhação. `ssl` carrega o código (ex: CERT_HAS_EXPIRED). */
 export type ErroDeRede =
   | { tipo: "dns" }
   | { tipo: "ssl"; codigo: string }
@@ -235,27 +191,21 @@ export interface EntradaDaClasse {
   problemas: string[];
 }
 
-/**
- * Ordem determinística (função pura): agregador > sem-site > nao-medido >
- * fora-do-ar > ssl-invalido > http>=400 > demais problemas medidos → …
- */
-export function derivarClasse(entrada: EntradaDaClasse): ClasseDeSite {
-  if (entrada.agregador) return "agregador";
-  if (entrada.semSite) return "sem-site";
-  if (entrada.erro) {
-    // Domínio que não resolve é prova (NXDOMAIN julgado antes, no fetch).
-    if (entrada.erro.tipo === "dns") return "fora-do-ar";
-    if (entrada.erro.tipo === "transitoria") return "nao-medido";
-    if (entrada.erro.tipo === "ssl") return "ssl-invalido";
-    if (entrada.erro.tipo === "http" && statusBloqueiaMedicao(entrada.erro.status)) return "nao-medido";
-    if (entrada.erro.tipo === "http" && entrada.erro.status >= 400) return "site-ruim";
+export function derivarClasse(entry: EntradaDaClasse): ClasseDeSite {
+  if (entry.agregador) return "agregador";
+  if (entry.semSite) return "sem-site";
+  if (entry.erro) {
+    if (entry.erro.tipo === "dns") return "fora-do-ar";
+    if (entry.erro.tipo === "transitoria") return "nao-medido";
+    if (entry.erro.tipo === "ssl") return "ssl-invalido";
+    if (entry.erro.tipo === "http" && statusBloqueiaMedicao(entry.erro.status)) return "nao-medido";
+    if (entry.erro.tipo === "http" && entry.erro.status >= 400) return "site-ruim";
   }
-  if (entrada.urlFinal.toLowerCase().startsWith("http://")) return "site-ruim";
-  return problemasMedidos(entrada.problemas).length > 0 ? "site-ruim" : "site-ok";
+  if (entry.urlFinal.toLowerCase().startsWith("http://")) return "site-ruim";
+  return problemasMedidos(entry.problemas).length > 0 ? "site-ruim" : "site-ok";
 }
 
-/** Problema → frase leiga para a tela e para a copy. PT-BR; a UI usa `t()` à parte. */
-const DESCRICOES: Record<string, string> = {
+const DESCRIPTIONS: Record<string, string> = {
   "sem-https": "no security padlock (shows as 'not secure' in the browser)",
   "http-sem-redirecionar": "the Google address opens without a padlock (the site has a secure version, but doesn't redirect to it)",
   "ssl-invalido": "invalid or expired security certificate (the browser shows a warning before opening)",
@@ -280,43 +230,33 @@ const DESCRICOES: Record<string, string> = {
   favicon: "no icon on the browser tab",
 };
 
-/** Tradutor da tela (o `t()` do idioma). Ausente = português, o texto que vai ao agente. */
-export type TradutorDeTexto = (texto: string) => string;
-const SEM_TRADUCAO: TradutorDeTexto = (texto) => texto;
+export type TradutorDeTexto = (textLocal: string) => string;
+const WITHOUT_TRANSLATION: TradutorDeTexto = (textLocal2) => textLocal2;
 
-/**
- * Troca os marcadores `{nome}` de um texto JÁ traduzido — o padrão do
- * dicionário: `t("Nota {nota} ...")` e só depois a troca.
- */
-export function trocarMarcadores(texto: string, valores: Record<string, string | number>): string {
-  let saida = texto;
-  for (const [nome, valor] of Object.entries(valores)) saida = saida.split(`{${nome}}`).join(String(valor));
-  return saida;
+export function trocarMarcadores(textLocal3: string, values: Record<string, string | number>): string {
+  let output = textLocal3;
+  for (const [nameLocal4, value] of Object.entries(values)) output = output.split(`{${nameLocal4}}`).join(String(value));
+  return output;
 }
 
-/**
- * `t` é só da TELA. O prompt (estratégia, campo `Auditoria` dos dados) chama
- * sem ele e recebe o português de sempre, byte a byte.
- */
-export function descreverProblema(codigo: string, t: TradutorDeTexto = SEM_TRADUCAO): string {
-  if (codigo.startsWith("http-"))
-    return trocarMarcadores(t("the site responds with an error ({codigo})"), { codigo: codigo.slice("http-".length) });
-  if (codigo.startsWith("construtor-"))
+export function descreverProblema(codeLocal: string, t: TradutorDeTexto = WITHOUT_TRANSLATION): string {
+  if (codeLocal.startsWith("http-"))
+    return trocarMarcadores(t("the site responds with an error ({codigo})"), { codigo: codeLocal.slice("http-".length) });
+  if (codeLocal.startsWith("construtor-"))
     return trocarMarcadores(t("built with a website builder ({nome}) — looks the same as thousands of others"), {
-      nome: codigo.slice("construtor-".length),
+      nome: codeLocal.slice("construtor-".length),
     });
-  if (codigo.startsWith("sem-atualizacao-desde-"))
-    return trocarMarcadores(t("not updated since {data}"), { data: codigo.slice("sem-atualizacao-desde-".length) });
-  if (codigo.startsWith("falta-")) {
-    const item = codigo.slice("falta-".length);
-    return Object.hasOwn(DESCRICOES, item)
-      ? t(DESCRICOES[item] as string)
+  if (codeLocal.startsWith("sem-atualizacao-desde-"))
+    return trocarMarcadores(t("not updated since {data}"), { data: codeLocal.slice("sem-atualizacao-desde-".length) });
+  if (codeLocal.startsWith("falta-")) {
+    const item = codeLocal.slice("falta-".length);
+    return Object.hasOwn(DESCRIPTIONS, item)
+      ? t(DESCRIPTIONS[item] as string)
       : trocarMarcadores(t("no {item}"), { item });
   }
-  return Object.hasOwn(DESCRICOES, codigo) ? t(DESCRICOES[codigo] as string) : codigo;
+  return Object.hasOwn(DESCRIPTIONS, codeLocal) ? t(DESCRIPTIONS[codeLocal] as string) : codeLocal;
 }
 
-/** O veredito que viaja em `prospecting_candidates.data.site`. */
 export interface SiteEnrichment {
   ver: 1;
   classe: ClasseDeSite;
@@ -324,39 +264,29 @@ export interface SiteEnrichment {
   checklist: RaioXDoSite;
   final_url: string | null;
   http_status: number | null;
-  /** Milissegundos do fetch (teto 8000). Fase pura grava 0: nunca houve rede. */
   tempo_ms: number;
   conteudo_resumo: string | null;
-  /** Best-effort (§3.5 da spec 24). v1: sempre null; faixa lenta em fase posterior. */
   pagespeed: { nota: number; lcp: string | null; medida_em: string } | null;
   verificado_em: string;
-  /**
-   * Provisório = falha passageira (timeout, reset, DNS), NÃO citável e
-   * reverificado pelo tick até `tentativas` esgotar. Definitivo = comprovado.
-   */
   provisorio: boolean;
   tentativas: number;
 }
 
-/**
- * Veredito puro (sem rede) para o insert: agregador e sem-site já nascem
- * resolvidos — ~40% medidos escapam do fetch.
- */
-export function vereditoPuro(website: string | null | undefined, agoraIso: string): SiteEnrichment | null {
-  const vazio: RaioXDoSite = { tem: [], falta: [] };
+export function vereditoPuro(website: string | null | undefined, nowIso: string): SiteEnrichment | null {
+  const empty: RaioXDoSite = { tem: [], falta: [] };
   if (ehSemSite(website)) {
     return {
-      ver: 1, classe: "sem-site", problemas: [], checklist: vazio,
+      ver: 1, classe: "sem-site", problemas: [], checklist: empty,
       final_url: null, http_status: null, tempo_ms: 0,
-      conteudo_resumo: null, pagespeed: null, verificado_em: agoraIso,
+      conteudo_resumo: null, pagespeed: null, verificado_em: nowIso,
       provisorio: false, tentativas: 0,
     };
   }
   if (ehAgregador(website)) {
     return {
-      ver: 1, classe: "agregador", problemas: [], checklist: vazio,
+      ver: 1, classe: "agregador", problemas: [], checklist: empty,
       final_url: null, http_status: null, tempo_ms: 0,
-      conteudo_resumo: null, pagespeed: null, verificado_em: agoraIso,
+      conteudo_resumo: null, pagespeed: null, verificado_em: nowIso,
       provisorio: false, tentativas: 0,
     };
   }

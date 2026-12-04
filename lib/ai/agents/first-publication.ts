@@ -4,7 +4,7 @@ import { capacidadesPadraoDoOnboarding } from "./capacidades-padrao";
 import { escolherModeloDoProvedor } from "./escolher-modelo";
 import { chaveDePlataforma } from "@/lib/ai/runtime/agent";
 import { publishAgentVersion } from "./publish";
-interface AgenteDoOnboarding {
+interface OnboardingAgent {
   id: string;
   published_version_id: string | null;
 }
@@ -24,64 +24,55 @@ export type PublishOutcome =
       published: false;
       reason: "sem_chave";
       provider: string;
-      /**
-       * A chave que a pessoa colou ainda não foi confirmada pelo provedor
-       * (`validated_at` nulo).
-       */
+
       chaveEmVerificacao?: string;
     }
   | {
       published: false;
       reason: "no_model";
       provider: string;
-      /**
-       * As duas causas pedem conselhos OPOSTOS: catálogo vazio pede esperar (ou
-       * forçar) a sincronização;
-       */
+
       motivo: "catalogo_vazio" | "nenhum_com_ferramentas";
     }
   | { published: false; reason: "failed"; message: string };
 
-/** O provedor de IA que a ORGANIZAÇÃO escolheu. */
-function provedorDaInstalacao(settings: unknown): string {
+
+function installationProvider(settings: unknown): string {
   const llm = (settings as { llm?: unknown } | null)?.llm;
   const provider = (llm as { provider?: unknown } | null | undefined)?.provider;
   return typeof provider === "string" && provider.trim() !== "" ? provider : "anthropic";
 }
 
-function mensagemDoErro(err: unknown): string {
+function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/**
- * Publica a 1ª versão do agente criado no onboarding. **Nunca lança**: devolve
- * o desfecho para quem chama decidir o que a tela mostra.
- */
+
 export async function publishFirstVersion(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
-  agent: AgenteDoOnboarding,
+  agent: OnboardingAgent,
   systemPrompt: string,
   userId: string,
   selection?: { channelId: string; provider: string; model: string; credentialId: string | null },
 ): Promise<PublishOutcome> {
-  // Já publicado numa passagem anterior: republicar colidiria com
-  // `ai_agent_versions_unique_number` sem ganhar nada.
+
+
   if (agent.published_version_id) return { published: true };
 
-  // Mesma lista que os seletores das telas de IA: canal arquivado não é destino
-  // válido de agente, e publicar uma versão apontando para um deixaria o …
-  let canais: SelectableChannel[];
-  try {
-    canais = await listSelectableChannels(admin, orgId);
-  } catch (err) {
-    return { published: false, reason: "failed", message: mensagemDoErro(err) };
-  }
-  const canal = selection ? canais.find((c) => c.id === selection.channelId) : canais[0];
-  if (!canal) return { published: false, reason: "no_channel" };
 
-  // Erro de leitura aqui NÃO pode virar "assume anthropic": publicar sem saber
-  // qual provedor a instalação escolheu é exatamente o defeito de origem, com …
+
+  let channels: SelectableChannel[];
+  try {
+    channels = await listSelectableChannels(admin, orgId);
+  } catch (err) {
+    return { published: false, reason: "failed", message: errorMessage(err) };
+  }
+  const channel = selection ? channels.find((c) => c.id === selection.channelId) : channels[0];
+  if (!channel) return { published: false, reason: "no_channel" };
+
+
+
   const { data: org, error: orgErr } = await admin
     .from("organizations")
     .select("settings")
@@ -89,17 +80,17 @@ export async function publishFirstVersion(
     .maybeSingle();
   if (orgErr) return { published: false, reason: "failed", message: orgErr.message };
 
-  // Só LEITURA daqui para baixo: depois da decisão da #1007, a escolha do
-  // onboarding é gravada na EMPRESA (no passo da chave, `chaveDaIa.ts`) e a …
-  const provider = selection?.provider ?? provedorDaInstalacao(org?.settings);
 
-  /* ⚠️ QUAL CHAVE ESTA VERSÃO USA — e por que o provedor NÃO muda mais aqui. */
+
+  const provider = selection?.provider ?? installationProvider(org?.settings);
+
+
   let credentialId: string | null = selection ? selection.credentialId : null;
-  /** Provedor cuja credencial colada ainda não foi confirmada pelo provedor. */
-  let chaveEmVerificacao: string | undefined;
+
+  let keyUnderVerification: string | undefined;
 
   if (!selection) {
-    const { data: credencialDoProvedor } = await admin
+    const { data: providerCredential } = await admin
       .from("ai_provider_credentials")
       .select("id")
       .eq("organization_id", orgId)
@@ -112,12 +103,12 @@ export async function publishFirstVersion(
       .limit(1)
       .maybeSingle();
 
-    credentialId = (credencialDoProvedor?.id as string | undefined) ?? null;
+    credentialId = (providerCredential?.id as string | undefined) ?? null;
 
     if (!credentialId && !chaveDePlataforma(provider)) {
-      // Nada utilizável — mas pode haver uma chave colada esperando o provedor
-      // confirmar.
-      const { data: pendente } = await admin
+
+
+      const { data: pending } = await admin
         .from("ai_provider_credentials")
         .select("provider")
         .eq("organization_id", orgId)
@@ -127,14 +118,14 @@ export async function publishFirstVersion(
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (pendente?.provider) chaveEmVerificacao = pendente.provider as string;
+      if (pending?.provider) keyUnderVerification = pending.provider as string;
     }
   }
 
 
-  // O modelo daquele provedor. Não existe fallback literal: um id de outro
-  // provedor (ou inventado) produz o pior desfecho do produto — o agente …
-  const { data: modelos } = await admin
+
+
+  const { data: models } = await admin
     .from("ai_models")
     .select(
       "model_id, is_default_for_provider, supports_tools, input_price_per_million_cents, output_price_per_million_cents",
@@ -142,34 +133,34 @@ export async function publishFirstVersion(
     .eq("provider", provider)
     .is("deprecated_at", null);
 
-  const escolha = escolherModeloDoProvedor(
-    (modelos ?? []) as Parameters<typeof escolherModeloDoProvedor>[0],
+  const choice = escolherModeloDoProvedor(
+    (models ?? []) as Parameters<typeof escolherModeloDoProvedor>[0],
   );
-  if (!escolha.escolhido) {
-    return { published: false, reason: "no_model", provider, motivo: escolha.motivo };
+  if (!choice.escolhido) {
+    return { published: false, reason: "no_model", provider, motivo: choice.motivo };
   }
-  const modelId = selection?.model ?? escolha.modelId;
-  if (selection && !(modelos ?? []).some((m) => m.model_id === modelId && m.supports_tools))
+  const modelId = selection?.model ?? choice.modelId;
+  if (selection && !(models ?? []).some((m) => m.model_id === modelId && m.supports_tools))
     return { published: false, reason: "failed", message: "model_not_found" };
 
-  // "Em que negócios ele pode mexer". Toda organização nasce com um funil de
-  // entrada, criado por gatilho no INSERT de `organizations`.
-  const { data: funil } = await admin
+
+
+  const { data: pipeline } = await admin
     .from("crm_pipelines")
     .select("id")
     .eq("organization_id", orgId)
     .eq("is_default", true)
     .eq("is_archived", false)
     .maybeSingle();
-  const pipelineIds = !selection && funil?.id ? [funil.id as string] : [];
+  const pipelineIds = !selection && pipeline?.id ? [pipeline.id as string] : [];
 
-  // Sem chave NENHUMA (nem da organização, nem da instalação) não se publica:
+
   if (!credentialId && !chaveDePlataforma(provider)) {
     return {
       published: false,
       reason: "sem_chave",
       provider,
-      ...(chaveEmVerificacao ? { chaveEmVerificacao } : {}),
+      ...(keyUnderVerification ? { chaveEmVerificacao: keyUnderVerification } : {}),
     };
   }
 
@@ -181,15 +172,15 @@ export async function publishFirstVersion(
       version_number: 1,
       provisioning_origin: selection ? "legacy_reconciliation" : "onboarding",
       system_prompt: systemPrompt,
-      // Provedor e modelo saem SEMPRE da mesma origem — o par é indivisível.
+
       provider,
       model: modelId,
-      // Sem capacidades o turno não monta ferramenta nenhuma: o agente
-      // entregue conversa e não alcança contato, lead nem funil.
+
+
       credential_id: credentialId,
       tool_ids: selection ? [] : capacidadesPadraoDoOnboarding(),
       pipeline_ids: pipelineIds,
-      channel_session_id: canal.id,
+      channel_session_id: channel.id,
       status: "draft",
       created_by: userId,
     })

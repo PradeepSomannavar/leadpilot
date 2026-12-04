@@ -8,7 +8,6 @@ export type ExtensionApiResult<T> =
       ok: false;
       status: number;
       error: ExtensionApiError;
-      /** Sem resposta HTTP: a mutação pode ter chegado e precisa de recibo. */
       uncertain: boolean;
     };
 

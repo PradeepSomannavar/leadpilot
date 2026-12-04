@@ -7,9 +7,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { PERFIS_DO_PAIS, type PerfilDoPais } from "@/lib/legal/perfil-do-pais";
 
-const orgAtiva = vi.hoisted(() => ({ atual: null as { currency?: string | null; country?: string | null } | null }));
+const orgActive = vi.hoisted(() => ({ atual: null as { currency?: string | null; country?: string | null } | null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useActiveOrg: () => orgAtiva.atual,
+  useActiveOrg: () => orgActive.atual,
   useAuth: () => ({ activeOrg: null }),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
@@ -25,10 +25,10 @@ import { NewLeadDialog } from "@/components/kanban/NewLeadDialog";
 const XISTAO: PerfilDoPais = {
   codigo: "XI",
   nome: "Xistão",
-  // Rótulos da tela da organização do país sintético — o campo é obrigatório
-  // no perfil justamente para país novo declarar os seus (#1946, item 4).
+
+
   empresa: { rotuloNomeLegal: "Razão do Xistão", rotuloNumero: "CNPJ do Xistão" },
-  // País sintético declara os SEUS papéis legais (#2344).
+
   papel: { controlador: "Controlador do Xistão", encarregado: "Encarregado do Xistão" },
   telefoneExemplo: "+999123456789",
   documento: {
@@ -48,7 +48,7 @@ const XISTAO: PerfilDoPais = {
   padroesDePii: [],
 };
 
-const NEGOCIO = {
+const DEAL = {
   id: "11111111-1111-4111-8111-111111111111",
   title: "Deal",
   description: null,
@@ -60,7 +60,7 @@ const NEGOCIO = {
   custom_fields: {},
 } as never;
 
-/** O provedor de consultas que os dois diálogos exigem para montar. */
+
 function render(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return renderRTL(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
@@ -72,54 +72,54 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
-  orgAtiva.atual = null;
+  orgActive.atual = null;
   vi.clearAllMocks();
 });
 
-const FUNIL = "33333333-3333-4333-8333-333333333333";
+const PIPELINE = "33333333-3333-4333-8333-333333333333";
 
-describe("o valor do negócio usa a moeda certa — e o eco embaixo do campo também", () => {
-  it("negócio JÁ GRAVADO manda na moeda, mesmo se a empresa trocou depois", () => {
-    // Trocar a moeda da organização não reescreve o que nasceu antes: o cartão
-    // e o dossiê mostram a persistida, e a edição precisa concordar com eles.
-    orgAtiva.atual = { currency: "BRL", country: null };
-    render(<LeadFieldsForm lead={NEGOCIO} pipelineId={FUNIL} />);
+describe("business value uses the right currency — and so does the echo below the field", () => {
+  it("ALREADY RECORDED deal rules the currency, even if the company changed it later", () => {
+
+
+    orgActive.atual = { currency: "BRL", country: null };
+    render(<LeadFieldsForm lead={DEAL} pipelineId={PIPELINE} />);
     expect(screen.getByText(/Valor \(€\)/)).toBeTruthy();
     expect(screen.getByText(/= 249,90/)).toBeTruthy();
     expect(screen.queryByText(/R\$/)).toBeNull();
   });
 
-  it("moeda SEM centavos: o eco usa a régua do negócio, não a das unidades menores", () => {
-    orgAtiva.atual = { currency: "PYG", country: null };
+  it("currency WITHOUT cents: eco uses the business ruler, not the one for smaller units", () => {
+    orgActive.atual = { currency: "PYG", country: null };
     render(
       <LeadFieldsForm
-        lead={{ ...(NEGOCIO as object), currency: "PYG", value_cents: 12_500_000 } as never}
-        pipelineId={FUNIL}
+        lead={{ ...(DEAL as object), currency: "PYG", value_cents: 12_500_000 } as never}
+        pipelineId={PIPELINE}
       />,
     );
     expect(screen.getByText(/= Gs\.\s?125\.000$/)).toBeTruthy();
   });
 
-  it("negócio sem moeda gravada cai na da organização", () => {
-    orgAtiva.atual = { currency: "EUR", country: null };
-    render(<LeadFieldsForm lead={{ ...(NEGOCIO as object), currency: null } as never} pipelineId={FUNIL} />);
+  it("business without recorded currency falls into the organization's hands", () => {
+    orgActive.atual = { currency: "EUR", country: null };
+    render(<LeadFieldsForm lead={{ ...(DEAL as object), currency: null } as never} pipelineId={PIPELINE} />);
     expect(screen.getByText(/Valor \(€\)/)).toBeTruthy();
   });
 
-  it("e quem está em real continua lendo 'Valor (R$)'", () => {
-    orgAtiva.atual = { currency: "BRL", country: null };
-    render(<LeadFieldsForm lead={{ ...(NEGOCIO as object), currency: "BRL" } as never} pipelineId={FUNIL} />);
+  it("and those who are in real continue reading 'Value (R$)'", () => {
+    orgActive.atual = { currency: "BRL", country: null };
+    render(<LeadFieldsForm lead={{ ...(DEAL as object), currency: "BRL" } as never} pipelineId={PIPELINE} />);
     expect(screen.getByText(/Value \(R\$\)/)).toBeTruthy();
     expect(screen.getByText(/= R\$\s?249,90/)).toBeTruthy();
   });
 
-  it("negócio NOVO nasce na moeda da organização", () => {
-    orgAtiva.atual = { currency: "EUR", country: null };
+  it("NEW business is born in the organization’s currency", () => {
+    orgActive.atual = { currency: "EUR", country: null };
     render(
       <NewLeadDialog
         open
         onOpenChange={() => {}}
-        pipelineId={FUNIL}
+        pipelineId={PIPELINE}
         stages={[{ id: "44444444-4444-4444-8444-444444444444", name: "New" } as never]}
       />,
     );
@@ -127,45 +127,45 @@ describe("o valor do negócio usa a moeda certa — e o eco embaixo do campo tam
   });
 });
 
-describe("o documento e o exemplo de telefone seguem o país da organização", () => {
-  it("país com documento próprio: o rótulo e os dois exemplos são dele", () => {
-    orgAtiva.atual = { currency: "EUR", country: "XI" };
+describe("the document and telephone example follow the country of the organization", () => {
+  it("country with its own document: the label and the two examples are theirs", () => {
+    orgActive.atual = { currency: "EUR", country: "XI" };
     render(<NewContactDialog open onOpenChange={() => {}} />);
     expect(screen.getByText(/Bilhete \(opcional\)/)).toBeTruthy();
     expect(screen.getByPlaceholderText("+999123456789")).toBeTruthy();
     expect(screen.getByPlaceholderText("003862011LA042")).toBeTruthy();
   });
 
-  it("e a tela valida pela MESMA régua do servidor", async () => {
-    // Mostrar "Bilhete" e recusá-lo como CPF antes de chamar a API seria
-    // contrato quebrado: o formulário barraria o que o servidor aceitaria.
-    orgAtiva.atual = { currency: "EUR", country: "XI" };
+  it("and the screen is validated by the SAME server ruler", async () => {
+
+
+    orgActive.atual = { currency: "EUR", country: "XI" };
     api.post.mockResolvedValue({ data: { contact: { id: "c1" }, action: "created" } });
-    const usuario = userEvent.setup();
+    const user = userEvent.setup();
     render(<NewContactDialog open onOpenChange={() => {}} />);
 
-    await usuario.type(screen.getByLabelText(/Phone/i), "+351912345678");
-    await usuario.type(screen.getByLabelText(/Bilhete/i), "003862011LA042");
-    await usuario.click(screen.getByRole("button", { name: /Create contact/i }));
+    await user.type(screen.getByLabelText(/Phone/i), "+351912345678");
+    await user.type(screen.getByLabelText(/Bilhete/i), "003862011LA042");
+    await user.click(screen.getByRole("button", { name: /Create contact/i }));
 
     await waitFor(() => expect(api.post).toHaveBeenCalled());
   });
 
-  it("e o erro de telefone ensina o DDI do país, não o do Brasil", async () => {
-    orgAtiva.atual = { currency: "EUR", country: "XI" };
-    const usuario = userEvent.setup();
+  it("and the telephone error teaches the country's DDI, not Brazil's", async () => {
+    orgActive.atual = { currency: "EUR", country: "XI" };
+    const user = userEvent.setup();
     render(<NewContactDialog open onOpenChange={() => {}} />);
 
-    await usuario.type(screen.getByLabelText(/Phone/i), "912345678");
-    await usuario.click(screen.getByRole("button", { name: /Create contact/i }));
+    await user.type(screen.getByLabelText(/Phone/i), "912345678");
+    await user.click(screen.getByRole("button", { name: /Create contact/i }));
 
     expect(await screen.findByText(/\+999123456789/)).toBeTruthy();
     expect(screen.queryByText(/\+5511999998888/)).toBeNull();
   });
 
-  it("a EDIÇÃO do contato usa a mesma régua, e não a brasileira", async () => {
-    orgAtiva.atual = { currency: "EUR", country: "XI" };
-    const usuario = userEvent.setup();
+  it("the contact EDITION uses the same ruler, not the Brazilian one", async () => {
+    orgActive.atual = { currency: "EUR", country: "XI" };
+    const user = userEvent.setup();
     render(
       <EditContactDialog
         open
@@ -174,17 +174,17 @@ describe("o documento e o exemplo de telefone seguem o país da organização", 
       />,
     );
 
-    const telefone = screen.getByLabelText(/Phone/i);
-    await usuario.clear(telefone);
-    await usuario.type(telefone, "912345678");
-    await usuario.click(screen.getByRole("button", { name: /Save/i }));
+    const phone = screen.getByLabelText(/Phone/i);
+    await user.clear(phone);
+    await user.type(phone, "912345678");
+    await user.click(screen.getByRole("button", { name: /Save/i }));
 
     expect(await screen.findByText(/\+999123456789/)).toBeTruthy();
     expect(screen.queryByText(/\+5511999998888/)).toBeNull();
   });
 
-  it("o campo personalizado de telefone também mostra o exemplo do país", () => {
-    orgAtiva.atual = { currency: "EUR", country: "XI" };
+  it("phone custom field also shows country example", () => {
+    orgActive.atual = { currency: "EUR", country: "XI" };
     render(
       <CustomFieldsEditor
         mode="contact"
@@ -196,19 +196,19 @@ describe("o documento e o exemplo de telefone seguem o país da organização", 
     expect(screen.getByPlaceholderText("+999123456789")).toBeTruthy();
   });
 
-  it("sem país declarado, vale o Brasil — nada muda para quem já usa", () => {
-    orgAtiva.atual = { currency: "BRL", country: null };
+  it("without a declared country, Brazil applies — nothing changes for those who already use it", () => {
+    orgActive.atual = { currency: "BRL", country: null };
     render(<NewContactDialog open onOpenChange={() => {}} />);
     expect(screen.getByText(/CPF \(optional\)/)).toBeTruthy();
     expect(screen.getByPlaceholderText("+5511999998888")).toBeTruthy();
   });
 });
 
-describe("a organização ativa leva moeda e país ao cliente", () => {
-  it("o embed da membership pede as duas colunas", () => {
-    const fonte = readFileSync("lib/auth/server.ts", "utf8");
-    expect(fonte).toMatch(/organizations!user_organizations_organization_id_fkey\(display_name, locale, timezone, currency, country, status, suspended_kind\)/);
-    expect(fonte).toContain("currency: org?.currency ?? null");
-    expect(fonte).toContain("country: org?.country ?? null");
+describe("the active organization brings currency and country to the customer", () => {
+  it("the membership embed asks for both columns", () => {
+    const source = readFileSync("lib/auth/server.ts", "utf8");
+    expect(source).toMatch(/organizations!user_organizations_organization_id_fkey\(display_name, locale, timezone, currency, country, status, suspended_kind\)/);
+    expect(source).toContain("currency: org?.currency ?? null");
+    expect(source).toContain("country: org?.country ?? null");
   });
 });

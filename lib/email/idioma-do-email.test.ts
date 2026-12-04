@@ -2,77 +2,72 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { idiomaDaInstalacao, idiomaDoEmail } from "./idioma-do-email";
 
-describe("(b) precedência: destinatário vence organização, organização vence instalação", () => {
-  it("o destinatário manda, mesmo com organização e instalação em outro idioma", () => {
+describe("(b) Precedence: recipient overrides organization, organization overrides installation", () => {
+  it("Recipient preference wins even when organization and installation use another language", () => {
     expect(
       idiomaDoEmail({ destinatario: "en", organizacao: "pt-BR", instalacao: "pt-BR" }),
     ).toBe("en");
   });
 
-  it("sem preferência do destinatário, vale a organização", () => {
+  it("Without recipient preference, uses organization language", () => {
     expect(idiomaDoEmail({ destinatario: null, organizacao: "en", instalacao: "pt-BR" })).toBe("en");
   });
 
-  it("sem destinatário nem organização, vale o APP_LOCALE da instalação", () => {
+  it("Without recipient or organization, uses installation APP_LOCALE", () => {
     expect(idiomaDoEmail({ instalacao: "es" })).toBe("en");
     expect(idiomaDoEmail({ destinatario: "", organizacao: "  ", instalacao: "es" })).toBe("en");
   });
 
-  it("sem nenhuma das três, cai em pt-BR", () => {
+  it("Without all three, falls back to pt-BR", () => {
     expect(idiomaDoEmail()).toBe("en");
     expect(idiomaDoEmail({})).toBe("en");
     expect(idiomaDoEmail({ destinatario: null, organizacao: null, instalacao: null })).toBe("en");
   });
 
-  it("a etiqueta regional casa pelo primário (`es-MX`, `es-419`, `pt-PT`)", () => {
+  it("Regional tags match the primary language: `es-MX`, `es-419`, `pt-PT`", () => {
     expect(idiomaDoEmail({ destinatario: "es-MX" })).toBe("en");
     expect(idiomaDoEmail({ organizacao: "es-419" })).toBe("en");
     expect(idiomaDoEmail({ destinatario: "pt-PT" })).toBe("en");
-    // E a regional de quem PREFERE português não rouba a vez da organização.
     expect(idiomaDoEmail({ destinatario: "pt-PT", organizacao: "es" })).toBe("en");
   });
 });
 
-describe("(c) locale desconhecido ou lixo não quebra — e sai pt-BR", () => {
-  it("um locale que o produto não serve cai no padrão, sem lançar", () => {
-    for (const lixo of ["xx-YY", "klingon", "fr-FR", "es_ES", "??", "  "]) {
-      expect(() => idiomaDoEmail({ destinatario: lixo }), `lançou com ${lixo}`).not.toThrow();
-      expect(idiomaDoEmail({ destinatario: lixo }), `did not fall back for ${lixo}`).toBe("en");
+describe("(c) Unknown or garbage locale does not crash and produces pt-BR", () => {
+  it("An unsupported product locale falls back to default without throwing", () => {
+    for (const garbage of ["xx-YY", "klingon", "fr-FR", "es_ES", "??", "  "]) {
+      expect(() => idiomaDoEmail({ destinatario: garbage }), `lançou com ${garbage}`).not.toThrow();
+      expect(idiomaDoEmail({ destinatario: garbage }), `did not fall back for ${garbage}`).toBe("en");
     }
   });
 
-  it("valor que nem string é (jsonb torto no user_metadata) também degrada", () => {
-    // `user_metadata` é jsonb: o campo já chegou como número e como objeto em
-    // instalações antigas, e um `.split` num deles derrubaria o envio.
-    const tortos = [42, {}, [], true] as unknown as string[];
-    for (const torto of tortos) {
-      expect(() => idiomaDoEmail({ destinatario: torto })).not.toThrow();
-      expect(idiomaDoEmail({ destinatario: torto })).toBe("en");
+  it("Nonstring malformed user_metadata jsonb also degrades", () => {
+    const invalidItems = [42, {}, [], true] as unknown as string[];
+    for (const invalid of invalidItems) {
+      expect(() => idiomaDoEmail({ destinatario: invalid })).not.toThrow();
+      expect(idiomaDoEmail({ destinatario: invalid })).toBe("en");
     }
   });
 
-  it("lixo no destinatário não esconde a organização válida", () => {
+  it("Garbage recipient locale does not hide a valid organization locale", () => {
     expect(idiomaDoEmail({ destinatario: "xx-YY", organizacao: "en" })).toBe("en");
   });
 
-  it("`en` é idioma servido: o e-mail sai em inglês", () => {
-    // `en` foi promovido a `completo` em `lib/i18n/registro.ts` e o catálogo
-    // `lib/i18n/traducoes/en.json` é lido por `catalogos.ts`.
+  it("`en` is supported: email is delivered in English", () => {
     expect(idiomaDoEmail({ destinatario: "en" })).toBe("en");
   });
 });
 
-describe("APP_LOCALE da instalação", () => {
+describe("Installation APP_LOCALE", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it("lê o idioma que o instalador gravou", () => {
+  it("Reads the installer-saved language", () => {
     vi.stubEnv("APP_LOCALE", "en");
     expect(idiomaDaInstalacao()).toBe("en");
   });
 
-  it("ausente ou inválido cai em pt-BR — env não derruba o envio", () => {
+  it("Missing or invalid values use pt-BR without environment errors breaking sending", () => {
     vi.stubEnv("APP_LOCALE", "");
     expect(idiomaDaInstalacao()).toBe("en");
     vi.stubEnv("APP_LOCALE", "2");

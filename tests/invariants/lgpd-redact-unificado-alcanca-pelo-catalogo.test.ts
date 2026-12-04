@@ -2,8 +2,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/** Colunas/decisões são texto; o catálogo é o banco que manda. */
-function lista(script: string): string[] {
+
+function list(script: string): string[] {
   return sql(script)
     .trim()
     .split("\n")
@@ -11,9 +11,9 @@ function lista(script: string): string[] {
     .filter(Boolean);
 }
 
-/** TODA tabela com FK para `contacts` — o catálogo, nunca uma lista à mão. */
-function tabelasComFkParaContato(): string[] {
-  return lista(`
+
+function tablesWithFkToContact(): string[] {
+  return list(`
     select cl.relname
       from pg_constraint c
       join pg_class cl on cl.oid = c.conrelid
@@ -23,9 +23,9 @@ function tabelasComFkParaContato(): string[] {
   `);
 }
 
-/** Tabelas com comando dentro da função única (corpo REAL instalado). */
-function tabelasNaCascata(): string[] {
-  return lista(`
+
+function tablesInCascata(): string[] {
+  return list(`
     select distinct m[1]
       from pg_proc p,
            lateral regexp_matches(
@@ -36,14 +36,14 @@ function tabelasNaCascata(): string[] {
   `);
 }
 
-function tabelasDeclaradasEmSeccao(): string[] {
-  return lista(`
+function tablesDeclaredInSection(): string[] {
+  return list(`
     select tabela from public.modulo_secoes_lgpd order by tabela;
   `);
 }
 
-function tabelasEmGatilhosDoContato(): string[] {
-  return lista(`
+function tablesInTriggersOfContact(): string[] {
+  return list(`
     select distinct m[1]
       from (
         select distinct pg_get_functiondef(p.oid) as def
@@ -60,16 +60,16 @@ function tabelasEmGatilhosDoContato(): string[] {
   `);
 }
 
-function corpo(funcao: string): string {
-  const linhas = lista(`
+function body(functionValue: string): string {
+  const rows = list(`
     select count(*) from pg_proc
-     where proname = '${funcao}' and pronamespace = 'public'::regnamespace;
+     where proname = '${functionValue}' and pronamespace = 'public'::regnamespace;
   `);
-  expect(linhas, `função ${funcao} não existe em public`).toEqual(["1"]);
+  expect(rows, `função ${functionValue} não existe em public`).toEqual(["1"]);
   return sql(`
     select pg_get_functiondef(p.oid)
       from pg_proc p
-     where p.proname = '${funcao}'
+     where p.proname = '${functionValue}'
        and p.pronamespace = 'public'::regnamespace;
   `);
 }
@@ -78,8 +78,8 @@ type Decisao =
   | { decidida: "redigir"; caminho: "cascata" | "gatilho" | "secao"; razao: string }
   | { decidida: "manter"; razao: string };
 
-const DECISOES: Record<string, Decisao> = {
-  // ── redigir na função única ───────────────────────────────────────────────
+const DECISIONS: Record<string, Decisao> = {
+
   contacts: {
     decidida: "redigir",
     caminho: "cascata",
@@ -169,7 +169,7 @@ const DECISOES: Record<string, Decisao> = {
     caminho: "cascata",
     razao: "0482 (grupos na inbox, #1647): subject é o NOME do grupo e vira null; contact_id aponta para o placeholder do grupo (contacts.kind = 'whatsapp_group'), e número, conversa e liga/desliga ficam. O que o TITULAR escreveu em grupo é redigido pelo gatilho fn_redigir_conversas_ao_anonimizar, em messages.",
   },
-  // ── redigir pela virada de is_anonymized (gatilho) ────────────────────────
+
   mensagens_agendadas: {
     decidida: "redigir",
     caminho: "gatilho",
@@ -250,7 +250,7 @@ const DECISOES: Record<string, Decisao> = {
     caminho: "gatilho",
     razao: "Doc 199 (pergunta 2 = A): ctwa_clid liga a pessoa ao anúncio em que clicou na Meta; fn_apaga_cliques_ctwa_de_contato_anonimizado (0806) APAGA as linhas do contato na virada de is_anonymized. Custo aceito: clique antigo reenviado pela Meta seria contado de novo.",
   },
-  // ── manter: a linha e o conteúdo ficam, por decisão ───────────────────────
+
   satisfacao_do_atendimento: {
     decidida: "manter",
     razao:
@@ -313,8 +313,8 @@ const DECISOES: Record<string, Decisao> = {
   },
 };
 
-/** As 11 tabelas da issue #1504 — nenhuma tem FK DIRETA, por isso medida à parte. */
-const DEZ_E_UM = [
+
+const TEN_E_ONE = [
   "orders",
   "sales",
   "voice_calls",
@@ -333,27 +333,27 @@ beforeAll(() => {
   sql("select public.fn_ouvidoria_provisionar();");
 });
 
-describe("LGPD: redact unificado — catálogo de FKs com decisão escrita", () => {
-  it("CONTROLE: o catálogo está vivo — `contacts` tem FK para si e há massa medida", () => {
-    const escopo = tabelasComFkParaContato();
+describe("LGPD: unified redact — catalog of FKs with written decision", () => {
+  it("CONTROL: the catalog is alive — `contacts` has FK for itself and there is measured mass", () => {
+    const scope = tablesWithFkToContact();
     expect(
-      escopo.length,
+      scope.length,
       "o catálogo devolveu menos de 30 tabelas — a FK mudou de nome ou a query quebrou, e TODO o resto passaria por vazio",
     ).toBeGreaterThanOrEqual(30);
-    expect(escopo).toContain("contacts");
-    expect(escopo).toContain("conversations");
+    expect(scope).toContain("contacts");
+    expect(scope).toContain("conversations");
   });
 
-  it("CONTROLE: a cascata e os gatilhos vieram do banco, com corpo", () => {
-    expect(tabelasNaCascata().length).toBeGreaterThanOrEqual(14);
-    expect(tabelasNaCascata()).toContain("contacts");
-    expect(tabelasEmGatilhosDoContato().length).toBeGreaterThanOrEqual(5);
+  it("CONTROL: the cascade and triggers came from the bench, with a body", () => {
+    expect(tablesInCascata().length).toBeGreaterThanOrEqual(14);
+    expect(tablesInCascata()).toContain("contacts");
+    expect(tablesInTriggersOfContact().length).toBeGreaterThanOrEqual(5);
   });
 
-  it("TODA tabela com FK para contacts tem decisão — tabela NOVA fora da cascata reprova", () => {
-    const semDecisao = tabelasComFkParaContato().filter((t) => !(t in DECISOES));
+  it("EVERY table with FK for contacts has a decision — NEW table outside the cascade fails", () => {
+    const withoutDecisao = tablesWithFkToContact().filter((t) => !(t in DECISIONS));
     expect(
-      semDecisao,
+      withoutDecisao,
       "Tabela nova com FK para `contacts` sem decisão escrita: anonimizar vai devolver " +
         "SUCESSO e esta tabela continua legível, com o SLA marcado como cumprido. " +
         "Acrescente a entrada aqui com `redigir` (caminho: cascata ou gatilho) ou " +
@@ -362,9 +362,9 @@ describe("LGPD: redact unificado — catálogo de FKs com decisão escrita", () 
     ).toEqual([]);
   });
 
-  it("Toda decisão nomeia tabela que existe — dívida morta não cobre o futuro", () => {
-    const escopo = new Set(tabelasComFkParaContato());
-    const obsoletas = Object.keys(DECISOES).filter((t) => !escopo.has(t));
+  it("Every decision names a table that exists — dead debt does not cover the future", () => {
+    const scope = new Set(tablesWithFkToContact());
+    const obsoletas = Object.keys(DECISIONS).filter((t) => !scope.has(t));
     expect(
       obsoletas,
       "Entrada de decisão para tabela sem FK para `contacts` — ou a FK saiu, ou o nome " +
@@ -373,49 +373,49 @@ describe("LGPD: redact unificado — catálogo de FKs com decisão escrita", () 
     ).toEqual([]);
   });
 
-  it("`redigir` na cascata: a função única do banco realmente alcança a tabela", () => {
-    const naCascata = new Set(tabelasNaCascata());
-    const fora = Object.entries(DECISOES)
+  it("`redigir` in cascade: single bank function actually reaches table", () => {
+    const inCascata = new Set(tablesInCascata());
+    const outside = Object.entries(DECISIONS)
       .filter(([, d]) => d.decidida === "redigir" && d.caminho === "cascata")
       .map(([t]) => t)
-      .filter((t) => !naCascata.has(t));
+      .filter((t) => !inCascata.has(t));
     expect(
-      fora,
+      outside,
       "Decisão `redigir` pela cascata, mas o corpo instalado de " +
         "`fn_lgpd_cascade_redact_contact` não tem o comando da tabela — a decisão " +
         "prometeu cobertura que o banco não dá.",
     ).toEqual([]);
   });
 
-  it("`redigir` por gatilho: a virada de is_anonymized alcança a tabela", () => {
-    const emGatilho = new Set(tabelasEmGatilhosDoContato());
-    const fora = Object.entries(DECISOES)
+  it("`redigir` by trigger: is_anonymized flip reaches table", () => {
+    const inTrigger = new Set(tablesInTriggersOfContact());
+    const outside = Object.entries(DECISIONS)
       .filter(([, d]) => d.decidida === "redigir" && d.caminho === "gatilho")
       .map(([t]) => t)
-      .filter((t) => !emGatilho.has(t));
+      .filter((t) => !inTrigger.has(t));
     expect(
-      fora,
+      outside,
       "Decisão `redigir` por gatilho, mas nenhum gatilho NÃO-interno e ativo em " +
         "`contacts` tem o comando da tabela — a virada acontece e nada é redigido.",
     ).toEqual([]);
   });
 
-  it("`redigir` por seção declarada: a D8 alcança a tabela e o gatilho está de pé", () => {
-    const emSeccao = new Set(tabelasDeclaradasEmSeccao());
-    const fora = Object.entries(DECISOES)
+  it("`redigir` per declared section: D8 reaches table and trigger is up", () => {
+    const inSection = new Set(tablesDeclaredInSection());
+    const outside = Object.entries(DECISIONS)
       .filter(([, d]) => d.decidida === "redigir" && d.caminho === "secao")
       .map(([t]) => t)
-      .filter((t) => !emSeccao.has(t));
+      .filter((t) => !inSection.has(t));
     expect(
-      fora,
+      outside,
       "Decisão `redigir` por seção declarada, mas `modulo_secoes_lgpd` não tem a linha da " +
         "tabela — a decisão prometeu o SQL dinâmico que o registro é quem dá. O registro " +
         "se escreve na provisionadora do módulo (e no topo da migration dele, para a " +
         "comanda que já existe).",
     ).toEqual([]);
-    // E o gatilho da D8 que consome o registro tem de estar instalado em contacts:
-    // sem ele o registro é só uma linha e ninguém redige nada.
-    const gatilho = lista(`
+
+
+    const trigger = list(`
       select tgname
         from pg_trigger t
         join pg_class c on c.oid = t.tgrelid
@@ -423,79 +423,79 @@ describe("LGPD: redact unificado — catálogo de FKs com decisão escrita", () 
          and not t.tgisinternal;
     `);
     expect(
-      gatilho,
+      trigger,
       "O gatilho `trg_lgpd_secoes_de_modulo` não está em `contacts` — a seção declarada " +
         "não tem quem a aplique, e a cobertura seria só papel.",
     ).toEqual(["trg_lgpd_secoes_de_modulo"]);
   });
 
-  it("`manter`: razão escrita, e a tabela fica FORA da cascata", () => {
-    const naCascata = new Set(tabelasNaCascata());
-    const semRazao: string[] = [];
-    const estaNaCascata: string[] = [];
-    for (const [t, d] of Object.entries(DECISOES)) {
+  it("`manter`: reason written, and the table is OUTSIDE the cascade", () => {
+    const inCascata = new Set(tablesInCascata());
+    const withoutReason: string[] = [];
+    const isInCascata: string[] = [];
+    for (const [t, d] of Object.entries(DECISIONS)) {
       if (d.decidida !== "manter") continue;
-      if (d.razao.trim().length < 50) semRazao.push(t);
-      if (naCascata.has(t)) estaNaCascata.push(t);
+      if (d.razao.trim().length < 50) withoutReason.push(t);
+      if (inCascata.has(t)) isInCascata.push(t);
     }
     expect(
-      semRazao,
+      withoutReason,
       "Decisão `manter` sem razão escrita — manter por padrão é o mesmo defeito " +
         "de não decidir. A razão precisa dizer POR QUÊ a tabela fica.",
     ).toEqual([]);
     expect(
-      estaNaCascata,
+      isInCascata,
       "Decisão `manter` para tabela que a cascata ALCANÇA — a decisão virou mentira; " +
         "troque para `redigir` para o invariante continuar descrevendo o banco.",
     ).toEqual([]);
   });
 
-  it("as 11 tabelas da issue estão alcançadas — pela função única ou pela seção declarada", () => {
-    const naCascata = new Set(tabelasNaCascata());
-    const emSeccao = new Set(tabelasDeclaradasEmSeccao());
-    const ausentes = DEZ_E_UM.filter((t) => !naCascata.has(t) && !emSeccao.has(t));
+  it("the issue's 11 tables are reached — by single function or by declared section", () => {
+    const inCascata = new Set(tablesInCascata());
+    const inSection = new Set(tablesDeclaredInSection());
+    const absent = TEN_E_ONE.filter((t) => !inCascata.has(t) && !inSection.has(t));
     expect(
-      ausentes,
+      absent,
       "Tabela da issue #1504 fora da função única E fora de `modulo_secoes_lgpd`: os dois " +
         "caminhos passaram a chamar a mesma função justamente para alcançá-las, e a D8 " +
         "acrescentou o terceiro caminho (seção declarada) para a comanda, que sem o " +
         "módulo não existe na instalação. Nenhum dos dois ⇒ nada é redigido.",
     ).toEqual([]);
-    // O controle que impede a exceção de virar esconderijo: `sales` só saiu da
-    // cascata porque ENTROU na seção — as duas provas juntas, nunca uma só.
-    expect(emSeccao, "`sales` saiu da cascata e não entrou em nenhuma seção declarada").toContain(
+
+
+    expect(inSection, "`sales` saiu da cascata e não entrou em nenhuma seção declarada").toContain(
       "sales",
     );
   });
 
-  it("contacts: consent, source_metadata e tags zerados NO PASSO 1", () => {
-    const corpoDaCascata = corpo("fn_lgpd_cascade_redact_contact");
-    const passo1 = /update\s+contacts\s+set([\s\S]*?);/.exec(corpoDaCascata)?.[1] ?? "";
-    expect(passo1.length, "passo 1 (o update de contacts) não encontrado na função").toBeGreaterThan(0);
-    for (const campo of ["consent = '{}'::jsonb", "source_metadata = '{}'::jsonb", "tags = '{}'::text[]"]) {
+  it("contacts: consent, source_metadata and tags zeroed IN STEP 1", () => {
+    const bodyOfCascata = body("fn_lgpd_cascade_redact_contact");
+    const step1 = /update\s+contacts\s+set([\s\S]*?);/.exec(bodyOfCascata)?.[1] ?? "";
+    expect(step1.length, "passo 1 (o update de contacts) não encontrado na função").toBeGreaterThan(0);
+    for (const field of ["consent = '{}'::jsonb", "source_metadata = '{}'::jsonb", "tags = '{}'::text[]"]) {
       expect(
-        passo1,
-        `contacts.${campo.split(" ")[0]} não é zerado no passo 1 — é o campo que a issue #1504 cobre junto com as 11 tabelas`,
-      ).toContain(campo);
+        step1,
+        `contacts.${field.split(" ")[0]} não é zerado no passo 1 — é o campo que a issue #1504 cobre junto com as 11 tabelas`,
+      ).toContain(field);
     }
-    expect(passo1).toContain("is_anonymized = true");
-    expect(passo1).toContain("anonymized_at = now()");
+    expect(step1).toContain("is_anonymized = true");
+    expect(step1).toContain("anonymized_at = now()");
   });
 
-  it("os DOIS caminhos chamam a mesma função — o portão chama a cascata e não redige", () => {
-    const doPortao = corpo("fn_lgpd_anonymize_contact");
+  it("BOTH paths call the same function — the gate calls the cascade and does not write", () => {
+    const ofPortao = body("fn_lgpd_anonymize_contact");
     expect(
-      doPortao,
+      ofPortao,
       "O portão do botão não chama `fn_lgpd_cascade_redact_contact` — os dois " +
         "caminhos voltaram a ter conjuntos diferentes, que é a causa da issue #1504.",
     ).toContain("fn_lgpd_cascade_redact_contact");
     expect(
-      doPortao,
+      ofPortao,
       "O portão tem escrita própria: um `update … set` no corpo seria a divergência " +
         "de novo, com a chamada dando a ilusão de cobertura.",
     ).not.toMatch(/\bupdate\s+(?:public\.)?"?[a-z_]+"?\s+set\b/i);
     expect(
-      doPortao,
+      ofPortao,
       "O portão perdeu o portão de MFA da 0229 — `create or replace` troca o corpo " +
         "inteiro e não avisa (a mesma classe que mfa-nao-some-em-funcao-recriada vigia).",
     ).toContain("fn_session_mfa_proven");

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-const PARES: Array<{
+const PAIRS: Array<{
   tabela: string;
   coluna: string;
   arquivo: string;
@@ -19,8 +19,8 @@ const PARES: Array<{
   {
     tabela: "extension_operations",
     coluna: "kind",
-    // O recibo das extensões (0271). Quatro cópias no TypeScript viraram uma; um kind
-    // novo que nascesse só no banco faria o navegador descartar o recibo como inválido.
+
+
     arquivo: "lib/extensions/vocabulario.ts",
     simbolo: "EXTENSION_OPERATION_KINDS",
   },
@@ -40,8 +40,8 @@ const PARES: Array<{
   {
     tabela: "crm_leads",
     coluna: "owner_kind",
-    // lib/types/leads.ts → OwnerKind (o `null` do tipo é a ausência de dono, e
-    // não um valor do CHECK — por isso não entra na lista).
+    // lib/types/leads.ts → OwnerKind (`null` in the type means no owner, and
+
     arquivo: "lib/types/leads.ts",
     simbolo: "OwnerKind",
   },
@@ -98,8 +98,8 @@ const PARES: Array<{
   {
     tabela: "messages",
     coluna: "sent_via",
-    // lib/types/messaging.ts → SentVia. A union deixa de viver inline em Message
-    // para o gate ler a fonte real em vez de manter uma terceira lista manual.
+    // lib/types/messaging.ts → SentVia. The union no longer lives inline in Message
+
     arquivo: "lib/types/messaging.ts",
     simbolo: "SentVia",
   },
@@ -146,8 +146,8 @@ const PARES: Array<{
     arquivo: "lib/tarefas/tipos.ts",
     simbolo: "SITUACOES_DA_TAREFA",
   },
-  // Módulo VoIP (0347/0348) — status fica de fora: é vocabulário de terceiro
-  // (binário WaCalls, compartilhado), mapeado na API — não é 1:1 com TS aqui.
+
+
   {
     tabela: "voice_calls",
     coluna: "direction",
@@ -227,38 +227,38 @@ const PARES: Array<{
   {
     tabela: "entregas_de_aviso_de_agendamento",
     coluna: "status",
-    // Migration 0707, no MESMO commit: um status só no CHECK seria linha que a
-    // tela não rotula; só no TypeScript, `23514` no UPDATE depois do envio.
+
+
     arquivo: "lib/agenda/vocabulario-do-aviso-de-agendamento.ts",
     simbolo: "STATUS_DA_ENTREGA_DE_AGENDAMENTO",
   },
   {
     tabela: "entregas_de_aviso_de_agendamento",
     coluna: "tipo",
-    // Migration 0707: aviso de um evento, ou o resumo das 7h.
+
     arquivo: "lib/agenda/vocabulario-do-aviso-de-agendamento.ts",
     simbolo: "TIPOS_DA_ENTREGA_DE_AGENDAMENTO",
   },
   {
     tabela: "entregas_de_aviso_de_agendamento",
     coluna: "alvo",
-    // Migration 9060: o número do dono ou o grupo da equipe.
+
     arquivo: "lib/agenda/vocabulario-do-aviso-de-agendamento.ts",
     simbolo: "ALVOS_DA_ENTREGA_DE_AGENDAMENTO",
   },
   {
     tabela: "entregas_de_aviso_de_agendamento",
     coluna: "evento",
-    // Migration 0707: os três eventos da agenda que o aviso escuta. Coluna
-    // `null`-ável (o resumo não tem evento), CHECK na forma `IS NULL OR`.
+
+
     arquivo: "lib/agenda/vocabulario-do-aviso-de-agendamento.ts",
     simbolo: "EVENTOS_DO_AVISO_DE_AGENDAMENTO",
   },
   {
     tabela: "entregas_de_aviso_de_agendamento",
     coluna: "erro_codigo",
-    // Migration 0707: o MESMO vocabulário do aviso de caso — mesmo canal, mesmo
-    // transporte, mesmas causas.
+
+
     arquivo: "lib/escalacao/vocabulario-do-aviso.ts",
     simbolo: "ERROS_DA_ENTREGA_DE_AVISO",
   },
@@ -277,16 +277,16 @@ const PARES: Array<{
   {
     tabela: "cobranca_planos",
     coluna: "intervalo",
-    // lib/cobranca/vocabulario.ts. Os sete pares da cobrança nascem no MESMO
-    // commit da migration 0583.
+    // lib/cobranca/vocabulario.ts. The seven billing pairs are born in the SAME
+
     arquivo: "lib/cobranca/vocabulario.ts",
     simbolo: "INTERVALOS",
   },
   {
     tabela: "cobranca_planos",
     coluna: "moeda",
-    // O CHECK é escrito como `= any (array[...])` para o extrator abaixo o ler
-    // como DEFINIÇÃO de vocabulário (um `= 'BRL'` solto não casa).
+
+
     arquivo: "lib/cobranca/vocabulario.ts",
     simbolo: "MOEDAS",
   },
@@ -297,7 +297,7 @@ const PARES: Array<{
     simbolo: "ESTADOS_DA_ASSINATURA",
   },
   {
-    // Migration 9312 (#3509): o estado do recebimento do cliente final.
+
     tabela: "pagamento_recebimentos",
     coluna: "status",
     arquivo: "lib/pagamentos/vocabulario.ts",
@@ -365,51 +365,51 @@ const PARES: Array<{
   },
 ];
 
-/** Tira um nível de parênteses externos, se ele envolver a expressão inteira. */
+
 function desembrulha(expr: string): string {
   let e = expr.trim();
   while (e.startsWith("(") && e.endsWith(")")) {
-    let nivel = 0;
-    let fechaNoFim = true;
+    let level = 0;
+    let closesInEnd = true;
     for (let i = 0; i < e.length; i++) {
-      if (e[i] === "(") nivel++;
+      if (e[i] === "(") level++;
       else if (e[i] === ")") {
-        nivel--;
-        if (nivel === 0 && i < e.length - 1) {
-          fechaNoFim = false;
+        level--;
+        if (level === 0 && i < e.length - 1) {
+          closesInEnd = false;
           break;
         }
       }
     }
-    if (!fechaNoFim) break;
+    if (!closesInEnd) break;
     e = e.slice(1, -1).trim();
   }
   return e;
 }
 
-function literaisSeDefine(def: string, coluna: string): string[] | null {
-  const semCheck = desembrulha(def.trim().replace(/^CHECK\s*/i, ""));
-  const col = coluna.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function literalsIfDefine(def: string, column: string): string[] | null {
+  const withoutCheck = desembrulha(def.trim().replace(/^CHECK\s*/i, ""));
+  const col = column.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-  // "col IS NULL OR <resto>" — a permissão de nulo não descaracteriza a definição.
-  const semNulo = desembrulha(
-    desembrulha(semCheck).replace(new RegExp(`^\\(?${col}\\)?\\s+IS NULL\\)?\\s+OR\\s+`, "i"), ""),
+
+  const withoutNulo = desembrulha(
+    desembrulha(withoutCheck).replace(new RegExp(`^\\(?${col}\\)?\\s+IS NULL\\)?\\s+OR\\s+`, "i"), ""),
   );
 
-  const m = new RegExp(`^\\(?${col}\\)?\\s*=\\s*ANY\\s*\\(ARRAY\\[(.+)\\]\\)$`, "is").exec(semNulo);
+  const m = new RegExp(`^\\(?${col}\\)?\\s*=\\s*ANY\\s*\\(ARRAY\\[(.+)\\]\\)$`, "is").exec(withoutNulo);
   if (!m) return null;
   return [...m[1]!.matchAll(/'([^']+)'::text/g)].map((x) => x[1]!).sort();
 }
 
-function valoresDoCheck(tabela: string, coluna: string): string[] {
+function valuesOfCheck(table: string, column: string): string[] {
   const bruto = sql(
     `select pg_get_constraintdef(k.oid)
        from pg_constraint k
        join pg_class c on c.oid = k.conrelid
        join pg_attribute a on a.attrelid = c.oid and a.attnum = any(k.conkey)
       where k.contype = 'c'
-        and c.relname = '${tabela}'
-        and a.attname = '${coluna}'
+        and c.relname = '${table}'
+        and a.attname = '${column}'
       order by k.conname`,
   );
 
@@ -417,12 +417,12 @@ function valoresDoCheck(tabela: string, coluna: string): string[] {
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean)
-    .map((def) => ({ def, valores: literaisSeDefine(def, coluna) }))
+    .map((def) => ({ def, valores: literalsIfDefine(def, column) }))
     .filter((x): x is { def: string; valores: string[] } => x.valores !== null);
 
   if (definidoras.length > 1) {
     throw new Error(
-      `${tabela}.${coluna}: ${definidoras.length} constraints DEFINEM o vocabulário — ` +
+      `${table}.${column}: ${definidoras.length} constraints DEFINEM o vocabulário — ` +
         `me recuso a escolher uma, porque escolher errado dá veredito falso sobre ` +
         `todos os pares. Constraints:\n` +
         definidoras.map((d) => `  ${d.def}`).join("\n"),
@@ -431,70 +431,70 @@ function valoresDoCheck(tabela: string, coluna: string): string[] {
   return definidoras[0]?.valores ?? [];
 }
 
-function literaisDoUnionType(arquivo: string, simbolo: string): string[] {
-  let fonte: string;
+function literalsOfUnionType(file: string, symbol: string): string[] {
+  let source: string;
   try {
-    fonte = readFileSync(arquivo, "utf8");
+    source = readFileSync(file, "utf8");
   } catch {
     throw new Error(
-      `extrator de vocabulário: não consegui ler ${arquivo} (par ${simbolo}). ` +
+      `extrator de vocabulário: não consegui ler ${file} (par ${symbol}). ` +
         `O arquivo mudou de lugar? Corrigir o caminho é o conserto; apagar o par NÃO.`,
     );
   }
 
-  const semComentarios = fonte.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
+  const withoutComments = source.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
 
   const decl =
-    new RegExp(`type\\s+${simbolo}\\s*=([^;]*);`, "s").exec(semComentarios) ??
-    new RegExp(`const\\s+${simbolo}\\s*=\\s*(\\[[^\\]]*\\])\\s*as\\s+const`, "s").exec(
-      semComentarios,
+    new RegExp(`type\\s+${symbol}\\s*=([^;]*);`, "s").exec(withoutComments) ??
+    new RegExp(`const\\s+${symbol}\\s*=\\s*(\\[[^\\]]*\\])\\s*as\\s+const`, "s").exec(
+      withoutComments,
     );
   if (!decl) {
     throw new Error(
-      `extrator de vocabulário: não achei \`type ${simbolo} = ...;\` nem ` +
-        `\`const ${simbolo} = [...] as const\` em ${arquivo}. Se o símbolo mudou de nome ou ` +
+      `extrator de vocabulário: não achei \`type ${symbol} = ...;\` nem ` +
+        `\`const ${symbol} = [...] as const\` em ${file}. Se o símbolo mudou de nome ou ` +
         `de forma, ENSINE O EXTRATOR — deixar isto falhar em silêncio devolveria lista vazia ` +
         `e o par passaria sem ler nada.`,
     );
   }
 
-  // Comentários saem ANTES da extração: um `// "user" era o default` no meio do
-  // union entraria como valor e o par reprovaria por motivo falso.
-  const corpo = decl[1]!.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
-  const valores = [...corpo.matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1]!);
 
-  if (valores.length === 0) {
+
+  const body = decl[1]!.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, " ");
+  const values = [...body.matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1]!);
+
+  if (values.length === 0) {
     throw new Error(
-      `extrator de vocabulário: \`type ${simbolo}\` em ${arquivo} não rendeu literal nenhum. ` +
+      `extrator de vocabulário: \`type ${symbol}\` em ${file} não rendeu literal nenhum. ` +
         `Isso é falha do INSTRUMENTO, não vocabulário vazio — union type de vocabulário ` +
         `sem membro não existe.`,
     );
   }
-  return [...valores].sort();
+  return [...values].sort();
 }
 
-describe("vocabulário: banco × TypeScript", () => {
-  it("a tabela de pares não pode vir vazia", () => {
-    // Sem esta guarda, esvaziar PARES faria a suíte passar sem verificar nada —
-    // verde vácuo no nível do arquivo, que esta entrega já pegou duas vezes.
-    expect(PARES.length).toBeGreaterThan(0);
+describe("vocabulary: bank × TypeScript", () => {
+  it("the pairs table cannot be empty", () => {
+
+
+    expect(PAIRS.length).toBeGreaterThan(0);
   });
 
-  for (const par of PARES) {
-    it(`${par.tabela}.${par.coluna} aceita exatamente o que ${par.simbolo} (${par.arquivo}) declara`, () => {
-      const noBanco = valoresDoCheck(par.tabela, par.coluna);
+  for (const pair of PAIRS) {
+    it(`${pair.tabela}.${pair.coluna} accepts exactly what ${pair.simbolo} (${pair.arquivo}) declares`, () => {
+      const inDatabase = valuesOfCheck(pair.tabela, pair.coluna);
       expect(
-        noBanco.length,
-        `${par.tabela}.${par.coluna} não tem CHECK de conjunto — ou a coluna mudou, ou o par saiu da lista`,
+        inDatabase.length,
+        `${pair.tabela}.${pair.coluna} não tem CHECK de conjunto — ou a coluna mudou, ou o par saiu da lista`,
       ).toBeGreaterThan(0);
 
-      const noTs = literaisDoUnionType(par.arquivo, par.simbolo);
+      const inTs = literalsOfUnionType(pair.arquivo, pair.simbolo);
       expect(
-        noBanco,
+        inDatabase,
         `divergência de vocabulário — o compilador NÃO pega esta:\n` +
-          `  banco aceita: ${noBanco.join(", ")}\n` +
-          `  ${par.simbolo} (${par.arquivo}) declara: ${noTs.join(", ")}`,
-      ).toEqual(noTs);
+          `  banco aceita: ${inDatabase.join(", ")}\n` +
+          `  ${pair.simbolo} (${pair.arquivo}) declara: ${inTs.join(", ")}`,
+      ).toEqual(inTs);
     });
   }
 });

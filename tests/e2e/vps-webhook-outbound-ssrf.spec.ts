@@ -23,8 +23,8 @@ function loadCreds(): Creds {
 }
 
 function loadInternalSecret(): string {
-  const envDeTeste = carregarEnvLocal();
-  const secret = envDeTeste.INTERNAL_SECRET;
+  const envOfTeste = carregarEnvLocal();
+  const secret = envOfTeste.INTERNAL_SECRET;
   if (!secret) throw new Error("INTERNAL_SECRET não encontrado em .env.local");
   return secret;
 }
@@ -53,7 +53,7 @@ async function selectFirstOption(page: Page, combobox: Locator): Promise<void> {
   await page.getByRole("option").first().click();
 }
 
-test.describe("J6.8 — anti-SSRF do outbound call_webhook (real, ponta a ponta)", () => {
+test.describe("J6.8 — outbound call_webhook anti-SSRF (real, end-to-end)", () => {
   test.setTimeout(180_000);
 
   let receiver: http.Server;
@@ -61,23 +61,21 @@ test.describe("J6.8 — anti-SSRF do outbound call_webhook (real, ponta a ponta)
   let receiverUrl = "";
 
   test.beforeAll(async () => {
-    // Receiver HTTP real: conta toda requisição que chegar. O guard deve impedir
-    // qualquer hit — se este contador subir, o anti-SSRF vazou.
     receiver = http.createServer((req, res) => {
       receiverHits += 1;
       res.writeHead(200, { "content-type": "application/json" });
       res.end('{"ok":true}');
     });
-    await new Promise<void>((resolve) => receiver.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolves) => receiver.listen(0, "127.0.0.1", resolves));
     const port = (receiver.address() as AddressInfo).port;
     receiverUrl = `http://127.0.0.1:${port}/inbound-privado`;
   });
 
   test.afterAll(async () => {
-    await new Promise<void>((resolve) => receiver.close(() => resolve()));
+    await new Promise<void>((resolves) => receiver.close(() => resolves()));
   });
 
-  test("regra call_webhook para host interno → run falha e receiver recebe ZERO hits", async ({
+  test("call_webhook rule for internal host → run fails and receiver receives ZERO hits", async ({
     page,
     request,
   }) => {
@@ -85,7 +83,6 @@ test.describe("J6.8 — anti-SSRF do outbound call_webhook (real, ponta a ponta)
     let ruleCreated = false;
 
     try {
-      // --- fonte inbound (para gerar o lead que dispara a regra) ---
       await login(page, creds.users.manager!.email);
       await page.getByRole("link", { name: "Webhooks" }).click();
       await page.waitForURL(/\/app\/webhooks/);
@@ -105,7 +102,6 @@ test.describe("J6.8 — anti-SSRF do outbound call_webhook (real, ponta a ponta)
       const sourceUrl = `${APP_URL}/api/v1/webhooks/in/${created.data.path_token}`;
       await page.keyboard.press("Escape");
 
-      // --- automação: gatilho lead novo → ação "Avisar outro sistema (webhook)" ---
       await page.getByRole("tab", { name: "Automations" }).click();
       await page.getByRole("button", { name: /Nova automação|Criar primeira automação/ }).click();
       const ruleSheet = page.getByRole("dialog");
@@ -137,7 +133,6 @@ test.describe("J6.8 — anti-SSRF do outbound call_webhook (real, ponta a ponta)
         { timeout: 15_000 },
       );
 
-      // --- dispara lead real → drena ---
       const leadRes = await request.post(sourceUrl, {
         data: { nome: `SSRF Lead ${ts}`, telefone: "11987650000" },
       });
@@ -153,7 +148,6 @@ test.describe("J6.8 — anti-SSRF do outbound call_webhook (real, ponta a ponta)
       };
       await drenar();
 
-      // --- aba Atividade: a run aparece e NÃO é Sucesso (ação outbound barrada) ---
       await page.getByRole("tab", { name: "Activity" }).click();
       const runTitle = page.getByText(RULE_NAME, { exact: true }).first();
       const runCard = cardOf(runTitle);
@@ -168,10 +162,8 @@ test.describe("J6.8 — anti-SSRF do outbound call_webhook (real, ponta a ponta)
         await page.waitForTimeout(1000);
       }
       expect(appeared, "a run da automação não apareceu na aba Atividade").toBe(true);
-      // a run não pode ter dado Sucesso — a ação outbound tem que ter falhado
       await expect(runCard.getByText(/Falhou|Parcial/)).toBeVisible({ timeout: 10_000 });
 
-      // --- a PROVA de segurança: o receiver interno nunca foi tocado ---
       expect(
         receiverHits,
         `anti-SSRF vazou: o receiver interno recebeu ${receiverHits} requisição(ões)`,

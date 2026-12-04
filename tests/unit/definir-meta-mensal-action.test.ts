@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
 
-let papel = "manager";
-let emDivida = false;
-let existente: { id: string; alvo: number } | null = null;
+let role = "manager";
+let inDebt = false;
+let existing: { id: string; alvo: number } | null = null;
 const inseridas: Array<Record<string, unknown>> = [];
-const atualizadas: Array<{ valores: Record<string, unknown>; filtros: Array<[string, unknown]> }> = [];
-const leiturasPorOrg: unknown[] = [];
+const updated: Array<{ valores: Record<string, unknown>; filtros: Array<[string, unknown]> }> = [];
+const readingsByOrg: unknown[] = [];
 const auditadas: Array<Record<string, unknown>> = [];
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -25,37 +25,37 @@ vi.mock("@/lib/auth/server", () => ({
     platform_admin_scope: null,
     support: null,
   })),
-  resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, name: "Store", role: papel })),
-  mfaEmDivida: vi.fn(async () => emDivida),
+  resolveActiveOrg: vi.fn(async () => ({ orgId: ORG, name: "Store", role: role })),
+  mfaEmDivida: vi.fn(async () => inDebt),
 }));
 
-function cadeiaDeLeitura() {
+function chainOfReading() {
   const c = {
     select: () => c,
-    eq: (coluna: string, valor: unknown) => {
-      if (coluna === "organization_id") leiturasPorOrg.push(valor);
+    eq: (column: string, value: unknown) => {
+      if (column === "organization_id") readingsByOrg.push(value);
       return c;
     },
     is: () => c,
-    maybeSingle: async () => ({ data: existente, error: null }),
+    maybeSingle: async () => ({ data: existing, error: null }),
   };
   return c;
 }
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    from: (_tabela: string) => ({
-      ...cadeiaDeLeitura(),
-      insert: async (linha: Record<string, unknown>) => {
-        inseridas.push(linha);
+    from: (table: string) => ({
+      ...chainOfReading(),
+      insert: async (row: Record<string, unknown>) => {
+        inseridas.push(row);
         return { error: null };
       },
-      update: (valores: Record<string, unknown>) => {
-        const filtros: Array<[string, unknown]> = [];
-        atualizadas.push({ valores, filtros });
+      update: (values: Record<string, unknown>) => {
+        const filters: Array<[string, unknown]> = [];
+        updated.push({ valores: values, filtros: filters });
         const u = {
-          eq: (coluna: string, valor: unknown) => {
-            filtros.push([coluna, valor]);
+          eq: (column: string, value: unknown) => {
+            filters.push([column, value]);
             return u;
           },
           then: (resolve: (v: { error: null }) => void) => resolve({ error: null }),
@@ -66,22 +66,22 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-const { definirMetaMensal } = await import("@/app/actions/settings/definirMetaMensal");
+const { definirMetaMensal: setGoalMensal } = await import("@/app/actions/settings/definirMetaMensal");
 
 beforeEach(() => {
-  papel = "manager";
-  emDivida = false;
-  existente = null;
+  role = "manager";
+  inDebt = false;
+  existing = null;
   inseridas.length = 0;
-  atualizadas.length = 0;
-  leiturasPorOrg.length = 0;
+  updated.length = 0;
+  readingsByOrg.length = 0;
   auditadas.length = 0;
 });
 
 describe("definirMetaMensal", () => {
-  it.each(["manager", "admin"])("%s grava a meta da empresa", async (p) => {
-    papel = p;
-    expect(await definirMetaMensal({ periodo: "2026-10", alvo: 40 })).toEqual({ ok: true });
+  it.each(["manager", "admin"])("%s records the company's goal", async (p) => {
+    role = p;
+    expect(await setGoalMensal({ periodo: "2026-10", alvo: 40 })).toEqual({ ok: true });
     expect(inseridas).toEqual([
       expect.objectContaining({
         organization_id: ORG,
@@ -97,44 +97,44 @@ describe("definirMetaMensal", () => {
     ]);
   });
 
-  it.each(["agent", "viewer"])("%s → forbidden_role, e nada é gravado nem auditado", async (p) => {
-    papel = p;
-    expect(await definirMetaMensal({ periodo: "2026-10", alvo: 40 })).toEqual({
+  it.each(["agent", "viewer"])("%s → forbidden_role, and nothing is recorded or audited", async (p) => {
+    role = p;
+    expect(await setGoalMensal({ periodo: "2026-10", alvo: 40 })).toEqual({
       ok: false,
       error: "forbidden_role",
     });
     expect(inseridas).toEqual([]);
-    expect(atualizadas).toEqual([]);
+    expect(updated).toEqual([]);
     expect(auditadas).toEqual([]);
   });
 
-  it("sessão devendo o código → mfa_required, e nada é lido, gravado nem auditado", async () => {
-    emDivida = true;
-    expect(await definirMetaMensal({ periodo: "2026-10", alvo: 40 })).toEqual({
+  it("session owing the code → mfa_required, and nothing is read, written or audited", async () => {
+    inDebt = true;
+    expect(await setGoalMensal({ periodo: "2026-10", alvo: 40 })).toEqual({
       ok: false,
       error: "mfa_required",
     });
-    expect(leiturasPorOrg).toEqual([]);
+    expect(readingsByOrg).toEqual([]);
     expect(inseridas).toEqual([]);
     expect(auditadas).toEqual([]);
   });
 
-  it("a organização vem da sessão: um organization_id no input é ignorado", async () => {
+  it("organization comes from session: an organization_id in the input is ignored", async () => {
     const input = { periodo: "2026-10", alvo: 40, organization_id: "outra" } as unknown as Parameters<
-      typeof definirMetaMensal
+      typeof setGoalMensal
     >[0];
-    expect(await definirMetaMensal(input)).toEqual({ ok: true });
-    expect(leiturasPorOrg).toEqual([ORG]);
+    expect(await setGoalMensal(input)).toEqual({ ok: true });
+    expect(readingsByOrg).toEqual([ORG]);
     expect(inseridas[0]?.organization_id).toBe(ORG);
   });
 
-  it("regravar o mesmo mês ATUALIZA a linha da organização e audita de quanto para quanto", async () => {
-    existente = { id: "meta-1", alvo: 40 };
-    expect(await definirMetaMensal({ periodo: "2026-10", alvo: 25 })).toEqual({ ok: true });
+  it("re-record the same month UPDATE the organization line and audit from how much to how much", async () => {
+    existing = { id: "meta-1", alvo: 40 };
+    expect(await setGoalMensal({ periodo: "2026-10", alvo: 25 })).toEqual({ ok: true });
     expect(inseridas).toEqual([]);
-    expect(atualizadas).toHaveLength(1);
-    expect(atualizadas[0]?.valores).toEqual(expect.objectContaining({ alvo: 25 }));
-    expect(atualizadas[0]?.filtros).toEqual([
+    expect(updated).toHaveLength(1);
+    expect(updated[0]?.valores).toEqual(expect.objectContaining({ alvo: 25 }));
+    expect(updated[0]?.filtros).toEqual([
       ["id", "meta-1"],
       ["organization_id", ORG],
     ]);
@@ -147,9 +147,9 @@ describe("definirMetaMensal", () => {
     ]);
   });
 
-  it("mês fora do formato é recusado antes de qualquer leitura", async () => {
-    const r = await definirMetaMensal({ periodo: "2026-13", alvo: 40 });
+  it("month out of format is refused before any reading", async () => {
+    const r = await setGoalMensal({ periodo: "2026-13", alvo: 40 });
     expect(r).toEqual(expect.objectContaining({ ok: false, error: "validation_failed" }));
-    expect(leiturasPorOrg).toEqual([]);
+    expect(readingsByOrg).toEqual([]);
   });
 });

@@ -3,36 +3,36 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 
-/** O que o dublê do quadro registrou — é assim que se mede a prop, não a cor. */
-const visto = vi.hoisted(() => ({
+
+const visa = vi.hoisted(() => ({
   somenteLeitura: null as boolean | null,
   podeRenomearEtapa: null as boolean | null,
 }));
 
-const arquivado = vi.hoisted(() => ({ valor: true }));
-const carregando = vi.hoisted(() => ({ valor: false }));
-const parametros = vi.hoisted(() => ({ valor: "" }));
+const archived = vi.hoisted(() => ({ valor: true }));
+const loading = vi.hoisted(() => ({ valor: false }));
+const parameters = vi.hoisted(() => ({ valor: "" }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   usePathname: () => "/app/pipelines/p-1",
-  useSearchParams: () => new URLSearchParams(parametros.valor),
+  useSearchParams: () => new URLSearchParams(parameters.valor),
 }));
 vi.mock("@/hooks/kanban/useBoard", () => ({
-  // Como o hook real: com `enabled: false` a consulta não roda e não há dado.
-  useBoard: (_id: string, _lead: string | null, opcoes?: { enabled?: boolean }) => ({
-    data: carregando.valor || opcoes?.enabled === false ? undefined : {
+
+  useBoard: (id: string, lead: string | null, options?: { enabled?: boolean }) => ({
+    data: loading.valor || options?.enabled === false ? undefined : {
       pipeline: {
         id: "p-1",
         name: "Comercial 2025",
         vocabulary: null,
         settings: {},
-        is_archived: arquivado.valor,
+        is_archived: archived.valor,
       },
       stages: [],
       leads: [],
     },
-    isLoading: carregando.valor,
+    isLoading: loading.valor,
     error: null,
     pulses: [],
     realtimeStatus: "SUBSCRIBED",
@@ -46,25 +46,25 @@ vi.mock("@/components/kanban/ListaDoFunil", () => ({ ListaDoFunil: () => null })
 vi.mock("@/components/kanban/CalendarioDoFunil", () => ({ CalendarioDoFunil: () => null }));
 vi.mock("@/components/kanban/KanbanBoard", () => ({
   KanbanBoard: (props: { somenteLeitura?: boolean; podeRenomearEtapa?: boolean }) => {
-    visto.somenteLeitura = props.somenteLeitura ?? false;
-    visto.podeRenomearEtapa = props.podeRenomearEtapa ?? false;
+    visa.somenteLeitura = props.somenteLeitura ?? false;
+    visa.podeRenomearEtapa = props.podeRenomearEtapa ?? false;
     return <div data-testid="quadro" />;
   },
 }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
-const FUNIL_LEVE = {
+const PIPELINE_LIGHT = {
   id: "p-1",
   name: "Comercial 2025",
   vocabulary: null,
   settings: {},
   is_archived: true,
 } as unknown as Pipeline;
-const ETAPAS = [
+const STAGES = [
   { id: "e-1", name: "Prospecting", position: 0, is_won: false, is_lost: false },
 ] as unknown as Stage[];
 
-function montarPagina() {
+function buildPage() {
   return import("@/app/app/pipelines/[id]/_client").then(({ PipelinePageClient }) =>
     render(
       <PipelinePageClient
@@ -72,36 +72,36 @@ function montarPagina() {
         initialName="Comercial 2025"
         role="admin"
         funis={[]}
-        funilInicial={FUNIL_LEVE}
-        etapasIniciais={ETAPAS}
+        funilInicial={PIPELINE_LIGHT}
+        etapasIniciais={STAGES}
       />,
     ),
   );
 }
 
 beforeEach(() => {
-  arquivado.valor = true;
-  carregando.valor = false;
-  parametros.valor = "";
-  visto.somenteLeitura = null;
-  visto.podeRenomearEtapa = null;
+  archived.valor = true;
+  loading.valor = false;
+  parameters.valor = "";
+  visa.somenteLeitura = null;
+  visa.podeRenomearEtapa = null;
 });
 
-describe("a página de um funil arquivado (#1298, item 1)", () => {
-  it("avisa que é leitura e leva de volta aos Funis", async () => {
-    await montarPagina();
+describe("the page of an archived funnel (#1298, item 1)", () => {
+  it("warns that it is reading and takes it back to Funis", async () => {
+    await buildPage();
 
-    const aviso = screen.getByTestId("funil-arquivado-aviso");
-    expect(aviso.textContent).toMatch(/Archived/i);
-    expect(aviso.textContent).toMatch(/Read/i);
+    const notice = screen.getByTestId("funil-arquivado-aviso");
+    expect(notice.textContent).toMatch(/Archived/i);
+    expect(notice.textContent).toMatch(/Read/i);
     expect(screen.getByTestId("funil-arquivado-ir-para-funis")).toHaveAttribute(
       "href",
       "/app/kanban",
     );
   });
 
-  it("não oferece criar negócio nem as abas que escrevem (Lista e Calendário)", async () => {
-    await montarPagina();
+  it("does not offer creating business or writing tabs (List and Calendar)", async () => {
+    await buildPage();
 
     expect(screen.queryByRole("button", { name: /New deal/ })).toBeNull();
     expect(screen.queryByTestId("visao-quadro")).toBeNull();
@@ -109,38 +109,38 @@ describe("a página de um funil arquivado (#1298, item 1)", () => {
     expect(screen.queryByTestId("visao-calendario")).toBeNull();
   });
 
-  it("entrega o quadro em leitura, e sem renomear etapa nem para quem é admin", async () => {
-    await montarPagina();
+  it("delivers the table to read, and without renaming the stage, not even for those who are admins", async () => {
+    await buildPage();
 
-    expect(visto.somenteLeitura).toBe(true);
-    expect(visto.podeRenomearEtapa).toBe(false);
+    expect(visa.somenteLeitura).toBe(true);
+    expect(visa.podeRenomearEtapa).toBe(false);
   });
 
-  it("com ?visao=lista na URL, o funil arquivado ainda carrega e mostra o quadro", async () => {
-    parametros.valor = "visao=lista";
-    await montarPagina();
+  it("with ?vision=lista in the URL, the archived funnel still loads and shows the board", async () => {
+    parameters.valor = "visao=lista";
+    await buildPage();
 
     expect(screen.getByTestId("quadro")).toBeTruthy();
-    expect(visto.somenteLeitura).toBe(true);
+    expect(visa.somenteLeitura).toBe(true);
   });
 
-  it("enquanto o quadro carrega, o funil do servidor já fecha o Novo negócio e as abas", async () => {
-    carregando.valor = true;
-    await montarPagina();
+  it("while the board loads, the server funnel already closes the New business and tabs", async () => {
+    loading.valor = true;
+    await buildPage();
 
     expect(screen.getByTestId("funil-arquivado-aviso")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /New deal/ })).toBeNull();
     expect(screen.queryByTestId("visao-lista")).toBeNull();
   });
 
-  it("no funil VIVO nada disso vale: o botão e as abas continuam, e o quadro escreve", async () => {
-    arquivado.valor = false;
-    await montarPagina();
+  it("none of this applies to the VIVO funnel: the button and tabs remain, and the board writes", async () => {
+    archived.valor = false;
+    await buildPage();
 
     expect(screen.queryByTestId("funil-arquivado-aviso")).toBeNull();
     expect(screen.getByRole("button", { name: /New deal/ })).toBeTruthy();
     expect(screen.getByTestId("visao-quadro")).toBeTruthy();
-    expect(visto.somenteLeitura).toBe(false);
-    expect(visto.podeRenomearEtapa).toBe(true);
+    expect(visa.somenteLeitura).toBe(false);
+    expect(visa.podeRenomearEtapa).toBe(true);
   });
 });

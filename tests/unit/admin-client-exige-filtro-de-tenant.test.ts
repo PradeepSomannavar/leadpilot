@@ -14,17 +14,17 @@ import { RAIZ_DO_REPO, arquivosDeCodigo, caminhoRelativo } from "./helpers/varre
 
 const RAIZES = ["app", "lib", "workers"] as const;
 
-/** Métodos do PostgREST cujo primeiro argumento restringe a consulta. */
-const FILTROS = new Set([
+
+const FILTERS = new Set([
   "eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "is", "in", "contains",
   "containedBy", "overlaps", "or", "and", "filter", "match", "not", "textSearch",
 ]);
 
-const CRIAM_LINHA = new Set(["insert", "upsert"]);
+const CREATE_ROW = new Set(["insert", "upsert"]);
 
-const COLUNA_DO_TENANT = "organization_id";
+const COLUMN_OF_TENANT = "organization_id";
 
-const PLATAFORMA: readonly { caminho: string; motivo: string }[] = [
+const PLATFORM: readonly { caminho: string; motivo: string }[] = [
   {
     caminho: "app/api/v1/admin/",
     motivo:
@@ -34,7 +34,7 @@ const PLATAFORMA: readonly { caminho: string; motivo: string }[] = [
   },
 ];
 
-const SEM_FILTRO_LIBERADO: readonly { arquivo: string; tabela: string; motivo: string }[] = [
+const WITHOUT_FILTER_RELEASED: readonly { arquivo: string; tabela: string; motivo: string }[] = [
   {
     arquivo: "app/admin/(protected)/extensoes/page.tsx",
     tabela: "organization_extensions",
@@ -72,7 +72,7 @@ const ESTEIRAS: readonly { caminho: string; motivo: string }[] = [
   },
 ];
 
-const CHAVE_SEM_TENANT_LIBERADA: readonly { arquivo: string; tabela: string; motivo: string }[] = [
+const KEY_WITHOUT_TENANT_RELEASED: readonly { arquivo: string; tabela: string; motivo: string }[] = [
   {
     arquivo: "app/api/v1/ai/skills/[name]/route.ts",
     tabela: "skill_versions",
@@ -102,33 +102,33 @@ const CHAVE_SEM_TENANT_LIBERADA: readonly { arquivo: string; tabela: string; mot
   },
 ];
 
-interface Cadeia {
+interface Chain {
   arquivo: string;
   linha: number;
   tabela: string;
   cliente: string;
-  /** `insert`/`upsert` — a linha nova entra aqui. */
+
   criaLinha: boolean;
-  /** Método que restringe (com argumento) em algum passo da cadeia. */
+
   filtra: boolean;
-  /** `organization_id` no filtro, no payload, no `onConflict` ou na declaração do payload. */
+
   carregaOTenant: boolean;
 }
 
-function arquivosDeSchema(): string[] {
+function filesOfSchema(): string[] {
   const dir = path.join(RAIZ_DO_REPO, "supabase", "migrations");
   let migrations: string[] = [];
   try {
     migrations = readdirSync(dir).filter((n) => n.endsWith(".sql"));
   } catch {
-    migrations = []; // sem migrations — o baseline abaixo segue valendo
+    migrations = [];
   }
   return ["supabase/baseline.sql", ...migrations.sort().map((n) => `supabase/migrations/${n}`)];
 }
 
-function tabelasTenantAware(): Set<string> {
-  const nomes = new Set<string>();
-  for (const rel of arquivosDeSchema()) {
+function tablesTenantAware(): Set<string> {
+  const names = new Set<string>();
+  for (const rel of filesOfSchema()) {
     let sql = "";
     try {
       sql = readFileSync(path.join(RAIZ_DO_REPO, rel), "utf8");
@@ -138,165 +138,165 @@ function tabelasTenantAware(): Set<string> {
     for (const m of sql.matchAll(
       /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:"?public"?\.)?"?([a-z_][a-z0-9_]*)"?\s*\(([\s\S]*?)\n\);/gi,
     )) {
-      if (/\borganization_id\b/.test(m[2] ?? "")) nomes.add(m[1] ?? "");
+      if (/\borganization_id\b/.test(m[2] ?? "")) names.add(m[1] ?? "");
     }
     for (const m of sql.matchAll(
       /alter\s+table\s+(?:only\s+)?(?:"?public"?\.)?"?([a-z_][a-z0-9_]*)"?[\s\S]{0,400}?add\s+column\s+(?:if\s+not\s+exists\s+)?"?organization_id"?/gi,
     )) {
-      nomes.add(m[1] ?? "");
+      names.add(m[1] ?? "");
     }
   }
-  nomes.delete("");
-  return nomes;
+  names.delete("");
+  return names;
 }
 
-/** Os identificadores usados numa expressão — inclusive dentro de objeto/array. */
-function identificadores(no: ts.Expression, acc: Set<string>): void {
-  if (ts.isIdentifier(no)) {
-    acc.add(no.text);
+
+function identifiers(inValue: ts.Expression, acc: Set<string>): void {
+  if (ts.isIdentifier(inValue)) {
+    acc.add(inValue.text);
     return;
   }
-  if (ts.isArrayLiteralExpression(no)) {
-    for (const e of no.elements) identificadores(e, acc);
+  if (ts.isArrayLiteralExpression(inValue)) {
+    for (const e of inValue.elements) identifiers(e, acc);
     return;
   }
-  if (ts.isObjectLiteralExpression(no)) {
-    for (const p of no.properties) {
-      if (ts.isSpreadAssignment(p)) identificadores(p.expression, acc);
-      else if (ts.isPropertyAssignment(p)) identificadores(p.initializer, acc);
+  if (ts.isObjectLiteralExpression(inValue)) {
+    for (const p of inValue.properties) {
+      if (ts.isSpreadAssignment(p)) identifiers(p.expression, acc);
+      else if (ts.isPropertyAssignment(p)) identifiers(p.initializer, acc);
       else if (ts.isShorthandPropertyAssignment(p)) acc.add(p.name.text);
     }
     return;
   }
-  if (ts.isCallExpression(no)) {
-    for (const a of no.arguments) identificadores(a, acc);
+  if (ts.isCallExpression(inValue)) {
+    for (const a of inValue.arguments) identifiers(a, acc);
     return;
   }
-  if (ts.isPropertyAccessExpression(no)) identificadores(no.expression, acc);
+  if (ts.isPropertyAccessExpression(inValue)) identifiers(inValue.expression, acc);
 }
 
-function textoDaDeclaracao(fonte: ts.SourceFile, nome: string): string {
-  let texto = "";
-  const visitar = (no: ts.Node): void => {
+function textOfDeclaration(source: ts.SourceFile, name: string): string {
+  let text = "";
+  const visitar = (inValue: ts.Node): void => {
     if (
-      ts.isVariableDeclaration(no) &&
-      ts.isIdentifier(no.name) &&
-      no.name.text === nome &&
-      no.initializer !== undefined
+      ts.isVariableDeclaration(inValue) &&
+      ts.isIdentifier(inValue.name) &&
+      inValue.name.text === name &&
+      inValue.initializer !== undefined
     ) {
-      texto += `${no.initializer.getText(fonte)}\n`;
+      text += `${inValue.initializer.getText(source)}\n`;
     }
-    ts.forEachChild(no, visitar);
+    ts.forEachChild(inValue, visitar);
   };
-  visitar(fonte);
-  return texto;
+  visitar(source);
+  return text;
 }
 
-function analisar(caminho: string, doTenant: ReadonlySet<string>): Cadeia[] {
-  const texto = readFileSync(caminho, "utf8");
-  if (!texto.includes("createAdminClient")) return [];
+function analyze(pathLocal: string, ofTenant: ReadonlySet<string>): Chain[] {
+  const text = readFileSync(pathLocal, "utf8");
+  if (!text.includes("createAdminClient")) return [];
 
-  const fonte = ts.createSourceFile(caminho, texto, ts.ScriptTarget.Latest, true);
-  const admins = nomesDoClienteAdmin(fonte);
-  const cadeias: Cadeia[] = [];
+  const source = ts.createSourceFile(pathLocal, text, ts.ScriptTarget.Latest, true);
+  const admins = nomesDoClienteAdmin(source);
+  const cadeias: Chain[] = [];
 
-  const visitar = (no: ts.Node): void => {
+  const visitar = (inValue: ts.Node): void => {
     if (
-      ts.isCallExpression(no) &&
-      ts.isPropertyAccessExpression(no.expression) &&
-      no.expression.name.text === "from"
+      ts.isCallExpression(inValue) &&
+      ts.isPropertyAccessExpression(inValue.expression) &&
+      inValue.expression.name.text === "from"
     ) {
-      const argumento = no.arguments[0];
-      const receptor = no.expression.expression;
+      const argument = inValue.arguments[0];
+      const receptor = inValue.expression.expression;
       if (
-        argumento !== undefined &&
-        ts.isStringLiteral(argumento) &&
-        doTenant.has(argumento.text) &&
+        argument !== undefined &&
+        ts.isStringLiteral(argument) &&
+        ofTenant.has(argument.text) &&
         ehClienteDeServico(receptor, admins)
       ) {
-        const passos = passosDaCadeia(no);
-        const comArgumento = passos.filter((p) => p.chamada.arguments.length > 0);
-        const filtra = comArgumento.some((p) => FILTROS.has(p.metodo));
-        const criaLinha = passos.some((p) => CRIAM_LINHA.has(p.metodo));
+        const steps = passosDaCadeia(inValue);
+        const withArgument = steps.filter((p) => p.chamada.arguments.length > 0);
+        const filters = withArgument.some((p) => FILTERS.has(p.metodo));
+        const createsRow = steps.some((p) => CREATE_ROW.has(p.metodo));
 
-        const ultima = passos.length > 0 ? (passos[passos.length - 1] as { chamada: ts.CallExpression }) : null;
-        const fim = ultima === null ? no.getEnd() : ultima.chamada.getEnd();
-        const textoDaCadeia = fonte.text.slice(no.getStart(), fim);
+        const last = steps.length > 0 ? (steps[steps.length - 1] as { chamada: ts.CallExpression }) : null;
+        const end = last === null ? inValue.getEnd() : last.chamada.getEnd();
+        const textOfChain = source.text.slice(inValue.getStart(), end);
 
-        let carregaOTenant = textoDaCadeia.includes(COLUNA_DO_TENANT);
-        if (!carregaOTenant) {
-          const nomes = new Set<string>();
-          for (const p of comArgumento) {
-            const primeiro = p.chamada.arguments[0];
-            if (primeiro !== undefined) identificadores(primeiro, nomes);
+        let loadsTenant = textOfChain.includes(COLUMN_OF_TENANT);
+        if (!loadsTenant) {
+          const names = new Set<string>();
+          for (const p of withArgument) {
+            const first = p.chamada.arguments[0];
+            if (first !== undefined) identifiers(first, names);
           }
-          for (const nome of nomes) {
-            if (textoDaDeclaracao(fonte, nome).includes(COLUNA_DO_TENANT)) {
-              carregaOTenant = true;
+          for (const name of names) {
+            if (textOfDeclaration(source, name).includes(COLUMN_OF_TENANT)) {
+              loadsTenant = true;
               break;
             }
           }
         }
 
         cadeias.push({
-          arquivo: caminhoRelativo(caminho),
-          linha: fonte.getLineAndCharacterOfPosition(no.getStart()).line + 1,
-          tabela: argumento.text,
+          arquivo: caminhoRelativo(pathLocal),
+          linha: source.getLineAndCharacterOfPosition(inValue.getStart()).line + 1,
+          tabela: argument.text,
           cliente: raizDaCadeia(receptor) ?? "(inline)",
-          criaLinha,
-          filtra,
-          carregaOTenant,
+          criaLinha: createsRow,
+          filtra: filters,
+          carregaOTenant: loadsTenant,
         });
       }
     }
-    ts.forEachChild(no, visitar);
+    ts.forEachChild(inValue, visitar);
   };
-  visitar(fonte);
+  visitar(source);
   return cadeias;
 }
 
-const DO_TENANT = tabelasTenantAware();
-const ARQUIVOS = arquivosDeCodigo(RAIZES);
-const CADEIAS = ARQUIVOS.flatMap((a) => analisar(a, DO_TENANT));
+const OF_TENANT = tablesTenantAware();
+const FILES = arquivosDeCodigo(RAIZES);
+const CADEIAS = FILES.flatMap((a) => analyze(a, OF_TENANT));
 
-const emPlataforma = (c: Cadeia): boolean => PLATAFORMA.some((p) => c.arquivo.startsWith(p.caminho));
+const inPlatform = (c: Chain): boolean => PLATFORM.some((p) => c.arquivo.startsWith(p.caminho));
 
-/** Uma linha por achado, para a falha dizer ONDE — e não só QUANTOS. */
-const descreverCadeia = (c: Cadeia): string => `${c.arquivo}:${c.linha} ${c.tabela}`;
 
-const escritasSemTenant = CADEIAS.filter((c) => c.criaLinha && !c.carregaOTenant);
-const semFiltroNenhum = CADEIAS.filter((c) => !c.criaLinha && !c.filtra && !c.carregaOTenant)
-  .filter((c) => !emPlataforma(c))
-  .filter((c) => !SEM_FILTRO_LIBERADO.some((e) => e.arquivo === c.arquivo && e.tabela === c.tabela));
+const describeChain = (c: Chain): string => `${c.arquivo}:${c.linha} ${c.tabela}`;
 
-const emEsteira = (c: Cadeia): boolean => ESTEIRAS.some((e) => c.arquivo.startsWith(e.caminho));
+const writesWithoutTenant = CADEIAS.filter((c) => c.criaLinha && !c.carregaOTenant);
+const withoutFilterNone = CADEIAS.filter((c) => !c.criaLinha && !c.filtra && !c.carregaOTenant)
+  .filter((c) => !inPlatform(c))
+  .filter((c) => !WITHOUT_FILTER_RELEASED.some((e) => e.arquivo === c.arquivo && e.tabela === c.tabela));
 
-/** Toda cadeia que filtra por ALGO que não é o tenant — a forma da R3. */
-const porChaveSemTenant = CADEIAS.filter((c) => !c.criaLinha && c.filtra && !c.carregaOTenant);
+const emEsteira = (c: Chain): boolean => ESTEIRAS.some((e) => c.arquivo.startsWith(e.caminho));
 
-/** R3: a mesma forma, menos o que está declarado (plataforma, esteira, exceção). */
-const chaveSemTenant = porChaveSemTenant
-  .filter((c) => !emPlataforma(c))
+
+const byKeyWithoutTenant = CADEIAS.filter((c) => !c.criaLinha && c.filtra && !c.carregaOTenant);
+
+
+const keyWithoutTenant = byKeyWithoutTenant
+  .filter((c) => !inPlatform(c))
   .filter((c) => !emEsteira(c))
-  .filter((c) => !CHAVE_SEM_TENANT_LIBERADA.some((e) => e.arquivo === c.arquivo && e.tabela === c.tabela));
+  .filter((c) => !KEY_WITHOUT_TENANT_RELEASED.some((e) => e.arquivo === c.arquivo && e.tabela === c.tabela));
 
-describe("o cliente de serviço também responde ao tenant", () => {
-  it("a varredura enxerga o schema e os arquivos (guarda de vacuidade)", () => {
-    expect(ARQUIVOS.length).toBeGreaterThan(500);
-    expect(DO_TENANT.size).toBeGreaterThan(50);
-    expect(DO_TENANT.has("conversations")).toBe(true);
-    expect(DO_TENANT.has("messages")).toBe(true);
+describe("the service client also responds to the tenant", () => {
+  it("the scan sees the schema and files (vacuity guard)", () => {
+    expect(FILES.length).toBeGreaterThan(500);
+    expect(OF_TENANT.size).toBeGreaterThan(50);
+    expect(OF_TENANT.has("conversations")).toBe(true);
+    expect(OF_TENANT.has("messages")).toBe(true);
   });
 
-  it("a varredura enxerga quem pega o cliente de serviço (controle positivo)", () => {
-    const comAdmin = ARQUIVOS.filter(
+  it("the scan sees who gets the service customer (positive control)", () => {
+    const withAdmin = FILES.filter(
       (a) => nomesDoClienteAdmin(ts.createSourceFile(a, readFileSync(a, "utf8"), ts.ScriptTarget.Latest, true)).size > 0,
     );
-    expect(comAdmin.length).toBeGreaterThan(100);
+    expect(withAdmin.length).toBeGreaterThan(100);
     expect(CADEIAS.length, "nenhuma cadeia de service role medida — a régua cegou").toBeGreaterThan(80);
   });
 
-  it("a varredura reconhece o payload que carrega o tenant (controle positivo)", () => {
+  it("scan recognizes the payload carrying the tenant (positive control)", () => {
     const gemeo = CADEIAS.find(
       (c) => c.arquivo === "workers/ai-response-worker.ts" && c.tabela === "messages" && c.criaLinha,
     );
@@ -304,19 +304,19 @@ describe("o cliente de serviço também responde ao tenant", () => {
     expect(gemeo?.carregaOTenant).toBe(true);
   });
 
-  it("R1: nenhuma linha nova entra em tabela tenant-aware sem o tenant", () => {
+  it("R1: no new rows enter the tenant-aware table without the tenant", () => {
     expect(
-      escritasSemTenant.map(descreverCadeia),
+      writesWithoutTenant.map(describeChain),
       "Cadeia de service role que CRIA linha em tabela com `organization_id` sem " +
         "carregar o tenant. A RLS não vai barrar — o service role a contorna por " +
-        `desenho. Ponha \`${COLUNA_DO_TENANT}\` no payload (ou no \`onConflict\`) do que ` +
+        `desenho. Ponha \`${COLUMN_OF_TENANT}\` no payload (ou no \`onConflict\`) do que ` +
         "está sendo inserido, resolvido de fonte confiável.",
     ).toEqual([]);
   });
 
-  it("R2: nenhuma cadeia de service role varre tabela tenant-aware sem filtro", () => {
+  it("R2: No service role string scans tenant-aware table without filter", () => {
     expect(
-      semFiltroNenhum.map(descreverCadeia),
+      withoutFilterNone.map(describeChain),
       "Cadeia de service role sem filtro NENHUM: ela alcança a tabela inteira, de " +
         "todos os tenants. Filtre pela coluna que amarra a linha ao escopo já " +
         'validado (`.eq("organization_id", …)` ou a chave do agregado) — ou ' +
@@ -324,9 +324,9 @@ describe("o cliente de serviço também responde ao tenant", () => {
     ).toEqual([]);
   });
 
-  it("R3: cadeia de service role por chave carrega o tenant onde ele é conhecido", () => {
+  it("R3: service role chain by key loads the tenant where it is known", () => {
     expect(
-      chaveSemTenant.map(descreverCadeia),
+      keyWithoutTenant.map(describeChain),
       "Cadeia de service role que filtra por OUTRA coluna sem `organization_id`: um id adivinhado " +
         "ou vindo do body alcança a linha de outra organização. Acrescente " +
         '`.eq("organization_id", …)` com a organização já resolvida (sessão, token, fonte do ' +
@@ -334,8 +334,8 @@ describe("o cliente de serviço também responde ao tenant", () => {
     ).toEqual([]);
   });
 
-  it("as declarações continuam válidas e sem nome órfão", () => {
-    for (const p of PLATAFORMA) {
+  it("the declarations remain valid and without an orphan name", () => {
+    for (const p of PLATFORM) {
       const alcancadas = CADEIAS.filter((c) => c.arquivo.startsWith(p.caminho));
       expect(
         alcancadas.length,
@@ -343,17 +343,17 @@ describe("o cliente de serviço também responde ao tenant", () => {
       ).toBeGreaterThan(0);
       expect(p.motivo.trim().length, `declaração sem razão escrita: ${p.caminho}`).toBeGreaterThan(20);
     }
-    for (const e of SEM_FILTRO_LIBERADO) {
-      const achado = CADEIAS.find((c) => c.arquivo === e.arquivo && c.tabela === e.tabela && !c.filtra);
+    for (const e of WITHOUT_FILTER_RELEASED) {
+      const find = CADEIAS.find((c) => c.arquivo === e.arquivo && c.tabela === e.tabela && !c.filtra);
       expect(
-        achado,
+        find,
         `exceção órfã: \`${e.arquivo}\` já não alcança \`${e.tabela}\` sem filtro — remova de SEM_FILTRO_LIBERADO`,
       ).toBeDefined();
       expect(e.motivo.trim().length, `exceção sem razão escrita: ${e.arquivo}`).toBeGreaterThan(20);
     }
     for (const e of ESTEIRAS) {
-      const alcancadas = porChaveSemTenant.filter(
-        (c) => !emPlataforma(c) && c.arquivo.startsWith(e.caminho),
+      const alcancadas = byKeyWithoutTenant.filter(
+        (c) => !inPlatform(c) && c.arquivo.startsWith(e.caminho),
       );
       expect(
         alcancadas.length,
@@ -361,10 +361,10 @@ describe("o cliente de serviço também responde ao tenant", () => {
       ).toBeGreaterThan(0);
       expect(e.motivo.trim().length, `esteira sem razão escrita: ${e.caminho}`).toBeGreaterThan(20);
     }
-    for (const e of CHAVE_SEM_TENANT_LIBERADA) {
-      const achado = porChaveSemTenant.find((c) => c.arquivo === e.arquivo && c.tabela === e.tabela);
+    for (const e of KEY_WITHOUT_TENANT_RELEASED) {
+      const find = byKeyWithoutTenant.find((c) => c.arquivo === e.arquivo && c.tabela === e.tabela);
       expect(
-        achado,
+        find,
         `exceção órfã: \`${e.arquivo}\` já não alcança \`${e.tabela}\` sem o tenant — remova de CHAVE_SEM_TENANT_LIBERADA`,
       ).toBeDefined();
       expect(e.motivo.trim().length, `exceção sem razão escrita: ${e.arquivo}`).toBeGreaterThan(20);

@@ -10,7 +10,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 
-function linhaRecusada() {
+function rowRecusada() {
   return {
     id: "chamada-recusada",
     direction: "inbound",
@@ -26,15 +26,15 @@ function linhaRecusada() {
   };
 }
 
-/** Cadeia `from().select().eq().eq().order().limit()` que resolve a lista. */
-function dubleLista(linhas: Array<Record<string, unknown>>) {
-  const cadeia: Record<string, unknown> = {};
+/** Chain `from().select().eq().eq().order().limit()` that resolves the list. */
+function doubleList(rows: Array<Record<string, unknown>>) {
+  const chain: Record<string, unknown> = {};
   for (const m of ["select", "eq", "order", "limit", "not"]) {
-    cadeia[m] = () => cadeia;
+    chain[m] = () => chain;
   }
-  cadeia.then = (ok: (r: unknown) => unknown) =>
-    ok({ data: linhas, error: null });
-  return { from: () => cadeia };
+  chain.then = (ok: (r: unknown) => unknown) =>
+    ok({ data: rows, error: null });
+  return { from: () => chain };
 }
 
 beforeEach(() => {
@@ -46,11 +46,11 @@ beforeEach(() => {
 });
 
 describe("mapStatusParaApi", () => {
-  it('caso 1 — recusada de bloqueado vira canceled, não completed', () => {
+  it('case 1 — blocked refusal becomes canceled, not completed', () => {
     expect(mapStatusParaApi("ended", "contact_blocked")).toBe("canceled");
   });
 
-  it("caso 2 — controle: os demais mapeamentos não mudam", () => {
+  it("case 2 — control: the other mappings do not change", () => {
     expect(mapStatusParaApi("ended", null)).toBe("completed");
     expect(mapStatusParaApi("ended", "timeout")).toBe("no_answer");
     expect(mapStatusParaApi("connected", null)).toBe("in_progress");
@@ -59,14 +59,14 @@ describe("mapStatusParaApi", () => {
 });
 
 describe("GET /api/v1/calls", () => {
-  it("a recusada sai como Cancelada e sem end_reason (contrato intacto)", async () => {
-    vi.mocked(createClient).mockResolvedValue(dubleLista([linhaRecusada()]) as never);
+  it("the rejected one comes out as Canceled and without end_reason (contract intact)", async () => {
+    vi.mocked(createClient).mockResolvedValue(doubleList([rowRecusada()]) as never);
     const { GET } = await import("@/app/api/v1/calls/route");
-    const res = await GET(new Request("http://x/api/v1/calls") as never);
-    expect(res.status).toBe(200);
-    const corpo = (await res.json()) as { data: Array<Record<string, unknown>> };
-    expect(corpo.data).toHaveLength(1);
-    expect(corpo.data[0]).toMatchObject({ status: "canceled" });
-    expect(corpo.data[0]).not.toHaveProperty("end_reason");
+    const response = await GET(new Request("http://x/api/v1/calls") as never);
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { data: Array<Record<string, unknown>> };
+    expect(body.data).toHaveLength(1);
+    expect(body.data[0]).toMatchObject({ status: "canceled" });
+    expect(body.data[0]).not.toHaveProperty("end_reason");
   });
 });

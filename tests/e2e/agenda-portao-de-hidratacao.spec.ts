@@ -6,61 +6,55 @@ import { test, expect, type Page } from "./helpers/test";
 
 import { aguardarGradeHidratada } from "./helpers/agenda-semana-integra";
 
-// Mesmo fuso das irmãs: o portão não depende disso, mas o ambiente da guarda
-// tem de ser o mesmo em que o defeito apareceu.
 test.use({ timezoneId: "America/Sao_Paulo" });
 
-const RAIZ = path.resolve(__dirname, "../..");
+const root = path.resolve(__dirname, "../..");
 
-interface Creds {
+interface credentials {
   password: string;
   users: Record<string, { email: string } | undefined>;
   agenda?: { tipo_nome: string; tipo_slug: string };
 }
 
-function lerCreds(): Creds {
-  const p = path.join(RAIZ, ".e2e-creds.json");
+function readcredentials(): credentials {
+  const p = path.join(root, ".e2e-creds.json");
   if (!fs.existsSync(p))
     throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
-  let c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
+  let c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   if (!c.agenda) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-agenda.ts"], { stdio: "inherit" });
-    c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
+    c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   }
   if (!c.agenda) throw new Error("seed-e2e-agenda não gravou o bloco `agenda`");
   return c;
 }
 
-async function entrar(page: Page, creds: Creds) {
-  // `manager` e não `admin`: o admin do seed tem MFA com challenge, e esta spec
-  // não é sobre login. Mesmo molde das irmãs.
-  const usuario = creds.users.manager;
-  if (!usuario) throw new Error(".e2e-creds.json sem o usuário `manager`");
+async function signIn(page: Page, credentialsLocal1: credentials) {
+  const user = credentialsLocal1.users.manager;
+  if (!user) throw new Error(".e2e-creds.json sem o usuário `manager`");
   await page.goto("/login");
-  await page.getByLabel(/e-?mail/i).fill(usuario.email);
-  await page.getByLabel(/senha/i).fill(creds.password);
+  await page.getByLabel(/e-?mail/i).fill(user.email);
+  await page.getByLabel(/senha/i).fill(credentialsLocal1.password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
 }
 
-test("na agenda viva, o portão passa — e sem custo perceptível", async ({ page }) => {
-  const creds = lerCreds();
-  await entrar(page, creds);
+test("in the living agenda, the gate passes — and at no discernible cost", async ({ page }) => {
+  const credentialsLocal1 = readcredentials();
+  await signIn(page, credentialsLocal1);
   await page.goto("/app/agenda");
   await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 20_000 });
 
   await aguardarGradeHidratada(page);
 });
 
-test("sem o JavaScript da aplicação, o portão REPROVA em vez de medir o HTML do servidor", async ({
+test("without application JavaScript, the gate FAILS instead of measuring the server's HTML", async ({
   page,
 }) => {
-  const creds = lerCreds();
-  await entrar(page, creds); // o login precisa da página viva; a sabotagem vem depois
+  const credentialsLocal1 = readcredentials();
+  await signIn(page, credentialsLocal1);
 
-  // A partir daqui a aplicação não recebe mais JavaScript: o que chegar na tela
-  // é o que o servidor desenhou, e só.
-  await page.route("**/_next/static/chunks/**", (rota) => rota.abort());
+  await page.route("**/_next/static/chunks/**", (route) => route.abort());
 
   await page.goto("/app/agenda");
 

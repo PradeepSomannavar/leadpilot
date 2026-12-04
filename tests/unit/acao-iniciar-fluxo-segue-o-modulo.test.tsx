@@ -20,35 +20,35 @@ beforeAll(() => {
   proto.scrollIntoView ??= () => undefined;
 });
 
-function abrirTipoDeFluxo(modulos: string[], surface: "followup" | "atendimento") {
+function openTypeOfFlow(modules: string[], surface: "followup" | "atendimento") {
   vi.mocked(useAuth).mockReturnValue({
-    activeOrg: { modulos_ligados: modulos },
+    activeOrg: { modulos_ligados: modules },
   } as unknown as ReturnType<typeof useAuth>);
   const action: ActionItem = { type: "start_message_flow", config: { flow_pointer_id: "", surface } };
-  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const customer = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { container } = render(
-    <QueryClientProvider client={cliente}>
+    <QueryClientProvider client={customer}>
       <ActionConfigForm action={action} onChange={vi.fn()} />
     </QueryClientProvider>,
   );
-  // O primeiro gatilho é o "Tipo de fluxo" (o segundo, o fluxo, nasce desabilitado).
+
   fireEvent.click(container.querySelector("button")!);
 }
 
-describe("Iniciar fluxo de mensagem: a opção Atendimento segue o módulo", () => {
-  it("módulo ligado: Atendimento aparece", async () => {
-    abrirTipoDeFluxo(["fluxos_atendimento"], "followup");
+describe("Start message flow: Service option follows module", () => {
+  it("module connected: Service appears", async () => {
+    openTypeOfFlow(["fluxos_atendimento"], "followup");
     expect(await screen.findByRole("option", { name: "Support" })).toBeInTheDocument();
   });
 
-  it("módulo desligado: só Follow-up", async () => {
-    abrirTipoDeFluxo([], "followup");
+  it("module off: Follow-up only", async () => {
+    openTypeOfFlow([], "followup");
     expect(await screen.findByRole("option", { name: "Follow-up" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Support" })).toBeNull();
   });
 
-  it("módulo desligado numa regra que já grava Atendimento: a tela não esconde o salvo", async () => {
-    abrirTipoDeFluxo([], "atendimento");
+  it("module turned off in a rule that already records Service: the screen does not hide the message", async () => {
+    openTypeOfFlow([], "atendimento");
     expect(await screen.findByRole("option", { name: "Support" })).toBeInTheDocument();
   });
 });

@@ -12,7 +12,7 @@ import { origemDoNegocioPeloCanal } from "@/lib/channels/origem-do-negocio";
 import { getAdapter } from "@/lib/channels";
 import { TELEGRAM_SECRET_HEADER } from "@/lib/channels/bot/webhook";
 
-const SEGREDO = "b".repeat(64);
+const SECRET = "b".repeat(64);
 const RAW = JSON.stringify({ update_id: 1 });
 
 function headers(over: Record<string, string> = {}): Headers {
@@ -20,89 +20,89 @@ function headers(over: Record<string, string> = {}): Headers {
 }
 
 describe("capability do Telegram", () => {
-  it("a matriz conhece o provider — sem isto o canal não aparece em lugar nenhum", () => {
+  it("the matrix knows the provider — without this the channel does not appear anywhere", () => {
     expect(() => capabilitiesOf("telegram")).not.toThrow();
     const cap = capabilitiesOf("telegram");
     expect(cap.groups).toBe("none");
-    // Bot API não tem janela de 24h: responder fora da janela não é bloqueado
-    // pelo provider (o que não dispensa a política do produto).
+
+
     expect(cap.freeformOutsideWindow).toBe(true);
-    // Sem cobrança por mensagem: a Bot API é gratuita para mensagens de serviço.
+
     expect(cap.costPerMessage).toBe(false);
-    // ~1 mensagem/segundo por conversa é o que o próprio Telegram pede.
+
     expect(cap.minIntervalMs).toBe(1000);
-    // Não há aparelho pareado: QR, bateria e pareamento não se aplicam.
+
     expect(cap.phonebook).toBe(false);
   });
 
-  it("está em PROVIDERS_DE_MENSAGEM e FORA de PROVIDERS_DE_TELEFONE", () => {
+  it("is in MESSAGE_PROVIDERS and OUT of PHONE_PROVIDERS", () => {
     expect(PROVIDERS_DE_MENSAGEM).toContain("telegram");
     expect(PROVIDERS_DE_TELEFONE).not.toContain("telegram");
     expect(transportaMensagem("telegram")).toBe(true);
   });
 
-  it("o adapter está registrado — provider na matriz e sem adapter é canal morto", () => {
+  it("the adapter is registered — provider in the matrix and without an adapter it is a dead channel", () => {
     const adapter = getAdapter("telegram");
     expect(adapter.provider).toBe("telegram");
   });
 
-  it("o canal da conversa existe na lista derivada do catálogo", () => {
+  it("the conversation channel exists in the list derived from the catalog", () => {
     expect(CANAIS_DE_CONVERSA).toContain("telegram");
   });
 
-  it("a origem do negócio é própria — senão todo lead do bot conta como WhatsApp", () => {
-    const origem = origemDoNegocioPeloCanal("telegram");
-    expect(origem.source).toBe("telegram");
-    expect(origem.rotulo).toBe("Telegram");
+  it("the origin of the business is its own — otherwise every bot lead counts as WhatsApp", () => {
+    const origin = origemDoNegocioPeloCanal("telegram");
+    expect(origin.source).toBe("telegram");
+    expect(origin.rotulo).toBe("Telegram");
   });
 });
 
-describe("porta de entrada do webhook", () => {
-  it("aceita o provider", () => {
+describe("webhook gateway", () => {
+  it("accept the provider", () => {
     expect(acceptsInboundWebhook("telegram")).toBe(true);
   });
 
-  it("autentica pelo `secret_token` do cabeçalho, não por HMAC do corpo", () => {
+  it("authenticates by `secret_token` in the header, not by HMAC in the body", () => {
     expect(
       verifyInboundWebhookSignature(
         "telegram",
         RAW,
-        headers({ [TELEGRAM_SECRET_HEADER]: SEGREDO }),
-        SEGREDO,
+        headers({ [TELEGRAM_SECRET_HEADER]: SECRET }),
+        SECRET,
       ),
     ).toBe(true);
   });
 
-  it("corpo idêntico com o segredo errado NÃO passa", () => {
+  it("identical body with the wrong secret DOES NOT pass", () => {
     expect(
       verifyInboundWebhookSignature(
         "telegram",
         RAW,
         headers({ [TELEGRAM_SECRET_HEADER]: "c".repeat(64) }),
-        SEGREDO,
+        SECRET,
       ),
     ).toBe(false);
   });
 
-  it("sem o cabeçalho, não passa — a URL sozinha não é credencial", () => {
-    expect(verifyInboundWebhookSignature("telegram", RAW, headers(), SEGREDO)).toBe(false);
+  it("without the header, it doesn't pass — the URL alone is not a credential", () => {
+    expect(verifyInboundWebhookSignature("telegram", RAW, headers(), SECRET)).toBe(false);
   });
 
-  it("sessão sem segredo gravado (decifra devolveu null): fail-closed", () => {
+  it("session without recorded secret (decryption returned null): fail-closed", () => {
     expect(
-      verifyInboundWebhookSignature("telegram", RAW, headers({ [TELEGRAM_SECRET_HEADER]: SEGREDO }), null),
+      verifyInboundWebhookSignature("telegram", RAW, headers({ [TELEGRAM_SECRET_HEADER]: SECRET }), null),
     ).toBe(false);
   });
 
-  it("assinatura de OUTRO canal não autoriza o Telegram", () => {
-    // Sem o ramo próprio, o fallback do Zernio decidiria — e um HMAC válido de
-    // outra integração entraria na caixa de entrada do bot.
+  it("subscribing to ANOTHER channel does not authorize Telegram", () => {
+
+
     expect(
-      verifyInboundWebhookSignature("telegram", RAW, headers({ "x-zernio-signature": "deadbeef" }), SEGREDO),
+      verifyInboundWebhookSignature("telegram", RAW, headers({ "x-zernio-signature": "deadbeef" }), SECRET),
     ).toBe(false);
   });
 
-  it("provider fora da lista continua recusado (fail-closed)", () => {
+  it("provider outside the list continues to be refused (fail-closed)", () => {
     expect(acceptsInboundWebhook("canal_inexistente")).toBe(false);
   });
 });

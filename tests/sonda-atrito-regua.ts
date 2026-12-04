@@ -7,8 +7,8 @@ const OUT = "/private/tmp/claude-501/-Users-rafaelmelgaco-DeskcommCRM/10ffaf65-a
 async function main() {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1280, height: 760 } });
-  const erros: string[] = [];
-  p.on("console", (m) => { if (m.type() === "error") erros.push(m.text()); });
+  const errors: string[] = [];
+  p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   p.on("response", (r) => {
     if (r.url().includes("/api/v1/metrics/atrito")) console.log(`  REDE ${r.request().method()} ${r.status()}`);
   });
@@ -23,34 +23,34 @@ async function main() {
   await p.goto(`${BASE}/app/metrics`, { waitUntil: "networkidle" });
   await p.waitForTimeout(2000);
 
-  const antes = await p.evaluate(`(() => {
+  const before = await p.evaluate(`(() => {
     var t = document.body.innerText;
     var m = t.match(/Conversas que morreram no silêncio \\(após (\\d+)h\\)/);
     var v = t.match(/morreram no silêncio[\\s\\S]{0,200}?(\\d+\\.\\d+%)/);
     return { rotuloRegua: m ? m[1] : null, taxa: v ? v[1] : null,
              temControle: /Contar como perdida no silêncio após/.test(t) };
   })()`);
-  console.log("ANTES:", JSON.stringify(antes));
+  console.log("ANTES:", JSON.stringify(before));
 
-  // CLICAR de verdade: mudar a régua para 168h e salvar.
+
   const input = p.locator('input[aria-label="Horas de silêncio até considerar a conversa perdida"]');
   await input.click();
   await input.fill("");
   await input.pressSequentially("120", { delay: 20 });
   await p.waitForTimeout(300);
-  const botao = p.getByRole("button", { name: /Salvar/ });
-  console.log("botão Salvar visível:", await botao.isVisible());
-  await botao.click();
+  const button = p.getByRole("button", { name: /Salvar/ });
+  console.log("botão Salvar visível:", await button.isVisible());
+  await button.click();
   await p.waitForTimeout(3000);
 
-  const depois = await p.evaluate(`(() => {
+  const after = await p.evaluate(`(() => {
     var t = document.body.innerText;
     var m = t.match(/Conversas que morreram no silêncio \\(após (\\d+)h\\)/);
     var v = t.match(/morreram no silêncio[\\s\\S]{0,200}?(\\d+\\.\\d+%)/);
     return { rotuloRegua: m ? m[1] : null, taxa: v ? v[1] : null };
   })()`);
-  console.log("DEPOIS:", JSON.stringify(depois));
-  console.log("erros de console:", erros.length ? erros.slice(0, 3) : "nenhum");
+  console.log("DEPOIS:", JSON.stringify(after));
+  console.log("erros de console:", errors.length ? errors.slice(0, 3) : "nenhum");
   await p.screenshot({ path: `${OUT}/atrito-fase2.png`, fullPage: false });
   await b.close();
 }

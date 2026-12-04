@@ -1,4 +1,4 @@
-// O dossiê, a revisão e o formulário são reais; as peças vizinhas não participam desta escrita.
+
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
@@ -6,11 +6,11 @@ import userEvent from "@testing-library/user-event";
 import { LeadDossier } from "@/components/kanban/LeadDossier";
 import type { Lead } from "@/lib/types/leads";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useUser: () => ({ id: "u1", is_platform_admin: false, support: false }),
-  // `agent`: pode confirmar o que o documento disse (a régua da rota).
+
   useActiveOrg: () => ({ role: "agent" }),
   usePermission: () => false,
 }));
@@ -36,7 +36,7 @@ vi.mock("@/hooks/leads/useContatosRelacionados", () => ({
 vi.mock("@/components/kanban/ScoreSlot", () => ({ ScoreSlot: () => null }));
 vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));
 vi.mock("@/components/kanban/LeadTimeline", () => ({ LeadTimeline: () => null }));
-// Revisão e formulário reais: a confirmação não pode ficar invisível no campo.
+
 
 
 window.HTMLElement.prototype.scrollIntoView ??= () => undefined;
@@ -58,7 +58,7 @@ const LEAD = {
 } as unknown as Lead;
 
 
-const h = vi.hoisted(() => ({ mutateAsync: vi.fn(async (_input: { leadId: string; patch: Record<string, unknown> }) => undefined) }));
+const h = vi.hoisted(() => ({ mutateAsync: vi.fn(async (input: { leadId: string; patch: Record<string, unknown> }) => undefined) }));
 vi.mock("@/hooks/kanban/useUpdateLead", () => ({
   useEditLead: () => ({ mutateAsync: h.mutateAsync, isPending: false }),
 }));
@@ -70,13 +70,13 @@ const FIELD_DEFS = [
 
 beforeEach(() => {
   h.mutateAsync.mockClear();
-  let decidida = false;
-  vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+  let decided = false;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "POST") {
-      decidida = true;
+      decided = true;
       return new Response(JSON.stringify({ data: { decision: "accepted", campo: "medida", valor: 1.234 } }));
     }
-    return new Response(JSON.stringify({ data: { propostas: decidida ? [] : [{
+    return new Response(JSON.stringify({ data: { propostas: decided ? [] : [{
       id: "p1", campo: "medida", rotulo: "Medida do documento", tipo: "number",
       valor_atual: 0, valor_proposto: 1.234, trecho: "Medida sintética: 1,234",
       documento: null, expires_at: "2099-01-01T00:00:00Z",
@@ -85,19 +85,19 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-describe("confirmar no dossiê atualiza o campo visível sem apagar outro rascunho", () => {
-  it("conserva a escala na tela e o próximo Salvar leva somente a outra edição", async () => {
+describe("confirming in the dossier updates the visible field without deleting another draft", () => {
+  it("keeps the scale on the screen and the next Save only takes another edit", async () => {
     const user = userEvent.setup();
     render(<LeadDossier open onOpenChange={() => undefined} lead={LEAD}
       pipelineId="funil-1" fieldDefs={FIELD_DEFS} stageName="New" />);
-    const numero = screen.getByRole("spinbutton", { name: "Medida do documento" });
+    const number = screen.getByRole("spinbutton", { name: "Medida do documento" });
     const localizador = screen.getByRole("textbox", { name: "Localizador do card" });
-    expect(numero).toHaveValue(0);
+    expect(number).toHaveValue(0);
     await user.clear(localizador);
     await user.type(localizador, "MANUAL456");
     await user.click(await screen.findByRole("button", { name: /^That's correct, save$/ }));
 
-    await waitFor(() => expect(numero).toHaveValue(1.234));
+    await waitFor(() => expect(number).toHaveValue(1.234));
     expect(localizador).toHaveValue("MANUAL456");
     await user.click(screen.getByRole("button", { name: /^Save$/ }));
     await waitFor(() => expect(h.mutateAsync).toHaveBeenCalled());
@@ -107,7 +107,7 @@ describe("confirmar no dossiê atualiza o campo visível sem apagar outro rascun
     expect(h.mutateAsync.mock.calls[0]?.[0]).not.toHaveProperty("patch.custom_fields.medida");
   });
 
-  it("trocar de card e voltar não reaplica uma confirmação antiga sobre um dado novo", async () => {
+  it("changing cards and coming back does not reapply an old confirmation to new data", async () => {
     const user = userEvent.setup();
     const props = { open: true, onOpenChange: () => undefined, pipelineId: "funil-1", fieldDefs: FIELD_DEFS, stageName: "New" };
     const { rerender } = render(<LeadDossier {...props} lead={LEAD} />);

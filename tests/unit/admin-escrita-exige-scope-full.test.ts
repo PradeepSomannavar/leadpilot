@@ -5,11 +5,11 @@ import { describe, expect, it } from "vitest";
 
 import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
 
-const METODOS_DE_ESCRITA = new Set(["POST", "PATCH", "PUT", "DELETE"]);
-const ATALHOS_COM_SCOPE = new Set(["escreveComoPlatformAdmin", "podeAdministrarEmpresa"]);
+const METODOS_OF_WRITE = new Set(["POST", "PATCH", "PUT", "DELETE"]);
+const SHORTCUTS_WITH_SCOPE = new Set(["escreveComoPlatformAdmin", "podeAdministrarEmpresa"]);
 
-/** Allowlist que SÓ ENCOLHE. Chave `arquivo#regra:alvo`; valor = porquê (≥ 20 caracteres). */
-const EXCECOES: Record<string, string> = {
+
+const EXCEPTIONS: Record<string, string> = {
   "app/api/v1/admin/tenants/[id]/impersonate/route.ts#A:POST":
     "abrir acompanhamento é o trabalho do support_readonly: fn_support_context rebaixa scope diferente de full a support_readonly, e a rota já confere mfaEmDivida",
   "app/actions/auth/politicaDeMfa.ts#B:flag":
@@ -20,106 +20,106 @@ export interface Violacao {
   chave: string;
   linha: number;
 }
-// Qualquer inicializador de const de topo conta: `= handle` (alias) e `= comX(async () => …)` (chamada) também são handlers.
-type Funcao = ts.Node;
 
-function funcoesDoTopo(sf: ts.SourceFile): Map<string, { no: Funcao; exportada: boolean }> {
-  const mapa = new Map<string, { no: Funcao; exportada: boolean }>();
+type Function = ts.Node;
+
+function functionsOfTop(sf: ts.SourceFile): Map<string, { no: Function; exportada: boolean }> {
+  const map = new Map<string, { no: Function; exportada: boolean }>();
   for (const st of sf.statements) {
     const exportada = !!(ts.canHaveModifiers(st) ? ts.getModifiers(st) : undefined)?.some(
       (m) => m.kind === ts.SyntaxKind.ExportKeyword,
     );
-    if (ts.isFunctionDeclaration(st) && st.name) mapa.set(st.name.text, { no: st, exportada });
+    if (ts.isFunctionDeclaration(st) && st.name) map.set(st.name.text, { no: st, exportada });
     if (ts.isVariableStatement(st)) {
       for (const d of st.declarationList.declarations) {
-        if (ts.isIdentifier(d.name) && d.initializer) mapa.set(d.name.text, { no: d.initializer, exportada });
+        if (ts.isIdentifier(d.name) && d.initializer) map.set(d.name.text, { no: d.initializer, exportada });
       }
     }
   }
-  // `export { h as POST }` / `export { DELETE }` (sem `from`): o nome exportado aponta para o local.
-  // Segunda passada porque o `export { … }` pode vir antes da função que ele exporta.
+
+
   for (const st of sf.statements) {
     if (!ts.isExportDeclaration(st) || st.moduleSpecifier || !st.exportClause || !ts.isNamedExports(st.exportClause)) continue;
     for (const e of st.exportClause.elements) {
       const local = e.propertyName ?? e.name;
       if (!ts.isIdentifier(local)) continue;
-      const alvo = mapa.get(local.text);
+      const target = map.get(local.text);
       if (local === e.name) {
-        if (alvo) alvo.exportada = true;
+        if (target) target.exportada = true;
       } else {
-        mapa.set(e.name.text, { no: local, exportada: true }); // identificador nu = alias, seguido em oQueAlcanca
+        map.set(e.name.text, { no: local, exportada: true });
       }
     }
   }
-  return mapa;
+  return map;
 }
 
-function oQueAlcanca(no: ts.Node, funcoes: ReturnType<typeof funcoesDoTopo>, visitadas: Set<string>) {
+function thatReaches(inValue: ts.Node, functions: ReturnType<typeof functionsOfTop>, visitadas: Set<string>) {
   const r = { chamaLeitura: false, leFlag: false, chamaEscrita: false, chamaAtalhoComScope: false };
-  const seguir = (nome: string): void => {
-    const local = funcoes.get(nome);
-    if (!local || visitadas.has(nome)) return;
-    visitadas.add(nome);
-    const sub = oQueAlcanca(local.no, funcoes, visitadas);
+  const follow = (name: string): void => {
+    const local = functions.get(name);
+    if (!local || visitadas.has(name)) return;
+    visitadas.add(name);
+    const sub = thatReaches(local.no, functions, visitadas);
     r.chamaLeitura ||= sub.chamaLeitura;
     r.leFlag ||= sub.leFlag;
     r.chamaEscrita ||= sub.chamaEscrita;
     r.chamaAtalhoComScope ||= sub.chamaAtalhoComScope;
   };
   const visitar = (n: ts.Node): void => {
-    // alias `export const POST = handle` / `export { handle as POST }`: o identificador nu aponta para a função de topo
-    if (ts.isIdentifier(n) && n === no) seguir(n.text);
+
+    if (ts.isIdentifier(n) && n === inValue) follow(n.text);
     if (ts.isCallExpression(n) && ts.isIdentifier(n.expression)) {
-      const nome = n.expression.text;
-      if (nome === "requirePlatformAdmin") r.chamaLeitura = true;
-      if (nome === "requirePlatformAdminEscrita" || nome === "escritaDeAdminOuRecusa") r.chamaEscrita = true;
-      if (ATALHOS_COM_SCOPE.has(nome)) r.chamaAtalhoComScope = true;
-      seguir(nome);
+      const name = n.expression.text;
+      if (name === "requirePlatformAdmin") r.chamaLeitura = true;
+      if (name === "requirePlatformAdminEscrita" || name === "escritaDeAdminOuRecusa") r.chamaEscrita = true;
+      if (SHORTCUTS_WITH_SCOPE.has(name)) r.chamaAtalhoComScope = true;
+      follow(name);
     }
-    // `comX(handle)`: a função local passada como argumento também roda
-    if (ts.isCallExpression(n)) for (const a of n.arguments) if (ts.isIdentifier(a)) seguir(a.text);
+
+    if (ts.isCallExpression(n)) for (const a of n.arguments) if (ts.isIdentifier(a)) follow(a.text);
     if (ts.isPropertyAccessExpression(n) && n.name.text === "is_platform_admin") r.leFlag = true;
     ts.forEachChild(n, visitar);
   };
-  visitar(no);
+  visitar(inValue);
   return r;
 }
 
-export function violacoesDeEscrita(fonte: string, arquivo: string): Violacao[] {
-  const sf = ts.createSourceFile(arquivo, fonte, ts.ScriptTarget.Latest, true,
-    arquivo.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const funcoes = funcoesDoTopo(sf);
-  const linha = (n: ts.Node) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
-  const saida: Violacao[] = [];
+export function violacoesDeEscrita(source: string, file: string): Violacao[] {
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true,
+    file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const functions = functionsOfTop(sf);
+  const row = (n: ts.Node) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
+  const output: Violacao[] = [];
 
-  for (const [nome, { no, exportada }] of funcoes) {
-    if (!exportada || !METODOS_DE_ESCRITA.has(nome)) continue;
-    const r = oQueAlcanca(no, funcoes, new Set([nome]));
-    if ((r.chamaLeitura || r.leFlag) && !r.chamaEscrita) saida.push({ chave: `${arquivo}#A:${nome}`, linha: linha(no) });
+  for (const [name, { no: inValue, exportada }] of functions) {
+    if (!exportada || !METODOS_OF_WRITE.has(name)) continue;
+    const r = thatReaches(inValue, functions, new Set([name]));
+    if ((r.chamaLeitura || r.leFlag) && !r.chamaEscrita) output.push({ chave: `${file}#A:${name}`, linha: row(inValue) });
   }
 
-  const primeira = sf.statements[0];
-  const usaServer = !!primeira && ts.isExpressionStatement(primeira) &&
-    ts.isStringLiteral(primeira.expression) && primeira.expression.text === "use server";
-  if (usaServer) {
+  const first = sf.statements[0];
+  const usesServer = !!first && ts.isExpressionStatement(first) &&
+    ts.isStringLiteral(first.expression) && first.expression.text === "use server";
+  if (usesServer) {
     for (const st of sf.statements) {
       if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier) ||
           st.moduleSpecifier.text !== "@/lib/auth/requirePlatformAdmin") continue;
-      const nomes = st.importClause?.namedBindings;
-      if (nomes && ts.isNamedImports(nomes) &&
-          nomes.elements.some((e) => (e.propertyName ?? e.name).text === "requirePlatformAdmin")) {
-        saida.push({ chave: `${arquivo}#B:use-server`, linha: linha(st) });
+      const names = st.importClause?.namedBindings;
+      if (names && ts.isNamedImports(names) &&
+          names.elements.some((e) => (e.propertyName ?? e.name).text === "requirePlatformAdmin")) {
+        output.push({ chave: `${file}#B:use-server`, linha: row(st) });
       }
     }
-    // O atalho de papel: toda server action é endpoint público, e ler só a
-    // flag deixa o support_readonly escrever onde é membro comum.
-    const doArquivo = oQueAlcanca(sf, funcoes, new Set());
-    if (doArquivo.leFlag && !doArquivo.chamaEscrita && !doArquivo.chamaAtalhoComScope) {
-      saida.push({ chave: `${arquivo}#B:flag`, linha: 1 });
+
+
+    const ofFile = thatReaches(sf, functions, new Set());
+    if (ofFile.leFlag && !ofFile.chamaEscrita && !ofFile.chamaAtalhoComScope) {
+      output.push({ chave: `${file}#B:flag`, linha: 1 });
     }
     const visitarD = (n: ts.Node): void => {
       if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === "requirePlatformAdminEscrita") {
-        saida.push({ chave: `${arquivo}#D:throw`, linha: linha(n) });
+        output.push({ chave: `${file}#D:throw`, linha: row(n) });
       }
       ts.forEachChild(n, visitarD);
     };
@@ -129,114 +129,114 @@ export function violacoesDeEscrita(fonte: string, arquivo: string): Violacao[] {
   const visitar = (n: ts.Node): void => {
     if (ts.isPropertyAssignment(n) && ts.isIdentifier(n.name) && n.name.text === "allowPlatformAdmin" &&
         ts.isStringLiteral(n.initializer) && n.initializer.text === "leitura") {
-      const dono = [...funcoes].find(([, f]) => f.no.pos <= n.pos && n.end <= f.no.end);
-      if (!dono || dono[0] !== "GET" || !dono[1].exportada) saida.push({ chave: `${arquivo}#C:leitura`, linha: linha(n) });
+      const owner = [...functions].find(([, f]) => f.no.pos <= n.pos && n.end <= f.no.end);
+      if (!owner || owner[0] !== "GET" || !owner[1].exportada) output.push({ chave: `${file}#C:leitura`, linha: row(n) });
     }
     ts.forEachChild(n, visitar);
   };
   visitar(sf);
-  return saida;
+  return output;
 }
 
-const FONTES = arquivosDeCodigo(["app"]).map((abs) => ({ arquivo: caminhoRelativo(abs), fonte: readFileSync(abs, "utf8") }));
-const VIOLACOES = FONTES.flatMap(({ arquivo, fonte }) => violacoesDeEscrita(fonte, arquivo));
+const SOURCES = arquivosDeCodigo(["app"]).map((abs) => ({ arquivo: caminhoRelativo(abs), fonte: readFileSync(abs, "utf8") }));
+const VIOLATIONS = SOURCES.flatMap(({ arquivo: file, fonte: source }) => violacoesDeEscrita(source, file));
 
-describe("escrita de platform admin exige scope full (a CLASSE)", () => {
-  it("o instrumento enxerga o terreno (controle positivo)", () => {
-    expect(FONTES.length).toBeGreaterThan(100);
-    expect(FONTES.some(({ fonte }) => fonte.includes('allowPlatformAdmin: "leitura"'))).toBe(true);
-    expect(FONTES.some(({ fonte }) => fonte.includes("requirePlatformAdmin("))).toBe(true);
+describe("platform admin writing requires scope full (the CLASS)", () => {
+  it("the instrument sees the terrain (positive control)", () => {
+    expect(SOURCES.length).toBeGreaterThan(100);
+    expect(SOURCES.some(({ fonte: source }) => source.includes('allowPlatformAdmin: "leitura"'))).toBe(true);
+    expect(SOURCES.some(({ fonte: source }) => source.includes("requirePlatformAdmin("))).toBe(true);
   });
 
-  it("nenhuma violação fora da allowlist", () => {
-    const fora = VIOLACOES.filter((v) => !(v.chave in EXCECOES)).map((v) => `${v.chave} (linha ${v.linha})`);
-    expect(fora, "support_readonly não escreve: rota usa requirePlatformAdminEscrita; server action (D), escritaDeAdminOuRecusa").toEqual([]);
+  it("no violations outside the allowlist", () => {
+    const out = VIOLATIONS.filter((v) => !(v.chave in EXCEPTIONS)).map((v) => `${v.chave} (linha ${v.linha})`);
+    expect(out, "support_readonly não escreve: rota usa requirePlatformAdminEscrita; server action (D), escritaDeAdminOuRecusa").toEqual([]);
   });
 
-  it("o atalho importado passa por escreveComoPlatformAdmin (senão o nome seria salvo-conduto)", () => {
-    const arquivo = "lib/auth/pode-administrar-empresa.ts";
-    const sf = ts.createSourceFile(arquivo, readFileSync(arquivo, "utf8"), ts.ScriptTarget.Latest, true);
-    const atalho = funcoesDoTopo(sf).get("podeAdministrarEmpresa");
-    expect(atalho, `${arquivo} não exporta mais podeAdministrarEmpresa`).toBeDefined();
-    const r = oQueAlcanca(atalho!.no, funcoesDoTopo(sf), new Set(["podeAdministrarEmpresa"]));
+  it("the imported shortcut is writtenComoPlatformAdmin (otherwise the name would be saved-conduct)", () => {
+    const file = "lib/auth/pode-administrar-empresa.ts";
+    const sf = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+    const shortcut = functionsOfTop(sf).get("podeAdministrarEmpresa");
+    expect(shortcut, `${file} não exporta mais podeAdministrarEmpresa`).toBeDefined();
+    const r = thatReaches(shortcut!.no, functionsOfTop(sf), new Set(["podeAdministrarEmpresa"]));
     expect(r.chamaAtalhoComScope && !r.leFlag, "podeAdministrarEmpresa tem de decidir por escreveComoPlatformAdmin, nunca pela flag crua").toBe(true);
   });
 
-  it("a allowlist só encolhe: toda exceção ainda viola e tem porquê", () => {
-    const chaves = new Set(VIOLACOES.map((v) => v.chave));
-    for (const [chave, porque] of Object.entries(EXCECOES)) {
-      expect(chaves.has(chave), `${chave} não viola mais — tire da allowlist`).toBe(true);
-      expect(porque.length, chave).toBeGreaterThanOrEqual(20);
+  it("the allowlist only shrinks: every exception still violates and there's a reason", () => {
+    const keys = new Set(VIOLATIONS.map((v) => v.chave));
+    for (const [key, why] of Object.entries(EXCEPTIONS)) {
+      expect(keys.has(key), `${key} não viola mais — tire da allowlist`).toBe(true);
+      expect(why.length, key).toBeGreaterThanOrEqual(20);
     }
   });
 });
 
 describe("controles do instrumento", () => {
   const imp = `import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";`;
-  it("A: POST que chama requirePlatformAdmin sem a de escrita é acusado; GET não", () => {
+  it("A: POST that calls requirePlatformAdmin without writing is accused; GET no", () => {
     expect(violacoesDeEscrita(`${imp}\nexport async function POST() { await requirePlatformAdmin(); }`, "r.ts")).toHaveLength(1);
     expect(violacoesDeEscrita(`${imp}\nexport async function GET() { await requirePlatformAdmin(); }`, "r.ts")).toEqual([]);
   });
-  it("A: lê .is_platform_admin por helper do mesmo arquivo, e export const também é visto", () => {
-    const fonte = `async function gate(u: { is_platform_admin: boolean }) { return u.is_platform_admin; }
+  it("A: reads .is_platform_admin by helper from the same file, and export const is also seen", () => {
+    const source = `async function gate(u: { is_platform_admin: boolean }) { return u.is_platform_admin; }
       export const PATCH = async () => gate({ is_platform_admin: true });`;
-    expect(violacoesDeEscrita(fonte, "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:PATCH"]);
+    expect(violacoesDeEscrita(source, "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:PATCH"]);
   });
-  it("A: POST que chama requirePlatformAdminEscrita passa", () => {
+  it("A: POST that calls requirePlatformAdminWrite passes", () => {
     expect(violacoesDeEscrita(`export async function POST() { await requirePlatformAdminEscrita(); }`, "r.ts")).toEqual([]);
   });
-  it("A: alias `export const POST = handle` e chamada `= comAlgo(async () => …)` são vistos", () => {
+  it("A: alias `export const POST = handle` and call `= comAlgo(async () => …)` are seen", () => {
     const alias = (f: string) => `async function handle() { await ${f}(); }\nexport const POST = handle;`;
-    const chamada = (f: string) => `export const POST = comAlgo(async () => { await ${f}(); });`;
+    const call = (f: string) => `export const POST = comAlgo(async () => { await ${f}(); });`;
     expect(violacoesDeEscrita(alias("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
-    expect(violacoesDeEscrita(chamada("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
+    expect(violacoesDeEscrita(call("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
     expect(violacoesDeEscrita(alias("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
-    expect(violacoesDeEscrita(chamada("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
+    expect(violacoesDeEscrita(call("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
   });
-  it("A: `= comX(handle)` segue o handle passado como argumento", () => {
+  it("A: `= comX(handle)` follows the handle passed as an argument", () => {
     const embrulho = (f: string) => `async function handle() { await ${f}(); }\nexport const POST = comX(handle);`;
     expect(violacoesDeEscrita(embrulho("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
     expect(violacoesDeEscrita(embrulho("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
   });
-  it("A: `export { h as POST }` e `export { DELETE }` são handlers exportados", () => {
-    const renomeado = (f: string) => `export { h as POST };\nasync function h() { await ${f}(); }`;
-    expect(violacoesDeEscrita(renomeado("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
-    expect(violacoesDeEscrita(renomeado("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
+  it("A: `export { h as POST }` and `export { DELETE }` are exported handlers", () => {
+    const renamed = (f: string) => `export { h as POST };\nasync function h() { await ${f}(); }`;
+    expect(violacoesDeEscrita(renamed("requirePlatformAdmin"), "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:POST"]);
+    expect(violacoesDeEscrita(renamed("requirePlatformAdminEscrita"), "r.ts")).toEqual([]);
     const tardio = `async function DELETE() { await requirePlatformAdmin(); }\nexport { DELETE };`;
     expect(violacoesDeEscrita(tardio, "r.ts").map((v) => v.chave)).toEqual(["r.ts#A:DELETE"]);
   });
-  it("B: 'use server' que importa requirePlatformAdmin é acusado; a de escrita passa", () => {
+  it("B: 'use server' which matters requirePlatformAdmin is accused; the writing pass", () => {
     expect(violacoesDeEscrita(`"use server";\n${imp}`, "a.ts")).toHaveLength(1);
     expect(violacoesDeEscrita(`"use server";\nimport { requirePlatformAdminEscrita } from "@/lib/auth/requirePlatformAdmin";`, "a.ts")).toEqual([]);
   });
-  it("B: 'use server' que pula o papel por .is_platform_admin é acusado; com escreveComoPlatformAdmin passa", () => {
-    const atalho = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }, papel: number) { if (!u.is_platform_admin && papel < 4) return; }`;
-    expect(violacoesDeEscrita(atalho, "a.ts").map((v) => v.chave)).toEqual(["a.ts#B:flag"]);
-    const comScope = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }, papel: number) { if (!escreveComoPlatformAdmin(u) && papel < 4) return; void u.is_platform_admin; }`;
-    expect(violacoesDeEscrita(comScope, "a.ts")).toEqual([]);
-    const comAtalhoUnico = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }, o: unknown) { if (!podeAdministrarEmpresa(u, o)) return; void u.is_platform_admin; }`;
-    expect(violacoesDeEscrita(comAtalhoUnico, "a.ts")).toEqual([]);
-    // Fora de "use server" a regra B não vale (a A cobre os handlers de rota).
-    expect(violacoesDeEscrita(atalho.replace('"use server";\n', ""), "a.ts")).toEqual([]);
+  it("B: 'use server' which skips the role by .is_platform_admin is accused; with writesComoPlatformAdmin passes", () => {
+    const shortcut = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }, papel: number) { if (!u.is_platform_admin && papel < 4) return; }`;
+    expect(violacoesDeEscrita(shortcut, "a.ts").map((v) => v.chave)).toEqual(["a.ts#B:flag"]);
+    const withScope = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }, papel: number) { if (!escreveComoPlatformAdmin(u) && papel < 4) return; void u.is_platform_admin; }`;
+    expect(violacoesDeEscrita(withScope, "a.ts")).toEqual([]);
+    const withShortcutUnique = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }, o: unknown) { if (!podeAdministrarEmpresa(u, o)) return; void u.is_platform_admin; }`;
+    expect(violacoesDeEscrita(withShortcutUnique, "a.ts")).toEqual([]);
+
+    expect(violacoesDeEscrita(shortcut.replace('"use server";\n', ""), "a.ts")).toEqual([]);
   });
-  it("D: 'use server' que chama requirePlatformAdminEscrita direto é acusado; pelo wrapper passa", () => {
-    const direto = `"use server";\nexport async function salvar() { const { user } = await requirePlatformAdminEscrita(); return user; }`;
-    expect(violacoesDeEscrita(direto, "a.ts").map((v) => v.chave)).toEqual(["a.ts#D:throw"]);
-    const pelaRecusa = `"use server";\nexport async function salvar() { const g = await escritaDeAdminOuRecusa(); if (!g.ok) return g; }`;
-    expect(violacoesDeEscrita(pelaRecusa, "a.ts")).toEqual([]);
-    // Rota de API segue com o helper direto + falhaDaEscritaDePlatformAdmin.
-    expect(violacoesDeEscrita(direto.replace('"use server";\n', ""), "a.ts")).toEqual([]);
+  it("D: 'use server' that calls requirePlatformAdminDirect Writing is accused; through the wrapper passes", () => {
+    const direct = `"use server";\nexport async function salvar() { const { user } = await requirePlatformAdminEscrita(); return user; }`;
+    expect(violacoesDeEscrita(direct, "a.ts").map((v) => v.chave)).toEqual(["a.ts#D:throw"]);
+    const byRefusal = `"use server";\nexport async function salvar() { const g = await escritaDeAdminOuRecusa(); if (!g.ok) return g; }`;
+    expect(violacoesDeEscrita(byRefusal, "a.ts")).toEqual([]);
+
+    expect(violacoesDeEscrita(direct.replace('"use server";\n', ""), "a.ts")).toEqual([]);
   });
-  it("B: o wrapper conta como escrita para o atalho de .is_platform_admin", () => {
-    const fonte = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }) { await escritaDeAdminOuRecusa(); return u.is_platform_admin; }`;
-    expect(violacoesDeEscrita(fonte, "a.ts")).toEqual([]);
+  it("B: The wrapper counts as writing to the .is_platform_admin shortcut", () => {
+    const source = `"use server";\nexport async function salvar(u: { is_platform_admin: boolean }) { await escritaDeAdminOuRecusa(); return u.is_platform_admin; }`;
+    expect(violacoesDeEscrita(source, "a.ts")).toEqual([]);
   });
-  it("C: 'leitura' em POST ou em helper é acusado; em GET passa", () => {
+  it("C: 'reading' in POST or in helper is accused; in GET passes", () => {
     expect(violacoesDeEscrita(`export async function POST() { requireRole("admin", { allowPlatformAdmin: "leitura" }); }`, "r.ts")).toHaveLength(1);
     expect(violacoesDeEscrita(`async function h() { requireRole("admin", { allowPlatformAdmin: "leitura" }); }\nexport async function GET() { return h(); }`, "r.ts")).toHaveLength(1);
     expect(violacoesDeEscrita(`export async function GET() { requireRole("admin", { allowPlatformAdmin: "leitura" }); }`, "r.ts")).toEqual([]);
   });
-  it("comentário não conta (controle do controle)", () => {
+  it("comment does not count (control control)", () => {
     expect(violacoesDeEscrita(`// export async function POST() { await requirePlatformAdmin(); }\nexport const x = 1;`, "r.ts")).toEqual([]);
   });
 });

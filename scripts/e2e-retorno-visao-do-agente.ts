@@ -1,4 +1,4 @@
-/** O QUE O AGENTE VÊ — a outra ponta da continuidade (invariante 2 da doutrina). */
+
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -39,11 +39,11 @@ async function main(): Promise<void> {
     supabase: admin,
   };
 
-  const visto = await crmListFollowups.handler(
+  const seen = await crmListFollowups.handler(
     { lead_id: creds.retorno.lead_id, contact_id: undefined, limit: 20 },
     ctx,
   );
-  console.info(`VISAO_DO_AGENTE=${JSON.stringify(visto)}`);
+  console.info(`VISAO_DO_AGENTE=${JSON.stringify(seen)}`);
 }
 
 main().catch((err) => {

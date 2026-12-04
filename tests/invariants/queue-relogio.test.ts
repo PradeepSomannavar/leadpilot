@@ -15,19 +15,19 @@ const pool = new pg.Pool({
 });
 
 const ORG = "0be7a70a-2580-4000-8000-000000000001";
-const CONTATO = "0be7a70a-2580-4000-8000-000000000002";
+const CONTACT = "0be7a70a-2580-4000-8000-000000000002";
 
 async function enfileirar(opts: {
   status?: string;
   runAfter?: string;
   contato?: string | null;
 }): Promise<void> {
-  const contato = opts.contato === undefined ? CONTATO : opts.contato;
-  const kind = contato === null ? "watchdog" : "inbound_turn";
+  const contact = opts.contato === undefined ? CONTACT : opts.contato;
+  const kind = contact === null ? "watchdog" : "inbound_turn";
   await pool.query(
     `insert into job_queue (organization_id, contact_id, kind, payload, status, run_after)
      values ($1, $2, $3, '{}'::jsonb, $4, ${opts.runAfter ?? "now()"})`,
-    [ORG, contato, kind, opts.status ?? "pending"],
+    [ORG, contact, kind, opts.status ?? "pending"],
   );
 }
 
@@ -42,7 +42,7 @@ beforeAll(async () => {
     `insert into contacts (id, organization_id, name, phone_number)
      values ($1, $2, 'Lead do Relogio', '+5511900000258')
      on conflict (id) do nothing`,
-    [CONTATO, ORG],
+    [CONTACT, ORG],
   );
 });
 
@@ -52,36 +52,36 @@ afterEach(async () => {
 
 afterAll(async () => {
   await pool.query("delete from job_queue where organization_id = $1", [ORG]);
-  await pool.query("delete from contacts where id = $1", [CONTATO]);
+  await pool.query("delete from contacts where id = $1", [CONTACT]);
   await pool.query("delete from organizations where id = $1", [ORG]);
   await pool.end();
 });
 
 describe("faltaParaOProximoJob", () => {
-  it("fila vazia devolve null — e não zero", async () => {
-    // O `case when`. Sem ele, `greatest(NULL, 0)` = 0 e o laço leria a fila vazia
-    // como "job vencido": de volta ao claim a cada 250 ms, que é a issue #258.
+  it("empty queue returns null — not zero", async () => {
+
+
     await expect(faltaParaOProximoJob(pool)).resolves.toBeNull();
   });
 
-  it("job agendado à frente devolve os milissegundos que faltam, como number", async () => {
-    // O `::int`. Sem ele o pg devolve `numeric` como string, e o Math.min do
-    // intervaloDeEspera compararia string com number.
+  it("job scheduled ahead returns the remaining milliseconds, as number", async () => {
+
+
     await enfileirar({ runAfter: "now() + interval '8 seconds'" });
-    const falta = await faltaParaOProximoJob(pool);
-    expect(typeof falta).toBe("number");
-    expect(falta).toBeGreaterThan(7_000);
-    expect(falta).toBeLessThanOrEqual(8_000);
+    const missing = await faltaParaOProximoJob(pool);
+    expect(typeof missing).toBe("number");
+    expect(missing).toBeGreaterThan(7_000);
+    expect(missing).toBeLessThanOrEqual(8_000);
   });
 
-  it("job já vencido devolve zero — o ramo que autoriza o claim", async () => {
+  it("job already expired returns zero — the branch that authorizes the claim", async () => {
     await enfileirar({ runAfter: "now() - interval '5 seconds'" });
     await expect(faltaParaOProximoJob(pool)).resolves.toBe(0);
   });
 
-  it("job que não está pending é invisível ao relógio", async () => {
-    // O predicado precisa casar com o do claim: running/done/dead não são
-    // trabalho a fazer, e contá-los manteria o worker acordado à toa.
+  it("job that is not pending is invisible to the clock", async () => {
+
+
     for (const status of ["running", "done", "dead", "failed"]) {
       await pool.query("delete from job_queue where organization_id = $1", [ORG]);
       await enfileirar({ status, contato: null });
@@ -89,25 +89,25 @@ describe("faltaParaOProximoJob", () => {
     }
   });
 
-  it("run_after = 'infinity' não estoura o int4 — devolve o clamp de 24h", async () => {
+  it("run_after = 'infinity' does not overflow int4 — returns 24h clamp", async () => {
     await enfileirar({ runAfter: "'infinity'::timestamptz" });
     await expect(faltaParaOProximoJob(pool)).resolves.toBe(86_400_000);
   });
 
-  it("job a 400 dias também é clampado", async () => {
+  it("job at 400 days is also clamped", async () => {
     await enfileirar({ runAfter: "now() + interval '400 days'" });
     await expect(faltaParaOProximoJob(pool)).resolves.toBe(86_400_000);
   });
 
-  it("o job mais próximo é quem manda", async () => {
+  it("the closest job is the boss", async () => {
     await enfileirar({ runAfter: "now() + interval '1 hour'", contato: null });
     await enfileirar({ runAfter: "now() + interval '3 seconds'", contato: null });
-    const falta = await faltaParaOProximoJob(pool);
-    expect(falta).toBeGreaterThan(2_000);
-    expect(falta).toBeLessThanOrEqual(3_000);
+    const missing = await faltaParaOProximoJob(pool);
+    expect(missing).toBeGreaterThan(2_000);
+    expect(missing).toBeLessThanOrEqual(3_000);
   });
 
-  it("usa o índice parcial que já existe — não faz seq scan", async () => {
+  it("uses the partial index that already exists — does not do seq scan", async () => {
     await pool.query(
       `insert into job_queue (organization_id, contact_id, kind, payload, status, run_after)
        select $1, null, 'watchdog', '{}'::jsonb, 'done', now()
@@ -127,13 +127,13 @@ describe("faltaParaOProximoJob", () => {
          from job_queue
         where status = 'pending'`,
     );
-    const plano = rows.map((r) => r["QUERY PLAN"]).join("\n");
-    expect(plano).toContain("idx_job_queue_claim");
-    expect(plano).not.toContain("Seq Scan");
+    const plan = rows.map((r) => r["QUERY PLAN"]).join("\n");
+    expect(plan).toContain("idx_job_queue_claim");
+    expect(plan).not.toContain("Seq Scan");
   });
 
-  it("o relógio nunca esconde um job do claim — os estados de fronteira", async () => {
-    const casos: { nome: string; preparar: () => Promise<void>; cap: number }[] = [
+  it("the clock never hides a job from the claim — the border states", async () => {
+    const cases: { nome: string; preparar: () => Promise<void>; cap: number }[] = [
       {
         nome: "pending vencido, lane livre",
         preparar: async () => void (await enfileirar({ runAfter: "now() - interval '1 second'" })),
@@ -157,18 +157,18 @@ describe("faltaParaOProximoJob", () => {
       },
     ];
 
-    for (const caso of casos) {
+    for (const caseValue of cases) {
       await pool.query("delete from job_queue where organization_id = $1", [ORG]);
-      await caso.preparar();
-      const falta = await faltaParaOProximoJob(pool);
-      const pegos = await claimJobs(pool, { workerId: `relogio-${caso.nome}`, maxConcurrency: caso.cap });
-      // Se o claim pegou, o relógio TEM de ter acusado trabalho vencido.
+      await caseValue.preparar();
+      const missing = await faltaParaOProximoJob(pool);
+      const pegos = await claimJobs(pool, { workerId: `relogio-${caseValue.nome}`, maxConcurrency: caseValue.cap });
+
       if (pegos.length > 0) {
-        expect(falta, caso.nome).not.toBeNull();
-        expect(falta, caso.nome).toBeLessThanOrEqual(0);
+        expect(missing, caseValue.nome).not.toBeNull();
+        expect(missing, caseValue.nome).toBeLessThanOrEqual(0);
       }
-      // E em nenhum dos três o relógio pode dizer "fila vazia": há pending.
-      expect(falta, caso.nome).not.toBeNull();
+
+      expect(missing, caseValue.nome).not.toBeNull();
     }
   });
 });

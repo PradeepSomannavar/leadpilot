@@ -39,19 +39,19 @@ const base: Lead = {
 
 const card = (patch: Partial<Lead>): Lead => ({ ...base, ...patch });
 
-describe("marcadoresDoCard — as duas caixas numa lista só", () => {
-  it("une o marcador do negócio com o do contato", () => {
+describe("markersDoCard — the two boxes in a single list", () => {
+  it("combines the deal marker with the contact marker", () => {
     expect(marcadoresDoCard(card({ tags: ["recompra"], contact_tags: ["vip"] }))).toEqual([
       "recompra",
       "vip",
     ]);
   });
 
-  it("não repete o marcador que existe nas duas", () => {
+  it("does not repeat the marker that exists in both", () => {
     expect(marcadoresDoCard(card({ tags: ["vip"], contact_tags: ["vip"] }))).toEqual(["vip"]);
   });
 
-  it("une também os marcadores das CONVERSAS do contato (decisão do dono, 19/09)", () => {
+  it("also joins the markers of the contact's CONVERSATIONS (owner's decision, 19/09)", () => {
     expect(
       marcadoresDoCard(
         card({ tags: ["recompra"], contact_tags: ["vip"], conversation_tags: ["reclamacao", "vip"] }),
@@ -59,72 +59,72 @@ describe("marcadoresDoCard — as duas caixas numa lista só", () => {
     ).toEqual(["recompra", "vip", "reclamacao"]);
   });
 
-  it("negócio sem contato não quebra — `contact_tags` é opcional", () => {
+  it("contactless business doesn't break — `contact_tags` is optional", () => {
     expect(marcadoresDoCard(card({ tags: ["recompra"], contact_id: null }))).toEqual(["recompra"]);
   });
 });
 
-describe("applyFilters — filtro por marcador", () => {
-  const filtrar = (leads: Lead[], tag: string) =>
+describe("applyFilters — filter by marker", () => {
+  const filter = (leads: Lead[], tag: string) =>
     applyFilters(leads, { tag }).map((l) => l.id);
 
-  it("acha o card pelo marcador do CONTATO — o defeito relatado", () => {
+  it("find the card using the CONTACT marker — the reported defect", () => {
     const leads = [
       card({ id: "com", contact_tags: ["vip"] }),
       card({ id: "sem", contact_tags: ["outro"] }),
     ];
-    expect(filtrar(leads, "vip")).toEqual(["com"]);
+    expect(filter(leads, "vip")).toEqual(["com"]);
   });
 
-  it("⛔ CONTROLE: continua achando pelo marcador do NEGÓCIO", () => {
+  it("⛔ CONTROL: keep finding it using the BUSINESS marker", () => {
     const leads = [card({ id: "com", tags: ["recompra"] }), card({ id: "sem", tags: [] })];
-    expect(filtrar(leads, "recompra")).toEqual(["com"]);
+    expect(filter(leads, "recompra")).toEqual(["com"]);
   });
 
-  it("acha o card pelo marcador da CONVERSA — a terceira caixa", () => {
+  it("Find the card using the CONVERSATION marker — the third box", () => {
     const leads = [
       card({ id: "com", conversation_tags: ["reclamacao"] }),
       card({ id: "sem", conversation_tags: ["outro"] }),
     ];
-    expect(filtrar(leads, "reclamacao")).toEqual(["com"]);
+    expect(filter(leads, "reclamacao")).toEqual(["com"]);
   });
 
-  it("marcador que não existe em nenhuma das duas não casa", () => {
+  it("marker that does not exist in either of the two does not match", () => {
     const leads = [card({ id: "a", tags: ["recompra"], contact_tags: ["vip"] })];
-    expect(filtrar(leads, "inexistente")).toEqual([]);
+    expect(filter(leads, "inexistente")).toEqual([]);
     expect(cardTemMarcador(leads[0]!, "inexistente")).toBe(false);
   });
 });
 
-describe("os pontos de chamada — a regra só vale se quem a usa a chama", () => {
-  it("a rota do quadro anexa os marcadores do contato e os devolve", () => {
-    const fonte = readFileSync("app/api/v1/pipelines/[id]/board/route.ts", "utf8");
-    expect(fonte, "withMarcadoresDoContato não é chamada na rota").toMatch(
+describe("the calling points — the rule is only valid if the person using it calls it", () => {
+  it("frame route appends the contact's markers and returns them", () => {
+    const source = readFileSync("app/api/v1/pipelines/[id]/board/route.ts", "utf8");
+    expect(source, "withMarcadoresDoContato não é chamada na rota").toMatch(
       /(?:leadsComMarcadores|dealsWithMarkers)\s*=\s*await (?:withMarcadoresDoContato|withContactMarkers)\(/,
     );
-    expect(fonte, "o resultado de withMarcadoresDoContato não chega à resposta").toMatch(
+    expect(source, "o resultado de withMarcadoresDoContato não chega à resposta").toMatch(
       /leads:\s*(?:leadsComMarcadores|dealsWithMarkers)\.leads/,
     );
   });
 
-  it("a consulta de conversas do quadro traz as `tags` e as devolve no card", () => {
-    const fonte = readFileSync("app/api/v1/pipelines/[id]/board/route.ts", "utf8");
-    expect(fonte, "withConversas não seleciona `tags` das conversas").toMatch(
+  it("the board conversation query brings the `tags` and returns them on the card", () => {
+    const source = readFileSync("app/api/v1/pipelines/[id]/board/route.ts", "utf8");
+    expect(source, "withConversas não seleciona `tags` das conversas").toMatch(
       /from\("conversations"\)\s*\.select\("[^"]*\btags\b[^"]*"\)/,
     );
-    expect(fonte, "o card não recebe `conversation_tags`").toContain("conversation_tags:");
+    expect(source, "o card não recebe `conversation_tags`").toContain("conversation_tags:");
   });
 
-  it("o seletor OFERECE os marcadores pela mesma regra", () => {
-    const fonte = readFileSync("components/kanban/FilterBar.tsx", "utf8");
-    expect(fonte, "FilterBar não monta as opções com marcadoresDoCard(l)").toContain(
+  it("the selector OFFERS the markers by the same rule", () => {
+    const source = readFileSync("components/kanban/FilterBar.tsx", "utf8");
+    expect(source, "FilterBar não monta as opções com marcadoresDoCard(l)").toContain(
       "marcadoresDoCard(l)",
     );
   });
 
-  it("o filtro CASA pela mesma regra", () => {
-    const fonte = readFileSync("lib/kanban/filters.ts", "utf8");
-    expect(fonte, "applyFilters não filtra com a régua das três caixas").toContain(
+  it("the CASA filter by the same rule", () => {
+    const source = readFileSync("lib/kanban/filters.ts", "utf8");
+    expect(source, "applyFilters não filtra com a régua das três caixas").toContain(
       "cardTemMarcador(lead, m)",
     );
   });

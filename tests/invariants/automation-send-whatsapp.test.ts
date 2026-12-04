@@ -37,7 +37,7 @@ interface Filter {
   val: unknown;
 }
 
-/** FK -> tabela referenciada, só o suficiente pro embed que sendMessageHandler usa. */
+
 const EMBED_TABLE: Record<string, string> = {
   contact_id: "contacts",
   channel_session_id: "channel_sessions",
@@ -66,15 +66,15 @@ class FakeQuery implements PromiseLike<QResult> {
     return this;
   }
 
-  insert(data: Record<string, unknown>): this {
+  insert(date: Record<string, unknown>): this {
     this.mode = "insert";
-    this.mutationData = data;
+    this.mutationData = date;
     return this;
   }
 
-  update(data: Record<string, unknown>): this {
+  update(date: Record<string, unknown>): this {
     this.mode = "update";
-    this.mutationData = data;
+    this.mutationData = date;
     return this;
   }
 
@@ -105,16 +105,16 @@ class FakeQuery implements PromiseLike<QResult> {
   }
 
   async maybeSingle(): Promise<RowResult> {
-    const { data, error } = await this.execute();
+    const { data: date, error } = await this.execute();
     if (error) return { data: null, error };
-    const rows = (data as Array<Record<string, unknown>>) ?? [];
+    const rows = (date as Array<Record<string, unknown>>) ?? [];
     return { data: rows[0] ?? null, error: null };
   }
 
   async single(): Promise<RowResult> {
-    const { data, error } = await this.execute();
+    const { data: date, error } = await this.execute();
     if (error) return { data: null, error };
-    const rows = (data as Array<Record<string, unknown>>) ?? [];
+    const rows = (date as Array<Record<string, unknown>>) ?? [];
     if (rows.length !== 1)
       return { data: null, error: { message: `expected 1 row, got ${rows.length}` } };
     return { data: rows[0]!, error: null };
@@ -140,8 +140,8 @@ class FakeQuery implements PromiseLike<QResult> {
     return ` where ${clauses.join(" and ")}`;
   }
 
-  /** Split top-level da lista de colunas (respeitando parênteses) — distingue coluna
-   *  plana de embed PostgREST-style `alias:fk_col(col1, col2, ...)`. */
+
+
   private parseCols(): {
     plain: string[];
     embeds: Array<{ alias: string; fk: string; cols: string[] }>;
@@ -239,7 +239,7 @@ class FakeQuery implements PromiseLike<QResult> {
   }
 }
 
-const ERRCODE_DA_RESOLUCAO: Record<string, string> = {
+const ERRCODE_OF_RESOLUTION: Record<string, string> = {
   service_event_origin_unsupported: "PT409",
   service_origin_cycle: "PT409",
   service_stale: "PT409",
@@ -248,10 +248,10 @@ const ERRCODE_DA_RESOLUCAO: Record<string, string> = {
   service_channel_mismatch: "23503",
 };
 
-function erroDaResolucao(error: unknown): { message: string; code?: string } {
-  const texto = String(error);
-  const nome = Object.keys(ERRCODE_DA_RESOLUCAO).find((n) => texto.includes(n));
-  return { message: texto, ...(nome ? { code: ERRCODE_DA_RESOLUCAO[nome] } : {}) };
+function errorOfResolution(error: unknown): { message: string; code?: string } {
+  const text = String(error);
+  const nameLocal = Object.keys(ERRCODE_OF_RESOLUTION).find((n) => text.includes(n));
+  return { message: text, ...(nameLocal ? { code: ERRCODE_OF_RESOLUTION[nameLocal] } : {}) };
 }
 
 interface EmitEventParams {
@@ -276,7 +276,7 @@ function fakeAdminClient(): SupabaseClient {
                 : `public.fn_service_event_origin(${sqlLiteral(params.p_org)}::uuid,${sqlLiteral(params.p_event)}::uuid,${sqlLiteral(params.p_contact)}::uuid,${sqlLiteral(params.p_session)}::uuid)`;
             return { data: JSON.parse(sql(`select ${expression};`)), error: null };
           } catch (error) {
-            return { data: null, error: erroDaResolucao(error) };
+            return { data: null, error: errorOfResolution(error) };
           }
         }
         if (name === "fn_service_begin") {
@@ -316,10 +316,10 @@ function rows(query: string): Array<Record<string, unknown>> {
   return JSON.parse(out || "[]");
 }
 
-// Namespace próprio (44444444-) — reusa GOV_ORG (seedado por seedGov()).
+
 const SESSION_ID = "44444444-2222-4000-8000-000000000001";
 const CONTACT_ID = "44444444-3333-4000-8000-000000000001";
-const CONTATO_QUE_PASSA = { id: CONTACT_ID, is_blocked: false, phone_number: "+5511999990001" };
+const CONTACTQUEPASSA = { id: CONTACT_ID, is_blocked: false, phone_number: "+5511999990001" };
 const CONTACT_BLOCKED_ID = "44444444-3333-4000-8000-000000000002";
 const RULE_ID = "44444444-1111-4000-8000-000000000001";
 
@@ -361,15 +361,15 @@ function baseCtx(overrides: Partial<ActionCtx> = {}): ActionCtx {
   };
 }
 
-function emitirSemOrigem(
-  tipo: string,
+function issueWithoutOrigin(
+  type: string,
   kind: string,
   id: string,
   payload: Record<string, unknown> = {},
 ): string {
   return lastLine(
     sql(
-      `select public.emit_event(${sqlString(tipo)},${sqlString(kind)},${sqlString(id)},${sqlString(
+      `select public.emit_event(${sqlString(type)},${sqlString(kind)},${sqlString(id)},${sqlString(
         JSON.stringify(payload),
       )}::jsonb,'{}'::jsonb,${sqlString(GOV_ORG)});`,
     ),
@@ -377,7 +377,7 @@ function emitirSemOrigem(
 }
 
 describe("ensureConversation (Task 11)", () => {
-  it("1. idempotente: acha a conversa aberta existente em vez de duplicar", async () => {
+  it("1. Idempotent: Finds existing open conversation instead of duplicating", async () => {
     const id1 = await ensureConversation(admin, GOV_ORG, CONTACT_ID, SESSION_ID);
     const id2 = await ensureConversation(admin, GOV_ORG, CONTACT_ID, SESSION_ID);
     expect(id2).toBe(id1);
@@ -390,7 +390,7 @@ describe("ensureConversation (Task 11)", () => {
 });
 
 describe("send_whatsapp_message — execute (Task 11)", () => {
-  it("2. janela aberta (10h): envia, message row com body renderizado do template", async () => {
+  it("2. open window (10h): sends, message row with body rendered from the template", async () => {
     vi.setSystemTime(new Date("2026-07-17T10:00:00"));
     const executor = getAction("send_whatsapp_message")!;
     const ctx = baseCtx({
@@ -420,28 +420,28 @@ describe("send_whatsapp_message — execute (Task 11)", () => {
 });
 
 describe("send_whatsapp_message — postponeUntil (Task 11)", () => {
-  it("3. fora da janela (23h no fuso do TENANT): adia pra 7h de amanhã", async () => {
+  it("3. outside the window (11pm in TENANT time zone): postponed to 7am tomorrow", async () => {
     vi.setSystemTime(new Date("2026-07-18T02:00:00Z"));
     const executor = getAction("send_whatsapp_message")!;
-    const until = await executor.postponeUntil!(baseCtx({ context: { contact: CONTATO_QUE_PASSA } }), {
+    const until = await executor.postponeUntil!(baseCtx({ context: { contact: CONTACTQUEPASSA } }), {
       channel_session_id: SESSION_ID,
       template: "x",
     });
     expect(until).not.toBeNull();
-    const noFusoDoTenant = new Date(until!).toLocaleString("pt-BR", {
+    const inTimezoneOfTenant = new Date(until!).toLocaleString("pt-BR", {
       timeZone: "America/Sao_Paulo",
       day: "2-digit",
       month: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
     });
-    // 18/07 às 07:00 — a abertura seguinte. O `proximaAberturaDaJanela` soma
-    // jitter de até 800ms, que não muda o minuto.
-    expect(noFusoDoTenant).toContain("18/07");
-    expect(noFusoDoTenant).toContain("07:00");
+
+
+    expect(inTimezoneOfTenant).toContain("18/07");
+    expect(inTimezoneOfTenant).toContain("07:00");
   });
 
-  it("4. limite diário atingido: adia pra 7h de amanhã (daily_limit)", async () => {
+  it("4. daily limit reached: postpone to 7am tomorrow (daily_limit)", async () => {
     vi.setSystemTime(new Date("2026-07-17T13:00:00Z"));
     sql(`
       insert into public.channel_session_warmup (channel_session_id, organization_id, day, messages_sent)
@@ -449,7 +449,7 @@ describe("send_whatsapp_message — postponeUntil (Task 11)", () => {
         on conflict do nothing;
     `);
     const executor = getAction("send_whatsapp_message")!;
-    const until = await executor.postponeUntil!(baseCtx({ context: { contact: CONTATO_QUE_PASSA } }), {
+    const until = await executor.postponeUntil!(baseCtx({ context: { contact: CONTACTQUEPASSA } }), {
       channel_session_id: SESSION_ID,
       template: "x",
     });
@@ -460,8 +460,8 @@ describe("send_whatsapp_message — postponeUntil (Task 11)", () => {
   });
 });
 
-describe("send_whatsapp_message — contato bloqueado (Task 11)", () => {
-  it("5. contato bloqueado: skipped, zero mensagens inseridas", async () => {
+describe("send_whatsapp_message — blocked contact (Task 11)", () => {
+  it("5. blocked contact: skipped, zero messages entered", async () => {
     vi.setSystemTime(new Date("2026-07-17T10:00:00"));
     const before = rows(
       `select id from public.messages where contact_id = '${CONTACT_BLOCKED_ID}'`,
@@ -491,8 +491,8 @@ describe("send_whatsapp_message — contato bloqueado (Task 11)", () => {
   });
 });
 
-describe("send_whatsapp_message — gate de recusa de consentimento (achado 2026-08-25)", () => {
-  it("6. sem objeto consent (o contato nascido do default): PASSA do gate", async () => {
+describe("send_whatsapp_message — consent refusal gate (find 2026-08-25)", () => {
+  it("6. without consent object (the contact born from the default): PASSES the gate", async () => {
     vi.setSystemTime(new Date("2026-07-17T10:00:00"));
     const executor = getAction("send_whatsapp_message")!;
     const ctx = baseCtx({
@@ -505,14 +505,14 @@ describe("send_whatsapp_message — gate de recusa de consentimento (achado 2026
       template: "Oi {{contact.name}}",
     });
 
-    // "Passa do gate" não é "entregou": este harness roda SEM WAHA de propósito
-    // (caso 2 acima), e todo envio termina `postponed`/`waha_not_configured`.
+
+
     expect(result.status).not.toBe("skipped");
     expect(result.status).toBe("postponed");
     expect(result.detail?.reason).toBe("waha_not_configured");
   });
 
-  it("6b. granted_at null explícito, SEM declined_at: PASSA — é o default da coluna", async () => {
+  it("6b. explicit granted_at null, WITHOUT declined_at: PASS — is the column default", async () => {
     vi.setSystemTime(new Date("2026-07-17T10:00:00"));
     const executor = getAction("send_whatsapp_message")!;
     const ctx = baseCtx({
@@ -535,7 +535,7 @@ describe("send_whatsapp_message — gate de recusa de consentimento (achado 2026
     expect(result.detail?.reason).toBe("waha_not_configured");
   });
 
-  it("7. recusa registrada (declined_at): skipped consent_declined, zero mensagens", async () => {
+  it("7. registered refusal (declined_at): skipped consent_declined, zero messages", async () => {
     vi.setSystemTime(new Date("2026-07-17T10:00:00"));
     const before = rows(`select id from public.messages where contact_id = '${CONTACT_ID}'`).length;
     const executor = getAction("send_whatsapp_message")!;
@@ -568,7 +568,7 @@ describe("send_whatsapp_message — gate de recusa de consentimento (achado 2026
     expect(after).toBe(before);
   });
 
-  it("8. consentimento concedido: passa do gate", async () => {
+  it("8. consent granted: passes the gate", async () => {
     vi.setSystemTime(new Date("2026-07-17T10:00:00"));
     const executor = getAction("send_whatsapp_message")!;
     const ctx = baseCtx({
@@ -598,20 +598,20 @@ describe("send_whatsapp_message — gate de recusa de consentimento (achado 2026
   });
 });
 
-describe("send_whatsapp_message — gatilhos de aniversário e de agenda (#2326)", () => {
-  it("9. contact.birthday sem origem: emit_event carimba e a ação envia (não morre em service_boundary_stale)", async () => {
-    // 13:00Z = 10:00 em São Paulo: dentro da janela do canal.
+describe("send_whatsapp_message — birthday and calendar triggers (#2326)", () => {
+  it("9. originless contact.birthday: emit_event stamps and action sends (does not die in service_boundary_stale)", async () => {
+
     vi.setSystemTime(new Date("2026-07-17T13:00:00Z"));
     await ensureConversation(admin, GOV_ORG, CONTACT_ID, SESSION_ID);
 
-    const eventoId = emitirSemOrigem("contact.birthday", "contact", CONTACT_ID, {
+    const eventId = issueWithoutOrigin("contact.birthday", "contact", CONTACT_ID, {
       local_date: "2026-07-17",
     });
 
     const executor = getAction("send_whatsapp_message")!;
     const result = await executor.execute(
       baseCtx({
-        event: { id: eventoId } as unknown as EventRow,
+        event: { id: eventId } as unknown as EventRow,
         context: {
           contact: {
             id: CONTACT_ID,
@@ -624,32 +624,32 @@ describe("send_whatsapp_message — gatilhos de aniversário e de agenda (#2326)
       { channel_session_id: SESSION_ID, template: "Feliz aniversário, {{contact.name}}!" },
     );
 
-    // O desfecho do defeito era `failed` com `service_boundary_stale`.
+
     expect(result.status).toBe("postponed");
     expect(result.detail?.reason).toBe("waha_not_configured");
-    const mensagemId = String(result.detail?.message_id);
-    expect(mensagemId).toBeTruthy();
-    const encontradas = rows(
-      `select body, direction, contact_id from public.messages where id = '${mensagemId}'`,
+    const messageId = String(result.detail?.message_id);
+    expect(messageId).toBeTruthy();
+    const foundLocal = rows(
+      `select body, direction, contact_id from public.messages where id = '${messageId}'`,
     );
-    expect(encontradas.length).toBe(1);
-    expect(encontradas[0]!.body).toBe("Feliz aniversário, Ana!");
-    expect(encontradas[0]!.direction).toBe("outbound");
-    expect(encontradas[0]!.contact_id).toBe(CONTACT_ID);
+    expect(foundLocal.length).toBe(1);
+    expect(foundLocal[0]!.body).toBe("Feliz aniversário, Ana!");
+    expect(foundLocal[0]!.direction).toBe("outbound");
+    expect(foundLocal[0]!.contact_id).toBe(CONTACT_ID);
   });
 
-  it("10. os seis appointment.* resolvem a fronteira de origem (sem service_event_origin_unsupported)", async () => {
+  it("10. the six appointment.* resolve the origin boundary (without service_event_origin_unsupported)", async () => {
     vi.setSystemTime(new Date("2026-07-17T13:00:00Z"));
     await ensureConversation(admin, GOV_ORG, CONTACT_ID, SESSION_ID);
-    const compromissoId = "44444444-5555-4000-8000-000000000001";
+    const commitmentId = "44444444-5555-4000-8000-000000000001";
     sql(`
       insert into public.calendar_appointments (id, organization_id, contact_id, title, starts_at, ends_at)
-        values ('${compromissoId}', '${GOV_ORG}', '${CONTACT_ID}', 'Compromisso T11',
+        values ('${commitmentId}', '${GOV_ORG}', '${CONTACT_ID}', 'Compromisso T11',
                 now() + interval '30 days', now() + interval '30 days 1 hour')
         on conflict (id) do nothing;
     `);
 
-    for (const tipo of [
+    for (const type of [
       "created",
       "confirmed",
       "rescheduled",
@@ -657,37 +657,37 @@ describe("send_whatsapp_message — gatilhos de aniversário e de agenda (#2326)
       "completed",
       "no_show",
     ]) {
-      const eventoId = emitirSemOrigem(
-        `appointment.${tipo}`,
+      const eventId = issueWithoutOrigin(
+        `appointment.${type}`,
         "calendar_appointment",
-        compromissoId,
-        { appointment_id: compromissoId },
+        commitmentId,
+        { appointment_id: commitmentId },
       );
-      const fronteira = JSON.parse(
+      const boundary = JSON.parse(
         sql(
           `select public.fn_service_event_origin(${sqlString(GOV_ORG)}::uuid, ${sqlString(
-            eventoId,
+            eventId,
           )}::uuid, ${sqlString(CONTACT_ID)}::uuid, ${sqlString(SESSION_ID)}::uuid);`,
         ),
       ) as { conversation_id?: string };
-      expect(fronteira.conversation_id, `appointment.${tipo} não resolveu a conversa`).toBeTruthy();
+      expect(boundary.conversation_id, `appointment.${type} não resolveu a conversa`).toBeTruthy();
     }
   });
 });
 
-describe("send_whatsapp_message — gatilho de data do funil (#3286)", () => {
-  // Namespace próprio (44444444-), ao lado do que o arquivo já usa.
+describe("send_whatsapp_message — funnel date trigger (#3286)", () => {
+
   const PIPELINE_ID = "44444444-8888-4000-8000-000000000001";
   const STAGE_ID = "44444444-8888-4000-8000-000000000002";
   const LEAD_ID = "44444444-8888-4000-8000-000000000003";
-  const COMPROMISSO_ID = "44444444-5555-4000-8000-000000000003";
-  const CONTACT_T11 = "44444444-9999-4000-8000-000000000001";
+  const COMMITMENT_ID = "44444444-5555-4000-8000-000000000003";
+  const CONTACT_T_11 = "44444444-9999-4000-8000-000000000001";
 
-  /** Semeia o contato, o funil + negócio e o compromisso usado como par de controle. */
-  function semearNegocio(): void {
+
+  function seedDeal(): void {
     sql(`
       insert into public.contacts (id, organization_id, display_name, name, phone_number, is_blocked)
-        values ('${CONTACT_T11}', '${GOV_ORG}', 'Contato T11 (data do funil)', 'Ana', '+5511977770001', false)
+        values ('${CONTACT_T_11}', '${GOV_ORG}', 'Contato T11 (data do funil)', 'Ana', '+5511977770001', false)
         on conflict (id) do nothing;
       insert into public.crm_pipelines (id, organization_id, name, slug)
         values ('${PIPELINE_ID}', '${GOV_ORG}', 'Funil T11', 'funil-t11')
@@ -696,38 +696,38 @@ describe("send_whatsapp_message — gatilho de data do funil (#3286)", () => {
         values ('${STAGE_ID}', '${GOV_ORG}', '${PIPELINE_ID}', 'Véspera do embarque', 'vespera-t11', 1000)
         on conflict (id) do nothing;
       insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, contact_id, title, custom_fields)
-        values ('${LEAD_ID}', '${GOV_ORG}', '${PIPELINE_ID}', '${STAGE_ID}', '${CONTACT_T11}', 'Negócio T11', '{"data_inicio":"2026-07-18"}'::jsonb)
+        values ('${LEAD_ID}', '${GOV_ORG}', '${PIPELINE_ID}', '${STAGE_ID}', '${CONTACT_T_11}', 'Negócio T11', '{"data_inicio":"2026-07-18"}'::jsonb)
         on conflict (id) do nothing;
       -- Compromisso do contato do ARQUIVO (não do contato desta fatia): serve de
       -- par calendar_appointment para o caso 12 sem entrar na proteção da agenda
       -- do contato medido no caso 11.
       insert into public.calendar_appointments (id, organization_id, contact_id, title, starts_at, ends_at)
-        values ('${COMPROMISSO_ID}', '${GOV_ORG}', '${CONTACT_ID}', 'Compromisso T11 (controle)',
+        values ('${COMMITMENT_ID}', '${GOV_ORG}', '${CONTACT_ID}', 'Compromisso T11 (controle)',
                 now() + interval '30 days', now() + interval '30 days 1 hour')
         on conflict (id) do nothing;
     `);
   }
 
-  /** `(tipo, entidade) → contato` como o banco resolve — a MESMA tabela das duas pontas. */
-  function par(
-    tipo: string,
+
+  function pair(
+    type: string,
     kind: string,
     id: string,
   ): { suportado: boolean; contact_id: string | null } {
     return rows(
       `select suportado, contact_id from public.fn_service_event_contact(
-         '${GOV_ORG}'::uuid, ${sqlString(tipo)}, ${sqlString(kind)}, ${sqlString(id)}::uuid)`,
+         '${GOV_ORG}'::uuid, ${sqlString(type)}, ${sqlString(kind)}, ${sqlString(id)}::uuid)`,
     )[0] as { suportado: boolean; contact_id: string | null };
   }
 
-  it("11. lead.date_field_due sem origem: emit_event carimba e a ação envia (não morre em service_boundary_stale)", async () => {
-    // 13:00Z = 10:00 em São Paulo: dentro da janela do canal.
-    vi.setSystemTime(new Date("2026-07-17T13:00:00Z"));
-    semearNegocio();
-    await ensureConversation(admin, GOV_ORG, CONTACT_T11, SESSION_ID);
+  it("11. originless lead.date_field_due: emit_event stamps and action sends (does not die in service_boundary_stale)", async () => {
 
-    // O cron emite SEM `service_origin` — o carimbo é responsabilidade do servidor.
-    const eventoId = emitirSemOrigem("lead.date_field_due", "crm_lead", LEAD_ID, {
+    vi.setSystemTime(new Date("2026-07-17T13:00:00Z"));
+    seedDeal();
+    await ensureConversation(admin, GOV_ORG, CONTACT_T_11, SESSION_ID);
+
+
+    const eventId = issueWithoutOrigin("lead.date_field_due", "crm_lead", LEAD_ID, {
       rule_id: RULE_ID,
       pipeline_id: PIPELINE_ID,
       campo: "data_inicio",
@@ -736,19 +736,19 @@ describe("send_whatsapp_message — gatilho de data do funil (#3286)", () => {
       date: "2026-07-18",
     });
 
-    // O carimbo resolveu o par novo: o evento nasce COM origem.
-    const carimbo = rows(
-      `select payload->'service_origin'->>'kind' as kind from public.event_log where id = '${eventoId}'`,
+
+    const timestamp = rows(
+      `select payload->'service_origin'->>'kind' as kind from public.event_log where id = '${eventId}'`,
     );
-    expect(carimbo[0]?.kind, "o emit_event não carimbou o par novo").toBe("command");
+    expect(timestamp[0]?.kind, "o emit_event não carimbou o par novo").toBe("command");
 
     const executor = getAction("send_whatsapp_message")!;
     const result = await executor.execute(
       baseCtx({
-        event: { id: eventoId } as unknown as EventRow,
+        event: { id: eventId } as unknown as EventRow,
         context: {
           contact: {
-            id: CONTACT_T11,
+            id: CONTACT_T_11,
             is_blocked: false,
             phone_number: "+5511977770001",
             name: "Ana",
@@ -758,62 +758,62 @@ describe("send_whatsapp_message — gatilho de data do funil (#3286)", () => {
       { channel_session_id: SESSION_ID, template: "Falta 1 dia, {{contact.name}}!" },
     );
 
-    // O desfecho do defeito era `failed` com `service_boundary_stale`.
+
     expect(result.status, JSON.stringify(result)).toBe("postponed");
     expect(result.detail?.reason).toBe("waha_not_configured");
-    const mensagemId = String(result.detail?.message_id);
-    expect(mensagemId).toBeTruthy();
-    const encontradas = rows(
-      `select body, direction, contact_id from public.messages where id = '${mensagemId}'`,
+    const messageId = String(result.detail?.message_id);
+    expect(messageId).toBeTruthy();
+    const foundLocal = rows(
+      `select body, direction, contact_id from public.messages where id = '${messageId}'`,
     );
-    expect(encontradas.length).toBe(1);
-    expect(encontradas[0]!.body).toBe("Falta 1 dia, Ana!");
-    expect(encontradas[0]!.direction).toBe("outbound");
-    expect(encontradas[0]!.contact_id).toBe(CONTACT_T11);
+    expect(foundLocal.length).toBe(1);
+    expect(foundLocal[0]!.body).toBe("Falta 1 dia, Ana!");
+    expect(foundLocal[0]!.direction).toBe("outbound");
+    expect(foundLocal[0]!.contact_id).toBe(CONTACT_T_11);
   });
 
-  it("12. o par (tipo, entidade) reconhece o novo e mantém os antigos — desconhecido segue recusado", () => {
-    semearNegocio();
+  it("12. the pair (type, entity) recognizes the new and keeps the old — unknown remains refused", () => {
+    seedDeal();
 
-    // O NOVO: o gatilho de data do funil, entidade crm_lead.
-    expect(par("lead.date_field_due", "crm_lead", LEAD_ID)).toMatchObject({
+
+    expect(pair("lead.date_field_due", "crm_lead", LEAD_ID)).toMatchObject({
       suportado: true,
-      contact_id: CONTACT_T11,
+      contact_id: CONTACT_T_11,
     });
 
-    // Os que já funcionavam seguem reconhecidos (nenhum foi afrouxado nem perdido).
-    expect(par("contact.birthday", "contact", CONTACT_T11)).toMatchObject({
+
+    expect(pair("contact.birthday", "contact", CONTACT_T_11)).toMatchObject({
       suportado: true,
-      contact_id: CONTACT_T11,
+      contact_id: CONTACT_T_11,
     });
-    expect(par("contact.tag_added", "contact", CONTACT_T11)).toMatchObject({
+    expect(pair("contact.tag_added", "contact", CONTACT_T_11)).toMatchObject({
       suportado: true,
-      contact_id: CONTACT_T11,
+      contact_id: CONTACT_T_11,
     });
-    expect(par("appointment.created", "calendar_appointment", COMPROMISSO_ID)).toMatchObject({
+    expect(pair("appointment.created", "calendar_appointment", COMMITMENT_ID)).toMatchObject({
       suportado: true,
       contact_id: CONTACT_ID,
     });
-    expect(par("lead.created", "crm_lead", LEAD_ID)).toMatchObject({
+    expect(pair("lead.created", "crm_lead", LEAD_ID)).toMatchObject({
       suportado: true,
-      contact_id: CONTACT_T11,
+      contact_id: CONTACT_T_11,
     });
 
-    // E o reconhecimento NÃO foi afrouxado: tipo desconhecido e `entity_kind`
-    // incompatível continuam recusados (o ramo `else` da função).
-    expect(par("lead.date_field_due", "contact", CONTACT_T11).suportado).toBe(false);
-    expect(par("lead.silent_for", "crm_lead", LEAD_ID).suportado).toBe(false);
+
+
+    expect(pair("lead.date_field_due", "contact", CONTACT_T_11).suportado).toBe(false);
+    expect(pair("lead.silent_for", "crm_lead", LEAD_ID).suportado).toBe(false);
   });
 });
 
-describe("send_whatsapp_message — gatilho de etapa parada (#4018)", () => {
+describe("send_whatsapp_message — stopped step trigger (#4018)", () => {
   const PIPELINE_4018 = "44444444-bbbb-4000-8000-000000000001";
   const STAGE_4018 = "44444444-bbbb-4000-8000-000000000002";
   const LEAD_4018 = "44444444-bbbb-4000-8000-000000000003";
-  /** Contato PRÓPRIO: sem compromisso ativo, para a proteção da agenda não mascarar a medida. */
+
   const CONTACT_4018 = "44444444-cccc-4000-8000-000000000001";
 
-  function semearNegocioParado(): void {
+  function seedDealStopped(): void {
     sql(`
       insert into public.contacts (id, organization_id, display_name, name, phone_number, is_blocked)
         values ('${CONTACT_4018}', '${GOV_ORG}', 'Contato #4018 (etapa parada)', 'Ana', '+5511955550123', false)
@@ -830,14 +830,14 @@ describe("send_whatsapp_message — gatilho de etapa parada (#4018)", () => {
     `);
   }
 
-  it("13. lead.stage_stale sem origem: emit_event carimba e a ação envia (não morre em service_boundary_stale)", async () => {
-    // 13:00Z = 10:00 em São Paulo: dentro da janela do canal.
-    vi.setSystemTime(new Date("2026-07-17T13:00:00Z"));
-    semearNegocioParado();
-    const conversa = await ensureConversation(admin, GOV_ORG, CONTACT_4018, SESSION_ID);
+  it("13. originless lead.stage_stale: emit_event stamps and action sends (does not die in service_boundary_stale)", async () => {
 
-    // A varredura emite SEM `service_origin` — o carimbo é do servidor.
-    const eventoId = emitirSemOrigem("lead.stage_stale", "crm_lead", LEAD_4018, {
+    vi.setSystemTime(new Date("2026-07-17T13:00:00Z"));
+    seedDealStopped();
+    const conversation = await ensureConversation(admin, GOV_ORG, CONTACT_4018, SESSION_ID);
+
+
+    const eventId = issueWithoutOrigin("lead.stage_stale", "crm_lead", LEAD_4018, {
       rule_id: RULE_ID,
       dias: 3,
       ancora: new Date("2026-07-14T13:00:00Z").toISOString(),
@@ -847,7 +847,7 @@ describe("send_whatsapp_message — gatilho de etapa parada (#4018)", () => {
     const executor = getAction("send_whatsapp_message")!;
     const result = await executor.execute(
       baseCtx({
-        event: { id: eventoId } as unknown as EventRow,
+        event: { id: eventId } as unknown as EventRow,
         context: {
           contact: {
             id: CONTACT_4018,
@@ -860,39 +860,39 @@ describe("send_whatsapp_message — gatilho de etapa parada (#4018)", () => {
       { channel_session_id: SESSION_ID, template: "Seu negócio está parado há 3 dias, {{contact.name}}!" },
     );
 
-    // O desfecho do defeito era `failed` com `service_boundary_stale`.
+
     expect(result.status, JSON.stringify(result)).not.toBe("failed");
     expect(result.detail?.reason).toBe("waha_not_configured");
 
-    // O carimbo GRAVADO (valor, não existência).
-    const carimbo = rows(
+
+    const timestamp = rows(
       `select payload->'service_origin'->>'kind' as kind,
               payload->'service_origin'->'observed'->>'contact_id' as contact_id,
               payload->'service_origin'->'observed'->>'default_session_id' as session_id
-         from public.event_log where id = '${eventoId}'`,
+         from public.event_log where id = '${eventId}'`,
     )[0] as { kind: string; contact_id: string; session_id: string };
-    expect(carimbo?.kind, "o emit_event não carimbou o par novo").toBe("command");
-    expect(carimbo?.contact_id).toBe(CONTACT_4018);
-    expect(carimbo?.session_id).toBe(SESSION_ID);
-    // O carimbo aponta a conversa que a ação vai usar.
+    expect(timestamp?.kind, "o emit_event não carimbou o par novo").toBe("command");
+    expect(timestamp?.contact_id).toBe(CONTACT_4018);
+    expect(timestamp?.session_id).toBe(SESSION_ID);
+
     expect(
       rows(
         `select 1 from public.event_log e
-          where e.id = '${eventoId}'
+          where e.id = '${eventId}'
             and e.payload->'service_origin'->'observed'->'destinations' @> jsonb_build_array(
               jsonb_build_object('channel_session_id', '${SESSION_ID}',
-                'observed', jsonb_build_object('conversation_id', '${conversa}')))`,
+                'observed', jsonb_build_object('conversation_id', '${conversation}')))`,
       ).length,
       "o carimbo não aponta a conversa do contato",
     ).toBe(1);
 
-    const mensagemId = String(result.detail?.message_id);
-    expect(mensagemId).toBeTruthy();
-    const encontradas = rows(
-      `select body, direction, contact_id from public.messages where id = '${mensagemId}'`,
+    const messageId = String(result.detail?.message_id);
+    expect(messageId).toBeTruthy();
+    const foundLocal = rows(
+      `select body, direction, contact_id from public.messages where id = '${messageId}'`,
     );
-    expect(encontradas.length).toBe(1);
-    expect(encontradas[0]!.direction).toBe("outbound");
-    expect(encontradas[0]!.contact_id).toBe(CONTACT_4018);
+    expect(foundLocal.length).toBe(1);
+    expect(foundLocal[0]!.direction).toBe("outbound");
+    expect(foundLocal[0]!.contact_id).toBe(CONTACT_4018);
   });
 });

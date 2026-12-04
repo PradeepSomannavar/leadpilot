@@ -2,12 +2,9 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it, vi } from "vitest";
 
-// ingest.ts importa @/lib/audit (→ supabase/server → validação de env);
-// o mock corta a cadeia sem tocar no que está sob teste.
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-/** O que a conversa tem de carimbar — e que a reação NÃO pode chamar. */
-const carimbos = vi.hoisted(() => ({
+const timestamps = vi.hoisted(() => ({
   marcadas: [] as unknown[],
   efeitos: [] as unknown[],
   avisos: [] as Array<[string, unknown]>,
@@ -15,19 +12,19 @@ const carimbos = vi.hoisted(() => ({
 
 vi.mock("@/lib/channels/marcar-conversa", () => ({
   marcarConversaComMensagem: async (_admin: unknown, args: unknown) => {
-    carimbos.marcadas.push(args);
+    timestamps.marcadas.push(args);
   },
 }));
 
 vi.mock("@/lib/channels/pos-entrada", () => ({
   aplicarEfeitosPosEntrada: async (_admin: unknown, args: unknown) => {
-    carimbos.efeitos.push(args);
+    timestamps.efeitos.push(args);
   },
 }));
 
 vi.mock("@/lib/logger", () => ({
   logger: {
-    warn: (mensagem: string, detalhes?: unknown) => carimbos.avisos.push([mensagem, detalhes]),
+    warn: (messageLocal: string, details?: unknown) => timestamps.avisos.push([messageLocal, details]),
     error: () => {},
     info: () => {},
     debug: () => {},
@@ -36,7 +33,7 @@ vi.mock("@/lib/logger", () => ({
 
 import { dispatchWahaEvent, type WahaEnvelope, type WahaPayload } from "@/lib/waha/ingest";
 
-interface LinhaMessage {
+interface RowMessage {
   id: string;
   organization_id: string;
   conversation_id?: string | null;
@@ -52,25 +49,23 @@ interface LinhaMessage {
   [k: string]: unknown;
 }
 
-interface Duplo {
+interface Double {
   admin: unknown;
-  messages: LinhaMessage[];
+  messages: RowMessage[];
   rpcs: Array<{ fn: string; args: Record<string, unknown> }>;
 }
 
-/** Lê `metadata->reaction->>author` (o filtro que a remoção usa) e coluna simples. */
-function porCaminho(linha: Record<string, unknown>, caminho: string): unknown {
-  let atual: unknown = linha;
-  for (const pedaco of caminho.split("->")) {
-    if (typeof atual !== "object" || atual === null) return undefined;
-    atual = (atual as Record<string, unknown>)[pedaco.replace(/^>/, "")];
+function byPath(row: Record<string, unknown>, path: string): unknown {
+  let current: unknown = row;
+  for (const piece of path.split("->")) {
+    if (typeof current !== "object" || current === null) return undefined;
+    current = (current as Record<string, unknown>)[piece.replace(/^>/, "")];
   }
-  return atual;
+  return current;
 }
 
-/** Admin de mentira com um "banco" em memória só de `messages`. */
-function bancoDeMentira(preexistentes: Array<Partial<LinhaMessage>> = []): Duplo {
-  const messages: LinhaMessage[] = preexistentes.map((m, i) => ({
+function databaseOfLie(preexistingItems: Array<Partial<RowMessage>> = []): Double {
+  const messages: RowMessage[] = preexistingItems.map((m, i) => ({
     id: `pre-${i + 1}`,
     organization_id: "org-1",
     conversation_id: "conversa-1",
@@ -80,135 +75,131 @@ function bancoDeMentira(preexistentes: Array<Partial<LinhaMessage>> = []): Duplo
   }));
   const rpcs: Array<{ fn: string; args: Record<string, unknown> }> = [];
 
-  const cadeiaDeFiltros = () => {
-    const filtros: Array<[string, unknown]> = [];
-    const diferentes: Array<[string, unknown]> = [];
-    let externos: string[] | null = null;
-    // `%\_<cauda>` → casa qualquer `external_id` que TERMINE com `_<cauda>`.
-    let sufixo: string | null = null;
+  const chainOfFilters = () => {
+    const filters: Array<[string, unknown]> = [];
+    const differentItems: Array<[string, unknown]> = [];
+    let externalItems: string[] | null = null;
+    let suffix: string | null = null;
 
-    const casam = () =>
+    const match = () =>
       messages.filter(
         (m) =>
-          filtros.every(([c, v]) => {
-            const valor = porCaminho(m as Record<string, unknown>, c);
-            return Array.isArray(v) ? v.includes(valor) : (valor ?? null) === v;
+          filters.every(([c, v]) => {
+            const value = byPath(m as Record<string, unknown>, c);
+            return Array.isArray(v) ? v.includes(value) : (value ?? null) === v;
           }) &&
-          diferentes.every(([c, v]) => porCaminho(m as Record<string, unknown>, c) !== v) &&
-          (externos === null || (m.external_id !== null && externos.includes(m.external_id))) &&
-          (sufixo === null || (typeof m.external_id === "string" && m.external_id.endsWith(sufixo))),
+          differentItems.every(([c, v]) => byPath(m as Record<string, unknown>, c) !== v) &&
+          (externalItems === null || (m.external_id !== null && externalItems.includes(m.external_id))) &&
+          (suffix === null || (typeof m.external_id === "string" && m.external_id.endsWith(suffix))),
       );
 
-    const cadeia = {
-      casam,
-      eq(coluna: string, valor: unknown) {
-        filtros.push([coluna, valor]);
-        return cadeia;
+    const chain = {
+      casam: match,
+      eq(column: string, valueLocal: unknown) {
+        filters.push([column, valueLocal]);
+        return chain;
       },
-      is(coluna: string, valor: unknown) {
-        filtros.push([coluna, valor]);
-        return cadeia;
+      is(columnLocal: string, valueLocal2: unknown) {
+        filters.push([columnLocal, valueLocal2]);
+        return chain;
       },
-      neq(coluna: string, valor: unknown) {
-        diferentes.push([coluna, valor]);
-        return cadeia;
+      neq(columnLocal2: string, valueLocal3: unknown) {
+        differentItems.push([columnLocal2, valueLocal3]);
+        return chain;
       },
-      in(coluna: string, valores: string[]) {
-        if (coluna === "external_id") externos = valores;
-        else filtros.push([coluna, valores]);
-        return cadeia;
+      in(columnLocal3: string, values: string[]) {
+        if (columnLocal3 === "external_id") externalItems = values;
+        else filters.push([columnLocal3, values]);
+        return chain;
       },
-      like(coluna: string, padrao: string) {
-        if (coluna === "external_id" && padrao.startsWith("%\\_")) sufixo = "_" + padrao.slice(3);
-        return cadeia;
+      like(columnLocal4: string, defaultLocal: string) {
+        if (columnLocal4 === "external_id" && defaultLocal.startsWith("%\\_")) suffix = "_" + defaultLocal.slice(3);
+        return chain;
       },
-      limit: () => cadeia,
-      gte: () => cadeia,
-      order: () => cadeia,
+      limit: () => chain,
+      gte: () => chain,
+      order: () => chain,
       async maybeSingle() {
-        return { data: casam()[0] ?? null, error: null };
+        return { data: match()[0] ?? null, error: null };
       },
-      // `ehEcoDeEnvioNosso` lê LISTA (sem `.maybeSingle()`).
       then(ok: (v: unknown) => unknown) {
-        return Promise.resolve(ok({ data: casam(), error: null }));
+        return Promise.resolve(ok({ data: match(), error: null }));
       },
     };
-    return cadeia;
+    return chain;
   };
 
-  const tabela = (nome: string) => {
-    if (nome !== "messages") {
+  const table = (name: string) => {
+    if (name !== "messages") {
       return {
-        select: () => cadeiaDeFiltros(),
+        select: () => chainOfFilters(),
         insert: () => ({ select: () => ({ maybeSingle: async () => ({ data: { id: "x" }, error: null }) }) }),
         update: () => {
-          const encadeavel: { error: null; eq: () => typeof encadeavel; in: () => typeof encadeavel } = {
+          const chainable: { error: null; eq: () => typeof chainable; in: () => typeof chainable } = {
             error: null,
-            eq: () => encadeavel,
-            in: () => encadeavel,
+            eq: () => chainable,
+            in: () => chainable,
           };
-          return encadeavel;
+          return chainable;
         },
         delete: () => {
-          const encadeavel: { eq: () => typeof encadeavel; select: () => Promise<unknown> } = {
-            eq: () => encadeavel,
+          const chainableLocal: { eq: () => typeof chainableLocal; select: () => Promise<unknown> } = {
+            eq: () => chainableLocal,
             select: async () => ({ data: [], error: null }),
           };
-          return encadeavel;
+          return chainableLocal;
         },
       };
     }
     return {
-      select: () => cadeiaDeFiltros(),
-      insert: (linha: Record<string, unknown>) => ({
+      select: () => chainOfFilters(),
+      insert: (rowLocal: Record<string, unknown>) => ({
         select: () => ({
           async maybeSingle() {
-            const externo = linha.external_id as string | null;
-            const colide =
-              externo !== null &&
-              messages.some((m) => m.organization_id === linha.organization_id && m.external_id === externo);
-            if (colide) {
+            const external = rowLocal.external_id as string | null;
+            const collides =
+              external !== null &&
+              messages.some((m) => m.organization_id === rowLocal.organization_id && m.external_id === external);
+            if (collides) {
               return {
                 data: null,
                 error: { code: "23505", message: 'duplicate key value violates "messages_org_external_id_unique"' },
               };
             }
-            const nova = { id: `msg-${messages.length + 1}`, ...linha } as LinhaMessage;
-            messages.push(nova);
-            return { data: { id: nova.id }, error: null };
+            const newLocal = { id: `msg-${messages.length + 1}`, ...rowLocal } as RowMessage;
+            messages.push(newLocal);
+            return { data: { id: newLocal.id }, error: null };
           },
         }),
       }),
       update: () => {
-        const encadeavel: { error: null; eq: () => typeof encadeavel; in: () => typeof encadeavel } = {
+        const chainableLocal2: { error: null; eq: () => typeof chainableLocal2; in: () => typeof chainableLocal2 } = {
           error: null,
-          eq: () => encadeavel,
-          in: () => encadeavel,
+          eq: () => chainableLocal2,
+          in: () => chainableLocal2,
         };
-        return encadeavel;
+        return chainableLocal2;
       },
-      // `await ....delete().eq(...)` sem `.select()` (é como a remoção roda):
-      // o dublê executa no `then`, quando todos os filtros já foram empilhados.
       delete: () => {
-        const cadeia = cadeiaDeFiltros();
-        const encadeavel = {
-          eq(coluna: string, valor: unknown) {
-            cadeia.eq(coluna, valor);
-            return encadeavel;
+        const chainLocal = chainOfFilters();
+        const chainableLocal3 = {
+          eq(columnLocal5: string, valueLocal4: unknown) {
+            chainLocal.eq(columnLocal5, valueLocal4);
+            return chainableLocal3;
           },
           then(ok: (v: unknown) => unknown) {
-            const alvos = cadeia.casam();
-            for (const linha of alvos) messages.splice(messages.indexOf(linha), 1);
-            return Promise.resolve(ok({ data: alvos.map((l) => ({ id: l.id })), error: null }));
+            const targets = chainLocal.casam();
+            for (const rowLocal2 of targets) messages.splice(messages.indexOf(rowLocal2), 1);
+            return Promise.resolve(ok({ data: targets.map((l) => ({ id: l.id })), error: null }));
           },
         };
-        return encadeavel;
+        return chainableLocal3;
       },
     };
   };
 
   const admin = {
-    from: (nome: string) => tabela(nome),
+    from: (nameLocal: string) => table(nameLocal),
     rpc: async (fn: string, args: Record<string, unknown>) => {
       rpcs.push({ fn, args });
       if (fn === "fn_upsert_wa_contact") return { data: "contato-1", error: null };
@@ -222,13 +213,10 @@ function bancoDeMentira(preexistentes: Array<Partial<LinhaMessage>> = []): Duplo
 
 const SESSION = { id: "sessao-1", organization_id: "org-1" };
 const CHAT = "595981000111@c.us";
-// Id "bare" com 20+ caracteres, como os reais do WhatsApp — o teto de 16 da
-// resolução por sufixo existe justamente porque os curtos casariam por acaso.
-const ALVO_BARE = "3EB0B1A2C3D4E5F60718293A";
-const ALVO_FORMADO = `true_${CHAT}_${ALVO_BARE}`;
+const TARGET_BARE = "3EB0B1A2C3D4E5F60718293A";
+const TARGET_FORMED = `true_${CHAT}_${TARGET_BARE}`;
 
-/** Payload `message.reaction` medido (WAHA, "Receive messages" > message.reaction). */
-function reacao(p: Partial<WahaPayload>): WahaEnvelope {
+function reactionLocal(p: Partial<WahaPayload>): WahaEnvelope {
   return {
     event: "message.reaction",
     session: "default",
@@ -241,109 +229,107 @@ function reacao(p: Partial<WahaPayload>): WahaEnvelope {
   };
 }
 
-/** A linha da bolha que o CRM gravou ao enviar — `external_id` bare. */
-const BOLHA_DA_IA: Partial<LinhaMessage> = {
+const BUBBLE_OF_AI: Partial<RowMessage> = {
   id: "msg-ia",
   conversation_id: "conversa-1",
   contact_id: "contato-1",
-  external_id: ALVO_BARE,
+  external_id: TARGET_BARE,
   direction: "outbound",
   body: "era o programa A ou B?",
 };
 
-const porExternalId = (messages: LinhaMessage[], externalId: string) =>
+const byExternalId = (messages: RowMessage[], externalId: string) =>
   messages.find((m) => m.external_id === externalId);
 
 function reset() {
-  carimbos.marcadas.length = 0;
-  carimbos.efeitos.length = 0;
-  carimbos.avisos.length = 0;
+  timestamps.marcadas.length = 0;
+  timestamps.efeitos.length = 0;
+  timestamps.avisos.length = 0;
 }
 
-describe("a reação do cliente vira linha LIGADA à mensagem alvo (#2797)", () => {
-  it("grava type='reaction' com o ponteiro e o emoji em metadata.reaction", async () => {
+describe("Customer reaction becomes a row LINKED to its target (#2797)", () => {
+  it("Saves reaction type with pointer and emoji in metadata.reaction", async () => {
     reset();
-    const { admin, messages } = bancoDeMentira([BOLHA_DA_IA]);
+    const { admin, messages } = databaseOfLie([BUBBLE_OF_AI]);
 
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
-      reacao({ id: `false_${CHAT}_3EB0REACAO01`, reaction: { text: "👍", messageId: ALVO_FORMADO } }),
+      reactionLocal({ id: `false_${CHAT}_3EB0REACAO01`, reaction: { text: "👍", messageId: TARGET_FORMED } }),
       "req-1",
     );
 
-    const linha = porExternalId(messages, `false_${CHAT}_3EB0REACAO01`);
-    expect(linha, "a reação não virou linha nenhuma").toBeDefined();
-    expect(linha!.type).toBe("reaction");
-    expect(linha!.direction, "quem reagiu é o cliente (fromMe=false)").toBe("inbound");
-    expect(linha!.reply_to_message_id, "a reação entrou solta — é a linha cega da issue").toBe("msg-ia");
-    expect(linha!.metadata?.reaction).toEqual({
+    const rowLocal3 = byExternalId(messages, `false_${CHAT}_3EB0REACAO01`);
+    expect(rowLocal3, "a reação não virou linha nenhuma").toBeDefined();
+    expect(rowLocal3!.type).toBe("reaction");
+    expect(rowLocal3!.direction, "quem reagiu é o cliente (fromMe=false)").toBe("inbound");
+    expect(rowLocal3!.reply_to_message_id, "a reação entrou solta — é a linha cega da issue").toBe("msg-ia");
+    expect(rowLocal3!.metadata?.reaction).toEqual({
       emoji: "👍",
-      target_external_id: ALVO_FORMADO,
+      target_external_id: TARGET_FORMED,
       author: CHAT,
     });
   });
 
-  it("a reação do VENDEDOR (fromMe) grava outbound — a direção sai do fromMe", async () => {
+  it("SELLER fromMe reactions save outbound because direction follows fromMe", async () => {
     reset();
-    const { admin, messages } = bancoDeMentira([BOLHA_DA_IA]);
+    const { admin, messages } = databaseOfLie([BUBBLE_OF_AI]);
 
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
-      reacao({
+      reactionLocal({
         id: `true_${CHAT}_3EB0REACAO02`,
         fromMe: true,
-        reaction: { text: "🎉", messageId: ALVO_FORMADO },
+        reaction: { text: "🎉", messageId: TARGET_FORMED },
       }),
       "req-1",
     );
 
-    const linha = porExternalId(messages, `true_${CHAT}_3EB0REACAO02`);
-    expect(linha, "a reação do vendedor nem entrou").toBeDefined();
-    expect(linha!.direction).toBe("outbound");
-    expect(linha!.reply_to_message_id).toBe("msg-ia");
+    const rowLocal4 = byExternalId(messages, `true_${CHAT}_3EB0REACAO02`);
+    expect(rowLocal4, "a reação do vendedor nem entrou").toBeDefined();
+    expect(rowLocal4!.direction).toBe("outbound");
+    expect(rowLocal4!.reply_to_message_id).toBe("msg-ia");
   });
 
-  it("alvo gravado COMPLETO (`false_<chat>_<bare>`) também é encontrado pelo sufixo", async () => {
+  it("Full false-prefixed compound target IDs are also found by suffix", async () => {
     reset();
-    const { admin, messages } = bancoDeMentira([
-      { ...BOLHA_DA_IA, id: "bolha-composta", external_id: `false_${CHAT}_${ALVO_BARE}` },
+    const { admin, messages } = databaseOfLie([
+      { ...BUBBLE_OF_AI, id: "bolha-composta", external_id: `false_${CHAT}_${TARGET_BARE}` },
     ]);
 
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
-      reacao({ id: `false_${CHAT}_3EB0REACAO03`, reaction: { text: "👍", messageId: ALVO_FORMADO } }),
+      reactionLocal({ id: `false_${CHAT}_3EB0REACAO03`, reaction: { text: "👍", messageId: TARGET_FORMED } }),
       "req-1",
     );
 
-    const linha = porExternalId(messages, `false_${CHAT}_3EB0REACAO03`);
-    expect(linha?.reply_to_message_id).toBe("bolha-composta");
+    const rowLocal5 = byExternalId(messages, `false_${CHAT}_3EB0REACAO03`);
+    expect(rowLocal5?.reply_to_message_id).toBe("bolha-composta");
   });
 
-  it("a reentrega da MESMA reação é dedup pela chave externa (uma linha só)", async () => {
+  it("Repeated SAME reaction deduplicates by external key into one row", async () => {
     reset();
-    const { admin, messages } = bancoDeMentira([BOLHA_DA_IA]);
-    const evento = reacao({ id: `false_${CHAT}_3EB0REACAO04`, reaction: { text: "👍", messageId: ALVO_FORMADO } });
+    const { admin, messages } = databaseOfLie([BUBBLE_OF_AI]);
+    const eventLocal = reactionLocal({ id: `false_${CHAT}_3EB0REACAO04`, reaction: { text: "👍", messageId: TARGET_FORMED } });
 
-    await dispatchWahaEvent(admin as never, SESSION as never, evento, "req-1");
-    await dispatchWahaEvent(admin as never, SESSION as never, evento, "req-2");
+    await dispatchWahaEvent(admin as never, SESSION as never, eventLocal, "req-1");
+    await dispatchWahaEvent(admin as never, SESSION as never, eventLocal, "req-2");
 
     expect(messages.filter((m) => m.type === "reaction")).toHaveLength(1);
   });
 });
 
-describe("o transporte assina o gesto — sem a lista, nada chega (#2797)", () => {
-  it("`message.reaction` está em WHATSAPP_HOOK_EVENTS (nos TRÊS composes)", () => {
-    for (const arquivo of ["docker-compose.prod.yml", "docker-compose.yml", "docker-compose.local.yml"]) {
-      const compose = readFileSync(arquivo, "utf8");
-      const linha = compose.split("\n").find((l) => l.includes("WHATSAPP_HOOK_EVENTS")) ?? "";
-      expect(linha, `${arquivo}: o WAHA nunca entrega a reação: o evento não está na lista`).toContain(
+describe("Transport subscribes to the gesture; no event list means no delivery (#2797)", () => {
+  it("message.reaction belongs to WHATSAPP_HOOK_EVENTS in all THREE composes", () => {
+    for (const file of ["docker-compose.prod.yml", "docker-compose.yml", "docker-compose.local.yml"]) {
+      const compose = readFileSync(file, "utf8");
+      const rowLocal6 = compose.split("\n").find((l) => l.includes("WHATSAPP_HOOK_EVENTS")) ?? "";
+      expect(rowLocal6, `${file}: o WAHA nunca entrega a reação: o evento não está na lista`).toContain(
         "message.reaction",
       );
-      // E o corte não pode ter custado o resto.
-      const restantes = [
+      const remainingItems = [
         "message.any",
         "message.ack",
         "message.edited",
@@ -351,47 +337,47 @@ describe("o transporte assina o gesto — sem a lista, nada chega (#2797)", () =
         "session.status",
         "state.change",
       ];
-      for (const e of restantes) {
-        expect(linha, `${arquivo}: sumiu ${e}`).toContain(e);
+      for (const e of remainingItems) {
+        expect(rowLocal6, `${file}: sumiu ${e}`).toContain(e);
       }
     }
   });
 });
 
-describe("reação sem alvo é descartada com log — nunca linha cega (#2797)", () => {
-  it("alvo desconhecido do CRM: nenhuma linha nova e o descarte fica contável", async () => {
+describe("Targetless reactions discard with logs, never blind rows (#2797)", () => {
+  it("Unknown CRM targets create no row and leave countable discard", async () => {
     reset();
-    const { admin, messages } = bancoDeMentira([BOLHA_DA_IA]);
-    const antes = messages.length;
+    const { admin, messages } = databaseOfLie([BUBBLE_OF_AI]);
+    const before = messages.length;
 
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
-      reacao({
+      reactionLocal({
         id: `false_${CHAT}_3EB0REACAO05`,
         reaction: { text: "👍", messageId: `true_${CHAT}_3EB0F0E1D2C3B4A596877869` },
       }),
       "req-1",
     );
 
-    expect(messages.length, "nasceu linha sem alvo — é a linha cega da issue").toBe(antes);
-    expect(carimbos.avisos.length, "o descarte não deixou rastro no log").toBeGreaterThan(0);
+    expect(messages.length, "nasceu linha sem alvo — é a linha cega da issue").toBe(before);
+    expect(timestamps.avisos.length, "o descarte não deixou rastro no log").toBeGreaterThan(0);
   });
 
-  it("payload sem `reaction.messageId`: descartada, sem linha e sem crash", async () => {
+  it("Missing reaction.messageId discards without rows or crashes", async () => {
     reset();
-    const { admin, messages } = bancoDeMentira([BOLHA_DA_IA]);
-    const antes = messages.length;
+    const { admin, messages } = databaseOfLie([BUBBLE_OF_AI]);
+    const beforeLocal = messages.length;
 
-    await dispatchWahaEvent(admin as never, SESSION as never, reacao({ id: `false_${CHAT}_3EB0REACAO06` }), "req-1");
+    await dispatchWahaEvent(admin as never, SESSION as never, reactionLocal({ id: `false_${CHAT}_3EB0REACAO06` }), "req-1");
 
-    expect(messages).toHaveLength(antes);
+    expect(messages).toHaveLength(beforeLocal);
   });
 
-  it("o `message.any` que repetir o payload de reação NÃO grava a linha cega", async () => {
+  it("message.any repeating reaction payload never saves a blind row", async () => {
     reset();
-    const { admin, messages } = bancoDeMentira([BOLHA_DA_IA]);
-    const antes = messages.length;
+    const { admin, messages } = databaseOfLie([BUBBLE_OF_AI]);
+    const beforeLocal2 = messages.length;
 
     await dispatchWahaEvent(
       admin as never,
@@ -405,18 +391,18 @@ describe("reação sem alvo é descartada com log — nunca linha cega (#2797)",
           fromMe: false,
           body: "👍",
           type: "reaction",
-          reaction: { text: "👍", messageId: ALVO_FORMADO },
+          reaction: { text: "👍", messageId: TARGET_FORMED },
         } as WahaPayload,
       },
       "req-1",
     );
 
-    expect(messages.length, "o `message.any` gravou uma reação sem o vínculo").toBe(antes);
+    expect(messages.length, "o `message.any` gravou uma reação sem o vínculo").toBe(beforeLocal2);
   });
 });
 
-describe("emoji vazio = reação REMOVIDA: apaga a anterior do MESMO autor (#2797)", () => {
-  const reacaoDe = (autor: string, alvo: string, id: string): Partial<LinhaMessage> => ({
+describe("Empty emoji means REMOVED reaction; deletes the SAME author's previous row (#2797)", () => {
+  const reactionOf = (authorLocal: string, target: string, id: string): Partial<RowMessage> => ({
     id,
     organization_id: "org-1",
     conversation_id: "conversa-1",
@@ -424,23 +410,23 @@ describe("emoji vazio = reação REMOVIDA: apaga a anterior do MESMO autor (#279
     type: "reaction",
     direction: "inbound",
     external_id: null,
-    reply_to_message_id: alvo,
-    metadata: { reaction: { emoji: "👍", target_external_id: ALVO_FORMADO, author: autor } },
+    reply_to_message_id: target,
+    metadata: { reaction: { emoji: "👍", target_external_id: TARGET_FORMED, author: authorLocal } },
   });
 
-  it("remove SÓ a linha do mesmo autor sobre o mesmo alvo, e não insere nada", async () => {
+  it("Deletes ONLY the same author's row on the same target without inserting", async () => {
     reset();
-    const { admin, messages } = bancoDeMentira([
-      BOLHA_DA_IA,
-      reacaoDe(CHAT, "msg-ia", "rea-1"),
-      reacaoDe("outra-pessoa", "msg-ia", "rea-2"),
-      reacaoDe(CHAT, "outra-bolha", "rea-3"),
+    const { admin, messages } = databaseOfLie([
+      BUBBLE_OF_AI,
+      reactionOf(CHAT, "msg-ia", "rea-1"),
+      reactionOf("outra-pessoa", "msg-ia", "rea-2"),
+      reactionOf(CHAT, "outra-bolha", "rea-3"),
     ]);
 
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
-      reacao({ id: `false_${CHAT}_3EB0REACAO08`, reaction: { text: "", messageId: ALVO_FORMADO } }),
+      reactionLocal({ id: `false_${CHAT}_3EB0REACAO08`, reaction: { text: "", messageId: TARGET_FORMED } }),
       "req-1",
     );
 
@@ -453,27 +439,27 @@ describe("emoji vazio = reação REMOVIDA: apaga a anterior do MESMO autor (#279
   });
 });
 
-describe("a reação NÃO carimba a conversa como mensagem (#2797, fatia 2)", () => {
-  it("não chama o carimbo (last_message_at/janela/previa/contador) nem a pós-entrada", async () => {
+describe("Reactions do NOT stamp conversations as messages (#2797, part 2)", () => {
+  it("Calls neither conversation stamping nor post-entry effects", async () => {
     reset();
-    const { admin, messages, rpcs } = bancoDeMentira([BOLHA_DA_IA]);
+    const { admin, messages, rpcs } = databaseOfLie([BUBBLE_OF_AI]);
 
     await dispatchWahaEvent(
       admin as never,
       SESSION as never,
-      reacao({ id: `false_${CHAT}_3EB0REACAO09`, reaction: { text: "👍", messageId: ALVO_FORMADO } }),
+      reactionLocal({ id: `false_${CHAT}_3EB0REACAO09`, reaction: { text: "👍", messageId: TARGET_FORMED } }),
       "req-1",
     );
 
     expect(messages.some((m) => m.type === "reaction")).toBe(true);
-    expect(carimbos.marcadas, "a reação moveu last_message_at/previa/contador").toEqual([]);
-    expect(carimbos.efeitos, "a reação passou pela pós-entrada (opt-out, lead, agente)").toEqual([]);
+    expect(timestamps.marcadas, "a reação moveu last_message_at/previa/contador").toEqual([]);
+    expect(timestamps.efeitos, "a reação passou pela pós-entrada (opt-out, lead, agente)").toEqual([]);
     expect(rpcs.filter((r) => r.fn === "fn_mark_conversation_message")).toEqual([]);
   });
 
-  it("controle: a mensagem normal AINDA carima — o mock não mente sobre o caminho", async () => {
+  it("Control: ordinary messages STILL stamp; mock reflects the real path", async () => {
     reset();
-    const { admin } = bancoDeMentira([BOLHA_DA_IA]);
+    const { admin } = databaseOfLie([BUBBLE_OF_AI]);
 
     await dispatchWahaEvent(
       admin as never,
@@ -491,7 +477,7 @@ describe("a reação NÃO carimba a conversa como mensagem (#2797, fatia 2)", ()
       "req-1",
     );
 
-    expect(carimbos.marcadas, "o carimbo sumiu do caminho normal").toHaveLength(1);
-    expect(carimbos.efeitos, "a pós-entrada sumiu do caminho normal").toHaveLength(1);
+    expect(timestamps.marcadas, "o carimbo sumiu do caminho normal").toHaveLength(1);
+    expect(timestamps.efeitos, "a pós-entrada sumiu do caminho normal").toHaveLength(1);
   });
 });

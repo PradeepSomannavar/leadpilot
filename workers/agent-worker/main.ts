@@ -6,12 +6,12 @@ import { claimOfJob } from "@/lib/agent-engine/queue/claim";
 import { AgendaDeferredError } from "@/lib/agenda/protecao-followup";
 import { withServiceJob } from "@/lib/atendimento/fronteira-server";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-/**
- * Worker 24/7 do agent-engine (fusão Vendaval → DeskcommCRM) — o processo
- * long-running que o CRM não tinha:
- */
 
-// Sentry precisa iniciar antes de qualquer import de lógica de negócio:
+
+
+
+
+
 import * as Sentry from "@sentry/nextjs";
 import { resolveSentryDsn, isCommunityDsn, DEFAULT_SENTRY_DSN } from "@/lib/sentry/dsn";
 import { opcoesDePrivacidade } from "@/lib/sentry/privacidade";
@@ -22,15 +22,15 @@ const sentryCommunity = isCommunityDsn(sentryDsn);
 Sentry.init({
   dsn: sentryDsn,
 
-  // No Sentry da comunidade, só erro (issue #100). Ver isCommunityDsn().
+
   tracesSampleRate: sentryCommunity ? 0 : 1,
 
-  // Coleta restrita + scrub, num ponto só (Sentry 11 coleta amplo por default).
+
   ...opcoesDePrivacidade,
 });
 
-// Transparência de telemetria (mesma mensagem de sentry.server.config.ts,
-// adaptada para o processo worker):
+
+
 if (!sentryDsn) {
   console.info("[telemetria] worker: Desligada (SENTRY_DSN=off) — nenhum erro é enviado.");
 } else if (sentryDsn === DEFAULT_SENTRY_DSN) {
@@ -107,23 +107,23 @@ export interface JobHandlerContext {
 }
 export type JobHandler = (job: JobRow, pool: pg.Pool, ctx: JobHandlerContext) => Promise<void>;
 
-/** 1ª linha, truncada — PII fora de log. */
+
 function errMsg(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
   return (message.split("\n", 1)[0] ?? "").slice(0, 300);
 }
 
-/** VETO PERMANENTE DE NEGÓCIO × INCIDENTE DE SISTEMA — a fila precisa distinguir. */
+
 function ehVetoPermanenteDeNegocio(err: unknown): boolean {
   return (
     typeof err === "object" && err !== null && (err as { terminal?: unknown }).terminal === true
   );
 }
 
-/**
- * O boot NÃO aplica migrations (ato de deploy, via supabase/migrations + kit) —
- * só confere que o schema do harness existe e recusa subir sem ele.
- */
+
+
+
+
 async function assertHarnessSchema(pool: pg.Pool): Promise<void> {
   const sentinels = ["job_queue", "lead_checkpoints", "agent_inbox_items", "send_ledger"];
   const { rows } = await pool.query<{ missing: string }>(
@@ -139,7 +139,7 @@ async function assertHarnessSchema(pool: pg.Pool): Promise<void> {
   }
 }
 
-/** O `/healthz` + `/metrics` do worker moram em `./healthz` desde a #2505: */
+
 
 export async function startWorker(
   env: Env,
@@ -153,7 +153,7 @@ export async function startWorker(
 
   await assertHarnessSchema(pool);
 
-  // Self-host limpo: sem ponteiro platform, TODO inbound_turn morre.
+
   const playbookSeed = await seedPlatformPlaybook(pool);
   if (playbookSeed === "seeded") {
     log.info("playbook platform seedado no boot (primeiro boot do self-host)");
@@ -166,8 +166,8 @@ export async function startWorker(
     log.warn("órfãos soltos no boot", bootReap);
   }
 
-  // O comportamento da INSTALAÇÃO entra no processo ANTES dos laços que
-  // consomem turnos:
+
+
   await carregarComportamentoPorPool(pool, pisoDoComportamentoDoMotor(env));
 
   const server = createHealthzServer(pool, log, env.METRICS_WINDOW_MS);
@@ -182,7 +182,7 @@ export async function startWorker(
   const inFlight = new Set<Promise<void>>();
 
   const reaperTimer = setInterval(() => {
-    // Recarrega o comportamento da INSTALAÇÃO no ritmo do reaper:
+
     carregarComportamentoPorPool(pool, pisoDoComportamentoDoMotor(env)).catch((err: unknown) =>
       log.error("comportamento da instalação: releitura falhou", { error: errMsg(err) }),
     );
@@ -191,8 +191,8 @@ export async function startWorker(
         if (reaped.revived + reaped.dead > 0) log.warn("reaper devolveu jobs órfãos", reaped);
       })
       .catch((err: unknown) => log.error("reaper falhou", { error: errMsg(err) }));
-    // O AVISO DE LAÇO PARADO (#2505) sai do relógio do reaper, e não do laço:
-    // um laço travado não pode ser quem avisa de si mesmo.
+
+
     void sincronizarAvisoDoDrain(
       pool,
       prontidaoDoDrainDaIa().parado ? "parado" : "saudavel",
@@ -200,8 +200,8 @@ export async function startWorker(
     );
   }, env.QUEUE_REAPER_INTERVAL_MS);
 
-  // Holds de sessão/saúde: retém jobs de envio de número fora do ar (WORKING é a
-  // fonte channel_sessions, mantida pelo webhook do WAHA) — ritmo do reaper serve.
+
+
   const holdsTimer = setInterval(() => {
     enforceHolds(pool)
       .then(({ held, released }) => {
@@ -212,11 +212,11 @@ export async function startWorker(
 
   const loopsAbort = new AbortController();
 
-  // A soneca do laço da fila (#3688). Nasce aqui porque DOIS laços a usam:
-  const sonecaDaFila = criarSonecaDaFila({ signal: loopsAbort.signal });
 
-  // Drain do event_log (mesmo banco pós-fusão) — transforma dispatch_requested em
-  // jobs. Fase 0 (convergência, spec 2026-07-23):
+  const sonecaOfQueue = criarSonecaDaFila({ signal: loopsAbort.signal });
+
+
+
   if (env.AGENT_DISPATCH_CONSUMER === "native") {
     log.warn(
       "AGENT_DISPATCH_CONSUMER=native é OBSOLETO (Fase 0) — o drain do engine é o único consumidor; valor ignorado",
@@ -232,15 +232,15 @@ export async function startWorker(
       debounceMs: env.INBOUND_DEBOUNCE_MS,
       reapTimeoutMs: env.CRM_EVENT_REAP_TIMEOUT_MS,
       allowlistTtlMs: env.AI_ALLOWLIST_TTL_DAYS * 24 * 60 * 60 * 1000,
-      // Quem corta a soneca do laço da fila quando um turno nasce (#3688).
-      acordarFila: () => sonecaDaFila.acordar(),
+
+      acordarFila: () => sonecaOfQueue.acordar(),
     },
     log,
     loopsAbort.signal,
   );
 
-  // Handlers do event_log (mídia, branding, follow-up…) no ritmo do worker.
-  // Antes disto eles só rodavam pelo cron `event-log-drain`, 1×/min:
+
+
   const eventLogLoop = runEventLogDrainLoop(
     {
       intervalMs: env.EVENT_LOG_DRAIN_INTERVAL_MS,
@@ -253,8 +253,8 @@ export async function startWorker(
     loopsAbort.signal,
   );
 
-  // Watchdog de sessão (4A-2): reconcilia channel_sessions×WAHA + redrive de
-  // queued. Liga só com as credenciais do WAHA no env (sem elas: warn + off).
+
+
   const sessionWatchdogLoop =
     env.WAHA_API_BASE_URL !== undefined && env.WAHA_API_KEY !== undefined
       ? runSessionWatchdogLoop(
@@ -273,8 +273,8 @@ export async function startWorker(
       : (log.warn("watchdog de sessão OFF — WAHA_API_BASE_URL/WAHA_API_KEY ausentes no env", {}),
         Promise.resolve());
 
-  // Ponte de eventos WaCalls (spec 18, §4.2) — chamada de voz, opt-in por
-  // org. Sem a env, fica OFF:
+
+
   const voiceCallsBridgeLoop =
     env.WACALLS_API_BASE_URL !== undefined && env.WACALLS_API_TOKEN !== undefined
       ? runVoiceCallsBridgeLoop(
@@ -289,7 +289,7 @@ export async function startWorker(
         )
       : (log.info('ponte WaCalls OFF — endereço ou credencial ausente no env', {}), Promise.resolve());
 
-  // Circuito de saúde do número (block/response rate → hold).
+
   const healthLoop = runHealthLoop(
     pool,
     { intervalMs: env.NUMBER_HEALTH_INTERVAL_MS },
@@ -297,8 +297,8 @@ export async function startWorker(
     loopsAbort.signal,
   );
 
-  // Flywheel agendado (4B): judge→distiller periódico sobre turnos reais.
-  // Precisa da camada LLM; sem intervalo (0) fica OFF.
+
+
   const flywheelLoop =
     env.FLYWHEEL_INTERVAL_MS > 0
       ? runFlywheelLoop(
@@ -309,7 +309,7 @@ export async function startWorker(
         )
       : Promise.resolve();
 
-  // Cron persistente por contato (follow-up) — só enfileira em job_queue.
+
   const cronLoop = runCronLoop(
     pool,
     {
@@ -334,13 +334,13 @@ export async function startWorker(
       if (!handler) {
         throw new Error(`no handler registered for kind=${job.kind}`);
       }
-      // Entrega transacional liquida estado do compromisso + job na mesma RPC cercada.
+
       if (job.kind === "transactional_delivery" || job.kind === "approved_reply") {
         await handler(job, pool, { workerId });
         return;
       }
-      // Voltou de uma espera de saldo (`espera-de-saldo.ts`): se, enquanto a IA
-      // esperava, alguém do nosso lado já respondeu o cliente, não há o que …
+
+
       if (esperouPorSaldo(job) && (await jaNaoHaOQueResponder(pool, job))) {
         await completeJob(pool, job.id, workerId, undefined, claimOfJob(job)?.acquired_at);
         log.info("job encerrado: a conversa foi respondida enquanto a IA esperava saldo", {
@@ -355,8 +355,8 @@ export async function startWorker(
       if (esperouPorSaldo(job)) {
         try {
           await encerrarAvisoDeFaltaDeSaldo(pool, job.organization_id);
-        } catch (avisoErr) {
-          log.error("aviso de falta de saldo não foi encerrado", { job_id: job.id, error: errMsg(avisoErr) });
+        } catch (noticeErr) {
+          log.error("aviso de falta de saldo não foi encerrado", { job_id: job.id, error: errMsg(noticeErr) });
         }
       }
       try {
@@ -369,8 +369,8 @@ export async function startWorker(
       }
     } catch (err) {
       if (job.kind === "transactional_delivery" || job.kind === "approved_reply") {
-        // O consumer é dono do settle atômico; falha de armazenamento ou claim
-        // ausente deixa a aquisição ao reaper, sem fallback por locked_by.
+
+
         log.error("entrega transacional aguarda recuperação da fila", {
           job_id: job.id,
           code:
@@ -394,8 +394,8 @@ export async function startWorker(
         );
         return;
       }
-      // Conta do provedor sem crédito: a resposta espera a recarga, sem gastar
-      // tentativa, até o teto de `espera-de-saldo.ts` — e a Central diz a causa. …
+
+
       if (deveEsperarSaldo(job, err)) {
         log.warn("provedor de IA sem saldo — resposta esperando a recarga", {
           job_id: job.id,
@@ -404,23 +404,23 @@ export async function startWorker(
         });
         try {
           await avisarFaltaDeSaldo(pool, job.organization_id, err);
-        } catch (avisoErr) {
-          log.error("aviso de falta de saldo não entrou na Central", { job_id: job.id, error: errMsg(avisoErr) });
+        } catch (noticeErr) {
+          log.error("aviso de falta de saldo não entrou na Central", { job_id: job.id, error: errMsg(noticeErr) });
         }
         try {
           await adiarAteORecarregar(pool, job, workerId, err, claimOfJob(job)?.acquired_at);
-        } catch (adiarErr) {
+        } catch (postponeErr) {
           log.error("espera de saldo indisponível — lease expira via reaper", {
             job_id: job.id,
-            error: errMsg(adiarErr),
+            error: errMsg(postponeErr),
           });
-          Sentry.captureException(adiarErr);
+          Sentry.captureException(postponeErr);
         }
         return;
       }
       const terminal = err instanceof StaleServiceBoundaryError || ehVetoPermanenteDeNegocio(err);
-      // `warn`, não `error`: veto de negócio é o sistema funcionando como
-      // configurado. Rotulá-lo de erro treina quem opera a ignorar o painel.
+
+
       if (terminal) {
         log.warn("job cancelado por veto permanente de negócio", {
           job_id: job.id,
@@ -429,8 +429,8 @@ export async function startWorker(
         });
       } else {
         log.error("job falhou", { job_id: job.id, kind: job.kind, error: errMsg(err) });
-        // Só o caminho não-terminal: veto de negócio (acima) é o sistema
-        // funcionando como configurado, não um incidente — mandar isso pro …
+
+
         Sentry.captureException(err);
       }
       try {
@@ -440,8 +440,8 @@ export async function startWorker(
           job_id: job.id,
           error: errMsg(failErr),
         });
-        // Falha dupla: o job falhou E a fila não conseguiu registrar a falha
-        // (banco fora do ar, tipicamente).
+
+
         Sentry.captureException(failErr);
       }
     }
@@ -457,9 +457,9 @@ export async function startWorker(
         void running.finally(() => inFlight.delete(running));
       }
     },
-    // O `{ signal }` (dentro da soneca) é o que faz o `docker stop` não esperar a
-    // espera inteira — e é por isso que `rodarLoopDaFila` trata a rejeição em vez …
-    soneca: sonecaDaFila,
+
+
+    soneca: sonecaOfQueue,
     deveParar: () => shuttingDown,
     intervalos: {
       ociosoMs: env.QUEUE_POLL_INTERVAL_MS,
@@ -477,8 +477,8 @@ export async function startWorker(
   const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
     if (shuttingDown) return;
     shuttingDown = true;
-    // (#2823) O prazo TOTAL arma no SINAL e cobre laços, drain e pool.
-    const fim = await desligarNoPrazo({
+
+    const end = await desligarNoPrazo({
       prazoMs: env.SHUTDOWN_GRACE_MS,
       sinal: signal,
       emVoo: () => inFlight.size,
@@ -489,8 +489,8 @@ export async function startWorker(
         server.closeIdleConnections();
         loopsAbort.abort();
       },
-      // A ORDEM importa: os laços param de claimar antes de o drain ser
-      // aguardado, e um claim já iniciado termina dentro de `workerLoop` (não …
+
+
       encerrar: async () => {
         await Promise.all([
           drainLoop,
@@ -507,7 +507,7 @@ export async function startWorker(
       },
       log,
     });
-    if (fim === "prazo-estourado") {
+    if (end === "prazo-estourado") {
       process.exit(1);
     }
     resolveStopped();
@@ -515,18 +515,18 @@ export async function startWorker(
   process.once("SIGTERM", (signal) => void shutdown(signal));
   process.once("SIGINT", (signal) => void shutdown(signal));
 
-  // A linha que a Fase 0 exige ver: worker conectado ao Supabase, schema ok, pronto.
+
   log.info("agent-engine pronto", {
     worker_id: workerId,
     healthz_port: port,
     max_concurrency: env.QUEUE_MAX_CONCURRENCY,
     poll_ocioso_ms: env.QUEUE_POLL_INTERVAL_MS,
-    // Igual ao piso = recuo desligado (o default, doc 242).
+
     poll_ocioso_teto_ms: env.QUEUE_IDLE_MAX_INTERVAL_MS ?? env.QUEUE_POLL_INTERVAL_MS,
     claim_retry_ms: env.QUEUE_CLAIM_RETRY_INTERVAL_MS,
   });
-  // Acima de 10 s a espera ociosa passa do idleTimeoutMillis do pool (10 s, o
-  // default do pg):
+
+
   if (env.QUEUE_POLL_INTERVAL_MS >= 10_000) {
     log.warn(
       "QUEUE_POLL_INTERVAL_MS ≥ 10s — cada rodada ociosa reconecta ao banco e gasta MAIS que um valor menor",
@@ -535,8 +535,8 @@ export async function startWorker(
       },
     );
   }
-  // Teto abaixo do piso (#3878): o laço grampeia no piso — recuo nunca acelera —
-  // mas o operador precisa saber que o valor que ele escreveu não está em vigor. …
+
+
   if (
     env.QUEUE_IDLE_MAX_INTERVAL_MS !== undefined &&
     env.QUEUE_IDLE_MAX_INTERVAL_MS < env.QUEUE_POLL_INTERVAL_MS
@@ -564,8 +564,8 @@ export async function main(): Promise<void> {
     llmCfg: llmEdgeConfigFromEnv(env),
     knobs: turnKnobsFromEnv(env),
     log,
-    // Onda 5 (Task 5.1): fecha o turno dirigido por fluxo de volta no enrollment —
-    // o worker fala pg puro (nunca Supabase client), então usa o adapter pg de …
+
+
     completeFollowupTurn: (
       pool,
       { organizationId, enrollmentId, nodeId, jobId, jobClaim, result },
@@ -586,20 +586,20 @@ export async function main(): Promise<void> {
   handlers.set("inbound_turn", createInboundTurnHandler(turnDeps));
   handlers.set("followup_turn", createFollowupTurnHandler(turnDeps));
   handlers.set("case_reply_turn", createCaseReplyTurnHandler(turnDeps));
-  // Spec 16 §3.2 — o papel OPERADOR. Registrado sempre; quem decide se ele age é
-  // `operator_enabled` na versão publicada (default false), lido a cada job.
+
+
   handlers.set("operator_turn", createOperatorTurnHandler(turnDeps));
-  // Histórico importado: só checkpoint/BANT/score. O handler não recebe
-  // adapter de canal nem tools, portanto não tem por onde falar com o cliente.
+
+
   handlers.set("history_analysis", createHistoryAnalysisHandler(turnDeps));
   await startWorker(env, handlers, log);
 }
 
-// tsx roda este arquivo como entrypoint direto.
+
 main().catch((err: unknown) => {
   process.stderr.write(`boot falhou: ${errMsg(err)}\n`);
   Sentry.captureException(err);
-  // `captureException` só enfileira — sem o flush, o `process.exit` teria boa
-  // chance de matar o processo antes do envio sair (é exatamente o cenário …
+
+
   void Sentry.flush(2000).finally(() => process.exit(1));
 });

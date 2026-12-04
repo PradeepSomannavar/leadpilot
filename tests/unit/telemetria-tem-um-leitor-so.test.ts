@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { arquivosDeCodigo, caminhoRelativo } from "./helpers/varrer-codigo";
 
-const PERMITIDOS: Record<string, string> = {
+const ALLOWED: Record<string, string> = {
   "lib/database.types.ts": "tipos gerados do schema; a tabela ainda existe como histórico",
   "lib/ai/log-invocation.ts": "o docblock explica a migração de tabela; o insert é em llm_calls",
   "lib/ai/usage/aggregate.ts": "o comentário descreve a origem histórica do shape agregado",
@@ -13,29 +13,29 @@ const PERMITIDOS: Record<string, string> = {
   "scripts/qa-wave-10.ts": "script de QA histórico, fora do caminho de produção",
 };
 
-/** `.from("ai_invocations")` — a forma que efetivamente consulta a tabela. */
-const CONSULTA = /\.from\(\s*["'`]ai_invocations["'`]\s*\)/;
 
-describe("telemetria de IA tem uma tabela só", () => {
-  const arquivos = arquivosDeCodigo(["app", "lib", "workers", "components", "hooks", "scripts"]).map(
+const QUERY = /\.from\(\s*["'`]ai_invocations["'`]\s*\)/;
+
+describe("AI telemetry has just one table", () => {
+  const files = arquivosDeCodigo(["app", "lib", "workers", "components", "hooks", "scripts"]).map(
     (absoluto) => ({
       caminho: caminhoRelativo(absoluto),
       conteudo: readFileSync(absoluto, "utf8"),
     }),
   );
 
-  it("a varredura enxerga o código (controle positivo)", () => {
-    // Sem isto, um glob que devolvesse zero arquivos faria o teste abaixo
-    // passar para sempre — verde por não medir nada.
-    expect(arquivos.length).toBeGreaterThan(200);
-    expect(arquivos.some((a) => a.caminho === "lib/ai/log-invocation.ts")).toBe(true);
+  it("the scan sees the code (positive control)", () => {
+
+
+    expect(files.length).toBeGreaterThan(200);
+    expect(files.some((a) => a.caminho === "lib/ai/log-invocation.ts")).toBe(true);
   });
 
-  it("ninguém consulta ai_invocations fora da allowlist", () => {
-    const infratores = arquivos
-      .filter((a) => CONSULTA.test(a.conteudo))
+  it("no one queries ai_invocations outside the allowlist", () => {
+    const infratores = files
+      .filter((a) => QUERY.test(a.conteudo))
       .map((a) => a.caminho)
-      .filter((caminho) => !(caminho in PERMITIDOS));
+      .filter((path) => !(path in ALLOWED));
 
     expect(
       infratores,
@@ -47,18 +47,18 @@ describe("telemetria de IA tem uma tabela só", () => {
     ).toEqual([]);
   });
 
-  it("a allowlist não guarda entrada morta", () => {
-    // Allowlist que sobrevive ao arquivo que ela liberava vira permissão
-    // fantasma: o próximo leitor lê a lista e conclui que a exceção é regra.
-    const inexistentes = Object.keys(PERMITIDOS).filter(
-      (caminho) => !arquivos.some((a) => a.caminho === caminho),
+  it("the allowlist does not store dead entries", () => {
+
+
+    const nonExistent = Object.keys(ALLOWED).filter(
+      (path) => !files.some((a) => a.caminho === path),
     );
-    expect(inexistentes, `entradas da allowlist apontando para arquivo que não existe mais`).toEqual([]);
+    expect(nonExistent, `entradas da allowlist apontando para arquivo que não existe mais`).toEqual([]);
   });
 
-  it("log-invocation grava em llm_calls, não na tabela depreciada", () => {
-    const fonte = readFileSync(join(process.cwd(), "lib", "ai", "log-invocation.ts"), "utf8");
-    expect(fonte).toContain('.from("llm_calls")');
-    expect(CONSULTA.test(fonte)).toBe(false);
+  it("log-invocation writes to llm_calls, not the deprecated table", () => {
+    const source = readFileSync(join(process.cwd(), "lib", "ai", "log-invocation.ts"), "utf8");
+    expect(source).toContain('.from("llm_calls")');
+    expect(QUERY.test(source)).toBe(false);
   });
 });

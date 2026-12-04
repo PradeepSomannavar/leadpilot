@@ -1,7 +1,6 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-/** ADICIONAR MATERIAL AO ACERVO. */
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -29,13 +28,13 @@ import {
 } from "@/lib/ai/rag/tipos-de-fonte";
 
 // Os DOIS exemplos ficam em português de propósito. O de FAQ é obrigação:
-const EXEMPLO_FAQ = `## Question: What's the delivery time?
+const EXAMPLE_FAQ = `## Question: What's the delivery time?
 ## Answer: 2 to 3 business days after payment is confirmed.
 
 ## Question: Do you accept exchanges?
 ## Answer: Yes, within 30 days, with the product unused.`;
 
-const EXEMPLO_DOCUMENTO = `# Exchange policy
+const EXAMPLE_DOCUMENT = `# Exchange policy
 
 We accept exchanges within 30 days of delivery, with the product unused and in its original
 packaging. Return shipping is on us when the defect is from the factory.`;
@@ -44,46 +43,45 @@ interface Props {
   aberto: boolean;
   onFechar: () => void;
   onCriado: () => void;
-  /** Quando falso, o diálogo avisa que o material vai ficar esperando. */
   podeIndexar: boolean;
 }
 
-export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: Props) {
+export function NovoMaterialDialog({ aberto: openLocal, onFechar: onClose, onCriado: onCreated, podeIndexar: canIndex }: Props) {
   const t = useT();
-  const [tipo, setTipo] = useState<TipoDeFonteId>("faq");
-  const [nome, setNome] = useState("");
-  const [conteudo, setConteudo] = useState("");
-  const [arquivo, setArquivo] = useState<File | null>(null);
-  const [enviando, setEnviando] = useState(false);
-  const inputArquivo = useRef<HTMLInputElement>(null);
+  const [typeLocal, setType] = useState<TipoDeFonteId>("faq");
+  const [nameLocal, setName] = useState("");
+  const [content, setContent] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [sending, setSending] = useState(false);
+  const inputFile = useRef<HTMLInputElement>(null);
 
-  const meta = TIPO_DE_FONTE_POR_ID.get(tipo);
-  const porRotina = ePreenchidoPorRotina(tipo);
+  const meta = TIPO_DE_FONTE_POR_ID.get(typeLocal);
+  const byRoutine = ePreenchidoPorRotina(typeLocal);
 
-  function limpar(): void {
-    setNome("");
-    setConteudo("");
-    setArquivo(null);
-    if (inputArquivo.current) inputArquivo.current.value = "";
+  function clear(): void {
+    setName("");
+    setContent("");
+    setFile(null);
+    if (inputFile.current) inputFile.current.value = "";
   }
 
-  async function criar(): Promise<void> {
-    const nomeLimpo = nome.trim();
-    if (nomeLimpo.length < 2) {
+  async function create(): Promise<void> {
+    const nameClean = nameLocal.trim();
+    if (nameClean.length < 2) {
       toast.error(t("Give the material a name — that's how you'll find it later."));
       return;
     }
-    if (!arquivo && conteudo.trim().length === 0) {
+    if (!file && content.trim().length === 0) {
       toast.error(t("Upload a file or paste the content."));
       return;
     }
 
-    setEnviando(true);
+    setSending(true);
     try {
-      if (arquivo) {
+      if (file) {
         const form = new FormData();
-        form.append("file", arquivo);
-        form.append("name", nomeLimpo);
+        form.append("file", file);
+        form.append("name", nameClean);
         const res = await fetch("/api/v1/ai/knowledge/sources/upload", {
           method: "POST",
           body: form,
@@ -95,35 +93,29 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
         }
       } else {
         await apiClient.post("/api/v1/ai/knowledge/sources", {
-          source_type: tipo,
-          name: nomeLimpo,
-          markdown_blob: conteudo,
+          source_type: typeLocal,
+          name: nameClean,
+          markdown_blob: content,
         });
       }
 
       toast.success(
-        podeIndexar
+        canIndex
           ? t("Material added. I'm preparing it — in a few moments the agent will know.")
           : t("Material registered. It stays waiting for an embedding key to be prepared."),
       );
-      limpar();
-      onCriado();
-      onFechar();
+      clear();
+      onCreated();
+      onClose();
     } catch (err) {
       showApiError(err);
     } finally {
-      setEnviando(false);
+      setSending(false);
     }
   }
 
   return (
-    <Dialog open={aberto} onOpenChange={(v) => !v && onFechar()}>
-      {/* O CORPO ROLA, O RODAPÉ FICA.
-          Sem isto o diálogo cresce até empurrar "Adicionar ao acervo" para fora
-          da tela: num monitor de 720px de altura o botão existia e era
-          inalcançável — medido pelo e2e, que não conseguiu clicar nele. Um
-          formulário cujo botão de enviar não cabe na tela é um formulário que
-          não se envia. */}
+    <Dialog open={openLocal} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("Teach the agent something new")}</DialogTitle>
@@ -136,21 +128,20 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
           <div className="space-y-2">
             <Label>{t("What type of material this is")}</Label>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" data-testid="material-tipos">
-              {/* `tf`, e não `t`: o `t` do `useT()` já ocupa o nome aqui. */}
               {TIPOS_DE_FONTE.map((tf) => {
-                const rotina = ePreenchidoPorRotina(tf.id);
-                const marcado = tipo === tf.id;
+                const routine = ePreenchidoPorRotina(tf.id);
+                const marked = typeLocal === tf.id;
                 return (
                   <button
                     key={tf.id}
                     type="button"
-                    disabled={rotina || enviando}
-                    onClick={() => setTipo(tf.id)}
+                    disabled={routine || sending}
+                    onClick={() => setType(tf.id)}
                     data-testid={`material-tipo-${tf.id}`}
                     className={[
                       "rounded-lg border p-3 text-left text-sm transition",
-                      marcado ? "border-accent bg-accent/10" : "border-border hover:bg-surface",
-                      rotina ? "cursor-not-allowed opacity-50" : "",
+                      marked ? "border-accent bg-accent/10" : "border-border hover:bg-surface",
+                      routine ? "cursor-not-allowed opacity-50" : "",
                     ].join(" ")}
                   >
                     <span className="font-medium">{t(tf.rotulo)}</span>
@@ -159,7 +150,7 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
                 );
               })}
             </div>
-            {porRotina && meta?.comoChega ? (
+            {byRoutine && meta?.comoChega ? (
               <p className="text-xs text-text-muted">{t(meta.comoChega)}</p>
             ) : null}
           </div>
@@ -169,24 +160,24 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
             <Input
               id="material-nome"
               data-testid="material-nome"
-              placeholder={tipo === "faq" ? t("Store FAQ") : t("Exchange policy")}
-              value={nome}
-              onChange={(e) => setNome(e.target.value)}
-              disabled={enviando || porRotina}
+              placeholder={typeLocal === "faq" ? t("Store FAQ") : t("Exchange policy")}
+              value={nameLocal}
+              onChange={(e) => setName(e.target.value)}
+              disabled={sending || byRoutine}
             />
           </div>
 
-          {aceitaArquivo(tipo) ? (
+          {aceitaArquivo(typeLocal) ? (
             <div className="space-y-2">
               <Label htmlFor="material-arquivo">{t("File (optional)")}</Label>
               <Input
                 id="material-arquivo"
                 data-testid="material-arquivo"
-                ref={inputArquivo}
+                ref={inputFile}
                 type="file"
                 accept=".pdf,.md,.txt,.csv"
-                onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
-                disabled={enviando}
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                disabled={sending}
               />
               <p className="text-xs text-text-muted">
                 {t(
@@ -196,21 +187,21 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
             </div>
           ) : null}
 
-          {!porRotina && !arquivo ? (
+          {!byRoutine && !file ? (
             <div className="space-y-2">
               <Label htmlFor="material-conteudo">
-                {aceitaArquivo(tipo) ? t("…or paste the text here") : t("Content")}
+                {aceitaArquivo(typeLocal) ? t("…or paste the text here") : t("Content")}
               </Label>
               <Textarea
                 id="material-conteudo"
                 data-testid="material-conteudo"
                 rows={10}
-                placeholder={ePerguntaEResposta(tipo) ? EXEMPLO_FAQ : EXEMPLO_DOCUMENTO}
-                value={conteudo}
-                onChange={(e) => setConteudo(e.target.value)}
-                disabled={enviando}
+                placeholder={ePerguntaEResposta(typeLocal) ? EXAMPLE_FAQ : EXAMPLE_DOCUMENT}
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                disabled={sending}
               />
-              {ePerguntaEResposta(tipo) ? (
+              {ePerguntaEResposta(typeLocal) ? (
                 <p className="text-xs text-text-muted">
                   {t("One line")} <code>## Pergunta:</code> {t("and one")}{" "}
                   <code>## Resposta:</code> {t("per item, separated by a blank line.")}
@@ -219,7 +210,7 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
             </div>
           ) : null}
 
-          {!podeIndexar ? (
+          {!canIndex ? (
             <p className="text-xs text-warning-fg" data-testid="material-aviso-sem-chave">
               {t(
                 "Without an embedding key, the material stays stored and waiting — the agent only gets to know it once the key is registered.",
@@ -229,11 +220,11 @@ export function NovoMaterialDialog({ aberto, onFechar, onCriado, podeIndexar }: 
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onFechar} disabled={enviando}>
+          <Button variant="outline" onClick={onClose} disabled={sending}>
             {t("Cancel")}
           </Button>
-          <Button onClick={criar} disabled={enviando || porRotina} data-testid="material-criar">
-            {enviando ? t("Saving…") : t("Add to the library")}
+          <Button onClick={create} disabled={sending || byRoutine} data-testid="material-criar">
+            {sending ? t("Saving…") : t("Add to the library")}
           </Button>
         </DialogFooter>
       </DialogContent>

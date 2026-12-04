@@ -1,4 +1,4 @@
-/** #4340 (segunda metade) — o roteador acompanha a troca de número. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
@@ -14,11 +14,11 @@ export type CodigoDaMudancaDeNumero =
 export type ResultadoDaMudancaDeNumero =
   | {
       ok: true;
-      /** Sessão de onde o roteador saiu. */
+
       de: string;
-      /** Sessão para onde ele foi (ou onde já estava). */
+
       para: string;
-      /** `false` quando já estava no número pedido — no-op, sem auditoria. */
+
       movido: boolean;
     }
   | { ok: false; code: CodigoDaMudancaDeNumero };
@@ -29,24 +29,21 @@ export interface QuemMoveu {
   requestId?: string | null;
 }
 
-interface CanalLido {
+interface ReadChannel {
   id: string;
   archived_at?: string | null;
 }
 
-/**
- * `true` quando o canal não recebe mais conversas. Ausência da linha conta como
- * removido: não há para onde as mensagens irem.
- */
-function canalArquivado(
-  leitura: { data: CanalLido | null; error: DbErrorLike | null; schemaOutdated: boolean },
+
+function archivedChannel(
+  read: { data: ReadChannel | null; error: DbErrorLike | null; schemaOutdated: boolean },
 ): { arquivado: boolean; erro: boolean } {
-  if (leitura.error) return { arquivado: false, erro: true };
-  if (!leitura.data) return { arquivado: true, erro: false };
-  // Sem a coluna (migration 0106 não rodou), nada está arquivado — mesma régua
-  // de `lib/channels/archived.ts`.
-  if (leitura.schemaOutdated) return { arquivado: false, erro: false };
-  return { arquivado: (leitura.data.archived_at ?? null) !== null, erro: false };
+  if (read.error) return { arquivado: false, erro: true };
+  if (!read.data) return { arquivado: true, erro: false };
+
+
+  if (read.schemaOutdated) return { arquivado: false, erro: false };
+  return { arquivado: (read.data.archived_at ?? null) !== null, erro: false };
 }
 
 export async function moverRoteadorParaNumero(
@@ -58,92 +55,92 @@ export async function moverRoteadorParaNumero(
     quemMoveu?: QuemMoveu;
   },
 ): Promise<ResultadoDaMudancaDeNumero> {
-  const { organizationId, routerId, novoChannelSessionId } = params;
+  const { organizationId, routerId, novoChannelSessionId: newChannelSessionId } = params;
 
-  const { data: router, error: erroRouter } = await db
+  const { data: router, error: routerError } = await db
     .from("ai_routers")
     .select("id, name, channel_session_id")
     .eq("id", routerId)
     .eq("organization_id", organizationId)
     .maybeSingle();
-  if (erroRouter || !router) return { ok: false, code: "router_not_found" };
+  if (routerError || !router) return { ok: false, code: "router_not_found" };
 
-  const linha = router as { id: string; name: string; channel_session_id: string };
-  const de = linha.channel_session_id;
-  if (de === novoChannelSessionId) {
-    return { ok: true, de, para: novoChannelSessionId, movido: false };
+  const row = router as { id: string; name: string; channel_session_id: string };
+  const fromValue = row.channel_session_id;
+  if (fromValue === newChannelSessionId) {
+    return { ok: true, de: fromValue, para: newChannelSessionId, movido: false };
   }
 
-  const leituraDoAtual = await queryTolerantToMissingArchived(
+  const currentRead = await queryTolerantToMissingArchived(
     () =>
       db
         .from("channel_sessions")
         .select("id, archived_at")
         .eq("organization_id", organizationId)
-        .eq("id", de)
+        .eq("id", fromValue)
         .maybeSingle(),
     () =>
       db
         .from("channel_sessions")
         .select("id")
         .eq("organization_id", organizationId)
-        .eq("id", de)
+        .eq("id", fromValue)
         .maybeSingle(),
   );
-  const atual = canalArquivado(leituraDoAtual as never);
-  if (atual.erro) return { ok: false, code: "update_failed" };
-  if (!atual.arquivado) return { ok: false, code: "numero_atual_ainda_ativo" };
+  const current = archivedChannel(currentRead as never);
+  if (current.erro) return { ok: false, code: "update_failed" };
+  if (!current.arquivado) return { ok: false, code: "numero_atual_ainda_ativo" };
 
-  const leituraDoNovo = await queryTolerantToMissingArchived(
+  const newRead = await queryTolerantToMissingArchived(
     () =>
       db
         .from("channel_sessions")
         .select("id, archived_at")
         .eq("organization_id", organizationId)
-        .eq("id", novoChannelSessionId)
+        .eq("id", newChannelSessionId)
         .maybeSingle(),
     () =>
       db
         .from("channel_sessions")
         .select("id")
         .eq("organization_id", organizationId)
-        .eq("id", novoChannelSessionId)
+        .eq("id", newChannelSessionId)
         .maybeSingle(),
   );
-  if (leituraDoNovo.error || !leituraDoNovo.data) {
+  if (newRead.error || !newRead.data) {
     return { ok: false, code: "numero_novo_invalido" };
   }
-  if (canalArquivado(leituraDoNovo as never).arquivado) {
+  if (archivedChannel(newRead as never).arquivado) {
     return { ok: false, code: "numero_novo_invalido" };
   }
 
-  const { data: ocupantes, error: erroOcupantes } = await db
+  const { data: occupants, error: occupantsError } = await db
     .from("ai_routers")
     .select("id")
     .eq("organization_id", organizationId)
-    .eq("channel_session_id", novoChannelSessionId)
+    .eq("channel_session_id", newChannelSessionId)
     .limit(1);
-  if (erroOcupantes) return { ok: false, code: "update_failed" };
-  if ((ocupantes ?? []).length > 0) {
+  if (occupantsError) return { ok: false, code: "update_failed" };
+  if ((occupants ?? []).length > 0) {
     return { ok: false, code: "numero_novo_ja_tem_roteador" };
   }
 
-  const { error: erroUpdate } = await db
+  const { error: updateError } = await db
     .from("ai_routers")
-    .update({ channel_session_id: novoChannelSessionId })
+    .update({ channel_session_id: newChannelSessionId })
     .eq("id", routerId)
     .eq("organization_id", organizationId);
-  if (erroUpdate) {
-    // O índice parcial da 0085 (`1 ativo por sessão`) pode fechar a corrida
-    // entre a checagem acima e este UPDATE. Mesmo desfecho do PATCH: 409.
-    if (erroUpdate.code === "23505") {
+  if (updateError) {
+
+
+    if (updateError.code === "23505") {
       return { ok: false, code: "numero_novo_ja_tem_roteador" };
     }
     return { ok: false, code: "update_failed" };
   }
 
-  // O trigger da 0085 já grava old/new da linha; esta entrada é a que responde
-  // "quem moveu e entre quais números" no painel de auditoria.
+
+
   void audit({
     action: "ai.router_channel_moved",
     actorUserId: params.quemMoveu?.userId ?? null,
@@ -152,8 +149,8 @@ export async function moverRoteadorParaNumero(
     resourceType: "ai_router",
     resourceId: routerId,
     requestId: params.quemMoveu?.requestId ?? null,
-    metadata: { de, para: novoChannelSessionId, router_name: linha.name },
+    metadata: { de: fromValue, para: newChannelSessionId, router_name: row.name },
   });
 
-  return { ok: true, de, para: novoChannelSessionId, movido: true };
+  return { ok: true, de: fromValue, para: newChannelSessionId, movido: true };
 }

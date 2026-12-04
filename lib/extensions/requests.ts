@@ -16,12 +16,12 @@ export const installRequestSchema = z
       .string()
       .regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/)
       .max(64),
-    // Revisão da instalação que a tela exibiu; `null` quando ela não viu linha para a identidade.
-    // Obrigatória: sem ela, uma aba antiga trocaria de versão ou desfaria uma remoção em silêncio.
+
+
     expected_installation_revision: installationRevision.nullable(),
   })
   .strict();
-/** Corpo de "Desfazer a última troca" e de "Remover da instalação". */
+
 export const installationChangeRequestSchema = z
   .object({ expected_installation_revision: installationRevision })
   .strict();
@@ -34,8 +34,8 @@ export const configureRequestSchema = z
   .strict();
 export const openRequestSchema = z
   .object({
-    // O VOCABULÁRIO INTEIRO, não o literal antigo. Este campo ficou para trás quando a ADR-0003
-    // ampliou as capacidades:
+
+
     capability: z.enum(EXTENSION_CAPABILITIES),
     expected_revision: z.number().int().positive(),
     card_id: slug,

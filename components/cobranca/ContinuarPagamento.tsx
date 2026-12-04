@@ -25,65 +25,63 @@ type Props = {
   cancelada?: boolean;
 };
 
-/** Só POST autenticado prepara pagamento; GET/preview não chama o provedor. */
 export function ContinuarPagamento(p: Props) {
   const t = useT();
   const router = useRouter();
-  const [documento, setDocumento] = useState(p.documentoInicial ?? "");
-  const [ocupado, setOcupado] = useState(false);
-  const [recado, setRecado] = useState<string | null>(p.cancelada ? t("Canceled") : null);
-  const [falhou, setFalhou] = useState(false);
+  const [document, setDocument] = useState(p.documentoInicial ?? "");
+  const [busy, setBusy] = useState(false);
+  const [messageLocal, setMessage] = useState<string | null>(p.cancelada ? t("Canceled") : null);
+  const [failed, setFailed] = useState(false);
   const [link, setLink] = useState<string | null>(null);
-  const emVoo = useRef(false);
-  const iniciou = useRef(false);
-  const montado = useRef(true);
-  const pedeDocumento = exigeDocumento(p.provedor, p.clienteExiste);
-  const normalizado = documentoDoPagador(documento);
-  const erroDocumento = documento.trim() !== "" && normalizado === null;
+  const inFlight = useRef(false);
+  const started = useRef(false);
+  const mounted = useRef(true);
+  const requestsDocument = exigeDocumento(p.provedor, p.clienteExiste);
+  const normalized = documentoDoPagador(document);
+  const errorDocument = document.trim() !== "" && normalized === null;
 
-  const abrirPagamento = useCallback((url: string) => {
-    const segura = linkDePagamentoSeguro(url);
-    if (!segura) throw new Error("link_invalido");
-    // Voltar do Asaas mostra a continuação; não redireciona de novo em laço.
+  const openPayment = useCallback((url: string) => {
+    const safe = linkDePagamentoSeguro(url);
+    if (!safe) throw new Error("link_invalido");
     window.history.replaceState(window.history.state, "", "/cobranca/contratar?retomar=1");
-    setLink(segura);
-    abrirNoNavegador(segura);
+    setLink(safe);
+    abrirNoNavegador(safe);
   }, []);
 
-  const preparar = useCallback(async (pelaIntencao: boolean) => {
-    if (emVoo.current || !p.provedor || (pedeDocumento && normalizado === null)) return;
-    emVoo.current = true;
-    setOcupado(true); setFalhou(false); setRecado(t("Preparing your payment…"));
+  const prepare = useCallback(async (byIntent: boolean) => {
+    if (inFlight.current || !p.provedor || (requestsDocument && normalized === null)) return;
+    inFlight.current = true;
+    setBusy(true); setFailed(false); setMessage(t("Preparing your payment…"));
     try {
       const { data } = await apiClient.post<{ data: { url: string } }>(`${BASE}/checkout`, {
         volta: "contratacao",
-        ...(pelaIntencao ? { continuar_cadastro: true } : {}),
-        ...(pedeDocumento ? { documento: normalizado } : {}),
+        ...(byIntent ? { continuar_cadastro: true } : {}),
+        ...(requestsDocument ? { documento: normalized } : {}),
       }, { timeoutMs: 90_000 });
-      if (montado.current) abrirPagamento(data.url);
+      if (mounted.current) openPayment(data.url);
     } catch (e) {
-      if (!montado.current) return;
+      if (!mounted.current) return;
       if (e instanceof ApiError && e.code === "pagamento_em_andamento") {
-        const existente = linkDePagamentoSeguro(e.details?.link_de_pagamento as string | undefined);
-        if (existente) { abrirPagamento(existente); return; }
+        const existing = linkDePagamentoSeguro(e.details?.link_de_pagamento as string | undefined);
+        if (existing) { openPayment(existing); return; }
       }
       if (e instanceof ApiError && e.code === "state_conflict") router.refresh();
-      setFalhou(true);
-      setRecado(t(e instanceof ApiError ? e.message : "We couldn't prepare your payment. Try again."));
+      setFailed(true);
+      setMessage(t(e instanceof ApiError ? e.message : "We couldn't prepare your payment. Try again."));
     } finally {
-      emVoo.current = false;
-      if (montado.current) setOcupado(false);
+      inFlight.current = false;
+      if (mounted.current) setBusy(false);
     }
-  }, [abrirPagamento, normalizado, p.provedor, pedeDocumento, router, t]);
+  }, [openPayment, normalized, p.provedor, requestsDocument, router, t]);
 
-  const conferir = useCallback(async () => {
-    if (emVoo.current) return;
-    emVoo.current = true; setOcupado(true); setFalhou(false); setRecado(t("Confirming your payment…"));
+  const check = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true; setBusy(true); setFailed(false); setMessage(t("Confirming your payment…"));
     try {
       const { data } = await apiClient.post<{ data: { estado: string | null; org_operante: boolean } }>(`${BASE}/sincronizar`, {});
-      if (!montado.current) return;
+      if (!mounted.current) return;
       if (data.estado === "cancelada") {
-        setRecado(t("Canceled"));
+        setMessage(t("Canceled"));
         router.refresh();
         return;
       }
@@ -92,61 +90,59 @@ export function ContinuarPagamento(p: Props) {
         router.refresh();
         return;
       }
-      setRecado(t("We haven't detected the payment confirmation yet. You can resume the payment or check again in a moment."));
+      setMessage(t("We haven't detected the payment confirmation yet. You can resume the payment or check again in a moment."));
       router.refresh();
     } catch (e) {
-      if (montado.current) {
-        setFalhou(true);
-        setRecado(t(e instanceof ApiError ? e.message : "We couldn't check the payment. Try again."));
+      if (mounted.current) {
+        setFailed(true);
+        setMessage(t(e instanceof ApiError ? e.message : "We couldn't check the payment. Try again."));
       }
     } finally {
-      emVoo.current = false;
-      if (montado.current) setOcupado(false);
+      inFlight.current = false;
+      if (mounted.current) setBusy(false);
     }
   }, [router, t]);
 
   useEffect(() => {
-    montado.current = true;
-    let cancelado = false;
-    // Inicia o efeito externo depois da montagem; o cleanup também cancela a
-    // primeira passagem do StrictMode antes de qualquer POST.
+    mounted.current = true;
+    let canceled = false;
     queueMicrotask(() => {
-      if (cancelado || iniciou.current) return;
-      iniciou.current = true;
-      if (p.voltou) void conferir();
-      else if (p.automatico && (!pedeDocumento || documentoDoPagador(p.documentoInicial ?? "") !== null)) void preparar(true);
+      if (canceled || started.current) return;
+      started.current = true;
+      if (p.voltou) void check();
+      else if (p.automatico && (!requestsDocument || documentoDoPagador(p.documentoInicial ?? "") !== null)) void prepare(true);
     });
-    return () => { cancelado = true; montado.current = false; };
-  }, [conferir, p.automatico, p.documentoInicial, p.voltou, pedeDocumento, preparar]);
+    return () => { canceled = true; mounted.current = false; };
+  }, [check, p.automatico, p.documentoInicial, p.voltou, requestsDocument, prepare]);
 
   return (
     <div className="space-y-4">
       {!p.temIntencao && <p className="text-sm">{t("Review the plan and period above before continuing to payment.")}</p>}
-      <form onSubmit={(e) => { e.preventDefault(); void preparar(p.temIntencao); }} className="space-y-4">
-        {pedeDocumento && (
+      <form onSubmit={(e) => { e.preventDefault(); void prepare(p.temIntencao); }} className="space-y-4">
+        {requestsDocument && (
           <div className="space-y-2">
             <Label htmlFor="documento-da-contratacao">{t("Payer's tax ID (CPF or CNPJ)")}</Label>
-            <Input id="documento-da-contratacao" autoComplete="off" maxLength={32} value={documento}
-              onChange={(e) => setDocumento(e.target.value)} aria-invalid={erroDocumento}
-              aria-describedby="documento-da-contratacao-ajuda" disabled={ocupado} />
+            <Input id="documento-da-contratacao" autoComplete="off" maxLength={32} value={document}
+              onChange={(e) => setDocument(e.target.value)} aria-invalid={errorDocument}
+              aria-describedby="documento-da-contratacao-ajuda" disabled={busy} />
             <p id="documento-da-contratacao-ajuda" className="text-sm text-muted-foreground">
-              {t(erroDocumento ? "Check the tax ID (CPF or CNPJ): the digits don't match." : "Required to issue the charge in Asaas. The document goes to the provider and is not stored here beyond the company's registered tax ID (CNPJ).")}
+              {t(errorDocument ? "Check the tax ID (CPF or CNPJ): the digits don't match." : "Required to issue the charge in Asaas. The document goes to the provider and is not stored here beyond the company's registered tax ID (CNPJ).")}
             </p>
           </div>
         )}
         {!p.provedor ? (
           <p role="alert">{t("Billing is not available yet. Contact whoever manages the system; your plan is saved.")}</p>
         ) : (
-          <Button className="w-full" type="submit" disabled={ocupado || (pedeDocumento && normalizado === null)}>
-            {t(ocupado ? "Please wait…" : falhou ? "Try again" : "Continue to payment")}
+          <Button className="w-full" type="submit" disabled={busy || (requestsDocument && normalized === null)}>
+            {t(busy ? "Please wait…" : failed ? "Try again" : "Continue to payment")}
           </Button>
         )}
       </form>
       {link && <Button asChild variant="outline"><a href={link}>{t("Resume payment")}</a></Button>}
       {(p.clienteExiste || link || p.voltou) && (
-        <Button type="button" variant="outline" disabled={ocupado} onClick={() => void conferir()}>{t("I've paid: check payment")}</Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void check()}>{t("I've paid: check payment")}</Button>
       )}
-      {recado && <p role={falhou ? "alert" : "status"} aria-live="polite" className="text-sm">{recado}</p>}
+      {messageLocal && <p role={failed ? "alert" : "status"} aria-live="polite" className="text-sm">{messageLocal}</p>}
       {p.provedor === "asaas" && <p className="text-sm text-muted-foreground">{t("Payment processed by Asaas. Choose from the methods available on the invoice; future charges follow the terms shown by the provider.")}</p>}
     </div>
   );

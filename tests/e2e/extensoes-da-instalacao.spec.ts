@@ -8,41 +8,41 @@ test.describe("Installation extensions", () => {
     await afirmarDonoDoServidor(lerCreds().users.dono!.email);
   });
 
-  test.describe("como dono do servidor", () => {
-    const sessao = `/tmp/e2e-sessao-dono-extensoes-${process.pid}.json`;
-    test.use({ storageState: sessao });
+  test.describe("as server owner", () => {
+    const session = `/tmp/e2e-sessao-dono-extensoes-${process.pid}.json`;
+    test.use({ storageState: session });
 
     test.beforeAll(async ({ browser }, testInfo) => {
       test.setTimeout(90_000);
-      const contexto = await browser.newContext({
+      const context = await browser.newContext({
         baseURL: testInfo.project.use.baseURL,
         storageState: undefined,
       });
-      contexto.on("page", esperarARevelacaoNasCargas);
-      const page = await contexto.newPage();
+      context.on("page", esperarARevelacaoNasCargas);
+      const page = await context.newPage();
       await loginComoDono(page, lerCreds());
-      await contexto.storageState({ path: sessao });
-      await contexto.close();
+      await context.storageState({ path: session });
+      await context.close();
     });
 
-    test("a porta existe no menu do painel e leva à tela", async ({ page }) => {
+    test("the door exists in the panel menu and leads to the screen", async ({ page }) => {
       await page.goto("/admin/configuracao");
 
-      const porta = page.getByRole("link", { name: /extensões/i }).first();
-      await expect(porta, "o painel não oferece porta para as extensões").toBeVisible();
-      await porta.click();
+      const port = page.getByRole("link", { name: /extensões/i }).first();
+      await expect(port, "o painel não oferece porta para as extensões").toBeVisible();
+      await port.click();
 
       await expect(page).toHaveURL(/\/admin\/extensoes/);
       await expect(page.getByTestId("tela-extensoes-da-instalacao")).toBeVisible();
     });
 
-    test("sem catálogo admitido, a tela DIZ isso — não fica em branco", async ({ page }) => {
+    test("without a catalog supported, the screen SAYS this — it does not go blank", async ({ page }) => {
       await page.goto("/admin/extensoes");
 
-      const semCatalogo = page.getByTestId("extensoes-sem-catalogo");
-      const comCatalogo = page.locator('[data-testid^="catalogo-"]').first();
+      const withoutCatalog = page.getByTestId("extensoes-sem-catalogo");
+      const withCatalog = page.locator('[data-testid^="catalogo-"]').first();
       await expect(
-        semCatalogo.or(comCatalogo),
+        withoutCatalog.or(withCatalog),
         "a seção do catálogo não mostrou nem lista nem o motivo de estar vazia",
       ).toBeVisible();
 
@@ -50,19 +50,17 @@ test.describe("Installation extensions", () => {
       await expect(page.getByRole("heading", { name: /instaladas neste servidor/i })).toBeVisible();
     });
 
-    test("o caminho para a tela da empresa existe e chega", async ({ page }) => {
+    test("the path to the company screen exists and arrives", async ({ page }) => {
       await page.goto("/admin/extensoes");
 
-      const ponteiro = page.getByTestId("ponteiro-extensoes-da-empresa");
-      await expect(ponteiro).toBeVisible();
-      await ponteiro.click();
+      const pointer = page.getByTestId("ponteiro-extensoes-da-empresa");
+      await expect(pointer).toBeVisible();
+      await pointer.click();
       await expect(page).toHaveURL(/\/app\/extensions/);
     });
   });
 
-  test("administrador de ORGANIZAÇÃO não entra na tela da instalação", async ({ page }) => {
-    // Único caso com login fresco (papel outro), então só ele paga a janela do
-    // TOTP — e por isso declara teto acima do período do código.
+  test("ORGANIZATION administrator does not enter the installation screen", async ({ page }) => {
     test.setTimeout(90_000);
     await loginComoAdmin(page, lerCreds());
 

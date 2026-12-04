@@ -10,7 +10,7 @@ import type { Lead } from "@/lib/types/leads";
 
 import { KanbanCard } from "./KanbanCard";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
   useUser: () => ({ id: "u-1" }),
@@ -35,16 +35,15 @@ vi.mock("@/lib/api/client", () => ({
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("next/link", () => ({
-  default: ({ href, children, ...resto }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...resto}>
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
       {children}
     </a>
   ),
 }));
 
-const AGORA = new Date("2026-10-27T12:00:00Z");
-/** 5 dias parado na etapa: dá idade para o rodapé escrever "5d em Negociação". */
-const ENTRADA_NA_ETAPA = "2026-10-22T12:00:00Z";
+const NOW = new Date("2026-10-27T12:00:00Z");
+const ENTRY_IN_STAGE = "2026-10-22T12:00:00Z";
 
 const LEAD = {
   id: "l-1",
@@ -52,8 +51,8 @@ const LEAD = {
   value_cents: 250_000,
   currency: "BRL",
   tags: ["vip"],
-  stage_changed_at: ENTRADA_NA_ETAPA,
-  created_at: ENTRADA_NA_ETAPA,
+  stage_changed_at: ENTRY_IN_STAGE,
+  created_at: ENTRY_IN_STAGE,
   owner_kind: "user",
   owner_user_id: "u-1",
   owner_agent_id: null,
@@ -74,18 +73,18 @@ const LEAD = {
   tarefas: [],
 } as unknown as Lead;
 
-function montar(denso: boolean) {
-  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function mount(dense: boolean) {
+  const customer = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const card = buildCardInput(LEAD, {
     stageName: "Negociação",
     ownerNames: new Map([["u-1", "Marcos"]]),
     coolingIds: new Set<string>(),
     reactivations: new Map(),
     canonicalTags: [],
-    now: AGORA,
+    now: NOW,
   });
   return render(
-    <QueryClientProvider client={cliente}>
+    <QueryClientProvider client={customer}>
       <DragDropContext onDragEnd={() => undefined}>
         <Droppable droppableId="etapa-1" type="LEAD">
           {() => (
@@ -96,7 +95,7 @@ function montar(denso: boolean) {
                 index={0}
                 pipelineId="p-1"
                 etapas={[]}
-                denso={denso}
+                denso={dense}
               />
             </div>
           )}
@@ -110,39 +109,37 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("card compacto × confortável (#3461, item 2)", () => {
-  it("o confortável mostra a conversa e o contato", () => {
-    const { container } = montar(false);
+describe("Compact × comfortable card (#3461, item 2)", () => {
+  it("Comfortable mode shows the conversation and contact", () => {
+    const { container } = mount(false);
     expect(container.querySelector('[data-densidade="confortavel"]')).toBeTruthy();
     expect(screen.getByText("Quero saber o preço")).toBeInTheDocument();
     expect(screen.getByTestId("contato-no-card")).toBeInTheDocument();
   });
 
-  it("o compacto mantém título, valor, dono e tempo na etapa", () => {
-    const { container } = montar(true);
-    const cartao = container.querySelector('[data-densidade="compacta"]') as HTMLElement;
-    expect(cartao).toBeTruthy();
-    const cabecalho = cartao.querySelector("h3");
-    expect(cabecalho).toHaveTextContent(LEAD.title);
-    expect(cabecalho).toHaveAttribute("title", LEAD.title);
-    // Valor e dono continuam no card.
-    expect(within(cartao).getByText(/2\.500/)).toBeInTheDocument();
-    expect(within(cartao).getByText(/Marcos/)).toBeInTheDocument();
-    // E o tempo na etapa também.
-    expect(within(cartao).getByText(/Negociação/)).toBeInTheDocument();
+  it("Compact mode keeps title, value, owner and time in stage", () => {
+    const { container } = mount(true);
+    const cardLocal = container.querySelector('[data-densidade="compacta"]') as HTMLElement;
+    expect(cardLocal).toBeTruthy();
+    const header = cardLocal.querySelector("h3");
+    expect(header).toHaveTextContent(LEAD.title);
+    expect(header).toHaveAttribute("title", LEAD.title);
+    expect(within(cardLocal).getByText(/2\.500/)).toBeInTheDocument();
+    expect(within(cardLocal).getByText(/Marcos/)).toBeInTheDocument();
+    expect(within(cardLocal).getByText(/Negociação/)).toBeInTheDocument();
   });
 
-  it("o compacto tira do card a conversa e o contato — e é isto que o PR declara", () => {
-    const { container } = montar(true);
-    const cartao = container.querySelector('[data-densidade="compacta"]') as HTMLElement;
-    expect(within(cartao).queryByText("Quero saber o preço")).toBeNull();
-    expect(within(cartao).queryByTestId("contato-no-card")).toBeNull();
+  it("Compact mode removes conversation and contact from the card — exactly what the PR declares", () => {
+    const { container } = mount(true);
+    const cardLocal2 = container.querySelector('[data-densidade="compacta"]') as HTMLElement;
+    expect(within(cardLocal2).queryByText("Quero saber o preço")).toBeNull();
+    expect(within(cardLocal2).queryByTestId("contato-no-card")).toBeNull();
   });
 
-  it("o que sai do card compacto continua no dossiê (a decisão, lida na fonte)", () => {
-    const raiz = process.cwd();
-    const dossie = readFileSync(join(raiz, "components/kanban/LeadDossier.tsx"), "utf8");
-    expect(dossie).toContain("ConversaNoDossie");
-    expect(dossie).toContain("ContatoDoNegocio");
+  it("What leaves the compact card remains in the dossier — the decision read in source", () => {
+    const root = process.cwd();
+    const dossier = readFileSync(join(root, "components/kanban/LeadDossier.tsx"), "utf8");
+    expect(dossier).toContain("ConversaNoDossie");
+    expect(dossier).toContain("ContatoDoNegocio");
   });
 });

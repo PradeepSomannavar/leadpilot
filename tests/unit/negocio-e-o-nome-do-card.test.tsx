@@ -53,13 +53,13 @@ vi.mock("@/lib/api/client", () => ({
   },
 }));
 
-const FUNIL = "11111111-1111-4111-8111-111111111111";
-const ETAPA = "22222222-2222-4222-8222-222222222222";
+const PIPELINE = "11111111-1111-4111-8111-111111111111";
+const StageLocal = "22222222-2222-4222-8222-222222222222";
 
 const STAGE: Stage = {
-  id: ETAPA,
+  id: StageLocal,
   organization_id: "org-1",
-  pipeline_id: FUNIL,
+  pipeline_id: PIPELINE,
   name: "New",
   slug: "novo",
   position: 0,
@@ -93,7 +93,7 @@ const LEAD = {
   tarefas: [],
 } as unknown as Lead;
 
-const TEXTOS_DO_CARD = [
+const TEXTS_CARD = [
   "New deal",
   "Open a deal for a contact in this pipeline.",
   "Deal created",
@@ -109,23 +109,23 @@ const TEXTOS_DO_CARD = [
   "No deals.",
 ] as const;
 
-function cliente() {
+function customer() {
   return new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
 }
 
-function montarDialogo(idioma: "en" = "en") {
+function buildDialog(idioma: "en" = "en") {
   return render(
-    <QueryClientProvider client={cliente()}>
+    <QueryClientProvider client={customer()}>
       <IdiomaProvider locale={idioma}>
-        <NewLeadDialog open onOpenChange={() => undefined} pipelineId={FUNIL} stages={[STAGE]} leads={[]} />
+        <NewLeadDialog open onOpenChange={() => undefined} pipelineId={PIPELINE} stages={[STAGE]} leads={[]} />
       </IdiomaProvider>
     </QueryClientProvider>,
   );
 }
 
-function montarCard(idioma: "en" = "en") {
+function buildCard(idioma: "en" = "en") {
   const card = buildCardInput(LEAD, {
     stageName: "Negociação",
     ownerNames: new Map([["u-1", "Marcos"]]),
@@ -135,13 +135,13 @@ function montarCard(idioma: "en" = "en") {
     now: new Date("2026-10-27T12:00:00Z"),
   });
   return render(
-    <QueryClientProvider client={cliente()}>
+    <QueryClientProvider client={customer()}>
       <IdiomaProvider locale={idioma}>
         <DragDropContext onDragEnd={() => undefined}>
           <Droppable droppableId="etapa-1" type="LEAD">
             {() => (
               <div>
-                <KanbanCard card={card} lead={LEAD} index={0} pipelineId={FUNIL} etapas={[STAGE]} />
+                <KanbanCard card={card} lead={LEAD} index={0} pipelineId={PIPELINE} etapas={[STAGE]} />
               </div>
             )}
           </Droppable>
@@ -151,11 +151,11 @@ function montarCard(idioma: "en" = "en") {
   );
 }
 
-function montarQuadroVazio(idioma: "en" = "en") {
+function buildBoardEmpty(idioma: "en" = "en") {
   return render(
-    <QueryClientProvider client={cliente()}>
+    <QueryClientProvider client={customer()}>
       <IdiomaProvider locale={idioma}>
-        <KanbanBoard pipelineId={FUNIL} stages={[]} leads={[]} />
+        <KanbanBoard pipelineId={PIPELINE} stages={[]} leads={[]} />
       </IdiomaProvider>
     </QueryClientProvider>,
   );
@@ -169,9 +169,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("o funil chama o card de NEGÓCIO (#3811)", () => {
-  it("o diálogo de criação: título, subtítulo, botão e texto sem contato", () => {
-    const { container } = montarDialogo();
+describe("the funnel calls the BUSINESS card (#3811)", () => {
+  it("the creation dialog: title, subtitle, button and contactless text", () => {
+    const { container } = buildDialog();
 
     expect(screen.getByRole("dialog", { name: "New deal" })).toBeInTheDocument();
     expect(
@@ -182,15 +182,15 @@ describe("o funil chama o card de NEGÓCIO (#3811)", () => {
       screen.getByText("Without a contact, this deal won't receive WhatsApp messages or enter automations."),
     ).toBeInTheDocument();
 
-    // O nome ANTIGO e a palavra "pipeline" não aparecem em NENHUM texto da tela.
+
     expect(container.textContent).not.toMatch(/lead/i);
     expect(container.textContent).not.toMatch(/pipeline/i);
   });
 
 
-  it("o toast de criação diz 'Negócio criado'", async () => {
+  it("the creation toast says 'Business created'", async () => {
     const user = userEvent.setup();
-    montarDialogo();
+    buildDialog();
 
     await user.type(screen.getByLabelText("Title"), "Renovação ACME");
     await user.click(screen.getByRole("button", { name: "Create deal" }));
@@ -198,17 +198,17 @@ describe("o funil chama o card de NEGÓCIO (#3811)", () => {
     await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("Deal created"));
   });
 
-  it("o card se anuncia como 'Negócio: <título>' e o menu como 'Ações do negócio'", () => {
-    const { container } = montarCard();
+  it("the card advertises itself as 'Business: <title>' and the menu as 'Business actions'", () => {
+    const { container } = buildCard();
 
-    const cartao = screen.getByRole("group", { name: /^Deal:/ });
-    expect(cartao.getAttribute("aria-label")).toBe(`Deal: ${LEAD.title}`);
+    const cardLocal = screen.getByRole("group", { name: /^Deal:/ });
+    expect(cardLocal.getAttribute("aria-label")).toBe(`Deal: ${LEAD.title}`);
     expect(screen.getByRole("button", { name: "Deal actions" })).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/business/i);
   });
 
-  it("o quadro vazio diz 'Nenhum negócio neste funil ainda.'", () => {
-    const { container } = montarQuadroVazio();
+  it("the empty board says 'No deals in this funnel yet.'", () => {
+    const { container } = buildBoardEmpty();
 
     expect(screen.getByText("No deals in this pipeline yet.")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/business/i);

@@ -12,8 +12,8 @@ export interface StrictJsonLimits {
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 
-// O pacote publica enums reais em runtime, embora seu .d.ts os declare como `const enum`.
-// Este adaptador usa os valores publicados e continua compatível com isolatedModules.
+
+
 const runtimeEnums = jsoncParser as unknown as {
   ScanError: { None: number };
   SyntaxKind: Record<
@@ -71,10 +71,7 @@ function isJsonbSafeString(value: string) {
   return true;
 }
 
-/**
- * Faz a varredura de custo limitado antes de chamar o parser recursivo.
- * A varredura não monta árvore nem objeto JavaScript.
- */
+
 function scanBeforeParse(text: string, limits: StrictJsonLimits) {
   const scanner = jsoncParser.createScanner(text, false);
   let depth = 0;

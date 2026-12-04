@@ -5,28 +5,26 @@ import { test, expect } from "./helpers/test";
 
 import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
 
-function subirSiteDeFora(destino: string): Promise<http.Server> {
-  return new Promise((resolve) => {
-    const servidor = http.createServer((_req, res) => {
+function uploadSiteOfOut(destination: string): Promise<http.Server> {
+  return new Promise((resolves) => {
+    const server = http.createServer((req, res) => {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       res.end(`<!doctype html><meta charset="utf-8"><body>
-        <a id="voltar" href="${destino}">voltar</a>
+        <a id="voltar" href="${destination}">voltar</a>
         <script>document.getElementById("voltar").click()</script>
       </body>`);
     });
-    servidor.listen(0, "127.0.0.1", () => resolve(servidor));
+    server.listen(0, "127.0.0.1", () => resolves(server));
   });
 }
 
-test("voltar da autorização de rede social não manda para o /login e mostra o desfecho", async ({
+test("returning from social network authorization does not send it to /login and shows the outcome", async ({
   page,
   baseURL,
 }) => {
   test.setTimeout(120_000);
   await loginComoAdmin(page, lerCreds());
 
-  // Controle positivo: logado ANTES do salto. Sem ele, um /login no fim poderia
-  // significar "nunca esteve logado" em vez de "perdeu no salto".
   await page.goto("/app/connections?aba=sociais");
   await expect(page, "não cheguei logado em Conexões — o cenário não está montado").toHaveURL(
     /\/app\/connections/,
@@ -34,12 +32,12 @@ test("voltar da autorização de rede social não manda para o /login e mostra o
   );
 
   const base = (baseURL ?? "http://localhost:3001").replace(/\/$/, "");
-  const destino = `${base}/auth/social-return?connected=facebook&connect_token=SEGREDO`;
-  const servidor = await subirSiteDeFora(destino);
-  const porta = (servidor.address() as AddressInfo).port;
+  const destination = `${base}/auth/social-return?connected=facebook&connect_token=SEGREDO`;
+  const server = await uploadSiteOfOut(destination);
+  const port = (server.address() as AddressInfo).port;
 
   try {
-    await page.goto(`http://127.0.0.1:${porta}/`);
+    await page.goto(`http://127.0.0.1:${port}/`);
     await page.waitForURL(/\/(app\/connections|login)/, { timeout: 30_000 });
 
     const url = page.url();
@@ -54,6 +52,6 @@ test("voltar da autorização de rede social não manda para o /login e mostra o
 
     await expect(page.getByText(/Autorização concluída/)).toBeVisible({ timeout: 20_000 });
   } finally {
-    await new Promise<void>((r) => servidor.close(() => r()));
+    await new Promise<void>((r) => server.close(() => r()));
   }
 });

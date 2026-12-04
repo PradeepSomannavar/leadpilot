@@ -1,4 +1,3 @@
-/** Entrada do bot do Telegram: update → contato, conversa, mensagem. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ehCanalDeConversa } from "@/lib/channels/canais-de-conversa";
@@ -9,7 +8,6 @@ import { marcarConversaComMensagem } from "../marcar-conversa";
 import { aplicarEfeitosPosEntrada } from "../pos-entrada";
 import { readTelegramUpdate, telegramIdentity, type TelegramInbound } from "./webhook";
 
-/** `conversations.channel` deste canal. Ver `CANAIS_DE_CONVERSA`. */
 export const CANAL_TELEGRAM = "telegram";
 
 export interface TelegramIngestResult {
@@ -27,31 +25,27 @@ export async function ingestTelegramInbound(
     payload: unknown;
   },
 ): Promise<TelegramIngestResult> {
-  // O `bot_id` entra no `external_id` e na `social_identity`, então ele NÃO
-  // pode vir do corpo:
   const base = () =>
     admin
       .from("channel_sessions")
       .select("telegram_bot_id, provider")
       .eq("organization_id", input.organizationId)
       .eq("id", input.channelSessionId);
-  const { data: sessao, error } = await queryTolerantToMissingArchived(
+  const { data: session, error } = await queryTolerantToMissingArchived(
     () => base().is(ARCHIVED_AT, null).maybeSingle(),
     () => base().maybeSingle(),
   );
   if (error) throw new Error("telegram_session_lookup_failed");
-  const row = sessao as { telegram_bot_id?: string | null; provider?: string | null } | null;
+  const row = session as { telegram_bot_id?: string | null; provider?: string | null } | null;
   const botId = row?.telegram_bot_id ?? null;
   if (!row || row.provider !== "telegram" || !botId) {
     return { status: "ignored", reason: "canal_desconhecido" };
   }
 
-  const leitura = readTelegramUpdate(input.payload, botId);
-  if (!leitura.ok) return { status: "ignored", reason: leitura.detalhe };
-  const msg = leitura.update;
+  const read = readTelegramUpdate(input.payload, botId);
+  if (!read.ok) return { status: "ignored", reason: read.detalhe };
+  const msg = read.update;
 
-  // A coluna tem CHECK. Num clone cujo banco ainda não conhece este canal, o
-  // UPDATE volta 23514 — e o Telegram REENTREGA o webhook, transformando isso …
   if (!ehCanalDeConversa(CANAL_TELEGRAM)) {
     logger.error("telegram: canal sem valor correspondente no banco — conversa não atualizada", {
       organization_id: input.organizationId,
@@ -83,7 +77,6 @@ export async function ingestTelegramInbound(
     conversationId,
     direction: "inbound",
     preview: msg.text.slice(0, 200),
-    // A hora em que o cliente ESCREVEU, não a da chegada do webhook:
     at: msg.sentAt,
     canal: CANAL_TELEGRAM,
   });
@@ -97,15 +90,12 @@ export async function ingestTelegramInbound(
     texto: msg.text,
     nomeDoContato: msg.displayName,
     origem: "telegram_webhook",
-    // Sem isto o negócio que nasce desta conversa entra como `whatsapp` e todo
-    // relatório por canal o conta no lugar errado.
     canal: CANAL_TELEGRAM,
   });
 
   return { status: "ingested", conversationId, messageId: inserted };
 }
 
-/** O contato pela identidade social — mesmo molde da 0368. */
 async function upsertContact(
   admin: SupabaseClient,
   organizationId: string,
@@ -134,8 +124,6 @@ async function upsertContact(
     .select("id")
     .single();
 
-  // 23505 = alguém criou o mesmo contato entre a leitura e o INSERT (dois
-  // updates simultâneos da mesma pessoa). Quem perdeu a corrida procura o VIVO.
   if (error?.code === "23505") {
     const { data: winner, error: retryError } = await admin
       .from("contacts")
@@ -151,7 +139,6 @@ async function upsertContact(
   return (data as { id: string }).id;
 }
 
-/** A conversa desta pessoa neste robô, com o canal e a thread gravados SEMPRE. */
 async function upsertConversation(
   admin: SupabaseClient,
   input: {
@@ -175,8 +162,6 @@ async function upsertConversation(
     .eq("organization_id", input.organizationId)
     .eq("id", conversationId);
   if (updateError) {
-    // 23514 aqui é o clone sem o valor no CHECK — a guarda acima já leu o
-    // módulo, então esta mensagem é diagnóstico, não desfecho esperado.
     throw new Error(`telegram_conversation_update_failed: ${updateError.code ?? ""}`.trim());
   }
 
@@ -202,8 +187,6 @@ async function insertMessage(
       channel_session_id: input.channelSessionId,
       external_id: input.msg.externalId,
       direction: "inbound",
-      // Quem passou por este arquivo chegou pelo webhook, não pelo composer —
-      // o default da coluna é `'crm'` e mentiria aqui.
       sent_via: "external_device",
       status: "delivered",
       type: "text",

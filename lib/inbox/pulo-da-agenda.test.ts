@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { hrefDoCompromisso, puloDaAgendaDaMensagem } from "./pulo-da-agenda";
 
-const linha = (over: Record<string, unknown> = {}) =>
+const row = (over: Record<string, unknown> = {}) =>
   ({
     status: "failed",
     error_code: "compromisso_na_agenda",
@@ -11,38 +11,38 @@ const linha = (over: Record<string, unknown> = {}) =>
   }) as Parameters<typeof puloDaAgendaDaMensagem>[0];
 
 describe("puloDaAgendaDaMensagem", () => {
-  it("failed + o código do pulo é pulo, mesmo sem retrato nenhum", () => {
-    expect(puloDaAgendaDaMensagem(linha())).toEqual({ appointment_id: null, motivo: null, titulo: null });
+  it("failed + skip code is a skip even without a snapshot", () => {
+    expect(puloDaAgendaDaMensagem(row())).toEqual({ appointment_id: null, motivo: null, titulo: null });
   });
 
-  it("qualquer outro desfecho não é pulo: falha real, mensagem enviada, linha na fila", () => {
-    expect(puloDaAgendaDaMensagem(linha({ error_code: "storage_sign_failed" }))).toBeNull();
-    expect(puloDaAgendaDaMensagem(linha({ status: "sent" }))).toBeNull();
-    expect(puloDaAgendaDaMensagem(linha({ status: "queued", error_code: null }))).toBeNull();
+  it("other outcomes are not skips: actual failure, sent message, queued row", () => {
+    expect(puloDaAgendaDaMensagem(row({ error_code: "storage_sign_failed" }))).toBeNull();
+    expect(puloDaAgendaDaMensagem(row({ status: "sent" }))).toBeNull();
+    expect(puloDaAgendaDaMensagem(row({ status: "queued", error_code: null }))).toBeNull();
   });
 
-  it("o retrato é lido quando existe, e motivo fora do vocabulário não vira frase", () => {
-    const comRetrato = linha({
+  it("reads existing snapshot and does not invent a message for unknown reasons", () => {
+    const withSnapshot = row({
       metadata: { pulo_da_agenda: { appointment_id: "ap-1", motivo: "em_atendimento", titulo: "Avaliação" } },
     });
-    expect(puloDaAgendaDaMensagem(comRetrato)).toEqual({
+    expect(puloDaAgendaDaMensagem(withSnapshot)).toEqual({
       appointment_id: "ap-1",
       motivo: "em_atendimento",
       titulo: "Avaliação",
     });
-    const motivoDesconhecido = linha({
+    const reasonUnknown = row({
       metadata: { pulo_da_agenda: { appointment_id: "ap-1", motivo: "outra_coisa", titulo: " " } },
     });
-    expect(puloDaAgendaDaMensagem(motivoDesconhecido)).toEqual({
+    expect(puloDaAgendaDaMensagem(reasonUnknown)).toEqual({
       appointment_id: "ap-1",
       motivo: null,
       titulo: null,
     });
   });
 
-  it("retrato torto (string, lista, nulo) não lança: só perde o compromisso", () => {
-    for (const torto of ["texto", ["ap-1"], null, 42]) {
-      expect(puloDaAgendaDaMensagem(linha({ metadata: { pulo_da_agenda: torto } }))).toEqual({
+  it("malformed snapshot (string, list, null) does not throw: only loses appointment", () => {
+    for (const invalid of ["texto", ["ap-1"], null, 42]) {
+      expect(puloDaAgendaDaMensagem(row({ metadata: { pulo_da_agenda: invalid } }))).toEqual({
         appointment_id: null,
         motivo: null,
         titulo: null,
@@ -50,7 +50,7 @@ describe("puloDaAgendaDaMensagem", () => {
     }
   });
 
-  it("o destino é a rota que a agenda já usa; sem id não há link inventado", () => {
+  it("destination uses the existing calendar route; no invented link without id", () => {
     expect(hrefDoCompromisso({ appointment_id: "ap-1", motivo: null, titulo: null })).toBe(
       "/app/agenda?compromisso=ap-1",
     );

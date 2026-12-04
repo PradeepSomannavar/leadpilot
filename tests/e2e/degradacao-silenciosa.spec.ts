@@ -22,15 +22,13 @@ function loadCreds(): Creds {
 }
 
 function envLocal(): Record<string, string> {
-  // `process.env` vence o `.env.local`, e a ausência do arquivo não é erro —
-  // ver scripts/lib/env-de-teste.ts.
   return carregarEnvLocal();
 }
 
-const AVISO =
+const NOTICE =
   /(offline|sem conex|desconect|reconect|desatualiz|atualiz(ando|e a p)|tempo real|ao vivo|pausad|erro de conex|sem sinal|parad)/i;
 
-function ehEntrega(bruto: string): boolean {
+function isDelivery(bruto: string): boolean {
   try {
     const q: unknown = JSON.parse(bruto);
     return Array.isArray(q) && q[3] === "postgres_changes";
@@ -39,8 +37,8 @@ function ehEntrega(bruto: string): boolean {
   }
 }
 
-test.describe("degradação silenciosa do tempo real", () => {
-  test("com a entrega morta, a tela avisa que pode estar desatualizada", async ({ page }) => {
+test.describe("silent real-time degradation", () => {
+  test("with the delivery dead, the screen warns that it may be out of date", async ({ page }) => {
     test.setTimeout(150_000);
     test.fail(
       process.env.CERCA_CRUA !== "1",
@@ -58,13 +56,13 @@ test.describe("degradação silenciosa do tempo real", () => {
     });
 
     let engolidos = 0;
-    let quadrosTotais = 0;
+    let quadrosTotals = 0;
     await page.routeWebSocket(/realtime/i, (route) => {
-      const servidor = route.connectToServer();
-      route.onMessage((m) => servidor.send(m));
-      servidor.onMessage((m) => {
-        quadrosTotais++;
-        if (ehEntrega(String(m))) {
+      const server = route.connectToServer();
+      route.onMessage((m) => server.send(m));
+      server.onMessage((m) => {
+        quadrosTotals++;
+        if (isDelivery(String(m))) {
           engolidos++;
           return;
         }
@@ -96,22 +94,20 @@ test.describe("degradação silenciosa do tempo real", () => {
       .limit(1);
     const lead = (leads ?? [])[0] as { id: string; title: string };
 
-    const marca = `CERCA${Date.now() % 100000}`;
-    await admin.from("crm_leads").update({ title: `${lead.title} ${marca}` }).eq("id", lead.id);
+    const brand = `CERCA${Date.now() % 100000}`;
+    await admin.from("crm_leads").update({ title: `${lead.title} ${brand}` }).eq("id", lead.id);
     await page.waitForTimeout(12_000);
-    const texto = ((await page.locator("body").innerText()) ?? "").replace(/\s+/g, " ");
+    const text = ((await page.locator("body").innerText()) ?? "").replace(/\s+/g, " ");
     await admin.from("crm_leads").update({ title: lead.title }).eq("id", lead.id);
 
     expect(
       engolidos,
-      `nenhum quadro de dados foi engolido (${quadrosTotais} quadros no total): a entrega ` +
+      `nenhum quadro de dados foi engolido (${quadrosTotals} quadros no total): a entrega ` +
         `não chegou a ser morta, então esta execução não exercita a degradação`,
     ).toBeGreaterThan(0);
 
-    // E a mudança NÃO pode ter aparecido: se apareceu, existe outro caminho vivo
-    // (refetch, polling) e a premissa da cerca mudou — o que também é notícia.
-    expect(texto, "a mudança apareceu mesmo com a entrega morta — há outro caminho vivo").not.toContain(marca);
+    expect(text, "a mudança apareceu mesmo com a entrega morta — há outro caminho vivo").not.toContain(brand);
 
-    expect(texto, "a tela não diz nada sobre estar possivelmente desatualizada").toMatch(AVISO);
+    expect(text, "a tela não diz nada sobre estar possivelmente desatualizada").toMatch(NOTICE);
   });
 });

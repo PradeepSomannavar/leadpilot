@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 
 import { SQL_ORCAMENTO } from "@/lib/agent-engine/edge/llm/orcamento";
 
-describe("o on conflict do orçamento não depende de inferência de índice", () => {
-  it("o statement do orçamento usa a forma sem alvo", () => {
+describe("the budget on conflict does not depend on index inference", () => {
+  it("the budget statement uses the targetless form", () => {
     expect(SQL_ORCAMENTO).toContain("on conflict do nothing");
     expect(
       SQL_ORCAMENTO,
@@ -14,17 +14,17 @@ describe("o on conflict do orçamento não depende de inferência de índice", (
     ).not.toMatch(/on conflict\s*\(/i);
   });
 
-  it("o insert do `budget_exceeded` usa a forma sem alvo", () => {
-    const fonte = readFileSync(
+  it("the `budget_exceeded` insert uses the targetless form", () => {
+    const source = readFileSync(
       join(process.cwd(), "lib", "agent-engine", "edge", "llm", "run-model-call.ts"),
       "utf8",
     );
     expect(
-      (fonte.match(/on conflict do nothing/g) ?? []).length,
+      (source.match(/on conflict do nothing/g) ?? []).length,
       "esperava UM insert com a forma sem alvo — a sonda perdeu o alvo",
     ).toBe(1);
     expect(
-      fonte,
+      source,
       "a forma com alvo exige que o índice da 0540 exista (42P10 → a recusa vira erro de banco)",
     ).not.toMatch(/on conflict\s*\(/i);
   });

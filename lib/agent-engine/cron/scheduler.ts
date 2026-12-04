@@ -1,8 +1,5 @@
 import { currentExecutionBoundary, guardServiceEffect } from "@/lib/atendimento/fronteira-server";
-/**
- * Camada de banco + loop do cron persistente (F3-01; achado OpenClaw 1.2). Irmão
- * da fila (queue/queue.ts):
- */
+
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import type pg from 'pg';
@@ -22,7 +19,7 @@ export interface CronJobRow {
   organization_id: string;
   contact_id: string;
   kind: 'at' | 'every' | 'cron';
-  interval_ms: string | null; // bigint chega como string do pg
+  interval_ms: string | null;
   cron_expr: string | null;
   tz: string;
   job_kind: JobKind;
@@ -56,20 +53,17 @@ function specFromRow(row: CronJobRow): CronSpec {
 export interface ScheduleCronInput {
   leadId: string;
   spec: CronSpec;
-  /** kind do job a enfileirar no disparo (default followup_turn). */
+
   jobKind?: JobKind;
   payload?: Record<string, unknown>;
   maxAttempts?: number;
-  /** janela do stagger determinístico (knob CRON_STAGGER_WINDOW_MS). */
+
   staggerWindowMs: number;
-  /** clock injetável (testes de stagger/backoff). */
+
   now?: () => number;
 }
 
-/**
- * Cria um cron. next_run_at do 1º disparo já sai com o offset de stagger aplicado
- * (base do kind + hash(lead)) — jobs no mesmo minuto nascem espalhados.
- */
+
 export async function scheduleCronJob(
   db: pg.Pool,
   tenantId: string,
@@ -103,10 +97,7 @@ export async function scheduleCronJob(
   return row;
 }
 
-/**
- * Cancela (enabled=false) TODOS os cron_jobs pendentes do lead — escopo tenant+lead
- * (regra dura nº 1). Idempotente e reusável:
- */
+
 export async function cancelPendingCronsForLead(
   db: Queryable,
   tenantId: string,
@@ -121,13 +112,13 @@ export async function cancelPendingCronsForLead(
 }
 
 export interface CronTickConfig {
-  /** máximo de crons disparados por tick. */
+
   batchSize: number;
-  /** janela do stagger no reagendamento recorrente (CRON_STAGGER_WINDOW_MS). */
+
   staggerWindowMs: number;
-  /** base do backoff exponencial do retry transiente (CRON_RETRY_BASE_MS). */
+
   retryBaseMs: number;
-  /** clock injetável (testes). */
+
   now?: () => number;
 }
 
@@ -135,13 +126,13 @@ export interface CronTickResult {
   fired: number;
   retried: number;
   disabled: number;
-  /** Vencidos de organização não operante: avançados sem enfileirar. */
+
   skipped: number;
 }
 
 type FailureOutcome = { outcome: 'retried' | 'disabled'; classification: string; attempts: number };
 
-/** Aplica o desfecho de uma falha de disparo DENTRO da transação (row ainda locada): */
+
 async function applyFailure(
   client: pg.PoolClient,
   cron: CronJobRow,
@@ -172,10 +163,7 @@ async function applyFailure(
   return { outcome: 'retried', classification, attempts };
 }
 
-/**
- * Dispara no máximo UM cron vencido. Devolve 'empty' quando não há vencido claimável.
- * O lock é segurado do claim ao commit; a falha do enqueue é isolada por savepoint.
- */
+
 async function fireOneDue(
   pool: pg.Pool,
   cfg: CronTickConfig,
@@ -183,9 +171,9 @@ async function fireOneDue(
 ): Promise<'fired' | 'retried' | 'disabled' | 'skipped' | 'empty'> {
   const nowMs = (cfg.now ?? Date.now)();
   const client = await pool.connect();
-  // #2506: consulta que estoura o query_timeout rejeita sem destruir o socket
-  // (pg 8.23) — liberar com release() sem erro devolve um cliente com o BEGIN …
-  let erroNaTransacao: Error | undefined;
+
+
+  let errorInTransaction: Error | undefined;
   try {
     await client.query('begin');
     const { rows } = await client.query<CronJobRow & { operante: boolean }>(
@@ -202,11 +190,11 @@ async function fireOneDue(
       return 'empty';
     }
     const spec = specFromRow(cron);
-    // Organização parada (suspensa, redigida, arquivada) não recebe follow-up:
-    // o disparo avança sem enfileirar e o one-shot se encerra.
+
+
     if (!cron.operante) {
-      const proximo = computeNextRunAt(spec, cron.next_run_at.getTime(), nowMs, cfg.staggerWindowMs, cron.contact_id);
-      if (proximo === null) {
+      const nextLocal = computeNextRunAt(spec, cron.next_run_at.getTime(), nowMs, cfg.staggerWindowMs, cron.contact_id);
+      if (nextLocal === null) {
         await client.query(
           `update cron_jobs set enabled = false, last_error = 'org_nao_operante', updated_at = now() where id = $1`,
           [cron.id],
@@ -214,7 +202,7 @@ async function fireOneDue(
       } else {
         await client.query(
           `update cron_jobs set next_run_at = $2, last_error = 'org_nao_operante', updated_at = now() where id = $1`,
-          [cron.id, proximo],
+          [cron.id, nextLocal],
         );
       }
       await client.query('commit');
@@ -230,7 +218,7 @@ async function fireOneDue(
       });
       const next = computeNextRunAt(spec, cron.next_run_at.getTime(), nowMs, cfg.staggerWindowMs, cron.contact_id);
       if (next === null) {
-        // one-shot ('at') concluído: desabilita.
+
         await client.query(
           `update cron_jobs set enabled = false, attempts = 0, last_error = null, updated_at = now() where id = $1`,
           [cron.id],
@@ -244,7 +232,7 @@ async function fireOneDue(
       await client.query('commit');
       return 'fired';
     } catch (fireErr) {
-      await client.query('rollback to savepoint fire'); // desfaz enqueue parcial, mantém o lock
+      await client.query('rollback to savepoint fire');
       const failure = await applyFailure(client, cron, cfg, nowMs, fireErr);
       await client.query('commit');
       if (failure.outcome === 'disabled') {
@@ -262,7 +250,7 @@ async function fireOneDue(
       return failure.outcome;
     }
   } catch (err) {
-    erroNaTransacao = err instanceof Error ? err : new Error(String(err));
+    errorInTransaction = err instanceof Error ? err : new Error(String(err));
     try {
       await client.query('rollback');
     } catch (rollbackErr) {
@@ -270,9 +258,10 @@ async function fireOneDue(
     }
     throw err;
   } finally {
-    client.release(erroNaTransacao);
+    client.release(errorInTransaction);
   }
 }
+
 
 /**
  * Um tick: dispara até `batchSize` crons vencidos, um por transação (isolamento —
@@ -289,14 +278,11 @@ export async function tickCron(pool: pg.Pool, cfg: CronTickConfig, log: Logger):
 }
 
 export interface CronLoopConfig extends CronTickConfig {
-  /** ritmo do ticker (CRON_TICK_INTERVAL_MS). */
+
   intervalMs: number;
 }
 
-/**
- * Loop de produção do cron (main.ts). Roda contra o harness — só enfileira, não fala
- * com CRM/WAHA.
- */
+
 export async function runCronLoop(
   pool: pg.Pool,
   cfg: CronLoopConfig,

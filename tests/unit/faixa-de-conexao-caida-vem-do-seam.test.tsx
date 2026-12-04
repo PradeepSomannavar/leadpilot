@@ -2,18 +2,18 @@ import type { ReactElement, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const adminClient = { marcador: "admin-client-do-teste" };
-const clienteDaSessao = { marcador: "cliente-da-sessao-do-teste" };
-const conexoesDoSeam = [
+const customerOfSession = { marcador: "cliente-da-sessao-do-teste" };
+const connectionsSeam = [
   { id: "sess-1", apelido: "Sales", status: "FAILED" },
   { id: "sess-2", apelido: "Suporte", status: "SCAN_QR_CODE" },
 ];
-const listarConexoesCaidas = vi.fn(async () => conexoesDoSeam);
+const listConnectionsFalls = vi.fn(async () => connectionsSeam);
 
 vi.mock("@/lib/channels/health", () => ({
-  listarConexoesCaidas: (...args: unknown[]) => listarConexoesCaidas(...(args as [])),
+  listarConexoesCaidas: (...args: unknown[]) => listConnectionsFalls(...(args as [])),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => adminClient }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => clienteDaSessao }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => customerOfSession }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: async () => ({
     id: "user-1",
@@ -29,8 +29,8 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 vi.mock("@/lib/auth/vinculo-revogado", () => ({ acessoFoiRevogado: async () => false }));
 vi.mock("next/navigation", () => ({
-  redirect: (destino: string) => {
-    throw new Error(`redirect inesperado para ${destino}`);
+  redirect: (destination: string) => {
+    throw new Error(`redirect inesperado para ${destination}`);
   },
 }));
 vi.mock("next/headers", () => ({
@@ -54,44 +54,44 @@ Object.assign(adminClient, {
   }),
 });
 
-function achar(no: ReactNode, alvo: unknown): ReactElement | null {
-  if (!no || typeof no !== "object") return null;
-  if (Array.isArray(no)) {
-    for (const filho of no) {
-      const achado = achar(filho as ReactNode, alvo);
-      if (achado) return achado;
+function find(inValue: ReactNode, target: unknown): ReactElement | null {
+  if (!inValue || typeof inValue !== "object") return null;
+  if (Array.isArray(inValue)) {
+    for (const child of inValue) {
+      const findLocal = find(child as ReactNode, target);
+      if (findLocal) return findLocal;
     }
     return null;
   }
-  const elemento = no as ReactElement<{ children?: ReactNode }>;
-  if (elemento.type === alvo) return elemento;
-  return achar(elemento.props?.children, alvo);
+  const element = inValue as ReactElement<{ children?: ReactNode }>;
+  if (element.type === target) return element;
+  return find(element.props?.children, target);
 }
 
 beforeEach(() => {
-  listarConexoesCaidas.mockClear();
+  listConnectionsFalls.mockClear();
 });
 
-describe("a faixa de conexão caída", () => {
-  it("recebe EXATAMENTE o que o seam devolveu — não uma lista montada na tela", async () => {
-    const { ConexaoCaidaBanner } = await import("@/components/app/ConexaoCaidaBanner");
+describe("the dropped connection strip", () => {
+  it("receives EXACTLY what seam returned — not a list assembled on the screen", async () => {
+    const { ConexaoCaidaBanner: ConnectionCaidaBanner } = await import("@/components/app/ConexaoCaidaBanner");
     const { default: AppLayout } = await import("@/app/app/layout");
 
-    const arvore = (await AppLayout({ children: null })) as ReactElement;
+    const tree = (await AppLayout({ children: null })) as ReactElement;
 
-    const faixa = achar(arvore, ConexaoCaidaBanner) as ReactElement<{
+    const range = find(tree, ConnectionCaidaBanner) as ReactElement<{
       caidas: unknown;
     }> | null;
-    expect(faixa, "o layout não renderizou a faixa de conexão caída").not.toBeNull();
-    expect(faixa!.props.caidas).toBe(conexoesDoSeam);
+    expect(range, "o layout não renderizou a faixa de conexão caída").not.toBeNull();
+    expect(range!.props.caidas).toBe(connectionsSeam);
   });
 
-  it("pergunta ao seam com o cliente da SESSÃO e a organização ativa", async () => {
+  it("asks seam with the SESSION client and the active organization", async () => {
     const { default: AppLayout } = await import("@/app/app/layout");
     await AppLayout({ children: null });
 
-    expect(listarConexoesCaidas).toHaveBeenCalledTimes(1);
-    expect(listarConexoesCaidas).toHaveBeenCalledWith(clienteDaSessao, "org-1");
-    expect(listarConexoesCaidas).not.toHaveBeenCalledWith(adminClient, "org-1");
+    expect(listConnectionsFalls).toHaveBeenCalledTimes(1);
+    expect(listConnectionsFalls).toHaveBeenCalledWith(customerOfSession, "org-1");
+    expect(listConnectionsFalls).not.toHaveBeenCalledWith(adminClient, "org-1");
   });
 });

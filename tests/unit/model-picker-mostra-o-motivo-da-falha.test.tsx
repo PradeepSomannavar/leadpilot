@@ -10,7 +10,7 @@ vi.mock("@/lib/api/client", () => ({
   apiClient: { get: vi.fn() },
 }));
 
-function renderizar(provider: Provider) {
+function renderLocal(provider: Provider) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
@@ -19,43 +19,43 @@ function renderizar(provider: Provider) {
   );
 }
 
-describe("seletor de modelo mostra por que a lista não veio", () => {
-  it("502 da assinatura: mostra que a conta segue conectada e o motivo, e mantém o campo livre", async () => {
+describe("model selector shows why the list didn't come", () => {
+  it("502 signature: shows that the account is still connected and why, and keeps the field free", async () => {
     vi.mocked(apiClient.get).mockRejectedValue(
       new ApiError(502, "internal_error", { motivo: "http_403" }, "req-1", "frase do servidor"),
     );
-    renderizar("openai-assinatura");
+    renderLocal("openai-assinatura");
 
-    const aviso = await screen.findByRole("alert");
-    expect(aviso.textContent).toContain("The account is still connected; try again or reconnect it in AI › Credentials.");
-    expect(aviso.textContent).toContain("(http_403)");
+    const notice = await screen.findByRole("alert");
+    expect(notice.textContent).toContain("The account is still connected; try again or reconnect it in AI › Credentials.");
+    expect(notice.textContent).toContain("(http_403)");
     expect(screen.getByRole("textbox", { name: "Model" })).toBeTruthy();
   });
 
-  it("409 da assinatura: pede para conectar em IA › Credenciais", async () => {
+  it("Subscription 409: asks to connect to AI › Credentials", async () => {
     vi.mocked(apiClient.get).mockRejectedValue(
       new ApiError(409, "credential_invalid", undefined, "req-2", "frase do servidor"),
     );
-    renderizar("openai-assinatura");
+    renderLocal("openai-assinatura");
 
-    const aviso = await screen.findByRole("alert");
-    expect(aviso.textContent).toContain("Connect the ChatGPT subscription in AI › Credentials to list the models.");
+    const notice = await screen.findByRole("alert");
+    expect(notice.textContent).toContain("Connect the ChatGPT subscription in AI › Credentials to list the models.");
   });
 
-  it("falha de outro provedor: avisa sem falar de assinatura", async () => {
+  it("failure of another provider: warns without mentioning subscription", async () => {
     vi.mocked(apiClient.get).mockRejectedValue(
       new ApiError(500, "internal_error", undefined, "req-3", "Error listing models."),
     );
-    renderizar("openrouter");
+    renderLocal("openrouter");
 
-    const aviso = await screen.findByRole("alert");
-    expect(aviso.textContent).toContain("Couldn't load the model list.");
-    expect(aviso.textContent).not.toContain("assinatura");
+    const notice = await screen.findByRole("alert");
+    expect(notice.textContent).toContain("Couldn't load the model list.");
+    expect(notice.textContent).not.toContain("assinatura");
   });
 
-  it("lista vazia sem erro não mostra aviso", async () => {
+  it("empty list without error shows no warning", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: { models: [] } });
-    renderizar("openrouter");
+    renderLocal("openrouter");
 
     await screen.findByRole("textbox", { name: "Model" });
     expect(screen.queryByRole("alert")).toBeNull();

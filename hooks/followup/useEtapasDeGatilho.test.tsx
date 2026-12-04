@@ -18,13 +18,12 @@ function wrapperFor(qc: QueryClient) {
   };
 }
 
-describe("useEtapasDeGatilho", () => {
-  it("não quebra quando a resposta de um funil vem sem o envelope esperado", async () => {
+describe("trigger stages hook", () => {
+  it("does not break when a pipeline response lacks the expected envelope", async () => {
     vi.mocked(apiClient.get).mockImplementation(async (path: string) => {
       if (path === "/api/v1/pipelines") {
         return { data: [{ id: "p1", name: "Funil 1" }] } as never;
       }
-      // Simula sessão expirada / proxy devolvendo algo fora do contrato.
       return {} as never;
     });
 
@@ -35,7 +34,7 @@ describe("useEtapasDeGatilho", () => {
     expect(result.current.etapas).toEqual([]);
   });
 
-  it("consulta que falha devolve falhou=true, e não 'carregando' nem 'nenhuma etapa'", async () => {
+  it("a failed query returns falhou=true, not 'loading' or 'no stages'", async () => {
     vi.mocked(apiClient.get).mockImplementation(async (path: string) => {
       if (path === "/api/v1/pipelines") throw new Error("500");
       return {} as never;
@@ -49,7 +48,7 @@ describe("useEtapasDeGatilho", () => {
     expect(result.current.etapas).toEqual([]);
   });
 
-  it("um funil que falha entre vários também levanta falhou", async () => {
+  it("one failing pipeline among several also sets falhou", async () => {
     vi.mocked(apiClient.get).mockImplementation(async (path: string) => {
       if (path === "/api/v1/pipelines") {
         return { data: [{ id: "p1", name: "Funil 1" }] } as never;
@@ -64,7 +63,7 @@ describe("useEtapasDeGatilho", () => {
     expect(result.current.carregando).toBe(false);
   });
 
-  it("lê do MESMO slot de cache que useAgentMapping — sem isso, uma tela contamina a outra", async () => {
+  it("reads the SAME cache slot as useAgentMapping — otherwise one screen contaminates another", async () => {
     const pipelineId = "p1";
     vi.mocked(apiClient.get).mockImplementation(async (path: string) => {
       if (path === "/api/v1/pipelines") {
@@ -74,8 +73,6 @@ describe("useEtapasDeGatilho", () => {
     });
 
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    // Pré-popula o cache exatamente como `useAgentMapping` deixaria após uma
-    // visita à tela de Etapas (formato já desembrulhado, SEM o envelope `data`).
     qc.setQueryData(chaveDoFunil(pipelineId), {
       etapas: [{ id: "e1", name: "New contact", is_won: false, is_lost: false }],
       mapeamento: { new: "e1", contacted: null, qualifying: null, qualified: null, negotiating: null, won: null, lost: null },

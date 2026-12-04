@@ -1,4 +1,3 @@
-/** Next/Supabase/browser reais; Resend em receiver HTTP sintético persistente dojob. */
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -32,7 +31,7 @@ type Received = {
   corpo?: Record<string, unknown>;
 };
 
-function bancoLocal() {
+function databaseLocal() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
   if (!url || !service || !["127.0.0.1", "localhost"].includes(new URL(url).hostname)) {
@@ -43,31 +42,27 @@ function bancoLocal() {
   });
 }
 
-async function entrar(page: Page, creds: Creds) {
+async function signIn(page: Page, creds: Creds) {
   await page.goto("/login");
   await page.locator("#email").fill(creds.users.admin.email);
   await page.locator("#password").fill(creds.password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/login\/mfa/);
-  // Outra spec pode ter usado o código desta janela. Espera a próxima janela
-  // real, sem rotacionar o fator do admin compartilhado nem mudar relógio/TZ.
   await page.waitForTimeout(msUntilNextTotpWindow() + 200);
   await page.locator('input[aria-label="Dígito 1"]').click();
   await page.keyboard.type(generateTotp(creds.admin_totp.secret), { delay: 40 });
   await page.waitForURL(/\/app\//);
 }
 
-async function trocar(page: Page, orgId: string, name: string) {
-  // O reload da Marca longa conserva o scroll. Conclui a volta real ao topo
-  // antes de abrir o portal, sem forçar clique em item fora da janela.
+async function switchValue(page: Page, orgId: string, name: string) {
   await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: "instant" }));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-  const seletor = page.getByTestId("tenant-switcher");
-  await expect(seletor).toBeInViewport();
-  await seletor.click();
-  const destino = page.getByTestId(`tenant-switcher-item-${orgId}`);
-  await expect(destino).toBeInViewport();
-  await destino.click({ timeout: 5_000 });
+  const selector = page.getByTestId("tenant-switcher");
+  await expect(selector).toBeInViewport();
+  await selector.click();
+  const destination = page.getByTestId(`tenant-switcher-item-${orgId}`);
+  await expect(destination).toBeInViewport();
+  await destination.click({ timeout: 5_000 });
   await page.waitForURL(/\/app\/inbox(?:\?|$)/);
   await expect(page.getByTestId("tenant-switcher")).toHaveAttribute(
     "aria-label",
@@ -76,19 +71,19 @@ async function trocar(page: Page, orgId: string, name: string) {
   await expect(page.getByTestId("organization-transition")).toHaveCount(0);
 }
 
-async function abrirMarcaPeloMenu(page: Page) {
+async function openBrandByMenu(page: Page) {
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.locator('a[href="/app/settings/marca"]').click();
   await expect(page.locator("#org_resend_api_key")).toBeVisible();
 }
 
-async function conectar(page: Page, key: string, from: string) {
+async function connect(page: Page, key: string, from: string) {
   await page.locator("#org_resend_api_key").fill(key);
   await page.locator("#org_resend_from_email").fill(from);
   await page.getByRole("button", { name: "Connect Resend account", exact: true }).click();
 }
 
-async function recibos(): Promise<Received[]> {
+async function receipts(): Promise<Received[]> {
   const r = await fetch(`${RECEIVER}/__duble/recebidos`, { signal: AbortSignal.timeout(5_000) });
   if (!r.ok) throw new Error("O receiver persistente não devolveu os recibos.");
   const body = (await r.json()) as { requisicoes: Received[] };
@@ -99,7 +94,7 @@ test.afterEach(async () => {
   await encerrarFilhosDaProvaDeEmail();
 });
 
-test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas e desconecta", async ({
+test("admin connects and reloads without secret, checks DNS, sends via two accounts and disconnects", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -111,7 +106,7 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
     "seed de admin/MFA ausente",
   ).toBe(true);
   expect(process.env.RESEND_BASE_URL).toBe(RECEIVER);
-  const db = bancoLocal();
+  const db = databaseLocal();
   const original = await db
     .from("organizations")
     .select("display_name")
@@ -119,7 +114,7 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
     .single();
   if (original.error || !original.data?.display_name)
     throw new Error("Não foi possível confirmar o nome atual da organização original.");
-  const nomeOriginal = original.data.display_name;
+  const nameOriginal = original.data.display_name;
   const suffix = randomUUID();
   const names = [
     `Empresa a sintética ${suffix.slice(0, 8)}`,
@@ -154,7 +149,7 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
     if (r.error || r.count === null) throw new Error("A contagem real da conta falhou.");
     return r.count;
   };
-  const noSecret = async () => {
+  const inSecret = async () => {
     await Promise.all(responses);
     expect(bodies.length > 0, "nenhuma resposta de tela foi observada").toBe(true);
     const all = [...bodies, await page.content()];
@@ -222,20 +217,18 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
         });
       if (member.error) throw new Error("Não foi possível associar o admin à organização própria.");
     }
-    await entrar(page, creds);
-    await trocar(page, ids[0]!, names[0]!);
-    // Descoberta da porta real, pelo menu: não digitar a URL da funcionalidade.
-    await abrirMarcaPeloMenu(page);
+    await signIn(page, creds);
+    await switchValue(page, ids[0]!, names[0]!);
+    await openBrandByMenu(page);
     await expect(page.getByText("No Resend account connected.", { exact: true })).toBeVisible();
     expect(await count(ids[0]!)).toBe(0);
 
-    // Recusas não gravam. Nenhuma delas depende da conta criada por outra spec.
-    const beforeInvalid = (await recibos()).filter((r) => r.caminho.startsWith("/domains")).length;
-    await conectar(page, fixture.a.key, `bad<sender@${fixture.a.domain}`);
+    const beforeInvalid = (await receipts()).filter((r) => r.caminho.startsWith("/domains")).length;
+    await connect(page, fixture.a.key, `bad<sender@${fixture.a.domain}`);
     await expect(
       page.getByText("Use an email address like contact@yourcompany.com", { exact: true }),
     ).toBeVisible();
-    expect((await recibos()).filter((r) => r.caminho.startsWith("/domains")).length).toBe(
+    expect((await receipts()).filter((r) => r.caminho.startsWith("/domains")).length).toBe(
       beforeInvalid,
     );
     expect(await count(ids[0]!)).toBe(0);
@@ -258,14 +251,14 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
       ],
     ] as const;
     for (const [key, expected] of errors) {
-      await conectar(page, key, fixture.a.from);
+      await connect(page, key, fixture.a.from);
       await expect(page.getByText(expected, { exact: true })).toBeVisible();
       expect(await count(ids[0]!)).toBe(0);
     }
     await page.locator("#org_resend_api_key").fill("");
     await capture("01-recusas-nao-gravam.png");
 
-    await conectar(page, fixture.a.key, fixture.a.from);
+    await connect(page, fixture.a.key, fixture.a.from);
     await expect(
       page.getByText("Resend account connected. Automation emails go out through it now.", {
         exact: true,
@@ -287,7 +280,7 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
       tag: byteaToBuffer(account.data.api_key_tag),
     });
     expect(decrypted === fixture.a.key, "a cifra real não recupera a chave da conta").toBe(true);
-    await noSecret();
+    await inSecret();
     await capture("02-conectada-reload-sem-chave.png");
 
     await page.getByRole("button", { name: "Check", exact: true }).click();
@@ -297,17 +290,17 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
     ).toBeVisible();
     await expect(page.getByText("Missing", { exact: true }).first()).toBeVisible();
     await capture("03-verificado-e-dns-ausente-distintos.png");
-    const subjectA = `prova-email-${randomUUID()}`;
-    expect(await run(ids[0]!, subjectA)).toMatchObject({
+    const subjectLocal = `prova-email-${randomUUID()}`;
+    expect(await run(ids[0]!, subjectLocal)).toMatchObject({
       ok: true,
       status: "success",
       via: "resend",
     });
-    const postA = (await recibos()).filter(
-      (r) => r.metodo === "POST" && r.caminho === "/emails" && r.corpo?.subject === subjectA,
+    const post = (await receipts()).filter(
+      (r) => r.metodo === "POST" && r.caminho === "/emails" && r.corpo?.subject === subjectLocal,
     );
-    expect(postA).toHaveLength(1);
-    expect(postA[0]).toMatchObject({
+    expect(post).toHaveLength(1);
+    expect(post[0]).toMatchObject({
       authorization_sha256: sha(`Bearer ${fixture.a.key}`),
       corpo: {
         from: `Empresa a sintética <${fixture.a.from}>`,
@@ -315,17 +308,15 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
       },
     });
     expect(
-      Array.isArray(postA[0]!.corpo!.to) ? postA[0]!.corpo!.to : [postA[0]!.corpo!.to],
+      Array.isArray(post[0]!.corpo!.to) ? post[0]!.corpo!.to : [post[0]!.corpo!.to],
     ).toEqual([`prova-${suffix}@destino.email-e2e.invalid`]);
 
-    // Conta configurada ilegível não vira ausência/fallback: app e ação real recusam.
     const bad = await db
       .from("organization_resend_accounts")
       .update({ api_key_ciphertext: "\\x00" })
       .eq("organization_id", ids[0]!);
     if (bad.error) throw new Error("Não foi possível preparar a cifra inválida própria.");
     await page.reload();
-    // A projeção segura da tela não decifra: a conta continua configurada.
     await expect(page.locator("#org_resend_from_email")).toHaveValue(fixture.a.from);
     expect(await count(ids[0]!)).toBe(1);
     const subjectBad = `prova-email-${randomUUID()}`;
@@ -335,7 +326,7 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
       error: "conta_de_email_indisponivel",
     });
     expect(
-      (await recibos()).filter(
+      (await receipts()).filter(
         (r) => r.metodo === "POST" && r.caminho === "/emails" && r.corpo?.subject === subjectBad,
       ),
     ).toHaveLength(0);
@@ -345,11 +336,11 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
       .eq("organization_id", ids[0]!);
     if (restore.error) throw new Error("Não foi possível restaurar a conta própria.");
 
-    await trocar(page, ids[1]!, names[1]!);
-    await abrirMarcaPeloMenu(page);
+    await switchValue(page, ids[1]!, names[1]!);
+    await openBrandByMenu(page);
     await expect(page.getByText("No Resend account connected.", { exact: true })).toBeVisible();
     await expect(page.locator("#org_resend_from_email")).toHaveValue("");
-    await conectar(page, fixture.b.key, fixture.b.from);
+    await connect(page, fixture.b.key, fixture.b.from);
     await expect(
       page.getByText("Resend account connected. Automation emails go out through it now.", {
         exact: true,
@@ -359,14 +350,14 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
     await expect(page.locator("#org_resend_from_email")).toHaveValue(fixture.b.from);
     expect(await count(ids[0]!)).toBe(1);
     expect(await count(ids[1]!)).toBe(1);
-    await noSecret();
+    await inSecret();
     const subjectB = `prova-email-${randomUUID()}`;
     expect(await run(ids[1]!, subjectB)).toMatchObject({
       ok: true,
       status: "success",
       via: "resend",
     });
-    const postB = (await recibos()).filter(
+    const postB = (await receipts()).filter(
       (r) => r.metodo === "POST" && r.caminho === "/emails" && r.corpo?.subject === subjectB,
     );
     expect(postB).toHaveLength(1);
@@ -380,19 +371,19 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
     expect(
       Array.isArray(postB[0]!.corpo!.to) ? postB[0]!.corpo!.to : [postB[0]!.corpo!.to],
     ).toEqual([`prova-${suffix}@destino.email-e2e.invalid`]);
-    expect(postA[0]!.authorization_sha256 === postB[0]!.authorization_sha256).toBe(false);
+    expect(post[0]!.authorization_sha256 === postB[0]!.authorization_sha256).toBe(false);
     await capture("05-outra-empresa-outro-remetente.png");
-    await trocar(page, ids[0]!, names[0]!);
-    await abrirMarcaPeloMenu(page);
+    await switchValue(page, ids[0]!, names[0]!);
+    await openBrandByMenu(page);
     await expect(page.locator("#org_resend_from_email")).toHaveValue(fixture.a.from);
     await page.getByRole("button", { name: "Disconnect", exact: true }).click();
     await expect(page.getByText("No Resend account connected.", { exact: true })).toBeVisible();
     await page.reload();
     expect(await count(ids[0]!)).toBe(0);
     expect(await count(ids[1]!)).toBe(1);
-    await noSecret();
+    await inSecret();
     await capture("06-desconectada-vizinha-preservada.png");
-    await trocar(page, creds.org_id, nomeOriginal);
+    await switchValue(page, creds.org_id, nameOriginal);
     evidence = {
       candidate_sha: process.env.CANDIDATO_SHA ?? null,
       checkout_sha: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
@@ -404,7 +395,7 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
       same_admin_two_tenants: true,
       pngs: stages,
       children,
-      http: [...postA, ...postB],
+      http: [...post, ...postB],
       invalid_cipher: {
         configured_rows: 1,
         action_status: "failed",
@@ -414,7 +405,6 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
       response_bodies_checked: bodies.length,
     };
   } finally {
-    // O callback do filho já fechou o PID antes de run() devolver, inclusive no timeout.
     await encerrarFilhosDaProvaDeEmail();
     await page.close();
     const cleanupFailed: string[] = [];
@@ -429,7 +419,6 @@ test("admin conecta e recarrega sem segredo, confere DNS, envia por duas contas 
     }
     if (cleanupFailed.length) throw new Error("Cleanup da organização própria falhou.");
   }
-  // O recibo só declara PASS depois do encerramento dos filhos e cleanup de ambos tenants.
   for (const shot of shots) writeFileSync(path.join(EVIDENCE, shot.name), shot.bytes);
   writeFileSync(
     path.join(EVIDENCE, "recibo.json"),

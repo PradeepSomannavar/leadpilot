@@ -20,7 +20,6 @@ const TooltipContent = React.forwardRef<
       ref={ref}
       sideOffset={sideOffset}
       className={cn(
-        // A LARGURA MÁXIMA MORA AQUI, na classe base — não em quem usa o tooltip.
         "ds-painel z-50 max-w-xs origin-(--radix-tooltip-content-transform-origin) overflow-hidden rounded-md bg-primary px-3 py-1.5 text-xs break-words text-primary-foreground",
         className,
       )}

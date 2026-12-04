@@ -20,82 +20,74 @@ import {
 } from "./helpers/jev";
 import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
 
-const BASE_DO_JEV = process.env.JEV_API_BASE_URL ?? "";
-/** A chave que o dublê aceita. Não é segredo: só vale para ele. */
-const CHAVE_DO_DUBLE = "apikey_e2e_duble_do_jev_0123456789abcdef";
-const ARQUIVO_DE_CHAMADAS = path.join(os.tmpdir(), `duble-jev-e2e-${process.pid}.json`);
-const sufixo = String(Date.now()).slice(-6);
-/** A frase que identifica a NOSSA mensagem no que o dublê recebeu. */
-const FRASE_DO_CLIENTE = `Adorei o atendimento ${sufixo}`;
-/** A da mensagem que chega com o Jev desligado — do MESMO cliente, na mesma conversa. */
-const FRASE_DE_ANTES = `Vocês abrem no sábado ${sufixo}`;
+const BASE_OF_JEV = process.env.JEV_API_BASE_URL ?? "";
+const KEY_OF_DOUBLE = "apikey_e2e_duble_do_jev_0123456789abcdef";
+const FILE_OF_CALLS = path.join(os.tmpdir(), `duble-jev-e2e-${process.pid}.json`);
+const suffix = String(Date.now()).slice(-6);
+const PHRASE_OF_CUSTOMER = `Adorei o atendimento ${suffix}`;
+const PHRASE_OF_BEFORE = `Vocês abrem no sábado ${suffix}`;
 
-interface Chamada {
+interface Call {
   metodo: string;
   caminho: string;
   autorizado: boolean;
   corpo: { model?: string; state?: unknown; questions?: Record<string, { type?: string }> } | null;
 }
 
-let duble: ChildProcess | null = null;
+let double: ChildProcess | null = null;
 let creds: CredsE2E;
 let orgId = "";
 
-function chamadasAoJev(): Chamada[] {
-  if (!fs.existsSync(ARQUIVO_DE_CHAMADAS)) return [];
-  return (JSON.parse(fs.readFileSync(ARQUIVO_DE_CHAMADAS, "utf8")) as Chamada[]).filter(
+function callsToJev(): Call[] {
+  if (!fs.existsSync(FILE_OF_CALLS)) return [];
+  return (JSON.parse(fs.readFileSync(FILE_OF_CALLS, "utf8")) as Call[]).filter(
     (c) => c.metodo === "POST" && c.caminho === "/v1/systemone",
   );
 }
 
-/** A pergunta do clima sobre a NOSSA mensagem — a fila pode ter trazido outras da organização. */
-function chamadaDaNossaMensagem(): Chamada | undefined {
-  return chamadasAoJev().find((c) => String(c.corpo?.state ?? "").includes(FRASE_DO_CLIENTE));
+function callOfOurMessage(): Call | undefined {
+  return callsToJev().find((c) => String(c.corpo?.state ?? "").includes(PHRASE_OF_CUSTOMER));
 }
 
-/** Nenhuma opção do seletor aberto é o Jev — e o seletor tem opções (controle positivo). */
-async function seletorSemOJev(page: Page): Promise<void> {
-  const opcoes = page.getByRole("option");
-  await expect(opcoes.first()).toBeVisible();
+async function selectorWithoutJev(page: Page): Promise<void> {
+  const options = page.getByRole("option");
+  await expect(options.first()).toBeVisible();
   await expect(page.getByRole("option", { name: /Anthropic/ })).toBeVisible();
   await expect(page.getByRole("option", { name: /Jev|TypeSafe/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
 }
 
-test.describe("Jev — decisões rápidas, pela tela", () => {
-  // Uma jornada só, numa sessão só: o login com MFA custa uma janela de TOTP.
+test.describe("Jev — quick decisions, on screen", () => {
   test.describe.configure({ timeout: 240_000 });
 
   test.beforeAll(async () => {
-    let alvo: URL;
+    let target: URL;
     try {
-      alvo = new URL(BASE_DO_JEV);
+      target = new URL(BASE_OF_JEV);
     } catch {
       throw new Error(
         "JEV_API_BASE_URL ausente no ambiente do teste. Rode `pnpm e2e:env` — sem ela o servidor " +
           "sob teste falaria com a TypeSafe AI de verdade, e esta spec mediria o vazio.",
       );
     }
-    expect(alvo.hostname, "o Jev da suíte tem de apontar para o dublê local").toBe("127.0.0.1");
+    expect(target.hostname, "o Jev da suíte tem de apontar para o dublê local").toBe("127.0.0.1");
 
-    fs.rmSync(ARQUIVO_DE_CHAMADAS, { force: true });
-    duble = spawn(process.execPath, ["scripts/duble-jev-e2e.mjs"], {
+    fs.rmSync(FILE_OF_CALLS, { force: true });
+    double = spawn(process.execPath, ["scripts/duble-jev-e2e.mjs"], {
       env: {
         ...process.env,
-        DUBLE_JEV_PORTA: alvo.port,
-        DUBLE_JEV_HOST: alvo.hostname,
-        DUBLE_JEV_CHAVE: CHAVE_DO_DUBLE,
-        DUBLE_JEV_ARQUIVO: ARQUIVO_DE_CHAMADAS,
+        DUBLE_JEV_PORTA: target.port,
+        DUBLE_JEV_HOST: target.hostname,
+        DUBLE_JEV_CHAVE: KEY_OF_DOUBLE,
+        DUBLE_JEV_ARQUIVO: FILE_OF_CALLS,
       },
       stdio: "inherit",
     });
-    // O dublê que responde tem de ser ESTE: um que sobrou de outra rodada na
-    // mesma porta gravaria noutro arquivo, e a spec leria o vazio.
     await expect
       .poll(
         async () => {
           try {
-            const r = await fetch(`${BASE_DO_JEV}/__duble/saude`);
+            const r = await fetch(`${BASE_OF_JEV}/__duble/saude`);
             return ((await r.json()) as { arquivo?: string }).arquivo ?? null;
           } catch {
             return null;
@@ -103,24 +95,23 @@ test.describe("Jev — decisões rápidas, pela tela", () => {
         },
         { timeout: 15_000, message: "o dublê do Jev não subiu (porta ocupada?)" },
       )
-      .toBe(ARQUIVO_DE_CHAMADAS);
+      .toBe(FILE_OF_CALLS);
 
     creds = lerCreds();
   });
 
   test.afterAll(async () => {
-    duble?.kill("SIGTERM");
-    fs.rmSync(ARQUIVO_DE_CHAMADAS, { force: true });
+    double?.kill("SIGTERM");
+    fs.rmSync(FILE_OF_CALLS, { force: true });
     if (orgId) await limparOJev(orgId);
   });
 
-  test("[P1] o admin acha o Jev, liga, e a primeira mensagem é medida por ele", async ({ page }) => {
+  test("[P1] the admin finds Jev, calls, and the first message is measured by him", async ({ page }) => {
     creds = await loginComoAdmin(page, creds);
     orgId = credsDoJev().orgId;
     await limparOJev(orgId);
 
-    await test.step("acha o Jev pela busca, e Provedores pelo menu", async () => {
-      // Ninguém procura "Provedores" quando ouviu falar do Jev.
+    await test.step("find Jev through the search, and Providers through the menu", async () => {
       await page.keyboard.press("ControlOrMeta+k");
       await page.getByRole("combobox").fill("jev");
       await page.getByRole("option", { name: /Provedores/ }).click();
@@ -132,116 +123,103 @@ test.describe("Jev — decisões rápidas, pela tela", () => {
       await page.waitForURL(/\/app\/ai\/providers/);
     });
 
-    await test.step("sem chave: cola a do Jev pelo próprio cartão, e o teste passa", async () => {
-      const cartao = await abrirOCartao(page);
-      await expect(cartao).toHaveAttribute("data-estado", "sem_chave");
-      await expect(cartao.getByRole("link", { name: "Get the key from TypeSafe" })).toHaveAttribute(
+    await test.step("without a key: paste Jev's key onto the card itself, and the test passes", async () => {
+      const card = await abrirOCartao(page);
+      await expect(card).toHaveAttribute("data-estado", "sem_chave");
+      await expect(card.getByRole("link", { name: "Get the key from TypeSafe" })).toHaveAttribute(
         "href",
         /console\.typesafe\.ai/,
       );
-      await cartao.getByRole("button", { name: "Paste the key" }).click();
-      // O diálogo abre JÁ no Jev: o formato da chave é o dele.
+      await card.getByRole("button", { name: "Paste the key" }).click();
       await expect(page.locator("#cred-key")).toHaveAttribute("placeholder", "apikey_…");
-      // Só a chave, como o leigo faz: o nome é opcional e vira o do provedor.
-      await page.locator("#cred-key").fill(CHAVE_DO_DUBLE);
-      const [criou] = await Promise.all([
+      await page.locator("#cred-key").fill(KEY_OF_DOUBLE);
+      const [created] = await Promise.all([
         page.waitForResponse(
           (r) => r.url().endsWith("/api/v1/ai/credentials") && r.request().method() === "POST",
         ),
         page.getByRole("button", { name: /salvar e validar/i }).click(),
       ]);
-      expect(criou.status(), "a chave não foi cadastrada").toBe(201);
+      expect(created.status(), "a chave não foi cadastrada").toBe(201);
       await expect(page.getByRole("dialog")).toBeHidden();
-      // Sem recarregar: o cartão se relê sozinho depois do teste da chave.
       await esperarNoCartao(page, ["pronto"]);
-      // E diz que a chave FUNCIONA, não só que foi guardada.
-      await expect(cartao.getByTestId("jev-chave-conferida")).toBeVisible();
-      // O teste da chave foi ao dublê, com a chave certa.
-      const doTeste = JSON.parse(fs.readFileSync(ARQUIVO_DE_CHAMADAS, "utf8")) as Chamada[];
-      expect(doTeste.some((c) => c.caminho === "/v1/models" && c.autorizado)).toBe(true);
+      await expect(card.getByTestId("jev-chave-conferida")).toBeVisible();
+      const ofTeste = JSON.parse(fs.readFileSync(FILE_OF_CALLS, "utf8")) as Call[];
+      expect(ofTeste.some((c) => c.caminho === "/v1/models" && c.autorizado)).toBe(true);
     });
 
-    await test.step("com a chave validada e o Jev desligado, uma mensagem chega e nada sai (D6)", async () => {
-      await mandarMensagemDoCliente(page, `Bom dia! ${FRASE_DE_ANTES}?`, sufixo, 1);
+    await test.step("with the key validated and Jev turned off, a message arrives and nothing comes out (D6)", async () => {
+      await mandarMensagemDoCliente(page, `Bom dia! ${PHRASE_OF_BEFORE}?`, suffix, 1);
       await escoarAFila(page);
-      // Controle positivo: a mensagem da etapa seguinte é do mesmo cliente, na
-      // mesma conversa, e o Jev a mede — o que muda entre as duas é o interruptor.
-      expect(chamadasAoJev(), "o Jev foi chamado antes de alguém ligá-lo").toEqual([]);
+      expect(callsToJev(), "o Jev foi chamado antes de alguém ligá-lo").toEqual([]);
     });
 
-    const antes = await test.step("liga, com o aceite de envio aos EUA", async () => {
+    const before = await test.step("turn it on, with acceptance of shipping to the USA", async () => {
       await ligarOJev(page);
       return mensagensMedidas(page);
     });
 
-    await test.step("a mensagem do cliente chega pelo WhatsApp e o Jev a mede", async () => {
+    await test.step("the customer's message arrives via WhatsApp and Jev measures it", async () => {
       await mandarMensagemDoCliente(
         page,
-        `Oi! Meu telefone é (11) 98765-4321 e o e-mail cliente.jev@exemplo.com.br. ${FRASE_DO_CLIENTE}!`,
-        sufixo,
+        `Oi! Meu telefone é (11) 98765-4321 e o e-mail cliente.jev@exemplo.com.br. ${PHRASE_OF_CUSTOMER}!`,
+        suffix,
         2,
       );
       await expect(async () => {
         await drenar(page);
-        expect(chamadaDaNossaMensagem(), "o dublê ainda não recebeu a pergunta do clima").toBeDefined();
+        expect(callOfOurMessage(), "o dublê ainda não recebeu a pergunta do clima").toBeDefined();
       }).toPass({ timeout: 90_000, intervals: [2_000, 3_000, 5_000] });
 
-      const chamada = chamadaDaNossaMensagem()!;
-      expect(chamada.autorizado, "o servidor não mandou a chave que o admin colou").toBe(true);
-      expect(chamada.corpo?.model).toBe("jev-1.13.0");
-      expect(chamada.corpo?.questions?.["clima"]?.type).toBe("score");
-      // LGPD: só a última mensagem, e sem telefone nem e-mail. A conversa já
-      // tem a mensagem de antes de ligar — mandar o histórico a levaria junto.
-      const estado = String(chamada.corpo?.state ?? "");
-      expect(estado.startsWith("Oi! Meu telefone é"), "o estado não é a mensagem, ou é mais que ela").toBe(true);
-      expect(estado, "o Jev recebeu o histórico da conversa, não só a última mensagem").not.toContain(
-        FRASE_DE_ANTES,
+      const call = callOfOurMessage()!;
+      expect(call.autorizado, "o servidor não mandou a chave que o admin colou").toBe(true);
+      expect(call.corpo?.model).toBe("jev-1.13.0");
+      expect(call.corpo?.questions?.["clima"]?.type).toBe("score");
+      const state = String(call.corpo?.state ?? "");
+      expect(state.startsWith("Oi! Meu telefone é"), "o estado não é a mensagem, ou é mais que ela").toBe(true);
+      expect(state, "o Jev recebeu o histórico da conversa, não só a última mensagem").not.toContain(
+        PHRASE_OF_BEFORE,
       );
-      expect(estado).toContain("[PHONE]");
-      expect(estado).toContain("[EMAIL]");
-      expect(estado).not.toContain("98765-4321");
-      expect(estado).not.toContain("cliente.jev@");
+      expect(state).toContain("[PHONE]");
+      expect(state).toContain("[EMAIL]");
+      expect(state).not.toContain("98765-4321");
+      expect(state).not.toContain("cliente.jev@");
     });
 
-    await test.step("Execuções mostra a medição com o nome do Jev", async () => {
+    await test.step("Executions shows the measurement with Jev's name", async () => {
       await esperarMedicaoEmExecucoes(page, /typesafe\/jev-1\.13\.0/);
       await page.screenshot({ path: "evidence/jev/execucoes-so-o-jev.png", fullPage: true });
     });
 
-    await test.step("o cartão conta a mensagem medida", async () => {
-      // `>=`, não `===`: um evento de outra spec que voltou à fila depois do
-      // escoamento também seria medido, e isso não é defeito do cartão.
+    await test.step("the card tells the measured message", async () => {
       await expect(async () => {
-        expect(await mensagensMedidas(page)).toBeGreaterThanOrEqual(antes + 1);
+        expect(await mensagensMedidas(page)).toBeGreaterThanOrEqual(before + 1);
       }).toPass({ timeout: 30_000, intervals: [1_000, 2_000, 3_000] });
       await page.screenshot({ path: "evidence/jev/cartao-decidindo.png", fullPage: true });
     });
 
-    await test.step("catracas: o Jev não é escolhível como IA que conversa", async () => {
+    await test.step("turnstiles: Jev is not chooseable as a chatting AI", async () => {
       await abrirOCartao(page);
       await page.getByTestId("padrao-provider").click();
-      await seletorSemOJev(page);
+      await selectorWithoutJev(page);
 
       await page.click('[data-testid="avancado-entender"]');
       await expect(page.getByTestId("jev-no-ponto-sentiment_classify")).toContainText(/O Jev mede/);
       await page.getByTestId("provider-sentiment_classify").click();
-      await seletorSemOJev(page);
+      await selectorWithoutJev(page);
 
       await page.goto("/app/ai/agents/new");
       await page.locator("#provider").click();
-      await seletorSemOJev(page);
+      await selectorWithoutJev(page);
     });
 
-    await test.step("desligar volta ao estado de antes, e o aceite fica registrado", async () => {
-      const cartao = await abrirOCartao(page);
-      await clicarEEsperarAMudanca(page, cartao.getByRole("button", { name: "Turn off" }));
+    await test.step("switching off returns to the state before, and the acceptance is registered", async () => {
+      const card = await abrirOCartao(page);
+      await clicarEEsperarAMudanca(page, card.getByRole("button", { name: "Turn off" }));
       await esperarNoCartao(page, ["pronto"]);
-      // Relida do servidor: o aceite ficou gravado, não só na memória da tela.
-      const pronto = await abrirOCartao(page);
-      await expect(pronto).toHaveAttribute("data-estado", "pronto");
-      // Religar não pergunta de novo: o aceite é da empresa (D6).
-      await expect(pronto.locator("#jev-aceite")).toHaveCount(0);
-      await expect(pronto).toContainText("Sending accepted by the company on");
+      const ready = await abrirOCartao(page);
+      await expect(ready).toHaveAttribute("data-estado", "pronto");
+      await expect(ready.locator("#jev-aceite")).toHaveCount(0);
+      await expect(ready).toContainText("Sending accepted by the company on");
     });
   });
 });

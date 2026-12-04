@@ -1,9 +1,6 @@
 import { currentExecutionBoundary, guardServiceEffect } from "@/lib/atendimento/fronteira-server";
 import { TIPOS_DE_CASO, type TipoDeCaso } from "@/lib/ai/case-copy";
-/**
- * Casos humanos (spec 15) — o loop assíncrono IA↔humano quando o agente esbarra
- * num bloqueio que só um humano resolve (aprovar desconto, confirmar política …
- */
+
 import { z } from 'zod';
 import type pg from 'pg';
 
@@ -15,7 +12,7 @@ export interface CaseIds {
   agentId?: string | null;
 }
 
-/** O vocabulário de `agent_case_events.kind`, do lado do TypeScript. */
+
 export type CaseEventKind =
   | 'opened'
   | 'human_replied'
@@ -30,22 +27,16 @@ export type CaseEventKind =
   // Escrito pelo handler do aviso DEPOIS do envio, com `actor_kind='system'`.
   | 'alert_sent';
 
-/**
- * A tupla que o `z.enum` exige, derivada de `TIPOS_DE_CASO` — a fonte única do
- * vocabulário.
- */
-const TIPOS_DE_CASO_KEYS = Object.keys(TIPOS_DE_CASO) as [TipoDeCaso, ...TipoDeCaso[]];
+
+const TYPES_OF_CASE_KEYS = Object.keys(TIPOS_DE_CASO) as [TipoDeCaso, ...TipoDeCaso[]];
 
 /** Whitelist EXATA do payload de open_human_case — mesmo padrão .strict() da F2-10/F3-02. */
 export const openHumanCaseInputSchema = z.strictObject({
   title: z.string().min(1).max(200),
   summary: z.string().min(1).max(4_000),
   blocker: z.string().min(1).max(1_000),
-  /**
-   * Do que o caso trata. OPCIONAL e com default: um modelo antigo, um clone com
-   * prompt diferente ou o fail-safe do guardrail continuam abrindo caso sem ele …
-   */
-  kind: z.enum(TIPOS_DE_CASO_KEYS).optional(),
+
+  kind: z.enum(TYPES_OF_CASE_KEYS).optional(),
 });
 export type OpenHumanCaseInput = z.infer<typeof openHumanCaseInputSchema>;
 
@@ -58,7 +49,7 @@ export type ProvideCaseUpdateInput = z.infer<typeof provideCaseUpdateInputSchema
 
 const OPEN_STATUSES = ['awaiting_human', 'awaiting_lead'] as const;
 
-/** True se há um caso 'awaiting_human'|'awaiting_lead' aberto para a conversa. */
+
 export async function hasOpenCaseForContact(
   db: Queryable,
   tenantId: string,
@@ -79,29 +70,26 @@ export interface CaseAwaitingLead {
   id: string;
   eventId: string;
   title: string;
-  /**
-   * O que o HUMANO pediu ao lead (body do evento need_lead_info mais recente) —
-   * NÃO `agent_cases.blocker` (motivo original da IA travar;
-   */
+
   ask: string | null;
 }
 
-/** O sufixo do turno com o caso que espera o cliente. Pedido de outro atendimento não entra no texto. */
-export function blocoDoCasoAguardandoCliente(caso: CaseAwaitingLead | null): string {
-  if (caso === null) return '';
-  if (caso.ask === null) {
+
+export function blocoDoCasoAguardandoCliente(caseValue: CaseAwaitingLead | null): string {
+  if (caseValue === null) return '';
+  if (caseValue.ask === null) {
     return (
       `## Open case from a previous conversation with this customer
-There's an open case (case_id: ${caso.id}), about "${caso.title}", that was waiting for information from them in a previous conversation. That request doesn't apply to the current conversation: don't resume or chase anything about that case. Only if their message brings information about that subject on its own, call provide_case_update with this case_id and the information received — DON'T say you already passed it on/told the person responsible without calling the tool.`
+There's an open case (case_id: ${caseValue.id}), about "${caseValue.title}", that was waiting for information from them in a previous conversation. That request doesn't apply to the current conversation: don't resume or chase anything about that case. Only if their message brings information about that subject on its own, call provide_case_update with this case_id and the information received — DON'T say you already passed it on/told the person responsible without calling the tool.`
     );
   }
   return (
     `## Case waiting for a reply from this customer
-There's an open case (case_id: ${caso.id}) waiting for information from them: "${caso.ask}". If their message answers it, call provide_case_update with this case_id and the information received — DON'T say you already passed it on/told the person responsible without calling the tool.`
+There's an open case (case_id: ${caseValue.id}) waiting for information from them: "${caseValue.ask}". If their message answers it, call provide_case_update with this case_id and the information received — DON'T say you already passed it on/told the person responsible without calling the tool.`
   );
 }
 
-/** O caso 'awaiting_lead' da conversa (humano pediu algo ao lead), se houver. */
+
 export async function getCaseAwaitingLead(
   db: Queryable,
   tenantId: string,
@@ -128,11 +116,11 @@ export type OpenCaseResult =
   | { ok: true; caseId: string }
   | { ok: false; error: { code: string; message: string } };
 
-/** A FRASE AO CLIENTE quando o pedido novo cai num caso que JÁ está aberto (#3097). */
+
 export const FRASE_AO_CLIENTE_EM_PEDIDO_SOBRE_CASO_ABERTO =
   'I noted your request here in our conversation; for now I can\'t give you a time frame.';
 
-/** A RECUSA da guarda de caso aberto — com a instrução que impede a promessa. */
+
 export function recusaDeCasoAberto(): OpenCaseResult {
   return {
     ok: false,
@@ -144,10 +132,7 @@ export function recusaDeCasoAberto(): OpenCaseResult {
   };
 }
 
-/**
- * Abre o caso: INSERT agent_cases(status='awaiting_human') + INSERT
- * agent_case_events(kind='opened') em UM statement atômico.
- */
+
 export async function openCase(
   db: pg.Pool,
   ids: CaseIds,
@@ -191,16 +176,16 @@ export async function openCase(
       source,
       OPEN_STATUSES,
       actorKind,
-      // O default mora aqui e no banco: se um caminho novo esquecer de passar, a
-      // linha nasce classificada como 'outro' em vez de nula.
+
+
       input.kind ?? 'outro',
     ],
   );
 
   const caseId = rows[0]?.case_id;
   if (caseId === undefined) {
-    // A recusa é uma INSTRUÇÃO (não só um erro): é o texto que o modelo lê no
-    // resultado da tool, e é ele que impede a promessa de que a equipe foi …
+
+
     return recusaDeCasoAberto();
   }
   return { ok: true, caseId };
@@ -210,17 +195,14 @@ export type ProvideCaseUpdateResult =
   | { ok: true; foraDaFronteira: boolean }
   | { ok: false; error: { code: string; message: string } };
 
-/**
- * awaiting_lead -> awaiting_human (o lead respondeu o que o humano pediu) +
- * evento 'lead_provided' (actor_kind='lead' — a info veio do lead, não do …
- */
+
 export async function provideCaseUpdate(
   db: pg.Pool,
   ids: CaseIds,
   input: { caseId: string; info: string; requestEventId?: string; clientMessageId?: string; sourceJobId?: string },
 ): Promise<ProvideCaseUpdateResult> {
   await guardServiceEffect();
-  // A transição, o fato persistido e a outbox são um único efeito atômico.
+
   const { rows } = await db.query<{ case_id: string; fora_da_fronteira: boolean }>(
     `with request as (
        select id from agent_case_events
@@ -261,8 +243,8 @@ export async function provideCaseUpdate(
     [ids.tenantId, input.caseId, input.info, ids.conversationId, input.requestEventId ?? null, input.clientMessageId ?? null, input.sourceJobId ?? null],
   );
 
-  const registrado = rows[0];
-  if (registrado === undefined) {
+  const recorded = rows[0];
+  if (recorded === undefined) {
     return {
       ok: false,
       error: {
@@ -271,18 +253,15 @@ export async function provideCaseUpdate(
       },
     };
   }
-  return { ok: true, foraDaFronteira: registrado.fora_da_fronteira };
+  return { ok: true, foraDaFronteira: recorded.fora_da_fronteira };
 }
 
-/**
- * As transições abaixo guardam o estado de entrada no próprio `where`, então o
- * statement insere os 2 eventos APENAS quando o update casou.
- */
+
 function transitioned(rowCount: number | null): boolean {
   return (rowCount ?? 0) > 0;
 }
 
-/** awaiting_human -> resolved (closed_at=now). Dois eventos no mesmo statement: */
+
 export async function resolveCaseFromHuman(
   db: Queryable,
   tenantId: string,
@@ -306,10 +285,7 @@ export async function resolveCaseFromHuman(
   return transitioned(rowCount);
 }
 
-/**
- * awaiting_human -> awaiting_lead (o humano precisa de mais info do lead).
- * Eventos: 'human_replied' (human_action='need_lead_info') + 'lead_asked'.
- */
+
 export async function markAwaitingLead(
   db: Queryable,
   tenantId: string,
@@ -333,10 +309,7 @@ export async function markAwaitingLead(
   return transitioned(rowCount);
 }
 
-/**
- * awaiting_human -> escalated (closed_at=now). Eventos: 'human_replied'
- * (human_action='escalate') + 'escalated'.
- */
+
 export async function escalateCase(
   db: Queryable,
   tenantId: string,
@@ -360,7 +333,7 @@ export async function escalateCase(
   return transitioned(rowCount);
 }
 
-/** O AGENTE registrando o que aconteceu num chamado ABERTO. */
+
 export async function registrarNotaDoAgente(
   db: Queryable,
   tenantId: string,
@@ -377,43 +350,37 @@ export async function registrarNotaDoAgente(
   return transitioned(rowCount);
 }
 
-/** Como um chamado pode terminar pela mão do agente. */
+
 export type DesfechoDoChamado = 'resolvido' | 'sem_necessidade';
 
-const STATUS_DO_DESFECHO: Record<DesfechoDoChamado, string> = {
+const STATUS_OF_OUTCOME: Record<DesfechoDoChamado, string> = {
   resolvido: 'resolved',
   sem_necessidade: 'cancelled',
 };
 
-const EVENTO_DO_DESFECHO: Record<DesfechoDoChamado, CaseEventKind> = {
+const EVENT_OF_OUTCOME: Record<DesfechoDoChamado, CaseEventKind> = {
   resolvido: 'resolved',
   sem_necessidade: 'cancelled',
 };
 
-/** awaiting_human|awaiting_lead -> resolved|cancelled, pela mão do AGENTE. */
+
 export async function encerrarChamadoPeloAgente(
   db: Queryable,
   tenantId: string,
   caseId: string,
   input: { desfecho: DesfechoDoChamado; nota: string },
 ): Promise<boolean> {
-  return encerrarChamadoComAutor(db, tenantId, caseId, {
+  return closeTicketWithAuthor(db, tenantId, caseId, {
     ...input,
     autor: { kind: 'agent' },
   });
 }
 
-/**
- * Quem assina o encerramento. `human` carrega o `auth.users.id`, porque a
- * timeline do chamado tem de dizer QUAL pessoa decidiu — `agent` não tem autor …
- */
+
 type AutorDoEncerramento = { kind: 'agent' } | { kind: 'human'; userId: string };
 
-/**
- * O encerramento com AUTOR explícito — a mecânica única dos dois caminhos
- * (`crm_close_human_case` do agente e a porta da pessoa na rota API).
- */
-async function encerrarChamadoComAutor(
+
+async function closeTicketWithAuthor(
   db: Queryable,
   tenantId: string,
   caseId: string,
@@ -434,8 +401,8 @@ async function encerrarChamadoComAutor(
       [
         tenantId,
         caseId,
-        STATUS_DO_DESFECHO[input.desfecho],
-        EVENTO_DO_DESFECHO[input.desfecho],
+        STATUS_OF_OUTCOME[input.desfecho],
+        EVENT_OF_OUTCOME[input.desfecho],
         input.nota,
         OPEN_STATUSES,
       ],
@@ -455,8 +422,8 @@ async function encerrarChamadoComAutor(
     [
       tenantId,
       caseId,
-      STATUS_DO_DESFECHO[input.desfecho],
-      EVENTO_DO_DESFECHO[input.desfecho],
+      STATUS_OF_OUTCOME[input.desfecho],
+      EVENT_OF_OUTCOME[input.desfecho],
       input.nota,
       OPEN_STATUSES,
       input.autor.userId,
@@ -465,25 +432,25 @@ async function encerrarChamadoComAutor(
   return transitioned(rowCount);
 }
 
-/** A PORTA DA PESSOA para o caso que a vida já resolveu (#3810). */
+
 export async function encerrarChamadoPelaPessoa(
   db: Queryable,
   tenantId: string,
   caseId: string,
   actorUserId: string,
-  nota: string,
+  noteLocal: string,
 ): Promise<boolean> {
-  const encerrado = await encerrarChamadoComAutor(db, tenantId, caseId, {
+  const closed = await closeTicketWithAuthor(db, tenantId, caseId, {
     desfecho: 'sem_necessidade',
-    nota,
+    nota: noteLocal,
     autor: { kind: 'human', userId: actorUserId },
   });
-  if (!encerrado) return false;
+  if (!closed) return false;
   await resolverAvisosDoCaso(db, tenantId, caseId);
   return true;
 }
 
-/** Fecha os avisos do sino (`agent_inbox_items`) que apontam para o caso. */
+
 export async function resolverAvisosDoCaso(
   db: Queryable,
   tenantId: string,
@@ -498,7 +465,7 @@ export async function resolverAvisosDoCaso(
   return rowCount ?? 0;
 }
 
-/** Resumo curto do caso para o inbox de escalação (mesmo espírito de buildHandoffSummary). */
+
 export function buildCaseSummary(caseRow: { title: string; summary: string; blocker: string }): string {
   return `${caseRow.title}\n${caseRow.summary}\nBloqueio: ${caseRow.blocker}`;
 }

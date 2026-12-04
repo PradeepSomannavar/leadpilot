@@ -8,14 +8,14 @@ import {
   type TemplateBinding,
 } from "@/lib/channels/meta/template-binding";
 
-const SALVO: TemplateBinding = {
+const SAVED: TemplateBinding = {
   name: "pedido_confirmado",
   language: "pt_BR",
   contractHash: "abc123",
   values: { "1": "{{lead.nome}}" },
 };
 
-const ATUAL: CurrentTemplate = {
+const CURRENT: CurrentTemplate = {
   name: "pedido_confirmado",
   language: "pt_BR",
   contractHash: "abc123",
@@ -23,67 +23,67 @@ const ATUAL: CurrentTemplate = {
 };
 
 describe("bindingState", () => {
-  it("hash igual e APPROVED = ok", () => {
-    expect(bindingState(SALVO, ATUAL)).toBe("ok");
+  it("equal hash and APPROVED = ok", () => {
+    expect(bindingState(SAVED, CURRENT)).toBe("ok");
     expect(isSendable("ok")).toBe(true);
   });
 
-  it("hash divergente = stale — alguém editou o template na Meta", () => {
-    // É o caso que a fase inteira persegue: o corpo ganhou um {{3}} e a config
-    // salva continua mandando 2 parâmetros. Sem esta trava, só o 132000 avisa.
-    expect(bindingState(SALVO, { ...ATUAL, contractHash: "def456" })).toBe("stale");
+  it("divergent hash = stale — someone edited the template in Meta", () => {
+
+
+    expect(bindingState(SAVED, { ...CURRENT, contractHash: "def456" })).toBe("stale");
     expect(isSendable("stale")).toBe(false);
   });
 
-  it("template sumiu da Meta = missing", () => {
-    expect(bindingState(SALVO, null)).toBe("missing");
+  it("template disappeared from Meta = missing", () => {
+    expect(bindingState(SAVED, null)).toBe("missing");
   });
 
-  it("template pausado ou rejeitado = not_approved, mesmo com hash igual", () => {
-    expect(bindingState(SALVO, { ...ATUAL, status: "PAUSED" })).toBe("not_approved");
-    expect(bindingState(SALVO, { ...ATUAL, status: "REJECTED" })).toBe("not_approved");
+  it("template paused or rejected = not_approved, even with equal hash", () => {
+    expect(bindingState(SAVED, { ...CURRENT, status: "PAUSED" })).toBe("not_approved");
+    expect(bindingState(SAVED, { ...CURRENT, status: "REJECTED" })).toBe("not_approved");
   });
 
-  it("PENDING também não é enviável — 'quase aprovado' não existe no disparo", () => {
-    expect(bindingState(SALVO, { ...ATUAL, status: "PENDING" })).toBe("not_approved");
+  it("PENDING is also not sendable — 'almost approved' does not exist in the trigger", () => {
+    expect(bindingState(SAVED, { ...CURRENT, status: "PENDING" })).toBe("not_approved");
   });
 
-  it("idioma diferente NÃO casa — a chave é (name, language)", () => {
-    // pt_BR e pt são templates distintos na Meta, com corpos e aprovações
-    // independentes. Casar só por nome resolveria para o contrato errado.
-    expect(bindingState(SALVO, { ...ATUAL, language: "pt" })).toBe("missing");
+  it("different language DOES NOT match — the key is (name, language)", () => {
+
+
+    expect(bindingState(SAVED, { ...CURRENT, language: "pt" })).toBe("missing");
   });
 
-  it("nome diferente NÃO casa", () => {
-    expect(bindingState(SALVO, { ...ATUAL, name: "outro_template" })).toBe("missing");
+  it("different name NOT home", () => {
+    expect(bindingState(SAVED, { ...CURRENT, name: "outro_template" })).toBe("missing");
   });
 
-  it("precedência: não-aprovado E hash mudado reporta not_approved, não stale", () => {
-    // Mandar o operador reconfigurar parâmetros de um template que a Meta
-    // recusou é fazê-lo trabalhar à toa — a recusa é o problema anterior.
+  it("precedence: unapproved And changed hash reports not_approved, do not stale", () => {
+
+
     expect(
-      bindingState(SALVO, { ...ATUAL, status: "REJECTED", contractHash: "def456" }),
+      bindingState(SAVED, { ...CURRENT, status: "REJECTED", contractHash: "def456" }),
     ).toBe("not_approved");
   });
 
-  it("precedência: sumido vence tudo", () => {
-    expect(bindingState({ ...SALVO, contractHash: "qualquer" }, null)).toBe("missing");
+  it("precedence: gone beats all", () => {
+    expect(bindingState({ ...SAVED, contractHash: "qualquer" }, null)).toBe("missing");
   });
 });
 
 describe("explainBindingState", () => {
-  it("cada estado tem frase própria, nomeando o template e o próximo passo", () => {
-    const estados = ["missing", "not_approved", "stale", "ok"] as const;
-    const frases = estados.map((e) => explainBindingState(e, SALVO));
+  it("each state has its own phrase, naming the template and the next step", () => {
+    const states = ["missing", "not_approved", "stale", "ok"] as const;
+    const phrases = states.map((e) => explainBindingState(e, SAVED));
 
-    // Nenhuma frase genérica: item de inbox que diz só "config inválida"
-    // transfere ao operador o trabalho de descobrir o quê, e vira ruído.
-    expect(new Set(frases).size).toBe(4);
-    for (const f of frases) {
+
+
+    expect(new Set(phrases).size).toBe(4);
+    for (const f of phrases) {
       expect(f).toContain("pedido_confirmado");
       expect(f).toContain("pt_BR");
     }
-    expect(explainBindingState("stale", SALVO)).toMatch(/The template pedido_confirmado \(pt_BR\) changed at Meta since it was configured — the parameters need to be reviewed before the next broadcast\./);
-    expect(explainBindingState("missing", SALVO)).toMatch(/The template pedido_confirmado \(pt_BR\) no longer exists at Meta\./);
+    expect(explainBindingState("stale", SAVED)).toMatch(/The template pedido_confirmado \(pt_BR\) changed at Meta since it was configured — the parameters need to be reviewed before the next broadcast\./);
+    expect(explainBindingState("missing", SAVED)).toMatch(/The template pedido_confirmado \(pt_BR\) no longer exists at Meta\./);
   });
 });

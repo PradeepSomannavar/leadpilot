@@ -50,9 +50,7 @@ interface FormShape {
   name?: string;
   email?: string;
   phone_number?: string;
-  /** `AAAA-MM-DD` — a MESMA forma de `contactPatchSchema` e da coluna do banco. */
   birthdate?: string;
-  // Endereço (issue 3494)
   zip_code?: string;
   street?: string;
   number?: string;
@@ -60,18 +58,12 @@ interface FormShape {
   district?: string;
   city?: string;
   state?: string;
-  /**
-   * Issue 3005: o papel do contato. O `Select` abaixo grava aqui; o valor sai
-   * no PATCH como `contact_type` — é o único caminho de escrita do tipo pela ficha.
-   */
   contact_type?: ContactType;
-  /** As etiquetas do contato — o seletor com autocompletar grava esta lista. */
   tags?: string[];
   custom_fields?: Record<string, unknown>;
 }
 
-/** O rótulo de cada tipo, na língua da tela — a chave é o valor da coluna. */
-const ROTULO_DO_TIPO: Record<ContactType, string> = {
+const LABEL_OF_TYPE: Record<ContactType, string> = {
   cliente: "Client",
   fornecedor: "Supplier",
 };
@@ -80,11 +72,8 @@ interface Props {
   contact: Contact;
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  /** Definições vindas de `crm_pipelines.settings.fields[]`. Vazio = a seção some. */
   customFieldDefs?: CustomFieldDef[];
-  /** Etiquetas já usadas na organização (`useContactTagVocabulary`). */
   vocabulario?: readonly string[] | null;
-  /** `pipelines.settings.canonical_tags` do funil padrão. */
   canonicalTags?: readonly string[] | null;
 }
 
@@ -93,17 +82,15 @@ export function EditContactDialog({
   open,
   onOpenChange,
   customFieldDefs = [],
-  vocabulario,
+  vocabulario: vocabulary,
   canonicalTags,
 }: Props) {
   const t = useT();
   const org = useActiveOrg();
-  const perfil = perfilDoPais(org?.country);
+  const profile = perfilDoPais(org?.country);
   const update = useUpdateContact(contact.id);
-  const { definirCor } = useDefinirCorDaEtiqueta();
-  // A cor da etiqueta é VOCABULÁRIO, não da linha: quem a escreve passa por
-  // `POST /api/v1/tags/vocabulario`, que exige manager + MFA.
-  const podeDefinirCor = roleAtLeast(org?.role, "manager");
+  const { definirCor: setColor } = useDefinirCorDaEtiqueta();
+  const canSetColor = roleAtLeast(org?.role, "manager");
   const [serverError, setServerError] = useState<string | null>(null);
 
   const form = useForm<FormShape>({
@@ -119,8 +106,6 @@ export function EditContactDialog({
       district: contact.district ?? "",
       city: contact.city ?? "",
       state: contact.state ?? "",
-      // O tipo vem da COLUNA; ausente (cache antigo) cai no default do banco,
-      // que é 'cliente' — a mesma leitura do selo do painel.
       contact_type: contact.contact_type ?? "cliente",
       tags: contact.tags,
       custom_fields: contact.custom_fields ?? {},
@@ -129,13 +114,10 @@ export function EditContactDialog({
 
   const customFields = useWatch({ control: form.control, name: "custom_fields" });
   const tags = useWatch({ control: form.control, name: "tags" }) ?? [];
-  // O valor do `Select` de tipo. `useWatch` (e não `form.watch`) para o
-  // componente re-renderizar quando o tipo muda — o gatilho do Radix lê daqui.
-  const tipoDeContato = useWatch({ control: form.control, name: "contact_type" }) ?? "cliente";
-  // Os sete campos do endereço como UM objeto — é o que `CamposDeEndereco` lê.
+  const typeOfContact = useWatch({ control: form.control, name: "contact_type" }) ?? "cliente";
   const [zipCode, street, number, complement, district, city, state] =
     useWatch({ control: form.control, name: CAMPOS_DO_ENDERECO }) ?? [];
-  const endereco: EnderecoDoContato = {
+  const address: EnderecoDoContato = {
     zip_code: zipCode ?? "",
     street: street ?? "",
     number: number ?? "",
@@ -145,18 +127,13 @@ export function EditContactDialog({
     state: state ?? "",
   };
 
-  // A etiqueta que o texto AINDA digitado no campo de etiquetas viraria — o
-  // campo avisa pelo `onPendente`, e o `Salvar` inclui isto no payload.
-  const [etiquetaPendente, setEtiquetaPendente] = useState<string | null>(null);
-  // O TEXTO DIGITADO no campo de etiquetas, e a pergunta que ele dispara ao
-  // MESMO vocabulário do Inbox (issue #3144):
-  const [buscaDeEtiqueta, setBuscaDeEtiqueta] = useState("");
-  const buscaNoVocabulario = useContactTagVocabulary(
+  const [tagPending, setTagPending] = useState<string | null>(null);
+  const [searchOfTag, setSearchOfTag] = useState("");
+  const searchInVocabulary = useContactTagVocabulary(
     org?.orgId ?? null,
-    buscaDeEtiqueta.trim(),
+    searchOfTag.trim(),
   );
-  // A falha da leitura de sugestões vira a frase do Inbox dentro do campo:
-  const erroNoVocabulario = buscaNoVocabulario.isError;
+  const errorInVocabulary = searchInVocabulary.isError;
 
   useEffect(() => {
     if (open) {
@@ -179,13 +156,10 @@ export function EditContactDialog({
     }
   }, [open, contact, form]);
 
-  // Na ficha o diálogo fica MONTADO entre aberturas, e o pendente também:
-  function mudarAbertura(v: boolean) {
+  function changeOpening(v: boolean) {
     if (!v) {
-      setEtiquetaPendente(null);
-      // A busca é do campo, não do contato: fechar não pode deixar a lista
-      // filtrada pelo texto da edição cancelada.
-      setBuscaDeEtiqueta("");
+      setTagPending(null);
+      setSearchOfTag("");
     }
     onOpenChange(v);
   }
@@ -193,49 +167,35 @@ export function EditContactDialog({
   async function onSubmit(values: FormShape) {
     setServerError(null);
 
-    // A MESMA régua do servidor, mais um portão aqui: o `CustomFieldsEditor`
-    // já avisa conforme se digita, mas o submit é o último degrau antes do 422 …
-    const recusas = recusasDePadrao(
+    const rejections = recusasDePadrao(
       customFieldDefs,
       camposQueMudaram(values.custom_fields, contact.custom_fields),
     );
-    if (recusas.length > 0) {
-      setServerError(mensagemDaRecusa(recusas[0]!, t));
+    if (rejections.length > 0) {
+      setServerError(mensagemDaRecusa(rejections[0]!, t));
       return;
     }
 
-    // O texto que ficou NO CAMPO sem Enter não pode sumir ao salvar (defeito
-    // medido na tela do PR #2831):
     const tags = normalizarTags([
       ...(values.tags ?? []),
-      ...(etiquetaPendente ? [etiquetaPendente] : []),
+      ...(tagPending ? [tagPending] : []),
     ]);
 
     const payload: Record<string, unknown> = {};
     if (values.name?.trim()) payload.name = values.name.trim();
     if (values.email?.trim()) payload.email = values.email.trim();
     if (values.phone_number?.trim()) payload.phone_number = values.phone_number.trim();
-    // Igual aos campos de cima: só manda quando há data. O `type="date"` devolve
-    // `AAAA-MM-DD` (a forma que `contactPatchSchema` e a coluna `birthdate` já …
     if (values.birthdate?.trim()) payload.birthdate = values.birthdate.trim();
-    // Endereço (issue 3494): manda o que foi preenchido e `null` no campo que a
-    // ficha tinha e foi esvaziado — sem isso, apagar só o Complemento e salvar …
-    for (const campo of CAMPOS_DO_ENDERECO) {
-      const valor = values[campo]?.trim();
-      if (valor) payload[campo] = valor;
-      else if (contact[campo]) payload[campo] = null;
+    for (const field of CAMPOS_DO_ENDERECO) {
+      const valueLocal = values[field]?.trim();
+      if (valueLocal) payload[field] = valueLocal;
+      else if (contact[field]) payload[field] = null;
     }
-    // O TIPO (issue 3005): sempre no payload, porque é ele que o `Select`
-    // acabou de mostrar — quem abriu a ficha como cliente e salvou continua …
     payload.contact_type = values.contact_type ?? "cliente";
     payload.tags = tags;
-    // Sempre no payload, mesmo vazio: o PATCH SUBSTITUI, e é assim que apagar um
-    // campo pela tela chega ao banco.
     payload.custom_fields = values.custom_fields ?? {};
 
-    // A MESMA régua do servidor (a rota usa `contactPatchSchemaDoPais`): a
-    // tela não pode recusar, com exemplo brasileiro, o que lá passaria.
-    const parsed = contactPatchSchemaDoPais(perfil).safeParse(payload);
+    const parsed = contactPatchSchemaDoPais(profile).safeParse(payload);
     if (!parsed.success) {
       setServerError(parsed.error.issues[0]?.message ?? t("Invalid data"));
       return;
@@ -243,14 +203,14 @@ export function EditContactDialog({
     try {
       await update.mutateAsync(parsed.data as ContactPatch);
       toast.success(t("Contact updated"));
-      mudarAbertura(false);
+      changeOpening(false);
     } catch {
       // hook handles toast
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={mudarAbertura}>
+    <Dialog open={open} onOpenChange={changeOpening}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("Edit contact")}</DialogTitle>
@@ -267,7 +227,7 @@ export function EditContactDialog({
           </div>
           <div className="space-y-2">
             <Label htmlFor="ec-phone">
-              {perfil.codigo === PAIS_PADRAO
+              {profile.codigo === PAIS_PADRAO
                 ? t("Phone (area code + number)")
                 : t("Phone (E.164)")}
             </Label>
@@ -277,28 +237,19 @@ export function EditContactDialog({
             <Label htmlFor="ec-birthdate">{t("Date of birth")}</Label>
             <Input id="ec-birthdate" type="date" {...form.register("birthdate")} />
           </div>
-          {/* Endereço (issue 3494) — os MESMOS campos do cadastro, com o CEP
-              preenchendo logradouro/bairro/cidade/UF (#3494, fatia 2). */}
           <CamposDeEndereco
             idPrefix="ec"
-            valores={endereco}
-            onCampo={(campo, valor) => form.setValue(campo, valor, { shouldDirty: true })}
-            consultarCep={perfil.codigo === PAIS_PADRAO}
+            valores={address}
+            onCampo={(fieldLocal, valueLocal2) => form.setValue(fieldLocal, valueLocal2, { shouldDirty: true })}
+            consultarCep={profile.codigo === PAIS_PADRAO}
             disabled={update.isPending}
           />
-          {/*
-            O TIPO DE CONTATO (issue 3005, fatia 1). Não é campo de formulário
-            comum (`form.register`): o `Select` do Radix devolve o valor pelo
-            `onValueChange`, e é ele que grava no form. Cliente é o padrão que o
-            BANCO já aplica (migration 0763) — o seletor abre mostrando o que a
-            coluna diz, e a troca para Fornecedor sai no PATCH.
-          */}
           <div className="space-y-2">
             <Label htmlFor="ec-contact-type">{t("Contact type")}</Label>
             <Select
-              value={tipoDeContato}
-              onValueChange={(proximo) =>
-                form.setValue("contact_type", proximo as ContactType, { shouldDirty: true })
+              value={typeOfContact}
+              onValueChange={(nextLocal) =>
+                form.setValue("contact_type", nextLocal as ContactType, { shouldDirty: true })
               }
               disabled={update.isPending}
             >
@@ -306,9 +257,9 @@ export function EditContactDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {CONTACT_TIPOS.map((tipo) => (
-                  <SelectItem key={tipo} value={tipo}>
-                    {t(ROTULO_DO_TIPO[tipo])}
+                {CONTACT_TIPOS.map((typeLocal) => (
+                  <SelectItem key={typeLocal} value={typeLocal}>
+                    {t(LABEL_OF_TYPE[typeLocal])}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -322,17 +273,17 @@ export function EditContactDialog({
             <EtiquetasDoContato
               inputId="ec-tags"
               value={tags}
-              onPendente={setEtiquetaPendente}
+              onPendente={setTagPending}
               onChange={(next) => form.setValue("tags", next, { shouldDirty: true })}
-              vocabulario={vocabulario}
+              vocabulario={vocabulary}
               canonicalTags={canonicalTags}
               disabled={update.isPending}
               onDefinirCor={
-                podeDefinirCor ? (tag, cor) => void definirCor(tag, cor) : undefined
+                canSetColor ? (tag, color) => void setColor(tag, color) : undefined
               }
-              encontradas={buscaNoVocabulario.data}
-              onDigitar={setBuscaDeEtiqueta}
-              erroNoVocabulario={erroNoVocabulario}
+              encontradas={searchInVocabulary.data}
+              onDigitar={setSearchOfTag}
+              erroNoVocabulario={errorInVocabulary}
             />
           </div>
           {customFieldDefs.length > 0 && (
@@ -360,7 +311,7 @@ export function EditContactDialog({
             <Button
               type="button"
               variant="ghost"
-              onClick={() => mudarAbertura(false)}
+              onClick={() => changeOpening(false)}
               disabled={update.isPending}
             >
               {t("Cancel")}

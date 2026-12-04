@@ -1,42 +1,42 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const auditSpy = vi.fn(async (_e: unknown) => undefined);
+const auditSpy = vi.fn(async (andLocal: unknown) => undefined);
 vi.mock("@/lib/audit", () => ({
   audit: auditSpy,
   isServiceRoleConfigured: () => false,
   hashEmail: (e: string) => e,
 }));
 
-/** Ordem GLOBAL das escritas observadas: o UPDATE e o emit caem aqui na sequência. */
-let ordem: string[];
-/** Cada `emit_event` que o handler mandou, com o payload — o que se afirma aqui. */
+
+let order: string[];
+
 let emitidos: Array<Record<string, unknown>>;
 
-const adminFalso = {
+const adminFalse = {
   rpc: (fn: string, args: Record<string, unknown>) => {
     expect(fn).toBe("emit_event");
-    ordem.push("emit:" + String(args.p_event_type));
+    order.push("emit:" + String(args.p_event_type));
     emitidos.push(args);
     return { then: (r: (v: unknown) => unknown) => r({ error: null }) };
   },
 };
 
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => adminFalso,
+  createAdminClient: () => adminFalse,
 }));
 
 const ORG = "c05e7a00-0000-4000-8000-000000000001";
-const CONTATO = "c05e7a00-0000-4000-8000-0000000000c1";
-const USUARIO = "c05e7a00-0000-4000-8000-0000000000a1";
+const CONTACT = "c05e7a00-0000-4000-8000-0000000000c1";
+const USER = "c05e7a00-0000-4000-8000-0000000000a1";
 
-/** O contato como ele está no banco ANTES do PATCH. */
-let estadoAtual: Record<string, unknown>;
 
-function clienteFalso(): unknown {
+let stateCurrent: Record<string, unknown>;
+
+function customerFalse(): unknown {
   return {
-    from: (tabela: string) => ({
+    from: (table: string) => ({
       select: () => {
-        if (tabela === "contact_phones") {
+        if (table === "contact_phones") {
           const chainExtras = {
             eq: () => chainExtras,
             limit: async () => ({ data: [], error: null }),
@@ -45,7 +45,7 @@ function clienteFalso(): unknown {
         }
         const chain = {
           eq: () => chain,
-          maybeSingle: async () => ({ data: estadoAtual, error: null }),
+          maybeSingle: async () => ({ data: stateCurrent, error: null }),
         };
         return chain;
       },
@@ -54,15 +54,15 @@ function clienteFalso(): unknown {
           eq: () => chain,
           select: () => chain,
           maybeSingle: async () => {
-            ordem.push("update:contacts");
-            return { data: { ...estadoAtual, ...patch }, error: null };
+            order.push("update:contacts");
+            return { data: { ...stateCurrent, ...patch }, error: null };
           },
         };
         return chain;
       },
     }),
-    rpc: (_fn: string, args: Record<string, unknown>) => {
-      ordem.push("emit:" + String(args.p_event_type));
+    rpc: (fnLocal: string, args: Record<string, unknown>) => {
+      order.push("emit:" + String(args.p_event_type));
       emitidos.push(args);
       return { then: (r: (v: unknown) => unknown) => r({ error: null }) };
     },
@@ -71,27 +71,27 @@ function clienteFalso(): unknown {
 
 async function patch(input: Record<string, unknown>): Promise<Record<string, unknown>> {
   const { patchContactHandler } = await import("@/app/api/v1/contacts/_handler");
-  const atualizado = await patchContactHandler(
-    clienteFalso() as never,
-    { organization_id: ORG, actor: { type: "user", id: USUARIO }, requestId: "req-1" },
-    CONTATO,
+  const updated = await patchContactHandler(
+    customerFalse() as never,
+    { organization_id: ORG, actor: { type: "user", id: USER }, requestId: "req-1" },
+    CONTACT,
     input as never,
   );
-  // A linha COMO FICOU no banco (o UPDATE devolve `{...estadoAtual, ...patch}`) —
-  // é ela que a regra do gatilho lê depois do evento.
-  return atualizado as unknown as Record<string, unknown>;
+
+
+  return updated as unknown as Record<string, unknown>;
 }
 
-/** Os eventos de telefone emitidos, na ordem. */
-const telefoneEmitidos = () =>
+
+const phoneEmitidos = () =>
   emitidos.filter((e) => e.p_event_type === "contact.phone_added");
 
 beforeEach(() => {
   auditSpy.mockClear();
-  ordem = [];
+  order = [];
   emitidos = [];
-  estadoAtual = {
-    id: CONTATO,
+  stateCurrent = {
+    id: CONTACT,
     organization_id: ORG,
     is_anonymized: false,
     tags: [],
@@ -103,86 +103,86 @@ beforeEach(() => {
   };
 });
 
-describe("contact.phone_added — os dois sentidos da transição", () => {
-  it("o instrumento está vivo — sem isto, todo caso abaixo passa medindo nada", async () => {
-    // Controle positivo: a transição que DEVE emitir produz ao menos um evento.
+describe("contact.phone_added — the two-way transition", () => {
+  it("the instrument is alive — without it, every case below goes by measuring nothing", async () => {
+
     await patch({ phone_number: "+5511988887777" });
-    expect(telefoneEmitidos().length, "nenhum emit foi observado").toBeGreaterThan(0);
+    expect(phoneEmitidos().length, "nenhum emit foi observado").toBeGreaterThan(0);
   });
 
-  it("⭐ ficha SEM número que ganha um → emite UMA vez, com o telefone no payload", async () => {
+  it("⭐ token WITHOUT a number that wins one → issues ONCE, with the phone in the payload", async () => {
     await patch({ phone_number: "+5511988887777" });
 
-    const eventos = telefoneEmitidos();
-    expect(eventos).toHaveLength(1);
-    expect(eventos[0]).toMatchObject({
+    const events = phoneEmitidos();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
       p_event_type: "contact.phone_added",
       p_entity_kind: "contact",
-      p_entity_id: CONTATO,
+      p_entity_id: CONTACT,
       p_payload: { phone_number: "+5511988887777" },
       p_organization_id: ORG,
     });
   });
 
-  it("contato que JÁ tinha número (troca) → NADA sai", async () => {
-    estadoAtual.phone_number = "+5511900000000";
+  it("contact that ALREADY had a number (change) → NOTHING comes out", async () => {
+    stateCurrent.phone_number = "+5511900000000";
     await patch({ phone_number: "+5511988887777" });
-    expect(telefoneEmitidos()).toHaveLength(0);
+    expect(phoneEmitidos()).toHaveLength(0);
   });
 
-  it("contato que PERDE o número → NADA sai", async () => {
-    estadoAtual.phone_number = "+5511900000000";
+  it("contact that LOSES the number → NOTHING comes out", async () => {
+    stateCurrent.phone_number = "+5511900000000";
     await patch({ phone_number: null });
-    expect(telefoneEmitidos()).toHaveLength(0);
+    expect(phoneEmitidos()).toHaveLength(0);
   });
 
-  it("edição que não toca o telefone → NADA sai", async () => {
+  it("edition that doesn't ring the phone → NOTHING comes out", async () => {
     await patch({ name: "Outro nome" });
-    expect(telefoneEmitidos()).toHaveLength(0);
+    expect(phoneEmitidos()).toHaveLength(0);
   });
 });
 
-describe("contact.phone_added — a ORDEM dos efeitos", () => {
-  it("⭐ o evento sai DEPOIS do UPDATE que grava o número", async () => {
+describe("contact.phone_added — the ORDER of effects", () => {
+  it("⭐ the event comes out AFTER the UPDATE that records the number", async () => {
     await patch({ phone_number: "+5511988887777" });
 
-    expect(ordem).toContain("update:contacts");
-    expect(ordem).toContain("emit:contact.phone_added");
+    expect(order).toContain("update:contacts");
+    expect(order).toContain("emit:contact.phone_added");
     expect(
-      ordem.indexOf("update:contacts"),
+      order.indexOf("update:contacts"),
       "o emit de telefone veio ANTES da gravação — a regra leria a ficha ainda sem o número",
-    ).toBeLessThan(ordem.indexOf("emit:contact.phone_added"));
+    ).toBeLessThan(order.indexOf("emit:contact.phone_added"));
   });
 });
 
-describe("a regra do gatilho novo enxerga o telefone recém-gravado (guarda-do-contato)", () => {
-  it("⭐ a linha DEPOIS da gravação passa a guarda — a regra vê o telefone", async () => {
-    const depois = await patch({ phone_number: "+5511988887777" });
-    const { checarGuardasDeContato } = await import("@/lib/automation/guarda-do-contato");
+describe("the new trigger rule sees the newly recorded phone number (contact guard)", () => {
+  it("⭐ the line AFTER recording passes the guard — the rule sees the phone", async () => {
+    const after = await patch({ phone_number: "+5511988887777" });
+    const { checarGuardasDeContato: checkGuardsOfContact } = await import("@/lib/automation/guarda-do-contato");
 
-    const r = checarGuardasDeContato({
+    const r = checkGuardsOfContact({
       admin: {} as never,
       organizationId: ORG,
       ruleId: "rule-1",
       ruleName: "continuar no whatsapp",
       event: {} as never,
-      context: { contact: { id: CONTATO, phone_number: depois.phone_number } },
+      context: { contact: { id: CONTACT, phone_number: after.phone_number } },
       requestId: "req-1",
     });
 
-    expect(r).toEqual({ ok: true, contact: { id: CONTATO, phone_number: "+5511988887777" } });
+    expect(r).toEqual({ ok: true, contact: { id: CONTACT, phone_number: "+5511988887777" } });
   });
 
-  it("regressão: contato SEM telefone continua `no_phone` (o caminho antigo não mudou)", async () => {
-    const { checarGuardasDeContato } = await import("@/lib/automation/guarda-do-contato");
+  it("regression: contact WITHOUT phone remains `no_phone` (old path has not changed)", async () => {
+    const { checarGuardasDeContato: checkGuardsOfContact } = await import("@/lib/automation/guarda-do-contato");
 
-    const r = checarGuardasDeContato({
+    const r = checkGuardsOfContact({
       admin: {} as never,
       organizationId: ORG,
       ruleId: "rule-1",
       ruleName: "continuar no whatsapp",
       event: {} as never,
-      context: { contact: { id: CONTATO, phone_number: null } },
+      context: { contact: { id: CONTACT, phone_number: null } },
       requestId: "req-1",
     });
 

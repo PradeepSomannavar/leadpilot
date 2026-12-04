@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 
-const FONTE = readFileSync("public/notify-sw.js", "utf8");
-const ORIGEM = "https://crm.example";
+const SOURCE = readFileSync("public/notify-sw.js", "utf8");
+const ORIGIN = "https://crm.example";
 
-interface Janela {
+interface Window {
   url: string;
   visibilityState: "visible" | "hidden";
   focused: boolean;
@@ -15,9 +15,9 @@ interface Janela {
   postMessage: ReturnType<typeof vi.fn>;
 }
 
-function janela(caminho: string, visibilityState: Janela["visibilityState"] = "visible", focused = false): Janela {
+function window(path: string, visibilityState: Window["visibilityState"] = "visible", focused = false): Window {
   return {
-    url: ORIGEM + caminho,
+    url: ORIGIN + path,
     visibilityState,
     focused,
     focus: vi.fn().mockResolvedValue(undefined),
@@ -26,50 +26,50 @@ function janela(caminho: string, visibilityState: Janela["visibilityState"] = "v
   };
 }
 
-function carregar(opcoes: { janelas?: Janela[]; fetch?: (r: unknown) => Promise<unknown>; lingua?: string } = {}) {
+function load(options: { janelas?: Window[]; fetch?: (r: unknown) => Promise<unknown>; lingua?: string } = {}) {
   const handlers: Record<string, (event: unknown) => void> = {};
   const showNotification = vi.fn().mockResolvedValue(undefined);
-  const fechar = vi.fn();
-  const getNotifications = vi.fn().mockResolvedValue([{ close: fechar }]);
+  const close = vi.fn();
+  const getNotifications = vi.fn().mockResolvedValue([{ close: close }]);
   const openWindow = vi.fn().mockResolvedValue(undefined);
   const enable = vi.fn().mockResolvedValue(undefined);
-  const fetch = vi.fn(opcoes.fetch ?? (async () => new Response("ok")));
+  const fetch = vi.fn(options.fetch ?? (async () => new Response("ok")));
   const self = {
-    location: { origin: ORIGEM },
-    navigator: { language: opcoes.lingua ?? "pt-BR" },
+    location: { origin: ORIGIN },
+    navigator: { language: options.lingua ?? "pt-BR" },
     registration: { showNotification, getNotifications, navigationPreload: { enable } },
     clients: {
-      matchAll: vi.fn().mockResolvedValue(opcoes.janelas ?? []),
+      matchAll: vi.fn().mockResolvedValue(options.janelas ?? []),
       openWindow,
       claim: vi.fn().mockResolvedValue(undefined),
     },
     skipWaiting: vi.fn().mockResolvedValue(undefined),
-    addEventListener: (tipo: string, fn: (event: unknown) => void) => {
-      handlers[tipo] = fn;
+    addEventListener: (type: string, fn: (event: unknown) => void) => {
+      handlers[type] = fn;
     },
   };
-  vm.runInNewContext(FONTE, { self, fetch, Response, URL, String, Promise });
-  return { handlers, showNotification, getNotifications, fechar, openWindow, enable, fetch, self };
+  vm.runInNewContext(SOURCE, { self, fetch, Response, URL, String, Promise });
+  return { handlers, showNotification, getNotifications, fechar: close, openWindow, enable, fetch, self };
 }
 
-/** Dispara um evento e espera tudo o que ele entregou a waitUntil/respondWith. */
-async function disparar(fn: ((event: unknown) => void) | undefined, extra: Record<string, unknown> = {}) {
+
+async function trigger(fn: ((event: unknown) => void) | undefined, extra: Record<string, unknown> = {}) {
   const esperas: Promise<unknown>[] = [];
-  let resposta: Promise<unknown> | undefined;
+  let answer: Promise<unknown> | undefined;
   const event = {
     waitUntil: (p: Promise<unknown>) => esperas.push(p),
     respondWith: (p: Promise<unknown>) => {
-      resposta = p;
+      answer = p;
     },
     ...extra,
   };
   expect(fn).toBeTypeOf("function");
   fn?.(event);
   await Promise.all(esperas);
-  return { resposta: resposta ? await resposta : undefined, respondeu: resposta !== undefined };
+  return { resposta: answer ? await answer : undefined, respondeu: answer !== undefined };
 }
 
-const pushDe = (payload: unknown) => ({
+const pushOf = (payload: unknown) => ({
   data: {
     json: () => {
       if (typeof payload === "string") throw new SyntaxError("não é JSON");
@@ -78,83 +78,83 @@ const pushDe = (payload: unknown) => ({
   },
 });
 
-describe("push: todo push vira notificação", () => {
-  it("sem janela aberta, mostra com som e com a tag do payload", async () => {
-    const sw = carregar();
-    await disparar(sw.handlers.push, pushDe({ title: "Maria", body: "oi", tag: "msg:c1", href: "/app/inbox?id=c1" }));
+describe("push: every push becomes a notification", () => {
+  it("without open window, shows with sound and payload tag", async () => {
+    const sw = load();
+    await trigger(sw.handlers.push, pushOf({ title: "Maria", body: "oi", tag: "msg:c1", href: "/app/inbox?id=c1" }));
     expect(sw.showNotification).toHaveBeenCalledTimes(1);
-    const [titulo, opcoes] = sw.showNotification.mock.calls[0] ?? [];
+    const [titulo, options] = sw.showNotification.mock.calls[0] ?? [];
     expect(titulo).toBe("Maria");
-    expect(opcoes).toMatchObject({ tag: "msg:c1", silent: false, renotify: true, data: { href: "/app/inbox?id=c1" } });
-    expect(opcoes).not.toHaveProperty("badge");
+    expect(options).toMatchObject({ tag: "msg:c1", silent: false, renotify: true, data: { href: "/app/inbox?id=c1" } });
+    expect(options).not.toHaveProperty("badge");
   });
 
-  it("com o app à vista, AINDA mostra — calado, porque a página já tocou o som", async () => {
-    const sw = carregar({ janelas: [janela("/app/inbox")] });
-    await disparar(sw.handlers.push, pushDe({ title: "Maria", body: "oi", tag: "msg:c1" }));
+  it("with the app in view, it STILL shows — silent, because the page has already played the sound", async () => {
+    const sw = load({ janelas: [window("/app/inbox")] });
+    await trigger(sw.handlers.push, pushOf({ title: "Maria", body: "oi", tag: "msg:c1" }));
     expect(sw.showNotification).toHaveBeenCalledTimes(1);
     expect(sw.showNotification.mock.calls[0]?.[1]).toMatchObject({ tag: "msg:c1", silent: true, renotify: false });
   });
 
-  it("janela em foco LENDO a conversa: mostra (regra do iOS) e fecha em seguida", async () => {
-    const sw = carregar({ janelas: [janela("/app/inbox?id=c1", "visible", true)] });
-    await disparar(sw.handlers.push, pushDe({ title: "Maria", body: "oi", tag: "msg:c1" }));
+  it("window in focus READING the conversation: shows (iOS rule) and then closes", async () => {
+    const sw = load({ janelas: [window("/app/inbox?id=c1", "visible", true)] });
+    await trigger(sw.handlers.push, pushOf({ title: "Maria", body: "oi", tag: "msg:c1" }));
     expect(sw.showNotification).toHaveBeenCalledTimes(1);
     expect(sw.getNotifications).toHaveBeenCalledWith({ tag: "msg:c1" });
     expect(sw.fechar).toHaveBeenCalled();
   });
 
   it.each([
-    ["outra conversa aberta", janela("/app/inbox?id=c2", "visible", true)],
-    ["a conversa aberta, mas sem foco", janela("/app/inbox?id=c1", "visible", false)],
-  ])("%s: o aviso fica na bandeja", async (_nome, j) => {
-    const sw = carregar({ janelas: [j] });
-    await disparar(sw.handlers.push, pushDe({ title: "Maria", body: "oi", tag: "msg:c1" }));
+    ["outra conversa aberta", window("/app/inbox?id=c2", "visible", true)],
+    ["a conversa aberta, mas sem foco", window("/app/inbox?id=c1", "visible", false)],
+  ])("%s: the warning is in the tray", async (name, j) => {
+    const sw = load({ janelas: [j] });
+    await trigger(sw.handlers.push, pushOf({ title: "Maria", body: "oi", tag: "msg:c1" }));
     expect(sw.showNotification).toHaveBeenCalledTimes(1);
     expect(sw.fechar).not.toHaveBeenCalled();
   });
 
-  it("janela à vista fora do app (login) não cala: lá não há aviso local", async () => {
-    const sw = carregar({ janelas: [janela("/login")] });
-    await disparar(sw.handlers.push, pushDe({ title: "Maria", body: "oi", tag: "msg:c1" }));
+  it("window visible outside the app (login) does not shut down: there is no local warning there", async () => {
+    const sw = load({ janelas: [window("/login")] });
+    await trigger(sw.handlers.push, pushOf({ title: "Maria", body: "oi", tag: "msg:c1" }));
     expect(sw.showNotification.mock.calls[0]?.[1]).toMatchObject({ silent: false, renotify: true });
   });
 
-  it("tipo sem aviso local (tarefa) não é calado nem com o app à vista", async () => {
-    const sw = carregar({ janelas: [janela("/app/inbox")] });
-    await disparar(sw.handlers.push, pushDe({ title: "Tarefa", body: "ligar", tag: "task:t1" }));
+  it("type without local warning (task) is not silent even with the app in sight", async () => {
+    const sw = load({ janelas: [window("/app/inbox")] });
+    await trigger(sw.handlers.push, pushOf({ title: "Tarefa", body: "ligar", tag: "task:t1" }));
     expect(sw.showNotification.mock.calls[0]?.[1]).toMatchObject({ silent: false, renotify: true });
   });
 
-  it("payload que não é JSON mostra o aviso padrão", async () => {
-    const sw = carregar();
-    await disparar(sw.handlers.push, pushDe("texto solto"));
+  it("non-JSON payload shows default warning", async () => {
+    const sw = load();
+    await trigger(sw.handlers.push, pushOf("texto solto"));
     expect(sw.showNotification).toHaveBeenCalledTimes(1);
     expect(sw.showNotification.mock.calls[0]?.[0]).toBe("New message");
   });
 
-  it("tag vazia não derruba o aviso (renotify sem tag lança no navegador)", async () => {
-    const sw = carregar();
-    await disparar(sw.handlers.push, pushDe({ title: "Maria", body: "oi", tag: "" }));
+  it("empty tag does not drop the warning (renotify without tag throws it in the browser)", async () => {
+    const sw = load();
+    await trigger(sw.handlers.push, pushOf({ title: "Maria", body: "oi", tag: "" }));
     expect(sw.showNotification.mock.calls[0]?.[1]).toMatchObject({ tag: "msg" });
   });
 
-  it("se o navegador recusar as opções, mostra mesmo assim só com título e corpo", async () => {
-    const sw = carregar();
+  it("If the browser rejects the options, it still shows only the title and body", async () => {
+    const sw = load();
     sw.showNotification.mockRejectedValueOnce(new TypeError("opção recusada"));
-    await disparar(sw.handlers.push, pushDe({ title: "Maria", body: "oi", tag: "msg:c1" }));
+    await trigger(sw.handlers.push, pushOf({ title: "Maria", body: "oi", tag: "msg:c1" }));
     expect(sw.showNotification).toHaveBeenCalledTimes(2);
     expect(sw.showNotification.mock.calls[1]).toEqual(["Maria", { body: "oi" }]);
   });
 });
 
-describe("fetch: só a navegação sem rede ganha resposta do SW", () => {
-  const navegacao = (method = "GET") => ({ request: { mode: "navigate", method, url: ORIGEM + "/app/inbox" } });
+describe("fetch: only browsing without a network gets a response from SW", () => {
+  const navigation = (method = "GET") => ({ request: { mode: "navigate", method, url: ORIGIN + "/app/inbox" } });
 
-  it("navegação GET sem rede cai na página neutra, 503, sem dado nenhum", async () => {
-    const sw = carregar({ fetch: async () => Promise.reject(new TypeError("Failed to fetch")) });
-    const { resposta } = await disparar(sw.handlers.fetch, { ...navegacao(), preloadResponse: Promise.resolve(undefined) });
-    const r = resposta as Response;
+  it("GET navigation without network drops to neutral page, 503, no data", async () => {
+    const sw = load({ fetch: async () => Promise.reject(new TypeError("Failed to fetch")) });
+    const { resposta: answer } = await trigger(sw.handlers.fetch, { ...navigation(), preloadResponse: Promise.resolve(undefined) });
+    const r = answer as Response;
     expect(r.status).toBe(503);
     expect(r.headers.get("content-type")).toMatch(/^text\/html/);
     expect(r.headers.get("cache-control")).toBe("no-store");
@@ -163,123 +163,123 @@ describe("fetch: só a navegação sem rede ganha resposta do SW", () => {
     expect(html).toContain("Try again");
   });
 
-  it.each(["pt-BR", "es-AR"])("a página offline continua em inglês no navegador %s", async (lingua) => {
-    const sw = carregar({ lingua, fetch: async () => Promise.reject(new TypeError("x")) });
-    const { resposta } = await disparar(sw.handlers.fetch, { ...navegacao(), preloadResponse: Promise.resolve(undefined) });
-    const html = await (resposta as Response).text();
+  it.each(["pt-BR", "es-AR"])("the offline page remains in English in the browser %s", async (language) => {
+    const sw = load({ lingua: language, fetch: async () => Promise.reject(new TypeError("x")) });
+    const { resposta: answer } = await trigger(sw.handlers.fetch, { ...navigation(), preloadResponse: Promise.resolve(undefined) });
+    const html = await (answer as Response).text();
     expect(html).toContain('<html lang="en">');
     expect(html).toContain("No connection");
     expect(html).not.toContain("Sem conexão");
     expect(html).not.toContain("Sin conexión");
   });
 
-  it.each([307, 500])("resposta %i do servidor passa intacta (é o MESMO objeto)", async (status) => {
-    const doServidor = new Response(null, { status });
-    const sw = carregar({ fetch: async () => doServidor });
-    const { resposta } = await disparar(sw.handlers.fetch, { ...navegacao(), preloadResponse: Promise.resolve(undefined) });
-    expect(resposta).toBe(doServidor);
+  it.each([307, 500])("%i response from the server passes intact (it's the SAME object)", async (status) => {
+    const doServer = new Response(null, { status });
+    const sw = load({ fetch: async () => doServer });
+    const { resposta: answer } = await trigger(sw.handlers.fetch, { ...navigation(), preloadResponse: Promise.resolve(undefined) });
+    expect(answer).toBe(doServer);
   });
 
-  it("com navigation preload, usa a resposta dele e não busca de novo", async () => {
+  it("with navigation preload, use its answer and don't search again", async () => {
     const preload = new Response("pre");
-    const sw = carregar();
-    const { resposta } = await disparar(sw.handlers.fetch, { ...navegacao(), preloadResponse: Promise.resolve(preload) });
-    expect(resposta).toBe(preload);
+    const sw = load();
+    const { resposta: answer } = await trigger(sw.handlers.fetch, { ...navigation(), preloadResponse: Promise.resolve(preload) });
+    expect(answer).toBe(preload);
     expect(sw.fetch).not.toHaveBeenCalled();
   });
 
   it.each([
-    ["requisição que não é navegação", { request: { mode: "cors", method: "GET", url: ORIGEM + "/api/v1/x" } }],
-    ["navegação POST", navegacao("POST")],
-  ])("%s passa direto, sem respondWith", async (_nome, evento) => {
-    const sw = carregar();
-    const { respondeu } = await disparar(sw.handlers.fetch, evento);
-    expect(respondeu).toBe(false);
+    ["requisição que não é navegação", { request: { mode: "cors", method: "GET", url: ORIGIN + "/api/v1/x" } }],
+    ["navegação POST", navigation("POST")],
+  ])("%s goes straight through, without respondWith", async (name, eventLocal) => {
+    const sw = load();
+    const { respondeu: answered } = await trigger(sw.handlers.fetch, eventLocal);
+    expect(answered).toBe(false);
   });
 
-  it("instalar não registra rota estática: a página offline depende só do handler fetch", async () => {
-    // Num Chrome que tem addRoutes mas não conhece a condição `not`, a rota
-    // podia virar "tudo vai à rede", e a página offline sumiria calada.
-    const sw = carregar();
+  it("install does not register static route: the offline page depends only on the fetch handler", async () => {
+
+
+    const sw = load();
     const addRoutes = vi.fn().mockResolvedValue(undefined);
-    await disparar(sw.handlers.install, { addRoutes });
+    await trigger(sw.handlers.install, { addRoutes });
     expect(addRoutes).not.toHaveBeenCalled();
     expect(sw.self.skipWaiting).toHaveBeenCalled();
   });
 
-  it("ativar liga o navigation preload e assume as abas", async () => {
-    const sw = carregar();
-    await disparar(sw.handlers.activate);
+  it("activate turns on navigation preload and takes over the tabs", async () => {
+    const sw = load();
+    await trigger(sw.handlers.activate);
     expect(sw.enable).toHaveBeenCalled();
     expect(sw.self.clients.claim).toHaveBeenCalled();
   });
 });
 
-describe("clique na notificação", () => {
-  const clique = (href: string) => ({ notification: { close: vi.fn(), data: { href } } });
+describe("click on notification", () => {
+  const click = (href: string) => ({ notification: { close: vi.fn(), data: { href } } });
 
-  it("foca a janela do app (não a primeira qualquer) e navega para o destino", async () => {
-    const login = janela("/login");
-    const app = janela("/app/agenda");
-    const sw = carregar({ janelas: [login, app] });
-    await disparar(sw.handlers.notificationclick, clique("/app/inbox?id=c1"));
+  it("focuses on the app window (not the first one) and navigates to the destination", async () => {
+    const login = window("/login");
+    const app = window("/app/agenda");
+    const sw = load({ janelas: [login, app] });
+    await trigger(sw.handlers.notificationclick, click("/app/inbox?id=c1"));
     expect(app.focus).toHaveBeenCalled();
-    expect(app.navigate).toHaveBeenCalledWith(ORIGEM + "/app/inbox?id=c1");
+    expect(app.navigate).toHaveBeenCalledWith(ORIGIN + "/app/inbox?id=c1");
     expect(login.focus).not.toHaveBeenCalled();
   });
 
-  it("destino de outra origem vira o inbox", async () => {
-    const app = janela("/app");
-    const sw = carregar({ janelas: [app] });
-    await disparar(sw.handlers.notificationclick, clique("https://outro.example/x"));
-    expect(app.navigate).toHaveBeenCalledWith(ORIGEM + "/app/inbox");
+  it("destination from another origin turns to inbox", async () => {
+    const app = window("/app");
+    const sw = load({ janelas: [app] });
+    await trigger(sw.handlers.notificationclick, click("https://outro.example/x"));
+    expect(app.navigate).toHaveBeenCalledWith(ORIGIN + "/app/inbox");
   });
 
-  it("com várias janelas do app, vai para a que está em foco, não a primeira", async () => {
-    const atras = janela("/app/agenda", "hidden");
-    const visivel = janela("/app/contacts", "visible");
-    const emFoco = janela("/app/settings", "visible", true);
-    const sw = carregar({ janelas: [atras, visivel, emFoco] });
-    await disparar(sw.handlers.notificationclick, clique("/app/inbox?id=c1"));
-    expect(emFoco.navigate).toHaveBeenCalledWith(ORIGEM + "/app/inbox?id=c1");
-    expect(atras.navigate).not.toHaveBeenCalled();
+  it("with multiple app windows, go to the one with focus, not the first", async () => {
+    const behind = window("/app/agenda", "hidden");
+    const visible = window("/app/contacts", "visible");
+    const inFocus = window("/app/settings", "visible", true);
+    const sw = load({ janelas: [behind, visible, inFocus] });
+    await trigger(sw.handlers.notificationclick, click("/app/inbox?id=c1"));
+    expect(inFocus.navigate).toHaveBeenCalledWith(ORIGIN + "/app/inbox?id=c1");
+    expect(behind.navigate).not.toHaveBeenCalled();
   });
 
-  it("sem foco em nenhuma, prefere a visível", async () => {
-    const atras = janela("/app/agenda", "hidden");
-    const visivel = janela("/app/contacts", "visible");
-    const sw = carregar({ janelas: [atras, visivel] });
-    await disparar(sw.handlers.notificationclick, clique("/app/inbox?id=c1"));
-    expect(visivel.navigate).toHaveBeenCalled();
-    expect(atras.navigate).not.toHaveBeenCalled();
+  it("without focusing on any, prefers the visible", async () => {
+    const behind = window("/app/agenda", "hidden");
+    const visible = window("/app/contacts", "visible");
+    const sw = load({ janelas: [behind, visible] });
+    await trigger(sw.handlers.notificationclick, click("/app/inbox?id=c1"));
+    expect(visible.navigate).toHaveBeenCalled();
+    expect(behind.navigate).not.toHaveBeenCalled();
   });
 
-  it("aviso sem destino (o aviso local manda href vazio) só foca, não tira a pessoa da tela", async () => {
-    const app = janela("/app/settings/notifications", "visible", true);
-    const sw = carregar({ janelas: [app] });
-    await disparar(sw.handlers.notificationclick, clique(""));
+  it("warning without destination (the local warning sends an empty href) only focuses, does not remove the person from the screen", async () => {
+    const app = window("/app/settings/notifications", "visible", true);
+    const sw = load({ janelas: [app] });
+    await trigger(sw.handlers.notificationclick, click(""));
     expect(app.focus).toHaveBeenCalled();
     expect(app.navigate).not.toHaveBeenCalled();
     expect(app.postMessage).not.toHaveBeenCalled();
   });
 
-  it("aviso sem destino e sem janela abre o app", async () => {
-    const sw = carregar({ janelas: [] });
-    await disparar(sw.handlers.notificationclick, clique(""));
-    expect(sw.openWindow).toHaveBeenCalledWith(ORIGEM + "/app");
+  it("warning with no destination and no window opens the app", async () => {
+    const sw = load({ janelas: [] });
+    await trigger(sw.handlers.notificationclick, click(""));
+    expect(sw.openWindow).toHaveBeenCalledWith(ORIGIN + "/app");
   });
 
-  it("sem janela nenhuma, abre uma", async () => {
-    const sw = carregar({ janelas: [] });
-    await disparar(sw.handlers.notificationclick, clique("/app/inbox?id=c1"));
-    expect(sw.openWindow).toHaveBeenCalledWith(ORIGEM + "/app/inbox?id=c1");
+  it("without any windows, open one", async () => {
+    const sw = load({ janelas: [] });
+    await trigger(sw.handlers.notificationclick, click("/app/inbox?id=c1"));
+    expect(sw.openWindow).toHaveBeenCalledWith(ORIGIN + "/app/inbox?id=c1");
   });
 
-  it("navigate recusado (janela não controlada) cai no aviso à página", async () => {
-    const app = janela("/app");
+  it("navigate refused (window not controlled) drops page warning", async () => {
+    const app = window("/app");
     app.navigate = vi.fn().mockRejectedValue(new TypeError("não controlada"));
-    const sw = carregar({ janelas: [app] });
-    await disparar(sw.handlers.notificationclick, clique("/app/inbox?id=c1"));
-    expect(app.postMessage).toHaveBeenCalledWith({ type: "notify-open", href: ORIGEM + "/app/inbox?id=c1" });
+    const sw = load({ janelas: [app] });
+    await trigger(sw.handlers.notificationclick, click("/app/inbox?id=c1"));
+    expect(app.postMessage).toHaveBeenCalledWith({ type: "notify-open", href: ORIGIN + "/app/inbox?id=c1" });
   });
 });

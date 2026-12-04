@@ -3,8 +3,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-// jsdom não implementa captura de ponteiro; o gatilho do Select do Radix lê
-// `hasPointerCapture` antes de abrir (mesmo remédio do editor de regras).
+
+
 beforeAll(() => {
   const proto = window.HTMLElement.prototype as unknown as Record<string, unknown>;
   proto.hasPointerCapture ??= () => false;
@@ -24,17 +24,17 @@ import {
 } from "@/app/app/webhooks/_components/ActionConfigForm";
 import { DescricaoDasEtiquetas } from "@/app/app/webhooks/automacoes/[id]/_components/CaixaDaAutomacao";
 
-/** O formulário CONTROLADO — como o editor real, que re-renderiza a cada troca. */
-function montar(inicial: ActionItem) {
+
+function build(initial: ActionItem) {
   const onChange = vi.fn();
   function Editor() {
-    const [acao, setAcao] = React.useState(inicial);
+    const [action, setAction] = React.useState(initial);
     return (
       <ActionConfigForm
-        action={acao}
+        action={action}
         onChange={(next) => {
           onChange(next);
-          setAcao(next);
+          setAction(next);
         }}
       />
     );
@@ -44,8 +44,8 @@ function montar(inicial: ActionItem) {
   return { user, onChange };
 }
 
-/** Abre o seletor de destino e devolve as opções. */
-async function abrirDestino(user: ReturnType<typeof userEvent.setup>) {
+
+async function openDestination(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("combobox"));
   return {
     card: screen.getByRole("option", { name: "Card (current behavior)" }),
@@ -53,21 +53,21 @@ async function abrirDestino(user: ReturnType<typeof userEvent.setup>) {
   };
 }
 
-describe("o editor de automações expõe o destino da etiqueta", () => {
-  it("o rótulo e as DUAS opções estão na tela", async () => {
-    const { user } = montar(defaultActionConfig("add_tag"));
+describe("the automation editor exposes the tag destination", () => {
+  it("the label and BOTH options are on the screen", async () => {
+    const { user } = build(defaultActionConfig("add_tag"));
 
     expect(screen.getByText("Tag destination")).toBeInTheDocument();
-    const opcoes = await abrirDestino(user);
-    expect(opcoes.card).toBeInTheDocument();
-    expect(opcoes.contato).toBeInTheDocument();
+    const options = await openDestination(user);
+    expect(options.card).toBeInTheDocument();
+    expect(options.contato).toBeInTheDocument();
   });
 
-  it("escolher 'Contato do lead' grava destino: 'contato' no config", async () => {
-    const { user, onChange } = montar({ type: "add_tag", config: { tags: ["origem"] } });
+  it("choosing 'Lead contact' saves destination: 'contact' in config", async () => {
+    const { user, onChange } = build({ type: "add_tag", config: { tags: ["origem"] } });
 
-    const opcoes = await abrirDestino(user);
-    await user.click(opcoes.contato);
+    const options = await openDestination(user);
+    await user.click(options.contato);
 
     expect(onChange).toHaveBeenCalled();
     expect(onChange.mock.calls.at(-1)?.[0]).toEqual({
@@ -76,69 +76,69 @@ describe("o editor de automações expõe o destino da etiqueta", () => {
     });
   });
 
-  it("quem nunca mexeu continua SEM a chave — o padrão é implícito", () => {
+  it("whoever has never touched it remains WITHOUT the key — the pattern is implicit", () => {
     const padrao = defaultActionConfig("add_tag");
     expect(padrao.config).toEqual({ tags: [] });
     expect("destino" in padrao.config).toBe(false);
   });
 
-  it("o padrão visível é o CARD (a opção marcada a primeira vez)", async () => {
-    const { user } = montar({ type: "add_tag", config: { tags: ["origem"] } });
+  it("the visible pattern is CARD (the option selected the first time)", async () => {
+    const { user } = build({ type: "add_tag", config: { tags: ["origem"] } });
 
-    const opcoes = await abrirDestino(user);
-    expect(opcoes.card).toHaveAttribute("aria-selected", "true");
-    expect(opcoes.contato).toHaveAttribute("aria-selected", "false");
+    const options = await openDestination(user);
+    expect(options.card).toHaveAttribute("aria-selected", "true");
+    expect(options.contato).toHaveAttribute("aria-selected", "false");
   });
 
-  it("escrever nas tags DEPOIS de escolher o destino preserva a escolha", async () => {
-    const { user, onChange } = montar({ type: "add_tag", config: { tags: [] } });
+  it("writing in tags AFTER choosing the destination preserves the choice", async () => {
+    const { user, onChange } = build({ type: "add_tag", config: { tags: [] } });
 
-    const opcoes = await abrirDestino(user);
-    await user.click(opcoes.contato);
+    const options = await openDestination(user);
+    await user.click(options.contato);
     await user.type(screen.getByRole("textbox"), "origem, quente");
 
-    const ultimo = onChange.mock.calls.at(-1)?.[0] as {
+    const last = onChange.mock.calls.at(-1)?.[0] as {
       config: { tags: string[]; destino?: string };
     };
-    expect(ultimo.config.destino).toBe("contato");
-    expect(ultimo.config.tags).toEqual(["origem", "quente"]);
+    expect(last.config.destino).toBe("contato");
+    expect(last.config.tags).toEqual(["origem", "quente"]);
   });
 
-  it("o aviso de 'sem contato' só aparece com o destino contato", async () => {
-    const aviso = "With no linked contact, the tag is not applied.";
-    const { user } = montar(defaultActionConfig("add_tag"));
+  it("the 'no contact' warning only appears with the contact destination", async () => {
+    const notice = "With no linked contact, the tag is not applied.";
+    const { user } = build(defaultActionConfig("add_tag"));
 
-    // Padrão (sem a chave) e card: o card recebe a etiqueta mesmo sem
-    // contato, então a frase seria falsa aqui.
-    expect(screen.queryByText(aviso)).toBeNull();
 
-    const opcoes = await abrirDestino(user);
-    await user.click(opcoes.contato);
-    expect(screen.getByText(aviso)).toBeInTheDocument();
 
-    const devolta = await abrirDestino(user);
+    expect(screen.queryByText(notice)).toBeNull();
+
+    const options = await openDestination(user);
+    await user.click(options.contato);
+    expect(screen.getByText(notice)).toBeInTheDocument();
+
+    const devolta = await openDestination(user);
     await user.click(devolta.card);
-    expect(screen.queryByText(aviso)).toBeNull();
+    expect(screen.queryByText(notice)).toBeNull();
   });
 });
 
-describe("o editor oferece etiquetas Google Ads por escolha explícita", () => {
-  it("a caixa da ação salva mostra os campos em vez de pedir uma etiqueta literal", () => {
+describe("the publisher offers Google Ads tags by explicit choice", () => {
+  it("the saved action box shows the fields instead of asking for a literal label", () => {
     render(<DescricaoDasEtiquetas tipo="add_tag" config={{ tags: [], google_ads_fields: ["campaign", "adgroup"] }} />);
     expect(screen.getByText("Google Ads: Campaign, Ad group")).toBeInTheDocument();
     expect(screen.queryByText("Write at least one tag")).toBeNull();
   });
 
-  it("começa desmarcado e guarda campos, literais e destino ao editar", async () => {
-    const { user, onChange } = montar({ type: "add_tag", config: { tags: [] } });
+  it("starts unchecked and saves fields, literals and target when editing", async () => {
+    const { user, onChange } = build({ type: "add_tag", config: { tags: [] } });
     expect(screen.getByText("Automatic Google Ads tags (optional)")).toBeInTheDocument();
     expect(screen.getAllByRole("checkbox")).toHaveLength(5);
     for (const checkbox of screen.getAllByRole("checkbox")) expect(checkbox).not.toBeChecked();
 
     await user.click(screen.getByRole("checkbox", { name: "Campaign" }));
     await user.click(screen.getByRole("checkbox", { name: "Google Ads account" }));
-    const opcoes = await abrirDestino(user);
-    await user.click(opcoes.contato);
+    const options = await openDestination(user);
+    await user.click(options.contato);
     await user.type(screen.getByRole("textbox"), "origem");
 
     expect(onChange.mock.calls.at(-1)?.[0]).toEqual({ type: "add_tag", config: {
@@ -148,15 +148,15 @@ describe("o editor oferece etiquetas Google Ads por escolha explícita", () => {
     expect(onChange.mock.calls.at(-1)?.[0].config.google_ads_fields).toEqual(["account"]);
   });
 
-  it("reabre a seleção gravada e respeita o teto conjunto de dez", () => {
-    montar({ type: "add_tag", config: { tags: Array(9).fill("literal"), google_ads_fields: ["adgroup"] } });
+  it("reopens the recorded selection and respects the joint ceiling of ten", () => {
+    build({ type: "add_tag", config: { tags: Array(9).fill("literal"), google_ads_fields: ["adgroup"] } });
     expect(screen.getByRole("checkbox", { name: "Ad group" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Ad group" })).toBeEnabled();
     expect(screen.getByRole("checkbox", { name: "Campaign" })).toBeDisabled();
   });
 
-  it("a ação de tirar etiquetas conserva apenas a seleção literal", () => {
-    montar({ type: "remove_tag", config: { tags: ["literal"] } });
+  it("the action of removing tags only preserves the literal selection", () => {
+    build({ type: "remove_tag", config: { tags: ["literal"] } });
     expect(screen.queryByText("Automatic Google Ads tags (optional)")).toBeNull();
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
   });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { fonteDoFeedNaTela, urlMascarada } from "@/lib/catalogo/fonte-do-feed";
 
-const LINHA = {
+const ROW = {
   url: "https://usuario:senha@loja.com.br:8443/api/estoque.json?token=SEGREDO123",
   formato: "json",
   ultima_leitura_em: null,
@@ -10,23 +10,23 @@ const LINHA = {
   falhas_seguidas: 0,
   ultimo_erro: null,
 };
-const formatarData = (iso: string) => iso;
+const formatDate = (iso: string) => iso;
 
-describe("a URL do feed na tela", () => {
-  it("abaixo de manager: só o host, sem token, caminho nem credencial", () => {
-    const tela = fonteDoFeedNaTela(LINHA, { podeVerUrl: false, formatarData });
+describe("feed URL on screen", () => {
+  it("below manager: host only, without token, path or credentials", () => {
+    const screen = fonteDoFeedNaTela(ROW, { podeVerUrl: false, formatarData: formatDate });
 
-    expect(tela.url).toBe("loja.com.br:8443/…");
-    expect(tela.url).not.toContain("SEGREDO123");
-    expect(tela.url).not.toContain("senha");
-    expect(tela.url).not.toContain("estoque");
+    expect(screen.url).toBe("loja.com.br:8443/…");
+    expect(screen.url).not.toContain("SEGREDO123");
+    expect(screen.url).not.toContain("senha");
+    expect(screen.url).not.toContain("estoque");
   });
 
-  it("controle: manager+ vê a URL inteira (é quem a edita)", () => {
-    expect(fonteDoFeedNaTela(LINHA, { podeVerUrl: true, formatarData }).url).toBe(LINHA.url);
+  it("control: manager+ sees the complete URL because they edit it", () => {
+    expect(fonteDoFeedNaTela(ROW, { podeVerUrl: true, formatarData: formatDate }).url).toBe(ROW.url);
   });
 
-  it("URL ilegível vira reticências, nunca o texto cru", () => {
+  it("unreadable URLs become ellipses, never raw text", () => {
     expect(urlMascarada("não é url ?token=x")).toBe("…");
   });
 });

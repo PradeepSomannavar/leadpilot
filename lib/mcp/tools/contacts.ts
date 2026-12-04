@@ -1,4 +1,4 @@
-/** MCP read tools sobre /api/v1/contacts (Spec 11 §3.1). */
+
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -19,12 +19,12 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
  * Os telefones da ficha para a IA (Spec 31, B1): o tipo e o WhatsApp do
  * principal, e os extras com a MESMA forma da API (`GET /api/v1/contacts/{id}`). …
  */
-async function telefonesDaFichaParaIa(
+async function phonesOfRecordToAi(
   supabase: SupabaseClient,
   organizationId: string,
   contactId: string,
 ) {
-  const { data: principal } = await supabase
+  const { data: primary } = await supabase
     .from("contacts")
     .select("phone_type, phone_whatsapp")
     .eq("organization_id", organizationId)
@@ -36,13 +36,13 @@ async function telefonesDaFichaParaIa(
     .eq("organization_id", organizationId)
     .eq("contact_id", contactId);
   if (error) throw new Error(`contact_phones: ${error.message}`);
-  // Ordenado por created_at na memória: a leitura é pequena (poucos números por
-  // ficha) e a ordem fica explícita aqui, como na API.
-  const ordenados = [...(extras ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at));
+
+
+  const sorted = [...(extras ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at));
   return {
-    phone_type: principal?.phone_type ?? null,
-    phone_whatsapp: principal?.phone_whatsapp ?? null,
-    additional_phones: ordenados.map((e) => ({
+    phone_type: primary?.phone_type ?? null,
+    phone_whatsapp: primary?.phone_whatsapp ?? null,
+    additional_phones: sorted.map((e) => ({
       phone_number: e.phone_number,
       type: e.tipo,
       whatsapp: e.whatsapp,
@@ -68,7 +68,7 @@ export const crmSearchContacts: McpToolDefinition<typeof searchInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    const doTurno = ctx.contatoDoTurno;
+    const ofShift = ctx.contatoDoTurno;
     const result = await listContactsHandler(
       ctx.supabase,
       {
@@ -83,14 +83,14 @@ export const crmSearchContacts: McpToolDefinition<typeof searchInputShape> = {
       },
       // O escopo vai NA CONSULTA, antes do limite: filtrar a página depois
       // devolvia vazio quando o contato do turno não estava entre os primeiros …
-      doTurno,
+      ofShift,
     );
 
-    // A escrita já era escopada pelo contato do turno (`negocioDaEscritaDoTurno`);
-    const visiveis = doTurno ? result.contacts.filter((c) => c.id === doTurno) : result.contacts;
+
+    const visible = ofShift ? result.contacts.filter((c) => c.id === ofShift) : result.contacts;
 
     return {
-      contacts: visiveis.map((c) => ({
+      contacts: visible.map((c) => ({
         id: c.id,
         name: nomeDoContato(c),
         phone: c.phone_number,
@@ -98,14 +98,14 @@ export const crmSearchContacts: McpToolDefinition<typeof searchInputShape> = {
         tags: c.tags ?? [],
         is_blocked: c.is_blocked,
         is_anonymized: c.is_anonymized,
-        // Espelha a coluna como os outros selos: a lista já exclui pessoais por
-        // padrão (etapa 13), e este campo prova o elo coluna → ferramenta.
+
+
         is_personal: c.is_personal,
         created_at: c.created_at,
         last_activity_at: c.last_activity_at,
       })),
-      cursor: doTurno ? null : result.cursor,
-      has_more: doTurno ? false : result.has_more,
+      cursor: ofShift ? null : result.cursor,
+      has_more: ofShift ? false : result.has_more,
     };
   },
 };
@@ -123,8 +123,8 @@ export const crmGetContact: McpToolDefinition<typeof getInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    // RECUSA, e não tradução: trocar o uuid pedido pelo do contato do turno
-    // faria o modelo perguntar por um cliente e receber outro — a mesma razão …
+
+
     if (ctx.contatoDoTurno && input.contact_id !== ctx.contatoDoTurno) {
       return {
         permitido: false,
@@ -142,7 +142,7 @@ export const crmGetContact: McpToolDefinition<typeof getInputShape> = {
       },
       { contactId: input.contact_id, decryptPurpose: null },
     );
-    // RECUSA no tool, com motivo em texto para o modelo (molde do #2158 acima):
+
     // a ficha carrega telefone e e-mail, e pessoal está fora da operação.
     if (contact.is_personal === true) {
       return {
@@ -152,14 +152,14 @@ export const crmGetContact: McpToolDefinition<typeof getInputShape> = {
           "this contact was marked as personal — they're outside the operation: the profile isn't yours to open and nothing is written to them; carry on the conversation with whoever is talking.",
       };
     }
-    const telefones = await telefonesDaFichaParaIa(ctx.supabase, ctx.organizationId, contact.id);
+    const phones = await phonesOfRecordToAi(ctx.supabase, ctx.organizationId, contact.id);
     return {
       id: contact.id,
       name: contact.name,
       display_name: contact.display_name,
       email: contact.email,
       phone: contact.phone_number,
-      ...telefones,
+      ...phones,
       tags: contact.tags ?? [],
       source: contact.source,
       consent: contact.consent ?? {},
@@ -173,9 +173,9 @@ export const crmGetContact: McpToolDefinition<typeof getInputShape> = {
   },
 };
 
-// crm_propose_contact_field — o dado que o cliente disse, PROPOSTO
 
-const propostaShape = {
+
+const proposalShape = {
   contact_id: z.string().uuid(),
   campo: z
     .enum(CAMPOS_PROPONIVEIS)
@@ -189,55 +189,55 @@ const propostaShape = {
 };
 
 /** Proposta por padrão. As exceções de telefone vazio e nome vazio são opt-in. */
-export const crmProposeContactField: McpToolDefinition<typeof propostaShape> = {
+export const crmProposeContactField: McpToolDefinition<typeof proposalShape> = {
   name: "crm_propose_contact_field",
   description:
     "Records a piece of information provided by the customer as a PROPOSAL for a person to confirm. Use the name field only when the current message clearly states the customer's OWN name, including a direct answer to the question about their name. Don't treat greetings, agreement, refusals, requests, questions or instructions as names, nor another person's name. Copy the name given, without making it up or completing it. EXCEPTIONS with the organization's option turned on: a PHONE for a profile WITHOUT a number can be saved in E.164; a NAME with at least two parts for a profile WITHOUT a name can be saved when the server confirms this turn's real message. The options come turned off. Only the result reason aplicado_automaticamente allows saying the profile was updated. A different pre-existing name or phone, email and birthdate require human review. Without that reason in the result, only say someone will check it. A proposal already pending or an anonymized contact may prevent recording.",
-  inputSchema: propostaShape,
+  inputSchema: proposalShape,
   category: "write",
   requiresRole: "agent",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
     // Nenhum id ou trecho do modelo confere autoridade: só o job/limite do runtime.
-    const origemNome = input.campo === "name"
+    const originName = input.campo === "name"
       ? origemConfiavelDoNome(ctx, input.contact_id, currentExecutionJob(), currentExecutionBoundary())
       : null;
-    let textoOriginalDoNome: string | undefined;
-    if (origemNome) {
-      const nome = await registrarNomeInformado(getRequestPool(), origemNome, input.valor, guardServiceEffect);
-      if (nome.aplicado) {
+    let textOriginalOfName: string | undefined;
+    if (originName) {
+      const name = await registrarNomeInformado(getRequestPool(), originName, input.valor, guardServiceEffect);
+      if (name.aplicado) {
         // O rastro visível, como o do telefone: a auditoria gravada junto com o
         // nome não aparece na ficha. Nunca lança — o nome já está gravado.
         await registrarNomeAplicadoNaTimeline(ctx.supabase, {
           organizationId: ctx.organizationId,
-          contactId: origemNome.contactId,
-          nome: nome.nome,
+          contactId: originName.contactId,
+          nome: name.nome,
           agentId: ctx.actor.type === "ai_agent" ? (ctx.actor.agent_id ?? null) : null,
         });
         return {
           proposta_criada: false,
           motivo: "aplicado_automaticamente",
           campo: "name",
-          nome: nome.nome,
+          nome: name.nome,
           mensagem: "The name the person gave was SAVED on this contact's empty profile; you can say it was noted.",
         };
       }
-      textoOriginalDoNome = nome.textoOriginal;
+      textOriginalOfName = name.textoOriginal;
     }
     const r = await proporDadoDoContato(ctx.supabase, {
       organizationId: ctx.organizationId,
       contactId: input.contact_id,
       campo: input.campo,
       valor: input.valor,
-      trecho: textoOriginalDoNome ?? input.trecho ?? null,
-      ...(origemNome && textoOriginalDoNome !== undefined
-        ? { conversationId: origemNome.conversationId, messageId: origemNome.messageId } : {}),
+      trecho: textOriginalOfName ?? input.trecho ?? null,
+      ...(originName && textOriginalOfName !== undefined
+        ? { conversationId: originName.conversationId, messageId: originName.messageId } : {}),
       // ⚠️ `agent_id`, NUNCA `actor.id`: a coluna `crm_lead_activities.actor_agent_id`
-      // tem FK para `ai_agents`, e `actor.id` carrega o id do RUN (ou o do …
+
       agentId: ctx.actor.type === "ai_agent" ? (ctx.actor.agent_id ?? null) : null,
     });
 
-    // Mesmo payload de ator das outras tools de escrita. Inline porque
+
     // `retencao.ts` mantém o dele local — extrair para um módulo comum tocaria …
     const a =
       ctx.actor.type === "user"
@@ -245,8 +245,8 @@ export const crmProposeContactField: McpToolDefinition<typeof propostaShape> = {
         : { actorUserId: null, metadataActor: { actor_type: ctx.actor.type, actor_id: ctx.actor.id } };
 
     if (!r.criada) {
-      // Este é o ÚNICO desfecho em que a mensagem pode ser repetida ao
-      // cliente — ele aconteceu de verdade.
+
+
       if (r.motivo === "aplicado_automaticamente") {
         await audit({
           action: "contact.field_auto_applied",
@@ -255,7 +255,7 @@ export const crmProposeContactField: McpToolDefinition<typeof propostaShape> = {
           resourceType: "contact",
           resourceId: input.contact_id,
           requestId: ctx.requestId,
-          // Quem aplicou, quando e o par antes/depois da L-06 — SEM o `trecho`.
+
           metadata: {
             ...a.metadataActor,
             campo: input.campo,
@@ -274,9 +274,9 @@ export const crmProposeContactField: McpToolDefinition<typeof propostaShape> = {
         };
       }
 
-      // As mensagens são para o MODELO decidir o que fazer em seguida — e
-      // nenhuma delas é para repetir ao cliente.
-      const explicacao: Record<string, string> = {
+
+
+      const explanation: Record<string, string> = {
         contato_nao_encontrado: "I couldn't find that contact on this account.",
         contato_anonimizado:
           "this contact exercised the right to data deletion; their information can't be recorded.",
@@ -287,7 +287,7 @@ export const crmProposeContactField: McpToolDefinition<typeof propostaShape> = {
           "there's already a proposal for this same field waiting for a person's decision — don't create another.",
         erro: "I couldn't record the proposal right now.",
       };
-      return { proposta_criada: false, motivo: r.motivo, mensagem: explicacao[r.motivo] };
+      return { proposta_criada: false, motivo: r.motivo, mensagem: explanation[r.motivo] };
     }
 
     await audit({
@@ -297,7 +297,7 @@ export const crmProposeContactField: McpToolDefinition<typeof propostaShape> = {
       resourceType: "contact",
       resourceId: input.contact_id,
       requestId: ctx.requestId,
-      // O par antes/depois desde a PROPOSTA, mesma grafia de `team.role_changed`.
+
       // A proposta é uma intenção auditável mesmo que nunca vire escrita.
       metadata: {
         ...a.metadataActor,

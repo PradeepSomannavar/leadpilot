@@ -58,7 +58,7 @@ const CLASSIFY_GRAPH: FlowGraph = {
   ],
 };
 
-/** Acionamento → duas esperas adaptativas: o plano decide as DUAS de uma vez. */
+
 const PLAN_GRAPH: FlowGraph = {
   nodes: [
     { id: "t1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
@@ -188,8 +188,8 @@ describe("completeTurnForEnrollment — 'classified' (ai_classify)", () => {
     );
   });
 
-  it("nó com ramos nomeados: a classe conhecida vai pelo RAMO dela, não pelo fallback", async () => {
-    const grafoV2: FlowGraph = {
+  it("named branches route recognized classes through OWN branch, not fallback", async () => {
+    const graphV2: FlowGraph = {
       nodes: [
         {
           id: "ac1",
@@ -214,7 +214,7 @@ describe("completeTurnForEnrollment — 'classified' (ai_classify)", () => {
         { id: "e-escape", source: "ac1", target: "escape", priority: 0, condition: { type: "always" } },
       ],
     };
-    const { db, updateEnrollment } = fakeDb({ enrollment: enrollment({ current_node_id: "ac1" }), graph: grafoV2 });
+    const { db, updateEnrollment } = fakeDb({ enrollment: enrollment({ current_node_id: "ac1" }), graph: graphV2 });
 
     await completeTurnForEnrollment(db, "org-1", "enr-1", "ac1", { kind: "classified", class: "quente" }, clock);
 
@@ -238,11 +238,11 @@ describe("completeTurnForEnrollment — 'classified' (ai_classify)", () => {
   });
 });
 
-describe("completeTurnForEnrollment — 'planned' (acionamento, no trigger)", () => {
-  const noTrigger = () => enrollment({ current_node_id: "t1" });
+describe("completeTurnForEnrollment — planned activation at trigger", () => {
+  const inTrigger = () => enrollment({ current_node_id: "t1" });
 
-  it("grava o plano das DUAS esperas e sai do trigger para o 1º nó", async () => {
-    const { db, updateEnrollment, insertEnrollmentEvent } = fakeDb({ enrollment: noTrigger(), graph: PLAN_GRAPH });
+  it("stores BOTH wait plans and advances trigger to first node", async () => {
+    const { db, updateEnrollment, insertEnrollmentEvent } = fakeDb({ enrollment: inTrigger(), graph: PLAN_GRAPH });
 
     await completeTurnForEnrollment(
       db,
@@ -285,8 +285,8 @@ describe("completeTurnForEnrollment — 'planned' (acionamento, no trigger)", ()
     );
   });
 
-  it("proposta fora do intervalo do nó é grampeada e marcada — nunca aceita, nunca descartada em silêncio", async () => {
-    const { db, updateEnrollment } = fakeDb({ enrollment: noTrigger(), graph: PLAN_GRAPH });
+  it("out-of-range proposals clamp with marker, never silent acceptance/discard", async () => {
+    const { db, updateEnrollment } = fakeDb({ enrollment: inTrigger(), graph: PLAN_GRAPH });
 
     await completeTurnForEnrollment(
       db,
@@ -305,14 +305,14 @@ describe("completeTurnForEnrollment — 'planned' (acionamento, no trigger)", ()
       timing_plan: { esperas: Record<string, { escolhido_ms: number; proposto_ms: number; clampado: boolean }> };
     };
     expect(patch.timing_plan.esperas.w1).toMatchObject({
-      escolhido_ms: 1_800_000, // o máximo do nó
-      proposto_ms: 3 * 86_400_000, // o que a IA pediu, preservado para o dossiê
+      escolhido_ms: 1_800_000,
+      proposto_ms: 3 * 86_400_000,
       clampado: true,
     });
   });
 
-  it("espera sem proposta fica FORA do plano — o nó cai no máximo, não num número inventado", async () => {
-    const { db, updateEnrollment } = fakeDb({ enrollment: noTrigger(), graph: PLAN_GRAPH });
+  it("unproposed waits stay OUTSIDE plan and use maximum, never invented values", async () => {
+    const { db, updateEnrollment } = fakeDb({ enrollment: inTrigger(), graph: PLAN_GRAPH });
 
     await completeTurnForEnrollment(
       db,
@@ -327,7 +327,7 @@ describe("completeTurnForEnrollment — 'planned' (acionamento, no trigger)", ()
     expect(Object.keys(patch.timing_plan.esperas)).toEqual(["w1"]);
   });
 
-  it("lança quando o nó do turno não é o trigger", async () => {
+  it("throws when turn node is not trigger", async () => {
     const { db } = fakeDb({ enrollment: enrollment({ current_node_id: "w1" }), graph: PLAN_GRAPH });
     await expect(
       completeTurnForEnrollment(db, "org-1", "enr-1", "w1", { kind: "planned", modelo: "m", propostas: [] }, clock),
@@ -335,7 +335,7 @@ describe("completeTurnForEnrollment — 'planned' (acionamento, no trigger)", ()
   });
 });
 
-describe("completeTurnForEnrollment — obsolescência", () => {
+describe("completeTurnForEnrollment — stale turns", () => {
   it("no-ops when the enrollment already moved past the node the turn ran for", async () => {
     const { db, updateEnrollment } = fakeDb({ enrollment: enrollment({ current_node_id: "e1" }), graph: ACTION_GRAPH });
 
@@ -362,8 +362,8 @@ describe("completeTurnForEnrollment — obsolescência", () => {
 });
 
 
-describe("callback conserva a fronteira durante a conclusão", () => {
-  it.each(["classified", "planned"] as const)("%s não escreve se atendimento muda durante leitura do grafo", async (kind) => {
+describe("callback preserves boundary through completion", () => {
+  it.each(["classified", "planned"] as const)("%s writes nothing when service changes during graph read", async (kind) => {
     const planned = kind === "planned";
     const { db, updateEnrollment, insertEnrollmentEvent } = fakeDb({
       enrollment: enrollment({ current_node_id: planned ? "t1" : "ac1" }),
@@ -381,7 +381,7 @@ describe("callback conserva a fronteira durante a conclusão", () => {
 });
 
 
-it("adapter PG preserva provenance e leitor de inbound filtra a conversa solicitada", async () => {
+it("PG adapter preserves provenance; inbound reader filters requested conversation", async () => {
   const boundary = { organization_id: "org-1", contact_id: "contact-1", conversation_id: "conv-1", service_revision: 2, demanda_id: null, demanda_revision: null };
   let current = { ...boundary, status: "open", demanda_fechada_em: null };
   const query = vi.fn(async (sql: string) => ({ rows: sql.includes("from followup_enrollments")
@@ -398,61 +398,61 @@ it("adapter PG preserva provenance e leitor de inbound filtra a conversa solicit
   expect(values[2]).toBe("conv-1");
 });
 
-describe("adiamento: janela e depois ritmo, no MESMO job", () => {
-  const ABERTURA = new Date("2026-07-23T11:00:00.000Z");
-  const VIRADA = new Date("2026-07-24T03:00:00.000Z");
+describe("window then pacing deferrals share SAME job", () => {
+  const OPENING = new Date("2026-07-23T11:00:00.000Z");
+  const ROLLOVER = new Date("2026-07-24T03:00:00.000Z");
 
-  it("os dois motivos ficam registrados, com chaves distintas", async () => {
+  it("records both reasons with distinct keys", async () => {
     const { db, insertEnrollmentEvent } = fakeDb({ enrollment: enrollment(), graph: ACTION_GRAPH });
 
     await completeTurnForEnrollment(
       db, "org-1", "enr-1", "a1",
-      { kind: "deferred", until: ABERTURA, reason: "outside_window" }, clock, "job-1",
+      { kind: "deferred", until: OPENING, reason: "outside_window" }, clock, "job-1",
     );
     await completeTurnForEnrollment(
       db, "org-1", "enr-1", "a1",
-      { kind: "deferred", until: VIRADA, reason: "daily_cap" }, clock, "job-1",
+      { kind: "deferred", until: ROLLOVER, reason: "daily_cap" }, clock, "job-1",
     );
 
-    const chamadas = insertEnrollmentEvent.mock.calls.map((c) => c[0] as { idempotency_key: string; payload: Record<string, unknown> });
-    expect(chamadas).toHaveLength(2);
-    expect(chamadas[0]!.idempotency_key).not.toBe(chamadas[1]!.idempotency_key);
-    expect(chamadas[0]!.payload.reason).toBe("outside_window");
-    expect(chamadas[1]!.payload.reason).toBe("daily_cap");
+    const callsLocal = insertEnrollmentEvent.mock.calls.map((c) => c[0] as { idempotency_key: string; payload: Record<string, unknown> });
+    expect(callsLocal).toHaveLength(2);
+    expect(callsLocal[0]!.idempotency_key).not.toBe(callsLocal[1]!.idempotency_key);
+    expect(callsLocal[0]!.payload.reason).toBe("outside_window");
+    expect(callsLocal[1]!.payload.reason).toBe("daily_cap");
   });
 
-  it("`next_eval_at` AVANÇA no segundo adiamento — é o que a colisão desfazia", async () => {
+  it("next_eval_at ADVANCES on second deferral", async () => {
     const { db, updateEnrollment } = fakeDb({ enrollment: enrollment(), graph: ACTION_GRAPH });
 
     await completeTurnForEnrollment(
       db, "org-1", "enr-1", "a1",
-      { kind: "deferred", until: ABERTURA, reason: "outside_window" }, clock, "job-1",
+      { kind: "deferred", until: OPENING, reason: "outside_window" }, clock, "job-1",
     );
     await completeTurnForEnrollment(
       db, "org-1", "enr-1", "a1",
-      { kind: "deferred", until: VIRADA, reason: "daily_cap" }, clock, "job-1",
+      { kind: "deferred", until: ROLLOVER, reason: "daily_cap" }, clock, "job-1",
     );
 
     expect(updateEnrollment).toHaveBeenCalledTimes(2);
-    expect(updateEnrollment.mock.calls[0]![2]).toMatchObject({ next_eval_at: ABERTURA.toISOString() });
-    expect(updateEnrollment.mock.calls[1]![2]).toMatchObject({ next_eval_at: VIRADA.toISOString() });
+    expect(updateEnrollment.mock.calls[0]![2]).toMatchObject({ next_eval_at: OPENING.toISOString() });
+    expect(updateEnrollment.mock.calls[1]![2]).toMatchObject({ next_eval_at: ROLLOVER.toISOString() });
   });
 
-  it("nenhum dos dois faz o passo avançar nem o envio acontecer", async () => {
+  it("neither deferral advances steps or sends", async () => {
     const { db, updateEnrollment } = fakeDb({ enrollment: enrollment(), graph: ACTION_GRAPH });
 
     await completeTurnForEnrollment(
       db, "org-1", "enr-1", "a1",
-      { kind: "deferred", until: ABERTURA, reason: "outside_window" }, clock, "job-1",
+      { kind: "deferred", until: OPENING, reason: "outside_window" }, clock, "job-1",
     );
     await completeTurnForEnrollment(
       db, "org-1", "enr-1", "a1",
-      { kind: "deferred", until: VIRADA, reason: "daily_cap" }, clock, "job-1",
+      { kind: "deferred", until: ROLLOVER, reason: "daily_cap" }, clock, "job-1",
     );
 
-    for (const chamada of updateEnrollment.mock.calls) {
-      const patch = chamada[2] as Record<string, unknown>;
-      // Estacionar não é avançar: o passo continua devendo a conclusão.
+    for (const call of updateEnrollment.mock.calls) {
+      const patch = call[2] as Record<string, unknown>;
+
       expect(patch).not.toHaveProperty("steps_taken");
       expect(patch).not.toHaveProperty("current_node_id");
       expect(patch).not.toHaveProperty("status");
@@ -460,28 +460,28 @@ describe("adiamento: janela e depois ritmo, no MESMO job", () => {
     }
   });
 
-  it("REPLAY da MESMA decisão continua no-op — a correção não virou chave única por chamada", async () => {
+  it("replaying SAME decision remains no-op rather than unique-per-call", async () => {
     const { db, updateEnrollment, insertEnrollmentEvent } = fakeDb({ enrollment: enrollment(), graph: ACTION_GRAPH });
-    const mesma = { kind: "deferred", until: ABERTURA, reason: "outside_window" } as const;
+    const same = { kind: "deferred", until: OPENING, reason: "outside_window" } as const;
 
-    await completeTurnForEnrollment(db, "org-1", "enr-1", "a1", mesma, clock, "job-1");
-    await completeTurnForEnrollment(db, "org-1", "enr-1", "a1", mesma, clock, "job-1");
+    await completeTurnForEnrollment(db, "org-1", "enr-1", "a1", same, clock, "job-1");
+    await completeTurnForEnrollment(db, "org-1", "enr-1", "a1", same, clock, "job-1");
 
     expect(insertEnrollmentEvent).toHaveBeenCalledTimes(2);
-    // O segundo insert foi recusado pela chave repetida, e o patch NÃO reaplicou.
+
     expect(updateEnrollment).toHaveBeenCalledTimes(1);
   });
 
-  it("jobs DIFERENTES com o mesmo motivo seguem distintos", async () => {
+  it("DIFFERENT jobs sharing reasons remain distinct", async () => {
     const { db, updateEnrollment } = fakeDb({ enrollment: enrollment(), graph: ACTION_GRAPH });
 
     await completeTurnForEnrollment(
       db, "org-1", "enr-1", "a1",
-      { kind: "deferred", until: ABERTURA, reason: "outside_window" }, clock, "job-1",
+      { kind: "deferred", until: OPENING, reason: "outside_window" }, clock, "job-1",
     );
     await completeTurnForEnrollment(
       db, "org-1", "enr-1", "a1",
-      { kind: "deferred", until: VIRADA, reason: "outside_window" }, clock, "job-2",
+      { kind: "deferred", until: ROLLOVER, reason: "outside_window" }, clock, "job-2",
     );
 
     expect(updateEnrollment).toHaveBeenCalledTimes(2);

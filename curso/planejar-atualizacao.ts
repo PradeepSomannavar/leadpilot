@@ -1,9 +1,8 @@
-/** CLI sem acesso à bancada: publica somente o plano, nunca credenciais ou conteúdo de arquivos. */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { planejarAtualizacao, type IdiomaDoPlano } from "./atualizacao";
 
-const AJUDA = `Planeja a manutenção do curso entre commits, sem abrir o app ou segredos.
+const HELP = `Planeja a manutenção do curso entre commits, sem abrir o app ou segredos.
 
 Uso: pnpm exec tsx curso/planejar-atualizacao.ts [opções]
   --head <ref>           Commit a ensinar (padrão: HEAD).
@@ -19,34 +18,34 @@ e ancestral, seleciona rodada completa. Alterações locais não entram no diff.
 try {
   const args = process.argv.slice(2);
   if (args.includes("--help")) {
-    process.stdout.write(AJUDA);
+    process.stdout.write(HELP);
   } else {
     let head: string | undefined;
     let base: string | undefined;
-    let saida: string | undefined;
-    const idiomas: IdiomaDoPlano[] = [];
+    let output: string | undefined;
+    const languages: IdiomaDoPlano[] = [];
     for (let i = 0; i < args.length; i++) {
-      const chave = args[i];
-      if (!["--head", "--base", "--idioma", "--saida"].includes(chave!)) throw new Error("opção desconhecida; use --help");
-      const valor = args[++i];
-      if (!valor || valor.startsWith("--")) throw new Error("opção sem valor; use --help");
-      if (chave === "--head") head = valor;
-      if (chave === "--base") base = valor;
-      if (chave === "--saida") saida = valor;
-      if (chave === "--idioma") {
-        if (valor !== "pt-BR" && valor !== "es") throw new Error("idioma inválido; use pt-BR ou es");
-        idiomas.push(valor);
+      const key = args[i];
+      if (!["--head", "--base", "--idioma", "--saida"].includes(key!)) throw new Error("opção desconhecida; use --help");
+      const value = args[++i];
+      if (!value || value.startsWith("--")) throw new Error("opção sem valor; use --help");
+      if (key === "--head") head = value;
+      if (key === "--base") base = value;
+      if (key === "--saida") output = value;
+      if (key === "--idioma") {
+        if (value !== "pt-BR" && value !== "es") throw new Error("idioma inválido; use pt-BR ou es");
+        languages.push(value);
       }
     }
-    const plano = planejarAtualizacao({ repositorio: process.cwd(), head, base, idiomas: idiomas.length ? idiomas : undefined });
-    const json = `${JSON.stringify(plano, null, 2)}\n`;
-    if (saida) {
-      mkdirSync(path.dirname(path.resolve(saida)), { recursive: true });
-      writeFileSync(saida, json);
+    const plan = planejarAtualizacao({ repositorio: process.cwd(), head, base, idiomas: languages.length ? languages : undefined });
+    const json = `${JSON.stringify(plan, null, 2)}\n`;
+    if (output) {
+      mkdirSync(path.dirname(path.resolve(output)), { recursive: true });
+      writeFileSync(output, json);
     }
     process.stdout.write(json);
   }
-} catch (erro) {
-  process.stderr.write(`${erro instanceof Error ? erro.message : "falha ao planejar a atualização"}\n`);
+} catch (error) {
+  process.stderr.write(`${error instanceof Error ? error.message : "falha ao planejar a atualização"}\n`);
   process.exitCode = 1;
 }

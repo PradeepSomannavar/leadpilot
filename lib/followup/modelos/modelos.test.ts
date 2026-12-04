@@ -8,127 +8,127 @@ import { MODELOS_DE_FOLLOWUP, modeloPorId, modelosDoNicho } from "./index";
 import { horizonteDoModeloMs, toquesDoModelo } from "./tipos";
 import { montarEscada, rotuloDaEspera } from "./escada";
 
-const ETAPA = "44444444-4444-4444-8444-444444444444";
-const DIA_MS = 86_400_000;
+const STAGE = "44444444-4444-4444-8444-444444444444";
+const DAY_MS = 86_400_000;
 
-describe("catálogo de modelos de follow-up", () => {
-  it("tem as quatro jornadas de clínica, com id e nome únicos", () => {
-    const clinica = modelosDoNicho("clinica");
-    expect(clinica.map((m) => m.jornada)).toEqual(["Consultation", "Exam", "Surgery", "Missing"]);
+describe("follow-up template catalog", () => {
+  it("includes four clinic journeys with unique ids and names", () => {
+    const clinic = modelosDoNicho("clinica");
+    expect(clinic.map((m) => m.jornada)).toEqual(["Consultation", "Exam", "Surgery", "Missing"]);
     expect(new Set(MODELOS_DE_FOLLOWUP.map((m) => m.id)).size).toBe(MODELOS_DE_FOLLOWUP.length);
-    // `followup_flow_pointers` tem `unique (organization_id, name)`: dois
-    // modelos com o mesmo nome fariam o segundo bater 23505 na mesma org.
+
+
     expect(new Set(MODELOS_DE_FOLLOWUP.map((m) => m.nome)).size).toBe(MODELOS_DE_FOLLOWUP.length);
   });
 
-  it("acha modelo por id e não inventa o que não existe", () => {
+  it("finds templates by id without inventing missing ones", () => {
     expect(modeloPorId("clinica-exame-marcar")?.jornada).toBe("Exam");
     expect(modeloPorId("nao-existe")).toBeUndefined();
   });
 
-  describe.each(MODELOS_DE_FOLLOWUP.map((m) => [m.id, m] as const))("%s", (_id, modelo) => {
-    it("o grafo passa no schema que o banco e o construtor usam", () => {
-      const parsed = flowGraphSchema.safeParse(modelo.grafo);
+  describe.each(MODELOS_DE_FOLLOWUP.map((m) => [m.id, m] as const))("%s", (_id, model) => {
+    it("graphs pass shared database/builder schema", () => {
+      const parsed = flowGraphSchema.safeParse(model.grafo);
       expect(parsed.success ? null : parsed.error.issues).toBeNull();
     });
 
-    it("o grafo é PUBLICÁVEL — nenhuma saída solta, nenhum nó sem fim", () => {
-      const r = validateFlowForPublish(modelo.grafo);
+    it("graphs are PUBLISHABLE with connected outputs and terminating nodes", () => {
+      const r = validateFlowForPublish(model.grafo);
       expect(r.ok ? [] : r.errors).toEqual([]);
     });
 
-    it("o gatilho que ele monta é um `trigger_config` válido e cancela na resposta", () => {
-      const cfg = modelo.gatilho({ stageId: ETAPA });
+    it("generated trigger_config is valid and cancels on reply", () => {
+      const cfg = model.gatilho({ stageId: STAGE });
       const parsed = triggerConfigSchema.safeParse(cfg);
       expect(parsed.success ? null : parsed.error.issues).toBeNull();
-      // A regra do arquivo de clínica: respondeu, o atendimento assume.
+
       expect(parsed.success && parsed.data.cancel_on_reply).toBe(true);
     });
 
-    it("`pedeEtapa` é exatamente quem usa gatilho de etapa — senão a tela não pergunta e o publish recusa", () => {
-      const cfg = modelo.gatilho({ stageId: ETAPA });
-      expect(cfg.kind === "stage_change").toBe(modelo.pedeEtapa);
+    it("pedeEtapa exactly matches stage-trigger templates for UI/publish consistency", () => {
+      const cfg = model.gatilho({ stageId: STAGE });
+      expect(cfg.kind === "stage_change").toBe(model.pedeEtapa);
     });
 
-    it("o gatilho tem motor vivo — publicar um kind sem motor deixa fluxo morto com cara de vivo", () => {
+    it("trigger kinds have live engines rather than dead published flows", () => {
       // Mesma lista que `app/api/v1/ai/followup-flows/[id]/publish/route.ts`
       // aplica como allowlist. Um modelo fora dela instala e nunca dispara.
       expect(["manual", "webhook", "silence", "stage_change", "case_opened", "appointment_no_show", "lead_created"]).toContain(
-        modelo.gatilho({ stageId: ETAPA }).kind,
+        model.gatilho({ stageId: STAGE }).kind,
       );
     });
 
-    it("nenhum texto interpola campo da ficha — é o que impede dado de saúde de vazar na mensagem", () => {
-      for (const no of modelo.grafo.nodes) {
-        if (no.type !== "action") continue;
-        expect(no.config.mode).toBe("text");
-        const corpo = no.config.mode === "text" ? no.config.body : "";
-        expect(corpo).not.toMatch(/\{\{/);
-        expect(corpo.trim().length).toBeGreaterThan(20);
+    it("no text interpolates profile fields, preventing health-data leakage", () => {
+      for (const inValue of model.grafo.nodes) {
+        if (inValue.type !== "action") continue;
+        expect(inValue.config.mode).toBe("text");
+        const bodyLocal = inValue.config.mode === "text" ? inValue.config.body : "";
+        expect(bodyLocal).not.toMatch(/\{\{/);
+        expect(bodyLocal.trim().length).toBeGreaterThan(20);
       }
     });
 
-    it("é acíclico — o cálculo do horizonte percorre o grafo e dependeria disso para terminar", () => {
-      const saidas = new Map<string, string[]>();
-      for (const e of modelo.grafo.edges) {
-        saidas.set(e.source, [...(saidas.get(e.source) ?? []), e.target]);
+    it("acyclic graphs guarantee horizon calculation terminates", () => {
+      const outputs = new Map<string, string[]>();
+      for (const e of model.grafo.edges) {
+        outputs.set(e.source, [...(outputs.get(e.source) ?? []), e.target]);
       }
-      const visitando = new Set<string>();
-      const pronto = new Set<string>();
-      const temCiclo = (id: string): boolean => {
-        if (visitando.has(id)) return true;
-        if (pronto.has(id)) return false;
-        visitando.add(id);
-        const achou = (saidas.get(id) ?? []).some(temCiclo);
-        visitando.delete(id);
-        pronto.add(id);
-        return achou;
+      const visiting = new Set<string>();
+      const ready = new Set<string>();
+      const hasCycle = (id: string): boolean => {
+        if (visiting.has(id)) return true;
+        if (ready.has(id)) return false;
+        visiting.add(id);
+        const found = (outputs.get(id) ?? []).some(hasCycle);
+        visiting.delete(id);
+        ready.add(id);
+        return found;
       };
-      expect(modelo.grafo.nodes.some((n) => temCiclo(n.id))).toBe(false);
+      expect(model.grafo.nodes.some((n) => hasCycle(n.id))).toBe(false);
     });
 
-    it("conta os toques e o horizonte a partir do grafo", () => {
-      expect(toquesDoModelo(modelo.grafo)).toBeGreaterThanOrEqual(3);
-      expect(horizonteDoModeloMs(modelo.grafo)).toBeGreaterThan(0);
+    it("derives touches and horizon from graph", () => {
+      expect(toquesDoModelo(model.grafo)).toBeGreaterThanOrEqual(3);
+      expect(horizonteDoModeloMs(model.grafo)).toBeGreaterThan(0);
     });
   });
 
 
-  it("a cirurgia acompanha por semanas e a falta por dias — o prazo É o modelo", () => {
-    const cirurgia = modeloPorId("clinica-cirurgia-decisao")!;
-    const falta = modeloPorId("clinica-falta-remarcar")!;
-    expect(horizonteDoModeloMs(cirurgia.grafo)).toBeGreaterThan(60 * DIA_MS);
-    expect(horizonteDoModeloMs(falta.grafo)).toBeLessThan(15 * DIA_MS);
+  it("surgery spans weeks; missed appointments span days", () => {
+    const surgery = modeloPorId("clinica-cirurgia-decisao")!;
+    const missing = modeloPorId("clinica-falta-remarcar")!;
+    expect(horizonteDoModeloMs(surgery.grafo)).toBeGreaterThan(60 * DAY_MS);
+    expect(horizonteDoModeloMs(missing.grafo)).toBeLessThan(15 * DAY_MS);
   });
 });
 
-describe("escada de toques", () => {
-  it("liga as três saídas de todo nó de resposta — é o que o publish cobra", () => {
-    const grafo = montarEscada({
-      prazoDeRespostaMs: 2 * DIA_MS,
+describe("touch ladder", () => {
+  it("connects all three reply-node outputs required by publishing", () => {
+    const graph = montarEscada({
+      prazoDeRespostaMs: 2 * DAY_MS,
       sim: { rotulo: "Topou", padrao: "quero" },
       notaDeResposta: "nota",
       toques: [
         { rotulo: "um", texto: "primeiro toque do fluxo, com texto de verdade" },
-        { esperaAntesMs: DIA_MS, rotulo: "dois", texto: "segundo toque do fluxo, com texto de verdade" },
+        { esperaAntesMs: DAY_MS, rotulo: "dois", texto: "segundo toque do fluxo, com texto de verdade" },
       ],
     });
-    const saidasDaPrimeira = grafo.edges.filter((e) => e.source === "resposta-1");
-    expect(saidasDaPrimeira.map((e) => e.condition).sort((a, b) => a.type.localeCompare(b.type))).toEqual([
+    const outputsFromFirst = graph.edges.filter((e) => e.source === "resposta-1");
+    expect(outputsFromFirst.map((e) => e.condition).sort((a, b) => a.type.localeCompare(b.type))).toEqual([
       { type: "always" },
       { type: "branch", branch_id: "topou" },
       { type: "branch", branch_id: "no_reply" },
     ]);
-    // "sem resposta" do toque 1 tem de cair no degrau seguinte, não num fim:
-    // a escada que não anda manda uma mensagem só e se chama de sequência.
-    expect(saidasDaPrimeira.find((e) => e.condition.type === "branch" && e.condition.branch_id === "no_reply")?.target)
+
+
+    expect(outputsFromFirst.find((e) => e.condition.type === "branch" && e.condition.branch_id === "no_reply")?.target)
       .toBe("espera-2");
-    expect(validateFlowForPublish(grafo).ok).toBe(true);
+    expect(validateFlowForPublish(graph).ok).toBe(true);
   });
 
-  it("escreve a espera em dias e horas, nunca em milissegundos", () => {
-    expect(rotuloDaEspera(DIA_MS)).toBe("Espera 1 dia");
-    expect(rotuloDaEspera(21 * DIA_MS)).toBe("Espera 21 dias");
+  it("describes waits in days/hours, never milliseconds", () => {
+    expect(rotuloDaEspera(DAY_MS)).toBe("Espera 1 dia");
+    expect(rotuloDaEspera(21 * DAY_MS)).toBe("Espera 21 dias");
     expect(rotuloDaEspera(2 * 3_600_000)).toBe("Espera 2 horas");
   });
 });

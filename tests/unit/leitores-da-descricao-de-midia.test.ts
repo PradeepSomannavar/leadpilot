@@ -5,45 +5,45 @@ import { describe, expect, it } from "vitest";
 
 import { LEITORES_DA_DESCRICAO } from "@/lib/messaging/media/leitura-adiada";
 
-const RAIZ = join(__dirname, "..", "..");
+const ROOT = join(__dirname, "..", "..");
 const RAIZES = ["lib", "app", "workers", "components", "hooks"];
 
-function arquivos(dir: string): string[] {
+function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = join(dir, e.name);
-    if (e.isDirectory()) return e.name === "node_modules" ? [] : arquivos(p);
+    if (e.isDirectory()) return e.name === "node_modules" ? [] : files(p);
     return /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [p] : [];
   });
 }
 
-// Formas que mencionam a coluna sem expor o texto a ninguém.
-const FORMAS_SQL_QUE_NAO_LEEM = [
+
+const FORMS_SQL_THAT_NOT_READ = [
   /add column if not exists media_derived_text text/,
   /media_derived_text\s*=\s*null/,
-  /media_derived_text is not null/, // o filtro da cura que a zera
+  /media_derived_text is not null/,
 ];
 
-function leitoresEmSql(sql: string): string[] {
+function leitoresInSql(sql: string): string[] {
   return sql
     .split("\n")
-    .map((linha, i) => ({ codigo: linha.replace(/--.*$/, ""), n: i + 1 }))
-    .filter(({ codigo }) => codigo.includes("media_derived_text"))
-    .filter(({ codigo }) => !FORMAS_SQL_QUE_NAO_LEEM.some((f) => f.test(codigo)))
-    .map(({ codigo, n }) => `baseline.sql:${n}: ${codigo.trim()}`);
+    .map((row, i) => ({ codigo: row.replace(/--.*$/, ""), n: i + 1 }))
+    .filter(({ codigo: code }) => code.includes("media_derived_text"))
+    .filter(({ codigo: code }) => !FORMS_SQL_THAT_NOT_READ.some((f) => f.test(code)))
+    .map(({ codigo: code, n }) => `baseline.sql:${n}: ${code.trim()}`);
 }
 
-describe("leitores da descrição de mídia × predicado da trava", () => {
-  const achados = RAIZES.flatMap((r) => arquivos(join(RAIZ, r)))
+describe("media description readers × lock predicate", () => {
+  const achados = RAIZES.flatMap((r) => files(join(ROOT, r)))
     .filter((p) => !p.endsWith("database.types.ts"))
     .filter((p) => readFileSync(p, "utf8").includes("media_derived_text"))
-    .map((p) => relative(RAIZ, p).split("\\").join("/"))
+    .map((p) => relative(ROOT, p).split("\\").join("/"))
     .sort();
 
-  it("a varredura enxerga leitores (controle positivo)", () => {
+  it("scan sees readers (positive control)", () => {
     expect(achados).toContain("lib/agent-engine/edge/crm/get-lead-context.ts");
   });
 
-  it("o mapa é exatamente o conjunto de arquivos que tocam a coluna", () => {
+  it("the map is exactly the set of files that touch the column", () => {
     const mapeados = Object.keys(LEITORES_DA_DESCRICAO).sort();
     expect(
       achados,
@@ -53,20 +53,20 @@ describe("leitores da descrição de mídia × predicado da trava", () => {
     ).toEqual(mapeados);
   });
 
-  it("baseline.sql: nenhum leitor em SQL fora do mapa", () => {
-    const sql = readFileSync(join(RAIZ, "supabase", "baseline.sql"), "utf8");
+  it("baseline.sql: no readers in SQL outside the map", () => {
+    const sql = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
     expect(sql, "a varredura do SQL não enxerga a coluna (controle positivo)").toContain(
       "add column if not exists media_derived_text text",
     );
     expect(
-      leitoresEmSql(sql),
+      leitoresInSql(sql),
       "Função, view ou coluna gerada do baseline lê media_derived_text. Diga em LEITORES_DA_DESCRICAO " +
         "qual componente de haLeitorDaDescricao a cobre (ou some-a ao predicado) e acrescente a forma aqui.",
     ).toEqual([]);
   });
 
-  it("controle: um leitor em SQL é acusado", () => {
-    expect(leitoresEmSql("create view v as select m.media_derived_text from public.messages m;")).toHaveLength(1);
-    expect(leitoresEmSql("  -- comentário que cita media_derived_text\nupdate m set media_derived_text = null;")).toEqual([]);
+  it("control: a reader in SQL is accused", () => {
+    expect(leitoresInSql("create view v as select m.media_derived_text from public.messages m;")).toHaveLength(1);
+    expect(leitoresInSql("  -- comentário que cita media_derived_text\nupdate m set media_derived_text = null;")).toEqual([]);
   });
 });

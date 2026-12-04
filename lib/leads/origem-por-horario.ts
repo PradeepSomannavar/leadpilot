@@ -1,4 +1,4 @@
-/** A ORIGEM DA PÁGINA QUANDO O CÓDIGO NÃO VEIO — casada pelo HORÁRIO do clique. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ORIGEM_DO_WHATSAPP } from "@/lib/channels/origem-do-negocio";
@@ -13,13 +13,13 @@ import {
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-/** Quanto tempo depois do clique a primeira mensagem ainda é "de quem clicou". */
+
 export const JANELA_DO_CLIQUE_MINUTOS = 10;
 
-/** Mais que isso numa janela de minutos é tráfego que a inferência não resolve. */
-const MAXIMO_DE_CANDIDATOS = 20;
 
-/** A chave da empresa. AUSENTE É DESLIGADO, e isso é a decisão (doc 259). */
+const MAXIMUM_OF_CANDIDATES = 20;
+
+
 export function origemPorHorarioLigada(settings: unknown): boolean {
   if (!settings || typeof settings !== "object") return false;
   const conversions = (settings as Record<string, unknown>).conversions;
@@ -27,70 +27,67 @@ export function origemPorHorarioLigada(settings: unknown): boolean {
   return (conversions as Record<string, unknown>).site_origin_by_click_time === true;
 }
 
-/**
- * A chave é lida por mensagem sem código; o memo faz disso uma leitura a cada
- * 30 s por organização, e não uma por mensagem. Ligar na tela vale em até 30 s.
- */
-const TTL_DA_CHAVE_MS = 30_000;
-const memoDaChave = new Map<string, { at: number; ligada: boolean }>();
 
-/** Esvazia o memo. Usado pelos testes. */
+const TTL_OF_KEY_MS = 30_000;
+const memoOfKey = new Map<string, { at: number; ligada: boolean }>();
+
+
 export function esquecerChaveDaOrigemPorHorario(): void {
-  memoDaChave.clear();
+  memoOfKey.clear();
 }
 
-/** LANÇA quando a leitura falha: quem chama trata como desligada (não deduz). */
-async function chaveLigada(admin: Admin, organizationId: string): Promise<boolean> {
-  const emMemo = memoDaChave.get(organizationId);
-  if (emMemo && Date.now() - emMemo.at < TTL_DA_CHAVE_MS) return emMemo.ligada;
+
+async function keyEnabled(admin: Admin, organizationId: string): Promise<boolean> {
+  const inMemo = memoOfKey.get(organizationId);
+  if (inMemo && Date.now() - inMemo.at < TTL_OF_KEY_MS) return inMemo.ligada;
   const { data, error } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", organizationId)
     .maybeSingle();
   if (error) throw new Error(`reading the key failed: ${error.message}`);
-  const ligada = origemPorHorarioLigada((data as { settings?: unknown } | null)?.settings);
-  memoDaChave.set(organizationId, { at: Date.now(), ligada });
-  return ligada;
+  const enabled = origemPorHorarioLigada((data as { settings?: unknown } | null)?.settings);
+  memoOfKey.set(organizationId, { at: Date.now(), ligada: enabled });
+  return enabled;
 }
 
 export interface CliqueCandidato {
   id: string;
   utm: Record<string, string>;
   createdAt: string;
-  /** O número de destino do link (E.164). */
+
   numeroDoLink: string | null;
 }
 
 export interface CliqueEscolhido {
   cliqueId: string;
-  /** Só as UTMs em que todos os candidatos concordam. */
+
   utm: Record<string, string>;
   candidatos: number;
 }
 
-const soDigitos = (valor: string | null | undefined) => (valor ?? "").replace(/\D/g, "");
+const onlyDigits = (value: string | null | undefined) => (value ?? "").replace(/\D/g, "");
 
-/** Puro: decide qual clique é de quem acabou de escrever, ou nenhum. */
+
 export function escolherCliquePorHorario(
-  candidatos: CliqueCandidato[],
-  numeroDaSessao: string | null,
+  candidates: CliqueCandidato[],
+  numberOfSession: string | null,
 ): CliqueEscolhido | null {
-  const numero = soDigitos(numeroDaSessao);
-  const doNumero = numero
-    ? candidatos.filter((c) => soDigitos(c.numeroDoLink) === numero)
-    : candidatos;
-  if (doNumero.length === 0) return null;
+  const number = onlyDigits(numberOfSession);
+  const ofNumber = number
+    ? candidates.filter((c) => onlyDigits(c.numeroDoLink) === number)
+    : candidates;
+  if (ofNumber.length === 0) return null;
 
-  const ordenados = [...doNumero].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  const maisRecente = ordenados[0];
-  if (!maisRecente) return null;
-  const outros = ordenados.slice(1);
-  const utm = outros.reduce<Record<string, string>>(
-    (comum, c) => Object.fromEntries(Object.entries(comum).filter(([k, v]) => c.utm[k] === v)),
-    { ...maisRecente.utm },
+  const sorted = [...ofNumber].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const moreRecent = sorted[0];
+  if (!moreRecent) return null;
+  const others = sorted.slice(1);
+  const utm = others.reduce<Record<string, string>>(
+    (common, c) => Object.fromEntries(Object.entries(common).filter(([k, v]) => c.utm[k] === v)),
+    { ...moreRecent.utm },
   );
-  return { cliqueId: maisRecente.id, utm, candidatos: ordenados.length };
+  return { cliqueId: moreRecent.id, utm, candidatos: sorted.length };
 }
 
 export interface EntradaParaHorario {
@@ -100,59 +97,59 @@ export interface EntradaParaHorario {
   channelSessionId: string;
 }
 
-/** Tenta dar ao contato a origem de um clique cujo código não veio no texto. */
+
 export async function casarOrigemPorHorario(
   admin: Admin,
-  entrada: EntradaParaHorario,
+  entry: EntradaParaHorario,
 ): Promise<void> {
-  const { organizationId, contactId, messageId, channelSessionId } = entrada;
+  const { organizationId, contactId, messageId, channelSessionId } = entry;
   if (!messageId) return;
 
   try {
-    if (!(await chaveLigada(admin, organizationId))) return;
+    if (!(await keyEnabled(admin, organizationId))) return;
 
-    const desde = new Date(Date.now() - JANELA_DO_CLIQUE_MINUTOS * 60_000).toISOString();
-    const { data: cliques, error } = await admin
+    const since = new Date(Date.now() - JANELA_DO_CLIQUE_MINUTOS * 60_000).toISOString();
+    const { data: clicks, error } = await admin
       .from("meta_ads_click_refs")
       .select("id, utm, created_at, tracking_link_id")
       .eq("organization_id", organizationId)
       .not("tracking_link_id", "is", null)
       .is("matched_at", null)
       .is("contact_id", null)
-      .gte("created_at", desde)
+      .gte("created_at", since)
       .order("created_at", { ascending: false })
-      .limit(MAXIMO_DE_CANDIDATOS);
+      .limit(MAXIMUM_OF_CANDIDATES);
     if (error) throw new Error(error.message);
-    if (!cliques || cliques.length === 0) return;
+    if (!clicks || clicks.length === 0) return;
 
     if (!(await ehAPrimeiraMensagemDoContato(admin, organizationId, contactId, messageId))) return;
 
-    // Quem já tem origem não é órfão: o anúncio foi estampado agora mesmo pela
-    // ingestão, ou o contato veio do site por outro caminho.
-    const { data: contato, error: erroDoContato } = await admin
+
+
+    const { data: contact, error: errorOfContact } = await admin
       .from("contacts")
       .select("source, source_metadata")
       .eq("organization_id", organizationId)
       .eq("id", contactId)
       .maybeSingle();
-    if (erroDoContato) throw new Error(erroDoContato.message);
-    const sourceAnterior = (contato as { source?: string | null } | null)?.source ?? null;
-    const metadata = (contato?.source_metadata ?? {}) as Record<string, unknown>;
-    if (!contato || metadata.ad_platform != null) return;
+    if (errorOfContact) throw new Error(errorOfContact.message);
+    const sourcePrevious = (contact as { source?: string | null } | null)?.source ?? null;
+    const metadata = (contact?.source_metadata ?? {}) as Record<string, unknown>;
+    if (!contact || metadata.ad_platform != null) return;
 
-    const linhas = cliques as Array<{
+    const rows = clicks as Array<{
       id: string;
       utm: unknown;
       created_at: string;
       tracking_link_id: string;
     }>;
-    const idsDosLinks = [...new Set(linhas.map((c) => c.tracking_link_id))];
-    const [links, sessao] = await Promise.all([
+    const idsOfLinks = [...new Set(rows.map((c) => c.tracking_link_id))];
+    const [links, session] = await Promise.all([
       admin
         .from("ad_tracking_links")
         .select("id, whatsapp_e164")
         .eq("organization_id", organizationId)
-        .in("id", idsDosLinks),
+        .in("id", idsOfLinks),
       admin
         .from("channel_sessions")
         .select("phone_number")
@@ -161,53 +158,53 @@ export async function casarOrigemPorHorario(
         .maybeSingle(),
     ]);
     if (links.error) throw new Error(links.error.message);
-    const numeroDoLink = new Map(
+    const numberOfLink = new Map(
       ((links.data ?? []) as Array<{ id: string; whatsapp_e164: string }>).map((l) => [
         l.id,
         l.whatsapp_e164,
       ]),
     );
 
-    const escolha = escolherCliquePorHorario(
-      linhas.map((c) => ({
+    const choice = escolherCliquePorHorario(
+      rows.map((c) => ({
         id: c.id,
         utm: normalizarUtm(c.utm),
         createdAt: c.created_at,
-        numeroDoLink: numeroDoLink.get(c.tracking_link_id) ?? null,
+        numeroDoLink: numberOfLink.get(c.tracking_link_id) ?? null,
       })),
-      (sessao.data as { phone_number: string | null } | null)?.phone_number ?? null,
+      (session.data as { phone_number: string | null } | null)?.phone_number ?? null,
     );
-    if (!escolha) return;
+    if (!choice) return;
 
-    // Reserva com a MESMA trava da leitura: dois contatos novos ao mesmo tempo
-    // não levam o mesmo clique — o segundo encontra `contact_id` preenchido.
-    const { data: reservado, error: erroDaReserva } = await admin
+
+
+    const { data: reserved, error: errorOfReservation } = await admin
       .from("meta_ads_click_refs")
       .update({ contact_id: contactId })
       .eq("organization_id", organizationId)
-      .eq("id", escolha.cliqueId)
+      .eq("id", choice.cliqueId)
       .is("matched_at", null)
       .is("contact_id", null)
       .select("id")
       .maybeSingle();
-    if (erroDaReserva) throw new Error(erroDaReserva.message);
-    if (!reservado) return;
+    if (errorOfReservation) throw new Error(errorOfReservation.message);
+    if (!reserved) return;
 
-    const gravou = await estamparOrigemDaPagina(
+    const saved = await estamparOrigemDaPagina(
       admin,
       organizationId,
       contactId,
-      { utm: escolha.utm, capturadaEm: new Date().toISOString() },
-      { inferidaPor: "horario", sourceAnterior },
+      { utm: choice.utm, capturadaEm: new Date().toISOString() },
+      { inferidaPor: "horario", sourceAnterior: sourcePrevious },
     );
-    if (!gravou) {
-      // Sem a origem no contato, o clique volta a ser órfão em vez de contar
-      // um contato que a ficha não mostra.
+    if (!saved) {
+
+
       await admin
         .from("meta_ads_click_refs")
         .update({ contact_id: null })
         .eq("organization_id", organizationId)
-        .eq("id", escolha.cliqueId)
+        .eq("id", choice.cliqueId)
         .eq("contact_id", contactId)
         .is("matched_at", null);
       logger.warn("origem-por-horario: origem NÃO gravada (a mensagem entra assim mesmo)", {
@@ -217,26 +214,23 @@ export async function casarOrigemPorHorario(
     }
     logger.info("origem-por-horario: origem inferida pelo horário do clique", {
       contactId,
-      cliqueId: escolha.cliqueId,
-      candidatos: escolha.candidatos,
-      utm: Object.keys(escolha.utm),
+      cliqueId: choice.cliqueId,
+      candidatos: choice.candidatos,
+      utm: Object.keys(choice.utm),
     });
-  } catch (erro) {
+  } catch (error) {
     logger.error("origem-por-horario: falhou (a mensagem entra assim mesmo)", {
       contactId,
-      error: erro instanceof Error ? erro.message.slice(0, 160) : String(erro).slice(0, 160),
+      error: error instanceof Error ? error.message.slice(0, 160) : String(error).slice(0, 160),
     });
   }
 }
 
-/**
- * A etiqueta que o card ganha ao nascer de contato com `source = "site"`
- * (`ROTULO_DE_ANUNCIO.site` em `nascimento-do-lead.ts`, que não é importado …
- */
-const ETIQUETA_DO_SITE = "Website";
 
-/** O que a estampa do site grava, e que a dedução desfeita tem de tirar. */
-const CHAVES_DA_ORIGEM_DO_SITE = new Set([
+const TAG_OF_SITE = "Website";
+
+
+const KEYS_OF_SOURCE_OF_SITE = new Set([
   "ad_platform",
   "ad_source_id",
   "origem",
@@ -245,83 +239,77 @@ const CHAVES_DA_ORIGEM_DO_SITE = new Set([
   "origem_inferida_source_anterior",
 ]);
 
-/**
- * As UTMs saem todas: a dedução só roda em contato SEM `ad_platform`, e nada
- * grava `utm_*` no contato sem gravar `ad_platform` junto — então toda UTM ali …
- */
-function semAOrigemDeduzida(metadata: Record<string, unknown>): Record<string, unknown> {
+
+function withoutInferredSource(metadata: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(metadata).filter(
-      ([chave]) => !CHAVES_DA_ORIGEM_DO_SITE.has(chave) && !chave.startsWith("utm_"),
+      ([key]) => !KEYS_OF_SOURCE_OF_SITE.has(key) && !key.startsWith("utm_"),
     ),
   );
 }
 
-/**
- * O `[ref:]` provou que o clique é de OUTRO contato: a origem que este ganhou
- * pelo horário era palpite errado, e sai — do contato e do card que a copiou …
- */
+
 export async function desfazerOrigemDeduzida(
   admin: SupabaseClient,
   organizationId: string,
   contactId: string,
 ): Promise<void> {
   try {
-    const { data: contato, error } = await admin
+    const { data: contact, error } = await admin
       .from("contacts")
       .select("source_metadata")
       .eq("organization_id", organizationId)
       .eq("id", contactId)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    const metadata = ((contato as { source_metadata?: unknown } | null)?.source_metadata ??
+    const metadata = ((contact as { source_metadata?: unknown } | null)?.source_metadata ??
       {}) as Record<string, unknown>;
     if (metadata.origem_inferida_por !== "horario") return;
 
-    const sourceAnterior =
+    const sourcePrevious =
       typeof metadata.origem_inferida_source_anterior === "string"
         ? metadata.origem_inferida_source_anterior
         : ORIGEM_DO_WHATSAPP.source;
 
-    const { error: erroDoContato } = await admin
+    const { error: errorOfContact } = await admin
       .from("contacts")
-      .update({ source: sourceAnterior, source_metadata: semAOrigemDeduzida(metadata) })
+      .update({ source: sourcePrevious, source_metadata: withoutInferredSource(metadata) })
       .eq("organization_id", organizationId)
       .eq("id", contactId)
       .eq("source_metadata->>origem_inferida_por", "horario");
-    if (erroDoContato) throw new Error(erroDoContato.message);
+    if (errorOfContact) throw new Error(errorOfContact.message);
 
-    const { data: cards, error: erroDosCards } = await admin
+    const { data: cards, error: errorOfCards } = await admin
       .from("crm_leads")
       .select("id, tags, source_metadata")
       .eq("organization_id", organizationId)
       .eq("contact_id", contactId)
       .eq("source_metadata->>origem_inferida_por", "horario");
-    if (erroDosCards) throw new Error(erroDosCards.message);
+    if (errorOfCards) throw new Error(errorOfCards.message);
     for (const card of (cards ?? []) as Array<{
       id: string;
       tags: string[] | null;
       source_metadata: Record<string, unknown> | null;
     }>) {
-      const { error: erroDoCard } = await admin
+      const { error: errorOfCard } = await admin
         .from("crm_leads")
         .update({
-          source: sourceAnterior,
-          source_metadata: semAOrigemDeduzida(card.source_metadata ?? {}),
-          tags: (card.tags ?? []).filter((tag) => tag !== ETIQUETA_DO_SITE),
+          source: sourcePrevious,
+          source_metadata: withoutInferredSource(card.source_metadata ?? {}),
+          tags: (card.tags ?? []).filter((tag) => tag !== TAG_OF_SITE),
         })
         .eq("organization_id", organizationId)
         .eq("id", card.id);
-      if (erroDoCard) throw new Error(erroDoCard.message);
+      if (errorOfCard) throw new Error(errorOfCard.message);
     }
     logger.info("origem-por-horario: origem deduzida desfeita (o código provou outro dono)", {
       contactId,
       cards: (cards ?? []).length,
     });
-  } catch (erro) {
+  } catch (error) {
     logger.error("origem-por-horario: desfazer a origem deduzida falhou", {
       contactId,
-      error: erro instanceof Error ? erro.message.slice(0, 160) : String(erro).slice(0, 160),
+      error: error instanceof Error ? error.message.slice(0, 160) : String(error).slice(0, 160),
     });
   }
 }

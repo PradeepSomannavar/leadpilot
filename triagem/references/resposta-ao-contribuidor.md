@@ -1,28 +1,28 @@
-# Resposta ao contribuidor
+# Reply to contributor
 
-> Puxe nos passes 1 e 10, e no 12-ter quando só parte de um PR entrou. Este reference é o **como falar**; o que medir está em
+> Pull on passes 1 and 10, and on 12-ter when only part of a PR entered. This reference is **how to speak**; what to measure is in
 > `complemento-do-ci.md`.
 
-O objetivo não é ser simpático. É que a pessoa saiba exatamente onde está, o que foi medido, e o que
-falta — e que nada do que ela leia seja cobrança por algo que ninguém contou a ela.
+The goal is not to be nice. It means that the person knows exactly where they are, what was measured, and what
+missing — and that nothing she reads is a charge for something that no one told her.
 
 ---
 
-## Acolhida (passe 1) — em minutos, sem uma linha de avaliação
+## Welcome (pass 1) — in minutes, without a review line
 
-**Ela sai sozinha em PR de fork**, por `.github/workflows/acolhida.yml`, em minutos e sem depender
-de alguém estar triando — que era o gargalo real: a taxa de recusa aqui é zero, o que custava era o
-tempo até alguém olhar. O passe 1 humano só escreve isto quando o robô não escreveu (PR interno, ou
-o workflow desligado); e o robô desiste sozinho se já houver qualquer âncora `triagem-de-pr:v1:` no
-PR — inclusive a sua.
+**She leaves alone in fork PR**, for `.github/workflows/acolhida.yml`, in minutes and without depending
+of someone being screened — which was the real bottleneck: the refusal rate here is zero, what it cost was the
+time until someone looks. Pass 1 human only writes this when the robot has not written it (internal PR, or
+workflow turned off); and the robot gives up on its own if there is already any `triagem-de-pr:v1:` anchor in the
+PR — including yours.
 
-Duas frases do molde abaixo o robô **não pode** dizer, e é por isso que o texto dele não é cópia
-literal: "acabei de liberar" (ele não libera — aprovar run de fork é executar código de fora nos
-nossos runners, e está recusado por escrito no cabeçalho do workflow) e um prazo negociado caso a
-caso (ele promete "em até um dia útil", fixo). Mudar o texto aqui sem mudar lá faz as duas versões
-divergirem; `tests/unit/acolhida-nao-toca-no-fork.test.ts` guarda o essencial do lado de lá.
+Two sentences from the template below the robot **cannot** say, and that is why his text is not a copy
+literal: "I just released it" (it doesn't release it — approving a fork run means executing code from outside in the
+our runners, and is refused in writing in the workflow header) and a negotiated deadline if the
+case (he promises "within one business day", fixed). Changing the text here without changing it there makes both versions
+diverge; `tests/unit/acolhida-nao-toca-no-fork.test.ts` keeps the essentials over there.
 
-Três informações, nesta ordem. Nada além.
+Three pieces of information, in this order. Nothing more.
 
 ```markdown
 <!-- triagem-de-pr:v1:pass=1 -->
@@ -42,53 +42,53 @@ Vou revisar de verdade — rodando os gates e reproduzindo o comportamento, não
 volto com o resultado <prazo>. Se eu achar algo, venho com a medição junto, nunca com um "acho que".
 ```
 
-**Por que a acolhida não avalia:** é isso que a torna segura de ser automática. Ela não pode estar
-errada sobre o mérito porque não fala do mérito. Um "parece ótimo!" postado antes de medir é a
-semente do carimbo — e carimbo é pior que silêncio, porque lava.
+**Why the welcome doesn't evaluate:** this is what makes it safe to be automatic. She can't be
+wrong about merit because it doesn't talk about merit. A “looks great!” posted before measuring is the
+seed of the stamp — and stamp is worse than silence, because it washes.
 
-**Prazo:** prometa o que você cumpre. Se não souber, diga "hoje ainda" ou "até amanhã", não uma hora
+**Deadline:** promise what you deliver. If you don't know, say "today" or "see you tomorrow", not an hour
 exata.
 
 ---
 
 ## Veredito (passe 10)
 
-Estrutura, e cada parte tem função:
+Structure, and each part has a function:
 
-1. **O que o PR faz**, em uma frase, na sua leitura. Serve para ele corrigir você se você entendeu
-   errado — antes de discutir a solução.
-2. **O que você mediu**, com o comando e a saída. Não "testei e funciona": *o comando, e o que ele
+1. **What PR does**, in one sentence, when you read it. It's for him to correct you if you understand
+wrong — before discussing the solution.
+2. **What you measured**, with the command and output. I didn't "test it and it works": *the command, and what it does
    imprimiu*.
-3. **O que você NÃO mediu.** Obrigatório. É o campo que separa medição de relato.
-4. **O que falta, se falta** — cada item com a medição que prova o defeito, anexada.
-5. **O crédito**, pelo nome, do que ele achou ou mediu.
+3. **What you did NOT measure.** Required. It is the field that separates measurement from reporting.
+4. **What's missing, if missing** — each item with the measurement that proves the defect attached.
+5. **The credit**, by name, for what he found or measured.
 
-### As três regras duras
+### The three hard rules
 
-**Creditar pelo nome.** Se o PR revelou um buraco no projeto, diga isso em voz alta: *"seu PR fez a
-gente descobrir que X"*. É a coisa mais forte que se pode dizer a alguém que contribuiu de graça.
+**Credit by name.** If the PR revealed a hole in the project, say this out loud: *"your PR made the
+people discover that X"*. It's the strongest thing you can say to someone who contributed for free.
 
-**Nunca cobrar como descuido um gate que não está documentado.** Hoje o CONTRIBUTING pede coisas que
-o CI não afere, e o CI exige coisas que o CONTRIBUTING não menciona — dá para marcar o checklist
-inteiro de boa-fé e ser reprovado por algo que nunca se soube que existia. Quando isso acontecer:
+**Never charge a gate that is not documented as an oversight.** Today, CONTRIBUTING asks for things that
+the CI does not measure, and the CI requires things that CONTRIBUTING does not mention — you can check the checklist
+in good faith and be reproached for something that was never known to exist. When this happens:
 
-> "O `lint:channels` reprovou aqui, e isso não estava no CONTRIBUTING — falha nossa, não sua. Já
-> corrigi a documentação neste PR: <link>. O que ele quer é <explicação em uma frase>."
+> "`lint:channels` failed here, and that wasn't in the CONTRIBUTING — our fault, not yours. Now
+> corrected the documentation in this PR: <link>. What it requires is <one-sentence explanation>."
 
-**Nunca pedir sem medição anexada.** Se você não reproduziu, não é pedido — é pergunta, e vai
-redigida como pergunta. Já mandamos um contribuidor consertar um bug que não existia na `main`; ele
-teria escrito código para um defeito inexistente. Uma correção pública custa menos que isso, mas o
-certo é medir antes.
+**Never order without measurements attached.** If you didn't reproduce, it's not a request — it's a question, and it will
+worded as a question. We already sent a contributor to fix a bug that didn't exist in `main`; he
+would have written code for a non-existent defect. A public fix costs less than that, but the
+It's right to measure first.
 
 ---
 
-## Quando o veredito é SEGURAR
+## When the verdict is HOLD
 
-O tom não muda. O que muda é que o bloqueador precisa ser **acionável**: arquivo, linha, o defeito, e
-**como reproduzir**. Se ele não consegue reproduzir com o que você escreveu, o bloqueador não está
-pronto para ser publicado.
+The tone doesn't change. What changes is that the blocker needs to be **actionable**: file, line, the defect, and
+**how to reproduce**. If it can't reproduce what you wrote, the blocker isn't working.
+ready to be published.
 
-E diga o que **não** é bloqueador, para ele não gastar tempo com o que já está bom.
+And tell him what **isn't** a blocker, so he doesn't waste time on what's already good.
 
 ```markdown
 <!-- triagem-de-pr:v1:pass=10 -->
@@ -107,23 +107,23 @@ me diz que eu meço o seu.
 
 ---
 
-## Quando só parte do PR entrou
+## When only part of the PR entered
 
-O PR parcialmente incorporado fica aberto só se o que sobrou tem destino (decisão do dono em
-16/09/2026; passe 12-ter). O comentário começa igual nos dois casos — **o que entrou**, com o link, e
-**o que não entrou**, com o motivo de cada parte — e muda no fim:
+The partially incorporated PR is only open if what remains has a destination (decision of the owner in
+09/16/2026; pass 12-ter). The comment starts the same in both cases — **what entered**, with the link, and
+**what didn't make it**, with the reason for each part — and changes at the end:
 
-- **O resto tem destino** (decisão pendente, acompanhamento planejado, espera por resposta dele,
-  destino de extensão): diga qual, e que é por isso que o PR continua aberto. PR aberto sem destino
-  escrito lê como esquecido.
-- **O resto foi descartado:** o PR fecha — por quem tem a autoridade de fechar naquela rodada
-  (fronteira do `TRIAGEM.md`); sem ela, o comentário diz o que entrou e o fechamento vai para o
-  relatório ao mantenedor. O motivo é sobre a parte, não sobre
-  ele — por exemplo, *"serve à sua instalação e não a todas"*, ou *"a `main` já resolve isto de outro
-  jeito, aqui"*.
+- **The rest has its destiny** (pending decision, planned follow-up, waiting for his response,
+extension target): say which one, and that's why the PR remains open. PR open without destination
+written reads as forgotten.
+- **The rest was discarded:** the PR closes — by whoever has the authority to close it in that round
+(`TRIAGEM.md` border); without it, the comment says what was entered and the closure goes to the
+report to the maintainer. The reason is about the part, not about
+it — for example, *"serves your installation and not all"*, or *"`main` already resolves this elsewhere
+way, here"*.
 
-O crédito não depende do desfecho: o que entrou está nos commits com ele como autor. Diga isso, com
-o link — é o que ele vai procurar no próprio perfil.
+Credit does not depend on the outcome: what entered is in the commits with him as the author. Say that, with
+the link — is what he will look for in his own profile.
 
 ```markdown
 <!-- triagem-de-pr:v1:pass=12-ter -->
@@ -144,22 +144,22 @@ dentro, com o seu nome.
 
 ## Proibido
 
-| não escreva | por quê |
+| do not write | why |
 |---|---|
-| "Ótima contribuição!", "Boa pergunta!" como abertura | filler; a pessoa quer o resultado |
-| "Só faltou você rodar os testes" | provavelmente ele rodou os que estavam documentados |
-| pedido sem medição | pode ser fantasma |
-| tom de correção ou de aula | ele não trabalha aqui |
-| link para o Discord interno | é um beco sem saída para quem é de fora — mande para **Discussions** |
-| prometer prazo que você não cumpre | a promessa não cumprida custa mais que o silêncio |
+| "Great contribution!", "Good question!" as opening | filler; the person wants the result |
+| "All you had to do was run the tests" | he probably ran the ones that were documented |
+| order without measurement | could be ghost |
+| correction or class tone | he doesn't work here |
+| link to internal Discord | is a dead end for outsiders — send it to **Discussions** |
+| promise a deadline that you don't meet | unfulfilled promises cost more than silence |
 
 ---
 
-## O número que a triagem reporta
+## The number that screening reports
 
-**Tempo entre abrir o PR e a primeira resposta humana.** É a única métrica de acolhimento que
+**Time between opening the PR and the first human response.** It is the only reception metric that
 mede o que a triagem controla.
 
-Que creditar medição faça o contribuidor voltar é **hipótese** — ninguém perguntou a ele. Não escreva
-como se fosse fato. O teste mais barato para converter a hipótese em dado é literalmente perguntar,
-e vale a pena fazê-lo com quem já voltou.
+That crediting measurement makes the contributor come back is **hypothesis** — no one asked him. Don't write
+as if it were fact. The cheapest test to convert hypothesis into data is literally to ask,
+and it's worth doing it with those who have already returned.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Extrai imagens da fonte oficial pinada, sem manter uma segunda lista manual.
-# Pode ser sourceado sem efeitos; a consulta abaixo não lê .env da instalação.
+# Extracts images from the official pinned source, without maintaining a second manual
+# list. Can be sourced without effect; the query below does not read the installation's .env.
 
 preflight_supabase_da_ref() ( # <self-hosted/vX.Y.Z> <linux/platform>
   set -euo pipefail
@@ -18,9 +18,9 @@ preflight_supabase_da_ref() ( # <self-hosted/vX.Y.Z> <linux/platform>
     return 1
   fi
 
-  # `--env-file /dev/null` impede leitura acidental do .env da instalação.
-  # Compose valida o YAML completo e resolve as imagens; o ambiente vazio
-  # impede que segredos locais sejam interpolados ou apareçam nos avisos.
+  # `--env-file /dev/null` prevents accidental reading of the installation .env.
+  # Compose validates the full YAML and resolves the images; the empty
+  # environment prevents local secrets from being interpolated or appearing in warnings.
   if ! config="$(env -i PATH="$PATH" HOME="${HOME:-/root}" \
     docker compose --env-file /dev/null -f "$arquivo" config --format json 2>/dev/null)"; then
     printf 'The official Compose file for %s is invalid. Nothing was installed.\n' "$ref" >&2

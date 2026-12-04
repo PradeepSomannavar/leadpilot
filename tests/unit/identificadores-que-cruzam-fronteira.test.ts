@@ -8,30 +8,30 @@ import { TETO_NOME_DE_SESSAO_WAHA, nomeCurtoDaSessao, nomeDaSessaoNovo } from "@
 import { randomId } from "@/lib/random-id";
 import { nomeDaSessaoDeVoz } from "@/lib/wacalls/nome-da-sessao";
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 const ORG = "20000000-0000-4000-8000-000000000001";
-const VERSAO = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
-const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-/** RFC 9110 §5.1 — `field-name = token`. Fora disto, o HTTP do receptor recusa. */
-const TOKEN_DE_CABECALHO = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+const VERSION = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+const UUID_V_4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+/** RFC 9110 §5.1 — `field-name = token`. Outside this, the receiving HTTP rejects. */
+const TOKEN_OF_HEADER = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 
-type Fronteira = {
+type Boundary = {
   id: string;
-  /** Quem recebe o que a gente manda. */
+
   terceiro: string;
-  /** Teto documentado PELO TERCEIRO. `null` = não documentado → lacuna obrigatória. */
+
   teto: number | null;
-  /** Forma (alfabeto/padrão) documentada pelo terceiro. */
+
   forma: RegExp | null;
-  /** Onde isso está escrito — URL ou arquivo do repo. Nunca "eu acho". */
+
   fonte: string;
-  /** Motivo de não haver teto. Obrigatório quando `teto` é null. */
+
   lacuna?: string;
-  /** O que a nossa código manda para lá, hoje. */
+
   medir: () => readonly string[];
 };
 
-const FRONTEIRAS: Fronteira[] = [
+const FRONTEIRAS: Boundary[] = [
   {
     id: "waha.nome-da-sessao",
     terceiro: "WAHA (devlikeapro/waha)",
@@ -39,7 +39,7 @@ const FRONTEIRAS: Fronteira[] = [
     forma: /^[a-zA-Z0-9_-]+$/,
     fonte:
       "lib/channels/nome-da-sessao.ts:27-34 — o @MaxLength(54) e o @Matches do DTO do WAHA; o mesmo 54 é o do teste de banco",
-    medir: () => [nomeCurtoDaSessao(ORG), nomeDaSessaoNovo(ORG, VERSAO)],
+    medir: () => [nomeCurtoDaSessao(ORG), nomeDaSessaoNovo(ORG, VERSION)],
   },
   {
     id: "wacalls.nome-da-sessao",
@@ -60,13 +60,13 @@ const FRONTEIRAS: Fronteira[] = [
       "https://supabase.com/docs/guides/storage/uploads/file-limits — seção «File name restrictions»",
     lacuna:
       "a mesma página documenta o alfabeto do nome de arquivo e não documenta teto de comprimento da chave. Forma entra no teste; número, não.",
-    medir: () => [ORG, VERSAO, "minha skill", "SKILL.md", "assets", "referencia.md", "externa-0123456789abcdef.jpg"],
+    medir: () => [ORG, VERSION, "minha skill", "SKILL.md", "assets", "referencia.md", "externa-0123456789abcdef.jpg"],
   },
   {
     id: "api.idempotency-key",
     terceiro: "integrações de terceiro chamando a nossa API",
     teto: null,
-    forma: UUID_V4,
+    forma: UUID_V_4,
     fonte: "lib/extensions/http.ts:96 — `z.string().uuid()`, a forma que exigimos de quem chama",
     lacuna:
       "a chave entra na NOSSA API, não na deles: quem impõe a forma somos nós (UUID v4) e o terceiro não publica teto nenhum sobre ela.",
@@ -76,11 +76,11 @@ const FRONTEIRAS: Fronteira[] = [
     id: "webhook.cabecalhos-de-saida",
     terceiro: "receptor do webhook de saída (sistema do cliente)",
     teto: null,
-    forma: TOKEN_DE_CABECALHO,
+    forma: TOKEN_OF_HEADER,
     fonte: "RFC 9110 §5.1 — `field-name = token`; o nome fora do token não vira cabeçalho válido",
     lacuna:
       "HTTP não impõe teto de comprimento de nome de campo — impõe sintaxe. O id de entrega que sai junto é uuid v5 (36) por construção, RFC 9562 §5.5.",
-    medir: () => nomesDeCabecalho(),
+    medir: () => namesOfHeader(),
   },
   {
     id: "mensagens.external_id",
@@ -96,42 +96,42 @@ const FRONTEIRAS: Fronteira[] = [
 
 const IDS = new Set(FRONTEIRAS.map((f) => f.id));
 
-const FONTE_DO_WEBHOOK = readFileSync(
-  join(RAIZ, "lib", "automation", "actions", "call-webhook.ts"),
+const SOURCE_DO_WEBHOOK = readFileSync(
+  join(ROOT, "lib", "automation", "actions", "call-webhook.ts"),
   "utf8",
 );
 
-/** Os nomes de cabeçalho que esta ação de fato emite, lidos do bloco CABECALHOS. */
-function nomesDeCabecalho(): string[] {
-  const corpo = FONTE_DO_WEBHOOK.match(/const CABECALHOS = \{([\s\S]*?)\} as const;/)?.[1];
-  if (!corpo) throw new Error("bloco CABECALHOS não encontrado em call-webhook.ts");
-  return [...corpo.matchAll(/^\s*\w+:\s*"([^"]+)"/gm)].map((m) => m[1] as string);
+
+function namesOfHeader(): string[] {
+  const body = SOURCE_DO_WEBHOOK.match(/const CABECALHOS = \{([\s\S]*?)\} as const;/)?.[1];
+  if (!body) throw new Error("bloco CABECALHOS não encontrado em call-webhook.ts");
+  return [...body.matchAll(/^\s*\w+:\s*"([^"]+)"/gm)].map((m) => m[1] as string);
 }
 
-const DIRS_DE_CODIGO = ["app", "lib", "workers", "scripts", "hooks", "components"];
-const IGNORADOS = new Set(["node_modules", ".next", "dist", "coverage", ".git"]);
+const DIRS_OF_CODE = ["app", "lib", "workers", "scripts", "hooks", "components"];
+const IGNORED = new Set(["node_modules", ".next", "dist", "coverage", ".git"]);
 
-function varrer(dir: string, achados: string[] = []): string[] {
-  for (const entrada of readdirSync(dir, { withFileTypes: true })) {
-    const caminho = join(dir, entrada.name);
-    if (entrada.isDirectory()) {
-      if (IGNORADOS.has(entrada.name)) continue;
-      varrer(caminho, achados);
-    } else if (/\.(ts|tsx)$/.test(entrada.name) && !/\.(test|spec)\./.test(entrada.name)) {
-      achados.push(caminho);
+function scan(dir: string, achados: string[] = []): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (IGNORED.has(entry.name)) continue;
+      scan(path, achados);
+    } else if (/\.(ts|tsx)$/.test(entry.name) && !/\.(test|spec)\./.test(entry.name)) {
+      achados.push(path);
     }
   }
   return achados;
 }
 
-function caminhosCom(padrao: RegExp, raiz = RAIZ): string[] {
-  return DIRS_DE_CODIGO.flatMap((d) => varrer(join(raiz, d)))
-    .filter((c) => padrao.test(readFileSync(c, "utf8")))
-    .map((c) => c.slice(raiz.length + 1).replaceAll("\\", "/"));
+function pathsWith(pattern: RegExp, root = ROOT): string[] {
+  return DIRS_OF_CODE.flatMap((d) => scan(join(root, d)))
+    .filter((c) => pattern.test(readFileSync(c, "utf8")))
+    .map((c) => c.slice(root.length + 1).replaceAll("\\", "/"));
 }
 
-const SITES: { arquivo: string; fronteira: string; papel?: "gerador" | "validador" }[] = [
-  // Storage — a chave do objeto sai daqui e vira objeto lá.
+const WEBSITES: { arquivo: string; fronteira: string; papel?: "gerador" | "validador" }[] = [
+
   { arquivo: "workers/lgpd-export-worker.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "lib/lgpd/emitir-atestado.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "workers/media-persist-worker.ts", fronteira: "storage.chave-de-objeto" },
@@ -147,17 +147,17 @@ const SITES: { arquivo: string; fronteira: string; papel?: "gerador" | "validado
   { arquivo: "app/api/v1/settings/sons/route.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "app/api/v1/marca/logo/route.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "app/api/v1/conversations/[id]/media/route.ts", fronteira: "storage.chave-de-objeto" },
-  // O anexo da nota interna (#1863, F3): MESMO molde de chave da rota irmã
-  // (`{org}/{conversa}/note-{uuid}.{ext}`), bucket próprio `internal-media`.
+
+
   { arquivo: "app/api/v1/conversations/[id]/notes/media/route.ts", fronteira: "storage.chave-de-objeto" },
-  // O anexo de lead (#2829): anexo em campo customizado do lead, bucket `internal-media`.
+
   { arquivo: "app/api/v1/leads/[id]/attachments/route.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "app/api/v1/ai/knowledge/sources/upload/route.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "app/api/v1/ai/knowledge/sources/route.ts", fronteira: "storage.chave-de-objeto" },
-  // O PDF da proposta comercial (#1832): `<org>/<proposta>.pdf`, dois uuids.
+
   { arquivo: "lib/propostas/storage.ts", fronteira: "storage.chave-de-objeto" },
   { arquivo: "lib/catalogo/fotos-por-url.ts", fronteira: "storage.chave-de-objeto" },
-  // Chave de idempotência: os geradores (manda UUID) e os validadores (exige UUID).
+
   { arquivo: "app/onboarding/connect-whatsapp/_client.tsx", fronteira: "api.idempotency-key", papel: "gerador" },
   { arquivo: "components/extensions/ExtensionsManager.tsx", fronteira: "api.idempotency-key", papel: "gerador" },
   { arquivo: "components/modulos/ModulosManager.tsx", fronteira: "api.idempotency-key", papel: "gerador" },
@@ -174,20 +174,20 @@ const SITES: { arquivo: string; fronteira: string; papel?: "gerador" | "validado
   { arquivo: "app/api/v1/onboarding/whatsapp/session/route.ts", fronteira: "api.idempotency-key", papel: "validador" },
 ];
 
-describe("todo identificador que cruza fronteira cabe no que o terceiro aceita", () => {
+describe("every identifier that crosses the border fits what the third party accepts", () => {
   for (const f of FRONTEIRAS) {
     it(`${f.id} — ${f.terceiro}`, () => {
-      const valores = f.medir();
+      const values = f.medir();
       if (f.teto === null && f.forma === null) {
-        // Lacuna pura: sem número nem forma do outro lado. O que se exige é que
-        // ela esteja declarada e que haja o que medir quando o número chegar.
+
+
         expect(f.lacuna, `${f.id}: lacuna sem motivo escrito`).toBeTruthy();
         expect((f.lacuna ?? "").length, `${f.id}: motivo curto demais`).toBeGreaterThan(60);
         expect(f.fonte).toBeTruthy();
         return;
       }
-      expect(valores.length, `${f.id}: nada medido`).toBeGreaterThan(0);
-      for (const v of valores) {
+      expect(values.length, `${f.id}: nada medido`).toBeGreaterThan(0);
+      for (const v of values) {
         if (f.teto !== null) {
           expect(v.length, `${f.id}: ${JSON.stringify(v)} tem ${v.length}, teto ${f.teto}`).toBeLessThanOrEqual(f.teto);
         }
@@ -198,79 +198,79 @@ describe("todo identificador que cruza fronteira cabe no que o terceiro aceita",
     });
   }
 
-  it("o teto do WAHA é a MESMA constante que o código usa, e vale 54", () => {
-    // O número mora no código (TETO_NOME_DE_SESSAO_WAHA); o teste o fixa aqui.
-    // Mudar só de um lado reprova: comentário não é teto.
+  it("the WAHA ceiling is the SAME constant that the code uses, and is worth 54", () => {
+
+
     expect(TETO_NOME_DE_SESSAO_WAHA).toBe(54);
-    expect(nomeDaSessaoNovo(ORG, VERSAO)).toHaveLength(45);
+    expect(nomeDaSessaoNovo(ORG, VERSION)).toHaveLength(45);
     expect(nomeCurtoDaSessao(ORG)).toHaveLength(12);
   });
 
-  it("o teste de banco e o teste de tela conferem a forma, pela mesma fonte", () => {
-    // #686: o invariante media estabilidade; o e2e inseria `prego_` à mão e
-    // passava ao lado do gerador. Os dois agora citam a validação.
-    const invariante = readFileSync(join(RAIZ, "tests", "invariants", "pre-go-live-reservation.test.ts"), "utf8");
+  it("bench test and screen test check the shape, by the same source", () => {
+
+
+    const invariante = readFileSync(join(ROOT, "tests", "invariants", "pre-go-live-reservation.test.ts"), "utf8");
     expect(invariante).toContain("TETO_NOME_DE_SESSAO_WAHA");
     expect(invariante).toMatch(/waha_session_name\.length\)\.toBeLessThanOrEqual/);
-    const e2e = readFileSync(join(RAIZ, "tests", "e2e", "pre-go-live-whatsapp.spec.ts"), "utf8");
-    expect(e2e).toContain("nomeDaSessaoCabeNoWaha");
+    const and2And = readFileSync(join(ROOT, "tests", "e2e", "pre-go-live-whatsapp.spec.ts"), "utf8");
+    expect(and2And).toContain("nomeDaSessaoCabeNoWaha");
   });
 
-  it("a forma do Storage vem da página do terceiro, não de um slug nosso", () => {
-    const fonte = readFileSync(join(RAIZ, "lib", "ai", "skills", "package.ts"), "utf8");
-    expect(fonte).toContain("https://supabase.com/docs/guides/storage/uploads/file-limits");
-    // O alfabeto de lá tem espaço, ponto e acentuação NÃO — e isso é o que
-    // distingue de um slug nosso (`[^a-z0-9-]`).
+  it("the form of Storage comes from the third party's page, not from our slug", () => {
+    const source = readFileSync(join(ROOT, "lib", "ai", "skills", "package.ts"), "utf8");
+    expect(source).toContain("https://supabase.com/docs/guides/storage/uploads/file-limits");
+
+
     expect(ALFABETO_DO_NOME_NO_STORAGE.test("minha skill v2")).toBe(true);
     expect(ALFABETO_DO_NOME_NO_STORAGE.test("skill/fora")).toBe(false);
-    // O alfabeto é ASCII de propósito: `skill sem acento` passa, o mesmo texto
-    // com ç/á não — e é exatamente isso que a recusa do #1346 faz na leitura.
+
+
     expect(ALFABETO_DO_NOME_NO_STORAGE.test("skill sem acento")).toBe(true);
     expect(ALFABETO_DO_NOME_NO_STORAGE.test("skill acentuada çã")).toBe(false);
   });
 
-  it("a chave de idempotência que geramos é a forma que validamos", () => {
-    expect(randomId()).toMatch(UUID_V4);
-    const fonte = readFileSync(join(RAIZ, "lib", "extensions", "http.ts"), "utf8");
-    expect(fonte).toContain("z.string().uuid()");
+  it("the idempotence key we generate is the way we validate", () => {
+    expect(randomId()).toMatch(UUID_V_4);
+    const source = readFileSync(join(ROOT, "lib", "extensions", "http.ts"), "utf8");
+    expect(source).toContain("z.string().uuid()");
   });
 
-  it("os cabeçalhos que saem no webhook de saída são token de HTTP", () => {
-    const nomes = nomesDeCabecalho();
-    expect(nomes.length).toBeGreaterThanOrEqual(5);
-    expect(nomes.filter((n) => !TOKEN_DE_CABECALHO.test(n))).toEqual([]);
-    // O id da entrega (X-Webhook-Delivery) é uuid v5 de um namespace fixo:
-    // trocar o namespace muda o id de entrega de evento já entregue.
-    expect(FONTE_DO_WEBHOOK).toMatch(/const entrega = idDaEntrega\(/);
-    expect(FONTE_DO_WEBHOOK).toContain('const NAMESPACE_DA_ENTREGA = "ce410f0a-ca5e-4a06-89a0-bfe57222d74f"');
+  it("the headers that come out in the output webhook are HTTP token", () => {
+    const names = namesOfHeader();
+    expect(names.length).toBeGreaterThanOrEqual(5);
+    expect(names.filter((n) => !TOKEN_OF_HEADER.test(n))).toEqual([]);
+
+
+    expect(SOURCE_DO_WEBHOOK).toMatch(/const entrega = idDaEntrega\(/);
+    expect(SOURCE_DO_WEBHOOK).toContain('const NAMESPACE_DA_ENTREGA = "ce410f0a-ca5e-4a06-89a0-bfe57222d74f"');
     expect("ce410f0a-ca5e-4a06-89a0-bfe57222d74f").toHaveLength(36);
   });
 
-  it("não truncamos o identificador que o terceiro nos manda", () => {
-    const sql = readFileSync(join(RAIZ, "supabase", "baseline.sql"), "utf8");
-    const colunas = [...sql.matchAll(/"external_id"\s+"([^"]+)"/g)].map((m) => m[1] as string);
-    expect(colunas.length, "nenhuma coluna external_id no baseline?").toBeGreaterThanOrEqual(5);
-    // `text` sem teto: se alguém puser varchar(n), o id do WAHA corta no meio
-    // e o vínculo mensagem↔status quebra — aí sim seria teto NO LUGAR ERRADO.
-    expect(colunas.filter((t) => t !== "text")).toEqual([]);
+  it("we do not truncate the identifier that the third party sends us", () => {
+    const sql = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
+    const columns = [...sql.matchAll(/"external_id"\s+"([^"]+)"/g)].map((m) => m[1] as string);
+    expect(columns.length, "nenhuma coluna external_id no baseline?").toBeGreaterThanOrEqual(5);
+
+
+    expect(columns.filter((t) => t !== "text")).toEqual([]);
   });
 });
 
-describe("nenhum identificador sem destino declarado", () => {
-  it("toda entrada tem teto+fonte OU lacuna+fonte — nunca as duas, nunca nenhuma", () => {
+describe("no identifier no declared destination", () => {
+  it("every entrance has a ceiling+fountain OR gap+fountain — never both, never neither", () => {
     for (const f of FRONTEIRAS) {
-      const motivo = f.lacuna ?? "";
+      const reason = f.lacuna ?? "";
       expect(f.fonte, `${f.id}: sem fonte`).toBeTruthy();
       if (f.teto !== null) {
-        expect(motivo, `${f.id}: tem teto e lacuna ao mesmo tempo`).toBe("");
+        expect(reason, `${f.id}: tem teto e lacuna ao mesmo tempo`).toBe("");
         expect(typeof f.teto, `${f.id}: teto não é número`).toBe("number");
       } else {
-        expect(motivo.length, `${f.id}: lacuna sem motivo`).toBeGreaterThan(60);
+        expect(reason.length, `${f.id}: lacuna sem motivo`).toBeGreaterThan(60);
       }
     }
   });
 
-  it("os quatro candidatos que a #686 nomeia estão registrados", () => {
+  it("the four candidates that #686 nominates are registered", () => {
     expect([...IDS]).toEqual(
       expect.arrayContaining([
         "waha.nome-da-sessao",
@@ -283,59 +283,59 @@ describe("nenhum identificador sem destino declarado", () => {
   });
 });
 
-describe("a varredura é de classe: site novo de fronteira reprova", () => {
+describe("the scan is classy: new frontier site fails", () => {
   it.each(["app/api/novo/route.ts", "scripts/operacao.ts", "scripts/provas/nova.ts"])(
-    "encontra upload novo em %s; bancada em tests fica fora do código de produção",
-    (arquivo) => {
-      const raiz = mkdtempSync(join(tmpdir(), "fronteiras-de-producao-"));
+    "finds new upload in %s; Test bench is outside the production code",
+    (file) => {
+      const root = mkdtempSync(join(tmpdir(), "fronteiras-de-producao-"));
       try {
-        for (const dir of [...DIRS_DE_CODIGO, "tests/provas"]) mkdirSync(join(raiz, dir), { recursive: true });
-        mkdirSync(join(raiz, arquivo, ".."), { recursive: true });
-        writeFileSync(join(raiz, arquivo), "armazenamento.upload('chave', bytes);\n");
-        writeFileSync(join(raiz, "tests/provas/bancada.ts"), "armazenamento.upload('fixture', bytes);\n");
-        // Nem retirar scripts da varredura, nem ignorar scripts/provas passa.
-        // O site novo permanece fora do catálogo e seria recusado pelo gate.
-        expect(caminhosCom(/\.upload\(/, raiz)).toEqual([arquivo]);
-        expect(SITES.some((s) => s.arquivo === arquivo)).toBe(false);
+        for (const dir of [...DIRS_OF_CODE, "tests/provas"]) mkdirSync(join(root, dir), { recursive: true });
+        mkdirSync(join(root, file, ".."), { recursive: true });
+        writeFileSync(join(root, file), "armazenamento.upload('chave', bytes);\n");
+        writeFileSync(join(root, "tests/provas/bancada.ts"), "armazenamento.upload('fixture', bytes);\n");
+
+
+        expect(pathsWith(/\.upload\(/, root)).toEqual([file]);
+        expect(WEBSITES.some((s) => s.arquivo === file)).toBe(false);
       } finally {
-        rmSync(raiz, { recursive: true, force: true });
+        rmSync(root, { recursive: true, force: true });
       }
     },
   );
 
-  it("todo `.upload(` do código de produção está registrado, e na fronteira certa", () => {
-    const achados = caminhosCom(/\.upload\(/);
-    const registrados = SITES.filter((s) => s.fronteira === "storage.chave-de-objeto").map((s) => s.arquivo);
-    expect(achados.sort()).toEqual([...registrados].sort());
+  it("all `.upload(` of production code is registered, and on the right boundary", () => {
+    const achados = pathsWith(/\.upload\(/);
+    const registered = WEBSITES.filter((s) => s.fronteira === "storage.chave-de-objeto").map((s) => s.arquivo);
+    expect(achados.sort()).toEqual([...registered].sort());
   });
 
-  it("todo ponto que manda ou lê a chave de idempotência está registrado", () => {
-    // Só o cabeçalho como tal (`'Idempotency-Key'`/`"Idempotency-Key"`), não a
-    // prosa dos comentários: o que cruza fronteira é o cabeçalho.
-    const achados = caminhosCom(/['"]Idempotency-Key['"]/);
-    const registrados = SITES.filter((s) => s.fronteira === "api.idempotency-key").map((s) => s.arquivo);
-    expect(achados.sort()).toEqual([...registrados].sort());
+  it("every point that sends or reads the idempotency key is registered", () => {
+
+
+    const achados = pathsWith(/['"]Idempotency-Key['"]/);
+    const registered = WEBSITES.filter((s) => s.fronteira === "api.idempotency-key").map((s) => s.arquivo);
+    expect(achados.sort()).toEqual([...registered].sort());
   });
 
-  it("quem gera a chave gera um UUID — literal não deduplica nada, apaga tudo", () => {
-    const geradores = SITES.filter((s) => s.papel === "gerador");
+  it("whoever generates the key generates a UUID — literal does not deduplicate anything, deletes everything", () => {
+    const geradores = WEBSITES.filter((s) => s.papel === "gerador");
     expect(geradores.length).toBeGreaterThanOrEqual(5);
-    for (const { arquivo } of geradores) {
-      const fonte = readFileSync(join(RAIZ, arquivo), "utf8");
-      expect(fonte, `${arquivo}: gerador sem fonte de uuid`).toMatch(/random(Id|UUID)\(/);
-      for (const [, expr] of fonte.matchAll(/['"]Idempotency-Key['"]:\s*([^,\n}]+)/g)) {
+    for (const { arquivo: file } of geradores) {
+      const source = readFileSync(join(ROOT, file), "utf8");
+      expect(source, `${file}: gerador sem fonte de uuid`).toMatch(/random(Id|UUID)\(/);
+      for (const [, expr] of source.matchAll(/['"]Idempotency-Key['"]:\s*([^,\n}]+)/g)) {
         const v = (expr as string).trim();
-        const ehUuid = /random(Id|UUID)\(/.test(v);
-        const ehVariavel = /^[A-Za-z_$][\w$.]*(\s*\?\?=.*)?$/.test(v);
-        expect(ehUuid || ehVariavel, `${arquivo}: chave literal ou forma desconhecida → ${JSON.stringify(v)}`).toBe(
+        const isUuid = /random(Id|UUID)\(/.test(v);
+        const isVariable = /^[A-Za-z_$][\w$.]*(\s*\?\?=.*)?$/.test(v);
+        expect(isUuid || isVariable, `${file}: chave literal ou forma desconhecida → ${JSON.stringify(v)}`).toBe(
           true,
         );
       }
     }
   });
 
-  it("todo site registrado aponta para uma fronteira que existe", () => {
-    expect(SITES.length).toBeGreaterThanOrEqual(15);
-    expect(SITES.filter((s) => !IDS.has(s.fronteira))).toEqual([]);
+  it("every registered website points to a border that exists", () => {
+    expect(WEBSITES.length).toBeGreaterThanOrEqual(15);
+    expect(WEBSITES.filter((s) => !IDS.has(s.fronteira))).toEqual([]);
   });
 });

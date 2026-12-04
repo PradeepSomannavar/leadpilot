@@ -4,71 +4,71 @@ import { listConversationsHandler } from "@/app/api/v1/conversations/_handler";
 import { tabToFilter } from "@/components/inbox/InboxLayout";
 import { CONVERSATION_TERMINAL_STATUSES, listConversationsQuerySchema } from "@/lib/schemas";
 
-describe("tabToFilter — o que cada aba significa", () => {
-  it("Minhas pede as minhas SEM as terminais", () => {
+describe("tabToFilter — what each tab means", () => {
+  it("Mine orders mine WITHOUT the terminals", () => {
     expect(tabToFilter("mine")).toEqual({ assigned_to: "me", exclude_finished: true });
   });
 
-  it("Fechadas continua mostrando as fechadas — senão não sobra onde vê-las", () => {
+  it("Closed continues to show the closed ones — otherwise there’s no place to see them", () => {
     expect(tabToFilter("closed")).toEqual({ status: "closed" });
   });
 
-  it("a Fila pergunta QUEM MANDA, não o status — e o valor mudou por medição", () => {
+  it("the Queue asks WHO is in charge, not the status — and the value changed by measurement", () => {
     expect(tabToFilter("unassigned")).toEqual({ comando: ["aguardando", "ninguem"] });
   });
 
-  it("numa org SEM automático, a Fila também traz o que ninguém está atendendo", () => {
+  it("in an automatic SEM org, Fila also brings what no one is attending to", () => {
     expect(tabToFilter("unassigned", false)).toEqual({
       comando: ["aguardando", "ninguem", "automatico"],
     });
   });
 
-  it("a aba do automático pergunta a régua do MOTOR, não `ai_handling`", () => {
+  it("the automatic tab asks for the ENGINE ruler, not `ai_handling`", () => {
     expect(tabToFilter("ai")).toEqual({ comando: ["automatico"] });
   });
 
-  it("as outras abas não ganham o filtro de tabela", () => {
+  it("the other tabs do not get the table filter", () => {
     expect(tabToFilter("unassigned").exclude_finished).toBeUndefined();
     expect(tabToFilter("all").exclude_finished).toBeUndefined();
     expect(tabToFilter("ai").exclude_finished).toBeUndefined();
   });
 });
 
-describe("schema da rota", () => {
-  it("aceita exclude_finished", () => {
+describe("route schema", () => {
+  it("accepts exclude_finished", () => {
     const r = listConversationsQuerySchema.safeParse({ exclude_finished: true });
     expect(r.success).toBe(true);
     expect(r.success && r.data.exclude_finished).toBe(true);
   });
 
-  it("sem o parâmetro, fica indefinido — nenhuma aba herda o filtro sem pedir", () => {
+  it("without the parameter, it is undefined — no tab inherits the filter without asking", () => {
     const r = listConversationsQuerySchema.safeParse({});
     expect(r.success && r.data.exclude_finished).toBeUndefined();
   });
 
-  it("os estados terminais são fechada e arquivada", () => {
+  it("the terminal states are closed and archived", () => {
     expect([...CONVERSATION_TERMINAL_STATUSES]).toEqual(["closed", "archived"]);
   });
 });
 
-/** Registra a cadeia do PostgREST; resolve como lista vazia no `await`. */
+
 function fakeSupabase() {
-  const chamadas: { metodo: string; args: unknown[] }[] = [];
+  const calls: { metodo: string; args: unknown[] }[] = [];
   const proxy: Record<string, unknown> = new Proxy(
     {},
     {
-      get(_t, prop) {
+      get(t, prop) {
         if (prop === "then") {
           return (ok: (v: unknown) => unknown) => ok({ data: [], error: null });
         }
         return (...args: unknown[]) => {
-          chamadas.push({ metodo: String(prop), args });
+          calls.push({ metodo: String(prop), args });
           return proxy;
         };
       },
     },
   ) as Record<string, unknown>;
-  return { client: { from: () => proxy } as never, chamadas };
+  return { client: { from: () => proxy } as never, chamadas: calls };
 }
 
 const ctx = {
@@ -77,15 +77,15 @@ const ctx = {
   actor: { type: "user" as const, id: "user-1" },
 } as never;
 
-async function rodar(q: Record<string, unknown>) {
-  const { client, chamadas } = fakeSupabase();
+async function run(q: Record<string, unknown>) {
+  const { client, chamadas: calls } = fakeSupabase();
   await listConversationsHandler(client, ctx, { limit: 50, ...q } as never);
-  return chamadas;
+  return calls;
 }
 
-/** O `.not("status","in","(closed,archived)")` que esconde as terminais. */
-const temNotTerminal = (chamadas: { metodo: string; args: unknown[] }[]) =>
-  chamadas.some(
+
+const hasNotTerminal = (calls: { metodo: string; args: unknown[] }[]) =>
+  calls.some(
     (c) =>
       c.metodo === "not" &&
       c.args[0] === "status" &&
@@ -95,36 +95,36 @@ const temNotTerminal = (chamadas: { metodo: string; args: unknown[] }[]) =>
   );
 
 describe("listConversationsHandler — predicado", () => {
-  it("com exclude_finished, exclui as terminais no BANCO (não na tela)", async () => {
-    expect(temNotTerminal(await rodar({ assigned_to: "me", exclude_finished: true }))).toBe(true);
+  it("with exclude_finished, excludes the terminals in the BANK (not on the screen)", async () => {
+    expect(hasNotTerminal(await run({ assigned_to: "me", exclude_finished: true }))).toBe(true);
   });
 
-  it("sem exclude_finished, NÃO exclui nada — Todas e Fechadas seguem inteiras", async () => {
-    expect(temNotTerminal(await rodar({ assigned_to: "me" }))).toBe(false);
-    expect(temNotTerminal(await rodar({ status: "closed" }))).toBe(false);
+  it("without exclude_finished, does NOT exclude anything — All and Closed remain intact", async () => {
+    expect(hasNotTerminal(await run({ assigned_to: "me" }))).toBe(false);
+    expect(hasNotTerminal(await run({ status: "closed" }))).toBe(false);
   });
 
-  it("status terminal + exclude_finished aplica os DOIS: contradição devolve vazio", async () => {
-    const chamadas = await rodar({ status: ["closed"], exclude_finished: true });
-    expect(chamadas.some((c) => c.metodo === "in" && c.args[0] === "status")).toBe(true);
-    expect(temNotTerminal(chamadas)).toBe(true);
+  it("terminal status + exclude_finished applies BOTH: contradiction returns empty", async () => {
+    const calls = await run({ status: ["closed"], exclude_finished: true });
+    expect(calls.some((c) => c.metodo === "in" && c.args[0] === "status")).toBe(true);
+    expect(hasNotTerminal(calls)).toBe(true);
   });
 
-  it("continua filtrando por organização — o filtro novo não desloca o de tenant", async () => {
-    const chamadas = await rodar({ assigned_to: "me", exclude_finished: true });
+  it("continues filtering by organization — the new filter does not displace the tenant filter", async () => {
+    const calls = await run({ assigned_to: "me", exclude_finished: true });
     expect(
-      chamadas.some((c) => c.metodo === "eq" && c.args[0] === "organization_id" && c.args[1] === "org-1"),
+      calls.some((c) => c.metodo === "eq" && c.args[0] === "organization_id" && c.args[1] === "org-1"),
     ).toBe(true);
   });
 });
 
-describe("contador de Minhas", () => {
-  it("usa o mesmo conjunto de estados terminais que a aba", async () => {
+describe("mine counter", () => {
+  it("uses the same set of terminal states as the flap", async () => {
     const { readFileSync } = await import("node:fs");
-    const fonte = readFileSync("app/api/v1/conversations/counts/route.ts", "utf8");
+    const source = readFileSync("app/api/v1/conversations/counts/route.ts", "utf8");
 
-    expect(fonte).toContain("CONVERSATION_TERMINAL_STATUSES");
-    expect(fonte).toMatch(/assigned_to_user_id[\s\S]{0,200}not\(\s*"status"\s*,\s*"in"/);
+    expect(source).toContain("CONVERSATION_TERMINAL_STATUSES");
+    expect(source).toMatch(/assigned_to_user_id[\s\S]{0,200}not\(\s*"status"\s*,\s*"in"/);
   });
 });
 

@@ -20,16 +20,16 @@ import { lerServidor } from "./registro";
 
 export type DesfechoDoInicio = { ok: true; destino: string } | { ok: false; motivo: "pedido_invalido" | "servidor_indisponivel" };
 
-/** O link curto: confere validade e uso (sem consumir) e devolve o destino do 302. */
+
 export async function iniciarAutorizacao(supabase: SupabaseClient, state: string): Promise<DesfechoDoInicio> {
-  const pedido = await pedidoValido(supabase, state);
-  if (!pedido) return { ok: false, motivo: "pedido_invalido" };
-  const servidor = await lerServidor(supabase, pedido.organizationId, pedido.servidorId);
-  if (!servidor || !servidor.ativo || servidor.modo !== "oauth_por_contato") {
+  const request = await pedidoValido(supabase, state);
+  if (!request) return { ok: false, motivo: "pedido_invalido" };
+  const server = await lerServidor(supabase, request.organizationId, request.servidorId);
+  if (!server || !server.ativo || server.modo !== "oauth_por_contato") {
     return { ok: false, motivo: "servidor_indisponivel" };
   }
-  const destino = urlDeAutorizacaoDoPedido(servidor, pedido);
-  return destino ? { ok: true, destino } : { ok: false, motivo: "servidor_indisponivel" };
+  const destination = urlDeAutorizacaoDoPedido(server, request);
+  return destination ? { ok: true, destino: destination } : { ok: false, motivo: "servidor_indisponivel" };
 }
 
 export type DesfechoDoRetorno =
@@ -39,11 +39,11 @@ export type DesfechoDoRetorno =
   | "servidor_indisponivel"
   | "troca_falhou";
 
-/** Os status de conversa encerrada — o mesmo conjunto do gatilho da 9095. */
-const STATUS_ENCERRADOS = new Set(["closed", "resolved", "archived"]);
 
-/** Identificador de emissor comparável (RFC 9207 §2.4): sem a barra final. */
-function emissorNormalizado(u: string): string {
+const CLOSED_STATUSES = new Set(["closed", "resolved", "archived"]);
+
+
+function issuerNormalized(u: string): string {
   return u.replace(/\/+$/, "");
 }
 
@@ -51,11 +51,11 @@ function emissorNormalizado(u: string): string {
  * A conversa do pedido já encerrou? Então a credencial nasce com a revogação
  * que o gatilho do encerramento teria agendado (agora + retenção) — o gatilho …
  */
-async function revogacaoDaConversaEncerrada(
+async function revocationOfConversationClosed(
   supabase: SupabaseClient,
   organizationId: string,
   conversationId: string | null,
-  retencaoHoras: number,
+  retentionHours: number,
 ): Promise<Date | null> {
   if (!conversationId) return null;
   const { data } = await supabase
@@ -65,94 +65,91 @@ async function revogacaoDaConversaEncerrada(
     .eq("id", conversationId)
     .maybeSingle();
   const status = (data as { status?: unknown } | null)?.status;
-  if (typeof status !== "string" || !STATUS_ENCERRADOS.has(status)) return null;
-  return new Date(Date.now() + retencaoHoras * 60 * 60 * 1000);
+  if (typeof status !== "string" || !CLOSED_STATUSES.has(status)) return null;
+  return new Date(Date.now() + retentionHours * 60 * 60 * 1000);
 }
 
-/**
- * A volta. Ordem que importa:
- * 1. consome o `state` (UPDATE condicional) ANTES de qualquer outra coisa …
- */
+
 export async function processarRetorno(
   supabase: SupabaseClient,
-  parametros: {
+  parameters: {
     servidor: string | null;
     state: string | null;
     code: string | null;
     error: string | null;
     iss?: string | null;
   },
-  opcoes?: OpcoesDeRede,
+  options?: OpcoesDeRede,
 ): Promise<DesfechoDoRetorno> {
-  if (!parametros.state) return "pedido_invalido";
-  const pedido = await consumirPedido(supabase, parametros.state);
-  if (!pedido) return "pedido_invalido";
-  if (pedido.servidorId !== parametros.servidor) return "pedido_invalido";
+  if (!parameters.state) return "pedido_invalido";
+  const request = await consumirPedido(supabase, parameters.state);
+  if (!request) return "pedido_invalido";
+  if (request.servidorId !== parameters.servidor) return "pedido_invalido";
 
-  const servidor = await lerServidor(supabase, pedido.organizationId, pedido.servidorId);
-  const cliente = servidor ? clienteDoServidor(servidor) : null;
-  if (!servidor || !cliente || servidor.modo !== "oauth_por_contato" || !servidor.ativo) {
+  const server = await lerServidor(supabase, request.organizationId, request.servidorId);
+  const customer = server ? clienteDoServidor(server) : null;
+  if (!server || !customer || server.modo !== "oauth_por_contato" || !server.ativo) {
     return "servidor_indisponivel";
   }
-  if (parametros.iss && servidor.oauth && emissorNormalizado(parametros.iss) !== emissorNormalizado(servidor.oauth.emissor)) {
+  if (parameters.iss && server.oauth && issuerNormalized(parameters.iss) !== issuerNormalized(server.oauth.emissor)) {
     return "pedido_invalido";
   }
 
-  if (parametros.error || !parametros.code) {
+  if (parameters.error || !parameters.code) {
     void audit({
       action: "contact.mcp_acesso_recusado",
-      organizationId: pedido.organizationId,
+      organizationId: request.organizationId,
       resourceType: "contact",
-      resourceId: pedido.contactId,
-      // `error` é vocabulário do RFC 6749, mas vem de fora: só o formato curto.
-      metadata: { servidor_id: servidor.id, motivo: /^[a-z_]{1,40}$/.test(parametros.error ?? "") ? parametros.error : "sem_code" },
+      resourceId: request.contactId,
+
+      metadata: { servidor_id: server.id, motivo: /^[a-z_]{1,40}$/.test(parameters.error ?? "") ? parameters.error : "sem_code" },
     });
     return "recusado_pelo_contato";
   }
 
   try {
     const tokens = await trocarCodigo(
-      cliente,
+      customer,
       {
-        code: parametros.code,
-        codeVerifier: pedido.codeVerifier,
-        redirectUri: urlDoCallbackMcp(pedido.servidorId),
-        escopos: pedido.escopos,
+        code: parameters.code,
+        codeVerifier: request.codeVerifier,
+        redirectUri: urlDoCallbackMcp(request.servidorId),
+        escopos: request.escopos,
       },
-      opcoes,
+      options,
     );
-    const revogarApos = await revogacaoDaConversaEncerrada(
+    const revokeAfter = await revocationOfConversationClosed(
       supabase,
-      pedido.organizationId,
-      pedido.conversationId,
-      servidor.retencaoHoras,
+      request.organizationId,
+      request.conversationId,
+      server.retencaoHoras,
     );
-    const gravou = await gravarCredencial(supabase, servidor, pedido.contactId, tokens, { ...opcoes, revogarApos });
-    if (!gravou) return "troca_falhou";
+    const stored = await gravarCredencial(supabase, server, request.contactId, tokens, { ...options, revogarApos: revokeAfter });
+    if (!stored) return "troca_falhou";
     void audit({
       action: "contact.mcp_acesso_autorizado",
-      organizationId: pedido.organizationId,
+      organizationId: request.organizationId,
       resourceType: "contact",
-      resourceId: pedido.contactId,
+      resourceId: request.contactId,
       metadata: {
-        servidor_id: servidor.id,
-        agent_id: servidor.agentId,
-        conversation_id: pedido.conversationId,
+        servidor_id: server.id,
+        agent_id: server.agentId,
+        conversation_id: request.conversationId,
         escopos: tokens.escopos,
       },
     });
     return "autorizado";
   } catch (err) {
     logger.warn("troca do code do OAuth MCP falhou", {
-      organization_id: pedido.organizationId,
-      servidor_id: servidor.id,
+      organization_id: request.organizationId,
+      servidor_id: server.id,
       motivo: err instanceof ErroDeOauth ? err.codigo : "desconhecido",
     });
     return "troca_falhou";
   }
 }
 
-const TEXTOS: Record<DesfechoDoRetorno | "pedido_invalido_inicio", { titulo: string; corpo: string }> = {
+const TEXTS: Record<DesfechoDoRetorno | "pedido_invalido_inicio", { titulo: string; corpo: string }> = {
   autorizado: { titulo: "Access authorized", corpo: "Done! You can go back to the conversation now." },
   pedido_invalido: {
     titulo: "Link expired or already used",
@@ -176,8 +173,8 @@ const TEXTOS: Record<DesfechoDoRetorno | "pedido_invalido_inicio", { titulo: str
   },
 };
 
-/** Página mínima, sem dado sensível, sem script e sem recurso externo. */
-export function paginaDoDesfecho(desfecho: keyof typeof TEXTOS): string {
-  const { titulo, corpo } = TEXTOS[desfecho];
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${titulo}</title><style>body{font-family:system-ui,sans-serif;background:#f6f6f4;color:#1c1c1a;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:16px}main{max-width:420px;background:#fff;border:1px solid #e3e3df;border-radius:12px;padding:28px}h1{font-size:1.25rem;margin:0 0 8px}p{margin:0;line-height:1.5;color:#4a4a46}@media (prefers-color-scheme:dark){body{background:#151514;color:#ededea}main{background:#1f1f1d;border-color:#33332f}p{color:#b8b8b2}}</style></head><body><main><h1>${titulo}</h1><p>${corpo}</p></main></body></html>`;
+
+export function paginaDoDesfecho(outcome: keyof typeof TEXTS): string {
+  const { titulo: title, corpo: body } = TEXTS[outcome];
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title><style>body{font-family:system-ui,sans-serif;background:#f6f6f4;color:#1c1c1a;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:16px}main{max-width:420px;background:#fff;border:1px solid #e3e3df;border-radius:12px;padding:28px}h1{font-size:1.25rem;margin:0 0 8px}p{margin:0;line-height:1.5;color:#4a4a46}@media (prefers-color-scheme:dark){body{background:#151514;color:#ededea}main{background:#1f1f1d;border-color:#33332f}p{color:#b8b8b2}}</style></head><body><main><h1>${title}</h1><p>${body}</p></main></body></html>`;
 }

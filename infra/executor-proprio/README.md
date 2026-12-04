@@ -1,47 +1,47 @@
-# Executor próprio do CI
+# CI's own executor
 
-Uma máquina nossa que roda os jobs pesados do trabalho **nosso** — push na `main` e PR de
-branch deste repositório — para a fila do GitHub ficar para quem contribui de fora.
+A machine of ours that runs the heavy jobs of **our** work — push at `main` and PR of
+branch of this repository — so that the GitHub queue remains for outside contributors.
 
-Não muda nada até a variável de repositório `EXECUTOR_PROPRIO` valer `ligado`
-(Settings → Secrets and variables → Actions → Variables). Apagar a variável é o botão de
-emergência: os jobs novos voltam na hora para as máquinas do GitHub.
+Nothing changes until the repository variable `EXECUTOR_PROPRIO` is worth `ligado`
+(Settings → Secrets and variables → Actions → Variables). Delete the variable is the
+emergency: new jobs return immediately to the GitHub machines.
 
-## Peças
+## Parts
 
-| arquivo | o que é |
+| file | what is |
 |---|---|
-| `instalar.sh` | instala Docker + Sysbox numa Ubuntu 24.04 amd64 dedicada, pede o token, liga as vagas e a atualização semanal |
-| `vaga.sh` | uma vaga: pede ao GitHub um runner JIT (um job, uso único), roda um contêiner limpo com ele, repete |
-| `Dockerfile` | a imagem da vaga — o que os jobs pressupõem do `ubuntu-latest` |
-| `entrypoint.sh` | sobe o Docker de dentro da vaga e entrega ao runner |
-| `so-o-que-e-nosso.sh` | a guarda de entrada: recusa todo job que não seja nosso, antes do primeiro passo |
-| `limpa-depois.sh` | o gancho de saída dos runners persistentes da VPS (abaixo): limpa o que o job deixou no Docker do host |
+| `instalar.sh` | install Docker + Sysbox on a dedicated Ubuntu 24.04 amd64, request the token, connect vacancies and weekly update |
+| `vaga.sh` | a vacancy: ask GitHub for a JIT runner (one job, single use), run a clean container with it, repeat |
+| `Dockerfile` | the image of the vacancy — what the jobs presuppose from `ubuntu-latest` |
+| `entrypoint.sh` | climb the Docker from inside the space and hand it to the runner |
+| `so-o-que-e-nosso.sh` | the entry guard: refuses every job that is not ours, before the first step |
+| `limpa-depois.sh` | the VPS persistent runners exit hook (below): cleans up what the job left on the host's Docker |
 
-## Por que a guarda mora aqui
+## Why does the guard live here
 
-O repositório é público, e num `pull_request` de fork o GitHub roda o workflow **do fork** — que
-pode reescrever `runs-on:` para mirar esta máquina. A expressão de `runs-on` dos nossos workflows
-só decide para quem não a edita. A guarda é gravada na imagem e registrada como
-`ACTIONS_RUNNER_HOOK_JOB_STARTED`; script de entrada que falha faz o job não rodar.
+The repository is public, and in a fork `pull_request` GitHub runs the **fork** workflow — which
+you can rewrite `runs-on:` to target this machine. The `runs-on` expression of our workflows
+it only decides for those who don't edit it. The guard is written to the image and recorded as
+`ACTIONS_RUNNER_HOOK_JOB_STARTED`; input script that fails causes the job not to run.
 
 Aceita: `push`, `workflow_dispatch`, `schedule`, `merge_group`, e `pull_request` cuja branch mora
-neste repositório. Recusa o resto, inclusive `pull_request_target` e payload ilegível.
+in this repository. Rejects the rest, including `pull_request_target` and unreadable payload.
 
-Também recusa ator cujo login termina em `[bot]`: o dependabot abre PR com branch **deste**
-repositório, e sem essa regra rodaria atualização de dependência com o Docker do host.
+It also refuses actors whose login ends in `[bot]`: dependabot opens PR with branch **this**
+repository, and without this rule it would run dependency update with the host's Docker.
 
 ## Runners persistentes da VPS (`deskcomm-vps`)
 
-Desde 12/11/2026 há um segundo executor, mais simples que as vagas: dois runners comuns
-(`vps-devops-1` e `-2`, rótulos `self-hosted, Linux, X64, deskcomm-vps`) numa VPS AlmaLinux 9,
-rodando como o usuário `gh-runner` (grupo `docker`, sem sudo). Só a matriz `invariants-majors` do
-`ci.yml` vai para lá, e só com a variável de repositório `RUNNER_PROPRIO=ligado`.
+Since 11/12/2026 there is a second runner, simpler than the vacancies: two common runners
+(`vps-devops-1` and `-2`, labels `self-hosted, Linux, X64, deskcomm-vps`) on a VPS AlmaLinux 9,
+running as user `gh-runner` (group `docker`, without sudo). Only the matrix `invariants-majors` of
+`ci.yml` goes there, and only with the repository variable `RUNNER_PROPRIO=ligado`.
 
-**Desligar a rota, sem PR:** `gh variable set RUNNER_PROPRIO --body desligado`. Vale para os jobs
-novos; os que já estão na fila do runner próprio têm de ser cancelados e reexecutados.
+**Disable routing without a PR:** `gh variable set RUNNER_PROPRIO --body desligado`. This applies to new
+jobs; those already in the runner's queue must be cancelled and rerun.
 
-Os dois ganchos deste diretório são instalados pelo root, fora do alcance do `gh-runner`:
+The two hooks in this directory are installed by root, out of reach of `gh-runner`:
 
 ```bash
 install -d -m 755 /opt/deskcomm
@@ -58,53 +58,53 @@ ENV
 done
 ```
 
-Os scripts (`root:root 755`) e o `.env` (`root:root 644`) ficam fora do alcance de escrita do
-`gh-runner` **pelo sistema de arquivos**. Isso não resiste a quem tem o Docker do host (ver os
-riscos abaixo): é proteção contra engano e contra código de fora, não contra job nosso hostil.
+The scripts (`root:root 755`) and `.env` (`root:root 644`) are outside the writing range of the
+`gh-runner` **through the file system**. This does not resist anyone who has the Docker of the host (see the
+risks below): it is protection against deception and against outside code, not against our hostile job.
 
-| gancho | quando | o que faz |
+| hook | when | what do you do |
 |---|---|---|
-| `so-o-que-e-nosso.sh` | antes do primeiro passo | recusa fork, bot, outro repositório e evento fora da lista; recusado, o job não roda |
-| `limpa-depois.sh` | depois do job, mesmo cancelado | remove os contêineres com `deskcomm.worktree=$GITHUB_WORKSPACE` (o rótulo que `scripts/test-db.sh` e `scripts/test-update-com-dados.sh` gravam), contêineres parados há mais de 6 h, volumes sem dono, e esvazia o `RUNNER_TEMP` |
+| `so-o-que-e-nosso.sh` | before the first step | refuses fork, bot, other repository and event outside the list; rejected, the job does not run |
+| `limpa-depois.sh` | after the job, even when canceled | removes containers with `deskcomm.worktree=$GITHUB_WORKSPACE` (the label that `scripts/test-db.sh` and `scripts/test-update-com-dados.sh` write to), containers that have been stopped for more than 6 hours, unowned volumes, and empties `RUNNER_TEMP` |
 
-A limpeza é pelo checkout, e não por run/job, porque as duas pernas da matriz têm o mesmo
-`GITHUB_RUN_ID` e o mesmo `GITHUB_JOB` e rodam juntas, uma em cada runner: um rótulo por run/job
-faria a primeira a terminar apagar o Postgres da outra. O checkout é de um runner só, e cada
-runner roda um job por vez.
+Cleaning is by checkout, and not by run/job, because both legs of the matrix have the same
+`GITHUB_RUN_ID` and the same `GITHUB_JOB` and run together, one on each runner: one label per run/job
+would make the first one to finish erase the Postgres of the other. Checkout is a single runner, and each
+runner runs one job at a time.
 
-Pacotes que os jobs pressupõem: Docker, `git`, `jq` (da guarda), `curl`, `tar`. `psql` não: o
-`test:db` usa o `psql` de dentro do contêiner.
+Packages that jobs presuppose: Docker, `git`, `jq` (guard), `curl`, `tar`. `psql` no: o
+`test:db` uses the `psql` from inside the container.
 
 **Riscos conhecidos**
 
-- **O gancho impede que código de FORA (fork, bot) rode no host. Não protege o host de um job
-  NOSSO.** O `gh-runner` está no grupo `docker`, o que na prática equivale a root no host: um job
-  nosso — ou uma dependência comprometida num PR nosso — pode montar `/` num contêiner, reescrever
-  os ganchos e o `.env` e deixar persistência para os jobs seguintes, a `main` inclusive. Aceito
-  porque só a equipe abre PR com branch deste repositório. O `HOME` no `RUNNER_TEMP` só tira o
-  caminho acidental (cache e pnpm gravados no HOME e lidos pelo job seguinte); não é barreira.
-  Próximos passos, **não feitos**: runner efêmero (JIT, um por job, como o `vaga.sh` daqui), Docker
-  sem root (rootless) para o `gh-runner`, ou levar estes jobs para o desenho de vaga em contêiner
-  descartável que este diretório já descreve.
-- Sem o `gh` na VPS, o `scripts/conferir-isolamento-do-kit.sh` pergunta a última release à API
-  anônima, com teto de 60 consultas/hora por IP, e os dois runners saem pelo mesmo IP. Instalar o
-  binário `gh` não põe segredo no host: ele usaria o `GH_TOKEN` que o próprio job passa.
-- Se os dois runners caírem, as pernas roteadas para eles esperam na fila (até ~24h) em vez de
-  falhar, e o check `invariants` espera junto. O botão é a variável acima.
+- **The hook prevents code from OUTSIDE (fork, bot) from running on the host. Does not protect the host of a job
+OURS.** `gh-runner` is in the `docker` group, which in practice is equivalent to root on the host: a job
+ours — or a committed dependency on our PR — can mount `/` in a container, rewrite
+the hooks and `.env` and leave persistence for the following jobs, including `main`. Accepted
+because only the team opens PR with a branch from this repository. The `HOME` in `RUNNER_TEMP` only takes away the
+accidental path (cache and pnpm written to HOME and read by the next job); is not a barrier.
+Next steps, **not done**: ephemeral runner (JIT, one per job, like `vaga.sh` here), Docker
+rootless to `gh-runner`, or take these jobs to the container job design
+disposable that this directory already describes.
+- Without `gh` on the VPS, `scripts/conferir-isolamento-do-kit.sh` asks the API for the latest release
+anonymous, with a ceiling of 60 queries/hour per IP, and both runners leave via the same IP. Install the
+binary `gh` does not put a secret on the host: it would use the `GH_TOKEN` that the job itself passes.
+- If both runners fall, the legs routed to them wait in line (up to ~24h) instead of
+fails, and check `invariants` waits along. The button is the variable above.
 
-## Por que uma vaga por contêiner (Sysbox)
+## Why one space per container (Sysbox)
 
-O `e2e` sobe o Supabase em portas fixas (54321/54322) e o teste de imagem usa `:3000` e nomes fixos
-de contêiner: dois jobs no mesmo Docker colidem. Cada vaga tem o próprio Docker e a própria rede,
-sem `--privileged`, e o contêiner é descartado ao fim do job.
+`e2e` goes up Supabase on fixed ports (54321/54322) and the image test uses `:3000` and fixed names
+container: two jobs in the same Docker collide. Each vacancy has its own Docker and its own network,
+without `--privileged`, and the container is discarded at the end of the job.
 
 ## Tamanho
 
-Uma vaga = 4 núcleos e 14 GB, como o `ubuntu-latest`. Medido em 15–18/09/2026: o trabalho nosso
-ocupava ~5 jobs em média e mais de 10 em 17% do tempo (sob o teto de 20 da época, então a demanda
-real é maior). 8 vagas cobrem os picos.
+One slot = 4 cores and 14 GB, like `ubuntu-latest`. Measured on 15–18/09/2026: our work
+held ~5 jobs on average and more than 10 17% of the time (under the cap of 20 at the time, so demand
+real is bigger). 8 spaces cover the peaks.
 
-## Operação
+## Operation
 
 ```bash
 journalctl -u deskcomm-vaga@1 -f                          # log de uma vaga
@@ -112,4 +112,4 @@ sudo bash /opt/deskcomm-executor/instalar.sh atualizar    # reconstrói a imagem
 systemctl list-timers deskcomm-executor-atualizar.timer   # próxima atualização automática
 ```
 
-Vigiado por `tests/unit/executor-proprio-so-roda-o-que-e-nosso.test.ts`.
+Watched by `tests/unit/executor-proprio-so-roda-o-que-e-nosso.test.ts`.

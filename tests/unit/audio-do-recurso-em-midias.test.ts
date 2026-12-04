@@ -35,60 +35,60 @@ import {
 } from "@/lib/templates/midias";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const OUTRA_ORG = "33333333-3333-4333-8333-333333333333";
+const OTHER_ORG = "33333333-3333-4333-8333-333333333333";
 const TPL = "22222222-2222-4222-8222-222222222222";
 const USER = "55555555-5555-4555-8555-555555555555";
 
-/** O cabeçalho de todo Ogg ("OggS") seguido de Opus — o áudio de nota de voz. */
+
 const OGG = [0x4f, 0x67, 0x67, 0x53, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
-/** "ID3" — o cabeçalho de tag do MP3 que sai de qualquer exportador. */
-const MP3 = [0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00];
-/** `FF F1` = AAC em ADTS (sync de 12 bits, layer 00). */
+
+const MP_3 = [0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00];
+
 const AAC = [0xff, 0xf1, 0x50, 0x80, 0x00, 0x00, 0x00];
-/** "RIFF" + tamanho + "WAVE". */
+
 const WAV = [0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45];
-/** "#!AMR" — o AMR que o WhatsApp oficial usa para voz. */
+
 const AMR = [0x23, 0x21, 0x41, 0x4d, 0x52, 0x0a];
 const JPEG = [0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0];
-/** `ftyp` de MP4/M4A: o contêiner NÃO distingue áudio de vídeo pelos 4 bytes. */
-const MP4 = [0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20];
 
-type Linha = Record<string, unknown>;
+const MP_4 = [0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20];
 
-/** Uma linha de `message_templates`, com a cadeia que as duas rotas usam. */
-function template(linha: Linha | null) {
-  const estado = { linha, updates: [] as Linha[] };
+type Row = Record<string, unknown>;
+
+
+function template(row: Row | null) {
+  const state = { linha: row, updates: [] as Row[] };
   h.from.mockImplementation(() => {
     let op: "select" | "update" = "select";
-    let patch: Linha = {};
+    let patch: Row = {};
     const b = {
       select: () => b,
       eq: () => b,
-      update: (v: Linha) => {
+      update: (v: Row) => {
         op = "update";
         patch = v;
         return b;
       },
       maybeSingle: async () => {
-        if (!estado.linha) return { data: null, error: null };
+        if (!state.linha) return { data: null, error: null };
         if (op === "update") {
-          estado.updates.push(patch);
-          Object.assign(estado.linha, patch);
+          state.updates.push(patch);
+          Object.assign(state.linha, patch);
         }
-        return { data: { ...estado.linha }, error: null };
+        return { data: { ...state.linha }, error: null };
       },
     };
     return b;
   });
-  return estado;
+  return state;
 }
 
 const params = { params: Promise.resolve({ id: TPL }) };
 
-function multipart(bytes: number[] | Uint8Array<ArrayBuffer>, nome: string, tipo: string) {
-  const corpo = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+function multipart(bytes: number[] | Uint8Array<ArrayBuffer>, name: string, type: string) {
+  const body = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const form = new FormData();
-  form.append("file", new File([corpo], nome, { type: tipo }));
+  form.append("file", new File([body], name, { type: type }));
   return pedidoComTamanho(`http://localhost/api/v1/message-templates/${TPL}/midias`, {
     method: "POST",
     body: form,
@@ -107,41 +107,41 @@ beforeEach(() => {
   h.storage.remove.mockResolvedValue({ error: null });
 });
 
-describe("o farejador decide pelo BYTES — e o áudio é tipo de `midias`", () => {
+describe("the sniffer decides on BYTES — and the audio is like `midias`", () => {
   it.each([
     ["ogg (OggS/Opus)", OGG, "audio/ogg"],
-    ["mp3 (ID3)", MP3, "audio/mpeg"],
+    ["mp3 (ID3)", MP_3, "audio/mpeg"],
     ["aac (ADTS)", AAC, "audio/aac"],
     ["wav (RIFF/WAVE)", WAV, "audio/wav"],
     ["amr (#!AMR)", AMR, "audio/amr"],
     ["png", [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], "image/png"],
     ["jpeg", JPEG, "image/jpeg"],
-  ])("reconhece %s pela assinatura", (_nome, bytes, esperado) => {
-    const tipo = farejarTipoDeMidia(new Uint8Array(bytes as number[]));
-    expect(tipo).toBe(esperado);
-    if (!tipo) throw new Error("esperava um tipo");
-    // A volta: a extensão que a rota grava diz o MESMO mime para quem lê.
-    expect(mimeDaMidia(`org/templates/${TPL}/0a0b0c0d-0000-4000-8000-000000000001.${extensaoDaMidia(tipo)}`)).toBe(
-      esperado,
+  ])("recognizes %s by signature", (nameLocal, bytes, expected) => {
+    const type = farejarTipoDeMidia(new Uint8Array(bytes as number[]));
+    expect(type).toBe(expected);
+    if (!type) throw new Error("esperava um tipo");
+
+    expect(mimeDaMidia(`org/templates/${TPL}/0a0b0c0d-0000-4000-8000-000000000001.${extensaoDaMidia(type)}`)).toBe(
+      expected,
     );
   });
 
-  it("não confunde VÍDEO com áudio: o contêiner MP4 fica de fora", () => {
-    // `ftyp` é a assinatura de MP4 e de M4A ao mesmo tempo. Um farejador que a
-    // aceitasse gravaria o vídeo do operador como áudio do recurso.
-    expect(farejarTipoDeMidia(new Uint8Array(MP4))).toBeNull();
+  it("do not confuse VIDEO with audio: the MP4 container is left out", () => {
+
+
+    expect(farejarTipoDeMidia(new Uint8Array(MP_4))).toBeNull();
     expect(farejarTipoDeMidia(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 0]))).toBeNull();
     expect(farejarTipoDeMidia(new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]))).toBeNull();
   });
 
-  it("o caminho do áudio passa pela MESMA conferência de posse das imagens", () => {
+  it("the audio path passes through the SAME possession conference as the images", () => {
     const ogg = `${ORG}/templates/${TPL}/0a0b0c0d-0000-4000-8000-000000000001.ogg`;
     expect(midiaPertenceAoTemplate(ogg, ORG, TPL)).toBe(true);
-    expect(midiaPertenceAoTemplate(ogg.replace(ORG, OUTRA_ORG), ORG, TPL)).toBe(false);
+    expect(midiaPertenceAoTemplate(ogg.replace(ORG, OTHER_ORG), ORG, TPL)).toBe(false);
     expect(midiaPertenceAoTemplate(`${ORG}/templates/${TPL}/x.ogg`, ORG, TPL)).toBe(false);
   });
 
-  it("o tipo do recurso sai do CAMINHO da entrada de `midias`", () => {
+  it("resource type leaves the input PATH of `midias`", () => {
     const audio = {
       storage_path: `${ORG}/templates/${TPL}/0a0b0c0d-0000-4000-8000-000000000001.ogg`,
       media_mime: "image/png",
@@ -152,7 +152,7 @@ describe("o farejador decide pelo BYTES — e o áudio é tipo de `midias`", () 
     expect(ehMidiaDeAudio({ storage_path: `${ORG}/templates/${TPL}/x.jpg` })).toBe(false);
   });
 
-  it("o teto é do tipo que foi farejado", () => {
+  it("the ceiling is the type that was sniffed", () => {
     expect(tetoDaMidia("audio/ogg")).toBe(TAMANHO_MAXIMO_DO_AUDIO);
     expect(tetoDaMidia("audio/mpeg")).toBe(TAMANHO_MAXIMO_DO_AUDIO);
     expect(tetoDaMidia("image/png")).toBe(TAMANHO_MAXIMO_DA_MIDIA);
@@ -161,51 +161,51 @@ describe("o farejador decide pelo BYTES — e o áudio é tipo de `midias`", () 
   });
 });
 
-describe("POST /message-templates/:id/midias — áudio", () => {
-  it("áudio de verdade anunciado como imagem: o caminho vira .ogg e a linha guarda o áudio", async () => {
+describe("POST /message-templates/:id/midias — audio", () => {
+  it("real audio announced as image: the path becomes .ogg and the line stores the audio", async () => {
     const db = template({ id: TPL, owner_user_id: USER, midias: [] });
 
-    // `file.type` MENTE de propósito: é o campo que o cliente controla.
+
     const r = await POST(await multipart(OGG, "foto.jpg", "image/png"), params);
 
     expect(r.status).toBe(200);
-    const caminho = h.storage.upload.mock.calls[0]![0] as string;
-    expect(caminho.startsWith(`${ORG}/templates/${TPL}/`)).toBe(true);
-    expect(caminho.endsWith(".ogg")).toBe(true);
+    const path = h.storage.upload.mock.calls[0]![0] as string;
+    expect(path.startsWith(`${ORG}/templates/${TPL}/`)).toBe(true);
+    expect(path.endsWith(".ogg")).toBe(true);
     expect(h.storage.upload.mock.calls[0]![2]).toMatchObject({ contentType: "audio/ogg" });
     expect(db.updates[0]!.midias).toEqual([
-      { storage_path: caminho, media_mime: "audio/ogg", media_size_bytes: 12 },
+      { storage_path: path, media_mime: "audio/ogg", media_size_bytes: 12 },
     ]);
   });
 
-  it("áudio acima de 16 MB: 413 e nada sobe", async () => {
+  it("audio over 16 MB: 413 and nothing goes up", async () => {
     template({ id: TPL, owner_user_id: USER, midias: [] });
 
-    const grande = new Uint8Array(TAMANHO_MAXIMO_DO_AUDIO + 1);
-    grande.set(new Uint8Array(OGG), 0);
+    const large = new Uint8Array(TAMANHO_MAXIMO_DO_AUDIO + 1);
+    large.set(new Uint8Array(OGG), 0);
 
-    const r = await POST(await multipart(grande, "longo.ogg", "audio/ogg"), params);
+    const r = await POST(await multipart(large, "longo.ogg", "audio/ogg"), params);
 
     expect(r.status).toBe(413);
     expect(h.storage.upload).not.toHaveBeenCalled();
   });
 
-  it("imagem acima de 5 MB continua 413, mesmo com o teto de áudio da rota", async () => {
+  it("image above 5 MB remains 413, even with the route's audio ceiling", async () => {
     template({ id: TPL, owner_user_id: USER, midias: [] });
 
-    const grande = new Uint8Array(TAMANHO_MAXIMO_DA_MIDIA + 1);
-    grande.set(new Uint8Array(JPEG), 0);
+    const large = new Uint8Array(TAMANHO_MAXIMO_DA_MIDIA + 1);
+    large.set(new Uint8Array(JPEG), 0);
 
-    const r = await POST(await multipart(grande, "foto.jpg", "image/jpeg"), params);
+    const r = await POST(await multipart(large, "foto.jpg", "image/jpeg"), params);
 
     expect(r.status).toBe(413);
     expect(h.storage.upload).not.toHaveBeenCalled();
   });
 
-  it("tipo não aceito: 415 e nada sobe", async () => {
+  it("type not accepted: 415 and nothing goes up", async () => {
     template({ id: TPL, owner_user_id: USER, midias: [] });
 
-    const r = await POST(await multipart(MP4, "clipe.m4a", "audio/mp4"), params);
+    const r = await POST(await multipart(MP_4, "clipe.m4a", "audio/mp4"), params);
 
     expect(r.status).toBe(415);
     expect(h.storage.upload).not.toHaveBeenCalled();

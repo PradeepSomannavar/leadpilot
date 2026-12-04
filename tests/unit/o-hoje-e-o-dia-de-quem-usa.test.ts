@@ -19,13 +19,13 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 
-/** UTC−3: o fuso de quem opera este produto, e o `PACING_DEFAULTS.timezone`. */
-const FUSO_DO_OPERADOR = "America/Sao_Paulo";
-/** 2026-09-30T23:30 em America/Sao_Paulo (UTC−3) = 2026-10-01T02:30Z. */
-const INSTANTE_23H30_BRT = "2026-10-01T02:30:00.000Z";
-const DIA_DE_QUEM_USA = "2026-09-30";
-/** O dia UTC no mesmo instante — o valor que o defeito devolvia. */
-const DIA_UTC = "2026-10-01";
+
+const TIMEZONE_OPERATOR = "America/Sao_Paulo";
+
+const INSTANT_23_H_30_BRT = "2026-10-01T02:30:00.000Z";
+const DAY_OF_WHO_USES = "2026-09-30";
+
+const DAY_UTC = "2026-10-01";
 
 const TZ_ORIGINAL = process.env.TZ;
 
@@ -35,15 +35,15 @@ afterEach(() => {
   else process.env.TZ = TZ_ORIGINAL;
 });
 
-/** Congela o relógio neste instante, com o navegador neste fuso. */
-function relogio(fuso: string, instante: string): void {
-  process.env.TZ = fuso;
+
+function clock(timezone: string, instant: string): void {
+  process.env.TZ = timezone;
   vi.useFakeTimers();
-  vi.setSystemTime(new Date(instante));
+  vi.setSystemTime(new Date(instant));
 }
 
-/** Um negócio do funil com o mínimo que `applyFilters` lê. */
-const lead = (id: string, campos: Partial<Lead> = {}): Lead =>
+
+const lead = (id: string, fields: Partial<Lead> = {}): Lead =>
   ({
     id,
     title: id,
@@ -53,75 +53,75 @@ const lead = (id: string, campos: Partial<Lead> = {}): Lead =>
     tags: [],
     conversation_tags: [],
     contact_tags: [],
-    ...campos,
+    ...fields,
   }) as Lead;
 
-describe("às 23:30 em Brasília, o 'hoje' das 4 telas é o dia de quem usa a tela", () => {
-  it("DISCRIMINADOR: o dia local e o dia UTC divergem neste instante", () => {
-    relogio(FUSO_DO_OPERADOR, INSTANTE_23H30_BRT);
-    // Se estes dois fossem iguais, o arquivo inteiro passaria com o defeito de
-    // volta — é esta a asserção que dá o direito de exigir o dia local.
-    expect(diaDeHojeLocal()).toBe(DIA_DE_QUEM_USA);
-    expect(new Date().toISOString().slice(0, 10)).toBe(DIA_UTC);
-    expect(DIA_DE_QUEM_USA).not.toBe(DIA_UTC);
+describe("at 11:30 pm in Brasília, the 'today' of the 4 screens is the day of those who use the screen", () => {
+  it("DISCRIMINATOR: the local day and the UTC day diverge at this moment", () => {
+    clock(TIMEZONE_OPERATOR, INSTANT_23_H_30_BRT);
+
+
+    expect(diaDeHojeLocal()).toBe(DAY_OF_WHO_USES);
+    expect(new Date().toISOString().slice(0, 10)).toBe(DAY_UTC);
+    expect(DAY_OF_WHO_USES).not.toBe(DAY_UTC);
   });
 
-  it("ponto 1 — o lançamento novo nasce com o dia de HOJE, não de amanhã", () => {
-    relogio(FUSO_DO_OPERADOR, INSTANTE_23H30_BRT);
-    // O `data` do lançamento novo vem de `hoje()` (faturamento/_lancamentos.tsx).
-    expect(hojeDoLancamento()).toBe(DIA_DE_QUEM_USA);
-    // E `new Date().toISOString()...` — o defeito — devolveria amanhã.
-    expect(hojeDoLancamento()).not.toBe(DIA_UTC);
+  it("point 1 — the new release is born TODAY, not tomorrow", () => {
+    clock(TIMEZONE_OPERATOR, INSTANT_23_H_30_BRT);
+
+    expect(hojeDoLancamento()).toBe(DAY_OF_WHO_USES);
+
+    expect(hojeDoLancamento()).not.toBe(DAY_UTC);
   });
 
-  it("ponto 2 — o período termina HOJE e o 'dia 1º' é do mês de hoje", () => {
-    relogio(FUSO_DO_OPERADOR, INSTANTE_23H30_BRT);
-    // O último dia do mês: com o dia UTC, `primeiroDoMes` pulava de mês.
-    expect(hojeDoPeriodo()).toBe(DIA_DE_QUEM_USA);
+  it("point 2 — the period ends TODAY and the '1st' is of today's month", () => {
+    clock(TIMEZONE_OPERATOR, INSTANT_23_H_30_BRT);
+
+    expect(hojeDoPeriodo()).toBe(DAY_OF_WHO_USES);
     expect(primeiroDoMes()).toBe("2026-09-01");
-    // O defeito devolveria o mês seguinte no "dia 1º".
-    expect(primeiroDoMes()).not.toBe(`${DIA_UTC.slice(0, 7)}-01`);
+
+    expect(primeiroDoMes()).not.toBe(`${DAY_UTC.slice(0, 7)}-01`);
   });
 
-  it("ponto 3 — 'Apenas atrasados' NÃO marca quem fecha HOJE", () => {
-    relogio(FUSO_DO_OPERADOR, INSTANTE_23H30_BRT);
-    const fechaHoje = lead("fecha-hoje", { expected_close_date: DIA_DE_QUEM_USA });
-    const fechouOntem = lead("fechou-ontem", { expected_close_date: "2026-09-29" });
-    const fechaAmanha = lead("fecha-amanha", { expected_close_date: DIA_UTC });
+  it("point 3 — 'Just late' DOES NOT mark those who close TODAY", () => {
+    clock(TIMEZONE_OPERATOR, INSTANT_23_H_30_BRT);
+    const closesToday = lead("fecha-hoje", { expected_close_date: DAY_OF_WHO_USES });
+    const closedYesterday = lead("fechou-ontem", { expected_close_date: "2026-09-29" });
+    const closesTomorrow = lead("fecha-amanha", { expected_close_date: DAY_UTC });
 
-    const atrasados = applyFilters([fechaHoje, fechouOntem, fechaAmanha], {
+    const late = applyFilters([closesToday, closedYesterday, closesTomorrow], {
       overdueOnly: true,
     });
-    // Só o que fechou ANTES de hoje é atrasado; o que fecha hoje ainda está no
-    // prazo. Com o dia UTC, `fecha-hoje` entrava nesta lista.
-    expect(atrasados.map((l) => l.id)).toEqual(["fechou-ontem"]);
+
+
+    expect(late.map((l) => l.id)).toEqual(["fechou-ontem"]);
   });
 
-  it("ponto 4 — a validade padrão é hoje + 15 exatos, não 16 dias", () => {
-    relogio(FUSO_DO_OPERADOR, INSTANTE_23H30_BRT);
-    // 2026-09-30 + 15 dias = 2026-10-15. O defeito (soma local + formato UTC)
-    // devolvia 2026-10-16.
+  it("point 4 — the default validity is today + 15 exactly, not 16 days", () => {
+    clock(TIMEZONE_OPERATOR, INSTANT_23_H_30_BRT);
+
+
     expect(validadePadrao()).toBe("2026-10-15");
     expect(validadePadrao()).not.toBe("2026-10-16");
   });
 });
 
-describe("com o navegador em UTC, nada muda — o dia local É o dia UTC", () => {
-  it("as 4 telas devolvem o que devolviam antes (dia UTC = dia local)", () => {
-    relogio("UTC", INSTANTE_23H30_BRT);
-    expect(diaDeHojeLocal()).toBe(DIA_UTC);
-    expect(hojeDoLancamento()).toBe(DIA_UTC);
-    expect(hojeDoPeriodo()).toBe(DIA_UTC);
+describe("with the browser in UTC, nothing changes — the local day IS the UTC day", () => {
+  it("the 4 screens return what they returned before (UTC day = local day)", () => {
+    clock("UTC", INSTANT_23_H_30_BRT);
+    expect(diaDeHojeLocal()).toBe(DAY_UTC);
+    expect(hojeDoLancamento()).toBe(DAY_UTC);
+    expect(hojeDoPeriodo()).toBe(DAY_UTC);
     expect(primeiroDoMes()).toBe("2026-10-01");
     expect(validadePadrao()).toBe("2026-10-16");
   });
 
-  it("o funil em UTC trata hoje como hoje (nenhum atraso inventado)", () => {
-    relogio("UTC", INSTANTE_23H30_BRT);
-    const fechaHoje = lead("fecha-hoje", { expected_close_date: DIA_UTC });
-    const fechouOntem = lead("fechou-ontem", { expected_close_date: "2026-09-30" });
+  it("funnel in UTC treats today as today (no invented delay)", () => {
+    clock("UTC", INSTANT_23_H_30_BRT);
+    const closesToday = lead("fecha-hoje", { expected_close_date: DAY_UTC });
+    const closedYesterday = lead("fechou-ontem", { expected_close_date: "2026-09-30" });
     expect(
-      applyFilters([fechaHoje, fechouOntem], { overdueOnly: true }).map((l) => l.id),
+      applyFilters([closesToday, closedYesterday], { overdueOnly: true }).map((l) => l.id),
     ).toEqual(["fechou-ontem"]);
   });
 });

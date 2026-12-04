@@ -7,142 +7,142 @@ import { sql } from "./gov-helpers";
 
 const BASELINE = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
-/** O UPDATE de backfill do bloco da 0202, exatamente como está no arquivo. */
-function backfillDa0202(): string {
-  const inicio = BASELINE.indexOf(
+
+function backfillOf0202(): string {
+  const start = BASELINE.indexOf(
     "update public.conversations c\n   set assigned_to_user_name = u.raw_user_meta_data ->> 'full_name'",
   );
-  if (inicio < 0) throw new Error("backfill da 0202 não encontrado em supabase/baseline.sql");
-  const fim = BASELINE.indexOf(";\n", inicio);
-  return BASELINE.slice(inicio, fim + 2);
+  if (start < 0) throw new Error("backfill da 0202 não encontrado em supabase/baseline.sql");
+  const end = BASELINE.indexOf(";\n", start);
+  return BASELINE.slice(start, end + 2);
 }
 
 const MARCADOR_9219 = "-- ---- nome de atendente só para quem tem vínculo com a organização (migration 9219)";
 
-/** O bloco da 9219 no apêndice, até o próximo rótulo de bloco (ou o fim). */
-function blocoDa9219(): string {
-  const inicio = BASELINE.indexOf(MARCADOR_9219);
-  if (inicio < 0) throw new Error("bloco da 9219 não encontrado em supabase/baseline.sql");
-  const fim = BASELINE.indexOf("\n-- ---- ", inicio + MARCADOR_9219.length);
-  const bloco = fim < 0 ? BASELINE.slice(inicio) : BASELINE.slice(inicio, fim);
-  if (!/set assigned_to_user_name = null/.test(bloco)) {
+
+function blockOf9219(): string {
+  const start = BASELINE.indexOf(MARCADOR_9219);
+  if (start < 0) throw new Error("bloco da 9219 não encontrado em supabase/baseline.sql");
+  const end = BASELINE.indexOf("\n-- ---- ", start + MARCADOR_9219.length);
+  const block = end < 0 ? BASELINE.slice(start) : BASELINE.slice(start, end);
+  if (!/set assigned_to_user_name = null/.test(block)) {
     throw new Error("bloco extraído não zera o nome (extração quebrada)");
   }
-  return bloco;
+  return block;
 }
 
 const ORG = "9219cccc-0000-4000-8000-000000000001";
-const OUTRA_ORG = "9219cccc-0000-4000-8000-000000000002";
-const SESSAO = "9219cccc-2222-4000-8000-000000000001";
+const OTHER_ORG = "9219cccc-0000-4000-8000-000000000002";
+const SESSION = "9219cccc-2222-4000-8000-000000000001";
 
-const MEMBRO = "9219cccc-1111-4000-8000-000000000001";
-const EX_MEMBRO = "9219cccc-1111-4000-8000-000000000002";
-const DE_OUTRA_ORG = "9219cccc-1111-4000-8000-000000000003";
-const SEM_VINCULO = "9219cccc-1111-4000-8000-000000000004";
+const MEMBER = "9219cccc-1111-4000-8000-000000000001";
+const EXMEMBER = "9219cccc-1111-4000-8000-000000000002";
+const DEOTHERORG = "9219cccc-1111-4000-8000-000000000003";
+const WITHOUTVINCULO = "9219cccc-1111-4000-8000-000000000004";
 
-const USUARIOS: Array<[string, string]> = [
-  [MEMBRO, "Ana Membro"],
-  [EX_MEMBRO, "Bia Ex-Membro"],
-  [DE_OUTRA_ORG, "Caio Outra Org"],
-  [SEM_VINCULO, "Davi Sem Vinculo"],
+const USERS: Array<[string, string]> = [
+  [MEMBER, "Ana Membro"],
+  [EXMEMBER, "Bia Ex-Membro"],
+  [DEOTHERORG, "Caio Outra Org"],
+  [WITHOUTVINCULO, "Davi Sem Vinculo"],
 ];
 
-/** Uma conversa por usuário, cada uma com o próprio contato. */
-const CONVERSA: Record<string, string> = Object.fromEntries(
-  USUARIOS.map(([id], i) => [id, `9219cccc-4444-4000-8000-00000000000${i + 1}`]),
+
+const CONVERSATION: Record<string, string> = Object.fromEntries(
+  USERS.map(([id], i) => [id, `9219cccc-4444-4000-8000-00000000000${i + 1}`]),
 );
 
 beforeAll(() => {
-  const usuarios = USUARIOS.map(
-    ([id, nome]) =>
+  const users = USERS.map(
+    ([id, name]) =>
       `insert into auth.users (id, email, raw_user_meta_data)
-         values ('${id}', '${id}@invariant.test', '{"full_name": "${nome}"}'::jsonb)
+         values ('${id}', '${id}@invariant.test', '{"full_name": "${name}"}'::jsonb)
          on conflict do nothing;`,
   ).join("\n");
-  const conversas = USUARIOS.map(([id], i) => {
-    const contato = `9219cccc-3333-4000-8000-00000000000${i + 1}`;
+  const conversations = USERS.map(([id], i) => {
+    const contact = `9219cccc-3333-4000-8000-00000000000${i + 1}`;
     return `
       insert into public.contacts (id, organization_id, display_name)
-        values ('${contato}', '${ORG}', 'Contato 9219 ${i + 1}') on conflict do nothing;
+        values ('${contact}', '${ORG}', 'Contato 9219 ${i + 1}') on conflict do nothing;
       insert into public.conversations
           (id, organization_id, contact_id, channel_session_id, status, assigned_to_user_id, assigned_at)
-        values ('${CONVERSA[id]}', '${ORG}', '${contato}', '${SESSAO}', 'claimed', '${id}', now())
+        values ('${CONVERSATION[id]}', '${ORG}', '${contact}', '${SESSION}', 'claimed', '${id}', now())
         on conflict do nothing;`;
   }).join("\n");
 
   sql(`
-    ${usuarios}
+    ${users}
     insert into public.organizations (id, slug, legal_name, display_name)
       values ('${ORG}', 'inv-9219', 'Org 9219', 'Org 9219'),
-             ('${OUTRA_ORG}', 'inv-9219-outra', 'Outra 9219', 'Outra 9219')
+             ('${OTHER_ORG}', 'inv-9219-outra', 'Outra 9219', 'Outra 9219')
       on conflict do nothing;
     insert into public.user_organizations (user_id, organization_id, role, accepted_at, revoked_at)
-      values ('${MEMBRO}', '${ORG}', 'agent', now(), null),
-             ('${EX_MEMBRO}', '${ORG}', 'agent', now(), now()),
-             ('${DE_OUTRA_ORG}', '${OUTRA_ORG}', 'agent', now(), null)
+      values ('${MEMBER}', '${ORG}', 'agent', now(), null),
+             ('${EXMEMBER}', '${ORG}', 'agent', now(), now()),
+             ('${DEOTHERORG}', '${OTHER_ORG}', 'agent', now(), null)
       on conflict do nothing;
     do $s$ begin
       insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
-        values ('${SESSAO}', '${ORG}', 'inv-9219', '\\x00'::bytea);
+        values ('${SESSION}', '${ORG}', 'inv-9219', '\\x00'::bytea);
     exception when unique_violation then null; end $s$;
-    ${conversas}
+    ${conversations}
   `);
 });
 
-/** Roda `preparo` + `bloco` numa transação revertida e devolve o nome de cada conversa. */
-function nomesDepois(preparo: string, bloco: string): Record<string, string | null> {
-  const ids = USUARIOS.map(([id]) => `'${CONVERSA[id]}'`).join(", ");
+
+function namesAfter(preparation: string, block: string): Record<string, string | null> {
+  const ids = USERS.map(([id]) => `'${CONVERSATION[id]}'`).join(", ");
   const out = sql(`
     begin;
-    ${preparo}
-    ${bloco}
+    ${preparation}
+    ${block}
     select assigned_to_user_id || '=' || coalesce(assigned_to_user_name, '<null>')
       from public.conversations where id in (${ids});
     rollback;
   `);
-  const nomes: Record<string, string | null> = {};
-  for (const linha of out.split("\n")) {
-    const m = /^([0-9a-f-]{36})=(.*)$/.exec(linha.trim());
-    const [, id, nome] = m ?? [];
-    if (id) nomes[id] = nome === "<null>" ? null : (nome ?? null);
+  const names: Record<string, string | null> = {};
+  for (const row of out.split("\n")) {
+    const m = /^([0-9a-f-]{36})=(.*)$/.exec(row.trim());
+    const [, id, name] = m ?? [];
+    if (id) names[id] = name === "<null>" ? null : (name ?? null);
   }
-  if (Object.keys(nomes).length !== USUARIOS.length) {
-    throw new Error(`esperava ${USUARIOS.length} conversas, li: ${out}`);
+  if (Object.keys(names).length !== USERS.length) {
+    throw new Error(`esperava ${USERS.length} conversas, li: ${out}`);
   }
-  return nomes;
+  return names;
 }
 
-const IDS = USUARIOS.map(([id]) => `'${CONVERSA[id]}'`).join(", ");
+const IDS = USERS.map(([id]) => `'${CONVERSATION[id]}'`).join(", ");
 
-describe("backfill da 0202 (re-aplicado pelo update.sh)", () => {
-  it("só preenche o nome de quem tem ou teve vínculo com a organização da conversa", () => {
-    const nomes = nomesDepois(
+describe("backfill from 0202 (re-applied by update.sh)", () => {
+  it("only fill in the name of those who have or had ties to the organization of the conversation", () => {
+    const names = namesAfter(
       `update public.conversations set assigned_to_user_name = null where id in (${IDS});`,
-      backfillDa0202(),
+      backfillOf0202(),
     );
-    expect(nomes[MEMBRO]).toBe("Ana Membro");
-    expect(nomes[EX_MEMBRO]).toBe("Bia Ex-Membro");
-    expect(nomes[DE_OUTRA_ORG]).toBeNull();
-    expect(nomes[SEM_VINCULO]).toBeNull();
+    expect(names[MEMBER]).toBe("Ana Membro");
+    expect(names[EXMEMBER]).toBe("Bia Ex-Membro");
+    expect(names[DEOTHERORG]).toBeNull();
+    expect(names[WITHOUTVINCULO]).toBeNull();
   });
 });
 
-describe("bloco da 9219 (forward-fix, re-aplicado pelo update.sh)", () => {
-  const nomesGravados = USUARIOS.map(
-    ([id, nome]) =>
-      `update public.conversations set assigned_to_user_name = '${nome}' where id = '${CONVERSA[id]}';`,
+describe("block 9219 (forward-fix, re-applied by update.sh)", () => {
+  const namesRecorded = USERS.map(
+    ([id, name]) =>
+      `update public.conversations set assigned_to_user_name = '${name}' where id = '${CONVERSATION[id]}';`,
   ).join("\n");
 
-  it("zera o nome de quem não tem vínculo e mantém o de membro e ex-membro", () => {
-    const nomes = nomesDepois(nomesGravados, blocoDa9219());
-    expect(nomes[MEMBRO]).toBe("Ana Membro");
-    expect(nomes[EX_MEMBRO]).toBe("Bia Ex-Membro");
-    expect(nomes[DE_OUTRA_ORG]).toBeNull();
-    expect(nomes[SEM_VINCULO]).toBeNull();
+  it("resets the name of those who have no ties and maintains that of a member and former member", () => {
+    const names = namesAfter(namesRecorded, blockOf9219());
+    expect(names[MEMBER]).toBe("Ana Membro");
+    expect(names[EXMEMBER]).toBe("Bia Ex-Membro");
+    expect(names[DEOTHERORG]).toBeNull();
+    expect(names[WITHOUTVINCULO]).toBeNull();
   });
 
-  it("re-aplicado duas vezes, termina no mesmo estado", () => {
-    const bloco = blocoDa9219();
-    expect(nomesDepois(nomesGravados, `${bloco}\n${bloco}`)).toEqual(nomesDepois(nomesGravados, bloco));
+  it("re-applied twice, ends in the same state", () => {
+    const block = blockOf9219();
+    expect(namesAfter(namesRecorded, `${block}\n${block}`)).toEqual(namesAfter(namesRecorded, block));
   });
 });

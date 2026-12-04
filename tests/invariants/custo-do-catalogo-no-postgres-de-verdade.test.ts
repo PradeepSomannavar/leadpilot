@@ -19,26 +19,26 @@ const pool = new pg.Pool({
   max: 2,
 });
 
-const SO_NA_TABELA = "triagem-3034/so-na-tabela-120b";
-const NOS_DOIS = "triagem-3034/nos-dois";
+const ONLY_IN_TABLE = "triagem-3034/so-na-tabela-120b";
+const IN_TWO = "triagem-3034/nos-dois";
 
 beforeAll(async () => {
-  // Preço da issue (#3013): 15/60 centavos por milhão, só em ai_pricing.
+
   await pool.query(
     `insert into public.ai_pricing (model, prompt_cents_per_million_tokens, completion_cents_per_million_tokens)
      values ($1, 15, 60)`,
-    [SO_NA_TABELA],
+    [ONLY_IN_TABLE],
   );
-  // Nos dois: o catálogo (linha viva) tem de vencer a tabela derivada.
+
   await pool.query(
     `insert into public.ai_pricing (model, prompt_cents_per_million_tokens, completion_cents_per_million_tokens)
      values ($1, 999, 999)`,
-    [NOS_DOIS],
+    [IN_TWO],
   );
   await pool.query(
     `insert into public.ai_models (provider, model_id, display_name, input_price_per_million_cents, output_price_per_million_cents)
      values ('openrouter', $1, 'triagem 3034', 10, 40)`,
-    [NOS_DOIS],
+    [IN_TWO],
   );
 });
 
@@ -46,21 +46,21 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("preço do catálogo da instalação — SQL contra o schema real", () => {
-  it("linha só em ai_pricing: o Postgres aceita a consulta e o preço sai", async () => {
+describe("installation catalog price — SQL against actual schema", () => {
+  it("line only in ai_pricing: Postgres accepts the query and the price comes out", async () => {
     _esquecerPrecosDoCatalogoParaTestes();
-    const preco = await precoDaInstalacao(pool, SO_NA_TABELA, "custom");
-    expect(preco).toEqual({
+    const price = await precoDaInstalacao(pool, ONLY_IN_TABLE, "custom");
+    expect(price).toEqual({
       entradaCentsPorMilhao: 15,
       saidaCentsPorMilhao: 60,
       origem: "tabela_de_preco",
     });
   });
 
-  it("o caso da issue em centavos: 2 MTok de entrada + 1 MTok de saída = 90", async () => {
+  it("the case of the issue in cents: 2 input MTok + 1 output MTok = 90", async () => {
     _esquecerPrecosDoCatalogoParaTestes();
-    const custo = await custoDoModeloForaDoMotor(pool, {
-      model: SO_NA_TABELA,
+    const cost = await custoDoModeloForaDoMotor(pool, {
+      model: ONLY_IN_TABLE,
       provider: "custom",
       usage: {
         inputTokens: 2_000_000,
@@ -69,36 +69,36 @@ describe("preço do catálogo da instalação — SQL contra o schema real", () 
         cacheWriteTokens: 0,
       },
     });
-    expect(custo).toBe(90);
+    expect(cost).toBe(90);
   });
 
-  it("linha nos dois: ai_models vence ai_pricing", async () => {
+  it("line in both: ai_models beats ai_pricing", async () => {
     _esquecerPrecosDoCatalogoParaTestes();
-    const preco = await precoDaInstalacao(pool, NOS_DOIS, "custom");
-    expect(preco).toEqual({
+    const price = await precoDaInstalacao(pool, IN_TWO, "custom");
+    expect(price).toEqual({
       entradaCentsPorMilhao: 10,
       saidaCentsPorMilhao: 40,
       origem: "catalogo",
     });
   });
 
-  it("id que não está em tabela nenhuma: null, e não por erro de consulta", async () => {
+  it("id that is not in any table: null, and not due to a query error", async () => {
     _esquecerPrecosDoCatalogoParaTestes();
-    const avisos: string[] = [];
+    const notices: string[] = [];
     const log: Logger = {
       info: () => undefined,
-      warn: (msg) => avisos.push(msg),
-      error: (msg) => avisos.push(msg),
+      warn: (msg) => notices.push(msg),
+      error: (msg) => notices.push(msg),
     };
-    const custo = await custoDoModeloForaDoMotor(pool, {
+    const cost = await custoDoModeloForaDoMotor(pool, {
       model: "triagem-3034/nao-existe",
       provider: "custom",
       usage: { inputTokens: 10, outputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0 },
       log,
     });
-    expect(custo).toBeNull();
-    // O aviso é o de SEM PREÇO — nenhum aviso de leitura que falhou.
-    expect(avisos).toEqual([
+    expect(cost).toBeNull();
+
+    expect(notices).toEqual([
       "llm: modelo sem preço no motor nem no catálogo — a chamada grava custo nulo",
     ]);
   });

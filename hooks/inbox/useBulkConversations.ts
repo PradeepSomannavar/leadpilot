@@ -6,7 +6,6 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 
-/** As ações em lote da Inbox — o mesmo discriminante da rota (#2484, F1). */
 export type AcaoEmLote =
   | "close"
   | "archive"
@@ -15,7 +14,6 @@ export type AcaoEmLote =
   | "reactivate-bot"
   | "transfer";
 
-/** Uma linha do relatório por item, como a rota devolve. */
 export interface ResultadoDoItem {
   id: string;
   feito: boolean;
@@ -24,7 +22,6 @@ export interface ResultadoDoItem {
   request_id?: string;
 }
 
-/** O relatório inteiro da chamada em lote. */
 export interface RelatorioDoLote {
   acao: AcaoEmLote;
   teto: number;
@@ -37,12 +34,10 @@ export interface RelatorioDoLote {
 interface BulkArgs {
   ids: string[];
   action: AcaoEmLote;
-  /** Só na transferência: membro agent+ da org de destino. */
   to_user_id?: string;
   reason?: string;
 }
 
-/** A camada de lote da Inbox: UMA chamada para N conversas (#2484, fatia F1). */
 export function useBulkConversations() {
   const qc = useQueryClient();
   const t = useT();
@@ -56,7 +51,6 @@ export function useBulkConversations() {
         ...(args.reason ? { reason: args.reason } : {}),
       }),
     onError: (err) => {
-      // 403/422 da CHAMADA (sem permissão, acima do teto): o lote nem começou.
       showApiError(err);
     },
     onSuccess: (res, args) => {
@@ -64,32 +58,30 @@ export function useBulkConversations() {
       qc.invalidateQueries({ queryKey: ["conversations"] });
       qc.invalidateQueries({ queryKey: ["conversation-counts"] });
 
-      const recusados = r.resultados.filter((x) => !x.feito);
-      // O verbo do relatório concorda em NÚMERO (#2990). Ele era fixo no plural, e
-      // a barra escrevia "1 conversas fechadas" e "1 fechadas, 1 recusadas" na tela. …
-      const fechamento = args.action === "close";
-      const participio = (n: number): string =>
-        fechamento
+      const refused = r.resultados.filter((x) => !x.feito);
+      const closure = args.action === "close";
+      const participle = (n: number): string =>
+        closure
           ? n === 1
             ? t("closed")
             : t("closed")
           : n === 1
             ? t("updated")
             : t("updated");
-      if (recusados.length === 0) {
+      if (refused.length === 0) {
         toast.success(
           r.feitos === 1
-            ? fechamento
+            ? closure
               ? t("1 conversation closed.")
               : t("1 conversation updated.")
-            : `${r.feitos} ${t("conversations")} ${participio(r.feitos)}.`,
+            : `${r.feitos} ${t("conversations")} ${participle(r.feitos)}.`,
         );
         return;
       }
-      const feitos = `${r.feitos} ${participio(r.feitos)}`;
-      const recusas = `${recusados.length} ${recusados.length === 1 ? t("rejected") : t("rejected")}`;
-      toast.warning(`${feitos}, ${recusas}.`, {
-        description: recusados.map((x) => x.motivo ?? x.codigo ?? t("Rejected.")).join(" · "),
+      const completed = `${r.feitos} ${participle(r.feitos)}`;
+      const refusals = `${refused.length} ${refused.length === 1 ? t("rejected") : t("rejected")}`;
+      toast.warning(`${completed}, ${refusals}.`, {
+        description: refused.map((x) => x.motivo ?? x.codigo ?? t("Rejected.")).join(" · "),
       });
     },
   });

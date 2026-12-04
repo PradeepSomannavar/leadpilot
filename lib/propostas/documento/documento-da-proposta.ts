@@ -26,78 +26,75 @@ export interface CampoFaltando {
 export interface DocumentoDaProposta {
   modelo: ModeloResolvido;
   secoes: SecaoDoDocumento[];
-  /** Uma entrada por OCORRÊNCIA (a mesma variável em duas seções conta duas). */
+
   pendencias: string[];
-  /** Uma entrada por VARIÁVEL, na ordem em que aparece no documento. */
+
   camposFaltando: CampoFaltando[];
 }
 
-/** `secoes_editadas` é jsonb sem CHECK: só entra o que for texto. */
-export function lerSecoesEditadas(valor: unknown): Record<string, string> {
-  if (valor === null || typeof valor !== "object" || Array.isArray(valor)) return {};
-  const saida: Record<string, string> = {};
-  for (const [chave, texto] of Object.entries(valor as Record<string, unknown>)) {
-    if (typeof texto === "string") saida[chave] = texto;
+
+export function lerSecoesEditadas(value: unknown): Record<string, string> {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return {};
+  const output: Record<string, string> = {};
+  for (const [key, text] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof text === "string") output[key] = text;
   }
-  return saida;
+  return output;
 }
 
-function camposFaltandoDe(
-  secoes: SecaoDoDocumento[],
-  rotulosDoNegocio?: Readonly<Record<string, string>>,
+function fieldsMissingOf(
+  sections: SecaoDoDocumento[],
+  labelsOfDeal?: Readonly<Record<string, string>>,
 ): CampoFaltando[] {
-  const porCaminho = new Map<string, CampoFaltando>();
-  for (const secao of secoes) {
-    for (const caminho of secao.faltantes) {
-      const existente = porCaminho.get(caminho);
-      if (existente) {
-        if (!existente.secoes.includes(secao.id)) existente.secoes.push(secao.id);
+  const byPath = new Map<string, CampoFaltando>();
+  for (const section of sections) {
+    for (const path of section.faltantes) {
+      const existing = byPath.get(path);
+      if (existing) {
+        if (!existing.secoes.includes(section.id)) existing.secoes.push(section.id);
         continue;
       }
-      porCaminho.set(caminho, {
-        caminho,
-        rotulo: rotuloDaVariavel(caminho, rotulosDoNegocio),
-        onde: ondePreencher(caminho),
-        secoes: [secao.id],
+      byPath.set(path, {
+        caminho: path,
+        rotulo: rotuloDaVariavel(path, labelsOfDeal),
+        onde: ondePreencher(path),
+        secoes: [section.id],
       });
     }
   }
-  return [...porCaminho.values()];
+  return [...byPath.values()];
 }
 
-/**
- * O ÚNICO lugar que resolve modelo + dados + reescritas + pendências (D1 da
- * spec de 26/09).
- */
+
 export async function montarDocumentoDaProposta(
   db: SupabaseClient,
   organizationId: string,
-  proposta: PropostaParaDocumento,
-  contato: ContatoParaDocumento | null,
+  proposal: PropostaParaDocumento,
+  contact: ContatoParaDocumento | null,
 ): Promise<DocumentoDaProposta | null> {
-  if (!proposta.template_slug) return null;
-  const modelo = await resolverModelo(db, organizationId, proposta.template_slug);
-  if (!modelo) return null;
+  if (!proposal.template_slug) return null;
+  const template = await resolverModelo(db, organizationId, proposal.template_slug);
+  if (!template) return null;
 
-  // A leitura do card é de APOIO: `null` (sem `lead_id`, sem linha, banco
-  // recusando) devolve o documento de antes, com as três fontes de sempre.
-  const negocio = await lerNegocioDoDocumento(db, organizationId, proposta.lead_id ?? null, proposta.moeda);
 
-  const renderizado = renderizarDocumento(
-    modelo,
-    montarDadosDoDocumento(proposta, contato, negocio?.dados ?? null),
+
+  const deal = await lerNegocioDoDocumento(db, organizationId, proposal.lead_id ?? null, proposal.moeda);
+
+  const rendered = renderizarDocumento(
+    template,
+    montarDadosDoDocumento(proposal, contact, deal?.dados ?? null),
   );
-  const editadas = lerSecoesEditadas(proposta.secoes_editadas);
-  const secoes: SecaoDoDocumento[] = renderizado.secoes.map((s) =>
-    editadas[s.id] !== undefined
-      ? { ...s, body: editadas[s.id]!, faltantes: [], editada: true }
+  const edited = lerSecoesEditadas(proposal.secoes_editadas);
+  const sections: SecaoDoDocumento[] = rendered.secoes.map((s) =>
+    edited[s.id] !== undefined
+      ? { ...s, body: edited[s.id]!, faltantes: [], editada: true }
       : { ...s, editada: false },
   );
 
   return {
-    modelo,
-    secoes,
-    pendencias: secoes.flatMap((s) => s.faltantes),
-    camposFaltando: camposFaltandoDe(secoes, negocio?.rotulos),
+    modelo: template,
+    secoes: sections,
+    pendencias: sections.flatMap((s) => s.faltantes),
+    camposFaltando: fieldsMissingOf(sections, deal?.rotulos),
   };
 }

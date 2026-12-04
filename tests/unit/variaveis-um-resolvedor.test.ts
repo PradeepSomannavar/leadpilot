@@ -7,7 +7,7 @@ import { interpolateTemplate } from "@/lib/inbox/template-vars";
 import { valorDaFonte } from "@/lib/channels/meta/variaveis-do-fluxo";
 import { resolverVariaveis } from "@/lib/variaveis/resolvedor";
 
-const CONTATO = {
+const CONTACT = {
   id: "c1",
   name: "Ana Souza",
   display_name: null,
@@ -16,37 +16,37 @@ const CONTATO = {
   custom_fields: { link_previa: "https://loja.exemplo/previa/ana" },
 };
 
-const NEGOCIO = {
+const DEAL = {
   id: "l1",
   title: "Plano Pro",
   custom_fields: { servico: "Site institucional", destino: ["paris-franca"] },
 };
 
-/** O que o fluxo do modelo aprovado tem para preencher (mapa posicional). */
-const DADOS_DO_FLUXO = {
+
+const DATA_DO_FLOW = {
   nomeDoContato: "Ana Souza",
   camposDoNegocio: { servico: "Site institucional" },
 };
 
-/** 12h em São Paulo: o corte da saudação é o do português falado. */
-const MEIO_DIA = new Date("2026-11-05T15:00:00.000Z");
-const FUSO = "America/Sao_Paulo";
-const AGORA = { instante: MEIO_DIA, fuso: FUSO };
 
-/** A frase da issue, resolvida pela porta de entrada de cada tela. */
-function nasQuatroTelas(frase: string): Record<string, string> {
+const MEDIUM_DAY = new Date("2026-11-05T15:00:00.000Z");
+const TIMEZONE = "America/Sao_Paulo";
+const NOW = { instante: MEDIUM_DAY, fuso: TIMEZONE };
+
+
+function inFourScreens(phrase: string): Record<string, string> {
   return {
-    inbox: interpolateTemplate(frase, { name: "Ana Souza", displayName: null }, AGORA),
-    automacao: renderTemplate(frase, { contact: CONTATO, lead: NEGOCIO }, undefined, AGORA),
-    followup: renderizarTextoDeFollowup(frase, { contact: CONTATO, lead: NEGOCIO }, AGORA),
-    campanha: renderizar(frase, { nome: "Ana Souza" }, { agora: MEIO_DIA, fuso: FUSO }).texto,
+    inbox: interpolateTemplate(phrase, { name: "Ana Souza", displayName: null }, NOW),
+    automacao: renderTemplate(phrase, { contact: CONTACT, lead: DEAL }, undefined, NOW),
+    followup: renderizarTextoDeFollowup(phrase, { contact: CONTACT, lead: DEAL }, NOW),
+    campanha: renderizar(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto,
   };
 }
 
-describe("a mesma frase, o mesmo contato, as quatro telas", () => {
-  it("`{{saudacao}}, {{primeiro_nome}}!` sai igual nas quatro", () => {
-    const saidas = nasQuatroTelas("{{saudacao}}, {{primeiro_nome}}!");
-    expect(saidas).toEqual({
+describe("the same sentence, the same contact, the four screens", () => {
+  it("`{{saudacao}}, {{primeiro_nome}}!` comes out the same in all four", () => {
+    const exits = inFourScreens("{{saudacao}}, {{primeiro_nome}}!");
+    expect(exits).toEqual({
       inbox: "Good afternoon, Ana!",
       automacao: "Good afternoon, Ana!",
       followup: "Good afternoon, Ana!",
@@ -54,31 +54,31 @@ describe("a mesma frase, o mesmo contato, as quatro telas", () => {
     });
   });
 
-  it("`{{nome}}` sai igual nas quatro", () => {
-    const saidas = nasQuatroTelas("Olá, {{nome}}.");
-    expect(new Set(Object.values(saidas)).size).toBe(1);
-    expect(saidas.inbox).toBe("Olá, Ana Souza.");
+  it("`{{nome}}` comes out the same in all four", () => {
+    const exits = inFourScreens("Olá, {{nome}}.");
+    expect(new Set(Object.values(exits)).size).toBe(1);
+    expect(exits.inbox).toBe("Olá, Ana Souza.");
   });
 
-  it("sem instante do envio, `{{saudacao}}` fica LITERAL nas quatro (não vira vazio)", () => {
-    const frase = "{{saudacao}}, {{primeiro_nome}}!";
-    const saidas = {
-      inbox: interpolateTemplate(frase, { name: "Ana Souza" }),
-      automacao: renderTemplate(frase, { contact: CONTATO, lead: NEGOCIO }),
-      followup: renderizarTextoDeFollowup(frase, { contact: CONTATO, lead: NEGOCIO }),
-      campanha: renderizar(frase, { nome: "Ana Souza" }).texto,
+  it("at the moment of sending, `{{saudacao}}` is LITERAL in all four cases (does not become empty)", () => {
+    const phrase = "{{saudacao}}, {{primeiro_nome}}!";
+    const exits = {
+      inbox: interpolateTemplate(phrase, { name: "Ana Souza" }),
+      automacao: renderTemplate(phrase, { contact: CONTACT, lead: DEAL }),
+      followup: renderizarTextoDeFollowup(phrase, { contact: CONTACT, lead: DEAL }),
+      campanha: renderizar(phrase, { nome: "Ana Souza" }).texto,
     };
-    expect(new Set(Object.values(saidas)).size).toBe(1);
-    expect(saidas.campanha).toBe("{{saudacao}}, Ana!");
+    expect(new Set(Object.values(exits)).size).toBe(1);
+    expect(exits.campanha).toBe("{{saudacao}}, Ana!");
   });
 
-  it("a reserva `{{primeiro_nome|\"aluno\"}}` vale igual nas quatro", () => {
-    const semNome = "Oi {{primeiro_nome|\"aluno\"}}!";
+  it("the reservation `{{primeiro_nome|\"aluno\"}}` is worth the same in all four", () => {
+    const withoutName = "Oi {{primeiro_nome|\"aluno\"}}!";
     expect({
-      inbox: interpolateTemplate(semNome, { name: null }),
-      automacao: renderTemplate(semNome, { contact: { name: null } }),
-      followup: renderizarTextoDeFollowup(semNome, { contact: { name: null } }),
-      campanha: renderizar(semNome, { nome: null }).texto,
+      inbox: interpolateTemplate(withoutName, { name: null }),
+      automacao: renderTemplate(withoutName, { contact: { name: null } }),
+      followup: renderizarTextoDeFollowup(withoutName, { contact: { name: null } }),
+      campanha: renderizar(withoutName, { nome: null }).texto,
     }).toEqual({
       inbox: "Oi aluno!",
       automacao: "Oi aluno!",
@@ -87,107 +87,107 @@ describe("a mesma frase, o mesmo contato, as quatro telas", () => {
     });
   });
 
-  it("texto sem variável sai IDÊNTICO nas quatro (byte a byte)", () => {
-    const cru = "  Oi! Tudo bem?\nLinha dois, sem chave nenhuma. { } %  ";
-    for (const saida of Object.values(nasQuatroTelas(cru))) expect(saida).toBe(cru);
+  it("text without a variable comes out IDENTICAL in all four cases (byte by byte)", () => {
+    const raw = "  Oi! Tudo bem?\nLinha dois, sem chave nenhuma. { } %  ";
+    for (const output of Object.values(inFourScreens(raw))) expect(output).toBe(raw);
   });
 });
 
-describe("o resolvedor único: o que cada fonte faz com o que não tem valor", () => {
-  it("`quandoVazio: vazio` devolve string vazia (automação)", () => {
+describe("the unique resolver: what each source does with what has no value", () => {
+  it("`quandoVazio: vazio` returns empty string (automation)", () => {
     const r = resolverVariaveis("Olá, {{nome}}!", {}, { fonte: "automacao", quandoVazio: "vazio" });
     expect(r).toEqual({ texto: "Olá, !", vazias: ["nome"], desconhecidas: [], pular: false });
   });
 
-  it("`quandoVazio: literal` mantém o token (Inbox)", () => {
+  it("`quandoVazio: literal` holds the token (Inbox)", () => {
     const r = resolverVariaveis("Olá, {{nome}}!", {}, { fonte: "inbox", quandoVazio: "literal" });
     expect(r.texto).toBe("Olá, {{nome}}!");
     expect(r.vazias).toEqual(["nome"]);
   });
 
-  it("`quandoVazio: remover` tira a marcação e o espaço vizinho (follow-up)", () => {
+  it("`quandoVazio: remover` removes the marking and the neighboring space (follow-up)", () => {
     const r = resolverVariaveis("Oi {{primeiro_nome}}!", {}, { fonte: "automacao", quandoVazio: "remover" });
     expect(r.texto).toBe("Oi!");
   });
 
-  it("`quandoVazio: pular` mantém o token e marca a pessoa (campanha)", () => {
+  it("`quandoVazio: pular` keeps the token and tags the person (campaign)", () => {
     const r = resolverVariaveis("Olá, {{nome}}!", {}, { fonte: "campanha", quandoVazio: "pular" });
     expect(r).toEqual({ texto: "Olá, {{nome}}!", vazias: ["nome"], desconhecidas: [], pular: true });
   });
 });
 
-describe("os lados opostos: o que acontece quando não dá certo", () => {
-  it("(a) variável DESCONHECIDA: cada tela declara a sua saída, e nenhuma quebra o envio", () => {
-    const frase = "Oi, {{variavel_que_nao_existe}}!";
-    const inbox = interpolateTemplate(frase, { name: "Ana Souza" }, AGORA);
-    const automacao = renderTemplate(frase, { contact: CONTATO, lead: NEGOCIO }, undefined, AGORA);
-    const followup = renderizarTextoDeFollowup(frase, { contact: CONTATO, lead: NEGOCIO }, AGORA);
-    const campanha = renderizar(frase, { nome: "Ana Souza" }, { agora: MEIO_DIA, fuso: FUSO });
+describe("the opposing sides: what happens when it doesn't work out", () => {
+  it("(a) UNKNOWN variable: each screen declares its output, and none breaks the sending", () => {
+    const phrase = "Oi, {{variavel_que_nao_existe}}!";
+    const inbox = interpolateTemplate(phrase, { name: "Ana Souza" }, NOW);
+    const automation = renderTemplate(phrase, { contact: CONTACT, lead: DEAL }, undefined, NOW);
+    const followUp = renderizarTextoDeFollowup(phrase, { contact: CONTACT, lead: DEAL }, NOW);
+    const campaign = renderizar(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE });
 
-    // Inbox: literal — o operador vê o token antes de enviar, e o cliente também.
+
     expect(inbox).toBe("Oi, {{variavel_que_nao_existe}}!");
-    // Automação: vazio (a política de sempre), e a frase continua enviável.
-    expect(automacao).toBe("Oi, !");
-    expect(followup).toBe("Oi,!");
-    // Campanha: literal + entra em `desconhecidas` (a prévia avisa), sem `faltando`.
-    expect(campanha.texto).toBe("Oi, {{variavel_que_nao_existe}}!");
-    expect(campanha.desconhecidas).toEqual(["variavel_que_nao_existe"]);
-    expect(campanha.faltando).toEqual([]);
+
+    expect(automation).toBe("Oi, !");
+    expect(followUp).toBe("Oi,!");
+
+    expect(campaign.texto).toBe("Oi, {{variavel_que_nao_existe}}!");
+    expect(campaign.desconhecidas).toEqual(["variavel_que_nao_existe"]);
+    expect(campaign.faltando).toEqual([]);
   });
 
-  it("(b) contato SEM o dado: vazio declarado, nunca a palavra `undefined`", () => {
-    const semEmpresa = { contact: { name: "Ana Souza" }, lead: { custom_fields: {} } };
-    const frase = "Na {{lead.empresa}}.";
-    const saidas = [
-      renderTemplate(frase, semEmpresa),
-      renderizarTextoDeFollowup(frase, semEmpresa),
-      renderizar(frase, { nome: "Ana Souza" }, { agora: MEIO_DIA, fuso: FUSO }).texto,
-      interpolateTemplate(frase, { name: "Ana Souza" }),
+  it("(b) contact WITHOUT the data: empty declared, never the word `undefined`", () => {
+    const withoutCompany = { contact: { name: "Ana Souza" }, lead: { custom_fields: {} } };
+    const phrase = "Na {{lead.empresa}}.";
+    const exits = [
+      renderTemplate(phrase, withoutCompany),
+      renderizarTextoDeFollowup(phrase, withoutCompany),
+      renderizar(phrase, { nome: "Ana Souza" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto,
+      interpolateTemplate(phrase, { name: "Ana Souza" }),
     ];
-    for (const saida of saidas) {
-      expect(saida).not.toContain("undefined");
-      expect(saida).not.toContain("null");
+    for (const output of exits) {
+      expect(output).not.toContain("undefined");
+      expect(output).not.toContain("null");
     }
-    // Automação: a política é vazio; nada de `undefined`.
-    expect(saidas[0]).toBe("Na .");
+
+    expect(exits[0]).toBe("Na .");
   });
 
-  it("(c) automação JÁ GRAVADA com o mapa posicional continua resolvendo igual", () => {
-    expect(valorDaFonte({ kind: "contact_name" }, DADOS_DO_FLUXO)).toBe("Ana Souza");
-    expect(valorDaFonte({ kind: "contact_first_name" }, DADOS_DO_FLUXO)).toBe("Ana");
-    expect(valorDaFonte({ kind: "lead_custom", key: "servico" }, DADOS_DO_FLUXO)).toBe(
+  it("(c) ALREADY RECORDED automation with the positional map continues to solve the same", () => {
+    expect(valorDaFonte({ kind: "contact_name" }, DATA_DO_FLOW)).toBe("Ana Souza");
+    expect(valorDaFonte({ kind: "contact_first_name" }, DATA_DO_FLOW)).toBe("Ana");
+    expect(valorDaFonte({ kind: "lead_custom", key: "servico" }, DATA_DO_FLOW)).toBe(
       "Site institucional",
     );
-    // E o antigo continua sem conhecer o que o novo conhece: `saudacao` no
-    // fluxo é "sem valor" (o passo é recusado com motivo), não saudação errada.
-    expect(valorDaFonte({ kind: "variavel", chave: "saudacao" }, DADOS_DO_FLUXO)).toBeNull();
+
+
+    expect(valorDaFonte({ kind: "variavel", chave: "saudacao" }, DATA_DO_FLOW)).toBeNull();
   });
 
-  it("(d) valor com `{{` no meio NÃO entra em laço: resolve uma vez e para", () => {
-    // Um contato cujo nome tem a marcação (importação, brincadeira, teste).
-    const nomeComChaves = "Ana {{primeiro_nome}} Souza";
-    const contato = { contact: { name: nomeComChaves }, lead: {} };
-    expect(renderTemplate("Oi, {{nome}}!", contato)).toBe("Oi, Ana {{primeiro_nome}} Souza!");
-    expect(renderizarTextoDeFollowup("Oi, {{nome}}!", contato)).toBe(
+  it("(d) value with `{{` in the middle DOES NOT go into a loop: it solves once and stops", () => {
+
+    const nameWithKeys = "Ana {{primeiro_nome}} Souza";
+    const contact = { contact: { name: nameWithKeys }, lead: {} };
+    expect(renderTemplate("Oi, {{nome}}!", contact)).toBe("Oi, Ana {{primeiro_nome}} Souza!");
+    expect(renderizarTextoDeFollowup("Oi, {{nome}}!", contact)).toBe(
       "Oi, Ana {{primeiro_nome}} Souza!",
     );
-    expect(renderizar("Oi, {{nome}}!", { nome: nomeComChaves }, { agora: MEIO_DIA, fuso: FUSO }).texto).toBe(
+    expect(renderizar("Oi, {{nome}}!", { nome: nameWithKeys }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto).toBe(
       "Oi, Ana {{primeiro_nome}} Souza!",
     );
-    expect(interpolateTemplate("Oi, {{nome}}!", { name: nomeComChaves })).toBe(
+    expect(interpolateTemplate("Oi, {{nome}}!", { name: nameWithKeys })).toBe(
       "Oi, Ana {{primeiro_nome}} Souza!",
     );
   });
 
-  it("(e) outra organização fica intacta: o resolvedor não guarda estado entre chamadas", () => {
-    const orgA = { contact: { name: "Ana Souza" } };
+  it("(e) other organization is left intact: the resolver does not save state between calls", () => {
+    const org = { contact: { name: "Ana Souza" } };
     const orgB = { contact: { name: "Bruno Lima" } };
-    expect(renderTemplate("{{nome}}", orgA)).toBe("Ana Souza");
+    expect(renderTemplate("{{nome}}", org)).toBe("Ana Souza");
     expect(renderTemplate("{{nome}}", orgB)).toBe("Bruno Lima");
-    // De volta à primeira: nada do contexto anterior ficou grudado.
-    expect(renderTemplate("{{nome}}", orgA)).toBe("Ana Souza");
+
+    expect(renderTemplate("{{nome}}", org)).toBe("Ana Souza");
     expect(interpolateTemplate("{{nome}}", { name: "Carla Dias" })).toBe("Carla Dias");
-    expect(renderizar("{{nome}}", { nome: "Davi" }, { agora: MEIO_DIA, fuso: FUSO }).texto).toBe(
+    expect(renderizar("{{nome}}", { nome: "Davi" }, { agora: MEDIUM_DAY, fuso: TIMEZONE }).texto).toBe(
       "Davi",
     );
   });

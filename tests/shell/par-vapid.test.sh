@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# O par VAPID (avisos com o app fechado) nasce sozinho pelo kit, só na lacuna, e
-# nunca é trocado depois — num `.env` descartável, sem docker.
+# The VAPID pair (warnings with the app closed) is created alone by the kit, only in
+# the gap, and is never exchanged afterwards — in a disposable `.env`, without docker.
 #
 #   bash tests/shell/par-vapid.test.sh
 #
-# Por que cada guarda importa:
-#   - trocar um par existente desliga os avisos de todo aparelho já inscrito, e
-#     cada atendente teria de religá-los à mão (ADR-0006, D6);
-#   - só UMA das chaves presente não é lacuna: gerar a outra quebraria o par;
-#   - as duas chaves entram numa escrita só — interromper o kit entre duas
-#     escritas deixaria meia chave, e o kit se recusaria a curar o que ele mesmo
-#     estragou;
-#   - a geração que falha não derruba a instalação nem a atualização: o push é
-#     opcional, e o aviso diz como tentar de novo;
-#   - `gravar_imagens` é a função que o update.sh ANTIGO chama depois de reler o
-#     kit, então é por ela que o par chega já na primeira atualização.
+# Why each guard matters:
+#   - changing an existing pair turns off the warnings for all devices already registered, and
+#     each attendant would have to reconnect them by hand (ADR-0006, D6);
+#   - only ONE of the keys present is not a gap: generating the other would break the pair;
+#   - the two keys enter in a single writing — interrupt the kit between two
+#     written would leave half a key, and the kit
+#     would refuse to heal what it itself had damaged;
+#   - the generation that fails does not bring down the installation or the update: the push is
+#     optional, and the warning tells you how to try again;
+#   - `gravar_imagens` is the function that the OLD update.sh calls after rereading the
+#     kit, so that's why the pair arrives in the first update.
 set -uo pipefail
 unset $(git rev-parse --local-env-vars)
 
@@ -24,20 +24,20 @@ WORK="$(mktemp -d)" || exit 1
 trap 'chmod -R u+w "$WORK" 2>/dev/null; rm -rf "$WORK"' EXIT
 
 fail=0
-check() {  # check <descrição> <comando...>
+check() {  # check <description> <command...>
   local d="$1"; shift
   if "$@" >/dev/null 2>&1; then printf '  ✓ %s\n' "$d"; else printf '  ✗ %s\n' "$d"; fail=1; fi
 }
 
-# Roda uma função do kit dentro de <dir>, com um PATH opcional na frente.
-no_kit() {  # no_kit <dir> <path-extra|""> <comando do kit>
+# Runs a kit function inside <dir>, with an optional PATH in front.
+no_kit() {  # no_kit <dir> <path-extra|""> <kit command>
   ( cd "$1" && PATH="${2:+$2:}$PATH" bash -c ". '$KIT/_common.sh'; $3" 2>&1 )
 }
 valor() { sed -n "s/^$2=//p" "$1" | tail -1 | tr -d "\"'"; }
 contem() { printf '%s' "$1" | grep -qF -- "$2"; }
 
-# Formato que o navegador e o web-push exigem: base64url sem padding; pública
-# com 65 bytes começando em 0x04 (ponto não comprimido da P-256); privada com 32.
+# Format that the browser and web-push require: base64url without padding; public
+# with 65 bytes starting at 0x04 (uncompressed point of P-256); private with 32.
 par_valido() {  # par_valido <envfile>
   local pub priv hex
   pub="$(valor "$1" VAPID_PUBLIC_KEY)"; priv="$(valor "$1" VAPID_PRIVATE_KEY)"
@@ -53,7 +53,7 @@ uma_linha_de_cada() {
 }
 permissao_600() { [ "$(ls -l "$1" | cut -c1-10)" = "-rw-------" ]; }
 
-caso() {  # caso <nome> <conteúdo do .env> → cria o diretório e imprime o caminho
+caso() {  # caso <name> <contents of .env> → creates the directory and prints the path
   mkdir -p "$WORK/$1"
   printf '%s' "$2" > "$WORK/$1/.env"
   chmod 644 "$WORK/$1/.env"
@@ -78,8 +78,8 @@ D="$(caso c $'VAPID_PUBLIC_KEY=\nVAPID_PRIVATE_KEY=\n')"
 no_kit "$D" "" "completar_par_vapid .env" >/dev/null
 check "(c) vazio nu, como no .env.hostgator.example → par válido" par_valido "$D/.env"
 
-# Um .env editado no Windows: o app faz trim() e vê vazio; o kit tem de ver igual,
-# senão a tela pede para atualizar e a atualização não faz nada, para sempre.
+# A .env edited on Windows: the app does trim() and sees it empty; the kit must look
+# the same, otherwise the screen asks to update and the update does nothing, forever.
 D="$(caso l $'VAPID_PUBLIC_KEY=\r\nVAPID_PRIVATE_KEY= \r\n')"
 no_kit "$D" "" "completar_par_vapid .env" >/dev/null
 check "(l) só espaço/CR (a régua do trim() do app) → conta como vazio e gera" par_valido "$D/.env"
@@ -102,8 +102,8 @@ D="$(caso e2 $'VAPID_PRIVATE_KEY="priv"\n')"; cp "$D/.env" "$D/original"
 no_kit "$D" "" "completar_par_vapid .env" >/dev/null
 check "(e) só a privada, sem a linha da pública → também intocável" cmp -s "$D/.env" "$D/original"
 
-# `export ` na frente e espaço no começo: o leitor de .env do Compose aceita as
-# duas formas, então elas também são um par que existe.
+# `export ` in front and space in the beginning: Compose's .env
+# reader accepts both forms, so they are also a pair that exists.
 D="$(caso m $'export VAPID_PUBLIC_KEY=BOld\n  export VAPID_PRIVATE_KEY=old\n')"; cp "$D/.env" "$D/original"
 SAIDA="$(no_kit "$D" "" "completar_par_vapid .env")"
 check "(m) par escrito com 'export ' e recuo → intocável (sem segundo par)" cmp -s "$D/.env" "$D/original"
@@ -135,7 +135,7 @@ check "(g) o par também vai para o ambiente (que tinha o vazio do load_env)" te
 echo "── a geração que falha não derruba nada"
 mkdir -p "$WORK/bin-falha" "$WORK/bin-lixo"
 printf '#!/usr/bin/env bash\nexit 1\n' > "$WORK/bin-falha/openssl"
-# DER curto: o formato não é o esperado → falha fechado, nunca grava lixo.
+# DER short: format is not as expected → fails closed, never writes garbage.
 printf '#!/usr/bin/env bash\ncase "$1" in ecparam) echo PEM ;; *) printf "abc" ;; esac\n' > "$WORK/bin-lixo/openssl"
 chmod +x "$WORK/bin-falha/openssl" "$WORK/bin-lixo/openssl"
 for dub in falha lixo; do
@@ -147,8 +147,8 @@ for dub in falha lixo; do
   check "    (e não manda forçar)" bash -c "! printf '%s' \"\$1\" | grep -q -- --force" _ "$SAIDA"
 done
 
-# Como root o `chmod 444` não segura a escrita: o caso não tem como acontecer
-# e a prova mediria o root, não o kit. Pula AVISANDO, nunca em silêncio.
+# Root can write despite `chmod 444`: this scenario cannot occur, so the test
+# would measure root privileges, not the kit. Skip WITH a warning, never silently.
 if [ "$(id -u)" -eq 0 ]; then
   echo "  - (i) pulado: rodando como root, o chmod 444 não impede a escrita"
 else
@@ -162,7 +162,7 @@ D="$(caso i2 $'VAPID_PUBLIC_KEY=BPub\nVAPID_PRIVATE_KEY=priv\n')"; chmod 444 "$D
 SAIDA="$(no_kit "$D" "" "completar_par_vapid .env")"
 check "    somente-leitura com o par presente → calado (não há o que escrever)" test -z "$SAIDA"
 
-# A cópia temporária leva todos os segredos do .env: nasce 600, não com a umask.
+# The temporary copy takes all the secrets of the .env: it is born 600, not with the umask.
 mkdir -p "$WORK/bin-chmod"
 cat > "$WORK/bin-chmod/chmod" <<'STUB'
 #!/usr/bin/env bash

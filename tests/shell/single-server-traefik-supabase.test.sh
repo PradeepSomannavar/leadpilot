@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# #2099, parte 3 — a rota do Supabase no Traefik PRÓPRIO, em instalação
-# single-server.
+# #2099, part 3 — the Supabase route on
+# Traefik ITSELF, in a single-server installation.
 #
-# O QUE ESTÁ SOB PROVA: com `REVERSE_PROXY=traefik` exportado, o
-# install-single-server.sh liga, NO `.env` do Supabase, a chave que faz o
-# override entregar ao Envoy as etiquetas de rota do Traefik — e o override
-# traz essas etiquetas, com as MESMAS seis prefixos do Caddyfile.single-server.
-# Sem as duas pontas o Traefik entrega /auth/v1* ao app (404) e a fase 2 do
-# install.sh morre em "NEXT_PUBLIC_SUPABASE_ANON_KEY inválido".
+# WHAT IS UNDER TESTING: with `REVERSE_PROXY=traefik` exported,
+# install-single-server.sh turns on, IN Supabase's `.env`, the key that
+# causes the override to deliver the Traefik route labels to Envoy — and the
+# override brings these labels, with the SAME six prefixes as
+# Caddyfile.single-server. Without both ends, Traefik delivers /auth/v1* to the app
+# (404) and the 2 phase of install.sh dies in "NEXT_PUBLIC_SUPABASE_ANON_KEY inválido".
 #
-# O CAMINHO é o instalador INTEIRO, com dublê de `docker` no PATH e
-# `install.sh` trocado por um registrador: nada sobe, nada é baixado, e o
-# `.env` que sai é o do instalador de verdade. A interpolação do Compose é
-# provada onde existe `docker compose` (DOCKER_REAL); sem ele o bloco é pulado,
-# como nos outros testes do modo single-server.
+# The PATH is the ENTIRE installer, with a double of `docker` in the PATH
+# and `install.sh` exchanged for a register: nothing goes up, nothing is
+# downloaded, and the `.env` that comes out is that of the real installer.
+# Compose interpolation is proved where `docker compose` (DOCKER_REAL)
+# exists; without it, the block is skipped, as in other single-server mode tests.
 #
 #   bash tests/shell/single-server-traefik-supabase.test.sh
 
@@ -47,12 +47,12 @@ igual() { [ "$1" = "$2" ] || { printf '    esperado [%s], veio [%s]\n' "$2" "$1"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# ── Dublês ──────────────────────────────────────────────────────────────────
-# `docker`: sem ele o instalador morre na porta de entrada, e com ele ele não
-# toca em contêiner nenhum. O `dc_supabase` roda sob `env -i`, e o DOCKER_LOG
-# não chega até ele: o caminho padrão vai ESCRITO no dublê, senão o `compose
-# up` nunca apareceria no registro e "não subiu nada" passaria calado. A rede
-# `nao-existe` é a única que o dublê diz não existir.
+# ── test doubles ───────────────────────────────── ─────────────────────────────────
+# `docker`: without it the installer dies at the entrance, and with it he
+# doesn't touch any container. `dc_supabase` runs under `env -i`, and DOCKER_LOG
+# doesn't reach it: the default path is WRITTEN in the double, otherwise `compose
+# up` would never appear in the registry and "não subiu nada" would go silent. The
+# `nao-existe` network is the only one that the test doubles says does not exist.
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/docker" <<DUBLO
 #!/usr/bin/env bash
@@ -62,9 +62,9 @@ exit 0
 DUBLO
 chmod +x "$WORK/bin/docker"
 
-# `install.sh`: o passo canônico é outro teste. Aqui ele só prova que foi
-# chamado — o que está sob prova é o que o instalador de single-server grava.
-instalador_canonico_dublo() {  # instalador_canonico_dublo <árvore>
+# `install.sh`: the canonical step is another test. Here it only proves that it
+# was called — what is under proof is what the single-server installer records.
+instalador_canonico_dublo() {  # instalador_canonico_dublo <tree>
   cat > "$1/hostgator-setup-kit/install.sh" <<'DUBLO'
 #!/usr/bin/env bash
 printf 'chamado\n' >> "${INSTALL_SH_LOG:-/dev/null}"
@@ -73,8 +73,8 @@ DUBLO
   chmod +x "$1/hostgator-setup-kit/install.sh"
 }
 
-# ── A árvore falsa: o que o instalador encontra numa VPS recém-criada ───────
-montar_arvore() {  # montar_arvore <árvore>
+# ── The fake tree: what the installer finds in a newly created VPS ───────
+montar_arvore() {  # montar_arvore <tree>
   local raiz="$1"
   mkdir -p "$raiz/hostgator-setup-kit" "$raiz/.runtime/supabase"
   cp "$KIT"/*.sh "$raiz/hostgator-setup-kit/"
@@ -91,7 +91,7 @@ montar_arvore() {  # montar_arvore <árvore>
   chmod 600 "$raiz/.runtime/supabase/.env"
 }
 
-rodar_instalador() {  # rodar_instalador <árvore> [<CHAVE>=<valor> ...] (exportadas)
+rodar_instalador() {  # rodar_instalador <tree> [<KEY>=<value> ...] (exported)
   local raiz="$1"; shift
   env PATH="$WORK/bin:$PATH" SINGLE_SERVER_ALLOW_LOW_MEMORY=1 DOCKER_LOG="$WORK/docker.log" \
     INSTALL_SH_LOG="$WORK/install-sh.log" "$@" \
@@ -105,14 +105,14 @@ OUTROS="$WORK/proprio";   montar_arvore "$OUTROS"
 
 echo "rota do Supabase no Traefik do single-server (#2099)"
 
-# Os blocos (1)-(3) e (5) rodam o instalador INTEIRO, que lê a RAM em
-# /proc/meminfo antes de qualquer outra coisa. Onde ele não existe (macOS), os
-# blocos são pulados — como o (7), sem `docker compose` —; no Linux/CI rodam.
+# The (1)-(3) and (5) blocks run the ENTIRE installer, which reads the RAM in
+# /proc/meminfo before anything else. Where it does not exist (macOS), blocks
+# are skipped — such as (7), without `docker compose` —; on Linux/CI they run.
 SEM_MEMINFO_MSG='  - pulado: sem /proc/meminfo (o instalador lê a RAM de lá; roda no Linux/CI)'
 if [ -r /proc/meminfo ]; then
 
 # ════════════════════════════════════════════════════════════════════════════
-# (1) O que o instalador GRAVA no .env do Supabase
+# (1) What does the installer WRITE in Supabase's .env
 # ════════════════════════════════════════════════════════════════════════════
 check "instalador com REVERSE_PROXY=traefik roda até o fim" \
   rodar_instalador "$ARVORE" REVERSE_PROXY=traefik
@@ -126,8 +126,8 @@ check "entrypoint e certresolver nascem nos mesmos defaults do overlay do app" \
 check "cada chave aparece exatamente uma vez" \
   bash -c '[ "$(grep -c "^TRAEFIK_ENABLE=" "$1")" = 1 ] && [ "$(grep -c "^TRAEFIK_HOST=" "$1")" = 1 ]' _ "$ENV_T"
 
-# (2) Entrypoint/certresolver fora do padrão vêm do ambiente de quem instala
-#     (o install.sh descobre os dele DEPOIS desta subida).
+# (2) Non-standard Entrypoint/certresolver comes from the
+#     installer's environment (install.sh discovers his AFTER this climb).
 check "entrypoint e certresolver próprios são propagados" \
   rodar_instalador "$OUTROS" REVERSE_PROXY=traefik TRAEFIK_ENTRYPOINT=http TRAEFIK_CERTRESOLVER=meu-resolver
 check "o entrypoint próprio chega ao .env do Supabase" \
@@ -135,9 +135,9 @@ check "o entrypoint próprio chega ao .env do Supabase" \
 check "o certresolver próprio chega ao .env do Supabase" \
   grep -qxF 'TRAEFIK_CERTRESOLVER=meu-resolver' "$OUTROS/.runtime/supabase/.env"
 
-# (3) CASO DE CONTROLE: sem a variável, o padrão é o de hoje (Caddy) e a rota
-#     nasce DESLIGADA — um Traefik que por acaso exista na VPS não passa a
-#     publicar o Envoy de uma instalação que escolheu o Caddy.
+# (3) CONTROL CASE: without the variable, the default is today's (Caddy)
+#     and the route is born OFF — a Traefik that happens to exist on the VPS
+#     does not start publishing the Envoy of an installation that chose Caddy.
 check "instalador sem REVERSE_PROXY (padrão) roda até o fim" \
   rodar_instalador "$CONTROLE"
 ENV_C="$CONTROLE/.runtime/supabase/.env"
@@ -151,16 +151,16 @@ else
   echo "$SEM_MEMINFO_MSG"
 fi
 
-# (4) A gravação é ANTES do `dc_supabase up -d --wait`: no primeiro boot o
-#     Envoy já nasce com a rota, e numa re-execução o compose o recria porque
-#     o label mudou.
+# (4) The recording is BEFORE `dc_supabase up -d --wait`: on
+#     the first boot, Envoy is already born with the route, and on
+#     re-execution, compose recreates it because the label changed.
 linha_gravacao="$(grep -n '^[[:space:]]*set_env_var "\$supabase_env" TRAEFIK_ENABLE ' "$INSTALADOR" | head -1 | cut -d: -f1)"
 linha_boot="$(grep -nE '^[[:space:]]*dc_supabase up -d --wait' "$INSTALADOR" | head -1 | cut -d: -f1)"
 check "chave gravada antes de o Supabase subir" \
   test -n "$linha_gravacao" -a -n "$linha_boot" -a "$linha_gravacao" -lt "$linha_boot"
 
-# (5) Re-execução: idempotente, e uma árvore que já foi Traefik e volta para o
-#     Caddy tem a rota desligada (não sobra um `true` órfão).
+# (5) Re-execution: idempotent, and a tree that was once a Traefik and
+#     returns to the Caddy has the route turned off (no orphan `true` is left).
 if [ -r /proc/meminfo ]; then
 check "segunda execução em modo traefik termina sem erro" \
   rodar_instalador "$ARVORE" REVERSE_PROXY=traefik
@@ -171,7 +171,7 @@ else
 fi
 
 # ════════════════════════════════════════════════════════════════════════════
-# (6) O override: as etiquetas, com paridade EXATA com o Caddyfile
+# (6) The override: the labels, with EXACT parity with the Caddyfile
 # ════════════════════════════════════════════════════════════════════════════
 echo "etiquetas do override vs Caddyfile.single-server"
 check "a rota nasce desligada (chave interpolável, não um true fixo)" \
@@ -187,7 +187,7 @@ check "prioridade 500: acima da rota geral do app e abaixo do bloqueio 1000 do W
 check "gzip do Caddyfile acompanha a rota do Supabase" \
   grep -qF 'deskcomm-supabase-compress.compress: "true"' "$OVERRIDE"
 
-# As seis prefixos do Caddyfile — a REFERÊNCIA do modo Caddy —, uma a uma.
+# The six Caddyfile prefixes — the Caddy mode REFERENCE — one by one.
 prefixos="$(grep -E '^[[:space:]]*@supabase path ' "$CADDYFILE" | head -1 | sed 's/^[[:space:]]*@supabase path //' | tr ' ' '\n' | sed 's/\*$//' | tr '\n' ' ')"
 check "o Caddyfile tem as seis prefixos para ler" igual "$(printf '%s' "$prefixos" | wc -w | tr -d ' ')" 6
 for p in $prefixos; do
@@ -201,7 +201,7 @@ check "o override NÃO declara rede externa nova (derrubaria a instalação em C
   bash -c 'test "$(sed -n "/^networks:/,\$p" "$1" | grep -cE "^  [a-z_]+:")" = 1 && grep -q "^  deskcomm_private:" "$1"' _ "$OVERRIDE"
 
 # ════════════════════════════════════════════════════════════════════════════
-# (7) Interpolação do Compose de verdade (onde existe `docker compose`)
+# (7) Real Compose interpolation (where `docker compose` exists)
 # ════════════════════════════════════════════════════════════════════════════
 DOCKER_REAL="${DOCKER_REAL:-$(command -v docker 2>/dev/null || true)}"
 if [ -n "$DOCKER_REAL" ] && "$DOCKER_REAL" compose version >/dev/null 2>&1; then
@@ -216,7 +216,7 @@ if [ -n "$DOCKER_REAL" ] && "$DOCKER_REAL" compose version >/dev/null 2>&1; then
   } > "$CFG/docker-compose.yml"
   cp "$OVERRIDE" "$CFG/docker-compose.deskcomm.yml"
 
-  etiquetas() {  # etiquetas [<linha extra do .env>] → JSON das labels do api-gw
+  etiquetas() {  # labels [<extra line from .env>] → JSON from api-gw labels
     printf '%s\n' 'COMPOSE_FILE=docker-compose.yml:docker-compose.deskcomm.yml' \
       'COMPOSE_PROJECT_NAME=deskcommcrm-supabase' \
       'SINGLE_SERVER_NETWORK=deskcommcrm_supabase' "$@" > "$CFG/.env"
@@ -224,7 +224,7 @@ if [ -n "$DOCKER_REAL" ] && "$DOCKER_REAL" compose version >/dev/null 2>&1; then
       | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["services"]["api-gw"]["labels"]))'
   }
 
-  # Com a chave ligada: o que o Traefik vai ler no contêiner.
+  # With the switch on: what Traefik will read in the container.
   ligadas="$(etiquetas "TRAEFIK_ENABLE=true" "TRAEFIK_HOST=$DOMINIO")"; rc=$?
   check "compose aceita o override" test "$rc" -eq 0
   check "com TRAEFIK_ENABLE=true o Traefik enxerga o Envoy" \
@@ -236,14 +236,14 @@ if [ -n "$DOCKER_REAL" ] && "$DOCKER_REAL" compose version >/dev/null 2>&1; then
   check "a rede interpolada é a desta instalação" \
     igual "$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["traefik.docker.network"])' "$ligadas")" deskcommcrm_supabase
 
-  # Sem a chave (instalação em Caddy): a mesma etiqueta nasce `false`.
+  # Without the key (installation on Caddy): the same label is born `false`.
   desligadas="$(etiquetas)" ; rc=$?
   check "sem TRAEFIK_ENABLE o compose continua aceitando o override" test "$rc" -eq 0
   check "sem TRAEFIK_ENABLE a rota nasce desligada (false, não true)" \
     igual "$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["traefik.enable"])' "$desligadas")" false
 
-  # (8) Traefik em BRIDGE (Coolify): o terceiro arquivo põe o Envoy na rede do
-  #     proxy, o Traefik o procura nela, e a porta do host vem do .env.
+  # (8) Traefik in BRIDGE (Coolify): the third file puts Envoy on the proxy
+  #     network, Traefik looks for it there, and the host port comes from the .env.
   check "o kit traz o arquivo do Traefik em bridge" test -f "$PONTE"
   cp "$PONTE" "$CFG/docker-compose.deskcomm-traefik.yml" 2>/dev/null
   printf '%s\n' 'COMPOSE_FILE=docker-compose.yml:docker-compose.deskcomm.yml:docker-compose.deskcomm-traefik.yml' \
@@ -267,12 +267,12 @@ else
 fi
 
 # ════════════════════════════════════════════════════════════════════════════
-# (9) Porta do gateway e Traefik em bridge (Coolify) pelo instalador inteiro
+# (9) Gateway port and Traefik bridged (Coolify) by entire installer
 # ════════════════════════════════════════════════════════════════════════════
 echo "porta do gateway e Traefik em bridge"
 DOIS='COMPOSE_FILE=docker-compose.yml:docker-compose.deskcomm.yml'
 subiu() { grep -qF 'compose up' "$WORK/docker.log"; }
-falha() { ! "$@"; }  # o instalador é função deste shell: `bash -c` não a enxerga
+falha() { ! "$@"; }  # the installer is a function of this shell: `bash -c` does not see it
 if [ -r /proc/meminfo ]; then
 PORTA="$WORK/porta"; montar_arvore "$PORTA"
 : > "$WORK/docker.log"
@@ -319,10 +319,10 @@ else
   echo "$SEM_MEMINFO_MSG"
 fi
 
-# (10) Quem instalou com o terceiro arquivo o recebe atualizado pelo update.sh
-#      (atualizar_supabase_single_server, como no gotrue-modelos-recuperacao).
-#      A ref já é a pinada: o update.sh oficial do Supabase não é chamado.
-atualizar_arvore() {  # atualizar_arvore <árvore>
+# (10) Whoever installed with the third file receives it updated by update.sh
+#      (atualizar_supabase_single_server, as in gotrue-modelos-recuperacao). The
+#      ref is already the pin: the official update.sh of the Supabase is not called.
+atualizar_arvore() {  # atualizar_arvore <tree>
   PATH="$WORK/bin:$PATH" PROJECT_DIR="$1" \
     bash -c 'KIT_DIR="$1"; . "$KIT_DIR/_common.sh"; atualizar_supabase_single_server' _ "$KIT" \
     > "$WORK/update.log" 2>&1
@@ -342,11 +342,11 @@ check "update: quem não tinha o terceiro arquivo continua sem ele" \
   test ! -e "$WORK/upd-sem-ponte/.runtime/supabase/docker-compose.deskcomm-traefik.yml"
 
 echo "saída do setup.sh oficial do Supabase"
-# O setup.sh da ref imprime NOME=valor de cada segredo que gera (service_role,
-# JWT_SECRET, senha do Postgres…). Medido na vps-teste em 07/10: 23 chaves na
-# tela de quem roda o comando do guia. Dublês: o `curl` entrega um setup.sh
-# falso que imprime um passo e um segredo, e o `sha256sum` devolve o SHA fixo
-# do instalador (o que está sob prova é o destino da saída, não o checksum).
+# The setup.sh of the ref prints NAME=value of each secret it generates
+# (service_role, JWT_SECRET, password of Postgres…). Measured in the vps-test in
+# 07/10: 23 keys on the screen of whoever runs the guide command. Double: `curl`
+# delivers a fake setup.sh that prints a step and a secret, and `sha256sum` returns the
+# installer's fixed SHA (what's under proof is the output destination, not the checksum).
 mkdir -p "$WORK/bin-setup"
 cat > "$WORK/setup-falso.sh" <<'DUBLO'
 #!/bin/sh
@@ -373,17 +373,17 @@ check "setup: o passo do setup.sh aparece na tela" grep -qF '===> Gerando segred
 check "setup: o segredo gerado NÃO aparece na tela" falha grep -qF 'segredo_que_nao_pode_aparecer' "$WORK/saida.log"
 check "setup: a saída inteira fica num arquivo" grep -qF 'segredo_que_nao_pode_aparecer' "$LOG_SETUP"
 check "setup: esse arquivo só o dono lê (600)" igual "$(stat -c %a "$LOG_SETUP" 2>/dev/null || stat -f %Lp "$LOG_SETUP")" 600
-# O setup.sh grava os init-scripts do Postgres em volumes/db/. Com um umask
-# restrito herdado do terminal (077 ou 027, servidor endurecido), eles nascem
-# de root sem leitura para outros, e o Postgres do contêiner não os lê: o
-# Supabase não sobe, sem mensagem que aponte a causa (medido na vps-teste em 07/10, rodada r1a do PR 4).
+# setup.sh writes Postgres's init-scripts to volumes/db/. With a restricted umask inherited
+# from the terminal (077 or 027, hardened server), they are born from root without being read
+# to others, and the container's Postgres does not read them: the Supabase does not go up,
+# with no message pointing out the cause (measured in the test vps in 07/10, round r1a of PR 4).
 UMASK_ARV="$WORK/setup-umask"; montar_arvore "$UMASK_ARV"; rm -f "$UMASK_ARV/.runtime/supabase/.env"
-rodar_em_077() ( umask 077; rodar_instalador "$@" )  # subshell: o 077 não vaza para os outros casos
+rodar_em_077() ( umask 077; rodar_instalador "$@" )  # subshell: 077 does not leak to other cases
 check "setup: roda com umask 022 mesmo de um terminal em 077" \
   rodar_em_077 "$UMASK_ARV" PATH="$WORK/bin-setup:$WORK/bin:$PATH" UMASK_DO_SETUP="$WORK/umask-do-setup"
 check "setup: o umask visto pelo setup.sh foi 0022" igual "$(cat "$WORK/umask-do-setup" 2>/dev/null)" 0022
 
-# O filtro da tela não pode engolir a falha do setup.sh (pipefail).
+# The screen filter cannot swallow the setup.sh failure (pipefail).
 printf 'exit 7\n' >> "$WORK/setup-falso.sh"
 QUEBRA="$WORK/setup-quebra"; montar_arvore "$QUEBRA"; rm -f "$QUEBRA/.runtime/supabase/.env"
 check "setup: setup.sh que falha interrompe a instalação" \

@@ -1,7 +1,4 @@
-/**
- * Estado durável do pacing (F2-11) — Postgres do harness, sobrevive a restart:
- * knobs por número/sessão (`channel_knobs`, 0010;
- */
+
 import { fusoValido } from '@/lib/tempo/fusos';
 
 import type { Logger } from '../obs/logger';
@@ -14,22 +11,22 @@ interface ChannelKnobsRow {
   jitter_max_ms: number | null;
   window_start_hour: number | null;
   window_end_hour: number | null;
-  /** Janela da RESPOSTA do agente (0495). NULL = usa `window_*` (comportamento anterior). */
+
   resposta_start_hour: number | null;
   resposta_end_hour: number | null;
-  /** Números do atraso humano antes da 1ª bolha (0499). NULL = default (defaults.ts). */
+
   atraso_notar_ms: number | null;
   ms_por_caractere: number | null;
   atraso_minimo_ms: number | null;
   atraso_maximo_ms: number | null;
   allow_sunday: boolean | null;
-  /** Dias da prospecção (0642, `smallint[]`, 0=dom … 6=sáb). Coluna NOT NULL. */
+
   prospeccao_dias: number[] | null;
   timezone: string | null;
   warmup_daily_caps: unknown; // jsonb — shape validado em parseWarmupCaps (nunca confiado)
-  /** Nulo quando o número não tem linha em channel_knobs (o `left join` da leitura). */
+
   number_activated_at: Date | null;
-  /** `organizations.timezone` — o fuso da janela de quem não escolheu um no número. */
+
   org_timezone?: string | null;
 }
 
@@ -38,15 +35,15 @@ interface ChannelKnobsRow {
  * em Conexões › Proteção de envio; senão o da ORGANIZAÇÃO; senão o padrão.
  */
 export function fusoDaJanela(
-  doCanal: string | null | undefined,
-  daOrganizacao: string | null | undefined,
+  fromChannel: string | null | undefined,
+  fromOrganization: string | null | undefined,
 ): string {
-  if (doCanal) return doCanal;
-  const tz = daOrganizacao?.trim() ?? '';
+  if (fromChannel) return fromChannel;
+  const tz = fromOrganization?.trim() ?? '';
   return tz !== '' && fusoValido(tz) ? tz : PACING_DEFAULTS.timezone;
 }
 
-/** Valida o shape do jsonb de degraus (defesa em profundidade com o CHECK da 0010: */
+
 export function parseWarmupCaps(value: unknown): WarmupStep[] | null {
   if (!Array.isArray(value)) return null;
   const steps: WarmupStep[] = [];
@@ -60,37 +57,34 @@ export function parseWarmupCaps(value: unknown): WarmupStep[] | null {
   return steps.length > 0 ? steps : null;
 }
 
-/**
- * Dias da prospecção vindos do banco (0642, `smallint[]`, 0=dom … 6=sáb).
- * Fora do 0..6, duplicado ou vazio → null:
- */
+
 export function parseDiasDaProspeccao(value: unknown): number[] | null {
   if (!Array.isArray(value)) return null;
-  const dias = [
+  const days = [
     ...new Set(
       value.filter(
         (d): d is number => typeof d === "number" && Number.isInteger(d) && d >= 0 && d <= 6,
       ),
     ),
   ].sort((a, b) => a - b);
-  return dias.length > 0 ? dias : null;
+  return days.length > 0 ? days : null;
 }
 
 export interface ChannelPacingConfig {
   knobs: PacingKnobs;
-  /** null = sem linha em channel_knobs → o engine trata como idade 0 (conservador). */
+
   numberActivatedAt: Date | null;
 }
 
-/** Knobs efetivos do número: linha de channel_knobs (se houver) sobre os defaults. */
+
 export async function loadChannelKnobs(
   db: Queryable,
   tenantId: string,
   channelSessionId: string,
   logger?: Logger,
 ): Promise<ChannelPacingConfig> {
-  // Parte da ORGANIZAÇÃO, e não do número: sem linha em channel_knobs a janela
-  // ainda precisa do fuso da empresa (`fusoDaJanela`). Uma ida ao banco só.
+
+
   const { rows } = await db.query<ChannelKnobsRow>(
     `select k.throttle_ms, k.jitter_max_ms, k.window_start_hour, k.window_end_hour,
             k.resposta_start_hour, k.resposta_end_hour,
@@ -131,24 +125,24 @@ export async function loadChannelKnobs(
       atrasoMaximoMs: row.atraso_maximo_ms ?? PACING_DEFAULTS.atrasoMaximoMs,
       windowStartHour: row.window_start_hour ?? PACING_DEFAULTS.windowStartHour,
       windowEndHour: row.window_end_hour ?? PACING_DEFAULTS.windowEndHour,
-      // `null` nestas duas = o número nunca foi configurado com janela de
-      // resposta própria, e aí vale a janela de DISPARO.
+
+
       respostaStartHour: row.resposta_start_hour ?? row.window_start_hour ?? PACING_DEFAULTS.respostaStartHour,
       respostaEndHour: row.resposta_end_hour ?? row.window_end_hour ?? PACING_DEFAULTS.respostaEndHour,
       allowSunday: row.allow_sunday ?? PACING_DEFAULTS.allowSunday,
-      // Dias próprios da prospecção (0642). Inválido/vazio cai na regra antiga
-      // (`allowSunday`), com warn — nunca fila parada em silêncio.
+
+
       prospeccaoDias: (() => {
-        const dias = parseDiasDaProspeccao(row.prospeccao_dias);
-        if (dias) return dias;
+        const days = parseDiasDaProspeccao(row.prospeccao_dias);
+        if (days) return days;
         if (row.prospeccao_dias !== null && row.prospeccao_dias !== undefined) {
           logger?.warn('prospeccao_dias inválido em channel_knobs — usando a regra antiga', {
             tenantId,
             channelSessionId,
           });
         }
-        const domingo = row.allow_sunday ?? PACING_DEFAULTS.allowSunday;
-        return domingo ? [...PACING_DEFAULTS.prospeccaoDias] : [1, 2, 3, 4, 5, 6];
+        const sunday = row.allow_sunday ?? PACING_DEFAULTS.allowSunday;
+        return sunday ? [...PACING_DEFAULTS.prospeccaoDias] : [1, 2, 3, 4, 5, 6];
       })(),
       timezone: fusoDaJanela(row.timezone, row.org_timezone),
       warmupDailyCaps,
@@ -157,7 +151,7 @@ export async function loadChannelKnobs(
   };
 }
 
-/** lastSentAt (qualquer dia) + sentToday (desde a meia-noite local do tenant). */
+
 export async function loadPacingState(
   db: Queryable,
   tenantId: string,
@@ -165,8 +159,8 @@ export async function loadPacingState(
   input: { now: Date; timezone: string; numberActivatedAt: Date | null },
 ): Promise<PacingState> {
   const dayStart = dayStartInTz(input.now, input.timezone);
-  // Dois subselects e não `max` + `count(*) filter`: com o filtro de data fora do
-  // WHERE, a agregação lia o histórico inteiro do número a cada envio, sob o lock. …
+
+
   const { rows } = await db.query<{ last_sent_at: Date | null; sent_today: string }>(
     `select (select sent_at from pacing_ledger
               where organization_id = $1 and channel_session_id = $2
@@ -184,29 +178,26 @@ export async function loadPacingState(
   };
 }
 
-/**
- * Os envios de uma TRANSMISSÃO (migration 0712) no mesmo livro: a lista sai
- * pelo provedor de uma vez, e o número precisa contar cada mensagem para o ritmo …
- */
+
 export async function recordSends(
   db: Queryable,
   tenantId: string,
   channelSessionId: string,
   sentAt: Date,
-  quantas: number,
-  lote: string,
+  howMany: number,
+  batch: string,
 ): Promise<void> {
-  if (quantas <= 0) return;
+  if (howMany <= 0) return;
   await db.query(
     `insert into pacing_ledger (id, organization_id, channel_session_id, sent_at)
      select md5($5::text || ':' || n)::uuid, $1::uuid, $2::uuid, $3::timestamptz
        from generate_series(1, $4::int) n
      on conflict (id) do nothing`,
-    [tenantId, channelSessionId, sentAt, quantas, lote],
+    [tenantId, channelSessionId, sentAt, howMany, batch],
   );
 }
 
-/** Registra um envio efetivado — chamado pela cadeia de envio (F2-13) após o accept do CRM. */
+
 export async function recordSend(
   db: Queryable,
   tenantId: string,

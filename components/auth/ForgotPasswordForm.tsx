@@ -14,7 +14,7 @@ import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-esp
 
 export function ForgotPasswordForm() {
   const t = useT();
-  const { pendente: isPending, semResposta, enviar } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useEnvioComTeto();
   const [serverError, setServerError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
 
@@ -29,7 +29,7 @@ export function ForgotPasswordForm() {
 
   const onSubmit = (values: ForgotPasswordInput) => {
     setServerError(null);
-    void enviar(() => requestPasswordReset(values), (res) => {
+    void send(() => requestPasswordReset(values), (res) => {
       if (res.ok) {
         setSent(true);
         return;
@@ -39,7 +39,6 @@ export function ForgotPasswordForm() {
       } else if (res.error === "validation_error") {
         setServerError(t("Invalid email. Check the field."));
       } else if (res.error === "smtp_not_configured") {
-        // #2755 — sem SMTP e sem Resend no CRM a recuperação nem é tentada:
         setServerError(
           t(
             "Password recovery isn't available in this installation: without SMTP or Resend set up in the CRM, we don't send the recovery email. Contact the administrator to set it up in /admin/email.",
@@ -89,7 +88,7 @@ export function ForgotPasswordForm() {
           {serverError}
         </div>
       )}
-      {semResposta && <AvisoSemResposta />}
+      {withoutResponse && <AvisoSemResposta />}
       <Button type="submit" className="w-full" disabled={isPending}>
         {isPending ? t("Sending...") : t("Send reset link")}
       </Button>

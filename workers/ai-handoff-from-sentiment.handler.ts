@@ -20,7 +20,7 @@ export const aiHandoffFromSentimentHandler: EventHandler = {
       (row.payload?.["conversation_id"] as string | undefined) ?? null;
     const sentimentScore =
       (row.payload?.["sentiment_score"] as number | undefined) ?? null;
-    /** Qual motor mediu — a passagem marca "(percebido pelo Jev)" quando foi ele. */
+
     const sentimentEngine =
       (row.payload?.[CHAVES_DO_CLIMA.motor] as string | undefined) ?? null;
 
@@ -41,8 +41,8 @@ export const aiHandoffFromSentimentHandler: EventHandler = {
     const conversationId = boundary.conversation_id;
     const contactId = boundary.contact_id;
 
-    // Best-effort: resolve the most recent open lead for this contact so the
-    // orchestrator can write a timeline activity.
+
+
     let leadId: string | null = null;
     if (contactId) {
       const { data: lead } = await admin

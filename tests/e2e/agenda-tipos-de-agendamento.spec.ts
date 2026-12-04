@@ -8,44 +8,41 @@ import * as path from "node:path";
 
 import { test, expect } from "./helpers/test";
 
-const RAIZ = path.resolve(__dirname, "../..");
+const root = path.resolve(__dirname, "../..");
 
-// Duas jornadas completas por caso (login + navegação + formulário).
 test.describe.configure({ timeout: 120_000 });
 
-interface Creds {
+interface credentials {
   org_id: string;
   password: string;
   users: Record<string, { email: string } | undefined>;
   agenda?: { tipo_nome: string; tipo_slug: string };
 }
 
-function lerCreds(): Creds {
-  const p = path.join(RAIZ, ".e2e-creds.json");
+function readcredentials(): credentials {
+  const p = path.join(root, ".e2e-creds.json");
   if (!fs.existsSync(p)) throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
-  let c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
+  let c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   if (!c.agenda) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-agenda.ts"], { stdio: "inherit" });
-    c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
+    c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   }
   return c;
 }
 
-async function entrar(page: import("@playwright/test").Page, creds: Creds) {
-  // `manager` porque criar e editar tipo exige `manager` na rota — e o `admin`
-  // do seed tem MFA, que não é o assunto desta spec.
-  const usuario = creds.users.manager;
-  if (!usuario) throw new Error(".e2e-creds.json sem o usuário `manager`");
+async function signIn(page: import("@playwright/test").Page, credentialsLocal1: credentials) {
+  const user = credentialsLocal1.users.manager;
+  if (!user) throw new Error(".e2e-creds.json sem o usuário `manager`");
   await page.goto("/login");
-  await page.getByLabel(/e-?mail/i).fill(usuario.email);
-  await page.getByLabel(/senha/i).fill(creds.password);
+  await page.getByLabel(/e-?mail/i).fill(user.email);
+  await page.getByLabel(/senha/i).fill(credentialsLocal1.password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
 }
 
-test("chego nos tipos CLICANDO no menu, e a lista mostra o que existe", async ({ page }) => {
-  const creds = lerCreds();
-  await entrar(page, creds);
+test("I get to the types by CLICKING on the menu, and the list shows what there is", async ({ page }) => {
+  const credentialsLocal1 = readcredentials();
+  await signIn(page, credentialsLocal1);
 
   await page.goto("/app/settings");
   const item = page.getByRole("link", { name: /Tipos de agendamento/ }).first();
@@ -60,251 +57,230 @@ test("chego nos tipos CLICANDO no menu, e a lista mostra o que existe", async ({
   ).toBeVisible({ timeout: 15_000 });
 });
 
-test("crio um tipo COM responsável, e ele passa a ser marcável na Agenda", async ({ page }) => {
-  const creds = lerCreds();
-  await entrar(page, creds);
+test("I create a responsible type, and it becomes bookable in the Agenda", async ({ page }) => {
+  const credentialsLocal1 = readcredentials();
+  await signIn(page, credentialsLocal1);
   await page.goto("/app/settings/tenant/agenda");
   await expect(page.getByTestId("tipos-de-agendamento-config")).toBeVisible({ timeout: 20_000 });
 
-  // Nome único por execução: a rota recusa slug repetido com 409, e uma spec que
-  // só passa na primeira execução é pior que spec nenhuma.
-  const nome = `Retorno E2E ${Date.now().toString().slice(-6)}`;
+  const name = `Retorno E2E ${Date.now().toString().slice(-6)}`;
 
   await page.getByTestId("abrir-novo-tipo").click();
   await expect(page.getByTestId("form-novo-tipo")).toBeVisible();
-  await page.getByTestId("novo-tipo-nome").fill(nome);
+  await page.getByTestId("novo-tipo-nome").fill(name);
   await page.getByTestId("novo-tipo-categoria").selectOption("retorno");
   await page.getByTestId("novo-tipo-duracao").fill("15");
 
-  // ⚠️ O RESPONSÁVEL É O PONTO DESTA SPEC. Sem ele o tipo nasce igual aos três
-  // semeados: existe na lista e não produz horário nenhum.
-  const dono = page.getByTestId("novo-tipo-dono");
-  const opcoes = await dono.locator("option").count();
-  expect(opcoes, "o seletor de responsável não listou ninguém — não há o que escolher").toBeGreaterThan(1);
-  await dono.selectOption({ index: 1 });
+  const owner = page.getByTestId("novo-tipo-dono");
+  const options = await owner.locator("option").count();
+  expect(options, "o seletor de responsável não listou ninguém — não há o que escolher").toBeGreaterThan(1);
+  await owner.selectOption({ index: 1 });
 
   await page.getByTestId("salvar-novo-tipo").click();
 
-  const linha = page.getByTestId("lista-de-tipos").getByRole("listitem").filter({ hasText: nome });
-  await expect(linha, "criei o tipo e ele não apareceu na lista").toBeVisible({ timeout: 20_000 });
-  await expect(linha).toContainText("15 min");
+  const line = page.getByTestId("lista-de-tipos").getByRole("listitem").filter({ hasText: name });
+  await expect(line, "criei o tipo e ele não apareceu na lista").toBeVisible({ timeout: 20_000 });
+  await expect(line).toContainText("15 min");
   await expect(
-    linha.getByText("sem responsável"),
+    line.getByText("sem responsável"),
     "criei COM responsável e a lista diz que está sem",
   ).toHaveCount(0);
 
-  // ── O laço: o tipo novo chega na tela de marcar ───────────────────────
   await page.goto("/app/agenda");
   await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: /novo agendamento/i }).click();
   await expect(page.getByTestId("tipos-de-agendamento")).toBeVisible({ timeout: 15_000 });
   await expect(
-    page.getByRole("button", { name: new RegExp(`^${nome}`) }),
+    page.getByRole("button", { name: new RegExp(`^${name}`) }),
     "o tipo foi criado em Configurações e não apareceu na tela de marcar — " +
       "configurar e usar ficaram em mundos separados",
   ).toBeVisible({ timeout: 15_000 });
 });
 
-test("o tipo NASCE com responsável — e quem escolhe 'Definir depois' recebe a saída", async ({
+test("the type is BORN with a responsible person — and whoever chooses 'Define later' receives the output", async ({
   page,
 }) => {
-  const creds = lerCreds();
-  await entrar(page, creds);
+  const credentialsLocal1 = readcredentials();
+  await signIn(page, credentialsLocal1);
   await page.goto("/app/settings/tenant/agenda");
   await expect(page.getByTestId("tipos-de-agendamento-config")).toBeVisible({ timeout: 20_000 });
 
-  // ── METADE A: sem tocar no seletor, o tipo nasce COM dono ──────────────────
-  const comDono = `Nasce Com Dono E2E ${Date.now().toString().slice(-6)}`;
+  const withowner = `Nasce Com Dono E2E ${Date.now().toString().slice(-6)}`;
   await page.getByTestId("abrir-novo-tipo").click();
-  await page.getByTestId("novo-tipo-nome").fill(comDono);
+  await page.getByTestId("novo-tipo-nome").fill(withowner);
   await page.getByTestId("salvar-novo-tipo").click();
 
-  const linhaComDono = page
+  const linewithowner = page
     .getByTestId("lista-de-tipos")
     .getByRole("listitem")
-    .filter({ hasText: comDono });
-  await expect(linhaComDono).toBeVisible({ timeout: 20_000 });
+    .filter({ hasText: withowner });
+  await expect(linewithowner).toBeVisible({ timeout: 20_000 });
   await expect(
-    linhaComDono.getByText("sem responsável"),
+    linewithowner.getByText("sem responsável"),
     "criei um tipo sem mexer no seletor e ele nasceu órfão — é exatamente o defeito D6",
   ).toHaveCount(0);
 
-  await linhaComDono.getByRole("button", { name: "Edit" }).click();
-  const seletor = page.getByTestId(/^editar-dono-/).first();
-  await expect(seletor).toBeVisible({ timeout: 15_000 });
-  const rotulos = await seletor.locator("option").allInnerTexts();
-  const dePessoa = rotulos.filter((r) => r !== "No owner");
-  expect(dePessoa.length, "o seletor não oferece pessoa nenhuma").toBeGreaterThan(0);
+  await linewithowner.getByRole("button", { name: "Edit" }).click();
+  const selector = page.getByTestId(/^editar-dono-/).first();
+  await expect(selector).toBeVisible({ timeout: 15_000 });
+  const labels = await selector.locator("option").allInnerTexts();
+  const deperson = labels.filter((r) => r !== "No owner");
+  expect(deperson.length, "o seletor não oferece pessoa nenhuma").toBeGreaterThan(0);
   expect(
-    dePessoa.every((r) => /^[0-9a-f]{8} · \w+$/.test(r.trim())),
-    `o seletor ainda rotula por fragmento de UUID: ${JSON.stringify(dePessoa)}`,
+    deperson.every((r) => /^[0-9a-f]{8} · \w+$/.test(r.trim())),
+    `o seletor ainda rotula por fragmento de UUID: ${JSON.stringify(deperson)}`,
   ).toBe(false);
 
-  // ── METADE B: quem escolhe "Definir depois" é acusado E recebe a saída ────
-  const semDono = `Definir Depois E2E ${Date.now().toString().slice(-6)}`;
+  const withoutowner = `Definir Depois E2E ${Date.now().toString().slice(-6)}`;
   await page.goto("/app/settings/tenant/agenda");
   await page.getByTestId("abrir-novo-tipo").click();
-  await page.getByTestId("novo-tipo-nome").fill(semDono);
-  // Índice 0 é "Definir depois", e a ordem importa: o outro caso desta spec faz
-  // `selectOption({ index: 1 })` contando que a ausência seja a primeira opção.
+  await page.getByTestId("novo-tipo-nome").fill(withoutowner);
   await page.getByTestId("novo-tipo-dono").selectOption({ index: 0 });
   await page.getByTestId("salvar-novo-tipo").click();
 
-  const linhaSemDono = page
+  const linewithoutowner = page
     .getByTestId("lista-de-tipos")
     .getByRole("listitem")
-    .filter({ hasText: semDono });
-  await expect(linhaSemDono).toBeVisible({ timeout: 20_000 });
+    .filter({ hasText: withoutowner });
+  await expect(linewithoutowner).toBeVisible({ timeout: 20_000 });
 
-  const aviso = linhaSemDono.getByText("sem responsável");
-  await expect(aviso, "escolhi 'Definir depois' e a tela não avisou").toBeVisible();
+  const notice = linewithoutowner.getByText("sem responsável");
+  await expect(notice, "escolhi 'Definir depois' e a tela não avisou").toBeVisible();
 
-  // O AVISO ABRE O QUE RESOLVE. Antes era um `<span>`: acusava e a única saída
-  // era descobrir sozinho que o botão "Editar" tem um seletor de responsável.
-  await aviso.click();
-  const seletorDoOrfao = linhaSemDono.getByTestId(/^editar-dono-/).first();
+  await notice.click();
+  const selectorOfOrphan = linewithoutowner.getByTestId(/^editar-dono-/).first();
   await expect(
-    seletorDoOrfao,
+    selectorOfOrphan,
     "cliquei no aviso e ele não abriu nada — continua acusando sem oferecer caminho",
   ).toBeVisible({ timeout: 15_000 });
 
-  await seletorDoOrfao.selectOption({ index: 1 });
-  await linhaSemDono.getByTestId(/^salvar-/).first().click();
+  await selectorOfOrphan.selectOption({ index: 1 });
+  await linewithoutowner.getByTestId(/^salvar-/).first().click();
   await expect(
-    linhaSemDono.getByText("sem responsável"),
+    linewithoutowner.getByText("sem responsável"),
     "defini o responsável pelo caminho que a tela ofereceu e o aviso continuou lá",
   ).toHaveCount(0, { timeout: 20_000 });
 
   await page.screenshot({ path: "evidence/calendario/d6-tipo-com-responsavel.png", fullPage: true });
 });
 
-test("desativar tira o tipo da tela de marcar, e reativar o traz de volta", async ({ page }) => {
-  const creds = lerCreds();
-  await entrar(page, creds);
+test("deactivating removes the type from the marking screen, and reactivating brings it back", async ({ page }) => {
+  const credentialsLocal1 = readcredentials();
+  await signIn(page, credentialsLocal1);
   await page.goto("/app/settings/tenant/agenda");
   await expect(page.getByTestId("tipos-de-agendamento-config")).toBeVisible({ timeout: 20_000 });
 
-  const nome = `Temporario E2E ${Date.now().toString().slice(-6)}`;
+  const name = `Temporario E2E ${Date.now().toString().slice(-6)}`;
   await page.getByTestId("abrir-novo-tipo").click();
-  await page.getByTestId("novo-tipo-nome").fill(nome);
+  await page.getByTestId("novo-tipo-nome").fill(name);
   await page.getByTestId("salvar-novo-tipo").click();
 
-  const linha = page.getByTestId("lista-de-tipos").getByRole("listitem").filter({ hasText: nome });
-  await expect(linha).toBeVisible({ timeout: 20_000 });
+  const line = page.getByTestId("lista-de-tipos").getByRole("listitem").filter({ hasText: name });
+  await expect(line).toBeVisible({ timeout: 20_000 });
 
-  await linha.getByRole("button", { name: "Disable" }).click();
+  await line.getByRole("button", { name: "Disable" }).click();
 
-  // Continua NA LISTA, marcado como desativado — `calendar_appointments` aponta
-  // para o tipo, e apagar levaria junto a história de que consulta foi feita.
   await expect(
-    linha,
+    line,
     "o tipo sumiu da lista ao desativar — desativar não é apagar",
   ).toBeVisible({ timeout: 20_000 });
-  await expect(linha).toContainText("desativado");
+  await expect(line).toContainText("desativado");
   await expect(
-    linha.getByRole("button", { name: "Reactivate" }),
+    line.getByRole("button", { name: "Reactivate" }),
     "desativei e não há caminho de volta",
   ).toBeVisible();
 
-  // E some de onde importa: da tela de marcar.
   await page.goto("/app/agenda");
   await page.getByRole("button", { name: /novo agendamento/i }).click();
   await expect(page.getByTestId("tipos-de-agendamento")).toBeVisible({ timeout: 15_000 });
   await expect(
-    page.getByRole("button", { name: new RegExp(`^${nome}`) }),
+    page.getByRole("button", { name: new RegExp(`^${name}`) }),
     "tipo desativado continua oferecido para marcar",
   ).toHaveCount(0);
 
   await page.goto("/app/settings/tenant/agenda");
   await expect(page.getByTestId("tipos-de-agendamento-config")).toBeVisible({ timeout: 20_000 });
-  await linha.getByRole("button", { name: "Reactivate" }).click();
+  await line.getByRole("button", { name: "Reactivate" }).click();
 
   await expect(
-    linha.getByText("desativado"),
+    line.getByText("desativado"),
     "cliquei em Reativar e o tipo continua marcado como desativado",
   ).toHaveCount(0, { timeout: 20_000 });
   await expect(
-    linha.getByRole("button", { name: "Disable" }),
+    line.getByRole("button", { name: "Disable" }),
     "o tipo voltou mas a lista não oferece desligar de novo",
   ).toBeVisible();
 
-  // E volta a aparecer onde importa — o mesmo lugar de onde saiu.
   await page.goto("/app/agenda");
   await page.getByRole("button", { name: /novo agendamento/i }).click();
   await expect(page.getByTestId("tipos-de-agendamento")).toBeVisible({ timeout: 15_000 });
   await expect(
-    page.getByRole("button", { name: new RegExp(`^${nome}`) }),
+    page.getByRole("button", { name: new RegExp(`^${name}`) }),
     "reativei o tipo e ele não voltou para a tela de marcar",
   ).toHaveCount(1);
 });
 
-test("ligo o aviso do compromisso pela tela, e ele fica ligado", async ({ page }) => {
-  const creds = lerCreds();
-  await entrar(page, creds);
+test("I turn on the appointment notification on the screen, and it stays on", async ({ page }) => {
+  const credentialsLocal1 = readcredentials();
+  await signIn(page, credentialsLocal1);
   await page.goto("/app/settings/tenant/agenda");
   await expect(page.getByTestId("tipos-de-agendamento-config")).toBeVisible({ timeout: 20_000 });
 
-  const nome = `Lembrete E2E ${Date.now().toString().slice(-6)}`;
+  const name = `Lembrete E2E ${Date.now().toString().slice(-6)}`;
   await page.getByTestId("abrir-novo-tipo").click();
-  await page.getByTestId("novo-tipo-nome").fill(nome);
+  await page.getByTestId("novo-tipo-nome").fill(name);
   await page.getByTestId("salvar-novo-tipo").click();
 
-  const linha = page.getByTestId("lista-de-tipos").getByRole("listitem").filter({ hasText: nome });
-  await expect(linha).toBeVisible({ timeout: 20_000 });
+  const line = page.getByTestId("lista-de-tipos").getByRole("listitem").filter({ hasText: name });
+  await expect(line).toBeVisible({ timeout: 20_000 });
 
-  // ── NASCE DESLIGADO. A migration 0194 é explícita: mandar mensagem para o
-  //    telefone de um cliente é irreversível, e ninguém é inscrito por default.
   await expect(
-    linha.getByTestId(/^lembrete-ligado-/),
+    line.getByTestId(/^lembrete-ligado-/),
     "o tipo nasceu com o aviso LIGADO — ninguém escolheu isso",
   ).toHaveCount(0);
 
-  await linha.getByRole("button", { name: "Edit" }).click();
-  const caixa = linha.getByTestId(/^editar-lembrete-[0-9a-f]/).first();
-  const minutos = linha.getByTestId(/^editar-lembrete-minutos-/).first();
-  await expect(caixa).toBeVisible({ timeout: 15_000 });
+  await line.getByRole("button", { name: "Edit" }).click();
+  const box = line.getByTestId(/^editar-lembrete-[0-9a-f]/).first();
+  const minutes = line.getByTestId(/^editar-lembrete-minutos-/).first();
+  await expect(box).toBeVisible({ timeout: 15_000 });
 
-  // ── O CAMPO DESLIGADO NÃO MENTE. Um campo de minutos editável ao lado de uma
-  //    caixa desmarcada faz quem digita 60 concluir que agendou alguma coisa.
   await expect(
-    minutos,
+    minutes,
     "o campo de minutos está ativo com o aviso desligado — controle decorativo",
   ).toBeDisabled();
 
-  await caixa.check();
-  await expect(minutos, "marquei o aviso e o campo continuou travado").toBeEnabled();
-  await linha.getByTestId(/^editar-lembrete-unidade-/).first().selectOption("minutos");
-  await minutos.fill("60");
-  await linha.getByTestId(/^salvar-/).first().click();
+  await box.check();
+  await expect(minutes, "marquei o aviso e o campo continuou travado").toBeEnabled();
+  await line.getByTestId(/^editar-lembrete-unidade-/).first().selectOption("minutos");
+  await minutes.fill("60");
+  await line.getByTestId(/^salvar-/).first().click();
 
-  // ── O ESTADO APARECE SEM ABRIR NADA ────────────────────────────────────────
   await expect(
-    linha.getByTestId(/^lembrete-ligado-/),
+    line.getByTestId(/^lembrete-ligado-/),
     "liguei o aviso e a lista não conta isso — quem olha a tela não sabe que mensagem vai sair",
   ).toBeVisible({ timeout: 20_000 });
-  await expect(linha).toContainText("60 min");
+  await expect(line).toContainText("60 min");
 
-  // ── E FICOU GRAVADO. Sem o recarregamento, isto mediria estado de React.
   await page.reload();
-  const depois = page.getByTestId("lista-de-tipos").getByRole("listitem").filter({ hasText: nome });
+  const after = page.getByTestId("lista-de-tipos").getByRole("listitem").filter({ hasText: name });
   await expect(
-    depois.getByTestId(/^lembrete-ligado-/),
+    after.getByTestId(/^lembrete-ligado-/),
     "o aviso voltou desligado depois de recarregar — não chegou ao banco",
   ).toBeVisible({ timeout: 20_000 });
-  await expect(depois).toContainText("60 min");
+  await expect(after).toContainText("60 min");
 
-  await depois.getByRole("button", { name: "Edit" }).click();
-  const texto = depois.getByTestId(/^editar-lembrete-texto-/).first();
-  await expect(texto).toBeEnabled();
-  await texto.fill("Oi {{nome}}, te espero {{dia}} às {{hora}}.");
-  await depois.getByTestId(/^salvar-/).first().click();
+  await after.getByRole("button", { name: "Edit" }).click();
+  const text = after.getByTestId(/^editar-lembrete-texto-/).first();
+  await expect(text).toBeEnabled();
+  await text.fill("Oi {{nome}}, te espero {{dia}} às {{hora}}.");
+  await after.getByTestId(/^salvar-/).first().click();
 
-  await expect(depois).toContainText("custom text", { timeout: 20_000 });
+  await expect(after).toContainText("custom text", { timeout: 20_000 });
   await page.reload();
-  const gravado = page.getByTestId("lista-de-tipos").getByRole("listitem").filter({ hasText: nome });
-  await expect(gravado).toContainText("custom text", { timeout: 20_000 });
-  await gravado.getByRole("button", { name: "Edit" }).click();
-  await expect(gravado.getByTestId(/^editar-lembrete-texto-/).first()).toHaveValue(
+  const recorded = page.getByTestId("lista-de-tipos").getByRole("listitem").filter({ hasText: name });
+  await expect(recorded).toContainText("custom text", { timeout: 20_000 });
+  await recorded.getByRole("button", { name: "Edit" }).click();
+  await expect(recorded.getByTestId(/^editar-lembrete-texto-/).first()).toHaveValue(
     "Oi {{nome}}, te espero {{dia}} às {{hora}}.",
   );
 
@@ -312,55 +288,55 @@ test("ligo o aviso do compromisso pela tela, e ele fica ligado", async ({ page }
 });
 
 
-test("escolho o canal do lembrete, recarrego e volto ao automático", async ({ page }) => {
-  const creds = lerCreds();
-  const local = credenciaisSupabaseDeTeste(); // recusa credenciais do ambiente real
+test("I choose the reminder channel, reload and return to automatic", async ({ page }) => {
+  const credentialsLocal1 = readcredentials();
+  const local = credenciaisSupabaseDeTeste();
   const db = createClient(local.url, local.serviceRole, { auth: { persistSession: false } });
   const id = randomUUID();
-  const criado = await db.from("channel_sessions").insert({
-    id, organization_id: creds.org_id, waha_session_name: `remetente-${id}`,
+  const created = await db.from("channel_sessions").insert({
+    id, organization_id: credentialsLocal1.org_id, waha_session_name: `remetente-${id}`,
     display_name: "Remetente da agenda E2E", webhook_secret_encrypted: "\\x00", status: "WORKING",
   });
-  if (criado.error) throw criado.error;
-  const nome = `Canal lembrete ${id.slice(0, 8)}`;
+  if (created.error) throw created.error;
+  const name = `Canal lembrete ${id.slice(0, 8)}`;
   try {
-    await entrar(page, creds);
+    await signIn(page, credentialsLocal1);
     await page.goto("/app/settings/tenant/agenda");
     await page.getByTestId("abrir-novo-tipo").click();
-    await page.getByTestId("novo-tipo-nome").fill(nome);
+    await page.getByTestId("novo-tipo-nome").fill(name);
     await page.getByTestId("salvar-novo-tipo").click();
-    const linha = page.getByTestId("lista-de-tipos").getByRole("listitem").filter({ hasText: nome });
-    await expect(linha).toBeVisible();
-    await linha.getByRole("button", { name: "Edit", exact: true }).click();
-    const canal = linha.getByTestId(/^editar-lembrete-canal-/);
-    await expect(canal).toBeDisabled();
-    await linha.getByTestId(/^editar-lembrete-[0-9a-f]/).first().check();
-    await expect(canal).toBeEnabled();
-    await canal.selectOption(id);
-    await linha.getByTestId(/^salvar-/).first().click();
-    await expect(linha.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+    const line = page.getByTestId("lista-de-tipos").getByRole("listitem").filter({ hasText: name });
+    await expect(line).toBeVisible();
+    await line.getByRole("button", { name: "Edit", exact: true }).click();
+    const channel = line.getByTestId(/^editar-lembrete-canal-/);
+    await expect(channel).toBeDisabled();
+    await line.getByTestId(/^editar-lembrete-[0-9a-f]/).first().check();
+    await expect(channel).toBeEnabled();
+    await channel.selectOption(id);
+    await line.getByTestId(/^salvar-/).first().click();
+    await expect(line.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
     await page.reload();
-    await linha.getByRole("button", { name: "Edit", exact: true }).click();
-    await expect(canal).toHaveValue(id);
+    await line.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(channel).toHaveValue(id);
     const persistido = await db.from("calendar_event_types").select("reminder_channel_session_id")
-      .eq("organization_id", creds.org_id).eq("name", nome).single();
+      .eq("organization_id", credentialsLocal1.org_id).eq("name", name).single();
     if (persistido.error) throw persistido.error;
     expect(persistido.data.reminder_channel_session_id).toBe(id);
     await page.screenshot({ path: "evidence/calendario/remetente-do-lembrete.png", fullPage: true });
-    await canal.selectOption("");
-    await linha.getByTestId(/^salvar-/).first().click();
-    await expect(linha.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+    await channel.selectOption("");
+    await line.getByTestId(/^salvar-/).first().click();
+    await expect(line.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
     await page.reload();
-    await linha.getByRole("button", { name: "Edit", exact: true }).click();
-    await expect(canal).toHaveValue("");
+    await line.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(channel).toHaveValue("");
     const limpo = await db.from("calendar_event_types").select("reminder_channel_session_id")
-      .eq("organization_id", creds.org_id).eq("name", nome).single();
+      .eq("organization_id", credentialsLocal1.org_id).eq("name", name).single();
     if (limpo.error) throw limpo.error;
     expect(limpo.data.reminder_channel_session_id).toBeNull();
   } finally {
-    const tipo = await db.from("calendar_event_types").delete().eq("organization_id", creds.org_id).eq("name", nome);
-    if (tipo.error) throw tipo.error;
-    const canal = await db.from("channel_sessions").delete().eq("organization_id", creds.org_id).eq("id", id);
-    if (canal.error) throw canal.error;
+    const type = await db.from("calendar_event_types").delete().eq("organization_id", credentialsLocal1.org_id).eq("name", name);
+    if (type.error) throw type.error;
+    const channel = await db.from("channel_sessions").delete().eq("organization_id", credentialsLocal1.org_id).eq("id", id);
+    if (channel.error) throw channel.error;
   }
 });

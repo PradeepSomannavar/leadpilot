@@ -7,177 +7,177 @@ import {
 } from "@/lib/agent-engine/queue/recuo";
 
 const BASE = 2_000;
-const TETO = 60_000;
+const CAP = 60_000;
 
-describe("proximoIntervaloOcioso — a conta do recuo", () => {
-  it("(a) 0, 1, 2 e 5 passadas vazias dão intervalos CRESCENTES, sem passar do teto", () => {
-    const intervalos = [0, 1, 2, 5].map((passadas) =>
-      proximoIntervaloOcioso({ passadasVazias: passadas, baseMs: BASE, tetoMs: TETO }),
+describe("proximoIntervaloOcioso — backoff calculation", () => {
+  it("(a) 0, 1, 2 and 5 empty passes yield INCREASING intervals without exceeding the cap", () => {
+    const intervals = [0, 1, 2, 5].map((passes) =>
+      proximoIntervaloOcioso({ passadasVazias: passes, baseMs: BASE, tetoMs: CAP }),
     );
 
-    // 2 s, 4 s, 8 s e o teto: a 5ª passada (32 s dobrados = 64 s) já passa
-    // do teto de 60 s e é grampeada nele.
-    expect(intervalos).toEqual([2_000, 4_000, 8_000, 60_000]);
-    // Crescente de verdade — a propriedade que o operador compra ao ligar o teto.
-    for (let i = 1; i < intervalos.length; i += 1) {
-      expect(intervalos[i]!).toBeGreaterThan(intervalos[i - 1]!);
+
+
+    expect(intervals).toEqual([2_000, 4_000, 8_000, 60_000]);
+
+    for (let i = 1; i < intervals.length; i += 1) {
+      expect(intervals[i]!).toBeGreaterThan(intervals[i - 1]!);
     }
-    for (const ms of intervalos) expect(ms).toBeLessThanOrEqual(TETO);
+    for (const ms of intervals) expect(ms).toBeLessThanOrEqual(CAP);
   });
 
-  it("(a) o teto é o TETO: 10 e 1.000 passadas vazias param nele, nunca acima", () => {
-    expect(proximoIntervaloOcioso({ passadasVazias: 4, baseMs: BASE, tetoMs: TETO })).toBe(32_000);
-    expect(proximoIntervaloOcioso({ passadasVazias: 5, baseMs: BASE, tetoMs: TETO })).toBe(TETO);
-    expect(proximoIntervaloOcioso({ passadasVazias: 6, baseMs: BASE, tetoMs: TETO })).toBe(TETO);
-    for (const passadas of [10, 100, 1_000, 2 ** 30]) {
-      expect(proximoIntervaloOcioso({ passadasVazias: passadas, baseMs: BASE, tetoMs: TETO })).toBe(
-        TETO,
+  it("(a) the cap is the CAP: 10 and 1,000 empty passes stop there, never above", () => {
+    expect(proximoIntervaloOcioso({ passadasVazias: 4, baseMs: BASE, tetoMs: CAP })).toBe(32_000);
+    expect(proximoIntervaloOcioso({ passadasVazias: 5, baseMs: BASE, tetoMs: CAP })).toBe(CAP);
+    expect(proximoIntervaloOcioso({ passadasVazias: 6, baseMs: BASE, tetoMs: CAP })).toBe(CAP);
+    for (const passes of [10, 100, 1_000, 2 ** 30]) {
+      expect(proximoIntervaloOcioso({ passadasVazias: passes, baseMs: BASE, tetoMs: CAP })).toBe(
+        CAP,
       );
     }
   });
 
-  it("(b) passada com trabalho zera o recuo: volta ao PISO na hora", () => {
-    expect(proximoIntervaloOcioso({ passadasVazias: 0, baseMs: BASE, tetoMs: TETO })).toBe(BASE);
-    expect(proximoIntervaloOcioso({ passadasVazias: 0, baseMs: 250, tetoMs: TETO })).toBe(250);
+  it("(b) a pass with work resets backoff to the FLOOR immediately", () => {
+    expect(proximoIntervaloOcioso({ passadasVazias: 0, baseMs: BASE, tetoMs: CAP })).toBe(BASE);
+    expect(proximoIntervaloOcioso({ passadasVazias: 0, baseMs: 250, tetoMs: CAP })).toBe(250);
   });
 
-  it("teto abaixo do piso não encolhe o piso (e um teto ausente desliga o recuo)", () => {
-    // Sem teto = comportamento de hoje: fila vazia dorme sempre o piso.
-    for (const passadas of [0, 3, 20]) {
-      expect(proximoIntervaloOcioso({ passadasVazias: passadas, baseMs: BASE })).toBe(BASE);
+  it("a cap below the floor does not shrink the floor; absent cap disables backoff", () => {
+
+    for (const passes of [0, 3, 20]) {
+      expect(proximoIntervaloOcioso({ passadasVazias: passes, baseMs: BASE })).toBe(BASE);
     }
-    // Teto menor que o piso: o piso manda — recuo não pode acelerar o laço.
+
     expect(proximoIntervaloOcioso({ passadasVazias: 9, baseMs: BASE, tetoMs: 500 })).toBe(BASE);
   });
 
-  it("contador absurdo ou negativo não vira Infinity nem NaN", () => {
+  it("an absurd or negative counter does not become Infinity or NaN", () => {
     expect(
       Number.isFinite(
-        proximoIntervaloOcioso({ passadasVazias: 2 ** 30, baseMs: BASE, tetoMs: TETO }),
+        proximoIntervaloOcioso({ passadasVazias: 2 ** 30, baseMs: BASE, tetoMs: CAP }),
       ),
     ).toBe(true);
-    expect(proximoIntervaloOcioso({ passadasVazias: -5, baseMs: BASE, tetoMs: TETO })).toBe(BASE);
-    expect(proximoIntervaloOcioso({ passadasVazias: Number.NaN, baseMs: BASE, tetoMs: TETO })).toBe(
+    expect(proximoIntervaloOcioso({ passadasVazias: -5, baseMs: BASE, tetoMs: CAP })).toBe(BASE);
+    expect(proximoIntervaloOcioso({ passadasVazias: Number.NaN, baseMs: BASE, tetoMs: CAP })).toBe(
       BASE,
     );
   });
 
-  it("jitter, se usado, não fura o teto nem desce abaixo do piso", () => {
-    // O sorteio é injetado: 0 = extremo de baixo, 1 = extremo de cima.
-    const noTeto = proximoIntervaloOcioso({
+  it("jitter, if used, cannot exceed the cap or fall below the floor", () => {
+
+    const atCap = proximoIntervaloOcioso({
       passadasVazias: 20,
       baseMs: BASE,
-      tetoMs: TETO,
+      tetoMs: CAP,
       sortear: () => 1,
     });
-    const noPiso = proximoIntervaloOcioso({
+    const atFloor = proximoIntervaloOcioso({
       passadasVazias: 20,
       baseMs: BASE,
-      tetoMs: TETO,
+      tetoMs: CAP,
       sortear: () => 0,
     });
 
-    expect(noTeto).toBe(TETO);
-    expect(noPiso).toBeGreaterThanOrEqual(Math.floor(TETO * 0.8));
-    expect(noPiso).toBeLessThanOrEqual(TETO);
-    for (const sorteio of [0, 0.1, 0.5, 0.9, 0.999, 1]) {
+    expect(atCap).toBe(CAP);
+    expect(atFloor).toBeGreaterThanOrEqual(Math.floor(CAP * 0.8));
+    expect(atFloor).toBeLessThanOrEqual(CAP);
+    for (const draw of [0, 0.1, 0.5, 0.9, 0.999, 1]) {
       const ms = proximoIntervaloOcioso({
         passadasVazias: 20,
         baseMs: BASE,
-        tetoMs: TETO,
-        sortear: () => sorteio,
+        tetoMs: CAP,
+        sortear: () => draw,
       });
-      expect(ms).toBeLessThanOrEqual(TETO);
+      expect(ms).toBeLessThanOrEqual(CAP);
       expect(ms).toBeGreaterThanOrEqual(BASE);
     }
   });
 
-  it("piso inválido é erro de programação, não valor silencioso", () => {
+  it("an invalid floor is a programming error, not a silent value", () => {
     for (const baseMs of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
-      expect(() => proximoIntervaloOcioso({ passadasVazias: 0, baseMs, tetoMs: TETO })).toThrow(
+      expect(() => proximoIntervaloOcioso({ passadasVazias: 0, baseMs, tetoMs: CAP })).toThrow(
         RangeError,
       );
     }
   });
 });
 
-describe("env do polling — inválida cai no default com aviso, nunca quebra o worker", () => {
-  const avisos: string[] = [];
-  const avisar = (msg: string): void => void avisos.push(msg);
+describe("polling env: invalid values fall back with a warning, never crashing the worker", () => {
+  const warnings: string[] = [];
+  const notify = (msg: string): void => void warnings.push(msg);
 
-  it("(c) teto inválido vira undefined (recuo DESLIGADO) e avisa, sem lançar", () => {
-    for (const bruto of ["abc", "-5", "0", "1.5", "6e4", "60000ms"]) {
-      avisos.length = 0;
+  it("(c) an invalid cap becomes undefined (backoff OFF) and warns without throwing", () => {
+    for (const raw of ["abc", "-5", "0", "1.5", "6e4", "60000ms"]) {
+      warnings.length = 0;
       expect(() =>
-        tetoDoRecuoDoEnv(bruto, { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar }),
+        tetoDoRecuoDoEnv(raw, { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify }),
       ).not.toThrow();
       expect(
-        tetoDoRecuoDoEnv(bruto, { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar }),
+        tetoDoRecuoDoEnv(raw, { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify }),
       ).toBeUndefined();
-      expect(avisos.join(" ")).toContain("QUEUE_IDLE_MAX_INTERVAL_MS");
+      expect(warnings.join(" ")).toContain("QUEUE_IDLE_MAX_INTERVAL_MS");
     }
   });
 
-  it("(c) piso inválido cai no default do produto (2000 ms) e avisa, sem lançar", () => {
-    for (const bruto of ["abc", "-5", "0", "2.5"]) {
-      avisos.length = 0;
+  it("(c) an invalid floor uses the product default (2000 ms) and warns without throwing", () => {
+    for (const raw of ["abc", "-5", "0", "2.5"]) {
+      warnings.length = 0;
       expect(() =>
-        intervaloDoPollingDoEnv(bruto, { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar }),
+        intervaloDoPollingDoEnv(raw, { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar: notify }),
       ).not.toThrow();
       expect(
-        intervaloDoPollingDoEnv(bruto, { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar }),
+        intervaloDoPollingDoEnv(raw, { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar: notify }),
       ).toBe(2_000);
-      expect(avisos.join(" ")).toContain("QUEUE_POLL_INTERVAL_MS");
+      expect(warnings.join(" ")).toContain("QUEUE_POLL_INTERVAL_MS");
     }
   });
 
-  it("(d) valor válido é respeitado, com ou sem espaço em volta", () => {
-    for (const bruto of ["60000", " 60000 ", "60000\n"]) {
-      avisos.length = 0;
-      expect(tetoDoRecuoDoEnv(bruto, { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar })).toBe(60_000);
-      expect(avisos).toEqual([]);
+  it("(d) a valid value is respected with or without surrounding spaces", () => {
+    for (const raw of ["60000", " 60000 ", "60000\n"]) {
+      warnings.length = 0;
+      expect(tetoDoRecuoDoEnv(raw, { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify })).toBe(60_000);
+      expect(warnings).toEqual([]);
     }
     expect(
-      intervaloDoPollingDoEnv("1500", { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar }),
+      intervaloDoPollingDoEnv("1500", { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar: notify }),
     ).toBe(1_500);
     expect(
-      intervaloDoPollingDoEnv("1500", { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar }),
+      intervaloDoPollingDoEnv("1500", { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar: notify }),
     ).not.toBe(2_000);
   });
 
-  it("vazio e ausente NÃO avisam: é o default documentado, não erro de ninguém", () => {
-    avisos.length = 0;
+  it("empty and absent values do NOT warn: documented default, not an error", () => {
+    warnings.length = 0;
     expect(
-      tetoDoRecuoDoEnv(undefined, { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar }),
+      tetoDoRecuoDoEnv(undefined, { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify }),
     ).toBeUndefined();
-    expect(tetoDoRecuoDoEnv("", { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar })).toBeUndefined();
-    // Só espaço é ausência, não erro: quem deixou a linha em branco não configurou nada.
-    expect(tetoDoRecuoDoEnv("   ", { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar })).toBeUndefined();
+    expect(tetoDoRecuoDoEnv("", { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify })).toBeUndefined();
+
+    expect(tetoDoRecuoDoEnv("   ", { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify })).toBeUndefined();
     expect(
       intervaloDoPollingDoEnv(undefined, {
         nome: "QUEUE_POLL_INTERVAL_MS",
         padraoMs: 2_000,
-        avisar,
+        avisar: notify,
       }),
     ).toBe(2_000);
     expect(
-      intervaloDoPollingDoEnv("", { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar }),
+      intervaloDoPollingDoEnv("", { nome: "QUEUE_POLL_INTERVAL_MS", padraoMs: 2_000, avisar: notify }),
     ).toBe(2_000);
-    expect(avisos).toEqual([]);
+    expect(warnings).toEqual([]);
   });
 
-  it("o aviso diz o valor e o que passa a valer — sem credencial na mensagem", () => {
-    avisos.length = 0;
-    tetoDoRecuoDoEnv("sessenta", { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar });
-    const texto = avisos.join(" ");
-    expect(texto).toContain("sessenta");
-    expect(texto).toContain("QUEUE_POLL_INTERVAL_MS");
-    expect(texto.toLowerCase()).toContain("desligado");
+  it("the warning names the value and effective replacement without credentials", () => {
+    warnings.length = 0;
+    tetoDoRecuoDoEnv("sessenta", { nome: "QUEUE_IDLE_MAX_INTERVAL_MS", avisar: notify });
+    const text = warnings.join(" ");
+    expect(text).toContain("sessenta");
+    expect(text).toContain("QUEUE_POLL_INTERVAL_MS");
+    expect(text.toLowerCase()).toContain("desligado");
   });
 });
 
-describe("o env real do worker (loadEnv) aceita o inválido sem derrubar o boot", () => {
-  it("(c) QUEUE_IDLE_MAX_INTERVAL_MS=abc não lança e cai no desligado", async () => {
+describe("the real worker env (loadEnv) accepts invalid input without breaking boot", () => {
+  it("(c) QUEUE_IDLE_MAX_INTERVAL_MS=abc does not throw and falls back to disabled", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const { loadEnv } = await import("@/lib/agent-engine/env");
     const base: NodeJS.ProcessEnv = {

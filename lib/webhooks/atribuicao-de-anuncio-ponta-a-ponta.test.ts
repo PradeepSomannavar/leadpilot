@@ -2,13 +2,9 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
-  /** Toda chamada de RPC, com os argumentos — é o SALTO 1 lido do lado de fora. */
   rpc: [] as Array<{ fn: string; args: Record<string, unknown> }>,
-  /** O contato como a RPC o deixou: é o que o SALTO 2 lê. */
   contato: null as Record<string, unknown> | null,
-  /** `rota` = o PostgREST da captação; `conversao` = o da venda fechada. */
   fase: "rota" as "rota" | "conversao",
-  /** O que foi inserido, por tabela (o contato nasce no primeiro salto). */
   inseridos: [] as Array<{ tabela: string; valores: Record<string, unknown> }>,
   upserts: [] as Array<{ tabela: string; valores: Record<string, unknown> }>,
   criarLead: vi.fn(async (..._args: unknown[]) => ({ id: "lead-1" })),
@@ -16,13 +12,13 @@ const h = vi.hoisted(() => ({
 }));
 
 const ORG = "11111111-1111-1111-1111-111111111111";
-const CONTATO = "33333333-3333-3333-3333-333333333333";
+const CONTACT = "33333333-3333-3333-3333-333333333333";
 const LEAD = "22222222-2222-2222-2222-222222222222";
 const TOKEN = "token-do-elementor-0001";
-const FBC_DO_FORMULARIO = "fb.1.1750000000000.IwAR-e2e-fbc";
-const FBP_DO_FORMULARIO = "fb.1.1750000000000.778899";
+const FBC_OF_FORM = "fb.1.1750000000000.IwAR-e2e-fbc";
+const FBP_OF_FORM = "fb.1.1750000000000.778899";
 
-const FONTE = {
+const SOURCE = {
   id: "fonte-1",
   name: "Formulário do site",
   organization_id: ORG,
@@ -37,7 +33,7 @@ const FONTE = {
   update_existing_lead_on_capture: false,
 };
 
-function envioDoElementor(extra: Record<string, string> = {}): Record<string, string> {
+function sendingOfElementor(extra: Record<string, string> = {}): Record<string, string> {
   return {
     "form[id]": "57e8a20",
     "form[name]": "form conversao",
@@ -58,10 +54,10 @@ function envioDoElementor(extra: Record<string, string> = {}): Record<string, st
     "fields[fbclid][value]": "IwAR-e2e-1",
     "fields[fbc][id]": "fbc",
     "fields[fbc][type]": "hidden",
-    "fields[fbc][value]": FBC_DO_FORMULARIO,
+    "fields[fbc][value]": FBC_OF_FORM,
     "fields[fbp][id]": "fbp",
     "fields[fbp][type]": "hidden",
-    "fields[fbp][value]": FBP_DO_FORMULARIO,
+    "fields[fbp][value]": FBP_OF_FORM,
     "fields[message][id]": "message",
     "fields[message][type]": "textarea",
     "fields[message][title]": "Message",
@@ -70,50 +66,47 @@ function envioDoElementor(extra: Record<string, string> = {}): Record<string, st
   };
 }
 
-const CONEXAO_ATIVA = {
+const CONNECTION_ACTIVE = {
   dataset_id: "123456789012345",
   access_token_encrypted: "\\xdeadbeef",
   test_event_code: null,
   enabled: true,
 };
 
-const LEAD_GANHO = {
+const LEAD_WON = {
   id: LEAD,
   status: "won",
   value_cents: 497_00,
   currency: "BRL",
   closed_at: new Date().toISOString(),
-  contact_id: CONTATO,
+  contact_id: CONTACT,
 };
 
-/** Uma resposta por tabela, no formato do PostgREST. */
-function resposta(tabela: string): { data: unknown; error: unknown } {
-  const inseriu = (t: string) => h.inseridos.some((i) => i.tabela === t);
-  if (tabela === "webhook_sources") return { data: FONTE, error: null };
-  if (tabela === "contacts") {
+function response(table: string): { data: unknown; error: unknown } {
+  const inserted = (t: string) => h.inseridos.some((i) => i.tabela === t);
+  if (table === "webhook_sources") return { data: SOURCE, error: null };
+  if (table === "contacts") {
     if (h.fase === "conversao") return { data: h.contato, error: null };
-    // Na captação: o contato que JÁ existia é `null` (ninguém antes); depois do
-    // INSERT, o id que o banco devolveu.
-    return inseriu("contacts") ? { data: { id: CONTATO }, error: null } : { data: null, error: null };
+    return inserted("contacts") ? { data: { id: CONTACT }, error: null } : { data: null, error: null };
   }
-  if (tabela === "crm_leads") return { data: LEAD_GANHO, error: null };
-  if (tabela === "ad_platform_connections") return { data: CONEXAO_ATIVA, error: null };
+  if (table === "crm_leads") return { data: LEAD_WON, error: null };
+  if (table === "ad_platform_connections") return { data: CONNECTION_ACTIVE, error: null };
   return { data: null, error: null };
 }
 
-function cadeia(tabela: string): unknown {
+function chain(tableLocal: string): unknown {
   const proxy: unknown = new Proxy(() => undefined, {
-    get(_alvo, prop) {
-      if (prop === "then") return (ok: (v: unknown) => unknown) => ok(resposta(tabela));
+    get(_target, prop) {
+      if (prop === "then") return (ok: (v: unknown) => unknown) => ok(response(tableLocal));
       if (prop === "insert") {
-        return (valores: Record<string, unknown>) => {
-          h.inseridos.push({ tabela, valores });
+        return (values: Record<string, unknown>) => {
+          h.inseridos.push({ tabela: tableLocal, valores: values });
           return proxy;
         };
       }
       if (prop === "upsert") {
-        return (valores: Record<string, unknown>) => {
-          h.upserts.push({ tabela, valores });
+        return (valuesLocal: Record<string, unknown>) => {
+          h.upserts.push({ tabela: tableLocal, valores: valuesLocal });
           return proxy;
         };
       }
@@ -125,7 +118,7 @@ function cadeia(tabela: string): unknown {
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => cadeia(tabela),
+    from: (tableLocal2: string) => chain(tableLocal2),
     rpc: async (fn: string, args: Record<string, unknown>) => {
       h.rpc.push({ fn, args });
       if (fn === "fn_estampar_atribuicao_de_anuncio") {
@@ -135,7 +128,6 @@ vi.mock("@/lib/supabase/admin", () => ({
         };
         return { data: null, error: null };
       }
-      // Decifra do token da conexão de anúncios.
       return { data: "token-decifrado", error: null };
     },
   }),
@@ -163,18 +155,16 @@ import { POST } from "@/app/api/v1/webhooks/in/[token]/route";
 import { processarConversao } from "@/lib/conversoes/envio.handler";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
-/** O POST cru na rota, como a ferramenta de fora faz. */
-function capturar(corpo: Record<string, unknown>): Promise<Response> {
+function capture(bodyLocal: Record<string, unknown>): Promise<Response> {
   const req = new NextRequest(`http://localhost/api/v1/webhooks/in/${TOKEN}`, {
     method: "POST",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(bodyLocal),
     headers: { "content-type": "application/json" },
   });
   return POST(req, { params: Promise.resolve({ token: TOKEN }) });
 }
 
-/** A venda fechada daquele contato, como o worker de conversões a vê. */
-function eventoDeVenda(): EventRow {
+function eventOfSale(): EventRow {
   return {
     id: "evt-1",
     organization_id: ORG,
@@ -189,8 +179,7 @@ function eventoDeVenda(): EventRow {
   };
 }
 
-/** O evento que saiu para a Meta, já desembrulhado. */
-function eventoEnviado(spy: ReturnType<typeof vi.spyOn>) {
+function eventSent(spy: ReturnType<typeof vi.spyOn>) {
   const init = spy.mock.calls[0]?.[1] as RequestInit;
   return (
     JSON.parse(String(init.body)) as {
@@ -204,7 +193,7 @@ function eventoEnviado(spy: ReturnType<typeof vi.spyOn>) {
   ).data[0]!;
 }
 
-const chamadasDeEstampa = () =>
+const callsOfStamp = () =>
   h.rpc.filter((c) => c.fn === "fn_estampar_atribuicao_de_anuncio");
 
 beforeEach(() => {
@@ -218,82 +207,78 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("o clique do anúncio do formulário chega à venda — pela rota e pela conversão", () => {
-  it("SALTO 1: o envio do Elementor com `fbclid` é carimbado no contato pela RPC de primeiro toque", async () => {
-    const r = await capturar(envioDoElementor());
+describe("Form-ad click reaches the sale through route and conversion", () => {
+  it("HOP 1: Elementor fbclid is stamped on contact through first-touch RPC", async () => {
+    const r = await capture(sendingOfElementor());
 
     expect(r.status).toBe(200);
-    const estampas = chamadasDeEstampa();
-    expect(estampas).toHaveLength(1);
-    const meta = estampas[0]!.args.p_metadata as Record<string, unknown>;
-    expect(estampas[0]!.args.p_org).toBe(ORG);
-    expect(estampas[0]!.args.p_contact).toBe(CONTATO);
+    const stamps = callsOfStamp();
+    expect(stamps).toHaveLength(1);
+    const meta = stamps[0]!.args.p_metadata as Record<string, unknown>;
+    expect(stamps[0]!.args.p_org).toBe(ORG);
+    expect(stamps[0]!.args.p_contact).toBe(CONTACT);
     expect(meta.ad_platform).toBe("meta_ads");
     expect(meta.ad_source_id).toBe("IwAR-e2e-1");
-    // A marca da captura na PÁGINA: é ela que faz o transporte sair
-    // `system_generated` com `fbc`/`fbp`, e não `business_messaging`.
     expect(meta.ad_click_source).toBe("site");
-    expect(meta.fbc).toBe(FBC_DO_FORMULARIO);
-    expect(meta.fbp).toBe(FBP_DO_FORMULARIO);
-    // O clique do anúncio NÃO virou campo do card.
+    expect(meta.fbc).toBe(FBC_OF_FORM);
+    expect(meta.fbp).toBe(FBP_OF_FORM);
     expect(h.inseridos.find((i) => i.tabela === "contacts")!.valores.source_metadata).toMatchObject({
       fbclid: "IwAR-e2e-1",
     });
   });
 
-  it("SALTO 2: a venda daquele contato sai para a Meta com o `fbc`/`fbp` que a rota carimbou", async () => {
-    await capturar(envioDoElementor());
+  it("HOP 2: the contact sale reaches Meta with route-stamped fbc/fbp", async () => {
+    await capture(sendingOfElementor());
     h.fase = "conversao";
     const spy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    const r = await processarConversao(eventoDeVenda());
+    const r = await processarConversao(eventOfSale());
 
     expect(r.status).toBe("ok");
-    const ev = eventoEnviado(spy);
+    const ev = eventSent(spy);
     expect(ev.action_source).toBe("system_generated");
-    expect(ev.user_data.fbc).toBe(FBC_DO_FORMULARIO);
-    expect(ev.user_data.fbp).toBe(FBP_DO_FORMULARIO);
+    expect(ev.user_data.fbc).toBe(FBC_OF_FORM);
+    expect(ev.user_data.fbp).toBe(FBP_OF_FORM);
     expect(ev.user_data.ctwa_clid).toBeUndefined();
     expect(h.upserts.at(-1)?.valores.status).toBe("sent");
   });
 
-  it("CONTROLE: o mesmo envio SEM chave de anúncio não carimba nada", async () => {
-    const semAnuncio = envioDoElementor();
-    delete semAnuncio["fields[fbclid][id]"];
-    delete semAnuncio["fields[fbclid][type]"];
-    delete semAnuncio["fields[fbclid][value]"];
-    delete semAnuncio["fields[fbc][id]"];
-    delete semAnuncio["fields[fbc][type]"];
-    delete semAnuncio["fields[fbc][value]"];
-    delete semAnuncio["fields[fbp][id]"];
-    delete semAnuncio["fields[fbp][type]"];
-    delete semAnuncio["fields[fbp][value]"];
+  it("CONTROL: the same submission WITHOUT ad keys stamps nothing", async () => {
+    const withoutAd = sendingOfElementor();
+    delete withoutAd["fields[fbclid][id]"];
+    delete withoutAd["fields[fbclid][type]"];
+    delete withoutAd["fields[fbclid][value]"];
+    delete withoutAd["fields[fbc][id]"];
+    delete withoutAd["fields[fbc][type]"];
+    delete withoutAd["fields[fbc][value]"];
+    delete withoutAd["fields[fbp][id]"];
+    delete withoutAd["fields[fbp][type]"];
+    delete withoutAd["fields[fbp][value]"];
 
-    const r = await capturar(semAnuncio);
+    const r = await capture(withoutAd);
 
     expect(r.status).toBe(200);
-    expect(chamadasDeEstampa()).toHaveLength(0);
-    const contato = h.inseridos.find((i) => i.tabela === "contacts")!.valores.source_metadata as Record<
+    expect(callsOfStamp()).toHaveLength(0);
+    const contact = h.inseridos.find((i) => i.tabela === "contacts")!.valores.source_metadata as Record<
       string,
       unknown
     >;
-    expect(contato.fbclid).toBeUndefined();
+    expect(contact.fbclid).toBeUndefined();
   });
 
-  it("CONTROLE: sem telefone, sem clique e sem `fbc`/`fbp`, a venda é recusada com a frase de sempre", async () => {
+  it("CONTROL: no phone, click or fbc/fbp rejects the sale with existing wording", async () => {
     h.fase = "conversao";
-    // Contato de PÁGINA sem nenhuma identidade: só a marca de que veio do site.
     h.contato = { phone_number: null, source_metadata: { ad_platform: "site", ad_click_source: "site" } };
     const spy = vi.spyOn(globalThis, "fetch");
 
-    const r = await processarConversao(eventoDeVenda());
+    const r = await processarConversao(eventOfSale());
 
-    const linha = h.upserts.at(-1)?.valores;
-    expect(linha?.status).toBe("error");
-    expect(linha?.reason).toBe("recusado_pela_plataforma");
-    expect(String(linha?.detail)).toBe(
+    const row = h.upserts.at(-1)?.valores;
+    expect(row?.status).toBe("error");
+    expect(row?.reason).toBe("recusado_pela_plataforma");
+    expect(String(row?.detail)).toBe(
       "Without the ad click and without a phone on the contact, Meta has no way to recognize the customer.",
     );
     expect(spy).not.toHaveBeenCalled();
@@ -301,21 +286,21 @@ describe("o clique do anúncio do formulário chega à venda — pela rota e pel
     expect(r.detail).toBe("recusado_pela_plataforma");
   });
 
-  it("o lead que perdeu o telefone ainda fecha a venda: o `fbc` carimbado é a identidade", async () => {
-    await capturar(envioDoElementor());
+  it("A lead losing its phone can still sell because stamped fbc provides identity", async () => {
+    await capture(sendingOfElementor());
     h.fase = "conversao";
     h.contato = { ...(h.contato as object), phone_number: null };
     const spy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response('{"events_received":1}', { status: 200 }));
 
-    const r = await processarConversao(eventoDeVenda());
+    const r = await processarConversao(eventOfSale());
 
     expect(r.status).toBe("ok");
-    const ev = eventoEnviado(spy);
+    const ev = eventSent(spy);
     expect(ev.action_source).toBe("system_generated");
-    expect(ev.user_data.fbc).toBe(FBC_DO_FORMULARIO);
-    expect(ev.user_data.fbp).toBe(FBP_DO_FORMULARIO);
+    expect(ev.user_data.fbc).toBe(FBC_OF_FORM);
+    expect(ev.user_data.fbp).toBe(FBP_OF_FORM);
     expect(ev.user_data.ph).toBeUndefined();
     expect(ev.custom_data).toEqual({ value: 497, currency: "BRL" });
   });

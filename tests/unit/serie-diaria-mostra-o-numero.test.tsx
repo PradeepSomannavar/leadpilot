@@ -28,7 +28,7 @@ vi.mock("next/link", () => ({
 import { ActivityReportClient } from "@/app/app/activities/_components/ActivityReportClient";
 import { apiClient } from "@/lib/api/client";
 
-const RELATORIO: RelatorioComJanela = {
+const REPORT: RelatorioComJanela = {
   window: { from: "2026-10-20T00:00:00.000Z", to: "2026-10-23T00:00:00.000Z" },
   total: 17,
   resumo: { pessoas: 10, agentes: 5, automatico: 2 },
@@ -44,9 +44,9 @@ const RELATORIO: RelatorioComJanela = {
   vocabulario: { lead: "Lead", deal: "Deal", won: "Won", lost: "Lost" },
 };
 
-describe("a série diária de Relatórios", () => {
-  it("cada dia mostra a quantidade como texto, escondida só onde há hover", async () => {
-    vi.mocked(apiClient.get).mockResolvedValue({ data: RELATORIO });
+describe("the daily series of Reports", () => {
+  it("each day shows the quantity as text, hidden only where there is hover", async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: REPORT });
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
@@ -54,30 +54,30 @@ describe("a série diária de Relatórios", () => {
       </QueryClientProvider>,
     );
 
-    const serie = await screen.findByTestId("serie-diaria");
-    const barras = Array.from(serie.querySelectorAll<HTMLElement>("[data-dia]"));
+    const series = await screen.findByTestId("serie-diaria");
+    const barras = Array.from(series.querySelectorAll<HTMLElement>("[data-dia]"));
     expect(barras).toHaveLength(3);
 
-    const lidos = barras.map((barra) => {
-      const coluna = barra.parentElement!;
-      const numero = Array.from(coluna.querySelectorAll("span")).find(
-        (s) => s.textContent === barra.dataset.quantidade,
+    const read = barras.map((bar) => {
+      const column = bar.parentElement!;
+      const number = Array.from(column.querySelectorAll("span")).find(
+        (s) => s.textContent === bar.dataset.quantidade,
       );
       return {
-        dia: barra.dataset.dia,
-        texto: numero?.textContent ?? null,
-        classes: (numero?.getAttribute("class") ?? "").split(/\s+/),
+        dia: bar.dataset.dia,
+        texto: number?.textContent ?? null,
+        classes: (number?.getAttribute("class") ?? "").split(/\s+/),
       };
     });
 
-    // O número do dia, inclusive o ZERO (dia parado também é resposta).
-    expect(lidos.map((l) => [l.dia, l.texto])).toEqual([
+
+    expect(read.map((l) => [l.dia, l.texto])).toEqual([
       ["2026-10-20", "4"],
       ["2026-10-21", "0"],
       ["2026-10-22", "13"],
     ]);
-    for (const l of lidos) {
-      // Escondido só com hover: no toque ele aparece.
+    for (const l of read) {
+
       expect(l.classes, l.dia).toContain("[@media(hover:hover)]:sr-only");
       expect(l.classes, l.dia).not.toContain("sr-only");
       expect(l.classes, l.dia).not.toContain("hidden");
@@ -85,11 +85,11 @@ describe("a série diária de Relatórios", () => {
   });
 });
 
-describe("a linha do tempo de Atividades no celular", () => {
-  it("o link do negócio tem 44px de altura e o motivo quebra palavra longa, só abaixo de md", async () => {
+describe("the Activity timeline on mobile", () => {
+  it("the business link is 44px high and the motif breaks long words, just below md", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({
       data: {
-        ...RELATORIO,
+        ...REPORT,
         atividades: [
           {
             id: "a1",
@@ -114,22 +114,22 @@ describe("a linha do tempo de Atividades no celular", () => {
       </QueryClientProvider>,
     );
 
-    const lista = await screen.findByTestId("lista-de-atividades");
+    const list = await screen.findByTestId("lista-de-atividades");
     const classes = (el: Element | null) => (el?.getAttribute("class") ?? "").split(/\s+/);
 
-    const link = lista.querySelector('a[href="/app/leads/11111111-2222-3333-4444-555555555555"]');
+    const link = list.querySelector('a[href="/app/leads/11111111-2222-3333-4444-555555555555"]');
     expect(link?.textContent).toBe("Pedido da Ana");
     expect(classes(link)).toEqual(
       expect.arrayContaining(["max-md:inline-flex", "max-md:min-h-11", "max-md:items-center"]),
     );
     expect(classes(link).filter((c) => /min-h/.test(c) && !c.startsWith("max-md:"))).toEqual([]);
 
-    const motivo = Array.from(lista.querySelectorAll("span")).find((s) =>
+    const reason = Array.from(list.querySelectorAll("span")).find((s) =>
       s.textContent?.startsWith("https://exemplo.com/"),
     );
-    expect(classes(motivo ?? null)).toEqual(
+    expect(classes(reason ?? null)).toEqual(
       expect.arrayContaining(["max-md:wrap-anywhere", "md:truncate"]),
     );
-    expect(classes(motivo ?? null)).not.toContain("truncate");
+    expect(classes(reason ?? null)).not.toContain("truncate");
   });
 });

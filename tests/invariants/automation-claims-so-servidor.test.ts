@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { countAs, GOV_AGENT_A, sql } from "./gov-helpers";
 
-const TABELA = "public.automation_rule_contact_claims";
+const TABLE = "public.automation_rule_contact_claims";
 
-describe("claims da automação: só o servidor passa", () => {
-  it("RLS ligada e nenhuma policy — sem policy, ninguém do navegador passa", () => {
+describe("automation claims: only the server passes", () => {
+  it("RLS on and no policy — without policy, no one in the browser passes", () => {
     expect(
-      sql(`select relrowsecurity from pg_class where oid = '${TABELA}'::regclass`),
+      sql(`select relrowsecurity from pg_class where oid = '${TABLE}'::regclass`),
     ).toBe("t");
     expect(
       sql(
@@ -16,26 +16,26 @@ describe("claims da automação: só o servidor passa", () => {
     ).toBe("0");
   });
 
-  it("anon e authenticated ficam SEM privilégio, service_role fica com", () => {
+  it("anon and authenticated have NO privileges, service_role has", () => {
     expect(
       sql(
-        `select bool_and(not has_table_privilege(r, '${TABELA}', 'select'))
+        `select bool_and(not has_table_privilege(r, '${TABLE}', 'select'))
          from unnest(array['anon','authenticated']) r`,
       ),
     ).toBe("t");
     expect(
-      sql(`select has_table_privilege('service_role', '${TABELA}', 'select')`),
+      sql(`select has_table_privilege('service_role', '${TABLE}', 'select')`),
     ).toBe("t");
     expect(
-      sql(`select has_table_privilege('service_role', '${TABELA}', 'insert')`),
+      sql(`select has_table_privilege('service_role', '${TABLE}', 'insert')`),
     ).toBe("t");
   });
 
-  it("authenticated JWT da própria org também é recusado (não é só cross-tenant)", () => {
+  it("authenticated JWT from the org itself is also refused (it's not just cross-tenant)", () => {
     expect(() =>
       countAs(
         GOV_AGENT_A,
-        `select count(*) from ${TABELA} where organization_id = 'cccccccc-0000-4000-8000-000000000001';`,
+        `select count(*) from ${TABLE} where organization_id = 'cccccccc-0000-4000-8000-000000000001';`,
       ),
     ).toThrow();
   });

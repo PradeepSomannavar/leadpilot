@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-/** Uma exceção só existe com razão escrita — entrada sem razão é dívida muda. */
-interface Excecao {
+
+interface Exception {
   readonly fn: string;
   readonly razao: string;
 }
 
-const SEM_CONFERENCIA_PERMITIDO: readonly Excecao[] = [
+const WITHOUTCONFERENCIAPERMITIDO: readonly Exception[] = [
   {
     fn: "fn_support_write_allowed(p_org uuid)",
     razao:
@@ -41,7 +41,7 @@ interface Fn {
   readonly confere: boolean;
 }
 
-function varrer(): Fn[] {
+function scan(): Fn[] {
   const out = sql(`
     with todas as (
       select p.oid,
@@ -78,7 +78,7 @@ function varrer(): Fn[] {
     readonly chama: string[];
   }
 
-  const brutas: Bruta[] = out
+  const raw: Bruta[] = out
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean)
@@ -93,47 +93,47 @@ function varrer(): Fn[] {
       };
     });
 
-  const protegidos = new Set(brutas.filter((b) => b.direto).map((b) => b.proname));
+  const protegidos = new Set(raw.filter((b) => b.direto).map((b) => b.proname));
   for (;;) {
-    const antes = protegidos.size;
-    for (const b of brutas) {
+    const before = protegidos.size;
+    for (const b of raw) {
       if (protegidos.has(b.proname)) continue;
       if (b.chama.some((n) => protegidos.has(n))) protegidos.add(b.proname);
     }
-    if (protegidos.size === antes) break;
+    if (protegidos.size === before) break;
   }
 
-  return brutas
+  return raw
     .filter((b) => b.naForma)
     .map((b) => ({ assinatura: b.assinatura, confere: protegidos.has(b.proname) }));
 }
 
-const FUNCOES = varrer();
-const PERMITIDAS = new Set(SEM_CONFERENCIA_PERMITIDO.map((e) => e.fn));
+const FUNCTIONS = scan();
+const ALLOWED = new Set(WITHOUTCONFERENCIAPERMITIDO.map((e) => e.fn));
 
-describe("0149 em varredura — definer com org no argumento confere quem chamou", () => {
-  it("CONTROLE: a varredura ACHA funções — se zerar, o resto do arquivo não prova nada", () => {
-    expect(FUNCOES.length).toBeGreaterThan(0);
+describe("0149 in scan — defining with org in the argument checks who called", () => {
+  it("CONTROL: the scan FINDS functions — if it resets, the rest of the file proves nothing", () => {
+    expect(FUNCTIONS.length).toBeGreaterThan(0);
   });
 
-  it("CONTROLE: as duas funções da 0149 estão no alcance da varredura e conferem", () => {
-    const nomes = FUNCOES.filter((f) => f.confere).map((f) => f.assinatura.split("(")[0]);
-    expect(nomes).toContain("emit_event");
-    expect(nomes).toContain("retrieve_top_k_chunks");
+  it("CONTROL: the two functions of the 0149 are within scanning range and check", () => {
+    const names = FUNCTIONS.filter((f) => f.confere).map((f) => f.assinatura.split("(")[0]);
+    expect(names).toContain("emit_event");
+    expect(names).toContain("retrieve_top_k_chunks");
   });
 
-  it("CONTROLE: a conferência POR DELEGAÇÃO é reconhecida", () => {
-    const protegidas = FUNCOES.filter((f) => f.confere).map((f) => f.assinatura.split("(")[0]);
+  it("CONTROL: the conference BY DELEGATION is recognized", () => {
+    const protegidas = FUNCTIONS.filter((f) => f.confere).map((f) => f.assinatura.split("(")[0]);
     expect(protegidas).toContain("fn_log_event");
     expect(protegidas).toContain("fn_role_at_least");
   });
 
-  it("⛔ toda definer alcançável com org no argumento confere o pertencimento", () => {
-    const faltando = FUNCOES.filter((f) => !f.confere && !PERMITIDAS.has(f.assinatura)).map(
+  it("⛔ every reachable define with org in the argument checks membership", () => {
+    const missing = FUNCTIONS.filter((f) => !f.confere && !ALLOWED.has(f.assinatura)).map(
       (f) => f.assinatura,
     );
     expect(
-      faltando,
+      missing,
       `Função SECURITY DEFINER alcançável por 'authenticated' que recebe a organização\n` +
         `por argumento e NÃO confere de qual organização é quem chamou. Rodando como dono,\n` +
         `ela passa por cima da RLS: um usuário logado no tenant A a chama com o id do\n` +
@@ -141,21 +141,21 @@ describe("0149 em varredura — definer com org no argumento confere quem chamou
         `O conserto é o da migration 0149 — conferir com fn_user_org_ids() e recusar com\n` +
         `caller_not_authorized_for_org. Se houver motivo real para não conferir, declare em\n` +
         `SEM_CONFERENCIA_PERMITIDO deste arquivo COM a razão escrita:\n  ` +
-        faltando.join("\n  "),
+        missing.join("\n  "),
     ).toEqual([]);
   });
 
-  it("a allowlist não guarda função que já não existe (ou que já foi corrigida)", () => {
-    const vivas = new Set(FUNCOES.filter((f) => !f.confere).map((f) => f.assinatura));
-    const mortas = SEM_CONFERENCIA_PERMITIDO.filter((e) => !vivas.has(e.fn)).map((e) => e.fn);
+  it("the allowlist does not store functions that no longer exist (or that have already been corrected)", () => {
+    const live = new Set(FUNCTIONS.filter((f) => !f.confere).map((f) => f.assinatura));
+    const mortas = WITHOUTCONFERENCIAPERMITIDO.filter((e) => !live.has(e.fn)).map((e) => e.fn);
     expect(
       mortas,
       `Exceção que virou peso morto — REMOVA-A da lista:\n  ${mortas.join("\n  ")}`,
     ).toEqual([]);
   });
 
-  it("toda entrada da allowlist explica o porquê", () => {
-    const mudas = SEM_CONFERENCIA_PERMITIDO.filter((e) => e.razao.trim().length < 40).map(
+  it("every allowlist entry explains why", () => {
+    const mudas = WITHOUTCONFERENCIAPERMITIDO.filter((e) => e.razao.trim().length < 40).map(
       (e) => e.fn,
     );
     expect(mudas).toEqual([]);

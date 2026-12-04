@@ -20,9 +20,9 @@ vi.mock("@/lib/audit", () => ({
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-const FALHA_DO_GETUSER = Object.assign(new Error("fetch failed"), { name: "AuthRetryableFetchError", status: 0 });
+const FAILURE_DO_GETUSER = Object.assign(new Error("fetch failed"), { name: "AuthRetryableFetchError", status: 0 });
 
-function preparar(getUser: () => Promise<unknown>): void {
+function prepare(getUser: () => Promise<unknown>): void {
   vi.mocked(loadAuthUser).mockResolvedValue({
     id: USER_ID,
     email: "admin@teste.local",
@@ -49,28 +49,28 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("leitura dos fatores de MFA — falha devolvida não vira 'sem fator'", () => {
-  it("getUser DEVOLVE {data:{user:null}, error}: isMfaEnrolled lança em vez de responder false", async () => {
-    preparar(async () => ({ data: { user: null }, error: FALHA_DO_GETUSER }));
-    await expect(isMfaEnrolled()).rejects.toBe(FALHA_DO_GETUSER);
+describe("reading of MFA factors — failure returned does not become 'no factor'", () => {
+  it("getUser RETURN {data:{user:null}, error}: isMfaEnrolled throws instead of responding false", async () => {
+    prepare(async () => ({ data: { user: null }, error: FAILURE_DO_GETUSER }));
+    await expect(isMfaEnrolled()).rejects.toBe(FAILURE_DO_GETUSER);
   });
 
-  it("…e mfaEmDivida não responde 'sem dívida' — as rotas que a chamam direto não liberam", async () => {
-    preparar(async () => ({ data: { user: null }, error: FALHA_DO_GETUSER }));
-    await expect(mfaEmDivida()).rejects.toBe(FALHA_DO_GETUSER);
+  it("…and mfaEmDivida does not respond 'no debt' — the routes that call it directly do not release it", async () => {
+    prepare(async () => ({ data: { user: null }, error: FAILURE_DO_GETUSER }));
+    await expect(mfaEmDivida()).rejects.toBe(FAILURE_DO_GETUSER);
   });
 
-  it("…e requireRole NÃO devolve ok:true para a sessão aal1", async () => {
-    preparar(async () => ({ data: { user: null }, error: FALHA_DO_GETUSER }));
-    const desfecho = await requireRole("admin", { requestId: "req-1" }).then(
+  it("…and requireRole does NOT return ok:true for session aal1", async () => {
+    prepare(async () => ({ data: { user: null }, error: FAILURE_DO_GETUSER }));
+    const outcome = await requireRole("admin", { requestId: "req-1" }).then(
       (r) => (r.ok ? "liberou" : `negou ${r.response.status}`),
       () => "lançou",
     );
-    expect(desfecho).not.toBe("liberou");
+    expect(outcome).not.toBe("liberou");
   });
 
-  it("CONTROLE: leitura bem-sucedida com fator e sessão aal1 segue barrada com 403", async () => {
-    preparar(async () => ({
+  it("CONTROL: reading successful with factor and session aal1 remains blocked with 403", async () => {
+    prepare(async () => ({
       data: { user: { id: USER_ID, factors: [{ id: "f1", factor_type: "totp", status: "verified" }] } },
       error: null,
     }));
@@ -79,8 +79,8 @@ describe("leitura dos fatores de MFA — falha devolvida não vira 'sem fator'",
     if (!r.ok) expect(r.response.status).toBe(403);
   });
 
-  it("CONTROLE: leitura bem-sucedida SEM fator passa (quem não cadastrou precisa alcançar o cadastro)", async () => {
-    preparar(async () => ({ data: { user: { id: USER_ID, factors: [] } }, error: null }));
+  it("CONTROL: successful reading WITHOUT factor passes (those who have not registered must register)", async () => {
+    prepare(async () => ({ data: { user: { id: USER_ID, factors: [] } }, error: null }));
     const r = await requireRole("admin", { requestId: "req-3" });
     expect(r.ok).toBe(true);
   });

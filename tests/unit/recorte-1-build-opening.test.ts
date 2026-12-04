@@ -8,9 +8,9 @@ import * as aberturaRitual from "@/lib/agent-engine/agent/abertura/ritual";
 import * as turno from "@/lib/agent-engine/agent/inbound-turn";
 
 const DIR = join(process.cwd(), "lib", "agent-engine", "agent");
-const ler = (nome: string): string => readFileSync(join(DIR, nome), "utf8");
+const read = (name: string): string => readFileSync(join(DIR, name), "utf8");
 
-const SIMBOLOS_DO_RECORTE = [
+const SYMBOLS_CROP = [
   "buildOpeningMessage",
   "ritualBlocks",
   "CHECKPOINT_INSTRUCTION",
@@ -18,17 +18,17 @@ const SIMBOLOS_DO_RECORTE = [
   "parseCheckpointText",
 ] as const;
 
-describe("o grep dos testes continua achando o recorte 1 em inbound-turn", () => {
-  it("o arquivo do turno cita cada símbolo que ele reexporta", () => {
-    const fonte = ler("inbound-turn.ts");
-    for (const simbolo of SIMBOLOS_DO_RECORTE) {
-      expect(fonte, `inbound-turn.ts não cita ${simbolo} — o grep dos testes quebra`).toContain(
-        simbolo,
+describe("the tests grep continues to find cut 1 in inbound-turn", () => {
+  it("the shift file quotes each symbol it re-exports", () => {
+    const source = read("inbound-turn.ts");
+    for (const symbol of SYMBOLS_CROP) {
+      expect(source, `inbound-turn.ts não cita ${symbol} — o grep dos testes quebra`).toContain(
+        symbol,
       );
     }
   });
 
-  it("o reexport é o MESMO objeto do módulo novo — não existe cópia divergente", () => {
+  it("the reexport is the SAME object as the new module — there is no divergent copy", () => {
     expect(turno.buildOpeningMessage).toBe(aberturaRitual.buildOpeningMessage);
     expect(turno.ritualBlocks).toBe(aberturaRitual.ritualBlocks);
     expect(turno.CHECKPOINT_INSTRUCTION).toBe(aberturaCheckpoint.CHECKPOINT_INSTRUCTION);
@@ -36,67 +36,67 @@ describe("o grep dos testes continua achando o recorte 1 em inbound-turn", () =>
     expect(turno.checkpointContentSchema).toBe(aberturaCheckpoint.checkpointContentSchema);
   });
 
-  it("os tipos do recorte continuam exportados por inbound-turn", () => {
-    const anterior: turno.LeadCheckpointRow | null = null;
-    const conteudo: turno.CheckpointContent | null = null;
-    expect(anterior).toBeNull();
-    expect(conteudo).toBeNull();
+  it("the cut types continue to be exported via inbound-turn", () => {
+    const previous: turno.LeadCheckpointRow | null = null;
+    const content: turno.CheckpointContent | null = null;
+    expect(previous).toBeNull();
+    expect(content).toBeNull();
   });
 
-  it("o módulo novo não importa de volta do inbound-turn — sem ciclo", () => {
-    // Só o IMPORT conta: os cabeçalhos citam `inbound-turn.ts` em prosa, e
-    // prosa não cria ciclo.
-    const voltaParaOTurno = /from ["'][^"']*inbound-turn["']/;
-    expect(ler(join("abertura", "checkpoint.ts"))).not.toMatch(voltaParaOTurno);
-    expect(ler(join("abertura", "ritual.ts"))).not.toMatch(voltaParaOTurno);
+  it("the new module does not import back from inbound-turn — no cycle", () => {
+
+
+    const returnsToShift = /from ["'][^"']*inbound-turn["']/;
+    expect(read(join("abertura", "checkpoint.ts"))).not.toMatch(returnsToShift);
+    expect(read(join("abertura", "ritual.ts"))).not.toMatch(returnsToShift);
   });
 });
 
-describe("a abertura continua montando o que ela montava", () => {
-  const contexto = { contact: { name: "Client", email: null }, messages: [] } as never;
+describe("the opening continues assembling what it was assembling", () => {
+  const context = { contact: { name: "Client", email: null }, messages: [] } as never;
 
-  it("o ritual volta com checkpoint, resumo acumulado e estado do funil", () => {
-    const t = turno.ritualBlocks(null, null, contexto, "sem notas", false).join("\n");
+  it("the ritual returns with checkpoint, accumulated summary and funnel status", () => {
+    const t = turno.ritualBlocks(null, null, context, "sem notas", false).join("\n");
     expect(t).toContain("## Previous checkpoint — written BEFORE the customer's last message");
     expect(t).toContain("## Running summary of the conversation");
     expect(t).toContain("## Pipeline status");
   });
 
-  it("sem texto na mensagem atual, a abertura não promete fonte prioritária", () => {
-    const abertura = turno.buildOpeningMessage(null, null, contexto, "sem notas");
-    expect(abertura).toContain("New support turn:");
-    expect(abertura).toContain("## The customer's current message");
-    expect(abertura).toContain("There's no usable text in the most recent message.");
-    expect(abertura).not.toContain("## The customer's current message — priority source");
+  it("no text in current message, opening promises no priority font", () => {
+    const opening = turno.buildOpeningMessage(null, null, context, "sem notas");
+    expect(opening).toContain("New support turn:");
+    expect(opening).toContain("## The customer's current message");
+    expect(opening).toContain("There's no usable text in the most recent message.");
+    expect(opening).not.toContain("## The customer's current message — priority source");
   });
 
-  it("com texto, a abertura declara a fonte prioritária e traz o texto", () => {
-    const abertura = turno.buildOpeningMessage(
+  it("with text, the opening declares the priority font and brings the text", () => {
+    const opening = turno.buildOpeningMessage(
       null,
       null,
-      contexto,
+      context,
       "sem notas",
       false,
       [],
       "",
       "Quero agendar com a Drª Mara.",
     );
-    expect(abertura).toContain("## The customer's current message — priority source");
-    expect(abertura).toContain("Quero agendar com a Drª Mara.");
+    expect(opening).toContain("## The customer's current message — priority source");
+    expect(opening).toContain("Quero agendar com a Drª Mara.");
   });
 });
 
-describe("fronteira — follow-up e resposta de caso não falam de “inbound atual”", () => {
+describe("frontier — follow-up and case response do not speak of “current inbound”", () => {
   it.each(["followup-turn.ts", "case-reply-turn.ts"])(
-    "%s não chama a abertura de inbound nem o símbolo de mensagem atual",
-    (arquivo) => {
-      const fonte = ler(arquivo);
-      // A abertura é do run INBOUND: quem monta o ritual no follow-up é o
-      // próprio `ritualBlocks`, chamado com o bloco temporal dele.
-      expect(fonte, `${arquivo} chama buildOpeningMessage`).not.toContain("buildOpeningMessage");
-      // Os símbolos da mensagem que acordou o turno: texto pinado pelo job e o
-      // veto de falso-vazio que vive no único caminho que fala no canal.
-      expect(fonte, `${arquivo} cita símbolo de mensagem atual`).not.toMatch(
+    "%s does not call the inbound opening nor the current message symbol",
+    (file) => {
+      const source = read(file);
+
+
+      expect(source, `${file} chama buildOpeningMessage`).not.toContain("buildOpeningMessage");
+
+
+      expect(source, `${file} cita símbolo de mensagem atual`).not.toMatch(
         /currentInboundText|claimsCurrentInboundIsEmpty|mensagemAtual/,
       );
     },

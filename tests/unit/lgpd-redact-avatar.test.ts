@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/** Sequência de operações, na ordem em que o código as aguarda. */
+
 const ops: string[] = [];
 const inserts: {
   tabela: string;
@@ -10,22 +10,22 @@ const inserts: {
 const updates: { tabela: string; patch: Record<string, unknown> }[] = [];
 const removes: { bucket: string; caminhos: string[] }[] = [];
 
-let contatoRow: { avatar_storage_path: string | null } | null = null;
-let filaPendente: Record<string, unknown>[] = [];
-let erroDoRemove: { message: string } | null = null;
-let erroDoInsert: { code?: string; message: string } | null = null;
+let contactRow: { avatar_storage_path: string | null } | null = null;
+let queuePending: Record<string, unknown>[] = [];
+let errorRemove: { message: string } | null = null;
+let errorInsert: { code?: string; message: string } | null = null;
 
 const rpcMock = vi.fn();
 
-function chain(resolver: () => Promise<unknown>): Record<string, unknown> {
-  const alvo = {};
-  const proxy: Record<string, unknown> = new Proxy(alvo, {
-    get(_t, prop) {
+function chain(resolve: () => Promise<unknown>): Record<string, unknown> {
+  const target = {};
+  const proxy: Record<string, unknown> = new Proxy(target, {
+    get(t, prop) {
       if (prop === "then") {
-        return (ok: (v: unknown) => unknown, falha: (e: unknown) => unknown) =>
-          resolver().then(ok, falha);
+        return (ok: (v: unknown) => unknown, failure: (e: unknown) => unknown) =>
+          resolve().then(ok, failure);
       }
-      if (prop === "maybeSingle" || prop === "single") return () => resolver();
+      if (prop === "maybeSingle" || prop === "single") return () => resolve();
       return () => proxy;
     },
   }) as Record<string, unknown>;
@@ -34,44 +34,44 @@ function chain(resolver: () => Promise<unknown>): Record<string, unknown> {
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => ({
+    from: (table: string) => ({
       select: () =>
         chain(async () => {
-          ops.push(`select:${tabela}`);
-          return tabela === "contacts"
-            ? { data: contatoRow, error: null }
-            : { data: filaPendente, error: null };
+          ops.push(`select:${table}`);
+          return table === "contacts"
+            ? { data: contactRow, error: null }
+            : { data: queuePending, error: null };
         }),
       insert: (payload: Record<string, unknown>) =>
         chain(async () => {
-          ops.push(`insert:${tabela}`);
-          inserts.push({ tabela, payload });
-          return { error: erroDoInsert };
+          ops.push(`insert:${table}`);
+          inserts.push({ tabela: table, payload });
+          return { error: errorInsert };
         }),
-      upsert: (payload: Record<string, unknown>, opcoes?: Record<string, unknown>) =>
+      upsert: (payload: Record<string, unknown>, options?: Record<string, unknown>) =>
         chain(async () => {
-          ops.push(`insert:${tabela}`);
-          inserts.push({ tabela, payload, opcoes });
-          return { error: erroDoInsert };
+          ops.push(`insert:${table}`);
+          inserts.push({ tabela: table, payload, opcoes: options });
+          return { error: errorInsert };
         }),
       delete: () =>
         chain(async () => {
-          ops.push(`delete:${tabela}`);
+          ops.push(`delete:${table}`);
           return { error: null };
         }),
       update: (patch: Record<string, unknown>) =>
         chain(async () => {
-          ops.push(`update:${tabela}`);
-          updates.push({ tabela, patch });
+          ops.push(`update:${table}`);
+          updates.push({ tabela: table, patch });
           return { error: null };
         }),
     }),
     storage: {
       from: (bucket: string) => ({
-        remove: async (caminhos: string[]) => {
+        remove: async (paths: string[]) => {
           ops.push(`storage.remove:${bucket}`);
-          removes.push({ bucket, caminhos });
-          return { error: erroDoRemove };
+          removes.push({ bucket, caminhos: paths });
+          return { error: errorRemove };
         },
       }),
     },
@@ -86,105 +86,105 @@ import { cascadeRedactContact } from "@/lib/lgpd/redact-cascade";
 import { drainStorageRedactionQueue } from "@/lib/lgpd/storage-redaction-queue";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const PEDIDO = "33333333-3333-4333-8333-333333333333";
-const CAMINHO = `${ORG}/avatars/${CONTATO}.jpg`;
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const ORDER = "33333333-3333-4333-8333-333333333333";
+const PATH = `${ORG}/avatars/${CONTACT}.jpg`;
 
 beforeEach(() => {
   ops.length = 0;
   inserts.length = 0;
   updates.length = 0;
   removes.length = 0;
-  filaPendente = [];
-  erroDoRemove = null;
-  erroDoInsert = null;
-  contatoRow = { avatar_storage_path: CAMINHO };
+  queuePending = [];
+  errorRemove = null;
+  errorInsert = null;
+  contactRow = { avatar_storage_path: PATH };
   rpcMock.mockReset().mockResolvedValue({
     data: { already_anonymized: false, counts: { contacts: 1 }, media_paths: [] },
     error: null,
   });
 });
 
-describe("cascadeRedactContact — foto de perfil", () => {
-  it("enfileira o arquivo da foto e zera a coluna do contato", async () => {
-    await cascadeRedactContact({ organizationId: ORG, contactId: CONTATO, requestId: PEDIDO });
+describe("cascadeRedactContact — profile picture", () => {
+  it("queue the photo file and reset the contact column", async () => {
+    await cascadeRedactContact({ organizationId: ORG, contactId: CONTACT, requestId: ORDER });
 
     expect(inserts).toHaveLength(1);
     expect(inserts[0]).toMatchObject({
       tabela: "storage_redaction_queue",
       payload: {
         organization_id: ORG,
-        request_id: PEDIDO,
+        request_id: ORDER,
         bucket: "whatsapp-media",
-        object_path: CAMINHO,
+        object_path: PATH,
       },
     });
 
-    const zeragem = updates.find((u) => u.tabela === "contacts");
-    expect(zeragem?.patch).toMatchObject({ avatar_storage_path: null });
+    const zeroing = updates.find((u) => u.tabela === "contacts");
+    expect(zeroing?.patch).toMatchObject({ avatar_storage_path: null });
   });
 
-  it("caminho fora da forma exata solta o ponteiro e não entra na fila", async () => {
-    contatoRow = { avatar_storage_path: `${ORG}/avatars/outro-contato.jpg` };
+  it("path outside the exact shape releases the pointer and does not enter the queue", async () => {
+    contactRow = { avatar_storage_path: `${ORG}/avatars/outro-contato.jpg` };
 
-    await cascadeRedactContact({ organizationId: ORG, contactId: CONTATO, requestId: PEDIDO });
+    await cascadeRedactContact({ organizationId: ORG, contactId: CONTACT, requestId: ORDER });
 
     expect(inserts).toEqual([]);
     expect(updates.find((u) => u.tabela === "contacts")?.patch).toMatchObject({ avatar_storage_path: null });
   });
 
-  it("enfileira ANTES de chamar a RPC — depois dela o caminho poderia já não existir", async () => {
-    await cascadeRedactContact({ organizationId: ORG, contactId: CONTATO, requestId: PEDIDO });
+  it("enqueue BEFORE calling the RPC — after that the path might no longer exist", async () => {
+    await cascadeRedactContact({ organizationId: ORG, contactId: CONTACT, requestId: ORDER });
 
-    const posInsert = ops.indexOf("insert:storage_redaction_queue");
-    const posRpc = ops.indexOf("rpc");
-    expect(posInsert).toBeGreaterThanOrEqual(0);
-    expect(posRpc).toBeGreaterThanOrEqual(0);
-    expect(posInsert).toBeLessThan(posRpc);
+    const postInsert = ops.indexOf("insert:storage_redaction_queue");
+    const postRpc = ops.indexOf("rpc");
+    expect(postInsert).toBeGreaterThanOrEqual(0);
+    expect(postRpc).toBeGreaterThanOrEqual(0);
+    expect(postInsert).toBeLessThan(postRpc);
   });
 
-  it("contato sem foto não enfileira nada e a cascata segue normalmente", async () => {
-    contatoRow = { avatar_storage_path: null };
+  it("contact without photo does not queue anything and the cascade continues normally", async () => {
+    contactRow = { avatar_storage_path: null };
 
-    const resultado = await cascadeRedactContact({
+    const result = await cascadeRedactContact({
       organizationId: ORG,
-      contactId: CONTATO,
-      requestId: PEDIDO,
+      contactId: CONTACT,
+      requestId: ORDER,
     });
 
     expect(inserts).toHaveLength(0);
     expect(updates.filter((u) => u.tabela === "contacts")).toHaveLength(0);
     expect(ops).toContain("rpc");
-    expect(resultado.alreadyAnonymized).toBe(false);
+    expect(result.alreadyAnonymized).toBe(false);
   });
 
-  it("o enfileiramento é escopado pela organização em toda leitura e escrita", async () => {
-    // Service role bypassa RLS: sem o filtro manual por organização, a cascata de
-    // um tenant alcançaria a foto de outro.
-    await cascadeRedactContact({ organizationId: ORG, contactId: CONTATO, requestId: PEDIDO });
+  it("queuing is scoped by the organization in all reading and writing", async () => {
+
+
+    await cascadeRedactContact({ organizationId: ORG, contactId: CONTACT, requestId: ORDER });
     expect(inserts[0]?.payload).toMatchObject({ organization_id: ORG });
   });
 
-  it("anexo de nota com caminho fora da organização não entra na fila", async () => {
-    const PROPRIO = `${ORG}/conversa/nota.jpg`;
-    filaPendente = [
+  it("note attachment with path outside the organization does not enter the queue", async () => {
+    const OWN = `${ORG}/conversa/nota.jpg`;
+    queuePending = [
       { id: "c1", media_storage_path: `outra-org/conversa/nota.jpg` },
-      { id: "c2", media_storage_path: PROPRIO },
-    ] as unknown as typeof filaPendente;
+      { id: "c2", media_storage_path: OWN },
+    ] as unknown as typeof queuePending;
 
-    await cascadeRedactContact({ organizationId: ORG, contactId: CONTATO, requestId: PEDIDO });
+    await cascadeRedactContact({ organizationId: ORG, contactId: CONTACT, requestId: ORDER });
 
-    const naFila = inserts
+    const inQueue = inserts
       .filter((i) => i.tabela === "storage_redaction_queue" && i.payload.bucket === "internal-media")
       .map((i) => i.payload.object_path);
-    expect(naFila).toEqual([PROPRIO]);
+    expect(inQueue).toEqual([OWN]);
   });
 
-  it("enfileiramento que falha NÃO pode zerar o ponteiro — seria perder o rastro do arquivo", async () => {
-    erroDoInsert = { code: "23505", message: "duplicate key value violates unique constraint" };
+  it("queuing that fails cannot reset the pointer — that would be losing track of the file", async () => {
+    errorInsert = { code: "23505", message: "duplicate key value violates unique constraint" };
 
     await expect(
-      cascadeRedactContact({ organizationId: ORG, contactId: CONTATO, requestId: PEDIDO }),
+      cascadeRedactContact({ organizationId: ORG, contactId: CONTACT, requestId: ORDER }),
     ).rejects.toThrow();
 
     expect(updates.find((u) => u.tabela === "contacts")).toBeUndefined();
@@ -192,16 +192,16 @@ describe("cascadeRedactContact — foto de perfil", () => {
   });
 });
 
-describe("drainStorageRedactionQueue — o arquivo sai do bucket", () => {
-  it("remove o objeto do bucket e marca a linha como deleted", async () => {
-    // "Enfileirou" não é "removeu". Este é o teste que cobra a diferença.
-    filaPendente = [
-      { id: "fila-1", organization_id: ORG, bucket: "whatsapp-media", object_path: CAMINHO, attempts: 0 },
+describe("drainStorageRedactionQueue — the file leaves the bucket", () => {
+  it("removes the object from the bucket and marks the line as deleted", async () => {
+
+    queuePending = [
+      { id: "fila-1", organization_id: ORG, bucket: "whatsapp-media", object_path: PATH, attempts: 0 },
     ];
 
     const stats = await drainStorageRedactionQueue({ limit: 10 });
 
-    expect(removes).toEqual([{ bucket: "whatsapp-media", caminhos: [CAMINHO] }]);
+    expect(removes).toEqual([{ bucket: "whatsapp-media", caminhos: [PATH] }]);
     expect(stats).toMatchObject({ attempted: 1, deleted: 1, failed: 0 });
     expect(updates.find((u) => u.tabela === "storage_redaction_queue")?.patch).toMatchObject({
       status: "deleted",
@@ -216,9 +216,9 @@ describe("drainStorageRedactionQueue — o arquivo sai do bucket", () => {
     ["ponto", `${ORG}/./x.jpg`],
     ["segmento vazio", `${ORG}//x.jpg`],
     ["contrabarra", `${ORG}/pasta\\x.jpg`],
-  ])("caminho fora da organização não é removido: %s", async (_nome, caminho) => {
-    filaPendente = [
-      { id: "fila-fora", organization_id: ORG, bucket: "whatsapp-media", object_path: caminho, attempts: 0 },
+  ])("path outside the organization is not removed: %s", async (name, path) => {
+    queuePending = [
+      { id: "fila-fora", organization_id: ORG, bucket: "whatsapp-media", object_path: path, attempts: 0 },
     ];
 
     const stats = await drainStorageRedactionQueue({ limit: 10 });
@@ -231,11 +231,11 @@ describe("drainStorageRedactionQueue — o arquivo sai do bucket", () => {
     });
   });
 
-  it("objeto já ausente vira skipped, não fica em retry eterno", async () => {
-    filaPendente = [
-      { id: "fila-2", organization_id: ORG, bucket: "whatsapp-media", object_path: CAMINHO, attempts: 0 },
+  it("object already absent becomes skipped, does not remain in eternal retry", async () => {
+    queuePending = [
+      { id: "fila-2", organization_id: ORG, bucket: "whatsapp-media", object_path: PATH, attempts: 0 },
     ];
-    erroDoRemove = { message: "Object not found" };
+    errorRemove = { message: "Object not found" };
 
     const stats = await drainStorageRedactionQueue({ limit: 10 });
 

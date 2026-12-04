@@ -6,81 +6,81 @@ const URL_A = "https://cdn.revenda.com.br/carro-1/frente.jpg";
 const URL_B = "https://cdn.revenda.com.br/carro-1/painel.jpg";
 const URL_C = "https://cdn.revenda.com.br/carro-1/interior.jpg";
 
-function ler(csv: string) {
-  const resultado = lerPlanilha(csv);
-  if ("erro" in resultado) throw new Error(`não deveria ser erro de planilha: ${resultado.erro}`);
-  return resultado;
+function read(csv: string) {
+  const result = lerPlanilha(csv);
+  if ("erro" in result) throw new Error(`não deveria ser erro de planilha: ${result.erro}`);
+  return result;
 }
 
-describe("lerPlanilha — coluna de foto por URL", () => {
-  it("reconhece a coluna `foto` e entrega a lista na ordem da planilha", () => {
-    const { produtos, erros, colunasIgnoradas } = ler(
+describe("lerPlanilha — photo URL column", () => {
+  it("recognizes `foto` and returns links in spreadsheet order", () => {
+    const { produtos: products, erros: errors, colunasIgnoradas: columnsIgnored } = read(
       `codigo,nome,preco,foto\nIP15,iPhone 15,5499,${URL_A}|${URL_B}|${URL_C}\n`,
     );
 
-    expect(colunasIgnoradas).toEqual([]);
-    expect(erros).toEqual([]);
-    expect(produtos[0]!.fotos).toEqual([URL_A, URL_B, URL_C]);
+    expect(columnsIgnored).toEqual([]);
+    expect(errors).toEqual([]);
+    expect(products[0]!.fotos).toEqual([URL_A, URL_B, URL_C]);
   });
 
-  it("linha sem a coluna de foto continua entrando exatamente como hoje", () => {
-    const { produtos } = ler("codigo,nome,preco\nIP15,iPhone 15,5499\n");
+  it("rows without a photo column still import exactly as before", () => {
+    const { produtos: products } = read("codigo,nome,preco\nIP15,iPhone 15,5499\n");
 
-    // A chave nem aparece: é o que mantém o upsert de quem não declara foto no
-    // shape de antes — sem `fotos`, sem tocar no que a tela gravou.
-    expect(produtos[0]).not.toHaveProperty("fotos");
+
+
+    expect(products[0]).not.toHaveProperty("fotos");
   });
 
-  it("célula vazia também não declara foto — reimportar lista de preço não apaga a foto da tela", () => {
-    const { produtos, erros } = ler("codigo,nome,preco,foto\nIP15,iPhone 15,5499,\n");
+  it("empty cells also declare no photo: price-list reimports preserve screen photos", () => {
+    const { produtos: products, erros: errors } = read("codigo,nome,preco,foto\nIP15,iPhone 15,5499,\n");
 
-    expect(erros).toEqual([]);
-    expect(produtos[0]).not.toHaveProperty("fotos");
+    expect(errors).toEqual([]);
+    expect(products[0]).not.toHaveProperty("fotos");
   });
 
-  it("cabeçalho em espanhol também casa a coluna", () => {
-    const { produtos } = ler("codigo,nombre,precio,fotos\nIP15,iPhone 15,5499," + URL_A + "\n");
+  it("Spanish headers also match the column", () => {
+    const { produtos: products } = read("codigo,nombre,precio,fotos\nIP15,iPhone 15,5499," + URL_A + "\n");
 
-    expect(produtos[0]!.fotos).toEqual([URL_A]);
+    expect(products[0]!.fotos).toEqual([URL_A]);
   });
 
-  it("mais de 5 fotos recusa a linha em vez de descartar link em silêncio", () => {
+  it("more than 5 photos reject the row instead of silently dropping links", () => {
     const urls = Array.from({ length: 6 }, (_, i) => `https://cdn.revenda.com.br/c/f${i + 1}.jpg`);
-    const { produtos, erros } = ler(`codigo,nome,preco,foto\nIP15,iPhone 15,5499,${urls.join("|")}\n`);
+    const { produtos: products, erros: errors } = read(`codigo,nome,preco,foto\nIP15,iPhone 15,5499,${urls.join("|")}\n`);
 
-    expect(produtos).toEqual([]);
-    expect(erros).toHaveLength(1);
-    expect(erros[0]!.linha).toBe(2);
-    expect(erros[0]!.motivo).toBe(
+    expect(products).toEqual([]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.linha).toBe(2);
+    expect(errors[0]!.motivo).toBe(
       "the row has 6 photos — the product accepts up to 5. Keep the first 5 in the column.",
     );
   });
 
-  it("endereço que não é link http(s) recusa a linha, com o valor cru na mensagem", () => {
-    const { produtos, erros } = ler(
+  it("non-http(s) addresses reject the row with the raw value in the message", () => {
+    const { produtos: products, erros: errors } = read(
       "codigo,nome,preco,foto\nIP15,iPhone 15,5499,www.cdn.revenda.com.br/frente.jpg\n",
     );
 
-    expect(produtos).toEqual([]);
-    expect(erros[0]!.motivo).toBe(
+    expect(products).toEqual([]);
+    expect(errors[0]!.motivo).toBe(
       'photo not recognized ("www.cdn.revenda.com.br/frente.jpg") — use the full address, starting with http:// or https://',
     );
   });
 
-  it("esquema que não é http(s) recusa a linha", () => {
-    const { produtos, erros } = ler("codigo,nome,preco,foto\nIP15,iPhone 15,5499,ftp://cdn/f.jpg\n");
+  it("non-http(s) schemes reject the row", () => {
+    const { produtos: products, erros: errors } = read("codigo,nome,preco,foto\nIP15,iPhone 15,5499,ftp://cdn/f.jpg\n");
 
-    expect(produtos).toEqual([]);
-    expect(erros).toHaveLength(1);
+    expect(products).toEqual([]);
+    expect(errors).toHaveLength(1);
   });
 
-  it("a linha ruim não derruba as outras: o resto da planilha entra", () => {
-    const { produtos, erros } = ler(
+  it("invalid rows do not block the others: remaining spreadsheet rows import", () => {
+    const { produtos: products, erros: errors } = read(
       `codigo,nome,preco,foto\nP1,Um,10,${URL_A}\nP2,Dois,20,nao-e-url\nP3,Tres,30,\n`,
     );
 
-    expect(produtos.map((p) => p.codigo)).toEqual(["P1", "P3"]);
-    expect(erros).toHaveLength(1);
-    expect(erros[0]!.linha).toBe(3);
+    expect(products.map((p) => p.codigo)).toEqual(["P1", "P3"]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.linha).toBe(3);
   });
 });

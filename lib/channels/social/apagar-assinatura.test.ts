@@ -12,17 +12,16 @@ vi.mock("../zernio/credentials", () => ({ zernioBaseUrl: () => "https://zernio.t
 import { apagarAssinaturaSocial } from "./store";
 
 const ORG = "org-1";
-const CANAL = "ch-1";
+const CHANNEL = "ch-1";
 const TOKEN = "tok-123";
 
 interface DbOpts {
-  /** `false` = perfil já desvinculado (sem linha na integração). */
   integracao?: boolean;
   metadata?: Record<string, unknown>;
 }
 
 function fakeDb(opts: DbOpts = {}) {
-  const { integracao = true, metadata = {} } = opts;
+  const { integracao: integration = true, metadata = {} } = opts;
   const db = {
     from(table: string) {
       let cols = "";
@@ -32,7 +31,7 @@ function fakeDb(opts: DbOpts = {}) {
         is: () => q,
         maybeSingle: async () => {
           if (table === "channel_integrations")
-            return integracao
+            return integration
               ? { data: { profile_id: "p", credential_encrypted: "x" }, error: null }
               : { data: null, error: null };
           if (cols.includes("metadata")) return { data: { metadata }, error: null };
@@ -66,45 +65,45 @@ beforeEach(() => {
   vi.stubGlobal("fetch", h.fetch);
 });
 
-it("apaga pelo id gravado sem listar nada", async () => {
+it("Deletes through the stored ID without listing", async () => {
   provider({});
-  const resultado = await apagarAssinaturaSocial(
+  const result = await apagarAssinaturaSocial(
     fakeDb({ metadata: { social_webhook_id: "wh-1" } }),
     ORG,
-    CANAL,
+    CHANNEL,
   );
-  expect(resultado).toBe("apagada");
+  expect(result).toBe("apagada");
   expect(deletes()).toEqual(["webhooks/settings?webhookId=wh-1"]);
 });
 
-it("sem id gravado, reconcilia pela URL do token ainda válido", async () => {
+it("Without a stored ID, reconciles through the still-valid token URL", async () => {
   provider({}, [{ _id: "wh-9", url: `https://app.exemplo/api/v1/webhooks/channel/${TOKEN}` }]);
-  const resultado = await apagarAssinaturaSocial(fakeDb({ metadata: {} }), ORG, CANAL);
-  expect(resultado).toBe("apagada");
+  const resultLocal = await apagarAssinaturaSocial(fakeDb({ metadata: {} }), ORG, CHANNEL);
+  expect(resultLocal).toBe("apagada");
   expect(deletes()).toEqual(["webhooks/settings?webhookId=wh-9"]);
 });
 
-it("sem id e sem assinatura na lista, converge sem chamar o DELETE", async () => {
+it("Without an ID or listed subscription, converges without DELETE", async () => {
   provider({}, [{ _id: "wh-9", url: "https://app.exemplo/api/v1/webhooks/channel/outro-token" }]);
-  const resultado = await apagarAssinaturaSocial(fakeDb({ metadata: {} }), ORG, CANAL);
-  expect(resultado).toBe("apagada");
+  const resultLocal2 = await apagarAssinaturaSocial(fakeDb({ metadata: {} }), ORG, CHANNEL);
+  expect(resultLocal2).toBe("apagada");
   expect(deletes()).toEqual([]);
 });
 
-it("provedor fora do ar lança, para o chamador decidir", async () => {
+it("An unavailable provider throws so the caller decides", async () => {
   provider({ "DELETE webhooks/settings?webhookId=wh-1": 500 });
   await expect(
-    apagarAssinaturaSocial(fakeDb({ metadata: { social_webhook_id: "wh-1" } }), ORG, CANAL),
+    apagarAssinaturaSocial(fakeDb({ metadata: { social_webhook_id: "wh-1" } }), ORG, CHANNEL),
   ).rejects.toThrow("The provider didn't complete the operation (HTTP 500).");
 });
 
-it("sem integração (perfil desvinculado), devolve sem_integracao sem falar com o provedor", async () => {
+it("Without integration after unlinking, returns sem_integracao without provider calls", async () => {
   provider({});
-  const resultado = await apagarAssinaturaSocial(
+  const resultLocal3 = await apagarAssinaturaSocial(
     fakeDb({ integracao: false, metadata: { social_webhook_id: "wh-1" } }),
     ORG,
-    CANAL,
+    CHANNEL,
   );
-  expect(resultado).toBe("sem_integracao");
+  expect(resultLocal3).toBe("sem_integracao");
   expect(h.fetch).not.toHaveBeenCalled();
 });

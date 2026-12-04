@@ -32,15 +32,15 @@ beforeEach(() => {
   });
 });
 
-describe("RoteirosDoContato", () => {
-  it("módulo desligado: nada na tela e nenhum pedido", () => {
+describe("Contact scripts", () => {
+  it("Module disabled: nothing on screen and no request", () => {
     deps.auth.mockReturnValue({ activeOrg: { modulos_ligados: [] } });
     const { container } = render(<RoteirosDoContato contactId="c1" />);
     expect(container.innerHTML).toBe("");
     expect(deps.hook).toHaveBeenCalledWith("c1", false);
   });
 
-  it("ligado: o nome do roteiro, o status legível e cada pergunta com a resposta", () => {
+  it("Enabled: script name, readable status and every question with its answer", () => {
     deps.auth.mockReturnValue({ activeOrg: { modulos_ligados: ["fluxos_atendimento"] } });
     render(<RoteirosDoContato contactId="c1" />);
     expect(screen.getByText("Sign-up")).toBeTruthy();
@@ -50,8 +50,8 @@ describe("RoteirosDoContato", () => {
   });
 });
 
-describe("RoteirosDoContato — escolha do negócio (#3363)", () => {
-  const roteiroCom = (negocio: unknown) => ({
+describe("RoteirosDoContato — deal selection (#3363)", () => {
+  const scriptWith = (deal: unknown) => ({
     isLoading: false,
     data: [
       {
@@ -61,7 +61,7 @@ describe("RoteirosDoContato — escolha do negócio (#3363)", () => {
         iniciado_em: "2026-09-24T10:00:00Z",
         concluido_em: null,
         campos: [{ key: "destino_viagem", label: "Destino", valor: null, onde: "negocio" }],
-        negocio,
+        negocio: deal,
       },
     ],
   });
@@ -70,9 +70,9 @@ describe("RoteirosDoContato — escolha do negócio (#3363)", () => {
     deps.auth.mockReturnValue({ activeOrg: { modulos_ligados: ["fluxos_atendimento"] } });
   });
 
-  it("dois negócios abertos: PEDE a escolha, sem default", () => {
+  it("Two open deals: REQUIRES a choice without a default", () => {
     deps.hook.mockReturnValue(
-      roteiroCom({
+      scriptWith({
         vinculo: null,
         candidatos: [
           { id: "l1", titulo: "Viagem Chile" },
@@ -83,19 +83,18 @@ describe("RoteirosDoContato — escolha do negócio (#3363)", () => {
     );
     render(<RoteirosDoContato contactId="c1" />);
 
-    const seletor = screen.getByTestId("roteiro-escolha-do-negocio") as HTMLSelectElement;
-    expect(seletor).toBeTruthy();
-    // Sem default: o valor inicial é vazio, e o botão só habilita com escolha.
-    expect(seletor.value).toBe("");
+    const selector = screen.getByTestId("roteiro-escolha-do-negocio") as HTMLSelectElement;
+    expect(selector).toBeTruthy();
+    expect(selector.value).toBe("");
     expect((screen.getByTestId("roteiro-confirmar-negocio") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("Viagem Bahia")).toBeTruthy();
   });
 
-  it("escolher manda o lead_id do card escolhido", async () => {
+  it("Choosing sends the selected card's lead_id", async () => {
     const mutate = vi.fn();
     deps.escolher.mockReturnValue({ mutate, isPending: false });
     deps.hook.mockReturnValue(
-      roteiroCom({
+      scriptWith({
         vinculo: null,
         candidatos: [
           { id: "l1", titulo: "Viagem Chile" },
@@ -112,9 +111,9 @@ describe("RoteirosDoContato — escolha do negócio (#3363)", () => {
     expect(mutate).toHaveBeenCalledWith({ enrollmentId: "e1", leadId: "l2" });
   });
 
-  it("um negócio só: não pergunta e diz qual é o destino", () => {
+  it("A single deal requires no question and identifies the destination", () => {
     deps.hook.mockReturnValue(
-      roteiroCom({
+      scriptWith({
         vinculo: { id: "l1", titulo: "Viagem Chile" },
         candidatos: [{ id: "l1", titulo: "Viagem Chile" }],
         escolha_pendente: false,

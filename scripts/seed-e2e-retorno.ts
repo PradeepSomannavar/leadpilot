@@ -1,4 +1,4 @@
-/** Seed E2E do RETORNO AGENDADO (IA 360 · wave 2). */
+
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -8,14 +8,14 @@ import type { McpContext } from "../lib/mcp/types";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-retorno", credenciais);
+const credentials = credenciaisSupabaseDeTeste();
+anunciarDestino("seed-e2e-retorno", credentials);
 const env = {
-  NEXT_PUBLIC_SUPABASE_URL: credenciais.url,
-  SUPABASE_SERVICE_ROLE_KEY: credenciais.serviceRole,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: credenciais.anonKey,
-  NEXT_PUBLIC_APP_URL: credenciais.appUrl,
-  SUPABASE_DB_URL: credenciais.dbUrl,
+  NEXT_PUBLIC_SUPABASE_URL: credentials.url,
+  SUPABASE_SERVICE_ROLE_KEY: credentials.serviceRole,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: credentials.anonKey,
+  NEXT_PUBLIC_APP_URL: credentials.appUrl,
+  SUPABASE_DB_URL: credentials.dbUrl,
 } as Record<string, string>;
 for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
 
@@ -33,7 +33,7 @@ const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 const LEAD_TITLE = "Demanda E2E do retorno";
 const CONTACT_NAME = "Cliente Retorno E2E";
 const AGENT_NAME = "Agente Retorno E2E";
-const MOTIVO = "reconfirmar a proposta que o cliente pediu para pensar";
+const REASON = "reconfirmar a proposta que o cliente pediu para pensar";
 
 interface Creds {
   org_id: string;
@@ -106,9 +106,9 @@ async function ensureLead(
     .maybeSingle();
   if (!stage) throw new Error("funil sem etapa aberta");
 
-  // Frio: cinco dias sem movimento. É o que põe o negócio no Radar.
-  const cincoDiasAtras = new Date(Date.now() - 5 * 86_400_000).toISOString();
-  const campos = {
+
+  const fiveDaysAgo = new Date(Date.now() - 5 * 86_400_000).toISOString();
+  const fields = {
     organization_id: orgId,
     pipeline_id: pipelineId,
     stage_id: (stage as { id: string }).id,
@@ -118,7 +118,7 @@ async function ensureLead(
     owner_kind: "ai",
     owner_agent_id: agentId,
     owner_user_id: null,
-    last_activity_at: cincoDiasAtras,
+    last_activity_at: fiveDaysAgo,
   };
 
   const { data: existing } = await admin
@@ -129,12 +129,12 @@ async function ensureLead(
     .maybeSingle();
   if (existing) {
     const id = (existing as { id: string }).id;
-    await admin.from("crm_leads").update(campos as never).eq("id", id);
+    await admin.from("crm_leads").update(fields as never).eq("id", id);
     return { leadId: id, pipelineId };
   }
   const { data, error } = await admin
     .from("crm_leads")
-    .insert(campos as never)
+    .insert(fields as never)
     .select("id")
     .single();
   if (error || !data) throw new Error(`insert crm_lead: ${error?.message}`);
@@ -164,31 +164,31 @@ async function main(): Promise<void> {
     organizationId: orgId,
     role: "agent",
     actor: { type: "ai_agent", id: agentId, agent_id: agentId, role: "agent" },
-    // UUID de verdade: `api_audit_log.actor_api_token_id` é uuid, e um rótulo
-    // legível ali faria o audit da capacidade falhar em silêncio no seed …
+
+
     apiTokenId: "00000000-0000-4000-8000-e2e000000000",
     requestId: `seed-retorno-${Date.now()}`,
     supabase: admin,
   };
 
-  const daquiADoisDias = new Date(Date.now() + 2 * 86_400_000).toISOString();
-  const resultado = (await crmScheduleFollowup.handler(
+  const twoDaysFromNow = new Date(Date.now() + 2 * 86_400_000).toISOString();
+  const result = (await crmScheduleFollowup.handler(
     {
       lead_id: leadId,
       contact_id: undefined,
-      promised_at: daquiADoisDias,
-      reason: MOTIVO,
+      promised_at: twoDaysFromNow,
+      reason: REASON,
       promise: "volto a falar com você depois de amanhã",
       context: undefined,
     },
     ctx,
   )) as { agendado: boolean; retorno_id?: string; quando?: string; mensagem?: string };
 
-  if (!resultado.agendado) {
-    throw new Error(`a capacidade recusou o agendamento: ${JSON.stringify(resultado)}`);
+  if (!result.agendado) {
+    throw new Error(`a capacidade recusou o agendamento: ${JSON.stringify(result)}`);
   }
 
-  const bloco = {
+  const block = {
     lead_id: leadId,
     lead_title: LEAD_TITLE,
     pipeline_id: pipelineId,
@@ -196,12 +196,12 @@ async function main(): Promise<void> {
     contact_name: CONTACT_NAME,
     agent_id: agentId,
     agent_name: AGENT_NAME,
-    retorno_id: resultado.retorno_id,
-    quando: resultado.quando,
-    motivo: MOTIVO,
+    retorno_id: result.retorno_id,
+    quando: result.quando,
+    motivo: REASON,
   };
-  fs.writeFileSync(CREDS_PATH, JSON.stringify({ ...creds, retorno: bloco }, null, 2));
-  console.info(`[seed-e2e-retorno] ${JSON.stringify(bloco)}`);
+  fs.writeFileSync(CREDS_PATH, JSON.stringify({ ...creds, retorno: block }, null, 2));
+  console.info(`[seed-e2e-retorno] ${JSON.stringify(block)}`);
 }
 
 main().catch((err) => {

@@ -28,7 +28,6 @@ export interface PlanoParaTroca {
   id: string;
   nome: string;
   preco_cents: number;
-  /** A moeda do plano (migration 9332): o preço se escreve nela. */
   moeda: string;
   intervalo: string;
   max_assentos: number | null;
@@ -49,29 +48,20 @@ export interface DadosDoPainel {
     teto_ia_usd_cents: number | null;
   } | null;
   uso: UsoDaOrganizacao;
-  /** Na moeda de `fn_gasto_de_ia_do_mes` (centavos de dólar), a régua única de gasto. */
   gastoIaUsdCents: number;
-  /** Planos ativos e oferecidos às empresas, do MESMO intervalo, fora o atual (a troca não muda o intervalo). */
   planosParaTroca: PlanoParaTroca[];
-  /** IANA da empresa (`organizations.timezone`): as datas do painel e do recado saem nele. */
   fuso: string | null;
-  /** O que o "Assinar" precisa saber: QUEM cobra — o provedor da assinatura; */
   checkout: { provedor: ProvedorDeCobranca | null; documentoDoCadastro: string | null };
 }
 
-interface PlanoLido extends PlanoParaTroca {
+interface PlanRead extends PlanoParaTroca {
   max_assentos: number | null;
   max_canais: number | null;
   teto_ia_usd_cents: number | null;
   arquivado_em: string | null;
-  /** false = plano negociado: só o dono atribui (Task 4A), a empresa não o vê na troca. */
   oferecido_ao_cliente: boolean;
 }
 
-/**
- * O que o painel da empresa mostra (spec da cobrança §9). `orgId` vem da
- * sessão, nunca do corpo. LANÇA em qualquer leitura que falha:
- */
 export async function lerPainelDaAssinatura(db: SupabaseClient, orgId: string): Promise<DadosDoPainel> {
   const { data: a, error } = await db
     .from("cobranca_assinaturas")
@@ -82,7 +72,7 @@ export async function lerPainelDaAssinatura(db: SupabaseClient, orgId: string): 
     .maybeSingle();
   if (error) throw new Error(`subscription dashboard: read failed (${error.code})`);
 
-  const [planos, uso, gasto, org, daInstalacao] = await Promise.all([
+  const [plans, usage, spend, org, ofInstallation] = await Promise.all([
     db
       .from("cobranca_planos")
       .select("id, nome, preco_cents, moeda, intervalo, max_assentos, max_canais, teto_ia_usd_cents, arquivado_em, oferecido_ao_cliente"),
@@ -91,11 +81,11 @@ export async function lerPainelDaAssinatura(db: SupabaseClient, orgId: string): 
     db.from("organizations").select("timezone, cnpj").eq("id", orgId).maybeSingle(),
     provedorDaInstalacao(),
   ]);
-  if (planos.error || !uso || gasto.error || org.error) throw new Error("subscription dashboard: read failed");
+  if (plans.error || !usage || spend.error || org.error) throw new Error("subscription dashboard: read failed");
 
-  const todos = (planos.data ?? []) as PlanoLido[];
-  const plano = a ? (todos.find((p) => p.id === a.plano_id) ?? null) : null;
-  const agendado = a?.plano_agendado_id ? (todos.find((p) => p.id === a.plano_agendado_id) ?? null) : null;
+  const allLocal = (plans.data ?? []) as PlanRead[];
+  const plan = a ? (allLocal.find((p) => p.id === a.plano_id) ?? null) : null;
+  const scheduled = a?.plano_agendado_id ? (allLocal.find((p) => p.id === a.plano_agendado_id) ?? null) : null;
   return {
     assinatura: a
       ? {
@@ -109,32 +99,29 @@ export async function lerPainelDaAssinatura(db: SupabaseClient, orgId: string): 
           provedor: a.provedor,
           link_de_pagamento: a.link_de_pagamento,
           assinaturas_vivas: a.assinaturas_vivas,
-          plano_agendado: agendado ? { id: agendado.id, nome: agendado.nome } : null,
+          plano_agendado: scheduled ? { id: scheduled.id, nome: scheduled.nome } : null,
           periodo_pago_desde: a.periodo_pago_desde,
           troca_pagamento_url: a.troca_pagamento_url,
           troca_status: a.troca_status,
           pagamento_inicial_pendente: a.pagamento_inicial_pendente,
         }
       : null,
-    plano: plano
+    plano: plan
       ? {
-          id: plano.id, nome: plano.nome, preco_cents: plano.preco_cents, moeda: plano.moeda, intervalo: plano.intervalo,
-          // o teto de cada recurso DERIVA da declaração do plano (planos.ts):
-          ...limitesDaTela(declararPlano(plano)),
+          id: plan.id, nome: plan.nome, preco_cents: plan.preco_cents, moeda: plan.moeda, intervalo: plan.intervalo,
+          ...limitesDaTela(declararPlano(plan)),
         }
       : null,
-    uso,
-    gastoIaUsdCents: Number(gasto.data ?? 0),
+    uso: usage,
+    gastoIaUsdCents: Number(spend.data ?? 0),
     fuso: (org.data as { timezone: string | null } | null)?.timezone ?? null,
     checkout: {
-      provedor: (a?.provedor as ProvedorDeCobranca | null | undefined) ?? daInstalacao,
+      provedor: (a?.provedor as ProvedorDeCobranca | null | undefined) ?? ofInstallation,
       documentoDoCadastro: sugestaoDoCadastro((org.data as { cnpj: string | null } | null)?.cnpj ?? null),
     },
-    planosParaTroca: plano
-      ? todos
-          // Mesma moeda (migration 9332): a troca entre moedas é recusada em `troca.ts`,
-          // então a tela nem a oferece.
-          .filter((p) => p.arquivado_em === null && p.oferecido_ao_cliente && p.intervalo === plano.intervalo && p.moeda === plano.moeda && p.id !== plano.id)
+    planosParaTroca: plan
+      ? allLocal
+          .filter((p) => p.arquivado_em === null && p.oferecido_ao_cliente && p.intervalo === plan.intervalo && p.moeda === plan.moeda && p.id !== plan.id)
           .map((p) => ({ id: p.id, nome: p.nome, preco_cents: p.preco_cents, moeda: p.moeda, intervalo: p.intervalo,
             ...limitesDaTela(declararPlano(p)) }))
       : [],

@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-// jsdom não implementa captura de ponteiro (mesmo remédio dos irmãos).
+
 beforeAll(() => {
   const proto = window.HTMLElement.prototype as unknown as Record<string, unknown>;
   proto.hasPointerCapture ??= () => false;
@@ -36,7 +36,7 @@ vi.mock("@/hooks/webhooks/useWebhookSources", () => ({
 import { RuleEditor } from "@/app/app/webhooks/_components/RuleEditor";
 import type { AutomationRuleRow } from "@/hooks/webhooks/useAutomationRules";
 
-const regra: AutomationRuleRow = {
+const rule: AutomationRuleRow = {
   id: "regra-1",
   organization_id: "org-1",
   name: "Data prevista mudou",
@@ -58,20 +58,20 @@ beforeEach(() => {
   h.atualizar.mockReset();
 });
 
-describe("condição 'foi alterado' no editor (#1749)", () => {
-  it("⭐ o campo é escolhido numa lista com nome legível, e a escolha grava o nome da coluna", async () => {
-    const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+describe("condition 'was changed' in editor (#1749)", () => {
+  it("⭐ the field is chosen from a list with a readable name, and the choice saves the name of the column", async () => {
+    const customer = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-      <QueryClientProvider client={cliente}>
-        <RuleEditor open onOpenChange={vi.fn()} rule={regra} />
+      <QueryClientProvider client={customer}>
+        <RuleEditor open onOpenChange={vi.fn()} rule={rule} />
       </QueryClientProvider>,
     );
 
-    const seletor = screen.getByRole("combobox", { name: "Deal field" });
-    expect(seletor.textContent, "a linha abriu sem o seletor de campo").toContain("Expected close date");
+    const selector = screen.getByRole("combobox", { name: "Deal field" });
+    expect(selector.textContent, "a linha abriu sem o seletor de campo").toContain("Expected close date");
     expect(screen.queryByPlaceholderText("Value"), "voltou a caixa de texto livre").toBeNull();
 
-    fireEvent.click(seletor);
+    fireEvent.click(selector);
     fireEvent.click(await screen.findByRole("option", { name: "Value" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
@@ -80,23 +80,23 @@ describe("condição 'foi alterado' no editor (#1749)", () => {
     expect(payload.conditions).toEqual([{ field: "event.fields", op: "campo_alterado", value: "value_cents" }]);
   });
 
-  it("o operador 'foi alterado' só é oferecido na linha do campo alterado", async () => {
-    const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  it("the 'has been changed' operator is only offered in the changed field line", async () => {
+    const customer = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-      <QueryClientProvider client={cliente}>
+      <QueryClientProvider client={customer}>
         <RuleEditor
           open
           onOpenChange={vi.fn()}
-          rule={{ ...regra, conditions: [{ field: "lead.title", op: "eq", value: "x" }] }}
+          rule={{ ...rule, conditions: [{ field: "lead.title", op: "eq", value: "x" }] }}
         />
       </QueryClientProvider>,
     );
 
-    const operadores = screen.getAllByRole("combobox").find((c) => c.textContent?.trim() === "is");
-    expect(operadores, "não achei o seletor de operador").toBeTruthy();
-    fireEvent.click(operadores!);
-    const lista = await screen.findByRole("listbox");
-    expect(within(lista).queryByRole("option", { name: "was changed" })).toBeNull();
-    expect(within(lista).getByRole("option", { name: "contains" })).toBeTruthy();
+    const operators = screen.getAllByRole("combobox").find((c) => c.textContent?.trim() === "is");
+    expect(operators, "não achei o seletor de operador").toBeTruthy();
+    fireEvent.click(operators!);
+    const list = await screen.findByRole("listbox");
+    expect(within(list).queryByRole("option", { name: "was changed" })).toBeNull();
+    expect(within(list).getByRole("option", { name: "contains" })).toBeTruthy();
   });
 });

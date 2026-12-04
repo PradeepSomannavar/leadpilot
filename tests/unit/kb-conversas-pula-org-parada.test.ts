@@ -17,7 +17,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => ({
       select: () => {
-        // Cadeia de `eq` (is_active + organizations.status) que resolve na lista do teste.
+        // `eq` chain (is_active + organizations.status) that resolves the test list.
         const c: Record<string, unknown> = {
           eq: () => c,
           then: (r: (v: unknown) => unknown) =>
@@ -31,7 +31,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { GET } from "@/app/api/v1/cron/kb-conversations-batch/route";
 
-const pedido = () => new Request("http://localhost/api/v1/cron/kb-conversations-batch") as never;
+const order = () => new Request("http://localhost/api/v1/cron/kb-conversations-batch") as never;
 
 beforeEach(() => {
   mocks.ingest.mockReset();
@@ -43,25 +43,25 @@ beforeEach(() => {
   mocks.ingest.mockResolvedValue({ processed: 1, flaggedReview: 0, skipped: 0 });
 });
 
-describe("kb-conversations-batch × organização parada", () => {
-  it("não ingere a org parada (status embutido + ehOperante); a operante segue", async () => {
-    const res = await GET(pedido());
-    expect(res.status).toBe(200);
+describe("kb-conversations-batch × stopped organization", () => {
+  it("does not ingest the stopped org (built-in status + ehOperante); the operator follows", async () => {
+    const response = await GET(order());
+    expect(response.status).toBe(200);
     expect(mocks.ingest).toHaveBeenCalledTimes(1);
     expect(mocks.ingest).toHaveBeenCalledWith(expect.objectContaining({ organizationId: "org-ativa" }));
   });
 
-  it("org sem status embutido não é ingerida (falha fechada: sem status = não operante)", async () => {
+  it("org without built-in status is not ingested (closed failure: no status = not operational)", async () => {
     mocks.agentes = [{ id: "agente-sem-status", organization_id: "org-x", organizations: null }];
-    const res = await GET(pedido());
-    expect(res.status).toBe(200);
+    const response = await GET(order());
+    expect(response.status).toBe(200);
     expect(mocks.ingest).not.toHaveBeenCalled();
   });
 
-  it("erro na leitura dos agentes → 500 e nada é ingerido (falha fechada)", async () => {
+  it("error in reading agents → 500 and nothing is ingested (closed failure)", async () => {
     mocks.erro = { message: "connection reset" };
-    const res = await GET(pedido());
-    expect(res.status).toBe(500);
+    const response = await GET(order());
+    expect(response.status).toBe(500);
     expect(mocks.ingest).not.toHaveBeenCalled();
   });
 });

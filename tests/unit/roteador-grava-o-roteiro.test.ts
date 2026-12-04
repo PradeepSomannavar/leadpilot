@@ -19,15 +19,15 @@ import { PUT } from "@/app/api/v1/ai/routers/[id]/members/route";
 
 const ORG = "10000000-0000-4000-8000-000000000001";
 const ROUTER = "10000000-0000-4000-8000-000000000002";
-const AGENTE = "10000000-0000-4000-8000-000000000003";
-const ROTEIRO = "10000000-0000-4000-8000-000000000004";
+const AGENT = "10000000-0000-4000-8000-000000000003";
+const SCRIPT = "10000000-0000-4000-8000-000000000004";
 
-function pedido(flow: string | null) {
+function order(flow: string | null) {
   return new NextRequest(`http://localhost/api/v1/ai/routers/${ROUTER}/members`, {
     method: "PUT",
     body: JSON.stringify({
       members: [
-        { agent_id: AGENTE, intent_name: "financiar", intent_description: "quer financiar", examples: [], flow_pointer_id: flow },
+        { agent_id: AGENT, intent_name: "financiar", intent_description: "quer financiar", examples: [], flow_pointer_id: flow },
       ],
     }),
   });
@@ -37,68 +37,68 @@ beforeEach(() => {
   vi.unstubAllEnvs();
   vi.clearAllMocks();
   mocks.support.mockResolvedValue(null);
-  mocks.guard.mockResolvedValue({ ok: true, user: { id: AGENTE, idioma: "pt-BR" }, org: { orgId: ORG } });
+  mocks.guard.mockResolvedValue({ ok: true, user: { id: AGENT, idioma: "pt-BR" }, org: { orgId: ORG } });
 });
 
-/** Postgres de mentira: `roteiroValido` diz se a consulta de roteiros o acha (mesma empresa + atendimento). */
-function postgres(roteiroValido: boolean) {
-  const consultas: Array<{ sql: string; params: unknown[] }> = [];
+
+function postgres(scriptValido: boolean) {
+  const queries: Array<{ sql: string; params: unknown[] }> = [];
   const db = {
     release: vi.fn(),
     query: vi.fn(async (sql: string, params: unknown[] = []) => {
-      consultas.push({ sql, params });
+      queries.push({ sql, params });
       if (sql.includes("from ai_routers")) return { rows: [{ id: ROUTER }] };
-      if (sql.includes("from ai_agents")) return { rows: [{ id: AGENTE }] };
-      if (sql.includes("from followup_flow_pointers")) return { rows: roteiroValido ? [{ id: ROTEIRO }] : [] };
+      if (sql.includes("from ai_agents")) return { rows: [{ id: AGENT }] };
+      if (sql.includes("from followup_flow_pointers")) return { rows: scriptValido ? [{ id: SCRIPT }] : [] };
       return { rows: [] };
     }),
   };
   mocks.pool.mockReturnValue({ connect: async () => db });
   vi.stubEnv("SUPABASE_DB_URL", "postgresql://local-test");
-  return consultas;
+  return queries;
 }
 
-describe("caminho Postgres", () => {
-  it("⭐ grava flow_pointer_id na linha da intenção", async () => {
-    const consultas = postgres(true);
-    const r = await PUT(pedido(ROTEIRO), { params: Promise.resolve({ id: ROUTER }) });
+describe("Postgres path", () => {
+  it("⭐ writes flow_pointer_id to the intent line", async () => {
+    const queries = postgres(true);
+    const r = await PUT(order(SCRIPT), { params: Promise.resolve({ id: ROUTER }) });
     expect(r.status).toBe(200);
-    const insert = consultas.find((c) => c.sql.includes("insert into ai_router_members"));
+    const insert = queries.find((c) => c.sql.includes("insert into ai_router_members"));
     expect(insert?.sql).toContain("flow_pointer_id");
-    expect(insert?.params).toContain(ROTEIRO);
-    // A consulta que valida o roteiro filtra empresa E superfície.
-    const conferencia = consultas.find((c) => c.sql.includes("from followup_flow_pointers"));
-    expect(conferencia?.sql).toContain("surface='atendimento'");
-    expect(conferencia?.params[0]).toBe(ORG);
+    expect(insert?.params).toContain(SCRIPT);
+
+    const check = queries.find((c) => c.sql.includes("from followup_flow_pointers"));
+    expect(check?.sql).toContain("surface='atendimento'");
+    expect(check?.params[0]).toBe(ORG);
   });
 
-  it("⭐ roteiro de outra empresa ou follow-up comum (a consulta não acha): 422, nada gravado", async () => {
-    const consultas = postgres(false);
-    const r = await PUT(pedido(ROTEIRO), { params: Promise.resolve({ id: ROUTER }) });
+  it("⭐ script from another company or common follow-up (the consultation doesn't find it): 422, nothing recorded", async () => {
+    const queries = postgres(false);
+    const r = await PUT(order(SCRIPT), { params: Promise.resolve({ id: ROUTER }) });
     expect(r.status).toBe(422);
-    expect(consultas.some((c) => c.sql.startsWith("delete") || c.sql.includes("insert into"))).toBe(false);
-    expect(consultas.some((c) => c.sql === "rollback")).toBe(true);
+    expect(queries.some((c) => c.sql.startsWith("delete") || c.sql.includes("insert into"))).toBe(false);
+    expect(queries.some((c) => c.sql === "rollback")).toBe(true);
   });
 
-  it("sem roteiro: grava null e nem consulta fluxos", async () => {
-    const consultas = postgres(true);
-    const r = await PUT(pedido(null), { params: Promise.resolve({ id: ROUTER }) });
+  it("without script: writes null and does not even consult flows", async () => {
+    const queries = postgres(true);
+    const r = await PUT(order(null), { params: Promise.resolve({ id: ROUTER }) });
     expect(r.status).toBe(200);
-    expect(consultas.some((c) => c.sql.includes("from followup_flow_pointers"))).toBe(false);
-    const insert = consultas.find((c) => c.sql.includes("insert into ai_router_members"));
+    expect(queries.some((c) => c.sql.includes("from followup_flow_pointers"))).toBe(false);
+    const insert = queries.find((c) => c.sql.includes("insert into ai_router_members"));
     expect(insert?.params[6]).toBeNull();
   });
 });
 
-/** Supabase de mentira para o caminho HTTP: registra filtros e o que foi inserido. */
-function http(roteiroValido: boolean) {
-  const inseridos: unknown[] = [];
-  const filtrosDoRoteiro: Array<[string, unknown]> = [];
-  const from = vi.fn((tabela: string) => {
+
+function http(scriptValido: boolean) {
+  const inserted: unknown[] = [];
+  const filtersDoScript: Array<[string, unknown]> = [];
+  const from = vi.fn((table: string) => {
     const chain = {
       select: () => chain,
       eq: (c: string, v: unknown) => {
-        if (tabela === "followup_flow_pointers") filtrosDoRoteiro.push([c, v]);
+        if (table === "followup_flow_pointers") filtersDoScript.push([c, v]);
         return chain;
       },
       is: () => chain,
@@ -106,18 +106,18 @@ function http(roteiroValido: boolean) {
       delete: () => chain,
       upsert: () => chain,
       maybeSingle: async () => ({ data: { id: ROUTER }, error: null }),
-      insert: (linhas: unknown[]) => {
-        inseridos.push(...linhas);
+      insert: (rows: unknown[]) => {
+        inserted.push(...rows);
         return chain;
       },
       then: (resolve: (v: unknown) => unknown) =>
         Promise.resolve({
           data:
-            tabela === "ai_agents"
-              ? [{ id: AGENTE }]
-              : tabela === "followup_flow_pointers"
-                ? roteiroValido
-                  ? [{ id: ROTEIRO }]
+            table === "ai_agents"
+              ? [{ id: AGENT }]
+              : table === "followup_flow_pointers"
+                ? scriptValido
+                  ? [{ id: SCRIPT }]
                   : []
                 : [],
           error: null,
@@ -126,16 +126,16 @@ function http(roteiroValido: boolean) {
     return chain;
   });
   mocks.admin.mockReturnValue({ from });
-  return { inseridos, filtrosDoRoteiro };
+  return { inseridos: inserted, filtrosDoRoteiro: filtersDoScript };
 }
 
-describe("caminho HTTP (instalação sem SUPABASE_DB_URL)", () => {
-  it("⭐ grava flow_pointer_id, conferindo empresa e superfície", async () => {
-    const { inseridos, filtrosDoRoteiro } = http(true);
-    const r = await PUT(pedido(ROTEIRO), { params: Promise.resolve({ id: ROUTER }) });
+describe("HTTP path (installation without SUPABASE_DB_URL)", () => {
+  it("⭐ records flow_pointer_id, checking company and surface", async () => {
+    const { inseridos: inserted, filtrosDoRoteiro: filtersDoScript } = http(true);
+    const r = await PUT(order(SCRIPT), { params: Promise.resolve({ id: ROUTER }) });
     expect(r.status).toBe(200);
-    expect(inseridos).toEqual([expect.objectContaining({ flow_pointer_id: ROTEIRO, organization_id: ORG })]);
-    expect(filtrosDoRoteiro).toEqual(
+    expect(inserted).toEqual([expect.objectContaining({ flow_pointer_id: SCRIPT, organization_id: ORG })]);
+    expect(filtersDoScript).toEqual(
       expect.arrayContaining([
         ["organization_id", ORG],
         ["surface", "atendimento"],
@@ -143,10 +143,10 @@ describe("caminho HTTP (instalação sem SUPABASE_DB_URL)", () => {
     );
   });
 
-  it("⭐ roteiro que a consulta não acha: 422, nada inserido", async () => {
-    const { inseridos } = http(false);
-    const r = await PUT(pedido(ROTEIRO), { params: Promise.resolve({ id: ROUTER }) });
+  it("⭐ script that the query does not find: 422, nothing entered", async () => {
+    const { inseridos: inserted } = http(false);
+    const r = await PUT(order(SCRIPT), { params: Promise.resolve({ id: ROUTER }) });
     expect(r.status).toBe(422);
-    expect(inseridos).toEqual([]);
+    expect(inserted).toEqual([]);
   });
 });

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { listContactsHandler } from "@/app/api/v1/contacts/_handler";
 import type { ContactListQueryParams } from "@/lib/schemas/contacts";
 
-type Linha = Record<string, string | boolean | null>;
+type Row = Record<string, string | boolean | null>;
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ctx = {
   organization_id: ORG,
@@ -12,115 +12,115 @@ const ctx = {
   requestId: "pagina",
 };
 
-/** Vírgulas de topo separam condições. Aspas e parênteses pertencem ao valor ou grupo. */
-function condicoes(texto: string): string[] {
-  const partes: string[] = [];
-  let inicio = 0;
-  let profundidade = 0;
-  let entreAspas = false;
+
+function conditions(text: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  let depth = 0;
+  let betweenQuotes = false;
   let escapado = false;
-  for (let i = 0; i < texto.length; i++) {
-    const ch = texto[i];
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
     if (escapado) {
       escapado = false;
       continue;
     }
-    if (entreAspas && ch === "\\") {
+    if (betweenQuotes && ch === "\\") {
       escapado = true;
       continue;
     }
-    if (ch === '"') entreAspas = !entreAspas;
-    if (entreAspas) continue;
-    if (ch === "(") profundidade++;
-    if (ch === ")") profundidade--;
-    if (ch === "," && profundidade === 0) {
-      partes.push(texto.slice(inicio, i));
-      inicio = i + 1;
+    if (ch === '"') betweenQuotes = !betweenQuotes;
+    if (betweenQuotes) continue;
+    if (ch === "(") depth++;
+    if (ch === ")") depth--;
+    if (ch === "," && depth === 0) {
+      parts.push(text.slice(start, i));
+      start = i + 1;
     }
   }
-  if (entreAspas || profundidade !== 0) throw new Error("Filtro desbalanceado");
-  partes.push(texto.slice(inicio));
-  return partes;
+  if (betweenQuotes || depth !== 0) throw new Error("Filtro desbalanceado");
+  parts.push(text.slice(start));
+  return parts;
 }
 
-function casa(linha: Linha, filtro: string): boolean {
-  if (filtro.startsWith("and(")) {
-    return condicoes(filtro.slice(4, -1)).every((parte) => casa(linha, parte));
+function home(row: Row, filter: string): boolean {
+  if (filter.startsWith("and(")) {
+    return conditions(filter.slice(4, -1)).every((part) => home(row, part));
   }
-  const [coluna, op, ...resto] = filtro.split(".");
-  const bruto = resto.join(".");
-  const valor = bruto.startsWith('"') ? bruto.slice(1, -1).replace(/\\(.)/gs, "$1") : bruto;
-  const atual = linha[coluna!];
-  if (op === "is" && valor === "null") return atual === null;
-  // Comparações SQL com NULL não satisfazem o WHERE.
-  if (atual === null) return false;
-  if (op === "eq") return atual === valor;
-  if (op === "gt") return String(atual) > valor;
-  if (op === "lt") return String(atual) < valor;
+  const [column, op, ...rest] = filter.split(".");
+  const bruto = rest.join(".");
+  const value = bruto.startsWith('"') ? bruto.slice(1, -1).replace(/\\(.)/gs, "$1") : bruto;
+  const current = row[column!];
+  if (op === "is" && value === "null") return current === null;
+
+  if (current === null) return false;
+  if (op === "eq") return current === value;
+  if (op === "gt") return String(current) > value;
+  if (op === "lt") return String(current) < value;
   throw new Error(`Operador não implementado no dublê: ${op}`);
 }
 
-function banco(linhas: Linha[]): SupabaseClient {
+function database(rows: Row[]): SupabaseClient {
   return {
-    from(tabela: string) {
-      const filtros: Array<(linha: Linha) => boolean> = [];
-      const ordens: Array<{ coluna: string; asc: boolean; nulosPrimeiro: boolean }> = [];
-      let teto = Infinity;
-      const consulta = {
-        select: () => consulta,
-        eq(coluna: string, valor: unknown) {
-          filtros.push((linha) => linha[coluna] === valor);
-          return consulta;
+    from(table: string) {
+      const filters: Array<(row: Row) => boolean> = [];
+      const orders: Array<{ coluna: string; asc: boolean; nulosPrimeiro: boolean }> = [];
+      let ceiling = Infinity;
+      const query = {
+        select: () => query,
+        eq(column: string, value: unknown) {
+          filters.push((row) => row[column] === value);
+          return query;
         },
-        is(coluna: string, valor: unknown) {
-          filtros.push((linha) => linha[coluna] === valor);
-          return consulta;
+        is(column: string, value: unknown) {
+          filters.push((row) => row[column] === value);
+          return query;
         },
-        in: () => consulta,
-        gt(coluna: string, valor: string) {
-          filtros.push((linha) => linha[coluna] !== null && String(linha[coluna]) > valor);
-          return consulta;
+        in: () => query,
+        gt(column: string, value: string) {
+          filters.push((row) => row[column] !== null && String(row[column]) > value);
+          return query;
         },
-        lt(coluna: string, valor: string) {
-          filtros.push((linha) => linha[coluna] !== null && String(linha[coluna]) < valor);
-          return consulta;
+        lt(column: string, value: string) {
+          filters.push((row) => row[column] !== null && String(row[column]) < value);
+          return query;
         },
-        or(expressao: string) {
-          const partes = condicoes(expressao);
-          filtros.push((linha) => partes.some((parte) => casa(linha, parte)));
-          return consulta;
+        or(expression: string) {
+          const parts = conditions(expression);
+          filters.push((row) => parts.some((part) => home(row, part)));
+          return query;
         },
-        order(coluna: string, opcoes: { ascending: boolean; nullsFirst?: boolean }) {
-          ordens.push({ coluna, asc: opcoes.ascending, nulosPrimeiro: opcoes.nullsFirst ?? false });
-          return consulta;
+        order(column: string, options: { ascending: boolean; nullsFirst?: boolean }) {
+          orders.push({ coluna: column, asc: options.ascending, nulosPrimeiro: options.nullsFirst ?? false });
+          return query;
         },
         limit(n: number) {
-          teto = n;
-          return consulta;
+          ceiling = n;
+          return query;
         },
-        then(resolve: (valor: unknown) => unknown) {
+        then(resolve: (value: unknown) => unknown) {
           const data =
-            tabela === "contacts" ? linhas.filter((linha) => filtros.every((f) => f(linha))) : [];
+            table === "contacts" ? rows.filter((row) => filters.every((f) => f(row))) : [];
           data.sort((a, b) => {
-            for (const ordem of ordens) {
-              const av = a[ordem.coluna];
-              const bv = b[ordem.coluna];
+            for (const order of orders) {
+              const av = a[order.coluna];
+              const bv = b[order.coluna];
               if (av === bv) continue;
-              if (av === null) return ordem.nulosPrimeiro ? -1 : 1;
-              if (bv === null) return ordem.nulosPrimeiro ? 1 : -1;
-              return (String(av) < String(bv) ? -1 : 1) * (ordem.asc ? 1 : -1);
+              if (av === null) return order.nulosPrimeiro ? -1 : 1;
+              if (bv === null) return order.nulosPrimeiro ? 1 : -1;
+              return (String(av) < String(bv) ? -1 : 1) * (order.asc ? 1 : -1);
             }
             return 0;
           });
-          return Promise.resolve({ data: data.slice(0, teto), error: null }).then(resolve);
+          return Promise.resolve({ data: data.slice(0, ceiling), error: null }).then(resolve);
         },
       };
-      return consulta;
+      return query;
     },
   } as unknown as SupabaseClient;
 }
 
-function contato(n: number, campos: Partial<Linha> = {}): Linha {
+function contact(n: number, fields: Partial<Row> = {}): Row {
   return {
     id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
     organization_id: ORG,
@@ -130,19 +130,19 @@ function contato(n: number, campos: Partial<Linha> = {}): Linha {
     cpf_encrypted: null,
     last_activity_at: null,
     display_name: null,
-    ...campos,
+    ...fields,
   };
 }
 
-async function todasAsPaginas(
-  linhas: Linha[],
-  parametros: ContactListQueryParams,
+async function allPages(
+  rows: Row[],
+  parameters: ContactListQueryParams,
 ): Promise<string[]> {
-  const cliente = banco(linhas);
+  const customer = database(rows);
   const ids: string[] = [];
   let cursor: string | undefined;
-  for (let pagina = 0; pagina < 10; pagina++) {
-    const r = await listContactsHandler(cliente, ctx, { ...parametros, limit: 1, cursor });
+  for (let page = 0; page < 10; page++) {
+    const r = await listContactsHandler(customer, ctx, { ...parameters, limit: 1, cursor });
     ids.push(...r.contacts.map((c) => c.id));
     if (!r.has_more) return ids;
     cursor = r.cursor!;
@@ -150,60 +150,60 @@ async function todasAsPaginas(
   throw new Error("A paginação não terminou");
 }
 
-describe("o cursor de contatos atravessa os valores preenchidos e os nulos", () => {
+describe("the contact cursor passes through the filled and null values", () => {
   it.each(["asc", "desc"] as const)(
-    "inclui quem não tem atividade, em ordem %s e sem repetir IDs",
-    async (direcao) => {
-      const linhas = [
-        contato(1, { last_activity_at: "2026-11-01T00:00:00.000Z" }),
-        contato(2, { last_activity_at: "2026-11-02T00:00:00.000Z" }),
-        contato(3),
-        contato(4),
-        contato(5, { organization_id: "outra-organizacao" }),
+    "includes those who have no activity, in %s order and without repeating IDs",
+    async (direction) => {
+      const rows = [
+        contact(1, { last_activity_at: "2026-11-01T00:00:00.000Z" }),
+        contact(2, { last_activity_at: "2026-11-02T00:00:00.000Z" }),
+        contact(3),
+        contact(4),
+        contact(5, { organization_id: "outra-organizacao" }),
       ];
 
-      const ids = await todasAsPaginas(linhas, {
+      const ids = await allPages(rows, {
         order_by: "last_activity_at",
-        order_dir: direcao,
+        order_dir: direction,
       });
 
-      const ordem = direcao === "asc" ? [1, 2, 3, 4] : [2, 1, 4, 3];
-      expect(ids).toEqual(ordem.map((n) => contato(n).id));
+      const order = direction === "asc" ? [1, 2, 3, 4] : [2, 1, 4, 3];
+      expect(ids).toEqual(order.map((n) => contact(n).id));
     },
   );
 
-  it("nome vazio é paginado antes do nome preenchido e do NULL", async () => {
-    const linhas = [
-      contato(1, { display_name: "" }),
-      contato(2, { display_name: "" }),
-      contato(3, { display_name: "Ana" }),
-      contato(4),
+  it("empty name is paged before the filled name and NULL", async () => {
+    const rows = [
+      contact(1, { display_name: "" }),
+      contact(2, { display_name: "" }),
+      contact(3, { display_name: "Ana" }),
+      contact(4),
     ];
 
-    expect(await todasAsPaginas(linhas, { order_by: "display_name", order_dir: "asc" })).toEqual(
-      linhas.map((c) => c.id),
+    expect(await allPages(rows, { order_by: "display_name", order_dir: "asc" })).toEqual(
+      rows.map((c) => c.id),
     );
   });
 
-  it("nome com vírgula, parênteses, aspas e barra permanece um valor do cursor", async () => {
-    const nome = 'Silva, "Maria" (Equipe \\ Sul)';
-    const linhas = [
-      contato(1, { display_name: nome }),
-      contato(2, { display_name: nome }),
-      contato(3),
+  it("name with comma, parentheses, quotation marks and slash remains a cursor value", async () => {
+    const name = 'Silva, "Maria" (Equipe \\ Sul)';
+    const rows = [
+      contact(1, { display_name: name }),
+      contact(2, { display_name: name }),
+      contact(3),
     ];
 
-    expect(await todasAsPaginas(linhas, { order_by: "display_name", order_dir: "asc" })).toEqual(
-      linhas.map((c) => c.id),
+    expect(await allPages(rows, { order_by: "display_name", order_dir: "asc" })).toEqual(
+      rows.map((c) => c.id),
     );
   });
 
   it.each([0, { nome: "Ana" }])(
-    "recusa um valor de cursor com tipo inválido (%j)",
+    "refuses a cursor value with invalid type (%j)",
     async (sort) => {
-      const cursor = Buffer.from(JSON.stringify({ sort, id: contato(1).id })).toString("base64url");
+      const cursor = Buffer.from(JSON.stringify({ sort, id: contact(1).id })).toString("base64url");
 
-      await expect(listContactsHandler(banco([]), ctx, { cursor })).rejects.toMatchObject({
+      await expect(listContactsHandler(database([]), ctx, { cursor })).rejects.toMatchObject({
         status: 400,
         code: "invalid_cursor",
       });

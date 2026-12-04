@@ -13,22 +13,22 @@ import {
 const ORG = "11111111-1111-1111-1111-111111111111";
 const POINTER = "22222222-2222-2222-2222-222222222222";
 const AGENT = "33333333-3333-3333-3333-333333333333";
-const CONTATO = "55555555-5555-5555-5555-555555555555";
-const CONVERSA = "66666666-6666-6666-6666-666666666666";
-const MENSAGEM = "77777777-7777-7777-7777-777777777777";
+const CONTACT = "55555555-5555-5555-5555-555555555555";
+const CONVERSATION = "66666666-6666-6666-6666-666666666666";
+const MESSAGE = "77777777-7777-7777-7777-777777777777";
 const VERSION = "99999999-9999-9999-9999-999999999999";
 const ENROLLMENT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-// #3852 — dois números, um agente em cada. O do número A tem o MENOR uuid de
-// propósito: era ele que a regra antiga escolhia para os dois.
-const NUMERO_A = "aaaa1111-0000-4000-8000-00000000000a";
-const NUMERO_B = "bbbb2222-0000-4000-8000-00000000000b";
-const AGENTE_DO_A = "1a000000-0000-4000-8000-00000000000a";
-const AGENTE_DO_B = "2b000000-0000-4000-8000-00000000000b";
 
-const AGORA = new Date("2026-09-20T12:00:00.000Z");
-const CLOCK = () => AGORA;
 
-interface Registro {
+const NUMBER_A = "aaaa1111-0000-4000-8000-00000000000a";
+const NUMBER_B = "bbbb2222-0000-4000-8000-00000000000b";
+const AGENT_OF_A = "1a000000-0000-4000-8000-00000000000a";
+const AGENT_OF_B = "2b000000-0000-4000-8000-00000000000b";
+
+const NOW = new Date("2026-09-20T12:00:00.000Z");
+const CLOCK = () => NOW;
+
+interface RecordRow {
   enrollments: unknown[];
   eventos: Array<{ event_type: string; payload: Record<string, unknown>; idempotency_key: string }>;
 }
@@ -41,16 +41,16 @@ function fakeDb(opts: {
   noDeGatilho?: string | null;
   pedeAgente?: boolean;
   jaVivoInsert?: boolean;
-  /** Número da conversa em que o lead voltou (#3852); ausente = desconhecido. */
+
   canal?: string | null;
-  registro: Registro;
+  registro: RecordRow;
 }): GatilhoRetornoDb {
   return {
     async carregaPointersDeRetorno() {
       return opts.pointers ?? [];
     },
     async carregaInboundAnterior() {
-      return opts.anterior === undefined ? new Date(AGORA.getTime() - 2 * 24 * 60 * 60_000) : opts.anterior;
+      return opts.anterior === undefined ? new Date(NOW.getTime() - 2 * 24 * 60 * 60_000) : opts.anterior;
     },
     async carregaEstadoDaConversa() {
       return (
@@ -79,36 +79,36 @@ function fakeDb(opts: {
       opts.registro.enrollments.push(input);
       return { inserted: true, id: ENROLLMENT };
     },
-    async insereEventoDoEnrollment(evento) {
+    async insereEventoDoEnrollment(event) {
       opts.registro.eventos.push({
-        event_type: evento.event_type,
-        payload: evento.payload,
-        idempotency_key: evento.idempotency_key,
+        event_type: event.event_type,
+        payload: event.payload,
+        idempotency_key: event.idempotency_key,
       });
     },
   };
 }
 
-function fakeGate(agentes: EnabledFollowupAgent[]): FollowupGateDb {
+function fakeGate(agents: EnabledFollowupAgent[]): FollowupGateDb {
   return {
     async loadEnabledPublishedFollowupAgents() {
-      return agentes;
+      return agents;
     },
   };
 }
 
-function registro(): Registro {
+function record(): RecordRow {
   return { enrollments: [], eventos: [] };
 }
 
-function evento(over: Partial<EventRow> = {}): EventRow {
+function eventLocal(over: Partial<EventRow> = {}): EventRow {
   return {
     id: "e0000000-0000-4000-8000-000000000001",
     organization_id: ORG,
     event_type: EVENTO_DE_RETORNO,
     entity_kind: "message",
-    entity_id: MENSAGEM,
-    payload: { contact_id: CONTATO, conversation_id: CONVERSA, message_id: MENSAGEM },
+    entity_id: MESSAGE,
+    payload: { contact_id: CONTACT, conversation_id: CONVERSATION, message_id: MESSAGE },
     metadata: {},
     consumed_by: [],
     attempts: 0,
@@ -116,7 +116,7 @@ function evento(over: Partial<EventRow> = {}): EventRow {
   };
 }
 
-const pointerArmado: PointerDeRetorno = {
+const pointerArmed: PointerDeRetorno = {
   id: POINTER,
   organization_id: ORG,
   active_version_id: VERSION,
@@ -124,64 +124,64 @@ const pointerArmado: PointerDeRetorno = {
   segments: [],
 };
 
-describe("aplicaGatilhoDeRetorno — o que NÃO dispara", () => {
-  it("evento de outro tipo não é reconhecido", async () => {
-    const reg = registro();
+describe("aplicaGatilhoDeRetorno — nontriggering cases", () => {
+  it("unrelated event types are unrecognized", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeRetorno(
       {
-        db: fakeDb({ pointers: [pointerArmado], registro: reg }),
+        db: fakeDb({ pointers: [pointerArmed], registro: reg }),
         gateDb: fakeGate([]),
         clock: CLOCK,
       },
-      evento({ event_type: "lead.created" }),
+      eventLocal({ event_type: "lead.created" }),
     );
     expect(s.matched).toBe(false);
     expect(reg.enrollments).toHaveLength(0);
   });
 
-  it("primeiro inbound da vida não é retorno", async () => {
-    const reg = registro();
+  it("first-ever inbound is not a return", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeRetorno(
       {
         db: fakeDb({
-          pointers: [pointerArmado],
+          pointers: [pointerArmed],
           anterior: null,
           registro: reg,
         }),
         gateDb: fakeGate([{ agentId: AGENT, pointerIds: [POINTER] }]),
         clock: CLOCK,
       },
-      evento(),
+      eventLocal(),
     );
     expect(s.matched).toBe(true);
     expect(s.skipped_gap).toBe(1);
     expect(reg.enrollments).toHaveLength(0);
   });
 
-  it("buraco abaixo do limiar não dispara", async () => {
-    const reg = registro();
+  it("below-threshold gaps do not trigger", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeRetorno(
       {
         db: fakeDb({
-          pointers: [pointerArmado],
-          anterior: new Date(AGORA.getTime() - 1439 * 60_000),
+          pointers: [pointerArmed],
+          anterior: new Date(NOW.getTime() - 1439 * 60_000),
           registro: reg,
         }),
         gateDb: fakeGate([{ agentId: AGENT, pointerIds: [POINTER] }]),
         clock: CLOCK,
       },
-      evento(),
+      eventLocal(),
     );
     expect(s.enrolled).toBe(0);
     expect(s.skipped_gap).toBe(1);
   });
 
-  it("humano no comando não dispara", async () => {
-    const reg = registro();
+  it("human control prevents triggers", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeRetorno(
       {
         db: fakeDb({
-          pointers: [pointerArmado],
+          pointers: [pointerArmed],
           estado: {
             is_group: false,
             is_blocked: false,
@@ -195,41 +195,41 @@ describe("aplicaGatilhoDeRetorno — o que NÃO dispara", () => {
         gateDb: fakeGate([{ agentId: AGENT, pointerIds: [POINTER] }]),
         clock: CLOCK,
       },
-      evento(),
+      eventLocal(),
     );
     expect(s.skipped_humano).toBe(1);
     expect(reg.enrollments).toHaveLength(0);
   });
 
-  it("outro fluxo vivo ocupa o único slot", async () => {
-    const reg = registro();
+  it("another live flow occupies the sole slot", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeRetorno(
       {
         db: fakeDb({
-          pointers: [pointerArmado],
+          pointers: [pointerArmed],
           vivo: { pointer_id: "outro-pointer" },
           registro: reg,
         }),
         gateDb: fakeGate([{ agentId: AGENT, pointerIds: [POINTER] }]),
         clock: CLOCK,
       },
-      evento(),
+      eventLocal(),
     );
     expect(s.skipped_existing).toBe(1);
     expect(reg.enrollments).toHaveLength(0);
   });
 });
 
-describe("aplicaGatilhoDeRetorno — o que dispara", () => {
-  it("enrolla com proveniência e omite next_eval_at", async () => {
-    const reg = registro();
+describe("aplicaGatilhoDeRetorno — triggering cases", () => {
+  it("enrolls with provenance and omits next_eval_at", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeRetorno(
       {
-        db: fakeDb({ pointers: [pointerArmado], registro: reg }),
+        db: fakeDb({ pointers: [pointerArmed], registro: reg }),
         gateDb: fakeGate([{ agentId: AGENT, pointerIds: [POINTER] }]),
         clock: CLOCK,
       },
-      evento(),
+      eventLocal(),
     );
     expect(s.enrolled).toBe(1);
     expect(reg.enrollments[0]).not.toHaveProperty("next_eval_at");
@@ -237,30 +237,30 @@ describe("aplicaGatilhoDeRetorno — o que dispara", () => {
     expect(reg.eventos[0]?.payload.threshold_minutes).toBe(1440);
   });
 
-  it("sem agente, grafo só de texto fixo enrolla com agent_id nulo", async () => {
-    const reg = registro();
+  it("agentless fixed-text graphs enroll with null agent_id", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeRetorno(
       {
-        db: fakeDb({ pointers: [pointerArmado], pedeAgente: false, registro: reg }),
+        db: fakeDb({ pointers: [pointerArmed], pedeAgente: false, registro: reg }),
         gateDb: fakeGate([]),
         clock: CLOCK,
       },
-      evento(),
+      eventLocal(),
     );
     expect(s.enrolled).toBe(1);
     expect(s.pointers_barrados_pelo_gate).toBe(0);
     expect(reg.enrollments[0]).toMatchObject({ agent_id: null });
   });
 
-  it("sem agente, grafo que pede IA é barrado", async () => {
-    const reg = registro();
+  it("AI graphs without agents are blocked", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeRetorno(
       {
-        db: fakeDb({ pointers: [pointerArmado], pedeAgente: true, registro: reg }),
+        db: fakeDb({ pointers: [pointerArmed], pedeAgente: true, registro: reg }),
         gateDb: fakeGate([]),
         clock: CLOCK,
       },
-      evento(),
+      eventLocal(),
     );
     expect(s.enrolled).toBe(0);
     expect(s.pointers_barrados_pelo_gate).toBe(1);
@@ -268,47 +268,47 @@ describe("aplicaGatilhoDeRetorno — o que dispara", () => {
   });
 });
 
-describe("#3852 — o retorno é de UM número, e a persona vem dele", () => {
-  it("volta pelo número B: pina o agente publicado no B, não o de menor uuid", async () => {
-    const reg = registro();
+describe("#3852 — returns belong to ONE number and use its persona", () => {
+  it("number B returns pin B's published agent, not lowest UUID", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeRetorno(
       {
-        db: fakeDb({ pointers: [pointerArmado], canal: NUMERO_B, registro: reg }),
+        db: fakeDb({ pointers: [pointerArmed], canal: NUMBER_B, registro: reg }),
         gateDb: fakeGate([
-          { agentId: AGENTE_DO_A, pointerIds: [POINTER], channelSessionIds: [NUMERO_A] },
-          { agentId: AGENTE_DO_B, pointerIds: [POINTER], channelSessionIds: [NUMERO_B] },
+          { agentId: AGENT_OF_A, pointerIds: [POINTER], channelSessionIds: [NUMBER_A] },
+          { agentId: AGENT_OF_B, pointerIds: [POINTER], channelSessionIds: [NUMBER_B] },
         ]),
         clock: CLOCK,
       },
-      evento(),
+      eventLocal(),
     );
     expect(s.enrolled).toBe(1);
-    expect(reg.enrollments[0]).toMatchObject({ agent_id: AGENTE_DO_B, conversation_id: CONVERSA });
+    expect(reg.enrollments[0]).toMatchObject({ agent_id: AGENT_OF_B, conversation_id: CONVERSATION });
   });
 
-  it("volta num número sem agente armando o fluxo: BARRADO, nunca o agente do outro número", async () => {
-    const reg = registro();
+  it("unarmed-number returns BLOCK instead of borrowing another number's agent", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeRetorno(
       {
-        db: fakeDb({ pointers: [pointerArmado], canal: NUMERO_B, registro: reg }),
-        gateDb: fakeGate([{ agentId: AGENTE_DO_A, pointerIds: [POINTER], channelSessionIds: [NUMERO_A] }]),
+        db: fakeDb({ pointers: [pointerArmed], canal: NUMBER_B, registro: reg }),
+        gateDb: fakeGate([{ agentId: AGENT_OF_A, pointerIds: [POINTER], channelSessionIds: [NUMBER_A] }]),
         clock: CLOCK,
       },
-      evento(),
+      eventLocal(),
     );
     expect(s.pointers_barrados_pelo_gate).toBe(1);
     expect(reg.enrollments).toHaveLength(0);
   });
 
-  it("sem o canal (adapter que não sabe), decide por organização — o comportamento de antes", async () => {
-    const reg = registro();
+  it("channel-unaware adapters retain organization-based decisions", async () => {
+    const reg = record();
     const s = await aplicaGatilhoDeRetorno(
       {
-        db: fakeDb({ pointers: [pointerArmado], registro: reg }),
+        db: fakeDb({ pointers: [pointerArmed], registro: reg }),
         gateDb: fakeGate([{ agentId: AGENT, pointerIds: [POINTER] }]),
         clock: CLOCK,
       },
-      evento(),
+      eventLocal(),
     );
     expect(s.enrolled).toBe(1);
     expect(reg.enrollments[0]).toMatchObject({ agent_id: AGENT });

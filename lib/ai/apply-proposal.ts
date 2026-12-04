@@ -1,13 +1,10 @@
-/**
- * Épico Operação Visível (F3) — aplicar uma proposta do flywheel como versão
- * nova do agente, pelo fluxo publish-por-ponteiro EXISTENTE (regras duras …
- */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { versionPayloadFrom } from "@/lib/ai/agents/duplicate";
 import { publishAgentVersion } from "@/lib/ai/agents/publish";
 
-/** Bullet entra como seção datável no FIM do prompt — diff auditável, nunca rewrite. */
+
 export function composeAppliedPrompt(basePrompt: string, bulletContent: string): string {
   const bullet = bulletContent.trim();
   return `${basePrompt.trimEnd()}
@@ -108,7 +105,7 @@ export async function applyProposal(
     };
   }
 
-  // Cópia INTEGRAL da linha publicada (`*`, sem lista de colunas à mão):
+
   const { data: base } = await admin
     .from("ai_agent_versions")
     .select("*")
@@ -135,10 +132,10 @@ export async function applyProposal(
       organization_id: orgId,
       agent_id: agentId,
       version_number: nextNumber,
-      // Mesma cópia do duplicar: TODAS as chaves de conteúdo da versão publicada
-      // vêm daqui.
+
+
       ...versionPayloadFrom(base),
-      // Única chave da cópia que muda: o bullet proposto entra no fim do prompt.
+
       system_prompt: composeAppliedPrompt(base.system_prompt, proposal.content),
       status: "draft",
       created_by: userId,
@@ -155,8 +152,8 @@ export async function applyProposal(
     versionId: created.id,
   });
   if (!published.ok) {
-    // Versão draft órfã fica como rastro inofensivo (draft nunca roda) — o
-    // motivo real da falha (credencial revogada, sessão offline) volta ao operador.
+
+
     return {
       ok: false,
       code: "publish_failed",

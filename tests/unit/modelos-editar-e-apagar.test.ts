@@ -5,12 +5,12 @@ import type * as Canais from "@/lib/channels";
 import { executarGestao, usosDoModelo } from "@/lib/channels/gestao-de-modelos";
 import { lerConteudo, montarComponents, paraFormulario } from "@/lib/channels/template-conteudo";
 
-// ── Banco de mentira: responde por tabela, registra deletes ────────────────────
-function bancoFalso(tabelas: Record<string, unknown[]>) {
+
+function databaseFalse(tables: Record<string, unknown[]>) {
   const deletes: string[] = [];
-  const cliente = {
-    from(tabela: string) {
-      let apagando = false;
+  const customer = {
+    from(table: string) {
+      let erasing = false;
       const q: Record<string, unknown> = {
         select: () => q,
         eq: () => q,
@@ -19,22 +19,22 @@ function bancoFalso(tabelas: Record<string, unknown[]>) {
         neq: () => q,
         order: () => q,
         delete: () => {
-          apagando = true;
-          deletes.push(tabela);
+          erasing = true;
+          deletes.push(table);
           return q;
         },
         upsert: async () => ({ error: null }),
-        maybeSingle: async () => ({ data: (tabelas[tabela] ?? [])[0] ?? null, error: null }),
-        then: (ok: (r: unknown) => unknown) => ok({ data: apagando ? null : (tabelas[tabela] ?? []), error: null }),
+        maybeSingle: async () => ({ data: (tables[table] ?? [])[0] ?? null, error: null }),
+        then: (ok: (r: unknown) => unknown) => ok({ data: erasing ? null : (tables[table] ?? []), error: null }),
       };
       return q;
     },
   };
-  return { cliente: cliente as never, deletes };
+  return { cliente: customer as never, deletes };
 }
 
-describe("ida e volta do conteúdo", () => {
-  it("⭐ o formulário preenchido a partir do modelo remonta os mesmos componentes", () => {
+describe("back and forth of content", () => {
+  it("⭐ the form filled from the template reassembles the same components", () => {
     const original = montarComponents({
       body: "Hola {{1}}, sale ₲150.000. ¿Te lo reservamos?",
       footer: "Loja Exemplo",
@@ -58,9 +58,9 @@ describe("ida e volta do conteúdo", () => {
   });
 });
 
-describe("onde o modelo está em uso", () => {
-  it("acha o follow-up que aponta o id e o agente que cita o nome no prompt", async () => {
-    const { cliente } = bancoFalso({
+describe("where the model is in use", () => {
+  it("finds the follow-up that indicates the id and the agent that mentions the name in the prompt", async () => {
+    const { cliente: customer } = databaseFalse({
       followup_flow_pointers: [
         { name: "Remarketing", active_version_id: "v1", draft_graph: null },
         { name: "Other", active_version_id: "v2", draft_graph: null },
@@ -72,7 +72,7 @@ describe("onde o modelo está em uso", () => {
       ai_agents: [{ name: "Vendedor", published_version_id: "a1" }],
       ai_agent_versions: [{ id: "a1", system_prompt: "usá recordatorio_oferta si la ventana cerró" }],
     });
-    const usos = await usosDoModelo(cliente, "org", { name: "recordatorio_oferta", ids: ["tpl-1"] });
+    const usos = await usosDoModelo(customer, "org", { name: "recordatorio_oferta", ids: ["tpl-1"] });
     expect(usos).toEqual([
       { tipo: "fluxo", nome: "Remarketing" },
       { tipo: "agente", nome: "Vendedor" },
@@ -81,41 +81,41 @@ describe("onde o modelo está em uso", () => {
 });
 
 describe("executarGestao", () => {
-  const escopo = { orgId: "org", sessionId: "sess", sessionRef: "ACC" };
+  const scope = { orgId: "org", sessionId: "sess", sessionRef: "ACC" };
   const ops = () => ({ list: vi.fn(), create: vi.fn(), update: vi.fn(async () => ({})), remove: vi.fn(async () => {}) });
 
-  it("⭐ apagar modelo em uso NÃO apaga sem confirmação — devolve onde", async () => {
-    const { cliente, deletes } = bancoFalso({
+  it("⭐ delete model in use DOES NOT delete without confirmation — returns where", async () => {
+    const { cliente: customer, deletes } = databaseFalse({
       meta_templates: [{ id: "tpl-1" }],
       followup_flow_pointers: [{ name: "Remarketing", active_version_id: null, draft_graph: { x: "tpl-1" } }],
       ai_agents: [],
     });
     const o = ops();
-    const r = await executarGestao(o as never, cliente, escopo, { acao: "apagar", name: "x", language: "es", confirmado: false });
+    const r = await executarGestao(o as never, customer, scope, { acao: "apagar", name: "x", language: "es", confirmado: false });
     expect(r).toEqual({ ok: false, codigo: "em_uso", usos: [{ tipo: "fluxo", nome: "Remarketing" }] });
     expect(o.remove).not.toHaveBeenCalled();
     expect(deletes).toEqual([]);
   });
 
-  it("com a confirmação apaga na plataforma e tira do espelho", async () => {
-    const { cliente, deletes } = bancoFalso({ meta_templates: [{ id: "tpl-1" }] });
+  it("with confirmation, erase it on the platform and remove it from the mirror", async () => {
+    const { cliente: customer, deletes } = databaseFalse({ meta_templates: [{ id: "tpl-1" }] });
     const o = ops();
-    const r = await executarGestao(o as never, cliente, escopo, { acao: "apagar", name: "x", language: "es", confirmado: true });
+    const r = await executarGestao(o as never, customer, scope, { acao: "apagar", name: "x", language: "es", confirmado: true });
     expect(r).toEqual({ ok: true, acao: "apagar" });
     expect(o.remove).toHaveBeenCalledWith({ organizationId: "org", sessionRef: "ACC", name: "x", language: "es" });
     expect(deletes).toEqual(["meta_templates"]);
   });
 
-  it("editar manda só os componentes, com nome e idioma do modelo", async () => {
-    const { cliente } = bancoFalso({});
+  it("edit sends only the components, with model name and language", async () => {
+    const { cliente: customer } = databaseFalse({});
     const o = ops();
     const components = [{ type: "BODY", text: "nuevo" }];
-    await executarGestao(o as never, cliente, escopo, { acao: "editar", name: "x", language: "es", components });
+    await executarGestao(o as never, customer, scope, { acao: "editar", name: "x", language: "es", components });
     expect(o.update).toHaveBeenCalledWith({ organizationId: "org", sessionRef: "ACC", name: "x", language: "es", patch: { components } });
   });
 });
 
-// ── A rota ─────────────────────────────────────────────────────────────────────
+
 const h = vi.hoisted(() => ({
   role: vi.fn(),
   audit: vi.fn(),
@@ -136,7 +136,7 @@ vi.mock("@/lib/channels", async (original) => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => {
-    const base = bancoFalso(h.tabelas).cliente as unknown as { from: (t: string) => Record<string, unknown> };
+    const base = databaseFalse(h.tabelas).cliente as unknown as { from: (t: string) => Record<string, unknown> };
     return {
       from: (t: string) => {
         const q = base.from(t);
@@ -164,20 +164,20 @@ beforeEach(() => {
   h.tabelas = { meta_templates: [{ id: "tpl-1" }], ai_agents: [] };
 });
 
-describe("rota de modelos — editar e apagar", () => {
-  it("editar e apagar pedem admin, como criar", async () => {
+describe("template route — edit and delete", () => {
+  it("edit and delete ask admin, how to create", async () => {
     await post({ acao: "editar", name: "x", language: "es", components: [{ type: "BODY", text: "a" }] });
     expect(h.role).toHaveBeenCalledWith("admin", expect.anything());
   });
 
-  it("editar chama a plataforma e audita template.updated", async () => {
+  it("edit calls the platform and audits template.updated", async () => {
     const r = await post({ acao: "editar", name: "x", language: "es", components: [{ type: "BODY", text: "a" }] });
     expect(r.status).toBe(200);
     expect(h.update).toHaveBeenCalledTimes(1);
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "template.updated", actorUserId: "u-1" }));
   });
 
-  it("⭐ apagar modelo em uso responde 409 com os usos e não apaga", async () => {
+  it("⭐ delete model in use responds 409 with usage and does not delete", async () => {
     h.tabelas.followup_flow_pointers = [{ name: "Remarketing", active_version_id: null, draft_graph: { t: "tpl-1" } }];
     const r = await post({ acao: "apagar", name: "x", language: "es" });
     expect(r.status).toBe(409);
@@ -187,7 +187,7 @@ describe("rota de modelos — editar e apagar", () => {
     expect(h.remove).not.toHaveBeenCalled();
   });
 
-  it("apagar confirmado chama a plataforma e audita template.deleted", async () => {
+  it("delete confirmed calls the platform and audits template.deleted", async () => {
     const r = await post({ acao: "apagar", name: "x", language: "es", confirmado: true });
     expect(r.status).toBe(200);
     expect(h.remove).toHaveBeenCalledTimes(1);

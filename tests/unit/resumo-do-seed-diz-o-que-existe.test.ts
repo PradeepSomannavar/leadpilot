@@ -9,75 +9,75 @@ import {
   type EstadoDaDemonstracao,
 } from "../../scripts/lib/resumo-do-seed-de-demonstracao";
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 
-const SEGUNDA_RODADA: EstadoDaDemonstracao = {
+const SECOND_ROUND: EstadoDaDemonstracao = {
   regras: { existem: 3, ligadas: 3, criadasAgora: 0 },
   execucoes: { existem: 3, criadasAgora: 0 },
   fluxo: { nome: "Contact follow-up (demo)", ativo: true },
   inscricoes: { existem: 4, criadasAgora: 0 },
 };
 
-/** Os rótulos das abas como a tela os escreve: `<TabsTrigger …>{t("X")}</TabsTrigger>` ou texto cru. */
-function abasDaRota(rota: string): string[] {
-  const dir = path.join(RAIZ, "app", ...rota.split("/").filter(Boolean));
-  const arquivos = [
+
+function tabsOfRoute(route: string): string[] {
+  const dir = path.join(ROOT, "app", ...route.split("/").filter(Boolean));
+  const files = [
     path.join(dir, "page.tsx"),
     ...readdirSync(path.join(dir, "_components"))
       .filter((n) => n.endsWith(".tsx"))
       .map((n) => path.join(dir, "_components", n)),
   ];
-  const abas: string[] = [];
-  for (const arquivo of arquivos) {
-    const fonte = readFileSync(arquivo, "utf8");
-    for (const m of fonte.matchAll(/<TabsTrigger\b[^>]*>\s*(?:\{t\("([^"]+)"\)\}|([^<{]+?))\s*<\/TabsTrigger>/g)) {
-      abas.push((m[1] ?? m[2])!);
+  const tabs: string[] = [];
+  for (const file of files) {
+    const source = readFileSync(file, "utf8");
+    for (const m of source.matchAll(/<TabsTrigger\b[^>]*>\s*(?:\{t\("([^"]+)"\)\}|([^<{]+?))\s*<\/TabsTrigger>/g)) {
+      tabs.push((m[1] ?? m[2])!);
     }
   }
-  return abas;
+  return tabs;
 }
 
-function rotuloNoMenu(rota: string): string | undefined {
-  const catalogo = readFileSync(path.join(RAIZ, "lib/navigation/catalogo.ts"), "utf8");
-  return new RegExp(`href: "${rota.replace(/\//g, "\\/")}",\\s*label: "([^"]+)"`).exec(catalogo)?.[1];
+function labelInMenu(route: string): string | undefined {
+  const catalog = readFileSync(path.join(ROOT, "lib/navigation/catalogo.ts"), "utf8");
+  return new RegExp(`href: "${route.replace(/\//g, "\\/")}",\\s*label: "([^"]+)"`).exec(catalog)?.[1];
 }
 
-describe("resumo do seed de demonstração", () => {
-  it("numa rodada repetida diz o que existe, e que nada foi criado agora", () => {
-    const texto = textoDoResumo(SEGUNDA_RODADA);
-    expect(texto).toContain("Automations: 3 demo rules, 3 enabled (0 rules created this run)");
-    expect(texto).toContain("Activity: 3 runs in history (0 runs created this run)");
-    expect(texto).toContain("4 enrollments (0 enrollments created this run)");
-    expect(texto).not.toContain("Activity: 0 runs in history");
-    expect(texto).not.toContain("0 enrollments (");
+describe("demo seed summary", () => {
+  it("in a repeated round says what exists, and that nothing has been created now", () => {
+    const text = textoDoResumo(SECOND_ROUND);
+    expect(text).toContain("Automations: 3 demo rules, 3 enabled (0 rules created this run)");
+    expect(text).toContain("Activity: 3 runs in history (0 runs created this run)");
+    expect(text).toContain("4 enrollments (0 enrollments created this run)");
+    expect(text).not.toContain("Activity: 0 runs in history");
+    expect(text).not.toContain("0 enrollments (");
   });
 
-  it("não afirma fluxo ativo nem regra ligada que o banco não tem", () => {
-    const texto = textoDoResumo({
-      ...SEGUNDA_RODADA,
+  it("does not state active flow or linked rule that the bank does not have", () => {
+    const text = textoDoResumo({
+      ...SECOND_ROUND,
       regras: { existem: 3, ligadas: 1, criadasAgora: 0 },
-      fluxo: { ...SEGUNDA_RODADA.fluxo, ativo: false },
+      fluxo: { ...SECOND_ROUND.fluxo, ativo: false },
     });
-    expect(texto).toContain("3 demo rules, 1 enabled");
-    expect(texto).toContain('"Contact follow-up (demo)" NOT active');
+    expect(text).toContain("3 demo rules, 1 enabled");
+    expect(text).toContain('"Contact follow-up (demo)" NOT active');
   });
 
-  it("o instrumento lê as abas das telas (controle)", () => {
-    // Sem isto, uma regex que deixasse de casar devolveria lista vazia e o caso
-    // abaixo reprovaria por outro motivo — ou, afrouxado, passaria medindo nada.
-    expect(abasDaRota("/app/webhooks")).toEqual(expect.arrayContaining(["Receive data", "Automations"]));
-    expect(abasDaRota("/app/webhooks")).not.toContain("Rules");
+  it("the instrument reads the screen tabs (control)", () => {
+
+
+    expect(tabsOfRoute("/app/webhooks")).toEqual(expect.arrayContaining(["Receive data", "Automations"]));
+    expect(tabsOfRoute("/app/webhooks")).not.toContain("Rules");
   });
 
-  it("toda tela e toda aba que o resumo manda olhar existem com esse nome", () => {
-    const texto = textoDoResumo(SEGUNDA_RODADA);
-    for (const { tela, rota, abas } of TELAS_DA_DEMONSTRACAO) {
-      expect(rotuloNoMenu(rota), `o menu não chama ${rota} de "${tela}"`).toBe(tela);
-      const reais = abasDaRota(rota);
-      for (const aba of abas) {
-        expect(reais, `${tela} não tem a aba "${aba}"`).toContain(aba);
+  it("every screen and every tab that the summary tells you to look at exists with that name", () => {
+    const text = textoDoResumo(SECOND_ROUND);
+    for (const { tela: screen, rota: route, abas: tabs } of TELAS_DA_DEMONSTRACAO) {
+      expect(labelInMenu(route), `o menu não chama ${route} de "${screen}"`).toBe(screen);
+      const reais = tabsOfRoute(route);
+      for (const tab of tabs) {
+        expect(reais, `${screen} não tem a aba "${tab}"`).toContain(tab);
       }
-      expect(texto).toContain(`${tela} › tabs ${abas.join(" and ")} (${rota})`);
+      expect(text).toContain(`${screen} › tabs ${tabs.join(" and ")} (${route})`);
     }
   });
 });

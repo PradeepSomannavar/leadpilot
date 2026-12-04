@@ -1,7 +1,4 @@
-/**
- * A leitura do comportamento da instalação pelo WORKER — pg cru, como o resto
- * do processo (`workers/agent-worker/main.ts` fala `pg`, nunca Supabase client).
- */
+
 import { normalizarChaveDeOrcamento } from "@/lib/agent-engine/edge/llm/orcamento";
 
 import {
@@ -10,37 +7,31 @@ import {
   type DivulgacaoDePagamento,
 } from "./comportamento";
 
-/** O mínimo que o pool do `pg` precisa oferecer. */
+
 export interface ExecutorDeSql {
   query: (
-    texto: string,
-    valores?: unknown[],
+    text: string,
+    values?: unknown[],
   ) => Promise<{ rows: Array<Record<string, unknown>> }>;
 }
 
-const COLUNAS =
+const COLUMNS =
   "orcamento_de_ia, exigir_assinatura_no_webhook, divulgacao_de_pagamento, promessa_semantica";
 
-const SQL = `select ${COLUNAS} from public.platform_settings where id = 1`;
+const SQL = `select ${COLUMNS} from public.platform_settings where id = 1`;
 
-/**
- * A linha única da instalação, ou `null` quando ela não existe — que é resposta,
- * não falha. Nunca lança:
- */
+
 export async function carregarComportamentoPorPool(
   pool: ExecutorDeSql,
-  piso: ComportamentoDaInstalacao,
+  threshold: ComportamentoDaInstalacao,
 ): Promise<ComportamentoDaInstalacao> {
   return carregarComportamento(async () => {
     const { rows } = await pool.query(SQL);
     return rows[0] ?? null;
-  }, piso);
+  }, threshold);
 }
 
-/**
- * O PISO do motor: o que o `.env` desta instalação declara para quem roda no
- * worker.
- */
+
 export function pisoDoComportamentoDoMotor(env: {
   AI_BUDGET_ENFORCEMENT?: string;
   DISCLOSURE_MODE: DivulgacaoDePagamento;

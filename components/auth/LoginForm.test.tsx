@@ -11,9 +11,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: 
 
 const { signInWithPassword } = await import("@/app/actions/auth/signInWithPassword");
 
-const AVISO = "We didn't receive the server's response. Reload the page to try again.";
+const NOTICE = "We didn't receive the server's response. Reload the page to try again.";
 
-function preencherEEnviar() {
+function fillESend() {
   fireEvent.change(screen.getByLabelText("Email"), {
     target: { value: "pessoa@exemplo.com" },
   });
@@ -21,27 +21,27 @@ function preencherEEnviar() {
   fireEvent.click(screen.getByRole("button", { name: "Log in" }));
 }
 
-let pendurarORoteador: () => void = () => {};
+let attachORouter: () => void = () => {};
 
-function Pendurado({ promessa }: { promessa: Promise<void> }) {
-  use(promessa);
+function Attached({ promessa: promise }: { promessa: Promise<void> }) {
+  use(promise);
   return null;
 }
 
-function RoteadorImitado({ children }: { children: ReactNode }) {
-  const [promessa, setPromessa] = useState<Promise<void> | null>(null);
+function RouterMocked({ children }: { children: ReactNode }) {
+  const [promiseLocal, setPromise] = useState<Promise<void> | null>(null);
   useEffect(() => {
-    pendurarORoteador = () => startTransition(() => setPromessa(new Promise<void>(() => {})));
+    attachORouter = () => startTransition(() => setPromise(new Promise<void>(() => {})));
   }, []);
   return (
     <>
-      {promessa && <Pendurado promessa={promessa} />}
+      {promiseLocal && <Attached promessa={promiseLocal} />}
       {children}
     </>
   );
 }
 
-describe("LoginForm — a espera tem teto", () => {
+describe("LoginForm — waiting has a timeout", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.mocked(signInWithPassword).mockReset();
@@ -50,59 +50,56 @@ describe("LoginForm — a espera tem teto", () => {
     vi.useRealTimers();
   });
 
-  it("explica, em vez de ficar preso, quando a ação não responde", async () => {
-    // A ação que NUNCA assenta — o estado que deixava o botão travado.
+  it("Explains instead of getting stuck when the action does not respond", async () => {
     vi.mocked(signInWithPassword).mockImplementation(() => new Promise(() => {}));
 
     render(<LoginForm />);
     await act(async () => {
-      preencherEEnviar();
+      fillESend();
       await vi.advanceTimersByTimeAsync(TETO_DA_ESPERA_MS + 500);
     });
 
-    expect(screen.getByText(AVISO)).toBeInTheDocument();
+    expect(screen.getByText(NOTICE)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload the page" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled();
   });
 
-  it("o botão volta mesmo com a transição do roteador suspensa, como no Next", async () => {
+  it("Restores the button even while the router transition is suspended, as in Next", async () => {
     vi.mocked(signInWithPassword).mockImplementation(() => {
-      pendurarORoteador();
+      attachORouter();
       return new Promise(() => {});
     });
 
     render(
-      <RoteadorImitado>
+      <RouterMocked>
         <LoginForm />
-      </RoteadorImitado>,
+      </RouterMocked>,
     );
     await act(async () => {
-      preencherEEnviar();
+      fillESend();
       await vi.advanceTimersByTimeAsync(TETO_DA_ESPERA_MS + 500);
     });
 
-    expect(screen.getByText(AVISO)).toBeInTheDocument();
+    expect(screen.getByText(NOTICE)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled();
   });
 
-  it("o redirecionamento do servidor não vira aviso: a tela segue entrando", async () => {
-    // O roteador do Next 16 rejeita a chamada com o sinal e navega sozinho.
+  it("A server redirect does not become a notice: sign-in continues", async () => {
     vi.mocked(signInWithPassword).mockRejectedValue(
       Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/app;307;" }),
     );
 
     render(<LoginForm />);
     await act(async () => {
-      preencherEEnviar();
+      fillESend();
       await vi.advanceTimersByTimeAsync(200);
     });
 
-    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Signing in..." })).toBeDisabled();
   });
 
-  it("senha errada continua dizendo que é senha errada, e não o texto do teto", async () => {
-    // Controle de que o teto não sequestrou o caminho normal de recusa.
+  it("An incorrect password still reports an incorrect password, not a timeout", async () => {
     vi.mocked(signInWithPassword).mockResolvedValue({
       ok: false,
       error: "invalid_credentials",
@@ -110,11 +107,11 @@ describe("LoginForm — a espera tem teto", () => {
 
     render(<LoginForm />);
     await act(async () => {
-      preencherEEnviar();
+      fillESend();
       await vi.advanceTimersByTimeAsync(200);
     });
 
     expect(screen.getByText("Incorrect email or password.")).toBeInTheDocument();
-    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
   });
 });

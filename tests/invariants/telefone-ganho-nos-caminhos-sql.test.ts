@@ -16,39 +16,39 @@ const pool = new pg.Pool({
 
 const ORG = "e3315000-0000-4000-8000-000000000001";
 
-const NUMERO_DA_FICHA_VAZIA = "+5541991234567";
-/** Mesmo número, escrito SEM o nono dígito: é o formato que a RPC promove. */
-const GRAFIA_CURTA = "+554198765432";
-const NUMERO_PROMOVIDO = "+5541998765432";
-const NUMERO_DO_PERDEDOR = "+5541977776666";
+const NUMBER_OF_RECORD_EMPTY = "+5541991234567";
 
-const LID_VAZIA = "3315001";
-const ID_VAZIA = "e3315000-0000-4000-8000-000000000101";
-const ID_PROMOCAO = "e3315000-0000-4000-8000-000000000102";
-/** A junção mora em GOV_ORG: é lá que o gerente da sessão é membro. */
-const ID_VENCEDOR_VAZIO = "e3315000-0000-4000-8000-000000000104";
+const GRAFIA_SHORT = "+554198765432";
+const NUMBER_PROMOVIDO = "+5541998765432";
+const NUMBER_OF_PERDEDOR = "+5541977776666";
+
+const LID_EMPTY = "3315001";
+const ID_EMPTY = "e3315000-0000-4000-8000-000000000101";
+const ID_PROMOTION = "e3315000-0000-4000-8000-000000000102";
+
+const ID_VENCEDOR_EMPTY = "e3315000-0000-4000-8000-000000000104";
 const ID_PERDEDOR = "e3315000-0000-4000-8000-000000000106";
 
-async function contato(
+async function contact(
   id: string,
-  campos: { telefone?: string | null; lid?: string | null; org?: string } = {},
+  fields: { telefone?: string | null; lid?: string | null; org?: string } = {},
 ): Promise<string> {
   await pool.query(
     `insert into contacts (id, organization_id, name, phone_number, source_metadata, is_anonymized)
      values ($1, $2, $3, $4, $5, false)`,
     [
       id,
-      campos.org ?? ORG,
+      fields.org ?? ORG,
       "Ficha 3315",
-      campos.telefone ?? null,
-      campos.lid ? JSON.stringify({ waha_lid: campos.lid }) : "{}",
+      fields.telefone ?? null,
+      fields.lid ? JSON.stringify({ waha_lid: fields.lid }) : "{}",
     ],
   );
   return id;
 }
 
-/** O que a ficha ficou — a gravação que o evento descreve. */
-async function telefoneDe(id: string): Promise<string | null> {
+
+async function phoneOf(id: string): Promise<string | null> {
   const { rows } = await pool.query<{ phone_number: string | null }>(
     "select phone_number from contacts where id = $1",
     [id],
@@ -56,8 +56,8 @@ async function telefoneDe(id: string): Promise<string | null> {
   return rows[0]?.phone_number ?? null;
 }
 
-/** As emissões de `contact.phone_added` deste contato, na ordem em que saíram. */
-async function eventosDe(
+
+async function eventsOf(
   id: string,
   org: string = ORG,
 ): Promise<Array<{ entity_kind: string; entity_id: string; organization_id: string; payload: Record<string, unknown>; metadata: Record<string, unknown> }>> {
@@ -71,7 +71,7 @@ async function eventosDe(
   return rows;
 }
 
-async function upsertWaContato(
+async function upsertWaContact(
   kind: string,
   phone: string | null,
   lid: string | null,
@@ -83,8 +83,8 @@ async function upsertWaContato(
   return rows[0]!.id;
 }
 
-/** Como a rota `/api/v1/contacts/merge` chama: sessão autenticada de gerente. */
-async function mesclarComoGerente(principal: string, secundarios: string[]) {
+
+async function mergeHowManager(main: string, secundarios: string[]) {
   const c = await pool.connect();
   try {
     await c.query("begin");
@@ -94,7 +94,7 @@ async function mesclarComoGerente(principal: string, secundarios: string[]) {
     ]);
     const { rows } = await c.query<{ r: Record<string, unknown> }>(
       "select public.fn_mesclar_contatos($1, $2, $3) as r",
-      [GOV_ORG, principal, secundarios],
+      [GOV_ORG, main, secundarios],
     );
     await c.query("commit");
     return rows[0]!.r;
@@ -114,67 +114,67 @@ beforeAll(async () => {
      on conflict (id) do nothing`,
     [ORG],
   );
-  await contato(ID_VAZIA, { lid: LID_VAZIA });
-  await contato(ID_PROMOCAO, { telefone: GRAFIA_CURTA });
-  await contato(ID_VENCEDOR_VAZIO, { org: GOV_ORG });
-  await contato(ID_PERDEDOR, { telefone: NUMERO_DO_PERDEDOR, org: GOV_ORG });
+  await contact(ID_EMPTY, { lid: LID_EMPTY });
+  await contact(ID_PROMOTION, { telefone: GRAFIA_SHORT });
+  await contact(ID_VENCEDOR_EMPTY, { org: GOV_ORG });
+  await contact(ID_PERDEDOR, { telefone: NUMBER_OF_PERDEDOR, org: GOV_ORG });
 });
 
 afterAll(async () => {
   await pool.end();
 });
 
-describe("#3315 — `fn_upsert_wa_contact` emite na transição", () => {
-  it("a ficha SEM número que ganha um emite UMA vez, com o contato e o número canônicos", async () => {
-    const id = await upsertWaContato("lid", NUMERO_DA_FICHA_VAZIA, LID_VAZIA);
-    expect(id).toBe(ID_VAZIA);
-    // O evento descreve uma gravação que aconteceu.
-    expect(await telefoneDe(ID_VAZIA)).toBe(NUMERO_DA_FICHA_VAZIA);
+describe("#3315 — `fn_upsert_wa_contact` issues on transition", () => {
+  it("the numberless form that receives one is issued ONCE, with the canonical contact and number", async () => {
+    const id = await upsertWaContact("lid", NUMBER_OF_RECORD_EMPTY, LID_EMPTY);
+    expect(id).toBe(ID_EMPTY);
 
-    const eventos = await eventosDe(ID_VAZIA);
-    expect(eventos).toHaveLength(1);
-    expect(eventos[0]).toMatchObject({
+    expect(await phoneOf(ID_EMPTY)).toBe(NUMBER_OF_RECORD_EMPTY);
+
+    const events = await eventsOf(ID_EMPTY);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
       entity_kind: "contact",
-      entity_id: ID_VAZIA,
+      entity_id: ID_EMPTY,
       organization_id: ORG,
-      payload: { phone_number: NUMERO_DA_FICHA_VAZIA },
+      payload: { phone_number: NUMBER_OF_RECORD_EMPTY },
     });
   });
 
-  it("a SEGUNDA chamada com o mesmo número NÃO emite — a ficha já não estava vazia", async () => {
-    await upsertWaContato("lid", NUMERO_DA_FICHA_VAZIA, LID_VAZIA);
-    expect(await eventosDe(ID_VAZIA)).toHaveLength(1);
+  it("the SECOND call with the same number DOES NOT go through — the plug was no longer empty", async () => {
+    await upsertWaContact("lid", NUMBER_OF_RECORD_EMPTY, LID_EMPTY);
+    expect(await eventsOf(ID_EMPTY)).toHaveLength(1);
   });
 
-  it("CONTROLE: sem número no payload não há ganho nem evento", async () => {
-    const id = await upsertWaContato("lid", null, LID_VAZIA);
-    expect(id).toBe(ID_VAZIA);
-    expect(await eventosDe(ID_VAZIA)).toHaveLength(1);
+  it("CONTROL: without a number in the payload there is no gain or event", async () => {
+    const id = await upsertWaContact("lid", null, LID_EMPTY);
+    expect(id).toBe(ID_EMPTY);
+    expect(await eventsOf(ID_EMPTY)).toHaveLength(1);
   });
 
-  it("a PROMOÇÃO de grafia (12→13 do MESMO número) NÃO é ganho de telefone", async () => {
-    const id = await upsertWaContato("phone", GRAFIA_CURTA, null);
-    expect(id).toBe(ID_PROMOCAO);
-    // A grafia curta virou a canônica — e o contato continua alcançável no MESMO
-    // número: ele não ganhou nenhum.
-    expect(await telefoneDe(ID_PROMOCAO)).toBe(NUMERO_PROMOVIDO);
-    expect(await eventosDe(ID_PROMOCAO)).toHaveLength(0);
+  it("spelling PROMOTION (12→13 of the SAME number) is NOT telephone gain", async () => {
+    const id = await upsertWaContact("phone", GRAFIA_SHORT, null);
+    expect(id).toBe(ID_PROMOTION);
+
+
+    expect(await phoneOf(ID_PROMOTION)).toBe(NUMBER_PROMOVIDO);
+    expect(await eventsOf(ID_PROMOTION)).toHaveLength(0);
   });
 
-  it("contato NOVO não emite — ninguém ganhou um telefone, ele nasceu com um", async () => {
-    const id = await upsertWaContato("phone", "+5541955554444", null);
-    // O id é gerado pela função: o que importa é que NÃO caiu numa ficha que já existia.
-    expect(id).not.toBe(ID_VAZIA);
-    expect(id).not.toBe(ID_PROMOCAO);
-    expect(await telefoneDe(id)).toBe("+5541955554444");
-    expect(await eventosDe(id)).toHaveLength(0);
+  it("NEW contact does not issue — no one got a phone, he was born with one", async () => {
+    const id = await upsertWaContact("phone", "+5541955554444", null);
+
+    expect(id).not.toBe(ID_EMPTY);
+    expect(id).not.toBe(ID_PROMOTION);
+    expect(await phoneOf(id)).toBe("+5541955554444");
+    expect(await eventsOf(id)).toHaveLength(0);
   });
 });
 
-describe("#3315 — `fn_mesclar_contatos` NÃO emite", () => {
-  it("junção sob sessão manager sucede e não emite — o vencedor vazio herda o número em silêncio", async () => {
-    await expect(mesclarComoGerente(ID_VENCEDOR_VAZIO, [ID_PERDEDOR])).resolves.toBeTruthy();
-    expect(await telefoneDe(ID_VENCEDOR_VAZIO)).toBe(NUMERO_DO_PERDEDOR);
-    expect(await eventosDe(ID_VENCEDOR_VAZIO, GOV_ORG)).toHaveLength(0);
+describe("#3315 — `fn_mesclar_contatos` DOES NOT emit", () => {
+  it("join under session manager succeeds and does not issue — empty winner inherits number silently", async () => {
+    await expect(mergeHowManager(ID_VENCEDOR_EMPTY, [ID_PERDEDOR])).resolves.toBeTruthy();
+    expect(await phoneOf(ID_VENCEDOR_EMPTY)).toBe(NUMBER_OF_PERDEDOR);
+    expect(await eventsOf(ID_VENCEDOR_EMPTY, GOV_ORG)).toHaveLength(0);
   });
 });

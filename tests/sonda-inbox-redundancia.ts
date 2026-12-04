@@ -22,8 +22,8 @@ async function main(): Promise<void> {
   await page.goto(`${BASE}/app/inbox`, { waitUntil: "networkidle" });
   await page.waitForTimeout(3500);
 
-  // Quantos canais o socket abriu — a resposta direta sobre a redundância.
-  const canais = async (): Promise<string[]> => {
+
+  const channels = async (): Promise<string[]> => {
     const r = await fetch("https://api.supabase.com/v1/projects/rrydmwnporysaiysiztn/database/query", {
       method: "POST",
       headers: {
@@ -38,18 +38,18 @@ async function main(): Promise<void> {
     return j.map((x) => x.t);
   };
 
-  console.info(`SEM conversa aberta · canais: ${JSON.stringify(await canais())}`);
+  console.info(`SEM conversa aberta · canais: ${JSON.stringify(await channels())}`);
 
-  // Abre uma conversa: é aqui que o SEGUNDO canal nasce.
+
   const item = page.locator("a[href*='/app/inbox/'], [data-conversation-id]").first();
   if (await item.count()) {
     await item.click();
     await page.waitForTimeout(4000);
   }
-  console.info(`COM conversa aberta · canais: ${JSON.stringify(await canais())}`);
+  console.info(`COM conversa aberta · canais: ${JSON.stringify(await channels())}`);
 
-  // O CAMINHO CRUZADO: uma MENSAGEM nova atualiza a LISTA DE CONVERSAS?
-  const antes = (await page.locator("body").textContent())?.length ?? 0;
+
+  const before = (await page.locator("body").textContent())?.length ?? 0;
   const plantada = await mensagemDeSonda(admin, {
     organizationId: ORG,
     conversationId: c.id,
@@ -57,13 +57,13 @@ async function main(): Promise<void> {
     body: `sonda de redundância ${new Date().toISOString().slice(11, 19)}`,
   });
   await page.waitForTimeout(6000);
-  const depois = (await page.locator("body").textContent())?.length ?? 0;
-  console.info(`INSERT em messages → a tela mudou? ${depois !== antes ? "SIM" : "NÃO"} (${antes} → ${depois} chars)`);
+  const after = (await page.locator("body").textContent())?.length ?? 0;
+  console.info(`INSERT em messages → a tela mudou? ${after !== before ? "SIM" : "NÃO"} (${before} → ${after} chars)`);
 
   await page.screenshot({ path: "evidence/wave7-inbox-redundancia.png" });
 
-  // A sonda apaga o que plantou, pelo ID — e `apaga()` estoura se não casar
-  // com exatamente uma linha.
+
+
   await plantada.apaga();
   await browser.close();
 }

@@ -18,11 +18,8 @@ export const CAPACIDADES_DA_ORGANIZACAO = [
 ] as const;
 export type CapacidadeDaOrganizacao = (typeof CAPACIDADES_DA_ORGANIZACAO)[number];
 
-/**
- * O módulo da INSTALAÇÃO que cada capacidade exige (doc 79). A empresa liga a
- * dela;
- */
-const MODULO_DA_CAPACIDADE: Record<CapacidadeDaOrganizacao, ModuloOpcional | null> = {
+
+const MODULE_OF_CAPACITY: Record<CapacidadeDaOrganizacao, ModuloOpcional | null> = {
   propostas: "propostas",
   telefonia: null,
   cadencias: "cadencias",
@@ -30,7 +27,7 @@ const MODULO_DA_CAPACIDADE: Record<CapacidadeDaOrganizacao, ModuloOpcional | nul
   capacidade_do_produto: null,
 };
 
-function objeto(v: unknown): Record<string, unknown> | null {
+function object(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
@@ -40,26 +37,26 @@ function objeto(v: unknown): Record<string, unknown> | null {
  */
 export function capacidadesLigadas(
   settings: unknown,
-  modulos: readonly ModuloOpcional[],
-  telefoniaEmUsoDaOrganizacao = false,
+  modules: readonly ModuloOpcional[],
+  telephonyAtUsageOfOrganization = false,
 ): CapacidadeDaOrganizacao[] {
-  const daEmpresa: CapacidadeDaOrganizacao[] = [];
-  const propostas = objeto(objeto(settings)?.proposals);
-  const moduloDePropostas = MODULO_DA_CAPACIDADE.propostas;
-  if (propostas?.enabled === true && moduloDePropostas && modulos.includes(moduloDePropostas)) {
-    daEmpresa.push("propostas");
+  const ofCompany: CapacidadeDaOrganizacao[] = [];
+  const proposals = object(object(settings)?.proposals);
+  const moduleOfProposals = MODULE_OF_CAPACITY.propostas;
+  if (proposals?.enabled === true && moduleOfProposals && modules.includes(moduleOfProposals)) {
+    ofCompany.push("propostas");
   }
   // Sem módulo de instalação (`null`): a decisão é só da organização, e o sinal
-  // é o tronco salvo.
-  if (telefoniaEmUsoDaOrganizacao) daEmpresa.push("telefonia");
-  const cadencias = objeto(objeto(settings)?.cadencias);
-  const moduloDeCadencias = MODULO_DA_CAPACIDADE.cadencias;
-  if (cadencias?.enabled === true && moduloDeCadencias && modulos.includes(moduloDeCadencias)) {
-    daEmpresa.push("cadencias");
+
+  if (telephonyAtUsageOfOrganization) ofCompany.push("telefonia");
+  const cadences = object(object(settings)?.cadencias);
+  const moduleOfCadences = MODULE_OF_CAPACITY.cadencias;
+  if (cadences?.enabled === true && moduleOfCadences && modules.includes(moduleOfCadences)) {
+    ofCompany.push("cadencias");
   }
-  if (objeto(objeto(settings)?.catalogo)?.apresentacao === true) daEmpresa.push("apresentacao_do_catalogo");
-  if (objeto(objeto(settings)?.catalogo)?.capacidade === true) daEmpresa.push("capacidade_do_produto");
-  return daEmpresa;
+  if (object(object(settings)?.catalogo)?.apresentacao === true) ofCompany.push("apresentacao_do_catalogo");
+  if (object(object(settings)?.catalogo)?.capacidade === true) ofCompany.push("capacidade_do_produto");
+  return ofCompany;
 }
 
 /** Lê a linha da organização. Nunca lança: erro = nenhuma capacidade. */
@@ -68,7 +65,7 @@ export async function capacidadesDaOrganizacao(
   organizationId: string,
 ): Promise<CapacidadeDaOrganizacao[]> {
   try {
-    const [{ data, error }, modulos, telefonia] = await Promise.all([
+    const [{ data, error }, modules, telephony] = await Promise.all([
       db.from("organizations").select("settings").eq("id", organizationId).maybeSingle(),
       modulosLigados(db),
       telefoniaEmUso(db, organizationId),
@@ -80,11 +77,11 @@ export async function capacidadesDaOrganizacao(
       });
       return [];
     }
-    return capacidadesLigadas((data as { settings?: unknown } | null)?.settings, modulos, telefonia);
-  } catch (erro) {
+    return capacidadesLigadas((data as { settings?: unknown } | null)?.settings, modules, telephony);
+  } catch (errorLocal) {
     logger.warn("capacidades da organização: leitura falhou — tratando todas como desligadas", {
       organization_id: organizationId,
-      detalhe: erro instanceof Error ? erro.message : String(erro),
+      detalhe: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),
     });
     return [];
   }

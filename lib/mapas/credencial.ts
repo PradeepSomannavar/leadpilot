@@ -1,4 +1,4 @@
-/** A chave de MAPAS da organização (migration 0504, `map_provider_credentials`). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
@@ -14,7 +14,7 @@ import {
 
 export const PROVEDOR_DE_MAPAS = "google_maps" as const;
 
-/** Chave do Google: letras, números, `_` e `-`. O formato barra colagem errada antes de cifrar. */
+
 export const chaveDeMapasSchema = z
   .string()
   .trim()
@@ -39,15 +39,15 @@ export async function estadoDaChaveDeMapas(
     .eq("provider", PROVEDOR_DE_MAPAS)
     .maybeSingle();
   if (error) throw new Error(`reading the maps key failed: ${error.message}`);
-  const linha = data as { api_key_last4: string; updated_at: string } | null;
+  const row = data as { api_key_last4: string; updated_at: string } | null;
   return {
-    configurada: Boolean(linha),
-    ultimos4: linha?.api_key_last4 ?? null,
-    atualizadaEm: linha?.updated_at ?? null,
+    configurada: Boolean(row),
+    ultimos4: row?.api_key_last4 ?? null,
+    atualizadaEm: row?.updated_at ?? null,
   };
 }
 
-/** A chave em claro, ou `null` (sem chave, leitura falhou, cifra indisponível). Nunca lança. */
+
 export async function lerChaveDeMapas(admin: SupabaseClient, organizationId: string): Promise<string | null> {
   try {
     const { data, error } = await admin
@@ -60,9 +60,9 @@ export async function lerChaveDeMapas(admin: SupabaseClient, organizationId: str
       logger.warn("[mapas] leitura da chave falhou", { organization_id: organizationId, error: error.message });
       return null;
     }
-    const cifrada = (data as { api_key_encrypted: string | null } | null)?.api_key_encrypted;
-    if (!cifrada) return null;
-    return await decryptWebhookSecret(admin, cifrada);
+    const encrypted = (data as { api_key_encrypted: string | null } | null)?.api_key_encrypted;
+    if (!encrypted) return null;
+    return await decryptWebhookSecret(admin, encrypted);
   } catch (err) {
     logger.warn("[mapas] leitura da chave falhou", {
       organization_id: organizationId,
@@ -78,27 +78,27 @@ export async function guardarChaveDeMapas(
   admin: SupabaseClient,
   input: { organizationId: string; chave: string; atorId: string },
 ): Promise<ResultadoDeGravacao> {
-  const cifrada = await encryptWebhookSecret(admin, input.chave);
-  // Sem cifra, não grava: texto claro no banco não é um "modo degradado".
-  if (!cifrada) return { ok: false, erro: "cifra_indisponivel" };
-  const ultimos4 = input.chave.slice(-4);
+  const encrypted = await encryptWebhookSecret(admin, input.chave);
+
+  if (!encrypted) return { ok: false, erro: "cifra_indisponivel" };
+  const last4 = input.chave.slice(-4);
   // `upsert` sobre o índice único `(organization_id, provider)`: trocar a chave
   // é gravar de novo, e um `update` casaria zero linhas em quem nunca gravou.
   const { error } = await admin.from("map_provider_credentials").upsert(
     {
       organization_id: input.organizationId,
       provider: PROVEDOR_DE_MAPAS,
-      api_key_encrypted: cifrada,
-      api_key_last4: ultimos4,
+      api_key_encrypted: encrypted,
+      api_key_last4: last4,
       updated_by: input.atorId,
     },
     { onConflict: "organization_id,provider" },
   );
   if (error) return { ok: false, erro: "erro_ao_gravar", detalhe: error.message };
-  return { ok: true, ultimos4 };
+  return { ok: true, ultimos4: last4 };
 }
 
-/** `true` se havia chave e ela saiu. */
+
 export async function removerChaveDeMapas(admin: SupabaseClient, organizationId: string): Promise<boolean> {
   const { data, error } = await admin
     .from("map_provider_credentials")
@@ -110,39 +110,36 @@ export async function removerChaveDeMapas(admin: SupabaseClient, organizationId:
   return (data ?? []).length > 0;
 }
 
-async function localeDaOrganizacao(admin: SupabaseClient, organizationId: string): Promise<string | null> {
+async function localeOfOrganization(admin: SupabaseClient, organizationId: string): Promise<string | null> {
   const { data } = await admin.from("organizations").select("locale").eq("id", organizationId).maybeSingle();
   return (data as { locale: string | null } | null)?.locale ?? null;
 }
 
-/** Geocodifica um ponto com a chave dada — o botão "Testar" usa antes de gravar. */
+
 export async function testarChaveDeMapas(
   admin: SupabaseClient,
   organizationId: string,
-  chave: string,
-  ponto: { latitude: number; longitude: number },
+  key: string,
+  point: { latitude: number; longitude: number },
 ): Promise<ResultadoDaGeocodificacao> {
-  const idioma = idiomaDaConsulta(await localeDaOrganizacao(admin, organizationId));
-  return geocodificarReverso(chave, ponto, { idioma });
+  const language = idiomaDaConsulta(await localeOfOrganization(admin, organizationId));
+  return geocodificarReverso(key, point, { idioma: language });
 }
 
-/**
- * O endereço aproximado de um pino recebido, ou `null`. Sem chave, não faz rede
- * nenhuma. Nunca lança:
- */
+
 export async function enderecoAproximadoDoPino(
   admin: SupabaseClient,
   organizationId: string,
-  ponto: { latitude: number; longitude: number },
-  opcoes: { fetchImpl?: typeof fetch } = {},
+  point: { latitude: number; longitude: number },
+  options: { fetchImpl?: typeof fetch } = {},
 ): Promise<EnderecoAproximado | null> {
-  const chave = await lerChaveDeMapas(admin, organizationId);
-  if (!chave) return null;
+  const key = await lerChaveDeMapas(admin, organizationId);
+  if (!key) return null;
   try {
-    const idioma = idiomaDaConsulta(await localeDaOrganizacao(admin, organizationId));
-    const r = await geocodificarReverso(chave, ponto, { idioma, fetchImpl: opcoes.fetchImpl });
+    const language = idiomaDaConsulta(await localeOfOrganization(admin, organizationId));
+    const r = await geocodificarReverso(key, point, { idioma: language, fetchImpl: options.fetchImpl });
     if (r.ok) return r.endereco;
-    // O motivo e a mensagem do Google — nunca a URL, que leva a chave.
+
     logger.warn("[mapas] pino sem endereço aproximado", {
       organization_id: organizationId,
       motivo: r.motivo,

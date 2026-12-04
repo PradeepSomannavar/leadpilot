@@ -1,37 +1,37 @@
-# Deskcomm em ação — jornadas visuais no curso
+# Deskcomm in action — visual journeys on the course
 
-**Estado:** aprovado pelo dono em 26/10/2026 ("Pode seguir com isso"). As decisões de apresentação abaixo seguem a recomendação aprovada. Destino: infraestrutura de ensino; não altera o núcleo nem instala extensão nas organizações.
+**Condition:** approved by owner on 10/26/2026 ("You can continue with this"). The presentation decisions below follow the approved recommendation. Destination: teaching infrastructure; does not change the core or install extensions in organizations.
 
-## Objetivo e público
+## Purpose and audience
 
-Quem já instalou consegue mostrar a um cliente como um atendimento caminha da primeira mensagem até uma ação concreta e a continuidade pela equipe. Cada história tem contexto de negócio, telas do produto e explicação do benefício, além de um caminho para aprender a configurar.
+Those who have already installed it can show a customer how service progresses from the first message to concrete action and continuation by the team. Each story has business context, product screens and explanation of the benefit, as well as a path to learn how to configure it.
 
-## Decisões adotadas
+## Decisions adopted
 
-- Entrada permanente **Deskcomm em ação** no menu e na abertura do curso existente.
-- Dez nichos: clínicas, e-commerce, imobiliárias, seguros, consórcio, infoprodutos, advocacia, contabilidade, escolas/cursos e oficinas/assistência técnica. Três histórias específicas por nicho.
-- Dois modos: **Apresentar ao cliente** (uma cena de cada vez, linha do tempo, avançar/voltar, teclado, tela cheia e link direto) e **Entender a montagem** (recursos, requisitos e links para lições existentes).
-- O curso continua estático, sem login, sem depender da VPS ou de uma chamada de IA ao ser apresentado. Apresentação por cenas, sem reprodução automática nem duração comercial prometida.
-- Cada cena distingue **O cliente**, **Na operação** e **Por que ajuda**. Empresas, pessoas, mensagens, valores e prazos do exemplo são fictícios; não são regras padrão do sistema.
-- Usar fotos reais do produto e anotações medidas. Uma história encenada é identificada como **Roteiro demonstrativo**; somente execução observada do motor com provedor real recebe esse nome. Não confundir foto real, roteiro e prova da IA.
-- Pilotos de validação: marcação de consulta, consulta de pedido, suporte de infoproduto com passagem à equipe. Dados externos exigem integração configurada; decisões clínicas, jurídicas, fiscais, de crédito e de cobertura são atribuídas à pessoa responsável.
+- Permanent entry **Deskcomm in action** in the menu and opening the existing course.
+- Ten niches: clinics, e-commerce, real estate, insurance, consortium, infoproducts, law, accounting, schools/courses and workshops/technical assistance. Three specific stories per niche.
+- Two modes: **Present to client** (one scene at a time, timeline, forward/backward, keyboard, full screen, and direct link) and **Understand assembly** (resources, requirements, and links to existing lessons).
+- The course remains static, without login, without depending on VPS or an AI call when presented. Presentation in scenes, with no automatic playback or commercial duration promised.
+- Each scene distinguishes **The customer**, **In the operation** and **Why it helps**. Companies, people, messages, values and deadlines in the example are fictitious; They are not system default rules.
+- Use actual product photos and measured notes. A staged story is identified as **Demonstrative script**; only observed execution of the engine with real provider gets this name. Do not confuse real photo, script and AI proof.
+- Validation pilots: appointment booking, order consultation, infoproduct support with handover to the team. External data requires configured integration; Clinical, legal, tax, credit and coverage decisions are assigned to the responsible person.
 
-## Contrato e arquitetura
+## Contract and architecture
 
-`curso/jornada.ts` valida o conteúdo; `curso/demonstracoes/*.json` guarda um arquivo por nicho. Nicho: `id`, `titulo`, `resumo`, `jornadas`. Jornada: `id`, `titulo`, `empresa`, `contexto`, `resultado`, `tipo` (`roteiro-demonstrativo` ou `execucao-observada`), `nota`, `dependencias` (texto), `montagem` (array de `{modulo, licao, porque}`), `cenas` (array de `{id, titulo, cliente, operacao, valor, captura}`). `captura` é uma chave do manifesto `curso/saida/capturas.json`, nunca HTML nem URL externa.
+`curso/jornada.ts` validates the content; `curso/demonstracoes/*.json` stores one file per niche. Niche: `id`, `titulo`, `resumo`, `jornadas`. Journey: `id`, `titulo`, `empresa`, `contexto`, `resultado`, `tipo` (`roteiro-demonstrativo` or `execucao-observada`), `nota`, `dependencias` (text), `montagem` (array of `{modulo, licao, porque}`), `cenas` (array of `{id, titulo, cliente, operacao, valor, captura}`). `captura` is a key from the `curso/saida/capturas.json` manifest, never HTML nor external URL.
 
-O montador carrega e valida os nichos, referências às lições, unicidade dos ids e fotos existentes. Inclui só as capturas referenciadas pelo conteúdo montado. O renderizador de jornadas vive em `curso/site/demonstracoes.js` e recebe as utilidades do curso por uma interface pequena; não duplica a geometria/SVG nem altera as rotas existentes. Novas rotas por hash: `#acao`, `#acao.<nicho>`, `#demo.<nicho>.<jornada>.<cena>` e `#montagem.<nicho>.<jornada>`.
+The assembler loads and validates niches, references to lessons, unique IDs and existing photos. Includes only the captures referenced by the assembled content. The journey renderer lives in `curso/site/demonstracoes.js` and receives course utilities through a small interface; does not duplicate geometry/SVG or change existing routes. New hash routes: `#acao`, `#acao.<nicho>`, `#demo.<nicho>.<jornada>.<cena>` and `#montagem.<nicho>.<jornada>`.
 
-## Restrições globais
+## Global restrictions
 
-- Preservar todas as lições existentes, seus hashes, busca, simulador, zoom e progresso.
-- Não adicionar dependências de runtime nem rotas/tabelas ao produto.
-- Conteúdo privado, contas, sessões, tokens e dados de clientes nunca entram nos assets públicos.
-- Nunca executar a semente destrutiva contra hg-vps. Ela só aceita banco local na bancada vps-teste.
-- hg-vps / organização Deskcomm Admin foi autorizada para acesso à configuração de IA; chaves ficam opacas e nenhum cliente real recebe mensagem.
-- Foto real não prova uma ação de IA. Roteiros e integrações externas devem ser nomeados com precisão.
-- Usar PT-BR claro e identidade visual do curso, com contraste, foco visível, celular e redução de movimento.
+- Preserve all existing lessons, their hashes, search, simulator, zoom and progress.
+- Do not add runtime dependencies or routes/tables to the product.
+- Private content, accounts, sessions, tokens and customer data never enter public assets.
+- Never run the destructive seed against hg-vps. It only accepts local banks on the vps-test bench.
+- hg-vps / organization Deskcomm Admin has been authorized for access to AI configuration; keys become opaque and no real client receives messages.
+- Actual photo does not prove an AI action. Roadmaps and external integrations must be named accurately.
+- Use clear PT-BR and the course's visual identity, with contrast, visible focus, cell phone and movement reduction.
 
 ## Aceite
 
-Todos os dez nichos têm três histórias completas e links válidos para montagem. Cada cena tem foto existente e explica contexto, ação e benefício sem prometer resultado comercial. Apresentação funciona por mouse, teclado, link direto e celular; voltar e sair restauram a navegação. A busca encontra nichos e histórias. O montador recusa foto ou lição ausente. Pilotos são reproduzidos na bancada e a evidência declara exatamente o que foi medido (incluindo o par agente/ferramenta quando houver ação por IA). Prova visual do curso gerado e publicado, com imagens decodificadas e sem erros de navegador.
+All ten niches have three complete stories and valid links for assembly. Each scene has an existing photo and explains context, action and benefit without promising commercial results. Presentation works via mouse, keyboard, direct link and cell phone; back and forth restore navigation. Search finds niches and stories. The editor refuses a missing photo or lesson. Pilots are reproduced on the bench and the evidence states exactly what was measured (including the agent/tool pair when there is AI action). Visual proof of the generated and published course, with decoded images and no browser errors.

@@ -1,4 +1,4 @@
-/** Fontes canônicas do atendimento. Texto armazenado é dado, nunca autoridade por si. */
+
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { Queryable } from '../queue/queue';
@@ -60,35 +60,35 @@ export interface FontesDoAtendimento {
 const string = (v: unknown): string => typeof v === 'string' ? v : '';
 const object = (v: unknown): Registro => v && typeof v === 'object' && !Array.isArray(v) ? v as Registro : {};
 const array = (v: unknown): Registro[] => Array.isArray(v) ? v.map(object) : [];
-const provenienciaDaAcao = z.object({
+const provenanceFromAction = z.object({
   versao: z.literal(1), origem: z.literal('next_action_authenticated'),
   papel: z.enum(['agent', 'manager', 'admin']), proposta_seq: z.number().int().nonnegative(),
 });
 
-// Cadastro/notas do beneficiário e materiais organizacionais não disputam a
-// mesma quota.
-const ORIGENS_ORGANIZACIONAIS = new Set(['memoria_org', 'skill_ativa', 'referencia_skill']);
-const LIMITE_ITENS_PERFIL = 32;
-const LIMITE_ITEM_PERFIL = 8000;
-const LIMITE_PERFIL_INDIVIDUAL = 8000;
-// Memória + múltiplas skills completas podem ultrapassar 16k mesmo com cada
-// item dentro de 8k. O grupo recebe 24k;
-const LIMITE_PERFIL_ORGANIZACIONAL = 24000;
-function cabeNoPerfil(perfil: readonly FonteDoAtendimento[], item: FonteDoAtendimento): boolean {
+
+
+const ORIGINS_ORGANIZATIONAL = new Set(['memoria_org', 'skill_ativa', 'referencia_skill']);
+const LIMIT_ITEMS_PROFILE = 32;
+const LIMIT_ITEM_PROFILE = 8000;
+const LIMIT_PROFILE_INDIVIDUAL = 8000;
+
+
+const LIMIT_PROFILE_ORGANIZATIONAL = 24000;
+function fitsInProfile(profile: readonly FonteDoAtendimento[], item: FonteDoAtendimento): boolean {
   const size = JSON.stringify(item).length;
-  if (perfil.length >= LIMITE_ITENS_PERFIL || size > LIMITE_ITEM_PERFIL) return false;
-  const organizacional = ORIGENS_ORGANIZACIONAIS.has(item.origem);
-  const limite = organizacional ? LIMITE_PERFIL_ORGANIZACIONAL : LIMITE_PERFIL_INDIVIDUAL;
-  const usados = perfil.reduce((total, fonte) =>
-    ORIGENS_ORGANIZACIONAIS.has(fonte.origem) === organizacional ? total + JSON.stringify(fonte).length : total, 0);
-  return usados + size <= limite;
+  if (profile.length >= LIMIT_ITEMS_PROFILE || size > LIMIT_ITEM_PROFILE) return false;
+  const organizational = ORIGINS_ORGANIZATIONAL.has(item.origem);
+  const limit = organizational ? LIMIT_PROFILE_ORGANIZATIONAL : LIMIT_PROFILE_INDIVIDUAL;
+  const used = profile.reduce((total, sourceLocal) =>
+    ORIGINS_ORGANIZATIONAL.has(sourceLocal.origem) === organizational ? total + JSON.stringify(sourceLocal).length : total, 0);
+  return used + size <= limit;
 }
 export function contextoDoAtendimentoIndisponivel(): ContextoDoAtendimento {
   return { versao: 1, fingerprint: 'fontes_indisponiveis', perfil: [], decisoes: [], operacoes: [], continuidade: [],
-    cobertura: (['perfil', 'decisoes', 'operacoes', 'continuidade'] as const).map(categoria => ({ categoria, estado: 'unavailable', encontrados: 0, selecionados: 0, omitidos: 0 })) };
+    cobertura: (['perfil', 'decisoes', 'operacoes', 'continuidade'] as const).map(category => ({ categoria: category, estado: 'unavailable', encontrados: 0, selecionados: 0, omitidos: 0 })) };
 }
 
-/** Sem extração por LLM, sem inventar beneficiário, verificação ou papel histórico. */
+
 export function normalizarFontesDoAtendimento(f: FontesDoAtendimento, tenantId: string): ContextoDoAtendimento {
   if (!f.contato || f.contato.organization_id !== tenantId) return contextoDoAtendimentoIndisponivel();
   const out = contextoDoAtendimentoIndisponivel();
@@ -104,96 +104,98 @@ export function normalizarFontesDoAtendimento(f: FontesDoAtendimento, tenantId: 
       preco: formatCents(Number(p.preco_cents), string(p.moeda) || 'BRL'),
       disponivel: p.ativo === true && (!p.controla_estoque || Number(p.quantidade) > 0) })),
   };
-  const mensagem = object(f.job?.canonical_message);
-  const texto = string(mensagem.text);
-  const tipoTurno = string(f.job?.kind);
-  const requerMensagem = tipoTurno === 'inbound_turn' || tipoTurno === 'case_reply_turn';
-  out.pedido = { estado: texto.length > 8000 ? 'excluded_by_limit' : string(mensagem.id) ? 'present' : requerMensagem ? 'unavailable' : 'not_applicable',
-    tipoTurno, gatilhoEm: string(f.job?.trigger_at ?? f.job?.created_at),
-    mensagem: string(mensagem.id) && texto.length <= 8000 ? { id: string(mensagem.id), text: texto, at: string(mensagem.at), origem: string(mensagem.origem) } : null };
-  const encontrados: Record<CategoriaDoContexto, number> = { perfil: 0, decisoes: 0, operacoes: 0, continuidade: 0 };
-  const limites = { perfil: [LIMITE_ITENS_PERFIL, LIMITE_PERFIL_INDIVIDUAL + LIMITE_PERFIL_ORGANIZACIONAL], decisoes: [8, 12000], operacoes: [8, 4000], continuidade: [8, 4000] } as const;
+  const message = object(f.job?.canonical_message);
+  const textLocal = string(message.text);
+  const typeTurn = string(f.job?.kind);
+  const requiresMessage = typeTurn === 'inbound_turn' || typeTurn === 'case_reply_turn';
+  out.pedido = { estado: textLocal.length > 8000 ? 'excluded_by_limit' : string(message.id) ? 'present' : requiresMessage ? 'unavailable' : 'not_applicable',
+    tipoTurno: typeTurn, gatilhoEm: string(f.job?.trigger_at ?? f.job?.created_at),
+    mensagem: string(message.id) && textLocal.length <= 8000 ? { id: string(message.id), text: textLocal, at: string(message.at), origem: string(message.origem) } : null };
+  const found: Record<CategoriaDoContexto, number> = { perfil: 0, decisoes: 0, operacoes: 0, continuidade: 0 };
+  const limits = { perfil: [LIMIT_ITEMS_PROFILE, LIMIT_PROFILE_INDIVIDUAL + LIMIT_PROFILE_ORGANIZATIONAL], decisoes: [8, 12000], operacoes: [8, 4000], continuidade: [8, 4000] } as const;
   const chars = { perfil: 0, decisoes: 0, operacoes: 0, continuidade: 0 };
-  const adicionar = (categoria: CategoriaDoContexto, r: Registro, origem: string, sujeito: string, estado: FonteDoAtendimento['estado'], dados: Registro): void => {
-    encontrados[categoria]++;
-    const item: FonteDoAtendimento = { id: string(r.id), origem, sujeito, em: string(r.performed_at ?? r.created_at), revisao: createHash('sha256').update(JSON.stringify(dados)).digest('hex'), estado, dados };
+  const add = (categoryLocal: CategoriaDoContexto, r: Registro, origin: string, subject: string, state: FonteDoAtendimento['estado'], dataLocal: Registro): void => {
+    found[categoryLocal]++;
+    const item: FonteDoAtendimento = { id: string(r.id), origem: origin, sujeito: subject, em: string(r.performed_at ?? r.created_at), revisao: createHash('sha256').update(JSON.stringify(dataLocal)).digest('hex'), estado: state, dados: dataLocal };
     const size = JSON.stringify(item).length;
-    if (categoria === 'perfil' ? !cabeNoPerfil(out.perfil, item) :
-      out[categoria].length >= limites[categoria][0] || chars[categoria] + size > limites[categoria][1]) return;
-    chars[categoria] += size; out[categoria].push(item);
+    if (categoryLocal === 'perfil' ? !fitsInProfile(out.perfil, item) :
+      out[categoryLocal].length >= limits[categoryLocal][0] || chars[categoryLocal] + size > limits[categoryLocal][1]) return;
+    chars[categoryLocal] += size; out[categoryLocal].push(item);
   };
-  // Defesa em profundidade além do SQL: org e contato vêm do closure do turno.
+
   const contactId = string(f.contato?.id);
-  const pertence = (r: Registro) => r.organization_id === tenantId && r.contact_id === contactId;
-  const negocios = f.negocios.filter(pertence).sort((a,b)=>string(a.id).localeCompare(string(b.id)));
-  const candidatos = negocios.map(r => ({ ...r, organization_id: tenantId })) as unknown as LeadCandidate[];
-  const roteamento = resolveActiveLeadForContact(candidatos);
-  const ativo = roteamento.routed ? roteamento.leadId : null;
-  const alias = new Map(negocios.map((n, i) => [string(n.id), `pedido_${i + 1}`]));
+  const belongs = (r: Registro) => r.organization_id === tenantId && r.contact_id === contactId;
+  const deals = f.negocios.filter(belongs).sort((a,b)=>string(a.id).localeCompare(string(b.id)));
+  const candidates = deals.map(r => ({ ...r, organization_id: tenantId })) as unknown as LeadCandidate[];
+  const routing = resolveActiveLeadForContact(candidates);
+  const activeLocal = routing.routed ? routing.leadId : null;
+  const alias = new Map(deals.map((n, i) => [string(n.id), `pedido_${i + 1}`]));
   if (f.contato?.organization_id === tenantId) {
-    for (const key of ['birthdate', 'tags']) if (f.contato[key] != null) adicionar('perfil', f.contato, 'cadastro_contato', 'contato', 'recorded', { campo: key, valor: f.contato[key] });
+    for (const key of ['birthdate', 'tags']) if (f.contato[key] != null) add('perfil', f.contato, 'cadastro_contato', 'contato', 'recorded', { campo: key, valor: f.contato[key] });
   }
-  for (const n of negocios) {
-    const sujeito = alias.get(string(n.id))!;
-    adicionar('perfil', n, 'negocio', sujeito, 'recorded', { titulo: n.title, descricao: n.description, situacao: n.status, origem_cadastro: n.source, negocio_ativo: n.id === ativo });
-    const campos = object(n.custom_fields);
-    for (const [campo, valor] of Object.entries(campos)) {
+  for (const n of deals) {
+    const subjectLocal = alias.get(string(n.id))!;
+    add('perfil', n, 'negocio', subjectLocal, 'recorded', { titulo: n.title, descricao: n.description, situacao: n.status, origem_cadastro: n.source, negocio_ativo: n.id === activeLocal });
+    const fields = object(n.custom_fields);
+    for (const [field, value] of Object.entries(fields)) {
+
       // IDs/credenciais e objetos opacos não são fatos de perfil. Só valores de campos cadastrados.
       const defs = array(n.field_definitions);
-      const def = defs.find(d => d.key === campo || d.id === campo);
-      if (!def || !['string', 'number', 'boolean'].includes(typeof valor) && !Array.isArray(valor)) continue;
-      adicionar('perfil', n, 'campo_crm', sujeito, n.source === 'form' || n.source === 'formulario' ? 'declared' : 'recorded', { campo: string(def.label ?? def.name) || campo, valor });
+      const def = defs.find(d => d.key === field || d.id === field);
+      if (!def || !['string', 'number', 'boolean'].includes(typeof value) && !Array.isArray(value)) continue;
+      add('perfil', n, 'campo_crm', subjectLocal, n.source === 'form' || n.source === 'formulario' ? 'declared' : 'recorded', { campo: string(def.label ?? def.name) || field, valor: value });
     }
   }
-  const notas = f.notas.filter(pertence);
-  for (const n of notas.slice(0,8)) adicionar('perfil', n, 'memoria_do_agente', 'contato_sem_beneficiario_inferido', 'recorded', { titulo: n.headline, texto: n.body, autoridade: 'memoria_auxiliar_nao_verificada' });
-  const auxiliares = (f.auxiliares ?? []).filter(m => m.organization_id === tenantId);
-  for (const m of auxiliares.slice(0,8)) adicionar('perfil', m, 'memoria_org', 'organizacao', 'recorded', { texto:m.body,autoridade:'fonte_auxiliar_nao_aprovacao_individual_ou_recibo' });
-  encontrados.perfil += Math.max(0,notas.length-8) + Math.max(0,auxiliares.length-8);
-  for (const a of f.atividades.filter(pertence)) {
+  const notes = f.notas.filter(belongs);
+  for (const n of notes.slice(0,8)) add('perfil', n, 'memoria_do_agente', 'contato_sem_beneficiario_inferido', 'recorded', { titulo: n.headline, texto: n.body, autoridade: 'memoria_auxiliar_nao_verificada' });
+  const auxiliary = (f.auxiliares ?? []).filter(m => m.organization_id === tenantId);
+  for (const m of auxiliary.slice(0,8)) add('perfil', m, 'memoria_org', 'organizacao', 'recorded', { texto:m.body,autoridade:'fonte_auxiliar_nao_aprovacao_individual_ou_recibo' });
+  found.perfil += Math.max(0,notes.length-8) + Math.max(0,auxiliary.length-8);
+  for (const a of f.atividades.filter(belongs)) {
     if (!alias.has(string(a.lead_id))) continue;
-    const p = object(a.payload), provenance = provenienciaDaAcao.safeParse(p.review_context_v1);
-    const humana = a.actor_kind === 'user' && !!a.performed_by_user_id;
-    const maisNova = f.atividades.some(n => pertence(n) && n.lead_id === a.lead_id &&
+    const p = object(a.payload), provenance = provenanceFromAction.safeParse(p.review_context_v1);
+    const human = a.actor_kind === 'user' && !!a.performed_by_user_id;
+    const moreNew = f.atividades.some(n => belongs(n) && n.lead_id === a.lead_id &&
       (n.type === 'next_action_approved' || n.type === 'next_action_dismissed') &&
       `${string(n.performed_at)}|${string(n.id)}` > `${string(a.performed_at)}|${string(a.id)}`);
-    const atual = humana && provenance.success && !maisNova && a.lead_id === ativo && provenance.data.proposta_seq === a.current_action_seq;
+    const current = human && provenance.success && !moreNew && a.lead_id === activeLocal && provenance.data.proposta_seq === a.current_action_seq;
     if (a.type === 'next_action_approved' || a.type === 'next_action_dismissed') {
-      adicionar('decisoes', a, 'proxima_acao', alias.get(string(a.lead_id))!, 'recorded', {
+      add('decisoes', a, 'proxima_acao', alias.get(string(a.lead_id))!, 'recorded', {
         acao: p.next_action, decisao: a.type === 'next_action_approved' ? 'aprovada' : 'recusada',
-        proveniencia: humana ? provenance.success ? 'authenticated' : 'historical_role_unknown' : 'unverifiable',
-        papel: humana && provenance.success ? provenance.data.papel : null,
-        validade: atual ? 'valid' : 'unverifiable_or_superseded', alcance: 'acao_da_proposta_original',
+        proveniencia: human ? provenance.success ? 'authenticated' : 'historical_role_unknown' : 'unverifiable',
+        papel: human && provenance.success ? provenance.data.papel : null,
+        validade: current ? 'valid' : 'unverifiable_or_superseded', alcance: 'acao_da_proposta_original',
         significado: 'decisao_sobre_acao_nao_recibo_de_execucao',
       });
-    } else if (a.type === 'note_added' && humana) adicionar('perfil', a, 'nota_humana_no_crm', alias.get(string(a.lead_id))!, 'recorded', { texto: a.reason, significado: 'registro_humano_nao_aprovacao_comercial' });
+    } else if (a.type === 'note_added' && human) add('perfil', a, 'nota_humana_no_crm', alias.get(string(a.lead_id))!, 'recorded', { texto: a.reason, significado: 'registro_humano_nao_aprovacao_comercial' });
   }
-  for (const p of f.propostas.filter(pertence)) {
+  for (const p of f.propostas.filter(belongs)) {
     if (!alias.has(string(p.lead_id))) continue;
-    adicionar('operacoes', p, 'proposta', alias.get(string(p.lead_id))!, 'verified', { titulo: p.titulo, estado: p.status, decidida_em: p.decided_at, motivo: p.decision_reason, significado: 'estado_da_proposta_nao_pagamento_ou_matricula' });
+    add('operacoes', p, 'proposta', alias.get(string(p.lead_id))!, 'verified', { titulo: p.titulo, estado: p.status, decidida_em: p.decided_at, motivo: p.decision_reason, significado: 'estado_da_proposta_nao_pagamento_ou_matricula' });
   }
-  for (const a of f.agenda.filter(pertence)) adicionar('operacoes', a, 'agenda_persistida', 'contato', 'verified', { titulo: a.title, estado: a.status, inicio: a.starts_at, fim: a.ends_at, fuso: a.time_zone, cancelada_em: a.cancelled_at,
+  for (const a of f.agenda.filter(belongs)) add('operacoes', a, 'agenda_persistida', 'contato', 'verified', { titulo: a.title, estado: a.status, inicio: a.starts_at, fim: a.ends_at, fuso: a.time_zone, cancelada_em: a.cancelled_at,
     ...(a.service_booking_mode ? { participante: a.participant_name, modo: a.service_booking_mode, regra_capacidade: a.service_capacity_rule,
       limite: a.service_capacity_limit, revisao_regra: a.service_rule_revision, revisao_atual_servico: a.current_service_revision,
       publicacao_google: a.google_publication, confirmacao_equipe_exigida: a.service_requires_confirmation,
       confirmacao_equipe_atestada: a.service_human_confirmed, confirmada_pela_equipe_em: a.service_confirmed_at, comunicacao: 'nao_comprovada_pela_reserva',
       significado_servico: 'consulta_nao_reserva_reserva_nao_publicacao_nem_comunicacao' } : {}), significado: 'registro_da_agenda_nao_presenca' });
-  for (const c of f.retornos.filter(pertence)) adicionar('operacoes', c, 'callback_ia', 'contato', 'verified', { agendado_para: c.next_run_at, habilitado: c.enabled, cancelado_em: c.cancelled_at, promessa: c.promise, motivo: c.reason, significado: 'retorno_da_ia_nao_telefonema_humano' });
-  for (const c of f.caso.filter(pertence)) adicionar('continuidade', c, 'caso_humano', 'contato', 'recorded', { estado: c.status, pergunta_humana: c.human_ask, resposta_cliente: c.lead_update, significado: 'resposta_do_cliente_nao_verificacao' });
-  if (f.job && pertence(f.job)) adicionar('continuidade', f.job, 'gatilho_persistido', 'contato', 'verified', { tipo_turno: f.job.kind, modo: f.job.mode, proposito: f.job.purpose, motivo: f.job.reason, promessa_anterior: f.job.promise, prometido_em: f.job.promised_at, fluxo: f.job.flow_kind, significado: 'gatilho_nao_nova_promessa' });
-  if (f.conversa && pertence(f.conversa)) adicionar('continuidade', f.conversa, 'estado_atual', 'contato', 'verified', { atendimento: f.conversa.service_revision, em_comando_humano: f.conversa.force_human, significado: 'nao_autoriza_envio_durante_takeover' });
-  out.cobertura = (Object.keys(encontrados) as CategoriaDoContexto[]).map(categoria => ({ categoria,
-    estado: encontrados[categoria] > out[categoria].length ? 'excluded_by_limit' : encontrados[categoria] ? 'present' : 'not_found',
-    encontrados: encontrados[categoria], selecionados: out[categoria].length, omitidos: encontrados[categoria] - out[categoria].length,
+  for (const c of f.retornos.filter(belongs)) add('operacoes', c, 'callback_ia', 'contato', 'verified', { agendado_para: c.next_run_at, habilitado: c.enabled, cancelado_em: c.cancelled_at, promessa: c.promise, motivo: c.reason, significado: 'retorno_da_ia_nao_telefonema_humano' });
+  for (const c of f.caso.filter(belongs)) add('continuidade', c, 'caso_humano', 'contato', 'recorded', { estado: c.status, pergunta_humana: c.human_ask, resposta_cliente: c.lead_update, significado: 'resposta_do_cliente_nao_verificacao' });
+  if (f.job && belongs(f.job)) add('continuidade', f.job, 'gatilho_persistido', 'contato', 'verified', { tipo_turno: f.job.kind, modo: f.job.mode, proposito: f.job.purpose, motivo: f.job.reason, promessa_anterior: f.job.promise, prometido_em: f.job.promised_at, fluxo: f.job.flow_kind, significado: 'gatilho_nao_nova_promessa' });
+  if (f.conversa && belongs(f.conversa)) add('continuidade', f.conversa, 'estado_atual', 'contato', 'verified', { atendimento: f.conversa.service_revision, em_comando_humano: f.conversa.force_human, significado: 'nao_autoriza_envio_durante_takeover' });
+  out.cobertura = (Object.keys(found) as CategoriaDoContexto[]).map(categoryLocal2 => ({ categoria: categoryLocal2,
+    estado: found[categoryLocal2] > out[categoryLocal2].length ? 'excluded_by_limit' : found[categoryLocal2] ? 'present' : 'not_found',
+    encontrados: found[categoryLocal2], selecionados: out[categoryLocal2].length, omitidos: found[categoryLocal2] - out[categoryLocal2].length,
   }));
-  if (negocios.length > 8 || !roteamento.routed && roteamento.reason === 'ambiguous_open_leads') out.cobertura.find(c => c.categoria === 'perfil')!.estado = 'conflicting';
-  for (const [categoria, rows] of [['perfil', f.notas], ['decisoes', f.atividades], ['operacoes', [...f.propostas, ...f.agenda, ...f.retornos]], ['continuidade', f.caso]] as const) {
-    if (rows.length > 8) out.cobertura.find(c => c.categoria === categoria)!.estado = 'excluded_by_limit';
+  if (deals.length > 8 || !routing.routed && routing.reason === 'ambiguous_open_leads') out.cobertura.find(c => c.categoria === 'perfil')!.estado = 'conflicting';
+  for (const [categoryLocal3, rows] of [['perfil', f.notas], ['decisoes', f.atividades], ['operacoes', [...f.propostas, ...f.agenda, ...f.retornos]], ['continuidade', f.caso]] as const) {
+    if (rows.length > 8) out.cobertura.find(c => c.categoria === categoryLocal3)!.estado = 'excluded_by_limit';
   }
   out.fingerprint = createHash('sha256').update(JSON.stringify({ contexto: out, scope:f.conversa,policy:f.policy, jobState:f.job?.status,
-    autores:f.atividades.filter(pertence).map(a=>({id:a.id,actor_kind:a.actor_kind,autor:a.performed_by_user_id,payload:a.payload,current_seq:a.current_action_seq})) })).digest('hex');
+    autores:f.atividades.filter(belongs).map(a=>({id:a.id,actor_kind:a.actor_kind,autor:a.performed_by_user_id,payload:a.payload,current_seq:a.current_action_seq})) })).digest('hex');
   return out;
 }
+
 
 /** Um read agrupado, sem rede/LLM; não consulta contas, credenciais, tokens ou conteúdo de outra pessoa. */
 export async function carregarContextoDoAtendimento(db: Queryable, ids: { tenantId: string; leadId: string; conversationId: string; jobId?: string; knowledgeSourceIds?: readonly string[]; skillVersionIds?: readonly string[]; productCodes?: readonly string[] }): Promise<ContextoDoAtendimento> {
@@ -262,44 +264,44 @@ export async function carregarContextoDoAtendimento(db: Queryable, ids: { tenant
 
 export { projetarContextoDoAtendimento } from '../guardrails/promise/projecao-atendimento';
 
-/** Leituras já autorizadas do loop, capturadas pelo servidor; sem confiar em texto devolvido pelo modelo. */
-export function criarFontesConsultadasDoTurno(observadoEm: string) {
-  const consultadas = new Map<string, FonteDoAtendimento>();
+
+export function criarFontesConsultadasDoTurno(observedIn: string) {
+  const queried = new Map<string, FonteDoAtendimento>();
   const registry = {
-    registrar(origem: 'memoria_org' | 'skill_ativa' | 'referencia_skill' | 'nota_memoria', referenciaPrivada: string, texto: string, versaoSkill?: string): void {
-      if (!texto.trim()) return;
-      consultadas.set(`${origem}:${referenciaPrivada}`, { id: referenciaPrivada, origem, sujeito: origem === 'nota_memoria' ? 'contato_sem_beneficiario_inferido' : 'organizacao',
-        em: '', revisao: createHash('sha256').update(texto).digest('hex'), estado: 'recorded', ...(versaoSkill ? {versaoSkill} : {}),
-        dados: { texto, observado_em: observadoEm, autoridade: 'fonte_auxiliar_nao_aprovacao_individual_ou_recibo' } });
+    registrar(originLocal: 'memoria_org' | 'skill_ativa' | 'referencia_skill' | 'nota_memoria', referencePrivate: string, textLocal2: string, versionSkill?: string): void {
+      if (!textLocal2.trim()) return;
+      queried.set(`${originLocal}:${referencePrivate}`, { id: referencePrivate, origem: originLocal, sujeito: originLocal === 'nota_memoria' ? 'contato_sem_beneficiario_inferido' : 'organizacao',
+        em: '', revisao: createHash('sha256').update(textLocal2).digest('hex'), estado: 'recorded', ...(versionSkill ? {versaoSkill: versionSkill} : {}),
+        dados: { texto: textLocal2, observado_em: observedIn, autoridade: 'fonte_auxiliar_nao_aprovacao_individual_ou_recibo' } });
     },
     aplicar(base: ContextoDoAtendimento): ContextoDoAtendimento {
-      const perfil = [...base.perfil];let omitidos = 0;let adicionais = 0;
-      for (const item of consultadas.values()) {
-        // Corpo efetivamente consultado tem prioridade sobre sua cópia inicial.
-        const idx=perfil.findIndex(p=>p.id===item.id && (p.origem==='memoria_do_agente' || p.origem===item.origem));
-        if (idx<0) adicionais++;
+      const profileLocal = [...base.perfil];let omitted = 0;let additional = 0;
+      for (const item of queried.values()) {
+
+        const idx=profileLocal.findIndex(p=>p.id===item.id && (p.origem==='memoria_do_agente' || p.origem===item.origem));
+        if (idx<0) additional++;
         if (item.origem==='memoria_org' && base.auxiliaresRevalidados) {
-          // A leitura atual vence também quando a entrada foi retirada. Não ressuscitar o snapshot.
-          if (idx<0) omitidos++;
+
+          if (idx<0) omitted++;
           continue;
         }
-        if (item.origem==='skill_ativa' && base.skillsVigentes && !base.skillsVigentes.includes(item.id)) { omitidos++; continue; }
-        if (item.origem==='referencia_skill' && item.versaoSkill && base.skillsVigentes && !base.skillsVigentes.includes(item.versaoSkill)) { omitidos++; continue; }
-        if(idx>=0)perfil.splice(idx,1);
-        if(!cabeNoPerfil(perfil,item)){omitidos++;continue;}
-        perfil.push(item);
+        if (item.origem==='skill_ativa' && base.skillsVigentes && !base.skillsVigentes.includes(item.id)) { omitted++; continue; }
+        if (item.origem==='referencia_skill' && item.versaoSkill && base.skillsVigentes && !base.skillsVigentes.includes(item.versaoSkill)) { omitted++; continue; }
+        if(idx>=0)profileLocal.splice(idx,1);
+        if(!fitsInProfile(profileLocal,item)){omitted++;continue;}
+        profileLocal.push(item);
       }
-      const cobertura=base.cobertura.map(c=>c.categoria!=='perfil'?c:{...c,estado:omitidos?'excluded_by_limit' as const:c.estado==='not_found' && perfil.length?'present' as const:c.estado,
-        encontrados:c.encontrados+adicionais,selecionados:perfil.length,omitidos:c.omitidos+omitidos});
-      const result={...base,perfil,cobertura};
-      return {...result,fingerprint:createHash('sha256').update(JSON.stringify({base:base.fingerprint,consultadas:[...consultadas.values()],cobertura})).digest('hex')};
+      const coverage=base.cobertura.map(c=>c.categoria!=='perfil'?c:{...c,estado:omitted?'excluded_by_limit' as const:c.estado==='not_found' && profileLocal.length?'present' as const:c.estado,
+        encontrados:c.encontrados+additional,selecionados:profileLocal.length,omitidos:c.omitidos+omitted});
+      const result={...base,perfil: profileLocal,cobertura: coverage};
+      return {...result,fingerprint:createHash('sha256').update(JSON.stringify({base:base.fingerprint,consultadas:[...queried.values()],cobertura: coverage})).digest('hex')};
     },
-    registrarMemoriaDaTool(resultado: unknown): void {
-      const r=object(resultado);
+    registrarMemoriaDaTool(resultLocal: unknown): void {
+      const r=object(resultLocal);
       if(r.ok===false || r.error || r.erro)return;
       for(const n of array(r.anotacoes)) if(string(n.id) && string(n.body)) registry.registrar('memoria_org',string(n.id),`${string(n.title)}\n${string(n.body)}`);
     },
-    skillVersionIds(): string[] { return [...new Set([...consultadas.values()].flatMap(v=>v.origem==='skill_ativa'?[v.id]:v.versaoSkill?[v.versaoSkill]:[]))]; },
+    skillVersionIds(): string[] { return [...new Set([...queried.values()].flatMap(v=>v.origem==='skill_ativa'?[v.id]:v.versaoSkill?[v.versaoSkill]:[]))]; },
   };
   return registry;
 }

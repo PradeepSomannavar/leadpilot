@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/* ── dublês de infraestrutura (mesmo molde do teste de auditoria do #1755) ── */
+
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
@@ -24,8 +24,8 @@ vi.mock("@/lib/mcp/conferencia-de-campos", () => ({
   conferirCamposPersonalizados: vi.fn(async () => ({ custom_fields: undefined, recusados: [] })),
 }));
 
-// A lateral do atendimento renderiza o diálogo de módulos (#3008), que usa os
-// três componentes do pacote; o dublê precisa cobrir os três, não só o do card.
+
+
 vi.mock("@hello-pangea/dnd", () => ({
   DragDropContext: ({ children }: { children: unknown }) => children,
   Droppable: ({ children }: { children: (p: unknown) => unknown }) =>
@@ -61,58 +61,58 @@ import type { Lead } from "@/lib/types/leads";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const PIPELINE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const ETAPA = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const STAGE = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const LEAD = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 
-/** O negócio da issue: R$ 3.000 de setup e R$ 500 por mês, 12 meses. */
+
 const SETUP = 300000;
-const MENSALIDADE = 50000;
+const MONTHLYFEE = 50000;
 
-/* ────────────────────────── 1. o schema ────────────────────────── */
 
-describe("o schema aceita valor único E recorrente, sem somar", () => {
-  it("guarda os dois separados — 3000 de setup + 500/mês não viram 3500", () => {
+
+describe("the schema accepts a single AND recurring value, without adding", () => {
+  it("keep the two separate — 3000 of setup + 500/month do not turn into 3500", () => {
     const parsed = createLeadSchema.parse({
       pipeline_id: PIPELINE,
-      stage_id: ETAPA,
+      stage_id: STAGE,
       title: "Clínica Vida Odonto — implantação + gestão",
       value_cents: SETUP,
-      recurring_value_cents: MENSALIDADE,
+      recurring_value_cents: MONTHLYFEE,
       recurring_period: PERIODICIDADE_PADRAO,
       recurring_months: 12,
     });
 
     expect(parsed.value_cents).toBe(SETUP);
-    expect(parsed.recurring_value_cents).toBe(MENSALIDADE);
+    expect(parsed.recurring_value_cents).toBe(MONTHLYFEE);
     expect(parsed.recurring_period).toBe("monthly");
     expect(parsed.recurring_months).toBe(12);
-    // CONTROLE: a soma é o defeito que a fatia existe para não repetir.
-    expect(parsed.value_cents).not.toBe(SETUP + MENSALIDADE);
+
+    expect(parsed.value_cents).not.toBe(SETUP + MONTHLYFEE);
   });
 
-  it("recusa valor recorrente NEGATIVO — mensalidade é dinheiro", () => {
-    const recusa = createLeadSchema.safeParse({
+  it("refuses recurring value NEGATIVE — monthly fee is money", () => {
+    const refusal = createLeadSchema.safeParse({
       pipeline_id: PIPELINE,
-      stage_id: ETAPA,
+      stage_id: STAGE,
       title: "Negócio com mensalidade negativa",
       recurring_value_cents: -1,
     });
-    expect(recusa.success, "o schema aceitou recorrente negativo").toBe(false);
+    expect(refusal.success, "o schema aceitou recorrente negativo").toBe(false);
 
-    const noPatch = updateLeadSchema.safeParse({ recurring_value_cents: -500 });
-    expect(noPatch.success, "o PATCH aceitou recorrente negativo").toBe(false);
+    const inPatch = updateLeadSchema.safeParse({ recurring_value_cents: -500 });
+    expect(inPatch.success, "o PATCH aceitou recorrente negativo").toBe(false);
   });
 
-  it("recusa periodicidade que a v1 não conhece e duração zero", () => {
-    const base = { pipeline_id: PIPELINE, stage_id: ETAPA, title: "Deal" };
+  it("refuses periodicity that v1 does not know and zero duration", () => {
+    const base = { pipeline_id: PIPELINE, stage_id: STAGE, title: "Deal" };
     expect(createLeadSchema.safeParse({ ...base, recurring_period: "yearly" }).success).toBe(false);
     expect(createLeadSchema.safeParse({ ...base, recurring_months: 0 }).success).toBe(false);
   });
 
-  it("retrocompatível: sem os campos novos, nada aparece e o valor único segue igual", () => {
+  it("backwards compatible: without the new fields, nothing appears and the single value remains the same", () => {
     const parsed = createLeadSchema.parse({
       pipeline_id: PIPELINE,
-      stage_id: ETAPA,
+      stage_id: STAGE,
       title: "Negócio só com setup",
       value_cents: SETUP,
     });
@@ -121,19 +121,19 @@ describe("o schema aceita valor único E recorrente, sem somar", () => {
     expect(parsed.recurring_period).toBeUndefined();
     expect(parsed.recurring_months).toBeUndefined();
 
-    // O PATCH de hoje (só valor) continua válido.
+
     expect(updateLeadSchema.safeParse({ value_cents: SETUP }).success).toBe(true);
-    // E o PATCH consegue LIMPAR o recorrente (nulo explícito).
+
     expect(updateLeadSchema.safeParse({ recurring_value_cents: null }).success).toBe(true);
   });
 });
 
-/* ────────────────────────── 2. a régua pura ────────────────────────── */
 
-describe("a régua do recorrente (pura)", () => {
-  it("recorrente sem periodicidade nasce MENSAL, e nulo limpa o trio inteiro", () => {
-    expect(recorrenciaParaGravar({ recurring_value_cents: MENSALIDADE })).toEqual({
-      recurring_value_cents: MENSALIDADE,
+
+describe("the appellant's rule (pure)", () => {
+  it("recurring without periodicity is born MONTHLY, and null clears the entire trio", () => {
+    expect(recorrenciaParaGravar({ recurring_value_cents: MONTHLYFEE })).toEqual({
+      recurring_value_cents: MONTHLYFEE,
       recurring_period: "monthly",
       recurring_months: null,
     });
@@ -144,20 +144,20 @@ describe("a régua do recorrente (pura)", () => {
     });
   });
 
-  it("lê o que a pessoa digita na moeda da organização (a régua dos 3 formulários)", () => {
-    // "1.500,00" em BRL é mil e quinhentos — não 1,50. A vírgula é decimal e o
-    // ponto é milhar quando a moeda tem centavos (#3331).
+  it("reads what the person types in the organization's currency (the 3-form ruler)", () => {
+
+
     expect(lerRecorrenciaDoFormulario("1.500,00", "12", "BRL")).toEqual({
       ok: true,
       trio: { recurring_value_cents: 150000, recurring_period: "monthly", recurring_months: 12 },
     });
-    // Campo vazio = negócio sem recorrência, e o trio inteiro vai nulo.
+
     expect(lerRecorrenciaDoFormulario("  ", "", "BRL")).toEqual({
       ok: true,
       trio: { recurring_value_cents: null, recurring_period: null, recurring_months: null },
     });
-    // Duração sem mensalidade é RECUSA (o banco não aceita o órfão), e texto
-    // que não é número inteiro também — nada de "12 meses" virar 12 calado.
+
+
     expect(lerRecorrenciaDoFormulario("", "12", "BRL")).toEqual({
       ok: false,
       campo: "valor",
@@ -175,25 +175,25 @@ describe("a régua do recorrente (pura)", () => {
     });
   });
 
-  it("escreve o rótulo de quem vende por mês e não inventa um para quem não tem", () => {
-    const rotulo = rotuloDaRecorrencia(MENSALIDADE, "monthly", "BRL", { semCentavos: true });
-    expect(rotulo).toMatch(/500\/month$/);
-    expect(rotulo).toMatch(/^R\$\s*500\/month$/);
+  it("write the label for those who sell each month and don't invent one for those who don't have one", () => {
+    const label = rotuloDaRecorrencia(MONTHLYFEE, "monthly", "BRL", { semCentavos: true });
+    expect(label).toMatch(/500\/month$/);
+    expect(label).toMatch(/^R\$\s*500\/month$/);
     expect(rotuloDaRecorrencia(null, null, "BRL")).toBeNull();
   });
 });
 
-/* ──────────────── 3. o handler grava os dois (INSERT/PATCH) ──────────────── */
 
-/** Banco falso do create: responde por tabela e guarda a linha inserida. */
-function supabaseDaCriacao() {
-  const inseridos: Record<string, unknown>[] = [];
-  const cadeia = (tabela: string) => {
-    const resposta = () => {
-      if (tabela === "crm_stages") {
-        return { data: { id: ETAPA, pipeline_id: PIPELINE, organization_id: ORG }, error: null };
+
+
+function supabaseOfCreation() {
+  const inserted: Record<string, unknown>[] = [];
+  const chain = (table: string) => {
+    const answer = () => {
+      if (table === "crm_stages") {
+        return { data: { id: STAGE, pipeline_id: PIPELINE, organization_id: ORG }, error: null };
       }
-      if (tabela === "organizations") return { data: { currency: "BRL" }, error: null };
+      if (table === "organizations") return { data: { currency: "BRL" }, error: null };
       return { data: null, error: null };
     };
     const q: Record<string, unknown> = {
@@ -202,41 +202,41 @@ function supabaseDaCriacao() {
       is: () => q,
       order: () => q,
       limit: () => q,
-      maybeSingle: async () => resposta(),
-      single: async () => ({ data: { ...inseridos.at(-1), id: LEAD }, error: null }),
-      insert: (linha: Record<string, unknown>) => {
-        inseridos.push(linha);
+      maybeSingle: async () => answer(),
+      single: async () => ({ data: { ...inserted.at(-1), id: LEAD }, error: null }),
+      insert: (row: Record<string, unknown>) => {
+        inserted.push(row);
         return q;
       },
     };
     return q;
   };
-  return { cliente: { from: (t: string) => cadeia(t) } as never, inseridos };
+  return { cliente: { from: (t: string) => chain(t) } as never, inseridos: inserted };
 }
 
-/** Banco falso do update: lê o estado, grava o patch e guarda o que foi enviado. */
-function supabaseDaEdicao(estado: Record<string, unknown>) {
-  const banco: Record<string, unknown> = { ...estado };
-  const atualizacoes: Record<string, unknown>[] = [];
-  const from = (tabela: string) => {
-    if (tabela !== "crm_leads") throw new Error(`tabela inesperada: ${tabela}`);
+
+function supabaseOfEdit(state: Record<string, unknown>) {
+  const database: Record<string, unknown> = { ...state };
+  const updates: Record<string, unknown>[] = [];
+  const from = (table: string) => {
+    if (table !== "crm_leads") throw new Error(`tabela inesperada: ${table}`);
     return {
       select: () => {
-        const leitura: Record<string, unknown> = {};
-        leitura.eq = () => leitura;
-        leitura.maybeSingle = async () => ({ data: { ...banco }, error: null });
-        return leitura;
+        const reading: Record<string, unknown> = {};
+        reading.eq = () => reading;
+        reading.maybeSingle = async () => ({ data: { ...database }, error: null });
+        return reading;
       },
-      update: (valores: Record<string, unknown>) => {
-        atualizacoes.push(valores);
-        const escrita: Record<string, unknown> = {};
-        escrita.eq = () => escrita;
-        escrita.select = () => escrita;
-        escrita.maybeSingle = async () => {
-          Object.assign(banco, valores);
-          return { data: { ...banco }, error: null };
+      update: (values: Record<string, unknown>) => {
+        updates.push(values);
+        const write: Record<string, unknown> = {};
+        write.eq = () => write;
+        write.select = () => write;
+        write.maybeSingle = async () => {
+          Object.assign(database, values);
+          return { data: { ...database }, error: null };
         };
-        return escrita;
+        return write;
       },
     };
   };
@@ -245,8 +245,8 @@ function supabaseDaEdicao(estado: Record<string, unknown>) {
       from,
       rpc: () => ({ then: (fn: (r: { error: null }) => void) => Promise.resolve(fn({ error: null })) }),
     } as never,
-    banco,
-    atualizacoes,
+    banco: database,
+    atualizacoes: updates,
   };
 }
 
@@ -257,12 +257,12 @@ const ctx: HandlerCtx = {
   idioma: "en",
 };
 
-const EXISTENTE = {
+const EXISTING = {
   id: LEAD,
   organization_id: ORG,
   contact_id: null,
   pipeline_id: PIPELINE,
-  stage_id: ETAPA,
+  stage_id: STAGE,
   status: "open",
   title: "Clínica Vida Odonto",
   description: null,
@@ -280,69 +280,69 @@ const EXISTENTE = {
   updated_at: "2026-10-01T12:00:00.000Z",
 };
 
-describe("o handler grava o valor único e o recorrente, sem somar", () => {
+describe("the handler records the unique and recurring value, without adding", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("criação: INSERT carrega os dois valores e a periodicidade", async () => {
-    const db = supabaseDaCriacao();
+  it("creation: INSERT carries both values and the periodicity", async () => {
+    const db = supabaseOfCreation();
     await createLeadHandler(db.cliente, ctx, {
       pipeline_id: PIPELINE,
-      stage_id: ETAPA,
+      stage_id: STAGE,
       title: "Clínica Vida Odonto — implantação + gestão",
       value_cents: SETUP,
-      recurring_value_cents: MENSALIDADE,
+      recurring_value_cents: MONTHLYFEE,
       recurring_period: PERIODICIDADE_PADRAO,
       recurring_months: 12,
       source: "manual",
       tags: [],
     });
 
-    const linha = db.inseridos.at(-1)!;
-    expect(linha.value_cents).toBe(SETUP);
-    expect(linha.recurring_value_cents).toBe(MENSALIDADE);
-    expect(linha.recurring_period).toBe("monthly");
-    expect(linha.recurring_months).toBe(12);
-    // CONTROLE: o `value_cents` NÃO recebeu a soma.
-    expect(linha.value_cents).not.toBe(SETUP + MENSALIDADE);
+    const row = db.inseridos.at(-1)!;
+    expect(row.value_cents).toBe(SETUP);
+    expect(row.recurring_value_cents).toBe(MONTHLYFEE);
+    expect(row.recurring_period).toBe("monthly");
+    expect(row.recurring_months).toBe(12);
+
+    expect(row.value_cents).not.toBe(SETUP + MONTHLYFEE);
   });
 
-  it("criação sem recorrente continua idêntica à de hoje (colunas nulas)", async () => {
-    const db = supabaseDaCriacao();
+  it("creation without recurring remains identical to today (null columns)", async () => {
+    const db = supabaseOfCreation();
     await createLeadHandler(db.cliente, ctx, {
       pipeline_id: PIPELINE,
-      stage_id: ETAPA,
+      stage_id: STAGE,
       title: "Negócio só com setup",
       value_cents: SETUP,
       source: "manual",
       tags: [],
     });
 
-    const linha = db.inseridos.at(-1)!;
-    expect(linha.value_cents).toBe(SETUP);
-    expect(linha.recurring_value_cents).toBeNull();
-    expect(linha.recurring_period).toBeNull();
-    expect(linha.recurring_months).toBeNull();
+    const row = db.inseridos.at(-1)!;
+    expect(row.value_cents).toBe(SETUP);
+    expect(row.recurring_value_cents).toBeNull();
+    expect(row.recurring_period).toBeNull();
+    expect(row.recurring_months).toBeNull();
   });
 
-  it("edição: o PATCH leva o recorrente e não toca no valor único", async () => {
-    const db = supabaseDaEdicao(EXISTENTE);
+  it("edit: PATCH takes the recurring and does not touch the unique value", async () => {
+    const db = supabaseOfEdit(EXISTING);
     await updateLeadHandler(db.cliente, ctx, LEAD, {
-      recurring_value_cents: MENSALIDADE,
+      recurring_value_cents: MONTHLYFEE,
       recurring_months: 6,
     });
 
     const patch = db.atualizacoes.at(-1)!;
-    expect(patch.recurring_value_cents).toBe(MENSALIDADE);
+    expect(patch.recurring_value_cents).toBe(MONTHLYFEE);
     expect(patch.recurring_period).toBe("monthly");
     expect(patch.recurring_months).toBe(6);
     expect(patch).not.toHaveProperty("value_cents");
     expect(db.banco.value_cents).toBe(SETUP);
   });
 
-  it("edição: recorrente nulo limpa periodicidade e duração (sem órfão no banco)", async () => {
-    const db = supabaseDaEdicao({
-      ...EXISTENTE,
-      recurring_value_cents: MENSALIDADE,
+  it("edit: null recurring clears periodicity and duration (no orphan in the bank)", async () => {
+    const db = supabaseOfEdit({
+      ...EXISTING,
+      recurring_value_cents: MONTHLYFEE,
       recurring_period: "monthly",
       recurring_months: 12,
     });
@@ -354,24 +354,24 @@ describe("o handler grava o valor único e o recorrente, sem somar", () => {
     expect(patch.recurring_months).toBeNull();
   });
 
-  it("edição parcial: mandar só a duração não apaga a mensalidade gravada", async () => {
-    const db = supabaseDaEdicao({
-      ...EXISTENTE,
-      recurring_value_cents: MENSALIDADE,
+  it("partial edition: sending only the duration does not delete the recorded monthly fee", async () => {
+    const db = supabaseOfEdit({
+      ...EXISTING,
+      recurring_value_cents: MONTHLYFEE,
       recurring_period: "monthly",
       recurring_months: 12,
     });
     await updateLeadHandler(db.cliente, ctx, LEAD, { recurring_months: 24 });
 
-    expect(db.banco.recurring_value_cents).toBe(MENSALIDADE);
+    expect(db.banco.recurring_value_cents).toBe(MONTHLYFEE);
     expect(db.banco.recurring_period).toBe("monthly");
     expect(db.banco.recurring_months).toBe(24);
   });
 
-  it("edição parcial: mandar só a mensalidade não apaga a duração gravada", async () => {
-    const db = supabaseDaEdicao({
-      ...EXISTENTE,
-      recurring_value_cents: MENSALIDADE,
+  it("partial edition: sending only the monthly fee does not erase the recorded duration", async () => {
+    const db = supabaseOfEdit({
+      ...EXISTING,
+      recurring_value_cents: MONTHLYFEE,
       recurring_period: "monthly",
       recurring_months: 12,
     });
@@ -382,14 +382,14 @@ describe("o handler grava o valor único e o recorrente, sem somar", () => {
   });
 });
 
-/* ──────────── 4. o card e o painel lateral mostram os DOIS ──────────── */
+
 
 function lead(extra: Partial<Lead> = {}): Lead {
   return {
     id: LEAD,
     organization_id: ORG,
     pipeline_id: PIPELINE,
-    stage_id: ETAPA,
+    stage_id: STAGE,
     contact_id: null,
     title: "Clínica Vida Odonto",
     description: null,
@@ -411,35 +411,35 @@ function lead(extra: Partial<Lead> = {}): Lead {
   } as unknown as Lead;
 }
 
-describe("o card do funil", () => {
-  function montarCard(l: Lead) {
+describe("the funnel card", () => {
+  function buildCard(l: Lead) {
     const card = buildCardInput(l, { stageName: "Negociação", ownerNames: new Map() });
     return render(createElement(KanbanCard, { card, lead: l, index: 0, pipelineId: PIPELINE }));
   }
 
-  it("mostra R$ 3.000 + R$ 500/mês — os dois, não a soma", () => {
-    const comRecorrente = lead({
-      recurring_value_cents: MENSALIDADE,
+  it("shows R$3,000 + R$500/month — both, not the sum", () => {
+    const withRecorrente = lead({
+      recurring_value_cents: MONTHLYFEE,
       recurring_period: "monthly",
       recurring_months: 12,
     });
-    montarCard(comRecorrente);
-    const valor = screen.getByTestId("card-valor");
-    expect(valor).toHaveTextContent(/3\.000/);
-    expect(valor).toHaveTextContent(/500\/month/);
-    // CONTROLE: 3.500 é a soma que a fatia não faz.
-    expect(valor).not.toHaveTextContent(/3\.500/);
+    buildCard(withRecorrente);
+    const value = screen.getByTestId("card-valor");
+    expect(value).toHaveTextContent(/3\.000/);
+    expect(value).toHaveTextContent(/500\/month/);
+
+    expect(value).not.toHaveTextContent(/3\.500/);
   });
 
-  it("negócio só com valor único continua com a linha de hoje", () => {
-    montarCard(lead());
-    const valor = screen.getByTestId("card-valor");
-    expect(valor).toHaveTextContent(/3\.000/);
-    expect(valor).not.toHaveTextContent(/month/);
+  it("business with only unique value continues with today's line", () => {
+    buildCard(lead());
+    const value = screen.getByTestId("card-valor");
+    expect(value).toHaveTextContent(/3\.000/);
+    expect(value).not.toHaveTextContent(/month/);
   });
 });
 
-describe("o painel lateral do atendimento", () => {
+describe("the service side panel", () => {
   const CONTACT_ID = "c0000000-0000-4000-8000-000000000001";
   const get = vi.hoisted(() => vi.fn());
 
@@ -484,8 +484,8 @@ describe("o painel lateral do atendimento", () => {
       },
     }),
   }));
-  // A seção de tarefas do painel (#4630) aparece em toda conversa com contato e tem
-  // testes próprios (tarefa-da-demanda-no-inbox, tarefas-da-demanda-no-painel).
+
+
   vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
   vi.mock("@/hooks/auth/AuthProvider", () => ({
     useAuth: () => ({
@@ -513,7 +513,7 @@ describe("o painel lateral do atendimento", () => {
   vi.mock("@/components/modulos/FichasDoModulo", () => ({ FichasDoModulo: () => null }));
   vi.mock("@/components/voice/DialButton", () => ({ DialButton: () => null }));
 
-  const conversa = {
+  const conversation = {
     id: "cv-1",
     organization_id: "org-1",
     contact_id: CONTACT_ID,
@@ -521,7 +521,7 @@ describe("o painel lateral do atendimento", () => {
     contacts: { id: CONTACT_ID, display_name: "Fulana", name: null, phone_number: "5511999", tags: [] },
   } as unknown as React.ComponentProps<typeof CRMSidePanel>["conversation"];
 
-  const linhaDoLead = (id: string, extra: Record<string, unknown>) => ({
+  const rowLead = (id: string, extra: Record<string, unknown>) => ({
     id,
     title: "Clínica Vida Odonto",
     status: "open",
@@ -544,12 +544,12 @@ describe("o painel lateral do atendimento", () => {
         return Promise.resolve({
           data: {
             leads: [
-              linhaDoLead("l-recorrente", {
-                recurring_value_cents: MENSALIDADE,
+              rowLead("l-recorrente", {
+                recurring_value_cents: MONTHLYFEE,
                 recurring_period: "monthly",
                 recurring_months: 12,
               }),
-              linhaDoLead("l-unico", { title: "Negócio só com setup", value_cents: 120000 }),
+              rowLead("l-unico", { title: "Negócio só com setup", value_cents: 120000 }),
             ],
             orders: [],
             activities: [],
@@ -561,27 +561,27 @@ describe("o painel lateral do atendimento", () => {
     });
   });
 
-  it("a lista de negócios mostra os dois valores, e o de valor único fica como era", async () => {
+  it("the business list shows both values, and the single value remains as it was", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(createElement(QueryClientProvider, { client: qc }, createElement(CRMSidePanel, { conversation: conversa })));
+    render(createElement(QueryClientProvider, { client: qc }, createElement(CRMSidePanel, { conversation: conversation })));
 
     await waitFor(() => expect(screen.getByTestId("inbox-lead-l-recorrente")).toBeTruthy());
-    const comRecorrente = screen.getByTestId("inbox-lead-l-recorrente");
-    expect(comRecorrente).toHaveTextContent(/3\.000/);
-    // O painel mostra CENTAVOS como o resto do dossiê ("R$ 500,00/mês"); o card
-    // é quem abre mão deles, porque a linha dele tem altura fixa.
-    expect(comRecorrente).toHaveTextContent(/500,00\/month/);
+    const withRecorrente = screen.getByTestId("inbox-lead-l-recorrente");
+    expect(withRecorrente).toHaveTextContent(/3\.000/);
 
-    const soUnico = screen.getByTestId("inbox-lead-l-unico");
-    expect(soUnico).toHaveTextContent(/1\.200/);
-    expect(soUnico).not.toHaveTextContent(/month/);
+
+    expect(withRecorrente).toHaveTextContent(/500,00\/month/);
+
+    const onlyUnique = screen.getByTestId("inbox-lead-l-unico");
+    expect(onlyUnique).toHaveTextContent(/1\.200/);
+    expect(onlyUnique).not.toHaveTextContent(/month/);
   });
 });
 
-/* ─────────────────── 5. a última compra e o MCP ─────────────────── */
 
-describe("a última compra do contato", () => {
-  const ganho: LeadGanhoRow = {
+
+describe("the contact's last purchase", () => {
+  const gain: LeadGanhoRow = {
     id: "l-ganho",
     pipeline_id: PIPELINE,
     title: "Implantação + gestão",
@@ -590,28 +590,28 @@ describe("a última compra do contato", () => {
     currency: "BRL",
     closed_at: "2026-10-01T12:00:00.000Z",
     custom_fields: {},
-    recurring_value_cents: MENSALIDADE,
+    recurring_value_cents: MONTHLYFEE,
     recurring_period: "monthly",
     recurring_months: 12,
   } as LeadGanhoRow;
 
-  const compras = montarCompras([ganho]);
+  const purchases = montarCompras([gain]);
 
-  it("mostra o setup e a mensalidade na mesma linha", () => {
-    expect(compras[0]!.recurring_value_cents).toBe(MENSALIDADE);
+  it("shows the setup and the monthly fee on the same line", () => {
+    expect(purchases[0]!.recurring_value_cents).toBe(MONTHLYFEE);
 
-    render(createElement(UltimasCompras, { compras }));
-    const linha = screen.getByTestId("compra-l-ganho");
-    expect(linha).toHaveTextContent(/3\.000/);
-    expect(linha).toHaveTextContent(/500,00\/month/);
+    render(createElement(UltimasCompras, { compras: purchases }));
+    const row = screen.getByTestId("compra-l-ganho");
+    expect(row).toHaveTextContent(/3\.000/);
+    expect(row).toHaveTextContent(/500,00\/month/);
   });
 });
 
-describe("o agente pelo MCP", () => {
+describe("the agent by MCP", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("grava o recorrente e devolve os campos novos no lead", async () => {
-    const db = supabaseDaEdicao(EXISTENTE);
+  it("records the recurring and returns the new fields in the lead", async () => {
+    const db = supabaseOfEdit(EXISTING);
     const mcpCtx = {
       supabase: db.cliente,
       organizationId: ORG,
@@ -620,18 +620,18 @@ describe("o agente pelo MCP", () => {
       idioma: "en",
     } as never;
 
-    const resposta = (await crmUpdateLead.handler(
-      { lead_id: LEAD, recurring_value_cents: MENSALIDADE, recurring_period: PERIODICIDADE_PADRAO },
+    const answer = (await crmUpdateLead.handler(
+      { lead_id: LEAD, recurring_value_cents: MONTHLYFEE, recurring_period: PERIODICIDADE_PADRAO },
       mcpCtx,
     )) as { lead: Record<string, unknown> };
 
-    expect(db.atualizacoes.at(-1)!.recurring_value_cents).toBe(MENSALIDADE);
-    expect(resposta.lead.recurring_value_cents).toBe(MENSALIDADE);
-    expect(resposta.lead.recurring_period).toBe("monthly");
+    expect(db.atualizacoes.at(-1)!.recurring_value_cents).toBe(MONTHLYFEE);
+    expect(answer.lead.recurring_value_cents).toBe(MONTHLYFEE);
+    expect(answer.lead.recurring_period).toBe("monthly");
   });
 
-  it("CONTROLE: negócio sem recorrente devolve null — não inventa mensalidade", async () => {
-    const db = supabaseDaEdicao(EXISTENTE);
+  it("CONTROL: business without recurring returns null — does not invent monthly fees", async () => {
+    const db = supabaseOfEdit(EXISTING);
     const mcpCtx = {
       supabase: db.cliente,
       organizationId: ORG,
@@ -640,11 +640,11 @@ describe("o agente pelo MCP", () => {
       idioma: "en",
     } as never;
 
-    const resposta = (await crmUpdateLead.handler(
+    const answer = (await crmUpdateLead.handler(
       { lead_id: LEAD, title: "Clínica Vida Odonto (renomeado)" },
       mcpCtx,
     )) as { lead: Record<string, unknown> };
 
-    expect(resposta.lead.recurring_value_cents).toBeNull();
+    expect(answer.lead.recurring_value_cents).toBeNull();
   });
 });

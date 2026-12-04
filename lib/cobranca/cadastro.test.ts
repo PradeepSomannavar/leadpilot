@@ -5,9 +5,9 @@ vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: h.ligado }));
 
 import { lerCadastroNaTela, planoInicialDoSeletor, planosNaMoedaDoLink, type PlanoDoCadastro } from "./cadastro";
 
-const plano = (id: string): PlanoDoCadastro => ({ id, nome: id, preco_cents: 4990, moeda: "BRL", intervalo: "mes", trial_dias: 7 });
+const plan = (id: string): PlanoDoCadastro => ({ id, nome: id, preco_cents: 4990, moeda: "BRL", intervalo: "mes", trial_dias: 7 });
 
-function banco(p: { oferecidos: PlanoDoCadastro[]; padrao: string | null; erro?: boolean }) {
+function database(p: { oferecidos: PlanoDoCadastro[]; padrao: string | null; erro?: boolean }) {
   return {
     from: () => {
       const q = {
@@ -24,54 +24,54 @@ function banco(p: { oferecidos: PlanoDoCadastro[]; padrao: string | null; erro?:
 
 beforeEach(() => h.ligado.mockResolvedValue(true));
 
-describe("lerCadastroNaTela — quando o Google some", () => {
-  it("⭐ sem plano nenhum (nem padrão, nem oferecido): nada a escolher e o Google fica — a empresa nasce isenta", async () => {
-    expect(await lerCadastroNaTela(banco({ oferecidos: [], padrao: null }))).toEqual({ oferecidos: [], padraoId: null, exigeEscolha: false });
+describe("lerCadastroNaTela — when Google disappears", () => {
+  it("⭐ Without any plan, default or offered, there is nothing to choose and Google remains; the company is exempt", async () => {
+    expect(await lerCadastroNaTela(database({ oferecidos: [], padrao: null }))).toEqual({ oferecidos: [], padraoId: null, exigeEscolha: false });
   });
 
-  it("⭐ plano oferecido e sem padrão: o Google some e a escolha é obrigatória", async () => {
-    expect((await lerCadastroNaTela(banco({ oferecidos: [plano("a")], padrao: null }))).exigeEscolha).toBe(true);
+  it("⭐ With offered plans but no default, Google disappears and selection is required", async () => {
+    expect((await lerCadastroNaTela(database({ oferecidos: [plan("a")], padrao: null }))).exigeEscolha).toBe(true);
   });
 
-  it("⭐ com padrão: o Google fica (a empresa dele nasce no padrão)", async () => {
-    expect((await lerCadastroNaTela(banco({ oferecidos: [plano("a")], padrao: "p" }))).exigeEscolha).toBe(false);
+  it("⭐ With a default, Google remains and its company starts on the default", async () => {
+    expect((await lerCadastroNaTela(database({ oferecidos: [plan("a")], padrao: "p" }))).exigeEscolha).toBe(false);
   });
 
-  it("cobrança desligada, ou leitura que falha: a tela não esconde nem exige nada (quem recusa é a action)", async () => {
-    expect((await lerCadastroNaTela(banco({ oferecidos: [plano("a")], padrao: null, erro: true }))).exigeEscolha).toBe(false);
+  it("Disabled billing or failed reading neither hides nor requires anything; the action enforces rejection", async () => {
+    expect((await lerCadastroNaTela(database({ oferecidos: [plan("a")], padrao: null, erro: true }))).exigeEscolha).toBe(false);
     h.ligado.mockResolvedValue(false);
-    expect((await lerCadastroNaTela(banco({ oferecidos: [plano("a")], padrao: null }))).exigeEscolha).toBe(false);
+    expect((await lerCadastroNaTela(database({ oferecidos: [plan("a")], padrao: null }))).exigeEscolha).toBe(false);
   });
 });
 
-describe("planoInicialDoSeletor", () => {
-  it("vem marcado o PADRÃO quando ele é oferecido — não o mais barato", () => {
-    expect(planoInicialDoSeletor([plano("barato"), plano("padrao")], "padrao")).toBe("padrao");
+describe("Initial selector plan", () => {
+  it("The offered DEFAULT starts selected, not the cheapest plan", () => {
+    expect(planoInicialDoSeletor([plan("barato"), plan("padrao")], "padrao")).toBe("padrao");
   });
-  it("padrão fora dos oferecidos (ou sem padrão): o primeiro", () => {
-    expect(planoInicialDoSeletor([plano("barato"), plano("outro")], "negociado")).toBe("barato");
+  it("A missing or unavailable default selects the first offered plan", () => {
+    expect(planoInicialDoSeletor([plan("barato"), plan("outro")], "negociado")).toBe("barato");
     expect(planoInicialDoSeletor([], null)).toBeUndefined();
   });
 });
 
-describe("planosNaMoedaDoLink — a moeda que o link pede (migration 9332)", () => {
-  const brl = { ...plano("brl"), moeda: "BRL" };
-  const usd = { ...plano("usd"), moeda: "USD" };
-  const eur = { ...plano("eur"), moeda: "EUR" };
-  const todos = [brl, usd, eur];
+describe("planosNaMoedaDoLink — currency requested by the link (migration 9332)", () => {
+  const brl = { ...plan("brl"), moeda: "BRL" };
+  const usd = { ...plan("usd"), moeda: "USD" };
+  const eur = { ...plan("eur"), moeda: "EUR" };
+  const all = [brl, usd, eur];
 
-  it("sem pedido, a lista inteira, como sempre", () => {
-    expect(planosNaMoedaDoLink(todos, {})).toEqual(todos);
+  it("Without a request, returns the full list as before", () => {
+    expect(planosNaMoedaDoLink(all, {})).toEqual(all);
   });
-  it("?moeda= filtra, sem caixa e com espaços", () => {
-    expect(planosNaMoedaDoLink(todos, { moeda: " usd " })).toEqual([usd]);
+  it("?moeda= filters case-insensitively and trims spaces", () => {
+    expect(planosNaMoedaDoLink(all, { moeda: " usd " })).toEqual([usd]);
   });
-  it("?plano= decide pela moeda do plano escolhido", () => {
-    expect(planosNaMoedaDoLink(todos, { plano: "eur" })).toEqual([eur]);
+  it("?plano= uses the selected plan currency", () => {
+    expect(planosNaMoedaDoLink(all, { plano: "eur" })).toEqual([eur]);
   });
-  it("?moeda= vence o ?plano=, e moeda sem plano oferecido não esvazia a lista", () => {
-    expect(planosNaMoedaDoLink(todos, { moeda: "BRL", plano: "eur" })).toEqual([brl]);
-    expect(planosNaMoedaDoLink(todos, { moeda: "JPY" })).toEqual(todos);
-    expect(planosNaMoedaDoLink(todos, { moeda: ["USD", "EUR"] })).toEqual([usd]);
+  it("?moeda= overrides ?plano=; a currency without offered plans does not empty the list", () => {
+    expect(planosNaMoedaDoLink(all, { moeda: "BRL", plano: "eur" })).toEqual([brl]);
+    expect(planosNaMoedaDoLink(all, { moeda: "JPY" })).toEqual(all);
+    expect(planosNaMoedaDoLink(all, { moeda: ["USD", "EUR"] })).toEqual([usd]);
   });
 });

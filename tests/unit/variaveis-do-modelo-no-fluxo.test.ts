@@ -9,32 +9,32 @@ import { avancarEnrollmentAtivo, type AdminClient, type TickDeps } from "@/lib/f
 import { actionConfigSchema, type FlowGraph } from "@/lib/followup/graph-schema";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 
-function contrato(slots: TemplateContract["slots"]): TemplateContract {
+function contract(slots: TemplateContract["slots"]): TemplateContract {
   return { name: "pedido_web", language: "es", parameterFormat: "POSITIONAL", slots };
 }
-const corpo = (key: string) => ({
+const body = (key: string) => ({
   address: { kind: "body" as const },
   key,
   expects: "text" as const,
   contextBefore: "",
   contextAfter: "",
 });
-const DADOS: DadosParaVariaveis = {
+const DATA: DadosParaVariaveis = {
   nomeDoContato: "Maria José Pereira",
   camposDoNegocio: { produto_nome: "Cafeteira Elétrica", precio: 18990, vacio: "   " },
 };
 
-describe("1. resolução das variáveis", () => {
-  it("⭐ primeiro nome, nome completo, campo de texto e campo numérico", () => {
+describe("1. resolution of variables", () => {
+  it("⭐ first name, full name, text field and numeric field", () => {
     const r = resolverVariaveisDoModelo(
-      contrato([corpo("1"), corpo("2"), corpo("3"), corpo("4")]),
+      contract([body("1"), body("2"), body("3"), body("4")]),
       {
         "1": { kind: "contact_first_name" },
         "2": { kind: "contact_name" },
         "3": { kind: "lead_custom", key: "produto_nome" },
         "4": { kind: "lead_custom", key: "precio" },
       },
-      DADOS,
+      DATA,
     );
     expect(r).toEqual({
       ok: true,
@@ -47,18 +47,18 @@ describe("1. resolução das variáveis", () => {
     });
   });
 
-  it("modelo sem variável: valores vazios, como sempre foi", () => {
-    expect(resolverVariaveisDoModelo(contrato([]), undefined, DADOS)).toEqual({
+  it("model without variable: empty values, as it always was", () => {
+    expect(resolverVariaveisDoModelo(contract([]), undefined, DATA)).toEqual({
       ok: true,
       values: {},
     });
   });
 
-  it("variável sem origem, origem vazia e campo inexistente: recusa, nomeando cada uma", () => {
+  it("variable without origin, empty origin and non-existent field: refuse, naming each one", () => {
     const r = resolverVariaveisDoModelo(
-      contrato([corpo("1"), corpo("2"), corpo("3")]),
+      contract([body("1"), body("2"), body("3")]),
       { "2": { kind: "lead_custom", key: "vacio" }, "3": { kind: "lead_custom", key: "ciudad" } },
-      DADOS,
+      DATA,
     );
     expect(r.ok).toBe(false);
     if (r.ok) return;
@@ -69,9 +69,9 @@ describe("1. resolução das variáveis", () => {
     ]);
   });
 
-  it("variável que não é texto (imagem do cabeçalho) recusa: contato e negócio não têm imagem", () => {
+  it("variable that is not text (header image) refuses: contact and deal have no image", () => {
     const r = resolverVariaveisDoModelo(
-      contrato([
+      contract([
         {
           address: { kind: "header" },
           key: "1",
@@ -81,7 +81,7 @@ describe("1. resolução das variáveis", () => {
         },
       ]),
       { "header:1": { kind: "contact_name" } },
-      DADOS,
+      DATA,
     );
     expect(r).toEqual({
       ok: false,
@@ -89,9 +89,9 @@ describe("1. resolução das variáveis", () => {
     });
   });
 
-  it("nome que é só telefone não vira saudação", () => {
+  it("name that is just a phone number does not become a greeting", () => {
     const r = resolverVariaveisDoModelo(
-      contrato([corpo("1")]),
+      contract([body("1")]),
       { "1": { kind: "contact_first_name" } },
       {
         nomeDoContato: "+55 11 98765-4321",
@@ -102,8 +102,8 @@ describe("1. resolução das variáveis", () => {
   });
 });
 
-describe("2. o grafo guarda o mapa", () => {
-  it("aceita o passo de modelo com o mapa de variáveis", () => {
+describe("2. the graph stores the map", () => {
+  it("accepts the model step with the variable map", () => {
     const r = actionConfigSchema.safeParse({
       mode: "template",
       template_id: "22222222-2222-4222-8222-222222222222",
@@ -115,7 +115,7 @@ describe("2. o grafo guarda o mapa", () => {
     expect(r.success).toBe(true);
   });
 
-  it("recusa chave de campo inválida e origem desconhecida", () => {
+  it("reject invalid field key and unknown origin", () => {
     const base = { mode: "template", template_id: "22222222-2222-4222-8222-222222222222" };
     expect(
       actionConfigSchema.safeParse({
@@ -129,7 +129,7 @@ describe("2. o grafo guarda o mapa", () => {
     ).toBe(false);
   });
 
-  it("o mapa só existe no modo modelo: nos outros modos a chave é recusada", () => {
+  it("the map only exists in model mode: in other modes the key is rejected", () => {
     expect(
       actionConfigSchema.safeParse({
         mode: "text",
@@ -140,9 +140,9 @@ describe("2. o grafo guarda o mapa", () => {
   });
 });
 
-describe("3. o motor leva o mapa do nó até o pedido de envio", () => {
+describe("3. The engine takes the map from the node to the shipping order", () => {
   const NOW = new Date("2026-10-02T12:00:00.000Z");
-  const MAPA = {
+  const MAP = {
     "1": { kind: "contact_first_name" },
     "2": { kind: "lead_custom", key: "produto_nome" },
   } as const;
@@ -169,8 +169,8 @@ describe("3. o motor leva o mapa do nó até o pedido de envio", () => {
     updated_at: NOW.toISOString(),
   };
 
-  it("⭐ o passo de modelo com mapa pede o envio levando o mapa", async () => {
-    const grafo = {
+  it("⭐ the model step with map asks for sending with the map", async () => {
+    const graph = {
       nodes: [
         {
           id: "conf",
@@ -178,7 +178,7 @@ describe("3. o motor leva o mapa do nó até o pedido de envio", () => {
           config: {
             mode: "template",
             template_id: "22222222-2222-4222-8222-222222222222",
-            template_values: MAPA,
+            template_values: MAP,
           },
         },
         { id: "fim", type: "end", config: { outcome: "exhausted" } },
@@ -188,22 +188,22 @@ describe("3. o motor leva o mapa do nó até o pedido de envio", () => {
       ],
     } as unknown as FlowGraph;
     const base = {
-      loadFlowGraph: vi.fn(async () => grafo),
+      loadFlowGraph: vi.fn(async () => graph),
       loadLeadFacts: vi.fn(async () => ({ lead_stage: null, tags: [] })),
       loadEnrollmentEvents: vi.fn(async () => []),
       insertEnrollmentEvent: vi.fn(async () => ({ inserted: true })),
     } as Record<string, unknown>;
     const db = new Proxy(base, {
-      get: (alvo, chave) => alvo[chave as string] ?? (async () => null),
+      get: (target, keyLocal) => target[keyLocal as string] ?? (async () => null),
     }) as unknown as AdminClient;
-    const enqueueJob = vi.fn(async (_req: unknown) => {});
+    const enqueueJob = vi.fn(async (req: unknown) => {});
     const deps = { db, clock: () => NOW, enqueueJob } as unknown as TickDeps;
 
     await avancarEnrollmentAtivo(deps, enrollment);
 
     expect(enqueueJob).toHaveBeenCalledTimes(1);
-    const pedido = enqueueJob.mock.calls[0]![0] as { payload: Record<string, unknown> };
-    expect(pedido.payload.template_id).toBe("22222222-2222-4222-8222-222222222222");
-    expect(pedido.payload.template_values).toEqual(MAPA);
+    const order = enqueueJob.mock.calls[0]![0] as { payload: Record<string, unknown> };
+    expect(order.payload.template_id).toBe("22222222-2222-4222-8222-222222222222");
+    expect(order.payload.template_values).toEqual(MAP);
   });
 });

@@ -9,12 +9,12 @@ import { mensagemDoDiaSemJanela } from "@/lib/agenda/o-que-falta-no-dia";
 
 afterEach(cleanup);
 
-/** Terça, 15 de setembro de 2026, meio-dia — hora de parede do processo. */
-const AGORA = new Date("2026-09-15T12:00:00");
-const RESPONSAVEL: Pessoa = { id: "p1", nome: "Ana", trilha: 1 };
 
-/** Quarta tem grade de hora cheia; domingo (20) não tem horário publicado. */
-const HORARIOS: Record<string, HorarioLivre[]> = {
+const NOW = new Date("2026-09-15T12:00:00");
+const RESPONSIBLE: Pessoa = { id: "p1", nome: "Ana", trilha: 1 };
+
+
+const TIMES: Record<string, HorarioLivre[]> = {
   "2026-09-16": [
     { instante: "2026-09-16T13:00:00.000Z", rotulo: "10:00" },
     { instante: "2026-09-16T14:00:00.000Z", rotulo: "11:00" },
@@ -23,38 +23,38 @@ const HORARIOS: Record<string, HorarioLivre[]> = {
 
 type Props = Partial<ComponentProps<typeof PainelDeMarcacao>>;
 
-function montar(sobre: Props = {}) {
-  const onConfirmar = sobre.onConfirmar ?? vi.fn(async () => undefined);
+function build(about: Props = {}) {
+  const onConfirm = about.onConfirmar ?? vi.fn(async () => undefined);
   render(
     <PainelDeMarcacao
-      ancora={AGORA}
-      agora={AGORA}
-      responsavel={RESPONSAVEL}
+      ancora={NOW}
+      agora={NOW}
+      responsavel={RESPONSIBLE}
       fuso="America/Sao_Paulo"
-      horariosPorDia={HORARIOS}
-      {...sobre}
-      onConfirmar={onConfirmar}
+      horariosPorDia={TIMES}
+      {...about}
+      onConfirmar={onConfirm}
     />,
   );
-  return { onConfirmar };
+  return { onConfirmar: onConfirm };
 }
 
-function painel() {
+function panel() {
   return screen.getByTestId("painel-de-marcacao");
 }
 
-/** Dia → "Outro horário" (quando ela está recolhida) → hora → "Usar". */
-function escolherEncaixe(dia: string, hora: string) {
-  fireEvent.click(screen.getByTestId(`dia-${dia}`));
-  const abrir = screen.queryByTestId("abrir-encaixe");
-  if (abrir) fireEvent.click(abrir);
-  fireEvent.change(screen.getByTestId("hora-do-encaixe"), { target: { value: hora } });
+
+function chooseFit(day: string, hour: string) {
+  fireEvent.click(screen.getByTestId(`dia-${day}`));
+  const open = screen.queryByTestId("abrir-encaixe");
+  if (open) fireEvent.click(open);
+  fireEvent.change(screen.getByTestId("hora-do-encaixe"), { target: { value: hour } });
   fireEvent.click(screen.getByTestId("usar-hora-do-encaixe"));
 }
 
-describe("a opção existe só onde a prop a liga", () => {
-  it("sem `permiteEncaixe` o painel é o de sempre: nenhuma porta, dia sem grade apagado", () => {
-    montar();
+describe("the option exists only where the prop connects", () => {
+  it("without `permiteEncaixe` the panel is as usual: no doors, day without grid off", () => {
+    build();
     fireEvent.click(screen.getByTestId("dia-2026-09-16"));
 
     expect(screen.queryByTestId("abrir-encaixe")).toBeNull();
@@ -62,50 +62,50 @@ describe("a opção existe só onde a prop a liga", () => {
     expect(screen.getByTestId("dia-2026-09-20")).toBeDisabled();
   });
 
-  it("com a prop, o dia com grade oferece 'Outro horário' recolhido, abaixo dos horários", () => {
-    montar({ permiteEncaixe: true });
+  it("with the prop, the gridded day offers 'Other time' collapsed, below the times", () => {
+    build({ permiteEncaixe: true });
     fireEvent.click(screen.getByTestId("dia-2026-09-16"));
 
     expect(screen.getByTestId("horario-10:00")).toBeInTheDocument();
     expect(screen.getByTestId("abrir-encaixe")).toHaveTextContent("Another time");
     expect(screen.queryByTestId("hora-do-encaixe")).toBeNull();
-    const antes = screen.getByTestId("encaixe").compareDocumentPosition(screen.getByTestId("lista-de-horarios"));
-    expect(antes & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    const before = screen.getByTestId("encaixe").compareDocumentPosition(screen.getByTestId("lista-de-horarios"));
+    expect(before & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
-  it("com a prop, o dia SEM horário publicado fica clicável e abre direto no campo de hora", () => {
-    // O servidor aceita o encaixe em qualquer dia de quem publicou a jornada —
-    // o domingo inclusive. Apagar esse dia seria a tela recusando o que a regra aceita.
-    montar({ permiteEncaixe: true });
-    const domingo = screen.getByTestId("dia-2026-09-20");
+  it("with the prop, the day WITHOUT published time is clickable and opens directly in the time field", () => {
 
-    expect(domingo).toBeEnabled();
-    expect(domingo).toHaveAttribute("data-disponivel", "false");
-    fireEvent.click(domingo);
+
+    build({ permiteEncaixe: true });
+    const sunday = screen.getByTestId("dia-2026-09-20");
+
+    expect(sunday).toBeEnabled();
+    expect(sunday).toHaveAttribute("data-disponivel", "false");
+    fireEvent.click(sunday);
     expect(screen.getByTestId("hora-do-encaixe")).toBeInTheDocument();
     expect(screen.getByTestId("encaixe")).toHaveTextContent(mensagemDoDiaSemJanela(true));
     expect(screen.queryByText("No published time slots on this day.")).toBeNull();
-    // Sem horários, o campo vem ANTES da lista vazia — que estica e o jogaria
-    // para o pé da coluna, embaixo de um vão em branco.
-    const depois = screen.getByTestId("encaixe").compareDocumentPosition(screen.getByTestId("lista-de-horarios"));
-    expect(depois & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+
+    const after = screen.getByTestId("encaixe").compareDocumentPosition(screen.getByTestId("lista-de-horarios"));
+    expect(after & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("dia que já passou continua apagado, com a prop ou sem ela", () => {
-    montar({ permiteEncaixe: true });
+  it("day that has passed is still erased, with or without the prop", () => {
+    build({ permiteEncaixe: true });
     expect(screen.getByTestId("dia-2026-09-14")).toBeDisabled();
   });
 
-  it("quem nunca publicou jornada não ganha o encaixe — o servidor recusaria", () => {
-    montar({ permiteEncaixe: true, publicouHorarios: false, horariosPorDia: {} });
+  it("anyone who has never published a journey does not win the slot — the server would refuse", () => {
+    build({ permiteEncaixe: true, publicouHorarios: false, horariosPorDia: {} });
 
     expect(screen.getByTestId("sem-jornada-publicada")).toBeInTheDocument();
     expect(screen.getByTestId("dia-2026-09-16")).toBeDisabled();
     expect(screen.getByTestId("dia-2026-09-20")).toBeDisabled();
   });
 
-  it("sem fuso conhecido não há como dizer que instante é '10:30' — a opção não aparece", () => {
-    montar({ permiteEncaixe: true, fuso: undefined });
+  it("without a known time zone there is no way to tell what time '10:30' is — the option does not appear", () => {
+    build({ permiteEncaixe: true, fuso: undefined });
     fireEvent.click(screen.getByTestId("dia-2026-09-16"));
 
     expect(screen.queryByTestId("abrir-encaixe")).toBeNull();
@@ -113,77 +113,77 @@ describe("a opção existe só onde a prop a liga", () => {
   });
 });
 
-describe("a hora digitada vira o instante no fuso que o painel exibe", () => {
+describe("the time entered becomes the instant in the time zone that the panel displays", () => {
   it.each([
     ["America/Sao_Paulo", "2026-09-16", "10:30", "2026-09-16T13:30:00.000Z"],
-    // Perto da meia-noite, dos dois lados: o dia UTC não é o dia da parede.
+
     ["America/Sao_Paulo", "2026-09-16", "23:45", "2026-09-17T02:45:00.000Z"],
     ["America/Sao_Paulo", "2026-09-20", "00:15", "2026-09-20T03:15:00.000Z"],
     ["Asia/Tokyo", "2026-09-16", "00:30", "2026-09-15T15:30:00.000Z"],
-  ])("%s, %s às %s → %s", async (fuso, dia, hora, esperado) => {
-    const { onConfirmar } = montar({ permiteEncaixe: true, fuso });
+  ])("%s, %s at %s → %s", async (timezone, day, hour, expected) => {
+    const { onConfirmar: onConfirm } = build({ permiteEncaixe: true, fuso: timezone });
 
-    escolherEncaixe(dia, hora);
-    expect(painel()).toHaveAttribute("data-tempo", "confirmando");
+    chooseFit(day, hour);
+    expect(panel()).toHaveAttribute("data-tempo", "confirmando");
 
     fireEvent.click(screen.getByTestId("confirmar-marcacao"));
 
-    await waitFor(() => expect(painel()).toHaveAttribute("data-tempo", "marcado"));
-    expect(onConfirmar).toHaveBeenCalledTimes(1);
-    expect(onConfirmar).toHaveBeenCalledWith(esperado, expect.any(Number));
+    await waitFor(() => expect(panel()).toHaveAttribute("data-tempo", "marcado"));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onConfirm).toHaveBeenCalledWith(expected, expect.any(Number));
   });
 
-  it("sem hora digitada, 'Usar' fica desabilitado", () => {
-    montar({ permiteEncaixe: true });
+  it("without time entered, 'Use' is disabled", () => {
+    build({ permiteEncaixe: true });
     fireEvent.click(screen.getByTestId("dia-2026-09-20"));
     expect(screen.getByTestId("usar-hora-do-encaixe")).toBeDisabled();
   });
 });
 
-describe("a recusa do servidor fica no painel", () => {
-  const OCUPADO =
+describe("the server's refusal is on the panel", () => {
+  const BUSY =
     "This time is already taken on the agent's calendar — by another appointment or by Google Calendar.";
 
-  it("422 mostra a mensagem da rota, o painel não diz 'Marcado.' e a hora digitada fica", async () => {
-    const onConfirmar = vi.fn(async () => {
-      throw new ApiError(422, "agenda_horario_indisponivel", undefined, "req-1", OCUPADO);
+  it("422 shows the route message, the panel does not say 'Marked.' and the time entered is", async () => {
+    const onConfirm = vi.fn(async () => {
+      throw new ApiError(422, "agenda_horario_indisponivel", undefined, "req-1", BUSY);
     });
-    montar({ permiteEncaixe: true, onConfirmar });
+    build({ permiteEncaixe: true, onConfirmar: onConfirm });
 
-    escolherEncaixe("2026-09-16", "10:30");
+    chooseFit("2026-09-16", "10:30");
     fireEvent.click(screen.getByTestId("confirmar-marcacao"));
 
-    expect(await screen.findByTestId("recusa-da-marcacao")).toHaveTextContent(OCUPADO);
-    expect(painel()).toHaveAttribute("data-tempo", "confirmando");
+    expect(await screen.findByTestId("recusa-da-marcacao")).toHaveTextContent(BUSY);
+    expect(panel()).toHaveAttribute("data-tempo", "confirmando");
     expect(screen.queryByText("Booked.")).toBeNull();
     expect(screen.getByTestId("hora-do-encaixe")).toHaveValue("10:30");
 
-    // Voltar para corrigir não apaga o que ela digitou.
+
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByTestId("hora-do-encaixe")).toHaveValue("10:30");
   });
 
-  it("falha sem mensagem da rota (rede, 5xx) diz que não marcou, sem inventar motivo", async () => {
-    const onConfirmar = vi.fn(async () => {
+  it("failure without route message (network, 5xx) says it didn't mark, without inventing a reason", async () => {
+    const onConfirm = vi.fn(async () => {
       throw new ApiError(500, "internal_error", undefined, "req-2", "HTTP 500");
     });
-    montar({ permiteEncaixe: true, onConfirmar });
+    build({ permiteEncaixe: true, onConfirmar: onConfirm });
 
-    escolherEncaixe("2026-09-16", "10:30");
+    chooseFit("2026-09-16", "10:30");
     fireEvent.click(screen.getByTestId("confirmar-marcacao"));
 
-    const recusa = await screen.findByTestId("recusa-da-marcacao");
-    expect(recusa).toHaveTextContent("The appointment wasn't booked. Try again.");
-    expect(recusa).not.toHaveTextContent("HTTP 500");
+    const refusal = await screen.findByTestId("recusa-da-marcacao");
+    expect(refusal).toHaveTextContent("The appointment wasn't booked. Try again.");
+    expect(refusal).not.toHaveTextContent("HTTP 500");
   });
 
-  it("escolher outro horário tira a recusa do anterior da tela", async () => {
-    const onConfirmar = vi.fn(async () => {
-      throw new ApiError(422, "agenda_horario_indisponivel", undefined, "req-3", OCUPADO);
+  it("Choosing another time removes the refusal of the previous one from the screen", async () => {
+    const onConfirm = vi.fn(async () => {
+      throw new ApiError(422, "agenda_horario_indisponivel", undefined, "req-3", BUSY);
     });
-    montar({ permiteEncaixe: true, onConfirmar });
+    build({ permiteEncaixe: true, onConfirmar: onConfirm });
 
-    escolherEncaixe("2026-09-16", "10:30");
+    chooseFit("2026-09-16", "10:30");
     fireEvent.click(screen.getByTestId("confirmar-marcacao"));
     await screen.findByTestId("recusa-da-marcacao");
 
@@ -192,42 +192,42 @@ describe("a recusa do servidor fica no painel", () => {
   });
 });
 
-describe("a confirmação é levada até a vista", () => {
+describe("confirmation is taken to the view", () => {
   const original = Element.prototype.scrollIntoView;
   afterEach(() => {
     Element.prototype.scrollIntoView = original;
   });
 
-  it("escolher o horário do encaixe rola o bloco de confirmação, e a recusa rola de novo", async () => {
+  it("choosing the docking time scrolls the confirmation block, and the refusal scrolls again", async () => {
     const rolou = vi.fn();
     Element.prototype.scrollIntoView = rolou;
-    const onConfirmar = vi.fn(async () => {
+    const onConfirm = vi.fn(async () => {
       throw new ApiError(422, "agenda_horario_indisponivel", undefined, "req-4", "Ocupado.");
     });
-    montar({ permiteEncaixe: true, onConfirmar });
+    build({ permiteEncaixe: true, onConfirmar: onConfirm });
 
-    escolherEncaixe("2026-09-16", "10:30");
+    chooseFit("2026-09-16", "10:30");
     expect(rolou).toHaveBeenCalledWith({ block: "nearest" });
     expect(rolou.mock.contexts.at(-1)).toBe(screen.getByTestId("confirmacao"));
 
-    const antes = rolou.mock.calls.length;
+    const before = rolou.mock.calls.length;
     fireEvent.click(screen.getByTestId("confirmar-marcacao"));
     await screen.findByTestId("recusa-da-marcacao");
-    await waitFor(() => expect(rolou.mock.calls.length).toBeGreaterThan(antes));
+    await waitFor(() => expect(rolou.mock.calls.length).toBeGreaterThan(before));
     expect(rolou.mock.contexts.at(-1)).toBe(screen.getByTestId("confirmacao"));
   });
 });
 
-describe("o calendário não trava no mês seguinte", () => {
-  it("Próximo mês fica clicável mesmo quando a consulta só trouxe este mês, e avisa quem busca", async () => {
-    const onMesVisivel = vi.fn();
-    montar({ onMesVisivel });
+describe("the calendar does not lock to the next month", () => {
+  it("Next month is clickable even when the query only brought this month, and notifies those searching", async () => {
+    const onMonthVisible = vi.fn();
+    build({ onMesVisivel: onMonthVisible });
 
     expect(screen.getByTestId("mes-seguinte")).toBeEnabled();
     fireEvent.click(screen.getByTestId("mes-seguinte"));
 
     await waitFor(() => {
-      expect(onMesVisivel.mock.calls.some((c) => (c[0] as Date).getMonth() === 9)).toBe(true);
+      expect(onMonthVisible.mock.calls.some((c) => (c[0] as Date).getMonth() === 9)).toBe(true);
     });
   });
 });

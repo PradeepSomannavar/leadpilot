@@ -1,7 +1,3 @@
-/**
- * Adapter do canal Datafy — o transporte do parceiro que espelha a Cloud API
- * (recorte do PR #1130, de @vgamkt).
- */
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { canalGraphParceiroLigado, graphPartnerGraphBase, resolveGraphPartnerCreds } from "../graph-parceiro/credentials";
@@ -16,28 +12,22 @@ import type {
 } from "../types";
 import { contactPayload, mediaPayload, toE164Digits } from "./meta-cloud";
 
-const NAO_CONFIGURADO = "datafy_not_configured";
+const NOT_CONFIGURED = "datafy_not_configured";
 
 export const datafyAdapter: ChannelAdapter = {
   provider: "datafy",
 
   resolveRecipient(input: RecipientInput): string | null {
-    // Grupos: a API de grupos da Cloud não faz parte deste seam.
     if (input.isGroup) return null;
     if (!input.phoneNumber) return null;
     const digits = toE164Digits(input.phoneNumber);
     return digits.length > 0 ? digits : null;
   },
 
-  /**
-   * `true` sempre, como o canal oficial (issue #674): a credencial vive na
-   * SESSÃO e este método é síncrono.
-   */
   isConfigured(): boolean {
     return true;
   },
 
-  /** `GET /v1/{phone_number_id}` — o mesmo caminho da saúde do canal oficial. */
   async checkHealth(input: ChannelTenantScope & { sessionRef: string }): Promise<ChannelHealth> {
     if (!canalGraphParceiroLigado()) {
       return { reachable: false, status: null, detail: "canal_desligado_na_instalacao" };
@@ -70,26 +60,23 @@ export const datafyAdapter: ChannelAdapter = {
   },
 
   codes: {
-    notConfigured: NAO_CONFIGURADO,
+    notConfigured: NOT_CONFIGURED,
     sendFailed: "datafy_error",
     unknownError: "datafy_unknown",
   },
 
-  /** Gestão das definições aprovadas pela Graph do parceiro. */
   templates: graphPartnerTemplateOps,
 
-  /** Envia uma DEFINIÇÃO aprovada — a saída do gate de janela de 24h. */
   async sendTemplate(input): Promise<{ externalId: string | null }> {
-    // Mesma régua do `send`: canal desligado na instalação não envia nada.
     if (!canalGraphParceiroLigado()) {
-      throw new Error(`${NAO_CONFIGURADO}: the channel is turned off on this installation (DATAFY_ENABLED).`);
+      throw new Error(`${NOT_CONFIGURED}: the channel is turned off on this installation (DATAFY_ENABLED).`);
     }
     const admin = createAdminClient();
     const creds = await resolveGraphPartnerCreds(admin, {
       organizationId: input.organizationId,
       phoneNumberId: input.sessionRef,
     });
-    if (!creds) throw new Error(`${NAO_CONFIGURADO}: no credential saved for this session.`);
+    if (!creds) throw new Error(`${NOT_CONFIGURED}: no credential saved for this session.`);
 
     const externalId = await sendTemplateForSession(admin, {
       ...(input.beforeSend ? { beforeSend: input.beforeSend } : {}),
@@ -99,8 +86,6 @@ export const datafyAdapter: ChannelAdapter = {
       name: input.name,
       language: input.language,
       values: input.values,
-      // O espelho guarda a definição POR CONEXÃO. Sem o escopo, o mesmo nome e
-      // idioma espelhados também pelo canal oficial dão duas linhas, e a …
       channelSessionId: creds.channelSessionId,
       transport: {
         phoneNumberId: creds.phoneNumberId,
@@ -114,17 +99,17 @@ export const datafyAdapter: ChannelAdapter = {
 
   async send(envelope: OutboundEnvelope): Promise<{ externalId: string | null }> {
     if (!canalGraphParceiroLigado()) {
-      throw new Error(`${NAO_CONFIGURADO}: the channel is turned off on this installation (DATAFY_ENABLED).`);
+      throw new Error(`${NOT_CONFIGURED}: the channel is turned off on this installation (DATAFY_ENABLED).`);
     }
     const creds = await resolveGraphPartnerCreds(createAdminClient(), {
       organizationId: envelope.organizationId,
       phoneNumberId: envelope.sessionRef,
     });
     if (!creds) {
-      throw new Error(`${NAO_CONFIGURADO}: no credential saved for this session.`);
+      throw new Error(`${NOT_CONFIGURED}: no credential saved for this session.`);
     }
 
-    const corpo =
+    const bodyLocal =
       contactPayload(envelope) ??
       mediaPayload(envelope) ??
       { type: "text", text: { body: envelope.body ?? "" } };
@@ -142,7 +127,7 @@ export const datafyAdapter: ChannelAdapter = {
           messaging_product: "whatsapp",
           recipient_type: "individual",
           to: envelope.to,
-          ...corpo,
+          ...bodyLocal,
         }),
       },
     );
@@ -153,8 +138,8 @@ export const datafyAdapter: ChannelAdapter = {
     };
 
     if (!res.ok || body.error) {
-      const detalhe = body.error?.error_data?.details ?? body.error?.message ?? `http_${res.status}`;
-      throw new Error(`datafy_${body.error?.code ?? res.status}: ${detalhe}`);
+      const detailLocal = body.error?.error_data?.details ?? body.error?.message ?? `http_${res.status}`;
+      throw new Error(`datafy_${body.error?.code ?? res.status}: ${detailLocal}`);
     }
 
     return { externalId: body.messages?.[0]?.id ?? null };

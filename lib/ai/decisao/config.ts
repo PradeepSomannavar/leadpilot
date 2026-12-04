@@ -1,4 +1,4 @@
-/** O INTERRUPTOR DO JEV — `organizations.settings.jev`. */
+
 import { z } from "zod";
 
 import { ORIGEM_PADRAO, ORIGENS_DO_JEV } from "./origem";
@@ -7,63 +7,48 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 
 export const ESTADOS_DA_TAREFA = ["observando", "decidindo", "desligada"] as const;
 export type EstadoDaTarefa = (typeof ESTADOS_DA_TAREFA)[number];
-/** Os estados em que a tarefa pergunta ao Jev — desligada não pergunta nada. */
+
 export const ESTADOS_QUE_PERGUNTAM = ["observando", "decidindo"] as const satisfies readonly EstadoDaTarefa[];
 export type EstadoQuePergunta = (typeof ESTADOS_QUE_PERGUNTAM)[number];
 
-/**
- * O que sai para o fornecedor, do mais estreito ao mais largo — a ORDEM é a
- * regra: tarefa que pede mais do que o aceite cobre fica desligada.
- */
+
 export const ALCANCES = ["mensagem", "conversa"] as const;
 export type Alcance = (typeof ALCANCES)[number];
 
-const tarefaGravadaSchema = z.object({
+const storedTaskSchema = z.object({
   estado: z.enum(ESTADOS_DA_TAREFA),
   alterado_em: z.string().datetime().optional(),
   alterado_por: z.string().uuid().optional(),
 });
-export type TarefaGravada = z.infer<typeof tarefaGravadaSchema>;
+export type TarefaGravada = z.infer<typeof storedTaskSchema>;
 
-/**
- * Uma chave por tarefa de `TAREFAS_DO_JEV` — `./tarefas.test.ts` cobra os dois
- * lados, e `./config.test.ts` cobra o `.catch` de CADA chave.
- */
-const tarefaIlegivel = (): TarefaGravada => ({ estado: "desligada" });
-const tarefasSchema = z.object({
-  clima: tarefaGravadaSchema.optional().catch(tarefaIlegivel),
-  manipulacao: tarefaGravadaSchema.optional().catch(tarefaIlegivel),
-  roteador: tarefaGravadaSchema.optional().catch(tarefaIlegivel),
-  humano: tarefaGravadaSchema.optional().catch(tarefaIlegivel),
-  opt_out: tarefaGravadaSchema.optional().catch(tarefaIlegivel),
-  followup: tarefaGravadaSchema.optional().catch(tarefaIlegivel),
-  campo_do_negocio: tarefaGravadaSchema.optional().catch(tarefaIlegivel),
-  sinal_de_urgencia: tarefaGravadaSchema.optional().catch(tarefaIlegivel),
-  afirmacao_de_fato: tarefaGravadaSchema.optional().catch(tarefaIlegivel),
+
+const unreadableTask = (): TarefaGravada => ({ estado: "desligada" });
+const tasksSchema = z.object({
+  clima: storedTaskSchema.optional().catch(unreadableTask),
+  manipulacao: storedTaskSchema.optional().catch(unreadableTask),
+  roteador: storedTaskSchema.optional().catch(unreadableTask),
+  humano: storedTaskSchema.optional().catch(unreadableTask),
+  opt_out: storedTaskSchema.optional().catch(unreadableTask),
+  followup: storedTaskSchema.optional().catch(unreadableTask),
+  campo_do_negocio: storedTaskSchema.optional().catch(unreadableTask),
+  sinal_de_urgencia: storedTaskSchema.optional().catch(unreadableTask),
+  afirmacao_de_fato: storedTaskSchema.optional().catch(unreadableTask),
 });
 
-export const idDaTarefaSchema = tarefasSchema.keyof();
+export const idDaTarefaSchema = tasksSchema.keyof();
 export type IdDaTarefa = z.infer<typeof idDaTarefaSchema>;
 
 export const configDoJevSchema = z
   .object({
     ligado: z.boolean().default(false),
-    /**
-     * O estado do CLIMA na língua da onda 1. `observacao`: o Jev mede, a IA de
-     * sempre decide. `decide`: o Jev decide. Gravar o clima grava os dois.
-     */
+
     modo: z.enum(["observacao", "decide"]).default("observacao"),
-    /** Instalações existentes continuam comparando até o admin escolher o modo independente. */
+
     modo_roteador: z.enum(["comparacao", "sob_demanda"]).default("comparacao"),
-    /**
-     * DE ONDE O JEV RESPONDE (`./origem`): a TypeSafe direto, ou via OpenRouter
-     * reaproveitando a credencial OpenRouter da organização.
-     */
+
     origem: z.enum(ORIGENS_DO_JEV).default(ORIGEM_PADRAO),
-    /**
-     * Quem aceitou mandar a mensagem ao fornecedor estrangeiro, e quando.
-     * `alcance` ausente é o aceite da onda 1: cada mensagem, sozinha.
-     */
+
     aceite: z
       .object({
         em: z.string().datetime(),
@@ -73,11 +58,8 @@ export const configDoJevSchema = z
       })
       .nullable()
       .default(null),
-    /**
-     * Sem `.catch` aqui de propósito: o `tarefas` que nem é objeto não é "uma
-     * tarefa ruim", é config ilegível, e cai no desligado como o aceite torto. …
-     */
-    tarefas: tarefasSchema.optional(),
+
+    tarefas: tasksSchema.optional(),
     alterado_em: z.string().datetime().optional(),
     alterado_por: z.string().uuid().optional(),
   })
@@ -87,7 +69,7 @@ export const configDoJevSchema = z
 
 export type ConfigDoJev = z.infer<typeof configDoJevSchema>;
 
-const DESLIGADO: ConfigDoJev = {
+const DISABLED: ConfigDoJev = {
   ligado: false,
   modo: "observacao",
   modo_roteador: "comparacao",
@@ -100,8 +82,8 @@ export function lerConfigDoJev(settings: unknown): ConfigDoJev {
     settings !== null && typeof settings === "object"
       ? (settings as Record<string, unknown>).jev
       : undefined;
-  const lido = configDoJevSchema.safeParse(jev ?? {});
-  return lido.success ? lido.data : { ...DESLIGADO };
+  const readValue = configDoJevSchema.safeParse(jev ?? {});
+  return readValue.success ? readValue.data : { ...DISABLED };
 }
 
 export type ResultadoDeGravarConfig =
@@ -109,7 +91,7 @@ export type ResultadoDeGravarConfig =
   | { ok: false; motivo: "leitura_falhou" | "config_invalida" | "escrita_recusada" };
 
 export type MudancaDaConfig = Partial<Pick<ConfigDoJev, "ligado" | "modo" | "modo_roteador" | "origem" | "aceite">> & {
-  /** Só as tarefas que mudam; as outras ficam como estão. */
+
   tarefas?: Partial<Record<IdDaTarefa, EstadoDaTarefa>>;
 };
 
@@ -122,85 +104,79 @@ export interface PedidoDeGravarConfig {
   agora?: Date;
 }
 
-const MODO_DO_ESTADO = { observando: "observacao", decidindo: "decide" } as const;
-/** O `modo` da onda 1 dito como estado de tarefa — é o estado do clima quando `tarefas.clima` não existe. */
+const STATE_MODE = { observando: "observacao", decidindo: "decide" } as const;
+
 export const ESTADO_DO_MODO = { observacao: "observando", decide: "decidindo" } as const;
 
-/** A próxima config, sem tocar o banco. Duas regras além de espalhar a mudança: */
-export function mesclar(
-  atual: ConfigDoJev,
-  mudanca: MudancaDaConfig,
-  carimbo: { em: string; por: string },
-): unknown {
-  const { tarefas: tarefasPedidas, ...resto } = mudanca;
-  const pedidas: Partial<Record<IdDaTarefa, EstadoDaTarefa>> = { ...tarefasPedidas };
-  if (pedidas.clima === undefined && mudanca.modo !== undefined) pedidas.clima = ESTADO_DO_MODO[mudanca.modo];
-  const clima = pedidas.clima;
 
-  const tarefas: Partial<Record<IdDaTarefa, TarefaGravada>> = { ...atual.tarefas };
+export function mesclar(
+  current: ConfigDoJev,
+  change: MudancaDaConfig,
+  stamp: { em: string; por: string },
+): unknown {
+  const { tarefas: requestedTasks, ...rest } = change;
+  const requestedItems: Partial<Record<IdDaTarefa, EstadoDaTarefa>> = { ...requestedTasks };
+  if (requestedItems.clima === undefined && change.modo !== undefined) requestedItems.clima = ESTADO_DO_MODO[change.modo];
+  const sentiment = requestedItems.clima;
+
+  const tasks: Partial<Record<IdDaTarefa, TarefaGravada>> = { ...current.tarefas };
   for (const id of idDaTarefaSchema.options) {
-    const estado = pedidas[id];
-    if (estado !== undefined) tarefas[id] = { estado, alterado_em: carimbo.em, alterado_por: carimbo.por };
+    const state = requestedItems[id];
+    if (state !== undefined) tasks[id] = { estado: state, alterado_em: stamp.em, alterado_por: stamp.por };
   }
 
   return {
-    ...atual,
-    ...resto,
-    ...(clima !== undefined && clima !== "desligada" ? { modo: MODO_DO_ESTADO[clima] } : {}),
-    ...(Object.keys(tarefas).length > 0 ? { tarefas } : {}),
-    alterado_em: carimbo.em,
-    alterado_por: carimbo.por,
+    ...current,
+    ...rest,
+    ...(sentiment !== undefined && sentiment !== "desligada" ? { modo: STATE_MODE[sentiment] } : {}),
+    ...(Object.keys(tasks).length > 0 ? { tarefas: tasks } : {}),
+    alterado_em: stamp.em,
+    alterado_por: stamp.por,
   };
 }
 
-/**
- * As tarefas que uma versão MAIS NOVA gravou e esta não conhece, como estão no
- * banco. A leitura as descarta; a escrita as devolve.
- */
-function tarefasDeOutraVersao(settings: Record<string, unknown>): Record<string, unknown> {
+
+function otherVersionTasks(settings: Record<string, unknown>): Record<string, unknown> {
   const jev = settings.jev;
-  const tarefas = jev !== null && typeof jev === "object" ? (jev as Record<string, unknown>).tarefas : undefined;
-  if (tarefas === null || typeof tarefas !== "object" || Array.isArray(tarefas)) return {};
-  const conhecidas: readonly string[] = idDaTarefaSchema.options;
-  return Object.fromEntries(Object.entries(tarefas).filter(([id]) => !conhecidas.includes(id)));
+  const tasks = jev !== null && typeof jev === "object" ? (jev as Record<string, unknown>).tarefas : undefined;
+  if (tasks === null || typeof tasks !== "object" || Array.isArray(tasks)) return {};
+  const knownItems: readonly string[] = idDaTarefaSchema.options;
+  return Object.fromEntries(Object.entries(tasks).filter(([id]) => !knownItems.includes(id)));
 }
 
-/**
- * Lê, mescla e grava. `settings` é jsonb COMPARTILHADO (marca, MFA, IA padrão,
- * onboarding): gravar `{ jev }` sozinho apagaria o resto em silêncio.
- */
+
 export async function gravarConfigDoJev(p: PedidoDeGravarConfig): Promise<ResultadoDeGravarConfig> {
-  const { data: org, error: leituraErr } = await p.admin
+  const { data: org, error: readErr } = await p.admin
     .from("organizations")
     .select("settings")
     .eq("id", p.orgId)
     .maybeSingle();
-  if (leituraErr || !org) return { ok: false, motivo: "leitura_falhou" };
+  if (readErr || !org) return { ok: false, motivo: "leitura_falhou" };
 
-  const settingsAtuais = (org.settings ?? {}) as Record<string, unknown>;
-  const proxima = configDoJevSchema.safeParse(
-    mesclar(lerConfigDoJev(settingsAtuais), p.mudanca, {
+  const currentSettings = (org.settings ?? {}) as Record<string, unknown>;
+  const nextValue = configDoJevSchema.safeParse(
+    mesclar(lerConfigDoJev(currentSettings), p.mudanca, {
       em: (p.agora ?? new Date()).toISOString(),
       por: p.actorUserId,
     }),
   );
-  if (!proxima.success) return { ok: false, motivo: "config_invalida" };
+  if (!nextValue.success) return { ok: false, motivo: "config_invalida" };
 
-  const alheias = tarefasDeOutraVersao(settingsAtuais);
+  const foreignItems = otherVersionTasks(currentSettings);
   const jev =
-    Object.keys(alheias).length === 0
-      ? proxima.data
-      : { ...proxima.data, tarefas: { ...alheias, ...proxima.data.tarefas } };
+    Object.keys(foreignItems).length === 0
+      ? nextValue.data
+      : { ...nextValue.data, tarefas: { ...foreignItems, ...nextValue.data.tarefas } };
 
-  const { data: gravado, error: escritaErr } = await p.admin
+  const { data: recorded, error: writeErr } = await p.admin
     .from("organizations")
-    .update({ settings: { ...settingsAtuais, jev } })
+    .update({ settings: { ...currentSettings, jev } })
     .eq("id", p.orgId)
     .select("settings")
     .maybeSingle();
-  // Zero linhas volta como SUCESSO no PostgREST: sem esta conferência, a tela
-  // diria "ligado" para uma escrita que não aconteceu.
-  if (escritaErr || !gravado) return { ok: false, motivo: "escrita_recusada" };
 
-  return { ok: true, config: proxima.data };
+
+  if (writeErr || !recorded) return { ok: false, motivo: "escrita_recusada" };
+
+  return { ok: true, config: nextValue.data };
 }

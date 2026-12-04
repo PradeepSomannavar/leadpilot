@@ -6,40 +6,40 @@ import {
   lerFeriadoDoTurno,
 } from "@/lib/agent-engine/agent/feriado-nacional";
 
-/** Finados de 2026. */
+/** All Souls' Day 2026. */
 const FINADOS = "2026-11-02";
 
-/** 11h em São Paulo no próprio Finados. */
-const NO_FERIADO = new Date("2026-11-02T14:00:00Z");
-/** 11h em São Paulo na véspera (domingo, 01/11). */
-const NA_VESPERA = new Date("2026-11-01T14:00:00Z");
-/** Quarta-feira comum, 04/11 — e o dia seguinte também. */
-const DIA_COMUM = new Date("2026-11-04T14:00:00Z");
 
-describe("feriadoNacionalNoTurno — hoje e amanhã, no fuso da organização", () => {
-  it("feriado nacional HOJE é dito ao turno", () => {
-    const f = feriadoNacionalNoTurno(NO_FERIADO, "America/Sao_Paulo", null);
+const IN_HOLIDAY = new Date("2026-11-02T14:00:00Z");
+
+const IN_VESPERA = new Date("2026-11-01T14:00:00Z");
+
+const DAY_COMMON = new Date("2026-11-04T14:00:00Z");
+
+describe("holidayNationalNoTurno — today and tomorrow, in the organization’s time zone", () => {
+  it("national holiday TODAY is said to be on shift", () => {
+    const f = feriadoNacionalNoTurno(IN_HOLIDAY, "America/Sao_Paulo", null);
 
     expect(f?.hojeEm).toBe(FINADOS);
     expect(f?.hoje).toBe(true);
-    // Amanhã (03/11) é dia útil — o par existe para o turno poder distinguir.
+
     expect(f?.amanha).toBe(false);
   });
 
-  it("véspera de feriado: o turno fica sabendo que AMANHÃ é feriado", () => {
-    // Sem este caso, uma implementação que só olhasse "hoje" passaria no
-    // anterior e o agente continuaria marcando consulta para o Finados.
-    const f = feriadoNacionalNoTurno(NA_VESPERA, "America/Sao_Paulo", null);
+  it("holiday eve: the shift learns that TOMORROW is a holiday", () => {
+
+
+    const f = feriadoNacionalNoTurno(IN_VESPERA, "America/Sao_Paulo", null);
 
     expect(f?.hoje).toBe(false);
     expect(f?.amanha).toBe(true);
     expect(f?.amanhaEm).toBe(FINADOS);
   });
 
-  it("dia comum: o turno RECEBE a negativa explícita, não o silêncio", () => {
-    // Requisito do defeito: omitir o bloco faria o agente inventar. O fato
-    // negativo tem de estar escrito, e é o texto dele que este caso trava.
-    const f = feriadoNacionalNoTurno(DIA_COMUM, "America/Sao_Paulo", null);
+  it("common day: the shift RECEIVES explicit denial, not silence", () => {
+
+
+    const f = feriadoNacionalNoTurno(DAY_COMMON, "America/Sao_Paulo", null);
 
     expect(f).not.toBeNull();
     expect(f?.hoje).toBe(false);
@@ -47,21 +47,21 @@ describe("feriadoNacionalNoTurno — hoje e amanhã, no fuso da organização", 
     expect(blocoDoFeriado(f)).toContain("and tomorrow (05/11/2026) are NOT national holidays in Brazil.");
   });
 
-  it("O FUSO MANDA NA DATA: 21h30 de 02/11 em São Paulo já é 03/11 em UTC", () => {
-    const instante = new Date("2026-11-03T00:30:00Z");
-    expect(instante.toISOString().slice(0, 10)).toBe("2026-11-03");
+  it("THE TIME ZONE SENDS THE DATE: 9:30 pm on 02/11 in São Paulo is already 03/11 in UTC", () => {
+    const instant = new Date("2026-11-03T00:30:00Z");
+    expect(instant.toISOString().slice(0, 10)).toBe("2026-11-03");
 
-    const f = feriadoNacionalNoTurno(instante, "America/Sao_Paulo", null);
+    const f = feriadoNacionalNoTurno(instant, "America/Sao_Paulo", null);
 
     expect(f?.hojeEm).toBe(FINADOS);
     expect(f?.hoje).toBe(true);
   });
 
-  it("o fuso da ORGANIZAÇÃO e não o de São Paulo: em Fernando de Noronha já é 03/11", () => {
-    const instante = new Date("2026-11-03T02:30:00Z");
+  it("the time zone of the ORGANIZATION and not that of São Paulo: in Fernando de Noronha it is already 03/11", () => {
+    const instant = new Date("2026-11-03T02:30:00Z");
 
-    const sp = feriadoNacionalNoTurno(instante, "America/Sao_Paulo", null);
-    const noronha = feriadoNacionalNoTurno(instante, "America/Noronha", null);
+    const sp = feriadoNacionalNoTurno(instant, "America/Sao_Paulo", null);
+    const noronha = feriadoNacionalNoTurno(instant, "America/Noronha", null);
 
     expect(sp?.hoje).toBe(true);
     expect(noronha?.hojeEm).toBe("2026-11-03");
@@ -69,34 +69,34 @@ describe("feriadoNacionalNoTurno — hoje e amanhã, no fuso da organização", 
     expect(noronha?.amanha).toBe(false);
   });
 
-  it("fuso inválido NÃO derruba o turno — degrada para o padrão do produto", () => {
-    expect(() => feriadoNacionalNoTurno(NO_FERIADO, "America/Asunción", null)).not.toThrow();
-    expect(feriadoNacionalNoTurno(NO_FERIADO, "America/Asunción", null)).toEqual(
-      feriadoNacionalNoTurno(NO_FERIADO, "America/Sao_Paulo", null),
+  it("Invalid spindle DOES NOT drop shift — degrades to product standard", () => {
+    expect(() => feriadoNacionalNoTurno(IN_HOLIDAY, "America/Asunción", null)).not.toThrow();
+    expect(feriadoNacionalNoTurno(IN_HOLIDAY, "America/Asunción", null)).toEqual(
+      feriadoNacionalNoTurno(IN_HOLIDAY, "America/Sao_Paulo", null),
     );
   });
 
-  it("organização FORA do Brasil não recebe feriado brasileiro", () => {
-    expect(feriadoNacionalNoTurno(NO_FERIADO, "Europe/Lisbon", "PT")).toBeNull();
-    expect(feriadoNacionalNoTurno(NO_FERIADO, "Europe/Lisbon", "pt")).toBeNull();
-    // País vazio ou nulo é Brasil, a régua de `perfil-do-pais` para a coluna.
-    expect(feriadoNacionalNoTurno(NO_FERIADO, "America/Sao_Paulo", null)?.hoje).toBe(true);
-    expect(feriadoNacionalNoTurno(NO_FERIADO, "America/Sao_Paulo", "")?.hoje).toBe(true);
-    expect(feriadoNacionalNoTurno(NO_FERIADO, "America/Sao_Paulo", "BR")?.hoje).toBe(true);
+  it("organization OUTSIDE Brazil does not receive Brazilian holidays", () => {
+    expect(feriadoNacionalNoTurno(IN_HOLIDAY, "Europe/Lisbon", "PT")).toBeNull();
+    expect(feriadoNacionalNoTurno(IN_HOLIDAY, "Europe/Lisbon", "pt")).toBeNull();
+
+    expect(feriadoNacionalNoTurno(IN_HOLIDAY, "America/Sao_Paulo", null)?.hoje).toBe(true);
+    expect(feriadoNacionalNoTurno(IN_HOLIDAY, "America/Sao_Paulo", "")?.hoje).toBe(true);
+    expect(feriadoNacionalNoTurno(IN_HOLIDAY, "America/Sao_Paulo", "BR")?.hoje).toBe(true);
   });
 });
 
-describe("lerFeriadoDoTurno — o país vem do banco, e a leitura falha ABERTA", () => {
-  /** Dublê de `Queryable`: só a linha de `organizations` interessa aqui. */
-  const bancoCom = (pais: string | null) => ({
-    query: async () => ({ rows: [{ country: pais }] }),
+describe("readFeriadoDoTurno — the country comes from the bank, and the reading fails OPEN", () => {
+
+  const databaseWith = (country: string | null) => ({
+    query: async () => ({ rows: [{ country: country }] }),
   });
 
-  it("organização brasileira (coluna nula) recebe o fato", async () => {
+  it("Brazilian organization (null column) receives the fact", async () => {
     const f = await lerFeriadoDoTurno(
-      bancoCom(null) as never,
+      databaseWith(null) as never,
       "org-1",
-      NO_FERIADO,
+      IN_HOLIDAY,
       "America/Sao_Paulo",
     );
 
@@ -104,74 +104,74 @@ describe("lerFeriadoDoTurno — o país vem do banco, e a leitura falha ABERTA",
     expect(f?.hojeEm).toBe(FINADOS);
   });
 
-  it("organização de Portugal não recebe feriado brasileiro", async () => {
+  it("Portuguese organization does not receive Brazilian holidays", async () => {
     const f = await lerFeriadoDoTurno(
-      bancoCom("PT") as never,
+      databaseWith("PT") as never,
       "org-2",
-      NO_FERIADO,
+      IN_HOLIDAY,
       "Europe/Lisbon",
     );
 
     expect(f).toBeNull();
   });
 
-  it("banco indisponível NÃO derruba o turno — o bloco apenas não entra", async () => {
-    // O turno não pode virar agente mudo porque uma leitura de configuração
-    // falhou; e o `null` é "não sei o país", não "não é feriado".
-    const quebrado = {
+  it("unavailable bank DOES NOT cancel the turn — the block just doesn't enter", async () => {
+
+
+    const broken = {
       query: async () => {
         throw new Error("relation organizations does not exist");
       },
     };
-    const avisos: unknown[] = [];
-    const log = { warn: (_m: string, campos?: unknown) => avisos.push(campos) };
+    const notices: unknown[] = [];
+    const log = { warn: (m: string, fields?: unknown) => notices.push(fields) };
 
     await expect(
-      lerFeriadoDoTurno(quebrado as never, "org-3", NO_FERIADO, "America/Sao_Paulo", log as never),
+      lerFeriadoDoTurno(broken as never, "org-3", IN_HOLIDAY, "America/Sao_Paulo", log as never),
     ).resolves.toBeNull();
-    // O rastro existe: sem ele, a organização de outro país nunca saberia por
-    // que o bloco sumiu.
-    expect(avisos).toHaveLength(1);
+
+
+    expect(notices).toHaveLength(1);
   });
 });
 
-describe("blocoDoFeriado — o texto que entra no prompt", () => {
-  it("hoje é feriado: diz o fato, com a data, e manda não prometer o expediente normal", () => {
-    const bloco = blocoDoFeriado(feriadoNacionalNoTurno(NO_FERIADO, "America/Sao_Paulo", null));
+describe("blocoDoFeriado — the text that enters the prompt", () => {
+  it("today is a holiday: state the fact, with the date, and say not to promise normal working hours", () => {
+    const block = blocoDoFeriado(feriadoNacionalNoTurno(IN_HOLIDAY, "America/Sao_Paulo", null));
 
-    expect(bloco).toContain("## National holiday");
-    expect(bloco).toContain("Today (02/11/2026) is a national holiday in Brazil");
-    expect(bloco).toContain("normal business hours DON'T apply today");
+    expect(block).toContain("## National holiday");
+    expect(block).toContain("Today (02/11/2026) is a national holiday in Brazil");
+    expect(block).toContain("normal business hours DON'T apply today");
   });
 
-  it("amanhã é feriado: o aviso é sobre o dia SEGUINTE, não sobre hoje", () => {
-    const bloco = blocoDoFeriado(feriadoNacionalNoTurno(NA_VESPERA, "America/Sao_Paulo", null));
+  it("tomorrow is a holiday: the warning is about the NEXT day, not today", () => {
+    const block = blocoDoFeriado(feriadoNacionalNoTurno(IN_VESPERA, "America/Sao_Paulo", null));
 
-    expect(bloco).toContain("Tomorrow (02/11/2026) is a national holiday in Brazil");
-    expect(bloco).not.toContain("Today (01/11/2026) is a national holiday");
+    expect(block).toContain("Tomorrow (02/11/2026) is a national holiday in Brazil");
+    expect(block).not.toContain("Today (01/11/2026) is a national holiday");
   });
 
-  it("hoje e amanhã feriados: um bloco só, e os dois dias nomeados", () => {
-    const bloco = blocoDoFeriado({
+  it("today and tomorrow holidays: just one block, and the two named days", () => {
+    const block = blocoDoFeriado({
       hojeEm: FINADOS,
       amanhaEm: "2026-11-03",
       hoje: true,
       amanha: true,
     });
 
-    expect(bloco.match(/^## National holiday$/gm)).toHaveLength(1);
-    expect(bloco).toContain("Today (02/11/2026) and tomorrow (03/11/2026) are national holidays");
+    expect(block.match(/^## National holiday$/gm)).toHaveLength(1);
+    expect(block).toContain("Today (02/11/2026) and tomorrow (03/11/2026) are national holidays");
   });
 
-  it("país sem feriado brasileiro não rende bloco nenhum", () => {
-    expect(blocoDoFeriado(feriadoNacionalNoTurno(NO_FERIADO, "Europe/Lisbon", "PT"))).toBe("");
+  it("country without Brazilian holidays does not yield any blocks", () => {
+    expect(blocoDoFeriado(feriadoNacionalNoTurno(IN_HOLIDAY, "Europe/Lisbon", "PT"))).toBe("");
   });
 
-  it("não cita ferramenta interna — o bloco entra no prompt de todo turno", () => {
-    const bloco = blocoDoFeriado(feriadoNacionalNoTurno(NA_VESPERA, "America/Sao_Paulo", null));
+  it("does not mention internal tool — the block enters the prompt every turn", () => {
+    const block = blocoDoFeriado(feriadoNacionalNoTurno(IN_VESPERA, "America/Sao_Paulo", null));
 
-    for (const nome of ["update_lead_state", "send_message", "crm_", "business_hours"]) {
-      expect(bloco).not.toContain(nome);
+    for (const name of ["update_lead_state", "send_message", "crm_", "business_hours"]) {
+      expect(block).not.toContain(name);
     }
   });
 });

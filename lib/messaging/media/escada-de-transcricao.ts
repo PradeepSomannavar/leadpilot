@@ -182,12 +182,12 @@ export interface DecisaoDeTranscricao {
  * derivado vira `media_derived_text` e qualquer modelo de chat lê depois. Um
  * resumo ou uma resposta aqui contaminaria o turno.
  */
-function promptDeTranscricao(languages: readonly string[]): string {
-  const idioma =
+function promptOfTranscription(languages: readonly string[]): string {
+  const language =
     languages.length > 0
       ? ` The audio is in ${languages.join(" ou ")} — transcribe it in that language.`
       : "";
-  return `Transcribe the attached audio. Return only what was said, without comments, labels or quotes.${idioma}`;
+  return `Transcribe the attached audio. Return only what was said, without comments, labels or quotes.${language}`;
 }
 
 /**
@@ -199,7 +199,7 @@ function promptDeTranscricao(languages: readonly string[]): string {
  */
 export const TETO_DE_SAIDA_DA_TRANSCRICAO = 8192;
 
-export function transcricaoPeloModelo(modelo: {
+export function transcricaoPeloModelo(template: {
   provider: string;
   modelId: string;
   apiKey: string;
@@ -209,21 +209,21 @@ export function transcricaoPeloModelo(modelo: {
   const registry = createDefaultRegistry();
   // É uma chamada de LLM cobrada por token, não um serviço de transcrição: o
   // uso volta junto do texto para o worker gravar tokens e custo.
-  const transcribeMedindo: NonNullable<TranscriptionProvider["transcribeMedindo"]> = async (audio, mime) => {
-    const factory = registry[modelo.provider];
+  const transcribeMeasured: NonNullable<TranscriptionProvider["transcribeMedindo"]> = async (audio, mime) => {
+    const factory = registry[template.provider];
     if (!factory) {
       // Mesma recusa do resto da cadeia: provedor sem fábrica não transcreve,
       // e a exceção vira `failed` + motivo no worker em vez de texto vazio.
-      throw new Error(`transcription_provider_unavailable: ${modelo.provider}`);
+      throw new Error(`transcription_provider_unavailable: ${template.provider}`);
     }
     const res = await generateText({
-      model: factory(modelo.apiKey, modelo.modelId, modelo.baseUrl ?? undefined),
+      model: factory(template.apiKey, template.modelId, template.baseUrl ?? undefined),
       messages: [
         {
           role: "user",
           content: [
             { type: "file", data: audio, mediaType: mime.split(";")[0]!.trim() },
-            { type: "text", text: promptDeTranscricao(modelo.languages ?? []) },
+            { type: "text", text: promptOfTranscription(template.languages ?? []) },
           ],
         },
       ],
@@ -240,8 +240,8 @@ export function transcricaoPeloModelo(modelo: {
     };
   };
   return {
-    transcribe: async (audio, mime) => (await transcribeMedindo(audio, mime)).texto,
-    transcribeMedindo,
+    transcribe: async (audio, mime) => (await transcribeMeasured(audio, mime)).texto,
+    transcribeMedindo: transcribeMeasured,
   };
 }
 
@@ -249,7 +249,7 @@ export function transcricaoPeloModelo(modelo: {
  * A escada. `chaveOpenai` é um DEGRAU com thunk: só é consultado quando o
  * serviço de transcrição da instalação não vale.
  */
-export async function decidirTranscricao(entrada: {
+export async function decidirTranscricao(entry: {
   conversa?: ConversaDaOrganizacao | null;
   idiomas?: readonly string[];
   chaveOpenai?: () => Promise<string | null>;
@@ -260,10 +260,10 @@ export async function decidirTranscricao(entrada: {
    */
   elevenlabsEscolhido?: () => Promise<{ apiKey: string; modelId: string } | null>;
 }): Promise<DecisaoDeTranscricao> {
-  const idiomas = entrada.idiomas ?? idiomasDaTranscricao(env.TRANSCRIPTION_LANGUAGES);
+  const languagesLocal = entry.idiomas ?? idiomasDaTranscricao(env.TRANSCRIPTION_LANGUAGES);
 
   // 0 · ElevenLabs Scribe escolhido no painel — escolha explícita para o ponto.
-  const scribe = entrada.elevenlabsEscolhido ? await entrada.elevenlabsEscolhido() : null;
+  const scribe = entry.elevenlabsEscolhido ? await entry.elevenlabsEscolhido() : null;
   if (scribe) {
     return {
       origem: "elevenlabs_escolhido",
@@ -274,34 +274,34 @@ export async function decidirTranscricao(entrada: {
   }
 
   // 1 · Serviço de transcrição da instalação — escolha explícita.
-  const servico = env.TRANSCRIPTION_API_KEY;
-  if (servico) {
+  const service = env.TRANSCRIPTION_API_KEY;
+  if (service) {
     // Com a chave do serviço na mão, `modeloDeTranscricaoEmVigor` devolve
     // exatamente o modelo que o transcriber abaixo vai mandar: o de
     // `TRANSCRIPTION_MODEL`, ou `whisper-1` quando vazio.
-    const modelo = modeloDeTranscricaoEmVigor({
+    const template = modeloDeTranscricaoEmVigor({
       model: env.TRANSCRIPTION_MODEL,
-      apiKey: servico,
+      apiKey: service,
       baseUrl: env.TRANSCRIPTION_BASE_URL,
     });
     return {
       origem: "servico_da_instalacao",
       transcriber: apiTranscriptionProvider({
-        apiKey: servico,
+        apiKey: service,
         baseUrl: env.TRANSCRIPTION_BASE_URL || undefined,
         model: env.TRANSCRIPTION_MODEL || undefined,
-        languages: idiomas,
+        languages: languagesLocal,
       }),
       motivo: MOTIVOS_DA_TRANSCRICAO.servicoDaInstalacao,
-      anuncio: { provider: "openai", modelId: modelo },
+      anuncio: { provider: "openai", modelId: template },
     };
   }
 
   // 2 · Padrão OpenAI-compatível — o degrau de sempre, antes do modelo da
   //     organização para ninguém trocar de fornecedor numa atualização.
-  const chaveOpenai = entrada.chaveOpenai ? await entrada.chaveOpenai() : null;
-  if (chaveOpenai) {
-    const modelo = modeloDeTranscricaoEmVigor({
+  const keyOpenai = entry.chaveOpenai ? await entry.chaveOpenai() : null;
+  if (keyOpenai) {
+    const template = modeloDeTranscricaoEmVigor({
       model: env.TRANSCRIPTION_MODEL,
       apiKey: env.TRANSCRIPTION_API_KEY,
       baseUrl: env.TRANSCRIPTION_BASE_URL,
@@ -309,12 +309,12 @@ export async function decidirTranscricao(entrada: {
     return {
       origem: "padrao_openai_compativel",
       transcriber: apiTranscriptionProvider({
-        apiKey: chaveOpenai,
-        model: modelo,
-        languages: idiomas,
+        apiKey: keyOpenai,
+        model: template,
+        languages: languagesLocal,
       }),
       motivo: MOTIVOS_DA_TRANSCRICAO.chaveOpenai,
-      anuncio: { provider: "openai", modelId: modelo },
+      anuncio: { provider: "openai", modelId: template },
     };
   }
 
@@ -326,16 +326,16 @@ export async function decidirTranscricao(entrada: {
   //     `failed` em toda nota de voz. O serviço de transcrição deles é
   //     OpenAI-compatível (`/audio/transcriptions`), então é o MESMO
   //     transcriber dos degraus 1 e 2, só que com a chave da conversa.
-  const conversa = entrada.conversa;
-  if (conversa?.apiKey && (conversa.provider ?? "").toLowerCase() === "openrouter") {
-    const endpoint = conversa.baseUrl || OPENROUTER_ENDPOINT;
+  const conversation = entry.conversa;
+  if (conversation?.apiKey && (conversation.provider ?? "").toLowerCase() === "openrouter") {
+    const endpoint = conversation.baseUrl || OPENROUTER_ENDPOINT;
     return {
       origem: "padrao_openrouter",
       transcriber: apiTranscriptionProvider({
-        apiKey: conversa.apiKey,
+        apiKey: conversation.apiKey,
         baseUrl: endpoint,
         model: MODELO_DE_TRANSCRICACAO_OPENROUTER,
-        languages: idiomas,
+        languages: languagesLocal,
         // Opcional na OpenRouter e só de atribuição (ranking/estatística de
         // les): os valores saem da INSTALAÇÃO, nunca literais aqui
         // (`providers.ts` é quem os lê).
@@ -352,42 +352,42 @@ export async function decidirTranscricao(entrada: {
 
   // 4 · Modelo de conversa da organização que declara a capacidade `audio`.
   if (
-    conversa?.apiKey &&
-    conversa.modelId &&
-    transcreveAudio(conversa.provider, conversa.modelId)
+    conversation?.apiKey &&
+    conversation.modelId &&
+    transcreveAudio(conversation.provider, conversation.modelId)
   ) {
     return {
       origem: "modelo_da_organizacao",
       transcriber: transcricaoPeloModelo({
-        provider: conversa.provider,
-        modelId: conversa.modelId,
-        apiKey: conversa.apiKey,
-        baseUrl: conversa.baseUrl ?? null,
-        languages: idiomas,
+        provider: conversation.provider,
+        modelId: conversation.modelId,
+        apiKey: conversation.apiKey,
+        baseUrl: conversation.baseUrl ?? null,
+        languages: languagesLocal,
       }),
       motivo: MOTIVOS_DA_TRANSCRICAO.modeloDaOrganizacao,
       // É ESTE anúncio — e não `whisper-1` — que a tela precisa mostrar quando
       // a organização não tem chave OpenAI (#2190).
-      anuncio: { provider: conversa.provider, modelId: conversa.modelId },
+      anuncio: { provider: conversation.provider, modelId: conversation.modelId },
     };
   }
 
   // 5 · Nada — e o motivo é do caso, não um "deu erro" genérico.
-  const motivo = !conversa
+  const reason = !conversation
     ? MOTIVOS_DA_TRANSCRICAO.semModeloDeConversa
-    : conversa.modelId && !transcreveAudio(conversa.provider, conversa.modelId)
+    : conversation.modelId && !transcreveAudio(conversation.provider, conversation.modelId)
       ? MOTIVOS_DA_TRANSCRICAO.modeloSemAudio
       : MOTIVOS_DA_TRANSCRICAO.ninguem;
   return {
     origem: "nada",
     transcriber: null,
-    motivo,
+    motivo: reason,
     // Sem quem transcreva não há modelo a anunciar: `modelId: null` é o que a
     // tela desenha como "—", ao lado do motivo. O `provider` repete o da
     // conversa (vazio quando ela não veio) só como etiqueta: o cartão de um
     // ponto fixo não o mostra nem o deixa editar, e ninguém chama esse
     // provedor para transcrever — anunciar um MODELO aqui é que recriaria, na
     // tela, a mentira que a #2190 veio matar.
-    anuncio: { provider: conversa?.provider ?? "", modelId: null },
+    anuncio: { provider: conversation?.provider ?? "", modelId: null },
   };
 }

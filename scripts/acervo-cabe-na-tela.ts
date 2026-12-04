@@ -1,72 +1,72 @@
-/** O acervo de `.changes/` ainda cabe na tela da VPS? */
+
 import fs from "node:fs";
 import path from "node:path";
 
 import { candidataDoAcervo, medir, vereditoDoAcervo } from "../lib/release/cabe-na-tela";
 import { type Fragmento, parseFragmento } from "../lib/release/fragmento";
 
-const RAIZ = path.resolve(__dirname, "..");
-const DIR_FRAGMENTOS = path.join(RAIZ, ".changes");
+const ROOT = path.resolve(__dirname, "..");
+const DIR_FRAGMENTS = path.join(ROOT, ".changes");
 
-/**
- * Fragmento malformado é erro de quem o escreveu e reprova em
- * `tests/unit/fragmentos-de-release.test.ts` — aqui ele é pulado para a saída …
- */
-function lerFragmentos(): { lidos: Fragmento[]; pulados: string[] } {
-  if (!fs.existsSync(DIR_FRAGMENTOS)) return { lidos: [], pulados: [] };
-  const lidos: Fragmento[] = [];
-  const pulados: string[] = [];
-  for (const arquivo of fs.readdirSync(DIR_FRAGMENTOS).filter((f) => f.endsWith(".md")).sort()) {
+
+
+
+
+function readFragments(): { lidos: Fragmento[]; pulados: string[] } {
+  if (!fs.existsSync(DIR_FRAGMENTS)) return { lidos: [], pulados: [] };
+  const read: Fragmento[] = [];
+  const skipped: string[] = [];
+  for (const file of fs.readdirSync(DIR_FRAGMENTS).filter((f) => f.endsWith(".md")).sort()) {
     try {
-      lidos.push(parseFragmento(arquivo, fs.readFileSync(path.join(DIR_FRAGMENTOS, arquivo), "utf8")));
+      read.push(parseFragmento(file, fs.readFileSync(path.join(DIR_FRAGMENTS, file), "utf8")));
     } catch {
-      pulados.push(arquivo);
+      skipped.push(file);
     }
   }
-  return { lidos, pulados };
+  return { lidos: read, pulados: skipped };
 }
 
 function main(): number {
-  const raw = fs.readFileSync(path.join(RAIZ, "CHANGELOG.md"), "utf8");
-  const agentSh = fs.readFileSync(path.join(RAIZ, "hostgator-setup-kit", "agent.sh"), "utf8");
+  const raw = fs.readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8");
+  const agentSh = fs.readFileSync(path.join(ROOT, "hostgator-setup-kit", "agent.sh"), "utf8");
 
-  const { lidos, pulados } = lerFragmentos();
-  if (pulados.length > 0) {
+  const { lidos: readLocal, pulados: skippedLocal } = readFragments();
+  if (skippedLocal.length > 0) {
     process.stdout.write(
-      `::warning title=Fragmento ilegível ficou FORA da conta::${pulados.join(", ")} — o acervo medido está subestimado.\n`,
+      `::warning title=Fragmento ilegível ficou FORA da conta::${skippedLocal.join(", ")} — o acervo medido está subestimado.\n`,
     );
   }
 
-  const candidata = candidataDoAcervo(raw, lidos);
-  if (candidata === null) {
-    // Acervo vazio é o estado logo DEPOIS de uma release: não há seção nova a
-    // medir, e dizer "ok" aqui seria afirmar sobre o que não existe.
+  const candidate = candidataDoAcervo(raw, readLocal);
+  if (candidate === null) {
+
+
     process.stdout.write("`.changes/` está vazio — nenhuma seção nova a medir (release recém-cortada).\n");
     return 0;
   }
 
-  const m = medir(candidata, agentSh);
-  const veredito = vereditoDoAcervo(m);
-  const resumo =
-    `${lidos.length} fragmento(s); a seção termina no byte ${m.fim} de ${m.teto} ` +
+  const m = medir(candidate, agentSh);
+  const verdict = vereditoDoAcervo(m);
+  const summary =
+    `${readLocal.length} fragmento(s); a seção termina no byte ${m.fim} de ${m.teto} ` +
     `(folga ${m.folga} B, seção ${m.tamanhoDaSecao} B)`;
 
-  if (veredito.reprova) {
+  if (verdict.reprova) {
     if (!m.cabe) {
       process.stdout.write(
-        `::error title=O acervo de .changes/ não cabe mais na tela da VPS::${resumo}. ` +
+        `::error title=O acervo de .changes/ não cabe mais na tela da VPS::${summary}. ` +
           `O dono da VPS receberia o CHANGELOG cortado no meio.\n`,
       );
     }
     if (m.completa === false) {
       process.stdout.write(
-        `::error title=O histórico não alcança a versão instalada::${resumo}. ` +
+        `::error title=O histórico não alcança a versão instalada::${summary}. ` +
           `A tela do operador troca o histórico por "este histórico pode não alcançar a sua versão".\n`,
       );
     }
     if (m.avisoSobrevive === false) {
       process.stdout.write(
-        `::error title=O aviso de ação manual fica fora do corte::${resumo}. ` +
+        `::error title=O aviso de ação manual fica fora do corte::${summary}. ` +
           `O bloco "⚠️ Requer atenção" não apareceria para quem vai atualizar.\n`,
       );
     }
@@ -79,23 +79,23 @@ function main(): number {
     return 1;
   }
 
-  if (veredito.avisa) {
+  if (verdict.avisa) {
     process.stdout.write(
-      `::warning title=O acervo de .changes/ passou da metade do que cabe::${resumo}. ` +
+      `::warning title=O acervo de .changes/ passou da metade do que cabe::${summary}. ` +
         `Outro ciclo do tamanho deste NÃO cabe — corte release (\`pnpm release:cortar\`) antes que a main fique vermelha.\n`,
     );
     return 0;
   }
 
-  process.stdout.write(`OK — ${resumo}.\n`);
+  process.stdout.write(`OK — ${summary}.\n`);
   return 0;
 }
 
 if (require.main === module) {
   try {
     process.exit(main());
-  } catch (erro) {
-    process.stderr.write(`${erro instanceof Error ? erro.message : String(erro)}\n`);
+  } catch (error) {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exit(1);
   }
 }

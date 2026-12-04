@@ -4,71 +4,71 @@ import { PROVIDERS_DE_MENSAGEM, PROVIDERS_DE_TELEFONE } from "@/lib/channels/cap
 
 import { escolherSessaoParaEnvio, sessaoProntaParaEnvio } from "./start-conversation";
 
-const PROVIDERS_QUE_ALCANCAM_APARELHO: readonly string[] = PROVIDERS_DE_TELEFONE;
+const PROVIDERS_THAT_REACH_DEVICE: readonly string[] = PROVIDERS_DE_TELEFONE;
 
-/** Um provider de MENSAGEM que ALCANÇA aparelho: o canal do destino por telefone. */
-const PROVIDER_DE_APARELHO = PROVIDERS_DE_TELEFONE[0] as string;
 
-/** Um provider de MENSAGEM que NÃO alcança aparelho: a rede social que a issue mede. */
+const DEVICE_PROVIDER = PROVIDERS_DE_TELEFONE[0] as string;
+
+
 const PROVIDER_SOCIAL = PROVIDERS_DE_MENSAGEM.find(
-  (p) => !PROVIDERS_QUE_ALCANCAM_APARELHO.includes(p),
+  (p) => !PROVIDERS_THAT_REACH_DEVICE.includes(p),
 ) as string;
 
-type Linha = {
+type Row = {
   id: string;
   organization_id: string;
   provider: string;
   status: string;
   archived_at: string | null;
   created_at: string;
-  /** `channel_sessions.metadata` — é nele que mora o `disabled` do operador. */
+
   metadata?: Record<string, unknown> | null;
 };
 
-/** `from(...)` encadeável que só resolve no `await`, como o PostgREST. */
-function bancoDeMentira(linhas: Linha[]) {
-  const construir = () => {
-    let atual = [...linhas];
-    let teto: number | null = null;
-    const cadeia = {
-      select: () => cadeia,
-      eq: (coluna: string, valor: unknown) => {
-        atual = atual.filter((l) => (l as Record<string, unknown>)[coluna] === valor);
-        return cadeia;
+
+function databaseOfFake(rows: Row[]) {
+  const build = () => {
+    let current = [...rows];
+    let limit: number | null = null;
+    const chain = {
+      select: () => chain,
+      eq: (column: string, value: unknown) => {
+        current = current.filter((l) => (l as Record<string, unknown>)[column] === value);
+        return chain;
       },
-      is: (coluna: string, valor: unknown) => {
-        atual = atual.filter((l) => ((l as Record<string, unknown>)[coluna] ?? null) === valor);
-        return cadeia;
+      is: (column: string, value: unknown) => {
+        current = current.filter((l) => ((l as Record<string, unknown>)[column] ?? null) === value);
+        return chain;
       },
-      in: (coluna: string, valores: readonly unknown[]) => {
-        atual = atual.filter((l) => valores.includes((l as Record<string, unknown>)[coluna]));
-        return cadeia;
+      in: (column: string, values: readonly unknown[]) => {
+        current = current.filter((l) => values.includes((l as Record<string, unknown>)[column]));
+        return chain;
       },
-      order: (coluna: string, opcoes?: { ascending?: boolean }) => {
-        const sinal = opcoes?.ascending === false ? -1 : 1;
-        atual = [...atual].sort(
+      order: (column: string, options?: { ascending?: boolean }) => {
+        const signal = options?.ascending === false ? -1 : 1;
+        current = [...current].sort(
           (a, b) =>
-            sinal *
-            String((a as Record<string, unknown>)[coluna] ?? "").localeCompare(
-              String((b as Record<string, unknown>)[coluna] ?? ""),
+            signal *
+            String((a as Record<string, unknown>)[column] ?? "").localeCompare(
+              String((b as Record<string, unknown>)[column] ?? ""),
             ),
         );
-        return cadeia;
+        return chain;
       },
       limit: (n: number) => {
-        teto = n;
-        return cadeia;
+        limit = n;
+        return chain;
       },
-      then: (ok: (r: { data: Linha[]; error: null }) => unknown) =>
-        ok({ data: teto === null ? atual : atual.slice(0, teto), error: null }),
+      then: (ok: (r: { data: Row[]; error: null }) => unknown) =>
+        ok({ data: limit === null ? current : current.slice(0, limit), error: null }),
     };
-    return cadeia;
+    return chain;
   };
-  return { from: () => construir() } as never;
+  return { from: () => build() } as never;
 }
 
-/** A sessão do Instagram, conectada ANTES do WhatsApp: a mais antiga da org. */
-const SOCIAL: Linha = {
+
+const SOCIAL: Row = {
   id: "instagram",
   organization_id: "org-1",
   provider: PROVIDER_SOCIAL,
@@ -77,171 +77,171 @@ const SOCIAL: Linha = {
   created_at: "2026-01-01T00:00:00Z",
 };
 
-/** O Facebook, ainda mais novo que o Instagram. */
-const FACEBOOK: Linha = { ...SOCIAL, id: "facebook", created_at: "2026-02-01T00:00:00Z" };
 
-/** O WhatsApp, conectado depois: perde a corrida do `created_at` de hoje. */
-const WHATSAPP: Linha = {
+const FACEBOOK: Row = { ...SOCIAL, id: "facebook", created_at: "2026-02-01T00:00:00Z" };
+
+
+const WHATSAPP: Row = {
   id: "whatsapp",
   organization_id: "org-1",
-  provider: PROVIDER_DE_APARELHO,
+  provider: DEVICE_PROVIDER,
   status: "WORKING",
   archived_at: null,
   created_at: "2026-06-01T00:00:00Z",
 };
 
-/** O provider da sessão que o chamador entrega a `ensureConversation`. */
-function provedorDa(sessaoId: string | null, linhas: Linha[]): string | null {
-  return linhas.find((l) => l.id === sessaoId)?.provider ?? null;
+
+function providerOf(sessionId: string | null, rows: Row[]): string | null {
+  return rows.find((l) => l.id === sessionId)?.provider ?? null;
 }
 
-describe("destino por TELEFONE escolhe o canal que alcança o aparelho (#3358)", () => {
-  it("a sessão entregue a `ensureConversation` é a de WhatsApp, mesmo a social sendo mais antiga", async () => {
-    const cenario = [SOCIAL, WHATSAPP];
-    const sessaoEntregueAoEnsureConversation = await sessaoProntaParaEnvio(
-      bancoDeMentira(cenario),
+describe("PHONE destinations select a channel that reaches the device (#3358)", () => {
+  it("`ensureConversation` receives the WhatsApp session even when the social session is older", async () => {
+    const scenario = [SOCIAL, WHATSAPP];
+    const sessionDeliveredOnEnsureConversation = await sessaoProntaParaEnvio(
+      databaseOfFake(scenario),
       "org-1",
       { preferirTelefone: true },
     );
 
-    expect(sessaoEntregueAoEnsureConversation).toBe("whatsapp");
-    expect(PROVIDERS_QUE_ALCANCAM_APARELHO).toContain(
-      provedorDa(sessaoEntregueAoEnsureConversation, cenario),
+    expect(sessionDeliveredOnEnsureConversation).toBe("whatsapp");
+    expect(PROVIDERS_THAT_REACH_DEVICE).toContain(
+      providerOf(sessionDeliveredOnEnsureConversation, scenario),
     );
   });
 
-  it("organização que SÓ tem social: a escolha continua a de hoje — a mais antiga WORKING", async () => {
-    const soSocial = [SOCIAL, FACEBOOK];
-    const sessaoEntregueAoEnsureConversation = await sessaoProntaParaEnvio(
-      bancoDeMentira(soSocial),
+  it("organization with ONLY social channels still selects the oldest WORKING session", async () => {
+    const onlySocial = [SOCIAL, FACEBOOK];
+    const sessionDeliveredOnEnsureConversation = await sessaoProntaParaEnvio(
+      databaseOfFake(onlySocial),
       "org-1",
       { preferirTelefone: true },
     );
 
-    expect(sessaoEntregueAoEnsureConversation).toBe("instagram");
-    expect(PROVIDERS_QUE_ALCANCAM_APARELHO).not.toContain(
-      provedorDa(sessaoEntregueAoEnsureConversation, soSocial),
+    expect(sessionDeliveredOnEnsureConversation).toBe("instagram");
+    expect(PROVIDERS_THAT_REACH_DEVICE).not.toContain(
+      providerOf(sessionDeliveredOnEnsureConversation, onlySocial),
     );
   });
 
-  it("WhatsApp fora do ar ainda ganha da social WORKING quando o destino é telefone", async () => {
-    const comWhatsappForaDoAr = [SOCIAL, { ...WHATSAPP, status: "STOPPED" }];
-    const sessaoEntregueAoEnsureConversation = await sessaoProntaParaEnvio(
-      bancoDeMentira(comWhatsappForaDoAr),
+  it("offline WhatsApp still beats WORKING social channels for phone destinations", async () => {
+    const withWhatsappOutsideOfAr = [SOCIAL, { ...WHATSAPP, status: "STOPPED" }];
+    const sessionDeliveredOnEnsureConversation = await sessaoProntaParaEnvio(
+      databaseOfFake(withWhatsappOutsideOfAr),
       "org-1",
       { preferirTelefone: true },
     );
 
-    expect(PROVIDERS_QUE_ALCANCAM_APARELHO).toContain(
-      provedorDa(sessaoEntregueAoEnsureConversation, comWhatsappForaDoAr),
+    expect(PROVIDERS_THAT_REACH_DEVICE).toContain(
+      providerOf(sessionDeliveredOnEnsureConversation, withWhatsappOutsideOfAr),
     );
   });
 
-  it("WhatsApp ARQUIVADO não entra: o produto o considera excluído", async () => {
-    // Arquivar é como o canal sai do sistema sem levar o histórico (migration
-    // 0106). Ele continua na tabela como âncora das FKs, e não como saída.
-    const comWhatsappArquivado = [SOCIAL, { ...WHATSAPP, archived_at: "2026-07-01T00:00:00Z" }];
-    const sessaoEntregueAoEnsureConversation = await sessaoProntaParaEnvio(
-      bancoDeMentira(comWhatsappArquivado),
+  it("ARCHIVED WhatsApp is excluded as deleted", async () => {
+
+
+    const withWhatsappArchived = [SOCIAL, { ...WHATSAPP, archived_at: "2026-07-01T00:00:00Z" }];
+    const sessionDeliveredOnEnsureConversation = await sessaoProntaParaEnvio(
+      databaseOfFake(withWhatsappArchived),
       "org-1",
       { preferirTelefone: true },
     );
 
-    expect(sessaoEntregueAoEnsureConversation).toBe("instagram");
+    expect(sessionDeliveredOnEnsureConversation).toBe("instagram");
   });
 
-  it("quem NÃO pede a preferência continua escolhendo pela ordem de criação", async () => {
-    const cenário = [SOCIAL, WHATSAPP];
+  it("callers WITHOUT the preference still select by creation order", async () => {
+    const scenarioLocal = [SOCIAL, WHATSAPP];
 
-    expect(await sessaoProntaParaEnvio(bancoDeMentira(cenário), "org-1")).toBe("instagram");
-    expect(await sessaoProntaParaEnvio(bancoDeMentira(cenário), "org-1", {})).toBe("instagram");
+    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1")).toBe("instagram");
+    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1", {})).toBe("instagram");
   });
 });
 
-describe("abrir sem canal escolhido pula os canais DESLIGADOS (#4092)", () => {
-  /** O canal que o operador desligou, e que é o MAIS ANTIGO da org. */
-  const DESLIGADO: Linha = {
+describe("opening without a selected channel skips DISABLED channels (#4092)", () => {
+
+  const OFF: Row = {
     ...WHATSAPP,
     id: "desligado",
     created_at: "2025-01-01T00:00:00Z",
     metadata: { disabled: true },
   };
 
-  it("o canal desligado mais antigo é PULADO: a sessão entregue é o próximo que pode enviar", async () => {
-    // O defeito, medido: antes desta regra a resposta era "desligado" — e quem
-    // chama recusa a abertura em cima dela (409 `session_unavailable`).
-    const cenário = [DESLIGADO, WHATSAPP];
+  it("skips the oldest disabled channel and returns the next send-capable session", async () => {
 
-    expect(await sessaoProntaParaEnvio(bancoDeMentira(cenário), "org-1")).toBe("whatsapp");
+
+    const scenarioLocal = [OFF, WHATSAPP];
+
+    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1")).toBe("whatsapp");
   });
 
-  it("TODOS desligados: nenhuma sessão é entregue (a recusa continua, sem escolher canal morto)", async () => {
-    const cenário = [DESLIGADO, { ...SOCIAL, metadata: { disabled: true } }];
+  it("ALL disabled: returns no session rather than selecting a dead channel", async () => {
+    const scenarioLocal = [OFF, { ...SOCIAL, metadata: { disabled: true } }];
 
-    expect(await sessaoProntaParaEnvio(bancoDeMentira(cenário), "org-1")).toBeNull();
+    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1")).toBeNull();
   });
 
-  it("`disabled: false` NÃO desliga: a leitura é a estrita (`=== true`), a mesma do produto", async () => {
-    const explícito = { ...DESLIGADO, metadata: { disabled: false } };
-    const cenário = [explícito, WHATSAPP];
+  it("`disabled: false` does NOT disable: uses the product's strict `=== true` check", async () => {
+    const explicit = { ...OFF, metadata: { disabled: false } };
+    const scenarioLocal = [explicit, WHATSAPP];
 
-    expect(await sessaoProntaParaEnvio(bancoDeMentira(cenário), "org-1")).toBe("desligado");
+    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1")).toBe("desligado");
   });
 
-  it("canal fora do ar continua perdendo para um WORKING, mesmo sendo mais antigo", async () => {
-    // O pulo do desligado não pode virar "pega o primeiro da lista": a ordem
-    // dos degraus (WORKING antes de qualquer uma) fica como está.
-    const parado = { ...WHATSAPP, id: "parado", status: "STOPPED", created_at: "2025-01-01T00:00:00Z" };
-    const cenário = [parado, WHATSAPP];
+  it("offline channels still lose to WORKING channels even when older", async () => {
 
-    expect(await sessaoProntaParaEnvio(bancoDeMentira(cenário), "org-1")).toBe("whatsapp");
+
+    const stopped = { ...WHATSAPP, id: "parado", status: "STOPPED", created_at: "2025-01-01T00:00:00Z" };
+    const scenarioLocal = [stopped, WHATSAPP];
+
+    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1")).toBe("whatsapp");
   });
 
-  it("sem nenhum WORKING, a última alternativa continua a não arquivada (degradação intacta)", async () => {
-    const parado = { ...WHATSAPP, id: "parado", status: "STOPPED", created_at: "2025-06-01T00:00:00Z" };
-    const cenário = [DESLIGADO, parado];
+  it("without WORKING channels, the final unarchived fallback remains unchanged", async () => {
+    const stopped = { ...WHATSAPP, id: "parado", status: "STOPPED", created_at: "2025-06-01T00:00:00Z" };
+    const scenarioLocal = [OFF, stopped];
 
-    expect(await sessaoProntaParaEnvio(bancoDeMentira(cenário), "org-1")).toBe("parado");
+    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1")).toBe("parado");
   });
 
-  it("o desempate continua o MAIS ANTIGO entre os que podem enviar (não inverte para o mais novo)", async () => {
-    const prontoA = { ...WHATSAPP, id: "pronto-a", created_at: "2026-03-01T00:00:00Z" };
-    const prontoB = { ...WHATSAPP, id: "pronto-b", created_at: "2026-04-01T00:00:00Z" };
-    const cenário = [DESLIGADO, prontoA, prontoB];
+  it("ties still choose the OLDEST send-capable channel, not the newest", async () => {
+    const readyA = { ...WHATSAPP, id: "pronto-a", created_at: "2026-03-01T00:00:00Z" };
+    const readyB = { ...WHATSAPP, id: "pronto-b", created_at: "2026-04-01T00:00:00Z" };
+    const scenarioLocal = [OFF, readyA, readyB];
 
-    expect(await sessaoProntaParaEnvio(bancoDeMentira(cenário), "org-1")).toBe("pronto-a");
+    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1")).toBe("pronto-a");
   });
 
-  it("canal de OUTRA organização não entra na lista, nem sendo o mais antigo e ligado", async () => {
-    const daOutra = { ...WHATSAPP, id: "da-outra", organization_id: "org-2" };
-    const cenário = [daOutra, WHATSAPP];
+  it("another organization's channel is excluded even when oldest and enabled", async () => {
+    const ofOther = { ...WHATSAPP, id: "da-outra", organization_id: "org-2" };
+    const scenarioLocal = [ofOther, WHATSAPP];
 
-    expect(await sessaoProntaParaEnvio(bancoDeMentira(cenário), "org-1")).toBe("whatsapp");
+    expect(await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1")).toBe("whatsapp");
   });
 
-  it("destino por TELEFONE: o desligado é pulado e a preferência continua vencendo a social mais nova", async () => {
-    const socialNova = { ...SOCIAL, id: "social-nova", created_at: "2026-07-01T00:00:00Z" };
-    const cenário = [DESLIGADO, socialNova, WHATSAPP];
+  it("PHONE destination skips disabled channels while retaining preference over newer social channels", async () => {
+    const socialNew = { ...SOCIAL, id: "social-nova", created_at: "2026-07-01T00:00:00Z" };
+    const scenarioLocal = [OFF, socialNew, WHATSAPP];
 
     expect(
-      await sessaoProntaParaEnvio(bancoDeMentira(cenário), "org-1", { preferirTelefone: true }),
+      await sessaoProntaParaEnvio(databaseOfFake(scenarioLocal), "org-1", { preferirTelefone: true }),
     ).toBe("whatsapp");
   });
 
-  it("a escolha diz POR QUE não há sessão: `todosDesligados` separa 'desligaram todos' de 'não há canal'", async () => {
-    const semNada = await escolherSessaoParaEnvio(bancoDeMentira([]), "org-1");
-    expect(semNada).toEqual({ id: null, todosDesligados: false });
+  it("selection explains missing sessions: `todosDesligados` distinguishes all-disabled from no channels", async () => {
+    const withoutAnything = await escolherSessaoParaEnvio(databaseOfFake([]), "org-1");
+    expect(withoutAnything).toEqual({ id: null, todosDesligados: false });
 
-    const todosDesligados = await escolherSessaoParaEnvio(
-      bancoDeMentira([DESLIGADO, { ...SOCIAL, metadata: { disabled: true } }]),
+    const allDisabled = await escolherSessaoParaEnvio(
+      databaseOfFake([OFF, { ...SOCIAL, metadata: { disabled: true } }]),
       "org-1",
     );
-    expect(todosDesligados).toEqual({ id: null, todosDesligados: true });
+    expect(allDisabled).toEqual({ id: null, todosDesligados: true });
 
-    const comUmPronto = await escolherSessaoParaEnvio(
-      bancoDeMentira([DESLIGADO, WHATSAPP]),
+    const withOneReady = await escolherSessaoParaEnvio(
+      databaseOfFake([OFF, WHATSAPP]),
       "org-1",
     );
-    expect(comUmPronto).toEqual({ id: "whatsapp", todosDesligados: false });
+    expect(withOneReady).toEqual({ id: "whatsapp", todosDesligados: false });
   });
 });

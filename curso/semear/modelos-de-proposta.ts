@@ -1,33 +1,31 @@
-/** Semente do módulo "Modelos de proposta" (Configurações › Modelos de proposta). */
 import { type Contexto, exigir, semErro } from "../semear-demonstracao";
 
-const MODELO_DA_CLINICA = "empresa_pacote_de_nutricao_3_meses";
-/** Slugs que as lições gravam pela tela — somem antes de cada lição. */
-const DAS_LICOES = ["empresa_plano_de_tratamento_fisioterapia", "projeto_personalizado"];
+const CLINIC_TEMPLATE = "empresa_pacote_de_nutricao_3_meses";
+const FROM_LESSONS = ["empresa_plano_de_tratamento_fisioterapia", "projeto_personalizado"];
 
-const secao = (id: string, title: string, body: string, conditional = false) => ({
+const section = (id: string, title: string, body: string, conditional = false) => ({
   id, title, title_es: null, body, body_es: null, required: !conditional, conditional,
 });
 
-const SECOES = [
-  secao("resumo", "Summary", "Esta proposta apresenta o {{project.name}} para {{client.name}}, com acompanhamento da Dra. Lívia Andrade, nutricionista da Clínica Bem Viver."),
-  secao("objetivo", "Objetivo do acompanhamento", "Objetivo combinado na primeira conversa: {{project.objective}}."),
-  secao("incluido", "What's included", "{{included.list}}"),
-  secao("nao_incluido", "What's not included", "{{excluded.list}}", true),
-  secao("investimento", "Investimento", "Valor total: {{investment.total_formatted}}. Esta proposta vale {{commercial_terms.validity_days}} dias."),
+const SECTIONS = [
+  section("resumo", "Summary", "Esta proposta apresenta o {{project.name}} para {{client.name}}, com acompanhamento da Dra. Lívia Andrade, nutricionista da Clínica Bem Viver."),
+  section("objetivo", "Objetivo do acompanhamento", "Objetivo combinado na primeira conversa: {{project.objective}}."),
+  section("incluido", "What's included", "{{included.list}}"),
+  section("nao_incluido", "What's not included", "{{excluded.list}}", true),
+  section("investimento", "Investimento", "Valor total: {{investment.total_formatted}}. Esta proposta vale {{commercial_terms.validity_days}} dias."),
 ];
 
 export async function semear(c: Contexto) {
-  const { db, org, pessoa } = c;
+  const { db, org, pessoa: person } = c;
   semErro(
     await db.from("platform_config").upsert(
-      { chave: "MODULO_PROPOSTAS", valor: "ligado", eh_segredo: false, semeado_do_env: false, updated_by: pessoa.helena },
+      { chave: "MODULO_PROPOSTAS", valor: "ligado", eh_segredo: false, semeado_do_env: false, updated_by: person.helena },
       { onConflict: "chave" },
     ),
     "ligar o módulo Propostas",
   );
-  const linha = exigir(await db.from("organizations").select("settings").eq("id", org).single(), "settings") as { settings: Record<string, unknown> | null };
-  const settings = linha.settings ?? {};
+  const row = exigir(await db.from("organizations").select("settings").eq("id", org).single(), "settings") as { settings: Record<string, unknown> | null };
+  const settings = row.settings ?? {};
   const proposals = (settings.proposals as Record<string, unknown> | undefined) ?? {};
   semErro(
     await db.from("organizations").update({ settings: { ...settings, proposals: { ...proposals, enabled: true } } }).eq("id", org),
@@ -35,15 +33,15 @@ export async function semear(c: Contexto) {
   );
 
   semErro(
-    await db.from("proposal_templates").delete().eq("organization_id", org).in("slug", [MODELO_DA_CLINICA, ...DAS_LICOES]),
+    await db.from("proposal_templates").delete().eq("organization_id", org).in("slug", [CLINIC_TEMPLATE, ...FROM_LESSONS]),
     "limpar modelos",
   );
   semErro(
     await db.from("proposal_templates").insert({
-      organization_id: org, slug: MODELO_DA_CLINICA, version: 1, base_slug: null, base_version: null,
+      organization_id: org, slug: CLINIC_TEMPLATE, version: 1, base_slug: null, base_version: null,
       nome: "Pacote de nutrição — 3 meses",
       descricao: "Acompanhamento nutricional com consultas mensais e plano alimentar.",
-      sections: SECOES, section_order: SECOES.map((s) => s.id), is_active: true,
+      sections: SECTIONS, section_order: SECTIONS.map((s) => s.id), is_active: true,
     }),
     "modelo da clínica",
   );

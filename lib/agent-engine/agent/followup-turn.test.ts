@@ -2,26 +2,26 @@ import { describe, expect, it } from 'vitest';
 
 import { buildTemporalBlock, followupTurnPayloadSchema } from './followup-turn';
 
-describe('followupTurnPayloadSchema: só payloads bem formados entram no runner', () => {
-  it('variante mínima sem promessa (re-entrada acc3) é TOLERADA', () => {
+describe('followupTurnPayloadSchema: only well-formed payloads enter the runner', () => {
+  it('TOLERATES the minimal variant without a promise (reentry acc3)', () => {
     expect(followupTurnPayloadSchema.safeParse({}).success).toBe(true);
   });
 
-  it('modo legítimo de re-entrada (agent/template) é aceito', () => {
+  it('accepts legitimate reentry modes (agent/template)', () => {
     expect(followupTurnPayloadSchema.safeParse({ mode: 'agent' }).success).toBe(true);
     expect(followupTurnPayloadSchema.safeParse({ mode: 'template' }).success).toBe(true);
   });
 
-  it('modo FORJADO fora do enum é recusado (nunca entra no runner)', () => {
+  it('rejects FORGED modes outside the enum before the runner', () => {
     expect(followupTurnPayloadSchema.safeParse({ mode: 'sms' }).success).toBe(false);
   });
 
-  it('fixed_body vazio é indespachável (min(1)) — follow-up nunca sai sem corpo', () => {
+  it('empty fixed_body cannot be dispatched (min(1)); follow-ups never lack a body', () => {
     expect(followupTurnPayloadSchema.safeParse({ fixed_body: '' }).success).toBe(false);
     expect(followupTurnPayloadSchema.safeParse({ fixed_body: 'Oi, tudo bem?' }).success).toBe(true);
   });
 
-  it('enrollment forjado (não-uuid) é recusado no portão', () => {
+  it('rejects forged non-UUID enrollment at the gate', () => {
     expect(
       followupTurnPayloadSchema.safeParse({ followup_enrollment_id: 'não-é-uuid' }).success,
     ).toBe(false);
@@ -33,47 +33,47 @@ describe('followupTurnPayloadSchema: só payloads bem formados entram no runner'
   });
 });
 
-describe('buildTemporalBlock: re-entrada conta o tempo sem inventar promessa', () => {
-  const agora = new Date('2026-10-13T12:00:00Z');
+describe('buildTemporalBlock: reentry tracks time without inventing promises', () => {
+  const nowLocal = new Date('2026-10-13T12:00:00Z');
 
-  it('com promessa, declara a promessa E o prazo prometido', () => {
-    const bloco = buildTemporalBlock({
-      now: agora,
+  it('with a promise, declares BOTH the promise and its deadline', () => {
+    const block = buildTemporalBlock({
+      now: nowLocal,
       promise: 'retorno amanhã de manhã com o valor',
       promisedAt: '2026-10-14T09:00:00Z',
       lastInbound: { body: 'obrigada!', sentAt: '2026-10-13T10:00:00Z' },
     });
-    expect(bloco).toContain('You promised: retorno amanhã de manhã com o valor (for 2026-10-14T09:00:00Z).');
+    expect(block).toContain('You promised: retorno amanhã de manhã com o valor (for 2026-10-14T09:00:00Z).');
   });
 
-  it('SEM promessa, o bloco nunca a inventa (contrato acc3)', () => {
-    const bloco = buildTemporalBlock({
-      now: agora,
+  it('WITHOUT a promise, the block never invents one (acc3 contract)', () => {
+    const blockLocal = buildTemporalBlock({
+      now: nowLocal,
       lastInbound: { body: 'ok', sentAt: '2026-10-13T11:00:00Z' },
     });
-    expect(bloco).not.toContain('prometeu');
+    expect(blockLocal).not.toContain('prometeu');
   });
 
-  it('delta desde a última inbound é medido em ordem de grandeza humana', () => {
-    const bloco = buildTemporalBlock({
-      now: agora,
+  it('measures time since the last inbound at a human scale', () => {
+    const blockLocal2 = buildTemporalBlock({
+      now: nowLocal,
       lastInbound: { body: 'ok', sentAt: '2026-10-11T12:00:00Z' },
     });
-    expect(bloco).toContain('2 dias have passed since the lead\'s last reply.');
+    expect(blockLocal2).toContain('2 dias have passed since the lead\'s last reply.');
   });
 
-  it('sem inbound no contexto, cai na abertura de retomada — não num delta inventado', () => {
-    const bloco = buildTemporalBlock({ now: agora, lastInbound: null });
-    expect(bloco).toContain('You\'re resuming contact with the lead; there\'s no recent reply recorded in the conversation.');
-    expect(bloco).not.toContain('Passaram');
+  it('no inbound in context falls back to a resumption opening, not an invented delta', () => {
+    const blockLocal3 = buildTemporalBlock({ now: nowLocal, lastInbound: null });
+    expect(blockLocal3).toContain('You\'re resuming contact with the lead; there\'s no recent reply recorded in the conversation.');
+    expect(blockLocal3).not.toContain('Passaram');
   });
 
-  it('sentAt ilegível não vaza "NaN" para o prompt (guard de parsing)', () => {
-    const bloco = buildTemporalBlock({
-      now: agora,
+  it('unreadable sentAt never leaks "NaN" into the prompt (parsing guard)', () => {
+    const blockLocal4 = buildTemporalBlock({
+      now: nowLocal,
       lastInbound: { body: 'ok', sentAt: 'data-invalida' },
     });
-    expect(bloco).toContain('You\'re resuming contact with the lead after the agreed interval.');
-    expect(bloco).not.toContain('NaN');
+    expect(blockLocal4).toContain('You\'re resuming contact with the lead after the agreed interval.');
+    expect(blockLocal4).not.toContain('NaN');
   });
 });

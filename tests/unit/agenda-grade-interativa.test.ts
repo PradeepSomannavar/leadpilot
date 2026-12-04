@@ -13,111 +13,111 @@ import {
   type HorarioPublicado,
 } from "@/lib/agenda/grade-interativa";
 
-/** Quarta-feira. A data não importa — o que importa é a hora de parede. */
-const DIA = "2026-08-26";
 
-const FUSO = "America/Sao_Paulo";
+const DAY = "2026-08-26";
 
-function publicado(hhmm: string): HorarioPublicado {
+const TIMEZONE = "America/Sao_Paulo";
+
+function published(hhmm: string): HorarioPublicado {
   const [h, m] = hhmm.split(":").map(Number);
-  const [ano, mes, dia] = DIA.split("-").map(Number);
+  const [year, month, day] = DAY.split("-").map(Number);
   const instante = instanteDe(
-    { ano: ano!, mes: mes!, dia: dia!, hora: h, minuto: m },
-    FUSO,
+    { ano: year!, mes: month!, dia: day!, hora: h, minuto: m },
+    TIMEZONE,
   );
   return { instante: instante.toISOString(), rotulo: hhmm };
 }
 
-/** Minutos desde a meia-noite, para escrever os casos na linguagem do relógio. */
-function minuto(hhmm: string): number {
+
+function minute(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
   return h! * 60 + m!;
 }
 
-describe("horarioNaCelula — a célula oferece, nunca inventa", () => {
-  const publicados = [publicado("09:00"), publicado("09:20"), publicado("09:40"), publicado("14:00")];
+describe("horarioNaCelula — the cell offers, never invents", () => {
+  const publishedLocal = [published("09:00"), published("09:20"), published("09:40"), published("14:00")];
 
-  it("devolve o horário que começa no início da célula", () => {
-    expect(horarioNaCelula(publicados, minuto("09:00"), FUSO)?.rotulo).toBe("09:00");
+  it("returns the time starting at the beginning of the cell", () => {
+    expect(horarioNaCelula(publishedLocal, minute("09:00"), TIMEZONE)?.rotulo).toBe("09:00");
   });
 
-  it("devolve o MAIS CEDO quando dois publicados caem na mesma célula", () => {
-    expect(horarioNaCelula(publicados, minuto("09:00"), FUSO)?.rotulo).toBe("09:00");
-    expect(horarioNaCelula(publicados, minuto("09:30"), FUSO)?.rotulo).toBe("09:40");
+  it("returns the EARLIEST when two published fall into the same cell", () => {
+    expect(horarioNaCelula(publishedLocal, minute("09:00"), TIMEZONE)?.rotulo).toBe("09:00");
+    expect(horarioNaCelula(publishedLocal, minute("09:30"), TIMEZONE)?.rotulo).toBe("09:40");
   });
 
-  it("NÃO oferece o horário que começa exatamente no fim da célula", () => {
-    const so0930 = [publicado("09:30")];
-    expect(horarioNaCelula(so0930, minuto("09:00"), FUSO)).toBeNull();
-    expect(horarioNaCelula(so0930, minuto("09:30"), FUSO)?.rotulo).toBe("09:30");
+  it("DOES NOT offer the time that starts exactly at the end of the cell", () => {
+    const only0930 = [published("09:30")];
+    expect(horarioNaCelula(only0930, minute("09:00"), TIMEZONE)).toBeNull();
+    expect(horarioNaCelula(only0930, minute("09:30"), TIMEZONE)?.rotulo).toBe("09:30");
   });
 
-  it("devolve null onde a disponibilidade não publicou nada", () => {
-    expect(horarioNaCelula(publicados, minuto("11:00"), FUSO)).toBeNull();
-    expect(horarioNaCelula([], minuto("09:00"), FUSO)).toBeNull();
-  });
-});
-
-describe("alvoDoArraste — soltar perto encaixa, soltar longe recusa", () => {
-  const publicados = [publicado("09:00"), publicado("10:00"), publicado("15:00")];
-
-  it("encaixa no publicado mais próximo dentro da tolerância", () => {
-    expect(alvoDoArraste(publicados, minuto("09:14"), FUSO)?.rotulo).toBe("09:00");
-    expect(alvoDoArraste(publicados, minuto("09:50"), FUSO)?.rotulo).toBe("10:00");
-  });
-
-  it("RECUSA quando nada publicado está dentro da tolerância", () => {
-    // 03:00 da manhã: o publicado mais perto está a seis horas. Aproximar aqui
-    // remarcaria o compromisso de alguém para as 09:00 sem que ninguém pedisse.
-    expect(alvoDoArraste(publicados, minuto("03:00"), FUSO)).toBeNull();
-    expect(alvoDoArraste(publicados, minuto("12:00"), FUSO)).toBeNull();
-  });
-
-  it("empate resolve para o mais cedo", () => {
-    expect(alvoDoArraste(publicados, minuto("09:30"), FUSO)?.rotulo).toBe("09:00");
-  });
-
-  it("lista vazia não tem alvo — nem o mais próximo de nada", () => {
-    expect(alvoDoArraste([], minuto("09:00"), FUSO)).toBeNull();
+  it("returns null where availability has not published anything", () => {
+    expect(horarioNaCelula(publishedLocal, minute("11:00"), TIMEZONE)).toBeNull();
+    expect(horarioNaCelula([], minute("09:00"), TIMEZONE)).toBeNull();
   });
 });
 
-describe("publicadoVizinho — a seta do teclado salta de vaga em vaga", () => {
-  const publicados = [publicado("09:00"), publicado("10:00"), publicado("15:00")];
+describe("targetOfDrag — drop near snaps, drop far refuses", () => {
+  const publishedLocal = [published("09:00"), published("10:00"), published("15:00")];
 
-  it("devolve a próxima vaga adiante, e não a que já está sob o card", () => {
-    expect(publicadoVizinho(publicados, minuto("09:00"), 1, FUSO)?.rotulo).toBe("10:00");
-    expect(publicadoVizinho(publicados, minuto("10:00"), -1, FUSO)?.rotulo).toBe("09:00");
+  it("fits the nearest published within tolerance", () => {
+    expect(alvoDoArraste(publishedLocal, minute("09:14"), TIMEZONE)?.rotulo).toBe("09:00");
+    expect(alvoDoArraste(publishedLocal, minute("09:50"), TIMEZONE)?.rotulo).toBe("10:00");
   });
 
-  it("de um minuto sem vaga, pega a mais próxima na direção pedida", () => {
-    expect(publicadoVizinho(publicados, minuto("09:30"), 1, FUSO)?.rotulo).toBe("10:00");
-    expect(publicadoVizinho(publicados, minuto("09:30"), -1, FUSO)?.rotulo).toBe("09:00");
+  it("REFUSE when nothing published is within tolerance", () => {
+
+
+    expect(alvoDoArraste(publishedLocal, minute("03:00"), TIMEZONE)).toBeNull();
+    expect(alvoDoArraste(publishedLocal, minute("12:00"), TIMEZONE)).toBeNull();
   });
 
-  it("devolve null na ponta — quem chama decide o que fazer sem vaga adiante", () => {
-    expect(publicadoVizinho(publicados, minuto("15:00"), 1, FUSO)).toBeNull();
-    expect(publicadoVizinho(publicados, minuto("09:00"), -1, FUSO)).toBeNull();
-    expect(publicadoVizinho([], minuto("09:00"), 1, FUSO)).toBeNull();
+  it("tie resolves to the earliest", () => {
+    expect(alvoDoArraste(publishedLocal, minute("09:30"), TIMEZONE)?.rotulo).toBe("09:00");
+  });
+
+  it("empty list has no target — not even the closest thing to anything", () => {
+    expect(alvoDoArraste([], minute("09:00"), TIMEZONE)).toBeNull();
   });
 });
 
-describe("razaoDoBloco — a frase sai da mesma entrada que apaga o bloco", () => {
+describe("publishedNeighbor — the keyboard arrow jumps from space to space", () => {
+  const publishedLocal = [published("09:00"), published("10:00"), published("15:00")];
+
+  it("returns the next spot forward, not the one already under the card", () => {
+    expect(publicadoVizinho(publishedLocal, minute("09:00"), 1, TIMEZONE)?.rotulo).toBe("10:00");
+    expect(publicadoVizinho(publishedLocal, minute("10:00"), -1, TIMEZONE)?.rotulo).toBe("09:00");
+  });
+
+  it("one minute without a vacancy, take the closest one in the requested direction", () => {
+    expect(publicadoVizinho(publishedLocal, minute("09:30"), 1, TIMEZONE)?.rotulo).toBe("10:00");
+    expect(publicadoVizinho(publishedLocal, minute("09:30"), -1, TIMEZONE)?.rotulo).toBe("09:00");
+  });
+
+  it("returns null at the end — the caller decides what to do without a vacancy ahead", () => {
+    expect(publicadoVizinho(publishedLocal, minute("15:00"), 1, TIMEZONE)).toBeNull();
+    expect(publicadoVizinho(publishedLocal, minute("09:00"), -1, TIMEZONE)).toBeNull();
+    expect(publicadoVizinho([], minute("09:00"), 1, TIMEZONE)).toBeNull();
+  });
+});
+
+describe("razaoDoBloco — the sentence comes from the same entry that deletes the block", () => {
   const base = { motivo: null, ocupado: false, passado: false } as const;
 
-  it("passado vence tudo: não há o que marcar atrás", () => {
+  it("past conquers all: there is nothing to mark behind", () => {
     expect(razaoDoBloco({ ...base, passado: true, ocupado: true, motivo: "sem-jornada" })).toBe(
       "this time has already passed",
     );
   });
 
-  it("ocupado é mais informativo que 'sem vaga', e vence", () => {
+  it("occupied is more informative than 'no vacancy', and wins", () => {
     expect(razaoDoBloco({ ...base, ocupado: true })).toBe("there's already an appointment at this time");
   });
 
-  it("distingue jornada não publicada de consulta quebrada de sem vaga", () => {
-    // Os três chegam à tela como a mesma lista vazia. Dizer "nenhum horário
-    // disponível" para quem nunca configurou nada é verdadeiro e inútil.
+  it("distinguishes unpublished journey from broken query from no vacancy", () => {
+
+
     expect(razaoDoBloco({ ...base, motivo: "sem-jornada" })).toBe(
       "you haven't published your hours yet",
     );
@@ -127,24 +127,24 @@ describe("razaoDoBloco — a frase sai da mesma entrada que apaga o bloco", () =
     );
   });
 
-  it("sem motivo nenhum, a frase ainda diz algo — nunca cai em vazio", () => {
-    // O bloco pode estar apagado num dia com vagas: é o horário FORA das faixas
-    // publicadas. Frase vazia aqui devolveria o defeito original do painel.
+  it("for no reason at all, the phrase still says something — it never falls flat", () => {
+
+
     expect(razaoDoBloco(base)).not.toBe("");
   });
 });
 
-describe("a régua de pixels — a mesma tradução para o arraste e para o teste", () => {
-  it("converte Y em minuto do dia com a janela da grade", () => {
-    // 48px por hora, primeira hora 7. O topo é 07:00; 24px abaixo, 07:30.
-    expect(minutoSobY({ y: 0, alturaDaHoraPx: 48, primeiraHora: 7 })).toBe(minuto("07:00"));
-    expect(minutoSobY({ y: 24, alturaDaHoraPx: 48, primeiraHora: 7 })).toBe(minuto("07:30"));
-    expect(minutoSobY({ y: 48 * 7, alturaDaHoraPx: 48, primeiraHora: 7 })).toBe(minuto("14:00"));
+describe("the pixel ruler — the same translation for dragging and testing", () => {
+  it("convert Y to minute of day with grid window", () => {
+
+    expect(minutoSobY({ y: 0, alturaDaHoraPx: 48, primeiraHora: 7 })).toBe(minute("07:00"));
+    expect(minutoSobY({ y: 24, alturaDaHoraPx: 48, primeiraHora: 7 })).toBe(minute("07:30"));
+    expect(minutoSobY({ y: 48 * 7, alturaDaHoraPx: 48, primeiraHora: 7 })).toBe(minute("14:00"));
   });
 
-  it("a célula que contém um minuto quebrado é a de meia hora abaixo dele", () => {
-    expect(celulaQueContem(minuto("09:29"))).toBe(minuto("09:00"));
-    expect(celulaQueContem(minuto("09:30"))).toBe(minuto("09:30"));
+  it("the cell that contains a broken minute is the half hour cell below it", () => {
+    expect(celulaQueContem(minute("09:29"))).toBe(minute("09:00"));
+    expect(celulaQueContem(minute("09:30"))).toBe(minute("09:30"));
     expect(PASSO_DA_CELULA_MIN).toBe(30);
   });
 });

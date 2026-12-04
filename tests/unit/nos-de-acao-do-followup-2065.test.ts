@@ -10,8 +10,8 @@ import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const ETAPA = "33333333-3333-4333-8333-333333333333";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const STAGE = "33333333-3333-4333-8333-333333333333";
 
 function enrollment(currentNodeId: string, extra: Partial<EnrollmentRow> = {}): EnrollmentRow {
   return {
@@ -19,7 +19,7 @@ function enrollment(currentNodeId: string, extra: Partial<EnrollmentRow> = {}): 
     organization_id: ORG,
     pointer_id: "p1",
     version_id: "v1",
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     conversation_id: null,
     current_node_id: currentNodeId,
     status: "active",
@@ -38,21 +38,21 @@ function enrollment(currentNodeId: string, extra: Partial<EnrollmentRow> = {}): 
   };
 }
 
-/** Cenário: o claim drena `fila` (uma vez por tick), como o claim real. */
-function cenario(grafo: unknown, fila: EnrollmentRow[]) {
-  const eventos: Array<{ event_type: string; node_id: string; payload: Record<string, unknown> }> = [];
+
+function scenario(graph: unknown, queue: EnrollmentRow[]) {
+  const events: Array<{ event_type: string; node_id: string; payload: Record<string, unknown> }> = [];
   const patches: Array<Record<string, unknown>> = [];
   const jobs: FollowupJobRequest[] = [];
-  const chamadas: { mover?: unknown[]; editar?: unknown[] } = {};
+  const calls: { mover?: unknown[]; editar?: unknown[] } = {};
 
   const db: AdminClient = {
     async claimDueEnrollments() {
-      return fila.splice(0, fila.length);
+      return queue.splice(0, queue.length);
     },
     async loadFlowGraph() {
-      // É AQUI que o jsonb do fluxo é validado — mesmo caminho da produção
-      // (`createSupabaseAdminClient.loadFlowGraph` faz `flowGraphSchema.parse`).
-      return flowGraphSchema.parse(grafo);
+
+
+      return flowGraphSchema.parse(graph);
     },
     async loadLeadFacts() {
       return { lead_stage: "etapa-a", tags: ["existe"], contact_name: "Client", custom_fields: {} };
@@ -61,19 +61,19 @@ function cenario(grafo: unknown, fila: EnrollmentRow[]) {
       return [];
     },
     async insertEnrollmentEvent(event) {
-      eventos.push({ event_type: event.event_type, node_id: event.node_id, payload: event.payload });
+      events.push({ event_type: event.event_type, node_id: event.node_id, payload: event.payload });
       return { inserted: true };
     },
-    async updateEnrollment(_id, _org, patch) {
+    async updateEnrollment(id, org, patch) {
       patches.push(patch as Record<string, unknown>);
     },
     async moverLeadNoFunil(item) {
-      chamadas.mover = [item];
+      calls.mover = [item];
     },
     async editarTagDoLead(item) {
-      chamadas.editar = [item];
+      calls.editar = [item];
     },
-    // Obrigatórios na interface e não exercitados por estes cenários.
+
     async loadLastInboundBody() {
       return null;
     },
@@ -92,94 +92,94 @@ function cenario(grafo: unknown, fila: EnrollmentRow[]) {
     },
   };
 
-  return { deps, eventos, patches, jobs, chamadas, fila };
+  return { deps, eventos: events, patches, jobs, chamadas: calls, fila: queue };
 }
 
-function grafo(...nos: Array<{ id: string; type: string; config: unknown }>): unknown {
+function graph(...inValue: Array<{ id: string; type: string; config: unknown }>): unknown {
   return {
-    nodes: nos.map((n, i) => ({
+    nodes: inValue.map((n, i) => ({
       ...n,
       label: `nó ${n.id}`,
       position: { x: 100 * i, y: 0 },
     })),
-    edges: nos.slice(0, -1).map((n, i) => ({
-      id: `e-${n.id}-${nos[i + 1]!.id}`,
+    edges: inValue.slice(0, -1).map((n, i) => ({
+      id: `e-${n.id}-${inValue[i + 1]!.id}`,
       source: n.id,
-      target: nos[i + 1]!.id,
+      target: inValue[i + 1]!.id,
       condition: { type: "always" },
     })),
   };
 }
 
-const NO_TRIGGER = { id: "n1", type: "trigger", config: {} };
-const NO_FIM = { id: "fim", type: "end", config: { outcome: "converted" } };
+const IN_TRIGGER = { id: "n1", type: "trigger", config: {} };
+const IN_END = { id: "fim", type: "end", config: { outcome: "converted" } };
 
-describe("nó mover lead no funil (#2065)", () => {
-  it("parseia, avança e chama a escrita de etapa da casa — hoje a fatia é recusada", async () => {
-    const c = cenario(
-      grafo(NO_TRIGGER, { id: "n2", type: "move_lead", config: { stage_id: ETAPA } }, NO_FIM),
+describe("move lead node in funnel (#2065)", () => {
+  it("parses, advances and calls writing the stage of the house — today the slice is refused", async () => {
+    const c = scenario(
+      graph(IN_TRIGGER, { id: "n2", type: "move_lead", config: { stage_id: STAGE } }, IN_END),
       [enrollment("n2")],
     );
 
-    const resumo = await runFollowupTick(c.deps);
+    const summary = await runFollowupTick(c.deps);
 
-    expect(resumo.failed).toBe(0);
+    expect(summary.failed).toBe(0);
     expect(c.chamadas.mover).toHaveLength(1);
     expect(c.chamadas.mover?.[0]).toMatchObject({
       organization_id: ORG,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
       enrollment_id: "e1",
-      config: { stage_id: ETAPA },
+      config: { stage_id: STAGE },
     });
-    // O evento do passo é a trava de idempotência (replay não move 2x).
+
     expect(c.eventos).toEqual([
       { event_type: "node_advanced", node_id: "n2", payload: { next_node_id: "fim" } },
     ]);
     expect(c.patches[0]).toMatchObject({ current_node_id: "fim", steps_taken: 1, status: "active" });
-    expect(resumo.advanced).toBe(1);
+    expect(summary.advanced).toBe(1);
   });
 });
 
-describe("nó editar lead — tag (#2065)", () => {
-  it("parseia, avança e chama a escrita de tag da casa — hoje a fatia é recusada", async () => {
-    const c = cenario(
-      grafo(NO_TRIGGER, { id: "n2", type: "edit_lead_tag", config: { tags: ["vip"] } }, NO_FIM),
+describe("node edit lead — tag (#2065)", () => {
+  it("parses, advances and calls the writing a house tag — today the slice is refused", async () => {
+    const c = scenario(
+      graph(IN_TRIGGER, { id: "n2", type: "edit_lead_tag", config: { tags: ["vip"] } }, IN_END),
       [enrollment("n2")],
     );
 
-    const resumo = await runFollowupTick(c.deps);
+    const summary = await runFollowupTick(c.deps);
 
-    expect(resumo.failed).toBe(0);
+    expect(summary.failed).toBe(0);
     expect(c.chamadas.editar).toHaveLength(1);
     expect(c.chamadas.editar?.[0]).toMatchObject({
       organization_id: ORG,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
       enrollment_id: "e1",
       config: { tags: ["vip"] },
     });
     expect(c.eventos[0]?.event_type).toBe("node_advanced");
     expect(c.patches[0]).toMatchObject({ current_node_id: "fim", steps_taken: 1 });
-    expect(resumo.advanced).toBe(1);
+    expect(summary.advanced).toBe(1);
   });
 });
 
-describe("controle: fluxo que só manda mensagem continua idêntico", () => {
-  it("trigger avança e o action enfileira UM turno send_message com evento turn_enqueued", async () => {
-    const c = cenario(
-      grafo(NO_TRIGGER, { id: "n2", type: "action", config: { mode: "text", body: "Olá!" } }, NO_FIM),
+describe("control: flow that only sends messages remains identical", () => {
+  it("trigger advances and the action enqueues ONE turn send_message with turn_enqueued event", async () => {
+    const c = scenario(
+      graph(IN_TRIGGER, { id: "n2", type: "action", config: { mode: "text", body: "Olá!" } }, IN_END),
       [enrollment("n1")],
     );
 
-    const primeiro = await runFollowupTick(c.deps);
-    expect(primeiro).toMatchObject({ claimed: 1, advanced: 1, scheduled: 0, failed: 0 });
+    const first = await runFollowupTick(c.deps);
+    expect(first).toMatchObject({ claimed: 1, advanced: 1, scheduled: 0, failed: 0 });
     expect(c.patches[0]).toMatchObject({ current_node_id: "n2", status: "active" });
     expect(c.jobs).toHaveLength(0);
 
-    // Segundo tick: o enrollment está no action.
-    c.fila.push(enrollment("n2", { steps_taken: 1 }));
-    const segundo = await runFollowupTick(c.deps);
 
-    expect(segundo.scheduled).toBe(1);
+    c.fila.push(enrollment("n2", { steps_taken: 1 }));
+    const second = await runFollowupTick(c.deps);
+
+    expect(second.scheduled).toBe(1);
     expect(c.jobs).toHaveLength(1);
     expect(c.jobs[0]?.payload.purpose).toBe("send_message");
     expect(c.jobs[0]?.payload.fixed_body).toBe("Olá!");
@@ -190,36 +190,36 @@ describe("controle: fluxo que só manda mensagem continua idêntico", () => {
   });
 });
 
-describe("mídia do passo de texto fixo chega ao turno (#2734)", () => {
-  it("nó action/text com media_url enfileira o turno com fixed_media_url; sem ela, a chave nem aparece", async () => {
-    const URL_DA_MIDIA = "https://cdn.exemplo.com/oferta.png";
-    const comMidia = cenario(
-      grafo(NO_TRIGGER, { id: "n2", type: "action", config: { mode: "text", body: "Olha a oferta", media_url: URL_DA_MIDIA } }, NO_FIM),
+describe("fixed text step media arrives at turn (#2734)", () => {
+  it("action/text node with media_url enqueues turn with fixed_media_url; Without it, the key won't even appear", async () => {
+    const URL_OF_MEDIA = "https://cdn.exemplo.com/oferta.png";
+    const withMedia = scenario(
+      graph(IN_TRIGGER, { id: "n2", type: "action", config: { mode: "text", body: "Olha a oferta", media_url: URL_OF_MEDIA } }, IN_END),
       [enrollment("n2", { steps_taken: 1 })],
     );
-    await runFollowupTick(comMidia.deps);
-    expect(comMidia.jobs).toHaveLength(1);
-    expect(comMidia.jobs[0]?.payload).toMatchObject({ fixed_body: "Olha a oferta", fixed_media_url: URL_DA_MIDIA });
+    await runFollowupTick(withMedia.deps);
+    expect(withMedia.jobs).toHaveLength(1);
+    expect(withMedia.jobs[0]?.payload).toMatchObject({ fixed_body: "Olha a oferta", fixed_media_url: URL_OF_MEDIA });
 
-    const semMidia = cenario(
-      grafo(NO_TRIGGER, { id: "n2", type: "action", config: { mode: "text", body: "Olá!" } }, NO_FIM),
+    const withoutMedia = scenario(
+      graph(IN_TRIGGER, { id: "n2", type: "action", config: { mode: "text", body: "Olá!" } }, IN_END),
       [enrollment("n2", { steps_taken: 1 })],
     );
-    await runFollowupTick(semMidia.deps);
-    expect(semMidia.jobs[0]?.payload).not.toHaveProperty("fixed_media_url");
+    await runFollowupTick(withoutMedia.deps);
+    expect(withoutMedia.jobs[0]?.payload).not.toHaveProperty("fixed_media_url");
   });
 });
 
-describe("controle: nó de tipo desconhecido não quebra o fluxo", () => {
-  it("cai no comportamento já medido: failed com backoff, sem crash e sem dead", async () => {
-    const c = cenario(
-      grafo(NO_TRIGGER, { id: "n2", type: "campaign", config: {} }, NO_FIM),
+describe("control: node of unknown type does not break the flow", () => {
+  it("falls into the behavior already measured: failed with backoff, without crash and without dead", async () => {
+    const c = scenario(
+      graph(IN_TRIGGER, { id: "n2", type: "campaign", config: {} }, IN_END),
       [enrollment("n2")],
     );
 
-    const resumo = await runFollowupTick(c.deps);
+    const summary = await runFollowupTick(c.deps);
 
-    expect(resumo).toMatchObject({ claimed: 1, failed: 1, dead: 0, advanced: 0 });
+    expect(summary).toMatchObject({ claimed: 1, failed: 1, dead: 0, advanced: 0 });
     expect(c.patches[0]).toMatchObject({ attempts: 1 });
     expect(String(c.patches[0]?.last_error ?? "").length).toBeGreaterThan(0);
     expect(c.chamadas.mover).toBeUndefined();

@@ -13,15 +13,15 @@ const pool = new pg.Pool({
 });
 
 const ORG = "d0208000-0000-4000-8000-000000000001";
-const ORG_VIZINHA = "d0208000-0000-4000-8000-0000000000f0";
-const SESSAO = "d0208000-0000-4000-8000-000000000002";
-const FUNIL = "d0208000-0000-4000-8000-000000000003";
-const ETAPA = "d0208000-0000-4000-8000-000000000004";
+const ORGNEIGHBOR = "d0208000-0000-4000-8000-0000000000f0";
+const SESSION = "d0208000-0000-4000-8000-000000000002";
+const PIPELINE = "d0208000-0000-4000-8000-000000000003";
+const STAGE = "d0208000-0000-4000-8000-000000000004";
 
-/** Cria um contato e devolve o id. */
-async function contato(
+
+async function contact(
   id: string,
-  campos: {
+  fields: {
     org?: string;
     nome?: string | null;
     email?: string | null;
@@ -37,22 +37,22 @@ async function contato(
      values ($1, $2, $3, $4, $5, $6, $7, case when $7 then now() else null end, $8)`,
     [
       id,
-      campos.org ?? ORG,
-      campos.nome ?? null,
-      campos.email ?? null,
-      campos.telefone ?? null,
-      campos.lid ? JSON.stringify({ waha_lid: campos.lid }) : "{}",
-      campos.anonimizado ?? false,
-      campos.tags ?? [],
+      fields.org ?? ORG,
+      fields.nome ?? null,
+      fields.email ?? null,
+      fields.telefone ?? null,
+      fields.lid ? JSON.stringify({ waha_lid: fields.lid }) : "{}",
+      fields.anonimizado ?? false,
+      fields.tags ?? [],
     ],
   );
   return id;
 }
 
-async function mesclar(principal: string, secundarios: string[], org = ORG) {
+async function merge(primary: string, secundarios: string[], org = ORG) {
   const { rows } = await pool.query<{ r: Record<string, unknown> }>(
     "select public.fn_mesclar_contatos($1, $2, $3) as r",
-    [org, principal, secundarios],
+    [org, primary, secundarios],
   );
   return rows[0]!.r;
 }
@@ -62,74 +62,74 @@ beforeAll(async () => {
     `insert into organizations (id, slug, legal_name, display_name)
      values ($1, 'org-0208-merge', 'Merge LTDA', 'Merge'), ($2, 'org-0208-vizinha', 'Vizinha LTDA', 'Vizinha')
      on conflict (id) do nothing`,
-    [ORG, ORG_VIZINHA],
+    [ORG, ORGNEIGHBOR],
   );
   await pool.query(
     `insert into channel_sessions (id, organization_id, waha_session_name, status, webhook_secret_encrypted)
      values ($1, $2, 'sessao-0208', 'WORKING', '\\x00'::bytea) on conflict (id) do nothing`,
-    [SESSAO, ORG],
+    [SESSION, ORG],
   );
   await pool.query(
     `insert into crm_pipelines (id, organization_id, name, slug)
      values ($1, $2, 'Funil 0208', 'funil-0208') on conflict (id) do nothing`,
-    [FUNIL, ORG],
+    [PIPELINE, ORG],
   );
   await pool.query(
     `insert into crm_stages (id, organization_id, pipeline_id, name, slug, position)
      values ($1, $2, $3, 'Entrada', 'entrada', 1) on conflict (id) do nothing`,
-    [ETAPA, ORG, FUNIL],
+    [STAGE, ORG, PIPELINE],
   );
 });
 
 afterAll(async () => {
   await pool.query("drop table if exists public.anexos_do_contato_0208");
-  await pool.query("delete from organizations where id in ($1, $2)", [ORG, ORG_VIZINHA]);
+  await pool.query("delete from organizations where id in ($1, $2)", [ORG, ORGNEIGHBOR]);
   await pool.end();
 });
 
-describe("fn_mesclar_contatos — o histórico segue o vencedor", () => {
-  it("reponta conversa, mensagem, negócio do funil e atividade; a lápide fica", async () => {
-    const vencedor = await contato("d0208001-0000-4000-8000-000000000001", {
+describe("fn_merge_contatos — history follows the winner", () => {
+  it("responds to conversation, message, funnel business and activity; the tombstone remains", async () => {
+    const vencedor = await contact("d0208001-0000-4000-8000-000000000001", {
       nome: "Maria",
       telefone: "+5531998966301",
     });
-    const perdedor = await contato("d0208001-0000-4000-8000-000000000002", {
+    const perdedor = await contact("d0208001-0000-4000-8000-000000000002", {
       email: "maria@example.com",
       telefone: "+553198966301",
     });
 
-    const conversa = "d0208001-0000-4000-8000-00000000000a";
+    const conversation = "d0208001-0000-4000-8000-00000000000a";
     await pool.query(
       `insert into conversations (id, organization_id, contact_id, channel_session_id, status, is_group)
        values ($1, $2, $3, $4, 'open', false)`,
-      [conversa, ORG, perdedor, SESSAO],
+      [conversation, ORG, perdedor, SESSION],
     );
     await pool.query(
       `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
                              type, direction, status, body, sent_via, sent_at)
        values ($1, $2, $3, $4, $5, 'text', 'inbound', 'delivered', 'oi', 'external_device', now())`,
-      ["d0208001-0000-4000-8000-00000000000b", ORG, conversa, SESSAO, perdedor],
+      ["d0208001-0000-4000-8000-00000000000b", ORG, conversation, SESSION, perdedor],
     );
-    const negocio = "d0208001-0000-4000-8000-00000000000c";
+    const deal = "d0208001-0000-4000-8000-00000000000c";
     await pool.query(
       `insert into crm_leads (id, organization_id, pipeline_id, stage_id, title, contact_id)
        values ($1, $2, $3, $4, 'Negócio do perdedor', $5)`,
-      [negocio, ORG, FUNIL, ETAPA, perdedor],
+      [deal, ORG, PIPELINE, STAGE, perdedor],
     );
     await pool.query(
       `insert into crm_lead_activities (organization_id, lead_id, contact_id, source_module, type)
        values ($1, $2, $3, 'crm', 'note')`,
-      [ORG, negocio, perdedor],
+      [ORG, deal, perdedor],
     );
     await pool.query(
       `insert into crm_lead_links (organization_id, lead_id, target_kind, target_id, link_kind)
        values ($1, $2, 'contact', $3, 'primary')`,
-      [ORG, negocio, perdedor],
+      [ORG, deal, perdedor],
     );
 
-    const resultado = await mesclar(vencedor, [perdedor]);
+    const result = await merge(vencedor, [perdedor]);
 
-    const { rows: conta } = await pool.query<{ t: string; n: string }>(
+    const { rows: account } = await pool.query<{ t: string; n: string }>(
       `select 'conversas' as t, count(*)::text as n from conversations where contact_id = $1
        union all select 'mensagens', count(*)::text from messages where contact_id = $1
        union all select 'negocios', count(*)::text from crm_leads where contact_id = $1
@@ -137,7 +137,7 @@ describe("fn_mesclar_contatos — o histórico segue o vencedor", () => {
        union all select 'vinculos', count(*)::text from crm_lead_links where target_kind = 'contact' and target_id = $1`,
       [vencedor],
     );
-    expect(Object.fromEntries(conta.map((r) => [r.t, r.n]))).toEqual({
+    expect(Object.fromEntries(account.map((r) => [r.t, r.n]))).toEqual({
       conversas: "1",
       mensagens: "1",
       negocios: "1",
@@ -145,7 +145,7 @@ describe("fn_mesclar_contatos — o histórico segue o vencedor", () => {
       vinculos: "1",
     });
 
-    // Lápide, não delete: a linha continua existindo e apontando para o vencedor.
+
     const { rows: lapide } = await pool.query<{ is_merged_into: string; merged_at: string | null }>(
       "select is_merged_into, merged_at from contacts where id = $1",
       [perdedor],
@@ -154,8 +154,8 @@ describe("fn_mesclar_contatos — o histórico segue o vencedor", () => {
     expect(lapide[0]!.is_merged_into).toBe(vencedor);
     expect(lapide[0]!.merged_at).not.toBeNull();
 
-    // O relatório devolvido diz o que se moveu — é ele que a rota audita.
-    expect(resultado).toMatchObject({
+
+    expect(result).toMatchObject({
       contato_id: vencedor,
       repontado: expect.objectContaining({
         "conversations.contact_id": 1,
@@ -166,9 +166,9 @@ describe("fn_mesclar_contatos — o histórico segue o vencedor", () => {
     });
   });
 
-  it("alcança uma tabela criada DEPOIS da função, sem código novo", async () => {
-    // A prova de que a lista de FKs sai do catálogo. Uma lista à mão ficaria
-    // vermelha exatamente aqui e em nenhum outro caso deste arquivo.
+  it("reaches a table created AFTER the function, without new code", async () => {
+
+
     await pool.query(
       `create table public.anexos_do_contato_0208 (
          id uuid primary key default gen_random_uuid(),
@@ -177,10 +177,10 @@ describe("fn_mesclar_contatos — o histórico segue o vencedor", () => {
          rotulo text not null
        )`,
     );
-    const vencedor = await contato("d0208002-0000-4000-8000-000000000001", {
+    const vencedor = await contact("d0208002-0000-4000-8000-000000000001", {
       telefone: "+5531998966302",
     });
-    const perdedor = await contato("d0208002-0000-4000-8000-000000000002", {
+    const perdedor = await contact("d0208002-0000-4000-8000-000000000002", {
       telefone: "+553198966302",
     });
     await pool.query(
@@ -188,31 +188,31 @@ describe("fn_mesclar_contatos — o histórico segue o vencedor", () => {
       [ORG, perdedor],
     );
 
-    const resultado = await mesclar(vencedor, [perdedor]);
+    const result = await merge(vencedor, [perdedor]);
 
     const { rows } = await pool.query<{ n: string }>(
       "select count(*)::text as n from public.anexos_do_contato_0208 where contact_id = $1",
       [vencedor],
     );
     expect(rows[0]!.n).toBe("1");
-    expect(resultado).toMatchObject({
+    expect(result).toMatchObject({
       repontado: expect.objectContaining({ "anexos_do_contato_0208.contact_id": 1 }),
     });
   });
 
-  it("o WhatsApp do perdedor passa a cair no vencedor — a duplicata não volta", async () => {
-    const vencedor = await contato("d0208003-0000-4000-8000-000000000001", {
+  it("the loser's WhatsApp starts to fall on the winner — the duplicate does not return", async () => {
+    const vencedor = await contact("d0208003-0000-4000-8000-000000000001", {
       nome: "João",
       telefone: "+5531998966303",
     });
-    const perdedor = await contato("d0208003-0000-4000-8000-000000000002", {
+    const perdedor = await contact("d0208003-0000-4000-8000-000000000002", {
       lid: "553198966303",
     });
 
-    await mesclar(vencedor, [perdedor]);
+    await merge(vencedor, [perdedor]);
 
-    // O reencontro é o teste real: sem herdar o `waha_lid`, a próxima mensagem
-    // criaria um contato NOVO e refaria a duplicata que acabou de ser desfeita.
+
+
     const { rows } = await pool.query<{ id: string }>(
       "select public.fn_upsert_wa_contact($1, 'lid', null, $2, $3, null) as id",
       [ORG, "553198966303", "553198966303@lid"],
@@ -220,12 +220,12 @@ describe("fn_mesclar_contatos — o histórico segue o vencedor", () => {
     expect(rows[0]!.id).toBe(vencedor);
   });
 
-  it("completa o que falta no vencedor e NUNCA sobrescreve o que ele já tinha", async () => {
-    const vencedor = await contato("d0208004-0000-4000-8000-000000000001", {
+  it("completes what the winner lacks and NEVER overwrites what he already had", async () => {
+    const vencedor = await contact("d0208004-0000-4000-8000-000000000001", {
       nome: "Nome do atendente",
       telefone: "+5531998966304",
     });
-    const perdedor = await contato("d0208004-0000-4000-8000-000000000002", {
+    const perdedor = await contact("d0208004-0000-4000-8000-000000000002", {
       nome: "Nome do WhatsApp",
       email: "cliente@example.com",
       telefone: "+553198966304",
@@ -233,7 +233,7 @@ describe("fn_mesclar_contatos — o histórico segue o vencedor", () => {
     await pool.query("update contacts set tags = $2 where id = $1", [vencedor, ["vip"]]);
     await pool.query("update contacts set tags = $2 where id = $1", [perdedor, ["import"]]);
 
-    await mesclar(vencedor, [perdedor]);
+    await merge(vencedor, [perdedor]);
 
     const { rows } = await pool.query<{
       name: string;
@@ -253,27 +253,27 @@ describe("fn_mesclar_contatos — o histórico segue o vencedor", () => {
     expect(rows[0]!.mesclado_de).toEqual([perdedor]);
   });
 
-  it("recusa contato anonimizado — L-04 não se desfaz pela porta dos fundos", async () => {
-    const vencedor = await contato("d0208005-0000-4000-8000-000000000001", {
+  it("refuses anonymous contact — L-04 doesn’t get rid of through the back door", async () => {
+    const vencedor = await contact("d0208005-0000-4000-8000-000000000001", {
       telefone: "+5531998966305",
     });
-    const anonimizado = await contato("d0208005-0000-4000-8000-000000000002", {
+    const anonymized = await contact("d0208005-0000-4000-8000-000000000002", {
       anonimizado: true,
     });
-    await expect(mesclar(vencedor, [anonimizado])).rejects.toThrow(
+    await expect(merge(vencedor, [anonymized])).rejects.toThrow(
       /contato_secundario_indisponivel/,
     );
   });
 
-  it("recusa contato de outra organização", async () => {
-    const vencedor = await contato("d0208006-0000-4000-8000-000000000001", {
+  it("refuses contact from another organization", async () => {
+    const vencedor = await contact("d0208006-0000-4000-8000-000000000001", {
       telefone: "+5531998966306",
     });
-    const alheio = await contato("d0208006-0000-4000-8000-000000000002", {
-      org: ORG_VIZINHA,
+    const alheio = await contact("d0208006-0000-4000-8000-000000000002", {
+      org: ORGNEIGHBOR,
       telefone: "+5511988880000",
     });
-    await expect(mesclar(vencedor, [alheio])).rejects.toThrow(
+    await expect(merge(vencedor, [alheio])).rejects.toThrow(
       /contato_secundario_indisponivel/,
     );
     const { rows } = await pool.query<{ is_merged_into: string | null }>(
@@ -283,14 +283,14 @@ describe("fn_mesclar_contatos — o histórico segue o vencedor", () => {
     expect(rows[0]!.is_merged_into).toBeNull();
   });
 
-  it("recusa o principal entre os secundários", async () => {
-    const um = await contato("d0208007-0000-4000-8000-000000000001", {
+  it("refuses the main among the secondary", async () => {
+    const one = await contact("d0208007-0000-4000-8000-000000000001", {
       telefone: "+5531998966307",
     });
-    await expect(mesclar(um, [um])).rejects.toThrow(/selecao_de_mesclagem_invalida/);
+    await expect(merge(one, [one])).rejects.toThrow(/selecao_de_mesclagem_invalida/);
   });
 
-  it("a RPC não é alcançável pela anon key", async () => {
+  it("PRC is not reachable by anon key", async () => {
     const { rows } = await pool.query<{ tem: boolean }>(
       `select bool_or(has_function_privilege(g, p.oid, 'execute')) as tem
          from pg_proc p, pg_namespace n, unnest(array['anon','public']) as g

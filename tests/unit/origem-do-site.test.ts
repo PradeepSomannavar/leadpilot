@@ -9,20 +9,20 @@ import {
   TAMANHO_MAXIMO_DO_CODIGO,
 } from "@/lib/leads/origem-do-site";
 
-describe("o código que a página embute", () => {
-  it("monta e extrai de volta, campo a campo", () => {
+describe("the code that the page embeds", () => {
+  it("assemble and extract back, field by field", () => {
     const utm = {
       utm_source: "instagram",
       utm_medium: "social",
       utm_campaign: "pesquisa-preco",
       gclid: "Cj0KCQjw",
     };
-    const codigo = montarCodigoDeOrigemDoSite(utm);
-    expect(codigo).toMatch(/^\[dk1:[A-Za-z0-9_-]+\]$/);
-    expect(extrairOrigemDaPagina(codigo)?.utm).toEqual(utm);
+    const code = montarCodigoDeOrigemDoSite(utm);
+    expect(code).toMatch(/^\[dk1:[A-Za-z0-9_-]+\]$/);
+    expect(extrairOrigemDaPagina(code)?.utm).toEqual(utm);
   });
 
-  it("carrega os quatro níveis: campanha, conjunto, anúncio e posicionamento", () => {
+  it("loads the four levels: campaign, set, ad and placement", () => {
     const utm = {
       utm_campaign: "black-friday",
       utm_adset: "mulheres-25-34",
@@ -32,88 +32,88 @@ describe("o código que a página embute", () => {
     expect(extrairOrigemDaPagina(montarCodigoDeOrigemDoSite(utm))?.utm).toEqual(utm);
   });
 
-  it("sobrevive ao texto pré-preenchido do wa.me, que vai URL-encoded", () => {
-    const codigo = montarCodigoDeOrigemDoSite({ utm_source: "google", gclid: "abc" });
-    const link = `https://wa.me/5511999999999?text=${encodeURIComponent(`ola, vi o site ${codigo}`)}`;
-    const textoComoChega = decodeURIComponent(new URL(link).searchParams.get("text") ?? "");
-    expect(extrairOrigemDaPagina(textoComoChega)?.utm).toMatchObject({
+  it("survives wa.me's pre-populated text, which goes URL-encoded", () => {
+    const code = montarCodigoDeOrigemDoSite({ utm_source: "google", gclid: "abc" });
+    const link = `https://wa.me/5511999999999?text=${encodeURIComponent(`ola, vi o site ${code}`)}`;
+    const textHowArrives = decodeURIComponent(new URL(link).searchParams.get("text") ?? "");
+    expect(extrairOrigemDaPagina(textHowArrives)?.utm).toMatchObject({
       utm_source: "google",
       gclid: "abc",
     });
   });
 
-  it("é achado no meio de uma frase, sem exigir mensagem exclusiva", () => {
-    const codigo = montarCodigoDeOrigemDoSite({ utm_source: "site" });
-    expect(extrairOrigemDaPagina(`bom dia!! ${codigo} queria saber o preco`)).not.toBeNull();
+  it("is found in the middle of a sentence, without requiring an exclusive message", () => {
+    const code = montarCodigoDeOrigemDoSite({ utm_source: "site" });
+    expect(extrairOrigemDaPagina(`bom dia!! ${code} queria saber o preco`)).not.toBeNull();
   });
 
-  it("é estável: o mesmo mapa rende o mesmo código", () => {
+  it("is stable: the same map yields the same code", () => {
     const a = { utm_campaign: "x", utm_source: "y" };
     const b = { utm_source: "y", utm_campaign: "x" };
     expect(montarCodigoDeOrigemDoSite(a)).toBe(montarCodigoDeOrigemDoSite(b));
   });
 });
 
-describe("o que NÃO vale como origem", () => {
-  it("texto sem código não rende origem", () => {
+describe("what is NOT valid as origin", () => {
+  it("text without code does not yield origin", () => {
     expect(extrairOrigemDaPagina("oi, tudo bem?")).toBeNull();
     expect(extrairOrigemDaPagina(null)).toBeNull();
   });
 
-  it("marcador de versão desconhecida é ignorado", () => {
+  it("unknown version marker is ignored", () => {
     expect(extrairOrigemDaPagina("[dk2:eyJ1dG1fc291cmNlIjoiaWcifQ]")).toBeNull();
   });
 
-  it("carga ilegível não derruba a ingestão", () => {
-    // base64url válido, JSON inválido: é o caso de um marcador truncado pelo
-    // teclado de alguém. A ingestão tem de continuar, sem exceção.
+  it("illegible load does not drop the intake", () => {
+
+
     expect(() => extrairOrigemDaPagina("[dk1:aaaaaaaa]")).not.toThrow();
     expect(extrairOrigemDaPagina("[dk1:aaaaaaaa]")).toBeNull();
   });
 
-  it("chave fora da lista conhecida é descartada", () => {
-    const codigo = montarCodigoDeOrigemDoSite({
+  it("key outside the known list is discarded", () => {
+    const code = montarCodigoDeOrigemDoSite({
       utm_source: "instagram",
       telefone_do_cliente: "5511999999999",
     });
-    const origem = extrairOrigemDaPagina(codigo);
-    expect(origem?.utm).toEqual({ utm_source: "instagram" });
+    const origin = extrairOrigemDaPagina(code);
+    expect(origin?.utm).toEqual({ utm_source: "instagram" });
     expect(CHAVES_DE_UTM).toContain("utm_source");
   });
 
-  it("valor vazio é descartado e, sem nada válido, não há origem", () => {
-    const codigo = montarCodigoDeOrigemDoSite({ utm_source: "   ", utm_medium: "" });
-    expect(extrairOrigemDaPagina(codigo)).toBeNull();
+  it("empty value is discarded, and without anything valid, there is no source", () => {
+    const code = montarCodigoDeOrigemDoSite({ utm_source: "   ", utm_medium: "" });
+    expect(extrairOrigemDaPagina(code)).toBeNull();
   });
 
-  it("normaliza a caixa da chave e tira espaços do valor", () => {
-    const carga = JSON.stringify({ "  UTM_SOURCE  ": "  instagram  " });
-    const b64 = Buffer.from(carga, "utf8").toString("base64url");
+  it("normalizes the key case and removes spaces from the value", () => {
+    const load = JSON.stringify({ "  UTM_SOURCE  ": "  instagram  " });
+    const b64 = Buffer.from(load, "utf8").toString("base64url");
     expect(extrairOrigemDaPagina(`[dk1:${b64}]`)?.utm).toEqual({ utm_source: "instagram" });
   });
 });
 
-describe("a estampagem no contato", () => {
-  function bancoDeMentira(erro: { message: string } | null = null) {
-    const chamadas: Record<string, unknown>[] = [];
+describe("contact stamping", () => {
+  function databaseOfLie(error: { message: string } | null = null) {
+    const calls: Record<string, unknown>[] = [];
     const admin = {
-      async rpc(_nome: string, args: Record<string, unknown>) {
-        chamadas.push(args);
-        return { error: erro };
+      async rpc(name: string, args: Record<string, unknown>) {
+        calls.push(args);
+        return { error: error };
       },
     } as never;
-    return { admin, chamadas };
+    return { admin, chamadas: calls };
   }
 
-  it("grava pela fn_estampar_atribuicao_de_anuncio com a marca de primeiro toque", async () => {
-    const { admin, chamadas } = bancoDeMentira();
+  it("records via fn_estampar_atribuicao_de_anuncio with the first touch mark", async () => {
+    const { admin, chamadas: calls } = databaseOfLie();
     const ok = await estamparOrigemDaPagina(admin, "org-1", "contato-1", {
       utm: { utm_source: "instagram", gclid: "Cj0KCQjw" },
       capturadaEm: "2026-09-14T10:00:00.000Z",
     });
     expect(ok).toBe(true);
-    expect(chamadas).toHaveLength(1);
-    expect(chamadas[0]).toMatchObject({
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
       p_org: "org-1",
       p_contact: "contato-1",
       p_platform: "site",
@@ -126,54 +126,54 @@ describe("a estampagem no contato", () => {
     });
   });
 
-  it("devolve false e não lança quando o banco recusa", async () => {
-    const { admin } = bancoDeMentira({ message: "permission denied" });
+  it("returns false and does not launch when the bank refuses", async () => {
+    const { admin } = databaseOfLie({ message: "permission denied" });
     await expect(
       estamparOrigemDaPagina(admin, "org-1", "contato-1", { utm: { utm_source: "ig" }, capturadaEm: null }),
     ).resolves.toBe(false);
   });
 });
 
-describe("o teto de tamanho do código", () => {
-  /** Um marcador montado à mão, como o que qualquer pessoa consegue digitar. */
-  const marcadorCom = (valor: string, chave = "utm_source") =>
-    `[dk1:${Buffer.from(JSON.stringify({ [chave]: valor }), "utf8").toString("base64url")}]`;
+describe("the code size ceiling", () => {
 
-  it("o gerador recusa o que não caberia, em vez de emitir um link que não funciona", () => {
+  const marcadorWith = (value: string, key = "utm_source") =>
+    `[dk1:${Buffer.from(JSON.stringify({ [key]: value }), "utf8").toString("base64url")}]`;
+
+  it("the generator refuses what wouldn't fit, instead issuing a link that doesn't work", () => {
     const gigante = Object.fromEntries(
-      CHAVES_DE_UTM.map((chave) => [chave, "🚀".repeat(200)]),
+      CHAVES_DE_UTM.map((key) => [key, "🚀".repeat(200)]),
     );
     expect(montarCodigoDeOrigemDoSite(gigante)).toBeNull();
   });
 
-  it("o pior caso plausível CABE: as dez chaves no teto de valor", () => {
-    const noLimite = Object.fromEntries(CHAVES_DE_UTM.map((chave) => [chave, "x".repeat(200)]));
-    const codigo = montarCodigoDeOrigemDoSite(noLimite);
-    expect(codigo).not.toBeNull();
-    expect(codigo!.length).toBeLessThanOrEqual(TAMANHO_MAXIMO_DO_CODIGO + 8);
-    expect(extrairOrigemDaPagina(codigo)?.utm).toEqual(noLimite);
+  it("the worst plausible case CABE: the ten keys in the value ceiling", () => {
+    const inLimit = Object.fromEntries(CHAVES_DE_UTM.map((key) => [key, "x".repeat(200)]));
+    const code = montarCodigoDeOrigemDoSite(inLimit);
+    expect(code).not.toBeNull();
+    expect(code!.length).toBeLessThanOrEqual(TAMANHO_MAXIMO_DO_CODIGO + 8);
+    expect(extrairOrigemDaPagina(code)?.utm).toEqual(inLimit);
   });
 
-  it("aceita o código no teto exato e ignora um caractere além dele", () => {
-    const noTeto = marcadorCom("x".repeat(2233)); // carga de 3000 caracteres
-    const acima = marcadorCom("x".repeat(2234)); // carga de 3002
-    expect(noTeto.length).toBe(TAMANHO_MAXIMO_DO_CODIGO + "[dk1:".length + 1);
-    expect(extrairOrigemDaPagina(noTeto)?.utm.utm_source).toHaveLength(200);
-    expect(extrairOrigemDaPagina(acima)).toBeNull();
+  it("accepts the code at the exact ceiling and ignores one character beyond it", () => {
+    const inCeiling = marcadorWith("x".repeat(2233));
+    const above = marcadorWith("x".repeat(2234));
+    expect(inCeiling.length).toBe(TAMANHO_MAXIMO_DO_CODIGO + "[dk1:".length + 1);
+    expect(extrairOrigemDaPagina(inCeiling)?.utm.utm_source).toHaveLength(200);
+    expect(extrairOrigemDaPagina(above)).toBeNull();
   });
 
-  it("o teto vale nos DOIS lados, do mesmo número", () => {
-    const cargaDoParser = (n: number) =>
+  it("the ceiling is valid on BOTH sides, with the same number", () => {
+    const loadDoParser = (n: number) =>
       Buffer.from(JSON.stringify({ utm_source: "x".repeat(n) }), "utf8").toString("base64url");
-    expect(cargaDoParser(2233)).toHaveLength(TAMANHO_MAXIMO_DO_CODIGO);
-    expect(extrairOrigemDaPagina(marcadorCom("x".repeat(2233)))).not.toBeNull();
-    expect(extrairOrigemDaPagina(marcadorCom("x".repeat(2234)))).toBeNull();
+    expect(loadDoParser(2233)).toHaveLength(TAMANHO_MAXIMO_DO_CODIGO);
+    expect(extrairOrigemDaPagina(marcadorWith("x".repeat(2233)))).not.toBeNull();
+    expect(extrairOrigemDaPagina(marcadorWith("x".repeat(2234)))).toBeNull();
   });
 });
 
-describe("o que o texto do cliente NÃO consegue carregar", () => {
-  it("dado pessoal não atravessa, mesmo escrito à mão no marcador", () => {
-    const carga = Buffer.from(
+describe("what the client text CANNOT load", () => {
+  it("personal data does not pass through, even written by hand in marker", () => {
+    const load = Buffer.from(
       JSON.stringify({
         utm_source: "instagram",
         nome: "Marcela Souza",
@@ -184,66 +184,66 @@ describe("o que o texto do cliente NÃO consegue carregar", () => {
       }),
       "utf8",
     ).toString("base64url");
-    const origem = extrairOrigemDaPagina(`[dk1:${carga}]`);
-    expect(origem?.utm).toEqual({ utm_source: "instagram" });
-    expect(JSON.stringify(origem)).not.toContain("Marcela");
-    expect(JSON.stringify(origem)).not.toContain("123.456");
-    expect(JSON.stringify(origem)).not.toContain("exemplo.com");
+    const origin = extrairOrigemDaPagina(`[dk1:${load}]`);
+    expect(origin?.utm).toEqual({ utm_source: "instagram" });
+    expect(JSON.stringify(origin)).not.toContain("Marcela");
+    expect(JSON.stringify(origin)).not.toContain("123.456");
+    expect(JSON.stringify(origin)).not.toContain("exemplo.com");
   });
 
-  it("o identificador de clique de anúncio entra: é campo de campanha", () => {
-    // `gclid`/`fbclid` são o que a plataforma de anúncio usa para casar o
-    // clique. Fazem parte do que a decisão chama de "identificador de clique".
-    const carga = Buffer.from(
+  it("the ad click identifier enters: it is a campaign field", () => {
+
+
+    const load = Buffer.from(
       JSON.stringify({ utm_source: "google", gclid: "Cj0KCQjw", fbclid: "IwAR1abc" }),
       "utf8",
     ).toString("base64url");
-    expect(extrairOrigemDaPagina(`[dk1:${carga}]`)?.utm).toEqual({
+    expect(extrairOrigemDaPagina(`[dk1:${load}]`)?.utm).toEqual({
       utm_source: "google",
       gclid: "Cj0KCQjw",
       fbclid: "IwAR1abc",
     });
   });
 
-  it("colagem longa num valor só é cortada no teto do valor, não aceita inteira", () => {
-    const carga = Buffer.from(
+  it("long paste on a value is only cut at the ceiling of the value, it does not accept the entire", () => {
+    const load = Buffer.from(
       JSON.stringify({ utm_campaign: "x".repeat(1000) }),
       "utf8",
     ).toString("base64url");
-    expect(extrairOrigemDaPagina(`[dk1:${carga}]`)?.utm.utm_campaign).toHaveLength(200);
+    expect(extrairOrigemDaPagina(`[dk1:${load}]`)?.utm.utm_campaign).toHaveLength(200);
   });
 });
 
-describe("a origem só vale na primeira mensagem do contato", () => {
-  function bancoDeMensagens(leitura: { id: string | null; count: number | null }, erro = false) {
-    const filtros: Record<string, unknown> = {};
-    const ordens: string[] = [];
-    const consulta = {
-      eq(coluna: string, valor: unknown) {
-        filtros[coluna] = valor;
-        return consulta;
+describe("the origin is only valid in the first message of the contact", () => {
+  function databaseOfMessages(reading: { id: string | null; count: number | null }, error = false) {
+    const filters: Record<string, unknown> = {};
+    const orders: string[] = [];
+    const query = {
+      eq(column: string, value: unknown) {
+        filters[column] = value;
+        return query;
       },
-      order(coluna: string) {
-        ordens.push(coluna);
-        return consulta;
+      order(column: string) {
+        orders.push(column);
+        return query;
       },
       limit() {
-        return consulta;
+        return query;
       },
       async maybeSingle() {
         return {
-          data: leitura.id ? { id: leitura.id } : null,
-          count: leitura.count,
-          error: erro ? { message: "banco fora do ar" } : null,
+          data: reading.id ? { id: reading.id } : null,
+          count: reading.count,
+          error: error ? { message: "banco fora do ar" } : null,
         };
       },
     };
-    const admin = { from: () => ({ select: () => consulta }) } as never;
-    return { admin, filtros, ordens };
+    const admin = { from: () => ({ select: () => query }) } as never;
+    return { admin, filtros: filters, ordens: orders };
   }
 
-  /** As colunas que a consulta pode filtrar — em snake_case, como no banco. */
-  type LinhaDeMensagem = {
+
+  type RowOfMessage = {
     id: string;
     organization_id: string;
     contact_id: string;
@@ -251,89 +251,89 @@ describe("a origem só vale na primeira mensagem do contato", () => {
     sent_at: string;
   };
 
-  function bancoDeDuasOrganizacoes(linhas: LinhaDeMensagem[]) {
-    const filtros: Record<string, unknown> = {};
-    const consulta = {
-      eq(coluna: string, valor: unknown) {
-        filtros[coluna] = valor;
-        return consulta;
+  function databaseOfTwoOrganizations(rows: RowOfMessage[]) {
+    const filters: Record<string, unknown> = {};
+    const query = {
+      eq(column: string, value: unknown) {
+        filters[column] = value;
+        return query;
       },
       order() {
-        return consulta;
+        return query;
       },
       limit() {
-        return consulta;
+        return query;
       },
       async maybeSingle() {
-        const encontradas = linhas
-          .filter((linha) =>
-            Object.entries(filtros).every(
-              ([coluna, valor]) => (linha as Record<string, unknown>)[coluna] === valor,
+        const found = rows
+          .filter((row) =>
+            Object.entries(filters).every(
+              ([column, value]) => (row as Record<string, unknown>)[column] === value,
             ),
           )
           .sort((a, b) => a.sent_at.localeCompare(b.sent_at));
         return {
-          data: encontradas[0] ? { id: encontradas[0].id } : null,
-          count: encontradas.length,
+          data: found[0] ? { id: found[0].id } : null,
+          count: found.length,
           error: null,
         };
       },
     };
-    const admin = { from: () => ({ select: () => consulta }) } as never;
-    return { admin, filtros };
+    const admin = { from: () => ({ select: () => query }) } as never;
+    return { admin, filtros: filters };
   }
 
-  it("a mensagem que chegou agora é a mais antiga de entrada: vale", async () => {
-    const { admin } = bancoDeMensagens({ id: "msg-1", count: 1 });
+  it("the message that arrived is now the oldest entry: worth", async () => {
+    const { admin } = databaseOfMessages({ id: "msg-1", count: 1 });
     await expect(ehAPrimeiraMensagemDoContato(admin, "org-1", "contato-1", "msg-1")).resolves.toBe(
       true,
     );
   });
 
-  it("já havia mensagem de entrada antes desta: NÃO vale", async () => {
-    // É o caso do link encaminhado adiante: o código chega, mas não é a
-    // primeira coisa que este contato escreveu. A origem não entra.
-    const { admin } = bancoDeMensagens({ id: "msg-0", count: 2 });
+  it("there was already an input message before this one: NOT valid", async () => {
+
+
+    const { admin } = databaseOfMessages({ id: "msg-0", count: 2 });
     await expect(ehAPrimeiraMensagemDoContato(admin, "org-1", "contato-1", "msg-1")).resolves.toBe(
       false,
     );
   });
 
-  it("reentrega (sem id novo) só vale quando há UMA única mensagem de entrada", async () => {
-    const uma = bancoDeMensagens({ id: "msg-1", count: 1 });
-    await expect(ehAPrimeiraMensagemDoContato(uma.admin, "org-1", "contato-1", null)).resolves.toBe(
+  it("redelivery (without new id) is only valid when there is a single incoming message", async () => {
+    const one = databaseOfMessages({ id: "msg-1", count: 1 });
+    await expect(ehAPrimeiraMensagemDoContato(one.admin, "org-1", "contato-1", null)).resolves.toBe(
       true,
     );
-    const varias = bancoDeMensagens({ id: "msg-1", count: 3 });
+    const many = databaseOfMessages({ id: "msg-1", count: 3 });
     await expect(
-      ehAPrimeiraMensagemDoContato(varias.admin, "org-1", "contato-1", null),
+      ehAPrimeiraMensagemDoContato(many.admin, "org-1", "contato-1", null),
     ).resolves.toBe(false);
   });
 
-  it("sem linha nenhuma, e com erro de leitura, não vale: na dúvida não se grava", async () => {
-    const vazio = bancoDeMensagens({ id: null, count: 0 });
+  it("without any lines, and with a reading error, it is not valid: if in doubt, it is not recorded", async () => {
+    const empty = databaseOfMessages({ id: null, count: 0 });
     await expect(
-      ehAPrimeiraMensagemDoContato(vazio.admin, "org-1", "contato-1", "msg-1"),
+      ehAPrimeiraMensagemDoContato(empty.admin, "org-1", "contato-1", "msg-1"),
     ).resolves.toBe(false);
-    const comErro = bancoDeMensagens({ id: "msg-1", count: 1 }, true);
+    const withError = databaseOfMessages({ id: "msg-1", count: 1 }, true);
     await expect(
-      ehAPrimeiraMensagemDoContato(comErro.admin, "org-1", "contato-1", "msg-1"),
+      ehAPrimeiraMensagemDoContato(withError.admin, "org-1", "contato-1", "msg-1"),
     ).resolves.toBe(false);
   });
 
-  it("a pergunta é sobre as mensagens de ENTRADA desta organização e deste contato, na ordem de chegada", async () => {
-    const { admin, filtros, ordens } = bancoDeMensagens({ id: "msg-1", count: 1 });
+  it("the question is about INCOMING messages from this organization and this contact, in the order of arrival", async () => {
+    const { admin, filtros: filters, ordens: orders } = databaseOfMessages({ id: "msg-1", count: 1 });
     await ehAPrimeiraMensagemDoContato(admin, "org-9", "contato-9", "msg-1");
-    expect(filtros).toEqual({
+    expect(filters).toEqual({
       organization_id: "org-9",
       contact_id: "contato-9",
       direction: "inbound",
     });
-    expect(ordens).toEqual(["sent_at", "created_at"]);
+    expect(orders).toEqual(["sent_at", "created_at"]);
   });
 
-  it("mensagem de ENTRADA de outra organização não decide esta (#1108)", async () => {
-    const { admin, filtros } = bancoDeDuasOrganizacoes([
+  it("INPUT message from another organization does not decide this one (#1108)", async () => {
+    const { admin, filtros: filters } = databaseOfTwoOrganizations([
       {
         id: "msg-de-fora",
         organization_id: "org-b",
@@ -353,6 +353,6 @@ describe("a origem só vale na primeira mensagem do contato", () => {
     await expect(
       ehAPrimeiraMensagemDoContato(admin, "org-a", "contato-1", "msg-1"),
     ).resolves.toBe(true);
-    expect(filtros.organization_id).toBe("org-a");
+    expect(filters.organization_id).toBe("org-a");
   });
 });

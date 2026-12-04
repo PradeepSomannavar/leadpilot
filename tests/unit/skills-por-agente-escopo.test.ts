@@ -14,56 +14,56 @@ import { versionCreateSchema, versionPatchSchema } from "@/lib/ai/agents/validat
 import { createMcpAgentDraft } from "@/lib/ai/agents/create-draft";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const OUTRA_ORG = "99999999-9999-4999-8999-999999999999";
+const OTHER_ORG = "99999999-9999-4999-8999-999999999999";
 const USER = "11111111-1111-4111-8111-111111111111";
-const AGENTE = "33333333-3333-4333-8333-333333333333";
-const VERSAO = "44444444-4444-4444-8444-444444444444";
+const AGENT = "33333333-3333-4333-8333-333333333333";
+const VERSION = "44444444-4444-4444-8444-444444444444";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-/** Ponteiros: um da org, um de plataforma (null) e um de OUTRA org. */
-const PONTEIROS: Linha[] = [
+
+const PONTEIROS: Row[] = [
   { organization_id: ORG, name: "visita-ao-imovel" },
   { organization_id: null, name: "agendamento" },
-  { organization_id: OUTRA_ORG, name: "so-da-vizinha" },
+  { organization_id: OTHER_ORG, name: "so-da-vizinha" },
 ];
 
-/** Banco de mentira que filtra como o PostgREST: `eq`, `in` e o `or` de organização. */
-function bancoFalso(escritas: Array<{ tabela: string; valor: Linha }>) {
-  const tabelas: Record<string, Linha[]> = {
+
+function databaseFalse(writes: Array<{ tabela: string; valor: Row }>) {
+  const tables: Record<string, Row[]> = {
     skill_pointers: PONTEIROS,
-    ai_agent_versions: [{ id: VERSAO, organization_id: ORG, agent_id: AGENTE, status: "draft", followup: {} }],
+    ai_agent_versions: [{ id: VERSION, organization_id: ORG, agent_id: AGENT, status: "draft", followup: {} }],
   };
   return {
-    from(tabela: string) {
-      const filtros: Array<(l: Linha) => boolean> = [];
-      let carga: Linha | null = null;
-      const linhas = () => (tabelas[tabela] ?? []).filter((l) => filtros.every((f) => f(l)));
+    from(table: string) {
+      const filters: Array<(l: Row) => boolean> = [];
+      let load: Row | null = null;
+      const rows = () => (tables[table] ?? []).filter((l) => filters.every((f) => f(l)));
       const q = {
         select: () => q,
-        eq: (c: string, v: unknown) => (filtros.push((l) => l[c] === v), q),
-        in: (c: string, vs: unknown[]) => (filtros.push((l) => vs.includes(l[c])), q),
+        eq: (c: string, v: unknown) => (filters.push((l) => l[c] === v), q),
+        in: (c: string, vs: unknown[]) => (filters.push((l) => vs.includes(l[c])), q),
         or: (expr: string) => {
           const m = /^organization_id\.eq\.([^,]+),organization_id\.is\.null$/.exec(expr);
           if (!m) throw new Error(`filtro or inesperado: ${expr}`);
-          filtros.push((l) => l.organization_id === m[1] || l.organization_id === null);
+          filters.push((l) => l.organization_id === m[1] || l.organization_id === null);
           return q;
         },
-        maybeSingle: async () => ({ data: linhas()[0] ?? null, error: null }),
-        single: async () => ({ data: { ...(linhas()[0] ?? {}), ...(carga ?? {}) }, error: null }),
-        update: (v: Linha) => ((carga = v), escritas.push({ tabela, valor: v }), q),
-        then: (r: (x: unknown) => unknown) => r({ data: linhas(), error: null }),
+        maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
+        single: async () => ({ data: { ...(rows()[0] ?? {}), ...(load ?? {}) }, error: null }),
+        update: (v: Row) => ((load = v), writes.push({ tabela: table, valor: v }), q),
+        then: (r: (x: unknown) => unknown) => r({ data: rows(), error: null }),
       };
       return q;
     },
   };
 }
 
-const escritas: Array<{ tabela: string; valor: Linha }> = [];
+const writes: Array<{ tabela: string; valor: Row }> = [];
 
 beforeEach(() => {
-  escritas.length = 0;
-  vi.mocked(createAdminClient).mockReturnValue(bancoFalso(escritas) as never);
+  writes.length = 0;
+  vi.mocked(createAdminClient).mockReturnValue(databaseFalse(writes) as never);
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: USER, idioma: "pt-BR" },
@@ -79,45 +79,45 @@ const BASE = {
   channel_session_id: null,
 };
 
-describe("schema da versão", () => {
-  it("sem o campo, o padrão é null = todas (o comportamento de antes)", () => {
+describe("version schema", () => {
+  it("without the field, the default is null = all (the behavior as before)", () => {
     const v = versionCreateSchema.parse(BASE);
     expect(v.skill_names).toBeNull();
   });
 
-  it("[] passa (nenhuma) e repetidos viram um", () => {
+  it("[] passes (none) and repeated turns into a", () => {
     expect(versionCreateSchema.parse({ ...BASE, skill_names: [] }).skill_names).toEqual([]);
     expect(
       versionCreateSchema.parse({ ...BASE, skill_names: ["agendamento", " agendamento "] }).skill_names,
     ).toEqual(["agendamento"]);
   });
 
-  it("mais de 100 nomes, ou nome vazio, é recusado", () => {
-    const muitos = Array.from({ length: 101 }, (_, i) => `s${i}`);
-    expect(versionCreateSchema.safeParse({ ...BASE, skill_names: muitos }).success).toBe(false);
+  it("more than 100 names, or empty name, is rejected", () => {
+    const many = Array.from({ length: 101 }, (_, i) => `s${i}`);
+    expect(versionCreateSchema.safeParse({ ...BASE, skill_names: many }).success).toBe(false);
     expect(versionCreateSchema.safeParse({ ...BASE, skill_names: ["  "] }).success).toBe(false);
   });
 
-  it("o PATCH sem o campo não o toca (não vira null por default)", () => {
+  it("PATCH without the field does not touch it (it does not become null by default)", () => {
     expect(versionPatchSchema.parse({ max_steps: 5 })).not.toHaveProperty("skill_names");
   });
 });
 
 describe("validarEscopoDaVersao — skill_names", () => {
-  const db = () => bancoFalso([]) as never;
+  const db = () => databaseFalse([]) as never;
 
-  it("null e [] passam sem consulta de nome", async () => {
+  it("null and [] pass without name query", async () => {
     expect(await validarEscopoDaVersao(db(), ORG, { skill_names: null })).toEqual({ ok: true });
     expect(await validarEscopoDaVersao(db(), ORG, { skill_names: [] })).toEqual({ ok: true });
   });
 
-  it("skill da org e skill de plataforma (não instalada) passam", async () => {
+  it("org skill and platform skill (not installed) pass", async () => {
     expect(
       await validarEscopoDaVersao(db(), ORG, { skill_names: ["visita-ao-imovel", "agendamento"] }),
     ).toEqual({ ok: true });
   });
 
-  it("nome inexistente, ou de OUTRA organização, é recusado com o campo e os ausentes", async () => {
+  it("non-existent name, or from ANOTHER organization, is refused with the field and the absent", async () => {
     const r = await validarEscopoDaVersao(db(), ORG, {
       skill_names: ["agendamneto", "so-da-vizinha", "agendamento"],
     });
@@ -128,46 +128,46 @@ describe("validarEscopoDaVersao — skill_names", () => {
 });
 
 describe("PATCH /ai/agents/:id/versions/:vid — skill_names", () => {
-  async function patch(corpo: Linha) {
+  async function patch(body: Row) {
     const { PATCH } = await import("@/app/api/v1/ai/agents/[id]/versions/[vid]/route");
     return PATCH(
       new NextRequest("http://localhost/api/v1/ai/agents/x/versions/y", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(corpo),
+        body: JSON.stringify(body),
       }),
-      { params: Promise.resolve({ id: AGENTE, vid: VERSAO }) },
+      { params: Promise.resolve({ id: AGENT, vid: VERSION }) },
     );
   }
 
-  it("grava a lista quando os nomes existem", async () => {
+  it("writes the list when names exist", async () => {
     const r = await patch({ skill_names: ["agendamento"] });
     expect(r.status).toBe(200);
-    expect(escritas).toEqual([{ tabela: "ai_agent_versions", valor: { skill_names: ["agendamento"] } }]);
+    expect(writes).toEqual([{ tabela: "ai_agent_versions", valor: { skill_names: ["agendamento"] } }]);
   });
 
-  it("grava null (voltar a todas)", async () => {
+  it("write null (return to all)", async () => {
     const r = await patch({ skill_names: null });
     expect(r.status).toBe(200);
-    expect(escritas).toEqual([{ tabela: "ai_agent_versions", valor: { skill_names: null } }]);
+    expect(writes).toEqual([{ tabela: "ai_agent_versions", valor: { skill_names: null } }]);
   });
 
-  it("recusa nome inexistente com 422 validation_failed, sem gravar nada", async () => {
+  it("refuses non-existent name with 422 validation_failed, without recording anything", async () => {
     const r = await patch({ skill_names: ["agendamneto"] });
     expect(r.status).toBe(422);
     expect((await r.json()).error.code).toBe("validation_failed");
-    expect(escritas).toEqual([]);
+    expect(writes).toEqual([]);
   });
 });
 
-describe("createMcpAgentDraft — a criação canônica também confere", () => {
-  function dbFalso(skillsQueExistem: string[]) {
+describe("createMcpAgentDraft — canonical creation also checks", () => {
+  function dbFalse(skillsThatExist: string[]) {
     const sqls: string[] = [];
     const query = vi.fn(async (sql: string, params: unknown[] = []) => {
       sqls.push(sql);
       if (sql.includes("from skill_pointers")) {
-        const pedidos = params[1] as string[];
-        return { rows: pedidos.filter((n) => skillsQueExistem.includes(n)).map((name) => ({ name })) };
+        const orders = params[1] as string[];
+        return { rows: orders.filter((n) => skillsThatExist.includes(n)).map((name) => ({ name })) };
       }
       if (sql.startsWith("insert into ai_agents")) return { rows: [{ id: "a" }] };
       if (sql.startsWith("insert into ai_agent_versions")) return { rows: [{ id: "v" }] };
@@ -175,25 +175,25 @@ describe("createMcpAgentDraft — a criação canônica também confere", () => 
     });
     return { db: { query } as never, sqls };
   }
-  const corpo = (skill_names: string[] | null) => ({ name: "Agent", version: { ...BASE, skill_names } });
+  const body = (skill_names: string[] | null) => ({ name: "Agent", version: { ...BASE, skill_names } });
 
-  it("nome inexistente lança skill_scope_invalid antes de qualquer INSERT", async () => {
-    const { db, sqls } = dbFalso(["agendamento"]);
+  it("non-existent name throws skill_scope_invalid before any INSERT", async () => {
+    const { db, sqls } = dbFalse(["agendamento"]);
     await expect(
-      createMcpAgentDraft(db, { orgId: ORG, userId: USER }, corpo(["agendamneto"])),
+      createMcpAgentDraft(db, { orgId: ORG, userId: USER }, body(["agendamneto"])),
     ).rejects.toThrow("skill_scope_invalid");
     expect(sqls.some((s) => s.startsWith("insert into"))).toBe(false);
   });
 
-  it("nome existente (inclusive de plataforma) cria normalmente", async () => {
-    const { db, sqls } = dbFalso(["agendamento"]);
-    await createMcpAgentDraft(db, { orgId: ORG, userId: USER }, corpo(["agendamento"]));
+  it("existing name (including platform) normally creates", async () => {
+    const { db, sqls } = dbFalse(["agendamento"]);
+    await createMcpAgentDraft(db, { orgId: ORG, userId: USER }, body(["agendamento"]));
     expect(sqls.some((s) => s.startsWith("insert into ai_agent_versions"))).toBe(true);
   });
 
-  it("null (todas) não consulta skill nenhuma", async () => {
-    const { db, sqls } = dbFalso([]);
-    await createMcpAgentDraft(db, { orgId: ORG, userId: USER }, corpo(null));
+  it("null (all) does not consult any skill", async () => {
+    const { db, sqls } = dbFalse([]);
+    await createMcpAgentDraft(db, { orgId: ORG, userId: USER }, body(null));
     expect(sqls.some((s) => s.includes("from skill_pointers"))).toBe(false);
   });
 });

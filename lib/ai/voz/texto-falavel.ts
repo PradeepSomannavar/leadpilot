@@ -15,160 +15,122 @@
  * rede nem banco.
  */
 
-/** Emoji e pictogramas — `\p{Extended_Pictographic}` cobre a famíla inteira sem lista manual. */
+
 const EMOJI = /\p{Extended_Pictographic}/gu;
 
-/** Seletor de variação (ex.: ❤️ = coração + seletor) e ZWJ de sequências compostas. */
-const RESIDUO_DE_EMOJI = /[\u{FE0F}\u{200D}]/gu;
+
+const EMOJI_RESIDUE = /[\u{FE0F}\u{200D}]/gu;
 
 const URL = /https?:\/\/\S+/gi;
 
-/** Link markdown `[rótulo](url)` → fica só o rótulo; o link em si não existe em áudio. */
+
 const LINK_MARKDOWN = /\[([^\]]+)\]\(([^)]+)\)/g;
 
-const NEGRITO = /\*\*([^*]+)\*\*/g;
-const ITALICO_ASTERISCO = /\*([^*]+)\*/g;
-const ITALICO_UNDERSCORE = /_([^_]+)_/g;
-const TACHADO = /~~([^~]+)~~/g;
-const CODIGO_INLINE = /`([^`]+)`/g;
+const BOLD = /\*\*([^*]+)\*\*/g;
+const ASTERISK_ITALIC = /\*([^*]+)\*/g;
+const UNDERSCORE_ITALIC = /_([^_]+)_/g;
+const STRIKETHROUGH = /~~([^~]+)~~/g;
+const INLINE_CODE = /`([^`]+)`/g;
 
-/**
- * `R$ 1.234,56`, `R$1,50` ou `R$1500` (sem separador de milhar) — formato
- * brasileiro (ponto = milhar, vírgula = decimal).
- *
- * ⚠️ Achado na revisão de código: a versão anterior era
- * `(\d{1,3}(?:\.\d{3})*|\d+)` — a PRIMEIRA alternativa vence sempre que
- * casa, e `\d{1,3}` sozinho casa "150" dentro de "1500" sem nunca tentar a
- * segunda alternativa (`\d+`) para o resto. "R$1500" saía falado como "cento
- * e cinquenta reais" com um "0" solto atrás — um preço ERRADO indo ao
- * cliente. `\d+(?:\.\d{3})*` resolve as duas formas com UM padrão: sem
- * ponto, `\d+` consome os dígitos todos (nada para parar nele); com ponto,
- * ele consome só o primeiro grupo (1–3 dígitos, porque é aí que o ponto
- * aparece) e o restante entra pelo grupo repetido.
- */
-const MOEDA_BRL = /R\$\s?(\d+(?:\.\d{3})*)(?:,(\d{2}))?/g;
 
-const UNIDADES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
-const DEZ_A_DEZENOVE = [
+const BRL_CURRENCY = /R\$\s?(\d+(?:\.\d{3})*)(?:,(\d{2}))?/g;
+
+const UNITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+const TEN_TO_NINETEEN = [
   "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
 ];
-const DEZENAS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
-const CENTENAS = [
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+const HUNDREDS = [
   "", "one hundred", "two hundred", "three hundred", "four hundred", "five hundred",
   "six hundred", "seven hundred", "eight hundred", "nine hundred",
 ];
 
-/** 0–999 por extenso. `cem` é a forma exata (não "cento") quando não há resto. */
-function grupoDeTres(n: number): string {
+
+function groupOfThree(n: number): string {
   if (n === 0) return "";
-  const partes: string[] = [];
-  const centena = Math.floor(n / 100);
-  const resto = n % 100;
-  if (centena > 0) partes.push(CENTENAS[centena]!);
-  if (resto > 0) {
-    if (resto < 10) partes.push(UNIDADES[resto]!);
-    else if (resto < 20) partes.push(DEZ_A_DEZENOVE[resto - 10]!);
+  const parts: string[] = [];
+  const hundred = Math.floor(n / 100);
+  const rest = n % 100;
+  if (hundred > 0) parts.push(HUNDREDS[hundred]!);
+  if (rest > 0) {
+    if (rest < 10) parts.push(UNITS[rest]!);
+    else if (rest < 20) parts.push(TEN_TO_NINETEEN[rest - 10]!);
     else {
-      const dezena = Math.floor(resto / 10);
-      const unidade = resto % 10;
-      partes.push(unidade === 0 ? DEZENAS[dezena]! : `${DEZENAS[dezena]}-${UNIDADES[unidade]}`);
+      const ten = Math.floor(rest / 10);
+      const unit = rest % 10;
+      parts.push(unit === 0 ? TENS[ten]! : `${TENS[ten]}-${UNITS[unit]}`);
     }
   }
-  return partes.join(" ");
+  return parts.join(" ");
 }
 
-/**
- * Inteiro não-negativo por extenso, em português. Correto e testado até
- * 999.999 (a faixa real de preço de venda); milhões em diante usa a mesma
- * regra de junção por "e" entre grupos, que é compreensível mas não garante
- * cobrir toda irregularidade formal do idioma nessa faixa — faixa que este
- * produto não precisa, porque não é para onde preço de venda chega.
- */
+
 export function porExtenso(n: number): string {
   if (n === 0) return "zero";
-  const milhoes = Math.floor(n / 1_000_000);
-  const milhares = Math.floor((n % 1_000_000) / 1000);
-  const unidade = n % 1000;
+  const millions = Math.floor(n / 1_000_000);
+  const thousands = Math.floor((n % 1_000_000) / 1000);
+  const unit = n % 1000;
 
-  const partes: string[] = [];
-  if (milhoes > 0) {
-    partes.push(`${grupoDeTres(milhoes)} million`);
+  const parts: string[] = [];
+  if (millions > 0) {
+    parts.push(`${groupOfThree(millions)} million`);
   }
-  if (milhares > 0) {
-    partes.push(`${grupoDeTres(milhares)} thousand`);
+  if (thousands > 0) {
+    parts.push(`${groupOfThree(thousands)} thousand`);
   }
-  if (unidade > 0) {
-    partes.push(grupoDeTres(unidade));
+  if (unit > 0) {
+    parts.push(groupOfThree(unit));
   }
-  return partes.join(" ");
+  return parts.join(" ");
 }
 
-function moedaPorExtenso(inteiros: string, centavosStr: string | undefined): string {
-  const valor = Number(inteiros.replace(/\./g, ""));
-  const reais = valor === 1 ? "one Brazilian real" : `${porExtenso(valor)} Brazilian reals`;
-  if (centavosStr === undefined) return reais;
-  const centavos = Number(centavosStr);
-  if (centavos === 0) return reais;
-  const centavosTexto = centavos === 1 ? "one cent" : `${porExtenso(centavos)} cents`;
-  return `${reais} and ${centavosTexto}`;
+function currencyInWords(integers: string, centsStr: string | undefined): string {
+  const value = Number(integers.replace(/\./g, ""));
+  const reais = value === 1 ? "one Brazilian real" : `${porExtenso(value)} Brazilian reals`;
+  if (centsStr === undefined) return reais;
+  const cents = Number(centsStr);
+  if (cents === 0) return reais;
+  const centsText = cents === 1 ? "one cent" : `${porExtenso(cents)} cents`;
+  return `${reais} and ${centsText}`;
 }
 
-/** Teto de caracteres do texto FALADO — nota de voz de 3 minutos ninguém ouve, e custa por caractere. */
+
 export const TETO_DE_CARACTERES_FALADOS = 600;
 
-/**
- * Corta no limite de PALAVRA, nunca no meio — cortar "obrigad|o" sai pior que
- * um texto mais curto.
- */
-function truncar(texto: string, teto: number): string {
-  if (texto.length <= teto) return texto;
-  const cortado = texto.slice(0, teto);
-  const ultimoEspaco = cortado.lastIndexOf(" ");
-  return (ultimoEspaco > 0 ? cortado.slice(0, ultimoEspaco) : cortado).trim();
+
+function truncate(text: string, cap: number): string {
+  if (text.length <= cap) return text;
+  const truncated = text.slice(0, cap);
+  const lastSpace = truncated.lastIndexOf(" ");
+  return (lastSpace > 0 ? truncated.slice(0, lastSpace) : truncated).trim();
 }
 
-/**
- * Transforma a resposta ESCRITA do agente no texto que vai para o TTS.
- *
- * Ordem importa: moeda ANTES de remover símbolo nenhum (ela depende do `R$`
- * intacto); markdown antes de emoji (negrito pode embrulhar um emoji, e
- * remover o emoji primeiro deixaria `**foo` solto se o emoji estivesse colado
- * ao delimitador); espaços no fim, sempre.
- */
-export function textoFalavel(texto: string, teto: number = TETO_DE_CARACTERES_FALADOS): string {
-  let t = texto;
-  t = t.replace(MOEDA_BRL, (_m, inteiros: string, centavos: string | undefined) =>
-    moedaPorExtenso(inteiros, centavos),
+
+export function textoFalavel(text: string, cap: number = TETO_DE_CARACTERES_FALADOS): string {
+  let t = text;
+  t = t.replace(BRL_CURRENCY, (_m, integers: string, cents: string | undefined) =>
+    currencyInWords(integers, cents),
   );
   t = t.replace(LINK_MARKDOWN, "$1");
   t = t.replace(URL, "");
-  t = t.replace(NEGRITO, "$1");
-  t = t.replace(ITALICO_ASTERISCO, "$1");
-  t = t.replace(ITALICO_UNDERSCORE, "$1");
-  t = t.replace(TACHADO, "$1");
-  t = t.replace(CODIGO_INLINE, "$1");
+  t = t.replace(BOLD, "$1");
+  t = t.replace(ASTERISK_ITALIC, "$1");
+  t = t.replace(UNDERSCORE_ITALIC, "$1");
+  t = t.replace(STRIKETHROUGH, "$1");
+  t = t.replace(INLINE_CODE, "$1");
   t = t.replace(EMOJI, "");
-  t = t.replace(RESIDUO_DE_EMOJI, "");
+  t = t.replace(EMOJI_RESIDUE, "");
   t = t.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
-  return truncar(t, teto);
+  return truncate(t, cap);
 }
 
-/** Link cru ou markdown: em áudio os dois somem. Sem `g` — `.test` global guarda `lastIndex`. */
-const TEM_LINK = /https?:\/\/\S|\[[^\]]+\]\([^)]+\)/i;
 
-/**
- * O texto que vira nota de voz, ou `null` quando a resposta tem de sair em TEXTO.
- *
- * As duas razões vêm do desenho aprovado na #491:
- *  - tem link: falado, ele some — o cliente que pediu o link de pagamento fica sem ele;
- *  - passa do teto: acima de `TETO_DE_CARACTERES_FALADOS` a resposta sai em texto, nunca cortada.
- *
- * Decidir ANTES do envio também protege a reserva: quando a síntese falha,
- * `send-message.ts` manda `body` como texto, e `body` é o que esta função devolveu.
- */
-export function textoParaFalar(texto: string): string | null {
-  if (TEM_LINK.test(texto)) return null;
-  const falado = textoFalavel(texto, Infinity);
-  if (falado.length === 0 || falado.length > TETO_DE_CARACTERES_FALADOS) return null;
-  return falado;
+const HAS_LINK = /https?:\/\/\S|\[[^\]]+\]\([^)]+\)/i;
+
+
+export function textoParaFalar(text: string): string | null {
+  if (HAS_LINK.test(text)) return null;
+  const spoken = textoFalavel(text, Infinity);
+  if (spoken.length === 0 || spoken.length > TETO_DE_CARACTERES_FALADOS) return null;
+  return spoken;
 }

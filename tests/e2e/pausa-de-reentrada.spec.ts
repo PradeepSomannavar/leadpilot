@@ -1,139 +1,132 @@
 import { expect, test } from "./helpers/test";
 import { admin, captura, creds, insere, login, registra, type Creds } from "./qa-l12-comum";
 
-const SUFIXO = `${Date.now()}`.slice(-7);
+const SUFFIX = `${Date.now()}`.slice(-7);
 
 let c: Creds;
-let fluxoId = "";
+let flowId = "";
 
-async function gatilhoGravado(): Promise<Record<string, unknown>> {
-  const { data } = await admin.from("followup_flow_pointers").select("trigger_config").eq("id", fluxoId).single();
-  return (data as { trigger_config: Record<string, unknown> }).trigger_config;
+async function triggerRecorded(): Promise<Record<string, unknown>> {
+  const { data: date } = await admin.from("followup_flow_pointers").select("trigger_config").eq("id", flowId).single();
+  return (date as { trigger_config: Record<string, unknown> }).trigger_config;
 }
 
-test.describe("Pausa de reentrada do gatilho de silêncio", () => {
+test.describe("Silence trigger re-entry pause", () => {
   test.describe.configure({ timeout: 300_000 });
 
   test.beforeAll(async () => {
     c = creds();
-    fluxoId = await insere("followup_flow_pointers", {
+    flowId = await insere("followup_flow_pointers", {
       organization_id: c.org_id,
-      name: `Remarketing pausa ${SUFIXO}`,
+      name: `Remarketing pausa ${SUFFIX}`,
       trigger_config: { kind: "silence", params: { threshold_minutes: 60 }, cancel_on_reply: true },
     });
   });
 
   test.afterAll(async () => {
-    if (fluxoId) await admin.from("followup_flow_pointers").delete().eq("id", fluxoId);
+    if (flowId) await admin.from("followup_flow_pointers").delete().eq("id", flowId);
   });
 
-  test("põe 48 horas de pausa, a pausa sobrevive a outra edição, e zerar a tira", async ({ page }) => {
+  test("pause for 48 hours, the pause survives another edition, and reset the strip", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
-    await page.goto(`/app/ai/followups/${fluxoId}`);
+    await page.goto(`/app/ai/followups/${flowId}`);
 
-    const botao = page.getByTestId("trigger-config-button");
-    await expect(botao).toBeVisible({ timeout: 60_000 });
-    await expect(botao).toHaveText(/Silêncio \(60 min\)/);
+    const button = page.getByTestId("trigger-config-button");
+    await expect(button).toBeVisible({ timeout: 60_000 });
+    await expect(button).toHaveText(/Silêncio \(60 min\)/);
 
-    await botao.click();
-    const painel = page.getByTestId("trigger-config-panel");
-    const pausa = painel.getByTestId("trigger-reentry-pause");
-    await expect(pausa).toHaveValue("0");
-    await pausa.fill("48");
+    await button.click();
+    const panel = page.getByTestId("trigger-config-panel");
+    const pause = panel.getByTestId("trigger-reentry-pause");
+    await expect(pause).toHaveValue("0");
+    await pause.fill("48");
     await captura(page, "pausa-01-campo-preenchido");
-    await painel.getByTestId("trigger-config-save").click();
+    await panel.getByTestId("trigger-config-save").click();
 
-    await expect(botao).toHaveText(/pausa de 48 h/, { timeout: 30_000 });
-    await expect.poll(async () => (await gatilhoGravado()).params).toMatchObject({ reentry_pause_minutes: 2880 });
-    registra(`pausa · gravado = ${JSON.stringify(await gatilhoGravado())}`);
+    await expect(button).toHaveText(/pausa de 48 h/, { timeout: 30_000 });
+    await expect.poll(async () => (await triggerRecorded()).params).toMatchObject({ reentry_pause_minutes: 2880 });
+    registra(`pausa · gravado = ${JSON.stringify(await triggerRecorded())}`);
     await captura(page, "pausa-02-rotulo-com-pausa");
 
-    // Editar OUTRO campo não pode apagar a pausa.
-    await botao.click();
-    await expect(pausa).toHaveValue("48");
-    await painel.locator("#trigger-threshold").fill("90");
-    await painel.getByTestId("trigger-config-save").click();
-    await expect(botao).toHaveText(/90 min · pausa de 48 h/, { timeout: 30_000 });
+    await button.click();
+    await expect(pause).toHaveValue("48");
+    await panel.locator("#trigger-threshold").fill("90");
+    await panel.getByTestId("trigger-config-save").click();
+    await expect(button).toHaveText(/90 min · pausa de 48 h/, { timeout: 30_000 });
     await expect
-      .poll(async () => (await gatilhoGravado()).params)
+      .poll(async () => (await triggerRecorded()).params)
       .toMatchObject({ threshold_minutes: 90, reentry_pause_minutes: 2880 });
 
-    // Zerar tira a chave: sem pausa é o comportamento de antes.
-    await botao.click();
-    await pausa.fill("0");
-    await painel.getByTestId("trigger-config-save").click();
-    await expect(botao).not.toHaveText(/pausa/, { timeout: 30_000 });
+    await button.click();
+    await pause.fill("0");
+    await panel.getByTestId("trigger-config-save").click();
+    await expect(button).not.toHaveText(/pausa/, { timeout: 30_000 });
     await expect
-      .poll(async () => Object.keys((await gatilhoGravado()).params as Record<string, unknown>))
+      .poll(async () => Object.keys((await triggerRecorded()).params as Record<string, unknown>))
       .not.toContain("reentry_pause_minutes");
-    registra(`pausa · depois de zerar = ${JSON.stringify(await gatilhoGravado())}`);
+    registra(`pausa · depois de zerar = ${JSON.stringify(await triggerRecorded())}`);
   });
 
-  test("o teto do silêncio: recusa um teto menor que o mínimo, e grava e mostra a faixa", async ({ page }) => {
+  test("the ceiling of silence: refuses a ceiling lower than the minimum, and records and shows the track", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
-    await page.goto(`/app/ai/followups/${fluxoId}`);
-    const botao = page.getByTestId("trigger-config-button");
-    await expect(botao).toBeVisible({ timeout: 60_000 });
+    await page.goto(`/app/ai/followups/${flowId}`);
+    const button = page.getByTestId("trigger-config-button");
+    await expect(button).toBeVisible({ timeout: 60_000 });
 
-    await botao.click();
-    const painel = page.getByTestId("trigger-config-panel");
-    await painel.locator("#trigger-threshold").fill("10");
-    const teto = painel.getByTestId("trigger-max-silence");
-    await teto.fill("5");
-    await expect(painel.getByText("Must be greater than the minimum and at most 10080 (7 days).")).toBeVisible();
-    await expect(painel.getByTestId("trigger-config-save")).toBeDisabled();
+    await button.click();
+    const panel = page.getByTestId("trigger-config-panel");
+    await panel.locator("#trigger-threshold").fill("10");
+    const ceiling = panel.getByTestId("trigger-max-silence");
+    await ceiling.fill("5");
+    await expect(panel.getByText("Must be greater than the minimum and at most 10080 (7 days).")).toBeVisible();
+    await expect(panel.getByTestId("trigger-config-save")).toBeDisabled();
 
-    await teto.fill("60");
-    // Com 10 e 60 nada está inválido: a borda de erro some dos dois campos.
-    await expect(teto).toHaveAttribute("aria-invalid", "false");
-    await expect(painel.locator("#trigger-threshold")).toHaveAttribute("aria-invalid", "false");
-    await expect(painel.getByTestId("trigger-config-save")).toBeEnabled();
+    await ceiling.fill("60");
+    await expect(ceiling).toHaveAttribute("aria-invalid", "false");
+    await expect(panel.locator("#trigger-threshold")).toHaveAttribute("aria-invalid", "false");
+    await expect(panel.getByTestId("trigger-config-save")).toBeEnabled();
     await captura(page, "silencio-01-teto-de-60");
-    await painel.getByTestId("trigger-config-save").click();
-    await expect(botao).toHaveText(/10–60 min/, { timeout: 30_000 });
+    await panel.getByTestId("trigger-config-save").click();
+    await expect(button).toHaveText(/10–60 min/, { timeout: 30_000 });
     await expect
-      .poll(async () => (await gatilhoGravado()).params)
+      .poll(async () => (await triggerRecorded()).params)
       .toMatchObject({ threshold_minutes: 10, max_silence_minutes: 60 });
-    registra(`teto · gravado = ${JSON.stringify(await gatilhoGravado())}`);
+    registra(`teto · gravado = ${JSON.stringify(await triggerRecorded())}`);
   });
 
-  test("a pausa contada do último envio: liga, grava a base, e desligar a tira", async ({ page }) => {
-    // Um toque curto "no máximo 1× por dia": contada da última mensagem, a pausa
-    // de 24 h não se cumpriria nunca dentro de um teto de 60 min.
+  test("the pause counted from the last sending: turns on, records the base, and disconnects the strip", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
-    await page.goto(`/app/ai/followups/${fluxoId}`);
-    const botao = page.getByTestId("trigger-config-button");
-    await expect(botao).toBeVisible({ timeout: 60_000 });
+    await page.goto(`/app/ai/followups/${flowId}`);
+    const button = page.getByTestId("trigger-config-button");
+    await expect(button).toBeVisible({ timeout: 60_000 });
 
-    await botao.click();
-    const painel = page.getByTestId("trigger-config-panel");
-    const pausa = painel.getByTestId("trigger-reentry-pause");
-    const base = painel.getByTestId("trigger-pause-basis");
-    await pausa.fill("0");
-    // Sem pausa, a escolha da base não existe.
+    await button.click();
+    const panel = page.getByTestId("trigger-config-panel");
+    const pause = panel.getByTestId("trigger-reentry-pause");
+    const base = panel.getByTestId("trigger-pause-basis");
+    await pause.fill("0");
     await expect(base).toHaveCount(0);
-    await pausa.fill("24");
+    await pause.fill("24");
     await expect(base).toBeVisible();
     await expect(base).not.toBeChecked();
     await base.click();
     await expect(base).toBeChecked();
     await captura(page, "pausa-03-base-do-ultimo-envio");
-    await painel.getByTestId("trigger-config-save").click();
+    await panel.getByTestId("trigger-config-save").click();
 
-    await expect(botao).toHaveText(/no máximo 1× a cada 24 h/, { timeout: 30_000 });
+    await expect(button).toHaveText(/no máximo 1× a cada 24 h/, { timeout: 30_000 });
     await expect
-      .poll(async () => (await gatilhoGravado()).params)
+      .poll(async () => (await triggerRecorded()).params)
       .toMatchObject({ reentry_pause_minutes: 1440, reentry_pause_basis: "ultimo_envio" });
-    registra(`base · gravado = ${JSON.stringify(await gatilhoGravado())}`);
+    registra(`base · gravado = ${JSON.stringify(await triggerRecorded())}`);
 
-    // Reabrir mostra a escolha gravada; desligar volta à base padrão e tira a chave.
-    await botao.click();
+    await button.click();
     await expect(base).toBeChecked();
     await base.click();
-    await painel.getByTestId("trigger-config-save").click();
-    await expect(botao).toHaveText(/pausa de 24 h/, { timeout: 30_000 });
+    await panel.getByTestId("trigger-config-save").click();
+    await expect(button).toHaveText(/pausa de 24 h/, { timeout: 30_000 });
     await expect
-      .poll(async () => Object.keys((await gatilhoGravado()).params as Record<string, unknown>))
+      .poll(async () => Object.keys((await triggerRecorded()).params as Record<string, unknown>))
       .not.toContain("reentry_pause_basis");
   });
 });

@@ -10,86 +10,86 @@ import {
   sugestaoParaMostrar,
 } from "@/lib/agent-engine/agent/sugestao-de-resposta";
 
-type Sugestao = { id: string; status: string };
-const s = (status: string, id = "d1"): Sugestao => ({ id, status });
+type Suggestion = { id: string; status: string };
+const s = (status: string, id = "d1"): Suggestion => ({ id, status });
 
-describe("qual sugestão o painel mostra", () => {
-  it("⛔ a REJEITADA sai da tela — é o defeito que travou a tela do dono", () => {
+describe("what suggestion does the panel show", () => {
+  it("⛔ the REJECTED leaves the screen — it is the defect that blocked the owner's screen", () => {
     expect(sugestaoParaMostrar([s("dismissed")])).toBeUndefined();
   });
 
-  it("⛔ a OBSOLETA e a JÁ ENVIADA também saem", () => {
-    // A enviada já aparece na conversa logo acima; repeti-la numa caixa
-    // desabilitada diz duas vezes a mesma coisa.
+  it("⛔ OBSOLETE and ALREADY SENT also come out", () => {
+
+
     expect(sugestaoParaMostrar([s("stale")])).toBeUndefined();
     expect(sugestaoParaMostrar([s("sent")])).toBeUndefined();
   });
 
-  it("CONTROLE: a que espera revisão CONTINUA aparecendo", () => {
-    // Sem este caso, uma implementação que escondesse tudo passaria nos de cima
-    // e apagaria o recurso inteiro — o erro em espelho, e o mais fácil de fazer.
+  it("CONTROL: the one awaiting review CONTINUES to appear", () => {
+
+
     expect(sugestaoParaMostrar([s("pending")])?.status).toBe("pending");
   });
 
-  it("CONTROLE: as intermediárias continuam aparecendo", () => {
-    for (const vivo of ["generating", "approved", "sending"])
-      expect(sugestaoParaMostrar([s(vivo)])?.status, vivo).toBe(vivo);
+  it("CONTROL: intermediaries continue to appear", () => {
+    for (const alive of ["generating", "approved", "sending"])
+      expect(sugestaoParaMostrar([s(alive)])?.status, alive).toBe(alive);
   });
 
-  it("a que FALHOU continua aparecendo — ela é a única pista que sobra", () => {
-    // Deliberado: o texto dela diz o que conferir. Esconder deixaria quem
-    // atende sem nenhuma explicação para a sugestão que não veio.
+  it("the one that FAILED keeps appearing — it's the only clue left", () => {
+
+
     expect(sugestaoParaMostrar([s("failed")])?.status).toBe("failed");
   });
 
-  it("⛔ NÃO ressuscita uma sugestão antiga quando a atual é rejeitada", () => {
+  it("⛔ DO NOT resurrect an old suggestion when the current one is rejected", () => {
     expect(sugestaoParaMostrar([s("dismissed", "novo"), s("pending", "velho")])).toBeUndefined();
   });
 
-  it("sem sugestão nenhuma, painel neutro", () => {
+  it("no suggestions, neutral panel", () => {
     expect(sugestaoParaMostrar([])).toBeUndefined();
     expect(sugestaoParaMostrar(undefined)).toBeUndefined();
   });
 });
 
-describe("o que a tela diz quando a geração falha", () => {
-  it("⛔ 'não há agente publicado' deixa de virar a frase genérica", () => {
+describe("what does the screen say when generation fails", () => {
+  it("⛔ 'there is no published agent' stops becoming a generic phrase", () => {
     const m = motivoDaFalha(new Error("reply_no_agent"));
     expect(m.codigo).toBe("reply_no_agent");
     expect(m.acionavel).toBe(true);
     expect(m.texto).toMatch(/published/i);
   });
 
-  it("⛔ 'contexto indisponível' diz as três causas reais", () => {
+  it("⛔ 'context unavailable' tells the three real causes", () => {
     const m = motivoDaFalha(new Error("reply_context_unavailable"));
     expect(m.codigo).toBe("reply_context_unavailable");
     expect(m.acionavel).toBe(true);
   });
 
-  it("causa desconhecida NÃO finge saber, e promete o registro", () => {
+  it("unknown cause DOES NOT pretend to know, and promises to register", () => {
     const m = motivoDaFalha(new Error("timeout do provedor"));
     expect(m.codigo).toBe("reply_unavailable");
     expect(m.acionavel).toBe(false);
     expect(m.texto).not.toMatch(/Confira a publicação/i);
   });
 
-  it("não quebra com o que não é Error", () => {
-    for (const estranho of [undefined, null, "texto solto", 42])
-      expect(motivoDaFalha(estranho).codigo).toBe("reply_unavailable");
+  it("does not break with what is not Error", () => {
+    for (const strange of [undefined, null, "texto solto", 42])
+      expect(motivoDaFalha(strange).codigo).toBe("reply_unavailable");
   });
 
-  it("CONTROLE: as três frases são distintas — senão o conserto é só aparência", () => {
-    const textos = [
+  it("CONTROL: the three phrases are distinct — otherwise the repair is just appearance", () => {
+    const texts = [
       motivoDaFalha(new Error("reply_no_agent")).texto,
       motivoDaFalha(new Error("reply_context_unavailable")).texto,
       motivoDaFalha(new Error("outro")).texto,
     ];
-    expect(new Set(textos).size).toBe(3);
+    expect(new Set(texts).size).toBe(3);
   });
 });
 
-describe("a rota não volta a engolir a causa", () => {
-  const ROTA = path.join(
+describe("the route does not swallow the cause again", () => {
+  const ROUTE = path.join(
     process.cwd(),
     "app",
     "api",
@@ -99,80 +99,80 @@ describe("a rota não volta a engolir a causa", () => {
     "draft-reply",
     "route.ts",
   );
-  const fonte = fs.readFileSync(ROTA, "utf8");
+  const source = fs.readFileSync(ROUTE, "utf8");
 
-  it("⛔ nenhum `catch` sem nome — foi ele que descartou a causa", () => {
-    expect(/catch\s*\{/.test(fonte), "há um `catch {` sem nome nesta rota").toBe(false);
+  it("⛔ no nameless `catch` — he was the one who ruled out the cause", () => {
+    expect(/catch\s*\{/.test(source), "há um `catch {` sem nome nesta rota").toBe(false);
   });
 
-  it("⛔ a causa é REGISTRADA — senão o identificador na tela não leva a nada", () => {
-    expect(fonte).toMatch(/logger\.error\(/);
+  it("⛔ the cause is REGISTERED — otherwise the identifier on the screen leads to nothing", () => {
+    expect(source).toMatch(/logger\.error\(/);
   });
 
-  it("CONTROLE: a cerca acima reprovaria mesmo — ela casa com a forma proibida", () => {
-    // Guarda de vacuidade: se a expressão parasse de casar com qualquer coisa,
-    // o caso de cima ficaria verde para sempre, inclusive com o defeito de volta.
+  it("CONTROL: the fence above would really disapprove — it matches the prohibited shape", () => {
+
+
     expect(/catch\s*\{/.test("try { x() } catch { }")).toBe(true);
   });
 });
 
-describe("o código do veto vira a causa em linguagem de quem opera", () => {
-  it("todo código conhecido tem causa própria, com ação avaliada", () => {
-    for (const codigo of CODIGOS_DE_VETO_CONHECIDOS) {
-      const motivo = motivoDoVeto(codigo);
-      expect(motivo, `sem tradução para ${codigo}`).not.toBeNull();
-      expect(motivo!.codigo).toBe(codigo);
-      expect(motivo!.texto.length, `texto curto demais em ${codigo}`).toBeGreaterThan(30);
-      expect(typeof motivo!.acionavel).toBe("boolean");
+describe("the veto code becomes the cause in the language of those who operate", () => {
+  it("every known code has its own cause, with evaluated action", () => {
+    for (const code of CODIGOS_DE_VETO_CONHECIDOS) {
+      const reason = motivoDoVeto(code);
+      expect(reason, `sem tradução para ${code}`).not.toBeNull();
+      expect(reason!.codigo).toBe(code);
+      expect(reason!.texto.length, `texto curto demais em ${code}`).toBeGreaterThan(30);
+      expect(typeof reason!.acionavel).toBe("boolean");
     }
   });
 
-  it("⛔ a afirmação CONTRADITA e a SEM APOIO não podem trocar de frase", () => {
+  it("⛔ the CONTRADICTED statement and the UNSUPPORTED statement cannot exchange phrases", () => {
     const contradita = motivoDoVeto("factual_claim_contradicted")!;
-    const semApoio = motivoDoVeto("factual_claim_unsupported")!;
+    const withoutSupport = motivoDoVeto("factual_claim_unsupported")!;
 
-    expect(contradita.texto).not.toBe(semApoio.texto);
+    expect(contradita.texto).not.toBe(withoutSupport.texto);
     expect(contradita.texto).toMatch(/The reply stated a fact that the reference material CONTRADICTS\./);
     expect(contradita.texto).not.toMatch(/The reply stated a fact with no support in the reference material\./);
-    expect(semApoio.texto).toMatch(/no support in the reference material/);
-    expect(semApoio.texto).not.toMatch(/CONTRADIZ/);
+    expect(withoutSupport.texto).toMatch(/no support in the reference material/);
+    expect(withoutSupport.texto).not.toMatch(/CONTRADIZ/);
   });
 
-  it("as causas DEFINITIVAS (opt-out, LGPD) não fingem ter ação local", () => {
+  it("DEFINITIVE causes (opt-out, LGPD) do not pretend to have local action", () => {
     expect(motivoDoVeto("contato_bloqueado")!.acionavel).toBe(false);
     expect(motivoDoVeto("lgpd_anonymized")!.acionavel).toBe(false);
   });
 
-  it("generation_failed abre pela falha de geração e não culpa provedor nem chave", () => {
-    const texto = motivoDoVeto("generation_failed")!.texto;
-    expect(texto).not.toMatch(/provedor|chave|tempo esgotado/i);
-    expect(texto).toMatch(/^Suggestion generation failed, or the conversation context could not be assembled\./);
-    expect(texto).toMatch(/Suggestion generation failed, or the conversation context could not be assembled\./);
+  it("generation_failed opens due to generation failure and does not blame provider or key", () => {
+    const text = motivoDoVeto("generation_failed")!.texto;
+    expect(text).not.toMatch(/provedor|chave|tempo esgotado/i);
+    expect(text).toMatch(/^Suggestion generation failed, or the conversation context could not be assembled\./);
+    expect(text).toMatch(/Suggestion generation failed, or the conversation context could not be assembled\./);
   });
 
-  it("⛔ 'o agente terminou sem propor resposta' (no_candidate) não vira erro de configuração", () => {
-    const motivo = motivoDoVeto("no_candidate")!;
-    expect(motivo.acionavel).toBe(true);
-    expect(motivo.texto).toMatch(/it finished without proposing a reply and without any obstacle along the way\./);
-    expect(motivo.texto).toMatch(/If you expected one, generate it again; otherwise, there's nothing to send\./);
-    expect(motivo.texto).not.toMatch(/configura|falhou|erro/i);
-    const motor = fs.readFileSync(
+  it("⛔ 'the agent finished without proposing a response' (no_candidate) does not become a configuration error", () => {
+    const reason = motivoDoVeto("no_candidate")!;
+    expect(reason.acionavel).toBe(true);
+    expect(reason.texto).toMatch(/it finished without proposing a reply and without any obstacle along the way\./);
+    expect(reason.texto).toMatch(/If you expected one, generate it again; otherwise, there's nothing to send\./);
+    expect(reason.texto).not.toMatch(/configura|falhou|erro/i);
+    const engine = fs.readFileSync(
       path.join(__dirname, "../../lib/agent-engine/agent/inbound-turn.ts"),
       "utf8",
     );
-    const desfecho = fs.readFileSync(
+    const outcome = fs.readFileSync(
       path.join(__dirname, "../../lib/agent-engine/agent/desfecho-da-previa.ts"),
       "utf8",
     );
-    expect(motor).toMatch(/desfechoSemCandidato\(\{/);
-    expect(desfecho).toMatch(/code: 'no_candidate'/);
-    // #3093: truncamento e teto de passos NÃO podem voltar a cair aqui — é o
-    // defeito que esta suíte existe para não deixar renascer.
-    expect(desfecho).toMatch(/code: 'output_truncated'/);
-    expect(desfecho).toMatch(/code: 'max_steps_exhausted'/);
+    expect(engine).toMatch(/desfechoSemCandidato\(\{/);
+    expect(outcome).toMatch(/code: 'no_candidate'/);
+
+
+    expect(outcome).toMatch(/code: 'output_truncated'/);
+    expect(outcome).toMatch(/code: 'max_steps_exhausted'/);
   });
 
-  it("CONTROLE: código desconhecido e ausente devolvem null — o genérico fica", () => {
+  it("CONTROL: unknown and missing code returns null — the generic remains", () => {
     expect(motivoDoVeto("veto_que_ainda_nao_existe")).toBeNull();
     expect(motivoDoVeto(null)).toBeNull();
     expect(motivoDoVeto(undefined)).toBeNull();

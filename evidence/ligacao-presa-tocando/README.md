@@ -1,14 +1,14 @@
-# Ligação presa em toque — prova pela tela
+# Connection stuck on ringtone — proof on the screen
 
-Ambiente: stack local (`ubuntu-local-installer.sh`), banco do `baseline.sql`, sem envs opcionais.
-`organizations.onboarded_at` foi marcado direto no banco para pular o onboarding,
-que não é o que está em prova.
+Ambiente: local stack (`ubuntu-local-installer.sh`), `baseline.sql` database, no optional envs.
+`organizations.onboarded_at` was marked directly at the database to skip onboarding,
+which is not what is in evidence.
 
-Roteiro (`prova-ligacao-presa.mjs`): insere em `voice_calls` uma linha SIP recebida
-`ringing` criada há 10 min (o estado em que a VPS ficava), entra como dono e abre
-`/app/inbox`, chama `POST /api/v1/cron/recover-stuck-calls` e confere a tela.
+Route (`prova-ligacao-presa.mjs`): inserts a received SIP line into `voice_calls`
+`ringing` created 10 minutes ago (the state the VPS was in), enter as owner and open
+`/app/inbox`, call `POST /api/v1/cron/recover-stuck-calls` and check the screen.
 
-Saída medida em 2026-11-04:
+Output measured on 2026-11-04:
 
 ```
 ANTES: banner visível = true
@@ -18,8 +18,8 @@ DEPOIS (mesma aba): banner visível = false
 DEPOIS (recarregada): banner visível = false
 ```
 
-`scanned: 4`: as três linhas a mais foram deixadas pelas tentativas anteriores do
-mesmo roteiro (antes de o onboarding ser pulado).
+`scanned: 4`: the three extra lines were left by the previous attempts of the
+same script (before onboarding was skipped).
 
-- `1-antes-banner-fantasma.png`: o banner "Chamada de voz recebida" sem ninguém ligar.
-- `2-depois-cron-sem-banner.png`: a mesma tela depois do cron, recarregada.
+- `1-antes-banner-fantasma.png`: The "Voice Call Received" banner without anyone calling.
+- `2-depois-cron-sem-banner.png`: same screen after cron, reloaded.

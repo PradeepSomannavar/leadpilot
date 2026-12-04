@@ -6,9 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
 const ORG = "00000000-0000-4000-8000-0000000005bb";
-const CONTATO = "c0000000-0000-4000-8000-0000000000b1";
+const CONTACT = "c0000000-0000-4000-8000-0000000000b1";
 
-const cenario = vi.hoisted(() => ({
+const scenario = vi.hoisted(() => ({
   papel: "agent" as string,
   suporte: null as null | { access_mode: string },
   recusa: null as "sem_interesse" | "outra" | null,
@@ -17,21 +17,21 @@ const cenario = vi.hoisted(() => ({
   post: vi.fn(),
 }));
 
-// A seção de tarefas do contato (#4630) monta sempre e lê `useUser`; os outros testes
-// do painel a desligam da mesma forma.
+
+
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
-    user: { id: "u-eu", role: cenario.papel, support: cenario.suporte, is_platform_admin: false },
-    activeOrg: { orgId: "00000000-0000-4000-8000-0000000005bb", name: "Org", role: cenario.papel },
+    user: { id: "u-eu", role: scenario.papel, support: scenario.suporte, is_platform_admin: false },
+    activeOrg: { orgId: "00000000-0000-4000-8000-0000000005bb", name: "Org", role: scenario.papel },
   }),
   usePermission: () => true,
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
-    get: (...args: unknown[]) => cenario.get(...args),
-    post: (...args: unknown[]) => cenario.post(...args),
+    get: (...args: unknown[]) => scenario.get(...args),
+    post: (...args: unknown[]) => scenario.post(...args),
     patch: vi.fn(),
     delete: vi.fn(),
   },
@@ -61,10 +61,10 @@ vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ CartaoDaCarteira: () 
 
 import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 
-const conversa = {
+const conversation = {
   id: "cv-1",
   organization_id: ORG,
-  contact_id: CONTATO,
+  contact_id: CONTACT,
   channel_session_id: "cs-1",
   status: "open",
   tags: [],
@@ -76,7 +76,7 @@ const conversa = {
   unread_count_for_assignee: 0,
   channel_sessions: null,
   contacts: {
-    id: CONTATO,
+    id: CONTACT,
     display_name: "Oficina do Zé",
     name: null,
     phone_number: "5585999998888",
@@ -85,9 +85,9 @@ const conversa = {
   },
 } as unknown as ConversationWithContact;
 
-cenario.get.mockImplementation(async (url?: string) => {
+scenario.get.mockImplementation(async (url?: string) => {
   if (String(url ?? "").includes("crm-summary")) {
-    if (cenario.resumoFalha) throw new Error("rede fora");
+    if (scenario.resumoFalha) throw new Error("rede fora");
     return {
       data: {
         leads: [],
@@ -96,95 +96,95 @@ cenario.get.mockImplementation(async (url?: string) => {
         demandas: [],
         fatos: [],
         historico: [],
-        recusa_de_ofertas: cenario.recusa,
+        recusa_de_ofertas: scenario.recusa,
       },
     };
   }
   return { data: [] };
 });
-cenario.post.mockImplementation(async () => ({
+scenario.post.mockImplementation(async () => ({
   data: { gravado: true, negocios_fechados: 1, followups_encerrados: 1 },
 }));
 
-function montar() {
+function build() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <CRMSidePanel conversation={conversa} />
+      <CRMSidePanel conversation={conversation} />
     </QueryClientProvider>,
   );
 }
 
-const leiturasDoResumo = () =>
-  cenario.get.mock.calls.filter((c) => String(c[0]).includes("crm-summary")).length;
+const readingsDoSummary = () =>
+  scenario.get.mock.calls.filter((c) => String(c[0]).includes("crm-summary")).length;
 
-async function esperarResumo() {
-  if (cenario.resumoFalha) await screen.findAllByText("Couldn't read this data.");
+async function waitSummary() {
+  if (scenario.resumoFalha) await screen.findAllByText("Couldn't read this data.");
   else await screen.findByText("No deals.");
 }
 
 beforeEach(() => {
-  cenario.papel = "agent";
-  cenario.suporte = null;
-  cenario.recusa = null;
-  cenario.resumoFalha = false;
-  cenario.get.mockClear();
-  cenario.post.mockClear();
+  scenario.papel = "agent";
+  scenario.suporte = null;
+  scenario.recusa = null;
+  scenario.resumoFalha = false;
+  scenario.get.mockClear();
+  scenario.post.mockClear();
 });
 
-describe("painel da conversa · sem interesse", () => {
-  it("sem recusa: o botão aparece, confirma antes, grava na rota da ficha e relê o resumo", async () => {
+describe("conversation panel · no interest", () => {
+  it("without refusal: the button appears, confirm first, save it in the form route and reread the summary", async () => {
     const u = userEvent.setup();
-    montar();
-    const botao = await screen.findByTestId("marcar-sem-interesse");
-    const antes = leiturasDoResumo();
+    build();
+    const button = await screen.findByTestId("marcar-sem-interesse");
+    const before = readingsDoSummary();
 
-    await u.click(botao);
-    expect(cenario.post).not.toHaveBeenCalled();
-    const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText(/Only an administrator can undo it, in the LGPD tab\./)).toBeInTheDocument();
-    await u.click(within(dialogo).getByRole("button", { name: "Mark as not interested" }));
+    await u.click(button);
+    expect(scenario.post).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText(/Only an administrator can undo it, in the LGPD tab\./)).toBeInTheDocument();
+    await u.click(within(dialog).getByRole("button", { name: "Mark as not interested" }));
 
-    await waitFor(() => expect(cenario.post).toHaveBeenCalledTimes(1));
-    expect(String(cenario.post.mock.calls[0]?.[0])).toBe(`/api/v1/contacts/${CONTATO}/sem-interesse`);
-    await waitFor(() => expect(leiturasDoResumo()).toBeGreaterThan(antes));
+    await waitFor(() => expect(scenario.post).toHaveBeenCalledTimes(1));
+    expect(String(scenario.post.mock.calls[0]?.[0])).toBe(`/api/v1/contacts/${CONTACT}/sem-interesse`);
+    await waitFor(() => expect(readingsDoSummary()).toBeGreaterThan(before));
   });
 
-  it("com a recusa 'sem interesse': o selo aparece e o botão some", async () => {
-    cenario.recusa = "sem_interesse";
-    montar();
-    await esperarResumo();
+  it("with 'no interest' refusal: the badge appears and the button disappears", async () => {
+    scenario.recusa = "sem_interesse";
+    build();
+    await waitSummary();
     expect(within(screen.getByTestId("inbox-contato")).getByText("Not interested in offers")).toBeInTheDocument();
     expect(screen.queryByTestId("marcar-sem-interesse")).toBeNull();
   });
 
-  it("com recusa de outra origem: nem selo nem botão por cima", async () => {
-    cenario.recusa = "outra";
-    montar();
-    await esperarResumo();
+  it("with refusal from another origin: neither seal nor button on top", async () => {
+    scenario.recusa = "outra";
+    build();
+    await waitSummary();
     expect(screen.queryByTestId("marcar-sem-interesse")).toBeNull();
     expect(screen.queryByText("Not interested in offers")).toBeNull();
   });
 
-  it("resumo em erro: o botão não aparece (a tela não conseguiu ver a recusa)", async () => {
-    cenario.resumoFalha = true;
-    montar();
-    await esperarResumo();
+  it("summary in error: button does not appear (screen failed to see refusal)", async () => {
+    scenario.resumoFalha = true;
+    build();
+    await waitSummary();
     expect(screen.queryByTestId("marcar-sem-interesse")).toBeNull();
   });
 
-  it("leitor (viewer) não vê o botão", async () => {
-    cenario.papel = "viewer";
-    montar();
-    await esperarResumo();
+  it("reader (viewer) does not see the button", async () => {
+    scenario.papel = "viewer";
+    build();
+    await waitSummary();
     expect(screen.queryByTestId("marcar-sem-interesse")).toBeNull();
   });
 
-  it("suporte somente leitura não vê o botão", async () => {
-    cenario.papel = "admin";
-    cenario.suporte = { access_mode: "support_readonly" };
-    montar();
-    await esperarResumo();
+  it("read-only support does not see the button", async () => {
+    scenario.papel = "admin";
+    scenario.suporte = { access_mode: "support_readonly" };
+    build();
+    await waitSummary();
     expect(screen.queryByTestId("marcar-sem-interesse")).toBeNull();
   });
 });

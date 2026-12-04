@@ -6,26 +6,26 @@ import { CRMSidePanel } from "@/components/inbox/CRMSidePanel";
 import type { Role } from "@/lib/auth/types";
 
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({
-  TarefasDaDemanda: ({ demandaId, podeEditar }: { demandaId: string | null; podeEditar: boolean }) =>
-    demandaId ? (
-      <div data-testid="duble-tarefas" data-demanda={demandaId} data-pode-editar={String(podeEditar)} />
+  TarefasDaDemanda: ({ demandaId: requestId, podeEditar: canEdit }: { demandaId: string | null; podeEditar: boolean }) =>
+    requestId ? (
+      <div data-testid="duble-tarefas" data-demanda={requestId} data-pode-editar={String(canEdit)} />
     ) : null,
 }));
 
 const CONTACT = "c0000000-0000-4000-8000-000000000001";
-const VIGENTE = "d0000000-0000-4000-8000-000000000001";
+const CURRENT = "d0000000-0000-4000-8000-000000000001";
 
 const conversation = {
   id: "cv-1",
   organization_id: "org-1",
   contact_id: CONTACT,
-  current_demanda_id: VIGENTE,
+  current_demanda_id: CURRENT,
   tags: [],
   contacts: { id: CONTACT, display_name: "Fulana", name: null, phone_number: "5511999", tags: [] },
 } as unknown as React.ComponentProps<typeof CRMSidePanel>["conversation"];
 
-const DEMANDA_ABERTA = {
-  id: VIGENTE,
+const REQUEST_OPEN = {
+  id: CURRENT,
   revision: 1,
   aberta_em: new Date(Date.now() - 3_600_000).toISOString(),
   origem: "inbound",
@@ -35,8 +35,8 @@ const DEMANDA_ABERTA = {
   prazo_em: null,
 };
 
-const resposta = (demandas: unknown[]) => ({
-  data: { leads: [], orders: [], activities: [], demandas, fatos: [], historico: [] },
+const answer = (requests: unknown[]) => ({
+  data: { leads: [], orders: [], activities: [], demandas: requests, fatos: [], historico: [] },
 });
 
 const get = vi.fn();
@@ -47,8 +47,8 @@ vi.mock("@/hooks/pipelines/useDefaultPipeline", () => ({
   useDefaultPipeline: () => ({ data: null, isError: false }),
 }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-// O bloco Carteira (#3026) busca a própria rota; o dublê de `get` deste arquivo
-// devolve o resumo do painel para TODA URL, então o cartão sai da cena aqui.
+
+
 vi.mock("@/components/contacts/CartaoDaCarteira", () => ({ CartaoDaCarteira: () => null }));
 vi.mock("@/hooks/inbox/useConversationTags", () => ({
   useUpdateConversationTags: () => ({ mutate: vi.fn(), isPending: false }),
@@ -61,15 +61,15 @@ vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
-const sessao = vi.hoisted(() => ({ papel: "agent" as Role }));
+const session = vi.hoisted(() => ({ papel: "agent" as Role }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { id: "u-1", is_platform_admin: false, support: null },
-    activeOrg: { orgId: "org-1", role: sessao.papel },
+    activeOrg: { orgId: "org-1", role: session.papel },
   }),
 }));
 
-function renderPainel() {
+function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -80,42 +80,42 @@ function renderPainel() {
 
 beforeEach(() => {
   get.mockReset();
-  sessao.papel = "agent";
+  session.papel = "agent";
 });
 
-describe("painel do inbox — a seção de tarefas da demanda (#2842)", () => {
-  it("(A) ⭐ viewer vê a seção, mas sem poder criar", async () => {
-    sessao.papel = "viewer";
-    get.mockResolvedValue(resposta([DEMANDA_ABERTA]));
-    renderPainel();
+describe("inbox panel — the task section of the demand (#2842)", () => {
+  it("(A) ⭐ viewer sees the section, but without being able to create it", async () => {
+    session.papel = "viewer";
+    get.mockResolvedValue(answer([REQUEST_OPEN]));
+    renderPanel();
 
-    const secao = await screen.findByTestId("duble-tarefas");
-    expect(secao.getAttribute("data-pode-editar")).toBe("false");
+    const section = await screen.findByTestId("duble-tarefas");
+    expect(section.getAttribute("data-pode-editar")).toBe("false");
   });
 
-  it("(A) agent cria", async () => {
-    get.mockResolvedValue(resposta([DEMANDA_ABERTA]));
-    renderPainel();
+  it("(A) agent creates", async () => {
+    get.mockResolvedValue(answer([REQUEST_OPEN]));
+    renderPanel();
 
-    const secao = await screen.findByTestId("duble-tarefas");
-    expect(secao.getAttribute("data-pode-editar")).toBe("true");
+    const section = await screen.findByTestId("duble-tarefas");
+    expect(section.getAttribute("data-pode-editar")).toBe("true");
   });
 
-  it("(B) ⭐ demanda vigente ENCERRADA: a seção some, junto com 'Nenhuma demanda aberta'", async () => {
-    // A conversa ainda aponta VIGENTE, mas a lista de abertas já não a traz.
-    get.mockResolvedValue(resposta([]));
-    renderPainel();
+  it("(B) ⭐ current demand CLOSED: the section disappears, along with 'No open demand'", async () => {
 
-    const demandas = await screen.findByTestId("inbox-demandas");
-    await waitFor(() => expect(demandas.textContent).toMatch(/No open cases/i));
+    get.mockResolvedValue(answer([]));
+    renderPanel();
+
+    const requests = await screen.findByTestId("inbox-demandas");
+    await waitFor(() => expect(requests.textContent).toMatch(/No open cases/i));
     expect(screen.queryByTestId("duble-tarefas")).toBeNull();
   });
 
-  it("(B) demanda vigente ABERTA: a seção aparece presa a ela", async () => {
-    get.mockResolvedValue(resposta([DEMANDA_ABERTA]));
-    renderPainel();
+  it("(B) current demand OPEN: the section appears attached to it", async () => {
+    get.mockResolvedValue(answer([REQUEST_OPEN]));
+    renderPanel();
 
-    const secao = await screen.findByTestId("duble-tarefas");
-    expect(secao.getAttribute("data-demanda")).toBe(VIGENTE);
+    const section = await screen.findByTestId("duble-tarefas");
+    expect(section.getAttribute("data-demanda")).toBe(CURRENT);
   });
 });

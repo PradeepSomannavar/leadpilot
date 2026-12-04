@@ -37,17 +37,11 @@ interface Props {
   conversationId: string;
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  /** Aba em que o diálogo abre. A faixa de número fora do ar abre em "numero". */
   abaInicial?: AbaDeTransferencia;
-  /**
-   * O que a aba Número precisa. Sem `numero`, a aba não aparece — é o caso de
-   * quem chama o diálogo fora do Inbox.
-   */
   numero?: {
     contactId: string;
     contactPhone: string | null;
     channelSessionId: string;
-    /** Selecionar a conversa aberta no outro número (a seleção do Inbox é estado local). */
     onAbrirConversa: (id: string) => void;
   };
 }
@@ -58,83 +52,70 @@ const ROLE_LABEL: Record<string, string> = {
   admin: "Admin",
 };
 
-/**
- * O rótulo de uma conversa na lista do diálogo (#4312): o NÚMERO por onde ela
- * acontece é o que distingue uma conversa da outra — é justamente o que a equipe …
- */
-function rotuloDaConversa(c: ConversaDoContato, t: (texto: string) => string): string {
-  const telefone = c.channel_sessions?.phone_number?.trim();
-  if (telefone) return telefone;
-  const nome = c.channel_sessions?.display_name?.trim();
-  if (nome) return nome;
+function labelOfConversation(c: ConversaDoContato, t: (text: string) => string): string {
+  const phone = c.channel_sessions?.phone_number?.trim();
+  if (phone) return phone;
+  const name = c.channel_sessions?.display_name?.trim();
+  if (name) return name;
   return t("No number");
 }
 
-/**
- * G3-01 — transferência imediata (decisão G1-06d): reatribui a conversa a
- * outro atendente da org, com motivo opcional.
- */
 export function ReassignDialog({
   conversationId,
   open,
   onOpenChange,
-  abaInicial = "atendente",
-  numero,
+  abaInicial: tabInitial = "atendente",
+  numero: number,
 }: Props) {
   const t = useT();
   const { user } = useAuth();
   const members = useAssignableMembers(open);
   const transfer = useTransferConversation();
-  const continuar = useContinuarPorOutroNumero();
-  const { data: sessoes } = useChannelSessions({ enabled: open && numero != null });
+  const continueLocal = useContinuarPorOutroNumero();
+  const { data: sessions } = useChannelSessions({ enabled: open && number != null });
   const [toUserId, setToUserId] = useState<string>("");
   const [reason, setReason] = useState("");
-  const [aba, setAba] = useState<AbaDeTransferencia>(abaInicial);
-  const [paraSessao, setParaSessao] = useState<string>("");
+  const [tab, setTab] = useState<AbaDeTransferencia>(tabInitial);
+  const [toSession, setToSession] = useState<string>("");
 
   const options = (members.data ?? []).filter((m) => m.user_id !== user.id);
-  // #3642 (doc 237, 2-A): avisar ANTES de confirmar quando a conversa vai trocar
-  // de número — o vendedor novo fala de um número que o cliente ainda não conhece.
-  const previa = usePreviaDaTransferencia(conversationId, toUserId, open);
-  const numeroNovo = previa.data?.numero ?? null;
-  const negocio = previa.data?.negocio ?? null;
-  const destino = options.find((m) => m.user_id === toUserId);
-  // Com quem o negócio aberto fica quando ele não acompanha a transferência.
-  const donoDoNegocio = negocio?.dono_user_id ?? null;
-  const nomeDeQuemFica =
-    donoDoNegocio === null
+  const preview = usePreviaDaTransferencia(conversationId, toUserId, open);
+  const numberNew = preview.data?.numero ?? null;
+  const deal = preview.data?.negocio ?? null;
+  const destination = options.find((m) => m.user_id === toUserId);
+  const ownerOfDeal = deal?.dono_user_id ?? null;
+  const nameOfWhoStays =
+    ownerOfDeal === null
       ? t("another agent")
-      : donoDoNegocio === user.id
+      : ownerOfDeal === user.id
         ? t("you")
         : (() => {
-            const membro = (members.data ?? []).find((m) => m.user_id === donoDoNegocio);
-            return membro ? rotuloDoMembro(membro, t) : t("another agent");
+            const member = (members.data ?? []).find((m) => m.user_id === ownerOfDeal);
+            return member ? rotuloDoMembro(member, t) : t("another agent");
           })();
-  const numeros = numero ? outrosNumerosDoContato(sessoes, numero.channelSessionId) : [];
-  const temAbaNumero = numero != null && numeros.length > 0;
-  const abaAtual = temAbaNumero ? aba : "atendente";
-  // #4312 (defeito 3): as outras conversas do contato. Só na aba do atendente —
-  // a aba Número tem o próprio seletor, e duas listas de número na mesma tela …
-  const outrasConversas = useConversasDoContato(numero?.contactId, open && abaAtual === "atendente");
+  const numbers = number ? outrosNumerosDoContato(sessions, number.channelSessionId) : [];
+  const hasTabNumber = number != null && numbers.length > 0;
+  const tabCurrent = hasTabNumber ? tab : "atendente";
+  const otherConversations = useConversasDoContato(number?.contactId, open && tabCurrent === "atendente");
 
   function close(v: boolean) {
     if (!v) {
       setToUserId("");
       setReason("");
-      setParaSessao("");
-      setAba(abaInicial);
+      setToSession("");
+      setTab(tabInitial);
     }
     onOpenChange(v);
   }
 
-  function continuarPeloNumero() {
-    if (!numero || !paraSessao) return;
-    continuar.mutate(
-      { contact_id: numero.contactId, channel_session_id: paraSessao },
+  function continueByNumber() {
+    if (!number || !toSession) return;
+    continueLocal.mutate(
+      { contact_id: number.contactId, channel_session_id: toSession },
       {
         onSuccess: (id) => {
           close(false);
-          numero.onAbrirConversa(id);
+          number.onAbrirConversa(id);
         },
       },
     );
@@ -152,8 +133,8 @@ export function ReassignDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {temAbaNumero && (
-          <Tabs value={abaAtual} onValueChange={(v) => setAba(v as AbaDeTransferencia)}>
+        {hasTabNumber && (
+          <Tabs value={tabCurrent} onValueChange={(v) => setTab(v as AbaDeTransferencia)}>
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="atendente">{t("Agent")}</TabsTrigger>
               <TabsTrigger value="numero" data-testid="aba-transferir-numero">
@@ -163,16 +144,16 @@ export function ReassignDialog({
           </Tabs>
         )}
 
-        {abaAtual === "numero" && numero ? (
+        {tabCurrent === "numero" && number ? (
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="reassign-numero">{t("Continue on the number")}</Label>
-              <Select value={paraSessao} onValueChange={setParaSessao}>
+              <Select value={toSession} onValueChange={setToSession}>
                 <SelectTrigger id="reassign-numero" className="w-full" data-testid="select-outro-numero">
                   <SelectValue placeholder={t("Choose the number")} />
                 </SelectTrigger>
                 <SelectContent>
-                  {numeros.map((n) => (
+                  {numbers.map((n) => (
                     <SelectItem key={n.id} value={n.id} disabled={!n.conectado}>
                       {channelLabel(n, t)}
                       <span className="ml-1 text-muted-foreground">
@@ -183,7 +164,7 @@ export function ReassignDialog({
                 </SelectContent>
               </Select>
             </div>
-            {numero.contactPhone ? (
+            {number.contactPhone ? (
               <p className="text-xs text-muted-foreground">
                 {t(
                   "The client now receives messages through the chosen number. If the conversation there is free, you become the owner. This number's history stays in this conversation.",
@@ -208,12 +189,6 @@ export function ReassignDialog({
               <SelectContent>
                 {options.map((m) => (
                   <SelectItem key={m.user_id} value={m.user_id}>
-                    {/*
-                      O rótulo único (#3023): nome, senão e-mail, senão
-                      "Atendente" + sufixo do hash do `user_id` — nunca os
-                      dígitos do `user_id`, que não identificam ninguém para
-                      quem transfere e vazam identificador interno para a tela.
-                    */}
                     {rotuloDoMembro(m, t)}
                     <span className="ml-1 text-muted-foreground">
                       · {t(ROLE_LABEL[m.role] ?? m.role)}
@@ -227,31 +202,30 @@ export function ReassignDialog({
                 {t("No other agent available in this organization.")}
               </p>
             )}
-            {numeroNovo && destino && (
+            {numberNew && destination && (
               <p className="text-xs text-muted-foreground" role="status" data-testid="aviso-numero-da-transferencia">
                 {t("The conversation will continue on {nome}'s number ({numero}).")
-                  .replace("{nome}", rotuloDoMembro(destino, t))
-                  .replace("{numero}", numeroNovo.phone_number?.trim() || nomeDoCanal(numeroNovo, t))}
+                  .replace("{nome}", rotuloDoMembro(destination, t))
+                  .replace("{numero}", numberNew.phone_number?.trim() || nomeDoCanal(numberNew, t))}
               </p>
             )}
-            {negocio && destino && previa.isSuccess && negocio.leva && (
+            {deal && destination && preview.isSuccess && deal.leva && (
               <p className="text-xs text-muted-foreground" role="status" data-testid="aviso-negocio-acompanha">
                 {t("This contact's open deal goes along with the conversation.")}
               </p>
             )}
-            {negocio && destino && previa.isSuccess && !negocio.leva && (
+            {deal && destination && preview.isSuccess && !deal.leva && (
               <p className="text-xs text-muted-foreground" role="status" data-testid="aviso-negocio-fica">
-                {donoDoNegocio === null
-                  ? // Card sem responsável humano (ou com um agente de IA): não
-                    // há "outro atendente" a nomear, e dizer que há seria falso.
+                {ownerOfDeal === null
+                  ?
                     t("This contact's open deal stays where it is — the conversation goes without it.")
                   : t("This contact's open deal stays with {nome} — the conversation goes without it.").replace(
                       "{nome}",
-                      nomeDeQuemFica,
+                      nameOfWhoStays,
                     )}
               </p>
             )}
-            {!numeroNovo && destino && previa.isSuccess && (
+            {!numberNew && destination && preview.isSuccess && (
               <p className="text-xs text-muted-foreground" role="status" data-testid="aviso-numero-atual-da-transferencia">
                 {t(
                   "The conversation continues on its current number: the destination has no connected number on the same channel, or the contact already has a conversation on their number.",
@@ -272,21 +246,17 @@ export function ReassignDialog({
             />
           </div>
 
-          {/* #4312 (defeito 3): o mesmo contato pode estar em mais de um número, e
-              a conversa antiga não conta isso. A lista fica AQUI, no diálogo de
-              Transferir — um segundo seletor na conversa seria outro caminho para
-              a mesma decisão. */}
-          {numero?.contactId && abaAtual === "atendente" && (
+          {number?.contactId && tabCurrent === "atendente" && (
             <div className="space-y-1.5" data-testid="conversas-do-contato">
               <Label>{t("Conversations with this contact")}</Label>
-              {outrasConversas.isSuccess &&
-                (outrasConversas.data ?? []).filter((c) => c.id !== conversationId).length === 0 && (
+              {otherConversations.isSuccess &&
+                (otherConversations.data ?? []).filter((c) => c.id !== conversationId).length === 0 && (
                   <p className="text-xs text-muted-foreground" data-testid="conversas-do-contato-vazio">
                     {t("This contact has no other conversation.")}
                   </p>
                 )}
               <ul className="space-y-1">
-                {(outrasConversas.data ?? [])
+                {(otherConversations.data ?? [])
                   .filter((c) => c.id !== conversationId)
                   .map((c) => (
                     <li
@@ -295,7 +265,7 @@ export function ReassignDialog({
                       data-testid={`conversa-do-contato-${c.id}`}
                     >
                       <span className="min-w-0 truncate">
-                        {rotuloDaConversa(c, t)}
+                        {labelOfConversation(c, t)}
                         {c.assigned_to_user_name ? ` · ${c.assigned_to_user_name}` : ""}
                       </span>
                       <Button
@@ -304,7 +274,7 @@ export function ReassignDialog({
                         variant="ghost"
                         onClick={() => {
                           close(false);
-                          numero?.onAbrirConversa?.(c.id);
+                          number?.onAbrirConversa?.(c.id);
                         }}
                       >
                         {t("Open")}
@@ -321,13 +291,13 @@ export function ReassignDialog({
           <Button variant="ghost" onClick={() => close(false)}>
             {t("Cancel")}
           </Button>
-          {abaAtual === "numero" ? (
+          {tabCurrent === "numero" ? (
             <Button
-              disabled={!paraSessao || !numero?.contactPhone || continuar.isPending}
-              onClick={continuarPeloNumero}
+              disabled={!toSession || !number?.contactPhone || continueLocal.isPending}
+              onClick={continueByNumber}
               data-testid="btn-continuar-pelo-numero"
             >
-              {continuar.isPending ? t("Opening…") : t("Continue on this number")}
+              {continueLocal.isPending ? t("Opening…") : t("Continue on this number")}
             </Button>
           ) : (
           <Button

@@ -8,10 +8,9 @@ import { createClient } from "@supabase/supabase-js";
 import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA =
+const EVIDENCE =
   process.env.E2E_EVIDENCIA ?? path.join(process.cwd(), "evidence/lote-no-funil");
-/** A prova do toque é citada na triagem do #911: mora em `evidence/`, versionada. */
-const EVIDENCIA_TOQUE =
+const EVIDENCE_TAP =
   process.env.E2E_EVIDENCIA_TOQUE ?? path.join(process.cwd(), "evidence/excluir-card-no-toque");
 
 interface Creds {
@@ -26,80 +25,73 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 });
 
 let creds: Creds;
-const SUFIXO = `${Date.now()}`.slice(-7);
-const NOME_DO_FUNIL = `Lote E2E ${SUFIXO}`;
-/** Nove cards: o suficiente para uma faixa ter meio, começo e fim distintos. */
-const QUANTOS = 9;
-const TITULO = (i: number) => `Lote ${SUFIXO} card ${String(i).padStart(2, "0")}`;
-/** O card que já mora no destino — é ele que prova o "entram no FIM". */
-const TITULO_ANCORADO = `Lote ${SUFIXO} ja estava no destino`;
+const SUFFIX = `${Date.now()}`.slice(-7);
+const NAME_OF_PIPELINE = `Lote E2E ${SUFFIX}`;
+const HOWMANY = 9;
+const TITULO = (i: number) => `Lote ${SUFFIX} card ${String(i).padStart(2, "0")}`;
+const TITULO_ANCORADO = `Lote ${SUFFIX} ja estava no destino`;
 
 let pipelineId = "";
-let etapaOrigemId = "";
-let etapaDestinoId = "";
+let stageOrigemId = "";
+let stageDestinationId = "";
 
-async function login(page: Page, email: string, senha: string): Promise<void> {
+async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
+  await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
-async function captura(page: Page, nome: string): Promise<void> {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true });
+async function capture(page: Page, name: string): Promise<void> {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  await page.screenshot({ path: path.join(EVIDENCE, `${name}.png`), fullPage: true });
 }
 
-function listaDaEtapa(page: Page, etapaId: string): Locator {
-  return page.locator(`[data-rfd-droppable-id="${etapaId}"]`);
+function listOfStage(page: Page, stageId: string): Locator {
+  return page.locator(`[data-rfd-droppable-id="${stageId}"]`);
 }
 
-/** A coluna INTEIRA (cabeçalho + lista): o pai do droppable. */
-function coluna(page: Page, etapaId: string): Locator {
-  return listaDaEtapa(page, etapaId).locator("xpath=..");
+function column(page: Page, stageId: string): Locator {
+  return listOfStage(page, stageId).locator("xpath=..");
 }
 
-/** A caixa de seleção de um card, pelo título dele. */
-function caixaDoCard(page: Page, titulo: string): Locator {
+function boxOfCard(page: Page, titulo: string): Locator {
   return page.getByRole("checkbox", { name: `Selecionar: ${titulo}` });
 }
 
-/** Quais dos nossos cards estão marcados AGORA, lidos do próprio DOM. */
-async function marcados(page: Page): Promise<string[]> {
+async function tagged(page: Page): Promise<string[]> {
   const saida: string[] = [];
-  for (let i = 1; i <= QUANTOS; i++) {
-    const caixa = caixaDoCard(page, TITULO(i));
-    if ((await caixa.count()) === 0) continue;
-    if (await caixa.isChecked()) saida.push(TITULO(i));
+  for (let i = 1; i <= HOWMANY; i++) {
+    const box = boxOfCard(page, TITULO(i));
+    if ((await box.count()) === 0) continue;
+    if (await box.isChecked()) saida.push(TITULO(i));
   }
   return saida;
 }
 
-/** A ordem em que o quadro DESENHA os cards de uma etapa, de cima para baixo. */
-async function ordemNaEtapa(page: Page, etapaId: string): Promise<string[]> {
-  const titulos = await listaDaEtapa(page, etapaId).locator("h3").allInnerTexts();
-  return titulos.map((x) => x.trim()).filter((x) => x.startsWith(`Lote ${SUFIXO}`));
+async function orderInStage(page: Page, stageId: string): Promise<string[]> {
+  const titles = await listOfStage(page, stageId).locator("h3").allInnerTexts();
+  return titles.map((x) => x.trim()).filter((x) => x.startsWith(`Lote ${SUFFIX}`));
 }
 
-/** A ordem gravada no banco: `position_in_stage` crescente. */
-async function ordemNoBanco(etapaId: string): Promise<string[]> {
-  const { data, error } = await admin
+async function orderInDatabase(stageId: string): Promise<string[]> {
+  const { data: date, error } = await admin
     .from("crm_leads")
     .select("title, position_in_stage")
-    .eq("stage_id", etapaId)
+    .eq("stage_id", stageId)
     .order("position_in_stage", { ascending: true });
   if (error) throw new Error(`ordem no banco: ${error.message}`);
-  return ((data ?? []) as { title: string }[]).map((l) => l.title);
+  return ((date ?? []) as { title: string }[]).map((l) => l.title);
 }
 
-async function limparFixtures(): Promise<void> {
-  const { data } = await admin
+async function cleanFixtures(): Promise<void> {
+  const { data: date } = await admin
     .from("crm_pipelines")
     .select("id")
     .eq("organization_id", creds.org_id)
     .like("name", "Lote E2E %");
-  const ids = ((data ?? []) as { id: string }[]).map((p) => p.id);
+  const ids = ((date ?? []) as { id: string }[]).map((p) => p.id);
   if (ids.length === 0) return;
   await admin.from("crm_lead_activities").delete().in("pipeline_id", ids);
   await admin.from("crm_leads").delete().in("pipeline_id", ids);
@@ -107,7 +99,7 @@ async function limparFixtures(): Promise<void> {
   await admin.from("crm_pipelines").delete().in("id", ids);
 }
 
-test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
+test.describe("Funnel board — act on multiple cards at once", () => {
   test.describe.configure({ timeout: 240_000 });
 
   test.beforeAll(async () => {
@@ -115,165 +107,156 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
       execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
     }
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-    await limparFixtures();
+    await cleanFixtures();
 
-    const { data: funil, error: erroFunil } = await admin
+    const { data: pipeline, error: errorPipeline } = await admin
       .from("crm_pipelines")
       .insert({
         organization_id: creds.org_id,
-        name: NOME_DO_FUNIL,
-        slug: `lote-e2e-${SUFIXO}`,
+        name: NAME_OF_PIPELINE,
+        slug: `lote-e2e-${SUFFIX}`,
       })
       .select("id")
       .single();
-    if (erroFunil) throw new Error(`funil: ${erroFunil.message}`);
-    pipelineId = (funil as { id: string }).id;
+    if (errorPipeline) throw new Error(`funil: ${errorPipeline.message}`);
+    pipelineId = (pipeline as { id: string }).id;
 
-    for (const [nome, posicao] of [
+    for (const [name, position] of [
       ["Source", 1000],
       ["Destino", 2000],
     ] as [string, number][]) {
-      const { data, error } = await admin
+      const { data: date, error } = await admin
         .from("crm_stages")
         .insert({
           organization_id: creds.org_id,
           pipeline_id: pipelineId,
-          name: nome,
-          slug: `${nome.toLowerCase()}-${SUFIXO}`,
-          position: posicao,
+          name: name,
+          slug: `${name.toLowerCase()}-${SUFFIX}`,
+          position: position,
         })
         .select("id")
         .single();
-      if (error) throw new Error(`etapa ${nome}: ${error.message}`);
-      if (nome === "Source") etapaOrigemId = (data as { id: string }).id;
-      else etapaDestinoId = (data as { id: string }).id;
+      if (error) throw new Error(`etapa ${name}: ${error.message}`);
+      if (name === "Source") stageOrigemId = (date as { id: string }).id;
+      else stageDestinationId = (date as { id: string }).id;
     }
 
-    const linhas = Array.from({ length: QUANTOS }, (_, i) => ({
+    const rows = Array.from({ length: HOWMANY }, (_, i) => ({
       organization_id: creds.org_id,
       pipeline_id: pipelineId,
-      stage_id: etapaOrigemId,
+      stage_id: stageOrigemId,
       title: TITULO(i + 1),
       position_in_stage: (i + 1) * 1000,
       source: "manual",
     }));
-    linhas.push({
+    rows.push({
       organization_id: creds.org_id,
       pipeline_id: pipelineId,
-      stage_id: etapaDestinoId,
+      stage_id: stageDestinationId,
       title: TITULO_ANCORADO,
       position_in_stage: 5000,
       source: "manual",
     });
-    const { error: erroLeads } = await admin.from("crm_leads").insert(linhas);
-    if (erroLeads) throw new Error(`leads: ${erroLeads.message}`);
+    const { error: errorLeads } = await admin.from("crm_leads").insert(rows);
+    if (errorLeads) throw new Error(`leads: ${errorLeads.message}`);
   });
 
   test.afterAll(async () => {
-    await limparFixtures();
+    await cleanFixtures();
   });
 
-  test("cada card tem caixa, e ela é achável — não é folclore de modificador", async ({
+  test("each card has a box, and it is findable — it's not modifier folklore", async ({
     page,
   }) => {
-    const errosDeConsole: string[] = [];
+    const errorsOfConsole: string[] = [];
     page.on("console", (m) => {
-      if (m.type() === "error") errosDeConsole.push(m.text());
+      if (m.type() === "error") errorsOfConsole.push(m.text());
     });
 
     await login(page, creds.users.manager!.email, creds.password);
     await page.goto(`/app/pipelines/${pipelineId}`);
     await expect(page.getByText(TITULO(1), { exact: true })).toBeVisible({ timeout: 30_000 });
 
-    // Uma caixa por card do nosso funil — contagem, não impressão.
-    for (let i = 1; i <= QUANTOS; i++) {
-      await expect(caixaDoCard(page, TITULO(i))).toHaveCount(1);
+    for (let i = 1; i <= HOWMANY; i++) {
+      await expect(boxOfCard(page, TITULO(i))).toHaveCount(1);
     }
 
-    const primeira = caixaDoCard(page, TITULO(1));
-    const opacidadeEmRepouso = await primeira.evaluate((el) =>
+    const first = boxOfCard(page, TITULO(1));
+    const opacityInRepouso = await first.evaluate((el) =>
       Number(getComputedStyle(el).opacity),
     );
     await page.getByText(TITULO(1), { exact: true }).hover();
     await page.waitForTimeout(300);
-    const opacidadeNoHover = await primeira.evaluate((el) => Number(getComputedStyle(el).opacity));
+    const opacityInHover = await first.evaluate((el) => Number(getComputedStyle(el).opacity));
     expect(
-      opacidadeNoHover,
-      `caixa invisível mesmo com o mouse em cima (repouso ${opacidadeEmRepouso}, hover ${opacidadeNoHover})`,
+      opacityInHover,
+      `caixa invisível mesmo com o mouse em cima (repouso ${opacityInRepouso}, hover ${opacityInHover})`,
     ).toBeGreaterThan(0.9);
 
-    await captura(page, "01-quadro-com-caixas");
+    await capture(page, "01-quadro-com-caixas");
 
-    const inesperados = errosDeConsole.filter(
+    const inesperados = errorsOfConsole.filter(
       (e) => !/favicon|ResizeObserver|Download the React DevTools/i.test(e),
     );
     expect(inesperados, `erros de console: ${inesperados.join(" | ")}`).toEqual([]);
   });
 
-  test("a caixa da etapa tem o terceiro estado: indeterminado quando é parcial", async ({
+  test("the step box has the third state: indeterminate when it is partial", async ({
     page,
   }) => {
     await login(page, creds.users.manager!.email, creds.password);
     await page.goto(`/app/pipelines/${pipelineId}`);
     await expect(page.getByText(TITULO(1), { exact: true })).toBeVisible({ timeout: 30_000 });
 
-    const caixaDaEtapa = page.getByRole("checkbox", { name: /(Selecionar|Desmarcar) todos em Origem/ });
-    await expect(caixaDaEtapa).toHaveCount(1);
+    const boxOfStage = page.getByRole("checkbox", { name: /(Selecionar|Desmarcar) todos em Origem/ });
+    await expect(boxOfStage).toHaveCount(1);
 
-    // NADA marcado: nem `checked`, nem `indeterminate`.
-    expect(await caixaDaEtapa.evaluate((el) => (el as HTMLInputElement).indeterminate)).toBe(false);
-    expect(await caixaDaEtapa.isChecked()).toBe(false);
+    expect(await boxOfStage.evaluate((el) => (el as HTMLInputElement).indeterminate)).toBe(false);
+    expect(await boxOfStage.isChecked()).toBe(false);
 
-    // UM marcado → PARCIAL. `indeterminate` é propriedade do elemento, não
-    // atributo: só o DOM vivo responde.
-    await caixaDoCard(page, TITULO(1)).click();
-    await expect(caixaDoCard(page, TITULO(1))).toBeChecked();
+    await boxOfCard(page, TITULO(1)).click();
+    await expect(boxOfCard(page, TITULO(1))).toBeChecked();
     expect(
-      await caixaDaEtapa.evaluate((el) => (el as HTMLInputElement).indeterminate),
+      await boxOfStage.evaluate((el) => (el as HTMLInputElement).indeterminate),
       "seleção parcial precisa ser visualmente diferente de nenhuma e de todas",
     ).toBe(true);
-    expect(await caixaDaEtapa.isChecked()).toBe(false);
-    await captura(page, "02-etapa-indeterminada");
+    expect(await boxOfStage.isChecked()).toBe(false);
+    await capture(page, "02-etapa-indeterminada");
 
-    // TODOS pela caixa da etapa → `checked`, e o indeterminado sai.
-    await caixaDaEtapa.click();
-    await expect(caixaDaEtapa).toBeChecked();
-    expect(await caixaDaEtapa.evaluate((el) => (el as HTMLInputElement).indeterminate)).toBe(false);
-    expect((await marcados(page)).length, "a etapa inteira, de uma vez").toBe(QUANTOS);
-    await captura(page, "03-etapa-inteira");
+    await boxOfStage.click();
+    await expect(boxOfStage).toBeChecked();
+    expect(await boxOfStage.evaluate((el) => (el as HTMLInputElement).indeterminate)).toBe(false);
+    expect((await tagged(page)).length, "a etapa inteira, de uma vez").toBe(HOWMANY);
+    await capture(page, "03-etapa-inteira");
 
-    // E desmarca tudo pelo mesmo controle — não é de mão única.
-    await caixaDaEtapa.click();
-    expect((await marcados(page)).length).toBe(0);
-    expect(await caixaDaEtapa.evaluate((el) => (el as HTMLInputElement).indeterminate)).toBe(false);
+    await boxOfStage.click();
+    expect((await tagged(page)).length).toBe(0);
+    expect(await boxOfStage.evaluate((el) => (el as HTMLInputElement).indeterminate)).toBe(false);
   });
 
-  test("shift+clique seleciona a FAIXA visível; ctrl+clique marca um a um sem abrir o dossiê", async ({
+  test("shift+click selects the visible TRACK; ctrl+click marks one by one without opening the dossier", async ({
     page,
   }) => {
     await login(page, creds.users.manager!.email, creds.password);
     await page.goto(`/app/pipelines/${pipelineId}`);
     await expect(page.getByText(TITULO(1), { exact: true })).toBeVisible({ timeout: 30_000 });
 
-    // Âncora no 2º card, shift+clique no 5º → a faixa 2..5, e SÓ ela.
-    await caixaDoCard(page, TITULO(2)).click();
+    await boxOfCard(page, TITULO(2)).click();
     await page.getByText(TITULO(5), { exact: true }).click({ modifiers: ["Shift"] });
 
-    const faixa = await marcados(page);
-    expect(faixa, "a faixa é o que está ENTRE os dois na tela, inclusive").toEqual([
+    const range = await tagged(page);
+    expect(range, "a faixa é o que está ENTRE os dois na tela, inclusive").toEqual([
       TITULO(2),
       TITULO(3),
       TITULO(4),
       TITULO(5),
     ]);
-    await captura(page, "04-faixa-do-shift");
+    await capture(page, "04-faixa-do-shift");
 
-    // Shift+clique NÃO abre o dossiê — o gesto de selecionar não é o de abrir.
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    // ctrl+clique acrescenta UM, sem tocar na faixa e sem abrir nada.
     await page.getByText(TITULO(8), { exact: true }).click({ modifiers: ["ControlOrMeta"] });
-    expect(await marcados(page)).toEqual([
+    expect(await tagged(page)).toEqual([
       TITULO(2),
       TITULO(3),
       TITULO(4),
@@ -282,93 +265,84 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
     ]);
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    // ctrl+clique de novo no mesmo card TIRA — alternar, não empilhar.
     await page.getByText(TITULO(8), { exact: true }).click({ modifiers: ["ControlOrMeta"] });
-    expect(await marcados(page)).toEqual([TITULO(2), TITULO(3), TITULO(4), TITULO(5)]);
+    expect(await tagged(page)).toEqual([TITULO(2), TITULO(3), TITULO(4), TITULO(5)]);
   });
 
-  test('a contagem "n/total" da etapa e a da barra batem com o que está marcado', async ({
+  test("the \"n/total\" count of the step and the bar match what is marked", async ({
     page,
   }) => {
     await login(page, creds.users.manager!.email, creds.password);
     await page.goto(`/app/pipelines/${pipelineId}`);
     await expect(page.getByText(TITULO(1), { exact: true })).toBeVisible({ timeout: 30_000 });
 
-    const colunaOrigem = coluna(page, etapaOrigemId);
-    // Sem seleção: o crachá mostra só o total.
-    await expect(colunaOrigem.getByText(String(QUANTOS), { exact: true }).first()).toBeVisible();
+    const columnOrigem = column(page, stageOrigemId);
+    await expect(columnOrigem.getByText(String(HOWMANY), { exact: true }).first()).toBeVisible();
 
-    await caixaDoCard(page, TITULO(1)).click();
+    await boxOfCard(page, TITULO(1)).click();
     await page.getByText(TITULO(4), { exact: true }).click({ modifiers: ["Shift"] });
 
-    const quantosMarcados = (await marcados(page)).length;
-    expect(quantosMarcados).toBe(4);
+    const howManyTagged = (await tagged(page)).length;
+    expect(howManyTagged).toBe(4);
 
-    // O crachá da etapa: "4/9", e não um número que ninguém conferiu.
     await expect(
-      colunaOrigem.getByText(`${quantosMarcados}/${QUANTOS}`, { exact: true }),
+      columnOrigem.getByText(`${howManyTagged}/${HOWMANY}`, { exact: true }),
       "a contagem da etapa precisa bater com as caixas realmente marcadas",
     ).toBeVisible();
 
-    // A barra de ações traz a MESMA conta, e é ela que o usuário lê antes de agir.
-    const barra = page.locator("[data-lote-selecionados]");
-    await expect(barra).toBeVisible();
-    expect(await barra.getAttribute("data-lote-selecionados")).toBe(String(quantosMarcados));
-    await expect(barra.getByText(new RegExp(`${quantosMarcados} selecionados`))).toBeVisible();
-    await captura(page, "05-contagem-e-barra");
+    const bar = page.locator("[data-lote-selecionados]");
+    await expect(bar).toBeVisible();
+    expect(await bar.getAttribute("data-lote-selecionados")).toBe(String(howManyTagged));
+    await expect(bar.getByText(new RegExp(`${howManyTagged} selecionados`))).toBeVisible();
+    await capture(page, "05-contagem-e-barra");
 
-    // A barra não pode transbordar a página — ela é `sticky` e centralizada, e
-    // um excesso ficaria invisível dos DOIS lados em vez de cortado.
     const transbordo = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(transbordo, "a página não rola na horizontal com a barra aberta").toBeLessThanOrEqual(0);
   });
 
-  test("mover vários de uma vez: os cards vão para a etapa nova, no topo e na mesma ordem", async ({
+  test("move several at once: the cards go to the new step, at the top and in the same order", async ({
     page,
   }) => {
     await login(page, creds.users.manager!.email, creds.password);
     await page.goto(`/app/pipelines/${pipelineId}`);
     await expect(page.getByText(TITULO(1), { exact: true })).toBeVisible({ timeout: 30_000 });
 
-    expect(await ordemNoBanco(etapaDestinoId), "fixture: o destino começa com um card").toEqual([
+    expect(await orderInDatabase(stageDestinationId), "fixture: o destino começa com um card").toEqual([
       TITULO_ANCORADO,
     ]);
 
-    // Três cards, escolhidos pela faixa — 3, 4 e 5.
-    await caixaDoCard(page, TITULO(3)).click();
+    await boxOfCard(page, TITULO(3)).click();
     await page.getByText(TITULO(5), { exact: true }).click({ modifiers: ["Shift"] });
-    expect(await marcados(page)).toEqual([TITULO(3), TITULO(4), TITULO(5)]);
+    expect(await tagged(page)).toEqual([TITULO(3), TITULO(4), TITULO(5)]);
 
-    const resposta = page.waitForResponse(
+    const response = page.waitForResponse(
       (r) => r.url().includes("/api/v1/leads/bulk") && r.request().method() === "POST",
     );
     await page.getByRole("button", { name: /mover para/i }).click();
     await page.getByRole("menuitem", { name: "Destino", exact: true }).click();
-    const r = await resposta;
+    const r = await response;
     expect(r.status(), "manager pode mover em lote").toBe(200);
 
-    // ── A PROVA É DEPOIS DO RELOAD. Toast não é persistência. ──────────────
     await page.reload();
     await expect(page.getByText(TITULO(1), { exact: true })).toBeVisible({ timeout: 30_000 });
 
-    const noBanco = await ordemNoBanco(etapaDestinoId);
-    expect(noBanco, "os três entraram no TOPO do destino, na ordem em que estavam").toEqual([
+    const inDatabase = await orderInDatabase(stageDestinationId);
+    expect(inDatabase, "os três entraram no TOPO do destino, na ordem em que estavam").toEqual([
       TITULO(3),
       TITULO(4),
       TITULO(5),
       TITULO_ANCORADO,
     ]);
 
-    // E o quadro DESENHA a mesma ordem — banco e tela não podem divergir.
-    expect(await ordemNaEtapa(page, etapaDestinoId)).toEqual([
+    expect(await orderInStage(page, stageDestinationId)).toEqual([
       TITULO(3),
       TITULO(4),
       TITULO(5),
       TITULO_ANCORADO,
     ]);
-    expect(await ordemNaEtapa(page, etapaOrigemId)).toEqual([
+    expect(await orderInStage(page, stageOrigemId)).toEqual([
       TITULO(1),
       TITULO(2),
       TITULO(6),
@@ -377,121 +351,115 @@ test.describe("Quadro do funil — agir em vários cards de uma vez", () => {
       TITULO(9),
     ]);
 
-    // Posições DISTINTAS: é o que impede o `midpoint()` do arrasto seguinte de
-    // virar NaN — o defeito que a migration 0209 existe para consertar.
-    const { data } = await admin
+    const { data: date } = await admin
       .from("crm_leads")
       .select("position_in_stage")
-      .eq("stage_id", etapaDestinoId);
-    const posicoes = ((data ?? []) as { position_in_stage: number }[]).map(
+      .eq("stage_id", stageDestinationId);
+    const positions = ((date ?? []) as { position_in_stage: number }[]).map(
       (l) => l.position_in_stage,
     );
-    expect(new Set(posicoes).size, "nenhum card empatou de posição no destino").toBe(
-      posicoes.length,
+    expect(new Set(positions).size, "nenhum card empatou de posição no destino").toBe(
+      positions.length,
     );
 
-    // A seleção some depois de agir: barra pendurada sobre um lote que já foi é
-    // convite a repetir a ação.
     await expect(page.locator("[data-lote-selecionados]")).toHaveCount(0);
-    await captura(page, "06-depois-de-mover");
+    await capture(page, "06-depois-de-mover");
   });
 
-  test("quem não pode reatribuir não vê o controle: agent não recebe 'Responsável…'", async ({
+  test("whoever cannot reassign does not see the control: agent does not receive 'Responsible…'", async ({
     page,
   }) => {
     await login(page, creds.users.agent!.email, creds.password);
     await page.goto(`/app/pipelines/${pipelineId}`);
     await expect(page.getByText(TITULO(1), { exact: true })).toBeVisible({ timeout: 30_000 });
 
-    await caixaDoCard(page, TITULO(1)).click();
-    const barra = page.locator("[data-lote-selecionados]");
-    await expect(barra).toBeVisible();
+    await boxOfCard(page, TITULO(1)).click();
+    const bar = page.locator("[data-lote-selecionados]");
+    await expect(bar).toBeVisible();
 
     await expect(
-      barra.getByRole("button", { name: /respons[áa]vel/i }),
+      bar.getByRole("button", { name: /respons[áa]vel/i }),
       "atribuir em lote é ≥manager, e o botão não pode aparecer para agent",
     ).toHaveCount(0);
-    await expect(barra.getByRole("button", { name: /mover para/i })).toBeVisible();
-    await captura(page, "07-agent-sem-responsavel");
+    await expect(bar.getByRole("button", { name: /mover para/i })).toBeVisible();
+    await capture(page, "07-agent-sem-responsavel");
 
-    // E o mesmo controle EXISTE para quem pode — senão o zero acima seria
-    // verde por o seletor estar errado, não por a permissão funcionar.
     await login(page, creds.users.manager!.email, creds.password);
     await page.goto(`/app/pipelines/${pipelineId}`);
     await expect(page.getByText(TITULO(1), { exact: true })).toBeVisible({ timeout: 30_000 });
-    await caixaDoCard(page, TITULO(1)).click();
+    await boxOfCard(page, TITULO(1)).click();
     await expect(
       page.locator("[data-lote-selecionados]").getByRole("button", { name: /respons[áa]vel/i }),
       "controle positivo: para manager o botão existe",
     ).toBeVisible();
   });
 
-  test.describe("o quadro cabe na tela", () => {
+  test.describe("the frame fits the screen", () => {
     test.use({ viewport: { width: 820, height: 600 } });
 
-    test("a barra lateral fica no pé da tela e o nome da etapa não some ao rolar", async ({ page }) => {
+    test("the sidebar is at the bottom of the screen and the stage name does not disappear when scrolling", async ({ page }) => {
       await login(page, creds.users.manager!.email, creds.password);
       await page.goto(`/app/pipelines/${pipelineId}`);
       await expect(page.getByText(TITULO(1), { exact: true })).toBeVisible({ timeout: 30_000 });
 
-      const quadro = page.locator("[data-quadro-do-funil]");
-      const medida = await quadro.evaluate((el) => ({
+      const board = page.locator("[data-quadro-do-funil]");
+      const measurement = await board.evaluate((el) => ({
         pe: el.getBoundingClientRect().bottom,
         janela: window.innerHeight,
         rolaDeLado: el.scrollWidth > el.clientWidth,
         rolaParaBaixo: el.scrollHeight > el.clientHeight,
         paginaRola: document.documentElement.scrollHeight - document.documentElement.clientHeight,
       }));
-      expect(medida.rolaDeLado, "fixture: em 820px as duas etapas não cabem lado a lado").toBe(true);
-      expect(medida.rolaParaBaixo, "fixture: a etapa de origem passa da altura do quadro").toBe(true);
-      expect(medida.pe, "o pé do quadro — onde mora a barra lateral — está dentro da tela").toBeLessThanOrEqual(
-        medida.janela,
+      expect(measurement.rolaDeLado, "fixture: em 820px as duas etapas não cabem lado a lado").toBe(true);
+      expect(measurement.rolaParaBaixo, "fixture: a etapa de origem passa da altura do quadro").toBe(true);
+      expect(measurement.pe, "o pé do quadro — onde mora a barra lateral — está dentro da tela").toBeLessThanOrEqual(
+        measurement.janela,
       );
-      expect(medida.paginaRola, "quem rola é o quadro, não a página").toBeLessThanOrEqual(2);
+      expect(measurement.paginaRola, "quem rola é o quadro, não a página").toBeLessThanOrEqual(2);
 
-      await quadro.evaluate((el) => {
+      await board.evaluate((el) => {
         el.scrollTop = el.scrollHeight;
       });
-      const cabecalho = coluna(page, etapaOrigemId).locator("[data-cabecalho-da-etapa]");
-      const nomeDaEtapa = cabecalho.getByTestId("nome-etapa-quadro");
-      await expect(nomeDaEtapa).toHaveValue("Source");
-      await expect(nomeDaEtapa).toBeInViewport();
-      const topoDoCabecalho = (await cabecalho.boundingBox())!.y;
-      const topoDoQuadro = (await quadro.boundingBox())!.y;
+      const header = column(page, stageOrigemId).locator("[data-cabecalho-da-etapa]");
+      const nameOfStage = header.getByTestId("nome-etapa-quadro");
+      await expect(nameOfStage).toHaveValue("Source");
+      await expect(nameOfStage).toBeInViewport();
+      const topOfHeader = (await header.boundingBox())!.y;
+      const topOfBoard = (await board.boundingBox())!.y;
       expect(
-        Math.abs(topoDoCabecalho - topoDoQuadro),
+        Math.abs(topOfHeader - topOfBoard),
         "rolado até o fim, o cabeçalho continua preso no alto do quadro",
       ).toBeLessThanOrEqual(2);
-      await captura(page, "08-quadro-cabe-na-tela");
+      await capture(page, "08-quadro-cabe-na-tela");
     });
   });
 
-  test.describe("no toque, o menu do card é alcançável — e traz Excluir", () => {
+  test.describe("on touch, the card menu is reachable — and brings up Delete", () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-    test("o botão de ações é visível sem hover e o menu oferece Excluir", async ({ page }) => {
+    test("the actions button is visible without hover and the menu offers Delete", async ({ page }) => {
       await login(page, creds.users.manager!.email, creds.password);
       await page.goto(`/app/pipelines/${pipelineId}`);
       await expect(page.getByText(TITULO(1), { exact: true })).toBeVisible({ timeout: 30_000 });
 
-      const botao = page.getByRole("button", { name: "Deal actions" }).first();
-      await expect(botao).toHaveCount(1);
-      const opacidade = await botao.evaluate((el) => Number(getComputedStyle(el).opacity));
+      const button = page.getByRole("button", { name: "Deal actions" }).first();
+      await expect(button).toHaveCount(1);
+      const opacity = await button.evaluate((el) => Number(getComputedStyle(el).opacity));
       expect(
-        opacidade,
-        `o menu do card precisa ser visível sem hover no toque (opacidade computada ${opacidade})`,
+        opacity,
+        `o menu do card precisa ser visível sem hover no toque (opacidade computada ${opacity})`,
       ).toBe(1);
 
-      fs.mkdirSync(EVIDENCIA_TOQUE, { recursive: true });
+      fs.mkdirSync(EVIDENCE_TAP, { recursive: true });
       await page.screenshot({
-        path: path.join(EVIDENCIA_TOQUE, "01-botao-visivel-sem-hover.png"),
+        path: path.join(EVIDENCE_TAP, "01-botao-visivel-sem-hover.png"),
         fullPage: false,
       });
 
-      await botao.click();
+      await button.click();
       await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
       await page.screenshot({
-        path: path.join(EVIDENCIA_TOQUE, "02-menu-com-excluir.png"),
+        path: path.join(EVIDENCE_TAP, "02-menu-com-excluir.png"),
         fullPage: false,
       });
     });

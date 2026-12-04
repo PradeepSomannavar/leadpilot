@@ -20,13 +20,13 @@ export type RoleCheck =
   | { ok: true; user: AuthUser; org: ActiveOrg }
   | { ok: false; response: NextResponse<ApiError> };
 
-const MENSAGEM_DE_MFA =
+const MFA_MESSAGE =
   "Confirm the code from your authenticator app to continue.";
 
 interface RequireRoleOpts {
-  /** Correlaciona a resposta e o audit com o X-Request-Id da rota. */
+
   requestId?: string;
-  /** resource_type gravado no audit `authz.denied` (ex.: "api_tokens"). */
+
   resource?: string;
   /**
    * Platform admin (role transversal) bypassa o rank do tenant.
@@ -38,19 +38,19 @@ interface RequireRoleOpts {
    * Use quando a autorização é sobre a org do RECURSO (ex.:
    */
   organizationId?: string;
-  /** Deixa passar org NÃO operante. Só rotas de LGPD e de cobrança. */
+
   permiteOrgSuspensa?: boolean;
 }
 
-/** O 403 da org não operante — o MESMO em `requireRole` e em `orgAtivaDaApi`. */
-function orgSuspensa(user: AuthUser, requestId?: string): NextResponse<ApiError> {
+
+function suspendedOrg(user: AuthUser, requestId?: string): NextResponse<ApiError> {
   return fail("org_suspended", traduzir("This company's account is suspended.", user.idioma), 403, {
     requestId,
   });
 }
 
-/** O 403 da senha provisória — o MESMO em `requireRole` e em `orgAtivaDaApi`. */
-function senhaAindaProvisoria(user: AuthUser, orgId: string, requestId?: string): NextResponse<ApiError> {
+
+function stillTemporaryPassword(user: AuthUser, orgId: string, requestId?: string): NextResponse<ApiError> {
   return fail(CODIGO_SENHA_PROVISORIA, traduzir(MENSAGEM_SENHA_PROVISORIA, user.idioma), 403, {
     requestId,
     details: { organization_id: orgId },
@@ -61,28 +61,25 @@ export type OrgDaApi =
   | { ok: true; org: ActiveOrg | null }
   | { ok: false; response: NextResponse<ApiError> };
 
-/**
- * A org ativa para Route Handler que não passa por `requireRole` (rotas que
- * escolhem o próprio 401/403 de "sem org").
- */
+
 export async function orgAtivaDaApi(user: AuthUser | null, requestId?: string): Promise<OrgDaApi> {
   const org = user ? await orgAtivaSemPortao(user) : null;
   // A rota fora do `requireRole` também não serve a quem ainda deve a troca de
   // senha (#3876) — a mesma recusa, o mesmo código.
   if (user && org && senhaProvisoriaPendente(user)) {
-    return { ok: false, response: senhaAindaProvisoria(user, org.orgId, requestId) };
+    return { ok: false, response: stillTemporaryPassword(user, org.orgId, requestId) };
   }
   if (user && org && !ehOperante(org.org_status)) {
-    return { ok: false, response: orgSuspensa(user, requestId) };
+    return { ok: false, response: suspendedOrg(user, requestId) };
   }
   return { ok: true, org };
 }
 
-/** A organização que a ABA declara no header `X-Org-Da-Aba`, ou `null`. */
-async function orgDaAbaNoHeader(): Promise<string | null> {
+
+async function headerTabOrg(): Promise<string | null> {
   try {
-    const valor = (await headers()).get(HEADER_ORG_DA_ABA);
-    return valor && valor.trim() ? valor.trim() : null;
+    const value = (await headers()).get(HEADER_ORG_DA_ABA);
+    return value && value.trim() ? value.trim() : null;
   } catch {
     return null;
   }
@@ -98,14 +95,14 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
     resource,
     allowPlatformAdmin = false,
     organizationId,
-    permiteOrgSuspensa = false,
+    permiteOrgSuspensa: allowsSuspendedOrg = false,
   } = opts;
 
   const user = await loadAuthUser();
   if (!user) {
     return { ok: false, response: fail("unauthenticated", "Auth required.", 401, { requestId }) };
   }
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (text: string) => traduzir(text, user.idioma);
 
   if (user.support && user.support.status !== "active") {
     return { ok: false, response: fail("forbidden", "The support session ended. Leave to continue.", 403, { requestId }) };
@@ -118,8 +115,8 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
           orgId: organizationId,
           name: user.support.name,
           role: user.support.access_mode === "full" ? "admin" : "viewer",
-          // `fn_support_context` só dá 'active' com a org em 'active' (e o
-          // acompanhamento encerrado já saiu acima).
+
+
           org_status: STATUS_OPERANTE,
         }
       : membership
@@ -131,8 +128,8 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
           suspended_kind: membership.suspended_kind ?? null,
         }
       : allowPlatformAdmin !== false && user.is_platform_admin
-        // Sem membership o status é desconhecido: `null` falha fechado. Hoje o
-        // único chamador (LGPD anonymize) passa `permiteOrgSuspensa`.
+
+
         ? { orgId: organizationId, name: "—", role: "viewer", org_status: null }
         : null;
   } else {
@@ -145,18 +142,18 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
     };
   }
 
-  /** O GATE DO PRIMEIRO ACESSO (#3876) — AQUI, e não só no layout. */
+
   if (senhaProvisoriaPendente(user)) {
-    return { ok: false, response: senhaAindaProvisoria(user, org.orgId, requestId) };
+    return { ok: false, response: stillTemporaryPassword(user, org.orgId, requestId) };
   }
 
-  // #2335, metade 2 — A ESCRITA NÃO PODE IR PARA UMA ORGANIZAÇÃO DIFERENTE DA
-  // QUE A ABA MOSTRA. O cookie `active_org` é um por sessão do NAVEGADOR:
-  const aba = await orgDaAbaNoHeader();
-  if (aba) {
-    // Com `organizationId` (override para a org do RECURSO — ex.:
-    const orgDoCookie = organizationId ? await orgAtivaSemPortao(user) : org;
-    if (orgDoCookie && orgDoCookie.orgId !== aba) {
+
+
+  const tab = await headerTabOrg();
+  if (tab) {
+
+    const cookieOrg = organizationId ? await orgAtivaSemPortao(user) : org;
+    if (cookieOrg && cookieOrg.orgId !== tab) {
       return {
         ok: false,
         response: fail(
@@ -166,8 +163,8 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
           {
             requestId,
             details: {
-              organization_id: orgDoCookie.orgId,
-              organization_name: orgDoCookie.name,
+              organization_id: cookieOrg.orgId,
+              organization_name: cookieOrg.name,
             },
           },
         ),
@@ -175,18 +172,18 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
     }
   }
 
-  // ANTES do atalho de platform admin: nada que custe ou saia roda em org
-  // parada, nem pelas mãos do dono da instalação.
-  if (!permiteOrgSuspensa && !ehOperante(org.org_status)) {
-    return { ok: false, response: orgSuspensa(user, requestId) };
+
+
+  if (!allowsSuspendedOrg && !ehOperante(org.org_status)) {
+    return { ok: false, response: suspendedOrg(user, requestId) };
   }
 
   if (user.is_platform_admin && !user.support && allowPlatformAdmin !== false) {
     if (allowPlatformAdmin === "leitura") return { ok: true, user, org };
     if (user.platform_admin_scope === "full") {
       // O alvo pode vir do path (`organizationId`), não do cookie:
-      const peloPoderDePlataforma = ROLE_RANK[org.role] < ROLE_RANK.admin;
-      if (peloPoderDePlataforma ? await mfaEmDividaEstrita() : await mfaEmDivida()) {
+      const byPlatformAuthority = ROLE_RANK[org.role] < ROLE_RANK.admin;
+      if (byPlatformAuthority ? await mfaEmDividaEstrita() : await mfaEmDivida()) {
         void audit({
           action: "authz.denied",
           actorUserId: user.id,
@@ -195,7 +192,7 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
           requestId,
           metadata: { reason: "mfa_required", via: "platform_admin" },
         });
-        return { ok: false, response: fail("mfa_required", t(MENSAGEM_DE_MFA), 403, { requestId }) };
+        return { ok: false, response: fail("mfa_required", t(MFA_MESSAGE), 403, { requestId }) };
       }
       return { ok: true, user, org };
     }
@@ -204,9 +201,9 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
 
   // Role efetivo do banco (não do snapshot do cookie/membership em memória).
   const supabase = await createClient();
-  // Duas leituras independentes da mesma requisição: não somar a espera de
-  // permissões com a de MFA em cada botão/consulta.
-  const mfaPendente = mfaEmDivida().then(
+
+
+  const mfaPending = mfaEmDivida().then(
     (required) => ({ required }),
     (error: unknown) => ({ error }),
   );
@@ -222,7 +219,7 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
   // MFA como política de SESSÃO, não só de cadastro.
   let mfaRequired = false;
   if (rank >= ROLE_RANK[min]) {
-    const mfa = await mfaPendente;
+    const mfa = await mfaPending;
     if ("error" in mfa) throw mfa.error;
     mfaRequired = mfa.required;
   }
@@ -235,11 +232,11 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
       requestId,
       metadata: { reason: "mfa_required", effective_role: effectiveRole ?? null },
     });
-    return { ok: false, response: fail("mfa_required", t(MENSAGEM_DE_MFA), 403, { requestId }) };
+    return { ok: false, response: fail("mfa_required", t(MFA_MESSAGE), 403, { requestId }) };
   }
 
   if (rank < ROLE_RANK[min]) {
-    // Fire-and-forget: falha de audit alerta, não bloqueia o 403.
+
     void audit({
       action: "authz.denied",
       actorUserId: user.id,

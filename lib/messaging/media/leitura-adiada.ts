@@ -24,9 +24,9 @@ export const CHAVES_DA_DERIVACAO = [CHAVE_ADIADA, CHAVE_PEDIDA_EM, "media_derive
 
 /** Cópia do `metadata` do cliente sem as chaves que o servidor decide. */
 export function semChavesDaDerivacao(metadata: Record<string, unknown> | undefined): Record<string, unknown> {
-  const limpo = { ...(metadata ?? {}) };
-  for (const chave of CHAVES_DA_DERIVACAO) delete limpo[chave];
-  return limpo;
+  const clean = { ...(metadata ?? {}) };
+  for (const key of CHAVES_DA_DERIVACAO) delete clean[key];
+  return clean;
 }
 
 /**
@@ -52,8 +52,8 @@ export const JANELA_DO_CRON_DIAS = 7;
  * `MEDIA_VISION_WITHOUT_READER`: o padrão é `defer` (a trava ligada). Só
  * `always`, a válvula do operador, a desliga e descreve toda foto.
  */
-export function adiarSemLeitorLigado(valor: string): boolean {
-  return valor.trim().toLowerCase() !== "always";
+export function adiarSemLeitorLigado(value: string): boolean {
+  return value.trim().toLowerCase() !== "always";
 }
 
 /**
@@ -121,13 +121,13 @@ export async function haLeitorDaDescricao(
      from organizations o where o.id = $1`,
     [organizationId],
   );
-  const linha = rows[0];
-  if (linha === undefined) return true;
-  const settings = (linha.settings ?? {}) as { ai_dispatch_mode?: unknown };
+  const row = rows[0];
+  if (row === undefined) return true;
+  const settings = (row.settings ?? {}) as { ai_dispatch_mode?: unknown };
   return (
-    linha.tem_leitor ||
+    row.tem_leitor ||
     aiDispatchModeSchema.parse(settings.ai_dispatch_mode) === "external" ||
-    vendaPeloCanalLigada(linha.settings)
+    vendaPeloCanalLigada(row.settings)
   );
 }
 
@@ -138,7 +138,7 @@ export async function haLeitorDaDescricao(
 export async function reabrirLeituraAdiada(
   db: Pick<pg.Pool, "query">,
   organizationId: string,
-  alvo: { conversationId?: string; limite: number; maxIdadeDias?: number },
+  target: { conversationId?: string; limite: number; maxIdadeDias?: number },
 ): Promise<number> {
   const { rows } = await db.query(
     `with alvo as (
@@ -161,7 +161,7 @@ export async function reabrirLeituraAdiada(
                               jsonb_build_object('message_id', r.id),
                               jsonb_build_object('source', 'leitura_adiada'), $1)
        from reabertas r`,
-    [organizationId, alvo.conversationId ?? null, alvo.limite, alvo.maxIdadeDias ?? null],
+    [organizationId, target.conversationId ?? null, target.limite, target.maxIdadeDias ?? null],
   );
   return rows.length;
 }

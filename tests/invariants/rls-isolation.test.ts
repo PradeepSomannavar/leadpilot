@@ -9,7 +9,7 @@ if (!container) {
 }
 const containerName: string = container;
 
-/** Runs a SQL script in ONE psql session inside the container; returns stdout (tuples-only). */
+
 function sql(script: string): string {
   return execFileSync(
     "docker",
@@ -32,21 +32,21 @@ function sql(script: string): string {
   ).trim();
 }
 
-// Fixed UUIDs make the seed idempotent (on conflict do nothing).
-const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
+
+const ORG = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "bbbbbbbb-0000-4000-8000-000000000002";
-const USER_A = "aaaaaaaa-1111-4000-8000-000000000001";
+const USER = "aaaaaaaa-1111-4000-8000-000000000001";
 const USER_B = "bbbbbbbb-1111-4000-8000-000000000002";
-const SESS_A = "aaaaaaaa-2222-4000-8000-000000000001";
+const SESS = "aaaaaaaa-2222-4000-8000-000000000001";
 const SESS_B = "bbbbbbbb-2222-4000-8000-000000000002";
 
-function countAs(userId: string, countQuery: string): number {
+function count(userId: string, countQuery: string): number {
   const out = sql(`
     set role authenticated;
     select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);
     ${countQuery}
   `);
-  // Output lines: set_config echo, then the count (last line).
+
   const lines = out.split("\n");
   const last = lines[lines.length - 1];
   if (last === undefined || !/^\d+$/.test(last)) {
@@ -56,7 +56,7 @@ function countAs(userId: string, countQuery: string): number {
 }
 
 function seedOrg(org: string, user: string, sess: string, tag: string): string {
-  // No real PII: synthetic emails/names only (LGPD).
+
   return `
     insert into auth.users (id, email) values ('${user}', 'rls-${tag}@invariant.test')
       on conflict (id) do nothing;
@@ -74,8 +74,8 @@ function seedOrg(org: string, user: string, sess: string, tag: string): string {
 
 beforeAll(() => {
   sql("select public.fn_financeiro_provisionar();");
-  sql(seedOrg(ORG_A, USER_A, SESS_A, "a") + seedOrg(ORG_B, USER_B, SESS_B, "b"));
-  // Contact → conversation → message + pipeline → stage → lead, per org.
+  sql(seedOrg(ORG, USER, SESS, "a") + seedOrg(ORG_B, USER_B, SESS_B, "b"));
+
   sql(`
     do $seed$
     declare
@@ -102,7 +102,7 @@ beforeAll(() => {
       v_lote uuid;
       v_regra uuid;
     begin
-      foreach v_org in array array['${ORG_A}'::uuid, '${ORG_B}'::uuid] loop
+      foreach v_org in array array['${ORG}'::uuid, '${ORG_B}'::uuid] loop
         select id into v_sess from public.channel_sessions where organization_id = v_org limit 1;
 
         select id into v_contact from public.contacts
@@ -393,7 +393,7 @@ beforeAll(() => {
             (organization_id, user_id, endpoint, p256dh, auth)
             values (
               v_org,
-              case when v_org = '${ORG_A}'::uuid then '${USER_A}'::uuid else '${USER_B}'::uuid end,
+              case when v_org = '${ORG}'::uuid then '${USER}'::uuid else '${USER_B}'::uuid end,
               'https://push.example.test/rls-' || v_org::text,
               'p256dh-rls',
               'auth-rls'
@@ -709,7 +709,7 @@ export const TABLES = [
   "ai_routers",
   "ai_router_decisions",
   "knowledge_searches",
-  // migration 0123 (spec 17 §4b) — guarda e-mail/telefone ditos na conversa.
+
   "contact_field_proposals",
   "org_guardrail_layers",
   "push_subscriptions",
@@ -718,7 +718,7 @@ export const TABLES = [
   "crm_tasks",
   "crm_proposals",
   "crm_proposal_items",
-  // 0227 — texto de sugestões: org + visibilidade da conversa por authenticated.
+
   "ai_reply_drafts",
   "voip_trunk_settings",
   "phone_numbers",
@@ -755,100 +755,100 @@ export const TABLES = [
   "automation_rodizio_atribuicoes",
   "agent_turn_traces",
   "crm_metas",
-  // migration 9043 — o segundo telefone da ficha (Spec 31 B1). Leitura por
-  // organização; a escrita exige `agent`, o papel semeado aqui.
+
+
   "contact_phones",
   "pagamento_recebimentos",
   "tabelas_de_valores",
   "tabela_de_valores_itens",
-  // ⚠️ As quatro tabelas das agências (migrations 9373–9379, #4034) NÃO entram
-  // nesta lista, pelo mesmo motivo de `cobranca_assinaturas`: a leitura de
-  // `agencia_configuracoes` e `agencia_clientes` só existe para o `admin` direto
-  // de agência habilitada COM o módulo `agencias` ligado, e `agencia_sessoes` e
-  // `agencia_criacoes` não têm policy nenhuma (só o servidor). O `agent` semeado
-  // aqui leria 0 nas duas direções, e o controle positivo falharia por ACERTO. A
-  // prova, com TRÊS organizações (agência, cliente vinculado e cliente sem
-  // vínculo), vive em `tests/invariants/agencias.test.ts`.
+
+
+
+
+
+
+
+
 ] as const;
 
 describe("RLS tenant isolation (fn_user_org_ids pattern)", () => {
   for (const table of TABLES) {
     it(`user of org A reads 0 rows of org B in ${table}`, () => {
-      const crossTenant = countAs(
-        USER_A,
+      const crossTenant = count(
+        USER,
         `select count(*) from public.${table} where organization_id = '${ORG_B}';`,
       );
       expect(crossTenant).toBe(0);
     });
 
     it(`user of org A still reads their own org rows in ${table} (positive control)`, () => {
-      const ownRows = countAs(
-        USER_A,
-        `select count(*) from public.${table} where organization_id = '${ORG_A}';`,
+      const ownRows = count(
+        USER,
+        `select count(*) from public.${table} where organization_id = '${ORG}';`,
       );
       expect(ownRows).toBeGreaterThanOrEqual(1);
     });
   }
 
-  it("ai_reply_drafts: org B lê sua sugestão e não lê a de A (direção inversa)", () => {
-    expect(countAs(USER_B,
+  it("ai_reply_drafts: org B reads your suggestion and does not read A's (reverse direction)", () => {
+    expect(count(USER_B,
       `select count(*) from public.ai_reply_drafts where organization_id = '${ORG_B}';`,
     )).toBeGreaterThanOrEqual(1);
-    expect(countAs(USER_B,
-      `select count(*) from public.ai_reply_drafts where organization_id = '${ORG_A}';`,
+    expect(count(USER_B,
+      `select count(*) from public.ai_reply_drafts where organization_id = '${ORG}';`,
     )).toBe(0);
   });
 
-  it("external_db_connections: org B lê 0 linhas de org A (cross-tenant, RLS)", () => {
-    const crossTenant = countAs(USER_B,
+  it("external_db_connections: org B reads 0 lines from org A (cross-tenant, RLS)", () => {
+    const crossTenant = count(USER_B,
       `select count(*) from public.external_db_connections
-       where organization_id = '${ORG_A}';`);
+       where organization_id = '${ORG}';`);
     expect(crossTenant).toBe(0);
 
-    // Controle positivo: USER_A lê a própria linha na tabela-base (≥ 1, pois
-    // a semente a gravou com receitas não vazias).
-    const own = countAs(USER_A,
+
+
+    const own = count(USER,
       `select count(*) from public.external_db_connections
-       where organization_id = '${ORG_A}';`);
+       where organization_id = '${ORG}';`);
     expect(own).toBeGreaterThanOrEqual(1);
   });
 
-  it("external_db_connections_safe: receitas não sai pela view, receitas_count sim", () => {
-    // A coluna `receitas` NÃO existe na view _safe (D3 da Spec 23 / D3 da Spec 25).
-    const colunas = sql(`
+  it("external_db_connections_safe: recipes do not appear in the view, recipes_count do", () => {
+
+    const columns = sql(`
       select column_name from information_schema.columns
       where table_schema = 'public' and table_name = 'external_db_connections_safe'
       order by ordinal_position;
     `);
-    const nomes = colunas.split("\n").map((l) => l.trim()).filter(Boolean);
-    expect(nomes).not.toContain("receitas");
-    expect(nomes).toContain("receitas_count");
+    const names = columns.split("\n").map((l) => l.trim()).filter(Boolean);
+    expect(names).not.toContain("receitas");
+    expect(names).toContain("receitas_count");
   });
 
-  it("external_db_connections_safe: org B lê 0 de org A; org A lê receitas_count ≥ 1", () => {
-    // Cross-tenant na view: USER_B não vê a linha de org A.
-    const crossTenant = countAs(USER_B,
+  it("external_db_connections_safe: org B reads 0 from org A; org A reads recipes_count ≥ 1", () => {
+
+    const crossTenant = count(USER_B,
       `select count(*) from public.external_db_connections_safe
-       where organization_id = '${ORG_A}';`);
+       where organization_id = '${ORG}';`);
     expect(crossTenant).toBe(0);
 
-    // Controle positivo: USER_A vê `receitas_count` da própria linha na view.
-    const countA = countAs(USER_A,
+
+    const countLocal = count(USER,
       `select receitas_count from public.external_db_connections_safe
-       where organization_id = '${ORG_A}';`);
-    expect(Number(countA)).toBeGreaterThanOrEqual(1);
+       where organization_id = '${ORG}';`);
+    expect(Number(countLocal)).toBeGreaterThanOrEqual(1);
   });
 
-  it("ai_reply_drafts: os dois tenants têm linhas antes de testar as cercas", () => {
+  it("ai_reply_drafts: both tenants have lines before testing fences", () => {
     expect(Number(sql(
-      `select count(distinct organization_id) from public.ai_reply_drafts where organization_id in ('${ORG_A}','${ORG_B}');`,
+      `select count(distinct organization_id) from public.ai_reply_drafts where organization_id in ('${ORG}','${ORG_B}');`,
     ))).toBe(2);
   });
 
   it("superuser sees both orgs (seed sanity: cross-tenant rows really exist)", () => {
     const total = Number(
       sql(
-        `select count(distinct organization_id) from public.contacts where organization_id in ('${ORG_A}','${ORG_B}');`,
+        `select count(distinct organization_id) from public.contacts where organization_id in ('${ORG}','${ORG_B}');`,
       ),
     );
     expect(total).toBe(2);

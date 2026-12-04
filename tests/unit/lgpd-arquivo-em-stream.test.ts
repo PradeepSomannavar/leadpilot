@@ -12,12 +12,12 @@ import { logger } from "@/lib/logger";
 import { copiaDoTitular, partesDoArquivoDoTitular } from "@/lib/lgpd/copia-do-titular";
 import { collectExportData, type ExportPayload } from "@/lib/lgpd/export-collector";
 
-const RAIZ = join(__dirname, "..", "..");
-const leFonte = (relativo: string) => readFileSync(join(RAIZ, relativo), "utf8");
+const ROOT = join(__dirname, "..", "..");
+const readsSource = (relativo: string) => readFileSync(join(ROOT, relativo), "utf8");
 const mb = (bytes: number) => (bytes / (1024 * 1024)).toFixed(1);
 
-/** GC sem `--expose-gc` na linha de comando: só o binding, se a V8 deixar. */
-function gcObrigatorio(): (() => void) | null {
+
+function gcRequired(): (() => void) | null {
   try {
     setFlagsFromString("--expose_gc");
     const gc = runInNewContext("gc") as unknown;
@@ -27,33 +27,33 @@ function gcObrigatorio(): (() => void) | null {
   }
 }
 
-const emUso = () => {
+const inUse = () => {
   const m = process.memoryUsage();
   return m.heapUsed + m.external;
 };
 
-/** O arquivo inteiro em memória SÓ para comparar bytes (payloads pequenos). */
-function junta(data: ExportPayload, pais: string): string {
-  let texto = "";
-  for (const pedaco of partesDoArquivoDoTitular(data, pais)) texto += pedaco;
-  return texto;
+
+function junta(data: ExportPayload, country: string): string {
+  let text = "";
+  for (const piece of partesDoArquivoDoTitular(data, country)) text += piece;
+  return text;
 }
 
-/** Consumo SEM guardar nada: o que interessa é o maior pedaço e o total. */
-function escreve(data: ExportPayload, pais: string) {
+
+function writes(data: ExportPayload, country: string) {
   let bytes = 0;
   let pico = 0;
-  let pedacos = 0;
-  for (const pedaco of partesDoArquivoDoTitular(data, pais)) {
-    const n = Buffer.byteLength(pedaco, "utf-8");
+  let pieces = 0;
+  for (const piece of partesDoArquivoDoTitular(data, country)) {
+    const n = Buffer.byteLength(piece, "utf-8");
     bytes += n;
     if (n > pico) pico = n;
-    pedacos += 1;
+    pieces += 1;
   }
-  return { bytes, pico, pedacos };
+  return { bytes, pico, pedacos: pieces };
 }
 
-/** Uma folha de payload que atravessa tudo o que a projeção decide. */
+
 function payloadRico(): ExportPayload {
   return {
     request_id: "P-2576",
@@ -176,8 +176,8 @@ function payloadRico(): ExportPayload {
         ],
       },
     ],
-    // Presente na chave, sem valor: o arquivo não pode ganhar uma chave vazia
-    // por causa disto (o JSON de antes descartava `undefined`).
+
+
     lead_state: undefined,
     b2b: {
       pessoa: { id: "pe1", full_name: "FICA-pessoa", notes: "NOTA-b2b" },
@@ -191,9 +191,9 @@ function payloadRico(): ExportPayload {
   } as unknown as ExportPayload;
 }
 
-/** Payload com um bloco esquisito: `undefined`, `NaN`, vazio, data, unicode. */
+
 function payloadEsquisito(): ExportPayload {
-  const comData = {
+  const withData = {
     id: "ag-com-data",
     starts_at: new Date("2026-10-09T12:00:00.000Z"),
     slots: [, 1, undefined] as unknown[],
@@ -220,7 +220,7 @@ function payloadEsquisito(): ExportPayload {
     orders: [],
     activities: [],
     checkpoints: [],
-    appointments: [comData] as never,
+    appointments: [withData] as never,
     sales: [],
     proposals: [],
     tasks: [],
@@ -243,7 +243,7 @@ function payloadEsquisito(): ExportPayload {
     lead_notes: [],
     ai_agent_runs: [{ id: "run-vazio", tool_calls: [{ step: 0, tool_calls: [] }] }] as never,
     lead_state: undefined,
-    // Valor que o JSON não guarda: número fora do alcance.
+
     messages_count_total_floaty: Number.NaN,
   } as unknown as ExportPayload;
 }
@@ -251,8 +251,8 @@ function payloadEsquisito(): ExportPayload {
 const RECHEIO =
   "Mensagem do titular, com acentuação e pontuação, para o arquivo ficar com um tamanho plausível — ";
 
-function payloadGrande(mensagens: number): ExportPayload {
-  const completas = Array.from({ length: mensagens }, (_, i) => ({
+function payloadLarge(messages: number): ExportPayload {
+  const completas = Array.from({ length: messages }, (_, i) => ({
     id: `m${i}`,
     conversation_id: "conv-1",
     direction: i % 2 === 0 ? "in" : "out",
@@ -277,7 +277,7 @@ function payloadGrande(mensagens: number): ExportPayload {
     contact: null,
     consents: [],
     conversations: [{ id: "conv-1", status: "open", channel: "whatsapp", is_group: false }],
-    messages_count_total: mensagens,
+    messages_count_total: messages,
     messages_recent: completas.slice(0, 100),
     messages_completas: completas,
     secoes_no_limite: [],
@@ -314,25 +314,25 @@ function payloadGrande(mensagens: number): ExportPayload {
   } as unknown as ExportPayload;
 }
 
-const PAISES = ["BR", "PT"] as const;
+const COUNTRIES = ["BR", "PT"] as const;
 
-describe("o arquivo em partes é o mesmo arquivo de sempre", () => {
-  it.each(PAISES)("%s: byte a byte igual ao JSON.stringify da cópia", (pais) => {
+describe("the file in parts is the same file as always", () => {
+  it.each(COUNTRIES)("%s: byte-for-byte equal to the copy's JSON.stringify", (country) => {
     const data = payloadRico();
-    const antes = JSON.stringify(copiaDoTitular(data, pais), null, 2);
-    expect(junta(data, pais)).toBe(antes);
+    const before = JSON.stringify(copiaDoTitular(data, country), null, 2);
+    expect(junta(data, country)).toBe(before);
   });
 
-  it("casos esquisitos (undefined, NaN, array com buraco, data) também saem iguais", () => {
+  it("weird cases (undefined, NaN, array with hole, data) also come out the same", () => {
     const data = payloadEsquisito();
-    for (const pais of PAISES) {
-      const antes = JSON.stringify(copiaDoTitular(data, pais), null, 2);
-      expect(junta(data, pais), pais).toBe(antes);
+    for (const country of COUNTRIES) {
+      const before = JSON.stringify(copiaDoTitular(data, country), null, 2);
+      expect(junta(data, country), country).toBe(before);
     }
-    // O JSON de antes não tem chave para `undefined` nem para `NaN` fora de alcance.
+
     expect(junta(data, "BR")).not.toContain("lead_state");
     expect(junta(data, "BR")).toContain('"messages_count_total_floaty": null');
-    // Buraco de array vira `null`, como o JSON de sempre faz.
+
     expect(JSON.parse(junta(data, "BR"))).toEqual(
       JSON.parse(JSON.stringify(copiaDoTitular(data, "BR"))),
     );
@@ -340,116 +340,116 @@ describe("o arquivo em partes é o mesmo arquivo de sempre", () => {
   });
 });
 
-describe("memória constante no arquivo grande", () => {
+describe("constant memory in large file", () => {
   it(
-    "o maior pedaço que existe de uma vez é uma linha, e não cresce quando o arquivo cresce 4×",
+    "the biggest chunk there is at one time is a line, and it doesn't grow when the file grows 4×",
     () => {
-      const pequeno = escreve(payloadGrande(25_000), "BR");
-      const grande = escreve(payloadGrande(100_000), "BR");
+      const small = writes(payloadLarge(25_000), "BR");
+      const large = writes(payloadLarge(100_000), "BR");
       console.info(
-        `#2576 pedaços: 25k → ${mb(pequeno.bytes)} MB em ${pequeno.pedacos} pedaços, pico ${pequeno.pico} B; ` +
-          `100k → ${mb(grande.bytes)} MB em ${grande.pedacos} pedaços, pico ${grande.pico} B`,
+        `#2576 pedaços: 25k → ${mb(small.bytes)} MB em ${small.pedacos} pedaços, pico ${small.pico} B; ` +
+          `100k → ${mb(large.bytes)} MB em ${large.pedacos} pedaços, pico ${large.pico} B`,
       );
-      // O arquivo cresce ~4×…
-      expect(grande.bytes).toBeGreaterThan(pequeno.bytes * 3);
-      // …e o maior pedaço de uma vez continua sendo uma linha (teto de 16 KiB,
-      // folgado para a linha mais gorda, e centenas de vezes menor que o arquivo).
-      expect(pequeno.pico).toBeLessThan(16_384);
-      expect(grande.pico).toBeLessThan(16_384);
-      expect(grande.pico).toBeLessThanOrEqual(pequeno.pico + 128);
+
+      expect(large.bytes).toBeGreaterThan(small.bytes * 3);
+
+
+      expect(small.pico).toBeLessThan(16_384);
+      expect(large.pico).toBeLessThan(16_384);
+      expect(large.pico).toBeLessThanOrEqual(small.pico + 128);
     },
     120_000,
   );
 
   it.each([50_000, 100_000])(
-    "depois: escrever o arquivo de %i mensagens não passa de um arquivo de heap",
-    (mensagens) => {
-      const gc = gcObrigatorio();
-      const data = payloadGrande(mensagens);
+    "after: writing the %i message file is nothing more than a heap file",
+    (messages) => {
+      const gc = gcRequired();
+      const data = payloadLarge(messages);
       gc?.();
-      const base = emUso();
+      const base = inUse();
       const rssBase = process.memoryUsage().rss;
       let pico = 0;
       let bytes = 0;
-      let vivo = base;
+      let alive = base;
       let rssPico = rssBase;
-      let pedaco = 0;
-      for (const parte of partesDoArquivoDoTitular(data, "BR")) {
-        const n = Buffer.byteLength(parte, "utf-8");
+      let piece = 0;
+      for (const part of partesDoArquivoDoTitular(data, "BR")) {
+        const n = Buffer.byteLength(part, "utf-8");
         bytes += n;
         if (n > pico) pico = n;
-        pedaco += 1;
+        piece += 1;
         rssPico = Math.max(rssPico, process.memoryUsage().rss);
-        // Uma amostra a cada 5k linhas, SEMPRE depois de coletar: mede o que
-        // está vivo de verdade, não o lixo que ainda não foi recolhido.
-        if (pedaco % 5_000 === 0) {
+
+
+        if (piece % 5_000 === 0) {
           if (gc) {
             gc();
-            vivo = Math.max(vivo, emUso());
+            alive = Math.max(alive, inUse());
           }
           rssPico = Math.max(rssPico, process.memoryUsage().rss);
         }
       }
       gc?.();
-      vivo = Math.max(vivo, emUso());
+      alive = Math.max(alive, inUse());
       rssPico = Math.max(rssPico, process.memoryUsage().rss);
       console.info(
-        `#2576 DEPOIS (${mensagens} mensagens): heap base ${mb(base)} MB → vivo ${mb(vivo)} MB ` +
-          `(+${mb(vivo - base)} MB), RSS ${mb(rssBase)} → pico ${mb(rssPico)} MB, ` +
-          `arquivo de ${mb(bytes)} MB em ${pedaco} pedaços`,
+        `#2576 DEPOIS (${messages} mensagens): heap base ${mb(base)} MB → vivo ${mb(alive)} MB ` +
+          `(+${mb(alive - base)} MB), RSS ${mb(rssBase)} → pico ${mb(rssPico)} MB, ` +
+          `arquivo de ${mb(bytes)} MB em ${piece} pedaços`,
       );
       expect(bytes).toBeGreaterThan(12 * 1024 * 1024);
-      // Sem depender do GC do host: escrever o arquivo nunca materializa um
-      // pedaço maior que uma linha (constante em payload grande).
+
+
       expect(pico).toBeLessThan(16_384);
       if (gc) {
-        expect(vivo - base).toBeLessThan(bytes);
+        expect(alive - base).toBeLessThan(bytes);
       }
     },
     180_000,
   );
 });
 
-describe("a causa descrita na issue se reproduz na medição", () => {
+describe("the cause described in the issue is reproduced in the measurement", () => {
   it.each([50_000, 100_000])(
-    "a receita de antes com %i mensagens acrescenta mais que um arquivo inteiro ao payload",
-    (mensagens) => {
-      const gc = gcObrigatorio();
-      const data = payloadGrande(mensagens);
+    "the recipe from before with %i messages adds more than an entire file to the payload",
+    (messages) => {
+      const gc = gcRequired();
+      const data = payloadLarge(messages);
       gc?.();
-      const base = emUso();
+      const base = inUse();
       const rssBase = process.memoryUsage().rss;
-      const copiaProfunda = JSON.parse(JSON.stringify(data)) as ExportPayload;
-      const copia = copiaDoTitular(copiaProfunda, "BR");
-      const texto = JSON.stringify(copia, null, 2);
-      const buffer = Buffer.from(texto, "utf-8");
+      const copyProfunda = JSON.parse(JSON.stringify(data)) as ExportPayload;
+      const copy = copiaDoTitular(copyProfunda, "BR");
+      const text = JSON.stringify(copy, null, 2);
+      const buffer = Buffer.from(text, "utf-8");
       gc?.();
-      const extra = emUso() - base;
-      const rssDepois = process.memoryUsage().rss;
+      const extra = inUse() - base;
+      const rssAfter = process.memoryUsage().rss;
       console.info(
-        `#2576 ANTES (${mensagens} mensagens): payload ${mb(base)} MB + cópia/string/buffer ` +
+        `#2576 ANTES (${messages} mensagens): payload ${mb(base)} MB + cópia/string/buffer ` +
           `${mb(extra)} MB (${(extra / buffer.byteLength).toFixed(1)}× o arquivo), RSS ${mb(rssBase)} → ` +
-          `${mb(rssDepois)} MB, arquivo de ${mb(buffer.byteLength)} MB (${texto.length} caracteres, ` +
-          `${copiaProfunda.messages_completas?.length} linhas na cópia)`,
+          `${mb(rssAfter)} MB, arquivo de ${mb(buffer.byteLength)} MB (${text.length} caracteres, ` +
+          `${copyProfunda.messages_completas?.length} linhas na cópia)`,
       );
-      // Mais que UM arquivo inteiro de acréscimo, por cima do payload.
+
       expect(extra).toBeGreaterThan(buffer.byteLength);
-      expect(texto.length).toBeGreaterThan(0);
+      expect(text.length).toBeGreaterThan(0);
     },
     180_000,
   );
 });
 
-describe("nenhuma cópia profunda sobrou no caminho do arquivo", () => {
-  it("o coletor da cópia e o worker escrevem o arquivo em partes", () => {
-    const copia = leFonte("lib/lgpd/copia-do-titular.ts");
-    expect(copia).toContain("partesDoArquivoDoTitular");
-    expect(copia).not.toContain("JSON.parse(JSON.stringify(");
+describe("no deep copy left in the file path", () => {
+  it("the copy collector and worker write the file in parts", () => {
+    const copy = readsSource("lib/lgpd/copia-do-titular.ts");
+    expect(copy).toContain("partesDoArquivoDoTitular");
+    expect(copy).not.toContain("JSON.parse(JSON.stringify(");
 
-    const worker = leFonte("workers/lgpd-export-worker.ts");
+    const worker = readsSource("workers/lgpd-export-worker.ts");
     expect(worker).toContain("partesDoArquivoDoTitular(data, perfil.codigo)");
     expect(worker).toContain("Readable.from(");
-    // O defeito: cópia serializada inteira e Buffer do arquivo inteiro.
+
     expect(worker).not.toContain("JSON.stringify(copiaDoTitular(");
     expect(worker).not.toContain("Buffer.from(JSON.stringify(");
   });
@@ -457,41 +457,41 @@ describe("nenhuma cópia profunda sobrou no caminho do arquivo", () => {
 
 type Row = Record<string, unknown>;
 const ORG = "org-1";
-const CONTATO = "contato-1";
-let banco: Record<string, Row[]>;
-let falhaNaPaginaDeMensagens = false;
+const CONTACT = "contato-1";
+let database: Record<string, Row[]>;
+let failureInPageOfMessages = false;
 
-/** Banco falso: `eq`/`in` como o Postgres, `range` como o PostgREST. */
-function consulta(tabela: string): unknown {
+
+function query(table: string): unknown {
   const eqs: [string, unknown][] = [];
   const ins: [string, unknown[]][] = [];
-  let cabeca = false;
-  let faixa: [number, number] = [0, Number.MAX_SAFE_INTEGER];
-  const executar = async () => {
-    const filtradas = (banco[tabela] ?? [])
+  let head = false;
+  let range: [number, number] = [0, Number.MAX_SAFE_INTEGER];
+  const run = async () => {
+    const filtradas = (database[table] ?? [])
       .filter((r) => eqs.every(([k, v]) => r[k] === v))
       .filter((r) => ins.every(([k, vs]) => vs.includes(r[k])));
-    if (cabeca) return { data: null, error: null, count: filtradas.length };
-    // A SEGUNDA página de `messages_completas` falha (a de `range(0, 499)` não).
-    if (tabela === "messages" && falhaNaPaginaDeMensagens && faixa[0] >= 500) {
+    if (head) return { data: null, error: null, count: filtradas.length };
+
+    if (table === "messages" && failureInPageOfMessages && range[0] >= 500) {
       return { data: null, error: { message: "paginação interrompida (simulação #2576)" }, count: 0 };
     }
-    const data = filtradas.slice(faixa[0], faixa[1] + 1);
+    const data = filtradas.slice(range[0], range[1] + 1);
     return { data, error: null, count: data.length };
   };
   const q: unknown = new Proxy(
     {},
     {
       get(_, prop) {
-        if (prop === "then") return (ok: (v: unknown) => unknown, erro: (e: unknown) => unknown) => executar().then(ok, erro);
+        if (prop === "then") return (ok: (v: unknown) => unknown, error: (e: unknown) => unknown) => run().then(ok, error);
         if (prop === "maybeSingle" || prop === "single")
           return async () => {
-            const r = (await executar()) as { data: Row[] | null };
+            const r = (await run()) as { data: Row[] | null };
             return { ...r, data: r.data?.[0] ?? null };
           };
         if (prop === "select")
-          return (_colunas: string, opcoes?: { head?: boolean }) => {
-            cabeca = Boolean(opcoes?.head);
+          return (columns: string, options?: { head?: boolean }) => {
+            head = Boolean(options?.head);
             return q;
           };
         if (prop === "eq")
@@ -506,12 +506,12 @@ function consulta(tabela: string): unknown {
           };
         if (prop === "limit")
           return (n: number) => {
-            faixa = [0, n - 1];
+            range = [0, n - 1];
             return q;
           };
         if (prop === "range")
-          return (de: number, ate: number) => {
-            faixa = [de, ate];
+          return (ofValue: number, until: number) => {
+            range = [ofValue, until];
             return q;
           };
         return () => q;
@@ -521,9 +521,9 @@ function consulta(tabela: string): unknown {
   return q;
 }
 
-const linhaMensagem = (i: number): Row => ({
+const rowMessage = (i: number): Row => ({
   organization_id: ORG,
-  contact_id: CONTATO,
+  contact_id: CONTACT,
   id: `m${i}`,
   conversation_id: "conv-1",
   direction: "in",
@@ -537,48 +537,48 @@ const linhaMensagem = (i: number): Row => ({
 });
 
 beforeEach(() => {
-  falhaNaPaginaDeMensagens = false;
+  failureInPageOfMessages = false;
   vi.mocked(logger.warn).mockClear();
-  banco = {
+  database = {
     organizations: [{ id: ORG, legal_name: "Empresa A", display_name: "A", dpo_email: null }],
-    contacts: [{ id: CONTATO, organization_id: ORG, name: "MEU-nome", created_at: "2026-01-01T00:00:00Z" }],
+    contacts: [{ id: CONTACT, organization_id: ORG, name: "MEU-nome", created_at: "2026-01-01T00:00:00Z" }],
     conversations: [
-      { organization_id: ORG, contact_id: CONTATO, id: "conv-1", status: "open", channel: "whatsapp" },
+      { organization_id: ORG, contact_id: CONTACT, id: "conv-1", status: "open", channel: "whatsapp" },
     ],
-    messages: Array.from({ length: 600 }, (_, i) => linhaMensagem(i)),
+    messages: Array.from({ length: 600 }, (_, i) => rowMessage(i)),
   };
-  mock.admin.mockReturnValue({ from: consulta, rpc: async () => ({ data: null, error: null }) });
+  mock.admin.mockReturnValue({ from: query, rpc: async () => ({ data: null, error: null }) });
 });
 
 const coleta = () =>
   collectExportData({
     organizationId: ORG,
     requestId: "pedido-2576",
-    contactId: CONTATO,
+    contactId: CONTACT,
     externalCustomerId: null,
     pais: "BR",
   });
 
-describe("o arquivo parcial sai com ressalva", () => {
-  it("a página que falha no meio das mensagens põe a seção em secoes_no_limite", async () => {
-    falhaNaPaginaDeMensagens = true;
-    const dados = await coleta();
-    expect(dados.messages_completas, "só a primeira página chegou").toHaveLength(500);
-    expect(dados.secoes_no_limite, "a ressalva do que pode haver mais").toEqual([
+describe("the partial file leaves with reservation", () => {
+  it("the page that crashes in the middle of messages puts the section in secoes_no_limite", async () => {
+    failureInPageOfMessages = true;
+    const dataLocal = await coleta();
+    expect(dataLocal.messages_completas, "só a primeira página chegou").toHaveLength(500);
+    expect(dataLocal.secoes_no_limite, "a ressalva do que pode haver mais").toEqual([
       "messages_completas",
     ]);
-    expect(dados.messages_count_total, "a contagem total não mente").toBe(600);
-    expect(dados.messages_recent, "a amostra do PDF não muda").toHaveLength(100);
+    expect(dataLocal.messages_count_total, "a contagem total não mente").toBe(600);
+    expect(dataLocal.messages_recent, "a amostra do PDF não muda").toHaveLength(100);
     expect(logger.warn).toHaveBeenCalledWith(
       "[lgpd-export-worker] messages completas load failed",
       expect.objectContaining({ request_id: "pedido-2576" }),
     );
   }, 60_000);
 
-  it("sem falha, a lista continua vazia: ressalva não vira ruído", async () => {
-    const dados = await coleta();
-    expect(dados.messages_completas).toHaveLength(600);
-    expect(dados.secoes_no_limite).toEqual([]);
+  it("without fail, the list remains empty: reservations do not become noise", async () => {
+    const dataLocal = await coleta();
+    expect(dataLocal.messages_completas).toHaveLength(600);
+    expect(dataLocal.secoes_no_limite).toEqual([]);
     expect(logger.warn).not.toHaveBeenCalled();
   }, 60_000);
 });

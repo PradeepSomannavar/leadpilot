@@ -8,28 +8,23 @@ import { MagnifyingGlass } from "@/lib/ui/icons";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
-/** O MIOLO da paleta de navegação (⌘K), separado de QUEM a alimenta. */
 
-/** O mínimo que um destino precisa ter para aparecer aqui. */
 export interface DestinoDaPaleta {
   href: string;
   label: string;
   description: string;
   termosDeBusca?: readonly string[];
-  /** Id do grupo; a ordem e o rótulo vêm de `grupos`. */
   group: string;
   icon: PhosphorIcon;
 }
 
 export interface GrupoDaPaleta {
   id: string;
-  /** Texto em português: é a CHAVE do dicionário. */
   label: string;
 }
 
-/** Sem acento e sem caixa: ninguém digita "orçamento" com cedilha às pressas. */
-function normalizar(texto: string): string {
-  return texto
+function normalizeLocal(text: string): string {
+  return text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
@@ -40,53 +35,32 @@ export interface PaletaDeDestinosProps {
   onOpenChange: (open: boolean) => void;
   destinos: readonly DestinoDaPaleta[];
   grupos: readonly GrupoDaPaleta[];
-  /** Título acessível do diálogo (sr-only), JÁ TRADUZIDO pelo chamador. */
   titulo: string;
-  /** `aria-label` da lista de resultados, já traduzido. */
   rotuloLista: string;
-  /** Placeholder do campo, já traduzido. */
   placeholder: string;
 }
 
 export function PaletaDeDestinos({
   open,
   onOpenChange,
-  destinos,
-  grupos,
-  titulo,
-  rotuloLista,
+  destinos: destinations,
+  grupos: groups,
+  titulo: title,
+  rotuloLista: labelList,
   placeholder,
 }: PaletaDeDestinosProps) {
-  const rotuloGrupo = useMemo(() => new Map(grupos.map((g) => [g.id, g.label])), [grupos]);
+  const labelGroup = useMemo(() => new Map(groups.map((g) => [g.id, g.label])), [groups]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {/*
-        CENTRALIZADA, e não ancorada em `top-[10%]`.
-
-        O ancoramento no alto é convenção de paleta de comando em editor, mas
-        aqui ele brigava com a animação de entrada que este mesmo ramo
-        acrescentou: `ds-modal` termina num deslocamento próprio e, com
-        `fill-mode: both`, esse valor vence o `translate-y-0` daqui — a paleta
-        era puxada meia altura para cima e saía cortada no topo.
-
-        O keyframe passou a ler `--ds-modal-y` (ver `app/globals.css`), então
-        ancorar diferente voltou a ser possível. Mas centralizar é melhor para
-        ESTA tela: a paleta mostra resultados agrupados com descrição e, no
-        notebook, passava do rodapé. Centralizada, a sobra se reparte nas duas
-        pontas e o teto do `DialogContent` resolve o resto com rolagem.
-      */}
       <DialogContent className="max-w-2xl gap-0 overflow-hidden p-0 sm:max-w-3xl">
-        <DialogTitle className="sr-only">{titulo}</DialogTitle>
-        {/* O miolo é um componente à parte porque o Radix o DESMONTA ao fechar:
-            busca e destaque nascem zerados na próxima abertura por construção,
-            sem um efeito de reset para manter em sincronia. */}
-        <Resultados
+        <DialogTitle className="sr-only">{title}</DialogTitle>
+        <Results
           aoEscolher={() => onOpenChange(false)}
-          destinos={destinos}
-          grupos={grupos}
-          rotuloGrupo={rotuloGrupo}
-          rotuloLista={rotuloLista}
+          destinos={destinations}
+          grupos={groups}
+          rotuloGrupo={labelGroup}
+          rotuloLista={labelList}
           placeholder={placeholder}
         />
       </DialogContent>
@@ -94,12 +68,12 @@ export function PaletaDeDestinos({
   );
 }
 
-function Resultados({
-  aoEscolher,
-  destinos,
-  grupos,
-  rotuloGrupo,
-  rotuloLista,
+function Results({
+  aoEscolher: onChoose,
+  destinos: destinationsLocal,
+  grupos: groupsLocal,
+  rotuloGrupo: labelGroupLocal,
+  rotuloLista: labelListLocal,
   placeholder,
 }: {
   aoEscolher: () => void;
@@ -111,85 +85,77 @@ function Resultados({
 }) {
   const t = useT();
   const router = useRouter();
-  const [busca, setBusca] = useState("");
-  const [destacado, setDestacado] = useState(0);
-  const [categoriaAtiva, setCategoriaAtiva] = useState<string>("todos");
+  const [search, setSearch] = useState("");
+  const [highlighted, setHighlighted] = useState(0);
+  const [categoryActive, setCategoryActive] = useState<string>("todos");
 
-  const ordemGrupo = useMemo(() => new Map(grupos.map((g, i) => [g.id, i])), [grupos]);
+  const orderGroup = useMemo(() => new Map(groupsLocal.map((g, i) => [g.id, i])), [groupsLocal]);
 
-  // Lista dos grupos disponíveis nos destinos visíveis
-  const categoriasDisponiveis = useMemo(() => {
-    const gruposNoCatalogo = new Set(destinos.map((v) => v.group));
-    return grupos.filter((g) => gruposNoCatalogo.has(g.id));
-  }, [destinos, grupos]);
+  const categoriesAvailable = useMemo(() => {
+    const groupsInCatalog = new Set(destinationsLocal.map((v) => v.group));
+    return groupsLocal.filter((g) => groupsInCatalog.has(g.id));
+  }, [destinationsLocal, groupsLocal]);
 
-  const resultados = useMemo(() => {
-    const termo = normalizar(busca.trim());
-    const filtrados = destinos.filter((d) => {
-      const casaCategoria = categoriaAtiva === "todos" || d.group === categoriaAtiva;
-      if (!casaCategoria) return false;
-      if (!termo) return true;
-      if (d.termosDeBusca?.some((alias) => normalizar(alias).includes(termo))) return true;
-      return normalizar(`${d.label} ${d.description} ${rotuloGrupo.get(d.group) ?? ""}`).includes(
-        termo,
+  const results = useMemo(() => {
+    const term = normalizeLocal(search.trim());
+    const filtered = destinationsLocal.filter((d) => {
+      const matchesCategory = categoryActive === "todos" || d.group === categoryActive;
+      if (!matchesCategory) return false;
+      if (!term) return true;
+      if (d.termosDeBusca?.some((alias) => normalizeLocal(alias).includes(term))) return true;
+      return normalizeLocal(`${d.label} ${d.description} ${labelGroupLocal.get(d.group) ?? ""}`).includes(
+        term,
       );
     });
-    if (termo) return filtrados;
-    // O catálogo não é contíguo por grupo (a Prospecção, de CRM, vem antes do
-    // Inbox).
-    return [...filtrados].sort(
-      (a, b) => (ordemGrupo.get(a.group) ?? 0) - (ordemGrupo.get(b.group) ?? 0),
+    if (term) return filtered;
+    return [...filtered].sort(
+      (a, b) => (orderGroup.get(a.group) ?? 0) - (orderGroup.get(b.group) ?? 0),
     );
-  }, [busca, destinos, categoriaAtiva, rotuloGrupo, ordemGrupo]);
+  }, [search, destinationsLocal, categoryActive, labelGroupLocal, orderGroup]);
 
-  // Agrupamento para exibição visual estruturada quando não há busca específica digitada
-  const resultadosAgrupados = useMemo(() => {
+  const resultsGrouped = useMemo(() => {
     const map = new Map<string, DestinoDaPaleta[]>();
-    for (const item of resultados) {
-      const lista = map.get(item.group) ?? [];
-      lista.push(item);
-      map.set(item.group, lista);
+    for (const item of results) {
+      const list = map.get(item.group) ?? [];
+      list.push(item);
+      map.set(item.group, list);
     }
     return map;
-  }, [resultados]);
+  }, [results]);
 
-  function navegar(destino: DestinoDaPaleta) {
-    aoEscolher();
-    router.push(destino.href);
+  function navigate(destination: DestinoDaPaleta) {
+    onChoose();
+    router.push(destination.href);
   }
 
-  /** O destaque volta ao topo junto com a busca, no mesmo evento: */
-  function aoDigitar(valor: string) {
-    setBusca(valor);
-    setDestacado(0);
+  function onType(valueLocal: string) {
+    setSearch(valueLocal);
+    setHighlighted(0);
   }
 
-  function mudarCategoria(id: string) {
-    setCategoriaAtiva(id);
-    setDestacado(0);
+  function changeCategory(id: string) {
+    setCategoryActive(id);
+    setHighlighted(0);
   }
 
-  function aoTeclar(e: React.KeyboardEvent) {
+  function onPressKey(e: React.KeyboardEvent) {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setDestacado((i) => Math.min(i + 1, resultados.length - 1));
+      setHighlighted((i) => Math.min(i + 1, results.length - 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setDestacado((i) => Math.max(i - 1, 0));
+      setHighlighted((i) => Math.max(i - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const alvo = resultados[destacado];
-      if (alvo) navegar(alvo);
+      const targetLocal = results[highlighted];
+      if (targetLocal) navigate(targetLocal);
     }
   }
 
-  const emModoCatalogo = !busca.trim() && categoriaAtiva === "todos";
+  const inModeCatalog = !search.trim() && categoryActive === "todos";
 
   return (
     <>
-      {/* `pr-14`: o X do diálogo (`components/ui/dialog.tsx`) mora no canto de
-          cima à direita, e o "Limpar" ficava embaixo dele — no celular, onde o
-          X tem 44 px de alvo, o toque em "Limpar" FECHAVA a busca. */}
       <div className="flex items-center gap-3 border-b px-4 pr-14">
         <MagnifyingGlass size={18} aria-hidden className="shrink-0 text-muted-foreground" />
         <input
@@ -197,17 +163,17 @@ function Resultados({
           role="combobox"
           aria-expanded
           aria-controls="palette-resultados"
-          aria-activedescendant={resultados[destacado] ? `palette-${destacado}` : undefined}
-          value={busca}
-          onChange={(e) => aoDigitar(e.target.value)}
-          onKeyDown={aoTeclar}
+          aria-activedescendant={results[highlighted] ? `palette-${highlighted}` : undefined}
+          value={search}
+          onChange={(e) => onType(e.target.value)}
+          onKeyDown={onPressKey}
           placeholder={placeholder}
           className="h-13 w-full bg-transparent text-sm text-foreground outline-hidden placeholder:text-muted-foreground"
         />
-        {busca && (
+        {search && (
           <button
             type="button"
-            onClick={() => aoDigitar("")}
+            onClick={() => onType("")}
             className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
           >
             {t("Clear")}
@@ -215,88 +181,85 @@ function Resultados({
         )}
       </div>
 
-      {/* Categorias rápidas para navegação instantânea */}
       <div className="flex items-center gap-1.5 overflow-x-auto border-b bg-muted/30 px-3 py-2 text-xs">
         <button
           type="button"
-          onClick={() => mudarCategoria("todos")}
+          onClick={() => changeCategory("todos")}
           className={cn(
             "rounded-md px-2.5 py-1 font-medium whitespace-nowrap transition-colors pointer-coarse:min-h-11",
-            categoriaAtiva === "todos"
+            categoryActive === "todos"
               ? "bg-foreground text-background shadow-xs"
               : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
-          {t("All")} ({destinos.length})
+          {t("All")} ({destinationsLocal.length})
         </button>
-        {categoriasDisponiveis.map((cat) => {
-          const qtd = destinos.filter((v) => v.group === cat.id).length;
+        {categoriesAvailable.map((cat) => {
+          const count = destinationsLocal.filter((v) => v.group === cat.id).length;
           return (
             <button
               key={cat.id}
               type="button"
-              onClick={() => mudarCategoria(cat.id)}
+              onClick={() => changeCategory(cat.id)}
               className={cn(
                 "rounded-md px-2.5 py-1 font-medium whitespace-nowrap transition-colors pointer-coarse:min-h-11",
-                categoriaAtiva === cat.id
+                categoryActive === cat.id
                   ? "bg-foreground text-background shadow-xs"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              {t(cat.label)} ({qtd})
+              {t(cat.label)} ({count})
             </button>
           );
         })}
       </div>
 
-      {resultados.length === 0 ? (
+      {results.length === 0 ? (
         <div className="px-4 py-12 text-center text-sm text-muted-foreground">
           <p className="font-medium text-foreground">
-            {t("Nothing found for")} “{busca}”.
+            {t("Nothing found for")} “{search}”.
           </p>
           <p className="mt-1 text-xs">
             {t("Try searching for another term or select 'All' in categories.")}
           </p>
         </div>
-      ) : emModoCatalogo ? (
-        /* Modo Catálogo Visível: agrupado por departamentos/módulos para ver tudo de relance */
+      ) : inModeCatalog ? (
         <div
           id="palette-resultados"
           role="listbox"
-          aria-label={rotuloLista}
+          aria-label={labelListLocal}
           className="max-h-[60vh] space-y-5 overflow-y-auto p-4"
         >
-          {Array.from(resultadosAgrupados.entries()).map(([grupoId, itens]) => {
-            const label = rotuloGrupo.get(grupoId) ?? grupoId;
+          {Array.from(resultsGrouped.entries()).map(([groupId, items]) => {
+            const label = labelGroupLocal.get(groupId) ?? groupId;
             return (
-              <div key={grupoId} role="group" aria-label={t(label)} className="space-y-2">
+              <div key={groupId} role="group" aria-label={t(label)} className="space-y-2">
                 <div className="flex items-center justify-between border-b pb-1">
                   <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                     {t(label)}
                   </h3>
                   <span className="text-[11px] text-muted-foreground">
-                    {itens.length} {itens.length === 1 ? t("tool") : t("tools")}
+                    {items.length} {items.length === 1 ? t("tool") : t("tools")}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {itens.map((d) => {
+                  {items.map((d) => {
                     const Icon = d.icon;
-                    const idxGlobal = resultados.findIndex((r) => r.href === d.href);
-                    const ativo = idxGlobal === destacado;
-                    // Mesmo par do modo lista: cinza sobre o destaque dava 1,2:1.
-                    const secundario = ativo ? "text-accent-foreground" : "text-muted-foreground";
+                    const idxGlobal = results.findIndex((r) => r.href === d.href);
+                    const active = idxGlobal === highlighted;
+                    const secondary = active ? "text-accent-foreground" : "text-muted-foreground";
                     return (
                       <div
                         key={d.href}
                         id={`palette-${idxGlobal}`}
                         role="option"
-                        aria-selected={ativo}
+                        aria-selected={active}
                         data-href={d.href}
-                        onMouseEnter={() => setDestacado(idxGlobal)}
-                        onClick={() => navegar(d)}
+                        onMouseEnter={() => setHighlighted(idxGlobal)}
+                        onClick={() => navigate(d)}
                         className={cn(
                           "group flex cursor-pointer items-start gap-3 rounded-lg border border-border/50 p-2.5 transition-all",
-                          ativo
+                          active
                             ? "border-primary/40 bg-accent text-accent-foreground shadow-xs ring-1 ring-primary/20"
                             : "hover:border-border hover:bg-muted/50",
                         )}
@@ -304,7 +267,7 @@ function Resultados({
                         <div
                           className={cn(
                             "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border/40 bg-background/80 transition-colors",
-                            ativo && "bg-primary text-primary-foreground",
+                            active && "bg-primary text-primary-foreground",
                           )}
                         >
                           <Icon size={16} aria-hidden />
@@ -316,7 +279,7 @@ function Resultados({
                           <p
                             className={cn(
                               "mt-0.5 line-clamp-2 text-[11px] leading-snug",
-                              secundario,
+                              secondary,
                             )}
                           >
                             {t(d.description)}
@@ -331,37 +294,34 @@ function Resultados({
           })}
         </div>
       ) : (
-        /* Modo Lista Filtrada / Busca direta */
         <ul
           id="palette-resultados"
           role="listbox"
-          aria-label={rotuloLista}
+          aria-label={labelListLocal}
           className="max-h-[60vh] overflow-y-auto p-2"
         >
-          {resultados.map((d, i) => {
+          {results.map((d, i) => {
             const Icon = d.icon;
-            const ativo = i === destacado;
-            // No item destacado o fundo é a cor de destaque: o cinza de apoio
-            // ficava 1,2:1 sobre o verde (medido), ilegível.
-            const secundario = ativo ? "text-accent-foreground" : "text-muted-foreground";
+            const activeLocal = i === highlighted;
+            const secondaryLocal = activeLocal ? "text-accent-foreground" : "text-muted-foreground";
             return (
               <li
                 key={d.href}
                 id={`palette-${i}`}
                 role="option"
-                aria-selected={ativo}
+                aria-selected={activeLocal}
                 data-href={d.href}
-                onMouseEnter={() => setDestacado(i)}
-                onClick={() => navegar(d)}
+                onMouseEnter={() => setHighlighted(i)}
+                onClick={() => navigate(d)}
                 className={cn(
                   "flex cursor-pointer items-start gap-3 rounded-md px-3 py-2.5 transition-colors",
-                  ativo && "bg-accent text-accent-foreground",
+                  activeLocal && "bg-accent text-accent-foreground",
                 )}
               >
                 <div
                   className={cn(
                     "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border/40 bg-background/60",
-                    ativo && "bg-primary text-primary-foreground",
+                    activeLocal && "bg-primary text-primary-foreground",
                   )}
                 >
                   <Icon size={16} aria-hidden />
@@ -372,15 +332,13 @@ function Resultados({
                     <span
                       className={cn(
                         "truncate text-[10px] font-medium tracking-wider uppercase",
-                        secundario,
+                        secondaryLocal,
                       )}
                     >
-                      {t(rotuloGrupo.get(d.group) ?? "")}
+                      {t(labelGroupLocal.get(d.group) ?? "")}
                     </span>
                   </div>
-                  {/* Duas linhas, não uma cortada: a palavra que a pessoa buscou
-                      pode estar no fim da descrição. */}
-                  <p className={cn("line-clamp-2 text-xs", secundario)}>{t(d.description)}</p>
+                  <p className={cn("line-clamp-2 text-xs", secondaryLocal)}>{t(d.description)}</p>
                 </div>
               </li>
             );

@@ -1,74 +1,74 @@
-# Eixo self-host — o valor traduzido em checagem
+# Self-host axis — the value translated into check
 
-> Puxe no passe 2 quando o PR tocar schema, env, dependência, infra ou qualquer coisa que declare
-> sucesso. Este eixo é **veto, não ponderação**: um PR pode ser tecnicamente impecável e reprovar
-> aqui.
+> Pull on pass 2 when the PR touches schema, env, dependency, infra or anything that declares
+> success. This axis is **veto, not weighting**: a PR can be technically impeccable and fail
+> here.
 
-## O fato que gera todas as regras
+## The fact that generates all the rules
 
-A monetização do DeskcommCRM **não é assinatura**. É self-host em VPS, com a HostGator como parceira.
-Quem instala numa VPS é o cliente que paga — e ele instala sozinho, sem ninguém olhando.
+DeskcommCRM monetization is **not a subscription**. It is a self-host on VPS, with HostGator as a partner.
+Whoever installs it on a VPS is the customer who pays — and he installs it alone, without anyone looking.
 
-Duas consequências que mudam o que é "bom código" aqui:
+Two consequences that change what "good code" is here:
 
-1. **O instalador é o produto**, não um pré-requisito dele. Defeito de instalação é abandono, não
+1. **The installer is the product**, not a prerequisite to it. Installation defect is abandonment, not
    ticket.
-2. **O kit aplica só o `supabase/baseline.sql`.** Não aplica `supabase/migrations/`. Este único fato
-   já responde metade das perguntas abaixo.
+2. **The kit only applies `supabase/baseline.sql`.** Does not apply `supabase/migrations/`. This single fact
+   already answers half of the questions below.
 
-## As quatro perguntas
+## The four questions
 
-### 1. A mudança de schema chega no cliente?
+### 1. Does the schema change reach the client?
 
-Se o PR mexe em schema e foi **só** para `supabase/migrations/`, ela não chega — nem em instalação
-nova (que aplica o baseline), nem em atualização (que re-aplica o baseline). **Bloqueador.**
+If the PR changes the schema and was **only** for `supabase/migrations/`, it doesn't arrive — not even during installation
+new (which applies the baseline), nor in update (which re-applies the baseline). **Blocker.**
 
-O apêndice do baseline tem de ser **idempotente e auto-curativo**: `add column if not exists`,
-`create ... if not exists`, `create or replace function`. E se a mudança adiciona constraint, os
-dados existentes precisam ser corrigidos **antes** dela — senão o `update.sh` de um clone com dados
-sujos quebra, e quebra na casa de alguém.
+The baseline appendix must be **idempotent and self-healing**: `add column if not exists`,
+`create ... if not exists`, `create or replace function`. And if the change adds constraint, the
+existing data needs to be corrected **before** it — otherwise the `update.sh` of a clone with data
+Dirty things break, and they break in someone's house.
 
-### 2. Instalação fresca continua funcionando?
+### 2. Fresh install still working?
 
-Env var nova **required** sem default quebra o primeiro deploy. A pergunta não é "funciona na minha
-máquina" — é "funciona numa máquina onde nenhuma variável opcional está preenchida".
+Env var new **required** without default breaks the first deploy. The question is not "does it work on my
+machine" — is "works on a machine where no optional variables are filled".
 
-Teste com os envs opcionais **ausentes**. É o estado real de um primeiro deploy, e é onde moram os
-piores defeitos de primeira impressão. Já aconteceu: um convite por e-mail que nunca saía porque o
-instalador não gravava a chave do provedor de e-mail no `.env`.
+Test with the **missing** optional envs. It's the real state of a first deploy, and it's where the
+worst first impression defects. It's already happened: an email invitation that never went out because the
+installer did not record the email provider key in `.env`.
 
-### 3. O modelo continua de pé?
+### 3. Is the model still standing?
 
-Reprova, com explicação e sem drama:
+Reprove, with explanation and without drama:
 
-- dependência de serviço pago **obrigatório** para a instalação funcionar;
-- algo que só funcione na Vercel (ou em qualquer PaaS específico);
-- feature que assuma SaaS multi-tenant hospedado por nós;
-- aumento significativo de requisito de RAM/CPU sem justificativa — a VPS do cliente é pequena.
+- dependency on paid service **obligatory** for the installation to work;
+- something that only works on Vercel (or any specific PaaS);
+- feature that assumes multi-tenant SaaS hosted by us;
+- significant increase in RAM/CPU requirement without justification — customer's VPS is small.
 
-Nada disso é ruim em si. É incompatível com **este** modelo, e o motivo se explica em uma frase ao
-contribuidor: *"aqui quem paga a conta da máquina é quem instala"*.
+None of this is bad in itself. It is incompatible with **this** model, and the reason is explained in one sentence to the
+contribuidor: *"here the one who pays the bill for the machine is the one who installs it"*.
 
-### 4. A sonda mede o caminho do usuário?
+### 4. Does the probe measure the user's path?
 
-A **falha-em-verde**. Qualquer coisa que declare sucesso — `healthcheck`, mensagem final de script,
-bolinha verde de conexão na tela — precisa medir o caminho que o usuário usa, não um caminho interno
+The **glitch-in-green**. Anything that declares success — `healthcheck`, script end message,
+green connection ball on the screen — needs to measure the path the user uses, not an internal path
 conveniente.
 
-Caso real: `Instalação concluída! Acesse: https://$DOMAIN` com o site inalcançável de fora, porque a
-sonda rodava dentro do contêiner. A instalação "passava" quebrada.
+Real case: `Instalação concluída! Acesse: https://$DOMAIN` with the site unreachable from outside, because the
+probe rotated inside the container. The installation "was" broken.
 
-Num produto self-host isto é a classe mais cara de defeito, porque não existe ninguém monitorando: o
-cliente simplesmente conclui que o produto não funciona, e vai embora sem abrir issue.
+In a self-host product this is the most expensive class of defect, because there is no one monitoring it: the
+The customer simply concludes that the product does not work, and leaves without opening an issue.
 
-## Como isso vira texto no veredito
+## How does this become text in the verdict
 
-Não trate o eixo como burocracia. O contribuidor quase sempre não sabe que ele existe — não está no
-CONTRIBUTING de forma acionável. Explique o **porquê** junto com o pedido:
+Don't treat the axis as bureaucracy. The contributor almost always doesn't know it exists — it's not in the
+CONTRIBUTING in an actionable way. Explain **why** along with the request:
 
-> "Isto precisa também ir para o `supabase/baseline.sql`. O motivo não é burocracia: o kit que instala
-> numa VPS aplica só o baseline, então do jeito que está a sua correção não chegaria em nenhum
-> usuário self-host — que é quem paga o projeto. Te mostro o formato: <link para exemplo>."
+> "This also needs to go to `supabase/baseline.sql`. The reason is not bureaucracy: the kit that installs
+> on a VPS it only applies the baseline, so as it stands your correction would not reach any
+> self-host user — who is the one who pays for the project. I'll show you the format: <link para exemplo>."
 
-E se o eixo não estiver documentado no lugar onde ele olharia, **conserte a documentação no mesmo
-movimento**. A regra do passe 10 vale aqui inteira: não se cobra alguém por regra que não foi contada.
+And if the axis is not documented in the place it would look, **fix the documentation there
+movement**. The pass 10 rule applies here in its entirety: you don't charge someone for a rule that hasn't been mentioned.

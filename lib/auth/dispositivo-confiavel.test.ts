@@ -50,7 +50,7 @@ import {
   reconhecerDispositivoConfiavel,
 } from "./dispositivo-confiavel";
 
-const jwtCom = (payload: object) => `h.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.s`;
+const jwtWith = (payload: object) => `h.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.s`;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -60,37 +60,37 @@ beforeEach(() => {
 });
 
 describe("confiarNesteDispositivo", () => {
-  it("o banco guarda o HASH; o cookie leva o token, httpOnly, Lax e por 30 dias", async () => {
+  it("database stores HASH; cookie carries token, httpOnly, Lax, for 30 days", async () => {
     await confiarNesteDispositivo("u1", "f1", "Firefox");
-    const [nome, token, opcoes] = m.set.mock.calls[0]!;
-    expect(nome).toBe(COOKIE_DISPOSITIVO_CONFIAVEL);
-    expect(opcoes).toMatchObject({ httpOnly: true, sameSite: "lax", secure: true, maxAge: 30 * 86_400 });
-    const linha = m.insert.mock.calls[0]![0] as {
+    const [name, token, options] = m.set.mock.calls[0]!;
+    expect(name).toBe(COOKIE_DISPOSITIVO_CONFIAVEL);
+    expect(options).toMatchObject({ httpOnly: true, sameSite: "lax", secure: true, maxAge: 30 * 86_400 });
+    const row = m.insert.mock.calls[0]![0] as {
       user_id: string;
       factor_id: string;
       token_hash: string;
       expires_at: string;
     };
-    expect(linha.user_id).toBe("u1");
-    expect(linha.factor_id).toBe("f1");
-    expect(linha.token_hash).toBe(createHash("sha256").update(token).digest("hex"));
-    expect(linha.token_hash).not.toContain(token);
-    const dias = (new Date(linha.expires_at).getTime() - Date.now()) / 86_400_000;
-    expect(dias).toBeGreaterThan(29.9);
-    expect(dias).toBeLessThanOrEqual(30);
+    expect(row.user_id).toBe("u1");
+    expect(row.factor_id).toBe("f1");
+    expect(row.token_hash).toBe(createHash("sha256").update(token).digest("hex"));
+    expect(row.token_hash).not.toContain(token);
+    const days = (new Date(row.expires_at).getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(29.9);
+    expect(days).toBeLessThanOrEqual(30);
   });
 });
 
 describe("reconhecerDispositivoConfiavel", () => {
-  it("sem cookie, não reconhece nem toca o banco", async () => {
-    expect(await reconhecerDispositivoConfiavel("u1", "f1", jwtCom({ session_id: "s1" }))).toBe(false);
+  it("without a cookie, neither recognizes nor touches the database", async () => {
+    expect(await reconhecerDispositivoConfiavel("u1", "f1", jwtWith({ session_id: "s1" }))).toBe(false);
     expect(m.update).not.toHaveBeenCalled();
   });
 
-  it("amarra a sessão do token à confiança DESTA pessoa, pelo hash e dentro do prazo", async () => {
+  it("binds token session to THIS person trust by hash within the deadline", async () => {
     m.jar.set(COOKIE_DISPOSITIVO_CONFIAVEL, "tok");
     m.linhas = [{ id: "d1" }];
-    expect(await reconhecerDispositivoConfiavel("u1", "f1", jwtCom({ session_id: "s1" }))).toBe(true);
+    expect(await reconhecerDispositivoConfiavel("u1", "f1", jwtWith({ session_id: "s1" }))).toBe(true);
     expect(m.update).toHaveBeenCalledWith(expect.objectContaining({ session_id: "s1" }));
     expect(m.filtros).toEqual(
       expect.arrayContaining([
@@ -102,15 +102,15 @@ describe("reconhecerDispositivoConfiavel", () => {
     );
   });
 
-  it("nenhuma linha casou (outra pessoa, vencida, esquecida): não reconhece", async () => {
+  it("no matching row (other person, expired, forgotten): not recognized", async () => {
     m.jar.set(COOKIE_DISPOSITIVO_CONFIAVEL, "tok");
-    expect(await reconhecerDispositivoConfiavel("u1", "f1", jwtCom({ session_id: "s1" }))).toBe(false);
+    expect(await reconhecerDispositivoConfiavel("u1", "f1", jwtWith({ session_id: "s1" }))).toBe(false);
   });
 
-  it("token sem session_id: não reconhece", async () => {
+  it("a token without session_id is not recognized", async () => {
     m.jar.set(COOKIE_DISPOSITIVO_CONFIAVEL, "tok");
     m.linhas = [{ id: "d1" }];
-    expect(await reconhecerDispositivoConfiavel("u1", "f1", jwtCom({ sub: "u1" }))).toBe(false);
+    expect(await reconhecerDispositivoConfiavel("u1", "f1", jwtWith({ sub: "u1" }))).toBe(false);
     expect(m.update).not.toHaveBeenCalled();
   });
 });

@@ -10,38 +10,38 @@ import { buscarFeedDaUrl } from "@/lib/catalogo/feed-remoto";
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("buscarFeedDaUrl — a guarda de saída", () => {
-  it("endereço de metadados da nuvem é recusado sem nenhuma requisição", async () => {
-    const buscar = vi.fn();
-    vi.stubGlobal("fetch", buscar);
+describe("buscarFeedDaUrl — outbound guard", () => {
+  it("cloud metadata addresses are rejected without requests", async () => {
+    const search = vi.fn();
+    vi.stubGlobal("fetch", search);
 
     const r = await buscarFeedDaUrl("http://169.254.169.254/latest/meta-data/");
 
     expect(r.ok).toBe(false);
-    expect(buscar).not.toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
   });
 
-  it("hostname público que resolve para dentro é recusado sem requisição", async () => {
-    const buscar = vi.fn();
-    vi.stubGlobal("fetch", buscar);
+  it("public hostname resolving internally is rejected without requests", async () => {
+    const search = vi.fn();
+    vi.stubGlobal("fetch", search);
 
     const r = await buscarFeedDaUrl("https://interno.example/feed.json");
 
     expect(r.ok).toBe(false);
-    expect(buscar).not.toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
   });
 
-  it("redirecionamento para endereço interno é recusado ANTES do segundo fetch", async () => {
-    const buscar = vi.fn(async () => new Response(null, { status: 302, headers: { location: "https://interno.example/x" } }));
-    vi.stubGlobal("fetch", buscar);
+  it("internal redirects are rejected BEFORE the second fetch", async () => {
+    const search = vi.fn(async () => new Response(null, { status: 302, headers: { location: "https://interno.example/x" } }));
+    vi.stubGlobal("fetch", search);
 
     const r = await buscarFeedDaUrl("https://revenda.example/feed.json");
 
     expect(r.ok).toBe(false);
-    expect(buscar).toHaveBeenCalledTimes(1);
+    expect(search).toHaveBeenCalledTimes(1);
   });
 
-  it("controle: feed público e pequeno é lido", async () => {
+  it("control: reads a small public feed", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response('[{"id":"SKU-1"}]', { status: 200 })));
 
     const r = await buscarFeedDaUrl("https://revenda.example/feed.json");

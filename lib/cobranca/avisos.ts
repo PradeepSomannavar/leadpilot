@@ -1,7 +1,3 @@
-/**
- * AS FRASES DA RÉGUA (spec da cobrança do revendedor §7d). Uma frase por aviso,
- * no idioma da EMPRESA e com a data no FUSO dela.
- */
 import type { OrigemDaDivida } from "@/lib/cobranca/regua";
 import type { AvisoDaRegua } from "@/lib/cobranca/vocabulario";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -15,54 +11,49 @@ export interface TextoDoAviso {
   readonly severidade: "info" | "warn" | "critical";
 }
 
-const FUSO_PADRAO = "America/Sao_Paulo";
+const TIMEZONE_DEFAULT = "America/Sao_Paulo";
 
-/** "05/10" no fuso da empresa. Fuso ilegível gravado na org cai no padrão (RangeError do Intl). */
-export function diaEMes(data: Date, idioma: Idioma, fuso: string | null): string {
-  // O es do Intl ignora o "2-digit" do dia ("5/10"); o zero à esquerda é nosso.
-  const formatar = (tz: string) => {
-    const partes = new Intl.DateTimeFormat(idioma, { day: "2-digit", month: "2-digit", timeZone: tz }).formatToParts(data);
-    const de = (tipo: string) => (partes.find((p) => p.type === tipo)?.value ?? "").padStart(2, "0");
-    return `${de("day")}/${de("month")}`;
+export function diaEMes(data: Date, language: Idioma, timezone: string | null): string {
+  const format = (tz: string) => {
+    const parts = new Intl.DateTimeFormat(language, { day: "2-digit", month: "2-digit", timeZone: tz }).formatToParts(data);
+    const of = (typeLocal: string) => (parts.find((p) => p.type === typeLocal)?.value ?? "").padStart(2, "0");
+    return `${of("day")}/${of("month")}`;
   };
   try {
-    return formatar(fuso ?? FUSO_PADRAO);
+    return format(timezone ?? TIMEZONE_DEFAULT);
   } catch {
-    // ponytail: fuso inválido na coluna da org; o dia no fuso padrão é melhor que nenhum aviso.
-    return formatar(FUSO_PADRAO);
+    return format(TIMEZONE_DEFAULT);
   }
 }
 
 export function textoDoAviso(
-  assunto: AssuntoDoAviso,
+  subject: AssuntoDoAviso,
   o: { data: Date | null; origem: OrigemDaDivida; idioma: Idioma; fuso: string | null },
 ): TextoDoAviso {
-  const t = (texto: string) => traduzir(texto, o.idioma);
-  const comData = (texto: string) => t(texto).replace("{data}", o.data === null ? "" : diaEMes(o.data, o.idioma, o.fuso));
-  switch (assunto) {
+  const t = (text: string) => traduzir(text, o.idioma);
+  const withData = (textLocal: string) => t(textLocal).replace("{data}", o.data === null ? "" : diaEMes(o.data, o.idioma, o.fuso));
+  switch (subject) {
     case "trial_acabando":
       return {
-        titulo: comData("Your free trial ends on {data}"),
+        titulo: withData("Your free trial ends on {data}"),
         corpo: t("Subscribe in Plan and billing to keep using it without interruption."),
         severidade: "info",
       };
     case "venceu":
       return o.origem === "teste"
         ? {
-            titulo: comData("Your free trial ended on {data}"),
+            titulo: withData("Your free trial ended on {data}"),
             corpo: t("Subscribe in Plan and billing to keep using it. Without a subscription, the account is suspended in a few days."),
             severidade: "warn",
           }
         : {
-            titulo: comData("We haven't detected the payment for {data}"),
+            titulo: withData("We haven't detected the payment for {data}"),
             corpo: t("If you paid by bank slip (boleto), wait for clearance (up to 1 business day). If you haven't paid yet, use the payment link."),
             severidade: "warn",
           };
     case "suspende_em_breve":
-      // Três destinos, três frases (#2753): quem nunca pagou nada recebe a
-      // suspensão do teste, sem a tolerância de 5–30 dias do pagamento atrasado.
       return {
-        titulo: comData("Your account will be suspended on {data}"),
+        titulo: withData("Your account will be suspended on {data}"),
         corpo: t(
           o.origem === "cancelamento"
             ? "You canceled the subscription. Subscribe again in Plan and billing to keep using it."

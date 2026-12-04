@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import { sql } from "./gov-helpers";
 import { provisionadorasDoCatalogo, relacoesDePublic } from "./molde-de-provisionadora";
 
-/** Resultado da varredura: uma tabela de módulo que devia declarar LGPD e não declarou. */
-interface Violacao {
+
+interface Violation {
   readonly modulo: string;
   readonly tabela: string;
-  /** Por que a tabela cai na régua: FK para contacts, coluna de dado pessoal, ou as duas. */
+
   readonly razoes: string[];
-  /** Onde deveria estar (e não está): registro em modulo_secoes_lgpd ou allowlist. */
+
   readonly faltou: string;
 }
 
@@ -51,91 +51,91 @@ const ALLOWLIST: Record<string, string> = {
     "(RLS da 9040). Não é seção declarada porque não há o que redigir.",
 };
 
-const PII_COLUNAS_RE =
+const PII_COLUMNS_RE =
   "\\m(name|nome|apelido|sobrenome|email|telefone|phone|celular|whatsapp|cpf|cnpj|rg|cep|endereco|address|nascimento|birthdate|documento)";
 
-function tabelaExigeRegistroLGPD(tabela: string): { exige: boolean; razoes: string[] } {
-  const razoes: string[] = [];
+function tableRequiresRecordLGPD(table: string): { exige: boolean; razoes: string[] } {
+  const reasons: string[] = [];
 
-  const temFkParaContacts =
+  const hasFkToContacts =
     sql(`select exists(
         select 1 from pg_constraint c
           join pg_class cl on cl.oid = c.conrelid
          where c.contype = 'f'
            and c.confrelid = 'public.contacts'::regclass
-           and cl.relname = '${tabela}'
+           and cl.relname = '${table}'
       )::text;`) === "true";
-  if (temFkParaContacts) razoes.push("FK direta para contacts");
+  if (hasFkToContacts) reasons.push("FK direta para contacts");
 
   const pii = sql(`select coalesce(string_agg(a.attname, ', ' order by a.attnum), '')
     from pg_attribute a
     join pg_class c on c.oid = a.attrelid
     join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public'
-     and c.relname = '${tabela}'
+     and c.relname = '${table}'
      and a.attnum > 0 and not a.attisdropped
-     and a.attname ~ '${PII_COLUNAS_RE}';`);
-  if (pii.trim() !== "") razoes.push(`coluna(s) nomeando dado pessoal: ${pii.trim()}`);
+     and a.attname ~ '${PII_COLUMNS_RE}';`);
+  if (pii.trim() !== "") reasons.push(`coluna(s) nomeando dado pessoal: ${pii.trim()}`);
 
-  return { exige: razoes.length > 0, razoes };
+  return { exige: reasons.length > 0, razoes: reasons };
 }
 
-/** `modulo_secoes_lgpd` já tem a seção para `modulo/tabela`? */
-function estaRegistrada(modulo: string, tabela: string): boolean {
+
+function isRegistered(mod: string, table: string): boolean {
   return (
     sql(`select exists(select 1 from public.modulo_secoes_lgpd
-                        where modulo = '${modulo}' and tabela = '${tabela}')::text;`) === "true"
+                        where modulo = '${mod}' and tabela = '${table}')::text;`) === "true"
   );
 }
 
-/** `modulo.tabela` está na allowlist com motivo suficiente escrito? */
-function estaNaAllowlist(modulo: string, tabela: string): boolean {
-  const motivo = ALLOWLIST[`${modulo}.${tabela}`];
-  return typeof motivo === "string" && motivo.trim().length >= 60;
+
+function isInAllowlist(mod: string, table: string): boolean {
+  const reason = ALLOWLIST[`${mod}.${table}`];
+  return typeof reason === "string" && reason.trim().length >= 60;
 }
 
-function novasTabelasPorModulo(): Map<string, string[]> {
-  const porModulo = new Map<string, string[]>();
+function newTablesByModule(): Map<string, string[]> {
+  const byModule = new Map<string, string[]>();
   for (const p of provisionadorasDoCatalogo()) {
-    const antes = new Set(relacoesDePublic());
+    const before = new Set(relacoesDePublic());
     sql(`select public.${p.nome}();`);
-    const depois = relacoesDePublic();
-    const novas = depois.filter((t) => !antes.has(t));
-    const modulo = p.nome.replace(/^fn_/, "").replace(/_provisionar$/, "");
-    porModulo.set(modulo, novas);
+    const after = relacoesDePublic();
+    const newValues = after.filter((t) => !before.has(t));
+    const mod = p.nome.replace(/^fn_/, "").replace(/_provisionar$/, "");
+    byModule.set(mod, newValues);
   }
-  return porModulo;
+  return byModule;
 }
 
-/** Toda tabela de módulo que a régua de LGPD exige registrar e que não registrou. */
-function violacoesDoCatalogo(): Violacao[] {
-  const v: Violacao[] = [];
-  for (const [modulo, tabelas] of novasTabelasPorModulo()) {
-    for (const tabela of tabelas) {
-      const { exige, razoes } = tabelaExigeRegistroLGPD(tabela);
-      if (!exige) continue;
-      const registrada = estaRegistrada(modulo, tabela);
-      const allow = estaNaAllowlist(modulo, tabela);
-      if (registrada || allow) continue;
+
+function violationsOfCatalog(): Violation[] {
+  const v: Violation[] = [];
+  for (const [mod, tables] of newTablesByModule()) {
+    for (const table of tables) {
+      const { exige: requires, razoes: reasons } = tableRequiresRecordLGPD(table);
+      if (!requires) continue;
+      const registered = isRegistered(mod, table);
+      const allow = isInAllowlist(mod, table);
+      if (registered || allow) continue;
       v.push({
-        modulo,
-        tabela,
-        razoes,
-        faltou: registrada ? "modulo_secoes_lgpd" : "modulo_secoes_lgpd ou allowlist",
+        modulo: mod,
+        tabela: table,
+        razoes: reasons,
+        faltou: registered ? "modulo_secoes_lgpd" : "modulo_secoes_lgpd ou allowlist",
       });
     }
   }
   return v;
 }
 
-/* ── infraestrutura das sondas: criar provisionadora de mentira e limpar ── */
 
-const MODULO_SONDA = "sondalgpd";
-const TABELA_SONDA = "sonda_lgpd_dados";
 
-/** O corpo BEM-COMPORTADO (forma da D4): cria só a tabela dela e protege. */
-const CORPO = `begin
-  create table if not exists public.${TABELA_SONDA} (
+const MODULE_PROBE = "sondalgpd";
+const TABLE_PROBE = "sonda_lgpd_dados";
+
+
+const BODY = `begin
+  create table if not exists public.${TABLE_PROBE} (
     id uuid primary key default gen_random_uuid(),
     organization_id uuid not null references public.organizations(id) on delete cascade,
     contact_id uuid references public.contacts(id) on delete cascade,
@@ -144,100 +144,100 @@ const CORPO = `begin
   perform public.fn_proteger_modulo_provisionado();
 end`;
 
-function criarProvisionadoraSonda(): void {
+function createProvisionadoraProbe(): void {
   sql(`
-    create or replace function public.fn_${MODULO_SONDA}_provisionar()
+    create or replace function public.fn_${MODULE_PROBE}_provisionar()
     returns void language plpgsql security definer set search_path = public
-    as $prov$ ${CORPO} $prov$;
-    revoke execute on function public.fn_${MODULO_SONDA}_provisionar() from public, anon, authenticated;
-    grant execute on function public.fn_${MODULO_SONDA}_provisionar() to service_role;
+    as $prov$ ${BODY} $prov$;
+    revoke execute on function public.fn_${MODULE_PROBE}_provisionar() from public, anon, authenticated;
+    grant execute on function public.fn_${MODULE_PROBE}_provisionar() to service_role;
   `);
 }
 
-/** Restaura: derruba as sondas e o que elas criaram (cada arquivo é um clone do baseline). */
-function limparSonda(): void {
+
+function cleanProbe(): void {
   sql(`
-    drop function if exists public.fn_${MODULO_SONDA}_provisionar();
-    drop table if exists public.${TABELA_SONDA} cascade;
+    drop function if exists public.fn_${MODULE_PROBE}_provisionar();
+    drop table if exists public.${TABLE_PROBE} cascade;
     drop function if exists public.fn_sondafin_provisionar();
     drop table if exists public.sonda_lgpd_financeiro cascade;
     delete from public.modulo_secoes_lgpd
-     where modulo in ('${MODULO_SONDA}', 'sondafin');
+     where modulo in ('${MODULE_PROBE}', 'sondafin');
   `);
 }
 
-describe("LGPD — módulo que cria tabela com dado da pessoa tem que declarar a seção (D8)", () => {
-  afterEach(limparSonda);
+describe("LGPD — module that creates a table with person data must declare section (D8)", () => {
+  afterEach(cleanProbe);
 
-  it("o mecanismo está de pé: modulo_secoes_lgpd existe e as funções de apoio existem", () => {
+  it("the mechanism is standing: modulo_secoes_lgpd exists and the supporting functions exist", () => {
     expect(sql(`select (to_regclass('public.modulo_secoes_lgpd') is not null)::text;`)).toBe("true");
     expect(
       sql(`select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and p.proname = 'fn_lgpd_redigir_secoes_de_modulo';`),
     ).toBe("1");
-    // O conjunto real do catálogo: só honorários na main. A varredura tem que enxergá-lo.
+
     const catalogadas = provisionadorasDoCatalogo();
     expect(catalogadas.some((p) => p.nome === "fn_honorarios_provisionar"), "a varredura não enxergou fn_honorarios_provisionar").toBe(true);
   });
 
-  it("o conjunto REAL do catálogo está limpo — provisão de verdade, catálogo depois", () => {
-    expect(violacoesDoCatalogo(), "tabela de módulo real com dado da pessoa sem seção declarada").toEqual([]);
-    // Controle de vacuidade: a varredura PROVISIONOU e enxergou as tabelas de honorários.
-    const relacionadas = relacoesDePublic();
-    expect(relacionadas).toContain("honorarios_contratos");
-    expect(relacionadas).toContain("honorarios_parcelas");
-    // E confirmou que nenhuma delas tem FK para contacts nem coluna de dado pessoal.
-    expect(tabelaExigeRegistroLGPD("honorarios_contratos").exige).toBe(false);
-    expect(tabelaExigeRegistroLGPD("honorarios_parcelas").exige).toBe(false);
+  it("the REAL set of the catalog is clean — provision of truth, catalog after", () => {
+    expect(violationsOfCatalog(), "tabela de módulo real com dado da pessoa sem seção declarada").toEqual([]);
+
+    const related = relacoesDePublic();
+    expect(related).toContain("honorarios_contratos");
+    expect(related).toContain("honorarios_parcelas");
+
+    expect(tableRequiresRecordLGPD("honorarios_contratos").exige).toBe(false);
+    expect(tableRequiresRecordLGPD("honorarios_parcelas").exige).toBe(false);
   });
 
-  it("SABOTAGEM prevista: tabela de módulo com FK para contacts e coluna de dado pessoal SEM seção REPROVA", () => {
-    criarProvisionadoraSonda();
-    const violacoes = violacoesDoCatalogo();
-    // Previsto: N=1 caso reprovado — exatamente a tabela da sonda.
-    const n = violacoes.filter((v) => v.tabela === TABELA_SONDA).length;
-    expect(n, `a varredura reprovou ${n} de 1 previsto — faltou enxergar ${TABELA_SONDA}`).toBe(1);
-    const v = violacoes.find((x) => x.tabela === TABELA_SONDA);
-    expect(v, `a varredura não achou ${TABELA_SONDA} entre as violações: ${JSON.stringify(violacoes)}`).toBeDefined();
+  it("SABOTAGE anticipated: module table with FK for contacts and personal data column WITHOUT FAIL section", () => {
+    createProvisionadoraProbe();
+    const violations = violationsOfCatalog();
+
+    const n = violations.filter((v) => v.tabela === TABLE_PROBE).length;
+    expect(n, `a varredura reprovou ${n} de 1 previsto — faltou enxergar ${TABLE_PROBE}`).toBe(1);
+    const v = violations.find((x) => x.tabela === TABLE_PROBE);
+    expect(v, `a varredura não achou ${TABLE_PROBE} entre as violações: ${JSON.stringify(violations)}`).toBeDefined();
     expect(v!.razoes.join(", ")).toContain("FK direta para contacts");
     expect(v!.razoes.join(", ")).toContain("nome_livre");
-    // E NADA mais reprova: só a tabela da sonda (honorários continua limpo).
-    expect(violacoes.filter((x) => x.tabela !== TABELA_SONDA)).toEqual([]);
+
+    expect(violations.filter((x) => x.tabela !== TABLE_PROBE)).toEqual([]);
   });
 
-  it("RESTAURO da sabotagem: declarar a seção em modulo_secoes_lgpd faz a mesma tabela passar", () => {
-    criarProvisionadoraSonda();
-    // Declara a seção como a migration do módulo faria (o registro é lido pelo gatilho #1901).
+  it("RESTORATION of sabotage: declaring the section in modulo_secoes_lgpd makes the same table pass", () => {
+    createProvisionadoraProbe();
+
     sql(`
       insert into public.modulo_secoes_lgpd (modulo, tabela, ligacao, colunas, colunas_rotulo)
-      values ('${MODULO_SONDA}', '${TABELA_SONDA}',
+      values ('${MODULE_PROBE}', '${TABLE_PROBE}',
               'organization_id = $1 and contact_id = $2',
               '{nome_livre}'::text[], '{}'::text[]);
     `);
-    expect(violacoesDoCatalogo(), "registrada em modulo_secoes_lgpd continuou reprovando").toEqual([]);
+    expect(violationsOfCatalog(), "registrada em modulo_secoes_lgpd continuou reprovando").toEqual([]);
   });
 
-  it("allowlist com motivo não é o mesmo que allowlist sem motivo — e autoriza com motivo escrito", () => {
-    criarProvisionadoraSonda();
-    // Sem motivo: continua reprovando (deixar de fora sem justificar é o mesmo que não decidir).
+  it("allowlist with reason is not the same as allowlist without reason — and authorizes with written reason", () => {
+    createProvisionadoraProbe();
+
     const vacuo = { ...ALLOWLIST };
-    (ALLOWLIST as Record<string, string>)[`${MODULO_SONDA}.${TABELA_SONDA}`] = "deixa";
+    (ALLOWLIST as Record<string, string>)[`${MODULE_PROBE}.${TABLE_PROBE}`] = "deixa";
     expect(
-      violacoesDoCatalogo(),
+      violationsOfCatalog(),
       "allowlist com motivo insuficiente (< 60 chars) autorizou tabela com dado da pessoa",
     ).not.toEqual([]);
-    // Com motivo escrito e suficiente: autoriza — é o escape documentado da régua.
-    (ALLOWLIST as Record<string, string>)[`${MODULO_SONDA}.${TABELA_SONDA}`] =
+
+    (ALLOWLIST as Record<string, string>)[`${MODULE_PROBE}.${TABLE_PROBE}`] =
       "Tabela de auditoria do módulo sonda: guarda apenas ids técnicos e o resumo de uma " +
       "ação de manutenção, sem texto da pessoa; a linha de texto ficou vazia por construção.";
-    expect(violacoesDoCatalogo(), "allowlist com motivo escrito e suficiente continuou reprovando").toEqual([]);
+    expect(violationsOfCatalog(), "allowlist com motivo escrito e suficiente continuou reprovando").toEqual([]);
     Object.assign(ALLOWLIST, vacuo);
-    delete (ALLOWLIST as Record<string, string>)[`${MODULO_SONDA}.${TABELA_SONDA}`];
+    delete (ALLOWLIST as Record<string, string>)[`${MODULE_PROBE}.${TABLE_PROBE}`];
   });
 
-  it("tabela de módulo SEM dado da pessoa não é obrigada a registrar (honorários é o precedente)", () => {
-    // Cria uma sonda cuja tabela NÃO tem FK para contacts nem coluna de dado pessoal:
-    // é o caso de honorários, que a 0480 decidiu não registrar seção.
+  it("module table WITHOUT data the person is not required to register (fees are the precedent)", () => {
+
+
     sql(`
       create or replace function public.fn_sondafin_provisionar()
       returns void language plpgsql security definer set search_path = public
@@ -254,17 +254,17 @@ describe("LGPD — módulo que cria tabela com dado da pessoa tem que declarar a
       revoke execute on function public.fn_sondafin_provisionar() from public, anon, authenticated;
       grant execute on function public.fn_sondafin_provisionar() to service_role;
     `);
-    expect(tabelaExigeRegistroLGPD("sonda_lgpd_financeiro").exige).toBe(false);
+    expect(tableRequiresRecordLGPD("sonda_lgpd_financeiro").exige).toBe(false);
     expect(
-      violacoesDoCatalogo().filter((v) => v.tabela === "sonda_lgpd_financeiro"),
+      violationsOfCatalog().filter((v) => v.tabela === "sonda_lgpd_financeiro"),
       "tabela sem dado da pessoa virou obrigação de LGPD",
     ).toEqual([]);
   });
 
-  it("a varredura enxerga ordenadamente e nada foge por nome de módulo mal derivado", () => {
-    criarProvisionadoraSonda();
-    const v = violacoesDoCatalogo().find((x) => x.tabela === TABELA_SONDA);
-    // 'fn_sondalgpd_provisionar' -> modulo 'sondalgpd' (regra ancorada no catálogo).
+  it("the scan sees in order and nothing escapes due to a poorly derived module name", () => {
+    createProvisionadoraProbe();
+    const v = violationsOfCatalog().find((x) => x.tabela === TABLE_PROBE);
+
     expect(v?.modulo).toBe("sondalgpd");
   });
 });

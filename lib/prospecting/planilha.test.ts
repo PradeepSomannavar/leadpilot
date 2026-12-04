@@ -9,20 +9,19 @@ function ok(sheet: SheetMatrix) {
   return r;
 }
 
-/** O candidato i: a prévia usa `linha`, os testes de conteúdo olham o `prospect`. */
 function p(r: ReturnType<typeof ok>, i: number) {
   return r.candidatos[i]?.prospect;
 }
 
-describe("lerPlanilhaDeProspeccao", () => {
-  it("na prévia de CSV, localiza o repetido e a primeira ocorrência na planilha", async () => {
+describe("Read prospecting spreadsheet", () => {
+  it("CSV preview identifies duplicates and their first spreadsheet occurrence", async () => {
     const csv = new TextEncoder().encode(
       'Empresa;Telefone;Cidade\r\n\r\nPadaria Um;11999990000;"São\r\nPaulo"\r\n\r\nPadaria Dois;11999990000;Campinas',
     );
-    const arquivo = await parseImportFile(csv.buffer, "lista.csv", { maxLinhas: 2 });
-    if (!arquivo.ok) throw new Error(arquivo.error);
+    const file = await parseImportFile(csv.buffer, "lista.csv", { maxLinhas: 2 });
+    if (!file.ok) throw new Error(file.error);
 
-    const r = ok(arquivo.sheet);
+    const r = ok(file.sheet);
 
     expect(r.candidatos.map((c) => c.linha)).toEqual([3]);
     expect(r.erros).toEqual([
@@ -30,7 +29,7 @@ describe("lerPlanilhaDeProspeccao", () => {
     ]);
   });
 
-  it("lê cabeçalho em português e normaliza o telefone para E.164", () => {
+  it("Reads Portuguese headers and normalizes phones to E.164", () => {
     const r = ok({
       headers: ["Empresa", "Telefone", "Site", "Segmento", "Cidade"],
       rows: [["Padaria Exemplo", "(11) 99999-0000", "https://exemplo.com.br", "padaria", "São Paulo"]],
@@ -50,7 +49,7 @@ describe("lerPlanilhaDeProspeccao", () => {
     });
   });
 
-  it("lê os cabeçalhos em inglês sem alterar o conteúdo das células", () => {
+  it("Reads English headers without changing cell content", () => {
     const r = ok({
       headers: ["Business", "Phone", "Website", "Segment", "City"],
       rows: [["Padaria Exemplo", "(11) 99999-0000", "https://exemplo.com.br", "padaria", "São Paulo"]],
@@ -62,7 +61,7 @@ describe("lerPlanilhaDeProspeccao", () => {
     });
   });
 
-  it("lê cabeçalho em espanhol, sem acento e sem caixa", () => {
+  it("Reads Spanish headers ignoring accents and case", () => {
     const r = ok({
       headers: ["NOMBRE", "Teléfono", "Sitio Web", "Dirección"],
       rows: [["Panadería Sol", "+351 912 345 678", "https://sol.pt", "Lisbon"]],
@@ -75,14 +74,12 @@ describe("lerPlanilhaDeProspeccao", () => {
     });
   });
 
-  it("aceita telefone estrangeiro com +", () => {
+  it("Accepts international phones with +", () => {
     const r = ok({ headers: ["empresa", "telefone"], rows: [["Empresa PT", "+351 912 345 678"]] });
     expect(p(r, 0)?.phone).toBe("+351912345678");
   });
 
-  it("telefone em branco e telefone inválido são motivos DIFERENTES, com a linha", () => {
-    // O operador conserta um preenchendo a célula e o outro corrigindo o número: uma frase só
-    // para os dois esconde qual dos dois consertos a linha pede.
+  it("Blank and invalid phones have DIFFERENT reasons with row numbers", () => {
     const r = ok({
       headers: ["empresa", "telefone"],
       rows: [
@@ -98,7 +95,7 @@ describe("lerPlanilhaDeProspeccao", () => {
     ]);
   });
 
-  it("telefone repetido no arquivo: fica só a primeira, a outra aponta a linha", () => {
+  it("Duplicate file phones retain the first row and reference it from later rows", () => {
     const r = ok({
       headers: ["empresa", "telefone"],
       rows: [
@@ -118,7 +115,7 @@ describe("lerPlanilhaDeProspeccao", () => {
     ]);
   });
 
-  it("recusa nome de uma letra", () => {
+  it("Rejects one-letter names", () => {
     const r = ok({ headers: ["empresa", "telefone"], rows: [["A", "(11) 99999-0000"]] });
     expect(r.candidatos).toEqual([]);
     expect(r.erros).toEqual([
@@ -126,7 +123,7 @@ describe("lerPlanilhaDeProspeccao", () => {
     ]);
   });
 
-  it("mais de 500 linhas de dados recusa o arquivo inteiro", () => {
+  it("Over 500 data rows rejects the entire file", () => {
     const rows = Array.from({ length: PLANILHA_MAX_LINHAS + 1 }, (_, i) => [
       `Empresa ${i}`,
       `(11) 9${String(i).padStart(4, "0")}-0000`,
@@ -135,7 +132,7 @@ describe("lerPlanilhaDeProspeccao", () => {
     expect(r).toEqual({ erro: "At most 500 data rows." });
   });
 
-  it("aceita exatamente 500 linhas", () => {
+  it("Accepts exactly 500 rows", () => {
     const rows = Array.from({ length: PLANILHA_MAX_LINHAS }, (_, i) => [
       `Empresa ${i}`,
       `(11) 9${String(i).padStart(4, "0")}-0000`,
@@ -143,20 +140,20 @@ describe("lerPlanilhaDeProspeccao", () => {
     expect(ok({ headers: ["empresa", "telefone"], rows }).candidatos).toHaveLength(500);
   });
 
-  it("sem coluna de telefone: erro do arquivo listando as colunas encontradas", () => {
+  it("Missing phone column returns a file error listing found columns", () => {
     const r = lerPlanilhaDeProspeccao({ headers: ["empresa", "cidade"], rows: [["X Ltda", "Rio"]] });
     expect(r).toHaveProperty("erro");
-    const erro = "erro" in r ? r.erro : "";
-    expect(erro).toContain("empresa, cidade");
-    expect(erro).toContain("telefone");
+    const errorLocal = "erro" in r ? r.erro : "";
+    expect(errorLocal).toContain("empresa, cidade");
+    expect(errorLocal).toContain("telefone");
   });
 
-  it("sem coluna de nome: erro do arquivo", () => {
+  it("Missing name column returns a file error", () => {
     const r = lerPlanilhaDeProspeccao({ headers: ["telefone", "cidade"], rows: [["11999990000", "Rio"]] });
     expect(r).toHaveProperty("erro");
   });
 
-  it("socials: só http(s); javascript: é descartado", () => {
+  it("socials accepts only http(s), discarding javascript:", () => {
     const r = ok({
       headers: ["empresa", "telefone", "instagram", "facebook"],
       rows: [
@@ -174,7 +171,7 @@ describe("lerPlanilhaDeProspeccao", () => {
     ]);
   });
 
-  it("site: só http(s); domínio sem protocolo ganha https://; javascript: vira nulo", () => {
+  it("Site accepts http(s), adds https:// to bare domains and nulls javascript:", () => {
     const r = ok({
       headers: ["empresa", "telefone", "site"],
       rows: [
@@ -190,7 +187,7 @@ describe("lerPlanilhaDeProspeccao", () => {
     ]);
   });
 
-  it("emails: até 5, separados por vírgula, ponto e vírgula ou espaço", () => {
+  it("Accepts up to 5 emails separated by commas, semicolons or spaces", () => {
     const r = ok({
       headers: ["empresa", "telefone", "email"],
       rows: [["Store", "(11) 99999-0000", "a@x.com; b@x.com, c@x.com d@x.com e@x.com f@x.com sem-arroba"]],
@@ -198,7 +195,7 @@ describe("lerPlanilhaDeProspeccao", () => {
     expect(p(r, 0)?.emails).toEqual(["a@x.com", "b@x.com", "c@x.com", "d@x.com", "e@x.com"]);
   });
 
-  it("lista as colunas que não reconhece", () => {
+  it("Lists unrecognized columns", () => {
     const r = ok({
       headers: ["empresa", "telefone", "observação interna"],
       rows: [["Store", "(11) 99999-0000", "x"]],
@@ -206,7 +203,7 @@ describe("lerPlanilhaDeProspeccao", () => {
     expect(r.colunasIgnoradas).toEqual(["observação interna"]);
   });
 
-  it("linha totalmente em branco é ignorada sem erro, mas conta na numeração", () => {
+  it("Ignores entirely blank rows without error while retaining row numbering", () => {
     const r = ok({
       headers: ["empresa", "telefone"],
       rows: [

@@ -4,15 +4,15 @@ import { previaDaMensagem, ROTULO_DO_TIPO } from "@/lib/messaging/previa-da-mens
 
 describe("previaDaMensagem — prévia dos tipos sem corpo (#2742)", () => {
   it("todo tipo com rótulo mapeado devolve o rótulo, e nunca o literal em inglês", () => {
-    for (const [tipo, rotulo] of Object.entries(ROTULO_DO_TIPO)) {
-      const previa = previaDaMensagem(null, tipo);
-      expect(previa, `prévia de "${tipo}"`).toBe(rotulo);
-      expect(previa).not.toContain("[");
+    for (const [type, label] of Object.entries(ROTULO_DO_TIPO)) {
+      const preview = previaDaMensagem(null, type);
+      expect(preview, `prévia de "${type}"`).toBe(label);
+      expect(preview).not.toContain("[");
     }
   });
 
   it("cobre os tipos que a ingestão pode gravar sem corpo", () => {
-    for (const tipo of [
+    for (const type of [
       "image",
       "audio",
       "video",
@@ -22,7 +22,7 @@ describe("previaDaMensagem — prévia dos tipos sem corpo (#2742)", () => {
       "contact",
       "reaction",
     ]) {
-      expect(Object.prototype.hasOwnProperty.call(ROTULO_DO_TIPO, tipo), tipo).toBe(true);
+      expect(Object.prototype.hasOwnProperty.call(ROTULO_DO_TIPO, type), type).toBe(true);
     }
   });
 
@@ -33,9 +33,9 @@ describe("previaDaMensagem — prévia dos tipos sem corpo (#2742)", () => {
   });
 
   it("tipo desconhecido não vira vazio nem quebra: devolve o token entre colchetes", () => {
-    const previa = previaDaMensagem(null, "canal_novo_qualquer");
-    expect(previa).toBe("[canal_novo_qualquer]");
-    expect(previa.length).toBeGreaterThan(0);
+    const preview = previaDaMensagem(null, "canal_novo_qualquer");
+    expect(preview).toBe("[canal_novo_qualquer]");
+    expect(preview.length).toBeGreaterThan(0);
   });
 
   it("corpo tem precedência sobre o tipo: legenda de mídia continua sendo o corpo", () => {
@@ -44,12 +44,12 @@ describe("previaDaMensagem — prévia dos tipos sem corpo (#2742)", () => {
   });
 
   it("vCard com nome legível vira 'Contato: <nome>'; ilegível cai no rótulo, nunca no cartão cru", () => {
-    const cartao = "BEGIN:VCARD\nVERSION:3.0\nFN:Maria Silva\nEND:VCARD";
-    expect(previaDaMensagem(cartao, "contact")).toBe("Contato: Maria Silva");
-    const ilegivel = "BEGIN:VCARD\nVERSION:3.0\nEND:VCARD";
-    const previa = previaDaMensagem(ilegivel, "contact");
-    expect(previa).toBe("Contact");
-    expect(previa).not.toContain("BEGIN:VCARD");
+    const card = "BEGIN:VCARD\nVERSION:3.0\nFN:Maria Silva\nEND:VCARD";
+    expect(previaDaMensagem(card, "contact")).toBe("Contato: Maria Silva");
+    const unreadable = "BEGIN:VCARD\nVERSION:3.0\nEND:VCARD";
+    const preview = previaDaMensagem(unreadable, "contact");
+    expect(preview).toBe("Contact");
+    expect(preview).not.toContain("BEGIN:VCARD");
   });
 
   it("o teto da coluna continua valendo (280)", () => {

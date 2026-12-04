@@ -5,35 +5,35 @@ import { describe, expect, it } from "vitest";
 
 const BASELINE = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
-const linhaDe = (sql: string, pos: number): number => sql.slice(0, pos).split("\n").length;
+const rowOf = (sql: string, post: number): number => sql.slice(0, post).split("\n").length;
 
-/** As guardas fortes: `scope` do JWT, modo de suporte e segundo fator. */
-const GUARDAS_FORTES = ["full", "support", "mfa"] as const;
-type GuardaForte = (typeof GUARDAS_FORTES)[number];
 
-interface Definicao {
+const GUARDS_STRONG = ["full", "support", "mfa"] as const;
+type StoresStrong = (typeof GUARDS_STRONG)[number];
+
+interface Definition {
   nome: string;
   pos: number;
   linha: number;
-  guardas: Record<GuardaForte, number>;
+  guardas: Record<StoresStrong, number>;
   corpo: string;
 }
 
-function definicoes(sql: string): Definicao[] {
-  const achadas: Definicao[] = [];
+function definitions(sql: string): Definition[] {
+  const achadas: Definition[] = [];
   const re = /create\s+(?:or\s+replace\s+)?function\s+(?:"public"|public)\s*\.\s*"?([a-z_][a-z0-9_]*)"?\s*\(/gi;
   for (let m = re.exec(sql); m !== null; m = re.exec(sql)) {
-    const abre = /\$([a-z_]*)\$/i.exec(sql.slice(m.index, m.index + 1200));
-    if (!abre) continue;
-    const marca = abre[0];
-    const fim = sql.indexOf(marca, m.index + abre.index + marca.length);
-    if (fim === -1) continue;
-    const bruto = sql.slice(m.index, fim + marca.length);
+    const opens = /\$([a-z_]*)\$/i.exec(sql.slice(m.index, m.index + 1200));
+    if (!opens) continue;
+    const brand = opens[0];
+    const end = sql.indexOf(brand, m.index + opens.index + brand.length);
+    if (end === -1) continue;
+    const bruto = sql.slice(m.index, end + brand.length);
     const cont = (rx: RegExp) => (bruto.match(rx) ?? []).length;
     achadas.push({
       nome: m[1]!.toLowerCase(),
       pos: m.index,
-      linha: linhaDe(sql, m.index),
+      linha: rowOf(sql, m.index),
       guardas: {
         full: cont(/fn_is_platform_admin_full/gi),
         support: cont(/fn_support_write_allowed/gi),
@@ -52,34 +52,34 @@ function definicoes(sql: string): Definicao[] {
   return achadas;
 }
 
-interface Intermediaria {
+interface Intermediate {
   chave: string;
   linhaDaIntermediaria: number;
   linhaDaFinal: number;
-  faltando: GuardaForte[];
+  faltando: StoresStrong[];
 }
 
-function intermediariasSemGuarda(sql: string): Intermediaria[] {
-  const inicio = sql.search(/^-- ---- .* \(migration \d+\) ----/m);
-  const porNome = new Map<string, Definicao[]>();
-  for (const d of definicoes(sql)) porNome.set(d.nome, [...(porNome.get(d.nome) ?? []), d]);
+function intermediariasWithoutStores(sql: string): Intermediate[] {
+  const start = sql.search(/^-- ---- .* \(migration \d+\) ----/m);
+  const byName = new Map<string, Definition[]>();
+  for (const d of definitions(sql)) byName.set(d.nome, [...(byName.get(d.nome) ?? []), d]);
 
-  const achadas: Intermediaria[] = [];
-  for (const [nome, lista] of porNome) {
-    if (lista.length < 2) continue;
-    const final = lista[lista.length - 1]!;
+  const achadas: Intermediate[] = [];
+  for (const [name, list] of byName) {
+    if (list.length < 2) continue;
+    const endLocal = list[list.length - 1]!;
     let n = 0;
-    for (const d of lista.slice(0, -1)) {
-      if (d.pos < inicio) continue; // veio do dump: não é história reaplicada
-      if (d.corpo === final.corpo) continue; // idêntica à final: não muda nada
+    for (const d of list.slice(0, -1)) {
+      if (d.pos < start) continue;
+      if (d.corpo === endLocal.corpo) continue;
       n++;
-      const faltando = GUARDAS_FORTES.filter((g) => final.guardas[g] > d.guardas[g]);
-      if (faltando.length > 0) {
+      const missing = GUARDS_STRONG.filter((g) => endLocal.guardas[g] > d.guardas[g]);
+      if (missing.length > 0) {
         achadas.push({
-          chave: `${nome} #${n}`,
+          chave: `${name} #${n}`,
           linhaDaIntermediaria: d.linha,
-          linhaDaFinal: final.linha,
-          faltando: [...faltando],
+          linhaDaFinal: endLocal.linha,
+          faltando: [...missing],
         });
       }
     }
@@ -87,7 +87,7 @@ function intermediariasSemGuarda(sql: string): Intermediaria[] {
   return achadas.sort((a, b) => a.chave.localeCompare(b.chave));
 }
 
-const SEM_GUARDA_DECLARADAS = new Map<string, string>([
+const WITHOUT_STORES_DECLARED = new Map<string, string>([
   ["fn_conversation_assign #1", "sem `fn_support_write_allowed`; a guarda nasceu depois (linha 18687)"],
   ["fn_conversation_assign #2", "sem `fn_support_write_allowed`; a guarda nasceu depois (linha 18687)"],
   ["fn_conversation_assign #3", "sem `fn_support_write_allowed`; a guarda nasceu depois (linha 18687)"],
@@ -131,35 +131,35 @@ create or replace function public.fn_pre_apendice (p text) returns void language
 begin perform public.fn_session_mfa_proven(); end $$;
 `;
 
-describe("função intermediária não enfraquece guarda forte", () => {
-  it("o instrumento, contra formas conhecidas", () => {
-    const achadas = intermediariasSemGuarda(SINTETICO);
-    // CASO VIVO: a única que perde guarda rumo à final.
+describe("intermediate function does not weaken strong guard", () => {
+  it("the instrument, against known forms", () => {
+    const achadas = intermediariasWithoutStores(SINTETICO);
+
     expect(achadas.map((a) => a.chave)).toEqual(["fn_enfraquece #1"]);
     expect(achadas[0]!.faltando).toEqual(["mfa"]);
     expect(achadas.map((a) => a.chave)).not.toContain("fn_igual #1");
     expect(achadas.map((a) => a.chave)).not.toContain("fn_final_afrouxa #1");
     expect(achadas.map((a) => a.chave)).not.toContain("fn_pre_apendice #1");
-    // GUARDA DE VACUIDADE do instrumento: sem o mínimo, um parser quebrado
-    // devolveria vazio e todo o resto passaria por ausência de dado.
-    expect(definicoes(SINTETICO).length).toBeGreaterThanOrEqual(8);
+
+
+    expect(definitions(SINTETICO).length).toBeGreaterThanOrEqual(8);
   });
 
-  it("só as declaradas, e nenhuma declarada envelhece", () => {
-    const chaves = intermediariasSemGuarda(BASELINE).map((a) => a.chave);
+  it("only the declared ones, and none of the declared ones age", () => {
+    const keys = intermediariasWithoutStores(BASELINE).map((a) => a.chave);
     expect(
-      [...chaves].sort(),
+      [...keys].sort(),
       "intermediária nova enfraquecendo guarda forte rumo à final: conserte (se a guarda já existir " +
         "antes dela) ou declare em SEM_GUARDA_DECLARADAS com o motivo.\n",
-    ).toEqual([...SEM_GUARDA_DECLARADAS.keys()].sort());
+    ).toEqual([...WITHOUT_STORES_DECLARED.keys()].sort());
     expect(
-      [...SEM_GUARDA_DECLARADAS.keys()].filter((k) => !chaves.includes(k)),
+      [...WITHOUT_STORES_DECLARED.keys()].filter((k) => !keys.includes(k)),
       "a intermediária declarada deixou de enfraquecer guarda: remova de SEM_GUARDA_DECLARADAS",
     ).toEqual([]);
   });
 
-  it("o passo legado de fn_lgpd_anonymize_contact usa `_full` — o furo da #2196 não volta por passada interrompida", () => {
-    expect(intermediariasSemGuarda(BASELINE).map((a) => a.chave)).not.toContain(
+  it("legacy pass of fn_lgpd_anonymize_contact uses `_full` — hole from #2196 does not return due to interrupted pass", () => {
+    expect(intermediariasWithoutStores(BASELINE).map((a) => a.chave)).not.toContain(
       "fn_lgpd_anonymize_contact #1",
     );
     expect(

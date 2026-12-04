@@ -8,7 +8,7 @@ import type { McpContext } from "@/lib/mcp/types";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-function contexto() {
+function context() {
   const ctx = {
     organizationId: ORG,
     role: "ai_operator",
@@ -27,35 +27,35 @@ function contexto() {
   return { ctx, auth };
 }
 
-describe("a ponte do turno respeita `apenasHumano`", () => {
-  const apenasHumano = TOOL_CATALOG.filter((t) => t.apenasHumano).map((t) => t.name);
-  const semModulo = TOOL_CATALOG.filter((t) => t.modulo).length;
+describe("shift bridge respects `apenasHumano`", () => {
+  const onlyHuman = TOOL_CATALOG.filter((t) => t.apenasHumano).map((t) => t.name);
+  const withoutModule = TOOL_CATALOG.filter((t) => t.modulo).length;
 
-  it("existe ao menos uma capacidade marcada (guarda de vacuidade)", () => {
-    // Sem isto, remover a marca de todas faria o teste abaixo passar por
-    // ausência de dado — verde por não haver o que verificar.
-    expect(apenasHumano.length).toBeGreaterThan(0);
+  it("there is at least one capacity marked (vacuity guard)", () => {
+
+
+    expect(onlyHuman.length).toBeGreaterThan(0);
   });
 
-  it("nenhuma capacidade de pessoa é montada no turno do agente", () => {
-    const { ctx, auth } = contexto();
-    const montadas = pickToolsFromMcp({
+  it("no person capacity is assembled on the agent's shift", () => {
+    const { ctx, auth } = context();
+    const mounted = pickToolsFromMcp({
       supabase: ctx.supabase,
       ctx,
       auth,
-      // Pede TODAS: simula o dono tendo ligado tudo o que a tela oferece.
+
       toolIds: allTools.map((t) => t.name),
       handoffToolEnabled: false,
       handoffSignal: { triggered: false },
     });
 
-    const vazaram = apenasHumano.filter((n) => n in montadas);
+    const vazaram = onlyHuman.filter((n) => n in mounted);
     expect(vazaram, `capacidades de pessoa montadas no turno: ${vazaram.join(", ")}`).toEqual([]);
   });
 
-  it("as demais capacidades continuam chegando (não virou filtro cego)", () => {
-    const { ctx, auth } = contexto();
-    const montadas = pickToolsFromMcp({
+  it("the other capabilities continue to arrive (it has not become a blind filter)", () => {
+    const { ctx, auth } = context();
+    const mounted = pickToolsFromMcp({
       supabase: ctx.supabase,
       ctx,
       auth,
@@ -63,9 +63,9 @@ describe("a ponte do turno respeita `apenasHumano`", () => {
       handoffToolEnabled: false,
       handoffSignal: { triggered: false },
     });
-    expect(Object.keys(montadas).length).toBeGreaterThan(
-      allTools.length - apenasHumano.length - semModulo - 4,
+    expect(Object.keys(mounted).length).toBeGreaterThan(
+      allTools.length - onlyHuman.length - withoutModule - 4,
     );
-    expect(montadas).toHaveProperty("crm_search_contacts");
+    expect(mounted).toHaveProperty("crm_search_contacts");
   });
 });

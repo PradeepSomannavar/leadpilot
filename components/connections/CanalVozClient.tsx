@@ -10,74 +10,62 @@ import { ApiError } from "@/lib/api/types";
 import { CheckCircle, CircleNotch, Phone } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 
-/**
- * Parear a chamada de voz WhatsApp (WaCalls) — spec §5.1/§4.2 de
- * docs/specs/18-spec-voice-calls-wacalls.md.
- */
-interface Estado {
+interface State {
   configured: boolean;
   paired: boolean;
   status: string | null;
   jid: string | null;
 }
 
-function errMsg(err: unknown, fallback: string, t: (texto: string) => string): string {
+function errMsg(err: unknown, fallback: string, t: (text: string) => string): string {
   return err instanceof ApiError && err.message ? t(err.message) : t(fallback);
 }
 
 export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boolean }) {
   const t = useT();
-  const [estado, setEstado] = useState<Estado | null>(null);
-  // A escolha da ORGANIZAÇÃO, que é outra pergunta que `paired`. Ler aqui é o
-  // que evita o pior desfecho:
-  const [vozLigada, setVozLigada] = useState<boolean | null>(null);
-  const [pareando, setPareando] = useState(false);
+  const [state, setState] = useState<State | null>(null);
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean | null>(null);
+  const [pairing, setPairing] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const esRef = useRef<EventSource | null>(null);
 
-  const carregar = async () => {
+  const load = async () => {
     try {
-      const r = await apiClient.get<{ data: Estado }>("/api/v1/voice/sessions/status");
-      setEstado(r.data);
+      const r = await apiClient.get<{ data: State }>("/api/v1/voice/sessions/status");
+      setState(r.data);
     } catch {
-      setEstado(null);
+      setState(null);
     }
     try {
       const o = await apiClient.get<{ data: { ligada: boolean } }>("/api/v1/voice/opt-in");
-      setVozLigada(o.data.ligada);
+      setVoiceEnabled(o.data.ligada);
     } catch {
-      // `null` = não deu para saber. O aviso abaixo só aparece com `false`
-      // EXPLÍCITO:
-      setVozLigada(null);
+      setVoiceEnabled(null);
     }
   };
 
   useEffect(() => {
-    void carregar();
+    void load();
     return () => esRef.current?.close();
   }, []);
 
-  const parear = async () => {
-    setPareando(true);
+  const pair = async () => {
+    setPairing(true);
     setQrDataUrl(null);
     try {
-      // A stream tem que estar ABERTA antes de disparar o pareamento:
-      let pareamentoDisparado = false;
+      let pairingTriggered = false;
       const es = new EventSource("/api/v1/voice/events");
       esRef.current = es;
       es.onopen = () => {
-        if (pareamentoDisparado) return;
-        pareamentoDisparado = true;
+        if (pairingTriggered) return;
+        pairingTriggered = true;
         apiClient.post("/api/v1/voice/sessions/pair", {}).catch((err) => {
           es.close();
           esRef.current = null;
-          setPareando(false);
-          // O QR que talvez já tenha chegado é de uma sessão que a rota desfez.
+          setPairing(false);
           setQrDataUrl(null);
           toast.error(errMsg(err, "Pairing couldn't be started.", t));
-          // Recarrega SEMPRE: o 409 `voice_already_paired` é justamente o caso
-          // em que a rota acabou de corrigir o banco (o WaCalls já estava …
-          void carregar();
+          void load();
         });
       };
       es.onmessage = (ev) => {
@@ -87,32 +75,29 @@ export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boole
         } else if (payload.type === "expired") {
           es.close();
           esRef.current = null;
-          setPareando(false);
+          setPairing(false);
           setQrDataUrl(null);
           toast.error(t("The pairing code expired. Click Pair to generate another one."));
         } else if (payload.type === "paired") {
           es.close();
           esRef.current = null;
-          setPareando(false);
+          setPairing(false);
           setQrDataUrl(null);
           toast.success(t("Voice calling paired!"));
-          void carregar();
+          void load();
         }
       };
       es.onerror = () => {
         es.close();
         esRef.current = null;
-        setPareando(false);
-        // Sem a stream não chega "venceu" nem "pareado": um QR que ficasse na
-        // tela seria um código morto, e o botão de tentar de novo não voltaria.
+        setPairing(false);
         setQrDataUrl(null);
         toast.error(t("The pairing code couldn't be received. Try again."));
-        // A pessoa pode ter escaneado antes de a conexão cair.
-        void carregar();
+        void load();
       };
     } catch (err) {
       toast.error(errMsg(err, "Pairing couldn't be started.", t));
-      setPareando(false);
+      setPairing(false);
     }
   };
 
@@ -129,7 +114,7 @@ export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boole
     );
   }
 
-  if (vozLigada === false) {
+  if (voiceEnabled === false) {
     return (
       <div className="rounded-md border border-border bg-surface p-4 text-sm">
         <p className="font-medium">{t("Voice calling is off in this company.")}</p>
@@ -142,7 +127,7 @@ export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boole
     );
   }
 
-  const conectado = estado?.paired ?? false;
+  const connected = state?.paired ?? false;
 
   return (
     <Card className="flex flex-col gap-4 p-4">
@@ -155,16 +140,16 @@ export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boole
             )}
           </p>
         </div>
-        {conectado ? (
+        {connected ? (
           <Badge variant="secondary">{t("Connected")}</Badge>
         ) : (
           <Badge variant="outline">{t("Not paired")}</Badge>
         )}
       </div>
 
-      {conectado && (
+      {connected && (
         <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
-          <p className="font-medium">{estado?.jid ?? t("Device paired")}</p>
+          <p className="font-medium">{state?.jid ?? t("Device paired")}</p>
         </div>
       )}
 
@@ -182,14 +167,14 @@ export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boole
             className="h-64 w-64 rounded-md border bg-white p-2"
           />
         </div>
-      ) : pareando ? (
+      ) : pairing ? (
         <div className="flex flex-col items-center gap-2 py-6 text-sm text-muted-foreground">
           <CircleNotch size={28} className="animate-spin" aria-hidden />
           {t("Preparing the code…")}
         </div>
-      ) : !conectado ? (
+      ) : !connected ? (
         <div>
-          <Button size="sm" onClick={parear} disabled={pareando}>
+          <Button size="sm" onClick={pair} disabled={pairing}>
             <Phone size={14} aria-hidden />
             {t("Pair voice calling")}
           </Button>

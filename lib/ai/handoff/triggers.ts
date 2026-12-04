@@ -19,21 +19,18 @@ export function checkG4Legal(body: string): boolean {
 }
 
 export interface CheckG3Input {
-  /**
-   * Similaridade do material de RAG que sustentou a resposta, ou `null` quando
-   * NÃO HOUVE medição (nenhuma citação recuperada).
-   */
+
   confidence: number | null;
   outputText: string;
   threshold: number;
 }
 
 export function checkG3(input: CheckG3Input): boolean {
-  // Desestruturado de propósito: o TypeScript não estreita acesso a PROPRIEDADE
-  // (`input.confidence`) através de um booleano aliasado, então a versão com …
+
+
   const { confidence } = input;
-  const houveMedicao = confidence !== null && Number.isFinite(confidence);
-  const lowConfidence = houveMedicao && confidence < input.threshold;
+  const wasMeasured = confidence !== null && Number.isFinite(confidence);
+  const lowConfidence = wasMeasured && confidence < input.threshold;
   return lowConfidence || containsUncertaintyMarkers(input.outputText ?? "");
 }
 

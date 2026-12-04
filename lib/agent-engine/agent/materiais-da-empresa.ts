@@ -1,4 +1,4 @@
-/** O MATERIAL DA EMPRESA VAI JUNTO — e só quando pode (#4129). */
+
 import type { Queryable } from '../queue/queue';
 import {
   destinoDoMaterialNoConversa,
@@ -14,29 +14,29 @@ import {
 import type { CopiarMaterial } from '@/lib/materiais/copiar-no-storage';
 import { instanteDoBanco } from '@/lib/tempo/agora';
 
-/** Quantos materiais a descrição da ferramenta lista. Acima disso, o prompt paga. */
+
 export const MAXIMO_DE_MATERIAIS_NA_DESCRICAO = 20;
 
-/** Teto do texto de `quando_enviar` na descrição: frase, não parágrafo. */
-const MAXIMO_DO_QUANDO_ENVIAR = 140;
 
-/** Material que pode ser OFERECIDO ao modelo nesta conversa. */
+const MAXIMUM_OF_WHEN_SEND = 140;
+
+
 export interface MaterialOferecivel {
   id: string;
   nome: string;
-  /** A frase da empresa: quando este material deve ser enviado. */
+
   quandoEnviar: string;
   mime: string;
   type: TipoDeMaterial;
 }
 
-/** O anexo como o caminho de envio o consome (`SendMessageInput.media`). */
+
 export interface AnexoDeMaterial {
-  /** caminho em `whatsapp-media`, já na pasta da conversa */
+
   storagePath: string;
   mime: string;
   type: TipoDeMaterial;
-  /** O nome que o cliente vê no documento (`nomeDoMaterialParaOCliente`). */
+
   filename?: string;
 }
 
@@ -45,7 +45,7 @@ export type MaterialPreparado =
       ok: true;
       anexo: AnexoDeMaterial;
       material: { id: string; nome: string };
-      /** Legenda que a empresa deixou pronta — o modelo pode usá-la como `body`. */
+
       legenda: string;
     }
   | { ok: false; code: string; message: string };
@@ -60,7 +60,7 @@ interface LinhaDoMaterial {
   ativo: boolean;
 }
 
-/** Os materiais que ESTE agente pode enviar NESTA conversa. */
+
 export async function listarMateriaisDoAgente(
   db: Queryable,
   input: { tenantId: string; agentId: string; canal?: string | null },
@@ -82,60 +82,57 @@ export async function listarMateriaisDoAgente(
     [input.tenantId, input.agentId],
   );
 
-  const ofereciveis: MaterialOferecivel[] = [];
-  for (const linha of rows) {
-    // O `where` já filtra; repetir aqui é de propósito — a lista é o que o
-    // modelo LÊ, e uma linha inativa que escapasse da query viraria oferta.
-    if (!linha.ativo) continue;
+  const offerable: MaterialOferecivel[] = [];
+  for (const row of rows) {
+
+
+    if (!row.ativo) continue;
     // Caminho que não é desta organização nunca é oferecido: a cópia é service
     // role e não teria RLS para barrar o arquivo alheio.
-    if (!materialPertenceAOrganizacao(linha.storage_path, input.tenantId)) continue;
-    const tipo = tipoDeMaterial(linha.storage_path, linha.mime);
-    if (!tipo.ok) continue;
-    if (!materialCompativelComCanal(tipo.type, tipo.mime, input.canal)) continue;
-    ofereciveis.push({
-      id: linha.id,
-      nome: linha.nome,
-      quandoEnviar: (linha.quando_enviar ?? '').trim(),
-      mime: tipo.mime,
-      type: tipo.type,
+    if (!materialPertenceAOrganizacao(row.storage_path, input.tenantId)) continue;
+    const typeLocal = tipoDeMaterial(row.storage_path, row.mime);
+    if (!typeLocal.ok) continue;
+    if (!materialCompativelComCanal(typeLocal.type, typeLocal.mime, input.canal)) continue;
+    offerable.push({
+      id: row.id,
+      nome: row.nome,
+      quandoEnviar: (row.quando_enviar ?? '').trim(),
+      mime: typeLocal.mime,
+      type: typeLocal.type,
     });
   }
-  return ofereciveis.slice(0, MAXIMO_DE_MATERIAIS_NA_DESCRICAO);
+  return offerable.slice(0, MAXIMO_DE_MATERIAIS_NA_DESCRICAO);
 }
 
-/** Uma linha só, sem quebra nem excesso: o texto entra na descrição da tool. */
-function emLinha(texto: string, limite: number): string {
-  const limpo = texto.replace(/\s+/g, ' ').trim();
-  return limpo.length > limite ? `${limpo.slice(0, limite - 1)}…` : limpo;
+
+function inRow(text: string, limit: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return clean.length > limit ? `${clean.slice(0, limit - 1)}…` : clean;
 }
 
-/** O bloco que a descrição de `send_message` ganha no turno. */
-export function descreverMateriais(materiais: readonly MaterialOferecivel[]): string {
-  if (materiais.length === 0) {
+
+export function descreverMateriais(materials: readonly MaterialOferecivel[]): string {
+  if (materials.length === 0) {
     return (
       `
 
 Company materials available to send in this conversation: NONE. Don't use \`material_id\` — there's no material registered for this agent on this channel.`
     );
   }
-  const linhas = materiais.map((m) => {
-    const nome = emLinha(m.nome, 80);
-    const quando = emLinha(m.quandoEnviar, MAXIMO_DO_QUANDO_ENVIAR);
-    return quando === '' ? `- ${m.id} — ${nome}` : `- ${m.id} — ${nome} — when to send: ${quando}`;
+  const rowsLocal = materials.map((m) => {
+    const name = inRow(m.nome, 80);
+    const when = inRow(m.quandoEnviar, MAXIMUM_OF_WHEN_SEND);
+    return when === '' ? `- ${m.id} — ${name}` : `- ${m.id} — ${name} — when to send: ${when}`;
   });
   return (
     `
 
 Company materials you CAN send in this conversation (use the id in \`material_id\`; the material goes as a DOCUMENT and the \`body\` text becomes its caption):
-${linhas.join('\n')}`
+${rowsLocal.join('\n')}`
   );
 }
 
-/**
- * O canal desta conversa (`conversations.channel`), ou `null` quando não há
- * conversa (o Testar de agente roda sem contato).
- */
+
 export async function canalDaConversa(
   db: Queryable,
   input: { tenantId: string; conversationId: string },
@@ -148,7 +145,7 @@ export async function canalDaConversa(
   return rows[0]?.channel ?? null;
 }
 
-/** Quantas vezes o mesmo material já saiu nesta conversa, e quando foi a última. */
+
 export async function historicoDoMaterial(
   db: Queryable,
   input: { tenantId: string; conversationId: string; materialId: string },
@@ -166,31 +163,28 @@ export async function historicoDoMaterial(
         and coalesce(sent_at, created_at) >= now() - interval '7 days'`,
     [input.tenantId, input.conversationId, input.materialId],
   );
-  const linha = rows[0];
-  // Duas formas na entrada (`Date` do driver `pg`, string do PostgREST), uma na
-  // saída:
-  const ultimoIso = instanteDoBanco(linha?.ultimo ?? null);
+  const rowLocal = rows[0];
+
+
+  const lastIso = instanteDoBanco(rowLocal?.ultimo ?? null);
   return {
-    nasUltimas24h: Number(linha?.nas_ultimas_24h ?? 0),
-    ultimo: ultimoIso === null ? null : new Date(ultimoIso),
+    nasUltimas24h: Number(rowLocal?.nas_ultimas_24h ?? 0),
+    ultimo: lastIso === null ? null : new Date(lastIso),
   };
 }
 
-/** Acha o material, aplica os freios e deixa o arquivo pronto na pasta da conversa. */
+
 export async function prepararMaterialDaEmpresa(
   db: Queryable,
-  copiar: CopiarMaterial,
+  copy: CopiarMaterial,
   input: {
     tenantId: string;
-    /**
-     * O agente que envia — e a lista dele é o freio. `null` só para a chamada
-     * por TOKEN/MCP (`crm_send_material`), que é da ORGANIZAÇÃO:
-     */
+
     agentId: string | null;
     conversationId: string;
     materialId: string;
     canal?: string | null;
-    /** `true` só quando o cliente pediu o material nesta conversa. */
+
     clientePediu?: boolean;
   },
 ): Promise<MaterialPreparado> {
@@ -230,11 +224,11 @@ export async function prepararMaterialDaEmpresa(
     };
   }
 
-  const tipo = tipoDeMaterial(material.storage_path, material.mime);
-  if (!tipo.ok) {
-    return { ok: false, code: 'material_tipo_recusado', message: tipo.motivo };
+  const typeLocal2 = tipoDeMaterial(material.storage_path, material.mime);
+  if (!typeLocal2.ok) {
+    return { ok: false, code: 'material_tipo_recusado', message: typeLocal2.motivo };
   }
-  if (!materialCompativelComCanal(tipo.type, tipo.mime, input.canal)) {
+  if (!materialCompativelComCanal(typeLocal2.type, typeLocal2.mime, input.canal)) {
     return {
       ok: false,
       code: 'material_incompativel_com_canal',
@@ -242,8 +236,8 @@ export async function prepararMaterialDaEmpresa(
     };
   }
 
-  const tamanho = Number(material.tamanho);
-  if (!Number.isFinite(tamanho) || tamanho <= 0) {
+  const size = Number(material.tamanho);
+  if (!Number.isFinite(size) || size <= 0) {
     return {
       ok: false,
       code: 'material_tamanho_invalido',
@@ -251,31 +245,31 @@ export async function prepararMaterialDaEmpresa(
         "this material's file is empty or has no recorded size — it isn't sent. Tell the team; reply without promising the material.",
     };
   }
-  if (tamanho > TAMANHO_MAXIMO_DO_MATERIAL) {
+  if (size > TAMANHO_MAXIMO_DO_MATERIAL) {
     return {
       ok: false,
       code: 'material_grande_demais',
       message:
-        `this material's file is ${tamanhoLegivel(tamanho)}, above the limit of ${tamanhoLegivel(TAMANHO_MAXIMO_DO_MATERIAL)} — it isn't sent. Tell the team; reply without promising the material.`,
+        `this material's file is ${tamanhoLegivel(size)}, above the limit of ${tamanhoLegivel(TAMANHO_MAXIMO_DO_MATERIAL)} — it isn't sent. Tell the team; reply without promising the material.`,
     };
   }
 
-  // 3 envios do MESMO material por conversa em 24 h é o teto contra laço (o
-  // modelo insistindo na mesma ferramenta). Pedido do cliente reenvia;
-  const historico = await historicoDoMaterial(db, {
+
+
+  const history = await historicoDoMaterial(db, {
     tenantId: input.tenantId,
     conversationId: input.conversationId,
     materialId: material.id,
   });
-  if (historico.nasUltimas24h >= 3) {
+  if (history.nasUltimas24h >= 3) {
     return {
       ok: false,
       code: 'material_limite_do_dia',
       message:
-        `material ${JSON.stringify(material.nome)} has already been sent ${historico.nasUltimas24h} times in this conversation in the last 24 hours — the limit is 3. DON'T send it again; if the customer asks again, reply in text and say the file is already above in the conversation.`,
+        `material ${JSON.stringify(material.nome)} has already been sent ${history.nasUltimas24h} times in this conversation in the last 24 hours — the limit is 3. DON'T send it again; if the customer asks again, reply in text and say the file is already above in the conversation.`,
     };
   }
-  if (historico.ultimo !== null && input.clientePediu !== true) {
+  if (history.ultimo !== null && input.clientePediu !== true) {
     return {
       ok: false,
       code: 'material_ja_enviado',
@@ -284,14 +278,14 @@ export async function prepararMaterialDaEmpresa(
     };
   }
 
-  // Nome determinístico: reenviar o mesmo material, ou replay de um job que caiu
-  // depois da cópia, reaproveita o arquivo.
-  const destino = destinoDoMaterialNoConversa(
+
+
+  const destination = destinoDoMaterialNoConversa(
     input.tenantId,
     input.conversationId,
     material.storage_path,
   );
-  if (!(await copiar(material.storage_path, destino))) {
+  if (!(await copy(material.storage_path, destination))) {
     return {
       ok: false,
       code: 'material_nao_copiado',
@@ -304,9 +298,9 @@ export async function prepararMaterialDaEmpresa(
   return {
     ok: true,
     anexo: {
-      storagePath: destino,
-      mime: tipo.mime,
-      type: tipo.type,
+      storagePath: destination,
+      mime: typeLocal2.mime,
+      type: typeLocal2.type,
       ...(filename ? { filename } : {}),
     },
     material: { id: material.id, nome: material.nome },

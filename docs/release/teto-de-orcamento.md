@@ -1,150 +1,150 @@
-# O limite de gasto com IA agora vale de verdade
+# AI spending limit now actually applies
 
-> Para quem opera um DeskcommCRM na própria VPS. Escrito em português comum, sem
-> jargão. Se você só quer a resposta curta, ela é: **você não precisa fazer nada.**
+> For those who operate a DeskcommCRM on their own VPS. Written in common Portuguese, without
+> jargon. If you just want the short answer, it is: **you don't have to do anything.**
 
-## O que estava errado
+## What was wrong
 
-A tela **Uso de IA › Orçamento** sempre deixou você escrever um limite mensal de
-gasto e dizia que a IA pararia ao chegar nele.
+The **Use of AI › Budget** screen has always let you write a monthly limit of
+spent and said that the AI would stop when it reached it.
 
-Ela não parava. O número que você digitava era guardado num lugar, e a peça do
-sistema que decide se a IA pode responder olhava para **outro** lugar — um campo
-que nenhuma tela editava. Não era um bug de vez em quando: **nenhuma instalação
-estava protegida**, e a tela afirmava o contrário para todas.
+She didn't stop. The number you entered was stored in one place, and the number piece
+system that decides whether AI can respond looked elsewhere — a field
+that no screen edited. There was a bug every now and then: **no installation
+was protected**, and the screen stated otherwise for everyone.
 
-Esta versão liga uma ponta na outra.
+This version connects one end to the other.
 
-## O que muda para quem já usa
+## What changes for those who already use it
 
-**Nada, até você decidir o contrário.** A proteção nasce **desligada** em todas
-as organizações — inclusive nas que já tinham um número escrito na tela. Aquele
-número continua lá, visível, e simplesmente não vale nada até alguém escolher que
-ele valha.
+**Nothing, until you decide otherwise.** Protection is **off** in all
+organizations — including those that already had a number written on the screen. The one
+number is still there, visible, and simply worthless until someone chooses
+he is worth it.
 
-Isso é deliberado. O sistema instala esse campo com um valor padrão, então "eu
-escolhi US$ 50" e "eu nunca abri essa tela" são indistinguíveis para o banco de
-dados. Ligar o limite para todo mundo de uma vez desligaria o WhatsApp de quem
-nunca pediu nada.
+This is deliberate. The system sets this field to a default value, so "I
+I chose $50" and "I never opened that screen" are indistinguishable to the database.
+data. Turning on the limit for everyone at once would turn off whose WhatsApp
+never asked for anything.
 
-**A única exceção:** se você tinha um limite configurado por dentro do servidor
-(um campo técnico chamado `monthly_budget_cents`, que só quem mexeu no banco à
-mão possui), esse limite **continua valendo exatamente como valia**. Ele foi
-transferido para o lugar novo, com o mesmo número. Ninguém ganhou uma capacidade
-de bloqueio que já não tivesse.
+**The only exception:** if you had a limit configured within the server
+(a technical field called `monthly_budget_cents`, which only those who worked on the bench at the
+hand has), this limit **remains valid exactly as it was**. He was
+transferred to the new place, with the same number. No one has gained an ability
+lock that you didn't already have.
 
-## ⚠️ O ponto que pede sua atenção: o valor é em DÓLAR
+## ⚠️ The point that demands your attention: the value is in DOLLARS
 
-O provedor de IA cobra em dólar, e o sistema sempre guardou o número em dólar. A
-tela é que escrevia "R$".
+The AI provider charges in dollars, and the system has always stored the number in dollars. A
+screen was writing "R$".
 
-Quem lia **"R$ 50,00"** tinha, na verdade, um limite de **US$ 50,00** — cerca de
-cinco vezes maior do que imaginava.
+Anyone who read **"R$50.00"** actually had a limit of **US$50.00** — about
+five times bigger than I imagined.
 
-**Nada mudou no seu gasto nem no seu limite.** Mudou o rótulo, que agora diz a
-verdade: `US$`. Não convertemos a moeda de propósito — converter exigiria o
-sistema consultar uma cotação todo dia, o que é mais uma coisa para quebrar num
-servidor que é seu.
+**Nothing has changed in your spending or your limit.** The label has changed, which now says the
+verdade: `US$`. We didn't convert the currency on purpose — converting would require the
+system consult a quote every day, which is one more thing to break in a
+server that is yours.
 
-**Antes de ligar a parada automática, olhe o número.** Se você escreveu "50"
-pensando em reais, o que está lá é cinco vezes isso.
+**Before turning on the automatic stop, look at the number.** If you wrote "50"
+thinking in reais, what is there is five times that.
 
-## E o gasto que aparece na tela?
+## And the expense that appears on the screen?
 
-Ele também estava errado, e agora está certo. O contador antigo somava **tudo
-desde o dia da instalação** e nunca zerava — numa instalação com alguns meses de
-uso, o card comparava vários meses de gasto contra um limite *mensal*. Agora o
-número é o do **mês corrente**, e é exatamente o mesmo número que decide se a IA
-para.
+He was wrong too, and now he's right. The old counter added up **everything
+since the day of installation** and it never reset — in an installation a few months old
+usage, the card compared several months of spending against a *monthly* limit. Now the
+number is that of the **current month**, and it is exactly the same number that decides whether the AI
+to.
 
-## Como ligar a proteção, se você quiser
+## How to turn on protection if you want
 
-Em **Uso de IA › Orçamento**, botão **Editar limite**. São três degraus, e eles
-sobem um de cada vez:
+Under **AI Usage › Budget**, **Edit Limit** button. There are three steps, and they
+go up one at a time:
 
-1. **Só acompanhar** *(é onde você está)* — a IA nunca para por gasto. Você vê o
-   número e decide o que fazer.
-2. **Me avisar** — quando o gasto passar da porcentagem que você escolher (80%
-   por padrão), abrimos um aviso na Central de avisos. **A IA continua
+1. **Just follow along** *(it's where you are)* — the AI never stops for expenses. Do you see the
+number and decide what to do.
+2. **Let me know** — when the expense exceeds the percentage you choose (80%
+by default), we open a notice in the Notice Center. **AI continues
    respondendo normalmente.**
-3. **Parar a IA no limite** — a IA para de responder quando o gasto do mês chega
-   no valor.
+3. **Stop AI at limit** — AI stops responding when the month's expense arrives
+in value.
 
-Não dá para pular do primeiro direto para o terceiro: o sistema recusa. A fase de
-aviso existe para você ver o gasto chegar perto antes que ele pare o seu
+You can't jump from the first straight to the third: the system refuses. The phase of
+warning is there for you to see the expense get close before it stops your
 atendimento.
 
-E, quando você arma a parada, **ela só começa a valer 72 horas depois**. É o
-tempo de o aviso chegar até você antes de qualquer conversa parar. Se você tem
-pressa e sabe o que está fazendo, marque **"Começar a valer agora"** no mesmo
-diálogo.
+And, when you set up the stop, **it only starts to take effect 72 hours later**. And the
+time for the warning to reach you before any conversation stops. If you have
+If you're in a hurry and know what you're doing, check **"Start now"** in the same
+dialogue.
 
-O limite mínimo para avisar ou parar é **US$ 1,00 por mês**. Abaixo disso não é
-orçamento de um atendimento — é erro de digitação, e um erro de digitação não
-pode calar a sua IA. Se você quer só acompanhar sem limite nenhum, a opção certa
-é **Só acompanhar**.
+The minimum threshold to warn or stop is **$1.00 per month**. Below that is not
+budget for a service — it is a typing error, and a typing error does not
+can shut up your AI. If you just want to follow without any limits, the right option
+It's **Just follow along**.
 
-## O que acontece quando a IA para
+## What happens when AI stops
 
-Ela não some, e o cliente do outro lado não fica falando sozinho.
+It doesn't disappear, and the customer on the other end doesn't keep talking to themselves.
 
-As conversas que estavam sendo atendidas vão para a **fila de atendimento
-humano**, e um aviso aparece na Central explicando o motivo. Alguém da sua equipe
-precisa responder — é o custo da parada, e ele está escrito na própria opção
-antes de você escolher.
+Conversations that were being answered go to the **service queue
+human**, and a warning appears in the Center explaining why. Someone on your team
+need to answer — it is the cost of the stop, and it is written in the option itself
+before you choose.
 
-Para devolver uma conversa ao atendimento automático, use **"Devolver ao automático"** no cabeçalho dela.
+To return a conversation to automatic answering, use **"Return to automatic"** in the conversation header.
 
-**Atenção a esta parte:** aumentar o limite (ou desligar a parada) evita paradas
-**novas**. Ele **não** devolve sozinho as conversas que já pararam — cada uma
-volta pelo botão, uma a uma.
+**Attention to this part:** increasing the limit (or turning off the stop) prevents stops
+**news**. He **doesn't** return conversations that have already stopped on his own - each
+turn the button, one by one.
 
-## Se algo der errado no meio da noite
+## If something goes wrong in the middle of the night
 
-Existe uma chave de emergência no arquivo `.env` do servidor:
+There is an emergency key in the server's `.env` file:
 
 ```
 AI_BUDGET_ENFORCEMENT=off
 ```
 
-Com ela, e depois de reiniciar, **nenhum limite para nada**, em nenhuma
-organização, independentemente do que estiver escolhido na tela. Há também um
-meio-termo, `AI_BUDGET_ENFORCEMENT=avisar`, que rebaixa toda parada a aviso.
+With it, and after restarting, **no limits to anything**, in any
+organization, regardless of what is chosen on the screen. There is also a
+middle ground, `AI_BUDGET_ENFORCEMENT=avisar`, which downgrades every stop to a warning.
 
-A chave só sabe **afrouxar**: ela nunca liga uma proteção que ninguém escolheu. O
-valor padrão é `on`, que significa apenas *"respeite o que cada organização
-escolheu"* — e, como todo mundo nasce em "Só acompanhar", `on` não liga nada.
+The key only knows how to **loosen**: it never turns on a protection that no one chose. THE
+default value is `on`, which just means *"respect what each organization
+chose"* — and, as everyone is born with "Just follow along", `on` doesn't care at all.
 
-Quando a chave está afrouxando, o card na tela **avisa**, com o nome da variável.
-Um controle que o servidor ignora em silêncio é pior que controle nenhum.
+When the key is loosening, the card on the screen **warns**, with the name of the variable.
+A control that the server silently ignores is worse than no control at all.
 
-## Coisas menores que saíram junto
+## Smaller things that came out together
 
-- **O seletor "Ação ao atingir 100%" sumiu.** Ele oferecia "Pausar" e
-  "Desabilitar" como se fossem futuros diferentes. Não eram — nada no produto os
-  distinguia, e a escolha não tinha efeito nenhum.
-- **Os avisos de orçamento agora se apagam sozinhos** quando o gasto volta para
-  baixo do limite, quando você aumenta o teto ou quando o mês vira. Antes o
-  alerta de "limite atingido" ficava aceso para sempre.
-- **Nos painéis de administração**, o alerta de orçamento parou de gritar
-  "crítico" sobre um número que não é o do mês; ele agora diz que o valor é
-  acumulado e leva direto para a tela de saúde do cliente, que mostra o número
-  real.
+- **The "Action on reaching 100%" selector is gone.** It offered "Pause" and
+"Disable" as if they were different futures. There were — nothing in the product
+distinguished, and the choice had no effect.
+- **Budget warnings now go off on their own** when spending returns to
+below the limit, when you increase the ceiling or when the month turns. Before the
+"limit reached" alert stayed on forever.
+- **In admin panels**, the budget alert has stopped shouting
+"critical" on a number other than that of the month; it now says the value is
+accumulated and takes you directly to the customer's health screen, which shows the number
+real.
 
-## Uma limitação que você merece saber
+## A limitation you deserve to know
 
-O sistema só sabe calcular o custo de algumas famílias de modelo da Anthropic. Se
-você configurou um modelo de outro provedor (pela OpenRouter, por exemplo), o
-gasto dele **não entra na conta** — e, se ele for o modelo principal, o limite
-pode simplesmente nunca disparar.
+The system only knows how to calculate the cost of some model families from Anthropic. Se
+you have configured a template from another provider (by OpenRouter, for example), the
+spending on it **does not enter the account** — and, if it is the main model, the limit
+it may simply never fire.
 
-Quando isso acontece, o card avisa, na própria tela, que a medição está
-incompleta e que a parada pode não acontecer. Enquanto o cálculo de preço não
-cobrir todos os modelos, **acompanhe o gasto também no painel do seu provedor de
+When this happens, the card notifies you, on the screen itself, that the measurement is
+incomplete and that the stop may not happen. While the price calculation is not
+cover all models, **also monitor the expense on your provider's panel
 IA**.
 
-## Precisa fazer alguma coisa no servidor?
+## Do you need to do something on the server?
 
-Não. Rode o `update.sh` como sempre. Nenhum arquivo precisa ser editado à mão, e
-nenhuma variável nova é obrigatória — quem não tiver `AI_BUDGET_ENFORCEMENT` no
-`.env` cai no padrão, que é o comportamento descrito aqui.
+No. Run `update.sh` as usual. No files need to be edited by hand, and
+no new variables are mandatory — anyone who does not have `AI_BUDGET_ENFORCEMENT` in the
+`.env` falls into the default, which is the behavior described here.

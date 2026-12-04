@@ -1,4 +1,4 @@
-/** A NOVA TENTATIVA DA MENSAGEM QUE O CANAL MANDOU DESACELERAR — na mesma linha. */
+
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
@@ -22,16 +22,16 @@ const CONSUMER_KEY = "messages.reenvio_desacelerado";
 export const ESPERA_PADRAO_MS = 60_000;
 export const ESPERA_MINIMA_MS = 30_000;
 export const ESPERA_MAXIMA_MS = 5 * 60_000;
-/** Quanto a de trás espera a da frente da mesma conversa. */
+
 export const ESPERA_DA_FILA_MS = 15_000;
-/** Quanto a mensagem do agente espera o turno que ainda é dono dela. */
+
 export const ESPERA_DO_TURNO_MS = 30_000;
-/** A mensagem da frente só segura a de trás se foi escrita há pouco — uma presa há dias não trava a conversa. */
-const JANELA_DA_FILA_MS = 30 * 60_000;
 
-const TIPOS_DE_MIDIA = new Set(["image", "audio", "video", "document"]);
+const WINDOW_OF_QUEUE_MS = 30 * 60_000;
 
-interface LinhaDaMensagem {
+const TYPES_OF_MEDIA = new Set(["image", "audio", "video", "document"]);
+
+interface RowOfMessage {
   id: string;
   conversation_id: string;
   contact_id: string | null;
@@ -50,24 +50,24 @@ interface LinhaDaMensagem {
   updated_at: string;
 }
 
-const COLUNAS =
+const COLUMNS =
   "id, conversation_id, contact_id, direction, status, type, body, media_storage_path, media_mime, media_size_bytes, reply_to_message_id, sent_via, sent_by_user_id, metadata, created_at, updated_at";
 
-const resultado = (status: HandlerResult["status"], detail: string, retryAt?: number): HandlerResult => ({
+const result = (status: HandlerResult["status"], detail: string, retryAt?: number): HandlerResult => ({
   consumer_key: CONSUMER_KEY,
   status,
   detail,
   ...(retryAt !== undefined ? { retry_at: new Date(retryAt).toISOString() } : {}),
 });
 
-/** A espera pedida, dentro da faixa: nem martelar o canal, nem segurar a resposta por meia hora. */
-export function esperaDoPedido(esperaMs: unknown): number {
-  const pedida = typeof esperaMs === "number" && Number.isFinite(esperaMs) && esperaMs > 0 ? esperaMs : ESPERA_PADRAO_MS;
-  return Math.min(ESPERA_MAXIMA_MS, Math.max(ESPERA_MINIMA_MS, pedida));
+
+export function esperaDoPedido(waitMs: unknown): number {
+  const requested = typeof waitMs === "number" && Number.isFinite(waitMs) && waitMs > 0 ? waitMs : ESPERA_PADRAO_MS;
+  return Math.min(ESPERA_MAXIMA_MS, Math.max(ESPERA_MINIMA_MS, requested));
 }
 
-/** O que mandar de novo, lido da própria linha — ou `null` quando não dá para reconstruir. */
-function corpoDoReenvio(organizationId: string, m: LinhaDaMensagem): SendMessageInput | null {
+
+function bodyOfResend(organizationId: string, m: RowOfMessage): SendMessageInput | null {
   if (m.type === "text") {
     if (!m.body) return null;
     return {
@@ -77,10 +77,10 @@ function corpoDoReenvio(organizationId: string, m: LinhaDaMensagem): SendMessage
       ...(m.reply_to_message_id ? { reply_to_message_id: m.reply_to_message_id } : {}),
     } as SendMessageInput;
   }
-  // Mídia só da pasta desta conversa — a mesma regra do handler e do botão de
-  // reenvio.
+
+
   if (
-    TIPOS_DE_MIDIA.has(m.type) &&
+    TYPES_OF_MEDIA.has(m.type) &&
     m.media_storage_path &&
     isMediaPathOwnedBy(m.media_storage_path, organizationId, m.conversation_id)
   ) {
@@ -97,11 +97,11 @@ function corpoDoReenvio(organizationId: string, m: LinhaDaMensagem): SendMessage
   return null;
 }
 
-function atorDoReenvio(m: LinhaDaMensagem): Parameters<typeof sendMessageHandler>[1]["actor"] | null {
+function actorOfResend(m: RowOfMessage): Parameters<typeof sendMessageHandler>[1]["actor"] | null {
   if (!reenvioDesaceleradoAtende(m.sent_via)) return null;
   if (m.sent_via === "user") return m.sent_by_user_id ? { type: "user", id: m.sent_by_user_id } : null;
   if (m.sent_via === "ai") {
-    // O mesmo id que o envio original gravou (`metadata.ai_actor_id`): é dele que
+
     // sai a assinatura "por agente", e a nova tentativa não pode trocar quem assina.
     const id = typeof m.metadata?.ai_actor_id === "string" ? m.metadata.ai_actor_id : "agent-engine";
     return { type: "ai_agent", id, role: "manager" };
@@ -109,15 +109,15 @@ function atorDoReenvio(m: LinhaDaMensagem): Parameters<typeof sendMessageHandler
   return null;
 }
 
-async function turnoAindaEDono(admin: SupabaseClient, organizationId: string, messageId: string): Promise<boolean> {
-  const { data: livro } = await admin
+async function shiftStillAndOwner(admin: SupabaseClient, organizationId: string, messageId: string): Promise<boolean> {
+  const { data: book } = await admin
     .from("send_ledger")
     .select("job_id")
     .eq("organization_id", organizationId)
     .eq("crm_message_id", messageId)
     .limit(1)
     .maybeSingle();
-  const jobId = (livro as { job_id?: string } | null)?.job_id;
+  const jobId = (book as { job_id?: string } | null)?.job_id;
   if (!jobId) return false;
   const { data: job } = await admin
     .from("job_queue")
@@ -129,15 +129,12 @@ async function turnoAindaEDono(admin: SupabaseClient, organizationId: string, me
   return status === "pending" || status === "running";
 }
 
-/**
- * Há, na mesma conversa, uma mensagem escrita ANTES desta que também espera o
- * canal desacelerar (com o motivo, ou travada por outra nova tentativa)?
- */
-async function haUmaNaFrente(
+
+async function agoOneInFront(
   admin: SupabaseClient,
   organizationId: string,
-  m: LinhaDaMensagem,
-  motivo: string,
+  m: RowOfMessage,
+  reason: string,
 ): Promise<boolean> {
   const { data } = await admin
     .from("messages")
@@ -148,28 +145,28 @@ async function haUmaNaFrente(
     .eq("status", "queued")
     .neq("id", m.id)
     .lt("created_at", m.created_at)
-    .gt("created_at", new Date(Date.parse(m.created_at) - JANELA_DA_FILA_MS).toISOString())
+    .gt("created_at", new Date(Date.parse(m.created_at) - WINDOW_OF_QUEUE_MS).toISOString())
     .limit(20);
   return ((data as { metadata?: Record<string, unknown> | null }[] | null) ?? []).some(
-    (r) => r.metadata?.queued_reason === motivo || typeof r.metadata?.reenvios_automaticos === "number",
+    (r) => r.metadata?.queued_reason === reason || typeof r.metadata?.reenvios_automaticos === "number",
   );
 }
 
-/** Sem a trava (o motivo já saiu da linha), grava a falha — e só se ninguém mexeu nela depois. */
-async function marcarFalha(
+
+async function bookFailure(
   admin: SupabaseClient,
   organizationId: string,
-  m: LinhaDaMensagem,
-  falha: { codigo: string; mensagem: string },
-  travadaEm: string | null,
+  m: RowOfMessage,
+  failure: { codigo: string; mensagem: string },
+  lockedAt: string | null,
 ): Promise<void> {
   let q = admin
     .from("messages")
-    .update({ status: "failed", error_code: falha.codigo, error_message: falha.mensagem })
+    .update({ status: "failed", error_code: failure.codigo, error_message: failure.mensagem })
     .eq("organization_id", organizationId)
     .eq("id", m.id)
     .eq("status", "queued");
-  if (travadaEm) q = q.eq("updated_at", travadaEm);
+  if (lockedAt) q = q.eq("updated_at", lockedAt);
   const { data } = await q.select("id");
   if (((data as unknown[] | null) ?? []).length === 0) return;
   await emitirFalhaDeEntrega(admin, {
@@ -181,7 +178,7 @@ async function marcarFalha(
       contact_id: m.contact_id,
       contact: null,
       sent_via: m.sent_via,
-      erro: { codigo: falha.codigo, titulo: falha.mensagem },
+      erro: { codigo: failure.codigo, titulo: failure.mensagem },
     },
   });
 }
@@ -190,114 +187,114 @@ export async function tratarReenvioDesacelerado(
   row: EventRow,
   deps: { admin?: SupabaseClient; agora?: () => number; enviar?: typeof sendMessageHandler } = {},
 ): Promise<HandlerResult> {
-  const agora = deps.agora?.() ?? Date.now();
+  const now = deps.agora?.() ?? Date.now();
   const p = (row.payload ?? {}) as Record<string, unknown>;
   const messageId = typeof p.message_id === "string" ? p.message_id : null;
-  const motivo = typeof p.queued_reason === "string" ? p.queued_reason : null;
-  if (!messageId || !motivo) return resultado("skipped", "payload_incompleto");
+  const reason = typeof p.queued_reason === "string" ? p.queued_reason : null;
+  if (!messageId || !reason) return result("skipped", "payload_incompleto");
 
-  // Sem a hora do evento, tenta já: esperar sem relógio seria esperar para sempre.
-  const criadoEm = row.created_at ? Date.parse(row.created_at) : agora;
-  const quando = criadoEm + esperaDoPedido(p.espera_ms);
-  if (agora < quando) return resultado("retry", "esperando_o_canal", quando);
+
+  const createdAt = row.created_at ? Date.parse(row.created_at) : now;
+  const when = createdAt + esperaDoPedido(p.espera_ms);
+  if (now < when) return result("retry", "esperando_o_canal", when);
 
   const admin = deps.admin ?? createAdminClient();
   // ⚠️ Service role: a organização vem do EVENTO, nunca do payload.
   const org = row.organization_id;
   const { data, error } = await admin
     .from("messages")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", org)
     .eq("id", messageId)
     .maybeSingle();
-  if (error) return resultado("retry", `reading the message failed: ${error.message}`, agora + ESPERA_PADRAO_MS);
-  const m = data as LinhaDaMensagem | null;
-  if (!m) return resultado("skipped", "mensagem_inexistente");
-  if (m.direction !== "outbound" || m.status !== "queued" || m.metadata?.queued_reason !== motivo) {
-    return resultado("skipped", "ja_nao_espera");
+  if (error) return result("retry", `reading the message failed: ${error.message}`, now + ESPERA_PADRAO_MS);
+  const m = data as RowOfMessage | null;
+  if (!m) return result("skipped", "mensagem_inexistente");
+  if (m.direction !== "outbound" || m.status !== "queued" || m.metadata?.queued_reason !== reason) {
+    return result("skipped", "ja_nao_espera");
   }
 
-  const ator = atorDoReenvio(m);
-  if (!ator) return resultado("skipped", "tem_outro_dono");
-  const corpo = corpoDoReenvio(org, m);
-  if (!corpo) return resultado("skipped", "conteudo_nao_reenviavel");
+  const actor = actorOfResend(m);
+  if (!actor) return result("skipped", "tem_outro_dono");
+  const body = bodyOfResend(org, m);
+  if (!body) return result("skipped", "conteudo_nao_reenviavel");
 
-  if (m.sent_via === "ai" && (await turnoAindaEDono(admin, org, m.id))) {
-    return resultado("retry", "turno_ainda_e_dono", agora + ESPERA_DO_TURNO_MS);
+  if (m.sent_via === "ai" && (await shiftStillAndOwner(admin, org, m.id))) {
+    return result("retry", "turno_ainda_e_dono", now + ESPERA_DO_TURNO_MS);
   }
-  if (agora - criadoEm < TETO_DA_ESPERA_DA_FILA_MS && (await haUmaNaFrente(admin, org, m, motivo))) {
-    return resultado("retry", "espera_a_da_frente", agora + ESPERA_DA_FILA_MS);
+  if (now - createdAt < TETO_DA_ESPERA_DA_FILA_MS && (await agoOneInFront(admin, org, m, reason))) {
+    return result("retry", "espera_a_da_frente", now + ESPERA_DA_FILA_MS);
   }
 
-  const tentativas = typeof m.metadata?.reenvios_automaticos === "number" ? m.metadata.reenvios_automaticos : 0;
-  if (tentativas >= MAX_REENVIOS) {
-    await marcarFalha(
+  const attempts = typeof m.metadata?.reenvios_automaticos === "number" ? m.metadata.reenvios_automaticos : 0;
+  if (attempts >= MAX_REENVIOS) {
+    await bookFailure(
       admin,
       org,
       m,
       {
-        codigo: motivo,
+        codigo: reason,
         mensagem: "The channel limited the sending pace and the message didn't go out on the new automatic attempts.",
       },
       null,
     );
-    return resultado("ok", "desistiu");
+    return result("ok", "desistiu");
   }
 
-  // A TRAVA: tira o motivo (a regra do botão passa a ler "em voo") e conta a
-  // tentativa, só se a linha está como foi lida.
-  const resto = Object.fromEntries(
+
+
+  const rest = Object.fromEntries(
     Object.entries(m.metadata ?? {}).filter(([k]) => k !== "queued_reason" && k !== "reenvios_automaticos"),
   );
-  const { data: travada } = await admin
+  const { data: locked } = await admin
     .from("messages")
-    .update({ metadata: { ...resto, reenvios_automaticos: tentativas + 1 } })
+    .update({ metadata: { ...rest, reenvios_automaticos: attempts + 1 } })
     .eq("organization_id", org)
     .eq("id", m.id)
     .eq("status", "queued")
     .eq("updated_at", m.updated_at)
     .select("id, updated_at")
     .maybeSingle();
-  if (!travada) return resultado("skipped", "outro_reenvio_em_curso");
-  const travadaEm = (travada as { updated_at: string }).updated_at;
+  if (!locked) return result("skipped", "outro_reenvio_em_curso");
+  const lockedAt = (locked as { updated_at: string }).updated_at;
 
-  const enviar = deps.enviar ?? sendMessageHandler;
+  const send = deps.enviar ?? sendMessageHandler;
   try {
-    const enviada = await enviar(
+    const sent = await send(
       admin,
       {
         organization_id: org,
-        actor: ator,
-        requestId: `reenvio-desacelerado:${m.id}:${tentativas + 1}`,
+        actor: actor,
+        requestId: `reenvio-desacelerado:${m.id}:${attempts + 1}`,
         internalMessageId: m.id,
       },
-      corpo,
+      body,
     );
     // `queued` de novo: o canal desacelerou outra vez, e o envio já emitiu o
-    // próximo pedido. `failed`: o envio gravou a falha e o porquê.
-    return resultado("ok", `reenvio_${enviada.status}`);
+
+    return result("ok", `reenvio_${sent.status}`);
   } catch (err) {
     if (err instanceof ApiError) {
       // Recusa ANTES de tocar o canal (contato bloqueado, canal arquivado, janela
-      // fechada…):
-      await marcarFalha(admin, org, m, { codigo: err.code, mensagem: err.message }, travadaEm);
-      return resultado("ok", `recusado_${err.code}`);
+
+      await bookFailure(admin, org, m, { codigo: err.code, mensagem: err.message }, lockedAt);
+      return result("ok", `recusado_${err.code}`);
     }
-    // Erro inesperado (rede, banco): devolve o motivo para o próximo tique —
-    // e só se ninguém mexeu na linha depois da trava.
+
+
     await admin
       .from("messages")
-      .update({ metadata: { ...resto, reenvios_automaticos: tentativas + 1, queued_reason: motivo } })
+      .update({ metadata: { ...rest, reenvios_automaticos: attempts + 1, queued_reason: reason } })
       .eq("organization_id", org)
       .eq("id", m.id)
       .eq("status", "queued")
-      .eq("updated_at", travadaEm);
+      .eq("updated_at", lockedAt);
     logger.warn("[reenvio-desacelerado] a nova tentativa lançou", {
       organization_id: org,
       message_id: m.id,
       detail: err instanceof Error ? err.message.slice(0, 160) : String(err),
     });
-    return resultado("retry", "falha_transitoria", agora + ESPERA_PADRAO_MS);
+    return result("retry", "falha_transitoria", now + ESPERA_PADRAO_MS);
   }
 }
 

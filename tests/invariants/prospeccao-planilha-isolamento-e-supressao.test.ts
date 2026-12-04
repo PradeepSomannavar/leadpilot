@@ -2,27 +2,27 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
 
-/** Namespace próprio (30300000-): semente idempotente e sem colisão em paralelo. */
-const ORG_A = "30300000-0000-4000-8000-00000000000a";
-const ORG_B = "30300000-0000-4000-8000-00000000000b";
-const CAMPANHA_A = "30300000-1111-4000-8000-00000000000a";
-const CAMPANHA_B = "30300000-1111-4000-8000-00000000000b";
-const FONE_COMPARTILHADO = "+5511999990001";
-const FONE_ANONIMIZADO = "+5511988880002";
-const FONE_NOVO = "+5511977770003";
 
-function valor(consulta: string): string {
-  return sql(consulta).split("\n").at(-1) ?? "";
+const ORG = "30300000-0000-4000-8000-00000000000a";
+const ORG_B = "30300000-0000-4000-8000-00000000000b";
+const CAMPAIGN = "30300000-1111-4000-8000-00000000000a";
+const CAMPAIGN_B = "30300000-1111-4000-8000-00000000000b";
+const PHONE_SHARED = "+5511999990001";
+const PHONE_ANONIMIZADO = "+5511988880002";
+const PHONE_NEW = "+5511977770003";
+
+function value(query: string): string {
+  return sql(query).split("\n").at(-1) ?? "";
 }
 
-/** O insert de `gravarCandidatos`, sem tirar nem pôr; devolve quantas linhas ENTRARAM. */
-function inserirPlanilha(org: string, campanha: string, placeId: string, telefone: string): number {
+
+function insertSpreadsheet(org: string, campaign: string, placeId: string, phone: string): number {
   return Number(
-    valor(`
+    value(`
       with ins as (
         insert into public.prospecting_candidates(organization_id,campaign_id,place_id,phone,data)
-        values ('${org}','${campanha}','${placeId}','${telefone}',
-          jsonb_build_object('key','${placeId}','name','Empresa da planilha','phone','${telefone}'))
+        values ('${org}','${campaign}','${placeId}','${phone}',
+          jsonb_build_object('key','${placeId}','name','Empresa da planilha','phone','${phone}'))
         on conflict do nothing
         returning 1
       )
@@ -31,10 +31,10 @@ function inserirPlanilha(org: string, campanha: string, placeId: string, telefon
   );
 }
 
-function candidatosDoTelefone(org: string, telefone: string): number {
+function candidatesOfPhone(org: string, phone: string): number {
   return Number(
-    valor(
-      `select count(*) from public.prospecting_candidates where organization_id = '${org}' and phone = '${telefone}';`,
+    value(
+      `select count(*) from public.prospecting_candidates where organization_id = '${org}' and phone = '${phone}';`,
     ),
   );
 }
@@ -44,28 +44,28 @@ beforeAll(() => {
     set search_path = public, extensions, pg_temp;
 
     insert into public.organizations (id, slug, legal_name, display_name) values
-      ('${ORG_A}', 'planilha-a-0303', 'Planilha A', 'Planilha A'),
+      ('${ORG}', 'planilha-a-0303', 'Planilha A', 'Planilha A'),
       ('${ORG_B}', 'planilha-b-0303', 'Planilha B', 'Planilha B')
       on conflict do nothing;
 
     insert into public.prospecting_campaigns (id, organization_id, request_id, name, search, search_status) values
-      ('${CAMPANHA_A}', '${ORG_A}', gen_random_uuid(), 'Planilha A', '{"origem":"importacao"}'::jsonb, 'succeeded'),
-      ('${CAMPANHA_B}', '${ORG_B}', gen_random_uuid(), 'Planilha B', '{"origem":"importacao"}'::jsonb, 'succeeded')
+      ('${CAMPAIGN}', '${ORG}', gen_random_uuid(), 'Planilha A', '{"origem":"importacao"}'::jsonb, 'succeeded'),
+      ('${CAMPAIGN_B}', '${ORG_B}', gen_random_uuid(), 'Planilha B', '{"origem":"importacao"}'::jsonb, 'succeeded')
       on conflict (id) do nothing;
 
-    delete from public.prospecting_candidates where organization_id in ('${ORG_A}', '${ORG_B}');
+    delete from public.prospecting_candidates where organization_id in ('${ORG}', '${ORG_B}');
 
     -- A empresa que a organização B já tem na lista dela.
     insert into public.prospecting_candidates (organization_id, campaign_id, place_id, phone, data)
-      values ('${ORG_B}', '${CAMPANHA_B}', 'planilha:${FONE_COMPARTILHADO}', '${FONE_COMPARTILHADO}',
-        jsonb_build_object('key','planilha:${FONE_COMPARTILHADO}','name','Empresa da B'));
+      values ('${ORG_B}', '${CAMPAIGN_B}', 'planilha:${PHONE_SHARED}', '${PHONE_SHARED}',
+        jsonb_build_object('key','planilha:${PHONE_SHARED}','name','Empresa da B'));
 
     -- Quem foi anonimizado na A: o que a função de anonimização deixa (sal + HMACs; o
     -- telefone e o place_id originais somem).
     insert into public.prospecting_candidates (id, organization_id, campaign_id, place_id, phone, data)
-      values ('30300000-3333-4000-8000-000000000001', '${ORG_A}', '${CAMPANHA_A}',
-        'planilha:${FONE_ANONIMIZADO}', '${FONE_ANONIMIZADO}',
-        jsonb_build_object('key','planilha:${FONE_ANONIMIZADO}','name','Quem pediu exclusão'));
+      values ('30300000-3333-4000-8000-000000000001', '${ORG}', '${CAMPAIGN}',
+        'planilha:${PHONE_ANONIMIZADO}', '${PHONE_ANONIMIZADO}',
+        jsonb_build_object('key','planilha:${PHONE_ANONIMIZADO}','name','Quem pediu exclusão'));
     update public.prospecting_candidates
        set suppression_salt = gen_random_bytes(32)
      where id = '30300000-3333-4000-8000-000000000001';
@@ -79,43 +79,43 @@ beforeAll(() => {
   `);
 });
 
-describe("planilha de prospecção — isolamento entre organizações", () => {
-  it("a pré-condição existe: a B tem o telefone e a A ainda não", () => {
-    expect(candidatosDoTelefone(ORG_B, FONE_COMPARTILHADO)).toBe(1);
-    expect(candidatosDoTelefone(ORG_A, FONE_COMPARTILHADO)).toBe(0);
+describe("prospecting spreadsheet — isolation between organizations", () => {
+  it("the precondition exists: B has the phone and A does not yet", () => {
+    expect(candidatesOfPhone(ORG_B, PHONE_SHARED)).toBe(1);
+    expect(candidatesOfPhone(ORG, PHONE_SHARED)).toBe(0);
   });
 
-  it("o telefone que já é candidato na B ENTRA na A, e a B continua com uma só linha", () => {
-    expect(inserirPlanilha(ORG_A, CAMPANHA_A, `planilha:${FONE_COMPARTILHADO}`, FONE_COMPARTILHADO)).toBe(1);
-    expect(candidatosDoTelefone(ORG_A, FONE_COMPARTILHADO)).toBe(1);
-    expect(candidatosDoTelefone(ORG_B, FONE_COMPARTILHADO)).toBe(1);
+  it("the phone that is already a candidate at B ENTERS A, and B continues with just one line", () => {
+    expect(insertSpreadsheet(ORG, CAMPAIGN, `planilha:${PHONE_SHARED}`, PHONE_SHARED)).toBe(1);
+    expect(candidatesOfPhone(ORG, PHONE_SHARED)).toBe(1);
+    expect(candidatesOfPhone(ORG_B, PHONE_SHARED)).toBe(1);
   });
 
-  it("reenviar a mesma planilha na A não duplica: o segundo insert grava 0 linhas", () => {
-    expect(inserirPlanilha(ORG_A, CAMPANHA_A, `planilha:${FONE_COMPARTILHADO}`, FONE_COMPARTILHADO)).toBe(0);
-    expect(candidatosDoTelefone(ORG_A, FONE_COMPARTILHADO)).toBe(1);
+  it("resending the same spreadsheet in A does not duplicate: the second insert writes 0 rows", () => {
+    expect(insertSpreadsheet(ORG, CAMPAIGN, `planilha:${PHONE_SHARED}`, PHONE_SHARED)).toBe(0);
+    expect(candidatesOfPhone(ORG, PHONE_SHARED)).toBe(1);
   });
 });
 
-describe("planilha de prospecção — quem foi excluído a pedido do titular não volta", () => {
-  it("controle: um telefone qualquer ainda entra na mesma organização (o 0 abaixo não é defeito do cenário)", () => {
-    expect(inserirPlanilha(ORG_A, CAMPANHA_A, `planilha:${FONE_NOVO}`, FONE_NOVO)).toBe(1);
+describe("prospecting spreadsheet — anyone who was excluded at the request of the holder does not return", () => {
+  it("control: any phone still enters the same organization (the 0 below is not a defect in the scenario)", () => {
+    expect(insertSpreadsheet(ORG, CAMPAIGN, `planilha:${PHONE_NEW}`, PHONE_NEW)).toBe(1);
   });
 
-  it("a semente está anonimizada: sem telefone legível e com a supressão de pé", () => {
+  it("the seed is anonymized: without readable telephone number and with foot suppression", () => {
     expect(
-      valor(
+      value(
         `select (phone is null and suppression_salt is not null and suppression_phone is not null)::text from public.prospecting_candidates where id = '30300000-3333-4000-8000-000000000001';`,
       ),
     ).toBe("true");
   });
 
-  it("o mesmo telefone, com OUTRO place_id planilha:, é recusado pelo gatilho (0 linhas)", () => {
-    expect(inserirPlanilha(ORG_A, CAMPANHA_A, "planilha:outra-grafia", FONE_ANONIMIZADO)).toBe(0);
-    expect(candidatosDoTelefone(ORG_A, FONE_ANONIMIZADO)).toBe(0);
+  it("the same phone, with ANOTHER sheet: place_id, is rejected by the trigger (0 lines)", () => {
+    expect(insertSpreadsheet(ORG, CAMPAIGN, "planilha:outra-grafia", PHONE_ANONIMIZADO)).toBe(0);
+    expect(candidatesOfPhone(ORG, PHONE_ANONIMIZADO)).toBe(0);
   });
 
-  it("a supressão é da organização: na B o mesmo telefone ainda entra", () => {
-    expect(inserirPlanilha(ORG_B, CAMPANHA_B, `planilha:${FONE_ANONIMIZADO}`, FONE_ANONIMIZADO)).toBe(1);
+  it("the suppression belongs to the organization: in B the same phone still comes in", () => {
+    expect(insertSpreadsheet(ORG_B, CAMPAIGN_B, `planilha:${PHONE_ANONIMIZADO}`, PHONE_ANONIMIZADO)).toBe(1);
   });
 });

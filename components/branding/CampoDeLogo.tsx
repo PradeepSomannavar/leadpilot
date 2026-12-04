@@ -1,6 +1,5 @@
 "use client";
 
-/** O campo do logo — subir, ver nas DUAS superfícies, e remover. */
 
 import { useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -15,40 +14,26 @@ import { TAMANHO_MAXIMO_DO_LOGO } from "@/lib/branding/logo";
 import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
 import { useT } from "@/hooks/i18n/useT";
 
-/** A superfície onde o logo de fato aparece, em cada tema. Lida, nunca digitada. */
-function superficie(tema: "claro" | "escuro"): string {
-  const encontrada = REGUA_DO_PRODUTO[tema].base.find((b) => b.chave === "--color-surface");
-  // O `??` não é zelo abstrato: `base` é `readonly {...}[]`, então o compilador
-  // não garante que a chave exista.
-  return encontrada?.hex ?? REGUA_DO_PRODUTO[tema].base[0]?.hex ?? "#ffffff";
+function surface(theme: "claro" | "escuro"): string {
+  const found = REGUA_DO_PRODUTO[theme].base.find((b) => b.chave === "--color-surface");
+  return found?.hex ?? REGUA_DO_PRODUTO[theme].base[0]?.hex ?? "#ffffff";
 }
 
-const SUPERFICIE_CLARA = superficie("claro");
-const SUPERFICIE_ESCURA = superficie("escuro");
+const SURFACE_LIGHT = surface("claro");
+const SURFACE_DARK = surface("escuro");
 
 export type EscopoDoLogo = "instalacao" | "organizacao";
 
 interface Props {
   readonly escopo: EscopoDoLogo;
-  /**
-   * O logo que ESTA camada gravou, já como URL pública. `url: null` = esta
-   * camada não tem logo próprio — e aí quem aparece é `logoHerdado`.
-   */
   readonly logoDaCamada: { readonly url: string | null; readonly escuraUrl?: string | null };
-  /**
-   * O que o produto mostra quando esta camada não tem nada. `null` = ninguém tem
-   * logo, e a interface aparece com o NOME em texto.
-   */
   readonly logoHerdado: string | null;
   readonly logoEscuroHerdado?: string | null;
-  /** Uma frase dizendo de quem é o logo herdado ("do sistema", "da instalação"). */
   readonly origemDoHerdado: string;
-  /** O nome em vigor — vira o `alt` da prévia e o texto do caso sem logo. */
   readonly nomeEmVigor: string;
 }
 
-/** Mensagem por código de recusa da rota. */
-const ERRO_EM_PORTUGUES: Record<string, string> = {
+const ERROR_IN_PORTUGUESE: Record<string, string> = {
   unauthenticated: "Your session expired. Sign in again to change the logo.",
   forbidden_role: "You don't have permission to change this logo.",
   forbidden_tenant: "No active company in this session.",
@@ -56,151 +41,140 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
   rate_limited: "Too many changes in a row. Try again in a few minutes.",
 };
 
-/** A frase da recusa por teto — a MESMA que a rota responde. */
-const RAZAO_DO_TETO =
+const REASON_OF_LIMIT =
   "The logo needs to be up to 512 KB. A larger file goes entirely to the browser on every page.";
 
 export function CampoDeLogo({
-  escopo,
-  logoDaCamada,
-  logoHerdado,
-  logoEscuroHerdado,
-  origemDoHerdado,
-  nomeEmVigor,
+  escopo: scope,
+  logoDaCamada: logoOfLayer,
+  logoHerdado: logoInherited,
+  logoEscuroHerdado: logoDarkInherited,
+  origemDoHerdado: sourceOfInherited,
+  nomeEmVigor: nameInEffect,
 }: Props) {
   const t = useT();
   const router = useRouter();
-  const entrada = useRef<HTMLInputElement>(null);
-  const [enviando, setEnviando] = useState(false);
+  const entry = useRef<HTMLInputElement>(null);
+  const [sending, setSending] = useState(false);
   /** Marcador de HIDRATAÇÃO, lido pelo e2e antes de `setInputFiles`. */
-  const hidratado = useSyncExternalStore(
+  const hydrated = useSyncExternalStore(
     () => () => {},
     () => true,
     () => false,
   );
   const [, startTransition] = useTransition();
 
-  /** ⚠️ O LOGO DESTA CAMADA VEM DO SERVIDOR E É ATUALIZADO PELO CORPO DA RESPOSTA. */
-  const [logoGravado, setLogoGravado] = useState<string | null>(logoDaCamada.url);
-  const [logoEscuroGravado, setLogoEscuroGravado] = useState<string | null>(
-    logoDaCamada.escuraUrl ?? null,
+  const [logoStored, setLogoStored] = useState<string | null>(logoOfLayer.url);
+  const [logoDarkStored, setLogoDarkStored] = useState<string | null>(
+    logoOfLayer.escuraUrl ?? null,
   );
-  const [ultimoDoServidor, setUltimoDoServidor] = useState(logoDaCamada);
-  if (logoDaCamada !== ultimoDoServidor) {
-    setUltimoDoServidor(logoDaCamada);
-    setLogoGravado(logoDaCamada.url);
-    setLogoEscuroGravado(logoDaCamada.escuraUrl ?? null);
+  const [lastOfServer, setLastOfServer] = useState(logoOfLayer);
+  if (logoOfLayer !== lastOfServer) {
+    setLastOfServer(logoOfLayer);
+    setLogoStored(logoOfLayer.url);
+    setLogoDarkStored(logoOfLayer.escuraUrl ?? null);
   }
 
-  const emVigor = logoGravado ?? logoHerdado;
-  const escuroEmVigor = logoEscuroGravado ?? (logoGravado ? null : logoEscuroHerdado);
+  const inEffect = logoStored ?? logoInherited;
+  const escuroEmVigor = logoDarkStored ?? (logoStored ? null : logoDarkInherited);
 
-  /** O `logo_url` que a rota acabou de gravar para ESTA camada. */
-  async function logoDaResposta(resposta: Response): Promise<string | null | undefined> {
-    const corpo = (await resposta.json().catch(() => null)) as {
+  async function logoOfResponse(response: Response): Promise<string | null | undefined> {
+    const bodyLocal = (await response.json().catch(() => null)) as {
       data?: { logo_url?: string | null };
     } | null;
-    return corpo?.data?.logo_url;
+    return bodyLocal?.data?.logo_url;
   }
 
-  /** A mensagem da rota, quando ela souber nomear a recusa. */
-  async function razaoDaFalha(resposta: Response): Promise<string> {
-    const corpo = (await resposta.json().catch(() => null)) as {
+  async function reasonOfFailure(responseLocal: Response): Promise<string> {
+    const bodyLocal2 = (await responseLocal.json().catch(() => null)) as {
       error?: { code?: string; message?: string };
     } | null;
-    const codigo = corpo?.error?.code ?? "";
+    const codeLocal = bodyLocal2?.error?.code ?? "";
     return t(
-      ERRO_EM_PORTUGUES[codigo] ?? corpo?.error?.message ?? "Couldn't change the logo right now.",
+      ERROR_IN_PORTUGUESE[codeLocal] ?? bodyLocal2?.error?.message ?? "Couldn't change the logo right now.",
     );
   }
 
-  async function enviar(arquivoEscolhido: File, tema: "claro" | "escuro" = "claro") {
-    setEnviando(true);
+  async function send(fileChosen: File, themeLocal: "claro" | "escuro" = "claro") {
+    setSending(true);
     try {
-      /** O AJUSTE, AQUI E ANTES DO `FormData` — e não no servidor. */
-      const { arquivo, recusar } = await ajustarLogo(arquivoEscolhido, lonaDoNavegador);
-      if (recusar) {
-        toast.error(t(RAZAO_DO_TETO));
+      const { arquivo: file, recusar: reject } = await ajustarLogo(fileChosen, lonaDoNavegador);
+      if (reject) {
+        toast.error(t(REASON_OF_LIMIT));
         return;
       }
 
-      const corpo = new FormData();
-      corpo.set("escopo", escopo);
-      corpo.set("tema", tema);
-      corpo.set("file", arquivo);
-      const resposta = await fetch("/api/v1/marca/logo", { method: "POST", body: corpo });
-      if (!resposta.ok) {
-        toast.error(await razaoDaFalha(resposta));
+      const bodyLocal3 = new FormData();
+      bodyLocal3.set("escopo", scope);
+      bodyLocal3.set("tema", themeLocal);
+      bodyLocal3.set("file", file);
+      const responseLocal2 = await fetch("/api/v1/marca/logo", { method: "POST", body: bodyLocal3 });
+      if (!responseLocal2.ok) {
+        toast.error(await reasonOfFailure(responseLocal2));
         return;
       }
       toast.success(t("Logo updated."));
-      const gravado = await logoDaResposta(resposta);
-      if (gravado !== undefined) {
-        if (tema === "escuro") setLogoEscuroGravado(gravado);
-        else setLogoGravado(gravado);
+      const stored = await logoOfResponse(responseLocal2);
+      if (stored !== undefined) {
+        if (themeLocal === "escuro") setLogoDarkStored(stored);
+        else setLogoStored(stored);
       }
       startTransition(() => router.refresh());
     } finally {
-      setEnviando(false);
-      // Sem isto, escolher o MESMO arquivo de novo (depois de uma falha) não
-      // dispara `change` e a tela parece travada.
-      if (entrada.current) entrada.current.value = "";
+      setSending(false);
+      if (entry.current) entry.current.value = "";
     }
   }
 
-  async function remover(tema: "claro" | "escuro" = "claro") {
-    setEnviando(true);
+  async function remove(themeLocal2: "claro" | "escuro" = "claro") {
+    setSending(true);
     try {
-      const resposta = await fetch(`/api/v1/marca/logo?escopo=${escopo}&tema=${tema}`, {
+      const responseLocal3 = await fetch(`/api/v1/marca/logo?escopo=${scope}&tema=${themeLocal2}`, {
         method: "DELETE",
       });
-      if (!resposta.ok) {
-        toast.error(await razaoDaFalha(resposta));
+      if (!responseLocal3.ok) {
+        toast.error(await reasonOfFailure(responseLocal3));
         return;
       }
       toast.success(t("Logo removed."));
-      // A rota devolve `logo_url: null` — "esta camada ficou sem logo próprio" —,
-      // e é isso que faz a prévia cair no herdado sem esperar o refresh.
-      const gravado = await logoDaResposta(resposta);
-      if (gravado !== undefined) {
-        if (tema === "escuro") setLogoEscuroGravado(gravado);
-        else setLogoGravado(gravado);
+      const storedLocal = await logoOfResponse(responseLocal3);
+      if (storedLocal !== undefined) {
+        if (themeLocal2 === "escuro") setLogoDarkStored(storedLocal);
+        else setLogoStored(storedLocal);
       }
       startTransition(() => router.refresh());
     } finally {
-      setEnviando(false);
+      setSending(false);
     }
   }
 
   return (
     <div
       className="space-y-4"
-      data-campo-de-logo={escopo}
-      data-hidratado={hidratado ? "" : undefined}
+      data-campo-de-logo={scope}
+      data-hidratado={hydrated ? "" : undefined}
     >
       <div className="space-y-2">
-        <Label htmlFor={`logo-${escopo}`}>{t("Logo")}</Label>
+        <Label htmlFor={`logo-${scope}`}>{t("Logo")}</Label>
         <div className="flex flex-wrap items-center gap-3">
           <input
-            ref={entrada}
-            id={`logo-${escopo}`}
+            ref={entry}
+            id={`logo-${scope}`}
             type="file"
-            // `image/png,image/jpeg` FILTRA o seletor de arquivos, não decide
-            // nada: quem decide é o farejador de bytes do servidor.
             accept="image/png,image/jpeg"
-            disabled={enviando}
+            disabled={sending}
             onChange={(e) => {
-              const arquivo = e.target.files?.[0];
-              if (arquivo) void enviar(arquivo);
+              const fileLocal = e.target.files?.[0];
+              if (fileLocal) void send(fileLocal);
             }}
             className="max-w-xs text-sm file:mr-3 file:cursor-pointer file:rounded-sm file:border file:border-border file:bg-surface-elevated file:px-3 file:py-1.5 file:text-sm"
           />
-          {logoGravado ? (
+          {logoStored ? (
             <Button
               type="button"
               variant="outline"
-              onClick={() => void remover()}
-              disabled={enviando}
+              onClick={() => void remove()}
+              disabled={sending}
             >
               {t("Remove")}
             </Button>
@@ -215,26 +189,26 @@ export function CampoDeLogo({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor={`logo-escuro-${escopo}`}>{t("Logo for dark theme (optional)")}</Label>
+        <Label htmlFor={`logo-escuro-${scope}`}>{t("Logo for dark theme (optional)")}</Label>
         <div className="flex flex-wrap items-center gap-3">
           <input
-            id={`logo-escuro-${escopo}`}
+            id={`logo-escuro-${scope}`}
             type="file"
             accept="image/png,image/jpeg"
-            disabled={enviando}
+            disabled={sending}
             onChange={(e) => {
-              const arquivo = e.target.files?.[0];
-              if (arquivo) void enviar(arquivo, "escuro");
+              const fileLocal2 = e.target.files?.[0];
+              if (fileLocal2) void send(fileLocal2, "escuro");
               e.target.value = "";
             }}
             className="max-w-xs text-sm file:mr-3 file:cursor-pointer file:rounded-sm file:border file:border-border file:bg-surface-elevated file:px-3 file:py-1.5 file:text-sm"
           />
-          {logoEscuroGravado ? (
+          {logoDarkStored ? (
             <Button
               type="button"
               variant="outline"
-              onClick={() => void remover("escuro")}
-              disabled={enviando}
+              onClick={() => void remove("escuro")}
+              disabled={sending}
             >
               {t("Remove dark logo")}
             </Button>
@@ -249,34 +223,27 @@ export function CampoDeLogo({
 
       <div className="space-y-2">
         <p className="text-sm text-text-muted">
-          {/*
-            `logoGravado`, e não a prop: com a prop, a tela diria "Sem logo
-            próprio" LOGO ACIMA da prévia mostrando o logo que a pessoa acabou de
-            subir, até o refresh chegar (ou para sempre, quando ele é abortado).
-          */}
-          {logoGravado
+          {logoStored
             ? t("How the logo looks in the system's two appearances:")
-            : `${t("With no logo of its own, the system uses the logo")} ${t(origemDoHerdado)}. ${t("Here's how it looks:")}`}
+            : `${t("With no logo of its own, the system uses the logo")} ${t(sourceOfInherited)}. ${t("Here's how it looks:")}`}
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           {(
             [
-              { rotulo: t("Light appearance"), fundo: SUPERFICIE_CLARA },
-              { rotulo: t("Dark appearance"), fundo: SUPERFICIE_ESCURA },
+              { rotulo: t("Light appearance"), fundo: SURFACE_LIGHT },
+              { rotulo: t("Dark appearance"), fundo: SURFACE_DARK },
             ] as const
-          ).map(({ rotulo, fundo }) => (
-            <div key={rotulo} className="space-y-1">
+          ).map(({ rotulo: label, fundo: background }) => (
+            <div key={label} className="space-y-1">
               <div
-                data-previa-do-logo={rotulo === t("Light appearance") ? "claro" : "escuro"}
+                data-previa-do-logo={label === t("Light appearance") ? "claro" : "escuro"}
                 className="flex h-24 items-center justify-center rounded-sm border border-border px-4"
-                style={{ backgroundColor: fundo }}
+                style={{ backgroundColor: background }}
               >
-                {(rotulo === t("Dark appearance") ? escuroEmVigor || emVigor : emVigor) ? (
-                  // A arte específica dispensa a moldura; o logo único conserva
-                  // a proteção do #659. A prévia simula ambos os temas lado a lado.
+                {(label === t("Dark appearance") ? escuroEmVigor || inEffect : inEffect) ? (
                   <span
                     className={
-                      rotulo === t("Dark appearance") && !escuroEmVigor
+                      label === t("Dark appearance") && !escuroEmVigor
                         ? "rounded-md bg-white px-2 py-1 shadow-sm"
                         : undefined
                     }
@@ -290,25 +257,23 @@ export function CampoDeLogo({
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={
-                        (rotulo === t("Dark appearance") ? escuroEmVigor || emVigor : emVigor) ??
+                        (label === t("Dark appearance") ? escuroEmVigor || inEffect : inEffect) ??
                         undefined
                       }
-                      alt={nomeEmVigor}
+                      alt={nameInEffect}
                       className="max-h-12 w-auto max-w-full object-contain"
                     />
                   </span>
                 ) : (
                   <span
                     className="text-sm font-semibold tracking-tight"
-                    // O texto acompanha a SUPERFÍCIE, não o tema em que a pessoa
-                    // está: um `text-*` do Tailwind sumiria no quadro oposto.
-                    style={{ color: melhorFrenteSobre(fundo) }}
+                    style={{ color: melhorFrenteSobre(background) }}
                   >
-                    {nomeEmVigor}
+                    {nameInEffect}
                   </span>
                 )}
               </div>
-              <p className="text-xs text-text-muted">{t(rotulo)}</p>
+              <p className="text-xs text-text-muted">{t(label)}</p>
             </div>
           ))}
         </div>

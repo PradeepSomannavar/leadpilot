@@ -2,28 +2,26 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
-/** A altura das faixas de cima, publicada no `<html>` para quem precisa descontá-la. */
 export const VARIAVEL_DAS_FAIXAS = "--faixas-de-cima";
 
-/** AS FAIXAS DO TOPO (canal caído, impersonação, cobrança) E A ALTURA DELAS. */
 export function FaixasDeCima({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const elemento = ref.current;
-    if (!elemento) return;
-    const raiz = document.documentElement;
-    const publicar = () =>
-      raiz.style.setProperty(
+    const element = ref.current;
+    if (!element) return;
+    const root = document.documentElement;
+    const publish = () =>
+      root.style.setProperty(
         VARIAVEL_DAS_FAIXAS,
-        `${Math.ceil(elemento.getBoundingClientRect().height)}px`,
+        `${Math.ceil(element.getBoundingClientRect().height)}px`,
       );
-    publicar();
-    const observador = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(publicar);
-    observador?.observe(elemento);
+    publish();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(publish);
+    observer?.observe(element);
     return () => {
-      observador?.disconnect();
-      raiz.style.removeProperty(VARIAVEL_DAS_FAIXAS);
+      observer?.disconnect();
+      root.style.removeProperty(VARIAVEL_DAS_FAIXAS);
     };
   }, []);
 

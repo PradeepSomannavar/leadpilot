@@ -2,23 +2,23 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
-/** Título estável para deduplicar e depois resolver o incidente. */
+
 export const TITULO_LACO_EVENT_LOG_DEGRADADO =
   "Fast event processing is in degraded mode";
 
-const CORPO_LACO_EVENT_LOG_DEGRADADO =
+const BODY_LOOP_EVENT_LOG_DEGRADED =
   "Fast event_log processing didn't load on this worker. The safety cron keeps processing the queue, but automations and derived effects may take up to about 1 minute longer. Whoever administers the installation should review the worker.";
 
-type EstadoDoAviso = "degradado" | "saudavel";
+type NoticeState = "degradado" | "saudavel";
 
-/** Fecha o laço visível do worker sem transformar a Central em causa de queda. */
+
 export async function sincronizarAvisoDoLacoDeEventLog(
   admin: SupabaseClient,
-  estado: EstadoDoAviso,
+  state: NoticeState,
   log: Logger,
 ): Promise<void> {
   try {
-    if (estado === "saudavel") {
+    if (state === "saudavel") {
       const { error } = await admin
         .from("agent_inbox_items")
         .update({ status: "resolved", resolved_at: new Date().toISOString() })
@@ -29,45 +29,45 @@ export async function sincronizarAvisoDoLacoDeEventLog(
       return;
     }
 
-    const { data: organizacoes, error: erroOrganizacoes } = await admin
+    const { data: organizations, error: errorOrganizations } = await admin
       .from("organizations")
       .select("id");
-    if (erroOrganizacoes) throw new Error(`list organizations: ${erroOrganizacoes.message}`);
+    if (errorOrganizations) throw new Error(`list organizations: ${errorOrganizations.message}`);
 
-    const ids = (organizacoes ?? []).map((o) => o.id as string).filter(Boolean);
+    const ids = (organizations ?? []).map((o) => o.id as string).filter(Boolean);
     if (ids.length === 0) return;
 
-    const { data: existentes, error: erroExistentes } = await admin
+    const { data: existing, error: errorExisting } = await admin
       .from("agent_inbox_items")
       .select("organization_id")
       .eq("kind", "other")
       .eq("title", TITULO_LACO_EVENT_LOG_DEGRADADO)
       .eq("status", "open");
-    if (erroExistentes) throw new Error(`list existing notifications: ${erroExistentes.message}`);
+    if (errorExisting) throw new Error(`list existing notifications: ${errorExisting.message}`);
 
-    const jaAvisadas = new Set(
-      (existentes ?? [])
+    const alreadyNotified = new Set(
+      (existing ?? [])
         .map((item) => item.organization_id as string | null)
         .filter((id): id is string => typeof id === "string"),
     );
-    const faltantes = ids.filter((id) => !jaAvisadas.has(id));
-    if (faltantes.length === 0) return;
+    const missing = ids.filter((id) => !alreadyNotified.has(id));
+    if (missing.length === 0) return;
 
-    const { error: erroInsert } = await admin.from("agent_inbox_items").insert(
-      faltantes.map((organization_id) => ({
+    const { error: errorInsert } = await admin.from("agent_inbox_items").insert(
+      missing.map((organization_id) => ({
         organization_id,
         kind: "other",
         severity: "warn",
         title: TITULO_LACO_EVENT_LOG_DEGRADADO,
-        body: CORPO_LACO_EVENT_LOG_DEGRADADO,
+        body: BODY_LOOP_EVENT_LOG_DEGRADED,
         ref_kind: null,
         ref_id: null,
       })),
     );
-    if (erroInsert) throw new Error(`open notification: ${erroInsert.message}`);
+    if (errorInsert) throw new Error(`open notification: ${errorInsert.message}`);
   } catch (err) {
-    // `warn`, e não `error`: o aviso na Central é acessório. O incidente do
-    // laço já tem o seu `log.error` em `carregarDepsDoLaco`, e o gate da #604 …
+
+
     log.warn("event-log drain: falhei ao sincronizar o aviso de degradação na Central", {
       error: (err instanceof Error ? err.message : String(err)).slice(0, 300),
     });

@@ -11,10 +11,10 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { CustomFieldsEditor } from "@/components/contacts/CustomFieldsEditor";
 
-const RAIZ = process.cwd();
-const fonte = (arquivo: string) => readFileSync(join(RAIZ, arquivo), "utf8");
+const ROOT = process.cwd();
+const source = (file: string) => readFileSync(join(ROOT, file), "utf8");
 
-/** Um funil com os três estados: campo do contato, do negócio e sem escopo. */
+
 const SETTINGS = {
   fields: [
     { key: "cor_favorita", label: "Cor favorita", type: "text", escopo: "contato" },
@@ -25,8 +25,8 @@ const SETTINGS = {
 
 afterEach(cleanup);
 
-describe("o campo de contato não vaza para o card (issue #2791)", () => {
-  it("a ficha do contato mostra o campo do contato e NÃO os do negócio", () => {
+describe("the contact field does not leak onto the card (issue #2791)", () => {
+  it("the contact form shows the contact field and NOT the business field", () => {
     render(
       <CustomFieldsEditor
         mode="contact"
@@ -37,11 +37,11 @@ describe("o campo de contato não vaza para o card (issue #2791)", () => {
     );
     expect(screen.getByText("Cor favorita")).toBeTruthy();
     expect(screen.queryByText("Prazo do negócio")).toBeNull();
-    // Sem escopo é do NEGÓCIO — o comportamento de sempre: não entra na ficha.
+
     expect(screen.queryByText("Endereço de sempre")).toBeNull();
   });
 
-  it("o card/dossiê mostra os campos do negócio (com e sem escopo) e NÃO o do contato", () => {
+  it("the card/dossier shows the business fields (with and without scope) and NOT the contact field", () => {
     render(
       <CustomFieldsEditor
         mode="lead"
@@ -56,22 +56,22 @@ describe("o campo de contato não vaza para o card (issue #2791)", () => {
   });
 });
 
-describe("a fiação: cada tela pede o escopo certo (issue #2791)", () => {
-  it("a ficha do contato filtra por `contato`", () => {
-    const arquivo = fonte("app/app/contacts/[id]/_client.tsx");
-    expect(arquivo).toContain('camposPorEscopo(');
-    expect(arquivo).toContain('"contato"');
+describe("the wiring: each screen asks for the right scope (issue #2791)", () => {
+  it("the contact form filters by `contato`", () => {
+    const file = source("app/app/contacts/[id]/_client.tsx");
+    expect(file).toContain('camposPorEscopo(');
+    expect(file).toContain('"contato"');
   });
 
-  it("o card do quadro, o calendário e o resumo da inbox filtram por `negocio`", () => {
-    for (const arquivo of [
+  it("the board card, calendar and inbox summary filter by `negocio`", () => {
+    for (const file of [
       "components/kanban/KanbanBoard.tsx",
       "components/kanban/CalendarioDoFunil.tsx",
       "app/api/v1/contacts/[id]/crm-summary/route.ts",
     ]) {
-      const texto = fonte(arquivo);
-      expect(texto).toContain("camposPorEscopo(");
-      expect(texto).toContain('"negocio"');
+      const text = source(file);
+      expect(text).toContain("camposPorEscopo(");
+      expect(text).toContain('"negocio"');
     }
   });
 });

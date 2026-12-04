@@ -5,25 +5,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FaixasDeCima, VARIAVEL_DAS_FAIXAS } from "@/components/shell/FaixasDeCima";
 
-let altura = 0;
-let avisar: (() => void) | null = null;
+let height = 0;
+let warn: (() => void) | null = null;
 
-class ResizeObserverFalso {
+class ResizeObserverFalse {
   constructor(cb: () => void) {
-    avisar = cb;
+    warn = cb;
   }
   observe() {}
   disconnect() {
-    avisar = null;
+    warn = null;
   }
 }
 
 beforeEach(() => {
-  altura = 0;
-  avisar = null;
-  vi.stubGlobal("ResizeObserver", ResizeObserverFalso);
+  height = 0;
+  warn = null;
+  vi.stubGlobal("ResizeObserver", ResizeObserverFalse);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
-    () => ({ height: altura, width: 390, top: 0, left: 0, right: 390, bottom: altura, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect,
+    () => ({ height: height, width: 390, top: 0, left: 0, right: 390, bottom: height, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect,
   );
 });
 
@@ -33,31 +33,31 @@ afterEach(() => {
   document.documentElement.style.removeProperty(VARIAVEL_DAS_FAIXAS);
 });
 
-const lida = () => document.documentElement.style.getPropertyValue(VARIAVEL_DAS_FAIXAS);
+const read = () => document.documentElement.style.getPropertyValue(VARIAVEL_DAS_FAIXAS);
 
 describe("FaixasDeCima", () => {
-  it("publica a altura medida no <html>", () => {
-    altura = 48;
+  it("publishes the measured height in <html>", () => {
+    height = 48;
     render(<FaixasDeCima><div>faixa</div></FaixasDeCima>);
-    expect(lida()).toBe("48px");
+    expect(read()).toBe("48px");
   });
 
-  it("atualiza quando a faixa muda de altura (quebra de linha, faixa nova)", () => {
-    altura = 48;
+  it("updates when the track changes height (line break, new track)", () => {
+    height = 48;
     render(<FaixasDeCima><div>faixa</div></FaixasDeCima>);
-    altura = 92;
-    act(() => avisar?.());
-    expect(lida()).toBe("92px");
+    height = 92;
+    act(() => warn?.());
+    expect(read()).toBe("92px");
   });
 
-  it("desmontar remove a variável — ninguém desconta faixa que não existe", () => {
-    altura = 48;
+  it("disassemble removes the variable — no one discounts a track that doesn't exist", () => {
+    height = 48;
     const { unmount } = render(<FaixasDeCima><div>faixa</div></FaixasDeCima>);
     unmount();
-    expect(lida()).toBe("");
+    expect(read()).toBe("");
   });
 
-  it("o invólucro é quem gruda no topo: num <div> comum as faixas rolariam junto", () => {
+  it("the wrapper is what sticks to the top: in a common <div> the bands would roll together", () => {
     const { container } = render(<FaixasDeCima><div>faixa</div></FaixasDeCima>);
     const involucro = container.firstElementChild as HTMLElement;
     expect(involucro.className).toMatch(/\bsticky\b/);
@@ -65,25 +65,25 @@ describe("FaixasDeCima", () => {
   });
 });
 
-describe("quem desconta as faixas", () => {
-  it("a casca e a grade do Inbox leem a variável", () => {
+describe("who discounts the tracks", () => {
+  it("Inbox shell and grid read variable", () => {
     const casca = readFileSync("app/app/_components/AppShell.tsx", "utf8");
     const inbox = readFileSync("components/inbox/InboxLayout.tsx", "utf8");
-    // As DUAS caixas da casca: a de fora e a coluna do conteúdo.
+
     expect(casca.split("min-h-[calc(100dvh-var(--faixas-de-cima,0px))]").length - 1).toBe(2);
     expect(inbox).toMatch(/h-\[calc\(100dvh-var\(--faixas-de-cima,0px\)-3\.5rem/);
   });
 
-  it("a barra de cima e a lateral grudam ABAIXO das faixas, sem passar por baixo delas", () => {
-    const topo = readFileSync("components/shell/TopBar.tsx", "utf8");
-    const lateral = readFileSync("components/shell/Sidebar.tsx", "utf8");
-    expect(topo).toMatch(/<header className="sticky top-\[var\(--faixas-de-cima,0px\)\] /);
-    expect(lateral).toMatch(
+  it("the top and side bar stick BELOW the bands, without going under them", () => {
+    const top = readFileSync("components/shell/TopBar.tsx", "utf8");
+    const side = readFileSync("components/shell/Sidebar.tsx", "utf8");
+    expect(top).toMatch(/<header className="sticky top-\[var\(--faixas-de-cima,0px\)\] /);
+    expect(side).toMatch(
       /"sticky top-\[var\(--faixas-de-cima,0px\)\] z-30 flex h-\[calc\(100dvh-var\(--faixas-de-cima,0px\)\)\] /,
     );
   });
 
-  it("o layout do /app envolve as faixas com ele", () => {
+  it("/app layout wraps the tracks with it", () => {
     const layout = readFileSync("app/app/layout.tsx", "utf8");
     expect(layout).toMatch(/<FaixasDeCima>\s*<ImpersonateBanner[\s\S]*?<\/FaixasDeCima>/);
   });

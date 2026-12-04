@@ -5,43 +5,43 @@ import { readFileSync } from "node:fs";
 
 const SERVER = "lib/mcp/server.ts";
 
-function fonteDo(caminho: string): string {
-  const alvo = arquivosDeCodigo(["lib/mcp"]).find((a) => caminhoRelativo(a) === caminho);
-  if (!alvo) throw new Error(`não achei ${caminho} — a varredura mudou de forma`);
-  return readFileSync(alvo, "utf8");
+function sourceDo(path: string): string {
+  const target = arquivosDeCodigo(["lib/mcp"]).find((a) => caminhoRelativo(a) === path);
+  if (!target) throw new Error(`não achei ${path} — a varredura mudou de forma`);
+  return readFileSync(target, "utf8");
 }
 
-const FONTE = fonteDo(SERVER);
+const SOURCE = sourceDo(SERVER);
 
-describe("teto do MCP é cobrado antes do efeito", () => {
-  it("enxerga o arquivo que varre — varredura que não acha nada não olhou", () => {
-    expect(FONTE).toContain("createMcpServer");
-    expect(FONTE).toContain("tool.handler(");
+describe("MCP ceiling is charged before the effect", () => {
+  it("sees the file it scans — a scan that doesn’t find anything, it didn’t look", () => {
+    expect(SOURCE).toContain("createMcpServer");
+    expect(SOURCE).toContain("tool.handler(");
   });
 
-  it("S7 — verificarTetoMcp vem ANTES de tool.handler", () => {
-    const teto = FONTE.indexOf("verificarTetoMcp(");
-    const handler = FONTE.indexOf("tool.handler(");
+  it("S7 — verifyTetoMcp comes BEFORE tool.handler", () => {
+    const ceiling = SOURCE.indexOf("verificarTetoMcp(");
+    const handler = SOURCE.indexOf("tool.handler(");
 
-    expect(teto, "verificarTetoMcp não é chamado em server.ts").toBeGreaterThan(-1);
-    expect(teto).toBeLessThan(handler);
+    expect(ceiling, "verificarTetoMcp não é chamado em server.ts").toBeGreaterThan(-1);
+    expect(ceiling).toBeLessThan(handler);
   });
 
-  it("o teto é cobrado antes também de escopo e papel", () => {
-    const teto = FONTE.indexOf("verificarTetoMcp(");
-    expect(teto).toBeLessThan(FONTE.indexOf("ensureScope("));
-    expect(teto).toBeLessThan(FONTE.indexOf("ensureRole("));
+  it("the ceiling is charged before also scope and paper", () => {
+    const ceiling = SOURCE.indexOf("verificarTetoMcp(");
+    expect(ceiling).toBeLessThan(SOURCE.indexOf("ensureScope("));
+    expect(ceiling).toBeLessThan(SOURCE.indexOf("ensureRole("));
   });
 
-  it("a recusa passa pelo catch que audita — o teto é cobrado DENTRO do try", () => {
-    const try_ = FONTE.indexOf("try {");
-    const teto = FONTE.indexOf("verificarTetoMcp(");
-    const catch_ = FONTE.indexOf("} catch (err)");
+  it("the refusal goes through the catch that audits — the ceiling is charged WITHIN the try", () => {
+    const tryValue = SOURCE.indexOf("try {");
+    const ceiling = SOURCE.indexOf("verificarTetoMcp(");
+    const catchValue = SOURCE.indexOf("} catch (err)");
 
-    expect(try_).toBeGreaterThan(-1);
-    expect(teto).toBeGreaterThan(try_);
-    expect(teto).toBeLessThan(catch_);
-    // E o `catch` audita: sem isto, recusa silenciosa.
-    expect(FONTE.slice(catch_)).toContain("auditMcpToolCall");
+    expect(tryValue).toBeGreaterThan(-1);
+    expect(ceiling).toBeGreaterThan(tryValue);
+    expect(ceiling).toBeLessThan(catchValue);
+
+    expect(SOURCE.slice(catchValue)).toContain("auditMcpToolCall");
   });
 });

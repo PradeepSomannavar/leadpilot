@@ -1,23 +1,20 @@
-/** Campanha de texto em vários balões (migration 0765, PR #3329). */
+
 import { splitForSend } from "@/lib/agent-engine/agent/split-message";
 
 export const MAX_BALOES_POR_DESTINATARIO = 3;
 
-/**
- * Os balões de um destinatário. Desligado (ou modelo aprovado, que quem chama
- * passa como `dividir = false`) é sempre um balão só, com o corpo intacto. …
- */
+
 export function baloesDaCampanha(
-  corpo: string,
-  dividir: boolean,
-  maxBaloes: number = MAX_BALOES_POR_DESTINATARIO,
+  body: string,
+  divide: boolean,
+  maxBubbles: number = MAX_BALOES_POR_DESTINATARIO,
 ): string[] {
-  if (!dividir) return [corpo];
-  const baloes = splitForSend(corpo, true, Number.POSITIVE_INFINITY, maxBaloes);
-  return baloes.length > 0 ? baloes : [corpo];
+  if (!divide) return [body];
+  const bubbles = splitForSend(body, true, Number.POSITIVE_INFINITY, maxBubbles);
+  return bubbles.length > 0 ? bubbles : [body];
 }
 
-/** A pausa entre balões: o espaçamento anti-ban do número (throttle + jitter), nunca o intervalo da campanha. */
+
 export function pausaEntreBaloes(
   knobs: { throttleMs: number; jitterMaxMs: number },
   rng: () => number = Math.random,
@@ -25,27 +22,24 @@ export function pausaEntreBaloes(
   return knobs.throttleMs + Math.floor(rng() * knobs.jitterMaxMs);
 }
 
-/**
- * Envia os balões em ordem. Cada balão enviado passa por `registrar`, com o
- * índice (o `recordSend` da rodada:
- */
+
 export async function enviarEmBaloes<T extends { status?: string }>(
-  baloes: readonly string[],
-  passos: {
-    enviar: (corpo: string, indice: number) => Promise<T>;
-    registrar?: (indice: number) => Promise<void>;
+  bubbles: readonly string[],
+  steps: {
+    enviar: (body: string, index: number) => Promise<T>;
+    registrar?: (index: number) => Promise<void>;
     esperar: () => Promise<void>;
   },
 ): Promise<{ primeira: T; desfecho: T; indiceDoDesfecho: number }> {
-  let primeira: T | undefined;
-  let desfecho: T | undefined;
-  let indice = 0;
-  for (; indice < baloes.length; indice++) {
-    if (indice > 0) await passos.esperar();
-    desfecho = await passos.enviar(baloes[indice]!, indice);
-    primeira ??= desfecho;
-    await passos.registrar?.(indice);
-    if (desfecho.status === "failed") break;
+  let first: T | undefined;
+  let outcome: T | undefined;
+  let index = 0;
+  for (; index < bubbles.length; index++) {
+    if (index > 0) await steps.esperar();
+    outcome = await steps.enviar(bubbles[index]!, index);
+    first ??= outcome;
+    await steps.registrar?.(index);
+    if (outcome.status === "failed") break;
   }
-  return { primeira: primeira!, desfecho: desfecho!, indiceDoDesfecho: Math.min(indice, baloes.length - 1) };
+  return { primeira: first!, desfecho: outcome!, indiceDoDesfecho: Math.min(index, bubbles.length - 1) };
 }

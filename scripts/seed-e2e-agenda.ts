@@ -1,4 +1,4 @@
-/** Seed E2E da AGENDA — o cenário mínimo para a IA e a tela marcarem de verdade. */
+
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -6,56 +6,56 @@ import { createClient } from "@supabase/supabase-js";
 
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-agenda", credenciais);
+const credentials = credenciaisSupabaseDeTeste();
+anunciarDestino("seed-e2e-agenda", credentials);
 for (const [k, v] of Object.entries({
-  NEXT_PUBLIC_SUPABASE_URL: credenciais.url,
-  SUPABASE_SERVICE_ROLE_KEY: credenciais.serviceRole,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: credenciais.anonKey,
-  NEXT_PUBLIC_APP_URL: credenciais.appUrl,
+  NEXT_PUBLIC_SUPABASE_URL: credentials.url,
+  SUPABASE_SERVICE_ROLE_KEY: credentials.serviceRole,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: credentials.anonKey,
+  NEXT_PUBLIC_APP_URL: credentials.appUrl,
 })) process.env[k] ??= v as string;
 
-const admin = createClient(credenciais.url, credenciais.serviceRole, {
+const admin = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
-/** O slug é CONTRATO com as specs e com a IA — mudá-lo quebra as duas. */
-const TIPO_SLUG = "consulta-e2e";
-const TIPO_NOME = "Consulta E2E";
-const CONTATO_NOME = "Paciente Agenda E2E";
-const CONTATO_FONE = "+5511988887777";
-const FUSO = "America/Sao_Paulo";
+
+const TYPE_SLUG = "consulta-e2e";
+const TYPE_NAME = "Consulta E2E";
+const CONTACT_NAME = "Paciente Agenda E2E";
+const CONTACT_PHONE = "+5511988887777";
+const TIME_ZONE = "America/Sao_Paulo";
 
 interface Creds {
   org_id: string;
-  /** ⚠️ A CONVENÇÃO É `users.<chave>.id`, NÃO `user_id`. */
+
   users?: Record<string, { id: string; email: string; role: string }>;
   agenda?: unknown;
 }
 
-async function tipoDeAtendimento(orgId: string, donoId: string | null): Promise<string> {
-  const { data: existente } = await admin
+async function typeOfCustomerService(orgId: string, ownerId: string | null): Promise<string> {
+  const { data: existing } = await admin
     .from("calendar_event_types")
     .select("id")
     .eq("organization_id", orgId)
-    .eq("slug", TIPO_SLUG)
+    .eq("slug", TYPE_SLUG)
     .maybeSingle();
-  if (existente) return (existente as { id: string }).id;
+  if (existing) return (existing as { id: string }).id;
 
   const { data, error } = await admin
     .from("calendar_event_types")
     .insert({
       organization_id: orgId,
-      name: TIPO_NOME,
-      slug: TIPO_SLUG,
+      name: TYPE_NAME,
+      slug: TYPE_SLUG,
       description: "Tipo semeado para as jornadas E2E de agenda.",
       duration_minutes: 30,
       minimum_notice_minutes: 60,
       booking_window_days: 60,
       is_active: true,
-      ...(donoId ? { default_owner_user_id: donoId } : {}),
+      ...(ownerId ? { default_owner_user_id: ownerId } : {}),
     } as never)
     .select("id")
     .single();
@@ -63,11 +63,11 @@ async function tipoDeAtendimento(orgId: string, donoId: string | null): Promise<
   return (data as { id: string }).id;
 }
 
-async function jornadaPublicada(orgId: string, userId: string): Promise<void> {
-  // Seg a sex, 09:00–18:00. `windows` NÃO VAZIO é o ponto: vazio significa "não
-  // publiquei" (DECISÃO 1.1) e faria a consulta devolver zero horários com …
+async function journeyPublished(orgId: string, userId: string): Promise<void> {
+
+
   const schedule = {
-    timezone: FUSO,
+    timezone: TIME_ZONE,
     windows: [1, 2, 3, 4, 5].map((dow) => ({ dow, start: "09:00", end: "18:00" })),
   };
   const { error } = await admin
@@ -79,18 +79,18 @@ async function jornadaPublicada(orgId: string, userId: string): Promise<void> {
   if (error) throw new Error(`attendant_availability: ${error.message}`);
 }
 
-async function contato(orgId: string): Promise<string> {
-  const { data: existente } = await admin
+async function contact(orgId: string): Promise<string> {
+  const { data: existingLocal } = await admin
     .from("contacts")
     .select("id")
     .eq("organization_id", orgId)
-    .eq("phone_number", CONTATO_FONE)
+    .eq("phone_number", CONTACT_PHONE)
     .maybeSingle();
-  if (existente) return (existente as { id: string }).id;
+  if (existingLocal) return (existingLocal as { id: string }).id;
 
   const { data, error } = await admin
     .from("contacts")
-    .insert({ organization_id: orgId, name: CONTATO_NOME, phone_number: CONTATO_FONE } as never)
+    .insert({ organization_id: orgId, name: CONTACT_NAME, phone_number: CONTACT_PHONE } as never)
     .select("id")
     .single();
   if (error) throw new Error(`contacts: ${error.message}`);
@@ -104,11 +104,11 @@ async function main(): Promise<void> {
   const creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   if (!creds.org_id) throw new Error(".e2e-creds.json sem org_id");
 
-  // ⚠️ O DONO É O `agent`, E A ESCOLHA TEM RAZÃO — não é "qualquer usuário serve".
-  const donoId = creds.users?.agent?.id ?? null;
-  if (!donoId) {
-    // Sem dono não há jornada, e sem jornada a consulta recusa com `sem_responsavel` —
-    // caminho de ERRO disfarçado de cenário pronto, e a spec passaria a provar a RECUSA …
+
+  const ownerIdLocal = creds.users?.agent?.id ?? null;
+  if (!ownerIdLocal) {
+
+
     throw new Error(
       ".e2e-creds.json sem `users.agent.id` — a jornada precisa de um atendente dono, e " +
         "semear sem ele deixaria a agenda em `sem_responsavel`, que é o caminho de recusa. " +
@@ -116,18 +116,18 @@ async function main(): Promise<void> {
     );
   }
 
-  await jornadaPublicada(creds.org_id, donoId);
-  const tipoId = await tipoDeAtendimento(creds.org_id, donoId);
-  const contatoId = await contato(creds.org_id);
+  await journeyPublished(creds.org_id, ownerIdLocal);
+  const typeId = await typeOfCustomerService(creds.org_id, ownerIdLocal);
+  const contactId = await contact(creds.org_id);
 
   const bloco = {
-    tipo_id: tipoId,
-    tipo_slug: TIPO_SLUG,
-    tipo_nome: TIPO_NOME,
-    dono_user_id: donoId,
-    contato_id: contatoId,
-    contato_nome: CONTATO_NOME,
-    fuso: FUSO,
+    tipo_id: typeId,
+    tipo_slug: TYPE_SLUG,
+    tipo_nome: TYPE_NAME,
+    dono_user_id: ownerIdLocal,
+    contato_id: contactId,
+    contato_nome: CONTACT_NAME,
+    fuso: TIME_ZONE,
   };
   fs.writeFileSync(CREDS_PATH, JSON.stringify({ ...creds, agenda: bloco }, null, 2));
   console.info(`[seed-e2e-agenda] ${JSON.stringify(bloco)}`);

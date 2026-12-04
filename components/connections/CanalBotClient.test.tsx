@@ -10,7 +10,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("./ChannelAiAccess", () => ({ ChannelAiAccess: () => <div>IA pausada</div> }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-const desconectado = {
+const disconnected = {
   label: "Robô",
   connected: false,
   channel_session_id: null,
@@ -34,26 +34,26 @@ function mount() {
   );
 }
 
-it("conecta com o token colado e limpa o campo — o token não volta para a tela", async () => {
-  h.get.mockResolvedValue({ data: desconectado });
+it("Connects with the pasted token and clears the field — the token never returns to the screen", async () => {
+  h.get.mockResolvedValue({ data: disconnected });
   h.post.mockResolvedValue({ data: { connected: true } });
   mount();
   await screen.findByText("Not connected");
 
-  const campo = screen.getByLabelText("Bot token") as HTMLInputElement;
-  const botao = screen.getByRole("button", { name: "Connect" });
-  expect(botao).toHaveProperty("disabled", true);
+  const field = screen.getByLabelText("Bot token") as HTMLInputElement;
+  const button = screen.getByRole("button", { name: "Connect" });
+  expect(button).toHaveProperty("disabled", true);
 
-  fireEvent.change(campo, { target: { value: "123456789:AAH-um-token-bem-comprido" } });
-  fireEvent.click(botao);
+  fireEvent.change(field, { target: { value: "123456789:AAH-um-token-bem-comprido" } });
+  fireEvent.click(button);
 
   await waitFor(() => expect(h.post).toHaveBeenCalledWith("/api/v1/channels/bot", { token: "123456789:AAH-um-token-bem-comprido" }));
-  await waitFor(() => expect(campo.value).toBe(""));
+  await waitFor(() => expect(field.value).toBe(""));
 });
 
-it("conectado: mostra o robô e desconecta pela exclusão neutra da conexão", async () => {
+it("Connected: shows the bot and disconnects through neutral connection deletion", async () => {
   h.get.mockResolvedValue({
-    data: { ...desconectado, connected: true, channel_session_id: "sess-1", display_name: "Acme", status: "WORKING", has_token: true },
+    data: { ...disconnected, connected: true, channel_session_id: "sess-1", display_name: "Acme", status: "WORKING", has_token: true },
   });
   h.remove.mockResolvedValue({ data: { id: "sess-1" } });
   mount();

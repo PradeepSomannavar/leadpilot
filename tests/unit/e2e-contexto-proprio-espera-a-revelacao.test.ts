@@ -3,58 +3,58 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ_E2E = join(__dirname, "../e2e");
-const CRIACAO = /\bnewContext\s*\(/;
-/** `browser.newPage()`: contexto implícito; o registro é na página, não num `.on("page")`. */
-const PAGINA_SOLTA = /\bbrowser\s*\.\s*newPage\s*\(/;
-/** `playwright.request.newContext()` devolve APIRequestContext, que não tem evento `page`. */
-const DA_API = /\brequest\s*\.\s*newContext\s*\(/;
-const DISPENSA = "dispensa-da-espera:";
-const REGISTRO = "esperarARevelacaoNasCargas";
-/** Uma chamada multi-linha ocupa poucas linhas; o registro cai logo depois dela. */
-const JANELA_DE_BUSCA = 6;
+const ROOT_AND_2_AND = join(__dirname, "../e2e");
+const CREATION = /\bnewContext\s*\(/;
 
-type ContextoProprio = {
-  /** Linha (1-based) do `newContext(`. */
+const PAGE_LOOSE = /\bbrowser\s*\.\s*newPage\s*\(/;
+
+const OF_API = /\brequest\s*\.\s*newContext\s*\(/;
+const EXEMPTION = "dispensa-da-espera:";
+const RECORD = "esperarARevelacaoNasCargas";
+
+const WINDOW_OF_SEARCH = 6;
+
+type ContextOwn = {
+
   linha: number;
   nome: string;
   registrado: boolean;
   dispensado: boolean;
 };
 
-/** Nome da variável que recebe o contexto; `null` quando a criação não é atribuída. */
-function nomeDoContexto(prefixo: string): string | null {
-  const achado = /([A-Za-z_$][\w$]*)\s*=\s*(?:await\s+)?[^=;]*$/.exec(prefixo);
-  if (!achado) return null;
-  return achado[1]!;
+
+function nameDoContext(prefix: string): string | null {
+  const find = /([A-Za-z_$][\w$]*)\s*=\s*(?:await\s+)?[^=;]*$/.exec(prefix);
+  if (!find) return null;
+  return find[1]!;
 }
 
-function escapar(nome: string): string {
-  return nome.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function escapar(name: string): string {
+  return name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function contextosProprios(fonte: string): ContextoProprio[] {
-  const linhas = fonte.split("\n");
-  const achados: ContextoProprio[] = [];
+export function contextosProprios(source: string): ContextOwn[] {
+  const rows = source.split("\n");
+  const achados: ContextOwn[] = [];
 
-  linhas.forEach((linha, indice) => {
-    const solta = PAGINA_SOLTA.test(linha);
-    if (!solta && (!CRIACAO.test(linha) || DA_API.test(linha))) return;
-    const nome = nomeDoContexto(linha.split(solta ? "newPage(" : "newContext(", 1)[0]!);
-    if (nome === null) return;
+  rows.forEach((row, index) => {
+    const loose = PAGE_LOOSE.test(row);
+    if (!loose && (!CREATION.test(row) || OF_API.test(row))) return;
+    const name = nameDoContext(row.split(loose ? "newPage(" : "newContext(", 1)[0]!);
+    if (name === null) return;
 
-    const janela = linhas.slice(Math.max(0, indice - 1), indice + JANELA_DE_BUSCA + 1).join("\n");
-    const registro = solta
-      ? new RegExp(`${REGISTRO}\\s*\\(\\s*${escapar(nome)}\\s*\\)`)
-      : new RegExp(`${escapar(nome)}\\s*\\.on\\(\\s*["']page["']\\s*,\\s*${REGISTRO}\\s*\\)`);
-    const dispensadoEm = janela.split("\n").find((l) => l.includes(DISPENSA));
-    const motivo = dispensadoEm?.split(DISPENSA)[1]?.trim() ?? "";
+    const window = rows.slice(Math.max(0, index - 1), index + WINDOW_OF_SEARCH + 1).join("\n");
+    const record = loose
+      ? new RegExp(`${RECORD}\\s*\\(\\s*${escapar(name)}\\s*\\)`)
+      : new RegExp(`${escapar(name)}\\s*\\.on\\(\\s*["']page["']\\s*,\\s*${RECORD}\\s*\\)`);
+    const dispensadoIn = window.split("\n").find((l) => l.includes(EXEMPTION));
+    const reason = dispensadoIn?.split(EXEMPTION)[1]?.trim() ?? "";
 
     achados.push({
-      linha: indice + 1,
-      nome,
-      registrado: registro.test(janela),
-      dispensado: motivo.length >= 10,
+      linha: index + 1,
+      nome: name,
+      registrado: record.test(window),
+      dispensado: reason.length >= 10,
     });
   });
 
@@ -62,12 +62,12 @@ export function contextosProprios(fonte: string): ContextoProprio[] {
 }
 
 function specs(): string[] {
-  return readdirSync(RAIZ_E2E, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".spec.ts"));
+  return readdirSync(ROOT_AND_2_AND, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".spec.ts"));
 }
 
-describe("contexto próprio das specs e2e espera a revelação (issue #4137)", () => {
-  it("a sonda enxerga a criação, o registro e a dispensa", () => {
-    const comRegistro = contextosProprios(
+describe("context of the e2e specs awaits revelation (issue #4137)", () => {
+  it("the probe sees the creation, registration and dispensation", () => {
+    const withRecord = contextosProprios(
       [
         'import { esperarARevelacaoNasCargas, test } from "./helpers/test";',
         "const ctxB = await browser.newContext();",
@@ -75,14 +75,14 @@ describe("contexto próprio das specs e2e espera a revelação (issue #4137)", (
         "const pB = await ctxB.newPage();",
       ].join("\n"),
     );
-    expect(comRegistro).toEqual([{ linha: 2, nome: "ctxB", registrado: true, dispensado: false }]);
+    expect(withRecord).toEqual([{ linha: 2, nome: "ctxB", registrado: true, dispensado: false }]);
 
-    // Sem o registro e sem dispensa: é o que a varredura tem de reprovar.
-    const semNada = contextosProprios("const outro = await browser.newContext();\nawait outro.newPage();\n");
-    expect(semNada).toEqual([{ linha: 1, nome: "outro", registrado: false, dispensado: false }]);
 
-    // Multi-linha + registro depois do fecho da chamada.
-    const multiLinha = contextosProprios(
+    const withoutNothing = contextosProprios("const outro = await browser.newContext();\nawait outro.newPage();\n");
+    expect(withoutNothing).toEqual([{ linha: 1, nome: "outro", registrado: false, dispensado: false }]);
+
+
+    const multiRow = contextosProprios(
       [
         "const contexto = await browser.newContext({",
         '  javaScriptEnabled: true,',
@@ -90,22 +90,22 @@ describe("contexto próprio das specs e2e espera a revelação (issue #4137)", (
         'contexto.on("page", esperarARevelacaoNasCargas);',
       ].join("\n"),
     );
-    expect(multiLinha[0]).toMatchObject({ linha: 1, nome: "contexto", registrado: true });
+    expect(multiRow[0]).toMatchObject({ linha: 1, nome: "contexto", registrado: true });
 
-    // APIRequestContext não tem evento `page`: nem entra na conta.
+
     expect(contextosProprios('const anon = await playwright.request.newContext({ baseURL });\n')).toEqual([]);
 
-    // `browser.newPage()` cria contexto implícito: sem registro na página, reprova.
+
     expect(contextosProprios("page = await browser.newPage();\nawait page.goto('/app');\n")).toEqual([
       { linha: 1, nome: "page", registrado: false, dispensado: false },
     ]);
     expect(
       contextosProprios("const page = await browser.newPage();\nesperarARevelacaoNasCargas(page);\n")[0],
     ).toMatchObject({ nome: "page", registrado: true });
-    // `contexto.newPage()` é página de contexto já coberto: não é criação nova.
+
     expect(contextosProprios("const p = await contexto.newPage();\n")).toEqual([]);
 
-    // Dispensa com motivo declarado.
+
     const dispensado = contextosProprios(
       [
         "// dispensa-da-espera: só faz request de API, nunca abre página.",
@@ -114,32 +114,32 @@ describe("contexto próprio das specs e2e espera a revelação (issue #4137)", (
     );
     expect(dispensado).toEqual([{ linha: 2, nome: "anonimo", registrado: false, dispensado: true }]);
 
-    // Marcador sem motivo não vale como dispensa.
-    const vazia = contextosProprios(
+
+    const empty = contextosProprios(
       ["// dispensa-da-espera:", "const anonimo = await browser.newContext();"].join("\n"),
     );
-    expect(vazia[0]!.dispensado).toBe(false);
+    expect(empty[0]!.dispensado).toBe(false);
   });
 
-  it("nenhuma spec cria contexto próprio sem registrar a espera nem declarar dispensa", () => {
-    const lista = specs();
-    expect(lista.length).toBeGreaterThan(0);
+  it("No spec creates its own context without registering the wait or declaring dismissal", () => {
+    const list = specs();
+    expect(list.length).toBeGreaterThan(0);
 
-    const pendentes: string[] = [];
-    for (const arquivo of lista) {
-      const fonte = readFileSync(join(RAIZ_E2E, arquivo), "utf8");
-      for (const contexto of contextosProprios(fonte)) {
-        if (contexto.registrado || contexto.dispensado) continue;
-        pendentes.push(
-          `tests/e2e/${arquivo}:${contexto.linha} — '${contexto.nome}' sem \`${contexto.nome}.on("page", ${REGISTRO})\` ` +
-            `(ou \`${REGISTRO}(${contexto.nome})\`, se é \`browser.newPage()\`) ` +
-            `e sem \`// ${DISPENSA} <motivo>\``,
+    const pending: string[] = [];
+    for (const file of list) {
+      const source = readFileSync(join(ROOT_AND_2_AND, file), "utf8");
+      for (const context of contextosProprios(source)) {
+        if (context.registrado || context.dispensado) continue;
+        pending.push(
+          `tests/e2e/${file}:${context.linha} — '${context.nome}' sem \`${context.nome}.on("page", ${RECORD})\` ` +
+            `(ou \`${RECORD}(${context.nome})\`, se é \`browser.newPage()\`) ` +
+            `e sem \`// ${EXEMPTION} <motivo>\``,
         );
       }
     }
 
     expect(
-      pendentes,
+      pending,
       "todo contexto próprio é um documento que pode ser lido no meio da revelação do streaming SSR " +
         "(duas cópias do boundary, strict mode): registre a espera nele ou declare a dispensa",
     ).toEqual([]);

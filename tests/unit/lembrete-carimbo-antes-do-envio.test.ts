@@ -16,33 +16,33 @@ vi.mock("@/lib/automation/throttle", () => ({ espacarEnvio: async () => {} }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     rpc: async () => ({ data: 0, error: null }),
-    from: (tabela: string) => {
-      const unico: Record<string, unknown> = {
+    from: (table: string) => {
+      const unique: Record<string, unknown> = {
         contacts: { id: "contato-1", name: "Ana", display_name: null, phone_number: "+5531999998888", is_blocked: false },
         channel_sessions: { id: "canal-1", provider: "waha", status: "WORKING", archived_at: null },
         organizations: { timezone: "America/Sao_Paulo", locale: "pt-BR" },
       };
-      let ehCarimbo = false;
+      let isStamp = false;
       const c: Record<string, unknown> = {};
       for (const m of ["select", "eq", "not", "gt", "lte", "order", "limit", "is", "or"]) c[m] = () => c;
-      c.update = (valores: Record<string, unknown>) => {
-        if (tabela !== "calendar_appointments") return c;
-        ehCarimbo = true;
+      c.update = (values: Record<string, unknown>) => {
+        if (table !== "calendar_appointments") return c;
+        isStamp = true;
         mocks.ordem.push("carimbo");
-        mocks.carimbos.push(valores);
+        mocks.carimbos.push(values);
         return c;
       };
-      c.maybeSingle = async () => ({ data: unico[tabela] ?? null, error: null });
+      c.maybeSingle = async () => ({ data: unique[table] ?? null, error: null });
       c.then = (r: (v: unknown) => unknown) =>
         Promise.resolve(
-          ehCarimbo
+          isStamp
             ? { data: null, error: mocks.erroNoCarimbo }
             : {
                 data:
-                  tabela === "calendar_appointments"
-                    ? [compromisso]
-                    : tabela === "channel_sessions"
-                      ? [unico.channel_sessions]
+                  table === "calendar_appointments"
+                    ? [commitment]
+                    : table === "channel_sessions"
+                      ? [unique.channel_sessions]
                       : null,
                 error: null,
               },
@@ -54,8 +54,8 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { GET } from "@/app/api/v1/cron/agenda-reminder/route";
 
-const pedido = () => new Request("http://localhost/api/v1/cron/agenda-reminder") as never;
-const compromisso = {
+const order = () => new Request("http://localhost/api/v1/cron/agenda-reminder") as never;
+const commitment = {
   id: "c-1", organization_id: "org-1", contact_id: "contato-1", title: "Follow-up",
   starts_at: new Date(Date.now() + 30 * 60_000).toISOString(), created_at: null, location_details: null,
   reminder_sent_offsets_minutes: null, organizations: { status: "active" },
@@ -76,28 +76,28 @@ beforeEach(() => {
   });
 });
 
-describe("agenda-reminder × carimbo antes do envio (#2223)", () => {
-  it("caminho feliz: carimba o degrau e só depois envia", async () => {
-    const { data } = await (await GET(pedido())).json();
+describe("agenda-reminder × stamp before sending (#2223)", () => {
+  it("happy path: stamp the step and only then send", async () => {
+    const { data } = await (await GET(order())).json();
     expect(mocks.ordem).toEqual(["carimbo", "enviar"]);
     expect(mocks.carimbos[0]).toMatchObject({ reminder_sent_offsets_minutes: [60] });
     expect(data.enviados).toBe(1);
   });
 
-  it("carimbo recusado pelo banco: não envia, e a rodada conta carimbo_falhou", async () => {
+  it("stamp refused by the bank: does not send, and the round counts stamp_failed", async () => {
     mocks.erroNoCarimbo = { message: "permission denied" };
-    const { data } = await (await GET(pedido())).json();
+    const { data } = await (await GET(order())).json();
     expect(mocks.enviar).not.toHaveBeenCalled();
     expect(data.enviados).toBe(0);
     expect(data.motivos.carimbo_falhou).toBe(1);
   });
 
-  it("envio que falha depois do carimbo: o degrau já estava carimbado, e não há segundo carimbo", async () => {
+  it("sending that fails after stamping: the step was already stamped, and there is no second stamp", async () => {
     mocks.enviar.mockImplementation(async () => {
       mocks.ordem.push("enviar");
       throw new Error("waha fora");
     });
-    const { data } = await (await GET(pedido())).json();
+    const { data } = await (await GET(order())).json();
     expect(mocks.ordem).toEqual(["carimbo", "enviar"]);
     expect(data.motivos.erro_no_envio).toBe(1);
   });

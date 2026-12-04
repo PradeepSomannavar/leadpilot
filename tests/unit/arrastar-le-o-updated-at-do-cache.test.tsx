@@ -25,7 +25,7 @@ vi.mock("@hello-pangea/dnd", () => ({
 }));
 vi.mock("@/components/kanban/StageColumn", () => ({ StageColumn: () => null }));
 vi.mock("@/components/kanban/LeadDossier", () => ({ LeadDossier: () => null }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: [] }),
 }));
@@ -47,10 +47,10 @@ import { useEditLead, useLoseLead, useWinLead } from "@/hooks/kanban/useUpdateLe
 
 const PIPELINE = "p-1";
 const LEAD = "l-1";
-const ANTES = "2026-09-15T12:00:00.000Z";
-const DEPOIS_DO_PRIMEIRO = "2026-09-15T12:00:01.500Z";
+const BEFORE = "2026-09-15T12:00:00.000Z";
+const AFTER_OF_FIRST = "2026-09-15T12:00:01.500Z";
 
-function quadro(): BoardData {
+function board(): BoardData {
   return {
     pipeline: { id: PIPELINE, settings: null } as unknown as BoardData["pipeline"],
     stages: [
@@ -62,14 +62,14 @@ function quadro(): BoardData {
         id: LEAD,
         stage_id: "s-1",
         position_in_stage: 1000,
-        updated_at: ANTES,
+        updated_at: BEFORE,
       } as BoardData["leads"][number],
     ],
   };
 }
 
-/** O `DropResult` de soltar o card na coluna `s-2`, na primeira posição. */
-const soltarEmS2 = {
+
+const releaseInS2 = {
   draggableId: LEAD,
   source: { droppableId: "s-1", index: 0 },
   destination: { droppableId: "s-2", index: 0 },
@@ -83,9 +83,9 @@ const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={qc}>{children}</QueryClientProvider>
 );
 
-async function arrastar(): Promise<void> {
+async function drag(): Promise<void> {
   await act(async () => {
-    capturado.onDragEnd?.(soltarEmS2);
+    capturado.onDragEnd?.(releaseInS2);
   });
 }
 
@@ -96,29 +96,29 @@ beforeEach(() => {
   qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  qc.setQueryData(["board", PIPELINE], quadro());
+  qc.setQueryData(["board", PIPELINE], board());
 });
 
-describe("o quadro manda o updated_at do card que ele renderiza", () => {
-  it("o primeiro arrasto manda o updated_at que veio do servidor no board", async () => {
+describe("the frame sends the updated_at of the card it renders", () => {
+  it("the first drag sends the updated_at that came from the server to the board", async () => {
     post.mockResolvedValue({
-      data: { id: LEAD, stage_id: "s-2", position_in_stage: 500, updated_at: DEPOIS_DO_PRIMEIRO },
+      data: { id: LEAD, stage_id: "s-2", position_in_stage: 500, updated_at: AFTER_OF_FIRST },
     });
     render(<KanbanBoard pipelineId={PIPELINE} />, { wrapper });
     await waitFor(() => expect(capturado.onDragEnd).not.toBeNull());
 
-    await arrastar();
+    await drag();
 
     expect(post).toHaveBeenCalledWith(
       `/api/v1/leads/${LEAD}/move`,
-      expect.objectContaining({ stage_id: "s-2", expected_updated_at: ANTES }),
+      expect.objectContaining({ stage_id: "s-2", expected_updated_at: BEFORE }),
     );
   });
 
-  it("o segundo arrasto do MESMO card manda o updated_at que o primeiro devolveu", async () => {
+  it("the second drag of the SAME card sends the updated_at that the first returned", async () => {
     post
       .mockResolvedValueOnce({
-        data: { id: LEAD, stage_id: "s-2", position_in_stage: 500, updated_at: DEPOIS_DO_PRIMEIRO },
+        data: { id: LEAD, stage_id: "s-2", position_in_stage: 500, updated_at: AFTER_OF_FIRST },
       })
       .mockResolvedValueOnce({
         data: {
@@ -131,114 +131,114 @@ describe("o quadro manda o updated_at do card que ele renderiza", () => {
     render(<KanbanBoard pipelineId={PIPELINE} />, { wrapper });
     await waitFor(() => expect(capturado.onDragEnd).not.toBeNull());
 
-    await arrastar();
+    await drag();
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
-    // A resposta do primeiro já está no cache — é dela que o quadro lê agora.
-    await arrastar();
+
+    await drag();
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
 
     expect(post).toHaveBeenLastCalledWith(
       `/api/v1/leads/${LEAD}/move`,
-      expect.objectContaining({ expected_updated_at: DEPOIS_DO_PRIMEIRO }),
+      expect.objectContaining({ expected_updated_at: AFTER_OF_FIRST }),
     );
   });
 });
 
-const DEPOIS_DA_EDICAO = "2026-09-15T12:00:02.000Z";
+const AFTER_OF_EDIT = "2026-09-15T12:00:02.000Z";
 
-async function quadroMontado(): Promise<void> {
+async function boardMounted(): Promise<void> {
   render(<KanbanBoard pipelineId={PIPELINE} />, { wrapper });
   await waitFor(() => expect(capturado.onDragEnd).not.toBeNull());
 }
 
-async function quadroRedesenhado(esperado: string): Promise<void> {
+async function boardRedesenhado(expected: string): Promise<void> {
   await waitFor(() =>
     expect(
       qc.getQueryData<BoardData>(["board", PIPELINE])!.leads.find((l) => l.id === LEAD)!.updated_at,
-    ).toBe(esperado),
+    ).toBe(expected),
   );
   await act(async () => {});
 }
 
-describe("mexer no negócio e arrastar em seguida", () => {
-  it("depois de EDITAR, o arrasto manda o updated_at que a edição devolveu", async () => {
+describe("move the business and then drag", () => {
+  it("after EDIT, the drag sends the updated_at that the edit returned", async () => {
     patch.mockResolvedValue({
-      data: { id: LEAD, stage_id: "s-1", updated_at: DEPOIS_DA_EDICAO },
+      data: { id: LEAD, stage_id: "s-1", updated_at: AFTER_OF_EDIT },
     });
     post.mockResolvedValue({
       data: { id: LEAD, stage_id: "s-2", position_in_stage: 500, updated_at: "2026-09-15T12:00:09.000Z" },
     });
-    await quadroMontado();
+    await boardMounted();
 
     const { result } = renderHook(() => useEditLead(PIPELINE), { wrapper });
     await act(() => result.current.mutateAsync({ leadId: LEAD, patch: { title: "novo" } }));
-    await quadroRedesenhado(DEPOIS_DA_EDICAO);
+    await boardRedesenhado(AFTER_OF_EDIT);
 
-    await arrastar();
+    await drag();
 
     expect(post).toHaveBeenCalledWith(
       `/api/v1/leads/${LEAD}/move`,
-      expect.objectContaining({ expected_updated_at: DEPOIS_DA_EDICAO }),
+      expect.objectContaining({ expected_updated_at: AFTER_OF_EDIT }),
     );
   });
 
-  it("depois de PERDER, o arrasto manda o updated_at que a perda devolveu", async () => {
+  it("after LOSING, drag sends the updated_at that the loss returned", async () => {
     post.mockImplementation(async (url: string) =>
       url.endsWith("/lose")
-        ? { data: { id: LEAD, stage_id: "s-1", status: "lost", updated_at: DEPOIS_DA_EDICAO } }
+        ? { data: { id: LEAD, stage_id: "s-1", status: "lost", updated_at: AFTER_OF_EDIT } }
         : { data: { id: LEAD, stage_id: "s-2", position_in_stage: 500, updated_at: "2026-09-15T12:00:09.000Z" } },
     );
-    await quadroMontado();
+    await boardMounted();
 
     const { result } = renderHook(() => useLoseLead(PIPELINE), { wrapper });
     await act(() => result.current.mutateAsync({ leadId: LEAD, lostReason: "price" }));
-    await quadroRedesenhado(DEPOIS_DA_EDICAO);
+    await boardRedesenhado(AFTER_OF_EDIT);
 
-    await arrastar();
+    await drag();
 
     expect(post).toHaveBeenLastCalledWith(
       `/api/v1/leads/${LEAD}/move`,
-      expect.objectContaining({ expected_updated_at: DEPOIS_DA_EDICAO }),
+      expect.objectContaining({ expected_updated_at: AFTER_OF_EDIT }),
     );
   });
 
-  it("depois de GANHAR, o arrasto manda o updated_at que o ganho devolveu", async () => {
+  it("after WIN, drag sends the updated_at that win returned", async () => {
     post.mockImplementation(async (url: string) =>
       url.endsWith("/win")
-        ? { data: { id: LEAD, stage_id: "s-1", status: "won", updated_at: DEPOIS_DA_EDICAO } }
+        ? { data: { id: LEAD, stage_id: "s-1", status: "won", updated_at: AFTER_OF_EDIT } }
         : { data: { id: LEAD, stage_id: "s-2", position_in_stage: 500, updated_at: "2026-09-15T12:00:09.000Z" } },
     );
-    await quadroMontado();
+    await boardMounted();
 
     const { result } = renderHook(() => useWinLead(PIPELINE), { wrapper });
     await act(() => result.current.mutateAsync({ leadId: LEAD }));
-    await quadroRedesenhado(DEPOIS_DA_EDICAO);
+    await boardRedesenhado(AFTER_OF_EDIT);
 
-    await arrastar();
+    await drag();
 
     expect(post).toHaveBeenLastCalledWith(
       `/api/v1/leads/${LEAD}/move`,
-      expect.objectContaining({ expected_updated_at: DEPOIS_DA_EDICAO }),
+      expect.objectContaining({ expected_updated_at: AFTER_OF_EDIT }),
     );
   });
 });
 
-const A_VISIVEL = "card-a";
+const VISIBLE = "card-a";
 const OCULTO_B = "card-b";
 const OCULTO_C = "card-c";
-const D_SOLTO = "card-d";
+const D_LOOSE = "card-d";
 
-function card(id: string, stageId: string, pos: number, tags: string[] = []) {
+function card(id: string, stageId: string, postLocal: number, tags: string[] = []) {
   return {
     id,
     stage_id: stageId,
-    position_in_stage: pos,
-    updated_at: ANTES,
+    position_in_stage: postLocal,
+    updated_at: BEFORE,
     tags,
   } as BoardData["leads"][number];
 }
 
-function funilInteiro(leads: BoardData["leads"]): BoardData {
+function pipelineWhole(leads: BoardData["leads"]): BoardData {
   return {
     pipeline: { id: PIPELINE, settings: null } as unknown as BoardData["pipeline"],
     stages: [
@@ -249,60 +249,60 @@ function funilInteiro(leads: BoardData["leads"]): BoardData {
   };
 }
 
-async function montarComFiltro(funil: BoardData, visiveis: BoardData["leads"]): Promise<void> {
-  qc.setQueryData<BoardData>(["board", PIPELINE], funil);
+async function buildWithFilter(pipeline: BoardData, visible: BoardData["leads"]): Promise<void> {
+  qc.setQueryData<BoardData>(["board", PIPELINE], pipeline);
   render(
     <KanbanBoard
       pipelineId={PIPELINE}
-      stages={funil.stages}
-      leads={visiveis}
-      pipeline={funil.pipeline}
+      stages={pipeline.stages}
+      leads={visible}
+      pipeline={pipeline.pipeline}
     />,
     { wrapper },
   );
   await waitFor(() => expect(capturado.onDragEnd).not.toBeNull());
 }
 
-/** O mesmo gesto do mouse, mas com o `DropResult` do caso. */
-async function arrastarPara(resultado: unknown): Promise<void> {
+
+async function dragTo(resultLocal: unknown): Promise<void> {
   await act(async () => {
-    capturado.onDragEnd?.(resultado);
+    capturado.onDragEnd?.(resultLocal);
   });
 }
 
-type CorpoDoMove = { stage_id: string; position_in_stage: number };
+type BodyOfMove = { stage_id: string; position_in_stage: number };
 
-function posicaoGravada(): number {
-  const chamadas = post.mock.calls as unknown as Array<[string, CorpoDoMove]>;
-  const ultima = chamadas[chamadas.length - 1];
-  if (!ultima) throw new Error("o quadro não mandou POST /move nenhum");
-  return ultima[1].position_in_stage;
+function positionRecorded(): number {
+  const calls = post.mock.calls as unknown as Array<[string, BodyOfMove]>;
+  const last = calls[calls.length - 1];
+  if (!last) throw new Error("o quadro não mandou POST /move nenhum");
+  return last[1].position_in_stage;
 }
 
-function nenhumEmpateNaEtapa(funil: BoardData, stageId: string, pos: number): void {
-  const empatados = funil.leads
-    .filter((l) => l.stage_id === stageId && l.position_in_stage === pos)
+function noneEmpateInStage(pipeline: BoardData, stageId: string, postLocal: number): void {
+  const tied = pipeline.leads
+    .filter((l) => l.stage_id === stageId && l.position_in_stage === postLocal)
     .map((l) => l.id);
-  expect(empatados).toEqual([]);
+  expect(tied).toEqual([]);
 }
 
-describe("soltar com o filtro ligado não empata a posição com o card escondido", () => {
-  it("no fim de outra etapa: grava 1500, não a 2000 do card B escondido", async () => {
-    const funil = funilInteiro([
-      card(A_VISIVEL, "s-1", 1000, ["quente"]),
+describe("releasing with the filter on does not tie the position with the hidden card", () => {
+  it("at the end of another stage: records 1500, not 2000 from hidden card B", async () => {
+    const pipeline = pipelineWhole([
+      card(VISIBLE, "s-1", 1000, ["quente"]),
       card(OCULTO_B, "s-1", 2000),
       card(OCULTO_C, "s-1", 3000),
-      card(D_SOLTO, "s-2", 1000, ["quente"]),
+      card(D_LOOSE, "s-2", 1000, ["quente"]),
     ]);
-    const visiveis = [
-      card(A_VISIVEL, "s-1", 1000, ["quente"]),
-      card(D_SOLTO, "s-2", 1000, ["quente"]),
+    const visible = [
+      card(VISIBLE, "s-1", 1000, ["quente"]),
+      card(D_LOOSE, "s-2", 1000, ["quente"]),
     ];
     post.mockResolvedValue({ data: {} });
-    await montarComFiltro(funil, visiveis);
+    await buildWithFilter(pipeline, visible);
 
-    await arrastarPara({
-      draggableId: D_SOLTO,
+    await dragTo({
+      draggableId: D_LOOSE,
       source: { droppableId: "s-2", index: 0 },
       destination: { droppableId: "s-1", index: 1 },
       reason: "DROP",
@@ -310,28 +310,28 @@ describe("soltar com o filtro ligado não empata a posição com o card escondid
       mode: "FLUID",
     });
 
-    nenhumEmpateNaEtapa(funil, "s-1", posicaoGravada());
-    expect(posicaoGravada()).toBe(1500);
+    noneEmpateInStage(pipeline, "s-1", positionRecorded());
+    expect(positionRecorded()).toBe(1500);
     expect(post).toHaveBeenCalledWith(
-      `/api/v1/leads/${D_SOLTO}/move`,
+      `/api/v1/leads/${D_LOOSE}/move`,
       expect.objectContaining({ stage_id: "s-1", position_in_stage: 1500 }),
     );
   });
 
-  it("reordenando na mesma etapa até o fim: grava 2500, não a 3000 do card C escondido", async () => {
-    // Visíveis A(1000) e B(2000), escondido C(3000). Arrastar A para baixo do B
-    // dava midpoint(2000, null) = 3000 — a posição do C.
-    const funil = funilInteiro([
-      card(A_VISIVEL, "s-1", 1000, ["quente"]),
+  it("reordering in the same step until the end: writes 2500, not the 3000 of the hidden card C", async () => {
+
+
+    const pipeline = pipelineWhole([
+      card(VISIBLE, "s-1", 1000, ["quente"]),
       card(OCULTO_B, "s-1", 2000),
       card(OCULTO_C, "s-1", 3000),
     ]);
-    const visiveis = [card(A_VISIVEL, "s-1", 1000, ["quente"]), card(OCULTO_B, "s-1", 2000)];
+    const visible = [card(VISIBLE, "s-1", 1000, ["quente"]), card(OCULTO_B, "s-1", 2000)];
     post.mockResolvedValue({ data: {} });
-    await montarComFiltro(funil, visiveis);
+    await buildWithFilter(pipeline, visible);
 
-    await arrastarPara({
-      draggableId: A_VISIVEL,
+    await dragTo({
+      draggableId: VISIBLE,
       source: { droppableId: "s-1", index: 0 },
       destination: { droppableId: "s-1", index: 1 },
       reason: "DROP",
@@ -339,24 +339,24 @@ describe("soltar com o filtro ligado não empata a posição com o card escondid
       mode: "FLUID",
     });
 
-    nenhumEmpateNaEtapa(funil, "s-1", posicaoGravada());
-    expect(posicaoGravada()).toBe(2500);
+    noneEmpateInStage(pipeline, "s-1", positionRecorded());
+    expect(positionRecorded()).toBe(2500);
   });
 
-  it("sem nenhum card escondido a posição é a de sempre (o controle que não pode mudar)", async () => {
-    // Visível = funil inteiro: o `after` é null e midpoint(2000, null) = 3000,
-    // igualzinho ao de antes do conserto.
-    const leads = [
-      card(A_VISIVEL, "s-1", 1000),
-      card(OCULTO_B, "s-1", 2000),
-      card(D_SOLTO, "s-2", 1000),
-    ];
-    const funil = funilInteiro(leads);
-    post.mockResolvedValue({ data: {} });
-    await montarComFiltro(funil, leads);
+  it("without any hidden card, the position is as usual (the control cannot change)", async () => {
 
-    await arrastarPara({
-      draggableId: D_SOLTO,
+
+    const leads = [
+      card(VISIBLE, "s-1", 1000),
+      card(OCULTO_B, "s-1", 2000),
+      card(D_LOOSE, "s-2", 1000),
+    ];
+    const pipeline = pipelineWhole(leads);
+    post.mockResolvedValue({ data: {} });
+    await buildWithFilter(pipeline, leads);
+
+    await dragTo({
+      draggableId: D_LOOSE,
       source: { droppableId: "s-2", index: 0 },
       destination: { droppableId: "s-1", index: 2 },
       reason: "DROP",
@@ -364,7 +364,7 @@ describe("soltar com o filtro ligado não empata a posição com o card escondid
       mode: "FLUID",
     });
 
-    nenhumEmpateNaEtapa(funil, "s-1", posicaoGravada());
-    expect(posicaoGravada()).toBe(3000);
+    noneEmpateInStage(pipeline, "s-1", positionRecorded());
+    expect(positionRecorded()).toBe(3000);
   });
 });

@@ -2,10 +2,10 @@ export const SOUND_IDS = ["message", "attention", "success", "failure", "silent"
 
 export type SoundId = (typeof SOUND_IDS)[number];
 
-/** Pico relativo 0–1. 1 = volume atual do beep (~0.08 de gain). */
+
 export const SOUND_VOLUME = 1;
 
-const PICO = 0.08;
+const PEAK = 0.08;
 
 let ctx: AudioContext | null = null;
 
@@ -17,7 +17,7 @@ function getContext(): AudioContext | null {
   return ctx;
 }
 
-/** Desbloqueia autoplay — chamar no clique que ativa os alertas. */
+
 export async function resumeAudio(): Promise<void> {
   const audio = getContext();
   if (audio && audio.state === "suspended") await audio.resume();
@@ -31,7 +31,7 @@ function beep(
   startAt = 0,
   volume = SOUND_VOLUME,
 ): void {
-  const peak = PICO * Math.min(1, Math.max(0, volume));
+  const peak = PEAK * Math.min(1, Math.max(0, volume));
   if (peak <= 0) return;
   const osc = audio.createOscillator();
   const gain = audio.createGain();

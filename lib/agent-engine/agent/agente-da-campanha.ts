@@ -1,17 +1,17 @@
-/** Quem atende quem responde a uma CAMPANHA. */
+
 import type pg from 'pg';
 
-/** Teto de tempo da consulta. */
-const TETO_MS = 500;
 
-/** O agente declarado pela campanha que criou ESTA conversa, se houver. */
+const CAP_MS = 500;
+
+
 export async function agenteDaCampanhaDaConversa(
   db: pg.Pool,
   tenantId: string,
   conversationId: string,
 ): Promise<string | null> {
   try {
-    const consulta = db.query<{ agent_id: string | null }>(
+    const queryLocal = db.query<{ agent_id: string | null }>(
       `select c.agent_id
          from campaign_recipients r
          join campaigns c on c.id = r.campaign_id
@@ -22,14 +22,14 @@ export async function agenteDaCampanhaDaConversa(
         limit 1`,
       [tenantId, conversationId],
     );
-    // `Promise.race` e não `statement_timeout`: o teto tem de valer também
-    // quando a conexão nem chega a ser obtida (pool esgotado), que é …
-    const resultado = await Promise.race([
-      consulta,
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), TETO_MS)),
+
+
+    const result = await Promise.race([
+      queryLocal,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), CAP_MS)),
     ]);
-    if (resultado === null) return null;
-    return resultado.rows[0]?.agent_id ?? null;
+    if (result === null) return null;
+    return result.rows[0]?.agent_id ?? null;
   } catch {
     return null;
   }

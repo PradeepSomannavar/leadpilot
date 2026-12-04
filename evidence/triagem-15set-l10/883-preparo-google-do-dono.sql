@@ -1,15 +1,15 @@
--- Preparo da jornada #883 — o Google Agenda da DONA, sem Google real.
--- Aplicado com psql no Postgres do stack local qa-l10 (127.0.0.1:60322), como
--- superusuário, depois do baseline.sql. As três tabelas são as que a coleta lê:
+-- Setup for journey #883 — the OWNER'S Google Calendar, without real Google.
+-- Applied with psql to Postgres in the local qa-l10 stack (127.0.0.1:60322), as
+-- superuser, after baseline.sql. These three tables are read by collection:
 --   fn_agenda_ocupacao_google_do_dono → calendar_selected_external_events
---     (view sobre calendar_external_events, filtrada por
---      fn_google_counts_for_conflicts, que consulta calendar_connection_calendars)
---     junta calendar_connections (user_id = dona, status);
+--     (view over calendar_external_events, filtered by
+--      fn_google_counts_for_conflicts, which queries calendar_connection_calendars)
+--     joins calendar_connections (user_id = dona, status);
 --   fn_agenda_conexoes_google_do_dono → calendar_connections (status, last_sync_at);
 --   fn_google_coverage → calendar_connection_calendars (sync_coverage, last_sync_at,
---     access_role, available) — preenchido para a cobertura ficar COMPLETA e o
---     aviso "Ocupação do Google ainda não verificada" não entrar na conta.
--- O título do evento é sensível DE PROPÓSITO: é ele que não pode aparecer na tela.
+--     access_role, available) — populated so coverage is COMPLETE and the
+--     warning "Ocupação do Google ainda não verificada" is not counted.
+-- The event title is sensitive ON PURPOSE: it must not appear on screen.
 with dona as (
   select u.id as user_id, uo.organization_id
     from auth.users u join public.user_organizations uo on uo.user_id = u.id

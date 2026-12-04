@@ -1,7 +1,3 @@
-/**
- * O ADAPTADOR DA STRIPE da cobrança do revendedor (spec
- * docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md §6.1).
- */
 
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 
@@ -22,42 +18,30 @@ import {
 
 export const STRIPE_API_BASE = "https://api.stripe.com/v1";
 
-/**
- * A versão da API fixada. Sem o header, a Stripe responde na versão da CONTA,
- * que o revendedor muda no painel — e `current_period_end` (no item desde a …
- */
 export const STRIPE_VERSION = "2026-08-26.dahlia";
 
-/**
- * Marca o que ESTA instalação criou na conta (endpoint e portal), para achar de
- * novo sem guardar id: 16 hex do sha256 da ORIGEM do app.
- */
-export function marcaDaInstalacao(urlDoApp: string): string {
-  const origem = URL.canParse(urlDoApp) ? new URL(urlDoApp).origin : urlDoApp.trim().toLowerCase();
-  return createHash("sha256").update(origem).digest("hex").slice(0, 16);
+export function marcaDaInstalacao(urlOfApp: string): string {
+  const source = URL.canParse(urlOfApp) ? new URL(urlOfApp).origin : urlOfApp.trim().toLowerCase();
+  return createHash("sha256").update(source).digest("hex").slice(0, 16);
 }
 
-const TENTATIVAS = 3;
-const ESPERA_MAXIMA_MS = 5_000;
-const TEMPO_LIMITE_MS = 20_000;
-const CODIGOS_DE_TRAVA = new Set(["lock_timeout", "idempotency_key_in_use"]);
-const PREFIXO_DA_CHAVE = /^(?:sk|rk)_(test|live)_[A-Za-z0-9]{10,}$/;
-const HOSTS_DE_LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
+const ATTEMPTS = 3;
+const WAIT_MAXIMUM_MS = 5_000;
+const TIME_LIMIT_MS = 20_000;
+const CODES_OF_LOCK = new Set(["lock_timeout", "idempotency_key_in_use"]);
+const PREFIX_OF_KEY = /^(?:sk|rk)_(test|live)_[A-Za-z0-9]{10,}$/;
+const HOSTS_OF_LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 export interface DependenciasDaStripe {
-  /** A chave em claro, lida A CADA chamada (a tela pode trocá-la). `null` = não configurada. */
   lerChave: () => Promise<string | null>;
   fetch?: typeof fetch;
-  /** Só a oficial ou loopback (o stub do e2e). Qualquer outra lança na construção. */
   baseUrl?: string;
   esperar?: (ms: number) => Promise<void>;
   agora?: () => Date;
   novaChaveDeIdempotencia?: () => string;
-  /** `marcaDaInstalacao(NEXT_PUBLIC_APP_URL)`: o registro (Task 19) injeta. */
   marca: string;
 }
 
-/** Nunca `invoice.created`: resposta não-2xx a ele atrasa em até 72 h a finalização da fatura. */
 export const EVENTOS_DO_WEBHOOK_STRIPE = [
   "checkout.session.completed",
   "customer.subscription.created",
@@ -69,85 +53,75 @@ export const EVENTOS_DO_WEBHOOK_STRIPE = [
   "invoice.payment_failed",
 ] as const;
 
-/** `teste`/`producao` pelo prefixo; `null` = não é chave secreta nem restrita (inclusive `pk_`). */
-export function modoDaChaveStripe(chave: string): Modo | null {
-  const m = PREFIXO_DA_CHAVE.exec(chave);
+export function modoDaChaveStripe(key: string): Modo | null {
+  const m = PREFIX_OF_KEY.exec(key);
   if (!m) return null;
   return m[1] === "live" ? "producao" : "teste";
 }
 
-function baseAceita(base: string): boolean {
+function baseAccepts(base: string): boolean {
   if (base === STRIPE_API_BASE) return true;
   if (!URL.canParse(base)) return false;
   const u = new URL(base);
-  return (u.protocol === "http:" || u.protocol === "https:") && HOSTS_DE_LOOPBACK.has(u.hostname);
+  return (u.protocol === "http:" || u.protocol === "https:") && HOSTS_OF_LOOPBACK.has(u.hostname);
 }
 
-/** Corpo `application/x-www-form-urlencoded` no formato aninhado da Stripe (`a[b][0][c]=v`). */
-export function emFormulario(dados: Record<string, unknown>): string {
+export function emFormulario(dataLocal: Record<string, unknown>): string {
   const params = new URLSearchParams();
-  const por = (chave: string, valor: unknown): void => {
-    if (valor === undefined || valor === null) return;
-    if (Array.isArray(valor)) {
-      valor.forEach((item, i) => por(`${chave}[${i}]`, item));
+  const by = (keyLocal: string, value: unknown): void => {
+    if (value === undefined || value === null) return;
+    if (Array.isArray(value)) {
+      value.forEach((item, i) => by(`${keyLocal}[${i}]`, item));
       return;
     }
-    if (typeof valor === "object") {
-      for (const [k, v] of Object.entries(valor)) por(`${chave}[${k}]`, v);
+    if (typeof value === "object") {
+      for (const [k, v] of Object.entries(value)) by(`${keyLocal}[${k}]`, v);
       return;
     }
-    params.append(chave, String(valor));
+    params.append(keyLocal, String(value));
   };
-  for (const [k, v] of Object.entries(dados)) por(k, v);
+  for (const [k, v] of Object.entries(dataLocal)) by(k, v);
   return params.toString();
 }
 
-const corpoDeErro = z.object({ error: z.object({ code: z.string().optional(), type: z.string().optional() }) });
+const bodyOfError = z.object({ error: z.object({ code: z.string().optional(), type: z.string().optional() }) });
 
-/** Status HTTP + `code` da Stripe → `ErroDoProvedor`. Nunca o `message`: ele ecoa pedaço da chave. */
-export function erroDaStripe(status: number, corpo: unknown): ErroDoProvedor {
-  const lido = corpoDeErro.safeParse(corpo);
-  const codigo = lido.success ? lido.data.error.code : undefined;
-  const tipo = lido.success ? lido.data.error.type : undefined;
-  if (status === 401) return new ErroDoProvedor(401, codigo ?? "chave_invalida", false, true);
-  if (status === 403) return new ErroDoProvedor(403, codigo ?? "sem_permissao", false, true);
-  if (status === 429) return new ErroDoProvedor(429, codigo ?? "rate_limit", true);
-  if (status === 409) return new ErroDoProvedor(409, codigo ?? "conflito", CODIGOS_DE_TRAVA.has(codigo ?? ""));
-  if (status >= 500) return new ErroDoProvedor(status, codigo ?? "provedor_fora", true);
-  return new ErroDoProvedor(status, codigo ?? tipo ?? "recusado", false);
+export function erroDaStripe(status: number, bodyLocal: unknown): ErroDoProvedor {
+  const read = bodyOfError.safeParse(bodyLocal);
+  const codeLocal = read.success ? read.data.error.code : undefined;
+  const typeLocal = read.success ? read.data.error.type : undefined;
+  if (status === 401) return new ErroDoProvedor(401, codeLocal ?? "chave_invalida", false, true);
+  if (status === 403) return new ErroDoProvedor(403, codeLocal ?? "sem_permissao", false, true);
+  if (status === 429) return new ErroDoProvedor(429, codeLocal ?? "rate_limit", true);
+  if (status === 409) return new ErroDoProvedor(409, codeLocal ?? "conflito", CODES_OF_LOCK.has(codeLocal ?? ""));
+  if (status >= 500) return new ErroDoProvedor(status, codeLocal ?? "provedor_fora", true);
+  return new ErroDoProvedor(status, codeLocal ?? typeLocal ?? "recusado", false);
 }
 
-function espera(tentativa: number, retryAfter: string | null): number {
-  const pedida = retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : 500 * 2 ** (tentativa - 1);
-  return Math.min(pedida, ESPERA_MAXIMA_MS);
+function wait(attempt: number, retryAfter: string | null): number {
+  const requested = retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : 500 * 2 ** (attempt - 1);
+  return Math.min(requested, WAIT_MAXIMUM_MS);
 }
 
-function ler<T>(schema: z.ZodType<T>, dados: unknown): T {
-  const lido = schema.safeParse(dados);
-  if (!lido.success) throw new ErroDoProvedor(200, "resposta_invalida", false);
-  return lido.data;
+function readLocal<T>(schema: z.ZodType<T>, dataLocal2: unknown): T {
+  const readLocal2 = schema.safeParse(dataLocal2);
+  if (!readLocal2.success) throw new ErroDoProvedor(200, "resposta_invalida", false);
+  return readLocal2.data;
 }
 
-const listaQualquer = z.object({ object: z.literal("list") });
-const comId = z.object({ id: z.string().min(1) });
-const listaDeIds = z.object({ data: z.array(comId) });
-const sessaoDeCheckout = z.object({ id: z.string().min(1), url: z.string(), expires_at: z.number().int() });
+const listAny = z.object({ object: z.literal("list") });
+const withId = z.object({ id: z.string().min(1) });
+const listOfIds = z.object({ data: z.array(withId) });
+const sessionOfCheckout = z.object({ id: z.string().min(1), url: z.string(), expires_at: z.number().int() });
 const UUID = z.string().uuid();
-/** A Stripe só aceita `trial_end` a 48 h ou mais no futuro. */
-const TESTE_MINIMO_MS = 48 * 3600 * 1000;
-/**
- * Folga sobre as 48 h: o relógio da VPS pode estar atrás do da Stripe e `chamar`
- * pode levar ~70 s em novas tentativas.
- */
-const FOLGA_DO_TESTE_MS = 10 * 60 * 1000;
+const TEST_MINIMUM_MS = 48 * 3600 * 1000;
+const MARGIN_OF_TEST_MS = 10 * 60 * 1000;
 
-const TERMINAIS = new Set(["canceled", "incomplete_expired"]);
-/** Com o 1º pagamento confirmado. `trialing` e `incomplete` ficam fora (§6.1 passo 2). */
-const COM_PAGAMENTO = new Set(["active", "past_due", "unpaid", "paused"]);
-/** Os três destinos do painel depois das tentativas (§16, 3.3). Boleto aberto de `active` NÃO é atraso. */
-const EM_ATRASO = new Set(["past_due", "unpaid", "paused"]);
+const TERMINAL = new Set(["canceled", "incomplete_expired"]);
+const WITH_PAYMENT = new Set(["active", "past_due", "unpaid", "paused"]);
+const IN_DELAY = new Set(["past_due", "unpaid", "paused"]);
 
-const assinaturaDaStripe = z.object({
+const subscriptionOfStripe = z.object({
   id: z.string(),
   status: z.string(),
   created: z.number(),
@@ -161,9 +135,9 @@ const assinaturaDaStripe = z.object({
     ),
   }),
 });
-type AssinaturaDaStripe = z.infer<typeof assinaturaDaStripe>;
+type SubscriptionOfStripe = z.infer<typeof subscriptionOfStripe>;
 
-const faturaDaStripe = z.object({
+const invoiceOfStripe = z.object({
   id: z.string(),
   created: z.number(),
   amount_paid: z.number(),
@@ -171,16 +145,15 @@ const faturaDaStripe = z.object({
   status_transitions: z.object({ paid_at: z.number().nullish() }),
   parent: z.object({ subscription_details: z.object({ subscription: z.string() }).nullish() }).nullish(),
 });
-type FaturaDaStripe = z.infer<typeof faturaDaStripe>;
+type InvoiceOfStripe = z.infer<typeof invoiceOfStripe>;
 
-const listaDe = <T extends z.ZodType>(item: T) => z.object({ data: z.array(item) });
-const emData = (segundos: number) => new Date(segundos * 1000);
+const listOf = <T extends z.ZodType>(item: T) => z.object({ data: z.array(item) });
+const inData = (seconds: number) => new Date(seconds * 1000);
 
-const marcado = z.object({ id: z.string(), url: z.string().optional(), metadata: z.record(z.string(), z.string()).nullish() });
-const endpointCriado = z.object({ id: z.string(), secret: z.string().startsWith("whsec_") });
+const marked = z.object({ id: z.string(), url: z.string().optional(), metadata: z.record(z.string(), z.string()).nullish() });
+const endpointCreated = z.object({ id: z.string(), secret: z.string().startsWith("whsec_") });
 
-/** Portal SEM troca de plano (§5: troca só pela nossa tela, na virada do ciclo). */
-const RECURSOS_DO_PORTAL = {
+const FEATURES_OF_PORTAL = {
   payment_method_update: { enabled: true },
   invoice_history: { enabled: true },
   subscription_cancel: { enabled: true, mode: "at_period_end" },
@@ -188,34 +161,30 @@ const RECURSOS_DO_PORTAL = {
   customer_update: { enabled: false },
 };
 
-/** A fatura paga MAIS RECENTE é de uma assinatura já terminal, e foi paga depois do fim dela. */
-function pagouAssinaturaEncerrada(pagas: FaturaDaStripe[], assinaturas: AssinaturaDaStripe[]): boolean {
-  const ultima = [...pagas].sort((a, b) => (b.status_transitions.paid_at ?? 0) - (a.status_transitions.paid_at ?? 0))[0];
-  const pagaEm = ultima?.status_transitions.paid_at ?? null;
-  const dona = assinaturas.find((s) => s.id === ultima?.parent?.subscription_details?.subscription);
-  const fim = dona?.ended_at ?? null;
-  return dona !== undefined && TERMINAIS.has(dona.status) && pagaEm !== null && fim !== null && pagaEm > fim;
+function paidSubscriptionClosed(paidItems: InvoiceOfStripe[], subscriptions: SubscriptionOfStripe[]): boolean {
+  const last = [...paidItems].sort((a, b) => (b.status_transitions.paid_at ?? 0) - (a.status_transitions.paid_at ?? 0))[0];
+  const paidIn = last?.status_transitions.paid_at ?? null;
+  const owner = subscriptions.find((s) => s.id === last?.parent?.subscription_details?.subscription);
+  const end = owner?.ended_at ?? null;
+  return owner !== undefined && TERMINAL.has(owner.status) && paidIn !== null && end !== null && paidIn > end;
 }
 
-/** O idioma da página de pagamento: real fica em português, como sempre; */
-function idiomaDoCheckout(moeda: Moeda): "pt-BR" | "auto" {
-  return moeda === "BRL" ? "pt-BR" : "auto";
+function languageOfCheckout(currencyLocal: Moeda): "pt-BR" | "auto" {
+  return currencyLocal === "BRL" ? "pt-BR" : "auto";
 }
 
-function precoRecorrente(plano: PlanoParaProvedor, produto: string) {
+function priceRecurring(plan: PlanoParaProvedor, productLocal: string) {
   return {
-    // A moeda é a do plano (migration 9332): a Stripe recebe o código ISO em minúsculas.
-    currency: plano.moeda.toLowerCase(),
-    unit_amount: plano.precoCents,
-    recurring: { interval: plano.intervalo === "ano" ? "year" : "month" },
-    product: produto,
+    currency: plan.moeda.toLowerCase(),
+    unit_amount: plan.precoCents,
+    recurring: { interval: plan.intervalo === "ano" ? "year" : "month" },
+    product: productLocal,
   };
 }
 
-/** Janela da assinatura, nos DOIS sentidos: o relógio da VPS pode estar atrás da Stripe. */
 export const TOLERANCIA_DO_WEBHOOK_S = 300;
 
-const eventoDaStripe = z.object({
+const eventOfStripe = z.object({
   id: z.string().startsWith("evt_"),
   type: z.string().min(1),
   data: z.object({
@@ -228,130 +197,124 @@ const eventoDaStripe = z.object({
  * `${t}.${corpoCru}`).
  */
 export function verificarWebhookStripe(
-  corpoCru: string,
+  bodyRaw: string,
   headers: Headers,
-  segredo: string,
-  agora: Date,
+  secretLocal: string,
+  now: Date,
 ): SinalDoWebhook | null {
-  const cabecalho = headers.get("stripe-signature");
-  if (!cabecalho || !segredo) return null;
+  const header = headers.get("stripe-signature");
+  if (!header || !secretLocal) return null;
   let t: number | null = null;
-  const assinaturas: Buffer[] = [];
-  for (const parte of cabecalho.split(",")) {
-    const i = parte.indexOf("=");
+  const subscriptionsLocal: Buffer[] = [];
+  for (const part of header.split(",")) {
+    const i = part.indexOf("=");
     if (i <= 0) continue;
-    const nome = parte.slice(0, i).trim();
-    const valor = parte.slice(i + 1).trim();
-    if (nome === "t" && /^\d{1,12}$/.test(valor)) t = Number(valor);
-    else if (nome === "v1" && /^[0-9a-f]{64}$/.test(valor)) assinaturas.push(Buffer.from(valor, "hex"));
+    const nameLocal = part.slice(0, i).trim();
+    const valueLocal = part.slice(i + 1).trim();
+    if (nameLocal === "t" && /^\d{1,12}$/.test(valueLocal)) t = Number(valueLocal);
+    else if (nameLocal === "v1" && /^[0-9a-f]{64}$/.test(valueLocal)) subscriptionsLocal.push(Buffer.from(valueLocal, "hex"));
   }
-  if (t === null || assinaturas.length === 0) return null;
-  // Falha fechada: com `agora` inválido (NaN) a comparação `>` daria false e pularia a janela.
-  if (!(Math.abs(agora.getTime() / 1000 - t) <= TOLERANCIA_DO_WEBHOOK_S)) return null;
-  const esperada = createHmac("sha256", segredo).update(`${t}.${corpoCru}`, "utf8").digest();
-  // Todas comparadas, sem atalho; o tamanho (32 bytes) já foi garantido pelo regex.
-  if (!assinaturas.map((a) => timingSafeEqual(a, esperada)).includes(true)) return null;
-  return lerEvento(corpoCru);
+  if (t === null || subscriptionsLocal.length === 0) return null;
+  if (!(Math.abs(now.getTime() / 1000 - t) <= TOLERANCIA_DO_WEBHOOK_S)) return null;
+  const expected = createHmac("sha256", secretLocal).update(`${t}.${bodyRaw}`, "utf8").digest();
+  if (!subscriptionsLocal.map((a) => timingSafeEqual(a, expected)).includes(true)) return null;
+  return readEvent(bodyRaw);
 }
 
-function lerEvento(corpoCru: string): SinalDoWebhook | null {
+function readEvent(bodyRawLocal: string): SinalDoWebhook | null {
   let json: unknown;
   try {
-    json = JSON.parse(corpoCru);
+    json = JSON.parse(bodyRawLocal);
   } catch {
-    // Assinado e não é JSON: a Stripe não manda isso. Recusar é a leitura segura.
     return null;
   }
-  const evento = eventoDaStripe.safeParse(json);
-  if (!evento.success) return null;
-  const cliente = evento.data.data.object.customer;
+  const event = eventOfStripe.safeParse(json);
+  if (!event.success) return null;
+  const customerLocal = event.data.data.object.customer;
   return {
-    eventoId: evento.data.id,
-    tipo: evento.data.type,
-    clienteRef: typeof cliente === "string" ? cliente : (cliente?.id ?? null),
+    eventoId: event.data.id,
+    tipo: event.data.type,
+    clienteRef: typeof customerLocal === "string" ? customerLocal : (customerLocal?.id ?? null),
   };
 }
 
 export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobranca {
   const base = dep.baseUrl ?? STRIPE_API_BASE;
-  if (!baseAceita(base)) throw new Error("Stripe API base refused: only the official one or loopback");
-  const buscar = dep.fetch ?? fetch;
-  const esperar = dep.esperar ?? ((ms: number) => new Promise<void>((pronto) => setTimeout(pronto, ms)));
-  const novaChave = dep.novaChaveDeIdempotencia ?? randomUUID;
-  const agora = dep.agora ?? (() => new Date());
+  if (!baseAccepts(base)) throw new Error("Stripe API base refused: only the official one or loopback");
+  const search = dep.fetch ?? fetch;
+  const waitLocal = dep.esperar ?? ((ms: number) => new Promise<void>((ready) => setTimeout(ready, ms)));
+  const newKey = dep.novaChaveDeIdempotencia ?? randomUUID;
+  const nowLocal = dep.agora ?? (() => new Date());
 
-  async function chaveUsavel(): Promise<string> {
-    const chave = await dep.lerChave();
-    const modo = chave === null ? null : modoDaChaveStripe(chave);
-    if (chave === null || modo === null) throw new ErroDoProvedor(null, "sem_chave", false, true);
-    if (modo === "producao" && base !== STRIPE_API_BASE) {
+  async function keyUsable(): Promise<string> {
+    const keyLocal2 = await dep.lerChave();
+    const modeLocal = keyLocal2 === null ? null : modoDaChaveStripe(keyLocal2);
+    if (keyLocal2 === null || modeLocal === null) throw new ErroDoProvedor(null, "sem_chave", false, true);
+    if (modeLocal === "producao" && base !== STRIPE_API_BASE) {
       throw new ErroDoProvedor(null, "chave_real_fora_da_stripe", false, true);
     }
-    return chave;
+    return keyLocal2;
   }
 
-  async function chamar(
-    metodo: "GET" | "POST" | "DELETE",
-    caminho: string,
-    corpo?: Record<string, unknown>,
-    chaveDeIdempotencia?: string,
+  async function call(
+    methodLocal: "GET" | "POST" | "DELETE",
+    path: string,
+    bodyLocal2?: Record<string, unknown>,
+    keyOfIdempotency?: string,
   ): Promise<unknown> {
     const headers: Record<string, string> = {
-      authorization: `Bearer ${await chaveUsavel()}`,
+      authorization: `Bearer ${await keyUsable()}`,
       "stripe-version": STRIPE_VERSION,
     };
     let body: string | undefined;
-    if (metodo === "POST") {
+    if (methodLocal === "POST") {
       headers["content-type"] = "application/x-www-form-urlencoded";
-      headers["idempotency-key"] = chaveDeIdempotencia ?? novaChave();
-      body = emFormulario(corpo ?? {});
+      headers["idempotency-key"] = keyOfIdempotency ?? newKey();
+      body = emFormulario(bodyLocal2 ?? {});
     }
-    for (let tentativa = 1; ; tentativa += 1) {
-      let erro: ErroDoProvedor;
-      let pedidoDaStripe: string | null = null;
+    for (let attemptLocal = 1; ; attemptLocal += 1) {
+      let errorLocal: ErroDoProvedor;
+      let requestOfStripe: string | null = null;
       let retryAfter: string | null = null;
       try {
-        const r = await buscar(`${base}${caminho}`, {
-          method: metodo,
+        const r = await search(`${base}${path}`, {
+          method: methodLocal,
           headers,
           body,
           cache: "no-store",
-          signal: AbortSignal.timeout(TEMPO_LIMITE_MS),
+          signal: AbortSignal.timeout(TIME_LIMIT_MS),
         });
         if (r.ok) {
           return await r.json().catch(() => {
             throw new ErroDoProvedor(r.status, "resposta_invalida", false);
           });
         }
-        // Corpo de erro que não é JSON (proxy, HTML): fica só o status.
-        erro = erroDaStripe(r.status, await r.json().catch(() => null));
-        pedidoDaStripe = r.headers.get("stripe-should-retry");
+        errorLocal = erroDaStripe(r.status, await r.json().catch(() => null));
+        requestOfStripe = r.headers.get("stripe-should-retry");
         retryAfter = r.headers.get("retry-after");
       } catch (e) {
         if (e instanceof ErroDoProvedor) throw e;
-        erro = new ErroDoProvedor(null, "sem_resposta", true);
+        errorLocal = new ErroDoProvedor(null, "sem_resposta", true);
       }
-      const repetir =
-        tentativa < TENTATIVAS && (pedidoDaStripe === "true" || (pedidoDaStripe !== "false" && erro.transitorio));
-      if (!repetir) throw erro;
-      logger.warn("cobranca.stripe.nova_tentativa", { status: erro.status, codigo: erro.codigo, tentativa });
-      await esperar(espera(tentativa, retryAfter));
+      const repeat =
+        attemptLocal < ATTEMPTS && (requestOfStripe === "true" || (requestOfStripe !== "false" && errorLocal.transitorio));
+      if (!repeat) throw errorLocal;
+      logger.warn("cobranca.stripe.nova_tentativa", { status: errorLocal.status, codigo: errorLocal.codigo, tentativa: attemptLocal });
+      await waitLocal(wait(attemptLocal, retryAfter));
     }
   }
 
-  async function testarChave(opcoes?: { modoExigido?: Modo }): ReturnType<AdaptadorDeCobranca["testarChave"]> {
-    const chave = await dep.lerChave();
-    const modo = chave === null ? null : modoDaChaveStripe(chave);
-    if (modo === null) return { ok: false, motivo: "chave_invalida" };
-    const outroModo = opcoes?.modoExigido !== undefined && opcoes.modoExigido !== modo;
-    if (outroModo || (modo === "producao" && base !== STRIPE_API_BASE)) {
-      return { ok: false, motivo: "modo_divergente", modo };
+  async function testKey(options?: { modoExigido?: Modo }): ReturnType<AdaptadorDeCobranca["testarChave"]> {
+    const keyLocal3 = await dep.lerChave();
+    const modeLocal2 = keyLocal3 === null ? null : modoDaChaveStripe(keyLocal3);
+    if (modeLocal2 === null) return { ok: false, motivo: "chave_invalida" };
+    const otherMode = options?.modoExigido !== undefined && options.modoExigido !== modeLocal2;
+    if (otherMode || (modeLocal2 === "producao" && base !== STRIPE_API_BASE)) {
+      return { ok: false, motivo: "modo_divergente", modo: modeLocal2 };
     }
     try {
-      // `customers` e não `balance`: a chave restrita recomendada (§10) não
-      // precisa ler saldo, e o teste mediria uma permissão que a cobrança não usa.
-      ler(listaQualquer, await chamar("GET", "/customers?limit=1"));
-      return { ok: true, modo };
+      readLocal(listAny, await call("GET", "/customers?limit=1"));
+      return { ok: true, modo: modeLocal2 };
     } catch (e) {
       if (!(e instanceof ErroDoProvedor)) throw e;
       if (e.status === 401) return { ok: false, motivo: "chave_invalida" };
@@ -360,218 +323,193 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
     }
   }
 
-  /**
-   * Link do provedor que vira href, redirect ou botão de e-mail: só https (http
-   * só com a base de teste em loopback).
-   */
-  function linkSeguro(u: string | null | undefined): string | null {
+  function linkSafe(u: string | null | undefined): string | null {
     if (!u || !URL.canParse(u)) return null;
-    const esquema = new URL(u).protocol;
-    if (esquema === "https:" || (esquema === "http:" && base !== STRIPE_API_BASE)) return u;
-    logger.warn("cobranca.link_invalido", { esquema });
+    const schemaLocal = new URL(u).protocol;
+    if (schemaLocal === "https:" || (schemaLocal === "http:" && base !== STRIPE_API_BASE)) return u;
+    logger.warn("cobranca.link_invalido", { esquema: schemaLocal });
     return null;
   }
 
-  /** Um produto por PLANO, id previsível: criar de novo é `resource_already_exists`, e o nome é atualizado. */
-  async function garantirProduto(plano: PlanoParaProvedor): Promise<string> {
-    const id = `dc_plano_${UUID.parse(plano.id)}`;
+  async function ensureProduct(planLocal: PlanoParaProvedor): Promise<string> {
+    const id = `dc_plano_${UUID.parse(planLocal.id)}`;
     try {
-      await chamar("POST", "/products", { id, name: plano.nome, metadata: { plano_id: plano.id } });
+      await call("POST", "/products", { id, name: planLocal.nome, metadata: { plano_id: planLocal.id } });
     } catch (e) {
       if (!(e instanceof ErroDoProvedor) || e.codigo !== "resource_already_exists") throw e;
-      await chamar("POST", `/products/${id}`, { name: plano.nome, active: true });
+      await call("POST", `/products/${id}`, { name: planLocal.nome, active: true });
     }
     return id;
   }
 
-  async function garantirCliente(org: Parameters<AdaptadorDeCobranca["garantirCliente"]>[0]): Promise<string> {
+  async function ensureCustomer(org: Parameters<AdaptadorDeCobranca["garantirCliente"]>[0]): Promise<string> {
     const orgId = UUID.parse(org.id);
-    // A busca cura o cliente que já existe na conta (linha local zerada, retomada
-    // depois de isentar); a reserva de 2 min do checkout (§7b) segura o clique duplo.
-    const consulta = new URLSearchParams({ query: `metadata['organization_id']:'${orgId}'`, limit: "1" });
-    const achado = ler(listaDeIds, await chamar("GET", `/customers/search?${consulta}`)).data[0];
-    if (achado) return achado.id;
-    // Chave de idempotência DA ORG (não aleatória): o índice da busca da Stripe
-    // atrasa ~1 min, e um 2º clique depois de uma fase 2 que falhou criaria um …
-    return ler(
-      comId,
-      await chamar("POST", "/customers", { email: org.email, name: org.nome, metadata: { organization_id: orgId } }, `cliente:${orgId}`),
+    const queryLocal = new URLSearchParams({ query: `metadata['organization_id']:'${orgId}'`, limit: "1" });
+    const found = readLocal(listOfIds, await call("GET", `/customers/search?${queryLocal}`)).data[0];
+    if (found) return found.id;
+    return readLocal(
+      withId,
+      await call("POST", "/customers", { email: org.email, name: org.nome, metadata: { organization_id: orgId } }, `cliente:${orgId}`),
     ).id;
   }
 
-  async function iniciarAssinatura(
+  async function startSubscription(
     p: Parameters<AdaptadorDeCobranca["iniciarAssinatura"]>[0],
   ): ReturnType<AdaptadorDeCobranca["iniciarAssinatura"]> {
     const orgId = UUID.parse(p.orgId);
-    const produto = await garantirProduto(p.plano);
+    const productLocal2 = await ensureProduct(p.plano);
     const trialEnd =
-      p.trialAte !== null && p.trialAte.getTime() - agora().getTime() >= TESTE_MINIMO_MS + FOLGA_DO_TESTE_MS
+      p.trialAte !== null && p.trialAte.getTime() - nowLocal().getTime() >= TEST_MINIMUM_MS + MARGIN_OF_TEST_MS
         ? Math.floor(p.trialAte.getTime() / 1000)
         : undefined;
-    const sucesso = new URL(p.urlDeVolta);
-    sucesso.searchParams.set("voltou", "1");
-    const metadados = { organization_id: orgId, plano_id: p.plano.id };
-    const sessao = ler(
-      sessaoDeCheckout,
-      await chamar(
+    const successLocal = new URL(p.urlDeVolta);
+    successLocal.searchParams.set("voltou", "1");
+    const metadataLocal = { organization_id: orgId, plano_id: p.plano.id };
+    const session = readLocal(
+      sessionOfCheckout,
+      await call(
         "POST",
         "/checkout/sessions",
         {
           mode: "subscription",
           customer: p.clienteRef,
           client_reference_id: orgId,
-          line_items: [{ price_data: precoRecorrente(p.plano, produto), quantity: 1 }],
-          subscription_data: { metadata: metadados, trial_end: trialEnd },
-          metadata: metadados,
-          success_url: sucesso.toString(),
+          line_items: [{ price_data: priceRecurring(p.plano, productLocal2), quantity: 1 }],
+          subscription_data: { metadata: metadataLocal, trial_end: trialEnd },
+          metadata: metadataLocal,
+          success_url: successLocal.toString(),
           cancel_url: p.urlDeVolta,
-          locale: idiomaDoCheckout(p.plano.moeda),
+          locale: languageOfCheckout(p.plano.moeda),
         },
         `${p.chaveIdempotencia}:checkout`,
       ),
     );
-    const url = linkSeguro(sessao.url);
+    const url = linkSafe(session.url);
     if (url === null) throw new ErroDoProvedor(200, "resposta_invalida", false);
-    // A assinatura só nasce depois do pagamento (Checkout desde a basil): sem ref aqui.
-    // A SESSÃO fica: é a id que a troca de plano expira no provedor (#2609).
-    return { url, expiraEm: new Date(sessao.expires_at * 1000), assinaturaRef: null, sessaoId: sessao.id };
+    return { url, expiraEm: new Date(session.expires_at * 1000), assinaturaRef: null, sessaoId: session.id };
   }
 
-  async function iniciarAjusteProporcional(p: Parameters<AdaptadorDeCobranca["iniciarAjusteProporcional"]>[0]) {
+  async function startAdjustmentProportional(p: Parameters<AdaptadorDeCobranca["iniciarAjusteProporcional"]>[0]) {
     const orgId = UUID.parse(p.orgId);
-    const produto = await garantirProduto(p.plano);
-    const sucesso = new URL(p.urlDeVolta);
-    sucesso.searchParams.set("voltou", "1");
-    const sessao = ler(
-      sessaoDeCheckout,
-      await chamar("POST", "/checkout/sessions", {
+    const productLocal3 = await ensureProduct(p.plano);
+    const successLocal2 = new URL(p.urlDeVolta);
+    successLocal2.searchParams.set("voltou", "1");
+    const sessionLocal = readLocal(
+      sessionOfCheckout,
+      await call("POST", "/checkout/sessions", {
         mode: "payment",
         customer: p.clienteRef,
         client_reference_id: orgId,
-        line_items: [{ price_data: { currency: p.plano.moeda.toLowerCase(), unit_amount: p.valorCents, product: produto }, quantity: 1 }],
+        line_items: [{ price_data: { currency: p.plano.moeda.toLowerCase(), unit_amount: p.valorCents, product: productLocal3 }, quantity: 1 }],
         metadata: { organization_id: orgId, plano_id: p.plano.id, tipo: "ajuste_proporcional" },
-        success_url: sucesso.toString(),
+        success_url: successLocal2.toString(),
         cancel_url: p.urlDeVolta,
-        locale: idiomaDoCheckout(p.plano.moeda),
+        locale: languageOfCheckout(p.plano.moeda),
       },
       `ajuste:${orgId}:${p.chaveIdempotencia}`),
     );
-    const url = linkSeguro(sessao.url);
+    const url = linkSafe(sessionLocal.url);
     if (url === null) throw new ErroDoProvedor(200, "resposta_invalida", false);
-    return { pagamentoRef: sessao.id, url };
+    return { pagamentoRef: sessionLocal.id, url };
   }
 
-  /**
-   * Boleto (e todo método que confirma depois) deixa a sessão `complete` com
-   * `payment_status: unpaid` até compensar:
-   */
-  async function lerPagamentoProporcional(pagamentoRef: string): Promise<"pendente" | "pago" | "encerrado"> {
-    const sessao = ler(
+  async function readPaymentProportional(paymentRef: string): Promise<"pendente" | "pago" | "encerrado"> {
+    const sessionLocal2 = readLocal(
       z.object({
         status: z.string(),
         payment_status: z.string(),
         payment_intent: z.object({ status: z.string() }).nullish(),
       }),
-      await chamar("GET", `/checkout/sessions/${encodeURIComponent(pagamentoRef)}?expand[]=payment_intent`),
+      await call("GET", `/checkout/sessions/${encodeURIComponent(paymentRef)}?expand[]=payment_intent`),
     );
-    if (sessao.payment_status === "paid") return "pago";
-    if (sessao.status === "open") return "pendente";
-    const intencao = sessao.payment_intent?.status;
-    return sessao.status === "complete" && (intencao === "processing" || intencao === "requires_action") ? "pendente" : "encerrado";
+    if (sessionLocal2.payment_status === "paid") return "pago";
+    if (sessionLocal2.status === "open") return "pendente";
+    const intent = sessionLocal2.payment_intent?.status;
+    return sessionLocal2.status === "complete" && (intent === "processing" || intent === "requires_action") ? "pendente" : "encerrado";
   }
 
-  /**
-   * `POST /checkout/sessions/{id}/expire` (#2609): a sessão morre na hora e o
-   * link para de aceitar pagamento — é o que deixa a troca de plano valer na …
-   */
-  async function expirarSessao(sessaoId: string): Promise<void> {
-    if (!sessaoId.startsWith("cs_")) throw new ErroDoProvedor(422, "sessao_de_outro_provedor", false);
+  async function expireSession(sessionId: string): Promise<void> {
+    if (!sessionId.startsWith("cs_")) throw new ErroDoProvedor(422, "sessao_de_outro_provedor", false);
     try {
-      await chamar("POST", `/checkout/sessions/${encodeURIComponent(sessaoId)}/expire`);
+      await call("POST", `/checkout/sessions/${encodeURIComponent(sessionId)}/expire`);
     } catch (e) {
       if (e instanceof ErroDoProvedor && (e.status === 404 || e.codigo === "resource_missing")) return;
       throw e;
     }
   }
 
-  // ponytail: 10 assinaturas e 10 faturas por cliente, sem paginar. Um cliente
-  // de revendedor tem 1 ou 2; paginar quando `has_more` aparecer medido.
-  async function lerSituacao(p: { clienteRef: string }): Promise<Situacao> {
-    const cliente = encodeURIComponent(p.clienteRef);
-    const [assinaturas, pagas] = await Promise.all([
-      chamar("GET", `/subscriptions?customer=${cliente}&status=all&limit=10`).then((d) => ler(listaDe(assinaturaDaStripe), d).data),
-      chamar("GET", `/invoices?customer=${cliente}&status=paid&limit=10`).then((d) =>
-        ler(listaDe(faturaDaStripe), d).data.filter((f) => f.amount_paid > 0),
+  async function readStatus(p: { clienteRef: string }): Promise<Situacao> {
+    const customerLocal2 = encodeURIComponent(p.clienteRef);
+    const [subscriptionsLocal2, paidItemsLocal] = await Promise.all([
+      call("GET", `/subscriptions?customer=${customerLocal2}&status=all&limit=10`).then((d) => readLocal(listOf(subscriptionOfStripe), d).data),
+      call("GET", `/invoices?customer=${customerLocal2}&status=paid&limit=10`).then((d) =>
+        readLocal(listOf(invoiceOfStripe), d).data.filter((f) => f.amount_paid > 0),
       ),
     ]);
-    const recentes = [...assinaturas].sort((a, b) => b.created - a.created);
-    const vivas = recentes.filter((s) => !TERMINAIS.has(s.status));
-    const principal = vivas[0] ?? null;
-    const referencia = principal ?? recentes[0] ?? null;
-    const faturasDaPrincipal = async (status: "open" | "uncollectible") =>
-      principal
-        ? ler(
-            listaDe(faturaDaStripe),
-            await chamar("GET", `/invoices?subscription=${encodeURIComponent(principal.id)}&status=${status}&limit=10`),
+    const recent = [...subscriptionsLocal2].sort((a, b) => b.created - a.created);
+    const liveItems = recent.filter((s) => !TERMINAL.has(s.status));
+    const primary = liveItems[0] ?? null;
+    const reference = primary ?? recent[0] ?? null;
+    const invoicesOfPrimary = async (status: "open" | "uncollectible") =>
+      primary
+        ? readLocal(
+            listOf(invoiceOfStripe),
+            await call("GET", `/invoices?subscription=${encodeURIComponent(primary.id)}&status=${status}&limit=10`),
           ).data.sort((a, b) => a.created - b.created)
         : [];
-    const emAtraso = principal !== null && EM_ATRASO.has(principal.status);
-    let link = linkSeguro((await faturasDaPrincipal("open"))[0]?.hosted_invoice_url);
-    // Depois das tentativas, o painel da Stripe pode marcar a fatura como
-    // incobrável ("Manage failed payments"):
-    if (link === null && emAtraso) link = linkSeguro((await faturasDaPrincipal("uncollectible"))[0]?.hosted_invoice_url);
-    const existe = principal !== null && COM_PAGAMENTO.has(principal.status);
-    const fimDoTeste = principal?.status === "trialing" ? (principal.trial_end ?? null) : null;
-    const fimDoItem = principal?.items.data[0]?.current_period_end ?? null;
-    const cancelaNoFim = principal !== null && (principal.cancel_at_period_end || (principal.cancel_at ?? null) !== null);
-    const fimDoPeriodo = existe ? fimDoItem : fimDoTeste;
+    const inDelay = primary !== null && IN_DELAY.has(primary.status);
+    let link = linkSafe((await invoicesOfPrimary("open"))[0]?.hosted_invoice_url);
+    if (link === null && inDelay) link = linkSafe((await invoicesOfPrimary("uncollectible"))[0]?.hosted_invoice_url);
+    const exists = primary !== null && WITH_PAYMENT.has(primary.status);
+    const endOfTest = primary?.status === "trialing" ? (primary.trial_end ?? null) : null;
+    const endOfItem = primary?.items.data[0]?.current_period_end ?? null;
+    const cancelsInEnd = primary !== null && (primary.cancel_at_period_end || (primary.cancel_at ?? null) !== null);
+    const endOfPeriod = exists ? endOfItem : endOfTest;
     return {
-      assinaturaRef: referencia?.id ?? null,
-      existe,
-      assinaturasVivas: vivas.length,
-      cancelada: recentes.length > 0 && principal === null,
-      cancelaNoFim,
-      emAtraso,
+      assinaturaRef: reference?.id ?? null,
+      existe: exists,
+      assinaturasVivas: liveItems.length,
+      cancelada: recent.length > 0 && primary === null,
+      cancelaNoFim: cancelsInEnd,
+      emAtraso: inDelay,
       vencidaDesde: null,
-      proximoVencimento: fimDoPeriodo === null ? null : emData(fimDoPeriodo),
-      periodoPagoDesde: existe && principal?.items.data[0]?.current_period_start ? emData(principal.items.data[0].current_period_start) : null,
-      jaPagou: pagas.length > 0,
-      emTesteNoProvedorAte: fimDoTeste === null ? null : emData(fimDoTeste),
-      pagamentoSemAssinaturaViva: pagouAssinaturaEncerrada(pagas, recentes),
+      proximoVencimento: endOfPeriod === null ? null : inData(endOfPeriod),
+      periodoPagoDesde: exists && primary?.items.data[0]?.current_period_start ? inData(primary.items.data[0].current_period_start) : null,
+      jaPagou: paidItemsLocal.length > 0,
+      emTesteNoProvedorAte: endOfTest === null ? null : inData(endOfTest),
+      pagamentoSemAssinaturaViva: paidSubscriptionClosed(paidItemsLocal, recent),
       linkDePagamento: link,
-      // O preço do PLANO gravado contra este (#2609): o item da principal, em centavos.
-      precoCents: principal?.items.data[0]?.price?.unit_amount ?? null,
-      statusBruto: principal
-        ? `${principal.status}${cancelaNoFim ? ":cancela_no_fim" : ""}`
-        : referencia
-          ? `${referencia.status}:encerrada`
+      precoCents: primary?.items.data[0]?.price?.unit_amount ?? null,
+      statusBruto: primary
+        ? `${primary.status}${cancelsInEnd ? ":cancela_no_fim" : ""}`
+        : reference
+          ? `${reference.status}:encerrada`
           : "sem_assinatura",
     };
   }
 
-  async function trocarPlano(p: { assinaturaRef: string; plano: PlanoParaProvedor }): Promise<void> {
-    const caminho = `/subscriptions/${encodeURIComponent(p.assinaturaRef)}`;
-    const item = ler(assinaturaDaStripe, await chamar("GET", caminho)).items.data[0];
+  async function switchPlan(p: { assinaturaRef: string; plano: PlanoParaProvedor }): Promise<void> {
+    const pathLocal = `/subscriptions/${encodeURIComponent(p.assinaturaRef)}`;
+    const item = readLocal(subscriptionOfStripe, await call("GET", pathLocal)).items.data[0];
     if (!item) throw new ErroDoProvedor(null, "assinatura_sem_item", false);
-    const produto = await garantirProduto(p.plano);
-    // Sem proração automática: o período pago foi ajustado pela cobrança avulsa; a próxima fatura sai com o novo preço, sem mover a âncora.
-    await chamar("POST", caminho, {
-      items: [{ id: item.id, price_data: precoRecorrente(p.plano, produto) }],
+    const productLocal4 = await ensureProduct(p.plano);
+    await call("POST", pathLocal, {
+      items: [{ id: item.id, price_data: priceRecurring(p.plano, productLocal4) }],
       proration_behavior: "none",
       metadata: { plano_id: p.plano.id },
     });
   }
 
-  async function cancelarNoFim(assinaturaRef: string): Promise<void> {
-    await chamar("POST", `/subscriptions/${encodeURIComponent(assinaturaRef)}`, { cancel_at_period_end: true });
+  async function cancelInEnd(subscriptionRef: string): Promise<void> {
+    await call("POST", `/subscriptions/${encodeURIComponent(subscriptionRef)}`, { cancel_at_period_end: true });
   }
 
-  const metadadosDaMarca = { cobranca_do_revendedor: dep.marca };
-  const ehNosso = (m: Record<string, string> | null | undefined) => m?.cobranca_do_revendedor === dep.marca;
+  const metadataOfBrand = { cobranca_do_revendedor: dep.marca };
+  const isOur = (m: Record<string, string> | null | undefined) => m?.cobranca_do_revendedor === dep.marca;
 
-  async function clienteExiste(clienteRef: string): Promise<boolean> {
+  async function customerExists(customerRef: string): Promise<boolean> {
     try {
-      ler(comId, await chamar("GET", `/customers/${encodeURIComponent(clienteRef)}`));
+      readLocal(withId, await call("GET", `/customers/${encodeURIComponent(customerRef)}`));
       return true;
     } catch (e) {
       if (e instanceof ErroDoProvedor && e.status === 404) return false;
@@ -579,91 +517,79 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
     }
   }
 
-  /** Apaga os endpoints DESTA instalação (mesma URL ou mesma marca), menos `exceto`. */
-  async function removerWebhooks(url: string, exceto?: string): Promise<number> {
-    const nossos = ler(listaDe(marcado), await chamar("GET", "/webhook_endpoints?limit=100")).data.filter(
-      (e) => e.id !== exceto && (e.url === url || ehNosso(e.metadata)),
+  async function removeWebhooks(url: string, except?: string): Promise<number> {
+    const our = readLocal(listOf(marked), await call("GET", "/webhook_endpoints?limit=100")).data.filter(
+      (e) => e.id !== except && (e.url === url || isOur(e.metadata)),
     );
-    for (const e of nossos) await apagarEndpoint(e.id);
-    return nossos.length;
+    for (const e of our) await deleteEndpoint(e.id);
+    return our.length;
   }
 
-  /** 404 é o efeito desejado (alguém apagou antes, ou é a 2ª tentativa): não é falha. */
-  async function apagarEndpoint(id: string): Promise<void> {
+  async function deleteEndpoint(id: string): Promise<void> {
     try {
-      await chamar("DELETE", `/webhook_endpoints/${encodeURIComponent(id)}`);
+      await call("DELETE", `/webhook_endpoints/${encodeURIComponent(id)}`);
     } catch (e) {
       if (!(e instanceof ErroDoProvedor && e.status === 404)) throw e;
     }
   }
 
-  /**
-   * A configuração de portal desta instalação, achada pela marca (sem id guardado).
-   * `reaplicar` (na conexão) regrava os recursos; o clique do cliente só cria se faltar.
-   */
-  async function portal(reaplicar: boolean): Promise<string> {
-    const existentes = ler(listaDe(marcado), await chamar("GET", "/billing_portal/configurations?active=true&limit=100")).data;
-    const nosso = existentes.find((c) => ehNosso(c.metadata));
-    if (nosso && !reaplicar) return nosso.id;
-    const caminho = nosso ? `/billing_portal/configurations/${encodeURIComponent(nosso.id)}` : "/billing_portal/configurations";
-    return ler(comId, await chamar("POST", caminho, { features: RECURSOS_DO_PORTAL, metadata: metadadosDaMarca })).id;
+  async function portal(reapply: boolean): Promise<string> {
+    const existing = readLocal(listOf(marked), await call("GET", "/billing_portal/configurations?active=true&limit=100")).data;
+    const ourLocal = existing.find((c) => isOur(c.metadata));
+    if (ourLocal && !reapply) return ourLocal.id;
+    const pathLocal2 = ourLocal ? `/billing_portal/configurations/${encodeURIComponent(ourLocal.id)}` : "/billing_portal/configurations";
+    return readLocal(withId, await call("POST", pathLocal2, { features: FEATURES_OF_PORTAL, metadata: metadataOfBrand })).id;
   }
 
-  /**
-   * Cria o endpoint novo e NÃO apaga nada: quem chama grava o segredo e só
-   * então `confirmar()` apaga os antigos.
-   */
-  async function prepararWebhook(url: string): Promise<WebhookPreparado> {
-    // O portal vem ANTES: se ele falhar (chave restrita sem billing_portal, 4xx, 5xx), nada foi criado
-    // e não sobra endpoint órfão cujo segredo nunca foi gravado.
+  async function prepareWebhook(url: string): Promise<WebhookPreparado> {
     await portal(true);
-    const criado = ler(
-      endpointCriado,
-      await chamar("POST", "/webhook_endpoints", {
+    const createdLocal = readLocal(
+      endpointCreated,
+      await call("POST", "/webhook_endpoints", {
         url,
         enabled_events: [...EVENTOS_DO_WEBHOOK_STRIPE],
         api_version: STRIPE_VERSION,
         description: "Reseller billing",
-        metadata: metadadosDaMarca,
+        metadata: metadataOfBrand,
       }),
     );
     return {
-      segredo: criado.secret,
+      segredo: createdLocal.secret,
       confirmar: async () => {
-        await removerWebhooks(url, criado.id);
+        await removeWebhooks(url, createdLocal.id);
       },
       desfazer: async () => {
-        await apagarEndpoint(criado.id);
+        await deleteEndpoint(createdLocal.id);
       },
     };
   }
 
-  async function urlDeGerenciar(p: { clienteRef: string; urlDeVolta: string }): Promise<string> {
-    const configuracao = await portal(false);
-    const sessao = ler(
+  async function urlOfManage(p: { clienteRef: string; urlDeVolta: string }): Promise<string> {
+    const configurationLocal = await portal(false);
+    const sessionLocal3 = readLocal(
       z.object({ url: z.string() }),
-      await chamar("POST", "/billing_portal/sessions", { customer: p.clienteRef, return_url: p.urlDeVolta, configuration: configuracao }),
+      await call("POST", "/billing_portal/sessions", { customer: p.clienteRef, return_url: p.urlDeVolta, configuration: configurationLocal }),
     );
-    const url = linkSeguro(sessao.url);
+    const url = linkSafe(sessionLocal3.url);
     if (url === null) throw new ErroDoProvedor(200, "resposta_invalida", false);
     return url;
   }
 
   return {
     id: "stripe",
-    testarChave,
+    testarChave: testKey,
     verificarWebhook: verificarWebhookStripe,
-    garantirCliente,
-    iniciarAssinatura,
-    iniciarAjusteProporcional,
-    lerPagamentoProporcional,
-    expirarSessao,
-    lerSituacao,
-    trocarPlano,
-    cancelarNoFim,
-    prepararWebhook,
-    removerWebhooks,
-    clienteExiste,
-    urlDeGerenciar,
+    garantirCliente: ensureCustomer,
+    iniciarAssinatura: startSubscription,
+    iniciarAjusteProporcional: startAdjustmentProportional,
+    lerPagamentoProporcional: readPaymentProportional,
+    expirarSessao: expireSession,
+    lerSituacao: readStatus,
+    trocarPlano: switchPlan,
+    cancelarNoFim: cancelInEnd,
+    prepararWebhook: prepareWebhook,
+    removerWebhooks: removeWebhooks,
+    clienteExiste: customerExists,
+    urlDeGerenciar: urlOfManage,
   };
 }

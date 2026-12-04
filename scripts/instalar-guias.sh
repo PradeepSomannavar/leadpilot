@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# O cabeçalho é o texto do --help, logo abaixo, e não um comentário: pelo pipe que o README ensina
-# (`curl ... | bash`; a ajuda é `curl ... | bash -s -- --help`) o script chega pela entrada padrão,
-# `$0` vale `bash` e não há arquivo de onde reler um comentário — o --help saía vazio, com exit 0.
+# The header is the --help text below, not a comment: with the README's pipe (`curl ... | bash`;
+# help uses `curl ... | bash -s -- --help`), the script arrives on stdin, `$0` is `bash`, and
+# no file exists from which to reread a comment — --help previously printed nothing and exited 0.
 ajuda() {
   cat <<'AJUDA'
 instalar-guias.sh — deixa os guias do assistente (deskcomm-instalar, deskcomm-cliente-novo,
@@ -57,8 +57,8 @@ set -euo pipefail
 REPO_URL="${DESKCOMM_REPO_URL:-https://github.com/melgarafael/DeskcommCRM.git}"
 CACHE_PADRAO="$HOME/.deskcomm/guias"
 CACHE="${DESKCOMM_GUIAS_HOME:-$CACHE_PADRAO}"
-# Absoluto, como o --fonte: o link guarda o caminho LITERAL, e um relativo
-# (`DESKCOMM_GUIAS_HOME=cache`) nascia quebrado e ainda era contado como "ligado".
+# Absolute, like --fonte: the link keeps the LITERAL path, and a relative one
+# (`DESKCOMM_GUIAS_HOME=cache`) was born broken and was still counted as "ligado".
 case "$CACHE" in /*) ;; *) CACHE="$PWD/$CACHE" ;; esac
 DESTINOS=("$HOME/.claude/skills" "$HOME/.agents/skills" "$HOME/.gemini/config/skills")
 MARCA=".deskcomm-guia"
@@ -75,21 +75,21 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-# Um guia instalado por este script: link que aponta para uma pasta `.agents/skills/deskcomm-*`,
-# ou cópia marcada. Tudo o mais é da pessoa e não se toca.
+# A guide installed by this script: link that points to a folder
+# `.agents/skills/deskcomm-*`, or marked copy. Everything else belongs to the person and cannot be touched.
 #
-# Com fontes, só conta o link que aponta para UMA delas, e quem APAGA sempre passa as fontes do
-# registro: a varredura de obsoletos e o `--remover`. Sem esse aperto os dois apagavam também o
-# link que a pessoa fez à mão para o `deskcomm-*` de outro repositório, porque no teste largo
-# qualquer link para um guia responde "sou seu". Só o laço que INSTALA segue no largo — religar
-# um guia de mesmo nome é justamente o que `--fonte` (e voltar dele) faz, e ali o alvo é
-# substituído pela ligação nova, não perdido.
-eh_nosso() {  # eh_nosso <alvo> [fonte...]
+# With sources, only the link that points to ONE of them counts, and whoever DELETES always
+# passes the registry sources: the obsolete scan and `--remover`. Without this tightening, the
+# two would also delete the link that the person made by hand to `deskcomm-*` from another
+# repository, because in the test I drop any link to a guide responds to "sou seu". Only the link
+# that INSTALLS continues in the square — reconnecting a guide of the same name is precisely what
+# `--fonte` (and returning from it) does, and there the target is replaced by the new connection, not lost.
+eh_nosso() {  # eh_nosso <target> [source...]
   local alvo="$1" destino f; shift
   if [ -L "$alvo" ]; then
     destino="$(readlink "$alvo")"
     if [ $# -gt 0 ]; then
-      # Padrão entre aspas: comparação LITERAL, não glob — um caminho com `[` ou `*` não vira regra.
+      # Pattern in quotes: LITERAL comparison, not glob — a path with `[` or `*` does not become a rule.
       for f in "$@"; do case "$destino" in "$f/$(basename "$alvo")") return 0 ;; esac; done
       return 1
     fi
@@ -99,11 +99,11 @@ eh_nosso() {  # eh_nosso <alvo> [fonte...]
   [ -f "$alvo/$MARCA" ]
 }
 
-# As fontes de onde este script ligou guias em <dest>, uma por linha no `.deskcomm-fonte`, vão
-# para `fontes_registradas`. É lista, e não uma linha só, porque uma instalação registra a fonte
-# nova ao lado das anteriores ANTES de ligar (ver o laço de ligar). Sem registro (instalação de
-# uma versão anterior a ele), a única fonte que este script pode ter usado sem ninguém lhe dizer
-# é a cópia.
+# The fonts from which this script linked tabs in <dest>, one per line in
+# `.deskcomm-fonte`, go to `fontes_registradas`. It is a list, not a single line,
+# because an installation registers the new source alongside the previous ones BEFORE
+# connecting (see the connect loop). Without registration (installing a version before
+# it), the only source this script could have used without anyone telling you is the copy.
 ler_fontes() {  # ler_fontes <dest>
   local linha
   fontes_registradas=()
@@ -115,25 +115,25 @@ ler_fontes() {  # ler_fontes <dest>
   [ ${#fontes_registradas[@]} -gt 0 ] || fontes_registradas=("$CACHE/.agents/skills")
 }
 
-# A cópia é deste script quando ele a marcou ao clonar. Sem a marca, um clone qualquer apontado
-# por DESKCOMM_GUIAS_HOME passaria pelo checkout --force da atualização e perderia o trabalho
-# não commitado de quem o apontou.
+# The copy is from this script as he marked it when cloning. Without the
+# tag, any clone pointed to by DESKCOMM_GUIAS_HOME would go through the
+# --force update checkout and lose the uncommitted work of the pointer.
 eh_a_copia() {
   [ -d "$CACHE/.git" ] && [ "$(git -C "$CACHE" config --get deskcomm.guias || true)" = true ]
 }
 
-# Cópia feita por uma versão ANTERIOR deste script: ela não tem a marca, então `eh_a_copia` a
-# nega e a recusa abaixo a bloquearia em toda execução — os guias de quem já instalou ficariam
-# congelados na versão do dia até um `rm -rf` à mão.
+# Copy made by a PREVIOUS version of this script: it does not have the mark, so `eh_a_copia`
+# denies it and the refusal below would block it from all execution — the guides of those who
+# have already installed it would be frozen in the version of the day until a `rm -rf` is at hand.
 #
-# Adotar não é um detalhe de contabilidade: é passar a fazer `checkout --force` dentro daquela
-# pasta. Por isso só entra na conversa a pasta que ESTE script escolhe sozinho — o padrão. Uma
-# pasta apontada à mão por DESKCOMM_GUIAS_HOME é de quem a apontou, e um clone de trabalho raso
-# e limpo NAQUELE instante tem exatamente a cara da cópia: era adotado, saía da branch da pessoa,
-# ficava marcado para sempre e descartava o não commitado dela na execução seguinte.
+# Adopting it is not an accounting detail: it is starting to do `checkout --force` inside that
+# folder. That's why only the folder that THIS script chooses on its own comes into the conversation —
+# the default. A folder pointed out by hand by DESKCOMM_GUIAS_HOME belongs to the person who pointed it
+# out, and a shallow, clean clone of work AT THAT moment looks exactly like the copy: it was adopted,
+# left the person's branch, was marked forever and discarded the uncommitted one in the next execution.
 #
-# Mesmo no padrão, exige os três sinais do clone que este script faz: o remoto é o repositório
-# do produto, o clone é raso (`--depth 1`) e nada foi alterado nem acrescentado à mão.
+# Even in the default, it requires the three signs of the clone that this script does: the remote is the
+# product repository, the clone is shallow (`--depth 1`) and nothing has been changed or added by hand.
 eh_copia_de_versao_anterior() {
   [ "$CACHE" = "$CACHE_PADRAO" ] || return 1
   [ -d "$CACHE/.git" ] || return 1
@@ -142,8 +142,8 @@ eh_copia_de_versao_anterior() {
   [ -z "$(git -C "$CACHE" status --porcelain 2>/dev/null)" ]
 }
 
-# Desfaz um clone que não terminou, apagando só o que ESTA execução criou: a pasta inteira se
-# ela nasceu agora, ou só o conteúdo se ela já existia (vazia — pasta cheia é recusada antes).
+# Undo a clone that has not finished, deleting only what THIS execution created: the entire folder if it
+# was created now, or just the contents if it already existed (empty — full folder is rejected beforehand).
 descartar_tentativa() {
   if [ "$cache_nasceu" = 1 ]; then rm -rf "$CACHE"
   else find "$CACHE" -mindepth 1 -maxdepth 1 -exec rm -rf {} +; fi
@@ -153,10 +153,10 @@ if [ "$acao" = "remover" ]; then
   removidos=0
   for dest in "${DESTINOS[@]}"; do
     [ -d "$dest" ] || continue
-    # De onde este script ligou, que é o que o `--remover` desfaz. Sem esse registro o teste era
-    # o largo — "o alvo parece um guia?" —, e a ligação que a PESSOA fez à mão para o
-    # `deskcomm-*` de outro clone responde que sim: ela era apagada, o contrário do que o
-    # cabeçalho promete.
+    # Where did this script call from, which is what `--remover` undoes. Without
+    # this record, the test was the wide one — "o alvo parece um guia?" —, and
+    # the connection that the PERSON made by hand to the `deskcomm-*` of another
+    # clone answers yes: it was deleted, the opposite of what the header promises.
     ler_fontes "$dest"
     for alvo in "$dest"/deskcomm-*; do
       [ -e "$alvo" ] || [ -L "$alvo" ] || continue
@@ -168,7 +168,7 @@ if [ "$acao" = "remover" ]; then
   exit 0
 fi
 
-# ── A fonte dos guias ────────────────────────────────────────────────────────
+# ── The source of guides ──────────────────────────── ────────────────────────────
 if [ -n "$fonte" ]; then
   origem="$(cd "$fonte" && pwd)/.agents/skills"
   [ -d "$origem" ] || { echo "não achei $origem — --fonte deve ser a raiz de um clone do DeskcommCRM" >&2; exit 1; }
@@ -177,16 +177,16 @@ else
   command -v git >/dev/null 2>&1 || { echo "precisa do git instalado" >&2; exit 1; }
   if ! eh_a_copia && eh_copia_de_versao_anterior; then git -C "$CACHE" config deskcomm.guias true; fi
   if eh_a_copia; then
-    # A cópia é do script, e as pastas globais apontam para DENTRO dela: uma edição feita por
-    # ~/.claude/skills/deskcomm-*/ travava toda atualização seguinte com o erro cru do git
-    # ("Your local changes would be overwritten") — ou, sem conflito, sobrevivia calada.
+    # The copy is from the script, and the global folders point INSIDE it: an edit made by
+    # ~/.claude/skills/deskcomm-*/ would block every subsequent update with the raw git error
+    # ("Your local changes would be overwritten") — or, without conflict, it would survive silently.
     sujo="$(git -C "$CACHE" status --porcelain --untracked-files=no)"
     git -C "$CACHE" fetch -q --depth 1 origin main
     git -C "$CACHE" checkout -q --force --detach FETCH_HEAD
     [ -z "$sujo" ] || echo "  aviso: alterações feitas à mão em $CACHE foram descartadas (para editar um guia, use --fonte num clone)"
-    # Reaplicado a cada execução (é idempotente): uma primeira execução interrompida entre o
-    # clone e este passo deixava a cópia só com os arquivos da raiz, e toda execução seguinte
-    # saía com "nenhum guia", para sempre.
+    # Reapplied at each execution (it is idempotent): a first execution
+    # interrupted between the clone and this step left the copy with only the
+    # root files, and every subsequent execution left with "nenhum guia", forever.
     if [ "$(git -C "$CACHE" config --get core.sparseCheckout || true)" = true ]; then
       git -C "$CACHE" sparse-checkout set .agents/skills
     fi
@@ -198,10 +198,10 @@ else
     cache_nasceu=1; [ -d "$CACHE" ] && cache_nasceu=0
     mkdir -p "$(dirname "$CACHE")"
     if git clone -q --depth 1 --filter=blob:none --sparse "$REPO_URL" "$CACHE" 2>/dev/null; then
-      # Marcada ANTES do sparse-checkout: se a execução morrer nele (Ctrl-C), a seguinte
-      # reconhece a cópia e o reaplica em vez de recusá-la.
+      # Checked BEFORE sparse-checkout: if execution dies on it (Ctrl-C), the
+      # following recognizes the copy and reapplies it instead of rejecting it.
       git -C "$CACHE" config deskcomm.guias true
-      # O clone esparso só traz os arquivos da raiz; sem este passo não há guia nenhum.
+      # The sparse clone only brings the files from the root; Without this step there is no guide.
       if ! git -C "$CACHE" sparse-checkout set .agents/skills; then
         descartar_tentativa
         echo "não consegui baixar os guias (a conexão caiu?) — nada ficou pela metade; rode o comando de novo" >&2
@@ -209,9 +209,9 @@ else
       fi
     else
       descartar_tentativa
-      git clone -q --depth 1 "$REPO_URL" "$CACHE"   # git antigo, sem --sparse: clone completo
+      git clone -q --depth 1 "$REPO_URL" "$CACHE"   # older git, without --sparse: full clone
       git -C "$CACHE" config deskcomm.guias true
-      git -C "$CACHE" sparse-checkout set .agents/skills 2>/dev/null || true   # só poupa disco: os guias já vieram
+      git -C "$CACHE" sparse-checkout set .agents/skills 2>/dev/null || true   # it just saves disk space: the guides are already here
     fi
   fi
   origem="$CACHE/.agents/skills"
@@ -228,20 +228,20 @@ if [ ${#guias[@]} -eq 0 ]; then
   exit 1
 fi
 
-# ── Ligar em cada pasta global ───────────────────────────────────────────────
+# ── Link in each global folder ─────────────────────── ────────────────────────
 ligados=0; pulados=0; copiados=0; obsoletos=0
 for dest in "${DESTINOS[@]}"; do
   mkdir -p "$dest"
   ler_fontes "$dest"
-  # A fonte nova entra no registro ANTES da primeira ligação: uma execução interrompida no meio
-  # deixa ligações para ela, e um registro que ainda só nomeasse a fonte anterior as tiraria do
-  # alcance do `--remover` e da varredura seguinte.
+  # The new source enters the registry BEFORE the first link: a run stopped in
+  # the middle leaves links to it, and a record that still only named the
+  # previous source would take them out of range of `--remover` and the next scan.
   printf '%s\n' "${fontes_registradas[@]}" "$origem" > "$dest/$REGISTRO"
-  # Guia que este script instalou e que saiu da fonte (renomeado ou removido na main) sai
-  # também — senão fica link quebrado, ou, no modo cópia, a versão abandonada carregando ao
-  # lado da nova. "Da fonte" é de QUALQUER fonte registrada, não só da de agora: ao trocar da
-  # cópia para `--fonte` (ou o inverso), o guia que só a fonte anterior tinha seguia ligado a
-  # ela, e o registro reescrito no fim desta volta o tirava também do alcance do `--remover`.
+  # Guide that this script installed and that left the source (renamed or removed in main) also leaves —
+  # otherwise the link will be broken, or, in copy mode, the abandoned version will be loaded alongside
+  # the new one. "Da fonte" is from ANY registered source, not just the one now: when switching from the
+  # copy to `--fonte` (or the other way around), the guide that only the previous source had remained
+  # linked to it, and the rewritten record at the end of this lap also took it out of the reach of `--remover`.
   for alvo in "$dest"/deskcomm-*; do
     [ -e "$alvo" ] || [ -L "$alvo" ] || continue
     eh_nosso "$alvo" "${fontes_registradas[@]}" "$origem" || continue
@@ -262,9 +262,9 @@ for dest in "${DESTINOS[@]}"; do
       rm -rf "$alvo"; cp -R "$origem/$g" "$alvo"; : > "$alvo/$MARCA"; copiados=$((copiados + 1))
     fi
   done
-  # De onde estas ligações saíram. Um link não carrega marca por dentro como a cópia carrega,
-  # e é este registro que permite ao `--remover` apagar SÓ o que este script ligou. As fontes
-  # anteriores já podem sair dele: o que era delas foi religado a esta fonte ou varrido acima.
+  # Where did these connections come from? A link does not carry a mark inside like the copy does,
+  # and it is this record that allows `--remover` to delete ONLY what this script linked. The
+  # previous sources can now leave it: what was theirs has been reconnected to this source or swept up.
   printf '%s\n' "$origem" > "$dest/$REGISTRO"
 done
 

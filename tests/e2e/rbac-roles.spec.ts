@@ -49,7 +49,6 @@ async function loginWithTotp(page: Page, email: string, secret: string): Promise
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/login\/mfa/);
 
-  // Até 2 tentativas: um código pode expirar na borda da janela de 30s.
   for (let attempt = 0; attempt < 2; attempt++) {
     if (msUntilNextTotpWindow() < 3_000) {
       await page.waitForTimeout(msUntilNextTotpWindow() + 200);
@@ -62,14 +61,13 @@ async function loginWithTotp(page: Page, email: string, secret: string): Promise
       await page.waitForURL(/\/app\//, { timeout: 8_000 });
       return;
     } catch {
-      // código rejeitado — espera a próxima janela e tenta de novo
       await page.waitForTimeout(msUntilNextTotpWindow() + 200);
     }
   }
   throw new Error("MFA challenge failed after 2 TOTP attempts");
 }
 
-async function expectNoBlockingA11y(page: Page, excludeSelector?: string): Promise<void> {
+async function expectInBlocking11Y(page: Page, excludeSelector?: string): Promise<void> {
   let builder = new AxeBuilder({ page });
   if (excludeSelector) builder = builder.exclude(excludeSelector);
   const results = await builder.analyze();
@@ -80,7 +78,7 @@ async function expectNoBlockingA11y(page: Page, excludeSelector?: string): Promi
 }
 
 test.describe("rbac role matrix (spec 13 §4)", () => {
-  test("agent é bloqueado em api-tokens e billing (403)", async ({ page }) => {
+  test("agent is blocked on api-tokens and billing (403)", async ({ page }) => {
     await login(page, creds.users.agent!.email);
 
     await page.goto("/app/settings/api-tokens");
@@ -91,39 +89,37 @@ test.describe("rbac role matrix (spec 13 §4)", () => {
     await page.waitForURL(/\/403/);
     await expect(page.getByRole("heading", { name: /403 — Sem permissão/ })).toBeVisible();
 
-    await expectNoBlockingA11y(page);
+    await expectInBlocking11Y(page);
   });
 
-  test("admin acessa api-tokens e billing (login com MFA TOTP)", async ({ page }) => {
+  test("admin access api-tokens and billing (login with MFA TOTP)", async ({ page }) => {
     expect(creds.admin_totp?.secret, "seed deve gravar admin_totp em .e2e-creds.json").toBeTruthy();
     await loginWithTotp(page, creds.users.admin!.email, creds.admin_totp!.secret);
 
     await page.goto("/app/settings/api-tokens");
     await expect(page.getByRole("heading", { name: "API Tokens" })).toBeVisible();
-    await expectNoBlockingA11y(page);
+    await expectInBlocking11Y(page);
 
     await page.goto("/app/settings/billing");
     await expect(page.getByRole("heading", { name: "Plan and billing" })).toBeVisible();
-    await expectNoBlockingA11y(page);
+    await expectInBlocking11Y(page);
   });
 
-  test("agent vê inbox e kanban", async ({ page }) => {
+  test("agent sees inbox and kanban", async ({ page }) => {
     await login(page, creds.users.agent!.email);
 
     await page.goto("/app/inbox");
     await expect(page.getByText("Select a conversation", { exact: true })).toBeVisible();
-    await expectNoBlockingA11y(page, '[role="tablist"]');
+    await expectInBlocking11Y(page, '[role="tablist"]');
 
     await page.goto("/app/kanban");
     await expect(page.getByRole("heading", { name: "Pipelines" })).toBeVisible();
-    await expectNoBlockingA11y(page);
+    await expectInBlocking11Y(page);
   });
 
-  test("viewer não consegue enviar mensagem (403 no POST /api/v1/messages)", async ({ page }) => {
+  test("viewer cannot send message (403 on POST /api/v1/messages)", async ({ page }) => {
     await login(page, creds.users.viewer!.email);
 
-    // Enforcement server-side (G2-01): requireRole("agent") roda antes de
-    // qualquer validação de recurso — viewer recebe 403 forbidden_role.
     const res = await page.request.post("/api/v1/messages", {
       data: {
         conversation_id: "00000000-0000-4000-8000-000000000000",

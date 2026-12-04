@@ -25,23 +25,11 @@ interface LoseLeadDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   pipelineId: string;
-  /**
-   * Modo CARD: perde UM negócio pela rota individual (`/leads/{id}/lose`).
-   * Ausente no modo lote.
-   */
   leadId?: string;
-  /**
-   * Modo LOTE (#2484 F2): recebe o motivo escolhido e quem chamou decide a
-   * escrita — a `leads/bulk` que já sabe decidir o motivo da perda (#917).
-   */
   onConfirm?: (lostReason: string) => void | Promise<void>;
-  /** Modo LOTE: quem chamou informa se a escrita em lote está em voo. */
   submitting?: boolean;
-  /** Depois de a perda gravar — para quem mora fora do quadro (ex.: painel da conversa) recarregar o que mostra. */
   onPerdido?: () => void;
-  /** Motivos do funil quando o quadro não está em cache (painel da conversa); sem isto, lê do cache do quadro. */
   motivos?: string[];
-  /** Identifica o negócio na confirmação individual; omitido no lote. */
   leadLabel?: string;
 }
 
@@ -54,43 +42,36 @@ export function LoseLeadDialog({
   pipelineId,
   onConfirm,
   submitting = false,
-  onPerdido,
-  motivos,
+  onPerdido: onLost,
+  motivos: reasons,
   leadLabel,
 }: LoseLeadDialogProps) {
   const t = useT();
   const [reasonCode, setReasonCode] = useState<string>("");
   const [otherText, setOtherText] = useState("");
   const mutation = useLoseLead(pipelineId);
-  // O diálogo vale para os DOIS modos: a escrita individual (card) ou a do
-  // chamador (lote). "em voo" é a mutação individual OU o sinal externo.
-  const emVoo = mutation.isPending || submitting;
+  const inFlight = mutation.isPending || submitting;
 
-  // O funil deste card manda na lista: o que ele tem cadastrado substitui o
-  // padrão do produto — ver lib/leads/motivos-de-perda-do-funil.ts.
-  const doQuadro = useMotivosDePerdaDoFunil(pipelineId);
-  const cadastrados = motivos ?? doQuadro;
-  const opcoes = useMemo(() => opcoesDeMotivoDePerda(cadastrados), [cadastrados]);
-  const funilConfigurado = cadastrados.length > 0;
+  const ofBoard = useMotivosDePerdaDoFunil(pipelineId);
+  const registered = reasons ?? ofBoard;
+  const options = useMemo(() => opcoesDeMotivoDePerda(registered), [registered]);
+  const pipelineConfigured = registered.length > 0;
 
-  const textoOutro = otherText.trim();
-  // "OUTRO" VAZIO VALE `other` NOS DOIS CASOS — com funil configurado ou sem.
-  const outroRecusado =
-    reasonCode === OUTRO && textoOutro.length > 0 && !motivoDePerdaAceito(textoOutro, cadastrados);
+  const textOther = otherText.trim();
+  const otherRejected =
+    reasonCode === OUTRO && textOther.length > 0 && !motivoDePerdaAceito(textOther, registered);
 
-  const finalReason = reasonCode === OUTRO ? textoOutro || OUTRO : reasonCode;
+  const finalReason = reasonCode === OUTRO ? textOther || OUTRO : reasonCode;
   const disabled =
     !reasonCode ||
     finalReason.length === 0 ||
     finalReason.length > MAX_LEN ||
-    outroRecusado ||
-    emVoo;
+    otherRejected ||
+    inFlight;
 
   const handleSubmit = async () => {
     if (disabled) return;
     try {
-      // Modo LOTE (#2484 F2): o motivo vai para quem chamou, que escreve pela
-      // `leads/bulk`. Modo CARD: a rota individual.
       if (onConfirm) {
         await onConfirm(finalReason);
       } else if (leadId) {
@@ -101,7 +82,7 @@ export function LoseLeadDialog({
       setReasonCode("");
       setOtherText("");
       onOpenChange(false);
-      onPerdido?.();
+      onLost?.();
     } catch {
       // error already toasted
     }
@@ -121,19 +102,19 @@ export function LoseLeadDialog({
         <div className="grid gap-3">
           <Label>{t("Reason")}</Label>
           <div className="grid grid-cols-1 gap-1.5">
-            {opcoes.map((opcao) => (
+            {options.map((option) => (
               <label
-                key={opcao.valor}
+                key={option.valor}
                 className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-accent"
               >
                 <input
                   type="radio"
                   name="lost-reason"
-                  value={opcao.valor}
-                  checked={reasonCode === opcao.valor}
+                  value={option.valor}
+                  checked={reasonCode === option.valor}
                   onChange={(e) => setReasonCode(e.target.value)}
                 />
-                <span>{opcao.doFunil ? opcao.valor : t(rotuloDoMotivoDePerda(opcao.valor))}</span>
+                <span>{option.doFunil ? option.valor : t(rotuloDoMotivoDePerda(option.valor))}</span>
               </label>
             ))}
           </div>
@@ -151,31 +132,14 @@ export function LoseLeadDialog({
               <div className="text-right text-[11px] text-muted-foreground tabular-nums">
                 {otherText.length}/{MAX_LEN}
               </div>
-              {outroRecusado && (
+              {otherRejected && (
                 <p role="alert" className="text-xs text-destructive">
-                  {/*
-                    A MESMA frase do servidor, e não uma irmã: `lib/leads/motivo-da-perda.ts`
-                    (#935) já devolve este texto quando o motivo chega fora da lista pela
-                    API. Duas frases quase idênticas para a MESMA recusa fazem o operador
-                    achar que são dois problemas.
-                  */}
                   {t(
                     "That loss reason isn't on this pipeline's list — choose one of the configured reasons.",
                   )}
                 </p>
               )}
-              {/*
-                Com funil configurado é dica permanente (mostra assim que
-                "Outro" é escolhido, mesmo sem ter digitado nada) — é lá que o
-                texto livre é recusado, e quem quiser o motivo COM AS PRÓPRIAS
-                PALAVRAS precisa cadastrá-lo. Deixar o detalhe em branco continua
-                valendo — grava "Outro". SEM funil configurado o texto livre
-                também é recusado (`outroRecusado` acima, sem gate de
-                `funilConfigurado` — o servidor não abre exceção para funil
-                vazio), então a dica aparece assim que há o que corrigir, em vez
-                de ficar plantada antes de a pessoa digitar qualquer coisa.
-              */}
-              {(funilConfigurado || outroRecusado) && (
+              {(pipelineConfigured || otherRejected) && (
                 <p className="text-xs text-muted-foreground">
                   {t(
                     "To use a reason that isn't here, add it in CRM › See all in CRM › Pipeline stages.",
@@ -187,11 +151,11 @@ export function LoseLeadDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={emVoo}>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={inFlight}>
             {t("Cancel")}
           </Button>
           <Button onClick={handleSubmit} disabled={disabled}>
-            {emVoo ? t("Saving...") : t("Confirm")}
+            {inFlight ? t("Saving...") : t("Confirm")}
           </Button>
         </DialogFooter>
       </DialogContent>

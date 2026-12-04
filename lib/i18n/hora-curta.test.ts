@@ -4,37 +4,37 @@ import { dataEHoraCompletas, horaCurta } from "./hora-curta";
 import { localeDeData } from "./datas";
 
 const PT = localeDeData("en");
-const AGORA = new Date("2026-11-07T15:00:00");
+const NOW = new Date("2026-11-07T15:00:00");
 
-describe("horaCurta — o quando de uma linha de conversa", () => {
-  it("no mesmo dia, a HORA (é o que decide se a pessoa respondeu agora)", () => {
-    expect(horaCurta("2026-11-07T09:41:00", PT, AGORA)).toBe("09:41");
+describe("horaCurta — conversation-row timestamps", () => {
+  it("same-day rows show TIME to reveal recent replies", () => {
+    expect(horaCurta("2026-11-07T09:41:00", PT, NOW)).toBe("09:41");
   });
 
-  it("dentro da semana, a DISTÂNCIA — não a hora de um dia que já passou", () => {
-    const rotulo = horaCurta("2026-11-04T09:41:00", PT, AGORA);
-    expect(rotulo).toMatch(/3/);
-    expect(rotulo).not.toMatch(/:/);
+  it("same-week rows show elapsed DISTANCE rather than past-day time", () => {
+    const label = horaCurta("2026-11-04T09:41:00", PT, NOW);
+    expect(label).toMatch(/3/);
+    expect(label).not.toMatch(/:/);
   });
 
-  it("fora da semana, a DATA curta", () => {
-    expect(horaCurta("2026-10-28T09:41:00", PT, AGORA)).toBe("28/10");
+  it("older rows show short DATE", () => {
+    expect(horaCurta("2026-10-28T09:41:00", PT, NOW)).toBe("28/10");
   });
 
 
-  it("sem data (ou data inválida) a linha não ganha texto inventado", () => {
-    expect(horaCurta(null, PT, AGORA)).toBe("");
-    expect(horaCurta(undefined, PT, AGORA)).toBe("");
-    expect(horaCurta("não é data", PT, AGORA)).toBe("");
+  it("missing/invalid dates never invent row text", () => {
+    expect(horaCurta(null, PT, NOW)).toBe("");
+    expect(horaCurta(undefined, PT, NOW)).toBe("");
+    expect(horaCurta("não é data", PT, NOW)).toBe("");
   });
 });
 
-describe("dataEHoraCompletas — o detalhe a um hover", () => {
-  it("traz o dia que o rótulo curto omite", () => {
+describe("dataEHoraCompletas — hover detail", () => {
+  it("includes day omitted by short labels", () => {
     expect(dataEHoraCompletas("2026-10-28T09:41:00", PT)).toBe("28/10/2026 09:41");
   });
 
-  it("sem data, vazio — nunca 'Invalid Date' na tela", () => {
+  it("absent dates return empty, never Invalid Date", () => {
     expect(dataEHoraCompletas(null, PT)).toBe("");
     expect(dataEHoraCompletas("x", PT)).toBe("");
   });

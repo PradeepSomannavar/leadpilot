@@ -1,7 +1,4 @@
-/**
- * Os códigos que as funções `fn_extensions_*` levantam (`raise … message='extension_…'`), com a
- * frase e o status HTTP de cada um.
- */
+
 export const SQL_ERRORS: Readonly<Record<string, { message: string; status: number }>> = {
   extension_forbidden: {
     message: "Your access changed. Sign in again to continue.",
@@ -58,8 +55,8 @@ export const SQL_ERRORS: Readonly<Record<string, { message: string; status: numb
     message: "There's no switch to undo on this extension.",
     status: 409,
   },
-  // 410 e não 404: a extensão existiu e foi tirada de propósito, e a tela diz isso em vez de
-  // sugerir que ela foi desativada nesta organização.
+
+
   extension_removed: {
     message: "The installation owner removed this extension from all organizations.",
     status: 410,

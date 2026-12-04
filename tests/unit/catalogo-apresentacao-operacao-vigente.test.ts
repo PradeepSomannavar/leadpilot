@@ -54,7 +54,7 @@ const JOB: JobRow = {
 function world(change?: (state: ReturnType<typeof stateOfAgent>) => void, currentLease = true) {
   const state = stateOfAgent();
   const boundary = () => ({ ...BOUNDARY, status: "open", demanda_fechada_em: null });
-  const { supabase, mensagens } = criarDubleDoHandler({
+  const { supabase, mensagens: messages } = criarDubleDoHandler({
     conversation: { id: CONV, organization_id: ORG, contact_id: CONTACT, channel_session_id: SESSION,
       is_group: false, group_chat_id: null,
       contacts: { phone_number: "+5531999998888", wa_identity: null, wa_lid: null, is_blocked: false },
@@ -107,8 +107,8 @@ function world(change?: (state: ReturnType<typeof stateOfAgent>) => void, curren
       interruptedBeforeFirstItem: async () => false, interruptedBetweenItems: async () => false,
       agentPaused: async () => {
         const paused = state.paused_at !== null;
-        // Leitura vigente, seguida da mudança concorrente: a 2ª bolha não pode
-        // confiar no booleano lido antes de começar o corte real do envio.
+
+
         if (++pauseChecks === 3) change?.(state);
         return paused;
       },
@@ -120,7 +120,7 @@ function world(change?: (state: ReturnType<typeof stateOfAgent>) => void, curren
       },
     },
   };
-  return { pool, deps, posts, mensagens, agentChecks };
+  return { pool, deps, posts, mensagens: messages, agentChecks };
 }
 function stateOfAgent() {
   return { published_version_id: VERSION, operation_revision: "3", operation_mode: "automatic", paused_at: null as string | null, archived_at: null };
@@ -130,8 +130,8 @@ function run(w: ReturnType<typeof world>, job: JobRow = JOB) {
 }
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
-describe("a apresentação conserva a operação original até o efeito real", () => {
-  it("controle: replay em nova invocação usa só a operação original persistida e entrega dois payloads reais", async () => {
+describe("the presentation retains the original operation until the actual effect", () => {
+  it("control: replay on new invocation uses only the original persisted operation and delivers two real payloads", async () => {
     const w = world(); const afterRestart = JSON.parse(JSON.stringify(JOB)) as JobRow;
     await expect(run(w, afterRestart)).resolves.toMatchObject({ handled: true, disposition: "completed" });
     expect(w.posts).toHaveLength(2); expect(w.mensagens).toHaveLength(2);
@@ -140,7 +140,7 @@ describe("a apresentação conserva a operação original até o efeito real", (
     ["pausa", (s: ReturnType<typeof stateOfAgent>) => { s.paused_at = "2026-10-27T12:00:00.000Z"; }],
     ["revisão", (s: ReturnType<typeof stateOfAgent>) => { s.operation_revision = "4"; }],
     ["modo", (s: ReturnType<typeof stateOfAgent>) => { s.operation_mode = "assisted"; }],
-  ] as const)("%s alterada depois da leitura e antes da 2ª bolha bloqueia o segundo POST", async (_name, change) => {
+  ] as const)("%s changed after reading and before the 2nd bubble blocks the second POST", async (name, change) => {
     const w = world(change); let failure: unknown;
     try { await run(w); } catch (error) { failure = error; }
     expect(w.posts).toHaveLength(1); expect(w.mensagens).toHaveLength(1);
@@ -150,14 +150,14 @@ describe("a apresentação conserva a operação original até o efeito real", (
 });
 
 
-describe("a origem e o lease da retomada falham fechados", () => {
-  it("payload legado não controla replay e colunaNULL devolve o caminho normal", async () => {
+describe("resume source and lease fail closed", () => {
+  it("legacy payload does not control replay and columnNULL returns the normal path", async () => {
     const w=world();
     const forged={...JOB,catalog_presentation_snapshot:null,payload:{...JOB.payload,[CHAVE_DO_SNAPSHOT_DA_APRESENTACAO]:SNAPSHOT}};
     await expect(run(w,forged)).resolves.toEqual({handled:false});
     expect(w.posts).toHaveLength(0);expect(w.mensagens).toHaveLength(0);expect(w.agentChecks).toHaveLength(0);
   });
-  it("lease perdido antes do replay não produz efeito", async () => {
+  it("lease lost before replay has no effect", async () => {
     const w=world(undefined,false);
     await expect(run(w)).rejects.toBeInstanceOf(StaleServiceBoundaryError);
     expect(w.posts).toHaveLength(0);expect(w.mensagens).toHaveLength(0);
@@ -166,14 +166,14 @@ describe("a origem e o lease da retomada falham fechados", () => {
     ["ausente",undefined],
     ["outra organização",{...OPERATION,organizationId:"b9019000-0000-4000-8000-000000000001"}],
     ["contexto inteiro",{...OPERATION,prompt:"não deve ser aceito como identidade"}],
-  ])("identidade original%s recusa retomada, sem consultar agente mais recente",async(_name,operation)=>{
+  ])("original identity%s refuses resumption, without consulting most recent agent",async(name,operation)=>{
     const w=world(), job={...JOB,catalog_presentation_snapshot:{...SNAPSHOT,agent_operation:operation}};
     await expect(run(w,job)).rejects.toThrow("catalog_presentation_snapshot_invalid");
     expect(w.posts).toHaveLength(0);expect(w.agentChecks).toHaveLength(0);
   });
 });
 
-it("falha canônica após uma bolha também impede o fallback da ferramenta irmã",async()=>{
+it("Canonical failure after a blob also prevents sister tool fallback",async()=>{
   const w=world(state=>{state.operation_revision="4";});
   const fallback=vi.fn(async()=>({ok:true}));
   const activated=vi.fn();

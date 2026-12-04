@@ -2,17 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import { serializeSteps } from "./serialize";
 
-const SENTINELA = "__SENTINELA_WOOCOMMERCE_42__";
+const SENTINEL = "__SENTINELA_WOOCOMMERCE_42__";
 
-describe("serializeSteps — regra de escopo da D8 (receitas do banco externo)", () => {
-  it("o rastro de crm_consultar_receita NÃO contém nenhum valor de linha nem valor de busca (sentinela)", () => {
+describe("serializeSteps — D8 scope rule (external database records)", () => {
+  it("crm_consultar_receita trace contains NO row or search values (sentinel)", () => {
     const steps = [
       {
         stepNumber: 1,
         toolCalls: [
           {
             toolName: "crm_consultar_receita",
-            input: { acao: "executar", instancia_id: "inst-1", busca: { busca: SENTINELA, preco_max: 100 } },
+            input: { acao: "executar", instancia_id: "inst-1", busca: { busca: SENTINEL, preco_max: 100 } },
           },
         ],
         toolResults: [
@@ -22,7 +22,7 @@ describe("serializeSteps — regra de escopo da D8 (receitas do banco externo)",
               instancia: { id: "inst-1", receita: "woocommerce-produtos", rotulo: "Products" },
               colunas: ["id", "titulo", "preco"],
               linhas: [
-                { id: "1", titulo: `Camisa ${SENTINELA}`, preco: 49.9 },
+                { id: "1", titulo: `Camisa ${SENTINEL}`, preco: 49.9 },
                 { id: "2", titulo: "Calça", preco: 89.9 },
               ],
               linhas_devolvidas: 2,
@@ -33,19 +33,19 @@ describe("serializeSteps — regra de escopo da D8 (receitas do banco externo)",
       },
     ];
 
-    const serializado = serializeSteps(steps);
-    const json = JSON.stringify(serializado);
+    const serialized = serializeSteps(steps);
+    const json = JSON.stringify(serialized);
 
-    // O valor sentinela da linha NÃO pode aparecer no rastro.
-    expect(json).not.toContain(SENTINELA);
+
+    expect(json).not.toContain(SENTINEL);
     expect(json).not.toContain("Camisa");
     expect(json).not.toContain("49.9");
 
-    // Os argumentos guardam só o NOME da chave de busca, nunca o valor.
-    expect(json).toContain("busca");
-    expect(json).not.toContain(SENTINELA); // o valor da busca também não entra
 
-    // Mas o resumo (contagem, colunas, truncado) SIM aparece.
+    expect(json).toContain("busca");
+    expect(json).not.toContain(SENTINEL);
+
+
     expect(json).toContain("linhas_devolvidas");
     expect(json).toContain("2");
     expect(json).toContain("colunas");
@@ -54,7 +54,7 @@ describe("serializeSteps — regra de escopo da D8 (receitas do banco externo)",
     expect(json).toContain("[{\"step\":1,\"tool_calls\":[{\"tool_name\":\"crm_consultar_receita\",\"args\":{\"acao\":\"executar\",\"instancia_id\":\"inst-1\",\"busca\":[\"busca\",\"preco_max\"]},\"result\":{\"instancia\":{\"id\":\"inst-1\",\"receita\":\"woocommerce-produtos\",\"rotulo\":\"Products\"},\"colunas\":[\"id\",\"titulo\",\"preco\"],\"linhas\":\"[2 items summarized by the trail]");
   });
 
-  it("outras tools continuam tendo o resultado serializado normalmente (regra é por nome de tool)", () => {
+  it("other tools still serialize results normally (tool-name-specific rule)", () => {
     const steps = [
       {
         stepNumber: 1,
@@ -68,10 +68,10 @@ describe("serializeSteps — regra de escopo da D8 (receitas do banco externo)",
       },
     ];
 
-    const serializado = serializeSteps(steps);
-    const json = JSON.stringify(serializado);
+    const serialized = serializeSteps(steps);
+    const json = JSON.stringify(serialized);
 
-    // crm_query_external_data NÃO é crm_consultar_receita: o conteúdo continua no rastro.
+
     expect(json).toContain("Ana");
     expect(json).toContain("clientes");
   });

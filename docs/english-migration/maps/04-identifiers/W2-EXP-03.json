@@ -38,7 +38,7 @@
     {"file": "lib/agent-engine/agent/abordagem-de-formulario.ts", "old": "blocoDeModo", "new": "modeBlock"},
     {"file": "lib/agent-engine/agent/abordagem-de-formulario.ts", "old": "gerarAbordagemDeFormulario", "new": "generateFormOutreach"},
     {"file": "lib/agent-engine/agent/agent-config.ts", "old": "MotivoDaEscolha", "new": "SelectionReason"},
-    {"file": "lib/agent-engine/agent/agent-config.ts", "old": "EscolhaDoNumero", "new": "NumberSelection"},
+    {"file": "lib/agent-engine/agent/agent-config.ts", "old": "EscolhaDoNumero", "new": "NumberChoice"},
     {"file": "lib/agent-engine/agent/agent-config.ts", "old": "CandidatoNoRastroDoPublico", "new": "AudienceTraceCandidate"},
     {"file": "lib/agent-engine/agent/agent-config.ts", "old": "RastroDoPublico", "new": "AudienceTrace"},
     {"file": "lib/agent-engine/agent/agent-config.ts", "old": "escolherAgenteDoNumero", "new": "chooseAgentForNumber"},

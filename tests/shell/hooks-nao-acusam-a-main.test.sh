@@ -1,67 +1,67 @@
 #!/usr/bin/env bash
-# Prova de que os guards de commit do gov-loop (loop/hooks/) não acusam o AUTOR por
-# trabalho que chegou de um MERGE DA MAIN — e de que a guarda real continua de pé.
+# Proof that the gov-loop commit guards (loop/hooks/) do not accuse the AUTHOR for
+# work that arrived from a MERGE FROM MAIN — and that the real guard is still standing.
 #
 #   bash tests/shell/hooks-nao-acusam-a-main.test.sh
 #
-# Cada caso monta um repositório git DESCARTÁVEIS e sem rede: um "principal" local faz o
-# papel da main e o `git clone` dá um `origin/main` de verdade (é isso que torna o teste
-# independente do checkout raso do CI, onde a ref do repo não existe). Nada aqui toca o
-# clone de quem roda.
+# Each case sets up a DISPOSABLE and network-free git repository: a local
+# "principal" plays the role of main and `git clone` gives a real
+# `origin/main` (this is what makes the test independent of the CI's shallow
+# checkout, where the repo ref does not exist). Nothing here touches the clone of the rider.
 #
-# A CLASSE sob prova: um hook que julga `git diff --cached` sem excluir o que já é
-# alcançável por `origin/main` acusa o autor pelo que veio da main. Um merge LIMPO não
-# chama hook nenhum; um merge com CONFLITO passa por `git commit`, e aí o pre-commit roda
-# sobre o índice INTEIRO do merge (casos 4/5 da issue #1161).
+# THE CLASS under test: a hook that judges `git diff --cached` without excluding what is
+# already reachable by `origin/main` accuses the author for what came from main. A CLEAN
+# merge does not call any hooks; a merge with CONFLICT goes through `git commit`, and
+# then the pre-commit runs on the ENTIRE index of the merge (4/5 cases from issue #1161).
 #
-# O que está sob prova, hook por hook:
+# What is under test, hook by hook:
 #
-#   guard-invariants.sh — o congelamento de `tests/invariants/**` foi APOSENTADO; o que
-#        ficou é a proteção de DELEÇÃO. A régua é a da MAIN: apagar — ou renomear, que é
-#        apagar disfarçado — o invariante que `origin/main` TEM é recusado, e o que ela
-#        não tem passa livre (o rascunho que a branch criou; a deleção que a main fez e o
-#        merge trouxe). MODIFICAR não é mais assunto deste hook: desde o fim do épico,
-#        editar invariante é manutenção normal de teste, e o caso M mede isso pelo
-#        caminho de PRODUÇÃO, com a válvula AUSENTE do ambiente.
-#     · M, A — modificar invariante existente e adicionar invariante novo passam sem
-#       `DESKCOMM_GOV_INVARIANTS_EDIT`.
-#     · D, R, D-ACENTO — a deleção do que a main tem segue barrada, e a mensagem nomeia
-#       o arquivo. É o caso que fica vermelho se o hook virar `exit 0`.
-#     · D-VÁLVULA — a saída declarada continua existindo.
-#     · D-PRÓPRIO, D-VEIO-DO-MERGE — os dois falsos positivos que a deleção poderia
-#       criar (o rascunho da própria branch e o `D` que veio da main) passam.
-#     · D-SEM-REF — sem `origin/main` não há régua: falha FECHADA. E um commit sem
-#       deleção nenhuma sai antes de consultar ref alguma, para o caminho comum não pagar.
-#     · PRETOOLUSE — o guard irmão (`guard-protected-paths.sh`, PreToolUse do Claude Code)
-#       andou junto: Edit/Write em invariante existente passa, `rm` de teste segue barrado.
+#   guard-invariants.sh — `tests/invariants/**` freeze has been RETIRED; what
+#        remains is the DELETION protection. The rule is that of MAIN: deleting — or
+#        renaming, which is deleting in disguise — the invariant that `origin/main` HAS
+#        is rejected, and what it doesn't have goes free (the draft that the branch
+#        created; the deletion that main made and the merge brought). MODIFYING is no
+#        longer a subject of this hook: since the end of the epic, editing invariant is
+#        normal test maintenance, and case M measures this through the PRODUCTION path,
+#     with the valve ABSENT from the environment. · M, A — modifying existing
+#       invariant and adding new invariant pass without `DESKCOMM_GOV_INVARIANTS_EDIT`.
+#     · D, R, D-ACENTO — the deletion of what main has remains barred, and the
+#       message names the file. This is the case that turns red if the hook becomes
+#     `exit 0`. · D-VALVE — the declared output continues to exist. · D-OWN,
+#     D-CAME-FROM-MERGE — the two false positives that the deletion could create (the
+#       draft from the branch itself and the `D` that came from main) pass. ·
+#     D-WITHOUT-REF — without `origin/main` there is no ruler: fault CLOSED. And a commit
+#       without any deletion leaves before consulting any ref, so the common path doesn't pay.
+#     · PRETOOLUSE — the brother guard (`guard-protected-paths.sh`, PreToolUse from Claude
+#       Code) followed suit: Edit/Write in existing invariant passes, test `rm` remains blocked.
 #
 #   validate-features.sh
 #     5. o FALSO POSITIVO morreu nos dois caminhos: a main EDITANDO e a main CRIANDO
-#        plan/features.json depois do ponto da branch.
-#     6. a guarda real continua: reescrever `title` segue bloqueado, fora e DENTRO do
-#        merge; mexer só em `passes`/`verification` segue liberado.
-#     7. a sonda da linha de entrada não falha mais ABERTA em merge grande. Sem pathspec,
-#        `git diff --cached --name-only | grep -q` fecha o pipe no meio, o git morre de
-#        SIGPIPE, o `pipefail` propaga 141 e o `|| exit 0` engole — o hook saía 0 sem
-#        validar NADA. Este caso é o que impede o conserto de trocar um defeito por outro.
+#        plan/features.json after the branch point.
+#     6. the actual guard remains: rewriting `title` is still blocked, outside and INSIDE the
+#        merge; touching only `passes`/`verification` is still released.
+#     7. input line probe no longer fails OPEN on large merge. Without pathspec,
+#        `git diff --cached --name-only | grep -q` closes the pipe in the middle, git dies
+#        SIGPIPE, `pipefail` propagates 141 and `|| exit 0` swallows — the hook outputs 0 without
+#        validate NOTHING. This case is what prevents repairs from replacing one defect with another.
 #
 #   check-migration-triple.sh
-#     8. o NNNN e o timestamp já COMMITADOS na própria branch contam (MIG-PROPRIA), e a
-#        guarda contra a main e contra outra branch segue de pé (MIG-CONTROLE).
-#     9. e o critério de aceite da #374 nas DUAS metades, pelo caminho de produção:
-#        um `git merge origin/main` de verdade que traz migration da main passa
-#        (MIG-MERGE) e, NO MESMO ARQUIVO, criar a migration com número já usado segue
-#        bloqueado (MIG-CRIA). Sem a segunda, a primeira se provaria desligando o guard.
+#     8. the NNNN and timestamp already COMMITTED in the branch itself count (MIG-PROPRIA), and the
+#        guard against main and against another branch remains standing (MIG-CONTROLE).
+#     9. and the acceptance criteria for #374 in BOTH halves, according to the production path:
+#        a real `git merge origin/main` that brings migration from main passes (MIG-MERGE) and,
+#        IN THE SAME FILE, creating the migration with a number already used remains blocked
+#        (MIG-CREA). Without the second, the first would prove itself by shutting down the guard.
 #
-# Controle de vivacidade: as asserções POSITIVAS são D, R, D-ACENTO, D-SEM-REF, D-VÁLVULA,
-# PRETOOLUSE (o `rm`), F-A, F-B+, F-CRIA-PRÓPRIA e F-BIG+. Um hook substituído por `exit 0`
-# as deixa vermelhas — é o que prova que este arquivo mede algo. As de M/A/D-PRÓPRIO/
-# D-VEIO-DO-MERGE medem o outro lado (a aposentadoria do congelamento) e ficam verdes por
-# construção: elas existem para que ninguém "conserte" o hook religando a barreira antiga.
+# Liveness control: POSITIVE assertions are D, R, D-ACENTO, D-SEM-REF,
+# D-VÁLVULA, PRETOOLUSE (the `rm`), F-A, F-B+, F-CRIA-PRÓPRIA and F-BIG+. Replacing
+# a hook with `exit 0` makes them fail — proving this file measures something.
+# M/A/D-PRÓPRIO/ D-VEIO-DO-MERGE test the other side (retiring the freeze) and pass
+# by construction: they prevent anyone from "conserte" by re-enabling the old barrier.
 #
-# ⚠️ Nenhum número de casos escrito aqui, de propósito: contagem em prosa envelhece a cada
-# caso novo e ninguém a revisa. Quem precisa do número RODA o arquivo — o rodapé o imprime.
-# Para medir a vivacidade contra uma versão antiga do hook, sem tocar no seu clone:
+# ⚠️ No case numbers written here, on purpose: prose counting gets old with each new
+# case and no one reviews it. Whoever needs the number RUNS the file — the footer prints
+# it. To measure liveliness against an old version of the hook, without touching its clone:
 #
 #   t=$(mktemp -d); mkdir -p "$t/loop/hooks" "$t/tests/shell"
 #   for f in $(git ls-tree --name-only <SHA> loop/hooks/); do
@@ -70,7 +70,7 @@
 #   cp tests/shell/hooks-nao-acusam-a-main.test.sh "$t/tests/shell/"
 #   bash "$t/tests/shell/hooks-nao-acusam-a-main.test.sh"; echo "exit=$?"
 #
-# (exit SEM pipe; um `| tail` devolve o código do tail e imprime sucesso sobre uma recusa.)
+# (exit WITHOUT pipe; a `| tail` returns the tail code and prints success over a refusal.)
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -84,15 +84,15 @@ assert_contains() { if grep -qF -- "$2" <<<"$1"; then ok "$3"; else falha "$3" "
 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
-# ── isolamento do git: nada aqui escreve fora de "$TMP" ─────────────────────────────
-# Um `git -C "$dir" config user.*` grava onde o git RESOLVER o repositório, e não
-# necessariamente em "$dir": um GIT_DIR herdado (rodar de dentro de um hook, de um
-# `rebase --exec`) manda por cima do -C; "$dir" que não é repositório sobe até o pai.
-# Foi assim que "Pessoa <alguem@fork.dev>" parou no .git/config do checkout de quem
-# rodava a suíte e assinou 829 commits da main a partir de 10/09/2026. Três travas:
-#   1. zera o ambiente local do git herdado — o idioma canônico do próprio git;
-#   2. a descoberta de repositório nunca sobe para fora de "$TMP";
-#   3. identidade por ambiente, não por `git config` (NENHUM teste aqui mede o autor).
+# ── git isolation: nothing here writes outside of "$TMP" ─────────────────────────────
+# A `git -C "$dir" config user.*` writes where git RESOLVES the repository, not
+# necessarily in "$dir": an inherited GIT_DIR (run from within a hook, from a
+# `rebase --exec`) sends over -C; "$dir", which is not a repository, goes up to the parent.
+# This is how "Pessoa <alguem@fork.dev>" ended up in the .git/config of the checkout of
+# whoever was running the suite and signed 829 commits from main from 10/09/2026. Three locks:
+#   1. resets the legacy git local environment — the canonical language of git itself;
+#   2. repository discovery never rises outside of "$TMP";
+#   3. identity by environment, not by `git config` (NO test here measures author).
 unset $(git rev-parse --local-env-vars)
 export GIT_CEILING_DIRECTORIES="$TMP"
 export GIT_AUTHOR_NAME="Teste" GIT_AUTHOR_EMAIL="teste@exemplo.invalid"
@@ -101,31 +101,31 @@ unset DESKCOMM_GOV_INVARIANTS_EDIT DESKCOMM_GOV_PLAN_EDIT || true
 
 INV=tests/invariants/exemplo-congelado.test.ts
 FEAT=plan/features.json
-# um invariante cujo nome o git CITA (aspas no nome). Ele existe porque a varredura de
-# formas de 18/09/2026 achou aqui um furo ABERTO, não um falso positivo — ver CITADO.
+# an invariant whose name git quotes (quotes in the name). It exists because
+# 18/09/2026's shape scan found an OPEN hole here, not a false positive — see CITED.
 INV_CITADO='tests/invariants/inv-com-"aspas".test.ts'
-# e um com ACENTO, que o `core.quotepath` do git (padrão: true) também cita
+# and one with ACCENT, which git's `core.quotepath` (default: true) also quotes
 INV_ACENTO='tests/invariants/inv-acentuação.test.ts'
 
 commitar()    { git -C "$1" add -A >/dev/null && git -C "$1" commit -q --no-verify -m "$2"; }
 
-# O invariante tem TRÊS SLOTS separados por linhas de contexto, e isso é premissa de
-# MEDIÇÃO, não estética: é o que faz o 3-way do git resolver o arquivo SOZINHO quando os
-# dois lados mexem nele — o estado exato do caso FURO-A. Com os slots colados o merge
-# CONFLITA, e o caso passaria a medir outra coisa.
-# $1 slot do colega, $2 slot da branch, $3 slot da main.
+# The invariant has THREE SLOTS separated by context lines, and this is a
+# MEASUREMENT premise, not aesthetics: it is what makes git's 3-way resolve the file
+# ALONE when both sides touch it — the exact state of the HOLE-A case. With the
+# slots glued, the merge CONFLICTS, and the case would start to measure something else.
+# $1 colleague slot, $2 branch slot, $3 main slot.
 inv() {
   printf 'import { it } from "vitest";\n%s\nit("MARCADOR-BASE-A", () => {});\nit("MARCADOR-BASE-B", () => {});\nit("MARCADOR-BASE-C", () => {});\n%s\nit("MARCADOR-BASE-D", () => {});\nit("MARCADOR-BASE-E", () => {});\nit("MARCADOR-BASE-F", () => {});\n%s\n' \
     "${1:-// slot-colega}" "${2:-// slot-branch}" "${3:-// slot-main}"
 }
 MARCA_BRANCH='it("MARCADOR-BRANCH", () => {});'
 MARCA_MAIN='it("MARCADOR-MAIN", () => {});'
-# a sonda de CONSEQUÊNCIA: o MARCADOR de UM lado no HEAD depois do commit. Nunca
-# contagem — a versão da main TAMBÉM tem duas asserções, então contar prova que nada
-# sumiu do total, não que não sumiu a asserção DAQUELE lado.
+# the CONSEQUENCE probe: the ONE-sided MARKER in the HEAD after the commit. Never
+# count — the main version ALSO has two assertions, so counting proves that nothing
+# disappeared from the total, not that the assertion on THAT side did not disappear.
 tem_marcador() { git -C "$1" show "HEAD:$2" 2>/dev/null | grep -qF "MARCADOR-$3"; }
 
-# ── o "principal" que faz o papel da main ───────────────────────────────────────────
+# ── "principal" who plays the role of the main ───────────────────── ──────────────────────
 principal="$TMP/principal"; mkdir -p "$principal/tests/invariants" "$principal/plan"
 git -C "$principal" init -q -b main
 inv > "$principal/$INV"
@@ -137,17 +137,17 @@ commitar "$principal" "base da main"
 BASE_DA_BRANCH=$(git -C "$principal" rev-parse HEAD)
 
 
-# a main ANDA: edita o invariante e o features.json (só campo proibido, como um ato humano)
+# the main ANDA: edits the invariant and features.json (only prohibited field, as a human act)
 inv "" "" "$MARCA_MAIN" > "$principal/$INV"
 inv "" "" "$MARCA_MAIN" > "$principal/$INV_ACENTO"
 printf '{\n  "epico": "G6",\n  "features": [\n    { "id": "F1", "title": "titulo original", "passes": false },\n    { "id": "F2", "title": "feature que a MAIN criou", "passes": false }\n  ]\n}\n' > "$principal/$FEAT"
-# o README anda junto de propósito: é o que faz os merges dos casos F-* terem conteúdo
-# além do plano, e é o que dava o conflito do caso E2E (o merge conflitado é o único
-# caminho em que o `git commit` de uma resolução chama o pre-commit).
+# the README goes together on purpose: it is what makes the merges of the F-* cases have
+# content beyond the plan, and it is what caused the conflict in the E2E case (the
+# conflicted merge is the only way in which the `git commit` of a resolution calls the pre-commit).
 printf '# leia\nlinha que a MAIN acrescentou\n' > "$principal/README.md"
 commitar "$principal" "a main anda: invariante, plano e README"
 
-# e um commit só-de-plano, para o caminho de CRIAÇÃO (a main cria o arquivo depois)
+# and a plan-only commit, to the CREATION path (main creates the file later)
 principal2="$TMP/principal2"; mkdir -p "$principal2/plan"
 git -C "$principal2" init -q -b main
 printf '# leia\n' > "$principal2/README.md"; commitar "$principal2" "base sem plano"
@@ -155,25 +155,25 @@ BASE_SEM_PLANO=$(git -C "$principal2" rev-parse HEAD)
 printf '{\n  "epico": "G6",\n  "features": [ { "id": "F1", "title": "criado pela main", "passes": false } ]\n}\n' > "$principal2/$FEAT"
 commitar "$principal2" "a main CRIA o plano"
 
-# ── monta uma branch de trabalho atrasada, com um commit próprio ─────────────────────
-# $1 destino, $2 repo principal, $3 commit-base (o ponto em que a branch saiu)
+# ── assemble a delayed working branch, with its own commit ─────────────────────
+# $1 target, $2 main repo, $3 commit-base (the point at which the branch left)
 preparar() {
   rm -rf "$1"; git clone -q "$2" "$1" >/dev/null 2>&1
   mkdir -p "$1/loop/hooks"; cp "$HOOKS_ORIGEM"/*.sh "$HOOKS_ORIGEM/pre-commit" "$1/loop/hooks/"
   chmod +x "$1"/loop/hooks/*
-  # o dispatcher fica ARMADO em todo fixture: os casos novos medem pelo caminho de
-  # produção (`git commit`), e o `commitar()` do setup usa --no-verify de propósito.
+  # the dispatcher is ARMED in every fixture: new cases measure along the
+  # production path (`git commit`), and the setup's `commitar()` uses --no-verify on purpose.
   git -C "$1" config core.hooksPath loop/hooks
   git -C "$1" checkout -q -B trabalho "$3"
   printf 'arquivo nao relacionado\n' > "$1/meu-trabalho.txt"
   commitar "$1" "meu commit proprio"
 }
-# roda UM hook direto sobre o índice, sem pipe (armadilha: exit code depois de pipe é o do
-# último comando do pipe, e um `| grep` imprime sucesso sobre uma recusa)
+# runs a direct hook over the index, without a pipe (trap: exit code after the pipe is
+# that of the last command in the pipe, and a `| grep` prints success over a refusal)
 rodar() { local d=$1 h=$2 saida rc; saida=$( cd "$d" && bash "loop/hooks/$h" 2>&1 ); rc=$?; printf '%s\n__EXIT__%s\n' "$saida" "$rc"; }
-# e o CAMINHO DE PRODUÇÃO: `git commit` de verdade, pelo dispatcher `loop/hooks/pre-commit`.
-# Não é preciosismo de método — a versão REFUTADA deste conserto passava quando medida
-# chamando o `.sh` direto; chamar o arquivo mede a FUNÇÃO, e o que decide é o SISTEMA.
+# and the PRODUCTION PATH: `git commit` for real, via dispatcher `loop/hooks/pre-commit`.
+# It's not a precious method — the REFUTTED version of this fix was measured by calling
+# `.sh` directly; calling the file measures the FUNCTION, and what decides is the SYSTEM.
 commitar_pelo_dispatcher() {
   local d=$1 msg=$2 saida rc
   saida=$( cd "$d" && git commit --no-edit -m "$msg" 2>&1 ); rc=$?
@@ -184,11 +184,11 @@ saida_de() { sed '/^__EXIT__/d' <<<"$1"; }
 
 printf '\nguard-invariants.sh — o congelamento saiu, a deleção ficou\n'
 
-# ── M · MODIFICAR é livre, sem variável de escape ───────────────────────────────────
-# A aposentadoria do congelamento pelo caminho de PRODUÇÃO (`git commit`, dispatcher
-# armado): trocar a ASSERÇÃO de um invariante que a main tem é exatamente a operação que
-# o hook existia para barrar. Ela passa — e a premissa medida é que a env de escape NÃO
-# está no ambiente, senão o caso se provaria pela válvula em vez de pela regra.
+# ── M · MODIFY is free, without escape variable ───────────────────────────────────
+# The retirement of freezing via the PRODUCTION path (`git commit`, armed dispatcher):
+# changing the ASSERTION of an invariant that main has is exactly the operation that the
+# hook existed to block. It passes — and the measured premise is that the escape env is NOT
+# in the environment, otherwise the case would be proven by the valve rather than the rule.
 m1="$TMP/m1"; preparar "$m1" "$principal" "$BASE_DA_BRANCH"
 printf 'import { it } from "vitest";\nit("MARCADOR-REESCRITO", () => {});\n' > "$m1/$INV"
 git -C "$m1" add "$INV"
@@ -198,17 +198,17 @@ r=$(commitar_pelo_dispatcher "$m1" "ajusta a asserção do invariante")
 assert_exit "$(exit_de "$r")" 0 "M: editar invariante que a main tem PASSA sem DESKCOMM_GOV_INVARIANTS_EDIT"
 assert_contains "$(git -C "$m1" show "HEAD:$INV")" "MARCADOR-REESCRITO" "M: e a edição está no HEAD (não foi um commit vazio)"
 
-# ── A · ADICIONAR invariante novo segue livre (o controle que impede bloqueio cego) ──
+# ── A · ADD new invariant follows free (the control that prevents blind blocking) ──
 add="$TMP/add-novo"; preparar "$add" "$principal" "$BASE_DA_BRANCH"
 inv > "$add/tests/invariants/novo-da-branch.test.ts"
 git -C "$add" add -A
 r=$(commitar_pelo_dispatcher "$add" "invariante novo")
 assert_exit "$(exit_de "$r")" 0 "A: invariante NOVO segue passando"
 
-# ── D · DELETAR invariante que a main TEM: barrado, e a mensagem nomeia o arquivo ────
-# A regra que sobrou, e a consequência medida junto com o exit: o HEAD não anda e o
-# invariante segue no lugar. Um hook que sai 1 depois de já ter deixado o commit entrar
-# estaria medindo outra coisa.
+# ── D · DELETE invariant that main HAS: barred, and the message names the file ────
+# The remaining rule, and the consequence measured together with the exit:
+# the HEAD does not move and the invariant remains in place. A hook that exits
+# 1 after having already let the commit in would be measuring something else.
 d="$TMP/d"; preparar "$d" "$principal" "$BASE_DA_BRANCH"
 git -C "$d" rm -q "$INV"
 sha_antes=$(git -C "$d" rev-parse HEAD)
@@ -219,7 +219,7 @@ assert_contains "$(saida_de "$r")" "MODIFICAR invariante é livre" "D: e ensina 
 if [ "$(git -C "$d" rev-parse HEAD)" = "$sha_antes" ] && [ -n "$(git -C "$d" rev-parse -q --verify "HEAD:$INV")" ]; then ok "D: e o HEAD ficou PARADO, com o invariante no lugar"
 else falha "D: o HEAD ficou parado com o invariante no lugar" "HEAD=$(git -C "$d" rev-parse HEAD) sha_antes=$sha_antes"; fi
 
-# ── D-VÁLVULA · a deleção deliberada continua com a saída declarada ─────────────────
+# ── D-VALVE · deliberate deletion continues with declared output ─────────────────
 dv="$TMP/dv"; preparar "$dv" "$principal" "$BASE_DA_BRANCH"
 git -C "$dv" rm -q "$INV"
 saida=$( cd "$dv" && DESKCOMM_GOV_INVARIANTS_EDIT=1 git commit -q -m "apaga invariante duplicado" 2>&1 ); rc=$?
@@ -227,9 +227,9 @@ assert_exit "$rc" 0 "D-VÁLVULA: com DESKCOMM_GOV_INVARIANTS_EDIT=1 a deleção 
 if [ -z "$(git -C "$dv" rev-parse -q --verify "HEAD:$INV")" ]; then ok "D-VÁLVULA: e o invariante saiu do HEAD de fato"
 else falha "D-VÁLVULA: o invariante saiu do HEAD" "segue lá"; fi
 
-# ── D-PRÓPRIO · apagar o invariante que a PRÓPRIA branch criou: passa ───────────────
-# A régua é a da main. O que nunca esteve lá não é guarda perdida, é rascunho da branch —
-# e exigir a válvula para apagar o próprio rascunho é como a válvula vira rotina.
+# ── D-OWN · delete the invariant that the OWN branch created: pass ───────────────
+# The measurement criterion is the main one. What was never there is not a lost guard, it is a
+# branch draft — and demanding the valve to delete the draft itself is how the valve becomes routine.
 dp="$TMP/dp"; preparar "$dp" "$principal" "$BASE_DA_BRANCH"
 inv > "$dp/tests/invariants/rascunho-da-branch.test.ts"
 git -C "$dp" add -A && git -C "$dp" commit -q --no-verify -m "rascunho da branch"
@@ -237,11 +237,11 @@ git -C "$dp" rm -q tests/invariants/rascunho-da-branch.test.ts
 r=$(commitar_pelo_dispatcher "$dp" "apaga o rascunho")
 assert_exit "$(exit_de "$r")" 0 "D-PRÓPRIO: apagar invariante que a branch criou PASSA"
 
-# ── D-VEIO-DO-MERGE · a deleção que a MAIN fez, trazida pelo merge: passa ────────────
-# É o falso positivo do #1161 pela porta da deleção: a main apaga um invariante, a branch
-# mescla, e o índice fica com um `D` que NÃO é autoria de quem mergeia. A régua
-# (`origin/main:$p`) já não tem o arquivo → passa. E é o caminho de PRODUÇÃO: o merge
-# auto-commita e o git chama `pre-merge-commit` → dispatcher, não uma chamada ao .sh.
+# ── D-CAME-FROM-MERGE · the deletion that MAIN made, brought by the merge: passes ────────────
+# It's the false positive of #1161 through the deletion gate: main deletes an invariant,
+# the branch merges, and the index ends up with a `D` that is NOT authored by the merger.
+# The ruler (`origin/main:$p`) no longer has the file → passes. And it's the PRODUCTION
+# way: the merge auto-commits and git calls `pre-merge-commit` → dispatcher, not a call to .sh.
 principal_apaga="$TMP/principal_apaga"; mkdir -p "$principal_apaga/tests/invariants"
 git -C "$principal_apaga" init -q -b main
 inv > "$principal_apaga/$INV"
@@ -259,9 +259,9 @@ assert_exit "$rc" 0 "D-VEIO-DO-MERGE: o merge que só traz a DELEÇÃO da main P
 if [ -z "$(git -C "$ap" rev-parse -q --verify "HEAD:$INV")" ]; then ok "D-VEIO-DO-MERGE: e a deleção da main chegou ao HEAD (o merge foi feito)"
 else falha "D-VEIO-DO-MERGE: e a deleção da main chegou ao HEAD" "o arquivo ressuscitou: $(saida_de "$saida")"; fi
 
-# ── R · renomear é deleção disfarçada: barrado pelo path VELHO ───────────────────────
-# O git emite `R100<TAB>velho<TAB>novo`, e o que se perde é o caminho VELHO. Julgar só o
-# destino deixaria o invariante antigo ser apagado em silêncio (era o caso R-VELHO).
+# ── R · renaming is disguised deletion: blocked by the path OLD ───────────────────────
+# Git issues `R100<TAB>velho<TAB>novo`, and what is lost is the OLD path. Judging only
+# destiny would allow the old invariant to be erased in silence (this was the R-OLD case).
 rr="$TMP/rr"; preparar "$rr" "$principal" "$BASE_DA_BRANCH"
 git -C "$rr" mv "$INV" tests/invariants/exemplo-renomeado.test.ts
 if git -C "$rr" diff --cached --name-status | grep -q '^R'; then ok "R: o git formou a linha R (a premissa do caso)"
@@ -271,17 +271,17 @@ assert_exit "$(exit_de "$r")" 1 "R: renomear invariante da main é RECUSADO"
 assert_contains "$(saida_de "$r")" "$INV" "R: e a mensagem nomeia o path VELHO"
 
 # ── D-ACENTO · o furo do `core.quotepath` segue fechado ──────────────────────────────
-# Medido em 18/09/2026 nas duas versões anteriores: com `core.quotepath` no padrão (true)
-# o caminho sai citado em octal, a âncora `^tests/invariants/` não casa e o invariante
-# ficava invisível à guarda — num projeto em português. `-c core.quotepath=false` no hook
-# é o que fecha isso.
+# Measured in 18/09/2026 in the two previous versions: with `core.quotepath`
+# in the default (true) the path is cited in octal, the anchor
+# `^tests/invariants/` does not match and the invariant was invisible to the guard —
+# in a project in Portuguese. `-c core.quotepath=false` on the hook is what closes this.
 ac="$TMP/ac"; preparar "$ac" "$principal" "$BASE_DA_BRANCH"
 git -C "$ac" rm -q "$INV_ACENTO"
 r=$(commitar_pelo_dispatcher "$ac" "apaga o invariante acentuado")
 assert_exit "$(exit_de "$r")" 1 "D-ACENTO: apagar invariante de nome acentuado é RECUSADO"
 assert_contains "$(saida_de "$r")" "$INV_ACENTO" "D-ACENTO: e a mensagem nomeia o arquivo com acento"
 
-# ── D-SEM-REF · sem `origin/main` não há régua: falha FECHADA, com o conserto na cara ─
+# ── D-SEM-REF · without `origin/main` there is no measurement criterion: fault CLOSED, with the repair in the offing ─
 sr="$TMP/sr"; preparar "$sr" "$principal" "$BASE_DA_BRANCH"
 git -C "$sr" remote remove origin
 git -C "$sr" rm -q "$INV"
@@ -289,10 +289,10 @@ r=$(commitar_pelo_dispatcher "$sr" "apaga sem a ref")
 assert_exit "$(exit_de "$r")" 1 "D-SEM-REF: sem origin/main a deleção é RECUSADA (falha fechada)"
 assert_contains "$(saida_de "$r")" "não há 'origin/main' para dizer" "D-SEM-REF: e a mensagem diz o que falta"
 
-# ── PRETOOLUSE · o outro guard da cadeia andou junto ─────────────────────────────────
-# `guard-protected-paths.sh` (PreToolUse do Claude Code) é um arquivo SEPARADO: se ele
-# ficar para trás, a aposentadoria não chega em quem edita pelo agente, e o hook de
-# commit sozinho não denuncia isso. As duas metades: Edit passa, `rm` segue barrado.
+# ── PRETOOLUSE · the other prison guard walked along ─────────────────────────────────
+# `guard-protected-paths.sh` (PreToolUse from Claude Code) is a SEPARATE file: if it is
+# left behind, retirement does not reach those who edit through the agent, and the
+# commit hook alone does not report this. The two halves: Edit passes, `rm` remains blocked.
 saida=$( cd "$RAIZ" && printf '{"tool_name":"Edit","tool_input":{"file_path":"%s"}}' "$RAIZ/$INV" | bash loop/hooks/guard-protected-paths.sh 2>&1 ); rc=$?
 assert_exit "$rc" 0 "PRETOOLUSE: Edit em invariante existente PASSA (exit 0)"
 if [ -z "$(saida_de "$saida"__EXIT__0)" ]; then ok "PRETOOLUSE: e o guard não escreve nada (não virou aviso de rotina)"
@@ -311,7 +311,7 @@ else falha "F-B: o blob encenado é IDÊNTICO ao do outro lado" "difere"; fi
 r=$(rodar "$fb" validate-features.sh)
 assert_exit "$(exit_de "$r")" 0 "F-B: plano que a main trouxe NÃO é acusado"
 
-# CASO F-B+ · o MESMO merge, mas eu reescrevo um title por cima (a guarda real)
+# CASE F-B+ · the SAME merges, but I rewrite a title over it (the royal guard)
 fbp="$TMP/fbp"; preparar "$fbp" "$principal" "$BASE_DA_BRANCH"
 git -C "$fbp" merge --no-commit --no-ff origin/main >/dev/null 2>&1 || true
 python3 - "$fbp/$FEAT" <<'PY'
@@ -323,7 +323,7 @@ git -C "$fbp" add "$FEAT"
 r=$(rodar "$fbp" validate-features.sh)
 assert_exit "$(exit_de "$r")" 1 "F-B+: reescrever title DENTRO do merge SEGUE bloqueado"
 
-# CASO F-A · reescrever title fora de merge
+# CASE F-A · rewrite title outside of merge
 fa="$TMP/fa"; preparar "$fa" "$principal" "$BASE_DA_BRANCH"
 python3 - "$fa/$FEAT" <<'PY'
 import json, sys
@@ -334,7 +334,7 @@ git -C "$fa" add "$FEAT"
 r=$(rodar "$fa" validate-features.sh)
 assert_exit "$(exit_de "$r")" 1 "F-A: reescrever title fora de merge SEGUE bloqueado"
 
-# CASO F-OK · mexer só em passes/verification segue liberado (não é bloqueio cego)
+# CASE F-OK · only touching passes/verification is still allowed (it is not a blind block)
 fok="$TMP/fok"; preparar "$fok" "$principal" "$BASE_DA_BRANCH"
 python3 - "$fok/$FEAT" <<'PY'
 import json, sys
@@ -346,13 +346,13 @@ git -C "$fok" add "$FEAT"
 r=$(rodar "$fok" validate-features.sh)
 assert_exit "$(exit_de "$r")" 0 "F-OK: mudar só passes/verification segue liberado"
 
-# CASO F-CRIA · a main CRIA plan/features.json depois do ponto da branch
+# CASE F-CREATE · main CREATES plan/features.json after the branch point
 fc="$TMP/fc"; preparar "$fc" "$principal2" "$BASE_SEM_PLANO"
 git -C "$fc" merge --no-commit --no-ff origin/main >/dev/null 2>&1 || true
 r=$(rodar "$fc" validate-features.sh)
 assert_exit "$(exit_de "$r")" 0 "F-CRIA: plano CRIADO pela main e trazido por merge não é acusado"
 
-# CASO F-CRIA-PROPRIA · a branch cria o plano do próprio bolso (segue sendo ato humano)
+# F-CREATES-OWN CASE · the branch creates the plan out of its own pocket (it remains a human act)
 fcp="$TMP/fcp"; preparar "$fcp" "$principal2" "$BASE_SEM_PLANO"
 mkdir -p "$fcp/plan"
 printf '{\n  "epico": "G6",\n  "features": [ { "id": "X", "title": "inventado pela sessao", "passes": false } ]\n}\n' > "$fcp/$FEAT"
@@ -360,16 +360,16 @@ git -C "$fcp" add "$FEAT"
 r=$(rodar "$fcp" validate-features.sh)
 assert_exit "$(exit_de "$r")" 1 "F-CRIA-PRÓPRIA: criar o plano na branch SEGUE exigindo sessão humana"
 
-# CASO F-BIG+ · merge GRANDE: sem pathspec a sonda de entrada morre de SIGPIPE e o hook
-# sai 0 sem validar nada. Com ela, a edição própria é pega no MESMO estado.
+# CASE F-BIG+ · merge BIG: without pathspec the input probe dies from SIGPIPE and the hook
+# exits 0 without validating anything. With it, the own edition is caught in the SAME state.
 #
-# O NOME do diretório de enchimento é parte do caso, não estética. `git diff --cached`
-# imprime em ordem alfabética, e o SIGPIPE só acontece se o `grep -q` casar CEDO e
-# fechar o pipe com o git ainda escrevendo. Medido: com o enchimento em `enchimento/`
-# (antes de `plan/`) o match cai na posição 6002 de 6003, o grep lê o stream inteiro,
-# não há SIGPIPE, e o caso passava PELO MOTIVO ERRADO — sabotar o pathspec não o
-# deixava vermelho. Com `zzz-enchimento/` (depois de `plan/`) o match é o nome 1 e o
-# `exit 141` aparece. É por isso que a premissa abaixo mede a POSIÇÃO, não só o volume.
+# The padding directory NAME is part of the case, not aesthetics. `git diff --cached`
+# prints in alphabetical order, and SIGPIPE only happens if `grep -q` matches EARLY and
+# closes the pipe with git still writing. Measured: with padding at `enchimento/`
+# (before `plan/`) the match falls at position 6002 of 6003, grep reads the entire
+# stream, there is no SIGPIPE, and the case passed FOR THE WRONG REASON — sabotaging the
+# pathspec did not make it red. With `zzz-enchimento/` (after `plan/`) the match is the name
+# 1 and `exit 141` appears. This is why the premise below measures POSITION, not just volume.
 fbig="$TMP/fbig"; preparar "$fbig" "$principal" "$BASE_DA_BRANCH"
 git -C "$fbig" merge --no-commit --no-ff origin/main >/dev/null 2>&1 || true
 mkdir -p "$fbig/zzz-enchimento"
@@ -392,10 +392,10 @@ else falha "F-BIG+: volume >3000 e match na posição <10" "encenados=$encenados
 r=$(rodar "$fbig" validate-features.sh)
 assert_exit "$(exit_de "$r")" 1 "F-BIG+: em merge grande o hook AINDA valida — a sonda não falha aberta"
 
-# ── check-migration-triple.sh · o que a PRÓPRIA branch já commitou conta (#1776) ──
-# `pop_refs_de_outrem` tira da conta a ref cujo SHA é o do HEAD, e o hook não devolvia
-# o HEAD: a 0411 que a branch JÁ commitou sumia da população, e a segunda 0411 (e o
-# carimbo repetido) passava calada. Na main de antes (`git branch`) ela bloqueava.
+# ── check-migration-triple.sh · what the OWN branch has already committed counts (#1776) ──
+# `pop_refs_de_outrem` removes from the account the ref whose SHA is that of the HEAD, and the hook did
+# not return the HEAD: the 0411 that the branch ALREADY committed disappeared from the population, and
+# the second 0411 (and the repeated stamp) passed silently. In the main before (`git branch`) it blocked.
 printf '\ncheck-migration-triple.sh — a própria branch está na população\n'
 pmig="$TMP/pmig"; mkdir -p "$pmig/supabase/migrations"
 git -C "$pmig" init -q -b main
@@ -409,7 +409,7 @@ commitar "$pmig" "0413 do colega"
 git -C "$pmig" checkout -q main
 m="$TMP/m-propria"; preparar "$m" "$pmig" main
 mkdir -p "$m/scripts"; cp "$RAIZ/scripts/migration-populacao.sh" "$m/scripts/"
-tripla() { # $1 = clone, $2 = nome em supabase/migrations/
+tripla() { # $1 = clone, $2 = name in supabase/migrations/
   printf 'select 1;\n' > "$1/supabase/migrations/$2"
   printf -- '-- apêndice %s\n' "$2" >> "$1/supabase/baseline.sql"
   printf '| `%s` |\n' "$2" >> "$1/supabase/migrations/MANIFEST.md"
@@ -442,18 +442,18 @@ tripla "$m" 20260910040000_0414_livre.sql
 r=$(rodar "$m" check-migration-triple.sh)
 assert_exit "$(exit_de "$r")" 0 "MIG-CONTROLE: e um número de fato livre passa"
 
-# ── check-migration-triple.sh · o CRITÉRIO DE ACEITE DA #374, NAS DUAS METADES ──────
-# A issue pede as duas direções JUNTAS neste arquivo: (1) um `git merge origin/main` que
-# traz migration da main passa pelo dispatcher sem ser bloqueado, e (2) quem CRIA uma
-# migration com número já usado continua sendo barrado. Sem a (2), o conserto seria
-# "desligar o hook" e a metade (1) ficaria verde sozinha.
+# ── check-migration-triple.sh · the #374 ACCEPTANCE CRITERIA, IN BOTH HALVES ──────
+# The issue asks for both directions TOGETHER in this file: (1) a `git merge origin/main`
+# that brings migration from main passes through the dispatcher without being blocked, and
+# (2) whoever CREATES a migration with a number already used continues to be blocked.
+# Without the (2), the fix would be "desligar o hook" and half (1) would be green on its own.
 #
-# Aqui é o CAMINHO DE PRODUÇÃO, não encenação de índice: `git merge` de verdade chama
-# `pre-merge-commit`, que executa o MESMO dispatcher do commit (rota do #1225). Medido
-# em 04/10/2026 sobre origin/main@711bd2705 — com os guards de ANTES da #374 os dois
-# casos abaixo ficam vermelhos (sabotagem: `loop/hooks/check-migration-triple.sh` sem o
-# filtro por `origin/main`, e o `freeze-invariants.sh` de antes de 5eda2d033, hoje
-# `guard-invariants.sh`).
+# Here is the PRODUCTION PATH, not index staging: `git merge` actually
+# calls `pre-merge-commit`, which runs the SAME dispatcher as the commit
+# (#1225 route). Measured in 04/10/2026 on origin/main@711bd2705 — with the
+# guards from BEFORE #374 the two cases below are red (sabotage:
+# `loop/hooks/check-migration-triple.sh` without the filter by `origin/main`,
+# and `freeze-invariants.sh` from before 5eda2d033, today `guard-invariants.sh`).
 printf '\ncheck-migration-triple.sh — o merge da main, criterio da #374 (as duas metades)\n'
 principal_mig="$TMP/principal_mig"; mkdir -p "$principal_mig/supabase/migrations" "$principal_mig/scripts"
 git -C "$principal_mig" init -q -b main
@@ -463,25 +463,25 @@ printf '| base |\n' > "$principal_mig/supabase/migrations/MANIFEST.md"
 printf 'select 1;\n' > "$principal_mig/supabase/migrations/20260801000000_0410_da_main.sql"
 commitar "$principal_mig" "base com a 0410"
 BASE_MIG=$(git -C "$principal_mig" rev-parse HEAD)
-# uma branch de COLEGA que já tem OUTRO arquivo com o MESMO NNNN 0500 — é o cenário em
-# que o filtro por `origin/main` é o que separa "veio da main" de colisão de verdade
-# (sem o filtro, o merge acusa a dona; com ele, só sai da conta o que a main não tem).
+# a COLLEAGUE branch that already has ANOTHER file with the SAME NNNN 0500 — this is the scenario in
+# which the filter by `origin/main` is what separates "veio da main" from a real collision (without
+# the filter, the merge accuses the owner; with it, only what the main doesn't have leaves the account).
 git -C "$principal_mig" checkout -q -b colega
 printf 'select 1;\n' > "$principal_mig/supabase/migrations/20260802000000_0500_do_colega.sql"
 printf -- '-- apendice do colega\n' >> "$principal_mig/supabase/baseline.sql"
 printf '| `20260802000000_0500_do_colega.sql` |\n' >> "$principal_mig/supabase/migrations/MANIFEST.md"
 commitar "$principal_mig" "o colega publica outro arquivo com NNNN 0500"
 git -C "$principal_mig" checkout -q main
-# a main ANDA e publica a 0500 com a tripla inteira
+# the main ANDA and publishes the 0500 with the entire triple
 printf 'select 1;\n' > "$principal_mig/supabase/migrations/20260803000000_0500_da_main.sql"
 printf -- '-- apendice 0500\n' >> "$principal_mig/supabase/baseline.sql"
 printf '| `20260803000000_0500_da_main.sql` |\n' >> "$principal_mig/supabase/migrations/MANIFEST.md"
 commitar "$principal_mig" "a main publica a 0500"
 
-# (1) a branch mergeia a main: o dispatcher roda e NÃO pode acusar o que veio de lá
+# (1) the branch merges into main: the dispatcher runs and CANNOT recognize what came from there
 mm="$TMP/mm"; preparar "$mm" "$principal_mig" "$BASE_MIG"
-# o `preparar` copia `*.sh` + `pre-commit`; a ROTA DO MERGE é o `pre-merge-commit`
-# (#1225) e sem ele o git chama nenhum hook — o caso passaria sem medir nada.
+# `preparar` copies `*.sh` + `pre-commit`; the MERGE ROUTE is `pre-merge-commit`
+# (#1225) and without it git calls no hook — the case would pass without measuring anything.
 cp "$HOOKS_ORIGEM/pre-merge-commit" "$mm/loop/hooks/" && chmod +x "$mm/loop/hooks/pre-merge-commit"
 assert_exit "$(test -x "$mm/loop/hooks/pre-merge-commit" && echo 0 || echo 1)" 0 "MIG-MERGE: premissa — a rota do merge está ARMADA no fixture"
 saida_merge=$( cd "$mm" && git merge --no-edit origin/main 2>&1 ); rc_merge=$?
@@ -490,28 +490,28 @@ assert_exit "$(git -C "$mm" rev-list --parents -n1 HEAD 2>/dev/null | wc -w | tr
 assert_contains "$(git -C "$mm" ls-tree -r --name-only HEAD -- supabase/migrations)" "20260803000000_0500_da_main.sql" "MIG-MERGE: e a migration da main chegou ao HEAD"
 assert_contains "$saida_merge" "Merge made by" "MIG-MERGE: e a saída é a de um merge concluído (não uma recusa do hook)"
 
-# (2) no MESMO arquivo: quem CRIA o número já usado segue barrado, pelo caminho de produção
+# (2) in the SAME file: whoever CREATES the number already used remains blocked, along the production path
 mm2="$TMP/mm2"; preparar "$mm2" "$principal_mig" "$BASE_MIG"
 tripla "$mm2" 20260804000000_0500_a_minha.sql
 r=$(commitar_pelo_dispatcher "$mm2" "crio a 0500 de novo")
 assert_exit "$(exit_de "$r")" 1 "MIG-CRIA: criar migration com NNNN=0500 já usado segue BLOQUEADO"
 assert_contains "$(saida_de "$r")" "sequência NNNN=0500" "MIG-CRIA: e a mensagem nomeia a sequência acusada"
 
-# ── check-migration-triple.sh · população GRANDE termina (os dois hooks) ─────────
-# Medido em 29/09/2026 no clone do mantenedor: ~5.788 refs de outrem → ~1,29 M linhas
-# (~112 MB) de população, e o hook não terminava em 45 min. A causa era o teste de
-# vazio `${populacao// /}`: a substituição de padrão do bash é quadrática no tamanho da
-# string (medido aqui: 25 mil linhas → 18 s só nessa linha; 100 mil → ~400 s o hook).
-# A população agora vive num ARQUIVO e o grep lê o arquivo. O fixture tem ~300 mil
-# linhas (500 migrations × 600 refs para o mesmo commit — `pop_migrations` emite uma
-# linha por ref) e o LIMITE é folgado para máquina lenta: o hook de antes estoura
-# qualquer limite razoável aqui, o de agora leva ~1 s. O fixture foi dimensionado para o
-# antigo estourar TAMBÉM em locale C (LANG vazio), onde ele termina em ~10 s com 100 mil
-# linhas e o caso passaria sem vigiar; em UTF-8 o antigo é bem mais lento. Rodam os DOIS hooks: o do
-# contribuidor tinha a mesma linha.
+# ── check-migration-triple.sh · LARGE population ends (both hooks) ─────────
+# Measured in 29/09/2026 on the maintainer's clone: ~5.788 someone else's refs → ~1,29 M
+# lines (~112 MB) of population, and the hook did not end in 45 min. The reason was the
+# empty `${populacao// /}`: bash pattern substitution is quadratic in size
+# string (measured here: 25 thousand lines → 18 s in that line only; 100 thousand →
+# ~400 s the hook). The population now lives in a FILE and grep reads the file. The
+# fixture has ~300 thousand lines (500 migrations × 600 refs for the same commit —
+# `pop_migrations` emits one line per ref) and the LIMIT is loose for a slow machine:
+# the hook before breaks any reasonable limit here, the one now takes ~1 s. The
+# fixture was sized for the old overflow ALSO in locale C (empty LANG), where it ends
+# in ~10 s with 100 thousand lines and the case would pass without watching; in UTF-8
+# the old one is much slower. BOTH hooks run: the contributor's hook had the same line.
 printf '\ncheck-migration-triple.sh — população grande termina (mantenedor e contribuidor)\n'
 LIMITE_S=30
-rodar_com_limite() { # $1 = clone, $2 = caminho do hook relativo ao clone
+rodar_com_limite() { # $1 = clone, $2 = hook path relative to clone
   local d=$1 h=$2 pid t=0 rc out="$TMP/saida-com-limite"
   ( cd "$d" && exec bash "$h" ) >"$out" 2>&1 & pid=$!
   while kill -0 "$pid" 2>/dev/null && [ "$t" -lt "$LIMITE_S" ]; do sleep 1; t=$((t+1)); done

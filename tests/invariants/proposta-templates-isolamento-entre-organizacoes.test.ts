@@ -5,7 +5,7 @@ import { GOV_LEAD, GOV_CONTACT_1, GOV_ORG, GOV_VIEWER, GOV_AGENT_A, GOV_MANAGER,
 
 const ORG_B = "dddddddd-8888-4000-8000-000000000001";
 const USER_B = "dddddddd-8888-4000-8000-000000000002";
-const TPL_A = "eeeeeeee-8888-4000-8000-000000000011";
+const TPL = "eeeeeeee-8888-4000-8000-000000000011";
 const TPL_B = "eeeeeeee-8888-4000-8000-000000000012";
 const PROP_CHECK = "eeeeeeee-8888-4000-8000-000000000021";
 
@@ -32,58 +32,58 @@ beforeAll(() => {
       values ('${USER_B}', '${ORG_B}', 'admin', now())
       on conflict do nothing;
   `);
-  sql(`delete from public.proposal_templates where id in ('${TPL_A}', '${TPL_B}');`);
+  sql(`delete from public.proposal_templates where id in ('${TPL}', '${TPL_B}');`);
   sql(`
     insert into public.proposal_templates (id, organization_id, slug, version)
-      values ('${TPL_A}', '${GOV_ORG}', 'institucional', 1);
+      values ('${TPL}', '${GOV_ORG}', 'institucional', 1);
     insert into public.proposal_templates (id, organization_id, slug, version)
       values ('${TPL_B}', '${ORG_B}', 'institucional', 1);
   `);
 });
 
-describe("proposal_templates — isolamento entre organizações (RLS)", () => {
-  it("as duas organizações podem ter o MESMO slug sem colidir (unique é composto)", () => {
-    const total = sql(`select count(*) from public.proposal_templates where slug = 'institucional' and id in ('${TPL_A}', '${TPL_B}');`);
+describe("proposal_templates — inter-organization isolation (RLS)", () => {
+  it("both organizations can have the SAME slug without colliding (unique is composite)", () => {
+    const total = sql(`select count(*) from public.proposal_templates where slug = 'institucional' and id in ('${TPL}', '${TPL_B}');`);
     expect(total).toBe("2");
   });
 
-  it("membro da organização A vê a cópia da A e não a da B (controle positivo + isolamento)", () => {
-    // GOV_VIEWER é membro da GOV_ORG via seedGov(); USER_B só da ORG_B.
-    // fn_user_org_ids() lê auth.uid(), não claim org_ids — por isso countAs.
-    expect(countAs(GOV_VIEWER, `select count(*) from public.proposal_templates where id = '${TPL_A}';`)).toBe(1);
+  it("member of organization A sees A's copy and not B's (positive control + isolation)", () => {
+
+
+    expect(countAs(GOV_VIEWER, `select count(*) from public.proposal_templates where id = '${TPL}';`)).toBe(1);
     expect(countAs(GOV_VIEWER, `select count(*) from public.proposal_templates where id = '${TPL_B}';`)).toBe(0);
     expect(countAs(USER_B, `select count(*) from public.proposal_templates where id = '${TPL_B}';`)).toBe(1);
-    expect(countAs(USER_B, `select count(*) from public.proposal_templates where id = '${TPL_A}';`)).toBe(0);
+    expect(countAs(USER_B, `select count(*) from public.proposal_templates where id = '${TPL}';`)).toBe(0);
   });
 
-  it("viewer da organização NÃO consegue escrever modelo (achado Important da revisão final da M0 — piso de papel na RLS)", () => {
-    const linhas = writeCountAs(
+  it("organization viewer CANNOT write model (Important finding from M0 final review — paper floor at RLS)", () => {
+    const rows = writeCountAs(
       GOV_VIEWER,
       `insert into public.proposal_templates (organization_id, slug) values ('${GOV_ORG}', 'viewer-nao-pode')`,
     );
-    expect(linhas).toBe(0);
+    expect(rows).toBe(0);
     sql(`delete from public.proposal_templates where slug = 'viewer-nao-pode';`);
   });
 
-  it("agent NÃO escreve modelo (P5, D9 — o texto vai para todo cliente)", () => {
-    const linhas = writeCountAs(
+  it("agent DOES NOT write model (P5, D9 — the text goes to every client)", () => {
+    const rows = writeCountAs(
       GOV_AGENT_A,
       `insert into public.proposal_templates (organization_id, slug) values ('${GOV_ORG}', 'agent-nao-pode')`,
     );
-    expect(linhas).toBe(0);
+    expect(rows).toBe(0);
     sql(`delete from public.proposal_templates where slug = 'agent-nao-pode';`);
   });
 
-  it("manager escreve modelo da própria organização (controle positivo do caso acima)", () => {
-    const linhas = writeCountAs(
+  it("manager writes model of the organization itself (positive control of the case above)", () => {
+    const rows = writeCountAs(
       GOV_MANAGER,
       `insert into public.proposal_templates (organization_id, slug, nome) values ('${GOV_ORG}', 'manager-pode', 'Modelo do gestor')`,
     );
-    expect(linhas).toBe(1);
+    expect(rows).toBe(1);
     sql(`delete from public.proposal_templates where slug = 'manager-pode';`);
   });
 
-  it("duas versões ATIVAS do mesmo slug na MESMA organização: 23505", async () => {
+  it("two ACTIVE versions of the same slug in the SAME organization: 23505", async () => {
     await expect(
       pool.query(`
         insert into public.proposal_templates (organization_id, slug, version, is_active)
@@ -92,7 +92,7 @@ describe("proposal_templates — isolamento entre organizações (RLS)", () => {
     ).rejects.toMatchObject({ code: "23505", constraint: "proposal_templates_ativo_por_slug_org_uidx" });
   });
 
-  it("template_slug sem template_version (ou vice-versa) é recusado pelo CHECK (M0/T4)", async () => {
+  it("template_slug without template_version (or vice versa) is rejected by CHECK (M0/T4)", async () => {
     try {
       await expect(
         pool.query(`

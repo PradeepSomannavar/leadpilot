@@ -23,7 +23,7 @@ const ANA = "11111111-1111-4111-8111-111111111111";
 const BETO = "33333333-3333-4333-8333-333333333333";
 const SETOR = "77777777-7777-4777-8777-777777777777";
 
-function sessao(papel: Role = "agent") {
+function session(role: Role = "agent") {
   const user: AuthUser = {
     id: ANA,
     email: "ana@example.com",
@@ -31,36 +31,36 @@ function sessao(papel: Role = "agent") {
     avatar_url: null,
     is_platform_admin: false,
     idioma: "en" as const,
-    organizations: [{ organization_id: ORG, organization_name: "Org", role: papel }],
+    organizations: [{ organization_id: ORG, organization_name: "Org", role: role }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) =>
-    ROLE_RANK[papel] >= ROLE_RANK[min]
-      ? { ok: true, user, org: { orgId: ORG, name: "Org", role: papel } }
+    ROLE_RANK[role] >= ROLE_RANK[min]
+      ? { ok: true, user, org: { orgId: ORG, name: "Org", role: role } }
       : { ok: false, response: fail("forbidden_role", `Requer role >= ${min}.`, 403, {}) },
   );
 }
 
-/** Dublê do PostgREST: uma cadeia por tabela, que ANOTA os filtros aplicados. */
-function fazerSupabase(membros: { data: unknown; error: unknown }) {
-  const filtros: Record<string, Array<[string, string, unknown]>> = {};
-  function cadeia(tabela: string, resposta: { data: unknown; error: unknown }) {
-    const anotados = (filtros[tabela] ??= []);
+
+function doSupabase(members: { data: unknown; error: unknown }) {
+  const filters: Record<string, Array<[string, string, unknown]>> = {};
+  function chain(table: string, answer: { data: unknown; error: unknown }) {
+    const anotados = (filters[table] ??= []);
     const elo: Record<string, unknown> = {};
     for (const metodo of ["order", "limit", "gte", "lte", "select"]) elo[metodo] = () => elo;
     for (const metodo of ["eq", "in", "is"]) {
-      elo[metodo] = (coluna: string, valor: unknown) => (anotados.push([metodo, coluna, valor]), elo);
+      elo[metodo] = (column: string, value: unknown) => (anotados.push([metodo, column, value]), elo);
     }
-    elo.then = (res: (v: unknown) => unknown) => Promise.resolve(resposta).then(res);
+    elo.then = (response: (v: unknown) => unknown) => Promise.resolve(answer).then(response);
     return elo;
   }
   vi.mocked(createClient).mockResolvedValue({
-    from: (tabela: string) =>
-      cadeia(tabela, tabela === "attendant_sector_members" ? membros : { data: [], error: null }),
+    from: (table: string) =>
+      chain(table, table === "attendant_sector_members" ? members : { data: [], error: null }),
   } as never);
-  return filtros;
+  return filters;
 }
 
-async function listar(qs: string) {
+async function list(qs: string) {
   const { GET } = await import("@/app/api/v1/tasks/route");
   return GET(new NextRequest(`http://localhost/api/v1/tasks${qs}`));
 }
@@ -68,87 +68,87 @@ async function listar(qs: string) {
 describe("GET /api/v1/tasks?sector_id=", () => {
   beforeEach(() => vi.mocked(moduloLigado).mockResolvedValue(true));
 
-  it("⭐ filtra pelas tarefas de quem é do setor, lendo os membros só desta organização", async () => {
-    sessao();
-    const filtros = fazerSupabase({ data: [{ user_id: ANA }, { user_id: BETO }], error: null });
-    const res = await listar(`?aberto=true&sector_id=${SETOR}`);
-    expect(res.status).toBe(200);
-    expect(filtros.attendant_sector_members).toContainEqual(["eq", "sector_id", SETOR]);
-    expect(filtros.attendant_sector_members).toContainEqual(["eq", "organization_id", ORG]);
-    expect(filtros.crm_tasks).toContainEqual(["in", "assigned_to", [ANA, BETO]]);
+  it("⭐ filter by the tasks of those in the sector, reading members only from this organization", async () => {
+    session();
+    const filters = doSupabase({ data: [{ user_id: ANA }, { user_id: BETO }], error: null });
+    const response = await list(`?aberto=true&sector_id=${SETOR}`);
+    expect(response.status).toBe(200);
+    expect(filters.attendant_sector_members).toContainEqual(["eq", "sector_id", SETOR]);
+    expect(filters.attendant_sector_members).toContainEqual(["eq", "organization_id", ORG]);
+    expect(filters.crm_tasks).toContainEqual(["in", "assigned_to", [ANA, BETO]]);
   });
 
-  it("setor sem ninguém devolve lista vazia, e não a lista inteira", async () => {
-    sessao();
-    fazerSupabase({ data: [], error: null });
-    const res = await listar(`?sector_id=${SETOR}`);
-    expect(res.status).toBe(200);
-    expect((await res.json()).data.tasks).toEqual([]);
+  it("sector with no one returns empty list, not the entire list", async () => {
+    session();
+    doSupabase({ data: [], error: null });
+    const response = await list(`?sector_id=${SETOR}`);
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.tasks).toEqual([]);
   });
 
-  it("falha ao ler os membros do setor é 500, não uma lista vazia em silêncio", async () => {
-    sessao();
-    fazerSupabase({ data: null, error: { message: "boom" } });
-    const res = await listar(`?sector_id=${SETOR}`);
-    expect(res.status).toBe(500);
+  it("failure to read sector members is 500, not an empty list silently", async () => {
+    session();
+    doSupabase({ data: null, error: { message: "boom" } });
+    const response = await list(`?sector_id=${SETOR}`);
+    expect(response.status).toBe(500);
   });
 
-  it("com o módulo de setores desligado, o filtro não existe: 404", async () => {
+  it("with the sector module turned off, the filter does not exist: 404", async () => {
     vi.mocked(moduloLigado).mockResolvedValue(false);
-    sessao();
-    const filtros = fazerSupabase({ data: [{ user_id: ANA }], error: null });
-    const res = await listar(`?sector_id=${SETOR}`);
-    expect(res.status).toBe(404);
-    expect(filtros.attendant_sector_members ?? []).toEqual([]);
+    session();
+    const filters = doSupabase({ data: [{ user_id: ANA }], error: null });
+    const response = await list(`?sector_id=${SETOR}`);
+    expect(response.status).toBe(404);
+    expect(filters.attendant_sector_members ?? []).toEqual([]);
   });
 
-  it("sem o parâmetro, a consulta é a de antes e o módulo nem é consultado", async () => {
+  it("without the parameter, the query is as before and the module is not even consulted", async () => {
     vi.mocked(moduloLigado).mockClear();
-    sessao();
-    const filtros = fazerSupabase({ data: [], error: null });
-    const res = await listar("?aberto=true");
-    expect(res.status).toBe(200);
-    expect(filtros.attendant_sector_members).toBeUndefined();
+    session();
+    const filters = doSupabase({ data: [], error: null });
+    const response = await list("?aberto=true");
+    expect(response.status).toBe(200);
+    expect(filters.attendant_sector_members).toBeUndefined();
     expect(moduloLigado).not.toHaveBeenCalled();
   });
 });
 
-describe("GET /api/v1/tasks?contact_id= — a busca do painel da conversa (#4630)", () => {
-  it("é uma consulta só, filtrada pela organização da sessão e pelo contato", async () => {
-    sessao();
-    const filtros = fazerSupabase({ data: [], error: null });
-    const CONTATO = "44444444-4444-4444-8444-444444444444";
-    const res = await listar(`?contact_id=${CONTATO}&aberto=true`);
-    expect(res.status).toBe(200);
-    expect(Object.keys(filtros)).toEqual(["crm_tasks"]);
-    expect(filtros.crm_tasks).toContainEqual(["eq", "organization_id", ORG]);
-    expect(filtros.crm_tasks).toContainEqual(["eq", "contact_id", CONTATO]);
+describe("GET /api/v1/tasks?contact_id= — the conversation panel search (#4630)", () => {
+  it("is a single query, filtered by the session organization and contact", async () => {
+    session();
+    const filters = doSupabase({ data: [], error: null });
+    const CONTACT = "44444444-4444-4444-8444-444444444444";
+    const response = await list(`?contact_id=${CONTACT}&aberto=true`);
+    expect(response.status).toBe(200);
+    expect(Object.keys(filters)).toEqual(["crm_tasks"]);
+    expect(filters.crm_tasks).toContainEqual(["eq", "organization_id", ORG]);
+    expect(filters.crm_tasks).toContainEqual(["eq", "contact_id", CONTACT]);
   });
 });
 
-describe("a tela de Tarefas respeita o módulo desligado", () => {
-  it("só a tela de Tarefas pede setores, com o módulo ligado; o roster (agent+) só a quem edita", () => {
-    const tela = readFileSync("app/app/tasks/_components/TarefasClient.tsx", "utf8");
-    expect(tela).toMatch(/useSectors\(setoresLigados\)/);
-    expect(tela).toMatch(/useAttendants\(setoresLigados && podeEditar\)/);
-    expect(tela).toMatch(/setoresLigados = false/);
-    const pagina = readFileSync("app/app/tasks/page.tsx", "utf8");
-    expect(pagina).toMatch(/setoresLigados=\{await moduloLigado\(createAdminClient\(\), "setores"\)\}/);
-    // A lista e o quadro também moram no painel do inbox e no dossiê: lá não
-    // há setor a pedir. Eles recebem o mapa pronto, ou nenhum.
-    for (const arquivo of [
+describe("the Tasks screen respects the module being turned off", () => {
+  it("only the Tasks screen asks for sectors, with the module turned on; the roster (agent+) only for those who edit", () => {
+    const screen = readFileSync("app/app/tasks/_components/TarefasClient.tsx", "utf8");
+    expect(screen).toMatch(/useSectors\(setoresLigados\)/);
+    expect(screen).toMatch(/useAttendants\(setoresLigados && podeEditar\)/);
+    expect(screen).toMatch(/setoresLigados = false/);
+    const page = readFileSync("app/app/tasks/page.tsx", "utf8");
+    expect(page).toMatch(/setoresLigados=\{await moduloLigado\(createAdminClient\(\), "setores"\)\}/);
+
+
+    for (const file of [
       "app/app/tasks/_components/ListaDeTarefas.tsx",
       "app/app/tasks/_components/QuadroDeTarefas.tsx",
     ]) {
-      const fonte = readFileSync(arquivo, "utf8");
-      expect(fonte, arquivo).not.toMatch(/useSectors\(|useAttendants\(/);
-      expect(fonte, arquivo).toMatch(/setorDoResponsavel = SEM_SETOR/);
+      const source = readFileSync(file, "utf8");
+      expect(source, file).not.toMatch(/useSectors\(|useAttendants\(/);
+      expect(source, file).toMatch(/setorDoResponsavel = SEM_SETOR/);
     }
   });
 
-  it("a tela manda o setor escolhido para a rota", () => {
-    const tela = readFileSync("app/app/tasks/_components/TarefasClient.tsx", "utf8");
-    expect(tela).toMatch(/sector_id: setor === "todos" \? undefined : setor/);
+  it("the screen sends the chosen sector for the route", () => {
+    const screen = readFileSync("app/app/tasks/_components/TarefasClient.tsx", "utf8");
+    expect(screen).toMatch(/sector_id: setor === "todos" \? undefined : setor/);
     const hook = readFileSync("hooks/tasks/useTasks.ts", "utf8");
     expect(hook).toMatch(/params\.set\("sector_id", filtros\.sector_id\)/);
   });

@@ -1,32 +1,32 @@
-/** O mês da meta, no calendário de QUEM LÊ a tela (issue #3025, fatia 1). */
 
-function doisDigitos(n: number): string {
+
+function twoDigits(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-/** O fuso local como `±HH:MM`, no mesmo minuto em que a data acontece. */
-function deslocamentoLocal(d: Date): string {
-  // `getTimezoneOffset()` devolve minutos ATRÁS de UTC (São Paulo = 180); o
-  // sinal que entra na string é o oposto, como no ISO.
-  const minutos = -d.getTimezoneOffset();
-  const sinal = minutos >= 0 ? "+" : "-";
-  const absoluto = Math.abs(minutos);
-  return `${sinal}${doisDigitos(Math.floor(absoluto / 60))}:${doisDigitos(absoluto % 60)}`;
+
+function offsetLocal(d: Date): string {
+
+
+  const minutes = -d.getTimezoneOffset();
+  const signal = minutes >= 0 ? "+" : "-";
+  const absolute = Math.abs(minutes);
+  return `${signal}${twoDigits(Math.floor(absolute / 60))}:${twoDigits(absolute % 60)}`;
 }
 
-/** O mês corrente de quem está olhando a tela, como `YYYY-MM`. */
-export function mesLocal(agora: Date = new Date()): string {
-  return `${agora.getFullYear()}-${doisDigitos(agora.getMonth() + 1)}`;
+
+export function mesLocal(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}`;
 }
 
-/** Meia-noite LOCAL do dia 1º do mês pedido, com o fuso explícito. */
-function primeiroDiaLocal(ano: number, mesZero: number): string {
-  // O dia 1º do mês seguinte é expresso como `mesZero + 1` e o construtor
-  // normaliza a virada de ano (dezembro → janeiro do ano seguinte).
-  const d = new Date(ano, mesZero, 1, 0, 0, 0, 0);
+
+function firstDayLocal(year: number, monthZero: number): string {
+
+
+  const d = new Date(year, monthZero, 1, 0, 0, 0, 0);
   return (
-    `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}` +
-    `T00:00:00${deslocamentoLocal(d)}`
+    `${d.getFullYear()}-${twoDigits(d.getMonth() + 1)}-${twoDigits(d.getDate())}` +
+    `T00:00:00${offsetLocal(d)}`
   );
 }
 
@@ -34,18 +34,18 @@ function primeiroDiaLocal(ano: number, mesZero: number): string {
  * A janela do mês `YYYY-MM`: de `[1º dia 00:00 local, 1º dia do mês seguinte)`.
  * O limite de cima é EXCLUSIVO (`<`), como o resto do produto compara janelas.
  */
-export function janelaDoMes(mes: string): { from: string; to: string } {
-  const [anoTexto, mesTexto] = mes.split("-");
-  const ano = Number(anoTexto);
-  const mesZero = Number(mesTexto) - 1;
-  if (!Number.isInteger(ano) || !Number.isInteger(mesZero) || mesZero < 0 || mesZero > 11) {
-    throw new Error(`invalid month: ${mes}`);
+export function janelaDoMes(month: string): { from: string; to: string } {
+  const [yearText, monthText] = month.split("-");
+  const year = Number(yearText);
+  const monthZero = Number(monthText) - 1;
+  if (!Number.isInteger(year) || !Number.isInteger(monthZero) || monthZero < 0 || monthZero > 11) {
+    throw new Error(`invalid month: ${month}`);
   }
-  return { from: primeiroDiaLocal(ano, mesZero), to: primeiroDiaLocal(ano, mesZero + 1) };
+  return { from: firstDayLocal(year, monthZero), to: firstDayLocal(year, monthZero + 1) };
 }
 
-/** `2026-09-01` → `09/2026`, para o rótulo do painel. */
-export function mesLegivel(periodo: string | null): string | null {
-  if (!periodo || periodo.length < 7) return null;
-  return `${periodo.slice(5, 7)}/${periodo.slice(0, 4)}`;
+
+export function mesLegivel(period: string | null): string | null {
+  if (!period || period.length < 7) return null;
+  return `${period.slice(5, 7)}/${period.slice(0, 4)}`;
 }

@@ -1,119 +1,119 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const chamadas: Array<Record<string, unknown>> = [];
+const calls: Array<Record<string, unknown>> = [];
 
 vi.mock("../../lib/agent-engine/edge/llm/run-model-call", () => ({
-  runModelCall: vi.fn(async (_pool: unknown, _cfg: unknown, input: Record<string, unknown>) => {
-    chamadas.push(input);
+  runModelCall: vi.fn(async (poolLocal: unknown, cfg: unknown, input: Record<string, unknown>) => {
+    calls.push(input);
     return { provider: "anthropic", model: "claude-haiku-4-5", result: { text: '{"verdict":"yes"}' } };
   }),
 }));
 
 import { runFlywheelLoop, runFlywheelOnce } from "../../lib/agent-engine/flywheel/live";
 
-const HORA = 3_600_000;
+const HOUR = 3_600_000;
 
-interface Turno {
+interface Shift {
   job_id: string;
   organization_id: string;
   contact_id: string;
   idadeMs: number;
 }
 
-function turno(n: number, contato: string, idadeMs: number): Turno {
-  return { job_id: `0000000${n}-0000-4000-8000-000000000000`, organization_id: "org-1", contact_id: contato, idadeMs };
+function shift(n: number, contact: string, ageMs: number): Shift {
+  return { job_id: `0000000${n}-0000-4000-8000-000000000000`, organization_id: "org-1", contact_id: contact, idadeMs: ageMs };
 }
 
-function poolFalso(turnos: Turno[]) {
+function poolFalse(shifts: Shift[]) {
   const julgados = new Set<string>();
-  const consultas: Array<{ sql: string; params: unknown[] }> = [];
+  const queries: Array<{ sql: string; params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
     if (sql.includes("from job_queue")) {
-      consultas.push({ sql, params });
-      let ls = [...turnos].sort((a, b) => a.idadeMs - b.idadeMs);
-      const janelaS = params[1] as number | null;
-      if (/make_interval\(secs => \$2/.test(sql) && janelaS !== null) {
-        ls = ls.filter((t) => t.idadeMs < janelaS * 1000);
+      queries.push({ sql, params });
+      let ls = [...shifts].sort((a, b) => a.idadeMs - b.idadeMs);
+      const windowS = params[1] as number | null;
+      if (/make_interval\(secs => \$2/.test(sql) && windowS !== null) {
+        ls = ls.filter((t) => t.idadeMs < windowS * 1000);
       }
-      const posNotExists = sql.search(/not exists \(\s*select 1 from flywheel_judge_verdicts/);
-      const naoJulgados = () => (ls = ls.filter((t) => !julgados.has(t.job_id)));
-      const antesDoDistinct = posNotExists >= 0 && posNotExists < sql.indexOf(") t");
-      if (antesDoDistinct) naoJulgados();
+      const postNotExists = sql.search(/not exists \(\s*select 1 from flywheel_judge_verdicts/);
+      const notJulgados = () => (ls = ls.filter((t) => !julgados.has(t.job_id)));
+      const beforeDoDistinct = postNotExists >= 0 && postNotExists < sql.indexOf(") t");
+      if (beforeDoDistinct) notJulgados();
       if (/distinct on \(j\.contact_id\)/.test(sql)) {
-        const vistos = new Set<string>();
-        ls = ls.filter((t) => !vistos.has(t.contact_id) && vistos.add(t.contact_id));
+        const seen = new Set<string>();
+        ls = ls.filter((t) => !seen.has(t.contact_id) && seen.add(t.contact_id));
       }
-      if (posNotExists >= 0 && !antesDoDistinct) naoJulgados();
+      if (postNotExists >= 0 && !beforeDoDistinct) notJulgados();
       return { rows: ls.slice(0, params[0] as number), rowCount: ls.length };
     }
     if (sql.includes("insert into flywheel_judge_verdicts")) {
       const id = params[2] as string;
-      const novo = !julgados.has(id);
+      const newValue = !julgados.has(id);
       julgados.add(id);
-      return { rows: [], rowCount: novo ? 1 : 0 };
+      return { rows: [], rowCount: newValue ? 1 : 0 };
     }
     return { rows: [], rowCount: 0 };
   });
-  return { pool: { query } as never, consultas };
+  return { pool: { query } as never, consultas: queries };
 }
 
 const LOG = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as never;
-const juizes = () => chamadas.filter((c) => c.purpose === "flywheel_judge");
+const juizes = () => calls.filter((c) => c.purpose === "flywheel_judge");
 
 beforeEach(() => {
-  chamadas.length = 0;
+  calls.length = 0;
 });
 
-describe("flywheel — o juiz só é pago por turno ainda não julgado", () => {
-  it("segunda rodada sem turno novo: zero chamadas ao modelo", async () => {
-    const turnos = [turno(1, "c-1", HORA), turno(2, "c-2", 2 * HORA)];
-    const { pool } = poolFalso(turnos);
+describe("flywheel — the judge is only paid for shifts that have not yet been judged", () => {
+  it("second round without new shift: zero model calls", async () => {
+    const shifts = [shift(1, "c-1", HOUR), shift(2, "c-2", 2 * HOUR)];
+    const { pool } = poolFalse(shifts);
 
-    const primeira = await runFlywheelOnce(pool, {} as never, { limit: 10, log: LOG, janelaMs: 12 * HORA });
-    expect(primeira.judged, "controle: a primeira rodada julga os dois").toBe(2);
+    const first = await runFlywheelOnce(pool, {} as never, { limit: 10, log: LOG, janelaMs: 12 * HOUR });
+    expect(first.judged, "controle: a primeira rodada julga os dois").toBe(2);
     expect(juizes()).toHaveLength(2);
 
-    chamadas.length = 0;
-    await runFlywheelOnce(pool, {} as never, { limit: 10, log: LOG, janelaMs: 12 * HORA });
+    calls.length = 0;
+    await runFlywheelOnce(pool, {} as never, { limit: 10, log: LOG, janelaMs: 12 * HOUR });
     expect(juizes(), "o juiz foi pago de novo por turnos que já têm veredito").toHaveLength(0);
 
-    chamadas.length = 0;
-    // Controle: um turno novo de um contato já julgado é julgado — só ele.
-    turnos.push(turno(3, "c-1", 0));
-    await runFlywheelOnce(pool, {} as never, { limit: 10, log: LOG, janelaMs: 12 * HORA });
-    expect(juizes().map((c) => c.jobId)).toEqual([turno(3, "c-1", 0).job_id]);
+    calls.length = 0;
+
+    shifts.push(shift(3, "c-1", 0));
+    await runFlywheelOnce(pool, {} as never, { limit: 10, log: LOG, janelaMs: 12 * HOUR });
+    expect(juizes().map((c) => c.jobId)).toEqual([shift(3, "c-1", 0).job_id]);
   });
 
-  it("um turno por contato: dois turnos do mesmo contato dariam o mesmo material", async () => {
-    const { pool } = poolFalso([turno(1, "c-1", HORA), turno(2, "c-1", 2 * HORA)]);
+  it("one turn per contact: two turns of the same contact would give the same material", async () => {
+    const { pool } = poolFalse([shift(1, "c-1", HOUR), shift(2, "c-1", 2 * HOUR)]);
 
-    await runFlywheelOnce(pool, {} as never, { limit: 10, log: LOG, janelaMs: 12 * HORA });
-    expect(juizes().map((c) => c.jobId)).toEqual([turno(1, "c-1", 0).job_id]);
+    await runFlywheelOnce(pool, {} as never, { limit: 10, log: LOG, janelaMs: 12 * HOUR });
+    expect(juizes().map((c) => c.jobId)).toEqual([shift(1, "c-1", 0).job_id]);
 
-    chamadas.length = 0;
-    // O turno mais velho do mesmo contato não vira julgamento na rodada seguinte.
-    await runFlywheelOnce(pool, {} as never, { limit: 10, log: LOG, janelaMs: 12 * HORA });
+    calls.length = 0;
+
+    await runFlywheelOnce(pool, {} as never, { limit: 10, log: LOG, janelaMs: 12 * HOUR });
     expect(juizes()).toHaveLength(0);
   });
 
-  it("o turno fora da janela não é desenterrado", async () => {
-    const { pool } = poolFalso([turno(1, "c-1", HORA), turno(2, "c-2", 30 * HORA)]);
+  it("the shift outside the window is not dug up", async () => {
+    const { pool } = poolFalse([shift(1, "c-1", HOUR), shift(2, "c-2", 30 * HOUR)]);
 
-    await runFlywheelOnce(pool, {} as never, { limit: 10, log: LOG, janelaMs: 12 * HORA });
-    expect(juizes().map((c) => c.jobId)).toEqual([turno(1, "c-1", 0).job_id]);
+    await runFlywheelOnce(pool, {} as never, { limit: 10, log: LOG, janelaMs: 12 * HOUR });
+    expect(juizes().map((c) => c.jobId)).toEqual([shift(1, "c-1", 0).job_id]);
   });
 
-  it("o laço agendado passa 2× o intervalo como janela", async () => {
+  it("the scheduled loop passes 2× the interval as window", async () => {
     vi.useFakeTimers();
     try {
-      const { pool, consultas } = poolFalso([]);
-      const parar = new AbortController();
-      const laco = runFlywheelLoop(pool, {} as never, { intervalMs: 6 * HORA, limit: 10, log: LOG }, parar.signal);
-      await vi.advanceTimersByTimeAsync(6 * HORA);
-      parar.abort();
-      await laco;
-      expect(consultas).toHaveLength(1);
-      expect(consultas[0]!.params[1], "a janela, em segundos").toBe((12 * HORA) / 1000);
+      const { pool, consultas: queries } = poolFalse([]);
+      const stop = new AbortController();
+      const loop = runFlywheelLoop(pool, {} as never, { intervalMs: 6 * HOUR, limit: 10, log: LOG }, stop.signal);
+      await vi.advanceTimersByTimeAsync(6 * HOUR);
+      stop.abort();
+      await loop;
+      expect(queries).toHaveLength(1);
+      expect(queries[0]!.params[1], "a janela, em segundos").toBe((12 * HOUR) / 1000);
     } finally {
       vi.useRealTimers();
     }

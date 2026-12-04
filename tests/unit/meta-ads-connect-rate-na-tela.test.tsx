@@ -4,12 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TabelaDeCampanhas } from "@/app/app/ads/meta/_components/TabelaDeCampanhas";
 import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 afterEach(cleanup);
 
-/** Uma linha da campanha que veiculou — números do fixture de sondagem. */
-function linha(ajustes: Partial<LinhaDeCampanha> = {}): LinhaDeCampanha {
+
+function row(adjustments: Partial<LinhaDeCampanha> = {}): LinhaDeCampanha {
   return {
     campanhaId: "120254402954150350",
     nome: "Cadastro: Agenda Cheia",
@@ -33,70 +33,70 @@ function linha(ajustes: Partial<LinhaDeCampanha> = {}): LinhaDeCampanha {
     cpc: 0.85,
     hookRate: 1.95,
     thruPlays: 7,
-    ...ajustes,
+    ...adjustments,
   };
 }
 
-function rotulosDasColunas(): string[] {
+function labelsOfColumns(): string[] {
   return screen.getAllByRole("columnheader").map((th) => (th.textContent ?? "").trim());
 }
 
-describe("Connect rate na tela", () => {
-  it("nasce entre o CTR e a Frequência, e a tabela fica com 16 colunas", () => {
-    render(<TabelaDeCampanhas linhas={[linha()]} moeda="BRL" />);
+describe("Connect rate on screen", () => {
+  it("is born between CTR and Frequency, and the table has 16 columns", () => {
+    render(<TabelaDeCampanhas linhas={[row()]} moeda="BRL" />);
 
-    const rotulos = rotulosDasColunas();
-    // A coluna nova não empurrou nenhuma vizinha para fora.
-    // 16 desde a coluna "Início" (#3911), logo depois da Veiculação.
-    expect(rotulos).toHaveLength(16);
-    expect(rotulos[11]).toBe("Connect rate");
-    expect(rotulos[10]).toBe("CTR");
-    expect(rotulos[12]).toBe("Frequency");
+    const labels = labelsOfColumns();
+
+
+    expect(labels).toHaveLength(16);
+    expect(labels[11]).toBe("Connect rate");
+    expect(labels[10]).toBe("CTR");
+    expect(labels[12]).toBe("Frequency");
   });
 
-  it("leva a fórmula no `title`, como o Hook Rate leva o numerador", () => {
-    render(<TabelaDeCampanhas linhas={[linha()]} moeda="BRL" />);
+  it("takes the formula in `title`, as Hook Rate takes the numerator", () => {
+    render(<TabelaDeCampanhas linhas={[row()]} moeda="BRL" />);
 
-    const coluna = screen
+    const column = screen
       .getAllByRole("columnheader")
       .find((th) => (th.textContent ?? "").includes("Connect rate"));
 
-    expect(coluna?.getAttribute("title")).toBe("Page views ÷ link clicks");
+    expect(column?.getAttribute("title")).toBe("Page views ÷ link clicks");
   });
 
-  it("formata o percentual como as colunas de porcentagem vizinhas", () => {
-    render(<TabelaDeCampanhas linhas={[linha({ connectRate: 70 })]} moeda="BRL" />);
+  it("formats percentage like neighboring percentage columns", () => {
+    render(<TabelaDeCampanhas linhas={[row({ connectRate: 70 })]} moeda="BRL" />);
 
     expect(screen.getByText("70,00%")).toBeTruthy();
   });
 
-  it("mostra “—” quando não houve medição — nunca 0,00%", () => {
-    render(<TabelaDeCampanhas linhas={[linha({ connectRate: null })]} moeda="BRL" />);
+  it("shows “—” when there was no measurement — never 0.00%", () => {
+    render(<TabelaDeCampanhas linhas={[row({ connectRate: null })]} moeda="BRL" />);
 
-    const corpo = screen.getAllByRole("row")[1];
-    if (!corpo) throw new Error("esperava a linha da campanha");
-    const celulas = within(corpo).getAllByRole("cell");
+    const body = screen.getAllByRole("row")[1];
+    if (!body) throw new Error("esperava a linha da campanha");
+    const celulas = within(body).getAllByRole("cell");
 
-    // Campanha, Status, Veiculação, Início, Resultado, Custo por Resultado,
-    // Valor Gasto, Impressões, Alcance, CPM, CTR → o Connect rate é a décima segunda.
+
+
     expect(celulas[11]?.textContent).toBe("—");
-    expect(within(corpo).queryByText("0,00%")).toBeNull();
+    expect(within(body).queryByText("0,00%")).toBeNull();
   });
 });
 
-describe("o nome da campanha no celular", () => {
-  it("a 1ª célula e o nome dentro dela param em 9rem abaixo de md e voltam a 22rem acima", () => {
-    render(<TabelaDeCampanhas linhas={[linha()]} moeda="BRL" />);
+describe("the name of the campaign on mobile", () => {
+  it("the 1st cell and the name within it stop at 9rem below md and return to 22rem above", () => {
+    render(<TabelaDeCampanhas linhas={[row()]} moeda="BRL" />);
 
-    const nome = screen.getByTitle("Cadastro: Agenda Cheia");
-    const celula = nome.closest("td");
+    const name = screen.getByTitle("Cadastro: Agenda Cheia");
+    const celula = name.closest("td");
     if (!celula) throw new Error("esperava o nome dentro de uma célula");
 
-    for (const el of [celula, nome]) {
+    for (const el of [celula, name]) {
       expect(el.classList.contains("max-w-[9rem]")).toBe(true);
       expect(el.classList.contains("md:max-w-[22rem]")).toBe(true);
       expect(el.classList.contains("max-w-[22rem]")).toBe(false);
     }
-    expect(nome.classList.contains("truncate")).toBe(true);
+    expect(name.classList.contains("truncate")).toBe(true);
   });
 });

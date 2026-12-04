@@ -1,4 +1,4 @@
-/** MODELOS DE RECEITA — a configuração de um nicho, PRONTA. */
+
 import type {
   CategoriaMapeada,
   CampoMapeado,
@@ -7,11 +7,11 @@ import type {
   FiltroDeCategoria,
   TipoDeCampo,
 } from "./wordpress-conteudo";
-// O NÍVEL do termo mora no módulo da taxonomia (é a hierarquia do WordPress,
-// não do modelo): é de lá que vem, e é de lá que a receita o importa também.
+
+
 import type { NivelDaTaxonomia } from "./taxonomia";
 
-/** Um campo do modelo: a chave, o rótulo e a meta_key sugerida. */
+
 export interface CampoModelado {
   chave: string;
   rotulo: string;
@@ -20,7 +20,7 @@ export interface CampoModelado {
   filtro: FiltroDeCampo;
 }
 
-/** Uma categoria do modelo: a chave, o rótulo e a taxonomia sugerida. */
+
 export interface CategoriaModelada {
   chave: string;
   rotulo: string;
@@ -29,25 +29,25 @@ export interface CategoriaModelada {
   filtro: FiltroDeCategoria;
 }
 
-/** Um modelo pronto para preencher a tela. */
+
 export interface ModeloDeReceita {
-  /** O id do modelo (o da tela, não o da receita). */
+
   id: string;
-  /** O nome que a pessoa lê. */
+
   rotulo: string;
-  /** A linha de apoio: o que o modelo traz. */
+
   descricao: string;
-  /** O tipo de post sugerido. */
+
   post_type: string;
-  /** Os campos do modelo. */
+
   campos: CampoModelado[];
-  /** As categorias do modelo. */
+
   categorias: CategoriaModelada[];
-  /** O que o modelo esconde. */
+
   esconder?: EsconderMapeado;
 }
 
-/** O MODELO "IMÓVEIS" — o cadastro mais comum de site WordPress. */
+
 export const MODELO_IMOVEIS: ModeloDeReceita = {
   id: "imoveis",
   rotulo: "Properties",
@@ -74,7 +74,7 @@ export const MODELO_IMOVEIS: ModeloDeReceita = {
   esconder: { meta_key: "status_imovel", valores: ["vendido", "alugado"] },
 };
 
-/** O MODELO "EM BRANCO" — a tela sem nada mapeado. */
+
 export const MODELO_EM_BRANCO: ModeloDeReceita = {
   id: "em-branco",
   rotulo: "Blank",
@@ -84,17 +84,17 @@ export const MODELO_EM_BRANCO: ModeloDeReceita = {
   categorias: [],
 };
 
-/** Todos os modelos, na ordem em que a tela os oferece. */
+
 export const MODELOS_WORDPRESS: readonly ModeloDeReceita[] = [MODELO_IMOVEIS, MODELO_EM_BRANCO];
 
-/** O modelo pelo id, ou undefined. */
+
 export function modeloDe(id: string): ModeloDeReceita | undefined {
   return MODELOS_WORDPRESS.find((m) => m.id === id);
 }
 
-/** Converte o modelo nos campos que a tela edita (o mesmo formato do contrato). */
-export function camposDoModelo(modelo: ModeloDeReceita): CampoMapeado[] {
-  return modelo.campos.map((c) => ({
+
+export function camposDoModelo(model: ModeloDeReceita): CampoMapeado[] {
+  return model.campos.map((c) => ({
     chave: c.chave,
     rotulo: c.rotulo,
     meta_key: c.meta_key,
@@ -103,9 +103,9 @@ export function camposDoModelo(modelo: ModeloDeReceita): CampoMapeado[] {
   }));
 }
 
-/** Converte o modelo nas categorias que a tela edita. */
-export function categoriasDoModelo(modelo: ModeloDeReceita): CategoriaMapeada[] {
-  return modelo.categorias.map((c) => ({
+
+export function categoriasDoModelo(modelLocal: ModeloDeReceita): CategoriaMapeada[] {
+  return modelLocal.categorias.map((c) => ({
     chave: c.chave,
     rotulo: c.rotulo,
     taxonomia: c.taxonomia,

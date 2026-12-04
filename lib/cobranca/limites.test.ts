@@ -10,8 +10,8 @@ import {
   traduzirLimiteDoPlano,
 } from "./limites";
 
-describe("traduzirLimiteDoPlano", () => {
-  it("⭐ o PT402 do gatilho de canais vira 409 plan_limit_reached com o número", () => {
+describe("Translate plan limit", () => {
+  it("⭐ Channel-trigger PT402 becomes 409 plan_limit_reached with the limit", () => {
     expect(
       traduzirLimiteDoPlano({ code: "PT402", message: "limite_do_plano:canais:2" }, "en"),
     ).toEqual({
@@ -22,7 +22,7 @@ describe("traduzirLimiteDoPlano", () => {
     });
   });
 
-  it("a recusa que chega como STRING também é lida — save*Session devolve só error.message", () => {
+  it("A rejection arriving as STRING is also read because save*Session returns only error.message", () => {
     expect(lerLimiteEstourado("limite_do_plano:assentos:3")).toEqual({ recurso: "assentos", limite: 3 });
   });
 
@@ -32,12 +32,12 @@ describe("traduzirLimiteDoPlano", () => {
     "deadlock detected",
     { code: "23505", message: "duplicate key value" },
     { code: "PT402", message: 42 },
-  ])("%j não é limite do plano", (erro) => {
-    expect(traduzirLimiteDoPlano(erro, "en")).toBeNull();
+  ])("%j is not a plan limit", (errorLocal) => {
+    expect(traduzirLimiteDoPlano(errorLocal, "en")).toBeNull();
   });
 
 
-  it("teto 1 fala no singular — plano de uma pessoa só é comum, e '1 pessoas' é a tela dizendo que ninguém a leu", () => {
+  it("A limit of 1 uses singular wording; a one-person plan must not display a plural", () => {
     expect(mensagemDoLimite("assentos", 1, "en")).toBe(
       "Your plan allows 1 person and the seat is taken. Revoke someone's access in Team or change plans in Settings › Plan and billing.",
     );
@@ -47,8 +47,8 @@ describe("traduzirLimiteDoPlano", () => {
   });
 });
 
-describe("lerLimiteDoPlano", () => {
-  it("devolve o teto e null para 'sem limite', perguntando à função do banco", async () => {
+describe("Read plan limit", () => {
+  it("Returns the limit and null for unlimited by querying the database function", async () => {
     const rpc = vi.fn(async (): Promise<{ data: number | null; error: null }> => ({ data: 3, error: null }));
     expect(await lerLimiteDoPlano({ rpc } as never, "org-1", "assentos")).toBe(3);
     expect(rpc).toHaveBeenCalledWith("fn_limite_do_plano", { p_org: "org-1", p_recurso: "assentos" });
@@ -56,12 +56,12 @@ describe("lerLimiteDoPlano", () => {
     expect(await lerLimiteDoPlano({ rpc } as never, "org-1", "assentos")).toBeNull();
   });
 
-  it("erro do banco LANÇA com o SQLSTATE — quem chama decide se segue", async () => {
+  it("Database errors THROW with SQLSTATE so the caller decides whether to continue", async () => {
     const rpc = vi.fn(async () => ({ data: null, error: { code: "42883", message: "function does not exist" } }));
     await expect(lerLimiteDoPlano({ rpc } as never, "org-1", "canais")).rejects.toThrow(/42883/);
   });
 
-  it("recurso fora do vocabulário é recusado ANTES do banco — não vira 22023 no log do Postgres", async () => {
+  it("A resource outside vocabulary rejects BEFORE database access, not as Postgres log 22023", async () => {
     const rpc = vi.fn(async () => ({ data: 3, error: null }));
     await expect(
       lerLimiteDoPlano({ rpc } as never, "org-1", "armazenamento" as never),
@@ -70,18 +70,18 @@ describe("lerLimiteDoPlano", () => {
   });
 });
 
-describe("o contrato com os gatilhos do banco", () => {
+describe("Contract with database triggers", () => {
   const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
   it.each(["assentos", "canais"])(
-    "o gatilho de %s levanta PT402 com a mensagem que este módulo lê",
-    (recurso) => {
+    "The %s trigger raises PT402 with the message read by this module",
+    (feature) => {
       expect(
         baseline,
-        `o baseline não tem \`raise exception 'limite_do_plano:${recurso}:%' ... errcode = 'PT402'\` — ` +
+        `o baseline não tem \`raise exception 'limite_do_plano:${feature}:%' ... errcode = 'PT402'\` — ` +
           "se a mensagem do gatilho mudou, toda recusa de limite volta a ser 500 na tela",
       ).toMatch(
-        new RegExp(`raise\\s+exception\\s+'limite_do_plano:${recurso}:%'[^;]*errcode\\s*=\\s*'PT402'`, "i"),
+        new RegExp(`raise\\s+exception\\s+'limite_do_plano:${feature}:%'[^;]*errcode\\s*=\\s*'PT402'`, "i"),
       );
     },
   );

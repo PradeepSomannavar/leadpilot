@@ -1,15 +1,12 @@
-/**
- * Playbook em camadas versionado com carga por ponteiro (F2-07; blueprint 4.4/8.8,
- * linha 176; CLAUDE.md regra dura nº 10).
- */
+
 import type pg from 'pg';
 
 export type PlaybookLayer = 'platform' | 'tenant' | 'campaign';
 
-/** Ordem FIXA de concatenação — nunca a ordem do banco (blueprint linha 176). */
+
 const LAYER_ORDER: readonly PlaybookLayer[] = ['platform', 'tenant', 'campaign'];
 
-/** Teto por camada (blueprint linha 176) — o lint do espelho git usa o MESMO teto. */
+
 export const MAX_PLAYBOOK_LAYER_LINES = 200;
 
 export interface PlaybookVersionRow {
@@ -21,19 +18,19 @@ export interface PlaybookVersionRow {
 }
 
 export interface LoadedPlaybook {
-  /** Prompt concatenado plataforma→tenant→campanha — byte-idêntico por conjunto de versões. */
+
   prompt: string;
-  /** Versão ativa por camada no momento do run (auditoria/telemetria). */
+
   versionIds: Partial<Record<PlaybookLayer, string>>;
 }
 
 function countLines(content: string): number {
   const parts = content.split('\n');
-  // trailing newline não conta linha extra (semântica wc -l, igual ao lint)
+
   return parts[parts.length - 1] === '' ? parts.length - 1 : parts.length;
 }
 
-/** Forma da camada: ≤200 linhas e pelo menos uma seção nomeada (## ...). */
+
 export function validatePlaybookLayerContent(content: string): void {
   const lines = countLines(content);
   if (lines > MAX_PLAYBOOK_LAYER_LINES) {
@@ -46,10 +43,7 @@ export function validatePlaybookLayerContent(content: string): void {
   }
 }
 
-/**
- * Publica uma versão nova (imutável desde o INSERT — o trigger do banco veta UPDATE).
- * `tenantId` null = camada plataforma (global); o CHECK do schema força a coerência.
- */
+
 export async function insertPlaybookVersion(
   db: pg.Pool,
   input: { tenantId: string | null; layer: PlaybookLayer; content: string },
@@ -68,10 +62,7 @@ export async function insertPlaybookVersion(
   return row;
 }
 
-/**
- * Move o ponteiro do escopo (tenant, layer) para uma versão — é O deploy e O
- * rollback (segundos, sem restart).
- */
+
 export async function setPlaybookPointer(
   db: pg.Pool,
   input: { tenantId: string | null; layer: PlaybookLayer; versionId: string },
@@ -95,18 +86,12 @@ export async function setPlaybookPointer(
   }
 }
 
-/**
- * Resolve os ponteiros e monta o prompt do run. Chamada no início de CADA run —
- * sem cache de processo, de propósito:
- */
+
 export async function loadPlaybook(
   db: pg.Pool,
   tenantId: string,
   opts?: {
-    /**
-     * Fase 2B: system_prompt da versão PUBLICADA do agente (tela ai/agents)
-     * SUBSTITUI a camada tenant do playbook — a tela é a fonte de verdade da …
-     */
+
     agentLayer?: string;
   },
 ): Promise<LoadedPlaybook> {
@@ -144,10 +129,7 @@ export async function loadPlaybook(
   };
 }
 
-/**
- * Serialização determinística byte-a-byte: ordem FIXA plataforma→tenant→campanha,
- * marcador estável por camada, conteúdo verbatim.
- */
+
 export function composePlaybook(
   layers: ReadonlyArray<{ layer: PlaybookLayer; content: string }>,
 ): string {
@@ -157,10 +139,7 @@ export function composePlaybook(
     .join('\n\n');
 }
 
-/**
- * O que a ORGANIZAÇÃO escreveu (tenant + campanha), sem a camada da plataforma: o
- * lastro comercial (`guardrails/lastro-comercial.ts`) não pode nascer de texto nosso.
- */
+
 export function textoDaOrganizacao(prompt: string): string {
   return prompt
     .split(/^(?==== playbook:\w+ ===$)/m)

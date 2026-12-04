@@ -1,28 +1,25 @@
-/** O DESENHO da marca do produto — símbolo e logotipo — como geometria pura. */
 
-/** Glifo com a transformação que o posiciona no `viewBox` do logotipo. */
+
+
 export type Glifo = { readonly transform: string; readonly d: string };
 
-const D_ABERTO =
+const D_OPEN =
   "M26 108V43c0-10 8-18 18-18h54c56 0 91 33 91 81s-35 81-91 81H45l34-34h19c35 0 56-17 56-47s-21-47-56-47H60v49Z";
 
-/** O símbolo: um D aberto com um módulo quadrado destacado. Quadrado de 216. */
+
 export const SIMBOLO = {
   viewBox: "0 0 216 216",
   transform: "translate(0.5 2)",
-  d: D_ABERTO,
+  d: D_OPEN,
   modulo: { x: 26, y: 125, width: 34, height: 34, rx: 4 },
 } as const;
 
-/**
- * O logotipo: símbolo + "Deskcomm" + "CRM", com o texto já convertido em
- * caminhos — não depende de fonte instalada nem de `@font-face`.
- */
+
 export const LOGOTIPO = {
   viewBox: "51 25 732 211",
-  /** Proporção largura/altura do `viewBox`, para dimensionar por altura. */
+
   proporcao: 732 / 211,
-  simbolo: { transform: "translate(44 19) scale(1.05)", d: D_ABERTO, modulo: SIMBOLO.modulo },
+  simbolo: { transform: "translate(44 19) scale(1.05)", d: D_OPEN, modulo: SIMBOLO.modulo },
   nome: [
     {
       transform: "translate(268 151) scale(0.05 -0.05)",
@@ -73,10 +70,7 @@ export const LOGOTIPO = {
   ] as readonly Glifo[],
 } as const;
 
-/**
- * As cores da marca do produto, por tema — os mesmos graus da régua
- * (`regua-do-produto.ts`):
- */
+
 export const CORES_DA_MARCA = {
   claro: { simbolo: "#506d48", nome: "#1c1a16", sufixo: "#5d594f" },
   escuro: { simbolo: "#82a077", nome: "#f5f4ef", sufixo: "#8e8b7f" },

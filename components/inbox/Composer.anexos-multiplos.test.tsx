@@ -9,7 +9,7 @@ const deps = vi.hoisted(() => ({
   noteMutate: vi.fn(),
 }));
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
 vi.mock("@/hooks/inbox/useSendMessage", () => ({
   useSendMessage: () => ({ mutate: deps.sendMutate, isPending: false }),
@@ -34,14 +34,12 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 vi.mock("@/lib/inbox/clipboard-image", () => ({ imagemDoClipboard: vi.fn(() => null) }));
 vi.mock("@/lib/notifications/mentions", () => ({
   embutirMencoes: vi.fn((body: string) => body),
-  podarMencoesDaEdicao: vi.fn((_antes: string, _depois: string, m: unknown) => m),
-  podarMencoes: vi.fn((_texto: string, m: unknown) => m),
+  podarMencoesDaEdicao: vi.fn((_before: string, _after: string, m: unknown) => m),
+  podarMencoes: vi.fn((_text: string, m: unknown) => m),
   resolverMencao: vi.fn(() => null),
 }));
 vi.mock("@/lib/messaging/contact-card", () => ({ resolveSharedContact: vi.fn() }));
 
-// O PONTO DE MEDIÇÃO: a fila que chegou à prévia, na ordem, e o envio que ela
-// dispara (o `enviarAnexos` real do compositor).
 vi.mock("@/components/inbox/composer/AttachmentPreviewDialog", () => ({
   AttachmentPreviewDialog: ({
     files,
@@ -86,15 +84,14 @@ vi.mock("@/components/inbox/composer/BarraDeRecursos", () => ({ BarraDeRecursos:
 
 import { Composer } from "./Composer";
 
-const arquivo = (nome: string) => new File(["conteudo"], nome, { type: "application/pdf" });
+const fileLocal = (nameLocal: string) => new File(["conteudo"], nameLocal, { type: "application/pdf" });
 
-/** Escolhe os arquivos pelo menu "+" REAL — popover, opção e input. */
-async function escolherPeloMenu(container: HTMLElement, arquivos: File[]) {
+async function chooseByMenu(container: HTMLElement, filesLocal: File[]) {
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: /Attach/i }));
   await user.click(await screen.findByRole("button", { name: "Document" }));
   const input = container.querySelector<HTMLInputElement>('input[type="file"][accept*=".pdf"]')!;
-  fireEvent.change(input, { target: { files: arquivos } });
+  fireEvent.change(input, { target: { files: filesLocal } });
 }
 
 function renderComposer(props: Partial<ComponentProps<typeof Composer>> = {}) {
@@ -111,20 +108,17 @@ beforeEach(() => {
     media_size_bytes: 17,
     kind: "document",
   });
-  // O envio real só libera o próximo da fila no `onSuccess`; sem isso a fila
-  // pararia no primeiro e o teste mediria uma prévia que nunca sai.
   deps.sendMutate.mockImplementation((_payload: unknown, opts?: { onSuccess?: () => void }) =>
     opts?.onSuccess?.(),
   );
 });
 
-describe("o botão + entrega vários anexos na fila do compositor (#4364)", () => {
-  it("⭐ dois arquivos escolhidos entram os DOIS na mesma prévia e saem em sequência", async () => {
+describe("The + button queues multiple composer attachments (#4364)", () => {
+  it("⭐ Two chosen files BOTH enter the same preview and send sequentially", async () => {
     const { container } = renderComposer();
 
-    await escolherPeloMenu(container, [arquivo("contrato.pdf"), arquivo("proposta.pdf")]);
+    await chooseByMenu(container, [fileLocal("contrato.pdf"), fileLocal("proposta.pdf")]);
 
-    // A MESMA fila do arraste: a prévia recebe a lista inteira, na ordem.
     expect(screen.getAllByTestId("previa-arquivo").map((n) => n.textContent)).toEqual([
       "contrato.pdf",
       "proposta.pdf",
@@ -133,16 +127,16 @@ describe("o botão + entrega vários anexos na fila do compositor (#4364)", () =
     await userEvent.click(screen.getByRole("button", { name: "Enviar anexos" }));
     await waitFor(() => expect(deps.sendMutate).toHaveBeenCalledTimes(2));
 
-    const enviados = deps.uploadMutateAsync.mock.calls.map(
-      ([entrada]) => (entrada as { file: File }).file.name,
+    const sentItems = deps.uploadMutateAsync.mock.calls.map(
+      ([entry]) => (entry as { file: File }).file.name,
     );
-    expect(enviados).toEqual(["contrato.pdf", "proposta.pdf"]);
+    expect(sentItems).toEqual(["contrato.pdf", "proposta.pdf"]);
   });
 
-  it("controle: UM arquivo pelo menu continua produzindo uma prévia e um envio", async () => {
+  it("Control: ONE file through the menu still produces one preview and one send", async () => {
     const { container } = renderComposer();
 
-    await escolherPeloMenu(container, [arquivo("unico.pdf")]);
+    await chooseByMenu(container, [fileLocal("unico.pdf")]);
 
     expect(screen.getAllByTestId("previa-arquivo").map((n) => n.textContent)).toEqual([
       "unico.pdf",

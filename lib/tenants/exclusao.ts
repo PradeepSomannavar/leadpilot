@@ -1,7 +1,3 @@
-/**
- * EXCLUSÃO DE UMA ORGANIZAÇÃO — o procedimento inteiro, na ordem que não deixa
- * órfão.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
@@ -51,10 +47,6 @@ export class ExclusaoRecusada extends Error {
   }
 }
 
-/**
- * A exclusão passou do commit — ou pode ter passado, quando a resposta da rpc
- * se perdeu — e a limpeza de fora não terminou.
- */
 export class ExclusaoInterrompida extends Error {
   constructor(message: string) {
     super(message);
@@ -62,8 +54,7 @@ export class ExclusaoInterrompida extends Error {
   }
 }
 
-/** O que a lápide da migration 0614 guarda e a retomada lê. */
-interface LapideDaExclusao {
+interface TombstoneOfDeletion {
   slug: string;
   contagens?: Record<string, number>;
   membros?: string[];
@@ -73,7 +64,7 @@ interface LapideDaExclusao {
   };
 }
 
-interface Entrada {
+interface Entry {
   orgId: string;
   atorId: string;
   confirmacao: string;
@@ -81,180 +72,163 @@ interface Entrada {
   requestId: string;
 }
 
-const LOTE_DO_STORAGE = 100;
-/**
- * Página do inventário do Storage. Abaixo do `max_rows` do PostgREST (1000,
- * `supabase/config.toml`), que corta a resposta de função em silêncio:
- */
-const PAGINA_DO_INVENTARIO = 500;
+const BATCH_OF_STORAGE = 100;
+const PAGE_OF_INVENTORY = 500;
 
-function mensagemDe(err: unknown): string {
+function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-const MENSAGEM_DE_COBRANCA =
+const MESSAGE_OF_BILLING =
   "This company is suspended for non-payment. Deleting it would leave the subscription charging at the provider: resolve the billing first.";
 
-/** A releitura do provedor falhou: a exclusão recusa em vez de decidir pelo estado gravado. */
-const MENSAGEM_DE_PROVEDOR_INDISPONIVEL =
+const MESSAGE_OF_PROVIDER_UNAVAILABLE =
   "Couldn't confirm with the billing provider whether this company still has an active subscription. Nothing was deleted. Try again; if it persists, check the provider connection in Billing.";
 
-/** A recusa do gatilho da migration 0601 (`organizacao_com_assinatura_viva`). */
-const MENSAGEM_DE_ASSINATURA_VIVA =
+const MESSAGE_OF_SUBSCRIPTION_LIVE =
   "This company still has an active subscription with the billing provider. Cancel the subscription before deleting: deleting it now would leave the provider charging with nobody here to cancel.";
 
-/** Passo 3 — a voz é por organização, não por canal; o id veio do inventário. */
-async function desligarVoz(orgId: string, sessaoDeVoz: string | null): Promise<DesfechoExterno> {
+async function disableVoice(orgId: string, sessionOfVoice: string | null): Promise<DesfechoExterno> {
   const wacalls = getWacallsClient();
-  if (!wacalls || !sessaoDeVoz) return "nao_se_aplica";
+  if (!wacalls || !sessionOfVoice) return "nao_se_aplica";
   try {
-    await desligarSessaoDeVozNoTransporte(wacalls, sessaoDeVoz);
+    await desligarSessaoDeVozNoTransporte(wacalls, sessionOfVoice);
     return "ok";
   } catch (err) {
     logger.warn("[exclusao] falha ao desligar a voz", {
       organization_id: orgId,
-      erro: mensagemDe(err),
+      erro: messageOf(err),
     });
     return "falhou";
   }
 }
 
-interface LojaInventariada {
+interface StoreInventoried {
   storeId: string;
   /** Decifrado antes da transação; `null` quando a credencial não abriu. */
   accessToken: string | null;
   webhookIds: number[];
 }
 
-/** Passo 1 — a conexão da loja, lida antes da transação (só leitura). */
-async function inventariarNuvemshop(
+async function inventoryNuvemshop(
   admin: SupabaseClient,
   orgId: string,
-): Promise<LojaInventariada | null> {
+): Promise<StoreInventoried | null> {
   const { data } = await admin
     .from("tenant_integrations")
     .select("oauth_access_token_encrypted, store_metadata, webhook_subscriptions")
     .eq("organization_id", orgId)
     .eq("provider", "nuvemshop")
     .maybeSingle();
-  const linha = data as {
+  const row = data as {
     oauth_access_token_encrypted: string | null;
     store_metadata: { store_id?: string | number } | null;
     webhook_subscriptions: Record<string, { id: number | null }> | null;
   } | null;
-  if (!linha?.oauth_access_token_encrypted || !linha.store_metadata?.store_id) return null;
+  if (!row?.oauth_access_token_encrypted || !row.store_metadata?.store_id) return null;
   let accessToken: string | null = null;
   try {
-    accessToken = await decryptWebhookSecret(admin, linha.oauth_access_token_encrypted);
+    accessToken = await decryptWebhookSecret(admin, row.oauth_access_token_encrypted);
   } catch (err) {
     logger.warn("[exclusao] credencial da Nuvemshop ilegível", {
       organization_id: orgId,
-      erro: mensagemDe(err),
+      erro: messageOf(err),
     });
   }
-  const webhookIds = Object.values(linha.webhook_subscriptions ?? {})
+  const webhookIds = Object.values(row.webhook_subscriptions ?? {})
     .map((a) => a?.id)
     .filter((id): id is number => typeof id === "number");
-  return { storeId: String(linha.store_metadata.store_id), accessToken, webhookIds };
+  return { storeId: String(row.store_metadata.store_id), accessToken, webhookIds };
 }
 
-/** Passo 3 — os webhooks que a conexão registrou na loja apontam para cá. */
-async function desligarNuvemshop(
+async function disableNuvemshop(
   orgId: string,
-  loja: LojaInventariada | null,
+  store: StoreInventoried | null,
 ): Promise<DesfechoExterno> {
-  if (!loja) return "nao_se_aplica";
-  if (!loja.accessToken) return "falhou";
-  const client = new NuvemshopApiClient({ storeId: loja.storeId, accessToken: loja.accessToken });
-  let falhou = false;
-  for (const id of loja.webhookIds) {
+  if (!store) return "nao_se_aplica";
+  if (!store.accessToken) return "falhou";
+  const client = new NuvemshopApiClient({ storeId: store.storeId, accessToken: store.accessToken });
+  let failed = false;
+  for (const id of store.webhookIds) {
     try {
       await client.deleteWebhook(id);
     } catch (err) {
-      falhou = true;
+      failed = true;
       logger.warn("[exclusao] falha ao remover um webhook da Nuvemshop", {
         organization_id: orgId,
-        erro: mensagemDe(err),
+        erro: messageOf(err),
       });
     }
   }
-  return falhou ? "falhou" : "ok";
+  return failed ? "falhou" : "ok";
 }
 
-/**
- * Passo 4 — arquivos pelo prefixo `<org>/`, pela API do Storage. O inventário
- * vem em páginas por cursor (bucket, nome) até uma página curta;
- */
-async function limparArquivos(
+async function clearFiles(
   admin: SupabaseClient,
   orgId: string,
 ): Promise<ResultadoDaExclusao["arquivos"]> {
-  let encontrados = 0;
-  let removidos = 0;
-  let falhas = 0;
+  let foundItems = 0;
+  let removedItems = 0;
+  let failures = 0;
   let cursor: { bucket_id: string; name: string } | null = null;
   for (;;) {
     const { data, error } = await admin.rpc("fn_arquivos_da_organizacao", {
       p_org: orgId,
       p_apos_bucket: cursor?.bucket_id ?? null,
       p_apos_nome: cursor?.name ?? null,
-      p_limite: PAGINA_DO_INVENTARIO,
+      p_limite: PAGE_OF_INVENTORY,
     });
     if (error) {
       logger.warn("[exclusao] inventário do Storage falhou", {
         organization_id: orgId,
         erro: error.message,
       });
-      return { encontrados, removidos, falhas: falhas + 1 };
+      return { encontrados: foundItems, removidos: removedItems, falhas: failures + 1 };
     }
-    const pagina = (data ?? []) as Array<{ bucket_id: string; name: string }>;
-    encontrados += pagina.length;
-    const porBucket = new Map<string, string[]>();
-    for (const o of pagina) {
-      porBucket.set(o.bucket_id, [...(porBucket.get(o.bucket_id) ?? []), o.name]);
+    const page = (data ?? []) as Array<{ bucket_id: string; name: string }>;
+    foundItems += page.length;
+    const byBucket = new Map<string, string[]>();
+    for (const o of page) {
+      byBucket.set(o.bucket_id, [...(byBucket.get(o.bucket_id) ?? []), o.name]);
     }
-    for (const [bucket, nomes] of porBucket) {
-      for (let i = 0; i < nomes.length; i += LOTE_DO_STORAGE) {
-        const lote = nomes.slice(i, i + LOTE_DO_STORAGE);
-        const { error: remErr } = await admin.storage.from(bucket).remove(lote);
-        if (remErr) falhas += lote.length;
-        else removidos += lote.length;
+    for (const [bucket, names] of byBucket) {
+      for (let i = 0; i < names.length; i += BATCH_OF_STORAGE) {
+        const batch = names.slice(i, i + BATCH_OF_STORAGE);
+        const { error: remErr } = await admin.storage.from(bucket).remove(batch);
+        if (remErr) failures += batch.length;
+        else removedItems += batch.length;
       }
     }
-    if (pagina.length < PAGINA_DO_INVENTARIO) break;
-    cursor = pagina[pagina.length - 1]!;
+    if (page.length < PAGE_OF_INVENTORY) break;
+    cursor = page[page.length - 1]!;
   }
-  return { encontrados, removidos, falhas };
+  return { encontrados: foundItems, removidos: removedItems, falhas: failures };
 }
 
-/** Passo 5 — só quem o banco apontou como sem nenhum outro vínculo. */
-async function removerLogins(
+async function removeLogins(
   admin: SupabaseClient,
-  candidatos: string[],
+  candidates: string[],
 ): Promise<ResultadoDaExclusao["usuarios"]> {
-  const removidos: string[] = [];
-  const mantidos: Array<{ id: string; motivo: string }> = [];
-  for (const id of candidatos) {
+  const removedItemsLocal: string[] = [];
+  const retainedItems: Array<{ id: string; motivo: string }> = [];
+  for (const id of candidates) {
     const { error } = await admin.auth.admin.deleteUser(id);
-    // Na retomada, o login pode já ter saído na tentativa interrompida.
     if (error && (error as { status?: number }).status === 404) {
-      removidos.push(id);
+      removedItemsLocal.push(id);
       continue;
     }
-    // O banco ainda referencia a pessoa (ex.: autora de um registro que não é
-    // da organização excluída): o GoTrue recusa pela FK e o login fica.
-    if (error) mantidos.push({ id, motivo: error.message });
-    else removidos.push(id);
+    if (error) retainedItems.push({ id, motivo: error.message });
+    else removedItemsLocal.push(id);
   }
-  return { removidos, mantidos };
+  return { removidos: removedItemsLocal, mantidos: retainedItems };
 }
 
 export async function excluirOrganizacao(
   admin: SupabaseClient,
-  entrada: Entrada,
+  entry: Entry,
 ): Promise<ResultadoDaExclusao> {
-  const motivo = entrada.motivo.trim();
-  if (motivo.length < 10) {
+  const reason = entry.motivo.trim();
+  if (reason.length < 10) {
     throw new ExclusaoRecusada(
       "motivo_curto",
       "Enter the reason for the deletion (at least 10 characters).",
@@ -264,194 +238,168 @@ export async function excluirOrganizacao(
   const { data: org, error: orgErr } = await admin
     .from("organizations")
     .select("id, slug, status, suspended_kind")
-    .eq("id", entrada.orgId)
+    .eq("id", entry.orgId)
     .maybeSingle();
   if (orgErr) throw new Error(`exclusao_leitura: ${orgErr.message}`);
-  if (!org) return retomar(admin, entrada);
+  if (!org) return resume(admin, entry);
   if (!estaSuspensa(org.status)) {
     throw new ExclusaoRecusada(
       "state_conflict",
       "Only a suspended organization can be deleted. Suspend it first.",
     );
   }
-  // Tipo nulo vale como administrativa — a régua de `lib/organizacao/operante.ts`.
   if (org.suspended_kind === "cobranca") {
-    throw new ExclusaoRecusada("exclusao_com_cobranca_pendente", MENSAGEM_DE_COBRANCA);
+    throw new ExclusaoRecusada("exclusao_com_cobranca_pendente", MESSAGE_OF_BILLING);
   }
-  if (entrada.confirmacao !== org.slug) {
+  if (entry.confirmacao !== org.slug) {
     throw new ExclusaoRecusada(
       "confirmacao_divergente",
       "The confirmation doesn't match the organization's identifier.",
     );
   }
 
-  // 0. RELER O PROVEDOR ANTES DA RPC — a trava da migration 0601 lê a linha de
-  // `cobranca_assinaturas` (o que a última releitura gravou), e sem esta …
-  const releitura = await sincronizar(admin, entrada.orgId);
-  if (releitura.tipo === "falhou") {
-    throw new ExclusaoRecusada("provedor_indisponivel", MENSAGEM_DE_PROVEDOR_INDISPONIVEL);
+  const reread = await sincronizar(admin, entry.orgId);
+  if (reread.tipo === "falhou") {
+    throw new ExclusaoRecusada("provedor_indisponivel", MESSAGE_OF_PROVIDER_UNAVAILABLE);
   }
 
-  // 1. Só leitura: o que o desligamento vai precisar, antes que a cascata
-  // apague as linhas. Nada externo é tocado aqui.
-  const inventario = await inventariarCanaisDaOrganizacao(admin, entrada.orgId);
-  const loja = await inventariarNuvemshop(admin, entrada.orgId);
+  const inventory = await inventariarCanaisDaOrganizacao(admin, entry.orgId);
+  const storeLocal = await inventoryNuvemshop(admin, entry.orgId);
 
-  // 2. O banco, numa transação.
   let rpc: { data: unknown; error: { code?: string; message: string } | null };
   try {
     rpc = await admin.rpc("fn_excluir_organizacao", {
-      p_org: entrada.orgId,
-      p_actor: entrada.atorId,
-      p_confirmacao: entrada.confirmacao,
-      p_motivo: motivo,
-      p_request_id: entrada.requestId,
+      p_org: entry.orgId,
+      p_actor: entry.atorId,
+      p_confirmacao: entry.confirmacao,
+      p_motivo: reason,
+      p_request_id: entry.requestId,
     });
   } catch (err) {
-    throw new ExclusaoInterrompida(`exclusao_banco_sem_resposta: ${mensagemDe(err)}`);
+    throw new ExclusaoInterrompida(`exclusao_banco_sem_resposta: ${messageOf(err)}`);
   }
   const rpcErr = rpc.error;
   if (rpcErr) {
-    // Recusas do próprio banco (corrida com uma reativação, ou com uma
-    // suspensão que virou cobrança) viram a mesma recusa que a checagem de …
     if (rpcErr.code === "PT409" && rpcErr.message === "organizacao_com_cobranca_pendente")
-      throw new ExclusaoRecusada("exclusao_com_cobranca_pendente", MENSAGEM_DE_COBRANCA);
+      throw new ExclusaoRecusada("exclusao_com_cobranca_pendente", MESSAGE_OF_BILLING);
     if (rpcErr.code === "PT409" && rpcErr.message === "organizacao_com_assinatura_viva")
-      throw new ExclusaoRecusada("exclusao_com_assinatura_viva", MENSAGEM_DE_ASSINATURA_VIVA);
+      throw new ExclusaoRecusada("exclusao_com_assinatura_viva", MESSAGE_OF_SUBSCRIPTION_LIVE);
     if (rpcErr.code === "PT409")
       throw new ExclusaoRecusada("state_conflict", "The organization is no longer suspended.");
     if (rpcErr.code === "PT404")
       throw new ExclusaoRecusada("not_found", "Organization not found.");
-    // Sem código, o erro não veio do Postgres: a resposta não chegou (rede,
-    // gateway, restart) e o commit PODE ter acontecido.
     if (!rpcErr.code) throw new ExclusaoInterrompida(`exclusao_banco_sem_resposta: ${rpcErr.message}`);
     throw new Error(`exclusao_banco: ${rpcErr.message}`);
   }
-  const banco = rpc.data as {
+  const database = rpc.data as {
     slug: string;
     contagens: Record<string, number>;
     usuarios_removiveis: string[];
   };
 
-  return concluirDepoisDoCommit(admin, entrada, {
-    slug: banco.slug,
-    contagens: banco.contagens ?? {},
-    inventario,
-    loja,
-    removiveis: banco.usuarios_removiveis ?? [],
+  return completeAfterOfCommit(admin, entry, {
+    slug: database.slug,
+    contagens: database.contagens ?? {},
+    inventario: inventory,
+    loja: storeLocal,
+    removiveis: database.usuarios_removiveis ?? [],
     retomada: false,
   });
 }
 
-/**
- * A organização já não existe. Se a lápide existe e o registro final não, a
- * tentativa anterior morreu depois do commit:
- */
-async function retomar(admin: SupabaseClient, entrada: Entrada): Promise<ResultadoDaExclusao> {
+async function resume(admin: SupabaseClient, entryLocal: Entry): Promise<ResultadoDaExclusao> {
   const { data, error } = await admin
     .from("api_audit_log")
     .select("action, metadata")
     .eq("resource_type", "organization")
-    .eq("resource_id", entrada.orgId)
+    .eq("resource_id", entryLocal.orgId)
     .in("action", ["organization.deleted", "organization.deletion_completed"]);
   if (error) throw new ExclusaoInterrompida(`exclusao_retomada_leitura: ${error.message}`);
-  const linhas = (data ?? []) as Array<{ action: string; metadata: LapideDaExclusao }>;
-  const lapide = linhas.find((l) => l.action === "organization.deleted")?.metadata;
-  if (!lapide || linhas.some((l) => l.action === "organization.deletion_completed")) {
+  const rows = (data ?? []) as Array<{ action: string; metadata: TombstoneOfDeletion }>;
+  const tombstone = rows.find((l) => l.action === "organization.deleted")?.metadata;
+  if (!tombstone || rows.some((l) => l.action === "organization.deletion_completed")) {
     throw new ExclusaoRecusada("not_found", "Organization not found.");
   }
-  if (entrada.confirmacao !== lapide.slug) {
+  if (entryLocal.confirmacao !== tombstone.slug) {
     throw new ExclusaoRecusada(
       "confirmacao_divergente",
       "The confirmation doesn't match the organization's identifier.",
     );
   }
 
-  // A mesma régua da exclusão, AGORA: quem ganhou outro vínculo desde a
-  // tentativa interrompida não é mais removível.
-  const { data: removiveis, error: logErr } = await admin.rpc("fn_logins_sem_vinculo", {
-    p_users: lapide.membros ?? [],
+  const { data: removableItems, error: logErr } = await admin.rpc("fn_logins_sem_vinculo", {
+    p_users: tombstone.membros ?? [],
   });
   if (logErr) throw new ExclusaoInterrompida(`exclusao_retomada_logins: ${logErr.message}`);
 
-  const storeId = lapide.inventario_externo?.nuvemshop_store_id;
-  return concluirDepoisDoCommit(admin, entrada, {
-    slug: lapide.slug,
-    contagens: lapide.contagens ?? {},
-    inventario: inventarioDaLapide(lapide.inventario_externo?.canais ?? []),
-    // O token da loja só existia na memória da tentativa que morreu.
+  const storeId = tombstone.inventario_externo?.nuvemshop_store_id;
+  return completeAfterOfCommit(admin, entryLocal, {
+    slug: tombstone.slug,
+    contagens: tombstone.contagens ?? {},
+    inventario: inventarioDaLapide(tombstone.inventario_externo?.canais ?? []),
     loja: storeId ? { storeId, accessToken: null, webhookIds: [] } : null,
-    removiveis: (removiveis ?? []) as string[],
+    removiveis: (removableItems ?? []) as string[],
     retomada: true,
   });
 }
 
-/** Passos 3 a 6. Qualquer throw aqui é depois do commit: a exclusão está interrompida, não desfeita. */
-async function concluirDepoisDoCommit(
+async function completeAfterOfCommit(
   admin: SupabaseClient,
-  entrada: Entrada,
-  depois: {
+  entryLocal2: Entry,
+  after: {
     slug: string;
     contagens: Record<string, number>;
     inventario: InventarioDeCanais;
-    loja: LojaInventariada | null;
+    loja: StoreInventoried | null;
     removiveis: string[];
     retomada: boolean;
   },
 ): Promise<ResultadoDaExclusao> {
   try {
-    // 2b. O cache curto da autorização (`lib/auth/cache-curto.ts`, 30 s), logo
-    // depois do commit.
-    invalidarOrg(entrada.orgId);
+    invalidarOrg(entryLocal2.orgId);
 
-    // 3. Depois do commit, o que fala com o mundo — só com o inventário.
-    const canais = await desligarCanaisInventariados(depois.inventario);
-    const voz = await desligarVoz(entrada.orgId, depois.inventario.sessaoDeVoz);
-    const nuvemshop = await desligarNuvemshop(entrada.orgId, depois.loja);
+    const channels = await desligarCanaisInventariados(after.inventario);
+    const voice = await disableVoice(entryLocal2.orgId, after.inventario.sessaoDeVoz);
+    const nuvemshop = await disableNuvemshop(entryLocal2.orgId, after.loja);
 
-    // 4 e 5. Registrados.
-    const arquivos = await limparArquivos(admin, entrada.orgId);
-    const usuarios = await removerLogins(admin, depois.removiveis);
-    // A sessão em cache de quem perdeu o login (o `getUser()` guardado até o
-    // TTL) cai junto: sem isto, o login apagado seguia autenticado por até 30 s.
-    invalidarUsuario(...usuarios.removidos);
+    const files = await clearFiles(admin, entryLocal2.orgId);
+    const users = await removeLogins(admin, after.removiveis);
+    invalidarUsuario(...users.removidos);
 
-    const saida: ResultadoDaExclusao = {
-      organizacao: entrada.orgId,
-      slug: depois.slug,
-      contagens: depois.contagens,
-      canais,
-      voz,
+    const output: ResultadoDaExclusao = {
+      organizacao: entryLocal2.orgId,
+      slug: after.slug,
+      contagens: after.contagens,
+      canais: channels,
+      voz: voice,
       nuvemshop,
-      arquivos,
-      usuarios,
+      arquivos: files,
+      usuarios: users,
     };
 
-    // 6. O registro final. `organizationId` nulo: a organização não existe mais.
-    // Ele e a lápide são achados por `resource_id`;
     await audit({
       action: "organization.deletion_completed",
-      actorUserId: entrada.atorId,
+      actorUserId: entryLocal2.atorId,
       actingAsPlatformAdmin: true,
       bypassedRls: true,
       organizationId: null,
       resourceType: "organization",
-      resourceId: entrada.orgId,
-      requestId: entrada.requestId,
+      resourceId: entryLocal2.orgId,
+      requestId: entryLocal2.requestId,
       metadata: {
-        slug: saida.slug,
-        retomada: depois.retomada,
-        canais: saida.canais,
-        voz: saida.voz,
-        nuvemshop: saida.nuvemshop,
-        arquivos: saida.arquivos,
-        usuarios_removidos: saida.usuarios.removidos.length,
-        usuarios_mantidos: saida.usuarios.mantidos.length,
+        slug: output.slug,
+        retomada: after.retomada,
+        canais: output.canais,
+        voz: output.voz,
+        nuvemshop: output.nuvemshop,
+        arquivos: output.arquivos,
+        usuarios_removidos: output.usuarios.removidos.length,
+        usuarios_mantidos: output.usuarios.mantidos.length,
       },
     });
 
-    return saida;
+    return output;
   } catch (err) {
-    throw new ExclusaoInterrompida(`exclusao_depois_do_commit: ${mensagemDe(err)}`);
+    throw new ExclusaoInterrompida(`exclusao_depois_do_commit: ${messageOf(err)}`);
   }
 }

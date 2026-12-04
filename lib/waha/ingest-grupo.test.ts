@@ -23,72 +23,70 @@ import {
 
 const ORG = "org-1";
 const SESSION = { id: "sessao-1", organization_id: ORG };
-const GRUPO = "120363000000000000@g.us";
+const GROUP = "120363000000000000@g.us";
 
-interface Banco {
+interface Database {
   admin: unknown;
   inserts: Array<{ tabela: string; linha: Record<string, unknown> }>;
   updates: Array<{ tabela: string; linha: Record<string, unknown> }>;
   rpcs: Array<{ fn: string; args: Record<string, unknown> }>;
-  /** As tabelas lidas (op `select`), na ordem — #3566 cobra a conta das leituras. */
   consultas: string[];
 }
 
-function banco(cfg: {
+function database(cfg: {
   ligado?: { contact_id: string | null; conversation_id: string | null } | null;
   externosJaGravados?: string[];
-  /** #3566 — os contatos que o rótulo da menção pode achar. */
   contatos?: Array<{ name: string | null; display_name: string | null; phone_number: string | null; wa_lid: string | null }>;
-} = {}): Banco {
-  const inserts: Banco["inserts"] = [];
-  const updates: Banco["updates"] = [];
-  const rpcs: Banco["rpcs"] = [];
-  const consultas: Banco["consultas"] = [];
-  const from = (tabela: string) => {
-    const filtros = new Map<string, unknown>();
+} = {}): Database {
+  const inserts: Database["inserts"] = [];
+  const updates: Database["updates"] = [];
+  const rpcs: Database["rpcs"] = [];
+  const queries: Database["consultas"] = [];
+  const from = (table: string) => {
+    const filters = new Map<string, unknown>();
     let op = "select";
-    const resposta = async () => {
-      if (op === "insert") return { data: { id: `${tabela}-novo` }, error: null };
-      consultas.push(tabela);
-      if (tabela === "channel_session_groups" && op === "select") {
-        const casa =
+    const response = async () => {
+      if (op === "insert") return { data: { id: `${table}-novo` }, error: null };
+      queries.push(table);
+      if (table === "channel_session_groups" && op === "select") {
+        const matches =
           cfg.ligado &&
-          filtros.get("organization_id") === ORG &&
-          filtros.get("channel_session_id") === SESSION.id &&
-          filtros.get("group_chat_id") === GRUPO &&
-          filtros.get("enabled") === true;
-        return { data: casa ? { id: "g1", subject: "Clientes VIP", ...cfg.ligado } : null, error: null };
+          filters.get("organization_id") === ORG &&
+          filters.get("channel_session_id") === SESSION.id &&
+          filters.get("group_chat_id") === GROUP &&
+          filters.get("enabled") === true;
+        return { data: matches ? { id: "g1", subject: "Clientes VIP", ...cfg.ligado } : null, error: null };
       }
-      if (tabela === "messages" && op === "select") {
-        const ids = (filtros.get("external_id") as string[] | undefined) ?? [];
-        const achou = ids.find((i) => cfg.externosJaGravados?.includes(i));
-        return { data: achou ? { id: "ja" } : null, error: null };
+      if (table === "messages" && op === "select") {
+        const ids = (filters.get("external_id") as string[] | undefined) ?? [];
+        const found = ids.find((i) => cfg.externosJaGravados?.includes(i));
+        return { data: found ? { id: "ja" } : null, error: null };
       }
-      if (tabela === "contacts" && op === "select") {
-        const porLid = filtros.get("wa_lid") as string[] | undefined;
-        const porTelefone = filtros.get("phone_number") as string[] | undefined;
-        const linhas = (cfg.contatos ?? []).filter(
+      if (table === "contacts" && op === "select") {
+        const byLid = filters.get("wa_lid") as string[] | undefined;
+        const byPhone = filters.get("phone_number") as string[] | undefined;
+        const rows = (cfg.contatos ?? []).filter(
           (c) =>
-            (porLid && c.wa_lid !== null && porLid.includes(c.wa_lid)) ||
-            (porTelefone && c.phone_number !== null && porTelefone.includes(c.phone_number)),
+            (byLid && c.wa_lid !== null && byLid.includes(c.wa_lid)) ||
+            (byPhone && c.phone_number !== null && byPhone.includes(c.phone_number)),
         );
-        return { data: linhas, error: null };
+        return { data: rows, error: null };
       }
       return { data: null, error: null };
     };
     const q = {
       select: () => q,
-      insert: (linha: Record<string, unknown>) => { op = "insert"; inserts.push({ tabela, linha }); return q; },
-      update: (linha: Record<string, unknown>) => { op = "update"; updates.push({ tabela, linha }); return q; },
-      eq: (c: string, v: unknown) => { filtros.set(c, v); return q; },
-      in: (c: string, v: unknown) => { filtros.set(c, v); return q; },
+      insert: (row: Record<string, unknown>) => { op = "insert"; inserts.push({ tabela: table, linha: row }); return q; },
+      update: (rowLocal: Record<string, unknown>) => { op = "update"; updates.push({ tabela: table, linha: rowLocal }); return q; },
+      eq: (c: string, v: unknown) => { filters.set(c, v); return q; },
+      in: (c: string, v: unknown) => { filters.set(c, v); return q; },
       is: () => q,
       gte: () => q,
       limit: () => q,
       order: () => q,
-      single: resposta,
-      maybeSingle: resposta,
-      then: (ok: (v: unknown) => unknown) => resposta().then(ok),
+      single: response,
+      maybeSingle: response,
+      then: (ok: (v: unknown) => unknown) => response().then(ok),
     };
     return q;
   };
@@ -99,31 +97,31 @@ function banco(cfg: {
       return { data: null, error: null };
     },
   };
-  return { admin, inserts, updates, rpcs, consultas };
+  return { admin, inserts, updates, rpcs, consultas: queries };
 }
 
 function envelope(payload: WahaPayload): WahaEnvelope {
   return { event: "message.any", session: "default", payload };
 }
 
-const RECEBIDA: WahaPayload = {
-  id: `false_${GRUPO}_3EB0AAA_100000000000001@lid`,
-  from: GRUPO,
+const RECEIVED: WahaPayload = {
+  id: `false_${GROUP}_3EB0AAA_100000000000001@lid`,
+  from: GROUP,
   fromMe: false,
   body: "bom dia, grupo",
   participant: "100000000000001@lid",
   _data: { pushName: "Maria", key: { participantAlt: "5521999990000@s.whatsapp.net" } },
 };
 
-const DO_CELULAR: WahaPayload = {
-  id: `true_${GRUPO}_3EB0BBB`,
-  from: GRUPO,
+const OF_MOBILE: WahaPayload = {
+  id: `true_${GROUP}_3EB0BBB`,
+  from: GROUP,
   fromMe: true,
   body: "respondi pelo celular",
   _data: { pushName: "Store", key: {} },
 };
 
-const efeitosDaConversaIndividual = [
+const effectsOfConversationIndividual = [
   aplicarEfeitosPosEntrada,
   acelerarPipelineDeEventos,
   pausarIaPorAtendimentoManual,
@@ -134,12 +132,12 @@ const efeitosDaConversaIndividual = [
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("grupo DESLIGADO — nada é escrito, como antes da feature", () => {
+describe("DISABLED group writes nothing as before the feature", () => {
   it.each([
-    ["recebida", RECEBIDA],
-    ["enviada pelo celular", DO_CELULAR],
-  ])("mensagem %s não escreve nada", async (_, payload) => {
-    const b = banco({ ligado: null });
+    ["recebida", RECEIVED],
+    ["enviada pelo celular", OF_MOBILE],
+  ])("Message %s writes nothing", async (_, payload) => {
+    const b = database({ ligado: null });
     await dispatchWahaEvent(b.admin as never, SESSION as never, envelope(payload), "req-1");
     expect(b.inserts).toEqual([]);
     expect(b.updates).toEqual([]);
@@ -147,97 +145,96 @@ describe("grupo DESLIGADO — nada é escrito, como antes da feature", () => {
   });
 });
 
-describe("grupo LIGADO — a mensagem entra com o remetente e sem os efeitos da conversa individual", () => {
-  it("recebida: cria contato e conversa DO GRUPO, grava com group_sender e carimba a conversa", async () => {
-    const b = banco({ ligado: { contact_id: null, conversation_id: null } });
-    await dispatchWahaEvent(b.admin as never, SESSION as never, envelope(RECEBIDA), "req-1");
+describe("ENABLED groups save sender metadata without individual-conversation effects", () => {
+  it("Inbound creates GROUP contact/conversation, saves group_sender and stamps conversation", async () => {
+    const b = database({ ligado: { contact_id: null, conversation_id: null } });
+    await dispatchWahaEvent(b.admin as never, SESSION as never, envelope(RECEIVED), "req-1");
 
     expect(b.inserts.map((i) => i.tabela)).toEqual(["contacts", "conversations", "messages"]);
     expect(b.inserts[0]!.linha).toMatchObject({ kind: "whatsapp_group", name: "Clientes VIP" });
-    expect(b.inserts[1]!.linha).toMatchObject({ is_group: true, group_chat_id: GRUPO });
+    expect(b.inserts[1]!.linha).toMatchObject({ is_group: true, group_chat_id: GROUP });
     expect(b.inserts[2]!.linha).toMatchObject({
       organization_id: ORG,
       direction: "inbound",
-      external_id: RECEBIDA.id,
+      external_id: RECEIVED.id,
       body: "bom dia, grupo",
       metadata: { group_sender: { name: "Maria", phone: "+5521999990000", lid: "100000000000001" } },
     });
     expect(b.rpcs.map((r) => r.fn)).toEqual(["fn_mark_conversation_message"]);
-    // Nenhum contato por participante: o upsert de contato individual nem é chamado.
     expect(b.rpcs.some((r) => r.fn === "fn_upsert_wa_contact")).toBe(false);
-    for (const efeito of efeitosDaConversaIndividual) expect(efeito).not.toHaveBeenCalled();
+    for (const effect of effectsOfConversationIndividual) expect(effect).not.toHaveBeenCalled();
   });
 
-  it("enviada pelo celular: entra como outbound, sem remetente, sem pausar a IA", async () => {
-    const b = banco({ ligado: { contact_id: "c-g", conversation_id: "v-g" } });
-    await dispatchWahaEvent(b.admin as never, SESSION as never, envelope(DO_CELULAR), "req-1");
+  it("Mobile outbound has no sender and does not pause AI", async () => {
+    const b = database({ ligado: { contact_id: "c-g", conversation_id: "v-g" } });
+    await dispatchWahaEvent(b.admin as never, SESSION as never, envelope(OF_MOBILE), "req-1");
 
     const msg = b.inserts.find((i) => i.tabela === "messages")!.linha;
     expect(msg).toMatchObject({ direction: "outbound", conversation_id: "v-g", contact_id: "c-g", sent_via: "external_device" });
     expect((msg.metadata as Record<string, unknown>).group_sender).toBeUndefined();
-    for (const efeito of efeitosDaConversaIndividual) expect(efeito).not.toHaveBeenCalled();
+    for (const effectLocal of effectsOfConversationIndividual) expect(effectLocal).not.toHaveBeenCalled();
   });
 
-  it("eco de uma resposta mandada pela inbox (id já gravado) não entra de novo", async () => {
-    const b = banco({ ligado: { contact_id: "c-g", conversation_id: "v-g" }, externosJaGravados: ["3EB0BBB"] });
-    await dispatchWahaEvent(b.admin as never, SESSION as never, envelope(DO_CELULAR), "req-1");
+  it("An inbox-reply echo with an already stored ID is not inserted again", async () => {
+    const b = database({ ligado: { contact_id: "c-g", conversation_id: "v-g" }, externosJaGravados: ["3EB0BBB"] });
+    await dispatchWahaEvent(b.admin as never, SESSION as never, envelope(OF_MOBILE), "req-1");
     expect(b.inserts).toEqual([]);
   });
 
-  it("id de 4 segmentos (com participante) ainda acha o grupo pelo `from`", async () => {
-    const b = banco({ ligado: { contact_id: "c-g", conversation_id: "v-g" } });
+  it("Four-segment IDs with participants still find the group through from", async () => {
+    const b = database({ ligado: { contact_id: "c-g", conversation_id: "v-g" } });
     await dispatchWahaEvent(
       b.admin as never,
       SESSION as never,
-      envelope({ ...DO_CELULAR, id: `true_${GRUPO}_4CC5EDD64BC22EBA_9999@lid` }),
+      envelope({ ...OF_MOBILE, id: `true_${GROUP}_4CC5EDD64BC22EBA_9999@lid` }),
       "req-1",
     );
     expect(b.inserts.find((i) => i.tabela === "messages")?.linha).toMatchObject({ direction: "outbound" });
   });
 
-  it("grupo ligado de OUTRO número não abre este", async () => {
-    const b = banco({ ligado: { contact_id: "c-g", conversation_id: "v-g" } });
-    await dispatchWahaEvent(b.admin as never, { id: "sessao-2", organization_id: ORG } as never, envelope(RECEBIDA), "req-1");
+  it("An enabled group on ANOTHER number does not enable this number", async () => {
+    const b = database({ ligado: { contact_id: "c-g", conversation_id: "v-g" } });
+    await dispatchWahaEvent(b.admin as never, { id: "sessao-2", organization_id: ORG } as never, envelope(RECEIVED), "req-1");
     expect(b.inserts).toEqual([]);
   });
 });
 
-describe("remetenteDoGrupo — quem escreveu, tirado do autor e nunca do `from`", () => {
-  it("autor @lid com participantAlt: lid e telefone real", () => {
-    expect(remetenteDoGrupo(RECEBIDA)).toEqual({ name: "Maria", phone: "+5521999990000", lid: "100000000000001" });
+describe("Group sender comes from author, never from", () => {
+  it("Author @lid with participantAlt yields lid and real phone", () => {
+    expect(remetenteDoGrupo(RECEIVED)).toEqual({ name: "Maria", phone: "+5521999990000", lid: "100000000000001" });
   });
 
-  it("autor com telefone: o telefone vem do próprio autor", () => {
-    expect(remetenteDoGrupo({ from: GRUPO, author: "5521999990000@c.us", _data: { notifyName: "João" } })).toEqual({
+  it("Phone authors supply their own phone", () => {
+    expect(remetenteDoGrupo({ from: GROUP, author: "5521999990000@c.us", _data: { notifyName: "João" } })).toEqual({
       name: "João",
       phone: "+5521999990000",
       lid: null,
     });
   });
 
-  it("autor em `_data.key.participant` (forma do Baileys) também é lido", () => {
-    expect(remetenteDoGrupo({ from: GRUPO, _data: { key: { participant: "100000000000001@lid" } } })).toEqual({
+  it("Reads Baileys _data.key.participant authors too", () => {
+    expect(remetenteDoGrupo({ from: GROUP, _data: { key: { participant: "100000000000001@lid" } } })).toEqual({
       name: null,
       phone: null,
       lid: "100000000000001",
     });
   });
 
-  it("nunca usa o `from` (que é o grupo) como remetente", () => {
-    expect(remetenteDoGrupo({ from: GRUPO })).toBeNull();
+  it("Never uses group from as sender", () => {
+    expect(remetenteDoGrupo({ from: GROUP })).toBeNull();
   });
 
-  it("autor @lid com sufixo de dispositivo (:4) não perde o lid", () => {
-    expect(remetenteDoGrupo({ from: GRUPO, author: "123456:4@lid", _data: { pushName: "Zé" } })).toEqual({
+  it("@lid authors with :4 device suffix retain lid", () => {
+    expect(remetenteDoGrupo({ from: GROUP, author: "123456:4@lid", _data: { pushName: "Zé" } })).toEqual({
       name: "Zé",
       phone: null,
       lid: "123456",
     });
   });
 
-  it("autor telefone com sufixo de dispositivo (:12) não perde o número", () => {
+  it("Phone authors with :12 device suffix retain number", () => {
     expect(
-      remetenteDoGrupo({ from: GRUPO, author: "5511999990000:12@s.whatsapp.net", _data: { pushName: "Ana" } }),
+      remetenteDoGrupo({ from: GROUP, author: "5511999990000:12@s.whatsapp.net", _data: { pushName: "Ana" } }),
     ).toEqual({
       name: "Ana",
       phone: "+5511999990000",
@@ -245,9 +242,9 @@ describe("remetenteDoGrupo — quem escreveu, tirado do autor e nunca do `from`"
     });
   });
 
-  it("forma desconhecida não lança: campo de outro tipo, lixo e nome enorme viram o que dá para guardar", () => {
+  it("Unknown shapes never throw; wrong types, garbage and huge names retain safely storable data", () => {
     const r = remetenteDoGrupo({
-      from: GRUPO,
+      from: GROUP,
       participant: 42 as never,
       author: "lixo@c.us",
       _data: { pushName: "x".repeat(500), key: { participantAlt: "abc@s.whatsapp.net" } },
@@ -256,9 +253,9 @@ describe("remetenteDoGrupo — quem escreveu, tirado do autor e nunca do `from`"
   });
 });
 
-const MENCIONANDO: WahaPayload = {
-  id: `false_${GRUPO}_3EB0CCC_100000000000001@lid`,
-  from: GRUPO,
+const MENTIONING: WahaPayload = {
+  id: `false_${GROUP}_3EB0CCC_100000000000001@lid`,
+  from: GROUP,
   fromMe: false,
   body: "oi @75235009282237, pode vir?",
   participant: "100000000000001@lid",
@@ -274,62 +271,60 @@ const MENCIONANDO: WahaPayload = {
   },
 };
 
-const MARIA_NO_CRM = {
+const MARIA_IN_CRM = {
   name: null,
   display_name: "Maria Exemplo",
   phone_number: "+5511999990000",
   wa_lid: "75235009282237",
 };
 
-describe("#3566 — menção em grupo: guarda a lista e NÃO reescreve o texto", () => {
-  it("grava metadata.mentions com o nome do contato, e o body continua com o @lid", async () => {
-    const b = banco({ ligado: { contact_id: "c-g", conversation_id: "v-g" }, contatos: [MARIA_NO_CRM] });
-    await dispatchWahaEvent(b.admin as never, SESSION as never, envelope(MENCIONANDO), "req-1");
+describe("#3566 — group mentions save the list WITHOUT rewriting text", () => {
+  it("Saves metadata.mentions with contact name while body retains @lid", async () => {
+    const b = database({ ligado: { contact_id: "c-g", conversation_id: "v-g" }, contatos: [MARIA_IN_CRM] });
+    await dispatchWahaEvent(b.admin as never, SESSION as never, envelope(MENTIONING), "req-1");
 
     const msg = b.inserts.find((i) => i.tabela === "messages")!.linha;
-    // O TEXTO CRU fica no banco: a resolução é da exibição.
     expect(msg.body).toBe("oi @75235009282237, pode vir?");
     expect((msg.metadata as Record<string, unknown>).mentions).toEqual([
       { lid: "75235009282237", phone: null, name: "Maria Exemplo" },
     ]);
   });
 
-  it("menção a quem NÃO está no CRM entra sem nome — a tela mostra o número, como hoje", async () => {
-    const b = banco({ ligado: { contact_id: "c-g", conversation_id: "v-g" }, contatos: [] });
-    await dispatchWahaEvent(b.admin as never, SESSION as never, envelope(MENCIONANDO), "req-1");
+  it("Mentions outside CRM have no name and display the number as before", async () => {
+    const b = database({ ligado: { contact_id: "c-g", conversation_id: "v-g" }, contatos: [] });
+    await dispatchWahaEvent(b.admin as never, SESSION as never, envelope(MENTIONING), "req-1");
 
     expect((b.inserts.find((i) => i.tabela === "messages")!.linha.metadata as Record<string, unknown>).mentions).toEqual([
       { lid: "75235009282237", phone: null, name: null },
     ]);
   });
 
-  it("menção que chega como NÚMERO acha o contato pelas duas grafias do nono dígito", async () => {
-    const b = banco({
+  it("NUMBER mentions find contacts through both ninth-digit spellings", async () => {
+    const b = database({
       ligado: { contact_id: "c-g", conversation_id: "v-g" },
-      // Gravado COM o nono dígito; a menção chega SEM ele.
-      contatos: [MARIA_NO_CRM],
+      contatos: [MARIA_IN_CRM],
     });
     await dispatchWahaEvent(
       b.admin as never,
       SESSION as never,
       envelope({
-        ...MENCIONANDO,
+        ...MENTIONING,
         body: "oi @5511988887777",
         _data: {
-          ...MENCIONANDO._data,
+          ...MENTIONING._data,
           message: { extendedTextMessage: { contextInfo: { mentionedJid: ["5511988887777@s.whatsapp.net"] } } },
         },
       }),
       "req-1",
     );
-    const mencoes = (b.inserts.find((i) => i.tabela === "messages")!.linha.metadata as Record<string, unknown>)
+    const mentionsLocal = (b.inserts.find((i) => i.tabela === "messages")!.linha.metadata as Record<string, unknown>)
       .mentions as Array<Record<string, unknown>>;
-    expect(mencoes[0]).toMatchObject({ phone: "+5511988887777", lid: null });
+    expect(mentionsLocal[0]).toMatchObject({ phone: "+5511988887777", lid: null });
   });
 
-  it("CONTROLE: mensagem sem menção não ganha a chave e não paga leitura de contato", async () => {
-    const b = banco({ ligado: { contact_id: "c-g", conversation_id: "v-g" } });
-    await dispatchWahaEvent(b.admin as never, SESSION as never, envelope(RECEBIDA), "req-1");
+  it("CONTROL: messages without mentions gain no key or contact-read cost", async () => {
+    const b = database({ ligado: { contact_id: "c-g", conversation_id: "v-g" } });
+    await dispatchWahaEvent(b.admin as never, SESSION as never, envelope(RECEIVED), "req-1");
 
     const metadata = b.inserts.find((i) => i.tabela === "messages")!.linha.metadata as Record<string, unknown>;
     expect(Object.keys(metadata)).toEqual(["raw_type", "group_sender"]);
@@ -338,15 +333,15 @@ describe("#3566 — menção em grupo: guarda a lista e NÃO reescreve o texto",
   });
 });
 
-describe("mencoesDoGrupo — o mesmo leitor de JID do remetente", () => {
-  it("lê o `mentionedJid` do contextInfo do Baileys", () => {
-    expect(mencoesDoGrupo(MENCIONANDO)).toEqual([{ name: null, phone: null, lid: "75235009282237" }]);
+describe("Group mentions share the sender JID reader", () => {
+  it("Reads mentionedJid from Baileys contextInfo", () => {
+    expect(mencoesDoGrupo(MENTIONING)).toEqual([{ name: null, phone: null, lid: "75235009282237" }]);
   });
 
-  it("sufixo de dispositivo, item de outro tipo, JID irreconhecível e repetido não sujam a lista", () => {
+  it("Device suffixes, wrong item types, unknown JIDs and duplicates never pollute the list", () => {
     expect(
       mencoesDoGrupo({
-        from: GRUPO,
+        from: GROUP,
         _data: {
           message: {
             extendedTextMessage: {
@@ -363,11 +358,10 @@ describe("mencoesDoGrupo — o mesmo leitor de JID do remetente", () => {
     ]);
   });
 
-  it("sem contextInfo, sem lista ou sem menção: lista vazia, e nada lança", () => {
-    expect(mencoesDoGrupo({ from: GRUPO })).toEqual([]);
-    expect(mencoesDoGrupo({ from: GRUPO, _data: { message: { extendedTextMessage: {} } } })).toEqual([]);
-    expect(mencoesDoGrupo({ from: GRUPO, _data: { message: { contextInfo: { mentionedJid: "x" } } } })).toEqual([]);
-    // O AUTOR da mensagem não é menção: `participant` sozinho não produz lista.
-    expect(mencoesDoGrupo({ from: GRUPO, participant: "100000000000001@lid" })).toEqual([]);
+  it("Missing contextInfo/list/mentions returns empty without throwing", () => {
+    expect(mencoesDoGrupo({ from: GROUP })).toEqual([]);
+    expect(mencoesDoGrupo({ from: GROUP, _data: { message: { extendedTextMessage: {} } } })).toEqual([]);
+    expect(mencoesDoGrupo({ from: GROUP, _data: { message: { contextInfo: { mentionedJid: "x" } } } })).toEqual([]);
+    expect(mencoesDoGrupo({ from: GROUP, participant: "100000000000001@lid" })).toEqual([]);
   });
 });

@@ -10,16 +10,16 @@ import { campaignConfigSchema, prospectingInputSchema } from "@/lib/prospecting/
 import { AJUSTE_DE_RITMO_SQL, adjustPace } from "@/lib/prospecting/store";
 
 const ORG = "0a110000-0000-4000-8000-000000000001";
-const CAMPANHA = "0a110000-1111-4000-8000-000000000001";
-const valido = { action: "adjust_pace", id: CAMPANHA, daily_limit: 10, interval_minutes: 20 };
+const CAMPAIGN = "0a110000-1111-4000-8000-000000000001";
+const valido = { action: "adjust_pace", id: CAMPAIGN, daily_limit: 10, interval_minutes: 20 };
 
-describe("a ação adjust_pace aceita só o ritmo", () => {
-  it("aceita um ritmo válido", () => {
+describe("the adjust_pace action accepts only the rhythm", () => {
+  it("accepts a valid rhythm", () => {
     expect(prospectingInputSchema.safeParse(valido).success).toBe(true);
   });
 
-  it("recusa qualquer campo além do ritmo — conexão, agente, funil, base legal e instrução ficam fechados", () => {
-    for (const campo of [
+  it("refuses any field other than rhythm — connection, agent, funnel, legal basis and instruction are closed", () => {
+    for (const field of [
       "instruction",
       "qualification",
       "agent_id",
@@ -31,56 +31,56 @@ describe("a ação adjust_pace aceita só o ritmo", () => {
       "organization_id",
     ]) {
       expect(
-        prospectingInputSchema.safeParse({ ...valido, [campo]: "x" }).success,
-        `o campo ${campo} não pode passar por adjust_pace`,
+        prospectingInputSchema.safeParse({ ...valido, [field]: "x" }).success,
+        `o campo ${field} não pode passar por adjust_pace`,
       ).toBe(false);
     }
   });
 
-  it("não aceita config aninhada nem a ação de iniciar disfarçada de ajuste", () => {
+  it("does not accept nested config nor the start action disguised as an adjustment", () => {
     expect(
       prospectingInputSchema.safeParse({
         action: "adjust_pace",
-        id: CAMPANHA,
+        id: CAMPAIGN,
         config: { daily_limit: 10, interval_minutes: 20 },
       }).success,
     ).toBe(false);
   });
 
-  it("os limites são os da criação, nas duas pontas", () => {
-    const tenta = (daily_limit: number, interval_minutes: number) =>
+  it("the limits are those of creation, at both ends", () => {
+    const tries = (daily_limit: number, interval_minutes: number) =>
       prospectingInputSchema.safeParse({ ...valido, daily_limit, interval_minutes }).success;
-    expect(tenta(1, 5)).toBe(true);
-    expect(tenta(50, 1440)).toBe(true);
-    expect(tenta(0, 20)).toBe(false);
-    expect(tenta(51, 20)).toBe(false);
-    expect(tenta(10, 4)).toBe(false);
-    expect(tenta(10, 1441)).toBe(false);
-    expect(tenta(5.5, 20)).toBe(false);
-    expect(tenta(10, 20.5)).toBe(false);
+    expect(tries(1, 5)).toBe(true);
+    expect(tries(50, 1440)).toBe(true);
+    expect(tries(0, 20)).toBe(false);
+    expect(tries(51, 20)).toBe(false);
+    expect(tries(10, 4)).toBe(false);
+    expect(tries(10, 1441)).toBe(false);
+    expect(tries(5.5, 20)).toBe(false);
+    expect(tries(10, 20.5)).toBe(false);
   });
 
-  it("valor omitido é erro: no ajuste não existe 'volta para o padrão sem avisar'", () => {
+  it("omitted value is an error: in the adjustment there is no 'return to default without warning'", () => {
     expect(
       prospectingInputSchema.safeParse({
         action: "adjust_pace",
-        id: CAMPANHA,
+        id: CAMPAIGN,
         interval_minutes: 20,
       }).success,
     ).toBe(false);
     expect(
-      prospectingInputSchema.safeParse({ action: "adjust_pace", id: CAMPANHA, daily_limit: 10 })
+      prospectingInputSchema.safeParse({ action: "adjust_pace", id: CAMPAIGN, daily_limit: 10 })
         .success,
     ).toBe(false);
   });
 
-  it("não mudou o padrão da criação: sem limite nem intervalo, 10 por dia e 15 minutos", () => {
+  it("The creation pattern did not change: no limit or interval, 10 per day and 15 minutes", () => {
     const parsed = campaignConfigSchema.parse({
-      agent_id: CAMPANHA,
-      channel_session_id: CAMPANHA,
-      pipeline_id: CAMPANHA,
-      stage_id: CAMPANHA,
-      qualified_stage_id: CAMPANHA,
+      agent_id: CAMPAIGN,
+      channel_session_id: CAMPAIGN,
+      pipeline_id: CAMPAIGN,
+      stage_id: CAMPAIGN,
+      qualified_stage_id: CAMPAIGN,
       instruction: "Vender consultoria para clínicas.",
       qualification: "Confirmou a necessidade e a decisão.",
       legal_basis_ref: "LIA-teste",
@@ -90,95 +90,95 @@ describe("a ação adjust_pace aceita só o ritmo", () => {
   });
 });
 
-type Linha = { status: string; config: Record<string, unknown> | null };
-function poolDeMentira(campanha: Linha | null, atualiza = true) {
-  const consultas: { texto: string; params: unknown[] }[] = [];
-  const cliente = {
-    query: vi.fn(async (texto: string, params: unknown[] = []) => {
-      consultas.push({ texto, params });
-      if (texto.includes("pg_try_advisory_lock")) return { rows: [{ locked: true }] };
-      if (texto.startsWith("select status, config")) return { rows: campanha ? [campanha] : [] };
-      if (texto === AJUSTE_DE_RITMO_SQL) return { rows: atualiza ? [{ id: CAMPANHA }] : [] };
+type Row = { status: string; config: Record<string, unknown> | null };
+function poolOfLie(campaign: Row | null, updates = true) {
+  const queries: { texto: string; params: unknown[] }[] = [];
+  const customer = {
+    query: vi.fn(async (text: string, params: unknown[] = []) => {
+      queries.push({ texto: text, params });
+      if (text.includes("pg_try_advisory_lock")) return { rows: [{ locked: true }] };
+      if (text.startsWith("select status, config")) return { rows: campaign ? [campaign] : [] };
+      if (text === AJUSTE_DE_RITMO_SQL) return { rows: updates ? [{ id: CAMPAIGN }] : [] };
       return { rows: [] };
     }),
     release: vi.fn(),
   };
-  return { pool: { connect: async () => cliente } as never, consultas };
+  return { pool: { connect: async () => customer } as never, consultas: queries };
 }
-const escreveu = (consultas: { texto: string }[]) =>
-  consultas.some((q) => q.texto === AJUSTE_DE_RITMO_SQL);
+const wrote = (queries: { texto: string }[]) =>
+  queries.some((q) => q.texto === AJUSTE_DE_RITMO_SQL);
 
-describe("adjustPace: só pausada, só desta organização", () => {
-  const ritmo = { daily_limit: 7, interval_minutes: 20 };
-  const antes = { daily_limit: 10, interval_minutes: 5, instruction: "intocada" };
+describe("adjustPace: only paused, only from this organization", () => {
+  const rhythm = { daily_limit: 7, interval_minutes: 20 };
+  const before = { daily_limit: 10, interval_minutes: 5, instruction: "intocada" };
 
-  it("campanha que não existe: 404, sem escrever", async () => {
-    const { pool, consultas } = poolDeMentira(null);
-    await expect(adjustPace(pool, ORG, CAMPANHA, ritmo)).rejects.toMatchObject({ status: 404 });
-    expect(escreveu(consultas)).toBe(false);
+  it("campaign that does not exist: 404, without writing", async () => {
+    const { pool, consultas: queries } = poolOfLie(null);
+    await expect(adjustPace(pool, ORG, CAMPAIGN, rhythm)).rejects.toMatchObject({ status: 404 });
+    expect(wrote(queries)).toBe(false);
   });
 
-  it.each(["running", "draft", "completed"])("campanha %s: 409, sem escrever", async (status) => {
-    const { pool, consultas } = poolDeMentira({ status, config: antes });
-    await expect(adjustPace(pool, ORG, CAMPANHA, ritmo)).rejects.toMatchObject({ status: 409 });
-    expect(escreveu(consultas)).toBe(false);
+  it.each(["running", "draft", "completed"])("campaign %s: 409, without writing", async (status) => {
+    const { pool, consultas: queries } = poolOfLie({ status, config: before });
+    await expect(adjustPace(pool, ORG, CAMPAIGN, rhythm)).rejects.toMatchObject({ status: 409 });
+    expect(wrote(queries)).toBe(false);
   });
 
-  it("campanha sem configuração (nunca iniciada): 409, sem escrever", async () => {
-    const { pool, consultas } = poolDeMentira({ status: "paused", config: null });
-    await expect(adjustPace(pool, ORG, CAMPANHA, ritmo)).rejects.toMatchObject({ status: 409 });
-    expect(escreveu(consultas)).toBe(false);
+  it("campaign without configuration (never started): 409, without writing", async () => {
+    const { pool, consultas: queries } = poolOfLie({ status: "paused", config: null });
+    await expect(adjustPace(pool, ORG, CAMPAIGN, rhythm)).rejects.toMatchObject({ status: 409 });
+    expect(wrote(queries)).toBe(false);
   });
 
-  it("pausada: escreve com organização e id nos dois primeiros parâmetros, e devolve o ritmo de antes e o de depois", async () => {
-    const { pool, consultas } = poolDeMentira({ status: "paused", config: antes });
-    const resultado = await adjustPace(pool, ORG, CAMPANHA, ritmo);
-    expect(resultado).toEqual({
+  it("paused: writes with organization and id in the first two parameters, and returns the rhythm before and after", async () => {
+    const { pool, consultas: queries } = poolOfLie({ status: "paused", config: before });
+    const result = await adjustPace(pool, ORG, CAMPAIGN, rhythm);
+    expect(result).toEqual({
       previous: { daily_limit: 10, interval_minutes: 5 },
       next: { daily_limit: 7, interval_minutes: 20 },
     });
-    const escrita = consultas.find((q) => q.texto === AJUSTE_DE_RITMO_SQL);
-    expect(escrita?.params).toEqual([ORG, CAMPANHA, 7, 20]);
+    const write = queries.find((q) => q.texto === AJUSTE_DE_RITMO_SQL);
+    expect(write?.params).toEqual([ORG, CAMPAIGN, 7, 20]);
   });
 
-  it("alguém retomou entre a leitura e a escrita: o `where` recusou e o resultado é 409", async () => {
-    const { pool } = poolDeMentira({ status: "paused", config: antes }, false);
-    await expect(adjustPace(pool, ORG, CAMPANHA, ritmo)).rejects.toMatchObject({ status: 409 });
+  it("someone resumed between reading and writing: `where` refused and the result is 409", async () => {
+    const { pool } = poolOfLie({ status: "paused", config: before }, false);
+    await expect(adjustPace(pool, ORG, CAMPAIGN, rhythm)).rejects.toMatchObject({ status: 409 });
   });
 
-  it("o ritmo de antes sai cru: configuração antiga que o schema atual recusaria ainda pode ser consertada", async () => {
-    const { pool } = poolDeMentira({
+  it("the rhythm of before comes out raw: old configuration that the current schema would refuse can still be fixed", async () => {
+    const { pool } = poolOfLie({
       status: "paused",
       config: { daily_limit: 500, interval_minutes: 1 },
     });
-    const resultado = await adjustPace(pool, ORG, CAMPANHA, ritmo);
-    expect(resultado.previous).toEqual({ daily_limit: 500, interval_minutes: 1 });
+    const result = await adjustPace(pool, ORG, CAMPAIGN, rhythm);
+    expect(result.previous).toEqual({ daily_limit: 500, interval_minutes: 1 });
   });
 });
 
-describe("o texto do update carrega as guardas na própria cláusula where", () => {
-  const texto = AJUSTE_DE_RITMO_SQL.replace(/\s+/g, " ");
+describe("the update text carries the guards in the where clause itself", () => {
+  const text = AJUSTE_DE_RITMO_SQL.replace(/\s+/g, " ");
 
-  it("filtra pela organização e pelo id", () => {
-    expect(texto).toContain("where organization_id = $1 and id = $2");
+  it("filters by organization and id", () => {
+    expect(text).toContain("where organization_id = $1 and id = $2");
   });
 
-  it("só altera campanha pausada", () => {
-    expect(texto).toContain("status = 'paused'");
+  it("only changes paused campaign", () => {
+    expect(text).toContain("status = 'paused'");
   });
 
-  it("não deixa `null || jsonb` apagar a configuração de quem nunca foi iniciada", () => {
-    expect(texto).toContain("config is not null");
+  it("does not let `null || jsonb` delete the configuration of someone who was never started", () => {
+    expect(text).toContain("config is not null");
   });
 
-  it("troca só as duas chaves: faz merge com `||` e não substitui a configuração inteira", () => {
-    expect(texto).toContain(
+  it("only exchanges the two keys: it merges with `||` and does not replace the entire configuration", () => {
+    expect(text).toContain(
       "set config = config || jsonb_build_object('daily_limit', $3::int, 'interval_minutes', $4::int)",
     );
-    expect(texto).not.toMatch(/set config\s*=\s*\$/);
+    expect(text).not.toMatch(/set config\s*=\s*\$/);
   });
 
-  it("antecipa o próximo envio: a hora gravada era do ritmo antigo, e o envio sai cedo enquanto ela está no futuro", () => {
-    expect(texto).toContain("next_send_at = least(next_send_at, now())");
+  it("anticipates the next sending: the time recorded was the old rhythm, and the sending comes out early while it is in the future", () => {
+    expect(text).toContain("next_send_at = least(next_send_at, now())");
   });
 });

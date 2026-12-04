@@ -20,24 +20,22 @@ interface EnrollState {
 }
 
 /** Three-step MFA enrollment: 1. */
-export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigatorio" | "escolha" } = {}) {
+export function MfaEnrollModal({ motivo: reason = "obrigatorio" }: { motivo?: "obrigatorio" | "escolha" } = {}) {
   const t = useT();
   const [step, setStep] = useState<Step>("intro");
   const [enrollState, setEnrollState] = useState<EnrollState | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
-  const { pendente: isPending, semResposta, enviar } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useEnvioComTeto();
 
   // Auto-start enrollment when entering scan step.
   useEffect(() => {
     if (step !== "scan" || enrollState) return;
-    void enviar(
+    void send(
       () => enrollMfa(),
       (res) => {
         if (!res.ok) {
-          // O `message` é o texto cru do GoTrue, em inglês (« A factor with the friendly name … already
-          // exists ») — a tela o mostrava em todo idioma. Fica a frase do produto; o motivo segue no retorno da action.
           setError(t("Couldn't start the setup."));
           setStep("intro");
           return;
@@ -49,18 +47,16 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
           secret: res.secret,
         });
       },
-      // Sem resposta, volta ao começo, como no ramo `!res.ok`: o passo do QR
-      // ficaria em "Gerando QR code..." sem nada para clicar.
       () => setStep("intro"),
     );
-  }, [step, enrollState, t, enviar]);
+  }, [step, enrollState, t, send]);
 
   const submitCode = (codeArg?: string) => {
     if (!enrollState) return;
     const finalCode = codeArg ?? code;
     if (finalCode.length !== 6) return;
     setError(null);
-    void enviar(
+    void send(
       () => confirmMfaEnroll(finalCode, enrollState.factor_id),
       (res) => {
         if (!res.ok) {
@@ -92,16 +88,8 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
               <h2 id="mfa-title" className="text-xl font-semibold">
                 {t("Set up two-factor verification")}
               </h2>
-              {/*
-                ⚠️ O MESMO MODAL ATENDE DOIS MOMENTOS OPOSTOS. Ele nasceu dentro
-                do bloqueador de tela cheia, onde "sua conta exige" era verdade;
-                reusá-lo no botão "Ativar" de Configurações fazia a tela afirmar
-                uma obrigação que não existe — a pessoa está ligando a proteção
-                por vontade própria. E "2FA" é jargão: o resto do produto diz
-                "verificação em duas etapas".
-              */}
               <p className="mt-1 text-sm text-muted-foreground">
-                {motivo === "obrigatorio"
+                {reason === "obrigatorio"
                   ? t("This company requires two-factor verification for administrators. ")
                   : t("At every login, in addition to the password, the system will ask for a 6-digit code. ")}
                 {t(
@@ -114,7 +102,7 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
                 {error}
               </div>
             )}
-            {semResposta && <AvisoSemResposta />}
+            {withoutResponse && <AvisoSemResposta />}
             <Button
               type="button"
               className="w-full"
@@ -182,7 +170,7 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
                       {error}
                     </div>
                   )}
-                  {semResposta && <AvisoSemResposta />}
+                  {withoutResponse && <AvisoSemResposta />}
                   <Button
                     type="button"
                     className="w-full"

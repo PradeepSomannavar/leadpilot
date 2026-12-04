@@ -3,32 +3,32 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FichasDoModulo } from "./FichasDoModulo";
 
-const fetchFalso = vi.fn();
+const fetchFake = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubGlobal("fetch", fetchFalso);
+  vi.stubGlobal("fetch", fetchFake);
 });
 afterEach(cleanup);
 
-const resposta = (body: unknown, status = 200) =>
+const response = (body: unknown, status = 200) =>
   Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) } as Response);
 
-const CAMPOS = [
+const FIELDS = [
   { slug: "dente", tipo: "inteiro" as const },
   { slug: "condicao", tipo: "texto" as const },
   { slug: "valor", tipo: "dinheiro" as const },
 ];
 
-function comFichas(fichas: Record<string, unknown>[]) {
-  fetchFalso.mockReturnValue(
-    resposta({ data: { rotulo: { "pt-BR": "Odontograma" }, campos: CAMPOS, fichas } }),
+function withRecords(records: Record<string, unknown>[]) {
+  fetchFake.mockReturnValue(
+    response({ data: { rotulo: { "pt-BR": "Odontograma" }, campos: FIELDS, fichas: records } }),
   );
 }
 
-describe("FichasDoModulo", () => {
-  it("mostra o rótulo que o autor declarou, e os valores de cada ficha", async () => {
-    comFichas([{ id: "f1", dente: 11, condicao: "restaurado", valor_cents: 12500, valor_moeda: "BRL" }]);
+describe("Module records", () => {
+  it("Shows the author-declared label and values for each record", async () => {
+    withRecords([{ id: "f1", dente: 11, condicao: "restaurado", valor_cents: 12500, valor_moeda: "BRL" }]);
 
     render(<FichasDoModulo modulo="odontograma" objeto="marcacao" contatoId="c1" />);
 
@@ -37,8 +37,8 @@ describe("FichasDoModulo", () => {
     expect(screen.getByText("restaurado")).toBeTruthy();
   });
 
-  it("dinheiro aparece formatado, nunca o inteiro de centavos", async () => {
-    comFichas([{ id: "f1", dente: 11, condicao: "restaurado", valor_cents: 12500, valor_moeda: "BRL" }]);
+  it("Money appears formatted, never as an integer number of cents", async () => {
+    withRecords([{ id: "f1", dente: 11, condicao: "restaurado", valor_cents: 12500, valor_moeda: "BRL" }]);
 
     render(<FichasDoModulo modulo="odontograma" objeto="marcacao" contatoId="c1" />);
 
@@ -46,16 +46,14 @@ describe("FichasDoModulo", () => {
     expect(screen.queryByText("12500")).toBeNull();
   });
 
-  it("sem nenhuma ficha, o painel NÃO é desenhado — nem título, nem frase, nem tabela", async () => {
-    comFichas([]);
+  it("Without records, the panel is NOT rendered — no title, sentence or table", async () => {
+    withRecords([]);
 
     const { container } = render(
       <FichasDoModulo modulo="odontograma" objeto="marcacao" contatoId="c1" />,
     );
 
-    // Espera a leitura terminar antes de afirmar ausência: sem isto o teste
-    // passaria só por estar medindo o estado de carregamento.
-    await waitFor(() => expect(fetchFalso).toHaveBeenCalled());
+    await waitFor(() => expect(fetchFake).toHaveBeenCalled());
     await waitFor(() => expect(container.querySelector("[data-carregando]")).toBeNull());
 
     expect(screen.queryByText(/nada guardado|nenhum registro/i)).toBeNull();
@@ -63,19 +61,19 @@ describe("FichasDoModulo", () => {
     expect(screen.queryByText("Odontograma")).toBeNull();
   });
 
-  it("⭐ 404 não desenha NADA — nem o aviso de falha, nem o nome do módulo", async () => {
-    fetchFalso.mockReturnValue(resposta({ error: { code: "not_found" } }, 404));
+  it("⭐ 404 renders NOTHING — neither failure notice nor module name", async () => {
+    fetchFake.mockReturnValue(response({ error: { code: "not_found" } }, 404));
 
     render(<FichasDoModulo modulo="odontograma" objeto="marcacao" contatoId="c1" />);
 
-    await waitFor(() => expect(fetchFalso).toHaveBeenCalled());
+    await waitFor(() => expect(fetchFake).toHaveBeenCalled());
     expect(screen.queryByText(/We couldn't load/i)).toBeNull();
     expect(screen.queryByText("Odontograma")).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("quando a leitura falha, avisa e NÃO derruba a ficha do contato", async () => {
-    fetchFalso.mockReturnValue(resposta({ error: { code: "upstream_unavailable" } }, 503));
+  it("Read failure warns without crashing the contact record", async () => {
+    fetchFake.mockReturnValue(response({ error: { code: "upstream_unavailable" } }, 503));
 
     render(
       <div>
@@ -85,20 +83,18 @@ describe("FichasDoModulo", () => {
     );
 
     expect(await screen.findByText(/We couldn't load/i)).toBeTruthy();
-    // O que importa: o conteúdo ao lado continua lá.
     expect(screen.getByText("Resto da ficha")).toBeTruthy();
   });
 
-  it("o pedido leva o contato da ficha, e nunca pede a organização", async () => {
-    comFichas([]);
+  it("The request carries the record contact and never asks for the organization", async () => {
+    withRecords([]);
 
     render(<FichasDoModulo modulo="odontograma" objeto="marcacao" contatoId="c-42" />);
 
-    await waitFor(() => expect(fetchFalso).toHaveBeenCalled());
-    const url = String(fetchFalso.mock.calls[0]![0]);
+    await waitFor(() => expect(fetchFake).toHaveBeenCalled());
+    const url = String(fetchFake.mock.calls[0]![0]);
     expect(url).toContain("/api/v1/modulos/odontograma/marcacao");
     expect(url).toContain("contato=c-42");
-    // A organização é da sessão. Se a tela a mandasse, a rota teria de escolher em quem confiar.
     expect(url).not.toContain("organization");
   });
 });

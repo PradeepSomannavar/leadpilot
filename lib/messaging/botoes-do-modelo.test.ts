@@ -4,13 +4,13 @@ import { botoesDoModelo, CHAVE_DOS_BOTOES_DO_MODELO, lerBotoesDoModelo } from ".
 
 describe("os botões de um modelo", () => {
   it("lê os textos do componente BUTTONS, na ordem, em maiúscula ou minúscula", () => {
-    const maiuscula = [
+    const uppercase = [
       { type: "BODY", text: "Olá" },
       { type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: "Yes" }, { type: "URL", text: "Ver pedido", url: "https://x" }] },
     ];
-    expect(botoesDoModelo(maiuscula)).toEqual(["Yes", "Ver pedido"]);
-    const minuscula = [{ type: "buttons", buttons: [{ type: "quick_reply", text: " Não " }] }];
-    expect(botoesDoModelo(minuscula)).toEqual(["Não"]);
+    expect(botoesDoModelo(uppercase)).toEqual(["Yes", "Ver pedido"]);
+    const lowercase = [{ type: "buttons", buttons: [{ type: "quick_reply", text: " Não " }] }];
+    expect(botoesDoModelo(lowercase)).toEqual(["Não"]);
   });
 
   it("sem BUTTONS, forma estranha ou texto vazio: nada", () => {

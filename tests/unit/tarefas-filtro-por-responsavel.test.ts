@@ -17,7 +17,7 @@ const ORG = "22222222-2222-4222-8222-222222222222";
 const ANA = "11111111-1111-4111-8111-111111111111";
 const BETO = "66666666-6666-4666-8666-666666666666";
 
-function sessao(papel: Role = "agent") {
+function session(role: Role = "agent") {
   const user: AuthUser = {
     id: ANA,
     email: "ana@example.com",
@@ -25,87 +25,87 @@ function sessao(papel: Role = "agent") {
     avatar_url: null,
     is_platform_admin: false,
     idioma: "en" as const,
-    organizations: [{ organization_id: ORG, organization_name: "Org", role: papel }],
+    organizations: [{ organization_id: ORG, organization_name: "Org", role: role }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) =>
-    ROLE_RANK[papel] >= ROLE_RANK[min]
-      ? { ok: true, user, org: { orgId: ORG, name: "Org", role: papel } }
+    ROLE_RANK[role] >= ROLE_RANK[min]
+      ? { ok: true, user, org: { orgId: ORG, name: "Org", role: role } }
       : { ok: false, response: fail("forbidden_role", `Requer role >= ${min}.`, 403, {}) },
   );
 }
 
-/** Dublê do PostgREST que ANOTA os filtros aplicados (eq e is). */
-function fazerSupabase() {
-  const filtros: Array<[string, string, unknown]> = [];
+
+function doSupabase() {
+  const filters: Array<[string, string, unknown]> = [];
   const elo: Record<string, unknown> = {};
   for (const metodo of ["select", "order", "limit", "in", "gte", "lte"]) elo[metodo] = () => elo;
-  elo.eq = (coluna: string, valor: unknown) => (filtros.push(["eq", coluna, valor]), elo);
-  elo.is = (coluna: string, valor: unknown) => (filtros.push(["is", coluna, valor]), elo);
-  elo.then = (res: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(res);
+  elo.eq = (column: string, value: unknown) => (filters.push(["eq", column, value]), elo);
+  elo.is = (column: string, value: unknown) => (filters.push(["is", column, value]), elo);
+  elo.then = (response: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(response);
   vi.mocked(createClient).mockResolvedValue({ from: () => elo } as never);
-  return filtros;
+  return filters;
 }
 
-async function listar(qs: string) {
+async function list(qs: string) {
   const { GET } = await import("@/app/api/v1/tasks/route");
   return GET(new NextRequest(`http://localhost/api/v1/tasks${qs}`));
 }
 
 describe("GET /api/v1/tasks?assigned_to=", () => {
-  it("com o id de um membro, filtra pelas tarefas DELE", async () => {
-    sessao();
-    const filtros = fazerSupabase();
-    const res = await listar(`?aberto=true&assigned_to=${BETO}`);
-    expect(res.status).toBe(200);
-    expect(filtros).toContainEqual(["eq", "assigned_to", BETO]);
+  it("with a member's id, filters by HIS tasks", async () => {
+    session();
+    const filters = doSupabase();
+    const response = await list(`?aberto=true&assigned_to=${BETO}`);
+    expect(response.status).toBe(200);
+    expect(filters).toContainEqual(["eq", "assigned_to", BETO]);
   });
 
-  it("`ninguem` traz as SEM responsável (is null), não as de todo mundo", async () => {
-    sessao();
-    const filtros = fazerSupabase();
-    const res = await listar("?assigned_to=ninguem");
-    expect(res.status).toBe(200);
-    expect(filtros).toContainEqual(["is", "assigned_to", null]);
-    expect(filtros.filter(([op, coluna]) => op === "eq" && coluna === "assigned_to")).toEqual([]);
+  it("`ninguem` brings the SEM responsible (is null), not everyone's", async () => {
+    session();
+    const filters = doSupabase();
+    const response = await list("?assigned_to=ninguem");
+    expect(response.status).toBe(200);
+    expect(filters).toContainEqual(["is", "assigned_to", null]);
+    expect(filters.filter(([op, column]) => op === "eq" && column === "assigned_to")).toEqual([]);
   });
 
-  it("sem o parâmetro, não filtra por responsável — o comportamento de antes", async () => {
-    sessao();
-    const filtros = fazerSupabase();
-    await listar("?aberto=true");
-    expect(filtros.filter(([, coluna]) => coluna === "assigned_to")).toEqual([]);
-    // e a organização continua no filtro, como sempre
-    expect(filtros).toContainEqual(["eq", "organization_id", ORG]);
+  it("without the parameter, does not filter by responsible party — the behavior as before", async () => {
+    session();
+    const filters = doSupabase();
+    await list("?aberto=true");
+    expect(filters.filter(([, column]) => column === "assigned_to")).toEqual([]);
+
+    expect(filters).toContainEqual(["eq", "organization_id", ORG]);
   });
 
-  it("`me` é resolvido pelo usuário da SESSÃO, não por um id do navegador", async () => {
-    sessao();
-    const filtros = fazerSupabase();
-    const res = await listar("?assigned_to=me");
-    expect(res.status).toBe(200);
-    expect(filtros).toContainEqual(["eq", "assigned_to", ANA]);
+  it("`me` is resolved by the SESSION user, not a browser id", async () => {
+    session();
+    const filters = doSupabase();
+    const response = await list("?assigned_to=me");
+    expect(response.status).toBe(200);
+    expect(filters).toContainEqual(["eq", "assigned_to", ANA]);
   });
 
-  it("valor que não é id nem `ninguem` é recusado (422), não vira 'todos' em silêncio", async () => {
-    sessao();
-    fazerSupabase();
-    const res = await listar("?assigned_to=mariana");
-    expect(res.status).toBe(422);
+  it("value that is not id nor `ninguem` is rejected (422), does not become 'all' in silence", async () => {
+    session();
+    doSupabase();
+    const response = await list("?assigned_to=mariana");
+    expect(response.status).toBe(422);
   });
 });
 
-describe("o filtro da tela → o parâmetro da rota", () => {
-  it("todos = sem parâmetro; minhas = `me` (a rota resolve pela sessão); ninguem e id passam como estão", () => {
+describe("the screen filter → the route parameter", () => {
+  it("all = no parameter; my = `me` (the route resolves through the session); nobody and id pass as they are", () => {
     expect(responsavelDoFiltro("todos")).toBeUndefined();
     expect(responsavelDoFiltro("eu")).toBe("me");
     expect(responsavelDoFiltro("ninguem")).toBe("ninguem");
     expect(responsavelDoFiltro(BETO)).toBe(BETO);
   });
 
-  it("a tela usa o filtro e manda para a rota (o fio que some sem barulho)", () => {
-    const tela = readFileSync("app/app/tasks/_components/TarefasClient.tsx", "utf8");
-    expect(tela).toMatch(/assigned_to: responsavelDoFiltro\(responsavel\)/);
-    expect(tela).toMatch(/aria-label=\{t\("Responsável"\)\}/);
+  it("the screen uses the filter and sends it to the route (the wire that disappears without noise)", () => {
+    const screen = readFileSync("app/app/tasks/_components/TarefasClient.tsx", "utf8");
+    expect(screen).toMatch(/assigned_to: responsavelDoFiltro\(responsavel\)/);
+    expect(screen).toMatch(/aria-label=\{t\("Responsável"\)\}/);
     const hook = readFileSync("hooks/tasks/useTasks.ts", "utf8");
     expect(hook).toMatch(/params\.set\("assigned_to", filtros\.assigned_to\)/);
   });

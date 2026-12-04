@@ -9,7 +9,7 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
   auth: { persistSession: false },
 });
 const ORG = "6e567068-fd1c-4f94-ae1f-40e0334be190";
-const VIVO = "35bf4ac9-c5e0-4f7d-846a-99b1bcc92d69";
+const ALIVE = "35bf4ac9-c5e0-4f7d-846a-99b1bcc92d69";
 
 async function main(): Promise<void> {
   const user = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
@@ -24,36 +24,36 @@ async function main(): Promise<void> {
   await new Promise((r) => setTimeout(r, 2500));
   await user.realtime.setAuth(s!.session!.access_token);
 
-  const chegaram = new Set<string>();
-  const canal = user
+  const arrived = new Set<string>();
+  const channel = user
     .channel("owner-kind")
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "crm_lead_activities" }, (p) => {
       const id = (p as { new?: { lead_id?: string } }).new?.lead_id;
-      if (id) chegaram.add(id);
+      if (id) arrived.add(id);
     });
-  await new Promise<void>((res, rej) =>
-    canal.subscribe((st) => (st === "SUBSCRIBED" ? res() : st === "CHANNEL_ERROR" ? rej(new Error(st)) : undefined)),
+  await new Promise<void>((response, rej) =>
+    channel.subscribe((st) => (st === "SUBSCRIBED" ? response() : st === "CHANNEL_ERROR" ? rej(new Error(st)) : undefined)),
   );
   await new Promise((r) => setTimeout(r, 6000));
 
-  const porOwner = async (kind: string | null) => {
-    const q = admin.from("crm_leads").select("id, title").eq("pipeline_id", VIVO).order("id");
+  const byOwner = async (kind: string | null) => {
+    const q = admin.from("crm_leads").select("id, title").eq("pipeline_id", ALIVE).order("id");
     const { data } = await (kind === null ? q.is("owner_kind", null) : q.eq("owner_kind", kind));
     return (data ?? []) as Array<{ id: string; title: string }>;
   };
-  const ai = await porOwner("ai");
-  const humano = await porOwner("user");
-  console.info(`no MESMO pipeline: ${ai.length} com dono agente · ${humano.length} com dono humano`);
+  const ai = await byOwner("ai");
+  const human = await byOwner("user");
+  console.info(`no MESMO pipeline: ${ai.length} com dono agente · ${human.length} com dono humano`);
 
-  // Alternado: ai, user, ai, user... e afastados. Se só os `ai` sumirem, é a
-  // propriedade da linha; se os vizinhos `user` sumirem junto, é o LOTE.
-  const grade: Array<{ id: string; owner: string }> = [];
-  for (let i = 0; i < Math.max(ai.length, humano.length); i++) {
-    if (ai[i]) grade.push({ id: ai[i]!.id, owner: "ai" });
-    if (humano[i]) grade.push({ id: humano[i]!.id, owner: "user" });
+
+
+  const grid: Array<{ id: string; owner: string }> = [];
+  for (let i = 0; i < Math.max(ai.length, human.length); i++) {
+    if (ai[i]) grid.push({ id: ai[i]!.id, owner: "ai" });
+    if (human[i]) grid.push({ id: human[i]!.id, owner: "user" });
   }
 
-  for (const g of grade) {
+  for (const g of grid) {
     await admin.from("crm_lead_activities").insert({
       organization_id: ORG,
       lead_id: g.id,
@@ -63,20 +63,20 @@ async function main(): Promise<void> {
       actor_kind: "system",
       reason: `owner_kind=${g.owner}`,
     });
-    await new Promise((r) => setTimeout(r, 2500)); // folga: lotes separados
+    await new Promise((r) => setTimeout(r, 2500));
   }
   await new Promise((r) => setTimeout(r, 8000));
 
-  const linha = (o: string) => {
-    const doTipo = grade.filter((g) => g.owner === o);
-    const ok = doTipo.filter((g) => chegaram.has(g.id)).length;
-    return `${ok}/${doTipo.length}`;
+  const row = (o: string) => {
+    const doType = grid.filter((g) => g.owner === o);
+    const ok = doType.filter((g) => arrived.has(g.id)).length;
+    return `${ok}/${doType.length}`;
   };
-  console.info(`\nchegaram · dono AGENTE: ${linha("ai")} · dono HUMANO: ${linha("user")}`);
-  const perdidos = grade.filter((g) => !chegaram.has(g.id));
-  if (perdidos.length) {
+  console.info(`\nchegaram · dono AGENTE: ${row("ai")} · dono HUMANO: ${row("user")}`);
+  const lost = grid.filter((g) => !arrived.has(g.id));
+  if (lost.length) {
     console.info("perdidos:");
-    for (const p of perdidos) console.info(`  ${p.id.slice(0, 8)} owner=${p.owner}`);
+    for (const p of lost) console.info(`  ${p.id.slice(0, 8)} owner=${p.owner}`);
   } else {
     console.info("nenhum perdido — owner_kind NÃO explica o defeito nesta janela");
   }

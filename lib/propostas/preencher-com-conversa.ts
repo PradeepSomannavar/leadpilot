@@ -15,24 +15,21 @@ export interface SugestaoDeValor {
 
 /** `null` para mensagem sem corpo textual (mídia sem transcrição) — nunca vira linha vazia. */
 export function linhaDaMensagem(direction: string, body: string | null): string | null {
-  const texto = (body ?? "").trim();
-  if (texto === "") return null;
-  const quem = direction === "inbound" ? "Client" : "Agent";
-  return `${quem}: ${texto}`;
+  const text = (body ?? "").trim();
+  if (text === "") return null;
+  const who = direction === "inbound" ? "Client" : "Agent";
+  return `${who}: ${text}`;
 }
 
-/**
- * Monta o texto da conversa na ordem em que as mensagens chegam (mais antiga
- * primeiro — quem chama já ordena assim, ver Task 4).
- */
-export function montarTranscricao(mensagens: Array<{ direction: string; body: string | null }>): string {
-  return mensagens
+
+export function montarTranscricao(messagesLocal: Array<{ direction: string; body: string | null }>): string {
+  return messagesLocal
     .map((m) => linhaDaMensagem(m.direction, m.body))
-    .filter((linha): linha is string => linha !== null)
+    .filter((row): row is string => row !== null)
     .join("\n");
 }
 
-const respostaShape = {
+const responseShape = {
   sugestoes: z
     .array(z.object({ campo: z.string(), valor: z.string() }))
     .describe(
@@ -40,10 +37,7 @@ const respostaShape = {
     ),
 };
 
-/**
- * Sugere valores para os campos que faltam no documento, lendo a conversa —
- * D5/D6 da spec de 26/09:
- */
+
 export async function sugerirValoresDaConversa(input: {
   campos: CampoParaSugestao[];
   transcricao: string;
@@ -73,17 +67,17 @@ export async function sugerirValoresDaConversa(input: {
       "You read a support conversation and suggest values only for the fields the list asks for, calling the sugerir_valores tool. Rules: (1) only suggest a field that's in the received list — never make up a new path; (2) only suggest a value the conversation really stated — never infer or complete on your own; (3) a field without a clear answer in the conversation stays out of the list, never with an empty or guessed value.",
     messages,
     tools: {
-      sugerir_valores: tool({ inputSchema: z.object(respostaShape), execute: async (args) => args }),
+      sugerir_valores: tool({ inputSchema: z.object(responseShape), execute: async (args) => args }),
     },
   });
 
-  const chamada = result.toolCalls?.find((c) => c.toolName === "sugerir_valores");
-  if (!chamada) return [];
-  const parsed = z.object(respostaShape).safeParse(chamada.input);
+  const call = result.toolCalls?.find((c) => c.toolName === "sugerir_valores");
+  if (!call) return [];
+  const parsed = z.object(responseShape).safeParse(call.input);
   if (!parsed.success) return [];
 
-  const porCaminho = new Map(input.campos.map((c) => [c.caminho, c.rotulo]));
+  const byPath = new Map(input.campos.map((c) => [c.caminho, c.rotulo]));
   return parsed.data.sugestoes
-    .filter((s) => porCaminho.has(s.campo) && s.valor.trim() !== "")
-    .map((s) => ({ campo: s.campo, rotulo: porCaminho.get(s.campo)!, valor: s.valor.trim() }));
+    .filter((s) => byPath.has(s.campo) && s.valor.trim() !== "")
+    .map((s) => ({ campo: s.campo, rotulo: byPath.get(s.campo)!, valor: s.valor.trim() }));
 }

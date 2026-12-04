@@ -8,9 +8,9 @@ export type MetadadosDaCampanhaGoogle = NonNullable<AtribuicaoDeAnuncio["metadad
 
 export const CHAVES_DE_METADADOS_GOOGLE = CHAVES_DE_METADADOS_DA_CAMPANHA;
 
-// Só parâmetros EXPLICITAMENTE destinados a IDs. Uma UTM numérica continua
+
 // sendo rótulo; gclid/gbraid/wbraid identificam o clique, nunca a conta.
-const ALIASES_DE_ID = {
+const ALIASES_OF_ID = {
   google_campaign_id: ["google_campaign_id", "campaignid", "campaign_id"],
   google_adgroup_id: ["google_adgroup_id", "adgroupid", "adgroup_id"],
   google_ad_id: ["google_ad_id", "creative", "ad_id"],
@@ -19,10 +19,10 @@ const ALIASES_DE_ID = {
 
 export const CHAVES_DE_CAPTURA_GOOGLE = [
   ...CHAVES_DE_METADADOS_GOOGLE,
-  ...Object.values(ALIASES_DE_ID).flat(),
+  ...Object.values(ALIASES_OF_ID).flat(),
 ] as const;
 
-const rotulo = z
+const label = z
   .string()
   .trim()
   .min(1)
@@ -38,39 +38,39 @@ const id = z
   .string()
   .trim()
   .regex(/^[0-9]{1,30}$/);
-const conta = z
+const account = z
   .string()
   .trim()
   .regex(/^(?:[0-9]{10}|[0-9]{3}-[0-9]{3}-[0-9]{4})$/)
   .transform((v) => v.replaceAll("-", ""));
 
 /** Mesma lista no clique, na leitura do recibo e na estampa; nunca espalha query_raw. */
-export function normalizarMetadadosGoogle(carga: unknown): MetadadosDaCampanhaGoogle {
-  if (!carga || typeof carga !== "object" || Array.isArray(carga)) return {};
-  const entrada = Object.fromEntries(
-    Object.entries(carga).map(([k, v]) => [k.trim().toLowerCase(), v]),
+export function normalizarMetadadosGoogle(payload: unknown): MetadadosDaCampanhaGoogle {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return {};
+  const entry = Object.fromEntries(
+    Object.entries(payload).map(([k, v]) => [k.trim().toLowerCase(), v]),
   );
-  // A forma canônica ganha de variações de caixa vindas de importação,
-  // inclusive quando contém null para limpar uma origem parcial anterior.
-  for (const chave of CHAVES_DE_CAPTURA_GOOGLE) {
-    if (Object.hasOwn(carga, chave)) entrada[chave] = (carga as Record<string, unknown>)[chave];
+
+
+  for (const key of CHAVES_DE_CAPTURA_GOOGLE) {
+    if (Object.hasOwn(payload, key)) entry[key] = (payload as Record<string, unknown>)[key];
   }
-  const resultado: MetadadosDaCampanhaGoogle = {};
-  for (const chave of CHAVES_DE_METADADOS_GOOGLE) {
-    if (!chave.startsWith("utm_")) continue;
-    const lido = rotulo.safeParse(entrada[chave]);
-    if (lido.success) resultado[chave] = lido.data;
+  const result: MetadadosDaCampanhaGoogle = {};
+  for (const key of CHAVES_DE_METADADOS_GOOGLE) {
+    if (!key.startsWith("utm_")) continue;
+    const read = label.safeParse(entry[key]);
+    if (read.success) result[key] = read.data;
   }
-  for (const [chave, aliases] of Object.entries(ALIASES_DE_ID)) {
-    // Campo canônico presente é definitivo: null/valor inválido não pode
-    // ressuscitar um alias antigo que o merge do cadastro preservou.
-    const candidatos = Object.hasOwn(entrada, chave) ? [chave] : aliases;
-    for (const alias of candidatos) {
-      const lido = (chave === "google_customer_id" ? conta : id).safeParse(entrada[alias]);
-      if (!lido.success) continue;
-      resultado[chave as keyof typeof ALIASES_DE_ID] = lido.data;
+  for (const [key, aliases] of Object.entries(ALIASES_OF_ID)) {
+
+
+    const candidates = Object.hasOwn(entry, key) ? [key] : aliases;
+    for (const alias of candidates) {
+      const read = (key === "google_customer_id" ? account : id).safeParse(entry[alias]);
+      if (!read.success) continue;
+      result[key as keyof typeof ALIASES_OF_ID] = read.data;
       break;
     }
   }
-  return resultado;
+  return result;
 }

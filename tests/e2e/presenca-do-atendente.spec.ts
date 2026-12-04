@@ -4,8 +4,8 @@ import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
 
 test.describe.configure({ timeout: 180_000 });
 
-test.describe("Sinal de presença do atendente", () => {
-  test("com a aba aberta, o sinal sai sozinho — e a Equipe mostra quem está aí", async ({ page }) => {
+test.describe("Attendant presence sign", () => {
+  test("with the flap open, the signal comes out on its own — and the Team shows who is there", async ({ page }) => {
     const batidas: string[] = [];
     await page.route("**/api/v1/attendants/presence", async (route) => {
       batidas.push(new Date().toISOString());
@@ -21,14 +21,12 @@ test.describe("Sinal de presença do atendente", () => {
       })
       .toBeGreaterThan(0);
 
-    // E o efeito na tela de quem administra: a Equipe diz quem está com a tela
-    // aberta. O seletor é o nome da pessoa logada, que o seed garante existir.
     await page.goto("/app/team");
 
     await page.getByRole("tab", { name: /atendimento|atención|attendance/i }).click();
 
-    const selo = page.getByTestId("presenca").first();
-    await expect(selo).toBeVisible({ timeout: 30_000 });
-    await expect(selo).toHaveAttribute("data-presente", "sim", { timeout: 30_000 });
+    const badge = page.getByTestId("presenca").first();
+    await expect(badge).toBeVisible({ timeout: 30_000 });
+    await expect(badge).toHaveAttribute("data-presente", "sim", { timeout: 30_000 });
   });
 });

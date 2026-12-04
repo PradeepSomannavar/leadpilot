@@ -10,20 +10,20 @@ import { toast } from "sonner";
 import { entregarAviso } from "./deliver";
 import { MarcaDoCanal, aderecosDoAviso } from "./marca-do-aviso";
 
-const CANAL_SEM_ICONE = "var(--color-text-muted)";
+const CHANNEL_WITHOUT_ICON = "var(--color-text-muted)";
 
-function opcoesDoUltimoToast(): {
+function optionsOfLastToast(): {
   icon?: ReactElement;
   style?: { borderLeft?: string };
   description?: string;
   action?: { label: string };
 } {
-  const chamada = vi.mocked(toast).mock.calls.at(-1);
-  if (!chamada) throw new Error("nenhum toast foi entregue");
-  return chamada[1] as unknown as ReturnType<typeof opcoesDoUltimoToast>;
+  const call = vi.mocked(toast).mock.calls.at(-1);
+  if (!call) throw new Error("nenhum toast foi entregue");
+  return call[1] as unknown as ReturnType<typeof optionsOfLastToast>;
 }
 
-function avisoDeMensagem(canal?: string): void {
+function noticeOfMessage(channel?: string): void {
   entregarAviso({
     category: "message",
     kind: "message_inbound",
@@ -31,11 +31,11 @@ function avisoDeMensagem(canal?: string): void {
     body: "oi",
     tag: "conv-1",
     href: "/app/inbox?id=conv-1",
-    ...(canal === undefined ? {} : { canal }),
+    ...(channel === undefined ? {} : { canal: channel }),
   });
 }
 
-describe("entregarAviso com canal", () => {
+describe("entregarAviso with channel", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("sem servidor no teste"))));
   });
@@ -46,37 +46,37 @@ describe("entregarAviso com canal", () => {
     vi.clearAllMocks();
   });
 
-  it("WhatsApp: faixa verde e ícone da rede no toast", () => {
-    avisoDeMensagem("whatsapp");
+  it("WhatsApp: faixa verde and ícone of the rede in the toast", () => {
+    noticeOfMessage("whatsapp");
 
-    const opcoes = opcoesDoUltimoToast();
-    expect(opcoes.style?.borderLeft).toBe("3px solid var(--color-canal-whatsapp)");
-    expect(opcoes.icon, "o aviso não carrega marca nenhuma").toBeDefined();
-    // O que o leitor de tela lê — em texto, não em cor.
-    expect(renderToStaticMarkup(opcoes.icon as ReactElement)).toContain("Channel: WhatsApp");
+    const options = optionsOfLastToast();
+    expect(options.style?.borderLeft).toBe("3px solid var(--color-canal-whatsapp)");
+    expect(options.icon, "o aviso não carrega marca nenhuma").toBeDefined();
+
+    expect(renderToStaticMarkup(options.icon as ReactElement)).toContain("Channel: WhatsApp");
   });
 
-  it("Telegram: faixa azul e nome da rede em texto", () => {
-    avisoDeMensagem("telegram");
+  it("Telegram: faixa azul and name of the rede in texto", () => {
+    noticeOfMessage("telegram");
 
-    const opcoes = opcoesDoUltimoToast();
-    expect(opcoes.style?.borderLeft).toBe("3px solid var(--color-canal-telegram)");
-    expect(renderToStaticMarkup(opcoes.icon as ReactElement)).toContain("Channel: Telegram");
+    const options = optionsOfLastToast();
+    expect(options.style?.borderLeft).toBe("3px solid var(--color-canal-telegram)");
+    expect(renderToStaticMarkup(options.icon as ReactElement)).toContain("Channel: Telegram");
   });
 
-  it("canal desconhecido não quebra o aviso: faixa neutra e nenhum logo inventado", () => {
-    expect(() => avisoDeMensagem("orkut")).not.toThrow();
+  it("channel unknown nãthe quebra the aviso: faixa neutra and none logo inventado", () => {
+    expect(() => noticeOfMessage("orkut")).not.toThrow();
 
-    const opcoes = opcoesDoUltimoToast();
-    expect(opcoes.style?.borderLeft).toBe(`3px solid ${CANAL_SEM_ICONE}`);
-    const html = renderToStaticMarkup(opcoes.icon as ReactElement);
+    const options = optionsOfLastToast();
+    expect(options.style?.borderLeft).toBe(`3px solid ${CHANNEL_WITHOUT_ICON}`);
+    const html = renderToStaticMarkup(options.icon as ReactElement);
     expect(html).not.toContain("<svg");
     expect(html).toContain("Channel");
-    // O aviso continua levando para a conversa.
-    expect(opcoes.action?.label).toBe("Open conversation");
+
+    expect(options.action?.label).toBe("Open conversation");
   });
 
-  it("aviso SEM canal declarado sai idêntico ao de antes (lead, menção, exportação)", () => {
+  it("aviso without channel declarado leaves idêntico to the of before (lead, mençãthe, exportaçãthe)", () => {
     entregarAviso({
       category: "lead_assigned",
       kind: "lead_assigned",
@@ -84,19 +84,19 @@ describe("entregarAviso com canal", () => {
       body: "Carlos",
     });
 
-    const opcoes = opcoesDoUltimoToast();
-    expect(opcoes.icon).toBeUndefined();
-    expect(opcoes.style).toBeUndefined();
+    const options = optionsOfLastToast();
+    expect(options.icon).toBeUndefined();
+    expect(options.style).toBeUndefined();
   });
 });
 
 describe("aderecosDoAviso", () => {
-  it("é `null` sem canal — quem não declara não ganha marca", () => {
+  it("é `null` without channel — quem nãthe declara nãthe ganha marca", () => {
     expect(aderecosDoAviso(undefined)).toBeNull();
     expect(aderecosDoAviso(null)).toBeNull();
   });
 
-  it("com canal, devolve ícone e faixa do token da rede", () => {
+  it("with channel, returns ícone and faixa of the token of the rede", () => {
     expect(aderecosDoAviso("whatsapp")).toEqual({
       icon: createElement(MarcaDoCanal, { canal: "whatsapp" }),
       style: { borderLeft: "3px solid var(--color-canal-whatsapp)" },
@@ -105,7 +105,7 @@ describe("aderecosDoAviso", () => {
 });
 
 describe("MarcaDoCanal", () => {
-  it("o nome do canal vai em TEXTO escondido, e o ícone fica fora da árvore acessível", () => {
+  it("the name of the channel vai in TEXTO escondido, and the ícone stays fora of the árvore acessível", () => {
     const html = renderToStaticMarkup(createElement(MarcaDoCanal, { canal: "instagram" }));
     expect(html).toContain("Channel: Instagram");
     expect(html).toMatch(/sr-only[^>]*>Channel: Instagram</);

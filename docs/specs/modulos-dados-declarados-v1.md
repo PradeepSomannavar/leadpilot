@@ -1,54 +1,54 @@
-# Spec — Módulo de dados declarados (classe `data`), onda 1
+# Spec — Declared data module (class `data`), wave 1
 
-**Status:** onda **1a entregue** (#2334, `40d03e2de`, 08/10/2026); onda **1b por fazer**. A decisão que
-a sustenta é a [ADR-0005](../adr/0005-plataforma-de-modulos-de-terceiro.md), aceita em 14/10/2026.
-**Escrita em:** `efed1d574` (02/10) como proposta. **Reescrita em:** `ccbae41fd` (14/10) como registro do
-que foi entregue e do que falta.
+**Status:** wave **1st delivered** (#2334, `40d03e2de`, 10/08/2026); wave **1b to do**. The decision that
+the support is [ADR-0005](../adr/0005-plataforma-de-modulos-de-terceiro.md), accepted on 10/14/2026.
+**Written on:** `efed1d574` (02/10) as a proposal. **Rewritten on:** `ccbae41fd` (14/10) as a record of
+what was delivered and what is missing.
 
-> A onda 1 entrega o seguinte: um terceiro publica um **arquivo declarativo**, o administrador da
-> instalação o instala, e aparecem no produto **tabelas reais, telas e ações de um nicho** — sem uma
-> linha de código do terceiro executando em lugar nenhum, sem contêiner novo, sem egress, sem RAM
-> adicional e com os dados dentro do backup do cliente.
+> Wave 1 delivers the following: a third party publishes a **declarative file**, the administrator of the
+> installation installs it, and **real tables, screens and actions from a niche** appear in the product — without a
+> line of code from third party running nowhere, no new container, no egress, no RAM
+> additional and with the data within the client backup.
 >
-> **Prova de aceite da onda inteira (1b):** portar o módulo de honorários, que hoje é código no
-> repositório, para um artefato declarado, **sem nenhum PR no Core**. As lacunas que essa prova vai
-> revelar já estão escritas no §7.3.
+> **Proof of acceptance of the entire wave (1b):** port the fees module, which is currently code in
+> repository, for a declared artifact, **without any PR in Core**. The gaps that this proof will
+> reveal are already written in §7.3.
 
-Como ler este documento: cada seção diz **o que existe** (com o caminho) e **o que falta**. Nada aqui
-que está marcado "existe" é promessa; nada marcado "falta" está construído. Quando duvidar, rode o
-comando que acompanha a seção.
-
----
-
-## 1. O que a onda 1 NÃO entrega
-
-Dito antes do resto, porque a doutrina proíbe anunciar o que não existe:
-
-- nenhum código de terceiro executa (isso é a classe `connected`, onda 2);
-- nenhuma integração externa, credencial de terceiro ou webhook de provedor;
-- nenhum envio de mensagem;
-- nenhum gancho no caminho quente (ingestão, dreno, turno, envio);
-- nenhuma vitrine pública nem cobrança (onda 4);
-- nenhuma avaliação, contagem de download ou telemetria.
+How to read this document: each section says **what is there** (with the path) and **what is missing**. Nothing here
+what is marked "exists" is a promise; nothing marked "missing" is built. When in doubt, turn the
+command that accompanies the section.
 
 ---
 
-## 2. O artefato
+## 1. What wave 1 DOES NOT deliver
 
-O mesmo pacote JSON estrito das extensões, com `profile: "data"`. Continua valendo: UTF-8, teto de
-bytes, parser estrito, nenhuma chave desconhecida, nenhum `null`, licença declarada, e **nenhuma URL**
-(o endereço vive no catálogo revisado — ADR-0003 D3). A validação é dupla: Zod no serviço
-(`lib/extensions/manifest.ts`) e o vocabulário fechado de novo no banco, no compilador.
+Said before the rest, because the doctrine prohibits announcing what does not exist:
 
-**Teto do artefato — falta.** Continua em 64 KiB (`EXTENSION_LIMITS.packageBytes` no TypeScript e
-`octet_length(p_document) not between 1 and 65536` em `fn_extensions_finish_install`). Um nicho com
-seis objetos e quarenta campos passa disso. A decisão é **aumentar o teto**, não compactar o JSON —
-texto legível é o que torna a revisão do catálogo possível. Entra na 1b.
+- no third-party code executes (this is class `connected`, wave 2);
+- no external integration, third-party credentials, or provider webhook;
+- no message sent;
+- no hooks on hot path (intake, drain, shift, send);
+- no public storefronts or charges (wave 4);
+- no ratings, download counts or telemetry.
 
-### 2.1 Objetos e campos
+---
 
-Os objetos moram na chave **`data`**, que o manifesto já reservava — nenhuma 14ª chave. O perfil
-declarativo continua exigindo `{"mode": "none"}`; o perfil de dados usa:
+## 2. The artifact
+
+The same strict JSON package as the extensions, with `profile: "data"`. Still valid: UTF-8, ceiling
+bytes, strict parser, no unknown keys, no `null`, declared license, and **no URL**
+(the address lives in the revised catalog — ADR-0003 D3). Validation is twofold: Zod on the job
+(`lib/extensions/manifest.ts`) and the vocabulary is closed again in the database, in the compiler.
+
+**Artifact ceiling — missing.** Continues at 64 KiB (`EXTENSION_LIMITS.packageBytes` at TypeScript and
+`octet_length(p_document) not between 1 and 65536` in `fn_extensions_finish_install`). A niche with
+six objects and forty fields is more than that. The decision is to **raise the ceiling**, not compress JSON —
+Readable text is what makes catalog review possible. Enter 1b.
+
+### 2.1 Objects and fields
+
+The objects live in the key **`data`**, which the manifest already reserved — no 14th key. The profile
+declarative continues to require `{"mode": "none"}`; the data profile uses:
 
 ```jsonc
 "data": {
@@ -67,52 +67,52 @@ declarativo continua exigindo `{"mode": "none"}`; o perfil de dados usa:
 }
 ```
 
-**Existe (1a)** — o que o validador e o compilador aceitam hoje:
+**There is (1a)** — what the validator and compiler accept today:
 
-| Item | Vocabulário em vigor |
+| Item | Current vocabulary |
 |---|---|
-| Chaves do objeto | `slug`, `rotulo`, `campos`, `refs` |
-| Tipos de campo | `texto`, `texto_longo`, `inteiro`, `booleano`, `data`, `data_hora`, `dinheiro` (vira `<campo>_cents bigint` + `<campo>_moeda text` com CHECK de 3 letras) |
-| `refs.entidade` | só `contato` (FK composta `(organization_id, <ref>_id)` → `contacts(organization_id, id)`) |
-| `refs.ao_apagar` | só `cascata` |
+| Object Keys | `slug`, `rotulo`, `campos`, `refs` |
+| Field Types | `texto`, `texto_longo`, `inteiro`, `booleano`, `data`, `data_hora`, `dinheiro` (becomes `<campo>_cents bigint` + `<campo>_moeda text` with 3-letter CHECK) |
+| `refs.entidade` | only `contato` (composite FK `(organization_id, <ref>_id)` → `contacts(organization_id, id)`) |
+| `refs.ao_apagar` | only `cascata` |
 
-Para conferir o vocabulário sem acreditar nesta tabela:
+To check the vocabulary without believing this table:
 
 ```bash
 grep -n 'export type ObjetoDeclarado' -A10 lib/extensions/manifest.ts
 grep -n "modulo_tipo_de_campo_desconhecido\|modulo_entidade_desconhecida\|modulo_acao_ao_apagar_nao_suportada" supabase/baseline.sql
 ```
 
-Tipo, entidade ou ação fora do vocabulário **recusa** — nunca vira coluna de palpite.
+Type, entity or action outside the vocabulary **refusal** — never becomes a guess column.
 
 **Falta (1b):**
 
-- chaves do objeto `escopo` (só `organizacao`), `unico`, `indices` e `privacidade`
-  (`{"pessoal": [...], "sensivel": [...]}`) — **o validador hoje recusa todas elas**;
-- tipos `decimal`, `escolha`, `escolha_multipla`, `arquivo`, `imagem` e as restrições de campo
+- object keys `escopo` (only `organizacao`), `unico`, `indices` and `privacidade`
+(`{"pessoal": [...], "sensivel": [...]}`) — **the validator today rejects all of them**;
+- types `decimal`, `escolha`, `escolha_multipla`, `arquivo`, `imagem` and field constraints
   (`min`, `max`, `opcoes`, `max_bytes`);
-- entidades `lead`, `conversa`, `compromisso`, `usuario` — a mesma allowlist da ADR-0005 D3.
-  **`comanda` não entra:** desde a 0619 (09/10) ela é o módulo opcional `financeiro`, e uma FK para
-  `sales` falharia onde ele não está instalado. Se um dia entrar, só condicionada à instalação do
-  módulo, no padrão de `financial_entries.sale_id`. `produto` também fica fora até haver demanda
-  medida;
-- `ao_apagar: "anula"` — precisa de `on delete set null (coluna)`; anular a FK composta inteira
-  tentaria anular `organization_id`, que é NOT NULL;
-- referência **entre objetos do próprio módulo** (ex.: parcela → contrato) — ver §7.3.
+- entities `lead`, `conversa`, `compromisso`, `usuario` — the same allowlist as ADR-0005 D3.
+**`comanda` does not enter:** since 0619 (09/10) it is the optional module `financeiro`, and an FK for
+`sales` would fail where it is not installed. If one day it enters, only subject to the installation of the
+module, in the pattern of `financial_entries.sale_id`. `produto` also stays out until there is demand
+  measured;
+- `ao_apagar: "anula"` — needs `on delete set null (coluna)`; cancel the entire composite FK
+would try to null `organization_id`, which is NOT NULL;
+- reference **between objects of the module itself** (e.g.: installment → contract) — see §7.3.
 
-`privacidade` não é enfeite: é o que liga o objeto à cascata de LGPD e ao export (§5). Campo marcado
-`pessoal` entra na anonimização do contato; `sensivel` acrescenta a proibição de sair da instalação
+`privacidade` is not decoration: it is what connects the object to the cascade of LGPD and to export (§5). Field marked
+`pessoal` enters into contact anonymization; `sensivel` adds prohibition on leaving the facility
 quando a classe `connected` existir.
 
-### 2.2 Telas
+### 2.2 Screens
 
-**Existe (1a):** um painel na ficha do contato (`components/modulos/FichasDoModulo.tsx`, montado em
-`app/app/contacts/[id]/_client.tsx`), que lista as fichas do módulo daquele contato. Ele só é
-desenhado onde há dado da própria empresa — painel sem nenhuma ficha não aparece. O módulo não
-declara nada de tela para isso: é o host que decide.
+**There is (1a):** a panel on the contact card (`components/modulos/FichasDoModulo.tsx`, mounted on
+`app/app/contacts/[id]/_client.tsx`), which lists the module records for that contact. He is just
+designed where there is data from the company itself — panel without any form does not appear. The module does not
+declares no screen for this: it's the host who decides.
 
-**Falta (1b):** telas declaradas, renderizadas pelo host com os componentes do próprio produto — o
-módulo **descreve**, não desenha:
+**Missing (1b):** declared screens, rendered by the host with the product's own components — the
+module **describes**, not draws:
 
 ```jsonc
 "telas": [{
@@ -128,109 +128,109 @@ módulo **descreve**, não desenha:
 "paineis": [{ "slot": "contato.lateral", "objeto": "odontograma", "vista": "lista", "colunas": ["dente"] }]
 ```
 
-Slots: `contato.lateral`, `lead.lateral`, `conversa.lateral`. Um slot é um lugar onde o host **já**
-mostra informação da entidade; não é um ponto de injeção arbitrário. A rota `/app/m/[modulo]` e o
-grupo "Módulos" na navegação (ADR-0005 D7) também são 1b.
+Slots: `contato.lateral`, `lead.lateral`, `conversa.lateral`. A slot is a place where the host **already**
+shows entity information; it is not an arbitrary injection point. The route `/app/m/[modulo]` and the
+"Modules" group in the navigation (ADR-0005 D7) are also 1b.
 
-### 2.3 Ações, eventos e ferramenta de IA — falta (1b)
+### 2.3 Actions, events and AI tool — missing (1b)
 
-Nada desta seção existe ainda. Tudo de catálogo fechado, implementado pelo **host**:
+Nothing from this section exists yet. Everything from a closed catalogue, implemented by **host**:
 
-- **Ações**: `criar`, `editar`, `remover`, `mudar_campo`, `lancar_no_caixa`, `criar_tarefa`,
-  `registrar_na_linha_do_tempo`. O módulo compõe; nunca traz lógica. `lancar_no_caixa` precisa
-  garantir **pagamento único** (o que `fn_honorarios_parcela_pagar` faz hoje em código), senão a prova
-  do §7.3 não fecha.
-- **Eventos emitidos** pelo próprio registro: `<objeto>.criado`, `<objeto>.alterado`,
-  `<objeto>.removido` — entram em `event_log` como qualquer fato, e ficam disponíveis como gatilho de
-  automação.
-- **Ferramenta de IA**: declarativa e **somente leitura** (`consultar <objeto> do contato atual`). A
-  descrição que o modelo vê é **gerada pelo host** a partir dos rótulos, nunca texto livre do pacote —
-  texto de terceiro no prompt já foi recusado na ADR-0003.
+- **Actions**: `criar`, `editar`, `remover`, `mudar_campo`, `lancar_no_caixa`, `criar_tarefa`,
+`registrar_na_linha_do_tempo`. The module comprises; never brings logic. `lancar_no_caixa` need
+guarantee **single payment** (what `fn_honorarios_parcela_pagar` does today in code), otherwise the proof
+of §7.3 does not close.
+- **Events issued** by the registry itself: `<objeto>.criado`, `<objeto>.alterado`,
+`<objeto>.removido` — enter `event_log` like any fact, and are available as a trigger
+automation.
+- **AI tool**: declarative and **read-only** (`consultar <objeto> do contato atual`). THE
+description the model sees is **host-generated** from the labels, never free text from the package —
+third-party text in the prompt has already been rejected in ADR-0003.
 
-### 2.4 Concessões
+### 2.4 Concessions
 
-**Existe (1a):** `dados.proprios`, na mesma tela de consentimento das outras permissões
+**There is (1a):** `dados.proprios`, on the same consent screen as the other permissions
 (`grep -n 'dados.proprios' lib/extensions/capacidades.ts`).
 
-**Falta (1b):** `contato.ler`, `lead.ler`, `lead.campos.escrever`, `linha_do_tempo.escrever`,
-`tarefa.criar`, `caixa.lancar`, `ia.consultar`, com consentimento por organização em frases legíveis
-(podendo consentir menos). Autoridade efetiva = declarado ∩ consentido ∩ papel de quem clica,
-revalidada na transação do efeito (ADR-0005 D4).
+**Missing (1b):** `contato.ler`, `lead.ler`, `lead.campos.escrever`, `linha_do_tempo.escrever`,
+`tarefa.criar`, `caixa.lancar`, `ia.consultar`, with consent by organization in readable sentences
+(consent may be narrower). Effective authority = declared ∩ consented ∩ role of the person clicking,
+revalidated in the effect transaction (ADR-0005 D4).
 
 ---
 
 ## 3. O compilador
 
-**Existe (1a).** Uma função fixa, `public.fn_modulo_dados_compilar(p_artifact_id uuid)` (migration
-0611 + apêndice no `baseline.sql`), `security definer`, executável só por `service_role`. Ela **não**
-gera nem grava função nova: lê o manifesto da linha de `extension_artifacts` — já admitida, imutável e
-auditada — e executa o DDL direto. É chamada só de dentro de `fn_extensions_finish_install`, na mesma
-transação do recibo da instalação. Por que o parâmetro ser um id preserva a ADR-0002 D4 está no
-cabeçalho da 0611:
+**There is (1a).** A fixed function, `public.fn_modulo_dados_compilar(p_artifact_id uuid)` (migration
+0611 + appendix in `baseline.sql`), `security definer`, executable only by `service_role`. She **doesn't**
+generates or writes new function: reads the manifest of the `extension_artifacts` line — already supported, immutable and
+audited — and performs direct DDL. It is only called from within `fn_extensions_finish_install`, in the same
+installation receipt transaction. Why does the parameter being an id preserve the ADR-0002 D4 is in
+0611 header:
 
 ```bash
 sed -n '1,24p' supabase/migrations/20261008130000_0611_modulo_de_dados_compilador.sql
 grep -n 'fn_modulo_dados_compilar' supabase/baseline.sql   # definição, grants e a única chamada
 ```
 
-Ordem do que ela faz hoje, e a razão de cada passo:
+Order of what she does today, and the reason for each step:
 
-1. **Validar** — o vocabulário fechado é conferido no serviço (Zod) e de novo no banco; o que o banco
-   não conhece levanta (`modulo_tipo_de_campo_desconhecido`, `modulo_entidade_desconhecida`,
-   `modulo_acao_ao_apagar_nao_suportada`).
-2. **Construir o nome**: `m_<publicador>_<modulo>_<objeto>`, com `-` virando `_` **no publicador e no módulo**; o slug do **objeto** entra como está (pode ter `-`, que o validador aceita: `^[a-z0-9]+(?:-[a-z0-9]+)*$`). Todo identificador
-   passa por `format(%I)`; nada do JSON entra como texto cru.
-3. **Criar a tabela** (`create table if not exists`) com `id`, `organization_id` com FK para
-   `organizations`, as colunas declaradas, as FKs **compostas por organização** — a checagem de FK
-   ignora RLS, então uma FK simples aceitaria id de outra organização — e `created_at`/`updated_at`.
-   O índice único `(organization_id, id)` em `contacts` que a FK composta exige é criado **no caminho
-   do schema** (0611), não na instalação: `create unique index` sem `concurrently` pararia a ingestão.
-4. **Fechar as portas**: `revoke all … from anon, authenticated` **antes** de
-   `fn_proteger_modulo_provisionado()`. Tabela de módulo é server-only — a leitura passa pela rota do
-   host, nunca pelo PostgREST direto.
-5. **Proteger** (`fn_proteger_modulo_provisionado()`: RLS ligada, isolamento por organização, travas
-   da sessão de suporte — ADR-0002 D5) e **avisar o PostgREST** (`pg_notify('pgrst', 'reload schema')`).
-   O reload é assíncrono: por alguns segundos depois de instalar, a leitura pode responder que a
-   tabela não está no cache. Limitação conhecida e declarada no corpo da função.
+1. **Validate** — the closed vocabulary is checked in the service (Zod) and again in the database; what does the bank
+don't know lift (`modulo_tipo_de_campo_desconhecido`, `modulo_entidade_desconhecida`,
+`modulo_acao_ao_apagar_nao_suportada`).
+2. **Build the name**: `m_<publicador>_<modulo>_<objeto>`, with `-` becoming `_` **in the publisher and in the module**; the **object** slug enters as is (it may have `-`, which the validator accepts: `^[a-z0-9]+(?:-[a-z0-9]+)*$`). All identifier
+passes through `format(%I)`; none of the JSON enters as raw text.
+3. **Create table** (`create table if not exists`) with `id`, `organization_id` with FK to
+`organizations`, the declared columns, the FKs **composed by organization** — the FK check
+ignores RLS, so a simple FK would accept another organization's id — and `created_at`/`updated_at`.
+The unique index `(organization_id, id)` on `contacts` that the composite FK requires is created **in the path
+from schema** (0611), not on installation: `create unique index` without `concurrently` would stop ingestion.
+4. **Close doors**: `revoke all … from anon, authenticated` **before**
+`fn_proteger_modulo_provisionado()`. Module table is server-only — reading goes through the
+host, never through PostgREST directly.
+5. **Protect** (`fn_proteger_modulo_provisionado()`: RLS on, organization isolation, locks
+support session — ADR-0002 D5) and **notify PostgREST** (`pg_notify('pgrst', 'reload schema')`).
+The reload is asynchronous: for a few seconds after installing, the read may respond that the
+table is not in cache. Known and declared limitation in the function body.
 
 **Falta (1b):**
 
-- **truncamento do nome com sufixo de hash** para caber em 63 bytes (`NAMEDATALEN`), colunas reservadas
-  recusadas, nome de policy por hash, e **conferência de quem é dono** da tabela antes de criar — um
-  módulo nunca escreve sobre a tabela de outro;
-- **`lock_timeout`** na compilação: a FK para `contacts` toma `SHARE ROW EXCLUSIVE`, e a ingestão de
-  WhatsApp está no ar;
-- CHECK das escolhas, índices e únicos declarados (dependem do vocabulário da 1b);
-- **conferência pós-provisionamento** com a regra da ADR-0005 (escolha 2): módulo de terceiro
-  **suspende e avisa**; só o oficial derruba a atualização (ADR-0002 D6);
-- registro das seções de LGPD (§5).
+- **name truncation with hash suffix** to fit in 63 bytes (`NAMEDATALEN`), reserved columns
+refused, policy name by hash, and **checking who owns** the table before creating — a
+module never writes to another's table;
+- **`lock_timeout`** in compilation: the FK for `contacts` takes `SHARE ROW EXCLUSIVE`, and the intake of
+WhatsApp is on the air;
+- CHECK of declared choices, indices and uniques (depends on 1b vocabulary);
+- **post-provisioning conference** with ADR-0005 rule (choice 2): third-party module
+**suspend and warn**; only the official drops the update (ADR-0002 D6);
+- registration of LGPD sections (§5).
 
-O que o compilador **nunca** faz: aceitar identificador cru do pacote, montar SQL por concatenação de
-texto do pacote, criar função que o pacote nomeie, tocar tabela do núcleo, ou criar role.
+What the compiler **never** does: accept raw package identifier, assemble SQL by concatenation of
+package text, create role that package names, play core table, or create role.
 
-### 3.1 Atualizar e remover
+### 3.1 Update and remove
 
-**Remover existe (1a)** pelo caminho das extensões (`fn_extensions_remove_installation`, o mesmo de
-`removeExtension` em `lib/extensions/service.ts`): é lógico e **preserva os dados** (não-negociável 7)
-— o painel sai, as tabelas ficam. Provado pela tela no segundo caso do e2e (§7.2). Apagar os dados é
-ação separada, que ainda não existe.
+**Remove exists (1a)** via the extensions path (`fn_extensions_remove_installation`, the same as
+`removeExtension` in `lib/extensions/service.ts`): is logical and **preserves data** (non-negotiable 7)
+— the panel leaves, the tables remain. Proved by the screen in the second case of e2e (§7.2). Deleting the data is
+separate action, which does not yet exist.
 
-**Atualizar falta (1b).** Hoje o compilador só roda na conclusão da instalação. O módulo de dados **não** entra em
-`modulos_instalados` (não aparece em `/admin/modulos`) nem em `fn_reaplicar_modulos_instalados`, então
-uma atualização do núcleo não o toca e uma versão nova do módulo **não recompila**.
+**Update missing (1b).** Today the compiler only runs when the installation is complete. The data module **doesn't** go into
+`modulos_instalados` (does not appear in `/admin/modulos`) nor in `fn_reaplicar_modulos_instalados`, then
+a core update doesn't touch it and a new module version **doesn't recompile**.
 
-- **Atualizar** deve recompilar a versão nova, e só quando o hash do artefato mudou (para não alongar a
-  janela em que o app fica parado). Mudança **compatível** (campo novo opcional, índice, tela) é
-  aplicada; **incompatível** (remover campo, apertar tipo, trocar FK) é recusada com código próprio —
-  quem precisa disso publica outra versão maior e migra, como o Core faz.
-- **Apagar** os dados de um módulo removido é ação separada, com consequência escrita na tela e as
-  regras de LGPD do domínio.
-- **Liga/desliga por organização**: hoje o corte é por instalação, e o cabeçalho da 0611 explica por
-  que `organization_extensions.enabled` não serve ao perfil `data` como está.
+- **Update** should recompile the new version, and only when the artifact hash has changed (so as not to lengthen the
+window where the app stops). **Compatible** change (optional new field, index, screen) is
+applied; **incompatible** (remove field, press type, change FK) is rejected with its own code —
+whoever needs this publishes another larger version and migrates, like Core does.
+- **Deleting** the data of a removed module is a separate action, with consequences written on the screen and the
+LGPD rules of the domain.
+- **On/off by organization**: today the cut-off is by installation, and the 0611 header explains why
+that `organization_extensions.enabled` does not serve the profile `data` as it is.
 
 ---
 
-## 4. Escrita e leitura
+## 4. Writing and reading
 
 **Existe (1a):**
 
@@ -238,10 +238,10 @@ uma atualização do núcleo não o toca e uma versão nova do módulo **não re
 GET    /api/v1/modulos/{modulo}/{objeto}            lista (filtro opcional ?contato=, limite ≤ 200)
 ```
 
-`app/api/v1/modulos/[modulo]/[objeto]/route.ts`. A organização vem da sessão (`requireRole`), nunca da
-URL; o nome da tabela é derivado do que está instalado (`lib/modulos/dados/tabela.ts`), e o que não
-casa é 404. Como a tabela é server-only, esta rota é o **único** caminho de leitura — o filtro por
-organização existe só ali, no código.
+`app/api/v1/modulos/[modulo]/[objeto]/route.ts`. Organization comes from the session (`requireRole`), never from
+URL; the table name is derived from what is installed (`lib/modulos/dados/tabela.ts`), and what is not
+home is 404. Since the table is server-only, this route is the **only** read path — the filter by
+organization exists only there, in the code.
 
 **Falta (1b):**
 
@@ -251,89 +251,89 @@ PATCH  /api/v1/modulos/{modulo}/{objeto}/{id}       altera (precondição por re
 DELETE /api/v1/modulos/{modulo}/{objeto}/{id}       remove
 ```
 
-Todas resolvem a organização do **cookie ou do token**, nunca do corpo; conferem concessão e papel;
-validam contra o schema declarado; auditam com o ator `module` e o módulo nomeado; e aplicam a cota em
-**bytes**, atomicamente na escrita (o plano gratuito tem 500 MB para a instalação inteira). Cursor
-opaco na listagem também é 1b.
+They all resolve the organization of the **cookie or token**, never the body; confer concession and role;
+validate against the declared schema; audit with the actor `module` and the named module; and apply the quota in
+**bytes**, atomically on write (the free plan is 500 MB for the entire installation). Cursor
+opaque in the listing is also 1b.
 
 ---
 
-## 5. LGPD, export e varreduras
+## 5. LGPD, export and scans
 
-**O mecanismo existe — e é anterior a esta spec.** A 0485 (28/09) criou `modulo_secoes_lgpd` e o
-gatilho `trg_lgpd_secoes_de_modulo` (`after update of is_anonymized` em `contacts`), que redige as
-seções que cada módulo declara, sem reescrever a função de cascata (ADR-0002 D8). O módulo oficial
-`financeiro` já registra a sua seção ali.
+**The mechanism exists — and is prior to this spec.** 0485 (28/09) created `modulo_secoes_lgpd` and the
+trigger `trg_lgpd_secoes_de_modulo` (`after update of is_anonymized` into `contacts`), which writes the
+sections that each module declares, without rewriting the cascade function (ADR-0002 D8). The official module
+`financeiro` already registers your section there.
 
 ```bash
 grep -n 'create table if not exists public.modulo_secoes_lgpd' -A10 supabase/baseline.sql
 grep -n 'create trigger trg_lgpd_secoes_de_modulo' -A4 supabase/baseline.sql
 ```
 
-**Falta (1b), e é lacuna aberta da onda 1:**
+**Missing (1b), and it is an open gap in wave 1:**
 
-- o compilador **não registra** seção nenhuma em `modulo_secoes_lgpd`. Os campos `pessoal` de um
-  módulo de dados **hoje não são anonimizados** quando o contato é. (Apagar o contato apaga as fichas,
-  pela FK `cascata`; anonimizar não apaga.) A correção é o compilador registrar a seção dos campos
-  `pessoal` no mesmo passo em que cria a tabela;
-- **limite de nome:** `modulo_secoes_lgpd.tabela` aceita no máximo 41 caracteres e **não aceita `-`**
-  (`^[a-z][a-z0-9_]{1,40}$`), menos que os 63 que `m_<pub>_<mod>_<obj>` pode alcançar — e o slug do objeto pode trazer `-`. A 1b resolve as duas coisas juntas (sanitizar e truncar, ou alargar o CHECK). Ou o
-  truncamento do §3 corta em 41, ou uma migration alarga o CHECK — a escolha é feita junto com o
+- the compiler **does not register** any section in `modulo_secoes_lgpd`. The fields `pessoal` of a
+data module **today is not anonymized** when the contact is. (Deleting the contact erases the chips,
+by FK `cascata`; anonymize does not delete.) The fix is for the compiler to register the fields section
+`pessoal` in the same step as creating the table;
+- **name limit:** `modulo_secoes_lgpd.tabela` accepts a maximum of 41 characters and **does not accept `-`**
+(`^[a-z][a-z0-9_]{1,40}$`), less than the 63 that `m_<pub>_<mod>_<obj>` can reach — and the object slug can read `-`. 1b solves both things together (sanitize and truncate, or extend CHECK). Or the
+truncation of §3 cuts it to 41, or a migration extends the CHECK — the choice is made together with the
   truncamento;
-- **export** que não conseguir ler uma seção de módulo marca o resultado como **parcial**, nunca como
+- **export** that fails to read a module section marks the result as **partial**, never as
   completo;
-- as varreduras de RLS, de `security definer` e da cascata rodam também sobre um banco **com módulos
-  instalados**, senão tabela compilada fica fora delas. E a varredura por **DDL em `security definer`**
-  precisa alcançar `fn_modulo_dados_compilar` — a atual só alcança `fn_*_provisionar`.
+- the RLS, `security definer` and cascade scans also run on a database **with modules
+installed**, otherwise the compiled table will be left out of them. And the **DDL scan at `security definer`**
+needs to reach `fn_modulo_dados_compilar` — the current one only reaches `fn_*_provisionar`.
 
 ---
 
-## 6. Sistema vivo
+## 6. Living system
 
 | Invariante | Hoje (1a) | Falta (1b) |
 |---|---|---|
-| Entrada | instalar o artefato `data` pelo caminho das extensões (e remover, preservando os dados) | ativar e consentir por organização; criar registro pela tela |
-| Saída | painel na ficha do contato; `GET` da rota de módulos | telas e painéis declarados, eventos em `event_log`, ferramenta de IA de leitura, ações |
-| Registro | recibo da instalação em `extension_operations` | auditoria com ator `module`, atividade na linha do tempo |
-| Tela | painel dentro da ficha do contato (porta = a ficha) | grupo "Módulos" na navegação, com porta declarada em `lib/navigation/registry.ts` |
-| Anti-morte | artefato que não compila **não instala** (o compilador roda na transação do recibo) | conferência pós-provisionamento, módulo suspenso com aviso na Central, interruptor local |
-| Laço de retorno | tipo/entidade desconhecido levanta e a instalação inteira volta | módulo que falha na atualização suspende e avisa, sem derrubar o núcleo |
+| Entrance | install artifact `data` via extensions path (and remove, preserving data) | activate and consent by organization; create record via screen |
+| Output | panel on the contact sheet; `GET` of module route | declared screens and panels, events in `event_log`, reading AI tool, actions |
+| Registration | installation receipt at `extension_operations` | audit with actor `module`, timeline activity |
+| Screen | panel inside the contact plug (port = the plug) | "Modules" group in the navigation, with port declared at `lib/navigation/registry.ts` |
+| Anti-death | artifact that does not compile **does not install** (the compiler runs on the receipt transaction) | post-provisioning conference, module suspended with warning in Central, local switch |
+| Loopback | unknown type/entity lifts and entire installation comes back | module that fails to update suspends and warns, without bringing down the core |
 
 ---
 
-## 7. Como isto é provado
+## 7. How is this proven
 
-1. **Invariantes em Postgres real.** Existe: `tests/invariants/modulo-de-dados-compilador.test.ts`
-   (tabela com nome prefixado, server-only e isolada por organização; cada tipo vira a coluna do
-   vocabulário; FK composta recusando contato de outra organização; tabelas criadas na mesma
-   transação do recibo; o nome que a rota resolve é a tabela que o compilador criou). Falta: nome de 63 bytes, sabotagem da validação do serviço para a
-   do banco pegar, cota em bytes, recompilação idempotente, recusa de mudança incompatível,
-   anonimização alcançando o campo `pessoal` e passando sem erro onde o módulo não existe.
-2. **Pela tela, em ambiente fresco estilo VPS** (banco do `baseline.sql` + `bootstrap-owner`). Existe:
-   `tests/e2e/modulo-de-dados-na-ficha-do-contato.spec.ts` — a ficha mostra o painel com o rótulo do
-   autor; com o módulo removido, o painel sai e a ficha segue inteira. O módulo é semeado (artefato +
-   instalação); a admissão pelo catálogo é provada em `extensoes-declarativas.spec.ts`. Falta: ativar
-   numa organização, criar um registro pela tela e atualizar o módulo.
-3. **A prova dura (1b):** o módulo de honorários portado para artefato declarado, instalado num banco
-   onde ele não existe como código, com os mesmos dados funcionando. Honorários continua como código
-   (migration 0480, `fn_honorarios_provisionar`, `fn_honorarios_parcela_pagar`, rotas e ferramentas
+1. **Invariants in real Postgres.** Exists: `tests/invariants/modulo-de-dados-compilador.test.ts`
+   (table with prefixed name, server-only and isolated by organization; each type becomes the column of the
+   vocabulary; Composite FK refusing contact from other organization; tables created in the same
+   receipt transaction; the name that the route resolves to is the table that the compiler created). Missing: 63-byte name, sabotage of service validation for the
+   from bank to get, quota in bytes, idempotent recompilation, refusal of incompatible change,
+   anonymization reaching the field `pessoal` and passing without error where the module does not exist.
+2. **On the screen, in a cool VPS-style environment** (`baseline.sql` + `bootstrap-owner` bank). There is:
+   `tests/e2e/modulo-de-dados-na-ficha-do-contato.spec.ts` — the tab shows the panel with the label of the
+   author; With the module removed, the panel comes out and the plug remains intact. The module is seeded (artifact +
+   installation); catalog admission is proven at `extensoes-declarativas.spec.ts`. Missing: activate
+   in an organization, create a record on the screen and update the module.
+3. **The hard test (1b):** the fees module ported to the declared artifact, installed in a bank
+   where it doesn't exist as code, with the same data running. Fees remain as code
+   (migration 0480, `fn_honorarios_provisionar`, `fn_honorarios_parcela_pagar`, routes and tools
    MCP).
 
-### 7.3 As lacunas que a prova dura já tem
+### 7.3 The gaps that the hard test already has
 
-Medido contra o schema de honorários
-(`grep -n 'references\|constraint\|numeric' supabase/migrations/*_0480_*.sql`). Nem o vocabulário da
-1b, como escrito no §2.1, expressa tudo isto:
+Measure against the fee scheme
+(`grep -n 'references\|constraint\|numeric' supabase/migrations/*_0480_*.sql`). Neither the vocabulary of
+1b, as written in §2.1, expresses all this:
 
-| Honorários precisa de | Onde entra |
+| Fees needed | Where does it come in |
 |---|---|
-| FK entre objetos do módulo (`parcelas.contrato_id → contratos`) | vocabulário 1b: `refs` para objeto do próprio módulo |
-| FK para `crm_leads` com `on delete set null` | entidade `lead` + `ao_apagar: anula` (1b) |
-| FK para `financial_entries` com `on delete set null` | entidade nova na allowlist, ou a ação `lancar_no_caixa` guarda o vínculo |
-| `numeric(5,2)` para percentuais | tipo `decimal` (1b) |
-| CHECK condicional entre campos ("o modelo tem o campo") | **não expresso** — ou restrição declarativa nova, ou validação da ação |
-| Pagar a parcela uma vez e lançar no caixa | ação do host `lancar_no_caixa` com pagamento único |
+| FK between module objects (`parcelas.contrato_id → contratos`) | vocabulary 1b: `refs` for object of the module itself |
+| FK for `crm_leads` with `on delete set null` | entity `lead` + `ao_apagar: anula` (1b) |
+| FK for `financial_entries` with `on delete set null` | new entity in the allowlist, or the action `lancar_no_caixa` saves the link |
+| `numeric(5,2)` for percentages | type `decimal` (1b) |
+| Conditional CHECK between fields ("the model has the field") | **not expressed** — either new declarative restriction, or action validation |
+| Pay the installment once and post it to the cashier | host action `lancar_no_caixa` with one-time payment |
 
-A ADR-0002 D9 já dizia que "vocabulário declarativo não expressa as funções PL/pgSQL do módulo". Se o
-passo 3 exigir qualquer mudança no Core além do que está nesta tabela, a lacuna que ele revelar entra
-aqui antes de a onda ser considerada pronta — é para isso que ele existe.
+ADR-0002 D9 already said that "declarative vocabulary does not express the PL/pgSQL functions of the module". If the
+step 3 requires any change to the Core beyond what is in this table, the gap it reveals enters
+here before the wave is considered ready — that's what he exists for.

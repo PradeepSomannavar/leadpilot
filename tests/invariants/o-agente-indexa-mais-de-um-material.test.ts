@@ -15,13 +15,13 @@ function sql(script: string): string {
   ).trim();
 }
 
-/** Conta as linhas que existem DEPOIS da tentativa — presença é o que decide. */
-function tentarInserirVersao(id: string, fonte: string, numero: number): boolean {
+
+function tryInsertVersion(id: string, source: string, number: number): boolean {
   sql(`
     do $$ begin
       insert into public.ai_knowledge_versions
         (id, organization_id, agent_id, knowledge_source_id, version_number, status)
-      values ('${id}', '${ORG}', '${AGENTE}', ${fonte}, ${numero}, 'building');
+      values ('${id}', '${ORG}', '${AGENT}', ${source}, ${number}, 'building');
     exception when others then null; end $$;
     select 1;
   `);
@@ -30,9 +30,9 @@ function tentarInserirVersao(id: string, fonte: string, numero: number): boolean
 }
 
 const ORG = "b0b0b0b0-0000-4000-8000-00000000000a";
-const AGENTE = "b0b0b0b0-2222-4000-8000-00000000000a";
-const FONTE_A = "b0b0b0b0-3333-4000-8000-00000000000a";
-const FONTE_B = "b0b0b0b0-3333-4000-8000-00000000000b";
+const AGENT = "b0b0b0b0-2222-4000-8000-00000000000a";
+const SOURCE = "b0b0b0b0-3333-4000-8000-00000000000a";
+const SOURCE_B = "b0b0b0b0-3333-4000-8000-00000000000b";
 
 beforeAll(() => {
   sql(`
@@ -40,38 +40,38 @@ beforeAll(() => {
       values ('${ORG}', 'acervo-inv', 'Acervo Invariant', 'Acervo') on conflict (id) do nothing;
 
     insert into public.ai_agents (id, organization_id, name, system_prompt)
-      values ('${AGENTE}', '${ORG}', 'Agente do invariante', '') on conflict (id) do nothing;
+      values ('${AGENT}', '${ORG}', 'Agente do invariante', '') on conflict (id) do nothing;
 
     insert into public.ai_knowledge_sources
       (id, organization_id, agent_id, source_type, name, status, is_active)
     values
-      ('${FONTE_A}', '${ORG}', '${AGENTE}', 'documento', 'Material A', 'ready', true),
-      ('${FONTE_B}', '${ORG}', '${AGENTE}', 'documento', 'Material B', 'ready', true)
+      ('${SOURCE}', '${ORG}', '${AGENT}', 'documento', 'Material A', 'ready', true),
+      ('${SOURCE_B}', '${ORG}', '${AGENT}', 'documento', 'Material B', 'ready', true)
       on conflict (id) do nothing;
   `);
 });
 
-describe("ai_knowledge_versions — o número da versão conta por MATERIAL", () => {
-  it("o primeiro material do agente indexa (controle positivo)", () => {
-    const ok = tentarInserirVersao("b0b0b0b0-4444-4000-8000-00000000000a", `'${FONTE_A}'`, 1);
+describe("ai_knowledge_versions — version number counts per MATERIAL", () => {
+  it("the first agent material indexes (positive control)", () => {
+    const ok = tryInsertVersion("b0b0b0b0-4444-4000-8000-00000000000a", `'${SOURCE}'`, 1);
     expect(ok, "nem o primeiro material entrou — a sonda está cega").toBe(true);
   });
 
-  it("o SEGUNDO material do mesmo agente também indexa — era exatamente isto que falhava", () => {
-    const ok = tentarInserirVersao("b0b0b0b0-4444-4000-8000-00000000000b", `'${FONTE_B}'`, 1);
+  it("the SECOND material from the same agent also indexes — this was exactly what was failing", () => {
+    const ok = tryInsertVersion("b0b0b0b0-4444-4000-8000-00000000000b", `'${SOURCE_B}'`, 1);
     expect(ok, "o segundo material do agente continua colidindo com o primeiro").toBe(true);
   });
 
-  it("a MESMA fonte não repete número — o invariante que se preserva", () => {
-    const ok = tentarInserirVersao("b0b0b0b0-4444-4000-8000-00000000000c", `'${FONTE_A}'`, 1);
+  it("the SAME source does not repeat a number — the invariant that is preserved", () => {
+    const ok = tryInsertVersion("b0b0b0b0-4444-4000-8000-00000000000c", `'${SOURCE}'`, 1);
     expect(ok, "a mesma fonte conseguiu repetir version_number").toBe(false);
   });
 
-  it("versão LEGADA (fonte NULL) segue única por agente", () => {
-    const primeira = tentarInserirVersao("b0b0b0b0-5555-4000-8000-00000000000a", "null", 90);
-    expect(primeira, "a versão legada nem entrou — sonda cega").toBe(true);
+  it("LEGACY version (NULL source) remains unique per agent", () => {
+    const first = tryInsertVersion("b0b0b0b0-5555-4000-8000-00000000000a", "null", 90);
+    expect(first, "a versão legada nem entrou — sonda cega").toBe(true);
 
-    const repetida = tentarInserirVersao("b0b0b0b0-5555-4000-8000-00000000000b", "null", 90);
-    expect(repetida, "duas versões legadas com o mesmo número no mesmo agente").toBe(false);
+    const repeated = tryInsertVersion("b0b0b0b0-5555-4000-8000-00000000000b", "null", 90);
+    expect(repeated, "duas versões legadas com o mesmo número no mesmo agente").toBe(false);
   });
 });

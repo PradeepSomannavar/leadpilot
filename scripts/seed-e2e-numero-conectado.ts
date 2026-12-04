@@ -1,7 +1,7 @@
-/**
- * Um número de WhatsApp CONECTADO (`status = 'WORKING'`) para as specs que
- * exercitam envio automatizado.
- */
+
+
+
+
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -18,18 +18,18 @@ interface Creds {
 }
 
 async function main(): Promise<void> {
-  // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts), e o
-  // destino é ANUNCIADO:
-  const credenciais = credenciaisSupabaseDeTeste();
-  anunciarDestino("seed-e2e-numero-conectado", credenciais);
-  const admin = createClient(credenciais.url, credenciais.serviceRole, {
+
+
+  const credentials = credenciaisSupabaseDeTeste();
+  anunciarDestino("seed-e2e-numero-conectado", credentials);
+  const admin = createClient(credentials.url, credentials.serviceRole, {
     auth: { persistSession: false },
   });
 
   const creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   const orgId = creds.org_id;
 
-  const { data: existente } = await admin
+  const { data: existing } = await admin
     .from("channel_sessions")
     .select("id, status")
     .eq("organization_id", orgId)
@@ -37,10 +37,10 @@ async function main(): Promise<void> {
     .maybeSingle();
 
   let id: string;
-  if (existente) {
-    id = (existente as { id: string }).id;
-    // Uma spec anterior pode ter deixado o status em outro valor (o watchdog
-    // reconcilia com o WAHA real, que aqui não existe). Reafirma WORKING.
+  if (existing) {
+    id = (existing as { id: string }).id;
+
+
     await admin.from("channel_sessions").update({ status: "WORKING" }).eq("id", id);
   } else {
     const { data, error } = await admin
@@ -66,37 +66,37 @@ async function main(): Promise<void> {
   await garantirJanelaSempreAberta(admin, orgId);
 }
 
-/** A JANELA DE ENVIO É ENTRADA DO CENÁRIO, NÃO O RELÓGIO DE PAREDE. */
+
 export async function garantirJanelaSempreAberta(
   admin: ReturnType<typeof createClient>,
   orgId: string,
 ): Promise<void> {
-  const { data: sessoes, error: erroSessoes } = await admin
+  const { data: sessions, error: errorSessions } = await admin
     .from("channel_sessions")
     .select("id")
     .eq("organization_id", orgId);
-  if (erroSessoes) throw new Error(`select channel_sessions: ${erroSessoes.message}`);
+  if (errorSessions) throw new Error(`select channel_sessions: ${errorSessions.message}`);
 
-  const linhas = (sessoes ?? []).map((s) => ({
+  const rows = (sessions ?? []).map((s) => ({
     organization_id: orgId,
     channel_session_id: (s as { id: string }).id,
-    // 0..24 abre SEMPRE: `insideWindow` é `h >= start && h < end` sobre uma
-    // hora normalizada em 0..23.
+
+
     window_start_hour: 0,
     window_end_hour: 24,
-    // A guarda de domingo roda ANTES da faixa horária: sem ela, o buraco
-    // voltaria um dia por semana, e voltaria pior — o dia inteiro.
+
+
     allow_sunday: true,
   }));
-  if (linhas.length === 0) return;
+  if (rows.length === 0) return;
 
   const { error } = await admin
     .from("channel_knobs")
-    .upsert(linhas as never, { onConflict: "organization_id,channel_session_id" });
-  // `throw`, nunca um aviso: um seed que falha calado devolve as specs ao
-  // regime antigo, e o vermelho volta a depender da hora — que é exatamente o …
+    .upsert(rows as never, { onConflict: "organization_id,channel_session_id" });
+
+
   if (error) throw new Error(`upsert channel_knobs: ${error.message}`);
-  console.log(`[seed] janela de envio fixada em 0h-24h (domingo liberado) em ${linhas.length} canal(is)`);
+  console.log(`[seed] janela de envio fixada em 0h-24h (domingo liberado) em ${rows.length} canal(is)`);
 }
 
 void main().catch((err) => {

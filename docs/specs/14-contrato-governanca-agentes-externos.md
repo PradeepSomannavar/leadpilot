@@ -1,139 +1,139 @@
-# Spec 14 — Contrato de Governança para Agentes Externos (MCP)
+# Spec 14 — Governance Agreement for External Agents (MCP)
 
-> **Verificado em 2026-07-18 contra `gov/G6` @ `ddcc511`.** Toda referência
-> `arquivo:linha` abaixo foi aberta e conferida nesta data/commit. Se o código
-> mudar, a linha muda — reverifique antes de confiar.
+> **Verified on 2026-07-18 against `gov/G6` @ `ddcc511`.** All reference
+> `arquivo:linha` below was opened and checked on this date/commit. If the code
+> change, the line changes — double-check before trusting.
 >
-> **Autocontido.** Um agente externo (o **Vendaval** — runtime de agentes de IA
-> 1:N, fora deste repo) lê SÓ este documento para saber como falar com o
-> DeskcommCRM via MCP: quais tools existem, o input/output exato de cada uma, a
-> semântica de governança que ele precisa respeitar e o que ele **nunca** pode
-> fazer. Estilo edge-contract: refs reais, proibições explícitas, zero remissão
-> obrigatória a outro doc.
+> **Self-contained.** An external agent (the **Saleval** — AI agent runtime
+> 1:N, outside of this repo) ONLY read this document to learn how to talk to the
+> DeskcommCRM via MCP: which tools exist, the exact input/output of each one, the
+> governance semantics that he needs to respect and what he **never** can
+> do. Edge-contract style: real refs, explicit prohibitions, zero remission
+> required to another document.
 >
-> Complementa a `13-spec-governanca-atendimento.md` (a doutrina de governança) e
-> a `11-spec-mcp-server-internal.md` (o servidor MCP). Doutrina soberana:
-> `CLAUDE.md` do repo (multi-tenancy, RLS, RBAC, LGPD, audit, migrations).
+> Complements `13-spec-governanca-atendimento.md` (the governance doctrine) and
+> a `11-spec-mcp-server-internal.md` (the server MCP). Sovereign doctrine:
+> `CLAUDE.md` from the repo (multi-tenancy, RLS, RBAC, LGPD, audit, migrations).
 
 ---
 
-## 0. Modelo mental (leia primeiro)
+## 0. Mental model (read first)
 
-O DeskcommCRM expõe um **servidor MCP org-scoped**. O agente externo se autentica
-com um bearer token que carrega **uma organização** e **um conjunto de scopes**
-(`mcp:read` / `mcp:write`) + um **role** (`viewer`<`agent`<`manager`<`admin`). A
-partir daí:
+DeskcommCRM exposes an **MCP org-scoped server**. The external agent authenticates
+with a bearer token that carries **an organization** and **a set of scopes**
+(`mcp:read` / `mcp:write`) + a **role** (`viewer`<`agent`<`manager`<`admin`). A
+from there:
 
-- **`organization_id` vem SEMPRE do contexto de autenticação (`ctx.organizationId`),
-  NUNCA do input da tool.** As tools de governança carimbam isto explicitamente no
-  cabeçalho do módulo (`lib/mcp/tools/governance.ts:9`). O agente externo não
-  consegue "escolher" a org por parâmetro — ela é fixada pelo token.
-- **Toda leitura passa pela RLS org-scoped + visibilidade** (§4). Service role
-  bypassa RLS, por isso cada handler ainda filtra `organization_id` manualmente
-  como defesa em profundidade (ex.: `lib/mcp/tools/governance.ts:72-74`).
-- **Toda escrita relevante gera audit** (`api_audit_log`, fire-and-forget) — o
-  agente externo é auditado como ator não-humano (`actor_type` no metadata,
+- **`organization_id` ALWAYS comes from the authentication context (`ctx.organizationId`),
+  NEVER from tool input.** Governance tools stamp this explicitly on the
+  module header (`lib/mcp/tools/governance.ts:9`). The external agent does not
+  you can "choose" the org by parameter — it is fixed by the token.
+- **Every read goes through the org-scoped RLS + visibility** (§4). Service role
+  bypasses RLS, so each handler still filters `organization_id` manually
+  as defense in depth (e.g. `lib/mcp/tools/governance.ts:72-74`).
+- **All relevant writing generates audit** (`api_audit_log`, fire-and-forget) — the
+  external agent is audited as non-human actor (`actor_type` in the metadata,
   `lib/mcp/tools/governance.ts:21-34`).
-- **Idempotência** é responsabilidade do contrato: comandos de atribuição são
-  idempotentes sob replay e corrida (§3.1); envio aceita `idempotency_key`.
+- **Idempotency** is the responsibility of the contract: assignment commands are
+  idempotent under replay and race (§3.1); submission accepted `idempotency_key`.
 
-Quando o agente externo assume o dispatch de uma org (§5, `ai_dispatch_mode='external'`),
-o dispatcher **nativo** deste repo **para de tocar** os eventos daquela org — o
-Vendaval os consome. O resto do contrato (tools, RLS, proibições) continua valendo
-igual.
+When the external agent takes over dispatching an org (§5, `ai_dispatch_mode='external'`),
+the **native** dispatcher of this repo **stops touching** the events of that org — the
+Gale consumes them. The rest of the contract (tools, RLS, prohibitions) remains valid
+equal.
 
 ---
 
-## 1. Catálogo de tools (fonte única: `lib/mcp/tools/catalog.ts`)
+## 1. Tools catalog (single source: `lib/mcp/tools/catalog.ts`)
 
-O catálogo estático `TOOL_CATALOG` (`lib/mcp/tools/catalog.ts:19-39`) é a lista
-canônica. Um **sanity check em runtime** (`lib/mcp/tools/index.ts:62-75`) falha o
-boot em dev se um handler existir sem entrada no catálogo — ou vice-versa —,
-garantindo **1:1 entre handler e catálogo**. Nenhuma tool citada aqui existe sem
-handler; nenhuma tool de governança do catálogo ficou de fora deste contrato.
+The static catalog `TOOL_CATALOG` (`lib/mcp/tools/catalog.ts:19-39`) is the list
+canonical. A **sanity check at runtime** (`lib/mcp/tools/index.ts:62-75`) fails the
+boot into dev if a handler exists without an entry in the catalog — or vice versa —,
+ensuring **1:1 between handler and catalog**. No tool mentioned here exists without
+handler; No catalog governance tool was left out of this contract.
 
-| Tool | Categoria | catalog.ts | handler | Governança de atendimento? | Neste contrato |
+| Tool | Category | catalog.ts | handler | Service governance? | In this contract |
 |---|---|---|---|---|---|
-| `crm_search_contacts` | read | L21 | `contacts.ts` | não (busca genérica) | fora do escopo |
-| `crm_get_contact` | read | L22 | `contacts.ts` | não (leitura genérica) | fora do escopo |
-| `crm_list_conversations` | read | L23 | `conversations.ts:31` | **sim** (assignee_kind, tags, queue_position) | §3.5 |
-| `crm_get_conversation` | read | L24 | `conversations.ts:94` | **sim** | §3.5 |
-| `crm_get_conversation_history` | read | L25 | `conversations.ts:148` | adjacente (contexto de mensagens) | §3.5 (menção) |
-| `crm_get_queue_status` | read | L26 | `governance.ts:236` | **sim** (fila) | §3.3 |
-| `crm_list_leads` | read | L27 | `leads.ts:82` | **sim** (owner, stage, tags) | §3.6 |
-| `crm_get_lead` | read | L28 | `leads.ts:124` | **sim** | §3.6 |
-| `crm_list_pipelines` | read | L29 | `pipelines.ts` | não (metadados de pipeline) | fora do escopo |
-| `crm_create_lead` | write | L31 | `leads.ts:173` | não (CRUD de lead) | fora do escopo |
-| `crm_update_lead` | write | L32 | `leads.ts:227` | não (CRUD de lead) | fora do escopo |
-| `crm_move_lead_stage` | write | L33 | `leads.ts:263` | não (CRUD de lead) | fora do escopo |
-| `crm_send_whatsapp_message` | write | L34 | `messages.ts:38` | não (envio) — mas tocado pelas proibições (`is_blocked`) | §6.2 |
-| `crm_assign_conversation` | write | L35 | `governance.ts:54` | **sim** | §3.1 |
-| `crm_manage_tags` | write | L36 | `governance.ts:174` | **sim** | §3.2 |
-| `crm_request_human_handoff` | handoff | L38 | `handoff.ts:38` | **sim** | §3.4 |
+| `crm_search_contacts` | read | L21 | `contacts.ts` | no (generic search) | out of scope |
+| `crm_get_contact` | read | L22 | `contacts.ts` | no (generic reading) | out of scope |
+| `crm_list_conversations` | read | L23 | `conversations.ts:31` | **yes** (assignee_kind, tags, queue_position) | §3.5 |
+| `crm_get_conversation` | read | L24 | `conversations.ts:94` | **yes** | §3.5 |
+| `crm_get_conversation_history` | read | L25 | `conversations.ts:148` | adjacent (message context) | §3.5 (mention) |
+| `crm_get_queue_status` | read | L26 | `governance.ts:236` | **yes** (queue) | §3.3 |
+| `crm_list_leads` | read | L27 | `leads.ts:82` | **yes** (owner, stage, tags) | §3.6 |
+| `crm_get_lead` | read | L28 | `leads.ts:124` | **yes** | §3.6 |
+| `crm_list_pipelines` | read | L29 | `pipelines.ts` | no (pipeline metadata) | out of scope |
+| `crm_create_lead` | write | L31 | `leads.ts:173` | no (lead CRUD) | out of scope |
+| `crm_update_lead` | write | L32 | `leads.ts:227` | no (lead CRUD) | out of scope |
+| `crm_move_lead_stage` | write | L33 | `leads.ts:263` | no (lead CRUD) | out of scope |
+| `crm_send_whatsapp_message` | write | L34 | `messages.ts:38` | no (shipping) — but touched by the bans (`is_blocked`) | §6.2 |
+| `crm_assign_conversation` | write | L35 | `governance.ts:54` | **yes** | §3.1 |
+| `crm_manage_tags` | write | L36 | `governance.ts:174` | **yes** | §3.2 |
+| `crm_request_human_handoff` | handoff | L38 | `handoff.ts:38` | **yes** | §3.4 |
 
-**As 8 tools de governança que o Vendaval consome** (todas documentadas em §3):
+**The 8 governance tools that Vendaval consumes** (all documented in §3):
 `crm_assign_conversation`, `crm_manage_tags`, `crm_get_queue_status`,
 `crm_request_human_handoff`, `crm_get_conversation`, `crm_list_conversations`,
 `crm_get_lead`, `crm_list_leads`.
 
-As tools **fora do escopo** deste contrato de governança são leitura/CRUD genérico
-(contatos, pipelines, CRUD de lead) e não expõem nem alteram estado de governança de
-atendimento. `crm_send_whatsapp_message` não é de governança, mas as proibições
-§6.2 a tocam (guard `is_blocked`), então está documentada lá.
+The tools **outside the scope** of this governance contract are read/generic CRUD
+(contacts, pipelines, lead CRUD) and do not expose or change the governance state of
+service. `crm_send_whatsapp_message` is not governance, but bans
+§6.2 touches on it (guard `is_blocked`), so it's documented there.
 
 ---
 
-## 2. Convenções de todas as tools
+## 2. Conventions of all tools
 
-- **Role/scope** por tool são checados no server core antes do handler. As tools de
-  governança exigem `role>=agent` + o scope da categoria (`mcp:read` para read,
-  `mcp:write` para write/handoff) — ver `requiresRole`/`requiresScope` em cada
-  definição (ex.: `governance.ts:63-64`). As tools de CRUD de lead exigem
+- **Role/scope** for tool are checked on the server core before the handler. The tools of
+  governance require `role>=agent` + the category scope (`mcp:read` to read,
+  `mcp:write` for write/handoff) — see `requiresRole`/`requiresScope` in each
+  definition (e.g. `governance.ts:63-64`). Lead CRUD tools require
   `role>=manager` (`leads.ts:179-180`).
-- **Input** é validado por Zod no handler; violação lança erro (o agente recebe a
-  mensagem de erro da tool). Campos com `.default(...)` são opcionais.
-- **`organization_id` nunca é input.** Não existe em nenhum `inputShape` de
-  governança — é injetado do ctx.
-- **Erros** são strings de código (ex.: `conversation_not_found`,
-  `assignment_conflict`, `target_not_found`) — sem PII (LGPD).
+- **Input** is validated by Zod in the handler; violation throws error (the agent receives the
+  tool error message). Fields with `.default(...)` are optional.
+- **`organization_id` is never input.** Does not exist in any `inputShape` of
+  governance — is injected from ctx.
+- **Errors** are strings of code (e.g.: `conversation_not_found`,
+  `assignment_conflict`, `target_not_found`) — no PII (LGPD).
 
 ---
 
-## 3. As tools de governança (input/output exatos)
+## 3. Governance tools (exact input/output)
 
-### 3.1 `crm_assign_conversation` — atribuir / transferir / liberar
+### 3.1 `crm_assign_conversation` — assign / transfer / release
 
-Handler: `lib/mcp/tools/governance.ts:54`. Categoria `write`, `role>=agent`,
+Handler: `lib/mcp/tools/governance.ts:54`. Category `write`, `role>=agent`,
 scope `mcp:write`.
 
 **Input** (`governance.ts:40-45`):
 
-| Campo | Tipo | Default | Regra |
+| Field | Type | Default | Rule |
 |---|---|---|---|
-| `conversation_id` | uuid | — | obrigatório |
-| `to_user_id` | uuid \| null | `null` | `null` = release (volta à fila) |
+| `conversation_id` | uuid | — | mandatory |
+| `to_user_id` | uuid \| null | `null` | `null` = release (return to queue) |
 | `reason` | `"transfer"` \| `"release"` | `"transfer"` | cross-field abaixo |
 
 Cross-field (`governance.ts:48-52`): `release ⇔ to_user_id null`;
-`transfer ⇔ to_user_id preenchido`. Violar isso rejeita antes de qualquer efeito.
+`transfer ⇔ to_user_id preenchido`. Violating this rejects before any effect.
 
-**Output** — sempre um objeto (`governance.ts:141-147` / `84-90` / `118-124`):
+**Output** — always an object (`governance.ts:141-147` / `84-90` / `118-124`):
 
 ```json
 { "assigned": true, "conversation_id": "<uuid>", "assigned_to_user_id": "<uuid|null>",
   "reason": "transfer|release", "idempotent": true|false }
 ```
 
-**Semântica de idempotência e corrida** (crítica para um runtime 1:N):
-- **Replay** (comando repetido após já aplicado): a conversa já está no dono alvo ⇒
-  retorna `idempotent: true` sem novo assignment event (`governance.ts:83-91`).
-- **Corrida** (dois assigns idênticos concorrentes): optimistic lock via
-  `p_expected_assignee` — o 1º vence com 1 evento; o 2º vê 0 rows, re-lê e, se o dono
-  já é o alvo, devolve `idempotent: true`; senão `assignment_conflict`
+**Idempotence and race semantics** (critical for a 1:N runtime):
+- **Replay** (command repeated after already applied): the conversation is already with the target owner ⇒
+returns `idempotent: true` without new assignment event (`governance.ts:83-91`).
+- **Race** (two identical concurrent assigns): optimistic lock via
+`p_expected_assignee` — 1st wins with 1 event; the 2nd sees 0 rows, re-reads it and, if the owner
+is already the target, returns `idempotent: true`; otherwise `assignment_conflict`
   (`governance.ts:98-127`).
-- O efeito real (UPDATE + assignment event na mesma transação) é a RPC
+- The real effect (UPDATE + assignment event in the same transaction) is RPC
   `fn_conversation_assign` (migration 0031/0032). Recusa cross-org — ver §6.1.
-- Sucesso não-idempotente grava audit `conversation.transferred|released`
+- Non-idempotent success writes audit `conversation.transferred|released`
   (`governance.ts:130-139`).
 
 ### 3.2 `crm_manage_tags` — add/remove tags
@@ -143,17 +143,17 @@ scope `mcp:write`.
 
 **Input** (`governance.ts:167-172`):
 
-| Campo | Tipo | Regra |
+| Field | Type | Rule |
 |---|---|---|
-| `target_kind` | `"conversation"` \| `"contact"` \| `"lead"` | obrigatório |
-| `target_id` | uuid | obrigatório; alvo tem que ser da org (`governance.ts:196-197`) |
+| `target_kind` | `"conversation"` \| `"contact"` \| `"lead"` | mandatory |
+| `target_id` | uuid | mandatory; target must be from the org (`governance.ts:196-197`) |
 | `add` | string[] | opcional |
-| `remove` | string[] | opcional |
+| `remove` | string[] | optional |
 
-Validações (mesma regra G3-05, `governance.ts:185-205`): cada tag é normalizada
-(**lowercase, trim, ≤40 chars**) por `conversationTagSchema`; o conjunto final é
-deduplicado e limitado a **≤20 tags** por `conversationTagsSchema` (rejeita se
-estourar). É obrigatório ao menos um de `add`/`remove` (`governance.ts:187-189`).
+Validations (same rule G3-05, `governance.ts:185-205`): each tag is normalized
+(**lowercase, trim, ≤40 chars**) by `conversationTagSchema`; the final set is
+deduplicated and limited to **≤20 tags** by `conversationTagsSchema` (rejects if
+burst). At least one of `add`/`remove` (`governance.ts:187-189`) is mandatory.
 
 **Output** (`governance.ts:226`):
 
@@ -169,7 +169,7 @@ Grava audit `conversation.tags_changed|contact.tags_changed|lead.tags_changed`
 Handler: `lib/mcp/tools/governance.ts:236` → `getQueueStatus`
 (`lib/routing/queue.ts:27`). Categoria `read`, `role>=agent`, scope `mcp:read`.
 
-**Input:** vazio (`governance.ts:234`).
+**Input:** empty (`governance.ts:234`).
 
 **Output** (`lib/routing/queue.ts:21-25`, `53-57`):
 
@@ -177,11 +177,11 @@ Handler: `lib/mcp/tools/governance.ts:236` → `getQueueStatus`
 { "queue_size": 0, "avg_wait_seconds": 0, "online_eligible_count": 0 }
 ```
 
-- `queue_size`: conversas na fila = **sem dono ∧ `status='open'`** (`queue.ts:32-37`).
-- `avg_wait_seconds`: média de `now − last_inbound_at` das conversas na fila, em
+- `queue_size`: queued conversations = **unowned ∧ `status='open'`** (`queue.ts:32-37`).
+- `avg_wait_seconds`: average of `now − last_inbound_at` of conversations in the queue, in
   segundos, arredondada; 0 se fila vazia (`queue.ts:42-49`).
-- `online_eligible_count`: atendentes elegíveis AGORA (disponível ∧ horário ∧ com
-  folga de capacidade) — quem pode puxar da fila (`queue.ts:51`).
+- `online_eligible_count`: eligible agents NOW (available ∧ hours ∧ with
+capacity slack) — who can pull from the queue (`queue.ts:51`).
 
 ### 3.4 `crm_request_human_handoff` (v2) — bot → humano
 
@@ -190,28 +190,28 @@ scope `mcp:write`.
 
 **Input** (`handoff.ts:29-36`):
 
-| Campo | Tipo | Default | Nota |
+| Field | Type | Default | Note |
 |---|---|---|---|
-| `conversation_id` | uuid | — | obrigatório |
+| `conversation_id` | uuid | — | mandatory |
 | `reason` | string (1..500) | `"requested_human"` | |
 | `urgency` | `"low"`\|`"normal"`\|`"high"` | `"normal"` | |
-| `target_user_id` | uuid | — | **opcional**: só atribui se elegível agora; senão rodízio G5 |
-| `metadata` | record | — | opcional |
+| `target_user_id` | uuid | — | **optional**: only assign if eligible now; otherwise caster G5 |
+| `metadata` | record | — | optional |
 
-**Semântica v2 — um algoritmo de destino (roteamento G5)** (`handoff.ts:94-160`):
+**Semantics v2 — a destination algorithm (G5 routing)** (`handoff.ts:94-160`):
 1. Marca a conversa `pending`, **silencia o bot** (`bot_silenced_until='infinity'`),
    registra activity + `event_log` (`ai.handoff_triggered`) + audit — via
-   `triggerHandoff` (`handoff.ts:76-88`, cabeçalho `handoff.ts:1-18`).
-2. Escolhe o destino entre os **elegíveis** (`loadEligibleAttendants`): usa
-   `target_user_id` se elegível agora, senão **rodízio real** `selectRoundRobin`
+`triggerHandoff` (`handoff.ts:76-88`, header `handoff.ts:1-18`).
+2. Choose the destination from those **eligible** (`loadEligibleAttendants`): use
+`target_user_id` if eligible now, otherwise **real rotation** `selectRoundRobin`
    (`handoff.ts:97-101`).
-3. Se escolheu alguém: **reassignment auditado** kind `ai→'user'`, evento
-   `reason='handoff'` na mesma transação (`fn_conversation_assign`,
+3. If you chose someone: **audited reassignment** kind `ai→'user'`, event
+`reason='handoff'` in the same transaction (`fn_conversation_assign`,
    `handoff.ts:104-121`).
-4. Sem ninguém elegível: **fila** — limpa `assignee_kind` (`ai→null`), insere evento
-   `reason='handoff'` (from/to null), calcula posição (`handoff.ts:123-160`).
+4. With no one eligible: **queue** — clear `assignee_kind` (`ai→null`), insert event
+`reason='handoff'` (from/to null), calculates position (`handoff.ts:123-160`).
 
-**Output estruturado** (`handoff.ts:163-176`) — um dos dois lados é populado:
+**Structured Output** (`handoff.ts:163-176`) — one of the two sides is populated:
 
 ```json
 { "handoff_recorded": true, "conversation_id": "<uuid>",
@@ -220,229 +220,229 @@ scope `mcp:write`.
   "next_action": "Avise o cliente ..." }
 ```
 
-- Atribuído: `assigned_to` = uuid, `queued=false`, `position=null`.
+- Assigned: `assigned_to` = uuid, `queued=false`, `position=null`.
 - Enfileirado: `assigned_to=null`, `queued=true`, `position=<1-based>`.
-- `assigned_to_user_id` é alias de compat com o contrato anterior (`handoff.ts:170-171`).
-- `idempotent=true` quando o handoff foi suprimido pela janela de 5s (`handoff.ts:172`).
+- `assigned_to_user_id` is an alias compatible with the previous contract (`handoff.ts:170-171`).
+- `idempotent=true` when the handoff was suppressed by the 5s window (`handoff.ts:172`).
 
-### 3.5 Read tools de conversa (campos de governança expostos — G6-03)
+### 3.5 Read conversation tools (exposed governance fields — G6-03)
 
 **`crm_list_conversations`** (`lib/mcp/tools/conversations.ts:31`) e
 **`crm_get_conversation`** (`conversations.ts:94`). Categoria `read`, `role>=agent`,
 scope `mcp:read`.
 
-Cada conversa no payload expõe os campos de governança (`conversations.ts:66-83`
-para list; `117-138` para get):
+Each conversation in the payload exposes governance fields (`conversations.ts:66-83`
+for list; `117-138` for get):
 
-| Campo | Fonte | Semântica |
+| Field | Source | Semantics |
 |---|---|---|
-| `assignee_kind` | `conversations.assignee_kind` | `'user'` (humano atende) \| `'ai'` (IA atende) \| `null` (fila/sem dono) — §3.7 |
-| `assigned_to_user_id` | coluna | uuid do dono ou null |
-| `assigned_to_user_name` | resolvido | **só o nome** do atendente, sem email/telefone (LGPD, `conversations.ts:74-76`) |
+| `assignee_kind` | `conversations.assignee_kind` | `'user'` (human answers) \| `'ai'` (AI answers) \| `null` (queue/unowned) — §3.7 |
+| `assigned_to_user_id` | column | owner's uuid or null |
+| `assigned_to_user_name` | resolved | **only the name** of the attendant, without email/phone number (LGPD, `conversations.ts:74-76`) |
 | `tags` | `conversations.tags` | string[] |
-| `queue_position` | `getQueuePositions` | posição **1-based** na fila do inbox; `null` quando não está na fila (`conversations.ts:19-22`, `78`) |
+| `queue_position` | `getQueuePositions` | position **1-based** in the inbox queue; `null` when not in the queue (`conversations.ts:19-22`, `78`) |
 
-`crm_get_conversation_history` (`conversations.ts:148`) é adjacente (histórico de
-mensagens para contexto) — não expõe campos de governança novos.
+`crm_get_conversation_history` (`conversations.ts:148`) is adjacent (history of
+messages for context) — does not expose new governance fields.
 
-> **Como ler `assignee_kind` (uso pelo Vendaval):** antes de responder, o agente
-> externo lê `assignee_kind`. `'user'` ⇒ **um humano já assumiu** — não intervir
-> (§6.2). `'ai'` ⇒ a IA é a dona. `null` ⇒ fila/sem dono.
+> **How to read `assignee_kind` (use by Vendaval):** before responding, the agent
+> external reads `assignee_kind`. `'user'` ⇒ **a human has already taken over** — do not intervene
+> (§6.2). `'ai'` ⇒ the AI owns it. `null` ⇒ queue/no owner.
 
-### 3.6 Read tools de lead (campos de governança expostos — G6-03)
+### 3.6 Read lead tools (exposed governance fields — G6-03)
 
-**`crm_list_leads`** (`lib/mcp/tools/leads.ts:82`) e **`crm_get_lead`**
-(`leads.ts:124`). Categoria `read`, `role>=agent`, scope `mcp:read`.
+**`crm_list_leads`** (`lib/mcp/tools/leads.ts:82`) and **`crm_get_lead`**
+(`leads.ts:124`). Category `read`, `role>=agent`, scope `mcp:read`.
 
-Enriquecimento aditivo (`enrichLeads`, `leads.ts:34-67`):
+Additive enrichment (`enrichLeads`, `leads.ts:34-67`):
 
-| Campo | Fonte | Semântica |
+| Field | Source | Semantics |
 |---|---|---|
-| `owner_user_id` | `crm_leads.owner_user_id` | uuid do dono ou null |
-| `owner_user_name` | resolvido | **só o nome** do dono, sem email/telefone (LGPD, `leads.ts:62-64`) |
-| `stage` | join `crm_stages` | `{ id, name }` legível (além do `stage_id` cru, `leads.ts:65`) |
-| `stage_id`, `status`, `tags` | row (`select *`) | inalterados |
+| `owner_user_id` | `crm_leads.owner_user_id` | owner's uuid or null |
+| `owner_user_name` | resolved | **only the name** of the owner, without email/phone number (LGPD, `leads.ts:62-64`) |
+| `stage` | join `crm_stages` | `{ id, name }` readable (apart from the raw `stage_id`, `leads.ts:65`) |
+| `stage_id`, `status`, `tags` | row (`select *`) | unchanged |
 
-### 3.7 `assignee_kind` — semântica canônica
+### 3.7 `assignee_kind` — canonical semantics
 
-Coluna `conversations.assignee_kind` (migration
+Column `conversations.assignee_kind` (migration
 `0032_conversation_assignee_kind`, `supabase/migrations/20260717150000_0032_conversation_assignee_kind.sql:33-34`),
-com constraint de coerência (`0032:57-62`):
+with coherence constraint (`0032:57-62`):
 
-- `'user'` ⇔ `assigned_to_user_id is not null` (humano atende);
-- `'ai'` ⇔ `assigned_to_user_id is null` (IA atende);
-- `null` (fila/sem dono).
+- `'user'` ⇔ `assigned_to_user_id is not null` (human answers);
+- `'ai'` ⇔ `assigned_to_user_id is null` (AI answers);
+- `null` (queue/no owner).
 
-**Handoff = reassignment auditado.** IA→humano muda `assignee_kind` de `'ai'` para
-`'user'` com `reason='handoff'` na RPC `fn_conversation_assign` (§3.4). A conversa
-com `assignee_kind='user'` **silencia o bot nativo** deterministicamente
-(`workers/ai-response-worker.ts:287` → `skip("assigned_to_human")`), na mesma
-família de guard que `force_human` e `bot_silenced_until` (§6.2).
+**Handoff = audited reassignment.** AI→human changes `assignee_kind` from `'ai'` to
+`'user'` with `reason='handoff'` in PRC `fn_conversation_assign` (§3.4). The conversation
+with `assignee_kind='user'` **silences the native bot** deterministically
+(`workers/ai-response-worker.ts:287` → `skip("assigned_to_human")`), in the same
+guard family that `force_human` and `bot_silenced_until` (§6.2).
 
 ---
 
-## 4. `visibility_mode` — o que o agente externo PODE ler
+## 4. `visibility_mode` — what the external agent CAN read
 
-`visibility_mode` vive em `organizations.settings` (jsonb), valores
+`visibility_mode` lives in `organizations.settings` (jsonb), values
 `'all'` | `'own_and_unassigned'` | `'own'`, **default `'own_and_unassigned'`**
 (migration `0035`, `supabase/migrations/20260717200000_0035_visibility_mode_conversation_rls.sql:1-3`).
-Restringe **apenas o role `agent`**; `viewer`/`manager`/`admin` veem toda a org.
+Restricts **only the role `agent`**; `viewer`/`manager`/`admin` see the entire org.
 
-O agente externo lê via MCP **org-scoped e sujeito à RLS**. A visibilidade é
-imposta no banco, não na aplicação — o agente **não vê além do escopo**:
+The external agent reads via MCP **org-scoped and subject to RLS**. Visibility is
+imposed in the bank, not in the application — the agent **does not see beyond the scope**:
 
-- **Conversas:** policy `conversations_select` usa `fn_can_view_conversation(org, assigned_to_user_id)`
-  (`0035:25-57`). Para `agent`: `'all'` = tudo da org; `'own_and_unassigned'` = suas +
-  fila não-atribuída; `'own'` = só as suas (`0035:36-44`). Mensagens herdam
-  (conversa oculta ⇒ mensagens ocultas, `0035:91-93`).
-- **Leads:** policy `crm_leads_select` usa `fn_can_view_lead(org, owner_user_id)`
+- **Chats:** policy `conversations_select` uses `fn_can_view_conversation(org, assigned_to_user_id)`
+  (`0035:25-57`). For `agent`: `'all'` = everything from the org; `'own_and_unassigned'` = yours +
+  unassigned queue; `'own'` = only yours (`0035:36-44`). Messages inherit
+  (hidden conversation ⇒ hidden messages, `0035:91-93`).
+- **Leads:** policy `crm_leads_select` uses `fn_can_view_lead(org, owner_user_id)`
   (migration `0036`, `supabase/migrations/20260717210000_0036_visibility_mode_lead_rls.sql:32-70`),
-  mesma lógica sobre `owner_user_id`.
-- **Filhas de lead:** `crm_lead_activities` e `crm_lead_links` só são visíveis se o
-  lead-pai é visível — SELECT via EXISTS na mesma `fn_can_view_lead` (migration
+  same logic about `owner_user_id`.
+- **Lead children:** `crm_lead_activities` and `crm_lead_links` are only visible if the
+  lead-parent is visible — SELECT via EXISTS in the same `fn_can_view_lead` (migration
   `0042`, G6-00/INB-10,
   `supabase/migrations/20260718160000_0042_lead_children_visibility_rls.sql:41-56`).
-  Fecha o vazamento de herança (activities/links de lead invisível).
+  Closes inheritance leak (invisible lead activities/links).
 
-> **Regra para o Vendaval:** trate o que a tool retorna como o **teto** do que existe
-> para aquele token. Se uma conversa/lead não veio, para aquele escopo ela **não
-> existe** — não infira nem tente acessá-la por id direto (a RLS + o filtro
-> manual de org no handler barram, ex.: `governance.ts:72-74`, `leads.ts:143-146`).
+> **Rule for Gale:** treat what the tool returns as the **ceiling** of what exists
+> for that token. If a conversation/lead didn't come, for that scope it **didn't
+> exists** — do not infer or try to access it by direct id (the RLS + the filter
+> org manual in handler barram, e.g.: `governance.ts:72-74`, `leads.ts:143-146`).
 
 ---
 
-## 5. `ai_dispatch_mode` — quem despacha os eventos de IA (G6-02)
+## 5. `ai_dispatch_mode` — who dispatches AI events (G6-02)
 
 `organizations.settings.ai_dispatch_mode`, valores `'native'` | `'external'`,
-**default `'native'`**, com **fail-safe** `.catch("native")` para chave
-ausente/null/inválida (schema Zod `aiDispatchModeSchema`,
+**default `'native'`**, with **fail-safe** `.catch("native")` for key
+missing/null/invalid (Zod schema `aiDispatchModeSchema`,
 `lib/schemas/settings.ts:22-24`).
 
-**Semântica** (dispatcher nativo, `lib/ai/dispatcher/index.ts`):
-- O dispatcher nativo resolve o modo de todas as orgs do batch numa query
-  (`loadDispatchModes`, `index.ts:352-371`), aplicando o mesmo schema Zod
+**Semantics** (native dispatcher, `lib/ai/dispatcher/index.ts`):
+- The native dispatcher resolves the mode of all batch orgs in a query
+(`loadDispatchModes`, `index.ts:352-371`), applying the same Zod schema
   (`index.ts:368`).
-- Org `'external'`: **o dispatcher nativo PULA o evento ANTES do claim** —
-  `skipped_external_dispatch`, sem claim, **sem mudança de status**,
+- Org `'external'`: **the native dispatcher SKIPS the event BEFORE claiming it** —
+`skipped_external_dispatch`, no claim, **no status change**,
   `consumed_by` intacto (`index.ts:143-151`). O evento permanece `pending` no
   `event_log` para o Vendaval consumir.
-- Org `'native'` (ou default): processa como hoje (claim + dispatch,
+- Org `'native'` (or default): processes as today (claim + dispatch,
   `index.ts:153-171`).
 
-> **Regra para o Vendaval:** nas orgs que ele atende, setar
-> `settings.ai_dispatch_mode='external'` e consumir os eventos
-> `ai_agent.dispatch_requested` **pending** do `event_log` (§7). Se esquecer de
+> **Rule for Vendaval:** in the orgs it serves, set
+> `settings.ai_dispatch_mode='external'` and consume the events
+> `ai_agent.dispatch_requested` **pending** of `event_log` (§7). If you forget to
 > setar, o dispatcher nativo processa o evento primeiro (default `'native'`) —
-> não há dupla-execução, mas o Vendaval não recebe o evento.
+> there is no double-execution, but Vendaval does not receive the event.
 
 ---
 
-## 6. Proibições explícitas (o que o agente externo NUNCA pode fazer)
+## 6. Explicit prohibitions (what the external agent can NEVER do)
 
-### 6.1 NUNCA cross-org
+### 6.1 NEVER cross-org
 
-Toda tool é **org-scoped pelo ctx** — `organization_id` vem do token, nunca do input
-(`governance.ts:9`). Além disso:
-- `crm_assign_conversation`: a conversa tem que ser da org (filtro manual,
-  `governance.ts:72-74`) **e** o destino tem que ser membro ativo `agent+` da MESMA
-  org — guard **INB-06a** dentro de `fn_conversation_assign` v2, que faz `RAISE` se o
-  destino não é membro (migration `0032`,
+Every tool is **org-scoped by ctx** — `organization_id` comes from the token, never from the input
+(`governance.ts:9`). Furthermore:
+- `crm_assign_conversation`: the conversation must be from the org (manual filter,
+`governance.ts:72-74`) **and** the destination must be an active member `agent+` of SAME
+org — guard **INB-06a** inside `fn_conversation_assign` v2, which does `RAISE` if the
+destination is not a member (migration `0032`,
   `supabase/migrations/20260717150000_0032_conversation_assignee_kind.sql:101-145`,
-  comentário `0032:117`). O `membership`/role não é enumerável cross-org (a validação
-  vive DENTRO da função, `0032:15-22`).
-- `crm_manage_tags`: filtro `organization_id` explícito no fetch e no update
+comment `0032:117`). The `membership`/role is not cross-org enumerable (validation
+lives INSIDE the function, `0032:15-22`).
+- `crm_manage_tags`: explicit `organization_id` filter in fetch and update
   (`governance.ts:196-197`, `210-211`).
-- `crm_get_lead`: defesa em profundidade — 404 se a row não é da org
+- `crm_get_lead`: defense in depth — 404 if the row is not from the org
   (`leads.ts:143-146`).
 
-Um agente externo **nunca** atribui, lê ou etiqueta recurso de outra org.
+An external agent **never** assigns, reads, or tags another org's resource.
 
-### 6.2 NUNCA furar `is_blocked` / `force_human` / bot silenciado
+### 6.2 NEVER bypass `is_blocked` / `force_human` / a silenced bot
 
 - **`contacts.is_blocked` guarda o SEND outbound.** `crm_send_whatsapp_message`
-  (`messages.ts:38`) roteia por `sendMessageHandler`, que rejeita com **403
-  `forbidden` "Contato bloqueou o atendimento."** se o contato está bloqueado
-  (`app/api/v1/messages/_handler.ts:151-159`). O agente externo **não pode enviar a
-  contato bloqueado** — a guarda é server-side, não confie em checar no seu lado.
+(`messages.ts:38`) routes through `sendMessageHandler`, which rejects with **403
+`forbidden` "Contact blocked service."** if the contact is blocked
+(`app/api/v1/messages/_handler.ts:151-159`). The external agent **cannot send the
+contact blocked** — the guard is server-side, don't trust checking on your side.
   (O STOP inbound seta `is_blocked=true` automaticamente — CLAUDE.md §WAHA.)
-- **`contacts.force_human`** e **`conversations.assignee_kind='user'`** e
-  **`conversations.bot_silenced_until > now()`** são os guards de "não deixe o bot
-  responder": o worker nativo pula nos três casos
-  (`workers/ai-response-worker.ts:283-297`). Para o Vendaval, a regra equivalente é:
-  se `assignee_kind='user'` (§3.5) um humano assumiu — **não intervenha**; e ele
-  **não pode reativar** um bot silenciado (o `bot_silenced_until='infinity'` do
-  handoff, `lib/ai/handoff/orchestrator.ts:96`, só o desfaz uma ação humana no CRM).
+- **`contacts.force_human`** and **`conversations.assignee_kind='user'`** and
+**`conversations.bot_silenced_until > now()`** are the "don't let the bot
+respond": the native worker skips in all three cases
+(`workers/ai-response-worker.ts:283-297`). For Gale, the equivalent rule is:
+if `assignee_kind='user'` (§3.5) a human has taken over — **do not intervene**; and he
+**cannot reactivate** a silenced bot (the `bot_silenced_until='infinity'` of
+handoff, `lib/ai/handoff/orchestrator.ts:96`, only a human action in CRM can undo it).
 
-### 6.3 Outras invariantes que o código impõe
+### 6.3 Other invariants that the code imposes
 
-- **Audit obrigatória em escrita.** Toda mutação de governança grava
-  `api_audit_log` (fire-and-forget) com o ator carimbado
-  (`governance.ts:130-139`, `214-224`). O agente externo não desliga isso.
-- **Idempotência sob replay/corrida** em `crm_assign_conversation` (§3.1): não conte
-  com "aplicar duas vezes" — o contrato deduplica.
-- **Tags normalizadas e limitadas** (§3.2): não envie tags fora do formato — são
-  rejeitadas, não truncadas silenciosamente.
-- **PII fora de payloads:** as read tools devolvem **só o nome** de atendente/dono,
-  nunca email/telefone (`conversations.ts:74-76`, `leads.ts:62-64`) — o agente
-  externo não deve tentar re-derivar PII.
+- **Mandatory written audit.** Every governance change records
+`api_audit_log` (fire-and-forget) with actor stamped
+(`governance.ts:130-139`, `214-224`). The external agent does not turn this off.
+- **Idempotence under replay/race** at `crm_assign_conversation` (§3.1): don't count
+with "apply twice" — the contract doubles.
+- **Standardized and limited tags** (§3.2): do not send tags out of format — they are
+rejected, not silently truncated.
+- **PII outside of payloads:** read tools return **only the name** of attendant/owner,
+never email/phone (`conversations.ts:74-76`, `leads.ts:62-64`) — the agent
+external should not attempt to re-derive PII.
 
 ---
 
-## 7. Mudanças requeridas em consumidores (insumo do FG-01)
+## 7. Changes required in consumers (FG-01 input)
 
-O que o **Vendaval** precisa fazer do seu lado para consumir este contrato:
+What **Vendaval** needs to do on its side to consume this contract:
 
-1. **Habilitar o modo externo por org.** Setar
+1. **Enable external mode per org.** Set
    `organizations.settings.ai_dispatch_mode='external'` (§5) nas orgs que o Vendaval
-   atende. Sem isso, o dispatcher nativo processa os eventos (default `'native'`).
-2. **Consumir os eventos `pending` do `event_log`.** Para orgs `'external'`, o
+he meets. Without this, the native dispatcher processes the events (default `'native'`).
+2. **Consume `pending` events from `event_log`.** For `'external'` orgs, the
    evento `ai_agent.dispatch_requested` permanece `pending` com `consumed_by`
    intacto (`lib/ai/dispatcher/index.ts:143-151`). O Vendaval faz o claim/consumo do
-   seu lado (a mesma tabela `event_log`, filtrando `event_type` +
-   `status='pending'`). Deve marcar o evento como consumido para não reprocessar.
-3. **Autenticar org-scoped.** Um token MCP por org, com `role>=agent` e scopes
-   `mcp:read`+`mcp:write`. `organization_id` NUNCA vai no input das tools — é o token
-   que fixa a org.
-4. **Ler `assignee_kind` antes de responder** (§3.5/§3.7): `'user'` ⇒ humano assumiu,
-   não intervir; `'ai'`/`null` ⇒ pode agir.
-5. **Usar `crm_request_human_handoff` v2 para o fallback humano** (§3.4) — deixar o
-   roteamento G5 escolher o destino (passar `target_user_id` só como preferência);
-   tratar os dois formatos de retorno (`assigned_to` OU `queued`+`position`).
-6. **Respeitar visibilidade** (§4): tratar o retorno das read tools como o teto do
-   que existe; não tentar acessar id fora do escopo.
-7. **Respeitar as proibições §6:** não enviar a `is_blocked`; não intervir em
-   conversa `assignee_kind='user'`; não reativar bot silenciado; nunca cross-org.
-8. **Idempotência no envio:** passar `idempotency_key` em `crm_send_whatsapp_message`
-   (TTL 24h, `messages.ts:26-31`) em retries.
+your side (the same table `event_log`, filtering `event_type` +
+`status='pending'`). You must mark the event as consumed so as not to reprocess.
+3. **Authenticate org-scoped.** One MCP token per org, with `role>=agent` and scopes
+`mcp:read`+`mcp:write`. `organization_id` NEVER goes to the tools input — it's the token
+that fixes the org.
+4. **Read `assignee_kind` before responding** (§3.5/§3.7): `'user'` ⇒ human assumed,
+do not intervene; `'ai'`/`null` ⇒ can act.
+5. **Use `crm_request_human_handoff` v2 for human fallback** (§3.4) — let
+G5 routing choose the destination (pass `target_user_id` only as a preference);
+   handle both response formats (`assigned_to` OR `queued`+`position`).
+6. **Respect visibility** (§4): treat the return of read tools as the ceiling of the
+   that exists; don't try to access id outside the scope.
+7. **Respect the prohibitions §6:** do not send to `is_blocked`; not intervene in
+   conversation `assignee_kind='user'`; do not reactivate silenced bot; never cross-org.
+8. **Idempotency when sending:** pass `idempotency_key` to `crm_send_whatsapp_message`
+   (TTL 24h, `messages.ts:26-31`) in retries.
 
-> **Fora do escopo deste contrato (decisões do FG do Vendaval):** o modelo de claim
-> do Vendaval sobre o `event_log` (visibilidade/lock do consumo externo) e o
-> mapeamento de credenciais org→token. Este contrato define **a superfície do
-> DeskcommCRM**; o lado do Vendaval é o FG-01.
+> **Outside the scope of this contract (decisions by FG do Vendaval):** the claim model
+> do Vendaval on the `event_log` (visibility/lock of external consumption) and the
+> org→token credential mapping. This contract defines **the surface of the
+> DeskcommCRM**; the Vendaval side is FG-01.
 
 ---
 
-## Apêndice A — Refs verificadas em 2026-07-18 @ `ddcc511`
+## Appendix A — Refs checked 2026-07-18 @ `ddcc511`
 
-| Ref | Confere |
+| Ref | Check |
 |---|---|
 | `lib/mcp/tools/catalog.ts:19-39` | `TOOL_CATALOG` (16 entradas) |
 | `lib/mcp/tools/index.ts:62-75` | sanity handler↔catalog 1:1 |
-| `lib/mcp/tools/governance.ts:9` | org do ctx, nunca do input |
+| `lib/mcp/tools/governance.ts:9` | org from ctx, never from input |
 | `lib/mcp/tools/governance.ts:40-52` | input `crm_assign_conversation` + cross-field |
-| `lib/mcp/tools/governance.ts:83-127` | idempotência replay + corrida |
-| `lib/mcp/tools/governance.ts:167-205,226` | input/validações/output `crm_manage_tags` |
+| `lib/mcp/tools/governance.ts:83-127` | idempotence replay + race |
+| `lib/mcp/tools/governance.ts:167-205,226` | input/validations/output `crm_manage_tags` |
 | `lib/mcp/tools/governance.ts:234-248` | `crm_get_queue_status` |
 | `lib/routing/queue.ts:21-57` | shape `QueueStatus` + `getQueueStatus` |
-| `lib/mcp/tools/handoff.ts:29-176` | input/semântica/output `crm_request_human_handoff` v2 |
-| `lib/mcp/tools/conversations.ts:66-83,117-138` | campos de governança expostos |
+| `lib/mcp/tools/handoff.ts:29-176` | input/semantics/output `crm_request_human_handoff` v2 |
+| `lib/mcp/tools/conversations.ts:66-83,117-138` | governance fields exposed |
 | `lib/mcp/tools/leads.ts:34-67` | `enrichLeads` (owner_user_name, stage) |
 | `supabase/migrations/…0032…:33-62,101-145` | `assignee_kind` + guard INB-06a |
 | `supabase/migrations/…0035…:1-57` | `visibility_mode` + `fn_can_view_conversation` |
 | `supabase/migrations/…0036…:32-70` | `fn_can_view_lead` |
 | `supabase/migrations/…0042…:41-56` | filhas de lead visibility (G6-00) |
 | `lib/schemas/settings.ts:22-24` | `aiDispatchModeSchema` + `.catch("native")` |
-| `lib/ai/dispatcher/index.ts:143-151,352-371` | skip antes do claim (org `external`) |
+| `lib/ai/dispatcher/index.ts:143-151,352-371` | skip before claim (org `external`) |
 | `app/api/v1/messages/_handler.ts:151-159` | guard `is_blocked` no SEND |
 | `workers/ai-response-worker.ts:283-297` | guards `is_blocked`/`force_human`/`assignee_kind`/`bot_silenced_until` |
 | `lib/ai/handoff/orchestrator.ts:96` | `bot_silenced_until='infinity'` no handoff |

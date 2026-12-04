@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { decidePacing } from '@/lib/agent-engine/pacing/engine';
 import { PACING_DEFAULTS } from '@/lib/agent-engine/pacing/defaults';
 
-const COMERCIAL = new Date('2026-07-28T13:00:00Z'); // 10h BRT, terça
-const MADRUGADA = new Date('2026-07-28T06:00:00Z'); // 03h BRT
+const SALES = new Date('2026-07-28T13:00:00Z');
+const MADRUGADA = new Date('2026-07-28T06:00:00Z');
 
 function input(over: {
   now?: Date;
@@ -13,51 +13,51 @@ function input(over: {
   crmDailyLimit?: number | null;
 }) {
   return {
-    now: over.now ?? COMERCIAL,
+    now: over.now ?? SALES,
     knobs: PACING_DEFAULTS,
     resposta: over.resposta,
     state: {
       lastSentAt: over.lastSentAt ?? null,
       sentToday: over.sentToday ?? 0,
-      numberActivatedAt: null, // idade 0: cap de warm-up 20
+      numberActivatedAt: null,
     },
     crmDailyLimit: over.crmDailyLimit ?? null,
     rng: () => 0,
   };
 }
 
-describe('resposta não é barrada pelo teto do dia', () => {
-  it('disparo com o warm-up batido continua vetado', () => {
+describe('response is not barred by the ceiling of the day', () => {
+  it('shooting with the beaten warm-up remains vetoed', () => {
     const d = decidePacing(input({ sentToday: 20 }));
     expect(d.allow).toBe(false);
     if (d.allow) throw new Error('inalcançável');
     expect(d.code).toBe('warmup_cap');
   });
 
-  it('resposta com o warm-up batido sai', () => {
+  it('response with the shaken warm-up comes out', () => {
     expect(decidePacing(input({ sentToday: 20, resposta: true })).allow).toBe(true);
   });
 
-  it('resposta com o limite do CRM batido sai', () => {
+  it('response with the CRM limit reached comes out', () => {
     const d = decidePacing(input({ sentToday: 999, crmDailyLimit: 10, resposta: true }));
     expect(d.allow).toBe(true);
   });
 
-  it('resposta continua respeitando o espaçamento entre mensagens', () => {
+  it('response continues respecting the spacing between messages', () => {
     const d = decidePacing(
-      input({ sentToday: 20, resposta: true, lastSentAt: new Date(COMERCIAL.getTime() - 200) }),
+      input({ sentToday: 20, resposta: true, lastSentAt: new Date(SALES.getTime() - 200) }),
     );
     expect(d).toEqual({ allow: true, waitMs: PACING_DEFAULTS.throttleMs - 200 });
   });
 
-  it('prospecção prevalece: abordagem fria nunca abre o teto, mesmo declarando resposta', () => {
+  it('prospecting prevails: cold approach never opens the ceiling, even declaring an answer', () => {
     const d = decidePacing({ ...input({ sentToday: 20, resposta: true }), prospeccao: true });
     expect(d.allow).toBe(false);
     if (d.allow) throw new Error('inalcançável');
     expect(d.code).toBe('warmup_cap');
   });
 
-  it('resposta continua respeitando a janela de resposta', () => {
+  it('response continues respecting the response window', () => {
     const d = decidePacing(input({ now: MADRUGADA, resposta: true }));
     expect(d.allow).toBe(false);
     if (d.allow) throw new Error('inalcançável');

@@ -3,44 +3,44 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = "0a0a0a0a-0000-4000-8000-000000000001";
 const CONVIDADA = "0a0a0a0a-2222-4000-8000-000000000001";
-const DONA = "0a0a0a0a-2222-4000-8000-000000000002";
+const OWNER = "0a0a0a0a-2222-4000-8000-000000000002";
 
-const C1 = "1a1a1a1a-0000-4000-8000-000000000001"; // de outra, eu não participo
-const C2 = "1a1a1a1a-0000-4000-8000-000000000002";
-const C3 = "1a1a1a1a-0000-4000-8000-000000000003"; // de outra, participo ATIVA
-const C4 = "1a1a1a1a-0000-4000-8000-000000000004"; // de outra, parti e SAI
+const C_1 = "1a1a1a1a-0000-4000-8000-000000000001";
+const C_2 = "1a1a1a1a-0000-4000-8000-000000000002";
+const C_3 = "1a1a1a1a-0000-4000-8000-000000000003";
+const C_4 = "1a1a1a1a-0000-4000-8000-000000000004";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-let tabelas: Record<string, Linha[]> = {};
+let tables: Record<string, Row[]> = {};
 
-/** Builder falso do supabase-js com `.is` e `.or` APLICANDO o filtro. */
-function consulta(nome: string, filtros: Array<(l: Linha) => boolean> = []) {
-  const linhas = tabelas[nome] ?? [];
-  const com = (f: (l: Linha) => boolean) => consulta(nome, [...filtros, f]);
+
+function query(name: string, filters: Array<(l: Row) => boolean> = []) {
+  const rows = tables[name] ?? [];
+  const withValue = (f: (l: Row) => boolean) => query(name, [...filters, f]);
   const q = {
     select: () => q,
-    eq: (c: string, v: unknown) => com((l) => l[c] === v),
-    is: (c: string, v: unknown) => com((l) => (v === null ? l[c] == null : l[c] === v)),
-    in: (c: string, vs: unknown[]) => com((l) => vs.includes(l[c])),
-    not: (c: string, _op: "in", lista: string) =>
-      com((l) => !lista.slice(1, -1).split(",").includes(String(l[c]))),
-    gt: (c: string, v: number) => com((l) => Number(l[c]) > v),
-    // A gramática que a rota manda: `a.eq.X,b.in.(y,z)`. Se um dia a rota
-    // mandar outra, o throw abaixo é o teste dizendo que não acompanhou.
+    eq: (c: string, v: unknown) => withValue((l) => l[c] === v),
+    is: (c: string, v: unknown) => withValue((l) => (v === null ? l[c] == null : l[c] === v)),
+    in: (c: string, vs: unknown[]) => withValue((l) => vs.includes(l[c])),
+    not: (c: string, op: "in", list: string) =>
+      withValue((l) => !list.slice(1, -1).split(",").includes(String(l[c]))),
+    gt: (c: string, v: number) => withValue((l) => Number(l[c]) > v),
+
+
     or: (expr: string) => {
       const m = expr.match(/^([a-z_]+)\.eq\.([^,]+),([a-z_]+)\.in\.\(([^)]*)\)$/);
       if (!m) throw new Error(`padrao de .or() nao reconhecido pelo mock: ${expr}`);
-      const [, c1, v1, c2, lista] = m;
-      return com(
-        (l) => l[c1 as string] === v1 || lista!.split(",").includes(String(l[c2 as string])),
+      const [, c1, v1, c2, list] = m;
+      return withValue(
+        (l) => l[c1 as string] === v1 || list!.split(",").includes(String(l[c2 as string])),
       );
     },
-    then: (ok: (r: { count: number; error: null; data: Linha[] }) => unknown) =>
+    then: (ok: (r: { count: number; error: null; data: Row[] }) => unknown) =>
       Promise.resolve({
-        count: linhas.filter((l) => filtros.every((f) => f(l))).length,
+        count: rows.filter((l) => filters.every((f) => f(l))).length,
         error: null,
-        data: linhas.filter((l) => filtros.every((f) => f(l))),
+        data: rows.filter((l) => filters.every((f) => f(l))),
       }).then(ok),
   };
   return q;
@@ -49,7 +49,7 @@ function consulta(nome: string, filtros: Array<(l: Linha) => boolean> = []) {
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: CONVIDADA } }, error: null }) },
-    from: (nome: string) => consulta(nome),
+    from: (name: string) => query(name),
   }),
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: async () => ({ id: CONVIDADA }) }));
@@ -62,53 +62,53 @@ vi.mock("@/app/api/v1/conversations/_handler", () => ({ idsDeContatosPessoais: a
 
 const { GET } = await import("@/app/api/v1/conversations/counts/route");
 
-async function contagens(qs: string) {
+async function counts(qs: string) {
   const req = { nextUrl: new URL(`http://x/api/v1/conversations/counts?${qs}`) } as unknown as NextRequest;
-  const corpo = (await (await GET(req)).json()) as { data: Record<string, number> };
-  return corpo.data;
+  const body = (await (await GET(req)).json()) as { data: Record<string, number> };
+  return body.data;
 }
 
-const conversa = (id: string, dono: string): Linha => ({
+const conversation = (id: string, owner: string): Row => ({
   id,
   organization_id: ORG,
-  assigned_to_user_id: dono,
+  assigned_to_user_id: owner,
   status: "open",
   channel_id: "canal-1",
   updated_at: Date.now() - 1000,
 });
 
 beforeEach(() => {
-  tabelas = {
+  tables = {
     conversations: [
-      conversa(C1, DONA),
-      conversa(C2, CONVIDADA),
-      conversa(C3, DONA),
-      conversa(C4, DONA),
+      conversation(C_1, OWNER),
+      conversation(C_2, CONVIDADA),
+      conversation(C_3, OWNER),
+      conversation(C_4, OWNER),
     ],
     conversation_participants: [
-      { organization_id: ORG, conversation_id: C3, user_id: CONVIDADA, left_at: null },
-      { organization_id: ORG, conversation_id: C4, user_id: CONVIDADA, left_at: "2026-10-01T00:00:00Z" },
+      { organization_id: ORG, conversation_id: C_3, user_id: CONVIDADA, left_at: null },
+      { organization_id: ORG, conversation_id: C_4, user_id: CONVIDADA, left_at: "2026-10-01T00:00:00Z" },
     ],
   };
 });
 
-describe("a aba Minhas da CONVIDADA (participação conta, saída não)", () => {
-  it("acha a conversa participada e a própria; não a dos outros nem a de onde saí", async () => {
-    const { mine } = await contagens("assigned_to=me");
-    // C2 (minha) + C3 (participo). C1 (de outra, sem convite) e C4 (saí) ficam fora.
+describe("the GUEST's My tab (participation counts, exit does not)", () => {
+  it("finds the conversation participated and one's own; not the one of others nor the one I came from", async () => {
+    const { mine } = await counts("assigned_to=me");
+
     expect(mine, "Minhas precisa espelhar o que a lista mostra").toBe(2);
   });
 
-  it("sem participação ativa, Minhas volta a ser só as assigned", async () => {
-    tabelas.conversation_participants = [];
-    const { mine } = await contagens("assigned_to=me");
+  it("without active participation, Minhas returns to being just assigned", async () => {
+    tables.conversation_participants = [];
+    const { mine } = await counts("assigned_to=me");
     expect(mine, "sem participações o caminho é o antigo (.eq)").toBe(1);
   });
 
-  it("a busca de participações NÃO derruba o badge quando a tabela não existe", async () => {
-    // `42P01`/erro de schema: o caminho novo cai no antigo, nunca em 500.
-    delete tabelas.conversation_participants;
-    const { mine } = await contagens("assigned_to=me");
+  it("the participation search DOES NOT drop the badge when the table does not exist", async () => {
+
+    delete tables.conversation_participants;
+    const { mine } = await counts("assigned_to=me");
     expect(mine).toBe(1);
   });
 });

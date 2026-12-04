@@ -27,11 +27,11 @@ const enrollmentBase: EnrollmentRow = {
   appointment_revision: 2,
 };
 
-const esgotou: NodeResult = { kind: "complete", outcome: "exhausted" };
+const exhausted: NodeResult = { kind: "complete", outcome: "exhausted" };
 
 describe("avisoDeRecuperacaoEsgotada", () => {
-  it("abre aviso quando a régua de no-show esgota sem resposta", () => {
-    expect(avisoDeRecuperacaoEsgotada(enrollmentBase, esgotou, false)).toEqual({
+  it("exhausted unanswered no-show recovery opens warnings", () => {
+    expect(avisoDeRecuperacaoEsgotada(enrollmentBase, exhausted, false)).toEqual({
       organization_id: "org-1",
       appointment_id: "appt-1",
       appointment_revision: 2,
@@ -39,16 +39,16 @@ describe("avisoDeRecuperacaoEsgotada", () => {
     });
   });
 
-  it("carrega revisão null quando o enrollment não tem (compat)", () => {
-    const semRev = { ...enrollmentBase, appointment_revision: null };
-    expect(avisoDeRecuperacaoEsgotada(semRev, esgotou, false)?.appointment_revision).toBeNull();
+  it("absent enrollment revisions remain null for compatibility", () => {
+    const withoutRev = { ...enrollmentBase, appointment_revision: null };
+    expect(avisoDeRecuperacaoEsgotada(withoutRev, exhausted, false)?.appointment_revision).toBeNull();
   });
 
-  it("não avisa em replay — o reprocesso não reabre o aviso", () => {
-    expect(avisoDeRecuperacaoEsgotada(enrollmentBase, esgotou, true)).toBeNull();
+  it("replay does not reopen warnings", () => {
+    expect(avisoDeRecuperacaoEsgotada(enrollmentBase, exhausted, true)).toBeNull();
   });
 
-  it("não avisa quando o cliente respondeu (outcome replied) nem no ramo fora do alvo (outcome null)", () => {
+  it("replied and untargeted null outcomes never warn", () => {
     expect(
       avisoDeRecuperacaoEsgotada(enrollmentBase, { kind: "complete", outcome: "replied" }, false),
     ).toBeNull();
@@ -61,17 +61,17 @@ describe("avisoDeRecuperacaoEsgotada", () => {
     ).toBeNull();
   });
 
-  it("não avisa quando o fluxo só avançou (não concluiu)", () => {
-    const avanco: NodeResult = {
+  it("mere flow advancement without completion never warns", () => {
+    const advance: NodeResult = {
       kind: "advance",
       next_node_id: "m3",
       next_eval_at: new Date("2026-09-09T15:00:00.000Z"),
     };
-    expect(avisoDeRecuperacaoEsgotada(enrollmentBase, avanco, false)).toBeNull();
+    expect(avisoDeRecuperacaoEsgotada(enrollmentBase, advance, false)).toBeNull();
   });
 
-  it("não avisa quando o enrollment não veio de uma falta (sem appointment_id)", () => {
-    const semAppt = { ...enrollmentBase, appointment_id: null };
-    expect(avisoDeRecuperacaoEsgotada(semAppt, esgotou, false)).toBeNull();
+  it("enrollments without no-show appointment_id never warn", () => {
+    const withoutAppt = { ...enrollmentBase, appointment_id: null };
+    expect(avisoDeRecuperacaoEsgotada(withoutAppt, exhausted, false)).toBeNull();
   });
 });

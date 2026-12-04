@@ -6,33 +6,33 @@ vi.mock("@/lib/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-/** Supabase falso: devolve o desfecho que o teste mandar para o `update`. */
-function fakeAdmin(desfecho: { data?: unknown[] | null; error?: { message: string } | null }) {
+
+function fakeAdmin(outcome: { data?: unknown[] | null; error?: { message: string } | null }) {
   const b: Record<string, unknown> = {
     update: () => b,
     eq: () => b,
-    select: async () => ({ data: desfecho.data ?? null, error: desfecho.error ?? null }),
+    select: async () => ({ data: outcome.data ?? null, error: outcome.error ?? null }),
   };
   return { from: () => b } as never;
 }
 
-const AGORA = new Date("2026-09-19T12:00:00.000Z");
+const NOW = new Date("2026-09-19T12:00:00.000Z");
 
-describe("reserva do destinatário", () => {
-  it("uma linha afetada é reserva feita", async () => {
-    const r = await reservarDestinatario(fakeAdmin({ data: [{ id: "r1" }] }), "r1", AGORA);
+describe("recipient reservation", () => {
+  it("one affected row means reservation acquired", async () => {
+    const r = await reservarDestinatario(fakeAdmin({ data: [{ id: "r1" }] }), "r1", NOW);
     expect(r).toEqual({ reservado: true });
   });
 
-  it("zero linhas SEM erro é concorrência: outro worker ganhou", async () => {
-    const r = await reservarDestinatario(fakeAdmin({ data: [] }), "r1", AGORA);
+  it("zero rows WITHOUT error means another worker won the race", async () => {
+    const r = await reservarDestinatario(fakeAdmin({ data: [] }), "r1", NOW);
     expect(r).toEqual({ reservado: false });
     expect(r.erro).toBeUndefined();
   });
 
-  it("ERRO do banco não vira concorrência — devolve o texto real", async () => {
-    // É o caso que custou a descoberta: a FK de `message_id` recusando um id de
-    // mensagem que ainda não existia.
+  it("database ERROR is not concurrency: returns the real message", async () => {
+
+
     const r = await reservarDestinatario(
       fakeAdmin({
         error: {
@@ -41,18 +41,18 @@ describe("reserva do destinatário", () => {
         },
       }),
       "r1",
-      AGORA,
+      NOW,
     );
     expect(r.reservado).toBe(false);
     expect(r.erro).toContain("foreign key constraint");
   });
 
-  it("CONTROLE: os dois desfechos de recusa são distinguíveis", async () => {
-    // Se um dia alguém voltar a colapsar os dois num `false` só, este caso fica
-    // vermelho — que é a única coisa que impede o defeito de voltar calado.
-    const concorrencia = await reservarDestinatario(fakeAdmin({ data: [] }), "r1", AGORA);
-    const falha = await reservarDestinatario(fakeAdmin({ error: { message: "boom" } }), "r1", AGORA);
-    expect(concorrencia.erro).toBeUndefined();
-    expect(falha.erro).toBe("boom");
+  it("CONTROL: the two rejection outcomes are distinguishable", async () => {
+
+
+    const concurrency = await reservarDestinatario(fakeAdmin({ data: [] }), "r1", NOW);
+    const failure = await reservarDestinatario(fakeAdmin({ error: { message: "boom" } }), "r1", NOW);
+    expect(concurrency.erro).toBeUndefined();
+    expect(failure.erro).toBe("boom");
   });
 });

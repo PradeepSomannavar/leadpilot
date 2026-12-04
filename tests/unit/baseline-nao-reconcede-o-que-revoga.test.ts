@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 
 const SQL = readFileSync(join(process.cwd(), "supabase/baseline.sql"), "utf8");
 
-/** Palavras que fazem parte de um TIPO (o que sobra na frente delas é nome de argumento). */
-const PALAVRAS_DE_TIPO = new Set(
+
+const WORDS_OF_TYPE = new Set(
   ("uuid text jsonb json boolean bool integer int int4 int8 bigint smallint numeric real double precision " +
     "timestamp timestamptz with without time zone date interval bytea character varying varchar vector citext " +
     "inet record void anyelement trigger tsvector oid name regclass xml money float float8 serial array")
@@ -23,33 +23,33 @@ const ALIAS: Record<string, string> = {
   float8: "double precision",
 };
 
-export function assinatura(nome: string, args: string): string {
-  const tipos = args
+export function assinatura(name: string, args: string): string {
+  const types = args
     .replace(/"/g, " ")
     .split(",")
     .map((arg) => {
       const toks = arg.trim().split(/\s+/).filter(Boolean);
-      while (toks.length > 1 && !PALAVRAS_DE_TIPO.has(toks[0]!.toLowerCase())) toks.shift();
+      while (toks.length > 1 && !WORDS_OF_TYPE.has(toks[0]!.toLowerCase())) toks.shift();
       if (toks.length > 1 && ["in", "out", "inout", "variadic"].includes(toks[0]!.toLowerCase())) toks.shift();
       const t = toks.join(" ").toLowerCase().replace(/\s*\(\s*\d+(\s*,\s*\d+)?\s*\)/, "");
       return ALIAS[t] ?? t;
     })
     .filter(Boolean);
-  return `${nome.toLowerCase()}(${tipos.join(", ")})`;
+  return `${name.toLowerCase()}(${types.join(", ")})`;
 }
 
-interface Evento {
+interface Event {
   pos: number;
   tipo: "grant" | "revoke";
   funcao: string;
   papeis: string[];
 }
 
-const PAPEIS_DE_CLIENTE = ["anon", "authenticated"];
+const ROLES_OF_CUSTOMER = ["anon", "authenticated"];
 
-function eventos(sql: string): Evento[] {
-  const achados: Evento[] = [];
-  const formas: Array<[Evento["tipo"], RegExp]> = [
+function events(sql: string): Event[] {
+  const achados: Event[] = [];
+  const forms: Array<[Event["tipo"], RegExp]> = [
     [
       "grant",
       /grant\s+(?:all|execute)[^;]*?\s+on\s+function\s+(?:"?public"?\.)?"?([a-z0-9_]+)"?\s*\(([^)]*)\)\s*to\s+([^;]+);/gis,
@@ -59,11 +59,11 @@ function eventos(sql: string): Evento[] {
       /revoke\s+(?:all|execute)[^;]*?\s+on\s+function\s+(?:"?public"?\.)?"?([a-z0-9_]+)"?\s*\(([^)]*)\)\s*from\s+([^;]+);/gis,
     ],
   ];
-  for (const [tipo, rx] of formas) {
+  for (const [type, rx] of forms) {
     for (const m of sql.matchAll(rx)) {
       achados.push({
         pos: m.index!,
-        tipo,
+        tipo: type,
         funcao: assinatura(m[1]!, m[2]!),
         papeis: m[3]!.split(",").map((p) => p.trim().replace(/"/g, "").toLowerCase()),
       });
@@ -72,41 +72,41 @@ function eventos(sql: string): Evento[] {
   return achados.sort((a, b) => a.pos - b.pos);
 }
 
-const linhaDe = (sql: string, pos: number) => sql.slice(0, pos).split("\n").length;
+const rowOf = (sql: string, post: number) => sql.slice(0, post).split("\n").length;
 
-/** Primeiro rótulo de apêndice: daí para baixo é escrito à mão; acima é o dump. */
-function inicioDoApendice(sql: string): number {
+
+function startOfAppendix(sql: string): number {
   const m = /^-- ---- .* \(migration \d+\) ----/m.exec(sql);
   if (!m) throw new Error("fronteira corpo/apêndice não encontrada");
   return m.index!;
 }
 
-/** `[funcao→papel]` concedidos no CORPO e revogados adiante sem reconcessão. */
+
 export function reconcessoesDoCorpo(sql: string): string[] {
-  const corpo = inicioDoApendice(sql);
-  const concedidoEm = new Map<string, number>();
+  const body = startOfAppendix(sql);
+  const grantedIn = new Map<string, number>();
   const reaberturas: Array<[string, number, number]> = [];
-  for (const e of eventos(sql)) {
-    for (const papel of e.papeis) {
-      if (!PAPEIS_DE_CLIENTE.includes(papel)) continue;
-      const chave = `${e.funcao} -> ${papel}`;
-      if (e.tipo === "grant") concedidoEm.set(chave, e.pos);
+  for (const e of events(sql)) {
+    for (const role of e.papeis) {
+      if (!ROLES_OF_CUSTOMER.includes(role)) continue;
+      const key = `${e.funcao} -> ${role}`;
+      if (e.tipo === "grant") grantedIn.set(key, e.pos);
       else {
-        const grant = concedidoEm.get(chave);
-        if (grant !== undefined) reaberturas.push([chave, grant, e.pos]);
-        concedidoEm.delete(chave);
+        const grant = grantedIn.get(key);
+        if (grant !== undefined) reaberturas.push([key, grant, e.pos]);
+        grantedIn.delete(key);
       }
     }
   }
   return reaberturas
-    .filter(([chave, grant]) => grant < corpo && !concedidoEm.has(chave))
+    .filter(([key, grant]) => grant < body && !grantedIn.has(key))
     .map(
-      ([chave, grant, revoke]) =>
-        `${chave}: GRANT na linha ${linhaDe(sql, grant)} (corpo), REVOKE na ${linhaDe(sql, revoke)}`,
+      ([key, grant, revoke]) =>
+        `${key}: GRANT na linha ${rowOf(sql, grant)} (corpo), REVOKE na ${rowOf(sql, revoke)}`,
     );
 }
 
-/** Controle do instrumento: as três formas do arquivo real, e as que NÃO são defeito. */
+
 const SINTETICO = `
 GRANT ALL ON FUNCTION "public"."fn_reaberta"("p_org_id" "uuid", "p_quando" "timestamp with time zone") TO "anon";
 GRANT ALL ON FUNCTION "public"."fn_so_service"("p_id" "uuid") TO "service_role";
@@ -119,10 +119,10 @@ revoke execute on function public.fn_reconcedida(uuid) from authenticated;
 grant execute on function public.fn_reconcedida(uuid) to authenticated;
 `;
 
-describe("o instrumento, contra as formas do arquivo", () => {
-  it("a assinatura ignora nome de argumento, aspas e alias de tipo", () => {
-    // É o defeito que fez a primeira versão desta régua devolver zero: o dump
-    // escreve o nome do argumento, o apêndice não.
+describe("the instrument, against the forms of the file", () => {
+  it("signature ignores argument name, quotes, and type aliases", () => {
+
+
     expect(assinatura("fn_x", '"p_org_id" "uuid", "p_quando" "timestamptz"')).toBe(
       "fn_x(uuid, timestamp with time zone)",
     );
@@ -130,25 +130,25 @@ describe("o instrumento, contra as formas do arquivo", () => {
     expect(assinatura("fn_x", '"p_txt" "character varying"(120)')).toBe("fn_x(character varying)");
   });
 
-  it("acha a concessão do corpo que o apêndice revoga, e poupa as que não são defeito", () => {
+  it("finds the grant of the body that the appendix revokes, and spares those that are not defect", () => {
     const achados = reconcessoesDoCorpo(SINTETICO);
     expect(achados).toEqual([expect.stringMatching(/^fn_reaberta\(uuid, timestamp with time zone\) -> anon: /)]);
-    // service_role não é papel de cliente; quem não é revogado não entra; e
-    // reconceder depois do revoke devolve o estado, então não é reabertura.
+
+
     expect(achados.join(" ")).not.toContain("fn_so_service");
     expect(achados.join(" ")).not.toContain("fn_fica_aberta");
     expect(achados.join(" ")).not.toContain("fn_reconcedida");
   });
 });
 
-describe("baseline.sql não reconcede o que ele mesmo revoga", () => {
-  it("o instrumento está vivo no arquivo real: acha grants e revokes de função", () => {
-    const evs = eventos(SQL);
+describe("baseline.sql does not renew what it revokes", () => {
+  it("the instrument is live in the real file: finds function grants and revokes", () => {
+    const evs = events(SQL);
     expect(evs.filter((e) => e.tipo === "grant").length, "nenhum grant de função — o parser mudou?").toBeGreaterThan(50);
     expect(evs.filter((e) => e.tipo === "revoke").length, "nenhum revoke de função — o parser mudou?").toBeGreaterThan(50);
   });
 
-  it("nenhuma concessão do corpo a anon/authenticated é revogada adiante", () => {
+  it("no body grants to anon/authenticated are revoked further", () => {
     expect(
       reconcessoesDoCorpo(SQL),
       "O corpo devolve um EXECUTE que o apêndice tira: num clone já apertado, a atualização REABRE a função " +

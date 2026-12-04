@@ -6,57 +6,57 @@ vi.mock("@/lib/agent-engine/edge/llm/run-model-call", () => ({ runModelCall }));
 
 import { gerarModeloDoTexto } from "./importar";
 
-const entrada = { texto: "Proposta para a Imobiliária Rio...", pool: {} as never, cfg: {} as never, tenantId: "org-1" };
+const entry = { texto: "Proposta para a Imobiliária Rio...", pool: {} as never, cfg: {} as never, tenantId: "org-1" };
 
-function respondeCom(args: unknown) {
+function respondWith(args: unknown) {
   runModelCall.mockResolvedValueOnce({ result: { toolCalls: [{ toolName: "propor_modelo", input: args }] } });
 }
 
 beforeEach(() => runModelCall.mockReset());
 
 describe("gerarModeloDoTexto", () => {
-  it("usa o ponto proposal_template_import e devolve as seções normalizadas", async () => {
-    respondeCom({
+  it("usa the ponto proposal_template_import and returns the ifções normalizadas", async () => {
+    respondWith({
       nome: "Portal imobiliário",
       secoes: [
         { id: "Resumo Geral", title: "Summary", body: "Projeto {{project.name}} para {{client.company}}.", required: true, conditional: false },
         { id: "resumo_geral", title: "Resumo 2", body: "Outro texto.", required: false, conditional: true },
       ],
     });
-    const r = await gerarModeloDoTexto(entrada);
-    expect(runModelCall).toHaveBeenCalledWith(entrada.pool, entrada.cfg, expect.objectContaining({ purpose: "proposal_template_import", tenantId: "org-1" }));
+    const r = await gerarModeloDoTexto(entry);
+    expect(runModelCall).toHaveBeenCalledWith(entry.pool, entry.cfg, expect.objectContaining({ purpose: "proposal_template_import", tenantId: "org-1" }));
     expect(r?.nome).toBe("Portal imobiliário");
     expect(r?.sections.map((s) => s.id)).toEqual(["resumo_geral", "resumo_geral_2"]);
     expect(r?.sectionOrder).toEqual(["resumo_geral", "resumo_geral_2"]);
     expect(r?.sections[0]).toMatchObject({ titleEs: null, bodyEs: null, required: true });
   });
 
-  it("modelo que não chama a ferramenta devolve null", async () => {
+  it("model that nãthe chama the tool returns null", async () => {
     runModelCall.mockResolvedValueOnce({ result: { toolCalls: [] } });
-    expect(await gerarModeloDoTexto(entrada)).toBeNull();
+    expect(await gerarModeloDoTexto(entry)).toBeNull();
   });
 
-  it("formato inesperado devolve null", async () => {
-    respondeCom({ nome: 3 });
-    expect(await gerarModeloDoTexto(entrada)).toBeNull();
+  it("formato inesperado returns null", async () => {
+    respondWith({ nome: 3 });
+    expect(await gerarModeloDoTexto(entry)).toBeNull();
   });
 
-  it("o texto enviado à IA é cortado em 30.000 caracteres", async () => {
-    respondeCom({ nome: "X", secoes: [{ id: "a", title: "A", body: "b", required: true, conditional: false }] });
-    await gerarModeloDoTexto({ ...entrada, texto: "x".repeat(50000) });
-    const mensagem = runModelCall.mock.calls[0]![2].messages[0]!.content as string;
-    expect(mensagem.length).toBeLessThan(31000);
+  it("the texto enviado à IA é cortado in 30.000 caracteres", async () => {
+    respondWith({ nome: "X", secoes: [{ id: "a", title: "A", body: "b", required: true, conditional: false }] });
+    await gerarModeloDoTexto({ ...entry, texto: "x".repeat(50000) });
+    const message = runModelCall.mock.calls[0]![2].messages[0]!.content as string;
+    expect(message.length).toBeLessThan(31000);
   });
 
-  it("o sistema diz que LISTAS viram variável e que seção opcional é condicional", async () => {
-    respondeCom({ nome: "X", secoes: [{ id: "a", title: "A", body: "b", required: true, conditional: false }] });
-    await gerarModeloDoTexto(entrada);
-    const sistema = runModelCall.mock.calls[0]![2].system as string;
+  it("the sistema diz that LISTAS viram variável and that ifçãthe opcional é condicional", async () => {
+    respondWith({ nome: "X", secoes: [{ id: "a", title: "A", body: "b", required: true, conditional: false }] });
+    await gerarModeloDoTexto(entry);
+    const system = runModelCall.mock.calls[0]![2].system as string;
 
-    for (const caminho of ["scope.pages_list", "scope.features_list", "scope.integrations_list"]) {
-      expect(sistema).toContain(`{{${caminho}}}`);
+    for (const path of ["scope.pages_list", "scope.features_list", "scope.integrations_list"]) {
+      expect(system).toContain(`{{${path}}}`);
     }
-    expect(sistema).toContain("conditional=true");
-    expect(sistema).toContain("required=false");
+    expect(system).toContain("conditional=true");
+    expect(system).toContain("required=false");
   });
 });

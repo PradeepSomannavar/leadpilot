@@ -1,21 +1,21 @@
-# Prospecção: escolher quando a saída ("responda PARAR") é oferecida
+# Prospecting: choose when exit ("respond STOP") is offered
 
-> Spec de design + plano de implementação. Medido em `origin/main` = `e593c58b0` (19/10/2026).
-> Destino: **núcleo** (é um modo da prospecção nativa, que é núcleo; sem ninguém mexer, nada muda).
+> Design spec + implementation plan. Measured at `origin/main` = `e593c58b0` (10/19/2026).
+> Destination: **core** (it's a native prospecting mode, which is core; without anyone moving, nothing changes).
 
-> **Nota da triagem (20/10/2026).** Esta spec é do autor e fica como ele a escreveu; duas partes
-> dela NÃO viraram código, e estão marcadas no lugar:
+> **Screening note (20/10/2026).** This spec is from the author and is as he wrote it; two parts
+> dela did NOT become code, and is marked instead:
 >
-> - **Modo da 3ª mensagem (`third_message`)** — **[removido por decisão do mantenedor (doc 170 = B, 20/10): só 1ª e 2ª]**. Motivo: no
->   modo da 3ª, até duas mensagens a um desconhecido saem sem a saída (inclusive um follow-up a quem
->   não respondeu), e a única coisa que segura a oferta nelas é a instrução ao modelo (§12). Marcado
->   em §1, §3, §4.2, §4.3, §6, §8 e §10–§11.
-> - **Modo desligado (`off`, "não oferecer nunca", com aceite de risco)** — **[não implementado neste PR; depende de decisão do mantenedor]**.
->   O autor o anunciou para um pedido separado. Marcado em §1, §2.3, §3, §4.1, §4.2, §4.3, §5, §6, §7, §8, §10 e §11.
+> - **Mode of the 3rd message (`third_message`)** — **[removed by decision of the maintainer (doc 170 = B, 20/10): only 1st and 2nd]**. Reason: no
+>  3rd mode, up to two messages to a stranger are sent without output (including a follow-up to someone
+>  did not respond), and the only thing that holds the offer in them is the instruction to the model (§12). Marked
+>  in §1, §3, §4.2, §4.3, §6, §8, and §10–§11.
+> - **Off mode (`off`, "never offer", with risk acceptance)** — **[not implemented in this PR; depends on the maintainer's decision]**.
+>  The author advertised it for a separate order. Marked in §1, §2.3, §3, §4.1, §4.2, §4.3, §5, §6, §7, §8, §10 and §11.
 
 ## 1. O problema
 
-Hoje toda primeira mensagem da prospecção sai com a saída colada no fim, sem opção:
+Today every first prospecting message comes out with the output pasted at the end, with no option:
 
 ```
 Oi, tudo bem? Aqui é da Padaria Central?
@@ -23,101 +23,101 @@ Oi, tudo bem? Aqui é da Padaria Central?
 Se não quiser mais receber mensagens, responda PARAR.
 ```
 
-Quem monta isso é `comSaida()` (`lib/prospecting/rodape-de-saida.ts`), chamado em um único lugar,
-`lib/prospecting/worker.ts:291` (`body: comSaida(generated.texto, locale)`), e vigiado por
+The person who assembles this is `comSaida()` (`lib/prospecting/rodape-de-saida.ts`), called in one place,
+`lib/prospecting/worker.ts:291` (`body: comSaida(generated.texto, locale)`), and watched by
 `tests/unit/prospeccao-oferece-saida-e-a-saida-funciona.test.ts`.
 
-A frase certa no momento certo depende da **estratégia de abordagem** de quem prospecta, e o
-produto hoje só conhece uma. Três estratégias reais:
+The right phrase at the right time depends on the **approach strategy** of the prospect, and the
+product today only knows one. Three real strategies:
 
-1. **Abertura direta com oferta** — a primeira mensagem já apresenta o serviço. A saída tem de ir
-   nela. É o comportamento de hoje, e continua o padrão.
-2. **Abertura em degraus** — a primeira só cumprimenta e confirma o contato ("oi, tudo bem? é da
-   [empresa]?"); a segunda (ou a terceira — **[removido por decisão do mantenedor (doc 170 = B, 20/10): só 1ª e 2ª]**) apresenta quem fala e pede permissão; a oferta vem
-   depois. Para quem prospecta por WhatsApp não oficial (WAHA), a primeira mensagem é a de maior
-   risco: um "responda PARAR" na primeira linha faz a mensagem **parecer disparo em massa**, e a
-   experiência de operação (relato de uso real, não medido no produto) é que a abertura humana e
-   curta recebe resposta — e a resposta da pessoa é o que mais protege o número.
-3. **[não implementado neste PR; depende de decisão do mantenedor]** **Sem frase de saída** — o operador conduz a conversa de modo que pedir para parar seja natural
-   (ou atende um público em que a frase atrapalha) e assume o risco. Hoje isso é impossível sem
-   editar código.
+1. **Direct opening with offer** — the first message already presents the service. The exit has to go
+in her. This is today's behavior, and the pattern continues.
+2. **Stepped opening** — the first just greets and confirms the contact ("hi, how are you? it's from
+[company]?"); the second (or the third — **[removed by decision of the maintainer (doc 170 = B, 20/10): only 1st and 2nd]**) presents the speaker and asks for permission; the offer comes
+after. For those who prospect via unofficial WhatsApp (WAHA), the first message is the most
+   risco: a "reply STOP" in the first line makes the message **look like a mass shooting**, and the
+operating experience (report of actual use, not measured on the product) is that human openness and
+short receives a response — and the person's response is what protects the number the most.
+3. **[not implemented in this PR; depends on the maintainer's decision]** **No exit phrase** — the operator conducts the conversation in such a way that asking to stop is natural
+(or serves an audience where the phrase gets in the way) and takes the risk. Today this is impossible without
+edit code.
 
-## 2. O que não muda, em nenhum modo
+## 2. What doesn't change in any way
 
-1. **O bloqueio por "PARAR" vale desde a primeira mensagem, nos três modos — inclusive no
-   desligado.** Ele não depende do rodapé: a ingestão (`lib/channels/pos-entrada.ts`,
-   `ehPedidoDeOptOut` de `lib/opt-out/deteccao.ts`) roda em **toda** mensagem recebida. Quem
-   responder "PARAR" ou "pare de me mandar mensagem" é bloqueado igual a hoje. O que se escolhe é
-   **se e quando o produto oferece a palavra**, nunca se ela funciona.
-2. **O padrão é a saída na primeira mensagem.** Configuração gravada antes desta chave existir
-   segue igual, sem ninguém editar nada (`.default()` no Zod).
-3. **[não implementado neste PR; depende de decisão do mantenedor]** **Desligar exige uma pessoa que aceite o risco por escrito, e fica registrado.** Iniciar
-   campanha já é só de `admin` e só pela tela — por token é recusado
-   (`app/api/v1/prospecting/route.ts:120-125`). O aceite grava quem e quando, entra em
-   `api_audit_log` e aparece no painel da campanha enquanto ela existir.
-4. **Antes da saída, nada de oferta.** Nos modos atrasados, o worker acrescenta à instrução fixa da
-   abertura que ela **não apresenta serviço, preço nem proposta** — só cumprimenta e confirma se
-   falou com a empresa certa; e o contexto do agente diz o mesmo para as mensagens anteriores à que
-   leva a saída. É isso que torna o atraso defensável: as mensagens sem saída não são comerciais; a
-   primeira comercial leva a saída. **Limite declarado:** nas respostas do agente isso é instrução
-   de prompt, não trava mecânica (ver §12).
+1. **Blocking by "STOP" is valid from the first message, in all three modes — including
+off.** It does not depend on the footer: intake (`lib/channels/pos-entrada.ts`,
+`ehPedidoDeOptOut` of `lib/opt-out/deteccao.ts`) runs on **every** message received. Who
+Replying "STOP" or "stop messaging me" is blocked just like today. What is chosen is
+**if and when the product offers the word**, never if it works.
+2. **Default is output in the first message.** Configuration written before this key exists
+remains the same, without anyone editing anything (`.default()` on Zod).
+3. **[not implemented in this PR; depends on the maintainer's decision]** **Shutting down requires a person to accept the risk in writing, and it is recorded.** Start
+campaign is now only from `admin` and only through the screen — by token it is refused
+(`app/api/v1/prospecting/route.ts:120-125`). The acceptance records who and when, enters into
+`api_audit_log` and appears on the campaign panel for as long as it exists.
+4. **Before exit, no offer.** In delayed modes, the worker adds to the fixed instruction of the
+opening that she **does not present service, price or proposal** — she only greets and confirms if
+spoke to the right company; and the agent's context says the same for the messages before the one
+leads to the exit. This is what makes delay defensible: dead-end messages are non-commercial; the
+first commercial leads to exit. **Declared limit:** in the agent's responses this is instruction
+prompt, not mechanical lock (see §12).
 
 ## 3. Comportamento
 
-Configuração nova da campanha: `exit_offer`.
+New campaign configuration: `exit_offer`.
 
-| valor | na tela | onde vai a saída |
+| value | on screen | where is the exit |
 |---|---|---|
-| `first_message` (**padrão**) | "Na primeira mensagem (recomendado)" | na abertura — **igual a hoje** |
-| `second_message` | "Atrasar para a 2ª mensagem" | na 2ª mensagem automática para aquela pessoa |
-| `third_message` | "Atrasar para a 3ª mensagem" | na 3ª mensagem automática para aquela pessoa — **[removido por decisão do mantenedor (doc 170 = B, 20/10): só 1ª e 2ª]** |
-| `off` | "Não oferecer (eu assumo o risco)" | em nenhuma; exige o aceite da §6 — **[não implementado neste PR; depende de decisão do mantenedor]** |
+| `first_message` (**default**) | "In the first message (recommended)" | at opening — **same as today** |
+| `second_message` | "Delay for 2nd message" | in the 2nd automatic message to that person |
+| `third_message` | "Delay for 3rd message" | in the 3rd automatic message to that person — **[removed by decision of the maintainer (doc 170 = B, 20/10): only 1st and 2nd]** |
+| `off` | "Do not offer (I assume the risk)" | in none; requires acceptance of §6 — **[not implemented in this PR; depends on maintainer's decision]** |
 
-**Como se conta "mensagem".** A abertura é a 1ª. Conta como mensagem automática cada envio que sai
-por um destes dois caminhos — **um envio, não uma bolha** (uma resposta fatiada em três bolhas é
-uma mensagem):
+**How do you count "message".** The opening is the 1st. Each outgoing message counts as an automatic message
+by one of two paths — **a send, not a bubble** (a response sliced into three bubbles is
+a message):
 
-- **o agente respondendo a pessoa** (`send_message` em `lib/agent-engine/agent/inbound-turn.ts`);
-- **um follow-up automático** (`lib/agent-engine/agent/followup-turn.ts`) — o caso em que a pessoa
-  **não** respondeu e o operador ligou um follow-up na etapa. Sem contá-lo, a 2ª mensagem a quem
-  nunca respondeu sairia sem saída, que é o caso de maior risco.
+- **the agent responding to the person** (`send_message` at `lib/agent-engine/agent/inbound-turn.ts`);
+- **an automatic follow-up** (`lib/agent-engine/agent/followup-turn.ts`) — the case in which the person
+  **no** responded and the operator called a follow-up at the stage. Without counting it, the 2nd message to whom
+  never responded would leave with no way out, which is the case with the greatest risk.
 
-A saída vai na mensagem cujo número **chega ou passa** do alvo e ainda não a levou (`>=`, não `=`):
-se a mensagem do alvo não podia levá-la (ver casos de borda), a seguinte leva. Uma vez só.
+The output goes to the message whose number **reaches or passes** the target and has not yet taken it (`>=`, not `=`):
+if the target's message couldn't take it (see edge cases), the next one takes it. Just once.
 
-Regra que resume os modos atrasados: **nenhuma mensagem automática depois do alvo sai sem a saída
-já ter sido oferecida.**
+Rule that summarizes delayed modes: **no automatic message after the target leaves without the exit
+already been offered.**
 
-A saída é a mesma de hoje (`rodapeDeSaida(locale)`: PARAR / BAJA / STOP pelo idioma da
-organização), colada no fim do texto pelo mesmo `comSaida()` — determinística, nunca escrita pelo
-modelo (as duas razões estão no cabeçalho de `rodape-de-saida.ts` e continuam valendo).
+The output is the same as today (`rodapeDeSaida(locale)`: PARAR / BAJA / STOP by the language of
+organization), pasted at the end of the text by the same `comSaida()` — deterministic, never written by the
+model (the two reasons are in the header of `rodape-de-saida.ts` and are still valid).
 
-### Casos de borda (decididos)
+### Edge cases (decided)
 
-| caso | o que acontece |
+| case | what happens |
 |---|---|
-| a pessoa responde "PARAR" a qualquer mensagem, em qualquer modo | bloqueada pela ingestão, como hoje; não sai mais nada |
-| o agente manda 2 mensagens no mesmo turno | cada uma conta; a saída vai na que atinge o alvo, uma vez só (reserva atômica, §4.2) |
-| a resposta sai em várias bolhas | a saída é colada antes do fatiamento (`sendInBubbles`): vai no fim do texto, na última bolha |
-| o guardrail veta a mensagem do agente | não conta nem reserva: a contagem só acontece dentro do `send`, depois da cadeia aprovar |
-| o envio falha depois de contar | a contagem e a reserva são desfeitas |
-| um atendente responde pelo Inbox | **não conta** e o produto não escreve na mensagem do humano. A tela mostra "Saída ainda não oferecida" para quem assumiu (§6) |
-| aviso de escalação ao lead (`aviso-de-escalacao.ts`) | não conta nem leva (aviso operacional, não abordagem) |
-| follow-up por modelo oficial da Meta (`template`) | não conta nem leva: o corpo do modelo aprovado não se altera. A prospecção hoje sai por texto (`type: "text"` no worker) |
-| agente em modo assistido (`approved-reply.ts`) | não conta nem leva: o texto aprovado não pode mudar depois da aprovação (`reply_body_changed_reapproval_required`). O worker já exige `operation_mode='automatic'` para abordar |
-| o modelo já escreveu "responda PARAR" no fim | `comSaida()` é idempotente: não duplica |
-| modo `off` **[não implementado neste PR; depende de decisão do mantenedor]** | nada é contado para a saída; o contexto do agente não ganha a frase do sistema, mas segue com "respeite recusa e opt-out" (`context.ts`, hoje) |
-| campanha antiga, sem a chave | `first_message` — nada muda |
+| the person responds "STOP" to any message, in any mode | blocked by ingestion, as today; nothing else comes out |
+| the agent sends 2 messages in the same shift | each one counts; the output goes to the one that hits the target, only once (atomic reserve, §4.2) |
+| the answer comes out in several bubbles | the output is pasted before slicing (`sendInBubbles`): it goes at the end of the text, in the last bubble |
+| the guardrail vetoes the agent's message | does not count or reserve: counting only happens within `send`, after the chain approves |
+| sending fails after counting | count and reserve are undone |
+| an attendant responds via Inbox | **does not count** and the product does not write to the human's message. The screen shows "Exit not yet offered" for those who took over (§6) |
+| escalation notice to lead (`aviso-de-escalacao.ts`) | does not count or take (operational warning, not approach) |
+| follow-up by Meta official model (`template`) | does not count or take: the body of the approved model does not change. Prospecting today goes out by text (`type: "text"` on worker) |
+| agent in assisted mode (`approved-reply.ts`) | does not count or count: the approved text cannot change after approval (`reply_body_changed_reapproval_required`). The worker already requires `operation_mode='automatic'` to approach |
+| the model already wrote "answer STOP" at the end | `comSaida()` is idempotent: it does not duplicate |
+| mode `off` **[not implemented in this PR; depends on maintainer's decision]** | nothing is counted towards the output; the agent context does not get the system phrase, but continues with "respect refusal and opt-out" (`context.ts`, today) |
+| old campaign, without the key | `first_message` — nothing changes |
 
-## 4. Dados
+## 4. Data
 
-### 4.1 Configuração da campanha (sem migration)
+### 4.1 Campaign configuration (without migration)
 
-> No código entrou só `z.enum(["first_message", "second_message"])`: `third_message` **[removido por decisão do mantenedor (doc 170 = B, 20/10): só 1ª e 2ª]**; `off`,
-> `exit_offer_risk_accepted` e os campos `_by`/`_at` **[não implementado neste PR; depende de decisão do mantenedor]**.
+> Only `z.enum(["first_message", "second_message"])` entered the code: `third_message` **[removed by decision of the maintainer (doc 170 = B, 20/10): only 1st and 2nd]**; `off`,
+> `exit_offer_risk_accepted` and the fields `_by`/`_at` **[not implemented in this PR; depends on the maintainer's decision]**.
 
-`prospecting_campaigns.config` é `jsonb` validado por `campaignConfigSchema`
-(`lib/prospecting/schema.ts`). Acrescenta-se:
+`prospecting_campaigns.config` is `jsonb` validated by `campaignConfigSchema`
+(`lib/prospecting/schema.ts`). Added:
 
 ```ts
 // QUANDO a saída ("responda PARAR") é oferecida — depende da estratégia de abordagem.
@@ -129,16 +129,16 @@ exit_offer: z.enum(["first_message", "second_message", "third_message", "off"]).
 exit_offer_risk_accepted: z.literal(true).optional(),
 ```
 
-E, gravados **pelo servidor** no `start` (nunca aceitos do corpo — o `.strict()` recusa):
-`exit_offer_risk_accepted_by` (`auth.actor.id`, sempre um usuário, porque `start` por token é
-recusado) e `exit_offer_risk_accepted_at`. O corpo só diz "aceito"; quem aceitou sai da sessão.
+And, recorded **by the server** at `start` (never accepted from the body — `.strict()` refuses):
+`exit_offer_risk_accepted_by` (`auth.actor.id`, always a user, because `start` per token is
+refused) and `exit_offer_risk_accepted_at`. The body only says "I accept"; whoever accepted leaves the session.
 
-A configuração não se edita depois de iniciada (só `adjust_pace` existe), então o modo é fixo por
-campanha — trocar no meio deixaria parte da fila com uma promessa e parte com outra.
+The configuration is not edited once started (only `adjust_pace` exists), so the mode is fixed by
+campaign — changing in the middle would leave part of the queue with one promise and part with another.
 
-### 4.2 Contagem e reserva (migration)
+### 4.2 Counting and reservation (migration)
 
-Duas colunas novas em `prospecting_candidates`:
+Two new columns in `prospecting_candidates`:
 
 ```sql
 alter table public.prospecting_candidates
@@ -146,10 +146,10 @@ alter table public.prospecting_candidates
   add column if not exists exit_offered_at timestamptz;
 ```
 
-Por que colunas e não inferência pelas mensagens: contar outbound na tabela `messages` conta bolha
-como mensagem e mistura o humano do Inbox; procurar o texto do rodapé depende de redação. As
-colunas são a **reserva** que torna "uma vez só" segura contra dois turnos ou duas chamadas
-concorrentes. A contagem e a reserva acontecem num único `update` atômico:
+Why columns and not inference by messages: count outbound in table `messages` bubble count
+as message and mix the human of Inbox; Searching for footer text depends on wording. To the
+columns are the **reserve** that makes "once only" safe against two turns or two calls
+competitors. Counting and reservation happen in a single atomic `update`:
 
 ```sql
 -- contar este envio e, se for a vez, reservar a saída (devolve se ESTE envio leva a saída)
@@ -177,207 +177,207 @@ update public.prospecting_candidates
  where organization_id = $1 and id = $2;
 ```
 
-> `when 'third_message' then 3` e o `'third_message'` do filtro **[removido por decisão do mantenedor (doc 170 = B, 20/10): só 1ª e 2ª]**:
-> no código o filtro é `c.config->>'exit_offer' = 'second_message'`.
+> `when 'third_message' then 3` and `'third_message'` of the filter **[removed by decision of the maintainer (doc 170 = B, 20/10): only 1st and 2nd]**:
+> in the code the filter is `c.config->>'exit_offer' = 'second_message'`.
 
-(`now()` é o mesmo instante dentro da transação, por isso `exit_offered_at = now()` identifica a
-reserva feita por este `update`; a implementação pode devolver um booleano calculado antes, se a
-triagem preferir não depender disso.)
+(`now()` is the same instant within the transaction, so `exit_offered_at = now()` identifies the
+reservation made by this `update`; the implementation may return a boolean computed beforehand, if the
+screening would prefer not to rely on it.)
 
-No modo `first_message` o worker grava `automatic_sends = 1` e `exit_offered_at = now()` junto do
-`status='sent'`; nos atrasados e no `off` (**[não implementado neste PR; depende de decisão do mantenedor]**), só `automatic_sends = 1`. A tela diz a mesma coisa em
-todos. **Sem backfill:** linhas antigas ficam `0`/`null` porque o produto não sabe se elas levaram
-o rodapé; afirmar que levaram seria inventar sinal que o banco não guarda. O `update` de contagem
-filtra pelo modo da campanha, então linha antiga nunca é tocada (campanha antiga é
+In `first_message` mode, the worker writes `automatic_sends = 1` and `exit_offered_at = now()` next to the
+`status='sent'`; in late ones and `off` (**[not implemented in this PR; depends on the maintainer's decision]**), only `automatic_sends = 1`. The screen says the same thing on
+all. **No backfill:** old lines become `0`/`null` because the product doesn't know if they took
+the footer; to say that they took it would be to invent a signal that the database does not keep. The `update` count
+filters by campaign mode, so old line is never played (old campaign is
 `first_message`).
 
-O filtro `status in ('sending','sent')` é o mesmo de `prospectingConversationContext`
-(`lib/prospecting/context.ts`). O índice que serve a busca já existe
+The filter `status in ('sending','sent')` is the same as `prospectingConversationContext`
+(`lib/prospecting/context.ts`). The index used for the search already exists
 (`prospecting_conversation (organization_id, conversation_id)`).
 
-**Isolamento:** as consultas filtram `organization_id` vindo da linha do job / da campanha (fonte
-confiável), nunca de corpo de requisição. Nenhuma policy nova: as colunas entram numa tabela que já
-tem RLS.
+**Isolation:** queries filter `organization_id` coming from the job / campaign line (source
+trustworthy), never from the request body. No new policy: the columns enter a table that already
+has RLS.
 
-### 4.3 Tripla da migration
+### 4.3 Migration triple
 
-- `supabase/migrations/<timestamp>_<NNNN>_prospeccao_saida_configuravel.sql` com
-  `-- manifest: prospecting_candidates.automatic_sends + exit_offered_at — saída da prospecção na 1ª, 2ª, 3ª mensagem ou desligada`.
-  (No código: "na 1ª ou na 2ª mensagem" — 3ª **[removido por decisão do mantenedor (doc 170 = B, 20/10): só 1ª e 2ª]**; desligada **[não implementado neste PR; depende de decisão do mantenedor]**.)
-  **Número:** o maior `NNNN` da `main` medido hoje é `0703`; o número real se tira na hora com
-  `pnpm checar:colisao-de-migration` (há PRs de schema em voo).
-- Apêndice idempotente no fim de `supabase/baseline.sql`:
-  `-- ---- prospecção: saída configurável (migration NNNN) ----` + os mesmos `add column if not exists`.
-  `not null default 0` em `add column` preenche as linhas existentes sem passo de dados.
-- Nenhuma função nova em `public` (as consultas são SQL parametrizado no código), então a regra 9
-  de revogar `EXECUTE` não se aplica.
+- `supabase/migrations/<timestamp>_<NNNN>_prospeccao_saida_configuravel.sql` with
+`-- manifest: prospecting_candidates.automatic_sends + exit_offered_at — saída da prospecção na 1ª, 2ª, 3ª mensagem ou desligada`.
+(In the code: "in the 1st or 2nd message" — 3rd **[removed by maintainer's decision (doc 170 = B, 20/10): only 1st and 2nd]**; off **[not implemented in this PR; depends on maintainer's decision]**.)
+**Number:** the largest `NNNN` of `main` measured today is `0703`; the real number is taken immediately with
+`pnpm checar:colisao-de-migration` (there is PRs of schema in flight).
+- Idempotent appendix at the end of `supabase/baseline.sql`:
+`-- ---- prospecção: saída configurável (migration NNNN) ----` + the same `add column if not exists`.
+`not null default 0` in `add column` fills existing rows without data step.
+- No new functions in `public` (queries are SQL parameterized in the code), so rule 9
+to revoke `EXECUTE` does not apply.
 
-## 5. Código — pontos medidos
+## 5. Code — measured points
 
-| arquivo | mudança |
+| file | change |
 |---|---|
-| `lib/prospecting/schema.ts` | `exit_offer` + `exit_offer_risk_accepted` com `superRefine` (§4.1) — o aceite e o `superRefine` **[não implementado neste PR; depende de decisão do mantenedor]** |
-| `lib/prospecting/rodape-de-saida.ts` | funções iguais; o cabeçalho ganha um parágrafo sobre os modos e por que desligar exige aceite registrado |
-| `lib/prospecting/saida-configuravel.ts` (novo) | `contarEnvioAutomatico(db, org, conversationId)` → `{ candidatoId, campanhaId, levaASaida, reservadaEm, locale } \| null` e `desfazerContagem(db, org, candidatoId, reservadaEm)`. Lê `organizations.locale` (mesma fonte do worker) |
-| `lib/prospecting/worker.ts` | `body`: `comSaida(...)` só em `first_message`; nos atrasados, a instrução fixa ganha a frase da §2.4; grava `automatic_sends`/`exit_offered_at` (§4.2) |
-| `lib/prospecting/store.ts` **[não implementado neste PR; depende de decisão do mantenedor]** | no `start`: com `exit_offer = "off"`, grava `exit_offer_risk_accepted_by/_at` a partir do ator e emite a auditoria `prospecting.exit_offer_disabled` |
-| `lib/prospecting/context.ts` | modos atrasados com a saída pendente: "Antes da mensagem que leva a instrução de saída, não apresente serviço, preço nem proposta: apresente-se e peça permissão. O sistema acrescenta a instrução de saída sozinho; não a escreva." |
-| `lib/agent-engine/agent/inbound-turn.ts` | no `send: (finalBody) => …` do `send_message` (hoje ~linha 3660): fora de prévia, `contarEnvioAutomatico` → se `levaASaida`, `finalBody = comSaida(finalBody, locale)` antes de `corposEnviados.push` e do `enviarComFotos`; se o envio lançar ou não confirmar, `desfazerContagem` |
-| `lib/agent-engine/agent/followup-turn.ts` | no `send: (finalBody) => channel.send(…)` (~linha 1221), o mesmo, **pulando** quando `modelo !== undefined` (template) |
-| `app/api/v1/prospecting/route.ts` | o `select` dos candidatos traz `p.automatic_sends`, `p.exit_offered_at` e `ct.is_blocked` (join em `contacts` pelo `contact_id`, com `organization_id`) |
+| `lib/prospecting/schema.ts` | `exit_offer` + `exit_offer_risk_accepted` with `superRefine` (§4.1) — the accepted and the `superRefine` **[not implemented in this PR; depends on maintainer's decision]** |
+| `lib/prospecting/rodape-de-saida.ts` | equal functions; the header gets a paragraph about the modes and why turning off requires registered acceptance |
+| `lib/prospecting/saida-configuravel.ts` (new) | `contarEnvioAutomatico(db, org, conversationId)` → `{ candidatoId, campanhaId, levaASaida, reservadaEm, locale } \| null` and `desfazerContagem(db, org, candidatoId, reservadaEm)`. Reads `organizations.locale` (same font as worker) |
+| `lib/prospecting/worker.ts` | `body`: `comSaida(...)` only in `first_message`; in late cases, the fixed instruction gains the sentence from §2.4; writes `automatic_sends`/`exit_offered_at` (§4.2) |
+| `lib/prospecting/store.ts` **[not implemented in this PR; depends on maintainer's decision]** | at `start`: with `exit_offer = "off"`, record `exit_offer_risk_accepted_by/_at` from the actor and issue the audit `prospecting.exit_offer_disabled` |
+| `lib/prospecting/context.ts` | delayed modes with pending exit: "Before the message carrying the exit instruction, do not present service, price or proposal: introduce yourself and ask for permission. The system adds the exit instruction itself; do not write it." |
+| `lib/agent-engine/agent/inbound-turn.ts` | in `send: (finalBody) => …` of `send_message` (today ~line 3660): out of preview, `contarEnvioAutomatico` → if `levaASaida`, `finalBody = comSaida(finalBody, locale)` before `corposEnviados.push` and `enviarComFotos`; if the send launches or fails to confirm, `desfazerContagem` |
+| `lib/agent-engine/agent/followup-turn.ts` | at `send: (finalBody) => channel.send(…)` (~line 1221), the same, **skipping** when `modelo !== undefined` (template) |
+| `app/api/v1/prospecting/route.ts` | the candidate `select` includes `p.automatic_sends`, `p.exit_offered_at` and `ct.is_blocked` (join to `contacts` via `contact_id`, with `organization_id`) |
 | `app/app/prospecting/_client.tsx` | §6 |
-| `lib/audit/actions.ts` | `prospecting.exit_offered` e `prospecting.exit_offer_disabled` (este **[não implementado neste PR; depende de decisão do mantenedor]**) |
-| `lib/i18n/dicionario.ts` | as strings novas da tela, com `es` |
+| `lib/audit/actions.ts` | `prospecting.exit_offered` and `prospecting.exit_offer_disabled` (this **[not implemented in this PR; depends on maintainer's decision]**) |
+| `lib/i18n/dicionario.ts` | the new strings from the screen, with `es` |
 
-**Custo dentro do lock do número:** o `send` do `inbound-turn` roda com o
-`pg_advisory_xact_lock` do canal na mão (issue #654). A contagem acrescenta **um** `update`
-indexado ali — em conversa de prospecção em modo atrasado ele acha a linha; nas outras, não acha
-nada. Alternativa, se a triagem preferir: contar em `esperaForaDoLock` e desfazer no veto. A spec
-fica com o `send` por ser o único ponto em que "vai sair" é verdade.
+**Cost within the number lock:** `send` of `inbound-turn` runs with the
+`pg_advisory_xact_lock` of the channel in hand (issue #654). The count adds **one** `update`
+indexed there — in prospecting conversation in delayed mode he finds the line; in others, don't you think
+nothing. Alternative, if screening prefers: count at `esperaForaDoLock` and undo at veto. The spec
+keep `send` because it's the only point where "it's going to come out" is true.
 
-**Relação com o PR #2680** (@webtecnica, aberto, mexe em `worker.ts` e no mesmo teste-cerca: o
-corpo da abertura passa a sair em bolhas, `const corpo = comSaida(generated.texto, locale)`). As
-duas mudanças são compatíveis — a deste PR vira
+**Relationship with PR #2680** (@webtecnica, open, touches `worker.ts` and in the same fence-test: o
+body of the opening starts to come out in bubbles, `const corpo = comSaida(generated.texto, locale)`). To the
+two changes are compatible — the one in this PR becomes
 `const corpo = cfg.exit_offer === "first_message" ? comSaida(…) : generated.texto`. Quem entrar
-depois resolve o conflito lendo os dois lados; não reescrever o trabalho dele.
+then resolve the conflict by reading both sides; Don't rewrite his work.
 
-## 6. Tela
+## 6. Screen
 
-Em **Prospecção › 2. Preparar a abordagem**, logo abaixo de "Quando a empresa entra no funil", um
-`fieldset` "Quando oferecer a opção de parar de receber", com o mesmo desenho (rádios), nascendo
-marcado em **Na primeira mensagem**:
+In **Prospecting › 2. Prepare the approach**, just below "When the company enters the pipeline", a
+`fieldset` "When offering the option to stop receiving", with the same design (radios), born
+marked in **In the first message**:
 
-- **Na primeira mensagem (recomendado)** — "A abertura já diz como parar: Se não quiser mais
-  receber mensagens, responda PARAR." A frase depois dos dois-pontos é `rodapeDeSaida()` no
-  idioma da ORGANIZAÇÃO (`organizations.locale`, o mesmo do envio), nunca no da interface.
-- **Atrasar para a 2ª mensagem** — "A abertura só cumprimenta e confirma se é a empresa certa, sem
-  oferta. A instrução para parar vai na mensagem seguinte."
-- **[removido por decisão do mantenedor (doc 170 = B, 20/10): só 1ª e 2ª]** **Atrasar para a 3ª mensagem** — "As duas primeiras mensagens não fazem oferta: cumprimentar,
-  depois apresentar-se e pedir permissão. A instrução para parar vai na terceira."
-- **[não implementado neste PR; depende de decisão do mantenedor]** **Não oferecer** — ao marcar, abre uma caixa de aviso (cor de alerta, não de erro):
+- **In the first message (recommended)** — "The opening already tells you how to stop: If you don't want to stop
+receive messages, reply STOP." The phrase after the colon is `rodapeDeSaida()` in
+language of the ORGANIZATION (`organizations.locale`, the same as the sending language), never that of the interface.
+- **Delay for the 2nd message** — "The opening only greets and confirms that it is the right company, without
+offer. The instruction to stop is in the next message."
+- **[removed by maintainer's decision (doc 170 = B, 20/10): only 1st and 2nd]** **Delay for 3rd message** — "The first two messages do not make an offer: greet,
+then introduce yourself and ask permission. The instruction to stop comes in the third."
+- **[not implemented in this PR; depends on the maintainer's decision]** **Do not offer** — when checked, a warning box opens (alert color, not error color):
 
-  > **Você está desligando a instrução para parar de receber.** Sem ela, quem não quer as suas
-  > mensagens costuma usar **Denunciar spam** no WhatsApp — o sistema não fica sabendo, e denúncias
-  > levam ao bloqueio do número desta conexão. Responder PARAR continua bloqueando o contato, mas a
-  > pessoa não vai saber disso. Esta escolha fica registrada em seu nome.
+  > **You are turning off the instruction to stop receiving.** Without it, who doesn't want your
+  > messages usually use **Report spam** on WhatsApp — the system doesn't know, and reports
+  > lead to the number of this connection being blocked. Replying STOP continues blocking contact, but the
+  > person won't know this. This choice is registered in your name.
   >
-  > ☐ Entendo o risco e quero iniciar sem oferecer a opção de parar.
+  > ☐ I understand the risk and want to start without offering the option to stop.
 
-  O botão de iniciar fica desabilitado até a caixa ser marcada; o servidor recusa `off` sem
-  `exit_offer_risk_accepted: true` (422), então a regra não depende da tela.
+The start button is disabled until the box is checked; the server refuses `off` without
+`exit_offer_risk_accepted: true` (422), so the rule is not screen dependent.
 
-Nos dois modos atrasados, um exemplo aparece abaixo do campo de instrução (texto de ajuda, não
-preenchido sozinho), p. ex. para a 2ª: "Na primeira mensagem, só cumprimente e pergunte se é da
-empresa. Quando a pessoa responder, apresente-se e peça permissão para mostrar o serviço."
+In both delayed modes, an example appears below the instruction field (help text, not
+filled in alone), p. ex. to the 2nd: "In the first message, just say hello and ask if it's from
+company. When the person responds, introduce yourself and ask permission to show you the service."
 
-No painel da campanha:
+From the campaign dashboard:
 
-- ao lado de "Responderam", um número novo **"Pediram para parar"** (`is_blocked` dos contatos da
-  campanha);
-- o modo escolhido, por extenso; no `off` (**[não implementado neste PR; depende de decisão do mantenedor]**), "Sem opção de parar — risco aceito por <nome> em
+- next to "Replied", a new number **"Asked to stop"** (`is_blocked` from the company's contacts
+  campaign);
+- the chosen mode, in full; at `off` (**[not implemented in this PR; depends on maintainer's decision]**), "No option to stop — risk accepted by <nome> at
   <data>";
-- na linha de cada empresa abordada nos modos atrasados: "Saída oferecida" / "Saída ainda não
-  oferecida".
+- in the line of each company addressed in delayed modes: "Exit offered" / "Exit not yet
+  offered."
 
 ## 7. Living System Checklist
 
-1. **Quem me alimenta?** O administrador, pelo rádio em `/app/prospecting` → `config.exit_offer`;
-   a contagem é alimentada pelos dois caminhos de envio automático (`inbound-turn`,
+1. **Who feeds me?** The administrator, over the radio at `/app/prospecting` → `config.exit_offer`;
+   the count is fed by the two autosend paths (`inbound-turn`,
    `followup-turn`).
-2. **Quem eu alimento?** `comSaida()` → o corpo que vai ao canal; `exit_offered_at` → a tela da
-   campanha e o contexto do agente (`context.ts`).
-3. **Que registro emito?** Em `api_audit_log`: `prospecting.exit_offered` (metadata `campaign_id`,
-   `candidate_id`, `conversation_id`, `message_number`, `via: inbound_turn | followup`; sem texto
-   nem telefone, como o `prospecting.approach_sent`) e `prospecting.exit_offer_disabled` no início
-   da campanha em `off` (ator = quem aceitou) — este **[não implementado neste PR; depende de decisão do mantenedor]**.
-4. **Onde apareço na tela?** Na conversa do Inbox (a mensagem com a saída), no painel e nas linhas
-   de `/app/prospecting` (§6).
-5. **Por qual porta?** `/app/prospecting`, já no catálogo de navegação. Nenhuma tela nova.
-6. **Anti-morte?** Nos atrasados, a saída pendente não morre: a reserva só se consome quando a
-   mensagem sai, volta se o envio falha, e o `>=` faz a próxima levar se a do alvo não pôde. No
-   `off` (**[não implementado neste PR; depende de decisão do mantenedor]**), nenhum — por escolha registrada do administrador.
-7. **Onde se configura?** O rádio da §6, por campanha. Sem configuração = o padrão de hoje.
-8. **Continuidade IA↔humano?** Quem assume vê na linha da empresa se a saída já foi oferecida e, no
-   painel, se a campanha está em `off`; o agente vê no contexto que não deve fazer oferta antes da
-   saída nem redigi-la.
-9. **Laço de retorno?** "Pediram para parar" ao lado de "Responderam", por campanha: o
-   administrador compara campanhas nos quatro modos e vê o efeito da estratégia. **Dívida
-   declarada:** denúncia de spam e banimento não chegam ao sistema (o WhatsApp não avisa), então o
-   laço mede o que dá para medir, não o risco inteiro.
-10. **Mapa:** `docs/architecture/prospeccao-nativa.architecture.json` ganha a peça
-    `saida-configuravel` com as arestas `inbound-turn → saida-configuravel`,
+2. **Who do I feed?** `comSaida()` → the body that goes to the canal; `exit_offered_at` → the screen
+   campaign and the agent context (`context.ts`).
+3. **What record do I issue?** In `api_audit_log`: `prospecting.exit_offered` (metadata `campaign_id`,
+   `candidate_id`, `conversation_id`, `message_number`, `via: inbound_turn | followup`; no text
+   nor telephone, like `prospecting.approach_sent`) and `prospecting.exit_offer_disabled` at the beginning
+   of the campaign at `off` (actor = who accepted) — this **[not implemented in this PR; depends on the maintainer's decision]**.
+4. **Where do I appear on the screen?** In the Inbox conversation (the message with the output), in the panel and in the lines
+   from `/app/prospecting` (§6).
+5. **By which door?** `/app/prospecting`, already in the navigation catalog. No new screens.
+6. **Anti-death?** In late cases, the pending output does not die: the reserve is only consumed when the
+   message goes out, comes back if sending fails, and `>=` makes the next delivery if the target's one couldn't. No
+   `off` (**[not implemented in this PR; depends on maintainer decision]**), none — by registered administrator choice.
+7. **Where is it configured?** The §6 radio, by campaign. No configuration = today's default.
+8. **AI↔human continuity?** Whoever takes over sees in the company line whether the exit has already been offered and, in the
+   panel, if the campaign is `off`; the agent sees in the context that he should not make an offer before the
+   output or write it.
+9. **Loopback?** "Asked to stop" next to "Responded", by campaign: o
+   Administrator compares campaigns in four modes and sees the effect of the strategy. **Debt
+   declarada:** spam reports and bans do not reach the system (WhatsApp does not notify you), so the
+   tie measures what can be measured, not the entire risk.
+10. **Map:** `docs/architecture/prospeccao-nativa.architecture.json` wins the piece
+    `saida-configuravel` with edges `inbound-turn → saida-configuravel`,
     `followup-turn → saida-configuravel`, `saida-configuravel → prospecting_candidates`.
 
-## 8. Testes (e a sabotagem de cada um)
+## 8. Tests (and the sabotage of each one)
 
-| teste | o que prova | sabotagem que tem de ficar vermelha |
+| test | what proves | sabotage that has to turn red |
 |---|---|---|
-| `tests/unit/prospeccao-oferece-saida-e-a-saida-funciona.test.ts` (atualizado) | `first_message` segue mandando `comSaida`; config antiga parseia como `first_message` | trocar o padrão do Zod |
-| `lib/prospecting/schema` (casos novos) **[não implementado neste PR; depende de decisão do mantenedor]** | `off` sem aceite → recusado; aceite em modo não-`off` → recusado; `exit_offer_risk_accepted_by` no corpo → recusado (`.strict()`) | tirar o `superRefine` |
-| `tests/unit/prospecting-worker.test.ts` (casos novos) | atrasados: corpo é o texto cru **e** a instrução tem a frase "sem oferta"; `off`: texto cru sem a frase; padrão: `exit_offered_at` gravado | tirar a frase da instrução; tirar o `comSaida` do ramo padrão |
-| `lib/prospecting/saida-configuravel.test.ts` | 2ª: o 1º envio automático depois da abertura leva, o seguinte não; 3ª: só o 2º depois da abertura (**[removido por decisão do mantenedor (doc 170 = B, 20/10): só 1ª e 2ª]**); `>=` cobre o alvo que não pôde levar; desfazer devolve contagem e reserva; `first_message` e `off` não contam | trocar `>=` por `=`; remover `exit_offered_at is null` |
-| `inbound-turn` (caso novo) | em conversa de prospecção na 2ª, a 1ª `send_message` sai com a saída e a 2ª do mesmo turno não; prévia não conta | **remover a chamada** em `inbound-turn.ts` (sabotar a ligação, não só o helper) |
-| `followup-turn` (caso novo) | follow-up de texto conta e leva; de template não | remover a chamada em `followup-turn.ts` |
-| `store`/rota (caso novo) **[não implementado neste PR; depende de decisão do mantenedor]** | `start` em `off` grava `_by` = ator da sessão e emite `prospecting.exit_offer_disabled` | gravar `_by` a partir do corpo |
-| `tests/invariants/` (novo, `pnpm test:db`) | as colunas existem depois de install e update do baseline; o `update` de contagem com `organization_id` da org B não toca linha da org A | trocar `p.organization_id = $1` por nada |
-| `tests/e2e/` (caso na spec de prospecção, se houver, ou spec nova em `SPECS_PARTE_N`) | o rádio nasce em "Na primeira mensagem"; "Não oferecer" sem marcar a caixa deixa o botão desabilitado; marcada, a campanha inicia e o painel mostra "risco aceito por" | — |
+| `tests/unit/prospeccao-oferece-saida-e-a-saida-funciona.test.ts` (updated) | `first_message` keeps sending `comSaida`; old config looks like `first_message` | change Zod's pattern |
+| `lib/prospecting/schema` (new cases) **[not implemented in this PR; depends on maintainer's decision]** | `off` no acceptance → rejected; accepted in non-`off` mode → rejected; `exit_offer_risk_accepted_by` in the body → rejected (`.strict()`) | remove the `superRefine` |
+| `tests/unit/prospecting-worker.test.ts` (new cases) | late: body is the raw text **and** the instruction has the phrase "no offer"; `off`: raw text without the phrase; default: `exit_offered_at` recorded | remove the phrase from the instruction; remove `comSaida` from the default branch |
+| `lib/prospecting/saida-configuravel.test.ts` | 2nd: the 1st automatic sending after opening takes it, the next one does not; 3rd: only the 2nd after opening (**[removed by decision of the maintainer (doc 170 = B, 20/10): only the 1st and 2nd]**); `>=` covers the target that could not be taken; undo returns count and reservation; `first_message` and `off` do not count | exchange `>=` for `=`; remove `exit_offered_at is null` |
+| `inbound-turn` (new case) | in a prospecting conversation on the 2nd, the 1st `send_message` leaves with the exit and the 2nd on the same shift does not; preview does not count | **remove the call** at `inbound-turn.ts` (sabotage the call, not just the helper) |
+| `followup-turn` (new case) | text follow-up counts and leads; of template no | remove call on `followup-turn.ts` |
+| `store`/route (new case) **[not implemented in this PR; depends on maintainer's decision]** | `start` in `off` writes `_by` = session actor and outputs `prospecting.exit_offer_disabled` | record `_by` from the body |
+| `tests/invariants/` (new, `pnpm test:db`) | the columns exist after installing and updating the baseline; the `update` count with `organization_id` from org B does not touch the line from org A | exchange `p.organization_id = $1` for nothing |
+| `tests/e2e/` (case in the prospecting spec, if any, or new spec in `SPECS_PARTE_N`) | the radio is born in "In the first message"; "Do not offer" without checking the box leaves the button disabled; checked, the campaign starts and the panel shows "risk accepted by" | — |
 
-**Prova em par (o caminho passa por agente):** pela tela, uma campanha na 2ª com conexão de teste —
-a abertura sai sem "PARAR", a pessoa responde "sim", a resposta do agente sai com "PARAR" no fim;
-**e** `contarEnvioAutomatico` chamada direto para a mesma conversa devolve `levaASaida: false` (já
-oferecida). Repetir para a 3ª (**[removido por decisão do mantenedor (doc 170 = B, 20/10): só 1ª e 2ª]**). Os dois lados têm de concordar.
+**Pair test (the path goes through an agent):** through the screen, a campaign in the 2nd with test connection —
+the opening comes out without "STOP", the person responds "yes", the agent's response comes out with "STOP" at the end;
+**and** `contarEnvioAutomatico` direct call to the same conversation returns `levaASaida: false` (already
+offered). Repeat for the 3rd (**[removed by decision of the maintainer (doc 170 = B, 20/10): only 1st and 2nd]**). Both sides have to agree.
 
-## 9. Fora do escopo
+## 9. Out of scope
 
-- Escrever a saída em mensagem de humano no Inbox, ou contá-la.
-- Trava mecânica (guardrail) contra oferta antes da saída — hoje é instrução de prompt (§12).
-- Mudar a frase fixa da abertura no modo padrão ("os dados vieram de pesquisa pública…").
-- Campanhas de envio em lote (`lib/campanhas/`), que têm regra própria de opt-out.
+- Write the output in a human message in Inbox, or count it.
+- Mechanical guardrail against offer before exit — today it is a prompt instruction (§12).
+- Change the opening fixed phrase in standard mode ("the data came from public research…").
+- Batch sending campaigns (`lib/campanhas/`), which have their own opt-out rule.
 
-## 10. Entrega
+## 10. Delivery
 
-- Fragmento `.changes/prospeccao-saida-configuravel.md`: `impacto: capacidade_nova`,
-  `secao: adicionado`, título "A prospecção deixa escolher quando oferecer a opção de parar de
-  receber: na 1ª, 2ª ou 3ª mensagem, ou não oferecer". `pnpm release:conferir`.
-  (Entrou: "… na 1ª ou na 2ª mensagem" — 3ª **[removido por decisão do mantenedor (doc 170 = B, 20/10): só 1ª e 2ª]**; não oferecer **[não implementado neste PR; depende de decisão do mantenedor]**.)
-- `docs/features/prospeccao-nativa.md`: parágrafo dos modos, do aceite e dos casos de borda.
-- Destino declarado no PR: **núcleo** — sem ninguém mexer no rádio, a operação comum continua
-  idêntica.
-- **Commits separados por modo**, para a triagem poder aceitar uma parte e discutir outra: (1)
-  tripla + contagem + modos atrasados; (2) modo `off` com aceite e auditoria — **[não implementado neste PR; depende de decisão do mantenedor]**. O `off` é o ponto em
-  que o mantenedor pode discordar, e não deve arrastar o resto.
+- Fragment `.changes/prospeccao-saida-configuravel.md`: `impacto: capacidade_nova`,
+  `secao: adicionado`, title "Prospecting lets you choose when to offer the option to stop
+  receber: in the 1st, 2nd or 3rd message, or don't offer." `pnpm release:conferir`.
+  (Entered: "… in the 1st or 2nd message" — 3rd **[removed by maintainer's decision (doc 170 = B, 20/10): only 1st and 2nd]**; not offering **[not implemented in this PR; depends on maintainer's decision]**.)
+- `docs/features/prospeccao-nativa.md`: paragraph of modes, acceptance and edge cases.
+- Destination declared in the PR: **core** — without anyone touching the radio, the common operation continues
+  identical.
+- **Commits separated by mode**, so that screening can accept one part and discuss another: (1)
+  triple + counting + delayed modes; (2) `off` mode with acceptance and audit — **[not implemented in this PR; depends on the maintainer's decision]**. The `off` is the point at
+  that the maintainer can disagree, and shouldn't drag the rest.
 
-## 11. Plano de implementação (ordem)
+## 11. Implementation plan (order)
 
-1. **Branch** de `origin/main` (esta: `spec/prospeccao-saida-depois-da-resposta`); `git fetch` e
-   `pnpm checar:colisao-de-migration` para tirar o número.
-2. **Tripla da migration** (§4.3) num commit só (o pre-commit cobra).
-3. **Schema + helper** (`schema.ts`, `saida-configuravel.ts` + teste) — teste primeiro, vermelho,
-   depois o código.
-4. **Worker** (ramos por modo, instrução, colunas) + teste-cerca atualizado. Se o #2680 já tiver
-   entrado, partir da forma dele.
-5. **Ligações**: `inbound-turn.ts`, `followup-turn.ts` e `context.ts`, com os testes de ligação.
-   Commitar, depois sabotar cada ponto de chamada e anotar "N vermelho(s) de M, o previsto".
-6. **Auditoria** (`actions.ts` + `prospecting.exit_offered`, fire-and-forget).
-7. **API + tela + i18n** dos modos atrasados (`route.ts`, `_client.tsx`, `dicionario.ts`).
-8. **[não implementado neste PR; depende de decisão do mantenedor]** **Commit separado do modo `off`**: refine, `store.ts` (aceite pelo ator),
-   `prospecting.exit_offer_disabled`, caixa de aviso na tela, testes.
+1. **Branch** of `origin/main` (this: `spec/prospeccao-saida-depois-da-resposta`); `git fetch` and
+   `pnpm checar:colisao-de-migration` to get the number.
+2. **Triple migration** (§4.3) in a single commit (pre-commit charges).
+3. **Schema + helper** (`schema.ts`, `saida-configuravel.ts` + test) — test first, red,
+   then the code.
+4. **Worker** (branches per mode, statement, columns) + updated test-fence. If #2680 already has
+   entered, depart from his form.
+5. **Connections**: `inbound-turn.ts`, `followup-turn.ts` and `context.ts`, with connection tests.
+   Commit, then sabotage each call point and write down "Red N(s) of M, predicted".
+6. **Audit** (`actions.ts` + `prospecting.exit_offered`, fire-and-forget).
+7. **API + screen + i18n** of delayed modes (`route.ts`, `_client.tsx`, `dicionario.ts`).
+8. **[not implemented in this PR; depends on maintainer's decision]** **Commit separate from mode `off`**: refine, `store.ts` (accepted by actor),
+   `prospecting.exit_offer_disabled`, warning box on screen, tests.
 9. **Docs + mapa + fragmento.**
-10. **Pré-voo** (`bash .agents/skills/deskcomm-contribuir/scripts/pre-voo.sh`) e os gates do CI pelo
-    PR interno do fork (nesta máquina não se roda Docker de teste).
-11. **Prova em tela** numa instalação de teste — abertura sem PARAR; resposta; 2ª (ou 3ª — **[removido por decisão do mantenedor (doc 170 = B, 20/10): só 1ª e 2ª]**) com
-    PARAR; "PARAR" respondido à abertura bloqueando; "Não oferecer" exigindo o aceite (**[não implementado neste PR; depende de decisão do mantenedor]**) — com
-    evidência em `evidence/prospeccao-saida/`; só depois o PR ao produto.
+10. **Pre-flight** (`bash .agents/skills/deskcomm-contribuir/scripts/pre-voo.sh`) and the CI gates at
+Internal PR of the fork (this machine does not run Docker test).
+11. **On-screen test** in a test installation — non-STOP opening; response; 2nd (or 3rd — **[removed by decision of the maintainer (doc 170 = B, 20/10): only 1st and 2nd]**) with
+TO STOP; "STOP" responded to opening blocking; "Do not offer" requiring acceptance (**[not implemented in this PR; depends on maintainer's decision]**) — with
+evidence at `evidence/prospeccao-saida/`; only then the PR for the product.
 
 ## 12. Limites declarados
 
-- **O efeito real sobre banimento e denúncia não é medível pelo produto:** é relato de operação, e
-  o WhatsApp não avisa denúncia. O PR apresenta isso como a estratégia do operador, e o contador
-  "Pediram para parar" é o que o produto consegue observar.
-- **"Sem oferta antes da saída" é instrução de prompt nas respostas do agente**, não trava: um
-  modelo pode desobedecer. Na abertura, a instrução fixa é do worker; nas seguintes, do contexto.
-  Uma trava mecânica pediria um classificador de "isto é oferta", que é outra entrega (§9).
+- **The real effect on banning and reporting is not measurable by the product:** it is an operation report, and
+WhatsApp does not notify a report. The PR presents this as the trader's strategy, and the accountant
+"They asked to stop" is what the product can observe.
+- **"No offer before departure" is a prompt instruction in the agent's responses**, does not crash: a
+model may disobey. At opening, the fixed instruction is from the worker; in the following, the context.
+A mechanical lock would ask for a "this is offering" classifier, which is another deliverable (§9).
 
-Medido e fechado: nenhum teste fixa o texto da instrução da abertura
-(`git grep "primeira abordagem curta"` só acha `worker.ts`), então acrescentar a frase dos modos
-atrasados não quebra cerca existente.
+Measured and closed: no test fixes opening instruction text
+(`git grep "primeira abordagem curta"` only thinks `worker.ts`), then add the modes phrase
+Delays do not break existing fences.

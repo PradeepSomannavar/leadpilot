@@ -1,5 +1,5 @@
 ---
-title: Spec Técnica 09 — Frontend ↔ Backend Integration Contract
+title: Technical Spec 09 — Frontend ↔ Backend Integration Contract
 parent: 00-prd-master.md
 depends_on:
   - 01-spec-platform-base.md
@@ -10,70 +10,70 @@ depends_on:
   - 06-spec-nuvemshop-lgpd.md
   - 07-spec-events-workers.md
 version: 0.1
-status: em revisão
+status: under review
 date: 2026-04-28
 owner: Rafael Melgaço
 ---
 
 # Spec 09 — Frontend ↔ Backend Integration Contract
 
-> Playbook operacional de comunicação ponta-a-ponta entre o frontend (Next.js 15 App Router) e o backend (Supabase + API Routes + Workers) do DeskcommCRM. Esta spec **fecha decisões** que estavam espalhadas pelas Specs 01–08 e consolida o contrato que todo dev frontend deve consultar **antes de codar qualquer tela**.
+> Operational playbook for end-to-end communication between the frontend (Next.js 15 App Router) and the backend (Supabase + API Routes + Workers) of DeskcommCRM. This spec **closes decisions** that were scattered throughout Specs 01–08 and consolidates the contract that every frontend dev must consult **before coding any screen**.
 
 ---
 
-## 1. Visão Geral & Objetivos
+## 1. Overview & Objectives
 
-### 1.1 Por que esta spec existe
+### 1.1 Why does this spec exist
 
-As Specs 01–08 cobrem schema, RLS, eventos, workers, integrações e deploy. Falta o "como o frontend conversa com tudo isso" num único documento. O resultado é decisão dispersa: dev novo escolhe SWR num lugar, TanStack noutro, chama Supabase direto no client component, esquece `Idempotency-Key`, monta WebSocket próprio, ou escreve tipo a mão quebrando a cadeia gerada do schema.
+Specs 01–08 cover schema, RLS, events, workers, integrations, and deployment. There is no “how the frontend talks to all of this” in a single document. The result is a dispersed decision: new dev chooses SWR in one place, TanStack in another, calls Supabase directly in the client component, forgets `Idempotency-Key`, sets up WebSocket himself, or writes by hand breaking the chain generated from the schema.
 
-Esta spec encerra essa dispersão. Cada operação do frontend tem **um caminho canônico** documentado aqui. Se um padrão não estiver aqui, ele não existe — abrir PR pra adicionar antes de usar.
+This spec ends that dispersion. Each frontend operation has **a canonical path** documented here. If a pattern isn't here, it doesn't exist — open PR to add it before using it.
 
-### 1.2 Quem deve ler
+### 1.2 Who should read it
 
-- **Todo dev frontend** antes de implementar uma tela do `screen-inventory`.
-- **Tech lead / arquiteto** ao revisar PR que toca camada de dados.
-- **Dev backend** ao desenhar endpoint novo — pra garantir que o contrato cabe nos hooks deste documento.
-- **QA** ao escrever cenários de erro/recuperação.
+- **All frontend dev** before implementing a `screen-inventory` screen.
+- **Tech lead / architect** when reviewing PR that touches data layer.
+- **Dev backend** when designing new endpoint — to ensure that the contract fits within the hooks of this document.
+- **QA** when writing error/recovery scenarios.
 
-### 1.3 Princípios não-negociáveis
+### 1.3 Non-negotiable principles
 
 1. **Type-safe end-to-end.** Tipos fluem do schema Postgres → `lib/database.types.ts` → `lib/types/` → Zod schemas → API routes → hooks → componentes. Romper a cadeia exige ADR.
-2. **Auth nunca improvisado.** Cookie de sessão `@supabase/ssr` em fluxo usuário; Bearer token em server-to-server. Não há terceiro caminho.
-3. **Idempotência por padrão em mutations.** Toda criação via `apiClient.post` injeta `Idempotency-Key` automaticamente. Toda mutation crítica (send message, claim, move card) usa idempotency key derivada de identidade do payload.
-4. **Realtime com cleanup obrigatório.** Toda subscrição passa por `useRealtimeChannel`. `useEffect` cleanup é parte do contrato — não tem "esqueci de fechar canal".
-5. **Errors mapeados em playbook único.** A matriz da §8 é a verdade. Um `error.code` desconhecido na UI = bug.
+2. **Auth never improvised.** Session cookie `@supabase/ssr` in user flow; Bearer token in server-to-server. There is no third way.
+3. **Idempotence by default in mutations.** Every creation via `apiClient.post` injects `Idempotency-Key` automatically. Every critical mutation (send message, claim, move card) uses an idempotency key derived from the payload identity.
+4. **Realtime with mandatory cleanup.** All subscriptions go through `useRealtimeChannel`. `useEffect` cleanup is part of the contract — there is no “forgot to close channel”.
+5. **Errors mapped to a single playbook.** The matrix in §8 is the truth. An unknown `error.code` in the UI = bug.
 
 ---
 
-## 2. Stack de Comunicação — Decisão Matriz
+## 2. Communication Stack — Decision Matrix
 
-Esta tabela é a **primeira coisa a consultar** ao começar uma feature.
+This table is the **first thing to consult** when starting a feature.
 
-| Tipo de operação | Mecanismo escolhido | Por quê | Não usar quando |
+| Type of operation | Chosen mechanism | Why | Do not use when |
 |---|---|---|---|
-| Read inicial de página (RSC) | Server Component + `lib/supabase/server.ts` (`createClient` async) | Streaming SSR, type-safe, RLS aplica via cookie, zero JS no first paint | Operação requer interatividade (filtros que mudam URL não bastam) ou refresh em alta frequência |
-| Read interativo (filtros, busca, refetch on-focus) | TanStack Query (`@tanstack/react-query`) + Supabase browser client | Cache compartilhado entre rotas, stale-while-revalidate, optimistic, invalidations cruzadas | A página é puramente RSC e o estado vive na URL |
-| Mutation de form simples | Server Action (`'use server'`) | DX limpa, progressive enhancement, `revalidatePath`/`revalidateTag` integrado, sem boilerplate de fetch | Mutation precisa de optimistic UI complexo, retorno parcial streamado, ou roda fora do fluxo de form |
-| Mutation com optimistic UI (drag-drop, send message, claim) | TanStack Query `useMutation` + API route `/api/v1/*` via `apiClient` | Controle fino de `onMutate`/`onError`/`onSuccess`, rollback explícito, `Idempotency-Key` automática | A mutation é simples e cabe num form com `useFormState` |
-| Mutation server-to-server (webhooks externos chamando back) | API Route com Bearer auth (`Authorization: Bearer dsk_...`) | Padrão REST canônico, audit log integrado, isolamento sem cookie | Operação iniciada por um humano logado |
-| Realtime updates (inbox, kanban, channel session, presence) | Supabase Realtime via `useRealtimeChannel` hook | Push automático com RLS aplicada nos eventos, escala sem worker próprio | Estado local muda a cada keystroke (use `useState`); mudança não tem mais de 1 observador |
-| File upload (mídia WhatsApp, política em PDF) | Direct upload pro Supabase Storage com signed URL | Bypass do servidor pra arquivos grandes, sem ocupar serverless function por minuto | Arquivos <100KB: passar direto via Server Action é mais simples |
+| Read initial page (RSC) | Server Component + `lib/supabase/server.ts` (`createClient` async) | Streaming SSR, type-safe, RLS applies via cookie, zero JS in first paint | Operation requires interactivity (filters that change URLs are not enough) or high frequency refresh |
+| Interactive read (filters, search, on-focus refetch) | TanStack Query (`@tanstack/react-query`) + Supabase browser client | Shared cache between routes, stale-while-revalidate, optimistic, cross invalidations | The page is purely RSC and the state lives in the URL |
+| Simple form mutation | Server Action (`'use server'`) | Clean DX, progressive enhancement, integrated `revalidatePath`/`revalidateTag`, no fetch boilerplate | Mutation needs complex optimistic UI, streamed partial return, or runs outside the form flow |
+| Mutation with optimistic UI (drag-drop, send message, claim) | TanStack Query `useMutation` + API route `/api/v1/*` via `apiClient` | Fine control of `onMutate`/`onError`/`onSuccess`, explicit rollback, automatic `Idempotency-Key` | The mutation is simple and fits in a form with `useFormState` |
+| Server-to-server mutation (external webhooks calling back) | API Route with Bearer auth (`Authorization: Bearer dsk_...`) | Canonical REST standard, integrated audit log, cookieless isolation | Operation initiated by a logged in human |
+| Realtime updates (inbox, kanban, channel session, presence) | Supabase Realtime via `useRealtimeChannel` hook | Automatic push with RLS applied to events, scales without its own worker | Local state changes with each keystroke (use `useState`); change has no more than 1 observer |
+| File upload (media WhatsApp, policy in PDF) | Direct upload to Supabase Storage with signed URL | Server bypass for large files, without taking up serverless function per minute | Files <100KB: passing directly via Server Action is simpler |
 
-### 2.1 Anti-patterns explícitos
+### 2.1 Explicit anti-patterns
 
-- **NÃO** chamar `supabase.from('crm_leads').insert(...)` direto em Client Component pra mutations. Sempre via Server Action ou API route. Justificativa: audit log, idempotência, validação Zod e rate-limit ficam num só lugar.
-- **NÃO** consumir `@supabase/supabase-js` cru pra realtime. Sempre via `useRealtimeChannel`. Justificativa: sem cleanup uniforme, a aba acumula canais zumbis após navegação.
-- **NÃO** misturar SWR com TanStack Query. Decisão fechada (ADR-01): TanStack Query é o cache layer único.
-- **NÃO** criar `useState` global pra dados que vivem em DB. TanStack Query cache é a fonte de verdade no client.
-- **NÃO** colocar Bearer token em query string (`?token=...`). API rejeita com `auth_in_query_forbidden` (vide Spec 01 §7.5).
-- **NÃO** chamar `supabase.auth.getSession()` em Server Component. Use sempre `getUser()` (valida JWT no backend; vide nota em `lib/supabase/server.ts`).
+- **DO NOT** call `supabase.from('crm_leads').insert(...)` directly in the Client Component for mutations. Always via Server Action or API route. Justification: audit log, idempotence, Zod validation and rate-limit are in one place.
+- **DO NOT** consume `@supabase/supabase-js` raw for realtime. I always saw `useRealtimeChannel`. Justification: without a uniform cleanup, the tab accumulates zombie channels after browsing.
+- **DO NOT** mix SWR with TanStack Query. Closed decision (ADR-01): TanStack Query is the only cache layer.
+- **DO NOT** create `useState` global for data that lives in DB. TanStack Query cache is the source of truth on the client.
+- **DO NOT** put Bearer token in query string (`?token=...`). API rejects with `auth_in_query_forbidden` (see Spec 01 §7.5).
+- **DO NOT** call `supabase.auth.getSession()` in Server Component. Always use `getUser()` (validates JWT in the backend; see note in `lib/supabase/server.ts`).
 
 ---
 
-## 3. Auth Propagation — Fluxo Completo
+## 3. Auth Propagation — Complete Flow
 
-### 3.1 Diagrama sequence — fluxo usuário humano
+### 3.1 Sequence diagram — human user flow
 
 ```mermaid
 sequenceDiagram
@@ -150,15 +150,15 @@ export const config = {
 };
 ```
 
-### 3.3 Server client — leitura de cookie
+### 3.3 Server client — cookie reading
 
-Já existe em `lib/supabase/server.ts` — usar `createClient()` (async) sempre que estiver dentro de Server Component, Route Handler ou Server Action. Cada chamada cria um cliente novo escopado naquele request — **não cachear globalmente**.
+It already exists in `lib/supabase/server.ts` — use `createClient()` (async) whenever it is inside a Server Component, Route Handler or Server Action. Each call creates a new client scoped to that request — **not cached globally**.
 
 ### 3.4 RLS via JWT
 
-O cookie de sessão do Supabase carrega um JWT com `sub = user_id`. Quando o `lib/supabase/server.ts` consulta o Postgres, a função `auth.uid()` retorna esse `sub`. Os helpers canônicos (`fn_user_orgs`, `fn_is_platform_admin`, vide Spec 01 §2.7) usam isso pra cravar o tenant.
+The Supabase session cookie loads a JWT with `sub = user_id`. When `lib/supabase/server.ts` queries Postgres, the function `auth.uid()` returns this `sub`. The canonical helpers (`fn_user_orgs`, `fn_is_platform_admin`, see Spec 01 §2.7) use this to crash the tenant.
 
-> **Regra:** o frontend nunca seleciona `organization_id` manualmente em query. Ele é resolvido pelo Postgres via RLS. Se você está escrevendo `.eq('organization_id', orgId)` no client, está duplicando filtro — checar se a policy não está cobrindo.
+> **Rule:** the frontend never selects `organization_id` manually in a query. It is resolved by Postgres via RLS. If you are writing `.eq('organization_id', orgId)` in the client, you are duplicating the filter — checking if the policy is not covering it.
 
 ### 3.5 Bearer server-to-server
 
@@ -178,29 +178,29 @@ sequenceDiagram
   API-->>Ext: 200 + audit_log row
 ```
 
-Detalhes: vide Spec 01 §4.4 e §7.5. Pontos críticos pro frontend:
-- **Frontend nunca lê Bearer token.** Tokens são server-side only; UI só mostra o token uma vez no `<TokenRevealDialog>` (tela 71) ao criar.
+Detalhes: see Spec 01 §4.4 and §7.5. Critical points for the frontend:
+- **Frontend never reads Bearer token.** Tokens are server-side only; UI only shows the token once at `<TokenRevealDialog>` (screen 71) when creating.
 - Revogar token via `POST /api/v1/api-tokens/:id/revoke` — invalida em <1s (cache de 0 segundos no lookup).
 
 ### 3.6 Realtime auth
 
-Supabase Realtime usa o mesmo JWT do cookie. Quando o `useRealtimeChannel` chama `supabase.channel(...).subscribe()`, o JWT vai junto via WebSocket; as policies RLS aplicam nos eventos `postgres_changes`, então um tenant nunca recebe payload de outro.
+Supabase Realtime uses the same JWT as the cookie. When `useRealtimeChannel` calls `supabase.channel(...).subscribe()`, JWT goes along via WebSocket; RLS policies apply to `postgres_changes` events, so one tenant never receives payload from another.
 
-> **Pegadinha:** se o JWT expira durante uma sessão longa (default 1h), o realtime cai silenciosamente. O middleware refresca em request HTTP, mas se o usuário fica numa tela parada, precisa-se chamar `supabase.auth.refreshSession()` periodicamente. O hook `useAuth` (Tier 1) cuida disso com `setInterval(40min)`.
+> **Patch:** if the JWT times out during a long session (default 1h), the realtime drops silently. The middleware refreshes on HTTP requests, but if the user remains on a still screen, it is necessary to call `supabase.auth.refreshSession()` periodically. The `useAuth` hook (Tier 1) takes care of this with `setInterval(40min)`.
 
-### 3.7 Administração da plataforma e acompanhamento por sessão
+### 3.7 Platform administration and session monitoring
 
-A área `/admin` gerencia a instalação. Para abrir dados de uma organização, a pessoa administradora inicia no detalhe do tenant um acompanhamento `full` ou `support_readonly`. O backend deriva ator e `auth.session_id` da sessão autenticada, valida a autoridade atual, o alvo, o modo, o TTL máximo de uma hora e a política de MFA, e então grava `platform_support_sessions`. O browser navega para o aplicativo da organização com um banner persistente e ação de saída.
+The `/admin` area manages the installation. To open an organization's data, the administrator initiates a `full` or `support_readonly` follow-up on the tenant detail. The backend derives actor and `auth.session_id` from the authenticated session, validates the current authority, target, mode, maximum TTL of one hour, and MFA policy, and then writes `platform_support_sessions`. The browser navigates to the organization's application with a persistent banner and exit action.
 
-Em cada request, `fn_support_context` reconfirma sessão Auth, ator, organização ativa, prazo, autoridade e modo efetivo. `full` projeta papel `admin`; `support_readonly` projeta `viewer` e suas cercas restritivas vencem até uma membership física admin no alvo. O mecanismo não cria membership, não troca identidade e não confina outras sessões ou direitos de plataforma fora do alvo.
+On each request, `fn_support_context` reconfirms Auth session, actor, active organization, deadline, authority and effective mode. `full` projects paper `admin`; `support_readonly` projects `viewer` and its restrictive fences even defeat a physical admin membership on the target. The mechanism does not create membership, does not exchange identity and does not confine other sessions or platform rights outside the target.
 
-Expiração ou revogação invalidam o snapshot aberto e bloqueiam a continuação até a saída explícita. Um downgrade `full → support_readonly` invalida o estado de admin e retira a escrita, mas mantém a sessão ativa para a leitura permitida, sem exigir reinício. A saída depende da posse da sessão, restaura a organização anterior e reinicia a fronteira visual e de cache. Operações pelas superfícies do aplicativo registram ator real e `support_session_id`; isso não promete auditoria de DML bruto. Callbacks OAuth usam state assinado com ator/sessão e revalidam a cerca antes do efeito. Contrato completo: [`docs/support-sessions.md`](../support-sessions.md).
+Expiration or revocation invalidates the opened snapshot and blocks continuation to explicit exit. A downgrade `full → support_readonly` invalidates the admin state and removes writing, but keeps the session active for permitted reading, without requiring a restart. The output depends on session ownership, restores the previous organization, and resets the visual and cache boundary. Operations across application surfaces register real actor and `support_session_id`; this does not promise raw DML auditing. OAuth callbacks use state signed with actor/session and revalidate the fence before the effect. Complete contract: [`docs/support-sessions.md`](../support-sessions.md).
 
 ---
 
 ## 4. HTTP Client Wrapper — `lib/api/client.ts`
 
-Wrapper único que toda chamada de API REST do frontend usa. Substitui `fetch` direto.
+Single wrapper that every frontend REST API call uses. Replaces `fetch` directly.
 
 ### 4.1 Tipos
 
@@ -336,7 +336,7 @@ export const apiClient = {
 };
 ```
 
-### 4.3 Uso real
+### 4.3 Actual usage
 
 ```ts
 const lead = await apiClient.post<Lead>(
@@ -349,26 +349,26 @@ const lead = await apiClient.post<Lead>(
 );
 ```
 
-### 4.4 Notas de design
+### 4.4 Design notes
 
-- **Cookies vão automaticamente** via `credentials: 'same-origin'` — não precisa hook injetando.
-- **Retry só pra 429 e 503.** 4xx/5xx fora desses dois sobem como `ApiError` direto. Razão: idempotência tá garantida server-side; retry de 500 pode disparar side-effect duplo se a transação tiver passado em parte.
-- **Timeout default 10s.** Override pra uploads (60s) ou cron debug (30s).
-- **Zod opcional**, mas obrigatório no boundary de feature P0 (vide ADR-03).
+- **Cookies go automatically** via `credentials: 'same-origin'` — no need for hook injecting.
+- **Retry only for 429 and 503.** 4xx/5xx outside of these two go up as `ApiError` straight. Reason: idempotence is guaranteed server-side; retry of 500 can trigger double side-effect if the transaction has partially passed.
+- **Default timeout 10s.** Override for uploads (60s) or cron debugging (30s).
+- **Zod optional**, but mandatory at feature boundary P0 (see ADR-03).
 
 ---
 
 ## 5. Type Safety Boundary
 
-A cadeia tem 6 elos. Romper qualquer um exige justificativa em PR.
+The chain has 6 links. Breaking up anyone requires justification in PR.
 
 ### 5.1 Cadeia
 
 1. **DB schema** → migrations SQL (Spec 01 §2, Spec 02 §2, Spec 03 §3, etc).
-2. **Generated types** → `lib/database.types.ts` (regenerado via `pnpm gen:types` após cada migration; ~2184 linhas hoje).
-3. **Domain aliases** → `lib/types/<entity>.ts` com aliases enxutos.
-4. **Zod schemas** → `lib/schemas/<entity>.ts` com 1 schema por entidade pro boundary das API routes.
-5. **API contracts** → cada API route exporta `request` e `response` types.
+2. **Generated types** → `lib/database.types.ts` (regenerated via `pnpm gen:types` after each migration; ~2184 lines today).
+3. **Domain aliases** → `lib/types/<entity>.ts` with lean aliases.
+4. **Zod schemas** → `lib/schemas/<entity>.ts` with 1 schema per entity for the boundary of API routes.
+5. **API contracts** → each API route exports `request` and `response` types.
 6. **Frontend hooks** → consomem os types via TanStack Query generics.
 
 ### 5.2 Exemplo — Lead
@@ -424,28 +424,28 @@ export function useCreateLead() {
 }
 ```
 
-### 5.3 Regra de ouro
+### 5.3 Rule of thumb
 
-> Um arquivo TS no frontend que importa de `@supabase/supabase-js` cru sem passar por `lib/types/` ou `lib/schemas/` é code smell. Code review deve barrar.
+> A TS file on the frontend that imports from `@supabase/supabase-js` raw without going through `lib/types/` or `lib/schemas/` is a code smell. Code review should stop.
 
 ---
 
 ## 6. Realtime Channel Registry
 
-Tabela canônica de **todos** os canais Supabase Realtime usados no app. Adicionar canal novo = adicionar linha aqui.
+Canonical table of **all** Supabase Realtime channels used in the app. Add new channel = add line here.
 
-| Tela | Canal | Tabela observada / mecanismo | Filtro | Hook | Cleanup |
+| Screen | Channel | Observed table/mechanism | Filter | Hook | Cleanup |
 |---|---|---|---|---|---|
 | `/app/inbox` | `org-{org_id}-conversations` | `conversations` | `org_id=eq.{org_id}` | `useConversationsRealtime(orgId, filter)` | useEffect cleanup → `supabase.removeChannel()` |
-| `/app/inbox/[id]` | `conv-{conv_id}-messages` | `messages` | `conversation_id=eq.{conv_id}` | `useMessagesRealtime(convId)` | id muda OU unmount |
+| `/app/inbox/[id]` | `conv-{conv_id}-messages` | `messages` | `conversation_id=eq.{conv_id}` | `useMessagesRealtime(convId)` | id changes OR unmount |
 | `/app/inbox/[id]` | `conv-{conv_id}-typing` | broadcast | n/a | `useTypingIndicator(convId, userId)` | unmount + clearTimeouts |
 | `/app/pipelines/[id]` | `pipeline-{pipeline_id}-leads` | `crm_leads` | `pipeline_id=eq.{pipeline_id}` | `useBoard(pipelineId, filters)` | unmount |
-| Layout autenticado | `org-{org_id}-presence` | broadcast/presence | n/a | `usePresence(orgId)` | logout / org switch |
+| Authenticated layout | `org-{org_id}-presence` | broadcast/presence | n/a | `usePresence(orgId)` | logout /org switch |
 | `/admin/inbox` | `admin-conversations-{platform_admin_id}` | `conversations` (cross-tenant via SECURITY DEFINER view) | n/a | `useAdminInboxRealtime(filters)` | unmount |
 | `/app/integrations/whatsapp` | `org-{org_id}-channel-sessions` | `channel_sessions` | `org_id=eq.{org_id}` | `useChannelSessions(orgId)` | unmount |
-| `/app/integrations/whatsapp/[id]/qr` | `org-{org_id}-channel-session-qr` | `channel_sessions` | `id=eq.{id}` | `useQRPolling(sessionId)` | qr scaneado / unmount |
+| `/app/integrations/whatsapp/[id]/qr` | `org-{org_id}-channel-session-qr` | `channel_sessions` | `id=eq.{id}` | `useQRPolling(sessionId)` | qr scanned / unmount |
 | `/app/contacts/[id]/timeline` | `contact-{contact_id}-activities` | `crm_lead_activities` | `contact_id=eq.{contact_id}` | `useTimelineRealtime(contactId)` | unmount |
-| `/app/integrations/nuvemshop/sync` | `org-{org_id}-sync-progress` | broadcast | n/a | `useSyncProgress(orgId)` | sync completou / unmount |
+| `/app/integrations/nuvemshop/sync` | `org-{org_id}-sync-progress` | broadcast | n/a | `useSyncProgress(orgId)` | sync completed / unmount |
 | `/app/ai/usage` | `org-{org_id}-ai-invocations` | `ai_invocations` | `org_id=eq.{org_id}` | `useAIUsageRealtime(orgId)` | unmount |
 | `/admin/dashboard` | `platform-alerts` | broadcast | n/a | `useAdminAlerts()` | unmount |
 | `/admin/tenants/[id]/health` | `tenant-{id}-health` | broadcast | n/a | `useTenantHealthRealtime(id)` | unmount |
@@ -454,19 +454,19 @@ Tabela canônica de **todos** os canais Supabase Realtime usados no app. Adicion
 | `/app/contacts/merge-queue` | `org-{org_id}-merge-queue` | `merge_queue` | `org_id=eq.{org_id}` | `useMergeQueueRealtime(orgId)` | unmount |
 | `/app/ai/knowledge/sources` | `org-{org_id}-rag-status` | `ai_knowledge_sources` | `org_id=eq.{org_id}` | `useRAGSourcesRealtime(orgId)` | unmount |
 
-### 6.1 Comportamento canônico por evento
+### 6.1 Canonical behavior per event
 
-| Evento recebido | Ação default |
+| Event received | Default action |
 |---|---|
-| `INSERT` | Patch in-place via `qc.setQueryData` (prepend ou append conforme order); evita refetch |
-| `UPDATE` | Match por `id`; substitui row no cache. Se `id` está no `draggingRef` (kanban) ou em otimismo pendente, **ignora** |
-| `DELETE` | Remove do cache; se a tela de detalhe está aberta na row deletada, redirect → list com toast "Item removido" |
+| `INSERT` | Patch in place via `qc.setQueryData` (prepend or append according to order); avoids refetch |
+| `UPDATE` | Match by `id`; replaces row in the cache. If `id` is in `draggingRef` (kanban) or pending optimism, **ignore** |
+| `DELETE` | Remove from cache; if the detail screen is open in the deleted row, redirect → list with toast "Item removed" |
 
-Para casos onde a payload não basta (joins agregados): chamar `qc.invalidateQueries({ queryKey: [...] })` no callback. Esse é o fallback, não o default.
+For cases where the payload is not enough (aggregated joins): call `qc.invalidateQueries({ queryKey: [...] })` in the callback. This is the fallback, not the default.
 
-### 6.2 Reconexão / canal caído
+### 6.2 Reconnection / dropped channel
 
-`useRealtimeChannel` expõe `status`. Provider raiz (`<RealtimeHealthProvider>`) agrega todos os canais e renderiza `<OfflineBanner>` quando 1+ canal está em `channel_error` ou `timed_out` por >30s.
+`useRealtimeChannel` exposes `status`. Root Provider (`<RealtimeHealthProvider>`) aggregates all channels and renders `<OfflineBanner>` when 1+ channel is at `channel_error` or `timed_out` for >30s.
 
 ```tsx
 // app/(authenticated)/layout.tsx
@@ -476,32 +476,32 @@ Para casos onde a payload não basta (joins agregados): chamar `qc.invalidateQue
 </RealtimeHealthProvider>
 ```
 
-`<OfflineBanner>` (vide §8) mostra "Sistema instável. Tentando reconectar...". Após reconexão bem-sucedida, **invalida todas as queries-chave** (`conversations`, `messages`, `board`) pra recompor estado que pode ter divergido.
+`<OfflineBanner>` (see §8) shows "System unstable. Trying to reconnect...". After successful reconnection, **invalidates all key queries** (`conversations`, `messages`, `board`) to restore state that may have diverged.
 
 ### 6.3 Hook primitivo
 
-`useRealtimeChannel` está definido em `Spec 04 §4.1` — código completo lá. Esta spec apenas lista os canais que devem chamá-lo. **Não duplicar.**
+`useRealtimeChannel` is defined in `Spec 04 §4.1` — full code there. This spec only lists the channels that should call it. **Do not duplicate.**
 
 ---
 
 ## 7. Optimistic Mutation Patterns
 
-Três patterns canônicos. Toda mutation otimista no app cai num desses; se não cai, abrir ADR.
+Three canonical patterns. Every optimistic mutation in the app falls into one of these; If it doesn't fall, open ADR.
 
-### 7.1 Pattern A — Send message (insert otimista com dedup)
+### 7.1 Pattern A — Send message (optimistic insert with deduplication)
 
-Usado em: `useSendMessage`. Spec 04 §7.1 tem o código completo. Resumo do contrato:
+Used in: `useSendMessage`. Spec 04 §7.1 has the complete code. Contract summary:
 
 1. Cliente gera `client_message_id` (UUID v4).
-2. `onMutate`: insere row otimista em `qc.setQueryData(['messages', convId], ...)` com `id: 'optimistic-{cmid}'` e `status: 'sending'`.
+2. `onMutate`: inserts an optimistic row in `qc.setQueryData(['messages', convId], ...)` with `id: 'optimistic-{cmid}'` and `status: 'sending'`.
 3. `mutationFn`: `apiClient.post('/api/v1/conversations/:id/messages', { ..., client_message_id }, { idempotencyKey: cmid })`.
-4. `onSuccess`: substitui row otimista pela response real.
-5. `onError`: marca status `failed`, mostra `toast.error("Falha ao enviar. Toque na bolha pra reenviar.")`.
-6. **Realtime INSERT** vindo de `useMessagesRealtime` deduplica por `client_message_id` — vide Spec 04 §4.2.
+4. `onSuccess`: replaces optimistic row with actual response.
+5. `onError`: marks status `failed`, shows `toast.error("Falha ao enviar. Toque na bolha pra reenviar.")`.
+6. **Realtime INSERT** from `useMessagesRealtime` deduplicates by `client_message_id` — see Spec 04 §4.2.
 
-> **Idempotency-Key = `client_message_id`.** Garante que retry após timeout não duplica mensagem no DB nem no WhatsApp (server faz lookup em `idempotency_keys` antes de inserir).
+> **Idempotency-Key = `client_message_id`.** Guarantees that retry after timeout does not duplicate a message in the DB or WhatsApp (server does a lookup at `idempotency_keys` before inserting).
 
-### 7.2 Pattern B — Drag card no kanban (update com OCC)
+### 7.2 Pattern B — Drag card in kanban (update with OCC)
 
 ```ts
 // hooks/data/useMoveCard.ts
@@ -562,11 +562,11 @@ export function useMoveCard(pipelineId: string) {
 ```
 
 Pontos:
-- **`expected_updated_at`** habilita Optimistic Concurrency Control no server: `UPDATE ... WHERE id=$1 AND updated_at = $expected`. Se 0 rows, retorna 409.
-- Realtime UPDATE chega: `useBoard` ignora se `id` está em `draggingRef` (Spec 04 §4.4) — evita "salto" durante drag.
-- Idempotency-Key = `move-{leadId}-{expectedUpdatedAt}` — retry exato é safe.
+- **`expected_updated_at`** enables Optimistic Concurrency Control on the server: `UPDATE ... WHERE id=$1 AND updated_at = $expected`. If 0 rows, return 409.
+- Realtime UPDATE arrives: `useBoard` ignores if `id` is in `draggingRef` (Spec 04 §4.4) — prevents "jumping" during drag.
+- Idempotency-Key = `move-{leadId}-{expectedUpdatedAt}` — exact retry is safe.
 
-### 7.3 Pattern C — Claim conversation (atomic write com race protection)
+### 7.3 Pattern C — Claim conversation (atomic write with race protection)
 
 ```ts
 // hooks/data/useClaimConversation.ts
@@ -596,39 +596,39 @@ export function useClaimConversation(conversationId: string) {
 }
 ```
 
-Server-side é `UPDATE ... WHERE assigned_to_user_id IS NULL` (Spec 04 §9.2). 0 rows → 409 `conversation_already_claimed` com `details.assigned_to_name`. **Sem optimistic update** porque o vencedor da corrida tem que vir do server.
+Server-side is `UPDATE ... WHERE assigned_to_user_id IS NULL` (Spec 04 §9.2). 0 rows → 409 `conversation_already_claimed` with `details.assigned_to_name`. **No optimistic update** because the winner of the race has to come from the server.
 
 ---
 
 ## 8. Error → UI Playbook
 
-Matriz definitiva. Toda toast/banner/redirect que renderiza por causa de `ApiError` tem que cair numa linha desta tabela. Adicionar caso novo → PR aqui antes de implementar UI.
+Definitive matrix. Every toast/banner/redirect that renders because of `ApiError` must fall into a line in this table. Add new case → PR here before implementing UI.
 
 | HTTP | error.code | UI behavior | Component | Copy PT-BR |
 |---|---|---|---|---|
-| 400 | `body_malformed` | Toast destructive | `<ApiErrorToast>` | "Requisição inválida. Recarregue a página." |
-| 400 | `cursor_malformed` / `cursor_invalid_signature` / `cursor_tenant_mismatch` | Reset paginação + toast warning | `<ApiErrorToast>` | "Lista atualizada. Voltando ao início." |
-| 401 | `auth_required` / `unauthenticated` | Redirect → `/login?next=...` | Middleware + `<ApiErrorBoundary>` | "Sua sessão expirou. Entre novamente." |
+| 400 | `body_malformed` | Toast destructive | `<ApiErrorToast>` | "Invalid request. Reload the page." |
+| 400 | `cursor_malformed` / `cursor_invalid_signature` / `cursor_tenant_mismatch` | Reset pagination + toast warning | `<ApiErrorToast>` | "List updated. Back to the beginning." |
+| 401 | `auth_required` / `unauthenticated` | Redirect → `/login?next=...` | Middleware + `<ApiErrorBoundary>` | "Your session has expired. Log in again." |
 | 401 | `token_invalid` / `token_revoked` | Redirect → `/login` | Middleware | "Acesso revogado." |
-| 401 | `mfa_required` | Redirect → `/login/mfa` | Middleware | "Verificação MFA necessária." |
-| 401 | `mfa_invalid` | Inline error | `<TOTPInput error>` | "Código inválido. Tente de novo." |
+| 401 | `mfa_required` | Redirect → `/login/mfa` | Middleware | "MFA verification required." |
+| 401 | `mfa_invalid` | Inline error | `<TOTPInput error>` | "Invalid code. Try again." |
 | 403 | `mfa_enrollment_required` | Redirect → `/onboarding/mfa-setup` | Middleware | "Configure MFA para continuar." |
-| 403 | `forbidden_role` | Permission-denied page (403) | `<PermissionDenied>` | "Você não tem permissão pra essa ação." |
-| 403 | `lgpd_anonymization_irreversible` | Toast destructive + bloqueio campo | `toast.error()` | "Anonimização não pode ser revertida (LGPD)." |
-| 404 | `tenant_not_found` | Redirect → `/app` + toast | `<ApiErrorToast>` | "Workspace não encontrado." |
-| 404 | `resource_not_found` | Empty state inline | `<EmptyState variant="not-found">` | "Não encontramos o que você procurava." |
-| 409 | `idempotency_conflict` | Toast destructive | `<ApiErrorToast>` | "Operação duplicada com dados diferentes. Recarregue." |
-| 409 | `tenant_already_exists` | Inline form error | FormField error | "Este CNPJ já tem cadastro." |
-| 409 | `conversation_already_claimed` | Toast informativo + invalidate | `<ApiErrorToast>` | "Outro atendente já assumiu." |
-| 409 | `lgpd_in_progress` | Toast warning | `toast.warning()` | "Outra solicitação já está em curso. Aguarde." |
+| 403 | `forbidden_role` | Permission-denied page (403) | `<PermissionDenied>` | "You are not allowed this action." |
+| 403 | `lgpd_anonymization_irreversible` | Toast destructive + field lock | `toast.error()` | "Anonymization cannot be reversed (LGPD)." |
+| 404 | `tenant_not_found` | Redirect → `/app` + toast | `<ApiErrorToast>` | "Workspace not found." |
+| 404 | `resource_not_found` | Empty state inline | `<EmptyState variant="not-found">` | "We didn't find what you were looking for." |
+| 409 | `idempotency_conflict` | Toast destructive | `<ApiErrorToast>` | "Duplicate operation with different data. Reload." |
+| 409 | `tenant_already_exists` | Inline form error | FormField error | "This CNPJ already has a registration." |
+| 409 | `conversation_already_claimed` | Toast informative + invalidate | `<ApiErrorToast>` | "Another attendant has already taken over." |
+| 409 | `lgpd_in_progress` | Toast warning | `toast.warning()` | "Another request is already in progress. Please wait." |
 | 422 | `validation_error` | Inline form errors via `error.details.fieldErrors` | `<FormField error>` | "Verifique os campos destacados." |
 | 422 | `lost_reason_required` | Inline form error | FormField error | "Selecione um motivo pra fechar." |
 | 422 | `phone_must_be_e164` | Inline form error | FormField error | "Telefone no formato +5511999998888." |
-| 429 | `rate_limited` | Toast warning + auto-retry (já no client) | `toast.warning()` | "Muitas requisições. Tentando de novo em {retry_after}s..." |
+| 429 | `rate_limited` | Toast warning + auto-retry (already in the client) | `toast.warning()` | "Too many requests. Trying again in {retry_after}s..." |
 | 500 | `internal_error` ou `unknown` | Error boundary | `<ErrorBoundary>` | "Algo quebrou aqui. Estamos vendo. ID: {requestId}" |
-| 503 | qualquer | Toast + offline banner | `<OfflineBanner>` | "Sistema instável. Tentando reconectar..." |
+| 503 | any | Toast + offline banner | `<OfflineBanner>` | "System unstable. Trying to reconnect..." |
 
-### 8.1 Wrapper de toast
+### 8.1 Toast wrapper
 
 ```tsx
 // components/feedback/ApiErrorToast.tsx
@@ -658,13 +658,13 @@ export function showApiError(err: unknown) {
 }
 ```
 
-Hook `useApiErrorHandler()` retorna `showApiError` já bound; usar em `onError` de mutations não-otimistas (otimistas já têm tratamento custom como em §7).
+Hook `useApiErrorHandler()` returns `showApiError` already bound; use in `onError` of non-optimistic mutations (optimistic ones already have custom treatment as in §7).
 
 ---
 
 ## 9. Per-Screen Contract — 25 telas P0 do MVP
 
-Tabela exaustiva pra cada tela P0. Use isso como checklist antes de codar.
+Exhaustive table for each P0 screen. Use this as a checklist before coding.
 
 | Rota | Layout | Queries (TanStack/RSC) | Mutations | Subscriptions | Eventos emitidos | Shortcuts |
 |---|---|---|---|---|---|---|
@@ -677,8 +677,8 @@ Tabela exaustiva pra cada tela P0. Use isso como checklist antes de codar.
 | `/onboarding/connect-nuvemshop` | onboarding | `useIntegration('nuvemshop')` | `connectNuvemshop()` (Server Action redirect → OAuth) | `org-{org_id}-sync-progress` | `integration.connected`, `nuvemshop.sync_started` | n/a |
 | `/onboarding/configure-ai` | onboarding | `useAgent('default')`, `useKnowledgeSources()` | `useUpdateAgent()`, `useUploadPolicy()` | `org-{org_id}-rag-status` | `ai_agents.updated`, `knowledge.indexed` | n/a |
 | `/onboarding/done` | onboarding | RSC: `getOnboardingChecklist()` | `acceptTermsOfService()` (Server Action), `dismissBanner('onboarding')` | n/a | `onboarding.completed` | n/a |
-| `/app` (router) | authenticated | RSC: `getUser()`, vínculos aceitos, `resolveActiveOrg()` e `interface_settings` | `setActiveOrg()` (Server Action + navegação de documento completo) | `org-{org_id}-presence` | n/a (audit `organization.switched`) | `Cmd+K` usa somente destinos apresentados e permitidos |
-| `/app/inbox` | app | RSC initial 30 conversations + `useConversationsQuery(filter)` | n/a (sub-actions delegam pra detail) | `org-{org_id}-conversations` | n/a | `j/k` navigate, `/` search, `?` shortcuts, `Enter` open |
+| `/app` (router) | authenticated | RSC: `getUser()`, links accepted, `resolveActiveOrg()` and `interface_settings` | `setActiveOrg()` (Server Action + full document navigation) | `org-{org_id}-presence` | n/a (audit `organization.switched`) | `Cmd+K` uses only featured and permitted destinations |
+| `/app/inbox` | app | RSC initial 30 conversations + `useConversationsQuery(filter)` | n/a (sub-actions delegate to detail) | `org-{org_id}-conversations` | n/a | `j/k` navigate, `/` search, `?` shortcuts, `Enter` open |
 | `/app/inbox/[conversationId]` | app | `useMessagesQuery(convId)`, `useConversation(convId)`, `useContact(contactId)`, `useTimeline(contactId)` | `useSendMessage`, `useResolveConversation`, `useClaimConversation`, `useReassignConversation`, `useUploadMedia` | `conv-{convId}-messages` + `conv-{convId}-typing` + `org-{org_id}-presence` | `message.sent`, `conversation.resolved`, `conversation.assigned`, `conversation.reassigned` | `r` reply, `e` resolve, `a` claim/assume, `Esc` close, `i` toggle nota interna, `Cmd+Enter` enviar, `/` quick reply |
 | `/app/pipelines/[pipelineId]` | app | `useBoard(pipelineId, filters)` (initial RSC + realtime patch) | `useMoveCard`, `useUpdateLead`, `useBulkAction`, `useCreateLead` | `pipeline-{pipelineId}-leads` | `lead.stage_changed`, `lead.won`, `lead.lost`, `lead.assigned`, `lead.value_changed` | drag (mouse), `b` toggle bulk-mode, `Esc` exit bulk, `f` focus search |
 | `/app/contacts/[contactId]` | app | `useContact(contactId)`, `useTimeline(contactId)`, `useOrders(contactId)`, `useConsent(contactId)` | `useUpdateContact`, `useAnonymizeContact`, `useAddTag`, `useUpdateConsent` | `contact-{contact_id}-activities` (timeline) | `contact.updated`, `contact.anonymized`, `consent.changed` | n/a |
@@ -689,21 +689,21 @@ Tabela exaustiva pra cada tela P0. Use isso como checklist antes de codar.
 | `/app/ai/knowledge/sources` | app | `useKnowledgeSources(agentId)` | `useUploadPolicy` (file upload via signed URL), `useReindexSource`, `useDeleteSource` | `org-{org_id}-rag-status` | `knowledge.uploaded`, `knowledge.indexed`, `knowledge.failed` | n/a |
 | `/app/lgpd/requests` | app | `useLgpdRequests(filters)` | n/a (read-only listing) | `org-{org_id}-lgpd` | n/a | `j/k` navigate |
 | `/app/lgpd/requests/[id]` | app | `useLgpdRequest(id)`, `useDataPreview(id)` | `useApproveExport`, `useApproveRedact`, `useRejectRequest` | `org-{org_id}-lgpd` (filter `id=eq.{id}`) | `lgpd.export_generated`, `lgpd.redact_applied`, `lgpd.request_rejected` | n/a |
-| `/app/team` | app | `useTeamMembers()` inclui `interface_settings`; convites carregam a escolha assinada | convite, papel, revogação, reenvio e `PATCH /api/v1/team/:user_id/interface` | `user_organizations` via hook realtime autenticado | `member.invited`, `member.role_changed`, `member.revoked`; interface: n/a (audit `team.interface_changed`) | n/a |
+| `/app/team` | app | `useTeamMembers()` includes `interface_settings`; invitations carry signed choice | invitation, paper, revocation, resend and `PATCH /api/v1/team/:user_id/interface` | `user_organizations` via authenticated realtime hook | `member.invited`, `member.role_changed`, `member.revoked`; interface: n/a (audit `team.interface_changed`) | n/a |
 | `/app/audit` | app | `useAuditLog(filters)` (cursor pagination) | n/a | n/a | n/a | `j/k` navigate rows, `Enter` abrir detalhe |
 | `/app/settings/tenant` | app | `useTenant()` | `useUpdateTenant`, `useUpdateBranding` | n/a | `org.updated` | n/a |
-| `/admin` | super-admin | RSC: `requirePlatformAdmin()`, alertas e estado da instalação | ações administrativas autorizadas | `presence-platform` + `platform-alerts` | n/a (auditoria própria da ação) | `Cmd+K` search |
+| `/admin` | super-admin | RSC: `requirePlatformAdmin()`, alerts and installation status | authorized administrative actions | `presence-platform` + `platform-alerts` | n/a (own audit of the action) | `Cmd+K` search |
 | `/admin/dashboard` | super-admin | `useAdminMetrics()`, `useAdminAlerts()` | `useAcknowledgeAlert` | `platform-alerts` | `platform_admin.alert_acknowledged` | n/a |
-| `/admin/tenants` | super-admin | `useTenants(filters)` | criar, suspender e reativar organização | n/a | n/a (ações auditadas) | n/a |
-| `/admin/tenants/[id]` | super-admin | detalhe e autoridade atuais | iniciar acompanhamento `full` ou `support_readonly`; sair ocorre pelo banner no app | estado da sessão é revalidado no app | n/a (auditoria com ator real) | n/a |
+| `/admin/tenants` | super-admin | `useTenants(filters)` | create, suspend and reactivate organization | n/a | n/a (audited actions) | n/a |
+| `/admin/tenants/[id]` | super-admin | current detail and authority | start tracking `full` or `support_readonly`; leaving occurs via the banner in the app | session state is revalidated in the app | n/a (audit with real actor) | n/a |
 | `/admin/tenants/[id]/health` | super-admin | `useTenantHealth(id)` | `useToggleTenantSuspend`, `useResetIntegration` | `tenant-{id}-health` | `org.suspended`, `org.reactivated`, `integration.reset` | n/a |
 | `/admin/incidents` | super-admin | `useIncidents()` | `useResolveIncident`, `useEscalateIncident` | `platform-incidents` | `incident.resolved`, `incident.escalated` | n/a |
 
-> **Convenção:** "Eventos emitidos" = entradas no `event_log` (Spec 07) que essa tela é responsável por gerar via mutation. Eventos consumidos via realtime aparecem em "Subscriptions".
+> **Convention:** "Emitted events" = entries in `event_log` (Spec 07) that this screen is responsible for generating via mutation. Events consumed via realtime appear in "Subscriptions".
 
 ---
 
-## 10. Storage Upload Flow (mídia WhatsApp)
+## 10. Storage Upload Flow (media WhatsApp)
 
 ### 10.1 Sequence
 
@@ -791,66 +791,66 @@ export function useUploadMedia(conversationId: string) {
 }
 ```
 
-Composer chama `uploadMedia.mutateAsync(file)` → recebe `storage_path` → passa pro `useSendMessage({ type: 'image', media: { storage_path, mime_type } })`.
+Composer calls `uploadMedia.mutateAsync(file)` → receives `storage_path` → passes it to `useSendMessage({ type: 'image', media: { storage_path, mime_type } })`.
 
 ---
 
 ## 11. Server Actions Catalog
 
-Server Actions são restritas a **mutations curtas com revalidação de cache** que não precisam de optimistic UI. Toda ação aqui é atômica e pode ser disparada de form ou botão.
+Server Actions are restricted to **short mutations with cache revalidation** that do not require optimistic UI. Every action here is atomic and can be triggered from a form or button.
 
-| Server Action | Signature | Onde é chamada | revalidate |
+| ServerAction | Signature | Where is it called | revalidate |
 |---|---|---|---|
-| `setActiveOrg(orgId: string)` | `(orgId: string) => Promise<{ ok: boolean; error?: string }>` | `<OrgSwitcher>` em `/app/*` layout | cliente navega o documento completo após sucesso |
-| `setTheme(theme: 'light' \| 'dark' \| 'system')` | `(theme) => Promise<void>` | `<ThemeToggle>` em settings | cookie set, sem revalidate |
+| `setActiveOrg(orgId: string)` | `(orgId: string) => Promise<{ ok: boolean; error?: string }>` | `<OrgSwitcher>` in `/app/*` layout | customer browses the complete document after success |
+| `setTheme(theme: 'light' \| 'dark' \| 'system')` | `(theme) => Promise<void>` | `<ThemeToggle>` in settings | cookie set, without revalidate |
 | `markNotificationRead(id: string)` | `(id: string) => Promise<void>` | `<NotificationItem>` | `revalidateTag('notifications')` |
-| `dismissBanner(bannerKey: string)` | `(bannerKey: string) => Promise<void>` | banners de onboarding/upgrade | `revalidatePath('/app', 'layout')` |
+| `dismissBanner(bannerKey: string)` | `(bannerKey: string) => Promise<void>` | onboarding/upgrade banners | `revalidatePath('/app', 'layout')` |
 | `acceptInvite(token: string)` | `(token: string) => Promise<{ orgId: string }>` | `/onboarding/welcome` form | `redirect('/onboarding/mfa-setup')` |
 | `acceptTermsOfService()` | `() => Promise<void>` | `/onboarding/done` | `revalidatePath('/app', 'layout')` |
-| `connectNuvemshop()` | `() => Promise<void>` | `<NuvemshopConnectButton>` | `redirect(oauthUrl)` (não revalidate) |
+| `connectNuvemshop()` | `() => Promise<void>` | `<NuvemshopConnectButton>` | `redirect(oauthUrl)` (do not revalidate) |
 | `revokeApiToken(id: string)` | `(id: string) => Promise<void>` | `<APITokensList>` | `revalidateTag('api-tokens')` |
 | `updateProfile(input: ProfileInput)` | `(input) => Promise<{ ok: boolean }>` | `/app/settings/profile` | `revalidatePath('/app/settings/profile')` |
 | `updateNotificationPreferences(input)` | `(input) => Promise<void>` | `/app/settings/notifications` | `revalidateTag('user-prefs')` |
 | `regenerateRecoveryCodes()` | `() => Promise<{ codes: string[] }>` | `/app/settings/security/mfa` | `revalidateTag('security')` |
 | `revokeSession(sessionId: string)` | `(sessionId) => Promise<void>` | `<ActiveSessionsList>` | `revalidateTag('sessions')` |
-| `requestExport()` | `() => Promise<{ requestId: string }>` | `/app/settings/profile` (LGPD) | sem revalidate (assíncrono) |
+| `requestExport()` | `() => Promise<{ requestId: string }>` | `/app/settings/profile` (LGPD) | without revalidate (asynchronous) |
 
-> Toda Server Action faz **`requireAuth()`** no topo (helper que chama `supabase.auth.getUser()` server-side e jogo `redirect('/login')` se ausente). Roles checados via `lib/auth/permissions.ts`.
+> Every Server Action does **`requireAuth()`** at the top (helper that calls `supabase.auth.getUser()` server-side and plays `redirect('/login')` if absent). Roles checked via `lib/auth/permissions.ts`.
 
-Contrato vigente de `setActiveOrg`:
+Current contract of `setActiveOrg`:
 
-1. Valida UUID e usuário com `getUser()` por `loadAuthUser`; acompanhamento ativo deve ser encerrado antes de uma troca normal.
-2. Aplica o gate de MFA em dívida e consulta novamente `user_organizations`, exigindo vínculo aceito, não revogado e organização ativa. Autoridade de plataforma isolada não substitui membership.
-3. Só depois grava o cookie `active_org` (`HttpOnly`, `SameSite=Strict`, `Secure` conforme o ambiente) e audita `organization.switched` com origem e destino.
-4. O cliente mantém uma guarda opaca sobre o documento e navega de forma completa. Falha libera a guarda e conserva cookie/contexto anteriores.
-5. `AuthProvider` recria `Providers` e o `QueryClient` pela fronteira `(user_id, organization_id, support_session_id, support_mode)`. Resultado antigo em voo termina no cache antigo e não aparece no novo contexto.
+1. Validates UUID and user with `getUser()` by `loadAuthUser`; Active tracking must be terminated before a normal exchange.
+2. Applies the outstanding MFA gate and queries `user_organizations` again, requiring accepted, unrevoked link and active organization. Isolated platform authority does not replace membership.
+3. Only then save the cookie `active_org` (`HttpOnly`, `SameSite=Strict`, `Secure` depending on the environment) and audit `organization.switched` with origin and destination.
+4. The client keeps an opaque guard over the document and navigates it completely. Failure releases the guard and preserves the previous cookie/context.
+5. `AuthProvider` recreates `Providers` and `QueryClient` through the border `(user_id, organization_id, support_session_id, support_mode)`. Old result in flight ends up in the old cache and does not appear in the new context.
 
 ---
 
 ## 12. Frontend Architecture Decisions Record (ADR)
 
-Decisões fechadas. Mudar = ADR novo.
+Closed decisions. Change = new ADR.
 
-- **ADR-01: TanStack Query como cache layer único.** Justificativa: cache cross-rota, devtools, optimistic API estável, suporte a `setQueryData` granular (essencial pros patches in-place do realtime). Alternativas descartadas: SWR (cache mais limitado, sem `setQueryData` granular), Apollo (over-engineering, peso, voltado a GraphQL).
-- **ADR-02: Server Actions pra forms simples; API routes pra mutations complexas.** Critério: se a mutation precisa de optimistic UI, retry custom, idempotency-key explícita ou é chamada de múltiplos lugares — vai pra API route. Senão — Server Action.
-- **ADR-03: Zod no boundary de TODA API route.** Não-negociável. Toda `route.ts` faz `schema.safeParse` no body. Se faltar, lint custom (`eslint-plugin-deskcomm`) barra.
-- **ADR-04: Supabase Realtime como mecanismo único de push.** Não usar WebSocket próprio nem SSE custom. Justificativa: RLS aplicada nos eventos, escala gerenciada, custo zero adicional.
-- **ADR-05: Phosphor Icons como pacote único de ícones.** Não misturar com Lucide ou Heroicons. Justificativa: consistência visual, single bundle.
-- **ADR-06: Atalhos de teclado obrigatórios em telas operacionais.** Inbox, Kanban, Audit, Admin Inbox — atendente vira máquina. Mapa em §9 e em `08-accessibility.md`. Ferramenta: `react-hotkeys-hook`.
-- **ADR-07: Sem state management global complexo (Zustand/Redux/Jotai).** TanStack Query cache + React Context onde inevitável (theme, active-org, current-user). Justificativa: cada um adiciona um modelo mental — manter superfície reduzida.
-- **ADR-08: Forms via `react-hook-form` + `@hookform/resolvers/zod`.** Já instalados. Schema único compartilhado entre form e API route.
-- **ADR-09: Mobile super-admin é read-only deliberado.** Telas `/admin/*` em viewport <768px desabilitam mutations e mostram banner "Operações sensíveis em desktop". Decisão UX/segurança.
-- **ADR-10: Optimistic UI obrigatório em ações de alta frequência.** Drag, send, claim, internal note. Opcional em ações ocasionais (criar pipeline, configurar agente).
-- **ADR-11: Realtime subscriptions só com `useRealtimeChannel`.** Lint custom proíbe `supabase.channel(...)` direto fora de `hooks/realtime/`.
-- **ADR-12: Idempotency-Key automática em todo POST/PATCH/DELETE.** Wrapper `apiClient` injeta default UUID; override por `client_message_id`, `move-{id}-{ts}`, etc. quando faz sentido.
+- **ADR-01: TanStack Query as single cache layer.** Justification: cross-route cache, devtools, optimistic stable API, granular `setQueryData` support (essential for realtime in-place patches). Discarded alternatives: SWR (more limited cache, without `setQueryData` granular), Apollo (over-engineering, weight, aimed at GraphQL).
+- **ADR-02: Server Actions for simple forms; API routes for complex mutations.** Criteria: if the mutation needs optimistic UI, custom retry, explicit idempotency-key or is called from multiple places — go to API route. Otherwise — Server Action.
+- **ADR-03: Zod on boundary of ALL API route.** Non-negotiable. Every `route.ts` does `schema.safeParse` in the body. If missing, lint custom (`eslint-plugin-deskcomm`) slashes.
+- **ADR-04: Supabase Realtime as the only push mechanism.** Do not use your own WebSocket or custom SSE. Justification: RLS applied to events, managed scale, zero additional cost.
+- **ADR-05: Phosphor Icons as single icon pack.** Do not mix with Lucide or Heroicons. Justification: visual consistency, single bundle.
+- **ADR-06: Mandatory keyboard shortcuts on operational screens.** Inbox, Kanban, Audit, Admin Inbox — attendant becomes a machine. Map in §9 and `08-accessibility.md`. Tool: `react-hotkeys-hook`.
+- **ADR-07: No complex global state management (Zustand/Redux/Jotai).** TanStack Query cache + React Context where unavoidable (theme, active-org, current-user). Justification: each person adds a mental model — keep the surface small.
+- **ADR-08: Forms via `react-hook-form` + `@hookform/resolvers/zod`.** Already installed. Single schema shared between form and API route.
+- **ADR-09: Mobile super-admin is deliberate read-only.** Screens `/admin/*` in viewport <768px disable mutations and show banner "Sensitive operations on desktop". UX/security decision.
+- **ADR-10: Optimistic UI mandatory in high-frequency actions.** Drag, send, claim, internal note. Optional for occasional actions (create pipeline, configure agent).
+- **ADR-11: Realtime subscriptions only with `useRealtimeChannel`.** Custom lint prohibits `supabase.channel(...)` directly outside of `hooks/realtime/`.
+- **ADR-12: Automatic Idempotency-Key throughout POST/PATCH/DELETE.** Wrapper `apiClient` injects default UUID; override by `client_message_id`, `move-{id}-{ts}`, etc. when it makes sense.
 
 ---
 
-## 13. Plano de Implementação dos Hooks
+## 13. Hooks Implementation Plan
 
-Lista priorizada dos hooks a criar em `hooks/`. Cada tier desbloqueia o próximo.
+Prioritized list of hooks to create in `hooks/`. Each tier unlocks the next one.
 
-### Tier 0 — Foundation (semana 1)
+### Tier 0 — Foundation (week 1)
 
 | Hook | Signature | Deps | Cache key | Invalidation |
 |---|---|---|---|---|
@@ -864,16 +864,16 @@ Lista priorizada dos hooks a criar em `hooks/`. Cada tier desbloqueia o próximo
 
 | Hook | Signature | Cache key | Invalidation |
 |---|---|---|---|
-| `useAuth` | `() => { user, signOut, refreshing }` | contexto da fronteira ativa | reset em logout/troca/suporte |
-| `useCurrentUser` | `() => User` (throws se ausente) | contexto da fronteira ativa | — |
-| `useActiveOrg` | `() => { orgId, name, role, interface_settings }` | contexto da fronteira ativa | novo documento em `setActiveOrg` |
-| `usePermission` | `(action: string) => boolean` | derivado do papel efetivo | — |
-| `usePresence` | `(orgId) => { online: Set<userId> }` | broadcast in-memory | — |
-| `useOrgs` | `() => Org[]` | contexto da fronteira ativa | aceite/troca |
+| `useAuth` | `() => { user, signOut, refreshing }` | active frontier context | reset on logout/switch/support |
+| `useCurrentUser` | `() => User` (throws if absent) | active frontier context | — |
+| `useActiveOrg` | `() => { orgId, name, role, interface_settings }` | active frontier context | new document in `setActiveOrg` |
+| `usePermission` | `(action: string) => boolean` | derived from effective role | — |
+| `usePresence` | `(orgId) => { online: Set<userId> }` | in-memory broadcast | — |
+| `useOrgs` | `() => Org[]` | active frontier context | accept/exchange |
 
-As query keys específicas dos tiers seguintes vivem dentro de um `QueryClient` isolado por usuário, organização e, quando presente, sessão/modo de suporte. `interface_settings` escolhe somente quais destinos autorizados são apresentados: catálogo allowlisted ∩ papel efetivo ∩ seleção do vínculo. Ocultar um destino não concede nem revoga acesso à URL/API; vínculo legado usa preset `completa`.
+The query keys specific to the following tiers live within a `QueryClient` isolated by user, organization and, when present, session/support mode. `interface_settings` chooses only which authorized destinations are presented: allowlisted catalog ∩ effective role ∩ link selection. Hiding a destination does not grant or revoke access to the URL/API; legacy link uses preset `completa`.
 
-### Tier 2 — Inbox (semana 2)
+### Tier 2 — Inbox (week 2)
 
 | Hook | Signature | Cache key | Invalidation |
 |---|---|---|---|
@@ -894,25 +894,25 @@ As query keys específicas dos tiers seguintes vivem dentro de um `QueryClient` 
 | Hook | Signature | Cache key | Invalidation |
 |---|---|---|---|
 | `useBoard` | `(pipelineId, filters) => Query<BoardData>` | `['board', pipelineId, filters]` | realtime patch + drop ignore |
-| `useMoveCard` | `(pipelineId) => Mutation<Lead>` | optimistic em `['board', pipelineId]`; rollback em 409 | invalida em 409 |
-| `useUpdateLead` | `(leadId) => Mutation<Lead>` | patch in-place | — |
-| `useBulkAction` | `(pipelineId) => Mutation<{ leadIds, action }>` | invalida `['board', pipelineId]` | — |
+| `useMoveCard` | `(pipelineId) => Mutation<Lead>` | optimistic at `['board', pipelineId]`; rollback on 409 | invalidates in 409 |
+| `useUpdateLead` | `(leadId) => Mutation<Lead>` | patch-in-place | — |
+| `useBulkAction` | `(pipelineId) => Mutation<{ leadIds, action }>` | invalidates `['board', pipelineId]` | — |
 | `useCreateLead` | `(pipelineId) => Mutation<Lead>` | append in-place | — |
-| `usePipelineVocabulary` | `(orgId) => Query<Vocabulary>` | `['vocabulary', orgId]` (staleTime: 5min) | em update settings |
+| `usePipelineVocabulary` | `(orgId) => Query<Vocabulary>` | `['vocabulary', orgId]` (staleTime: 5min) | in update settings |
 
-### Tier 4 — Customer 360 (semana 3)
+### Tier 4 — Customer 360 (week 3)
 
 | Hook | Signature | Cache key | Invalidation |
 |---|---|---|---|
 | `useContact` | `(id) => Query<Contact>` | `['contact', id]` | realtime via timeline |
 | `useTimeline` | `(contactId) => Query<Activity[]>` (infinite) | `['timeline', contactId]` | realtime |
-| `useTimelineRealtime` | `(contactId) => { status }` | atua sobre key acima | — |
-| `useOrders` | `(contactId) => Query<Order[]>` | `['orders', contactId]` | em webhook nuvemshop |
+| `useTimelineRealtime` | `(contactId) => { status }` | acts on key above | — |
+| `useOrders` | `(contactId) => Query<Order[]>` | `['orders', contactId]` | in webhook nuvemshop |
 | `useUpdateContact` | `(id) => Mutation<Contact>` | patch | — |
-| `useAnonymizeContact` | `(id) => Mutation` | invalida tudo do contato | bloqueia field updates depois |
-| `useConsent` | `(contactId) => Query<Consent>` | `['consent', contactId]` | em update |
+| `useAnonymizeContact` | `(id) => Mutation` | invalidates everything from the contact | blocks field updates afterwards |
+| `useConsent` | `(contactId) => Query<Consent>` | `['consent', contactId]` | in update |
 
-### Tier 5 — Integrações (semana 4)
+### Tier 5 — Integrations (week 4)
 
 | Hook | Signature | Cache key | Invalidation |
 |---|---|---|---|
@@ -929,28 +929,28 @@ As query keys específicas dos tiers seguintes vivem dentro de um `QueryClient` 
 
 | Hook | Signature | Cache key | Invalidation |
 |---|---|---|---|
-| `useAgent` | `(id) => Query<Agent>` | `['agent', id]` | em update |
-| `useAgentVersions` | `(id) => Query<Version[]>` | `['agent-versions', id]` | em publish |
-| `useUpdateAgent` | `(id) => Mutation` | patch + cria nova versão draft | — |
-| `usePublishAgent` | `(id) => Mutation` | invalida versions | — |
+| `useAgent` | `(id) => Query<Agent>` | `['agent', id]` | in update |
+| `useAgentVersions` | `(id) => Query<Version[]>` | `['agent-versions', id]` | in publish |
+| `useUpdateAgent` | `(id) => Mutation` | patch + creates new draft version | — |
+| `usePublishAgent` | `(id) => Mutation` | invalidates versions | — |
 | `useKnowledgeSources` | `(agentId) => Query<Source[]>` | `['knowledge', agentId]` | realtime |
-| `useUploadPolicy` | `(agentId) => Mutation` | append + dispara reindex | — |
+| `useUploadPolicy` | `(agentId) => Mutation` | append + trigger reindex | — |
 | `useReindexSource` | `(sourceId) => Mutation` | broadcast status | — |
 | `useAIUsage` | `(orgId, period) => Query<Usage>` | `['ai-usage', orgId, period]` | realtime |
 
-### Tier 7 — Team & Settings (semana 5)
+### Tier 7 — Team & Settings (week 5)
 
 | Hook | Signature | Cache key | Invalidation |
 |---|---|---|---|
-| `useTeamMembers` | `() => Query<Member[]>` (inclui `interface_settings`) | `['team']` | mutations + realtime/foco |
-| `useInvitations` | `() => Query<Invite[]>` (inclui interface assinada) | `['invitations']` | em mutations |
+| `useTeamMembers` | `() => Query<Member[]>` (includes `interface_settings`) | `['team']` | mutations + realtime/focus |
+| `useInvitations` | `() => Query<Invite[]>` (includes signed interface) | `['invitations']` | in mutations |
 | `useInviteMember` | `() => Mutation` | append | — |
 | `useUpdateRole` | `(userId) => Mutation` | patch | — |
 | `useRevokeMember` | `(userId) => Mutation` | remove | — |
-| `useTenant` | `() => Query<Tenant>` | `['tenant']` | em update |
+| `useTenant` | `() => Query<Tenant>` | `['tenant']` | in update |
 | `useUpdateTenant` | `() => Mutation` | patch | — |
 
-### Tier 8 — LGPD & Audit (semana 6)
+### Tier 8 — LGPD & Audit (week 6)
 
 | Hook | Signature | Cache key | Invalidation |
 |---|---|---|---|
@@ -970,7 +970,7 @@ As query keys específicas dos tiers seguintes vivem dentro de um `QueryClient` 
 | `useAdminAlerts` | `() => Query<Alert[]>` | `['admin-alerts']` | realtime |
 | `useTenants` | `(filters) => Query<Tenant[]>` | `['admin-tenants', filters]` | em mutations |
 | `useTenantHealth` | `(id) => Query<Health>` | `['tenant-health', id]` | realtime |
-| Acompanhar organização | operação autenticada no detalhe do tenant; modo `full` ou `support_readonly` | novo documento + contexto por sessão | saída explícita |
+| Monitor organization | authenticated operation on tenant detail; mode `full` or `support_readonly` | new document + context per session | explicit output |
 | `useToggleTenantSuspend` | `() => Mutation` | invalida health + tenants | — |
 | `useIncidents` | `() => Query<Incident[]>` | `['incidents']` | realtime |
 | `useResolveIncident` | `(id) => Mutation` | patch | — |
@@ -980,14 +980,14 @@ As query keys específicas dos tiers seguintes vivem dentro de um `QueryClient` 
 
 ## 14. Pontos a Revisar nas Specs Anteriores
 
-Conflitos detectados ou ambiguidades que esta spec **resolve** mas que devem ser anotados nas Specs originais:
+Detected conflicts or ambiguities that this spec **resolves** but that must be noted in the original Specs:
 
-- **Spec 04 §4.2 — `useChannelSession`** assina canal `org-{org_id}-channel-session` (singular). Esta spec adota `org-{org_id}-channel-sessions` (plural, lista) e `org-{org_id}-channel-session-qr` (singular pra detalhe QR). Reconciliar em revisão.
-- **Spec 01 §7.5** lista `auth_required` mas o frontend espera `unauthenticated` em alguns lugares — adotar `auth_required` como canônico (já está na §8 desta spec) e remover o sinônimo.
-- **Spec 04 §9.2** retorna `conversation_already_claimed`; Spec 01 §7.5 não lista o code. Adicionar à tabela canônica de error codes na próxima revisão da Spec 01.
-- **Spec 02 §2.4** (`crm_leads`) não obriga coluna `updated_at` no payload de OCC; esta spec exige `expected_updated_at` no body do `move`. Confirmar coluna existe (sim, default behavior das migrations) e documentar no schema da Spec 02.
-- **Spec 06** referencia `connectNuvemshop()` como redirect direto pro endpoint OAuth; esta spec promove a Server Action no Catalog (§11). Sem conflito real, só padronização.
+- **Spec 04 §4.2 — `useChannelSession`** subscribes to channel `org-{org_id}-channel-session` (singular). This spec adopts `org-{org_id}-channel-sessions` (plural, list) and `org-{org_id}-channel-session-qr` (singular for QR detail). Reconcile under review.
+- **Spec 01 §7.5** lists `auth_required` but the frontend expects `unauthenticated` in some places — adopt `auth_required` as canonical (already in §8 of this spec) and remove the synonym.
+- **Spec 04 §9.2** returns `conversation_already_claimed`; Spec 01 §7.5 does not list the code. Add to canonical error code table in next Spec 01 revision.
+- **Spec 02 §2.4** (`crm_leads`) does not require column `updated_at` in the OCC payload; this spec requires `expected_updated_at` in the body of `move`. Confirm the column exists (yes, default migration behavior) and document it in the Spec 02 schema.
+- **Spec 06** references `connectNuvemshop()` as a direct redirect to the endpoint OAuth; This spec promotes the Server Action in the Catalog (§11). No real conflict, just standardization.
 
 ---
 
-> Este documento é vivo. Toda nova tela ou fluxo que não case com os patterns aqui obriga PR contra esta spec **antes** de ir pra implementação. Sem exceção.
+> This document is alive. Every new screen or flow that does not match the patterns here requires PR against this spec **before** going to implementation. No exception.

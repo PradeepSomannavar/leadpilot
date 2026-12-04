@@ -1,8 +1,4 @@
 "use client";
-/**
- * ComparacaoDeFichas — as duas fichas lado a lado, linha a linha, para quem vai
- * juntar decidir com os dados na frente (spec 31, PR A).
- */
 import { format, type Locale } from "date-fns";
 import { useT } from "@/hooks/i18n/useT";
 import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
@@ -20,22 +16,17 @@ interface Props {
   onEscolherPrincipal?: (id: string) => void;
 }
 
-/** Um valor da linha: texto, e link quando ele tem endereço seguro. */
 interface Item {
   texto: string;
   href?: string | null;
 }
 
-interface Linha {
+interface Row {
   rotulo: string;
   celulas: [Item[], Item[]];
 }
 
-/**
- * Os rótulos de `source` que a tela de contatos já conhece (o filtro de origem).
- * Cada ramo chama `t()` com o LITERAL:
- */
-function rotuloDaOrigem(source: string, t: (texto: string) => string): string {
+function labelOfSource(source: string, t: (text: string) => string): string {
   switch (source) {
     case "manual":
       return t("Manual");
@@ -58,9 +49,8 @@ function rotuloDaOrigem(source: string, t: (texto: string) => string): string {
   }
 }
 
-/** Rótulo do tipo de link, com o literal em cada ramo (mesma razão de `rotuloDaOrigem`). */
-function rotuloDoLink(tipo: string, t: (texto: string) => string): string {
-  switch (tipo) {
+function labelOfLink(typeLocal: string, t: (textLocal: string) => string): string {
+  switch (typeLocal) {
     case "site":
       return t("Website");
     case "google_meu_negocio":
@@ -68,59 +58,57 @@ function rotuloDoLink(tipo: string, t: (texto: string) => string): string {
     case "outro":
       return t("Other");
     default:
-      // Instagram, Facebook, LinkedIn, TikTok, YouTube: nome de marca, igual em todo idioma.
-      return TIPOS_DE_LINK.find((x) => x.id === tipo)?.rotulo ?? tipo;
+      return TIPOS_DE_LINK.find((x) => x.id === typeLocal)?.rotulo ?? typeLocal;
   }
 }
 
-/** Sem repetir: a prospecção guarda o mesmo e-mail/telefone mais de uma vez. */
-function unicos(valores: (string | null | undefined)[]): string[] {
-  const vistos = new Set<string>();
-  for (const v of valores) {
-    const limpo = (v ?? "").trim();
-    if (limpo) vistos.add(limpo);
+function uniqueItems(values: (string | null | undefined)[]): string[] {
+  const seenItems = new Set<string>();
+  for (const v of values) {
+    const clean = (v ?? "").trim();
+    if (clean) seenItems.add(clean);
   }
-  return [...vistos];
+  return [...seenItems];
 }
 
-function comLink(valores: string[]): Item[] {
-  return valores.map((texto) => ({ texto, href: normalizarLink(texto) }));
+function withLink(valuesLocal: string[]): Item[] {
+  return valuesLocal.map((textLocal2) => ({ texto: textLocal2, href: normalizarLink(textLocal2) }));
 }
 
-function linhasDaComparacao(
+function rowsOfComparison(
   [a, b]: [FichaParaComparar, FichaParaComparar],
-  t: (texto: string) => string,
-  localeDaData: Locale,
-): Linha[] {
-  const porFicha = (f: FichaParaComparar): Record<string, Item[]> => {
-    const telefone = unicos([
+  t: (textLocal3: string) => string,
+  localeOfData: Locale,
+): Row[] {
+  const byRecord = (f: FichaParaComparar): Record<string, Item[]> => {
+    const phone = uniqueItems([
       f.phone_number ? phoneForDisplay(f.phone_number) : null,
       ...f.prospeccao.telefones,
     ]);
-    const email = unicos([f.email, ...f.prospeccao.emails]);
-    const maps = unicos([f.maps_url, ...f.prospeccao.maps]);
+    const email = uniqueItems([f.email, ...f.prospeccao.emails]);
+    const maps = uniqueItems([f.maps_url, ...f.prospeccao.maps]);
     return {
       agenda: f.address_book_name ? [{ texto: f.address_book_name }] : [],
-      telefone: telefone.map((texto) => ({ texto })),
-      email: email.map((texto) => ({ texto })),
-      categoria: unicos(f.prospeccao.categorias).map((texto) => ({ texto })),
-      endereco: unicos(f.prospeccao.enderecos).map((texto) => ({ texto })),
-      site: comLink(unicos(f.prospeccao.sites)),
-      redes: comLink(unicos(f.prospeccao.redes)),
-      maps: maps.map((texto) => ({ texto, href: normalizarLink(texto) })),
-      origem: f.source ? [{ texto: rotuloDaOrigem(f.source, t) }] : [],
-      criada: [{ texto: format(new Date(f.created_at), "dd/MM/yyyy", { locale: localeDaData }) }],
+      telefone: phone.map((textLocal4) => ({ texto: textLocal4 })),
+      email: email.map((textLocal5) => ({ texto: textLocal5 })),
+      categoria: uniqueItems(f.prospeccao.categorias).map((textLocal6) => ({ texto: textLocal6 })),
+      endereco: uniqueItems(f.prospeccao.enderecos).map((textLocal7) => ({ texto: textLocal7 })),
+      site: withLink(uniqueItems(f.prospeccao.sites)),
+      redes: withLink(uniqueItems(f.prospeccao.redes)),
+      maps: maps.map((textLocal8) => ({ texto: textLocal8, href: normalizarLink(textLocal8) })),
+      origem: f.source ? [{ texto: labelOfSource(f.source, t) }] : [],
+      criada: [{ texto: format(new Date(f.created_at), "dd/MM/yyyy", { locale: localeOfData }) }],
       conversas: [{ texto: String(f.conversas) }],
       negocios: [{ texto: String(f.negocios) }],
       links: f.links.map((l) => {
-        return { texto: `${rotuloDoLink(l.tipo, t)}: ${l.href}`, href: l.href };
+        return { texto: `${labelOfLink(l.tipo, t)}: ${l.href}`, href: l.href };
       }),
     };
   };
 
-  const da = porFicha(a);
-  const db = porFicha(b);
-  const definicoes: { chave: string; rotulo: string; sempreMostra: boolean }[] = [
+  const of = byRecord(a);
+  const db = byRecord(b);
+  const definitions: { chave: string; rotulo: string; sempreMostra: boolean }[] = [
     { chave: "nome", rotulo: t("Name"), sempreMostra: true },
     { chave: "agenda", rotulo: t("Name in the phone's contacts"), sempreMostra: false },
     { chave: "telefone", rotulo: t("Phone"), sempreMostra: true },
@@ -137,30 +125,28 @@ function linhasDaComparacao(
     { chave: "links", rotulo: t("Record links"), sempreMostra: true },
   ];
 
-  const linhas: Linha[] = [];
-  for (const d of definicoes) {
-    const celulaA = d.chave === "nome" ? [{ texto: rotuloDoContato(a, t) }] : da[d.chave]!;
-    const celulaB = d.chave === "nome" ? [{ texto: rotuloDoContato(b, t) }] : db[d.chave]!;
-    // A linha da agenda só aparece quando alguma das fichas tem o nome salvo.
-    if (!d.sempreMostra && celulaA.length === 0 && celulaB.length === 0) continue;
-    linhas.push({ rotulo: d.rotulo, celulas: [celulaA, celulaB] });
+  const rows: Row[] = [];
+  for (const d of definitions) {
+    const cellA = d.chave === "nome" ? [{ texto: rotuloDoContato(a, t) }] : of[d.chave]!;
+    const cellB = d.chave === "nome" ? [{ texto: rotuloDoContato(b, t) }] : db[d.chave]!;
+    if (!d.sempreMostra && cellA.length === 0 && cellB.length === 0) continue;
+    rows.push({ rotulo: d.rotulo, celulas: [cellA, cellB] });
   }
-  return linhas;
+  return rows;
 }
 
-/** Igual nas duas: os dois têm valor e o texto é o mesmo, item a item. */
-function ehIgual(celulaA: Item[], celulaB: Item[]): boolean {
-  if (celulaA.length === 0 || celulaB.length === 0) return false;
-  const textoA = celulaA.map((i) => i.texto).join("\n");
-  const textoB = celulaB.map((i) => i.texto).join("\n");
-  return textoA === textoB;
+function isEqual(cellALocal: Item[], cellBLocal: Item[]): boolean {
+  if (cellALocal.length === 0 || cellBLocal.length === 0) return false;
+  const textA = cellALocal.map((i) => i.texto).join("\n");
+  const textB = cellBLocal.map((i) => i.texto).join("\n");
+  return textA === textB;
 }
 
-function Valores({ itens }: { itens: Item[] }) {
-  if (itens.length === 0) return <span className="text-muted-foreground">—</span>;
+function Values({ itens: items }: { itens: Item[] }) {
+  if (items.length === 0) return <span className="text-muted-foreground">—</span>;
   return (
     <>
-      {itens.map((item, i) => (
+      {items.map((item, i) => (
         <span key={`${item.texto}-${i}`} className="block break-words">
           {item.href ? (
             <a
@@ -180,9 +166,9 @@ function Valores({ itens }: { itens: Item[] }) {
   );
 }
 
-export function ComparacaoDeFichas({ ids, principalId, onEscolherPrincipal }: Props) {
+export function ComparacaoDeFichas({ ids, principalId: primaryId, onEscolherPrincipal: onChoosePrimary }: Props) {
   const t = useT();
-  const localeDaData = useLocaleDeData();
+  const localeOfDataLocal = useLocaleDeData();
   const q = useCompararFichas(ids);
 
   if (q.isLoading) {
@@ -205,13 +191,13 @@ export function ComparacaoDeFichas({ ids, principalId, onEscolherPrincipal }: Pr
     );
   }
 
-  const fichas = q.data.data.contatos;
-  if (fichas.length !== 2) return null;
-  const [fa, fb] = fichas as [FichaParaComparar, FichaParaComparar];
-  const nomes: [string, string] = [rotuloDoContato(fa, t), rotuloDoContato(fb, t)];
-  const linhas = linhasDaComparacao([fa, fb], t, localeDaData);
-  const escolhivel = Boolean(onEscolherPrincipal);
-  const grupoDoRadio = `principal-comparacao-${fa.id}-${fb.id}`;
+  const records = q.data.data.contatos;
+  if (records.length !== 2) return null;
+  const [fa, fb] = records as [FichaParaComparar, FichaParaComparar];
+  const names: [string, string] = [rotuloDoContato(fa, t), rotuloDoContato(fb, t)];
+  const rowsLocal = rowsOfComparison([fa, fb], t, localeOfDataLocal);
+  const selectable = Boolean(onChoosePrimary);
+  const groupOfRadio = `principal-comparacao-${fa.id}-${fb.id}`;
 
   return (
     <div
@@ -220,51 +206,50 @@ export function ComparacaoDeFichas({ ids, principalId, onEscolherPrincipal }: Pr
     >
       <div className="hidden sm:block" />
       {[fa, fb].map((f, i) => {
-        const escolhida = principalId === f.id;
+        const chosen = primaryId === f.id;
         return (
           <div key={f.id} className="min-w-0 border-b border-border pb-2">
-            {escolhivel ? (
+            {selectable ? (
               <label className="flex cursor-pointer items-start gap-2">
                 <input
                   type="radio"
-                  name={grupoDoRadio}
+                  name={groupOfRadio}
                   className="mt-1"
-                  checked={escolhida}
-                  onChange={() => onEscolherPrincipal?.(f.id)}
+                  checked={chosen}
+                  onChange={() => onChoosePrimary?.(f.id)}
                   aria-label={t("Keep this record")}
                 />
                 <span className="min-w-0">
-                  <span className="block truncate font-medium">{nomes[i]}</span>
+                  <span className="block truncate font-medium">{names[i]}</span>
                   <span className="block text-xs font-medium text-primary">
-                    {escolhida ? t("This one stays") : ""}
+                    {chosen ? t("This one stays") : ""}
                   </span>
                 </span>
               </label>
             ) : (
-              <span className="block truncate font-medium">{nomes[i]}</span>
+              <span className="block truncate font-medium">{names[i]}</span>
             )}
           </div>
         );
       })}
 
-      {linhas.map((linha) => {
-        const igual = ehIgual(linha.celulas[0], linha.celulas[1]);
+      {rowsLocal.map((row) => {
+        const equal = isEqual(row.celulas[0], row.celulas[1]);
         return (
-          <div key={linha.rotulo} className="contents">
+          <div key={row.rotulo} className="contents">
             <div className="pt-2 text-xs uppercase text-muted-foreground">
-              {linha.rotulo}
-              {igual ? <span className="block normal-case">{t("same in both")}</span> : null}
+              {row.rotulo}
+              {equal ? <span className="block normal-case">{t("same in both")}</span> : null}
             </div>
-            {linha.celulas.map((celula, i) => (
+            {row.celulas.map((cell, i) => (
               <div
                 key={i}
-                className={`min-w-0 rounded-md px-2 py-1.5 text-sm ${igual ? "bg-muted/60" : ""}`}
+                className={`min-w-0 rounded-md px-2 py-1.5 text-sm ${equal ? "bg-muted/60" : ""}`}
               >
-                {/* Em tela estreita o valor perde a coluna: o nome da ficha volta na frente. */}
                 <span className="mb-0.5 block truncate text-xs text-muted-foreground sm:hidden">
-                  {nomes[i]}
+                  {names[i]}
                 </span>
-                <Valores itens={celula} />
+                <Values itens={cell} />
               </div>
             ))}
           </div>

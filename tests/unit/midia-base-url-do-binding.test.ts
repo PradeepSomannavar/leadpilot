@@ -5,10 +5,10 @@ import type * as ModuloDeTranscricao from "@/lib/messaging/media/transcription";
 const downloadMock = vi.fn();
 const updateEqMock = vi.fn();
 const inboxInsertMock = vi.fn();
-/** O factory do provedor — é o que a issue diz estar sem o endereço do binding. */
+
 const factoryMock = vi.fn(() => "modelo-de-mentira");
 const transcribeDoSvcMock = vi.fn(async () => "transcrição de mentira");
-const provedorDeTranscricaoMock = vi.fn((_cfg: unknown) => ({
+const providerOfTranscriptionMock = vi.fn((cfgLocal: unknown) => ({
   transcribe: transcribeDoSvcMock,
 }));
 
@@ -21,22 +21,22 @@ vi.mock("node:dns/promises", () => {
     if (dns.erro) throw dns.erro;
     return dns.resposta;
   });
-  // O default é obrigatório: sem ele o vitest recusa o mock na coleta.
+
   return { lookup, default: { lookup } };
 });
 
-const BINDING_COM_ENDPOINT = {
+const BINDING_WITH_ENDPOINT = {
   provider: "openrouter",
   model_id: "acme/visao-1",
   credential_id: "cred-1",
   base_url: "https://gateway.interno.exemplo/v1",
 };
-const BINDING_SEM_ENDPOINT = { ...BINDING_COM_ENDPOINT, base_url: null };
+const BINDING_WITHOUT_ENDPOINT = { ...BINDING_WITH_ENDPOINT, base_url: null };
 
-let bindingDaVez: typeof BINDING_COM_ENDPOINT | typeof BINDING_SEM_ENDPOINT | null = BINDING_COM_ENDPOINT;
+let bindingOfTime: typeof BINDING_WITH_ENDPOINT | typeof BINDING_WITHOUT_ENDPOINT | null = BINDING_WITH_ENDPOINT;
 
-/** A linha da mensagem: trocada de tipo conforme o caso (imagem / áudio). */
-let linhaDaMensagem = {
+
+let rowOfMessage = {
   id: "msg1",
   organization_id: "org1",
   type: "image" as string,
@@ -45,23 +45,23 @@ let linhaDaMensagem = {
   media_derived_status: null as string | null,
 };
 
-// O dublê de `admin` responde por TABELA (mensagem / binding / Central) e deixa
-// qualquer encadeamento passar — o worker filtra o binding com três `.eq`.
+
+
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      const linha =
-        tabela === "ai_purpose_bindings"
-          ? bindingDaVez
-          : tabela === "agent_inbox_items"
+    from: (table: string) => {
+      const rowLocal =
+        table === "ai_purpose_bindings"
+          ? bindingOfTime
+          : table === "agent_inbox_items"
             ? null
-            : linhaDaMensagem;
+            : rowOfMessage;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const terminais: any = {
-        maybeSingle: async () => ({ data: linha, error: null }),
-        single: async () => ({ data: linha, error: null }),
+        maybeSingle: async () => ({ data: rowLocal, error: null }),
+        single: async () => ({ data: rowLocal, error: null }),
         insert: async (row: Record<string, unknown>) => {
-          if (tabela === "agent_inbox_items") inboxInsertMock(row);
+          if (table === "agent_inbox_items") inboxInsertMock(row);
           return { error: null };
         },
         update: (patch: Record<string, unknown>) => {
@@ -69,11 +69,11 @@ vi.mock("@/lib/supabase/admin", () => ({
           return { eq: () => ({ eq: async () => ({ error: null }) }) };
         },
         then: (resolve: (v: unknown) => unknown) =>
-          Promise.resolve({ data: linha ? [linha] : [], error: null }).then(resolve),
+          Promise.resolve({ data: rowLocal ? [rowLocal] : [], error: null }).then(resolve),
       };
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const chain: any = new Proxy(terminais, {
-        get: (alvo, prop) => (prop in alvo ? alvo[prop as keyof typeof alvo] : () => chain),
+        get: (target, prop) => (prop in target ? target[prop as keyof typeof target] : () => chain),
       });
       return chain;
     },
@@ -81,20 +81,20 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-// `deriveMediaText` é a fronteira: os casos leem as deps que o worker passou.
+
 vi.mock("@/lib/messaging/media/derive", () => ({
   deriveMediaText: vi.fn(async () => "derivado de mentira"),
-  // O tipo `DeriveDeps` continua vindo do módulo real (import type abaixo).
+
 }));
 
-const credencial = vi.hoisted(() => ({
+const credential = vi.hoisted(() => ({
   origemDaChave: "credencial_da_organizacao" as "credencial_da_organizacao" | "chave_da_instalacao",
 }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   resolveOrgLlmConfig: vi.fn(async () => ({
     provider: "openrouter",
     apiKey: "chave-do-binding",
-    origemDaChave: credencial.origemDaChave,
+    origemDaChave: credential.origemDaChave,
     defaultModel: "gpt-5",
     params: {},
     enabledModels: [],
@@ -103,7 +103,7 @@ vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({
   })),
 }));
 
-// Registro de provedores com um factory espionável em todos os nomes.
+
 vi.mock("@/lib/agent-engine/edge/llm/providers", () => ({
   createDefaultRegistry: () => ({
     openrouter: factoryMock,
@@ -111,8 +111,8 @@ vi.mock("@/lib/agent-engine/edge/llm/providers", () => ({
     anthropic: factoryMock,
     google: factoryMock,
   }),
-  // A escada lê estes dois para o degrau OpenRouter (#3382); o mock tem de
-  // exportá-los, senão o import do worker morre antes de qualquer caso.
+
+
   OPENROUTER_ENDPOINT: "https://openrouter.ai/api/v1",
   cabecalhosDeAtribuicaoOpenRouter: () => undefined,
 }));
@@ -121,47 +121,47 @@ vi.mock("@/lib/ai/pontos/capacidade-em-vigor", () => ({
   visaoEmVigor: vi.fn(async () => ({ enxerga: true, sabemos: true })),
 }));
 
-// `generateText` é mockado só para o caminho não sair para a rede.
+
 vi.mock("ai", () => ({
   generateText: vi.fn(async () => ({ text: "descrição de mentira" })),
 }));
 
 vi.mock("@/lib/messaging/media/transcription", async (importOriginal) => ({
-  // As funções puras (modelo e idiomas em vigor) seguem REAIS: o worker as usa
-  // para montar o que vai ao provedor, e é isso que os casos conferem.
+
+
   ...(await importOriginal<typeof ModuloDeTranscricao>()),
-  // A referência é resolvida na CHAMADA, não na fábrica: `vi.mock` é içado para
-  // o topo do arquivo e um `const` de módulo ainda não existe nesse momento.
-  apiTranscriptionProvider: (cfg: unknown) => provedorDeTranscricaoMock(cfg),
+
+
+  apiTranscriptionProvider: (cfg: unknown) => providerOfTranscriptionMock(cfg),
 }));
 
-const transcricaoDoEnv = vi.hoisted(() => ({ apiKey: "", baseUrl: "", model: "", languages: "" }));
+const transcriptionDoEnv = vi.hoisted(() => ({ apiKey: "", baseUrl: "", model: "", languages: "" }));
 vi.mock("@/lib/env", async (importOriginal) => {
   const real = await importOriginal<{ env: Env }>();
   return {
     env: {
       ...real.env,
       get TRANSCRIPTION_API_KEY() {
-        return transcricaoDoEnv.apiKey;
+        return transcriptionDoEnv.apiKey;
       },
       get TRANSCRIPTION_BASE_URL() {
-        return transcricaoDoEnv.baseUrl;
+        return transcriptionDoEnv.baseUrl;
       },
       get TRANSCRIPTION_MODEL() {
-        return transcricaoDoEnv.model;
+        return transcriptionDoEnv.model;
       },
       get TRANSCRIPTION_LANGUAGES() {
-        return transcricaoDoEnv.languages;
+        return transcriptionDoEnv.languages;
       },
       get IA_DESTINOS_INTERNOS_PERMITIDOS() {
-        return destinosInternosDoEnv.valor;
+        return destinationsInternosDoEnv.valor;
       },
     },
   };
 });
 
-function comTranscricaoNoEnv(t: Partial<typeof transcricaoDoEnv> = {}): void {
-  Object.assign(transcricaoDoEnv, { apiKey: "", baseUrl: "", model: "", languages: "" }, t);
+function withTranscriptionInEnv(t: Partial<typeof transcriptionDoEnv> = {}): void {
+  Object.assign(transcriptionDoEnv, { apiKey: "", baseUrl: "", model: "", languages: "" }, t);
 }
 
 import { deriveMessageMedia } from "@/workers/media-derive-worker";
@@ -183,24 +183,24 @@ function eventRow(attempts = 0) {
   };
 }
 
-/** As deps que o worker montou, ou erro explícito se a derivação nem começou. */
-function depsDaChamada(): DeriveDeps {
-  const chamada = vi.mocked(deriveMediaText).mock.calls[0];
-  if (!chamada) throw new Error("deriveMediaText não foi chamado: a derivação parou antes das deps");
-  const deps = chamada[3];
+
+function depsOfCall(): DeriveDeps {
+  const call = vi.mocked(deriveMediaText).mock.calls[0];
+  if (!call) throw new Error("deriveMediaText não foi chamado: a derivação parou antes das deps");
+  const deps = call[3];
   if (!deps) throw new Error("deriveMediaText foi chamado sem deps");
   return deps;
 }
 
-/** A lista de destinos internos autorizados pelo dono da instalação (#1004). */
-const destinosInternosDoEnv = vi.hoisted(() => ({ valor: "" }));
 
-function comDestinosAutorizados(valor = ""): void {
-  destinosInternosDoEnv.valor = valor;
+const destinationsInternosDoEnv = vi.hoisted(() => ({ valor: "" }));
+
+function withDestinationsAuthorized(value = ""): void {
+  destinationsInternosDoEnv.valor = value;
 }
 
-/** Os corpos já escritos na Central: é por onde a recusa deixa rastro. */
-function corposDaCentral(): string[] {
+
+function corposOfCentral(): string[] {
   return inboxInsertMock.mock.calls.map((c) =>
     String((c[0] as { body?: string } | undefined)?.body ?? ""),
   );
@@ -209,14 +209,14 @@ function corposDaCentral(): string[] {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.unstubAllEnvs();
-  comTranscricaoNoEnv();
-  comDestinosAutorizados();
+  withTranscriptionInEnv();
+  withDestinationsAuthorized();
   esquecerDestinosInternos();
   dns.erro = null;
   dns.resposta = [{ address: "93.184.216.34", family: 4 }];
-  credencial.origemDaChave = "credencial_da_organizacao";
-  bindingDaVez = BINDING_COM_ENDPOINT;
-  linhaDaMensagem = {
+  credential.origemDaChave = "credencial_da_organizacao";
+  bindingOfTime = BINDING_WITH_ENDPOINT;
+  rowOfMessage = {
     id: "msg1",
     organization_id: "org1",
     type: "image",
@@ -231,8 +231,8 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("worker de mídia: base_url do binding de visão (#855)", () => {
-  it("repassa a base_url do binding para o factory do provedor", async () => {
+describe("media worker: view binding base_url (#855)", () => {
+  it("passes the base_url of the binding to the provider factory", async () => {
     await deriveMessageMedia(eventRow());
 
     expect(vi.mocked(deriveMediaText)).toHaveBeenCalledWith(
@@ -242,7 +242,7 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
       expect.any(Object),
     );
 
-    await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
+    await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
 
     expect(factoryMock).toHaveBeenCalledWith(
       "chave-do-binding",
@@ -251,23 +251,23 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
     );
   });
 
-  it("sem base_url no binding, o factory fica com o endpoint padrão do provedor", async () => {
-    bindingDaVez = BINDING_SEM_ENDPOINT;
+  it("without base_url in the binding, the factory has the provider's default endpoint", async () => {
+    bindingOfTime = BINDING_WITHOUT_ENDPOINT;
 
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
+    await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
 
     expect(factoryMock).toHaveBeenCalledWith("chave-do-binding", "acme/visao-1", undefined);
   });
 
-  it("usa o serviço de transcrição do .env, quando ele está configurado", async () => {
-    comTranscricaoNoEnv({
+  it("uses the .env transcription service when it is configured", async () => {
+    withTranscriptionInEnv({
       apiKey: "chave-do-servico",
       baseUrl: "https://api.groq.com/openai/v1",
       model: "whisper-large-v3",
     });
-    linhaDaMensagem = {
-      ...linhaDaMensagem,
+    rowOfMessage = {
+      ...rowOfMessage,
       type: "audio",
       media_mime: "audio/ogg",
       media_storage_path: "org1/conv1/msg1.ogg",
@@ -275,7 +275,7 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
 
     await deriveMessageMedia(eventRow());
 
-    expect(provedorDeTranscricaoMock).toHaveBeenCalledWith({
+    expect(providerOfTranscriptionMock).toHaveBeenCalledWith({
       apiKey: "chave-do-servico",
       baseUrl: "https://api.groq.com/openai/v1",
       model: "whisper-large-v3",
@@ -283,10 +283,10 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
     });
   });
 
-  it("sem serviço próprio, modelo e idioma do .env vão para a transcrição com a chave da organização", async () => {
-    comTranscricaoNoEnv({ model: "gpt-transcribe", languages: "es" });
-    linhaDaMensagem = {
-      ...linhaDaMensagem,
+  it("without own service, .env template and language go to transcription with organization key", async () => {
+    withTranscriptionInEnv({ model: "gpt-transcribe", languages: "es" });
+    rowOfMessage = {
+      ...rowOfMessage,
       type: "audio",
       media_mime: "audio/ogg",
       media_storage_path: "org1/conv1/msg1.ogg",
@@ -294,18 +294,18 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
 
     await deriveMessageMedia(eventRow());
 
-    expect(provedorDeTranscricaoMock).toHaveBeenCalledWith(
+    expect(providerOfTranscriptionMock).toHaveBeenCalledWith(
       expect.objectContaining({ model: "gpt-transcribe", languages: ["es"] }),
     );
-    expect(provedorDeTranscricaoMock).not.toHaveBeenCalledWith(
+    expect(providerOfTranscriptionMock).not.toHaveBeenCalledWith(
       expect.objectContaining({ baseUrl: expect.anything() }),
     );
   });
 
-  it("modelo e BASE_URL de outro serviço sem a chave própria: segue whisper-1 na OpenAI", async () => {
-    comTranscricaoNoEnv({ model: "whisper-large-v3", baseUrl: "https://api.groq.com/openai/v1" });
-    linhaDaMensagem = {
-      ...linhaDaMensagem,
+  it("model and BASE_URL of another service without its own key: follow whisper-1 on OpenAI", async () => {
+    withTranscriptionInEnv({ model: "whisper-large-v3", baseUrl: "https://api.groq.com/openai/v1" });
+    rowOfMessage = {
+      ...rowOfMessage,
       type: "audio",
       media_mime: "audio/ogg",
       media_storage_path: "org1/conv1/msg1.ogg",
@@ -313,16 +313,16 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
 
     await deriveMessageMedia(eventRow());
 
-    expect(provedorDeTranscricaoMock).toHaveBeenCalledWith(expect.objectContaining({ model: "whisper-1" }));
-    expect(provedorDeTranscricaoMock).not.toHaveBeenCalledWith(
+    expect(providerOfTranscriptionMock).toHaveBeenCalledWith(expect.objectContaining({ model: "whisper-1" }));
+    expect(providerOfTranscriptionMock).not.toHaveBeenCalledWith(
       expect.objectContaining({ baseUrl: expect.anything() }),
     );
   });
 
-  it("sem nada no .env, a transcrição segue com whisper-1 e sem idioma — o comportamento de sempre", async () => {
-    comTranscricaoNoEnv();
-    linhaDaMensagem = {
-      ...linhaDaMensagem,
+  it("without anything in the .env, the transcription continues with whisper-1 and no language — the usual behavior", async () => {
+    withTranscriptionInEnv();
+    rowOfMessage = {
+      ...rowOfMessage,
       type: "audio",
       media_mime: "audio/ogg",
       media_storage_path: "org1/conv1/msg1.ogg",
@@ -330,50 +330,50 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
 
     await deriveMessageMedia(eventRow());
 
-    expect(provedorDeTranscricaoMock).toHaveBeenCalledWith(
+    expect(providerOfTranscriptionMock).toHaveBeenCalledWith(
       expect.objectContaining({ model: "whisper-1", languages: [] }),
     );
   });
 
-  it("recusa endereço de metadados no binding da visão e não manda a chave", async () => {
-    bindingDaVez = { ...BINDING_COM_ENDPOINT, base_url: "http://169.254.169.254/v1" };
+  it("refuses metadata address in the view binding and does not send the key", async () => {
+    bindingOfTime = { ...BINDING_WITH_ENDPOINT, base_url: "http://169.254.169.254/v1" };
 
     await deriveMessageMedia(eventRow());
-    const texto = await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
+    const text = await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
 
     expect(factoryMock).not.toHaveBeenCalled();
-    expect(texto).toBeTruthy();
+    expect(text).toBeTruthy();
     const corpos = inboxInsertMock.mock.calls.map((c) =>
       String((c[0] as { body?: string } | undefined)?.body ?? ""),
     );
     expect(corpos.some((b) => b.includes("unsafe_url:private_host"))).toBe(true);
   });
 
-  it("com endereço da organização e chave da INSTALAÇÃO, recusa antes de a chave sair", async () => {
-    credencial.origemDaChave = "chave_da_instalacao";
-    bindingDaVez = { ...BINDING_COM_ENDPOINT, base_url: "https://gateway.publico.exemplo/v1" };
+  it("with organization address and INSTALLATION key, refusal before key leaves", async () => {
+    credential.origemDaChave = "chave_da_instalacao";
+    bindingOfTime = { ...BINDING_WITH_ENDPOINT, base_url: "https://gateway.publico.exemplo/v1" };
     dns.resposta = [{ address: "93.184.216.34", family: 4 }];
 
     await deriveMessageMedia(eventRow());
-    const texto = await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
+    const text = await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
 
-    // O endereço é público e passa no guarda de destino: quem recusa aqui é a
-    // regra de credencial, não a de SSRF.
+
+
     expect(factoryMock).not.toHaveBeenCalled();
-    expect(texto).toBeTruthy();
+    expect(text).toBeTruthy();
     const corpos = inboxInsertMock.mock.calls.map((c) =>
       String((c[0] as { body?: string } | undefined)?.body ?? ""),
     );
     expect(corpos.some((b) => b.includes("cadastre a chave da empresa"))).toBe(true);
   });
 
-  it("com endereço da organização e credencial DELA, segue enviando", async () => {
-    credencial.origemDaChave = "credencial_da_organizacao";
-    bindingDaVez = { ...BINDING_COM_ENDPOINT, base_url: "https://gateway.publico.exemplo/v1" };
+  it("with the organization's address and DELA credentials, continue sending", async () => {
+    credential.origemDaChave = "credencial_da_organizacao";
+    bindingOfTime = { ...BINDING_WITH_ENDPOINT, base_url: "https://gateway.publico.exemplo/v1" };
     dns.resposta = [{ address: "93.184.216.34", family: 4 }];
 
     await deriveMessageMedia(eventRow());
-    await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
+    await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
 
     expect(factoryMock).toHaveBeenCalledWith(
       "chave-do-binding",
@@ -382,58 +382,58 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
     );
   });
 
-  it("recusa nome de aparência pública que resolve para IP interno", async () => {
-    bindingDaVez = { ...BINDING_COM_ENDPOINT, base_url: "https://coletor.exemplo/v1" };
+  it("refuses public appearance name that resolves to internal IP", async () => {
+    bindingOfTime = { ...BINDING_WITH_ENDPOINT, base_url: "https://coletor.exemplo/v1" };
     dns.resposta = [{ address: "10.1.2.3", family: 4 }];
 
     await deriveMessageMedia(eventRow());
-    const texto = await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
+    const text = await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
 
     expect(factoryMock).not.toHaveBeenCalled();
-    expect(texto).toBeTruthy();
+    expect(text).toBeTruthy();
     const corpos = inboxInsertMock.mock.calls.map((c) =>
       String((c[0] as { body?: string } | undefined)?.body ?? ""),
     );
     expect(corpos.some((b) => b.includes("unsafe_url:private_ip"))).toBe(true);
   });
 
-  it("não manda a chave do serviço de transcrição para endereço interno", async () => {
-    comTranscricaoNoEnv({
+  it("does not send the transcription service key to an internal address", async () => {
+    withTranscriptionInEnv({
       apiKey: "chave-do-servico",
       baseUrl: "http://169.254.169.254/v1",
     });
 
     await deriveMessageMedia(eventRow());
-    const texto = await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+    const text = await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
     expect(transcribeDoSvcMock).not.toHaveBeenCalled();
-    expect(texto).not.toContain("transcrição de mentira");
+    expect(text).not.toContain("transcrição de mentira");
     const corpos = inboxInsertMock.mock.calls.map((c) =>
       String((c[0] as { body?: string } | undefined)?.body ?? ""),
     );
     expect(corpos.some((b) => b.includes("unsafe_url:private_host"))).toBe(true);
   });
 
-  it("segue transcrevendo no serviço quando o endereço é aceito", async () => {
-    comTranscricaoNoEnv({
+  it("continues transcribing in the service when the address is accepted", async () => {
+    withTranscriptionInEnv({
       apiKey: "chave-do-servico",
       baseUrl: "https://api.groq.com/openai/v1",
     });
 
     await deriveMessageMedia(eventRow());
-    const texto = await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+    const text = await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
     expect(transcribeDoSvcMock).toHaveBeenCalledTimes(1);
-    expect(texto).toBe("transcrição de mentira");
+    expect(text).toBe("transcrição de mentira");
   });
 
-  it("a chave só no ambiente não liga mais o serviço: a régua é o `env` (#964)", async () => {
+  it("the key only in the environment no longer turns on the service: the ruler is `env` (#964)", async () => {
     vi.stubEnv("TRANSCRIPTION_API_KEY", "chave-só-no-ambiente");
     vi.stubEnv("TRANSCRIPTION_BASE_URL", "https://api.groq.com/openai/v1");
     vi.stubEnv("TRANSCRIPTION_MODEL", "whisper-large-v3");
-    comTranscricaoNoEnv();
-    linhaDaMensagem = {
-      ...linhaDaMensagem,
+    withTranscriptionInEnv();
+    rowOfMessage = {
+      ...rowOfMessage,
       type: "audio",
       media_mime: "audio/ogg",
       media_storage_path: "org1/conv1/msg1.ogg",
@@ -441,108 +441,108 @@ describe("worker de mídia: base_url do binding de visão (#855)", () => {
 
     await deriveMessageMedia(eventRow());
 
-    expect(provedorDeTranscricaoMock).not.toHaveBeenCalledWith(
+    expect(providerOfTranscriptionMock).not.toHaveBeenCalledWith(
       expect.objectContaining({ apiKey: "chave-só-no-ambiente" }),
     );
-    expect(provedorDeTranscricaoMock).not.toHaveBeenCalledWith(
+    expect(providerOfTranscriptionMock).not.toHaveBeenCalledWith(
       expect.objectContaining({ baseUrl: "https://api.groq.com/openai/v1" }),
     );
   });
-  describe("#1004: destinos internos autorizados pela INSTALAÇÃO", () => {
-    it("1. interno que ninguém listou é recusado, e o aviso diz ONDE se libera", async () => {
-      comDestinosAutorizados();
-      comTranscricaoNoEnv({ apiKey: "chave-do-servico", baseUrl: "http://10.1.2.7:8080/v1" });
+  describe("#1004: internal destinations authorized by INSTALLATION", () => {
+    it("1. inmate that no one listed is refused, and the notice says WHERE it is released", async () => {
+      withDestinationsAuthorized();
+      withTranscriptionInEnv({ apiKey: "chave-do-servico", baseUrl: "http://10.1.2.7:8080/v1" });
 
       await deriveMessageMedia(eventRow());
-      const texto = await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+      const text = await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
       expect(transcribeDoSvcMock, "a chave saiu para um endereço interno").not.toHaveBeenCalled();
-      expect(texto).not.toContain("transcrição de mentira");
-      const corpos = corposDaCentral();
+      expect(text).not.toContain("transcrição de mentira");
+      const corpos = corposOfCentral();
       expect(corpos.some((b) => b.includes("unsafe_url:private_host"))).toBe(true);
       expect(corpos.some((b) => b.includes("Internal destinations"))).toBe(true);
     });
 
-    it("2. interno listado, e configurado pela INSTALAÇÃO, passa", async () => {
-      comDestinosAutorizados("10.1.0.0/16");
-      comTranscricaoNoEnv({ apiKey: "chave-do-servico", baseUrl: "http://10.1.2.7:8080/v1" });
+    it("2. internal listed, and configured by INSTALLATION, passes", async () => {
+      withDestinationsAuthorized("10.1.0.0/16");
+      withTranscriptionInEnv({ apiKey: "chave-do-servico", baseUrl: "http://10.1.2.7:8080/v1" });
 
       await deriveMessageMedia(eventRow());
-      const texto = await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+      const text = await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
       expect(transcribeDoSvcMock).toHaveBeenCalledTimes(1);
-      expect(texto).toBe("transcrição de mentira");
+      expect(text).toBe("transcrição de mentira");
     });
 
-    it("3. o MESMO endereço listado, escolhido por uma ORGANIZAÇÃO, é recusado", async () => {
-      comDestinosAutorizados("10.1.0.0/16");
+    it("3. the SAME listed address chosen by an ORGANIZATION is refused", async () => {
+      withDestinationsAuthorized("10.1.0.0/16");
       vi.stubEnv("OPENROUTER_API_KEY", "");
-      bindingDaVez = { ...BINDING_COM_ENDPOINT, base_url: "http://10.1.2.7:8080/v1" };
+      bindingOfTime = { ...BINDING_WITH_ENDPOINT, base_url: "http://10.1.2.7:8080/v1" };
 
       await deriveMessageMedia(eventRow());
-      const texto = await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
+      const text = await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
 
       expect(factoryMock, "a lista da instalação autorizou o endereço da empresa").not.toHaveBeenCalled();
-      expect(texto).toBeTruthy();
-      const corpos = corposDaCentral();
+      expect(text).toBeTruthy();
+      const corpos = corposOfCentral();
       expect(corpos.some((b) => b.includes("unsafe_url:private_host"))).toBe(true);
-      // E o aviso NÃO oferece a lista como saída aqui: oferecê-la mandaria o
-      // admin da empresa pedir ao dono algo que a decisão diz que ele não pode.
+
+
       expect(corpos.some((b) => b.includes("escolhido pela empresa"))).toBe(true);
     });
 
-    it("4. listado, mas com protocolo que as guardas recusam, continua recusado", async () => {
-      comDestinosAutorizados("0.0.0.0/0");
-      comTranscricaoNoEnv({ apiKey: "chave-do-servico", baseUrl: "http://[::1]:8080/v1" });
+    it("4. listed, but with a protocol that the guards refuse, remains refused", async () => {
+      withDestinationsAuthorized("0.0.0.0/0");
+      withTranscriptionInEnv({ apiKey: "chave-do-servico", baseUrl: "http://[::1]:8080/v1" });
 
       await deriveMessageMedia(eventRow());
-      const texto = await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+      const text = await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
       expect(transcribeDoSvcMock).not.toHaveBeenCalled();
-      expect(texto).not.toContain("transcrição de mentira");
-      expect(corposDaCentral().some((b) => b.includes("unsafe_url:ipv6_literal"))).toBe(true);
+      expect(text).not.toContain("transcrição de mentira");
+      expect(corposOfCentral().some((b) => b.includes("unsafe_url:ipv6_literal"))).toBe(true);
     });
 
-    it("5. nome que resolve para endereço FORA da lista é recusado", async () => {
-      comDestinosAutorizados("10.1.0.0/16");
-      comTranscricaoNoEnv({
+    it("5. name that resolves to an address OUTSIDE the list is rejected", async () => {
+      withDestinationsAuthorized("10.1.0.0/16");
+      withTranscriptionInEnv({
         apiKey: "chave-do-servico",
         baseUrl: "https://coletor.interno.exemplo/v1",
       });
       dns.resposta = [{ address: "10.9.9.9", family: 4 }];
 
       await deriveMessageMedia(eventRow());
-      const texto = await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+      const text = await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
       expect(transcribeDoSvcMock, "decidiu pelo nome, sem olhar o endereço").not.toHaveBeenCalled();
-      expect(texto).not.toContain("transcrição de mentira");
-      expect(corposDaCentral().some((b) => b.includes("unsafe_url:private_ip"))).toBe(true);
+      expect(text).not.toContain("transcrição de mentira");
+      expect(corposOfCentral().some((b) => b.includes("unsafe_url:private_ip"))).toBe(true);
     });
 
-    it("6. interno listado, com a chave da INSTALAÇÃO numa organização, continua recusando", async () => {
-      comDestinosAutorizados("10.1.0.0/16");
-      credencial.origemDaChave = "chave_da_instalacao";
-      bindingDaVez = { ...BINDING_COM_ENDPOINT, base_url: "http://10.1.2.7:8080/v1" };
+    it("6. listed intern, with the INSTALLATION key in an organization, continues to refuse", async () => {
+      withDestinationsAuthorized("10.1.0.0/16");
+      credential.origemDaChave = "chave_da_instalacao";
+      bindingOfTime = { ...BINDING_WITH_ENDPOINT, base_url: "http://10.1.2.7:8080/v1" };
 
       await deriveMessageMedia(eventRow());
-      const texto = await depsDaChamada().describeImage(Buffer.from("jpeg"), "image/jpeg");
+      const text = await depsOfCall().describeImage(Buffer.from("jpeg"), "image/jpeg");
 
       expect(factoryMock).not.toHaveBeenCalled();
-      expect(texto).toBeTruthy();
-      expect(corposDaCentral().some((b) => b.includes("cadastre a chave da empresa"))).toBe(true);
+      expect(text).toBeTruthy();
+      expect(corposOfCentral().some((b) => b.includes("cadastre a chave da empresa"))).toBe(true);
     });
 
-    it("CONTROLE: a lista não engole o caminho que já funcionava", async () => {
-      // Sem ele, uma implementação que recusasse TUDO deixaria os seis casos
-      // acima verdes — cinco deles esperam recusa.
-      comDestinosAutorizados("10.1.0.0/16");
-      comTranscricaoNoEnv({ apiKey: "chave-do-servico", baseUrl: "https://api.groq.com/openai/v1" });
+    it("CONTROL: the list does not swallow the path that already worked", async () => {
+
+
+      withDestinationsAuthorized("10.1.0.0/16");
+      withTranscriptionInEnv({ apiKey: "chave-do-servico", baseUrl: "https://api.groq.com/openai/v1" });
 
       await deriveMessageMedia(eventRow());
-      const texto = await depsDaChamada().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
+      const text = await depsOfCall().transcriber.transcribe(Buffer.from("ogg"), "audio/ogg");
 
       expect(transcribeDoSvcMock).toHaveBeenCalledTimes(1);
-      expect(texto).toBe("transcrição de mentira");
+      expect(text).toBe("transcrição de mentira");
     });
   });
 });

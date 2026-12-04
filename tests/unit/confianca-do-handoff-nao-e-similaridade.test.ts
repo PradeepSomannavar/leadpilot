@@ -5,94 +5,94 @@ import { describe, expect, it } from "vitest";
 
 import { checkG3 } from "@/lib/ai/handoff/triggers";
 
-const TEXTO_SEGURO = "Bom dia! Nosso horário de atendimento é das 9h às 18h.";
-const TEXTO_INSEGURO = "Não tenho certeza, preciso verificar isso com a equipe.";
+const TEXT_SAFE = "Bom dia! Nosso horário de atendimento é das 9h às 18h.";
+const TEXT_INSECURE = "Não tenho certeza, preciso verificar isso com a equipe.";
 
-describe("G3 — confiança ausente não é confiança baixa", () => {
-  it("resposta SEM citação e sem marcador de incerteza NÃO escala", () => {
+describe("G3 — absent trust is not low trust", () => {
+  it("answer WITHOUT citation and without uncertainty marker NOT scale", () => {
     expect(
-      checkG3({ confidence: null, outputText: TEXTO_SEGURO, threshold: 0.5 }),
+      checkG3({ confidence: null, outputText: TEXT_SAFE, threshold: 0.5 }),
       "sem citação não há medição de similaridade — escalar aqui é o defeito",
     ).toBe(false);
   });
 
-  it("resposta SEM citação MAS com marcador de incerteza escala", () => {
+  it("answer WITHOUT quote BUT with scale uncertainty marker", () => {
     expect(
-      checkG3({ confidence: null, outputText: TEXTO_INSEGURO, threshold: 0.5 }),
+      checkG3({ confidence: null, outputText: TEXT_INSECURE, threshold: 0.5 }),
       "o outro braço do gate continua vivo: o texto ainda denuncia insegurança",
     ).toBe(true);
   });
 
-  it("citação de similaridade BAIXA continua escalando", () => {
+  it("LOW similarity citation keeps climbing", () => {
     expect(
-      checkG3({ confidence: 0.2, outputText: TEXTO_SEGURO, threshold: 0.5 }),
+      checkG3({ confidence: 0.2, outputText: TEXT_SAFE, threshold: 0.5 }),
       "quando HÁ medição e ela é ruim, o sinal é legítimo e não pode ter sido desligado",
     ).toBe(true);
   });
 
-  it("citação de similaridade ALTA não escala", () => {
-    expect(checkG3({ confidence: 0.9, outputText: TEXTO_SEGURO, threshold: 0.5 })).toBe(false);
+  it("HIGH similarity citation does not scale", () => {
+    expect(checkG3({ confidence: 0.9, outputText: TEXT_SAFE, threshold: 0.5 })).toBe(false);
   });
 
-  it("texto hesitante escala MESMO com similaridade alta", () => {
-    expect(checkG3({ confidence: 0.95, outputText: TEXTO_INSEGURO, threshold: 0.5 })).toBe(true);
+  it("hesitant text scales EVEN with high similarity", () => {
+    expect(checkG3({ confidence: 0.95, outputText: TEXT_INSECURE, threshold: 0.5 })).toBe(true);
   });
 
-  it("o worker não converte citação ausente em zero", () => {
-    const fonte = readFileSync(
+  it("worker does not convert missing quote to zero", () => {
+    const source = readFileSync(
       path.join(process.cwd(), "workers/ai-response-worker.ts"),
       "utf8",
     );
-    const atribuicao = fonte
+    const assignment = source
       .split("\n")
       .find((l) => l.includes("citations[0]") && l.includes("similarity"));
 
-    expect(atribuicao, "a atribuição da confiança sumiu — este teste perdeu o alvo").toBeDefined();
+    expect(assignment, "a atribuição da confiança sumiu — este teste perdeu o alvo").toBeDefined();
     expect(
-      atribuicao,
+      assignment,
       "`?? 0` aqui reintroduz o defeito: ausência de medição vira a pior nota possível",
     ).not.toMatch(/\?\?\s*0/);
   });
 });
 
-describe("a classe inteira: ausência de medição não vira zero nos caminhos de IA", () => {
+describe("the entire class: lack of measurement does not become zero in AI paths", () => {
   const DIRETORIOS = ["lib/ai", "lib/agent-engine", "workers", "app/api/v1/ai", "hooks/ai", "app/app/ai"];
-  const VOCABULARIO = /(confidence|confianca|confiança|similarity|similaridade|probability|probabilidade|score)/i;
-  const INVENTA_ZERO = /\?\?\s*0(?![0-9.])/;
+  const VOCABULARY = /(confidence|confianca|confiança|similarity|similaridade|probability|probabilidade|score)/i;
+  const INVENTS_ZERO = /\?\?\s*0(?![0-9.])/;
 
-  const ehComentario = (linha: string): boolean => /^\s*(\/\/|\*|\/\*)/.test(linha);
+  const isComment = (row: string): boolean => /^\s*(\/\/|\*|\/\*)/.test(row);
 
-  function arquivosDe(dir: string): string[] {
-    const raiz = path.join(process.cwd(), dir);
-    if (!existsSync(raiz)) return [];
+  function filesOf(dir: string): string[] {
+    const root = path.join(process.cwd(), dir);
+    if (!existsSync(root)) return [];
     const achados: string[] = [];
-    for (const entrada of readdirSync(raiz, { withFileTypes: true, recursive: true })) {
-      if (!entrada.isFile()) continue;
-      if (!/\.(ts|tsx)$/.test(entrada.name) || /\.test\.tsx?$/.test(entrada.name)) continue;
-      achados.push(path.join(entrada.parentPath ?? raiz, entrada.name));
+    for (const entry of readdirSync(root, { withFileTypes: true, recursive: true })) {
+      if (!entry.isFile()) continue;
+      if (!/\.(ts|tsx)$/.test(entry.name) || /\.test\.tsx?$/.test(entry.name)) continue;
+      achados.push(path.join(entry.parentPath ?? root, entry.name));
     }
     return achados;
   }
 
-  const arquivos = DIRETORIOS.flatMap(arquivosDe);
+  const files = DIRETORIOS.flatMap(filesOf);
 
-  it("a varredura enxerga os arquivos (controle positivo)", () => {
-    // Sem este caso, um `readdir` que devolvesse vazio faria a cerca passar
-    // para sempre — e o zero seria indistinguível de "nada a reprovar".
-    expect(arquivos.length, "a varredura não encontrou arquivo nenhum — sonda morta").toBeGreaterThan(50);
+  it("the scan sees the files (positive control)", () => {
+
+
+    expect(files.length, "a varredura não encontrou arquivo nenhum — sonda morta").toBeGreaterThan(50);
     expect(
-      arquivos.some((f) => f.endsWith("workers/ai-response-worker.ts")),
+      files.some((f) => f.endsWith("workers/ai-response-worker.ts")),
       "o arquivo que originou esta cerca precisa estar no conjunto varrido",
     ).toBe(true);
   });
 
-  it("nenhum caminho de IA converte confiança ausente em zero", () => {
+  it("no AI path converts absent trust to zero", () => {
     const infratores: string[] = [];
-    for (const arquivo of arquivos) {
-      const linhas = readFileSync(arquivo, "utf8").split("\n");
-      linhas.forEach((linha, i) => {
-        if (!ehComentario(linha) && VOCABULARIO.test(linha) && INVENTA_ZERO.test(linha)) {
-          infratores.push(`${path.relative(process.cwd(), arquivo)}:${i + 1}  ${linha.trim()}`);
+    for (const file of files) {
+      const rows = readFileSync(file, "utf8").split("\n");
+      rows.forEach((row, i) => {
+        if (!isComment(row) && VOCABULARY.test(row) && INVENTS_ZERO.test(row)) {
+          infratores.push(`${path.relative(process.cwd(), file)}:${i + 1}  ${row.trim()}`);
         }
       });
     }

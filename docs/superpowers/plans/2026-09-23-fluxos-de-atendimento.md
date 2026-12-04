@@ -1,266 +1,266 @@
-# Fluxos de atendimento (port do #1130) — Plano de implementação
+# Service flows (#1130 port) — Implementation plan
 
-> **Para quem executa:** SUB-SKILL: superpowers:executing-plans (nativo) ou
-> superpowers:subagent-driven-development. Passos em checkbox (`- [ ]`).
+> **For those who run:** SUB-SKILL: superpowers:executing-plans (native) or
+> superpowers:subagent-driven-development. Steps in checkbox (`- [ ]`).
 
-**Objetivo:** trazer os "fluxos de atendimento" do @vgamkt (PR #1130) — a IA conduz um
-roteiro de perguntas durante a conversa, uma por vez, e guarda as respostas — como
-**módulo opcional da instalação, desligado por padrão**, com os consertos que a prova
-prática exigiu, em 4 PRs sequenciais.
+**Objective:** bring @vgamkt (PR #1130) "service flows" — AI conducts a
+script questions during the conversation, one at a time, and save the answers — like
+**optional installation module, turned off by default**, with repairs that prove it
+practice required, in 4 sequential PRs.
 
-**Arquitetura:** o roteiro é um grafo da máquina de follow-up que já existe
-(`followup_flow_pointers`/`followup_flow_versions`), numa terceira superfície
-`atendimento`. A execução é uma linha de `followup_enrollments` num status PRÓPRIO
-(`coletando`), conduzida pelo TURNO do agente, não pelo relógio. As respostas vão para
-`contacts.custom_fields`; a trilha vai para `followup_enrollment_events`, sem valores.
-O motor entra no turno num único ponto, atrás da chave, depois das checagens de pedido
-de humano e de opt-out.
+**Architecture:** the script is a graph of the follow-up machine that already exists
+(`followup_flow_pointers`/`followup_flow_versions`), on a third surface
+`atendimento`. The execution is a line of `followup_enrollments` in an OWN status
+(`coletando`), driven by the agent's SHIFT, not the clock. Answers go to
+`contacts.custom_fields`; the track goes to `followup_enrollment_events`, with no values.
+The engine enters the shift at a single point, behind the key, after order checks
+of human and opt-out.
 
-**Stack:** Next.js 16 / TypeScript estrito / Postgres (Supabase) / Vitest / Zod.
+**Stack:** Next.js 16 / TypeScript strict / Postgres (Supabase) / Vitest / Zod.
 
-**Fontes (leitura obrigatória antes de executar):**
-- Despacho: `triagem/operacao/despachos/2026-09-23/port-fluxos-de-atendimento-1130.md` (repo principal).
-- Prova prática (17 achados, com evidência): `triagem/operacao/prova-fluxos-1130.md`.
-- Decisão do dono: docs 61 e 64 da pasta de decisões (opção (a), 23/09 17h30).
-- Código do autor: `git fetch origin +pull/1130/head:refs/remotes/pr/1130`; os arquivos
-  do motor são `lib/followup/atendimento.ts`, `lib/followup/captura-do-fluxo.ts`,
-  `lib/agent-engine/agent/flow-validate.ts` e o trecho de fluxo de `inbound-turn.ts`.
+**Sources (mandatory reading before running):**
+- Dispatch: `triagem/operacao/despachos/2026-09-23/port-fluxos-de-atendimento-1130.md` (main repo).
+- Practical test (17 findings, with evidence): `triagem/operacao/prova-fluxos-1130.md`.
+- Owner's decision: docs 61 and 64 of the decision folder (option (a), 09/23 5:30 pm).
+- Author code: `git fetch origin +pull/1130/head:refs/remotes/pr/1130`; the files
+  of the engine are `lib/followup/atendimento.ts`, `lib/followup/captura-do-fluxo.ts`,
+  `lib/agent-engine/agent/flow-validate.ts` and the flow portion of `inbound-turn.ts`.
 
-## Restrições globais
+## Global restrictions
 
-- Chave: `platform_config.chave = 'MODULO_FLUXOS_DE_ATENDIMENTO'`, valor `ligado`/`desligado`;
-  ausente ou erro de leitura = DESLIGADO (regra de `lib/instalacao/modulos.ts`).
-- Desligado, nenhum caminho novo roda: o turno não lê roteiro, não chama o validador, não
-  inicia nada; a API recusa criar fluxo `surface='atendimento'` (404, como o banco externo).
-- Migrations `0394` (e `0395` só se preciso), carimbos > `20260923203100`. Toda mudança de
-  schema = arquivo em `supabase/migrations/` + bloco idempotente no `baseline.sql` + linha no
-  `MANIFEST.md`. CHECK de conjunto é editado NO bloco único que já o define
+- Key: `platform_config.chave = 'MODULO_FLUXOS_DE_ATENDIMENTO'`, value `ligado`/`desligado`;
+  missing or reading error = OFF (`lib/instalacao/modulos.ts` rule).
+- Off, no new path runs: the shift does not read script, does not call the validator, does not
+  starts nothing; the API refuses to create flow `surface='atendimento'` (404, like the external database).
+- Migrations `0394` (and `0395` only if necessary), stamps > `20260923203100`. Every change of
+  schema = file at `supabase/migrations/` + idempotent block at `baseline.sql` + line at
+  `MANIFEST.md`. Set CHECK is edited IN the single block that already defines it
   (`tests/unit/baseline-constraint-reconstruida.test.ts`).
-- Nenhuma tabela nova (DIRC abaixo). Nenhuma função nova exposta: toda função criada em
-  `public` termina com `revoke ... from public, anon, authenticated`.
-- Crédito: código do autor entra em commits com `--author="VANDER GUSTAVO ALVES
-  <62725454+vgamkt@users.noreply.github.com>"`; a reescrita nossa em commits separados com
-  `Co-Authored-By`/`Claude-Session`. Título de PR termina com "— de @vgamkt". Fragmento
-  `.changes/` `capacidade_nova` com "Trabalho de @vgamkt, recortado do PR #1130." só no PR
-  que liga a capacidade para quem opera (PR 3). PRs sem auto-merge.
-- Nenhum valor respondido pelo cliente em log, em evento, em payload de job ou em
-  `cancel_reason`. O único lugar do valor é `contacts.custom_fields`.
-- Máquina sem Docker: `test:db` e e2e rodam no CI.
+- No new tables (DIRC below). No new functions exposed: every function created in
+  `public` ends with `revoke ... from public, anon, authenticated`.
+- Credit: author's code enters commits with `--author="VANDER GUSTAVO ALVES
+  <62725454+vgamkt@users.noreply.github.com>"`; our rewrite in separate commits with
+  `Co-Authored-By`/`Claude-Session`. PR title ends with "— from @vgamkt". Fragment
+  `.changes/` `capacidade_nova` with "Work by @vgamkt, clipped from PR #1130." only in PR
+  that connects capacity to those who operate (PR 3). PRs no auto-merge.
+- No value responded by the client in the log, in the event, in the job payload or in
+  `cancel_reason`. The only place of value is `contacts.custom_fields`.
+- Machine without Docker: `test:db` and e2e run on the CI.
 
-## Decisões de desenho (e por quê)
+## Design decisions (and why)
 
-### D1 — O dado coletado vai para `contacts.custom_fields` (condição 2 do doc 61)
+### D1 — The collected data goes to `contacts.custom_fields` (condition 2 of doc 61)
 
-DIRC do que o PR criava em `contact_flow_data`:
-- **Duplicar?** Não. O contato já tem `custom_fields` (jsonb objeto, CHECK
-  `contacts_custom_fields_object`), exportado no pedido do titular
-  (`lib/lgpd/export-collector.ts` seleciona a coluna) e **zerado pela anonimização nos dois
-  caminhos** pelo gatilho `trg_contacts_anonimizado_limpa_custom_fields` (virada
-  false→true de `is_anonymized`, que tanto o botão quanto o pedido formal fazem). A prova
-  mediu o dano da tabela própria: o CPF morava em dois lugares (J2) e o botão não o apagava (J6).
-- **Integrar?** Sim — chave do campo = chave em `custom_fields`. Dois roteiros que pedem
-  "cidade" gravam a MESMA cidade do contato: isso é o desejado (uma verdade por contato), e
-  o roteiro não repergunta o que o contato já tem.
-- **Referenciar/Calcular:** "de qual roteiro veio" e "quando" ficam na trilha (D3), não no dado.
-- O argumento do autor ("sem histórico por fluxo") é coberto pela trilha, que diz qual
-  execução gravou qual chave, e quando.
+DIRC of what the PR created in `contact_flow_data`:
+- **Duplicate?** No. The contact already has `custom_fields` (jsonb object, CHECK
+`contacts_custom_fields_object`), exported at the holder's request
+(`lib/lgpd/export-collector.ts` selects the column) and **zeroed by anonymization in both
+paths** by trigger `trg_contacts_anonimizado_limpa_custom_fields` (turn
+false→true of `is_anonymized`, which both the button and the formal request do). Proof
+measured the damage to the table itself: CPF lived in two places (J2) and the button didn't turn it off (J6).
+- **Integer?** Yes — field key = key in `custom_fields`. Two itineraries that ask
+"city" records the SAME city as the contact: this is what is desired (one truth per contact), and
+the script does not ask what the contact already has.
+- **Reference/Calculate:** "which script it came from" and "when" are in the track (D3), not in the data.
+- The author's argument ("no history per flow") is covered by the trail, which says which
+execution recorded which key, and when.
 
-### D2 — A execução é `followup_enrollments` com status NOVO `coletando`
+### D2 — Execution is `followup_enrollments` with status NEW `coletando`
 
-O defeito que BLOQUEIA nº 3 (quem some no meio nunca recebe a retomada) vem de o roteiro
-ocupar a vaga do índice `idx_followup_enrollments_one_live` (um vivo por contato na
-organização, status `active|waiting_reply|paused_handoff|paused_manual`). E o autor pagou
-a mesma classe cinco vezes (claim 0242, aplicar-inbound, silence-sweep, kick-local, três
-pontos de cancelamento): todo código que lê `status in ('active','waiting_reply')` achava o
-roteiro. Com status próprio o roteiro fica **fora por construção** de todos esses caminhos,
-e ganha índice único próprio (`um roteiro coletando por contato`). O CHECK
-`followup_enrollments_relogio_coerente` põe `coletando` no grupo SEM relógio — some o
-`next_eval_at = '2999-12-31'` do autor. `completed`/`cancelled` continuam sendo os
-terminais. Por que não uma coluna `surface` no enrollment: duplicaria o pointer e ainda
-exigiria filtro em cada consulta — o status resolve os dois.
+The defect that BLOCKS number 3 (those who disappear in the middle never receive the retake) comes from the script
+occupy the vacancy in the index `idx_followup_enrollments_one_live` (one live per contact at
+organization, status `active|waiting_reply|paused_handoff|paused_manual`). And the author paid
+the same class five times (claim 0242, apply-inbound, silence-sweep, kick-local, three
+cancellation points): every code that reads `status in ('active','waiting_reply')` found the
+road map. With its own status, the itinerary is **by construction** outside of all these paths,
+and gets its own unique index (`um roteiro coletando por contato`). THE CHECK
+`followup_enrollments_relogio_coerente` puts `coletando` in the NO clock group — add the
+`next_eval_at = '2999-12-31'` by the author. `completed`/`cancelled` continue to be the
+terminals. Why not a `surface` column in the enrollment: it would duplicate the pointer and still
+would require filtering on each query — status resolves both.
 
-**D2b (acrescentado na execução).** Os produtores do relógio (gatilhos de etapa, lead,
-caso, retorno, silêncio, o enroll manual) escolhem pointer pelo `trigger_config`, não pela
-superfície. Um roteiro com gatilho de silêncio viraria enrollment `active` e o motor de
+**D2b (added at runtime).** The clock producers (step triggers, lead,
+case, return, silence, manual enroll) choose pointer by `trigger_config`, not by
+surface. A script with a silence trigger would become enrollment `active` and the
 follow-up rodaria as perguntas. Gatilho `trg_enrollment_superficie_coerente` (BEFORE
-INSERT/UPDATE de `status`/`pointer_id`) recusa com `23514` roteiro fora de
-`coletando`/terminal e `coletando` fora de roteiro. O publish exige gatilho `manual` no
-roteiro, e o enroll manual recusa roteiro com 422 legível. No relógio, `collect`/`skill`
-seguem como passagem (código do autor): o publish e o gatilho já impedem que cheguem lá.
+INSERT/UPDATE from `status`/`pointer_id`) refuses with `23514` script out of
+`coletando`/terminal and `coletando` off-script. Publish requires `manual` trigger on
+script, and the enroll manual refuses script with 422 readable. On the clock, `collect`/`skill`
+follow as a passage (author code): the publish and the trigger already prevent them from getting there.
 
-### D3 — A trilha vai para `followup_enrollment_events`, sem valores
+### D3 — Track goes to `followup_enrollment_events`, no values
 
-`contact_flow_events` duplicava a tabela de eventos que o enrollment já tem.
+`contact_flow_events` duplicated the event table that the enrollment already has.
 `event_type` ∈ `roteiro_iniciado | roteiro_mensagem | roteiro_resposta |
 roteiro_fora_do_fluxo | roteiro_tentativa | roteiro_pergunta_feita | roteiro_concluido |
-roteiro_encadeou` (`EVENTOS_DO_ROTEIRO`), `node_id` = nó da pergunta, `payload` tipado
-por `PayloadDoEvento` (`campo`, `origem`, `correcao`, `esgotadas`, `proximo_fluxo`) — sem
-campo de valor. Esgotar vira `roteiro_concluido` com `esgotadas` e desfecho `exhausted`.
-**Tentativas por pergunta = contagem de `roteiro_tentativa` por `campo`** (DIRC Calcular —
-some a coluna `attempts`). Idempotência por mensagem: a primeira coisa do processamento é
-reivindicar a mensagem com um evento `roteiro_mensagem` de `idempotency_key =
-'roteiro_msg:<message_id>'` no índice único `(enrollment_id, idempotency_key)` que já existe;
-um job reexecutado não consegue a chave e não reprocessa (achado do autor, 60bbe49b5).
-Sem valor no payload, a trilha não é dado pessoal: a LGPD não precisa redigi-la.
+roteiro_encadeou` (`EVENTOS_DO_ROTEIRO`), `node_id` = question node, typed `payload`
+by `PayloadDoEvento` (`campo`, `origem`, `correcao`, `esgotadas`, `proximo_fluxo`) — without
+value field. Running out becomes `roteiro_concluido` with `esgotadas` and outcome `exhausted`.
+**Attempts per question = count of `roteiro_tentativa` by `campo`** (DIRC Calculate —
+add the column `attempts`). Message idempotence: the first thing in processing is
+claim the message with an event `roteiro_mensagem` of `idempotency_key =
+'roteiro_msg:<message_id>'` in the existing unique index `(enrollment_id, idempotency_key)`;
+a re-executed job does not get the key and does not reprocess (author's finding, 60bbe49b5).
+With no value in the payload, the trail is not personal data: LGPD does not need to redact it.
 
-### D4 — Sem síntese por IA e sem `completion_note` (decisão do titular, 23/09 ~20h)
+### D4 — No AI synthesis and no `completion_note` (holder’s decision, 23/09 ~8pm)
 
-O "passa-bastão" para o próximo roteiro e o resumo na tela são MONTADOS dos campos
-(`montarResumoDoRoteiro`: rótulo → valor em `custom_fields`). Some a coluna com PII
-(`completion_note`), o job `flow_summary` e +1 chamada de modelo por roteiro. Vai ao dono
-como pergunta; pode voltar num PR posterior.
+The "baton pass" for the next itinerary and the summary on the screen are ASSEMBLED from the fields
+(`montarResumoDoRoteiro`: label → value in `custom_fields`). Add the column with PII
+(`completion_note`), the job `flow_summary` and +1 model call per script. Go to the owner
+as a question; may return in a later PR.
 
-### D5 — Sem `flow_start` e sem `flow_collect` (decisão do titular + do próprio autor)
+### D5 — Without `flow_start` and without `flow_collect` (decision of the owner + the author himself)
 
-`flow_collect` (o modelo principal grava) virou no-op no próprio PR (9be39f83f: "validador
-é a fonte única"). `flow_start` (a IA decide começar um roteiro) fica fora: as entradas são
-palavra-gatilho e roteador de intenção. Vai ao dono como pergunta.
+`flow_collect` (the main model writes) became a no-op in the PR itself (9be39f83f: "validator
+is the single source"). `flow_start` (the AI decides to start a script) stays out: the inputs are
+trigger word and intent router. Go to the owner with any questions.
 
-### D6 — Onde o motor entra no turno
+### D6 — Where the engine enters the shift
 
-`executarTurnoDoAgente` (`lib/agent-engine/agent/inbound-turn.ts`) já retorna cedo em:
-lead em handoff humano (`isLeadInHandoff`), conversa não elegível, agente pausado ou
-assistido, pedido explícito de humano (`detectHumanHandoffRequest`) e opt-out ambíguo
-(`detectAmbiguousOptOut`). O motor entra **depois** desses retornos, e só quando:
+`executarTurnoDoAgente` (`lib/agent-engine/agent/inbound-turn.ts`) returns early in:
+lead in human handoff (`isLeadInHandoff`), ineligible conversation, agent paused or
+assisted, explicit human request (`detectHumanHandoffRequest`) and ambiguous opt-out
+(`detectAmbiguousOptOut`). The engine starts **after** these returns, and only when:
 `!preview && job.kind === 'inbound_turn' && !optedOutThisTurn && moduloLigado(...)`.
-O início pelo ROTEADOR (que no PR rodava antes da checagem de pausa, l.~1901) passa para o
-mesmo ponto. Isto fecha o achado 5 (roteiro aberto para quem pediu para parar) por ordem,
-não por remendo. Toda a lógica mora num módulo novo, `lib/agent-engine/agent/roteiro-no-turno.ts`;
-o turno ganha ~40 linhas: uma chamada antes do modelo, um bloco no sufixo, skills na união,
-e a trava "a pergunta saiu?" depois do envio.
+The start by the ROUTER (which in PR ran before the pause check, l.~1901) passes to the
+same point. This closes finding 5 (open itinerary for those who asked to stop) in order,
+not by patch. All the logic lives in a new module, `lib/agent-engine/agent/roteiro-no-turno.ts`;
+the turn gains ~40 lines: a call before the model, a block in the suffix, skills in the union,
+and the "did the question come out?" after shipping.
 
-### D7 — A chave do módulo
+### D7 — The module key
 
-`fluxos_atendimento` em `MODULOS_OPCIONAIS` (`lib/instalacao/modulos.ts`), linha
-`MODULO_FLUXOS_DE_ATENDIMENTO` em `platform_config` (0341). Sem migration: o CHECK de
-`platform_config.chave` é só de formato. O interruptor em `/admin/sistema` entra no PR 3,
-junto com a tela que dá uso a ele — ligar antes disso não teria o que configurar.
+`fluxos_atendimento` in `MODULOS_OPCIONAIS` (`lib/instalacao/modulos.ts`), line
+`MODULO_FLUXOS_DE_ATENDIMENTO` in `platform_config` (0341). Without migration: CHECK
+`platform_config.chave` is just format. The switch at `/admin/sistema` enters PR 3,
+along with the screen that uses it — turning it on before then would have nothing to configure.
 
-### D8 — Roteador aponta roteiro com FK composta
+### D8 — Router points script with composite FK
 
-`ai_router_members.flow_pointer_id` (0237 do autor) entra com
+`ai_router_members.flow_pointer_id` (0237 from the author) enters
 `foreign key (organization_id, flow_pointer_id) references followup_flow_pointers
-(organization_id, id) on delete set null (flow_pointer_id)` — um membro não pode apontar
-roteiro de outra organização (a FK simples permitiria). Exige índice único
-`(organization_id, id)` em `followup_flow_pointers`.
+(organization_id, id) on delete set null (flow_pointer_id)` — a member cannot point
+script from another organization (simple FK would allow). Requires unique index
+`(organization_id, id)` into `followup_flow_pointers`.
 
-### D9 — O que NÃO é portado (e por quê)
+### D9 — What is NOT ported (and why)
 
-| Peça do #1130 | Destino |
+| Piece from #1130 | Destination |
 |---|---|
-| `contact_flow_data`, `contact_flow_events`, `completion_note`, job `flow_summary` (0236/0238/0239/0241/0243) | Substituídos por D1–D4 |
-| 0240/0243 (cascata LGPD redefinida) | Desnecessárias: nada com PII ficou fora de `custom_fields`. Evita ressuscitar cascata velha |
-| 0242 (claim nunca pega atendimento) + filtros em aplicar-inbound/sweep/kick-local | Desnecessários por D2 |
-| `anti-mecanico.ts` e o gate na cadeia `before_send` | Fora: é estilo, mexe na cadeia global (versão 7→8). Volta com medição, se o dono pedir |
-| Bloco "Dados essenciais/PENDENTES" e `estado-do-atendimento.ts` | Específicos do fork (motos: nome/cidade/CNH); não existem na main |
-| Catálogo, fotos, banco externo, editor de skill | Outros recortes do #1130, já com destino próprio |
-| `flow_start`, `flow_collect`, síntese por IA | D4, D5 |
+| `contact_flow_data`, `contact_flow_events`, `completion_note`, job `flow_summary` (0236/0238/0239/0241/0243) | Replaced by D1–D4 |
+| 0240/0243 (cascade LGPD reset) | Unnecessary: nothing with PII was outside `custom_fields`. Avoid resurrecting old waterfall |
+| 0242 (claim never receives service) + filters in apply-inbound/sweep/kick-local | Unnecessary by D2 |
+| `anti-mecanico.ts` and the gate in the chain `before_send` | Out: it's style, it changes the global chain (version 7→8). Returns with measurement, if the owner asks |
+| "Essential/PENDING data" block and `estado-do-atendimento.ts` | Fork specifics (motorcycles: name/city/CNH); do not exist in main |
+| Catalog, photos, external database, skill editor | Other clippings from #1130, already with their own destination |
+| `flow_start`, `flow_collect`, AI synthesis | D4, D5 |
 
-### D10 — Os 9 consertos: quais o PR 1 já absorve por desenho
+### D10 — The 9 fixes: which PR 1 already absorbs by design
 
-| # | Achado da prova | Onde fecha |
+| # | Evidence finding | Where it closes |
 |---|---|---|
-| 1 | Dado coletado não aparece em tela | PR 3 |
-| 2 | "Anonimizar contato" não apaga o roteiro | **PR 1** (D1 + gatilho que encerra o roteiro vivo, D11) |
-| 3 | Quem some no meio perde a retomada | **PR 1** (D2) |
-| 4 | Validador grava o que o cliente não deu ("Outra", ano 125) | PR 2 |
-| 5 | "Pare" com palavra-gatilho abre roteiro | **PR 1** (D6) |
-| 6 | CPF em texto puro no log | **PR 1** (a linha "decisão do validador" não é portada com o texto; teste cobra) |
-| 7 | CPF sem validação e duplicado | duplicação: **PR 1** (D1); tipo `cpf` com dígito e cifra em `cpf_encrypted`: PR 2 |
-| 8 | Áudio/figurinha = "não respondeu" | PR 2 |
-| 9 | Roteiro segue ativo com humano assumindo / não expira | PR 2 |
-| — | "Esgotado" em todo roteiro concluído (menor) | **PR 1** (desfecho `converted`/`exhausted` pelo que de fato aconteceu) |
-| menores | editor oferece nós recusados; "Esgotado" em todo concluído; Follow-ups listando roteiros; PDF LGPD sem os dados; guia desatualizado | PR 2 (motor/validação) e PR 3 (tela) |
+| 1 | Collected data does not appear on screen | PR 3 |
+| 2 | "Anonymize contact" does not delete the script | **PR 1** (D1 + trigger that ends the live script, D11) |
+| 3 | Whoever disappears in the middle loses the resumption | **PR 1** (D2) |
+| 4 | Validator records what the customer did not provide ("Other", year 125) | PR 2 |
+| 5 | "Stop" with trigger word opens script | **PR 1** (D6) |
+| 6 | CPF in plain text in log | **PR 1** (the line "validator decision" is not carried with the text; snake test) |
+| 7 | CPF no validation and duplicate | duplication: **PR 1** (D1); type `cpf` with digit and cipher in `cpf_encrypted`: PR 2 |
+| 8 | Audio/sticker = "did not respond" | PR 2 |
+| 9 | Script remains active with human taking over / does not expire | PR 2 |
+| — | "Sold out" on every completed script (minor) | **PR 1** (outcome `converted`/`exhausted` for what actually happened) |
+| minors | editor offers declined nodes; "Sold out" throughout completed; Follow-ups listing itineraries; PDF LGPD without data; Outdated guide | PR 2 (engine/validation) and PR 3 (screen) |
 
-### D11 — LGPD nos dois caminhos
+### D11 — LGPD in both paths
 
-Com D1 e D3, o que resta do roteiro depois da anonimização é: a linha de enrollment
-(sem PII) e eventos (sem PII). O único risco vivo é um roteiro `coletando` continuar
-perguntando. Gatilho novo `trg_contato_anonimizado_encerra_roteiro` (AFTER UPDATE OF
-`is_anonymized`, virada false→true) cancela o enrollment `coletando` do contato — mesmo
-desenho dos sete gatilhos de redação do schema, um lugar para os dois caminhos. Provado
-por invariante novo que roda os dois caminhos (`fn_lgpd_anonymize_contact` e
+With D1 and D3, what remains of the roadmap after anonymization is: the enrollment line
+(no PII) and events (no PII). The only live risk is that a script `coletando` continues
+asking. New trigger `trg_contato_anonimizado_encerra_roteiro` (AFTER UPDATE OF
+`is_anonymized`, flip false→true) cancels the enrollment `coletando` of the contact — even
+design of the seven schema writing triggers, a place for both paths. Proven
+by new invariant that runs both paths (`fn_lgpd_anonymize_contact` and
 `fn_lgpd_cascade_redact_contact`).
 
-### D12 — Achados da execução do PR 1 (não estavam na prova)
+### D12 — Findings from the execution of PR 1 (were not in the test)
 
-- **Sticky recomeçava o roteiro.** O membro sticky do roteador também devolvia o roteiro:
-  todo turno do mesmo assunto tentaria começá-lo, e depois de concluído recomeçaria para
-  sempre. Só a intenção casada agora (`classified`/`reclassified`) começa roteiro.
-- **Validador sem modelo.** `validarRespostaDoFluxo` chamava o modelo sem `model`: numa
-  instalação configurada só pela tela (sem `default_model`), todo turno cairia calado em
-  `indefinido`. Passa a usar `auxModelArgs` do turno, a regra dos outros auxiliares.
-- **Bloco do turno mandava chamar `flow_collect`**, ferramenta que não existe aqui (D5).
+- **Sticky restarted the script.** The router's sticky member also returned the script:
+  every turn of the same subject would try to start it, and after it was completed it would start again to
+  always. Only the married intention now (`classified`/`reclassified`) begins script.
+- **Validator without model.** `validarRespostaDoFluxo` called the model without `model`: in a
+  installation configured only through the screen (without `default_model`), every shift would fall silent in
+  `indefinido`. Start using `auxModelArgs` of the shift, the rule for other assistants.
+- **The shift block sent for `flow_collect`**, a tool that doesn't exist here (D5).
 
-### D13 — Revisão adversarial do PR 1 (head c0659740b)
+### D13 — Adversarial review of PR 1 (head c0659740b)
 
-Consertado no próprio PR 1:
-- **Bloqueador:** a policy de `followup_flow_pointers` é só de tenant; um viewer mudava
-  pelo PostgREST a superfície de um fluxo de silêncio ativo para `atendimento`, o
-  `trg_enrollment_superficie_coerente` recusava cada inscrição e a varredura de silêncio
-  abortava a cada tick — para todas as empresas depois daquele pointer. Três cortes:
-  (a) os cinco carregadores de pointer do relógio pulam `atendimento`; (b) try por
-  pointer na varredura (`pointers_failed`); (c) no banco, superfície imutável
-  (`trg_superficie_do_fluxo_imutavel`) e roteiro só com gatilho manual (CHECK
-  `followup_flow_pointers_roteiro_so_manual`); o PATCH devolve 422 legível.
-- **update.sh:** a fusão por nono dígito (bloco da 0198) reapontava `followup_enrollments`
-  sem deduplicar o roteiro vivo; fica o mais novo, o excedente é encerrado com evento
+Fixed in PR 1 itself:
+- **Blocker:** `followup_flow_pointers`'s policy is tenant-only; a viewer changed
+  by PostgREST the surface of an active silence stream for `atendimento`, the
+  `trg_enrollment_superficie_coerente` refused every application and silence scan
+  aborted every tick — for all companies after that pointer. Three cuts:
+  (a) the clock's five pointer loaders skip `atendimento`; (b) try by
+  pointer in scan (`pointers_failed`); (c) on the bench, unchanging surface
+  (`trg_superficie_do_fluxo_imutavel`) and script only with manual trigger (CHECK
+  `followup_flow_pointers_roteiro_so_manual`); PATCH returns 422 readable.
+- **update.sh:** the ninth digit merger (0198 block) repointed `followup_enrollments`
+  without deduplicating the live script; the youngest remains, the surplus is closed with an event
   `roteiro_cancelado`.
 
-Registrado para o PR 2:
-- `moduloLigado` sem memo: +1 leitura de `platform_config` por turno de inbound.
-- `updateModuloDaInstalacao` já aceita `fluxos_atendimento` (o `z.enum` vem de
-  `MODULOS_OPCIONAIS`). Não há botão na tela até o PR 3, e ligar antes só ativa o motor
-  para roteiros criados pela API. Documentado aqui; se o titular preferir, o PR 2 recusa
-  ligar até o PR 3.
-- `coletando` fora das listas `ENROLLMENT_STATUSES`, do 409 de cancelar, do
-  `outcome-stats` e do `EnrollmentStatus` do motor.
-- O validador roda antes da reivindicação da mensagem: um retry paga a chamada de modelo
-  de novo (a gravação continua idempotente).
+Registered for PR 2:
+- `moduloLigado` without memo: +1 `platform_config` reading per inbound shift.
+- `updateModuloDaInstalacao` already accepts `fluxos_atendimento` (the `z.enum` comes from
+`MODULOS_OPCIONAIS`). There is no button on the screen until PR 3, and turning it on before only activates the engine
+for scripts created by the API. Documented here; if the holder prefers, PR 2 refuses
+connect to PR 3.
+- `coletando` off the `ENROLLMENT_STATUSES` lists, the 409 unsubscribe list, the
+`outcome-stats` and `EnrollmentStatus` of the engine.
+- The validator runs before the message is claimed: a retry pays for the template call
+again (the recording remains idempotent).
 
-## Foco de revisão (o que nenhum teste de tarefa cobre por acaso)
+## Review focus (what no assignment test covers by chance)
 
-1. Mensagem de "pare" / pedido de humano que contém palavra-gatilho → nenhum roteiro nasce
-   (teste na Task 6, com o turno inteiro dublado).
-2. Contato já com o campo em `custom_fields` antes do roteiro → a pergunta não é feita
-   (teste na Task 4).
-3. Job reexecutado (retry) com a mesma mensagem → não conta tentativa duas vezes nem regrava
-   (teste na Task 4, idempotência por `roteiro_msg:<id>`).
-4. Chave desligada com roteiro `coletando` já existente → o turno ignora o roteiro por inteiro
-   (teste na Task 6).
-5. Organização B apontando o roteador para roteiro da A → recusado pelo banco (invariante, Task 8).
+1. "Stop" message/human request containing trigger word → no script is born
+(test in Task 6, with the entire shift dubbed).
+2. Contact already with the field in `custom_fields` before the script → the question is not asked
+(test in Task 4).
+3. Job re-executed (retry) with the same message → does not count attempts twice or rewrites
+(test in Task 4, idempotence by `roteiro_msg:<id>`).
+4. Key off with script `coletando` already existing → the shift ignores the entire script
+(test in Task 6).
+5. Organization B pointing the router to A's route → rejected by the database (invariant, Task 8).
 
 ---
 
 # PR 1 — BASE
 
-Branch `feat/fluxos-atendimento-base`. Entrega: chave, schema, motor atrás da chave, LGPD
-dos dois caminhos, invariante novo de RLS/LGPD. Nenhuma tela nova. Fragmento `.changes/`
-`nada_mudou` (desligado, nada muda para quem opera).
+Branch `feat/fluxos-atendimento-base`. Delivery: key, schema, engine behind the key, LGPD
+of both paths, new invariant of RLS/LGPD. No new screens. Fragment `.changes/`
+`nada_mudou` (off, nothing changes for the operator).
 
-### Task 1: a chave do módulo
+### Task 1: the module key
 
-**Files:** Modify `lib/instalacao/modulos.ts`, `lib/instalacao/modulos.test.ts`, e o que o
+**Files:** Modify `lib/instalacao/modulos.ts`, `lib/instalacao/modulos.test.ts`, and what the
 `tsc` apontar como `Record<ModuloOpcional, …>` exaustivo (ex.: `lib/navigation/*`,
 `lib/mcp/tools/catalogo/*`).
 
 **Produces:** `moduloLigado(db, "fluxos_atendimento"): Promise<boolean>`.
 
-- [ ] Teste: com linha `MODULO_FLUXOS_DE_ATENDIMENTO = ligado`, `modulosLigados` devolve
-  `["fluxos_atendimento"]`; sem linha, `[]`; o `in()` consulta as duas chaves.
+- [ ] Test: with line `MODULO_FLUXOS_DE_ATENDIMENTO = ligado`, `modulosLigados` returns
+`["fluxos_atendimento"]`; no line, `[]`; `in()` consults both keys.
 - [ ] `MODULOS_OPCIONAIS = ["banco_externo", "fluxos_atendimento"]`,
-  `CHAVE_DO_MODULO.fluxos_atendimento = "MODULO_FLUXOS_DE_ATENDIMENTO"`.
+`CHAVE_DO_MODULO.fluxos_atendimento = "MODULO_FLUXOS_DE_ATENDIMENTO"`.
 - [ ] `pnpm exec vitest run lib/instalacao` verde; `pnpm typecheck` 0. Commit nosso.
 
 ### Task 2: schema — migration 0394 + baseline + MANIFEST
 
 **Files:** Create `supabase/migrations/2026092321xxxx_0394_fluxos_de_atendimento_base.sql`;
-Modify `supabase/baseline.sql` (bloco único do CHECK de `surface` da 0196; bloco único de
-`followup_enrollments_status_valido`/`_relogio_coerente` da 0145; apêndice novo antes da
+Modify `supabase/baseline.sql` (single CHECK block of `surface` of 0196; single block of
+`followup_enrollments_status_valido`/`_relogio_coerente` da 0145; new appendix before
 VARREDURA anon), `supabase/migrations/MANIFEST.md`, `lib/database.types.ts`
 (`flow_pointer_id` em `ai_router_members`).
 
-Conteúdo da migration (idempotente, sem BEGIN/COMMIT):
+Migration content (idempotent, without BEGIN/COMMIT):
 
 ```sql
 -- 1. superfície nova
@@ -291,40 +291,40 @@ create trigger trg_contato_anonimizado_encerra_roteiro after update of is_anonym
   execute function public.fn_contato_anonimizado_encerra_roteiro();
 ```
 
-- [ ] Conferir os blocos em vigor no baseline antes de editar (a definição EM VIGOR do
-  `status_valido` é o `do $$` com o laço que derruba a versão sem `dormente`: o laço passa a
-  derrubar a versão sem `coletando`, para o `update.sh` trocar a constraint num clone antigo).
+- [ ] Check the blocks in force in the baseline before editing (the CURRENT definition of the
+`status_valido` is the `do $$` with the loop that overturns the version without `dormente`: the loop becomes
+drop the version without `coletando`, for `update.sh` to change the constraint on an old clone).
 - [ ] `pnpm exec vitest run tests/unit/baseline-constraint-reconstruida.test.ts
   tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts tests/unit/*migration*` verde.
-- [ ] Commit nosso.
+- [ ] Our commit.
 
-### Task 3: grafo — nós `collect`/`skill`, `settings`, `ao_finalizar`, publish por superfície
+### Task 3: graph — nodes `collect`/`skill`, `settings`, `ao_finalizar`, publish per surface
 
 **Files (autor, port):** `lib/followup/graph-schema.ts`, `lib/followup/graph-mappers.ts`,
 `lib/followup/eventos-legiveis.ts`, `lib/followup/node-handlers.ts` (collect/skill = falha
-no relógio: nunca chegam lá, D2), `lib/followup/vocabulario.ts`, `lib/followup/api-schemas.ts`
+on the clock: they never get there, D2), `lib/followup/vocabulario.ts`, `lib/followup/api-schemas.ts`
 (`FOLLOWUP_FLOW_SURFACES` + `surface` opcional no create), `lib/followup/validate-publish.ts`.
-**Files (nosso):** rota `app/api/v1/ai/followup-flows/route.ts` (create com
-`surface='atendimento'` só com a chave ligada, senão 404) e `…/[id]/publish/route.ts`
-(passa a superfície ao validador); `lib/followup/enroll.ts` recusa pointer `atendimento`;
-entradas exaustivas da UI por tipo de nó que o `tsc` apontar (rótulo/cor mínimos; o editor
-completo é PR 3).
+**Files (ours):** route `app/api/v1/ai/followup-flows/route.ts` (create with
+`surface='atendimento'` only with the key on, otherwise 404) and `…/[id]/publish/route.ts`
+(passes the surface to the validator); `lib/followup/enroll.ts` refuses pointer `atendimento`;
+exhaustive UI entries per node type `tsc` points to (minimum label/color; editor
+complete is PR 3).
 
 **Produces:** `collectConfigSchema` (`key` `^[a-z][a-z0-9_]{0,59}$`, `label`, `type` ∈
 `text|number|date|boolean|select`, `required`, `permite_correcao`, `options`, `question`),
 `skillConfigSchema`, `endFinishSchema`, `flowSettingsSchema { max_tentativas_pergunta
 (1..10, default 3), gatilhos? }`, `validateFlowForPublish(graph, opts & { surface? })`.
 
-- [ ] Testes (port de `graph-schema.test.ts`/`validate-publish.test.ts` do autor): `collect`
-  válido; `select` sem opção recusa; atendimento com `wait` recusa com
-  `no_fora_da_superficie`; follow-up com `collect` recusa com o mesmo código; aresta com
-  condição no atendimento recusa.
-- [ ] Commit do autor (port) + commit nosso (superfície nos dois sentidos, rota, enroll).
+- [ ] Tests (author's port of `graph-schema.test.ts`/`validate-publish.test.ts`): `collect`
+valid; `select` no opt-out option; service with `wait` refuses with
+`no_fora_da_superficie`; follow-up with `collect` decline with the same code; edge with
+condition in service refusal.
+- [ ] Author's commit (port) + our commit (two-way surface, route, enroll).
 
 ### Task 4: o motor do roteiro (`lib/followup/atendimento.ts`)
 
 **Files:** Create `lib/followup/atendimento.ts` (port reescrito), `lib/followup/captura-do-fluxo.ts`
-(port quase literal) e seus testes.
+(almost literal port) and its tests.
 
 **Interfaces (Produces):**
 
@@ -340,30 +340,30 @@ export async function escolherFluxoPeloGatilho(db, a: { organizationId; texto })
 export async function processarInboundDoFluxo(db, a: { organizationId; estado; texto; messageId?; validacoes? }): Promise<ResultadoDoInbound>;
 ```
 
-Diferenças para o código do autor: `valores` vêm de `contacts.custom_fields` (só as chaves
+Differences to the author's code: `valores` come from `contacts.custom_fields` (only the keys
 do checklist); gravar = `update contacts set custom_fields = custom_fields || jsonb_build_object($k, $v)`
-filtrado por `organization_id`; tentativas = `count(*) … event_type = 'roteiro_tentativa'
-and payload->>'campo' = $k`; status `coletando`; sem `next_eval_at`; conclusão grava
-`status='completed'` e `outcome` do nó Fim; eventos sem valor.
+filtered by `organization_id`; attempts = `count(*) … event_type = 'roteiro_tentativa'
+and payload->>'campo' = $k`; status `coletando`; no `next_eval_at`; record completion
+`status='completed'` and `outcome` of the End node; worthless events.
 
-- [ ] Testes puros (port de `atendimento.test.ts`/`captura-do-fluxo.test.ts`).
-- [ ] Testes com banco dublado (`pg.Pool` falso que grava as queries): gravar resposta faz
-  UM `update contacts … custom_fields ||` com `organization_id`; payload do evento NÃO contém
-  o valor; mensagem já processada (evento com a chave `roteiro_msg:<id>`) não gera nada;
-  contato com a chave já em `custom_fields` não tem a pergunta pendente.
-- [ ] Sabotar: remover o filtro de idempotência → teste vermelho; restaurar; `grep` confirma.
-- [ ] Commit do autor (port literal das peças puras) + commit nosso (armazenamento D1–D4).
+- [ ] Pure tests (port from `atendimento.test.ts`/`captura-do-fluxo.test.ts`).
+- [ ] Tests with a fake (`pg.Pool` fake database that records the queries): recording the response does
+ONE `update contacts … custom_fields ||` with `organization_id`; event payload does NOT contain
+the value; message already processed (event with key `roteiro_msg:<id>`) does not generate anything;
+contact with the key already at `custom_fields` there is no pending question.
+- [ ] Sabotage: remove idempotence filter → red test; restore; `grep` confirms.
+- [ ] Author's commit (pure parts literal port) + our commit (D1–D4 storage).
 
 ### Task 5: o validador (`flow_validate`)
 
 **Files:** Create `lib/agent-engine/agent/flow-validate.ts` (+ teste, port); Modify
 `lib/ai/pontos/registro.ts` (ponto `flow_validate`, papel `entender`).
 
-- [ ] Port literal + teste do autor. Chamada com o modelo auxiliar do turno (`argsAux`).
-- [ ] Teste nosso: nenhum `log.*` do módulo recebe o texto do cliente.
-- [ ] Commit do autor + commit nosso.
+- [ ] Port literal + author test. Call with the shift auxiliary model (`argsAux`).
+- [ ] Our test: none of the module's `log.*` receives the client's text.
+- [ ] Author's commit + our commit.
 
-### Task 6: o roteiro no turno (`roteiro-no-turno.ts`) + ligação no `inbound-turn.ts`
+### Task 6: the script on shift (`roteiro-no-turno.ts`) + call at `inbound-turn.ts`
 
 **Files:** Create `lib/agent-engine/agent/roteiro-no-turno.ts` (+ teste); Modify
 `lib/agent-engine/agent/inbound-turn.ts`, `lib/agent-engine/agent/router-config.ts`,
@@ -386,146 +386,146 @@ export async function garantirPerguntaDoRoteiro(deps, t: { roteiro: RoteiroDoTur
   corposEnviados: readonly string[]; enviar: (texto: string) => Promise<'sent' | 'vetoed'> }): Promise<void>;
 ```
 
-- [ ] Teste: chave desligada → `null` sem nenhuma query de roteiro; roteiro existente +
-  chave desligada → `null`; sem roteiro e sem gatilho → `null`; gatilho casa → inicia e o
-  turno de início só grava o que o validador leu.
-- [ ] Ligação no turno, depois do bloco do opt-out ambíguo e só com
-  `!preview && liveJob().kind === 'inbound_turn' && !optedOutThisTurn`. O início pelo roteador
-  usa `routed.flowPointerId` nesse mesmo ponto.
-- [ ] Teste de ordem (fonte do `inbound-turn.ts`, AST ou índice de texto): a chamada de
-  `prepararRoteiroDoTurno` vem DEPOIS de `detectAmbiguousOptOut` e de
-  `detectHumanHandoffRequest`, e depois do `pausedAt`. Sabotar movendo a chamada → vermelho.
-- [ ] Commit nosso (o encaixe é reescrita; a lógica portada já tem autoria nas Tasks 4–5).
+- [ ] Test: switch off → `null` without any script query; existing script +
+key off → `null`; no script and no trigger → `null`; home trigger → starts and the
+start shift only records what the validator read.
+- [ ] Connection in turn, after the ambiguous opt-out block and only with
+`!preview && liveJob().kind === 'inbound_turn' && !optedOutThisTurn`. Starting with the router
+use `routed.flowPointerId` at that same point.
+- [ ] Order test (`inbound-turn.ts` source, AST or text index): calling
+`prepararRoteiroDoTurno` comes AFTER `detectAmbiguousOptOut` and
+`detectHumanHandoffRequest`, and after `pausedAt`. Sabotage by moving the call → red.
+- [ ] Commit ours (the docking is rewritten; the ported logic is already authored in Tasks 4–5).
 
-### Task 7: LGPD — o gatilho e a prova
+### Task 7: LGPD — the trigger and the proof
 
-Coberto pela migration (Task 2) e provado no invariante da Task 8. O payload sem valor é
-cercado pelo TIPO (`PayloadDoEvento` não tem campo de valor) e pelo teste da trilha em
-`lib/followup/atendimento.test.ts`; a exposição das funções novas é vigiada pelo
-`tests/invariants/hardening-definer-varredura.test.ts` que já existe.
+Covered by the migration (Task 2) and proven in the Task 8 invariant. The payload without value is
+surrounded by TYPE (`PayloadDoEvento` has no value field) and by the trail test in
+`lib/followup/atendimento.test.ts`; the display of new functions is monitored by the
+`tests/invariants/hardening-definer-varredura.test.ts` that already exists.
 
-### Task 8: invariante novo (roda no `test:db` do CI)
+### Task 8: new invariant (runs on `test:db` of the CI)
 
 **Files:** Create `tests/invariants/roteiro-de-atendimento-rls-lgpd.test.ts`.
 
-- [ ] Duas organizações. Um usuário `authenticated` da B não lê enrollment `coletando`,
-  eventos `roteiro_*` nem `custom_fields` do contato da A (controle positivo: o dono da A lê).
-- [ ] Membro do roteador da B com `flow_pointer_id` de roteiro da A → `23503`.
-- [ ] Índice: segundo `coletando` no mesmo contato → `23505`; um `active` de follow-up NO MESMO
-  contato convive com o `coletando` (é o bloqueio 3 da prova).
-- [ ] LGPD, caminho do botão (`fn_lgpd_anonymize_contact`) e caminho formal
-  (`fn_lgpd_cascade_redact_contact`), cada um num contato: depois, `custom_fields = '{}'`,
-  nenhum enrollment `coletando`, e o texto respondido não aparece em nenhum `payload` de
-  `followup_enrollment_events` do contato.
-- [ ] Não roda local (sem Docker): prova no job `invariants` do CI.
+- [ ] Two organizations. A user `authenticated` from B does not read enrollment `coletando`,
+events `roteiro_*` nor `custom_fields` of A's contact (positive control: A's owner reads).
+- [ ] Member of B's router with `flow_pointer_id` of A's script → `23503`.
+- [ ] Index: second `coletando` in the same contact → `23505`; a follow-up `active` ON THE SAME
+contact lives with `coletando` (it is block 3 of the test).
+- [ ] LGPD, button path (`fn_lgpd_anonymize_contact`) and formal path
+(`fn_lgpd_cascade_redact_contact`), each one in a contact: then, `custom_fields = '{}'`,
+no enrollment `coletando`, and the answered text does not appear in any `payload` of
+`followup_enrollment_events` of the contact.
+- [ ] Does not run locally (without Docker): test in CI job `invariants`.
 
 ### Task 9: plano, MANIFEST, fragmento, PR
 
 - [ ] Fragmento `.changes/` `nada_mudou`. `pnpm release:conferir`.
-- [ ] `pnpm typecheck`, `pnpm lint`, `pnpm test:unit` inteiro (rodapé é a autoridade).
-- [ ] PR "feat(fluxos): base dos fluxos de atendimento, desligada por padrão — de @vgamkt",
-  sem auto-merge. Comentário no #1130.
+- [ ] `pnpm typecheck`, `pnpm lint`, `pnpm test:unit` integer (footer is the authority).
+- [ ] PR "feat(flows): service flow base, off by default — from @vgamkt",
+no auto-merge. Comment on #1130.
 
 ---
 
-# PR 2 — OS CONSERTOS (depois do PR 1 aprovado)
+# PR 2 — REPAIRS (after PR 1 approved)
 
-Cada item: teste que reproduz o achado da prova (vermelho na base do PR 1), conserto, sabotagem.
+Each item: test that reproduces the test finding (red at the base of PR 1), repair, sabotage.
 
-1. **Dado inventado (#4).** O validador só aceita um campo quando a mensagem traz o DADO
-   dele: (a) `select` exige que a opção esteja no texto do cliente (ou sinônimo explícito
-   da opção) — "moto de uns 15 mil" não vira "Outra"; (b) `number` com pista de "ano" exige
-   1950–2100 e não aceita número que é parte de outro token ("CG 125" não vira ano);
-   (c) campo que não é o PRIMEIRO pendente só é aceito se o texto contiver o valor literal.
-   Arquivo: `flow-validate.ts` + `captura-do-fluxo.ts`. Casos da prova como teste.
-2. **Tipo `cpf` (#7).** `contactFlowFieldTypeSchema` ganha `cpf`; validação por dígito
-   verificador (`lib/contacts/cpf.ts`); gravação em `contacts.cpf_encrypted`/`cpf_hash`
-   (nunca em `custom_fields`); o evento só diz `campo`. CPF inválido não conta como resposta
-   e a IA pede de novo.
-3. **Áudio e figurinha (#8).** O texto do turno vem de `media_derived_text` quando houver
-   (áudio transcrito); mídia sem texto derivado NÃO conta tentativa (vira "sem leitura").
-4. **Humano assume / roteiro sem prazo (#9).** Handoff (`performHumanHandoff`), força
-   humana e opt-out cancelam o `coletando` com evento `roteiro_cancelado`; `settings.expira_em_horas`
-   (padrão 72) e o cron diário que já existe (`data-retention` ou `recover-stuck`) encerra
-   `coletando` vencido como `esgotado`.
-5. **Menores do motor.** Fim concluído grava `outcome='converted'` e não "Esgotado"
-   (esgotado só quando alguma pergunta esgotou); encadear ignora o próprio roteiro e diz
-   por quê no publish; o seletor não oferece o próprio roteiro.
-6. **Log sem PII como cerca.** Teste que varre `lib/followup/atendimento.ts`,
-   `roteiro-no-turno.ts` e `flow-validate.ts` e reprova `log.*` com `texto`/`valor`.
+1. **Invented data (#4).** The validator only accepts a field when the message contains DATA
+   dele: (a) `select` requires the option to be in the client text (or explicit synonym
+of the option) — "motorcycle worth around 15 thousand" does not become "Other"; (b) `number` with "year" clue requires
+1950–2100 and does not accept numbers that are part of another token ("CG 125" does not become a year);
+   (c) field that is not the FIRST pending is only accepted if the text contains the literal value.
+   File: `flow-validate.ts` + `captura-do-fluxo.ts`. Proof cases as tests.
+2. **Type `cpf` (#7).** `contactFlowFieldTypeSchema` wins `cpf`; validation by digit
+   checker (`lib/contacts/cpf.ts`); recording at `contacts.cpf_encrypted`/`cpf_hash`
+   (never `custom_fields`); the event just says `campo`. CPF invalid does not count as an answer
+   and the AI asks again.
+3. **Audio and sticker (#8).** The shift text comes from `media_derived_text` when there is
+   (transcribed audio); media without derived text does NOT count as an attempt (becomes "unread").
+4. **Human takes over / script without deadline (#9).** Handoff (`performHumanHandoff`), force
+   human and opt-out cancel `coletando` with event `roteiro_cancelado`; `settings.expira_em_horas`
+   (default 72) and the daily cron that already exists (`data-retention` or `recover-stuck`) closes
+   `coletando` won as `esgotado`.
+5. **Engine minors.** End completed records `outcome='converted'` and not "Exhausted"
+   (only sold out when a question is sold out); chain ignores the script itself and says
+   why no publish; the selector does not offer the route itself.
+6. **Log without PII as a fence.** Test that scans `lib/followup/atendimento.ts`,
+   `roteiro-no-turno.ts` and `flow-validate.ts` and fail `log.*` with `texto`/`valor`.
 
-## PR 2 — como foi executado (branch `feat/fluxos-atendimento-consertos`)
+## PR 2 — how it was executed (branch `feat/fluxos-atendimento-consertos`)
 
-| Achado / pendência | Conserto | Prova |
+| Finding / pending | Repair | Proof |
 |---|---|---|
-| 4 — validador inventa dado | `respostaTemLastro`: a resposta precisa estar NA mensagem, por tipo (opção escrita; número escrito, ano 1950–2100; texto livre e sim/não soltos só na pergunta que está sendo feita) | `flow-validate.test.ts` com as frases da prova ("uns 15 mil" ≠ "Outra"; "CG 125" ≠ ano 125); `captura-do-fluxo.test.ts` |
-| 7 — CPF sem validação | tipo `cpf`: mod-11 na captura e no validador; correção carrega o tipo. O valor fica SÓ em `custom_fields` (um lugar, apagado pela anonimização) | idem |
-| 8 — áudio/figurinha = "não respondeu" | o roteiro lê legenda + derivado da mídia da linha da mensagem; mídia sem leitura não conta tentativa nem chama o validador | `roteiro-no-turno.test.ts` |
-| 9 — roteiro vivo com humano | migration 0397: gatilho na virada de `force_human`/`is_blocked` encerra (não pausa) com evento; a pausa curta pelo celular NÃO encerra | invariante novo `roteiro-de-atendimento-humano-opt-out-prazo` (CI) |
-| opt-out | o mesmo gatilho + `STATUS_ALCANCADOS_PELO_OPT_OUT` com `coletando` | `reactivity-dormente.test.ts` + invariante |
-| expiração | `fn_encerrar_roteiros_vencidos` (padrão 72 h, `settings.expira_em_horas`), no relógio e no cron, com evento `roteiro_expirado` | invariante + `atendimento.test.ts` |
-| memo da chave | `moduloLigadoComMemo`, 30 s | `modulos.test.ts` |
-| `coletando` nas listas | fila, enrollments, cancelamento (antes 409), outcome-stats, `EnrollmentStatus` | teste da rota de cancelar |
-| validador antes do claim | claim primeiro; retry não paga modelo | `roteiro-no-turno.test.ts` |
-| ligar o módulo antes da tela | **decisão: RECUSAR** ligar até o PR 3 (`MODULOS_AINDA_NAO_LIGAVEIS`); desligar segue livre | `updateModuloDaInstalacao.test.ts` |
-| Follow-ups listando roteiros | GET padrão sem roteiros (`?surface=atendimento` só roteiros); tela e editor de follow-up idem | `route.test.ts` |
-| editor oferecendo nós recusados | a paleta do FOLLOW-UP já está filtrada (PR 1); a paleta do ROTEIRO nasce filtrada no PR 3, junto do editor dele | — |
+| 4 — validator invents data | `respostaTemLastro`: the answer must be IN the message, by type (written option; written number, year 1950–2100; free text and yes/no only in the question being asked) | `flow-validate.test.ts` with the test phrases ("about 15 thousand" ≠ "Other"; "CG 125" ≠ year 125); `captura-do-fluxo.test.ts` |
+| 7 — CPF no validation | type `cpf`: mod-11 in capture and validator; fix carries the type. The value is ONLY in `custom_fields` (a place, erased by anonymization) | ditto |
+| 8 — audio/sticker = "did not respond" | script reads caption + media derivative of message line; unread media does not count attempt nor does it call the validator | `roteiro-no-turno.test.ts` |
+| 9 — living script with human | migration 0397: trigger at the turn of `force_human`/`is_blocked` closes (does not pause) with event; the short break on the cell phone DOES NOT end | new invariant `roteiro-de-atendimento-humano-opt-out-prazo` (CI) |
+| opt-out | the same trigger + `STATUS_ALCANCADOS_PELO_OPT_OUT` with `coletando` | `reactivity-dormente.test.ts` + invariant |
+| expiration | `fn_encerrar_roteiros_vencidos` (default 72 h, `settings.expira_em_horas`), in the clock and in the cron, with event `roteiro_expirado` | invariant + `atendimento.test.ts` |
+| key memo | `moduloLigadoComMemo`, 30 s | `modulos.test.ts` |
+| `coletando` in lists | queue, enrollments, cancellation (before 409), outcome-stats, `EnrollmentStatus` | cancel route test |
+| validator before claim | claim first; retry does not pay model | `roteiro-no-turno.test.ts` |
+| turn on the module before the screen | **decision: REFUSE** call up to PR 3 (`MODULOS_AINDA_NAO_LIGAVEIS`); turn off remains free | `updateModuloDaInstalacao.test.ts` |
+| Follow-ups listing itineraries | Standard GET without scripts (`?surface=atendimento` scripts only); screen and follow-up editor the same | `route.test.ts` |
+| publisher offering us declined | the FOLLOW-UP palette is already filtered (PR 1); the SCREENPLAY palette is born filtered in PR 3, with its editor | — |
 
-Ficam para o PR 3: tela e guia, PDF de LGPD com os campos personalizados, ficha do contato,
-o roteador escolhendo roteiro, e tirar `fluxos_atendimento` de `MODULOS_AINDA_NAO_LIGAVEIS`.
+They are for PR 3: screen and guide, PDF of LGPD with personalized fields, contact form,
+the router choosing route, and taking `fluxos_atendimento` from `MODULOS_AINDA_NAO_LIGAVEIS`.
 
-# PR 3 — TELAS (fragmento `capacidade_nova` com o crédito)
+# PR 3 — SCREENS (fragment `capacidade_nova` with credit)
 
-1. Interruptor em `/admin/sistema` (`app/admin/(protected)/sistema/_form.tsx`), como o do
-   banco externo.
-2. Tela "Fluxos de atendimento" (lista + editor reaproveitando o editor do follow-up), com
-   paleta filtrada por superfície (só Início/Pergunta/Skill/Fim), sem a barra de gatilho do
-   follow-up, guia "Como usar" com palavras-gatilho e encadear. Porta em
-   `lib/navigation/registry.ts` com `modulo: "fluxos_atendimento"` (sem a chave, sem porta
-   e 404). O menu segue a decisão (d) do doc 48.
-3. Ficha do contato e conversa: seção "Roteiro" com o resumo montado (`montarResumoDoRoteiro`)
-   e a trilha legível; rótulo de `coletando` na fila; Follow-ups não lista `atendimento`.
-4. Roteador: escolher o roteiro de uma intenção.
-5. PDF do titular (LGPD) com os campos personalizados do contato.
-6. `.changes/` `capacidade_nova`: "Trabalho de @vgamkt, recortado do PR #1130."
+1. Switch at `/admin/sistema` (`app/admin/(protected)/sistema/_form.tsx`), like the one on
+   external database.
+2. "Service flows" screen (list + editor reusing the follow-up editor), with
+   palette filtered by surface (only Start/Question/Skill/End), without the trigger bar
+   follow-up, "How to use" guide with trigger words and chaining. door in
+   `lib/navigation/registry.ts` with `modulo: "fluxos_atendimento"` (without key, without door
+   and 404). The menu follows decision (d) of doc 48.
+3. Contact and conversation form: "Itinerary" section with the summary assembled (`montarResumoDoRoteiro`)
+   and the trail legible; `coletando` label in queue; Follow-ups do not list `atendimento`.
+4. Router: choose the route of an intention.
+5. PDF of the holder (LGPD) with the contact's custom fields.
+6. `.changes/` `capacidade_nova`: "Work by @vgamkt, clipped from PR #1130."
 
-# PR 4 — PROVA
+# PR 4 — PROOF
 
-1. `test:db` no CI verde com o invariante do PR 1 e um novo cobrindo o PR 2 (cancelamento
-   por handoff, expiração).
-2. Spec Playwright `tests/e2e/fluxo-de-atendimento.spec.ts` (instalação fresca, chave ligada
-   pela tela, roteiro criado pela tela, cliente responde pelo webhook, dado aparece na ficha,
-   anonimizar pela tela apaga) — entra em `SPECS_PARTE_*` do `e2e.yml`.
-3. Atualizar `docs/testing/user-journey-map.md` e o mapa `docs/architecture/`.
+1. `test:db` on the green IC with the PR 1 invariant and a new one covering PR 2 (cancellation
+   by handoff, expiration).
+2. Spec Playwright `tests/e2e/fluxo-de-atendimento.spec.ts` (fresh install, key on
+   via the screen, script created via the screen, client responds via webhook, data appears on the form,
+   anonymize by screen blanks) — enter `SPECS_PARTE_*` of `e2e.yml`.
+3. Update `docs/testing/user-journey-map.md` and the map `docs/architecture/`.
 
-## PR 3 — execução (2026-09-24, branch `feat/fluxos-atendimento-telas`)
+## PR 3 — execution (2026-09-24, branch `feat/fluxos-atendimento-telas`)
 
-| Item | Feito | Onde se prova |
+| Item | Done | Where to try it |
 |---|---|---|
-| 1. interruptor | `/admin/sistema` com a chave; `MODULOS_AINDA_NAO_LIGAVEIS` vazio | `updateModuloDaInstalacao.test.ts`, e2e |
-| 2. tela + editor | lista e editor em `/app/ai/atendimento` (404 com o módulo desligado); paleta por `NOS_DA_SUPERFICIE`; sem gatilho/handoff do follow-up; painel do Início com gatilhos, tentativas e prazo; Fim com "ao concluir" e encadear (sem o próprio); guia reescrito. Porta: entrada do catálogo com `modulo` e SEM `sidebar` (decisão d do doc 48) | `NodePalette.test.tsx`, `EndForm.test.tsx`, `PublishBar.test.tsx`, e2e |
-| 3. ficha e conversa | `GET /contacts/[id]/roteiros` + `RoteirosDoContato` (ficha e painel do inbox), resumo montado dos campos; "Coletando respostas do roteiro" na fila | `roteiros-do-contato.test.ts`, `route.test.ts`, `RoteirosDoContato.test.tsx`, e2e |
-| 4. roteador | intenção aponta um roteiro (commit portado do autor) | — (tela do autor) |
-| 5. PDF LGPD | snapshot e PDF com `custom_fields` | `lgpd-pdf-campos-personalizados.test.ts` |
-| 6. fragmento | `capacidade_nova`, crédito a @vgamkt | `pnpm release:conferir` |
+| 1. switch | `/admin/sistema` with the key; `MODULOS_AINDA_NAO_LIGAVEIS` empty | `updateModuloDaInstalacao.test.ts`, e2e |
+| 2. screen + editor | list and editor at `/app/ai/atendimento` (404 with the module turned off); palette by `NOS_DA_SUPERFICIE`; no follow-up trigger/handoff; Home panel with triggers, attempts and deadline; End with "at the end" and chain (without itself); rewritten guide. Port: catalog entry with `modulo` and WITHOUT `sidebar` (decision d of doc 48) | `NodePalette.test.tsx`, `EndForm.test.tsx`, `PublishBar.test.tsx`, e2e |
+| 3. record and conversation | `GET /contacts/[id]/roteiros` + `RoteirosDoContato` (inbox form and panel), assembled summary of the fields; "Collecting script responses" in queue | `roteiros-do-contato.test.ts`, `route.test.ts`, `RoteirosDoContato.test.tsx`, e2e |
+| 4. router | intention points to a script (commit ported from author) | — (author's screen) |
+| 5. PDF LGPD | snapshot and PDF with `custom_fields` | `lgpd-pdf-campos-personalizados.test.ts` |
+| 6. fragment | `capacidade_nova`, credit to @vgamkt | `pnpm release:conferir` |
 
-Não feito no PR 3: a trilha legível dos eventos `roteiro_*` na fila (sem rótulo em
-`eventos-legiveis.ts`); o PDF mostra a chave técnica do campo (o rótulo da pergunta mora no
-grafo). A spec e2e reproduz o turno com as funções do motor, sem worker nem modelo.
+Not done in PR 3: the readable trail of `roteiro_*` events in the queue (no label in
+`eventos-legiveis.ts`); the PDF shows the field's technical key (the question label lives in the
+graph). The e2e spec reproduces the shift with engine functions, without worker or model.
 
-### Revisão adversarial do #1573 (2026-09-24) — consertado no PR 3
+### Adversarial review of #1573 (2026-09-24) — fixed in PR 3
 
-| Achado | Conserto | Prova |
+| Found | Repair | Proof |
 |---|---|---|
-| B1 porta visível com o módulo desligado | `NavHub.modulosLigados` virou obrigatório (o compilador cobra de todo hub; IA, CRM e Análise passaram a enviar); seletor de roteiro no roteador some com o módulo desligado | `app/app/ai/page-modulo.test.tsx` (NavHub real), `routers/[id]/_client.test.tsx` |
-| B2 vínculo roteador → roteiro descartado | schema aceita `flow_pointer_id`; os dois gravadores inserem a coluna e recusam roteiro de outra empresa ou fora de `atendimento` (422, nada apagado) | `tests/unit/roteador-grava-o-roteiro.test.ts` |
-| espanhol do "ao concluir" | 4 rótulos no dicionário + teste que cobra cada um | `EndForm.test.tsx` |
-| ficha de anonimizado | a rota devolve lista vazia (vale para ficha e conversa) | `contacts/[id]/roteiros/route.test.ts` |
-| PDF LGPD | seção própria com o rótulo da pergunta (ou a chave legível); CPF só na linha do documento | `lgpd-pdf-campos-personalizados.test.ts` |
-| ciclo A → B → A | o publish recusa o encadeamento que volta ao roteiro | `validate-publish.test.ts`, `tests/api/followup-flows.test.ts` |
+| B1 port visible with module turned off | `NavHub.modulosLigados` became mandatory (the compiler charges from every hub; AI, CRM and Analysis started to send); route selector on the router disappears with the module turned off | `app/app/ai/page-modulo.test.tsx` (NavHub real), `routers/[id]/_client.test.tsx` |
+| B2 link router → discarded script | schema accepts `flow_pointer_id`; the two recorders insert the column and refuse script from another company or outside `atendimento` (422, nothing deleted) | `tests/unit/roteador-grava-o-roteiro.test.ts` |
+| Spanish for "at the end" | 4 labels in the dictionary + test that charges each one | `EndForm.test.tsx` |
+| anonymity form | the route returns an empty list (valid for form and conversation) | `contacts/[id]/roteiros/route.test.ts` |
+| PDF LGPD | own section with the question label (or the readable key); CPF only on the document line | `lgpd-pdf-campos-personalizados.test.ts` |
+| cycle A → B → A | publish rejects a chain that returns to the script | `validate-publish.test.ts`, `tests/api/followup-flows.test.ts` |
 
-Ficam para o PR 4: o cache da lista ao duplicar; a aresta roteador → turno no mapa
-`roteiros-de-atendimento`; a leitura repetida em `lib/followup/editar.ts`; o ciclo que um
-ROLLBACK de versão fecharia (o conserto confere só na publicação); o INSERT de
-`ai_router_members.flow_pointer_id` contra Postgres real (a prova do PR 3 é pela rota com
-banco de mentira).
+They remain for PR 4: the list cache when duplicating; the router edge → turn on the map
+`roteiros-de-atendimento`; reading repeated at `lib/followup/editar.ts`; the cycle that a
+ROLLBACK version would close (the fix only checks in the publication); the INSERT of
+`ai_router_members.flow_pointer_id` against real Postgres (the PR 3 test is via the route with
+fake database).

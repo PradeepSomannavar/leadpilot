@@ -6,42 +6,42 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      const linha = tabela === "channel_sessions"
+    from: (table: string) => {
+      const row = table === "channel_sessions"
         ? { meta_phone_number_id: "1103328999528818", meta_token_encrypted: "\\xprova" }
         : [];
-      const alvo: Record<string, unknown> = {
-        maybeSingle: async () => ({ data: linha, error: null }),
-        limit: async () => ({ data: linha, error: null }),
+      const target: Record<string, unknown> = {
+        maybeSingle: async () => ({ data: row, error: null }),
+        limit: async () => ({ data: row, error: null }),
         upsert: async () => ({ data: null, error: null }),
         update: async () => ({ data: null, error: null }),
       };
-      alvo.select = () => alvo;
-      alvo.eq = () => alvo;
-      alvo.is = () => alvo;
-      alvo.order = () => alvo;
-      return alvo;
+      target.select = () => target;
+      target.eq = () => target;
+      target.is = () => target;
+      target.order = () => target;
+      return target;
     },
-    rpc: async (nome: string) =>
-      nome === "fn_decrypt_oauth"
+    rpc: async (name: string) =>
+      name === "fn_decrypt_oauth"
         ? { data: "token-da-sessao", error: null }
         : { data: null, error: null },
   }),
 }));
 
-const NUMERO = "1103328999528818";
+const NUMBER = "1103328999528818";
 const WABA = "waba-de-prova";
 const ORG = "00000000-0000-4000-8000-000000000817";
 
-/** Host de MENTIRA: não resolve, não existe. Se algo for para lá, o teste falha. */
-const HOST_FALSO = "https://graph-de-mentira.example.test";
-const VERSAO = "v19.0";
 
-let chamadas: string[] = [];
+const HOST_FALSE = "https://graph-de-mentira.example.test";
+const VERSION = "v19.0";
 
-/** O mínimo que cada caminho consome — por PADRÃO de URL, não por ordem. */
-function corpoDaResposta(url: string): unknown {
-  if (url.includes("/phone_numbers")) return { data: [{ id: NUMERO }] };
+let calls: string[] = [];
+
+
+function bodyOfAnswer(url: string): unknown {
+  if (url.includes("/phone_numbers")) return { data: [{ id: NUMBER }] };
   if (url.includes("/messages")) return { messages: [{ id: "wamid.FALSO" }] };
   if (url.includes("/events")) return { events_received: 1 };
   if (url.includes("message_templates")) return { data: [] };
@@ -50,20 +50,20 @@ function corpoDaResposta(url: string): unknown {
 }
 
 beforeEach(() => {
-  chamadas = [];
+  calls = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (entrada: unknown) => {
-      const url = String(entrada);
-      chamadas.push(url);
+    vi.fn(async (entry: unknown) => {
+      const url = String(entry);
+      calls.push(url);
       return {
         ok: true,
         status: 200,
-        json: async () => corpoDaResposta(url),
+        json: async () => bodyOfAnswer(url),
       };
     }),
   );
-  process.env.META_GRAPH_VERSION = VERSAO;
+  process.env.META_GRAPH_VERSION = VERSION;
 });
 
 afterEach(() => {
@@ -75,50 +75,50 @@ afterEach(() => {
   vi.resetModules();
 });
 
-function assertNadaVazou(): void {
-  expect(chamadas.length).toBeGreaterThan(0);
-  expect(chamadas.filter((u) => new URL(u).hostname === "graph.facebook.com")).toEqual([]);
+function assertNothingLeaked(): void {
+  expect(calls.length).toBeGreaterThan(0);
+  expect(calls.filter((u) => new URL(u).hostname === "graph.facebook.com")).toEqual([]);
 }
 
-describe("com host FALSO apontado, nada sai para graph.facebook.com", () => {
-  it("a VALIDAÇÃO DE CREDENCIAL usa só o host falso", async () => {
-    process.env.META_GRAPH_BASE_URL = HOST_FALSO;
-    const { validateMetaCredentials } = await import("@/lib/channels/meta/validate-credentials");
+describe("with FALSE host pointed out, nothing goes out to graph.facebook.com", () => {
+  it("CREDENTIAL VALIDATION uses only the fake host", async () => {
+    process.env.META_GRAPH_BASE_URL = HOST_FALSE;
+    const { validateMetaCredentials: validateGoalCredentials } = await import("@/lib/channels/meta/validate-credentials");
 
-    const r = await validateMetaCredentials({ phoneNumberId: NUMERO, token: "tok", wabaId: WABA });
+    const r = await validateGoalCredentials({ phoneNumberId: NUMBER, token: "tok", wabaId: WABA });
 
     expect(r.ok).toBe(true);
-    // Duas chamadas: o número e a lista da WABA. As duas no host falso.
-    expect(chamadas).toHaveLength(2);
-    for (const url of chamadas) expect(url.startsWith(`${HOST_FALSO}/${VERSAO}/`)).toBe(true);
-    assertNadaVazou();
+
+    expect(calls).toHaveLength(2);
+    for (const url of calls) expect(url.startsWith(`${HOST_FALSE}/${VERSION}/`)).toBe(true);
+    assertNothingLeaked();
   });
 
-  it("o `send` do ADAPTER usa só o host falso", async () => {
-    process.env.META_GRAPH_BASE_URL = HOST_FALSO;
+  it("ADAPTER's `send` only uses the fake host", async () => {
+    process.env.META_GRAPH_BASE_URL = HOST_FALSE;
     const { getAdapter } = await import("@/lib/channels");
 
-    const enviado = await getAdapter("meta_cloud").send({
+    const sent = await getAdapter("meta_cloud").send({
       organizationId: ORG,
-      sessionRef: NUMERO,
+      sessionRef: NUMBER,
       to: "5531999998888",
       kind: "text",
       body: "oi",
     });
 
-    expect(enviado).toEqual({ externalId: "wamid.FALSO" });
-    expect(chamadas).toHaveLength(1);
-    expect(chamadas[0]!.startsWith(`${HOST_FALSO}/${VERSAO}/${NUMERO}/messages`)).toBe(true);
-    assertNadaVazou();
+    expect(sent).toEqual({ externalId: "wamid.FALSO" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.startsWith(`${HOST_FALSE}/${VERSION}/${NUMBER}/messages`)).toBe(true);
+    assertNothingLeaked();
   });
 
-  it("o eixo de ANÚNCIO obedece ao knob próprio e não herda o do canal", async () => {
-    // Só o knob do anúncio aponta para o falso; o do canal fica no default.
-    process.env.META_ADS_GRAPH_BASE_URL = HOST_FALSO;
-    const { transporteMeta } = await import("@/lib/plataformas-de-anuncio/meta/conversions");
-    const { montarUrl } = await import("@/lib/plataformas-de-anuncio/meta/insights");
+  it("the AD axis obeys its own knob and does not inherit that of the channel", async () => {
 
-    const desfecho = await transporteMeta.enviar(
+    process.env.META_ADS_GRAPH_BASE_URL = HOST_FALSE;
+    const { transporteMeta: transportGoal } = await import("@/lib/plataformas-de-anuncio/meta/conversions");
+    const { montarUrl: buildUrl } = await import("@/lib/plataformas-de-anuncio/meta/insights");
+
+    const outcome = await transportGoal.enviar(
       { datasetId: "dataset-de-prova", accessToken: "token-de-anuncio", testEventCode: null } as never,
       {
         organizationId: "org",
@@ -133,67 +133,67 @@ describe("com host FALSO apontado, nada sai para graph.facebook.com", () => {
       } as never,
     );
 
-    expect(desfecho).toEqual({ tipo: "ok" });
-    expect(chamadas.every((u) => u.startsWith(`${HOST_FALSO}/v22.0/`))).toBe(true);
-    // `montarUrl` não faz rede, mas monta a URL que iria para a rede.
-    expect(montarUrl("act_123/insights", { fields: "cpm" }).startsWith(`${HOST_FALSO}/v22.0/`)).toBe(true);
-    assertNadaVazou();
+    expect(outcome).toEqual({ tipo: "ok" });
+    expect(calls.every((u) => u.startsWith(`${HOST_FALSE}/v22.0/`))).toBe(true);
+
+    expect(buildUrl("act_123/insights", { fields: "cpm" }).startsWith(`${HOST_FALSE}/v22.0/`)).toBe(true);
+    assertNothingLeaked();
   });
 });
 
-describe("sem configuração, o comportamento é o de antes — a régua", () => {
-  it("validação e adapter continuam falando com o host real, com a versão da instalação", async () => {
-    // Nenhuma variável de base: é a instalação que nunca configurou nada.
+describe("without configuration, the behavior is as before — the ruler", () => {
+  it("validation and adapter continue talking to the real host, with the installation version", async () => {
+
     delete process.env.META_GRAPH_BASE_URL;
-    const { validateMetaCredentials } = await import("@/lib/channels/meta/validate-credentials");
+    const { validateMetaCredentials: validateGoalCredentials } = await import("@/lib/channels/meta/validate-credentials");
     const { getAdapter } = await import("@/lib/channels");
 
-    const r = await validateMetaCredentials({ phoneNumberId: NUMERO, token: "tok" });
+    const r = await validateGoalCredentials({ phoneNumberId: NUMBER, token: "tok" });
     expect(r.ok).toBe(true);
     await getAdapter("meta_cloud").send({
       organizationId: ORG,
-      sessionRef: NUMERO,
+      sessionRef: NUMBER,
       to: "5531999998888",
       kind: "text",
       body: "oi",
     });
 
-    expect(chamadas).toHaveLength(2);
-    for (const url of chamadas) expect(url.startsWith(`https://graph.facebook.com/${VERSAO}/`)).toBe(true);
+    expect(calls).toHaveLength(2);
+    for (const url of calls) expect(url.startsWith(`https://graph.facebook.com/${VERSION}/`)).toBe(true);
   });
 
-  it("o eixo de anúncio, sem a variável, fala com o host real na versão DELE", async () => {
+  it("the ad axis, without the variable, talks to the real host in HIS version", async () => {
     delete process.env.META_ADS_GRAPH_BASE_URL;
-    const { montarUrl } = await import("@/lib/plataformas-de-anuncio/meta/insights");
-    expect(montarUrl("act_123/insights", { fields: "cpm" }).startsWith("https://graph.facebook.com/v22.0/")).toBe(true);
+    const { montarUrl: buildUrl } = await import("@/lib/plataformas-de-anuncio/meta/insights");
+    expect(buildUrl("act_123/insights", { fields: "cpm" }).startsWith("https://graph.facebook.com/v22.0/")).toBe(true);
   });
 });
 
-describe("CATRACA: o literal só existe nos dois módulos de base", () => {
+describe("RATCHET: the literal only exists in the two base modules", () => {
   const LITERAL = /["'`]https:\/\/graph\.facebook\.com/;
-  const PERMITIDOS = new Set([
+  const ALLOWED = new Set([
     "lib/channels/meta/graph-base.ts",
     "lib/plataformas-de-anuncio/meta/graph-base.ts",
   ]);
   const RAIZES = ["lib", "app", "scripts"];
 
-  function arquivos(dir: string, achados: string[] = []): string[] {
-    for (const entrada of readdirSync(dir, { withFileTypes: true })) {
-      const caminho = join(dir, entrada.name);
-      if (entrada.isDirectory()) arquivos(caminho, achados);
-      else if (/\.(ts|tsx)$/.test(entrada.name) && !/\.test\./.test(entrada.name)) achados.push(caminho);
+  function files(dir: string, achados: string[] = []): string[] {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) files(path, achados);
+      else if (/\.(ts|tsx)$/.test(entry.name) && !/\.test\./.test(entry.name)) achados.push(path);
     }
     return achados;
   }
 
-  it("nenhum arquivo de produção fora dos dois graph-base carrega o host em URL", () => {
-    const comLiteral = RAIZES.flatMap((raiz) => arquivos(join(process.cwd(), raiz)))
-      .filter((caminho) => LITERAL.test(readFileSync(caminho, "utf8")))
-      .map((caminho) => caminho.slice(process.cwd().length + 1).replace(/\\/g, "/"));
+  it("no production file outside of the two base graphs loads the host in URL", () => {
+    const withLiteral = RAIZES.flatMap((root) => files(join(process.cwd(), root)))
+      .filter((path) => LITERAL.test(readFileSync(path, "utf8")))
+      .map((path) => path.slice(process.cwd().length + 1).replace(/\\/g, "/"));
 
-    expect(comLiteral.filter((c) => !PERMITIDOS.has(c)).sort()).toEqual([]);
-    // Controle de vacuidade: os dois módulos de base PRECISAM aparecer, senão a
-    // catraca estaria medindo o conjunto vazio.
-    expect(comLiteral.sort()).toEqual([...PERMITIDOS].sort());
+    expect(withLiteral.filter((c) => !ALLOWED.has(c)).sort()).toEqual([]);
+
+
+    expect(withLiteral.sort()).toEqual([...ALLOWED].sort());
   });
 });

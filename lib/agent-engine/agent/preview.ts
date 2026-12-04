@@ -44,24 +44,21 @@ export interface TurnPreview {
   agent: PublishedAgentConfig;
   context: Extract<LeadContextResult, { ok: true }>;
   previous?: LeadCheckpointRow | null;
-  /** `id` endereça a nota no modo índice (`get_lead_note`) — ver `blocoDeNotasDaPrevia`. */
+
   notes?: Array<{ id: string; headline: string; body: string }>;
   feedback?: string;
   /** Null means a scenario, never a synthetic identifier passed to SQL. */
   contactId: string | null;
   channelId: string | null;
-  /**
-   * Etiquetas SIMULADAS da conversa (spec 27, fatia 3): o Testar as passa ao matcher de skills
-   * no lugar das etiquetas reais, que a prévia não tem. Ausente = nenhuma.
-   */
+
   tags?: string[];
   gateContext?: GateContext;
   result: PreviewResult;
 }
-/** O que o dry-run apurou sobre o MATERIAL que a resposta usaria (#4129). */
+
 export interface MaterialPreparadoNoTeste {
   materialId: string;
-  /** Nome do material, quando o preparo chegou a resolvê-lo. */
+
   nome: string | null;
   anexo: AnexoDeMaterial | null;
   falha?: { code: string; message: string };
@@ -71,27 +68,18 @@ export interface PreviewResult {
   checkpoint?: unknown;
   candidates: Array<{ body: string; citations: Citation[]; trace: GateTraceEntry[] }>;
   proposals: Array<{ tool: string; arguments: unknown }>;
-  /**
-   * #4424 — as ferramentas que o turno REALMENTE chamou (as de leitura rodam de
-   * verdade na prévia). É a mesma lista que o traço do turno grava;
-   */
+
   ferramentas?: FerramentaNoTraco[];
   impediments: Array<{ code: string; message: string }>;
-  /** O que NÃO impediu o candidato, mas o operador precisa ver sobre o ENVIO real: */
+
   warnings: Array<{ code: string; message: string }>;
   restrictions: string[];
-  /**
-   * A mídia que a resposta USARIA, preparada pelo MESMO caminho do envio real
-   * (#2490):
-   */
+
   midia: MidiaPreparada[];
-  /**
-   * O material da empresa que a resposta USARIA (#4129), preparado pelo MESMO
-   * `prepararMaterialDaEmpresa` do envio real — mesma query, mesmos freios …
-   */
+
   materiais: MaterialPreparadoNoTeste[];
 }
-/** Teto do bloco de notas INLINE da prévia (headline + corpo de cada nota). */
+
 // ponytail: teto fixo, ~16x o maior caso medido (872 caracteres); vira knob se algum dono pedir
 export const PREVIEW_NOTES_INLINE_MAX_TOKENS = 4_000;
 
@@ -104,14 +92,11 @@ export function blocoDeNotasDaPrevia(
   return { bloco: renderNotesIndexBlock(notes, indexBudget), inline: false };
 }
 
-/**
- * O `get_lead_note` da prévia. No modo inline a resposta é a de sempre (todas as
- * notas, sem o id);
- */
+
 export function lerNotaDaPrevia(
   notes: NonNullable<TurnPreview['notes']>,
   inline: boolean,
-  /** Os argumentos crus da chamada — `{ note_id }`, vindos do modelo. */
+
   args: unknown,
 ):
   | { ok: true; notes: Array<{ headline: string; body: string }> }
@@ -120,9 +105,9 @@ export function lerNotaDaPrevia(
   if (inline) return { ok: true, notes: notes.map(({ headline, body }) => ({ headline, body })) };
   const noteId = args && typeof args === 'object' && 'note_id' in args ? args.note_id : undefined;
   const id = typeof noteId === 'string' ? noteId.trim() : '';
-  const nota = notes.find((n) => n.id === id);
-  return nota
-    ? { ok: true, note_id: nota.id, body: nota.body }
+  const note = notes.find((n) => n.id === id);
+  return note
+    ? { ok: true, note_id: note.id, body: note.body }
     : {
         ok: false,
         error: {
@@ -184,8 +169,8 @@ export async function previewGateContext(
     messagingWindow: { lastInboundAt: lastInbound },
     pacing: {
       knobs: cfg.knobs,
-      // A prévia propõe a RESPOSTA a uma mensagem recebida: vale a janela
-      // `resposta_*` (0495), a mesma que `approved-reply.ts` usa ao enviar o …
+
+
       resposta: true,
       state: channel
         ? await loadPacingState(db, org, channel, {
@@ -211,15 +196,15 @@ export async function previewGateContext(
         : false,
     openedCaseThisTurn: false,
     humanPromiseExtraTargets: p.agent.handoffKeywords,
-    // A MESMA condição do turno real (`temFerramentaDeAgenda`): a prévia existe
-    // para mostrar o que vai acontecer, e um gate que arma diferente aqui faz …
+
+
     agenda: {
       active: temFerramentaDeAgenda(p.agent.toolIds),
       ferramentas: ferramentasDeAgendaDoAgente(p.agent.toolIds),
       toolCalledThisTurn: false,
     },
     internalVocabularyEnforced: true,
-    // A MESMA decisão do turno real: a camada de afirmação clínica é da organização.
+
     clinicalClaimEnforced: camadaLigada((await lerCamadasDaOrg(db, org)).afirmacao_clinica, false),
     commercialRestrictionEnforced: await comercialExigeHumano(db, org),
   };
@@ -231,12 +216,12 @@ export const SCENARIO_READS = new Set([
   'crm_find_free_slots',
   'crm_describe_external_data',
   'crm_query_external_data',
-  // Catálogo e acervo são material da ORGANIZAÇÃO, não de um contato:
+
   'crm_search_products',
   'crm_search_knowledge',
 ]);
-/** A cadeia do Testar (sandbox): a de produção, com DOIS vetos rebaixados a aviso. */
-function gatesDoSandbox(avisos: Array<{ code: string; message: string }>): readonly Gate[] {
+
+function gatesOfSandbox(notices: Array<{ code: string; message: string }>): readonly Gate[] {
   return BEFORE_SEND_GATES.map((gate) =>
     gate.name !== pacingGate.name && gate.name !== factualClaimGate.name
       ? gate
@@ -245,7 +230,7 @@ function gatesDoSandbox(avisos: Array<{ code: string; message: string }>): reado
           evaluate: (ctx: GateContext) => {
             const verdict = gate.evaluate(ctx);
             if (verdict.pass) return verdict;
-            avisos.push({
+            notices.push({
               code: verdict.code,
               message:
                 `In production this reply wouldn't go out now (${verdict.reason}). The test shows the reply anyway; no message was sent.`,
@@ -255,40 +240,40 @@ function gatesDoSandbox(avisos: Array<{ code: string; message: string }>): reado
         },
   );
 }
-/** A MESMA preparação de mídia do envio real, dentro do dry-run (#2490). */
-async function prepararMidiaNoDryRun(
-  preparar: ((codigo: string) => Promise<FotosPreparadas>) | undefined,
-  codigo: string,
+
+async function prepareMediaInDryRun(
+  prepare: ((codeLocal: string) => Promise<FotosPreparadas>) | undefined,
+  codeLocal2: string,
 ): Promise<MidiaPreparada> {
-  const semProduto = (falha: { code: string; message: string }): MidiaPreparada => ({
-    codigo,
+  const withoutProduct = (falha: { code: string; message: string }): MidiaPreparada => ({
+    codigo: codeLocal2,
     produtoResolvido: false,
     fotosCadastradas: 0,
     fotosPreparadas: 0,
     anexos: [],
     falha,
   });
-  if (!preparar)
-    return semProduto({
+  if (!prepare)
+    return withoutProduct({
       code: 'midia_nao_preparada',
       message:
         "This reply's media wasn't prepared in the test — there's no way to say the photos would go out in the real sending. Fix the preparation and run the test again.",
     });
-  const preparadas = await preparar(codigo);
-  if (!preparadas.ok) return semProduto({ code: preparadas.code, message: preparadas.message });
+  const preparadas = await prepare(codeLocal2);
+  if (!preparadas.ok) return withoutProduct({ code: preparadas.code, message: preparadas.message });
   const registro: MidiaPreparada = {
-    codigo,
+    codigo: codeLocal2,
     produtoResolvido: true,
     fotosCadastradas: preparadas.tinha,
     fotosPreparadas: preparadas.fotos.length,
     anexos: [...preparadas.fotos],
   };
-  const faltaram = preparadas.tinha - preparadas.fotos.length;
-  if (faltaram > 0)
+  const missing = preparadas.tinha - preparadas.fotos.length;
+  if (missing > 0)
     registro.falha = {
       code: 'midia_nao_preparada',
       message:
-        `${faltaram} photo(s) of product ${JSON.stringify(codigo)} couldn't be prepared in the test. In production the text would go out without them; here the test fails on purpose, so the problem doesn't only show up in real conversations.`,
+        `${missing} photo(s) of product ${JSON.stringify(codeLocal2)} couldn't be prepared in the test. In production the text would go out without them; here the test fails on purpose, so the problem doesn't only show up in real conversations.`,
     };
   return registro;
 }
@@ -304,30 +289,24 @@ export function applyPreviewPolicy(
    * #2490 — a `prepararFotosDoProduto` do caminho de produção, injetada pelo
    * turno que tem banco e Storage. Sem ela o `produto_codigo` NÃO passa:
    */
-  prepararMidia?: (codigo: string) => Promise<FotosPreparadas>,
-  /**
-   * #2923 — a MESMA conferência de fato do turno automático
-   * (`criarConferidorDeAfirmacoes`), com as evidências consultadas NESTE turno …
-   */
+  prepareMedia?: (codeLocal3: string) => Promise<FotosPreparadas>,
+
   conferirAfirmacoes?: (candidata: string) => Promise<ConferenciaDeFato>,
-  /** A procedência da `imagem_url` no turno (`criarProcedenciaDeImagens().viu`), a mesma do envio real. */
-  imagemVistaNoTurno?: (url: string) => boolean,
-  /**
-   * #4129 — a `prepararMaterialDaEmpresa` do caminho de produção, injetada pelo
-   * turno que tem banco e Storage. Sem ela o `material_id` NÃO passa:
-   */
-  prepararMaterial?: (materialId: string) => Promise<MaterialPreparado>,
+
+  imageSeenInTurn?: (url: string) => boolean,
+
+  prepareMaterial?: (materialId: string) => Promise<MaterialPreparado>,
 ): ToolSet {
-  /** #4592 — o caso humano que a prévia SIMULA abrir neste turno. */
-  let casoHumanoSimuladoNesteTurno = false;
+
+  let caseHumanSimulatedThisTurn = false;
   return Object.fromEntries(
     Object.entries(tools).map(([name, definition]) => {
       const nativeRead = [
         'get_lead_context',
         'get_lead_note',
         'search_knowledge',
-        // #4572 — o irmão do `search_knowledge` no modo `leitura_direta`: só
-        // leitura, escopado pela organização no closure.
+
+
         'ler_documento',
         'read_skill_reference',
       ].includes(name);
@@ -335,8 +314,8 @@ export function applyPreviewPolicy(
       if (
         nativeRead ||
         (catalog?.category === 'read' && (p.contactId !== null || SCENARIO_READS.has(name))) ||
-        // #2147/#4317 — leitura de servidor MCP externo (da organização ou do
-        // PRÓPRIO agente):
+
+
         (!catalog && ehLeituraRemota(definition))
       )
         return [name, definition];
@@ -350,50 +329,50 @@ export function applyPreviewPolicy(
                 args && typeof args === 'object' && 'body' in args && typeof args.body === 'string'
                   ? args.body
                   : '';
-              // Duas fotos na mesma mensagem não existem (Spec 25 R4): mesma recusa do envio
-              // real, antes de qualquer preparo de mídia.
-              const pediuFotoDoCatalogo =
+
+
+              const requestedPhotoOfCatalog =
                 args &&
                 typeof args === 'object' &&
                 'produto_codigo' in args &&
                 typeof args.produto_codigo === 'string' &&
                 args.produto_codigo.trim() !== '';
-              const pediuImagemPorUrl =
+              const requestedImageByUrl =
                 args && typeof args === 'object' && 'imagem_url' in args && typeof args.imagem_url === 'string'
                   ? args.imagem_url.trim() !== ''
                   : false;
-              if (pediuFotoDoCatalogo && pediuImagemPorUrl) {
+              if (requestedPhotoOfCatalog && requestedImageByUrl) {
                 const message =
                   'Use imagem_url OR produto_codigo, not both in the same message. Send it again with only one of them.';
                 p.result.impediments.push({ code: 'imagem_e_produto_juntos', message });
                 return { ok: false, error: { code: 'imagem_e_produto_juntos', message } };
               }
-              // #2490 — A MESMA preparação do envio real, e na MESMA ordem:
-              const produtoCodigo =
+
+              const productCode =
                 args && typeof args === 'object' && 'produto_codigo' in args
                   ? typeof args.produto_codigo === 'string'
                     ? args.produto_codigo
                     : undefined
                   : undefined;
-              if (produtoCodigo !== undefined && produtoCodigo.trim() !== '') {
-                const midia = await prepararMidiaNoDryRun(prepararMidia, produtoCodigo);
-                p.result.midia.push(midia);
-                // Falha de mídia NÃO vira candidato: sem degradar para só texto,
-                // sem aprovar o teste com a foto pendente (issue #2490, item 6).
-                if (midia.falha) {
-                  p.result.impediments.push({ code: midia.falha.code, message: midia.falha.message });
+              if (productCode !== undefined && productCode.trim() !== '') {
+                const media = await prepareMediaInDryRun(prepareMedia, productCode);
+                p.result.midia.push(media);
+
+
+                if (media.falha) {
+                  p.result.impediments.push({ code: media.falha.code, message: media.falha.message });
                   return {
                     ok: false,
-                    error: { code: midia.falha.code, message: midia.falha.message },
+                    error: { code: media.falha.code, message: media.falha.message },
                   };
                 }
-                // Produto sem foto é desfecho LEGÍTIMO do envio real — não é
-                // falha, mas o operador tem de ler que nenhuma imagem sairia.
-                if (midia.fotosCadastradas === 0 && !p.result.warnings.some((w) => w.code === 'midia_sem_fotos'))
+
+
+                if (media.fotosCadastradas === 0 && !p.result.warnings.some((w) => w.code === 'midia_sem_fotos'))
                   p.result.warnings.push({
                     code: 'midia_sem_fotos',
                     message:
-                      `Product ${JSON.stringify(midia.codigo)} has no photos saved: no image would be sent in the real sending — only the text.`,
+                      `Product ${JSON.stringify(media.codigo)} has no photos saved: no image would be sent in the real sending — only the text.`,
                   });
               }
               const materialId =
@@ -405,11 +384,11 @@ export function applyPreviewPolicy(
               if (
                 materialId !== undefined &&
                 materialId.trim() !== '' &&
-                produtoCodigo !== undefined &&
-                produtoCodigo.trim() !== ''
+                productCode !== undefined &&
+                productCode.trim() !== ''
               ) {
-                // A MESMA recusa do turno real: as duas listas competem pela
-                // legenda, e o teste não pode aprovar o que a produção recusa.
+
+
                 const falha = {
                   code: 'material_e_produto_juntos',
                   message:
@@ -419,61 +398,61 @@ export function applyPreviewPolicy(
                 return { ok: false, error: falha };
               }
               if (materialId !== undefined && materialId.trim() !== '') {
-                // #4129 — a MESMA `prepararMaterialDaEmpresa` do envio real:
-                const preparado = prepararMaterial
-                  ? await prepararMaterial(materialId.trim())
+
+                const prepared = prepareMaterial
+                  ? await prepareMaterial(materialId.trim())
                   : ({
                       ok: false as const,
                       code: 'material_nao_preparado',
                       message:
                         "This reply's media wasn't prepared in the test — there's no way to say the material would go out in the real sending. Fix the preparation and run the test again.",
                     } as const);
-                if (!preparado.ok) {
+                if (!prepared.ok) {
                   p.result.materiais.push({
                     materialId: materialId.trim(),
                     nome: null,
                     anexo: null,
-                    falha: { code: preparado.code, message: preparado.message },
+                    falha: { code: prepared.code, message: prepared.message },
                   });
-                  p.result.impediments.push({ code: preparado.code, message: preparado.message });
-                  return { ok: false, error: { code: preparado.code, message: preparado.message } };
+                  p.result.impediments.push({ code: prepared.code, message: prepared.message });
+                  return { ok: false, error: { code: prepared.code, message: prepared.message } };
                 }
                 p.result.materiais.push({
                   materialId: materialId.trim(),
-                  nome: preparado.material.nome,
-                  anexo: preparado.anexo,
+                  nome: prepared.material.nome,
+                  anexo: prepared.anexo,
                 });
               }
               // Foto por URL (Spec 25 R4): na prévia NADA é buscado nem enviado, e a guarda de
               // rede (C6) não roda aqui — só o formato e a procedência são conferidos, sem rede. …
-              const imagemUrl =
+              const imageUrl =
                 args && typeof args === 'object' && 'imagem_url' in args && typeof args.imagem_url === 'string'
                   ? args.imagem_url.trim()
                   : '';
-              let imagemPrevista: string | undefined;
-              if (imagemUrl !== '') {
-                const formato = formatoDeImagemPorUrl(imagemUrl);
-                if (formato.ok && imagemVistaNoTurno && !imagemVistaNoTurno(imagemUrl)) {
-                  imagemPrevista = 'refused: url_fora_dos_resultados';
+              let imagePredicted: string | undefined;
+              if (imageUrl !== '') {
+                const format = formatoDeImagemPorUrl(imageUrl);
+                if (format.ok && imageSeenInTurn && !imageSeenInTurn(imageUrl)) {
+                  imagePredicted = 'refused: url_fora_dos_resultados';
                   p.result.warnings.push({
                     code: 'imagem_recusada',
                     message:
                       'This reply\'s image would be refused (url_fora_dos_resultados): the text would go out without a photo.',
                   });
-                } else if (formato.ok) {
-                  imagemPrevista = 'formato_aceito';
+                } else if (format.ok) {
+                  imagePredicted = 'formato_aceito';
                 } else {
-                  imagemPrevista = `recusada_pelo_formato: ${formato.motivo}`;
+                  imagePredicted = `recusada_pelo_formato: ${format.motivo}`;
                   p.result.warnings.push({
                     code: 'imagem_recusada',
                     message:
-                      `This reply's image would be refused (${formato.motivo}): the text would go out without a photo.`,
+                      `This reply's image would be refused (${format.motivo}): the text would go out without a photo.`,
                   });
                 }
               }
-              const avisos: Array<{ code: string; message: string }> = [];
-              // #2923 — as duas perguntas ao Jev da cadeia (promessa semântica,
-              // F4-02, e conferência de fato, 6.3) saem juntas, como em …
+              const noticesLocal: Array<{ code: string; message: string }> = [];
+
+
               const [semanticPromise, factualClaim] = await Promise.all([
                 semanticClassifier ? semanticClassifier(body) : Promise.resolve(null),
                 conferirAfirmacoes ? conferirAfirmacoes(body) : Promise.resolve(null),
@@ -482,14 +461,14 @@ export function applyPreviewPolicy(
                 {
                   ...ctx,
                   ...liveContext?.(),
-                  // #4592 — leitura VIVA do sinal de caso, no instante do
+
                   // `send_message`:
-                  ...(casoHumanoSimuladoNesteTurno ? { openedCaseThisTurn: true } : {}),
+                  ...(caseHumanSimulatedThisTurn ? { openedCaseThisTurn: true } : {}),
                   body,
                   semanticPromise,
                   factualClaim,
                 },
-                p.kind === 'sandbox' ? gatesDoSandbox(avisos) : BEFORE_SEND_GATES,
+                p.kind === 'sandbox' ? gatesOfSandbox(noticesLocal) : BEFORE_SEND_GATES,
               );
               if (result.veto) {
                 p.result.impediments.push({ code: result.veto.code, message: result.veto.message });
@@ -504,10 +483,10 @@ export function applyPreviewPolicy(
                   error: { code: result.veto.code, message: result.veto.message },
                 };
               }
-              // O aviso acompanha um candidato; vetado por outro gate, o impedimento já diz.
-              for (const aviso of avisos)
-                if (!p.result.warnings.some((w) => w.code === aviso.code))
-                  p.result.warnings.push(aviso);
+
+              for (const notice of noticesLocal)
+                if (!p.result.warnings.some((w) => w.code === notice.code))
+                  p.result.warnings.push(notice);
               p.result.candidates.push({
                 body: result.body,
                 citations: citations(),
@@ -517,8 +496,8 @@ export function applyPreviewPolicy(
                 ok: true,
                 status: p.kind === 'sandbox' ? 'simulated' : 'awaiting_approval',
                 message: 'Reply proposed. No message sent. End the turn.',
-                // Foto por URL: nada foi buscado nem enviado; `foto_prevista` diz o que o envio real faria.
-                ...(imagemPrevista !== undefined ? { foto_enviada: false, foto_prevista: imagemPrevista } : {}),
+
+                ...(imagePredicted !== undefined ? { foto_enviada: false, foto_prevista: imagePredicted } : {}),
               };
             }
             if (catalog?.category === 'read')
@@ -541,10 +520,10 @@ export function applyPreviewPolicy(
                 'provide_case_update',
               ].includes(name)
             ) {
-              // #4592 — a MESMA whitelist que o turno real aplica antes de gravar
+
               // (`openHumanCaseInputSchema`, `.strict()`):
               if (name === 'open_human_case' && openHumanCaseInputSchema.safeParse(args).success)
-                casoHumanoSimuladoNesteTurno = true;
+                caseHumanSimulatedThisTurn = true;
               p.result.proposals.push({ tool: name, arguments: args });
               return {
                 ok: true,

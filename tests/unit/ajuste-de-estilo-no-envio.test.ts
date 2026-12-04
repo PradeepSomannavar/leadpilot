@@ -3,44 +3,44 @@ import { describe, expect, it, vi } from "vitest";
 
 import { runBeforeSend, type RunBeforeSendArgs } from "@/lib/agent-engine/guardrails/before-send";
 
-type Eventos = string[];
+type Events = string[];
 
-function poolFalso(
-  eventos: Eventos,
-  opcoes: { ligado?: boolean; falharNoEstilo?: boolean } = {},
+function poolFalse(
+  events: Events,
+  options: { ligado?: boolean; falharNoEstilo?: boolean } = {},
 ) {
-  const estilo = (s: string): { rows: unknown[] } | null => {
+  const style = (s: string): { rows: unknown[] } | null => {
     if (!s.includes("org_guardrail_layers") || !s.includes("any(")) return null;
-    eventos.push("le_estilo");
-    if (opcoes.falharNoEstilo === true) throw new Error("db indisponível");
+    events.push("le_estilo");
+    if (options.falharNoEstilo === true) throw new Error("db indisponível");
     return {
-      rows: opcoes.ligado === true ? [{ layer: "estilo:sem_travessao_longo", enabled: true }] : [],
+      rows: options.ligado === true ? [{ layer: "estilo:sem_travessao_longo", enabled: true }] : [],
     };
   };
   const client = {
     query: vi.fn(async (sql: string): Promise<{ rows: unknown[] }> => {
       const s = String(sql).toLowerCase().trim();
-      const doEstilo = estilo(s);
-      if (doEstilo !== null) return doEstilo;
-      if (s.includes("pg_advisory_xact_lock")) eventos.push("lock");
-      if (s === "begin") eventos.push("begin");
-      if (s === "commit") eventos.push("commit");
-      if (s === "rollback") eventos.push("rollback");
+      const ofStyle = style(s);
+      if (ofStyle !== null) return ofStyle;
+      if (s.includes("pg_advisory_xact_lock")) events.push("lock");
+      if (s === "begin") events.push("begin");
+      if (s === "commit") events.push("commit");
+      if (s === "rollback") events.push("rollback");
       return { rows: [] };
     }),
     release: vi.fn(),
   };
   const pool = {
     connect: vi.fn(async () => {
-      eventos.push("connect");
+      events.push("connect");
       return client;
     }),
-    query: vi.fn(async (sql: string) => estilo(String(sql).toLowerCase().trim()) ?? { rows: [{ id: "trace-1" }] }),
+    query: vi.fn(async (sql: string) => style(String(sql).toLowerCase().trim()) ?? { rows: [{ id: "trace-1" }] }),
   };
   return { pool: pool as unknown as pg.Pool, client };
 }
 
-function argsDoTurno(pool: pg.Pool, extras: Partial<RunBeforeSendArgs> = {}): RunBeforeSendArgs {
+function argsOfShift(pool: pg.Pool, extras: Partial<RunBeforeSendArgs> = {}): RunBeforeSendArgs {
   return {
     pool,
     log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -56,132 +56,132 @@ function argsDoTurno(pool: pg.Pool, extras: Partial<RunBeforeSendArgs> = {}): Ru
     sleep: async () => {},
     gates: [],
     send: async () => ({ kind: "sent", idempotencyKey: "k", messageId: "m" }),
-    // A PRESENÇA deste campo é o marcador de "corpo escrito pela IA" — é o que
-    // separa o texto do modelo de template, resposta aprovada e aviso de código.
+
+
     enforceInternalVocabulary: true,
     ...extras,
   };
 }
 
-describe("o ajuste de estilo alcança o texto que sai", () => {
-  it("o corpo que chega ao canal é o reescrito, não o do modelo", async () => {
-    const eventos: Eventos = [];
-    const { pool } = poolFalso(eventos, { ligado: true });
-    let enviado = "";
+describe("style adjustment achieves the text that comes out", () => {
+  it("the body that arrives at the channel is the rewritten one, not that of the model", async () => {
+    const events: Events = [];
+    const { pool } = poolFalse(events, { ligado: true });
+    let sent = "";
 
     const r = await runBeforeSend(
-      argsDoTurno(pool, {
+      argsOfShift(pool, {
         send: async (body) => {
-          enviado = body;
+          sent = body;
           return { kind: "sent", idempotencyKey: "k", messageId: "m1" };
         },
       }),
     );
 
     expect(r.status).toBe("sent");
-    expect(enviado).toBe("Olá, segue o orçamento");
+    expect(sent).toBe("Olá, segue o orçamento");
   });
 
-  it("com a preferência DESLIGADA o texto do modelo sai intacto", async () => {
-    // O controle: sem ele, uma função que reescrevesse sempre passaria no caso
-    // acima — e o default do produto (#378) é não mexer no texto de ninguém.
-    const eventos: Eventos = [];
-    const { pool } = poolFalso(eventos, { ligado: false });
-    let enviado = "";
+  it("with the preference OFF the model text is left intact", async () => {
+
+
+    const events: Events = [];
+    const { pool } = poolFalse(events, { ligado: false });
+    let sent = "";
 
     await runBeforeSend(
-      argsDoTurno(pool, {
+      argsOfShift(pool, {
         send: async (body) => {
-          enviado = body;
+          sent = body;
           return { kind: "sent", idempotencyKey: "k", messageId: "m2" };
         },
       }),
     );
 
-    expect(enviado).toBe("Olá — segue o orçamento");
+    expect(sent).toBe("Olá — segue o orçamento");
   });
 
-  it("a preferência é lida ANTES do begin — consulta que falha não envenena a transação", async () => {
-    const eventos: Eventos = [];
-    const { pool } = poolFalso(eventos, { ligado: true });
+  it("preference is read BEFORE begin — query that fails does not poison the transaction", async () => {
+    const events: Events = [];
+    const { pool } = poolFalse(events, { ligado: true });
 
-    await runBeforeSend(argsDoTurno(pool));
+    await runBeforeSend(argsOfShift(pool));
 
-    expect(eventos.indexOf("le_estilo")).toBeGreaterThan(-1);
-    expect(eventos.indexOf("le_estilo")).toBeLessThan(eventos.indexOf("connect"));
-    expect(eventos.indexOf("le_estilo")).toBeLessThan(eventos.indexOf("begin"));
+    expect(events.indexOf("le_estilo")).toBeGreaterThan(-1);
+    expect(events.indexOf("le_estilo")).toBeLessThan(events.indexOf("connect"));
+    expect(events.indexOf("le_estilo")).toBeLessThan(events.indexOf("begin"));
   });
 
-  it("a reescrita entra no trace, com o ajuste ligado e sem o corpo", async () => {
-    const eventos: Eventos = [];
-    const { pool } = poolFalso(eventos, { ligado: true });
+  it("the rewrite enters the trace, with the adjustment turned on and without the body", async () => {
+    const events: Events = [];
+    const { pool } = poolFalse(events, { ligado: true });
 
-    const r = await runBeforeSend(argsDoTurno(pool));
+    const r = await runBeforeSend(argsOfShift(pool));
 
     expect(r.status).toBe("sent");
-    const linha = r.trace.find((t) => t.gate === "ajustes_de_estilo");
-    expect(linha, "a reescrita não deixou rastro nenhum").toBeDefined();
-    expect(linha!.verdict).toBe("pass");
-    expect(linha!.code).toBe("aplicado");
-    expect(linha!.detail?.ligados).toBe("sem_travessao_longo");
-    // Sem PII: o trace leva rótulos e números, nunca o texto.
-    expect(JSON.stringify(linha)).not.toContain("orçamento");
+    const row = r.trace.find((t) => t.gate === "ajustes_de_estilo");
+    expect(row, "a reescrita não deixou rastro nenhum").toBeDefined();
+    expect(row!.verdict).toBe("pass");
+    expect(row!.code).toBe("aplicado");
+    expect(row!.detail?.ligados).toBe("sem_travessao_longo");
+
+    expect(JSON.stringify(row)).not.toContain("orçamento");
   });
 
-  it("texto sem travessão, com a preferência ligada, registra `sem_mudanca`", async () => {
-    const eventos: Eventos = [];
-    const { pool } = poolFalso(eventos, { ligado: true });
+  it("text without a dash, with the preference turned on, registers `sem_mudanca`", async () => {
+    const events: Events = [];
+    const { pool } = poolFalse(events, { ligado: true });
 
-    const r = await runBeforeSend(argsDoTurno(pool, { body: "Olá, segue o orçamento" }));
+    const r = await runBeforeSend(argsOfShift(pool, { body: "Olá, segue o orçamento" }));
 
-    const linha = r.trace.find((t) => t.gate === "ajustes_de_estilo");
-    expect(linha?.verdict).toBe("skipped");
-    expect(linha?.code).toBe("sem_mudanca");
+    const row = r.trace.find((t) => t.gate === "ajustes_de_estilo");
+    expect(row?.verdict).toBe("skipped");
+    expect(row?.code).toBe("sem_mudanca");
   });
 
-  it("falha ao ler a preferência: o envio acontece e o trace diz que NÃO se soube perguntar", async () => {
-    const eventos: Eventos = [];
-    const { pool } = poolFalso(eventos, { falharNoEstilo: true });
-    let enviado = "";
+  it("Failed to read the preference: sending happens and the trace says it was NOT known to ask", async () => {
+    const events: Events = [];
+    const { pool } = poolFalse(events, { falharNoEstilo: true });
+    let sent = "";
 
     const r = await runBeforeSend(
-      argsDoTurno(pool, {
+      argsOfShift(pool, {
         send: async (body) => {
-          enviado = body;
+          sent = body;
           return { kind: "sent", idempotencyKey: "k", messageId: "m3" };
         },
       }),
     );
 
     expect(r.status).toBe("sent");
-    expect(enviado).toBe("Olá — segue o orçamento");
-    const linha = r.trace.find((t) => t.gate === "ajustes_de_estilo");
-    expect(linha?.verdict).toBe("skipped");
-    expect(linha?.code).toBe("leitura_falhou");
-    // E a transação seguiu normalmente: a leitura falhou ANTES do `begin`.
-    expect(eventos).toContain("commit");
-    expect(eventos).not.toContain("rollback");
+    expect(sent).toBe("Olá — segue o orçamento");
+    const row = r.trace.find((t) => t.gate === "ajustes_de_estilo");
+    expect(row?.verdict).toBe("skipped");
+    expect(row?.code).toBe("leitura_falhou");
+
+    expect(events).toContain("commit");
+    expect(events).not.toContain("rollback");
   });
 
-  it("envio que NÃO é do modelo não passa por preferência de estilo nenhuma", async () => {
-    // Template, resposta aprovada e aviso de código não têm `enforceInternalVocabulary`.
-    // Sem este caso, o ajuste vazaria para texto que a organização escreveu à mão.
-    const eventos: Eventos = [];
-    const { pool } = poolFalso(eventos, { ligado: true });
-    let enviado = "";
+  it("shipping that is NOT the model does not reflect any style preference", async () => {
+
+
+    const events: Events = [];
+    const { pool } = poolFalse(events, { ligado: true });
+    let sent = "";
 
     const r = await runBeforeSend({
-      ...argsDoTurno(pool, {
+      ...argsOfShift(pool, {
         send: async (body) => {
-          enviado = body;
+          sent = body;
           return { kind: "sent", idempotencyKey: "k", messageId: "m4" };
         },
       }),
       enforceInternalVocabulary: undefined,
     });
 
-    expect(enviado).toBe("Olá — segue o orçamento");
-    expect(eventos).not.toContain("le_estilo");
+    expect(sent).toBe("Olá — segue o orçamento");
+    expect(events).not.toContain("le_estilo");
     expect(r.status === "sent" && r.trace.some((t) => t.gate === "ajustes_de_estilo")).toBe(false);
   });
 });

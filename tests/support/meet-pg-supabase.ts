@@ -1,7 +1,7 @@
 import type pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
-/** Ponte PostgREST→SQL apenas do harness efêmero. As regras, RPCs e tabelas são reais.
- * Não implementa HTTP Supabase/RLS de sessão; ACL humana é provada por SET ROLE. */
+
+
 export function meetPgSupabase(pool: pg.Pool) {
   const errors: unknown[] = [];
   const identifier = (s: string) => {
@@ -21,14 +21,14 @@ export function meetPgSupabase(pool: pg.Pool) {
       this.cols = cols;
       return this;
     }
-    insert(data: Record<string, unknown>) {
+    insert(date: Record<string, unknown>) {
       this.mode = "insert";
-      this.data = data;
+      this.data = date;
       return this;
     }
-    update(data: Record<string, unknown>) {
+    update(date: Record<string, unknown>) {
       this.mode = "update";
-      this.data = data;
+      this.data = date;
       return this;
     }
     delete() {
@@ -73,9 +73,9 @@ export function meetPgSupabase(pool: pg.Pool) {
     }
     then<A = Result, B = never>(
       yes?: ((value: Result) => A | PromiseLike<A>) | null,
-      no?: ((reason: unknown) => B | PromiseLike<B>) | null,
+      inValue?: ((reason: unknown) => B | PromiseLike<B>) | null,
     ): PromiseLike<A | B> {
-      return this.execute().then(yes, no);
+      return this.execute().then(yes, inValue);
     }
     async execute(): Promise<Result> {
       try {

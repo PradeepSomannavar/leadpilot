@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Emergência: redefine a senha de um usuário (ex: o dono se trancou pra fora).
-# Não há reset por e-mail sem SMTP, então isto usa a admin API do Supabase.
+# Emergency: resets a user's password (e.g. the owner locked himself out).
+# There is no email reset without SMTP, so this uses Supabase's admin API.
 #
 #   bash hostgator-setup-kit/reset-password.sh dono@empresa.com
 source "$(dirname "$0")/_common.sh"

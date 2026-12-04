@@ -1,7 +1,3 @@
-/**
- * Enriquecimento de empresa via BrasilAPI — não bloqueia o INSERT.
- * Atualiza enrichment_status e brasilapi_raw; pronto para retry.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -13,14 +9,10 @@ import { logger } from "@/lib/logger";
 
 type SB = SupabaseClient;
 
-/**
- * A resposta da BrasilAPI traz o quadro de sócios (`qsa`): nome e parte do CPF
- * de gente que não é cliente de ninguém aqui.
- */
-function semSocios(raw: unknown): Record<string, unknown> | null {
+function withoutPartners(raw: unknown): Record<string, unknown> | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
-  const { qsa: _qsa, ...resto } = raw as Record<string, unknown>;
-  return resto;
+  const { qsa: _qsa, ...rest } = raw as Record<string, unknown>;
+  return rest;
 }
 
 export async function enrichCompanyFromBrasilApi(
@@ -71,8 +63,6 @@ export async function enrichCompanyFromBrasilApi(
         enrichment_error: `${result.code}: ${result.message}`,
         enriched_at: new Date().toISOString(),
         normalized_cnpj: normalized,
-        // Uma falha de enriquecimento NÃO pode trocar o CNPJ formatado pelo
-        // valor sem máscara (relato #1937:
         cnpj: formatCnpj(normalized),
       })
       .eq("organization_id", organizationId)
@@ -95,7 +85,7 @@ export async function enrichCompanyFromBrasilApi(
       enrichment_status: "completed",
       enrichment_error: null,
       enriched_at: new Date().toISOString(),
-      brasilapi_raw: semSocios(result.raw),
+      brasilapi_raw: withoutPartners(result.raw),
     })
     .eq("organization_id", organizationId)
     .eq("id", companyId);

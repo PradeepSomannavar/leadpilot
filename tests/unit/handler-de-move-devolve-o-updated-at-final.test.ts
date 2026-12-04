@@ -17,7 +17,7 @@ vi.mock("@/lib/atendimento/origem", () => ({
   observeServiceOrigin: vi.fn(async () => null),
 }));
 const rpcDoAdmin = vi.hoisted(() =>
-  vi.fn((_funcao: string, _args: unknown) => Promise.resolve({ error: null })),
+  vi.fn((functionValue: string, args: unknown) => Promise.resolve({ error: null })),
 );
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: vi.fn(() => ({ rpc: rpcDoAdmin })),
@@ -28,54 +28,54 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const LEAD = "33333333-3333-4333-8333-333333333333";
-const FUNIL = "44444444-4444-4444-8444-444444444444";
-const ETAPA_A = "55555555-5555-4555-8555-555555555555";
-const ETAPA_B = "66666666-6666-4666-8666-666666666666";
+const PIPELINE = "44444444-4444-4444-8444-444444444444";
+const STAGE = "55555555-5555-4555-8555-555555555555";
+const STAGE_B = "66666666-6666-4666-8666-666666666666";
 
-const CARREGADO = "2026-09-15T12:00:00.000Z";
-/** O `updated_at` logo depois do UPDATE que move a etapa. */
-const DEPOIS_DO_MOVE = "2026-09-15T12:00:01.000Z";
-/** O `updated_at` depois que o gatilho de `last_activity_at` escreve no lead de novo. */
-const DEPOIS_DA_ATIVIDADE = "2026-09-15T12:00:01.500Z";
+const LOADED = "2026-09-15T12:00:00.000Z";
 
-/** Banco falso com a cascata real: gravar a atividade troca o `updated_at`. */
-function bancoFalso(
-  statusDepoisDoUpdate = "open",
-  settingsDoFunil: unknown = null,
-  /** Colunas extras da etapa de destino (`is_won`, por exemplo). */
+const AFTER_MOVE = "2026-09-15T12:00:01.000Z";
+
+const AFTER_OF_ACTIVITY = "2026-09-15T12:00:01.500Z";
+
+
+function databaseFalse(
+  statusAfterUpdate = "open",
+  settingsPipeline: unknown = null,
+
   stageExtra: Record<string, unknown> = {},
 ) {
-  const banco = { updatedAt: CARREGADO, stageId: ETAPA_A, status: "open" };
+  const database = { updatedAt: LOADED, stageId: STAGE, status: "open" };
   vi.mocked(emitLeadActivity).mockImplementation(async () => {
-    banco.updatedAt = DEPOIS_DA_ATIVIDADE;
+    database.updatedAt = AFTER_OF_ACTIVITY;
     return { ok: true } as never;
   });
 
   const lead = () => ({
     id: LEAD,
     organization_id: ORG,
-    pipeline_id: FUNIL,
-    stage_id: banco.stageId,
+    pipeline_id: PIPELINE,
+    stage_id: database.stageId,
     contact_id: null,
-    status: banco.status,
+    status: database.status,
     lost_reason: null,
-    updated_at: banco.updatedAt,
+    updated_at: database.updatedAt,
     custom_fields: {} as Record<string, unknown>,
     won_reason: null,
   });
 
-  const from = (tabela: string) => {
-    if (tabela === "crm_pipelines") {
+  const from = (table: string) => {
+    if (table === "crm_pipelines") {
       const chain: Record<string, unknown> = {};
       chain.select = () => chain;
       chain.eq = () => chain;
-      chain.maybeSingle = async () => ({ data: { settings: settingsDoFunil }, error: null });
+      chain.maybeSingle = async () => ({ data: { settings: settingsPipeline }, error: null });
       return chain;
     }
-    if (tabela === "crm_stages") {
+    if (table === "crm_stages") {
       const chain: Record<string, unknown> = {};
       chain.select = () => chain;
-      chain.eq = (_col: string, id: string) => {
+      chain.eq = (col: string, id: string) => {
         chain.id = id;
         return chain;
       };
@@ -85,7 +85,7 @@ function bancoFalso(
         data: {
           id: chain.id,
           organization_id: ORG,
-          pipeline_id: FUNIL,
+          pipeline_id: PIPELINE,
           name: "Stage",
           is_lost: false,
           ...stageExtra,
@@ -94,7 +94,7 @@ function bancoFalso(
       });
       return chain;
     }
-    if (tabela === "crm_lead_activities") {
+    if (table === "crm_lead_activities") {
       const chain: Record<string, unknown> = {};
       chain.select = () => chain;
       chain.eq = () => chain;
@@ -102,32 +102,32 @@ function bancoFalso(
       chain.limit = async () => ({ data: [], error: null });
       return chain;
     }
-    if (tabela === "crm_leads") {
+    if (table === "crm_leads") {
       return {
         select: () => {
-          const leitura: Record<string, unknown> = {};
-          leitura.eq = () => leitura;
-          leitura.order = () => leitura;
-          leitura.limit = () => leitura;
-          leitura.maybeSingle = async () => ({ data: lead(), error: null });
-          return leitura;
+          const reading: Record<string, unknown> = {};
+          reading.eq = () => reading;
+          reading.order = () => reading;
+          reading.limit = () => reading;
+          reading.maybeSingle = async () => ({ data: lead(), error: null });
+          return reading;
         },
-        update: (valores: { stage_id: string }) => {
-          const escrita: Record<string, unknown> = {};
-          escrita.eq = () => escrita;
-          escrita.select = () => escrita;
-          escrita.maybeSingle = async () => {
-            banco.stageId = valores.stage_id;
-            banco.updatedAt = DEPOIS_DO_MOVE;
-            // O que `trg_crm_lead_close_on_stage` (BEFORE) escreve na mesma linha.
-            banco.status = statusDepoisDoUpdate;
+        update: (values: { stage_id: string }) => {
+          const write: Record<string, unknown> = {};
+          write.eq = () => write;
+          write.select = () => write;
+          write.maybeSingle = async () => {
+            database.stageId = values.stage_id;
+            database.updatedAt = AFTER_MOVE;
+
+            database.status = statusAfterUpdate;
             return { data: lead(), error: null };
           };
-          return escrita;
+          return write;
         },
       };
     }
-    throw new Error(`tabela inesperada: ${tabela}`);
+    throw new Error(`tabela inesperada: ${table}`);
   };
 
   return { from };
@@ -145,31 +145,31 @@ beforeEach(() => {
 });
 
 describe("moveLeadHandler", () => {
-  it("devolve o updated_at FINAL, depois da atividade que o próprio move grava", async () => {
-    const devolvido = (await moveLeadHandler(bancoFalso() as never, ctx, LEAD, {
-      to_stage_id: ETAPA_B,
+  it("returns the updated_at FINAL, after the activity that the move itself records", async () => {
+    const returned = (await moveLeadHandler(databaseFalse() as never, ctx, LEAD, {
+      to_stage_id: STAGE_B,
       position_in_stage: 1500,
     })) as { stage_id: string; updated_at: string };
 
-    expect(devolvido.stage_id).toBe(ETAPA_B);
-    expect(devolvido.updated_at).toBe(DEPOIS_DA_ATIVIDADE);
+    expect(returned.stage_id).toBe(STAGE_B);
+    expect(returned.updated_at).toBe(AFTER_OF_ACTIVITY);
   });
 
-  const CAMPOS_EXIGIDOS = {
+  const FIELDS_EXIGIDOS = {
     fields: [
       {
         key: "concorrente",
         label: "Concorrente",
         type: "text",
-        obrigatorio_em: { etapas: [ETAPA_B] },
+        obrigatorio_em: { etapas: [STAGE_B] },
       },
     ],
   };
 
-  it("etapa que exige campo vazio: ApiError 422 required_fields_missing com o faltando", async () => {
+  it("step that requires empty field: ApiError 422 required_fields_missing with missing", async () => {
     await expect(
-      moveLeadHandler(bancoFalso("open", CAMPOS_EXIGIDOS) as never, ctx, LEAD, {
-        to_stage_id: ETAPA_B,
+      moveLeadHandler(databaseFalse("open", FIELDS_EXIGIDOS) as never, ctx, LEAD, {
+        to_stage_id: STAGE_B,
       }),
     ).rejects.toMatchObject({
       status: 422,
@@ -178,22 +178,22 @@ describe("moveLeadHandler", () => {
     });
   });
 
-  it("funil sem obrigatorio_em continua movendo (controle do critério 3)", async () => {
-    const devolvido = (await moveLeadHandler(
-      bancoFalso("open", {
+  it("funnel without mandatory_em continues moving (criterion 3 control)", async () => {
+    const returned = (await moveLeadHandler(
+      databaseFalse("open", {
         fields: [{ key: "concorrente", label: "Concorrente", type: "text", required: true }],
       }) as never,
       ctx,
       LEAD,
-      { to_stage_id: ETAPA_B },
+      { to_stage_id: STAGE_B },
     )) as { stage_id: string };
 
-    expect(devolvido.stage_id).toBe(ETAPA_B);
+    expect(returned.stage_id).toBe(STAGE_B);
   });
 
-  it("o evento `lead.stage_changed` leva o status que o gatilho do UPDATE escreveu", async () => {
-    await moveLeadHandler(bancoFalso("won") as never, ctx, LEAD, {
-      to_stage_id: ETAPA_B,
+  it("the `lead.stage_changed` event takes the status that the UPDATE trigger wrote", async () => {
+    await moveLeadHandler(databaseFalse("won") as never, ctx, LEAD, {
+      to_stage_id: STAGE_B,
     });
 
     expect(rpcDoAdmin).toHaveBeenCalledWith(
@@ -205,47 +205,47 @@ describe("moveLeadHandler", () => {
     );
   });
 
-  const EXIGENTE_NAS_DUAS = {
+  const EXIGENTE_IN_TWO = {
     fields: [
       {
         key: "concorrente",
         label: "Concorrente",
         type: "text",
-        obrigatorio_em: { etapas: [ETAPA_A, ETAPA_B] },
+        obrigatorio_em: { etapas: [STAGE, STAGE_B] },
       },
     ],
   };
 
-  it("mesma etapa passa: reordenar dentro da coluna exigente não cai na régua", async () => {
-    const devolvido = (await moveLeadHandler(
-      bancoFalso("open", EXIGENTE_NAS_DUAS) as never,
+  it("same step passes: reordering within the demanding column does not fall within the ruler", async () => {
+    const returned = (await moveLeadHandler(
+      databaseFalse("open", EXIGENTE_IN_TWO) as never,
       ctx,
       LEAD,
-      { to_stage_id: ETAPA_A, position_in_stage: 1500 },
+      { to_stage_id: STAGE, position_in_stage: 1500 },
     )) as { stage_id: string };
 
-    // A escrita aconteceu (a posição muda) — o negócio não foi devolvido.
-    expect(devolvido.stage_id).toBe(ETAPA_A);
+
+    expect(returned.stage_id).toBe(STAGE);
   });
 
-  it("a mudança de etapa de verdade continua barrada (o atalho não vira buraco)", async () => {
+  it("the actual step change remains blocked (the shortcut does not turn into a hole)", async () => {
     await expect(
-      moveLeadHandler(bancoFalso("open", EXIGENTE_NAS_DUAS) as never, ctx, LEAD, {
-        to_stage_id: ETAPA_B,
+      moveLeadHandler(databaseFalse("open", EXIGENTE_IN_TWO) as never, ctx, LEAD, {
+        to_stage_id: STAGE_B,
       }),
     ).rejects.toMatchObject({ status: 422, code: "required_fields_missing" });
   });
 
-  it("mesma etapa na coluna Ganho: `won_reason_required` não trava a reordenação", async () => {
-    // O negócio antigo da coluna tem `won_reason` nulo — exigir o motivo DELE ao
-    // reordenar tornaria o ganho impossível de reordenar para sempre.
-    const devolvido = (await moveLeadHandler(
-      bancoFalso("open", { won_reason_required: true }, { is_won: true }) as never,
+  it("same step in the Gain column: `won_reason_required` does not stop the reordering", async () => {
+
+
+    const returned = (await moveLeadHandler(
+      databaseFalse("open", { won_reason_required: true }, { is_won: true }) as never,
       ctx,
       LEAD,
-      { to_stage_id: ETAPA_A, position_in_stage: 2500 },
+      { to_stage_id: STAGE, position_in_stage: 2500 },
     )) as { stage_id: string };
 
-    expect(devolvido.stage_id).toBe(ETAPA_A);
+    expect(returned.stage_id).toBe(STAGE);
   });
 });

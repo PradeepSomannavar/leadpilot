@@ -9,7 +9,7 @@ import {
 import { recusaDeMotivoForaDoVocabulario } from "./motivo-da-perda";
 
 describe("motivosComCategoriaDoFunil (#1537)", () => {
-  it("lê texto puro e objeto na MESMA lista, sem migrar nada", () => {
+  it("reads plain text and object in SAME list without migration", () => {
     const settings = {
       lost_reasons: ["Adiou", { label: "Não tinha o perfil", categoria: "Mérito" }],
     };
@@ -17,18 +17,18 @@ describe("motivosComCategoriaDoFunil (#1537)", () => {
       { valor: "Adiou" },
       { valor: "Não tinha o perfil", categoria: "Mérito" },
     ]);
-    // O contrato antigo (só rótulos) segue intacto — é o que as telas usam.
+
     expect(motivosDoFunil(settings)).toEqual(["Adiou", "Não tinha o perfil"]);
   });
 
-  it("sem `lost_reasons` ou sem array é lista vazia, nunca exceção", () => {
+  it("missing `lost_reasons` or non-array returns empty list, never exception", () => {
     expect(motivosComCategoriaDoFunil(null)).toEqual([]);
     expect(motivosComCategoriaDoFunil(undefined)).toEqual([]);
     expect(motivosComCategoriaDoFunil({})).toEqual([]);
     expect(motivosComCategoriaDoFunil({ lost_reasons: "Price" })).toEqual([]);
   });
 
-  it("item sujo não derruba os bons: objeto sem label sai, categoria vazia fica só no motivo", () => {
+  it("dirty item does not break good ones: missing label drops object, empty category stays on reason only", () => {
     const settings = {
       lost_reasons: [
         { categoria: "Client" },
@@ -43,76 +43,76 @@ describe("motivosComCategoriaDoFunil (#1537)", () => {
     ]);
   });
 
-  it("deduplica por rótulo aparado e preserva o texto COMO ESTÁ NO BANCO", () => {
+  it("deduplicates by trimmed label and preserves text AS STORED", () => {
     const settings = { lost_reasons: ["Price", "Price"] };
     expect(motivosComCategoriaDoFunil(settings)).toEqual([{ valor: "Price" }]);
   });
 
-  it("rótulo além do teto do PATCH não entra", () => {
+  it("label above PATCH cap stays out", () => {
     expect(motivosComCategoriaDoFunil({ lost_reasons: ["x".repeat(81)] })).toEqual([]);
   });
 });
 
 describe("categoriaDoMotivo (#1537)", () => {
-  it("a categoria DO FUNIL sobrescreve a padrão do canônico", () => {
+  it("PIPELINE category overrides canonical default", () => {
     const settings = { lost_reasons: [{ label: "price", categoria: "Concorrência" }] };
     expect(categoriaDoMotivo("price", settings)).toBe("Concorrência");
   });
 
-  it("motivo canônico cadastrado como TEXTO PURO herda o padrão", () => {
+  it("canonical reason registered as PLAIN TEXT inherits default", () => {
     expect(categoriaDoMotivo("price", { lost_reasons: ["price"] })).toBe("Nós");
     expect(categoriaDoMotivo("no_response", {})).toBe("Ausência");
     expect(categoriaDoMotivo("cancelled_by_customer", null)).toBe("Client");
   });
 
-  it("`other` e motivos inventados ficam SEM categoria — não se inventa fato", () => {
+  it("`other` and invented reasons remain uncategorized: no invented facts", () => {
     expect(categoriaDoMotivo("other", {})).toBeUndefined();
     expect(categoriaDoMotivo("motivo_do_operador", { lost_reasons: ["motivo_do_operador"] })).toBeUndefined();
     expect(categoriaDoMotivo("", {})).toBeUndefined();
     expect(categoriaDoMotivo("   ", {})).toBeUndefined();
   });
 
-  it("motivo de sistema não ganha categoria: transferência não é perda", () => {
+  it("system reason gets no category: transfer is not loss", () => {
     expect(categoriaDoMotivo("moved_to_another_pipeline", {})).toBeUndefined();
   });
 });
 
-describe("motivosDaCategoria (#1537) — o filtro de categoria vira lista de rótulos", () => {
-  it("junta o padrão do produto com o que os funis cadastraram", () => {
-    const permitidos = motivosDaCategoria(
+describe("motivosDaCategoria (#1537) — category filter becomes label list", () => {
+  it("combines product defaults with registered pipeline reasons", () => {
+    const allowedItems = motivosDaCategoria(
       [{ settings: { lost_reasons: [{ label: "Sem perfil", categoria: "Nós" }] } }],
       "Nós",
     );
-    expect(permitidos).toContain("price");
-    expect(permitidos).toContain("product_unavailable");
-    expect(permitidos).toContain("Sem perfil");
-    expect(permitidos).not.toContain("no_response");
+    expect(allowedItems).toContain("price");
+    expect(allowedItems).toContain("product_unavailable");
+    expect(allowedItems).toContain("Sem perfil");
+    expect(allowedItems).not.toContain("no_response");
   });
 
-  it("sem funil nenhum só o padrão responde", () => {
+  it("without pipelines only defaults answer", () => {
     expect(motivosDaCategoria([], "Ausência")).toEqual(["no_response"]);
   });
 
-  it("categoria vazia ou desconhecida devolve lista vazia — filtro que acha nada", () => {
+  it("empty or unknown category returns empty list: filter matches nothing", () => {
     expect(motivosDaCategoria([], "")).toEqual([]);
     expect(motivosDaCategoria([], "Inexistente")).toEqual([]);
   });
 });
 
-describe("recusaDeMotivoForaDoVocabulario aceita motivo com categoria (#1537)", () => {
-  const settingsDoFunil = {
+describe("recusaDeMotivoForaDoVocabulario accepts categorized reason (#1537)", () => {
+  const settingsOfPipeline = {
     lost_reasons: ["Adiou", { label: "Não tinha o perfil", categoria: "Mérito" }],
   };
 
-  it("o label do objeto é aceito, como o trigger aceita", () => {
+  it("object label accepted as trigger accepts it", () => {
     expect(
-      recusaDeMotivoForaDoVocabulario({ motivo: "Não tinha o perfil", settingsDoFunil }),
+      recusaDeMotivoForaDoVocabulario({ motivo: "Não tinha o perfil", settingsDoFunil: settingsOfPipeline }),
     ).toBeNull();
-    expect(recusaDeMotivoForaDoVocabulario({ motivo: "Adiou", settingsDoFunil })).toBeNull();
+    expect(recusaDeMotivoForaDoVocabulario({ motivo: "Adiou", settingsDoFunil: settingsOfPipeline })).toBeNull();
   });
 
-  it("motivo fora da lista continua recusado", () => {
-    expect(recusaDeMotivoForaDoVocabulario({ motivo: "Mérito", settingsDoFunil })?.codigo).toBe(
+  it("unlisted reason still rejected", () => {
+    expect(recusaDeMotivoForaDoVocabulario({ motivo: "Mérito", settingsDoFunil: settingsOfPipeline })?.codigo).toBe(
       "lost_reason_invalid",
     );
   });

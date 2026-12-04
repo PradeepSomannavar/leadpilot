@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ConversationHeader } from "./ConversationHeader";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   auth: {
     user: { id: "u1", support: null } as Record<string, unknown>,
   },
@@ -12,7 +12,7 @@ const estado = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useAuth: () => estado.auth,
+  useAuth: () => state.auth,
   usePermission: () => true,
 }));
 vi.mock("@/hooks/inbox/useClaimConversation", () => ({
@@ -32,7 +32,6 @@ vi.mock("@/hooks/inbox/useResumeAiAttendance", () => ({
 vi.mock("@/hooks/inbox/usePauseAiAttendance", () => ({
   usePauseAiAttendance: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-// "IA com o dono" (#3967) usa `useMutation`: sem o mock, exigiria QueryClientProvider.
 vi.mock("@/hooks/inbox/useIaComDono", () => ({
   useIaComDono: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -41,7 +40,7 @@ vi.mock("@/hooks/contacts/usePersonalContact", () => ({
   useUnmarkPersonalContact: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
-  useAutomaticoAtivo: () => ({ data: estado.automaticoDaOrg }),
+  useAutomaticoAtivo: () => ({ data: state.automaticoDaOrg }),
 }));
 vi.mock("@/hooks/inbox/useEnderecoDaResposta", () => ({
   useEnderecoDaResposta: () => ({ data: undefined }),
@@ -55,15 +54,13 @@ vi.mock("@/components/voice/DialButton", () => ({ DialButton: () => null }));
 vi.mock("@/components/inbox/VideoCallButton", () => ({ VideoCallButton: () => null }));
 vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
   ParticipantesDaConversa: () => null,
-  // O diálogo do convite deixou de morar dentro do menu ⋯ (#3003) e passou a
-  // ser montado pelo cabeçalho: os dois nomes precisam existir no dublê.
   DialogoDeConvite: () => null,
 }));
 vi.mock("@/components/inbox/SnoozeButton", () => ({
   SnoozeButton: () => <button type="button">Remind</button>,
 }));
 
-const INVENTARIO = [
+const INVENTORY = [
   "Search this conversation",
   "Take over",
   "Release",
@@ -80,9 +77,9 @@ const INVENTARIO = [
   "Export conversation",
 ] as const;
 
-const GUIAS_DE_OUTROS_COMPONENTES = ["Remind"];
+const GUIDES_OF_OTHERS_COMPONENTS = ["Remind"];
 
-const CONTATO = {
+const CONTACT = {
   id: "contato-1",
   display_name: "Fulana",
   name: null,
@@ -94,20 +91,17 @@ const CONTATO = {
   force_human: false,
 };
 
-interface Cenario {
+interface Scenario {
   nome: string;
-  /** Sobrescreve a conversa base. */
   conversa?: Record<string, unknown>;
   contato?: Record<string, unknown>;
-  /** Sobrescreve `estado.auth`. */
-  auth?: typeof estado.auth;
+  auth?: typeof state.auth;
   automaticoDaOrg?: boolean | undefined;
-  /** O conjunto EXATO de ações que este cenário oferece. */
   esperadas: string[];
   comBusca?: boolean;
 }
 
-const CENARIO_MAIS_COMPLETO: Cenario = {
+const SCENARIO_MORE_COMPLETE: Scenario = {
   nome: "minha, com o automático calado — o estado que devolve as duas voltas",
   conversa: {
     assigned_to_user_id: "u1",
@@ -115,8 +109,6 @@ const CENARIO_MAIS_COMPLETO: Cenario = {
     bot_silenced_until: new Date(Date.now() + 10 * 60_000).toISOString(),
   },
   esperadas: [
-    // Sem "Assumir": desde o #3003 o cabeçalho não oferece assumir a conversa
-    // que já é sua — era um no-op ao lado de "Liberar" (dois botões, um slot).
     "Release",
     "Return to automatic",
     "Transfer",
@@ -129,7 +121,7 @@ const CENARIO_MAIS_COMPLETO: Cenario = {
   ],
 };
 
-const CENARIOS: Cenario[] = [
+const SCENARIOS: Scenario[] = [
   {
     nome: "aberta e sem dono — a fila",
     comBusca: true,
@@ -145,7 +137,7 @@ const CENARIOS: Cenario[] = [
       "Export conversation",
     ],
   },
-  CENARIO_MAIS_COMPLETO,
+  SCENARIO_MORE_COMPLETE,
   {
     nome: "com dono e o automático de pé — pausar é gesto PRÓPRIO aqui",
     conversa: { assigned_to_user_id: "u2", assignee_kind: "user" },
@@ -188,13 +180,13 @@ const CENARIOS: Cenario[] = [
   },
 ];
 
-function montar(cenario: Cenario) {
-  estado.auth = cenario.auth ?? {
+function mount(scenario: Scenario) {
+  state.auth = scenario.auth ?? {
     user: { id: "u1", support: null, is_platform_admin: true },
   };
-  estado.automaticoDaOrg = cenario.automaticoDaOrg ?? true;
+  state.automaticoDaOrg = scenario.automaticoDaOrg ?? true;
 
-  const conversa = {
+  const conversationLocal = {
     id: "conv-1",
     organization_id: "org-1",
     contact_id: "contato-1",
@@ -207,135 +199,131 @@ function montar(cenario: Cenario) {
     service_revision: 3,
     is_group: false,
     tags: [],
-    contacts: { ...CONTATO, ...cenario.contato },
+    contacts: { ...CONTACT, ...scenario.contato },
     channel_sessions: null,
-    ...cenario.conversa,
+    ...scenario.conversa,
   } as unknown as ConversationWithContact;
 
   return render(
-    <ConversationHeader conversation={conversa} onBuscar={cenario.comBusca ? () => {} : undefined} />,
+    <ConversationHeader conversation={conversationLocal} onBuscar={scenario.comBusca ? () => {} : undefined} />,
   );
 }
 
-function barraDeAcoes(): HTMLElement {
-  const barra = screen.getByTestId("menu-de-acoes").parentElement;
-  expect(barra, "a barra de ações não renderizou").toBeTruthy();
-  return barra as HTMLElement;
+function barOfActions(): HTMLElement {
+  const bar = screen.getByTestId("menu-de-acoes").parentElement;
+  expect(bar, "a barra de ações não renderizou").toBeTruthy();
+  return bar as HTMLElement;
 }
 
-/** Abre o ⋯ (Radix abre no `pointerdown`) e devolve o conteúdo portalizado. */
-async function abrirOMenu(): Promise<HTMLElement> {
+async function openOMenu(): Promise<HTMLElement> {
   fireEvent.pointerDown(screen.getByTestId("menu-de-acoes"), {
     button: 0,
     ctrlKey: false,
     pointerId: 1,
   });
-  const conteudo = await screen.findByTestId("menu-de-acoes-conteudo");
-  expect(conteudo, "o menu ⋯ não abriu").toBeTruthy();
-  return conteudo;
+  const content = await screen.findByTestId("menu-de-acoes-conteudo");
+  expect(content, "o menu ⋯ não abriu").toBeTruthy();
+  return content;
 }
 
-function naArea(rotulo: string): boolean {
-  if (screen.queryAllByText(rotulo).length > 0) return true;
+function inArea(label: string): boolean {
+  if (screen.queryAllByText(label).length > 0) return true;
   return Array.from(document.querySelectorAll<HTMLElement>("[aria-label]")).some(
-    (el) => el.getAttribute("aria-label")?.trim() === rotulo,
+    (el) => el.getAttribute("aria-label")?.trim() === label,
   );
 }
 
-describe("#3003 — paridade: nenhuma ação da barra desaparece", () => {
-  for (const cenario of CENARIOS) {
-    it(`${cenario.nome}: continua oferecendo exatamente ${cenario.esperadas.length} ações`, async () => {
-      montar(cenario);
-      await abrirOMenu();
+describe("#3003 — parity: no toolbar action disappears", () => {
+  for (const scenarioLocal of SCENARIOS) {
+    it(`${scenarioLocal.nome}: continua oferecendo exatamente ${scenarioLocal.esperadas.length} ações`, async () => {
+      mount(scenarioLocal);
+      await openOMenu();
 
-      const presentes = INVENTARIO.filter((rotulo) => naArea(rotulo));
+      const presentItems = INVENTORY.filter((labelLocal) => inArea(labelLocal));
       expect(
-        [...presentes].sort(),
-        `o conjunto de ações do cenário "${cenario.nome}" mudou — ação a menos (ou a mais) quebra a paridade do #3003`,
-      ).toEqual([...cenario.esperadas].sort());
+        [...presentItems].sort(),
+        `o conjunto de ações do cenário "${scenarioLocal.nome}" mudou — ação a menos (ou a mais) quebra a paridade do #3003`,
+      ).toEqual([...scenarioLocal.esperadas].sort());
     });
   }
 
-  it("a união dos cenários cobre TODA ação do inventário — é aqui que a ação removida do componente reprova", async () => {
-    const vistas = new Set<string>();
-    for (const cenario of CENARIOS) {
-      const { unmount } = montar(cenario);
-      await abrirOMenu();
-      for (const rotulo of INVENTARIO) if (naArea(rotulo)) vistas.add(rotulo);
+  it("The union of scenarios covers EVERY inventory action — removing a component action fails here", async () => {
+    const seenItems = new Set<string>();
+    for (const scenarioLocal2 of SCENARIOS) {
+      const { unmount } = mount(scenarioLocal2);
+      await openOMenu();
+      for (const labelLocal2 of INVENTORY) if (inArea(labelLocal2)) seenItems.add(labelLocal2);
       unmount();
     }
 
     expect(
-      [...INVENTARIO].filter((rotulo) => !vistas.has(rotulo)),
+      [...INVENTORY].filter((labelLocal3) => !seenItems.has(labelLocal3)),
       "ação do inventário que NENHUM cenário oferece: ela saiu do componente, não do estado",
     ).toEqual([]);
-    // Controle de não-vacuidade: a varredura varreu de verdade.
-    expect(vistas.size, "a união não pode ser maior que o inventário").toBe(INVENTARIO.length);
+    expect(seenItems.size, "a união não pode ser maior que o inventário").toBe(INVENTORY.length);
   });
 });
 
-describe("#3003 — guia curta: todo botão da barra diz o que faz", () => {
-  for (const cenario of CENARIOS) {
-    it(`${cenario.nome}: nome acessível e guia, em cada botão`, async () => {
-      montar(cenario);
-      const barra = barraDeAcoes();
-      // A barra E o menu: desde o #3003 os itens secundários são `menuitem` num
-      // portal, não `button` na barra — e a guia é cobrada dos dois jeitos.
-      const menu = await abrirOMenu();
-      const alvos = [
-        ...Array.from(barra.querySelectorAll<HTMLElement>("button, a[href]")),
+describe("#3003 — short guide: every toolbar button explains its action", () => {
+  for (const scenarioLocal3 of SCENARIOS) {
+    it(`${scenarioLocal3.nome}: nome acessível e guia, em cada botão`, async () => {
+      mount(scenarioLocal3);
+      const barLocal = barOfActions();
+      const menu = await openOMenu();
+      const targets = [
+        ...Array.from(barLocal.querySelectorAll<HTMLElement>("button, a[href]")),
         ...Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"], a[href]')),
       ];
-      expect(alvos.length, "a barra não renderizou botão nenhum").toBeGreaterThan(0);
+      expect(targets.length, "a barra não renderizou botão nenhum").toBeGreaterThan(0);
 
-      for (const el of alvos) {
-        const nome = (el.getAttribute("aria-label") ?? el.textContent ?? "").trim();
-        expect(nome, `botão sem nome acessível na barra: ${el.outerHTML}`).not.toBe("");
+      for (const el of targets) {
+        const nameLocal = (el.getAttribute("aria-label") ?? el.textContent ?? "").trim();
+        expect(nameLocal, `botão sem nome acessível na barra: ${el.outerHTML}`).not.toBe("");
 
-        if (GUIAS_DE_OUTROS_COMPONENTES.includes(nome)) continue;
+        if (GUIDES_OF_OTHERS_COMPONENTS.includes(nameLocal)) continue;
 
         expect(
           (el.getAttribute("title") ?? "").trim(),
-          `"${nome}" não tem guia curta (#3003): quem está começando não sabe o que ele faz`,
+          `"${nameLocal}" não tem guia curta (#3003): quem está começando não sabe o que ele faz`,
         ).not.toBe("");
       }
     });
   }
 
-  it("a guia não renomeou nenhum botão — o nome acessível continua sendo o rótulo visível", () => {
-    montar(CENARIO_MAIS_COMPLETO);
-    const barra = barraDeAcoes();
-    for (const rotulo of ["Release", "Return to automatic", "Transfer", "Close"]) {
-      const botao = within(barra).getByRole("button", { name: rotulo });
-      expect(botao.textContent?.trim()).toBe(rotulo);
+  it("The guide renamed no button — accessible names remain visible labels", () => {
+    mount(SCENARIO_MORE_COMPLETE);
+    const barLocal2 = barOfActions();
+    for (const labelLocal4 of ["Release", "Return to automatic", "Transfer", "Close"]) {
+      const buttonLocal = within(barLocal2).getByRole("button", { name: labelLocal4 });
+      expect(buttonLocal.textContent?.trim()).toBe(labelLocal4);
     }
   });
 });
 
-describe("#3003 — a guia de Liberar não promete o automático quando ele não volta", () => {
-  const VOLTA = "Releases this conversation: it's left without an owner and automatic support replies again.";
-  const FILA = "Releases this conversation: it's left without an owner and goes back to the queue, waiting for an agent.";
-  const minha = { assigned_to_user_id: "u1", assignee_kind: "user", bot_silenced_until: "infinity" };
+describe("#3003 — the release guide does not promise automatic mode when it will not return", () => {
+  const RETURN = "Releases this conversation: it's left without an owner and automatic support replies again.";
+  const QUEUE = "Releases this conversation: it's left without an owner and goes back to the queue, waiting for an agent.";
+  const mine = { assigned_to_user_id: "u1", assignee_kind: "user", bot_silenced_until: "infinity" };
 
-  const casos: Array<{ nome: string; cenario: Partial<Cenario>; guia: string }> = [
-    { nome: "assumida sem escalação, org com automático", cenario: { conversa: minha }, guia: VOLTA },
+  const cases: Array<{ nome: string; cenario: Partial<Scenario>; guia: string }> = [
+    { nome: "assumida sem escalação, org com automático", cenario: { conversa: mine }, guia: RETURN },
     {
       nome: "assumida DEPOIS de uma escalação — a RPC mantém o silêncio",
-      cenario: { conversa: { ...minha, last_handoff_at: "2026-10-01T10:00:00Z" } },
-      guia: FILA,
+      cenario: { conversa: { ...mine, last_handoff_at: "2026-10-01T10:00:00Z" } },
+      guia: QUEUE,
     },
-    { nome: "org sem automático no ar", cenario: { conversa: minha, automaticoDaOrg: false }, guia: FILA },
+    { nome: "org sem automático no ar", cenario: { conversa: mine, automaticoDaOrg: false }, guia: QUEUE },
     {
       nome: "contato travado (force_human) — Liberar não destrava",
-      cenario: { conversa: minha, contato: { force_human: true } },
-      guia: FILA,
+      cenario: { conversa: mine, contato: { force_human: true } },
+      guia: QUEUE,
     },
   ];
 
-  for (const caso of casos) {
-    it(caso.nome, () => {
-      montar({ nome: caso.nome, esperadas: [], ...caso.cenario });
-      expect(screen.getByRole("button", { name: "Release" }).getAttribute("title")).toBe(caso.guia);
+  for (const caseLocal of cases) {
+    it(caseLocal.nome, () => {
+      mount({ nome: caseLocal.nome, esperadas: [], ...caseLocal.cenario });
+      expect(screen.getByRole("button", { name: "Release" }).getAttribute("title")).toBe(caseLocal.guia);
     });
   }
 });

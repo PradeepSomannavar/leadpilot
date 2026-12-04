@@ -12,8 +12,8 @@ import {
   rotulosDaCaixaDeMotivos,
 } from "./motivos-de-perda-do-funil";
 
-/** O funil da issue: dois motivos administrativos sem categoria e o "Risco" à mão. */
-const FUNIL_DA_ISSUE = {
+
+const PIPELINE_OF_ISSUE = {
   lost_reasons: [
     "É fornecedor",
     "Card duplicado",
@@ -21,28 +21,28 @@ const FUNIL_DA_ISSUE = {
   ],
 };
 
-describe("catálogo de categorias do funil (#4437)", () => {
-  it("funil que nunca declarou abre com as cinco de FÁBRICA", () => {
+describe("pipeline category catalog (#4437)", () => {
+  it("undeclared pipeline starts with five FACTORY categories", () => {
     expect(categoriasDeclaradasDoFunil({})).toBeNull();
     expect(categoriasDoFunil({})).toEqual([...CATEGORIAS_DE_PERDA]);
     expect(categoriasEditaveisDoFunil({})).toEqual([...CATEGORIAS_DE_PERDA]);
-    // Sem settings nenhum também: a tela não pode abrir sem categoria.
+
     expect(categoriasDoFunil(null)).toEqual([...CATEGORIAS_DE_PERDA]);
     expect(categoriasEditaveisDoFunil(undefined)).toEqual([...CATEGORIAS_DE_PERDA]);
   });
 
-  it("a categoria fora da fábrica, JÁ EM USO, entra na lista — o caso «Risco»", () => {
-    expect(categoriasUsadasPelosMotivos(FUNIL_DA_ISSUE)).toEqual(["Risk"]);
-    expect(categoriasDoFunil(FUNIL_DA_ISSUE)).toEqual([...CATEGORIAS_DE_PERDA, "Risk"]);
-    // A tela edita esse mesmo catálogo na primeira abertura: é o primeiro save
-    // que grava o "Risco" na lista do funil, sem tocar no motivo.
-    expect(categoriasEditaveisDoFunil(FUNIL_DA_ISSUE)).toEqual([
+  it("non-factory category ALREADY IN USE joins list: «Risco» case", () => {
+    expect(categoriasUsadasPelosMotivos(PIPELINE_OF_ISSUE)).toEqual(["Risk"]);
+    expect(categoriasDoFunil(PIPELINE_OF_ISSUE)).toEqual([...CATEGORIAS_DE_PERDA, "Risk"]);
+
+
+    expect(categoriasEditaveisDoFunil(PIPELINE_OF_ISSUE)).toEqual([
       ...CATEGORIAS_DE_PERDA,
       "Risk",
     ]);
   });
 
-  it("lista declarada manda, na ordem declarada, e não vira fábrica", () => {
+  it("declared list wins in declared order, without reverting to factory", () => {
     const settings = {
       lost_reason_categories: ["Risk", "Operacional", "Client"],
       lost_reasons: [{ label: "Possível fraude", categoria: "Risk" }],
@@ -52,8 +52,8 @@ describe("catálogo de categorias do funil (#4437)", () => {
     expect(categoriasDoFunil(settings)).toEqual(["Risk", "Operacional", "Client"]);
   });
 
-  it("esconder é NÃO estar na lista declarada — e a categoria em uso não some do catálogo", () => {
-    // "Mérito" foi escondida, mas um motivo ainda é "Mérito".
+  it("hiding means absence from declared list: used category remains in catalog", () => {
+
     const settings = {
       lost_reason_categories: ["Client", "Risk"],
       lost_reasons: [
@@ -61,17 +61,17 @@ describe("catálogo de categorias do funil (#4437)", () => {
         { label: "Possível fraude", categoria: "Risk" },
       ],
     };
-    // A tela NÃO reoferece a escondida (senão esconder não esconderia nada)...
+
     expect(categoriasEditaveisDoFunil(settings)).toEqual(["Client", "Risk"]);
-    // ...mas o filtro e o relatório continuam alcançando quem já é "Mérito".
+
     expect(categoriasDoFunil(settings)).toEqual(["Client", "Risk", "Mérito"]);
   });
 
-  it("`[]` é decisão da organização, não «nunca declarou»: a fábrica não ressuscita", () => {
+  it("`[]` is organization decision, not undeclared: factory does not resurrect", () => {
     expect(categoriasDeclaradasDoFunil({ lost_reason_categories: [] })).toEqual([]);
     expect(categoriasEditaveisDoFunil({ lost_reason_categories: [] })).toEqual([]);
     expect(categoriasDoFunil({ lost_reason_categories: [] })).toEqual([]);
-    // Com motivo em uso ainda sobra o que agrupar — mas só isso.
+
     expect(
       categoriasDoFunil({
         lost_reason_categories: [],
@@ -80,109 +80,109 @@ describe("catálogo de categorias do funil (#4437)", () => {
     ).toEqual(["Risk"]);
   });
 
-  it("item sujo derruba só ele: cadastro à mão não devolve o funil ao padrão", () => {
+  it("dirty item only removes itself: manual record does not reset pipeline", () => {
     const settings = {
       lost_reason_categories: ["Risk", "   ", 42, "x".repeat(41), "Risk", " Operacional "],
     };
     expect(categoriasDeclaradasDoFunil(settings)).toEqual(["Risk", "Operacional"]);
   });
 
-  it("teto: no máximo 30 categorias, na ordem em que vieram", () => {
-    const muitas = Array.from({ length: 35 }, (_, i) => `Categoria ${i}`);
-    expect(categoriasDeclaradasDoFunil({ lost_reason_categories: muitas })).toHaveLength(30);
-    expect(categoriasDeclaradasDoFunil({ lost_reason_categories: muitas })?.[0]).toBe("Categoria 0");
+  it("cap: at most 30 categories in input order", () => {
+    const many = Array.from({ length: 35 }, (_, i) => `Categoria ${i}`);
+    expect(categoriasDeclaradasDoFunil({ lost_reason_categories: many })).toHaveLength(30);
+    expect(categoriasDeclaradasDoFunil({ lost_reason_categories: many })?.[0]).toBe("Categoria 0");
   });
 });
 
-describe("renomear o motivo carrega a categoria (#4437)", () => {
-  const categorias = {
+describe("renaming reason carries category (#4437)", () => {
+  const categories = {
     "Possível fraude": "Risk",
     "É fornecedor": "Operacional",
     Price: "Nós",
   };
 
-  it("a chave é a POSIÇÃO, não o texto: renomear mantém a categoria", () => {
+  it("key is POSITION, not text: rename retains category", () => {
     expect(
       categoriasQueSobrevivemAoTexto(
         ["Possível fraude", "É fornecedor", "Price"],
         ["Fraude confirmada", "É fornecedor", "Price"],
-        categorias,
+        categories,
       ),
     ).toEqual({ "Fraude confirmada": "Risk", "É fornecedor": "Operacional", Price: "Nós" });
   });
 
-  it("digitar letra a letra também mantém — cada tecla é um diff 1:1", () => {
-    let atual: Record<string, string> = { "Possível fraude": "Risk" };
-    let rotulos = ["Possível fraude"];
-    for (const passo of ["Possível fraud", "Possível fraude r", "Possível fraude re", "Risco alto"]) {
-      const proximos = [passo];
-      atual = categoriasQueSobrevivemAoTexto(rotulos, proximos, atual);
-      rotulos = proximos;
+  it("letter-by-letter typing also retains category: each keypress is a 1:1 diff", () => {
+    let current: Record<string, string> = { "Possível fraude": "Risk" };
+    let labels = ["Possível fraude"];
+    for (const step of ["Possível fraud", "Possível fraude r", "Possível fraude re", "Risco alto"]) {
+      const nextItems = [step];
+      current = categoriasQueSobrevivemAoTexto(labels, nextItems, current);
+      labels = nextItems;
     }
-    expect(atual).toEqual({ "Risco alto": "Risk" });
+    expect(current).toEqual({ "Risco alto": "Risk" });
   });
 
-  it("reordenar não é renomear: os rótulos iguais levam a categoria com eles", () => {
+  it("reordering is not renaming: equal labels carry their categories", () => {
     expect(
       categoriasQueSobrevivemAoTexto(
         ["Possível fraude", "Price"],
         ["Price", "Possível fraude"],
-        categorias,
+        categories,
       ),
     ).toEqual({ Price: "Nós", "Possível fraude": "Risk" });
   });
 
-  it("motivo novo nasce sem categoria; motivo apagado leva a dele embora", () => {
+  it("new reason starts uncategorized; deleted reason removes its category", () => {
     expect(
       categoriasQueSobrevivemAoTexto(
         ["Possível fraude", "Price"],
         ["Possível fraude", "Price", "No budget"],
-        categorias,
+        categories,
       ),
     ).toEqual({ "Possível fraude": "Risk", Price: "Nós" });
     expect(
-      categoriasQueSobrevivemAoTexto(["Possível fraude", "Price"], ["Price"], categorias),
+      categoriasQueSobrevivemAoTexto(["Possível fraude", "Price"], ["Price"], categories),
     ).toEqual({ Price: "Nós" });
   });
 
-  it("apagar um e criar outro no MESMO save não herda categoria (contagem diferente)", () => {
+  it("deleting and creating in SAME save does not inherit category (different count)", () => {
     expect(
       categoriasQueSobrevivemAoTexto(
         ["Possível fraude", "É fornecedor"],
         ["No budget"],
-        categorias,
+        categories,
       ),
     ).toEqual({});
   });
 
-  it("renomear um e criar outro no mesmo save: herda só o que tem par", () => {
+  it("renaming and creating in same save: only paired entry inherits", () => {
     expect(
       categoriasQueSobrevivemAoTexto(
         ["Possível fraude", "Price"],
         ["Fraude confirmada", "Price", "No budget"],
-        categorias,
+        categories,
       ),
     ).toEqual({ "Fraude confirmada": "Risk", Price: "Nós" });
   });
 
-  it("apagar um e renomear outro no MESMO evento: a categoria vai para o renomeado", () => {
+  it("deleting and renaming in SAME event: category follows renamed reason", () => {
     expect(
       categoriasQueSobrevivemAoTexto(
         ["É fornecedor", "Card duplicado", "Possível fraude"],
         ["É fornecedor", "Fraude confirmada"],
-        categorias,
+        categories,
       ),
     ).toEqual({ "Fraude confirmada": "Risk", "É fornecedor": "Operacional" });
   });
 
-  it("caixa vazia zera o mapa: nada de categoria órfã sobrando", () => {
-    expect(categoriasQueSobrevivemAoTexto(["Price"], [], categorias)).toEqual({});
+  it("empty box resets map: no orphan categories", () => {
+    expect(categoriasQueSobrevivemAoTexto(["Price"], [], categories)).toEqual({});
     expect(rotulosDaCaixaDeMotivos(" , ,, ")).toEqual([]);
   });
 });
 
-describe("o rótulo do que não tem categoria (#4437)", () => {
-  it("é texto explícito, não string vazia", () => {
+describe("uncategorized label (#4437)", () => {
+  it("explicit text, not empty string", () => {
     expect(SEM_CATEGORIA).toBe("No category");
   });
 });

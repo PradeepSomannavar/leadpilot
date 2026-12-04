@@ -10,7 +10,7 @@ import type { RespostaDoRelatorioComercial } from "@/lib/relatorios/comercial";
 
 import { RankingsDeNegociosGanhos } from "./rankings-de-negocios-ganhos";
 
-const JANELA = {
+const WINDOW = {
   de: "2026-09-01",
   ate: "2026-09-30",
   tz: "America/Sao_Paulo",
@@ -18,9 +18,9 @@ const JANELA = {
   to: "2026-10-01T03:00:00.000Z",
 };
 
-function relatorio(patch: Partial<RespostaDoRelatorioComercial> = {}): RespostaDoRelatorioComercial {
+function report(patch: Partial<RespostaDoRelatorioComercial> = {}): RespostaDoRelatorioComercial {
   return {
-    janela: JANELA,
+    janela: WINDOW,
     padrao: true,
     moeda: "BRL",
     negocios_ganhos: 0,
@@ -39,7 +39,7 @@ function relatorio(patch: Partial<RespostaDoRelatorioComercial> = {}): RespostaD
   };
 }
 
-function responder(payload: RespostaDoRelatorioComercial) {
+function reply(payload: RespostaDoRelatorioComercial) {
   vi.mocked(useCommercialReport).mockReturnValue({
     data: { data: payload },
     isLoading: false,
@@ -47,50 +47,47 @@ function responder(payload: RespostaDoRelatorioComercial) {
   } as never);
 }
 
-/** Nenhum botão de escrita na tela — o teste falha se um aparecer. */
-function semBotaoQueMudaDado() {
-  const proibidos = /adicionar|novo|nova|salvar|editar|excluir|apagar|exportar|importar/i;
-  const rotulos = screen
+function withoutButtonThatChangesData() {
+  const forbiddenItems = /adicionar|novo|nova|salvar|editar|excluir|apagar|exportar|importar/i;
+  const labels = screen
     .queryAllByRole("button")
     .map((b) => b.textContent ?? "")
-    .filter((texto) => proibidos.test(texto));
-  expect(rotulos).toEqual([]);
+    .filter((text) => forbiddenItems.test(text));
+  expect(labels).toEqual([]);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-const PERIODO = { de: "2026-09-01", ate: "2026-09-30" };
+const PERIOD = { de: "2026-09-01", ate: "2026-09-30" };
 
-describe("RankingsDeNegociosGanhos", () => {
-  it("período vazio: diz que não houve negócio ganho, sem desenhar zeros", () => {
-    responder(relatorio());
-    render(<RankingsDeNegociosGanhos {...PERIODO} />);
+describe("Won-deal rankings", () => {
+  it("Empty period reports no won deals without rendering zeros", () => {
+    reply(report());
+    render(<RankingsDeNegociosGanhos {...PERIOD} />);
 
     expect(screen.getByText("No deals won in the period.")).toBeTruthy();
-    // Nenhuma tabela é desenhada — zero na tela leria como "vendemos nada".
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByText("Top-selling tags")).toBeNull();
-    semBotaoQueMudaDado();
+    withoutButtonThatChangesData();
   });
 
-  it("lê o período que a tela entrega, e não tem seletor próprio", () => {
-    responder(relatorio());
+  it("Reads the period provided by the screen and has no separate selector", () => {
+    reply(report());
     render(<RankingsDeNegociosGanhos de="2026-01-05" ate="2026-01-20" />);
 
     expect(vi.mocked(useCommercialReport)).toHaveBeenLastCalledWith({
       de: "2026-01-05",
       ate: "2026-01-20",
     });
-    // Nem data, nem atalho de período: quem escolhe o período é a tela.
     expect(document.querySelector('input[type="date"]')).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
   });
 
-  it("com dado: mostra os dois rankings e o nome do cliente, sem total próprio de vendas", () => {
-    responder(
-      relatorio({
+  it("With data, shows both rankings and the customer name without its own sales total", () => {
+    reply(
+      report({
         sem_dados: false,
         motivo: null,
         negocios_ganhos: 2,
@@ -104,20 +101,19 @@ describe("RankingsDeNegociosGanhos", () => {
       }),
     );
 
-    render(<RankingsDeNegociosGanhos {...PERIODO} />);
+    render(<RankingsDeNegociosGanhos {...PERIOD} />);
 
-    // O número de faturamento é o da tela de Faturamento — aqui não há outro.
     expect(screen.queryByText("Faturamento do período")).toBeNull();
     expect(screen.getByText("Top-selling tags")).toBeTruthy();
     expect(screen.getByText("Top-buying customers")).toBeTruthy();
     expect(screen.getByText("plano")).toBeTruthy();
     expect(screen.getByText("Ana")).toBeTruthy();
-    semBotaoQueMudaDado();
+    withoutButtonThatChangesData();
   });
 
-  it("declara o que ficou fora em vez de esconder", () => {
-    responder(
-      relatorio({
+  it("Declares what was excluded instead of hiding it", () => {
+    reply(
+      report({
         sem_dados: false,
         motivo: null,
         negocios_ganhos: 1,
@@ -126,11 +122,11 @@ describe("RankingsDeNegociosGanhos", () => {
       }),
     );
 
-    render(<RankingsDeNegociosGanhos {...PERIODO} />);
+    render(<RankingsDeNegociosGanhos {...PERIOD} />);
 
-    const lista = screen.getByRole("list");
-    expect(lista.textContent).toContain("deal(s) in another currency were left out:");
-    expect(lista.textContent).toContain("won deal(s) without a close date aren't included in any period slice.");
-    expect(lista.textContent).toContain("without a value filled in");
+    const list = screen.getByRole("list");
+    expect(list.textContent).toContain("deal(s) in another currency were left out:");
+    expect(list.textContent).toContain("won deal(s) without a close date aren't included in any period slice.");
+    expect(list.textContent).toContain("without a value filled in");
   });
 });

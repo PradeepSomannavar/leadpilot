@@ -18,70 +18,70 @@ import {
 } from "../../scripts/lib/followups-de-demonstracao";
 import { GRAFO_DE_DEMONSTRACAO } from "../../scripts/lib/grafo-de-demonstracao";
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 const ORG = "87500000-0000-4000-8000-0000000000f1";
-const PONTEIRO = "87500000-0000-4000-8000-0000000000f2";
-const VERSAO = "87500000-0000-4000-8000-0000000000f3";
-const CONVERSA = "87500000-0000-4000-8000-0000000000f4";
-const EVENTO_DE_ATENDIMENTO = "87500000-0000-4000-8000-0000000000f5";
-const AGORA = Date.parse("2026-09-15T12:00:00.000Z");
+const POINTER = "87500000-0000-4000-8000-0000000000f2";
+const VERSION = "87500000-0000-4000-8000-0000000000f3";
+const CONVERSATION = "87500000-0000-4000-8000-0000000000f4";
+const EVENT_OF_SERVICE = "87500000-0000-4000-8000-0000000000f5";
+const NOW = Date.parse("2026-09-15T12:00:00.000Z");
 
-const GRAFO = flowGraphSchema.parse(GRAFO_DE_DEMONSTRACAO);
-const INSCRICOES = inscricoesDeDemonstracao(AGORA, EVENTO_DE_ATENDIMENTO);
+const GRAPH = flowGraphSchema.parse(GRAFO_DE_DEMONSTRACAO);
+const ENROLLMENTS = inscricoesDeDemonstracao(NOW, EVENT_OF_SERVICE);
 
-function idDaInscricao(i: number): string {
+function idOfRegistration(i: number): string {
   return `87500000-0000-4000-8000-00000000010${i}`;
 }
 
-function idDoContato(i: number): string {
+function idContact(i: number): string {
   return `87500000-0000-4000-8000-00000000020${i}`;
 }
 
-// ─── 1. o vocabulário vem do código que escreve ────────────────────────────
 
-function arquivosTs(dir: string): string[] {
-  return readdirSync(dir).flatMap((nome) => {
-    const caminho = path.join(dir, nome);
-    if (statSync(caminho).isDirectory()) return nome === "node_modules" ? [] : arquivosTs(caminho);
-    return /\.tsx?$/.test(nome) && !/\.test\.tsx?$/.test(nome) ? [caminho] : [];
+
+function filesTs(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const pathLocal = path.join(dir, name);
+    if (statSync(pathLocal).isDirectory()) return name === "node_modules" ? [] : filesTs(pathLocal);
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [pathLocal] : [];
   });
 }
 
-/** Quem INSERE em `followup_enrollment_events`, por supabase-js ou por SQL. */
-const ESCREVE_NA_TRILHA =
+
+const WRITES_IN_TRAIL =
   /from\(\s*["']followup_enrollment_events["']\s*\)\s*\.insert|insert\s+into\s+(?:public\.)?followup_enrollment_events/;
 
 const ESCRITORES = ["lib", "app"]
-  .flatMap((d) => arquivosTs(path.join(RAIZ, d)))
-  .filter((arquivo) => ESCREVE_NA_TRILHA.test(readFileSync(arquivo, "utf8")));
+  .flatMap((d) => filesTs(path.join(ROOT, d)))
+  .filter((file) => WRITES_IN_TRAIL.test(readFileSync(file, "utf8")));
 
-describe("vocabulário da trilha de demonstração", () => {
-  it("o instrumento acha os escritores do motor (controle)", () => {
-    const relativos = ESCRITORES.map((a) => path.relative(RAIZ, a));
+describe("demo track vocabulary", () => {
+  it("the instrument finds the motor writers (control)", () => {
+    const relativos = ESCRITORES.map((a) => path.relative(ROOT, a));
     expect(relativos).toEqual(
       expect.arrayContaining(["lib/followup/engine.ts", "lib/followup/turn-bridge.ts", "lib/followup/reactivity.ts"]),
     );
   });
 
-  it("todo código de passo é um literal que algum escritor da trilha grava", () => {
-    const fontes = ESCRITORES.map((a) => readFileSync(a, "utf8"));
-    for (const [i, inscricao] of INSCRICOES.entries()) {
-      for (const passo of inscricao.passos(idDaInscricao(i))) {
+  it("every step code is a literal that some track writer writes", () => {
+    const sources = ESCRITORES.map((a) => readFileSync(a, "utf8"));
+    for (const [i, registration] of ENROLLMENTS.entries()) {
+      for (const step of registration.passos(idOfRegistration(i))) {
         expect(
-          fontes.some((fonte) => fonte.includes(`"${passo.event_type}"`)),
-          `"${inscricao.contato.nome}": nenhum código que escreve a trilha grava "${passo.event_type}"`,
+          sources.some((source) => source.includes(`"${step.event_type}"`)),
+          `"${registration.contato.nome}": nenhum código que escreve a trilha grava "${step.event_type}"`,
         ).toBe(true);
       }
     }
   });
 
-  it("a tela sabe dizer cada passo — nenhum cai no 'Passo registrado pelo motor'", () => {
-    const nos = Object.fromEntries(GRAFO.nodes.map((n) => [n.id, resumoDoNo(n)]));
-    for (const [i, inscricao] of INSCRICOES.entries()) {
-      for (const [j, passo] of inscricao.passos(idDaInscricao(i)).entries()) {
-        const legivel = descreveEvento({ id: `p${j}`, ...passo }, nos, "pt-BR");
-        expect(legivel.detalhe ?? "", `"${inscricao.contato.nome}", passo ${passo.event_type}`).not.toMatch(/^código:/);
-        expect(legivel.onde, `"${inscricao.contato.nome}": o passo aponta para um nó fora do grafo`).not.toMatch(
+  it("the screen knows how to say each step — none fall into the 'Step registered by the motor'", () => {
+    const inValue = Object.fromEntries(GRAPH.nodes.map((n) => [n.id, resumoDoNo(n)]));
+    for (const [i, registration] of ENROLLMENTS.entries()) {
+      for (const [j, step] of registration.passos(idOfRegistration(i)).entries()) {
+        const readable = descreveEvento({ id: `p${j}`, ...step }, inValue, "pt-BR");
+        expect(readable.detalhe ?? "", `"${registration.contato.nome}", passo ${step.event_type}`).not.toMatch(/^código:/);
+        expect(readable.onde, `"${registration.contato.nome}": o passo aponta para um nó fora do grafo`).not.toMatch(
           /não existe mais/,
         );
       }
@@ -89,38 +89,38 @@ describe("vocabulário da trilha de demonstração", () => {
   });
 });
 
-// ─── 2. o relógio ──────────────────────────────────────────────────────────
 
-describe("datas da trilha de demonstração", () => {
-  it("começam no início da inscrição, andam para a frente e não passam de agora", () => {
-    for (const [i, inscricao] of INSCRICOES.entries()) {
-      const inicio = Date.parse(inscricao.estado.started_at);
-      let anterior = inicio;
-      const passos = inscricao.passos(idDaInscricao(i));
-      expect(passos.length, `"${inscricao.contato.nome}" sem trilha`).toBeGreaterThan(0);
-      for (const passo of passos) {
-        const quando = Date.parse(passo.created_at);
-        expect(quando, `"${inscricao.contato.nome}": ${passo.event_type} antes do passo anterior ou do início`).toBeGreaterThanOrEqual(anterior);
-        anterior = quando;
+
+describe("demo track dates", () => {
+  it("start at the beginning of registration, move forward and do not go beyond now", () => {
+    for (const [i, registration] of ENROLLMENTS.entries()) {
+      const start = Date.parse(registration.estado.started_at);
+      let previous = start;
+      const steps = registration.passos(idOfRegistration(i));
+      expect(steps.length, `"${registration.contato.nome}" sem trilha`).toBeGreaterThan(0);
+      for (const step of steps) {
+        const when = Date.parse(step.created_at);
+        expect(when, `"${registration.contato.nome}": ${step.event_type} antes do passo anterior ou do início`).toBeGreaterThanOrEqual(previous);
+        previous = when;
       }
-      expect(anterior, `"${inscricao.contato.nome}": trilha no futuro`).toBeLessThanOrEqual(AGORA);
-      expect(Date.parse(inscricao.estado.updated_at), `"${inscricao.contato.nome}": updated_at`).toBe(anterior);
-      if (inscricao.estado.next_eval_at) {
-        expect(Date.parse(inscricao.estado.next_eval_at), `"${inscricao.contato.nome}": relógio vencido`).toBeGreaterThan(AGORA);
+      expect(previous, `"${registration.contato.nome}": trilha no futuro`).toBeLessThanOrEqual(NOW);
+      expect(Date.parse(registration.estado.updated_at), `"${registration.contato.nome}": updated_at`).toBe(previous);
+      if (registration.estado.next_eval_at) {
+        expect(Date.parse(registration.estado.next_eval_at), `"${registration.contato.nome}": relógio vencido`).toBeGreaterThan(NOW);
       }
     }
   });
 
-  it("a Fila mostra os quatro estados", () => {
-    expect(INSCRICOES.map((i) => i.estado.status).sort()).toEqual(
+  it("the Queue shows the four states", () => {
+    expect(ENROLLMENTS.map((i) => i.estado.status).sort()).toEqual(
       ["active", "completed", "paused_handoff", "waiting_reply"].sort(),
     );
   });
 });
 
-// ─── 3. reencenação com o motor de verdade ────────────────────────────────
 
-interface LinhaDoEvento extends EnrollmentEventRef {
+
+interface RowEvent extends EnrollmentEventRef {
   node_id: string;
   event_type: string;
   payload: Record<string, unknown>;
@@ -128,14 +128,14 @@ interface LinhaDoEvento extends EnrollmentEventRef {
   created_at: string;
 }
 
-class BancoEmMemoria implements TurnBridgeAdminClient, ReactivityAdminClient {
+class DatabaseInMemory implements TurnBridgeAdminClient, ReactivityAdminClient {
   relogio = 0;
-  readonly eventos: LinhaDoEvento[] = [];
+  readonly eventos: RowEvent[] = [];
   readonly jobs: FollowupJobRequest[] = [];
 
   constructor(public inscricao: EnrollmentRow) {}
 
-  async claimDueEnrollments(_limit: number, leaseSeconds: number): Promise<EnrollmentRow[]> {
+  async claimDueEnrollments(limit: number, leaseSeconds: number): Promise<EnrollmentRow[]> {
     const e = this.inscricao;
     const devida =
       (e.status === "active" || e.status === "waiting_reply") &&
@@ -149,8 +149,8 @@ class BancoEmMemoria implements TurnBridgeAdminClient, ReactivityAdminClient {
   async loadEnrollmentById(orgId: string, id: string): Promise<EnrollmentRow | null> {
     return orgId === this.inscricao.organization_id && id === this.inscricao.id ? { ...this.inscricao } : null;
   }
-  async loadFlowGraph(_orgId: string, versionId: string) {
-    return versionId === VERSAO ? GRAFO : null;
+  async loadFlowGraph(org_Id: string, versionId: string) {
+    return versionId === VERSION ? GRAPH : null;
   }
   async loadLeadFacts() {
     return { lead_stage: null, tags: [], contact_name: null, custom_fields: {} };
@@ -161,23 +161,23 @@ class BancoEmMemoria implements TurnBridgeAdminClient, ReactivityAdminClient {
   async loadEnrollmentEvents(): Promise<EnrollmentEventRef[]> {
     return this.eventos.map((e) => ({ ...e }));
   }
-  async insertEnrollmentEvent(evento: {
+  async insertEnrollmentEvent(event: {
     node_id: string;
     event_type: string;
     payload: Record<string, unknown>;
     idempotency_key: string;
   }): Promise<{ inserted: boolean }> {
-    if (this.eventos.some((e) => e.idempotency_key === evento.idempotency_key)) return { inserted: false };
+    if (this.eventos.some((e) => e.idempotency_key === event.idempotency_key)) return { inserted: false };
     this.eventos.push({
-      node_id: evento.node_id,
-      event_type: evento.event_type,
-      payload: evento.payload,
-      idempotency_key: evento.idempotency_key,
+      node_id: event.node_id,
+      event_type: event.event_type,
+      payload: event.payload,
+      idempotency_key: event.idempotency_key,
       created_at: new Date(this.relogio).toISOString(),
     });
     return { inserted: true };
   }
-  async updateEnrollment(_id: string, _orgId: string, patch: Partial<EnrollmentRow>): Promise<void> {
+  async updateEnrollment(idLocal: string, org_Id: string, patch: Partial<EnrollmentRow>): Promise<void> {
     Object.assign(this.inscricao, patch);
   }
   async loadFlowPointerName() {
@@ -215,19 +215,19 @@ class BancoEmMemoria implements TurnBridgeAdminClient, ReactivityAdminClient {
   }
 }
 
-/** A inscrição como `enrollFlow` (lib/followup/enroll.ts) a cria: no gatilho, relógio = agora. */
-function inscricaoRecemCriada(i: number, inscricao: InscricaoDeDemonstracao): EnrollmentRow {
-  const inicio = inscricao.estado.started_at;
+
+function registrationNewlyCreated(i: number, registration: InscricaoDeDemonstracao): EnrollmentRow {
+  const start = registration.estado.started_at;
   return {
-    id: idDaInscricao(i),
+    id: idOfRegistration(i),
     organization_id: ORG,
-    pointer_id: PONTEIRO,
-    version_id: VERSAO,
-    contact_id: idDoContato(i),
+    pointer_id: POINTER,
+    version_id: VERSION,
+    contact_id: idContact(i),
     conversation_id: null,
-    current_node_id: GRAFO.nodes.find((n) => n.type === "trigger")!.id,
+    current_node_id: GRAPH.nodes.find((n) => n.type === "trigger")!.id,
     status: "active",
-    next_eval_at: inicio,
+    next_eval_at: start,
     claimed_until: null,
     attempts: 0,
     max_attempts: 5,
@@ -235,35 +235,35 @@ function inscricaoRecemCriada(i: number, inscricao: InscricaoDeDemonstracao): En
     steps_taken: 0,
     outcome: null,
     cancel_reason: null,
-    started_at: inicio,
+    started_at: start,
     completed_at: null,
-    updated_at: inicio,
+    updated_at: start,
   };
 }
 
-/** Chama a porta real que grava este passo, no relógio dele. */
-async function reencenar(banco: BancoEmMemoria, passo: PassoDeDemonstracao): Promise<void> {
-  banco.relogio = Date.parse(passo.created_at);
-  const clock = () => new Date(banco.relogio);
-  const db: AdminClient = banco;
-  switch (passo.origem) {
+
+async function reencenar(database: DatabaseInMemory, step: PassoDeDemonstracao): Promise<void> {
+  database.relogio = Date.parse(step.created_at);
+  const clock = () => new Date(database.relogio);
+  const db: AdminClient = database;
+  switch (step.origem) {
     case "motor":
-      await runFollowupTick({ db, clock, enqueueJob: async (job) => void banco.jobs.push(job) });
+      await runFollowupTick({ db, clock, enqueueJob: async (job) => void database.jobs.push(job) });
       return;
     case "envio": {
-      const job = banco.jobs.shift();
-      expect(job, `"${passo.event_type}": não há envio enfileirado para concluir`).toBeDefined();
-      await completeTurnForEnrollment(banco, ORG, banco.inscricao.id, job!.payload.node_id, { kind: "sent" }, clock);
+      const job = database.jobs.shift();
+      expect(job, `"${step.event_type}": não há envio enfileirado para concluir`).toBeDefined();
+      await completeTurnForEnrollment(database, ORG, database.inscricao.id, job!.payload.node_id, { kind: "sent" }, clock);
       return;
     }
     case "atendimento_humano":
-      await applyReactivityEvent(banco, clock, {
-        id: EVENTO_DE_ATENDIMENTO,
+      await applyReactivityEvent(database, clock, {
+        id: EVENT_OF_SERVICE,
         organization_id: ORG,
         event_type: "ai.handoff_triggered",
         entity_kind: "conversation",
-        entity_id: CONVERSA,
-        payload: { conversation_id: CONVERSA },
+        entity_id: CONVERSATION,
+        payload: { conversation_id: CONVERSATION },
         metadata: {},
         consumed_by: [],
         attempts: 0,
@@ -272,23 +272,23 @@ async function reencenar(banco: BancoEmMemoria, passo: PassoDeDemonstracao): Pro
   }
 }
 
-describe("reencenação das inscrições de demonstração com o motor", () => {
-  for (const [i, inscricao] of INSCRICOES.entries()) {
-    it(`"${inscricao.contato.nome}": o motor grava a mesma trilha e chega ao mesmo estado`, async () => {
-      const banco = new BancoEmMemoria(inscricaoRecemCriada(i, inscricao));
-      const passos = inscricao.passos(banco.inscricao.id);
+describe("re-enactment of demo entries with the engine", () => {
+  for (const [i, registration] of ENROLLMENTS.entries()) {
+    it(`"${registration.contato.nome}": the engine records the same track and reaches the same state`, async () => {
+      const database = new DatabaseInMemory(registrationNewlyCreated(i, registration));
+      const steps = registration.passos(database.inscricao.id);
 
-      for (const [n, passo] of passos.entries()) {
-        const antes = banco.eventos.length;
-        await reencenar(banco, passo);
-        expect(banco.eventos.length, `passo ${n + 1} (${passo.event_type}): o motor não gravou nada neste instante`).toBe(
-          antes + 1,
+      for (const [n, step] of steps.entries()) {
+        const before = database.eventos.length;
+        await reencenar(database, step);
+        expect(database.eventos.length, `passo ${n + 1} (${step.event_type}): o motor não gravou nada neste instante`).toBe(
+          before + 1,
         );
-        const { origem: _origem, ...gravado } = passo;
-        expect(banco.eventos[antes], `passo ${n + 1}: o motor gravaria outra coisa`).toEqual(gravado);
+        const { origem: origin, ...recorded } = step;
+        expect(database.eventos[before], `passo ${n + 1}: o motor gravaria outra coisa`).toEqual(recorded);
       }
 
-      const e = banco.inscricao;
+      const e = database.inscricao;
       expect({
         status: e.status,
         current_node_id: e.current_node_id,
@@ -298,24 +298,24 @@ describe("reencenação das inscrições de demonstração com o motor", () => {
         started_at: e.started_at,
         updated_at: e.updated_at,
         completed_at: e.completed_at,
-      }).toEqual(inscricao.estado);
-      expect(banco.jobs, "sobrou envio enfileirado sem conclusão").toEqual([]);
+      }).toEqual(registration.estado);
+      expect(database.jobs, "sobrou envio enfileirado sem conclusão").toEqual([]);
     });
   }
 
-  it("o dublê reprova a trilha antiga (controle do instrumento)", async () => {
-    const inscricao = INSCRICOES[1]!;
-    const banco = new BancoEmMemoria(inscricaoRecemCriada(1, inscricao));
-    const inicio = Date.parse(inscricao.estado.started_at);
-    await reencenar(banco, {
+  it("the stuntman disapproves the old track (instrument control)", async () => {
+    const registration = ENROLLMENTS[1]!;
+    const database = new DatabaseInMemory(registrationNewlyCreated(1, registration));
+    const start = Date.parse(registration.estado.started_at);
+    await reencenar(database, {
       origem: "motor",
       node_id: "wait-1",
       event_type: "node_entered",
       payload: { node_type: "wait" },
       idempotency_key: "wait-1:0",
-      created_at: new Date(inicio + 60_000).toISOString(),
+      created_at: new Date(start + 60_000).toISOString(),
     });
-    expect(banco.eventos[0]?.event_type).toBe("node_advanced");
-    expect(banco.eventos[0]?.event_type).not.toBe("node_entered");
+    expect(database.eventos[0]?.event_type).toBe("node_advanced");
+    expect(database.eventos[0]?.event_type).not.toBe("node_entered");
   });
 });

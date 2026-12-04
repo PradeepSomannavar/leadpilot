@@ -11,17 +11,17 @@ import {
 import { consumirComResultado } from "@/lib/escalacao/resposta-whatsapp-ao-caso";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const ORG_VIZINHA = "22222222-2222-4222-8222-222222222222";
+const ORG_NEIGHBOR = "22222222-2222-4222-8222-222222222222";
 const SESSION = "33333333-3333-4333-8333-333333333333";
-const CONTATO = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "44444444-4444-4444-8444-444444444444";
 const CASE = "02920000-5555-4000-8000-000000000001";
 
-/** O celular pessoal da atendente — cadastrado em `user_organizations` e contato. */
-const NUMERO_DA_MEMBRO = "+5531998887777";
-/** A outra grafia do nono dígito do MESMO número. */
-const NUMERO_DA_MEMBRO_SEM_NOVE = "+553198887777";
-/** Um cliente comum, que não é de ninguém da equipe. */
-const NUMERO_DE_CLIENTE = "+5531977776666";
+
+const NUMBER_OF_MEMBER = "+5531998887777";
+
+const NUMBER_OF_MEMBER_WITHOUT_NOVE = "+553198887777";
+
+const NUMBER_OF_CUSTOMER = "+5531977776666";
 
 const mocks = vi.hoisted(() => ({
   send: vi.fn(async () => ({ externalId: "sent-ack" })),
@@ -47,73 +47,73 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-function dbDeAviso(opcoes: {
+function dbOfNotice(options: {
   modo?: "fixo" | "responsavel" | null;
   destino?: string;
   whatsapps?: Array<string | null>;
   membrosAtivos?: boolean;
   enabled?: boolean;
 }) {
-  const destino = opcoes.destino ?? NUMERO_DA_MEMBRO;
-  const leituras: string[] = [];
-  /** `[tabela, coluna, valor]` de cada `.eq` — é por aqui que o filtro de organização é medido. */
-  const filtros: Array<[string, string, unknown]> = [];
-  const rpc = vi.fn(async (nome: string) => ({
-    data: nome === "fn_responder_caso_por_whatsapp" ? "accepted" : null,
+  const destination = options.destino ?? NUMBER_OF_MEMBER;
+  const readings: string[] = [];
+
+  const filters: Array<[string, string, unknown]> = [];
+  const rpc = vi.fn(async (name: string) => ({
+    data: name === "fn_responder_caso_por_whatsapp" ? "accepted" : null,
     error: null,
   }));
 
-  const from = vi.fn((tabela: string) => {
-    leituras.push(tabela);
-    const resposta = () => {
-      if (tabela === "config_aviso_de_caso") {
+  const from = vi.fn((table: string) => {
+    readings.push(table);
+    const answer = () => {
+      if (table === "config_aviso_de_caso") {
         return {
           data: {
-            telefone_destino: destino,
+            telefone_destino: destination,
             destino_jid: null,
-            resposta_whatsapp_habilitada: opcoes.enabled ?? true,
+            resposta_whatsapp_habilitada: options.enabled ?? true,
             channel_session_id: SESSION,
-            destino_modo: opcoes.modo === undefined ? "fixo" : opcoes.modo,
+            destino_modo: options.modo === undefined ? "fixo" : options.modo,
           },
           error: null,
         };
       }
-      if (tabela === "user_organizations") {
-        if (opcoes.membrosAtivos === false) return { data: [], error: null };
-        return { data: (opcoes.whatsapps ?? []).map((w) => ({ whatsapp_e164: w })), error: null };
+      if (table === "user_organizations") {
+        if (options.membrosAtivos === false) return { data: [], error: null };
+        return { data: (options.whatsapps ?? []).map((w) => ({ whatsapp_e164: w })), error: null };
       }
-      if (tabela === "contacts") {
-        // O cinto de segurança pergunta pela ficha do contato.
-        return { data: { phone_number: destino, wa_lid: null }, error: null };
+      if (table === "contacts") {
+
+        return { data: { phone_number: destination, wa_lid: null }, error: null };
       }
       return { data: null, error: null };
     };
     const builder: Record<string, unknown> = {};
     builder.select = () => builder;
-    builder.eq = (coluna: string, valor: unknown) => {
-      filtros.push([tabela, coluna, valor]);
+    builder.eq = (column: string, value: unknown) => {
+      filters.push([table, column, value]);
       return builder;
     };
     builder.is = () => builder;
     builder.not = () => builder;
     builder.update = () => builder;
-    builder.maybeSingle = async () => resposta();
-    // O builder do PostgREST é aguardável: `await select()` devolve a lista.
-    builder.then = (resolver: (x: unknown) => unknown, rejeitar?: (e: unknown) => unknown) =>
-      Promise.resolve(resposta()).then(resolver, rejeitar);
+    builder.maybeSingle = async () => answer();
+
+    builder.then = (resolves: (x: unknown) => unknown, reject?: (e: unknown) => unknown) =>
+      Promise.resolve(answer()).then(resolves, reject);
     return builder;
   });
 
-  return { rpc, from, db: { rpc, from } as unknown as SupabaseClient, leituras, filtros };
+  return { rpc, from, db: { rpc, from } as unknown as SupabaseClient, leituras: readings, filtros: filters };
 }
 
-function entrada(texto: string | null, direcao: "inbound" | "outbound" = "inbound") {
+function entry(text: string | null, direction: "inbound" | "outbound" = "inbound") {
   return {
     organizationId: ORG,
     channelSessionId: SESSION,
-    identidade: { kind: "phone" as const, phone: NUMERO_DA_MEMBRO, lid: null },
-    direction: direcao,
-    texto,
+    identidade: { kind: "phone" as const, phone: NUMBER_OF_MEMBER, lid: null },
+    direction: direction,
+    texto: text,
     externalId: "msg-1",
   };
 }
@@ -124,59 +124,59 @@ beforeEach(() => {
   mocks.decide.mockResolvedValue({ liberado: true });
 });
 
-describe("destinoDoAvisoEhDeMembroDaEquipe — a regra pura", () => {
-  const base = { destino: NUMERO_DA_MEMBRO, jid: null };
+describe("destinationOfNoticeEhOfTeamMember — the pure rule", () => {
+  const base = { destino: NUMBER_OF_MEMBER, jid: null };
 
-  it("responsavel + destino no WhatsApp do membro ⇒ o número NÃO é interno", () => {
+  it("person responsible + destination on the member's WhatsApp ⇒ the number is NOT internal", () => {
     expect(
       destinoDoAvisoEhDeMembroDaEquipe({
         ...base,
         destinoModo: "responsavel",
-        whatsappsDaEquipe: [NUMERO_DA_MEMBRO],
+        whatsappsDaEquipe: [NUMBER_OF_MEMBER],
       }),
     ).toBe(true);
   });
 
-  it("casa a OUTRA grafia do nono dígito — a mesma pessoa, dois cadastros", () => {
-    // É o cadastro mais comum: o destino gravado com o 9 e o perfil sem (ou o
-    // contrário). Comparar string crua erraria justamente aqui.
+  it("matches the OTHER spelling of the ninth digit — the same person, two records", () => {
+
+
     expect(
       destinoDoAvisoEhDeMembroDaEquipe({
         ...base,
-        destino: NUMERO_DA_MEMBRO_SEM_NOVE,
+        destino: NUMBER_OF_MEMBER_WITHOUT_NOVE,
         destinoModo: "responsavel",
-        whatsappsDaEquipe: [NUMERO_DA_MEMBRO],
+        whatsappsDaEquipe: [NUMBER_OF_MEMBER],
       }),
     ).toBe(true);
   });
 
-  it("em `fixo` o número da empresa continua interno — a exceção é do modo responsavel", () => {
-    // Sem esta guarda, toda instalação com o número do plantão na lista de
-    // membros perderia o corte que ela tem hoje.
+  it("in `fixo` the company number remains internal — the exception is in the responsible mode", () => {
+
+
     expect(
       destinoDoAvisoEhDeMembroDaEquipe({
         ...base,
         destinoModo: "fixo",
-        whatsappsDaEquipe: [NUMERO_DA_MEMBRO],
+        whatsappsDaEquipe: [NUMBER_OF_MEMBER],
       }),
     ).toBe(false);
     expect(
-      destinoDoAvisoEhDeMembroDaEquipe({ ...base, whatsappsDaEquipe: [NUMERO_DA_MEMBRO] }),
+      destinoDoAvisoEhDeMembroDaEquipe({ ...base, whatsappsDaEquipe: [NUMBER_OF_MEMBER] }),
     ).toBe(false);
   });
 
-  it("destino que não é de ninguém da equipe continua interno", () => {
+  it("destiny that belongs to no one on the team remains internal", () => {
     expect(
       destinoDoAvisoEhDeMembroDaEquipe({
         ...base,
-        destino: NUMERO_DE_CLIENTE,
+        destino: NUMBER_OF_CUSTOMER,
         destinoModo: "responsavel",
-        whatsappsDaEquipe: [NUMERO_DA_MEMBRO],
+        whatsappsDaEquipe: [NUMBER_OF_MEMBER],
       }),
     ).toBe(false);
   });
 
-  it("a lista não lida (null) não é exceção para ninguém", () => {
+  it("the unread list (null) is no exception for anyone", () => {
     expect(
       destinoDoAvisoEhDeMembroDaEquipe({
         ...base,
@@ -187,31 +187,31 @@ describe("destinoDoAvisoEhDeMembroDaEquipe — a regra pura", () => {
   });
 });
 
-describe("lerNumeroInternoDeAviso — o que a leitura quente carrega", () => {
-  it("em `responsavel` lê o modo e os WhatsApps da equipe", async () => {
-    const { db } = dbDeAviso({ modo: "responsavel", whatsapps: [NUMERO_DA_MEMBRO, null] });
+describe("readNumeroInternalOfAviso — what hot reading carries", () => {
+  it("in `responsavel` reads the team's mode and WhatsApps", async () => {
+    const { db } = dbOfNotice({ modo: "responsavel", whatsapps: [NUMBER_OF_MEMBER, null] });
     const cfg = await lerNumeroInternoDeAviso(db, ORG);
     expect(cfg.destinoModo).toBe("responsavel");
-    expect(cfg.whatsappsDaEquipe).toEqual([NUMERO_DA_MEMBRO]);
+    expect(cfg.whatsappsDaEquipe).toEqual([NUMBER_OF_MEMBER]);
   });
 
-  it("em `fixo` NÃO consulta a equipe — quem nunca escolheu o modo novo não paga a leitura", async () => {
-    const { db, leituras } = dbDeAviso({ modo: "fixo", whatsapps: [NUMERO_DA_MEMBRO] });
+  it("in `fixo` DO NOT consult the team — anyone who has never chosen the new mode does not pay for the reading", async () => {
+    const { db, leituras: readings } = dbOfNotice({ modo: "fixo", whatsapps: [NUMBER_OF_MEMBER] });
     await lerNumeroInternoDeAviso(db, ORG);
-    expect(leituras).not.toContain("user_organizations");
+    expect(readings).not.toContain("user_organizations");
   });
 
-  it("a leitura continua por organização: as duas consultas filtram pela org de quem pergunta", async () => {
-    const { db, leituras, filtros } = dbDeAviso({ modo: "responsavel", whatsapps: [NUMERO_DA_MEMBRO] });
-    await lerNumeroInternoDeAviso(db, ORG_VIZINHA);
-    expect(leituras).toEqual(["config_aviso_de_caso", "user_organizations"]);
-    for (const tabela of ["config_aviso_de_caso", "user_organizations"]) {
-      expect(filtros).toContainEqual([tabela, "organization_id", ORG_VIZINHA]);
+  it("reading continues by organization: both queries filter by the org of the person asking", async () => {
+    const { db, leituras: readings, filtros: filters } = dbOfNotice({ modo: "responsavel", whatsapps: [NUMBER_OF_MEMBER] });
+    await lerNumeroInternoDeAviso(db, ORG_NEIGHBOR);
+    expect(readings).toEqual(["config_aviso_de_caso", "user_organizations"]);
+    for (const table of ["config_aviso_de_caso", "user_organizations"]) {
+      expect(filters).toContainEqual([table, "organization_id", ORG_NEIGHBOR]);
     }
-    expect(filtros.filter(([, coluna, valor]) => coluna === "organization_id" && valor !== ORG_VIZINHA)).toEqual([]);
+    expect(filters.filter(([, column, value]) => column === "organization_id" && value !== ORG_NEIGHBOR)).toEqual([]);
   });
 
-  it("falha ao ler os membros NÃO inventa a exceção: o destino segue interno", async () => {
+  it("failure to read members DOES NOT create exception: target remains internal", async () => {
     const builder = {
       select: () => builder,
       eq: () => builder,
@@ -219,7 +219,7 @@ describe("lerNumeroInternoDeAviso — o que a leitura quente carrega", () => {
       not: () => builder,
       maybeSingle: async () => ({
         data: {
-          telefone_destino: NUMERO_DA_MEMBRO,
+          telefone_destino: NUMBER_OF_MEMBER,
           destino_jid: null,
           resposta_whatsapp_habilitada: true,
           channel_session_id: SESSION,
@@ -227,85 +227,85 @@ describe("lerNumeroInternoDeAviso — o que a leitura quente carrega", () => {
         },
         error: null,
       }),
-      then: (resolver: (x: unknown) => unknown) =>
-        Promise.resolve({ data: null, error: { message: "boom" } }).then(resolver),
+      then: (resolves: (x: unknown) => unknown) =>
+        Promise.resolve({ data: null, error: { message: "boom" } }).then(resolves),
     };
     const db = { from: () => builder } as unknown as SupabaseClient;
     expect(
-      await ehNumeroInternoDeAviso(db, ORG, { kind: "phone", phone: NUMERO_DA_MEMBRO, lid: null }),
+      await ehNumeroInternoDeAviso(db, ORG, { kind: "phone", phone: NUMBER_OF_MEMBER, lid: null }),
     ).toBe(true);
   });
 });
 
-describe("ehContatoDoNumeroInterno — o cinto de segurança", () => {
-  it("responsavel + destino de membro ⇒ NÃO é número interno", async () => {
-    const { db } = dbDeAviso({ modo: "responsavel", whatsapps: [NUMERO_DA_MEMBRO] });
-    expect(await ehContatoDoNumeroInterno(db, ORG, CONTATO)).toBe(false);
+describe("ehContatoDoNumeroInterno — the seat belt", () => {
+  it("responsible + member destination ⇒ NOT internal number", async () => {
+    const { db } = dbOfNotice({ modo: "responsavel", whatsapps: [NUMBER_OF_MEMBER] });
+    expect(await ehContatoDoNumeroInterno(db, ORG, CONTACT)).toBe(false);
   });
 
-  it("responsavel + destino de cliente comum ⇒ continua interno", async () => {
-    const { db } = dbDeAviso({
+  it("responsible + common customer destination ⇒ remains internal", async () => {
+    const { db } = dbOfNotice({
       modo: "responsavel",
-      destino: NUMERO_DE_CLIENTE,
-      whatsapps: [NUMERO_DA_MEMBRO],
+      destino: NUMBER_OF_CUSTOMER,
+      whatsapps: [NUMBER_OF_MEMBER],
     });
-    expect(await ehContatoDoNumeroInterno(db, ORG, CONTATO)).toBe(true);
+    expect(await ehContatoDoNumeroInterno(db, ORG, CONTACT)).toBe(true);
   });
 
-  it("`fixo` com o número do plantão ⇒ continua interno, como hoje", async () => {
-    const { db } = dbDeAviso({ modo: "fixo", whatsapps: [NUMERO_DA_MEMBRO] });
-    expect(await ehContatoDoNumeroInterno(db, ORG, CONTATO)).toBe(true);
+  it("`fixo` with the duty number ⇒ remains internal, as today", async () => {
+    const { db } = dbOfNotice({ modo: "fixo", whatsapps: [NUMBER_OF_MEMBER] });
+    expect(await ehContatoDoNumeroInterno(db, ORG, CONTACT)).toBe(true);
   });
 });
 
-describe("consumirComResultado — o que a ingestão faz com a mensagem", () => {
-  it("mensagem comum do número do membro NÃO é consumida: ela entra como cliente", async () => {
-    const { db } = dbDeAviso({ modo: "responsavel", whatsapps: [NUMERO_DA_MEMBRO] });
-    const resultado = await consumirComResultado(db, entrada("oi, preciso remarcar minha viagem"));
-    expect(resultado).toEqual({ consumed: false, result: null });
+describe("consumeWithResult — what ingestion does to the message", () => {
+  it("common member number message is NOT consumed: it enters as a customer", async () => {
+    const { db } = dbOfNotice({ modo: "responsavel", whatsapps: [NUMBER_OF_MEMBER] });
+    const result = await consumirComResultado(db, entry("oi, preciso remarcar minha viagem"));
+    expect(result).toEqual({ consumed: false, result: null });
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
-  it("cliente comum que é destino do aviso continua cortado", async () => {
-    const { db } = dbDeAviso({
+  it("common customer who is the target of the notice remains cut off", async () => {
+    const { db } = dbOfNotice({
       modo: "responsavel",
-      destino: NUMERO_DE_CLIENTE,
-      whatsapps: [NUMERO_DA_MEMBRO],
+      destino: NUMBER_OF_CUSTOMER,
+      whatsapps: [NUMBER_OF_MEMBER],
     });
-    const resultado = await consumirComResultado(
+    const result = await consumirComResultado(
       db,
       {
-        ...entrada("bom dia"),
-        identidade: { kind: "phone", phone: NUMERO_DE_CLIENTE, lid: null },
+        ...entry("bom dia"),
+        identidade: { kind: "phone", phone: NUMBER_OF_CUSTOMER, lid: null },
       },
     );
-    expect(resultado).toEqual({ consumed: true, result: null });
+    expect(result).toEqual({ consumed: true, result: null });
   });
 
-  it("`fixo`: o número do plantão continua cortado, mesmo com ele na lista de membros", async () => {
-    const { db } = dbDeAviso({ modo: "fixo", whatsapps: [NUMERO_DA_MEMBRO] });
-    expect(await consumirComResultado(db, entrada("ok"))).toEqual({
+  it("`fixo`: the duty number remains cut off, even with it on the member list", async () => {
+    const { db } = dbOfNotice({ modo: "fixo", whatsapps: [NUMBER_OF_MEMBER] });
+    expect(await consumirComResultado(db, entry("ok"))).toEqual({
       consumed: true,
       result: null,
     });
   });
 
-  it("`RESPONDER` do número do membro continua sendo resposta de caso", async () => {
-    const { db } = dbDeAviso({ modo: "responsavel", whatsapps: [NUMERO_DA_MEMBRO] });
-    const resultado = await consumirComResultado(db, entrada(`RESPONDER ${CASE} resolvido`));
-    expect(resultado).toEqual({ consumed: true, result: "accepted" });
+  it("`RESPONDER` of member number remains case response", async () => {
+    const { db } = dbOfNotice({ modo: "responsavel", whatsapps: [NUMBER_OF_MEMBER] });
+    const result = await consumirComResultado(db, entry(`RESPONDER ${CASE} resolvido`));
+    expect(result).toEqual({ consumed: true, result: "accepted" });
     expect(mocks.send).toHaveBeenCalledTimes(1);
   });
 
-  it("o ECO do envio continua cortado — o aviso não cria conversa consigo mesmo", async () => {
-    const { db } = dbDeAviso({ modo: "responsavel", whatsapps: [NUMERO_DA_MEMBRO] });
-    const resultado = await consumirComResultado(db, entrada("aviso de caso", "outbound"));
-    expect(resultado).toEqual({ consumed: true, result: null });
+  it("the sending ECHO remains cut off — the warning does not create a conversation with itself", async () => {
+    const { db } = dbOfNotice({ modo: "responsavel", whatsapps: [NUMBER_OF_MEMBER] });
+    const result = await consumirComResultado(db, entry("aviso de caso", "outbound"));
+    expect(result).toEqual({ consumed: true, result: null });
   });
 
-  it("a equipe sem número não abre exceção nenhuma", async () => {
-    const { db } = dbDeAviso({ modo: "responsavel", whatsapps: [] });
-    expect(await consumirComResultado(db, entrada("bom dia"))).toEqual({
+  it("the team without numbers makes no exception", async () => {
+    const { db } = dbOfNotice({ modo: "responsavel", whatsapps: [] });
+    expect(await consumirComResultado(db, entry("bom dia"))).toEqual({
       consumed: true,
       result: null,
     });

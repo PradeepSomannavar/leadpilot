@@ -8,7 +8,7 @@ import { PRAZO_DO_SILENCIO_MS } from "@/lib/escalacao/atendimento-manual";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA = path.join(process.cwd(), "evidence/j20-elegibilidade");
+const EVIDENCE = path.join(process.cwd(), "evidence/j20-elegibilidade");
 
 interface Creds {
   password: string;
@@ -23,8 +23,8 @@ function seedBase(): void {
   if (!fs.existsSync(CREDS_PATH)) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   }
-  const atual = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-  if (!atual.elegibilidade) {
+  const current = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
+  if (!current.elegibilidade) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-elegibilidade.ts"], { stdio: "inherit" });
   }
   creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
@@ -33,7 +33,6 @@ function seedBase(): void {
   }
 }
 
-/** Roda 1 subcomando do helper de SQL cru e devolve o JSON da última linha. */
 function helper<T = unknown>(...args: string[]): T {
   const stdout = execFileSync("npx", ["tsx", "scripts/e2e-elegibilidade-helpers.ts", ...args], {
     encoding: "utf8",
@@ -51,13 +50,11 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app\//);
 }
 
-async function captura(page: Page, nome: string): Promise<void> {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true });
+async function capture(page: Page, name: string): Promise<void> {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  await page.screenshot({ path: path.join(EVIDENCE, `${name}.png`), fullPage: true });
 }
 
-/** POST no webhook per-tenant do WAHA (mesma rota que o WAHA real chama; sem
- *  assinatura — `.env.e2e` não liga `WAHA_WEBHOOK_REQUIRE_SIGNATURE`). */
 async function postWaha(payload: unknown): Promise<number> {
   const token = creds.elegibilidade!.waha_path_token;
   const res = await fetch(`${APP_URL}/api/v1/webhooks/waha/${token}`, {
@@ -68,7 +65,7 @@ async function postWaha(payload: unknown): Promise<number> {
   return res.status;
 }
 
-async function esperarContatoPorTelefone(digits: string): Promise<string> {
+async function waitContactByPhone(digits: string): Promise<string> {
   for (let i = 0; i < 20; i++) {
     const c = helper<{ id: string } | null>("find-contact-by-phone", digits);
     if (c?.id) return c.id;
@@ -77,7 +74,7 @@ async function esperarContatoPorTelefone(digits: string): Promise<string> {
   throw new Error(`contato do telefone ${digits} não apareceu em 10s`);
 }
 
-test.describe("J20.18 — resposta manual pelo celular pausa a IA (sem apagar a autorização)", () => {
+test.describe("J20.18 — manual response via cell phone pauses AI (without deleting authorization)", () => {
   test.describe.configure({ timeout: 180_000 });
   test.use({ actionTimeout: 15_000 });
 
@@ -85,11 +82,10 @@ test.describe("J20.18 — resposta manual pelo celular pausa a IA (sem apagar a 
     seedBase();
   });
 
-  test("conversa autorizada → mensagem fromMe genuína pausa a IA; autorização sobrevive; a volta é pela tela", async ({
+  test("authorized conversation → genuine fromMe message pauses AI; authorization survives; the return is through the screen", async ({
     page,
   }) => {
     const session = `e2e-elegibilidade-session`;
-    // Telefone do cliente — E.164 sem o `+` vira o chatId `@c.us`.
     const digits = `55119${String(Date.now()).slice(-8)}`;
     const chatId = `${digits}@c.us`;
     let contactId = "";
@@ -111,10 +107,8 @@ test.describe("J20.18 — resposta manual pelo celular pausa a IA (sem apagar a 
         }),
       ).toBe(200);
 
-      contactId = await esperarContatoPorTelefone(digits);
+      contactId = await waitContactByPhone(digits);
 
-      // A origem elegível carimba a autorização (aqui, direto — o caso sob teste
-      // não é o webhook do Respondi, é a resposta manual).
       expect(helper<{ ok: boolean }>("set-authorized", contactId).ok).toBe(true);
 
       const conv = helper<{ id: string; bot_silenced_until: string | null }>(
@@ -148,32 +142,31 @@ test.describe("J20.18 — resposta manual pelo celular pausa a IA (sem apagar a 
         )
         .not.toBeNull();
 
-      const depoisDaPausa = helper<{
+      const afterOfPause = helper<{
         bot_silenced_until: string | null;
         last_handoff_at: string | null;
         last_handoff_reason: string | null;
       }>("conversation-silence", conversationId);
-      expect(String(depoisDaPausa.last_handoff_reason)).toMatch(/manual/i);
-      expect(depoisDaPausa.last_handoff_at).not.toBeNull();
+      expect(String(afterOfPause.last_handoff_reason)).toMatch(/manual/i);
+      expect(afterOfPause.last_handoff_at).not.toBeNull();
 
-      expect(String(depoisDaPausa.bot_silenced_until)).not.toMatch(/infinity/i);
-      const venceEm = new Date(String(depoisDaPausa.bot_silenced_until)).getTime();
-      expect(Number.isFinite(venceEm), "bot_silenced_until tem de ser um instante real").toBe(true);
-      expect(venceEm).toBeGreaterThan(Date.now());
-      expect(venceEm).toBeLessThanOrEqual(Date.now() + PRAZO_DO_SILENCIO_MS + 60_000);
+      expect(String(afterOfPause.bot_silenced_until)).not.toMatch(/infinity/i);
+      const winsIn = new Date(String(afterOfPause.bot_silenced_until)).getTime();
+      expect(Number.isFinite(winsIn), "bot_silenced_until tem de ser um instante real").toBe(true);
+      expect(winsIn).toBeGreaterThan(Date.now());
+      expect(winsIn).toBeLessThanOrEqual(Date.now() + PRAZO_DO_SILENCIO_MS + 60_000);
 
-      // A AUTORIZAÇÃO DO LEAD SOBREVIVE — pausar a conversa ≠ apagar a origem.
-      const autorizacao = helper<{ ai_authorized_at: string | null; ai_authorized_reason: string | null }>(
+      const authorization = helper<{ ai_authorized_at: string | null; ai_authorized_reason: string | null }>(
         "contact-authorization",
         contactId,
       );
       expect(
-        autorizacao.ai_authorized_at,
+        authorization.ai_authorized_at,
         "a resposta manual NÃO pode apagar ai_authorized_at — é estado separado",
       ).not.toBeNull();
 
-      const handoffAntes = depoisDaPausa.last_handoff_at;
-      const venciaAntes = venceEm;
+      const handoffBefore = afterOfPause.last_handoff_at;
+      const venciaBefore = winsIn;
       expect(
         await postWaha({
           event: "message.any",
@@ -198,16 +191,16 @@ test.describe("J20.18 — resposta manual pelo celular pausa a IA (sem apagar a 
             message: "cada fala humana renova o prazo — o rastro tem de avançar",
           },
         )
-        .not.toBe(handoffAntes);
+        .not.toBe(handoffBefore);
 
-      const depoisDaRenovacao = helper<{
+      const afterOfRenovation = helper<{
         bot_silenced_until: string | null;
         last_handoff_at: string | null;
       }>("conversation-silence", conversationId);
       expect(
-        new Date(String(depoisDaRenovacao.bot_silenced_until)).getTime(),
+        new Date(String(afterOfRenovation.bot_silenced_until)).getTime(),
         "o vencimento conta a partir da ÚLTIMA fala humana, não da primeira",
-      ).toBeGreaterThan(venciaAntes);
+      ).toBeGreaterThan(venciaBefore);
 
       await login(page, creds.users.agent!.email);
       await page.goto(`${APP_URL}/app/inbox/${conversationId}`);
@@ -215,11 +208,11 @@ test.describe("J20.18 — resposta manual pelo celular pausa a IA (sem apagar a 
         page.getByTestId("badge-atendimento-humano"),
         "conversa com a IA pausada não pode ter a mesma cara de uma normal",
       ).toBeVisible({ timeout: 30_000 });
-      const devolver = page.getByTestId("devolver-ao-automatico");
-      await expect(devolver).toBeVisible();
-      await captura(page, "18-ia-pausada-por-resposta-manual");
+      const returnValue = page.getByTestId("devolver-ao-automatico");
+      await expect(returnValue).toBeVisible();
+      await capture(page, "18-ia-pausada-por-resposta-manual");
 
-      await devolver.click();
+      await returnValue.click();
       await expect
         .poll(
           () =>
@@ -229,7 +222,7 @@ test.describe("J20.18 — resposta manual pelo celular pausa a IA (sem apagar a 
         )
         .toBeNull();
       await expect(page.getByTestId("badge-atendimento-humano")).toHaveCount(0, { timeout: 20_000 });
-      await captura(page, "18-devolvido-ao-automatico");
+      await capture(page, "18-devolvido-ao-automatico");
 
       expect(
         helper<{ ai_authorized_at: string | null }>("contact-authorization", contactId).ai_authorized_at,

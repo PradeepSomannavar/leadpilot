@@ -6,7 +6,7 @@ import { loadAuthUser, orgAtivaSemPortao } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-// `orgAtivaDaApi` REAL (sobre o `orgAtivaSemPortao` mockado): é ela que decide o 403 da org suspensa.
+
 vi.mock("@/lib/auth/require-role", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   requireRole: vi.fn(),
@@ -21,26 +21,26 @@ import { GET as getPacing, PUT as putPacing } from "@/app/api/v1/ai/pacing/route
 import { GET as getRetention } from "@/app/api/v1/conversations/[id]/retention/route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
 
-/** Cliente que responde por TABELA; toda cadeia (`select`, `eq`, `in`…) devolve a si mesma. */
-function cliente(porTabela: Record<string, unknown>) {
+
+function customer(byTable: Record<string, unknown>) {
   return {
     auth: { getUser: async () => ({ data: { user: { id: "u" } }, error: null }) },
-    from: (tabela: string) => {
-      const resposta = { data: porTabela[tabela] ?? null, error: null };
-      const cadeia: unknown = new Proxy(
+    from: (table: string) => {
+      const answer = { data: byTable[table] ?? null, error: null };
+      const chain: unknown = new Proxy(
         {},
         {
-          get: (_alvo, chave) =>
-            chave === "then"
-              ? (ok: (v: unknown) => unknown) => Promise.resolve(resposta).then(ok)
-              : chave === "maybeSingle"
-                ? async () => resposta
-                : () => cadeia,
+          get: (target, key) =>
+            key === "then"
+              ? (ok: (v: unknown) => unknown) => Promise.resolve(answer).then(ok)
+              : key === "maybeSingle"
+                ? async () => answer
+                : () => chain,
         },
       );
-      return cadeia;
+      return chain;
     },
   } as never;
 }
@@ -55,53 +55,53 @@ beforeEach(() => {
   vi.mocked(orgAtivaSemPortao).mockResolvedValue({ orgId: ORG, org_status: "active" } as never);
 });
 
-describe("o fuso da organização chega à tela", () => {
-  it("Conexões › Proteção de envio: o efetivo de um número sem knobs é o da organização", async () => {
+describe("the organization zone arrives on the screen", () => {
+  it("Connections › Sending protection: the effective number of a number without knobs is that of the organization", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      cliente({
-        channel_sessions: [{ id: CANAL, status: "WORKING" }],
+      customer({
+        channel_sessions: [{ id: CHANNEL, status: "WORKING" }],
         channel_knobs: [],
         organizations: { timezone: "Europe/Lisbon" },
       }),
     );
-    const corpo = (await (await getPacing()).json()) as {
+    const body = (await (await getPacing()).json()) as {
       data: { items: { effective: { timezone: string } }[] };
     };
-    expect(corpo.data.items[0]?.effective.timezone).toBe("Europe/Lisbon");
+    expect(body.data.items[0]?.effective.timezone).toBe("Europe/Lisbon");
   });
 
-  it("Conexões › Proteção de envio: a resposta do salvar também, e não só a do abrir", async () => {
-    // Sem isto, a tela voltava a anunciar São Paulo logo depois de salvar.
+  it("Connections › Send protection: the save response too, not just the open response", async () => {
+
     vi.mocked(createAdminClient).mockReturnValue(
-      cliente({
-        channel_sessions: { id: CANAL },
+      customer({
+        channel_sessions: { id: CHANNEL },
         channel_knobs: { window_start_hour: 8, timezone: null, warmup_daily_caps: null },
         organizations: { timezone: "Europe/Lisbon" },
       }),
     );
-    const res = await putPacing(
+    const response = await putPacing(
       new NextRequest("http://localhost/api/v1/ai/pacing", {
         method: "PUT",
-        body: JSON.stringify({ channel_session_id: CANAL, window_start_hour: 8 }),
+        body: JSON.stringify({ channel_session_id: CHANNEL, window_start_hour: 8 }),
       }),
     );
-    const corpo = (await res.json()) as { data: { effective: { timezone: string; windowStartHour: number } } };
-    expect(corpo.data.effective).toMatchObject({ timezone: "Europe/Lisbon", windowStartHour: 8 });
+    const body = (await response.json()) as { data: { effective: { timezone: string; windowStartHour: number } } };
+    expect(body.data.effective).toMatchObject({ timezone: "Europe/Lisbon", windowStartHour: 8 });
   });
 
-  it("retenção: o contexto diz em que fuso a janela segurou o envio", async () => {
+  it("retention: the context says in which zone the window held the send", async () => {
     vi.mocked(createClient).mockResolvedValue(
-      cliente({
-        conversations: { id: "c", contact_id: "k", channel_session_id: CANAL },
+      customer({
+        conversations: { id: "c", contact_id: "k", channel_session_id: CHANNEL },
         before_send_traces: [],
         channel_knobs: null,
         organizations: { timezone: "Europe/Lisbon" },
       }),
     );
-    const res = await getRetention(new NextRequest("http://localhost/api/v1/conversations/c/retention"), {
+    const response = await getRetention(new NextRequest("http://localhost/api/v1/conversations/c/retention"), {
       params: Promise.resolve({ id: "c" }),
     });
-    const corpo = (await res.json()) as { data: { context: { timezone: string } } };
-    expect(corpo.data.context.timezone).toBe("Europe/Lisbon");
+    const body = (await response.json()) as { data: { context: { timezone: string } } };
+    expect(body.data.context.timezone).toBe("Europe/Lisbon");
   });
 });

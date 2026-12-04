@@ -18,7 +18,7 @@ import { garantirLeadDaConversa } from "@/lib/leads/nascimento-do-lead";
 
 const ORG = "org-1";
 
-const CONTATO_BASE = {
+const CONTACT_BASE = {
   is_blocked: false,
   is_personal: false,
   display_name: "Sócio",
@@ -29,29 +29,29 @@ const CONTATO_BASE = {
   first_service_at: null,
 };
 
-interface Cena {
+interface Scene {
   tags: string[] | null;
   settings: unknown;
   contactWrites: Record<string, unknown>[];
   nascimentos: number;
 }
 
-function adminFake(c: Cena) {
+function adminFake(c: Scene) {
   const table = (name: string) => {
     const chain: Record<string, unknown> = {};
-    const passa = () => chain;
-    chain.select = passa;
-    chain.eq = passa;
-    chain.is = passa;
-    chain.limit = passa;
-    chain.order = passa;
+    const passes = () => chain;
+    chain.select = passes;
+    chain.eq = passes;
+    chain.is = passes;
+    chain.limit = passes;
+    chain.order = passes;
     chain.update = (p: Record<string, unknown>) => {
       if (name === "contacts") c.contactWrites.push(p);
       return chain;
     };
     chain.maybeSingle = () => {
       if (name === "contacts")
-        return Promise.resolve({ data: { ...CONTATO_BASE, tags: c.tags }, error: null });
+        return Promise.resolve({ data: { ...CONTACT_BASE, tags: c.tags }, error: null });
       if (name === "organizations")
         return Promise.resolve({ data: { settings: c.settings }, error: null });
       if (name === "crm_leads") return Promise.resolve({ data: null, error: null });
@@ -74,7 +74,7 @@ function adminFake(c: Cena) {
   } as never;
 }
 
-function novaCena(parcial: Partial<Cena> = {}): Cena {
+function newScene(parcial: Partial<Scene> = {}): Scene {
   return {
     tags: null,
     settings: { crm: { internal_contact_tags: ["interno"], team_contact_tags: ["socio"] } },
@@ -84,7 +84,7 @@ function novaCena(parcial: Partial<Cena> = {}): Cena {
   };
 }
 
-const DADOS = {
+const DATA = {
   organizationId: ORG,
   contactId: "contato-1",
   conversationId: "conv-1",
@@ -93,33 +93,33 @@ const DADOS = {
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("#3534 · contato da equipe não vira card", () => {
-  it("tag da equipe na lista → NÃO nasce card, motivo 'contato_da_equipe'", async () => {
-    const c = novaCena({ tags: ["socio"] });
-    const r = await garantirLeadDaConversa(adminFake(c), DADOS);
+describe("#3534 · team contact does not become a card", () => {
+  it("team tag in the list → NO card is created, reason 'team_contact'", async () => {
+    const c = newScene({ tags: ["socio"] });
+    const r = await garantirLeadDaConversa(adminFake(c), DATA);
 
     expect(r).toMatchObject({ criado: false, motivo: "contato_da_equipe" });
     expect(c.nascimentos).toBe(0);
   });
 
-  it("a recusa NÃO toca o contato: a conversa segue na Inbox e a IA segue atendendo", async () => {
-    const c = novaCena({ tags: ["socio"] });
-    await garantirLeadDaConversa(adminFake(c), DADOS);
+  it("the refusal does NOT touch the contact: the conversation continues in the Inbox and the AI continues to respond", async () => {
+    const c = newScene({ tags: ["socio"] });
+    await garantirLeadDaConversa(adminFake(c), DATA);
 
     expect(c.contactWrites).toHaveLength(0);
   });
 
-  it("a lista interna continua vencendo com o motivo dela (as duas coexistem)", async () => {
-    const c = novaCena({ tags: ["interno", "socio"] });
-    const r = await garantirLeadDaConversa(adminFake(c), DADOS);
+  it("the internal list continues to win with its reason (the two coexist)", async () => {
+    const c = newScene({ tags: ["interno", "socio"] });
+    const r = await garantirLeadDaConversa(adminFake(c), DATA);
     expect(r).toMatchObject({ criado: false, motivo: "contato_interno" });
   });
 
-  it("regressões: tag fora das duas listas nasce card; sem a lista da equipe, 'socio' nasce", async () => {
-    const fora = novaCena({ tags: ["vip"] });
-    expect(await garantirLeadDaConversa(adminFake(fora), DADOS)).toMatchObject({ criado: true });
+  it("regressions: tag outside the two lists is born card; without the team list, 'socio' is born", async () => {
+    const out = newScene({ tags: ["vip"] });
+    expect(await garantirLeadDaConversa(adminFake(out), DATA)).toMatchObject({ criado: true });
 
-    const semLista = novaCena({ tags: ["socio"], settings: { crm: { internal_contact_tags: [] } } });
-    expect(await garantirLeadDaConversa(adminFake(semLista), DADOS)).toMatchObject({ criado: true });
+    const withoutList = newScene({ tags: ["socio"], settings: { crm: { internal_contact_tags: [] } } });
+    expect(await garantirLeadDaConversa(adminFake(withoutList), DATA)).toMatchObject({ criado: true });
   });
 });

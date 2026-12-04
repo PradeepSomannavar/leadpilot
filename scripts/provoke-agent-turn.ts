@@ -1,7 +1,7 @@
-/**
- * Provoca UM turno real do agente de IA pelo caminho de produção, para que a
- * cadeia `before_send` grave linhas em `before_send_traces`.
- */
+
+
+
+
 
 import { createClient } from "@supabase/supabase-js";
 
@@ -32,15 +32,15 @@ async function ensureRealCredential(orgId: string): Promise<void> {
   if (!key) {
     // Provedor direto: as credenciais foram cadastradas pela tela (IA › Provedores)
     // e o turno as acha por provedor — nenhuma chave passa por aqui.
-    const { data: daOrg } = await admin
+    const { data: fromOrg } = await admin
       .from("ai_provider_credentials")
       .select("provider, api_key_last4")
       .eq("organization_id", orgId)
       .eq("is_active", true)
       .not("validated_at", "is", null);
-    const lista = (daOrg ?? []) as Array<{ provider: string; api_key_last4: string | null }>;
-    if (lista.length > 0) {
-      console.info(`[provoke] sem chave no ambiente: o turno usa as credenciais da organização (${lista.map((c) => `${c.provider} …${c.api_key_last4 ?? "?"}`).join(", ")})`);
+    const list = (fromOrg ?? []) as Array<{ provider: string; api_key_last4: string | null }>;
+    if (list.length > 0) {
+      console.info(`[provoke] sem chave no ambiente: o turno usa as credenciais da organização (${list.map((c) => `${c.provider} …${c.api_key_last4 ?? "?"}`).join(", ")})`);
       return;
     }
     throw new Error("ANTHROPIC_API_KEY e OPENROUTER_API_KEY ausentes e a organização sem credencial ativa e validada — sem uma delas não há turno real");
@@ -77,10 +77,10 @@ async function ensureRealCredential(orgId: string): Promise<void> {
   console.log(`[provoke] credencial real criada: ${(data as { id: string }).id}`);
 }
 
-/**
- * `organizations.settings.llm.default_model` — sem ele o turno morre com
- * "modelo LLM não definido".
- */
+
+
+
+
 async function ensureDefaultModel(orgId: string): Promise<void> {
   const { data: org, error } = await admin
     .from("organizations")
@@ -152,7 +152,7 @@ async function main(): Promise<void> {
   console.log(`[provoke] POST ${url} → ${res.status} ${text.slice(0, 200)}`);
   if (!res.ok) process.exit(1);
 
-  // Prova que a ingestão andou: a mensagem existe e o evento de dispatch nasceu.
+
   for (let i = 0; i < 20; i++) {
     const { data: ev } = await admin
       .from("event_log")

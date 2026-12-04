@@ -2,15 +2,15 @@ import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 
 const ENV = "AUTH_RATE_LIMIT_LOGIN_IP";
 
-/** Reimporta o módulo com o env corrente — `AUTH_LIMITS` é avaliado na carga. */
-async function carregaLimites(valor?: string) {
+
+async function loadsLimits(value?: string) {
   vi.resetModules();
-  if (valor === undefined) delete process.env[ENV];
-  else process.env[ENV] = valor;
+  if (value === undefined) delete process.env[ENV];
+  else process.env[ENV] = value;
   return import("@/lib/auth/rate-limit");
 }
 
-describe("teto por IP do login", () => {
+describe("ceiling per login IP", () => {
   const original = process.env[ENV];
   beforeEach(() => {
     delete process.env[ENV];
@@ -21,14 +21,14 @@ describe("teto por IP do login", () => {
     vi.resetModules();
   });
 
-  it("SEM env, vale o default de produção (a guarda que impede o default vazar)", async () => {
-    const m = await carregaLimites(undefined);
+  it("WITHOUT env, the production default applies (the guard that prevents the default from leaking)", async () => {
+    const m = await loadsLimits(undefined);
     expect(m.AUTH_LIMITS.login.ip).toBe(m.__LOGIN_IP_DEFAULT_PARA_TESTE);
     expect(m.AUTH_LIMITS.login.ip, "o default de produção mudou sem alguém decidir").toBe(60);
   });
 
-  it("COM env válida, o CI consegue afrouxar (senão o conserto não conserta nada)", async () => {
-    const m = await carregaLimites("500");
+  it("WITH a valid env, the CI can loosen it (otherwise the fix won't fix anything)", async () => {
+    const m = await loadsLimits("500");
     expect(m.AUTH_LIMITS.login.ip).toBe(500);
   });
 
@@ -37,17 +37,17 @@ describe("teto por IP do login", () => {
     ["zero", "0"],
     ["negativo", "-1"],
     ["vazio", ""],
-  ])("env inválida (%s) cai no default — falha FECHADA, não aberta", async (_n, v) => {
-    const m = await carregaLimites(v);
+  ])("invalid env (%s) falls to default — CLOSED failure, not open", async (n, v) => {
+    const m = await loadsLimits(v);
     expect(m.AUTH_LIMITS.login.ip).toBe(60);
   });
 
-  it("o teto por CONTA continua NÃO configurável (é ele que barra brute force)", async () => {
-    const comEnv = await carregaLimites("500");
-    expect(comEnv.AUTH_LIMITS.login.id, "o teto por conta reagiu ao env de IP").toBe(5);
+  it("the ceiling per ACCOUNT remains NOT configurable (it is what bars brute force)", async () => {
+    const withEnv = await loadsLimits("500");
+    expect(withEnv.AUTH_LIMITS.login.id, "o teto por conta reagiu ao env de IP").toBe(5);
 
-    const semEnv = await carregaLimites(undefined);
-    expect(semEnv.AUTH_LIMITS.login.id).toBe(5);
-    expect(semEnv.AUTH_LIMITS.login.windowSec).toBe(300);
+    const withoutEnv = await loadsLimits(undefined);
+    expect(withoutEnv.AUTH_LIMITS.login.id).toBe(5);
+    expect(withoutEnv.AUTH_LIMITS.login.windowSec).toBe(300);
   });
 });

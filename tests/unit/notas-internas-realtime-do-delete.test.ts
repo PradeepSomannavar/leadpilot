@@ -6,10 +6,10 @@ import { describe, expect, it } from "vitest";
 const BASELINE = join(process.cwd(), "supabase", "baseline.sql");
 const HOOK = join(process.cwd(), "hooks", "inbox", "useConversationNotes.ts");
 
-type Identidade = "default" | "full" | "nothing";
+type Identity = "default" | "full" | "nothing";
 
-/** Uma linha da nota, como ela está na tabela. */
-const NOTA = {
+
+const NOTE = {
   id: "11111111-1111-4111-8111-111111111111",
   organization_id: "22222222-2222-4222-8222-222222222222",
   conversation_id: "33333333-3333-4333-8333-333333333333",
@@ -19,56 +19,56 @@ const NOTA = {
   created_at: "2026-11-07T12:00:00.000Z",
 } as const;
 
-function identidadeDaNota(sql: string): Identidade {
+function identityOfNote(sql: string): Identity {
   const re =
     /alter\s+table\s+(?:public\.)?conversation_notes\s+replica\s+identity\s+(full|nothing|default)\b/gi;
-  let identidade: Identidade = "default";
+  let identity: Identity = "default";
   for (const m of sql.matchAll(re)) {
-    const palavra = m[1]!.toLowerCase();
-    identidade = palavra === "full" ? "full" : palavra === "nothing" ? "nothing" : "default";
+    const word = m[1]!.toLowerCase();
+    identity = word === "full" ? "full" : word === "nothing" ? "nothing" : "default";
   }
-  return identidade;
+  return identity;
 }
 
-function registroAntigo(identidade: Identidade): Record<string, string> {
-  if (identidade === "full") return { ...NOTA };
-  if (identidade === "nothing") return {};
-  return { id: NOTA.id };
+function recordOld(identity: Identity): Record<string, string> {
+  if (identity === "full") return { ...NOTE };
+  if (identity === "nothing") return {};
+  return { id: NOTE.id };
 }
 
-/** O Realtime só entrega o evento se o filtro casar com o registro disponível. */
-function canalFiltradoEntregaNoDelete(
-  identidade: Identidade,
-  filtro: { coluna: string; valor: string },
+
+function channelFilteredDeliveryInDelete(
+  identity: Identity,
+  filter: { coluna: string; valor: string },
 ): boolean {
-  return registroAntigo(identidade)[filtro.coluna] === filtro.valor;
+  return recordOld(identity)[filter.coluna] === filter.valor;
 }
 
-/** O filtro que o hook realmente assina — lido do arquivo, não suposto. */
-function filtroDoHook(fonte: string): { coluna: string; valor: string } | null {
-  const tabela = /table:\s*"conversation_notes"/.test(fonte);
-  if (!tabela) return null;
-  const m = /filter:\s*`([a-z_]+)=eq\.\$\{([A-Za-z_][\w.]*)\}`/.exec(fonte);
+
+function filterDoHook(source: string): { coluna: string; valor: string } | null {
+  const table = /table:\s*"conversation_notes"/.test(source);
+  if (!table) return null;
+  const m = /filter:\s*`([a-z_]+)=eq\.\$\{([A-Za-z_][\w.]*)\}`/.exec(source);
   if (!m) return null;
-  return { coluna: m[1]!, valor: NOTA.conversation_id };
+  return { coluna: m[1]!, valor: NOTE.conversation_id };
 }
 
 const sql = readFileSync(BASELINE, "utf8");
 const hook = readFileSync(HOOK, "utf8");
 
-describe("a nota apagada chega no canal da conversa", () => {
-  it("o instrumento acha a tabela e o filtro (guarda de vacuidade)", () => {
+describe("the deleted note arrives in the conversation channel", () => {
+  it("the instrument finds the table and the filter (vacuity guard)", () => {
     expect(sql, "tabela conversation_notes não encontrada no baseline.sql").toMatch(
       /create table if not exists conversation_notes/i,
     );
-    expect(filtroDoHook(hook), "o hook não assina conversation_notes filtrando por conversa").toEqual(
-      { coluna: "conversation_id", valor: NOTA.conversation_id },
+    expect(filterDoHook(hook), "o hook não assina conversation_notes filtrando por conversa").toEqual(
+      { coluna: "conversation_id", valor: NOTE.conversation_id },
     );
   });
 
-  it("a identidade da nota é FULL — é ela que põe conversation_id no DELETE", () => {
+  it("the note's identity is FULL — it is what puts conversation_id in DELETE", () => {
     expect(
-      identidadeDaNota(sql),
+      identityOfNote(sql),
       "conversation_notes está com replica identity de fábrica (só a PK): o DELETE " +
         "chega ao Realtime sem conversation_id, o filtro não casa e o evento é " +
         "descartado. Falta `alter table public.conversation_notes replica identity full;` " +
@@ -76,22 +76,22 @@ describe("a nota apagada chega no canal da conversa", () => {
     ).toBe("full");
   });
 
-  it("com a identidade do arquivo, o DELETE casa com o filtro do hook", () => {
-    const filtro = filtroDoHook(hook)!;
-    expect(canalFiltradoEntregaNoDelete(identidadeDaNota(sql), filtro)).toBe(true);
+  it("with the file identity, DELETE matches the hook filter", () => {
+    const filter = filterDoHook(hook)!;
+    expect(channelFilteredDeliveryInDelete(identityOfNote(sql), filter)).toBe(true);
   });
 
-  it("com identidade de fábrica o mesmo DELETE é descartado (controle negativo)", () => {
-    const semClausula = sql.replace(
+  it("with factory identity the same DELETE is discarded (negative control)", () => {
+    const withoutClause = sql.replace(
       /alter\s+table\s+(?:public\.)?conversation_notes\s+replica\s+identity\s+full\s*;/gi,
       "",
     );
-    expect(semClausula).not.toBe(sql);
-    expect(identidadeDaNota(semClausula)).toBe("default");
-    expect(canalFiltradoEntregaNoDelete("default", filtroDoHook(hook)!)).toBe(false);
+    expect(withoutClause).not.toBe(sql);
+    expect(identityOfNote(withoutClause)).toBe("default");
+    expect(channelFilteredDeliveryInDelete("default", filterDoHook(hook)!)).toBe(false);
   });
 
-  it("a cláusula é declarativa — reaplicar não quebra o update", () => {
+  it("the clause is declarative — reapplying does not break the update", () => {
     const clausulas = [...sql.matchAll(/replica\s+identity\s+full\s*;/gi)].map((m) => m[0]);
     expect(clausulas.length).toBeGreaterThanOrEqual(0);
     expect(sql).not.toMatch(/if\s+not\s+exists[^;]*replica\s+identity/i);

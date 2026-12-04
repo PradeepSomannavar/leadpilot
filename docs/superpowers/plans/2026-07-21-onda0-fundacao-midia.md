@@ -1,24 +1,24 @@
-# Onda 0 — Fundação de Mídia (Inbox Multimodal) Implementation Plan
+# Wave 0 — Media Foundation (Inbox Multimodal) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Toda mídia inbound do WhatsApp passa a ser baixada do WAHA e persistida no Supabase Storage (bucket `whatsapp-media`), com endpoint autenticado de acesso via signed URL — a fundação das ondas 1-3 do épico.
+**Goal:** All inbound media from WhatsApp is now downloaded from WAHA and persisted in Supabase Storage (bucket `whatsapp-media`), with an authenticated access endpoint via signed URL — the foundation of waves 1-3 of the epic.
 
-**Architecture:** A ingestão (`lib/waha/ingest.ts`) continua leve e passa a emitir `media.persist_requested` no `event_log`; um handler novo (registrado em `register-handlers.ts`, drenado pelo cron `event-log-drain`) baixa o binário via `MediaSource` (implementação WAHA; interface pronta pra Meta Cloud API) e sobe pro bucket privado, preenchendo `media_storage_path`/`media_size_bytes`. O frontend acessa via `GET /api/v1/messages/[id]/media` → 302 pra signed URL (fallback: proxy do WAHA na janela antes da persistência).
+**Architecture:** Ingestion (`lib/waha/ingest.ts`) remains light and starts to emit `media.persist_requested` at `event_log`; a new handler (registered in `register-handlers.ts`, drained by cron `event-log-drain`) downloads the binary via `MediaSource` (implementation WAHA; interface ready for Meta Cloud API) and uploads it to the private bucket, filling `media_storage_path`/`media_size_bytes`. The frontend accesses via `GET /api/v1/messages/[id]/media` → 302 for signed URL (fallback: WAHA proxy in the window before persistence).
 
 **Tech Stack:** Next.js 16 Route Handlers, Supabase (Storage + event_log), Vitest, Playwright (prova).
 
 ## Global Constraints
 
 - Spec mestre: `docs/superpowers/specs/2026-07-21-inbox-multimodal-design.md` (Onda 0).
-- Migration: arquivo versionado `supabase/migrations/<ts>_0054_whatsapp_media_bucket.sql` **+** apêndice idempotente no `supabase/baseline.sql` **+** linha no `supabase/migrations/MANIFEST.md`.
-- Nunca HTTP em trigger Postgres; side effect só via `event_log` + worker.
+- Migration: versioned file `supabase/migrations/<ts>_0054_whatsapp_media_bucket.sql` **+** idempotent appendix on `supabase/baseline.sql` **+** line on `supabase/migrations/MANIFEST.md`.
+- Never HTTP in trigger Postgres; side effect only via `event_log` + worker.
 - Admin client (service role) sempre filtra `organization_id` manualmente.
-- Nada de `console.log` novo em código de produção (usar `logger` de `@/lib/logger`; `console.error` já é padrão aceito em `ingest.ts` — seguir o padrão local do arquivo).
-- Prova final OBRIGATÓRIA com Playwright em conta real; handoff `HANDOFF-inbox-multimodal.md` atualizado + commitado a cada task concluída.
-- Validação nunca via `cmd | tail` (mascara exit code).
-- Limite de mídia: **50 MB** (`MAX_MEDIA_BYTES = 52_428_800`). TTL da signed URL: **3600s**.
-- Bucket: `whatsapp-media`, privado. Path canônico: `{organization_id}/{conversation_id}/{message_id}.{ext}`.
+- Nothing `console.log` new in production code (using `logger` from `@/lib/logger`; `console.error` is already an accepted standard in `ingest.ts` — follow the file's local standard).
+- MANDATORY final test with Playwright in real account; handoff `HANDOFF-inbox-multimodal.md` updated + committed for each task completed.
+- Validation never via `cmd | tail` (masks exit code).
+- Media limit: **50 MB** (`MAX_MEDIA_BYTES = 52_428_800`). Signed URL TTL: **3600s**.
+- Bucket: `whatsapp-media`, private. Canonical path: `{organization_id}/{conversation_id}/{message_id}.{ext}`.
 
 ---
 
@@ -26,13 +26,13 @@
 
 **Files:**
 - Create: `supabase/migrations/20260721120000_0054_whatsapp_media_bucket.sql`
-- Modify: `supabase/baseline.sql` (apêndice no fim)
-- Modify: `supabase/migrations/MANIFEST.md` (linha na tabela Applied)
+- Modify: `supabase/baseline.sql` (appendix at the end)
+- Modify: `supabase/migrations/MANIFEST.md` (row in Applied table)
 
 **Interfaces:**
-- Produces: bucket `whatsapp-media` (privado, limite 50MB) existente em qualquer banco (fresh install e update).
+- Produces: bucket `whatsapp-media` (private, limit 50MB) existing in any database (fresh install and update).
 
-- [ ] **Step 1: Criar a migration**
+- [ ] **Step 1: Create the migration**
 
 ```sql
 -- 0054: bucket privado whatsapp-media — binários de mídia do WhatsApp
@@ -44,9 +44,9 @@ values ('whatsapp-media', 'whatsapp-media', false, 52428800)
 on conflict (id) do update set file_size_limit = excluded.file_size_limit;
 ```
 
-- [ ] **Step 2: Apêndice idempotente no `supabase/baseline.sql`**
+- [ ] **Step 2: Idempotent appendix in `supabase/baseline.sql`**
 
-Adicionar AO FIM do arquivo, no padrão dos apêndices existentes:
+Add TO THE END of the file, in the pattern of existing appendices:
 
 ```sql
 -- ---- bucket whatsapp-media (migration 0054) ----
@@ -55,15 +55,15 @@ values ('whatsapp-media', 'whatsapp-media', false, 52428800)
 on conflict (id) do update set file_size_limit = excluded.file_size_limit;
 ```
 
-- [ ] **Step 3: Linha no MANIFEST**
+- [ ] **Step 3: Line in MANIFEST**
 
-Em `supabase/migrations/MANIFEST.md`, tabela "Applied", adicionar:
+In `supabase/migrations/MANIFEST.md`, "Applied" table, add:
 
 ```markdown
 | 0054 | 20260721120000_0054_whatsapp_media_bucket | Bucket privado `whatsapp-media` (50MB) p/ persistir binários de mídia do WhatsApp (Onda 0 inbox-multimodal). |
 ```
 
-- [ ] **Step 4: Aplicar e provar**
+- [ ] **Step 4: Apply and prove**
 
 Aplicar via `mcp__plugin_supabase_supabase__apply_migration` (ou `supabase db push`). Provar com SQL:
 
@@ -82,7 +82,7 @@ git commit -m "feat(media): migration 0054 — bucket privado whatsapp-media"
 
 ---
 
-### Task 2: Tipos canônicos de mídia (`lib/messaging/media/types.ts`)
+### Task 2: Canonical media types (`lib/messaging/media/types.ts`)
 
 **Files:**
 - Create: `lib/messaging/media/types.ts`
@@ -96,7 +96,7 @@ git commit -m "feat(media): migration 0054 — bucket privado whatsapp-media"
   - `MAX_MEDIA_BYTES: number` (52_428_800)
   - `class MediaTooLargeError extends Error`
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 ```ts
 // tests/unit/media-types.test.ts
@@ -137,10 +137,10 @@ describe("MAX_MEDIA_BYTES", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `npx vitest run tests/unit/media-types.test.ts`
-Expected: FAIL (módulo `@/lib/messaging/media/types` não existe).
+Expected: FAIL (module `@/lib/messaging/media/types` does not exist).
 
 - [ ] **Step 3: Implementar**
 
@@ -197,10 +197,10 @@ export function storagePathFor(
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and watch**
 
 Run: `npx vitest run tests/unit/media-types.test.ts`
-Expected: PASS (todos).
+Expected: PASS (all).
 
 - [ ] **Step 5: Commit**
 
@@ -219,9 +219,9 @@ git commit -m "feat(media): tipos canônicos de mídia (extFromMime, storagePath
 
 **Interfaces:**
 - Consumes: `FetchedMedia`, `MAX_MEDIA_BYTES`, `MediaTooLargeError` de `@/lib/messaging/media/types`.
-- Produces: `fetchWahaMedia(mediaUrl: string, hintMime?: string | null): Promise<FetchedMedia>`. Lança `Error("waha_media_untrusted_host")` se o host da URL não bate com `WAHA_API_BASE_URL`, `Error("waha_media_<status>")` em HTTP não-2xx, `MediaTooLargeError` acima de 50MB.
+- Produces: `fetchWahaMedia(mediaUrl: string, hintMime?: string | null): Promise<FetchedMedia>`. Throw `Error("waha_media_untrusted_host")` if the URL host doesn't match `WAHA_API_BASE_URL`, `Error("waha_media_<status>")` on non-2xx HTTP, `MediaTooLargeError` above 50MB.
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [ ] **Step 1: Write the tests that fail**
 
 ```ts
 // tests/unit/media-waha-source.test.ts
@@ -297,10 +297,10 @@ describe("fetchWahaMedia", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `npx vitest run tests/unit/media-waha-source.test.ts`
-Expected: FAIL (módulo não existe).
+Expected: FAIL (module does not exist).
 
 - [ ] **Step 3: Implementar**
 
@@ -349,10 +349,10 @@ export async function fetchWahaMedia(
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar**
+- [ ] **Step 4: Run and watch**
 
 Run: `npx vitest run tests/unit/media-waha-source.test.ts`
-Expected: PASS (5 testes).
+Expected: PASS (5 tests).
 
 - [ ] **Step 5: Commit**
 
@@ -363,7 +363,7 @@ git commit -m "feat(media): MediaSource do WAHA com anti-SSRF e cap de 50MB"
 
 ---
 
-### Task 4: Worker de persistência (`media.persist_requested`)
+### Task 4: Persistence Worker (`media.persist_requested`)
 
 **Files:**
 - Create: `workers/media-persist-worker.ts`
@@ -373,9 +373,9 @@ git commit -m "feat(media): MediaSource do WAHA com anti-SSRF e cap de 50MB"
 
 **Interfaces:**
 - Consumes: `fetchWahaMedia` (Task 3), `storagePathFor`/`MediaTooLargeError` (Task 2), `EventHandler`/`EventRow`/`HandlerResult` de `@/lib/event-log/dispatcher`, `createAdminClient` de `@/lib/supabase/admin`.
-- Produces: `persistMessageMedia(row: EventRow): Promise<HandlerResult>` e `mediaPersistHandler: EventHandler` (key `"media_persist_v1"`, events `["media.persist_requested"]`). Efeito: `messages.media_storage_path`, `media_size_bytes`, `media_mime` preenchidos e `metadata.media_status = "stored"` (ou `"failed"` após 5 tentativas).
+- Produces: `persistMessageMedia(row: EventRow): Promise<HandlerResult>` and `mediaPersistHandler: EventHandler` (key `"media_persist_v1"`, events `["media.persist_requested"]`). Effect: `messages.media_storage_path`, `media_size_bytes`, `media_mime` filled and `metadata.media_status = "stored"` (or `"failed"` after 5 attempts).
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [ ] **Step 1: Write the tests that fail**
 
 ```ts
 // tests/unit/media-persist-worker.test.ts
@@ -484,10 +484,10 @@ describe("persistMessageMedia", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar**
+- [ ] **Step 2: Run and watch fail**
 
 Run: `npx vitest run tests/unit/media-persist-worker.test.ts`
-Expected: FAIL (módulo não existe).
+Expected: FAIL (module does not exist).
 
 - [ ] **Step 3: Implementar o core**
 
@@ -597,7 +597,7 @@ export const mediaPersistHandler: EventHandler = {
 };
 ```
 
-Em `lib/event-log/register-handlers.ts`, adicionar o import e o registro (junto dos existentes):
+In `lib/event-log/register-handlers.ts`, add the import and registration (alongside the existing ones):
 
 ```ts
 import { mediaPersistHandler } from "@/workers/media-persist-worker.handler";
@@ -605,10 +605,10 @@ import { mediaPersistHandler } from "@/workers/media-persist-worker.handler";
   registerHandler(mediaPersistHandler);
 ```
 
-- [ ] **Step 5: Rodar e ver passar**
+- [ ] **Step 5: Run and watch**
 
 Run: `npx vitest run tests/unit/media-persist-worker.test.ts`
-Expected: PASS (4 testes).
+Expected: PASS (4 tests).
 
 - [ ] **Step 6: Typecheck + commit**
 
@@ -620,18 +620,18 @@ git commit -m "feat(media): worker media_persist_v1 — WAHA → Supabase Storag
 
 ---
 
-### Task 5: Emissão de `media.persist_requested` na ingestão
+### Task 5: Issuing `media.persist_requested` on ingestion
 
 **Files:**
 - Modify: `lib/waha/ingest.ts` (`handleInbound` ~L271-309; `handleOutboundFromUserPhone` ~L335-356)
 
 **Interfaces:**
-- Consumes: RPC `emit_event` (padrão já usado no arquivo).
-- Produces: evento `media.persist_requested` com `payload.message_id` para TODA mensagem ingerida com `mediaUrl` (inbound e outbound-do-celular).
+- Consumes: RPC `emit_event` (default already used in the file).
+- Produces: event `media.persist_requested` with `payload.message_id` for ALL messages ingested with `mediaUrl` (inbound and outbound-from-cell phone).
 
-- [ ] **Step 1: Emitir no `handleInbound`**
+- [ ] **Step 1: Issue on `handleInbound`**
 
-Dentro do bloco `if (insertedMessage?.id) { ... }` existente (após os dois emits atuais), adicionar:
+Inside the existing `if (insertedMessage?.id) { ... }` block (after the two current emits), add:
 
 ```ts
     if (p.mediaUrl) {
@@ -650,9 +650,9 @@ Dentro do bloco `if (insertedMessage?.id) { ... }` existente (após os dois emit
     }
 ```
 
-- [ ] **Step 2: Emitir no `handleOutboundFromUserPhone`**
+- [ ] **Step 2: Issue on `handleOutboundFromUserPhone`**
 
-O insert atual (~L335) não retorna o id. Trocar:
+The current insert (~L335) does not return the id. To replace:
 
 ```ts
   const { error: insertErr } = await admin.from("messages").insert({
@@ -666,14 +666,14 @@ por:
     .insert({
 ```
 
-e encadear após o objeto do insert (mesmo padrão do `handleInbound`):
+and chain after the insert object (same pattern as `handleInbound`):
 
 ```ts
     .select("id")
     .maybeSingle();
 ```
 
-Após o `audit({ action: "message.sent", ... })`, adicionar:
+After `audit({ action: "message.sent", ... })`, add:
 
 ```ts
   if (insertedOutbound?.id && p.mediaUrl) {
@@ -692,14 +692,14 @@ Após o `audit({ action: "message.sent", ... })`, adicionar:
   }
 ```
 
-- [ ] **Step 3: Typecheck + testes existentes**
+- [ ] **Step 3: Typecheck + existing tests**
 
 ```bash
 npm run typecheck
 npx vitest run
 ```
 
-Expected: zerado / todos passam (nenhum teste existente cobre esses handlers diretamente; a prova funcional vem na Task 7).
+Expected: zero / all pass (no existing tests cover these handlers directly; functional proof comes in Task 7).
 
 - [ ] **Step 4: Commit**
 
@@ -717,7 +717,7 @@ git commit -m "feat(media): ingestão emite media.persist_requested p/ mensagens
 
 **Interfaces:**
 - Consumes: `fetchWahaMedia` (Task 3), auth pattern de `app/api/v1/conversations/[id]/messages/route.ts` (`createClient` + `getUser` + `loadAuthUser`/`resolveActiveOrg`), `createAdminClient`, `fail` de `@/lib/api/wrappers`.
-- Produces: contrato consumido pela Onda 1 — a UI usa `/api/v1/messages/{id}/media` DIRETO como `src` de `<img>`/`<video>`/`<audio>`: `302` → signed URL (mídia persistida), `200` bytes proxied do WAHA (janela pré-persistência), `404` sem mídia, `401/403` auth.
+- Produces: contract consumed by Wave 1 — UI uses `/api/v1/messages/{id}/media` DIRECT as `src` of `<img>`/`<video>`/`<audio>`: `302` → signed URL (persisted media), `200` bytes proxied from WAHA (pre-persistence window), `404` no media, `401/403` auth.
 
 - [ ] **Step 1: Implementar a rota**
 
@@ -817,7 +817,7 @@ npm run typecheck
 npm run lint
 ```
 
-Expected: zerado nos dois (rodar sem pipe pra `tail`).
+Expected: zeroed in both (run without pipe to `tail`).
 
 - [ ] **Step 3: Commit**
 
@@ -828,30 +828,30 @@ git commit -m "feat(media): endpoint GET /messages/[id]/media — 302 signed URL
 
 ---
 
-### Task 7: Prova E2E em conta real (Playwright) + HANDOFF
+### Task 7: E2E test on real account (Playwright) + HANDOFF
 
 **Files:**
-- Modify: `HANDOFF-inbox-multimodal.md` (estado, prova, log de sessão)
-- Evidência: `.superpowers/evidence/inbox-multimodal-onda0-*.png` (gitignored)
+- Modify: `HANDOFF-inbox-multimodal.md` (state, proof, session log)
+- Evidence: `.superpowers/evidence/inbox-multimodal-onda0-*.png` (gitignored)
 
 **Interfaces:**
-- Consumes: tudo das Tasks 1-6 rodando junto.
-- Produces: evidência observada (screenshots + SQL) de mídia real persistida e servida; handoff atualizado.
+- Consumes: everything from Tasks 1-6 running together.
+- Produces: observed evidence (screenshots + SQL) of real media persisted and served; updated handoff.
 
-- [ ] **Step 1: Subir o ambiente real**
+- [ ] **Step 1: Upgrade the real environment**
 
 ```bash
 docker compose up -d          # WAHA local (se token Plus expirado: WAHA Core público devlikeapro/waha:noweb na 3030 — ver memória reference_waha_dev_setup)
 npm run dev                   # http://localhost:3000
 ```
 
-Conectar/confirmar uma sessão WhatsApp real em Conexões (QR). Se não houver sessão conectável, PARAR e pedir ao Rafael o pareamento — proibido simular.
+Connect/confirm a real WhatsApp session in Connections (QR). If there is no connectable session, STOP and ask Rafael to pair - simulation is prohibited.
 
-- [ ] **Step 2: Receber mídia real**
+- [ ] **Step 2: Receive real media**
 
-Pedir ao Rafael (ou usar o segundo número de teste) para enviar à sessão conectada: **1 imagem, 1 áudio (PTT), 1 PDF e 1 figurinha**.
+Ask Rafael (or use the second test number) to send to the connected session: **1 image, 1 audio (PTT), 1 PDF and 1 sticker**.
 
-- [ ] **Step 3: Drenar o event_log e provar no banco**
+- [ ] **Step 3: Drain event_log and taste on the bench**
 
 ```bash
 curl -s -X POST http://localhost:3000/api/v1/cron/event-log-drain \
@@ -868,13 +868,13 @@ where media_url is not null
 order by created_at desc limit 10;
 ```
 
-Expected: as 4 mensagens com `media_storage_path` no padrão `{org}/{conv}/{msg}.{ext}`, `media_size_bytes > 0`, `media_status = 'stored'`.
+Expected: the 4 messages with `media_storage_path` in the pattern `{org}/{conv}/{msg}.{ext}`, `media_size_bytes > 0`, `media_status = 'stored'`.
 
-- [ ] **Step 4: Provar o endpoint na tela (Playwright, conta real)**
+- [ ] **Step 4: Prove the endpoint on the screen (Playwright, real account)**
 
-Com Playwright MCP logado numa conta real (seed `scripts/seed-e2e-credentials.ts` se preciso): navegar até a conversa no inbox, e via `browser_evaluate` chamar `fetch('/api/v1/messages/<id>/media', { redirect: 'follow' })` para cada mídia, verificando `response.ok === true` e `content-type` correto; abrir a signed URL retornada numa aba e capturar screenshot da imagem renderizada. Salvar em `.superpowers/evidence/inbox-multimodal-onda0-endpoint.png` + screenshot do inbox `...-inbox.png`. Avaliar TAMBÉM a experiência: latência do 302, erro no console — o critério é "funcionou BEM".
+With Playwright MCP logged into a real account (seed `scripts/seed-e2e-credentials.ts` if necessary): navigate to the conversation in the inbox, and via `browser_evaluate` call `fetch('/api/v1/messages/<id>/media', { redirect: 'follow' })` for each media, checking `response.ok === true` and `content-type` are correct; open the returned signed URL in a tab and capture a screenshot of the rendered image. Save to `.superpowers/evidence/inbox-multimodal-onda0-endpoint.png` + inbox screenshot `...-inbox.png`. ALSO evaluate the experience: 302 latency, console error — the criteria is "it worked WELL".
 
-- [ ] **Step 5: Suíte completa + HANDOFF + commit**
+- [ ] **Step 5: Complete suite + HANDOFF + commit**
 
 ```bash
 npm run typecheck
@@ -882,7 +882,7 @@ npm run lint
 npx vitest run
 ```
 
-Expected: tudo verde. Atualizar `HANDOFF-inbox-multimodal.md` (Onda 0 → ✅ local, com paths das evidências e achados/bugs corrigidos) e commitar:
+Expected: all green. Update `HANDOFF-inbox-multimodal.md` (Wave 0 → ✅ local, with evidence paths and findings/bugs fixed) and commit:
 
 ```bash
 git add HANDOFF-inbox-multimodal.md
@@ -891,8 +891,8 @@ git commit -m "docs(inbox-multimodal): Onda 0 provada local — mídia persistid
 
 ---
 
-## Self-review (feito na escrita)
+## Self-review (performed while writing)
 
-- **Cobertura do spec (Onda 0):** MediaSource normalizado (T2+T3), fluxo assíncrono via event_log (T4+T5), bucket + colunas preenchidas (T1+T4), endpoint signed URL + fallback (T6), doutrina de migrations (T1), prova Playwright em conta real + handoff (T7). Meta Cloud API fica como segunda implementação da MESMA assinatura `fetch*Media` — nada a construir agora.
-- **Sem placeholders:** todo step tem código/comando/expected concretos.
-- **Consistência de tipos:** `FetchedMedia`/`storagePathFor`/`MEDIA_PERSIST_CONSUMER_KEY` usados com os mesmos nomes em T3/T4/T6.
+- **Spec coverage (Wave 0):** MediaSource normalized (T2+T3), asynchronous flow via event_log (T4+T5), bucket + filled columns (T1+T4), endpoint signed URL + fallback (T6), migrations doctrine (T1), test Playwright in real account + handoff (T7). Meta Cloud API remains as a second implementation of the SAME signature `fetch*Media` — nothing to build now.
+- **No placeholders:** every step has concrete code/command/expected.
+- **Consistency of types:** `FetchedMedia`/`storagePathFor`/`MEDIA_PERSIST_CONSUMER_KEY` used with the same names in T3/T4/T6.

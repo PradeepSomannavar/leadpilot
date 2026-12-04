@@ -9,9 +9,9 @@ import {
 import type { Prospect } from "@/lib/prospecting/schema";
 import type { SiteEnrichment } from "@/lib/prospecting/site-classify";
 
-const AGORA = "2026-10-15T12:00:00.000Z";
+const NOW = "2026-10-15T12:00:00.000Z";
 
-function candidato(campos: Partial<Prospect> = {}): Prospect {
+function candidate(fields: Partial<Prospect> = {}): Prospect {
   return {
     key: "k",
     name: "Clínica Vitta",
@@ -25,11 +25,11 @@ function candidato(campos: Partial<Prospect> = {}): Prospect {
     emails: [],
     socials: [],
     site: null,
-    ...campos,
+    ...fields,
   };
 }
 
-function veredito(campos: Partial<SiteEnrichment> = {}): SiteEnrichment {
+function verdict(fieldsLocal: Partial<SiteEnrichment> = {}): SiteEnrichment {
   return {
     ver: 1,
     classe: "site-ok",
@@ -40,75 +40,75 @@ function veredito(campos: Partial<SiteEnrichment> = {}): SiteEnrichment {
     tempo_ms: 100,
     conteudo_resumo: null,
     pagespeed: null,
-    verificado_em: AGORA,
+    verificado_em: NOW,
     provisorio: false,
     tentativas: 0,
-    ...campos,
+    ...fieldsLocal,
   };
 }
 
-describe("siteEfetivo: o veredito que a LEITURA usa (spec 24)", () => {
-  it("já tem veredito gravado: devolve o gravado, sem tocar no website", () => {
-    const gravado = veredito({ classe: "site-ruim", problemas: ["sem-https"] });
-    expect(siteEfetivo(candidato({ website: "https://vitta.test/", site: gravado }), AGORA)).toBe(
-      gravado,
+describe("Effective site verdict used by reading (spec 24)", () => {
+  it("An existing verdict is returned without website access", () => {
+    const stored = verdict({ classe: "site-ruim", problemas: ["sem-https"] });
+    expect(siteEfetivo(candidate({ website: "https://vitta.test/", site: stored }), NOW)).toBe(
+      stored,
     );
   });
 
-  it("sem website e sem veredito: deriva 'sem-site' na hora, sem rede", () => {
-    const efetivo = siteEfetivo(candidato({ website: "   ", site: null }), AGORA);
-    expect(efetivo).not.toBeNull();
-    expect(efetivo!.classe).toBe("sem-site");
-    expect(efetivo!.tempo_ms).toBe(0);
+  it("Without website or verdict, immediately derives sem-site without network", () => {
+    const effective = siteEfetivo(candidate({ website: "   ", site: null }), NOW);
+    expect(effective).not.toBeNull();
+    expect(effective!.classe).toBe("sem-site");
+    expect(effective!.tempo_ms).toBe(0);
   });
 
-  it("tem website e ainda não tem veredito: null (pendente de rede)", () => {
-    expect(siteEfetivo(candidato({ website: "https://vitta.test/", site: null }), AGORA)).toBeNull();
+  it("A website without a verdict returns null pending network", () => {
+    expect(siteEfetivo(candidate({ website: "https://vitta.test/", site: null }), NOW)).toBeNull();
   });
 });
 
-describe("precisaDeRede: quem o botão 'Verificar sites' ainda pode socorrer", () => {
-  it("sem-site derivado NÃO conta (não há rede a fazer)", () => {
-    expect(precisaDeRede(candidato({ website: null, site: null }), AGORA)).toBe(false);
+describe("Network eligibility for the site-check button", () => {
+  it("Derived sem-site does NOT count because no network work is needed", () => {
+    expect(precisaDeRede(candidate({ website: null, site: null }), NOW)).toBe(false);
   });
 
-  it("site preenchido e sem veredito conta", () => {
-    expect(precisaDeRede(candidato({ website: "https://vitta.test/", site: null }), AGORA)).toBe(
+  it("A populated site without a verdict counts", () => {
+    expect(precisaDeRede(candidate({ website: "https://vitta.test/", site: null }), NOW)).toBe(
       true,
     );
   });
 
-  it("veredito definitivo não conta", () => {
+  it("A definitive verdict does not count", () => {
     expect(
-      precisaDeRede(candidato({ website: "https://vitta.test/", site: veredito() }), AGORA),
+      precisaDeRede(candidate({ website: "https://vitta.test/", site: verdict() }), NOW),
     ).toBe(false);
   });
 
-  it("provisório antes do intervalo não conta; depois do intervalo conta", () => {
-    const referencia = Date.parse(AGORA);
-    const antes = veredito({ classe: "fora-do-ar", provisorio: true, tentativas: 1 });
-    const cedo = new Date(referencia + 1_000).toISOString();
-    const tarde = new Date(
-      referencia + (INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN + 1) * 60_000,
+  it("A provisional verdict counts only after its interval", () => {
+    const reference = Date.parse(NOW);
+    const before = verdict({ classe: "fora-do-ar", provisorio: true, tentativas: 1 });
+    const early = new Date(reference + 1_000).toISOString();
+    const late = new Date(
+      reference + (INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN + 1) * 60_000,
     ).toISOString();
-    expect(precisaDeRede(candidato({ website: "https://vitta.test/", site: antes }), cedo)).toBe(
+    expect(precisaDeRede(candidate({ website: "https://vitta.test/", site: before }), early)).toBe(
       false,
     );
-    expect(precisaDeRede(candidato({ website: "https://vitta.test/", site: antes }), tarde)).toBe(
+    expect(precisaDeRede(candidate({ website: "https://vitta.test/", site: before }), late)).toBe(
       true,
     );
   });
 
-  it("provisório no teto de tentativas não conta mais (congelou)", () => {
-    const tarde = new Date(
-      Date.parse(AGORA) + (INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN + 1) * 60_000,
+  it("A provisional verdict at its attempt limit no longer counts", () => {
+    const lateLocal = new Date(
+      Date.parse(NOW) + (INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN + 1) * 60_000,
     ).toISOString();
-    const noTeto = veredito({
+    const inLimit = verdict({
       classe: "fora-do-ar",
       provisorio: true,
       tentativas: LIMITE_TENTATIVAS,
     });
-    expect(precisaDeRede(candidato({ website: "https://vitta.test/", site: noTeto }), tarde)).toBe(
+    expect(precisaDeRede(candidate({ website: "https://vitta.test/", site: inLimit }), lateLocal)).toBe(
       false,
     );
   });

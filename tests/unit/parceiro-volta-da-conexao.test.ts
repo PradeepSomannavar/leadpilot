@@ -5,59 +5,59 @@ vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: vi.fn(async () => ({ nome
 import { GET } from "@/app/auth/partner-return/[estado]/route";
 import { isPublicPath } from "@/lib/auth/public-paths";
 
-const ESTADO = `${"A".repeat(40)}.${"0".repeat(64)}`;
-const CONTA = "b".repeat(24);
+const STATE = `${"A".repeat(40)}.${"0".repeat(64)}`;
+const ACCOUNT = "b".repeat(24);
 const PERFIL = "a".repeat(24);
 
-async function destino(estado: string, query: string): Promise<string> {
-  const resposta = await GET(
-    new Request(`http://localhost/auth/partner-return/${estado}${query}`),
+async function destination(state: string, query: string): Promise<string> {
+  const answer = await GET(
+    new Request(`http://localhost/auth/partner-return/${state}${query}`),
     {
-      params: Promise.resolve({ estado }),
+      params: Promise.resolve({ estado: state }),
     },
   );
-  expect(resposta.status).toBe(200);
-  const html = await resposta.text();
+  expect(answer.status).toBe(200);
+  const html = await answer.text();
   const script = html.match(/<script>(.*?)<\/script>/)?.[1] ?? "";
   return JSON.parse(
     script.replace(/^window\.location\.replace\(/, "").replace(/\);$/, ""),
   ) as string;
 }
 
-describe("volta da conexão por um clique", () => {
-  it("só o estado no formato exato é público — nenhum sub-path de carona", () => {
-    expect(isPublicPath(`/auth/partner-return/${ESTADO}`)).toBe(true);
-    expect(isPublicPath(`/auth/partner-return/${ESTADO}/admin`)).toBe(false);
+describe("back connection by one click", () => {
+  it("only the state in the exact format is public — no piggyback subpaths", () => {
+    expect(isPublicPath(`/auth/partner-return/${STATE}`)).toBe(true);
+    expect(isPublicPath(`/auth/partner-return/${STATE}/admin`)).toBe(false);
     expect(isPublicPath("/auth/partner-return/qualquer-coisa")).toBe(false);
     expect(isPublicPath("/auth/partner-return")).toBe(false);
   });
 
-  it("conectado: repassa estado, conta e perfil — e nada mais da query", async () => {
-    const alvo = await destino(
-      ESTADO,
-      `?connected=whatsapp&profileId=${PERFIL}&accountId=${CONTA}&username=%2B13105551234&connect_token=SEGREDO`,
+  it("connected: passes status, account and profile — and nothing else from the query", async () => {
+    const target = await destination(
+      STATE,
+      `?connected=whatsapp&profileId=${PERFIL}&accountId=${ACCOUNT}&username=%2B13105551234&connect_token=SEGREDO`,
     );
-    const url = new URL(alvo, "http://localhost");
+    const url = new URL(target, "http://localhost");
     expect(url.pathname).toBe("/app/connections");
     expect(Object.fromEntries(url.searchParams)).toEqual({
       aba: "parceiro",
-      parceiro_estado: ESTADO,
-      parceiro_conta: CONTA,
+      parceiro_estado: STATE,
+      parceiro_conta: ACCOUNT,
       parceiro_perfil: PERFIL,
     });
-    expect(alvo).not.toContain("SEGREDO");
-    expect(alvo).not.toContain("13105551234");
+    expect(target).not.toContain("SEGREDO");
+    expect(target).not.toContain("13105551234");
   });
 
-  it("recusa da Meta: repassa o código conhecido, e troca o estranho pelo genérico", async () => {
+  it("Meta refusal: passes on the known code, and replaces the strange one with the generic one", async () => {
     expect(
       new URL(
-        await destino(ESTADO, "?error=connection_cancelled&platform=whatsapp"),
+        await destination(STATE, "?error=connection_cancelled&platform=whatsapp"),
         "http://x",
       ).searchParams.get("parceiro_erro"),
     ).toBe("connection_cancelled");
     expect(
-      new URL(await destino(ESTADO, "?error=%3Cscript%3E"), "http://x").searchParams.get(
+      new URL(await destination(STATE, "?error=%3Cscript%3E"), "http://x").searchParams.get(
         "parceiro_erro",
       ),
     ).toBe("whatsapp_error");
@@ -67,11 +67,11 @@ describe("volta da conexão por um clique", () => {
     [
       "estado fora do formato",
       "nao-e-estado",
-      `?connected=whatsapp&profileId=${PERFIL}&accountId=${CONTA}`,
+      `?connected=whatsapp&profileId=${PERFIL}&accountId=${ACCOUNT}`,
     ],
-    ["conta fora do formato", ESTADO, `?connected=whatsapp&profileId=${PERFIL}&accountId=../../x`],
-    ["sem conta nem erro", ESTADO, "?connected=whatsapp"],
-  ])("%s: volta só para a aba, sem repassar nada", async (_nome, estado, query) => {
-    expect(await destino(estado, query)).toBe("/app/connections?aba=parceiro");
+    ["conta fora do formato", STATE, `?connected=whatsapp&profileId=${PERFIL}&accountId=../../x`],
+    ["sem conta nem erro", STATE, "?connected=whatsapp"],
+  ])("%s: just go back to the tab, without going over anything", async (name, state, query) => {
+    expect(await destination(state, query)).toBe("/app/connections?aba=parceiro");
   });
 });

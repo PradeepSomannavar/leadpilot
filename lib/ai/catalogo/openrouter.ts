@@ -1,6 +1,6 @@
-/** O CATÁLOGO DA OPENROUTER, TRADUZIDO PARA O QUE O SISTEMA SABE GUARDAR. */
 
-/** O recorte da resposta da OpenRouter que este módulo consome. */
+
+
 export interface ModeloDaOpenRouter {
   id: string;
   name?: string | null;
@@ -16,7 +16,7 @@ export interface ModeloDaOpenRouter {
   supported_parameters?: string[] | null;
 }
 
-/** Uma linha pronta para o upsert em `ai_models`. */
+
 export interface LinhaDeCatalogo {
   provider: string;
   model_id: string;
@@ -32,67 +32,61 @@ export interface LinhaDeCatalogo {
 
 export const FONTE_OPENROUTER = "openrouter";
 
-/** Dólares por token → centavos por milhão de tokens, arredondando para CIMA. */
-export function precoParaCentavosPorMilhao(valor: string | null | undefined): number | null {
-  if (valor === null || valor === undefined || valor.trim() === "") return null;
-  const dolaresPorToken = Number(valor);
-  if (!Number.isFinite(dolaresPorToken) || dolaresPorToken < 0) return null;
-  // Modelo gratuito é 0 de verdade e precisa continuar sendo 0 — distinto de
-  // desconhecido, que é null.
-  if (dolaresPorToken === 0) return 0;
-  return Math.ceil(dolaresPorToken * 1_000_000 * 100);
+
+export function precoParaCentavosPorMilhao(value: string | null | undefined): number | null {
+  if (value === null || value === undefined || value.trim() === "") return null;
+  const dollarsPerToken = Number(value);
+  if (!Number.isFinite(dollarsPerToken) || dollarsPerToken < 0) return null;
+
+
+  if (dollarsPerToken === 0) return 0;
+  return Math.ceil(dollarsPerToken * 1_000_000 * 100);
 }
 
-/** Traduz UM modelo. `null` quando a entrada não é utilizável. */
+
 export function traduzirModelo(m: ModeloDaOpenRouter): LinhaDeCatalogo | null {
   const id = (m.id ?? "").trim();
   if (id === "") return null;
 
-  const parametros = m.supported_parameters ?? [];
-  const modalidades = m.architecture?.input_modalities ?? [];
+  const parameters = m.supported_parameters ?? [];
+  const modalities = m.architecture?.input_modalities ?? [];
 
   return {
     provider: FONTE_OPENROUTER,
     model_id: id,
-    // O nome de exibição cai para o id quando falta: uma linha sem rótulo
-    // apareceria em branco na tela, e o operador não saberia o que escolheu.
+
+
     display_name: (m.name ?? "").trim() || id,
-    description: primeiraFrase(m.description),
+    description: firstPhrase(m.description),
     context_window: Number.isFinite(m.context_length) ? (m.context_length as number) : null,
     input_price_per_million_cents: precoParaCentavosPorMilhao(m.pricing?.prompt),
     output_price_per_million_cents: precoParaCentavosPorMilhao(m.pricing?.completion),
-    supports_tools: parametros.includes("tools"),
-    supports_vision: modalidades.includes("image"),
+    supports_tools: parameters.includes("tools"),
+    supports_vision: modalities.includes("image"),
     source: FONTE_OPENROUTER,
   };
 }
 
-/**
- * Traduz o catálogo inteiro, descartando o que não dá para usar e removendo
- * duplicata de id (a origem já mandou o mesmo id duas vezes no passado, e o …
- */
-export function traduzirCatalogo(modelos: readonly ModeloDaOpenRouter[]): LinhaDeCatalogo[] {
-  const porId = new Map<string, LinhaDeCatalogo>();
-  for (const m of modelos) {
-    const linha = traduzirModelo(m);
-    if (linha === null) continue;
-    porId.set(linha.model_id, linha);
+
+export function traduzirCatalogo(models: readonly ModeloDaOpenRouter[]): LinhaDeCatalogo[] {
+  const byId = new Map<string, LinhaDeCatalogo>();
+  for (const m of models) {
+    const row = traduzirModelo(m);
+    if (row === null) continue;
+    byId.set(row.model_id, row);
   }
-  return [...porId.values()];
+  return [...byId.values()];
 }
 
-/**
- * A descrição da OpenRouter é longa e vem com markdown e links. A tela mostra
- * uma linha; guardar o texto inteiro só engorda a resposta da API do painel.
- */
-function primeiraFrase(texto: string | null | undefined): string | null {
-  if (!texto) return null;
-  const limpo = texto
+
+function firstPhrase(text: string | null | undefined): string | null {
+  if (!text) return null;
+  const cleaned = text
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1") // link markdown → só o texto
     .replace(/\s+/g, " ")
     .trim();
-  if (limpo === "") return null;
-  const corte = limpo.slice(0, 300);
-  const fim = corte.search(/\.\s|$/);
-  return (fim > 0 ? corte.slice(0, fim + 1) : corte).trim();
+  if (cleaned === "") return null;
+  const cutoff = cleaned.slice(0, 300);
+  const end = cutoff.search(/\.\s|$/);
+  return (end > 0 ? cutoff.slice(0, end + 1) : cutoff).trim();
 }

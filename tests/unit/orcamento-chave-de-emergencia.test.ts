@@ -7,108 +7,108 @@ import {
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { loadEnv } from "@/lib/agent-engine/env";
 
-const ENV_MINIMO_DO_WORKER: NodeJS.ProcessEnv = {
+const ENV_MINIMUM_DO_WORKER: NodeJS.ProcessEnv = {
   NODE_ENV: "test",
   SUPABASE_DB_URL: "postgresql://u:p@localhost:5432/db",
   NEXT_PUBLIC_SUPABASE_URL: "https://x.supabase.co",
   SUPABASE_SERVICE_ROLE_KEY: "service-key",
 };
 
-describe("normalizarChaveDeOrcamento — o operador escreve, e o produto entende", () => {
+describe("normalizeChaveDeOrcamento — the operator writes, and the product understands", () => {
   it.each(["off", "false", "0", "no", "nao", "não", "disabled"])(
-    "%s desliga a proteção",
+    "%s turns off protection",
     (grafia) => {
       expect(normalizarChaveDeOrcamento(grafia)).toBe("off");
     },
   );
 
-  it("caixa e espaço não mudam o sentido — é um .env editado à mão", () => {
+  it("box and space don't change the meaning — it's a hand-edited .env", () => {
     expect(normalizarChaveDeOrcamento("OFF")).toBe("off");
     expect(normalizarChaveDeOrcamento("  off  ")).toBe("off");
     expect(normalizarChaveDeOrcamento("False")).toBe("off");
     expect(normalizarChaveDeOrcamento("NÃO")).toBe("off");
   });
 
-  it("avisar e warn rebaixam, sem desligar", () => {
+  it("warn and warn downgrade, without turning off", () => {
     expect(normalizarChaveDeOrcamento("avisar")).toBe("avisar");
     expect(normalizarChaveDeOrcamento("warn")).toBe("avisar");
     expect(normalizarChaveDeOrcamento("WARN")).toBe("avisar");
   });
 
   it.each([undefined, "", "on", "ON", "xpto", "yes", "true"])(
-    "%s cai no lado que respeita a escolha da organização",
+    "%s falls on the side that respects the organization's choice",
     (bruto) => {
       expect(normalizarChaveDeOrcamento(bruto)).toBe("on");
     },
   );
 
-  it("as três saídas são alcançáveis (controle negativo)", () => {
-    const saidas = new Set(["off", "avisar", "qualquer-coisa"].map(normalizarChaveDeOrcamento));
-    expect([...saidas].sort()).toEqual(["avisar", "off", "on"]);
+  it("all three outputs are reachable (negative control)", () => {
+    const exits = new Set(["off", "avisar", "qualquer-coisa"].map(normalizarChaveDeOrcamento));
+    expect([...exits].sort()).toEqual(["avisar", "off", "on"]);
   });
 });
 
-describe("normalizarModoDeOrcamento — nulo é sempre a resposta mais frouxa", () => {
-  it("os três valores do CHECK passam intactos", () => {
+describe("normalizeBudgetMode — null is always the loosest answer", () => {
+  it("the three CHECK values pass intact", () => {
     expect(normalizarModoDeOrcamento("off")).toBe("off");
     expect(normalizarModoDeOrcamento("avisar")).toBe("avisar");
     expect(normalizarModoDeOrcamento("bloquear")).toBe("bloquear");
   });
 
   it.each([null, undefined, "", "OFF", "Bloquear", "xpto"])(
-    "%s (o que o left join devolve para organização sem linha, ou lixo) vira off",
+    "%s (what the left join returns for organization without a line, or garbage) turns off",
     (bruto) => {
       expect(normalizarModoDeOrcamento(bruto)).toBe("off");
     },
   );
 });
 
-describe("a chave chega ao produto pelos DOIS donos de env", () => {
-  it("valor não reconhecido em lib/env.ts NÃO derruba o app", async () => {
+describe("the key arrives at the product by TWO env owners", () => {
+  it("unrecognized value in lib/env.ts DOES NOT crash the app", async () => {
     vi.resetModules();
-    const anterior = process.env.AI_BUDGET_ENFORCEMENT;
+    const previous = process.env.AI_BUDGET_ENFORCEMENT;
     process.env.AI_BUDGET_ENFORCEMENT = "lixo-que-o-operador-digitou";
     try {
       const { env } = await import("@/lib/env");
       expect(env.AI_BUDGET_ENFORCEMENT).toBe("lixo-que-o-operador-digitou");
-      // E o produto o entende como o lado seguro, não como bloqueio.
+
       expect(normalizarChaveDeOrcamento(env.AI_BUDGET_ENFORCEMENT)).toBe("on");
     } finally {
-      if (anterior === undefined) delete process.env.AI_BUDGET_ENFORCEMENT;
-      else process.env.AI_BUDGET_ENFORCEMENT = anterior;
+      if (previous === undefined) delete process.env.AI_BUDGET_ENFORCEMENT;
+      else process.env.AI_BUDGET_ENFORCEMENT = previous;
       vi.resetModules();
     }
   });
 
-  it("ausente em lib/env.ts cai no default 'on'", async () => {
+  it("missing in lib/env.ts falls to default 'on'", async () => {
     vi.resetModules();
-    const anterior = process.env.AI_BUDGET_ENFORCEMENT;
+    const previous = process.env.AI_BUDGET_ENFORCEMENT;
     delete process.env.AI_BUDGET_ENFORCEMENT;
     try {
       const { env } = await import("@/lib/env");
       expect(env.AI_BUDGET_ENFORCEMENT).toBe("on");
     } finally {
-      if (anterior !== undefined) process.env.AI_BUDGET_ENFORCEMENT = anterior;
+      if (previous !== undefined) process.env.AI_BUDGET_ENFORCEMENT = previous;
       vi.resetModules();
     }
   });
 
-  it("a chave sobrevive ao strip do Zod no env do WORKER", () => {
-    const env = loadEnv({ ...ENV_MINIMO_DO_WORKER, AI_BUDGET_ENFORCEMENT: "off" });
+  it("the key survives Zod's strip in the WORKER env", () => {
+    const env = loadEnv({ ...ENV_MINIMUM_DO_WORKER, AI_BUDGET_ENFORCEMENT: "off" });
     expect(env.AI_BUDGET_ENFORCEMENT).toBe("off");
   });
 
-  it("vazia no worker é ausente — mesmo contrato das demais", () => {
-    const env = loadEnv({ ...ENV_MINIMO_DO_WORKER, AI_BUDGET_ENFORCEMENT: "" });
+  it("empty in the worker is absent — same contract as the others", () => {
+    const env = loadEnv({ ...ENV_MINIMUM_DO_WORKER, AI_BUDGET_ENFORCEMENT: "" });
     expect(env.AI_BUDGET_ENFORCEMENT).toBeUndefined();
   });
 
-  it("valor não reconhecido não derruba o boot do WORKER", () => {
-    const env = loadEnv({ ...ENV_MINIMO_DO_WORKER, AI_BUDGET_ENFORCEMENT: "lixo" });
+  it("unrecognized value does not crash WORKER boot", () => {
+    const env = loadEnv({ ...ENV_MINIMUM_DO_WORKER, AI_BUDGET_ENFORCEMENT: "lixo" });
     expect(normalizarChaveDeOrcamento(env.AI_BUDGET_ENFORCEMENT)).toBe("on");
   });
 
-  it("llmEdgeConfigFromEnv leva a chave normalizada até o seam", () => {
+  it("llmEdgeConfigFromEnv takes the normalized key to the seam", () => {
     expect(llmEdgeConfigFromEnv({ AI_BUDGET_ENFORCEMENT: "off" }).budgetEnforcement).toBe("off");
     expect(llmEdgeConfigFromEnv({ AI_BUDGET_ENFORCEMENT: "avisar" }).budgetEnforcement).toBe("avisar");
     expect(llmEdgeConfigFromEnv({ AI_BUDGET_ENFORCEMENT: "false" }).budgetEnforcement).toBe("off");
@@ -117,17 +117,17 @@ describe("a chave chega ao produto pelos DOIS donos de env", () => {
 });
 
 describe(".env.example e .env.hostgator.example documentam a alavanca", () => {
-  it("as duas pontas citam a variável (DoD 9)", async () => {
+  it("both ends quote variable (DoD 9)", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
-    for (const arquivo of [".env.example", ".env.hostgator.example"]) {
-      const texto = readFileSync(join(process.cwd(), arquivo), "utf8");
-      expect(texto, `${arquivo} não documenta AI_BUDGET_ENFORCEMENT`).toContain(
+    for (const file of [".env.example", ".env.hostgator.example"]) {
+      const text = readFileSync(join(process.cwd(), file), "utf8");
+      expect(text, `${file} não documenta AI_BUDGET_ENFORCEMENT`).toContain(
         "AI_BUDGET_ENFORCEMENT",
       );
-      // Documentar sem dizer como DESLIGAR seria documentar o inverso do que a
-      // chave serve. É a única instrução que alguém procura às 2h da manhã.
-      expect(texto, `${arquivo} não diz como desligar`).toMatch(/\boff\b/);
+
+
+      expect(text, `${file} não diz como desligar`).toMatch(/\boff\b/);
     }
   });
 });

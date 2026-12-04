@@ -5,16 +5,8 @@ import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secre
 
 export type SmtpSecurity = "starttls" | "tls" | "none";
 
-/**
- * O formato que a CHECK `platform_smtp_settings_host` aceita (0333; ampliada
- * pela 0669).
- */
 export const FONTE_DO_FORMATO_DO_ENDERECO = "^[A-Za-z0-9][A-Za-z0-9._-]{0,252}$";
 
-/**
- * A régua vem da FONTE em string, e não de uma regex literal, para que o teste
- * compare letra a letra com o CHECK do SQL (`app/actions/settings/smtp.test.ts`). …
- */
 export const FORMATO_DO_ENDERECO_DE_SERVIDOR = new RegExp(FONTE_DO_FORMATO_DO_ENDERECO);
 
 export const MENSAGEM_DO_ENDERECO_DE_SERVIDOR =
@@ -48,14 +40,12 @@ const EMPTY: SmtpConfig = {
   source: "none",
 };
 
-/** Banco primeiro; o .env permite provisionar uma VPS sem abrir a interface. */
 export async function getSmtpConfig(): Promise<SmtpConfig> {
   return (await lerSmtp()).config;
 }
 
-/** O mesmo que `getSmtpConfig`, dizendo também se o BANCO respondeu. */
 export async function lerSmtp(): Promise<{ config: SmtpConfig; bancoRespondeu: boolean }> {
-  let bancoRespondeu = false;
+  let databaseResponded = false;
   try {
     const { data, error } = await createAdminClient()
       .from("platform_smtp_settings")
@@ -88,10 +78,8 @@ export async function lerSmtp(): Promise<{ config: SmtpConfig; bancoRespondeu: b
       };
       return { config, bancoRespondeu: true };
     }
-    // Sem erro e sem linha: o banco respondeu "ninguém configurou pela tela".
-    bancoRespondeu = !error;
+    databaseResponded = !error;
   } catch {
-    // Clones anteriores à migration caem no ambiente até serem atualizados.
   }
   const config: SmtpConfig = {
     host: env.SMTP_HOST.trim(),
@@ -103,7 +91,7 @@ export async function lerSmtp(): Promise<{ config: SmtpConfig; bancoRespondeu: b
     fromName: env.SMTP_FROM_NAME.trim(),
     source: "environment",
   };
-  return { config: config.host || config.fromEmail ? config : EMPTY, bancoRespondeu };
+  return { config: config.host || config.fromEmail ? config : EMPTY, bancoRespondeu: databaseResponded };
 }
 
 export async function saveSmtpConfig(input: Omit<SmtpConfig, "source"> & { updatedBy: string }) {
@@ -156,18 +144,16 @@ export async function saveSmtpConfig(input: Omit<SmtpConfig, "source"> & { updat
     { onConflict: "id" },
   );
   if (error) {
-    // O texto do Postgres NUNCA vai para o toast (issue #2804): ele nomeia
-    // constraint e relação, o que não diz nada a quem opera a tela.
     logger.error("[email.config] falha ao gravar o servidor SMTP", {
       code: error.code,
       detail: error.message,
     });
-    const mensagem = error.message.includes("platform_smtp_settings_host")
+    const messageLocal = error.message.includes("platform_smtp_settings_host")
       ? MENSAGEM_DO_ENDERECO_DE_SERVIDOR
       : error.message.includes("platform_smtp_settings_from_email")
         ? MENSAGEM_DO_REMETENTE_INVALIDO
         : MENSAGEM_DA_FALHA_AO_SALVAR_SMTP;
-    return { ok: false as const, error: mensagem };
+    return { ok: false as const, error: messageLocal };
   }
   return { ok: true as const };
 }

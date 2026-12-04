@@ -10,7 +10,7 @@ import type { Lead } from "@/lib/types/leads";
 const capturado = vi.hoisted(() => ({
   onDragEnd: null as ((r: unknown) => void) | null,
 }));
-const papel = vi.hoisted(() => ({ podeMover: true }));
+const role = vi.hoisted(() => ({ podeMover: true }));
 
 vi.mock("@hello-pangea/dnd", () => ({
   DragDropContext: ({ onDragEnd, children }: { onDragEnd: (r: unknown) => void; children: ReactNode }) => {
@@ -22,10 +22,10 @@ vi.mock("@hello-pangea/dnd", () => ({
   Draggable: ({ children }: { children: (p: unknown, s: unknown) => ReactNode }) =>
     children({ innerRef: () => {}, draggableProps: {}, dragHandleProps: {} }, { isDragging: false }),
 }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  usePermission: (chave: string) => chave === "pipeline.move_card" && papel.podeMover,
-  // A janela de campos obrigatórios lê a moeda da organização (sem org: a moeda padrão).
+  usePermission: (key: string) => key === "pipeline.move_card" && role.podeMover,
+
   useMoedaDaOrgAtiva: () => null,
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({ useAssignableMembers: () => ({ data: [] }) }));
@@ -42,7 +42,7 @@ import { KanbanBoard } from "@/components/kanban/KanbanBoard";
 const PIPELINE = "p-1";
 const UPDATED_AT = "2026-10-20T12:00:00.000Z";
 
-function etapa(id: string, name: string, position: number, extra: Partial<Stage> = {}): Stage {
+function stage(id: string, name: string, position: number, extra: Partial<Stage> = {}): Stage {
   return {
     id,
     organization_id: "o-1",
@@ -59,7 +59,7 @@ function etapa(id: string, name: string, position: number, extra: Partial<Stage>
   };
 }
 
-function lead(id: string, stageId: string, pos: number, extra: Partial<Lead> = {}): Lead {
+function lead(id: string, stageId: string, post: number, extra: Partial<Lead> = {}): Lead {
   return {
     id,
     organization_id: "o-1",
@@ -70,7 +70,7 @@ function lead(id: string, stageId: string, pos: number, extra: Partial<Lead> = {
     description: null,
     status: "open",
     lost_reason: null,
-    position_in_stage: pos,
+    position_in_stage: post,
     value_cents: null,
     currency: null,
     owner_user_id: null,
@@ -92,66 +92,66 @@ function lead(id: string, stageId: string, pos: number, extra: Partial<Lead> = {
   } as Lead;
 }
 
-const ETAPAS = [
-  etapa("s-1", "Income", 0),
-  etapa("s-2", "Contact", 1),
-  etapa("s-3", "Lost", 2, { is_lost: true }),
+const STAGES = [
+  stage("s-1", "Income", 0),
+  stage("s-2", "Contact", 1),
+  stage("s-3", "Lost", 2, { is_lost: true }),
 ];
-const MOVIDO = lead("l-1", "s-1", 1000);
-const VISIVEL_NO_CONTATO = lead("l-2", "s-2", 1000);
-// O filtro da página esconde este card: ele está no cache do quadro e fora das
-// props. É ele quem define o topo da etapa (#2545, #3461).
-const ESCONDIDO_NO_CONTATO = lead("l-3", "s-2", -5000);
+const MOVED = lead("l-1", "s-1", 1000);
+const VISIBLE_IN_CONTACT = lead("l-2", "s-2", 1000);
+
+
+const HIDDEN_IN_CONTACT = lead("l-3", "s-2", -5000);
 
 let qc: QueryClient;
 let fetchMock: ReturnType<typeof vi.fn>;
 
-function respostaJson(status: number, corpo: unknown): Response {
-  return new Response(JSON.stringify(corpo), { status, headers: { "Content-Type": "application/json" } });
+function answerJson(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-/** Os POSTs de move que saíram, com o corpo já decodificado. */
-function movesEnviados(): Array<{ url: string; corpo: Record<string, unknown> }> {
+
+function movesSent(): Array<{ url: string; corpo: Record<string, unknown> }> {
   return fetchMock.mock.calls
     .filter(([url, init]) => String(url).endsWith("/move") && (init as RequestInit)?.method === "POST")
     .map(([url, init]) => ({ url: String(url), corpo: JSON.parse(String((init as RequestInit).body)) }));
 }
 
-function montar(visiveis: Lead[] = [MOVIDO, VISIVEL_NO_CONTATO]) {
-  const funil: BoardData = {
+function build(visible: Lead[] = [MOVED, VISIBLE_IN_CONTACT]) {
+  const pipeline: BoardData = {
     pipeline: { id: PIPELINE, settings: {} } as unknown as BoardData["pipeline"],
-    stages: ETAPAS,
-    leads: [...visiveis, ESCONDIDO_NO_CONTATO],
+    stages: STAGES,
+    leads: [...visible, HIDDEN_IN_CONTACT],
   };
-  qc.setQueryData<BoardData>(["board", PIPELINE], funil);
+  qc.setQueryData<BoardData>(["board", PIPELINE], pipeline);
   render(
     <QueryClientProvider client={qc}>
       <KanbanBoard
         pipelineId={PIPELINE}
-        stages={ETAPAS}
-        leads={visiveis}
-        pipeline={funil.pipeline}
+        stages={STAGES}
+        leads={visible}
+        pipeline={pipeline.pipeline}
       />
     </QueryClientProvider>,
   );
 }
 
-async function abrirMenuDoMovido(user: ReturnType<typeof userEvent.setup>, alvo: Lead = MOVIDO) {
-  const card = screen.getByRole("group", { name: `Deal: ${alvo.title}` });
-  const botao = Array.from(card.querySelectorAll("button")).find(
+async function openMenuMoved(user: ReturnType<typeof userEvent.setup>, target: Lead = MOVED) {
+  const card = screen.getByRole("group", { name: `Deal: ${target.title}` });
+  const button = Array.from(card.querySelectorAll("button")).find(
     (b) => b.getAttribute("aria-label") === "Deal actions",
   )!;
-  await user.click(botao);
+  await user.click(button);
   await screen.findByRole("menuitem", { name: "Edit" });
 }
 
 beforeEach(() => {
-  papel.podeMover = true;
+  role.podeMover = true;
   capturado.onDragEnd = null;
   qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+  fetchMock = vi.fn(async (urlLocal: string, init?: RequestInit) =>
     init?.method === "POST"
-      ? respostaJson(200, { data: { ...MOVIDO, stage_id: "s-2", updated_at: "2026-10-20T12:00:01.000Z" } })
+      ? answerJson(200, { data: { ...MOVED, stage_id: "s-2", updated_at: "2026-10-20T12:00:01.000Z" } })
       : new Promise<Response>(() => {}),
   );
   vi.stubGlobal("fetch", fetchMock);
@@ -161,19 +161,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Mover para… no menu do card", () => {
-  it("lista as outras etapas e manda o move para o TOPO da etapa INTEIRA (#3461), com o updated_at do card", async () => {
+describe("Move to… in the card menu", () => {
+  it("lists the other steps and sends the move to the TOP of the ENTIRE step (#3461), with the updated_at of the card", async () => {
     const user = userEvent.setup();
-    montar();
-    await abrirMenuDoMovido(user);
+    build();
+    await openMenuMoved(user);
 
     expect(screen.getByText("Move to…")).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "Income" })).toBeNull();
     await user.click(screen.getByRole("menuitem", { name: "Contact" }));
 
-    await waitFor(() => expect(movesEnviados()).toHaveLength(1));
-    const [move] = movesEnviados();
-    expect(move?.url).toBe(`/api/v1/leads/${MOVIDO.id}/move`);
+    await waitFor(() => expect(movesSent()).toHaveLength(1));
+    const [move] = movesSent();
+    expect(move?.url).toBe(`/api/v1/leads/${MOVED.id}/move`);
     expect(move?.corpo).toEqual({
       stage_id: "s-2",
       position_in_stage: -6000,
@@ -181,27 +181,27 @@ describe("Mover para… no menu do card", () => {
     });
   });
 
-  it("etapa de perda sem motivo abre a janela do motivo, e o move só sai com ele", async () => {
+  it("loss step without reason opens the reason window, and the move only leaves with it", async () => {
     const user = userEvent.setup();
-    montar();
-    await abrirMenuDoMovido(user);
+    build();
+    await openMenuMoved(user);
     await user.click(screen.getByRole("menuitem", { name: "Lost" }));
 
-    const janela = await screen.findByRole("dialog", { name: "Mark as lost" });
-    expect(movesEnviados()).toHaveLength(0);
+    const window = await screen.findByRole("dialog", { name: "Mark as lost" });
+    expect(movesSent()).toHaveLength(0);
 
-    const motivo = janela.querySelector<HTMLInputElement>('input[type="radio"]')!;
-    await user.click(motivo);
+    const reason = window.querySelector<HTMLInputElement>('input[type="radio"]')!;
+    await user.click(reason);
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
-    await waitFor(() => expect(movesEnviados()).toHaveLength(1));
-    expect(movesEnviados()[0]?.corpo).toMatchObject({ stage_id: "s-3", lost_reason: motivo.value });
+    await waitFor(() => expect(movesSent()).toHaveLength(1));
+    expect(movesSent()[0]?.corpo).toMatchObject({ stage_id: "s-3", lost_reason: reason.value });
   });
 
-  it("a recusa de campos obrigatórios que volta do menu abre a janela de campos", async () => {
-    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
+  it("rejecting mandatory fields that comes back from the menu opens the fields window", async () => {
+    fetchMock.mockImplementation(async (urlLocal: string, init?: RequestInit) =>
       init?.method === "POST"
-        ? respostaJson(422, {
+        ? answerJson(422, {
             error: {
               code: "required_fields_missing",
               message: "Faltam campos",
@@ -211,30 +211,30 @@ describe("Mover para… no menu do card", () => {
         : new Promise<Response>(() => {}),
     );
     const user = userEvent.setup();
-    montar();
-    await abrirMenuDoMovido(user);
+    build();
+    await openMenuMoved(user);
     await user.click(screen.getByRole("menuitem", { name: "Contact" }));
 
     expect(await screen.findByRole("dialog", { name: "Required fields" })).toBeTruthy();
   });
 
-  it("quem não pode mover o card não vê a lista de etapas", async () => {
-    papel.podeMover = false;
+  it("those who cannot move the card do not see the list of steps", async () => {
+    role.podeMover = false;
     const user = userEvent.setup();
-    montar();
-    await abrirMenuDoMovido(user);
+    build();
+    await openMenuMoved(user);
 
     expect(screen.queryByText("Move to…")).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Contact" })).toBeNull();
   });
 
-  it("arrastar para a etapa de perda também pede o motivo, em vez de mandar o move sem ele", async () => {
-    montar();
+  it("dragging to the loss step also asks for the reason, instead of sending the move without it", async () => {
+    build();
     await waitFor(() => expect(capturado.onDragEnd).not.toBeNull());
 
     await act(async () => {
       capturado.onDragEnd?.({
-        draggableId: MOVIDO.id,
+        draggableId: MOVED.id,
         source: { droppableId: "s-1", index: 0 },
         destination: { droppableId: "s-3", index: 0 },
         reason: "DROP",
@@ -244,29 +244,29 @@ describe("Mover para… no menu do card", () => {
     });
 
     expect(await screen.findByRole("dialog", { name: "Mark as lost" })).toBeTruthy();
-    expect(movesEnviados()).toHaveLength(0);
+    expect(movesSent()).toHaveLength(0);
   });
 
-  it("negócio reaberto com motivo da perda anterior: Perdido abre a janela em vez de reaproveitar o motivo velho", async () => {
-    const reaberto = lead("l-9", "s-1", 2000, { status: "open", lost_reason: "price" });
+  it("business reopened with reason for previous loss: Perdido opens the window instead of reusing the old reason", async () => {
+    const reopened = lead("l-9", "s-1", 2000, { status: "open", lost_reason: "price" });
     const user = userEvent.setup();
-    montar([MOVIDO, VISIVEL_NO_CONTATO, reaberto]);
-    await abrirMenuDoMovido(user, reaberto);
+    build([MOVED, VISIBLE_IN_CONTACT, reopened]);
+    await openMenuMoved(user, reopened);
     await user.click(screen.getByRole("menuitem", { name: "Lost" }));
 
     expect(await screen.findByRole("dialog", { name: "Mark as lost" })).toBeTruthy();
-    expect(movesEnviados()).toHaveLength(0);
+    expect(movesSent()).toHaveLength(0);
   });
 
-  it("controle: reordenar dentro da coluna de perda usa o motivo que o card já tem, sem janela", async () => {
-    const perdidoA = lead("l-7", "s-3", 1000, { status: "lost", lost_reason: "price" });
-    const perdidoB = lead("l-8", "s-3", 2000, { status: "lost", lost_reason: "no_response" });
-    montar([MOVIDO, perdidoA, perdidoB]);
+  it("control: reordering within the loss column uses the motif the card already has, without a window", async () => {
+    const lost = lead("l-7", "s-3", 1000, { status: "lost", lost_reason: "price" });
+    const lostB = lead("l-8", "s-3", 2000, { status: "lost", lost_reason: "no_response" });
+    build([MOVED, lost, lostB]);
     await waitFor(() => expect(capturado.onDragEnd).not.toBeNull());
 
     await act(async () => {
       capturado.onDragEnd?.({
-        draggableId: perdidoA.id,
+        draggableId: lost.id,
         source: { droppableId: "s-3", index: 0 },
         destination: { droppableId: "s-3", index: 1 },
         reason: "DROP",
@@ -275,63 +275,63 @@ describe("Mover para… no menu do card", () => {
       });
     });
 
-    await waitFor(() => expect(movesEnviados()).toHaveLength(1));
+    await waitFor(() => expect(movesSent()).toHaveLength(1));
     expect(screen.queryByRole("dialog", { name: "Mark as lost" })).toBeNull();
-    expect(movesEnviados()[0]?.corpo).not.toHaveProperty("lost_reason");
+    expect(movesSent()[0]?.corpo).not.toHaveProperty("lost_reason");
   });
 
-  it("Cancelar a janela do motivo não move nada, e o motivo escolhido não vaza para o próximo negócio", async () => {
+  it("Canceling the reason window does not move anything, and the chosen reason does not leak into the next deal", async () => {
     const user = userEvent.setup();
-    montar();
-    await abrirMenuDoMovido(user);
+    build();
+    await openMenuMoved(user);
     await user.click(screen.getByRole("menuitem", { name: "Lost" }));
-    const janela = await screen.findByRole("dialog", { name: "Mark as lost" });
-    await user.click(janela.querySelector<HTMLInputElement>('input[type="radio"]')!);
+    const window = await screen.findByRole("dialog", { name: "Mark as lost" });
+    await user.click(window.querySelector<HTMLInputElement>('input[type="radio"]')!);
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Mark as lost" })).toBeNull());
-    expect(movesEnviados()).toHaveLength(0);
+    expect(movesSent()).toHaveLength(0);
 
-    await abrirMenuDoMovido(user, VISIVEL_NO_CONTATO);
+    await openMenuMoved(user, VISIBLE_IN_CONTACT);
     await user.click(screen.getByRole("menuitem", { name: "Lost" }));
-    const outra = await screen.findByRole("dialog", { name: "Mark as lost" });
-    expect(Array.from(outra.querySelectorAll<HTMLInputElement>('input[type="radio"]')).some((r) => r.checked)).toBe(false);
+    const other = await screen.findByRole("dialog", { name: "Mark as lost" });
+    expect(Array.from(other.querySelectorAll<HTMLInputElement>('input[type="radio"]')).some((r) => r.checked)).toBe(false);
     expect((screen.getByRole("button", { name: "Confirm" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(movesEnviados()).toHaveLength(0);
+    expect(movesSent()).toHaveLength(0);
   });
 
-  it("perda com motivo que volta com campos faltando: o reenvio da janela de campos ainda leva o motivo", async () => {
+  it("loss with reason that returns with missing fields: resending the fields window still takes the reason", async () => {
     let posts = 0;
-    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
+    fetchMock.mockImplementation(async (urlLocal: string, init?: RequestInit) => {
       if (init?.method !== "POST") return new Promise<Response>(() => {});
       posts += 1;
       return posts === 1
-        ? respostaJson(422, {
+        ? answerJson(422, {
             error: {
               code: "required_fields_missing",
               message: "Faltam campos",
               details: { faltando: [{ chave: "cpf", rotulo: "CPF" }] },
             },
           })
-        : respostaJson(200, { data: { ...MOVIDO, stage_id: "s-3", status: "lost" } });
+        : answerJson(200, { data: { ...MOVED, stage_id: "s-3", status: "lost" } });
     });
     const user = userEvent.setup();
-    montar();
-    await abrirMenuDoMovido(user);
+    build();
+    await openMenuMoved(user);
     await user.click(screen.getByRole("menuitem", { name: "Lost" }));
-    const janela = await screen.findByRole("dialog", { name: "Mark as lost" });
-    const motivo = janela.querySelector<HTMLInputElement>('input[type="radio"]')!;
-    await user.click(motivo);
+    const window = await screen.findByRole("dialog", { name: "Mark as lost" });
+    const reason = window.querySelector<HTMLInputElement>('input[type="radio"]')!;
+    await user.click(reason);
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     await screen.findByRole("dialog", { name: "Required fields" });
     await user.type(screen.getByRole("textbox", { name: "CPF" }), "123");
     await user.click(screen.getByRole("button", { name: "Move now" }));
 
-    await waitFor(() => expect(movesEnviados()).toHaveLength(2));
-    expect(movesEnviados()[0]?.corpo).toMatchObject({ lost_reason: motivo.value });
-    expect(movesEnviados()[1]?.corpo).toMatchObject({
+    await waitFor(() => expect(movesSent()).toHaveLength(2));
+    expect(movesSent()[0]?.corpo).toMatchObject({ lost_reason: reason.value });
+    expect(movesSent()[1]?.corpo).toMatchObject({
       stage_id: "s-3",
-      lost_reason: motivo.value,
+      lost_reason: reason.value,
       custom_fields: { cpf: "123" },
     });
   });

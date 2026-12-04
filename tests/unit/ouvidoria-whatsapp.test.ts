@@ -8,11 +8,11 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
-const { moduloLigado, moduloLigadoComMemo } = vi.hoisted(() => ({
+const { moduloLigado: moduleEnabled, moduloLigadoComMemo: moduleEnabledWithMemo } = vi.hoisted(() => ({
   moduloLigado: vi.fn(),
   moduloLigadoComMemo: vi.fn(),
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado, moduloLigadoComMemo }));
+vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: moduleEnabled, moduloLigadoComMemo: moduleEnabledWithMemo }));
 vi.mock("@/lib/leads/encerramento", () => ({
   encerraDemanda: vi.fn(async () => ({ lead: {}, jaEstava: false })),
 }));
@@ -26,16 +26,16 @@ vi.mock("@/lib/dev/kick-local-pipeline", () => ({
   kickLocalPipeline: vi.fn(async () => {}),
 }));
 
-/** O envio REAL, dublado: é a porta que a ingestão usa em produção. */
-const enviados: Array<{ conversationId: string; body: string; chave: string }> = [];
+
+const sent: Array<{ conversationId: string; body: string; chave: string }> = [];
 vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: vi.fn(
     async (
-      _supabase: unknown,
-      _ctx: unknown,
+      supabaseLocal: unknown,
+      ctx: unknown,
       input: { conversation_id: string; body: string; metadata?: { idempotency_key?: string } },
     ) => {
-      enviados.push({
+      sent.push({
         conversationId: input.conversation_id,
         body: input.body,
         chave: input.metadata?.idempotency_key ?? "",
@@ -68,17 +68,17 @@ import { DESVIOS_DA_ENTRADA } from "@/lib/modulos/desvios-da-entrada";
 import { TEXTO_MAXIMO } from "@/lib/ouvidoria/registro";
 import { ORG_ID, makeDb } from "@/tests/helpers/stages-db-double";
 
-const CONVERSA = "66666666-6666-4666-8666-666666666666";
-const CONTATO = "55555555-5555-4555-8555-555555555555";
-const SESSAO = "77777777-7777-4777-8777-777777777777";
-const LIGADO = { ouvidoria: { ativa: true } };
+const CONVERSATION = "66666666-6666-4666-8666-666666666666";
+const CONTACT = "55555555-5555-4555-8555-555555555555";
+const SESSION = "77777777-7777-4777-8777-777777777777";
+const ENABLED = { ouvidoria: { ativa: true } };
 
 type Db = ReturnType<typeof makeDb>;
 
-/** Uma conversa de WhatsApp da organização — o ponto de partida do fluxo. */
-function conversa(over: Record<string, unknown> = {}) {
+
+function conversation(over: Record<string, unknown> = {}) {
   return {
-    id: CONVERSA,
+    id: CONVERSATION,
     organization_id: ORG_ID,
     channel: "whatsapp",
     metadata: {},
@@ -87,46 +87,46 @@ function conversa(over: Record<string, unknown> = {}) {
 }
 
 function db(over: { ligado?: boolean; metadata?: Record<string, unknown>; channel?: string } = {}) {
-  const registro = makeDb({
-    organizationSettings: over.ligado === false ? null : LIGADO,
-    contacts: [{ id: CONTATO, organization_id: ORG_ID }],
-    conversas: [conversa({ channel: over.channel ?? "whatsapp", metadata: over.metadata ?? {} })],
+  const record = makeDb({
+    organizationSettings: over.ligado === false ? null : ENABLED,
+    contacts: [{ id: CONTACT, organization_id: ORG_ID }],
+    conversas: [conversation({ channel: over.channel ?? "whatsapp", metadata: over.metadata ?? {} })],
   });
-  return registro;
+  return record;
 }
 
-function entrada(over: Partial<EntradaDaOuvidoria> = {}): EntradaDaOuvidoria {
+function entry(over: Partial<EntradaDaOuvidoria> = {}): EntradaDaOuvidoria {
   return {
     organizationId: ORG_ID,
-    conversationId: CONVERSA,
-    contactId: CONTATO,
+    conversationId: CONVERSATION,
+    contactId: CONTACT,
     messageId: "msg-1",
     texto: null,
     ...over,
   };
 }
 
-/** As respostas que o fluxo mandou, na ordem — é o que a pessoa vê. */
-function ultimoTextoDe(coletor: Array<{ texto: string; chave: string }>): string {
+
+function lastTextOf(coletor: Array<{ texto: string; chave: string }>): string {
   return coletor.at(-1)?.texto ?? "";
 }
 
-/** O rascunho como ele ficou gravado na conversa. */
-function rascunhoGravado(registro: Db): RascunhoDaOuvidoria | null {
-  const linha = registro.tabelas.conversations[0] as { metadata?: Record<string, unknown> };
-  return lerRascunho(linha?.metadata, new Date("2026-10-28T12:00:00.000Z"));
+
+function draftRecorded(record: Db): RascunhoDaOuvidoria | null {
+  const row = record.tabelas.conversations[0] as { metadata?: Record<string, unknown> };
+  return lerRascunho(row?.metadata, new Date("2026-10-28T12:00:00.000Z"));
 }
 
-function portas(registro: Db, coletor: Array<{ texto: string; chave: string }>): PortasDaOuvidoria {
+function portas(record: Db, coletor: Array<{ texto: string; chave: string }>): PortasDaOuvidoria {
   return {
-    async responde({ texto, chave }) {
-      coletor.push({ texto, chave });
+    async responde({ texto: text, chave: key }) {
+      coletor.push({ texto: text, chave: key });
     },
-    registra(entradaDoRegistro) {
-      // A mesma função de produção, com o mesmo cliente: o caminho medido é o
-      // que roda em produção.
-      return portasDaOuvidoria(registro.client as unknown as SupabaseClient, entrada()).registra(
-        entradaDoRegistro,
+    registra(entryDoRecord) {
+
+
+      return portasDaOuvidoria(record.client as unknown as SupabaseClient, entry()).registra(
+        entryDoRecord,
       );
     },
     agora: new Date("2026-10-28T12:00:00.000Z"),
@@ -135,31 +135,31 @@ function portas(registro: Db, coletor: Array<{ texto: string; chave: string }>):
 
 beforeEach(() => {
   vi.clearAllMocks();
-  enviados.length = 0;
-  moduloLigado.mockResolvedValue(true);
-  moduloLigadoComMemo.mockResolvedValue(true);
+  sent.length = 0;
+  moduleEnabled.mockResolvedValue(true);
+  moduleEnabledWithMemo.mockResolvedValue(true);
 });
 
-describe("reconhecimento do pedido", () => {
-  it("a palavra da ouvidoria e os verbos de reclamar abrem o fluxo", () => {
+describe("order recognition", () => {
+  it("the word from the ombudsman and the verbs of complaining open the flow", () => {
     expect(pedeOuvidoria("Oi, gostaria de fazer uma reclamação sobre o pedido")).toBe(true);
     expect(pedeOuvidoria("OUVIDORIA")).toBe(true);
     expect(pedeOuvidoria("quero registrar uma manifestação")).toBe(true);
     expect(pedeOuvidoria("vou denunciar o que aconteceu na loja")).toBe(true);
   });
 
-  it("conversa comercial NÃO é pedido de ouvidoria", () => {
+  it("commercial conversation is NOT a request for an ombudsman", () => {
     expect(pedeOuvidoria("qual o valor do plano?")).toBe(false);
     expect(pedeOuvidoria("bom dia, tudo bem?")).toBe(false);
     expect(pedeOuvidoria(null)).toBe(false);
     expect(pedeOuvidoria("   ")).toBe(false);
   });
 
-  it("PRONTO, CONFIRMAR e CANCELAR valem como palavra sozinha, com acento e pontuação", () => {
+  it("READY, CONFIRM and CANCEL are valid as words alone, with accent and punctuation", () => {
     expect(ehFimDoRelato("PRONTO")).toBe(true);
     expect(ehFimDoRelato("pronto!")).toBe(true);
     expect(ehFimDoRelato("terminei")).toBe(true);
-    // Frase com a palavra dentro é relato, não comando.
+
     expect(ehFimDoRelato("pronto, e outra coisa: o boleto veio errado")).toBe(false);
 
     expect(ehConfirmacao("confirmo")).toBe(true);
@@ -173,320 +173,320 @@ describe("reconhecimento do pedido", () => {
   });
 });
 
-describe("rascunho da manifestação", () => {
-  it("metadata sem rascunho, ou com lixo, é conversa comum", () => {
+describe("draft of the demonstration", () => {
+  it("metadata without draft, or with garbage, is common conversation", () => {
     expect(lerRascunho(null)).toBeNull();
     expect(lerRascunho({})).toBeNull();
     expect(lerRascunho({ [CHAVE_NO_METADATA]: "texto" })).toBeNull();
     expect(lerRascunho({ [CHAVE_NO_METADATA]: { estado: "outro" } })).toBeNull();
   });
 
-  it("⭐ rascunho de mais de 24 h EXPIRA: relato abandonado não sequestra a conversa", () => {
-    const velho = {
+  it("⭐ draft older than 24 hours EXPIRES: abandoned report does not hijack the conversation", () => {
+    const old = {
       estado: "coletando",
       partes: ["reclamação antiga"],
       resumo: null,
       atualizadoEm: "2026-10-26T12:00:00.000Z",
       ultimaMensagemId: "msg-1",
     };
-    expect(lerRascunho({ [CHAVE_NO_METADATA]: velho }, new Date("2026-10-28T12:00:00.000Z"))).toBeNull();
-    expect(lerRascunho({ [CHAVE_NO_METADATA]: velho }, new Date("2026-10-26T13:00:00.000Z"))).not.toBeNull();
+    expect(lerRascunho({ [CHAVE_NO_METADATA]: old }, new Date("2026-10-28T12:00:00.000Z"))).toBeNull();
+    expect(lerRascunho({ [CHAVE_NO_METADATA]: old }, new Date("2026-10-26T13:00:00.000Z"))).not.toBeNull();
   });
 
-  it("gravar o rascunho preserva as outras chaves do metadata", () => {
+  it("saving the draft preserves the other metadata keys", () => {
     const metadata = { outra_tela: { a: 1 } };
-    const novo = comRascunho(metadata, {
+    const newValue = comRascunho(metadata, {
       estado: "coletando",
       partes: ["x"],
       resumo: null,
       atualizadoEm: "2026-10-28T12:00:00.000Z",
       ultimaMensagemId: "m",
     });
-    expect(novo.outra_tela).toEqual({ a: 1 });
-    expect((novo[CHAVE_NO_METADATA] as RascunhoDaOuvidoria).partes).toEqual(["x"]);
+    expect(newValue.outra_tela).toEqual({ a: 1 });
+    expect((newValue[CHAVE_NO_METADATA] as RascunhoDaOuvidoria).partes).toEqual(["x"]);
     expect(comRascunho(metadata, null)[CHAVE_NO_METADATA]).toBeNull();
   });
 
-  it("o resumo junta os pedaços, colapsa espaços e corta no teto", () => {
+  it("the abstract joins the pieces, collapses spaces and cuts into the ceiling", () => {
     expect(resumirRelato(["  o pedido   não chegou ", "e ninguém respondeu"])).toBe(
       "o pedido não chegou e ninguém respondeu",
     );
-    const longo = resumirRelato(["a".repeat(TETO_DO_RESUMO + 50)]);
-    expect(longo.length).toBeLessThanOrEqual(TETO_DO_RESUMO + 1);
-    expect(longo.endsWith("…")).toBe(true);
+    const long = resumirRelato(["a".repeat(TETO_DO_RESUMO + 50)]);
+    expect(long.length).toBeLessThanOrEqual(TETO_DO_RESUMO + 1);
+    expect(long.endsWith("…")).toBe(true);
   });
 });
 
-describe("conversa da Ouvidoria no WhatsApp", () => {
-  it("abre com as boas-vindas e guarda o relato da PRÓPRIA mensagem de abertura", async () => {
-    const registro = db();
-    const registroPortas: Array<{ texto: string; chave: string }> = [];
-    const relato = "Oi, queria fazer uma reclamação: o pedido não chegou.";
+describe("Ombudsman conversation on WhatsApp", () => {
+  it("opens with a welcome and keeps the account of the OWN opening message", async () => {
+    const record = db();
+    const recordPortas: Array<{ texto: string; chave: string }> = [];
+    const report = "Oi, queria fazer uma reclamação: o pedido não chegou.";
 
-    const atendimento = await atenderOuvidoriaNoWhatsApp(
-      registro.client as unknown as SupabaseClient,
-      entrada({ texto: relato }),
-      portas(registro, registroPortas),
+    const service = await atenderOuvidoriaNoWhatsApp(
+      record.client as unknown as SupabaseClient,
+      entry({ texto: report }),
+      portas(record, recordPortas),
     );
 
-    expect(atendimento).toEqual({ tratado: true, motivo: "iniciar" });
-    expect(registroPortas).toHaveLength(1);
-    expect(registroPortas[0]!.texto).toContain("You can write your report in as many messages as you need — when you're finished, reply DONE.");
-    // A reclamação da abertura NÃO é descartada em nome da cortesia.
-    expect(rascunhoGravado(registro)?.partes).toEqual([relato]);
-    // E nada é gravado na tabela da fatia 1 antes da confirmação.
-    expect(registro.tabelas.ouvidoria_manifestacoes).toHaveLength(0);
+    expect(service).toEqual({ tratado: true, motivo: "iniciar" });
+    expect(recordPortas).toHaveLength(1);
+    expect(recordPortas[0]!.texto).toContain("You can write your report in as many messages as you need — when you're finished, reply DONE.");
+
+    expect(draftRecorded(record)?.partes).toEqual([report]);
+
+    expect(record.tabelas.ouvidoria_manifestacoes).toHaveLength(0);
   });
 
-  it("acumula as mensagens seguintes em SILÊNCIO (não gasta o número a cada pedaço)", async () => {
-    const registro = db();
-    const registroPortas: Array<{ texto: string; chave: string }> = [];
-    const supabase = registro.client as unknown as SupabaseClient;
-    const regras = portas(registro, registroPortas);
+  it("accumulates the following messages in SILENCE (does not waste the number each time)", async () => {
+    const record = db();
+    const recordPortas: Array<{ texto: string; chave: string }> = [];
+    const supabase = record.client as unknown as SupabaseClient;
+    const rules = portas(record, recordPortas);
 
     await atenderOuvidoriaNoWhatsApp(
       supabase,
-      entrada({ texto: "quero fazer uma reclamação", messageId: "m1" }),
-      regras,
+      entry({ texto: "quero fazer uma reclamação", messageId: "m1" }),
+      rules,
     );
-    const antes = registroPortas.length;
+    const before = recordPortas.length;
 
-    const segundo = await atenderOuvidoriaNoWhatsApp(
+    const second = await atenderOuvidoriaNoWhatsApp(
       supabase,
-      entrada({ texto: "o pedido atrasou duas semanas", messageId: "m2" }),
-      regras,
+      entry({ texto: "o pedido atrasou duas semanas", messageId: "m2" }),
+      rules,
     );
 
-    expect(segundo).toEqual({ tratado: true, motivo: "acumular" });
-    expect(registroPortas).toHaveLength(antes); // silêncio
-    expect(rascunhoGravado(registro)?.partes).toEqual([
+    expect(second).toEqual({ tratado: true, motivo: "acumular" });
+    expect(recordPortas).toHaveLength(before);
+    expect(draftRecorded(record)?.partes).toEqual([
       "quero fazer uma reclamação",
       "o pedido atrasou duas semanas",
     ]);
   });
 
-  it("PRONTO apresenta o resumo e passa a esperar a confirmação", async () => {
-    const registro = db();
-    const registroPortas: Array<{ texto: string; chave: string }> = [];
-    const supabase = registro.client as unknown as SupabaseClient;
-    const regras = portas(registro, registroPortas);
+  it("PRONTO presents the summary and waits for confirmation", async () => {
+    const record = db();
+    const recordPortas: Array<{ texto: string; chave: string }> = [];
+    const supabase = record.client as unknown as SupabaseClient;
+    const rules = portas(record, recordPortas);
 
     await atenderOuvidoriaNoWhatsApp(
       supabase,
-      entrada({ texto: "ouvidoria: o pedido atrasou duas semanas", messageId: "m1" }),
-      regras,
+      entry({ texto: "ouvidoria: o pedido atrasou duas semanas", messageId: "m1" }),
+      rules,
     );
-    const resumo = await atenderOuvidoriaNoWhatsApp(
+    const summary = await atenderOuvidoriaNoWhatsApp(
       supabase,
-      entrada({ texto: "pronto", messageId: "m2" }),
-      regras,
+      entry({ texto: "pronto", messageId: "m2" }),
+      rules,
     );
 
-    expect(resumo).toEqual({ tratado: true, motivo: "resumir" });
-    expect(ultimoTextoDe(registroPortas)).toContain("o pedido atrasou duas semanas");
-    expect(ultimoTextoDe(registroPortas)).toContain("Reply CONFIRM");
-    expect(rascunhoGravado(registro)?.estado).toBe("confirmando");
-    expect(registro.tabelas.ouvidoria_manifestacoes).toHaveLength(0);
+    expect(summary).toEqual({ tratado: true, motivo: "resumir" });
+    expect(lastTextOf(recordPortas)).toContain("o pedido atrasou duas semanas");
+    expect(lastTextOf(recordPortas)).toContain("Reply CONFIRM");
+    expect(draftRecorded(record)?.estado).toBe("confirmando");
+    expect(record.tabelas.ouvidoria_manifestacoes).toHaveLength(0);
   });
 
-  it("⭐ CONFIRMAR grava a manifestação e devolve o protocolo DA LINHA gravada", async () => {
-    const registro = db();
-    const registroPortas: Array<{ texto: string; chave: string }> = [];
-    const supabase = registro.client as unknown as SupabaseClient;
-    const regras = portas(registro, registroPortas);
+  it("⭐ CONFIRM records the manifestation and returns the recorded LINE protocol", async () => {
+    const record = db();
+    const recordPortas: Array<{ texto: string; chave: string }> = [];
+    const supabase = record.client as unknown as SupabaseClient;
+    const rules = portas(record, recordPortas);
 
     await atenderOuvidoriaNoWhatsApp(
       supabase,
-      entrada({ texto: "ouvidoria: cobrança indevida na fatura", messageId: "m1" }),
-      regras,
+      entry({ texto: "ouvidoria: cobrança indevida na fatura", messageId: "m1" }),
+      rules,
     );
     await atenderOuvidoriaNoWhatsApp(
       supabase,
-      entrada({ texto: "pronto", messageId: "m2" }),
-      regras,
+      entry({ texto: "pronto", messageId: "m2" }),
+      rules,
     );
-    const confirma = await atenderOuvidoriaNoWhatsApp(
+    const confirms = await atenderOuvidoriaNoWhatsApp(
       supabase,
-      entrada({ texto: "confirmo", messageId: "m3" }),
-      regras,
+      entry({ texto: "confirmo", messageId: "m3" }),
+      rules,
     );
 
-    expect(confirma.tratado).toBe(true);
-    expect(confirma.motivo).toBe("registrar");
+    expect(confirms.tratado).toBe(true);
+    expect(confirms.motivo).toBe("registrar");
 
-    // A LINHA existe, com o relato inteiro e o contato da conversa.
-    expect(registro.tabelas.ouvidoria_manifestacoes).toHaveLength(1);
-    const linha = registro.tabelas.ouvidoria_manifestacoes[0] as Record<string, unknown>;
-    expect(linha.texto).toBe("ouvidoria: cobrança indevida na fatura");
-    expect(linha.canal).toBe("whatsapp");
-    expect(linha.contact_id).toBe(CONTATO);
-    expect(linha.organization_id).toBe(ORG_ID);
 
-    // O texto enviado carrega o protocolo DAQUELA linha — não um inventado.
-    expect(ultimoTextoDe(registroPortas)).toContain(`Reference number ${String(linha.protocolo)}`);
-    expect(ultimoTextoDe(registroPortas)).toMatch(/Reference number OUV-\d{8}-[0-9A-F]{8}/);
-    expect(confirma.manifestacao?.protocolo).toBe(String(linha.protocolo));
+    expect(record.tabelas.ouvidoria_manifestacoes).toHaveLength(1);
+    const row = record.tabelas.ouvidoria_manifestacoes[0] as Record<string, unknown>;
+    expect(row.texto).toBe("ouvidoria: cobrança indevida na fatura");
+    expect(row.canal).toBe("whatsapp");
+    expect(row.contact_id).toBe(CONTACT);
+    expect(row.organization_id).toBe(ORG_ID);
 
-    // E o rascunho é limpo: a conversa não fica presa em "confirmando".
-    expect(rascunhoGravado(registro)).toBeNull();
+
+    expect(lastTextOf(recordPortas)).toContain(`Reference number ${String(row.protocolo)}`);
+    expect(lastTextOf(recordPortas)).toMatch(/Reference number OUV-\d{8}-[0-9A-F]{8}/);
+    expect(confirms.manifestacao?.protocolo).toBe(String(row.protocolo));
+
+
+    expect(draftRecorded(record)).toBeNull();
   });
 
-  it("⭐⭐ gravação que FALHA não confirma: nenhum protocolo chega ao cliente", async () => {
-    let falhar = true;
-    const registro = makeDb({
-      organizationSettings: LIGADO,
-      contacts: [{ id: CONTATO, organization_id: ORG_ID }],
-      conversas: [conversa()],
-      // O INSERT da manifestação falha — e é o caso que a issue cobre.
-      writeError: (_n, table) => (table === "ouvidoria_manifestacoes" && falhar ? { code: "XX000", message: "boom" } : null),
+  it("⭐⭐ recording that FAILS does not confirm: no protocol reaches the client", async () => {
+    let fail = true;
+    const record = makeDb({
+      organizationSettings: ENABLED,
+      contacts: [{ id: CONTACT, organization_id: ORG_ID }],
+      conversas: [conversation()],
+
+      writeError: (n, table) => (table === "ouvidoria_manifestacoes" && fail ? { code: "XX000", message: "boom" } : null),
     });
-    const registroPortas: Array<{ texto: string; chave: string }> = [];
-    const supabase = registro.client as unknown as SupabaseClient;
-    const regras = portas(registro, registroPortas);
+    const recordPortas: Array<{ texto: string; chave: string }> = [];
+    const supabase = record.client as unknown as SupabaseClient;
+    const rules = portas(record, recordPortas);
 
     await atenderOuvidoriaNoWhatsApp(
       supabase,
-      entrada({ texto: "ouvidoria: o gerente me tratou mal", messageId: "m1" }),
-      regras,
+      entry({ texto: "ouvidoria: o gerente me tratou mal", messageId: "m1" }),
+      rules,
     );
-    await atenderOuvidoriaNoWhatsApp(supabase, entrada({ texto: "pronto", messageId: "m2" }), regras);
+    await atenderOuvidoriaNoWhatsApp(supabase, entry({ texto: "pronto", messageId: "m2" }), rules);
 
-    const confirma = await atenderOuvidoriaNoWhatsApp(
+    const confirms = await atenderOuvidoriaNoWhatsApp(
       supabase,
-      entrada({ texto: "confirmar", messageId: "m3" }),
-      regras,
+      entry({ texto: "confirmar", messageId: "m3" }),
+      rules,
     );
 
-    expect(confirma).toEqual({ tratado: true, motivo: "registro_falhou" });
-    // Nada foi gravado…
-    expect(registro.tabelas.ouvidoria_manifestacoes).toHaveLength(0);
-    // …e a pessoa NÃO recebeu protocolo em texto nenhum.
-    const tudo = registroPortas.map((r) => r.texto).join("\n");
-    expect(tudo).not.toMatch(/OUV-\d{8}-/);
-    expect(tudo).not.toContain("Protocol");
-    expect(ultimoTextoDe(registroPortas)).toContain("We couldn't register your report right now and nothing was saved.");
+    expect(confirms).toEqual({ tratado: true, motivo: "registro_falhou" });
 
-    // O rascunho continua de pé: dá para tentar de novo sem reescrever o relato.
-    expect(rascunhoGravado(registro)?.estado).toBe("confirmando");
+    expect(record.tabelas.ouvidoria_manifestacoes).toHaveLength(0);
 
-    // …e a tentativa seguinte, com o banco de volta, REGISTRA.
-    falhar = false;
+    const everything = recordPortas.map((r) => r.texto).join("\n");
+    expect(everything).not.toMatch(/OUV-\d{8}-/);
+    expect(everything).not.toContain("Protocol");
+    expect(lastTextOf(recordPortas)).toContain("We couldn't register your report right now and nothing was saved.");
+
+
+    expect(draftRecorded(record)?.estado).toBe("confirmando");
+
+
+    fail = false;
     const retry = await atenderOuvidoriaNoWhatsApp(
       supabase,
-      entrada({ texto: "confirmo", messageId: "m4" }),
-      regras,
+      entry({ texto: "confirmo", messageId: "m4" }),
+      rules,
     );
     expect(retry.motivo).toBe("registrar");
-    expect(registro.tabelas.ouvidoria_manifestacoes).toHaveLength(1);
-    const linha = registro.tabelas.ouvidoria_manifestacoes[0] as Record<string, unknown>;
-    expect(ultimoTextoDe(registroPortas)).toContain(`Reference number ${String(linha.protocolo)}`);
+    expect(record.tabelas.ouvidoria_manifestacoes).toHaveLength(1);
+    const row = record.tabelas.ouvidoria_manifestacoes[0] as Record<string, unknown>;
+    expect(lastTextOf(recordPortas)).toContain(`Reference number ${String(row.protocolo)}`);
   });
 
-  it("CANCELAR descarta sem gravar e limpa o rascunho", async () => {
-    const registro = db();
-    const registroPortas: Array<{ texto: string; chave: string }> = [];
-    const supabase = registro.client as unknown as SupabaseClient;
-    const regras = portas(registro, registroPortas);
+  it("CANCEL discards without saving and clears the draft", async () => {
+    const record = db();
+    const recordPortas: Array<{ texto: string; chave: string }> = [];
+    const supabase = record.client as unknown as SupabaseClient;
+    const rules = portas(record, recordPortas);
 
     await atenderOuvidoriaNoWhatsApp(
       supabase,
-      entrada({ texto: "ouvidoria: quero reclamar", messageId: "m1" }),
-      regras,
+      entry({ texto: "ouvidoria: quero reclamar", messageId: "m1" }),
+      rules,
     );
-    await atenderOuvidoriaNoWhatsApp(supabase, entrada({ texto: "pronto", messageId: "m2" }), regras);
-    const descarte = await atenderOuvidoriaNoWhatsApp(
+    await atenderOuvidoriaNoWhatsApp(supabase, entry({ texto: "pronto", messageId: "m2" }), rules);
+    const discard = await atenderOuvidoriaNoWhatsApp(
       supabase,
-      entrada({ texto: "cancelar", messageId: "m3" }),
-      regras,
+      entry({ texto: "cancelar", messageId: "m3" }),
+      rules,
     );
 
-    expect(descarte).toEqual({ tratado: true, motivo: "descartar" });
-    expect(ultimoTextoDe(registroPortas)).toContain("Nothing was registered.");
-    expect(rascunhoGravado(registro)).toBeNull();
-    expect(registro.tabelas.ouvidoria_manifestacoes).toHaveLength(0);
+    expect(discard).toEqual({ tratado: true, motivo: "descartar" });
+    expect(lastTextOf(recordPortas)).toContain("Nothing was registered.");
+    expect(draftRecorded(record)).toBeNull();
+    expect(record.tabelas.ouvidoria_manifestacoes).toHaveLength(0);
   });
 
-  it("reentrega do provedor não vira segundo pedaço nem segunda resposta", async () => {
-    const registro = db();
-    const registroPortas: Array<{ texto: string; chave: string }> = [];
-    const supabase = registro.client as unknown as SupabaseClient;
-    const regras = portas(registro, registroPortas);
+  it("redelivery from the provider does not become a second piece or a second response", async () => {
+    const record = db();
+    const recordPortas: Array<{ texto: string; chave: string }> = [];
+    const supabase = record.client as unknown as SupabaseClient;
+    const rules = portas(record, recordPortas);
 
     await atenderOuvidoriaNoWhatsApp(
       supabase,
-      entrada({ texto: "ouvidoria: o pedido veio errado", messageId: "m1" }),
-      regras,
+      entry({ texto: "ouvidoria: o pedido veio errado", messageId: "m1" }),
+      rules,
     );
     const denovo = await atenderOuvidoriaNoWhatsApp(
       supabase,
-      entrada({ texto: "ouvidoria: o pedido veio errado", messageId: "m1" }),
-      regras,
+      entry({ texto: "ouvidoria: o pedido veio errado", messageId: "m1" }),
+      rules,
     );
 
     expect(denovo).toEqual({ tratado: true, motivo: "reentrega" });
-    expect(registroPortas).toHaveLength(1);
-    expect(rascunhoGravado(registro)?.partes).toHaveLength(1);
+    expect(recordPortas).toHaveLength(1);
+    expect(draftRecorded(record)?.partes).toHaveLength(1);
   });
 
-  it("relato acima do teto da tabela pede para fechar, sem gravar a parte que estourou", async () => {
-    const registro = db();
-    const registroPortas: Array<{ texto: string; chave: string }> = [];
-    const supabase = registro.client as unknown as SupabaseClient;
-    const regras = portas(registro, registroPortas);
+  it("report above the ceiling of the table asks to close, without recording the part that burst", async () => {
+    const record = db();
+    const recordPortas: Array<{ texto: string; chave: string }> = [];
+    const supabase = record.client as unknown as SupabaseClient;
+    const rules = portas(record, recordPortas);
 
     await atenderOuvidoriaNoWhatsApp(
       supabase,
-      entrada({ texto: "ouvidoria: relato longo", messageId: "m1" }),
-      regras,
+      entry({ texto: "ouvidoria: relato longo", messageId: "m1" }),
+      rules,
     );
     const estouro = await atenderOuvidoriaNoWhatsApp(
       supabase,
-      entrada({ texto: "x".repeat(TEXTO_MAXIMO), messageId: "m2" }),
-      regras,
+      entry({ texto: "x".repeat(TEXTO_MAXIMO), messageId: "m2" }),
+      rules,
     );
 
     expect(estouro).toEqual({ tratado: true, motivo: "limite" });
-    expect(ultimoTextoDe(registroPortas)).toContain("The report reached the maximum size we can store.");
-    expect(rascunhoGravado(registro)?.partes).toEqual(["ouvidoria: relato longo"]);
+    expect(lastTextOf(recordPortas)).toContain("The report reached the maximum size we can store.");
+    expect(draftRecorded(record)?.partes).toEqual(["ouvidoria: relato longo"]);
   });
 
-  it("conversa que não é do WhatsApp fica fora do fluxo desta fatia", async () => {
-    const registro = db({ channel: "instagram" });
-    const registroPortas: Array<{ texto: string; chave: string }> = [];
+  it("conversation that is not from WhatsApp is left out of the flow of this slice", async () => {
+    const record = db({ channel: "instagram" });
+    const recordPortas: Array<{ texto: string; chave: string }> = [];
 
-    const atendimento = await atenderOuvidoriaNoWhatsApp(
-      registro.client as unknown as SupabaseClient,
-      entrada({ texto: "ouvidoria: quero reclamar" }),
-      portas(registro, registroPortas),
+    const service = await atenderOuvidoriaNoWhatsApp(
+      record.client as unknown as SupabaseClient,
+      entry({ texto: "ouvidoria: quero reclamar" }),
+      portas(record, recordPortas),
     );
 
-    expect(atendimento).toEqual({ tratado: false, motivo: "canal_fora_do_escopo" });
-    expect(registroPortas).toHaveLength(0);
+    expect(service).toEqual({ tratado: false, motivo: "canal_fora_do_escopo" });
+    expect(recordPortas).toHaveLength(0);
   });
 
-  it("⭐ módulo DESLIGADO: tratado falso, nada é respondido e nada é gravado", async () => {
-    const registro = db({ ligado: false });
-    const registroPortas: Array<{ texto: string; chave: string }> = [];
+  it("⭐ module OFF: false treaty, nothing is answered and nothing is recorded", async () => {
+    const record = db({ ligado: false });
+    const recordPortas: Array<{ texto: string; chave: string }> = [];
 
-    const atendimento = await atenderOuvidoriaNoWhatsApp(
-      registro.client as unknown as SupabaseClient,
-      entrada({ texto: "ouvidoria: quero reclamar" }),
-      portas(registro, registroPortas),
+    const service = await atenderOuvidoriaNoWhatsApp(
+      record.client as unknown as SupabaseClient,
+      entry({ texto: "ouvidoria: quero reclamar" }),
+      portas(record, recordPortas),
     );
 
-    expect(atendimento).toEqual({ tratado: false, motivo: "modulo_desligado" });
-    expect(registroPortas).toHaveLength(0);
-    expect(registro.escritas).toHaveLength(0);
+    expect(service).toEqual({ tratado: false, motivo: "modulo_desligado" });
+    expect(recordPortas).toHaveLength(0);
+    expect(record.escritas).toHaveLength(0);
   });
 });
 
-function entradaDaIngestao(over: Partial<EntradaDeMensagem> = {}): EntradaDeMensagem {
+function entryOfIngestao(over: Partial<EntradaDeMensagem> = {}): EntradaDeMensagem {
   return {
     organizationId: ORG_ID,
-    contactId: CONTATO,
-    conversationId: CONVERSA,
+    contactId: CONTACT,
+    conversationId: CONVERSATION,
     messageId: "msg-1",
-    channelSessionId: SESSAO,
+    channelSessionId: SESSION,
     texto: "ouvidoria: o pedido não chegou e ninguém respondeu",
     nomeDoContato: "Quem reclamou",
     origem: "teste",
@@ -495,56 +495,56 @@ function entradaDaIngestao(over: Partial<EntradaDeMensagem> = {}): EntradaDeMens
   };
 }
 
-describe("desvio na ingestão (#3611, fatia 2)", () => {
-  it("⭐ conversa da Ouvidoria NÃO cria negócio no funil nem acorda o agente", async () => {
-    const registro = db();
+describe("intake deviation (#3611, slice 2)", () => {
+  it("⭐ Ombudsman conversation DOES NOT create business in the funnel or wake up the agent", async () => {
+    const record = db();
 
     await aplicarEfeitosPosEntrada(
-      registro.client as unknown as Parameters<typeof aplicarEfeitosPosEntrada>[0],
-      entradaDaIngestao(),
+      record.client as unknown as Parameters<typeof aplicarEfeitosPosEntrada>[0],
+      entryOfIngestao(),
     );
 
-    // O controle central: nenhum card nasce de uma reclamação.
+
     expect(garantirLeadDaConversa).not.toHaveBeenCalled();
-    expect(registro.tabelas.crm_leads).toHaveLength(0);
-    // Nem o turno do agente é pedido — não se vende para quem está reclamando.
-    expect(registro.rpcs.filter((r) => r.nome === "emit_event")).toHaveLength(0);
-    // E o relato foi acolhido pelo canal da Ouvidoria.
-    expect(enviados.at(-1)?.body).toContain("Ombudsman");
+    expect(record.tabelas.crm_leads).toHaveLength(0);
+
+    expect(record.rpcs.filter((r) => r.nome === "emit_event")).toHaveLength(0);
+
+    expect(sent.at(-1)?.body).toContain("Ombudsman");
   });
 
-  it("⭐ Ouvidoria desligada mantém o comportamento de hoje (card no funil)", async () => {
-    const registro = db({ ligado: false });
+  it("⭐ Disconnected ombudsman maintains today's behavior (card in the funnel)", async () => {
+    const record = db({ ligado: false });
 
     await aplicarEfeitosPosEntrada(
-      registro.client as unknown as Parameters<typeof aplicarEfeitosPosEntrada>[0],
-      entradaDaIngestao(),
+      record.client as unknown as Parameters<typeof aplicarEfeitosPosEntrada>[0],
+      entryOfIngestao(),
     );
 
     expect(garantirLeadDaConversa).toHaveBeenCalledTimes(1);
-    // Nenhuma resposta automática sai de uma organização que não ligou o módulo.
-    expect(enviados).toHaveLength(0);
+
+    expect(sent).toHaveLength(0);
   });
 
-  it("⭐ módulo NÃO instalado: a chave da empresa ligada não desvia nada (card no funil)", async () => {
-    moduloLigadoComMemo.mockResolvedValue(false);
-    const registro = db();
+  it("⭐ module NOT installed: the connected company key does not divert anything (card in the funnel)", async () => {
+    moduleEnabledWithMemo.mockResolvedValue(false);
+    const record = db();
 
     await aplicarEfeitosPosEntrada(
-      registro.client as unknown as Parameters<typeof aplicarEfeitosPosEntrada>[0],
-      entradaDaIngestao(),
+      record.client as unknown as Parameters<typeof aplicarEfeitosPosEntrada>[0],
+      entryOfIngestao(),
     );
 
-    expect(moduloLigadoComMemo).toHaveBeenCalledWith(registro.client, "ouvidoria");
+    expect(moduleEnabledWithMemo).toHaveBeenCalledWith(record.client, "ouvidoria");
     expect(garantirLeadDaConversa).toHaveBeenCalledTimes(1);
-    expect(enviados).toHaveLength(0);
-    // Sem o módulo o fluxo não roda: nenhum rascunho é escrito na conversa.
-    expect(registro.escritas.filter((e) => e.table === "conversations")).toHaveLength(0);
+    expect(sent).toHaveLength(0);
+
+    expect(record.escritas.filter((e) => e.table === "conversations")).toHaveLength(0);
   });
 
-  it("o núcleo da ingestão não nomeia módulo: o desvio entra pela lista de módulos", () => {
-    const fonte = readFileSync(resolve(__dirname, "../../lib/channels/pos-entrada.ts"), "utf8");
-    expect(fonte).not.toMatch(/Ombudsman/i);
+  it("the ingestion core does not name a module: the deviation enters through the list of modules", () => {
+    const source = readFileSync(resolve(__dirname, "../../lib/channels/pos-entrada.ts"), "utf8");
+    expect(source).not.toMatch(/Ombudsman/i);
     expect(DESVIOS_DA_ENTRADA.map((d) => d.modulo)).toContain("ouvidoria");
   });
 });

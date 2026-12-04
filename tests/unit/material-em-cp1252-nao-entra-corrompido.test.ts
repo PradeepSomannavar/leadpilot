@@ -1,46 +1,46 @@
 // @vitest-environment node
-//
-// O MATERIAL DO ACERVO SALVO EM CP1252 NÃO ENTRA CORROMPIDO (issue #531).
-//
-// O defeito, medido no HEAD 5c132f4d:
-//
-// `extractMarkdownText` (`lib/ai/rag/extractors/markdown.ts`) fazia
-// `buffer.toString("utf8")` em tudo, e é o caminho do upload do acervo
-// (`app/api/v1/ai/knowledge/sources/upload/route.ts` → `extrairTextoDoArquivo`
-// → ele). O Bloco de Notas salva em cp1252 por padrão — que é como quem monta
-// base de conhecimento no Windows escreve o `.txt` — e o desfecho era falha
-// ABERTA: nenhum erro, nenhum aviso, o material nascia "pronto" com cada acento
-// trocado por U+FFFD, e é esse texto que o agente cita para o cliente.
-//
-//     entrava:  "Pol�tica de troca: devolu��o em at� 7 dias corridos.
-//                A��o, cora��o, cabe�a e av�."
-//     sai agora: "Política de troca: devolução em até 7 dias corridos.
-//                Ação, coração, cabeça e avô."
-//
-// Sem o conserto, 4 dos 7 casos deste arquivo ficam vermelhos — os dois de
-// cp1252 e os dois de recusa. Os três que já entravam certo continuam verdes: é
-// o par que impede o "conserto" preguiçoso de ler tudo como windows-1252, que
-// estragaria em massa justamente os arquivos UTF-8.
-//
-// ─── Por que o conserto é o MESMO do #483, e não um novo ────────────────────
-//
-// O desempate de codificação já existia em `lib/contacts/csv.ts`: lê como
-// UTF-8, e só troca para o windows-1252 quando a DENSIDADE de U+FFFD prova que
-// o arquivo não é UTF-8 (os números e a folga do limiar estão lá). Aqui não há
-// segunda regra, há a mesma função — `decodificarBytesDeTexto` — com o segundo
-// chamador que ela passou a ter. Duas regras de charset seriam duas respostas
-// para a mesma pergunta, e a que ninguém lembrar de atualizar é a que envelhece.
-//
-// ─── O que este arquivo NÃO mede (escrito para ninguém supor) ───────────────
-//
-// - A rota HTTP inteira: o teste entra por `extrairTextoDoArquivo`, que é a
-//   função que a rota chama (`route.ts:155`). O 422 que ela produz a partir de
-//   `ErroDeExtracao` é fiação já existente e coberta no `ai-knowledge-sources-post`.
-// - O mojibake da ORIGEM ("AÃ§Ã£o" já gravado por quem gerou o arquivo): é
-//   UTF-8 válido, não tem U+FFFD, e continua entrando. É outro defeito, com
-//   outra prova — está declarado no comentário de `decodificarBytesDeTexto`.
-// - UTF-16 só de ASCII (sem acento): passa como texto, com NUL no meio. Mesma
-//   lacuna da regra do #483, declarada lá.
+
+
+
+
+
+// `extractMarkdownText` (`lib/ai/rag/extractors/markdown.ts`) used to
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 import { describe, expect, it, vi } from "vitest";
 
@@ -49,10 +49,10 @@ import { ErroDeExtracao, extrairTextoDoArquivo } from "@/lib/ai/rag/ingest/docum
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
-/** O que o Bloco de Notas grava em cp1252 — latin1 byte a byte para os acentos. */
-const cp1252 = (texto: string) => Buffer.from(texto, "latin1");
 
-/** Copia exata dos bytes, sem depender do pool de memória do Node. */
+const cp1252 = (text: string) => Buffer.from(text, "latin1");
+
+
 function bytesExatos(bytes: Buffer): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
@@ -64,70 +64,70 @@ function servindo(bytes: Buffer): void {
   } as unknown as ReturnType<typeof createAdminClient>);
 }
 
-describe("o material do acervo salvo em cp1252", () => {
-  it("o .txt do Bloco de Notas entra com o acento inteiro, não com mojibake", async () => {
+describe("the collection material saved in cp1252", () => {
+  it("the Notepad .txt comes with the entire accent, not with mojibake", async () => {
     const original =
       "Política de troca: devolução em até 7 dias corridos.\nAção, coração, cabeça e avô.\n";
     servindo(cp1252(original));
 
-    const { texto } = await extrairTextoDoArquivo("org/material.txt", "txt");
+    const { texto: text } = await extrairTextoDoArquivo("org/material.txt", "txt");
 
-    // Igualdade, não `toMatch`: um sufixo de lixo colado passaria numa busca.
-    expect(texto).toBe(original.trim());
-    expect(texto, "o U+FFFD sobrou no texto que o agente lê").not.toContain("\uFFFD");
-    expect(texto, "o acento entrou como mojibake").not.toContain("Ã");
+
+    expect(text).toBe(original.trim());
+    expect(text, "o U+FFFD sobrou no texto que o agente lê").not.toContain("\uFFFD");
+    expect(text, "o acento entrou como mojibake").not.toContain("Ã");
   });
 
-  it("o .md em cp1252 entra com o corpo acentuado e sem o frontmatter", async () => {
+  it("the .md in cp1252 comes with the accented body and without the frontmatter", async () => {
     const original = "---\ntitulo: Política de devolução\n---\n\nAção de troca: até 7 dias.\n";
     servindo(cp1252(original));
 
-    const { texto, extensao } = await extrairTextoDoArquivo("org/material.md", "md");
+    const { texto: text, extensao: extension } = await extrairTextoDoArquivo("org/material.md", "md");
 
-    expect(extensao).toBe("md");
-    expect(texto).toBe("Ação de troca: até 7 dias.");
-    expect(texto).not.toContain("Ã");
+    expect(extension).toBe("md");
+    expect(text).toBe("Ação de troca: até 7 dias.");
+    expect(text).not.toContain("Ã");
   });
 });
 
-describe("o que já entrava certo continua entrando igual", () => {
-  it("UTF-8 continua UTF-8", async () => {
+describe("what was already working correctly continues to work the same way", () => {
+  it("UTF-8 remains UTF-8", async () => {
     const original = "Política de troca: devolução em até 7 dias.\n";
     servindo(Buffer.from(original, "utf8"));
 
-    const { texto } = await extrairTextoDoArquivo("org/material.txt", "txt");
+    const { texto: text } = await extrairTextoDoArquivo("org/material.txt", "txt");
 
-    expect(texto).toBe(original.trim());
+    expect(text).toBe(original.trim());
   });
 
-  it("um byte ruim no meio NÃO condena o arquivo inteiro (a densidade do #483 vale aqui também)", async () => {
-    const cemLinhas = Array.from({ length: 100 }, (_, i) => `Ação Cônica nº ${i + 1}`).join("\n");
-    const limpo = Buffer.from(cemLinhas, "utf8");
-    const meio = Math.floor(limpo.length / 2);
+  it("a bad byte in the middle DOES NOT condemn the entire file (the density of #483 applies here too)", async () => {
+    const cemRows = Array.from({ length: 100 }, (_, i) => `Ação Cônica nº ${i + 1}`).join("\n");
+    const limpo = Buffer.from(cemRows, "utf8");
+    const medium = Math.floor(limpo.length / 2);
     servindo(
-      Buffer.concat([limpo.subarray(0, meio), Buffer.from([0x92]), limpo.subarray(meio)]),
+      Buffer.concat([limpo.subarray(0, medium), Buffer.from([0x92]), limpo.subarray(medium)]),
     );
 
-    const { texto } = await extrairTextoDoArquivo("org/material.txt", "txt");
+    const { texto: text } = await extrairTextoDoArquivo("org/material.txt", "txt");
 
     expect(
-      (texto.match(/Action/g) ?? []).length,
+      (text.match(/Action/g) ?? []).length,
       "um byte solto derrubou o material inteiro para windows-1252",
     ).toBeGreaterThanOrEqual(99);
-    expect((texto.match(/AÃ§/g) ?? []).length, "mojibake em massa").toBe(0);
+    expect((text.match(/AÃ§/g) ?? []).length, "mojibake em massa").toBe(0);
   });
 
-  it("o BOM de UTF-8 não vira caractere no começo do texto", async () => {
+  it("the UTF-8 BOM does not become a character at the beginning of the text", async () => {
     servindo(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("Action", "utf8")]));
 
-    const { texto } = await extrairTextoDoArquivo("org/material.md", "md");
+    const { texto: text } = await extrairTextoDoArquivo("org/material.md", "md");
 
-    expect(texto).toBe("Action");
+    expect(text).toBe("Action");
   });
 });
 
-describe("o que não é texto é RECUSADO, nunca indexado como lixo", () => {
-  it("o binário renomeado para .md vira erro de extração, não material ilegível", async () => {
+describe("what is not text is REFUSED, never indexed as junk", () => {
+  it("the binary renamed to .md becomes an extraction error, not unreadable material", async () => {
     servindo(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0xe7, 0x9c, 0xff]));
 
     await expect(extrairTextoDoArquivo("org/planilha.md", "md")).rejects.toBeInstanceOf(
@@ -138,7 +138,7 @@ describe("o que não é texto é RECUSADO, nunca indexado como lixo", () => {
     );
   });
 
-  it("o .txt salvo em UTF-16 pelo Bloco de Notas também é recusado", async () => {
+  it(".txt saved in UTF-16 by Notepad is also rejected", async () => {
     servindo(Buffer.from("\uFEFFPolítica de troca: ação em até 7 dias.\n", "utf16le"));
 
     await expect(extrairTextoDoArquivo("org/material.txt", "txt")).rejects.toBeInstanceOf(

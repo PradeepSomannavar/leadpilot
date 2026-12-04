@@ -1,7 +1,3 @@
-/**
- * Convite de time, sem React Email. Devolve subject/html/text.
- * Estilo inline apenas (compatibilidade com cliente de
- */
 import { rotuloDoPapel } from "@/lib/auth/types";
 import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -16,9 +12,7 @@ export interface InviteEmailOptions {
   acceptUrl: string;
   role: string;
   expiresAt: Date;
-  /** A marca de quem convidou. Obrigatória — sem ela o e-mail não tem dono. */
   marca: MarcaDeSaida;
-  /** O idioma de quem recebe. Sem ele, `pt-BR` — o comportamento de antes. */
   idioma?: Idioma;
 }
 
@@ -27,23 +21,21 @@ export function buildInviteEmail(opts: InviteEmailOptions): {
   html: string;
   text: string;
 } {
-  const idioma = opts.idioma ?? IDIOMA_PADRAO;
-  const t = (texto: string, valores: Readonly<Record<string, string>> = {}) =>
-    preencher(traduzir(texto, idioma), valores);
+  const language = opts.idioma ?? IDIOMA_PADRAO;
+  const t = (textLocal: string, values: Readonly<Record<string, string>> = {}) =>
+    preencher(traduzir(textLocal, language), values);
 
-  const expiresStr = opts.expiresAt.toLocaleString(idioma, {
+  const expiresStr = opts.expiresAt.toLocaleString(language, {
     timeZone: "America/Sao_Paulo",
   });
-  const marca = opts.marca.nome;
+  const brand = opts.marca.nome;
   const subject = t("{convidador} invited you to {organizacao} on {marca}", {
     convidador: opts.inviterName,
     organizacao: opts.orgName,
-    marca,
+    marca: brand,
   });
 
-  // O papel pelo NOME (« Atendente »), não pelo código (« agent »): o convite dizia
-  // « convidou você como agent » em toda instalação.
-  const papel = traduzir(rotuloDoPapel(opts.role), idioma);
+  const roleLocal = traduzir(rotuloDoPapel(opts.role), language);
 
   const html = estruturaDeEmail(
     opts.marca,
@@ -52,7 +44,7 @@ export function buildInviteEmail(opts: InviteEmailOptions): {
     </h1>
     <p style="margin:0 0 16px;font-size:15px;line-height:1.5">
       ${escapeHtml(t("{convidador} invited you as", { convidador: opts.inviterName }))}
-      <strong>${escapeHtml(papel)}</strong> ${escapeHtml(t("on {marca}.", { marca }))}
+      <strong>${escapeHtml(roleLocal)}</strong> ${escapeHtml(t("on {marca}.", { marca: brand }))}
     </p>
     <p style="margin:24px 0">
       <a href="${escapeHtml(opts.acceptUrl)}" style="display:inline-block;padding:12px 24px;background:${opts.marca.accent};color:${opts.marca.accentFg};border-radius:6px;text-decoration:none;font-weight:600">
@@ -66,14 +58,14 @@ export function buildInviteEmail(opts: InviteEmailOptions): {
     <p style="margin:24px 0 0;font-size:13px;color:${NEUTROS_DE_SAIDA.suave}">
       ${escapeHtml(t("This link expires in"))} <strong>${expiresStr}</strong>. ${escapeHtml(t("If you weren't expecting this invitation, you can ignore it."))}
     </p>`,
-    idioma,
+    language,
   );
 
   const text = [
     t("You've been invited to {organizacao} as {papel} on {marca}.", {
       organizacao: opts.orgName,
-      papel,
-      marca,
+      papel: roleLocal,
+      marca: brand,
     }),
     "",
     t("Accept: {url}", { url: opts.acceptUrl }),

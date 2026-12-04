@@ -1,9 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "fs";
 import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
-const envEfetivo = carregarEnvLocal();
-const url = envEfetivo.NEXT_PUBLIC_SUPABASE_URL!.trim();
-const key = envEfetivo.SUPABASE_SERVICE_ROLE_KEY!.trim();
+const envEffective = carregarEnvLocal();
+const url = envEffective.NEXT_PUBLIC_SUPABASE_URL!.trim();
+const key = envEffective.SUPABASE_SERVICE_ROLE_KEY!.trim();
 const sb = createClient(url, key, { auth: { persistSession: false } });
 const creds = JSON.parse(fs.readFileSync(".e2e-creds.json", "utf8"));
 (async () => {

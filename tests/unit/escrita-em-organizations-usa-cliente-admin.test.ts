@@ -13,9 +13,9 @@ import {
 } from "./helpers/cliente-admin";
 
 const RAIZES = ["app", "lib", "workers"] as const;
-const MUTACOES = new Set(["update", "insert", "upsert", "delete"]);
+const MUTATIONS = new Set(["update", "insert", "upsert", "delete"]);
 
-const LIBERADOS = new Map<string, string>([
+const RELEASED = new Map<string, string>([
   [
     "lib/auth/provision.ts",
     "cria a organização no provisionamento, antes de existir membro — não há " +
@@ -23,127 +23,127 @@ const LIBERADOS = new Map<string, string>([
   ],
 ]);
 
-interface Achado {
+interface Find {
   arquivo: string;
   linha: number;
   cliente: string;
   metodo: string;
 }
 
-function escritasEmOrganizations(caminho: string): Achado[] {
-  const texto = readFileSync(caminho, "utf8");
-  if (!texto.includes('from("organizations")')) return [];
+function writesInOrganizations(path: string): Find[] {
+  const text = readFileSync(path, "utf8");
+  if (!text.includes('from("organizations")')) return [];
 
-  const fonte = ts.createSourceFile(caminho, texto, ts.ScriptTarget.Latest, true);
-  const achados = achadosNaFonte(fonte, caminhoRelativo(caminho));
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+  const achados = achadosInSource(source, caminhoRelativo(path));
   return achados;
 }
 
-function achadosNaFonte(fonte: ts.SourceFile, arquivo: string): Achado[] {
-  const escopo = escopoDeTipos(fonte);
-  const caminhos = caminhosDoClienteAdmin(fonte);
-  const achados: Achado[] = [];
+function achadosInSource(source: ts.SourceFile, file: string): Find[] {
+  const scope = escopoDeTipos(source);
+  const paths = caminhosDoClienteAdmin(source);
+  const achados: Find[] = [];
 
-  const visitar = (no: ts.Node): void => {
-    // `<cadeia>.<mutacao>(...)` onde a cadeia contém `.from("organizations")`.
+  const visitar = (inValue: ts.Node): void => {
+
     if (
-      ts.isCallExpression(no) &&
-      ts.isPropertyAccessExpression(no.expression) &&
-      MUTACOES.has(no.expression.name.text)
+      ts.isCallExpression(inValue) &&
+      ts.isPropertyAccessExpression(inValue.expression) &&
+      MUTATIONS.has(inValue.expression.name.text)
     ) {
-      const alvo = no.expression.expression;
-      const argumentoDoFrom = ts.isCallExpression(alvo) ? alvo.arguments[0] : undefined;
+      const target = inValue.expression.expression;
+      const argumentDoFrom = ts.isCallExpression(target) ? target.arguments[0] : undefined;
       if (
-        ts.isCallExpression(alvo) &&
-        ts.isPropertyAccessExpression(alvo.expression) &&
-        alvo.expression.name.text === "from" &&
-        alvo.arguments.length === 1 &&
-        argumentoDoFrom !== undefined &&
-        ts.isStringLiteral(argumentoDoFrom) &&
-        argumentoDoFrom.text === "organizations"
+        ts.isCallExpression(target) &&
+        ts.isPropertyAccessExpression(target.expression) &&
+        target.expression.name.text === "from" &&
+        target.arguments.length === 1 &&
+        argumentDoFrom !== undefined &&
+        ts.isStringLiteral(argumentDoFrom) &&
+        argumentDoFrom.text === "organizations"
       ) {
-        const receptor = alvo.expression.expression;
-        const raiz = raizDaCadeia(receptor);
-        const caminho = caminhoDaCadeia(receptor);
-        const deServico = ehReceptorAdmin(receptor, fonte, escopo, caminhos);
-        if (raiz !== null && !deServico) {
+        const receptor = target.expression.expression;
+        const root = raizDaCadeia(receptor);
+        const path = caminhoDaCadeia(receptor);
+        const ofService = ehReceptorAdmin(receptor, source, scope, paths);
+        if (root !== null && !ofService) {
           achados.push({
-            arquivo,
-            linha: fonte.getLineAndCharacterOfPosition(no.getStart()).line + 1,
-            cliente: caminho ?? raiz,
-            metodo: no.expression.name.text,
+            arquivo: file,
+            linha: source.getLineAndCharacterOfPosition(inValue.getStart()).line + 1,
+            cliente: path ?? root,
+            metodo: inValue.expression.name.text,
           });
         }
       }
     }
-    ts.forEachChild(no, visitar);
+    ts.forEachChild(inValue, visitar);
   };
-  visitar(fonte);
+  visitar(source);
   return achados;
 }
 
-const ARQUIVOS = arquivosDeCodigo(RAIZES);
+const FILES = arquivosDeCodigo(RAIZES);
 
-/** Fonte sintética para os controles — nome de arquivo só para a mensagem. */
-const fonteDe = (codigo: string): ts.SourceFile =>
-  ts.createSourceFile("sintetico.ts", codigo, ts.ScriptTarget.Latest, true);
 
-const IMPORTA_A_FABRICA = 'import type { createAdminClient } from "@/lib/supabase/admin";\n';
-const IMPORTA_A_SESSAO = 'import type { createClient } from "@/lib/supabase/server";\n';
-const MUTA = 'await p.admin.from("organizations").update({ settings }).eq("id", p.orgId);';
-/** A mesma escrita pelo parâmetro SEM anotação, que só a chamada pode provar. */
-const MUTA_PELO_CLIENTE_PASSADO =
+const sourceOf = (code: string): ts.SourceFile =>
+  ts.createSourceFile("sintetico.ts", code, ts.ScriptTarget.Latest, true);
+
+const MATTERS_FACTORY = 'import type { createAdminClient } from "@/lib/supabase/admin";\n';
+const MATTERS_SESSION = 'import type { createClient } from "@/lib/supabase/server";\n';
+const MUTATES = 'await p.admin.from("organizations").update({ settings }).eq("id", p.orgId);';
+
+const MUTATES_BY_CUSTOMER_PAST =
   'await cliente.from("organizations").update({ settings }).eq("id", orgId);';
 
-/** O alias REAL que a issue #1157 cita como instância do item 1. */
-const MODULO_DO_ALIAS_DO_CLIENTE_ADMIN = "@/lib/waha/ingest";
-/** Os fixtures com os MESMOS nomes: um declara o cliente admin, o outro o de sessão. */
-const FIXTURE_VERDE = "@/tests/fixtures/escrita-em-organizations/verde/cliente";
-const FIXTURE_VERMELHA = "@/tests/fixtures/escrita-em-organizations/vermelha/cliente";
 
-describe("toda escrita em `organizations` passa pelo cliente admin", () => {
-  it("CONTROLE: a varredura enxerga os arquivos que tocam a tabela", () => {
-    expect(ARQUIVOS.length).toBeGreaterThan(500);
-    const tocam = ARQUIVOS.filter((a) => readFileSync(a, "utf8").includes('from("organizations")'));
+const MODULE_ALIAS_CUSTOMER_ADMIN = "@/lib/waha/ingest";
+
+const FIXTURE_GREEN = "@/tests/fixtures/escrita-em-organizations/verde/cliente";
+const FIXTURE_RED = "@/tests/fixtures/escrita-em-organizations/vermelha/cliente";
+
+describe("all writing to `organizations` goes through the admin client", () => {
+  it("CONTROL: the scan sees the files that touch the table", () => {
+    expect(FILES.length).toBeGreaterThan(500);
+    const touch = FILES.filter((a) => readFileSync(a, "utf8").includes('from("organizations")'));
     expect(
-      tocam.length,
+      touch.length,
       "zero arquivos tocando `organizations` é indistinguível de 'está tudo em ordem' — a sonda cegou",
     ).toBeGreaterThan(20);
   });
 
-  it("CONTROLE: o resolvedor de identificador reconhece o padrão em vigor", () => {
-    const gemeo = ARQUIVOS.find((a) => caminhoRelativo(a) === "app/actions/auth/politicaDeMfa.ts");
+  it("CONTROL: The identifier resolver recognizes the current standard", () => {
+    const gemeo = FILES.find((a) => caminhoRelativo(a) === "app/actions/auth/politicaDeMfa.ts");
     expect(gemeo, "o gêmeo que escreve o MESMO jsonb sumiu — a sonda perdeu a referência").toBeDefined();
-    expect(escritasEmOrganizations(gemeo as string)).toEqual([]);
+    expect(writesInOrganizations(gemeo as string)).toEqual([]);
   });
 
-  it("CONTROLE: o cliente admin recebido por parâmetro é aceito — tipado aqui, importado, herdado ou passado", () => {
-    const aceitos: readonly { forma: string; codigo: string }[] = [
+  it("CONTROL: admin client received by parameter is accepted — typed here, imported, inherited or passed", () => {
+    const accepted: readonly { forma: string; codigo: string }[] = [
       {
         forma: "propriedade de `interface` (a forma de `lib/ai/pontos/padrao-da-organizacao.ts`)",
         codigo:
-          IMPORTA_A_FABRICA +
+          MATTERS_FACTORY +
           "interface Pedido { admin: ReturnType<typeof createAdminClient>; orgId: string }\n" +
-          `export async function gravar(p: Pedido, settings: unknown) { ${MUTA} }`,
+          `export async function gravar(p: Pedido, settings: unknown) { ${MUTATES} }`,
       },
       {
         forma: "propriedade de tipo de objeto inline",
         codigo:
-          IMPORTA_A_FABRICA +
+          MATTERS_FACTORY +
           "export async function gravar(p: { admin: ReturnType<typeof createAdminClient>; orgId: string }, settings: unknown) " +
-          `{ ${MUTA} }`,
+          `{ ${MUTATES} }`,
       },
       {
         forma: "parâmetro direto",
         codigo:
-          IMPORTA_A_FABRICA +
+          MATTERS_FACTORY +
           "export async function gravar(admin: ReturnType<typeof createAdminClient>, orgId: string, settings: unknown) " +
           '{ await admin.from("organizations").update({ settings }).eq("id", orgId); }',
       },
       {
         forma: "parâmetro por `type` local (a forma de `lib/channels/pos-entrada.ts`)",
         codigo:
-          IMPORTA_A_FABRICA +
+          MATTERS_FACTORY +
           "type Admin = ReturnType<typeof createAdminClient>;\n" +
           "export async function gravar(admin: Admin, orgId: string, settings: unknown) " +
           '{ await admin.from("organizations").update({ settings }).eq("id", orgId); }',
@@ -151,48 +151,48 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
       {
         forma: "parâmetro desestruturado",
         codigo:
-          IMPORTA_A_FABRICA +
+          MATTERS_FACTORY +
           "export async function gravar({ admin, orgId }: { admin: ReturnType<typeof createAdminClient>; orgId: string }, settings: unknown) " +
           '{ await admin.from("organizations").update({ settings }).eq("id", orgId); }',
       },
       {
-        forma: `alias de tipo IMPORTADO de outro arquivo (o \`${MODULO_DO_ALIAS_DO_CLIENTE_ADMIN}\` da issue)`,
+        forma: `alias de tipo IMPORTADO de outro arquivo (o \`${MODULE_ALIAS_CUSTOMER_ADMIN}\` da issue)`,
         codigo:
-          `import type { Admin } from "${MODULO_DO_ALIAS_DO_CLIENTE_ADMIN}";\n` +
+          `import type { Admin } from "${MODULE_ALIAS_CUSTOMER_ADMIN}";\n` +
           "export async function gravar(admin: Admin, orgId: string, settings: unknown) " +
           '{ await admin.from("organizations").update({ settings }).eq("id", orgId); }',
       },
       {
         forma: "`interface` IMPORTADA que herda o cliente por `extends` (dois saltos)",
         codigo:
-          `import type { Pedido } from "${FIXTURE_VERDE}";\n` +
-          `export async function gravar(p: Pedido, settings: unknown) { ${MUTA} }`,
+          `import type { Pedido } from "${FIXTURE_GREEN}";\n` +
+          `export async function gravar(p: Pedido, settings: unknown) { ${MUTATES} }`,
       },
       {
         forma: "`interface` deste arquivo que ESTENDE a que tem o cliente admin",
         codigo:
-          IMPORTA_A_FABRICA +
+          MATTERS_FACTORY +
           "interface ComAdmin { admin: ReturnType<typeof createAdminClient>; orgId: string }\n" +
           "interface Pedido extends ComAdmin { settings: unknown }\n" +
-          `export async function gravar(p: Pedido, settings: unknown) { ${MUTA} }`,
+          `export async function gravar(p: Pedido, settings: unknown) { ${MUTATES} }`,
       },
       {
         forma: "cliente passado de uma função para outra (o receptor recebe SEM anotação: a chamada prova)",
         codigo:
-          IMPORTA_A_FABRICA +
+          MATTERS_FACTORY +
           "interface Pedido { admin: ReturnType<typeof createAdminClient>; orgId: string }\n" +
           "async function aplicar(cliente, orgId: string, settings: unknown) " +
-          `{ ${MUTA_PELO_CLIENTE_PASSADO} }\n` +
+          `{ ${MUTATES_BY_CUSTOMER_PAST} }\n` +
           "export async function gravar(p: Pedido, settings: unknown) " +
           "{ await aplicar(p.admin, p.orgId, settings); }",
       },
       {
         forma: "cliente passado por DUAS funções (cada passagem provada pela chamada dela)",
         codigo:
-          IMPORTA_A_FABRICA +
+          MATTERS_FACTORY +
           "interface Pedido { admin: ReturnType<typeof createAdminClient>; orgId: string }\n" +
           "async function executar(cliente, orgId: string, settings: unknown) " +
-          `{ ${MUTA_PELO_CLIENTE_PASSADO} }\n` +
+          `{ ${MUTATES_BY_CUSTOMER_PAST} }\n` +
           "async function aplicar(cliente, orgId: string, settings: unknown) " +
           "{ await executar(cliente, orgId, settings); }\n" +
           "export async function gravar(p: Pedido, settings: unknown) " +
@@ -201,68 +201,68 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
       {
         forma: "cliente criado AQUI e passado a uma função local (a forma literal do item 3)",
         codigo:
-          IMPORTA_A_FABRICA +
+          MATTERS_FACTORY +
           "const admin = createAdminClient();\n" +
           "async function aplicar(cliente, orgId: string, settings: unknown) " +
-          `{ ${MUTA_PELO_CLIENTE_PASSADO} }\n` +
+          `{ ${MUTATES_BY_CUSTOMER_PAST} }\n` +
           "export async function gravar(orgId: string, settings: unknown) " +
           "{ await aplicar(admin, orgId, settings); }",
       },
       {
         forma: "chamada encadeada `.schema(\"public\")` a partir do cliente admin criado aqui",
         codigo:
-          IMPORTA_A_FABRICA +
+          MATTERS_FACTORY +
           "const admin = createAdminClient();\n" +
           "export async function gravar(orgId: string, settings: unknown) {\n" +
           '  await admin.schema("public").from("organizations").update({ settings }).eq("id", orgId);\n' +
           "}",
       },
     ];
-    for (const { forma, codigo } of aceitos) {
+    for (const { forma: shape, codigo: code } of accepted) {
       expect.soft(
-        achadosNaFonte(fonteDe(codigo), "sintetico.ts"),
-        `${forma}: o cliente admin chegou TIPADO e a cerca acusou escrita irregular — ` +
+        achadosInSource(sourceOf(code), "sintetico.ts"),
+        `${shape}: o cliente admin chegou TIPADO e a cerca acusou escrita irregular — ` +
           "é o falso vermelho que o PR #1017 pagou",
       ).toEqual([]);
     }
   });
 
-  it("CONTROLE: `admin` que não é ADMIN pelo TIPO continua reprovado", () => {
+  it("CONTROL: `admin` which is not ADMIN by TYPE remains disapproved", () => {
     const reprovados: readonly { forma: string; codigo: string; esperado?: readonly string[] }[] = [
       {
         forma: "cliente de SESSÃO criado no próprio arquivo",
         codigo:
-          IMPORTA_A_SESSAO +
+          MATTERS_SESSION +
           "export async function gravar(orgId: string, settings: unknown) " +
           '{ const p = { admin: await createClient() }; await p.admin.from("organizations").update({ settings }).eq("id", orgId); }',
       },
       {
         forma: "parâmetro `admin` tipado como cliente de SESSÃO, num arquivo que importa a fábrica admin",
         codigo:
-          IMPORTA_A_FABRICA +
-          IMPORTA_A_SESSAO +
+          MATTERS_FACTORY +
+          MATTERS_SESSION +
           "interface DoServico { admin: ReturnType<typeof createAdminClient> }\n" +
           "interface DaSessao { admin: Awaited<ReturnType<typeof createClient>>; orgId: string }\n" +
           "export function naoUsada(_p: DoServico): void {}\n" +
-          `export async function gravar(p: DaSessao, settings: unknown) { ${MUTA} }`,
+          `export async function gravar(p: DaSessao, settings: unknown) { ${MUTATES} }`,
       },
       {
         forma: "parâmetro `admin` tipado `any`",
         codigo:
-          IMPORTA_A_FABRICA +
+          MATTERS_FACTORY +
           "export async function gravar(p: { admin: any; orgId: string }, settings: unknown) " +
-          `{ ${MUTA} }`,
+          `{ ${MUTATES} }`,
       },
       {
         forma: "parâmetro `admin` SEM anotação de tipo",
         codigo:
-          IMPORTA_A_FABRICA +
-          `export async function gravar(p, settings) { ${MUTA} }`,
+          MATTERS_FACTORY +
+          `export async function gravar(p, settings) { ${MUTATES} }`,
       },
       {
         forma: "alias IMPORTADO de outro arquivo cujo tipo é o de SESSÃO (o import compra o nome, não o tipo)",
         codigo:
-          `import type { Admin } from "${FIXTURE_VERMELHA}";\n` +
+          `import type { Admin } from "${FIXTURE_RED}";\n` +
           "export async function gravar(admin: Admin, orgId: string, settings: unknown) " +
           '{ await admin.from("organizations").update({ settings }).eq("id", orgId); }',
         esperado: ["admin.update"],
@@ -270,21 +270,21 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
       {
         forma: "`extends` que herda o cliente de SESSÃO (seguir a herança não é liberar por ela)",
         codigo:
-          IMPORTA_A_FABRICA +
-          IMPORTA_A_SESSAO +
+          MATTERS_FACTORY +
+          MATTERS_SESSION +
           "interface ComAdminDeSessao { admin: Awaited<ReturnType<typeof createClient>>; orgId: string }\n" +
           "interface Pedido extends ComAdminDeSessao { settings: unknown }\n" +
-          `export async function gravar(p: Pedido, settings: unknown) { ${MUTA} }`,
+          `export async function gravar(p: Pedido, settings: unknown) { ${MUTATES} }`,
       },
       {
         forma: "cliente de SESSÃO passado de uma função para outra (a chamada prova o contrário)",
         codigo:
-          IMPORTA_A_FABRICA +
-          IMPORTA_A_SESSAO +
+          MATTERS_FACTORY +
+          MATTERS_SESSION +
           "interface Pedido { admin: ReturnType<typeof createAdminClient>; orgId: string }\n" +
           "export function naoUsada(_p: Pedido): void {}\n" +
           "async function aplicar(cliente, orgId: string, settings: unknown) " +
-          `{ ${MUTA_PELO_CLIENTE_PASSADO} }\n` +
+          `{ ${MUTATES_BY_CUSTOMER_PAST} }\n` +
           "export async function gravar(orgId: string, settings: unknown) " +
           "{ const sessao = await createClient(); await aplicar(sessao, orgId, settings); }",
         esperado: ["cliente.update"],
@@ -292,11 +292,11 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
       {
         forma: "a MESMA função chamada com admin num lugar e com SESSÃO noutro (`every`, não `some`)",
         codigo:
-          IMPORTA_A_FABRICA +
-          IMPORTA_A_SESSAO +
+          MATTERS_FACTORY +
+          MATTERS_SESSION +
           "interface Pedido { admin: ReturnType<typeof createAdminClient>; orgId: string }\n" +
           "async function aplicar(cliente, orgId: string, settings: unknown) " +
-          `{ ${MUTA_PELO_CLIENTE_PASSADO} }\n` +
+          `{ ${MUTATES_BY_CUSTOMER_PAST} }\n` +
           "export async function gravar(p: Pedido, settings: unknown) " +
           "{ await aplicar(p.admin, p.orgId, settings); }\n" +
           "export async function vazar(orgId: string, settings: unknown) " +
@@ -306,10 +306,10 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
       {
         forma: "função EXPORTADA como receptora sem anotação (outro arquivo pode chamá-la: a cerca acusa)",
         codigo:
-          IMPORTA_A_FABRICA +
+          MATTERS_FACTORY +
           "interface Pedido { admin: ReturnType<typeof createAdminClient>; orgId: string }\n" +
           "export async function aplicar(cliente, orgId: string, settings: unknown) " +
-          `{ ${MUTA_PELO_CLIENTE_PASSADO} }\n` +
+          `{ ${MUTATES_BY_CUSTOMER_PAST} }\n` +
           "export async function gravar(p: Pedido, settings: unknown) " +
           "{ await aplicar(p.admin, p.orgId, settings); }",
         esperado: ["cliente.update"],
@@ -319,13 +319,13 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
           "o MESMO nome de parâmetro provado numa função e NÃO provado noutra (o caminho é do " +
           "ARQUIVO: o nome inteiro fica fora e as DUAS escritas são acusadas)",
         codigo:
-          IMPORTA_A_FABRICA +
-          IMPORTA_A_SESSAO +
+          MATTERS_FACTORY +
+          MATTERS_SESSION +
           "interface Pedido { admin: ReturnType<typeof createAdminClient>; orgId: string }\n" +
           "async function aplicar(cliente, orgId: string, settings: unknown) " +
-          `{ ${MUTA_PELO_CLIENTE_PASSADO} }\n` +
+          `{ ${MUTATES_BY_CUSTOMER_PAST} }\n` +
           "async function vazar(cliente, orgId: string, settings: unknown) " +
-          `{ ${MUTA_PELO_CLIENTE_PASSADO} }\n` +
+          `{ ${MUTATES_BY_CUSTOMER_PAST} }\n` +
           "export async function gravar(p: Pedido, settings: unknown) " +
           "{ await aplicar(p.admin, p.orgId, settings); }\n" +
           "export async function outro(orgId: string, settings: unknown) " +
@@ -335,24 +335,24 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
       {
         forma: "F1d: valor padrão com local homônimo de sessão noutra função (escopo léxico)",
         codigo:
-          IMPORTA_A_FABRICA +
-          IMPORTA_A_SESSAO +
+          MATTERS_FACTORY +
+          MATTERS_SESSION +
           "const admin = createAdminClient();\n" +
           "async function aplicar(cliente = admin, orgId: string, settings: unknown) " +
-          `{ ${MUTA_PELO_CLIENTE_PASSADO} }\n` +
+          `{ ${MUTATES_BY_CUSTOMER_PAST} }\n` +
           "export async function gravar(orgId: string, settings: unknown) " +
           "{ await aplicar(admin, orgId, settings); }\n" +
           "export async function vazar(orgId: string, settings: unknown) " +
-          `{ const cliente = await createClient(); ${MUTA_PELO_CLIENTE_PASSADO} }`,
+          `{ const cliente = await createClient(); ${MUTATES_BY_CUSTOMER_PAST} }`,
         esperado: ["cliente.update"],
       },
       {
         forma: "F2d: valor padrão com export { aplicar } (função exportada por declaração nomeada)",
         codigo:
-          IMPORTA_A_FABRICA +
+          MATTERS_FACTORY +
           "const admin = createAdminClient();\n" +
           "async function aplicar(cliente = admin, orgId: string, settings: unknown) " +
-          `{ ${MUTA_PELO_CLIENTE_PASSADO} }\n` +
+          `{ ${MUTATES_BY_CUSTOMER_PAST} }\n` +
           "export { aplicar };\n" +
           "export async function gravar(orgId: string, settings: unknown) " +
           "{ await aplicar(admin, orgId, settings); }",
@@ -361,10 +361,10 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
       {
         forma: "F2d2: valor padrão com export default aplicar (função exportada como default)",
         codigo:
-          IMPORTA_A_FABRICA +
+          MATTERS_FACTORY +
           "const admin = createAdminClient();\n" +
           "async function aplicar(cliente = admin, orgId = \"\", settings: unknown = null) " +
-          `{ ${MUTA_PELO_CLIENTE_PASSADO} }\n` +
+          `{ ${MUTATES_BY_CUSTOMER_PAST} }\n` +
           "export default aplicar;\n" +
           "export async function gravar(orgId: string, settings: unknown) " +
           "{ await aplicar(admin, orgId, settings); }",
@@ -373,8 +373,8 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
       {
         forma: "funções homônimas com valor padrão (ordem a depois b: escopo da função vs arquivo)",
         codigo:
-          IMPORTA_A_FABRICA +
-          IMPORTA_A_SESSAO +
+          MATTERS_FACTORY +
+          MATTERS_SESSION +
           "const admin = createAdminClient();\n" +
           "export async function a(orgId: string, settings: unknown) {\n" +
           '  const run = async (cliente = admin) => { await cliente.from("organizations").update({ settings }).eq("id", orgId); };\n' +
@@ -390,8 +390,8 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
       {
         forma: "funções homônimas com valor padrão (ordem b depois a: independência de ordem)",
         codigo:
-          IMPORTA_A_FABRICA +
-          IMPORTA_A_SESSAO +
+          MATTERS_FACTORY +
+          MATTERS_SESSION +
           "const admin = createAdminClient();\n" +
           "export async function b(orgId: string, settings: unknown) {\n" +
           "  const sessao = await createClient();\n" +
@@ -409,12 +409,12 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
           "valor padrão aponta para uma local de SESSÃO homônima do admin do módulo " +
           "(vale a declaração que o nome alcança, não o nome no arquivo)",
         codigo:
-          IMPORTA_A_FABRICA +
-          IMPORTA_A_SESSAO +
+          MATTERS_FACTORY +
+          MATTERS_SESSION +
           "const admin = createAdminClient();\n" +
           "export async function b(orgId: string, settings: unknown) {\n" +
           "  const admin = await createClient();\n" +
-          `  const run = async (cliente = admin) => { ${MUTA_PELO_CLIENTE_PASSADO} };\n` +
+          `  const run = async (cliente = admin) => { ${MUTATES_BY_CUSTOMER_PAST} };\n` +
           "  await run();\n" +
           "}",
         esperado: ["cliente.update"],
@@ -422,11 +422,11 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
       {
         forma: "argumento é uma local de SESSÃO homônima do admin do módulo",
         codigo:
-          IMPORTA_A_FABRICA +
-          IMPORTA_A_SESSAO +
+          MATTERS_FACTORY +
+          MATTERS_SESSION +
           "const admin = createAdminClient();\n" +
           "async function aplicar(cliente = admin, orgId: string, settings: unknown) " +
-          `{ ${MUTA_PELO_CLIENTE_PASSADO} }\n` +
+          `{ ${MUTATES_BY_CUSTOMER_PAST} }\n` +
           "export async function vazar(orgId: string, settings: unknown) " +
           "{ const admin = await createClient(); await aplicar(admin, orgId, settings); }",
         esperado: ["cliente.update"],
@@ -434,11 +434,11 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
       {
         forma: "argumento `admin.schema(...)` sobre uma local de SESSÃO homônima do admin do módulo",
         codigo:
-          IMPORTA_A_FABRICA +
-          IMPORTA_A_SESSAO +
+          MATTERS_FACTORY +
+          MATTERS_SESSION +
           "const admin = createAdminClient();\n" +
           "async function aplicar(cliente = admin, orgId: string, settings: unknown) " +
-          `{ ${MUTA_PELO_CLIENTE_PASSADO} }\n` +
+          `{ ${MUTATES_BY_CUSTOMER_PAST} }\n` +
           "export async function vazar(orgId: string, settings: unknown) " +
           '{ const admin = await createClient(); await aplicar(admin.schema("public"), orgId, settings); }',
         esperado: ["cliente.update"],
@@ -448,11 +448,11 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
           "chamada com spread omite o argumento na posição, mas o spread entrega o cliente de SESSÃO " +
           "(o valor padrão não pode provar)",
         codigo:
-          IMPORTA_A_FABRICA +
-          IMPORTA_A_SESSAO +
+          MATTERS_FACTORY +
+          MATTERS_SESSION +
           "const admin = createAdminClient();\n" +
           "async function aplicar(orgId: string, settings: unknown, cliente = admin) " +
-          `{ ${MUTA_PELO_CLIENTE_PASSADO} }\n` +
+          `{ ${MUTATES_BY_CUSTOMER_PAST} }\n` +
           "export async function vazar(orgId: string, settings: unknown) " +
           "{ const sessao = await createClient(); const args = [orgId, settings, sessao] as const; await aplicar(...args); }",
         esperado: ["cliente.update"],
@@ -462,11 +462,11 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
           "closure com valor padrão escrita ANTES da local de SESSÃO homônima do admin do módulo " +
           "(const vale para o bloco inteiro: a posição não devolve o nome ao módulo)",
         codigo:
-          IMPORTA_A_FABRICA +
-          IMPORTA_A_SESSAO +
+          MATTERS_FACTORY +
+          MATTERS_SESSION +
           "const admin = createAdminClient();\n" +
           "export async function b(orgId: string, settings: unknown) {\n" +
-          `  const run = async (cliente = admin) => { ${MUTA_PELO_CLIENTE_PASSADO} };\n` +
+          `  const run = async (cliente = admin) => { ${MUTATES_BY_CUSTOMER_PAST} };\n` +
           "  const admin = await createClient();\n" +
           "  await run();\n" +
           "}",
@@ -477,33 +477,33 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
           "closure escreve com um APELIDO do admin do módulo, sombreado depois no mesmo bloco " +
           "por um cliente de SESSÃO",
         codigo:
-          IMPORTA_A_FABRICA +
-          IMPORTA_A_SESSAO +
+          MATTERS_FACTORY +
+          MATTERS_SESSION +
           "const servico = createAdminClient();\n" +
           "const cliente = servico;\n" +
           "export async function b(orgId: string, settings: unknown) {\n" +
-          `  const run = async () => { ${MUTA_PELO_CLIENTE_PASSADO} };\n` +
+          `  const run = async () => { ${MUTATES_BY_CUSTOMER_PAST} };\n` +
           "  const cliente = await createClient();\n" +
           "  await run();\n" +
           "}",
         esperado: ["cliente.update"],
       },
     ];
-    for (const { forma, codigo, esperado = ["p.admin.update"] } of reprovados) {
-      // `expect.soft` pelo mesmo motivo do CONTROLE verde: uma sabotagem por vez
-      // não pode esconder as outras.
+    for (const { forma: shape, codigo: code, esperado: expected = ["p.admin.update"] } of reprovados) {
+
+
       expect.soft(
-        achadosNaFonte(fonteDe(codigo), "sintetico.ts").map((a) => `${a.cliente}.${a.metodo}`),
-        `${forma}: a cerca deixou passar. O reconhecimento do parâmetro tem de ser ` +
+        achadosInSource(sourceOf(code), "sintetico.ts").map((a) => `${a.cliente}.${a.metodo}`),
+        `${shape}: a cerca deixou passar. O reconhecimento do parâmetro tem de ser ` +
           "prova de TIPO — se o nome basta, escrever em `organizations` por baixo da " +
           "cerca custa renomear uma variável, e a falha devolve SUCESSO com zero linhas.",
-      ).toEqual(esperado);
+      ).toEqual(expected);
     }
   });
 
-  it("nenhum arquivo escreve com o cliente de sessão", () => {
-    const achados = ARQUIVOS.flatMap(escritasEmOrganizations).filter(
-      (a) => !LIBERADOS.has(a.arquivo),
+  it("no file writes with session client", () => {
+    const achados = FILES.flatMap(writesInOrganizations).filter(
+      (a) => !RELEASED.has(a.arquivo),
     );
     expect(
       achados,
@@ -515,10 +515,10 @@ describe("toda escrita em `organizations` passa pelo cliente admin", () => {
     ).toEqual([]);
   });
 
-  it("a lista de liberados não tem nome órfão", () => {
-    for (const arquivo of LIBERADOS.keys()) {
-      const existe = ARQUIVOS.some((a) => caminhoRelativo(a) === arquivo);
-      expect(existe, `\`${arquivo}\` está liberado e não existe mais — a lista só encolhe`).toBe(true);
+  it("the list of released people does not have an orphan name", () => {
+    for (const file of RELEASED.keys()) {
+      const there = FILES.some((a) => caminhoRelativo(a) === file);
+      expect(there, `\`${file}\` está liberado e não existe mais — a lista só encolhe`).toBe(true);
     }
   });
 });

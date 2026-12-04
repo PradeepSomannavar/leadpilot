@@ -12,7 +12,6 @@ import {
 } from "@/lib/channels/janela";
 import { cn } from "@/lib/utils";
 
-/** Quanto tempo resta para escrever livremente nesta conversa. */
 export function JanelaSelo({
   provider,
   lastInboundAt,
@@ -21,49 +20,45 @@ export function JanelaSelo({
   lastInboundAt: string | null;
 }) {
   const t = useT();
-  // O relógio do servidor não serve: o que importa é quanto falta AGORA, na
-  // máquina de quem lê. `useState` com função para não recalcular a cada render.
-  const [agora, setAgora] = useState(() => new Date());
+  const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const t = setInterval(() => setAgora(new Date()), 30_000);
+    const t = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(t);
   }, []);
 
-  const usaModelos = fonteDeTemplates(provider) !== null;
-  const estado = estadoDaJanela(provider, lastInboundAt, agora);
-  if (estado.tipo === "sem_restricao") return null;
+  const usesTemplates = fonteDeTemplates(provider) !== null;
+  const state = estadoDaJanela(provider, lastInboundAt, now);
+  if (state.tipo === "sem_restricao") return null;
 
-  if (estado.tipo === "fechada") {
-    // "Fechada há 3d" responde o que o operador realmente pergunta — "passei
-    // muito?" —, e essa distância é o que decide se ainda vale insistir ou se a …
-    const quanto =
-      estado.fechadaHaMs === null
+  if (state.tipo === "fechada") {
+    const amount =
+      state.fechadaHaMs === null
         ? t("The client never wrote")
-        : `${t("Window closed")} ${formatarDecorrido(estado.fechadaHaMs)}`;
+        : `${t("Window closed")} ${formatarDecorrido(state.fechadaHaMs)}`;
     return (
       <Badge
         variant="outline"
         className="h-4 border-amber-400 px-1.5 text-[10px] text-amber-700 dark:border-amber-700 dark:text-amber-300"
-        title={usaModelos ? t(
+        title={usesTemplates ? t(
           "24h have passed since the client's last message. Only an approved template can go out from here — free text is rejected by the platform.",
         ) : t("Wait for a new message from the client to reopen support on this network.")}
       >
-        {quanto} · {usaModelos ? t("template only") : t("waiting for the client")}
+        {amount} · {usesTemplates ? t("template only") : t("waiting for the client")}
       </Badge>
     );
   }
 
-  const urgente = estado.restanteMs <= LIMIAR_URGENTE_MS;
+  const urgent = state.restanteMs <= LIMIAR_URGENTE_MS;
   return (
     <Badge
       variant="outline"
       className={cn(
         "h-4 px-1.5 text-[10px]",
-        urgente && "border-amber-400 text-amber-700 dark:border-amber-700 dark:text-amber-300",
+        urgent && "border-amber-400 text-amber-700 dark:border-amber-700 dark:text-amber-300",
       )}
-      title={usaModelos ? t("Time left to write free text. After that, only an approved template.") : t("Time left to reply. A new message from the client reopens the window.")}
+      title={usesTemplates ? t("Time left to write free text. After that, only an approved template.") : t("Time left to reply. A new message from the client reopens the window.")}
     >
-      {t("Window")} {formatarRestante(estado.restanteMs)}
+      {t("Window")} {formatarRestante(state.restanteMs)}
     </Badge>
   );
 }

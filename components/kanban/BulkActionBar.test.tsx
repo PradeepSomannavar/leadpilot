@@ -10,12 +10,10 @@ const bulkMutateAsync = vi.hoisted(() => vi.fn());
 const toastSuccess = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/api/client", () => ({ apiClient: { get, post: vi.fn(), patch: vi.fn() } }));
-// O idioma da tela é trocável por caso: o nome do card vem do BANCO, e o padrão
-// neutro ("Negócio") é palavra portuguesa — numa tela em espanhol ele tem de sair traduzido.
-const idioma = vi.hoisted(() => ({ atual: "en" as const }));
+const language = vi.hoisted(() => ({ atual: "en" as const }));
 vi.mock("@/hooks/i18n/useT", async () => {
-  const { traduzir } = await import("@/lib/i18n/dicionario");
-  return { useT: () => (chave: string) => traduzir(chave, idioma.atual) };
+  const { traduzir: translate } = await import("@/lib/i18n/dicionario");
+  return { useT: () => (key: string) => translate(key, language.atual) };
 });
 vi.mock("sonner", () => ({ toast: { success: toastSuccess, warning: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
@@ -33,22 +31,20 @@ vi.mock("@/hooks/kanban/useUpdateLead", () => ({
   useLoseLead: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
-// Funil SEM etapa de perda: a barra não tem onde marcar perdido.
 const STAGES = [{ id: "s1", name: "New" }] as never;
-// Funil COM etapa de perda: é sobre ela que o lote fecha os selecionados.
-const STAGES_COM_PERDA = [
+const STAGES_WITH_LOSS = [
   { id: "s1", name: "New", is_lost: false },
   { id: "s-perdido", name: "Lost", is_lost: true },
 ] as never;
 
-describe("BulkActionBar — D10, aviso agregado ao excluir em lote", () => {
+describe("BulkActionBar — D10, aggregated warning on batch deletion", () => {
   beforeEach(() => {
     get.mockReset();
     get.mockResolvedValue({ data: [] });
     bulkMutate.mockReset();
   });
 
-  it("algum dos negocios selecionados tem proposta enviada: avisa na confirmacao", async () => {
+  it("A selected deal has a sent proposal: warns during confirmation", async () => {
     get.mockImplementation(async (url: string) =>
       url.includes("lead-1") ? { data: [{ status: "enviada" }] } : { data: [] },
     );
@@ -67,7 +63,7 @@ describe("BulkActionBar — D10, aviso agregado ao excluir em lote", () => {
     await waitFor(() => expect(screen.getByText(/Proposals already sent stay available in Proposals\./i)).toBeInTheDocument());
   });
 
-  it("nenhum negocio selecionado tem proposta enviada: sem aviso extra", async () => {
+  it("No selected deal has a sent proposal: no extra warning", async () => {
     get.mockResolvedValue({ data: [] });
     const user = userEvent.setup();
     render(
@@ -86,7 +82,7 @@ describe("BulkActionBar — D10, aviso agregado ao excluir em lote", () => {
   });
 });
 
-describe("BulkActionBar — F2 (#2484): perdido em lote", () => {
+describe("BulkActionBar — F2 (#2484): batch loss", () => {
   beforeEach(() => {
     get.mockReset();
     get.mockResolvedValue({ data: [] });
@@ -96,7 +92,7 @@ describe("BulkActionBar — F2 (#2484): perdido em lote", () => {
     toastSuccess.mockReset();
   });
 
-  function montar(stages = STAGES_COM_PERDA, onClear = vi.fn()) {
+  function mount(stages = STAGES_WITH_LOSS, onClear = vi.fn()) {
     render(
       <BulkActionBar
         selectedIds={["lead-1", "lead-2"]}
@@ -109,20 +105,18 @@ describe("BulkActionBar — F2 (#2484): perdido em lote", () => {
     return onClear;
   }
 
-  it("seleção → ação → diálogo com os motivos do funil → confirma: a rota leva os ids e o motivo", async () => {
-    const onClear = montar();
+  it("Selection → action → dialog with pipeline reasons → confirmation: route receives IDs and reason", async () => {
+    const onClear = mount();
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "Mark as lost…" }));
 
-    // O MESMO diálogo do card: acha-se pela acessibilidade, não por testid.
-    const caixa = await screen.findByRole("dialog");
-    // Os motivos do funil — não o padrão do produto (mock devolve o funil).
-    expect(within(caixa).getByRole("radio", { name: "preço alto" })).toBeInTheDocument();
-    expect(within(caixa).getByRole("radio", { name: "prazo curto" })).toBeInTheDocument();
+    const box = await screen.findByRole("dialog");
+    expect(within(box).getByRole("radio", { name: "preço alto" })).toBeInTheDocument();
+    expect(within(box).getByRole("radio", { name: "prazo curto" })).toBeInTheDocument();
 
-    await user.click(within(caixa).getByRole("radio", { name: "preço alto" }));
-    await user.click(within(caixa).getByRole("button", { name: "Confirm" }));
+    await user.click(within(box).getByRole("radio", { name: "preço alto" }));
+    await user.click(within(box).getByRole("button", { name: "Confirm" }));
 
     await waitFor(() =>
       expect(bulkMutateAsync).toHaveBeenCalledWith({
@@ -131,48 +125,44 @@ describe("BulkActionBar — F2 (#2484): perdido em lote", () => {
         params: { stage_id: "s-perdido", lost_reason: "preço alto" },
       }),
     );
-    // Um motivo ÚNICO aplicado ao lote inteiro: a chamada leva o motivo escolhido.
     expect(bulkMutateAsync).toHaveBeenCalledTimes(1);
     expect(onClear).toHaveBeenCalled();
-    // A confirmação de que deu certo: sem ela o lote some do quadro em silêncio
-    // (prova de tela de 14/10 — o "atribuir" em lote já avisava, o "perder" não).
     expect(toastSuccess).toHaveBeenCalledWith("2 marked as lost.");
   });
 
-  it("sem motivo a ação não confirma: nenhuma escrita sai", async () => {
-    montar();
+  it("Without a reason, the action does not confirm and no write occurs", async () => {
+    mount();
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "Mark as lost…" }));
-    const caixa = await screen.findByRole("dialog");
+    const boxLocal = await screen.findByRole("dialog");
 
-    // Sem escolher motivo, o "Confirmar" está barrado — e nada foi escrito.
-    expect(within(caixa).getByRole("button", { name: "Confirm" })).toBeDisabled();
+    expect(within(boxLocal).getByRole("button", { name: "Confirm" })).toBeDisabled();
     expect(bulkMutateAsync).not.toHaveBeenCalled();
     expect(bulkMutate).not.toHaveBeenCalled();
   });
 
-  it("funil sem etapa de perda: a ação não é oferecida", () => {
-    montar(STAGES);
+  it("A pipeline without a loss stage does not offer the action", () => {
+    mount(STAGES);
     expect(screen.queryByRole("button", { name: "Mark as lost…" })).not.toBeInTheDocument();
   });
 });
 
-describe("BulkActionBar — o card é o NEGÓCIO do funil (#3811)", () => {
+describe("BulkActionBar — the card represents a pipeline DEAL (#3811)", () => {
   beforeEach(() => {
     get.mockReset();
     get.mockResolvedValue({ data: [] });
   });
 
 
-  it("sem vocabulário: '1 Deal selected', nunca o nome da pessoa", () => {
+  it("Without vocabulary: '1 Deal selected', never the person's name", () => {
     render(
       <BulkActionBar selectedIds={["lead-1"]} stages={STAGES} pipelineId="p-1" tagsExistentes={[]} onClear={vi.fn()} />,
     );
     expect(screen.getByText(/^1 Deal selected$/)).toBeInTheDocument();
   });
 
-  it("o vocabulário do funil vence: no e-commerce o card é 'Pedido', não 'Cliente'", async () => {
+  it("Pipeline vocabulary wins: an e-commerce card represents an order, not a customer", async () => {
     const user = userEvent.setup();
     render(
       <BulkActionBar
@@ -192,8 +182,8 @@ describe("BulkActionBar — o card é o NEGÓCIO do funil (#3811)", () => {
   });
 });
 
-describe('Funil: "promocao" sugere a etiqueta "Promoção"', () => {
-  it("sem acento, a etiqueta existente continua sugerida", async () => {
+describe("Pipeline: \"promocao\" suggests the \"Promoção\" tag", () => {
+  it("Without an accent, the existing tag is still suggested", async () => {
     get.mockResolvedValue({ data: [] });
     const user = userEvent.setup();
     render(
@@ -207,14 +197,14 @@ describe('Funil: "promocao" sugere a etiqueta "Promoção"', () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Tag…" }));
-    const campo = await screen.findByPlaceholderText("new tag");
-    await user.type(campo, "promocao");
+    const field = await screen.findByPlaceholderText("new tag");
+    await user.type(field, "promocao");
 
     expect(await screen.findByRole("menuitem", { name: "Promoção" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "vip" })).not.toBeInTheDocument();
   });
 
-  it("termo que não existe continua sem sugestão", async () => {
+  it("An absent term still produces no suggestion", async () => {
     get.mockResolvedValue({ data: [] });
     const user = userEvent.setup();
     render(
@@ -228,8 +218,8 @@ describe('Funil: "promocao" sugere a etiqueta "Promoção"', () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Tag…" }));
-    const campo = await screen.findByPlaceholderText("new tag");
-    await user.type(campo, "inverno");
+    const fieldLocal = await screen.findByPlaceholderText("new tag");
+    await user.type(fieldLocal, "inverno");
 
     expect(screen.queryByRole("menuitem", { name: "Promoção" })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "vip" })).not.toBeInTheDocument();

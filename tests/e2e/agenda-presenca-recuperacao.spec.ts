@@ -22,20 +22,20 @@ test.describe.configure({ timeout: 180_000 });
 const orgs: string[] = [],
   users: string[] = [];
 async function insert(table: string, value: Record<string, unknown>) {
-  const { data, error } = await db.from(table).insert(value).select("id").single();
-  if (error) throw error;
-  return data.id as string;
+  const { data: date, error: errorr } = await db.from(table).insert(value).select("id").single();
+  if (errorr) throw errorr;
+  return date.id as string;
 }
 async function rpc(name: string, args: Record<string, unknown>) {
-  const { data, error } = await db.rpc(name, args);
-  if (error) throw error;
-  return data;
+  const { data: date, error: errorr } = await db.rpc(name, args);
+  if (errorr) throw errorr;
+  return date;
 }
 async function fixture() {
   const email = `presenca-${randomUUID()}@invariant.test`;
-  const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true });
-  if (error || !data.user) throw error;
-  const user = data.user.id;
+  const { data: date, error: errorr } = await db.auth.admin.createUser({ email, password, email_confirm: true });
+  if (errorr || !date.user) throw errorr;
+  const user = date.user.id;
   users.push(user);
   const org = await insert("organizations", {
     slug: `presenca-${randomUUID()}`,
@@ -94,7 +94,7 @@ async function fixture() {
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 async function person(f: Fixture, name = "Cliente Presença") {
-  const contact = await insert("contacts", {
+  const accountct = await insert("contacts", {
     organization_id: f.org,
     name,
     display_name: name,
@@ -102,12 +102,12 @@ async function person(f: Fixture, name = "Cliente Presença") {
   });
   const conversation = await insert("conversations", {
     organization_id: f.org,
-    contact_id: contact,
+    contact_id: accountct,
     channel_session_id: f.session,
     status: "open",
     assigned_to_user_id: f.user,
   });
-  return { contact, conversation };
+  return { contact: accountct, conversation };
 }
 async function appointment(
   f: Fixture,
@@ -155,20 +155,19 @@ async function login(page: Page, email: string) {
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60000 });
 }
-/** O corpo de `/api/v1/leads/at-risk` que a tela vai pintar — o EVENTO da carga. */
-type RadarDaRota = {
+type RadarDaroute = {
   sem_proximo_passo: Array<{ id: string; contact_name: string | null }>;
   total_sem_proximo_passo: number;
 };
 
-async function abrirRadar(page: Page): Promise<RadarDaRota> {
-  const carregou = page.waitForResponse(
+async function openRadar(page: Page): Promise<RadarDaroute> {
+  const loadedLocal = page.waitForResponse(
     (r) => new URL(r.url()).pathname === "/api/v1/leads/at-risk" && r.request().method() === "GET",
   );
   await page.goto("/app/radar");
-  const resposta = await carregou;
-  expect(resposta.status()).toBe(200);
-  return ((await resposta.json()) as { data: RadarDaRota }).data;
+  const response = await loadedLocal;
+  expect(response.status()).toBe(200);
+  return ((await response.json()) as { data: RadarDaroute }).data;
 }
 async function detail(page: Page, id: string, title: string) {
   await page.goto(`/app/agenda?compromisso=${id}`);
@@ -227,10 +226,10 @@ async function recover(f: Fixture, id: string) {
 async function runCron(page: Page, endpoint: "followup-flow-worker" | "event-log-drain") {
   const secret = process.env.INTERNAL_CRON_SECRET || process.env.INTERNAL_SECRET;
   if (!secret) throw new Error("QA precisa da credencial local do cron.");
-  const response = await page.request.post(`/api/v1/cron/${endpoint}`, {
+  const responseLocal1 = await page.request.post(`/api/v1/cron/${endpoint}`, {
     headers: { authorization: `Bearer ${secret}` },
   });
-  expect(response.status()).toBe(200);
+  expect(responseLocal1.status()).toBe(200);
 }
 async function flow(f: Fixture) {
   const graph = {
@@ -283,13 +282,10 @@ async function flow(f: Fixture) {
   return pointer;
 }
 test.afterAll(async () => {
-  // Contextos do runner encerrados antes da remoção das fixtures.
   for (const org of orgs) {
     const r = await db.from("organizations").delete().eq("id", org);
     if (r.error) throw r.error;
   }
-  // A fixture de suporte concede a si própria o papel; granted_by é RESTRICT.
-  // Remover só grants dos usuários desta spec antes de excluir o Auth.
   if (users.length) {
     const grants = await db.from("platform_admins").delete().in("user_id", users);
     if (grants.error) throw grants.error;
@@ -300,7 +296,7 @@ test.afterAll(async () => {
   }
 });
 
-test("Inbox marca cliente/conversa; detalhe antigo confirma presença com evidência e snooze", async ({
+test("Inbox marks customer/conversation; antique detail confirms presence with evidence and snooze", async ({
   page,
 }, info) => {
   const f = await fixture(),
@@ -313,7 +309,6 @@ test("Inbox marca cliente/conversa; detalhe antigo confirma presença com evidê
   await expect(panel).toBeVisible();
   await expect(page.getByTestId("quem-sera-atendido")).toHaveAttribute("data-contact-id", p.contact);
   await expect(page.getByLabel("Linked conversation (optional)")).toHaveValue(p.conversation);
-  // Fecha o painel para navegar a grade; reabre pela mesma entrada contextual.
   await page.keyboard.press("Escape");
   const days = await irParaASemanaSeguinte(page);
   await page.getByRole("button", { name: /novo agendamento/i }).click();
@@ -324,9 +319,9 @@ test("Inbox marca cliente/conversa; detalhe antigo confirma presença com evidê
     (r) => r.url().includes("/api/v1/agenda/agendamentos") && r.request().method() === "POST",
   );
   await page.getByTestId("confirmar-marcacao").click();
-  const response = await posted;
-  expect(response.ok()).toBe(true);
-  const created = (await response.json()).data;
+  const responseLocal1 = await posted;
+  expect(responseLocal1.ok()).toBe(true);
+  const created = (await responseLocal1.json()).data;
   await expect(page.getByTestId("ver-na-agenda")).toBeVisible();
   const bound = await db
     .from("calendar_appointments")
@@ -379,14 +374,12 @@ test("Inbox marca cliente/conversa; detalhe antigo confirma presença com evidê
   await evidence(page, info, "presenca-mobile");
 });
 
-test.describe("datas do compromisso seguem idioma e fuso próprios", () => {
+test.describe("Appointment dates follow their own language and time zone", () => {
   test.use({ locale: "en-US", timezoneId: "Pacific/Honolulu" });
 
-  test("PT e ES preservam a virada de dia e o instante da presença", async ({ page }, info) => {
+  test("PT and ES preserve the turn of the day and the moment of presence", async ({ page }, info) => {
     const f = await fixture(),
       p = await person(f);
-    // 23h30 de 29/08 até 00h30 de 30/08 em São Paulo. No navegador,
-    // os dois instantes ainda são 29/08, às 16h30 e 17h30 respectivamente.
     const starts = "2026-08-30T02:30:00.000Z",
       ends = "2026-08-30T03:30:00.000Z";
     const id = await insert("calendar_appointments", {
@@ -407,9 +400,9 @@ test.describe("datas do compromisso seguem idioma e fuso próprios", () => {
         r.url().endsWith(`/api/v1/agenda/agendamentos/${id}`) && r.request().method() === "GET",
     );
     await detail(page, id, "Consulta atravessa meia-noite");
-    const response = await loaded;
-    expect(response.ok()).toBe(true);
-    expect((await response.json()).data.time_zone).toBe("America/Sao_Paulo");
+    const responseLocal1 = await loaded;
+    expect(responseLocal1.ok()).toBe(true);
+    expect((await responseLocal1.json()).data.time_zone).toBe("America/Sao_Paulo");
     expect(
       await page.evaluate(
         ({ starts, ends }) => ({
@@ -447,12 +440,11 @@ test.describe("datas do compromisso seguem idioma e fuso próprios", () => {
     if (outcome.error) throw outcome.error;
     expect(outcome.data.outcome_user_id).toBe(f.user);
     expect(outcome.data.revision).toBe(2);
-    // Oráculo independente do formatter: UTC−3 no calendário moderno de São Paulo.
-    const recorded = new Date(Date.parse(outcome.data.outcome_recorded_at) - 3 * 3600000);
-    const day = recorded.getUTCDate(),
-      year = recorded.getUTCFullYear();
-    const hour = recorded.getUTCHours(),
-      minute = String(recorded.getUTCMinutes()).padStart(2, "0");
+    const recolorded = new Date(Date.parse(outcome.data.outcome_recorded_at) - 3 * 3600000);
+    const day = recolorded.getUTCDate(),
+      year = recolorded.getUTCFullYear();
+    const hour = recolorded.getUTCHours(),
+      minute = String(recolorded.getUTCMinutes()).padStart(2, "0");
     for (const locale of ["pt-BR", "es"] as const) {
       if (locale === "es") {
         await page.keyboard.press("Escape");
@@ -489,7 +481,7 @@ test.describe("datas do compromisso seguem idioma e fuso próprios", () => {
   });
 });
 
-test("ir para a Agenda pelo menu apaga o cliente da conversa — \"Novo agendamento\" não herda", async ({
+test("Going to the Agenda via the menu deletes the client from the conversation — \"New appointment\" does not inherit", async ({
   page,
 }) => {
   const f = await fixture(),
@@ -510,7 +502,7 @@ test("ir para a Agenda pelo menu apaga o cliente da conversa — \"Novo agendame
   await expect(page.getByTestId("quem-sera-atendido")).toHaveValue("");
 });
 
-test("gestão configura prazos e gatilho; falta inicia uma vez e resposta interrompe", async ({
+test("management configures deadlines and triggers; fault starts once and response interrupts", async ({
   page,
 }) => {
   const f = await fixture(),
@@ -524,22 +516,22 @@ test("gestão configura prazos e gatilho; falta inicia uma vez e resposta interr
   await page.getByLabel("Protect from follow-up messages for silence after the end (minutes)").fill("120");
   await page.getByRole("button", { name: "Save deadlines" }).click();
   await expect(page.getByText("Deadlines saved.")).toBeVisible();
-  const agenda = (await db.from("organizations").select("settings").eq("id", f.org).single()).data
+  const calendar = (await db.from("organizations").select("settings").eq("id", f.org).single()).data
     ?.settings.agenda;
-  expect(agenda).toEqual({
+  expect(calendar).toEqual({
     confirmation_delay_minutes: 15,
     unknown_protection_minutes: 120,
-    pending_expires_after_minutes: agenda?.pending_expires_after_minutes,
+    pending_expires_after_minutes: calendar?.pending_expires_after_minutes,
   });
-  expect(agenda?.pending_expires_after_minutes).toBe(1440);
+  expect(calendar?.pending_expires_after_minutes).toBe(1440);
   await page.goto(`/app/ai/followups/${pointer}`);
   await page.getByTestId("trigger-config-button").click();
   await page.getByLabel("Trigger type").click();
   await page.getByRole("option", { name: "No-show confirmed by the team", exact: true }).click();
   const savedTrigger = page.waitForResponse(
-    (response) =>
-      response.url().endsWith(`/api/v1/ai/followup-flows/${pointer}`) &&
-      response.request().method() === "PATCH",
+    (responseLocal1) =>
+      responseLocal1.url().endsWith(`/api/v1/ai/followup-flows/${pointer}`) &&
+      responseLocal1.request().method() === "PATCH",
   );
   await page
     .getByTestId("trigger-config-panel")
@@ -559,8 +551,6 @@ test("gestão configura prazos e gatilho; falta inicia uma vez e resposta interr
   const id = await appointment(f, p, "Consulta com recuperação");
   await detail(page, id, "Consulta com recuperação");
   await page.getByRole("button", { name: "No-show", exact: true }).click();
-  // A jornada prova o produtor e o consumer registrado pelo endpoint real.
-  // A RPC direta abaixo só testa replay DEPOIS de o drain tomar a decisão.
   await expect
     .poll(
       async () =>
@@ -640,7 +630,7 @@ test("gestão configura prazos e gatilho; falta inicia uma vez e resposta interr
   ).toBe("cancelled");
 });
 
-test("falta sem configuração e contato ocupado deixam impedimento terminal visível", async ({
+test("fault without configuration and busy contact leave visible terminal impediment", async ({
   page,
 }) => {
   const f = await fixture(),
@@ -680,9 +670,7 @@ test("falta sem configuração e contato ocupado deixam impedimento terminal vis
   expect((await recover(f, third)).result).toBe("other_flow");
 });
 
-// A jornada acima usa o frontend; este caso adicional mede o transporte real e
-// a corrida entre preparar a mensagem e executar beforeSend, sem simular resposta HTTP.
-test("receiver reconcilia inline/daemon, barra claim antigo e protege agenda além de mil linhas", async ({
+test("receiver reconciles inline/daemon, removes old claims and protects schedule beyond a thousand lines", async ({
   page,
 }) => {
   const f = await fixture(),
@@ -704,9 +692,9 @@ test("receiver reconcilia inline/daemon, barra claim antigo e protege agenda al�
   });
   const target = new URL(process.env.WAHA_API_BASE_URL!);
   expect(target.hostname).toBe("127.0.0.1");
-  await new Promise<void>((resolve, reject) => {
+  await new Promise<void>((resolves, reject) => {
     receiver.once("error", reject);
-    receiver.listen(Number(target.port), target.hostname, resolve);
+    receiver.listen(Number(target.port), target.hostname, resolves);
   });
   const dbTarget = new URL(credentials.dbUrl);
   expect(["127.0.0.1", "localhost"].includes(dbTarget.hostname)).toBe(true);
@@ -720,7 +708,7 @@ test("receiver reconcilia inline/daemon, barra claim antigo e protege agenda al�
       expect(r.result).toBe("started");
       const updated = await db
         .from("followup_enrollments")
-        // O tick grava send:1 e incrementa steps_taken antes de entregar o job.
+
         .update({ current_node_id: "send", steps_taken: 2 })
         .eq("organization_id", f.org)
         .eq("id", r.enrollment_id)
@@ -860,7 +848,6 @@ test("receiver reconcilia inline/daemon, barra claim antigo e protege agenda al�
         fresh,
       ),
     ).rejects.toThrow("callback unavailable before commit");
-    // Falha antes do callback deixa ledger aceito; outro executor assume o retry.
     await pool.query(
       "update job_queue set status='pending',locked_by=null,locked_at=null,run_after=now() where id=$1",
       [reverse.job],
@@ -879,8 +866,6 @@ test("receiver reconcilia inline/daemon, barra claim antigo e protege agenda al�
       reverse.enrollment,
     ]);
     const second = await prepared("Recuperação interrompida no preparo");
-    // IDs ordenados asseguram que o protetor criado no último efeito vem APÓS
-    // as mil pendências vencidas, mesmo com max_rows=1000 no servidor.
     const oldRows = Array.from({ length: 1001 }, (_, n) => ({
       id: `00000000-0000-4000-8000-${String(n + 1).padStart(12, "0")}`,
       organization_id: f.org,
@@ -899,14 +884,14 @@ test("receiver reconcilia inline/daemon, barra claim antigo e protege agenda al�
       auth: { persistSession: false },
       global: {
         fetch: async (input, init) => {
-          const response = await fetch(input, init);
+          const responseLocal1 = await fetch(input, init);
           const url =
             typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
           if (
             armed &&
             url.includes("/rest/v1/messages") &&
             init?.method === "POST" &&
-            response.ok
+            responseLocal1.ok
           ) {
             armed = false;
             await insert("calendar_appointments", {
@@ -920,7 +905,7 @@ test("receiver reconcilia inline/daemon, barra claim antigo e protege agenda al�
               ends_at: new Date(Date.now() + 90000000).toISOString(),
             });
           }
-          return response;
+          return responseLocal1;
         },
       },
     });
@@ -956,11 +941,11 @@ test("receiver reconcilia inline/daemon, barra claim antigo e protege agenda al�
     ).toBe("send");
   } finally {
     await pool.end();
-    await new Promise<void>((resolve) => receiver.close(() => resolve()));
+    await new Promise<void>((resolves) => receiver.close(() => resolves()));
   }
 });
 
-test("Radar recorta demandas pela RLS real, além do pool frio, e preserva gestão/suporte", async ({
+test("Radar cuts demands for real RLS, in addition to the cold pool, and preserves management/support", async ({
   page,
 }) => {
   const f = await fixture();
@@ -1003,7 +988,7 @@ test("Radar recorta demandas pela RLS real, além do pool frio, e preserva gest�
   );
   if (cold.error) throw cold.error;
   const expected: Record<string, string> = {};
-  for (const [label, owner, withLead] of [
+  for (const [label, owner, withlead] of [
     ["Própria fora do pool", members.agent!.id, true],
     ["Lead de outro dono", members.other!.id, true],
     ["Conversa própria sem lead", members.agent!.id, false],
@@ -1018,7 +1003,7 @@ test("Radar recorta demandas pela RLS real, além do pool frio, e preserva gest�
       .eq("organization_id", f.org)
       .eq("id", p.conversation);
     if (assigned.error) throw assigned.error;
-    const lead = withLead
+    const lead = withlead
       ? await insert("crm_leads", {
           organization_id: f.org,
           pipeline_id: pipeline,
@@ -1038,7 +1023,7 @@ test("Radar recorta demandas pela RLS real, além do pool frio, e preserva gest�
       aberta_em: "2025-01-01T00:00:00Z",
     });
     expected[label] = demand;
-    if (!withLead && label !== "Órfã de gestão") {
+    if (!withlead && label !== "Órfã de gestão") {
       const linked = await db.from("demanda_conversas").insert({
         organization_id: f.org,
         demanda_id: demand,
@@ -1056,18 +1041,18 @@ test("Radar recorta demandas pela RLS real, além do pool frio, e preserva gest�
     if (changed.error) throw changed.error;
   };
   const read = async () => {
-    const response = await page.request.get("/api/v1/leads/at-risk?limit=200");
-    expect(response.status()).toBe(200);
-    return (await response.json()).data as {
+    const responseLocal1 = await page.request.get("/api/v1/leads/at-risk?limit=200");
+    expect(responseLocal1.status()).toBe(200);
+    return (await responseLocal1.json()).data as {
       sem_proximo_passo: Array<{ id: string }>;
       total_sem_proximo_passo: number;
     };
   };
   await policy("own");
   await login(page, members.agent!.email);
-  const radarDoAgente = await abrirRadar(page);
+  const radarDoagent = await openRadar(page);
   expect(
-    radarDoAgente.sem_proximo_passo.map((d) => d.contact_name),
+    radarDoagent.sem_proximo_passo.map((d) => d.contact_name),
     "a rota respondeu 200 sem a demanda 'Própria fora do pool' — o radar não tem o que pintar",
   ).toContain("Própria fora do pool");
   await expect(page.getByTestId("radar-sem-proximo-passo")).toContainText("Própria fora do pool");
@@ -1088,16 +1073,15 @@ test("Radar recorta demandas pela RLS real, além do pool frio, e preserva gest�
   );
   expect(unassigned.total_sem_proximo_passo).toBe(3);
   await login(page, members.manager!.email);
-  const radarDoGestor = await abrirRadar(page);
+  const radarOfManager = await openRadar(page);
   expect(
-    radarDoGestor.sem_proximo_passo.map((d) => d.contact_name),
+    radarOfManager.sem_proximo_passo.map((d) => d.contact_name),
     "a rota respondeu 200 sem a demanda 'Órfã de gestão' para a gestão",
   ).toContain("Órfã de gestão");
   await expect(page.getByTestId("radar-sem-proximo-passo")).toContainText("Órfã de gestão");
   expect((await read()).total_sem_proximo_passo).toBe(6);
   await login(page, members.viewer!.email);
   expect((await page.request.get("/api/v1/leads/at-risk")).status()).toBe(403);
-  // Suporte começa em outra organização, sem membership no tenant observado.
   const home = await fixture();
   const pa = await db.from("platform_admins").insert({
     user_id: home.user,
@@ -1112,9 +1096,9 @@ test("Radar recorta demandas pela RLS real, além do pool frio, e preserva gest�
   await page.getByRole("button", { name: /Acompanhar/ }).click();
   await page.getByRole("button", { name: "Confirm and enter" }).click();
   await page.waitForURL("**/app/inbox");
-  const radarDoSuporte = await abrirRadar(page);
+  const radarOfSupport = await openRadar(page);
   expect(
-    radarDoSuporte.sem_proximo_passo.map((d) => d.contact_name),
+    radarOfSupport.sem_proximo_passo.map((d) => d.contact_name),
     "a rota respondeu 200 sem a demanda 'Órfã de gestão' para o suporte em acompanhamento",
   ).toContain("Órfã de gestão");
   await expect(page.getByTestId("radar-sem-proximo-passo")).toContainText("Órfã de gestão");
@@ -1131,7 +1115,7 @@ test("Radar recorta demandas pela RLS real, além do pool frio, e preserva gest�
   await page.waitForURL("**/app/inbox");
 });
 
-test("duas sessões: remarcação não reautoriza cancelamento em rascunho", async ({
+test("two sessions: rescheduling does not reauthorize cancellation in draft", async ({
   page,
   browser,
 }) => {
@@ -1149,7 +1133,7 @@ test("duas sessões: remarcação não reautoriza cancelamento em rascunho", asy
     const availableDay = new Date(Date.now() + 86400000);
     while ([0, 6].includes(availableDay.getUTCDay()))
       availableDay.setUTCDate(availableDay.getUTCDate() + 1);
-    availableDay.setUTCHours(13, 0, 0, 0); // 10h no fuso da disponibilidade semeada.
+    availableDay.setUTCHours(13, 0, 0, 0);
     const starts = availableDay.toISOString(),
       ends = new Date(availableDay.getTime() + 30 * 60000).toISOString();
     const changed = await colleague.request.patch("/api/v1/agenda/agendamentos", {

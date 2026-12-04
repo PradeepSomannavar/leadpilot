@@ -1,7 +1,4 @@
-/**
- * A RESPOSTA HUMANA ASSUME A CONVERSA — a MESMA regra para quem envia e para
- * quem encaminha (#2835, item 2 do CR).
- */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
@@ -14,18 +11,15 @@ export interface AssumirConversaAposEnvioParams {
   organizationId: string;
   actor: Actor;
   requestId: string;
-  /** De ONDE veio a escrita: só a sessão do navegador é "quem atendeu". */
+
   via: "session" | "token";
-  /** A conversa que a mensagem acabou de usar — a que pode ser assumida. */
+
   conversationId: string | null | undefined;
-  /** O status da linha criada; `failed` não assume nada. */
+
   status: string;
 }
 
-/**
- * Assume a conversa livre depois de um envio humano, quando a empresa ligou a
- * regra. Idempotente por natureza:
- */
+
 export async function assumirConversaAposEnvio(
   p: AssumirConversaAposEnvioParams,
 ): Promise<void> {
@@ -59,8 +53,8 @@ export async function assumirConversaAposEnvio(
       resourceId: p.conversationId,
       requestId: p.requestId,
     });
-    // A mesma linha na linha do tempo que o botão Assumir deixa: sem ela, a
-    // conversa mudaria de dono sem nenhum registro à vista de quem atende.
+
+
     await registrarTrocaDeComando({
       supabase: p.supabase,
       organizationId: p.organizationId,
@@ -70,7 +64,7 @@ export async function assumirConversaAposEnvio(
       actor: p.actor,
       motivo: "Took over support for this conversation",
     });
-    // O mesmo evento que o botão Assumir emite.
+
     const { error: emitErr } = await p.supabase.rpc("emit_event", {
       p_event_type: "conversation.claimed",
       p_entity_kind: "conversation",

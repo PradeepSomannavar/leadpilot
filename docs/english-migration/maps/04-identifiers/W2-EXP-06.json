@@ -504,7 +504,7 @@
     { "file": "lib/navigation/interface.ts", "old": "INTERFACE_COMPLETA", "new": "FULL_INTERFACE" },
     { "file": "lib/navigation/interface.ts", "old": "PORTAS_ESSENCIAIS", "new": "ESSENTIAL_ENTRY_POINTS" },
     { "file": "lib/navigation/interface.ts", "old": "essencial", "new": "isEssential" },
-    { "file": "lib/navigation/interface.ts", "old": "permitidos", "new": "allowed" },
+    { "file": "lib/navigation/interface.ts", "old": "permitidos", "new": "getAllowedNavigationItems" },
     { "file": "lib/navigation/interface.ts", "old": "lerInterface", "new": "readInterface" },
     { "file": "lib/navigation/interface.ts", "old": "camposDeCompraDaInterface", "new": "interfacePurchaseFields" },
     { "file": "lib/navigation/interface.ts", "old": "destinosDaInterface", "new": "interfaceDestinations" },

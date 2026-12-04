@@ -1,38 +1,38 @@
 #!/usr/bin/env bash
-# app_esta_no_ar julga pelo CORPO da rota, não pelo código HTTP (#2757).
+# app_esta_no_ar judges by the BODY of the route, not the HTTP code (#2757).
 #
 #   bash tests/shell/app-no-ar-pelo-corpo.test.sh
 #
-# ## O defeito que este arquivo guarda
+# ## The defect that this file contains
 #
-# `/api/v1/health` responde **503** sempre que um dos serviços que ela vigia
-# (WAHA, Redis, Supabase) está `down`. O `app_esta_no_ar` usava `curl -f`, então
-# esse 503 contava como "o site caiu": uma queda do WhatsApp de ~10 minutos,
-# dentro das 2 h depois de uma atualização que deu CERTO, fazia o agente voltar
-# de versão — backup, migration e ~2 min fora do ar para consertar nada (o
-# mantenedor mediu; ver o comentário do PR #2775).
+# `/api/v1/health` responds **503** whenever one of the services it
+# watches (WAHA, Redis, Supabase) is `down`. `app_esta_no_ar` used
+# `curl -f`, so this 503 counted as "o site caiu": a drop in WhatsApp
+# of ~10 minutes, within 2 hours after an update that went OK, caused
+# the agent to revert back to version — backup, migration and ~2 min
+# down to fix nothing (the maintainer measured it; see PR's comment #2775).
 #
-# E o código HTTP sozinho não separa os dois casos que importam: o 503 do
-# Traefik sem rota e o 503 da rota com o WhatsApp fora têm o MESMO número e
-# significados opostos. Quem separa é o corpo — o JSON que só o sistema produz.
+# And the HTTP code alone does not separate the two cases that matter: Traefik's 503
+# without a route and the route's 503 with the WhatsApp outside have the SAME number and
+# opposite meanings. What separates is the body — the JSON that only the system produces.
 #
-# ## Os seis casos (o que o mantenedor pediu, um a um)
+# ## The six cases (what the maintainer asked for, one by one)
 #
-#   1. 200 + JSON da rota (`healthy`)          → NO AR
-#   2. 503 + JSON da rota (`unhealthy`)        → NO AR   ← é o caso do defeito
-#   3. 503 SEM o JSON (página do proxy)        → FORA
-#   4. 502 com HTML de proxy                   → FORA
-#   5. porta fechada (conexão recusada)        → FORA
-#   6. servidor que demora mais que --max-time → FORA
+#   1. 200 + route JSON (`healthy`) → ON AIR
+#   2. 503 + route JSON (`unhealthy`) → ON AIR ← is the case of the defect
+#   3. 503 WITHOUT JSON (proxy page) → OFF
+#   4. 502 with proxy HTML → OUT
+#   5. door closed (connection refused) → OFF
+#   6. server taking longer than --max-time → OUT
 #
-# ## Sabotagem (a prova de que o caso 2 guarda a linha certa)
+# ## Sabotage (proof that the 2 case holds the right line)
 #
-# Devolver o `-f` ao `curl` do `app_esta_no_ar` (o código de antes) reprova o
-# caso 2 e mais nenhum: com `-f`, 503 vira falha do curl e a função devolve
-# "fora" mesmo com o JSON da rota no corpo.
+# Returning `-f` to `curl` from `app_esta_no_ar` (the code from before)
+# fails the 2 case and none else: with `-f`, 503 becomes a curl failure
+# and the function returns "fora" even with the route JSON in the body.
 #
-# Nada aqui toca a máquina de quem roda: o servidor é local, em porta efêmera,
-# e morre no `trap`.
+# Nothing here touches the machine of the person running it:
+# the server is local, on an ephemeral port, and dies on `trap`.
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -54,7 +54,7 @@ trap limpar EXIT
 
 command -v python3 >/dev/null 2>&1 || { echo "abortado: python3 é o servidor local desta prova"; exit 1; }
 
-# ── O servidor local: cada prefixo de caminho é um dos casos ────────────────
+# ── The local server: each path prefix is one of the cases ────────────────
 cat > "$WORK/servidor.py" <<'PY'
 import sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -113,9 +113,9 @@ if [ -z "$PORTA" ]; then
 fi
 printf '  servidor local na porta %s\n' "$PORTA"
 
-# Sonda a função REAL, num processo próprio: `_common.sh` liga `set -euo
-# pipefail` e cada caso precisa do seu próprio shell limpo.
-sondar() {  # sondar <caminho> → 0 = no ar, 1 = fora
+# Probe the REAL function, in its own process: `_common.sh`
+# connects `set -euo pipefail` and each case needs its own clean shell.
+sondar() {  # sondar <path> → 0 = in the air, 1 = out
   ( export NEXT_PUBLIC_APP_URL="http://127.0.0.1:${PORTA}${1}"
     # shellcheck source=/dev/null
     source "$COMUM" >/dev/null 2>&1
@@ -123,7 +123,7 @@ sondar() {  # sondar <caminho> → 0 = no ar, 1 = fora
   ) >/dev/null 2>&1
 }
 
-verificar() {  # verificar <descrição> <caminho|PORTA_FECHADA> <no_ar|fora>
+verificar() {  # verificar <description> <path|PORTA_FECHADA> <no_ar|out>
   local desc="$1" caminho="$2" esperado="$3" rc
   if [ "$caminho" = "PORTA_FECHADA" ]; then
     ( export NEXT_PUBLIC_APP_URL="http://127.0.0.1:1"

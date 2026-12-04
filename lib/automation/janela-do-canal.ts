@@ -1,4 +1,4 @@
-/** A JANELA DE ENVIO DA AUTOMAÇÃO É A MESMA QUE O OPERADOR CONFIGUROU. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { PACING_DEFAULTS, type PacingKnobs } from "@/lib/agent-engine/pacing/defaults";
@@ -9,22 +9,19 @@ import {
 import { fusoDaJanela, parseDiasDaProspeccao, parseWarmupCaps } from "@/lib/agent-engine/pacing/store";
 import { logger } from "@/lib/logger";
 
-interface LinhaDeKnobs {
+interface KnobRow {
   throttle_ms: number | null;
   jitter_max_ms: number | null;
   window_start_hour: number | null;
   window_end_hour: number | null;
   allow_sunday: boolean | null;
-  /** Dias da prospecção (0642). Automação não é prospecção: lido por fidelidade, nunca usado. */
+
   prospeccao_dias: unknown;
   timezone: string | null;
   warmup_daily_caps: unknown;
 }
 
-/**
- * Os knobs em vigor para este número. Sem linha em `channel_knobs` — o caso de
- * quem nunca abriu a tela — devolve os defaults do pacing (7h–22h) no fuso da …
- */
+
 export async function knobsDoCanal(
   admin: SupabaseClient,
   organizationId: string,
@@ -39,61 +36,58 @@ export async function knobsDoCanal(
       .eq("organization_id", organizationId)
       .eq("channel_session_id", channelSessionId)
       .maybeSingle(),
-    // Falha aqui vira `null`, e `fusoDaJanela` cai no padrão: o fuso é
-    // refinamento, e não pode calar o envio.
+
+
     admin.from("organizations").select("timezone").eq("id", organizationId).maybeSingle(),
   ]);
-  const fusoDaOrg = (org as { timezone?: string | null } | null)?.timezone;
+  const organizationTimezone = (org as { timezone?: string | null } | null)?.timezone;
 
-  // Falha ABERTA na ação (a automação segue com os defaults) e nomeada no log:
-  // uma leitura que falha não pode calar o envio, mas também não pode sumir.
+
+
   if (error) {
     logger.warn("[automation.janela] não foi possível ler os knobs do número — usando os padrões", {
       organizationId,
       channelSessionId,
       causa: error.message,
     });
-    return { ...PACING_DEFAULTS, timezone: fusoDaJanela(null, fusoDaOrg) };
+    return { ...PACING_DEFAULTS, timezone: fusoDaJanela(null, organizationTimezone) };
   }
-  const linha = data as LinhaDeKnobs | null;
-  if (!linha) return { ...PACING_DEFAULTS, timezone: fusoDaJanela(null, fusoDaOrg) };
+  const row = data as KnobRow | null;
+  if (!row) return { ...PACING_DEFAULTS, timezone: fusoDaJanela(null, organizationTimezone) };
 
-  const caps = linha.warmup_daily_caps === null ? null : parseWarmupCaps(linha.warmup_daily_caps);
+  const caps = row.warmup_daily_caps === null ? null : parseWarmupCaps(row.warmup_daily_caps);
   return {
-    throttleMs: linha.throttle_ms ?? PACING_DEFAULTS.throttleMs,
-    jitterMaxMs: linha.jitter_max_ms ?? PACING_DEFAULTS.jitterMaxMs,
-    // Automação é disparo em massa — o atraso humano (0499) não se aplica, mas
-    // o tipo PacingKnobs pede os quatro; herdam o default conservador.
+    throttleMs: row.throttle_ms ?? PACING_DEFAULTS.throttleMs,
+    jitterMaxMs: row.jitter_max_ms ?? PACING_DEFAULTS.jitterMaxMs,
+
+
     atrasoNotarMs: PACING_DEFAULTS.atrasoNotarMs,
     msPorCaractere: PACING_DEFAULTS.msPorCaractere,
     atrasoMinimoMs: PACING_DEFAULTS.atrasoMinimoMs,
     atrasoMaximoMs: PACING_DEFAULTS.atrasoMaximoMs,
-    windowStartHour: linha.window_start_hour ?? PACING_DEFAULTS.windowStartHour,
-    windowEndHour: linha.window_end_hour ?? PACING_DEFAULTS.windowEndHour,
-    // Automação é disparo: nunca lê a janela de resposta (0495). O par espelha o
-    // de disparo só para o tipo fechar, sem ir buscar `resposta_*` no banco.
-    respostaStartHour: linha.window_start_hour ?? PACING_DEFAULTS.windowStartHour,
-    respostaEndHour: linha.window_end_hour ?? PACING_DEFAULTS.windowEndHour,
-    allowSunday: linha.allow_sunday ?? PACING_DEFAULTS.allowSunday,
-    // Automação é disparo em massa, nunca prospecção: os dias são lidos por
-    // fidelidade do objeto, mas nenhum caminho daqui passa `prospeccao: true`.
-    prospeccaoDias: parseDiasDaProspeccao(linha.prospeccao_dias) ?? PACING_DEFAULTS.prospeccaoDias,
-    timezone: fusoDaJanela(linha.timezone, fusoDaOrg),
+    windowStartHour: row.window_start_hour ?? PACING_DEFAULTS.windowStartHour,
+    windowEndHour: row.window_end_hour ?? PACING_DEFAULTS.windowEndHour,
+
+
+    respostaStartHour: row.window_start_hour ?? PACING_DEFAULTS.windowStartHour,
+    respostaEndHour: row.window_end_hour ?? PACING_DEFAULTS.windowEndHour,
+    allowSunday: row.allow_sunday ?? PACING_DEFAULTS.allowSunday,
+
+
+    prospeccaoDias: parseDiasDaProspeccao(row.prospeccao_dias) ?? PACING_DEFAULTS.prospeccaoDias,
+    timezone: fusoDaJanela(row.timezone, organizationTimezone),
     warmupDailyCaps: caps ?? PACING_DEFAULTS.warmupDailyCaps,
   };
 }
 
-/**
- * `null` = pode enviar agora. Caso contrário, o ISO da próxima abertura — que é
- * o que o motor devolve como `retry_at` para adiar o EVENTO inteiro.
- */
+
 export async function adiarAteAJanelaAbrir(
   admin: SupabaseClient,
   organizationId: string,
   channelSessionId: string,
-  agora: Date = new Date(),
+  now: Date = new Date(),
 ): Promise<string | null> {
   const knobs = await knobsDoCanal(admin, organizationId, channelSessionId);
-  if (janelaDeEnvioAberta(agora, knobs)) return null;
-  return proximaAberturaDaJanela(agora, knobs).toISOString();
+  if (janelaDeEnvioAberta(now, knobs)) return null;
+  return proximaAberturaDaJanela(now, knobs).toISOString();
 }

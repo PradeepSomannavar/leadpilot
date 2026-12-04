@@ -12,18 +12,18 @@ import {
 import { validarIdentidade, type RespostaDeIdentidade } from "@/lib/supabase/identidade-validada";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
-const relogio = { agora: Date.UTC(2026, 10, 11, 12, 0, 0) };
+const clock = { agora: Date.UTC(2026, 10, 11, 12, 0, 0) };
 
-function cookieDeSessao(segundosDeVida = 3600): { name: string; value: string } {
+function cookieOfSession(secondsOfLife = 3600): { name: string; value: string } {
   const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
-  const expiraEm = Math.floor(relogio.agora / 1000) + segundosDeVida;
-  const token = `${b64({ alg: "HS256" })}.${b64({ sub: USER_ID, exp: expiraEm })}.assinatura`;
+  const expiresIn = Math.floor(clock.agora / 1000) + secondsOfLife;
+  const token = `${b64({ alg: "HS256" })}.${b64({ sub: USER_ID, exp: expiresIn })}.assinatura`;
   return {
     name: "sb-deskcomm-auth",
     value: `base64-${b64({
       access_token: token,
       refresh_token: "refresh-de-teste",
-      expires_at: expiraEm,
+      expires_at: expiresIn,
     })}`,
   };
 }
@@ -31,8 +31,8 @@ function cookieDeSessao(segundosDeVida = 3600): { name: string; value: string } 
 const ok = (): RespostaDeIdentidade => ({ data: { user: { id: USER_ID } }, error: null });
 
 beforeEach(() => {
-  relogio.agora = Date.UTC(2026, 10, 11, 12, 0, 0);
-  vi.spyOn(Date, "now").mockImplementation(() => relogio.agora);
+  clock.agora = Date.UTC(2026, 10, 11, 12, 0, 0);
+  vi.spyOn(Date, "now").mockImplementation(() => clock.agora);
   esquecerTudo();
 });
 
@@ -41,54 +41,54 @@ afterEach(() => {
   esquecerTudo();
 });
 
-describe("validarIdentidade — o cache do proxy", () => {
-  it("sem cookie de sessão não há chave: carrega sempre", async () => {
-    const carregar = vi.fn(async () => ok());
-    await validarIdentidade(carregar, []);
-    await validarIdentidade(carregar, []);
-    expect(carregar).toHaveBeenCalledTimes(2);
+describe("Validate identity — proxy cache", () => {
+  it("Without session cookies there is no key; always loads", async () => {
+    const load = vi.fn(async () => ok());
+    await validarIdentidade(load, []);
+    await validarIdentidade(load, []);
+    expect(load).toHaveBeenCalledTimes(2);
   });
 
-  it("mesma sessão dentro da janela: uma carga só", async () => {
-    const carregar = vi.fn(async () => ok());
-    const cookies = [cookieDeSessao()];
-    await validarIdentidade(carregar, cookies);
-    await validarIdentidade(carregar, cookies);
-    expect(carregar).toHaveBeenCalledTimes(1);
+  it("The same session within the window loads once", async () => {
+    const loadLocal = vi.fn(async () => ok());
+    const cookies = [cookieOfSession()];
+    await validarIdentidade(loadLocal, cookies);
+    await validarIdentidade(loadLocal, cookies);
+    expect(loadLocal).toHaveBeenCalledTimes(1);
   });
 
-  it("passada a janela, carrega de novo", async () => {
-    const carregar = vi.fn(async () => ok());
-    const cookies = [cookieDeSessao()];
-    await validarIdentidade(carregar, cookies);
-    relogio.agora += TTL_CURTO_MS + 1;
-    await validarIdentidade(carregar, cookies);
-    expect(carregar).toHaveBeenCalledTimes(2);
+  it("After the window, loads again", async () => {
+    const loadLocal2 = vi.fn(async () => ok());
+    const cookies = [cookieOfSession()];
+    await validarIdentidade(loadLocal2, cookies);
+    clock.agora += TTL_CURTO_MS + 1;
+    await validarIdentidade(loadLocal2, cookies);
+    expect(loadLocal2).toHaveBeenCalledTimes(2);
   });
 
-  it("resposta sem usuário (sessão inválida) NÃO é guardada", async () => {
-    const carregar = vi.fn(
+  it("Invalid sessions without users are NOT cached", async () => {
+    const loadLocal3 = vi.fn(
       async (): Promise<RespostaDeIdentidade> => ({
         data: { user: null },
         error: { name: "AuthApiError", message: "invalid JWT" },
       }),
     );
-    const cookies = [cookieDeSessao()];
-    await validarIdentidade(carregar, cookies);
-    await validarIdentidade(carregar, cookies);
-    expect(carregar).toHaveBeenCalledTimes(2);
+    const cookies = [cookieOfSession()];
+    await validarIdentidade(loadLocal3, cookies);
+    await validarIdentidade(loadLocal3, cookies);
+    expect(loadLocal3).toHaveBeenCalledTimes(2);
   });
 
-  it("token a menos da margem do `exp` não se cacheia — quem renova é o getUser", async () => {
-    const carregar = vi.fn(async () => ok());
-    const cookies = [cookieDeSessao(3)];
-    await validarIdentidade(carregar, cookies);
-    await validarIdentidade(carregar, cookies);
-    expect(carregar).toHaveBeenCalledTimes(2);
+  it("Tokens within exp margin are not cached; getUser renews them", async () => {
+    const loadLocal4 = vi.fn(async () => ok());
+    const cookies = [cookieOfSession(3)];
+    await validarIdentidade(loadLocal4, cookies);
+    await validarIdentidade(loadLocal4, cookies);
+    expect(loadLocal4).toHaveBeenCalledTimes(2);
   });
 
-  it("sem `exp` legível no JWT, caminho direto", async () => {
-    const carregar = vi.fn(async () => ok());
+  it("Unreadable JWT exp takes the direct path", async () => {
+    const loadLocal5 = vi.fn(async () => ok());
     const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
     const cookies = [
       {
@@ -96,36 +96,35 @@ describe("validarIdentidade — o cache do proxy", () => {
         value: `base64-${b64({ access_token: "sem.pontos", refresh_token: "r" })}`,
       },
     ];
-    await validarIdentidade(carregar, cookies);
-    await validarIdentidade(carregar, cookies);
-    expect(carregar).toHaveBeenCalledTimes(2);
+    await validarIdentidade(loadLocal5, cookies);
+    await validarIdentidade(loadLocal5, cookies);
+    expect(loadLocal5).toHaveBeenCalledTimes(2);
   });
 
-  it("a chave é a MESMA do handler: entrada escrita pelo #3696 já serve o proxy", async () => {
-    const cookies = [cookieDeSessao()];
-    const sessao = sessaoDosCookies(cookies);
-    expect(sessao).not.toBeNull();
+  it("Uses the SAME handler key so #3696 entries also serve the proxy", async () => {
+    const cookies = [cookieOfSession()];
+    const session = sessaoDosCookies(cookies);
+    expect(session).not.toBeNull();
 
-    // O que `lib/auth/server.ts` faz na primeira requisição do handler.
     await comCacheCurto<RespostaDeIdentidade>({
-      chave: `sessao:${sessao!.chave}`,
-      etiquetas: [etiquetaDeSessao(sessao!.chave)],
-      ate: sessao!.expiraEm ?? undefined,
+      chave: `sessao:${session!.chave}`,
+      etiquetas: [etiquetaDeSessao(session!.chave)],
+      ate: session!.expiraEm ?? undefined,
       carregar: async () => ok(),
     });
 
-    const carregar = vi.fn(async () => ok());
-    const resposta = await validarIdentidade(carregar, cookies);
-    expect(resposta.data.user).toEqual({ id: USER_ID });
-    expect(carregar).not.toHaveBeenCalled();
+    const loadLocal6 = vi.fn(async () => ok());
+    const response = await validarIdentidade(loadLocal6, cookies);
+    expect(response.data.user).toEqual({ id: USER_ID });
+    expect(loadLocal6).not.toHaveBeenCalled();
   });
 
-  it("invalidarSessao (o que a saída faz) derruba a entrada do proxy", async () => {
-    const carregar = vi.fn(async () => ok());
-    const cookies = [cookieDeSessao()];
-    await validarIdentidade(carregar, cookies);
+  it("Session invalidation on logout removes the proxy entry", async () => {
+    const loadLocal7 = vi.fn(async () => ok());
+    const cookies = [cookieOfSession()];
+    await validarIdentidade(loadLocal7, cookies);
     invalidarSessao(sessaoDosCookies(cookies)!.chave);
-    await validarIdentidade(carregar, cookies);
-    expect(carregar).toHaveBeenCalledTimes(2);
+    await validarIdentidade(loadLocal7, cookies);
+    expect(loadLocal7).toHaveBeenCalledTimes(2);
   });
 });

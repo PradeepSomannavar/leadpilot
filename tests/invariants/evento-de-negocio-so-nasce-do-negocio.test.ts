@@ -3,23 +3,23 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { GOV_LEAD, GOV_MANAGER, GOV_ORG, GOV_VIEWER, seedGov, sql } from "./gov-helpers";
 import { motivoDoErro } from "./psql-transporte";
 
-const RESERVADOS = ["lead.won", "lead.lost", "lead.reopened", "lead.assigned"] as const;
+const RESERVED = ["lead.won", "lead.lost", "lead.reopened", "lead.assigned"] as const;
 
-function comoSessao(usuario: string, corpo: string): string {
+function session(user: string, body: string): string {
   return `
     begin;
     set local role authenticated;
-    select set_config('request.jwt.claims', '{"sub":"${usuario}"}', true) is not null;
-    ${corpo}
+    select set_config('request.jwt.claims', '{"sub":"${user}"}', true) is not null;
+    ${body}
     rollback;`;
 }
 
-function emitePorEmitEvent(tipo: string): string {
-  return `select 'EMITIU:' || public.emit_event('${tipo}', 'crm_lead', '${GOV_LEAD}'::uuid,
+function emitsByEmitEvent(type: string): string {
+  return `select 'EMITIU:' || public.emit_event('${type}', 'crm_lead', '${GOV_LEAD}'::uuid,
     '{}'::jsonb, '{}'::jsonb, '${GOV_ORG}'::uuid);`;
 }
 
-function erroDe(script: string): string | null {
+function errorOf(script: string): string | null {
   try {
     sql(script);
     return null;
@@ -32,35 +32,35 @@ beforeAll(() => {
   seedGov();
 });
 
-describe("eventos de desfecho do negócio são do gatilho do negócio", () => {
-  it.each(RESERVADOS)("um membro NÃO emite %s por emit_event — 42501", (tipo) => {
-    const erro = erroDe(comoSessao(GOV_VIEWER, emitePorEmitEvent(tipo)));
-    expect(erro, `um viewer emitiu ${tipo} SEM erro`).not.toBeNull();
-    // Nome herdado da reserva original (0279): renomear é mudança de contrato.
-    expect(erro).toContain("reserved_message_received");
+describe("business outcome events are business triggers", () => {
+  it.each(RESERVED)("a member does NOT emit %s by emit_event — 42501", (type) => {
+    const error = errorOf(session(GOV_VIEWER, emitsByEmitEvent(type)));
+    expect(error, `um viewer emitiu ${type} SEM erro`).not.toBeNull();
+
+    expect(error).toContain("reserved_message_received");
   });
 
-  it("nem pelo fn_log_event, que delega a emit_event", () => {
-    const erro = erroDe(
-      comoSessao(
+  it("nor by fn_log_event, which delegates to emit_event", () => {
+    const error = errorOf(
+      session(
         GOV_VIEWER,
         `select 'EMITIU:' || public.fn_log_event('${GOV_ORG}'::uuid, 'lead.won',
           jsonb_build_object('lead_id', '${GOV_LEAD}'));`,
       ),
     );
-    expect(erro, "fn_log_event emitiu lead.won SEM erro").not.toBeNull();
-    expect(erro).toContain("reserved_message_received");
+    expect(error, "fn_log_event emitiu lead.won SEM erro").not.toBeNull();
+    expect(error).toContain("reserved_message_received");
   });
 
-  it("CONTROLE: o MESMO viewer emite lead.stage_changed, que a rota de mover emite pela sessão", () => {
-    // Sem isto, um 42501 vindo de outro lugar (membership, suporte somente
-    // leitura) leria exatamente como "a reserva funcionou".
-    expect(sql(comoSessao(GOV_VIEWER, emitePorEmitEvent("lead.stage_changed")))).toContain("EMITIU:");
+  it("CONTROL: the SAME viewer emits lead.stage_changed, which the move route emits across the session", () => {
+
+
+    expect(sql(session(GOV_VIEWER, emitsByEmitEvent("lead.stage_changed")))).toContain("EMITIU:");
   });
 
-  it("ganhar o negócio pela sessão segue emitindo lead.won — e a janela fecha em seguida", () => {
-    const saida = sql(
-      comoSessao(
+  it("winning the business for the session continues issuing lead.won — and the window then closes", () => {
+    const output = sql(
+      session(
         GOV_MANAGER,
         `update public.crm_leads set status = 'won', closed_at = now() where id = '${GOV_LEAD}';
          reset role;
@@ -77,25 +77,25 @@ describe("eventos de desfecho do negócio são do gatilho do negócio", () => {
          select 'JANELA:' || current_setting('teste.janela');`,
       ),
     );
-    expect(saida).toContain("GANHOS:1");
-    expect(saida).toContain("JANELA:fechada");
+    expect(output).toContain("GANHOS:1");
+    expect(output).toContain("JANELA:fechada");
   });
 
-  it("o servidor (sem sessão) segue emitindo lead.won", () => {
-    const saida = sql(`
+  it("the server (without session) continues issuing lead.won", () => {
+    const output = sql(`
       begin;
-      ${emitePorEmitEvent("lead.won")}
+      ${emitsByEmitEvent("lead.won")}
       rollback;`);
-    expect(saida).toContain("EMITIU:");
+    expect(output).toContain("EMITIU:");
   });
 });
 
-describe("o desfecho leva a marca do modo assistido quando a escrita a traz", () => {
-  function ganhaCom(cabecalhos: string | null): string {
+describe("the outcome bears the mark of the assisted mode when the writing bears it", () => {
+  function gainsWith(headers: string | null): string {
     return sql(
-      comoSessao(
+      session(
         GOV_MANAGER,
-        `${cabecalhos === null ? "" : `select set_config('request.headers', '${cabecalhos}', true) is not null;`}
+        `${headers === null ? "" : `select set_config('request.headers', '${headers}', true) is not null;`}
          update public.crm_leads set status = 'won', closed_at = now() where id = '${GOV_LEAD}';
          reset role;
          select 'MARCA:' || coalesce(metadata ->> 'actor_operation_mode', 'nenhuma') from public.event_log
@@ -105,12 +105,12 @@ describe("o desfecho leva a marca do modo assistido quando a escrita a traz", ()
     );
   }
 
-  it("com o cabeçalho do assistido, lead.won sai marcado", () => {
-    expect(ganhaCom('{"x-actor-operation-mode":"assisted"}')).toContain("MARCA:assisted");
+  it("with the assisted header, lead.won is marked", () => {
+    expect(gainsWith('{"x-actor-operation-mode":"assisted"}')).toContain("MARCA:assisted");
   });
 
-  it("CONTROLE: sem cabeçalho, ou com outro valor, lead.won sai sem marca", () => {
-    expect(ganhaCom(null)).toContain("MARCA:nenhuma");
-    expect(ganhaCom('{"x-actor-operation-mode":"automatic"}')).toContain("MARCA:nenhuma");
+  it("CONTROL: without header, or with another value, lead.won leaves without mark", () => {
+    expect(gainsWith(null)).toContain("MARCA:nenhuma");
+    expect(gainsWith('{"x-actor-operation-mode":"automatic"}')).toContain("MARCA:nenhuma");
   });
 });

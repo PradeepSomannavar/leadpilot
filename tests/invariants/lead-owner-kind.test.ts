@@ -19,7 +19,7 @@ function sql(script: string): string {
   ).trim();
 }
 
-/** Roda SQL que DEVE falhar; devolve o SQLSTATE (ex.: 23514 = check violation). */
+
 function sqlstateOf(script: string): string {
   try {
     execFileSync(
@@ -29,7 +29,7 @@ function sqlstateOf(script: string): string {
     );
   } catch (err) {
     const stderr = String((err as { stderr?: Buffer }).stderr ?? "");
-    // psql imprime "ERROR:  new row ... violates check constraint "<nome>""
+
     const match = /violates check constraint "([^"]+)"/.exec(stderr);
     return match?.[1] ?? stderr.slice(0, 200);
   }
@@ -41,7 +41,7 @@ const USER = "0070aaaa-1111-4000-8000-000000000001";
 const AGENT = "0070aaaa-2222-4000-8000-000000000001";
 const PIPELINE = "0070aaaa-3333-4000-8000-000000000001";
 const STAGE = "0070aaaa-4444-4000-8000-000000000001";
-const LEAD_AGENTE = "0070aaaa-5555-4000-8000-000000000001";
+const LEAD_AGENT = "0070aaaa-5555-4000-8000-000000000001";
 
 beforeAll(() => {
   sql(`
@@ -65,55 +65,55 @@ beforeAll(() => {
 
     -- Lead de dono AGENTE: o fixture que o bulk assign derrubava.
     insert into crm_leads (id, organization_id, pipeline_id, stage_id, title, owner_kind, owner_agent_id)
-    values ('${LEAD_AGENTE}', '${ORG}', '${PIPELINE}', '${STAGE}', 'Lead do agente', 'ai', '${AGENT}')
+    values ('${LEAD_AGENT}', '${ORG}', '${PIPELINE}', '${STAGE}', 'Lead do agente', 'ai', '${AGENT}')
     on conflict (id) do update set owner_kind = 'ai', owner_agent_id = '${AGENT}', owner_user_id = null;
   `);
 });
 
-describe("0070 — o banco recusa posse incoerente", () => {
-  it("owner_kind='ai' sem agente é rejeitado", () => {
+describe("0070 — the bank refuses inconsistent possession", () => {
+  it("owner_kind='ai' without agent is rejected", () => {
     expect(
-      sqlstateOf(`update crm_leads set owner_kind='ai', owner_agent_id=null where id='${LEAD_AGENTE}';`),
+      sqlstateOf(`update crm_leads set owner_kind='ai', owner_agent_id=null where id='${LEAD_AGENT}';`),
     ).toBe("crm_leads_owner_kind_coherence");
   });
 
-  it("owner_kind='user' sem humano é rejeitado", () => {
+  it("owner_kind='user' without human is rejected", () => {
     expect(
-      sqlstateOf(`update crm_leads set owner_kind='user', owner_user_id=null where id='${LEAD_AGENTE}';`),
+      sqlstateOf(`update crm_leads set owner_kind='user', owner_user_id=null where id='${LEAD_AGENT}';`),
     ).toBe("crm_leads_owner_kind_coherence");
   });
 
-  it("dois donos ao mesmo tempo é rejeitado", () => {
+  it("two owners at the same time is rejected", () => {
     expect(
       sqlstateOf(
-        `update crm_leads set owner_kind='user', owner_user_id='${USER}' where id='${LEAD_AGENTE}';`,
+        `update crm_leads set owner_kind='user', owner_user_id='${USER}' where id='${LEAD_AGENT}';`,
       ),
     ).toBe("crm_leads_owner_kind_coherence");
   });
 });
 
-describe("0070 — o patch do helper compartilhado passa no banco real", () => {
-  it("bulk assign sobre lead de dono AGENTE vira dono humano, sem 23514 e com owner_kind='user'", () => {
+describe("0070 — shared helper patch passes real database", () => {
+  it("bulk assign on owner's lead AGENT becomes human owner, without 23514 and with owner_kind='user'", () => {
     const result = resolveOwnerPatch({ owner_user_id: USER });
     expect(result.ok).toBe(true);
     if (!result.ok || !result.patch) throw new Error("helper não devolveu patch");
 
-    // Exatamente o que o bulk route grava — o trio inteiro, não só owner_user_id.
+
     sql(`
       update crm_leads
          set owner_user_id = ${result.patch.owner_user_id ? `'${result.patch.owner_user_id}'` : "null"},
              owner_agent_id = ${result.patch.owner_agent_id ? `'${result.patch.owner_agent_id}'` : "null"},
              owner_kind = ${result.patch.owner_kind ? `'${result.patch.owner_kind}'` : "null"}
-       where id = '${LEAD_AGENTE}';
+       where id = '${LEAD_AGENT}';
     `);
 
     expect(
       sql(`select owner_kind || '|' || coalesce(owner_user_id::text,'-') || '|' || coalesce(owner_agent_id::text,'-')
-             from crm_leads where id='${LEAD_AGENTE}';`),
+             from crm_leads where id='${LEAD_AGENT}';`),
     ).toBe(`user|${USER}|-`);
   });
 
-  it("tirar o dono limpa os três campos", () => {
+  it("removing the owner clears the three fields", () => {
     const result = resolveOwnerPatch({ owner_user_id: null });
     expect(result.ok).toBe(true);
     if (!result.ok || !result.patch) throw new Error("helper não devolveu patch");
@@ -121,16 +121,16 @@ describe("0070 — o patch do helper compartilhado passa no banco real", () => {
     sql(`
       update crm_leads
          set owner_user_id = null, owner_agent_id = null, owner_kind = null
-       where id = '${LEAD_AGENTE}';
+       where id = '${LEAD_AGENT}';
     `);
 
     expect(
       sql(`select coalesce(owner_kind,'-') || '|' || coalesce(owner_user_id::text,'-') || '|' || coalesce(owner_agent_id::text,'-')
-             from crm_leads where id='${LEAD_AGENTE}';`),
+             from crm_leads where id='${LEAD_AGENT}';`),
     ).toBe("-|-|-");
   });
 
-  it("dono agente (inclusive INATIVO) é estado válido — o card precisa dele", () => {
+  it("agent owner (including INACTIVE) is valid state — the card needs it", () => {
     const result = resolveOwnerPatch({ owner_agent_id: AGENT });
     expect(result.ok).toBe(true);
     if (!result.ok || !result.patch) throw new Error("helper não devolveu patch");
@@ -138,13 +138,13 @@ describe("0070 — o patch do helper compartilhado passa no banco real", () => {
     sql(`
       update crm_leads
          set owner_user_id = null, owner_agent_id = '${AGENT}', owner_kind = 'ai'
-       where id = '${LEAD_AGENTE}';
+       where id = '${LEAD_AGENT}';
     `);
 
     expect(
       sql(`select owner_kind, is_active from crm_leads
              join ai_agents on ai_agents.id = crm_leads.owner_agent_id
-            where crm_leads.id='${LEAD_AGENTE}';`),
+            where crm_leads.id='${LEAD_AGENT}';`),
     ).toBe("ai|f");
   });
 });

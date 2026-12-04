@@ -23,10 +23,10 @@ import {
 import { MENSAGEM_CAMPO_DE_DATA_DO_CONTATO } from "@/lib/automation/campo-do-gatilho-de-data";
 import { ORG_ID, OUTRA_ORG, PIPE, USER_ID, etapa, funilRow, makeDb } from "@/tests/helpers/stages-db-double";
 
-const AGENTE: Actor = { type: "ai_agent", id: "aa11", role: "agent" };
-const PESSOA: Actor = { type: "user", id: USER_ID, role: "manager" };
+const AGENT: Actor = { type: "ai_agent", id: "aa11", role: "agent" };
+const PERSON: Actor = { type: "user", id: USER_ID, role: "manager" };
 
-function deps(db: ReturnType<typeof makeDb>, actor: Actor = PESSOA): DepsDaOperacao {
+function deps(db: ReturnType<typeof makeDb>, actor: Actor = PERSON): DepsDaOperacao {
   return {
     supabase: db.client as unknown as SupabaseClient,
     organizationId: ORG_ID,
@@ -35,8 +35,8 @@ function deps(db: ReturnType<typeof makeDb>, actor: Actor = PESSOA): DepsDaOpera
   };
 }
 
-/** A recusa como a operação a lança — código e frase, não só "deu erro". */
-async function recusa(fn: () => Promise<unknown>): Promise<ApiError> {
+
+async function refusal(fn: () => Promise<unknown>): Promise<ApiError> {
   try {
     await fn();
   } catch (err) {
@@ -50,95 +50,95 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("criar entrada automática de contatos — tenancy sob service-role", () => {
-  const ENTRADA = {
+describe("create automatic contact entry — tenancy under service-role", () => {
+  const ENTRY = {
     name: "Formulário do site",
     default_pipeline_id: PIPE,
     default_stage_id: "e1",
   };
 
-  it("cria quando o funil e a etapa são da organização", async () => {
+  it("creates when the funnel and stage are from the organization", async () => {
     const db = makeDb({ stages: [etapa({ id: "e1", name: "New" })] });
-    const criada = await criarEntradaAutomatica(deps(db), ENTRADA);
+    const created = await criarEntradaAutomatica(deps(db), ENTRY);
 
-    expect(criada.name).toBe("Formulário do site");
-    expect(criada.path_token).toEqual(expect.any(String));
+    expect(created.name).toBe("Formulário do site");
+    expect(created.path_token).toEqual(expect.any(String));
     expect(db.escritas.filter((e) => e.table === "webhook_sources")).toHaveLength(1);
   });
 
-  it("⭐ funil de OUTRA organização → recusa e NENHUMA escrita", async () => {
+  it("⭐ funnel from ANOTHER organization → decline and NO writing", async () => {
     const db = makeDb({
       pipelineOrg: OUTRA_ORG,
       stages: [etapa({ id: "e1", name: "New", organization_id: OUTRA_ORG })],
     });
-    const erro = await recusa(() => criarEntradaAutomatica(deps(db), ENTRADA));
+    const error = await refusal(() => criarEntradaAutomatica(deps(db), ENTRY));
 
-    expect(erro.status).toBe(422);
-    expect(erro.message).toContain("That pipeline doesn't exist here.");
+    expect(error.status).toBe(422);
+    expect(error.message).toContain("That pipeline doesn't exist here.");
     expect(db.escritas).toEqual([]);
   });
 
-  it("etapa de OUTRO funil da mesma org → recusa e nenhuma escrita", async () => {
-    // Passa no filtro de organização e ainda assim é errado: os contatos
-    // entrariam num quadro e cairiam numa coluna de outro.
+  it("stage of ANOTHER funnel from the same org → refusal and no writing", async () => {
+
+
     const db = makeDb({
       stages: [etapa({ id: "e1", name: "New", pipeline_id: "outro-funil" })],
     });
-    const erro = await recusa(() => criarEntradaAutomatica(deps(db), ENTRADA));
+    const error = await refusal(() => criarEntradaAutomatica(deps(db), ENTRY));
 
-    expect(erro.status).toBe(422);
-    expect(erro.message).toContain("That stage doesn't belong to the chosen pipeline.");
+    expect(error.status).toBe(422);
+    expect(error.message).toContain("That stage doesn't belong to the chosen pipeline.");
     expect(db.escritas).toEqual([]);
   });
 
-  it("etapa ARQUIVADA → recusa: os contatos cairiam fora do quadro", async () => {
+  it("ARCHIVED step → decline: contacts would fall outside the frame", async () => {
     const db = makeDb({ stages: [etapa({ id: "e1", name: "New", is_archived: true })] });
-    const erro = await recusa(() => criarEntradaAutomatica(deps(db), ENTRADA));
+    const error = await refusal(() => criarEntradaAutomatica(deps(db), ENTRY));
 
-    expect(erro.status).toBe(422);
-    expect(erro.message).toContain("archived");
+    expect(error.status).toBe(422);
+    expect(error.message).toContain("archived");
     expect(db.escritas).toEqual([]);
   });
 
-  it("entrada de outra organização não aparece na listagem", async () => {
+  it("entry from another organization does not appear in the list", async () => {
     const db = makeDb({
       webhookSources: [
         { id: "w1", organization_id: ORG_ID, name: "Minha", is_active: true, secret_encrypted: null },
         { id: "w2", organization_id: OUTRA_ORG, name: "Alheia", is_active: true, secret_encrypted: null },
       ],
     });
-    const lista = await listarEntradasAutomaticas(deps(db));
-    expect(lista.map((f) => f.name)).toEqual(["Minha"]);
+    const list = await listarEntradasAutomaticas(deps(db));
+    expect(list.map((f) => f.name)).toEqual(["Minha"]);
   });
 
-  it("regra de outra organização não aparece na listagem", async () => {
+  it("rule from another organization does not appear in the list", async () => {
     const db = makeDb({
       automationRules: [
         { id: "r1", organization_id: ORG_ID, name: "Minha", is_active: true, actions: [], conditions: [] },
         { id: "r2", organization_id: OUTRA_ORG, name: "Alheia", is_active: true, actions: [], conditions: [] },
       ],
     });
-    const lista = await listarRegrasAutomaticas(deps(db));
-    expect(lista.map((r) => r.name)).toEqual(["Minha"]);
+    const list = await listarRegrasAutomaticas(deps(db));
+    expect(list.map((r) => r.name)).toEqual(["Minha"]);
   });
 
-  it("ligar regra de outra organização → 404, e nenhuma escrita", async () => {
+  it("call rule from another organization → 404, and no writing", async () => {
     const db = makeDb({
       automationRules: [
         { id: "r2", organization_id: OUTRA_ORG, name: "Alheia", is_active: false, actions: [], conditions: [] },
       ],
     });
-    const erro = await recusa(() => definirRegraAtiva(deps(db, AGENTE), { id: "r2", ativa: true }));
+    const error = await refusal(() => definirRegraAtiva(deps(db, AGENT), { id: "r2", ativa: true }));
 
-    expect(erro.status).toBe(404);
+    expect(error.status).toBe(404);
     expect(db.escritas).toEqual([]);
-    // A regra continua desligada no "banco" — o veredito de verdade.
+
     expect(db.tabelas.automation_rules[0]?.is_active).toBe(false);
   });
 });
 
-describe("religar pelo MCP passa pela mesma recusa do gatilho por data (#2791)", () => {
-  const funil = funilRow({
+describe("reconnecting via MCP undergoes the same refusal as the trigger by date (#2791)", () => {
+  const pipeline = funilRow({
     id: PIPE,
     name: "Ateliê",
     settings: {
@@ -148,7 +148,7 @@ describe("religar pelo MCP passa pela mesma recusa do gatilho por data (#2791)",
       ],
     },
   });
-  const regra = (campo: string) => ({
+  const rule = (field: string) => ({
     id: "r1",
     organization_id: ORG_ID,
     name: "Aniversário",
@@ -156,31 +156,31 @@ describe("religar pelo MCP passa pela mesma recusa do gatilho por data (#2791)",
     actions: [],
     conditions: [],
     trigger_event: "lead.date_field_due",
-    trigger_config: { pipeline_id: PIPE, campo, dias: 0 },
+    trigger_config: { pipeline_id: PIPE, campo: field, dias: 0 },
   });
 
-  it("⭐ religar com campo do contato → 422 e nenhuma escrita", async () => {
-    const db = makeDb({ pipelines: [funil], automationRules: [regra("nascimento")] });
-    const erro = await recusa(() => definirRegraAtiva(deps(db, AGENTE), { id: "r1", ativa: true }));
+  it("⭐ reconnect with contact field → 422 and no writing", async () => {
+    const db = makeDb({ pipelines: [pipeline], automationRules: [rule("nascimento")] });
+    const error = await refusal(() => definirRegraAtiva(deps(db, AGENT), { id: "r1", ativa: true }));
 
-    expect(erro.status).toBe(422);
-    expect(erro.message).toBe(MENSAGEM_CAMPO_DE_DATA_DO_CONTATO);
+    expect(error.status).toBe(422);
+    expect(error.message).toBe(MENSAGEM_CAMPO_DE_DATA_DO_CONTATO);
     expect(db.escritas).toEqual([]);
   });
 
-  it("controle: religar com campo do negócio passa, e desligar a do contato também", async () => {
-    const db = makeDb({ pipelines: [funil], automationRules: [regra("entrega")] });
-    await definirRegraAtiva(deps(db, AGENTE), { id: "r1", ativa: true });
+  it("control: reconnect with the business field passes, and disconnect that of the contact as well", async () => {
+    const db = makeDb({ pipelines: [pipeline], automationRules: [rule("entrega")] });
+    await definirRegraAtiva(deps(db, AGENT), { id: "r1", ativa: true });
     expect(db.escritas.filter((e) => e.table === "automation_rules")).toHaveLength(1);
 
-    const db2 = makeDb({ pipelines: [funil], automationRules: [{ ...regra("nascimento"), is_active: true }] });
-    await definirRegraAtiva(deps(db2, AGENTE), { id: "r1", ativa: false });
+    const db2 = makeDb({ pipelines: [pipeline], automationRules: [{ ...rule("nascimento"), is_active: true }] });
+    await definirRegraAtiva(deps(db2, AGENT), { id: "r1", ativa: false });
     expect(db2.escritas.filter((e) => e.table === "automation_rules")).toHaveLength(1);
   });
 });
 
-describe("o que a leitura NÃO devolve", () => {
-  it("entrada automática sai com has_secret, nunca com o segredo", async () => {
+describe("what reading DOES NOT return", () => {
+  it("automatic input exits with has_secret, never with the secret", async () => {
     const db = makeDb({
       webhookSources: [
         {
@@ -192,16 +192,16 @@ describe("o que a leitura NÃO devolve", () => {
         },
       ],
     });
-    const [fonte] = await listarEntradasAutomaticas(deps(db));
+    const [source] = await listarEntradasAutomaticas(deps(db));
 
-    expect(fonte?.has_secret).toBe(true);
-    // `not.toHaveProperty` sozinho passaria com a chave presente e valor null.
-    // O que se garante é que o VALOR não viajou de nenhuma forma.
-    expect(JSON.stringify(fonte)).not.toContain("deadbeefcafe");
-    expect(fonte).not.toHaveProperty("secret_encrypted");
+    expect(source?.has_secret).toBe(true);
+
+
+    expect(JSON.stringify(source)).not.toContain("deadbeefcafe");
+    expect(source).not.toHaveProperty("secret_encrypted");
   });
 
-  it("⭐ regra automática sai sem a config das ações (URL e segredo ficam)", async () => {
+  it("⭐ automatic rule exits without action config (URL and secret remain)", async () => {
     const db = makeDb({
       automationRules: [
         {
@@ -222,24 +222,24 @@ describe("o que a leitura NÃO devolve", () => {
         },
       ],
     });
-    const [regra] = await listarRegrasAutomaticas(deps(db));
+    const [rule] = await listarRegrasAutomaticas(deps(db));
 
-    // O que SAI: o suficiente para decidir se liga.
-    expect(regra?.acoes).toEqual(["call_webhook", "add_tag"]);
-    expect(regra?.quantidade_de_condicoes).toBe(1);
-    // O que NÃO sai: para onde a empresa manda dados, e com que segredo.
-    const serializado = JSON.stringify(regra);
+
+    expect(rule?.acoes).toEqual(["call_webhook", "add_tag"]);
+    expect(rule?.quantidade_de_condicoes).toBe(1);
+
+    const serializado = JSON.stringify(rule);
     expect(serializado).not.toContain("erp.interno.exemplo");
     expect(serializado).not.toContain("abc123");
   });
 
-  it("⭐ recebimento devolve os NOMES dos campos, nunca o que a pessoa digitou", async () => {
+  it("⭐ receipt returns the NAMES of the fields, never what the person typed", async () => {
     const db = makeDb({
       webhookSources: [
         { id: "w1", organization_id: ORG_ID, name: "Website", path_token: "tok", secret_encrypted: null },
       ],
     });
-    db.tabelas.crm_pipelines.push(); // sem efeito: só para deixar claro que a fonte é a tabela abaixo
+    db.tabelas.crm_pipelines.push();
     (db.tabelas as unknown as Record<string, unknown[]>).webhook_events_log = [
       {
         id: "ev1",
@@ -251,15 +251,15 @@ describe("o que a leitura NÃO devolve", () => {
       },
     ];
 
-    const [evento] = await recebimentosDaEntrada(deps(db), { id: "w1", limite: 20 });
+    const [event] = await recebimentosDaEntrada(deps(db), { id: "w1", limite: 20 });
 
-    expect(evento?.campos_recebidos).toEqual(["name", "phone"]);
-    const serializado = JSON.stringify(evento);
+    expect(event?.campos_recebidos).toEqual(["name", "phone"]);
+    const serializado = JSON.stringify(event);
     expect(serializado).not.toContain("Joana");
     expect(serializado).not.toContain("999998888");
   });
 
-  it("time sai com papel e user_id, sem e-mail nem nome", async () => {
+  it("team leaves with paper and user_id, without email or name", async () => {
     const db = makeDb();
     (db.tabelas as unknown as Record<string, unknown[]>).user_organizations = [
       {
@@ -273,14 +273,14 @@ describe("o que a leitura NÃO devolve", () => {
       },
     ];
 
-    const [pessoa] = await listarTime(deps(db));
+    const [person] = await listarTime(deps(db));
 
-    expect(pessoa?.papel).toBe("manager");
-    expect(pessoa?.convite_pendente).toBe(false);
-    expect(JSON.stringify(pessoa)).not.toContain("atendente@empresa.exemplo");
+    expect(person?.papel).toBe("manager");
+    expect(person?.convite_pendente).toBe(false);
+    expect(JSON.stringify(person)).not.toContain("atendente@empresa.exemplo");
   });
 
-  it("execução devolve só as ações que falharam", async () => {
+  it("execution returns only the actions that failed", async () => {
     const db = makeDb({
       automationRules: [
         { id: "r1", organization_id: ORG_ID, name: "Avisar o ERP", is_active: true, actions: [], conditions: [] },
@@ -302,72 +302,72 @@ describe("o que a leitura NÃO devolve", () => {
       },
     ];
 
-    const [execucao] = await execucoesDasRegras(deps(db), { limite: 20 });
+    const [execution] = await execucoesDasRegras(deps(db), { limite: 20 });
 
-    expect(execucao?.status).toBe("partial");
-    expect(execucao?.regra).toBe("Avisar o ERP");
-    expect(execucao?.falhas).toEqual([
+    expect(execution?.status).toBe("partial");
+    expect(execution?.regra).toBe("Avisar o ERP");
+    expect(execution?.falhas).toEqual([
       { acao: "call_webhook", erro: "connect ECONNREFUSED" },
     ]);
   });
 });
 
-describe("autoria da mudança de configuração", () => {
-  const REGRA = [
+describe("configuration change authorship", () => {
+  const RULE = [
     { id: "r1", organization_id: ORG_ID, name: "Boas-vindas", is_active: false, actions: [], conditions: [] },
   ];
 
-  it("⭐ regra ligada pelo AGENTE grava autoria 'ai'", async () => {
-    const db = makeDb({ automationRules: [...REGRA] });
-    await definirRegraAtiva(deps(db, AGENTE), { id: "r1", ativa: true });
+  it("⭐ rule linked by AGENT records authorship 'ai'", async () => {
+    const db = makeDb({ automationRules: [...RULE] });
+    await definirRegraAtiva(deps(db, AGENT), { id: "r1", ativa: true });
 
-    const escrita = db.escritas.find((e) => e.table === "automation_rules");
-    expect(escrita?.patch).toMatchObject({
+    const write = db.escritas.find((e) => e.table === "automation_rules");
+    expect(write?.patch).toMatchObject({
       is_active: true,
       last_change_actor_kind: "ai",
     });
-    expect((escrita?.patch as Record<string, unknown>).last_change_at).toEqual(expect.any(String));
+    expect((write?.patch as Record<string, unknown>).last_change_at).toEqual(expect.any(String));
   });
 
-  it("regra ligada por uma PESSOA grava autoria 'user'", async () => {
-    // A metade que impede o teste acima de passar com a espécie chumbada:
-    // um `last_change_actor_kind: "ai"` fixo passaria naquele e falha neste.
-    const db = makeDb({ automationRules: [...REGRA] });
-    await definirRegraAtiva(deps(db, PESSOA), { id: "r1", ativa: true });
+  it("rule linked by a PERSON records authorship 'user'", async () => {
+
+
+    const db = makeDb({ automationRules: [...RULE] });
+    await definirRegraAtiva(deps(db, PERSON), { id: "r1", ativa: true });
 
     expect(db.escritas.find((e) => e.table === "automation_rules")?.patch).toMatchObject({
       last_change_actor_kind: "user",
     });
   });
 
-  it("entrada automática criada pelo agente não inventa um dono humano", async () => {
+  it("Automatic input created by the agent does not invent a human owner", async () => {
     const db = makeDb({ stages: [etapa({ id: "e1", name: "New" })] });
-    await criarEntradaAutomatica(deps(db, AGENTE), {
+    await criarEntradaAutomatica(deps(db, AGENT), {
       name: "Website",
       default_pipeline_id: PIPE,
       default_stage_id: "e1",
     });
 
-    const escrita = db.escritas.find((e) => e.table === "webhook_sources");
-    expect(escrita?.patch).toMatchObject({
+    const write = db.escritas.find((e) => e.table === "webhook_sources");
+    expect(write?.patch).toMatchObject({
       created_by_user_id: null,
       last_change_actor_kind: "ai",
     });
   });
 });
 
-describe("preencher resposta pronta", () => {
-  function comModelo(corpo: string, contato?: Record<string, unknown>) {
+describe("fill in ready answer", () => {
+  function withTemplate(body: string, contact?: Record<string, unknown>) {
     const db = makeDb();
     (db.tabelas as unknown as Record<string, unknown[]>).message_templates = [
-      { id: "t1", organization_id: ORG_ID, title: "Boas-vindas", body: corpo },
+      { id: "t1", organization_id: ORG_ID, title: "Boas-vindas", body: body },
     ];
-    (db.tabelas as unknown as Record<string, unknown[]>).contacts = contato ? [contato] : [];
+    (db.tabelas as unknown as Record<string, unknown[]>).contacts = contact ? [contact] : [];
     return db;
   }
 
-  it("troca a marcação pelos dados do cliente", async () => {
-    const db = comModelo("Olá {{nome}}, tudo bem?", {
+  it("exchanges marking for customer data", async () => {
+    const db = withTemplate("Olá {{nome}}, tudo bem?", {
       id: "c1",
       organization_id: ORG_ID,
       name: "Joana",
@@ -380,28 +380,28 @@ describe("preencher resposta pronta", () => {
     expect(r.lacunas).toEqual([]);
   });
 
-  it("⭐ sem o dado, denuncia a lacuna em vez de entregar a frase quebrada", async () => {
-    const db = comModelo("Olá {{nome}}, tudo bem?");
+  it("⭐ without the data, it reports the gap instead of delivering the broken sentence", async () => {
+    const db = withTemplate("Olá {{nome}}, tudo bem?");
     const r = await preencherModeloDeMensagem(deps(db), { templateId: "t1" });
 
     expect(r.texto).toBe("Olá , tudo bem?");
     expect(r.lacunas).toEqual(["nome"]);
   });
 
-  it("modelo de outra organização → 404", async () => {
+  it("template from another organization → 404", async () => {
     const db = makeDb();
     (db.tabelas as unknown as Record<string, unknown[]>).message_templates = [
       { id: "t1", organization_id: OUTRA_ORG, title: "Alheio", body: "oi" },
     ];
-    const erro = await recusa(() =>
+    const error = await refusal(() =>
       preencherModeloDeMensagem(deps(db), { templateId: "t1" }),
     );
-    expect(erro.status).toBe(404);
+    expect(error.status).toBe(404);
   });
 });
 
-describe("listar marcadores", () => {
-  it("junta o vocabulário oficial com o que está em uso, os mais usados primeiro", async () => {
+describe("list markers", () => {
+  it("combines the official vocabulary with what is in use, the most used first", async () => {
     const db = makeDb();
     (db.tabelas as unknown as Record<string, unknown[]>).organizations = [
       { id: ORG_ID, settings: { canonical_conversation_tags: ["urgente", "nunca-usado"] } },
@@ -412,14 +412,14 @@ describe("listar marcadores", () => {
       { id: "c3", organization_id: OUTRA_ORG, tags: ["de-outra-empresa"] },
     ];
 
-    const lista = await listarMarcadores(deps(db));
+    const list = await listarMarcadores(deps(db));
 
-    expect(lista).toEqual([
+    expect(list).toEqual([
       { marcador: "urgente", conversas: 2, oficial: true },
       { marcador: "vip", conversas: 1, oficial: false },
       { marcador: "nunca-usado", conversas: 0, oficial: true },
     ]);
-    // Marcador de outro tenant não entra — o filtro de organização é o que separa.
-    expect(lista.map((m) => m.marcador)).not.toContain("de-outra-empresa");
+
+    expect(list.map((m) => m.marcador)).not.toContain("de-outra-empresa");
   });
 });

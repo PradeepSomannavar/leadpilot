@@ -1,4 +1,3 @@
-/** OS AVISOS DA RECUPERAÇÃO DA QUEDA NA CENTRAL (Spec 32, seção 4). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -14,33 +13,22 @@ import { FUSO_PADRAO } from "@/lib/tempo/fusos";
 
 export type MotivoDoResumo = MotivoDoResumoDaRecuperacao;
 
-const KIND_RESUMO = "recuperacao_da_queda" as const;
-const KIND_CLIENTE = "cliente_sem_resposta_na_queda" as const;
+const KIND_SUMMARY = "recuperacao_da_queda" as const;
+const KIND_CUSTOMER = "cliente_sem_resposta_na_queda" as const;
 
-/**
- * Teto de avisos por chamada do fechamento. A chamada é de manutenção, não de
- * requisição do operador:
- */
-/** O título e o corpo do aviso são gravados em português (como os vizinhos). */
-const IDIOMA_DO_AVISO: Idioma = "en";
+const LANGUAGE_OF_NOTICE: Idioma = "en";
 
-const LOTE_MAXIMO = 100;
-const PAGINAS_MAXIMAS = 5;
+const BATCH_MAXIMUM = 100;
+const PAGES_MAXIMUM = 5;
 
-/**
- * A data no formato que a Central mostra: fuso de instalação, dia e hora. O
- * aviso é linha gravada, então o horário é escrito já formatado.
- */
-function formatarMomento(iso: string): string {
-  // Pela camada de datas (`tagDeIdioma`), como `momentoDaPausa` em canal-pausado.ts:
-  return new Intl.DateTimeFormat(tagDeIdioma(IDIOMA_DO_AVISO), {
+function formatMoment(iso: string): string {
+  return new Intl.DateTimeFormat(tagDeIdioma(LANGUAGE_OF_NOTICE), {
     dateStyle: "short",
     timeStyle: "short",
     timeZone: FUSO_PADRAO,
   }).format(new Date(iso));
 }
 
-/** Cria o resumo da recuperação da conexão, ou ATUALIZA o aberto dela. */
 export async function avisarResumoDaRecuperacao(
   admin: SupabaseClient,
   args: {
@@ -60,14 +48,14 @@ export async function avisarResumoDaRecuperacao(
     const { title, body } = copyDoResumoDaRecuperacao(args.motivo, {
       mensagens: args.mensagens,
       conversas: args.conversas,
-      desde: args.desde ? formatarMomento(args.desde) : undefined,
-      ate: args.ate ? formatarMomento(args.ate) : undefined,
+      desde: args.desde ? formatMoment(args.desde) : undefined,
+      ate: args.ate ? formatMoment(args.ate) : undefined,
       erro: args.erro,
     });
 
     const { error } = await admin.from("agent_inbox_items").insert({
       organization_id: args.organizationId,
-      kind: KIND_RESUMO,
+      kind: KIND_SUMMARY,
       severity: "warn",
       title,
       body,
@@ -77,8 +65,6 @@ export async function avisarResumoDaRecuperacao(
     });
     if (!error) return;
 
-    // 23505: o índice único parcial já tem um resumo aberto para esta conexão
-    // (uma queda anterior, ainda não resolvida).
     if (error.code !== "23505") {
       logger.warn("[recuperacao-da-queda] gravação do resumo falhou", {
         detail: error.message,
@@ -87,16 +73,16 @@ export async function avisarResumoDaRecuperacao(
       return;
     }
 
-    const { error: erroDoUpdate } = await admin
+    const { error: errorOfUpdate } = await admin
       .from("agent_inbox_items")
       .update({ title, body })
       .eq("organization_id", args.organizationId)
-      .eq("kind", KIND_RESUMO)
+      .eq("kind", KIND_SUMMARY)
       .eq("ref_id", args.channelSessionId)
       .eq("status", "open");
-    if (erroDoUpdate) {
+    if (errorOfUpdate) {
       logger.warn("[recuperacao-da-queda] atualização do resumo falhou", {
-        detail: erroDoUpdate.message,
+        detail: errorOfUpdate.message,
         channel_session_id: args.channelSessionId,
       });
     }
@@ -108,10 +94,6 @@ export async function avisarResumoDaRecuperacao(
   }
 }
 
-/**
- * Resolve o resumo aberto da conexão. Chamado quando a recuperação seguinte
- * assume o lugar do aviso, ou quando a conexão deixa de precisar dele.
- */
 export async function fecharResumoDaRecuperacao(
   admin: SupabaseClient,
   args: { organizationId: string; channelSessionId: string },
@@ -121,7 +103,7 @@ export async function fecharResumoDaRecuperacao(
       .from("agent_inbox_items")
       .update({ status: "resolved", resolved_at: new Date().toISOString() })
       .eq("organization_id", args.organizationId)
-      .eq("kind", KIND_RESUMO)
+      .eq("kind", KIND_SUMMARY)
       .eq("ref_id", args.channelSessionId)
       .eq("status", "open");
     if (error) {
@@ -138,10 +120,6 @@ export async function fecharResumoDaRecuperacao(
   }
 }
 
-/**
- * Avisa que um cliente escreveu na queda e ainda não teve resposta. A referência
- * é a conversa. O contato entra só no log, para quem investiga; o aviso não o leva.
- */
 export async function avisarClienteSemResposta(
   admin: SupabaseClient,
   args: { organizationId: string; conversationId: string; contactId: string },
@@ -149,7 +127,7 @@ export async function avisarClienteSemResposta(
   try {
     const { error } = await admin.from("agent_inbox_items").insert({
       organization_id: args.organizationId,
-      kind: KIND_CLIENTE,
+      kind: KIND_CUSTOMER,
       severity: "warn",
       title: TITULO_DO_CLIENTE_SEM_RESPOSTA_NA_QUEDA,
       body: CORPO_DO_CLIENTE_SEM_RESPOSTA_NA_QUEDA,
@@ -157,8 +135,6 @@ export async function avisarClienteSemResposta(
       ref_id: args.conversationId,
       status: "open",
     });
-    // 23505 não é erro: a conversa já tem o aviso aberto. Chegar aqui duas vezes
-    // (duas passadas da recuperação) é o caso normal, e não merece log.
     if (error && error.code !== "23505") {
       logger.warn("[recuperacao-da-queda] gravação aviso de cliente falhou", {
         detail: error.message,
@@ -174,62 +150,52 @@ export async function avisarClienteSemResposta(
   }
 }
 
-/**
- * Fecha os avisos de cliente sem resposta cuja conversa já recebeu resposta da
- * equipe (ou do aparelho) DEPOIS do aviso.
- */
 export async function fecharAvisosDeClienteRespondido(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<number> {
   try {
-    // Páginas de LOTE_MAXIMO, até PAGINAS_MAXIMAS: só com `limit` os mesmos 100
-    // mais antigos (nunca respondidos) voltariam a cada passada, e os mais novos …
-    const abertos: { id: string; ref_id: string | null; created_at: string }[] = [];
-    for (let pagina = 0; pagina < PAGINAS_MAXIMAS; pagina++) {
-      const inicio = pagina * LOTE_MAXIMO;
+    const openItems: { id: string; ref_id: string | null; created_at: string }[] = [];
+    for (let page = 0; page < PAGES_MAXIMUM; page++) {
+      const start = page * BATCH_MAXIMUM;
       const { data, error } = await admin
         .from("agent_inbox_items")
         .select("id, ref_id, created_at")
         .eq("organization_id", organizationId)
-        .eq("kind", KIND_CLIENTE)
+        .eq("kind", KIND_CUSTOMER)
         .eq("status", "open")
         .order("created_at", { ascending: true })
         .order("id", { ascending: true })
-        .range(inicio, inicio + LOTE_MAXIMO - 1);
+        .range(start, start + BATCH_MAXIMUM - 1);
       if (error) {
         logger.warn("[recuperacao-da-queda] leitura dos avisos de cliente falhou", {
           detail: error.message,
         });
-        if (abertos.length === 0) return 0;
+        if (openItems.length === 0) return 0;
         break;
       }
-      const pedaco = (data ?? []) as { id: string; ref_id: string | null; created_at: string }[];
-      abertos.push(...pedaco);
-      if (pedaco.length === 0) break;
+      const piece = (data ?? []) as { id: string; ref_id: string | null; created_at: string }[];
+      openItems.push(...piece);
+      if (piece.length === 0) break;
     }
 
-    const lote = (abertos ?? []) as { id: string; ref_id: string | null; created_at: string }[];
+    const batch = (openItems ?? []) as { id: string; ref_id: string | null; created_at: string }[];
 
-    // Uma consulta por aviso, em paralelo, com teto de 100. Cada uma olha só a
-    // existência de uma saída depois do aviso, então `limit 1` basta.
-    const respondidos = await Promise.all(
-      lote.map(async (aviso) => {
-        if (!aviso.ref_id) return false;
-        const { data, error: erroDaLeitura } = await admin
+    const answeredItems = await Promise.all(
+      batch.map(async (notice) => {
+        if (!notice.ref_id) return false;
+        const { data, error: errorOfRead } = await admin
           .from("messages")
           .select("id")
           .eq("organization_id", organizationId)
-          .eq("conversation_id", aviso.ref_id)
+          .eq("conversation_id", notice.ref_id)
           .eq("direction", "outbound")
-          .gt("created_at", aviso.created_at)
+          .gt("created_at", notice.created_at)
           .limit(1);
-        if (erroDaLeitura) {
-          // Na dúvida, o aviso continua aberto: fechar um aviso que deveria estar
-          // vivo é perder o alarme; manter um a mais é só ruído até a próxima passada.
+        if (errorOfRead) {
           logger.warn("[recuperacao-da-queda] leitura de saídas falhou", {
-            detail: erroDaLeitura.message,
-            conversation_id: aviso.ref_id,
+            detail: errorOfRead.message,
+            conversation_id: notice.ref_id,
           });
           return false;
         }
@@ -237,29 +203,28 @@ export async function fecharAvisosDeClienteRespondido(
       }),
     );
 
-    let fechados = 0;
+    let closed = 0;
     await Promise.all(
-      lote.map(async (aviso, i) => {
-        if (!respondidos[i]) return;
-        const { data, error: erroDoFechamento } = await admin
+      batch.map(async (noticeLocal, i) => {
+        if (!answeredItems[i]) return;
+        const { data, error: errorOfClosing } = await admin
           .from("agent_inbox_items")
           .update({ status: "resolved", resolved_at: new Date().toISOString() })
           .eq("organization_id", organizationId)
-          .eq("id", aviso.id)
-          // A trava: uma rodada simultânea que já fechou este aviso não conta duas vezes.
+          .eq("id", noticeLocal.id)
           .eq("status", "open")
           .select("id");
-        if (erroDoFechamento) {
+        if (errorOfClosing) {
           logger.warn("[recuperacao-da-queda] fechamento do aviso de cliente falhou", {
-            detail: erroDoFechamento.message,
-            aviso_id: aviso.id,
+            detail: errorOfClosing.message,
+            aviso_id: noticeLocal.id,
           });
           return;
         }
-        if ((data ?? []).length > 0) fechados += 1;
+        if ((data ?? []).length > 0) closed += 1;
       }),
     );
-    return fechados;
+    return closed;
   } catch (err) {
     logger.warn("[recuperacao-da-queda] fechamento dos avisos de cliente interrompido", {
       erro: err instanceof Error ? err.message : String(err),

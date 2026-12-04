@@ -32,7 +32,7 @@ const NOWEB_ID = "3EB0WATCHDOGPROOF";
 let wahaMock: http.Server;
 let wahaPort = 0;
 const sendTextCalls: Array<{ session: string; chatId: string; text: string }> = [];
-const proximasRespostasDoSendText: unknown[] = [];
+const nextResponsesOfSendText: unknown[] = [];
 const startCalls: string[] = [];
 const wahaStatusByName: Record<string, string> = { [WAHA_SESSION_NAME]: "WORKING" };
 const STOPPED_SESSION = "bbbbbbbb-0000-4000-8000-000000000006";
@@ -50,8 +50,8 @@ function watchdogCfg(): WatchdogConfig {
 }
 
 beforeAll(async () => {
-  // WAHA-mock: /api/sessions espelha wahaStatusByName; POST /start marca STARTING;
-  // /api/sendText devolve o shape NOWEB aninhado (o que quebrava o parse antigo).
+
+
   wahaMock = http.createServer((req, res) => {
     const start = req.method === "POST" ? req.url?.match(/^\/api\/sessions\/([^/]+)\/start/) : null;
     if (start) {
@@ -78,7 +78,7 @@ beforeAll(async () => {
         sendTextCalls.push(JSON.parse(body) as (typeof sendTextCalls)[number]);
         res.writeHead(201, { "content-type": "application/json" });
         res.end(
-          JSON.stringify(proximasRespostasDoSendText.shift() ?? { id: { id: NOWEB_ID }, timestamp: 1 }),
+          JSON.stringify(nextResponsesOfSendText.shift() ?? { id: { id: NOWEB_ID }, timestamp: 1 }),
         );
       });
       return;
@@ -86,7 +86,7 @@ beforeAll(async () => {
     res.writeHead(404);
     res.end();
   });
-  await new Promise<void>((resolve) => wahaMock.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolves) => wahaMock.listen(0, "127.0.0.1", resolves));
   const addr = wahaMock.address();
   wahaPort = typeof addr === "object" && addr !== null ? addr.port : 0;
 
@@ -100,7 +100,7 @@ beforeAll(async () => {
      values ($1, $2, 'Carlos Prova', '+5511900000002') on conflict (id) do nothing`,
     [CONTACT, ORG],
   );
-  // A DIVERGÊNCIA do incidente real: espelho STARTING, WAHA (mock) WORKING.
+
   await pool.query(
     `insert into channel_sessions (id, organization_id, waha_session_name, status, webhook_secret_encrypted)
      values ($1, $2, $3, 'STARTING', '\\x00'::bytea) on conflict (id) do nothing`,
@@ -126,12 +126,12 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await new Promise<void>((resolve) => wahaMock.close(() => resolve()));
+  await new Promise<void>((resolves) => wahaMock.close(() => resolves()));
   await pool.end();
 });
 
-describe("4A-2 — watchdog reconcilia o espelho e reenvia queued", () => {
-  it("reconciliador: espelho STARTING vira WORKING (fonte = WAHA real)", async () => {
+describe("4A-2 — watchdog reconciles mirror and resends queued", () => {
+  it("reconciling: mirror STARTING becomes WORKING (source = real WAHA)", async () => {
     const fixed = await reconcileSessions(pool, watchdogCfg(), log);
     expect(fixed).toBeGreaterThanOrEqual(1);
 
@@ -142,7 +142,7 @@ describe("4A-2 — watchdog reconcilia o espelho e reenvia queued", () => {
     expect(rows[0]!.status).toBe("WORKING");
   });
 
-  it("retoma sessão STOPPED — credencial no disco, sem pedir QR", async () => {
+  it("resume session STOPPED — credential on disk, without asking for QR", async () => {
     wahaStatusByName[STOPPED_NAME] = "STOPPED";
     await pool.query(
       `insert into channel_sessions (id, organization_id, waha_session_name, status, webhook_secret_encrypted)
@@ -161,11 +161,11 @@ describe("4A-2 — watchdog reconcilia o espelho e reenvia queued", () => {
     expect(rows[0]!.status).toBe("STARTING");
   });
 
-  it("redrive: a queued sai sent COM external_id (shape NOWEB parseado)", async () => {
+  it("redrive: the queued leaves sent WITH external_id (shape NOWEB parsed)", async () => {
     const redriven = await redriveQueued(pool, watchdogCfg(), log);
     expect(redriven).toBe(1);
 
-    // o WAHA recebeu exatamente 1 sendText, para a sessão certa
+
     expect(sendTextCalls).toHaveLength(1);
     expect(sendTextCalls[0]).toMatchObject({
       session: WAHA_SESSION_NAME,
@@ -179,13 +179,13 @@ describe("4A-2 — watchdog reconcilia o espelho e reenvia queued", () => {
     expect(rows[0]).toMatchObject({ status: "sent", external_id: NOWEB_ID, redrive: "watchdog" });
   });
 
-  it("idempotência: segundo tick não reenvia (nada mais queued)", async () => {
+  it("idempotence: second tick does not resend (nothing else queued)", async () => {
     const redriven = await redriveQueued(pool, watchdogCfg(), log);
     expect(redriven).toBe(0);
-    expect(sendTextCalls).toHaveLength(1); // nenhum sendText novo
+    expect(sendTextCalls).toHaveLength(1);
   });
 
-  it("pré-go-live: testador recebe o reenvio, mas removê-lo barra a próxima queued", async () => {
+  it("pre-go-live: tester receives the resubmission, but removing it blocks the next queued", async () => {
     await pool.query(
       `update channel_sessions set metadata = '{"ai_gate":"allowlist","ai_gate_mode":"pre_go_live","ai_test_phone_numbers":["+5511900000002"]}'
        where id = $1 and organization_id = $2`,
@@ -196,7 +196,7 @@ describe("4A-2 — watchdog reconcilia o espelho e reenvia queued", () => {
     expect(await redriveQueued(pool, watchdogCfg(), log)).toBe(1);
     expect(sendTextCalls).toHaveLength(1);
 
-    // A mensagem já existia quando o operador retirou o número da lista.
+
     await pool.query("update messages set status = 'queued', external_id = null where id = $1", [QUEUED_MSG]);
     await pool.query(
       `update channel_sessions set metadata = jsonb_set(metadata, '{ai_test_phone_numbers}', '[]')
@@ -209,7 +209,7 @@ describe("4A-2 — watchdog reconcilia o espelho e reenvia queued", () => {
     const { rows } = await pool.query("select status, error_code from messages where id = $1", [QUEUED_MSG]);
     expect(rows[0]).toMatchObject({ status: "failed", error_code: "pre_go_live" });
 
-    // Abrir ao público não ressuscita uma resposta velha já bloqueada.
+
     await pool.query(
       `update channel_sessions set metadata = jsonb_set(metadata, '{ai_gate}', '"open"') where id = $1`,
       [SESSION],
@@ -219,20 +219,20 @@ describe("4A-2 — watchdog reconcilia o espelho e reenvia queued", () => {
   });
 });
 
-describe("o reenvio não deixa o eco da própria mensagem duplicado", () => {
-  // Contato da fixture tem só telefone: `chatIdOf` resolve para `@c.us`.
-  const CHAT_DO_CONTATO = "5511900000002@c.us";
-  const PRESA_NOWEB = "bbbbbbbb-0000-4000-8000-000000000007";
+describe("resending does not leave the echo of the message itself duplicated", () => {
+
+  const CHATDOCONTACT = "5511900000002@c.us";
+  const PREY_NOWEB = "bbbbbbbb-0000-4000-8000-000000000007";
   const ECO_NOWEB = "bbbbbbbb-0000-4000-8000-000000000008";
-  const DIGITADA_NO_CELULAR = "bbbbbbbb-0000-4000-8000-000000000009";
+  const TYPED_IN_PHONE = "bbbbbbbb-0000-4000-8000-000000000009";
   const CONTACT_2 = "bbbbbbbb-0000-4000-8000-00000000000a";
   const CONV_2 = "bbbbbbbb-0000-4000-8000-00000000000b";
-  const PRESA_OUTRA_CONVERSA = "bbbbbbbb-0000-4000-8000-00000000000c";
-  const LINHA_OUTRA_CONVERSA = "bbbbbbbb-0000-4000-8000-00000000000d";
-  const PRESA_WEBJS = "bbbbbbbb-0000-4000-8000-00000000000e";
+  const PRESAOTHERCONVERSATION = "bbbbbbbb-0000-4000-8000-00000000000c";
+  const ROWOTHERCONVERSATION = "bbbbbbbb-0000-4000-8000-00000000000d";
+  const PREY_WEBJS = "bbbbbbbb-0000-4000-8000-00000000000e";
   const ECO_WEBJS = "bbbbbbbb-0000-4000-8000-00000000000f";
 
-  async function inserirPresa(id: string, body: string): Promise<void> {
+  async function insertPrey(id: string, body: string): Promise<void> {
     await pool.query(
       `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
                              type, direction, status, body, sent_via, sent_at, metadata)
@@ -242,10 +242,10 @@ describe("o reenvio não deixa o eco da própria mensagem duplicado", () => {
     );
   }
 
-  async function inserirDoCelular(
+  async function insertOfPhone(
     id: string,
-    conversa: string,
-    contato: string,
+    conversation: string,
+    contact: string,
     externalId: string,
     body: string,
   ): Promise<void> {
@@ -254,11 +254,11 @@ describe("o reenvio não deixa o eco da própria mensagem duplicado", () => {
                              external_id, type, direction, status, body, sent_via, sent_at, metadata)
        values ($1, $2, $3, $4, $5, $6, 'text', 'outbound', 'sent', $7, 'external_device', now(),
                '{"fromMe":true}')`,
-      [id, ORG, conversa, SESSION, contato, externalId, body],
+      [id, ORG, conversation, SESSION, contact, externalId, body],
     );
   }
 
-  async function linhasCom(conversa: string, body: string) {
+  async function rowsWith(conversation: string, body: string) {
     const { rows } = await pool.query<{
       id: string;
       sent_via: string;
@@ -267,43 +267,43 @@ describe("o reenvio não deixa o eco da própria mensagem duplicado", () => {
     }>(
       `select id, sent_via, status, external_id from messages
        where organization_id = $1 and conversation_id = $2 and body = $3`,
-      [ORG, conversa, body],
+      [ORG, conversation, body],
     );
     return rows;
   }
 
-  it("NOWEB: o eco que chegou ANTES do reenvio não deixa a frase duplicada", async () => {
-    const frase = "o horário das 15h está confirmado";
+  it("NOWEB: the echo that arrived BEFORE the forwarding does not leave the phrase duplicated", async () => {
+    const sentence = "o horário das 15h está confirmado";
     const id = "3EB0ECOANTESDOREENVIO";
-    await inserirPresa(PRESA_NOWEB, frase);
-    await inserirDoCelular(ECO_NOWEB, CONV, CONTACT, `true_${CHAT_DO_CONTATO}_${id}`, frase);
-    await inserirDoCelular(
-      DIGITADA_NO_CELULAR,
+    await insertPrey(PREY_NOWEB, sentence);
+    await insertOfPhone(ECO_NOWEB, CONV, CONTACT, `true_${CHATDOCONTACT}_${id}`, sentence);
+    await insertOfPhone(
+      TYPED_IN_PHONE,
       CONV,
       CONTACT,
-      `true_${CHAT_DO_CONTATO}_3EB0DIGITADANOCELULAR`,
+      `true_${CHATDOCONTACT}_3EB0DIGITADANOCELULAR`,
       "já separei o pedido",
     );
-    proximasRespostasDoSendText.push({ id: { id } });
+    nextResponsesOfSendText.push({ id: { id } });
 
-    const antes = sendTextCalls.length;
+    const before = sendTextCalls.length;
     expect(await redriveQueued(pool, watchdogCfg(), log)).toBe(1);
-    expect(sendTextCalls).toHaveLength(antes + 1);
-    // A fixture só mede alguma coisa se o eco usa o MESMO chat do reenvio.
-    expect(sendTextCalls[sendTextCalls.length - 1]!.chatId).toBe(CHAT_DO_CONTATO);
+    expect(sendTextCalls).toHaveLength(before + 1);
 
-    const linhas = await linhasCom(CONV, frase);
-    expect(linhas, "a mesma frase ficou duas vezes na conversa").toHaveLength(1);
-    expect(linhas[0]).toMatchObject({ id: PRESA_NOWEB, sent_via: "ai", status: "sent", external_id: id });
+    expect(sendTextCalls[sendTextCalls.length - 1]!.chatId).toBe(CHATDOCONTACT);
+
+    const rowsLocal = await rowsWith(CONV, sentence);
+    expect(rowsLocal, "a mesma frase ficou duas vezes na conversa").toHaveLength(1);
+    expect(rowsLocal[0]).toMatchObject({ id: PREY_NOWEB, sent_via: "ai", status: "sent", external_id: id });
 
     expect(
-      await linhasCom(CONV, "já separei o pedido"),
+      await rowsWith(CONV, "já separei o pedido"),
       "a limpeza apagou a mensagem que o dono digitou no celular",
     ).toHaveLength(1);
   });
 
-  it("o eco só é procurado na conversa do reenvio — linha de OUTRA conversa não é tocada", async () => {
-    const frase = "segue o orçamento";
+  it("the echo is only searched for in the forwarding conversation — line of ANOTHER conversation is not played", async () => {
+    const sentence = "segue o orçamento";
     const id = "3EB0OUTRACONVERSA";
     await pool.query(
       `insert into contacts (id, organization_id, name, phone_number)
@@ -315,38 +315,38 @@ describe("o reenvio não deixa o eco da própria mensagem duplicado", () => {
        values ($1, $2, $3, $4, 'open', false) on conflict (id) do nothing`,
       [CONV_2, ORG, CONTACT_2, SESSION],
     );
-    await inserirPresa(PRESA_OUTRA_CONVERSA, frase);
-    await inserirDoCelular(LINHA_OUTRA_CONVERSA, CONV_2, CONTACT_2, `true_${CHAT_DO_CONTATO}_${id}`, frase);
-    proximasRespostasDoSendText.push({ id: { id } });
+    await insertPrey(PRESAOTHERCONVERSATION, sentence);
+    await insertOfPhone(ROWOTHERCONVERSATION, CONV_2, CONTACT_2, `true_${CHATDOCONTACT}_${id}`, sentence);
+    nextResponsesOfSendText.push({ id: { id } });
 
     expect(await redriveQueued(pool, watchdogCfg(), log)).toBe(1);
 
-    expect(await linhasCom(CONV_2, frase), "o reenvio apagou linha de outra conversa").toHaveLength(1);
+    expect(await rowsWith(CONV_2, sentence), "o reenvio apagou linha de outra conversa").toHaveLength(1);
   });
 
-  it("WEBJS: eco com o MESMO id não prende a mensagem em queued — e o tick seguinte não reenvia", async () => {
-    const frase = "pode passar para retirar amanhã";
-    const serializado = `true_${CHAT_DO_CONTATO}_3EB0WEBJSMESMOID`;
+  it("WEBJS: echo with the SAME id does not queued the message — and the next tick does not resend", async () => {
+    const sentence = "pode passar para retirar amanhã";
+    const serializado = `true_${CHATDOCONTACT}_3EB0WEBJSMESMOID`;
     const bare = "3EB0WEBJSMESMOID";
-    await inserirPresa(PRESA_WEBJS, frase);
-    await inserirDoCelular(ECO_WEBJS, CONV, CONTACT, bare, frase);
-    proximasRespostasDoSendText.push({ id: { _serialized: serializado } });
+    await insertPrey(PREY_WEBJS, sentence);
+    await insertOfPhone(ECO_WEBJS, CONV, CONTACT, bare, sentence);
+    nextResponsesOfSendText.push({ id: { _serialized: serializado } });
 
-    const antes = sendTextCalls.length;
+    const before = sendTextCalls.length;
     expect(await redriveQueued(pool, watchdogCfg(), log)).toBe(1);
 
-    const linhas = await linhasCom(CONV, frase);
-    expect(linhas, "a mesma frase ficou duas vezes na conversa").toHaveLength(1);
-    expect(linhas[0]).toMatchObject({
-      id: PRESA_WEBJS,
+    const rowsLocal = await rowsWith(CONV, sentence);
+    expect(rowsLocal, "a mesma frase ficou duas vezes na conversa").toHaveLength(1);
+    expect(rowsLocal[0]).toMatchObject({
+      id: PREY_WEBJS,
       sent_via: "ai",
       status: "sent",
-      // A forma canônica: o eco gravou o bare, o reenvio carimba o bare, e é
-      // essa colisão que o catch abaixo trata.
+
+
       external_id: bare,
     });
 
     expect(await redriveQueued(pool, watchdogCfg(), log)).toBe(0);
-    expect(sendTextCalls, "o cliente recebeu a mesma mensagem de novo").toHaveLength(antes + 1);
+    expect(sendTextCalls, "o cliente recebeu a mesma mensagem de novo").toHaveLength(before + 1);
   });
 });

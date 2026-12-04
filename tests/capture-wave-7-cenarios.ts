@@ -26,11 +26,11 @@ const admin = createClient(envVars.NEXT_PUBLIC_SUPABASE_URL!, envVars.SUPABASE_S
 const ORG = CREDS.org_id as string;
 const PIPELINE = (CREDS.crm_vivo as { pipeline_id: string }).pipeline_id;
 const STAGE = Object.values((CREDS.crm_vivo as { stage_ids: Record<string, string> }).stage_ids)[0]!;
-const DONO = (CREDS.users as Record<string, { id: string }>).manager!.id;
-const PREFIXO = "QA-W7";
+const OWNER = (CREDS.users as Record<string, { id: string }>).manager!.id;
+const PREFIX = "QA-W7";
 const RUN = randomUUID().slice(0, 8);
 
-const CRITERIOS = [
+const CRITERIA = [
   "E22.pre",
   "E22",
   "E22.consistencia",
@@ -41,22 +41,22 @@ const CRITERIOS = [
   "E26.ciclo",
   "E27.naosei",
 ];
-const { record, fechar } = criarPlacar("WAVE 7", CRITERIOS);
+const { record, fechar: close } = criarPlacar("WAVE 7", CRITERIA);
 
-interface Caso {
+interface Case {
   leadId: string;
   titulo: string;
 }
 
-async function montarCasos(): Promise<Record<string, Caso>> {
+async function buildCases(): Promise<Record<string, Case>> {
   const spec = [
     { chave: "FRIO", horas: RISK_COLD_HOURS * 3, rotulo: "vai esfriar na travessia" },
     { chave: "CICLO", horas: RISK_COLD_HOURS * 3, rotulo: "para o ciclo de reativação" },
     { chave: "AMBOS", horas: RISK_COLD_HOURS * 3, rotulo: "esfriando E com proposta pendente" },
   ];
-  const casos: Record<string, Caso> = {};
+  const cases: Record<string, Case> = {};
   for (const s of spec) {
-    const titulo = `${PREFIXO} ${RUN} ${s.chave} — ${s.rotulo}`;
+    const titulo = `${PREFIX} ${RUN} ${s.chave} — ${s.rotulo}`;
     const { data, error } = await admin
       .from("crm_leads")
       .insert({
@@ -69,7 +69,7 @@ async function montarCasos(): Promise<Record<string, Caso>> {
         value_cents: 400_000,
         currency: "BRL",
         owner_kind: "user",
-        owner_user_id: DONO,
+        owner_user_id: OWNER,
         owner_agent_id: null,
         position_in_stage: 5000,
         last_activity_at: new Date().toISOString(),
@@ -77,17 +77,17 @@ async function montarCasos(): Promise<Record<string, Caso>> {
       .select("id")
       .single();
     if (error || !data) throw new Error(`criar ${s.chave}: ${error?.code} ${error?.message}`);
-    casos[s.chave] = { leadId: (data as { id: string }).id, titulo };
+    cases[s.chave] = { leadId: (data as { id: string }).id, titulo };
   }
-  return casos;
+  return cases;
 }
 
-async function limpar(): Promise<number> {
+async function clean(): Promise<number> {
   const { data } = await admin
     .from("crm_leads")
     .select("id")
     .eq("organization_id", ORG)
-    .like("title", `${PREFIXO} %`);
+    .like("title", `${PREFIX} %`);
   const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
   if (ids.length === 0) return 0;
   await admin.from("crm_lead_activities").delete().in("lead_id", ids);
@@ -95,23 +95,23 @@ async function limpar(): Promise<number> {
   return ids.length;
 }
 
-async function corDaBorda(card: Locator): Promise<string> {
+async function colorOfBorder(card: Locator): Promise<string> {
   return card.evaluate((el) => {
-    const barra = el.querySelector('span[class*="w-0.5"][class*="left-0"]');
-    if (!barra) return "(marcador não encontrado)";
-    return getComputedStyle(barra).backgroundColor;
+    const bar = el.querySelector('span[class*="w-0.5"][class*="left-0"]');
+    if (!bar) return "(marcador não encontrado)";
+    return getComputedStyle(bar).backgroundColor;
   });
 }
 
-/** A faixa ③ do card — onde a precedência se resolve. */
-async function faixa(card: Locator): Promise<string> {
+
+async function range(card: Locator): Promise<string> {
   const el = card.locator(":scope > div").nth(1);
   return ((await el.innerText()) ?? "").replace(/\s+/g, " ").trim();
 }
 
 async function main(): Promise<void> {
   fs.mkdirSync(EVIDENCE, { recursive: true });
-  const sufixo = carimbar([
+  const suffix = carimbar([
     "tests/capture-wave-7-cenarios.ts",
     "lib/leads/risk-radar.ts",
     "lib/kanban/card-state.ts",
@@ -120,8 +120,8 @@ async function main(): Promise<void> {
   ]);
   casoConstruido("três leads criados aqui e envelhecidos por escrita — a travessia do limiar não acontece sozinha em minutos");
 
-  await limpar();
-  const casos = await montarCasos();
+  await clean();
+  const cases = await buildCases();
   const browser = await chromium.launch();
 
   try {
@@ -132,92 +132,92 @@ async function main(): Promise<void> {
     await login(page, "manager");
     await gotoBoard(page);
 
-    // ---- 22: a travessia do limiar, SEM reload ------------------------------
-    const { card: cardFrio } = await cardLocator(page, casos.FRIO!.titulo);
-    const corAntes = await corDaBorda(cardFrio);
-    const faixaAntes = await faixa(cardFrio);
+
+    const { card: cardCold } = await cardLocator(page, cases.FRIO!.titulo);
+    const colorBefore = await colorOfBorder(cardCold);
+    const rangeBefore = await range(cardCold);
 
     await admin
       .from("crm_leads")
       .update({
         last_activity_at: new Date(Date.now() - RISK_COLD_HOURS * 4 * 3_600_000).toISOString(),
       } as never)
-      .eq("id", casos.FRIO!.leadId);
+      .eq("id", cases.FRIO!.leadId);
     await page.waitForTimeout(8000);
 
-    const corDepois = await corDaBorda(cardFrio);
-    const faixaDepois = await faixa(cardFrio);
-    const mudouSemReload = corDepois !== corAntes || faixaDepois !== faixaAntes;
+    const colorAfter = await colorOfBorder(cardCold);
+    const rangeAfter = await range(cardCold);
+    const changedWithoutReload = colorAfter !== colorBefore || rangeAfter !== rangeBefore;
 
-    // PRÉ-CONDIÇÃO: a travessia virou ESCRITA em algum lugar? Sem isso, nada é
-    // publicado e "não mudou" é o comportamento do que existe, não um defeito.
-    const { data: estados } = await admin
+
+
+    const { data: states } = await admin
       .from("crm_lead_activities")
       .select("id,type")
-      .eq("lead_id", casos.FRIO!.leadId);
-    const travessiaRegistrada = ((estados ?? []) as { type: string }[]).some((a) =>
+      .eq("lead_id", cases.FRIO!.leadId);
+    const travessiaRegistered = ((states ?? []) as { type: string }[]).some((a) =>
       /cool|esfri|risk|reengaj/i.test(a.type),
     );
     record(
       "E22.pre",
       "a travessia do limiar vira ESCRITA (sem escrita não há evento para entregar)",
-      travessiaRegistrada,
-      travessiaRegistrada
+      travessiaRegistered,
+      travessiaRegistered
         ? "há atividade de risco registrada para o lead que atravessou"
         : "nenhuma atividade de risco — esfriar segue sendo evento de TEMPO recalculado na " +
           "leitura, e sem escrita nenhum realtime tem o que entregar",
-      travessiaRegistrada ? undefined : "BLOQUEADO",
+      travessiaRegistered ? undefined : "BLOQUEADO",
     );
     record(
       "E22",
       "CENÁRIO 22: o card passa a Esfriando SEM reload",
-      travessiaRegistrada && mudouSemReload,
-      `borda "${corAntes}" → "${corDepois}" · faixa "${faixaAntes}" → "${faixaDepois}"` +
-        (travessiaRegistrada ? "" : " — preso ao E22.pre"),
-      travessiaRegistrada ? undefined : "BLOQUEADO",
+      travessiaRegistered && changedWithoutReload,
+      `borda "${colorBefore}" → "${colorAfter}" · faixa "${rangeBefore}" → "${rangeAfter}"` +
+        (travessiaRegistered ? "" : " — preso ao E22.pre"),
+      travessiaRegistered ? undefined : "BLOQUEADO",
     );
-    await shotPage(page, `wave-7-e22-travessia${sufixo}.png`, false);
+    await shotPage(page, `wave-7-e22-travessia${suffix}.png`, false);
 
     await page.reload();
     await page.locator("[data-rfd-draggable-id]").first().waitFor({ state: "visible" });
-    const { card: frioRecarregado } = await cardLocator(page, casos.FRIO!.titulo);
-    const faixaRecarregada = await faixa(frioRecarregado);
-    const corRecarregada = await corDaBorda(frioRecarregado);
+    const { card: coldRecarregado } = await cardLocator(page, cases.FRIO!.titulo);
+    const rangeRecarregada = await range(coldRecarregado);
+    const colorRecarregada = await colorOfBorder(coldRecarregado);
 
-    let faixaConvergiu = faixaRecarregada;
-    for (let i = 0; i < 6 && faixaConvergiu === ""; i++) {
+    let rangeConvergiu = rangeRecarregada;
+    for (let i = 0; i < 6 && rangeConvergiu === ""; i++) {
       await page.waitForTimeout(3000);
-      faixaConvergiu = await faixa(frioRecarregado);
+      rangeConvergiu = await range(coldRecarregado);
     }
-    const ehJanela = faixaRecarregada === "" && faixaConvergiu !== "";
-    const estadoObservavel = faixaConvergiu !== "";
+    const isWindow = rangeRecarregada === "" && rangeConvergiu !== "";
+    const stateObservavel = rangeConvergiu !== "";
     record(
       "E22.consistencia",
       "quando o estado É observável, as duas leituras concordam",
-      estadoObservavel && faixaRecarregada === faixaDepois && corRecarregada === corDepois,
-      (estadoObservavel
+      stateObservavel && rangeRecarregada === rangeAfter && colorRecarregada === colorAfter,
+      (stateObservavel
         ? ""
         : "INCONCLUSIVO — o estado não apareceu em NENHUMA das leituras, então concordar não " +
           "significa concordar sobre o estado. ") +
-      `ao vivo: faixa "${faixaDepois}" · logo após recarregar: "${faixaRecarregada}" · ` +
-        `depois de esperar até 18s: "${faixaConvergiu}" (borda ${corRecarregada})` +
-        (faixaRecarregada === faixaDepois
+      `ao vivo: faixa "${rangeAfter}" · logo após recarregar: "${rangeRecarregada}" · ` +
+        `depois de esperar até 18s: "${rangeConvergiu}" (borda ${colorRecarregada})` +
+        (rangeRecarregada === rangeAfter
           ? ""
-          : ehJanela
+          : isWindow
             ? " — é JANELA: a classificação de risco vem de uma SEGUNDA consulta e, enquanto ela " +
               "não chega, o card AFIRMA que o negócio está saudável em vez de dizer que não sabe. " +
               "Desconhecido virando normal, que é a afirmação que este épico existe para impedir"
             : " — é PERMANENTE nesta janela de observação: a faixa não apareceu nem depois de 18s"),
-      estadoObservavel ? undefined : "INCONCLUSIVO",
+      stateObservavel ? undefined : "INCONCLUSIVO",
     );
 
     record(
       "E27.naosei",
       "enquanto o risco é DESCONHECIDO, o card não afirma que está saudável",
-      faixaRecarregada !== "" || !estadoObservavel,
-      faixaRecarregada === "" && estadoObservavel
-        ? `logo após recarregar a faixa está vazia e a borda "${corRecarregada}" — o mesmo que um ` +
-          `negócio em dia. O estado era ESFRIANDO (apareceu ${faixaConvergiu ? "depois" : "nunca"}), ` +
+      rangeRecarregada !== "" || !stateObservavel,
+      rangeRecarregada === "" && stateObservavel
+        ? `logo após recarregar a faixa está vazia e a borda "${colorRecarregada}" — o mesmo que um ` +
+          `negócio em dia. O estado era ESFRIANDO (apareceu ${rangeConvergiu ? "depois" : "nunca"}), ` +
           `e no intervalo a tela afirmou saúde em vez de representar o desconhecido`
         : "o card distingue desconhecido de saudável",
     );
@@ -227,20 +227,20 @@ async function main(): Promise<void> {
       .update({
         last_activity_at: new Date(Date.now() - RISK_COLD_HOURS * 4 * 3_600_000).toISOString(),
       } as never)
-      .eq("id", casos.AMBOS!.leadId);
+      .eq("id", cases.AMBOS!.leadId);
     await page.reload();
     await page.locator("[data-rfd-draggable-id]").first().waitFor({ state: "visible" });
-    const { card: cardAmbos } = await cardLocator(page, casos.AMBOS!.titulo);
-    const faixaSoFrio = await faixa(cardAmbos);
+    const { card: cardAmbos } = await cardLocator(page, cases.AMBOS!.titulo);
+    const rangeOnlyCold = await range(cardAmbos);
     console.info(`[diag E24] card inteiro: "${((await cardAmbos.innerText()) ?? "").replace(/\s+/g, " ")}"`);
-    const exibiriaEsfriando = /sem resposta/i.test(faixaSoFrio);
+    const wouldDisplayCooling = /sem resposta/i.test(rangeOnlyCold);
     record(
       "E24.pre",
       "PERNA POSITIVA: este lead EXIBE esfriando quando não há proposta",
-      exibiriaEsfriando,
-      exibiriaEsfriando
-        ? `a faixa mostra "${faixaSoFrio}"`
-        : `a faixa mostra "${faixaSoFrio}" — sem o estado de esfriando visível, "mostra só ` +
+      wouldDisplayCooling,
+      wouldDisplayCooling
+        ? `a faixa mostra "${rangeOnlyCold}"`
+        : `a faixa mostra "${rangeOnlyCold}" — sem o estado de esfriando visível, "mostra só ` +
           `Aguardando você" seria verdade por AUSÊNCIA e não por precedência`,
     );
 
@@ -253,7 +253,7 @@ async function main(): Promise<void> {
       "BLOQUEADO",
     );
 
-    // ---- 23: o ciclo inteiro ------------------------------------------------
+
     record(
       "E23",
       "CENÁRIO 23: aceitar reativação → agente envia → atividade → card volta ao normal",
@@ -264,20 +264,20 @@ async function main(): Promise<void> {
       "BLOQUEADO",
     );
 
-    const { data: antesRelogio } = await admin
+    const { data: beforeClock } = await admin
       .from("crm_leads")
       .select("last_activity_at")
-      .eq("id", casos.CICLO!.leadId)
+      .eq("id", cases.CICLO!.leadId)
       .single();
     await admin
       .from("crm_leads")
       .update({
         last_activity_at: new Date(Date.now() - RISK_COLD_HOURS * 4 * 3_600_000).toISOString(),
       } as never)
-      .eq("id", casos.CICLO!.leadId);
+      .eq("id", cases.CICLO!.leadId);
     await admin.from("crm_lead_activities").insert({
       organization_id: ORG,
-      lead_id: casos.CICLO!.leadId,
+      lead_id: cases.CICLO!.leadId,
       source_module: "qa",
       type: "note",
       actor_kind: "system",
@@ -285,32 +285,32 @@ async function main(): Promise<void> {
       evidence: {},
       performed_at: new Date().toISOString(),
     } as never);
-    const { data: depoisRelogio } = await admin
+    const { data: afterClock } = await admin
       .from("crm_leads")
       .select("last_activity_at")
-      .eq("id", casos.CICLO!.leadId)
+      .eq("id", cases.CICLO!.leadId)
       .single();
-    const relogioAntes = (antesRelogio as { last_activity_at: string } | null)?.last_activity_at;
-    const relogioDepois = (depoisRelogio as { last_activity_at: string } | null)?.last_activity_at;
-    const horasDeSilencio = relogioDepois
-      ? (Date.now() - new Date(relogioDepois).getTime()) / 3_600_000
+    const clockBefore = (beforeClock as { last_activity_at: string } | null)?.last_activity_at;
+    const clockAfter = (afterClock as { last_activity_at: string } | null)?.last_activity_at;
+    const hoursOfSilence = clockAfter
+      ? (Date.now() - new Date(clockAfter).getTime()) / 3_600_000
       : -1;
-    const continuaFrio = horasDeSilencio >= RISK_COLD_HOURS;
+    const continuesCold = hoursOfSilence >= RISK_COLD_HOURS;
     record(
       "E26.ciclo",
       "emitir a atividade do esfriamento NÃO ressuscita o relógio do silêncio",
-      continuaFrio,
-      continuaFrio
-        ? `o lead seguiu com ${horasDeSilencio.toFixed(1)}h de silêncio depois da atividade`
-        : `o relógio voltou para ${horasDeSilencio.toFixed(1)}h de silêncio — o lead estava frio ` +
+      continuesCold,
+      continuesCold
+        ? `o lead seguiu com ${hoursOfSilence.toFixed(1)}h de silêncio depois da atividade`
+        : `o relógio voltou para ${hoursOfSilence.toFixed(1)}h de silêncio — o lead estava frio ` +
           `há ${(RISK_COLD_HOURS * 4).toFixed(0)}h e a atividade o devolveu a "em dia" NO MESMO ` +
           `INSTANTE. O produtor do estado apaga o próprio estado, e o sintoma futuro seria "o ` +
           `esfriamento não gruda", mandando investigar o classificador em vez do GATILHO ` +
           `(trg_update_last_activity_at, AFTER INSERT sem cláusula WHEN)`,
     );
-    void relogioAntes;
+    void clockBefore;
 
-    // ---- 25: o PRAZO da proposta, que não é cenário e é a armadilha ---------
+
     record(
       "E25.prazo",
       "proposta de reativação sem decisão VENCE e vira item de caixa",
@@ -323,13 +323,13 @@ async function main(): Promise<void> {
     );
   } finally {
     await browser.close();
-    console.info(`[limpeza] ${await limpar()} lead(s) de teste removidos`);
-    if (fechar() > 0) process.exitCode = 1;
+    console.info(`[limpeza] ${await clean()} lead(s) de teste removidos`);
+    if (close() > 0) process.exitCode = 1;
   }
 }
 
 main().catch(async (err) => {
   console.error("❌ Wave 7 falhou:", err);
-  await limpar().catch(() => null);
+  await clean().catch(() => null);
   process.exit(1);
 });

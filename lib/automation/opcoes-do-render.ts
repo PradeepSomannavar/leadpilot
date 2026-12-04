@@ -1,32 +1,32 @@
-/** O IDIOMA E O FUSO que o render usa para formatar uma data (#4339). */
+
 import type { OpcoesDaData } from "@/lib/i18n/data-na-mensagem";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { FUSO_PADRAO, fusoUtilizavel } from "@/lib/tempo/fusos";
 
-/** A chave reservada do render. Não é variável de mensagem. */
+
 export const CHAVE_DAS_OPCOES_DO_RENDER = "__render";
 
 export const OPCOES_DO_RENDER_PADRAO: OpcoesDaData = { idioma: IDIOMA_PADRAO, fuso: FUSO_PADRAO };
 
-/** Grava idioma/fuso da organização no contexto do render. */
+
 export function anexarOpcoesDoRender(
-  contexto: Record<string, unknown>,
-  opcoes: { idioma?: string | null; fuso?: string | null },
+  context: Record<string, unknown>,
+  options: { idioma?: string | null; fuso?: string | null },
 ): Record<string, unknown> {
-  contexto[CHAVE_DAS_OPCOES_DO_RENDER] = {
-    idioma: opcoes.idioma?.trim() || IDIOMA_PADRAO,
-    fuso: fusoUtilizavel(opcoes.fuso),
+  context[CHAVE_DAS_OPCOES_DO_RENDER] = {
+    idioma: options.idioma?.trim() || IDIOMA_PADRAO,
+    fuso: fusoUtilizavel(options.fuso),
   } satisfies OpcoesDaData;
-  return contexto;
+  return context;
 }
 
-/** O que o contexto traz — ou o padrão do produto. */
-export function opcoesDoRender(contexto: Record<string, unknown>): OpcoesDaData {
-  const bruto = contexto[CHAVE_DAS_OPCOES_DO_RENDER];
-  if (!bruto || typeof bruto !== "object") return OPCOES_DO_RENDER_PADRAO;
-  const { idioma, fuso } = bruto as Partial<OpcoesDaData>;
+
+export function opcoesDoRender(context: Record<string, unknown>): OpcoesDaData {
+  const raw = context[CHAVE_DAS_OPCOES_DO_RENDER];
+  if (!raw || typeof raw !== "object") return OPCOES_DO_RENDER_PADRAO;
+  const { idioma: language, fuso: timezone } = raw as Partial<OpcoesDaData>;
   return {
-    idioma: typeof idioma === "string" && idioma.trim() !== "" ? idioma : IDIOMA_PADRAO,
-    fuso: fusoUtilizavel(typeof fuso === "string" ? fuso : null),
+    idioma: typeof language === "string" && language.trim() !== "" ? language : IDIOMA_PADRAO,
+    fuso: fusoUtilizavel(typeof timezone === "string" ? timezone : null),
   };
 }

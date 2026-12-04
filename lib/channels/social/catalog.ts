@@ -1,11 +1,7 @@
-/** As REDES que o produto conhece — e as PORTAS por onde cada uma é alcançável. */
 
-/** As portas por onde uma rede social pode ser alcançada. */
 export type PortaSocialId = "direta" | "intermediada";
 
 export const SOCIAL_NETWORKS = [
-  // O Instagram volta pelo modelo neutro: é a rede que o #965 espera, e a
-  // conexão DIRETA vem primeiro porque a decisão do dono (15/set) é que o …
   { id: "instagram", label: "Instagram", inbox: true, portas: ["direta", "intermediada"] },
   { id: "facebook", label: "Facebook", inbox: true, portas: ["direta", "intermediada"] },
   { id: "linkedin", label: "LinkedIn", inbox: false, portas: ["intermediada"] },
@@ -31,18 +27,12 @@ export const SOCIAL_NETWORKS = [
 export type SocialPlatform = (typeof SOCIAL_NETWORKS)[number]["id"];
 export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
 
-/** Rede por id, sem inventar uma segunda tabela: é o mesmo array, indexado. */
-export function redeSocial(plataforma: string): SocialNetwork | undefined {
-  return SOCIAL_NETWORKS.find((rede) => rede.id === plataforma) as SocialNetwork | undefined;
+export function redeSocial(platformLocal: string): SocialNetwork | undefined {
+  return SOCIAL_NETWORKS.find((networkLocal) => networkLocal.id === platformLocal) as SocialNetwork | undefined;
 }
 
-/** O valor que a porta INTERMEDIADA grava em `channel_sessions.provider`. */
 export const SOCIAL_PROVIDER = "zernio_social" as const;
 
-/**
- * O nome do parceiro que opera a porta intermediada, para a tela que já o
- * mostrava ("Zernio") — cópia visível, mantida nesta fatia para não mudar …
- */
 export const SOCIAL_PROVIDER_LABEL = "Zernio";
 
 export const inboxSupported = (platform: string): boolean =>

@@ -1,12 +1,12 @@
-# Recusar ligação SIP pela tela — antes e depois
+# Refuse SIP connection via screen — before and after
 
-Ambiente: stack local (`ubuntu-local-installer.sh`), banco do `baseline.sql`, **sem WaCalls**
-configurado (instalação só com telefonia SIP). Onboarding marcado como concluído direto no banco.
+Ambiente: local stack (`ubuntu-local-installer.sh`), `baseline.sql` bank, **without WaCalls**
+configured (installation only with SIP telephony). Onboarding marked as completed directly at the bank.
 
-Roteiro (`prova-recusa-sip.mjs`): insere uma linha SIP recebida `ringing`, entra como dono,
-abre `/app/inbox`, clica em **Recusar chamada** no banner, lê o banco e recarrega a página.
+Route (`prova-recusa-sip.mjs`): inserts a SIP line received `ringing`, enters as owner,
+open `/app/inbox`, click on **Refuse call** on the banner, read the bank and reload the page.
 
-Medido em 2026-11-04, a mesma prova contra as duas imagens do app:
+Measured on 2026-11-04, the same evidence against both images from the app:
 
 ```
 [antes]  resposta do /reject: 503,503,503
@@ -18,18 +18,18 @@ Medido em 2026-11-04, a mesma prova contra as duas imagens do app:
 [depois] depois de recarregar, banner visível = false
 ```
 
-Imagem da `main` anterior:
+Image from `main` previous:
 
-- `antes-1-tocando.png`: o banner da ligação SIP tocando.
-- `antes-2-depois-do-clique.png`: depois de **Recusar chamada** (503); o banner some só da memória.
-- `antes-3-recarregada.png`: a página recarregada; o banner voltou.
+- `antes-1-tocando.png`: the SIP call banner playing.
+- `antes-2-depois-do-clique.png`: after **Refuse call** (503); the banner disappears from memory.
+- `antes-3-recarregada.png`: the page reloaded; the banner returned.
 
-Imagem desta branch:
+Image from this branch:
 
-- `depois-1-tocando.png`: o mesmo banner.
-- `depois-2-depois-do-clique.png`: depois de **Recusar chamada** (200).
-- `depois-3-recarregada.png`: a página recarregada; o banner não volta.
+- `depois-1-tocando.png`: the same banner.
+- `depois-2-depois-do-clique.png`: after **Refuse call** (200).
+- `depois-3-recarregada.png`: the page reloaded; the banner does not return.
 
-Não medido aqui: a metade do worker de voz (o AudioSocket que encontra a linha encerrada e
-desliga sem abrir a IA). O ambiente local não tem Asterisk; essa metade está provada no
-teste de fio `workers/voice-agent/fio-recusada-pela-tela.test.ts`.
+Not measured here: half of the voice worker (the AudioSocket that finds the line terminated and
+turns off without opening the AI). The local environment does not have Asterisk; this half is proven in the
+wire test `workers/voice-agent/fio-recusada-pela-tela.test.ts`.

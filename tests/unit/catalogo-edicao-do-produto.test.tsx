@@ -7,7 +7,7 @@ vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() })
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
-// A tradução não é o assunto deste arquivo: a chave em português é o texto.
+
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { ProdutosClient } from "@/app/app/products/_client";
@@ -20,9 +20,9 @@ import {
 import type { Produto } from "@/lib/schemas/produtos";
 import { toast } from "sonner";
 
-const TEXTOS = { titulo: "Products", subtitulo: "", vazio: "vazio", vazioDica: "" };
+const TEXTS = { titulo: "Products", subtitulo: "", vazio: "vazio", vazioDica: "" };
 
-function produto(over: Partial<Produto> = {}): Produto {
+function product(over: Partial<Produto> = {}): Produto {
   return {
     capacidade: null,
     id: "11111111-1111-4111-8111-111111111111",
@@ -45,119 +45,119 @@ function produto(over: Partial<Produto> = {}): Produto {
   };
 }
 
-function tela(produtos: Produto[], podeEditar = true, capacidadeLigada = false) {
+function screenLocal(products: Produto[], canEdit = true, capacityEnabled = false) {
   return render(
     <ProdutosClient
-      inicial={produtos}
-      total={produtos.length}
+      inicial={products}
+      total={products.length}
       pagina={1}
-      porPagina={produtos.length}
+      porPagina={products.length}
       buscaInicial=""
       urlsDasFotos={{}}
-      podeEditar={podeEditar}
-      capacidadeLigada={capacidadeLigada}
-      textos={TEXTOS}
+      podeEditar={canEdit}
+      capacidadeLigada={capacityEnabled}
+      textos={TEXTS}
     />,
   );
 }
 
-const semIdioma = (s: string) => s;
+const withoutIdioma = (s: string) => s;
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("o corpo do PATCH leva só o que mudou", () => {
-  it("preço novo entra sozinho, o resto fica de fora", () => {
-    const p = produto();
-    const rascunho = { ...rascunhoDaEdicao(p), preco: "299,90" };
-    expect(corpoDaEdicao(rascunho, p, semIdioma)).toEqual({ corpo: { preco_cents: 29990 } });
+describe("the PATCH body only takes what has changed", () => {
+  it("new price comes in alone, the rest is left out", () => {
+    const p = product();
+    const draft = { ...rascunhoDaEdicao(p), preco: "299,90" };
+    expect(corpoDaEdicao(draft, p, withoutIdioma)).toEqual({ corpo: { preco_cents: 29990 } });
   });
 
-  it("texto que não dá pra ler como preço é recusado antes do servidor", () => {
-    const p = produto();
-    const rascunho = { ...rascunhoDaEdicao(p), preco: "abc" };
-    const { corpo, erro } = corpoDaEdicao(rascunho, p, semIdioma);
-    expect(corpo).toEqual({});
-    expect(erro).toBe("Invalid price. Write it like this: 5,499.00");
+  it("text that cannot be read as price is refused before the server", () => {
+    const p = product();
+    const draft = { ...rascunhoDaEdicao(p), preco: "abc" };
+    const { corpo: body, erro: error } = corpoDaEdicao(draft, p, withoutIdioma);
+    expect(body).toEqual({});
+    expect(error).toBe("Invalid price. Write it like this: 5,499.00");
   });
 
-  it('nada mudou é corpo vazio — a rota devolveria 422 "Nada para alterar."', () => {
-    const p = produto({ descricao: 'Tela 6,1"', marca: "Apple", custo_cents: 10000 });
-    expect(corpoDaEdicao(rascunhoDaEdicao(p), p, semIdioma)).toEqual({ corpo: {} });
+  it('nothing changed is empty body — route would return 422 "Nothing to change."', () => {
+    const p = product({ descricao: 'Tela 6,1"', marca: "Apple", custo_cents: 10000 });
+    expect(corpoDaEdicao(rascunhoDaEdicao(p), p, withoutIdioma)).toEqual({ corpo: {} });
   });
 
-  it("limpar uma campo é mudança (e vira string vazia, não some da comparação)", () => {
-    const p = produto({ categoria: "Mobile" });
-    const rascunho = { ...rascunhoDaEdicao(p), categoria: "" };
-    expect(corpoDaEdicao(rascunho, p, semIdioma)).toEqual({ corpo: { categoria: "" } });
+  it("clearing a field is a change (and becomes an empty string, it does not disappear from the comparison)", () => {
+    const p = product({ categoria: "Mobile" });
+    const draft = { ...rascunhoDaEdicao(p), categoria: "" };
+    expect(corpoDaEdicao(draft, p, withoutIdioma)).toEqual({ corpo: { categoria: "" } });
   });
 });
 
-describe("o campo Capacidade obedece à chave da empresa", () => {
-  const p = produto({ capacidade: "256GB" });
+describe("the Capacity field follows the company key", () => {
+  const p = product({ capacidade: "256GB" });
 
-  it("desligada: nem a lista nem a edição mostram o valor guardado", async () => {
-    tela([p]);
+  it("off: neither the list nor the edit show the saved value", async () => {
+    screenLocal([p]);
     expect(screen.queryByText(/256GB/)).toBeNull();
     fireEvent.click(screen.getByTestId("editar-IP15"));
     expect(screen.queryByTestId("edicao-capacidade")).toBeNull();
   });
 
-  it("ligada: a lista mostra e a edição abre preenchida", async () => {
-    tela([p], true, true);
+  it("on: the list shows and the edit opens filled", async () => {
+    screenLocal([p], true, true);
     expect(screen.getByText(/256GB/)).toBeTruthy();
     fireEvent.click(screen.getByTestId("editar-IP15"));
     expect((screen.getByTestId("edicao-capacidade") as HTMLInputElement).value).toBe("256GB");
   });
 });
 
-describe("origem externa não se edita aqui", () => {
-  it("manual e planilha são do CRM; nuvemshop e origem desconhecida são da integração", () => {
+describe("external origin is not edited here", () => {
+  it("manual and spreadsheet are from CRM; cloudshop and unknown origin are from the integration", () => {
     expect(sincronizadoDeOrigem("manual")).toBe(false);
     expect(sincronizadoDeOrigem("planilha")).toBe(false);
-    // Linha antiga sem origem: não indica fonte nenhuma, e trancar catálogo
-    // legado por campo em branco seria pior que deixar editar.
+
+
     expect(sincronizadoDeOrigem("")).toBe(false);
     expect(sincronizadoDeOrigem("nuvemshop")).toBe(true);
     expect(sincronizadoDeOrigem("mercado_livre")).toBe(true);
   });
 });
 
-describe("a seção da apresentação pela IA segue a chave da empresa", () => {
-  const abrirEdicao = () => fireEvent.click(screen.getByTestId("editar-IP15"));
-  const telaComChave = (apresentacaoLigada?: boolean) =>
+describe("AI presentation section follows company key", () => {
+  const openEdit = () => fireEvent.click(screen.getByTestId("editar-IP15"));
+  const screenWithKey = (presentationEnabled?: boolean) =>
     render(
       <ProdutosClient
-        inicial={[produto()]}
+        inicial={[product()]}
         total={1}
         pagina={1}
         porPagina={1}
         buscaInicial=""
         urlsDasFotos={{}}
         podeEditar
-        textos={TEXTOS}
-        {...(apresentacaoLigada === undefined ? {} : { apresentacaoLigada })}
+        textos={TEXTS}
+        {...(presentationEnabled === undefined ? {} : { apresentacaoLigada: presentationEnabled })}
       />,
     );
 
-  it("desligada por padrão: sem a seção", () => {
-    telaComChave();
-    abrirEdicao();
+  it("off by default: without the section", () => {
+    screenWithKey();
+    openEdit();
     expect(screen.queryByTestId("apresentacao-ia")).toBeNull();
   });
 
-  it("ligada: a seção aparece", () => {
-    telaComChave(true);
-    abrirEdicao();
+  it("on: the section appears", () => {
+    screenWithKey(true);
+    openEdit();
     expect(screen.getByTestId("apresentacao-ia")).toBeTruthy();
   });
 });
 
-describe("o botão Editar", () => {
-  it("abre preenchido com a linha e grava só o preço que mudou", async () => {
-    const p = produto();
-    tela([p]);
+describe("the Edit button", () => {
+  it("opens filled with the line and only records the price that changed", async () => {
+    const p = product();
+    screenLocal([p]);
 
     fireEvent.click(screen.getByTestId("editar-IP15"));
     expect((screen.getByTestId("edicao-preco") as HTMLInputElement).value).toBe("249,90");
@@ -174,21 +174,21 @@ describe("o botão Editar", () => {
     expect(toast.success).toHaveBeenCalledWith("Product updated");
   });
 
-  it("produto sincronizado abre somente leitura, com o aviso da origem", () => {
-    tela([produto({ origem: "nuvemshop" })]);
+  it("synchronized product opens read-only, with the origin warning", () => {
+    screenLocal([product({ origem: "nuvemshop" })]);
 
     fireEvent.click(screen.getByTestId("editar-IP15"));
 
     expect(screen.getByTestId("aviso-sincronizado").textContent).toContain("nuvemshop");
     expect((screen.getByTestId("edicao-preco") as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByTestId("edicao-nome") as HTMLInputElement).disabled).toBe(true);
-    // Sem botão de salvar não existe caminho para gravar pela API.
+
     expect(screen.queryByTestId("salvar-edicao")).toBeNull();
     expect(apiClient.patch).not.toHaveBeenCalled();
   });
 
-  it("sem mudança nenhuma não chama a API", async () => {
-    tela([produto()]);
+  it("without any changes, it does not call the API", async () => {
+    screenLocal([product()]);
 
     fireEvent.click(screen.getByTestId("editar-IP15"));
     fireEvent.click(screen.getByTestId("salvar-edicao"));
@@ -197,16 +197,16 @@ describe("o botão Editar", () => {
     expect(apiClient.patch).not.toHaveBeenCalled();
   });
 
-  it("550 produtos: a lista renderiza todos e o 501º edita", async () => {
-    const catalogo = Array.from({ length: 550 }, (_, i) =>
-      produto({
+  it("550 products: the list renders all and the 501st edits", async () => {
+    const catalog = Array.from({ length: 550 }, (_, i) =>
+      product({
         id: `p${i + 1}`,
         codigo: `P${i + 1}`,
         nome: `Produto ${i + 1}`,
         preco_cents: 1000 * (i + 1),
       }),
     );
-    const { container } = tela(catalogo);
+    const { container } = screenLocal(catalog);
 
     expect(container.querySelectorAll('[data-testid^="produto-"]').length).toBe(550);
     expect(screen.getByText("Produto 550")).toBeTruthy();

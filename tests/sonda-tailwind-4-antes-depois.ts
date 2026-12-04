@@ -3,13 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 
-const ANTES = process.env.SONDA_ANTES ?? "http://localhost:3002"; // Tailwind 3
-const DEPOIS = process.env.SONDA_DEPOIS ?? "http://localhost:3001"; // Tailwind 4
+const BEFORE = process.env.SONDA_ANTES ?? "http://localhost:3002"; // Tailwind 3
+const AFTER = process.env.SONDA_DEPOIS ?? "http://localhost:3001"; // Tailwind 4
 const EMAIL = process.env.SONDA_EMAIL ?? "qa-tw4@deskcomm.local";
-const SENHA = process.env.SONDA_SENHA ?? "SenhaForte#2026tw4";
-const RAIZ = "evidence/tailwind-4";
+const PASSWORD = process.env.SONDA_SENHA ?? "SenhaForte#2026tw4";
+const ROOT = "evidence/tailwind-4";
 
-const TELAS: Array<[string, string]> = [
+const SCREENS: Array<[string, string]> = [
   ["01-login", "/login"],
   ["02-onboarding-welcome", "/onboarding/welcome"],
   ["03-onboarding-funil", "/onboarding/funil"],
@@ -19,56 +19,56 @@ const TELAS: Array<[string, string]> = [
   ["09-legal-privacidade", "/legal/privacy"],
 ];
 
-/** Propriedades que a migração podia mexer. Ordem estável, para o diff casar. */
+
 const PROPS = [
   "backgroundColor", "color", "borderTopColor", "borderTopWidth",
   "borderTopLeftRadius", "paddingTop", "paddingLeft", "marginTop",
   "marginBottom", "boxShadow", "outlineStyle", "outlineWidth", "flexShrink",
 ];
 
-type Retrato = Record<string, Record<string, string>>;
+type Snapshot = Record<string, Record<string, string>>;
 
-async function retratoDaTela(page: Page): Promise<Retrato> {
+async function snapshotOfScreen(page: Page): Promise<Snapshot> {
   return page.evaluate((props) => {
-    const saida: Record<string, Record<string, string>> = {};
-    const pilha: Array<[Element, string]> = [[document.body, "body"]];
-    while (pilha.length) {
-      const item = pilha.pop();
+    const output: Record<string, Record<string, string>> = {};
+    const stack: Array<[Element, string]> = [[document.body, "body"]];
+    while (stack.length) {
+      const item = stack.pop();
       if (!item) break;
       const el = item[0];
-      const caminho = item[1];
+      const pathLocal = item[1];
       const cs = getComputedStyle(el);
       const reg: Record<string, string> = {};
       for (const p of props) reg[p] = cs[p as keyof CSSStyleDeclaration] as string;
-      saida[caminho] = reg;
-      const filhos = el.children;
-      for (let i = filhos.length - 1; i >= 0; i--) {
-        const f = filhos[i];
+      output[pathLocal] = reg;
+      const children = el.children;
+      for (let i = children.length - 1; i >= 0; i--) {
+        const f = children[i];
         if (!f) continue;
-        pilha.push([f, `${caminho}>${f.tagName.toLowerCase()}:${i}`]);
+        stack.push([f, `${pathLocal}>${f.tagName.toLowerCase()}:${i}`]);
       }
     }
-    return saida;
+    return output;
   }, PROPS);
 }
 
-async function abrir(page: Page, base: string, rota: string) {
-  await page.goto(`${base}${rota}`, { waitUntil: "domcontentloaded" }).catch(() => {});
+async function open(page: Page, base: string, route: string) {
+  await page.goto(`${base}${route}`, { waitUntil: "domcontentloaded" }).catch(() => {});
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.waitForTimeout(500);
 }
 
-async function entrar(page: Page, base: string) {
+async function signIn(page: Page, base: string) {
   await page.goto(`${base}/login`, { waitUntil: "networkidle" });
   await page.fill('input[type="email"]', EMAIL);
-  await page.fill('input[type="password"]', SENHA);
+  await page.fill('input[type="password"]', PASSWORD);
   await Promise.all([
     page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30000 }),
     page.click('button[type="submit"]'),
   ]);
 }
 
-function compararPng(a: string, b: string): { antes: string; depois: string; iguais: boolean } {
+function comparePng(a: string, b: string): { antes: string; depois: string; iguais: boolean } {
   const ba = fs.readFileSync(a);
   const bb = fs.readFileSync(b);
   const dim = (buf: Buffer) => `${buf.readUInt32BE(16)}x${buf.readUInt32BE(20)}`;
@@ -77,62 +77,62 @@ function compararPng(a: string, b: string): { antes: string; depois: string; igu
 }
 
 (async () => {
-  for (const d of ["antes", "depois"]) fs.mkdirSync(path.join(RAIZ, d), { recursive: true });
+  for (const d of ["antes", "depois"]) fs.mkdirSync(path.join(ROOT, d), { recursive: true });
 
   const browser = await chromium.launch();
-  const relatorio: Record<string, unknown> = {};
+  const report: Record<string, unknown> = {};
 
-  for (const tema of ["claro", "escuro"] as const) {
-    const retratos: Record<string, Record<string, Retrato>> = { antes: {}, depois: {} };
+  for (const theme of ["claro", "escuro"] as const) {
+    const retratos: Record<string, Record<string, Snapshot>> = { antes: {}, depois: {} };
 
-    for (const lado of ["antes", "depois"] as const) {
-      const base = lado === "antes" ? ANTES : DEPOIS;
+    for (const side of ["antes", "depois"] as const) {
+      const base = side === "antes" ? BEFORE : AFTER;
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-      await entrar(page, base);
-      for (const par of TELAS) {
-        const nome = par[0];
-        const rota = par[1];
-        await abrir(page, base, rota);
-        if (tema === "escuro") {
+      await signIn(page, base);
+      for (const pair of SCREENS) {
+        const name = pair[0];
+        const route = pair[1];
+        await open(page, base, route);
+        if (theme === "escuro") {
           await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
           await page.waitForTimeout(300);
         }
-        retratos[lado]![nome] = await retratoDaTela(page);
+        retratos[side]![name] = await snapshotOfScreen(page);
         await page.screenshot({
-          path: path.join(RAIZ, lado, `${nome}-${tema}.png`),
+          path: path.join(ROOT, side, `${name}-${theme}.png`),
           fullPage: true,
         });
       }
       await page.close();
     }
 
-    // ── diferença semântica ────────────────────────────────────────────────
-    for (const par of TELAS) {
-      const nome = par[0];
-      const a = retratos["antes"]![nome]!;
-      const d = retratos["depois"]![nome]!;
+
+    for (const pair of SCREENS) {
+      const name = pair[0];
+      const a = retratos["antes"]![name]!;
+      const d = retratos["depois"]![name]!;
       const mudancas: Record<string, Record<string, string>> = {};
-      let elementosComparados = 0;
-      for (const caminho of Object.keys(a)) {
-        const ea = a[caminho];
-        const ed = d[caminho];
+      let elementsComparados = 0;
+      for (const pathLocal of Object.keys(a)) {
+        const ea = a[pathLocal];
+        const ed = d[pathLocal];
         if (!ea || !ed) continue;
-        elementosComparados++;
+        elementsComparados++;
         for (const p of PROPS) {
           if (ea[p] !== ed[p]) {
             mudancas[p] ??= {};
-            const chave = `${ea[p]} → ${ed[p]}`;
-            mudancas[p]![chave] = String((Number(mudancas[p]![chave] ?? 0) || 0) + 1);
+            const key = `${ea[p]} → ${ed[p]}`;
+            mudancas[p]![key] = String((Number(mudancas[p]![key] ?? 0) || 0) + 1);
           }
         }
       }
-      const png = compararPng(
-        path.join(RAIZ, "antes", `${nome}-${tema}.png`),
-        path.join(RAIZ, "depois", `${nome}-${tema}.png`),
+      const png = comparePng(
+        path.join(ROOT, "antes", `${name}-${theme}.png`),
+        path.join(ROOT, "depois", `${name}-${theme}.png`),
       );
-      relatorio[`${nome}/${tema}`] = {
-        elementosComparados,
-        soNoAntes: Object.keys(a).length - elementosComparados,
+      report[`${name}/${theme}`] = {
+        elementosComparados: elementsComparados,
+        soNoAntes: Object.keys(a).length - elementsComparados,
         tamanho: `${png.antes} → ${png.depois}`,
         pixelIdentico: png.iguais,
         mudancas,
@@ -140,7 +140,7 @@ function compararPng(a: string, b: string): { antes: string; depois: string; igu
     }
   }
 
-  fs.writeFileSync(path.join(RAIZ, "antes-depois.json"), JSON.stringify(relatorio, null, 2));
+  fs.writeFileSync(path.join(ROOT, "antes-depois.json"), JSON.stringify(report, null, 2));
   await browser.close();
   console.log("ok");
 })();

@@ -12,46 +12,46 @@ const dns = vi.hoisted(() => ({
   mapa: { db: "172.18.0.5", "virou-interno.exemplo": "10.0.0.7" } as Record<string, string>,
 }));
 vi.mock("node:dns/promises", () => {
-  const lookup = vi.fn(async (nome: string) => [{ address: dns.mapa[nome] ?? "93.184.216.34", family: 4 }]);
+  const lookup = vi.fn(async (name: string) => [{ address: dns.mapa[name] ?? "93.184.216.34", family: 4 }]);
   return { lookup, default: { lookup } };
 });
 
 const registry = createDefaultRegistry();
-const ENDERECO = "https://gateway.exemplo/v1";
+const ADDRESS = "https://gateway.exemplo/v1";
 
-describe("a opção existe e é executável", () => {
-  it("está na lista de quem tem chave, com o rótulo da issue", () => {
+describe("the option exists and is executable", () => {
+  it("is on the list of those who have a key, with the issue label", () => {
     expect(IDS_COM_CHAVE).toContain("custom");
     expect(PROVEDOR_POR_ID.get("custom")?.rotulo).toBe(
       "Custom provider (OpenAI-compatible)",
     );
   });
 
-  it("se declara compatível com endpoint próprio (é o que habilita o campo)", () => {
+  it("declares itself compatible with its own endpoint (this is what enables the field)", () => {
     const custom = PROVEDORES.find((p) => p.id === "custom");
     expect(custom?.aceitaEndpointProprio).toBe(true);
-    // E aponta para documentação de verdade — o link "Onde pegar a chave" do
-    // diálogo usa este campo, e ele não pode virar 404.
+
+
     expect(custom?.ondePegarAChave).toMatch(/^https:\/\//);
   });
 
-  it("no registry: SEM endereço a chamada é recusada, COM endereço vira modelo", () => {
+  it("in the registry: WITHOUT address the call is refused, WITH address becomes model", () => {
     expect(() => registry.custom!("chave", "gpt-x")).toThrow(/custom_provider_sem_base_url/);
-    expect(registry.custom!("chave", "gpt-x", ENDERECO)).toBeDefined();
+    expect(registry.custom!("chave", "gpt-x", ADDRESS)).toBeDefined();
   });
 
-  it("no ensaio (aba Teste), a mesma recusa — ensaio e produção concordam", () => {
+  it("in rehearsal (Test tab), the same refusal — rehearsal and production agree", () => {
     expect(() => buildModel("custom", "chave", "gpt-x")).toThrow(/custom_provider_sem_base_url/);
-    expect(buildModel("custom", "chave", "gpt-x", ENDERECO)).toBeDefined();
+    expect(buildModel("custom", "chave", "gpt-x", ADDRESS)).toBeDefined();
   });
 });
 
-describe("o teste de conectividade antes de salvar", () => {
+describe("the connectivity test before saving", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("sem base_url o código DIZ o que falta, sem consultar a rede", async () => {
-    const espiao = vi.fn();
-    vi.stubGlobal("fetch", espiao);
+  it("without base_url the code SAYS what is missing, without consulting the network", async () => {
+    const spy = vi.fn();
+    vi.stubGlobal("fetch", spy);
 
     expect(await validateProviderKey("custom", "sk-x")).toEqual({
       ok: false,
@@ -61,63 +61,63 @@ describe("o teste de conectividade antes de salvar", () => {
       ok: false,
       error: "base_url_ausente",
     });
-    expect(espiao).not.toHaveBeenCalled();
+    expect(spy).not.toHaveBeenCalled();
   });
 
-  it("endereço fora de http(s) é recusado antes da rede também", async () => {
-    const espiao = vi.fn();
-    vi.stubGlobal("fetch", espiao);
+  it("address outside of http(s) is refused before the network as well", async () => {
+    const spy = vi.fn();
+    vi.stubGlobal("fetch", spy);
 
     expect(await validateCustomKey("sk-x", "ftp://gw.exemplo")).toEqual({
       ok: false,
       error: "base_url_invalida",
     });
-    expect(espiao).not.toHaveBeenCalled();
+    expect(spy).not.toHaveBeenCalled();
   });
 
-  it("URL certa: barra final sai e a chamada é GET {base}/models com a chave", async () => {
-    const espiao = vi.fn().mockResolvedValue(
+  it("Right URL: trailing slash comes out and the call is GET {base}/models with the key", async () => {
+    const spy = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ data: [{ id: "gpt-x" }, { id: "" }] }), { status: 200 }),
     );
-    vi.stubGlobal("fetch", espiao);
+    vi.stubGlobal("fetch", spy);
 
     const r = await validateCustomKey("sk-certa", "https://gw.exemplo/v1/");
     expect(r).toEqual({ ok: true, models: ["gpt-x"] });
 
-    const [url, init] = espiao.mock.calls[0] as [string, RequestInit];
+    const [url, init] = spy.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://gw.exemplo/v1/models");
     expect(init.method).toBe("GET");
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer sk-certa");
   });
 
-  it("chave recusada pelo endpoint → auth_failed_401 (a frase já existe)", async () => {
+  it("key refused by endpoint → auth_failed_401 (phrase already exists)", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 401 })));
-    expect(await validateCustomKey("sk-errada", ENDERECO)).toEqual({
+    expect(await validateCustomKey("sk-errada", ADDRESS)).toEqual({
       ok: false,
       error: "auth_failed_401",
     });
   });
 
-  it("sem /models → o erro aponta a BASE URL, e não a chave", async () => {
+  it("without /models → the error points to the BASE URL, not the key", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 404 })));
-    const r = await validateCustomKey("sk-x", ENDERECO);
+    const r = await validateCustomKey("sk-x", ADDRESS);
     expect(r).toEqual({ ok: false, error: "provider_status_404" });
     if (r.ok) throw new Error("esperava a falha do /models para descrever o erro");
 
-    const descrito = descreverErroDeValidacao(r.error, "custom");
-    expect(descrito.generico).toBe(false);
-    expect(descrito.chaveErrada).toBe(false);
-    expect(descrito.frase).toMatch(/base URL/);
+    const described = descreverErroDeValidacao(r.error, "custom");
+    expect(described.generico).toBe(false);
+    expect(described.chaveErrada).toBe(false);
+    expect(described.frase).toMatch(/base URL/);
   });
 
-  it("endereço ausente também vira frase legível no cartão", () => {
-    const descrito = descreverErroDeValidacao("base_url_ausente", "custom");
-    expect(descrito.generico).toBe(false);
-    expect(descrito.frase).toMatch(/base URL/);
+  it("missing address also becomes a readable phrase on the card", () => {
+    const described = descreverErroDeValidacao("base_url_ausente", "custom");
+    expect(described.generico).toBe(false);
+    expect(described.frase).toMatch(/base URL/);
   });
 });
 
-describe("o endereço da empresa não alcança a rede interna do servidor", () => {
+describe("the company address does not reach the server's internal network", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -131,60 +131,60 @@ describe("o endereço da empresa não alcança a rede interna do servidor", () =
     ["serviço do compose (nome que resolve para IP privado)", "http://db:5432"],
     ["nome público que passou a apontar para dentro", "https://virou-interno.exemplo/v1"],
     ["literal IPv6", "http://[::1]:4000/v1"],
-  ])("teste de conexão recusa %s SEM chamar a rede", async (_rotulo, endereco) => {
-    const espiao = vi.fn();
-    vi.stubGlobal("fetch", espiao);
+  ])("connection test refuses %s WITHOUT calling the network", async (label, address) => {
+    const spy = vi.fn();
+    vi.stubGlobal("fetch", spy);
 
-    const r = await validateCustomKey("sk-x", endereco);
+    const r = await validateCustomKey("sk-x", address);
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.error).toMatch(/^unsafe_url:/);
-    expect(espiao, "a chave saiu para a rede interna").not.toHaveBeenCalled();
-    const descrito = descreverErroDeValidacao(r.error, "custom");
-    expect(descrito.generico).toBe(false);
-    expect(descrito.chaveErrada).toBe(false);
+    expect(spy, "a chave saiu para a rede interna").not.toHaveBeenCalled();
+    const described = descreverErroDeValidacao(r.error, "custom");
+    expect(described.generico).toBe(false);
+    expect(described.chaveErrada).toBe(false);
   });
 
-  it("em produção, http:// é recusado", async () => {
+  it("in production, http:// is refused", async () => {
     vi.stubEnv("NODE_ENV", "production");
-    const espiao = vi.fn();
-    vi.stubGlobal("fetch", espiao);
+    const spy = vi.fn();
+    vi.stubGlobal("fetch", spy);
 
     expect(await validateCustomKey("sk-x", "http://gw.exemplo/v1")).toEqual({
       ok: false,
       error: "unsafe_url:https_required",
     });
-    expect(espiao).not.toHaveBeenCalled();
+    expect(spy).not.toHaveBeenCalled();
   });
 
-  it("redirect não é seguido: o fetch sai com redirect manual, e um 302 vira recusa", async () => {
-    const espiao = vi
+  it("redirect is not followed: the fetch exits with manual redirect, and a 302 becomes a refusal", async () => {
+    const spy = vi
       .fn()
       .mockResolvedValue(new Response(null, { status: 302, headers: { location: "http://127.0.0.1/" } }));
-    vi.stubGlobal("fetch", espiao);
+    vi.stubGlobal("fetch", spy);
 
-    expect(await validateCustomKey("sk-x", ENDERECO)).toEqual({
+    expect(await validateCustomKey("sk-x", ADDRESS)).toEqual({
       ok: false,
       error: "unsafe_url:redirect_not_followed",
     });
-    const [, init] = espiao.mock.calls[0] as [string, RequestInit];
+    const [, init] = spy.mock.calls[0] as [string, RequestInit];
     expect(init.redirect).toBe("manual");
   });
 
-  it("no turno do agente, cada chamada passa pela régua: interno é recusado, público segue sem redirect", async () => {
-    const interno = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
-    const guardado = fetchParaDestinoDaOrganizacao(interno);
+  it("During the agent's shift, each call passes through the ruler: internal is rejected, public continues without redirect", async () => {
+    const internal = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    const stored = fetchParaDestinoDaOrganizacao(internal);
 
-    await expect(guardado("http://db/v1/chat/completions", { method: "POST" })).rejects.toThrow(
+    await expect(stored("http://db/v1/chat/completions", { method: "POST" })).rejects.toThrow(
       "unsafe_url:private_ip",
     );
-    expect(interno).not.toHaveBeenCalled();
+    expect(internal).not.toHaveBeenCalled();
 
-    await guardado("https://gw.exemplo/v1/chat/completions", { method: "POST" });
-    expect((interno.mock.calls[0] as [string, RequestInit])[1].redirect).toBe("manual");
+    await stored("https://gw.exemplo/v1/chat/completions", { method: "POST" });
+    expect((internal.mock.calls[0] as [string, RequestInit])[1].redirect).toBe("manual");
 
-    interno.mockResolvedValueOnce(new Response(null, { status: 307, headers: { location: "http://10.0.0.1/" } }));
-    await expect(guardado("https://gw.exemplo/v1/chat/completions", { method: "POST" })).rejects.toThrow(
+    internal.mockResolvedValueOnce(new Response(null, { status: 307, headers: { location: "http://10.0.0.1/" } }));
+    await expect(stored("https://gw.exemplo/v1/chat/completions", { method: "POST" })).rejects.toThrow(
       "unsafe_url:redirect_not_followed",
     );
   });
@@ -192,13 +192,13 @@ describe("o endereço da empresa não alcança a rede interna do servidor", () =
   it.each([
     ["registry do turno", () => registry.custom!("sk-x", "gpt-x", "http://127.0.0.1:4000/v1")],
     ["ensaio da aba Teste", () => buildModel("custom", "sk-x", "gpt-x", "http://127.0.0.1:4000/v1")],
-  ])("o modelo do provedor personalizado usa a régua (%s)", async (_rotulo, montar) => {
-    const espiao = vi.fn();
-    vi.stubGlobal("fetch", espiao);
+  ])("custom provider template uses ruler (%s)", async (label, build) => {
+    const spy = vi.fn();
+    vi.stubGlobal("fetch", spy);
 
-    await expect(generateText({ model: montar(), prompt: "oi", maxRetries: 0 })).rejects.toThrow(
+    await expect(generateText({ model: build(), prompt: "oi", maxRetries: 0 })).rejects.toThrow(
       /unsafe_url:private_host/,
     );
-    expect(espiao, "a chamada do modelo saiu para loopback").not.toHaveBeenCalled();
+    expect(spy, "a chamada do modelo saiu para loopback").not.toHaveBeenCalled();
   });
 });

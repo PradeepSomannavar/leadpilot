@@ -1,9 +1,9 @@
-# A cadeia `before_send` vira v5 — e só o trace muda
+# The chain `before_send` becomes v5 — and only the trace changes
 
-Fase 4, Task 3. Medido contra o banco local com um turno REAL de IA
+Phase 4, Task 3. Measured against the local bank with a REAL AI turn
 (`scripts/provoke-agent-turn.ts`), worker fresco.
 
-## O diff que é a prova
+## The diff that is the proof
 
 ```
 $ diff evidence/canais/baseline/gates.csv evidence/canais/fase4/gates.csv
@@ -11,12 +11,12 @@ $ diff evidence/canais/baseline/gates.csv evidence/canais/fase4/gates.csv
 > messaging_window,skipped,not_applicable
 ```
 
-**Uma linha acrescentada. Zero linhas alteradas.** Os oito gates originais mantêm
-veredito e ordem; o gate novo entra entre `pacing` e `spinning` e registra
-`skipped` porque o canal do turno é de auto-restrição (WAHA fala livre a qualquer
-hora — não tem janela).
+**One line added. Zero lines changed.** The original eight gates maintain
+verdict and order; the new gate enters between `pacing` and `spinning` and registers
+`skipped` because the shift channel is self-restricted (WAHA speaks freely at any
+time — there is no window).
 
-A cadeia em produção, lida do `before_send_traces`:
+The string in production, read from `before_send_traces`:
 
 ```
 stop              -> pass
@@ -30,27 +30,27 @@ case_promise      -> pass
 disclosure        -> pass
 ```
 
-## Por que a baseline v4 NÃO foi sobrescrita
+## Why was the v4 baseline NOT overwritten
 
-`evidence/canais/baseline/gates.csv` provou o que precisava provar: que as Fases 0–2
-não mudaram comportamento nenhum. Sobrescrevê-la apagaria essa prova.
+`evidence/canais/baseline/gates.csv` proved what it needed to prove: that Phases 0–2
+They didn't change any behavior. Overwriting it would erase that evidence.
 
-A referência para daqui em diante é este arquivo (`evidence/canais/fase4/gates.csv`,
-9 linhas). O `diff` acima é a ponte entre as duas, e o motivo de a diferença ser
-legítima está escrito aqui — em vez de alguém no futuro achar o diff sujo e
+The reference from now on is this file (`evidence/canais/fase4/gates.csv`,
+9 lines). The `diff` above is the bridge between the two, and why the difference is
+legitimate is written here — rather than someone in the future finding the diff dirty and
 "consertar".
 
-**Isto é mudança de trace, não de comportamento.** Nenhuma mensagem muda de destino:
-o gate só arma em canal que exige template fora da janela, e nenhuma sessão do
-ambiente é desse tipo.
+**This is a trace change, not a behavior change.** No message changes destination:
+the gate only arms on a channel that requires a template outside the window, and no session of the
+environment is of this type.
 
-## Achado do caminho: o banco local estava atrás do código
+## Finding the way: the local bank was after the code
 
-O primeiro turno provocado morreu com `column v.manifest does not exist`, depois de
-5 tentativas. Não era o gate: o merge com a `main` (79 commits) trouxe as migrations
+The first provoked turn died with `column v.manifest does not exist`, after
+5 attempts. It wasn't the gate: the merge with `main` (79 commits) brought the migrations
 `0068_skills_marketplace`, `0069_seed_platform_skills`, `0085_intent_router` e
-`0086_knowledge_searches`, e o banco local — aplicado a partir do `baseline.sql`
-ANTES do merge — não as tinha. Aplicadas, o turno passou.
+`0086_knowledge_searches`, and the local bank — applied from `baseline.sql`
+BEFORE the merge — I didn't have them. Applied, the shift passed.
 
-Lição de medição: código novo com banco velho falha por motivo que **parece** ser do
-código novo. Vale conferir o schema antes de acusar a mudança da vez.
+Measurement lesson: new code with old bank fails for reason that **seems** to be from the
+new code. It's worth checking the schema before announcing the change.

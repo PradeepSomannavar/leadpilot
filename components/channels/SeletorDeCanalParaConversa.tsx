@@ -1,5 +1,4 @@
 "use client";
-/** O seletor de canal de SAÍDA ao iniciar uma conversa nova (issue #2382). */
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -23,38 +22,31 @@ import {
 import { lerEstadoDoCanal, nomeDoCanal, rotuloDoEstadoDoCanal } from "@/lib/channels/estado";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 
-/** O que o POST precisa para abrir (ou reabrir) a conversa do contato. */
 export interface AlvoDeConversa {
   contact_id?: string;
   phone_number?: string;
   name?: string;
 }
 
-/** Tom do badge de estado — mesma régua dos badges do produto. */
-const TOM: Record<string, "success" | "warning" | "error" | "neutral"> = {
+const TONE: Record<string, "success" | "warning" | "error" | "neutral"> = {
   success: "success",
   warning: "warning",
   error: "error",
   neutral: "neutral",
 };
 
-interface PropsDoSeletor {
-  /** Quem APARECE — já filtrado por `candidatosParaConversaNova`. */
+interface PropsOfSelector {
   candidatos: ChannelSession[];
   abrindo: boolean;
   aoEscolher: (channel_session_id: string) => void;
   aoCancelar: () => void;
 }
 
-/**
- * Uma opção por linha: nome amigável, número, tipo/provedor e estado — os
- * quatro que a issue #2382 pede ver "para cada opção".
- */
-function OpcaoDeCanal({
-  canal,
-  escolhido,
-  elegivel,
-  aoMudar,
+function OptionOfChannel({
+  canal: channel,
+  escolhido: chosen,
+  elegivel: eligible,
+  aoMudar: onChangeLocal,
 }: {
   canal: ChannelSession;
   escolhido: boolean;
@@ -62,37 +54,37 @@ function OpcaoDeCanal({
   aoMudar: () => void;
 }) {
   const t = useT();
-  const nome = nomeDoCanal(canal, t);
-  const numero = phoneForDisplay(canal.phone_number);
-  const tipo = rotuloDoTipoDeCanal(canal.provider);
-  const estado = lerEstadoDoCanal(canal.status);
+  const nameLocal = nomeDoCanal(channel, t);
+  const number = phoneForDisplay(channel.phone_number);
+  const typeLocal = rotuloDoTipoDeCanal(channel.provider);
+  const state = lerEstadoDoCanal(channel.status);
 
   return (
     <label
       className={[
         "flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors",
-        escolhido ? "border-primary bg-primary/5" : "border-border bg-background hover:bg-muted/60",
-        !elegivel ? "cursor-not-allowed opacity-60" : "",
+        chosen ? "border-primary bg-primary/5" : "border-border bg-background hover:bg-muted/60",
+        !eligible ? "cursor-not-allowed opacity-60" : "",
       ].join(" ")}
     >
       <input
         type="radio"
         name="canal-para-conversa-nova"
-        value={canal.id}
-        checked={escolhido}
-        disabled={!elegivel}
-        onChange={aoMudar}
+        value={channel.id}
+        checked={chosen}
+        disabled={!eligible}
+        onChange={onChangeLocal}
         className="mt-1 shrink-0 accent-primary"
       />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-foreground">{nome}</span>
-        {numero && numero !== nome && (
-          <span className="block text-sm text-muted-foreground">{numero}</span>
+        <span className="block truncate text-sm font-medium text-foreground">{nameLocal}</span>
+        {number && number !== nameLocal && (
+          <span className="block text-sm text-muted-foreground">{number}</span>
         )}
         <span className="mt-1 flex flex-wrap items-center gap-1.5">
-          {tipo && <span className="text-xs text-muted-foreground">{tipo}</span>}
-          <Badge variant={TOM[estado.tom] ?? "neutral"} className="text-[11px] font-normal">
-            {rotuloDoEstadoDoCanal(canal.status, t)}
+          {typeLocal && <span className="text-xs text-muted-foreground">{typeLocal}</span>}
+          <Badge variant={TONE[state.tom] ?? "neutral"} className="text-[11px] font-normal">
+            {rotuloDoEstadoDoCanal(channel.status, t)}
           </Badge>
         </span>
       </span>
@@ -100,27 +92,21 @@ function OpcaoDeCanal({
   );
 }
 
-/**
- * O diálogo. Só é montado quando há escolha pendente, então a seleção nasce
- * preenchida com o primeiro canal elegível — "cancelar" não tem como deixar o …
- */
 export function SeletorDeCanalParaConversa({
-  candidatos,
-  abrindo,
-  aoEscolher,
-  aoCancelar,
-}: PropsDoSeletor) {
+  candidatos: candidates,
+  abrindo: opening,
+  aoEscolher: onChoose,
+  aoCancelar: onCancel,
+}: PropsOfSelector) {
   const t = useT();
-  const elegiveis = elegiveisParaConversaNova(candidatos);
-  const [marcado, setMarcado] = useState<string | null>(null);
+  const eligibleItems = elegiveisParaConversaNova(candidates);
+  const [marked, setMarked] = useState<string | null>(null);
 
-  // O marcado só vale se ainda for um canal elegível: a lista é assíncrona e
-  // pode mudar (canal caiu) enquanto o diálogo está aberto.
-  const ativo =
-    marcado && elegiveis.some((c) => c.id === marcado) ? marcado : (elegiveis[0]?.id ?? null);
+  const active =
+    marked && eligibleItems.some((c) => c.id === marked) ? marked : (eligibleItems[0]?.id ?? null);
 
   return (
-    <Dialog open onOpenChange={(aberto) => { if (!aberto) aoCancelar(); }}>
+    <Dialog open onOpenChange={(openLocal) => { if (!openLocal) onCancel(); }}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{t("Choose the channel to start the conversation")}</DialogTitle>
@@ -130,27 +116,27 @@ export function SeletorDeCanalParaConversa({
         </DialogHeader>
 
         <div role="radiogroup" aria-label={t("Available channels")} className="space-y-2">
-          {candidatos.map((canal) => (
-            <OpcaoDeCanal
-              key={canal.id}
-              canal={canal}
-              escolhido={ativo === canal.id}
-              elegivel={elegiveis.some((e) => e.id === canal.id)}
-              aoMudar={() => setMarcado(canal.id)}
+          {candidates.map((channelLocal) => (
+            <OptionOfChannel
+              key={channelLocal.id}
+              canal={channelLocal}
+              escolhido={active === channelLocal.id}
+              elegivel={eligibleItems.some((e) => e.id === channelLocal.id)}
+              aoMudar={() => setMarked(channelLocal.id)}
             />
           ))}
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={aoCancelar} disabled={abrindo}>
+          <Button variant="outline" onClick={onCancel} disabled={opening}>
             {t("Cancel")}
           </Button>
           <Button
-            onClick={() => { if (ativo) aoEscolher(ativo); }}
-            disabled={!ativo || abrindo}
-            aria-busy={abrindo}
+            onClick={() => { if (active) onChoose(active); }}
+            disabled={!active || opening}
+            aria-busy={opening}
           >
-            {abrindo ? t("Opening…") : t("Start conversation")}
+            {opening ? t("Opening…") : t("Start conversation")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -158,35 +144,29 @@ export function SeletorDeCanalParaConversa({
   );
 }
 
-/**
- * O fluxo completo: decidir se há escolha, abrir a conversa pelo canal certo e
- * devolver o diálogo pronto para renderizar.
- */
 export function useConversaNovaComEscolhaDeCanal(opts: {
   aoAbrir: (conversationId: string) => Promise<void> | void;
 }) {
   const t = useT();
-  const canais = useChannelSessions();
-  const [pendente, setPendente] = useState<AlvoDeConversa | null>(null);
-  const [abrindo, setAbrindo] = useState(false);
+  const channels = useChannelSessions();
+  const [pending, setPending] = useState<AlvoDeConversa | null>(null);
+  const [openingLocal, setOpening] = useState(false);
 
-  const candidatos = candidatosParaConversaNova(canais.data);
+  const candidatesLocal = candidatosParaConversaNova(channels.data);
 
-  /** A lista, garantida na hora de DECIDIR. */
-  async function listaDeCanais(): Promise<ChannelSession[] | undefined> {
-    if (canais.data) return canais.data;
-    if (canais.isError) return undefined;
-    return canais.refetch();
+  async function listOfChannels(): Promise<ChannelSession[] | undefined> {
+    if (channels.data) return channels.data;
+    if (channels.isError) return undefined;
+    return channels.refetch();
   }
 
-  /** Faz o POST. Não mexe em `abrindo` — quem decide quando abrir manda nele. */
-  async function executar(alvo: AlvoDeConversa, channelSessionId?: string) {
+  async function execute(target: AlvoDeConversa, channelSessionId?: string) {
     try {
       const res = await fetch("/api/v1/conversations/open-with-contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...alvo,
+          ...target,
           ...(channelSessionId ? { channel_session_id: channelSessionId } : {}),
         }),
       });
@@ -203,47 +183,43 @@ export function useConversaNovaComEscolhaDeCanal(opts: {
     }
   }
 
-  async function iniciarConversa(alvo: AlvoDeConversa) {
-    if (abrindo) return;
-    setAbrindo(true);
+  async function startConversation(targetLocal: AlvoDeConversa) {
+    if (openingLocal) return;
+    setOpening(true);
     try {
-      const lista = await listaDeCanais();
-      const elegiveis = elegiveisParaConversaNova(candidatosParaConversaNova(lista));
-      // Só há o que escolher com DOIS ou mais canais elegíveis — com um, a
-      // escolha já está feita (critério de aceite: o fluxo segue direto).
-      if (elegiveis.length > 1) {
-        setPendente(alvo);
+      const list = await listOfChannels();
+      const eligibleItemsLocal = elegiveisParaConversaNova(candidatosParaConversaNova(list));
+      if (eligibleItemsLocal.length > 1) {
+        setPending(targetLocal);
         return;
       }
-      await executar(alvo, elegiveis[0]?.id);
+      await execute(targetLocal, eligibleItemsLocal[0]?.id);
     } finally {
-      setAbrindo(false);
+      setOpening(false);
     }
   }
 
-  function escolher(channelSessionId: string) {
-    const alvo = pendente;
-    setPendente(null);
-    if (!alvo) return;
-    setAbrindo(true);
-    void executar(alvo, channelSessionId).finally(() => setAbrindo(false));
+  function choose(channelSessionId: string) {
+    const targetLocal2 = pending;
+    setPending(null);
+    if (!targetLocal2) return;
+    setOpening(true);
+    void execute(targetLocal2, channelSessionId).finally(() => setOpening(false));
   }
 
-  function cancelar() {
-    if (!abrindo) setPendente(null);
+  function cancel() {
+    if (!openingLocal) setPending(null);
   }
 
   return {
-    iniciarConversa,
-    /** Uma requisição em voo — quem renderiza desabilita o botão dela. */
-    abrindo,
-    /** Renderizar incondicionalmente; fica `null` quando não há escolha. */
-    seletor: pendente ? (
+    iniciarConversa: startConversation,
+    abrindo: openingLocal,
+    seletor: pending ? (
       <SeletorDeCanalParaConversa
-        candidatos={candidatos}
-        abrindo={abrindo}
-        aoEscolher={escolher}
-        aoCancelar={cancelar}
+        candidatos={candidatesLocal}
+        abrindo={openingLocal}
+        aoEscolher={choose}
+        aoCancelar={cancel}
       />
     ) : null,
   };

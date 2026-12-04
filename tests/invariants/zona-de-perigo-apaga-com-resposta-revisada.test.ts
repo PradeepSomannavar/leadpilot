@@ -15,8 +15,8 @@ function sql(script: string): string {
 }
 
 const ORG = "94900000-0000-4000-8000-000000000001";
-const VIZINHA = "94900000-0000-4000-8000-000000000002";
-const DONO = "94900000-1111-4000-8000-000000000001";
+const NEIGHBOR = "94900000-0000-4000-8000-000000000002";
+const OWNER = "94900000-1111-4000-8000-000000000001";
 
 type Semente = {
   org: string;
@@ -31,7 +31,7 @@ type Semente = {
   versao: string;
 };
 
-function semear(org: string, tag: string): Semente {
+function seed(org: string, tag: string): Semente {
   const s: Semente = {
     org,
     sess: `94900000-0000-4000-8000-0000000000${tag}`,
@@ -114,23 +114,23 @@ let A: Semente;
 let B: Semente;
 
 beforeAll(() => {
-  A = semear(ORG, "01");
-  B = semear(VIZINHA, "02");
+  A = seed(ORG, "01");
+  B = seed(NEIGHBOR, "02");
 });
 
-function contar(org: string, tabela: string, onde = ""): number {
-  return Number(sql(`select count(*) from public.${tabela} where organization_id = '${org}' ${onde};`));
+function count(org: string, table: string, where = ""): number {
+  return Number(sql(`select count(*) from public.${table} where organization_id = '${org}' ${where};`));
 }
 
-describe("apagar dados operacionais alcança quem já enviou resposta revisada", () => {
-  it("ANTES: a resposta revisada está ligada à mensagem (controle positivo)", () => {
-    expect(contar(ORG, "ai_reply_drafts", "and message_id is not null")).toBe(2);
-    expect(contar(ORG, "messages")).toBe(2);
+describe("deleting operational data reaches those who have already sent a revised response", () => {
+  it("BEFORE: the revised response is linked to the message (positive control)", () => {
+    expect(count(ORG, "ai_reply_drafts", "and message_id is not null")).toBe(2);
+    expect(count(ORG, "messages")).toBe(2);
   });
 
-  it("apagar a MENSAGEM por motivo alheio à resposta NÃO leva a resposta revisada", () => {
+  it("deleting the MESSAGE for reasons unrelated to the response DOES NOT lead to the revised response", () => {
     sql(`delete from public.messages where organization_id = '${ORG}' and id = '${A.msgEco}';`);
-    expect(contar(ORG, "ai_reply_drafts")).toBe(2);
+    expect(count(ORG, "ai_reply_drafts")).toBe(2);
     expect(
       sql(`select approved_body from public.ai_reply_drafts
             where organization_id = '${ORG}' and id = '94900000-aaaa-4000-8000-000000000001';`),
@@ -141,7 +141,7 @@ describe("apagar dados operacionais alcança quem já enviou resposta revisada",
     ).toBe("<null>");
   });
 
-  it("a Zona de perigo apaga as raízes (sem propostas, fora do escopo deste arquivo) e a resposta revisada vai junto", () => {
+  it("the Danger Zone erases the roots (no proposals, outside the scope of this file) and the revised answer goes with it", () => {
     sql(`delete from public.messages where organization_id = '${ORG}';`);
     sql(`delete from public.conversations where organization_id = '${ORG}';`);
     sql(`delete from public.calendar_appointments where organization_id = '${ORG}';`);
@@ -149,16 +149,16 @@ describe("apagar dados operacionais alcança quem já enviou resposta revisada",
     sql(`delete from public.crm_leads where organization_id = '${ORG}';`);
     sql(`delete from public.contacts where organization_id = '${ORG}';`);
 
-    for (const tabela of ["messages", "conversations", "calendar_appointments", "orders", "crm_leads", "contacts"]) {
-      expect(`${tabela}=${contar(ORG, tabela)}`).toBe(`${tabela}=0`);
+    for (const table of ["messages", "conversations", "calendar_appointments", "orders", "crm_leads", "contacts"]) {
+      expect(`${table}=${count(ORG, table)}`).toBe(`${table}=0`);
     }
-    // O rascunho não é raiz: quem o leva é o cascade da conversa. Se ele
-    // sobrevivesse, a tela teria apagado a conversa e mantido texto privado.
-    expect(contar(ORG, "ai_reply_drafts")).toBe(0);
+
+
+    expect(count(ORG, "ai_reply_drafts")).toBe(0);
   });
 
-  it("a organização vizinha fica intacta", () => {
-    expect(contar(VIZINHA, "messages")).toBe(2);
-    expect(contar(VIZINHA, "ai_reply_drafts", "and message_id is not null")).toBe(2);
+  it("the neighboring organization remains intact", () => {
+    expect(count(NEIGHBOR, "messages")).toBe(2);
+    expect(count(NEIGHBOR, "ai_reply_drafts", "and message_id is not null")).toBe(2);
   });
 });

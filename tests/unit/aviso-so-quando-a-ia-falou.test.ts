@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const enviar = vi.fn();
+const send = vi.fn();
 
 vi.mock("@/app/api/v1/messages/_handler", () => ({
-  sendMessageHandler: (...args: unknown[]) => enviar(...args),
+  sendMessageHandler: (...args: unknown[]) => send(...args),
 }));
 vi.mock("@/lib/escalacao/atendentes", () => ({
   carregarRosterDeAtendimento: vi.fn(async () => []),
@@ -16,150 +16,150 @@ vi.mock("@/lib/logger", () => ({
 import { avisarLeadDoCrm } from "@/lib/ai/handoff/aviso-ao-lead";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
 
-type Fala = { metadata: Record<string, unknown> | null; created_at: string; status: string };
+type Speech = { metadata: Record<string, unknown> | null; created_at: string; status: string };
 
-/** Os filtros que a leitura das falas aplicou, na ordem: `[coluna, valor]`. */
-let filtros: [string, unknown][] = [];
 
-function banco(falas: Fala[] | { erro: string }) {
-  filtros = [];
+let filters: [string, unknown][] = [];
+
+function database(speeches: Speech[] | { erro: string }) {
+  filters = [];
   return {
-    from(tabela: string) {
-      if (tabela === "messages") {
-        const cadeia: Record<string, unknown> = {
-          select: () => cadeia,
-          eq: (coluna: string, valor: unknown) => {
-            filtros.push([coluna, valor]);
-            return cadeia;
+    from(table: string) {
+      if (table === "messages") {
+        const chain: Record<string, unknown> = {
+          select: () => chain,
+          eq: (column: string, value: unknown) => {
+            filters.push([column, value]);
+            return chain;
           },
-          order: () => cadeia,
+          order: () => chain,
           limit: async () =>
-            Array.isArray(falas)
-              ? { data: falas, error: null }
-              : { data: null, error: { message: falas.erro } },
+            Array.isArray(speeches)
+              ? { data: speeches, error: null }
+              : { data: null, error: { message: speeches.erro } },
         };
-        return cadeia;
+        return chain;
       }
-      if (tabela === "organizations") {
-        const cadeia: Record<string, unknown> = {
-          select: () => cadeia,
-          eq: () => cadeia,
+      if (table === "organizations") {
+        const chain: Record<string, unknown> = {
+          select: () => chain,
+          eq: () => chain,
           maybeSingle: async () => ({ data: { locale: "pt-BR" }, error: null }),
         };
-        return cadeia;
+        return chain;
       }
-      throw new Error(`tabela inesperada: ${tabela}`);
+      throw new Error(`tabela inesperada: ${table}`);
     },
   } as never;
 }
 
-const ENTRADA = {
+const ENTRY = {
   organizationId: ORG,
-  conversationId: CONVERSA,
+  conversationId: CONVERSATION,
   contactId: "22222222-2222-4222-8222-222222222222",
   reason: "low_sentiment",
 };
 
-const agora = () => new Date().toISOString();
-const horasAtras = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000).toISOString();
-const falaDaIa = (created_at: string): Fala => ({ metadata: null, created_at, status: "sent" });
-const aviso = (created_at: string, status = "sent"): Fala => ({
+const now = () => new Date().toISOString();
+const hoursBehind = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000).toISOString();
+const speechOfIa = (created_at: string): Speech => ({ metadata: null, created_at, status: "sent" });
+const notice = (created_at: string, status = "sent"): Speech => ({
   metadata: { aviso_de_escalacao: true, handoff_reason: "low_sentiment" },
   created_at,
   status,
 });
 
 beforeEach(() => {
-  enviar.mockReset();
-  enviar.mockResolvedValue({ status: "sent", error_code: null });
+  send.mockReset();
+  send.mockResolvedValue({ status: "sent", error_code: null });
 });
 
-describe("guarda 1 — a IA precisa ter falado nesta conversa", () => {
-  it("IA que nunca falou na conversa não tem retirada a anunciar: nada sai", async () => {
-    const r = await avisarLeadDoCrm(banco([]), ENTRADA);
+describe("guard 1 — the AI needs to have spoken in this conversation", () => {
+  it("AI that never spoke in the conversation has no withdrawal to announce: nothing comes out", async () => {
+    const r = await avisarLeadDoCrm(database([]), ENTRY);
     expect(r).toEqual({ avisado: false, porque: "ia_nunca_falou_nesta_conversa" });
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("aviso anterior NÃO conta como fala da IA — senão o primeiro aviso indevido legitimaria o segundo", async () => {
-    // O caso da repetição: a ÚNICA linha `sent_via='ai'` é o próprio aviso do
-    // disparo anterior, e ele é velho o bastante para a guarda 2 não barrar.
-    const r = await avisarLeadDoCrm(banco([aviso(horasAtras(30))]), ENTRADA);
+  it("previous warning does NOT count as AI speech — otherwise the first undue warning would legitimize the second", async () => {
+
+
+    const r = await avisarLeadDoCrm(database([notice(hoursBehind(30))]), ENTRY);
     expect(r).toEqual({ avisado: false, porque: "ia_nunca_falou_nesta_conversa" });
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("a IA falou e não há aviso: a frase sai, uma vez", async () => {
-    const r = await avisarLeadDoCrm(banco([falaDaIa(agora())]), ENTRADA);
+  it("the AI has spoken and there is no warning: the sentence comes out, once", async () => {
+    const r = await avisarLeadDoCrm(database([speechOfIa(now())]), ENTRY);
     expect(r).toEqual({ avisado: true });
-    expect(enviar).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it("agente externo via MCP (falas gravadas como 'system'): a frase sai, uma vez", async () => {
-    const r = await avisarLeadDoCrm(banco([]), { ...ENTRADA, origem: "mcp_externo" });
+  it("external agent via MCP (speech recorded as 'system'): the sentence comes out, once", async () => {
+    const r = await avisarLeadDoCrm(database([]), { ...ENTRY, origem: "mcp_externo" });
     expect(r).toEqual({ avisado: true });
-    expect(enviar).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it("a exceção é SÓ do MCP externo: sentimento sem fala da IA continua calado", async () => {
-    const r = await avisarLeadDoCrm(banco([]), { ...ENTRADA, origem: "sentimento" });
+  it("the exception is ONLY the external MCP: AI's speechless feeling remains silent", async () => {
+    const r = await avisarLeadDoCrm(database([]), { ...ENTRY, origem: "sentimento" });
     expect(r).toEqual({ avisado: false, porque: "ia_nunca_falou_nesta_conversa" });
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 });
 
-describe("guarda 2 — um aviso por conversa a cada 24 h", () => {
-  it("aviso recente ENTREGUE: não repete, e o desfecho diz que o cliente foi avisado", async () => {
-    // Sem isto a Central escreveria "O cliente NÃO foi avisado (motivo
-    // desconhecido)" para quem recebeu o aviso há uma hora.
-    const r = await avisarLeadDoCrm(banco([aviso(horasAtras(1)), falaDaIa(horasAtras(2))]), ENTRADA);
+describe("guard 2 — one warning per conversation every 24 hours", () => {
+  it("recent notice DELIVERED: does not repeat, and the outcome says that the customer was notified", async () => {
+
+
+    const r = await avisarLeadDoCrm(database([notice(hoursBehind(1)), speechOfIa(hoursBehind(2))]), ENTRY);
     expect(r).toEqual({ avisado: true });
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("aviso recente NA FILA (canal fora): não repete, e o desfecho diz que está na fila", async () => {
-    // `queued` é o que o session-reconciler reenvia — foi esse o mecanismo das
-    // quatro repetições do incidente.
-    const r = await avisarLeadDoCrm(banco([aviso(horasAtras(1), "queued"), falaDaIa(horasAtras(2))]), ENTRADA);
+  it("recent warning IN THE QUEUE (channel outside): does not repeat, and the outcome says it is in the queue", async () => {
+
+
+    const r = await avisarLeadDoCrm(database([notice(hoursBehind(1), "queued"), speechOfIa(hoursBehind(2))]), ENTRY);
     expect(r).toEqual({
       avisado: false,
       porque: "aviso_ja_enviado_na_janela",
       motivoCodigo: "na_fila_canal_fora",
     });
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it("aviso recente que FALHOU não conta: o cliente nunca o recebeu, a frase sai", async () => {
-    const r = await avisarLeadDoCrm(banco([aviso(horasAtras(1), "failed"), falaDaIa(horasAtras(2))]), ENTRADA);
+  it("recent warning that FAILED does not count: the customer never received it, the sentence comes out", async () => {
+    const r = await avisarLeadDoCrm(database([notice(hoursBehind(1), "failed"), speechOfIa(hoursBehind(2))]), ENTRY);
     expect(r).toEqual({ avisado: true });
-    expect(enviar).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it("aviso VELHO (25 h) não bloqueia o novo — a passagem honesta de amanhã avisa", async () => {
-    const r = await avisarLeadDoCrm(banco([aviso(horasAtras(25)), falaDaIa(horasAtras(26))]), ENTRADA);
+  it("OLD warning (25 h) does not block the new one — tomorrow's honest passage warns", async () => {
+    const r = await avisarLeadDoCrm(database([notice(hoursBehind(25)), speechOfIa(hoursBehind(26))]), ENTRY);
     expect(r).toEqual({ avisado: true });
-    expect(enviar).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("a leitura das falas", () => {
-  it("filtra pela organização E pela conversa — o cliente é service role, sem RLS", async () => {
-    await avisarLeadDoCrm(banco([falaDaIa(agora())]), ENTRADA);
-    expect(filtros).toEqual(
+describe("reading the lines", () => {
+  it("filters by organization AND conversation — the customer is a service role, without RLS", async () => {
+    await avisarLeadDoCrm(database([speechOfIa(now())]), ENTRY);
+    expect(filters).toEqual(
       expect.arrayContaining([
         ["organization_id", ORG],
-        ["conversation_id", CONVERSA],
+        ["conversation_id", CONVERSATION],
         ["direction", "outbound"],
         ["sent_via", "ai"],
       ]),
     );
   });
 
-  it("leitura que falha não avisa (fail-closed) e diz por quê", async () => {
-    const r = await avisarLeadDoCrm(banco({ erro: "PostgREST fora" }), ENTRADA);
+  it("reading that fails does not warn (fail-closed) and says why", async () => {
+    const r = await avisarLeadDoCrm(database({ erro: "PostgREST fora" }), ENTRY);
     expect(r).toEqual({ avisado: false, porque: "falas_da_ia_nao_lidas" });
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 });

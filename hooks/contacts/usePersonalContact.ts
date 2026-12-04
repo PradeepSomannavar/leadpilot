@@ -5,10 +5,6 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 import type { Contact } from "@/lib/types/contacts";
 
-/**
- * Marca/desmarca o contato como pessoal (spec 21 — botão no cabeçalho da
- * conversa e na ficha do contato).
- */
 export function useMarkPersonalContact(id: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -23,7 +19,6 @@ export function useMarkPersonalContact(id: string) {
   });
 }
 
-/** O desmarcar: mesma rota, verbo DELETE (D8 — não reativa nada). */
 export function useUnmarkPersonalContact(id: string) {
   const qc = useQueryClient();
   return useMutation({

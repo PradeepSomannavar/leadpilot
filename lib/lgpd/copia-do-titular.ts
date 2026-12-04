@@ -1,11 +1,8 @@
-/**
- * A CÓPIA QUE O TITULAR RECEBE — o `data.json` que vai por link no e-mail de
- * acesso, no Brasil e fora dele (doc 103, resposta A; Portugal desde o #2354).
- */
+
 import type { OrigemDaPassagem } from "@/lib/escalacao/passagem";
 import type { ExportPayload } from "@/lib/lgpd/export-collector";
 
-/** Seções que não vão no arquivo. */
+
 export const SECOES_DA_EQUIPE = {
   conversation_notes:
     "internal note: what the team noted for the team in the conversation, with the name of whoever wrote it and the attachment's path in storage (in Portugal, the text and the date come back: `NOTAS_SOBRE_O_TITULAR`)",
@@ -14,10 +11,7 @@ export const SECOES_DA_EQUIPE = {
     "Hub notification TO the team about the appointment (record outcome, review recovery): an internal task, not their data",
 } as const satisfies Partial<Record<keyof ExportPayload, string>>;
 
-/**
- * As seções que vão ao titular, e por quê. Seção com campos em
- * `CAMPOS_DA_EQUIPE` vai sem eles.
- */
+
 export const O_QUE_FICA = {
   request_id: "their request's reference number (the email quotes the beginning)",
   organization_id: "the \"internal ID\" the PDF already prints for support",
@@ -93,18 +87,15 @@ export const O_QUE_FICA = {
   reply_drafts: "the replies suggested to them and the review (the PDF already delivers it)",
 } as const;
 
-/** Toda seção do payload decidida: a que falta não compila. */
-const _todaSecaoDecidida = { ...O_QUE_FICA, ...SECOES_DA_EQUIPE } satisfies Record<keyof ExportPayload, string>;
-void _todaSecaoDecidida;
 
-/**
- * O título, o resumo e o bloqueio do caso são digitados por quem ABRE o caso, e
- * só a IA abre (`openCase`, `lib/agent-engine/agent/human-cases.ts`):
- */
-const TEXTO_DA_IA_NO_CASO =
+const _everySectionDecided = { ...O_QUE_FICA, ...SECOES_DA_EQUIPE } satisfies Record<keyof ExportPayload, string>;
+void _everySectionDecided;
+
+
+const TEXT_OF_AI_IN_CASE =
   "what the AI (or the system, in the fail-safe) typed when opening the case, for the team's queue (doc 110, 1A)";
 
-/** Campos que saem de cada linha da seção (ou do objeto, quando a seção é um só). */
+
 export const CAMPOS_DA_EQUIPE: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   honorarios_contratos: {
     repasse_advogado_pct: "how much the firm passes on to the lawyer: internal split, not their data",
@@ -121,9 +112,9 @@ export const CAMPOS_DA_EQUIPE: Readonly<Record<string, Readonly<Record<string, s
     metadata: "case engine metadata: stores the (masked) phone of the notified on-call person and internal keys",
   },
   cases: {
-    title: TEXTO_DA_IA_NO_CASO,
-    summary: TEXTO_DA_IA_NO_CASO,
-    blocker: TEXTO_DA_IA_NO_CASO,
+    title: TEXT_OF_AI_IN_CASE,
+    summary: TEXT_OF_AI_IN_CASE,
+    blocker: TEXT_OF_AI_IN_CASE,
   },
   demandas: {
     assunto:
@@ -144,10 +135,7 @@ export const CAMPOS_DA_EQUIPE: Readonly<Record<string, Readonly<Record<string, s
   "b2b.linhas_importadas": { error: "internal error of the spreadsheet import" },
 };
 
-/**
- * As notas que a equipe escreve SOBRE o titular (doc 110, 3A). Saem no Brasil
- * (doc 103, A); em Portugal ficam — ver o cabeçalho.
- */
+
 export const NOTAS_SOBRE_O_TITULAR: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   sales: { notes: "note the agent wrote on the tab" },
   "b2b.pessoa": { notes: "team note about the person in the company base" },
@@ -159,264 +147,222 @@ export const NOTAS_SOBRE_O_TITULAR: Readonly<Record<string, Readonly<Record<stri
   },
 };
 
-/**
- * Os países em que as notas sobre o titular vão no arquivo (doc 110, 3A). O
- * dono decidiu Portugal; país novo entra aqui por decisão, não por herança.
- */
-const PAISES_QUE_RECEBEM_AS_NOTAS = new Set(["PT"]);
 
-/**
- * A origem em que a LINHA garante que o `content` foi escrito por uma pessoa da
- * equipe (`app/api/v1/ai/cases/[id]/reply`).
- */
-const ORIGEM_ESCRITA_PELA_EQUIPE: OrigemDaPassagem = "caso_escalado";
+const COUNTRIES_RECEIVING_NOTES = new Set(["PT"]);
 
-/**
- * As origens em que o texto livre da passagem — `title` (o `cliente_quer`),
- * `tentativas` (o `o_que_tentei`) e `content` (o `por_que`/`reason`) — foi …
- */
-const ORIGENS_DIGITADAS_PELA_IA: ReadonlySet<string> = new Set<OrigemDaPassagem>([
+
+const SOURCE_WRITING_BY_TEAM: OrigemDaPassagem = "caso_escalado";
+
+
+const SOURCES_TYPED_BY_AI: ReadonlySet<string> = new Set<OrigemDaPassagem>([
   "ferramenta_do_modelo",
   "mcp_externo",
 ]);
 
-/**
- * O `body` de evento de caso com estes atores é texto escrito PARA a equipe por
- * quem não se sabe se é IA ou pessoa, e sai em todo país (doc 110, 1A) — a …
- */
-const ATORES_DO_CASO_QUE_ESCREVEM_PARA_A_EQUIPE = new Set(["agent"]);
 
-/** As chaves de banco que ficam, e por quê — ver o item 1 do cabeçalho. */
-const CHAVES_QUE_FICAM = new Set(["external_id"]);
+const CASE_ACTORS_WRITING_TO_TEAM = new Set(["agent"]);
 
-const ehChaveDeBanco = (campo: string) =>
-  !CHAVES_QUE_FICAM.has(campo) && (campo === "id" || campo.endsWith("_id"));
 
-type Objeto = Record<string, unknown>;
+const KEYS_THAT_REMAIN = new Set(["external_id"]);
 
-const ehObjeto = (v: unknown): v is Objeto => typeof v === "object" && v !== null && !Array.isArray(v);
+const isKeyOfDatabase = (field: string) =>
+  !KEYS_THAT_REMAIN.has(field) && (field === "id" || field.endsWith("_id"));
 
-/** As linhas de uma seção: os itens da lista, ou o próprio objeto. */
-const linhasDe = (v: unknown): Objeto[] =>
-  Array.isArray(v) ? v.filter(ehObjeto) : ehObjeto(v) ? [v] : [];
+type Object = Record<string, unknown>;
 
-/**
- * As ações da IA sem o que ela digitou (doc 110, 1A): da forma de
- * `toolCallsParaOTitular` (passo → chamadas → args) ficam só `step` …
- */
-function soOQueAIaFez(toolCalls: unknown): unknown[] {
-  return linhasDe(toolCalls).map((passo) => ({
-    ...(passo.step !== undefined ? { step: passo.step } : {}),
-    ...(typeof passo.tool_name === "string" ? { tool_name: passo.tool_name } : {}),
-    ...(passo.redacted === true ? { redacted: true } : {}),
-    tool_calls: linhasDe(passo.tool_calls).map((c) => ({
+const isObject = (v: unknown): v is Object => typeof v === "object" && v !== null && !Array.isArray(v);
+
+
+const rowsOf = (v: unknown): Object[] =>
+  Array.isArray(v) ? v.filter(isObject) : isObject(v) ? [v] : [];
+
+
+function onlyAiActions(toolCalls: unknown): unknown[] {
+  return rowsOf(toolCalls).map((step) => ({
+    ...(step.step !== undefined ? { step: step.step } : {}),
+    ...(typeof step.tool_name === "string" ? { tool_name: step.tool_name } : {}),
+    ...(step.redacted === true ? { redacted: true } : {}),
+    tool_calls: rowsOf(step.tool_calls).map((c) => ({
       tool_name: typeof c.tool_name === "string" ? c.tool_name : "unknown",
     })),
   }));
 }
 
-// A projeção — linha a linha, sem cópia profunda do payload (#2576)
 
-/**
- * O país decidido UMA vez na entrada: daí para baixo a projeção inteira depende
- * só deste objeto, e é o mesmo objeto que o escritor em partes usa — não existe …
- */
-interface Projecao {
-  /** Doc 110, 3A: as seis notas da equipe sobre ele voltam em Portugal. */
+
+
+interface Projection {
+
   recebeAsNotas: boolean;
 }
 
-const projecaoDe = (pais: string): Projecao => ({
-  recebeAsNotas: PAISES_QUE_RECEBEM_AS_NOTAS.has(pais),
+const projectionOf = (country: string): Projection => ({
+  recebeAsNotas: COUNTRIES_RECEIVING_NOTES.has(country),
 });
 
-/**
- * As chaves que saem de UMA linha. Aqui só há DELEÇÃO (mais o `tool_calls` das
- * ações da IA, que `projetaLinha` reescreve) — e é isto que a cópia profunda de …
- */
-function chavesQueSaoDaLinha(secao: string, linha: Objeto, p: Projecao): Set<string> {
-  const saida = new Set<string>();
-  const campos = CAMPOS_DA_EQUIPE[secao];
-  if (campos) for (const campo of Object.keys(campos)) saida.add(campo);
+
+function keysThatAreOfRow(section: string, row: Object, p: Projection): Set<string> {
+  const output = new Set<string>();
+  const fields = CAMPOS_DA_EQUIPE[section];
+  if (fields) for (const field of Object.keys(fields)) output.add(field);
   if (!p.recebeAsNotas) {
-    const notas = NOTAS_SOBRE_O_TITULAR[secao];
-    if (notas) for (const campo of Object.keys(notas)) saida.add(campo);
+    const notes = NOTAS_SOBRE_O_TITULAR[section];
+    if (notes) for (const field of Object.keys(notes)) output.add(field);
   }
-  if (secao === "passagens") {
-    // Antes de `origem` sair (doc 110, 1A): sem ele a régua não sabe mais quem
-    // digitou, e a ordem das duas decisões é a do cabeçalho — a de 1A primeiro.
-    if (linha.origem !== ORIGEM_ESCRITA_PELA_EQUIPE) saida.add("content");
-    if (ORIGENS_DIGITADAS_PELA_IA.has(String(linha.origem))) {
-      saida.add("title");
-      saida.add("tentativas");
+  if (section === "passagens") {
+
+
+    if (row.origem !== SOURCE_WRITING_BY_TEAM) output.add("content");
+    if (SOURCES_TYPED_BY_AI.has(String(row.origem))) {
+      output.add("title");
+      output.add("tentativas");
     }
   }
-  if (secao === "case_events") {
-    const ator = String(linha.actor_kind);
-    if (ATORES_DO_CASO_QUE_ESCREVEM_PARA_A_EQUIPE.has(ator) || (!p.recebeAsNotas && ator === "human")) {
-      saida.add("body");
+  if (section === "case_events") {
+    const actor = String(row.actor_kind);
+    if (CASE_ACTORS_WRITING_TO_TEAM.has(actor) || (!p.recebeAsNotas && actor === "human")) {
+      output.add("body");
     }
   }
-  for (const campo of Object.keys(linha)) if (ehChaveDeBanco(campo)) saida.add(campo);
-  return saida;
+  for (const field of Object.keys(row)) if (isKeyOfDatabase(field)) output.add(field);
+  return output;
 }
 
-/**
- * Uma linha projetada, num objeto NOVO — a linha de origem nunca é mutada, e o
- * PDF segue desenhado do payload inteiro.
- */
-function projetaLinha(secao: string, linha: Objeto, p: Projecao): Objeto {
-  const fora = chavesQueSaoDaLinha(secao, linha, p);
-  const projetada: Objeto = {};
-  for (const campo of Object.keys(linha)) if (!fora.has(campo)) projetada[campo] = linha[campo];
-  // Reatribuição na chave JÁ EXISTENTE não muda a posição dela no objeto — é a
-  // mesma ordem que `run.tool_calls = soOQueAIaFez(...)` dava na cópia de antes.
-  if (secao === "ai_agent_runs") projetada.tool_calls = soOQueAIaFez(linha.tool_calls);
-  return projetada;
+
+function projectRow(section: string, row: Object, p: Projection): Object {
+  const outside = keysThatAreOfRow(section, row, p);
+  const projected: Object = {};
+  for (const field of Object.keys(row)) if (!outside.has(field)) projected[field] = row[field];
+
+
+  if (section === "ai_agent_runs") projected.tool_calls = onlyAiActions(row.tool_calls);
+  return projected;
 }
 
-/** Em Portugal a seção de notas volta com SÓ o texto e a data (doc 110, 3A). */
-function linhaDoTitulo(secao: string, linha: Objeto, p: Projecao): Objeto {
-  if (secao !== "conversation_notes" || !p.recebeAsNotas) return linha;
-  // O anexo fica fora: o arquivo levaria o caminho interno no armazenamento e o
-  // nome de quem escreveu (art. 15.º, n.º 4: protege OUTRAS pessoas).
-  return { body: linha.body, created_at: linha.created_at };
+
+function rowOfTitle(section: string, row: Object, p: Projection): Object {
+  if (section !== "conversation_notes" || !p.recebeAsNotas) return row;
+
+
+  return { body: row.body, created_at: row.created_at };
 }
 
-/**
- * Uma seção projetada. `contact` e `art15` são objetos (e viram uma "linha"
- * para a régua de chave de banco, como na cópia de antes);
- */
-function projetaSecao(secao: string, valor: unknown, p: Projecao): unknown {
-  if (Array.isArray(valor)) {
-    const projetadas: unknown[] = [];
-    for (let i = 0; i < valor.length; i++) {
-      const item = valor[i];
-      // O que não é objeto não tem chave de banco a tirar; `undefined` de array
-      // é `null` no JSON, como deixava a cópia profunda de antes (`stringify` …
-      projetadas.push(ehObjeto(item) ? projetaLinha(secao, linhaDoTitulo(secao, item, p), p) : (item ?? null));
+
+function projectSection(section: string, value: unknown, p: Projection): unknown {
+  if (Array.isArray(value)) {
+    const projected: unknown[] = [];
+    for (let i = 0; i < value.length; i++) {
+      const item = value[i];
+
+
+      projected.push(isObject(item) ? projectRow(section, rowOfTitle(section, item, p), p) : (item ?? null));
     }
-    return projetadas;
+    return projected;
   }
-  if (secao === "b2b" && ehObjeto(valor)) {
-    const agrupada: Objeto = {};
-    for (const [chave, bloco] of Object.entries(valor)) {
-      if (bloco === undefined) continue;
-      agrupada[chave] = projetaSecao(`b2b.${chave}`, bloco, p);
+  if (section === "b2b" && isObject(value)) {
+    const grouped: Object = {};
+    for (const [key, block] of Object.entries(value)) {
+      if (block === undefined) continue;
+      grouped[key] = projectSection(`b2b.${key}`, block, p);
     }
-    return agrupada;
+    return grouped;
   }
-  return ehObjeto(valor) ? projetaLinha(secao, valor, p) : valor;
+  return isObject(value) ? projectRow(section, value, p) : value;
 }
 
-/**
- * As seções do arquivo, na ordem em que saem: o payload, menos o que é da
- * equipe.
- */
-function* planoDeSecoes(data: ExportPayload, pais: string): Generator<[string, unknown]> {
-  const daEquipe = new Set(Object.keys(SECOES_DA_EQUIPE));
-  for (const [secao, valor] of Object.entries(data)) {
-    if (valor === undefined || typeof valor === "function") continue;
-    if (secao === "conversation_notes" || daEquipe.has(secao)) continue;
-    yield [secao, valor];
+
+function* planOfSections(data: ExportPayload, country: string): Generator<[string, unknown]> {
+  const ofTeam = new Set(Object.keys(SECOES_DA_EQUIPE));
+  for (const [section, value] of Object.entries(data)) {
+    if (value === undefined || typeof value === "function") continue;
+    if (section === "conversation_notes" || ofTeam.has(section)) continue;
+    yield [section, value];
   }
-  if (PAISES_QUE_RECEBEM_AS_NOTAS.has(pais) && data.conversation_notes !== undefined) {
+  if (COUNTRIES_RECEIVING_NOTES.has(country) && data.conversation_notes !== undefined) {
     yield ["conversation_notes", data.conversation_notes];
   }
 }
 
-/**
- * O `data.json` do titular, para o país da organização (`perfil.codigo`, a
- * mesma leitura única do worker).
- */
-export function copiaDoTitular(data: ExportPayload, pais: string): Objeto {
-  const p = projecaoDe(pais);
-  const copia: Objeto = {};
-  for (const [secao, valor] of planoDeSecoes(data, pais)) copia[secao] = projetaSecao(secao, valor, p);
-  return copia;
+
+export function copiaDoTitular(data: ExportPayload, country: string): Object {
+  const p = projectionOf(country);
+  const copy: Object = {};
+  for (const [section, value] of planOfSections(data, country)) copy[section] = projectSection(section, value, p);
+  return copy;
 }
 
-// O arquivo em partes — o mesmo resultado, escrito sem materializar
 
-const INDENTE = "  ";
 
-const temJson = (valor: unknown): valor is { toJSON: () => unknown } =>
-  typeof valor === "object" &&
-  valor !== null &&
-  typeof (valor as { toJSON?: unknown }).toJSON === "function";
+const INDENT = "  ";
 
-/**
- * `JSON.stringify(valor, null, 2)` de UM valor, com o recuo do nível em que ele
- * vai dentro do documento — a regra é a do `JSON.stringify`, porque a escrita em …
- */
-function escrito(valor: unknown, nivel: number): string {
-  const v = temJson(valor) ? valor.toJSON() : valor;
+const hasJson = (value: unknown): value is { toJSON: () => unknown } =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof (value as { toJSON?: unknown }).toJSON === "function";
+
+
+function written(value: unknown, level: number): string {
+  const v = hasJson(value) ? value.toJSON() : value;
   if (v === null || v === undefined) return "null";
   if (typeof v === "string") return JSON.stringify(v);
   if (typeof v === "number") return Number.isFinite(v) ? String(v) : "null";
   if (typeof v === "boolean") return v ? "true" : "false";
   if (typeof v === "bigint") throw new TypeError("Do not know how to serialize a BigInt");
-  // função e símbolo: fora de objeto nem entram no JSON, de array viram null.
+
   if (typeof v !== "object") return "null";
-  const recuo = INDENTE.repeat(nivel);
-  const filho = INDENTE.repeat(nivel + 1);
+  const indent = INDENT.repeat(level);
+  const child = INDENT.repeat(level + 1);
   if (Array.isArray(v)) {
-    // Índice, e não `map`: array com buraco tem de virar `null`, como no de antes.
+
     if (v.length === 0) return "[]";
-    const itens: string[] = [];
-    for (let i = 0; i < v.length; i++) itens.push(filho + escrito(v[i], nivel + 1));
-    return `[\n${itens.join(",\n")}\n${recuo}]`;
+    const items: string[] = [];
+    for (let i = 0; i < v.length; i++) items.push(child + written(v[i], level + 1));
+    return `[\n${items.join(",\n")}\n${indent}]`;
   }
-  const campos: string[] = [];
-  for (const [chave, bruto] of Object.entries(v)) {
-    const campo = temJson(bruto) ? bruto.toJSON() : bruto;
-    if (campo === undefined || typeof campo === "function" || typeof campo === "symbol") continue;
-    campos.push(filho + JSON.stringify(chave) + ": " + escrito(campo, nivel + 1));
+  const fields: string[] = [];
+  for (const [key, raw] of Object.entries(v)) {
+    const field = hasJson(raw) ? raw.toJSON() : raw;
+    if (field === undefined || typeof field === "function" || typeof field === "symbol") continue;
+    fields.push(child + JSON.stringify(key) + ": " + written(field, level + 1));
   }
-  if (campos.length === 0) return "{}";
-  return `{\n${campos.join(",\n")}\n${recuo}}`;
+  if (fields.length === 0) return "{}";
+  return `{\n${fields.join(",\n")}\n${indent}}`;
 }
 
-/**
- * Uma seção inteira, em partes. As LISTAS são o que importa: cada linha vira um
- * `yield` dela mesma, então o maior pedaço que existe de uma vez é uma linha …
- */
-function* escreveSecao(secao: string, valor: unknown, nivel: number, p: Projecao): Generator<string> {
-  if (Array.isArray(valor)) {
-    if (valor.length === 0) {
+
+function* writeSection(section: string, value: unknown, level: number, p: Projection): Generator<string> {
+  if (Array.isArray(value)) {
+    if (value.length === 0) {
       yield "[]";
       return;
     }
     yield "[\n";
-    const filho = INDENTE.repeat(nivel + 1);
-    for (let i = 0; i < valor.length; i++) {
+    const child = INDENT.repeat(level + 1);
+    for (let i = 0; i < value.length; i++) {
       if (i > 0) yield ",\n";
-      yield filho;
-      const item = valor[i];
-      yield escrito(
-        ehObjeto(item) ? projetaLinha(secao, linhaDoTitulo(secao, item, p), p) : (item ?? null),
-        nivel + 1,
+      yield child;
+      const item = value[i];
+      yield written(
+        isObject(item) ? projectRow(section, rowOfTitle(section, item, p), p) : (item ?? null),
+        level + 1,
       );
     }
-    yield `\n${INDENTE.repeat(nivel)}]`;
+    yield `\n${INDENT.repeat(level)}]`;
     return;
   }
-  yield escrito(projetaSecao(secao, valor, p), nivel);
+  yield written(projectSection(section, value, p), level);
 }
 
-/**
- * O `data.json` do titular em PEDAÇOS, para o worker subir direto no upload
- * (`workers/lgpd-export-worker.ts`) — sem a cópia profunda, sem string do …
- */
-export function* partesDoArquivoDoTitular(data: ExportPayload, pais: string): Generator<string> {
-  const p = projecaoDe(pais);
-  let primeiro = true;
+
+export function* partesDoArquivoDoTitular(data: ExportPayload, country: string): Generator<string> {
+  const p = projectionOf(country);
+  let first = true;
   yield "{";
-  for (const [secao, valor] of planoDeSecoes(data, pais)) {
-    yield primeiro ? "\n" : ",\n";
-    primeiro = false;
-    yield `${INDENTE}${JSON.stringify(secao)}: `;
-    yield* escreveSecao(secao, valor, 1, p);
+  for (const [section, value] of planOfSections(data, country)) {
+    yield first ? "\n" : ",\n";
+    first = false;
+    yield `${INDENT}${JSON.stringify(section)}: `;
+    yield* writeSection(section, value, 1, p);
   }
-  yield primeiro ? "}" : "\n}";
+  yield first ? "}" : "\n}";
 }

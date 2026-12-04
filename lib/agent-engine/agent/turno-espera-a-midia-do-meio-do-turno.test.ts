@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  /** Cada contexto que o turno recebeu — é o material do PROMPT. */
+
   contextos: [] as unknown[],
 }));
 
@@ -12,9 +12,9 @@ vi.mock("@/lib/agent-engine/edge/crm/get-lead-context", async (importOriginal) =
   return {
     ...real,
     getLeadContext: async (...args: never[]) => {
-      const resultado = await real.getLeadContext(...args);
-      mocks.contextos.push(resultado);
-      return resultado;
+      const result = await real.getLeadContext(...args);
+      mocks.contextos.push(result);
+      return result;
     },
   };
 });
@@ -23,16 +23,16 @@ import { corpoDaMensagem } from "@/lib/agent-engine/edge/crm/get-lead-context";
 import { runAgentTurn } from "@/lib/agent-engine/agent/inbound-turn";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
-const CANAL = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
+const CHANNEL = "44444444-4444-4444-8444-444444444444";
 const JOB = "55555555-5555-4555-8555-555555555555";
-const MENSAGEM = "66666666-6666-4666-8666-666666666666";
+const MESSAGE = "66666666-6666-4666-8666-666666666666";
 
-const INICIO = Date.UTC(2026, 9, 6, 15, 33, 40);
+const START = Date.UTC(2026, 9, 6, 15, 33, 40);
 
-const TRANSCRICAO_1 = "oi, estou no hotel e o quarto estava sujo, quero reclamar";
-const TRANSCRICAO_2 = "e ninguém apareceu para limpar até agora";
+const TRANSCRIPTION_1 = "oi, estou no hotel e o quarto estava sujo, quero reclamar";
+const TRANSCRIPTION_2 = "e ninguém apareceu para limpar até agora";
 
 interface Linha {
   direction: "inbound" | "outbound";
@@ -45,7 +45,7 @@ interface Linha {
   sent_at: Date;
 }
 
-function texto(direction: Linha["direction"], body: string, emMs: number): Linha {
+function text(direction: Linha["direction"], body: string, inMs: number): Linha {
   return {
     direction,
     type: "text",
@@ -54,12 +54,12 @@ function texto(direction: Linha["direction"], body: string, emMs: number): Linha
     media_storage_path: null,
     media_mime: null,
     media_derived_text: null,
-    sent_at: new Date(INICIO + emMs),
+    sent_at: new Date(START + inMs),
   };
 }
 
-/** Áudio como o ingest grava: `body` NULL, conteúdo só no derivado (que ainda não veio). */
-function audio(emMs: number, id: string): Linha & { id: string } {
+
+function audio(inMsLocal: number, id: string): Linha & { id: string } {
   return {
     id,
     direction: "inbound",
@@ -69,11 +69,11 @@ function audio(emMs: number, id: string): Linha & { id: string } {
     media_storage_path: null,
     media_mime: "audio/ogg",
     media_derived_text: null,
-    sent_at: new Date(INICIO + emMs),
+    sent_at: new Date(START + inMsLocal),
   };
 }
 
-const LINHA_DO_CONTATO = {
+const ROW_OF_CONTACT = {
   name: "Client",
   display_name: null,
   email: null,
@@ -87,32 +87,32 @@ const LINHA_DO_CONTATO = {
 };
 
 interface Estado {
-  /** Quantas consultas de mídia pendente o turno já fez. */
+
   consultasDeMidia: number;
-  /** Na Nª consulta a derivação "termina" (o worker grava `ready` + o texto). */
+
   prontaNaConsulta: number;
-  /** Quando o histórico foi lido: guarda o estado da derivação naquele instante. */
+
   derivacaoProntaQuandoLeu: boolean | null;
   fixada: Linha & { id: string };
   linhas: () => Linha[];
-  /** Idade da mídia pendente, em ms — é a âncora do teto. */
+
   idadeDaMidiaMs: number;
-  /** Ordem dos fatos que o caso da resposta dupla mede. */
+
   eventos: string[];
 }
 
-function poolDoTurno(estado: Estado) {
+function poolOfTurn(state: Estado) {
   const query = vi.fn(async (sql: string) => {
     if (/update job_queue/.test(sql) && sql.includes("ultima_inbound_vista_em")) {
-      estado.eventos.push("anotou");
+      state.eventos.push("anotou");
       return { rows: [] };
     }
-    // A consulta da ESPERA — é a única SELECT que pergunta pelo estado da
-    // derivação.
+
+
     if (sql.includes("media_derived_status")) {
-      estado.consultasDeMidia += 1;
-      if (estado.consultasDeMidia >= estado.prontaNaConsulta) {
-        estado.eventos.push("midia-pronta");
+      state.consultasDeMidia += 1;
+      if (state.consultasDeMidia >= state.prontaNaConsulta) {
+        state.eventos.push("midia-pronta");
         return { rows: [] };
       }
       return {
@@ -120,23 +120,23 @@ function poolDoTurno(estado: Estado) {
           {
             type: "audio",
             media_derived_status: "pending",
-            quando: new Date(Date.now() - estado.idadeDaMidiaMs).toISOString(),
+            quando: new Date(Date.now() - state.idadeDaMidiaMs).toISOString(),
           },
         ],
       };
     }
     if (sql.includes("m.metadata->>'ai_actor_id'")) return { rows: [{ respondeu: false }] };
     if (/from contacts where organization_id = \$1 and id = \$2/.test(sql)) {
-      return { rows: [LINHA_DO_CONTATO] };
+      return { rows: [ROW_OF_CONTACT] };
     }
     if (sql.includes("from messages") && /and id = \$3/.test(sql)) {
-      return { rows: [estado.fixada] };
+      return { rows: [state.fixada] };
     }
     if (sql.includes("from messages") && sql.includes("media_mime")) {
-      estado.derivacaoProntaQuandoLeu = estado.consultasDeMidia >= estado.prontaNaConsulta;
-      estado.eventos.push("leu");
-      // O produtor pede DESC e inverte — devolve DESC, como o banco.
-      return { rows: [...estado.linhas()].reverse() };
+      state.derivacaoProntaQuandoLeu = state.consultasDeMidia >= state.prontaNaConsulta;
+      state.eventos.push("leu");
+
+      return { rows: [...state.linhas()].reverse() };
     }
     if (sql.includes("playbook_pointers")) {
       return { rows: [{ layer: "platform", version_id: "v1", content: "plataforma" }] };
@@ -146,7 +146,7 @@ function poolDoTurno(estado: Estado) {
   return { query } as never;
 }
 
-function logFalso() {
+function logFake() {
   const info = vi.fn();
   const warn = vi.fn();
   return {
@@ -157,16 +157,16 @@ function logFalso() {
   };
 }
 
-/** O turno REAL, que para na primeira chamada de modelo (org sem config de LLM). */
-async function turno(
-  estado: Estado,
-  log: ReturnType<typeof logFalso>,
-  dormir: (ms: number) => Promise<void>,
+
+async function turn(
+  stateLocal: Estado,
+  log: ReturnType<typeof logFake>,
+  sleepLocal: (ms: number) => Promise<void>,
 ): Promise<void> {
   const job = {
     id: JOB,
     organization_id: ORG,
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     kind: "inbound_turn",
     payload: {},
     attempts: 1,
@@ -179,10 +179,10 @@ async function turno(
     crmCfg: {},
     knobs: { maxSteps: 1 },
     clock: () => new Date(Date.now()),
-    sleep: dormir,
+    sleep: sleepLocal,
     channel: () => ({ send: vi.fn(async () => ({ kind: "sent" })) }),
   };
-  await runAgentTurn(deps as never, job as never, poolDoTurno(estado), { workerId: "w" }, {
+  await runAgentTurn(deps as never, job as never, poolOfTurn(stateLocal), { workerId: "w" }, {
     resolvedAgent: {
       config: {
         agentId: "agente-1",
@@ -202,52 +202,52 @@ async function turno(
       confidence: null,
       outcome: "fallback",
     },
-    channelSessionId: CANAL,
-    conversationId: CONVERSA,
-    inboundMessageId: MENSAGEM,
+    channelSessionId: CHANNEL,
+    conversationId: CONVERSATION,
+    inboundMessageId: MESSAGE,
     buildOpening: () => "",
   } as never);
 }
 
-/** A última mensagem do CLIENTE no contexto que o turno montou — o que o modelo lê. */
-function ultimaInboundNoPrompt(): { body: string; type?: string } {
-  const contexto = mocks.contextos.at(-1) as
+
+function lastInboundInPrompt(): { body: string; type?: string } {
+  const contextLocal = mocks.contextos.at(-1) as
     | { ok: true; context: { messages: { direction: string; body: string; type?: string }[] } }
     | undefined;
-  expect(contexto?.ok, "o turno não chegou a montar contexto").toBe(true);
-  const ultima = (contexto as { context: { messages: { direction: string; body: string }[] } }).context.messages.findLast(
+  expect(contextLocal?.ok, "o turno não chegou a montar contexto").toBe(true);
+  const last = (contextLocal as { context: { messages: { direction: string; body: string }[] } }).context.messages.findLast(
     (m) => m.direction === "inbound",
   );
-  expect(ultima, "o contexto não tem mensagem do cliente").toBeDefined();
-  return ultima as { body: string };
+  expect(last, "o contexto não tem mensagem do cliente").toBeDefined();
+  return last as { body: string };
 }
 
-/** O caso do relato: o "bom dia" dispara o turno e os dois áudios chegam depois. */
-function estadoDoRelato(): Estado {
-  const bomDia = texto("inbound", "bom dia", 0);
+
+function stateOfReport(): Estado {
+  const goodDay = text("inbound", "bom dia", 0);
   const audio1 = audio(30_000, "audio-1");
   const audio2 = audio(37_000, "audio-2");
-  const estado: Estado = {
+  const stateLocal2: Estado = {
     consultasDeMidia: 0,
-    // Terceira consulta: a derivação termina, como no relato (segundos depois).
+
     prontaNaConsulta: 3,
     derivacaoProntaQuandoLeu: null,
-    fixada: bomDia as Linha & { id: string },
+    fixada: goodDay as Linha & { id: string },
     idadeDaMidiaMs: 30_000,
     eventos: [],
     linhas: () => [
-      texto("outbound", "Oi! Como posso ajudar?", -20_000),
-      bomDia,
+      text("outbound", "Oi! Como posso ajudar?", -20_000),
+      goodDay,
       audio1,
       audio2,
     ],
   };
-  return estado;
+  return stateLocal2;
 }
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
-  vi.setSystemTime(INICIO);
+  vi.setSystemTime(START);
 });
 
 afterEach(() => {
@@ -256,96 +256,96 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("#3836 — áudio que chega DURANTE o turno", () => {
-  it("(guarda da fixture) sem transcrição o prompt receberia o marcador [audio]", () => {
-    // É ESTE o material que fazia o modelo responder "não consegui ouvir": sem
-    // derivado, `corpoDaMensagem` compõe o marcador, e o prompt não tem o texto.
-    const semDerivado: Linha = { ...audio(30_000, "audio-1") };
-    expect(corpoDaMensagem(semDerivado)).toBe("[audio]");
-    const comDerivado: Linha = { ...semDerivado, media_derived_text: TRANSCRICAO_1 };
-    expect(corpoDaMensagem(comDerivado)).toContain(TRANSCRICAO_1);
+describe("#3836 — audio arriving DURING the turn", () => {
+  it("fixture guard: without transcription, prompt would receive [audio]", () => {
+
+
+    const withoutDerived: Linha = { ...audio(30_000, "audio-1") };
+    expect(corpoDaMensagem(withoutDerived)).toBe("[audio]");
+    const withDerived: Linha = { ...withoutDerived, media_derived_text: TRANSCRIPTION_1 };
+    expect(corpoDaMensagem(withDerived)).toContain(TRANSCRIPTION_1);
   });
 
-  it("o turno espera a derivação e o prompt leva a TRANSCRIÇÃO, nunca [audio]", async () => {
-    const estado = estadoDoRelato();
-    // A derivação "termina" depois de duas consultas: o histórico só pode ser
-    // lido com o texto pronto.
-    estado.linhas = () => {
-      const pronta = estado.consultasDeMidia >= estado.prontaNaConsulta;
+  it("turn waits for derivation; prompt contains TRANSCRIPTION, never [audio]", async () => {
+    const stateLocal3 = stateOfReport();
+
+
+    stateLocal3.linhas = () => {
+      const ready = stateLocal3.consultasDeMidia >= stateLocal3.prontaNaConsulta;
       return [
-        texto("outbound", "Oi! Como posso ajudar?", -20_000),
-        texto("inbound", "bom dia", 0),
-        { ...audio(30_000, "audio-1"), media_derived_text: pronta ? TRANSCRICAO_1 : null },
-        { ...audio(37_000, "audio-2"), media_derived_text: pronta ? TRANSCRICAO_2 : null },
+        text("outbound", "Oi! Como posso ajudar?", -20_000),
+        text("inbound", "bom dia", 0),
+        { ...audio(30_000, "audio-1"), media_derived_text: ready ? TRANSCRIPTION_1 : null },
+        { ...audio(37_000, "audio-2"), media_derived_text: ready ? TRANSCRIPTION_2 : null },
       ];
     };
-    const dormir = vi.fn(async () => {});
+    const sleepLocal2 = vi.fn(async () => {});
 
-    await expect(turno(estado, logFalso(), dormir)).rejects.toThrow(/config LLM/);
+    await expect(turn(stateLocal3, logFake(), sleepLocal2)).rejects.toThrow(/config LLM/);
 
-    const ultima = ultimaInboundNoPrompt();
-    expect(ultima.body).toContain(TRANSCRICAO_2);
-    expect(ultima.body).not.toContain("[audio]");
-    // E a espera ACONTECEU: sem consultar duas vezes, o histórico sairia antes
-    // de a derivação terminar (é o defeito, e é o que este caso reprova).
-    expect(estado.consultasDeMidia).toBeGreaterThanOrEqual(3);
-    expect(dormir).toHaveBeenCalled();
+    const lastLocal = lastInboundInPrompt();
+    expect(lastLocal.body).toContain(TRANSCRIPTION_2);
+    expect(lastLocal.body).not.toContain("[audio]");
+
+
+    expect(stateLocal3.consultasDeMidia).toBeGreaterThanOrEqual(3);
+    expect(sleepLocal2).toHaveBeenCalled();
   });
 
-  it("o que chegou durante a espera fica coberto pela anotação — o job da mensagem nova não responde de novo", async () => {
-    const estado = estadoDoRelato();
-    const dormir = vi.fn(async () => {});
+  it("arrivals while waiting are covered by annotation; new message job does not reply again", async () => {
+    const stateLocal4 = stateOfReport();
+    const sleepLocal3 = vi.fn(async () => {});
 
-    await expect(turno(estado, logFalso(), dormir)).rejects.toThrow(/config LLM/);
+    await expect(turn(stateLocal4, logFake(), sleepLocal3)).rejects.toThrow(/config LLM/);
 
-    const fim = estado.eventos.indexOf("midia-pronta");
-    expect(fim, "a espera não terminou").toBeGreaterThan(-1);
-    const depois = estado.eventos.slice(fim);
-    expect(depois, "não reanotou depois da espera").toContain("anotou");
-    // E reanotou ANTES de ler a conversa: a anotação nunca promete mais do que
-    // o turno leu.
-    expect(depois.indexOf("anotou")).toBeLessThan(depois.indexOf("leu"));
+    const end = stateLocal4.eventos.indexOf("midia-pronta");
+    expect(end, "a espera não terminou").toBeGreaterThan(-1);
+    const after = stateLocal4.eventos.slice(end);
+    expect(after, "não reanotou depois da espera").toContain("anotou");
+
+
+    expect(after.indexOf("anotou")).toBeLessThan(after.indexOf("leu"));
   });
 
-  it("sem mídia pendente não há espera e nada é reanotado", async () => {
-    const estado = estadoDoRelato();
-    estado.prontaNaConsulta = 1;
-    await expect(turno(estado, logFalso(), vi.fn(async () => {}))).rejects.toThrow(/config LLM/);
-    expect(estado.eventos).not.toContain("anotou");
+  it("no pending media means no waiting or reannotation", async () => {
+    const stateLocal5 = stateOfReport();
+    stateLocal5.prontaNaConsulta = 1;
+    await expect(turn(stateLocal5, logFake(), vi.fn(async () => {}))).rejects.toThrow(/config LLM/);
+    expect(stateLocal5.eventos).not.toContain("anotou");
   });
 
-  it("a espera estourou o teto: nada é reanotado — o job do áudio ainda responde por ele", async () => {
-    const estado = estadoDoRelato();
-    estado.prontaNaConsulta = Number.POSITIVE_INFINITY;
-    const dormir = vi.fn(async () => {});
-    const log = logFalso();
+  it("waiting exceeded the cap: no reannotation; audio job still replies for itself", async () => {
+    const stateLocal6 = stateOfReport();
+    stateLocal6.prontaNaConsulta = Number.POSITIVE_INFINITY;
+    const sleepLocal4 = vi.fn(async () => {});
+    const log = logFake();
 
-    await expect(turno(estado, log, dormir)).rejects.toThrow(/config LLM/);
+    await expect(turn(stateLocal6, log, sleepLocal4)).rejects.toThrow(/config LLM/);
 
-    expect(dormir).toHaveBeenCalled();
+    expect(sleepLocal4).toHaveBeenCalled();
     expect(log.frases().some((f) => f.includes("não derivou dentro do teto da espera"))).toBe(true);
-    expect(estado.eventos).not.toContain("anotou");
+    expect(stateLocal6.eventos).not.toContain("anotou");
   });
 
-  it("mídia travada além do teto: o turno segue EM TEMPO e o desfecho é nomeado", async () => {
-    // Mídia que já passou do teto de espera na chegada: esperar por ela é
-    // segurar o cliente por uma derivação que não é deste turno.
-    const estado = estadoDoRelato();
-    estado.prontaNaConsulta = Number.POSITIVE_INFINITY;
-    estado.idadeDaMidiaMs = 600_000;
-    const dormir = vi.fn(async () => {});
-    const log = logFalso();
-    const comecou = Date.now();
+  it("media stuck beyond cap: turn continues ON TIME with a named outcome", async () => {
 
-    await expect(turno(estado, log, dormir)).rejects.toThrow(/config LLM/);
 
-    // Não dormiu nada: o turno terminou em tempo.
-    expect(dormir).not.toHaveBeenCalled();
-    expect(Date.now() - comecou).toBeLessThan(5_000);
-    // E o desfecho não é silencioso: o log diz que a espera foi recusada.
+    const stateLocal7 = stateOfReport();
+    stateLocal7.prontaNaConsulta = Number.POSITIVE_INFINITY;
+    stateLocal7.idadeDaMidiaMs = 600_000;
+    const sleepLocal5 = vi.fn(async () => {});
+    const log = logFake();
+    const started = Date.now();
+
+    await expect(turn(stateLocal7, log, sleepLocal5)).rejects.toThrow(/config LLM/);
+
+
+    expect(sleepLocal5).not.toHaveBeenCalled();
+    expect(Date.now() - started).toBeLessThan(5_000);
+
     expect(log.frases().some((f) => f.includes("teto da espera"))).toBe(true);
-    // O prompt segue com o marcador — a mídia NÃO está transcrita mesmo, e é
-    // sobre isso que a resposta tem de ser honesta.
-    expect(ultimaInboundNoPrompt().body).toBe("[audio]");
+
+
+    expect(lastInboundInPrompt().body).toBe("[audio]");
   });
 });

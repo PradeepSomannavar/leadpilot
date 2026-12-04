@@ -12,29 +12,29 @@ const pool = new pg.Pool({
 afterAll(() => pool.end());
 
 const ORG = randomUUID();
-const OUTRA_ORG = randomUUID();
-const SESSAO = randomUUID();
-const FUNIL = randomUUID();
-const ETAPA = randomUUID();
+const OTHER_ORG = randomUUID();
+const SESSION = randomUUID();
+const PIPELINE = randomUUID();
+const STAGE = randomUUID();
 
-/** Uma lista de avisos por chamada: se a consulta falhar, o código devolve [] e só avisa. */
-function logQueAnota() {
-  const avisos: string[] = [];
+
+function logThatNotes() {
+  const notices: string[] = [];
   return {
-    avisos,
+    avisos: notices,
     log: {
       info: () => {},
       warn: (msg: string) => {
-        avisos.push(msg);
+        notices.push(msg);
       },
       error: (msg: string) => {
-        avisos.push(msg);
+        notices.push(msg);
       },
     },
   };
 }
 
-const skillDaAdvocacia: LoadedSkill = {
+const skillOfLaw: LoadedSkill = {
   versionId: randomUUID(),
   name: "abordagem-advocacia",
   description: "abordagem para escritórios",
@@ -43,7 +43,7 @@ const skillDaAdvocacia: LoadedSkill = {
   manifest: [],
 };
 
-const skillDaEstetica: LoadedSkill = {
+const skillOfAesthetics: LoadedSkill = {
   versionId: randomUUID(),
   name: "abordagem-estetica",
   description: "abordagem para clínicas de estética",
@@ -52,7 +52,7 @@ const skillDaEstetica: LoadedSkill = {
   manifest: [],
 };
 
-async function contato(tags: string[] = []): Promise<string> {
+async function contact(tags: string[] = []): Promise<string> {
   const id = randomUUID();
   await pool.query(
     `insert into contacts(id, organization_id, name, tags) values ($1, $2, 'Clínica Teste', $3)`,
@@ -61,143 +61,143 @@ async function contato(tags: string[] = []): Promise<string> {
   return id;
 }
 
-async function conversa(contactId: string): Promise<string> {
+async function conversation(contactId: string): Promise<string> {
   const id = randomUUID();
   await pool.query(
     `insert into conversations(id, organization_id, contact_id, channel_session_id, status, is_group)
      values ($1, $2, $3, $4, 'open', false)`,
-    [id, ORG, contactId, SESSAO],
+    [id, ORG, contactId, SESSION],
   );
   return id;
 }
 
-async function negocio(contactId: string, tags: string[]): Promise<void> {
+async function deal(contactId: string, tags: string[]): Promise<void> {
   await pool.query(
     `insert into crm_leads(id, organization_id, pipeline_id, stage_id, title, contact_id, status, tags)
      values ($1, $2, $3, $4, 'Negócio', $5, 'open', $6)`,
-    [randomUUID(), ORG, FUNIL, ETAPA, contactId, tags],
+    [randomUUID(), ORG, PIPELINE, STAGE, contactId, tags],
   );
 }
 
-/** O que `marcarEtiquetasDaCampanha` faz: a MESMA função do banco, com os mesmos três argumentos. */
-async function campanhaMarca(contactId: string, etiquetas: string[]) {
+
+async function campaignBrand(contactId: string, labels: string[]) {
   const { rows } = await pool.query(
     `select public.fn_contato_adicionar_etiquetas($1, $2, $3) as r`,
-    [ORG, contactId, etiquetas],
+    [ORG, contactId, labels],
   );
   return rows[0].r as { tags: string[]; adicionadas: string[] };
 }
 
-async function lerEtiquetas(org: string, conversaId: string) {
-  const { avisos, log } = logQueAnota();
+async function readLabels(org: string, conversationId: string) {
+  const { avisos: notices, log } = logThatNotes();
   const tags = await etiquetasParaOMatcher(
     pool,
     org,
-    conversaId,
-    [skillDaEstetica],
+    conversationId,
+    [skillOfAesthetics],
     undefined,
     log,
   );
-  return { tags, avisos };
+  return { tags, avisos: notices };
 }
 
 beforeAll(async () => {
-  for (const [id, nome] of [
+  for (const [id, name] of [
     [ORG, "etiqueta-da-campanha-a"],
-    [OUTRA_ORG, "etiqueta-da-campanha-b"],
+    [OTHER_ORG, "etiqueta-da-campanha-b"],
   ]) {
     await pool.query(
       `insert into organizations(id, slug, legal_name, display_name) values ($1::uuid, $2::text, $2::text, $2::text)`,
-      [id, nome],
+      [id, name],
     );
   }
   await pool.query(
     `insert into channel_sessions(id, organization_id, provider, waha_session_name, status, webhook_secret_encrypted)
      values ($1, $2, 'waha', 'etiqueta-da-campanha', 'WORKING', '\\x00'::bytea)`,
-    [SESSAO, ORG],
+    [SESSION, ORG],
   );
   await pool.query(
     `insert into crm_pipelines(id, organization_id, name, slug) values ($1::uuid, $2, 'Funil', $1::text)`,
-    [FUNIL, ORG],
+    [PIPELINE, ORG],
   );
   await pool.query(
     `insert into crm_stages(id, organization_id, pipeline_id, name, slug, position)
      values ($1, $2, $3, 'Entrada', 'entrada', 1)`,
-    [ETAPA, ORG, FUNIL],
+    [STAGE, ORG, PIPELINE],
   );
 });
 
-describe("a etiqueta da campanha chega à skill do primeiro turno", () => {
-  it("o contato marcado pela campanha puxa a skill com o cliente dizendo só 'Olá'", async () => {
-    const id = await contato();
-    const conv = await conversa(id);
+describe("the campaign tag reaches the first round skill", () => {
+  it("the contact marked by the campaign pulls the skill with the customer just saying 'Hello'", async () => {
+    const id = await contact();
+    const conv = await conversation(id);
 
-    // Controle: antes da campanha marcar, a skill NÃO entra (sem etiqueta e sem palavra-chave).
-    const antes = await lerEtiquetas(ORG, conv);
-    expect(antes.avisos).toEqual([]);
-    expect(matchSkills([skillDaEstetica], "Olá", antes.tags).matched).toHaveLength(0);
 
-    const marcou = await campanhaMarca(id, ["estetica"]);
-    expect(marcou.adicionadas).toEqual(["estetica"]);
+    const before = await readLabels(ORG, conv);
+    expect(before.avisos).toEqual([]);
+    expect(matchSkills([skillOfAesthetics], "Olá", before.tags).matched).toHaveLength(0);
 
-    const depois = await lerEtiquetas(ORG, conv);
-    expect(depois.avisos).toEqual([]);
-    expect(depois.tags).toContain("estetica");
-    const resultado = matchSkills([skillDaEstetica], "Olá", depois.tags);
-    expect(resultado.matched.map((s) => s.name)).toEqual(["abordagem-estetica"]);
-    expect(resultado.motivos.get(resultado.matched[0]!)).toBe("etiqueta");
+    const marked = await campaignBrand(id, ["estetica"]);
+    expect(marked.adicionadas).toEqual(["estetica"]);
+
+    const after = await readLabels(ORG, conv);
+    expect(after.avisos).toEqual([]);
+    expect(after.tags).toContain("estetica");
+    const result = matchSkills([skillOfAesthetics], "Olá", after.tags);
+    expect(result.matched.map((s) => s.name)).toEqual(["abordagem-estetica"]);
+    expect(result.motivos.get(result.matched[0]!)).toBe("etiqueta");
   });
 
-  it("a etiqueta que não é da skill não a puxa", async () => {
-    const id = await contato();
-    const conv = await conversa(id);
-    await campanhaMarca(id, ["advocacia"]);
+  it("the tag that is not from the skill does not pull it", async () => {
+    const id = await contact();
+    const conv = await conversation(id);
+    await campaignBrand(id, ["advocacia"]);
 
-    const { tags, avisos } = await lerEtiquetas(ORG, conv);
-    expect(avisos).toEqual([]);
+    const { tags, avisos: notices } = await readLabels(ORG, conv);
+    expect(notices).toEqual([]);
     expect(tags).toContain("advocacia");
-    expect(matchSkills([skillDaEstetica], "Olá", tags).matched).toHaveLength(0);
+    expect(matchSkills([skillOfAesthetics], "Olá", tags).matched).toHaveLength(0);
   });
 
-  it("tirar a etiqueta da ficha tira a skill no turno seguinte (nada fica em cache)", async () => {
-    const id = await contato();
-    const conv = await conversa(id);
-    await campanhaMarca(id, ["estetica"]);
+  it("removing the tag from the token removes the skill the next turn (nothing is cached)", async () => {
+    const id = await contact();
+    const conv = await conversation(id);
+    await campaignBrand(id, ["estetica"]);
     expect(
-      matchSkills([skillDaEstetica], "Olá", (await lerEtiquetas(ORG, conv)).tags).matched,
+      matchSkills([skillOfAesthetics], "Olá", (await readLabels(ORG, conv)).tags).matched,
     ).toHaveLength(1);
 
     await pool.query(`update contacts set tags = '{}' where id = $1`, [id]);
 
     expect(
-      matchSkills([skillDaEstetica], "Olá", (await lerEtiquetas(ORG, conv)).tags).matched,
+      matchSkills([skillOfAesthetics], "Olá", (await readLabels(ORG, conv)).tags).matched,
     ).toHaveLength(0);
   });
 
-  it("com duas skills, entra só a da etiqueta da campanha", async () => {
-    const id = await contato();
-    const conv = await conversa(id);
-    await campanhaMarca(id, ["advocacia"]);
+  it("with two skills, only the one from the campaign tag enters", async () => {
+    const id = await contact();
+    const conv = await conversation(id);
+    await campaignBrand(id, ["advocacia"]);
 
-    const { tags } = await lerEtiquetas(ORG, conv);
-    const { matched } = matchSkills([skillDaEstetica, skillDaAdvocacia], "Olá", tags);
+    const { tags } = await readLabels(ORG, conv);
+    const { matched } = matchSkills([skillOfAesthetics, skillOfLaw], "Olá", tags);
     expect(matched.map((s) => s.name)).toEqual(["abordagem-advocacia"]);
   });
 
-  it("a etiqueta do negócio não ativa skill: a seleção por negócio não tem regra aprovada", async () => {
-    const id = await contato();
-    const conv = await conversa(id);
-    await negocio(id, ["estetica"]);
+  it("the business tag does not activate skill: the selection by business does not have an approved rule", async () => {
+    const id = await contact();
+    const conv = await conversation(id);
+    await deal(id, ["estetica"]);
 
-    const { tags, avisos } = await lerEtiquetas(ORG, conv);
-    expect(avisos).toEqual([]);
+    const { tags, avisos: notices } = await readLabels(ORG, conv);
+    expect(notices).toEqual([]);
     expect(tags).toEqual([]);
   });
 
-  it("a campanha de uma organização não etiqueta o contato de outra", async () => {
-    const id = await contato();
+  it("one organization's campaign does not tag another's contact", async () => {
+    const id = await contact();
     await pool.query(`select public.fn_contato_adicionar_etiquetas($1, $2, $3)`, [
-      OUTRA_ORG,
+      OTHER_ORG,
       id,
       ["estetica"],
     ]);
@@ -206,12 +206,12 @@ describe("a etiqueta da campanha chega à skill do primeiro turno", () => {
     expect(rows[0].tags).toEqual([]);
   });
 
-  it("a conversa de uma organização não é lida com o id de outra", async () => {
-    const id = await contato(["estetica"]);
-    const conv = await conversa(id);
+  it("one organization's conversation is not read with another's id", async () => {
+    const id = await contact(["estetica"]);
+    const conv = await conversation(id);
 
-    const { tags, avisos } = await lerEtiquetas(OUTRA_ORG, conv);
-    expect(avisos).toEqual([]);
+    const { tags, avisos: notices } = await readLabels(OTHER_ORG, conv);
+    expect(notices).toEqual([]);
     expect(tags).toEqual([]);
   });
 });

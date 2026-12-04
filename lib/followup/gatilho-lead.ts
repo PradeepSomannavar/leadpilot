@@ -17,10 +17,7 @@ import {
 
 export const EVENTO_DE_LEAD_CRIADO = "lead.created";
 
-/**
- * O filtro do gatilho (#4587): em QUAL funil e/ou com QUAL etiqueta o card
- * precisa nascer. Ausente nos dois = qualquer card, como sempre foi.
- */
+
 export interface FiltroDeLead {
   pipelineId?: string;
   tag?: string;
@@ -33,7 +30,7 @@ export interface PointerDeLead {
   filtro?: FiltroDeLead;
 }
 
-/** O card que nasceu: é dele que saem o contato, o funil e as etiquetas. */
+
 export interface CartaoDoNegocio {
   contactId: string | null;
   pipelineId: string | null;
@@ -55,7 +52,7 @@ export interface GatilhoLeadDb {
     next_eval_at?: string;
     agent_id: string | null;
   }): Promise<{ inserted: boolean; id: string | null; reason?: "stale_origin" }>;
-  insereEventoDoEnrollment(evento: {
+  insereEventoDoEnrollment(event: {
     organization_id: string;
     enrollment_id: string;
     node_id: string;
@@ -72,9 +69,9 @@ export interface GatilhoLeadSummary {
   enrolled: number;
   skipped_existing: number;
   skipped_stale_origin?: number;
-  /** A IA criou o negócio no modo assistido: a sequência espera alguém inscrever (doc 301 = B). */
+
   parados_no_assistido?: number;
-  /** O card nasceu fora do funil/etiqueta que este fluxo pede (#4587). */
+
   fora_do_filtro?: number;
   sem_contato: number;
   vindos_de_planilha: number;
@@ -86,25 +83,25 @@ export interface GatilhoLeadDeps {
   clock: () => Date;
 }
 
-function textoOuNulo(v: unknown): string | null {
+function textOrNullValue(v: unknown): string | null {
   return typeof v === "string" && v.trim().length > 0 ? v : null;
 }
 
-/** O card que nasceu casa com o filtro do fluxo? (#4587) */
+
 export function casaComOFiltro(
-  filtro: FiltroDeLead | undefined,
-  cartao: CartaoDoNegocio,
+  filter: FiltroDeLead | undefined,
+  card: CartaoDoNegocio,
 ): boolean {
-  if (!filtro) return true;
-  if (filtro.pipelineId && cartao.pipelineId !== filtro.pipelineId) return false;
-  if (filtro.tag) {
-    const alvo = normalizarTag(filtro.tag);
-    if (!cartao.tags.some((t) => normalizarTag(t) === alvo)) return false;
+  if (!filter) return true;
+  if (filter.pipelineId && card.pipelineId !== filter.pipelineId) return false;
+  if (filter.tag) {
+    const target = normalizarTag(filter.tag);
+    if (!card.tags.some((t) => normalizarTag(t) === target)) return false;
   }
   return true;
 }
 
-function vazio(): GatilhoLeadSummary {
+function empty(): GatilhoLeadSummary {
   return {
     matched: false,
     pointers_armados: 0,
@@ -120,53 +117,53 @@ export async function aplicaGatilhoDeLead(
   deps: GatilhoLeadDeps,
   row: EventRow,
 ): Promise<GatilhoLeadSummary> {
-  const summary = vazio();
+  const summary = empty();
   if (row.event_type !== EVENTO_DE_LEAD_CRIADO) return summary;
   if (row.entity_kind !== "crm_lead") return summary;
 
-  const negocioId = textoOuNulo(row.entity_id);
-  if (!negocioId) return summary;
+  const dealId = textOrNullValue(row.entity_id);
+  if (!dealId) return summary;
   summary.matched = true;
 
-  const armados = await deps.db.carregaPointersDeLead(row.organization_id);
-  summary.pointers_armados = armados.length;
-  if (armados.length === 0) return summary;
+  const armed = await deps.db.carregaPointersDeLead(row.organization_id);
+  summary.pointers_armados = armed.length;
+  if (armed.length === 0) return summary;
 
   if (row.metadata?.via === ORIGEM_DA_PLANILHA) {
-    summary.vindos_de_planilha = armados.length;
+    summary.vindos_de_planilha = armed.length;
     return summary;
   }
 
-  const cartao = await deps.db.carregaCartaoDoNegocio(row.organization_id, negocioId);
-  if (!cartao?.contactId) {
-    summary.sem_contato = armados.length;
+  const cardLocal = await deps.db.carregaCartaoDoNegocio(row.organization_id, dealId);
+  if (!cardLocal?.contactId) {
+    summary.sem_contato = armed.length;
     return summary;
   }
-  const contatoId = cartao.contactId;
+  const contactIdLocal = cardLocal.contactId;
 
-  // Doc 301 = B: a mesma guarda do gatilho de etapa (`gatilho-etapa.ts`).
+
   if (eventoDaIaNoAssistido(row)) {
-    summary.parados_no_assistido = armados.length;
+    summary.parados_no_assistido = armed.length;
     return summary;
   }
 
-  for (const pointer of armados) {
-    // #4587: card de outro funil (ou sem a etiqueta) não arma ESTE fluxo.
-    if (!casaComOFiltro(pointer.filtro, cartao)) {
+  for (const pointer of armed) {
+
+    if (!casaComOFiltro(pointer.filtro, cardLocal)) {
       summary.fora_do_filtro = (summary.fora_do_filtro ?? 0) + 1;
       continue;
     }
-    const noDeGatilho = await deps.db.carregaNoDeGatilho(row.organization_id, pointer.active_version_id);
-    if (!noDeGatilho) continue;
-    // #3852: sem canal, e é deliberado. `lead.created` não carrega conversa (o
-    // payload é `{lead_id, pipeline_id, stage_id, contact_id, source}` …
-    const { agentId, barrado } = await decidirAgenteDoEnrollmentAutomatico(
+    const inOfTrigger = await deps.db.carregaNoDeGatilho(row.organization_id, pointer.active_version_id);
+    if (!inOfTrigger) continue;
+
+
+    const { agentId, barrado: blocked } = await decidirAgenteDoEnrollmentAutomatico(
       deps.gateDb,
       row.organization_id,
       pointer.id,
-      noDeGatilho.pedeAgente,
+      inOfTrigger.pedeAgente,
     );
-    if (barrado) {
+    if (blocked) {
       summary.pointers_barrados_pelo_gate++;
       continue;
     }
@@ -177,8 +174,8 @@ export async function aplicaGatilhoDeLead(
       organization_id: row.organization_id,
       pointer_id: pointer.id,
       version_id: pointer.active_version_id,
-      contact_id: contatoId,
-      current_node_id: noDeGatilho.id,
+      contact_id: contactIdLocal,
+      current_node_id: inOfTrigger.id,
       agent_id: agentId,
     });
     if (!inserted) {
@@ -192,9 +189,9 @@ export async function aplicaGatilhoDeLead(
       await deps.db.insereEventoDoEnrollment({
         organization_id: row.organization_id,
         enrollment_id: id,
-        node_id: noDeGatilho.id,
+        node_id: inOfTrigger.id,
         event_type: "enrolled_by_lead_created",
-        payload: { lead_id: negocioId, event_log_id: row.id },
+        payload: { lead_id: dealId, event_log_id: row.id },
         idempotency_key: `gatilho-lead:${row.id}`,
       });
     }
@@ -222,22 +219,22 @@ export function createSupabaseGatilhoLeadDb(admin: SupabaseClient): GatilhoLeadD
         trigger_config: unknown;
         surface?: string | null;
       }>) {
-        // Roteiro de atendimento (0394) é do turno, nunca do relógio: o banco
-        // já o prende em gatilho manual, e este corte é a segunda porta.
+
+
         if (!row.active_version_id || row.surface === "atendimento") continue;
         const parsed = triggerConfigSchema.safeParse(row.trigger_config);
         if (!parsed.success || parsed.data.kind !== "lead_created") continue;
-        // #4587: o filtro viaja junto do pointer. `params` é opcional no
-        // schema — ausente é "qualquer funil, qualquer etiqueta".
+
+
         const params = parsed.data.params;
-        const filtro: FiltroDeLead = {};
-        if (params?.pipeline_id) filtro.pipelineId = params.pipeline_id;
-        if (params?.tag) filtro.tag = params.tag;
+        const filterLocal: FiltroDeLead = {};
+        if (params?.pipeline_id) filterLocal.pipelineId = params.pipeline_id;
+        if (params?.tag) filterLocal.tag = params.tag;
         pointers.push({
           id: row.id,
           organization_id: row.organization_id,
           active_version_id: row.active_version_id,
-          ...(filtro.pipelineId || filtro.tag ? { filtro } : {}),
+          ...(filterLocal.pipelineId || filterLocal.tag ? { filtro: filterLocal } : {}),
         });
       }
       return pointers;
@@ -252,11 +249,11 @@ export function createSupabaseGatilhoLeadDb(admin: SupabaseClient): GatilhoLeadD
         .maybeSingle();
       if (error) throw new Error(error.message);
       if (!data) return null;
-      const linha = data as { contact_id: string | null; pipeline_id: string | null; tags: string[] | null };
+      const rowLocal = data as { contact_id: string | null; pipeline_id: string | null; tags: string[] | null };
       return {
-        contactId: linha.contact_id ?? null,
-        pipelineId: linha.pipeline_id ?? null,
-        tags: Array.isArray(linha.tags) ? linha.tags : [],
+        contactId: rowLocal.contact_id ?? null,
+        pipelineId: rowLocal.pipeline_id ?? null,
+        tags: Array.isArray(rowLocal.tags) ? rowLocal.tags : [],
       };
     },
 
@@ -290,8 +287,8 @@ export function createSupabaseGatilhoLeadDb(admin: SupabaseClient): GatilhoLeadD
       return { inserted: true, id: (data as { id: string } | null)?.id ?? null };
     },
 
-    async insereEventoDoEnrollment(evento) {
-      const { error } = await admin.from("followup_enrollment_events").insert(evento);
+    async insereEventoDoEnrollment(eventLocal) {
+      const { error } = await admin.from("followup_enrollment_events").insert(eventLocal);
       if (error && error.code !== "23505") throw new Error(error.message);
     },
   };

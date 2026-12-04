@@ -1,4 +1,4 @@
-/** CONFIRMAR O PAGAMENTO (issue #3509, degrau 1 — item 3). */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
@@ -26,11 +26,11 @@ export type VereditoDoMovimento =
 
 export type ResultadoDaConfirmacao =
   | { ok: true; efeito: "pago"; recebimento: Recebimento; movido: VereditoDoMovimento }
-  /** Já estava resolvido (ou outra entrega do mesmo evento chegou primeiro): NADA mudou. */
+
   | { ok: true; efeito: "duplicado"; status: SituacaoDoRecebimento }
-  /** O valor do aviso não é o registrado: NADA muda, e o humano confere. */
+
   | { ok: true; efeito: "valor_divergente" }
-  /** Este pagamento do provedor já confirmou OUTRO recebimento da empresa: NADA muda. */
+
   | { ok: true; efeito: "id_ja_usado" }
   | { ok: false; code: "internal_error"; message: string; status: 500 };
 
@@ -42,17 +42,17 @@ export type RecebimentoDoAviso = Recebimento & { aviso_token_hash: string };
  */
 export async function lerRecebimentoDoAviso(
   admin: SupabaseClient,
-  provedor: string,
-  recebimentoId: string,
+  provider: string,
+  receiptId: string,
 ): Promise<{ ok: true; recebimento: RecebimentoDoAviso | null } | { ok: false }> {
   const { data, error } = await admin
     .from("pagamento_recebimentos")
     .select(`${COLUNAS_DO_RECEBIMENTO}, aviso_token_hash`)
-    .eq("id", recebimentoId)
-    .eq("provedor", provedor)
+    .eq("id", receiptId)
+    .eq("provedor", provider)
     .maybeSingle();
   if (error) {
-    logger.error("[pagamentos.confirmar] recebimento ilegível", { provedor, codigo: error.code ?? null });
+    logger.error("[pagamentos.confirmar] recebimento ilegível", { provedor: provider, codigo: error.code ?? null });
     return { ok: false };
   }
   return { ok: true, recebimento: (data as unknown as RecebimentoDoAviso | null) ?? null };
@@ -60,116 +60,116 @@ export async function lerRecebimentoDoAviso(
 
 export async function confirmarPagamento(
   admin: SupabaseClient,
-  entrada: {
+  entry: {
     recebimento: Recebimento;
-    /** O id do pagamento NO PROVEDOR (o `invoice_slug` da InfinitePay). */
+
     idNoProvedor: string;
-    /** O valor que o aviso diz, em centavos; `null` quando o aviso não traz. */
+
     valorAvisadoCents: number | null;
     quando: Date;
   },
 ): Promise<ResultadoDaConfirmacao> {
-  const { recebimento, quando } = entrada;
-  // Já resolvido antes desta entrega: sai sem escrever NADA. Esta leitura é
-  // atalho; a garantia é o compare-and-set abaixo.
-  if (recebimento.status !== "pendente") {
-    return { ok: true, efeito: "duplicado", status: recebimento.status };
+  const { recebimento: receipt, quando: when } = entry;
+
+
+  if (receipt.status !== "pendente") {
+    return { ok: true, efeito: "duplicado", status: receipt.status };
   }
 
-  // A conferência do valor pega DIVERGÊNCIA entre o link criado no provedor e o
-  // valor registrado aqui (link de outro valor, dígito trocado):
-  if (entrada.valorAvisadoCents !== recebimento.valor_cents) {
+
+
+  if (entry.valorAvisadoCents !== receipt.valor_cents) {
     logger.warn("[pagamentos.confirmar] valor do aviso diverge do registrado; nada marcado", {
-      organization_id: recebimento.organization_id,
-      recebimento_id: recebimento.id,
-      com_valor: entrada.valorAvisadoCents !== null,
+      organization_id: receipt.organization_id,
+      recebimento_id: receipt.id,
+      com_valor: entry.valorAvisadoCents !== null,
     });
     return { ok: true, efeito: "valor_divergente" };
   }
 
-  // ── O compare-and-set ─────────────────────────────────────────────────────
-  const pagoEm = quando.toISOString();
-  const { data: atualizadas, error: erroDoUpdate } = await admin
+
+  const paidAt = when.toISOString();
+  const { data: updated, error: errorOfUpdate } = await admin
     .from("pagamento_recebimentos")
-    .update({ status: "paga", pago_em: pagoEm, external_id: entrada.idNoProvedor })
-    .eq("id", recebimento.id)
-    .eq("organization_id", recebimento.organization_id)
+    .update({ status: "paga", pago_em: paidAt, external_id: entry.idNoProvedor })
+    .eq("id", receipt.id)
+    .eq("organization_id", receipt.organization_id)
     .eq("status", "pendente")
     .select("id");
-  if (erroDoUpdate) {
-    if (erroDoUpdate.code === "23505") {
+  if (errorOfUpdate) {
+    if (errorOfUpdate.code === "23505") {
       logger.warn("[pagamentos.confirmar] pagamento do provedor já confirmou outro recebimento", {
-        organization_id: recebimento.organization_id,
-        recebimento_id: recebimento.id,
+        organization_id: receipt.organization_id,
+        recebimento_id: receipt.id,
       });
       return { ok: true, efeito: "id_ja_usado" };
     }
     logger.error("[pagamentos.confirmar] pagamento não marcado", {
-      organization_id: recebimento.organization_id,
-      provedor: recebimento.provedor,
-      codigo: erroDoUpdate.code ?? null,
+      organization_id: receipt.organization_id,
+      provedor: receipt.provedor,
+      codigo: errorOfUpdate.code ?? null,
     });
     return { ok: false, code: "internal_error", message: "Couldn't mark the payment.", status: 500 };
   }
-  if ((atualizadas ?? []).length === 0) {
+  if ((updated ?? []).length === 0) {
     // Outra entrega do MESMO evento ganhou a corrida entre a leitura e a
-    // escrita. Zero linhas = o efeito já aconteceu, e repeti-lo seria o defeito.
+
     return { ok: true, efeito: "duplicado", status: "paga" };
   }
 
-  const pago: Recebimento = { ...recebimento, status: "paga", pago_em: pagoEm, external_id: entrada.idNoProvedor };
-  const movido = await moverParaGanho(admin, pago);
-  await registrarNaTimeline(admin, pago, movido);
+  const paid: Recebimento = { ...receipt, status: "paga", pago_em: paidAt, external_id: entry.idNoProvedor };
+  const moved = await moveToWon(admin, paid);
+  await registerInTimeline(admin, paid, moved);
 
-  return { ok: true, efeito: "pago", recebimento: pago, movido };
+  return { ok: true, efeito: "pago", recebimento: paid, movido: moved };
 }
 
-/** O GANHO passa pelo MESMO fecho do botão "Marcar como ganho" (`encerraDemanda`): */
-const ATOR_DO_AVISO = { type: "webhook_source", id: "pagamentos" } as const;
 
-async function moverParaGanho(admin: SupabaseClient, recebimento: Recebimento): Promise<VereditoDoMovimento> {
-  if (!recebimento.lead_id) return { moveu: false, motivo: "sem_negocio" };
+const ACTOR_OF_NOTICE = { type: "webhook_source", id: "pagamentos" } as const;
 
-  const { data: leadBruto, error: erroDoLead } = await admin
+async function moveToWon(admin: SupabaseClient, receipt: Recebimento): Promise<VereditoDoMovimento> {
+  if (!receipt.lead_id) return { moveu: false, motivo: "sem_negocio" };
+
+  const { data: leadRaw, error: errorOfLead } = await admin
     .from("crm_leads")
     .select("id, status")
-    .eq("organization_id", recebimento.organization_id)
-    .eq("id", recebimento.lead_id)
+    .eq("organization_id", receipt.organization_id)
+    .eq("id", receipt.lead_id)
     .maybeSingle();
-  if (erroDoLead) {
+  if (errorOfLead) {
     logger.warn("[pagamentos.confirmar] negócio ilegível", {
-      organization_id: recebimento.organization_id,
-      codigo: erroDoLead.code ?? null,
+      organization_id: receipt.organization_id,
+      codigo: errorOfLead.code ?? null,
     });
     return { moveu: false, motivo: "falha_de_escrita" };
   }
-  const lead = leadBruto as { id: string; status: string } | null;
+  const lead = leadRaw as { id: string; status: string } | null;
   if (!lead) return { moveu: false, motivo: "sem_negocio" };
   if (lead.status !== "open") return { moveu: false, motivo: "negocio_encerrado" };
 
   try {
-    const { jaEstava } = await encerraDemanda(
+    const { jaEstava: alreadyWas } = await encerraDemanda(
       admin,
-      { organization_id: recebimento.organization_id, actor: ATOR_DO_AVISO, requestId: `pagamento:${recebimento.id}` },
-      { leadId: lead.id, desfecho: "won", travaOtimista: true, payloadNaTimeline: { recebimento_id: recebimento.id } },
+      { organization_id: receipt.organization_id, actor: ACTOR_OF_NOTICE, requestId: `pagamento:${receipt.id}` },
+      { leadId: lead.id, desfecho: "won", travaOtimista: true, payloadNaTimeline: { recebimento_id: receipt.id } },
     );
-    return jaEstava ? { moveu: false, motivo: "ja_esta_la" } : { moveu: true };
+    return alreadyWas ? { moveu: false, motivo: "ja_esta_la" } : { moveu: true };
   } catch (err) {
     if (err instanceof ApiError) {
-      // Funil sem etapa de ganho é estado legítimo: o pagamento fica registrado.
+
       if (err.code === "pipeline_no_won_stage") return { moveu: false, motivo: "sem_etapa_de_ganho" };
       if (err.code === "not_found") return { moveu: false, motivo: "sem_negocio" };
       if (err.code === "state_conflict") return { moveu: false, motivo: "conflito_humano" };
       if (err.code === "required_fields_missing") {
         logger.warn("[pagamentos.confirmar] funil exige campos para ganhar; card não movido", {
-          organization_id: recebimento.organization_id,
+          organization_id: receipt.organization_id,
           lead_id: lead.id,
         });
         return { moveu: false, motivo: "campos_obrigatorios", detalhe: err.message };
       }
     }
     logger.warn("[pagamentos.confirmar] ganho não gravado", {
-      organization_id: recebimento.organization_id,
+      organization_id: receipt.organization_id,
       lead_id: lead.id,
       codigo: err instanceof ApiError ? err.code : null,
     });
@@ -177,45 +177,45 @@ async function moverParaGanho(admin: SupabaseClient, recebimento: Recebimento): 
   }
 }
 
-/** A linha na timeline do negócio — "Aviso de 'pago'", como a issue pede. */
-async function registrarNaTimeline(
+
+async function registerInTimeline(
   admin: SupabaseClient,
-  recebimento: Recebimento,
-  movido: VereditoDoMovimento,
+  receipt: Recebimento,
+  moved: VereditoDoMovimento,
 ): Promise<void> {
-  if (!recebimento.lead_id) return;
-  const valor = formatCents(recebimento.valor_cents, recebimento.moeda);
-  const nomeDoProvedor = ehProvedorDeRecebimento(recebimento.provedor)
-    ? NOME_DO_PROVEDOR[recebimento.provedor]
-    : recebimento.provedor;
-  const sufixo = movido.moveu
+  if (!receipt.lead_id) return;
+  const value = formatCents(receipt.valor_cents, receipt.moeda);
+  const nameOfProvider = ehProvedorDeRecebimento(receipt.provedor)
+    ? NOME_DO_PROVEDOR[receipt.provedor]
+    : receipt.provedor;
+  const suffix = moved.moveu
     ? " · deal marked as won"
-    : movido.motivo === "campos_obrigatorios" && movido.detalhe
-      ? ` · deal not moved: ${movido.detalhe}`
+    : moved.motivo === "campos_obrigatorios" && moved.detalhe
+      ? ` · deal not moved: ${moved.detalhe}`
       : "";
   const r = await emitLeadActivity(admin, {
-    organizationId: recebimento.organization_id,
-    leadId: recebimento.lead_id,
+    organizationId: receipt.organization_id,
+    leadId: receipt.lead_id,
     type: "payment_confirmed",
     sourceModule: "pagamentos",
-    sourceId: recebimento.id,
+    sourceId: receipt.id,
     actor: { type: "webhook_source", id: "pagamentos" },
-    // Diz QUEM confirmou: o aviso do provedor, não uma conferência no extrato.
-    reason: `Payment confirmed by the ${nomeDoProvedor} notification — ${valor}${sufixo}`,
+
+    reason: `Payment confirmed by the ${nameOfProvider} notification — ${value}${suffix}`,
     payload: {
-      recebimento_id: recebimento.id,
-      provedor: recebimento.provedor,
-      external_id: recebimento.external_id,
-      valor_cents: recebimento.valor_cents,
-      moeda: recebimento.moeda,
-      movimento: movido,
+      recebimento_id: receipt.id,
+      provedor: receipt.provedor,
+      external_id: receipt.external_id,
+      valor_cents: receipt.valor_cents,
+      moeda: receipt.moeda,
+      movimento: moved,
     },
   });
   if (!r.ok) {
-    // A timeline não derruba o pagamento: o fato está gravado e o log fica.
+
     logger.warn("[pagamentos.confirmar] atividade não gravada", {
-      organization_id: recebimento.organization_id,
-      lead_id: recebimento.lead_id,
+      organization_id: receipt.organization_id,
+      lead_id: receipt.lead_id,
     });
   }
 }

@@ -19,52 +19,52 @@ beforeEach(()=>{
  vi.mocked(createClient).mockResolvedValue({rpc} as never);
 });
 describe.each(routes)('busca de %s',(_,get)=>{
- it('usa organização da sessão, sem exigir contatos portando a etiqueta',async()=>{
+ it('uses session organization, without requiring contacts carrying the tag',async()=>{
   const response=await get(new NextRequest('http://x?busca=loja&organization_id=org-injetada'));
   expect(response.status).toBe(200);
   expect(rpc).toHaveBeenCalledWith('fn_vocabulario_de_tags_pagina',expect.objectContaining({p_org:'org-da-sessao',p_busca:'loja'}));
   const data=await response.json();expect(data.data).toHaveLength(1);
  });
- it('recusa busca enorme antes da consulta',async()=>{
+ it('huge search refusal before consultation',async()=>{
   const response=await get(new NextRequest('http://x?busca='+ 'x'.repeat(61)));
   expect(response.status).toBe(422);expect(rpc).not.toHaveBeenCalled();
  });
- it('falha de banco e contrato inválido não viram lista vazia',async()=>{
+ it('bank failure and invalid contract do not become an empty list',async()=>{
   rpc.mockResolvedValueOnce({data:null,error:{message:'queda'}});
   expect((await get(new NextRequest('http://x?busca=loja'))).status).toBe(500);
   rpc.mockResolvedValueOnce({data:{items:[]},error:null});
   expect((await get(new NextRequest('http://x?busca=loja'))).status).toBe(500);
  });
- it('sessão sem autorização não faz consulta',async()=>{
+ it('session without authorization does not make consultation',async()=>{
   vi.mocked(requireRole).mockResolvedValue({ok:false,response:new Response('',{status:403})} as never);
   expect((await get(new NextRequest('http://x?busca=loja'))).status).toBe(403);
   expect(rpc).not.toHaveBeenCalled();
  });
 });
-it('gerência informa total verdadeiro e desloca a página 8',async()=>{
+it('management reports true total and moves page 8',async()=>{
  const response=await vocabulary(new NextRequest('http://x?page=8&busca='));
  const data=await response.json();expect(data.meta.total).toBe(717);expect(data.meta.page).toBe(8);
  expect(rpc).toHaveBeenCalledWith('fn_vocabulario_de_tags_pagina',{p_org:'org-da-sessao',p_busca:'',p_offset:700,p_limit:100});
 });
 
-describe("juntar só leva para uma etiqueta que existe (#2855)",()=>{
- const juntar=(destino:string)=>operar(new NextRequest("http://x",{method:"POST",
-  body:JSON.stringify({acao:"juntar",tag:"loja",destino}),headers:{"Content-Type":"application/json"}}));
- it("destino que não existe é recusado antes da operação",async()=>{
-  const response=await juntar("nome-que-nao-existe");
+describe("joining only leads to a tag that exists (#2855)",()=>{
+ const join=(destination:string)=>operar(new NextRequest("http://x",{method:"POST",
+  body:JSON.stringify({acao:"juntar",tag:"loja",destino: destination}),headers:{"Content-Type":"application/json"}}));
+ it("destination that does not exist is rejected before the operation",async()=>{
+  const response=await join("nome-que-nao-existe");
   expect(response.status).toBe(422);
   expect((await response.json()).error.code).toBe("destino_inexistente");
   expect(rpc).toHaveBeenCalledWith("fn_vocabulario_de_tags_pagina",{p_org:"org-da-sessao",p_busca:"nome-que-nao-existe",p_offset:0,p_limit:200});
   expect(rpc.mock.calls.map(c=>c[0])).not.toContain("fn_vocabulario_de_tags_operar");
  });
- it("destino que existe, em outra caixa, segue para a operação",async()=>{
-  const response=await juntar("loja z — 2024");
+ it("destination that exists, in another box, goes to the operation",async()=>{
+  const response=await join("loja z — 2024");
   expect(response.status).toBe(200);
   expect(rpc).toHaveBeenCalledWith("fn_vocabulario_de_tags_operar",expect.objectContaining({p_acao:"juntar",p_destino:"loja z — 2024"}));
  });
- it("falha na conferência não vira junção às cegas",async()=>{
+ it("failed conference does not become blind join",async()=>{
   rpc.mockResolvedValueOnce({data:null,error:{message:"queda"}});
-  expect((await juntar("loja z — 2024")).status).toBe(500);
+  expect((await join("loja z — 2024")).status).toBe(500);
   expect(rpc.mock.calls.map(c=>c[0])).not.toContain("fn_vocabulario_de_tags_operar");
  });
 });

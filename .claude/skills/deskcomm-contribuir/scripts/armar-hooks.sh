@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# armar-hooks.sh — arma, neste clone, os hooks de git do contribuidor.
+# armar-hooks.sh — installs the contributor's git hooks in this clone.
 #
-# Por que existem: os hooks do mantenedor (`loop/hooks`) são configuração LOCAL
-# do clone dele (`core.hooksPath`), não viajam no repositório, e nenhum fork os
-# roda. O defeito que eles evitam é o mais frequente da triagem — migration sem
-# a tripla, ou com número já usado (renumerada 11 vezes desde agosto de 2026).
+# Why these exist: the maintainer's hooks (`loop/hooks`) are LOCAL clone
+# configuration (`core.hooksPath`); they are not distributed with the repository,
+# and no fork runs them. They prevent the most common triage defect — a migration
+# missing its triple, or reusing a number (renumbered 11 times since August 2026).
 #
-# O que arma (e só isso):
-#   pre-commit  → tripla de migration + NNNN/timestamp únicos contra origin/main
-#                 e branches locais; aviso (sem bloquear) de identidade root@/sem e-mail
-#   pre-push    → recusa push na main/master; aviso de branch atrasada
+# What this installs (and only this):
+#   pre-commit  → migration triple + unique NNNN/timestamp against origin/main
+#                 and local branches; non-blocking identity warning for root@/missing email
+#   pre-push    → rejects pushes to main/master; warns about an outdated branch
 #
-# Uso: bash .agents/skills/deskcomm-contribuir/scripts/armar-hooks.sh [--desarmar]
+# Usage: bash .agents/skills/deskcomm-contribuir/scripts/armar-hooks.sh [--desarmar]
 set -euo pipefail
 
 raiz="$(git rev-parse --show-toplevel)"

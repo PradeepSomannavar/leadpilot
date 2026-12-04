@@ -8,9 +8,9 @@ const ORG = "22222222-2222-4222-8222-222222222222";
 
 const h = vi.hoisted(() => ({ emDivida: true, clientes: 0 }));
 
-/** Abrir client de banco é o primeiro efeito de toda action depois do portão. */
+
 const PASSOU = "passou-do-portao";
-function clienteQueAcusa(): never {
+function customerThatAcusa(): never {
   h.clientes += 1;
   throw new Error(PASSOU);
 }
@@ -28,8 +28,8 @@ vi.mock("@/lib/impersonate/support", () => ({
   authenticatedSessionId: async () => "sessao",
 }));
 vi.mock("@/lib/auth/server", () => ({
-  // Admin da plataforma com scope `full`, e só `agent` na organização ativa:
-  // quem o autoriza é o atalho de plataforma de `podeAdministrarEmpresa` (real).
+
+
   loadAuthUser: async () => ({
     id: "11111111-1111-4111-8111-111111111111",
     is_platform_admin: true,
@@ -40,9 +40,9 @@ vi.mock("@/lib/auth/server", () => ({
   resolveActiveOrg: async () => ({ orgId: ORG, role: "agent" }),
   mfaEmDivida: async () => h.emDivida,
 }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: clienteQueAcusa }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => clienteQueAcusa() }));
-// connectNuvemshop: sem configuração, devolveria `not_configured` antes do redirect.
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: customerThatAcusa }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => customerThatAcusa() }));
+
 vi.mock("@/lib/nuvemshop/config", () => ({ getConfig: () => ({ appId: "1" }) }));
 vi.mock("@/lib/nuvemshop/state", () => ({ issueState: () => "estado" }));
 vi.mock("@/lib/nuvemshop/oauth", () => ({ buildAuthorizeUrl: () => "https://exemplo.test" }));
@@ -58,7 +58,7 @@ import { conectarLoginCodex, desconectarLoginCodexAgora } from "@/app/actions/se
 import { updatePipelineConfig } from "@/app/actions/settings/updatePipelineConfig";
 import { updateTenant } from "@/app/actions/settings/updateTenant";
 
-const ACOES: Array<[string, () => Promise<{ ok: boolean; error?: string }>]> = [
+const ACTIONS: Array<[string, () => Promise<{ ok: boolean; error?: string }>]> = [
   ["connectNuvemshop", () => connectNuvemshop()],
   ["disconnectNuvemshop", () => disconnectNuvemshop()],
   ["atualizarInterfaceDaEmpresa", () => atualizarInterfaceDaEmpresa({ preset: "completa" })],
@@ -85,10 +85,10 @@ const ACOES: Array<[string, () => Promise<{ ok: boolean; error?: string }>]> = [
   ],
 ];
 
-/** O código devolvido, ou `PASSOU` quando a action chegou ao primeiro efeito. */
-async function desfecho(acao: () => Promise<{ ok: boolean; error?: string }>): Promise<string> {
+
+async function outcome(action: () => Promise<{ ok: boolean; error?: string }>): Promise<string> {
   try {
-    const r = await acao();
+    const r = await action();
     return r.ok ? "ok" : String(r.error);
   } catch (e) {
     return e instanceof Error && e.message === PASSOU ? PASSOU : `lançou: ${String(e)}`;
@@ -99,38 +99,38 @@ beforeEach(() => {
   h.clientes = 0;
 });
 
-describe("admin da plataforma devendo o código nesta sessão", () => {
-  it.each(ACOES)("%s devolve mfa_required sem abrir client de banco", async (_nome, acao) => {
+describe("platform admin owing the code in this session", () => {
+  it.each(ACTIONS)("%s returns mfa_required without opening a bank client", async (name, action) => {
     h.emDivida = true;
-    expect(await desfecho(acao)).toBe("mfa_required");
+    expect(await outcome(action)).toBe("mfa_required");
     expect(h.clientes).toBe(0);
   });
 
-  // Passar do portão: ou chega ao primeiro client de banco, ou para numa
-  // validação que vem DEPOIS dele (o código colado do Codex, por exemplo).
-  it.each(ACOES)("CONTROLE: %s, com a sessão em dia, passa do portão", async (_nome, acao) => {
+
+
+  it.each(ACTIONS)("CONTROL: %s, with the session up to date, passes the gate", async (name, action) => {
     h.emDivida = false;
-    const r = await desfecho(acao);
+    const r = await outcome(action);
     expect(r).not.toBe("mfa_required");
     expect(r).not.toMatch(/^lançou|forbidden|unauthenticated|auth_required/);
   });
 });
 
-describe("varredura: toda action que autoriza por podeAdministrarEmpresa cobra mfaEmDivida", () => {
-  const acoes = arquivosDeCodigo(["app/actions"]);
+describe("scanning: every action authorized by PodeAdministrarEmpresa charges mfaEmDebt", () => {
+  const actions = arquivosDeCodigo(["app/actions"]);
 
-  it("a varredura enxerga as actions (controle positivo)", () => {
-    const comAtalho = acoes.filter((f) => readFileSync(f, "utf8").includes("podeAdministrarEmpresa("));
-    expect(comAtalho.length).toBeGreaterThanOrEqual(15);
+  it("the scan sees the actions (positive control)", () => {
+    const withShortcut = actions.filter((f) => readFileSync(f, "utf8").includes("podeAdministrarEmpresa("));
+    expect(withShortcut.length).toBeGreaterThanOrEqual(15);
   });
 
-  it("nenhuma action chama podeAdministrarEmpresa( sem chamar mfaEmDivida(", () => {
-    const semRegua = acoes
+  it("no action calls podeAdministrarEmpresa( without calling mfaEmDivida(", () => {
+    const withoutRule = actions
       .filter((f) => {
-        const codigo = readFileSync(f, "utf8");
-        return codigo.includes("podeAdministrarEmpresa(") && !codigo.includes("mfaEmDivida(");
+        const code = readFileSync(f, "utf8");
+        return code.includes("podeAdministrarEmpresa(") && !code.includes("mfaEmDivida(");
       })
       .map(caminhoRelativo);
-    expect(semRegua).toEqual([]);
+    expect(withoutRule).toEqual([]);
   });
 });

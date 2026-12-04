@@ -1,7 +1,3 @@
-/**
- * A regra de STATUS de um convite de time, isolada e SEM dependência de
- * servidor — para o client (`TeamInvitesClient`) e os testes importarem sem …
- */
 export type StatusConvite = "pendente" | "aceito" | "expirado" | "revogado";
 
 export interface CamposDeStatus {
@@ -17,7 +13,6 @@ export function statusConvite(row: CamposDeStatus, now: number = Date.now()): St
   return "pendente";
 }
 
-/** Revogar e reenviar só fazem sentido enquanto o convite está em aberto. */
 export function conviteEstaEmAberto(row: CamposDeStatus, now?: number): boolean {
   const s = statusConvite(row, now);
   return s === "pendente" || s === "expirado";

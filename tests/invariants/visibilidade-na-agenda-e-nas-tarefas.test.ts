@@ -12,59 +12,59 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-// ─── GOV_ORG: o default (`own_and_unassigned`) e a opção AUSENTE (ligada) ─────
-const APPT_A = "e2902001-0000-4000-8000-000000000001"; // dono = agent A
-const APPT_B = "e2902001-0000-4000-8000-000000000002"; // dono = agent B
-/** Reservado ao probe de DELETE: se a RLS falhar, ele é apagado — e mais nada. */
-const APPT_B_APAGAR = "e2902001-0000-4000-8000-000000000003";
+
+const APPT = "e2902001-0000-4000-8000-000000000001";
+const APPT_B = "e2902001-0000-4000-8000-000000000002";
+
+const APPT_B_CLEAR = "e2902001-0000-4000-8000-000000000003";
 const APPT_NULO = "e2902001-0000-4000-8000-000000000004";
 
-const TASK_A = "e2902002-0000-4000-8000-000000000001"; // resp. e criador = agent A
-const TASK_B = "e2902002-0000-4000-8000-000000000002"; // resp. e criador = agent B
-const TASK_B_APAGAR = "e2902002-0000-4000-8000-000000000003";
-const TASK_NULO = "e2902002-0000-4000-8000-000000000004"; // sem responsável nem criador
+const TASK = "e2902002-0000-4000-8000-000000000001";
+const TASK_B = "e2902002-0000-4000-8000-000000000002";
+const TASK_B_CLEAR = "e2902002-0000-4000-8000-000000000003";
+const TASK_NULO = "e2902002-0000-4000-8000-000000000004";
 
-/** A organização de OUTRA empresa, para o caso de leitura entre organizações. */
-const OUTRA_ORG = "e2904000-0000-4000-8000-000000000001";
-const APPT_OUTRA_ORG = "e2904001-0000-4000-8000-000000000001";
 
-// ─── OFF_ORG: default (`own_and_unassigned`) + opção da #978 DESLIGADA ───────
+const OTHER_ORG = "e2904000-0000-4000-8000-000000000001";
+const APPT_OTHER_ORG = "e2904001-0000-4000-8000-000000000001";
+
+
 const OFF_ORG = "e2903500-0000-4000-8000-000000000001";
-const APPT_B_OFF = "e2903501-0000-4000-8000-000000000001"; // dono = agent B
-const APPT_B_OFF_APAGAR = "e2903501-0000-4000-8000-000000000002";
-const APPT_NULO_OFF = "e2903501-0000-4000-8000-000000000003"; // dono = null
-const TASK_B_OFF = "e2903502-0000-4000-8000-000000000001"; // resp./criador = agent B
-const TASK_B_OFF_APAGAR = "e2903502-0000-4000-8000-000000000002";
-const TASK_NULO_OFF = "e2903502-0000-4000-8000-000000000003"; // sem responsável
+const APPT_B_OFF = "e2903501-0000-4000-8000-000000000001";
+const APPT_B_OFF_CLEAR = "e2903501-0000-4000-8000-000000000002";
+const APPT_NULO_OFF = "e2903501-0000-4000-8000-000000000003";
+const TASK_B_OFF = "e2903502-0000-4000-8000-000000000001";
+const TASK_B_OFF_CLEAR = "e2903502-0000-4000-8000-000000000002";
+const TASK_NULO_OFF = "e2903502-0000-4000-8000-000000000003";
 
-// ─── OWN_ORG: `visibility_mode = 'own'` + opção da #978 DESLIGADA ────────────
+
 const OWN_ORG = "e2903000-0000-4000-8000-000000000001";
-const APPT_B_OWN = "e2903001-0000-4000-8000-000000000001"; // dono = agent B
-const APPT_B_OWN_APAGAR = "e2903001-0000-4000-8000-000000000002";
-const APPT_NULO_OWN = "e2903001-0000-4000-8000-000000000003"; // dono = null
-const TASK_B_OWN = "e2903002-0000-4000-8000-000000000001"; // resp./criador = agent B
-const TASK_B_OWN_APAGAR = "e2903002-0000-4000-8000-000000000002";
-/** A tarefa SEM responsável que o agent A escreveu — `created_by` é o que a mantém viva. */
-const TASK_DO_AUTO_OWN = "e2903002-0000-4000-8000-000000000003";
+const APPT_B_OWN = "e2903001-0000-4000-8000-000000000001";
+const APPT_B_OWN_CLEAR = "e2903001-0000-4000-8000-000000000002";
+const APPT_NULO_OWN = "e2903001-0000-4000-8000-000000000003";
+const TASK_B_OWN = "e2903002-0000-4000-8000-000000000001";
+const TASK_B_OWN_CLEAR = "e2903002-0000-4000-8000-000000000002";
+
+const TASK_OF_AUTO_OWN = "e2903002-0000-4000-8000-000000000003";
 
 beforeAll(() => {
-  seedGov(); // GOV_ORG (default own_and_unassigned, opção ausente) + agentes A/B, manager, viewer
+  seedGov();
 
   sql(`
     insert into public.calendar_appointments
       (id, organization_id, title, starts_at, ends_at, owner_user_id, status)
     values
-      ('${APPT_A}',        '${GOV_ORG}', 'Compromisso do agent A', now() + interval '2 days', now() + interval '2 days 30 minutes', '${GOV_AGENT_A}', 'confirmed'),
+      ('${APPT}',        '${GOV_ORG}', 'Compromisso do agent A', now() + interval '2 days', now() + interval '2 days 30 minutes', '${GOV_AGENT_A}', 'confirmed'),
       ('${APPT_B}',        '${GOV_ORG}', 'Compromisso do agent B', now() + interval '3 days', now() + interval '3 days 30 minutes', '${GOV_AGENT_B}', 'confirmed'),
-      ('${APPT_B_APAGAR}', '${GOV_ORG}', 'Compromisso do agent B (probe de DELETE)', now() + interval '4 days', now() + interval '4 days 30 minutes', '${GOV_AGENT_B}', 'confirmed'),
+      ('${APPT_B_CLEAR}', '${GOV_ORG}', 'Compromisso do agent B (probe de DELETE)', now() + interval '4 days', now() + interval '4 days 30 minutes', '${GOV_AGENT_B}', 'confirmed'),
       ('${APPT_NULO}',     '${GOV_ORG}', 'Compromisso sem dono (fila)', now() + interval '5 days', now() + interval '5 days 30 minutes', null, 'confirmed')
       on conflict (id) do nothing;
 
     insert into public.crm_tasks (id, organization_id, title, status, assigned_to, created_by)
     values
-      ('${TASK_A}',        '${GOV_ORG}', 'Tarefa do agent A', 'pending', '${GOV_AGENT_A}', '${GOV_AGENT_A}'),
+      ('${TASK}',        '${GOV_ORG}', 'Tarefa do agent A', 'pending', '${GOV_AGENT_A}', '${GOV_AGENT_A}'),
       ('${TASK_B}',        '${GOV_ORG}', 'Tarefa do agent B', 'pending', '${GOV_AGENT_B}', '${GOV_AGENT_B}'),
-      ('${TASK_B_APAGAR}', '${GOV_ORG}', 'Tarefa do agent B (probe de DELETE)', 'pending', '${GOV_AGENT_B}', '${GOV_AGENT_B}'),
+      ('${TASK_B_CLEAR}', '${GOV_ORG}', 'Tarefa do agent B (probe de DELETE)', 'pending', '${GOV_AGENT_B}', '${GOV_AGENT_B}'),
       ('${TASK_NULO}',     '${GOV_ORG}', 'Tarefa sem responsável (fila)', 'pending', null, null)
       on conflict (id) do nothing;
 
@@ -77,15 +77,15 @@ beforeAll(() => {
     -- o fn_colegas_podem_mexer_na_agenda devolve verdadeiro, e é exatamente aí
     -- que um or solto na policy de SELECT abriria a leitura entre empresas.
     insert into public.organizations (id, slug, legal_name, display_name)
-      values ('${OUTRA_ORG}', 'inv-2902-outra', 'Invariante 2902 Outra', 'Inv 2902 Outra')
+      values ('${OTHER_ORG}', 'inv-2902-outra', 'Invariante 2902 Outra', 'Inv 2902 Outra')
       on conflict (id) do nothing;
     insert into public.user_organizations (user_id, organization_id, role, accepted_at)
-      values ('${GOV_AGENT_B}', '${OUTRA_ORG}', 'agent', now())
+      values ('${GOV_AGENT_B}', '${OTHER_ORG}', 'agent', now())
       on conflict do nothing;
     insert into public.calendar_appointments
       (id, organization_id, title, starts_at, ends_at, owner_user_id, status)
     values
-      ('${APPT_OUTRA_ORG}', '${OUTRA_ORG}', 'Compromisso de outra empresa', now() + interval '11 days', now() + interval '11 days 30 minutes', '${GOV_AGENT_B}', 'confirmed')
+      ('${APPT_OTHER_ORG}', '${OTHER_ORG}', 'Compromisso de outra empresa', now() + interval '11 days', now() + interval '11 days 30 minutes', '${GOV_AGENT_B}', 'confirmed')
       on conflict (id) do nothing;
 
     -- Opção da #978 em FALSO, no modo default: é aqui que a régua da #2902
@@ -105,14 +105,14 @@ beforeAll(() => {
       (id, organization_id, title, starts_at, ends_at, owner_user_id, status)
     values
       ('${APPT_B_OFF}',        '${OFF_ORG}', 'Compromisso do agent B (opção desligada)', now() + interval '6 days', now() + interval '6 days 30 minutes', '${GOV_AGENT_B}', 'confirmed'),
-      ('${APPT_B_OFF_APAGAR}', '${OFF_ORG}', 'Compromisso do agent B (probe de DELETE, opção desligada)', now() + interval '7 days', now() + interval '7 days 30 minutes', '${GOV_AGENT_B}', 'confirmed'),
+      ('${APPT_B_OFF_CLEAR}', '${OFF_ORG}', 'Compromisso do agent B (probe de DELETE, opção desligada)', now() + interval '7 days', now() + interval '7 days 30 minutes', '${GOV_AGENT_B}', 'confirmed'),
       ('${APPT_NULO_OFF}',     '${OFF_ORG}', 'Compromisso sem dono (opção desligada)', now() + interval '8 days', now() + interval '8 days 30 minutes', null, 'confirmed')
       on conflict (id) do nothing;
 
     insert into public.crm_tasks (id, organization_id, title, status, assigned_to, created_by)
     values
       ('${TASK_B_OFF}',        '${OFF_ORG}', 'Tarefa do agent B (opção desligada)', 'pending', '${GOV_AGENT_B}', '${GOV_AGENT_B}'),
-      ('${TASK_B_OFF_APAGAR}', '${OFF_ORG}', 'Tarefa do agent B (probe de DELETE, opção desligada)', 'pending', '${GOV_AGENT_B}', '${GOV_AGENT_B}'),
+      ('${TASK_B_OFF_CLEAR}', '${OFF_ORG}', 'Tarefa do agent B (probe de DELETE, opção desligada)', 'pending', '${GOV_AGENT_B}', '${GOV_AGENT_B}'),
       ('${TASK_NULO_OFF}',     '${OFF_ORG}', 'Tarefa sem responsável (opção desligada)', 'pending', null, null)
       on conflict (id) do nothing;
 
@@ -132,75 +132,75 @@ beforeAll(() => {
       (id, organization_id, title, starts_at, ends_at, owner_user_id, status)
     values
       ('${APPT_B_OWN}',        '${OWN_ORG}', 'Compromisso do agent B (modo own)', now() + interval '9 days', now() + interval '9 days 30 minutes', '${GOV_AGENT_B}', 'confirmed'),
-      ('${APPT_B_OWN_APAGAR}', '${OWN_ORG}', 'Compromisso do agent B (probe de DELETE, modo own)', now() + interval '10 days', now() + interval '10 days 30 minutes', '${GOV_AGENT_B}', 'confirmed'),
+      ('${APPT_B_OWN_CLEAR}', '${OWN_ORG}', 'Compromisso do agent B (probe de DELETE, modo own)', now() + interval '10 days', now() + interval '10 days 30 minutes', '${GOV_AGENT_B}', 'confirmed'),
       ('${APPT_NULO_OWN}',     '${OWN_ORG}', 'Compromisso sem dono (modo own)', now() + interval '11 days', now() + interval '11 days 30 minutes', null, 'confirmed')
       on conflict (id) do nothing;
 
     insert into public.crm_tasks (id, organization_id, title, status, assigned_to, created_by)
     values
       ('${TASK_B_OWN}',        '${OWN_ORG}', 'Tarefa do agent B (modo own)', 'pending', '${GOV_AGENT_B}', '${GOV_AGENT_B}'),
-      ('${TASK_B_OWN_APAGAR}', '${OWN_ORG}', 'Tarefa do agent B (probe de DELETE, modo own)', 'pending', '${GOV_AGENT_B}', '${GOV_AGENT_B}'),
-      ('${TASK_DO_AUTO_OWN}',  '${OWN_ORG}', 'Tarefa sem responsável do agent A', 'pending', null, '${GOV_AGENT_A}')
+      ('${TASK_B_OWN_CLEAR}', '${OWN_ORG}', 'Tarefa do agent B (probe de DELETE, modo own)', 'pending', '${GOV_AGENT_B}', '${GOV_AGENT_B}'),
+      ('${TASK_OF_AUTO_OWN}',  '${OWN_ORG}', 'Tarefa sem responsável do agent A', 'pending', null, '${GOV_AGENT_A}')
       on conflict (id) do nothing;
   `);
 });
 
-describe("agenda — a opção da #978 ligada por ausência (o padrão): os colegas veem e mexem na agenda da equipe", () => {
-  it("agent A VÊ o compromisso do agent B — a opção ligada entrega a agenda da equipe", () => {
+describe("calendar — #978's option on by absence (the default): colleagues see and change the team's calendar", () => {
+  it("agent A SEES agent B's appointment — the option turned on delivers the team's agenda", () => {
     expect(
       countAs(GOV_AGENT_A, `select count(*) from public.calendar_appointments where id = '${APPT_B}';`),
     ).toBe(1);
   });
 
-  it("agent A vê o próprio compromisso (controle positivo)", () => {
+  it("agent A sees its own commitment (positive control)", () => {
     expect(
-      countAs(GOV_AGENT_A, `select count(*) from public.calendar_appointments where id = '${APPT_A}';`),
+      countAs(GOV_AGENT_A, `select count(*) from public.calendar_appointments where id = '${APPT}';`),
     ).toBe(1);
   });
 
-  it("agent A vê o compromisso SEM dono no default (é a mesma fila das conversas)", () => {
+  it("agent A sees the appointment WITHOUT an owner by default (it is the same queue as the conversations)", () => {
     expect(
       countAs(GOV_AGENT_A, `select count(*) from public.calendar_appointments where id = '${APPT_NULO}';`),
     ).toBe(1);
   });
 
-  it("agent A NÃO vê o compromisso de OUTRA organização (o `or` não cruza empresa)", () => {
+  it("agent A DOES NOT see the commitment of ANOTHER organization (`or` does not cross company)", () => {
     expect(
       countAs(
         GOV_AGENT_A,
-        `select count(*) from public.calendar_appointments where id = '${APPT_OUTRA_ORG}';`,
+        `select count(*) from public.calendar_appointments where id = '${APPT_OTHER_ORG}';`,
       ),
     ).toBe(0);
   });
 
-  it("manager vê os compromissos dos dois atendentes (org-wide, preservado)", () => {
+  it("manager sees the commitments of the two attendants (org-wide, preserved)", () => {
     expect(
       countAs(
         GOV_MANAGER,
-        `select count(*) from public.calendar_appointments where id in ('${APPT_A}', '${APPT_B}');`,
+        `select count(*) from public.calendar_appointments where id in ('${APPT}', '${APPT_B}');`,
       ),
     ).toBe(2);
   });
 
-  it("viewer LÊ a agenda da equipe — o gate é de escrita, não de acesso", () => {
+  it("viewer READS the team's agenda — the gate is for writing, not access", () => {
     expect(
       countAs(
         GOV_VIEWER,
-        `select count(*) from public.calendar_appointments where id in ('${APPT_A}', '${APPT_B}');`,
+        `select count(*) from public.calendar_appointments where id in ('${APPT}', '${APPT_B}');`,
       ),
     ).toBe(2);
   });
 
-  it("agent A EDITA o próprio compromisso (o trabalho dele não quebra)", () => {
+  it("agent A EDITA his own commitment (his work doesn't break)", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
-        `update public.calendar_appointments set title = 'Compromisso do agent A (editado)' where id = '${APPT_A}'`,
+        `update public.calendar_appointments set title = 'Compromisso do agent A (editado)' where id = '${APPT}'`,
       ),
     ).toBe(1);
   });
 
-  it("agent A EDITA o compromisso do agent B — é o que a #978 decidiu e a RPC já permitia", () => {
+  it("agent A EDITS agent B's commitment — this is what #978 decided and the RPC already allowed", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -209,13 +209,13 @@ describe("agenda — a opção da #978 ligada por ausência (o padrão): os cole
     ).toBe(1);
   });
 
-  it("agent A APAGA o compromisso do agent B (a opção é sobre a agenda inteira, não só sobre editar)", () => {
+  it("agent A DELETES agent B's appointment (the option is about the entire agenda, not just about editing)", () => {
     expect(
-      writeCountAs(GOV_AGENT_A, `delete from public.calendar_appointments where id = '${APPT_B_APAGAR}'`),
+      writeCountAs(GOV_AGENT_A, `delete from public.calendar_appointments where id = '${APPT_B_CLEAR}'`),
     ).toBe(1);
   });
 
-  it("agent A edita o compromisso SEM dono no default (puxa a fila)", () => {
+  it("agent A edits the appointment WITHOUT owner in default (pulls the queue)", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -224,7 +224,7 @@ describe("agenda — a opção da #978 ligada por ausência (o padrão): os cole
     ).toBe(1);
   });
 
-  it("agent A CRIA compromisso próprio", () => {
+  it("agent CREATES own commitment", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -234,7 +234,7 @@ describe("agenda — a opção da #978 ligada por ausência (o padrão): os cole
     ).toBe(1);
   });
 
-  it("agent A CRIA compromisso em nome de um colega — o que a rota sempre prometeu com a opção ligada", () => {
+  it("agent A CREATES appointment on behalf of a colleague — what the route has always promised with the option turned on", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -244,7 +244,7 @@ describe("agenda — a opção da #978 ligada por ausência (o padrão): os cole
     ).toBe(1);
   });
 
-  it("manager EDITA o compromisso de um atendente (org-wide write, preservado)", () => {
+  it("manager EDIT an attendant's appointment (org-wide write, preserved)", () => {
     expect(
       writeCountAs(
         GOV_MANAGER,
@@ -254,54 +254,54 @@ describe("agenda — a opção da #978 ligada por ausência (o padrão): os cole
   });
 });
 
-describe("tarefas — a opção da #978 ligada por ausência (o padrão): os colegas veem e mexem nas tarefas da equipe", () => {
-  it("agent A VÊ a tarefa do agent B", () => {
+describe("tasks — #978's option on by absence (the default): colleagues see and edit team tasks", () => {
+  it("agent A SEES agent B's task", () => {
     expect(countAs(GOV_AGENT_A, `select count(*) from public.crm_tasks where id = '${TASK_B}';`)).toBe(1);
   });
 
-  it("agent A vê a própria tarefa (controle positivo)", () => {
-    expect(countAs(GOV_AGENT_A, `select count(*) from public.crm_tasks where id = '${TASK_A}';`)).toBe(1);
+  it("agent A sees the task itself (positive control)", () => {
+    expect(countAs(GOV_AGENT_A, `select count(*) from public.crm_tasks where id = '${TASK}';`)).toBe(1);
   });
 
-  it("agent A vê a tarefa SEM responsável no default (é a fila do time)", () => {
+  it("agent A sees the task WITHOUT responsible in the default (it is the team queue)", () => {
     expect(countAs(GOV_AGENT_A, `select count(*) from public.crm_tasks where id = '${TASK_NULO}';`)).toBe(1);
   });
 
-  it("manager vê as tarefas dos dois atendentes (org-wide, preservado)", () => {
+  it("manager sees the tasks of the two attendants (org-wide, preserved)", () => {
     expect(
-      countAs(GOV_MANAGER, `select count(*) from public.crm_tasks where id in ('${TASK_A}', '${TASK_B}');`),
+      countAs(GOV_MANAGER, `select count(*) from public.crm_tasks where id in ('${TASK}', '${TASK_B}');`),
     ).toBe(2);
   });
 
-  it("viewer LÊ as tarefas da equipe — é o que a casa declarou para a 0210", () => {
+  it("viewer READS the team's tasks — that's what the house declared to 0210", () => {
     expect(
-      countAs(GOV_VIEWER, `select count(*) from public.crm_tasks where id in ('${TASK_A}', '${TASK_B}');`),
+      countAs(GOV_VIEWER, `select count(*) from public.crm_tasks where id in ('${TASK}', '${TASK_B}');`),
     ).toBe(2);
   });
 
-  it("agent A EDITA a própria tarefa", () => {
+  it("agent EDITS the task itself", () => {
     expect(
-      writeCountAs(GOV_AGENT_A, `update public.crm_tasks set status = 'in_progress' where id = '${TASK_A}'`),
+      writeCountAs(GOV_AGENT_A, `update public.crm_tasks set status = 'in_progress' where id = '${TASK}'`),
     ).toBe(1);
   });
 
-  it("agent A EDITA a tarefa do agent B (a opção ligada cobre as duas telas)", () => {
+  it("agent A EDIT agent B's task (the option on covers both screens)", () => {
     expect(
       writeCountAs(GOV_AGENT_A, `update public.crm_tasks set title = 'revisada pelo agent A' where id = '${TASK_B}'`),
     ).toBe(1);
   });
 
-  it("agent A APAGA a tarefa do agent B", () => {
-    expect(writeCountAs(GOV_AGENT_A, `delete from public.crm_tasks where id = '${TASK_B_APAGAR}'`)).toBe(1);
+  it("agent A DELETES agent B's task", () => {
+    expect(writeCountAs(GOV_AGENT_A, `delete from public.crm_tasks where id = '${TASK_B_CLEAR}'`)).toBe(1);
   });
 
-  it("agent A edita a tarefa SEM responsável no default (puxa a fila)", () => {
+  it("agent A edits the task WITHOUT the default responsible (pulls the queue)", () => {
     expect(
       writeCountAs(GOV_AGENT_A, `update public.crm_tasks set assigned_to = '${GOV_AGENT_A}' where id = '${TASK_NULO}'`),
     ).toBe(1);
   });
 
-  it("agent A CRIA a própria tarefa", () => {
+  it("agent A CREATES its own task", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -311,7 +311,7 @@ describe("tarefas — a opção da #978 ligada por ausência (o padrão): os col
     ).toBe(1);
   });
 
-  it("agent A ENTREGA uma tarefa a um colega (a tela oferece a equipe no responsável)", () => {
+  it("agent DELIVERS a task to a colleague (the screen offers the team in charge)", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -321,21 +321,21 @@ describe("tarefas — a opção da #978 ligada por ausência (o padrão): os col
     ).toBe(1);
   });
 
-  it("manager EDITA a tarefa de um atendente (org-wide write, preservado)", () => {
+  it("manager EDIT an attendant's task (org-wide write, preserved)", () => {
     expect(
       writeCountAs(GOV_MANAGER, `update public.crm_tasks set title = 'Tarefa do agent B (revisada)' where id = '${TASK_B}'`),
     ).toBe(1);
   });
 });
 
-describe("agenda e tarefas — opção da #978 DESLIGADA (default `own_and_unassigned`): a régua da #2902 aperta", () => {
-  it("⭐ agent A NÃO vê o compromisso do agent B (o defeito da #2902, fechado com a opção em falso)", () => {
+describe("agenda and tasks — #978 option OFF (default `own_and_unassigned`): #2902 ruler tightens", () => {
+  it("⭐ agent A DOES NOT see agent B's commitment (the defect in #2902, closed with the false option)", () => {
     expect(
       countAs(GOV_AGENT_A, `select count(*) from public.calendar_appointments where id = '${APPT_B_OFF}';`),
     ).toBe(0);
   });
 
-  it("⭐ agent A NÃO edita o compromisso do agent B (0 linhas)", () => {
+  it("⭐ agent A DOES NOT edit agent B's appointment (0 lines)", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -344,13 +344,13 @@ describe("agenda e tarefas — opção da #978 DESLIGADA (default `own_and_unass
     ).toBe(0);
   });
 
-  it("⭐ agent A NÃO apaga o compromisso do agent B (0 linhas)", () => {
+  it("⭐ agent A DOES NOT delete agent B's appointment (0 lines)", () => {
     expect(
-      writeCountAs(GOV_AGENT_A, `delete from public.calendar_appointments where id = '${APPT_B_OFF_APAGAR}'`),
+      writeCountAs(GOV_AGENT_A, `delete from public.calendar_appointments where id = '${APPT_B_OFF_CLEAR}'`),
     ).toBe(0);
   });
 
-  it("agent A NÃO cria compromisso em nome de um colega (o `with check` recusa)", () => {
+  it("agent A DOES NOT create appointment on behalf of a colleague (`with check` refuses)", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -360,7 +360,7 @@ describe("agenda e tarefas — opção da #978 DESLIGADA (default `own_and_unass
     ).toBe(0);
   });
 
-  it("agent A vê o próprio compromisso (controle positivo do modo restritivo)", () => {
+  it("agent A sees its own commitment (positive control of restrictive mode)", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -370,7 +370,7 @@ describe("agenda e tarefas — opção da #978 DESLIGADA (default `own_and_unass
     ).toBe(1);
   });
 
-  it("agent A vê e edita o compromisso SEM dono (a fila de `own_and_unassigned` sobrevive)", () => {
+  it("agent A sees and edits the appointment WITHOUT owner (`own_and_unassigned` queue survives)", () => {
     expect(
       countAs(GOV_AGENT_A, `select count(*) from public.calendar_appointments where id = '${APPT_NULO_OFF}';`),
     ).toBe(1);
@@ -382,28 +382,28 @@ describe("agenda e tarefas — opção da #978 DESLIGADA (default `own_and_unass
     ).toBe(1);
   });
 
-  it("⭐ agent A NÃO vê a tarefa do agent B", () => {
+  it("⭐ agent A DOES NOT see agent B's task", () => {
     expect(countAs(GOV_AGENT_A, `select count(*) from public.crm_tasks where id = '${TASK_B_OFF}';`)).toBe(0);
   });
 
-  it("⭐ agent A NÃO edita a tarefa do agent B (0 linhas)", () => {
+  it("⭐ agent A DOES NOT edit agent B's task (0 lines)", () => {
     expect(
       writeCountAs(GOV_AGENT_A, `update public.crm_tasks set title = 'invadida pelo agent A' where id = '${TASK_B_OFF}'`),
     ).toBe(0);
   });
 
-  it("⭐ agent A NÃO apaga a tarefa do agent B (0 linhas)", () => {
-    expect(writeCountAs(GOV_AGENT_A, `delete from public.crm_tasks where id = '${TASK_B_OFF_APAGAR}'`)).toBe(0);
+  it("⭐ agent A DOES NOT delete agent B's task (0 lines)", () => {
+    expect(writeCountAs(GOV_AGENT_A, `delete from public.crm_tasks where id = '${TASK_B_OFF_CLEAR}'`)).toBe(0);
   });
 
-  it("agent A vê e assume a tarefa SEM responsável (a fila do time, preservada)", () => {
+  it("agent A sees and assumes the task WITHOUT the person responsible (the team queue, preserved)", () => {
     expect(countAs(GOV_AGENT_A, `select count(*) from public.crm_tasks where id = '${TASK_NULO_OFF}';`)).toBe(1);
     expect(
       writeCountAs(GOV_AGENT_A, `update public.crm_tasks set assigned_to = '${GOV_AGENT_A}' where id = '${TASK_NULO_OFF}'`),
     ).toBe(1);
   });
 
-  it("agent A ENTREGA uma tarefa a um colega mesmo com a opção desligada (entregar não é editar o do outro)", () => {
+  it("agent DELIVERS a task to a colleague even with the option turned off (delivering is not editing the other's task)", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -413,7 +413,7 @@ describe("agenda e tarefas — opção da #978 DESLIGADA (default `own_and_unass
     ).toBe(1);
   });
 
-  it("manager vê e edita o compromisso e a tarefa do atendente (a escada para em manager+)", () => {
+  it("manager sees and edits the attendant's appointment and task (the ladder stops at manager+)", () => {
     expect(
       countAs(GOV_MANAGER, `select count(*) from public.calendar_appointments where id = '${APPT_B_OFF}';`),
     ).toBe(1);
@@ -426,7 +426,7 @@ describe("agenda e tarefas — opção da #978 DESLIGADA (default `own_and_unass
     expect(countAs(GOV_MANAGER, `select count(*) from public.crm_tasks where id = '${TASK_B_OFF}';`)).toBe(1);
   });
 
-  it("viewer LÊ a agenda e as tarefas da equipe mesmo com a opção desligada (o gate é de escrita)", () => {
+  it("viewer READS the team's agenda and tasks even with the option turned off (the gate is for writing)", () => {
     expect(
       countAs(GOV_VIEWER, `select count(*) from public.calendar_appointments where id = '${APPT_B_OFF}';`),
     ).toBe(1);
@@ -434,20 +434,20 @@ describe("agenda e tarefas — opção da #978 DESLIGADA (default `own_and_unass
   });
 });
 
-describe("agenda e tarefas — organização em visibility_mode = 'own' e opção desligada (só os seus)", () => {
-  it("⭐ agent A NÃO vê o compromisso do agent B (nem da mesma equipe)", () => {
+describe("agenda and tasks — organization in visibility_mode = 'own' and option turned off (only yours)", () => {
+  it("⭐ agent A DOES NOT see the commitment of agent B (or from the same team)", () => {
     expect(
       countAs(GOV_AGENT_A, `select count(*) from public.calendar_appointments where id = '${APPT_B_OWN}';`),
     ).toBe(0);
   });
 
-  it("⭐ agent A NÃO vê o compromisso SEM dono (em 'own' a fila não conta)", () => {
+  it("⭐ agent A DOES NOT see the appointment WITHOUT owner (in 'own' the queue does not count)", () => {
     expect(
       countAs(GOV_AGENT_A, `select count(*) from public.calendar_appointments where id = '${APPT_NULO_OWN}';`),
     ).toBe(0);
   });
 
-  it("⭐ agent A NÃO edita o compromisso do agent B (0 linhas)", () => {
+  it("⭐ agent A DOES NOT edit agent B's appointment (0 lines)", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -456,23 +456,23 @@ describe("agenda e tarefas — organização em visibility_mode = 'own' e opçã
     ).toBe(0);
   });
 
-  it("⭐ agent A NÃO apaga o compromisso do agent B (0 linhas)", () => {
+  it("⭐ agent A DOES NOT delete agent B's appointment (0 lines)", () => {
     expect(
-      writeCountAs(GOV_AGENT_A, `delete from public.calendar_appointments where id = '${APPT_B_OWN_APAGAR}'`),
+      writeCountAs(GOV_AGENT_A, `delete from public.calendar_appointments where id = '${APPT_B_OWN_CLEAR}'`),
     ).toBe(0);
   });
 
-  it("manager da org em 'own' vê o compromisso do atendente (a escada para em manager+)", () => {
+  it("org manager in 'own' sees the attendant's commitment (the ladder stops at manager+)", () => {
     expect(
       countAs(GOV_MANAGER, `select count(*) from public.calendar_appointments where id = '${APPT_B_OWN}';`),
     ).toBe(1);
   });
 
-  it("⭐ agent A NÃO vê a tarefa do agent B", () => {
+  it("⭐ agent A DOES NOT see agent B's task", () => {
     expect(countAs(GOV_AGENT_A, `select count(*) from public.crm_tasks where id = '${TASK_B_OWN}';`)).toBe(0);
   });
 
-  it("⭐ agent A NÃO edita a tarefa do agent B (0 linhas)", () => {
+  it("⭐ agent A DOES NOT edit agent B's task (0 lines)", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -481,17 +481,17 @@ describe("agenda e tarefas — organização em visibility_mode = 'own' e opçã
     ).toBe(0);
   });
 
-  it("⭐ agent A NÃO apaga a tarefa do agent B (0 linhas)", () => {
-    expect(writeCountAs(GOV_AGENT_A, `delete from public.crm_tasks where id = '${TASK_B_OWN_APAGAR}'`)).toBe(0);
+  it("⭐ agent A DOES NOT delete agent B's task (0 lines)", () => {
+    expect(writeCountAs(GOV_AGENT_A, `delete from public.crm_tasks where id = '${TASK_B_OWN_CLEAR}'`)).toBe(0);
   });
 
-  it("agent A vê a PRÓPRIA tarefa sem responsável — o criador é o que a mantém viva em 'own'", () => {
+  it("agent A sees OWN task without responsibility — the creator is what keeps it alive in 'own'", () => {
     expect(
-      countAs(GOV_AGENT_A, `select count(*) from public.crm_tasks where id = '${TASK_DO_AUTO_OWN}';`),
+      countAs(GOV_AGENT_A, `select count(*) from public.crm_tasks where id = '${TASK_OF_AUTO_OWN}';`),
     ).toBe(1);
   });
 
-  it("agent A CRIA tarefa sem responsável em 'own' (o formulário não vira 500)", () => {
+  it("agent CREATES task without responsible in 'own' (the form does not turn into 500)", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -501,7 +501,7 @@ describe("agenda e tarefas — organização em visibility_mode = 'own' e opçã
     ).toBe(1);
   });
 
-  it("manager da org em 'own' vê a tarefa do atendente", () => {
+  it("org manager in 'own' sees the attendant's task", () => {
     expect(countAs(GOV_MANAGER, `select count(*) from public.crm_tasks where id = '${TASK_B_OWN}';`)).toBe(1);
   });
 });

@@ -14,11 +14,11 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const org = "11111111-1111-4111-8111-111111111111";
 const id = "22222222-2222-4222-8222-222222222222";
 
-type Resposta = { data?: unknown; error?: unknown };
+type Answer = { data?: unknown; error?: unknown };
 type Fake = { from: (table: string) => unknown };
 
-/** Chain mínimo que cobre select/filter/maybeSingle/single/delete e é thenable. */
-function fakeAdmin(config: Record<string, Resposta>): Fake {
+
+function fakeAdmin(config: Record<string, Answer>): Fake {
   return {
     from(table: string) {
       let op = "select";
@@ -58,7 +58,7 @@ const cred = {
   api_key_last4: "abcd",
 };
 
-function versao(over: {
+function version(over: {
   id?: string;
   status?: string;
   version_number?: number;
@@ -89,30 +89,30 @@ beforeEach(() => {
 });
 
 describe("DELETE /api/v1/ai/credentials/:id instrui a repontar", () => {
-  it("rascunho já é suficiente para recusar, e a frase diz o agente e a versão", async () => {
+  it("draft is enough to refuse, and the sentence says the agent and the version", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({
         "ai_provider_credentials:select": { data: cred, error: null },
         "ai_agent_versions:select": {
-          data: [versao({ id: "v4", version_number: 4, status: "draft", nome: "Triagem" })],
+          data: [version({ id: "v4", version_number: 4, status: "draft", nome: "Triagem" })],
           error: null,
         },
       }) as unknown as ReturnType<typeof createAdminClient>,
     );
 
-    const res = await invocar();
-    const body = await res.json();
+    const response = await invocar();
+    const body = await response.json();
 
-    expect(res.status).toBe(409);
+    expect(response.status).toBe(409);
     expect(body.error.code).toBe("credential_in_use");
-    // Ensina o caminho certo, nomeando quem travar.
+
     expect(body.error.message).toContain("1 agent version");
     expect(body.error.message).toContain("Triagem v4");
     expect(body.error.message).toContain("Point that version to another key");
-    // E deixa claro por que a instrução antiga era perigosa.
+
     expect(body.error.message).toContain("deleting the version would destroy the agent and its history");
     expect(body.error.message).not.toContain("Remova as versões");
-    // O operador precisa saber onde ir: dados estruturados junto da frase.
+
     expect(body.error.details).toMatchObject({
       count: 1,
       versions: [{ agent_name: "Triagem", version_number: 4, status: "draft" }],
@@ -120,31 +120,31 @@ describe("DELETE /api/v1/ai/credentials/:id instrui a repontar", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("conta todas as versões e lista cada agente (rascunho + superseded)", async () => {
+  it("counts all versions and lists each agent (draft + superseded)", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({
         "ai_provider_credentials:select": { data: cred, error: null },
         "ai_agent_versions:select": {
           data: [
-            versao({ id: "v3", version_number: 3, status: "superseded", nome: "Triagem" }),
-            versao({ id: "v2", version_number: 2, status: "draft", nome: "Support" }),
+            version({ id: "v3", version_number: 3, status: "superseded", nome: "Triagem" }),
+            version({ id: "v2", version_number: 2, status: "draft", nome: "Support" }),
           ],
           error: null,
         },
       }) as unknown as ReturnType<typeof createAdminClient>,
     );
 
-    const res = await invocar();
-    const body = await res.json();
+    const response = await invocar();
+    const body = await response.json();
 
-    expect(res.status).toBe(409);
+    expect(response.status).toBe(409);
     expect(body.error.message).toContain("2 agent versions");
     expect(body.error.message).toContain("Triagem v3");
     expect(body.error.message).toContain("Support v2");
     expect(body.error.details.count).toBe(2);
   });
 
-  it("sem versão apontando, exclui de verdade e audita", async () => {
+  it("without pointing version, actually deletes and audits", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({
         "ai_provider_credentials:select": { data: cred, error: null },
@@ -153,18 +153,18 @@ describe("DELETE /api/v1/ai/credentials/:id instrui a repontar", () => {
       }) as unknown as ReturnType<typeof createAdminClient>,
     );
 
-    const res = await invocar();
-    const body = await res.json();
+    const response = await invocar();
+    const body = await response.json();
 
-    expect(res.status).toBe(200);
-    // `jev_desligado` só é `true` na chave do Jev (credenciais-ia-delete-desliga-o-jev).
+    expect(response.status).toBe(200);
+
     expect(body.data).toEqual({ id, deleted: true, jev_desligado: false });
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "ai.credential_deleted", resourceId: id }),
     );
   });
 
-  it("credencial de outra organização responde 404 e não tenta excluir", async () => {
+  it("credential from another organization responds 404 and does not attempt to delete", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       fakeAdmin({
         "ai_provider_credentials:select": {
@@ -174,7 +174,7 @@ describe("DELETE /api/v1/ai/credentials/:id instrui a repontar", () => {
       }) as unknown as ReturnType<typeof createAdminClient>,
     );
 
-    const res = await invocar();
-    expect(res.status).toBe(404);
+    const response = await invocar();
+    expect(response.status).toBe(404);
   });
 });

@@ -1,7 +1,4 @@
-/**
- * Receita `wordpress-conteudo`: o CONTEÚDO de um site WordPress, uma linha por
- * post publicado, de QUALQUER tipo — imóveis, veículos, cursos, cardápio …
- */
+
 import { z } from "zod";
 
 import { precoNumero } from "./preco";
@@ -18,41 +15,38 @@ import {
 import { ErroDeFiltroDesconhecido } from "./erros";
 import type { DefinicaoDeReceita } from "./tipos";
 
-const PREFIXO_PADRAO = "wp_";
-const PREFIXO_REGEX = /^[A-Za-z0-9_]{1,20}$/;
+const DEFAULT_PREFIX = "wp_";
+const PREFIX_REGEX = /^[A-Za-z0-9_]{1,20}$/;
 const META_KEY_REGEX = /^[A-Za-z0-9_\-]{1,64}$/;
-/** O `taxonomy` do WordPress é `varchar(32)`. */
-const TAXONOMIA_REGEX = /^[a-z0-9_-]{1,32}$/;
-/** A chave é o nome do dado na saída: só letra, número e underscore. */
-const CHAVE_REGEX = /^[a-z][a-z0-9_]{0,31}$/;
-/** O tipo de post do WordPress: minúsculas, números, underscore e hífen. */
+
+const TAXONOMY_REGEX = /^[a-z0-9_-]{1,32}$/;
+
+const KEY_REGEX = /^[a-z][a-z0-9_]{0,31}$/;
+
 const POST_TYPE_REGEX = /^[a-z0-9_\-]{1,20}$/;
 
-/** Teto desta fatia: o C2 (custo em tokens de uma resposta de receita) não foi medido. */
+
 export const TETO_ITENS_WORDPRESS_CONTEUDO = 5;
 
-/** Quantos campos o administrador pode mapear numa instância. */
+
 export const MAX_CAMPOS_WORDPRESS = 15;
 
-/** Quantas categorias o administrador pode mapear numa instância. */
+
 export const MAX_CATEGORIAS_WORDPRESS = 6;
 
-/**
- * As chaves que a SAÍDA já usa. O administrador não pode mapear um dado com
- * um destes nomes: a coluna dele colidiria com a do post.
- */
+
 export const CHAVES_RESERVADAS = ["id", "titulo", "link"] as const;
 
-/** O tipo do dado: como o valor é lido e como ele pode ser filtrado. */
+
 export type TipoDeCampo = "texto" | "numero" | "preco";
 
-/** O filtro que o agente pode pedir sobre um campo. */
+
 export type FiltroDeCampo = "nenhum" | "contem" | "igual" | "minimo" | "maximo";
 
-/** O filtro que o agente pode pedir sobre uma categoria. */
+
 export type FiltroDeCategoria = "nenhum" | "contem" | "igual";
 
-/** Um campo do site mapeado (vive em `wp_postmeta`). */
+
 export interface CampoMapeado {
   chave: string;
   rotulo: string;
@@ -61,7 +55,7 @@ export interface CampoMapeado {
   filtro: FiltroDeCampo;
 }
 
-/** Uma categoria do site mapeada (vive nas três tabelas de termo). */
+
 export interface CategoriaMapeada {
   chave: string;
   rotulo: string;
@@ -70,18 +64,18 @@ export interface CategoriaMapeada {
   filtro: FiltroDeCategoria;
 }
 
-/** O que fica de fora da lista: um campo do site e os valores que somem. */
+
 export interface EsconderMapeado {
   meta_key: string;
   valores: string[];
 }
 
-const prefixoSchema = z
+const prefixSchema = z
   .string()
   .min(1)
   .max(20)
-  .regex(PREFIXO_REGEX, "Use only letters, numbers and underscores in the prefix.")
-  .default(PREFIXO_PADRAO);
+  .regex(PREFIX_REGEX, "Use only letters, numbers and underscores in the prefix.")
+  .default(DEFAULT_PREFIX);
 
 const postTypeSchema = z
   .string()
@@ -101,49 +95,49 @@ const metaKeySchema = z
     "Use only letters, numbers, underscores and hyphens in the field name.",
   );
 
-const taxonomiaSchema = z
+const taxonomySchema = z
   .string()
   .min(1, "Write the category name on the site.")
   .max(32)
   .regex(
-    TAXONOMIA_REGEX,
+    TAXONOMY_REGEX,
     "Use only lowercase letters, numbers, underscores and hyphens in the category name.",
   );
 
-const chaveSchema = z
+const keySchema = z
   .string()
   .min(1)
   .max(32)
   .regex(
-    CHAVE_REGEX,
+    KEY_REGEX,
     "Use only lowercase letters, numbers and underscores in the key, starting with a letter.",
   );
 
-const rotuloSchema = z
+const labelSchema = z
   .string()
   .trim()
   .min(1, "Write a label for the data.")
   .max(40, "The label can have at most 40 characters.");
 
 /** Um campo mapeado. */
-const campoSchema = z
+const fieldSchema = z
   .object({
-    chave: chaveSchema,
-    rotulo: rotuloSchema,
+    chave: keySchema,
+    rotulo: labelSchema,
     meta_key: metaKeySchema,
     tipo: z.enum(["texto", "numero", "preco"]),
     filtro: z.enum(["nenhum", "contem", "minimo", "maximo"]),
   })
   .strict()
-  .superRefine((campo, ctx) => {
-    if (campo.filtro === "contem" && campo.tipo !== "texto") {
+  .superRefine((field, ctx) => {
+    if (field.filtro === "contem" && field.tipo !== "texto") {
       ctx.addIssue({
         code: "custom",
         path: ["filtro"],
         message: "The content filter only applies to a text field.",
       });
     }
-    if ((campo.filtro === "minimo" || campo.filtro === "maximo") && campo.tipo === "texto") {
+    if ((field.filtro === "minimo" || field.filtro === "maximo") && field.tipo === "texto") {
       ctx.addIssue({
         code: "custom",
         path: ["filtro"],
@@ -152,18 +146,18 @@ const campoSchema = z
     }
   });
 
-/** Uma categoria mapeada. O nível é a hierarquia do termo (pai/filho). */
-const categoriaSchema = z
+
+const categorySchema = z
   .object({
-    chave: chaveSchema,
-    rotulo: rotuloSchema,
-    taxonomia: taxonomiaSchema,
+    chave: keySchema,
+    rotulo: labelSchema,
+    taxonomia: taxonomySchema,
     nivel: z.enum(["qualquer", "filho", "raiz"]).default("qualquer"),
     filtro: z.enum(["nenhum", "contem", "igual"]),
   })
   .strict();
 
-const esconderSchema = z
+const hideSchema = z
   .object({
     meta_key: metaKeySchema,
     valores: z
@@ -173,36 +167,36 @@ const esconderSchema = z
   })
   .strict();
 
-/** O que o admin preenche na tela: prefixo, tipo de post, campos, categorias e o que esconder. */
+
 export const PARAMETROS_FIXOS_WORDPRESS_CONTEUDO = z
   .object({
-    prefixo: prefixoSchema,
+    prefixo: prefixSchema,
     post_type: postTypeSchema,
     campos: z
-      .array(campoSchema)
+      .array(fieldSchema)
       .min(1, "Map at least one site field.")
       .max(MAX_CAMPOS_WORDPRESS, "Map at most 15 fields."),
     categorias: z
-      .array(categoriaSchema)
+      .array(categorySchema)
       .max(MAX_CATEGORIAS_WORDPRESS, "Map at most 6 categories.")
       .default([]),
-    esconder: esconderSchema.optional(),
+    esconder: hideSchema.optional(),
   })
   .strict()
-  .superRefine((fixos, ctx) => {
-    // A chave é o nome do dado na saída: ela tem de ser ÚNICA entre campos e
-    // categorias, e não pode ser uma das reservadas (id, titulo, link).
-    const vistas = new Map<string, "campos" | "categorias">();
-    fixos.campos.forEach((campo, i) => {
-      if (vistas.has(campo.chave)) {
+  .superRefine((fixed, ctx) => {
+
+
+    const seen = new Map<string, "campos" | "categorias">();
+    fixed.campos.forEach((fieldLocal, i) => {
+      if (seen.has(fieldLocal.chave)) {
         ctx.addIssue({
           code: "custom",
           path: ["campos", i, "chave"],
           message: "Each piece of data has only one key. Choose another key for one of them.",
         });
       }
-      vistas.set(campo.chave, "campos");
-      if ((CHAVES_RESERVADAS as readonly string[]).includes(campo.chave)) {
+      seen.set(fieldLocal.chave, "campos");
+      if ((CHAVES_RESERVADAS as readonly string[]).includes(fieldLocal.chave)) {
         ctx.addIssue({
           code: "custom",
           path: ["campos", i, "chave"],
@@ -210,16 +204,16 @@ export const PARAMETROS_FIXOS_WORDPRESS_CONTEUDO = z
         });
       }
     });
-    fixos.categorias.forEach((categoria, i) => {
-      if (vistas.has(categoria.chave)) {
+    fixed.categorias.forEach((category, i) => {
+      if (seen.has(category.chave)) {
         ctx.addIssue({
           code: "custom",
           path: ["categorias", i, "chave"],
           message: "Each piece of data has only one key. Choose another key for one of them.",
         });
       }
-      vistas.set(categoria.chave, "categorias");
-      if ((CHAVES_RESERVADAS as readonly string[]).includes(categoria.chave)) {
+      seen.set(category.chave, "categorias");
+      if ((CHAVES_RESERVADAS as readonly string[]).includes(category.chave)) {
         ctx.addIssue({
           code: "custom",
           path: ["categorias", i, "chave"],
@@ -229,7 +223,7 @@ export const PARAMETROS_FIXOS_WORDPRESS_CONTEUDO = z
     });
   });
 
-/** O que o agente preenche na conversa. */
+
 export const PARAMETROS_DA_BUSCA_WORDPRESS_CONTEUDO = z
   .object({
     filtros: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
@@ -243,10 +237,10 @@ export const PARAMETROS_DA_BUSCA_WORDPRESS_CONTEUDO = z
   })
   .strict();
 
-type BuscaWordpress = z.output<typeof PARAMETROS_DA_BUSCA_WORDPRESS_CONTEUDO>;
+type WordpressSearch = z.output<typeof PARAMETROS_DA_BUSCA_WORDPRESS_CONTEUDO>;
 
-/** Os fixos como a receita os lê (o que chegou da tela, já validado pelo Zod). */
-interface FixosDaReceita {
+
+interface RecipeConstants {
   prefixo?: string;
   post_type?: string;
   campos?: CampoMapeado[];
@@ -254,9 +248,9 @@ interface FixosDaReceita {
   esconder?: EsconderMapeado;
 }
 
-/** A chave gerada a partir do rótulo: sem acento, minúscula e com underscore. */
-export function chaveDoRotulo(rotulo: string): string {
-  const base = rotulo
+
+export function chaveDoRotulo(label: string): string {
+  const base = label
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -264,104 +258,98 @@ export function chaveDoRotulo(rotulo: string): string {
     .replace(/^_+|_+$/g, "")
     .slice(0, 32);
   if (base.length === 0) return "";
-  // A chave começa por letra: um rótulo que começa por número ("2024") vira
-  // "c_2024".
+
+
   return /^[a-z]/.test(base) ? base : `c_${base}`.slice(0, 32);
 }
 
-/**
- * Uma chave que ainda não existe entre as outras — para o rótulo repetido
- * não virar o mesmo dado duas vezes.
- */
-export function chaveUnica(base: string, usadas: readonly string[]): string {
-  // Um rótulo que não vira chave nenhuma (só símbolos) fica vazio: quem
-  // decide o que fazer com isso é a tela, que recusa com frase legível.
+
+export function chaveUnica(base: string, used: readonly string[]): string {
+
+
   if (base.length === 0) return "";
-  const ocupada = (chave: string): boolean =>
-    usadas.includes(chave) || (CHAVES_RESERVADAS as readonly string[]).includes(chave);
-  if (!ocupada(base)) return base;
+  const occupied = (key: string): boolean =>
+    used.includes(key) || (CHAVES_RESERVADAS as readonly string[]).includes(key);
+  if (!occupied(base)) return base;
   let n = 2;
-  while (ocupada(`${base}_${n}`)) n += 1;
+  while (occupied(`${base}_${n}`)) n += 1;
   return `${base}_${n}`.slice(0, 32);
 }
 
-/** A chave só entra no SQL se casar com a regex — o resto é ignorado. */
-function chaveSegura(chave: string): string | undefined {
-  return CHAVE_REGEX.test(chave) ? chave : undefined;
+
+function keyHolds(keyLocal: string): string | undefined {
+  return KEY_REGEX.test(keyLocal) ? keyLocal : undefined;
 }
 
-/** O rótulo do filtro, como o agente lê. */
-const ROTULO_DO_FILTRO: Record<Exclude<FiltroDeCampo | FiltroDeCategoria, "nenhum">, string> = {
+
+const LABEL_OF_FILTER: Record<Exclude<FiltroDeCampo | FiltroDeCategoria, "nenhum">, string> = {
   contem: "contém",
   minimo: "mínimo",
   maximo: "máximo",
   igual: "igual",
 };
 
-/** A descrição dos FILTROS que a instância aceita, derivada dos fixos. */
-export function descreverFiltrosDaInstancia(fixos: unknown): string {
-  const f = (fixos ?? {}) as FixosDaReceita;
-  const partes: string[] = [];
-  for (const campo of f.campos ?? []) {
-    if (campo.filtro === "nenhum") continue;
-    partes.push(`${campo.chave} (${campo.rotulo}, ${ROTULO_DO_FILTRO[campo.filtro]})`);
+
+export function descreverFiltrosDaInstancia(fixedLocal: unknown): string {
+  const f = (fixedLocal ?? {}) as RecipeConstants;
+  const parts: string[] = [];
+  for (const fieldLocal2 of f.campos ?? []) {
+    if (fieldLocal2.filtro === "nenhum") continue;
+    parts.push(`${fieldLocal2.chave} (${fieldLocal2.rotulo}, ${LABEL_OF_FILTER[fieldLocal2.filtro]})`);
   }
-  for (const categoria of f.categorias ?? []) {
-    if (categoria.filtro === "nenhum") continue;
-    partes.push(`${categoria.chave} (${categoria.rotulo}, ${ROTULO_DO_FILTRO[categoria.filtro]})`);
+  for (const categoryLocal of f.categorias ?? []) {
+    if (categoryLocal.filtro === "nenhum") continue;
+    parts.push(`${categoryLocal.chave} (${categoryLocal.rotulo}, ${LABEL_OF_FILTER[categoryLocal.filtro]})`);
   }
-  if (partes.length === 0) return "available filters: no filter set up";
-  return `available filters: ${partes.join("; ")}`;
+  if (parts.length === 0) return "available filters: no filter set up";
+  return `available filters: ${parts.join("; ")}`;
 }
 
-/** A busca bate com o mapeamento da instância? */
-export function validarFiltrosDaBusca(fixos: unknown, busca: unknown): void {
-  const f = (fixos ?? {}) as FixosDaReceita;
-  const b = (busca ?? {}) as { filtros?: Record<string, string | number> };
-  const filtros = b.filtros;
-  if (!filtros) return;
 
-  const disponiveis = new Map<string, { rotulo: string; filtro: string }>();
-  for (const campo of f.campos ?? []) disponiveis.set(campo.chave, { rotulo: campo.rotulo, filtro: campo.filtro });
-  for (const categoria of f.categorias ?? []) {
-    disponiveis.set(categoria.chave, { rotulo: categoria.rotulo, filtro: categoria.filtro });
+export function validarFiltrosDaBusca(fixedLocal2: unknown, search: unknown): void {
+  const f = (fixedLocal2 ?? {}) as RecipeConstants;
+  const b = (search ?? {}) as { filtros?: Record<string, string | number> };
+  const filters = b.filtros;
+  if (!filters) return;
+
+  const available = new Map<string, { rotulo: string; filtro: string }>();
+  for (const fieldLocal3 of f.campos ?? []) available.set(fieldLocal3.chave, { rotulo: fieldLocal3.rotulo, filtro: fieldLocal3.filtro });
+  for (const categoryLocal2 of f.categorias ?? []) {
+    available.set(categoryLocal2.chave, { rotulo: categoryLocal2.rotulo, filtro: categoryLocal2.filtro });
   }
 
-  for (const [chave, valor] of Object.entries(filtros)) {
-    const dado = disponiveis.get(chave);
-    if (!dado) {
+  for (const [keyLocal2, value] of Object.entries(filters)) {
+    const data = available.get(keyLocal2);
+    if (!data) {
       throw new ErroDeFiltroDesconhecido(
-        chave,
-        `The filter "${chave}" doesn't exist in this recipe. ${descreverFiltrosDaInstancia(fixos)}`,
+        keyLocal2,
+        `The filter "${keyLocal2}" doesn't exist in this recipe. ${descreverFiltrosDaInstancia(fixedLocal2)}`,
       );
     }
-    if (dado.filtro === "nenhum") {
+    if (data.filtro === "nenhum") {
       throw new ErroDeFiltroDesconhecido(
-        chave,
-        `The field "${chave}" (${dado.rotulo}) can't be filtered in this recipe. ${descreverFiltrosDaInstancia(fixos)}`,
+        keyLocal2,
+        `The field "${keyLocal2}" (${data.rotulo}) can't be filtered in this recipe. ${descreverFiltrosDaInstancia(fixedLocal2)}`,
       );
     }
-    if ((dado.filtro === "minimo" || dado.filtro === "maximo") && typeof valor !== "number") {
+    if ((data.filtro === "minimo" || data.filtro === "maximo") && typeof value !== "number") {
       throw new ErroDeFiltroDesconhecido(
-        chave,
-        `The filter "${chave}" (${dado.rotulo}) expects a number, and received text.`,
+        keyLocal2,
+        `The filter "${keyLocal2}" (${data.rotulo}) expects a number, and received text.`,
       );
     }
-    if ((dado.filtro === "contem" || dado.filtro === "igual") && typeof valor !== "string") {
+    if ((data.filtro === "contem" || data.filtro === "igual") && typeof value !== "string") {
       throw new ErroDeFiltroDesconhecido(
-        chave,
-        `The filter "${chave}" (${dado.rotulo}) expects text, and received a number.`,
+        keyLocal2,
+        `The filter "${keyLocal2}" (${data.rotulo}) expects text, and received a number.`,
       );
     }
   }
 }
 
-/**
- * A comparação numérica de um campo: o `meta_value` é texto, e o filtro de
- * mínimo/máximo compara como número.
- */
-function comparacaoNumerica(campo: CampoMapeado, alias: string): string {
-  if (campo.tipo === "preco") return precoNumero(`${alias}.meta_value`);
+
+function comparisonNumeric(fieldLocal4: CampoMapeado, alias: string): string {
+  if (fieldLocal4.tipo === "preco") return precoNumero(`${alias}.meta_value`);
   return `CAST(${alias}.meta_value AS DECIMAL(10,2))`;
 }
 
@@ -377,20 +365,20 @@ export const RECEITA_WORDPRESS_CONTEUDO: DefinicaoDeReceita = {
   parametrosFixos: PARAMETROS_FIXOS_WORDPRESS_CONTEUDO,
   parametrosDaBusca: PARAMETROS_DA_BUSCA_WORDPRESS_CONTEUDO,
   descreverFiltros: descreverFiltrosDaInstancia,
-  tabelas: (fixos) => {
-    const f = (fixos ?? {}) as FixosDaReceita;
-    const p = f.prefixo ?? PREFIXO_PADRAO;
+  tabelas: (fixedLocal3) => {
+    const f = (fixedLocal3 ?? {}) as RecipeConstants;
+    const p = f.prefixo ?? DEFAULT_PREFIX;
     const base = [`${p}posts`, `${p}postmeta`];
-    // As tabelas de categoria só entram quando HÁ categoria mapeada: quem não
-    // usa categoria não precisa liberá-las na conexão.
+
+
     if ((f.categorias ?? []).length > 0) {
       base.push(...tabelasDaTaxonomia(p));
     }
     return base;
   },
-  colunas: (fixos) => {
-    const f = (fixos ?? {}) as FixosDaReceita;
-    const p = f.prefixo ?? PREFIXO_PADRAO;
+  colunas: (fixedLocal4) => {
+    const f = (fixedLocal4 ?? {}) as RecipeConstants;
+    const p = f.prefixo ?? DEFAULT_PREFIX;
     const base: Record<string, string[]> = {
       [`${p}posts`]: ["ID", "post_title", "post_status", "post_type", "guid"],
       [`${p}postmeta`]: ["post_id", "meta_key", "meta_value"],
@@ -400,126 +388,126 @@ export const RECEITA_WORDPRESS_CONTEUDO: DefinicaoDeReceita = {
     }
     return base;
   },
-  montar: (fixos, busca, limite) => {
-    const f = (fixos ?? {}) as FixosDaReceita;
-    const p = f.prefixo ?? PREFIXO_PADRAO;
+  montar: (fixedLocal5, searchLocal, limit) => {
+    const f = (fixedLocal5 ?? {}) as RecipeConstants;
+    const p = f.prefixo ?? DEFAULT_PREFIX;
     const postType = f.post_type ?? "";
-    const campos = (f.campos ?? []).filter((c) => chaveSegura(c.chave) !== undefined);
-    const categorias = (f.categorias ?? []).filter((c) => chaveSegura(c.chave) !== undefined);
-    const esconder = f.esconder;
+    const fields = (f.campos ?? []).filter((c) => keyHolds(c.chave) !== undefined);
+    const categories = (f.categorias ?? []).filter((c) => keyHolds(c.chave) !== undefined);
+    const hide = f.esconder;
 
-    // A busca bate com o mapeamento? Se não bater, é ERRO — nunca silêncio.
-    // A validação olha os MESMOS campos e categorias que o SQL vai ler:
-    validarFiltrosDaBusca({ ...f, campos, categorias }, busca);
+
+
+    validarFiltrosDaBusca({ ...f, campos: fields, categorias: categories }, searchLocal);
 
     const posts = quotarIdentificadorMysql(`${p}posts`);
     const postmeta = quotarIdentificadorMysql(`${p}postmeta`);
 
-    const valores: unknown[] = [];
-    const marcador = (v: unknown): string => {
-      valores.push(v === undefined ? null : v);
+    const values: unknown[] = [];
+    const marker = (v: unknown): string => {
+      values.push(v === undefined ? null : v);
       return `?`;
     };
 
-    const ctx: ContextoDeTaxonomia = { prefixo: p, objeto: "p.ID", marcador };
+    const ctx: ContextoDeTaxonomia = { prefixo: p, objeto: "p.ID", marcador: marker };
 
-    /** O apelido da junção de um campo (o nome do campo, com `m` na frente). */
-    const aliasDe = (campo: CampoMapeado): string =>
-      quotarIdentificadorMysql(`m${campo.chave}`);
 
-    // O SELECT vem PRIMEIRO no texto, então os `?` das categorias saem
-    // primeiros na lista de valores.
-    const colunas: string[] = ["p.ID as id", "p.post_title as titulo"];
+    const aliasOf = (fieldLocal5: CampoMapeado): string =>
+      quotarIdentificadorMysql(`m${fieldLocal5.chave}`);
 
-    for (const campo of campos) {
-      const alias = aliasDe(campo);
-      // O PREÇO é lido com a conversão robusta (650.000,00 / 650,000.00 /
-      // 480000); os outros campos saem como o site gravou.
-      const expressao = campo.tipo === "preco" ? precoNumero(`${alias}.meta_value`) : `${alias}.meta_value`;
-      // O apelido da SAÍDA vai QUOTADO: a chave sai do rótulo que a pessoa
-      // escreveu, e `key`, `order`, `range` e `rank` são palavras reservadas …
-      colunas.push(`${expressao} as ${quotarIdentificadorMysql(campo.chave)}`);
+
+
+    const columns: string[] = ["p.ID as id", "p.post_title as titulo"];
+
+    for (const fieldLocal6 of fields) {
+      const alias = aliasOf(fieldLocal6);
+
+
+      const expression = fieldLocal6.tipo === "preco" ? precoNumero(`${alias}.meta_value`) : `${alias}.meta_value`;
+
+
+      columns.push(`${expression} as ${quotarIdentificadorMysql(fieldLocal6.chave)}`);
     }
 
-    for (const categoria of categorias) {
-      colunas.push(
-        `${subqueryDeTermos(ctx, categoria.taxonomia, categoria.nivel)} as ${quotarIdentificadorMysql(categoria.chave)}`,
+    for (const categoryLocal3 of categories) {
+      columns.push(
+        `${subqueryDeTermos(ctx, categoryLocal3.taxonomia, categoryLocal3.nivel)} as ${quotarIdentificadorMysql(categoryLocal3.chave)}`,
       );
     }
 
-    colunas.push("p.guid as link");
+    columns.push("p.guid as link");
 
-    // Uma LEFT JOIN por campo mapeado. Nenhuma é obrigatória: o LEFT JOIN traz
-    // o post mesmo sem o campo (com o valor vazio).
-    const juncoes: string[] = [];
-    for (const campo of campos) {
-      const alias = aliasDe(campo);
-      juncoes.push(
-        `left join ${postmeta} ${alias} on ${alias}.post_id = p.ID and ${alias}.meta_key = ${marcador(campo.meta_key)}`,
+
+
+    const joins: string[] = [];
+    for (const fieldLocal7 of fields) {
+      const alias = aliasOf(fieldLocal7);
+      joins.push(
+        `left join ${postmeta} ${alias} on ${alias}.post_id = p.ID and ${alias}.meta_key = ${marker(fieldLocal7.meta_key)}`,
       );
     }
 
-    // ─── 3. ONDE ─────────────────────────────────────────────────────────────
-    const clausulas: string[] = [
-      `p.post_type = ${marcador(postType)}`,
-      `p.post_status = ${marcador("publish")}`,
+
+    const clauses: string[] = [
+      `p.post_type = ${marker(postType)}`,
+      `p.post_status = ${marker("publish")}`,
     ];
 
-    const b = (busca ?? {}) as BuscaWordpress;
-    const filtros = b.filtros ?? {};
+    const b = (searchLocal ?? {}) as WordpressSearch;
+    const filtersLocal = b.filtros ?? {};
 
-    // Um filtro por dado mapeado. O que o dado NÃO filtrou não entra no SQL.
-    for (const campo of campos) {
-      const valor = filtros[campo.chave];
-      if (valor === undefined) continue;
-      const alias = aliasDe(campo);
-      if (campo.filtro === "contem") {
-        clausulas.push(`lower(${alias}.meta_value) like ${marcador(alvoDeLike(String(valor)))} escape '!'`);
-      } else if (campo.filtro === "minimo") {
-        clausulas.push(`(${comparacaoNumerica(campo, alias)}) >= ${marcador(valor)}`);
-      } else if (campo.filtro === "maximo") {
-        clausulas.push(`(${comparacaoNumerica(campo, alias)}) <= ${marcador(valor)}`);
+
+    for (const fieldLocal8 of fields) {
+      const valueLocal = filtersLocal[fieldLocal8.chave];
+      if (valueLocal === undefined) continue;
+      const alias = aliasOf(fieldLocal8);
+      if (fieldLocal8.filtro === "contem") {
+        clauses.push(`lower(${alias}.meta_value) like ${marker(alvoDeLike(String(valueLocal)))} escape '!'`);
+      } else if (fieldLocal8.filtro === "minimo") {
+        clauses.push(`(${comparisonNumeric(fieldLocal8, alias)}) >= ${marker(valueLocal)}`);
+      } else if (fieldLocal8.filtro === "maximo") {
+        clauses.push(`(${comparisonNumeric(fieldLocal8, alias)}) <= ${marker(valueLocal)}`);
       }
     }
 
-    for (const categoria of categorias) {
-      const valor = filtros[categoria.chave];
-      if (valor === undefined) continue;
-      // A categoria casa pelo PEDÇO do texto ("contém") ou por IGUALDADE do
-      // nome ou do slug ("igual").
-      const modo = categoria.filtro === "igual" ? "igualdade" : "contem";
-      clausulas.push(
-        clausulaDeTermo(ctx, categoria.taxonomia, categoria.nivel, String(valor), modo),
+    for (const categoryLocal4 of categories) {
+      const valueLocal2 = filtersLocal[categoryLocal4.chave];
+      if (valueLocal2 === undefined) continue;
+
+
+      const mode = categoryLocal4.filtro === "igual" ? "igualdade" : "contem";
+      clauses.push(
+        clausulaDeTermo(ctx, categoryLocal4.taxonomia, categoryLocal4.nivel, String(valueLocal2), mode),
       );
     }
 
-    // O que fica de fora: um `not exists` sobre o campo escondido.
-    const aliasEsconder = quotarIdentificadorMysql("mesconder");
-    const campoEscondido = esconder?.meta_key?.trim() ?? "";
-    const valoresEscondidos = (esconder?.valores ?? [])
+
+    const aliasHide = quotarIdentificadorMysql("mesconder");
+    const fieldHidden = hide?.meta_key?.trim() ?? "";
+    const valuesHidden = (hide?.valores ?? [])
       .map((v) => v.trim().toLowerCase())
       .filter((v) => v.length > 0)
       .slice(0, 10);
-    if (campoEscondido.length > 0 && valoresEscondidos.length > 0) {
-      // A ORDEM dos `?`: o campo vem antes da lista de valores no texto.
-      const marcaCampo = marcador(campoEscondido);
-      const marcas = valoresEscondidos.map((v) => marcador(v)).join(", ");
-      clausulas.push(
-        `not exists (select 1 from ${postmeta} ${aliasEsconder} where ${aliasEsconder}.post_id = p.ID ` +
-          `and ${aliasEsconder}.meta_key = ${marcaCampo} and lower(${aliasEsconder}.meta_value) in (${marcas}))`,
+    if (fieldHidden.length > 0 && valuesHidden.length > 0) {
+
+      const markField = marker(fieldHidden);
+      const markers = valuesHidden.map((v) => marker(v)).join(", ");
+      clauses.push(
+        `not exists (select 1 from ${postmeta} ${aliasHide} where ${aliasHide}.post_id = p.ID ` +
+          `and ${aliasHide}.meta_key = ${markField} and lower(${aliasHide}.meta_value) in (${markers}))`,
       );
     }
 
     // ─── 4. O SQL ────────────────────────────────────────────────────────────
     const sql =
-      `select ${colunas.join(", ")} ` +
+      `select ${columns.join(", ")} ` +
       `from ${posts} p ` +
-      `${juncoes.join(" ")} ` +
-      `where ${clausulas.join(" and ")} ` +
+      `${joins.join(" ")} ` +
+      `where ${clauses.join(" and ")} ` +
       `order by p.ID ` +
-      `limit ${marcador(limite ?? TETO_ITENS_WORDPRESS_CONTEUDO)}`;
+      `limit ${marker(limit ?? TETO_ITENS_WORDPRESS_CONTEUDO)}`;
 
-    return { sql, valores };
+    return { sql, valores: values };
   },
   tetoDeItens: TETO_ITENS_WORDPRESS_CONTEUDO,
 };

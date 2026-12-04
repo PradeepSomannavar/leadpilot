@@ -3,45 +3,41 @@ import { expect, test } from "./helpers/test";
 import { lerCreds, loginComoDono } from "./helpers/login-admin";
 import { afirmarDonoDoServidor } from "./utils/precondicao";
 
-test.describe("Honorários: instalar e registrar um pagamento", () => {
+test.describe("Fees: Set up and record a payment", () => {
   test.beforeAll(async () => {
     await afirmarDonoDoServidor(lerCreds().users.dono!.email);
   });
 
-  test("do menu do painel ao lançamento no caixa, sem pagar em dobro", async ({ page }) => {
+  test("from the panel menu to checkout, without paying double", async ({ page }) => {
     test.setTimeout(180_000);
     await loginComoDono(page, lerCreds());
 
-    // 1. A porta no menu do painel da instalação, e o botão Instalar.
     await page.goto("/admin/dashboard");
-    const porta = page.locator('a[href="/admin/modulos"]').first();
-    await expect(porta, "o menu do painel não oferece porta para os módulos").toBeVisible();
-    await porta.click();
+    const port = page.locator('a[href="/admin/modulos"]').first();
+    await expect(port, "o menu do painel não oferece porta para os módulos").toBeVisible();
+    await port.click();
     await expect(page).toHaveURL(/\/admin\/modulos/);
 
-    const cartao = page.getByTestId("modulo-honorarios");
-    await expect(cartao).toBeVisible();
-    const instalar = page.getByTestId("instalar-honorarios");
-    if (await instalar.isVisible()) await instalar.click();
-    await expect(cartao.getByText(/instalado/i), "o módulo não ficou instalado").toBeVisible({
+    const card = page.getByTestId("modulo-honorarios");
+    await expect(card).toBeVisible();
+    const install = page.getByTestId("instalar-honorarios");
+    if (await install.isVisible()) await install.click();
+    await expect(card.getByText(/instalado/i), "o módulo não ficou instalado").toBeVisible({
       timeout: 30_000,
     });
 
-    // 2. A porta da tela do módulo aparece na área de Análise da empresa.
     await page.goto("/app/analise");
-    const portaDaTela = page.locator('a[href="/app/honorarios"]').first();
-    await expect(portaDaTela, "instalado, o módulo não ganhou porta em Análise").toBeVisible();
-    await portaDaTela.click();
+    const portOfScreen = page.locator('a[href="/app/honorarios"]').first();
+    await expect(portOfScreen, "instalado, o módulo não ganhou porta em Análise").toBeVisible();
+    await portOfScreen.click();
     await expect(page).toHaveURL(/\/app\/honorarios/);
 
-    // 3a. Uma conta no caixa, pela tela do financeiro.
-    const nomeDaConta = `Conta honorários e2e ${Date.now()}`;
+    const nameOfAccount = `Conta honorários e2e ${Date.now()}`;
     await page.goto("/app/settings/tenant/financeiro");
-    await page.getByLabel(/nome da conta/i).fill(nomeDaConta);
+    await page.getByLabel(/nome da conta/i).fill(nameOfAccount);
     await page.getByRole("button", { name: /adicionar conta/i }).click();
-    await expect(page.getByText(nomeDaConta).first()).toBeVisible();
+    await expect(page.getByText(nameOfAccount).first()).toBeVisible();
 
-    // 3b. Contrato de valor fixo e uma parcela.
     await page.goto("/app/honorarios");
     await page.getByTestId("contrato-modelo").selectOption("fixo");
     await page.getByTestId("contrato-valor-fixo").fill("3000");
@@ -51,28 +47,26 @@ test.describe("Honorários: instalar e registrar um pagamento", () => {
     await page.getByTestId("parcela-vencimento").fill("2026-12-10");
     await page.getByTestId("parcela-valor").fill("1234,56");
     await page.getByTestId("criar-parcela").click();
-    const linha = page.locator('tr[data-testid^="parcela-"]').first();
-    await expect(linha).toContainText(/pendente/i);
+    const row = page.locator('tr[data-testid^="parcela-"]').first();
+    await expect(row).toContainText(/pendente/i);
 
-    // 4. O clique duplo.
-    await page.getByTestId("parcela-conta").selectOption({ label: nomeDaConta });
-    await linha.locator('[data-testid^="pagar-parcela-"]').dblclick();
-    await expect(linha, "a parcela não ficou paga").toContainText(/pago/i, { timeout: 15_000 });
+    await page.getByTestId("parcela-conta").selectOption({ label: nameOfAccount });
+    await row.locator('[data-testid^="pagar-parcela-"]').dblclick();
+    await expect(row, "a parcela não ficou paga").toContainText(/pago/i, { timeout: 15_000 });
 
-    // 5. Um lançamento só, na conta escolhida, com o valor da parcela.
-    const contas = (await (await page.request.get("/api/v1/financeiro/catalogo/contas")).json()) as {
+    const accounts = (await (await page.request.get("/api/v1/financeiro/catalogo/contas")).json()) as {
       data: Array<{ id: string; name: string }>;
     };
-    const conta = contas.data.find((c) => c.name === nomeDaConta);
-    expect(conta, "a conta criada pela tela não voltou da API").toBeDefined();
+    const account = accounts.data.find((c) => c.name === nameOfAccount);
+    expect(account, "a conta criada pela tela não voltou da API").toBeDefined();
 
-    const resposta = await page.request.get("/api/v1/financeiro/lancamentos");
-    expect(resposta.ok()).toBe(true);
-    const { data: lancamentos } = (await resposta.json()) as {
+    const response = await page.request.get("/api/v1/financeiro/lancamentos");
+    expect(response.ok()).toBe(true);
+    const { data: releases } = (await response.json()) as {
       data: Array<{ account_id: string; amount_cents: number; direction: string }>;
     };
-    const daConta = lancamentos.filter((l) => l.account_id === conta!.id);
-    expect(daConta, "o clique duplo lançou a parcela mais de uma vez (ou nenhuma)").toHaveLength(1);
-    expect(daConta[0]).toMatchObject({ amount_cents: 123456, direction: "in" });
+    const ofAccount = releases.filter((l) => l.account_id === account!.id);
+    expect(ofAccount, "o clique duplo lançou a parcela mais de uma vez (ou nenhuma)").toHaveLength(1);
+    expect(ofAccount[0]).toMatchObject({ amount_cents: 123456, direction: "in" });
   });
 });

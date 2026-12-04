@@ -3,33 +3,33 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { lastLine, sql } from "./gov-helpers";
 
 const ORG = "c3483000-0000-4000-8000-000000000001";
-const SESSAO = "c3483000-2222-4000-8000-000000000001";
-const SESSAO_B = "c3483000-2222-4000-8000-000000000002";
-const CONTATO = "c3483000-3333-4000-8000-000000000001";
-const CONTATO_SEM_HISTORICO = "c3483000-3333-4000-8000-000000000002";
+const SESSION = "c3483000-2222-4000-8000-000000000001";
+const SESSIONB = "c3483000-2222-4000-8000-000000000002";
+const CONTACT = "c3483000-3333-4000-8000-000000000001";
+const CONTACTWITHOUTHISTORICO = "c3483000-3333-4000-8000-000000000002";
 
-/** Uma chamada de `fn_service_begin` como o service role — como a rota faz. */
-function abrir(contato: string, sessao: string): string {
-  const saida = sql(`
+
+function open(contact: string, session: string): string {
+  const output = sql(`
     set role service_role;
     select public.fn_service_begin(
-      '${ORG}'::uuid, '${contato}'::uuid, '${sessao}'::uuid);
+      '${ORG}'::uuid, '${contact}'::uuid, '${session}'::uuid);
   `);
-  return (JSON.parse(lastLine(saida)) as { conversation_id: string }).conversation_id;
+  return (JSON.parse(lastLine(output)) as { conversation_id: string }).conversation_id;
 }
 
-/** Quantas conversas NÃO-grupo aquele contato tem, em qualquer status. */
-function conversasDo(contato: string): number {
+
+function conversationsOf(contact: string): number {
   return Number(
     lastLine(
       sql(`select count(*) from public.conversations
-           where organization_id = '${ORG}' and contact_id = '${contato}' and not is_group;`),
+           where organization_id = '${ORG}' and contact_id = '${contact}' and not is_group;`),
     ),
   );
 }
 
-function statusDe(conversaId: string): string {
-  return lastLine(sql(`select status from public.conversations where id = '${conversaId}';`));
+function statusOf(conversationId: string): string {
+  return lastLine(sql(`select status from public.conversations where id = '${conversationId}';`));
 }
 
 beforeAll(() => {
@@ -40,45 +40,45 @@ beforeAll(() => {
 
     do $s$ begin
       insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
-        values ('${SESSAO}', '${ORG}', 'abrir-3483-a', '\\x00'::bytea),
-               ('${SESSAO_B}', '${ORG}', 'abrir-3483-b', '\\x00'::bytea);
+        values ('${SESSION}', '${ORG}', 'abrir-3483-a', '\\x00'::bytea),
+               ('${SESSIONB}', '${ORG}', 'abrir-3483-b', '\\x00'::bytea);
     exception when unique_violation then null; end $s$;
 
     insert into public.contacts (id, organization_id, display_name, phone_number)
-      values ('${CONTATO}', '${ORG}', 'Contato 3483', '+5531900003481'),
-             ('${CONTATO_SEM_HISTORICO}', '${ORG}', 'Contato 3483 B', '+5531900003482')
+      values ('${CONTACT}', '${ORG}', 'Contato 3483', '+5531900003481'),
+             ('${CONTACTWITHOUTHISTORICO}', '${ORG}', 'Contato 3483 B', '+5531900003482')
       on conflict do nothing;
   `);
 });
 
-describe("abrir a conversa de novo devolve a existente, nunca uma segunda (#3483)", () => {
-  it("⭐ duas aberturas do MESMO contato no MESMO canal: um id, uma linha", () => {
-    const primeira = abrir(CONTATO, SESSAO);
-    const segunda = abrir(CONTATO, SESSAO);
+describe("opening the conversation again returns the existing one, never a second one (#3483)", () => {
+  it("⭐ two openings of the SAME contact on the SAME channel: one id, one line", () => {
+    const first = open(CONTACT, SESSION);
+    const second = open(CONTACT, SESSION);
 
-    expect(segunda).toBe(primeira);
-    expect(conversasDo(CONTATO)).toBe(1);
+    expect(second).toBe(first);
+    expect(conversationsOf(CONTACT)).toBe(1);
   });
 
-  it("conversa fechada é REABERTA, e não duplicada", () => {
-    // O índice único é por contato e sessão SEM filtro de status: um INSERT
-    // novo estouraria 23505 e o envio automatizado falharia para sempre.
-    const conversa = abrir(CONTATO, SESSAO);
-    sql(`update public.conversations set status = 'closed' where id = '${conversa}';`);
-    expect(statusDe(conversa)).toBe("closed");
+  it("closed conversation is REOPENED, not duplicated", () => {
 
-    const reaberta = abrir(CONTATO, SESSAO);
 
-    expect(reaberta).toBe(conversa);
-    expect(statusDe(reaberta)).toBe("open");
-    expect(conversasDo(CONTATO)).toBe(1);
+    const conversation = open(CONTACT, SESSION);
+    sql(`update public.conversations set status = 'closed' where id = '${conversation}';`);
+    expect(statusOf(conversation)).toBe("closed");
+
+    const reopened = open(CONTACT, SESSION);
+
+    expect(reopened).toBe(conversation);
+    expect(statusOf(reopened)).toBe("open");
+    expect(conversationsOf(CONTACT)).toBe(1);
   });
 
-  it("controle negativo: OUTRA sessão é OUTRA conversa", () => {
-    const conversa = abrir(CONTATO_SEM_HISTORICO, SESSAO);
-    const outra = abrir(CONTATO_SEM_HISTORICO, SESSAO_B);
+  it("negative control: ANOTHER session is ANOTHER conversation", () => {
+    const conversation = open(CONTACTWITHOUTHISTORICO, SESSION);
+    const other = open(CONTACTWITHOUTHISTORICO, SESSIONB);
 
-    expect(outra).not.toBe(conversa);
-    expect(conversasDo(CONTATO_SEM_HISTORICO)).toBe(2);
+    expect(other).not.toBe(conversation);
+    expect(conversationsOf(CONTACTWITHOUTHISTORICO)).toBe(2);
   });
 });

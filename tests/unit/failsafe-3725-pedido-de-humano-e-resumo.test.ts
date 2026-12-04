@@ -10,15 +10,15 @@ import { textoDoAviso, type MotivoDoAviso } from "@/lib/escalacao/aviso-ao-lead"
 import { lerFraseDoAvisoConfigurada } from "@/lib/escalacao/frase-do-aviso-configurada";
 import { MENSAGENS_NO_RESUMO, montarResumoDoCaso } from "@/lib/escalacao/resumo-do-caso";
 
-const CONVERSA_DO_NAO = [
+const CONVERSATION_NOT = [
   { direction: "outbound", body: "Tem algum dia ou período melhor para o contato?" },
   { direction: "inbound", body: "No" },
 ] as const;
 
-/** A fala que, com a conversa acima, abria caso humano na `main`. */
-const PROMESSA_DE_RETOMADA = "Sem problema! Nossa equipe vai te responder outro dia.";
 
-describe("#3725 (a) — resposta curta de sim/não não é pedido de humano", () => {
+const PROMISE_OF_RESUME = "Sem problema! Nossa equipe vai te responder outro dia.";
+
+describe("#3725 (a) — short yes/no answer is not a human request", () => {
   it.each([
     "No",
     "não",
@@ -30,28 +30,28 @@ describe("#3725 (a) — resposta curta de sim/não não é pedido de humano", ()
     "Pode ser",
     "Yes",
     "Ok",
-  ])("o detector de pedido não casa %j", (resposta) => {
-    expect(detectHumanHandoffRequest(resposta)).toBe(false);
+  ])("the order detector does not match %j", (answer) => {
+    expect(detectHumanHandoffRequest(answer)).toBe(false);
   });
 
-  it("a conversa do 'Não' NÃO abre caso de fail-safe (hoje abre)", () => {
-    expect(lerFraseDoAvisoConfigurada({})).toBeNull(); // controle: sem config, padrão
+  it("the 'No' conversation does NOT open a fail-safe case (it does today)", () => {
+    expect(lerFraseDoAvisoConfigurada({})).toBeNull();
     expect(
       deveAbrirCasoDoFailsafe({
-        mensagens: CONVERSA_DO_NAO,
-        corpo: PROMESSA_DE_RETOMADA,
+        mensagens: CONVERSATION_NOT,
+        corpo: PROMISE_OF_RESUME,
       }),
     ).toBe(false);
   });
 
-  it("a promessa de retomada continua sendo PROMESSA (o gate tem de vetar), mas não abre caso", () => {
-    // Contrato em duas partes: o detector amplo segue vetando o envio…
-    expect(detectHumanPromise(PROMESSA_DE_RETOMADA)).toBe(true);
-    // …e o fail-safe não transforma retomada em passagem para humano.
-    expect(detectHumanHandoffPromise(PROMESSA_DE_RETOMADA)).toBe(false);
+  it("the promise of resumption remains a PROMISE (the gate has to veto it), but it does not open a case", () => {
+
+    expect(detectHumanPromise(PROMISE_OF_RESUME)).toBe(true);
+
+    expect(detectHumanHandoffPromise(PROMISE_OF_RESUME)).toBe(false);
   });
 
-  it("'quero falar com uma pessoa' ABRE caso de fail-safe", () => {
+  it("'I want to talk to someone' OPENS fail-safe case", () => {
     expect(
       deveAbrirCasoDoFailsafe({
         mensagens: [
@@ -63,94 +63,94 @@ describe("#3725 (a) — resposta curta de sim/não não é pedido de humano", ()
     ).toBe(true);
   });
 
-  it("promessa explícita da IA ABRE caso mesmo sem pedido do cliente", () => {
-    for (const corpo of [
+  it("explicit promise of AI OPENS case even without customer request", () => {
+    for (const body of [
       "Já encaminhei para a equipe.",
       "Vou transferir para o setor responsável.",
       "Passei seu pedido para um atendente humano agora.",
     ]) {
       expect(
         deveAbrirCasoDoFailsafe({
-          mensagens: CONVERSA_DO_NAO,
-          corpo,
+          mensagens: CONVERSATION_NOT,
+          corpo: body,
         }),
-        corpo,
+        body,
       ).toBe(true);
     }
   });
 
-  it("oferta de humano não abre caso (é pergunta, não promessa)", () => {
+  it("human offer does not open the case (it's a question, not a promise)", () => {
     expect(
       deveAbrirCasoDoFailsafe({
-        mensagens: CONVERSA_DO_NAO,
+        mensagens: CONVERSATION_NOT,
         corpo: "Entendi! Quer que eu encaminhe para a equipe?",
       }),
     ).toBe(false);
   });
 });
 
-describe("#3725 (b) — o summary do caso vem da conversa", () => {
-  const conversa = [
+describe("#3725 (b) — case summary comes from conversation", () => {
+  const conversation = [
     { direction: "outbound", body: "Tem algum dia ou período melhor para o contato?" },
     { direction: "inbound", body: "No" },
     { direction: "outbound", body: "Sem problema! Nossa equipe te responde outro dia." },
   ];
 
-  it("contém as DUAS partes da conversa", () => {
-    const resumo = montarResumoDoCaso(conversa, "promessa de humano sem caso aberto");
-    expect(resumo).toContain("Client: No");
-    expect(resumo).toContain("Support: Tem algum dia ou período melhor para o contato?");
-    expect(resumo).toContain("Nossa equipe te responde outro dia");
+  it("contains BOTH parts of the conversation", () => {
+    const summary = montarResumoDoCaso(conversation, "promessa de humano sem caso aberto");
+    expect(summary).toContain("Client: No");
+    expect(summary).toContain("Support: Tem algum dia ou período melhor para o contato?");
+    expect(summary).toContain("Nossa equipe te responde outro dia");
   });
 
-  it("não é a última fala da IA repetida", () => {
-    const resumo = montarResumoDoCaso(conversa, "promessa de humano sem caso aberto");
-    expect(resumo).not.toBe(conversa[2]!.body);
-    expect(resumo.trim().startsWith("Sem problema!")).toBe(false);
+  it("It's not the AI's last line repeated", () => {
+    const summary = montarResumoDoCaso(conversation, "promessa de humano sem caso aberto");
+    expect(summary).not.toBe(conversation[2]!.body);
+    expect(summary.trim().startsWith("Sem problema!")).toBe(false);
   });
 
-  it("leva o motivo na CABEÇA e respeita a janela de mensagens do extrato", () => {
-    const longa = Array.from({ length: 12 }, (_, i) => ({
+  it("keep the reason in your HEAD and respect the statement message window", () => {
+    const long = Array.from({ length: 12 }, (_, i) => ({
       direction: i % 2 === 0 ? "inbound" : "outbound",
       body: `fala ${i}`,
     }));
-    const resumo = montarResumoDoCaso(longa, "a IA prometeu humano sem caso aberto");
-    // #3816: o motivo abre o resumo, junto da última fala do cliente — é o que o
-    // corte de 160 caracteres do aviso da equipe consegue ler.
-    expect(resumo.split("\n").slice(0, 2)).toEqual([
+    const summary = montarResumoDoCaso(long, "a IA prometeu humano sem caso aberto");
+
+
+    expect(summary.split("\n").slice(0, 2)).toEqual([
       "Customer's last message: fala 10",
       "Reason: a IA prometeu humano sem caso aberto",
     ]);
-    expect(resumo).not.toContain("fala 0");
-    const extrato = resumo.split("\n\n")[1] ?? "";
+    expect(summary).not.toContain("fala 0");
+    const extrato = summary.split("\n\n")[1] ?? "";
     expect(extrato.split("\n").filter((l) => l.includes(": fala"))).toHaveLength(
       MENSAGENS_NO_RESUMO,
     );
   });
 });
 
-describe("#3725 (c) — frase do aviso: default humano e sobrescrita por configuração", () => {
-  const MOTIVOS: readonly MotivoDoAviso[] = ["outro", "pediu_humano", "orcamento_de_ia"];
+describe("#3725 (c) — warning phrase: human default and overridden by configuration", () => {
+  const REASONS: readonly MotivoDoAviso[] = ["outro", "pediu_humano", "orcamento_de_ia"];
 
-  it("o padrão não carrega mais a frase robótica, em nenhum motivo nem lead", () => {
-    const textos = MOTIVOS.flatMap((motivo) =>
+  it("the pattern no longer carries the robotic phrase, in any reason or lead", () => {
+    const texts = REASONS.flatMap((reason) =>
       Array.from({ length: 40 }, (_, i) =>
-        textoDoAviso(motivo, { disponiveis: 1, total: 1 } as never, `lead-${i}`),
+        textoDoAviso(reason, { disponiveis: 1, total: 1 } as never, `lead-${i}`),
       ),
     );
-    for (const t of textos) expect(t).not.toContain("Prefiro não arriscar");
+    for (const t of texts) expect(t).not.toContain("Prefiro não arriscar");
   });
 
-  it("a configuração do agente sobrescreve a frase inteira", () => {
+  it("agent configuration overwrites entire sentence", () => {
     const config = { aviso_de_handoff: "  Já chamei o time,  pode ficar tranquilo!  " };
-    const frase = lerFraseDoAvisoConfigurada(config);
-    expect(frase).toBe("Já chamei o time, pode ficar tranquilo!");
-    expect(textoDoAviso("outro", { disponiveis: 1, total: 1 } as never, "lead-1", "pt-BR", frase)).toBe(
+    const phrase = lerFraseDoAvisoConfigurada(config);
+    expect(phrase).toBe("Já chamei o time, pode ficar tranquilo!");
+    expect(textoDoAviso("outro", { disponiveis: 1, total: 1 } as never, "lead-1", "pt-BR", phrase)).toBe(
       "Já chamei o time, pode ficar tranquilo!",
     );
   });
 
-  it("configuração inválida não vira frase: o padrão continua valendo", () => {
+  it("invalid configuration does not become a sentence: the default remains valid", () => {
     for (const config of [
       null,
       {},

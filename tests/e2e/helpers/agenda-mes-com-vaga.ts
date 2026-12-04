@@ -1,69 +1,62 @@
 import { expect, type Page } from "@playwright/test";
 
-/** O teto que o repo usa para uma resposta da consulta de horários. */
-const ESPERA_DA_CONSULTA = 20_000;
+const WAIT_OF_QUERY = 20_000;
 
-/** Quantos meses o helper percorre antes de declarar que não há vaga. */
-const MESES_PERCORRIDOS = 2;
+const MONTHS_PERCORRIDOS = 2;
 
-const dois = (n: number) => String(n).padStart(2, "0");
+const two = (n: number) => String(n).padStart(2, "0");
 
-/** `"2026-10-30"` → `"2026-10"`. */
-export function mesDaChave(chave: string): string {
-  return chave.slice(0, 7);
+export function mesDaChave(key: string): string {
+  return key.slice(0, 7);
 }
 
-export function mesDoGrid(primeiroDiaDoGrid: string): string {
-  const d = new Date(`${primeiroDiaDoGrid}T00:00:00Z`);
-  for (let passo = 0; passo < 7 && d.getUTCDate() !== 1; passo++) {
+export function mesDoGrid(firstDayOfGrid: string): string {
+  const d = new Date(`${firstDayOfGrid}T00:00:00Z`);
+  for (let step = 0; step < 7 && d.getUTCDate() !== 1; step++) {
     d.setUTCDate(d.getUTCDate() + 1);
   }
-  return `${d.getUTCFullYear()}-${dois(d.getUTCMonth() + 1)}`;
+  return `${d.getUTCFullYear()}-${two(d.getUTCMonth() + 1)}`;
 }
 
-/** Meses inteiros de `de` até `para`: positivo avança, negativo volta. */
-export function distanciaEmMeses(de: string, para: string): number {
-  const [anoDe, mesDe] = de.split("-").map(Number) as [number, number];
-  const [anoPara, mesPara] = para.split("-").map(Number) as [number, number];
-  return anoPara * 12 + mesPara - (anoDe * 12 + mesDe);
+export function distanciaEmMeses(of: string, to: string): number {
+  const [yearOf, monthOf] = of.split("-").map(Number) as [number, number];
+  const [yearTo, monthTo] = to.split("-").map(Number) as [number, number];
+  return yearTo * 12 + monthTo - (yearOf * 12 + monthOf);
 }
 
-/** O mês seguinte a `"2026-12"` é `"2027-01"` — aritmética, não Date. */
-export function mesSeguinte(mes: string): string {
-  const [ano, numero] = mes.split("-").map(Number) as [number, number];
-  return numero === 12 ? `${ano + 1}-01` : `${ano}-${dois(numero + 1)}`;
+export function mesSeguinte(month: string): string {
+  const [year, number] = month.split("-").map(Number) as [number, number];
+  return number === 12 ? `${year + 1}-01` : `${year}-${two(number + 1)}`;
 }
 
-/** Todas as chaves de dia que o calendário desenha, em ordem. */
-async function chavesDoCalendario(page: Page): Promise<string[]> {
-  const chaves = await page
+async function keysOfCalendar(page: Page): Promise<string[]> {
+  const keys = await page
     .locator('[data-testid^="dia-"]')
     .evaluateAll((els) => els.map((el) => el.getAttribute("data-testid")!.slice("dia-".length)));
-  return chaves.sort();
+  return keys.sort();
 }
 
-/** O mês que o painel está mostrando AGORA, lido da grade dele. */
 export async function mesVisivelNoPainel(page: Page): Promise<string> {
-  const chaves = await chavesDoCalendario(page);
+  const keys = await keysOfCalendar(page);
   expect(
-    chaves.length,
+    keys.length,
     "o mini-calendário não desenhou dia nenhum — o painel de marcação não chegou a montar",
   ).toBeGreaterThanOrEqual(28);
-  return mesDoGrid(chaves[0]!);
+  return mesDoGrid(keys[0]!);
 }
 
 export async function diasComVagaNoMes(page: Page): Promise<string[]> {
-  const mes = await mesVisivelNoPainel(page);
+  const month = await mesVisivelNoPainel(page);
   const acesos = await page
     .locator('[data-testid^="dia-"][data-disponivel="true"]')
     .evaluateAll((els) => els.map((el) => el.getAttribute("data-testid")!.slice("dia-".length)));
-  return acesos.filter((chave) => mesDaChave(chave) === mes).sort();
+  return acesos.filter((key) => mesDaChave(key) === month).sort();
 }
 
 export async function exigirMesDeAberturaComVaga(page: Page): Promise<void> {
   await expect
     .poll(() => diasComVagaNoMes(page), {
-      timeout: ESPERA_DA_CONSULTA,
+      timeout: WAIT_OF_QUERY,
       message:
         "o painel abriu num mês sem nenhum dia com vaga. A regra de `PainelDeMarcacao.tsx` " +
         '("A ABERTURA NÃO CAI NUM MÊS QUE ACABOU") manda passar ao mês seguinte quando o mês ' +
@@ -73,65 +66,65 @@ export async function exigirMesDeAberturaComVaga(page: Page): Promise<void> {
     .not.toEqual([]);
 }
 
-export async function irParaOMesDoPainel(page: Page, alvo: string): Promise<void> {
-  for (let passo = 0; passo < 12; passo++) {
-    const visivel = await mesVisivelNoPainel(page);
-    const distancia = distanciaEmMeses(visivel, alvo);
+export async function irParaOMesDoPainel(page: Page, target: string): Promise<void> {
+  for (let step = 0; step < 12; step++) {
+    const visible = await mesVisivelNoPainel(page);
+    const distancia = distanciaEmMeses(visible, target);
     if (distancia === 0) return;
-    const botao = distancia > 0 ? "mes-seguinte" : "mes-anterior";
-    await page.getByTestId(botao).click();
+    const button = distancia > 0 ? "mes-seguinte" : "mes-anterior";
+    await page.getByTestId(button).click();
     await expect
       .poll(() => mesVisivelNoPainel(page), {
-        timeout: ESPERA_DA_CONSULTA,
+        timeout: WAIT_OF_QUERY,
         message:
-          `o calendário não saiu de ${visivel} depois do clique em \`${botao}\` ` +
-          `(alvo: ${alvo}) — o botão de mês não moveu a tela`,
+          `o calendário não saiu de ${visible} depois do clique em \`${button}\` ` +
+          `(alvo: ${target}) — o botão de mês não moveu a tela`,
       })
-      .not.toBe(visivel);
+      .not.toBe(visible);
   }
   expect(
     await mesVisivelNoPainel(page),
-    `o calendário não chegou a ${alvo} em doze passos — o alvo está fora da janela que a tela desenha`,
-  ).toBe(alvo);
+    `o calendário não chegou a ${target} em doze passos — o alvo está fora da janela que a tela desenha`,
+  ).toBe(target);
 }
 
-async function servemNoMesEmTela(
+async function serveInMonthInScreen(
   page: Page,
-  aceita: (dia: string) => boolean,
-  teto: number,
+  accept: (day: string) => boolean,
+  ceiling: number,
 ): Promise<string[]> {
   try {
     await expect
-      .poll(async () => (await diasComVagaNoMes(page)).filter(aceita), {
-        timeout: teto,
+      .poll(async () => (await diasComVagaNoMes(page)).filter(accept), {
+        timeout: ceiling,
         intervals: [50, 100, 250, 500, 1_000],
       })
       .not.toEqual([]);
   } catch {
     return [];
   }
-  return (await diasComVagaNoMes(page)).filter(aceita).sort();
+  return (await diasComVagaNoMes(page)).filter(accept).sort();
 }
 
 export async function garantirDiaComVagaNoMes(
   page: Page,
-  aceita: (dia: string) => boolean,
-  porque: string,
-  opcoes: { teto?: number; meses?: number } = {},
+  accept: (day: string) => boolean,
+  why: string,
+  options: { teto?: number; meses?: number } = {},
 ): Promise<string[]> {
-  const teto = opcoes.teto ?? ESPERA_DA_CONSULTA;
-  const meses = opcoes.meses ?? MESES_PERCORRIDOS;
+  const ceiling = options.teto ?? WAIT_OF_QUERY;
+  const months = options.meses ?? MONTHS_PERCORRIDOS;
 
-  for (let salto = 0; salto <= meses; salto++) {
-    const servem = await servemNoMesEmTela(page, aceita, teto);
-    if (servem.length > 0) return servem;
-    if (salto === meses) break;
+  for (let jump = 0; jump <= months; jump++) {
+    const serve = await serveInMonthInScreen(page, accept, ceiling);
+    if (serve.length > 0) return serve;
+    if (jump === months) break;
     await irParaOMesDoPainel(page, mesSeguinte(await mesVisivelNoPainel(page)));
   }
 
   throw new Error(
-    `${porque}\n\n` +
-      `O calendário foi percorrido por ${meses + 1} mês(es) e nenhum dia serviu. ` +
+    `${why}\n\n` +
+      `O calendário foi percorrido por ${months + 1} mês(es) e nenhum dia serviu. ` +
       `Se o mês em tela está apagado, o problema é a jornada publicada pelo seed ` +
       `(\`scripts/seed-e2e-agenda.ts\`), não a data: a medição do motor está no ` +
       `cabeçalho de \`agenda-mes-com-vaga.ts\`.`,

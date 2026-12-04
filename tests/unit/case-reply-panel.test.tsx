@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 describe("CaseReplyPanel", () => {
-  it("desabilitado fora de awaiting_human, com explicação visível", () => {
+  it("disabled outside of awaiting_human, with visible explanation", () => {
     renderWith("awaiting_lead");
 
     expect(screen.getByText(/Waiting for the customer to respond — the AI will notify you once it has the information\./i)).toBeInTheDocument();
@@ -40,12 +40,12 @@ describe("CaseReplyPanel", () => {
     expect(screen.getByPlaceholderText("Write your response for the AI...")).toBeDisabled();
   });
 
-  it("botão Enviar desabilitado com texto vazio, mesmo em awaiting_human", () => {
+  it("Submit button disabled with empty text even in awaiting_human", () => {
     renderWith("awaiting_human");
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
   });
 
-  it("nenhuma ação vem pré-selecionada e o envio exige escolher uma", () => {
+  it("no action is pre-selected and submission requires choosing one", () => {
     renderWith("awaiting_human");
 
     for (const radio of screen.getAllByRole("radio")) {
@@ -62,7 +62,7 @@ describe("CaseReplyPanel", () => {
     expect(screen.getByRole("button", { name: "Send" })).not.toBeDisabled();
   });
 
-  it("enviar com ação need_lead_info chama o POST com {action, body} e invalida as queries", async () => {
+  it("send with action need_lead_info calls POST with {action, body} and invalidates the queries", async () => {
     postMock.mockResolvedValue({ data: { status: "awaiting_lead" } });
     const { invalidateSpy } = renderWith("awaiting_human");
 
@@ -84,7 +84,7 @@ describe("CaseReplyPanel", () => {
     await waitFor(() => expect(invalidateSpy).toHaveBeenCalled());
   });
 
-  it("erro na mutation chama showApiError", async () => {
+  it("error in mutation calls showApiError", async () => {
     postMock.mockRejectedValue(new Error("conflito"));
     renderWith("awaiting_human");
 
@@ -97,7 +97,7 @@ describe("CaseReplyPanel", () => {
     await waitFor(() => expect(showApiErrorMock).toHaveBeenCalled());
   });
 
-  it("encerrar sem avisar o cliente chama o POST /close com {note} e invalida as queries", async () => {
+  it("closing without warning the client calls POST /close with {note} and invalidates the queries", async () => {
     postMock.mockResolvedValue({ data: { status: "cancelled" } });
     const { invalidateSpy } = renderWith("awaiting_human");
 
@@ -107,21 +107,21 @@ describe("CaseReplyPanel", () => {
       { target: { value: "o cliente comprou em outra loja" } },
     );
 
-    const botao = screen.getByRole("button", { name: "Close case" });
-    expect(botao).not.toBeDisabled();
-    fireEvent.click(botao);
+    const button = screen.getByRole("button", { name: "Close case" });
+    expect(button).not.toBeDisabled();
+    fireEvent.click(button);
 
     await waitFor(() =>
       expect(postMock).toHaveBeenCalledWith("/api/v1/ai/cases/case-1/close", {
         note: "o cliente comprou em outra loja",
       }),
     );
-    // Nenhuma chamada ao caminho que avisa o cliente.
+
     expect(postMock.mock.calls.some(([url]) => String(url).endsWith("/reply"))).toBe(false);
     await waitFor(() => expect(invalidateSpy).toHaveBeenCalled());
   });
 
-  it("a nota do encerramento é obrigatória: sem texto o botão fica desabilitado", () => {
+  it("the closing note is mandatory: without text the button is disabled", () => {
     renderWith("awaiting_human");
 
     fireEvent.click(screen.getByRole("radio", { name: /Close without notifying the customer/i }));

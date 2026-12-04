@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke nativo do boot da imagem, SEM ARI, banco ou chave reais. Não prova ligação.
+# Native smoke from image boot, NO real ARI, database or key. Does not prove connection.
 set -euo pipefail
 
 sonda_voice_classificar() { # <logs> <running|exited> <healthy|starting|unhealthy|vazio>
@@ -13,7 +13,7 @@ sonda_voice_classificar() { # <logs> <running|exited> <healthy|starting|unhealth
     return 1
   fi
   case "$saude" in
-    starting) return 2 ;; # Ainda dentro do orçamento de boot da sonda.
+    starting) return 2 ;; # Still within the probe's boot budget.
     healthy) ;;
     *) printf 'Agente de voz sem saúde confirmada do listener AudioSocket (%s)\n' "${saude:-ausente}" >&2; return 1 ;;
   esac
@@ -23,7 +23,7 @@ sonda_voice_classificar() { # <logs> <running|exited> <healthy|starting|unhealth
   fi
 }
 
-sonda_voice_imagem() { # <imagem local já construída no runner nativo>
+sonda_voice_imagem() { # <local image already built in the native runner>
   local imagem="${1:-}" nome="voice-smoke-$$" logs estado saude probe codigo
   [ -n "$imagem" ] || { printf 'Informe a imagem de voz\n' >&2; return 1; }
   trap 'docker rm -f "$nome" >/dev/null 2>&1 || true' RETURN

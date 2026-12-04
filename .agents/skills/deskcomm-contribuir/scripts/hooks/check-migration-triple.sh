@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# check-migration-triple.sh (contribuidor) — a tripla de migration é indivisível.
+# check-migration-triple.sh (contributor) — the migration triple is indivisible.
 #
-# Commit que ADICIONA supabase/migrations/*.sql precisa, no MESMO commit:
-#   1. mudança em supabase/baseline.sql (apêndice idempotente — é o que o kit
-#      self-host aplica; migration que não chega lá não chega em quem instalou)
-#   2. descrição: uma linha `-- manifest: <o quê e por quê>` no próprio .sql
-#      (o MANIFEST.md é histórico e não recebe linha nova — era o arquivo que
-#      fazia todo PR com migration conflitar; linha nele ainda passa, para PR
-#      aberto antes de 02/10/2026)
-# E o NNNN e o TIMESTAMP do nome novo não podem existir na POPULAÇÃO que os
-# mediu: a main do PRODUTO (o remoto que aponta para melgarafael/DeskcommCRM, com
-# qualquer nome) mais as outras refs do clone. Colisão é o defeito nº 1 da
-# triagem (renumerada 11 vezes desde agosto de 2026), e quem cria migration
-# copiando outra copia os dois. A população — e o que ela DEIXA de fora — é a
-# mesma dos outros sete lugares (#1273), em `scripts/migration-populacao.sh`.
+# A commit that ADDS supabase/migrations/*.sql must include, in the SAME commit:
+#   1. a change to supabase/baseline.sql (an idempotent appendix — what the
+#      self-host kit applies; migrations missing there never reach installed instances)
+#   2. description: a line `-- manifest: <o quê e por quê>` in the .sql itself
+#      (MANIFEST.md is historical and accepts no new entries — it caused
+#      every migration PR to conflict; an entry there is still accepted for
+#      PRs opened before 02/10/2026) AND the new filename's NNNN and
+# TIMESTAMP must not exist in the POPULATION checked: the PRODUCT's main
+# (the remote pointing to melgarafael/DeskcommCRM, regardless of its name)
+# plus the clone's other refs. Collisions are the number 1 triage defect
+# (renumbered 11 times since August 2026), and copying an existing
+# migration copies both. The population — including what it EXCLUDES — is
+# shared by the other seven locations (#1273), in `scripts/migration-populacao.sh`.
 #
-# Diferença para o hook do mantenedor (loop/hooks): este não conhece a dívida
-# de timestamp da main, que é assunto do mantenedor.
-# Bypass explícito (correção orientada pelo mantenedor): DESKCOMM_MIGRATION_EDIT=1
+# Unlike the maintainer's hook (loop/hooks), this hook does not know about
+# main's existing timestamp debt, which is the maintainer's responsibility.
+# Explicit bypass (maintainer-directed correction): DESKCOMM_MIGRATION_EDIT=1
 set -euo pipefail
 
 [ "${DESKCOMM_MIGRATION_EDIT:-0}" = "1" ] && exit 0
@@ -25,34 +25,34 @@ set -euo pipefail
 top="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 
 novas="$(git diff --cached --name-status | awk '$1 == "A" && $2 ~ /^supabase\/migrations\/.*\.sql$/ { print $2 }')"
-# ── A POPULAÇÃO da unicidade (issue #1273) ──────────────────────────────────────
+# ── The POPULATION checked for uniqueness (issue #1273) ──────────────────────────────────────
 #
-# A pergunta deste hook é "esse número já foi usado ou reservado?", e a resposta
-# honesta é sobre a main do PRODUTO (o remoto que aponta para
-# melgarafael/DeskcommCRM, com QUALQUER nome) mais as outras refs do clone. A
-# versão anterior media `origin/main` + `git branch` — e essas duas são o
-# recorte que a issue mediu como errado: num clone de fork, a `origin/main` é a
-# main DO FORK (que pode estar atrás da do principal, e o hook saía com 0
-# dizendo que o número estava livre), e `git branch` só via branches LOCAIS.
-# A cabeça de um PR aberto de fork vive em `refs/pull/N/head` no repositório
-# pai, e no clone do mantenedor o 0269 do #965 aparecia só como cópia em
-# `refs/remotes/origin/pr/965` — nenhuma das 188 branches locais tinha esse
-# número. A cópia em `refs/remotes/*/pr/N` fica de fora de propósito: é cópia
-# de cabeça, não PR aberto, e sobrevive ao fechamento (965 cópias contra 43 PRs
-# abertos, medido em 19/09/2026) — os PRs abertos entram pela LISTA do `gh`, no
-# `pnpm checar:colisao-de-migration`.
+# This hook asks "esse número já foi usado ou reservado?", and an honest
+# answer covers the PRODUCT's main (the remote pointing to
+# melgarafael/DeskcommCRM, with ANY name) plus the clone's other refs.
+# The previous version checked `origin/main` + `git branch` — precisely
+# the incomplete scope identified by the issue: in a fork clone,
+# `origin/main` is the FORK's main (which may lag behind the upstream main,
+# yet the hook exited with 0 claiming the number was free), and `git
+# branch` only listed LOCAL branches. An open fork PR's head lives in
+# `refs/pull/N/head` in the parent repository; in the maintainer's clone,
+# 0269 from #965 existed only as a copy in `refs/remotes/origin/pr/965` —
+# none of the 188 local branches used that number. Copies under
+# `refs/remotes/*/pr/N` are deliberately excluded: they are head copies, not open
+# PRs, and survive closure (965 copies versus 43 open PRs, measured on 19/09/2026) —
+# open PRs are checked through the `gh` LIST in `pnpm checar:colisao-de-migration`.
 #
-# `pop_tem_nnnn`/`pop_ts_em_uso` casam o NNNN e o timestamp na POSIÇÃO do nome
-# canônico, e não em qualquer "_NNNN_": é a âncora do #1269, e a variante
-# gulosa pegava o número do SLUG (`…_0326_relatorio_2024_anual.sql` virava
-# 2024) e perdia a duplicata real de 0326.
+# `pop_tem_nnnn`/`pop_ts_em_uso` match the NNNN and the timestamp in the POSITION
+# of the canonical name, and not in any "_NNNN_": it is the anchor of #1269, and
+# the greedy variant took the SLUG number (`…_0326_relatorio_2024_anual.sql` became
+# 2024) and lost the real duplicate of 0326.
 #
-# A POPULAÇÃO é a mesma dos outros sete lugares, com a regra de degradação
-# declarada: a base é a main do PRODUTO quando algum remoto é o principal; sem
-# ele, é a `origin/main` que houver — e a saída DIZ qual das duas foi. As
-# branches LOCAIS e REMOTAS entram sempre (a de antes era só a local). O 0269 do
-# #965 continua FORA desta conta: ele morava só na cópia `pr/965`, que fica
-# excluída de propósito; quem o pega é o `pnpm checar:colisao-de-migration`.
+# The POPULATION is shared with the other seven locations, with an explicit
+# fallback: use the PRODUCT's main when any remote points upstream; otherwise
+# use the available `origin/main` — and the output STATES which was used. LOCAL
+# and REMOTE branches are always included (previously only local branches were).
+# The 0269 from #965 remains OUTSIDE this check: it existed only in the
+# deliberately excluded `pr/965` copy; `pnpm checar:colisao-de-migration` catches that case.
 BIBLIOTECA="$top/scripts/migration-populacao.sh"
 if [ -r "$BIBLIOTECA" ]; then
   # shellcheck source=/dev/null
@@ -68,11 +68,11 @@ if declare -F pop_main_do_produto >/dev/null 2>&1; then
   fi
 fi
 if [ -z "$base" ]; then
-  # Sem o principal no clone (fork sem `upstream`, ou biblioteca ausente): a
-  # base cai para a `origin/main`, e o hook sai DIZENDO que a população não é a
-  # da pergunta completa. Encolher o universo em silêncio é o defeito da #1273.
-  # Só avisa quando HÁ remoto de GitHub (um fork): fixture sem remoto nenhum só
-  # tem o que tem. Sem a biblioteca, o aviso de ausência mais abaixo já diz.
+  # Without the upstream repository in the clone (a fork without `upstream`, or a missing
+  # library), fall back to `origin/main` and EXPLICITLY STATE that the population does not
+  # cover the complete question. Silently shrinking the search space is the #1273 defect.
+  # Warn only when a GitHub remote EXISTS (a fork): a fixture with no remotes can only
+  # check what it has. When the library is missing, the warning below already explains this.
   if declare -F pop_tem_remoto_de_github >/dev/null 2>&1 && pop_tem_remoto_de_github; then
     aviso_fork=1
   fi
@@ -80,13 +80,13 @@ if [ -z "$base" ]; then
   git rev-parse -q --verify "${base}^{commit}" >/dev/null 2>&1 || base=""
 fi
 
-# O que já está na main do PRODUTO não é novidade deste commit. Um `git merge
-# upstream/main` encena as migrations da main como `A` relativo à branch, e a
-# população alargada (refs/remotes/*) tem branches do principal com OUTRO
-# arquivo de mesmo NNNN (17 NNNN da main em 31 branches do upstream, medido em
-# 27/09/2026): sem este filtro o merge da main era BLOQUEADO mandando renumerar
-# arquivo que todo mundo já tem — a orientação impossível que o loop/hooks
-# registrou (18/09/2026). É o mesmo filtro dele, sobre a base do PRODUTO.
+# Files already in the PRODUCT's main are not new in this commit. A `git merge
+# upstream/main` stages main's migrations as `A` relative to the branch, and the
+# expanded population (refs/remotes/*) includes upstream branches with ANOTHER
+# file using the same NNNN (17 NNNN from main across 31 upstream branches,
+# measured on 27/09/2026): without this filter, merging main was BLOCKED with an
+# instruction to renumber a file everyone already has — the impossible guidance
+# recorded by loop/hooks (18/09/2026). This uses the same filter, against the PRODUCT's base.
 if [ -n "$base" ]; then
   novas="$(while IFS= read -r p; do
     [ -z "$p" ] && continue
@@ -108,8 +108,8 @@ if ! grep -qx 'supabase/baseline.sql' <<<"$staged"; then
   echo "  O kit self-host aplica SÓ o baseline: sem o apêndice, a mudança não chega em quem instalou numa VPS." >&2
   falhou=1
 fi
-# Sem `grep -q`: com `pipefail`, o -q fecha o cano cedo, o `git show` morre de
-# SIGPIPE e um .sql COM descrição seria lido como sem.
+# No `grep -q`: with `pipefail`, -q closes the pipe early, `git show` receives
+# SIGPIPE, and a .sql file WITH a description would be treated as missing one.
 if ! grep -qx 'supabase/migrations/MANIFEST.md' <<<"$staged"; then
   while IFS= read -r p; do
     [ -z "$p" ] && continue
@@ -126,42 +126,42 @@ if declare -F pop_refs_de_outrem >/dev/null 2>&1; then
 else
   refs="origin/main $(git for-each-ref --format='%(refname)' refs/heads refs/remotes 2>/dev/null || true)"
 fi
-# A lista que entrou é a POPULAÇÃO que o grep vai casar. Ela NUNCA pode ficar
-# vazia por acidente: um `pop_migrations` que sai vazio (biblioteca ausente,
-# clone sem nenhuma migration, `git` fora do repositório) transformaria o
-# `grep` de baixo em "não há colisão" e o hook LIBERARIA o commit — um guard
-# que encolhe o universo em silêncio é exatamente o defeito que a #1273 corrige.
-# A degradação declarada é a de antes (medir a `origin/main` e as refs que houver)
-# com um aviso, nunca a população zerada.
-# `populacao=` ANTES do `if`: o hook roda com `set -u`, e uma variável nunca
-# atribuída aborta o script inteiro — o hook saía com 1 SEM mensagem nenhuma,
-# que é o pior formato de falha possível num guard.
-# A população vai para um ARQUIVO, nunca para uma variável: no clone do mantenedor
-# (29/09/2026) ela tinha ~1,29 M linhas (~112 MB), e o teste de vazio que havia aqui,
-# `${populacao// /}`, é uma substituição de padrão do bash — quadrática no tamanho da
-# string. O hook não terminava em 45 min. O grep lê o arquivo direto.
+# The input list is the POPULATION grep will match against. It must
+# NEVER be accidentally empty: an empty `pop_migrations` result
+# (missing library, a clone without migrations, or `git` outside the
+# repository) would make the `grep` below report "não há colisão" and
+# ALLOW the commit — silently shrinking the search space is precisely
+# the defect fixed by #1273. The explicit fallback is unchanged (check
+# `origin/main` and all available refs), with a warning, never an empty
+# population. Set `populacao=` BEFORE `if`: the hook runs with `set -u`,
+# so an unassigned variable aborts the entire script — it used to exit
+# with 1 and NO message, the worst possible guard failure. Store the
+# population in a FILE, never a variable: the maintainer's clone
+# (29/09/2026) had ~1,29 M lines (~112 MB), and the previous emptiness check here,
+# `${populacao// /}`, is a bash pattern substitution — quadratic in size
+# string. The hook did not end in 45 min. grep reads the file directly.
 populacao="$(mktemp)" || { echo "pre-commit BLOQUEADO: mktemp falhou — a população de migrations não pôde ser medida. Correção orientada pelo dono: DESKCOMM_GOV_MIGRATION_EDIT=1." >&2; exit 1; }
 trap 'rm -f "$populacao"' EXIT
 if declare -F pop_migrations >/dev/null 2>&1; then
-  # O HEAD entra SEMPRE: `pop_refs_de_outrem` tira a ref cujo SHA é o do HEAD (a
-  # #1155), e sem devolvê-lo aqui a migration que a PRÓPRIA branch já commitou
-  # sumia da conta — a segunda 0411 e o carimbo repetido passavam calados, e a
-  # dica de próximo livre apontava para o número da branch. O próprio arquivo
-  # encenado não é acusado: o `grep -vE " <nome>$"` abaixo o tira.
+  # ALWAYS include HEAD: `pop_refs_de_outrem` excludes the ref whose SHA equals
+  # HEAD (#1155). Without adding it back here, migrations already committed on THIS
+  # branch disappeared from the check — a second 0411 and a duplicate timestamp
+  # passed silently, and the suggested next free number was already used by the
+  # branch. The staged file itself is not flagged: `grep -vE " <nome>$"` below excludes it.
   { pop_migrations $refs HEAD 2>/dev/null || true; } >"$populacao" || { echo "pre-commit BLOQUEADO: não foi possível gravar a população de migrations em $populacao. Correção orientada pelo dono: DESKCOMM_GOV_MIGRATION_EDIT=1." >&2; exit 1; }
 fi
 if ! grep -q . "$populacao"; then
-  # A biblioteca não está (clone antigo, cópia da skill de versão anterior) ou
-  # não achou migration nenhuma. Mede o que a versão anterior media e DIZ.
+  # The library is missing (an old clone or a skill copy from an earlier version),
+  # or no migrations were found. Check what the previous version checked, and SAY so.
   if ! declare -F pop_migrations >/dev/null 2>&1; then
     fallback=""
     for ref in $refs HEAD; do
       [ -n "$ref" ] || continue
       arquivos="$(git ls-tree -r --name-only "$ref" -- supabase/migrations 2>/dev/null \
         | sed 's#^supabase/migrations/##' || true)"
-      # Prefixa CADA linha com a ref: o grep de baixo casa "<ref> <nome>", e
-      # prefixar só a 1ª deixava passar colisão com qualquer arquivo que não
-      # fosse o primeiro da ref.
+      # Prefix EACH line with the ref: the grep below matches
+      # "<ref> <nome>", and prefixing only the 1st line would allow
+      # collisions with any file that was not the first in the ref.
       [ -n "$arquivos" ] && fallback="${fallback}$(awk -v r="$ref" '{ print r, $0 }' <<<"$arquivos")"$'\n'
     done
     printf '%s' "$fallback" >"$populacao"
@@ -180,12 +180,12 @@ while IFS= read -r caminho; do
     falhou=1
     continue
   fi
-  # O MESMO arquivo nesta população é o PR de quem roda (o índice ainda o
-  # mostra como `A`): ele não é colisão, e acusar o autor de colidir com a
-  # própria branch é a armadilha que a #1155 registrou.
-  # A âncora é a do NOME CANÔNICO e o `grep` roda sobre a LINHA INTEIRA ("<ref>
-  # <nome>"), para o dono poder ser nomeado: "já existe em <ref>" sem o ref é
-  # "tomada" apontando para o nada, que é a armadilha da #1155.
+  # The SAME file in this population belongs to the runner's own PR
+  # (the index still shows it as `A`): this is not a collision.
+  # Flagging an author for colliding with their own branch is the #1155
+  # trap. Anchor the CANONICAL NAME and run `grep` against the ENTIRE
+  # LINE ("<ref> <nome>") so the owner can be named: "já existe em <ref>"
+  # without the ref is "tomada" pointing nowhere, precisely the #1155 trap.
   donos_n="$(grep -E "^[A-Za-z0-9_./-]+ [0-9]{14}_${nnnn}_.+\.sql$" "$populacao" | grep -vE " ${nome}\$" || true)"
   donos_t="$(grep -E "^[A-Za-z0-9_./-]+ ${ts}_[0-9]{4}_.+\.sql$" "$populacao" | grep -vE " ${nome}\$" || true)"
   if [ -n "$donos_n" ]; then

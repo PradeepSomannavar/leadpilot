@@ -11,60 +11,60 @@ const pool = new pg.Pool({
 });
 afterAll(() => pool.end());
 
-const lisboa = { org: randomUUID(), canal: randomUUID() };
-const comKnobs = { org: randomUUID(), canal: randomUUID() };
-const fusoInvalido = { org: randomUUID(), canal: randomUUID() };
+const lisbon = { org: randomUUID(), canal: randomUUID() };
+const withKnobs = { org: randomUUID(), canal: randomUUID() };
+const timezoneInvalido = { org: randomUUID(), canal: randomUUID() };
 
-async function semear(par: { org: string; canal: string }, timezone: string) {
+async function seed(pair: { org: string; canal: string }, timezone: string) {
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name, timezone) values ($1::uuid, $1::text, 'Janela', 'Janela', $2)`,
-    [par.org, timezone],
+    [pair.org, timezone],
   );
   await pool.query(
     `insert into channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted)
      values ($1::uuid, $2, $1::text, '\\x00')`,
-    [par.canal, par.org],
+    [pair.canal, pair.org],
   );
 }
 
 beforeAll(async () => {
-  await semear(lisboa, "Europe/Lisbon");
-  await semear(comKnobs, "Europe/Lisbon");
-  await semear(fusoInvalido, "Europe/Lisboa");
+  await seed(lisbon, "Europe/Lisbon");
+  await seed(withKnobs, "Europe/Lisbon");
+  await seed(timezoneInvalido, "Europe/Lisboa");
   await pool.query(
     `insert into channel_knobs (organization_id, channel_session_id, timezone, window_start_hour,
                                 warmup_daily_caps, number_activated_at)
      values ($1, $2, 'Asia/Tokyo', 9, '[{"minAgeDays":0,"cap":null}]', '2026-01-01T00:00:00Z')`,
-    [comKnobs.org, comKnobs.canal],
+    [withKnobs.org, withKnobs.canal],
   );
 });
 
-describe("o fuso da janela, lido do banco", () => {
-  it("número sem linha em channel_knobs: vale o fuso da organização", async () => {
-    const { knobs, numberActivatedAt } = await loadChannelKnobs(pool, lisboa.org, lisboa.canal);
+describe("the window spindle, read from the bench", () => {
+  it("number without line in channel_knobs: worth the organization time zone", async () => {
+    const { knobs, numberActivatedAt } = await loadChannelKnobs(pool, lisbon.org, lisbon.canal);
     expect(knobs.timezone).toBe("Europe/Lisbon");
-    // O resto da linha segue os defaults, como antes da consulta partir da organização.
+
     expect({ ...knobs, timezone: PACING_DEFAULTS.timezone }).toEqual(PACING_DEFAULTS);
     expect(numberActivatedAt).toBeNull();
   });
 
-  it("número com fuso próprio: o do número vence, e o resto da linha é lido", async () => {
-    const { knobs, numberActivatedAt } = await loadChannelKnobs(pool, comKnobs.org, comKnobs.canal);
+  it("number with its own time zone: that of the number wins, and the rest of the line is read", async () => {
+    const { knobs, numberActivatedAt } = await loadChannelKnobs(pool, withKnobs.org, withKnobs.canal);
     expect(knobs.timezone).toBe("Asia/Tokyo");
     expect(knobs.windowStartHour).toBe(9);
     expect(knobs.warmupDailyCaps).toEqual([{ minAgeDays: 0, cap: null }]);
     expect(new Date(numberActivatedAt as Date).toISOString()).toBe("2026-01-01T00:00:00.000Z");
   });
 
-  it("fuso da organização que o Intl recusa: cai no padrão, não derruba o envio", async () => {
-    const { knobs } = await loadChannelKnobs(pool, fusoInvalido.org, fusoInvalido.canal);
+  it("organization zone that Intl refuses: falls into standard, does not drop shipping", async () => {
+    const { knobs } = await loadChannelKnobs(pool, timezoneInvalido.org, timezoneInvalido.canal);
     expect(knobs.timezone).toBe(PACING_DEFAULTS.timezone);
   });
 
-  it("o número de uma organização lido com o id de OUTRA não traz os knobs dela", async () => {
-    // O canal com knobs de Tóquio, pedido pela organização de Lisboa: o join
-    // exige a MESMA organização, então nada da linha alheia atravessa.
-    const { knobs } = await loadChannelKnobs(pool, lisboa.org, comKnobs.canal);
+  it("the number of an organization read with the id of ANOTHER does not bring its knobs", async () => {
+
+
+    const { knobs } = await loadChannelKnobs(pool, lisbon.org, withKnobs.canal);
     expect(knobs.timezone).toBe("Europe/Lisbon");
     expect(knobs.windowStartHour).toBe(PACING_DEFAULTS.windowStartHour);
   });

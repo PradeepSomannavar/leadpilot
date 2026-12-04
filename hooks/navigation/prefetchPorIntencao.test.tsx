@@ -11,31 +11,29 @@ beforeEach(() => {
   prefetch.mockClear();
 });
 
-describe("usePrefetchPorIntencao", () => {
-  it("não pede nada ao montar — o menu não prefetcha sozinho", () => {
+describe("intent-based prefetch hook", () => {
+  it("requests nothing on mount — the menu does not prefetch automatically", () => {
     renderHook(() => usePrefetchPorIntencao());
     expect(prefetch).not.toHaveBeenCalled();
   });
 
-  it("desliga o prefetch automático do Link junto do resto", () => {
+  it("disables automatic Link prefetch alongside the other controls", () => {
     const { result } = renderHook(() => usePrefetchPorIntencao());
-    // A chave viaja no mesmo objeto do handler: espalhar as duas metades num
-    // `<Link>` é o que impede o estado "lembrei do handler, esqueci do false".
     expect(result.current("/app/inbox").prefetch).toBe(false);
   });
 
-  it("pede no ponteiro e no foco — os dois sinais que antecedem o clique", () => {
+  it("requests on pointer and focus — both signals precede clicking", () => {
     const { result } = renderHook(() => usePrefetchPorIntencao());
     const inbox = result.current("/app/inbox");
     inbox.onPointerEnter();
     expect(prefetch).toHaveBeenCalledWith("/app/inbox");
 
-    const agenda = result.current("/app/agenda");
-    agenda.onFocus();
+    const calendar = result.current("/app/agenda");
+    calendar.onFocus();
     expect(prefetch).toHaveBeenCalledWith("/app/agenda");
   });
 
-  it("não repete o pedido do mesmo destino: ponteiro que entra e sai não vira rajada", () => {
+  it("does not repeat destination requests: pointer entry and exit do not create a burst", () => {
     const { result } = renderHook(() => usePrefetchPorIntencao());
     const inbox = result.current("/app/inbox");
     inbox.onPointerEnter();

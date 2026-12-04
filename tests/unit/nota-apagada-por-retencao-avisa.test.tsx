@@ -10,11 +10,11 @@ import { NoteCard } from "@/components/inbox/NoteCard";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Message, Note } from "@/lib/types/messaging";
 
-const RAIZ = join(process.cwd(), "supabase");
-const COM_DIAS = "Note attachment deleted by the retention policy ({n} days)";
-const GENERICO = "Note attachment deleted by the retention policy.";
+const ROOT = join(process.cwd(), "supabase");
+const WITH_DAYS = "Note attachment deleted by the retention policy ({n} days)";
+const GENERIC = "Note attachment deleted by the retention policy.";
 
-function nota(over: Partial<Note> = {}): Note {
+function note(over: Partial<Note> = {}): Note {
   return {
     id: "n1",
     conversation_id: "c1",
@@ -31,8 +31,8 @@ function nota(over: Partial<Note> = {}): Note {
   } as Note;
 }
 
-/** A bolha da mensagem, só com o que ela lê para o aviso de mídia expirada. */
-function mensagem(over: Partial<Message> = {}): Message {
+
+function message(over: Partial<Message> = {}): Message {
   return {
     id: "m1",
     organization_id: "o1",
@@ -65,150 +65,150 @@ function mensagem(over: Partial<Message> = {}): Message {
   } as Message;
 }
 
-function visivel(texto: string): HTMLElement {
-  const no = screen.getByText(texto);
-  expect(no.closest(".sr-only"), `"${texto}" só existe para leitor de tela`).toBeNull();
-  return no;
+function visible(text: string): HTMLElement {
+  const inValue = screen.getByText(text);
+  expect(inValue.closest(".sr-only"), `"${text}" só existe para leitor de tela`).toBeNull();
+  return inValue;
 }
 
-/** O corpo da ÚLTIMA definição de `fn_enfileirar_midia_vencida` num texto SQL. */
-function ultimaDefinicao(sql: string): string | null {
-  const marca = "create or replace function public.fn_enfileirar_midia_vencida";
-  const pos = sql.lastIndexOf(marca);
-  return pos === -1 ? null : sql.slice(pos);
+
+function lastDefinition(sql: string): string | null {
+  const brand = "create or replace function public.fn_enfileirar_midia_vencida";
+  const post = sql.lastIndexOf(brand);
+  return post === -1 ? null : sql.slice(post);
 }
 
-describe("nota interna com anexo apagado pela política de retenção", () => {
-  it("mostra o aviso no lugar do anexo, com os dias da política", () => {
+describe("internal note with attachment deleted by retention policy", () => {
+  it("shows the notice in place of the attachment, with the policy days", () => {
     render(
       <NoteCard
-        note={nota({ media_expired_at: "2026-04-10T12:00:00.000Z", media_retention_days: 90 })}
+        note={note({ media_expired_at: "2026-04-10T12:00:00.000Z", media_retention_days: 90 })}
       />,
     );
-    visivel("Note attachment deleted by the retention policy (90 days)");
-    // O motivo SUBSTITUI o genérico: "indisponível" sem o porquê era o defeito.
+    visible("Note attachment deleted by the retention policy (90 days)");
+
     expect(screen.queryByText("Media unavailable")).toBeNull();
   });
 
-  it("sem os dias gravados, o aviso genérico — nunca texto de erro", () => {
-    render(<NoteCard note={nota({ media_expired_at: "2026-04-10T12:00:00.000Z" })} />);
-    visivel("Note attachment deleted by the retention policy.");
+  it("without recorded days, generic warning — never error text", () => {
+    render(<NoteCard note={note({ media_expired_at: "2026-04-10T12:00:00.000Z" })} />);
+    visible("Note attachment deleted by the retention policy.");
   });
 
-  it("nota que NUNCA teve anexo não ganha aviso nenhum", () => {
-    render(<NoteCard note={nota()} />);
-    expect(screen.queryByText(GENERICO)).toBeNull();
+  it("note that NEVER had an attachment does not receive any warning", () => {
+    render(<NoteCard note={note()} />);
+    expect(screen.queryByText(GENERIC)).toBeNull();
     expect(screen.queryByText(/política de retenção/)).toBeNull();
-    // Nem o cartão genérico: sem a marca, não há o que avisar.
+
     expect(screen.queryByText("Media unavailable")).toBeNull();
   });
 
-  it("o aviso da nota é o MESMO cartão da mensagem — um padrão, dois lugares", () => {
+  it("the note prompt is the SAME card as the message — one pattern, two places", () => {
     render(
       <>
         <NoteCard
-          note={nota({ media_expired_at: "2026-04-10T12:00:00.000Z", media_retention_days: 90 })}
+          note={note({ media_expired_at: "2026-04-10T12:00:00.000Z", media_retention_days: 90 })}
         />
         <MessageBubble
-          message={mensagem({ metadata: { media_status: "expired", media_retention_days: 365 } })}
+          message={message({ metadata: { media_status: "expired", media_retention_days: 365 } })}
         />
       </>,
     );
-    // O texto que diz POR QUE é o único que muda: a nota fala do anexo dela, a
-    // mensagem da mídia da conversa — e cada um cita os SEUS dias, à vista.
-    const daNota = visivel("Note attachment deleted by the retention policy (90 days)");
-    const daMensagem = visivel("Media deleted by the retention policy (365 days)");
-    // Um só componente (`MediaUnavailable`): o cartão em volta dos dois avisos
-    // é o mesmo. Reprova se alguém reintroduzir um cartão próprio na nota.
-    expect(daNota.parentElement?.className).toBe(daMensagem.parentElement?.className);
+
+
+    const ofNote = visible("Note attachment deleted by the retention policy (90 days)");
+    const ofMessage = visible("Media deleted by the retention policy (365 days)");
+
+
+    expect(ofNote.parentElement?.className).toBe(ofMessage.parentElement?.className);
   });
 
-  it("a mensagem com mídia apagada mostra o motivo escrito, não só 'indisponível'", () => {
+  it("the message with deleted media shows the reason written, not just 'unavailable'", () => {
     render(
       <MessageBubble
-        message={mensagem({ metadata: { media_status: "expired", media_retention_days: 365 } })}
+        message={message({ metadata: { media_status: "expired", media_retention_days: 365 } })}
       />,
     );
-    visivel("Media deleted by the retention policy (365 days)");
+    visible("Media deleted by the retention policy (365 days)");
     expect(screen.queryByText("Media unavailable")).toBeNull();
-    // Mídia expirada não ganha imagem nem player: o cartão ocupa o lugar dela.
+
     expect(screen.queryByRole("img")).toBeNull();
   });
 
 
-  it("o passo 2c da cadeia grava a marca que a tela lê e continua zerando os ponteiros", () => {
-    const arquivos = readdirSync(join(RAIZ, "migrations"))
+  it("step 2c of the chain records the mark that the screen reads and continues resetting the hands", () => {
+    const files = readdirSync(join(ROOT, "migrations"))
       .filter((f) => f.endsWith(".sql"))
       .sort();
-    const daCadeia = [...arquivos]
+    const ofChain = [...files]
       .reverse()
-      .map((f) => readFileSync(join(RAIZ, "migrations", f), "utf8"))
+      .map((f) => readFileSync(join(ROOT, "migrations", f), "utf8"))
       .find((sql) => sql.includes("create or replace function public.fn_enfileirar_midia_vencida"));
-    const corpo = daCadeia ? ultimaDefinicao(daCadeia) : null;
-    expect(corpo, "nenhuma migration define fn_enfileirar_midia_vencida").not.toBeNull();
+    const body = ofChain ? lastDefinition(ofChain) : null;
+    expect(body, "nenhuma migration define fn_enfileirar_midia_vencida").not.toBeNull();
 
-    const notaApagada = /update public\.conversation_notes[\s\S]{0,600}?returning 1/;
-    const trecho = notaApagada.exec(corpo!)?.[0] ?? "";
-    expect(trecho, "a cadeia não tem o UPDATE da nota do passo 2c").not.toBe("");
-    expect(trecho).toContain("media_storage_path = null");
-    expect(trecho).toContain("media_expired_at = now()");
-    expect(trecho).toContain("media_retention_days = v.retencao_dias");
+    const noteDeleted = /update public\.conversation_notes[\s\S]{0,600}?returning 1/;
+    const excerpt = noteDeleted.exec(body!)?.[0] ?? "";
+    expect(excerpt, "a cadeia não tem o UPDATE da nota do passo 2c").not.toBe("");
+    expect(excerpt).toContain("media_storage_path = null");
+    expect(excerpt).toContain("media_expired_at = now()");
+    expect(excerpt).toContain("media_retention_days = v.retencao_dias");
   });
 
-  it("o apêndice do baseline aplica a coluna e o MESMO corpo da cadeia", () => {
-    const baseline = readFileSync(join(RAIZ, "baseline.sql"), "utf8");
+  it("the baseline appendix applies the column and the SAME string body", () => {
+    const baseline = readFileSync(join(ROOT, "baseline.sql"), "utf8");
     expect(baseline).toContain("add column if not exists media_expired_at");
     expect(baseline).toContain("add column if not exists media_retention_days");
 
-    const corpo = ultimaDefinicao(baseline);
-    expect(corpo, "o baseline não define fn_enfileirar_midia_vencida").not.toBeNull();
-    const trecho =
-      /update public\.conversation_notes[\s\S]{0,600}?returning 1/.exec(corpo!)?.[0] ?? "";
-    expect(trecho).toContain("media_expired_at = now()");
-    expect(trecho).toContain("media_retention_days = v.retencao_dias");
+    const body = lastDefinition(baseline);
+    expect(body, "o baseline não define fn_enfileirar_midia_vencida").not.toBeNull();
+    const excerpt =
+      /update public\.conversation_notes[\s\S]{0,600}?returning 1/.exec(body!)?.[0] ?? "";
+    expect(excerpt).toContain("media_expired_at = now()");
+    expect(excerpt).toContain("media_retention_days = v.retencao_dias");
   });
 });
 
-describe("botão Excluir nota alcançável por teclado (#4562)", () => {
-  function montarComExcluir() {
+describe("Delete keyboard reachable note button (#4562)", () => {
+  function buildWithDelete() {
     const onDelete = vi.fn();
-    render(<NoteCard note={nota()} onDelete={onDelete} />);
+    render(<NoteCard note={note()} onDelete={onDelete} />);
     return onDelete;
   }
 
-  it("o Tab pousa no botão, e ele tem nome acessível", async () => {
+  it("the Tab lands on the button, and it has an accessible name", async () => {
     const user = userEvent.setup();
-    montarComExcluir();
+    buildWithDelete();
 
-    // Tab, não `.focus()`: é o caminho de quem não tem mouse.
+
     await user.tab();
-    const botao = screen.getByRole("button", { name: "Delete note" });
-    expect(botao).toHaveFocus();
-    expect(botao).not.toHaveAttribute("aria-hidden");
-    expect(botao).not.toHaveAttribute("tabindex", "-1");
+    const button = screen.getByRole("button", { name: "Delete note" });
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute("aria-hidden");
+    expect(button).not.toHaveAttribute("tabindex", "-1");
   });
 
-  it("com o foco ele fica visível: o teclado revela o que o hover revelava", async () => {
+  it("with focus it becomes visible: the keyboard reveals what the hover revealed", async () => {
     const user = userEvent.setup();
-    montarComExcluir();
+    buildWithDelete();
     await user.tab();
-    const botao = screen.getByRole("button", { name: "Delete note" });
+    const button = screen.getByRole("button", { name: "Delete note" });
 
-    const classes = botao.className.split(/\s+/);
-    // Sem `opacity-0` cru: em tela de toque, onde hover não existe, o botão
-    // precisa estar à vista — antes ele nunca aparecia no celular.
+    const classes = button.className.split(/\s+/);
+
+
     expect(classes, "voltou a esconder o botão no toque").not.toContain("opacity-0");
-    // Esconde só onde EXISTE hover, e o hover do grupo revela: para quem usa
-    // mouse a aparição continua sendo a mesma de hoje.
+
+
     expect(classes).toContain("[@media(hover:hover)]:opacity-0");
     expect(classes).toContain("[@media(hover:hover)]:group-hover:opacity-100");
-    // Teclado: o foco revela. Sem isto o Tab pousa num botão invisível.
+
     expect(classes, "o foco do teclado não revela o botão").toContain("focus-visible:opacity-100");
   });
 
-  it("do teclado o botão também age: Enter exclui a nota", async () => {
+  it("from the keyboard the button also acts: Enter deletes the note", async () => {
     const user = userEvent.setup();
-    const onDelete = montarComExcluir();
+    const onDelete = buildWithDelete();
     await user.tab();
     await user.keyboard("{Enter}");
     expect(onDelete).toHaveBeenCalledTimes(1);

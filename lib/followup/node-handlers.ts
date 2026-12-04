@@ -73,31 +73,19 @@ export interface EnrollmentRow {
   started_at: string;
   completed_at: string | null;
   updated_at: string;
-  /**
-   * Plano de tempo decidido no acionamento (migration 0144) — `unknown` porque
-   * é `jsonb` e um clone pode ter qualquer coisa lá;
-   */
+
   timing_plan?: unknown;
 }
 
 /** Minimal typed facts a `condition` node can check — loaded by the engine, never guessed. */
 export interface LeadFacts {
-  /**
-   * Fuso da ORGANIZAÇÃO, para a condição por data comparar dia de calendário —
-   * ver `condicao-por-data.ts` — e para a espera com horário (`ate_o_horario` …
-   */
+
   fuso?: string | null;
   lead_stage: string | null;
-  /**
-   * As etiquetas do lead — as DUAS caixas, unidas (`etiquetas-do-lead.ts`, #4586):
-   * `crm_leads.tags` (negócio) e `contacts.tags` (pessoa).
-   */
+
   tags: string[];
   steps_taken: number;
-  /**
-   * Desfecho do passo anterior — a classe que o último `ai_classify` escolheu,
-   * lida dos eventos da inscrição (`ultimoDesfechoDe`).
-   */
+
   last_outcome: string | null;
   contact_name?: string | null;
   custom_fields?: Record<string, unknown>;
@@ -112,8 +100,8 @@ export interface EnrollmentEventRef {
 }
 
 export type NodeResult =
-  // `reason` só aparece quando o avanço NÃO é o avanço comum: hoje, o trigger
-  // desistindo do plano de tempo (o turno nunca voltou).
+
+
   | { kind: "advance"; next_node_id: string; next_eval_at: Date; reason?: "plan_timeout"; repeat?: { index: number; total: number }; class?: string }
   // stays on the node. `wake_status` parks `match_reply` in waiting_reply without a job.
   | { kind: "wait"; next_eval_at: Date; wake_status?: "active" | "waiting_reply" | "dormente" }
@@ -138,7 +126,7 @@ export const BACKOFF_MS = [30_000, 60_000, 300_000, 900_000, 3_600_000] as const
  *  looking again to see if the turn landed. Imported by engine.ts for the enqueue next_eval_at too. */
 export const ACTION_RECHECK_MS = 5 * 60_000;
 
-/** Teto do backoff entre rechecks — a partir daqui a espera não cresce mais. */
+
 export const ACTION_RECHECK_MAX_MS = 60 * 60_000;
 
 /**
@@ -147,7 +135,7 @@ export const ACTION_RECHECK_MAX_MS = 60 * 60_000;
  */
 export const MAX_ACTION_RECHECKS = 14;
 
-/** Quanto esperar até o próximo recheck da ação: 5min dobrando até 1h. */
+
 export function destinoJaPreenchido(lead: LeadFacts, saveTo: ReplySaveTo): boolean {
   if (saveTo.kind === "contact_name") return Boolean(lead.contact_name?.trim());
   const v = lead.custom_fields?.[saveTo.key];
@@ -155,19 +143,19 @@ export function destinoJaPreenchido(lead: LeadFacts, saveTo: ReplySaveTo): boole
   return v !== undefined && v !== null && v !== "";
 }
 
-/** Resposta que MANTÉM o valor já gravado no modo `confirm`. */
+
 export function ehConfirmacao(body: string): boolean {
   const t = body.trim().toLowerCase();
   return /^(sim|s|yes|ok|isso|correto|confirmo|confirmar|pode)([.!]?)$/.test(t) || t === "isso mesmo";
 }
 
-function modoSeJaExiste(node: Extract<FlowNode, { type: "match_reply" }>): "skip" | "overwrite" | "confirm" {
+function modeIfAlreadyExists(node: Extract<FlowNode, { type: "match_reply" }>): "skip" | "overwrite" | "confirm" {
   return node.config.if_exists ?? "overwrite";
 }
 
-export function atrasoDoRecheck(rechecksJaFeitos: number): number {
-  const passo = Math.max(0, rechecksJaFeitos);
-  return Math.min(ACTION_RECHECK_MS * 2 ** passo, ACTION_RECHECK_MAX_MS);
+export function atrasoDoRecheck(rechecksAlreadyDone: number): number {
+  const step = Math.max(0, rechecksAlreadyDone);
+  return Math.min(ACTION_RECHECK_MS * 2 ** step, ACTION_RECHECK_MAX_MS);
 }
 
 /**
@@ -176,45 +164,36 @@ export function atrasoDoRecheck(rechecksJaFeitos: number): number {
  */
 export const EVENTO_ACAO_ADIADA = "action_deferred";
 
-/**
- * O turno de classificar rodou e o cliente ainda não tinha respondido ao envio
- * do fluxo — o nó segue esperando até a carência.
- */
+
 export const EVENTO_CLASSIFICACAO_ESPERANDO = "classify_waiting";
 
-/** Rechecks ociosos da ação NESTA estadia — o número que o dead-man deve medir. */
+
 export function rechecksOciososDaAcao(events: EnrollmentEventRef[], nodeId: string): number {
   let n = 0;
   for (let i = events.length - 1; i >= 0; i--) {
-    const evento = events[i]!;
-    if (evento.node_id !== nodeId) break;
-    if (evento.event_type === EVENTO_ACAO_ADIADA || evento.event_type === EVENTO_TURNO_DESCARTADO) return n;
+    const event = events[i]!;
+    if (event.node_id !== nodeId) break;
+    if (event.event_type === EVENTO_ACAO_ADIADA || event.event_type === EVENTO_TURNO_DESCARTADO) return n;
     n++;
   }
   return n;
 }
 
-/**
- * O turno de envio desta estadia saiu da fila SEM rodar: a organização foi
- * suspensa e `fn_org_parada_descarta_fila` (migration 0501) o falhou, gravando …
- */
+
 export const EVENTO_TURNO_DESCARTADO = "turn_discarded";
 
-/** O último turno desta estadia no `action` foi descartado e nenhum outro o substituiu. */
+
 export function turnoDaAcaoDescartado(events: EnrollmentEventRef[], nodeId: string): boolean {
   for (let i = events.length - 1; i >= 0; i--) {
-    const evento = events[i]!;
-    if (evento.node_id !== nodeId) return false;
-    if (evento.event_type === EVENTO_TURNO_DESCARTADO) return true;
-    if (evento.event_type === "turn_enqueued") return false;
+    const eventLocal = events[i]!;
+    if (eventLocal.node_id !== nodeId) return false;
+    if (eventLocal.event_type === EVENTO_TURNO_DESCARTADO) return true;
+    if (eventLocal.event_type === "turn_enqueued") return false;
   }
   return false;
 }
 
-/**
- * Dead-man do PLANO de tempo: rechecks tolerados no `trigger` esperando o turno
- * de planejamento voltar.
- */
+
 export const MAX_PLAN_RECHECKS = 3;
 
 export type EdgeMatch =
@@ -223,20 +202,17 @@ export type EdgeMatch =
   | { type: "cond_result"; value: boolean }
   | { type: "branch"; branch_id: string };
 
-/**
- * Qual saída de um nó de classificação leva à classe `classe` — resolvendo os
- * dois dialetos (nó v1 casa por texto, nó migrado casa pelo id estável do ramo).
- */
+
 export function classEdgeMatch(
   node: Extract<FlowNode, { type: "ai_classify" | "match_reply" }>,
-  classe: string,
+  classValue: string,
 ): EdgeMatch {
-  const ramo = nodeBranches(node).find(
-    (b) => b.kind === "match" && (b.label === classe || b.id === classe),
+  const branch = nodeBranches(node).find(
+    (b) => b.kind === "match" && (b.label === classValue || b.id === classValue),
   );
-  return ramo?.condition.type === "branch"
-    ? { type: "branch", branch_id: ramo.condition.branch_id }
-    : { type: "class_match", value: classe };
+  return branch?.condition.type === "branch"
+    ? { type: "branch", branch_id: branch.condition.branch_id }
+    : { type: "class_match", value: classValue };
 }
 
 /**
@@ -280,7 +256,7 @@ export function occupancyEventCount(events: EnrollmentEventRef[], nodeId: string
   return n;
 }
 
-/** O turno de envio desta estadia no `action` já fechou (`action_sent`). */
+
 export function actionTurnCompleted(events: EnrollmentEventRef[], nodeId: string): boolean {
   for (let i = events.length - 1; i >= 0; i--) {
     if (events[i]!.node_id !== nodeId) break;
@@ -317,10 +293,7 @@ export function resolveWaitPhase(events: EnrollmentEventRef[], nodeId: string, s
   return events.some((e) => e.node_id === nodeId && e.idempotency_key === priorKey);
 }
 
-/**
- * Piso do inbound que casa neste `match_reply`: o instante em que a espera
- * começou, não o `updated_at` da inscrição.
- */
+
 export function pisoDoInboundDaEspera(
   node: Extract<FlowNode, { type: "match_reply" }>,
   events: EnrollmentEventRef[],
@@ -339,32 +312,23 @@ export function pisoDoInboundDaEspera(
   return fallback;
 }
 
-/**
- * Passos é número, mas o formulário gravou por meses o que se DIGITAVA — texto.
- * Com `"3"`, `gte` nunca era verdadeiro e `neq` sempre era:
- */
-function valorDePassos(value: string | number): string | number {
+
+function valueOfSteps(value: string | number): string | number {
   if (typeof value === "number") return value;
-  const limpo = value.trim();
-  const n = Number(limpo);
-  return limpo !== "" && Number.isFinite(n) ? n : value;
+  const clean = value.trim();
+  const n = Number(clean);
+  return clean !== "" && Number.isFinite(n) ? n : value;
 }
 
-/**
- * Os eventos que gravam a classe com que o lead SAIU de um `ai_classify` — a
- * fonte do "Desfecho do passo anterior".
- */
-const EVENTOS_DE_DESFECHO = new Set(["ai_classified", "node_advanced"]);
 
-/**
- * O desfecho do último passo que DECIDIU algo: a classe com que o lead saiu do
- * `ai_classify` mais recente da inscrição — pelo modelo ou pela carência vencida. …
- */
+const EVENTS_OF_OUTCOME = new Set(["ai_classified", "node_advanced"]);
+
+
 export function ultimoDesfechoDe(events: EnrollmentEventRef[]): string | null {
-  for (const evento of [...events].reverse()) {
-    if (!EVENTOS_DE_DESFECHO.has(evento.event_type ?? "")) continue;
-    const classe = evento.payload?.class;
-    if (typeof classe === "string" && classe.length > 0) return classe;
+  for (const eventLocal2 of [...events].reverse()) {
+    if (!EVENTS_OF_OUTCOME.has(eventLocal2.event_type ?? "")) continue;
+    const classValueLocal = eventLocal2.payload?.class;
+    if (typeof classValueLocal === "string" && classValueLocal.length > 0) return classValueLocal;
   }
   return null;
 }
@@ -377,22 +341,22 @@ function evaluateCheck(
     key?: string;
   },
   lead: LeadFacts,
-  agora: Date,
+  now: Date,
 ): boolean {
-  // A regra de data sai ANTES de tudo: ela não tem valor "atual" comparável
-  // pelos operadores comuns, e `custom_fields` é jsonb — qualquer coisa pode …
+
+
   if (check.field === "lead_date") {
     if (!ehOpDeData(check.op) || !check.key) return false;
     return avaliarDataRelativa({
       valor: lead.custom_fields?.[check.key],
       op: check.op,
       dias: check.value,
-      agora,
+      agora: now,
       fuso: lead.fuso,
     });
   }
-  // Operador de data em campo que não é de data: o schema recusa no publish, e
-  // aqui responde `false` em vez de cair num `switch` que não o conhece.
+
+
   if (ehOpDeData(check.op)) return false;
 
   const actual: string | number | null | string[] =
@@ -402,16 +366,16 @@ function evaluateCheck(
     : lead.last_outcome;
 
   if (Array.isArray(actual)) {
-    // 'tag' é multi-valorado: eq/contains viram "está entre as tags"; gte/lte não fazem sentido.
+
     const included = actual.includes(String(check.value));
     if (check.op === "eq" || check.op === "contains") return included;
     if (check.op === "neq") return !included;
     return false;
   }
 
-  // ⚠️ Desconhecido não satisfaz NEGAÇÃO.
+
   if (actual === null) return false;
-  const expected = check.field === "steps_taken" ? valorDePassos(check.value) : check.value;
+  const expected = check.field === "steps_taken" ? valueOfSteps(check.value) : check.value;
   switch (check.op) {
     case "eq":
       return actual === expected;
@@ -426,16 +390,13 @@ function evaluateCheck(
   }
 }
 
-/**
- * Exportada para a revalidação imediatamente antes do envio
- * (`condicao-antes-do-envio.ts`):
- */
+
 export function evaluateCondition(
   config: Extract<FlowNode, { type: "condition" }>["config"],
   lead: LeadFacts,
-  agora: Date,
+  nowLocal: Date,
 ): boolean {
-  const results = config.checks.map((check) => evaluateCheck(check, lead, agora));
+  const results = config.checks.map((check) => evaluateCheck(check, lead, nowLocal));
   return config.combinator === "and" ? results.every(Boolean) : results.some(Boolean);
 }
 
@@ -461,22 +422,19 @@ export function processNode(input: {
   /** action dead-man counter: number of events already accumulated on this action node — used to
    *  bound rechecks so a turn that never completes routes to `dead` instead of looping forever. */
   actionRecheckCount?: number;
-  /** action: `action_sent` já existe nesta estadia — o envio fechou; avançar (sara corrida com recheck). */
+
   actionCompleted?: boolean;
-  /** trigger: as esperas adaptativas do grafo pinado (`coletarEsperasAdaptativas`). Vazio/ausente
-   *  ⇒ não há o que planejar e o acionamento NÃO paga uma chamada de modelo. */
+
   smartWaits?: EsperaAdaptativa[];
-  /** trigger occupancy guard: um turno de planejamento para ESTA estadia no trigger já foi
-   *  enfileirado. Mesmo check de evento-do-passo-anterior do wait/action (`resolveWaitPhase`). */
+
   planEnqueued?: boolean;
-  /** trigger dead-man counter: eventos já acumulados no nó trigger — limita os rechecks para que
-   *  um turno de planejamento que nunca volta siga SEM plano em vez de esperar para sempre. */
+
   planRecheckCount?: number;
-  /** `repeat`: quantas voltas deste nó já saíram por `body` (eventos com repeat_index). */
+
   repeatTaken?: number;
-  /** `repeat`: N armado na primeira visita; null = ainda precisa parsear lastInboundBody. */
+
   repeatTotal?: number | null;
-  /** Próximo nó pela aresta `always` — a ação olha o `match_reply` seguinte para pular o envio. */
+
   proximo?: FlowNode | null;
 }): NodeResult {
   const {
@@ -496,7 +454,7 @@ export function processNode(input: {
     planRecheckCount,
     repeatTaken,
     repeatTotal,
-    proximo,
+    proximo: nextLocal,
   } = input;
 
   switch (node.type) {
@@ -504,60 +462,60 @@ export function processNode(input: {
       const edge = selectEdge(edges, node.id, { type: "always" });
       if (!edge) return { kind: "fail", error: `trigger node "${node.id}" has no outbound edge` };
 
-      // ACIONAMENTO: é aqui que o plano de tempo do fluxo inteiro é decidido, uma
-      // única vez, antes do primeiro passo.
-      const precisaPlanejar = (smartWaits?.length ?? 0) > 0 && (enrollment.timing_plan ?? null) === null;
-      if (!precisaPlanejar) {
+
+
+      const needsPlan = (smartWaits?.length ?? 0) > 0 && (enrollment.timing_plan ?? null) === null;
+      if (!needsPlan) {
         return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };
       }
       if (!planEnqueued) {
         return { kind: "enqueue_turn", purpose: "plan_timing", wake_status: "active" };
       }
       if ((planRecheckCount ?? 0) >= MAX_PLAN_RECHECKS) {
-        // O turno de planejamento nunca voltou. Seguir sem plano (cada espera cai
-        // no seu máximo) é a degradação certa — ver MAX_PLAN_RECHECKS.
+
+
         return { kind: "advance", next_node_id: edge.target, next_eval_at: clock(), reason: "plan_timeout" };
       }
       return { kind: "recheck", next_eval_at: new Date(clock().getTime() + ACTION_RECHECK_MS) };
     }
 
     case "wait": {
-      // Resposta do lead corta a espera: o timer é teto (ninguém respondeu),
-      // não um atraso obrigatório depois de cada envio.
+
+
       if (wokeEarly) {
         const edge = selectEdge(edges, node.id, { type: "always" });
         if (!edge) return { kind: "fail", error: `wait node "${node.id}" has no outbound edge after elapsing` };
         return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };
       }
-      const janelaDoNo =
+      const windowOfIn =
         node.config.mode === "fixed" ? janelaDaEspera(node.config.ate_o_horario, lead.fuso) : null;
       if (!waitElapsed) {
-        // Adaptativo: o instante vem do plano decidido no acionamento.
-        const planejada = node.config.mode === "smart" ? esperaPlanejadaDe(enrollment.timing_plan, node.id) : null;
+
+        const planned = node.config.mode === "smart" ? esperaPlanejadaDe(enrollment.timing_plan, node.id) : null;
         const durationMs =
           node.config.mode === "fixed"
             ? node.config.duration_ms
-            : planejada === null
+            : planned === null
               ? node.config.max_ms
-              : clampEspera(planejada.escolhido_ms, node.config.min_ms, node.config.max_ms).escolhido_ms;
-        // Espera imune dorme: o status tira a inscrição do alcance da
-        // reatividade (que decide por status, sem carregar o grafo) e libera o …
-        const imune = node.config.mode === "fixed" && node.config.immune_to_reply === true;
-        // Horário da espera (`ate_o_horario`): o fim que cai de noite ou num dia
-        // fechado vai para a próxima abertura JÁ AQUI, na entrada — a fila mostra …
+              : clampEspera(planned.escolhido_ms, node.config.min_ms, node.config.max_ms).escolhido_ms;
+
+
+        const immune = node.config.mode === "fixed" && node.config.immune_to_reply === true;
+
+
         return {
           kind: "wait",
-          next_eval_at: primeiroInstanteNoHorario(new Date(clock().getTime() + durationMs), janelaDoNo),
-          ...(imune ? { wake_status: "dormente" as const } : {}),
+          next_eval_at: primeiroInstanteNoHorario(new Date(clock().getTime() + durationMs), windowOfIn),
+          ...(immune ? { wake_status: "dormente" as const } : {}),
         };
       }
-      // E é conferido de novo na SAÍDA. O fim calculado na entrada não é a única
-      // origem do relógio:
-      const agora = clock();
-      const abertura = primeiroInstanteNoHorario(agora, janelaDoNo);
-      if (abertura.getTime() > agora.getTime()) {
-        const imune = node.config.mode === "fixed" && node.config.immune_to_reply === true;
-        return { kind: "wait", next_eval_at: abertura, ...(imune ? { wake_status: "dormente" as const } : {}) };
+
+
+      const nowLocal2 = clock();
+      const opening = primeiroInstanteNoHorario(nowLocal2, windowOfIn);
+      if (opening.getTime() > nowLocal2.getTime()) {
+        const immuneLocal = node.config.mode === "fixed" && node.config.immune_to_reply === true;
+        return { kind: "wait", next_eval_at: opening, ...(immuneLocal ? { wake_status: "dormente" as const } : {}) };
       }
       const edge = selectEdge(edges, node.id, { type: "always" });
       if (!edge) return { kind: "fail", error: `wait node "${node.id}" has no outbound edge after elapsing` };
@@ -566,10 +524,10 @@ export function processNode(input: {
 
     case "condition": {
       if (node.config.branching === "per_check") {
-        // "Uma saída por regra": a PRIMEIRA regra que passa manda, e a ordem da
-        // lista é a precedência — a mesma ordem que o usuário vê no formulário. …
+
+
         const hitId = node.config.checks.find((c) => c.id !== undefined && evaluateCheck(c, lead, clock()))?.id;
-        // Nenhuma regra passou -> o ramo obrigatório 'else', que na aresta é `always`.
+
         const edge =
           hitId === undefined
             ? selectEdge(edges, node.id, { type: "always" })
@@ -590,12 +548,12 @@ export function processNode(input: {
 
     case "ai_classify": {
       if (!waitElapsed || wokeEarly) {
-        // 1ª entrada (waitElapsed=false) OU reactivity acordou cedo com uma
-        // resposta real (wokeEarly=true, mesmo com waitElapsed=true — o marker …
+
+
         return { kind: "enqueue_turn", purpose: "classify", wake_status: "waiting_reply" };
       }
-      // grace_timeout_ms venceu sem turno de classificação concluído — classifica
-      // como 'no_reply' SEM chamar o LLM (onda 5, critério 2);
+
+
       const edge = selectEdge(edges, node.id, classEdgeMatch(node, NO_REPLY_BRANCH_ID));
       if (!edge) return { kind: "fail", error: `ai_classify node "${node.id}" has no edge for class "no_reply" (fallback also missing)` };
       return { kind: "advance", next_node_id: edge.target, next_eval_at: clock(), class: NO_REPLY_BRANCH_ID };
@@ -604,16 +562,16 @@ export function processNode(input: {
     case "match_reply": {
       if (!waitElapsed && !wokeEarly) {
         if (node.config.save_to && destinoJaPreenchido(lead, node.config.save_to)) {
-          const modo = modoSeJaExiste(node);
-          if (modo === "skip") {
+          const modeLocal = modeIfAlreadyExists(node);
+          if (modeLocal === "skip") {
             const edge = selectEdge(edges, node.id, { type: "always" });
             if (!edge) {
               return { kind: "fail", error: `match_reply node "${node.id}" has no fallback edge to skip` };
             }
             return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };
           }
-          if (modo === "confirm") {
-            const valor =
+          if (modeLocal === "confirm") {
+            const valueLocal =
               node.config.save_to.kind === "contact_name"
                 ? (lead.contact_name ?? "").trim()
                 : String(lead.custom_fields?.[node.config.save_to.key] ?? "").trim();
@@ -622,7 +580,7 @@ export function processNode(input: {
               purpose: "send_message",
               wake_status: "waiting_reply",
               fixed_body: fraseDeConfirmacao(
-                valor,
+                valueLocal,
                 node.config.save_to.kind === "contact_name" ? "contact_name" : "lead_custom",
               ),
             };
@@ -636,8 +594,8 @@ export function processNode(input: {
       }
       if (wokeEarly) {
         const body = (lastInboundBody ?? "").trim().toLowerCase();
-        // inbound_woke sem texto desta pergunta (piso excluiu o "." que
-        // enfileirou o menu) NÃO é ALWAYS nem no_reply — senão o fluxo …
+
+
         if (!body) {
           if (!waitElapsed) {
             return {
@@ -659,8 +617,8 @@ export function processNode(input: {
             ? selectEdge(edges, node.id, { type: "branch", branch_id: hit.id })
             : selectEdge(edges, node.id, { type: "always" }) ??
               (() => {
-                const ramo = node.config.branches.find((b) => b.id !== NO_REPLY_BRANCH_ID);
-                return ramo ? selectEdge(edges, node.id, { type: "branch", branch_id: ramo.id }) : null;
+                const branchLocal = node.config.branches.find((b) => b.id !== NO_REPLY_BRANCH_ID);
+                return branchLocal ? selectEdge(edges, node.id, { type: "branch", branch_id: branchLocal.id }) : null;
               })();
           if (!edge) {
             return {
@@ -715,16 +673,16 @@ export function processNode(input: {
     }
 
     case "collect": {
-      // Nó de COLETA do fluxo de atendimento (surface=atendimento). Perguntar e
-      // gravar é responsabilidade do executor in-turn;
+
+
       const edge = selectEdge(edges, node.id, { type: "always" });
       if (!edge) return { kind: "fail", error: `collect node "${node.id}" has no outbound edge` };
       return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };
     }
 
     case "skill": {
-      // Puxa uma skill instalada em paralelo ao passo; a ativação é do executor
-      // in-turn (união com o `matchSkills`). No relógio, é passagem.
+
+
       const edge = selectEdge(edges, node.id, { type: "always" });
       if (!edge) return { kind: "fail", error: `skill node "${node.id}" has no outbound edge` };
       return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };
@@ -735,12 +693,12 @@ export function processNode(input: {
       // (no prior occupancy event) enqueues;
       if (!actionEnqueued && !actionCompleted) {
         if (
-          proximo?.type === "match_reply" &&
-          proximo.config.save_to &&
-          destinoJaPreenchido(lead, proximo.config.save_to)
+          nextLocal?.type === "match_reply" &&
+          nextLocal.config.save_to &&
+          destinoJaPreenchido(lead, nextLocal.config.save_to)
         ) {
-          const modo = modoSeJaExiste(proximo);
-          if (modo === "skip" || modo === "confirm") {
+          const modeLocal2 = modeIfAlreadyExists(nextLocal);
+          if (modeLocal2 === "skip" || modeLocal2 === "confirm") {
             const edge = selectEdge(edges, node.id, { type: "always" });
             if (!edge) return { kind: "fail", error: `action node "${node.id}" has no outbound edge` };
             return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };
@@ -748,15 +706,15 @@ export function processNode(input: {
         }
         return { kind: "enqueue_turn", purpose: "send_message", wake_status: "active" };
       }
-      // Envio já fechou (action_sent) mas o enrollment ainda está no action —
-      // típico de corrida: completeTurn avançou e um recheck concorrente reverteu.
+
+
       if (actionCompleted) {
         const edge = selectEdge(edges, node.id, { type: "always" });
         if (!edge) return { kind: "fail", error: `action node "${node.id}" has no outbound edge` };
         return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };
       }
-      // Dead-man: the turn never completed. Rechecks count THIS occupancy only
-      // (`occupancyEventCount`) so a `repeat` that volta no mesmo nó de ação não …
+
+
       if ((actionRecheckCount ?? 0) >= MAX_ACTION_RECHECKS) {
         return { kind: "dead", reason: "action_turn_never_completed" };
       }
@@ -767,24 +725,24 @@ export function processNode(input: {
     }
 
     case "internal_task": {
-      // Lembrete interno (#1540): este nó NÃO enfileira turno de envio — é a
-      // diferença inteira da feature.
+
+
       const edge = selectEdge(edges, node.id, { type: "always" });
       if (!edge) return { kind: "fail", error: `internal_task node "${node.id}" has no outbound edge` };
       return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };
     }
 
     case "move_lead": {
-      // #2065 — mover o card de etapa é PASSAGEM no relógio, como o
-      // `internal_task`:
+
+
       const edge = selectEdge(edges, node.id, { type: "always" });
       if (!edge) return { kind: "fail", error: `move_lead node "${node.id}" has no outbound edge` };
       return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };
     }
 
     case "edit_lead_tag": {
-      // #2065 — mesma passagem do `move_lead`: a tag nasce no motor, depois do
-      // evento do passo, com a MESMA trava.
+
+
       const edge = selectEdge(edges, node.id, { type: "always" });
       if (!edge) return { kind: "fail", error: `edit_lead_tag node "${node.id}" has no outbound edge` };
       return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };

@@ -23,24 +23,24 @@ const pool = new pg.Pool({
 });
 const db = pgComoSupabase(pool);
 
-/** A organização do agente que está agindo. */
-const ORG_A = "c205e700-0000-4000-8000-00000000000a";
-/** A vítima: outra organização, com um negócio dela. */
+
+const ORG = "c205e700-0000-4000-8000-00000000000a";
+
 const ORG_B = "c205e700-0000-4000-8000-00000000000b";
 
-let leadDaVitima = "";
-let stageDaVitima = "";
+let leadOfVitima = "";
+let stageOfVitima = "";
 
-function ctxDoAgenteDeA(): HandlerCtx {
+function ctxOfAgentOf(): HandlerCtx {
   return {
-    organization_id: ORG_A,
-    // O ator é o agente, como o MCP monta.
+    organization_id: ORG,
+
     actor: { type: "ai_agent", id: "run-de-a", role: "agent" },
     requestId: "req-cross-tenant",
   };
 }
 
-async function semearOrg(id: string, slug: string): Promise<{ pipeline: string; stage: string }> {
+async function seedOrg(id: string, slug: string): Promise<{ pipeline: string; stage: string }> {
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name)
      values ($1, $2, 'Cross LTDA', 'Cross') on conflict (id) do nothing`,
@@ -60,46 +60,46 @@ async function semearOrg(id: string, slug: string): Promise<{ pipeline: string; 
 }
 
 beforeAll(async () => {
-  const a = await semearOrg(ORG_A, "cross-a");
-  const b = await semearOrg(ORG_B, "cross-b");
-  stageDaVitima = b.stage;
+  const a = await seedOrg(ORG, "cross-a");
+  const b = await seedOrg(ORG_B, "cross-b");
+  stageOfVitima = b.stage;
 
   const { rows } = await pool.query<{ id: string }>(
     `insert into crm_leads (organization_id, pipeline_id, stage_id, title)
      values ($1, $2, $3, 'Negócio SECRETO da vítima') returning id`,
     [ORG_B, b.pipeline, b.stage],
   );
-  leadDaVitima = rows[0]!.id;
+  leadOfVitima = rows[0]!.id;
 
-  // A org do agente também tem um negócio — senão a listagem devolveria vazio
-  // por não haver nada, e "não vazou" passaria sem medir nada.
+
+
   await pool.query(
     `insert into crm_leads (organization_id, pipeline_id, stage_id, title)
      values ($1, $2, $3, 'Negócio legítimo de A')`,
-    [ORG_A, a.pipeline, a.stage],
+    [ORG, a.pipeline, a.stage],
   );
 });
 
 afterAll(async () => {
-  await pool.query("delete from organizations where id = any($1)", [[ORG_A, ORG_B]]);
+  await pool.query("delete from organizations where id = any($1)", [[ORG, ORG_B]]);
   await pool.end();
 });
 
-describe("o negócio da outra organização", () => {
-  it("o cenário está montado — sem isto, os casos abaixo medem o vazio", async () => {
-    // Controle positivo: o lead da vítima precisa existir e ser de ORG_B. Um
-    // erro de setup faria todo "não alcançou" passar por ausência de alvo.
+describe("the business of the other organization", () => {
+  it("the stage is set — without this, the cases below measure the void", async () => {
+
+
     const { rows } = await pool.query<{ organization_id: string; title: string }>(
       "select organization_id, title from crm_leads where id = $1",
-      [leadDaVitima],
+      [leadOfVitima],
     );
     expect(rows).toHaveLength(1);
     expect(rows[0]!.organization_id).toBe(ORG_B);
   });
 
-  it("NÃO é legível por `crm_get_lead`", async () => {
-    const lead = await getLeadHandler(db, ctxDoAgenteDeA(), leadDaVitima).catch(() => null);
-    // Ou lança, ou devolve null/vazio — o que não pode é devolver o negócio.
+  it("NOT readable by `crm_get_lead`", async () => {
+    const lead = await getLeadHandler(db, ctxOfAgentOf(), leadOfVitima).catch(() => null);
+
     if (lead) {
       expect(
         (lead as { organization_id?: string }).organization_id,
@@ -108,54 +108,54 @@ describe("o negócio da outra organização", () => {
     }
   });
 
-  it("a listagem RODA — sem isto, o caso abaixo passa com uma lista vazia por ERRO", async () => {
-    const r = await listLeadsHandler(db, ctxDoAgenteDeA(), {} as never);
+  it("the listing ROUNDS — without this, the case below passes with an empty list due to ERROR", async () => {
+    const r = await listLeadsHandler(db, ctxOfAgentOf(), {} as never);
     expect(Array.isArray(r.leads), "a listagem precisa devolver uma lista").toBe(true);
 
-    // E precisa haver O QUE listar na org do agente: uma lista vazia porque a
-    // org de A não tem nada também passaria sem medir.
-    const daPropriaOrg = r.leads.filter(
-      (x) => (x as { organization_id?: string }).organization_id === ORG_A,
+
+
+    const ofOwnOrg = r.leads.filter(
+      (x) => (x as { organization_id?: string }).organization_id === ORG,
     );
-    expect(daPropriaOrg.length, "a org do agente precisa ter lead para a listagem significar algo").toBeGreaterThan(0);
+    expect(ofOwnOrg.length, "a org do agente precisa ter lead para a listagem significar algo").toBeGreaterThan(0);
   });
 
-  it("NÃO aparece em `crm_list_leads`", async () => {
-    const r = await listLeadsHandler(db, ctxDoAgenteDeA(), {} as never);
+  it("DOES NOT appear in `crm_list_leads`", async () => {
+    const r = await listLeadsHandler(db, ctxOfAgentOf(), {} as never);
     expect(
       r.leads.map((x) => (x as { id: string }).id),
       "a lista do agente de A trouxe o negócio de B",
-    ).not.toContain(leadDaVitima);
+    ).not.toContain(leadOfVitima);
   });
 
-  it("NÃO é editável por `crm_update_lead` — e o título prova", async () => {
-    // A prova é o ESTADO depois, não o retorno: um handler pode lançar DEPOIS
-    // de escrever, e aí o "erro" esconderia a escrita que já aconteceu.
-    await updateLeadHandler(db, ctxDoAgenteDeA(), leadDaVitima, {
+  it("NOT editable by `crm_update_lead` — and the title proves it", async () => {
+
+
+    await updateLeadHandler(db, ctxOfAgentOf(), leadOfVitima, {
       title: "INVADIDO pelo agente de outra organização",
     } as never).catch(() => null);
 
     const { rows } = await pool.query<{ title: string }>(
       "select title from crm_leads where id = $1",
-      [leadDaVitima],
+      [leadOfVitima],
     );
     expect(rows[0]!.title, "o agente de A reescreveu o negócio de B").toBe(
       "Negócio SECRETO da vítima",
     );
   });
 
-  it("NÃO é movível por `crm_move_lead_stage`", async () => {
-    const { rows: antes } = await pool.query<{ stage_id: string }>(
+  it("NOT movable by `crm_move_lead_stage`", async () => {
+    const { rows: before } = await pool.query<{ stage_id: string }>(
       "select stage_id from crm_leads where id = $1",
-      [leadDaVitima],
+      [leadOfVitima],
     );
-    await moveLeadHandler(db, ctxDoAgenteDeA(), leadDaVitima, {
-      to_stage_id: stageDaVitima,
+    await moveLeadHandler(db, ctxOfAgentOf(), leadOfVitima, {
+      to_stage_id: stageOfVitima,
     } as never).catch(() => null);
-    const { rows: depois } = await pool.query<{ stage_id: string }>(
+    const { rows: after } = await pool.query<{ stage_id: string }>(
       "select stage_id from crm_leads where id = $1",
-      [leadDaVitima],
+      [leadOfVitima],
     );
-    expect(depois[0]!.stage_id).toBe(antes[0]!.stage_id);
+    expect(after[0]!.stage_id).toBe(before[0]!.stage_id);
   });
 });

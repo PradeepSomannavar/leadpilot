@@ -113,7 +113,7 @@ export function audioPertenceAoProduto(path: string, organizationId: string, pro
   return path.startsWith(prefix) && UUID_OGG.test(path.slice(prefix.length));
 }
 
-/** O container e o codec saem dos bytes, não do Content-Type do navegador. */
+
 export function isOggOpus(bytes: Uint8Array): boolean {
   if (bytes.length < 36) return false;
   const ascii = (start: number, length: number) =>
@@ -153,7 +153,7 @@ export function catalogProductPresentationPreview(input: PresentationPreviewInpu
   if (input.kind === "audio" && !input.has_audio) blockers.push("missing_audio");
   if (input.use_catalog_photos && input.photo_count === 0) blockers.push("missing_photos");
 
-  // Texto: título + corpo na mesma bolha. Áudio: título e player são dois envios.
+
   const presentationMessages = input.kind === "audio" ? 2 : 1;
   const physicalMessageCount =
     presentationMessages +

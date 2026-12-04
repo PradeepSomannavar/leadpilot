@@ -11,7 +11,7 @@ import {
   type ModuloDaLateral,
 } from "./modulos-da-lateral";
 
-const LATERAL_DE_HOJE = [
+const SIDEBAR_OF_TODAY = [
   "contato",
   "tags-do-contato",
   "carteira",
@@ -30,34 +30,34 @@ const LATERAL_DE_HOJE = [
   "acervo",
 ];
 
-const ids = (modulos: readonly ModuloDaLateral[]) => modulos.map((m) => m.id);
+const ids = (modules: readonly ModuloDaLateral[]) => modules.map((m) => m.id);
 
-describe("#3008 — o padrão é a lateral de hoje", () => {
-  it("o catálogo está na ordem em que a lateral desenha, e todos nascem visíveis", () => {
-    const padrao = modulosPadrao();
+describe("#3008 — defaults match today's sidebar", () => {
+  it("catalog follows sidebar rendering order and all modules start visible", () => {
+    const defaultLocal = modulosPadrao();
 
-    expect(ids(padrao)).toEqual(LATERAL_DE_HOJE);
-    expect(padrao.every((m) => m.visivel)).toBe(true);
+    expect(ids(defaultLocal)).toEqual(SIDEBAR_OF_TODAY);
+    expect(defaultLocal.every((m) => m.visivel)).toBe(true);
   });
 
-  it("quem nunca gravou (metadata ausente) vê exatamente a lateral de hoje", () => {
-    expect(ids(lerModulosDaLateral(undefined))).toEqual(LATERAL_DE_HOJE);
-    expect(ids(lerModulosDaLateral({}))).toEqual(LATERAL_DE_HOJE);
-    // O caso REAL: a pessoa tem metadata (nome, idioma) e nenhuma escolha disto.
-    expect(ids(lerModulosDaLateral({ full_name: "Maria", locale: "es" }))).toEqual(LATERAL_DE_HOJE);
+  it("missing metadata shows exactly today's sidebar", () => {
+    expect(ids(lerModulosDaLateral(undefined))).toEqual(SIDEBAR_OF_TODAY);
+    expect(ids(lerModulosDaLateral({}))).toEqual(SIDEBAR_OF_TODAY);
+
+    expect(ids(lerModulosDaLateral({ full_name: "Maria", locale: "es" }))).toEqual(SIDEBAR_OF_TODAY);
   });
 
-  it("`modulosPadrao` devolve cópias: mexer numa lista não muda o padrão do próximo", () => {
-    const primeira = modulosPadrao();
-    primeira[0]!.visivel = false;
-    primeira.reverse();
+  it("`modulosPadrao` returns copies: editing one list does not change subsequent defaults", () => {
+    const first = modulosPadrao();
+    first[0]!.visivel = false;
+    first.reverse();
 
-    expect(ids(modulosPadrao())).toEqual(LATERAL_DE_HOJE);
+    expect(ids(modulosPadrao())).toEqual(SIDEBAR_OF_TODAY);
     expect(modulosPadrao().every((m) => m.visivel)).toBe(true);
   });
 
-  it("cobre os módulos que a issue nomeia", () => {
-    const daIssue = [
+  it("covers the modules named in the issue", () => {
+    const ofIssue = [
       "contato",
       "tags-do-contato",
       "tags-da-conversa",
@@ -69,13 +69,13 @@ describe("#3008 — o padrão é a lateral de hoje", () => {
       "atividade",
       "acervo",
     ];
-    expect(daIssue.every((id) => (MODULOS_DA_LATERAL as readonly string[]).includes(id))).toBe(true);
+    expect(ofIssue.every((id) => (MODULOS_DA_LATERAL as readonly string[]).includes(id))).toBe(true);
   });
 });
 
-describe("#3008 — a ordem gravada manda, sem perder e sem duplicar", () => {
-  it("respeita a ordem escolhida e o que ficou desligado", () => {
-    const gravado = {
+describe("#3008 — stored order wins without losses or duplicates", () => {
+  it("respects chosen order and disabled modules", () => {
+    const stored = {
       [CHAVE_DOS_MODULOS]: [
         { id: "acervo", visivel: true },
         { id: "atividade", visivel: false },
@@ -83,111 +83,111 @@ describe("#3008 — a ordem gravada manda, sem perder e sem duplicar", () => {
       ],
     };
 
-    const lido = lerModulosDaLateral(gravado);
+    const read = lerModulosDaLateral(stored);
 
-    expect(lido.slice(0, 3)).toEqual([
+    expect(read.slice(0, 3)).toEqual([
       { id: "acervo", visivel: true },
       { id: "atividade", visivel: false },
       { id: "contato", visivel: true },
     ]);
   });
 
-  it("id repetido não duplica: a PRIMEIRA ocorrência manda", () => {
-    const lido = normalizarModulos([
+  it("duplicate id does not duplicate modules: FIRST occurrence wins", () => {
+    const read = normalizarModulos([
       { id: "atividade", visivel: false },
       { id: "atividade", visivel: true },
       { id: "contato", visivel: true },
     ]);
 
-    expect(lido.filter((m) => m.id === "atividade")).toEqual([{ id: "atividade", visivel: false }]);
-    expect(new Set(ids(lido)).size).toBe(lido.length);
-    expect(lido).toHaveLength(MODULOS_DA_LATERAL.length);
+    expect(read.filter((m) => m.id === "atividade")).toEqual([{ id: "atividade", visivel: false }]);
+    expect(new Set(ids(read)).size).toBe(read.length);
+    expect(read).toHaveLength(MODULOS_DA_LATERAL.length);
   });
 
-  it("módulo do catálogo que NÃO veio no metadata entra no fim e VISÍVEL", () => {
-    // O caso do módulo novo: quem já tinha preferência não pode receber o bloco
-    // recém-criado escondido — ele nasce aparecendo para todo mundo.
-    const lido = normalizarModulos([{ id: "acervo", visivel: false }]);
+  it("catalog module MISSING from metadata is appended VISIBLE", () => {
 
-    expect(lido[0]).toEqual({ id: "acervo", visivel: false });
-    expect(new Set(ids(lido))).toEqual(new Set(MODULOS_DA_LATERAL));
-    // Nada foi perdido: os quinze ausentes entraram, todos visíveis.
-    expect(lido.slice(1).every((m) => m.visivel)).toBe(true);
-    expect(lido).toHaveLength(MODULOS_DA_LATERAL.length);
+
+    const read = normalizarModulos([{ id: "acervo", visivel: false }]);
+
+    expect(read[0]).toEqual({ id: "acervo", visivel: false });
+    expect(new Set(ids(read))).toEqual(new Set(MODULOS_DA_LATERAL));
+
+    expect(read.slice(1).every((m) => m.visivel)).toBe(true);
+    expect(read).toHaveLength(MODULOS_DA_LATERAL.length);
   });
 
-  it("id que não existe mais no catálogo é descartado, sem levar o resto junto", () => {
-    const lido = normalizarModulos([
+  it("id removed from catalog is discarded without losing the rest", () => {
+    const read = normalizarModulos([
       { id: "modulo-aposentado", visivel: true },
       { id: "contato", visivel: false },
     ]);
 
-    expect(ids(lido)).not.toContain("modulo-aposentado");
-    expect(lido[0]).toEqual({ id: "contato", visivel: false });
+    expect(ids(read)).not.toContain("modulo-aposentado");
+    expect(read[0]).toEqual({ id: "contato", visivel: false });
   });
 });
 
-describe("#3008 — valor torto não esconde módulo", () => {
+describe("#3008 — malformed value does not hide modules", () => {
   it.each([
     ["texto no lugar da lista", "contato,acervo"],
     ["objeto no lugar da lista", { contato: false }],
     ["lista vazia", []],
     ["lista só de lixo", [{ id: 42 }, null, "acervo"]],
     ["lista de chips sem id", [{ visivel: false }]],
-  ])("%s → o padrão inteiro", (_caso, entrada) => {
-    expect(ids(normalizarModulos(entrada))).toEqual(LATERAL_DE_HOJE);
-    expect(normalizarModulos(entrada).every((m) => m.visivel)).toBe(true);
+  ])("%s → complete defaults", (_case, entry) => {
+    expect(ids(normalizarModulos(entry))).toEqual(SIDEBAR_OF_TODAY);
+    expect(normalizarModulos(entry).every((m) => m.visivel)).toBe(true);
   });
 
-  it("só `false` esconde: qualquer outra coisa deixa o módulo visível", () => {
-    const lido = normalizarModulos([
+  it("only `false` hides: any other value keeps the module visible", () => {
+    const read = normalizarModulos([
       { id: "contato", visivel: "false" },
       { id: "acervo", visivel: 0 },
       { id: "memoria", visivel: null },
       { id: "leads" },
       { id: "atividade", visivel: false },
     ]);
-    const porId = new Map(lido.map((m) => [m.id, m.visivel]));
+    const byId = new Map(read.map((m) => [m.id, m.visivel]));
 
-    expect(porId.get("contato")).toBe(true);
-    expect(porId.get("acervo")).toBe(true);
-    expect(porId.get("memoria")).toBe(true);
-    expect(porId.get("leads")).toBe(true);
-    expect(porId.get("atividade")).toBe(false);
+    expect(byId.get("contato")).toBe(true);
+    expect(byId.get("acervo")).toBe(true);
+    expect(byId.get("memoria")).toBe(true);
+    expect(byId.get("leads")).toBe(true);
+    expect(byId.get("atividade")).toBe(false);
   });
 });
 
-describe("#3008 — mover módulo é conta de índice, e ela não pode errar", () => {
+describe("#3008 — moving modules uses index arithmetic that must be correct", () => {
   const base = modulosPadrao();
 
-  it("desce e sobe sem perder nem duplicar ninguém", () => {
-    const desceu = moverModulo(base, 0, 3);
-    const subiu = moverModulo(desceu, 3, 0);
+  it("moves down and up without losses or duplicates", () => {
+    const movedDown = moverModulo(base, 0, 3);
+    const uploaded = moverModulo(movedDown, 3, 0);
 
-    expect(ids(desceu).slice(0, 4)).toEqual(["tags-do-contato", "carteira", "anuncio", "contato"]);
-    expect(new Set(ids(desceu)).size).toBe(base.length);
-    expect(ids(subiu)).toEqual(ids(base));
+    expect(ids(movedDown).slice(0, 4)).toEqual(["tags-do-contato", "carteira", "anuncio", "contato"]);
+    expect(new Set(ids(movedDown)).size).toBe(base.length);
+    expect(ids(uploaded)).toEqual(ids(base));
   });
 
-  it("mover para a própria posição, ou fora da faixa, não redesenha a lista", () => {
-    // A MESMA referência: `onDragEnd` que não muda nada não deve re-renderizar
-    // a lateral inteira por um índice que não existe.
+  it("moving to the same position or out of range does not redraw the list", () => {
+
+
     expect(moverModulo(base, 2, 2)).toBe(base);
     expect(moverModulo(base, -1, 3)).toBe(base);
     expect(moverModulo(base, 0, base.length)).toBe(base);
     expect(moverModulo(base, base.length, 0)).toBe(base);
   });
 
-  it("a lista devolvida é nova: quem move não muta a preferência gravada", () => {
-    const movida = moverModulo(base, 0, 1);
-    expect(movida).not.toBe(base);
-    expect(ids(base)).toEqual(LATERAL_DE_HOJE);
+  it("returns a new list: moving does not mutate stored preferences", () => {
+    const moved = moverModulo(base, 0, 1);
+    expect(moved).not.toBe(base);
+    expect(ids(base)).toEqual(SIDEBAR_OF_TODAY);
   });
 });
 
-describe("#3008 — cada módulo tem nome traduzível", () => {
+describe("#3008 — every module has a translatable name", () => {
 
-  it("o rótulo é o título que o bloco desenha — a escolha tem o nome da tela", () => {
+  it("label matches the rendered block title: selection uses the screen name", () => {
     expect(ROTULO_DO_MODULO.acervo).toBe("Library");
     expect(ROTULO_DO_MODULO.demandas).toBe("Open cases");
     expect(ROTULO_DO_MODULO["tags-da-conversa"]).toBe("Conversation tags");

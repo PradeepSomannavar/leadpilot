@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { test, expect, type Page } from "./helpers/test";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA = path.join(process.cwd(), ".superpowers", "evidence");
+const EVIDENCE = path.join(process.cwd(), ".superpowers", "evidence");
 
 interface Creds {
   password: string;
@@ -25,7 +25,7 @@ function loadCreds(): Creds {
 }
 
 const creds = loadCreds();
-const NOME = `Blueprint E2E ${Date.now()}`;
+const NAME = `Blueprint E2E ${Date.now()}`;
 
 async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
@@ -35,71 +35,66 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app(\/|$)/);
 }
 
-async function importar(page: Page, arquivo: string): Promise<void> {
+async function importValue(page: Page, file: string): Promise<void> {
   await page.getByTestId("importar-funis").click();
-  const dialogo = page.getByRole("dialog");
-  await dialogo.getByLabel("Pipelines file (.json)").setInputFiles(arquivo);
-  await dialogo.getByRole("button", { name: "Import", exact: true }).click();
-  await expect(dialogo.getByTestId("importar-funis-resultado")).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Pipelines file (.json)").setInputFiles(file);
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(dialog.getByTestId("importar-funis-resultado")).toBeVisible();
 }
 
-test("exporta, aplica e reaplica o blueprint de funis sem duplicar", async ({ page }, info) => {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
+test("export, apply and reapply the funnel blueprint without duplicating", async ({ page }, info) => {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
   await login(page, creds.users.manager!.email);
   await page.goto("/app/settings/tenant/pipelines");
 
-  // ─── Exportar ─────────────────────────────────────────────────────────
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByTestId("exportar-funis").click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/^funis-\d{4}-\d{2}-\d{2}\.json$/);
-  const exportado = JSON.parse(fs.readFileSync((await download.path())!, "utf8")) as {
+  const exported = JSON.parse(fs.readFileSync((await download.path())!, "utf8")) as {
     tipo: string;
     itens: Array<{ nome: string; etapas: unknown[] }>;
   };
-  expect(exportado.tipo).toBe("funis");
-  expect(exportado.itens.length).toBeGreaterThan(0);
-  expect(exportado.itens[0]!.etapas.length).toBeGreaterThan(0);
+  expect(exported.tipo).toBe("funis");
+  expect(exported.itens.length).toBeGreaterThan(0);
+  expect(exported.itens[0]!.etapas.length).toBeGreaterThan(0);
 
-  // Um funil do arquivo, com nome que esta organização ainda não tem.
-  const arquivo = info.outputPath("funis.json");
+  const file = info.outputPath("funis.json");
   fs.writeFileSync(
-    arquivo,
-    JSON.stringify({ ...exportado, itens: [{ ...exportado.itens[0]!, nome: NOME }] }),
+    file,
+    JSON.stringify({ ...exported, itens: [{ ...exported.itens[0]!, nome: NAME }] }),
   );
 
-  // ─── Aplicar ──────────────────────────────────────────────────────────
-  await importar(page, arquivo);
-  const dialogo = page.getByRole("dialog");
-  await expect(dialogo.getByText("Funis criados: 1.")).toBeVisible();
-  await page.screenshot({ path: path.join(EVIDENCIA, "blueprint-funis-01-aplicado.png") });
-  await dialogo
+  await importValue(page, file);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Funis criados: 1.")).toBeVisible();
+  await page.screenshot({ path: path.join(EVIDENCE, "blueprint-funis-01-aplicado.png") });
+  await dialog
     .getByTestId("importar-funis-resultado")
     .getByRole("button", { name: "Close", exact: true })
     .click();
 
-  const cabecalho = page.getByRole("button", { name: NOME, exact: true });
-  await expect(cabecalho).toBeVisible();
-  const id = (await cabecalho.getAttribute("data-testid"))!.replace(/^abrir-funil-/, "");
+  const header = page.getByRole("button", { name: NAME, exact: true });
+  await expect(header).toBeVisible();
+  const id = (await header.getAttribute("data-testid"))!.replace(/^abrir-funil-/, "");
 
   try {
-    // ─── Reaplicar o MESMO arquivo ──────────────────────────────────────
-    await importar(page, arquivo);
-    await expect(dialogo.getByText("Funis criados: 0.")).toBeVisible();
+    await importValue(page, file);
+    await expect(dialog.getByText("Funis criados: 0.")).toBeVisible();
     await expect(
-      dialogo.getByText("Já estavam aqui, com as mesmas etapas, e ficaram como estavam: 1."),
+      dialog.getByText("Já estavam aqui, com as mesmas etapas, e ficaram como estavam: 1."),
     ).toBeVisible();
-    await page.screenshot({ path: path.join(EVIDENCIA, "blueprint-funis-02-reaplicado.png") });
-    await dialogo
+    await page.screenshot({ path: path.join(EVIDENCE, "blueprint-funis-02-reaplicado.png") });
+    await dialog
       .getByTestId("importar-funis-resultado")
       .getByRole("button", { name: "Close", exact: true })
       .click();
 
     await page.reload();
-    await expect(page.getByRole("button", { name: new RegExp(`^${NOME}`) })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: new RegExp(`^${NAME}`) })).toHaveCount(1);
   } finally {
-    // Devolve a organização como estava: o funil criado sai da lista.
     const res = await page.request.delete(`/api/v1/pipelines/${id}`);
     expect(res.ok()).toBe(true);
   }

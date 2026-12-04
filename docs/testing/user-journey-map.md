@@ -1,408 +1,408 @@
-# Mapa de Jornadas & Testes E2E — Experiência do usuário em VPS fresca
+# E2E Journey Map & Tests — Fresh VPS User Experience
 
-> Fonte da verdade do QA de produto do DeskcommCRM open-source. Cada caso aqui é
-> exercitado **pelo frontend real** (Playwright), com contas de teste reais e
-> recursos reais (banco fresco do `baseline.sql`, WAHA local, receiver de webhook
-> real). Curl/API só como diagnóstico, nunca como prova de UX.
+> DeskcommCRM open-source product QA source of truth. Each case here is
+> exercised **by real frontend** (Playwright), with real test accounts and
+> real resources (`baseline.sql` fresh bank, WAHA site, webhook receiver
+> real). Curl/API only as a diagnosis, never as proof of UX.
 >
-> Persona: **usuário leigo** que rodou o `install.sh` numa VPS e abriu o navegador.
-> Ambiente de referência: banco 100% zerado + `bootstrap-owner.ts` (o que o kit faz).
+> Persona: **lay user** who ran `install.sh` on a VPS and opened the browser.
+> Reference environment: 100% zero bank + `bootstrap-owner.ts` (what the kit does).
 
-## Convenções
+## Conventions
 
-Atendimento conjunto (#2542/#2848): a repetição com gestor, convidada, colega sem convite e viewer está **pendente**, junto da organização vizinha e da remoção/reentrada entre sessões abertas. Escopo, controles e limites medidos em [atendimento-conjunto-2848.md](atendimento-conjunto-2848.md); ainda não é prova visual verde.
+Joint service (#2542/#2848): repetition with manager, guest, uninvited colleague and viewer is **pending**, with the neighboring organization and removal/re-entry between open sessions. Scope, controls and limits measured in [atendimento-conjunto-2848.md](atendimento-conjunto-2848.md); It is still not green visual proof.
 
-- `[P0]` primeira impressão — bug aqui é vergonha pública; prioridade máxima.
-- `[P1]` rotina diária do operador/atendente.
-- `[P2]` exploração/edge.
+- `[P0]` first impression — bug here is public shame; top priority.
+- `[P1]` daily routine of the operator/attendant.
+- `[P2]` exploration/edge.
 - Resultado: `PASS` / `FAIL(bug#)` / `WARN` (funciona mas UX ruim).
-- Evidência: screenshot/trace em `.superpowers/evidence/vps-qa/`.
-- **Caso que atravessa agente de IA mede o PAR** (lei em
-  [`../doctrine/prova-em-par.md`](../doctrine/prova-em-par.md), #489): além do `PASS` da tela, o
-  caso registra a medição da **ferramenta chamada direto, com o mesmo texto de entrada**, e só
-  conta como `PASS` quando as duas concordam. Discordou, o que se mediu foi o modelo — o defeito
-  continua onde estava.
+- Evidence: screenshot/trace at `.superpowers/evidence/vps-qa/`.
+- **Case that passes through AI agent measures the PAR** (law in
+[`../doctrine/prova-em-par.md`](../doctrine/prova-em-par.md), #489): in addition to the `PASS` on the screen, the
+case records the measurement of the **directly called tool, with the same input text**, and only
+counts as `PASS` when they both agree. He disagreed, what was measured was the model — the defect
+remains where it was.
 
 ---
 
-## J1 — Onboarding do primeiro usuário `[P0]`
+## J1 — Onboarding of the first user `[P0]`
 
-Contexto do código: primeiro usuário nasce do `scripts/bootstrap-owner.ts`
-(install.sh); quem é convidado e ainda não tem conta entra por `/signup?invite=`.
+Code context: first user is born from `scripts/bootstrap-owner.ts`
+(install.sh); Anyone who is invited and does not yet have an account enters via `/signup?invite=`.
 Wizard: welcome → whatsapp → (nuvemshop se `NUVEMSHOP_ENABLED`) → setup-ai →
-**testar** → invite-team → done. A ordem, os rótulos e o resumo final saem de uma
-fonte só (`lib/onboarding/passos.ts`) — eram três listas que discordavam. Gate:
-`organizations.onboarded_at`. MFA obrigatório pra admin logo após o wizard.
+**test** → invite-team → done. The order, labels and final summary come from a
+source only (`lib/onboarding/passos.ts`) — there were three lists that disagreed. Gate:
+`organizations.onboarded_at`. Mandatory MFA for admin right after the wizard.
 
-| # | Caso | Expectativa |
+| # | Case | Expectation |
 |---|------|-------------|
-| J1.1 | Login com credenciais do bootstrap | entra e é redirecionado pro `/onboarding` (org sem `onboarded_at`) |
-| J1.2 | Login com senha errada | mensagem clara "Email ou senha incorretos", sem stack |
-| J1.3 | Welcome: termos não aceitos | botão avança desabilitado |
-| J1.4 | Welcome: nome da org + timezone salvos | grava `display_name`/`timezone`, avança pro WhatsApp; o seletor continua funcionando se a tradução do navegador substituir o texto selecionado (`components/ui/select.test.tsx`, `tests/e2e/vps-fresh-onboarding.spec.ts`). Evidência local com tradução simulada e dados sintéticos: `evidence/select-traducao-do-navegador/localizacao-selecionada.png` |
-| J1.5 | Connect WhatsApp: WAHA ativo → QR aparece | sessão criada, QR renderiza via proxy, poll de status roda |
-| J1.6 | Connect WhatsApp: "Pular por enquanto" | avança pro step correto (setup-ai quando Nuvemshop off) |
-| J1.7 | Setup IA: criar agente default | `ai_agents` criado **e a versão publicada aponta para o provedor que a instalação escolheu**, com o modelo curado DAQUELE provedor; avança. **Sem chave de IA** (o `install.sh` deixa pular, e é o ambiente da VPS fresca no CI): o agente nasce rascunho, sem versão, o aviso nomeia o provedor e "Continuar sem publicar" avança para "Onde ele organiza" (`tests/e2e/vps-fresh-onboarding.spec.ts`) |
-| J1.8 | Invite team: enviar convite SEM Resend configurado (realidade da VPS fresca) | UI **não mente**: mostra que email não saiu + oferece `accept_url` copiável |
+| J1.1 | Login with bootstrap credentials | enters and is redirected to `/onboarding` (org without `onboarded_at`) |
+| J1.2 | Login with wrong password | clear message "Incorrect email or password", no stack |
+| J1.3 | Welcome: terms not accepted | advance button disabled |
+| J1.4 | Welcome: org name + saved timezone | writes `display_name`/`timezone`, advances to WhatsApp; the selector continues to work if the browser translation replaces the selected text (`components/ui/select.test.tsx`, `tests/e2e/vps-fresh-onboarding.spec.ts`). Local evidence with simulated translation and synthetic data: `evidence/select-traducao-do-navegador/localizacao-selecionada.png` |
+| J1.5 | Connect WhatsApp: WAHA active → QR appears | session created, QR renders via proxy, status poll runs |
+| J1.6 | Connect WhatsApp: "Skip for now" | advances to the correct step (setup-ai when Nuvemshop off) |
+| J1.7 | IA Setup: create default agent | `ai_agents` created **and the published version points to the provider the installation chose**, with the model curated FROM THAT provider; advances. **No AI key** (`install.sh` lets it skip, and is the fresh VPS environment in CI): the agent is born draft, without version, the notice names the provider and "Continue without publishing" advances to "Where it organizes" (`tests/e2e/vps-fresh-onboarding.spec.ts`) |
+| J1.8 | Invite team: send invitation WITHOUT Resend configured (fresh VPS reality) | UI **doesn't lie**: shows that email hasn't been sent + offers `accept_url` copiable |
 | J1.9 | Done: "Ir para o Inbox" | seta `onboarded_at`, cai no `/app/inbox` |
-| J1.10 | Gate MFA pós-onboarding | blocker aparece; enrolar TOTP + ver/salvar recovery codes funciona de ponta a ponta |
-| J1.11 | Abandonar no meio e voltar (fecha browser no step 3) | retoma exatamente no step pendente |
-| J1.12 | Tentar `/app/inbox` antes de concluir | redirect pro onboarding, sem loop |
-| J1.13 | Reabrir `/onboarding` depois de concluído | redirect pro app (wizard não reabre) |
-| J1.14 | Stepper com Nuvemshop desabilitado | numeração/etapas não quebram visualmente |
-| J1.15 | Setup IA: erro de banco ao listar os números (a publicação não pode ser decidida) | UI **não mente**: agente criado como rascunho, causa técnica na tela e saída pro próximo passo; clicar de novo NÃO cria um 2º agente · **PASS** (`tests/unit/onboarding-agente-nao-publicado.test.ts`, `tests/unit/onboarding-setup-ai-aviso.test.tsx`) |
-| J1.16 | Instalação escolheu OpenRouter (opção [1] do instalador) | o agente publicado usa `openrouter`, nunca `anthropic` — o provider da versão vence o da organização em runtime, então publicar o provedor errado entrega um "Publicado" que morre em toda mensagem · **PASS** (`tests/unit/onboarding-agente-nao-publicado.test.ts`) |
-| J1.17 | Instalação em provedor cujo catálogo ainda não sincronizou (estado real de uma VPS nova: o baseline semeia ZERO modelos OpenRouter) | não publica e **diz a causa certa**: rascunho por falta de modelo, sem acusar o WhatsApp; oferece saída pro próximo passo · **PASS** (`tests/unit/onboarding-agente-nao-publicado.test.ts`, `tests/unit/onboarding-setup-ai-aviso.test.tsx`) |
-| J1.18 | Não dá para ler qual provedor a instalação escolheu (erro no `select` de `organizations`) | não publica com chute — publicar "anthropic" quando não se sabe é o defeito de origem em roupa nova · **PASS** (`tests/unit/onboarding-agente-nao-publicado.test.ts`) |
-| J1.19 | O agente entregue consegue mexer no CRM | nasce com as capacidades do pacote "Vender e mover o funil" ligadas e o funil de entrada no escopo — antes vinha com `tool_ids` e `pipeline_ids` vazios, isto é: conversava e não criava lead nem movia card · **PASS** (`tests/unit/onboarding-agente-nao-publicado.test.ts`, `tests/unit/capacidades-padrao-do-onboarding.test.ts`) |
-| J1.20 | O escopo de funil chega ao turno REAL (agent-engine) | a ponte que monta as ferramentas do turno passa `pipeline_ids`; sem isso o campo era decorativo e toda escrita de lead era recusada, com a capacidade ligada na tela · **PASS** (`tests/unit/ponte-do-agente-passa-o-escopo.test.ts`) |
+| J1.10 | Gate MFA post-onboarding | blocker appears; curl TOTP + view/save recovery codes works end to end |
+| J1.11 | Abandon in the middle and return (close browser in step 3) | resumes exactly on the pending step |
+| J1.12 | Try `/app/inbox` before completing | redirect pro onboarding, no loop |
+| J1.13 | Reopen `/onboarding` after completion | redirect to app (wizard does not reopen) |
+| J1.14 | Stepper with Nuvemshop disabled | numbering/steps do not break visually |
+| J1.15 | Setup IA: bank error when listing numbers (publication cannot be decided) | UI **doesn't lie**: agent created as a draft, causes technique on the screen and exits to the next step; clicking again does NOT create a 2nd agent · **PASS** (`tests/unit/onboarding-agente-nao-publicado.test.ts`, `tests/unit/onboarding-setup-ai-aviso.test.tsx`) |
+| J1.16 | Installation chose OpenRouter (installer option [1]) | the published agent uses `openrouter`, never `anthropic` — the version's provider beats the organization's at runtime, so publishing the wrong provider delivers a "Published" that dies in every message · **PASS** (`tests/unit/onboarding-agente-nao-publicado.test.ts`) |
+| J1.17 | Installation on a provider whose catalog has not yet synchronized (real state of a new VPS: the baseline seeds ZERO models OpenRouter) | does not publish and **says the right reason**: draft due to lack of model, without accusing WhatsApp; offers exit to next step · **PASS** (`tests/unit/onboarding-agente-nao-publicado.test.ts`, `tests/unit/onboarding-setup-ai-aviso.test.tsx`) |
+| J1.18 | Can't read which provider the installation chose (error in `select` of `organizations`) | don't publish with a kick - publish "anthropic" when you don't know it's the original defect on new clothes · **PASS** (`tests/unit/onboarding-agente-nao-publicado.test.ts`) |
+| J1.19 | The delivered agent can use the CRM | was born with the capabilities of the "Sell and move the pipeline" package turned on and the input pipeline in scope — before it came with `tool_ids` and `pipeline_ids` empty, that is: it was chatting and didn't create leads or move cards · **PASS** (`tests/unit/onboarding-agente-nao-publicado.test.ts`, `tests/unit/capacidades-padrao-do-onboarding.test.ts`) |
+| J1.20 | pipeline scope reaches REAL shift (agent-engine) | the bridge that mounts the shift tools passes `pipeline_ids`; without this, the field was decorative and all lead writing was rejected, with the ability turned on on the screen · **PASS** (`tests/unit/ponte-do-agente-passa-o-escopo.test.ts`) |
 
-| J1.22 | Convidado que **ainda não tem conta** | a tela de aceite oferece "Ainda não tenho conta", o signup recebe o convite, não pede nome de empresa e trava o e-mail; ao confirmar, a pessoa vai para o aceite em vez de ganhar uma organização própria — antes ela virava **admin de uma empresa fantasma**, com wizard alheio e MFA de administrador · **PASS** (`lib/auth/convite-no-signup.test.ts`, `tests/e2e/invite-lifecycle.spec.ts` casos 10–12) |
-| J1.23 | Convite expirado ou emitido para outro e-mail, no signup | falha FECHADA: não provisiona organização nenhuma e explica no login. Cair no provisionamento aqui devolveria o defeito de J1.22 para quem demorasse entre criar a conta e confirmar o e-mail · **PASS** (`lib/auth/convite-no-signup.test.ts`) |
+| J1.22 | Guest who **doesn't have an account yet** | the acceptance screen offers "I don't have an account yet", signup receives the invitation, does not ask for a company name and blocks the email; upon confirmation, the person goes to acceptance instead of gaining their own organization — before they became **admin of a shell company**, with an outside wizard and administrator MFA · **PASS** (`lib/auth/convite-no-signup.test.ts`, `tests/e2e/invite-lifecycle.spec.ts` cases 10–12) |
+| J1.23 | Invitation expired or sent to another email, at signup | failure CLOSED: does not provision any organization and explains it at login. Falling into provisioning here would return the J1.22 defect for anyone who took the time between creating the account and confirming the email · **PASS** (`lib/auth/convite-no-signup.test.ts`) |
 
-| J1.24 | Ver o funcionário atender antes de terminar | passo novo entre treinar e chamar o time: ensaio com o runtime real (`is_dry_run`), nada enviado pelo WhatsApp. Trata os três estados — sem agente, agente em rascunho, e o caso normal — e o erro aparece aqui, não com o primeiro cliente de verdade · **PASS** (`tests/e2e/vps-fresh-onboarding.spec.ts`, `lib/onboarding/passos.test.ts`) |
-| J1.25 | O passo 1 mostra o que a instalação já trouxe | provedor contratado, WhatsApp pronto, funil criado — cada linha MEDIDA. E o campo de nome vem vazio quando a organização ainda está com o "Minha Empresa" do instalador, em vez de obrigar a pessoa a apagá-lo · **PASS** (`lib/instalacao/ambiente.test.ts`) |
-| J1.26 | O quadro de clientes deixa de nascer de e-commerce | passo novo entre treinar e ver ele atender. `trg_seed_default_pipeline_for_org` semeia "Carrinho abandonado / Em separação / Enviado" em TODA organização, e a clínica abria o quadro dela e lia isso. A sugestão sai do MESMO modelo que vai atender — se ela falha, o dono descobre agora e não com o primeiro cliente · **PASS** (`tests/e2e/wizard-do-funcionario.spec.ts`, `lib/onboarding/proposta-de-funil.test.ts`; sem chave de IA, na VPS fresca: `tests/e2e/vps-fresh-onboarding.spec.ts` — o aviso "ainda não está no ar" + modelo pronto, e o que a tela mostra é o que se grava) |
-| J1.27 | O quadro **ensina o funcionário a percorrê-lo** | MEDIDO em 2026-08-13: **312 etapas em 43 funis, 4 com `agent_stage_hint`** — e as 4 de organizações de teste. Toda instalação real nascia com `coberturaDoFunil()` devolvendo `mudo: true`: o assistente tinha o funil no escopo (J1.20) e não sabia o que significava nenhuma coluna. Aqui uma coluna é NOME + DESTINO indissociáveis · **PASS** (`tests/invariants/quadro-do-onboarding.test.ts`, 7 casos contra o Postgres do baseline) |
-| J1.28 | Sem chave de IA, o passo ainda entrega quadro | falha ABERTA na informação, FECHADA na ação: seis quadros prontos por ramo, escolhidos pelo que o dono escreveu no passo 1, e a tela DIZ que a sugestão não veio. Devolver erro deixaria a pessoa com o funil de e-commerce, que é o defeito que o passo existe para consertar · **PASS** (`lib/onboarding/sugerir-funil.test.ts`, `tests/e2e/wizard-do-funcionario.spec.ts`) |
-| J1.29 | O passo 1 pergunta **o que o negócio faz** | era o dado que faltava no produto inteiro: sem ele os três modelos de prompt diziam "loja online" e o quadro nascia de e-commerce — os dois defeitos vinham da mesma origem, uma instalação que nunca pergunta em que ramo entrou · **PASS** (`tests/e2e/wizard-do-funcionario.spec.ts`) |
-| J1.30 | Sem chave da IA, o passo de treinar PEDE a chave | o passo 1 media e escrevia "Falta a chave da inteligência artificial" — diagnóstico certo, saída nenhuma: a pessoa teria de descobrir sozinha que existe uma tela de credenciais, e onde. Agora ela cola a chave no passo em que a chave passa a importar, um clique antes de o funcionário nascer com ela · **PASS** (`tests/e2e/wizard-do-funcionario.spec.ts`) |
-| J1.31 | A chave é testada com uma GERAÇÃO, não com uma listagem | "Validada" nunca significou "funciona": o validador bate em `GET /v1/models`, que responde 200 com a conta zerada. `provarSaldo` existia e **nenhuma tela a chamava** (evento sem consumer, anti-pattern nº 3 do CLAUDE.md). Agora o passo de treinar confere e diz o resultado — e distingue "sem crédito" de "não consegui conferir", que pedem conselhos opostos · **PASS** (`lib/instalacao/prova-de-credito.test.ts`, `tests/e2e/wizard-do-funcionario.spec.ts`) |
-| J1.32 | A janela entre cadastrar a chave e ela ser confirmada | MEDIDO percorrendo o wizard: quem colava a chave lia "Não consegui testar o crédito" e "Falta a chave da inteligência artificial" no mesmo segundo — as duas frases mandam cadastrar de novo o que já está lá. A validação roda em SEGUNDO PLANO, então a janela existe sempre; o retrato passou a distinguir confirmada de em-verificação, e a tela espera em vez de acusar · **PASS** (`lib/instalacao/retrato.test.ts` — o arquivo não tinha teste nenhum antes) |
-| J1.33 | A verificação em duas etapas deixa de ser imposta | MEDIDO percorrendo o wizard: "Começar a usar" entregava o dono num bloqueador de tela cheia pedindo um aplicativo autenticador — um sétimo passo que a barra de progresso nunca anunciou, e que TODA instalação self-host recebia, porque o `install.sh` cria o dono como platform admin. Agora é escolha: `platform_admins.mfa_required` (que existia e **nunca era lido** — controle decorativo) e `organizations.settings.security.mfa_required`, ambos com padrão não-exigir · **PASS** (`tests/e2e/mfa-opcional.spec.ts`, `lib/auth/politica-mfa.test.ts`) |
-| J1.34 | Ligar e desligar a verificação, pela tela | o único ponto de cadastro do produto era o próprio bloqueador — sem um botão em Configurações › Segurança, tornar o cadastro opcional deixaria a proteção INALCANÇÁVEL. E desligar não existia em lugar nenhum: `enrollMfa` só apaga fator não verificado. Desligar o próprio fator exige sessão `aal2`, senão uma sessão roubada desliga a proteção com um clique · **PASS** (`tests/e2e/mfa-opcional.spec.ts`) |
-| J1.35 | Cadastrar e PROVAR são perguntas diferentes | `mfaEmDivida()` começava consultando a política, então quem ativasse a verificação por vontade própria teria o fator ignorado na sessão — o mesmo que não ter. Com o cadastro opcional isso viraria o buraco central da mudança. Agora quem TEM fator prova, sempre, qualquer que seja o papel · **PASS** (`tests/unit/require-role-mfa.test.ts` — o caso do manager INVERTEU, e a inversão aperta) |
-| J1.36 | A prova de crédito não reprova chave boa por causa do modelo de raciocínio | MEDIDO numa instalação fresca (2026-09-26, `baseline.sql` + `bootstrap-owner.ts`) com chave OpenAI válida e **com crédito**: o modelo curado padrão gasta o único token pensando e a API responde 400 "max_tokens or model output limit was reached" — que é a prova DANDO CERTO, porque chave recusada é 401 e modelo inexistente é 404. Lido como falha, a tela dizia que o teste não passou, com o **corpo cru do provedor** e a sugestão falsa de falta de crédito (a publicação do atendente não depende desta prova: ela exige WhatsApp conectado, `first-publication.ts:114`). Agora esse 400 conta como sucesso, e a tela diz em português o que fazer, por balde de erro · **PASS** (`lib/instalacao/prova-de-credito.test.ts`); a prova pela TELA não foi feita — exigiria chave real de um modelo de raciocínio, e é o que falta para fechar o caso. Evidência do #1697 (mesmo classificador, superado por este): `provarSaldo("openai", <chave real>, "gpt-5.6-terra")` → `{ ok: true }`, e a tela numa instalação fresca mostrou "Testei agora: a chave respondeu e tem crédito." — o caminho de SUCESSO; as frases novas de falha seguem sem prova em tela |
+| J1.24 | See the employee answer before finishing | new step between training and calling the team: rehearsal with the real runtime (`is_dry_run`), nothing sent by WhatsApp. It handles the three states — no agent, agent in draft, and the normal case — and the error appears here, not with the first real client · **PASS** (`tests/e2e/vps-fresh-onboarding.spec.ts`, `lib/onboarding/passos.test.ts`) |
+| J1.25 | Step 1 shows what the installation has already brought | provider hired, WhatsApp ready, pipeline created — each line MEASURED. And the name field is empty when the organization still has the installer's "My Company", instead of forcing the person to delete it · **PASS** (`lib/instalacao/ambiente.test.ts`) |
+| J1.26 | The number of customers is no longer born from e-commerce | new step between training and seeing him respond. `trg_seed_default_pipeline_for_org` sows "Abandoned cart / Separated / Sent" throughout EVERY organization, and the clinic would open her board and read this. The suggestion comes from the SAME model that will serve — if it fails, the owner finds out now and not with the first customer · **PASS** (`tests/e2e/wizard-do-funcionario.spec.ts`, `lib/onboarding/proposta-de-funil.test.ts`; without AI key, on fresh VPS: `tests/e2e/vps-fresh-onboarding.spec.ts` — the warning "not yet live" + model ready, and what the screen shows is what is recorded) |
+| J1.27 | The table **teaches the employee how to follow it** | MEASURED on 2026-08-13: **312 steps in 43 funnels, 4 with `agent_stage_hint`** — and the 4 from test organizations. Every real installation was born with `coberturaDoFunil()` returning `mudo: true`: the wizard had the pipeline in scope (J1.20) and didn't know what any column meant. Here a column is NAME + DESTINATION inseparable · **PASS** (`tests/invariants/quadro-do-onboarding.test.ts`, 7 cases against Postgres from the baseline) |
+| J1.28 | Without an AI key, the step still delivers a picture | failure OPEN in the information, CLOSED in the action: six frames ready per branch, chosen based on what the owner wrote in step 1, and the screen SAYS that the suggestion did not come. Returning an error would leave the person with the e-commerce pipeline, which is the defect that the step exists to fix · **PASS** (`lib/onboarding/sugerir-funil.test.ts`, `tests/e2e/wizard-do-funcionario.spec.ts`) |
+| J1.29 | Step 1 asks **what the business does** | it was the data that was missing from the entire product: without it, the three prompt models said "online store" and the picture was born from e-commerce — the two defects came from the same source, an installation that never asks which branch it entered · **PASS** (`tests/e2e/wizard-do-funcionario.spec.ts`) |
+| J1.30 | Without the AI key, the training step ASKS for the key | step 1 measured and wrote "The artificial intelligence key is missing" — correct diagnosis, no way out: the person would have to discover on their own that there is a credentials screen, and where. Now she pastes the key in the step where the key starts to import, one click before the employee is born with it · **PASS** (`tests/e2e/wizard-do-funcionario.spec.ts`) |
+| J1.31 | The key is tested with a GENERATION, not a listing | "Validated" never meant "works": the validator hits `GET /v1/models`, which responds 200 with a zero account. `provarSaldo` existed and **no screen called it** (event without consumer, anti-pattern nº 3 of CLAUDE.md). Now the training step checks and says the result — and distinguishes "no credit" from "I couldn't check", which ask for opposite advice · **PASS** (`lib/instalacao/prova-de-credito.test.ts`, `tests/e2e/wizard-do-funcionario.spec.ts`) |
+| J1.32 | The window between registering the key and it being confirmed | MEASURED by going through the wizard: whoever pasted the key read "I couldn't test the credit" and "The artificial intelligence key is missing" in the same second — both sentences tell you to re-register what is already there. Validation runs in the BACKGROUND, so the window always exists; the portrait now distinguishes confirmed from in-verification, and the screen waits instead of acknowledging · **PASS** (`lib/instalacao/retrato.test.ts` — the file had no test before) |
+| J1.33 | Two-step verification is no longer enforced | MEASURED by going through the wizard: "Start using" delivered the owner to a full-screen blocker asking for an authenticator application — a seventh step that the progress bar never announced, and that EVERY self-host installation received, because `install.sh` creates the owner as a platform admin. Now it's a choice: `platform_admins.mfa_required` (which existed and **was never read** — decorative control) and `organizations.settings.security.mfa_required`, both with a non-requiring pattern · **PASS** (`tests/e2e/mfa-opcional.spec.ts`, `lib/auth/politica-mfa.test.ts`) |
+| J1.34 | Turn verification on and off, via the screen | the only point of registration for the product was the blocker itself — without a button in Settings › Security, making registration optional would make protection UNACHIEVABLE. And turning off didn't exist anywhere: `enrollMfa` only deletes unchecked factor. Turning off the factor itself requires session `aal2`, otherwise a stolen session turns off protection with one click · **PASS** (`tests/e2e/mfa-opcional.spec.ts`) |
+| J1.35 | Registering and PROVING are different questions | `mfaEmDivida()` started by consulting the policy, so whoever activated the check voluntarily would have the factor ignored in the session — the same as not having it. With optional registration, this would become the central hole in the change. Now whoever HAS a factor always proves it, whatever the role · **PASS** (`tests/unit/require-role-mfa.test.ts` — the manager's case REVERSED, and the inversion tightens) |
+| J1.36 | The credit test does not fail a good key because of the reasoning model | MEASURED on a fresh installation (2026-09-26, `baseline.sql` + `bootstrap-owner.ts`) with a valid key OpenAI and **with credit**: the default curated model spends the only token thinking and the API responds 400 "max_tokens or model output limit was reached" — which is the test WORKING, because the rejected key is 401 and the non-existent model is 404. Read as failed, the screen said that the test failed passed, with the **raw body of the provider** and the false suggestion of lack of credit (the attendant's publication does not depend on this proof: it requires WhatsApp connected, `first-publication.ts:114`). Now this 400 counts as success, and the screen tells you in Portuguese what to do, per error bucket · **PASS** (`lib/instalacao/prova-de-credito.test.ts`); the TELA proof was not made — it would require a real key to a reasoning model, and that is what is needed to close the case. Evidence from #1697 (same classifier, surpassed by this one): `provarSaldo("openai", <chave real>, "gpt-5.6-terra")` → `{ ok: true }`, and the screen on a fresh install showed "Tested now: key responded and has credit." — the path to SUCCESS; new failure phrases continue without proof on screen |
 
-> **Cobertura em camadas (J1.22/J1.23):** a decisão de *não provisionar* é provada por unitário, porque é uma função pura e roda no gate obrigatório. O caso de tela cobre o caminho visível (CTA → signup com o token → campos certos). O que **não** está coberto ponta a ponta é a volta do link de confirmação de e-mail: exigiria caixa de e-mail no e2e, e a spec que faria isso é a de instalação fresca, que está fora do CI.
+> **Layered coverage (J1.22/J1.23):** the decision to *not provision* is unit proven, because it is a pure function and runs on the mandatory gate. The screen case covers the visible path (CTA → signup with token → right fields). What is **not** covered end to end is the return of the email confirmation link: it would require an email box in e2e, and the spec that would do this is the fresh installation one, which is outside the CI.
 
-> **A jornada J1 passou a ter GATE.** `tests/e2e/wizard-do-funcionario.spec.ts` roda no CI (SPECS_PARTE_1) e cobre o wizard inteiro pela tela — do login ao "Começar a usar" — criando a PRÓPRIA organização, porque o seed compartilhado entrega uma já onboardada e zerá-la mandaria as specs seguintes para dentro do onboarding. Fica de fora só o ensaio com resposta real, que exige chave de IA com saldo. `vps-fresh-onboarding.spec.ts` **também passou a ter gate** — o PR #983 subiu WAHA e Redis de verdade no CI e a pôs na `SPECS_PARTE_4`; esta linha dizia o contrário, e quem quiser o estado de hoje pergunta ao workflow: `git show origin/main:.github/workflows/e2e.yml | grep -A4 'FORA_DO_CI:'`. Ela segue sendo a prova mais completa da instalação fresca, e ter gate não a dispensa de rodar numa VPS de verdade: o CI aplica o `baseline.sql` e o `scripts/bootstrap-owner.ts`, não o `install.sh` inteiro.
+> **The J1 journey now has GATE.** `tests/e2e/wizard-do-funcionario.spec.ts` runs on the CI (SPECS_PARTE_1) and covers the entire wizard on the screen — from login to "Start using" — creating the OWN organization, because the shared seed delivers one already onboarded and resetting it would send the following specs into onboarding. Only the test with a real answer is left out, which requires an AI key with a balance. `vps-fresh-onboarding.spec.ts` **also now has a gate** — the PR #983 actually raised WAHA and Redis on the IC and put it at `SPECS_PARTE_4`; this line said the opposite, and anyone who wants today's status asks the workflow: `git show origin/main:.github/workflows/e2e.yml | grep -A4 'FORA_DO_CI:'`. It remains the most complete proof of a fresh installation, and having a gate does not exempt it from running on a real VPS: the CI applies the `baseline.sql` and `scripts/bootstrap-owner.ts`, not the entire `install.sh`.
 
-> **Achado ABERTO (não é regressão, é primeira impressão):** percorrendo o wizard inteiro num tenant fresco, o botão "Começar a usar" entrega o dono no Inbox e a PRIMEIRA coisa que ele vê é um modal bloqueante de verificação em duas etapas — um sétimo passo que a barra de progresso do wizard nunca anunciou. O MFA obrigatório para `admin` é decisão de produto e está correto; o que está errado é ele aparecer como surpresa depois de seis passos que se apresentaram como o caminho completo. Conserto natural: virar passo do wizard, ou ao menos ser anunciado na tela final. Fora do escopo da frente do quadro de clientes.
+> **OPEN FIND (it's not regression, it's first impression):** going through the entire wizard in a fresh tenant, the "Start using" button delivers the owner to Inbox and the FIRST thing he sees is a two-step verification blocking modal — a seventh step that the wizard's progress bar never announced. Mandatory MFA for `admin` is a product decision and is correct; What is wrong is that it appears as a surprise after six steps that presented themselves as the complete path. Natural fix: become a wizard step, or at least be announced on the final screen. Outside the scope of the front of the customer board.
 
-> **J1.21 — FECHADA.** O agente do onboarding nascia `kind='rag_bot'` (o default do banco, de quando o produto só tinha o formato antigo), abria no editor legado — Temperature, Top K, Similarity threshold — e as capacidades que ele recebia ligadas ficavam **invisíveis** para o dono: funcionavam no runtime e não tinham superfície de configuração, que é o invariante 6 do Sistema Vivo quebrado.
+> **J1.21 — CLOSED.** The onboarding agent was born `kind='rag_bot'` (the bank's default, from when the product only had the old format), opened in the legacy editor — Temperature, Top K, Similarity threshold — and the capabilities it received turned on were **invisible** to the owner: they worked at runtime and had no configuration surface, which is invariant 6 of the broken Vivo System.
 >
-> O que travava a virada era o editor novo exigir `credential_id`, enquanto instalação pelo kit funciona com a chave de plataforma do `.env` e não tem nenhuma linha em `ai_provider_credentials` — o dono cairia numa tela onde não consegue salvar nada. Resolvido nas duas pontas: `versionShapeSchema` aceita `credential_id: null` (= a chave da instalação), o seletor oferece essa opção, e a rota de versões **recusa** o nulo quando o ambiente não tem chave daquele provedor (falha fechada — senão publicaria um agente que morre em toda mensagem).
+> What stopped the change was that the new editor required `credential_id`, while installation via the kit works with the `.env` platform key and there is no line in `ai_provider_credentials` — the owner would end up on a screen where he cannot save anything. Resolved on both ends: `versionShapeSchema` accepts `credential_id: null` (= the installation key), the selector offers this option, and the version route **refuses** null when the environment does not have a key from that provider (closed failure — otherwise it would publish an agent that dies in every message).
 >
-> MEDIDO na tela, num tenant fresco: o funcionário criado no wizard abre no editor atual, com "Chave de acesso: A chave desta instalação (anthropic)", o pacote "Vender e mover o funil" ativo, e a contagem de capacidades que ele traz. (O número saiu daqui: já dizia 12 quando eram 16, e o teto foi de 20 para 25. Para o valor de hoje: `pnpm exec tsx -e 'import("@/lib/ai/agents/capacidades-padrao").then(m => console.log(m.capacidadesPadraoDoOnboarding().length))'`.)
+> MEASURED on the screen, in a fresh tenant: the employee created in the wizard opens in the current editor, with "Access key: The key of this installation (anthropic)", the "Sell and move pipeline" package active, and the capacity count it brings. (The number came from here: it already said 12 when it was 16, and the ceiling went from 20 to 25. For today's value: `pnpm exec tsx -e 'import("@/lib/ai/agents/capacidades-padrao").then(m => console.log(m.capacidadesPadraoDoOnboarding().length))'`.)
 
-## J2 — Conectar WhatsApp e Central de Conexões `[P0]`
+## J2 — Connect WhatsApp and Connection Center `[P0]`
 
-| # | Caso | Expectativa |
+| # | Case | Expectation |
 |---|------|-------------|
-| J2.1 | Central lista a sessão criada no onboarding | card com status coerente |
-| J2.2 | Conectar novo WhatsApp (admin) | sessão STARTING → SCAN_QR, QR visível no dialog |
-| J2.3 | QR escaneado com celular real (**precisa do Rafael**) | status WORKING, card "Conectado" |
-| J2.4 | Reconectar sessão | volta a SCAN_QR/WORKING sem duplicar sessão |
-| J2.5 | WAHA derrubado (docker stop) | banner claro, botões desabilitados, 503 amigável |
-| J2.6 | Atendente (role agent) não vê botão de conectar | gate admin respeitado na UI |
-| J2.7 | AntiBanSheet: editar ritmo/janela/teto | salva, persiste em `channel_knobs`, validação de janela |
+| J2.1 | Central lists the session created in onboarding | card with coherent status |
+| J2.2 | Connect new WhatsApp (admin) | STARTING session → SCAN_QR, QR visible in dialog |
+| J2.3 | QR scanned with real cell phone (**needs Rafael**) | WORKING status, "Connected" card |
+| J2.4 | Reconnect session | returns to SCAN_QR/WORKING without duplicating session |
+| J2.5 | WAHA knocked down (docker stop) | clear banner, buttons disabled, 503 friendly |
+| J2.6 | Role agent does not see connect button | gate admin respected in UI |
+| J2.7 | AntiBanSheet: edit rhythm/window/ceiling | saves, persists to `channel_knobs`, window validation |
 
-## J3 — Agentes de IA `[P0]` (criação) / `[P1]` (rotina)
+## J3 — AI agents `[P0]` (creation) / `[P1]` (routine)
 
-| # | Caso | Expectativa |
+| # | Case | Expectation |
 |---|------|-------------|
-| J3.1 | Agente default do onboarding aparece em `/app/ai/agents` | lista consistente |
-| J3.2 | Criar agente novo pelo builder: draft → publicar | bloqueios de publish EXPLICADOS (credencial, número) |
-| J3.3 | Knowledge sources: 4 slots visíveis, status honesto | sem "Em breve" enganoso no caminho principal |
-| J3.4 | Mensagem inbound → bot responde (WAHA + AI key real) | resposta chega na conversa, `sent_via='bot'` |
-| J3.5 | Bot NÃO responde quando humano assumiu (claim) | guard `assignee_kind='user'` |
-| J3.6 | Handoff G1 ("quero falar com humano") | conversa vai pra fila humana, aviso visível |
-| J3.7 | AI Gateway key ausente | feedback visível (hoje: skip silencioso — candidato a bug de UX) |
-| J3.8 | Central de avisos do agente (sino) | eventos aparecem com copy leiga |
-| J3.9 | Propostas do flywheel: aplicar bullet | nova versão publicada, badge atualiza |
-| J3.10 | Escolher o que o agente pode fazer, por jornada de trabalho | 6 pacotes em português, com explicação e contagem — não uma lista de `crm_*` monoespaçado · **PASS** (`tests/e2e/capacidades-do-agente.spec.ts`) |
-| J3.11 | Ligar "Atender e responder" NÃO dá direito de mandar WhatsApp | a capacidade de risco crítico fica destacada, exigindo marcação individual; desligar a jornada leva ela junto · **PASS** |
-| J3.12 | Modo avançado: ficha por capacidade + nome técnico | o `name` técnico só aparece aqui; fora dele o leigo lê rótulo, o que toca e risco · **PASS** |
-| J3.13 | A escolha sobrevive ao salvar e recarregar | o servidor aceita a lista (o mesmo teto da tela, `TETO_TOOLS_POR_AGENTE`, fonte única) e o estado volta igual · **PASS** |
-| J3.14 | Ver se o que está ligado está funcionando (aba Capacidades) | usos, falhas, quantos vieram de teste, última vez — e o que fazer com cada número · **PASS** (números escritos pelo emissor real de audit) |
-| J3.15 | O teto recusa a passagem, explicando em português | **PASS** — exercitável desde que o catálogo cresceu (57 capacidades). `capacidades-do-agente.spec.ts` liga "Atender" sobre as 8 do seed e prova a recusa por 1 vaga. A afirmação "não exercitável hoje, com 16 capacidades no catálogo" VENCEU |
+| J3.1 | Default onboarding agent appears at `/app/ai/agents` | consistent list |
+| J3.2 | Create new agent using the builder: draft → publish | publish blocks EXPLAINED (credential, number) |
+| J3.3 | Knowledge sources: 4 visible slots, honest status | no misleading "Coming soon" in the main path |
+| J3.4 | Inbound message → bot responds (WAHA + real AI key) | response arrives in the conversation, `sent_via='bot'` |
+| J3.5 | Bot DOES NOT respond when human took over (claim) | guard `assignee_kind='user'` |
+| J3.6 | Handoff G1 ("I want to talk to a human") | conversation goes to human queue, visible warning |
+| J3.7 | AI Gateway key missing | visible feedback (today: silent skip — UX bug candidate) |
+| J3.8 | Agent notice center (bell) | events appear with lay copy |
+| J3.9 | Flywheel proposals: apply bullet | new version published, badge updates |
+| J3.10 | Choose what the agent can do, per working day | 6 packages in Portuguese, with explanation and counting — not a list of monospaced `crm_*` · **PASS** (`tests/e2e/capacidades-do-agente.spec.ts`) |
+| J3.11 | Calling "Answer and reply" DOES NOT give you the right to send WhatsApp | the critical risk capacity is highlighted, requiring individual marking; turning off the journey takes her along · **PASS** |
+| J3.12 | Advanced mode: capacity sheet + technical name | the technical `name` only appears here; Outside of it, the layman reads the label, what he touches and scratches · **PASS** |
+| J3.13 | Choice survives save and reload | the server accepts the list (the same screen ceiling, `TETO_TOOLS_POR_AGENTE`, single source) and the state returns the same · **PASS** |
+| J3.14 | See if what is connected is working (Capabilities tab) | uses, failures, how many came from testing, last time — and what to do with each number · **PASS** (numbers written by the actual audit issuer) |
+| J3.15 | The ceiling refuses passage, explaining in Portuguese | **PASS** — exercisable since the catalog grew (57 capabilities). `capacidades-do-agente.spec.ts` calls "Answer" on the 8 seed and proves the refusal for 1 place. The statement "not exercisable today, with 16 capacities in the catalog" WON |
 
-## Chaves de acesso à IA `[P0]`
+## AI access keys `[P0]`
 
-- Orçamento do E2E: 60 s para login com MFA, validação e limpeza; o polling da validação continua limitado a 15 s. Na execução CI `36079389278` do PR #1566, o trace registrou 24,6 s aguardando a próxima janela TOTP, consumindo quase todo o antigo limite global de 30 s. A nova execução do E2E deve confirmar o ajuste.
+- E2E budget: 60 s for MFA login, validation and cleanup; validation polling remains limited to 15 s. In the CI `36079389278` run of PR #1566, the trace recorded 24.6 s waiting for the next TOTP window, consuming almost all of the old 30 s global limit. Rerunning E2E should confirm the fit.
 
-- `[P0]` Colar chave inválida e entender o motivo — `tests/e2e/credenciais-de-ia.spec.ts`. Achados corrigidos em 2026-09-02: lista de modelos colada por vírgula no card; "Validando…" eterno após restart; erro em código (`auth_failed_401`, no card e no toast); diálogo sem dizer quando usar cada provedor nem onde pegar a chave; contagem "em uso" divergente do DELETE. **PASS** — executada de verdade contra browser real (Supabase local pg17 + baseline + Chromium) em 2026-09-02, depois que o Docker da máquina (antes indisponível) voltou. A própria execução achou um SEXTO defeito que a leitura de código não tinha achado: `descreverErroDeValidacao` não classificava `TypeError` (o nome que o `fetch()` do Node usa para falha de rede/DNS) como erro de rede, e o card mostrava "Falha na validação (TypeError)." cru em vez da frase amigável — corrigido em `lib/ai/credenciais/erro-de-validacao.ts`, com caso de teste. Evidência em `.superpowers/evidence/credenciais-de-ia.png`.
+- `[P0]` Paste invalid key and understand why — `tests/e2e/credenciais-de-ia.spec.ts`. Findings corrected on 2026-09-02: list of models pasted by comma on the card; "Validating…" eternal after restart; error in code (`auth_failed_401`, in card and toast); dialogue without saying when to use each provider or where to get the key; "in use" count deviating from DELETE. **PASS** — actually executed against real browser (Supabase local pg17 + baseline + Chromium) on 2026-09-02, after the machine's Docker (previously unavailable) returned. The execution itself found a SIXTH defect that code reading had not found: `descreverErroDeValidacao` did not classify `TypeError` (the name that Node's `fetch()` uses for network/DNS failure) as a network error, and the card showed "Validation failed (TypeError)." raw instead of the friendly phrase — fixed in `lib/ai/credenciais/erro-de-validacao.ts`, with test case. Evidence in `.superpowers/evidence/credenciais-de-ia.png`.
 
-## J32 — Ligar o Jev para perceber o cliente irritado `[P1]` (2026-09-23)
+## J32 — Call Jev to notice the angry customer `[P1]` (2026-09-23)
 
-O Jev (System One, da TypeSafe AI) mede o clima de cada mensagem do cliente,
-geralmente em menos de um segundo, no lugar ou ao lado da IA de sempre. Nasce desligado;
-ligar manda cada mensagem dos clientes aos EUA, uma de cada vez e sem o resto da
-conversa, então pede o aceite de quem administra. É `[P1]` e não `[P0]`: nada dele está no caminho de quem acabou de
-instalar.
+Jev (System One, from TypeSafe AI) measures the mood of each customer message,
+usually in less than a second, in place of or alongside the usual AI. Born disconnected;
+calling sends each customer message to the US, one at a time and without the rest of the
+conversation, then ask for acceptance from whoever manages it. It's `[P1]` and not `[P0]`: none of it is in the way of someone who has just
+install.
 
-Specs: `tests/e2e/jev-decisoes-rapidas.spec.ts` (parte 5 do `e2e`, contra o dublê
-HTTP `scripts/duble-jev-e2e.mjs`, que grava cada chamada num arquivo que a spec lê) e
-`tests/e2e/jev-chave-real.spec.ts` (fora do CI: exige a chave paga; pula sem ela).
+Specs: `tests/e2e/jev-decisoes-rapidas.spec.ts` (part 5 of `e2e`, against the stuntman
+HTTP `scripts/duble-jev-e2e.mjs`, which writes each call to a file that the spec reads) and
+`tests/e2e/jev-chave-real.spec.ts` (outside CI: requires paid key; skips without it).
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J32.1 | Procurar "jev" no ⌘K | a busca leva a Provedores, onde está o cartão | **PASS** — `jev-decisoes-rapidas.spec.ts` verde em 2026-09-24 (bancada fresca: pg15 + `baseline.sql` + `bootstrap-owner.ts`, build de produção, dublê) e na prova manual em campo com a chave REAL (Chromium dirigido como leigo, clínica recém-instalada): ⌘K "Jev" → Provedores |
-| J32.2 | Cartão sem chave | diz o que o Jev é, leva à TypeSafe para pegar a chave e abre o diálogo de colar já no Jev (formato `apikey_…`) | **PASS** — `jev-decisoes-rapidas.spec.ts` verde em 2026-09-24 (bancada fresca: pg15 + `baseline.sql` + `bootstrap-owner.ts`, build de produção, dublê) e na prova manual em campo com a chave REAL (Chromium dirigido como leigo, clínica recém-instalada) |
-| J32.3 | Colar a chave | o teste da chave passa (o dublê recebeu o `GET /v1/models` com a chave certa) e o cartão fica pronto para ligar | **PASS** — `jev-decisoes-rapidas.spec.ts` verde em 2026-09-24 (bancada fresca: pg15 + `baseline.sql` + `bootstrap-owner.ts`, build de produção, dublê) e na prova manual em campo com a chave REAL (Chromium dirigido como leigo, clínica recém-instalada): validada na TypeSafe real |
-| J32.4 | Chave validada, Jev desligado, e uma mensagem do cliente chega e é drenada | nenhuma pergunta sai para o fornecedor (D6). O controle positivo é a J32.7: mesmo cliente, mesma conversa, só o interruptor muda | **PASS** — `jev-decisoes-rapidas.spec.ts` verde em 2026-09-24 (bancada fresca: pg15 + `baseline.sql` + `bootstrap-owner.ts`, build de produção, dublê); na prova de campo, desligado: 4 chamadas ao Jev antes, 4 depois |
-| J32.5 | Ligar sem marcar o aceite | o botão fica travado; a rota recusa com `jev_exige_aceite` (provado em `app/api/v1/ai/jev/route.test.ts`) | **PASS** em tela (prova de campo: "Ligar o Jev" desabilitado até marcar o aceite) e na rota (unit) |
-| J32.6 | Ligar com o aceite, e deixar o Jev decidir | observando (com IA de sempre), com o bloco de concordância na tela — o laço de retorno da observação — → **diálogo de confirmação da tarefa** (o efeito dela em produção e "Dá para voltar a só observar quando quiser"; cancelar não muda nada; pausar e voltar a observar não pedem confirmação) → decidindo; sozinho quando a empresa não tem a IA de sempre. O NÚMERO da concordância (acima de zero) não se alcança pela tela neste ambiente: a IA de sempre tem chave falsa; ele é provado em `CartaoDoJev.test.tsx` e `app/api/v1/ai/jev/route.test.ts` | **PASS** — `jev-decisoes-rapidas.spec.ts` verde em 2026-09-24 (bancada fresca: pg15 + `baseline.sql` + `bootstrap-owner.ts`, build de produção, dublê) (bloco de concordância em observação); "Decidindo sozinho" **PASS** em tela com a chave real. O diálogo de confirmação (prova em tela da onda 2 pediu: o clique decidia sem explicação): **PASS em unit/jsdom** (`CartaoDoJev.test.tsx`, as três tarefas e o cancelar); a spec (`helpers/jev.ts › ligarOJev`) passou a confirmar pelo diálogo, **sem ter sido executada depois do ajuste**. O NÚMERO da concordância acima de zero segue provado só em unit (sem IA de sempre real neste ambiente) |
-| J32.7 | Segunda mensagem do mesmo cliente pelo webhook do WhatsApp | o dublê recebe a pergunta do clima com a chave colada, a versão `jev-1.13.0` e SÓ a última mensagem (sem a da J32.4, que está na mesma conversa), com telefone e e-mail trocados por `[PHONE]`/`[EMAIL]` | **PASS** — `jev-decisoes-rapidas.spec.ts` verde em 2026-09-24 (bancada fresca: pg15 + `baseline.sql` + `bootstrap-owner.ts`, build de produção, dublê); com a chave real, a TypeSafe mediu irritada=0,0025 e feliz=0,745 (323/751 ms) |
-| J32.8 | IA › Execuções, "Ver as decisões do Jev" | a medição aparece com "Jev (TypeSafe AI)", o modelo devolvido e sem "falhou"; o filtro "Só o Jev" vem marcado | **PASS** — `jev-decisoes-rapidas.spec.ts` verde em 2026-09-24 (bancada fresca: pg15 + `baseline.sql` + `bootstrap-owner.ts`, build de produção, dublê) e na prova manual em campo com a chave REAL (Chromium dirigido como leigo, clínica recém-instalada): "Mostrando só o Jev" e "O Jev decidiu." |
-| J32.9 | O cartão depois da medição | "Mensagens medidas" sobe ao menos 1 (a nossa; outra que tenha voltado à fila depois do escoamento também conta — a prova de que foi a NOSSA é a do dublê, na J32.7) | **PASS** — `jev-decisoes-rapidas.spec.ts` verde em 2026-09-24 (bancada fresca: pg15 + `baseline.sql` + `bootstrap-owner.ts`, build de produção, dublê) e na prova manual em campo com a chave REAL (Chromium dirigido como leigo, clínica recém-instalada): mensagens medidas, **clientes irritados percebidos**, custo e tempo |
-| J32.10 | O Jev como IA que conversa | ausente do "Modelo padrão", do seletor do ponto "Medir o clima da conversa" e do seletor de IA do agente novo | **PASS** — `jev-decisoes-rapidas.spec.ts` verde em 2026-09-24 (bancada fresca: pg15 + `baseline.sql` + `bootstrap-owner.ts`, build de produção, dublê); derivação **PASS** (`tests/unit/provedores-de-decisao-catraca.test.ts`) |
-| J32.11 | O Jev no "Qual você contratou" do onboarding | ausente | **PASS** em tela — prova de campo numa instalação fresca SEM chave: "Qual você contratou" lista Anthropic, OpenAI, Google, OpenRouter e DeepSeek, sem o Jev |
-| J32.12 | Desligar | volta a pronto para ligar, e religar não pede o aceite de novo | **PASS** — `jev-decisoes-rapidas.spec.ts` verde em 2026-09-24 (bancada fresca: pg15 + `baseline.sql` + `bootstrap-owner.ts`, build de produção, dublê) e na prova manual em campo com a chave REAL (Chromium dirigido como leigo, clínica recém-instalada): "Envio aceito pela empresa em …", religar sem novo aceite |
-| J32.13 | A mesma jornada contra a API de verdade | a chave paga passa no teste, a versão fixada responde e a medição aparece em Execuções | **PASS** local em 2026-09-24 (`jev-chave-real.spec.ts`, 7,5 s, chave do dono) — segue **FORA DO CI** (exige `JEV_API_KEY`) |
-| J32.14 | Falha que pede ação (chave recusada, sem crédito) | aviso na Central dizendo o que fazer e se a IA de sempre de fato mediu; atualizado quando o desfecho piora; fechado sozinho quando o Jev volta a medir | **PASS** em tela na prova de campo: a TypeSafe real recusou a chave → aviso crítico na Central ("O Jev parou de medir o clima das conversas…") → chave certa colada pela tela → aviso fechado sozinho, com `resolved_at` |
-| J32.15 | Irritação percebida pelo Jev | a passagem para humano diz "(percebido pelo Jev)" só no que a equipe lê | **PASS** em tela na prova de campo: título e resumo da passagem dizem "(percebido pelo Jev)"; a mensagem ao cliente não cita o Jev |
-| J32.16 | A segunda tarefa: "Perceber tentativa de manipulação" (onda 2, bloco 2.1) | com o Jev ligado no aceite de cada mensagem, ela aparece no cartão com o selo "Nova" e a frase do que isso quer dizer, **observando sozinha** (R7), com os botões dela — inclusive "Pausar esta tarefa", a saída de quem não a quer sem desligar o Jev inteiro, e "Manter só observando", que tira o selo sem mudar nada; "Deixar o Jev decidir" do clima não muda a dela; a concordância dela ("deram o mesmo alerta (nenhum, leve ou forte) em X de Y", mais "só o Jev daria o alerta forte em N") sai de `jev_observacoes`; o cartão do ponto diz que o Jev SOMA quando ela decide; com a verificação "Detectar tentativa de manipular o assistente" desligada (aba "Confere antes de enviar" de qualquer agente, que o cartão nomeia e liga por link), a tarefa diz "Não roda" (sem comparação, sem "Deixar o Jev decidir", sem fazer o cartão "observar") e sai do "Usada em" da chave — e a Segurança passa a dizer que a verificação vem LIGADA do servidor, que é o que o worker faz | **PASS em unit/jsdom** (`CartaoDoJev.test.tsx`, `PainelDeProvedores.test.tsx`, `app/api/v1/ai/jev/route.test.ts`). **NÃO provado em tela**: o e2e do CI não sobe o agent-worker, e esta rodada não fez `next build`. A spec do CI foi ajustada para clicar o "Deixar o Jev decidir" DO CLIMA (com duas tarefas observando, o botão no cartão inteiro seriam dois), sem ter sido executada depois do ajuste |
-| J32.17 | O Jev no turno do agente (a camada anti-manipulação) | camada ligada, fora da prévia e no turno da mensagem nova (`inbound_turn`): o Jev recebe SÓ o que o cliente digitou na última mensagem — mídia não sai, nem a transcrição/texto lido dela nem a moldura do agente (achado da verificação 2.1: o `skillSignal` levava um laudo inteiro) — e a linha em `jev_observacoes` + `llm_calls` sai amarrada ao job, uma por mensagem (o retry não duplica); observando vale a IA de sempre; decidindo, o maior dos dois (nunca rebaixa o "high"); sem a IA de sempre, "nenhum sinal"; chave recusada vira linha de erro em Execuções (a "Última falha" do cartão, por tarefa) com origem `jev_observacao` — a tela NÃO afirma consequência nem "não havia outra IA", porque a IA de sempre decidiu (achado da verificação r2); o teto de gasto que derruba a IA de sempre não perde o custo do Jev já chamado (R8); camada desligada, tarefa desligada e prévia não chamam o Jev | **PASS** no `test:db` pelo emissor de produção (`tests/invariants/jev-manipulacao-no-turno.test.ts`, 12 casos: handler real do `inbound_turn` e `runAgentPreview`, Postgres real, `fetch` dublê do Jev). Sabotagem medida (r3, `3 failed \| 9 passed`): sem gravar o Jev no `LlmBudgetExceededError` reprova "o teto de gasto…"; a origem `jev` na linha de erro reprova "chave recusada: a linha de erro diz que a IA de sempre decidiu…"; tirar as DUAS guardas da prévia (`!preview` e `job?.kind === 'inbound_turn'`) reprova "a prévia não grava". Tirar SÓ `!preview` não reprova nada: a prévia roda com `job = null`, e a guarda do `inbound_turn` já a barra — `!preview` fica como defesa redundante, sem caso que a isole. A guarda de camada foi vista reprovar na verificação r2. A linha de Execuções: `app/api/v1/ai/runs/route.test.ts`. Sem prova e2e (o CI não sobe o agent-worker) |
-| J32.18 | A terceira tarefa: "Escolher qual agente atende" (onda 2, bloco 2.2), vista pela tela | com o Jev ligado no aceite de cada mensagem, ela aparece no cartão com o selo "Nova", **observando sozinha** (R7) — numa empresa sem roteador de intenção ativo com 1 a 254 intenções, "Não roda" com o link para os roteadores, sem comparação nem "Deixar o Jev decidir", e fora do "Usada em" da chave; em **Testar classificação** do roteador, "Sua IA escolheu … · O Jev escolheu … (X%)" lado a lado, com o AGENTE de cada um e o mínimo de confiança aplicado aos dois; o "Agente que atenderia" só vira o do Jev quando ele decide E a sua IA respondeu (R2); o clique não grava observação (R5), mas o custo dele entra em `llm_calls` (R8) | **Spec escrita, NÃO executada nesta rodada** (`tests/e2e/jev-roteador.spec.ts`, na `SPECS_PARTE_5`: cartão com as três tarefas + Testar classificação contra o dublê, com a escolha do Jev forçada por `DUBLE_JEV_RESPOSTAS`; a regra da rodada proibiu `next build`). **PASS em unit/jsdom**: `app/app/ai/routers/[id]/_client.test.tsx` (lado a lado, R2 na tela), `app/api/v1/ai/routers/[id]/test/route.test.ts` (sem observação, com custo; decide só com a IA respondendo), `CartaoDoJev.test.tsx` e `app/api/v1/ai/jev/route.test.ts` ("Não roda" sem roteador ativo) |
-| J32.19 | O Jev no roteamento do turno | com roteador ativo e mensagem nova: o Jev recebe SÓ a última mensagem (sem o contexto das 4 anteriores que a IA de sempre lê), passada pelo `scrubMessage`, numa chamada só dele, com as intenções do roteador (1 a 254) + "nenhuma"; **observando, o turno não espera por ele** e o par (agente dele × agente da IA de sempre, amarrado a `job_id` e `message_id`) é gravado quando ele responde — concordância = MESMO AGENTE FINAL (duas intenções do mesmo agente concordam); decidindo, vale a escolha dele com o `min_confidence` sobre a probabilidade dele, e a IA de sempre cobre quando ele não responde (a busca da chave e a pergunta a ele têm, juntas, o teto de 1,5 s — `decidirNoPonto`; a leitura do estado vai pelo banco do turno, como as demais consultas dele); **sem a IA de sempre, a regra de hoje (sticky ou o de reserva), nunca o Jev (R2)** — e a saída dela que não é resposta (sem JSON, intenção inventada) conta como sem ela; decidindo, a cobertura da IA de sempre vira linha em `llm_calls` com `reserva_do_jev` (o cartão a conta); conversa com lead em handoff ou não elegível para a IA não sai para o Jev nem para a IA de sempre (as travas vêm antes de escolher o agente); o retry sobre a mesma mensagem não conta em dobro | **PASS** no `test:db` pelo caminho do turno (`tests/invariants/jev-roteador-no-turno.test.ts`, 8 casos: `resolveConversationTurn` com Postgres real, roteador, membros e agentes publicados de verdade, o Jev num `fetch` dublê e a IA de sempre num `classifyIntent` dublê — o verdadeiro sairia para a rede pelo registry padrão). Sabotagem medida: o turno esperar o Jev observando reprova o caso "observando" (timeout); tirar a guarda `verdict !== null` reprova os dois casos de R2; comparar por intenção em vez de agente reprova 5 casos. A fiação do handler (`deps.jev` chega ao roteador): `tests/unit/autonomia-routing-selection.test.ts`. A saída ilegível como falha, a linha de cobertura e as travas antes da escolha: **PASS só em unit** (`resolve-turn-agent.test.ts`, `roteador.test.ts`, `autonomia-routing-selection.test.ts` — a última com sabotagem medida: o handler de antes reprova 5 casos), sem caso no `test:db`. Sem prova e2e (o CI não sobe o agent-worker) |
-| J32.20 | Os pedidos do cliente (onda 3, bloco 3.1): "Perceber pedido para falar com uma pessoa" e "…para parar de receber mensagens", vistos pela tela | com o Jev ligado no aceite de cada mensagem, as duas aparecem no cartão com o selo "Nova", **observando sozinhas** (R7), sem "Deixar o Jev decidir"; a mensagem que chega pelo WhatsApp só leva ao Jev a pergunta que a regra de hoje NÃO pegou ("PARAR" nunca leva a de parar de receber; "quero falar com um atendente" leva só a de parar de receber; "me deixa em paz", que no turno passa a conversa, não leva nenhuma), numa chamada separada da do clima, e só onde há um atendente automático no ar naquele número, sem pessoa no comando (o portão do dreno sem os pausados); o cartão conta **mensagens**, e não pedidos (o worker pergunta antes da janela do turno: duas frases naturais na mesma rajada contam duas) — "Nos últimos 30 dias, o Jev percebeu 1 mensagem pedindo para falar com uma pessoa em que a regra de hoje não reconheceu o pedido.", e com zero "…ainda não percebeu nenhuma mensagem…" —, com o link para a conversa, e a conversa segue sem passagem, silêncio nem bloqueio; numa empresa sem atendente automático no ar em número nenhum (ou com o atendimento num sistema de fora), as duas dizem "Não roda" com o motivo; em Execuções a chamada se chama "Perceber pedidos do cliente" e o porquê é uma pergunta ("…se esta mensagem traz um pedido que a regra de hoje não viu") | **PASS na tela** na primeira execução (orquestrador, HEAD 2c0181eff, bancada fresca: `jev-decisoes-rapidas jev-roteador jev-pedidos`, 3 passed); os passos novos do conserto 3 (a frase por mensagem, o zero, o aviso de parar de receber) **escritos, não executados** — `tests/e2e/jev-pedidos.spec.ts`, na `SPECS_PARTE_5`, contra o dublê com `DUBLE_JEV_RESPOSTAS` e `DUBLE_JEV_RESPOSTAS_POR_TRECHO`. **PASS em unit/jsdom**: `lib/ai/decisao/pedidos.test.ts` (cascata com a regra de verdade, denominador, corte por pedido (pessoa 0,9, parar 0,8), gravação sem texto), `tests/unit/clima-da-conversa-no-worker.test.ts` (o worker: chamada própria, fatos do turno, clima intacto), `lib/ai/decisao/ponto.test.ts` (a chave só sai com TODAS as tarefas da chamada rodando), `CartaoDoJev.test.tsx` (nenhuma/uma/várias mensagens, "Não roda" sem atendente, a frase de antes de ligar por combinação) e `app/api/v1/ai/jev/route.test.ts` (o motivo `sem_atendente`). **`test:db`**: `tests/invariants/jev-pergunta-so-com-quem-nao-esta-pausado.test.ts` (o agente pausado pela tela — a versão segue publicada — não conta como quem atende), `tests/invariants/jev-regra-da-rajada-le-o-que-o-turno-le.test.ts` (a regra olha as mensagens sem resposta que o turno lê, a rajada inclusa) e `tests/invariants/jev-nao-roda-sem-atendente.test.ts` (o "Não roda" do cartão é exatamente "nenhum número responde sim ao portão do worker") |
-| J32.21 | "Avisar a equipe" (onda 3, bloco 3.2): o `decidindo` das tarefas em cascata, visto pela tela | no cartão, a tarefa de pedido oferece **"Avisar a equipe"** (nunca "Deixar o Jev decidir"); o diálogo diz o efeito antes de valer ("abre um aviso na Central… nunca passa a conversa sozinho" / "…nunca bloqueia ninguém"); decidindo, o selo é "Avisa a equipe" e "Voltar a só observar" desfaz; a frase natural de um cliente novo abre **UM** aviso na Central (`jev_pedido_de_humano`, `warn`, título e corpo no idioma da organização, **sem a frase do cliente**) com "Abrir a conversa" → `/app/inbox/<id>`; a conversa segue sem dono, sem silêncio e o contato sem bloqueio, no mesmo estado da conversa só observada; depois do clique, o CARTÃO segue "observando" (avisar não é decidir); o de falar com uma pessoa fecha quando a conversa fica com uma pessoa por qualquer caminho (assumida ou passada) ou é encerrada; o de parar de receber — que pede à equipe assumir E pedir o "PARAR" — NÃO fecha ao assumir: só com o contato bloqueado, a conversa encerrada ou "Marcar resolvido"; o aviso de parar de receber aparece na Central com a instrução ("…peça que ele responda PARAR…", "O Jev nunca bloqueia ninguém.") | **PASS na tela** na primeira execução (orquestrador, HEAD 2c0181eff) para o aviso de falar com uma pessoa; o do parar de receber pela tela **escrito, não executado** (os passos novos de `tests/e2e/jev-pedidos.spec.ts`, na `SPECS_PARTE_5`). **PASS em unit/jsdom**: `lib/ai/decisao/pedidos.test.ts` (um aviso por conversa e pedido, idioma, corte, R3 pelas operações que rodam, Central recusando), `tests/unit/clima-da-conversa-no-worker.test.ts` (pelo worker, pt-BR e es), `CartaoDoJev.test.tsx`, `app/api/v1/ai/jev/route.test.ts`, `lib/ai/inbox-destino.test.ts`. **`test:db`**: `tests/invariants/jev-aviso-na-central.test.ts` (o CHECK aceita os dois kinds; assumir fecha só o de falar com uma pessoa e o de parar de receber fica; encerrar fecha; só o aviso da conversa certa; `ai_handling` não fecha), `tests/invariants/jev-aviso-fecha-sozinho-e-e-unico.test.ts` (a passagem do turno, a do clima e a pausa manual fecham o de pessoa; o bloqueio do contato fecha o de parar de receber; um aviso por conversa e pedido pelo índice único, com a deduplicação da migration), `tests/invariants/jev-parar-de-receber-sobrevive-a-assumir.test.ts` (assumir pelo `fn_conversation_assign` e a passagem fecham só o de pessoa; encerrar fecha os dois) e `tests/invariants/jev-pergunta-so-onde-o-dreno-atende.test.ts` (o worker e o dreno respondem igual sobre quem atende; as palavras de passagem de quem pode atender) |
-| J32.22 | A sexta tarefa: "Ler a resposta ao follow-up" (onda 4.1), vista pela tela | com o Jev ligado no aceite de cada mensagem, ela aparece no cartão com o selo "Nova", **observando sozinha** (R7) e **sem "Deixar o Jev decidir"**: a linha diz, em frase de leigo, por que só observa nesta versão (a saída move o cliente no fluxo, e primeiro se mede a concordância com respostas de verdade); a frase de "Nova" não promete o botão; a concordância é "…puseram a resposta do cliente na mesma saída do fluxo em X de Y mensagens." (a mesma unidade do "Ainda não há mensagens medidas"); com só ela comparando, a frase do cartão (antes e depois de ligar) não fala em deixar o Jev decidir; numa empresa sem follow-up PUBLICADO com o passo "Classificar (IA)" de duas saídas ou mais E sem inscrição andando numa versão com ele (desativar o follow-up não encerra as inscrições, e o motor segue mandando as respostas ao Jev), "Não roda" com o motivo e o link para Follow-ups, antes e depois de ligar; um passo de uma saída só não vai ao Jev (concordância certa por construção); e fora do "Usada em" da chave; a rota recusa `decidindo` nela (422 `jev_tarefa_so_observa`, com a mesma frase, no idioma de quem pede) e um `decidindo` gravado por outra versão vale observando; o cartão do ponto "Ler a resposta ao follow-up" diz que o Jev observa e o modelo decide; em Execuções a chamada tem o nome do ponto e a origem de observação | **PASS em tela** (26/09): `jev-followup.spec.ts` verde contra `pnpm e2e:build` numa bancada fresca, junto das specs do Jev e de follow-up (`21 passed`); e **prova de campo com as chaves reais** (instalação fresca, OpenAI e TypeSafe): a Marina respondeu "Agora não dá, estou viajando. Me chama semana que vem?" a um follow-up publicado pela API do construtor, a IA de sempre (gpt-5.6-terra, 1097 ms) e o Jev (0,99, 335 ms) escolheram "pediu para falar depois", o fluxo seguiu pela saída da IA de sempre, e o cartão mostrou "em 1 de 1 mensagens". O envio da ação foi concluído pelo seam `complete-turn` (a bancada não tem WAHA); daí em diante tudo rodou pelo caminho de produção. Unit/jsdom: `CartaoDoJev.test.tsx`, `route.test.ts`, `tarefas.test.ts`, `credenciais-aviso-so-decisao.test.tsx`. |
-| J32.23 | O Jev no passo "Classificar (IA)" do follow-up | com resposta do cliente ao envio do fluxo e a tarefa rodando: o Jev recebe SÓ o que o cliente digitou (passado pelo `scrubMessage`; sem o histórico nem a mensagem anterior), numa chamada só dele, com as saídas do passo como opções — sem "nenhuma" — e a dica do passo na instrução; **o fluxo segue SEMPRE pela saída da IA de sempre**, mesmo com o Jev discordando, e ninguém espera por ele; o par (saída dele × saída dela) vai para `jev_observacoes` amarrado ao `job_id` e ao `message_id` REAL da resposta (achado pela conversa, texto e segundo), com o custo em `llm_calls` (`followup_classify`, `jev_observacao`) no mesmo comando, sem texto do cliente; o retry do mesmo job não conta em dobro (a primeira resposta do Jev fica; o custo da segunda entra); a IA de sempre que falha deixa o par sem ela, e o retry o completa; tarefa pausada ou Jev desligado ⇒ nada sai; sem resposta (`awaiting_reply`) ou resposta em áudio transcrito ⇒ o Jev não é perguntado | **PASS** no `test:db` pelo caminho de produção (`tests/invariants/jev-followup-no-turno.test.ts`, 10 casos: tick do motor, `job_queue`, `claimJobs` e o handler real `createFollowupTurnHandler` com a ponte, Postgres real, a IA de sempre no registry dublê e o Jev num `fetch` dublê; mais a FK que o embed do cartão nomeia). Sabotagem medida: sem o `scrubMessage` reprova (a) e o unitário; perguntar com a tarefa desligada reprova os dois (d); a saída do Jev movendo o fluxo reprova (a)+(b) (`e_nao` no lugar de `e_quer`); gravar sem o `message_id` reprova (c) (duas observações); uma escrita em `conversations` no módulo reprova a cerca R3. **PASS em unit**: `lib/ai/decisao/followup.test.ts` (a pergunta, o contrato do fornecedor, a leitura da resposta, a gravação) e `tests/unit/followup-classificar-sem-resposta.test.ts`. Sem prova e2e (o CI não sobe o agent-worker) |
+| J32.1 | Search for "jev" in ⌘K | the search leads to Providers, where is the card | **PASS** — `jev-decisoes-rapidas.spec.ts` green on 2026-09-24 (fresh bench: pg15 + `baseline.sql` + `bootstrap-owner.ts`, production build, stunt) and in manual testing in the field with the REAL key (Chromium driven as a layman, newly installed clinic): ⌘K "Jev" → Providers |
+| J32.2 | Keyless card | says what Jev is, takes TypeSafe to get the key and opens the paste dialog at Jev (format `apikey_…`) | **PASS** — `jev-decisoes-rapidas.spec.ts` green on 2026-09-24 (fresh bench: pg15 + `baseline.sql` + `bootstrap-owner.ts`, production build, stunt) and in the manual test in the field with the REAL key (Chromium driven as a layman, newly installed clinic) |
+| J32.3 | Paste the key | the key test passes (the stuntman received the `GET /v1/models` with the right key) and the card is ready to connect | **PASS** — `jev-decisoes-rapidas.spec.ts` green on 2026-09-24 (fresh bench: pg15 + `baseline.sql` + `bootstrap-owner.ts`, production build, stunt) and in the manual test in the field with the REAL key (Chromium driven as a layman, newly installed clinic): validated on the real TypeSafe |
+| J32.4 | Key validated, Jev turned off, and a message from the client arrives and is drained | no questions go to the supplier (D6). The positive control is J32.7: same customer, same conversation, only the switch changes | **PASS** — `jev-decisoes-rapidas.spec.ts` green on 2026-09-24 (fresh bench: pg15 + `baseline.sql` + `bootstrap-owner.ts`, production build, stunt); in the field test, switched off: 4 calls to Jev before, 4 after |
+| J32.5 | Call without checking acceptance | the button is locked; the route refuses with `jev_exige_aceite` (proven with `app/api/v1/ai/jev/route.test.ts`) | **PASS** on screen (field test: "Connect Jev" disabled until acceptance is marked) and on the route (unit) |
+| J32.6 | Call with acceptance, and let Jev decide | observing (with the usual AI), with the agreement block on the screen — the observation feedback loop — → **task confirmation dialog** (its effect on production and "You can go back to just observing whenever you want"; canceling doesn't change anything; pausing and observing again don't ask for confirmation) → deciding; alone when the company doesn't have the usual AI. The agreement NUMBER (above zero) cannot be reached on the screen in this environment: the usual AI has a false key; it is proven in `CartaoDoJev.test.tsx` and `app/api/v1/ai/jev/route.test.ts` | **PASS** — `jev-decisoes-rapidas.spec.ts` green on 2026-09-24 (fresh bench: pg15 + `baseline.sql` + `bootstrap-owner.ts`, production build, stunt) (concordance block under observation); "Deciding alone" **PASS** on screen with the real key. The confirmation dialog (screen test of wave 2 asked: the click decided without explanation): **PASS in unit/jsdom** (`CartaoDoJev.test.tsx`, the three tasks and cancel); the spec (`helpers/jev.ts › ligarOJev`) started to confirm through the dialog, **without having been executed after the adjustment**. The NUMBER of agreement above zero remains proven only in unit (without ever real AI in this environment) |
+| J32.7 | Second message from the same customer via the WhatsApp webhook | the stuntman receives the weather question with the key pasted, the version `jev-1.13.0` and ONLY the last message (without the one from J32.4, which is in the same conversation), with telephone and email exchanged for `[PHONE]`/`[EMAIL]` | **PASS** — `jev-decisoes-rapidas.spec.ts` green on 2026-09-24 (fresh bench: pg15 + `baseline.sql` + `bootstrap-owner.ts`, production build, stunt); with the real key, TypeSafe measured angry=0.0025 and happy=0.745 (323/751 ms) |
+| J32.8 | IA › Executions, "See Jev's decisions" | the measurement appears with "Jev (TypeSafe AI)", the model returned and without "failed"; the filter "Only Jev" is marked | **PASS** — `jev-decisoes-rapidas.spec.ts` green on 2026-09-24 (fresh bench: pg15 + `baseline.sql` + `bootstrap-owner.ts`, production build, stunt) and in the manual test in the field with the REAL key (Chromium driven as a layman, newly installed clinic): "Showing only the Jev" and "The Jev decided." |
+| J32.9 | The card after measurement | "Measured messages" goes up by at least 1 (ours; another that returned to the queue after the drain also counts — the proof that it was OURS is that of the stuntman, in J32.7) | **PASS** — `jev-decisoes-rapidas.spec.ts` green on 2026-09-24 (fresh bench: pg15 + `baseline.sql` + `bootstrap-owner.ts`, production build, stunt) and in manual testing in the field with REAL key (Chromium driven as a layman, newly installed clinic): measured messages, **perceived angry customers**, cost and time |
+| J32.10 | The Jev as an AI that talks | missing from "Default Template", "Measure Conversation Mood" point selector, and new agent AI selector | **PASS** — `jev-decisoes-rapidas.spec.ts` green on 2026-09-24 (fresh bench: pg15 + `baseline.sql` + `bootstrap-owner.ts`, production build, stunt); derivation **PASS** (`tests/unit/provedores-de-decisao-catraca.test.ts`) |
+| J32.11 | The Jev in the onboarding "Which one did you hire" | absent | **PASS** on screen — field test in a fresh installation WITHOUT key: "Which one did you hire" lists Anthropic, OpenAI, Google, OpenRouter and DeepSeek, without the Jev |
+| J32.12 | Disconnect | returns ready to connect, and reconnecting does not ask for acceptance again | **PASS** — `jev-decisoes-rapidas.spec.ts` green on 2026-09-24 (fresh bench: pg15 + `baseline.sql` + `bootstrap-owner.ts`, production build, stunt) and in the manual test in the field with the REAL key (Chromium driven as a layman, newly installed clinic): "Submission accepted by the company on …", reconnect without new acceptance |
+| J32.13 | The same journey against the real API | the paid key passes the test, the pinned version responds, and the measurement appears in Executions | **PASS** local at 2026-09-24 (`jev-chave-real.spec.ts`, 7.5s, owner key) — follows **OUT OF CI** (requires `JEV_API_KEY`) |
+| J32.14 | Failure prompting action (key refused, no credit) | notice in the Central saying what to do and whether the usual AI actually measured it; updated when the outcome worsens; closed alone when Jev measures again | **PASS** on screen in the field test: the real TypeSafe refused the key → critical warning in the Central ("The Jev stopped measuring the mood of the conversations…") → correct key stuck to the screen → warning closed alone, with `resolved_at` |
+| J32.15 | Irritation perceived by Jev | the passage to human says "(noticed by Jev)" only in what the team reads | **PASS** on screen in the field test: title and summary of the pass say "(perceived by Jev)"; the message to the customer does not mention Jev |
+| J32.16 | The second task: "Notice attempted manipulation" (wave 2, block 2.1) | with the Jev turned on when accepting each message, it appears on the card with the "New" stamp and the phrase of what that means, **observing alone** (R7), with its buttons — including "Pause this task", the exit of those who don't want it without turning off the entire Jev, and "Keep only observing", which removes the stamp without changing anything; "Letting Jev decide" the weather doesn't change hers; her agreement ("they gave the same warning (none, light or strong) in X and Y", but "only Jev would give the strong warning in N") comes from `jev_observacoes`; the time card says the Jev SUM when she decides; with the "Detect attempt to manipulate the assistant" check turned off ("Check before sending" tab of any agent, which the card names and turns on via link), the task says "Does not run" (no comparison, without "Let Jev decide", without making the card "observe") and leaves the "Used in" key — and Security starts to say that the check comes ON from the server, which is what the worker does | **PASS in unit/jsdom** (`CartaoDoJev.test.tsx`, `PainelDeProvedores.test.tsx`, `app/api/v1/ai/jev/route.test.ts`). **NOT proven on screen**: CI's e2e does not raise the agent-worker, and this round did not `next build`. The IC spec was adjusted to click the "Let Jev decide" CLIMATE (with two tasks observing, the button on the entire card would be two), without having been executed after the adjustment |
+| J32.17 | The Jev on the agent's shift (the anti-manipulation layer) | linked layer, outside the preview and in the turn of the new message (`inbound_turn`): Jev receives ONLY what the customer typed in the last message — media does not come out, neither the transcription/text read from it nor the agent's frame (finding from verification 2.1: `skillSignal` carried an entire report) — and the line in `jev_observacoes` + `llm_calls` comes out tied to the job, one per message (the retry does not duplicate); observing is worth the usual AI; deciding, the higher of the two (never lowers the "high"); without the usual AI, "no signal"; rejected key becomes an error line in Executions (the "Last failure" on the card, per task) with origin `jev_observacao` — the screen does NOT state a consequence or "there was no other AI", because the usual AI decided (finding from check r2); the spending cap that brings down the usual AI does not lose the cost of the Jev already called (R8); layer off, task off and preview do not call Jev | **PASS** on `test:db` by the production broadcaster (`tests/invariants/jev-manipulacao-no-turno.test.ts`, 12 cases: real handler of `inbound_turn` and `runAgentPreview`, Postgres real, `fetch` stunt double of Jev). Measured sabotage (r3, `3 failed \| 9 passed`): without recording Jev in `LlmBudgetExceededError` fails "the spending ceiling…"; origin `jev` in error line fails "key refused: error line says the usual AI decided…"; removing BOTH preview guards (`!preview` and `job?.kind === 'inbound_turn'`) fails "the preview doesn't record". Taking out ONLY `!preview` doesn't fail anything: the preview runs with `job = null`, and `inbound_turn`'s guard already bars it — `!preview` remains as a redundant defense, with no case to isolate it. The layer guard was seen to fail the r2 check. The Executions line: `app/api/v1/ai/runs/route.test.ts`. Without e2e proof (the CI does not upload the agent-worker) |
+| J32.18 | The third task: "Choose which agent answers" (wave 2, block 2.2), seen on the screen | with Jev linked when accepting each message, it appears on the card with the "New" seal, **observing alone** (R7) — in a company without an active intention router with 1 to 254 intentions, "Does not run" with the link to the routers, without comparison or "Let Jev decide", and outside the "Used in" key; in **Test classification** of the router, "Your AI chose … · Jev chose … (X%)" side by side, with the AGENT of each and the minimum trust applied to both; the "Agent who would answer" only becomes Jev when he decides and his AI responded (R2); the click does not record observation (R5), but its cost is `llm_calls` (R8) | **Spec written, NOT performed in this round** (`tests/e2e/jev-roteador.spec.ts`, on `SPECS_PARTE_5`: card with the three tasks + Test classification against the stunt double, with the choice of Jev forced by `DUBLE_JEV_RESPOSTAS`; the round rule prohibited `next build`). **PASS in unit/jsdom**: `app/app/ai/routers/[id]/_client.test.tsx` (side by side, R2 on screen), `app/api/v1/ai/routers/[id]/test/route.test.ts` (without observation, with cost; decides only with the AI responding), `CartaoDoJev.test.tsx` and `app/api/v1/ai/jev/route.test.ts` ("Does not run" without active router) |
+| J32.19 | The Jev in shift routing | with active router and new message: Jev receives ONLY the last message (without the context of the previous 4 that the AI always reads), sent by `scrubMessage`, in a call of its own, with the router's intentions (1 to 254) + "none"; **observing, the turn does not wait for him** and the pair (his agent × usual AI agent, tied to `job_id` and `message_id`) is recorded when he responds — agreement = SAME END AGENT (two intentions of the same agent agree); deciding, his choice is valid with `min_confidence` on his probability, and the AI always covers him when he doesn't respond (the search for the key and the question to him have, together, a ceiling of 1.5 s — `decidirNoPonto`; the state reading goes through the turn bank, like his other queries); **without the usual AI, today's rule (sticky or reserve), never Jev (R2)** — and its output that is not a response (without JSON, invented intent) counts as without it; deciding, the usual AI coverage becomes a line at `llm_calls` with `reserva_do_jev` (the card counts); conversation with a lead in handoff or not eligible for AI does not go to Jev nor to the usual AI (the locks come before choosing the agent); retrying the same message does not count double | **PASS** on `test:db` via the shift path (`tests/invariants/jev-roteador-no-turno.test.ts`, 8 cases: `resolveConversationTurn` with Postgres real, router, members and agents published for real, the Jev in a `fetch` double and the usual AI in a `classifyIntent` double — the real one would go out to the network via the standard registry). Measured sabotage: the shift waiting Jev observing fails the "observing" case (timeout); removing the guard `verdict !== null` fails both cases of R2; compare by intention rather than agent fails 5 cases. The wiring from the handler (`deps.jev` reaches the router): `tests/unit/autonomia-routing-selection.test.ts`. The output is unreadable as a failure, the coverage line and the locks before the choice: **PASS only in unit** (`resolve-turn-agent.test.ts`, `roteador.test.ts`, `autonomia-routing-selection.test.ts` — the last one with measured sabotage: the handler from before fails 5 cases), with no case in `test:db`. Without e2e proof (the CI does not upload the agent-worker) |
+| J32.20 | The customer's requests (wave 3, block 3.1): "Recognize request to speak to a person" and "…to stop receiving messages", seen on the screen | with Jev linked when accepting each message, both appear on the card with the "New" stamp, **observing alone** (R7), without "Letting Jev decide"; the message that arrives at WhatsApp only leads to Jev the question that today's rule did NOT accept ("STOP" never leads to stopping receiving; "I want to speak to an attendant" only leads to stopping receiving; "leave me alone", which in turn passes the conversation, leads to none), in a call separate from the weather call, and only where there is an automatic attendant on the air at that number, with no person in charge (the drain gate without the paused ones); the card counts **messages**, not requests (the worker asks before the shift window: two natural sentences in the same burst count two) — "In the last 30 days, Jev noticed 1 message asking to speak to a person in which today's rule did not recognize the request.", and with zero "...has not yet noticed any message..." —, with the link to the conversation, and the conversation continues without passage, silence or blocking; in a company without an automatic attendant on the air at any number (or with service on an outside system), both say "It doesn't work" with the reason; in Executions the call is called "Understand customer requests" and the reason is a question ("…if this message brings a request that today's rule did not see") | **PASS on screen** on first run (orchestrator, HEAD 2c0181eff, fresh bench: `jev-decisoes-rapidas jev-roteador jev-pedidos`, 3 passed); the new steps of fix 3 (the phrase per message, the zero, the warning to stop receiving) **written, not executed** — `tests/e2e/jev-pedidos.spec.ts`, in `SPECS_PARTE_5`, against the double with `DUBLE_JEV_RESPOSTAS` and `DUBLE_JEV_RESPOSTAS_POR_TRECHO`. **PASS in unit/jsdom**: `lib/ai/decisao/pedidos.test.ts` (cascade with truth rule, denominator, cut per order (person 0.9, stop 0.8), recording without text), `tests/unit/clima-da-conversa-no-worker.test.ts` (the worker: own call, shift facts, weather intact), `lib/ai/decisao/ponto.test.ts` (the key only comes out with ALL call tasks running), `CartaoDoJev.test.tsx` (none/one/several messages, "Does not run" without attendant, the phrase from before call by combination) and `app/api/v1/ai/jev/route.test.ts` (the reason `sem_atendente`). **`test:db`**: `tests/invariants/jev-pergunta-so-com-quem-nao-esta-pausado.test.ts` (the agent paused by the screen — the version is still published — does not count as the person who answers), `tests/invariants/jev-regra-da-rajada-le-o-que-o-turno-le.test.ts` (the rule looks at the unanswered messages that the shift reads, the burst included) and `tests/invariants/jev-nao-roda-sem-atendente.test.ts` (the "Does not run" on the card is exactly "no number responds yes to the worker's gate") |
+| J32.21 | "Warn the team" (wave 3, block 3.2): the `decidindo` of the cascading tasks, seen on the screen | on the card, the order task offers **"Let the team know"** (never "Let Jev decide"); the dialogue says the effect before it is valid ("open a notice in the Central... never spend the conversation alone" / "...never block anyone"); deciding, the seal is "Notify the team" and "Return to just observing" undo; a new customer's natural phrase opens **ONE** notice in Central (`jev_pedido_de_humano`, `warn`, title and body in the organization's language, **without the customer's phrase**) with "Open the conversation" → `/app/inbox/<id>`; the conversation continues without owner, without silence and the contact without blocking, in the same state as the conversation only observed; after the click, the CARD continues "observing" (warning is not deciding); that of talking to a person closes when the conversation remains with a person in any way (assumed or past) or is closed; the one to stop receiving — which asks the team to take over AND ask for "STOP" — DOES NOT close when taking over: only with the contact blocked, the conversation closed or "Mark resolved"; the warning to stop receiving appears in the Center with the instruction ("…ask him to respond STOP…", "Jev never blocks anyone.") | **PASS on screen** on first run (orchestrator, HEAD 2c0181eff) for the talk to a person prompt; that of stopping receiving on the screen **written, not executed** (the new steps at `tests/e2e/jev-pedidos.spec.ts`, at `SPECS_PARTE_5`). **PASS in unit/jsdom**: `lib/ai/decisao/pedidos.test.ts` (one warning per conversation and request, language, cut, R3 for the operations that run, Central refusing), `tests/unit/clima-da-conversa-no-worker.test.ts` (for the worker, pt-BR and es), `CartaoDoJev.test.tsx`, `app/api/v1/ai/jev/route.test.ts`, `lib/ai/inbox-destino.test.ts`. **`test:db`**: `tests/invariants/jev-aviso-na-central.test.ts` (CHECK accepts both types; assume closes only the one to talk to a person and the one to stop receiving remains; close closes; only the warning of the right conversation; `ai_handling` does not close), `tests/invariants/jev-aviso-fecha-sozinho-e-e-unico.test.ts` (the change of shift, the weather and the manual pause closes the one of the person; blocking the contact closes the one to stop receiving; one warning per conversation and requested by the single index, with migration deduplication), `tests/invariants/jev-parar-de-receber-sobrevive-a-assumir.test.ts` (assume for `fn_conversation_assign` and the passage closes only the person; close closes both) and `tests/invariants/jev-pergunta-so-onde-o-dreno-atende.test.ts` (the worker and the drain respond the same about who answers; the words of passage of who can answer) |
+| J32.22 | The sixth task: "Read the response to the follow-up" (wave 4.1), seen on the screen | with Jev linked when accepting each message, it appears on the card with the "New" stamp, **observing alone** (R7) and **without "Let Jev decide"**: the line says, in a layman's phrase, why it only observes in this version (the output moves the customer in the flow, and first the agreement with real answers is measured); the phrase "New" does not promise the button; the agreement is "…put the client's response in the same output stream in X of Y messages." (the same unit as "There are no measured messages yet"); with just her comparing, the phrase on the card (before and after calling) doesn't talk about letting Jev decide; in a company without follow-up PUBLISHED with the "Classify (IA)" step with two outputs or more AND without registration running in a version with it (deactivating follow-up does not end registrations, and the engine continues sending responses to Jev), "Does not run" with the reason and the link for Follow-ups, before and after calling; a one-way step does not go to Jev (correct agreement by construction); and out of the "Used in" key; the route refuses `decidindo` in it (422 `jev_tarefa_so_observa`, with the same phrase, in the language of the person asking) and an `decidindo` recorded by another version is worth noting; the "Read response to follow-up" point card says that Jev observes and the model decides; in Executions the call has the name of the point and the origin of observation | **PASS on screen** (26/09): `jev-followup.spec.ts` green against `pnpm e2e:build` on a fresh bench, alongside Jev and follow-up specs (`21 passed`); and **field test with real keys** (fresh installation, OpenAI and TypeSafe): Marina replied "It's not possible now, I'm traveling. Can you call me next week?" to a follow-up published by the builder API, the usual AI (gpt-5.6-terra, 1097 ms) and Jev (0.99, 335 ms) chose "asked to speak later", the flow followed the usual AI output, and the card showed "in 1 of 1 messages". The sending of the action was completed by the `complete-turn` seam (the bench does not have WAHA); From then on, everything ran along the production path. Unit/jsdom: `CartaoDoJev.test.tsx`, `route.test.ts`, `tarefas.test.ts`, `credenciais-aviso-so-decisao.test.tsx`. |
+| J32.23 | The Jev in the "Classify (IA)" step of the follow-up | with the client's response to sending the flow and the task running: Jev receives ONLY what the client entered (passed by `scrubMessage`; without the history or previous message), in a call of its own, with the step outputs as options — without "none" — and the step tip in the instruction; **the flow ALWAYS follows the usual AI output**, even with Jev disagreeing, and no one waits for it; the pair (his output × her output) goes to `jev_observacoes` tied to `job_id` and the REAL `message_id` of the response (found by conversation, text and second), with the cost in `llm_calls` (`followup_classify`, `jev_observacao`) in the same command, without text from the client; the retry of the same job does not count double (the first response from Jev remains; the cost of the second is included); the usual AI that fails leaves the pair without it, and the retry completes it; task paused or Jev off ⇒ nothing comes out; no response (`awaiting_reply`) or transcribed audio response ⇒ Jev is not asked | **PASS** on `test:db` through the production path (`tests/invariants/jev-followup-no-turno.test.ts`, 10 cases: engine tick, `job_queue`, `claimJobs` and the real handler `createFollowupTurnHandler` with the bridge, Postgres real, the usual AI in the registry stunt and the Jev in a `fetch` stunt; plus the FK that the card embed names). Measured sabotage: without `scrubMessage` fails (a) and unitary; asking with the task turned off fails both (d); the output of Jev moving the flow fails (a)+(b) (`e_nao` in place of `e_quer`); record without `message_id` fails (c) (two observations); writing to `conversations` in the module fails fence R3. **PASS in unit**: `lib/ai/decisao/followup.test.ts` (the question, the supplier contract, reading the answer, writing) and `tests/unit/followup-classificar-sem-resposta.test.ts`. Without e2e proof (the CI does not upload the agent-worker) |
 
-| J32.24 | O Jev roteia sozinho, com a IA de sempre de reserva (PR #2061, @vitorlacerdadigital) | Provedores mantém a comparação e oferece o modo sob demanda **só onde a empresa tem a IA de sempre** (decisão B do mantenedor, doc 89): sem ela a opção não liga, o cartão diz por quê, o `PATCH` recusa com `jev_sem_ia_de_sempre` e o turno compara (R2); o editor salva a janela 0–16 da IA de sempre (novo padrão 8, legado 4), e o Jev segue recebendo só a mensagem atual (o histórico dele espera a TypeSafe, DEC-012); Testar classificação dispensa a IA de sempre quando o Jev tem intenção confiável; Execuções › Roteamento mostra decisões, custo conhecido, revisão humana e acesso à conversa. | Unit/API e Postgres real (`tests/invariants/jev-roteador-no-turno.test.ts`): turno sob demanda com e sem reserva, e sem a IA de sempre o modo não liga. Tela: `tests/e2e/jev-roteador.spec.ts` cobre configuração, prévia independente e revisão persistida com dados sintéticos. Não mede economia nem acurácia real do fornecedor. |
+| J32.24 | Jev routes alone, with the usual AI in reserve (PR #2061, @vitorlacerdadigital) | Providers maintain the comparison and offer the on-demand mode **only where the company has the usual AI** (maintainer's decision B, doc 89): without it the option does not turn on, the card says why, the `PATCH` refuses with `jev_sem_ia_de_sempre` and the shift compares (R2); the editor saves window 0–16 of the usual AI (new default 8, legacy 4), and Jev continues receiving only the current message (his history waits for TypeSafe, DEC-012); Testing classification dispenses with the usual AI when Jev has reliable intent; Executions › Routing shows decisions, known cost, human review, and conversation access. | Unit/API and Postgres real (`tests/invariants/jev-roteador-no-turno.test.ts`): shift on demand with and without reservation, and without the usual AI the mode does not turn on. Screen: `tests/e2e/jev-roteador.spec.ts` covers configuration, independent preview, and persisted review with synthetic data. It does not measure savings or actual supplier accuracy. |
 
-**Achados da execução em campo (2026-09-24), todos consertados antes do PR:** a spec do CI
-recarregava a página com o POST da chave em voo e o salvamento morria (status `-1` no trace);
-aviso da Central fechado sem `resolved_at`; "Usada em" sumia depois de editar a chave; "Nome"
-obrigatório barrava quem só colava a chave; ⌘K com a descrição do resultado selecionado em
-**1,20:1** de contraste e cortando a palavra "Jev"; cartão espremido e custo fora da borda a
-375 px; aviso "falta a IA principal" dentro do cartão com o Jev funcionando; nenhum número de
-VALOR no cartão (entrou "Clientes irritados percebidos"); "Close" em inglês nos diálogos.
-Evidência (capturas numeradas, chave mascarada) na bancada local da sessão.
+**Findings from field execution (2026-09-24), all fixed before PR:** CI spec
+reloaded the page with the POST of the key in flight and the save died (status `-1` in the trace);
+warning of Central closed without `resolved_at`; "Used in" disappeared after editing the key; "Name"
+mandatory barred those who only pasted the key; ⌘K with the description of the selected result in
+**1.20:1** contrast and cutting the word "Jev"; card squeezed and cost off the edge a
+375px; warning "main AI is missing" inside the card with Jev working; no number of
+VALUE on the card (entered "Perceived irritated customers"); "Close" in English in the dialogues.
+Evidence (numbered captures, masked key) on the local session bench.
 
-"ESCRITA, NÃO EXECUTADA" quer dizer isso mesmo: a spec existe e passa pelas cercas
-estáticas (`e2e-cobertura-completa` e as irmãs), mas ninguém a rodou contra um app
-buildado ainda. Esta linha muda quando a primeira rodada da parte 5 medir.
+"WRITTEN, NOT EXECUTED" means exactly that: the spec exists and passes through fences
+static (`e2e-cobertura-completa` and its sisters), but no one ran it against an app
+built yet. This line changes when the first round of part 5 measures.
 
-### Achados da integração (cada um com commit próprio)
+### Integration findings (each with its own commit)
 
-1. **O redator de segredo nunca apagou chave nenhuma** (`de7236805`). O padrão de
-   `redigirMensagemDoProvedor` tinha um byte de backspace onde devia estar `\b`, desde
-   2026-08-08: `sk-…`, `AIza…` e `Bearer …` chegavam inteiros à tela de Execuções.
-   Apareceu ao escrever o caso da chave do Jev.
-2. **O clima da conversa não media com a chave colada pela tela** (`3c3d4ccf5`). Um
-   portão olhava só as variáveis do `.env`; quem pulou a chave no `install.sh` e a
-   cadastrou depois ficava sem passagem por irritação, sem aviso nenhum.
-3. **Cadastrar a chave do Jev já mandava as mensagens para fora** (`87332b348`), antes
-   de alguém ligar ou aceitar. A guarda passou para onde toda chamada passa.
-4. **O `scrubMessage` não apagava telefone como se escreve no Brasil** (`625f895a6`):
-   `(11) 98765-4321` passava inteiro — para o Sentry e para a frase de aceite do Jev,
-   que prometia o contrário.
-5. **O aviso "falta a chave da sua IA principal" era falso** quando a chave estava no
+1. **The secret writer never deleted any key** (`de7236805`). The standard of
+   `redigirMensagemDoProvedor` had a byte of backspace where `\b` should have been, since
+   2026-08-08: `sk-…`, `AIza…` and `Bearer …` reached the Executions screen in one piece.
+   Appeared when writing the Jev key case.
+2. **The atmosphere of the conversation didn't measure up with the key glued to the screen** (`3c3d4ccf5`). One
+   gate only looked at `.env` variables; who skipped the key at `install.sh` and the
+   He registered and was then left without access due to irritation, without any warning.
+3. **Registering the Jev key already sent messages out** (`87332b348`), before
+   for someone to call or accept. The guard went where every call goes.
+4. **`scrubMessage` didn't erase the phone as it is written in Brazil** (`625f895a6`):
+   `(11) 98765-4321` passed in full — for Sentry and for Jev's acceptance phrase,
+   which promised the opposite.
+5. **The warning "your main AI key is missing" was false** when the key was in the
    `.env` (`65b8078c6`).
-6. **O filtro `?provider=` de Execuções** era afirmado no cabeçalho da rota e não
-   existia (`4a38195fc`).
+6. **The `?provider=` Executions** filter was asserted in the route header and not
+   existed (`4a38195fc`).
 
-### Achados da prova em campo (2026-09-23, instalação zerada, chave real do Jev)
+### Field test findings (2026-09-23, installation reset, real key Jev)
 
-Dirigida pela tela como leigo; capturas fora do repo (bancada do coordenador). Os
-consertos estão em commits próprios desta branch — procure pelas palavras abaixo em
+Directed by the screen as a layman; captures outside the repo (coordinator's bench). The
+fixes are in this branch's own commits — search for the words below in
 `git log main..HEAD`.
 
-1. **A spec abortava o próprio cadastro da chave** — recarregava a página logo depois
-   de "Salvar e validar", e o `POST` saía com status -1. Agora espera a resposta e o
-   cartão mudar sozinho.
-2. **Aviso do Jev fechado sem `resolved_at`**, fora da convenção da Central.
-3. **"Usada em" sumia depois de trocar a chave** até recarregar: vinha de uma foto
-   tirada no servidor com a chave nova ainda em teste. Hoje sai da lista viva.
-4. **O "Nome" obrigatório barrava quem colava só a chave.** Opcional; vazio vira o
-   nome do provedor.
-5. **⌘K ilegível no item destacado** (cinza sobre verde, 1,20:1) e a descrição de
-   Provedores cortada antes do "Jev". O "X" dos diálogos se anunciava "Close".
-6. **Cartão**: aviso de "falta a IA principal" repetido com o Jev funcionando, nada
-   dizendo que a chave foi conferida, sem número de valor ("Clientes irritados
-   percebidos"), um zero de reserva que nunca muda sem IA de sempre, cabeçalho e
-   números espremidos a 375 px, link com 20 px de alvo.
-7. **Execuções não dizia se o Jev decidiu ou observou**, e o motivo da passagem no
-   Inbox só atribuía ao Jev no resumo, não na frase em destaque.
+1. **The spec aborted the key registration** — the page reloaded immediately afterwards
+   "Save and validate", and `POST` left with status -1. Now wait for the answer and the
+   card change alone.
+2. **Notice of Jev closed without `resolved_at`**, outside the Central convention.
+3. **"Used in" disappeared after changing the key** until recharged: it came from a photo
+   taken on the server with the new key still being tested. Today he leaves the list alive.
+4. **The mandatory "Name" prevented those who only pasted the key.** Optional; empty becomes
+   provider name.
+5. **⌘K unreadable in highlighted item** (gray on green, 1.20:1) and description of
+   Providers cut off before the "Jev". The "X" in the dialogues announced "Close".
+6. **Card**: "main AI missing" warning repeated with Jev working, nothing
+   saying that the key was checked, without a value number ("Irritated customers
+   perceived"), a reserve zero that never changes without AI always, header and
+   numbers squeezed to 375 px, link with 20 px target.
+7. **Executions did not say whether Jev decided or observed**, and the reason for passing the
+   Inbox only attributed it to Jev in the summary, not in the highlighted sentence.
 
-## J4 — CRM e Pipelines `[P1]`
+## J4 — CRM and Pipelines `[P1]`
 
-| # | Caso | Expectativa |
+| # | Case | Expectation |
 |---|------|-------------|
-| J4.1 | Pipeline default existe pra org nova | Kanban abre com 8 colunas |
-| J4.2 | Criar lead manual pelo dialog | card aparece na coluna certa |
-| J4.3 | Drag-and-drop entre colunas | posição persiste após reload |
-| J4.4 | Ganhar lead (mover pra "Pago") | status won + `closed_at` |
-| J4.5 | Perder lead exige motivo | sem motivo → validação clara |
-| J4.6 | Filtro por owner | leads coerentes com filtro |
-| J4.7 | Bulk: mover/taguear 2+ leads | funciona; automações disparam por lead |
-| J4.8 | Timeline do contato mostra atividades do lead | merge contato+leads correto |
-| J4.9 | Vocabulário customizado (Pedido/Pago/Cancelado) | UI reflete em todo o kanban |
-| J4.10 | Editar config de pipeline como agent | 403 amigável |
-| J4.11 | Painel de Evolução → CTA da lacuna de funil | leva a Configurações › Funis, não ao quadro (executado 2026-07-27, manager) |
-| J4.12 | Mapear passo do agente → etapa e salvar | persiste no reload e em `crm_stages.agent_stage_hint` (executado 2026-07-27) |
-| J4.13 | Etapa já usada por outro passo | some das demais listas; volta ao desfazer (executado 2026-07-27) |
-| J4.14 | «Ganho»/«Perdido» num funil sem etapa de fechamento | explica o motivo, não mostra lista vazia (executado 2026-07-27) |
-| J4.15 | Lista de funis com o usuário em DUAS organizações | mostra só a org ativa — nunca funis homônimos de outra (executado 2026-08-03; **defeito encontrado e corrigido**) |
-| J4.16 | Criar funil pela tela do Kanban | nasce com Novo · Em andamento · Ganho · Perdido, e o quadro abre com as 4 colunas (executado 2026-08-03) |
-| J4.17 | Renomear, reordenar (↑↓) e eleger padrão | persiste; o padrão anterior é liberado antes do novo (executado 2026-08-03) |
-| J4.18 | Arquivar o funil PADRÃO | recusa explicada: "marque OUTRO funil como padrão antes" (executado 2026-08-03) |
-| J4.19 | Arquivar o ÚLTIMO funil ativo | recusa explicada: sem funil não há quadro (executado 2026-08-03) |
-| J4.20 | Arquivar funil que é destino de formulário/automação | recusa NOMEANDO a fonte ou a regra (coberto por unit; `webhook_sources` cascateia) |
-| J4.21 | Lista de funis como `agent` | vê a lista e abre o quadro, sem nenhum controle de escrita (executado 2026-08-03) |
-| J4.22 | **Mensagem de contato desconhecido chega pelo webhook do WAHA** | card nasce no funil de entrada (`is_default`), na primeira etapa aberta, com o NOME de quem escreveu — nunca `@c.us`/`@lid` (executado 2026-08-06 · `conversa-vira-lead.spec.ts`) |
-| J4.23 | Timeline do card recém-nascido | diz **"Entrou no funil"**, com o canal no motivo ("primeira mensagem recebida no WhatsApp" / "no Instagram") — até 2026-10-03 dizia "Entrou pelo WhatsApp" para qualquer canal — card que aparece sem explicação destrói a confiança no automatismo (executado 2026-08-06) |
-| J4.24 | Segunda mensagem do MESMO contato | **não** abre um segundo card: um lead por demanda, não um por mensagem (executado 2026-08-06) |
-| J4.31 | **Marcar em que funis o assistente pode mexer** | nasce FECHADO (a tela explica: "conversa normalmente, mas não mexe em negócio"); a marcação sobrevive ao salvar E RECARREGAR — o defeito do campo que "se desmarca sozinho" (`escopo-de-funil-do-agente.spec.ts`, 2026-08-07) |
-| J4.32 | Funil marcado que o assistente não sabe percorrer | a lacuna de tradução aparece AO LADO da marcação, e só no funil marcado — fora do escopo ela não custa nada |
-| J4.33 | Funil de ENTRADA fora da marcação | avisa que as conversas novas viram negócio ali e vão se acumular sem que o assistente possa organizá-los |
-| J4.34 | O assistente tenta mover card de funil que não é dele | não move, e abre aviso PRÓPRIO na Central ("quis organizar um negócio de um funil que não é dele") — não o aviso de falha, porque nada falhou |
-| J4.35 | Uma pessoa desfaz uma movimentação do assistente | vira atividade na timeline com a etapa que a IA escolheu; agregado por etapa responde "onde ele mais erra" |
-| J4.28 | **A IA ouve um dado na conversa e o propõe** | a pendência aparece na ficha do contato COM o trecho que a pessoa escreveu; nada é gravado até alguém decidir (`confirmar-dado-do-contato.spec.ts`, executado 2026-08-07) |
-| J4.29 | Confirmar a sugestão | o dado entra na ficha, sobrevive ao reload, e a pendência some — não fica botão para o que já foi decidido |
-| J4.30 | Descartar a sugestão | some da tela **sem gravar**; a recusa é auditada, porque "vi e decidi não gravar" é sinal de onde a IA erra |
-| J4.26 | **Salvar o e-mail de um contato pela tela** | fica salvo, aparece na ficha e sobrevive ao reload. Era **500** até 2026-08-06: o handler escrevia em `email_normalized`, coluna GERADA, e o Postgres abortava o UPDATE inteiro (`contato-salva-email.spec.ts`) |
-| J4.27 | Anonimizar um contato (LGPD) | mesma causa da J4.26 na rota `/api/v1/lgpd/anonymize` — **a anonimização não acontecia**. Corrigido; guardado pelo invariante de colunas geradas, ainda **sem prova de tela** |
-| J4.25 | ⚠️ O funil de entrada de uma org nova é de **e-commerce** | `fn_seed_default_pipeline_for_org` semeia "Pedidos" com *Carrinho abandonado · Pago · Em separação…*. Numa clínica ou imobiliária, o lead nasce em **"Carrinho abandonado"**. Achado em 2026-08-06 ao provar J4.22; conserto é decisão de produto (spec 17 passo 4) |
-| J4.36 | **Editar campos do funil pela barra da conversa** | só os customizados (`settings.fields`) aparecem como inputs; título/valor ficam no dossiê. Salvar grava `custom_fields` no mesmo PATCH do quadro e a seção relê · `tests/unit/inbox-campos-lead.test.tsx` |
-| J4.37 | **Marcar como perdido oferece os motivos do FUNIL** (#918) | a janela lista `settings.lost_reasons` do funil do card, recusa em "Outro" o texto que o trigger negaria (22023) e diz onde se cadastra um motivo novo; confirmar grava o motivo com o texto do operador · `tests/e2e/motivos-de-perda-do-funil.spec.ts` (SPECS_PARTE_1) + `tests/unit/kanban-motivos-de-perda-do-funil.test.tsx` (9 casos). Evidência: `evidence/motivos-de-perda-do-funil/` |
-| J4.40 | ✅ **"Motivos de perda extras" da ORGANIZAÇÃO saiu da tela** | O campo gravava `organizations.settings.lost_reasons_extra`, que ninguém lia: `fn_validate_lost_reason_required` aceita canônico ∪ `crm_pipelines.settings.lost_reasons`, e a janela de perder lê o funil pelo `useMotivosDePerdaDoFunil`. Das duas saídas que este item registrava — o trigger unir organização ∪ funil, ou o campo sair —, tomou-se a segunda: manter dois campos quase homônimos, um que vale e um que não, custa mais do que o alcance por organização entrega, e o motivo de perda é vocabulário do FUNIL (é nele que o relatório de perdas agrupa). O dado já gravado fica na linha, intocado, e volta a ser alcançável se a outra saída for escolhida um dia |
-| J4.39 | **Tag em lote oferece as tags que já existem** (#852, item 3) | o menu "Tag…" lista até 10 tags dos leads do quadro e digitar filtra. ⚠️ Defeito achado NA TRIAGEM e medido em jsdom: o typeahead do menu do Radix roubava o foco do campo na primeira tecla (digitar "goo" deixava "g" no campo) e o Enter aplicava a tag do MENU a todos os selecionados · `tests/unit/tag-em-lote-mostra-existentes.test.tsx` (4 casos, um deles no ponto de uso). **Falta prova de tela**: abrir o quadro com ≥12 tags distintas, selecionar 2 cards, digitar uma tag nova que comece como uma existente e conferir o texto inteiro no campo |
-| J4.38 | **Excluir um card pelo menu do próprio card, inclusive no toque** (#910) | o botão de ações é visível sem hover em aparelho de toque (opacidade COMPUTADA, não a string do `className`) e o menu traz "Excluir", que abre o `AlertDialog` da doutrina destrutiva · `tests/e2e/lote-no-quadro-do-funil.spec.ts` (bloco de toque) + `tests/unit/kanban-card-excluir.test.tsx` (5 casos). Evidência: `evidence/excluir-card-no-toque/` |
-| J4.42 | **O funil arquivado tem porta de volta** (#979) | a gaveta "Funis arquivados (N)" nasce FECHADA na tela de Funis, abre com um clique, e de lá o funil volta para a lista viva (sobrevivendo ao reload) ou é excluído de vez com painel de confirmação. As duas asserções que impedem a regressão: o arquivado **não** aparece na lista de trabalho **nem no seletor de destino da importação** (o vazamento que os PRs #941/#944 tiraram de outras telas), e quem é `agent` não vê a gaveta nem o nome do funil arquivado. `tests/e2e/funil-arquivado-volta-pela-tela.spec.ts` (SPECS_PARTE_4) + `tests/unit/funil-arquivado-caminho-de-volta.test.ts` (4 casos, a regra da rota). A spec grava medidas (`getBoundingClientRect`) e capturas em `.superpowers/evidence/funil-arquivado-volta/`. ⚠️ **ESCRITA NESTA ENTREGA E AINDA NÃO EXECUTADA** — nenhum job a invocou até aqui, e verde local também não existe; quem decide é a primeira rodada do `e2e`. Se reprovar por ambiente, o lugar dela é o `FORA_DO_CI` COM o motivo medido, nunca uma exclusão preventiva |
-| J4.41 | **Arrastar o mesmo card duas vezes seguidas** (#916, PR #919) | o segundo arrasto, feito logo depois do primeiro e com o refetch do quadro segurado (a rede lenta de uma VPS distante), responde `200` e o card chega à terceira etapa, sem o aviso "modificado por outro usuário" e sem recarregar a página; o banco guarda a etapa final. `tests/e2e/kanban-owner-filter.spec.ts`, funil próprio, arrasto pelo teclado do `@hello-pangea/dnd` (executado 2026-09-16, ambiente fresco do `baseline.sql`). Evidência: `evidence/arrastar-duas-vezes/01-depois-do-primeiro.png` (o card na segunda etapa, depois do primeiro arrasto) e `evidence/arrastar-duas-vezes/02-depois-do-segundo.png` (na terceira, depois do segundo) |
-| J4.43 | **Mover de etapa pelo menu do card, no celular** ("Mover para…") | a spec cobra, a 390px: o botão "⋯" acerta a 21px do centro (44px de área, por `elementFromPoint`), cada etapa do menu tem ≥44px, o card entra no FIM da etapa inteira e a etapa de perda abre a janela do motivo antes de qualquer `POST /move`; arrastar para a perda também abre a janela, e o negócio reaberto não reaproveita o motivo da perda anterior. Spec: `tests/e2e/qa-l12-funil.spec.ts` (bloco do toque e #935 caminho 2), unit `tests/unit/mover-etapa-pelo-menu.test.tsx` |
+| J4.1 | Default pipeline exists for new org | Kanban opens with 8 columns |
+| J4.2 | Create manual lead via dialog | card appears in the right column |
+| J4.3 | Drag-and-drop between columns | position persists after reload |
+| J4.4 | Gain lead (move to "Paid") | status won + `closed_at` |
+| J4.5 | Losing leads requires a reason | no reason → clear validation |
+| J4.6 | Filter by owner | coherent leads with filter |
+| J4.7 | Bulk: move/tag 2+ leads | works; automations trigger per lead |
+| J4.8 | Contact timeline shows lead activities | merge correct contact+leads |
+| J4.9 | Customized vocabulary (Order/Paid/Canceled) | UI reflects throughout the kanban |
+| J4.10 | Edit pipeline config as agent | 403 friendly |
+| J4.11 | Evolution Dashboard → pipeline Gap CTA | leads to Settings › Funnels, not board (run 2026-07-27, manager) |
+| J4.12 | Map agent step → step and save | persists on reload and `crm_stages.agent_stage_hint` (run 2026-07-27) |
+| J4.13 | Step already used by another step | disappears from the other lists; returns to undo (run 2026-07-27) |
+| J4.14 | «Gain»/«Lost» in a pipeline without closing stage | explains why, doesn't show empty list (run 2026-07-27) |
+| J4.15 | List of user funnels in TWO organizations | only shows the active org — never homonymous funnels from another (run 2026-08-03; **fault found and fixed**) |
+| J4.16 | Create pipeline through the Kanban screen | is born with New · In progress · Gained · Lost, and the table opens with the 4 columns (executed 2026-08-03) |
+| J4.17 | Rename, reorder (↑↓) and choose pattern | persists; the previous pattern is released before the new one (run 2026-08-03) |
+| J4.18 | Archive the DEFAULT pipeline | refusal explained: "mark ANOTHER pipeline as default before" (run 2026-08-03) |
+| J4.19 | Archive LAST active pipeline | refusal explained: without pipeline there is no frame (executed 2026-08-03) |
+| J4.20 | Archive pipeline that is form/automation target | refuse NAMING the source or rule (covered by unit; `webhook_sources` cascades) |
+| J4.21 | List of funnels like `agent` | sees the list and opens the board, without any writing control (executed 2026-08-03) |
+| J4.22 | **Message from unknown contact arrives via WAHA** webhook | card is born in the input pipeline (`is_default`), in the first open stage, with the NAME of the person who wrote it — never `@c.us`/`@lid` (executed 2026-08-06 · `conversa-vira-lead.spec.ts`) |
+| J4.23 | Newborn Card Timeline | says **"Entered the pipeline"**, with the channel in the reason ("first message received on WhatsApp" / "on Instagram") — until 2026-10-03 it said "Entered via WhatsApp" for any channel — card that appears without explanation destroys confidence in automation (executed 2026-08-06) |
+| J4.24 | Second message from the SAME contact | **doesn't** open a second card: a lead on demand, not one per message (executed 2026-08-06) |
+| J4.31 | **Mark which funnels the assistant can touch** | appears CLOSED (the screen explains: "talk normally, but don't touch on business"); the marking survives when saving AND RELOADing — the defect of the field that "unselects itself" (`escopo-de-funil-do-agente.spec.ts`, 2026-08-07) |
+| J4.32 | pipeline marked that the assistant does not know how to navigate | the translation gap appears NEXT to the marking, and only in the marked pipeline — outside the scope it costs nothing |
+| J4.33 | INPUT pipeline not marked | warns that new conversations become business there and will accumulate without the assistant being able to organize them |
+| J4.34 | Assistant tries to move hopper card that isn't his | does not move, and opens OWN notice in the Central ("I wanted to organize a business from a pipeline that is not his") — not the failure notice, because nothing failed |
+| J4.35 | A person undoes an assistant's move | becomes an activity on the timeline with the step that the AI chose; aggregated by stage answers "where he makes the most mistakes" |
+| J4.28 | **The AI listens to information in the conversation and proposes it** | the pending issue appears in the contact record WITH the excerpt that the person wrote; nothing is recorded until someone decides (`confirmar-dado-do-contato.spec.ts`, executed 2026-08-07) |
+| J4.29 | Confirm the suggestion | the data enters the form, survives the reload, and the pending issue disappears — there is no button left for what has already been decided |
+| J4.30 | Discard the suggestion | disappears from the screen **without recording**; the refusal is audited, because "I saw it and decided not to record" is a sign of where the AI is going wrong |
+| J4.26 | **Save a contact's email from the screen** | is saved, appears on the record and survives the reload. It was **500** until 2026-08-06: the handler wrote to `email_normalized`, GENERATED column, and Postgres aborted the entire UPDATE (`contato-salva-email.spec.ts`) |
+| J4.27 | Anonymize a contact (LGPD) | same cause as J4.26 on route `/api/v1/lgpd/anonymize` — **anonymization did not happen**. Fixed; saved by the invariant of generated columns, still **no screen proof** |
+| J4.25 | ⚠️ The entry pipeline of a new org is **e-commerce** | `fn_seed_default_pipeline_for_org` sows "Requests" with *Abandoned cart · Paid · In separation…*. In a clinic or real estate agency, the lead is born in **"Abandoned cart"**. Found on 2026-08-06 when proving J4.22; repair is a product decision (spec 17 step 4) |
+| J4.36 | **Edit pipeline fields via the conversation bar** | only customized ones (`settings.fields`) appear as inputs; title/value remain in the dossier. Save writes `custom_fields` to the same PATCH as the board and the relay section · `tests/unit/inbox-campos-lead.test.tsx` |
+| J4.37 | **Marking as lost offers the reasons for the FUNIL** (#918) | the window lists `settings.lost_reasons` of the card's pipeline, rejects in "Other" the text that the trigger would deny (22023) and says where to register a new reason; confirm writes the reason with the operator text · `tests/e2e/motivos-de-perda-do-funil.spec.ts` (SPECS_PARTE_1) + `tests/unit/kanban-motivos-de-perda-do-funil.test.tsx` (9 cases). Evidence: `evidence/motivos-de-perda-do-funil/` |
+| J4.40 | ✅ **"Extra loss reasons" for the ORGANIZATION has left the screen** | The field recorded `organizations.settings.lost_reasons_extra`, which no one read: `fn_validate_lost_reason_required` accepts canonical ∪ `crm_pipelines.settings.lost_reasons`, and the lose window reads the pipeline by `useMotivosDePerdaDoFunil`. Of the two outputs that this item recorded — the trigger unite organization ∪ pipeline, or the leave field —, the second was taken: maintaining two almost homonymous fields, one that is valid and one that is not, costs more than the reach per organization delivered, and the reason for loss is pipeline vocabulary (this is what the loss report groups). The data already recorded remains on the line, untouched, and becomes reachable again if the other output is chosen one day |
+| J4.39 | **Batch tag offers tags that already exist** (#852, item 3) | The "Tag…" menu lists up to 10 tags for the board's leads and typing filters. ⚠️ Defect found IN SCREENING and measured in jsdom: the Radix menu typeahead stole focus from the field on the first key (typing "goo" left "g" in the field) and Enter applied the MENU tag to all selected · `tests/unit/tag-em-lote-mostra-existentes.test.tsx` (4 cases, one of them at the point of use). **Screen test missing**: open the board with ≥12 different tags, select 2 cards, type a new tag that starts like an existing one and check the entire text in the field |
+| J4.38 | **Delete a card from the card menu itself, including on touch** (#910) | the actions button is visible without hover on a touch device (COMPUTED opacity, not the `className` string) and the menu has "Delete", which opens the `AlertDialog` of the destructive doctrine · `tests/e2e/lote-no-quadro-do-funil.spec.ts` (touch block) + `tests/unit/kanban-card-excluir.test.tsx` (5 cases). Evidence: `evidence/excluir-card-no-toque/` |
+| J4.42 | **The archived pipeline has a back door** (#979) | The "Archived Funnels (N)" drawer appears CLOSED on the Funnels screen, opens with a click, and from there the pipeline returns to the live list (surviving the reload) or is deleted once and for all with the confirmation panel. The two assertions that prevent regression: the archived **does not** appear in the work list **nor in the import destination selector** (the leak that the PRs #941/#944 took from other screens), and whoever is `agent` does not see the drawer or the name of the archived pipeline. `tests/e2e/funil-arquivado-volta-pela-tela.spec.ts` (SPECS_PARTE_4) + `tests/unit/funil-arquivado-caminho-de-volta.test.ts` (4 cases, the route rule). The spec records measurements (`getBoundingClientRect`) and captures at `.superpowers/evidence/funil-arquivado-volta/`. ⚠️ **WRITTEN IN THIS DELIVERY AND NOT YET EXECUTED** — no job has invoked it so far, and local greenery doesn’t exist either; The first round of `e2e` decides. If she fails due to the environment, her place is `FORA_DO_CI` WITH the reason measured, never a preventive exclusion |
+| J4.41 | **Drag the same card twice in a row** (#916, PR #919) | the second drag, done right after the first and with the frame refetch held (the slow network of a distant VPS), responds `200` and the card reaches the third stage, without the warning "modified by another user" and without reloading the page; the bank holds the final stage. `tests/e2e/kanban-owner-filter.spec.ts`, own hopper, dragging by `@hello-pangea/dnd` keyboard (executed 2026-09-16, `baseline.sql` cool environment). Evidence: `evidence/arrastar-duas-vezes/01-depois-do-primeiro.png` (the card in the second stage, after the first drag) and `evidence/arrastar-duas-vezes/02-depois-do-segundo.png` (in the third, after the second) |
+| J4.43 | **Move steps through the card menu, on your cell phone** ("Move to…") | the spec snakes, at 390px: the "⋯" button hits 21px from the center (44px area, for `elementFromPoint`), each menu step is ≥44px, the card enters at the END of the entire step and the loss step opens the reason window before any `POST /move`; dragging to loss also opens the window, and the reopened business does not reuse the reason for the previous loss. Spec: `tests/e2e/qa-l12-funil.spec.ts` (touch block and #935 path 2), unit `tests/unit/mover-etapa-pelo-menu.test.tsx` |
 
-## J5 — Time: convites e atuação de atendentes `[P0]` (convite) / `[P1]` (rotina)
+## J5 — Team: invitations and attendant performance `[P0]` (invitation) / `[P1]` (routine)
 
-| # | Caso | Expectativa |
+| # | Case | Expectation |
 |---|------|-------------|
-| J5.1 | Admin convida atendente pela UI (sem Resend) | UI diz a verdade + accept_url copiável |
-| J5.2 | Convidado abre link, cria sessão, aceita | vira membro agent, cai no inbox |
-| J5.3 | Atendente vê APENAS fila + suas conversas | escopo RLS na prática; a leitura de mídia também é exercitada pela rota real em `tests/e2e/inbox-scope.spec.ts`, com recursos sintéticos. **Execução confirmada:** [CI de 2026-10-26, parte 1](https://github.com/melgarafael/DeskcommCRM/actions/runs/40415056701/job/121895249691), caso de mídia em 5,5s, sem repetição. O teste de rota com Storage dublê está em `tests/unit/midia-da-mensagem-isolamento.test.ts` |
-| J5.4 | Atendente dá claim numa conversa da fila | claim ok; 2º atendente levando 409 amigável |
-| J5.5 | Transferir conversa pra colega | imediata, contador de não-lidas zera pro novo dono |
-| J5.6 | Atendente tenta ver billing/api-tokens | 403 página amigável |
-| J5.7 | Revogar atendente | perde acesso na hora (próxima navegação) |
-| J5.8 | Revogar último admin | bloqueado com explicação |
-| J5.9 | Link de convite expirado/adulterado | tela clara, sem stack |
-| J5.10 `[P0]` | Convite pendente aparece na aba **Membros** | seção "Convites" lista e-mail, papel, interface, status (Pendente/Aceito/Expirado/Revogado), data de envio e de expiração, quem convidou · antes só existia numa lista efêmera dentro do modal "Convidar membros" · `lib/team/convite-status.test.ts` + `tests/e2e/invite-lifecycle.spec.ts` casos 13–16 |
-| J5.11 `[P0]` | E-mail do convite **não saiu** (VPS sem Resend) | a linha mostra "Não saiu" + botão **Copiar link** ali mesmo (usa `team_invites.email_dispatched`, antes só legível no `api_audit_log`) — o admin não fica achando que enviou |
-| J5.12 | Admin **revoga** um convite pendente | `POST /api/v1/team/invites/[id]/revoke` marca `revoked_at`; o aceite passa a recusar o token mesmo dentro da validade; audita `member.invite_revoked` |
-| J5.13 | Admin **reenvia** um convite | `POST /api/v1/team/invites/[id]/resend` re-assina o mesmo `invite_id`, renova 24h, audita `member.invited`; reconvidar o mesmo e-mail pendente pela tela de convite RENOVA a linha (índice único parcial) |
-| J5.14 | Manager vê a lista, mas não as ações | leitura é `team_invites_select` (manager+); reenviar/revogar são admin-only (403) |
+| J5.1 | Admin invites attendant via UI (without Resend) | UI tells the truth + accept_url copiable |
+| J5.2 | Guest opens link, creates session, accepts | become an agent member, go to inbox |
+| J5.3 | Attendant sees ONLY the queue + your conversations | RLS scope in practice; media reading is also exercised via the real route at `tests/e2e/inbox-scope.spec.ts`, with synthetic resources. **Execution confirmed:** [CI 2026-10-26, part 1](https://github.com/melgarafael/DeskcommCRM/actions/runs/40415056701/job/121895249691), media case in 5.5s, no repeat. The route test with Storage stunt is at `tests/unit/midia-da-mensagem-isolamento.test.ts` |
+| J5.4 | Attendant makes a claim during a conversation in the queue | claim ok; 2nd attendant taking friendly 409 |
+| J5.5 | Transfer conversation to colleague | immediate, unread counter resets for new owner |
+| J5.6 | Attendant tries to see billing/api-tokens | 403 friendly page |
+| J5.7 | Revoke attendant | instantly loses access (next navigation) |
+| J5.8 | Revoke last admin | blocked with explanation |
+| J5.9 | Expired/tampered invite link | clear screen, no stack |
+| J5.10 `[P0]` | Pending invitation appears in the **Members** tab | "Invitations" section lists email, role, interface, status (Pending/Accepted/Expired/Revoked), sending and expiration date, who invited · previously only existed in an ephemeral list within the "Invite members" modal · `lib/team/convite-status.test.ts` + `tests/e2e/invite-lifecycle.spec.ts` cases 13–16 |
+| J5.11 `[P0]` | Invitation email **did not go out** (VPS without Resend) | the line shows "Not sent" + **Copy link** button right there (uses `team_invites.email_dispatched`, previously only readable on `api_audit_log`) — the admin doesn't think it sent |
+| J5.12 | Admin **revokes** a pending invite | `POST /api/v1/team/invites/[id]/revoke` marks `revoked_at`; the acceptor starts to reject the token even within the validity period; audit `member.invite_revoked` |
+| J5.13 | Admin **resends** an invite | `POST /api/v1/team/invites/[id]/resend` re-sign the same `invite_id`, renew 24 hours, audit `member.invited`; re-invite the same pending email via the invite screen RENEW the row (unique partial index) |
+| J5.14 | Manager sees the list, but not the actions | reading is `team_invites_select` (manager+); resend/revoke are admin-only (403) |
 
-### J5.15 `[P0]` — Convite SMTP em Docker com hostname curto
+### J5.15 `[P0]` — SMTP invitation on Docker with short hostname
 
-Falha observada na release 1.48.0: conexão e autenticação SMTP passavam, mas seis
-convites aceitos pelo servidor foram classificados como `filtered` pelo router
-HostGator `fightspamHG`. O Nodemailer, sem `name` explícito e com hostname Docker
-curto, usava EHLO `[127.0.0.1]`. `email_dispatched=true` atesta aceitação SMTP,
-não entrega na caixa de entrada.
+Failure observed in release 1.48.0: SMTP connection and authentication passed, but six
+invitations accepted by the server were classified as `filtered` by the router
+HostGator `fightspamHG`. Nodemailer, without explicit `name` and with hostname Docker
+short, used EHLO `[127.0.0.1]`. `email_dispatched=true` attests SMTP acceptance,
+does not deliver to inbox.
 
-Correção: `lib/email/smtp.ts` identifica envio e verificação com o hostname de
-`env.NEXT_PUBLIC_APP_URL`, já configurado pelo instalador. A opção é lida do
-ambiente validado em runtime; não exige novo campo nem ajuste de compose.
-`tests/unit/smtp-identifica-a-instalacao.test.ts` usa Nodemailer real e receptor
-TCP local: mede EHLO, envio de mensagem, verificação sem envio, URL com porta/caminho,
-literais IPv4/IPv6, fallback local, cache e ausência de configuração.
+Correction: `lib/email/smtp.ts` identifies sending and verification with the hostname of
+`env.NEXT_PUBLIC_APP_URL`, already configured by the installer. The option is read from
+runtime validated environment; does not require a new field or compose adjustment.
+`tests/unit/smtp-identifica-a-instalacao.test.ts` uses real Nodemailer and receiver
+Local TCP: measures EHLO, message sending, check without sending, URL with port/path,
+literals IPv4/IPv6, local fallback, cache and no configuration.
 
-**Evidência externa em 25/09/2026:** teste controlado com FQDN recebeu `success` no
-rastreamento do provedor e confirmação de recebimento pelo destinatário. Após o
-workaround equivalente de hostname no contêiner da instalação, quatro convites
-reenviados pelo endpoint oficial tiveram `success` no gateway. Isso valida o
-mecanismo; o patch de código deste PR foi exercitado no receptor local. **Não medido:**
-entrega desses quatro convites nas caixas finais, todos os provedores e uma nova
-jornada Playwright em instalação fresca. Nenhum endereço ou token real é necessário
-para reproduzir o teste local.
+**External evidence on 09/25/2026:** controlled test with FQDN received `success` in
+provider tracking and confirmation of receipt by the recipient. After the
+hostname equivalent workaround in installation container, four invites
+resent by the official endpoint had `success` on the gateway. This validates the
+mechanism; the code patch of this PR was exercised on the local receiver. **Not measured:**
+delivery of these four invitations in the final boxes, all providers and a new
+journey Playwright on fresh installation. No real address or token required
+to replay the local test.
 
-### J5.16 `[P0]` — O link de senha, convite e cadastro resiste ao verificador do Hotmail/Outlook (#2183)
+### J5.16 `[P0]` — Password, invitation and registration link resists Hotmail/Outlook scanner (#2183)
 
-O verificador de links do Outlook/Hotmail abre o link do e-mail antes da pessoa e gastava o token de uso único: quem clicava depois recebia "link expirado". O link agora leva à tela **Confirmar acesso** (`/login/continuar`), e só o botão **Continuar** (POST) gasta o token. Prova pela tela, num build de produção com o `baseline.sql` (contribuição de @fabianmartinelli-fm):
+The Outlook/Hotmail link checker opens the email link before the person does and uses up the single-use token: anyone who clicks later receives an "expired link". The link now leads to the **Confirm access** (`/login/continuar`) screen, and only the **Continue** (POST) button spends the token. Prove it on screen, in a production build with `baseline.sql` (contributed by @fabianmartinelli-fm):
 
-- `evidence/2026-10-03-link-resiste-a-verificador/01-confirmar-acesso.png` — a tela que o link abre, depois que o verificador já seguiu o link;
-- `evidence/2026-10-03-link-resiste-a-verificador/02-definir-nova-senha.png` — o Continuar leva à definição de senha com o token ainda válido;
-- `evidence/2026-10-03-link-resiste-a-verificador/03-confirmar-acesso-celular.png` — a mesma tela no celular.
+- `evidence/2026-10-03-link-resiste-a-verificador/01-confirmar-acesso.png` — the screen that the link opens, after the verifier has already followed the link;
+- `evidence/2026-10-03-link-resiste-a-verificador/02-definir-nova-senha.png` — Continue leads to password definition with the token still valid;
+- `evidence/2026-10-03-link-resiste-a-verificador/03-confirmar-acesso-celular.png` — the same screen on the cell phone.
 
-## J6 — Webhooks: receber, automatizar, provar `[P0]`
+## J6 — Webhooks: receive, automate, prove `[P0]`
 
-| # | Caso | Expectativa |
+| # | Case | Expectation |
 |---|------|-------------|
-| J6.1 | Criar fonte de dados pela UI | URL pública + snippets exibidos |
-| J6.2 | "Enviar lead de teste" | toast de sucesso + lead visível no Kanban + feed atualiza |
-| J6.3 | POST externo real (curl de "Zapier") | lead entra; feed mostra recebimento; idempotência por external_id |
-| J6.4 | HMAC: fonte com secret + assinatura errada | 401; feed marca inválido |
-| J6.17 | **`[P0]` Ligar a assinatura da fonte pela tela, e ela valer de verdade** | quem administra gera o segredo em Automações › Receber dados, vê o valor UMA vez e copia. Com o valor lido da própria tela: sem segredo → 200 (controle), com segredo e sem assinar → 401, assinatura de outro segredo → 401, assinado → 200. Reabrir mostra o estado e nenhum valor; remover devolve o 200 · `tests/e2e/fonte-de-captacao-assina-os-envios.spec.ts` (SPECS_PARTE_6) + `tests/unit/fonte-de-webhook-assinatura-hmac.test.tsx` (12 casos). Evidência: `evidence/assinatura-da-fonte-de-captacao/1-assinatura-desligada.png`, `evidence/assinatura-da-fonte-de-captacao/2-segredo-uma-vez.png`, `evidence/assinatura-da-fonte-de-captacao/3-reaberto-sem-valor.png`, `evidence/assinatura-da-fonte-de-captacao/4-assinatura-removida.png`. **Achado da própria execução:** o rig do e2e não gravava `nuvemshop_oauth_key` em `private.app_secrets` — a chave que o `install.sh` cria em toda VPS —, então "Gerar segredo" respondia 422 `encryption_unavailable` aqui e funcionaria no cliente. O rig media um produto que não existe; corrigido em `scripts/gerar-env-e2e.sh` |
-| J6.5 | Criar regra: lead com utm instagram → tag | regra nasce pausada; ativar pelo switch |
-| J6.6 | Drain roda → regra executa | tag aplicada; aba Atividade mostra run Sucesso |
-| J6.7 | Ação call_webhook → receiver local REAL | payload chega no receiver; envelope sem org_id/cpf |
-| J6.8 | call_webhook com URL interna (SSRF) | bloqueado com erro claro |
-| J6.9 | Run falho → botão Reenviar | novo run; sucesso após receiver voltar |
-| J6.10 | Automação SEM cron configurado | hoje: morre em silêncio — **candidato a bug de produto** |
-| J6.11 | **Automação com envio que FALHA** (WhatsApp fora do ar) | aba Atividade diz **Falhou**, com a frase que explica o que conferir — nunca "Sucesso". Achado do relato de 2026-08-24: dizia Sucesso com a mensagem em `failed` (`automacao-diz-a-verdade.spec.ts`) |
-| J6.12 | Automação adiada pela janela de envio do número | aba Atividade mostra **Aguardando horário** com o instante da nova tentativa — antes não gravava linha nenhuma e a tela ficava vazia |
-| J6.13 | Formulário preenchido entra | aba **Leads recebidos** mostra a linha com quem/contato/fonte/quando/origem; o painel traz TODOS os campos, IP, página e UTM (`historico-de-captacao.spec.ts`) |
-| J6.14 | **Formulário com campos que o mapeamento não reconhece** | a captação aparece como **Não entrou**, com o motivo em português e os campos crus — antes o site recebia 400 e não sobrava rastro nenhum na tela |
-| J6.15 | `viewer` tenta abrir o histórico | redirecionado; a RLS de `webhook_lead_captures` exige `manager` (o formulário é PII) |
-| J6.16 | Ação **"Mensagem escrita pela IA"** no ENTÃO | pede agente publicado + número + o contexto do que fazer com os dados; o agente sabe que é abordagem pós-formulário |
-| J6.17 | **Formulário do Elementor Pro** (ação "Webhook", `fields[id][value]`) | o lead ENTRA com nome, telefone e e-mail — antes o webhook respondia 400 "Nenhum campo mapeável" e nenhum lead nascia (achado de 2026-09-30, com envio real). **Unit verde** (`lib/webhooks/elementor.test.ts`, com sabotagem); **NÃO provado pela tela nem pela rota com banco** — sem Docker na sessão que escreveu |
-| J6.18 | **JetFormBuilder**, envio REAL (página publicada) | o lead entra sem `__refer`/`__form_id`/`__is_ajax` no card. **Medido em envio real** que name/phone/email já eram reconhecidos; o lixo interno só some com a mudança. Na PRÉVIA do editor o JetFormBuilder manda só os campos internos e a captação aparece "Não entrou" — é o comportamento dele, não defeito do CRM |
-| J6.19 | Painel da captação, campo **já cadastrado** no funil | a linha mostra o rótulo do funil, não a chave crua. Unit com RTL (`CapturaDetail.test.tsx`); **tela real NÃO executada** |
-| J6.20 | Painel da captação, campo **novo** → "Cadastrar como campo do lead" | grava o que já existia MAIS o campo, a partir da leitura fresca do funil; some o botão para nome que a API recusaria. Unit com RTL; **tela real NÃO executada** |
-| J6.21 | `{{servico}}` numa mensagem de automação | resolve o campo do lead; `{{nome}}` e o caminho longo seguem iguais. Unit (`template.test.ts`) |
-| J6.22 | Ação "Mensagem escrita pela IA" com campo cadastrado | a IA recebe "Serviço que precisa: …" em vez de `servico: …`. Unit com banco dublê (`dados-do-formulario.test.ts`) |
+| J6.1 | Create data source via UI | Public URL + snippets displayed |
+| J6.2 | "Send test lead" | success toast + lead visible in Kanban + feed updates |
+| J6.3 | real external POST ("Zapier" curl) | lead enters; feed shows receipt; idempotence by external_id |
+| J6.4 | HMAC: source with secret + wrong signature | 401; Invalid tag feed |
+| J6.17 | **`[P0]` Turn on the font's signature on the screen, and it's really valid** | whoever administers generates the secret in Automations › Receive data, sees the value ONCE and copies it. With the value read from the screen itself: without secret → 200 (control), with secret and unsigned → 401, signature of another secret → 401, signed → 200. Reopening shows the state and no value; remove returns 200 · `tests/e2e/fonte-de-captacao-assina-os-envios.spec.ts` (SPECS_PARTE_6) + `tests/unit/fonte-de-webhook-assinatura-hmac.test.tsx` (12 cases). Evidence: `evidence/assinatura-da-fonte-de-captacao/1-assinatura-desligada.png`, `evidence/assinatura-da-fonte-de-captacao/2-segredo-uma-vez.png`, `evidence/assinatura-da-fonte-de-captacao/3-reaberto-sem-valor.png`, `evidence/assinatura-da-fonte-de-captacao/4-assinatura-removida.png`. **Finding from the execution itself:** the e2e rig did not write `nuvemshop_oauth_key` to `private.app_secrets` — the key that `install.sh` creates on every VPS —, so "Generate secret" responded 422 `encryption_unavailable` here and would work on the client. The rig measures a product that does not exist; fixed in `scripts/gerar-env-e2e.sh` |
+| J6.5 | Create rule: lead with utm instagram → tag | rule is born slowly; activate by switch |
+| J6.6 | Drain wheel → rule executes | applied tag; Activity tab shows run Success |
+| J6.7 | Action call_webhook → local receiver REAL | payload arrives at the receiver; envelope without org_id/cpf |
+| J6.8 | call_webhook with internal URL (SSRF) | blocked with clear error |
+| J6.9 | Run failed → Resend button | new run; success after receiver returns |
+| J6.10 | Automation WITHOUT cron configured | today: dies in silence — **product bug candidate** |
+| J6.11 | **Automation with sending that FAILS** (WhatsApp offline) | Activity tab says **Failed**, with the phrase that explains what to check — never "Success". Report found on 2026-08-24: it said Success with the message at `failed` (`automacao-diz-a-verdade.spec.ts`) |
+| J6.12 | Automation delayed by number submission window | Activity tab shows **Waiting for time** with the time of the new attempt — before it didn't record any lines and the screen was blank |
+| J6.13 | Completed form enter | **Leads received** tab shows the line with who/contact/source/when/origin; the panel brings ALL fields, IP, page and UTM (`historico-de-captacao.spec.ts`) |
+| J6.14 | **Form with fields that the mapping does not recognize** | the capture appears as **Did not enter**, with the reason in Portuguese and the fields raw — before the site received 400 and there was no trace left on the screen |
+| J6.15 | `viewer` tries to open the history | redirected; `webhook_lead_captures` RLS requires `manager` (form is PII) |
+| J6.16 | Action **"Message written by AI"** in THEN | asks for published agent + number + the context of what to do with the data; the agent knows it is a post-form approach |
+| J6.17 | **Elementor Pro Form** ("Webhook" action, `fields[id][value]`) | the lead ENTERS with name, telephone number and email — previously the webhook responded with 400 "No mappable fields" and no lead was born (found on 2026-09-30, with actual sending). **Green Unit** (`lib/webhooks/elementor.test.ts`, with sabotage); **NOT proven by the screen or the bank route** — without Docker in the session you wrote |
+| J6.18 | **JetFormBuilder**, REAL submission (published page) | the lead enters without `__refer`/`__form_id`/`__is_ajax` on the card. **Measured in real sending** that name/phone/email were already recognized; internal trash only disappears with change. In the editor's PREVIEW, JetFormBuilder sends only the internal fields and the capture appears "Not entered" — it's his behavior, not a CRM defect |
+| J6.19 | Capture panel, field **already registered** in the pipeline | the line shows the hopper label, not the raw key. Unit with RTL (`CapturaDetail.test.tsx`); **real screen NOT executed** |
+| J6.20 | Capture panel, **new** field → "Register as lead field" | records what already existed PLUS the field, based on the fresh reading of the pipeline; add the button to name the API would refuse. Unit with RTL; **real screen NOT executed** |
+| J6.21 | `{{servico}}` in an automation message | resolves the lead field; `{{nome}}` and the long path remain the same. Unit (`template.test.ts`) |
+| J6.22 | Action "Message written by AI" with registered field | the AI receives "Service you need: …" instead of `servico: …`. Unit with stunt bench (`dados-do-formulario.test.ts`) |
 
-## J8 — O cliente não morre por falta de resposta `[P1]`
+## J8 — The customer does not die due to lack of response `[P1]`
 
-Contexto do código: pacote `reter` do catálogo (IA 360 · wave 2). A demanda esfria, o
-agente marca o retorno pela capacidade que o dono ligou na tela, o humano vê e pode
-desmarcar, e o agente descobre que desmarcaram. Spec: `tests/e2e/retorno-anti-morte.spec.ts`
-(seed pela capacidade REAL — `scripts/seed-e2e-retorno.ts`, nunca INSERT à mão).
+Code context: catalog package `reter` (IA 360 · wave 2). Demand cools,
+agent marks the return by the capacity that the owner turned on the screen, the human sees it and can
+uncheck, and the agent discovers that they unchecked. Spec: `tests/e2e/retorno-anti-morte.spec.ts`
+(seed by REAL capacity — `scripts/seed-e2e-retorno.ts`, never INSERT by hand).
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J8.1 | Negócio 5 dias sem movimento com retorno marcado pelo agente | Radar mostra **"Em voo"** e "Assistente retorna em 2d" — não "crítico" | PASS |
-| J8.2 | Linha do tempo do negócio após o agendamento | entrada `Retorno agendado — <motivo>`, com o agente nomeado | PASS |
-| J8.3 | Fila de acompanhamento mostra a promessa | linha "Promessa" com status **Agendada** e botão Cancelar | PASS |
-| J8.4 | Humano desmarca pela fila | diálogo diz o que acontece; status vira **Cancelada** (não "Concluída") | PASS |
-| J8.5 | O agente consulta os retornos depois do cancelamento | vê `situacao: cancelado` **com o motivo** — é o que o impede de reagendar | PASS |
-| J8.6 | Repetir a jornada | seed reseta o retorno; o teste roda de novo sem intervenção | PASS |
+| J8.1 | Business 5 days without movement with return scheduled by the agent | Radar shows **"In flight"** and "Assistant returns in 2d" — not "critical" | PASS |
+| J8.2 | Business timeline after scheduling | entry `Retorno agendado — <motivo>`, with agent named | PASS |
+| J8.3 | Follow-up queue shows promise | "Promise" line with status **Scheduled** and Cancel button | PASS |
+| J8.4 | Human deselects from line | dialogue tells what happens; status becomes **Cancelled** (not "Completed") | PASS |
+| J8.5 | Agent queries returns after cancellation | see `situacao: cancelado` **with the reason** — it's what stops you from rescheduling | PASS |
+| J8.6 | Repeat the journey | seed resets the return; the test runs again without intervention | PASS |
 
-Evidência: `.superpowers/evidence/w2-retorno-{no-radar,na-fila-agendada,dialogo-de-cancelamento,na-fila-cancelada}.png`.
+Evidence: `.superpowers/evidence/w2-retorno-{no-radar,na-fila-agendada,dialogo-de-cancelamento,na-fila-cancelada}.png`.
 
-**Sabotagem que confirma que o caso não passa por acaso:** devolvendo `podeCancelar` ao
-estado anterior à wave (promessa não cancelável), J8.4 reprova com timeout no clique —
-1 failed / 1 passed. Restaurado, 2 passed.
-## J8 — Passar o atendimento para uma pessoa, e receber de volta `[P1]`
+**Sabotage that confirms that the case does not happen by chance:** returning `podeCancelar` to the
+state before the wave (non-cancellable promise), J8.4 fails with timeout on click —
+1 failed / 1 passed. Restored, 2 passed.
+## J8 — Pass the service to one person, and receive it back `[P1]`
 
-Contexto do código: o agente abre um chamado (`agent_cases`) quando esbarra num
-bloqueio; a passagem em si (`performHumanHandoff` / `triggerHandoff`) liga **três**
-travas — `contacts.force_human`, `conversations.bot_silenced_until` e
-`assignee_kind='user'`. A volta é `POST /conversations/[id]/reactivate-bot`, hoje
-atrás do botão "Devolver ao automático" no cabeçalho da conversa.
+Code context: the agent opens a ticket (`agent_cases`) when he encounters a
+blocking; the passage itself (`performHumanHandoff` / `triggerHandoff`) connects **three**
+locks — `contacts.force_human`, `conversations.bot_silenced_until` and
+`assignee_kind='user'`. The return is `POST /conversations/[id]/reactivate-bot`, today
+behind the "Return to automatic" button in the conversation header.
 
 Spec: `tests/e2e/escalacao-ciclo.spec.ts`. Seed: `scripts/seed-e2e-escalacao.ts`
-(chama as funções REAIS `openCase` e `performHumanHandoff` — um seed que ligasse
-as travas com `UPDATE` próprio provaria o teste contra uma cópia da regra).
-Evidência: `.superpowers/evidence/ia-360-w3/`.
+(calls the REAL functions `openCase` and `performHumanHandoff` — a seed that would call
+locks with `UPDATE` itself would prove the test against a copy of the rule).
+Evidence: `.superpowers/evidence/ia-360-w3/`.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J8.1 | O chamado aberto pelo agente aparece em `/app/ai/cases` | linha na fila com o título e o bloqueio | PASS |
-| J8.2 | A pessoa escolhe "Concluí" e escreve o que combinou | o chamado fecha (`resolved`) e o texto fica registrado | PASS |
-| J8.3 | A conversa DIZ que o automático está pausado | aviso visível no cabeçalho — conversa com o robô calado não pode ter a cara de uma conversa normal | FAIL(BUG-04) → PASS |
-| J8.4 | Existe caminho de volta pela tela | botão "Devolver ao automático" | FAIL(BUG-04) → PASS |
-| J8.5 | Devolver solta as **três** travas | `force_human=false`, silêncio nulo, dono nulo, `assignee_kind='ai'` | FAIL(BUG-01) → PASS |
-| J8.6 | A volta aparece na linha do tempo do negócio | atividade "Voltou para o atendimento automático" | FAIL(BUG-02) → PASS |
-| J8.7 | A **ida** aparece na linha do tempo | atividade "Passou para humano" também pelo caminho do harness/casos | FAIL(BUG-05) → PASS |
-| J8.8 | O agente retoma **sabendo** o que a pessoa fez | a abertura do turno (`ritualBlocks`) cita a decisão dela, sem apagar o acumulado anterior | PASS |
-| J8.9 | Status da conversa escalada em português | o cabeçalho mostrava `pending` cru | FAIL → PASS |
-| J8.10 | **O cliente é AVISADO antes de a IA sair de campo** | mensagem ao lead dizendo que uma pessoa vai assumir, ANTES do silêncio | FAIL(BUG-06) → PASS |
-| J8.11 | O aviso respeita o motivo | quem pediu para PARAR recebe confirmação da parada, não oferta de atendente | FAIL(BUG-06) → PASS |
-| J8.12 | O aviso respeita a equipe real | conta sem ninguém configurado não recebe promessa de contato | FAIL(BUG-06) → PASS |
-| J8.13 | A passagem por SENTIMENTO abre item na Central | `triggerHandoff` não abria nenhum — cliente sem resposta E time sem sinal | FAIL(BUG-07) → PASS |
+| J8.1 | The ticket opened by the agent appears in `/app/ai/cases` | line in queue with title and lock | PASS |
+| J8.2 | The person chooses "I'm done" and writes what they agreed | the call closes (`resolved`) and the text is recorded | PASS |
+| J8.3 | The conversation SAYS that the automatic is paused | warning visible in the header — conversation with the silent robot cannot have the appearance of a normal conversation | FAIL(BUG-04) → PASS |
+| J8.4 | There is a way back through the screen | "Return to automatic" button | FAIL(BUG-04) → PASS |
+| J8.5 | Returning releases the **three** latches | `force_human=false`, null silence, null owner, `assignee_kind='ai'` | FAIL(BUG-01) → PASS |
+| J8.6 | The return appears on the business timeline | "Returned to automatic attendance" activity | FAIL(BUG-02) → PASS |
+| J8.7 | The **going** appears on the timeline | activity "It became human" also via the harness/cases | FAIL(BUG-05) → PASS |
+| J8.8 | The agent resumes **knowing** what the person did | the opening of the shift (`ritualBlocks`) mentions her decision, without erasing the previous accumulation | PASS |
+| J8.9 | Escalated conversation status in Portuguese | the header showed `pending` raw | FAIL → PASS |
+| J8.10 | **The customer is WARNED before the AI leaves the field** | message to the lead saying that someone will take over, BEFORE the silence | FAIL(BUG-06) → PASS |
+| J8.11 | The notice respects the reason | whoever asked to STOP receives confirmation of the stop, not an offer from an attendant | FAIL(BUG-06) → PASS |
+| J8.12 | Notice respects the real team | account without anyone configured does not receive contact promises | FAIL(BUG-06) → PASS |
+| J8.13 | Going through SENTIMENTO opens an item in Central | `triggerHandoff` didn't open any — client with no response AND team with no signal | FAIL(BUG-07) → PASS |
 
-Bugs desta jornada estão detalhados em `HANDOFF-ia-360.md` (BUG-01 a BUG-05) e em
+Bugs for this journey are detailed in `HANDOFF-ia-360.md` (BUG-01 to BUG-05) and in
 `HANDOFF-handoff-avisa-o-lead.md` (BUG-06, BUG-07).
 
-### BUG-06 — a passagem para humano era MUDA (2026-08-26)
+### BUG-06 — the transition to human was MUTE (2026-08-26)
 
-Achado pelo dono do produto, em duas conversas reais na mesma hora, e a medição
-no banco de produção mostrou que **são dois motores, não um**:
+Found by the product owner, in two real conversations at the same time, and the measurement
+on the production bench it showed that **there are two engines, not one**:
 
 ```
 status  | bot_silenced_until | last_handoff_reason | force_human
@@ -410,212 +410,212 @@ open    | infinity           | requested_human     | t     <- performHumanHandof
 pending | infinity           | low_sentiment       | f     <- triggerHandoff (CRM, supabase-js)
 ```
 
-O pior caso não foi o pedido explícito: foi o do sentimento. Às 14:50:32 o agente
-PERGUNTOU o e-mail do cliente; às 14:51:01 o worker de sentimento disparou o
-handoff; às 14:51:27 o e-mail chegou e o turno foi pulado. Ele respondeu uma
-pergunta da própria IA para o vazio.
+The worst case was not the explicit request: it was the feeling. At 14:50:32 the agent
+ASKED for the customer's email; at 14:51:01 the sentiment worker fired the
+handoff; at 14:51:27 the email arrived and the shift was skipped. He responded one
+question from the AI itself into the void.
 
-**A ordem é obrigatória:** `performHumanHandoff` grava `force_human`, e o gate 1
-da cadeia de envio o relê a cada tentativa — avisar depois é avisar ninguém.
-Provado por sabotagem em `evidence/handoff-avisa-antes/sabotagem-ordem-invertida.txt`.
+**The order is mandatory:** `performHumanHandoff` writes `force_human`, and gate 1
+of the sending chain the relay with each attempt — warning later is warning no one.
+Proven by sabotage at `evidence/handoff-avisa-antes/sabotagem-ordem-invertida.txt`.
 
 Guardas: `tests/invariants/handoff-avisa-o-lead.test.ts` (turno real contra
 Postgres do baseline), `tests/unit/handoff-avisa-o-lead.test.ts` (varredura AST
-dos dois motores), `tests/unit/aviso-ao-lead.test.ts` (o texto) e
-`tests/unit/aviso-so-quando-a-ia-falou.test.ts` (as duas guardas do lado do CRM:
-sem fala prévia da IA na conversa o aviso não sai — numa instalação real, o
-sentimento disparou a passagem numa organização sem agente publicado e o cliente
-recebeu "já acionei o time" do nada; a exceção é a passagem pedida por agente
-externo via MCP, cujas falas são gravadas como `system` —, e no máximo um aviso
-por conversa a cada 24 h, contado no banco, sem contar aviso `failed`).
+of the two engines), `tests/unit/aviso-ao-lead.test.ts` (the text) and
+`tests/unit/aviso-so-quando-a-ia-falou.test.ts` (the two guards on the CRM side:
+without prior speech by the AI in the conversation, the warning does not come out — in a real installation, the
+feeling triggered the passage in an organization without a published agent and the client
+received "I've already activated the team" out of nowhere; the exception is the ticket requested by an agent
+external via MCP, whose lines are recorded as `system` —, and at most one warning
+per conversation every 24 hours, counted at the bank, not counting notice `failed`).
 
 ---
 
-## J11 — Saber quem está no comando da conversa `[P0]`
+## J11 — Knowing who is in charge of the conversation `[P0]`
 
-**Por que P0:** é a leitura que o atendente faz ANTES de qualquer ação, em toda
-conversa que abre. J5.5 cobre transferir e J8 cobre a passagem IA↔humano; nenhuma
-das duas cobria *ler o estado* — e foi exatamente aí que o dono do produto
-relatou as quatro confusões.
+**Because P0:** is the reading that the attendant does BEFORE any action, throughout
+conversation that opens. J5.5 covers transfer and J8 covers AI↔human passage; none
+of both covered *read the status* — and that was exactly when the product owner
+reported the four confusions.
 
-**A causa não era de tela.** Medido no HEAD 927dfa51: `lib/agent-engine/` nunca
-lê `assignee_kind` nem `assigned_to_user_id` (`grep -rn` → rc=1) e
-`fn_conversation_assign` nunca tocava `bot_silenced_until`. Um atendente clicava
-"Assumir" e o atendimento automático continuava respondendo o MESMO cliente — ele
-só calava por 5 minutos deslizantes quando a pessoa ENVIAVA (`extendBotSilence`).
-Nenhum selo de "você está no comando" podia ser verdade enquanto isso valesse.
+**The cause was not screen.** Measured on HEAD 927dfa51: `lib/agent-engine/` never
+reads `assignee_kind` nor `assigned_to_user_id` (`grep -rn` → rc=1) and
+`fn_conversation_assign` never touched `bot_silenced_until`. An attendant would click
+"Take over" and the automatic service continued to respond to the SAME customer — he
+It was only silent for 5 sliding minutes when the person SENT (`extendBotSilence`).
+No "you're in charge" stamp could be true as long as that was true.
 
-Spec: `tests/e2e/inbox-quem-manda.spec.ts` (seed próprio, conversa nova a cada
-execução). Evidência: `.superpowers/evidence/inbox-quem-manda/`.
-Regra na tela: `lib/inbox/comando-da-conversa.ts` (+ 17 casos unitários).
-Regra no banco: `tests/invariants/comando-cala-o-automatico.test.ts` (6 casos).
+Spec: `tests/e2e/inbox-quem-manda.spec.ts` (own seed, new conversation every
+execution). Evidence: `.superpowers/evidence/inbox-quem-manda/`.
+Rule on screen: `lib/inbox/comando-da-conversa.ts` (+ 17 unit cases).
+Rule on the bench: `tests/invariants/comando-cala-o-automatico.test.ts` (6 cases).
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J11.1 | Conversa normal diz quem manda | selo de comando mostra o automático — não a mesma cara de uma conversa largada na fila | PASS |
-| J11.2 | Assumir muda o selo para a PESSOA, com nome | `OwnerBadge` com as iniciais e o nome do atendente | PASS |
-| J11.3 | Assumir **para** o automático de verdade | `bot_silenced_until='infinity'` no banco — a tela mudar de cor não prova que o motor parou | PASS |
-| J11.4 | O selo diz o PORQUÊ, não só que está pausado | "alguém assumiu" / "pausado para este cliente" / "volta em instantes" pedem ações diferentes e tinham a mesma frase | PASS |
-| J11.5 | Existe caminho para DESLIGAR pela tela | botão "Pausar o automático" — antes só existia o de ligar | PASS |
-| J11.6 | A volta existe e limpa o silêncio | "Devolver ao automático" → `bot_silenced_until` nulo | PASS |
-| J11.7 | A troca de comando aparece na linha do tempo | "Assumiu a conversa" com o NOME de quem agiu, não "Você/time" | PASS |
-| J11.8 | O rodízio NÃO cala o automático | `reason='routing'` não mexe no silêncio — senão uma org em round_robin perde a IA inteira | PASS (invariante) |
-| J11.9 | Fechar devolve o comando | o silêncio é limpo ao fechar, senão vaza para o próximo episódio (a ingestão reusa a MESMA linha de conversa) | PASS (invariante) |
+| J11.1 | Normal conversation says who's boss | command seal shows automatic — not the same face as a conversation left in the queue | PASS |
+| J11.2 | Taking over changes the seal to PESSOA, with name | `OwnerBadge` with the attendant's initials and name | PASS |
+| J11.3 | Take over for real automatic | `bot_silenced_until='infinity'` on the bench — the screen changing color does not prove that the engine has stopped | PASS |
+| J11.4 | The seal says WHY, not just that it is paused | "someone took over" / "paused for this client" / "back in a moment" ask for different actions and had the same phrase | PASS |
+| J11.5 | Is there a way to TURN OFF the screen | "Pause automatic" button — previously there was only one to turn on | PASS |
+| J11.6 | The return exists and clears the silence | "Return to automatic" → `bot_silenced_until` null | PASS |
+| J11.7 | The command exchange appears in the timeline | "Took over the conversation" with the NAME of whoever acted, not "You/team" | PASS |
+| J11.8 | The caster DOES NOT shut off the automatic | `reason='routing'` don't touch the silence — otherwise an org in round_robin loses its entire AI | PASS (invariant) |
+| J11.9 | Close returns the command | the silence is cleared when closing, otherwise it leaks into the next episode (the intake reuses the SAME conversation line) | PASS (invariant) |
 
-| J11.10 | A conversa que o automático ESCALOU aparece na Fila | `status='pending'` sem dono entra na aba e é contada pelo badge | FAIL → PASS |
-| J11.11 | O número da fila é o MESMO para o cliente e para a equipe | `getQueuePosition` (o "você é o 5º" que o cliente ouve) e `getQueuePositions` (o "3º" da tela) contam os mesmos estados | FAIL → PASS |
+| J11.10 | The conversation that the automatic ESCALATED appears in the Queue | `status='pending'` without an owner enters the tab and is counted by the badge | FAIL → PASS |
+| J11.11 | Queue number is the SAME for customer and staff | `getQueuePosition` (the "you are the 5th" that the customer hears) and `getQueuePositions` (the "3rd" on the screen) count the same states | FAIL → PASS |
 
-**O achado que esta jornada abriu, e como ele cresceu.** A primeira rodada
-registrou aqui "a conversa escalada não aparece em aba nenhuma" como pendência de
-PR próprio. Ao medir, o defeito era maior e mais barato: a definição de "está na
-fila" estava copiada em SEIS sítios que **não concordavam entre si** — o trigger
-de roteamento do banco e a função que responde ao cliente contavam `open+pending`;
-a aba, o badge, o painel do gerente e a posição mostrada na tela contavam só
-`open`. Daí as duas consequências: a conversa que mais precisa de uma pessoa era a
-única invisível, e o número de fila prometido ao cliente pelo WhatsApp não batia
-com o que a equipe via.
+**The discovery this journey opened up, and how it grew.** The first round
+registered here "the escalated conversation does not appear in any tab" as pending
+Own PR. When measuring, the defect was larger and cheaper: the definition of "is in
+queue" was copied in SIX places that **did not agree with each other** — the trigger
+bank routing and the function that responds to the customer counted `open+pending`;
+the tab, the badge, the manager panel and the position shown on the screen only counted
+`open`. Hence the two consequences: the conversation that needs the most from a person was the
+only invisible, and the queue number promised to the customer by WhatsApp did not match
+with what the team saw.
 
-Conserto: `CONVERSATION_QUEUE_STATUSES` (uma definição, quatro consumidores) +
-separação entre o vocabulário de LEITURA (7 valores, o do banco) e o de ESCRITA
-(5 — quem grava `pending` é o motor, e um cliente REST não pode fingir uma
-escalação). Guardado por `tests/unit/fila-tem-uma-definicao-so.test.ts`, que varre
-o fonte dos quatro sítios e compara o CONJUNTO do trigger com o da constante.
+Conserto: `CONVERSATION_QUEUE_STATUSES` (one definition, four consumers) +
+separation between READING vocabulary (7 values, from the bank) and WRITING vocabulary
+(5 — the engine writes `pending`, and a REST client cannot fake a
+escalation). Guarded by `tests/unit/fila-tem-uma-definicao-so.test.ts`, who sweeps
+the source of the four sites and compares the SET of the trigger with that of the constant.
 
 ---
 
-## J31 — A clínica sai do zero em follow-up sem desenhar um grafo `[P0]`
+## J31 — The clinic leaves scratch in follow-up without drawing a graph `[P0]`
 
-Contexto do código: o motor de follow-up está inteiro desde a 0054, e mesmo assim
-uma instalação nova não tem fluxo NENHUM — ter o primeiro exigia abrir o
-construtor e desenhar nó, ramo e prazo de graça, além de escrever os textos. É
-primeira impressão (`[P0]`) por isso: a tela vazia promete "sem depender de
-alguém lembrar de mandar mensagem" e não entrega nada. `lib/followup/modelos/`
-traz as quatro jornadas de clínica (consulta, exame, cirurgia, falta) e a
-galeria instala uma delas como RASCUNHO, com o gatilho já armado.
+Code context: the follow-up engine has been intact since 0054, and even then
+a new installation has NO flow at all — having the first required opening the
+builder and draw node, branch and deadline for free, in addition to writing the texts. It is
+first impression (`[P0]`) for this reason: the empty screen promises "without depending on
+someone remember to send a message" and doesn't deliver anything. `lib/followup/modelos/`
+brings the four clinical days (consultation, examination, surgery, absence) and the
+gallery installs one of them as a DRAFT, with the trigger already armed.
 
-Spec: `tests/e2e/followup-modelos-de-clinica.spec.ts` — dirige a tela; o grafo
-que aparece no construtor é o do catálogo, gravado pela rota real
-(`POST /api/v1/ai/followup-flows/from-model`), sem `INSERT` à mão.
+Spec: `tests/e2e/followup-modelos-de-clinica.spec.ts` — directs the screen; the graph
+that appears in the constructor is that of the catalogue, recorded by the actual route
+(`POST /api/v1/ai/followup-flows/from-model`), without `INSERT` at hand.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J31.1 | Tela vazia de Follow-ups | "Começar de um modelo" aparece ANTES de "Novo fluxo" | **NÃO MEDIDO EM TELA** — o ambiente e2e (stack Supabase local + seed de credenciais) não foi levantado nesta sessão; coberto por unit + rota |
-| J31.2 | Abrir a galeria | as 4 jornadas, cada uma com nº de mensagens, horizonte e o que dispara | **NÃO MEDIDO EM TELA** |
-| J31.3 | Instalar o modelo de falta | cria o fluxo e abre o construtor com o grafo desenhado | **NÃO MEDIDO EM TELA** |
-| J31.4 | O fluxo recém-instalado na lista | badge "Rascunho" — instalar não manda mensagem a paciente nenhum | **NÃO MEDIDO EM TELA**; garantido por `from-model/route.test.ts` ("nasce RASCUNHO") |
-| J31.5 | Modelo de etapa sem etapa escolhida | botão "Instalar" travado; a rota recusa com `trigger_stage_missing` | **UNIT/ROTA PASS**, tela **NÃO MEDIDA** |
-| J31.6 | Instalar o mesmo modelo duas vezes | selo "Já instalado"; a rota responde 409 nomeando o fluxo existente | **UNIT/ROTA PASS**, tela **NÃO MEDIDA** |
-| J31.7 | Viewer na tela | não vê a galeria (`canWrite`) | **NÃO MEDIDO EM TELA** |
-| J31.8 | Todo modelo do catálogo é publicável | `validateFlowForPublish` aprova os 4 sem erro | **PASS** — `lib/followup/modelos/modelos.test.ts` |
+| J31.1 | Empty Follow-ups screen | "Start from a template" appears BEFORE "New flow" | **NOT MEASURED ON SCREEN** — the e2e environment (stack Supabase local + credentials seed) was not raised in this session; covered by unit + route |
+| J31.2 | Open the gallery | the 4 days, each with number of messages, horizon and what triggers | **NOT MEASURED ON SCREEN** |
+| J31.3 | Install the missing model | creates the flow and opens the constructor with the drawn graph | **NOT MEASURED ON SCREEN** |
+| J31.4 | The newly installed flow in the list | "Draft" badge — installation does not send a message to any patient | **NOT MEASURED ON SCREEN**; guaranteed by `from-model/route.test.ts` ("DRAFT is born") |
+| J31.5 | Step model without chosen step | "Install" button stuck; the route refuses with `trigger_stage_missing` | **UNIT/ROUTE PASS**, screen **NOT MEASURE** |
+| J31.6 | Install the same model twice | "Already installed" seal; route responds 409 naming existing flow | **UNIT/ROUTE PASS**, screen **NOT MEASURE** |
+| J31.7 | Viewer on screen | can't see the gallery (`canWrite`) | **NOT MEASURED ON SCREEN** |
+| J31.8 | Every model in the catalog is publishable | `validateFlowForPublish` approves all 4 without error | **PASS** — `lib/followup/modelos/modelos.test.ts` |
 
-⚠️ **O que a galeria NÃO faz, e a tela diz:** publicar e armar o fluxo no agente
-continuam sendo atos de gente. Sem um agente PUBLICADO com o ponteiro em
-`followup.flow_pointer_ids`, gatilho automático não enrolla ninguém
-(`agent-followup-gate.ts`) — fluxo com cara de vivo. A linha está no rodapé do
-diálogo e é asserida na spec.
+⚠️ **What the gallery DOES NOT do, and the screen says:** publish and set up the flow on the agent
+they continue to be acts of people. Without a PUBLISHED agent with the pointer in
+`followup.flow_pointer_ids`, automatic trigger does not enroll anyone
+(`agent-followup-gate.ts`) — live-looking flow. The line is in the footer of the
+dialog and is asserted in the spec.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J31.9 | Fluxo automático publicado que nenhum agente arma | a Central abre um aviso nomeando o fluxo e quando ele dispararia | **PASS (unit)** — `app/api/v1/cron/followup-sem-agente/route.test.ts`; tela **NÃO MEDIDA** |
-| J31.10 | O mesmo fluxo depois de ligado no agente | o aviso é FECHADO pelo próprio cron, sem ninguém tocar nele | **PASS (unit)** |
-| J31.11 | Fluxo manual ou de webhook sem agente | nenhum aviso — eles funcionam sem agente, e o alarme seria falso | **PASS (unit)** |
-| J31.12 | Rodada do cron que não mudou nada | não audita (CLAUDE.md §Audit log) | **PASS (unit)** |
+| J31.9 | Automatic flow published that no agent arms | the Center opens a notice naming the flow and when it would trigger | **PASS (unit)** — `app/api/v1/cron/followup-sem-agente/route.test.ts`; screen **NOT MEASURE** |
+| J31.10 | The same flow after connecting to the agent | the warning is CLOSED by cron itself, without anyone touching it | **PASS (unit)** |
+| J31.11 | Agentless manual or webhook flow | no warning — they work without an agent, and the alarm would be false | **PASS (unit)** |
+| J31.12 | Cron round that didn't change anything | does not audit (CLAUDE.md §Audit log) | **PASS (unit)** |
 
 ---
 
-## J58 — Conectar o número oficial com um clique, sem conta no provedor `[P0]` (2026-10-20)
+## J58 — Connect official number with one click, without provider account `[P0]` (2026-10-20)
 
-Primeira impressão de quem compra de um revendedor: a empresa não tem — e não deve ter —
-acesso à conta do provedor parceiro da instalação. Com a chave dessa conta em Painel ›
-Configuração (`ZERNIO_PLATFORM_API_KEY`), Conexões › Provedor parceiro mostra «Conectar meu
-WhatsApp»: página de cadastro do provedor → volta por outro site (cookie Strict não vem,
-ponte same-origin) → a tela conclui. Spec: `tests/e2e/numero-oficial-um-clique.spec.ts`,
-contra um dublê HTTP do provedor (porta 3996) que guarda perfis, contas e assinaturas. No
-CI ela se declara pulada (sem dublê), como a J52.4.
+First impression of anyone purchasing from a reseller: the company does not have — and should not have —
+access to the installation's partner provider account. With the key for this account in Dashboard ›
+Configuration (`ZERNIO_PLATFORM_API_KEY`), Connections › Partner Provider shows «Connect my
+WhatsApp»: provider registration page → returns via another website (Strict cookie does not come,
+same-origin bridge) → the screen concludes. Spec: `tests/e2e/numero-oficial-um-clique.spec.ts`,
+against an HTTP double of the provider (port 3996) that stores profiles, accounts and signatures. No
+CI she declares herself skipped (without a stunt double), like J52.4.
 
-Os eventos de TODAS as conexões de um clique chegam por um webhook ÚNICO da instalação
-(`/api/v1/webhooks/canal-da-instalacao`), filtrado aos perfis delas: o provedor limita as
-assinaturas por conta. A spec conecta a empresa pela tela com uma SEGUNDA empresa já
-conectada, e prova o roteamento pela conta do evento.
+Events from ALL one-click connections arrive via a SINGLE installation webhook
+(`/api/v1/webhooks/canal-da-instalacao`), filtered to their profiles: the provider limits the
+subscriptions per account. The spec connects the company via the screen with a SECOND company already
+connected, and proves routing through the event account.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J58.1 | Instalação com a chave, empresa sem conexão | o botão de um clique, com a escolha «já usa o app WhatsApp Business» / «número novo»; o campo de chave própria só a pedido | **PASS pela tela (local, 2026-10-21)** — `evidence/numero-oficial-um-clique/01-botao-de-um-clique.png` |
-| J58.2 | Clicar, concluir no provedor e voltar | «Conectado» com o número; webhook «configurado automaticamente»; a sessão aponta para a chave da instalação (nenhuma cópia dela); UMA assinatura no provedor, na entrada da instalação, filtrada aos perfis das duas empresas; o perfil termina com o começo do id da organização (e leva a marca da instalação na frente, quando há marca própria) | **PASS pela tela (local, 2026-10-21)** — mesma spec; a segunda captura da spec (a tela já conectada) se regrava na próxima rodada local |
-| J58.3 | Mensagem de cada conta, assinada com o segredo do webhook da instalação | cai na organização DELA e em nenhuma outra; conta de ninguém → 200 sem gravar; segredo errado → 401 | **PASS (local, 2026-10-21)** — mesma spec; **PASS (unit)** — `app/api/v1/webhooks/canal-da-instalacao/route.test.ts`, `lib/channels/entrada-da-instalacao.test.ts` |
-| J58.4 | Excluir a conexão | desconecta o número da conta da instalação; a assinatura NÃO é apagada — o filtro fica só com a outra empresa, que segue recebendo | **PASS (local, 2026-10-21)** — mesma spec; **PASS (unit)** — `lib/channels/connect-credencial-e-webhook.test.ts` |
-| J58.5 | Volta forjada, vencida, de outra organização, ou conta fora do perfil | nada é gravado | **PASS (unit)** — `lib/channels/conexao-um-clique.test.ts`, `tests/unit/parceiro-volta-da-conexao.test.ts` |
-| J58.6 | Plano sem vaga de número | recusa ANTES de abrir a página da Meta (o número não entra na fatura da instalação para o CRM recusar no fim) | **PASS (unit)** — `lib/channels/conexao-um-clique.test.ts` |
-| J58.7 | Mais de 50 empresas conectadas por um clique | o webhook da instalação fica SEM filtro (o provedor aceita no máximo 50 perfis), em vez de recusar a conexão nova; a entrada descarta com 200 o evento que não é de uma conexão ativa | **PASS (unit)** — `lib/channels/zernio/webhook-da-instalacao.test.ts` |
-| J58.8 | O número conectado ENVIA mas não RECEBE (a sonda do provedor traz `inboundWebhookSubscribed: false`) | o status segue `WORKING` (o envio não é barrado); o cartão em Conexões troca «Conectado» por «Atenção» e diz «A Meta informa que este número não recebe mensagens»; a Central abre UM aviso crítico com o nome da conexão, no idioma da organização, que fecha sozinho quando a sonda volta limpa | **PASS (unit)** — `tests/unit/numero-de-pe-com-defeito.test.ts`, `tests/unit/vigia-grava-o-defeito-do-numero.test.ts` (a rota do cron), `components/connections/DefeitoDoNumero.test.tsx`. Sonda que não informa o campo (`null`, chave ausente, corpo ilegível) não abre nem fecha defeito. **NÃO provado pela tela** |
-| J58.9 | O número com envio restrito pela plataforma (`messagingRestriction` 131042 pagamento, 131031 conta bloqueada, 368 política) | o mesmo selo «Atenção» com o código; o aviso diz o porquê e onde resolver, e que fecha sozinho quando uma mensagem voltar a ser entregue | **PASS (unit)** — mesmos arquivos. **NÃO provado pela tela** |
-| J58.10 | O provedor pede calma no envio (429 com `Retry-After`, ou 131056 em `platformError.code`) | a mensagem da pessoa ou do agente não vira falha: fica `queued`, sai de novo NA MESMA bolha depois da espera pedida (30 s a 5 min), na ordem da conversa e uma vez só; depois de 4 tentativas, `failed` com o motivo. A de campanha ou automação segue `failed`, que é o que o laço dela lê | **PASS (unit)** — `tests/unit/envio-desacelerado-sai-de-novo.test.ts`, `tests/unit/envio-desacelerado-nao-e-falha.test.ts`. **NÃO provado pela tela** |
-| J58.11 | Mensagem nova chegando pelo webhook (por conexão ou da instalação) | a rota responde 200 `accepted` sem esperar a ingestão (com a ingestão demorando 2 s, a resposta sai em < 500 ms); a mensagem entra logo depois, uma vez só. Sem o arquivo do webhook gravado e marcado, 503 + `Retry-After` — nunca 200 | **PASS (unit)** — `tests/unit/webhook-responde-antes-de-processar.test.ts`, `tests/unit/contrato-do-webhook-zernio.test.ts` |
-| J58.12 | O servidor reinicia entre o 200 e o fim da ingestão | o cron `webhook-replay` (atrás do piso ocioso, cujo sinal vê a linha aceita) reprocessa a linha UMA vez, pela mesma ingestão, sem duplicar, e retoma os efeitos da mensagem gravada que parou no meio (sem segundo turno nem não lida a mais); erro de banco deixa a linha pendente; no teto de tentativas ou passadas 6 h, `dead` e UM aviso na Central que manda conferir o painel do provedor, com o pedido de sair gravado antes; passadas 6 h com a mensagem no CRM e sem o pedido de despacho, rodam os efeitos sem acordar a IA e abre o aviso de mensagem sem atendimento | **PASS (unit)** — `tests/unit/webhook-responde-antes-de-processar.test.ts`, `tests/unit/channel-ingest-zernio.test.ts`, `lib/cron/piso-ocioso.test.ts` |
+| J58.1 | Installation with the key, company without connection | the one-click button, with the choice “already use the WhatsApp Business app” / “new number”; own key field only on request | **SCREEN PASS (location, 2026-10-21)** — `evidence/numero-oficial-um-clique/01-botao-de-um-clique.png` |
+| J58.2 | Click, complete with the provider and return | «Connected» with the number; “automatically configured” webhook; the session points to the installation key (no copy of it); A subscription to the provider, at the entrance to the installation, filtered to the profiles of the two companies; the profile ends with the beginning of the organization's ID (and has the facility's brand at the front, when there is its own brand) | **PASS through screen (local, 2026-10-21)** — same spec; the second capture of the spec (the screen already connected) is re-recorded in the next local round |
+| J58.3 | Message from each account, signed with the installation webhook secret | falls into HER organization and no other; nobody's account → 200 without recording; wrong secret → 401 | **PASS (local, 2026-10-21)** — same spec; **PASS (unit)** — `app/api/v1/webhooks/canal-da-instalacao/route.test.ts`, `lib/channels/entrada-da-instalacao.test.ts` |
+| J58.4 | Delete the connection | disconnects the account number from the installation; the signature is NOT deleted — the filter remains only with the other company, which continues to receive | **PASS (local, 2026-10-21)** — same spec; **PASS (unit)** — `lib/channels/connect-credencial-e-webhook.test.ts` |
+| J58.5 | Return forged, expired, from another organization, or account outside the profile | nothing is recorded | **PASS (unit)** — `lib/channels/conexao-um-clique.test.ts`, `tests/unit/parceiro-volta-da-conexao.test.ts` |
+| J58.6 | Plan without number vacancy | refusal BEFORE opening the Meta page (the number is not included on the installation invoice for CRM to refuse at the end) | **PASS (unit)** — `lib/channels/conexao-um-clique.test.ts` |
+| J58.7 | More than 50 companies connected by one click | the installation webhook is UNfiltered (the provider accepts a maximum of 50 profiles), instead of refusing the new connection; the input discards with 200 the event that is not from an active connection | **PASS (unit)** — `lib/channels/zernio/webhook-da-instalacao.test.ts` |
+| J58.8 | The connected number SENDS but does not RECEIVE (the provider's probe shows `inboundWebhookSubscribed: false`) | the status follows `WORKING` (sending is not blocked); the card in Connections changes “Connected” to “Attention” and says “Meta informs you that this number does not receive messages”; the Center opens a critical warning with the name of the connection, in the organization's language, which closes itself when the probe comes back clean | **PASS (unit)** — `tests/unit/numero-de-pe-com-defeito.test.ts`, `tests/unit/vigia-grava-o-defeito-do-numero.test.ts` (the cron route), `components/connections/DefeitoDoNumero.test.tsx`. Probe that does not inform the field (`null`, key missing, body unreadable) does not open or close, defect. **NOT proven by screen** |
+| J58.9 | The number with restricted sending by the platform (`messagingRestriction` 131042 payment, 131031 blocked account, 368 policy) | the same “Attention” stamp with the code; the warning tells you why and where to resolve it, and it closes by itself when a message is delivered again | **PASS (unit)** — same files. **NOT proven by screen** |
+| J58.10 | The provider asks for calm sending (429 with `Retry-After`, or 131056 with `platformError.code`) | the message from the person or agent does not fail: it remains `queued`, it comes out again IN THE SAME bubble after the requested wait (30 s to 5 min), in the order of the conversation and only once; after 4 attempts, `failed` with the reason. The campaign or automation one follows `failed`, which is what her loop reads | **PASS (unit)** — `tests/unit/envio-desacelerado-sai-de-novo.test.ts`, `tests/unit/envio-desacelerado-nao-e-falha.test.ts`. **NOT proven by screen** |
+| J58.11 | New message arriving via webhook (via connection or installation) | the route responds 200 `accepted` without waiting for ingestion (with ingestion taking 2 s, the response comes out in < 500 ms); the message comes in soon after, just once. Without the webhook file saved and marked, 503 + `Retry-After` — never 200 | **PASS (unit)** — `tests/unit/webhook-responde-antes-de-processar.test.ts`, `tests/unit/contrato-do-webhook-zernio.test.ts` |
+| J58.12 | The server restarts between 200 and the end of ingestion | cron `webhook-replay` (behind the idle floor, whose signal sees the line accepted) reprocesses the line ONCE, for the same ingestion, without duplication, and resumes the effects of the recorded message that stopped in the middle (no second round or no further reading); bank error leaves the line pending; at the maximum number of attempts or after 6 hours, `dead` and ONE warning in the Central that tells you to check the provider's panel, with the request to leave recorded beforehand; after 6 hours with the message in the CRM and without the dispatch request, the effects run without waking up the AI and the unanswered message warning opens | **PASS (unit)** — `tests/unit/webhook-responde-antes-de-processar.test.ts`, `tests/unit/channel-ingest-zernio.test.ts`, `lib/cron/piso-ocioso.test.ts` |
 
-Não provado pela tela: a janela real da Meta (QR da coexistência, código do número) — só
-com um número de verdade, e é a prova manual que fecha esta jornada.
+Not proven by the screen: the real window of Meta (QR of coexistence, number code) — only
+with a real number, and it is the manual test that completes this journey.
 
-## J52 — Campanha pelo número oficial, com modelo aprovado `[P1]` (2026-10-15)
+## J52 — Campaign via official number, with approved model `[P1]` (2026-10-15)
 
-Contexto: issue #1330, fatia 4. Número oficial só aceita texto livre dentro das
-24 h da última mensagem do cliente, e a campanha fala com quem não escreveu —
-a campanha de texto num número oficial falhava em cada envio. Agora, no número
-oficial, o formulário oferece os modelos aprovados DAQUELE número
-(`GET /api/v1/campaigns/modelos`), o mapa de onde sai cada variável
-(`lib/campanhas/modelo.ts`) e a prévia (`components/channels/PreviaDoModelo.tsx`,
-a mesma do inbox). Migration 0710.
+Contexto: issue #1330, slice 4. Official issue only accepts free text within
+24 hours after the customer's last message, and the campaign speaks to those who didn't write —
+the text campaign on an official number failed with each send. Now, in the number
+official, the form offers the approved models of THAT number
+(`GET /api/v1/campaigns/modelos`), the map from which each variable comes
+(`lib/campanhas/modelo.ts`) and the preview (`components/channels/PreviaDoModelo.tsx`,
+the same as in inbox). Migration 0710.
 
-Spec: `tests/e2e/campanha-com-modelo-aprovado.spec.ts`, na `SPECS_PARTE_5`. Os
-casos 1, 2 e o da escolha do envio rápido rodam no CI; o envio de teste e a
-rodada rápida precisam do dublê do provedor (ambiente do `next start`) e pulam
-sem ele — o comando está no cabeçalho da spec.
+Spec: `tests/e2e/campanha-com-modelo-aprovado.spec.ts`, at `SPECS_PARTE_5`. The
+cases 1, 2 and choosing fast shipping run on CI; test shipping and
+quick round they need the provider's stunt double (`next start` environment) and skip
+without it — the command is in the spec header.
 
-Envio rápido (migration 0711, 2026-10-16): `campaigns.velocidade` (`gradual` |
-`rapida`, só com modelo). Na rápida, a rodada do cron manda em rajada
-(`lib/campanhas/rajada.ts`: 6 inícios por segundo, 4 em voo, até 38 s por
-rodada) em vez de uma mensagem por rodada; o 429 do provedor e o 130429 da
-plataforma devolvem a pessoa à fila em vez de falhá-la.
+Fast shipping (migration 0711, 2026-10-16): `campaigns.velocidade` (`gradual` |
+`rapida`, only with model). In the quick, the cron round sends a burst
+(`lib/campanhas/rajada.ts`: 6 starts per second, 4 in flight, up to 38 s per
+round) instead of one message per round; the 429 from the provider and the 130429 from the
+platform returns the person to the queue instead of skipping it.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J52.1 | Escolher um número oficial na nova campanha | o campo de texto some; aparece o seletor de modelos do número, o pausado desabilitado, a mídia do cabeçalho já com o link salvo, «Falta escolher a origem de» até tudo ter origem, e a prévia com «[Primeiro nome do contato]» e o texto fixo | **PASS pela tela** — Evidência: `evidence/campanha-com-modelo-aprovado/01-modelo-escolhido-com-previa.png` |
-| J52.2 | Contar o público com um contato cujo nome é só telefone | 1 pode receber; o outro fica de fora com «Falta um dado que a mensagem usa» | **PASS pela tela** — `evidence/campanha-com-modelo-aprovado/02-publico-com-quem-fica-de-fora.png` |
-| J52.3 | Salvar e preparar | a campanha grava `message_mode = template` e o mapa; o destinatário guarda os valores em `variables.modelo` e o texto preenchido em `rendered_body` (o que o agente lê) | **PASS pela tela + banco** — `evidence/campanha-com-modelo-aprovado/03-detalhe-do-rascunho.png`, `evidence/campanha-com-modelo-aprovado/04-lista-preparada.png` |
-| J52.4 | Enviar teste (com o dublê do provedor) | o provedor recebe nome, idioma, `templateParams` na ordem do contrato e `headerMedia`; a conversa guarda o modelo com o texto preenchido | **PASS pela tela, local** — `evidence/campanha-com-modelo-aprovado/05-teste-enviado.png`; no CI pula (sem dublê) |
-| J52.5 | Falha da plataforma no envio | da pessoa (131050, 131049, 131026) segue para a próxima com o motivo em frase; do envio inteiro (132015, 131048, 131042…) pausa a campanha com o motivo | **PASS (unit)** — `lib/channels/erro-da-plataforma.test.ts`; rodada **NÃO MEDIDA** pela tela |
-| J52.6 | Entrega e leitura pelo oficial direto | o trigger de ack lê `delivered_at`/`read_at` e o destinatário vira entregue/lido | **PASS (banco)** — do #2937: `tests/invariants/ack-da-api-oficial-alcanca-o-destinatario.test.ts` |
-| J52.7 | Escolher «Rápido» no ritmo de uma campanha do número oficial (migration 0711) | a campanha que já existia vem «Gradual»; «Rápido» grava `velocidade = rapida`, some o campo de intervalo, e a confirmação de «Iniciar envio» diz «Envio rápido: sai tudo em cerca de 1 min.» | **PASS pela tela + banco** (2026-10-16) — `evidence/campanha-com-modelo-aprovado/06-envio-rapido-escolhido.png` |
-| J52.8 | Campanha rápida de 3 pessoas, uma rodada do cron (com o dublê do provedor) | o provedor recebe os 3 modelos, cada um com o primeiro nome da pessoa; os 3 destinatários ficam `sent`, a campanha `completed`, e a tela mostra «Enviadas 3» | **PASS pela tela, local** (2026-10-16) — `evidence/campanha-com-modelo-aprovado/07-rapida-lista-inteira-numa-rodada.png`; no CI pula (sem dublê) |
-| J52.9 | Escolher «Broadcast» numa campanha do número oficial cujo provedor faz broadcast (migration 0712) | com `{{1}}` = primeiro nome, a opção aparece travada e diz «usa dados de cada pessoa ({{1}})»; com texto fixo nas duas variáveis ela destrava, a tela lista «amiga» e «Cafeteira Elétrica» como o que sai para todos, e somem o intervalo e os máximos da campanha (fica a janela); a tela avisa que a lista inteira tem de caber no teto diário do número | **PASS pela tela** (2026-11-06) — `evidence/campanha-com-modelo-aprovado/08-broadcast-travado-com-nome.png`, `evidence/campanha-com-modelo-aprovado/09-broadcast-escolhido-texto-fixo.png`, `evidence/campanha-com-modelo-aprovado/09-broadcast-escolhido-375px.png` |
-| J52.10 | Campanha por broadcast de 3 pessoas, duas rodadas do cron (com o dublê do provedor) | 1ª rodada: o provedor recebe UM broadcast com o modelo e os valores já escritos, os 3 telefones e o envio — nenhum envio de um em um; a campanha guarda o id. 2ª rodada: o relatório leva os 3 a `delivered`, a campanha conclui e a tela mostra «Entregues 3» | **PASS pela tela, com o dublê** (2026-11-06) — `evidence/campanha-com-modelo-aprovado/10-broadcast-entregue-pelo-relatorio.png`; no CI pula (sem dublê) |
-| J52.11 | Pausar uma campanha por broadcast com os telefones já no rascunho do provedor; uma pessoa pede para sair; retomar | o provedor não remove destinatário, então o rascunho é apagado (`DELETE`) e a rodada seguinte cria outro: o envio alcança só os 2 que ficaram, e a pessoa segue `opted_out`. O mesmo vale para lista de exclusão, anonimização, 5xx no envio e reservado de rodada que caiu. Ninguém saiu: o rascunho é reaproveitado | **PASS pela tela, com o dublê** (2026-11-06, banco fresco do baseline + bootstrap-owner, `next build`/`start`; 9/9 na spec) — `evidence/campanha-com-modelo-aprovado/11-broadcast-acima-do-teto.png`, `evidence/campanha-com-modelo-aprovado/12-broadcast-retomada-sem-quem-saiu.png`, `evidence/campanha-com-modelo-aprovado/13-broadcast-retomada-375px.png`; os demais caminhos em `lib/campanhas/transmissao-freio.test.ts`. A saída da lista entra pela marca `is_blocked` gravada direto no contato, e provedor real **NÃO MEDIDO**; no CI pula (sem dublê) |
+| J52.1 | Choose an official number in the new campaign | the text field disappears; the number template selector appears, the paused disabled, the header media already with the link saved, «It remains to choose the origin of» until everything has its origin, and the preview with «[First name of the contact]» and the fixed text | **PASS screen** — Evidence: `evidence/campanha-com-modelo-aprovado/01-modelo-escolhido-com-previa.png` |
+| J52.2 | Tell the public with a contact whose name is only phone | 1 can receive; the other is left out with «There is missing data that the message uses» | **PASS through the screen** — `evidence/campanha-com-modelo-aprovado/02-publico-com-quem-fica-de-fora.png` |
+| J52.3 | Save and prepare | the campaign records `message_mode = template` and the map; the recipient stores the values in `variables.modelo` and the filled text in `rendered_body` (what the agent reads) | **PASS screen + bank** — `evidence/campanha-com-modelo-aprovado/03-detalhe-do-rascunho.png`, `evidence/campanha-com-modelo-aprovado/04-lista-preparada.png` |
+| J52.4 | Submit test (with provider double) | the provider receives name, language, `templateParams` in contract order and `headerMedia`; the conversation saves the model with the filled text | **PASS screen, location** — `evidence/campanha-com-modelo-aprovado/05-teste-enviado.png`; in CI jumps (without stunt double) |
+| J52.5 | Platform failed to send | from the person (131050, 131049, 131026) moves on to the next with the reason in a sentence; of the entire shipment (132015, 131048, 131042…) pauses the campaign with the reason | **PASS (unit)** — `lib/channels/erro-da-plataforma.test.ts`; round **NOT MEASURE** across the screen |
+| J52.6 | Delivery and reading by direct official | the ack trigger reads `delivered_at`/`read_at` and the recipient becomes delivered/read | **PASS (bank)** — from #2937: `tests/invariants/ack-da-api-oficial-alcanca-o-destinatario.test.ts` |
+| J52.7 | Choose “Fast” at the pace of a campaign from the official number (migration 0711) | the campaign that already existed comes «Gradual»; «Quick» writes `velocidade = rapida`, adds the interval field, and the «Start sending» confirmation says «Quick send: everything comes out in about 1 min.» | **PASS screen + bank** (2026-10-16) — `evidence/campanha-com-modelo-aprovado/06-envio-rapido-escolhido.png` |
+| J52.8 | Quick 3 person campaign, one round of cron (with provider stunt double) | the provider receives the 3 models, each with the person's first name; the 3 recipients are `sent`, the campaign `completed`, and the screen shows «Sent 3» | **SCREEN PASS, location** (2026-10-16) — `evidence/campanha-com-modelo-aprovado/07-rapida-lista-inteira-numa-rodada.png`; in CI jumps (without stunt double) |
+| J52.9 | Choose “Broadcast” in a campaign from the official number whose provider broadcasts (migration 0712) | with `{{1}}` = first name, the option appears locked and says “uses data from each person ({{1}})”; with fixed text in the two variables it unlocks, the screen lists «friend» and «Electric Coffee Maker» as what goes out to everyone, and the range and campaign maximums are added (the window remains); the screen warns that the entire list must fit within the daily number ceiling | **SCREEN PASS** (2026-11-06) — `evidence/campanha-com-modelo-aprovado/08-broadcast-travado-com-nome.png`, `evidence/campanha-com-modelo-aprovado/09-broadcast-escolhido-texto-fixo.png`, `evidence/campanha-com-modelo-aprovado/09-broadcast-escolhido-375px.png` |
+| J52.10 | 3-person broadcast campaign, two cron rounds (with the provider's double) | 1st round: the provider receives ONE broadcast with the model and values already written, the 3 telephone numbers and the shipping — no sending one by one; the campaign saves the id. 2nd round: the report takes the 3 to `delivered`, the campaign concludes and the screen shows «Delivered 3» | **PASS through the screen, with the stunt double** (2026-11-06) — `evidence/campanha-com-modelo-aprovado/10-broadcast-entregue-pelo-relatorio.png`; in CI jumps (without stunt double) |
+| J52.11 | Pause a broadcast campaign with the telephone numbers already in the provider's draft; a person asks to leave; resume | the provider does not remove the recipient, so the draft is deleted (`DELETE`) and the next round creates another: the sending reaches only the 2 that remained, and the person follows `opted_out`. The same goes for the exclusion list, anonymization, 5xx on submission and reserved round drop. Nobody left: the draft is reused | **PASS through the screen, with the stuntman** (2026-11-06, fresh bench from baseline + bootstrap-owner, `next build`/`start`; 9/9 on spec) — `evidence/campanha-com-modelo-aprovado/11-broadcast-acima-do-teto.png`, `evidence/campanha-com-modelo-aprovado/12-broadcast-retomada-sem-quem-saiu.png`, `evidence/campanha-com-modelo-aprovado/13-broadcast-retomada-375px.png`; the other paths in `lib/campanhas/transmissao-freio.test.ts`. The list output enters through the `is_blocked` mark recorded directly in the contact, and real provider **NOT MEASURED**; in CI jumps (without stunt double) |
 
-## J9 — Ver o que o follow-up já fez, e intervir sem matá-lo `[P1]`
+## J9 — See what the follow-up has already done, and intervene without killing him `[P1]`
 
-Contexto do código: o dossiê do enrollment (`/app/ai/followups/enrollments/[id]`,
-wave FV-W1-FILA). `followup_enrollment_events` gravava cada passo do motor desde a
-0054 e **nenhuma tela lia a tabela**; a única intervenção possível era cancelar.
-Spec: `tests/e2e/followup-dossie.spec.ts` — os eventos da timeline são REAIS (o
-setup publica um fluxo, cria o enrollment pela API e chama o cron
-`followup-flow-worker`, o mesmo caminho de produção; nada de `INSERT` à mão).
+Code context: the enrollment dossier (`/app/ai/followups/enrollments/[id]`,
+wave FV-W1-FILA). `followup_enrollment_events` recorded every step of the engine from the start
+0054 and **no screen read the table**; the only possible intervention was to cancel.
+Spec: `tests/e2e/followup-dossie.spec.ts` — timeline events are REAL (the
+setup publishes a flow, creates the enrollment via the API and calls cron
+`followup-flow-worker`, the same production path; no `INSERT` on hand).
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J9.1 | Clicar no contato na aba Fila | abre o dossiê daquele follow-up (rota própria, sobrevive ao F5) | PASS |
-| J9.2 | Ler a história depois de dois ticks do motor | "Seguiu em frente" e "Começou a esperar"; **nenhum** `node_advanced` nem `wait-1` na tela | PASS |
-| J9.3 | Onde está agora | "Deixa esfriar (Espera — espera 4 horas)" + quando volta a andar | PASS |
-| J9.4 | Pausar | status vira "Pausado por uma pessoa"; próximo passo vira "Parado até alguém retomar" | PASS |
-| J9.5 | Pausado não oferece adiar/pular | botão que só sabe recusar não aparece | PASS |
-| J9.6 | Retomar | volta a andar pelo tempo que FALTAVA (não dispara na hora) | PASS |
-| J9.7 | Adiar para uma data escolhida | o próximo disparo passa a ser a data do diálogo | PASS |
-| J9.8 | Pular o passo | o follow-up anda para o passo seguinte; com mais de um caminho, a tela PERGUNTA por onde | PASS |
-| J9.9 | A intervenção aparece na timeline do NEGÓCIO | as **quatro** linhas no card, com autor humano nomeado ("E2E Manager") e sem colapsar apesar de terem acontecido no mesmo minuto | PASS |
-| J9.10 | Viewer | lê o dossiê inteiro, sem coluna de ações; as 4 rotas devolvem 403 `forbidden_role` | PASS |
-| J9.11 | O tempo que a IA escolheu, com plano REAL | "esperar 12 horas" + "bateu no seu limite" + **"a IA pediu 3 dias"** + o motivo e a faixa configurada | PASS |
-| J9.12 | A história do planejamento em português | "O agente decidiu quanto esperar em cada passo" e "Pediu ao agente para planejar os tempos de espera" — sem `timing_plan_decidido` na tela | FAIL → PASS |
+| J9.1 | Click on the contact in the Queue | opens the dossier of that follow-up (own route, survives F5) | PASS |
+| J9.2 | Read the story after two engine ticks | "Moved on" and "Began to wait"; **none** `node_advanced` nor `wait-1` on screen | PASS |
+| J9.3 | Where are you now | "Let it cool (Wait — wait 4 hours)" + when you start walking again | PASS |
+| J9.4 | Pause | status becomes "Paused by a person"; next step becomes "Stop until someone resumes" | PASS |
+| J9.5 | Paused does not offer snooze/skip | button that only knows how to refuse does not appear | PASS |
+| J9.6 | Resume | starts walking again for the time that was LEFT (does not fire immediately) | PASS |
+| J9.7 | Postpone to a chosen date | the next shot becomes the date of the dialogue | PASS |
+| J9.8 | Skip step | the follow-up moves to the next step; with more than one path, the screen ASKS where | PASS |
+| J9.9 | The intervention appears on the BUSINESS timeline | the **four** lines on the card, with a named human author ("E2E Manager") and without collapsing despite having happened in the same minute | PASS |
+| J9.10 | Viewer | reads the entire dossier, without the actions column; the 4 routes return 403 `forbidden_role` | PASS |
+| J9.11 | The time that AI chose, with a REAL plan | "wait 12 hours" + "reached your limit" + **"the AI asked for 3 days"** + the reason and the configured range | PASS |
+| J9.12 | The history of planning in Portuguese | "Agent decided how long to wait at each step" and "Asked agent to plan wait times" — no `timing_plan_decidido` on screen | FAIL → PASS |
 
-Evidência (uma por passo, na ordem da jornada):
+Evidence (one per step, in journey order):
 `evidence/followup-dossie/01-dossie-timeline.png` ·
 `evidence/followup-dossie/02-pausado.png` ·
 `evidence/followup-dossie/03-adiado.png` ·
@@ -624,891 +624,891 @@ Evidência (uma por passo, na ordem da jornada):
 `evidence/followup-dossie/06-viewer-so-leitura.png` ·
 `evidence/followup-dossie/07-plano-de-tempo.png`.
 
-**J9.11/J9.12 usam plano REAL, não `INSERT` à mão:** o modelo "responde" pelo
-seam `completeTurnForEnrollment` — a mesma função que o worker chama depois da
-chamada de LLM —, então o clamp, a gravação e o `proposto_ms` são os de
-produção. Um jsonb escrito na mão provaria que a tela desenha o que eu inventei.
+**J9.11/J9.12 use REAL plan, not `INSERT` by hand:** the model "responds" for
+seam `completeTurnForEnrollment` — the same function that the worker calls after the
+called LLM —, then the clamp, recording and `proposto_ms` are those of
+production. A handwritten jsonb would prove that the screen draws what I invented.
 
-**O J9.12 nasceu FAIL e é por isso que ele existe:** abrindo o dossiê, a
-história mostrava `código: timing_plan_decidido` e anunciava o turno de
-planejamento como "escrever a mensagem". Nenhum unitário pegaria — os dois
-eventos são do motor novo, e a tela foi o único instrumento que os viu.
+**J9.12 was born FAIL and that's why it exists:** opening the dossier, the
+story showed `código: timing_plan_decidido` and announced the shift
+planning as "writing the message". Neither unitary would take it — both
+events are from the new engine, and the screen was the only instrument that saw them.
 
-**O que o J9.9 mediu e quase passou batido:** as quatro intervenções acontecem
-no mesmo minuto e pelo mesmo ator, e a timeline do negócio COLAPSA blocos assim
-(`agrupaTimeline`, janela de 60s). Escondidas atrás de um "+", o próximo
-atendente abriria o card e não veria que uma pessoa segurou o fluxo — que é a
-única razão de a linha existir. Os quatro tipos entraram em `NUNCA_COLAPSA`
-pelo critério que já estava escrito lá: decisão humana não colapsa.
+**What J9.9 measured and almost missed:** the four interventions take place
+in the same minute and by the same actor, and the business timeline COLAPSA blocks like this
+(`agrupaTimeline`, 60s window). Hidden behind a "+", the next
+attendant would open the card and not see that a person held the flow — which is the
+the only reason the line exists. The four guys entered `NUNCA_COLAPSA`
+according to the criteria that was already written there: human decision does not collapse.
 
 ---
 
-## J10 — Marca própria: o revendedor põe a cara dele no sistema `[P0]`
+## J10 — Private brand: the reseller puts his face in the system `[P0]`
 
-Contexto do código: o épico de marca própria (PR #248 e a continuação). São
-**duas camadas** que nunca se misturam — a da INSTALAÇÃO, que o dono do servidor
-define e vale para todo mundo, inclusive nas telas de acesso de quem ainda não
-entrou; e a da ORGANIZAÇÃO, que o admin do tenant define e vale só dentro dela.
-Specs: `tests/e2e/marca-logo.spec.ts`; invariantes de banco em
+Code Context: The Private Label Epic (PR #248 and beyond). They are
+**two layers** that never mix — that of INSTALLATION, which the server owner
+defines and applies to everyone, including on the access screens of those who have not yet
+entered; and that of the ORGANIZATION, which the tenant admin defines and is valid only within it.
+Specs: `tests/e2e/marca-logo.spec.ts`; bank invariants in
 `tests/invariants/marca-{logo,da-instalacao,da-organizacao}.test.ts`.
 
-`[P0]` porque é primeira impressão em dois sentidos: é o que o revendedor mostra
-ao cliente dele, e a tela de acesso é a primeira coisa que qualquer usuário vê.
+`[P0]` because it's a two-way first impression: it's what the dealer shows
+to his client, and the access screen is the first thing any user sees.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J10.1 | O dono do servidor sobe o logo da instalação | aparece na barra lateral dele, e a prévia mostra sobre fundo claro E escuro | **NÃO EXECUTADO** |
-| J10.2 | Quem NÃO entrou vê o logo do dono na tela de acesso | as 6 telas públicas mostram a marca da instalação, sem sessão | **NÃO EXECUTADO** |
-| J10.3 | O logo da EMPRESA troca a barra dela e não vaza | a camada da organização não alcança a tela de acesso, que é da instalação | **NÃO EXECUTADO** |
-| J10.4 | SVG renomeado com extensão de imagem comum | recusado **pelos bytes**, não pela extensão, com a razão dita em português — SVG executa código quando aberto direto pelo endereço | **NÃO EXECUTADO** |
-| J10.5 | Remover o logo da empresa | devolve o da camada de baixo (a instalação), não "nenhum" | **NÃO EXECUTADO** |
-| J10.6 | O instalador pergunta a cor da marca | `APP_ACCENT_HEX` no `install.sh`, com validação — o revendedor não recebe o verde do produto | PASS (`tests/shell/`) |
-| J10.7 | Nome com apóstrofo (`Sant'Ana Odontologia`) | o `.env` sobrevive: 18/18 nos três consumidores de compose | PASS |
-| J10.8 | Cor escura de marca não quebra o contraste | o anel de foco respeita o piso de 3:1 em ambos os temas | PASS (unit) |
-| J10.9 | Dois logos, um por tema, com remoção independente | arte escura sem moldura na prévia, menu e login; remover apenas a escura preserva o padrão com a proteção anterior | `tests/e2e/logo-moldura-no-tema-escuro.spec.ts`, caso (7); ver evidência da execução no PR |
-| J10.10 | Administrador salva CSS visual da instalação | CSS aparece no login sem sessão, em valor computado; salvar vazio remove; folha global afeta as organizações | SPEC adicionada em `tests/e2e/marca-logo.spec.ts`; execução pendente |
+| J10.1 | The server owner uploads the installation logo | appears in his sidebar, and the preview shows it on a light AND dark background | **NOT EXECUTED** |
+| J10.2 | Anyone who has NOT entered sees the owner's logo on the access screen | the 6 public screens show the installation brand, without session | **NOT EXECUTED** |
+| J10.3 | The COMPANY logo changes its bar and does not leak | the organization layer does not reach the access screen, which is for the installation | **NOT EXECUTED** |
+| J10.4 | SVG renamed with common image extension | rejected **by bytes**, not by extension, with the reason stated in Portuguese — SVG executes code when opened directly by address | **NOT EXECUTED** |
+| J10.5 | Remove company logo | returns the one from the bottom layer (the installation), not "none" | **NOT EXECUTED** |
+| J10.6 | The installer asks for the brand color | `APP_ACCENT_HEX` on `install.sh`, with validation — the reseller does not receive the green card for the product | PASS (`tests/shell/`) |
+| J10.7 | Name with apostrophe (`Sant'Ana Odontologia`) | `.env` survives: 18/18 on the three compose consumers | PASS |
+| J10.8 | Branded dark color does not break the contrast | the focus ring respects the 3:1 floor in both themes | PASS (unit) |
+| J10.9 | Two logos, one per theme, with independent removal | frameless dark art in preview, menu and login; removing only the dark preserves the pattern with the previous protection | `tests/e2e/logo-moldura-no-tema-escuro.spec.ts`, case (7); see evidence of execution in PR |
+| J10.10 | Administrator saves visual CSS from installation | CSS appears at login without session, in computed value; save empty remove; global leaf affects organizations | SPEC added at `tests/e2e/marca-logo.spec.ts`; pending execution |
 
-**Bug de produto achado ao executar (2026-08-14), e é o que justifica esta jornada
-existir.** O caso J10.1 reprovou no CI, e não por defeito do teste: quem sobe o
-logo lia `"Logo atualizado."` e **a tela não mudava**, por até 30 segundos.
+**Product bug found when running (2026-08-14), which is what justifies this journey
+exist.** The J10.1 case failed the CI, and not due to a test defect: whoever raises the
+then it read `"Logo atualizado."` and **the screen did not change** for up to 30 seconds.
 
-A causa não era a que qualquer um chutaria. `lib/branding/instalacao.ts` é
-instanciado **duas vezes dentro do mesmo processo** — o Turbopack emite um runtime
-de servidor para as 206 rotas de API e outro para as 98 páginas, cada um com o
-próprio cache de módulos. A rota de upload invalidava um memo que **nenhuma tela
-lê**; a troca só aparecia quando o TTL expirasse sozinho.
+The cause was not one that anyone would guess. `lib/branding/instalacao.ts` is
+instantiated **twice within the same process** — Turbopack issues a runtime
+server for the 206 API routes and another for the 98 pages, each with the
+module cache itself. The upload route invalidated a memo that **no screen
+read**; the switch only appeared when the TTL expired on its own.
 
-O que fecha o diagnóstico é o controle: a server action que troca nome e cor
-chama a MESMA função e sempre funcionou, porque é compilada no runtime das
-páginas. Mesma função, mesmo processo, resultados opostos — a variável era o
+What completes the diagnosis is the control: the server action that changes name and color
+calls the SAME function and it always worked, because it is compiled at the runtime of
+pages. Same function, same process, opposite results — the variable was the
 runtime.
 
-Isto é exatamente o que a doutrina de QA Visual existe para pegar: nenhum teste
-unitário veria, porque a lógica está certa; o defeito mora em como o bundler
-divide o servidor. Só aparece exercitando o produto pela tela.
+This is exactly what the Visual QA doctrine exists to catch: no testing
+unitary would see, because the logic is right; the defect lives in how the bundler
+splits the server. It only appears when exercising the product on the screen.
 
-> ⚠️ **Os cinco `NÃO EXECUTADO` são honestos, não pendências esquecidas.** A spec
-> existe, tem 6 casos e está na `SPECS_PARTE_2` do CI — mas nunca rodou: o Docker
-> da máquina de desenvolvimento está com o disco da VM corrompido, e o `e2e` do
-> CI é a primeira execução dela na vida. Um revisor cético mediu a spec na fonte
-> do Playwright e achou 3 defeitos que a reprovariam (testes sem login, e a
-> restauração feita como `test` num `describe` serial — que é justamente o que
-> não roda quando um caso falha). Corrigidos antes da primeira execução; o
-> resultado real entra aqui quando o CI disser.
+> ⚠️ **The five `NÃO EXECUTADO` are honest, not forgotten issues.** The spec
+> exists, has 6 cases and is in `SPECS_PARTE_2` of the CI — but has never run: Docker
+> on the development machine has a corrupted VM disk, and `e2e` on the
+> CI is her first execution in her life. A skeptical reviewer measured the spec at source
+> do Playwright and found 3 defects that would fail it (tests without login, and the
+> restoration done as `test` on a `describe` serial — which is precisely what
+> does not run when a case fails). Fixed before first run; the
+> real result goes here when the CI says so.
 
-## J12 — A tela diz o que ESTA instalação consegue fazer `[P0]`
+## J12 — The screen tells you what THIS installation can do `[P0]`
 
-**Por que P0:** é primeira impressão pura. Pelo kit, o install e a atualização
-geram o par VAPID sozinhos (`completar_par_vapid`, em
-`hostgator-setup-kit/_common.sh`); o estado testado aqui é o de quem montou o
-servidor FORA do kit (como o CI) ou cujo kit não conseguiu gerar o par — e a tela
-de Notificações tem porta na navegação (confira com
-`grep -n settings/notifications lib/navigation/catalogo.ts`), então qualquer
-pessoa chega nela no primeiro dia.
+**Why P0:** is pure first impression. By kit, installation and update
+generate the VAPID pair alone (`completar_par_vapid`, in
+`hostgator-setup-kit/_common.sh`); the state tested here is that of whoever assembled the
+server OUTSIDE the kit (such as the CI) or whose kit failed to generate the pair — and the screen
+Notifications has a port in the navigation (check with
+`grep -n settings/notifications lib/navigation/catalogo.ts`), then any
+person arrives at it on the first day.
 
-**O defeito era de tela, e o backend estava certo o tempo todo.**
-`GET /api/v1/notifications/push` já devolvia `enabled:false` sem as chaves, e o
-`PUT` já recusava com 503 «Web Push não configurado nesta instalação». Quem nunca
-perguntou foi `app/app/settings/notifications/page.tsx`, que afirmava «In-app
-(toast) e Push (Chrome) já funcionam para as cinco categorias» de forma
-incondicional. A sequência que a pessoa vivia:
+**The defect was on the screen, and the backend was correct all along.**
+`GET /api/v1/notifications/push` already returned `enabled:false` without the keys, and the
+`PUT` already refused with 503 «Web Push not configured in this installation». Who never
+asked was `app/app/settings/notifications/page.tsx`, which stated «In-app
+(toast) and Push (Chrome) already work for the five categories» so
+unconditional. The sequence that the person lived:
 
-1. a tela promete Push;
-2. ela liga o interruptor e o navegador pede permissão — incômodo real, cobrado dela;
-3. ela concede, e `syncPushSubscription()` faz `return` em silêncio
+1. the screen promises Push;
+2. she flips the switch and the browser asks for permission — real nuisance, charged to her;
+3. she concedes, and `syncPushSubscription()` does `return` in silence
    (`if (!cfg?.data?.enabled || !publicKey) return`);
-4. o interruptor fica ligado prometendo o que a instalação não entrega, e **nada
-   no produto** conta que faltam duas variáveis no `.env`, nem como consegui-las.
+4. the switch stays on promising what the installation doesn't deliver, and **nothing
+   in the product** it says that two variables are missing from `.env`, nor how to get them.
 
-Informação que existe no servidor e não chega a quem decide é o mesmo que
-informação ausente.
+Information that exists on the server and does not reach those who decide is the same as
+missing information.
 
-**O conserto exagerado, recusado de propósito:** desabilitar o interruptor sem
-VAPID. Sem as chaves o aviso na bandeja **ainda funciona com a aba aberta** —
-é `lib/notifications/emit.ts` (pelo service worker, ou `new Notification()`
-sem ele), que não depende de inscrição nenhuma. Desabilitar trocaria prometer demais por entregar de menos, e
-o segundo não deixa rastro. **J12.5** existe para impedir esse conserto (era
-J12.3, no `e2e`, até a medição mostrar que ali ela não era observável — ver
-abaixo).
+**The exaggerated repair, refused on purpose:** disable the switch without
+VAPID. Without the keys, the warning on the tray **still works with the flap open** —
+is `lib/notifications/emit.ts` (by the service worker, or `new Notification()`
+without it), which does not require any registration. Disabling would trade overpromising for underdelivering, and
+the second leaves no trace. **J12.5** exists to prevent this fix (it was
+J12.3, at `e2e`, until the measurement showed that it was not observable there — see
+below).
 
-Spec: `tests/e2e/notificacoes-diz-o-que-falta.spec.ts` (estado SEM as chaves —
-o do `.env.e2e` e o do primeiro deploy).
-Evidência: `.superpowers/evidence/notificacoes-sem-chaves/`.
-Os DOIS estados: `tests/unit/notificacoes-tela-diz-o-que-falta.test.tsx` — o
-servidor lê `vapidPronto()` uma vez por processo, então provar o estado COM as
-chaves pela tela exigiria um segundo `next start` só para trocar duas variáveis,
-num job que já leva meia hora.
+Spec: `tests/e2e/notificacoes-diz-o-que-falta.spec.ts` (state WITHOUT keys —
+the one from `.env.e2e` and the one from the first deploy).
+Evidence: `.superpowers/evidence/notificacoes-sem-chaves/`.
+The TWO states: `tests/unit/notificacoes-tela-diz-o-que-falta.test.tsx` — the
+server reads `vapidPronto()` once per process, then sample the state WITH the
+keys across the screen would require a second `next start` just to swap two variables,
+in a job that already takes half an hour.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J12.1 | Sem VAPID, a tela não fica muda | aviso `push-status-faltando-chaves` visível, e o de «pronto» ausente | PASS |
-| J12.2 | Ela diz o que FAZER, não só o que falta | rodar a atualização (`update.sh` sem `--force`: o par nasce mesmo sem versão nova) e, fora do kit, o comando `npx web-push generate-vapid-keys` e as duas chaves, nominalmente | PASS (e2e: comando manual e chaves; unit: atualizar sem `--force`; shell: `update-guard` §14) |
-| J12.3 | O controle de Push não some, e a tela diz por que está travado | interruptor visível + «o navegador bloqueou as notificações» | PASS |
-| J12.5 | VAPID ausente NÃO desabilita o Push | com `granted` e sem chaves, nasce habilitado | PASS (unit) |
-| J12.4 | Com VAPID, anuncia a aba fechada | e para de mandar gerar o par que já existe | PASS (unit) |
-| J12.6 | O admin escolhe o que os avisos mostram fora do app (celular bloqueado e computador), e o padrão é só o nome | `tela-bloqueada-nome` marcado; trocar para «Esconder tudo» grava e sobrevive ao recarregar (e2e `notificacoes-tela-bloqueada`) | aguardando o CI |
-| J12.7 | Quem não é admin vê a escolha e não muda | as três opções desabilitadas + «Quem decide é um administrador.» (e2e `notificacoes-tela-bloqueada`) | aguardando o CI |
-| J12.8 | O push sai pelo funil, e no modo oculto sem corpo nem ícone | `lib/notifications/web_push.test.ts`, `tests/unit/push-sai-so-pelo-funil.test.ts` | PASS (unit) |
-| J12.9 | Sair, desligar os alertas e «Sair de todos os dispositivos» encerram o push; «Sair» desconecta TODOS os aparelhos (o `signOut()` do auth-js é `global`) e por isso apaga as inscrições de todos eles — achado da prova pela tela do #3113: só a do aparelho que saiu era apagada; com o push de mensagem desligado, os outros pushes aparecem desligados e travados, e o aparelho não volta a se inscrever | `lib/notifications/push_client.test.ts`, `app/app/settings/notifications/_client.test.tsx`, `hooks/auth/AuthProvider.signOut.test.tsx`, `app/actions/settings/signOutEverywhere.test.ts`, `app/actions/auth/signOut.test.ts`; sem e2e (o CI não tem VAPID, não há inscrição) | PASS (unit) |
-| J12.10 | Recarregar Configurações › Notificações com a permissão do navegador concedida deixa os interruptores de Push usáveis; com ela negada, o aviso de bloqueio aparece sem erro de hidratação — achado da prova pela tela do #3113: o snapshot de servidor da permissão era o valor real, e os seis ficavam `disabled` para sempre (e #418 a cada carga com permissão negada) | `app/app/settings/notifications/_client.hidratacao.test.tsx` (HTML do servidor + `hydrateRoot`) | PASS (unit) |
-| J12.11 | A tela de atualização distingue retrato recente, retrato antigo e agente offline; uma versão nova já anunciada permanece disponível | `tests/e2e/system-update.spec.ts`, caso «retrato antigo informa a última conferência sem antecipar o comando manual»; login e API reais, idade preparada somente na fixture, screenshots anexadas | PREPARADO — execução real pendente no CI; [contrato e limites](atualizacao-retrato-host.md) |
+| J12.1 | Without VAPID, the screen is not muted | warning `push-status-faltando-chaves` visible, and the «ready» one absent | PASS |
+| J12.2 | She tells you what to DO, not just what is missing | run the update (`update.sh` without `--force`: the pair is born even without a new version) and, outside the kit, the command `npx web-push generate-vapid-keys` and the two keys, nominally | PASS (e2e: manual command and keys; unit: update without `--force`; shell: `update-guard` §14) |
+| J12.3 | The Push control doesn't disappear, and the screen says why it's stuck | visible switch + «browser blocked notifications» | PASS |
+| J12.5 | Missing VAPID DOES NOT disable Push | with `granted` and without keys, he is born enabled | PASS (unit) |
+| J12.4 | With VAPID, announces the closed tab | and stop generating the pair that already exists | PASS (unit) |
+| J12.6 | The admin chooses what the warnings show outside the app (locked cell phone and computer), and the default is just the name | `tela-bloqueada-nome` marked; switch to «Hide all» records and survives reload (e2e `notificacoes-tela-bloqueada`) | waiting for IC |
+| J12.7 | Anyone who is not an admin sees the choice and does not change | the three options disabled + «An administrator is the one who decides.» (e2e `notificacoes-tela-bloqueada`) | waiting for IC |
+| J12.8 | The push goes out through the pipeline, and in hidden mode without body or icon | `lib/notifications/web_push.test.ts`, `tests/unit/push-sai-so-pelo-funil.test.ts` | PASS (unit) |
+| J12.9 | Exit, turn off alerts and “Exit from all devices” end the push; «Exit» disconnects ALL devices (the `signOut()` of auth-js is `global`) and therefore erases the registrations of all of them — evidence found by the #3113 screen: only that of the device that left was deleted; with the message push turned off, the other pushes appear turned off and frozen, and the device does not re-subscribe | `lib/notifications/push_client.test.ts`, `app/app/settings/notifications/_client.test.tsx`, `hooks/auth/AuthProvider.signOut.test.tsx`, `app/actions/settings/signOutEverywhere.test.ts`, `app/actions/auth/signOut.test.ts`; without e2e (CI does not have VAPID, there is no registration) | PASS (unit) |
+| J12.10 | Reload Settings › Notifications with browser permission granted leaves push switches usable; with it denied, the blocking warning appears without a hydration error — proof found on the #3113 screen: the server snapshot of the permission was the real value, and the six remained `disabled` forever (and #418 for each load with permission denied) | `app/app/settings/notifications/_client.hidratacao.test.tsx` (server HTML + `hydrateRoot`) | PASS (unit) |
+| J12.11 | The update screen distinguishes recent portrait, old portrait and offline agent; a new version already announced remains available | `tests/e2e/system-update.spec.ts`, case “old portrait informs the last conference without anticipating the manual command”; real login and API, age prepared in fixture only, screenshots attached | PREPARED — actual execution pending in CI; [contract and limits](atualizacao-retrato-host.md) |
 
-**Por que J12.5 não é `e2e`, medido e não suposto.** Ela nasceu como asserção
-`toBeEnabled()` na spec, e não podia viver lá. Medido no Chromium do Playwright,
-contra um servidor HTTP local:
+**Why J12.5 is not `e2e`, measured and not supposed.** It was born as an assertion
+`toBeEnabled()` on spec, and couldn't live there. Measured on Chromium from Playwright,
+against a local HTTP server:
 
-    baseline headless                              -> denied
-    grantPermissions(["notifications"]) sem origin -> denied
-    grant com origin explícito                     -> denied
-    headless:false + grant                         -> granted
+    baseline headless -> denied
+    grantPermissions(["notifications"]) no origin -> denied
+    grant with explicit origin -> denied
+    headless:false + grant -> granted
 
-`Notification.permission` é **`denied` em headless, sempre**, e o CI roda
-headless. Como `_client.tsx` desabilita por `denied || unsupported`, o controle
-está travado ali por um motivo que nada tem a ver com VAPID — e nenhuma
-permissão concedida muda isso. A asserção passou uma vez só porque ganhava a
-corrida contra a hidratação; fechada a janela (`useSyncExternalStore` no hook),
-ela passaria a falhar sempre, e com razão.
+`Notification.permission` is **`denied` headless, always**, and the CI runs
+headless. As `_client.tsx` disables `denied || unsupported`, the control
+is stuck there for a reason that has nothing to do with VAPID — and no
+Granted permission changes this. The assertion passed once just because it won the
+race against hydration; closed the window (`useSyncExternalStore` no hook),
+she would always fail, and with good reason.
 
-**NÃO COBERTO, declarado:** a notificação chegando na bandeja do sistema com a
-aba fechada. Depende do serviço de push do navegador (FCM), de rede externa e de
-um par VAPID real — não é reproduzível num runner, e fingir com mock seria pior
-que a ausência declarada. O que está provado é o contrato entre a TELA e o
-SERVIDOR. Continua aberto na issue #366.
+**NOT COVERED, stated:** the notification arriving in the system tray with the
+flap closed. Depends on browser push service (FCM), external network and
+a real VAPID pair — it's not reproducible in a runner, and faking it with a mock would be worse
+than the declared absence. What is proved is the contract between the SCREEN and the
+SERVER. Remains open at issue #366.
 
-## J13 — A Agenda como o dono do produto a usou na VPS `[P0]`
+## J13 — The Agenda as the product owner used it on the VPS `[P0]`
 
-**Por que P0:** é a primeira impressão de um módulo que acabou de sair (v1.7.0).
-O dono instalou na VPS dele, usou como um cliente usaria, e achou **seis defeitos
-em quinze minutos**. Um sétimo aparecia no log de produção a cada cinco minutos e
-ninguém tinha visto; um oitavo saiu de varredura. Todo módulo novo tem uma janela
-em que ninguém o usou de verdade — esta jornada existe porque ela custou oito.
+**Why P0:** is the first impression of a module that just came out (v1.7.0).
+The owner installed it on his VPS, used it as a customer would, and found **six defects
+in fifteen minutes**. A seventh appeared in the production log every five minutes and
+no one had seen it; an eighth went out of sweep. Every new module has a window
+where no one actually used it — this journey exists because it cost eight.
 
-**O que a suíte não conseguia enxergar, e por quê.** Toda spec até aqui roda com
-usuário de UMA organização. O defeito de escopo (D4) é invisível nesse cenário
-por construção: sem duas organizações, a RLS e o filtro explícito devolvem
-exatamente o mesmo conjunto. `scripts/seed-e2e-duas-organizacoes.ts` monta o
-cenário que faltava — o MESMO usuário em duas orgs, com um tipo exclusivo em cada
-uma, para a asserção poder ser sobre o CONJUNTO DE NOMES e não sobre a contagem.
+**What the suite couldn't see, and why.** Every spec so far runs with
+user of ONE organization. The scope defect (D4) is invisible in this scenario
+by construction: without two organizations, RLS and the explicit filter return
+exactly the same set. `scripts/seed-e2e-duas-organizacoes.ts` mount the
+missing scenario — the SAME user in two orgs, with a unique type in each
+one, so that the assertion can be about the SET OF NAMES and not about the count.
 
-| # | Caso | Resultado |
+| # | Case | Result |
 |---|---|---|
-| J13.1 | Membro de duas organizações abre a Agenda e vê só os tipos da org ativa; trocar de organização troca a lista | **PASS** — `agenda-escopo-da-organizacao.spec.ts`, contra o app real. Evidência: `evidence/calendario/d4-agenda-escopo-org-b.png` |
-| J13.2 | O aviso "você ainda não publicou seus horários" LEVA até onde se publica, e a aba de Atendimento se anuncia como o lugar dos horários | **PASS** — `agenda-caminho-ate-os-horarios.spec.ts`. Evidência: `evidence/calendario/d1-aba-atendimento.png` |
-| J13.3 | Endereço de aba desconhecido cai na aba padrão, não numa tela sem conteúdo | **PASS** — mesma spec |
-| J13.4 | O tipo de agendamento NASCE com responsável; quem escolhe "Definir depois" é avisado e o aviso ABRE o seletor | **PASS** — `agenda-tipos-de-agendamento.spec.ts`. Evidência: `evidence/calendario/d6-tipo-com-responsavel.png` |
-| J13.5 | O dia apagado diz POR QUÊ, e o rótulo genérico antigo não volta | **PASS** — `agenda-kit-visual.spec.ts` |
-| J13.6 | O teto de capacidades recusa a passagem explicando quantas vagas faltam | **PASS** — `capacidades-do-agente.spec.ts`, com o teto em 25 |
-| J13.7 | A ida ao Google seleciona os pendentes (o filtro antigo devolvia HTTP 400) | **PASS** — medido contra o PostgREST real do ambiente e2e: filtro antigo `400 / 22007`, filtro novo `200` com as linhas pendentes |
-| J13.8 | Sincronizar tira a linha da fila, e editar recoloca (o laço dos dois relógios) | **PASS** — medido no Postgres real: `true` → `false` com delta `00:00:00` → `true` |
-| J13.9 | A credencial do Google não é servida pelo PostgREST | **PASS** — `anon` recebe `42501 permission denied`; `service_role` recebe 200 (controle positivo) |
-| J13.10 | Cadastrar a credencial do Google pela tela do admin | **PASS** (issue #370) — `admin-credencial-google.spec.ts`, contra o app real. O CI grava a chave mestra de cifra no ambiente do e2e desde `.github/workflows/e2e.yml` (o que faltava quando esta linha foi escrita "NÃO EXERCITADO"). Prova: dono cadastra em `/admin/google`, o `client_secret` NÃO volta ao navegador nem recarregando nem no HTML servido, o cartão da Agenda para de pedir SSH e passa a oferecer "Conectar Google", e admin de tenant é barrado (`redirect` para `/admin/forbidden` antes da página rodar). Evidência: `evidence/admin-credencial-google/1-nao-cadastrada.png`, `evidence/admin-credencial-google/2-cadastrada-segredo-nao-volta.png`, `evidence/admin-credencial-google/3-cartao-da-agenda-oferece-conectar.png` |
-| J13.11 | Compromisso do Google que começa antes do período desenhado aparece na grade, fatiado na borda | **NÃO COBERTO** — medido só por unidade sobre dublê do cliente Supabase (`tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts`); falta prova pela tela num ambiente com Google conectado. ⚠️ O conserto morde na BORDA do período que a tela desenha (virada da semana na visão Semana, do mês na visão Mês, meia-noite na visão Dia). Dentro do período desenhado a grade continua atribuindo o bloco só à coluna do dia em que ele COMEÇA (`components/agenda/GradeDaAgenda.tsx`, `isSameDay(comeca, dia)`) — essa metade é item próprio |
-| J13.12 | Agendamento INTERNO que atravessa a meia-noite aparece na janela do dia seguinte | **NÃO COBERTO, e o defeito é conhecido** — `listaAgendamentos` recorta por começo e não por interseção (`lib/agenda/consulta.ts`, `.gte("starts_at", de).lt("starts_at", ate)`), enquanto `coletaOQueOcupa` no mesmo arquivo já usa interseção: mesma discordância tela↔motor da #525, do lado interno. Não consertado junto porque `listaAgendamentos` também alimenta a ferramenta MCP do agente (`lib/mcp/tools/agendamento.ts`) — mudar o recorte muda o que o agente enxerga, e isso é decisão de contrato
-| J13.13 | ⚠️ **`viewer`/`agent` continuam sem ver a ocupação do Google do COLEGA na grade** | **NÃO COBERTO, e o defeito é conhecido** — a leitura da tela é pela SESSÃO, com o embed `calendar_connections!inner` (`lib/agenda/ocupacao-externa.ts`), e a RLS `calendar_connections_dono_ou_manager_read` (`supabase/baseline.sql`) só libera `user_id = auth.uid()` ou `fn_role_at_least(org,'manager')`. O motor (`fn_agenda_ocupacao_google_do_dono`, migration 0260) é `security definer` e entrega a ocupação a TODO membro: para esses dois papéis a tela desenha livre todo compromisso do colega enquanto a marcação recusa. É a metade da #525 que o #915 **não** fecha — ele fecha a FRONTEIRA do recorte, não o PAPEL de quem olha (resíduo da #879). O dublê de `tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts` não modela papel nem RLS, então a suíte não pode enxergar isto. Fechar é decisão de produto sobre QUEM vê |
+| J13.1 | Member of two organizations opens the Agenda and sees only the types of the active org; changing organization changes the list | **PASS** — `agenda-escopo-da-organizacao.spec.ts`, against the real app. Evidence: `evidence/calendario/d4-agenda-escopo-org-b.png` |
+| J13.2 | The notice "you haven't published your schedules yet" LEADS you to where it is published, and the Service tab announces itself as the place for the schedules | **PASS** — `agenda-caminho-ate-os-horarios.spec.ts`. Evidence: `evidence/calendario/d1-aba-atendimento.png` |
+| J13.3 | Unknown tab address falls on the default tab, not on a screen without content | **PASS** — same spec |
+| J13.4 | The type of appointment is BORN with the person responsible; whoever chooses "Set later" is warned and the warning OPENS the selector | **PASS** — `agenda-tipos-de-agendamento.spec.ts`. Evidence: `evidence/calendario/d6-tipo-com-responsavel.png` |
+| J13.5 | The erased day says WHY, and the old generic label doesn't come back | **PASS** — `agenda-kit-visual.spec.ts` |
+| J13.6 | The capacity ceiling refuses passage, explaining how many spaces are left | **PASS** — `capacidades-do-agente.spec.ts`, with the ceiling at 25 |
+| J13.7 | Going to Google selects the pending ones (the old filter returned HTTP 400) | **PASS** — measured against the actual PostgREST of the e2e environment: old filter `400 / 22007`, new filter `200` with rows dangling |
+| J13.8 | Synchronize removes the line from the queue, and edit replaces it (the loop between the two clocks) | **PASS** — measured in real Postgres: `true` → `false` with delta `00:00:00` → `true` |
+| J13.9 | Google credential is not served by PostgREST | **PASS** — `anon` receives `42501 permission denied`; `service_role` receives 200 (positive control) |
+| J13.10 | Register the Google credential through the admin screen | **PASS** (issue #370) — `admin-credencial-google.spec.ts`, against the real app. The CI writes the cipher master key to the e2e environment since `.github/workflows/e2e.yml` (which was missing when this line was written "NOT EXERCISED"). Proof: owner registers at `/admin/google`, `client_secret` DOES NOT return to the browser either by reloading or in the served HTML, the Agenda card stops asking for SSH and starts offering "Connect Google", and tenant admin is barred (`redirect` to `/admin/forbidden` before the page runs). Evidence: `evidence/admin-credencial-google/1-nao-cadastrada.png`, `evidence/admin-credencial-google/2-cadastrada-segredo-nao-volta.png`, `evidence/admin-credencial-google/3-cartao-da-agenda-oferece-conectar.png` |
+| J13.11 | Google commitment that starts before the drawn period appears in the grid, sliced at the edge | **NOT COVERED** — measured only per unit on customer double Supabase (`tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts`); lack of proof on the screen in an environment with Google connected. ⚠️ The repair bites at the EDGE of the period that the screen draws (turn of the week in the Week view, of the month in the Month view, midnight in the Day view). Within the drawn period, the grid continues to assign the block only to the column of the day on which it STARTS (`components/agenda/GradeDaAgenda.tsx`, `isSameDay(comeca, dia)`) — this half is its own item |
+| J13.12 | INTERNAL scheduling that crosses midnight appears in the next day's window | **NOT COVERED, and the defect is known** — `listaAgendamentos` cuts by beginning and not by intersection (`lib/agenda/consulta.ts`, `.gte("starts_at", de).lt("starts_at", ate)`), while `coletaOQueOcupa` in the same file already uses intersection: same screen↔engine discordance as #525, on the internal side. Not fixed together because `listaAgendamentos` also feeds the agent's MCP tool (`lib/mcp/tools/agendamento.ts`) — changing the cutout changes what the agent sees, and that is a contract decision
+| J13.13 | ⚠️ **`viewer`/`agent` still don't see the occupation of COLLEAGUE's Google on the grid** | **NOT COVERED, and the defect is known** — the screen is read by the SESSION, with the embed `calendar_connections!inner` (`lib/agenda/ocupacao-externa.ts`), and the RLS `calendar_connections_dono_ou_manager_read` (`supabase/baseline.sql`) only releases `user_id = auth.uid()` or `fn_role_at_least(org,'manager')`. The engine (`fn_agenda_ocupacao_google_do_dono`, migration 0260) is `security definer` and delivers the occupation to EVERY member: for these two roles the screen freely draws all the colleague's appointments while the marking refuses. It's the half of #525 that #915 **doesn't** close — it closes the BORDER of the cutout, not the ROLE of the person looking (residue of #879). `tests/unit/agenda-recorte-do-google-atravessa-o-limite.test.ts`'s stunt double doesn't model paper or RLS, so the suite can't see this. Closing is a product decision about WHO sees it |
 
-**Registro honesto do que NÃO foi exercitado:** `pnpm test:db` não rodou nesta
-máquina — o daemon do Docker travou depois de o disco encher, e o harness de
-invariantes exige contêiner. Os dois invariantes novos
-(`agenda-ida-ao-google-termina`, `credencial-do-google-e-server-side`) estão
-escritos e a SUBSTÂNCIA deles foi medida à mão contra o Postgres real do
-ambiente e2e; falta a passada do harness no CI.
+**Honest record of what was NOT exercised:** `pnpm test:db` did not run this
+machine — the Docker daemon crashed after the disk was full, and the
+invariants requires container. The two new invariants
+(`agenda-ida-ao-google-termina`, `credencial-do-google-e-server-side`) are
+written and their SUBSTANCE was measured by hand against the real Postgres of the
+e2e environment; The harness pass is missing from the CI.
 
 ---
 
-## J14 — Marcar um horário, na tela em que o dono marcou `[P0]`
+## J14 — Book an appointment, on the screen where the owner marked `[P0]`
 
-**Por que P0:** os dois defeitos aqui impedem a ação central do módulo — escolher
-um horário e chegar até ele. O dono achou os dois usando a v1.8.0 na VPS.
+**Why P0:** the two defects here prevent the central action of the module — choose
+a time and get to it. The owner found both using v1.8.0 on the VPS.
 
-**A crítica que originou esta jornada, e ela é justa:** havia 20 casos Playwright
-sobre esta tela (a J13) e nenhum pegou. Todos assertam PRESENÇA (`toBeVisible`,
-`toHaveCount`), e **elemento cortado continua presente** — está no DOM, tem
-tamanho, e o Playwright o considera visível. A borda que o corta é do PAI.
-Presença nunca vai medir isto; só geometria mede.
+**The criticism that gave rise to this journey, and it is fair:** there were 20 cases Playwright
+on this screen (J13) and none of them stuck. Everyone asserts PRESENCE (`toBeVisible`,
+`toHaveCount`), and **cut element is still present** — it is in the DOM, it has
+size, and Playwright considers it visible. The edge that cuts it belongs to the FATHER.
+Presence will never measure this; only geometry measures.
 
-| # | Caso | Resultado |
+| # | Case | Result |
 |---|---|---|
-| J14.1 | A coluna de horários cabe no painel, e o painel no Sheet que o hospeda | **PASS** — `agenda-painel-cabe-na-tela.spec.ts`, por `boundingBox` em cinco larguras. Antes: painel de 982px num Sheet de 768, transbordando 239px |
-| J14.2 | A coluna de horários fica dentro da VIEWPORT | **PASS** — antes, só 42 dos 280px apareciam, em 1280, 1440 e 1920 |
-| J14.3 | Dá para CLICAR num horário | **PASS** — a geometria é o diagnóstico; a ação é o desfecho. Evidência: `evidence/calendario/d1-painel-cabe-1280.png` |
-| J14.4 | Abaixo de `lg` os horários empilham sob o calendário | **PASS** — caso de 900px |
-| J14.5 | O limiar de 1024px, onde as 3 colunas passam a valer com 44px de folga | **PASS** — é onde um ajuste de padding estoura primeiro |
-| J14.6 | "Ver na agenda" leva até o compromisso, inclusive em outra semana | **PASS** — `agenda-ver-na-agenda.spec.ts`. O botão não tinha `onClick` nenhum. Evidência: `evidence/calendario/d2-ver-na-agenda.png` |
-| J14.7 | Em janela larga e BAIXA (1024×560, 1280×500) o formulário rola com a roda do mouse até o Confirmar, e a marcação grava; 390×700 é o controle empilhado | **NÃO MEDIDO em tela local** — caso novo em `agenda-painel-cabe-na-tela.spec.ts` (roda do mouse, botão inteiro na viewport, teste de oclusão, `POST /api/v1/agenda/agendamentos` 2xx e "Marcado."); a prova é o `e2e` do CI. A forma é vigiada por `tests/unit/agenda-confirmar-alcancavel.test.ts`. Antes: Sheet com `lg:overflow-hidden` e painel em `lg:flex-1 lg:min-h-0`, com o formulário acima (vínculo, tipos, convidado, endereço, observação) comendo quase toda a altura — a conta das alturas deixa o painel com uma fresta em 1024×560 e sem espaço em 1280×500 |
+| J14.1 | The times column fits in the dashboard, and the dashboard in the Sheet that hosts it | **PASS** — `agenda-painel-cabe-na-tela.spec.ts`, by `boundingBox` in five widths. Before: 982px panel on a 768 Sheet, overflowing 239px |
+| J14.2 | The timetable column is inside VIEWPORT | **PASS** — previously, only 42 of the 280px appeared, in 1280, 1440 and 1920 |
+| J14.3 | You can CLICK on a schedule | **PASS** — geometry is the diagnosis; the action is the outcome. Evidence: `evidence/calendario/d1-painel-cabe-1280.png` |
+| J14.4 | Below `lg` the times stack under the calendar | **PASS** — 900px case |
+| J14.5 | The threshold of 1024px, where the 3 columns are valid with 44px of space | **PASS** — this is where a padding adjustment pops first |
+| J14.6 | "See in calendar" takes you to the appointment, even in another week | **PASS** — `agenda-ver-na-agenda.spec.ts`. The button had no `onClick` on it. Evidence: `evidence/calendario/d2-ver-na-agenda.png` |
+| J14.7 | In a wide and LOW window (1024×560, 1280×500) the form scrolls with the mouse wheel until Confirm, and the markup is saved; 390×700 is the stacked control | **NOT MEASURED on local screen** — new case at `agenda-painel-cabe-na-tela.spec.ts` (mouse wheel, full button in viewport, occlusion test, `POST /api/v1/agenda/agendamentos` 2xx and "Marked."); the proof is the CI's `e2e`. The shape is watched by `tests/unit/agenda-confirmar-alcancavel.test.ts`. Before: Sheet with `lg:overflow-hidden` and panel at `lg:flex-1 lg:min-h-0`, with the form above (link, types, guest, address, observation) taking up almost the entire height — the height calculation leaves the panel with a gap at 1024×560 and no space at 1280×500 |
 
-**Duas correções ao diagnóstico inicial, ambas medidas:**
-1. O defeito de largura **não sumia em tela grande** — em 1920 o transbordo era
-   idêntico, porque o Sheet é fixo em 768px e ancorado à direita.
-2. A primeira versão da asserção de geometria media "coluna contra painel" e
-   ficava vermelha — mas por medir no meio da transição de `width`. No estado
-   estável ela PASSA. Falso vermelho hoje é falso verde amanhã; a spec passou a
-   esperar a largura estabilizar, e a régua certa é o painel contra o Sheet.
+**Two corrections to the initial diagnosis, both measured:**
+1. The width defect **did not disappear on a large canvas** — in 1920 the overflow was
+   identical, because the Sheet is fixed at 768px and anchored to the right.
+2. The first version of the "column versus panel" media geometry assertion and
+   turned red — but because it was measured in the middle of the `width` transition. In the state
+   stable it PASSES. False red today is false green tomorrow; the spec became
+   wait for the width to stabilize, and the right ruler is the panel against the Sheet.
 
-**Sobre um diagnóstico que a medição derrubou:** ao ver 4 falhas num run de 5
-specs juntas, atribuí ao `AUTH_RATE_LIMIT_LOGIN_IP` que o CI define e o ensaio
-local não. **Estava errado** — o run seguinte passou 30/30 sem essa variável, e o
-seguinte também. A diferença era tempo: 51s contra 11,2min, com um `next build`
-disputando CPU. A diferença de ambiente entre ensaio e CI é real e vale saber,
-mas não era a causa desta falha.
+**About a diagnosis that the measurement dropped:** when seeing 4 failures in a run of 5
+specs together, I assigned it to the `AUTH_RATE_LIMIT_LOGIN_IP` that the CI defines and the test
+local no. **I was wrong** — the next run went 30/30 without this variable, and the
+next one too. The difference was time: 51s versus 11.2min, with a `next build`
+competing for CPU. The difference in environment between testing and CI is real and worth knowing,
+but it was not the cause of this failure.
 
-## J15 — A grade da Agenda como agenda de verdade `[P0]`
+## J15 — The Agenda grid as a real agenda `[P0]`
 
-**Por que P0:** é a tela que quem atende deixa aberta o dia inteiro, e ela era
-**desenho**. Sete colunas, faixas de hora, cards — e nenhum gesto: clicar num
-espaço vazio não fazia nada, arrastar um compromisso não fazia nada. Marcar
-exigia sair da grade, abrir "Novo agendamento" e reescolher no mini-calendário a
-data que a pessoa acabara de apontar com o dedo. Nenhuma spec reprovava, porque
-nenhuma spec tentava: as irmãs entram pelo botão e pelo histórico, que são
-caminhos que já existiam.
+**Because P0:** is the screen that whoever answers the phone leaves open all day, and it was
+**drawing**. Seven columns, time bands, cards — and no gesture: clicking on a
+Empty space did nothing, dragging out an appointment did nothing. Mark
+required leaving the grid, opening "New schedule" and re-choosing the mini-calendar
+date that the person had just pointed to with their finger. No spec failed, because
+no spec tried: the sisters enter via the button and the history, which are
+paths that already existed.
 
-**O jeito errado de consertar, e o que o vigia.** Calcular o horário a partir do
-pixel clicado. A tela passaria a oferecer instantes que a disponibilidade
-publicada não tem — 422 `agenda_disponibilidade_invalida` na cara de quem
-clicou, e a agenda discordando do agente sobre o que está livre. A defesa é de
-construção: a grade **pergunta** a `GET /api/v1/agenda/horarios-livres` (a mesma
-rota do painel e do agente) e um bloco só é clicável quando existe horário
-publicado ali. Ela não tem de onde tirar um instante que a regra não deu.
+**The wrong way to fix it, and what watches you.** Calculate the time from the
+pixel clicked. The screen would now offer instants that availability
+published does not have — 422 `agenda_disponibilidade_invalida` in the face of anyone
+clicked, and the agenda disagreeing with the agent about what is free. The defense is
+construction: the grid **asks** `GET /api/v1/agenda/horarios-livres` (the same
+panel and agent route) and a block is only clickable when there is a time
+published there. She has nowhere to take an instant that the rule didn't provide.
 
-| # | Caso | Resultado |
+| # | Case | Result |
 |---|---|---|
-| J15.1 | Clicar num bloco livre abre a marcação **naquele horário** — a asserção é o horário exibido, não que "algo abriu" | **PASS** — `agenda-grade-interativa.spec.ts`. Evidência: `evidence/calendario/grade-clique-abre-no-horario.png` |
-| J15.2 | Bloco fora da disponibilidade não é clicável **e diz por quê** (`disabled` + razão no `aria-label` e no `title`) | **PASS** — mesma spec. Evidência: `evidence/calendario/grade-bloco-recusado-diz-por-que.png` |
-| J15.3 | Arrastar um card remarca, e o horário novo é conferido **na API depois do reload** — não só na tela | **PASS** — mesma spec. Evidência: `evidence/calendario/grade-arraste-fantasma.png` e `evidence/calendario/grade-confirma-antes-de-remarcar.png` |
-| J15.4 | Arrastar para fora da disponibilidade é recusado com o motivo, **nenhum PATCH sai**, e o card volta ao lugar (medido por `boundingBox`) | **PASS** — mesma spec. Evidência: `evidence/calendario/grade-arraste-recusado.png` |
-| J15.5 | Geometria por ferramenta: o topo do card remarcado contra o topo da faixa daquela hora, tolerância de 2px | **PASS** — mesma spec |
-| J15.6 | Remarcar pelo **teclado** (`Alt+↑/↓` salta de vaga em vaga, `Enter` confirma, `Esc` desfaz) pelo mesmo mecanismo do arraste | **PASS** — `tests/unit/agenda-grade-aceita-clique.test.tsx` (jsdom — o arraste por ponteiro precisa de geometria real e fica no Playwright) |
+| J15.1 | Clicking on a free block opens the appointment **at that time** — the assertion is the displayed time, not that "something opened" | **PASS** — `agenda-grade-interativa.spec.ts`. Evidence: `evidence/calendario/grade-clique-abre-no-horario.png` |
+| J15.2 | Block out of availability is not clickable **and says why** (`disabled` + reason for `aria-label` and `title`) | **PASS** — same spec. Evidence: `evidence/calendario/grade-bloco-recusado-diz-por-que.png` |
+| J15.3 | Dragging a card reschedules, and the new time is checked **in the API after reload** — not just on the screen | **PASS** — same spec. Evidence: `evidence/calendario/grade-arraste-fantasma.png` and `evidence/calendario/grade-confirma-antes-de-remarcar.png` |
+| J15.4 | Dragging out of availability is refused with reason, **no PATCH comes out**, and the card goes back into place (measured by `boundingBox`) | **PASS** — same spec. Evidence: `evidence/calendario/grade-arraste-recusado.png` |
+| J15.5 | Geometry by tool: the top of the card marked against the top of the strip at that time, 2px tolerance | **PASS** — same spec |
+| J15.6 | Redial using the **keyboard** (`Alt+↑/↓` jumps from space to space, `Enter` confirms, `Esc` undoes) using the same dragging mechanism | **PASS** — `tests/unit/agenda-grade-aceita-clique.test.tsx` (jsdom — pointer dragging needs real geometry and is at Playwright) |
 
-**As asserções foram provadas vermelhas antes**, e não só escritas depois:
+**The assertions were proven red before**, and not just written after:
 
-| Sabotagem | Previsão | Medido |
+| Sabotage | Forecast | Measured |
 |---|---|---|
-| A camada de blocos vazios volta a não existir (a grade de antes) | 4 vermelhas | **4 vermelhas**, todas em "nenhum bloco livre na semana desenhada" |
-| A recusa vira pergunta **e** o destino válido remarca sem confirmar | J15.3 e J15.4 vermelhos, J15.1 e J15.2 verdes | **exatamente isso** — "soltar remarcou sem perguntar" e `remarcacao-recusada` não encontrado |
+| The empty block layer no longer exists (the grid from before) | 4 red | **4 red**, all in "no free blocks in the drawn week" |
+| The refusal becomes a question **and** the valid destination reschedules without confirming | J15.3 and J15.4 red, J15.1 and J15.2 green | **exactly that** — "release rescheduled without asking" and `remarcacao-recusada` not found |
 
-**Dois defeitos que só apareceram executando** (nenhum apareceria lendo o código):
+**Two defects that only appeared by running** (none would appear by reading the code):
 
-1. A grade oferecia a disponibilidade de `tiposIniciais[0]` — o primeiro tipo em
-   **ordem alfabética**, escolhido por ninguém e sem seletor fora do painel de
-   marcação. Numa organização com quatro tipos e jornada publicada em um só, a
-   grade inteira travava com "não consegui carregar os horários" **enquanto
-   havia vaga**. O tipo ganhou superfície na tela.
-2. Card de compromisso **cancelado** cobria o bloco vazio e comia o clique — e
-   cancelar é justamente o que devolve o horário (`cancelled` está em
-   `SITUACOES_QUE_LIBERAM`). Numa clínica com uma semana de cancelamentos, todo
-   horário reaberto ficaria inalcançável pela grade. O card perdeu o ponteiro e
-   manteve a presença: é registro, não ação.
+1. The grid offered the availability of `tiposIniciais[0]` — the first type in
+   **alphabetical order**, chosen by no one and without a selector outside the control panel
+   marking. In an organization with four types and published journey in one, the
+   entire grid was stuck with "I couldn't load the schedules" **while
+   there was a vacancy**. The type gained surface on the screen.
+2. Appointment card **canceled** covered the empty block and ate the click — and
+   canceling is precisely what returns the time (`cancelled` is in
+   `SITUACOES_QUE_LIBERAM`). In a clinic with a week of cancellations, every
+   reopened hours would be unreachable by grid. The card lost its pointer and
+   maintained presence: it is a record, not an action.
 
 ---
 
-## J16 — Conectar o Google, e conseguir enxergar que conectou `[P0]`
+## J16 — Connect Google, and be able to see that you connected `[P0]`
 
-**Por que P0:** o dono instalou a v1.9.0 e relatou quatro sintomas numa frase só
-— "conecto, ELE DESLOGA DA MINHA CONTA, quando logo de novo diz que conectou, mas
-nada funciona e o botão Conectar continua lá". Três defeitos independentes, e o
-mais humilhante é que **a conexão sempre funcionou**: ninguém conseguia ver.
+**Why P0:** the owner installed v1.9.0 and reported four symptoms in one sentence
+— "I connect, HE LOGS OUT OF MY ACCOUNT, then again he says he connected, but
+nothing works and the Connect button is still there." Three independent defects, and the
+What's more humiliating is that **the connection always worked**: no one could see it.
 
-| # | Caso | Resultado |
+| # | Case | Result |
 |---|---|---|
-| J16.1 | Voltar do consentimento não cai no `/login` | **PASS** — `agenda-google-volta-nao-desloga.spec.ts`. Sem o conserto, o usuário logado para em `/login?next=%2Fapp%2Fagenda%3Ferro%3D...`, medido em Chromium |
-| J16.2 | O CHECK do banco proíbe o valor que três consultas procuravam | **PASS** — invariante `agenda-conexao-do-google-e-encontrada`, contra Postgres real |
-| J16.3 | A conexão que o callback grava é encontrada pelo predicado do worker | **PASS** — mesmo invariante: 1 achada com o valor certo, 0 com o antigo |
-| J16.4 | Nenhuma consulta filtra por valor que a coluna proíbe | **PASS** — varredura `consulta-usa-o-vocabulario-do-banco`; previ 3 achados antes de rodar e vieram os 3 |
-| J16.5 | A lista de horários rola, e o último horário é clicável | **PASS** — `agenda-painel-cabe-na-tela.spec.ts`, viewport 1280×700. Evidência: `evidence/calendario/d4-lista-rola-1280x700.png` |
-| J16.6 | A ida ao Google pede o SELETOR de contas, e só SUGERE a do login | **PASS** — `agenda-google-connect-route.test.ts`, caso "manda para o consentimento do Google…", sobre o header `Location` de verdade: `accounts.google.com/o/oauth2/v2/auth`, `prompt` = {`consent`,`select_account`}, `login_hint` = o e-mail de quem clicou. A regra pura tem o par em `agenda-google-oauth.test.ts`, casos "pede acesso offline…" (inclusive a forma no fio, `prompt=consent+select_account`) e "deixa escolher OUTRA conta…" |
-| J16.7 | O botão da tela leva à rota que produz essa ida | **PASS** — `agenda-cartao-conexao-google.test.tsx`, `href` do `conectar-google`. Era o único elo da corrente tela→Google que nenhum teste segurava |
+| J16.1 | Returning consent does not fall under `/login` | **PASS** — `agenda-google-volta-nao-desloga.spec.ts`. Without the fix, the logged in user stops at `/login?next=%2Fapp%2Fagenda%3Ferro%3D...`, measured in Chromium |
+| J16.2 | The bank's CHECK prohibits the amount that three queries were looking for | **PASS** — invariant `agenda-conexao-do-google-e-encontrada`, against real Postgres |
+| J16.3 | The connection that the callback writes to is found by the worker predicate | **PASS** — same invariant: 1 found with the right value, 0 with the old one |
+| J16.4 | No query filters by value that the column prohibits | **PASS** — sweep `consulta-usa-o-vocabulario-do-banco`; I predicted 3 finds before shooting and all 3 came |
+| J16.5 | The list of times scrolls, and the last time is clickable | **PASS** — `agenda-painel-cabe-na-tela.spec.ts`, viewport 1280×700. Evidence: `evidence/calendario/d4-lista-rola-1280x700.png` |
+| J16.6 | Going to Google asks for the account SELECTOR, and only SUGGESTS the login | **PASS** — `agenda-google-connect-route.test.ts`, if "sends for the consent of Google…", on the real `Location` header: `accounts.google.com/o/oauth2/v2/auth`, `prompt` = {`consent`,`select_account`}, `login_hint` = the email of the person who clicked. The pure rule has the pair at `agenda-google-oauth.test.ts`, cases "request offline access…" (including the form on the wire, `prompt=consent+select_account`) and "let me choose ANOTHER account…" |
+| J16.7 | The screen button takes you to the route that produces this trip | **PASS** — `agenda-cartao-conexao-google.test.tsx`, `href` from `conectar-google`. It was the only link in the screen→Google chain that no test held |
 
-**Três correções ao briefing, todas medidas:**
-1. A retenção do cookie no segundo salto era **dedução** marcada NÃO MEDIDA. Foi
-   observada em navegador: é real, em Chromium. (Firefox não foi medido.)
-2. A régua anti-regressão proposta (`body.scrollHeight - innerHeight <= 1`) vinha
-   com a nota "já passa hoje". **Não passa** — e o crescimento é idêntico com e
-   sem o conserto (1566px nos dois), portanto pré-existente. A régua passou a
-   medir o que queria proteger: que o Sheet continua `position: fixed`.
-3. A pré-condição de suficiência da lista comparava o conteúdo com a altura da
-   JANELA; a régua certa é o espaço abaixo do topo da lista. Da primeira forma
-   ela reprovou um cenário suficiente.
+**Three corrections to the briefing, all measured:**
+1. Cookie retention on the second hop was **deduction** marked NOT MEASURED. It was
+   observed in browser: it's real, in Chromium. (Firefox was not measured.)
+2. The proposed anti-regression ruler (`body.scrollHeight - innerHeight <= 1`) came
+   with the note "it's over today". **Doesn't pass** — and the growth is identical with and
+   without the fix (1566px in both), therefore pre-existing. The ruler became
+   measure what you wanted to protect: that the Sheet remains `position: fixed`.
+3. The list sufficiency precondition compared the content with the height of the list.
+   WINDOW; the right ruler is the space below the top of the list. In the first way
+   she failed a sufficient scenario.
 
-**Dívida declarada, não consertada aqui:** com o painel aberto em 1280×700 o body
-vai a 1566px contra 700 de janela. É anterior a este PR e misturá-la esconderia
-as duas.
+**Debt declared, not fixed here:** with the panel open at 1280×700 the body
+goes to 1566px against 700 of window. It predates this PR and mixing it would hide
+both.
 
-**Duas dívidas do lote 12 (grupo G4, PRs #931/#933), declaradas e não pagas:**
+**Two debts from lot 12 (group G4, PRs #931/#933), declared and unpaid:**
 
-1. **Ninguém abriu a tela do Google com duas contas logadas.** J16.6 mede o que o
-   CRM ENVIA, que é o que nos cabe; que o Google DESENHE o seletor com as duas
-   contas é dedução a partir da documentação dele, não observação. Provar exige
-   conta Google de teste com consentimento pré-aprovado — o mesmo bloqueio que
-   mantém o caso 2 de `agenda-conectar-google.spec.ts` em `test.skip`.
-2. **Trocar a conta escolhida por engano tem saída, mas a conta certa nasce sem
-   agenda de destino.** Com o seletor de volta, escolher a conta errada virou um
-   clique. A saída existe: "Desconectar" some com ela, e a tela devolve o botão
-   "Conectar Google" porque só lista conexão com `status` diferente de
-   `disconnected` (`app/app/agenda/page.tsx`). Só que `fn_google_catalog` marca o
-   calendário primário como destino apenas quando a pessoa tem UMA linha em
-   `calendar_connections` — e a desconectada continua contando. Resultado: o
-   compromisso seguinte não é reservado no Google e grava "Escolha uma agenda de
-   destino nas configurações." (que a escolha manual ali o destrave NÃO foi
-   medido). Medido em
-   Postgres descartável com o `baseline.sql` aplicado, chamando as funções do
-   banco (`fn_google_catalog`, `fn_google_appointment`) — controle: conta única
-   vira destino; conta errada desconectada + conta certa conectada: a certa sem
-   destino e o aviso gravado.
-   Controle da própria medição: invertidas as duas previsões, as duas ficaram
-   vermelhas com os valores reais. Consertar é migration, fora deste grupo.
+1. **No one opened the Google screen with two accounts logged in.** J16.6 measures what the
+   CRM SENDS, which is what we do; that Google DRAW the selector with both
+   accounts is a deduction from his documentation, not observation. Proving requires
+   Google test account with pre-approved consent — the same block as
+   keeps case 2 of `agenda-conectar-google.spec.ts` in `test.skip`.
+2. **Changing the account chosen by mistake has a way out, but the right account is created without
+   destination agenda.** With the selector back, choosing the wrong account became a
+   click. The output exists: "Disconnect" disappears with it, and the screen returns the button
+   "Connect Google" because it only lists connection with `status` other than
+   `disconnected` (`app/app/agenda/page.tsx`). But `fn_google_catalog` marks the
+   primary calendar as destination only when the person has ONE row in
+   `calendar_connections` — and the disconnected one keeps counting. Result: the
+   next appointment is not booked in Google and writes "Choose a schedule
+   destination in the settings." (that the manual choice there unlocked it was NOT
+   measured). Measured in
+   Postgres disposable with `baseline.sql` applied, calling the functions of the
+   bank (`fn_google_catalog`, `fn_google_appointment`) — control: single account
+   becomes destiny; wrong account disconnected + right account connected: the right one without
+   destination and the recorded warning.
+   Control of the measurement itself: once the two predictions were reversed, they were both
+   red with the real values. Fixing is migration, outside this group.
 
-   Uma porta "Conectar outra conta" (sem desconectar a errada) foi escrita e
-   desfeita neste mesmo lote, e o motivo é medido na mesma rodada: com a errada
-   de pé, a certa entra sem destino, o compromisso vai para a agenda da ERRADA,
-   e ela só sai derrubando as duas.
+   A "Connect another account" port (without disconnecting the wrong one) was written and
+   undone in this same batch, and the reason is measured in the same round: with the wrong
+   standing, the right one enters without destination, the appointment goes to the WRONG one's agenda,
+and she just ends up knocking them both down.
 
 ---
 
-## J22 — Cadastrar o App da Meta pela tela, e colar na Meta o token que vale `[P0]`
+## J22 — Register the Meta App via the screen, and paste the token worth `[P0]` into Meta
 
-**Por que P0:** é a primeira coisa que o dono faz para receber pelo número
-oficial. Até a tela `/admin/meta` existir, isso exigia editar o `.env` na VPS
-(issue #850); a migration 0257 (PR #861) guardou a credencial no banco, mas
-nenhuma tela a gravava.
+**Why P0:** is the first thing the owner does to receive the number
+official. Until the `/admin/meta` screen existed, this required editing `.env` on the VPS
+(issue #850); migration 0257 (PR #861) saved the credential in the bank, but
+no screen recorded it.
 
-| # | Caso | Resultado |
+| # | Case | Result |
 |---|---|---|
-| J22.1 | Admin Plataforma › API Oficial (Meta) aparece no menu e abre a tela | **PROVADO EM TELA** (2026-09-15, `33ece762a`) — pelo seletor de organização › Gerenciar organizações › menu, sem digitar URL. Evidência: `evidence/triagem-15set-l8/861-02-menu-admin-api-oficial.png` |
-| J22.2 | Primeiro save com a chave secreta mostra o token gerado, com Copiar | **PROVADO EM TELA** — campo esvazia, placeholder "(já cadastrada)", Copiar põe o token na área de transferência (lido de volta). `evidence/triagem-15set-l8/861-04-token-gerado-copie-agora.png` |
-| J22.3 | Recarregar a página: o token some, a tela diz "Gerado em …" | **PROVADO EM TELA** — o token não está nem no HTML servido. `evidence/triagem-15set-l8/861-07-recarregado-token-some.png` |
-| J22.4 | Gerar novo token pede confirmação com o efeito, e mostra o novo | **PROVADO EM TELA** — cancelar não muda `verify_token_created_at`; confirmar mostra token diferente. `evidence/triagem-15set-l8/861-08-confirmacao-novo-token.png`, `evidence/triagem-15set-l8/861-09-novo-token-diferente.png` |
-| J22.5 | Handshake da Meta (`GET …/webhooks/meta/<token>?hub.verify_token=`) passa com o token da tela e recusa o antigo | **PROVADO POR CURL** (diagnóstico) — sessão `meta_cloud` inserida por SQL (conectar exige Graph real): token da tela `200 x`, anterior `403`, inclusive 99 ms após a rotação |
-| J22.6 | Conexões › API Oficial (Meta) não mostra token do `.env` quando vale o da instalação, e oferece o link da tela ao platform admin | **PROVADO EM TELA** — dono vê "Já cadastrado…" e o link (leva a `/admin/meta`); admin de tenant vê o aviso sem o link. `evidence/triagem-15set-l8/861-13-400px-escuro-conexoes-token-na-instalacao.png`, `evidence/triagem-15set-l8/861-15-admin-de-tenant-conexoes-sem-link.png` |
-| J22.7 | Instalação sem `.env` de Meta (estado real de VPS nova): nenhuma tela manda "configurar no servidor" | **PROVADO EM TELA** — `/admin/meta` abre "Nunca configurado por aqui." sem aviso de `.env`; Conexões com canal não tem "defina no servidor" (contagem 0). `evidence/triagem-15set-l8/861-03-tela-nunca-configurada.png` |
-| J22.8 | Admin de organização que não é platform admin não abre `/admin/meta` | **PROVADO EM TELA** — termina em `/admin/forbidden`, formulário não renderiza, o seletor não oferece "Gerenciar organizações". `evidence/triagem-15set-l8/861-14-admin-de-tenant-nao-abre-admin-meta.png` |
-| J22.9 | 400px e tema escuro | **PROVADO POR MEDIDA** — `scrollWidth` 400 = `clientWidth` 400 em repouso, na confirmação e com o token; o token de 43 caracteres rola dentro do campo (342px em 201px). `evidence/triagem-15set-l8/861-10-400px-escuro-repouso.png`, `evidence/triagem-15set-l8/861-11-400px-escuro-confirmacao.png`, `evidence/triagem-15set-l8/861-12-400px-escuro-token-gerado.png` |
-| J22.10 | Instalação sem a chave de cifra no banco | **Recusa com motivo, nada gravado** — o texto é técnico ("GUC app.nuvemshop_oauth_key ausente"). O `install.sh` sempre semeia a chave; o prelúdio do e2e não. `evidence/triagem-15set-l8/861-extra-sem-chave-de-cifra-recusa-com-motivo.png` |
+| J22.1 | Admin Platform › Official API (Meta) appears in the menu and opens the screen | **SCREEN PROVE** (2026-09-15, `33ece762a`) — via the organization selector › Manage organizations › menu, without typing URL. Evidence: `evidence/triagem-15set-l8/861-02-menu-admin-api-oficial.png` |
+| J22.2 | First save with the secret key shows the generated token, with Copy | **PROVEN ON SCREEN** — field empties, placeholder "(already registered)", Copying puts the token in the clipboard (read back). `evidence/triagem-15set-l8/861-04-token-gerado-copie-agora.png` |
+| J22.3 | Reload the page: the token disappears, the screen says "Generated on …" | **PROVED ON SCREEN** — the token is not even in the served HTML. `evidence/triagem-15set-l8/861-07-recarregado-token-some.png` |
+| J22.4 | Generate new token asks for confirmation with the effect, and shows the new | **PROVEN ON SCREEN** — canceling does not change `verify_token_created_at`; confirm shows different token. `evidence/triagem-15set-l8/861-08-confirmacao-novo-token.png`, `evidence/triagem-15set-l8/861-09-novo-token-diferente.png` |
+| J22.5 | Handshake from Meta (`GET …/webhooks/meta/<token>?hub.verify_token=`) passes with the screen token and rejects the old one | **PROVED BY CURL** (diagnostic) — session `meta_cloud` inserted by SQL (connect requires real Graph): screen token `200 x`, previous `403`, inclusive 99 ms after rotation |
+| J22.6 | Connections › Official API (Meta) does not show the `.env` token when the installation token is valid, and offers the screen link to the platform admin | **PROVED ON SCREEN** — owner sees "Already registered..." and the link (leads to `/admin/meta`); tenant admin sees the warning without the link. `evidence/triagem-15set-l8/861-13-400px-escuro-conexoes-token-na-instalacao.png`, `evidence/triagem-15set-l8/861-15-admin-de-tenant-conexoes-sem-link.png` |
+| J22.7 | Installation without `.env` of Meta (real status of new VPS): no screen says "configure on server" | **PROVED ON SCREEN** — `/admin/meta` opens "Never configured here." no warning from `.env`; Connections to channel do not have "set on server" (count 0). `evidence/triagem-15set-l8/861-03-tela-nunca-configurada.png` |
+| J22.8 | Organization admin that is not platform admin does not open `/admin/meta` | **SCREEN PROVE** — ends in `/admin/forbidden`, form doesn't render, selector doesn't offer "Manage Organizations". `evidence/triagem-15set-l8/861-14-admin-de-tenant-nao-abre-admin-meta.png` |
+| J22.9 | 400px and dark theme | ** TESTED BY MEASURE ** — `scrollWidth` 400 = `clientWidth` 400 at rest, on confirmation and with the token; the 43 character token scrolls within the field (342px by 201px). `evidence/triagem-15set-l8/861-10-400px-escuro-repouso.png`, `evidence/triagem-15set-l8/861-11-400px-escuro-confirmacao.png`, `evidence/triagem-15set-l8/861-12-400px-escuro-token-gerado.png` |
+| J22.10 | Installation without the encryption key at the bank | **Refusal with reason, nothing recorded** — the text is technical ("GUC app.nuvemshop_oauth_key absent"). `install.sh` always seeds the key; the e2e prelude does not. `evidence/triagem-15set-l8/861-extra-sem-chave-de-cifra-recusa-com-motivo.png` |
 
-**Dois defeitos achados ao ligar a tela, corrigidos antes dela:**
-1. O primeiro save sem chave secreta gravava um token SOZINHO e o devolvia para
-   copiar. O resolvedor serve o par inteiro ou cai para o `.env`, então o token
-   nunca valia e a Meta receberia 403. A action recusa com
-   `app_secret_obrigatorio` (a rotação também).
-2. `GET /api/v1/channels/official` lia o token do `.env` direto: com o App
-   cadastrado pela tela, Conexões mostrava o token errado (ou "defina no
-   servidor"). Passou a perguntar ao resolvedor.
+**Two defects found when turning on the screen, corrected beforehand:**
+1. The first save without a secret key wrote a token ALONE and returned it to
+   copy. The resolver serves the entire pair or drops to `.env`, so the token
+   was never valid and Meta would receive 403. The action refuses with
+   `app_secret_obrigatorio` (the rotation too).
+2. `GET /api/v1/channels/official` read the `.env` token directly: with the App
+   registered on the screen, Connections showed the wrong token (or "set in
+   server"). He went on to ask the resolver.
 
 ---
 
-## J67 — A vaga que abre vai para quem pediu encaixe `[P1]` (2026-11-06)
+## J67 — The vacancy that opens goes to those who requested a fit `[P1]` (2026-11-06)
 
-Módulo opcional (doc 208 = A, #3465). Sem instalar, nada muda.
+Optional module (doc 208 = A, #3465). Without installing, nothing changes.
 
-- [ ] Instalar em Módulos; a porta Lista de espera aparece; sem o módulo, a porta some e a rota responde 404.
-- [ ] Salvar sem os três prazos é impossível; ligar depois de escolher.
-- [ ] Inscrever com o consentimento marcado; cancelar um compromisso; a oferta sai e a vaga fica pendente.
-- [ ] Aceitou confirma; Recusou chama o próximo, e a vaga não volta a quem recusou.
-- [ ] Prazo vencido passa a vaga adiante; contato bloqueado ou anonimizado não recebe.
-- [ ] Banco, dois tenants e concorrência: `tests/invariants/lista-de-espera-encaixe.test.ts`.
+- [ ] Install in Modules; the Waitlist port appears; without the module, the port disappears and the route responds 404.
+- [ ] Saving without the three deadlines is impossible; call after choosing.
+- [ ] Register with consent marked; cancel an appointment; the offer goes out and the vacancy remains pending.
+- [ ] Accepted confirms; If you refuse, call the next person, and the vacancy will not go back to the person who refused.
+- [ ] Deadline passed, the vacancy moves forward; blocked or anonymized contact does not receive.
+- [ ] Bank, two tenants and competition: `tests/invariants/lista-de-espera-encaixe.test.ts`.
 
-## Lote 8 da triagem — Agenda e Contatos provados em tela (2026-09-15)
+## Batch 8 of screening — Agenda and Contacts shown on screen (2026-09-15)
 
-Integração `integracao/triagem-15set-l8` no SHA `33ece762a`, banco do
-`baseline.sql` em pg17, dono do `bootstrap-owner.ts`, `next build` + `next start`,
-sem Google, sem IA, sem Resend. Evidência e régua de cada caso em
+Integration `integracao/triagem-15set-l8` in SHA `33ece762a`, bank
+`baseline.sql` on pg17, owner of `bootstrap-owner.ts`, `next build` + `next start`,
+no Google, no AI, no Resend. Evidence and ruler of each case in
 `evidence/triagem-15set-l8/README.md`.
 
-| # | Caso | Resultado |
+| # | Case | Result |
 |---|---|---|
-| L8.1 | #860 — Confirmar na aba "Aguardando confirmação" | **PROVADO EM TELA** — a linha sai da aba (2→1), aparece em Próximos, banco `confirmed`. "Exige aprovação" não tem tela: ligado por `PATCH /api/v1/agenda/tipos` com a sessão do dono. `evidence/triagem-15set-l8/860-03-linha-saiu-da-aba-aguardando.png` |
-| L8.2 | #860 — Confirmar horário no painel do compromisso | **PROVADO EM TELA** — o pendente vira "Agendado" e o botão some. `evidence/triagem-15set-l8/860-07-painel-confirmou-vira-agendado.png` |
-| L8.3 | #858 — Pessoa marca 10:30 numa grade de hora cheia | **PROVADO EM TELA** na porta entregue depois da QA (`triagem/lote-8-encaixe-na-tela`, SHA `0c71973d4`, ambiente fresco próprio): Novo agendamento › segunda › "Outro horário" › 10:30 › Confirmar → `201`, banco `10:30-11:30` `user/ui`, e o card na grade na altura do bloco das 10:30. A grade e o arrastar seguem só com horário publicado, de propósito. **Antes:** FALHOU EM TELA — o painel só listava horas cheias e a rota só era alcançável chamando a API com a sessão (`evidence/triagem-15set-l8/858-02-painel-oferece-so-hora-cheia.png`). `evidence/triagem-15set-l8-encaixe/03-outro-horario-1030-confirmando.png`, `evidence/triagem-15set-l8-encaixe/05-grade-mostra-o-encaixe-1030.png` |
-| L8.3a | #858 — Encaixe por cima de outro encaixe | **PROVADO EM TELA** — 10:45 sobre o das 10:30: `422`, a frase da rota acima do Confirmar, painel aberto, campo com 10:45, um compromisso só no banco. `evidence/triagem-15set-l8-encaixe/06-recusa-por-cima-do-encaixe.png` |
-| L8.3b | #858 — Encaixe num dia sem horário publicado, e remarcar para fora da grade | **PROVADO EM TELA** — domingo abre direto no campo (`201`, `09:15`); Remarcar abre o mesmo painel (`PATCH` `200`, `11:15`). `evidence/triagem-15set-l8-encaixe/07-domingo-sem-grade-encaixe-0915.png`, `evidence/triagem-15set-l8-encaixe/09-grade-mostra-remarcado-1115.png` |
-| L8.3c | #858 — "Outro horário" a 400px no escuro, e escondido de quem só lê | **PROVADO EM TELA** — 400/400 sem elemento fora da tela; papel `viewer` não vê a opção (contagem 0). `evidence/triagem-15set-l8-encaixe/10-400px-escuro-outro-horario.png`, `evidence/triagem-15set-l8-encaixe/12-somente-leitura-sem-outro-horario.png` |
-| L8.4 | #858 — Marcar por cima de compromisso existente | **PROVADO EM TELA** — duas abas disputam 17:00; a segunda recebe `422` e o aviso "Este horário já está ocupado na agenda de quem atende — por outro compromisso ou pelo Google Agenda." `evidence/triagem-15set-l8/858-04-recusa-por-cima-de-compromisso-mensagem.png` |
-| L8.5 | #858 — Evento do Google Agenda ocupando o encaixe | **NÃO MEDIDO** — sem Google real |
-| L8.6 | #859 — Contato com telefone já usado | **PROVADO EM TELA** — `409 contact_exists`, aviso "Já existe um contato com este telefone.", diálogo aberto. `evidence/triagem-15set-l8/859-02-telefone-repetido-diz-o-motivo.png` |
-| L8.7 | #859 — O mesmo número sem o nono dígito | **PROVADO EM TELA** — mesmo `409` e mesma frase; uma linha no banco. `evidence/triagem-15set-l8/859-03-mesmo-numero-sem-nono-digito.png` |
+| L8.1 | #860 — Confirm in the "Awaiting confirmation" tab | **PROVED ON SCREEN** — the line leaves the tab (2→1), appears in Next, bank `confirmed`. "Requires approval" has no screen: linked by `PATCH /api/v1/agenda/tipos` with the owner's session. `evidence/triagem-15set-l8/860-03-linha-saiu-da-aba-aguardando.png` |
+| L8.2 | #860 — Confirm time on the appointment panel | **PROVED ON SCREEN** — the pendant becomes "Scheduled" and the button disappears. `evidence/triagem-15set-l8/860-07-painel-confirmou-vira-agendado.png` |
+| L8.3 | #858 — Person clocks 10:30 on a full time grid | **PROOF ON SCREEN** at the door delivered after QA (`triagem/lote-8-encaixe-na-tela`, SHA `0c71973d4`, own cool environment): New appointment › Monday › "Other time" › 10:30 › Confirm → `201`, bank `10:30-11:30` `user/ui`, and the card in the grid at the height of the 10:30 block. The grid and dragging only continue with the published time, on purpose. **Before:** FAILED ON SCREEN — the dashboard only listed full hours and the route was only reachable by calling the API with the session (`evidence/triagem-15set-l8/858-02-painel-oferece-so-hora-cheia.png`). `evidence/triagem-15set-l8-encaixe/03-outro-horario-1030-confirmando.png`, `evidence/triagem-15set-l8-encaixe/05-grade-mostra-o-encaixe-1030.png` |
+| L8.3a | #858 — Snap on top of another snap | **PROVEN ON SCREEN** — 10:45 over 10:30: `422`, the route phrase above Confirm, open panel, field with 10:45, an appointment only on the bench. `evidence/triagem-15set-l8-encaixe/06-recusa-por-cima-do-encaixe.png` |
+| L8.3b | #858 — Fit on a day without a published schedule, and reschedule outside the schedule | **PROVEN ON SCREEN** — Sunday opens directly on the field (`201`, `09:15`); Redialing opens the same panel (`PATCH` `200`, `11:15`). `evidence/triagem-15set-l8-encaixe/07-domingo-sem-grade-encaixe-0915.png`, `evidence/triagem-15set-l8-encaixe/09-grade-mostra-remarcado-1115.png` |
+| L8.3c | #858 — "Another time" at 400px in the dark, and hidden from those who only read | **PROVEN ON SCREEN** — 400/400 with no off-screen element; role `viewer` does not see the option (count 0). `evidence/triagem-15set-l8-encaixe/10-400px-escuro-outro-horario.png`, `evidence/triagem-15set-l8-encaixe/12-somente-leitura-sem-outro-horario.png` |
+| L8.4 | #858 — Book over existing appointment | **PROVEN ON SCREEN** — two tabs compete for 17:00; the second receives `422` and the warning "This time is already occupied in the attendant's calendar — due to another appointment or Google Calendar." `evidence/triagem-15set-l8/858-04-recusa-por-cima-de-compromisso-mensagem.png` |
+| L8.5 | #858 — Event from Google Agenda occupying slot | **NOT MEASURED** — no real Google |
+| L8.6 | #859 — Contact with previously used phone | **PROVED ON SCREEN** — `409 contact_exists`, warning "There is already a contact with this phone number.", open dialogue. `evidence/triagem-15set-l8/859-02-telefone-repetido-diz-o-motivo.png` |
+| L8.7 | #859 — The same number without the ninth digit | **PROVEN ON SCREEN** — same `409` and same sentence; a line at the bank. `evidence/triagem-15set-l8/859-03-mesmo-numero-sem-nono-digito.png` |
 
-**Achado na prova do encaixe, consertado:** o botão Confirmar do painel de marcar
-ficava inteiro fora da caixa em 1280×800 e 1366×768, e cortado em 1440×900 — o
-painel tem a altura do Sheet, que não rola, e o `overflow-hidden` cortava sem barra.
-Valia para toda marcação, não só o encaixe. O corpo do painel passou a rolar a partir
-de `lg`; medido depois em seis larguras em
+**Found in fitting test, fixed:** the Confirm button on the marking panel
+it was full out of the box at 1280×800 and 1366×768, and cropped at 1440×900 — the
+panel is the height of the Sheet, which does not scroll, and `overflow-hidden` cuts without a bar.
+It was valid for all markings, not just the fitting. The body of the panel started to roll from
+from `lg`; measured later in six widths in
 `evidence/triagem-15set-l8-encaixe/README.md`.
 
-**Achado fora do lote:** marcar ou confirmar pela tela não emite o gatilho de
-automação da Agenda — o INSERT em `event_log` sai com o cliente da sessão e bate
-na RLS (`new row violates row-level security policy`). Toda automação por
-`appointment.created`/`appointment.confirmed` fica muda para o que a equipe faz
-pela tela. O trecho é igual na `main`. → Consertado no lote 9 (#877), provado abaixo.
+**Found outside the batch:** marking or confirming on the screen does not issue the trigger
+Agenda automation — INSERT at `event_log` exits the session client and hits
+at RLS (`new row violates row-level security policy`). All automation by
+`appointment.created`/`appointment.confirmed` is mute to what the team does
+through the screen. The section is the same as `main`. → Fixed in batch 9 (#877), proven below.
 
 ---
 
-## Lote 9 da triagem — automações da Agenda, avisos na Central e o seed de demonstração (2026-09-15)
+## Batch 9 of screening — Calendar automations, Central notices and demo seed (2026-09-15)
 
-Integração `integracao/triagem-15set-l9` no SHA `cfdb43575`, banco do
-`baseline.sql` em pg17, dona do `bootstrap-owner.ts`, chave de cifra semeada como o
-`install.sh`, `next build` (exit 0) + `next start`, cron imitado chamando
-`/api/v1/cron/event-log-drain` com o `INTERNAL_SECRET` 1×/min. Sem IA, sem Resend,
-sem Google, sem Meta. Evidência, régua e o que foi SQL em
+Integration `integracao/triagem-15set-l9` in SHA `cfdb43575`, bank
+`baseline.sql` on pg17, owner of `bootstrap-owner.ts`, cipher key sown as the
+`install.sh`, `next build` (exit 0) + `next start`, imitated cron calling
+`/api/v1/cron/event-log-drain` with `INTERNAL_SECRET` 1×/min. No AI, no Resend,
+without Google, without Meta. Evidence, ruler and what was SQL in
 `evidence/triagem-15set-l9/README.md`.
 
-| # | Caso | Resultado |
+| # | Case | Result |
 |---|---|---|
-| L9.1 | #877 — Regra "Quando um horário for marcado" → "Adicionar tag" dispara quando a dona marca pela Agenda | **PROVADO EM TELA** — `201`, o cron drena no tick seguinte, Atividade "Sucesso · Adicionar tag" e a etiqueta no contato; zero "gatilho de automação não foi emitido" no log do servidor. `evidence/triagem-15set-l9/877-05-atividade-regra-executou-sucesso.png`, `evidence/triagem-15set-l9/877-06-contato-com-a-tag-da-regra.png` |
-| L9.1a | #877 — Controle positivo na `main` (`b9bc24cf4`), mesmo banco e mesma regra | **NÃO EXECUTAVA** — `201` e "Marcado.", mas o servidor registra `new row violates row-level security policy for table "event_log"`, nenhum evento nasce, a Atividade fica com a execução anterior e o contato sem etiqueta. `evidence/triagem-15set-l9/877-controle-main-03-atividade-so-a-execucao-da-marina.png`, `evidence/triagem-15set-l9/877-controle-main-04-rui-sem-tag.png` |
-| L9.2 | #871 — Evento com handler que esgota as 5 tentativas no dreno do cron abre aviso | **PROVADO EM TELA** — mídia recebida por webhook WAHA assinado, download para um WAHA fora do ar, backoff real (≈30 min): "Um processamento parou de tentar (media.persist_requested)", só "Marcar resolvido", sem "reprocessar". Canal WAHA inserido por SQL. `evidence/triagem-15set-l9/871-01-central-aviso-generico-evento-morto.png` |
-| L9.3 | #871/#872 — Com o genérico aberto, o despacho da IA que morre também avisa | **PROVADO EM TELA** — "A IA deixou de responder uma mensagem de cliente" ao lado do genérico ("Abertos (2)"); mais três mortes não abrem outro; resolvido, a próxima morte reabre. Despachos com contato inexistente preparados por SQL; a morte é do worker real. `evidence/triagem-15set-l9/871-02-central-aviso-da-ia-e-generico-coexistem.png`, `evidence/triagem-15set-l9/871-04-depois-de-resolvido-a-proxima-morte-reabre-o-aviso-da-ia.png` |
-| L9.3a | #872 — `midia_nao_lida` quando a derivação estoura por exceção | **NÃO MEDIDO** — exige mídia persistida e chamada ao provedor de IA falhando; sem WAHA servindo arquivo e sem IA, sem caminho |
-| L9.3b | #871/#872 — Corpo dos avisos legível para quem não programa (`d9a81523e`) | **PROVADO POR TESTE, NÃO EM TELA** — o corpo do `event_dead` (genérico e da IA) e do `midia_nao_lida` da falha permanente começa pelo que aconteceu e pelo que fazer; evento, tentativas e motivo cru vão no fim, depois de "Detalhe técnico, para quem der suporte:". O título genérico ainda leva o nome do evento (um invariante congelado conta avisos por ele). `tests/unit/aviso-de-evento-morto-le-para-leigo.test.ts`, `tests/unit/media-derive-worker.test.ts` |
-| L9.4 | #875 — Seed contra URL não-local | **PROVADO POR SONDA** — exit 2 e nenhuma requisição (sonda de `fetch`/`http`/`net`/`dns` no processo); com `--permitir-remoto` a mesma sonda registra `GET` e `POST` para o host `.invalid` |
-| L9.5 | #875 — Regras e histórico de demonstração na tela | **PROVADO EM TELA** — três regras ativas; Sucesso, Parcial (`user_not_in_org`) e Falhou (`TypeError: fetch failed`), cada execução com as ações da própria regra; a regra VIP abre no editor com a condição no seletor. `evidence/triagem-15set-l9/875-02-seed-historico-sucesso-parcial-falha.png`, `evidence/triagem-15set-l9/875-03-seed-regra-vip-no-editor.png` |
-| L9.6 | #875 — Follow-ups de demonstração | **VISÍVEIS, TRILHA INCOERENTE** — fluxo ativo e as quatro inscrições na Fila; o dossiê diz "Começou 15/09" com passos de 12/09 e 13/09, os passos saem como "código: enrolled"/"código: node_entered" (este último nenhum código emite) e "Aguardando resposta" sem passo de envio. Medido em `cfdb43575`; consertado em L9.6a. `evidence/triagem-15set-l9/875-05-seed-followups-fila-com-as-inscricoes.png`, `evidence/triagem-15set-l9/875-06-seed-followup-dossie-com-trilha.png` |
-| L9.6a | #875 — Trilha dos follow-ups de demonstração depois do conserto (`5a83d292a`) | **PROVADO EM TELA** — mesmo dossiê, antes (seed de `e0b68b70f`: "código: enrolled"/"código: node_entered", passos antes do início) e depois: "Começou 13/09 22:28" e seis passos do motor em ordem até "Espera a resposta"; os outros três dossiês lidos pela mesma sonda. A trilha é reencenada com o motor real em `tests/unit/followups-de-demonstracao-sao-possiveis.test.ts`. `evidence/triagem-15set-l9/875-07-dossie-antes-trilha-impossivel.png`, `evidence/triagem-15set-l9/875-08-dossie-depois-trilha-do-motor.png` |
-| L9.6b | #875 — Resumo do seed numa rodada repetida | **PROVADO POR SAÍDA** — com 3 regras, 3 execuções e 4 inscrições no banco, diz "3 execuções no histórico (0 criadas nesta rodada)", "4 inscrições (0 criadas nesta rodada)" e manda olhar "Webhooks › abas Automações e Atividade". `evidence/triagem-15set-l9/875-09-seed-resumo-duas-rodadas.txt` |
-| L9.7 | Regressão do lote 8 na árvore combinada | **PROVADO EM TELA** — Agenda abre; "Outro horário" 10:45 chega à confirmação com o Confirmar dentro do painel (843–875 em 0–900); `/admin/meta` `200`. `evidence/triagem-15set-l9/l8-regressao-02-outro-horario-1045-confirmando.png`, `evidence/triagem-15set-l9/l8-regressao-03-admin-meta-carrega.png` |
+| L9.1 | #877 — Rule "When a time is scheduled" → "Add tag" triggers when the owner makes the appointment via the Calendar | **PROVED ON SCREEN** — `201`, the cron drains on the next tick, Activity "Success · Add tag" and the label on the contact; zero "automation trigger was not issued" in the server log. `evidence/triagem-15set-l9/877-05-atividade-regra-executou-sucesso.png`, `evidence/triagem-15set-l9/877-06-contato-com-a-tag-da-regra.png` |
+| L9.1a | #877 — Positive control at `main` (`b9bc24cf4`), same bank and same rule | **DID NOT EXECUTE** — `201` and "Marked.", but the server registers `new row violates row-level security policy for table "event_log"`, no event is created, the Activity remains with the previous execution and the contact is unlabeled. `evidence/triagem-15set-l9/877-controle-main-03-atividade-so-a-execucao-da-marina.png`, `evidence/triagem-15set-l9/877-controle-main-04-rui-sem-tag.png` |
+| L9.2 | #871 — Event with handler that exhausts the 5 attempts in the cron drain opens warning | **PROVEN ON SCREEN** — media received via signed WAHA webhook, download to an offline WAHA, real backoff (≈30 min): "A processing stopped trying (media.persist_requested)", just "Mark resolved", without "reprocessing". Channel WAHA inserted by SQL. `evidence/triagem-15set-l9/871-01-central-aviso-generico-evento-morto.png` |
+| L9.3 | #871/#872 — With the generic open, the dispatch of the dying AI also warns | **PROVEN ON SCREEN** — "The AI stopped responding to a customer message" next to the generic ("Open (2)"); three more deaths don't open another one; resolved, the next death reopens. Dispatches with non-existent contact prepared by SQL; the death is of the real worker. `evidence/triagem-15set-l9/871-02-central-aviso-da-ia-e-generico-coexistem.png`, `evidence/triagem-15set-l9/871-04-depois-de-resolvido-a-proxima-morte-reabre-o-aviso-da-ia.png` |
+| L9.3a | #872 — `midia_nao_lida` when branch overflows by exception | **NOT MEASURED** — requires persisted media and AI provider call fails; no WAHA serving file and no AI, no path |
+| L9.3b | #871/#872 — Body of notices legible for non-programmers (`d9a81523e`) | **PROVEN BY TEST, NOT ON SCREEN** — the body of `event_dead` (generic and AI) and `midia_nao_lida` of permanent failure starts with what happened and what to do; event, attempts and raw reason go at the end, after "Technical detail, for those who support:". The generic title still takes the name of the event (a frozen invariant counts warnings for it). `tests/unit/aviso-de-evento-morto-le-para-leigo.test.ts`, `tests/unit/media-derive-worker.test.ts` |
+| L9.4 | #875 — Seed against non-local URL | **PROBE BY PROBE** — exit 2 and no request (`fetch`/`http`/`net`/`dns` probe in the process); with `--permitir-remoto` the same probe registers `GET` and `POST` for host `.invalid` |
+| L9.5 | #875 — On-Screen Demo Rules and History | **PROVEN ON SCREEN** — three active rules; Success, Partial (`user_not_in_org`) and Failed (`TypeError: fetch failed`), each execution with the actions of the rule itself; the VIP rule opens in the editor with the condition in the selector. `evidence/triagem-15set-l9/875-02-seed-historico-sucesso-parcial-falha.png`, `evidence/triagem-15set-l9/875-03-seed-regra-vip-no-editor.png` |
+| L9.6 | #875 — Demo follow-ups | **VISIBLE, INCOHERENT TRAIL** — active flow and the four entries in the Queue; the dossier says "Started 15/09" with steps 12/09 and 13/09, the steps come out as "code: enrolled"/"code: node_entered" (the latter no code is issued) and "Awaiting response" without a sending step. Measured in `cfdb43575`; fixed in L9.6a. `evidence/triagem-15set-l9/875-05-seed-followups-fila-com-as-inscricoes.png`, `evidence/triagem-15set-l9/875-06-seed-followup-dossie-com-trilha.png` |
+| L9.6a | #875 — Trail of demonstration follow-ups after repair (`5a83d292a`) | **PROOF ON SCREEN** — same dossier, before (seed of `e0b68b70f`: "code: enrolled"/"code: node_entered", steps before the start) and after: "Started 13/09 22:28" and six engine steps in order until "Wait for response"; the other three dossiers read by the same probe. The track is reenacted with the real engine in `tests/unit/followups-de-demonstracao-sao-possiveis.test.ts`. `evidence/triagem-15set-l9/875-07-dossie-antes-trilha-impossivel.png`, `evidence/triagem-15set-l9/875-08-dossie-depois-trilha-do-motor.png` |
+| L9.6b | #875 — Seed summary in a repeat round | **PROVED BY OUTPUT** — with 3 rules, 3 executions and 4 registrations in the bank, it says "3 executions in history (0 created in this round)", "4 registrations (0 created in this round)" and tells you to look at "Webhooks › Automations and Activity tabs". `evidence/triagem-15set-l9/875-09-seed-resumo-duas-rodadas.txt` |
+| L9.7 | Batch 8 regression on combined tree | **PROVED ON SCREEN** — Calendar opens; "Other time" 10:45 comes to confirmation with Confirm within the panel (843–875 in 0–900); `/admin/meta` `200`. `evidence/triagem-15set-l9/l8-regressao-02-outro-horario-1045-confirmando.png`, `evidence/triagem-15set-l9/l8-regressao-03-admin-meta-carrega.png` |
 
-**Ressalva de leitura:** os dois avisos da Central levam no corpo o nome técnico do
-evento e o motivo cru (`media_persist_v1: fetch failed`; a frase inglesa da FK do
-Postgres no da IA).
+**Reading caveat:** the two notices from the Center contain the technical name of the
+event and the raw motive (`media_persist_v1: fetch failed`; the English FK phrase from
+Postgres in the AI).
 
 ---
 
-## Lote 10 da triagem — folga à noite e o Google da dona visto pela Atendente (2026-09-15)
+## Lot 10 of sorting — night off and the owner's Google seen by the Attendant (2026-09-15)
 
-Integração `integracao/triagem-15set-l10` no SHA `ca13073ea`, controle na `main`
-`a0c88136a`; banco do `baseline.sql` em pg17, dona do `bootstrap-owner.ts`,
-Atendente criada pela tela (convite › criar conta › confirmação por e-mail),
-`next build` (exit 0 nas duas árvores) + `next start`, sem Google real, sem IA,
-sem Resend. O Google da dona foi semeado por SQL, versionado ao lado das imagens.
-Régua e medida de cada caso em `evidence/triagem-15set-l10/README.md`.
+Integration `integracao/triagem-15set-l10` in SHA `ca13073ea`, control in `main`
+`a0c88136a`; bank of `baseline.sql` in pg17, owner of `bootstrap-owner.ts`,
+Attendant created by the screen (invitation › create account › email confirmation),
+`next build` (exit 0 in both trees) + `next start`, no real Google, no AI,
+without Resend. The owner's Google was seeded by SQL, versioned alongside the images.
+Ruler and measurement for each case in `evidence/triagem-15set-l10/README.md`.
 
-| # | Caso | Resultado |
+| # | Case | Result |
 |---|---|---|
-| L10.1 | #882 — dia de folga (jornada até 23:00, São Paulo) não oferece horário no painel; o dia seguinte oferece 21:00 | **PROVADO EM TELA** — quinta 17: 0 horários, "Outro horário" aberto (encaixe por desenho); sexta 18: 30 horários com 21:00. **Não discrimina:** a `main` mostra o mesmo, porque o painel pede o mês a partir de agora e a data UTC de `de` já alcança a exceção. `evidence/triagem-15set-l10/882-02-quinta-17-folga-sem-horario.png`, `evidence/triagem-15set-l10/882-03-sexta-18-controle-oferece-21h.png` |
-| L10.1a | #882 — a dona abre o painel às 21:05 do próprio dia de folga (o caso que discrimina) | **PROVADO EM TELA** — `main`: 21:30, 22:00 e 22:30 oferecidos na quinta fechada; lote: 0. Relógio do navegador em 17/09 21:05 −03:00, GET com `de=2026-09-18T00:05Z`. `evidence/triagem-15set-l10/main-882-04-quinta-17-folga-aberto-as-2105.png`, `evidence/triagem-15set-l10/882-04-lote-quinta-17-folga-aberto-as-2105.png` |
-| L10.2 | #883 — Atendente, na agenda da dona com evento do Google 10:00–11:00: 10:00 não é oferecido | **PROVADO EM TELA** — 10:00 e 10:30 fora da lista (contagem 0). Na `main`, a Atendente via os dois. `evidence/triagem-15set-l10/883-02-atendente-segunda-21-sem-10h.png`, `evidence/triagem-15set-l10/main-883-atendente-segunda-21-oferece-10h.png` |
-| L10.2a | #883 — Atendente tenta "Outro horário" às 10:15 | **PROVADO EM TELA** — `422 agenda_horario_indisponivel`, frase legível acima do Confirmar, sem o título do evento. Na `main`: `201` e um compromisso nasce por cima do Google da dona. `evidence/triagem-15set-l10/883-02-atendente-encaixe-1015-recusado.png`, `evidence/triagem-15set-l10/main-883-atendente-encaixe-1015-marcado.png` |
-| L10.2b | #883 — a dona recebe a mesma resposta | **PROVADO EM TELA** — 10:00 fora, encaixe 10:15 com o mesmo `422`. `evidence/triagem-15set-l10/883-03-dona-encaixe-1015-recusado.png` |
-| L10.3 | #892 — nenhum título do Google da dona aparece nas telas de agenda da Atendente | **PROVADO EM TELA** (texto e HTML, visões Semana, Dia e Mês). Mas a grade dela também não desenha "Ocupado" e explica o bloco travado com "fora dos horários que você publicou". **Diagnóstico por API:** a REST entrega o título a qualquer membro da organização. `evidence/triagem-15set-l10/892-01-atendente-semana-20-26.png`, `evidence/triagem-15set-l10/892-03-atendente-grade-segunda-21-10h.png` |
-| L10.4 | Regressão — encaixe livre como dona, e `/admin/meta` | **PROVADO EM TELA** — 11:15 → `201`, `user/ui`; `/admin/meta` `200` sem 5xx (aberta pela URL). `evidence/triagem-15set-l10/regr-01-dona-encaixe-1115-marcado.png`, `evidence/triagem-15set-l10/regr-02-admin-meta-carrega.png` |
-| L10.5 | #883 — Google real (OAuth e sincronização), gerente, agente de IA | **NÃO MEDIDO** |
+| L10.1 | #882 — day off (workday until 11:00 pm, São Paulo) does not offer panel time; the next day offers 21:00 | **PROVED ON SCREEN** — Thursday 5:00 pm, "Other hours" open (fitting by drawing); Friday 18:30 times with 21:00. **Does not discriminate:** `main` shows the same, because the panel asks for the month from now and the UTC date of `de` already reaches the exception. `evidence/triagem-15set-l10/882-02-quinta-17-folga-sem-horario.png`, `evidence/triagem-15set-l10/882-03-sexta-18-controle-oferece-21h.png` |
+| L10.1a | #882 — the owner opens the panel at 9:05 pm on her day off (the case that discriminates) | **PROVED ON SCREEN** — `main`: 9:30 pm, 10:00 pm and 10:30 pm offered on a closed Thursday; batch: 0. Browser clock on 17/09 21:05 −03:00, GET with `de=2026-09-18T00:05Z`. `evidence/triagem-15set-l10/main-882-04-quinta-17-folga-aberto-as-2105.png`, `evidence/triagem-15set-l10/882-04-lote-quinta-17-folga-aberto-as-2105.png` |
+| L10.2 | #883 — Attendant, on the owner's agenda with an Google event 10:00–11:00: 10:00 is not offered | **PROVEN ON SCREEN** — 10:00 and 10:30 off the list (count 0). At `main`, the Attendant saw both. `evidence/triagem-15set-l10/883-02-atendente-segunda-21-sem-10h.png`, `evidence/triagem-15set-l10/main-883-atendente-segunda-21-oferece-10h.png` |
+| L10.2a | #883 — Attendant tries "Another time" at 10:15 | **PROVED ON SCREEN** — `422 agenda_horario_indisponivel`, legible phrase above Confirm, without the event title. At `main`: `201` and a commitment is born above the owner's Google. `evidence/triagem-15set-l10/883-02-atendente-encaixe-1015-recusado.png`, `evidence/triagem-15set-l10/main-883-atendente-encaixe-1015-marcado.png` |
+| L10.2b | #883 — the owner receives the same response | **PROVEN ON SCREEN** — 10:00 out, fit 10:15 with the same `422`. `evidence/triagem-15set-l10/883-03-dona-encaixe-1015-recusado.png` |
+| L10.3 | #892 — no owner's Google title appears on the Attendant's calendar screens | **PROVED ON SCREEN** (text and HTML, Week, Day and Month views). But her grid also doesn't draw "Busy" and explains the block stuck with "outside the times you published". **API diagnosis:** REST delivers the title to any member of the organization. `evidence/triagem-15set-l10/892-01-atendente-semana-20-26.png`, `evidence/triagem-15set-l10/892-03-atendente-grade-segunda-21-10h.png` |
+| L10.4 | Regression — free fit as owner, and `/admin/meta` | **PROVED ON SCREEN** — 11:15 → `201`, `user/ui`; `/admin/meta` `200` without 5xx (opened by URL). `evidence/triagem-15set-l10/regr-01-dona-encaixe-1115-marcado.png`, `evidence/triagem-15set-l10/regr-02-admin-meta-carrega.png` |
+| L10.5 | #883 — Google real (OAuth and sync), manager, AI agent | **NOT MEASURED** |
 
-**Achados fora do lote, reportados e não consertados:** (1) para o papel `agent`,
-`GET /api/v1/team` responde `403`: ao abrir a Agenda aparece "Você não tem
-permissão para esta ação." e o painel diz que o compromisso é com "Você" enquanto
-marca na agenda da dona — igual na `main`; (2) a semente da Agenda e `GET
-/api/v1/agenda/agendamentos` ainda leem o Google pelo embed
-`calendar_connections!inner`, que a RLS esconde da Atendente — a mesma causa do
-#879 em leitores que o lote não tocou, e consertar é decidir o que ela pode ver
+**Founds outside the lot, reported and not repaired:** (1) for paper `agent`,
+`GET /api/v1/team` replies `403`: when opening the Agenda it says "You don't have
+permission for this action." and the panel says the commitment is to "You" while
+mark on the owner's calendar — same as `main`; (2) the Agenda seed and `GET
+/api/v1/agenda/agendamentos` still read Google by embed
+`calendar_connections!inner`, which RLS hides from the Attendant — the same cause of
+#879 on readers that the batch didn't touch, and fixing it is deciding what she can see
 (#892).
 
 ---
 
-## J17 — Trocar de organização, incluindo a que não foi configurada `[P0]`
+## J17 — Change organization, including the one that has not been configured `[P0]`
 
-**Por que P0:** o seletor de organização fica no topo de toda tela do produto e
-é uma das ações mais banais do cabeçalho — e ela podia terminar num beco sem
-saída. `app/app/layout.tsx:51` manda para `/onboarding` toda organização ativa
-sem `onboarded_at`; o layout de `/app` sai inteiro da árvore e leva o
-`TenantSwitcher` junto. Quem foi convidado para uma organização nova e trocou
-para ver o que era **perdia o caminho de volta**: no wizard sobravam "Termos de
-Uso", "Política de Privacidade" e um "Continuar" desabilitado — medido no
-snapshot de uma falha do CI (run 33164258175), não deduzido. A saída real era
-limpar os dados do site.
+**Why P0:** the organization selector is at the top of every product screen and
+is one of the most banal actions in the headline — and it could end in a dead end
+exit. `app/app/layout.tsx:51` sends it to `/onboarding` every active organization
+without `onboarded_at`; the layout of `/app` leaves the tree entirely and takes the
+`TenantSwitcher` together. Who was invited to a new organization and changed
+to see what it was **lost the way back**: in the wizard there were "Terms of
+Usage", "Privacy Policy" and a disabled "Continue" — measured in
+snapshot of a CI failure (run 33164258175), not deducted. The real way out was
+clear website data.
 
-**Como o defeito apareceu, e por que ele estava escondido:** ele não foi
-reportado por ninguém — saiu de uma `main` vermelha. Dois seeds
-(`seed-e2e-funis` e `seed-e2e-duas-organizacoes`) inseriam em `organizations`
-com o mesmo slug e colunas diferentes, e quem rodasse primeiro vencia. Com a org
-de teste chegando sem `onboarded_at`, `agenda-escopo-da-organizacao` reprovava
-com `element(s) not found` no seletor. O conserto do harness devolveu o CI ao
-verde; o defeito de produto que ele expôs sobrevive a esse conserto, e é o que
-esta jornada prende.
+**How the defect appeared, and why it was hidden:** it was not
+reported by no one — came out of a red `main`. Two seeds
+(`seed-e2e-funis` and `seed-e2e-duas-organizacoes`) inserted into `organizations`
+with the same slug and different columns, and whoever ran first won. With the org
+test arriving without `onboarded_at`, `agenda-escopo-da-organizacao` failed
+with `element(s) not found` in the selector. The harness repair returned the IC to the
+green; the product defect he exposed survives this repair, and that's what
+This journey is captivating.
 
-| # | Caso | Resultado |
+| # | Case | Result |
 |---|---|---|
-| J17.1 | Trocar para uma organização não configurada leva ao wizard — o destino está certo, a organização não foi configurada mesmo | **PASS** — `troca-de-organizacao-tem-volta.spec.ts` |
-| J17.2 | O seletor de organização **não** sobrevive ao redirect (é a razão de o wizard precisar de saída própria) | **PASS** — mesma spec, `toHaveCount(0)` |
-| J17.3 | O wizard oferece o caminho de volta, e voltar traz para a organização de ANTES (conferido pelo nome, não por "saiu de lá") | **PASS** — mesma spec. Evidência: `evidence/onboarding/troca-de-org-tem-volta.png` |
-| J17.4 | Sem outra organização, o controle não existe — prometer ação vazia é o controle decorativo | **PASS** — `tests/unit/onboarding-tem-saida.test.tsx` |
-| J17.5 | Trocar **navega**: `setActiveOrg` revalida `/app`, não `/onboarding`, e sem o `replace` o clique pareceria não fazer nada | **PASS** — mesma unit |
-| J17.6 | Dois seeds não criam a mesma organização (a classe, não a instância) | **PASS** — `tests/unit/seeds-nao-disputam-organizacao.test.ts`, com controle positivo contra a regex cegar |
+| J17.1 | Switching to an unconfigured organization leads to the wizard — the target is correct, the organization was not configured anyway | **PASS** — `troca-de-organizacao-tem-volta.spec.ts` |
+| J17.2 | The organization selector **doesn't** survive redirect (which is why the wizard needs its own output) | **PASS** — same spec, `toHaveCount(0)` |
+| J17.3 | The wizard offers the way back, and going back brings you to the BEFORE organization (checked by name, not by "left there") | **PASS** — same spec. Evidence: `evidence/onboarding/troca-de-org-tem-volta.png` |
+| J17.4 | Without another organization, control does not exist — promising empty action is decorative control | **PASS** — `tests/unit/onboarding-tem-saida.test.tsx` |
+| J17.5 | Swap **navigation**: `setActiveOrg` revalidates `/app`, not `/onboarding`, and without `replace` the click would appear to do nothing | **PASS** — same unit |
+| J17.6 | Two seeds do not create the same organization (the class, not the instance) | **PASS** — `tests/unit/seeds-nao-disputam-organizacao.test.ts`, with positive control against blind regex |
 
-**As asserções foram provadas vermelhas antes:**
+**Assertions have been proven red before:**
 
-| Sabotagem | Previsão | Medido |
+| Sabotage | Forecast | Measured |
 |---|---|---|
-| O layout volta a não montar a saída (o estado de antes) | J17.3 vermelho, `agenda-escopo` verde ao lado | **exatamente isso** — a cerca discrimina, não reage a qualquer estrago |
-| A saída nunca renderiza | 3 unit vermelhos | **3** |
-| Troca sem navegar | 1 unit vermelho | **1** |
-| O slug compartilhado volta ao seed | o gate de seeds reprova nomeando os dois arquivos | **reprovou**, com `e2e-segunda-org ← seed-e2e-duas-organizacoes.ts + seed-e2e-funis.ts` |
-| Seed antigo restaurado (`git show HEAD~1`) e re-semeado | `agenda-escopo` reprova como no CI | **reprovou** com `não terminou` + `element(s) not found`, literal |
-## J18 — O follow-up anda em hospedagem sem agendador `[P0]`
+| The layout returns to not mounting the output (the state it was before) | J17.3 red, `agenda-escopo` green next | **exactly that** — the fence discriminates, does not react to any damage |
+| The output never renders | 3 red units | **3** |
+| Exchange without browsing | 1 red unit | **1** |
+| Shared slug goes back to seed | the seed gate fails naming the two files | **failed**, with `e2e-segunda-org ← seed-e2e-duas-organizacoes.ts + seed-e2e-funis.ts` |
+| Old seed restored (`git show HEAD~1`) and re-seeded | `agenda-escopo` fails as in CI | **failed** with `não terminou` + `element(s) not found`, literal |
+## J18 — The follow-up is hosted without a scheduler `[P0]`
 
-**Por que P0:** para quem **não tem** o `scheduler` da VPS — hospedagem sem cron
-de minuto, ou instalação em que o serviço não subiu; é o cenário inteiro do
-runbook [`relogio-http.md`](../runbooks/relogio-http.md) — o
-relógio externo não é conveniência: é o **único** motor do follow-up. E a falha
-dele é silenciosa: os follow-ups não andam, ninguém recebe erro, e a instalação
-parece saudável.
+**Why P0:** for those who **don't have** VPS `scheduler` — hosting without cron
+minute, or installation in which the service did not increase; It's the whole scenario
+runbook [`relogio-http.md`](../runbooks/relogio-http.md) — the
+External clock is not convenience: it is the **sole** driver of follow-up. And the failure
+is silent: follow-ups don't go through, no one receives an error, and the installation
+looks healthy.
 
-**O que existia media TEXTO.** `tests/unit/relogio-hobby-workflow.test.ts`
-confere que o `.yml` cita o caminho do tick, a variável e o `exit 1` — ancora o
-contrato do arquivo, não prova que uma batida faz alguma coisa. Nenhum teste, em
-lugar nenhum, chegava a bater na rota. Era o item 2 da issue #366.
+**What existed measured TEXT.** `tests/unit/relogio-hobby-workflow.test.ts`
+checks that `.yml` cites the tick path, the variable and `exit 1` — anchors the
+file contract, does not prove that a hit does anything. No testing, in
+nowhere, it ended up hitting the route. It was item 2 of issue #366.
 
-**O emissor é externo de propósito.** `execFileSync("curl", …)` — outro
-processo, sem contexto de browser, sem cookie: é literalmente o comando que
-`comandoCurlDoRelogio()` gera e que o runbook manda colar no cron-job.org.
-`page.request` compartilharia o contexto do teste e provaria menos, já que a
-rota está em `PUBLIC_PATHS` justamente porque quem a chama não tem sessão.
+**The sender is external on purpose.** `execFileSync("curl", …)` — other
+process, without browser context, without cookie: it is literally the command that
+`comandoCurlDoRelogio()` generates and the runbook tells you to paste it into cron-job.org.
+`page.request` would share the test context and prove less, since the
+route is at `PUBLIC_PATHS` precisely because whoever calls it does not have a session.
 
 Spec: `tests/e2e/relogio-http-cron-externo.spec.ts` (`SPECS_PARTE_1`).
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J18.1 | Segredo errado é recusado | 403 **e** o enrollment não se move | PASS |
-| J18.2 | 1ª batida executa o `wait` | agenda a espera para o futuro, `steps_taken` sobe | PASS |
-| J18.3 | 2ª batida, vencido o prazo, avança | `current_node_id` chega ao nó final | PASS |
+| J18.1 | Wrong secret is refused | 403 **and** enrollment does not move | PASS |
+| J18.2 | 1st beat executes `wait` | schedule waiting for the future, `steps_taken` rises | PASS |
+| J18.3 | 2nd beat, deadline expired, move forward | `current_node_id` reaches the final node | PASS |
 
-**Duas batidas, e não uma — medido.** A primeira versão do caso esperava avanço
-numa batida só, e o run devolveu `{claimed:1, advanced:0, scheduled:1}`: um
-enrollment vencido *parado* num nó `wait` significa "chegou a hora de EXECUTAR o
-wait", e executar um wait é **agendar** a espera. O avanço só vem na batida
-depois do prazo — que é exatamente o que um cron externo faz, batendo de poucos
-em poucos minutos. O relógio do fixture é adiantado entre as duas porque o
-mínimo do `wait` é 5 min por regra de produto (`graph-schema.ts` recusa
-`duration_ms` abaixo de `300000`; com `1` o tick devolve `failed: 1`).
+**Two beats, not one — measured.** The first version of the case expected progress
+in a single beat, and the run returned `{claimed:1, advanced:0, scheduled:1}`: one
+expired enrollment *stopped* on a node `wait` means "it's time to EXECUTE the
+wait", and executing a wait is **scheduling** the wait. Advancement only comes on beat
+after the deadline — which is exactly what an external cron does, beating every few
+in a few minutes. The fixture clock is advanced between the two because the
+`wait` minimum is 5 min per product rule (`graph-schema.ts` refuse
+`duration_ms` below `300000`; with `1` the tick returns `failed: 1`).
 
-**Sabotado, com a previsão declarada antes de rodar:**
+**Sabotaged, with the prediction declared before running:**
 
-    auth aceita qualquer segredo   -> caso 1 vermelho, casos 2/3 verdes
-    tick responde 200 e não acha
-      o que avançar (claim vazio)  -> caso 1 verde, casos 2/3 vermelhos
-    restaurado                     -> 2 de 2
+    auth accepts any secret -> case 1 red, cases 2/3 green
+    tick responds 200 and doesn't think
+      what to move forward (empty claim) -> case 1 green, cases 2/3 red
+    restored -> 2 of 2
 
-**NÃO COBERTO, declarado:** o `.github/workflows/relogio.yml` em si — ele nasce
-desligado (`RELOGIO_LIGADO`) e quem o exercitaria é o Actions de um fork, não
-este job. O que está provado é que **a batida faz efeito**; que o agendador do
-GitHub dispara no horário é do GitHub.
+**NOT COVERED, declared:** the `.github/workflows/relogio.yml` itself — it is born
+turned off (`RELOGIO_LIGADO`) and the Actions of a fork would exercise it, not
+this job. What has been proven is that **the beat has an effect**; that the scheduler
+GitHub fires at GitHub's time.
 
 ---
 
-## J20 — A IA só atende quem tem origem elegível (gate opt-in por canal) `[P0]`
+## J20 — The AI only serves those with an eligible origin (gate opt-in per channel) `[P0]`
 
-**Por que P0:** achado pelo dono do produto num número que é também o WhatsApp
-pessoal/comercial dele — a IA respondeu automaticamente para cliente atual, dono
-de incorporadora, contato pessoal, fornecedor e conversa antiga. O
-DeskcommCRM responde `allow by default` (publicou agente para a sessão → atende
-todo inbound); num número compartilhado com gente isso é a IA assumindo conversa
-que não era dela.
+**Why P0:** found by the product owner in a number that is also WhatsApp
+his personal/business — the AI automatically responded to current customer, owner
+of developer, personal contact, supplier and old conversation. O
+DeskcommCRM responds `allow by default` (posted agent to session → responds
+all inbound); in a number shared with people, this is AI taking over the conversation
+that wasn't hers.
 
-**Contexto do código:** gate OPT-IN por canal —
-`channel_sessions.metadata.ai_gate = 'allowlist'` (ausente / `'open'` =
-comportamento de hoje). Com o gate, a IA só responde quando
-`contacts.ai_authorized_at` está setado (por uma origem elegível) e dentro da
-janela `AI_ALLOWLIST_TTL_DAYS`. A decisão é `lib/ai/elegibilidade/gate.ts`
-(pura), consultada pelo drain (`lib/agent-engine/edge/crm/drain.ts`, decide
-enfileirar) e pelo turno (`lib/agent-engine/agent/inbound-turn.ts`, decide
-rodar). Origens que autorizam: webhook do Respondi
-(`app/api/v1/webhooks/in/[token]`), match de campanha na ingestão
+**Code context:** OPT-IN gate per channel —
+`channel_sessions.metadata.ai_gate = 'allowlist'` (absent / `'open'` =
+today's behavior). With gate, the AI only responds when
+`contacts.ai_authorized_at` is set (by an eligible source) and within the
+window `AI_ALLOWLIST_TTL_DAYS`. The decision is `lib/ai/elegibilidade/gate.ts`
+(pure), consulted by the drain (`lib/agent-engine/edge/crm/drain.ts`, decides
+enqueue) and in turn (`lib/agent-engine/agent/inbound-turn.ts`, decide
+rotate). Sources that authorize: Respondi webhook
+(`app/api/v1/webhooks/in/[token]`), campaign match on ingestion
 (`lib/channels/pos-entrada.ts` × `organizations.settings.campanhas_whatsapp`),
-ação `send_ai_message`, retomada manual (`lib/escalacao/retomada.ts`).
+action `send_ai_message`, manual resume (`lib/escalacao/retomada.ts`).
 
-| # | Caso | Expectativa | Cobertura |
+| # | Case | Expectation | Coverage |
 |---|---|---|---|
-| J20.1 | Cliente atual manda "boa noite" (gate allowlist, contato não autorizado) | IA NÃO responde; conversa fica humana | **UNIT** — `gate.test.ts` "teste 1/3/4/9", `drain.test.ts` "gate allowlist + contato NÃO autorizado" |
-| J20.2 | Cliente atual com conversa aberta, não autorizado | IA NÃO responde (estado da conversa não pesa) | **UNIT** — `gate.test.ts` "teste 2" |
-| J20.3 | Contato pessoal manda mensagem | IA NÃO responde | **UNIT** — coberto por J20.1 (mesma regra) |
-| J20.4 | Fornecedor manda proposta comercial | IA NÃO responde automaticamente | **UNIT** — coberto por J20.1 |
-| J20.5 | Conversa antiga de 3 dias; publicar agente | publicar NÃO dispara nada (`ai_agent.published` não tem consumidor) + o drain pula evento superado por inbound mais recente | **UNIT** — `drain.test.ts` "evento superado por inbound mais recente"; **CÓDIGO** — grep: zero consumidor de `ai_agent.published` |
-| J20.6 | Nova submissão Respondi → o contato fica elegível | IA pode responder o retorno do lead | **UNIT** — webhook seta `ai_authorized_reason='respondi:<form>:<sub>'`; **E2E** — `tests/e2e/j20-elegibilidade-respondi.spec.ts` (submissão real na URL da fonte → `ai_authorized_at` carimbado → o retorno pelo WhatsApp gera `job_queue` `inbound_turn`; CONTROLE: número sem Respondi no mesmo canal → evento `done` sem job) |
-| J20.7 | Segundo turno do Respondi (dias depois, conversa viva) | IA continua atendendo (keep-alive renova o carimbo) | **UNIT** — `gate.test.ts` "teste 6/7"; keep-alive em `inbound-turn.ts` |
-| J20.8 | Nova mensagem de campanha com identificador autorizado | IA pode assumir | **UNIT** — `campanha.test.ts` "teste 8" |
-| J20.9 | Nova mensagem genérica "oi" | IA NÃO responde | **UNIT** — `campanha.test.ts` "teste 9" + `gate.test.ts` |
-| J20.10 | Conversa marcada human_only (`force_human`) | IA nunca responde até reativação explícita | **UNIT** — `gate.test.ts` "teste 10", `drain.test.ts` "force_human" |
-| J20.11 | Follow-up em lead Respondi elegível | funciona | **CÓDIGO** — silence-sweep só barra quem o gate barra |
-| J20.12 | Follow-up em cliente atual (não autorizado, gate allowlist) | NÃO enrola | **CÓDIGO** — `silence-sweep.ts` `loadSilentContactIds` consulta a regra compartilhada e pula `!permitidoPeloGate`; **E2E** — `tests/e2e/j20-elegibilidade-followup.spec.ts` (fluxo de silêncio publicado pela API + cron real: silencioso autorizado → nasce `followup_enrollments`; silencioso NÃO autorizado, mesmo canal → nenhum enrollment) |
-| J20.13 | Reinício do worker com backlog de eventos pending | zero disparos: cada evento cujo inbound já foi superado vira `done` sem job | **UNIT** — `drain.test.ts` "evento superado por inbound mais recente" |
-| J20.14 | Submissão antiga (fora do TTL) | NÃO reativa a IA sozinha | **UNIT** — `gate.test.ts` "submissão antiga (fora da janela)", `drain.test.ts` "autorização EXPIRADA" |
-| J20.15 | Org SEM versão de agente publicada (caminho legado `ai-response-worker`), gate allowlist, contato não autorizado | IA NÃO responde por este caminho tampouco | **UNIT** — `ai-response-worker-elegibilidade.test.ts` (skip `nao_elegivel_para_ia` antes de ler a mensagem; a leitura dos candidatos legados em `ai_agents` vem primeiro — sem candidato, sai com uma consulta; fail-closed em erro de leitura) |
-| J20.16 | Follow-up de TEXTO FIXO drenado inline (`enviarTextoFixoPendente`, sem worker), contato não autorizado | NÃO envia; job vira `done` | **UNIT** — `enviar-texto-fixo.test.ts` "conversa NÃO elegível" (+ fail-closed volta pra `pending`) |
-| J20.17 | Cliente antigo irritado (gate allowlist, não autorizado) → worker de sentimento dispara `low_sentiment` | `triggerHandoff` NÃO dispara: sem "um humano vai te atender", sem mexer no estado da conversa | **UNIT** — `handoff-orchestrator-elegibilidade.test.ts` (`bloqueioPorAllowlist` e `conversa_silenciada` barram; fail-closed em erro) |
-| J20.18 | Eu respondo o cliente à mão pelo meu WhatsApp numa conversa autorizada | IA para naquela conversa por um PRAZO renovado a cada nova fala humana — o da EMPRESA (`settings.routing.manual_reply_silence_minutes`, Configurações › Atendimento, 5 min a 24 h; padrão `PRAZO_DO_SILENCIO_MS`, 60 min; diagnóstico de @gaberaldo-svg no #2005: clínica que atende o dia inteiro pelo celular nunca via a IA voltar) —, SEM apagar `ai_authorized_at`; volta sozinha quando o prazo vence, ou antes por "devolver ao automático" | **UNIT** — `atendimento-manual.test.ts` (as duas pontas do prazo medidas pelo motor real `decidirElegibilidade`, renovação, e o que NUNCA encurta: `'infinity'` do handoff formal e janela mais longa) + `waha-ingest-atendimento-manual.test.ts` (via `dispatchWahaEvent` real; eco do próprio envio NÃO pausa) + guarda de fonte no Zernio + fiação em `handoff-fantasma-fiacao.test.ts` + o prazo da empresa em `atendimento-manual.test.ts` (15 min gravado; erro/exceção ao ler o ajuste ainda pausa com 60; `#off` nem consulta) e os valores inválidos em `prazo-silencio-knob.test.ts` + o campo em `app/app/settings/atendimento/_form.test.tsx`; **E2E** — `tests/e2e/j20-elegibilidade-atendimento-manual.spec.ts` (webhook `fromMe` genuíno → `bot_silenced_until` finito e futuro, nunca `'infinity'`, + rastro; `ai_authorized_at` intacto; 2ª mensagem RENOVA o prazo; tela mostra o selo; "devolver ao automático" solta a trava e a autorização continua) |
-| J20.19 | Worker parado acorda com backlog; dois inbound antigos com o MESMO `sent_at` | a "última inbound" é a mais RECENTE (por `created_at`), nunca a de maior uuid — o evento antigo é pulado | **INVARIANTE** — `tests/invariants/drain-recencia-inbound.test.ts` (Postgres real) + `drain.test.ts` guarda a cláusula `coalesce(sent_at, created_at)` |
+| J20.1 | Current customer says "good evening" (gate allowlist, unauthorized contact) | AI DOES NOT respond; conversation becomes human | **UNIT** — `gate.test.ts` "test 1/3/4/9", `drain.test.ts` "gate allowlist + contact NOT authorized" |
+| J20.2 | Current customer with open conversation, unauthorized | AI DOES NOT respond (conversation status does not matter) | **UNIT** — `gate.test.ts` "test 2" |
+| J20.3 | Personal contact send message | AI DOES NOT respond | **UNIT** — covered by J20.1 (same rule) |
+| J20.4 | Supplier sends commercial proposal | AI DOES NOT respond automatically | **UNIT** — covered by J20.1 |
+| J20.5 | 3 day old conversation; publish agent | publish DOES NOT trigger anything (`ai_agent.published` has no consumer) + the drain skips event surpassed by most recent inbound | **UNIT** — `drain.test.ts` "event surpassed by most recent inbound"; **CODE** — grep: zero consumer of `ai_agent.published` |
+| J20.6 | New submission Responded → the contact is eligible | AI can respond to lead feedback | **UNIT** — arrow webhook `ai_authorized_reason='respondi:<form>:<sub>'`; **E2E** — `tests/e2e/j20-elegibilidade-respondi.spec.ts` (real submission at source URL → `ai_authorized_at` stamped → return via WhatsApp generates `job_queue` `inbound_turn`; CONTROL: number without Responded on the same channel → event `done` without job) |
+| J20.7 | Second round of Respondi (days later, lively conversation) | AI continues to serve (keep-alive renews the stamp) | **UNIT** — `gate.test.ts` "test 6/7"; keep-alive at `inbound-turn.ts` |
+| J20.8 | New campaign message with authorized identifier | AI can take over | **UNIT** — `campanha.test.ts` "test 8" |
+| J20.9 | New generic "hi" message | AI DOES NOT respond | **UNIT** — `campanha.test.ts` "test 9" + `gate.test.ts` |
+| J20.10 | Conversation tagged human_only (`force_human`) | AI never responds until explicit reactivation | **UNIT** — `gate.test.ts` "test 10", `drain.test.ts` "force_human" |
+| J20.11 | Follow-up on eligible Respondi lead | works | **CODE** — silence-sweep only blocks what the gate blocks |
+| J20.12 | Follow-up on current client (unauthorized, gate allowlist) | DO NOT curl | **CODE** — `silence-sweep.ts` `loadSilentContactIds` queries the shared rule and skips `!permitidoPeloGate`; **E2E** — `tests/e2e/j20-elegibilidade-followup.spec.ts` (silence stream published by API + real cron: silent authorized → born `followup_enrollments`; silent NOT authorized, same channel → no enrollment) |
+| J20.13 | Worker restart with event backlog pending | zero triggers: each event whose inbound has already been overcome becomes `done` without a job | **UNIT** — `drain.test.ts` "event surpassed by most recent inbound" |
+| J20.14 | Old submission (outside TTL) | DO NOT reactivate the AI alone | **UNIT** — `gate.test.ts` "old submission (outside window)", `drain.test.ts` "authorization EXPIRED" |
+| J20.15 | Org NO published agent version (legacy path `ai-response-worker`), gate allowlist, unauthorized contact | IA does NOT respond in this way either | **UNIT** — `ai-response-worker-elegibilidade.test.ts` (skip `nao_elegivel_para_ia` before reading message; reading legacy candidates at `ai_agents` comes first — no candidate, exits with a query; fail-closed on read error) |
+| J20.16 | FIXED TEXT follow-up drained inline (`enviarTextoFixoPendente`, no worker), unauthorized contact | DOES NOT send; job becomes `done` | **UNIT** — `enviar-texto-fixo.test.ts` "NOT eligible conversation" (+ fail-closed returns to `pending`) |
+| J20.17 | Angry old client (gate allowlist, unauthorized) → sentiment worker fires `low_sentiment` | `triggerHandoff` DOES NOT trigger: without "a human will assist you", without changing the status of the conversation | **UNIT** — `handoff-orchestrator-elegibilidade.test.ts` (`bloqueioPorAllowlist` and `conversa_silenciada` bar; fail-closed on error) |
+| J20.18 | I respond to the customer by hand via my WhatsApp in an authorized conversation | AI stops in that conversation for a TERM renewed with each new human speech — that of the COMPANY (`settings.routing.manual_reply_silence_minutes`, Settings › Service, 5 min to 24 h; standard `PRAZO_DO_SILENCIO_MS`, 60 min; diagnosis of @gaberaldo-svg on #2005: clinic that serves all day on the cell phone and never saw the AI return) —, WITHOUT deleting `ai_authorized_at`; returns alone when the deadline expires, or rather by "returning to automatic" | **UNIT** — `atendimento-manual.test.ts` (the two ends of the deadline measured by the real engine `decidirElegibilidade`, renewal, and what NEVER shortens: `'infinity'` of the formal handoff and longer window) + `waha-ingest-atendimento-manual.test.ts` (via `dispatchWahaEvent` real; echo of the sending itself DOES NOT pause) + source guard in Zernio + wiring in `handoff-fantasma-fiacao.test.ts` + the company deadline in `atendimento-manual.test.ts` (15 min recorded; error/exception when reading the setting yet pause with 60; `#off` nor query) and invalid values in `prazo-silencio-knob.test.ts` + the field in `app/app/settings/atendimento/_form.test.tsx`; **E2E** — `tests/e2e/j20-elegibilidade-atendimento-manual.spec.ts` (genuine `fromMe` webhook → `bot_silenced_until` finite and future, never `'infinity'`, + trace; `ai_authorized_at` intact; 2nd message RENEW the deadline; screen shows the seal; "return to automatic" releases the lock and authorization continues) |
+| J20.19 | Stopped worker wakes up with backlog; two old inbound with the SAME `sent_at` | the "last inbound" is the most RECENT (by `created_at`), never the one with the highest uuid — the old event is skipped | **INVARIANT** — `tests/invariants/drain-recencia-inbound.test.ts` (Postgres real) + `drain.test.ts` saves the clause `coalesce(sent_at, created_at)` |
 
-**Sabotagem que confirma:** removendo o veto `sem_autorizacao` de
-`decidirElegibilidade`, `gate.test.ts` e `drain.test.ts` reprovam; restaurado,
-verde. Para J20.19: `order by id desc` sozinho elege a mensagem ANTIGA — o
-próprio invariante prova isso na asserção de sanidade.
+**Sabotage that confirms:** removing the veto `sem_autorizacao` from
+`decidirElegibilidade`, `gate.test.ts` and `drain.test.ts` fail; restored,
+green. For J20.19: `order by id desc` alone elects the OLD message — the
+invariant itself proves this in the sanity assertion.
 
-**Cobertura de caminhos de envio (R1 — nenhum atalho):** o gate
-(`lib/ai/elegibilidade/gate.ts`, regra pura) é consultado por TODOS os produtores
-de resposta automática: drain + turno do agent-engine (`consulta-pg.ts`),
-`ai-response-worker` legado, `enviarTextoFixoPendente`, `runAgent` legado
-(`lib/ai/runtime/agent.ts`), `triggerHandoff` e o worker de sentimento
-(`consulta-supabase.ts`). `send_ai_message` é origem elegível (autoriza e então
-envia). Todos fail-closed: erro de leitura da elegibilidade → não responde.
+**Send path coverage (R1 — no shortcuts):** the gate
+(`lib/ai/elegibilidade/gate.ts`, pure rule) is consulted by ALL producers
+auto-response: drain + agent-engine shift (`consulta-pg.ts`),
+`ai-response-worker` legacy, `enviarTextoFixoPendente`, `runAgent` legacy
+(`lib/ai/runtime/agent.ts`), `triggerHandoff` and the sentiment worker
+(`consulta-supabase.ts`). `send_ai_message` is eligible origin (authorize and then
+send). All fail-closed: eligibility reading error → does not respond.
 
-**E2E (ambiente fresco estilo VPS):** J20.6, J20.12 e J20.18 têm spec própria
-(`tests/e2e/j20-elegibilidade-*.spec.ts`), rodando no job `e2e` do CI. Seed
-compartilhado `scripts/seed-e2e-elegibilidade.ts` (canal com `ai_gate='allowlist'`
-+ credencial validada + fonte de captação); helpers de SQL cru
-`scripts/e2e-elegibilidade-helpers.ts` (roda 1 tick do `drainTick` real — a suíte
-não sobe worker —, lê `job_queue`/`event_log`/`followup_enrollments`, semeia os
-dois estados de partida do gate). A submissão do Respondi e as mensagens do WAHA
-entram pelas rotas REAIS do app (`/api/v1/webhooks/in/:token`,
-`/api/v1/webhooks/waha/:token`). O agente publicado é SETUP via helper porque
-`POST /api/v1/ai/agents` exige role `admin`/MFA e o agente não é o que está sob
-teste.
+**E2E (fresh VPS style environment):** J20.6, J20.12 and J20.18 have their own spec
+(`tests/e2e/j20-elegibilidade-*.spec.ts`), running in CI job `e2e`. Seed
+shared `scripts/seed-e2e-elegibilidade.ts` (channel with `ai_gate='allowlist'`
++ validated credential + funding source); raw SQL helpers
+`scripts/e2e-elegibilidade-helpers.ts` (runs 1 tick of the real `drainTick` — the suite
+does not rise worker —, reads `job_queue`/`event_log`/`followup_enrollments`, sows the
+two gate start states). Respondi's submission and WAHA's messages
+enter via the app's REAL routes (`/api/v1/webhooks/in/:token`,
+`/api/v1/webhooks/waha/:token`). The published agent is SETUP via helper because
+`POST /api/v1/ai/agents` requires role `admin`/MFA and the agent is not the one under
+test.
 
-**Modo de teste do canal (issue #573):** Conexões › Configurar acesso da IA
-agora expõe pré-go-live por lista de telefones e abertura ao público com
-confirmação. Novos canais nascem em teste com lista vazia; os anteriores
-preservam o gate. O pré-go-live NÃO aceita autorizações por origem como
-substitutas da lista. Contrato em [pre-go-live-whatsapp](../specs/pre-go-live-whatsapp.md).
+**Channel test mode (issue #573):** Connections › Configure AI access
+now exhibits pre-go-live by phone list and opening to the public with
+confirmation. New channels are born in testing with an empty list; the previous ones
+preserve the gate. Pre-go-live does NOT accept origin-based authorizations such as
+list substitutes. Contract in [pre-go-live-whatsapp](../specs/pre-go-live-whatsapp.md).
 
-| # | Caso | Expectativa | Cobertura |
+| # | Case | Expectation | Coverage |
 |---|---|---|---|
-| J20.20 | Cadastrar testadores antes do primeiro contato | Só o telefone listado é elegível, mesmo que outro contato tenha autorização por origem | `tests/invariants/pre-go-live-canal.test.ts`, `gate.test.ts`, `consulta-supabase.test.ts`, `drain.test.ts` |
-| J20.21 | Administrador salva, recarrega, remove, abre e volta ao teste | Lista persistente por canal, lista vazia bloqueia todos, abrir exige confirmação | `tests/e2e/pre-go-live-whatsapp.spec.ts`, auth e banco reais, desktop e móvel |
-| J20.22 | Fechar o canal durante geração da resposta | Sink não envia automaticamente; resposta humana continua permitida | `tests/unit/messages-handler-desfechos.test.ts` |
-| J20.23 | Remover testador com resposta pendente de reenvio | Watchdog relê a lista e falha a mensagem sem alcançar o transporte; erro de leitura também não envia | `tests/invariants/agent-watchdog.test.ts` com banco e receiver HTTP reais; `session-reconciler.test.ts` |
+| J20.20 | Register testers before first contact | Only the listed phone is eligible, even if another contact is authorized by origin | `tests/invariants/pre-go-live-canal.test.ts`, `gate.test.ts`, `consulta-supabase.test.ts`, `drain.test.ts` |
+| J20.21 | Administrator saves, reloads, removes, opens and returns to the test | Persistent list by channel, empty list blocks all, opening requires confirmation | `tests/e2e/pre-go-live-whatsapp.spec.ts`, real auth and banking, desktop and mobile |
+| J20.22 | Close the channel during response generation | Sink does not send automatically; human response remains permitted | `tests/unit/messages-handler-desfechos.test.ts` |
+| J20.23 | Remove tester pending response | Watchdog rereads the list and fails the message without reaching the transport; reading error also does not send | `tests/invariants/agent-watchdog.test.ts` with real HTTP database and receiver; `session-reconciler.test.ts` |
 
-**Dívida restante:** o editor de `campanhas_whatsapp` e a ativação do allowlist
-POR ORIGEM continuam por script/SQL (`scripts/ativar-gate-elegibilidade-ia.ts`).
-O painel não converte silenciosamente esse modo legado em teste ou aberto.
+**Remaining debt:** `campanhas_whatsapp` editor and allowlist activation
+BY ORIGIN they continue by script/SQL (`scripts/ativar-gate-elegibilidade-ia.ts`).
+The dashboard does not silently convert this legacy mode to test or open.
 
-**Dívida no `campanhas_whatsapp`:** o campo `agent_id` de uma campanha é aceito
-no schema mas **NÃO é roteado** — o match só torna o contato elegível
-(`ai_authorized_reason = campanha:<id>`); quem assume o turno é sempre o
-roteador / agente publicado da sessão. Encaminhar por campanha exige levar
-`agent_id` no payload de `ai_agent.dispatch_requested` e o `resolve-turn-agent`
-respeitá-lo. `label`/`segmento` são display-only (dependem da tela).
+**Debt in `campanhas_whatsapp`:** field `agent_id` of a campaign is accepted
+in the schema but **NOT routed** — the match only makes the contact eligible
+(`ai_authorized_reason = campanha:<id>`); whoever takes the turn is always the
+session published router/agent. Forwarding by campaign requires taking
+`agent_id` in the payload of `ai_agent.dispatch_requested` and `resolve-turn-agent`
+respect it. `label`/`segmento` are display-only (screen dependent).
 
 ---
 
-## J7 — Exploração completa `[P2]`
+## J7 — Exploration complete `[P2]`
 
-Andar por TODAS as rotas navegáveis logado como admin e como agent: settings, contacts,
-LGPD anonymize, /admin (platform), error pages (403/503/not-found), estados vazios.
-Critério: nenhuma tela quebra, nenhum stack trace, nenhum texto de erro cru.
+Walk through ALL navigable routes logged in as admin and as agent: settings, contacts,
+LGPD anonymize, /admin (platform), error pages (403/503/not-found), empty states.
+Criteria: no screen breaks, no stack traces, no raw error text.
 
 ---
 
-## Achados do mapeamento (pré-execução) — candidatos a correção
+## Mapping findings (pre-run) — correction candidates
 
-| ID | Achado | Origem | Severidade |
+| ID | Found | Origin | Severity |
 |----|--------|--------|-----------|
-| M1 | `supabase/config.toml` trava `major_version = 15`, mas `baseline.sql` exige PG17 (`GRANT MAINTAIN`) — contribuidor open-source não sobe ambiente local | reproduzido | Alta (DX) |
-| M2 | Trilha manual do `docs/deploy-selfhost/README.md` não configura o cron do drain → automações mortas em silêncio | explorer webhooks | Alta |
-| M3 | ~~README self-host aponta repo/imagem `deskcommcrm/*`; kit usa `melgarafael/*`~~ **CORRIGIDO 2026-08-13** — era um `git clone` de uma org que não existe (404) em `docs/deploy-selfhost/README.md:26`. Uma consultoria externa leu essa string e concluiu que o compose apontava para uma org desvinculada; o compose sempre apontou para `melgarafael`. | explorer webhooks | — |
-| M4 | `INVITE_TOKEN_SECRET` ausente → fallback `"dev-fallback"` → convite forjável em VPS mal configurada | explorer CRM/time | Alta (segurança) |
-| M5 | AI Gateway key ausente → bot mudo sem NENHUM feedback na UI | explorer IA | Média |
-| M6 | Knowledge sources: botões de upload/configurar são stubs "Em breve" | explorer IA | Média |
-| M7 | Enviar mensagem com canal não-WORKING fica `queued` silencioso | explorer WhatsApp | Média |
-| M8 | Kanban: colisão de fractional index aborta drag sem feedback | explorer CRM | Baixa |
-| M9 | Toasts com códigos crus (`db_error`, `invalid_input`) no onboarding | explorer onboarding | Baixa |
-| M10 | Onboarding: pular WhatsApp redirecionava hardcoded pro connect-nuvemshop (step oculto quando Nuvemshop off) | execução J1.6 | Alta (travava wizard) |
-| M11 | Onboarding: convite sem Resend redirecionava em silêncio, sem dar o accept_url | execução J1.8 | Alta |
-| M12 | MFA gate: revalidação do Server Action desmontava o modal e o usuário nunca via os recovery codes | execução J1.10 | Crítica |
+| M1 | `supabase/config.toml` crashes `major_version = 15`, but `baseline.sql` requires PG17 (`GRANT MAINTAIN`) — open-source contributor does not upload local environment | reproduced | Bullish (DX) |
+| M2 | `docs/deploy-selfhost/README.md` manual trail does not configure drain cron → automations dead in silence | explorer webhooks | High |
+| M3 | ~~README self-host points repo/image `deskcommcrm/*`; kit uses `melgarafael/*`~~ **FIXED 2026-08-13** — it was a `git clone` from an org that doesn't exist (404) in `docs/deploy-selfhost/README.md:26`. An external consultant read this string and concluded that compose pointed to an unlinked org; compose always pointed to `melgarafael`. | explorer webhooks | — |
+| M4 | `INVITE_TOKEN_SECRET` missing → fallback `"dev-fallback"` → forgeable invite on misconfigured VPS | explorer CRM/time | High (security) |
+| M5 | AI Gateway key missing → bot mute without ANY feedback in UI | explorer IA | Average |
+| M6 | Knowledge sources: upload/configure buttons are "Coming soon" stubs | explorer IA | Average |
+| M7 | Sending message with non-WORKING channel is `queued` silent | explorer WhatsApp | Average |
+| M8 | Kanban: fractional index collision aborts drag without feedback | explorer CRM | Low |
+| M9 | Toasts with raw codes (`db_error`, `invalid_input`) in onboarding | explorer onboarding | Low |
+| M10 | Onboarding: skip WhatsApp redirected hardcoded to connect-nuvemshop (step hidden when Nuvemshop off) | J1.6 execution | High (wizard crashed) |
+| M11 | Onboarding: invitation without Resend redirected silently, without giving the accept_url | execution J1.8 | High |
+| M12 | MFA gate: revalidation of the Server Action dismantled the modal and the user never saw the recovery codes | execution J1.10 | Review |
 
-## Ordem de execução
+## Execution order
 
-1. **Fase A `[P0]` primeira impressão:** J1 completo → J2.1-2.2/2.5-2.6 → J5.1-5.2 → J6.1-6.3.
-2. **Fase B rotina:** J4, J5.3-5.9, J6.4-6.9, J3.1-3.3.
-3. **Fase C IA viva + WhatsApp real:** J3.4-3.9, J2.3-2.4 (com Rafael no QR).
-4. **Fase D exploração:** J7 + edge cases restantes.
+1. **Phase A `[P0]` first impression:** J1 complete → J2.1-2.2/2.5-2.6 → J5.1-5.2 → J6.1-6.3.
+2. **Phase B routine:** J4, J5.3-5.9, J6.4-6.9, J3.1-3.3.
+3. **Phase C Live IA + WhatsApp real:** J3.4-3.9, J2.3-2.4 (with Rafael in QR).
+4. **Phase D exploration:** J7 + edge cases remaining.
 
-## Bugs corrigidos nesta rodada de QA
+## Bugs fixed in this round of QA
 
-| Bug | Arquivo | Correção |
+| Bug | Archive | Correction |
 |-----|---------|----------|
-| M10 | `app/actions/onboarding/skipWhatsapp.ts` | `skipWhatsapp`/`markWhatsappConfigured` redirecionam pro roteador `/onboarding`, não pro step fixo |
-| M11 | `app/actions/onboarding/sendOnboardingInvites.ts` + `invite-team/_form.tsx` | retorna `undelivered[]` com accept_url; UI mostra links copiáveis quando email falha |
-| M12 | `components/auth/MfaEnrollGate.tsx` + `app/app/layout.tsx` | gate latcha a decisão client-side; revalidação não derruba mais a tela de recovery codes |
+| M10 | `app/actions/onboarding/skipWhatsapp.ts` | `skipWhatsapp`/`markWhatsappConfigured` redirect to the router `/onboarding`, not to the fixed step |
+| M11 | `app/actions/onboarding/sendOnboardingInvites.ts` + `invite-team/_form.tsx` | returns `undelivered[]` with accept_url; UI shows copyable links when email fails |
+| M12 | `components/auth/MfaEnrollGate.tsx` + `app/app/layout.tsx` | gate latches the client-side decision; revalidation no longer displays the recovery codes screen |
 
 ---
 
-# Sessão 2026-07-29/30 — instalação do zero na VPS + jornada completa
+# Session 2026-07-29/30 — installation from scratch on VPS + complete journey
 
-Ambiente: VPS HostGator (143.95.209.17), domínio `test-crm.vidagamificada.com.br`,
-projeto Supabase **novo e virgem** (0 tabelas / 0 usuários / 0 buckets antes de cada
-instalação), cache de build do Docker zerado (a VPS realmente compila o worker),
-imagem `ghcr.io/melgarafael/deskcommcrm:latest` — a mesma que o comprador recebe.
+Ambiente: VPS HostGator (143.95.209.17), domain `test-crm.vidagamificada.com.br`,
+project Supabase **new and virgin** (0 tables / 0 users / 0 buckets before each
+installation), Docker build cache cleared (the VPS actually compiles the worker),
+image `ghcr.io/melgarafael/deskcommcrm:latest` — the same one the buyer receives.
 
-Duas instalações completas do zero: a primeira para achar defeitos, a segunda
-(após todas as correções publicadas na `main`) como prova. Entre elas, o banco
-voltou ao estado virgem — correção não foi validada em cima de instalação remendada.
+Two complete installations from scratch: the first to find defects, the second
+(after all corrections published on `main`) as proof. Among them, the bank
+returned to virgin state — fix was not validated on top of patched installation.
 
-Nome da organização na instalação final: **"Loja do João QA"** — de propósito com
-espaço e acento, que era o gatilho do defeito #6.
+Name of the organization in the final installation: **"Loja do João QA"** — on purpose with
+space and accent, which was the trigger for the #6 defect.
 
-## Defeitos encontrados e corrigidos
+## Defects found and fixed
 
-| # | Onde | Defeito | Como foi provado |
+| # | Where | Defect | How it was proven |
 |---|---|---|---|
-| 1 | `install.sh` | Morria em **silêncio** (exit 2) com connection string errada: o `psql` falhava dentro de `$( )` sob `set -e`+`pipefail` e o `2>/dev/null` engolia a causa | reproduzido colando a senha sem URL-encoding; log terminava num aviso amarelo e o prompt voltava |
-| 2 | `install.sh` | Nenhuma validação de URL/anon/service_role/connection string | validadores novos + `test-validators.sh` (19 casos, cada rejeição assere o MOTIVO) |
-| 3 | `install.sh` | Impossível corrigir uma resposta errada | `voltar` em qualquer pergunta + tela de conferência editável por número |
-| 4 | `install.sh` | `OPENAI_API_KEY` nunca perguntada → RAG e transcrição de áudio desligados em silêncio | `lib/env.ts:181` consome a variável; o `.env` gerado não a tinha |
-| 5 | `README` | Nenhum comando de instalação de VPS; o único bloco era o Quickstart de dev | leitura do README publicado |
-| 6 | `_common.sh` | Nome com espaço quebrava **os 4 scripts de socorro** (`.env` lido com `source`) | `reset-mfa/reset-password/healthcheck/backup` morriam com `QA: command not found`; após o conserto, exit 0 com o **mesmo** `.env` |
-| 7 | `install.sh` | `SENTRY_DSN` documentado mas nunca escrito no `.env`; telemetria sem aviso | grep no `.env` gerado |
-| 8 | onboarding WhatsApp | QR expirado = beco sem saída apontando `http://localhost:3030` (inexistente numa VPS), sem retry | sessão foi a `FAILED` ("QR refs attempts ended") e a tela ofereceu só "Pular"/"Já configurei" |
-| 9 | `Stepper` | Congelado no passo 1 nas 6 telas: lia `x-pathname`, header que **nada** no projeto escreve (não existe middleware) | após o conserto: `1 Boas-vindas → 2 WhatsApp → 4 IA → 5 Time → 6 Concluído` |
-| 10 | 3 formulários de lead | `249.90` gravava **2.499.000 centavos** (R$ 24.990,00), sem aviso | `value_cents` no banco; parser único em `lib/money.ts` + eco na tela |
-| 11 | onboarding IA | Agente criado **nunca responderia** (sem versão publicada) e a lista dizia "Publicado" | o JOIN que os dois runtimes usam devolvia 0 linhas; hoje devolve o agente |
-| 12 | seed do funil | Etapas "Em separacao" e "Pos-venda" sem acento no quadro principal | migration 0092 + apêndice do baseline |
-| 13 | `update.sh` | Atualização interrompida após o `git pull` prendia o CRM na imagem antiga **para sempre** ("já está na versão mais recente") | digest local `273079c8` ≠ remoto `bb402c13` com o git em dia |
-| 14 | API Tokens | Impossível emitir token que use **MCP**: faltavam `mcp:read`/`mcp:write`/`role:manager` no catálogo da tela | toda tool respondia "Token missing required scope 'mcp:read'"; hoje token criado pela tela chama as tools |
-| 15 | `lib/mcp/audit.ts` | **Nenhuma** ação via MCP era auditada: nome da tool ia para `resource_id` (uuid) e id do token para `actor_user_id` (FK) | log do contêiner + `select count(*) where action='mcp.tool_called'` = 0; hoje grava |
-| 16 | `lib/audit/index.ts` | Falha de audit só fazia `console.error` — foi o que manteve #15 invisível | doutrina exige alerta no Sentry |
-| 17 | crons de follow-up/snooze | **95% do audit log** era batida de cron vazia (1.175 de 1.236 linhas em ~9h paradas) numa tabela append-only com retenção de 5 anos | contagem por `action` |
+| 1 | `install.sh` | It died in **silence** (exit 2) with the wrong connection string: `psql` failed within `$( )` under `set -e`+`pipefail` and `2>/dev/null` swallowed the cause | reproduced by pasting the password without URL-encoding; log ended with a yellow warning and the prompt returned |
+| 2 | `install.sh` | No URL validation/anon/service_role/connection string | new validators + `test-validators.sh` (19 cases, each rejection asserts the REASON) |
+| 3 | `install.sh` | Impossible to correct a wrong answer | `voltar` on any question + conference screen editable by number |
+| 4 | `install.sh` | `OPENAI_API_KEY` never asked → RAG and audio transcription turned off silent | `lib/env.ts:181` consumes the variable; the `.env` generated did not have it |
+| 5 | `README` | No VPS installation commands; the only block was the dev Quickstart | reading the published README |
+| 6 | `_common.sh` | Name with space broke **the 4 help scripts** (`.env` read with `source`) | `reset-mfa/reset-password/healthcheck/backup` died with `QA: command not found`; after the repair, exit 0 with the **same** `.env` |
+| 7 | `install.sh` | `SENTRY_DSN` documented but never written in `.env`; telemetry without warning | grep on generated `.env` |
+| 8 | onboarding WhatsApp | Expired QR = dead end pointing `http://localhost:3030` (non-existent on a VPS), no retry | session was `FAILED` ("QR refs attempts ended") and the screen only offered "Skip"/"Already configured" |
+| 9 | `Stepper` | Frozen in step 1 on the 6 screens: read `x-pathname`, header that **nothing** in the project writes (there is no middleware) | after repair: `1 Boas-vindas → 2 WhatsApp → 4 IA → 5 Time → 6 Concluído` |
+| 10 | 3 lead forms | `249.90` recorded **2,499,000 cents** (R$ 24,990.00), without warning | `value_cents` on the bench; single parser at `lib/money.ts` + screen echo |
+| 11 | AI onboarding | Agent created **would never respond** (no published version) and the list said "Published" | the JOIN that both runtimes use returned 0 rows; today returns the agent |
+| 12 | pipeline seed | "Separation" and "After-sales" stages without accents in the main frame | migration 0092 + baseline appendix |
+| 13 | `update.sh` | Update stopped after `git pull` stuck the CRM in the old image **forever** ("already in the latest version") | local digest `273079c8` ≠ remote `bb402c13` with git up to date |
+| 14 | API Tokens | Impossible to issue token that uses **MCP**: `mcp:read`/`mcp:write`/`role:manager` was missing from the screen catalog | every tool responded "Token missing required scope 'mcp:read'"; today token created by the screen calls the tools |
+| 15 | `lib/mcp/audit.ts` | **No** actions via MCP were audited: tool name went to `resource_id` (uuid) and token id to `actor_user_id` (FK) | container log + `select count(*) where action='mcp.tool_called'` = 0; today records |
+| 16 | `lib/audit/index.ts` | Audit failure only made `console.error` — that's what kept #15 invisible | doctrine demands alert at Sentry |
+| 17 | follow-up/snooze crons | **95% of the audit log** was empty cron hit (1,175 of 1,236 lines in ~9h stops) in an append-only table with 5 year retention | count by `action` |
 
-## J35 — Achar onde se liga cada recurso opcional `[P1]` (2026-09-28)
+## J35 — Find where each optional feature connects `[P1]` (2026-09-28)
 
-**Origem:** pedido do mantenedor (doc 73; desenho no doc 80) — "até agora não
-entendi onde ficam os lugares para ativar/desativar". Os módulos se ligavam numa
-tela chamada "Comportamento", as chaves da empresa em pelo menos nove telas, e
-os recursos que dependem do servidor em tela nenhuma.
+**Origin:** request from the maintainer (doc 73; drawing in doc 80) — "so far no
+I understand where the places to activate/deactivate are." The modules were connected to a
+screen called "Behavior", company keys on at least nine screens, and
+server-dependent resources on no screen.
 
-| Caso | Spec | Estado |
+| Case | Spec | Status |
 |---|---|---|
-| Admin da empresa chega a Configurações › Recursos opcionais pelo hub, vê a lista e o **Ajustar** de "A conversa fica com quem atendeu" o leva a Distribuição de atendimento | `tests/e2e/recursos-opcionais.spec.ts` | CI (e2e) |
-| Dono do servidor acha **Recursos opcionais** no menu do Admin; a tela tem Módulos, Comportamento e Depende do servidor (só leitura, "configurado"/"não configurado") | idem | CI (e2e) |
-| Módulo/porta novo fora da lista reprova | `tests/unit/recursos-opcionais-catalogo.test.ts` | unit |
-| **Liga o módulo pela tela, a tela diz o caminho, a porta aparece no HUB do CRM ("Ver tudo em CRM"), desliga e ela sai** | `tests/e2e/recursos-opcionais.spec.ts` | CI (e2e) |
-| Toda linha de módulo responde "onde aparece": ou tem porta no menu, ou declara onde fica | `tests/unit/porta-do-modulo-ligado.test.tsx` | unit |
-| Módulo ligado acende a porta mesmo no preset "simplificada"; escolha item-a-item da empresa continua mandando | idem | unit |
-| Ligar/desligar revalida o layout de `/app`, não só `/admin/sistema` | `app/actions/settings/updateModuloDaInstalacao.test.ts` | unit |
+| Company Admin goes to Settings › Optional features via the hub, sees the list and the **Adjustment** of "The conversation stays with the person who answered" takes you to Service distribution | `tests/e2e/recursos-opcionais.spec.ts` | IC (e2e) |
+| Server owner finds **Optional features** in the Admin menu; the screen has Modules, Behavior and Depends on server (read only, "configured"/"not configured") | ditto | IC (e2e) |
+| New module/port not on the fail list | `tests/unit/recursos-opcionais-catalogo.test.ts` | unit |
+| **Turn on the module via the screen, the screen tells you the way, the door appears in the CRM HUB ("See everything in CRM"), turns it off and it leaves** | `tests/e2e/recursos-opcionais.spec.ts` | IC (e2e) |
+| Every module line answers "where it appears": either it has a port in the menu, or it declares where it is | `tests/unit/porta-do-modulo-ligado.test.tsx` | unit |
+| Module connected lights up the door even in the "simplified" preset; choose item-by-item from the company continues to send | ditto | unit |
+| Turning on/off revalidates the layout of `/app`, not just `/admin/sistema` | `app/actions/settings/updateModuloDaInstalacao.test.ts` | unit |
 
-> A coluna dizia `PARTE_2` e a spec está em `SPECS_PARTE_6` — número de partição
-> envelhece sozinho a cada rebalanceamento do `e2e.yml`. Quem precisa do número
-> lê a fonte: `grep -n recursos-opcionais .github/workflows/e2e.yml`.
+> The column said `PARTE_2` and the spec is at `SPECS_PARTE_6` — partition number
+> ages alone with each rebalancing of `e2e.yml`. Who needs the number
+> reads the source: `grep -n recursos-opcionais .github/workflows/e2e.yml`.
 
-**Não coberto pela tela:** gerente vendo a lista sem os botões de telas de admin
-(regra no `page.tsx`, sem spec); telefonia por SIP é "não dá para ver daqui" —
-ela vive nos contêineres, fora do alcance do app.
+**Not covered by screen:** manager seeing the list without admin screen buttons
+(rule no `page.tsx`, no spec); SIP telephony is "you can't see it from here" —
+she lives in the containers, out of reach of the app.
 
-### Achados de 2026-10-08 — "liguei e não aparece no CRM": DOIS medidos, um preventivo, e a causa real achada depois
+### Findings of 2026-10-08 — "I called and it doesn't appear in the CRM": TWO measured, one preventive, and the real cause found later
 
-Relato do mantenedor: *"os módulos que são ativados aqui, eles não aparecem no
-CRM. Além de estarem em uma área de recursos opcionais, diferentes dos 'módulos'
-mesmo tendo o mesmo objetivo."* O gate de módulo nunca foi o problema — ele
-sempre soltou a porta assim que o módulo entrou na lista. O sintoma vinha de
-outros lugares — DOIS medidos e um preventivo:
+Maintainer's report: *"the modules that are activated here, they do not appear in the
+CRM. In addition to being in an area of optional resources, different from 'modules'
+even though they have the same objective."* The module gate was never the problem — it
+always released the door as soon as the module entered the list. The symptom came from
+other places — TWO measured and one preventive:
 
-| # | Achado | Como foi medido | Conserto |
+| # | Found | How it was measured | Repair |
 |---|---|---|---|
-| 20 | 🟠 **A tela do interruptor não dizia onde o módulo apareceria.** O dado existia (`portaDoModuloNaEmpresa`, lido do menu) e tinha UM consumidor: `/app/settings/recursos`, a tela da EMPRESA. A tela de quem LIGA não o recebia | `grep -rn portaDoModuloNaEmpresa` devolve 1 consumidor, e ele não é `/admin/sistema` | `lib/navigation/onde-o-modulo-aparece.ts` + a frase em cada linha, antes e depois de ligar |
-| 20b | 🟠 **Dois dos seis módulos por interruptor não criam porta nenhuma no CRM** (`cobranca`, `login_codex`) — ligar e procurar no menu era procurar o que não existe | zero ocorrências deles como `modulo:` em `lib/navigation/catalogo.ts` | cada um declara `foraDoMenu` e a tela diz com todas as letras; invariante reprova módulo novo sem resposta |
-| 21 | 🟡 **PREVENTIVO, não medido.** `updateModuloDaInstalacao` revalidava só `/admin/sistema`, e a irmã que também mexe no menu (`atualizarInterfaceDaEmpresa`) já fazia `revalidatePath("/app", "layout")` com o motivo escrito. A linha entrou por ANALOGIA | ⚠️ **o que NÃO foi medido:** o passo de e2e usa `page.goto` (navegação completa) e afirma no hub `/app/crm`, que lê `modulosLigados()` a cada request — ele ficaria verde com ou sem a linha. Medir de verdade pede navegação pelo CLIENTE, com o cache do router em jogo | a mesma linha da irmã; o defeito segue **não demonstrado** |
-| 22 | 🟠 **Empresa no preset "simplificada" nunca via porta de módulo.** `destinosDaInterface` tratava igual as duas origens de `chosen`, e `SIMPLIFICADA` é lista do PRODUTO, escrita antes de existir módulo opcional | ⚠️ **a primeira medição foi na forma CRUA** `{ preset: "simplificada" }`, que a produção nunca entrega: `combinarInterfaces` (o caminho de `lib/auth/server.ts`) converte qualquer escolha em `{preset:"completa", destinos:[…]}`. O conserto era CÓDIGO MORTO e os 5 vermelhos mediam uma entrada que não existe. A medição que vale entra por `combinarInterfaces` | o preset sobrevive à combinação quando nenhum lado escreveu lista; lista explícita de uma pessoa continua mandando |
+| 20 | 🟠 **The switch screen did not say where the module would appear.** The data existed (`portaDoModuloNaEmpresa`, read from the menu) and had ONE consumer: `/app/settings/recursos`, the COMPANY screen. The CALLER screen did not receive it | `grep -rn portaDoModuloNaEmpresa` returns 1 consumer, and he is not `/admin/sistema` | `lib/navigation/onde-o-modulo-aparece.ts` + the phrase on each line, before and after calling |
+| 20b | 🟠 **Two of the six modules per switch do not create any port in the CRM** (`cobranca`, `login_codex`) — calling and searching in the menu was looking for what doesn't exist | zero occurrences of them as `modulo:` in `lib/navigation/catalogo.ts` | each one declares `foraDoMenu` and the screen says it in all letters; invariant fails new module unresponsive |
+| 21 | 🟡 **PREVENTIVE, not measured.** `updateModuloDaInstalacao` only revalidated `/admin/sistema`, and the sister who also works on the menu (`atualizarInterfaceDaEmpresa`) already did `revalidatePath("/app", "layout")` with the reason written. The line entered by ANALOGY | ⚠️ **what was NOT measured:** the e2e step uses `page.goto` (full navigation) and states in the hub `/app/crm`, which reads `modulosLigados()` for each request — it would be green with or without the line. Real measurement requires navigation by the CLIENT, with the router's cache at stake | the same line as the sister; the defect remains **not demonstrated** |
+| 22 | 🟠 **Company in the "simplified" preset never via module port.** `destinosDaInterface` treated the two origins of `chosen` the same, and `SIMPLIFICADA` is the PRODUCT list, written before there was an optional module | ⚠️ **the first measurement was in RAW form** `{ preset: "simplificada" }`, which production never delivers: `combinarInterfaces` (the path of `lib/auth/server.ts`) converts any choice into `{preset:"completa", destinos:[…]}`. The repair was DEAD CODE and the 5 red ones measured an entry that doesn't exist. The measurement that counts is `combinarInterfaces` | preset survives combination when neither side wrote list; a person's explicit list keeps sending |
 
-### A CAUSA REAL do relato, achada só na revisão (2026-10-08, decisão do dono no doc 124)
+### THE REAL CAUSE of the report, only found in the review (2026-10-08, owner's decision in doc 124)
 
-Os achados acima são reais (dois medidos, um preventivo) e **nenhum deles era o que o mantenedor tropeçou**. A causa é mais
-simples, e um cético a achou lendo o catálogo:
+The above findings are real (two measured, one preventive) and **none of them were what the maintainer stumbled upon**. The cause is more
+simple, and a skeptic found it by reading the catalogue:
 
-| # | Achado | Como foi medido | Conserto |
+| # | Found | How it was measured | Repair |
 |---|---|---|---|
-| 23 | 🔴 **As telas de módulo não ficam no menu lateral.** Toda porta com `modulo:`/`capacidade:` tem `sidebar` AUSENTE, e no tipo isso é explícito: `NavMetadata.sidebar` = "Ausente = só no hub". O filtro de `sidebarGroups` é `d.sidebar \|\| (!group.hub && settings?.destinos)` — então elas só aparecem em "Ver tudo em CRM". E o texto que eu havia escrito dizia "CRM › Empresas", **mandando procurar no menu diário** | o número muda, então conte na fonte: `grep -cE '^\s+(modulo|capacidade): "' lib/navigation/catalogo.ts` (9 em `a2da47c5f`, 10 na main de 09/out, que ganhou `financeiro`), e nenhuma delas declara `sidebar`; o comentário do próprio catálogo diz "SEM sidebar… este trio mora no hub para não reabrir a corrida por pixel" | o texto passa a dizer o caminho COM o passo do hub ("CRM › Ver tudo em CRM › Empresas"), derivado do catálogo |
-| 23b | 🟠 **Eu reproduzi o mesmo defeito na prosa.** O texto de `login_codex` dizia "Agente de IA › Credenciais", e `/app/ai/credentials` TAMBÉM é só-no-hub — o caminho real tem "Ver tudo em IA". Nenhuma guarda lia aquele campo | o cético mediu o `sidebar` daquela tela; eu confirmei antes de consertar | o caminho virou DERIVADO (`caminhoDaPorta`), e uma guarda proíbe `›` em texto livre de `foraDoMenu` |
+| 23 | 🔴 **The module screens are not in the side menu.** Every port with `modulo:`/`capacidade:` has `sidebar` ABSENT, and in the type this is explicit: `NavMetadata.sidebar` = "Absent = only in the hub". The filter for `sidebarGroups` is `d.sidebar \|\| (!group.hub && settings?.destinos)` — so they only appear in "See all in CRM". And the text I had written said "CRM › Companies", **telling me to look in the daily menu** | the number changes, so count in the source: `grep -cE '^\s+(modulo|capacidade): "' lib/navigation/catalogo.ts` (9 in `a2da47c5f`, 10 in the main of 09/Oct, which won `financeiro`), and none of them declare `sidebar`; the comment in the catalog itself says "NO sidebar… this trio lives in the hub so as not to reopen the pixel race" | the text starts to say the path WITH the hub step ("CRM › See all in CRM › Companies"), derived from the catalog |
+| 23b | 🟠 **I reproduced the same defect in prose.** `login_codex`'s text said "AI Agent › Credentials", and `/app/ai/credentials` is ALSO just-in-hub — the real path has "See All in AI". No guard read that field | the skeptic measured the `sidebar` of that screen; I confirmed before fixing | the path became DERIVATIVE (`caminhoDaPorta`), and a guard prohibits `›` in free text from `foraDoMenu` |
 
-**Por que a porta NÃO subiu para o menu lateral:** o menu foi medido em 15 itens com folga 0 a
-1280×900, e `crm_b2b` sozinho acrescenta 3. Levei três saídas ao dono com o custo de cada uma e ele
-escolheu manter no hub e consertar o texto (**opção B**, registrada em
-`~/DeskcommDecisoes/Decisão PRs - rafael/124 — …`). A opção de subir ao menu (ou subir só a primeira
-porta de cada módulo) segue disponível se a expectativa mudar.
+**Why the door did NOT go up to the side menu:** the menu was measured at 15 items with clearance 0 to
+1280×900, and `crm_b2b` alone adds 3. I took three exits to the owner with the cost of each one and he
+chose to keep it in the hub and fix the text (**option B**, recorded in
+`~/DeskcommDecisoes/Decisão PRs - rafael/124 — …`). The option to go up to the menu (or just go up to the first
+port of each module) remains available if expectations change.
 
-**O que a investigação mediu e NÃO consertou** — é decisão de produto, não
-defeito: as quatro superfícies onde se "instala" algo seguem separadas —
-`/admin/sistema` (bloco Módulos, 6 interruptores), `/admin/modulos` (ADR-0002,
-módulo com tabela própria; o catálogo tem 1), `/admin/extensoes` (só leitura do
-catálogo da instalação) e `/app/extensions` (a extensão declarativa, por
-empresa). A segunda metade do relato do mantenedor é sobre essa fragmentação.
+**What the investigation measured and did NOT fix** — it’s a product decision, not
+defeito: the four surfaces where something is "installed" remain separate —
+`/admin/sistema` (Modules block, 6 switches), `/admin/modulos` (ADR-0002,
+module with its own table; the catalog has 1), `/admin/extensoes` (read only the
+installation catalog) and `/app/extensions` (the declarative extension, e.g.
+company). The second half of the maintainer's report is about this fragmentation.
 
-## J36 — Perguntar ao acervo sem sair da conversa `[P1]` (2026-09-28)
+## J36 — Ask the collection without leaving the conversation `[P1]` (2026-09-28)
 
-**Origem:** #1869 (F1+F2), contribuição de @webtecnica no #1877. O atendente
-consulta o material da empresa pela caixa "Acervo" no painel da conversa, com a
-mesma busca que a IA usa; a pergunta vira linha em `knowledge_searches` com
-`author_kind='human'`, e a Evolução a mostra num gráfico próprio.
+**Origin:** #1869 (F1+F2), contributed by @webtecnica on #1877. The attendant
+consult the company's material through the "Collection" box in the conversation panel, with the
+same search that AI uses; the question becomes a line at `knowledge_searches` with
+`author_kind='human'`, and Evolution shows it in its own graph.
 
-| Caso | Spec | Estado |
+| Case | Spec | Status |
 |---|---|---|
-| Atendente abre a conversa, pergunta na caixa "Acervo" e recebe o diagnóstico (acervo vazio, ou 409 de chave ausente), nunca o erro genérico | `tests/e2e/busca-na-conversa.spec.ts` | CI (PARTE_3) |
-| 429 por pessoa/organização, pergunta > 1000 caracteres, agentId não-uuid, 409 sem chave | `app/api/v1/ai/knowledge/busca/route.test.ts` | unit |
-| Busca da equipe fora das lacunas do agente e numa série própria | `lib/ai/evolution/aggregate.test.ts` | unit |
+| Attendant opens the conversation, asks in the "Collection" box and receives the diagnosis (empty collection, or 409 missing key), never the generic error | `tests/e2e/busca-na-conversa.spec.ts` | CI (PARTE_3) |
+| 429 per person/organization, question > 1000 characters, agentId non-uuid, 409 no key | `app/api/v1/ai/knowledge/busca/route.test.ts` | unit |
+| Search for the team outside the agent's gaps and in a series of its own | `lib/ai/evolution/aggregate.test.ts` | unit |
 
-**Não coberto:** a busca com material indexado e chave de embedding real (nenhum
-e2e do CI tem chave); o gráfico "Consultas da equipe ao acervo" em tela.
+**Not covered:** the search with indexed material and real embedding key (none
+e2e of the CI has a key); the graphic "Team queries to the collection" on screen.
 
-## J37 — Suspender uma empresa cala a IA e os envios dela `[P0]` (2026-09-29)
+## J37 — Suspending a company shuts down the AI and its submissions `[P0]` (2026-09-29)
 
-**Origem:** PR 1 da cobrança do revendedor
-(`docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`, §1.3, §4 e §9).
-Antes, suspender só tirava a pessoa da tela: a IA, o follow-up, as automações,
-o token de API e o MCP seguiam funcionando, e quem tinha acesso só de leitura ao
-painel suspendia e reativava empresas.
+**Origin:** PR 1 of reseller charge
+(`docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`, §1.3, §4 and §9).
+Before, snoozing only took the person off the screen: the AI, the follow-up, the automations,
+the API token and MCP continued to work, and anyone who had read-only access to the
+panel suspended and reactivated companies.
 
-| Caso | Spec | Estado |
+| Case | Spec | Status |
 |---|---|---|
-| Quem só tem leitura clica em Suspender: a resposta é 403 `forbidden_scope`, a tela mostra o erro, e a empresa segue ativa | `tests/e2e/suspensao-administrativa.spec.ts` | CI (PARTE_6) |
-| O dono suspende pela tela; o turno agendado e a resposta na fila viram `failed`; o gate (pelo PostgREST real) passa a negar | idem | CI (PARTE_6) |
-| Status, fila e evento mudam numa transação só (`fn_suspender_organizacao`): dentro dela o evento já existe, e o rollback desfaz status, evento e o turno agendado juntos. A tela só confere o resultado depois | `tests/invariants/org-suspensa.test.ts` | test:db |
-| A admin da empresa suspensa cai no hub: pedido de LGPD abrindo no próprio hub; o clique em "Voltar para" a empresa que opera leva ao inbox dela | `tests/e2e/suspensao-administrativa.spec.ts` | CI (PARTE_6) |
-| `/app/inbox` volta para o hub; o token `dsk_` da empresa responde 403 `org_suspended` | idem | CI (PARTE_6) |
-| A captação por `webhooks/in/[token]` é gravada durante a suspensão; nenhuma `llm_calls` nem mensagem de saída nasce | idem | CI (PARTE_6) |
-| A atendente da empresa suspensa lê "Avise o administrador da sua empresa", sem LGPD; "Sair" encerra a sessão e `/app` manda ao login | idem | CI (PARTE_6) |
-| O dono reativa: nada sai em rajada, e a Central mostra o aviso que leva ao Inbox | idem | CI (PARTE_6) |
-| O aviso de reativação conta só conversa que não é de grupo, diz só o fato, e a orientação manda procurar nas abas Fila e Automático (numa empresa com IA a conversa sem dono está em Automático) | `tests/invariants/org-suspensa.test.ts`, `lib/ai/inbox-destino.ts` | test:db |
-| Hub: empresa que opera volta para `/app`, pedido inválido cai na lista, leitura que falha lança | `app/account-suspended/page.test.tsx` | unit |
-| O aviso de reativação leva ao Inbox só para quem atende, e nunca por referência | `lib/ai/inbox-destino.test.ts` | unit |
-| O agendador pula o follow-up da empresa parada, no Postgres real | `tests/invariants/cron-org-parada.test.ts` | test:db |
-| O lembrete da agenda não sai nem abre conversa para a empresa parada | `tests/unit/lembrete-pula-org-parada.test.ts` | unit |
-| Suspensão no meio do envio não pausa a prospecção nem tira o destinatário da campanha | `tests/unit/prospecting-worker.test.ts`, `tests/unit/suspensao-nao-dispara-campanha.test.ts` | unit |
-| Quem tem acesso só de leitura ao painel e é membro comum de uma empresa não apaga os dados dela | `tests/unit/zona-de-perigo-apaga-so-a-propria-org.test.ts` | unit |
+| Those who are read only click on Suspend: the response is 403 `forbidden_scope`, the screen shows the error, and the company remains active | `tests/e2e/suspensao-administrativa.spec.ts` | CI (PARTE_6) |
+| The owner suspends it through the screen; the scheduled shift and the response in the queue become `failed`; the gate (by real PostgREST) starts denying | ditto | CI (PARTE_6) |
+| Status, queue and event change in a single transaction (`fn_suspender_organizacao`): within it the event already exists, and the rollback undoes the status, event and the scheduled shift together. The screen only checks the result after | `tests/invariants/org-suspensa.test.ts` | test:db |
+| The admin of the suspended company lands in the hub: request from LGPD opening in the hub itself; clicking on "Return to" the company that operates takes you to its inbox | `tests/e2e/suspensao-administrativa.spec.ts` | CI (PARTE_6) |
+| `/app/inbox` returns to the hub; company token `dsk_` responds 403 `org_suspended` | ditto | CI (PARTE_6) |
+| Capture by `webhooks/in/[token]` is recorded during suspension; neither `llm_calls` nor outgoing message is born | ditto | CI (PARTE_6) |
+| The attendant at the suspended company reads "Notify your company administrator", without LGPD; "Exit" ends the session and sends `/app` to login | ditto | CI (PARTE_6) |
+| The owner reactivates: nothing comes out in a burst, and the Central shows the warning that leads to the Inbox | ditto | CI (PARTE_6) |
+| The reactivation notice only counts conversations that are not part of a group, it just says the fact, and the guidance says to look in the Queue and Automatic tabs (in a company with AI, the conversation without an owner is in Automatic) | `tests/invariants/org-suspensa.test.ts`, `lib/ai/inbox-destino.ts` | test:db |
+| Hub: operating company returns to `/app`, invalid request drops on the list, failed reading launches | `app/account-suspended/page.test.tsx` | unit |
+| The reactivation notice only goes to the Inbox for those who respond, and never by reference | `lib/ai/inbox-destino.test.ts` | unit |
+| The scheduler skips the follow-up of the stopped company, in the real Postgres | `tests/invariants/cron-org-parada.test.ts` | test:db |
+| The calendar reminder does not go out or open a conversation for the stopped company | `tests/unit/lembrete-pula-org-parada.test.ts` | unit |
+| Suspension in the middle of sending does not pause prospecting or remove the recipient from the campaign | `tests/unit/prospecting-worker.test.ts`, `tests/unit/suspensao-nao-dispara-campanha.test.ts` | unit |
+| Anyone who has read-only access to the panel and is a regular member of a company does not delete its data | `tests/unit/zona-de-perigo-apaga-so-a-propria-org.test.ts` | unit |
 
-**Não coberto pela tela:** a suspensão por falta de pagamento e o painel de
-pagamento no hub (PR 3a); a IA calada com um agente publicado de verdade (a
-spec não publica agente — quem prova o veto é `lib/ai/elegibilidade/gate.test.ts`,
-`tests/invariants/org-suspensa.test.ts` e o controle do gate na própria spec);
-APROVAR um pedido de LGPD pelo hub (a spec abre o pedido, não aprova).
+**Not covered by the screen:** suspension for non-payment and the
+payment at the hub (PR 3a); silent AI with a real published agent (the
+spec does not publish an agent — the one who proves the veto is `lib/ai/elegibilidade/gate.test.ts`,
+`tests/invariants/org-suspensa.test.ts` and gate control in the spec itself);
+APPROVE a request from LGPD via the hub (the spec opens the request, does not approve it).
 
-**Evidência:** `evidence/suspensao-administrativa/leitura-recusada.png`,
+**Evidence:** `evidence/suspensao-administrativa/leitura-recusada.png`,
 `evidence/suspensao-administrativa/hub-admin.png`,
 `evidence/suspensao-administrativa/hub-pedido-lgpd.png`,
 `evidence/suspensao-administrativa/hub-atendente.png`,
 `evidence/suspensao-administrativa/central-apos-reativar.png`.
 
-## J41 — O dono cria planos e os limites de pessoas, números e IA valem de verdade `[P1]` (2026-09-30)
+## J41 — The owner creates plans and the limits of people, numbers and AI are truly valid `[P1]` (2026-09-30)
 
-**Origem:** PR 2 da cobrança do revendedor
+**Origin:** PR 2 from dealer charge
 (`docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`, §2.2, §2.3, §5, §7(g)(h), §9).
-A chave `MODULO_COBRANCA` ainda não pode ser ligada pela tela (fica em
-`MODULOS_AINDA_NAO_LIGAVEIS` até a PR 3a), então os casos com a chave ligada
-gravam `platform_config.MODULO_COBRANCA='ligado'` direto no banco pelo fixture.
+The `MODULO_COBRANCA` key cannot yet be turned on via the screen (it remains in
+`MODULOS_AINDA_NAO_LIGAVEIS` until PR 3a), then the cases with the key on
+they record `platform_config.MODULO_COBRANCA='ligado'` directly into the bank via the fixture.
 
-| Caso | Spec | Estado |
+| Case | Spec | Status |
 |---|---|---|
-| O dono acha a porta Cobrança, cria um plano (1 pessoa, 1 número, 5 dias) e o atribui à empresa B pelo card do tenant | `tests/e2e/cobranca-suspensao-e-limites.spec.ts` | CI (PARTE_6) |
-| A admin de B vê a faixa de teste grátis; o convite com o plano cheio é recusado antes do e-mail, com a mensagem do plano | idem | CI (PARTE_6) |
-| Reativar membro acima do teto pela API da sessão: o `PT402` atravessa o PostgREST real e vira 409 `plan_limit_reached` | idem | CI (PARTE_6) |
-| Billing mostra o teste grátis e o uso 1 de 1 | idem | CI (PARTE_6) |
-| B suspensa por cobrança: o dono dá prazo pelo card e B volta; suspensa de novo, desligar a chave em /admin/sistema a libera e a porta some | idem | CI (PARTE_6) |
-| Sem a chave: formulário de novo tenant, painel do tenant, /admin/sistema, Billing e menu como antes; nenhuma faixa; Recursos opcionais sem cobrança | `tests/e2e/cobranca-desligada.spec.ts` | CI (PARTE_6) |
-| As duas tabelas: forma, vocabulário, grants, colunas mortas fora | `tests/invariants/cobranca-tabelas.test.ts` | test:db |
-| Isolamento: admin de A lê só A; `agent` não lê; a sessão não escreve; `cobranca_planos` invisível | `tests/invariants/cobranca-isolamento.test.ts` | test:db |
-| O limite do plano: nulo com a chave desligada, isenta ou sem teto; recurso fora do vocabulário = 22023 | `tests/invariants/cobranca-limite-do-plano.test.ts` | test:db |
-| Assentos: teto 2 → 3º membro `PT402` com a mensagem que o app lê; entradas concorrentes → uma passa; provisório pela sessão → `42501` | `tests/invariants/cobranca-assentos.test.ts` | test:db |
-| Canais: idem com desarquivar, troca de organização, reconexão do número já ativo e `wacalls` fora da conta | `tests/invariants/cobranca-canais.test.ts` | test:db |
-| Teste grátis na criação: chave ligada + plano do cadastro → `trial`; criado por platform admin → nada; chave desligada → `settings.plan` como antes | `tests/invariants/cobranca-trial-na-criacao.test.ts` | test:db |
-| Suspensão por cobrança poupa a isenta; reativar zera o aviso; desligar libera só as de cobrança | `tests/invariants/cobranca-suspensao-e-liberacao.test.ts` | test:db |
-| Teto de IA do plano no Postgres real; o orçamento da org não retrata o aviso do plano | `tests/invariants/teto-do-plano.test.ts` | test:db |
-| Aviso do plano e aviso do orçamento convivem sem se retratar | `tests/invariants/cobranca-aviso-do-plano-e-do-orcamento.test.ts` | test:db |
-| Teto de IA do plano: chave própria nunca bloqueia; finalidade isenta segue; `AI_BUDGET_ENFORCEMENT=off` desliga | `lib/agent-engine/edge/llm/orcamento.test.ts` | unit |
-| O mapa vivo espelha os mapas vizinhos e nenhuma peça é ilha | `tests/unit/mapas-de-arquitetura.test.ts` | unit |
+| The owner finds the Billing door, creates a plan (1 person, 1 number, 5 days) and assigns it to company B using the tenant's card | `tests/e2e/cobranca-suspensao-e-limites.spec.ts` | CI (PARTE_6) |
+| B's admin sees the free trial track; the invitation with a full plan is declined before the email, with the plan message | ditto | CI (PARTE_6) |
+| Reactivate member above ceiling via session API: `PT402` goes through real PostgREST and becomes 409 `plan_limit_reached` | ditto | CI (PARTE_6) |
+| Billing Shows Free Trial and Usage 1 of 1 | ditto | CI (PARTE_6) |
+| B suspended due to charges: the owner sets a deadline for the card and B returns; suspended again, turning off the switch in /admin/sistema releases it and the port disappears | ditto | CI (PARTE_6) |
+| Without the key: new tenant form, tenant panel, /admin/system, Billing and menu as before; no track; Optional features at no charge | `tests/e2e/cobranca-desligada.spec.ts` | CI (PARTE_6) |
+| The two tables: form, vocabulary, grants, dead columns outside | `tests/invariants/cobranca-tabelas.test.ts` | test:db |
+| Isolation: admin of A reads only A; `agent` does not read; the session does not write; `cobranca_planos` invisible | `tests/invariants/cobranca-isolamento.test.ts` | test:db |
+| The plan limit: null with the key off, exempt or without a ceiling; resource out of vocabulary = 22023 | `tests/invariants/cobranca-limite-do-plano.test.ts` | test:db |
+| Seats: ceiling 2 → 3rd member `PT402` with the message that the app reads; competing entries → one pass; provisional by session → `42501` | `tests/invariants/cobranca-assentos.test.ts` | test:db |
+| Channels: same with unarchiving, changing organization, reconnecting the already active number and `wacalls` outside the account | `tests/invariants/cobranca-canais.test.ts` | test:db |
+| Free trial upon creation: key on + registration plan → `trial`; created by platform admin → nothing; key off → `settings.plan` as before | `tests/invariants/cobranca-trial-na-criacao.test.ts` | test:db |
+| Suspension due to charges saves the person exempt; reactivating resets the warning; turning off only releases charging charges | `tests/invariants/cobranca-suspensao-e-liberacao.test.ts` | test:db |
+| AI ceiling of the plan at Postgres real; org budget does not reflect plan warning | `tests/invariants/teto-do-plano.test.ts` | test:db |
+| Notice of the plan and notice of the budget coexist without retracting each other | `tests/invariants/cobranca-aviso-do-plano-e-do-orcamento.test.ts` | test:db |
+| AI ceiling of the plan: own key never blocks; exempt purpose follows; `AI_BUDGET_ENFORCEMENT=off` hang up | `lib/agent-engine/edge/llm/orcamento.test.ts` | unit |
+| The living map mirrors neighboring maps and no piece is an island | `tests/unit/mapas-de-arquitetura.test.ts` | unit |
 
-**Evidência** (gerada pelo e2e da PARTE_6 no CI e versionada a partir do artefato
+**Evidence** (generated by PARTE_6 e2e in CI and versioned from the artifact
 `evidencia-parte-6`): `evidence/cobranca-planos-e-limites/admin-cobranca-planos.png`,
 `evidence/cobranca-planos-e-limites/tenant-card-cobranca.png`,
 `evidence/cobranca-planos-e-limites/convite-recusado-pelo-plano.png`,
@@ -1518,40 +1518,40 @@ gravam `platform_config.MODULO_COBRANCA='ligado'` direto no banco pelo fixture.
 `evidence/cobranca-planos-e-limites/desligada-billing.png`,
 `evidence/cobranca-planos-e-limites/desligada-recursos-opcionais.png`.
 
-**Não coberto pela tela:** ligar a chave pela tela (PR 3a, quando ela sair de
-`MODULOS_AINDA_NAO_LIGAVEIS`); pagamento, régua de avisos e suspensão
-automática por falta de pagamento (PR 3a); o aceite de convite recusado pelo
-limite (provado em `tests/invariants/cobranca-assentos.test.ts` e em
-`lib/auth/aplicar-convite.test.ts`, não pela tela); o teto de IA do plano
-bloqueando uma conversa com agente publicado (provado em unit e no Postgres
-real, não pela tela).
+**Not covered by the screen:** turn on the key via the screen (PR 3a, when it comes out of
+`MODULOS_AINDA_NAO_LIGAVEIS`); payment, warning rule and suspension
+automatic for non-payment (PR 3a); the acceptance of an invitation refused by the
+limit (proved at `tests/invariants/cobranca-assentos.test.ts` and at
+`lib/auth/aplicar-convite.test.ts`, not through the screen); the plan's AI ceiling
+blocking a conversation with a published agent (proven in unit and Postgres
+real, not on the screen).
 
-## J43 — A primeira cobrança: o dono conecta a Stripe, o cliente assina, atrasa, é suspenso e volta sozinho ao pagar `[P0]` (2026-09-30)
+## J43 — The first charge: the owner connects to Stripe, the customer signs, delays, is suspended and returns alone when paying `[P0]` (2026-09-30)
 
-**Origem:** PR 3a da cobrança do revendedor
+**Origin:** PR 3a of reseller charge
 (`docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`, §3.2, §6.1, §7(a)–(f), §8, §9, §12).
-É P0 porque é a primeira impressão de quem instala para vender: se a primeira cobrança não fecha o ciclo, não há produto para revender. Cobre o que a J41 (PR 2) deixou para esta PR: ligar pela tela, pagamento, régua e suspensão automática.
+It is P0 because it is the first impression of those who install it to sell: if the first charge does not close the cycle, there is no product to resell. It covers what J41 (PR 2) left for this PR: calling via the screen, payment, ruler and automatic suspension.
 
-| Caso | Spec | Estado |
+| Case | Spec | Status |
 |---|---|---|
-| O dono liga "Cobrança dos seus clientes" em /admin/sistema e acha a porta Cobrança | `tests/e2e/cobranca-revendedor.spec.ts` | CI |
-| Conecta a Stripe em teste: selo MODO DE TESTE, só os 4 últimos da chave na tela, chave cifrada e fora do audit; webhook sem `invoice.created`; portal sem troca de plano | idem | CI |
-| Ajusta a tolerância na aba Régua; cria dois planos e escolhe o do cadastro | idem | CI |
-| O cliente se cadastra e nasce em teste grátis; a faixa leva ao plano; Assinar abre o checkout hospedado; a volta mostra "1ª cobrança agendada" | idem | CI |
-| Os avisos chegam assinados e ficam só como ponteiro (`{id,type}`, org nula, sem cabeçalhos); assinatura errada → 401 | idem | CI |
-| A 1ª cobrança paga vira "Em dia" e marca o checklist; o passo do e-mail fica aberto, apontando /admin/email | idem | CI |
-| Trocar de plano depois do teste: "vale a partir de DD/MM", sem rateio, e o plano vira só na virada paga | idem | CI |
-| Atraso: aviso na Central e faixa com o link de pagamento; aviso final; suspensão só 48 h depois dele | idem | CI |
-| No hub, "Já paguei" sem pagar não reativa; pagar a fatura reativa sozinha, sem rajada, com um item de revisão | idem | CI |
-| O dublê e o adaptador falam a mesma língua (cabeçalhos, idempotência, formas basil, assinatura dos avisos) | `tests/unit/cobranca-duble-fala-a-lingua-do-adaptador.test.ts` | unit |
-| A base de teste só vale em loopback e com o app em loopback | `lib/cobranca/provedores/base-de-teste.test.ts` | unit |
-| O mapa vivo tem o caminho do dinheiro de ponta a ponta | `tests/unit/mapas-de-arquitetura.test.ts` | unit |
+| The owner turns on "Billing for your customers" in /admin/sistema and finds the Billing | `tests/e2e/cobranca-revendedor.spec.ts` | CI |
+| Connects to Stripe under test: TEST MODE seal, only the last 4 of the key on the screen, encrypted key and outside the audit; webhook without `invoice.created`; portal without changing plans | ditto | CI |
+| Adjust the tolerance in the Ruler tab; create two plans and choose the one from registration | ditto | CI |
+| The customer registers and receives a free trial; the track leads to the plane; Subscribe opens hosted checkout; the return shows "1st scheduled charge" | ditto | CI |
+| The notices arrive signed and are just a pointer (`{id,type}`, null org, without headers); wrong signature → 401 | ditto | CI |
+| The 1st charge paid becomes "On time" and marks the checklist; the email step is open, pointing to /admin/email | ditto | CI |
+| Changing plans after the test: "valid from DD/MM", without prorating, and the plan only changes when paid | ditto | CI |
+| Delay: notice in the Center and banner with the payment link; final notice; suspension only 48 hours after it | ditto | CI |
+| In the hub, "I've already paid" without paying does not reactivate; pay the reactive invoice alone, without a burst, with a review item | ditto | CI |
+| The double and the adapter speak the same language (headers, idempotence, basil forms, warning signature) | `tests/unit/cobranca-duble-fala-a-lingua-do-adaptador.test.ts` | unit |
+| The test base is only valid in loopback and with the app in loopback | `lib/cobranca/provedores/base-de-teste.test.ts` | unit |
+| The living map has the money path from end to end | `tests/unit/mapas-de-arquitetura.test.ts` | unit |
 
-**Não coberto pela tela:** a publicação (troca da chave de teste pela de produção, D-7); "Tornar isenta" com assinatura viva no provedor; o aviso de 80% do teto de IA; o e-mail dos avisos (o fresco não tem envio configurado, e o checklist mostra isso); o cancelamento de org redigida. Onde são provados: nos testes unitários das rotas e da régua (`lib/cobranca/regua.test.ts`, `lib/cobranca/estado.test.ts`) e nos invariantes da PR 3a. A suspensão usa datas recuadas no banco, não relógio falso: cron e régua rodam com o `now()` real.
+**Not covered by the screen:** publication (exchange of test key for production key, D-7); "Become exempt" with a live signature at the provider; the warning of 80% of the AI cap; the email for notifications (fresco does not have sending configured, and the checklist shows this); the cancellation of redacted org. Where they are proven: in the unit tests of the routes and the ruler (`lib/cobranca/regua.test.ts`, `lib/cobranca/estado.test.ts`) and in the invariants of PR 3a. The suspension uses indented dates in the bank, not fake clock: cron and ruler run with the real `now()`.
 
-**Nota (2026-10-14):** o "Assinar" desta jornada e o "Gerar link de pagamento" do dono (J45) passam pelo mesmo núcleo (`lib/cobranca/checkout.ts`); o contrato do "Assinar" é provado pelo `route.test.ts` dele, mantido sem edição na extração.
+**Note (2026-10-14):** the "Subscribe" for this journey and the "Generate payment link" for the owner (J45) go through the same core (`lib/cobranca/checkout.ts`); the "Subscribe" contract is proofed by his `route.test.ts`, kept unedited in extraction.
 
-**Evidência** (PNG em `evidence/cobranca-revendedor/`):
+**Evidence** (PNG at `evidence/cobranca-revendedor/`):
 - `evidence/cobranca-revendedor/billing-cobranca-agendada.png`
 - `evidence/cobranca-revendedor/billing-em-dia.png`
 - `evidence/cobranca-revendedor/billing-troca-agendada.png`
@@ -1565,59 +1565,59 @@ real, não pela tela).
 - `evidence/cobranca-revendedor/sistema-cobranca-ligada.png`
 - `evidence/cobranca-revendedor/visao-geral-checklist.png`
 
-## J53 — Tocar os controles da casca no celular `[P1]` (2026-10-23)
+## J53 — Playing the shell controls on your cell phone `[P1]` (2026-10-23)
 
-ADR-0006, fase F4. Os primitivos que o app inteiro usa (`Switch`, itens de menu e
-de seleção, `TabsList`, `AlertDialog`) e a casca (gaveta "Mais", busca, aviso de
-proposta, faixa de conexão caída) passam a ter alvo de dedo com ponteiro grosso
-(`pointer-coarse:`) ou pela largura da janela: abaixo de `md` (aviso de proposta,
-faixa de conexão, rótulo da lupa) e abaixo de `lg` (a fila de abas, que cresce
-também com mouse). Valem também no computador largo: o «Limpar» da busca, que
-saía com a ponta direita embaixo do X, e a janela de confirmação, que passa a
-rolar por dentro. O `Switch` ganha `pointer-coarse:my-3`, para o `::before` de
-um não invadir o do vizinho numa pilha densa. Spec:
-`tests/e2e/celular-toque-nos-controles.spec.ts` (parte 7), 390×844 com toque
-emulado, login `admin`, nada semeado. Catraca de classe em
-`tests/unit/toque-nos-primitivos.test.tsx`. Evidência:
-`evidence/celular-f4-casca/` (gravada pelo CI).
+ADR-0006, phase F4. The primitives that the entire app uses (`Switch`, menu items, and
+selection, `TabsList`, `AlertDialog`) and the shell ("More" drawer, search, warning
+proposal, dropped connection strip) now have a finger target with a thick pointer
+(`pointer-coarse:`) or by window width: below `md` (proposal notice,
+connection strip, magnifying glass label) and below `lg` (the row of tabs, which grow
+also with mouse). They are also valid on a wide computer: the “Clear” button in the search, which
+came out with the right tip under the X, and the confirmation window, which becomes
+roll inside. The `Switch` wins `pointer-coarse:my-3`, for the `::before` of
+one does not invade his neighbor's in a dense pile. Spec:
+`tests/e2e/celular-toque-nos-controles.spec.ts` (part 7), 390×844 with touch
+emulated, login `admin`, nothing seeded. Class turnstile in
+`tests/unit/toque-nos-primitivos.test.tsx`. Evidence:
+`evidence/celular-f4-casca/` (recorded by CI).
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J53.1 | Interruptor «Lead ganho via in_app» em Configurações › Notificações | `elementFromPoint` 21 px abaixo do centro cai no interruptor; a 24 px não cai (controle: a área deste não passa de 24 px; pode cair no vizinho) | classe conferida (unit); geometria a medir (CI) |
-| J53.1b | Pilha densa: dois clones do interruptor real na geometria da lista de grupos (um a cada 28 px sem a margem) | passo ≥ 44 px; o toque 21 px abaixo do centro do de cima cai no de cima, não no de baixo. Desvio declarado na spec: a lista de grupos real exige canal com grupos | classe conferida (unit); geometria a medir (CI) |
-| J53.2 | Menu do usuário | todo `[role=menuitem]` ≥ 44 px de altura | classe conferida (unit); geometria a medir (CI) |
-| J53.3 | Gaveta «Mais» | todo link e cabeçalho de grupo ≥ 44 px | a medir (CI) |
-| J53.4 | Aba «Atendimento» em Equipe | ≥ 44 px, e o toque 2 px dentro da borda de cima e da de baixo cai na aba (antes a fila `h-9` cortava 4 px de cada lado) | classe conferida (unit); geometria a medir (CI) |
-| J53.5 | Busca: digitar «x» e tocar no centro de «Limpar» | o campo esvazia e a busca continua aberta | a medir (CI) |
-| J53.6 | Controle a 1280 px, mouse, sem toque | o item «Sair» do menu continua abaixo de 44 px | a medir (CI) |
+| J53.1 | Switch «Lead won via in_app» in Settings › Notifications | `elementFromPoint` 21 px below center falls on switch; at 24 px it does not fall (control: this area does not exceed 24 px; it may fall on the neighbor) | class given (unit); geometry to measure (CI) |
+| J53.1b | Dense Stack: Two clones of the real switch in the group list geometry (one every 28 px without the margin) | step ≥ 44 px; the touch 21 px below the center of the top one falls on the top one, not the bottom one. Deviation declared in the spec: the real group list requires a channel with groups | class given (unit); geometry to measure (CI) |
+| J53.2 | User Menu | all `[role=menuitem]` ≥ 44 px high | class given (unit); geometry to measure (CI) |
+| J53.3 | «More» drawer | all link and group header ≥ 44 px | to measure (CI) |
+| J53.4 | “Service” tab in Team | ≥ 44 px, and the touch 2 px inside the top and bottom border falls into the tab (before the queue `h-9` cut 4 px on each side) | class given (unit); geometry to measure (CI) |
+| J53.5 | Search: type «x» and touch the center of «Clear» | the field empties and the search remains open | to measure (CI) |
+| J53.6 | Control at 1280 px, mouse, no touch | the «Exit» menu item remains below 44 px | to measure (CI) |
 
-## J44 — O revendedor cobra pelo Asaas: Pix e boleto recorrentes, com CPF/CNPJ no checkout `[P0]` (2026-10-06)
+## J44 — Reseller charges for Asaas: Pix and recurring bill, with CPF/CNPJ at checkout `[P0]` (2026-10-06)
 
-**Origem:** PR 3b da cobrança do revendedor (`docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`, §6.2, §7(a), §7(b), §7(f), §13, §15 riscos 5 e 11).
+**Source:** Dealer Charge PR 3b (`docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`, §6.2, §7(a), §7(b), §7(f), §13, §15 risks 5 and 11).
 
-É P0 porque é a primeira cobrança de quem vende para cliente brasileiro: sem Pix recorrente, que a Stripe no Brasil não faz, o revendedor não fecha a primeira venda. Cobre só o que muda com o Asaas. Régua, suspensão, hub e checklist são os da J43.
+It is P0 because it is the first charge from those who sell to Brazilian customers: without recurring Pix, which Stripe in Brazil does not do, the reseller does not close the first sale. It only covers what changes with Asaas. Ruler, suspension, hub and checklist are those of the J43.
 
-| Caso | Spec | Estado |
+| Case | Spec | Status |
 |---|---|---|
-| O dono escolhe Asaas na Conexão (a tela diz para que serve cada provedor) e conecta a chave do sandbox. A tela mostra o selo MODO DE TESTE e só os 4 últimos caracteres. Chave e token ficam cifrados, e o webhook é criado pela API, com o token nunca na tela | `tests/e2e/cobranca-asaas.spec.ts` | CI |
-| A tela pede o CPF/CNPJ de quem paga, preenchido com o CNPJ do cadastro. Com dígito errado, Assinar fica desligado e nada chega ao Asaas. O documento vai sem máscara e não fica na assinatura nem no audit | idem | CI |
-| A fatura do Asaas abre numa aba nova e o sistema fica na original, com o recado de voltar. "Já paguei" sem pagar mostra "1ª cobrança agendada", a assinatura segue em teste grátis, e a referência da assinatura do Asaas já está gravada | idem | CI |
-| Um aviso com o token CERTO e corpo que jura "pago" (token vazado) acorda uma releitura, e a assinatura segue em teste | idem | CI |
-| Pix pago: o aviso chega com o token e só acorda a leitura (corpo `{id,type}`, org nula, sem cabeçalhos, sem assinatura, token fora da linha). Nenhum aviso válido fica sem empresa (o `SUBSCRIPTION_CREATED` do Assinar acha o cliente). Token errado leva 401. A tela diz "Em dia" | idem | CI |
-| Cancelar mostra "Você mantém o acesso até DD/MM", o fim do período pago, lido com `includeDeleted` | idem | CI |
-| O dialeto /v3 do dublê e o adaptador falam a mesma língua: datas civis no fim do dia em SP, `existe` só com pagamento confirmado, pendentes futuras geradas depois de um pagamento no dublê (o sandbox gera 1 na criação, medido; a cadência de fundo não foi medida), `nextDueDate` ≠ fim do pago, guarda do `trocarPlano` e a pendente futura com o valor novo, `includeDeleted`, webhook automático e manual, chave só no cabeçalho, User-Agent próprio, chave de produção que nunca sai para o dublê | `tests/unit/cobranca-duble-fala-a-lingua-do-asaas.test.ts` | unit |
-| As armadilhas da §6.2, uma por caso: token vazado, cobrança gerada 40 dias antes, removida sem `includeDeleted`, troca com pendente futura, virada de dia em SP | `lib/cobranca/provedores/asaas.test.ts` | unit |
-| O mapa vivo tem o Asaas no mesmo encaixe | `tests/unit/mapas-de-arquitetura.test.ts` | unit |
-| O sandbox real: as duas bases, o User-Agent, o webhook por API (ou o manual) e a reconexão com a mesma URL, `includeDeleted`, as datas, o `nextDueDate` além de toda cobrança gerada, quantas nascem logo de saída, as notificações do Asaas e o CNPJ alfanumérico | `scripts/smoke-asaas.ts` | fora do CI (chave do dono); bloqueia o merge |
+| The owner chooses Asaas in Connection (the screen says what each provider is for) and connects the sandbox key. The screen shows the TEST MODE seal and only the last 4 characters. Key and token are encrypted, and the webhook is created by the API, with the token never on the screen | `tests/e2e/cobranca-asaas.spec.ts` | CI |
+| The screen asks for the CPF/CNPJ of the person paying, filled in with the CNPJ from the registration. With the wrong digit, Sign is turned off and nothing reaches Asaas. The document is unmasked and does not remain in the signature or in the audit | ditto | CI |
+| The Asaas invoice opens in a new tab and the system remains in the original, with the message to return. "Already paid" without paying shows "1st scheduled charge", the subscription remains on a free trial, and the Asaas subscription reference is already saved | ditto | CI |
+| A notice with the RIGHT token and a body that swears "paid" (leaked token) triggers a reread, and the signature remains under test | ditto | CI |
+| Pix paid: the notice arrives with the token and only wakes up reading (body `{id,type}`, null org, no headers, no signature, token out of line). No valid notice is left without a company (Subscribe's `SUBSCRIPTION_CREATED` finds the customer). Wrong token gets 401. Screen says "Up to date" | ditto | CI |
+| Cancel shows "You maintain access until DD/MM", the end of the paid period, read with `includeDeleted` | ditto | CI |
+| The /v3 dialect of the double and the adapter speak the same language: civil dates at the end of the day in SP, `existe` only with confirmed payment, future pendings generated after a payment in the double (the sandbox generates 1 at creation, measured; the background cadence was not measured), `nextDueDate` ≠ end of payment, storage of `trocarPlano` and the future pending with the new value, `includeDeleted`, automatic and manual webhook, key only in header, own User-Agent, production key that never leaves for the double | `tests/unit/cobranca-duble-fala-a-lingua-do-asaas.test.ts` | unit |
+| The traps in §6.2, one per case: leaked token, charge generated 40 days before, removed without `includeDeleted`, exchange with future pending, change of day in SP | `lib/cobranca/provedores/asaas.test.ts` | unit |
+| The live map has Asaas in the same slot | `tests/unit/mapas-de-arquitetura.test.ts` | unit |
+| The real sandbox: the two bases, the User-Agent, the API webhook (or the manual) and the reconnection with the same URL, `includeDeleted`, the dates, the `nextDueDate` in addition to all the charges generated, how many are born straight away, the notifications from Asaas and the alphanumeric CNPJ | `scripts/smoke-asaas.ts` | outside the CI (owner's key); blocks the merge |
 
-**Não coberto pela tela:**
-- **O passo a passo manual do webhook** (quando a conta do Asaas não deixa criar pela API), com o token mostrado uma vez. Provado em `app/api/v1/admin/cobranca/conexao/route.test.ts` (caso "⭐ Asaas sem a API de avisos"), `tests/unit/admin-cobranca-abas.test.tsx` (caso "⭐ Asaas sem API de avisos") e no contrato acima.
-- **O boleto.** O dublê paga com Pix e cartão; o boleto compensado é o mesmo `RECEIVED` do Pix.
-- **Atraso, aviso final e suspensão pelo Asaas.** A régua é a mesma da J43; o `emAtraso`/`vencidaDesde` do Asaas está no unit.
-- **A troca de plano pelo Asaas.** Está no unit, com a guarda.
-- **A publicação com chave de produção do Asaas (D-7).**
+**Not covered by screen:**
+- **The manual step-by-step webhook** (when Asaas's account doesn't allow it to be created via the API), with the token shown once. Proven in `app/api/v1/admin/cobranca/conexao/route.test.ts` (case "⭐ Asaas without warnings API"), `tests/unit/admin-cobranca-abas.test.tsx` (case "⭐ Asaas without warnings API") and in the contract above.
+- **The bill.** The stuntman pays with Pix and card; the compensated bill is the same `RECEIVED` as Pix.
+- **Delay, final warning and suspension by Asaas.** The rule is the same as J43; `emAtraso`/`vencidaDesde` from Asaas is in the unit.
+- **The plan change for Asaas.** He's in the unit, with the guard.
+- **The publication with production key of Asaas (D-7).**
 
-**Evidência** (PNG em `evidence/cobranca-asaas/`):
+**Evidence** (PNG at `evidence/cobranca-asaas/`):
 - `evidence/cobranca-asaas/conexao-asaas-modo-de-teste.png`
 - `evidence/cobranca-asaas/checkout-asaas-documento.png`
 - `evidence/cobranca-asaas/fatura-do-asaas.png`
@@ -1626,702 +1626,702 @@ emulado, login `admin`, nada semeado. Catraca de classe em
 - `evidence/cobranca-asaas/billing-asaas-cancelada.png`
 - `evidence/cobranca-asaas/smoke-asaas.txt`
 
-## J54 — Acompanhar os números no celular `[P1]` (2026-10-23)
+## J54 — Track numbers on your cell phone `[P1]` (2026-10-23)
 
-ADR-0006, fase F4. O gestor abre Desempenho (`/app/metrics`) e Atividades
-(`/app/activities`) no celular. Os quadros "Performance por atendente" e "Por
-canal" e a aba "Por etiqueta" viram um cartão por linha, só com classes
-`max-md:`, e cada número leva o nome da coluna no `data-rotulo`. O quadro
-Previsão rola dentro dele mesmo.
-Spec: `tests/e2e/celular-cabe-na-tela.spec.ts` (parte 6), 360 e 390px com toque
-emulado, login admin. A spec semeia pelo service role:
-- um negócio aberto com valor e data no mês seguinte, numa etapa com chance de
-  fechamento criada para isso;
-- um ganho do admin;
-- uma conversa atribuída ao admin num canal, para "Por canal" existir.
+ADR-0006, phase F4. The manager opens Performance (`/app/metrics`) and Activities
+(`/app/activities`) on your cell phone. The tables "Performance per attendant" and "Per
+channel" and the "By tag" tab become one card per line, only with classes
+`max-md:`, and each number takes the name of the column in `data-rotulo`. The frame
+Prediction rolls within itself.
+Spec: `tests/e2e/celular-cabe-na-tela.spec.ts` (part 6), 360 and 390px with touch
+emulated, admin login. The spec seeds by service role:
+- an open deal with value and date in the following month, at a stage with a chance of
+  closure created for this;
+- an admin gain;
+- a conversation assigned to the admin in a channel, for "By channel" to exist.
 
-O `afterAll` apaga tudo, filhos antes de pais, e lança erro se algum delete
-falhar. A régua de estouro passou a medir também o `<main>`, que tem
-`overflow-auto`: a do `body` sozinha dava zero com a tela estourada.
+`afterAll` deletes everything, children before parents, and throws an error if someone is deleted
+fail. The overflow ruler now also measures `<main>`, which has
+`overflow-auto`: `body` alone was zero with the screen blown.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J54.1 | A régua mede o `<main>` | `Math.max(body − janela, main.scrollWidth − main.clientWidth) ≤ 1` nas cinco superfícies (Inbox, Funis, Agenda, Desempenho, Atividades), a 360 e a 390px | a medir (CI) |
-| J54.2 | Previsão com dados | a tabela de meses da Previsão não alarga o `<main>` (rola dentro do próprio quadro) | a medir (CI) |
-| J54.3 | Performance por atendente e Por canal em cartão | a 390px o cabeçalho dos dois quadros (ambos semeados, presença cobrada) tem `display:none`, e a caixa de nenhuma tabela de Desempenho ou de Atividades rola para o lado | classe e rótulos conferidos (unit `graficos-do-desempenho`, em pt e es; `relatorio-por-etiqueta-tela`); geometria a medir (CI) |
-| J54.4 | "Salvar" ao lado de "Contar como perdida no silêncio após" ≥ 44px | com o campo alterado, nenhum controle do Desempenho fica abaixo de 44px de altura a 360px | a medir (CI) |
-| J54.5 | Número do dia visível | cada dia do quadro "Quando" de Atividades escreve a quantidade embaixo da barra, escondida só onde há hover | classe conferida (unit `serie-diaria-mostra-o-numero`); geometria a medir (CI) |
-| J54.6 | Linha do tempo de Atividades | o link do negócio tem `max-md:min-h-11` e o motivo quebra palavra longa (`max-md:wrap-anywhere`) | classe conferida (unit `serie-diaria-mostra-o-numero`); geometria a medir (CI) — o caso de 44px da spec pula `<a>` de fundo transparente e não mede este link |
+| J54.1 | The ruler measures `<main>` | `Math.max(body − janela, main.scrollWidth − main.clientWidth) ≤ 1` on the five surfaces (Inbox, Funnels, Calendar, Performance, Activities), at 360 and 390px | to measure (CI) |
+| J54.2 | Forecasting with data | the Forecast months table does not extend `<main>` (scrolls within the table itself) | to measure (CI) |
+| J54.3 | Performance per attendant and per card channel | at 390px the header of the two frames (both seeded, presence charged) has `display:none`, and the box for no Performance or Activities table scrolls to the side | class and labels checked (unit `graficos-do-desempenho`, in pt and es; `relatorio-por-etiqueta-tela`); geometry to measure (CI) |
+| J54.4 | "Save" next to "Count as lost in silence after" ≥ 44px | with the field changed, no Performance control is below 44px in height at 360px | to measure (CI) |
+| J54.5 | Visible day number | each day in the "When" Activities box, write the amount below the bar, hidden only where there is hover | class checked (unit `serie-diaria-mostra-o-numero`); geometry to measure (CI) |
+| J54.6 | Activity Timeline | the business link has `max-md:min-h-11` and the motif breaks a long word (`max-md:wrap-anywhere`) | class checked (unit `serie-diaria-mostra-o-numero`); geometry to measure (CI) — spec's 44px case skips `<a>` transparent background and doesn't measure this link |
 
-**NÃO COBERTO, declarado:** "Por etiqueta" em cartão pela tela (a aba precisa
-de conversas etiquetadas, que o CI não semeia aqui; o contrato está no unit);
-a altura real do link do negócio em Atividades (só a classe, no unit); a
-quebra do motivo de perda em Desempenho (`PerdasPanel`, sem unit); aparelho real.
+**NOT COVERED, declared:** "By label" on card by screen (flap needs
+of labeled conversations, which the IC does not sow here; the contract is in the unit);
+the real height of the business link in Activities (only the class, in the unit); to
+breakdown of the reason for loss in Performance (`PerdasPanel`, without unit); real device.
 
-## J45 — O dono gera o link de pagamento pela empresa e manda pelo WhatsApp `[P0]` (2026-10-14)
+## J45 — The owner generates the payment link for the company and sends it via WhatsApp `[P0]` (2026-10-14)
 
-**Origem:** link de pagamento pelo dono (`docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`, D-15, §7(b), §7(g), §9).
+**Source:** payment link by owner (`docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md`, D-15, §7(b), §7(g), §9).
 
-É P0 porque é o primeiro pagamento de quem vende para cliente que não entra no sistema: o revendedor fecha a venda no WhatsApp e precisa do link na hora. Sem isso, o dono tinha de entrar como a empresa ou ir ao painel do provedor. Cobre só o que é do dono. A assinatura da empresa, a régua e a suspensão são as da J43 e da J44.
+It's P0 because it's the first payment made by someone who sells to a customer who doesn't enter the system: the reseller closes the sale on WhatsApp and needs the link right away. Without this, the owner had to log in as the company or go to the provider panel. Only cover what belongs to the owner. The company signature, ruler and suspension are those of J43 and J44.
 
-| Caso | Spec | Estado |
+| Case | Spec | Status |
 |---|---|---|
-| O dono conecta o Asaas, atribui o plano no card Cobrança do tenant e vê o campo "CPF ou CNPJ de quem paga" vazio (sem CNPJ no cadastro). Vazio ou com dígito errado, "Gerar link de pagamento" fica desligado e nada chega ao Asaas | `tests/e2e/cobranca-link-pelo-dono.spec.ts` | **PASS no CI** (run 38745261432, `d2007b561`) |
-| Com o CPF mascarado, o link aparece somente leitura, com "Copiar link de pagamento", e a tela cabe na largura. O Asaas recebe o CPF sem máscara e o e-mail do **admin da empresa**, nunca o do dono (D-15), com dois admins mais antigos que ele semeados na empresa: o dono, ativo e não provisório (o criador anterior à 0237), e um vínculo provisório que não é dono. Cada um só cai por um dos dois filtros. O CPF não fica na assinatura nem no audit, e o audit diz que foi o dono (`acting_as_platform_admin`, `bypassed_rls`) | idem | **PASS no CI só com o adminB** (run 38745261432, `d2007b561`); com os dois admins mais antigos, a medir no head seguinte |
-| Gerar de novo devolve o MESMO link: antes do aviso do provedor, pelo link vivo; depois, com o checkout limpo, pela fatura aberta (o 409 `pagamento_em_andamento` do núcleo vira 200 para o dono). Um cliente, uma assinatura, um audit | idem | **PASS no CI** (run 38745261432, `d2007b561`) |
-| A empresa entra e vê o mesmo link em "Pagar agora", sem "Assinar"; o "Assinar" dela, chamado direto, devolve 409 com o mesmo link e nenhuma 2ª assinatura. A org do dono não ganha cliente nem assinatura | idem | **PASS no CI** (run 38745261432, `d2007b561`) |
-| A org vem do path (todo filtro com o tenant; `organization_id` no corpo → 400); e-mail do admin, não do dono; audit do dono; fatura aberta → 200; isenta → 404 com a frase do dono; módulo desligado e id inválido → 404 `not_found` ("Not found", sem a frase); `empresa_sem_email` só quando o cliente vai ser criado | `app/api/v1/admin/tenants/[id]/assinatura/checkout/route.test.ts` | unit |
-| O "Assinar" da empresa não mudou de contrato com a extração do núcleo | `app/api/v1/cobranca/assinatura/checkout/route.test.ts` (sem edição) | unit |
-| O admin mais antigo da empresa é o escolhido; sem admin com e-mail → nulo; leitura que falha lança | `lib/cobranca/emails.test.ts` | unit |
+| The owner connects Asaas, assigns the plan to the tenant's Billing card and sees the field "CPF or CNPJ of the person paying" empty (without CNPJ in the register). Empty or with the wrong digit, "Generate payment link" is turned off and nothing reaches Asaas | `tests/e2e/cobranca-link-pelo-dono.spec.ts` | **PASS no CI** (run 38745261432, `d2007b561`) |
+| With the CPF masked, the link appears read-only, with "Copy payment link", and the screen fits in width. Asaas receives the CPF without a mask and the email address of the **company admin**, never that of the owner (D-15), with two admins older than him seeded in the company: the owner, active and not provisional (the creator prior to 0237), and a provisional link that is not the owner. Each one only falls through one of the two filters. The CPF is not in the signature or in the audit, and the audit says it was the owner (`acting_as_platform_admin`, `bypassed_rls`) | ditto | **PASS on CI only with adminB** (run 38745261432, `d2007b561`); with the two oldest admins, to be measured in the next head |
+| Generating again returns the SAME link: before the provider's warning, via the live link; then, with the checkout cleared, via the open invoice (the 409 `pagamento_em_andamento` from the nucleus becomes 200 for the owner). One client, one signature, one audit | ditto | **PASS no CI** (run 38745261432, `d2007b561`) |
+| The company enters and sees the same link under "Pay now", without "Subscribe"; her "Subscribe", called direct, returns 409 with the same link and no 2nd subscription. The owner's org does not gain customers or subscriptions | ditto | **PASS no CI** (run 38745261432, `d2007b561`) |
+| The org comes from the path (every filter with the tenant; `organization_id` in the body → 400); email of the admin, not the owner; owner's audit; open invoice → 200; exempt → 404 with the owner's phrase; module off and invalid id → 404 `not_found` ("Not found", without the phrase); `empresa_sem_email` only when the client is going to be created | `app/api/v1/admin/tenants/[id]/assinatura/checkout/route.test.ts` | unit |
+| The company's "Subscribe" did not change the contract with the core extraction | `app/api/v1/cobranca/assinatura/checkout/route.test.ts` (no edit) | unit |
+| The oldest admin in the company is chosen; no admin with email → null; reading that fails launches | `lib/cobranca/emails.test.ts` | unit |
 
-**Não coberto pela tela:**
-- **Stripe.** O link é a sessão do Checkout (vale 24 h) e quem paga volta ao login (D-15). Provado no unitário da rota.
-- **`empresa_sem_email` e `sem_link_de_pagamento`.** Exigem estado que a tela não produz de forma barata (empresa sem nenhum admin; assinatura pausada sem fatura). Provados no unitário da rota.
-- **O pagamento em si pelo link.** É o mesmo da J44 (Pix pago no dublê → "Em dia").
+**Not covered by screen:**
+- **Stripe.** The link is the Checkout session (valid for 24 hours) and whoever pays returns to the login (D-15). Tested on the route unit.
+- **`empresa_sem_email` and `sem_link_de_pagamento`.** They require status that the screen does not produce cheaply (company without any admin; subscription paused without invoice). Tested on the route unit.
+- **The payment itself via the link.** It is the same as J44 (Pix paid in the stunt → "Up to date").
 
-**Evidência:** ainda não versionada. A spec grava as duas fotos (o card com o link gerado e o painel da empresa com o mesmo link) na pasta `evidence/cobranca-link-pelo-dono/` quando roda; elas entram aqui, citadas, depois da primeira rodada verde do `e2e`.
+**Evidence:** not yet versioned. The spec saves the two photos (the card with the generated link and the company panel with the same link) in the `evidence/cobranca-link-pelo-dono/` folder when it runs; they come here, mentioned, after the first green round of `e2e`.
 
-## J55 — Cuidar da equipe pelo celular `[P1]` (2026-10-23)
+## J55 — Taking care of the team via cell phone `[P1]` (2026-10-23)
 
-ADR-0006, fase F4. O gestor cuida do time pelo celular: Equipe (membros e
-convites), a aba Atendimento (plantão e horários), os pedidos de LGPD e as
-Tags. Abaixo de `md` as tabelas viram cartão só com classes `max-md:`; nas
-Tags, o `Card` com `overflow-hidden` cortava Renomear, Juntar e Excluir.
-Spec: `tests/e2e/equipe-no-celular.spec.ts` (parte 7), 390×844 com toque
-emulado, login `admin`. A área de toque do interruptor de Disponibilidade fica
-fora: depende do `Switch` de outro PR da F4.
+ADR-0006, phase F4. The manager takes care of the team via cell phone: Team (members and
+invitations), the Service tab (duty and schedules), requests from LGPD and
+Tags. Below `md` the tables become cards with only classes `max-md:`; in
+Tags, `Card` with `overflow-hidden` cut Rename, Merge and Delete.
+Spec: `tests/e2e/equipe-no-celular.spec.ts` (part 7), 390×844 with touch
+emulated, login `admin`. The Availability switch touch area is
+fora: depends on the `Switch` of another F4 PR.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J55.1 | Membros a 390px | o `<main>` não rola para o lado; cabeçalho `display:none`; o invólucro da tabela não rola; o ⋯ do agente ≥ 44px e entre 0 e 390px | classe conferida (unit) `TeamMembersClient.test.tsx`; geometria a medir (CI) |
-| J55.2 | Convites a 390px | cabeçalho `display:none`; invólucro sem rolagem; «Copiar link» e ⋯ ≥ 44px e dentro da tela | geometria a medir (CI) |
-| J55.3 | Atendimento a 390px | cabeçalho `display:none`; invólucro sem rolagem; o interruptor «Disponibilidade de …» dentro da tela; «Editar horário de …» ≥ 44px | geometria a medir (CI) |
-| J55.4 | Horário de um atendente | a linha `janela` não rola para o lado (`scrollWidth`) e «Remover janela» não passa da borda dela; Cancelar fecha sem gravar. **Não medido:** se o horário aparece inteiro dentro do campo — o `scrollWidth` de um `input[type="time"]` é igual ao `clientWidth` mesmo cortado (Chrome 155, 2026-10-23) | classe conferida (unit) `editor-da-jornada-copia-e-resumo.test.tsx`; geometria a medir (CI) |
-| J55.5 | Pedidos de LGPD a 390px | cabeçalho `display:none`; invólucro sem rolagem; «Ver» ≥ 44×44px e dentro da tela | classe conferida (unit) `RequestsTable.test.tsx`; geometria a medir (CI) |
-| J55.6 `[P1]` | Tags a 390px | Cor, Renomear, Juntar e Excluir com `right ≤ 390` e 44px de altura; a 1280px as colunas Leads e Regras voltam. A página perde o `p-6` abaixo de `md` (folga estimada de ~14px para ~62px) | classe conferida (unit) `tags-acoes-alcancaveis.test.tsx`; geometria a medir (CI) |
-| J55.7 | Segurança e Interface de um membro | seletor, «Personalizar áreas visíveis», cada área marcável, «Nível mínimo» e «Dias de carência» com 44px abaixo de `md` | classe conferida (unit) `InterfaceEditor.test.tsx` e `settings/security/_client.test.tsx`; geometria não medida (nenhuma spec abre essas telas) |
+| J55.1 | Members at 390px | `<main>` does not roll to the side; header `display:none`; the table shell does not roll; the agent's ⋯ ≥ 44px and between 0 and 390px | class conferred (unit) `TeamMembersClient.test.tsx`; geometry to measure (CI) |
+| J55.2 | Invitations at 390px | header `display:none`; non-scrolling casing; «Copy link» and ⋯ ≥ 44px and within the screen | geometry to measure (CI) |
+| J55.3 | Service at 390px | header `display:none`; non-scrolling casing; the «Availability of...» switch within the screen; «Edit timetable for …» ≥ 44px | geometry to measure (CI) |
+| J55.4 | An attendant's schedule | the line `janela` does not scroll to the side (`scrollWidth`) and «Remove window» does not go beyond its edge; Cancel closes without saving. **Not measured:** if the time appears entire within the field — the `scrollWidth` of a `input[type="time"]` is equal to the `clientWidth` even if cut (Chrome 155, 2026-10-23) | class conferred (unit) `editor-da-jornada-copia-e-resumo.test.tsx`; geometry to measure (CI) |
+| J55.5 | Requests from LGPD to 390px | header `display:none`; non-scrolling casing; «View» ≥ 44×44px and within the screen | class checked (unit) `RequestsTable.test.tsx`; geometry to measure (CI) |
+| J55.6 `[P1]` | Tags at 390px | Color, Rename, Merge and Delete with `right ≤ 390` and 44px height; at 1280px the Leads and Rules columns return. The page loses the `p-6` below `md` (estimated gap from ~14px to ~62px) | class conferred (unit) `tags-acoes-alcancaveis.test.tsx`; geometry to measure (CI) |
+| J55.7 | Security and Member Interface | selector, «Customize visible areas», each markable area, «Minimum level» and «Grace days» with 44px below `md` | conferred class (unit) `InterfaceEditor.test.tsx` and `settings/security/_client.test.tsx`; unmeasured geometry (no spec opens these screens) |
 
-## J46 — O anúncio que trouxe a pessoa aparece na conversa e no painel `[P1]` (2026-10-12)
+## J46 — The ad that brought the person appears in the conversation and on the panel `[P1]` (2026-10-12)
 
-Contexto: pedido de uma operação real (loja com vários produtos anunciados). O
-contato já guardava o anúncio de primeiro toque (`source_metadata.ad_*`), e só
-a ficha do contato o mostrava; a mensagem nascida do clique não guardava de qual
-anúncio veio. A ingestão dos três transportes passa a gravar `metadata.anuncio`
-(título, texto, id, link e miniatura — nunca o clique nem o cru), a bolha dessa
-mensagem leva o cartão do anúncio (imagem, título, texto, «Ver anúncio») e o
-painel ao lado ganha «Anúncio de origem», com o anúncio mais recente quando a
-pessoa voltou por outro (`components/inbox/AnuncioCard.tsx`,
+Contexto: request for a real operation (store with several products advertised). O
+contact already saved the first touch announcement (`source_metadata.ad_*`), and only
+the contact sheet showed it; the message born from the click did not keep which
+announcement came. The intake of the three transports now records `metadata.anuncio`
+(title, text, id, link and thumbnail — never click or raw), the bubble of this
+message takes the ad card (image, title, text, «See ad») and the
+panel on the side gains «Origin ad», with the most recent ad when the
+person returned for another (`components/inbox/AnuncioCard.tsx`,
 `components/inbox/AnuncioDoContato.tsx`,
 `app/api/v1/contacts/[id]/crm-summary/route.ts`).
 
 Spec: `tests/e2e/inbox-anuncio-de-origem.spec.ts`.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J46.1 | Abrir a conversa de quem veio de um anúncio e voltou por outro | cada bolha de clique tem o cartão do SEU anúncio, com a imagem carregada (`naturalWidth > 0`) e o link; o painel mostra o anúncio de origem e «Voltou por outro anúncio» com o segundo; os cartões cabem na coluna (`boundingBox`) | **PASS pela tela** — Evidência: `evidence/inbox-anuncio-de-origem/01-anuncio-na-bolha-e-no-painel.png` |
-| J46.2 | Mensagem recebida de um clique, nos três transportes (intermediado, oficial direto, QR) | `metadata.anuncio` com título, texto, id, link e miniatura; sem `ctwa_clid` nem payload cru; sem anúncio, a chave nem aparece; o primeiro toque do contato segue estampado como antes | **PASS (unit)** — `tests/unit/mensagem-guarda-o-seu-anuncio.test.ts` |
-| J46.3 | Endereço do anúncio que não é `https:` (`javascript:`, `data:`, `http:`) | não chega a `href` nem a `src` | **PASS (unit)** — `tests/unit/anuncio-visivel-na-inbox.test.tsx` |
+| J46.1 | Open the conversation of those who came from one ad and returned for another | each click bubble has YOUR ad card, with the uploaded image (`naturalWidth > 0`) and the link; the panel shows the original ad and «Returned by another ad» with the second; cards fit in column (`boundingBox`) | **PASS screen** — Evidence: `evidence/inbox-anuncio-de-origem/01-anuncio-na-bolha-e-no-painel.png` |
+| J46.2 | Message received with one click, in the three transports (intermediate, direct official, QR) | `metadata.anuncio` with title, text, id, link and thumbnail; no `ctwa_clid` nor raw payload; without an ad, the key doesn't even appear; the first touch of contact remains stamped as before | **PASS (unit)** — `tests/unit/mensagem-guarda-o-seu-anuncio.test.ts` |
+| J46.3 | Ad address that is not `https:` (`javascript:`, `data:`, `http:`) | does not reach `href` nor `src` | **PASS (unit)** — `tests/unit/anuncio-visivel-na-inbox.test.tsx` |
 
-## J56 — Acompanhar a IA pelo celular `[P1]` (2026-10-23)
+## J56 — Follow AI on your cell phone `[P1]` (2026-10-23)
 
-ADR-0006, fase F4. O gestor pausa um agente, abre o aviso da Central de avisos e
-acompanha execuções, «O que o agente sabe», a fila e o editor de fluxo de
-Follow-ups com o celular na mão. Spec: `tests/e2e/ia-no-celular.spec.ts` (parte 7),
-390×844 com toque emulado, login `admin` de uma organização própria semeada pelo
-service role (as execuções vão em `llm_calls`, que é o que a aba lê). As alças de
-ligação do editor ficaram de fora (ver o comentário em `app/globals.css`).
+ADR-0006, phase F4. The manager pauses an agent, opens the Notice Center notice, and
+tracks executions, “What the agent knows”, the queue and the workflow editor
+Follow-ups with cell phone in hand. Spec: `tests/e2e/ia-no-celular.spec.ts` (part 7),
+390×844 with emulated touch, login `admin` from your own organization seeded by
+service role (executions go in `llm_calls`, which is what the tab reads). The handles of
+editor's call were left out (see the comment at `app/globals.css`).
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J56.1 | Lista de agentes | o ⋯ do cartão tem ≥ 44×44px e fica dentro da tela; o `<main>` não rola para o lado | classe conferida (unit) `app/app/ai/agents/_components/AgentRowMenu.test.tsx`; geometria a medir (CI) |
-| J56.2 | Tela do agente, «Operação do agente» | a caixa não rola para o lado; o seletor tem ≥ 44px e cabe; «Pausar automático» cabe e o toque pausa (vira «Retomar automático») | a medir (CI) |
-| J56.3 | Aba «Execuções» | cabeçalho `display:none`; a caixa da tabela sem rolagem lateral; «Detalhes» dentro da tela; Custo e Latência rotulados no cartão; o `<main>` não rola | a medir (CI) |
-| J56.4 | Central de avisos | o link do destino tem ≥ 44px de altura e cabe; o `<main>` não rola | classe conferida (unit) `tests/unit/central-avisos-destino.test.tsx`; geometria a medir (CI) |
-| J56.5 | «O que o agente sabe», com um material | «Preparar tudo de novo» e «Adicionar material» entre 15px e a borda direita; o `<main>` não rola | a medir (CI) |
-| J56.6 | Follow-ups, aba «Fila» | cabeçalho `display:none`; a caixa da tabela sem rolagem lateral; o cartão e «Cancelar» dentro da tela | a medir (CI) |
-| J56.7 | Editor de fluxo de Follow-ups | zoom +, zoom − e encaixe com ≥ 44×44px e o centro livre; tocar num passo abre o painel com o fundo acima do topo da barra de abas | classe conferida (unit) `tests/unit/followup-canvas-controles.test.ts`, `tests/unit/painel-do-no-acima-da-barra.test.ts`; geometria a medir (CI) |
-| J56.8 | «Ver conversa» de um caso | o `::before` mede ≥ 44px de altura; o toque a 21px acima e abaixo do centro cai no link, e a 24px não (controle) | classe conferida (unit) `tests/unit/case-detail.test.tsx`; geometria a medir (CI) |
-| J56.9 | Editor de Automações (`CanvasDaAutomacao`) | a mesma regra de `globals.css` vale para todo `.react-flow`: zoom +, zoom − e encaixe com 44px com o dedo | classe conferida (unit) `tests/unit/followup-canvas-controles.test.ts`; geometria **não medida** (nenhuma spec abre este editor no celular). O painel de baixo deste editor (`fixed bottom-0`) segue atrás da barra de abas: fora da F4 |
+| J56.1 | List of agents | the ⋯ of the card is ≥ 44×44px and is inside the screen; `<main>` does not roll to the side | class checked (unit) `app/app/ai/agents/_components/AgentRowMenu.test.tsx`; geometry to measure (CI) |
+| J56.2 | Agent screen, «Agent Operation» | the box does not roll to the side; the selector is ≥ 44px and fits; «Automatic pause» fits and the ringtone pauses (becomes «Automatic resume») | to measure (CI) |
+| J56.3 | “Executions” tab | header `display:none`; the table box without side scrolling; «Details» within the screen; Cost and Latency labeled on the card; `<main>` doesn't work | to measure (CI) |
+| J56.4 | Notice center | target link is ≥ 44px tall and fits; `<main>` doesn't work | class checked (unit) `tests/unit/central-avisos-destino.test.tsx`; geometry to measure (CI) |
+| J56.5 | «What the agent knows», with material | «Prepare everything again» and «Add material» between 15px and the right edge; `<main>` doesn't work | to measure (CI) |
+| J56.6 | Follow-ups, “Queue” tab | header `display:none`; the table box without side scrolling; the card and “Cancel” on the screen | to measure (CI) |
+| J56.7 | Follow-up flow editor | zoom +, zoom − and snap with ≥ 44×44px and free center; Tapping a step opens the panel with the bottom above the top of the tab bar | class checked (unit) `tests/unit/followup-canvas-controles.test.ts`, `tests/unit/painel-do-no-acima-da-barra.test.ts`; geometry to measure (CI) |
+| J56.8 | «See conversation» of a case | `::before` measures ≥ 44px in height; the touch at 21px above and below the center falls into the link, and at 24px it does not (control) | class checked (unit) `tests/unit/case-detail.test.tsx`; geometry to measure (CI) |
+| J56.9 | Automation Editor (`CanvasDaAutomacao`) | the same rule as `globals.css` applies to all `.react-flow`: zoom +, zoom − and snap to 44px with your finger | class conferred (unit) `tests/unit/followup-canvas-controles.test.ts`; **unmeasured** geometry (no spec opens this editor on mobile). The bottom panel of this editor (`fixed bottom-0`) goes behind the tab bar: outside of F4 |
 
-## J47 — Ler a conversa selecionada no tema escuro `[P1]` (2026-10-12)
+## J47 — Read selected conversation in dark theme `[P1]` (2026-10-12)
 
-Contexto: relatado por uma operação real, com a captura — no tema escuro, a linha
-selecionada da lista do Inbox ficava quase branca e o nome do contato sumia. A
-causa: `bg-accent-50`, um degrau da rampa da marca, que tem o MESMO hex nos dois
-temas; o nome é `text-text`, claro no escuro. Passa a `bg-accent-soft`, o token
-que o tema troca (`components/inbox/ConversationListItem.tsx`).
+Contexto: reported by a real operation, with the capture — in dark theme, the line
+selected from the Inbox list would turn almost white and the contact name would disappear. A
+causa: `bg-accent-50`, a step on the brand's ramp, which has the SAME hex on both
+themes; the name is `text-text`, light in the dark. Pass to `bg-accent-soft`, the token
+the theme changes (`components/inbox/ConversationListItem.tsx`).
 
 Spec: `tests/e2e/inbox-selecionada-no-escuro.spec.ts`.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J47.1 | Tema escuro, conversa aberta pela lista | o nome do contato na linha selecionada tem contraste ≥ 4,5 contra o fundo EFETIVO (cor computada, camadas translúcidas compostas) | **PASS pela tela** — Evidência: `evidence/inbox-selecionada-no-escuro/01-selecionada-no-escuro.png` |
-| J47.2 | A classe da selecionada | `bg-accent-soft`, nenhum degrau fixo `bg-accent-50…950`; a não selecionada não ganha o fundo | **PASS (unit)** — `tests/unit/selecionada-legivel-no-escuro.test.tsx` |
-| J47.3 | Tema escuro, conversa aberta E marcada no lote, com o mouse ou o foco de teclado | a linha fica num tom só (o botão não pinta por cima do fundo da linha), o foco aparece como anel, e o nome e a prévia seguem com contraste ≥ 4,5 contra o fundo efetivo | **PASS pela tela** — Evidência: `evidence/inbox-selecionada-no-escuro/02-aberta-e-marcada-com-foco.png` |
+| J47.1 | Dark theme, open conversation by list | contact name in selected line has contrast ≥ 4.5 against EFFECTIVE background (computed color, composite translucent layers) | **PASS screen** — Evidence: `evidence/inbox-selecionada-no-escuro/01-selecionada-no-escuro.png` |
+| J47.2 | The class of the selected | `bg-accent-soft`, no fixed steps `bg-accent-50…950`; the one not selected does not win the fund | **PASS (unit)** — `tests/unit/selecionada-legivel-no-escuro.test.tsx` |
+| J47.3 | Dark theme, open conversation AND marked in batch, with mouse or keyboard focus | the line remains in a single tone (the button does not paint over the background of the line), the focus appears as a ring, and the name and preview continue with contrast ≥ 4.5 against the effective background | **PASS screen** — Evidence: `evidence/inbox-selecionada-no-escuro/02-aberta-e-marcada-com-foco.png` |
 
-## J51 — Ver os contatos no celular `[P1]` (2026-10-21)
+## J51 — View contacts on cell phone `[P1]` (2026-10-21)
 
-ADR-0006, fase F3. Abaixo de `md` a tabela de Contatos vira um cartão por linha,
-só com classes `max-md:` (o DOM é o mesmo do computador). Spec:
-`tests/e2e/contatos-em-cartao-no-celular.spec.ts` (parte 6), 390×844 com toque
-emulado, login `agent`.
+ADR-0006, phase F3. Below `md` the Contacts table becomes one card per line,
+only with classes `max-md:` (the DOM is the same as the computer). Spec:
+`tests/e2e/contatos-em-cartao-no-celular.spec.ts` (part 6), 390×844 with touch
+emulated, login `agent`.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J51.1 | Lista a 390px, selecionar e abrir | nem a página nem a caixa da tabela rolam para o lado; cabeçalho `display:none`; cartões entre 15 e 375px; nome, conversa, editar e excluir ≥ 44px; a caixa pega o toque a 20px do centro; «Selecionar todos os contatos visíveis» marca as linhas e abre a barra de lote; o nome abre a ficha; a 1280px volta a tabela sem o botão | a medir (CI) + UNIT `app/app/contacts/_client.test.tsx` |
+| J51.1 | List at 390px, select and open | neither the page nor the table box scrolls to the side; header `display:none`; cards between 15 and 375px; name, conversation, edit and delete ≥ 44px; the box picks up the touch 20px from the center; «Select all visible contacts» marks the lines and opens the batch bar; the name opens the form; at 1280px returns the table without the button | to measure (CI) + UNIT `app/app/contacts/_client.test.tsx` |
 
-## J48 — Instalar o app no celular e ser avisado `[P0]` (2026-10-20)
+## J48 — Install the app on your cell phone and be notified `[P0]` (2026-10-20)
 
-Contexto: ADR-0006, fase F1 ("Instala e avisa"). O app do atendente no celular é
-a PWA do mesmo Next: manifest com `id`, cores e ícone `maskable`; ícone e título
-do iPhone; um service worker escrito à mão que mostra TODO push e responde uma
-página neutra quando a navegação cai sem rede; e a tela **Configurações › Sua
-conta › App no celular** (`app/app/settings/aplicativo/`), que guia a instalação
-por aparelho. Por que P0: é a primeira coisa que o atendente faz no celular, e a
-decisão (c) do dono manda a tela dizer a verdade em `http://IP` em vez de
-oferecer botão que não funciona.
+Contexto: ADR-0006, phase F1 ("Install and notify"). The attendant app on your cell phone is
+the PWA of the same Next: manifest with `id`, colors and icon `maskable`; icon and title
+from iPhone; a handwritten service worker that shows EVERY push and responds
+neutral page when navigation drops without network; and the **Settings › Your
+account › App on cell phone** (`app/app/settings/aplicativo/`), which guides installation
+per device. Why P0: is the first thing the attendant does on the cell phone, and the
+owner's decision (c) tells the screen to tell the truth at `http://IP` instead of
+offer button that doesn't work.
 
-Spec: `tests/e2e/app-no-celular.spec.ts` (parte 6). Aparelho, pedido de
-instalação do Android, contexto inseguro e "aberto pelo ícone" são EMULADOS, e a
-spec declara isso no cabeçalho. A regra da tela por aparelho está em
-`lib/pwa/estado-da-instalacao.test.ts`; o SW, em `tests/unit/notify-sw.test.ts`.
-Evidência: `evidence/app-no-celular-20261020/` (gravada pelo CI).
+Spec: `tests/e2e/app-no-celular.spec.ts` (part 6). Device, order
+Android installation, insecure context and "open by icon" are EMULATED, and the
+spec declares this in the header. The screen per device rule is in
+`lib/pwa/estado-da-instalacao.test.ts`; the SW, at `tests/unit/notify-sw.test.ts`.
+Evidence: `evidence/app-no-celular-20261020/` (recorded by the CI).
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J48.1 | Manifest e ícones antes do login | `id: /app`, `standalone`, cores, terceiro ícone `maskable`; PNG de 192, 512, maskable e 180 com o lado medido no cabeçalho; `/login` declara `apple-touch-icon` → `/app-icon/180` | E2E (CI) + UNIT `branding-app-manifest`, `branding-icone-do-app`, `metadata-do-iphone` |
-| J48.2 | SW nasce em todo /app sem permissão de avisos | `navigator.serviceWorker.ready` com `notify-sw.js`, com `Notification.permission` ≠ `granted` | E2E (CI) + UNIT `sw-registrado-em-todo-app` |
-| J48.3 | Navegação sem rede | 503 com «Sem conexão», nada da casca do app; «Tentar de novo» devolve o app com a rede de volta | E2E (CI) + UNIT `notify-sw` (503, `no-store`, 3xx/5xx intactos, POST e não-navegação passam direto) |
-| J48.4 `[P0]` | A tela diz a verdade em endereço sem https | `app-sem-https`, «Esta instalação não tem app no celular.» e nenhum botão de instalar | E2E (CI, emulado) + UNIT |
-| J48.5 | Android sem pedido do navegador | passo a passo pelo menu (⋮) | E2E (CI, emulado) |
-| J48.6 | Android com pedido do navegador | botão «Instalar app» ≥ 44 px, o dedo no centro acerta o botão, o clique abre o diálogo uma vez | E2E (CI, evento sintético) + UNIT `pedido-de-instalacao` |
-| J48.7 | iPhone | passo a passo pelo Compartilhar, com «entre de novo» e o aviso do iOS 16.4 | E2E (CI, emulado) |
-| J48.8 | Aberto pelo ícone | «Você já está usando o app.» | E2E (CI, emulado) |
-| J48.9 | Navegador de dentro de outro app, https que recusa o SW, Chrome em modo computador | manda abrir no Safari/Chrome; fica sem app; conta como celular | UNIT `estado-da-instalacao` |
-| J48.10 | Push com o app à vista | AINDA vira notificação, calada (a página já tocou o som); fora do app ou tipo sem aviso local, com som | UNIT `notify-sw` |
-| J48.11 | A porta | o link «Receber no celular: instalar o app» em Notificações leva à tela | E2E (CI) |
-| J48.12 | O toque no lembrete de tarefa (F3) | abre `/app/tasks?assigned_to=me`: só as tarefas da pessoa, «Todas» traz as outras; a 390px, controles ≥ 44 px, caixa de concluir alcançável a 20 px do centro, lápis visível sem hover, sem rolagem lateral nem no `<main>`, tocar conclui no banco; tarefa nova criada em «Minhas» nasce da pessoa; calendário escolhido no tablet não prende o celular | E2E `minhas-tarefas-no-celular` (navega pela constante do push) (CI, parte 3) + UNIT `TarefasClient.test`, `tarefas-rota-nao-tem-porta-dos-fundos` |
+| J48.1 | Manifest and icons before login | `id: /app`, `standalone`, colors, third icon `maskable`; PNG of 192, 512, maskable and 180 with the side measured in the header; `/login` declares `apple-touch-icon` → `/app-icon/180` | E2E (CI) + UNIT `branding-app-manifest`, `branding-icone-do-app`, `metadata-do-iphone` |
+| J48.2 | SW is born throughout /app without warnings allowed | `navigator.serviceWorker.ready` with `notify-sw.js`, with `Notification.permission` ≠ `granted` | E2E (CI) + UNIT `sw-registrado-em-todo-app` |
+| J48.3 | Net-Free Browsing | 503 with “No connection”, nothing from the app shell; «Try again» returns the app with the network back | E2E (CI) + UNIT `notify-sw` (503, `no-store`, 3xx/5xx intact, POST and non-navigation go straight through) |
+| J48.4 `[P0]` | The screen tells the truth in an address without https | `app-sem-https`, «This installation does not have an app on your cell phone.» and no install button | E2E (CI, emulated) + UNIT |
+| J48.5 | Android without browser request | step by step through the menu (⋮) | E2E (CI, emulated) |
+| J48.6 | Android with browser request | «Install app» button ≥ 44 px, the finger in the center hits the button, the click opens the dialog once | E2E (CI, synthetic event) + UNIT `pedido-de-instalacao` |
+| J48.7 | iPhone | step by step via Share, with “enter again” and the iOS 16.4 warning | E2E (CI, emulated) |
+| J48.8 | Opened by icon | «You are already using the app.» | E2E (CI, emulated) |
+| J48.9 | Browser from within another app, https that refuses SW, Chrome in computer mode | open it in Safari/Chrome; runs out of app; account as cell phone | UNIT `estado-da-instalacao` |
+| J48.10 | Push with the app in sight | STILL becomes a silent notification (the page has already played the sound); outside the app or type without local warning, with sound | UNIT `notify-sw` |
+| J48.11 | The door | the link «Receive on cell phone: install the app» in Notifications takes you to the | E2E (CI) |
+| J48.12 | Tap on task reminder (F3) | opens `/app/tasks?assigned_to=me`: only the person's tasks, «All» brings the others; at 390px, controls ≥ 44 px, finish box reachable at 20 px from the center, pencil visible without hover, without side scrolling or `<main>`, tapping completes on the bench; new task created in «My» comes from the person; calendar chosen on the tablet does not hold the cell phone | E2E `minhas-tarefas-no-celular` (navigates by push constant) (CI, part 3) + UNIT `TarefasClient.test`, `tarefas-rota-nao-tem-porta-dos-fundos` |
 
-**NÃO COBERTO, declarado:** aparelho real. Instalar pelo caminho guiado num
-Android e num iPhone de verdade, numa instalação HTTPS fresca; o ícone com a
-marca da instalação na tela de início; o aviso chegando com o app fechado e a
-tela bloqueada seguindo a decisão (a); o toque no aviso caindo na conversa. É
-critério de pronto da F1 na ADR, e o CI não alcança — vai para
+**NOT COVERED, declared:** actual device. Install using the guided path on a
+Android and a real iPhone, on a fresh HTTPS installation; the icon with
+installation mark on the home screen; the warning arriving with the app closed and the
+screen blocked following decision (a); the tap on the warning dropping into the conversation. It is
+F1 ready criterion in ADR, and the CI does not reach it — it goes to
 `evidence/<data>-f1/`.
 
-## J49 — Atender pelo celular `[P0]` (2026-10-21)
+## J49 — Answer by cell phone `[P0]` (2026-10-21)
 
-Contexto: ADR-0006, fase F2 ("Atende pelo celular"), primeira PR. O atendente
-(papel `agent`), no telefone e com uma mão, abre uma conversa da lista: ela
-ocupa a tela inteira (camada `fixed` abaixo do `md`, em `colunasDoCelular`),
-cobre a barra de cima e a de abas, respeita a faixa de WhatsApp desconectado
-(`components/shell/FaixasDeCima.tsx` publica `--faixas-de-cima`) e cola na área
-visível quando o teclado abre (`lib/ui/altura-visivel.ts`, `data-teclado-aberto`).
-O voltar da tela desfaz o passo (`navegarNoInbox`) em vez de empilhar. Por que
-P0: é o caminho de trabalho do atendente no celular, e a primeira impressão de
-quem instalou a PWA da F1.
+Contexto: ADR-0006, phase F2 ("Answer by cell phone"), first PR. The attendant
+(paper `agent`), on the phone and with one hand, opens a conversation from the list: it
+occupies the entire screen (layer `fixed` below `md`, at `colunasDoCelular`),
+covers the top and tab bars, respects the WhatsApp disconnected range
+(`components/shell/FaixasDeCima.tsx` publishes `--faixas-de-cima`) and pastes it in the area
+visible when the keyboard opens (`lib/ui/altura-visivel.ts`, `data-teclado-aberto`).
+Rewinding the screen undoes the step (`navegarNoInbox`) instead of stacking. Why
+P0: is the cell phone attendant's working path, and the first impression of
+who installed the F1 PWA.
 
-Spec: `tests/e2e/atender-pelo-celular.spec.ts` (parte 6), 390×844 com
-`isMobile` + `hasTouch`, login `agent`, conversa semeada pelo próprio arquivo.
-O arquivo reprova se o navegador não casar `(pointer: coarse)`. Evidência:
-`evidence/atender-pelo-celular-20261021/` (gravada pelo CI).
+Spec: `tests/e2e/atender-pelo-celular.spec.ts` (part 6), 390×844 with
+`isMobile` + `hasTouch`, login `agent`, conversation seeded by the file itself.
+The file fails if the browser does not match `(pointer: coarse)`. Evidence:
+`evidence/atender-pelo-celular-20261021/` (recorded by CI).
 
-Resultado: **PENDENTE** em todas as linhas até o primeiro verde da parte 6 no
-CI — a coluna abaixo diz QUEM mede, não o que foi medido.
+Resultado: **PENDING** on all lines up to the first green of part 6 in
+CI — the column below says WHO measures, not WHAT was measured.
 
-| # | Caso | Expectativa | Quem mede |
+| # | Case | Expectation | Who measures |
 |---|------|-------------|-----------|
-| J49.1 (A-1) | Tela cheia | coluna `fixed` com topo = `--faixas-de-cima` e base = 844 (±1); `elementFromPoint` sobre o TopBar e sobre a barra de abas cai DENTRO da conversa; `body.scrollWidth ≤ 390` e, como a camada é `fixed` e não aumenta o documento, `scrollWidth − clientWidth` da própria coluna ≤ 1 e a borda direita da fileira do composer ≤ 390; fio ≥ 300px (o valor real vai como anotação do teste); busca da lista e campo de mensagem com fonte ≥ 16px; o foco não fica num elemento da lista escondida | E2E (CI) + UNIT `citada-apagada-e-tela-em-branco` (classes da camada, só `max-md:`) |
-| J49.2 (A-2) | Alvos tocáveis | «‹ Conversas» e «Ficha» ≥ 44×44; todo botão da fileira de ações ≥ 44 de altura; «Assumir» dentro da tela e com o menor `left` da fileira | E2E (CI) + UNIT `inbox-header-nao-trava` |
-| J49.3 (A-3) | Voltar pela tela, depois o voltar do navegador | a lista aparece sem `id=`; o voltar do navegador vai para a entrada ANTERIOR à lista (`?filter=mine`), não reabre a conversa | E2E (CI) + UNIT `voltar-do-inbox-no-celular` |
-| J49.4 (A-4) | Link direto (o clique no aviso) e voltar | a lista aparece e `history.length` não muda | E2E (CI) + UNIT |
-| J49.5 (A-5) | Gesto de voltar do sistema | devolve a lista, sem `id=` | E2E (CI) |
-| J49.6 (A-6) `[P0]` | WhatsApp desconectado | com a faixa na tela o documento não rola (`scrollY` ≤ 1 depois de `scrollTo` ao fim); aberta a conversa, topo da camada = base das faixas (±1), a faixa continua por cima (`elementFromPoint`), o composer termina ≤ 844 e a barra de voltar fica abaixo da faixa; de volta à lista e com a página rolada (espaçador de 3000px no `<main>`), o topo do `<header>` sticky = base das faixas (±1) e `elementFromPoint` no topo dele cai no header | E2E (CI, conexão `FAILED` semeada e apagada no `finally`, com a remoção conferida) + UNIT `faixas-de-cima` |
-| J49.7 (A-7) | Teclado aberto, modelo Android | janela de 500px: `data-teclado-aberto`, fileira de ações escondida, último balão dentro do fio e composer ≤ 500 | E2E (CI) + UNIT `altura-visivel` |
-| J49.8 (A-8) | A ficha do contato no celular | aberta pelo «Ficha» (folha): «Tags do contato», «Novo Lead», «Ver contato», o campo «Nova tag…» ≥ 44 de altura; «Adicionar tag» ≥ 44×44 (o gatilho da cor, só de `manager+`, não é medido: a spec entra como `agent`) — a ficha sobrescrevia os 44px do primitivo com `h-7` (28px); acima de `lg` a densidade de mouse fica (`lg:h-7`) | E2E (CI); evidência `evidence/atender-pelo-celular-20261021/a8-ficha-alvos-de-toque.png` |
+| J49.1 (A-1) | Full screen | column `fixed` with top = `--faixas-de-cima` and base = 844 (±1); `elementFromPoint` about TopBar and about the tab bar falls WITHIN the conversation; `body.scrollWidth ≤ 390` and, as the layer is `fixed` and does not enlarge the document, `scrollWidth − clientWidth` of the column itself ≤ 1 and the right edge of the composer row ≤ 390; wire ≥ 300px (the actual value goes as a test annotation); list search and message field with font ≥ 16px; the focus is not on an element in the hidden list | E2E (CI) + UNIT `citada-apagada-e-tela-em-branco` (layer classes, only `max-md:`) |
+| J49.2 (A-2) | Touchable targets | «‹ Conversations» and «Ficha» ≥ 44×44; every button in the action row ≥ 44 in height; «Take over» within the screen and with the smallest `left` in the row | E2E (CI) + UNIT `inbox-header-nao-trava` |
+| J49.3 (A-3) | Return to the screen, then return to the browser | the list appears without `id=`; browser back goes to the PREVIOUS entry in the list (`?filter=mine`), does not reopen the conversation | E2E (CI) + UNIT `voltar-do-inbox-no-celular` |
+| J49.4 (A-4) | Direct link (click on the notice) and return | the list appears and `history.length` does not change | E2E (CI) + UNIT |
+| J49.5 (A-5) | System back gesture | returns the list, without `id=` | E2E (CI) |
+| J49.6 (A-6) `[P0]` | WhatsApp disconnected | with the banner on the screen the document does not scroll (`scrollY` ≤ 1 after `scrollTo` at the end); open the conversation, top of the layer = base of the tracks (±1), the track continues on top (`elementFromPoint`), the composer ends ≤ 844 and the back bar is below the track; back to the list and with the page scrolled (3000px spacer at `<main>`), the top of the `<header>` sticky = base of the tracks (±1) and `elementFromPoint` at the top of it falls into the header | E2E (CI, connection `FAILED` seeded and deleted on `finally`, with removal checked) + UNIT `faixas-de-cima` |
+| J49.7 (A-7) | Open keyboard, Android model | 500px window: `data-teclado-aberto`, action row hidden, last balloon inside the thread and composer ≤ 500 | E2E (CI) + UNIT `altura-visivel` |
+| J49.8 (A-8) | The contact form on the cell phone | opened by the «Ficha» (sheet): «Contact tags», «New Lead», «View contact», the «New tag…» field ≥ 44 in height; «Add tag» ≥ 44×44 (the color trigger, just `manager+`, is not measured: the spec enters as `agent`) — the chip overwrote the 44px of the primitive with `h-7` (28px); above `lg` the mouse density is (`lg:h-7`) | E2E (CI); evidence `evidence/atender-pelo-celular-20261021/a8-ficha-alvos-de-toque.png` |
 
-**NÃO MEDIDO — só o aparelho prova:** o teclado do iOS (que NÃO encolhe a
-janela: ali quem mede é o `visualViewport.offsetTop`, e a fórmula da camada com
-`--vv-topo` nunca rodou num Safari de verdade); o gesto de borda do app
-instalado, da conversa e da lista, e o toque no aviso com o app fechado seguido
-de «‹ Conversas»; a área segura real (o composer não encostar no indicador de
-home, `env(safe-area-inset-*)` vale 0 no Chromium); a reancoragem do fio com o
-teclado do Android de verdade, e não só a janela encolhida do modelo; o zoom
-do Safari (a detecção do teclado compara `height × scale` e lê rotação em
-`documentElement.clientWidth`, provado só em unidade); o elástico de rolagem
-no fim do fio repassando movimento ao `visualViewport` (a camada pode tremer;
-candidato: `overscroll-y-contain` no rolador do `ChatThread`, só se a sonda
-no iPhone mostrar o tremor); a folga `pr-8` da fileira de ações rolável num
-Safari antigo; o voltar do Android instalado aberto a frio pelo aviso, que
-sai do app direto da conversa (já era assim antes desta entrega).
+**NOT MEASURED — only the device proves:** the iOS keyboard (which DOES NOT shrink the
+janela: there, `visualViewport.offsetTop` is the one measuring, and the layer formula with
+`--vv-topo` has never ridden in a real Safari); the app edge gesture
+installed, conversation and list, and tap the warning with the app closed followed by
+from «‹ Conversations»; the actual safe area (composer does not touch the security indicator
+home, `env(safe-area-inset-*)` is 0 in Chromium); re-anchoring the wire with the
+real Android keyboard, not just the model's shrunken window; the zoom
+Safari (keyboard detection compares `height × scale` and reads rotation in
+`documentElement.clientWidth`, tested only in units); the rolling elastic
+at the end of the wire passing movement to `visualViewport` (the layer may shake;
+candidato: `overscroll-y-contain` on the `ChatThread` roller, only if the probe
+at iPhone show the tremor); the clearance `pr-8` of the scrollable action row in a
+Old safari; the return of installed Android cold open by the warning, which
+exit the app directly from the conversation (it was already like this before this delivery).
 
-**Limite aceito (acessibilidade):** com a conversa aberta no celular, o
-`TopBar` e a barra de abas ficam cobertos pela camada mas seguem na árvore de
-acessibilidade e na ordem de foco — o VoiceOver e o TalkBack alcançam
-controles escondidos atrás da conversa. A lista fica `invisible` (fora da
-árvore); as barras da casca não, porque ficam no `AppShell` e tirá-las exige
-um sinal da casca que esta entrega não criou.
+**Accepted limit (accessibility):** with the conversation open on the cell phone, the
+`TopBar` and the tab bar are covered by the layer but remain in the tree.
+accessibility and in order of focus — VoiceOver and TalkBack reach
+controls hidden behind the conversation. The list is `invisible` (outside the
+tree); not the shell bars, because they are at `AppShell` and removing them requires
+a sign of the shell that this surrender did not create.
 
-**Achados do mapa de código, consertados nesta entrega:** o documento media a
-tela MAIS a faixa de canal caído (o composer nascia abaixo da borda justo com o
-WhatsApp desconectado); o «‹ Conversas» empilhava a lista e o voltar do sistema
-reabria a conversa; a busca da lista sobrescrevia o `text-base` do `Input` com
-`text-sm` (zoom do iPhone ao tocar); os botões da barra de voltar tinham 36px; o
-esqueleto de carregamento desenhava duas colunas em 390px. Efeito colateral
-declarado: a faixa da cobrança passou a ficar fixa no topo, empilhada com as
-outras.
+**Code map findings, fixed in this delivery:** the document measured the
+screen PLUS the dropped channel strip (the composer was born below the edge just with the
+WhatsApp disconnected); «‹ Conversations» stacked the list and returned the system
+reopened the conversation; the list search overwrote `text-base` of `Input` with
+`text-sm` (zoom of iPhone when tapped); back bar buttons were 36px; the
+loading skeleton drew two columns at 390px. Side effect
+declarado: the billing strip became fixed at the top, stacked with the
+others.
 
-**Achados da revisão, consertados:** o `TopBar` e a `Sidebar` grudavam em
-`top-0` e passavam por baixo das faixas ao rolar (agora grudam em
-`--faixas-de-cima`, e a `Sidebar` desconta a faixa da altura); o campo de
-mensagem tinha 14px (zoom do iPhone no foco) e o zoom zerava a régua do
-teclado; a busca podia seguir focada na lista escondida; link direto X
-seguido de troca para Y deixava X para o voltar do sistema reabrir.
+**Review findings, fixed:** `TopBar` and `Sidebar` stuck together
+`top-0` and went under the tracks when rolling (now they stick to
+`--faixas-de-cima`, and `Sidebar` discounts the height range); the field of
+message was 14px (zoom from iPhone in focus) and the zoom reset the ruler to zero.
+keyboard; the search could remain focused on the hidden list; direct link X
+followed by switching to Y and leaving X for the system to reopen.
 
-### J49 — composer de toque e áudio no iPhone (segunda PR da F2)
+### J49 — ringtone and audio composer at iPhone (second PR of F2)
 
-O mesmo atendente escreve, anexa e ouve. No toque (`pointer: coarse`, lido no
-keydown) a tecla de retorno do teclado virtual quebra linha e quem envia é o
-botão; Ctrl/Cmd+Enter envia sempre. Todo campo da conversa usa 16px abaixo do
-`md`, os alvos do composer têm 44px e o botão de emoji some (o teclado do
-sistema já tem). Nota de voz gravada no iPhone (`audio/mp4`) sobe com a
-extensão real e marcada `nota_de_voz=1`, e o servidor a reencoda em opus — o
-único formato de nota de voz dos canais oficiais. Áudio que o aparelho não toca
-(`canPlayType` vazio, ou o erro do `<audio>`) é convertido sob demanda em
-`GET /api/v1/messages/{id}/media?formato=aac` e tocado por `blob:` em memória:
-nada no Storage, nada no aparelho (D4).
+The same attendant writes, attaches and listens. On touch (`pointer: coarse`, read on
+keydown) the return key on the virtual keyboard breaks the line and the person sending it is the
+button; Ctrl/Cmd+Enter always sends. Every field in the conversation uses 16px below the
+`md`, the composer targets are 44px and the emoji button disappears (the composer keyboard
+system already has). Voice note recorded on iPhone (`audio/mp4`) goes up with the
+real extension is marked `nota_de_voz=1`, and the server reencodes it in opus — the
+single voice note format from official channels. Audio that the device does not play
+(`canPlayType` empty, or `<audio>` error) is converted on demand into
+`GET /api/v1/messages/{id}/media?formato=aac` and played by `blob:` in memory:
+nothing in Storage, nothing on the device (D4).
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J49.8 (B-1) | Fonte dos campos | com a busca nas mensagens ABERTA, todo `input`/`textarea`/`select` visível DENTRO da camada da conversa com `fontSize` ≥ 16px; a varredura tem de incluir «Mensagem» e «Buscar nas mensagens carregadas» | E2E (CI) + UNIT `Composer.test` (classes) |
-| J49.9 (B-2) | Retorno quebra linha | «linha 1», Enter, «linha 2»: o valor tem `\n`, nenhum balão novo em 1s; «Enviar» ≥ 44×44 envia e o balão aparece | E2E (CI) + UNIT `Composer.test` (coarse, Ctrl/Cmd+Enter, ponteiro fino) |
-| J49.10 (B-3) | Alvos do composer | «Anexar», «Gravar áudio», «Enviar» ≥ 44×44; «Responder» e «Nota interna» ≥ 44 de altura; ✕ da citação ≥ 44×44; a setinha «Opções da mensagem» (a porta do Responder, 20px desenhados) acerta por `elementFromPoint` a 20px do centro nas quatro direções; o centro do «Enviar» é o próprio botão (nada flutua por cima); «Emoji» escondido | E2E (CI) |
-| J49.11 (B-4) | Anexar imagem | a prévia cabe em 390 (`x ≥ 0`, `x + largura ≤ 390`) e o envio vira balão com `<img>` | E2E (CI) |
-| J49.12 (B-5) `[P0]` | Áudio que o aparelho não toca | `canPlayType` forçado a `""` para ogg; o toque pede `?formato=aac`: 200, `audio/mp4`, `no-store`, caixa `ftyp` nos bytes, e o `play()` é chamado com um `blob:`; o teste anota o `canPlayType` de AAC do executor e o desfecho (tocando ou indisponível), e exige «tocando» quando o executor declara AAC. O ogg é gerado pelo ffmpeg do executor (passo do `e2e.yml` instala e reprova sem os encoders `aac`/`libopus`) | E2E (CI) + UNIT `midia-formato-aac`, `inbox-media-audio`, `voice-transcode` |
-| J49.13 (B-6) | Teclado aberto | janela de 500px: «Assistência do agente» escondida | E2E (CI) |
+| J49.8 (B-1) | Fountain of the fields | with the search in messages OPEN, all `input`/`textarea`/`select` visible INSIDE the conversation layer with `fontSize` ≥ 16px; scan must include “Message” and “Search loaded messages” | E2E (CI) + UNIT `Composer.test` (classes) |
+| J49.9 (B-2) | Return line break | «line 1», Enter, «line 2»: value has `\n`, no new balloon in 1s; «Send» ≥ 44×44 sends and the balloon appears | E2E (CI) + UNIT `Composer.test` (coarse, Ctrl/Cmd+Enter, thin pointer) |
+| J49.10 (B-3) | Composer targets | «Attach», «Record audio», «Send» ≥ 44×44; «Reply» and «Internal note» ≥ 44 in height; ✕ citation ≥ 44×44; the little arrow “Message options” (the Reply port, 20px drawn) hits `elementFromPoint` at 20px from the center in all four directions; the center of «Send» is the button itself (nothing floats above it); Hidden «Emoji» | E2E (CI) |
+| J49.11 (B-4) | Attach image | the preview fits in 390 (`x ≥ 0`, `x + largura ≤ 390`) and the sending becomes a balloon with `<img>` | E2E (CI) |
+| J49.12 (B-5) `[P0]` | Audio that the device does not play | `canPlayType` forced to `""` for ogg; the ringtone asks for `?formato=aac`: 200, `audio/mp4`, `no-store`, box `ftyp` in bytes, and the `play()` is called with an `blob:`; the test notes the executor's AAC `canPlayType` and the outcome (touching or unavailable), and demands "touching" when the executor declares AAC. The ogg is generated by the executor's ffmpeg (step `e2e.yml` installs and fails without the encoders `aac`/`libopus`) | E2E (CI) + UNIT `midia-formato-aac`, `inbox-media-audio`, `voice-transcode` |
+| J49.13 (B-6) | Open keyboard | 500px window: «Agent assistance» hidden | E2E (CI) |
 
-**NÃO MEDIDO — só o iPhone (e o Android) do dono provam:**
-`new Audio().canPlayType('audio/ogg; codecs=opus')` (decide se a conversão
-dispara); `MediaRecorder.isTypeSupported` de webm e mp4 (decide o caminho do
-upload); uma nota de voz gravada no iPhone chega como nota de voz COM onda,
-numa conversa WAHA e numa de canal oficial; um áudio recebido SOA, e com 1
-toque ou 2 (o `play()` é chamado ainda dentro do gesto para destravar o
-elemento no WebKit, mas só o aparelho confirma); o pedido de microfone
-repetido no app instalado; o ffmpeg da imagem publicada com `libopus` (sem ele
-a nota de voz volta ao comportamento de antes, e o canal oficial também). O
-Chromium do teste não grava (sem microfone) e talvez nem decodifique AAC: por
-isso o B-5 prova o caminho até o `play()`, não o alto-falante. O áudio de nota
-interna (rota própria, sem `?formato`) continua sem conversão.
+**NOT MEASURED — only the owner's iPhone (and Android) proves:**
+`new Audio().canPlayType('audio/ogg; codecs=opus')` (decide whether the conversion
+fire); `MediaRecorder.isTypeSupported` of webm and mp4 (decide the path of the
+upload); a voice note recorded at iPhone arrives as a voice note WITH wave,
+in a conversation WAHA and in an official channel; an audio received SOA, and with 1
+tap or 2 (`play()` is called within the gesture to unlock the
+element in WebKit, but only the device confirms); the microphone request
+repeated in the installed app; the ffmpeg of the image published with `libopus` (without it
+the voice note returns to its previous behavior, and so does the official channel). O
+Chromium from the test does not record (without microphone) and may not even decode AAC: for
+That's why the B-5 probes the path to the `play()`, not the speaker. The audio note
+internal (own route, without `?formato`) continues without conversion.
 
-## Jornadas exercitadas (instalação final, virgem)
+## Days exercised (final installation, virgin)
 
-| Jornada | Resultado |
+| Journey | Result |
 |---|---|
-| Instalação `install.sh` do zero, 3 erros propositais + `voltar` + correção pela tela | PASS — cada erro barrado com motivo e receita |
-| Instalação limpa do zero (respostas certas) | PASS — ~6 min, exit 0, 7 contêineres, 94 tabelas, 8 modelos de IA, SSL válido |
-| Scripts do kit com nome acentuado e com espaço | PASS |
-| Login + onboarding 6 passos + MFA (TOTP) | PASS — zero erro de console/HTTP na jornada inteira |
-| Varredura de 33 telas autenticadas | PASS — todas com conteúdo, sem 4xx/5xx nem erro de JS |
-| Criar lead pela tela, ver no quadro e no banco | PASS |
-| Captação por webhook → lead + contato + `event_log` drenado pelo cron | PASS |
-| Criar fluxo de follow-up e tentar publicar incompleto | PASS — publicação **recusada** com os nós inalcançáveis destacados |
-| MCP: `tools/list` (16 tools), leitura, escrita, RBAC por papel | PASS |
-| Auditoria das ações MCP | PASS (após #15/#16) |
-| `update.sh` com imagem atrasada | PASS (após #13) |
-| **Conectar WhatsApp por QR code** | **PENDENTE** — depende de escanear com o celular do dono |
+| Installation `install.sh` from scratch, 3 intentional errors + `voltar` + screen correction | PASS — each error blocked with reason and recipe |
+| Clean install from scratch (right answers) | PASS — ~6 min, exit 0, 7 containers, 94 tables, 8 AI models, valid SSL |
+| Kit scripts with accented names and spaces | PASS |
+| Login + onboarding 6 steps + MFA (TOTP) | PASS — zero console/HTTP errors for entire journey |
+| Scan of 33 authenticated screens | PASS — all with content, without 4xx/5xx or JS error |
+| Create a lead on the screen, see it on the board and in the bank | PASS |
+| Webhook capture → lead + contact + `event_log` drained by cron | PASS |
+| Create follow-up flow and try to publish incomplete | PASS — publication **refused** with unreachable nodes highlighted |
+| MCP: `tools/list` (16 tools), reading, writing, RBAC per paper | PASS |
+| Audit of actions MCP | PASS (after #15/#16) |
+| `update.sh` with delayed image | PASS (after #13) |
+| **Connect WhatsApp by QR code** | **PENDING** — depends on scanning with the owner's cell phone |
 
-## Aberto para decisão do dono
+## Open for owner's decision
 
-- `channel_session.status_changed` é emitido por trigger e **não tem consumidor**
-  (anti-pattern nº 3 do `CLAUDE.md`): as linhas ficam `pending` para sempre. Ou
-  alguém passa a escutar, ou o trigger sai. Não inventei consumidor.
-- Tela de Conexões diz "1 número conectado" mesmo com o número **caído** (conta
-  sessões, não conectados).
-- ~~O autenticador registra o nome fixo "DeskcommCRM", ignorando o `APP_NAME` que o
-  instalador vende como marca de toda a interface.~~ **RESOLVIDO em 2026-08-14** — virou o
-  caso `M4` da jornada de marca própria (no fim deste arquivo). E a justificativa que estava
-  aqui era **falsa em duas metades**: o problema não era "o nome fixo aparece no celular do
-  usuário", porque o `friendlyName` **não entra na URI `otpauth://`** (medido contra GoTrue
-  v2.188.1, e nenhuma tela do produto renderiza `friendly_name`). O campo que de fato grava no
-  aparelho é o `issuer`, que simplesmente **não era passado**. Este item ficou aqui semanas
-  descrevendo o defeito certo pelo mecanismo errado — e, enquanto isso, a mesma coisa constava
-  como dívida da fase 4 na guarda de marca. O mesmo defeito com duas biografias é como uma
-  correção acaba consertando a metade que não importa.
-- `CLAUDE.md` documenta bearer `tok_...`; o token real nasce com prefixo `dsk_`.
+- `channel_session.status_changed` is issued by trigger and **has no consumer**
+  (`CLAUDE.md` anti-pattern nº 3): lines stay `pending` forever. Ou
+  someone starts listening, or the trigger goes out. I didn't invent consumers.
+- Connection Screen says "1 number connected" even though the number is **dropped** (account
+  sessions, not connected).
+- ~~The authenticator registers the fixed name "DeskcommCRM", ignoring the `APP_NAME` that the
+  installer sells as a brand of the entire interface.~~ **SOLVED on 2026-08-14** — became the
+  case `M4` of the private label journey (at the end of this file). And the justification that was
+  here it was **false in two halves**: the problem was not "the fixed name appears on the person's cell phone
+  user", because `friendlyName` **does not enter the URI `otpauth://`** (measured against GoTrue
+  v2.188.1, and no product screen renders `friendly_name`). The field that actually writes to the
+  device is `issuer`, which simply **was not passed**. This item was here for weeks
+  describing the right defect by the wrong mechanism — and meanwhile the same thing was
+  as phase 4 debt in trademark custody. The same defect with two biographies is like one
+  correction ends up fixing the half that doesn't matter.
+- `CLAUDE.md` documents bearer `tok_...`; the real token is born with the prefix `dsk_`.
 
-## Segurança — achados após conectar o WhatsApp real (2026-07-30)
+## Security — found after connecting the real WhatsApp (2026-07-30)
 
-| # | Defeito | Como foi provado | Correção |
+| # | Defect | How it was proven | Correction |
 |---|---|---|---|
-| 18 | 🔴 **Webhook do WAHA aceitava qualquer um.** `POST /api/v1/webhooks/waha` sem assinatura e com HMAC de zeros → `200 {"accepted":true}`, mensagem gravada no banco, contato criado e **o agente respondeu para o número escolhido pelo atacante** | `curl` de fora, e `select` no banco mostrando `external_id` "falso"/"falso2" | fail-closed em `lib/waha/webhook-auth.ts` (as duas rotas) + Caddy deixa de publicar a rota global |
-| 18b | 🔴 Causa: **fail-open por construção** — `hmacSkipped = true` quando o segredo não podia ser obtido. E as duas rotas que criam sessão gravam `webhook_secret_encrypted: Buffer.from([0])`, então era o estado **permanente** de toda instalação | leitura das duas rotas + `WAHA_HMAC_SECRET` ausente de `lib/env.ts` | segredo declarado no env; sem segredo para conferir, assinatura presente é rejeitada |
-| 18c | 🟠 **O log mentia sobre a própria verificação**: `valid_signature: validSignature \|\| hmacSkipped` gravava "assinatura válida" em evento sem assinatura nenhuma | todos os eventos reais no banco com `valid_signature = t` e `signature_header` nulo | grava a verdade; hoje `f` com header nulo |
-| 18d | 🟡 Auditoria da rejeição usava `nuvemshop.webhook_invalid_signature` para evento do WAHA | leitura do código | usa `webhook.hmac_invalid`, que já existia |
-| 19 | 🟠 **A regra de bloqueio no Caddy não valia**: fora de um bloco `route`, o Caddy reordena e `respond` vem depois de `reverse_proxy` — o catch-all atendia primeiro | após o deploy, o POST sem assinatura ainda respondia 200 | `route { }` para valer a ordem escrita |
-| 20 | 🔴 **Mudança no Caddyfile nunca chegava em quem já instalou.** Bind mount de um arquivo fica preso ao inode; `git pull` cria inode novo e o contêiner segue lendo o antigo | inode 3283869 no host x 3271833 no contêiner, com conteúdo velho, depois de um `update.sh` que disse "concluída" | `update.sh` recria o contêiner do proxy |
+| 18 | 🔴 **Webhook from WAHA accepted anyone.** `POST /api/v1/webhooks/waha` without signature and with HMAC of zeros → `200 {"accepted":true}`, message recorded at the bank, contact created and **the agent responded to the number chosen by the attacker** | `curl` outside, and `select` on the bench showing `external_id` "false"/"false2" | fail-closed on `lib/waha/webhook-auth.ts` (both routes) + Caddy stops publishing the global route |
+| 18b | 🔴 Cause: **fail-open by construction** — `hmacSkipped = true` when the secret could not be obtained. And the two routes that create session write `webhook_secret_encrypted: Buffer.from([0])`, so it was the **permanent** state of the entire installation | reading of both routes + `WAHA_HMAC_SECRET` absent from `lib/env.ts` | secret declared in env; no secret to check, present signature is rejected |
+| 18c | 🟠 **The log lied about the verification itself**: `valid_signature: validSignature \|\| hmacSkipped` recorded "valid signature" in an event without any signature | all real events in the bank with `valid_signature = t` and `signature_header` null | records the truth; today `f` with null header |
+| 18d | 🟡 Rejection audit used `nuvemshop.webhook_invalid_signature` for WAHA event | code reading | uses `webhook.hmac_invalid`, which already existed |
+| 19 | 🟠 **The blocking rule in Caddy was not valid**: outside of a `route` block, Caddy reorders and `respond` comes after `reverse_proxy` — catch-all answered first | after deployment, POST without signature still responded 200 | `route { }` to enforce the written order |
+| 20 | 🔴 **Changes in Caddyfile never reached those who already installed it.** Bind mount of a file is stuck to the inode; `git pull` creates a new inode and the container continues reading the old one | inode 3283869 on host x 3271833 in container, with old content, after a `update.sh` that said "complete" | `update.sh` recreates the proxy container |
 
-**Nota de método:** medi o que o WAHA realmente envia **antes** de escrever o conserto. Os eventos reais chegavam **sem assinatura** — na época li isso como "2026.7.2 CORE não assina", mas a medição de 2026-10-04 mostrou a causa real: o compose entregava `WHATSAPP_HOOK_HMAC`, nome que não existe na doc do WAHA (o certo é `WHATSAPP_HOOK_HMAC_KEY`), então ele ignorava e nunca assinava. O único evento com header no log era a minha própria injeção. Passar a exigir assinatura por padrão derrubaria a ingestão de mensagens de todo mundo: por isso a defesa padrão é de rede, e a exigência de assinatura fica atrás de `WAHA_WEBHOOK_REQUIRE_SIGNATURE` para quem tem o WAHA assinando.
+**Method Note:** I measured what WAHA actually sends **before** writing the fix. The real events arrived **without signature** — at the time I read this as "2026.7.2 CORE does not sign", but the measurement of 2026-10-04 showed the real cause: compose delivered `WHATSAPP_HOOK_HMAC`, a name that does not exist in the WAHA doc (the correct one is `WHATSAPP_HOOK_HMAC_KEY`), so it ignored it and never signed. The only event with a header in the log was my own injection. Starting to require signature by default would bring down everyone's message ingestion: that's why the default defense is network, and the signature requirement is behind `WAHA_WEBHOOK_REQUIRE_SIGNATURE` for those who have WAHA signing.
 
-**Efeito colateral no mundo real, registrado:** ao conectar o WhatsApp **pessoal** do dono, o agente começou a responder contatos reais (4 respostas automáticas para 2 pessoas) assinando "assistente virtual da loja". O agente foi despublicado. Recomendação: testar agente com número descartável, e avaliar um modo "só observa" para primeira conexão.
+**Side effect in the real world, recorded:** when connecting the owner's WhatsApp **personal**, the agent started responding to real contacts (4 automatic responses for 2 people) signing "store virtual assistant". The agent was unpublished. Recommendation: test the agent with a disposable number, and evaluate a "watch-only" mode for the first connection.
 
-## IA com WhatsApp real conectado (2026-07-30)
+## IA with WhatsApp real connected (2026-07-30)
 
-**O que ficou provado funcionando:** mensagem real chega → conversa e contato criados → agente responde no WhatsApp. Sete conversas reais ingeridas; o agente respondeu a duas pessoas com texto contextual e coerente. A ingestão e o ciclo responder-no-WhatsApp **funcionam**.
+**What has been proven to work:** real message arrives → conversation and contact created → agent responds on WhatsApp. Seven real conversations ingested; the agent responded to two people with contextual and coherent text. Ingestion and the respond-no-WhatsApp cycle **work**.
 
-| # | Achado | Estado |
+| # | Found | Status |
 |---|---|---|
-| 21 | 🔴 **RAG do tenant não existe na prática.** O botão "Configurar" das 4 fontes é stub `disabled` com um toast "Em breve" que, por estar desabilitado, nunca aparece. Criando a fonte pela API (que funciona, 201), o "Re-indexar" não produz nada: o handler de `knowledge_source.updated` é stub declarado (S-06.05/06/07); só `nuvemshop.product_synced` indexa de verdade — e a Nuvemshop vem desligada no kit | tela passa a dizer a verdade; **indexação não implementada de propósito** (multi-fonte exige decisão de arquitetura: o agente busca por UMA versão ativa) |
-| 22 | 🟠 **Agente pausado continua gastando.** Despublicar não impede o motor de enfileirar e executar turnos: ele chama o LLM, descobre depois que não há agente publicado e falha, retentando. Medido: **90 chamadas ao LLM e 65 turnos falhos** | **corrigido** (achado 24) — a causa não era o pause — o modelo é resolvido em vários pontos do turno e um palpite no caminho que gasta dinheiro é pior que o defeito |
-| 23 | 🟡 `ai_agent_runs` e `ai_invocations` **vazias** apesar de respostas reais terem saído — as telas de Uso e Evolução da IA não têm dado para mostrar | aberto |
+| 21 | 🔴 **Tenant RAG does not exist in practice.** The "Configure" button for the 4 sources is stub `disabled` with a "Coming soon" toast which, as it is disabled, never appears. Creating the source via the API (which works, 201), the "Re-index" produces nothing: the handler of `knowledge_source.updated` is a declared stub (S-06.05/06/07); only `nuvemshop.product_synced` actually indexes — and Nuvemshop is turned off in the kit | screen starts to tell the truth; **indexing not implemented on purpose** (multi-source requires architectural decision: the agent searches for ONE active version) |
+| 22 | 🟠 **Paused agent continues spending.** Unpublishing does not stop the engine from queuing and executing shifts: it calls the LLM, later discovers that there is no published agent and fails, retrying. Measured: **90 calls to LLM and 65 failed shifts** | **corrected** (finding 24) — the cause was not the pause — the model is resolved at several points in the turn and a guess on the path that spends money is worse than the defect |
+| 23 | 🟡 `ai_agent_runs` and `ai_invocations` **empty** despite real answers coming out — the AI Usage and Evolution screens have not been able to show | open |
 
-**Correção de rumo registrada:** as falhas "modelo LLM não definido" das 17:03 foram **consequência do meu pause**, não defeito do produto — a cadeia de fallback do modelo depende do agente publicado (`inbound-turn.ts:686`). Quase reportei como P0 de instalação nova; a leitura do código desmentiu. O que sobrou de verdadeiro é o achado 22, que é outro e menor.
+**Test correction recorded:** the "LLM model not defined" failures at 17:03 were **a consequence of my pause**, not a product defect — the model fallback chain depends on the published agent (`inbound-turn.ts:686`). I almost reported it as P0 for new installation; reading the code disproved it. What is truly left is find 22, which is another and smaller.
 
-**Efeito colateral no mundo real:** o agente respondeu contatos pessoais do dono assinando "assistente virtual da loja". Testar agente em número pessoal precisa de um aviso explícito no produto, ou de um modo "só observa" na primeira conexão.
+**Side effect in the real world:** the agent responded to the owner's personal contacts by signing "store virtual assistant". Testing agent on personal number needs an explicit warning in the product, or in a "watch only" mode on the first connection.
 
-## Correções de rumo desta sessão (registradas de propósito)
+## Course corrections from this session (recorded on purpose)
 
-| O que eu afirmei | O que era verdade |
+| What I stated | What was true |
 |---|---|
-| "As falhas do turno são consequência do meu pause do agente" | **Errado.** Com o agente publicado o turno falhava igual. A causa era outra: roteador sem membros → caminho genérico → `organizations.settings.llm.default_model` que ninguém preenche (achado 24) |
-| "Nada na interface avisava que o agente parou" | **Errado.** O Inbox da IA mostrava **16 alertas críticos** "Job descartado após esgotar tentativas" — o mecanismo anti-morte funcionou. O que faltava era o alerta dizer o MOTIVO, que ele descartava (achado 25) |
+| "Shift failures are a consequence of my agent pausing" | **Wrong.** With the published agent, the shift failed the same. The cause was different: router without members → generic path → `organizations.settings.llm.default_model` that no one fills in (finding 24) |
+| "Nothing on the interface warned that the agent stopped" | **Wrong.** The AI Inbox showed **16 critical alerts** "Job discarded after running out of attempts" — the anti-death mechanism worked. What was missing was for the alert to say the REASON, which he discarded (finding 25) |
 
-| # | Achado | Estado |
+| # | Found | Status |
 |---|---|---|
-| 24 | 🔴 **Roteador de intenção sem membros derrubava TODAS as respostas.** A tela permite criar; o turno cai no caminho genérico (decisão de produto: "não é silêncio") e o genérico não tem modelo, porque `settings.llm.default_model` não é preenchido por ninguém e não tem tela. Medido: 80 chamadas de classificador em retry, zero respostas | corrigido — migration 0096 semeia o modelo em toda org, nova e existente. Provado com o MESMO job que falhava: passou a concluir e entregou a resposta |
-| 25 | 🟠 O alerta de job morto trazia só `kind=...; attempts=5` e **descartava o erro** que o causou | corrigido — o motivo vai no corpo do alerta |
-| 26 | 🟡 Custo de IA: a tela lia `ai_invocations` (workers legados) e o runtime grava em `llm_calls` — mostrava R$ 0,00 com dinheiro saindo | corrigido |
-| 27 | 🟠 O gatilho do orçamento só existia em `ai_invocations`: alarme de 80% e pausa em 100% nunca disparariam | corrigido — migration 0095 |
+| 24 | 🔴 **Memberless Intent Router dropped ALL responses.** The screen allows you to create; the shift falls on the generic path (product decision: "it is not silence") and the generic has no model, because `settings.llm.default_model` is not filled in by anyone and has no screen. Measured: 80 classifier calls in retry, zero responses | fixed — migration 0096 seeds the model throughout the entire org, new and existing. Tested with the SAME job that failed: it completed and delivered the answer |
+| 25 | 🟠 The dead job alert only had `kind=...; attempts=5` and **discarded the error** that caused it | corrected — the reason is in the body of the alert |
+| 26 | 🟡 AI cost: the screen read `ai_invocations` (legacy workers) and the runtime records `llm_calls` — it showed R$0.00 with money coming out | corrected |
+| 27 | 🟠 The budget trigger only existed at `ai_invocations`: 80% alarm and 100% pause would never go off | fixed — migration 0095 |
 
-## Jornadas concluídas nesta rodada autônoma
+## Jorns completed in this autonomous round
 
-| Jornada | Resultado |
+| Journey | Result |
 |---|---|
-| **Handoff IA→humano** (via MCP) | PASS — conversa vai a `pending`, **bot silenciado**, motivo gravado, fila com posição, `ai.handoff_triggered` no audit E no event_log (consumido) |
-| **Follow-up: criar, montar grafo e publicar** | PASS — e a validação **recusou** o grafo inválido com a regra de negócio certa: *"nó acumula ≥24h de espera e precisa de fallback_template_id"* (política de 24h do WhatsApp). Com o template ligado, publicou: fluxo `active` com versão ativa |
-| **Contatos e Templates (criar pela tela)** | PASS — persistem e aparecem sem recarregar |
-| **Equipe, LGPD, Radar, Desempenho, Casos, Memória, Skills** | PASS — renderizam com conteúdo, sem 4xx/5xx nem erro de JS |
-| **Turno completo do agente** | PASS após o achado 24 — as 6 etapas do pipeline rodam (`intent_router`, `agent_turn`, `stage_classifier`, `jailbreak_detect`, `promise_semantic`, `checkpoint`) e a resposta é entregue |
-| **Transcrição de áudio** | **PENDENTE** — exige alguém enviar um áudio ao número; é a única coisa que não consigo produzir sozinho |
+| **AI→human handoff** (via MCP) | PASS — conversation goes to `pending`, **bot muted**, reason recorded, queue with position, `ai.handoff_triggered` in audit E in event_log (consumed) |
+| **Follow-up: create, assemble graph and publish** | PASS — and the validation **refused** the invalid graph with the right business rule: *"node accumulates ≥24h wait and needs fallback_template_id"* (WhatsApp 24h policy). With the template turned on, it published: flow `active` with active version |
+| **Contacts and Templates (create from the screen)** | PASS — persist and appear without reloading |
+| **Team, LGPD, Radar, Performance, Cases, Memory, Skills** | PASS — render with content, without 4xx/5xx or JS error |
+| **Full agent shift** | PASS after find 24 — the 6 pipeline steps run (`intent_router`, `agent_turn`, `stage_classifier`, `jailbreak_detect`, `promise_semantic`, `checkpoint`) and the response is delivered |
+| **Audio transcript** | **PENDING** — requires someone to send an audio to the number; is the only thing I can't produce alone |
 
-| # | Achado | Estado |
+| # | Found | Status |
 |---|---|---|
-| 28 | 🟠 **CI vermelho por lentidão, não por defeito.** O teste que abre processo filho (`npx tsx`) leva ~5s e o timeout padrão do vitest é 5s — derrubou a `main` num PR que só mexia em documentação | corrigido — timeout explícito de 60s; 3 rodadas seguidas verdes. O controle positivo continua provando o aparato |
+| 28 | 🟠 **CI red due to slowness, not due to default.** The test that opens child process (`npx tsx`) takes ~5s and the default timeout for vitest is 5s — it dropped `main` in a PR that only touched documentation | fixed — explicit timeout of 60s; 3 green rounds in a row. The positive control continues testing the apparatus |
 
-**Nota de ambiente:** o `.env` da VPS foi apontado para `ghcr.io/...:latest` durante o QA, porque o fluxo de release novo fixa a imagem numa tag (`1.1.0`) e as correções desta sessão estão à frente dela. Para voltar ao comportamento de release, basta repor `APP_IMAGE` com a tag desejada.
+**Environment Note:** VPS's `.env` was set to `ghcr.io/...:latest` during QA, because the new release flow fixes the image to a tag (`1.1.0`) and this session's fixes are ahead of it. To return to the release behavior, simply replace `APP_IMAGE` with the desired tag.
 
-## Acervo de conhecimento — o acervo é da organização (2026-08-26)
+## Collection of knowledge — the collection belongs to the organization (2026-08-26)
 
-> **O que o CI NÃO prova aqui.** `tests/e2e/acervo-de-conhecimento.spec.ts` tem 6
-> casos, e **4 deles pulam no CI** por falta de `OPENAI_API_KEY_E2E` — chave paga,
-> que não vai para segredo de repositório público. Medido, não suposto: a parte 2
-> do `e2e` era `73 passed / 0 skipped` na main sem a spec e virou `75 passed /
-> 4 skipped` com ela. O CI prova que a tela DIZ que falta chave e que o material
-> sem chave fica esperando; **que o material vira trecho buscável — o produto — só
-> é provado rodando a spec com a chave**, e essa rodada está em
-> `evidence/acervo-de-conhecimento/`. Mesmo formato do aviso que a doutrina já dá
-> sobre `vps-fresh-onboarding`: um `skip` silencioso é indistinguível de um `pass`
-> no placar agregado.
+> **What CI DOES NOT prove here.** `tests/e2e/acervo-de-conhecimento.spec.ts` has 6
+> cases, and **4 of them jump to CI** due to lack of `OPENAI_API_KEY_E2E` — paid key,
+> which does not go to public repository secret. Measured, not supposed: part 2
+> do `e2e` was `73 passed / 0 skipped` in main without the spec and became `75 passed /
+> 4 skipped` with her. The IC proves that the screen SAYS that the key is missing and that the material
+> without key waits; **that the material becomes a searchable section — the product — only
+> is proven by running the spec with the key**, and this run is in
+> `evidence/acervo-de-conhecimento/`. Same format as the warning that the doctrine already gives
+> about `vps-fresh-onboarding`: a silent `skip` is indistinguishable from a `pass`
+> on the aggregate score.
 
-**A afirmação de 2026-07-30 abaixo ("implementado e provado") era verdadeira para
-UM caminho e falsa para o produto.** O que estava provado era: FAQ colada, pelo
-agente padrão, numa organização com a chave no `.env`. Fora disso, medido agora:
+**The 2026-07-30 statement below ("implemented and proven") was true for
+A false path to the product.** What was proven was: FAQ pasted, at least
+default agent, in an organization with the key at `.env`. Other than that, measured now:
 
-| # | Achado | O que a pessoa via |
+| # | Found | What the person saw |
 |---|---|---|
-| 1 | 🔴 **O indexador resolvia o agente pela ORGANIZAÇÃO** (`resolveAgent(organizationId)` → `is_default desc, created_at asc, limit 1`) e ignorava o `agent_id` que os três emissores mandavam no payload | com dois assistentes, o material do segundo nunca virava trecho. Sem erro, sem estado, sem nada na tela |
-| 2 | 🔴 **A tela de conhecimento era presa a `is_default = true`** — e todo agente criado pela interface nasce `is_default: false` | o acervo de qualquer assistente que você criasse era inalcançável |
-| 3 | 🔴 **Cadastrar a chave da OpenAI pela tela não habilitava nada.** `lib/ai/embed.ts` lia só `process.env`, enquanto `lib/ai/pontos/provedores.ts` promete na tela que a OpenAI é "necessária para indexar o seu material" | a pessoa cadastrava a chave em IA › Credenciais e o material continuava parado |
-| 4 | 🔴 **Sem chave, o evento era consumido para sempre.** O worker devolvia `skipped`, e `drain.ts` conta `skipped` como sucesso | cadastrar a chave depois não recuperava o que ficou para trás |
-| 5 | 🔴 **Upload de arquivo extraía o texto e DESCARTAVA** (`ingestPolicyFile` devolvia `{ chunkCount }` sem persistir), e a rota não tinha chamador nenhum na interface | o PDF subia e o agente nunca sabia o que estava nele |
-| 6 | 🔴 **Preparar um material derrubava o outro**: a ingestão de conversas e a de FAQ competiam pelo único `active_kb_version_id` do agente | quem indexasse por último apagava o acervo do outro |
-| 7 | 🔴 **Debounce sem timeout travava o evento para SEMPRE.** Com o Redis configurado e inalcançável — VPS com o contêiner caído —, `redis.set()` não voltava; `drainEventLog` marca `processing` ANTES do handler e **nada devolvia a linha** (o `job_queue` tem reaper, o `event_log` não tinha) | material cadastrado, nada acontece, e nem tentar de novo resolve |
-| 8 | 🟠 **Arquivar não liberava o espaço** — nenhuma linha do repo jamais escreveu `is_active = false` | não dava para criar outro material do mesmo tipo, nunca mais |
-| 9 | 🟠 **O limiar do código (0.72) vencia o calibrado (0.40)** em três sítios | paráfrase descartada: "posso trocar se não servir?" não achava a resposta escrita |
-| 10 | 🟠 **Duplicar assistente perdia `pipeline_ids`**, e três INSERTs aceitavam `operator_*`/`pipeline_ids` no corpo e os descartavam | a cópia nascia sem escopo, com 201 dizendo que deu certo |
-| 11 | 🔴 **Segurança**: as 4 tabelas do acervo aceitavam escrita de `viewer` pelo PostgREST | qualquer membro apagava a base de conhecimento da organização |
-| 12 | 🟠 **O diálogo de cadastro não cabia na tela** — o botão "Adicionar ao acervo" ficava fora da viewport em 720px | o formulário existia e não se enviava (achado pela prova de tela) |
+| 1 | 🔴 **The indexer resolved the agent by ORGANIZATION** (`resolveAgent(organizationId)` → `is_default desc, created_at asc, limit 1`) and ignored the `agent_id` that the three issuers sent in the payload | With two assistants, the second's material never became excerpts. No error, no state, nothing on screen |
+| 2 | 🔴 **The knowledge screen was attached to `is_default = true`** — and every agent created by the interface is born `is_default: false` | any assistant's collection you created was unobtainable |
+| 3 | 🔴 **Registering the OpenAI key on the screen didn't enable anything.** `lib/ai/embed.ts` only read `process.env`, while `lib/ai/pontos/provedores.ts` promises on the screen that OpenAI is "necessary to index your material" | the person registered the key in AI › Credentials and the material remained frozen |
+| 4 | 🔴 **Without a key, the event was consumed forever.** The worker returned `skipped`, and `drain.ts` counts `skipped` as success | registering the key later did not recover what was left behind |
+| 5 | 🔴 **File upload extracted the text and DISCARDED** (`ingestPolicyFile` returned `{ chunkCount }` without persisting), and the route had no caller on the interface | the PDF would go up and the agent never knew what was in it |
+| 6 | 🔴 **Preparing one material overturned the other**: ingesting conversations and FAQs competed for the agent's only `active_kb_version_id` | whoever indexed last deleted the other's collection |
+| 7 | 🔴 **Debounce without timeout blocked the event FOREVER.** With Redis configured and unreachable — VPS with the container down —, `redis.set()` did not return; `drainEventLog` marks `processing` BEFORE the handler and **nothing returned the line** (`job_queue` has a reaper, `event_log` didn't) | material registered, nothing happens, and even trying again doesn't solve the problem |
+| 8 | 🟠 **Archiving didn't free up space** — no line in the repo ever wrote `is_active = false` | it was not possible to create another material of the same type, ever again |
+| 9 | 🟠 **The code threshold (0.72) beat the calibrated threshold (0.40)** in three places | discarded paraphrase: "can I exchange it if it doesn't fit?" I didn't think the answer was written |
+| 10 | 🟠 **Duplicate assistant lost `pipeline_ids`**, and three INSERTs accepted `operator_*`/`pipeline_ids` into the body and discarded them | the copy was born without scope, with 201 saying it worked |
+| 11 | 🔴 **Security**: the 4 tables in the collection accepted writing from `viewer` by PostgREST | any member deleted the organization's knowledge base |
+| 12 | 🟠 **The registration dialog did not fit on the screen** — the "Add to collection" button was outside the viewport at 720px | the form existed and was not sent (found by screen test) |
 
-**Prova**: `tests/e2e/acervo-de-conhecimento.spec.ts` (6 casos, jornada inteira
-pela tela) + `tests/invariants/rag-acervo-da-organizacao.test.ts` (recorte da
-busca, versões legadas, imutabilidade do escopo, RBAC das 4 tabelas) +
+**Proof**: `tests/e2e/acervo-de-conhecimento.spec.ts` (6 cases, entire day
+across the screen) + `tests/invariants/rag-acervo-da-organizacao.test.ts` (cropping of the
+search, legacy versions, scope immutability, RBAC of the 4 tables) +
 `tests/unit/dreno-nao-perde-evento.test.ts`.
 
-**NÃO MEDIDO**: o comportamento com acervo grande (milhares de trechos). O índice
-vetorial `ivfflat` existe e o planner não o escolhe com o recorte de tenant — a
-busca é exata e linear, correta e sem teto de recall. Vira issue.
+**NOT MEASURED**: behavior with a large collection (thousands of excerpts). The index
+vector `ivfflat` exists and the planner does not choose it with the tenant cutout — the
+search is exact and linear, correct and with no recall ceiling. It becomes an issue.
 
 ---
 
-## RAG do tenant — implementado e provado (2026-07-30)
+## Tenant RAG — implemented and proven (2026-07-30)
 
-Autorizado pelo dono, o RAG saiu do stub. **Cinco defeitos encadeados**: cada
-conserto revelava o próximo, e nenhum aparecia sem rodar de verdade.
+Authorized by the owner, the RAG left the stub. **Five chained defects**: each
+repair revealed the next one, and none appeared without actually running.
 
-| # | Defeito | Como apareceu |
+| # | Defect | How it appeared |
 |---|---|---|
-| 29 | Handler de `knowledge_source.updated` era stub declarado | só `nuvemshop.product_synced` indexava — e a Nuvemshop vem desligada |
-| 30 | `ON CONFLICT` apontava para constraint **inexistente** | *"there is no unique or exclusion constraint matching"* — TODO chunk falhava. **O mesmo alvo errado estava no caminho de produto**: o RAG nunca gravou um chunk, para nenhuma fonte |
-| 31 | `token_count` é NOT NULL e ninguém preenchia | *"null value in column token_count"* |
-| 32 | 🔴 Versão **vazia** era marcada `ready` e **ativada** | numa instalação com base funcionando, uma indexação com problema trocaria a base boa por uma vazia — o agente perderia o RAG em silêncio |
-| 33 | Fonte tipo `policy` era criada **vazia**, conteúdo descartado | a rota só tratava `source_type === "faq"`; política enviada com markdown voltava 201 com o conteúdo no lixo |
-| 34 | 🔴 Limiar padrão **0.72** descartava toda paráfrase | medido: relevante 0.49–0.85, irrelevante 0.27. Só a pergunta **literal** passava — o RAG parecia quebrado funcionando bem |
+| 29 | `knowledge_source.updated` handler was declared stub | only `nuvemshop.product_synced` indexed — and Nuvemshop is turned off |
+| 30 | `ON CONFLICT` pointed to **non-existent** constraint | *"there is no unique or exclusion constraint matching"* — EVERY chunk failed. **The same wrong target was in the product path**: RAG never wrote a chunk, to any source |
+| 31 | `token_count` is NOT NULL and no one filled it in | *"null value in column token_count"* |
+| 32 | 🔴 **Empty** version was marked `ready` and **activated** | in an installation with a working base, a faulty indexing would exchange the good base for an empty one — the agent would silently lose the RAG |
+| 33 | Font type `policy` was created **empty**, content discarded | the route only handled `source_type === "faq"`; policy sent with markdown returned 201 with the content in the trash |
+| 34 | 🔴 Default threshold **0.72** discarded all paraphrasing | measured: relevant 0.49–0.85, irrelevant 0.27. Only the **literal** question passed — the RAG seemed broken and worked well |
 
-**Decisão de arquitetura tomada** (a que faltava para destravar): a reindexação
-**reconstrói UMA versão com TODAS as fontes**, em vez de uma versão por fonte —
-a busca recebe um único `kb_version_id` e o agente aponta para uma única versão
-ativa; uma versão por fonte faria o FAQ desativar o catálogo e vice-versa.
+**Architectural decision made** (the one left to unlock): reindexing
+**rebuilds ONE version with ALL sources**, instead of one version per source —
+the search receives a single `kb_version_id` and the agent points to a single version
+active; a per-source version would make the FAQ disable the catalog and vice versa.
 
-**Prova final, medida:** FAQ (4 itens) + Política (2 itens) → versão 5 com 6
-chunks, ativa. Busca atravessando as duas fontes:
+**Final test, measured:** FAQ (4 items) + Policy (2 items) → version 5 with 6
+chunks, active. Search through the two sources:
 
-| Pergunta | Acerto | Semelhança |
+| Question | Hit | Similarity |
 |---|---|---|
-| "quanto tempo demora pra chegar em BH?" | FAQ — prazo BH | 0.653 |
-| "e se eu quiser devolver o produto?" | Política — devolução | 0.649 |
-| "tem garantia?" | Política — garantia | 0.690 |
-| "aceita pix?" | FAQ — pagamento | 0.490 |
+| "How long does it take to get to BH?" | FAQ — BH deadline | 0.653 |
+| "What if I want to return the product?" | Policy — returns | 0.649 |
+| "Is there a guarantee?" | Policy — guarantee | 0.690 |
+| "do you accept pix?" | FAQ — payment | 0.490 |
 
-E a tela ganhou o cadastro que faltava: o botão "Configurar" era stub `disabled`
-com um toast que nunca aparecia.
+And the screen gained the missing registration: the "Configure" button was stub `disabled`
+with a toast that never appeared.
 
-## Áudio do WhatsApp
+## Audio from WhatsApp
 
-| # | Defeito | Estado |
+| # | Defect | Status |
 |---|---|---|
-| 35 | 🔴 **A transcrição mandava a chave da Anthropic para a OpenAI.** O Whisper é da OpenAI, mas recebia `llm.apiKey` (provedor de chat da org) → `transcription_401` em toda tentativa, com a `OPENAI_API_KEY` certa no `.env` | corrigido — fallback de ambiente para OpenAI, simétrico ao que a Anthropic já tinha |
-| 36 | 🟠 **O agente responde ANTES de a mídia ser derivada** — dispatch às 20:24:22, derivação pedida às 20:25:03 | **aberto**: é ordenação de pipeline, não conserto pontual |
+| 35 | 🔴 **The transcription sent the key from Anthropic to OpenAI.** Whisper is from OpenAI, but received `llm.apiKey` (org's chat provider) → `transcription_401` in every attempt, with the right `OPENAI_API_KEY` at `.env` | fixed — environment fallback for OpenAI, symmetrical to what Anthropic already had |
+| 36 | 🟠 **Agent responds BEFORE media is derived** — dispatched at 20:24:22, derivation requested at 20:25:03 | **open**: it's pipeline ordering, not one-off fixes |
 
-Prova: áudio real recebido (`type: audio`), agente respondeu *"não consigo ouvi-lo"*.
-Com o 35 corrigido a transcrição passa a rodar; o 36 faz a PRIMEIRA resposta
-ainda sair antes dela.
+Prova: actual audio received (`type: audio`), agent responded *"I can't hear you"*.
+With 35 corrected, the transcription starts running; 36 makes the FIRST answer
+still leave before her.
 
-## Áudio: cadeia fechada (2026-07-31)
+## Audio: chain closed (2026-07-31)
 
-| # | Defeito | Prova |
+| # | Defect | Proof |
 |---|---|---|
-| 35 | A transcrição mandava a **chave da Anthropic para a OpenAI** (`transcription_401`) | mesmo áudio: antes *"não consigo ouvi-lo"*; depois transcrito (`"Oi!"`) e o agente respondeu ao conteúdo |
-| 36 | O turno era despachado **antes** de a mídia virar texto | log ao vivo: `drain: mídia ainda sendo transcrita — turno adiado (tipo: audio, esperando_ha_ms: 708)` |
-| 37 | 🔴 **Regressão minha**: o alerta de job morto referenciava `last_error` numa CTE que não o devolvia — e como esse reap roda no BOOT, **o worker parou de subir** | worker em loop de reinício; corrigido e validado executando a query INTEIRA contra o banco (em transação com rollback) |
-| 38 | Timeout padrão de 5s por teste reprovava teste saudável em máquina carregada | 3 falsos vermelhos locais em testes diferentes + 1 CI vermelho num PR de documentação; com 15s, 1473 testes verdes sob a mesma carga |
+| 35 | The transcription sent the **key from Anthropic to OpenAI** (`transcription_401`) | same audio: before *"I can't hear you"*; then transcribed (`"Oi!"`) and the agent responded to the content |
+| 36 | The shift was dispatched **before** the media became text | live log: `drain: mídia ainda sendo transcrita — turno adiado (tipo: audio, esperando_ha_ms: 708)` |
+| 37 | 🔴 **My regression**: the dead job alert referenced `last_error` in a CTE that did not return it — and as this reap runs in BOOT, **the worker stopped going up** | worker in restart loop; corrected and validated by executing the ENTIRE query against the bank (in a rollback transaction) |
+| 38 | Standard timeout of 5s per test failed healthy test on loaded machine | 3 local false reds in different tests + 1 red CI in a documentation PR; with 15s, 1473 green tests under the same load |
 
-**Erro de método registrado (nº 37):** validei a expressão SQL nova contra linhas
-reais, mas **isolada** — não dentro da CTE onde ela ia viver. Testei a peça, não
-a montagem, e a peça passou. Mudança dentro de string SQL agora se prova
-executando a query inteira.
+**Recorded method error (#37):** I validated the new SQL expression against rows
+real, but **isolated** — not within the CTE where she was going to live. I tested the part, no
+assembly, and the part passed. Change within SQL string now proves
+executing the entire query.
 
-## Agente pausado que continuava gastando (2026-07-31)
+## Agent paused who continued to spend (2026-07-31)
 
-**Achado nº 39 — dinheiro indo pro ralo com o agente desligado.** Pausar o agente
-pela tela tirava a resposta do lead, mas **não** tirava o gasto: o drain
-enfileirava o turno assim mesmo, o worker resolvia credencial, chamava o LLM e só
-então descobria que não havia ninguém publicado para atender. O usuário via
-"pausado" e continuava pagando por token.
+**Finding #39 — money going down the drain with the agent disconnected.** Pause the agent
+on the screen took away the lead's answer, but **didn't** take away the expense: the drain
+lined up the shift just like that, the worker resolved credentials, called the LLM and just
+then I discovered that there was no one posted to help. The user saw
+"paused" and continued paying by token.
 
-**A guarda.** `lib/agent-engine/edge/crm/drain.ts` agora pergunta ao banco, **antes
-de enfileirar** (portanto antes de qualquer gasto), se existe alguém que pode
-atender aquela sessão: agente com versão `published` ligada à sessão, **ou**
-roteador ativo com fallback/membros. Não havendo nenhum dos dois, o turno é
-pulado com log explícito (`nenhum agente publicado para a sessão — turno pulado
-(sem gasto)`) e o evento fecha como processado — não fica reciclando na fila.
+**The guard.** `lib/agent-engine/edge/crm/drain.ts` now ask the bank, **before
+queuing up** (so before any expense), if there is someone who can
+attend that session: agent with version `published` linked to the session, **or**
+active router with fallback/members. If there is neither, the turn is
+skipped with explicit logging (`nenhum agente publicado para a sessão — turno pulado
+(sem gasto)`) and the event closes as processed — it is not recycled in the queue.
 
-**Medida na VPS, com contador de chamadas de LLM (`llm_calls`).** Primeira
-tentativa foi **teste confundido**: caiu na conversa que eu mesmo havia posto em
-atendimento humano, e o log disse "turno pulado — lead em handoff humano", que é
-outra guarda. Refiz com um contato sintético (`QA Sintetico`, número inexistente,
-para o envio falhar sem incomodar ninguém):
+**Measured on VPS, with LLM call counter (`llm_calls`).** First
+attempt was **confused test**: it fell into the conversation that I myself had put in
+human service, and the log said "shift skipped — lead in human handoff", which is
+another guard. I redid it with a synthetic contact (`QA Sintetico`, non-existent number,
+for the sending to fail without bothering anyone):
 
-| Estado do agente | `llm_calls` antes → depois | Resposta ao lead |
+| Agent status | `llm_calls` before → after | Response to lead |
 |---|---|---|
-| pausado | 221 → **221** | nenhuma |
-| republicado | 221 → **227** | respondeu |
+| paused | 221 → **221** | none |
+| republished | 221 → **227** | responded |
 
-Mesma mensagem, mesmo contato, só o estado do agente mudando — a diferença é do
-efeito, não do cenário.
+Same message, same contact, just the agent's state changing — the difference is in the
+effect, not the setting.
 
-**Cobertura.** `drain.test.ts` ganhou 3 casos de capacidade (nenhum dos dois →
-pula; agente publicado → despacha; roteador com membro → despacha). Sabotada a
-guarda, ficam vermelhos.
+**Coverage.** `drain.test.ts` gained 3 capacity cases (neither →
+jump; published agent → dispatch; router with member → dispatch). sabotaged by
+guard, they turn red.
 
-**Custo colateral, e a lição.** A guarda deixou vermelho o invariante
-`agent-dispatch-single-consumer`: o fixture dele nunca teve agente publicado,
-então o drain passou a pular — corretamente. O CI pegou, que é o trabalho dele. O
-fixture passou a criar o agente publicado: a premissa "existe alguém que pode
-atender" sempre esteve implícita ali, e a guarda apenas a tornou observável. A
-edição de invariante é congelada por hook; usei a válvula
-`DESKCOMM_GOV_INVARIANTS_EDIT=1` **declarando o uso no commit** (`685d6e7`) em vez
-de contornar em silêncio. CI verde em `2c045c4` (invariants, verify, e2e,
+**Collateral cost, and the lesson.** The guard turned the invariant red
+`agent-dispatch-single-consumer`: his fixture never had an agent published,
+then the drain started to jump — correctly. The IC took it, which is his job. O
+fixture went on to create the published agent: the premise "is there someone who can
+attend" was always implicit there, and the guard only made it observable. A
+invariant editing is frozen by hook; I used the valve
+`DESKCOMM_GOV_INVARIANTS_EDIT=1` **declaring usage in commit** (`685d6e7`) instead
+to go around in silence. Green CI at `2c045c4` (invariants, verify, e2e,
 build-and-size, build-and-push).
 
 ---
 
-## A atualização alcança o worker? (2026-08-13)
+## Does the update reach the worker? (2026-08-13)
 
-**Jornada nova, e ela nasceu de um defeito que nenhuma jornada existente cobria.** Todas as
-jornadas do mapa exercitam o produto DEPOIS de instalado; nenhuma perguntava se uma correção
-entregue numa versão nova chega mesmo a cada peça da VPS.
+**New journey, and it was born from a defect that no existing journey covered.** All
+map journeys exercise the product AFTER installed; none asked if a correction
+Delivered in a new version, it even reaches each VPS piece.
 
-O serviço `worker` — o runtime do agente de IA — não tinha `image:` no `docker-compose.prod.yml`,
-só `build:`. Isso o tornava invisível para `docker compose pull` ("Skipped — No image to be
-pulled") e imune a `up -d` sem `--build`. Ele era construído na VPS no dia da instalação e
-**nenhum `update.sh` jamais o reconstruiu**. Correções do agente não chegavam a instalação
-nenhuma, e nada na tela nem no log dizia isso.
+Service `worker` — the AI agent runtime — did not have `image:` in `docker-compose.prod.yml`,
+just `build:`. This made him invisible to `docker compose pull` ("Skipped — No image to be
+pulled") and immune to `up -d` without `--build`. It was built on the VPS on the day of installation and
+**no `update.sh` ever rebuilt it**. Agent corrections did not reach the installation
+none, and nothing on the screen or in the log said that.
 
-O dossiê desta suíte já tinha registrado o sintoma sem tirar a conclusão: a linha 295 anota,
-do QA de instalação real, *"cache de build do Docker zerado (a VPS realmente compila o
-worker)"*. O fato estava medido; a pergunta é que faltava.
+The dossier for this suite had already recorded the symptom without drawing a conclusion: line 295 notes,
+from the actual installation QA, *"Docker's build cache cleared (the VPS actually compiles the
+worker)"*. The fact was measured; the question is what was missing.
 
-**Casos desta jornada** (`[P0]` = primeira impressão / parque instalado):
+**Cases from this journey** (`[P0]` = first impression / park installed):
 
-| # | Caso | Estado |
+| # | Case | Status |
 |---|---|---|
-| U1 `[P0]` | Instalação nova nasce pinada numa VERSÃO, não em canal móvel | coberto — `hostgator-setup-kit/test-validators.sh` roda o `install.sh` contra um remoto local com tags e cobra o `.env` |
-| U2 `[P0]` | `update.sh` grava as TRÊS imagens na mesma versão | coberto — `tests/shell/update-guard.test.sh` §4b |
-| U3 `[P0]` | Nenhum serviço de produção fica `build:`-only | coberto — `tests/unit/packaging-artefato-do-cliente.test.ts` |
-| U4 | O crontab do scheduler não perde rota ao mudar de arquivo | coberto — `tests/shell/scheduler-entrypoint.test.sh` + `tests/unit/cron-routes-scheduled.test.ts` |
-| U5 | `/api/v1/health` responde a versão real da imagem | coberto — medido no app real: com `APP_VERSION=9.9.9-teste` responde `9.9.9-teste`; sem ela, `desconhecido` |
-| U6 `[P0]` | **Ensaio de atualização numa VPS real, de uma versão anterior para a nova, e o worker passa a rodar o código novo** | **EXECUTADO 2026-08-13** (U6-b, U6-c e **aplicado em produção**) — estado legado reproduzido do commit `ee520110`, worker migrou para a imagem publicada, nada perdido. **Com ressalva:** a 1ª execução do `update.sh` não conserta enquanto o canal `stable` não existir; a 2ª conserta. Evidência e limites em [`../runbooks/remediar-worker-congelado.md`](../runbooks/remediar-worker-congelado.md) §6 |
+| U1 `[P0]` | New installation is created based on a VERSION, not on a mobile channel | covered — `hostgator-setup-kit/test-validators.sh` runs `install.sh` against a remote tagged location and charges `.env` |
+| U2 `[P0]` | `update.sh` records THREE images in the same version | covered — `tests/shell/update-guard.test.sh` §4b |
+| U3 `[P0]` | No production services are `build:`-only | covered — `tests/unit/packaging-artefato-do-cliente.test.ts` |
+| U4 | The scheduler crontab does not lose route when changing files | covered — `tests/shell/scheduler-entrypoint.test.sh` + `tests/unit/cron-routes-scheduled.test.ts` |
+| U5 | `/api/v1/health` responds to the real version of the image | covered — measured in real app: with `APP_VERSION=9.9.9-teste` responds `9.9.9-teste`; without her, `desconhecido` |
+| U6 `[P0]` | **Update test on a real VPS, from a previous version to the new one, and the worker starts running the new code** | **RUN 2026-08-13** (U6-b, U6-c and **applied in production**) — legacy state reproduced from commit `ee520110`, worker migrated to published image, nothing lost. **With caveat:** the 1st execution of `update.sh` does not fix it while the channel `stable` does not exist; the 2nd fixes it. Evidence and limits in [`../runbooks/remediar-worker-congelado.md`](../runbooks/remediar-worker-congelado.md) §6 |
 
-U6 deixou de ser buraco em 2026-08-13, e o ensaio pagou o próprio custo: revelou que a
-primeira execução do `update.sh` não conserta o worker enquanto o canal `stable` não
-existir — coisa que nenhum teste do CI podia mostrar, porque não é sobre o que os scripts
-fazem, e sim sobre a ORDEM em que o parque encontra as peças.
+U6 stopped being a hole on 2026-08-13, and the test paid its own cost: it revealed that the
+first run of `update.sh` does not fix the worker while channel `stable` does not
+exist — something that no CI test could show, because that's not what the scripts
+do, but rather about the ORDER in which the park finds the pieces.
 
-O que continua fora: o app contra um Supabase real (o ensaio usou Postgres em contêiner),
-uma sessão de WhatsApp pareada de verdade (foi um marcador no volume), e o `install.sh`
-completo da época (exige projeto Supabase). Segue valendo a régua de `vps-fresh-onboarding`:
-o CI prova que os scripts fazem o que dizem, não que a máquina de alguém mudou de estado.
+What remains out: the app versus a real Supabase (the trial used containerized Postgres),
+a real paired WhatsApp session (it was a bookmark in the volume), and the `install.sh`
+complete version of the season (requires project Supabase). The `vps-fresh-onboarding` rule remains valid:
+CI proves that scripts do what they say, not that someone's machine changed state.
 
 ---
 
-## O cliente do revendedor vê a marca de quem o atende? (2026-08-14)
+## Does the reseller's customer see the brand of those who serve them? (2026-08-14)
 
-**Jornada nova, e ela cobre a persona que nenhuma outra cobre: o REVENDEDOR.** Todas as
-jornadas acima olham a instalação pelos olhos de quem a usa. Esta olha pelos olhos de quem a
-**vende** — a agência que instala numa VPS, põe a própria marca e cobra por isso, que é o
-modelo de monetização declarado do produto (`docs/white-label.md`).
+**New journey, and it covers the persona that no other covers: the RESELLER.** All
+The journeys above look at the installation through the eyes of those who use it. This looks through the eyes of those who
+**sells** — the agency that installs it on a VPS, puts its own brand and charges for it, which is the
+declared monetization model of the product (`docs/white-label.md`).
 
-Ela nasceu de uma frase falsa em documento público. O `white-label.md` prometia, em texto de
-venda, que "cores, fontes e tema não são configuráveis" e que "a marca é por instalação, não
-por organização" — as duas coisas deixaram de ser verdade no épico de marca própria, e o
-documento seguiu vendendo o limite antigo. O oposto também apareceu: o autenticador registrava
-o nome fixo do nosso produto, e isso morava numa lista de "aberto para decisão do dono" há
-semanas, sem dono.
+It was born from a false sentence in a public document. `white-label.md` promised, in a text
+sale, that "colors, fonts and theme are not configurable" and that "branding is by installation, not
+by organization" — both things stopped being true in the private label epic, and the
+document continued selling the old limit. The opposite also appeared: the authenticator recorded
+the fixed name of our product, and this was on a list of "open for decision by the owner" for
+weeks, without owner.
 
-**Por que quase toda a régua aqui é `[P0]`:** um vazamento de marca não parece um bug para
-quem o comete — a tela funciona, o e-mail chega, o teste passa. Ele só existe aos olhos de um
-terceiro (o cliente do revendedor) que descobre, no meio de uma conversa de venda, o nome de um
-software que ele não contratou. Não há gravidade média nisso.
+**Why is almost every ruler here `[P0]`:** a tag leak doesn't look like a bug to
+whoever commits it — the screen works, the email arrives, the test passes. It only exists in the eyes of one
+third party (the reseller's customer) who discovers, in the middle of a sales conversation, the name of a
+software he didn't hire. There is no average gravity in this.
 
-**Onde o código vive:** `lib/branding/` (resolvedor, rampa, contraste, saída sem DOM),
-`app/admin/(protected)/marca/` e `app/app/settings/marca/` (as duas telas),
-`hostgator-setup-kit/marca-emails.sh` (os e-mails de acesso) e o mapa
+**Where the code lives:** `lib/branding/` (resolver, ramp, contrast, output without DOM),
+`app/admin/(protected)/marca/` and `app/app/settings/marca/` (both screens),
+`hostgator-setup-kit/marca-emails.sh` (access emails) and the map
 [`../architecture/marca-propria.architecture.json`](../architecture/marca-propria.architecture.json).
 
-| # | Caso | Estado |
+| # | Case | Status |
 |---|---|---|
-| `M1` `[P0]` | Instalação com a marca do revendedor: a **aba** mostra o nome dele e o **ícone** carrega **deslogado** | **PASS por comportamento** (2026-08-13, build de produção): com `app_name='Vendas Turbo'` e `accent_hex='#f2c94c'` gravados, o ícone virou **V sobre `#6e5c28`** — o accent DERIVADO, não a semente crua — e o título trocou. Spec `tests/e2e/icone-da-marca.spec.ts` no disco **e inscrita** em `SPECS_PARTE_1` (`.github/workflows/e2e.yml:106`). **NÃO medido: a primeira execução dela no CI** |
-| `M2` `[P0]` | O **e-mail de confirmação de conta** chega com a marca do revendedor — ou, sem `SUPABASE_ACCESS_TOKEN`, o passo manual é impresso e a instalação segue | **PARCIAL.** O mecanismo foi medido contra a API real num projeto descartável: `PATCH /v1/projects/{ref}/config/auth` com `mailer_templates_*` **é aceito e PERSISTE sem SMTP customizado** (releitura por `GET`, estado restaurado). Achado do rig: **projeto pausado responde 400 "Project is paused."** — modo de falha que um script confiando em 2xx reportaria como sucesso, e por isso `marca-emails.sh` relê o que gravou. **NÃO medido: um e-mail efetivamente entregue numa caixa de entrada** |
-| `M3` `[P0]` | **Convite de time**: assunto e corpo com a marca; sem `RESEND_*`, a tela mostra o `accept_url` em vez de falhar calada | **COBERTO POR TESTE, NÃO PROVADO NA TELA.** `tests/unit/email-marca-e-remetente.test.ts` e `tests/unit/branding-saida.test.ts` guardam a resolução e o remetente; `RESEND_FROM_EMAIL` vazio passa a significar `not_configured`, que cai no caminho que já existia (`accept_url` na tela, `pending_review` no worker de LGPD). Falta dirigir o browser num ambiente fresco **sem** `RESEND_API_KEY` |
-| `M4` `[P1]` | **Cadastro de MFA**: o app autenticador registra a marca da instalação | **ENTREGUE, PROVA CONTRA GoTrue REAL NÃO LOCALIZADA.** `app/actions/auth/enrollMfa.ts:59` passa `issuer: marca.nome` — o campo que de fato grava no celular (`friendlyName` **não** entra na URI `otpauth://`, medido contra GoTrue v2.188.1). O plano exigia repetir o rig de enroll real antes de fechar; não achei registro dessa execução. **Vale só para quem enrolar depois: trocar o `issuer` não reescreve fator já cadastrado** |
-| `M5` `[P1]` | **Export de LGPD**: o PDF nomeia o **controlador** (`legal_name`) e o DPO — **nunca** a marca do revendedor | **COBERTO POR TESTE.** O teste isola o rodapé e exige que o texto entre `Controlador:` e `· Relatório LGPD` seja **exatamente** o `legal_name` (a primeira versão só checava `/deskcomm/i` e teria deixado passar a marca de um revendedor). Vigiado também no mapa de arquitetura, que reprova quem ligar o PDF ao resolvedor de marca. **Armadilha viva:** `legal_name` nasce igual ao nome fantasia — o caso ruim é o valor plausível e errado, e quem resolve é a tela `/app/settings/tenant` |
-| `M6` `[P1]` | **Marca por organização**: a cor da org pinta `/app` e **não** vaza para o `/login` | **PASS na tela** (2026-08-13), com admin de tenant PURO — a precondição falhou primeiro e era a armadilha prevista (`e2e-admin` **era** `platform_admin`; medi `count=1`, revoguei, reafirmei `count=0`, só então testei). `#b3261e` no claro, `#f16051` no escuro, persistido no reload, e **ausente** em `/login` sem sessão. Evidência: `evidence/org-1-tela.png`, `evidence/org-2-digitado.png`, `evidence/org-3-salvo.png`, `evidence/org-4-recarregado.png`, `evidence/org-5-login.png` |
-| `M7` `[P2]` | Cor inválida: cai para o padrão, o estado fica gravado e a tela **mostra** por quê | **PASS na tela** para a recusa (hex inválido → **Salvar desabilitado**, evidência `evidence/marca-3-invalido.png`). `fallback_at`/`fallback_reason` são gravados por `registrarEstadoDaMarca()` e lidos por `/admin/marca`. **Corrigido em 2026-08-14 (`214f47f0`) o que esta célula dizia:** ela afirmava que o estado "só aparece para quem editar o banco à mão ou vier de um clone com valor legado" — e nenhuma das duas é possível, porque o CHECK `^#[0-9a-f]{6}$` entrou na `create table` da migration 0155 e a coluna nunca existiu sem ele. O caminho que **existe** é o `.env`: `lib/env.ts:201` não valida formato (`z.string().optional().default("")`, e o docblock explica por quê), então `APP_ACCENT_HEX=verde` acende `semente_invalida`. Coberto por `tests/unit/branding-fallback-alcancavel.test.ts`. **NÃO medido pela tela:** forçar esse caminho no browser exigiria subir a stack com `.env` hostil — o teste roda o código real de resolução, não o render |
-| `M8` `[P0]` | O revendedor **descobre** que dá para trocar a marca | **PASS estrutural.** `/app/settings/marca` está declarada em `lib/navigation/registry.ts` (grupo Configurações, `sidebar:false` — tarefa de uma vez, o hub e o ⌘K garantem a descoberta), e `tests/unit/navegacao-completude.test.ts` reprova tela sem porta. `/admin/marca` é de platform admin e fica fora dessa varredura por construção |
-| `M9` `[P0]` | **Logo por arquivo**: o dono do servidor sobe um PNG e ele aparece na barra lateral E no `/login` **deslogado**; a empresa sobe o dela e a fachada NÃO muda; SVG renomeado é recusado com a razão; remover devolve o logo da camada de baixo | **SPEC ESCRITA, EXECUÇÃO PENDENTE POR INFRA.** `tests/e2e/marca-logo.spec.ts` no disco e inscrita em `SPECS_PARTE_2` (`.github/workflows/e2e.yml:148`, como ÚLTIMA da lista — se a restauração dela falhar, o alcance da contaminação é zero spec), com os 6 casos e as medições por ferramenta (`src` + `naturalWidth`). ⚠️ **A régua desta linha já esteve errada:** ela dizia `getBoundingClientRect().height`, "porque `src` certo com altura 0 é o sintoma de bucket privado". É falso — os `<img>` de marca têm altura fixada por CSS (`h-7`, `h-10`), e o medido em chromium é `boa={"nat":1,"altura":28}` contra `quebrada={"nat":0,"altura":28}`: a altura passava nos dois. Quem prova o download é `naturalWidth`. **NÃO MEDIDO: nenhuma execução da spec.** O daemon do Docker está fora do ar nesta janela (`docker info` pendura >60s), e sem ele não há Supabase local, nem `pnpm test:db`, nem Playwright contra um banco fresco. Prova pendente por infra **não é prova feita**. O que ESTÁ medido é o lado unitário (`tests/unit/branding-logo-arquivo.test.ts`, 19 casos, com 3 sabotagens de contagem prevista) e a estrutura do banco (`tests/invariants/marca-logo.test.ts`, escrito e **não executado**) |
+| `M1` `[P0]` | Installation with the dealer's brand: the **tab** shows the dealer's name and the **icon** loads **logged out** | **PASS by behavior** (2026-08-13, production build): with `app_name='Vendas Turbo'` and `accent_hex='#f2c94c'` engraved, the icon became **V over `#6e5c28`** — the DERIVED accent, not the raw seed — and the title changed. Spec `tests/e2e/icone-da-marca.spec.ts` on disk **and subscribed** to `SPECS_PARTE_1` (`.github/workflows/e2e.yml:106`). **NOT measured: her first run at CI** |
+| `M2` `[P0]` | The **account confirmation email** arrives with the reseller's brand — or, without `SUPABASE_ACCESS_TOKEN`, the manual step is printed and the installation continues | **PARTIAL.** The mechanism was measured against the real API in a throwaway project: `PATCH /v1/projects/{ref}/config/auth` with `mailer_templates_*` **is accepted and PERSISTS without custom SMTP** (reread by `GET`, state restored). Rig finding: **paused project responds 400 "Project is paused."** — failure mode that a script relying on 2xx would report as success, and therefore `marca-emails.sh` rereads what it recorded. **NOT measured: an email actually delivered to an inbox** |
+| `M3` `[P0]` | **Team invitation**: subject and body with the brand; without `RESEND_*`, the screen shows `accept_url` instead of failing silently | **COVERED BY TESTING, NOT PROVEN ON SCREEN.** `tests/unit/email-marca-e-remetente.test.ts` and `tests/unit/branding-saida.test.ts` store the resolution and sender; Empty `RESEND_FROM_EMAIL` now means `not_configured`, which falls into the path that already existed (`accept_url` on the screen, `pending_review` on LGPD's worker). It remains to run the browser in a cool environment **sem** `RESEND_API_KEY` |
+| `M4` `[P1]` | **MFA registration**: the authenticator app registers the installation brand | **DELIVERED, PROOF AGAINST REAL GoTrue NOT LOCATED.** `app/actions/auth/enrollMfa.ts:59` passes `issuer: marca.nome` — the field that actually writes to the cell phone (`friendlyName` **does not** go into URI `otpauth://`, measured against GoTrue v2.188.1). The plan required repeating the actual enroll rig before closing; I found no record of this execution. **Only valid for those who do it later: changing the `issuer` does not rewrite the already registered factor** |
+| `M5` `[P1]` | **Export from LGPD**: PDF names **controller** (`legal_name`) and DPO — **never** reseller brand | **COVERED BY TESTING.** The test isolates the footer and requires that the text between `Controlador:` and `· Relatório LGPD` is **exactly** the `legal_name` (the first version only checked `/deskcomm/i` and would have missed a reseller's mark). Also monitored in the architecture map, which disapproves anyone who links the PDF to the brand resolver. **Living trap:** `legal_name` is born the same as the fantasy name — the bad case is the plausible and wrong value, and the solver is the screen `/app/settings/tenant` |
+| `M6` `[P1]` | **Brand by organization**: the org's color paints `/app` and **doesn't** leak into `/login` | **PASS on screen** (2026-08-13), with PURE tenant admin — precondition failed first and was the predicted trap (`e2e-admin` **was** `platform_admin`; measured `count=1`, revoked, reasserted `count=0`, only then tested). `#b3261e` in light, `#f16051` in dark, persisted on reload, and **absent** in `/login` without session. Evidence: `evidence/org-1-tela.png`, `evidence/org-2-digitado.png`, `evidence/org-3-salvo.png`, `evidence/org-4-recarregado.png`, `evidence/org-5-login.png` |
+| `M7` `[P2]` | Invalid color: drops to default, the status is saved and the screen **shows** why | **SCREEN PASS** for refusal (invalid hex → **Save disabled**, evidence `evidence/marca-3-invalido.png`). `fallback_at`/`fallback_reason` are written by `registrarEstadoDaMarca()` and read by `/admin/marca`. **Corrected on 2026-08-14 (`214f47f0`) what this cell said:** it stated that the state "only appears for those who edit the bank by hand or come from a clone with a legacy value" — and neither is possible, because CHECK `^#[0-9a-f]{6}$` entered `create table` of migration 0155 and the column never existed without it. The path that **exists** is `.env`: `lib/env.ts:201` does not validate format (`z.string().optional().default("")`, and the docblock explains why), so `APP_ACCENT_HEX=verde` lights up `semente_invalida`. Covered by `tests/unit/branding-fallback-alcancavel.test.ts`. **NOT measured by screen:** forcing this path in the browser would require raising the stack with hostile `.env` — the test runs the actual resolution code, not the render |
+| `M8` `[P0]` | The reseller **discovers** that you can change the brand | **Structural PASS.** `/app/settings/marca` is declared in `lib/navigation/registry.ts` (Settings group, `sidebar:false` — one-time task, hub and ⌘K guarantee discovery), and `tests/unit/navegacao-completude.test.ts` fails screen without port. `/admin/marca` is from platform admin and is excluded from this scan by construction |
+| `M9` `[P0]` | **Logo per file**: the server owner uploads a PNG and it appears in the sidebar AND in `/login` **logged out**; the company raises its profile and the facade does NOT change; Renamed SVG is refused with reason; remove returns the logo from the bottom layer | **WRITTEN SPEC, PENDING EXECUTION BY INFRA.** `tests/e2e/marca-logo.spec.ts` on disk and entered at `SPECS_PARTE_2` (`.github/workflows/e2e.yml:148`, as LAST on the list — if its restoration fails, the contamination range is zero spec), with the 6 cases and measurements per tool (`src` + `naturalWidth`). ⚠️ **The ruler of this line was once wrong:** it said `getBoundingClientRect().height`, "because `src` right with height 0 is the symptom of private bucket". It's false — the branded `<img>` have height fixed by CSS (`h-7`, `h-10`), and the one measured in chromium is `boa={"nat":1,"altura":28}` against `quebrada={"nat":0,"altura":28}`: the height passes through both. The person who proves the download is `naturalWidth`. **NOT MEASURED: no spec execution.** The Docker daemon is down in this window (`docker info` hangs >60s), and without it there is no local Supabase, no `pnpm test:db`, no Playwright against a fresh bench. Proof pending below **is not proof given**. What IS measured is the unit side (`tests/unit/branding-logo-arquivo.test.ts`, 19 cases, with 3 expected count sabotages) and the bank structure (`tests/invariants/marca-logo.test.ts`, written and **not executed**) |
 
-**O que esta jornada ainda NÃO cobre, e é onde eu apostaria o próximo defeito:** a instalação
-fresca ponta a ponta com a marca de um revendedor — `install.sh` numa VPS, respondendo
-`APP_NAME` com um nome de verdade, e conferindo os **cinco** artefatos que saem dali (aba,
-ícone, e-mail de acesso, convite, endereço de suporte). É a mesma lacuna de
-`vps-fresh-onboarding`: os testes provam que cada peça faz o que diz, não que a jornada de
-quem compra funciona inteira. Os defeitos de marca que mais custam caro moram exatamente aí,
-porque são vistos primeiro por um terceiro. **A receita para fechá-la está em J10, abaixo.**
+**What this journey DOESN'T cover yet, and that's where I would bet the next flaw:** the installation
+fresh end-to-end reseller branding — `install.sh` on a VPS, responding
+`APP_NAME` with a real name, and checking the **five** resulting artifacts (tab,
+icon, access email, invitation, support address). It's the same gap as
+`vps-fresh-onboarding`: Testing proves that each part does what it says, not that the journey of
+whoever buys it works in full. The most expensive brand defects live right there,
+because they are seen first by a third party. **The recipe to close it is in J10, below.**
 
-## J63 — A espera do follow-up só termina em horário comercial `[P1]` (2026-11-03)
+## J63 — The follow-up wait only ends during business hours `[P1]` (2026-11-03)
 
-Medido numa instalação real: o fluxo "boas-vindas → 24 h → lembrete → 48 h → último toque"
-mandava o lembrete à mesma hora do formulário (2h da manhã para quem se cadastrou às 2h). A
-janela do número seguraria também a boas-vindas, que precisa sair na hora, e a faixa do agente
-vale para a inscrição inteira. A caixa Aguardar (tempo fixo) ganhou "Só terminar a espera em
-horário comercial" (`wait.ate_o_horario`, regra em `lib/followup/espera-no-horario.ts`, sobre as
-mesmas funções de calendário do horário de atendimento do agente). Spec:
-`tests/e2e/followup-builder.spec.ts` (bloco "espera só termina em horário comercial").
+Measured in a real installation: the “welcome → 24 h → reminder → 48 h → last touch” flow
+sent the reminder at the same time as the form (2 am for those who registered at 2 am). A
+number window would also hold the welcome, which needs to leave on time, and the agent banner
+valid for the entire registration. The Wait box (fixed time) won "Only end the wait in
+business hours" (`wait.ate_o_horario`, rule at `lib/followup/espera-no-horario.ts`, about the
+same calendar functions as agent opening hours). Spec:
+`tests/e2e/followup-builder.spec.ts` ("wait only ends during business hours" block).
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J63.1 | Ligar o horário no painel da espera | início, fim e dias aparecem (padrão seg–sex 09–18); o card diz "só em horário comercial" | spec acima — a medir (CI) |
-| J63.2 | Salvar e recarregar | o painel volta com o horário gravado, não com o padrão | spec acima — a medir (CI) |
-| J63.3 | Mudar a duração com o horário ligado | o rascunho guarda a duração nova E o horário inteiro (prova pela API) | spec acima — a medir (CI); o conserto do formulário também em `WaitForm.test.tsx` |
-| J63.4 | A espera vence de noite ou no fim de semana | o motor grava a próxima abertura, no fuso da organização; na saída fora do horário, espera de novo | **PASS (unit)** — `lib/followup/espera-no-horario.test.ts` |
-| J63.5 | O cliente responde no meio da noite | a resposta corta a espera na hora (o horário segura o toque proativo, não a resposta) | **PASS (unit)** |
-| J63.6 | Horário torto (fim antes do início, nenhum dia) | o rascunho aceita; o publish recusa com `horario_da_espera_invalido` | **PASS (unit)** |
+| J63.1 | Turn on the time on the waiting panel | start, end and days appear (default Mon–Fri 09–18); the card says "only during business hours" | spec above — to be measured (CI) |
+| J63.2 | Save and Reload | the panel returns with the recorded time, not the default | spec above — to be measured (CI) |
+| J63.3 | Change duration with time on | the draft saves the new duration AND the entire time (proof via API) | spec above — to be measured (CI); the form fix also in `WaitForm.test.tsx` |
+| J63.4 | The wait ends at night or on the weekend | the engine records the next opening, in the organization spindle; when leaving after hours, wait again | **PASS (unit)** — `lib/followup/espera-no-horario.test.ts` |
+| J63.5 | Customer responds in the middle of the night | the answer cuts the wait on time (the time holds the proactive touch, not the answer) | **PASS (unit)** |
+| J63.6 | Crooked time (end before start, no day) | the draft accepts; publish refuses with `horario_da_espera_invalido` | **PASS (unit)** |
 
-Evidência de tela: nenhuma captura versionada neste PR — a prova pela tela é a spec e2e do
-editor de follow-up, que roda no CI.
+Screen evidence: no versioned screenshots in this PR — screen evidence is the e2e spec of
+follow-up editor, which runs in CI.
 
-Não provado: um envio real atravessando a madrugada num worker (o relógio do motor é medido em
-unit e no teste do motor com banco dublê).
+Not proven: a real send going through the night on a worker (the engine clock is measured in
+unit and in the engine test with a stunt seat).
 
-## J57 — Vendas e dinheiro no celular `[P1]` (2026-10-23)
+## J57 — Sales and money on your cell phone `[P1]` (2026-10-23)
 
-ADR-0006, fase F4. Telas do gestor que, a 390px, deixavam ação fora da tela ou
-alvo pequeno para o dedo: Conexões, Webhooks, Radar, Propostas, Faturamento e
-Meta Ads. Conserto só de classes `max-md:`/`sm:` (o DOM é o mesmo do
-computador). Spec: `tests/e2e/comercial-no-celular.spec.ts` (parte 7), 390×844
-com toque emulado, login `admin` (Conexões é só admin). Sem WAHA: Conexões mede
-só o que aparece sem canal conectado de verdade.
+ADR-0006, phase F4. Manager screens that, at 390px, left action off-screen or
+small finger target: Connections, Webhooks, Radar, Proposals, Billing and
+Meta Ads. Fix only for classes `max-md:`/`sm:` (the DOM is the same as the
+computer). Spec: `tests/e2e/comercial-no-celular.spec.ts` (part 7), 390×844
+with emulated touch, login `admin` (Connections are admin only). Without WAHA: Connections measures
+only what appears without a truly connected channel.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J57.1 | Conexões a 390px | o `<main>` não rola para o lado; «Conectar novo WhatsApp» e «Agendar pausa» entre 15 e 375px; «Configurar responsáveis por número» ≥ 44px | a medir (CI) |
-| J57.2 | Webhooks a 390px | as 4 abas entre 15 e 375px, a fila não rola por dentro, e a borda de cima de cada aba (3px) recebe o toque, com controle: 1px acima da aba não a acerta | a medir (CI) |
-| J57.3 | Radar a 390px | «Assumir» dentro da tela; o título do item com ≥ 150px; o link da lista «sem próximo passo» ≥ 44px | a medir (CI) |
-| J57.4 | Lista de propostas a 390px | cabeçalho `display:none`; a caixa da tabela não rola para o lado; a primeira caixa do link do título ≥ 44px (o retângulo inteiro somaria as linhas do título quebrado e passaria sem o conserto) | a medir (CI) |
-| J57.5 | Proposta enviada a 390px | «Marcar como aceita», «Marcar como recusada» e «Revisar esta proposta» entre 15 e 375px | a medir (CI) |
-| J57.6 | Meta Ads sem conta a 390px | o `<main>` não rola para o lado (o `-m-6` acompanha o `p-4` do `<main>`) | a medir (CI) |
-| J57.7 | Faturamento a 390px e a 1280px | a linha do lançamento vira cartão; «Pagar» e «×» com ≥ 44×44px, dentro da tela, sem um cobrir o outro; a 1280px a linha volta a `table-row` e «Pagar» volta a texto | classe conferida (unit) `tests/unit/pagar-e-remover-sao-alvos-separados.test.tsx`; geometria a medir (CI) |
-| J57.8 | Nome da campanha no Meta Ads | a 1ª coluna e o nome dentro dela param em 9rem abaixo de `md` e voltam a 22rem acima | classe conferida (unit) `tests/unit/meta-ads-connect-rate-na-tela.test.tsx`; geometria a medir (CI) — a spec de hoje não chega à tabela: sem conta Meta no CI ela não aparece |
+| J57.1 | Connections at 390px | `<main>` does not roll to the side; «Connect new WhatsApp» and «Schedule break» between 15 and 375px; «Configure responsible by number» ≥ 44px | to measure (CI) |
+| J57.2 | Webhooks at 390px | the 4 tabs between 15 and 375px, the queue does not scroll inside, and the top edge of each tab (3px) receives the touch, with control: 1px above the tab does not hit it | to measure (CI) |
+| J57.3 | Radar at 390px | «Assume» within the screen; the item title with ≥ 150px; the list link «no next step» ≥ 44px | to measure (CI) |
+| J57.4 | List of proposals at 390px | header `display:none`; the table box does not scroll to the side; first title link box ≥ 44px (the entire rectangle would add up to the broken title lines and pass without fixing) | to measure (CI) |
+| J57.5 | Proposal sent to 390px | «Mark as accepted», «Mark as rejected» and «Review this proposal» between 15 and 375px | to measure (CI) |
+| J57.6 | Meta Ads without account at 390px | the `<main>` does not roll to the side (the `-m-6` follows the `p-4` of the `<main>`) | to measure (CI) |
+| J57.7 | Billing at 390px and 1280px | the launch line becomes a card; «Pay» and «×» with ≥ 44×44px, within the screen, without one covering the other; at 1280px the line returns to `table-row` and «Pay» returns to text | class checked (unit) `tests/unit/pagar-e-remover-sao-alvos-separados.test.tsx`; geometry to measure (CI) |
+| J57.8 | Campaign name in Meta Ads | the 1st column and the name within it stop at 9rem below `md` and return to 22rem above | class checked (unit) `tests/unit/meta-ads-connect-rate-na-tela.test.tsx`; geometry to be measured (CI) — today's spec doesn't make it to the table: without account Meta in the CI it doesn't appear |
 
-## J62 — Escolher o modelo que escreve o follow-up `[P2]` (2026-11-03)
+## J62 — Choose the model who writes the follow-up `[P2]` (2026-11-03)
 
-Em Agente de IA › Provedores, grupo "Atender o cliente", o ponto **"Escrever o follow-up"**
-(`followup_turn`) mostra o modelo da versão publicada do agente enquanto ninguém escolheu outro, e
-aceita um modelo próprio (com ferramentas). Escolhido, só os follow-ups (passos de IA dos fluxos de
-silêncio e retornos combinados pelo agente) passam a usá-lo; a resposta ao cliente continua no
-modelo do agente. Quem escolhe o ponto no motor é o `kind` do job, em `executarTurnoDoAgente`; a
-prova de que o follow-up sai como `followup_turn` e a resposta como `agent_turn`, lida em
-`llm_calls`, é `tests/invariants/follow-up-usa-o-proprio-ponto.test.ts`.
+In AI Agent › Providers, group "Serve the customer", the point **"Write follow-up"**
+(`followup_turn`) shows the model of the published version of the agent while no one chose another, and
+accepts its own model (with tools). Chosen, only the follow-ups (AI steps of the flow
+silence and returns combined by the agent) start to use it; customer response continues
+agent model. The one who chooses the point in the engine is the `kind` of the job, in `executarTurnoDoAgente`; to
+proof that the follow-up comes out as `followup_turn` and the response as `agent_turn`, read in
+`llm_calls`, is `tests/invariants/follow-up-usa-o-proprio-ponto.test.ts`.
 
-| # | Caso | Esperado | Estado |
+| # | Case | Expected | Status |
 |---|---|---|---|
-| J62.1 | Abrir Provedores e o grupo "Atender o cliente" | o ponto aparece com o nome, a exigência de ferramentas e o sintoma de falha | spec `prova-painel-provedores.spec.ts` ("o follow-up tem modelo próprio…"); evidência em `evidence/modelo-do-follow-up/` quando roda |
-| J62.2 | Escolher outro modelo no ponto, gravar e recarregar | a escolha volta do banco com origem "Escolhido por você"; `agent_turn` não muda de origem | mesma spec |
+| J62.1 | Open Providers and the "Customer Service" group | the point appears with the name, tooling requirement and failure symptom | spec `prova-painel-provedores.spec.ts` ("the follow-up has its own model..."); evidence at `evidence/modelo-do-follow-up/` when running |
+| J62.2 | Choose another model on the spot, save and reload | the choice returns from the bank with origin "Chosen by you"; `agent_turn` does not change origin | same spec |
 
-## J10 — Instalação fresca com a marca do revendedor `[P0]` (receita manual)
+## J10 — Fresh install with dealer brand `[P0]` (manual recipe)
 
-**Por que isto é receita escrita e não spec.** O lugar natural desses casos seria
-`tests/e2e/vps-fresh-onboarding.spec.ts`. O argumento escrito aqui era que ninguém a
-invocava, então um `expect()` novo ali seria asserção que nunca executa — aparência de
-cobertura, pior que a ausência. **Esse argumento morreu:** o PR #983 pôs a spec na
-`SPECS_PARTE_4` e ela roda no CI (confira em `.github/workflows/e2e.yml`, ou com
-`grep -A4 'FORA_DO_CI:'` no mesmo arquivo, onde ela já não está).
+**Because this is a written recipe and not a spec.** The natural place for these cases would be
+`tests/e2e/vps-fresh-onboarding.spec.ts`. The argument written here was that no one
+invoked, then a new `expect()` there would be an assertion that never executes — appearance of
+coverage, worse than absence. **This argument is dead:** PR #983 put the spec in
+`SPECS_PARTE_4` and it runs on the CI (check `.github/workflows/e2e.yml`, or with
+`grep -A4 'FORA_DO_CI:'` in the same file, where it is no longer there).
 
-O que sobrou, e é o motivo de a receita continuar existindo, é outro: o CI **não** faz a
-instalação que estes casos medem. Ele aplica o `baseline.sql` e roda o
+What's left, and this is the reason the recipe continues to exist, is something else: the CI **doesn't** make the
+installation that these cases measure. It applies `baseline.sql` and runs the
 `scripts/bootstrap-owner.ts`, e nenhum job executa o `install.sh` respondendo `APP_NAME`
-com o nome de um revendedor. Os cinco artefatos de marca que saem dali (aba, ícone, e-mail
-de acesso, convite, endereço de suporte) não têm por onde ser observados numa rodada do
-`e2e`. Enquanto isso valer, o artefato honesto é o procedimento — com os comandos exatos,
-para que a execução seja repetível por outra pessoa e o resultado seja comparável.
+with the name of a dealer. The five brand artifacts that come out of there (tab, icon, email
+access, invitation, support address) cannot be observed in a round of the
+`e2e`. As long as this holds true, the honest artifact is the procedure — with the exact commands,
+so that the execution is repeatable by someone else and the result is comparable.
 
-**Estado:** `NÃO EXECUTADA`. Quem executar, troque por `PASS`/`FAIL` com data, SHA e as
-evidências, e mova os achados para a tabela de defeitos.
+**Status:** `NÃO EXECUTADA`. Whoever executes it, change it to `PASS`/`FAIL` with date, SHA and the
+evidence, and move the findings to the defects table.
 
-**Pré-condição:** VPS limpa com acesso SSH, um domínio apontado para ela, um projeto
-Supabase novo (ou `SUPABASE_ACCESS_TOKEN` exportado, para o `install.sh` criar), e uma chave
-da Anthropic. **Deliberadamente SEM `RESEND_API_KEY`** — é o estado do primeiro deploy, e é
-onde moram os piores defeitos de primeira impressão (`lib/email/resend.ts:94-108` devolve
-`{ok:false,"not_configured"}` **em silêncio**).
+**Precondition:** Clean VPS with SSH access, a domain pointed to it, a project
+Supabase new (or `SUPABASE_ACCESS_TOKEN` exported, for `install.sh` to create), and a key
+from Anthropic. **Deliberately WITHOUT `RESEND_API_KEY`** — this is the state of the first deploy, and it is
+where the worst first impression defects live (`lib/email/resend.ts:94-108` returns
+`{ok:false,"not_configured"}` **in silence**).
 
 ```bash
 # 1. Na VPS, com o kit na pasta corrente
@@ -2345,273 +2345,273 @@ curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/app
 #    (`#f2c94c` serve). Depois SAIA da sessão.
 ```
 
-| # | Caso | O que conferir | Como |
+| # | Case | What to check out | How |
 |---|---|---|---|
-| `J10.1` | **Aba** — quem abre o domínio vê o nome do revendedor | O `<title>` contém `Vendas Turbo` e **não** contém `Deskcomm` | `curl -s https://<DOMAIN>/login \| grep -o '<title>[^<]*</title>'` |
-| `J10.2` | **Ícone** — o favicon carrega **deslogado**, na cor do revendedor | `/icon` responde 200 e o SVG tem o accent DERIVADO (não a semente crua) | `curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/icon` e abrir a aba no browser |
-| `J10.3` | **E-mail de acesso** — o "confirme sua conta" do GoTrue chega com a marca | Rodar `bash marca-emails.sh` e conferir na caixa real. **Sem `SUPABASE_ACCESS_TOKEN`, o script imprime o passo manual e a instalação segue** — esse ramo também é PASS, e é o caminho da maioria | caixa de entrada de verdade, não log |
-| `J10.4` | **Convite** — sem `RESEND_API_KEY`, a tela mostra o `accept_url` em vez de falhar calada | `/app/team/invite` → convidar → a tela exibe o link | pela tela |
-| `J10.5` | **Endereço de suporte** — o cliente do revendedor nunca vê o nosso | `SUPPORT_EMAIL` (resolvido em `lib/branding/saida.ts:238`) aparece em `/app/settings/billing` e em `/account-suspended`; sem ele, o parágrafo some em vez de mostrar um endereço nosso | pela tela, nas duas rotas |
+| `J10.1` | **Tab** — whoever opens the domain sees the reseller's name | `<title>` contains `Vendas Turbo` and **does not** contain `Deskcomm` | `curl -s https://<DOMAIN>/login \| grep -o '<title>[^<]*</title>'` |
+| `J10.2` | **Icon** — the favicon loads **logged out**, in the dealer's color | `/icon` responds 200 and the SVG has the DERIVED accent (not the raw seed) | `curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/icon` and open the browser tab |
+| `J10.3` | **Access email** — GoTrue's "confirm your account" arrives with the brand | Run `bash marca-emails.sh` and check the real box. **Without `SUPABASE_ACCESS_TOKEN`, the script prints the manual step and the installation follows** — this branch is also PASS, and is the path for most | real inbox, not log |
+| `J10.4` | **Invitation** — without `RESEND_API_KEY`, the screen shows `accept_url` instead of failing silently | `/app/team/invite` → invite → the screen displays the link | by screen |
+| `J10.5` | **Support Address** — Reseller Customer Never Sees Ours | `SUPPORT_EMAIL` (resolved in `lib/branding/saida.ts:238`) appears in `/app/settings/billing` and `/account-suspended`; without it, the paragraph disappears instead of showing our address | through the screen, on both routes |
 
-**Armadilha conhecida (mede-se antes de concluir):** o bloco que escreve o `.env` é
-truncante (`} > .env`) e reescreve o arquivo a partir de uma **lista fechada de `envq`**.
-Chave que o kit não conhece é preservada no fim do arquivo (`PRESERVADAS`, `install.sh:1251`);
-chave que a entrevista **pergunta e a lista de `envq` não tem** é respondida e perdida, sem
-erro. É por isso que perguntar sem gravar é pior que não perguntar. Antes de dar `FAIL` em
-qualquer caso acima, rode `source .env && echo "$APP_NAME|$SUPPORT_EMAIL"` e confirme que o
-que você digitou está no arquivo — sintoma de marca ausente costuma ser isto, não o
-resolvedor.
+**Known pitfall (measured before completing):** the block that writes `.env` is
+truncating (`} > .env`) and rewrites the file from a **closed list of `envq`**.
+Key that the kit does not know is preserved at the end of the file (`PRESERVADAS`, `install.sh:1251`);
+key that the interview **question and the list of `envq` doesn't have** is answered and lost, without
+error. That's why asking without recording is worse than not asking at all. Before giving `FAIL` in
+any case above, run `source .env && echo "$APP_NAME|$SUPPORT_EMAIL"` and confirm that the
+what you typed is in the file — the symptom of a missing tag is usually this, not the
+resolver.
 
 ---
 
-## Por que uma IA publicada não responde — seis causas medidas numa VPS real (2026-08-18/19)
+## Why a published AI is unresponsive — six causes measured in a real VPS (2026-08-18/19)
 
-Investigação dirigida pela tela numa instalação EasyPanel com WhatsApp real,
-agente publicado e o dono relatando "a IA não responde". Nenhuma das seis causas
-aparecia como erro para quem operava: a conversa mostrava **"IA atendendo"** o
-tempo todo. É a jornada `J3`/`J8` vista de perto, e o padrão é sempre o mesmo —
-**um lugar que engole a resposta e devolve sucesso**.
+Screen-directed investigation in a EasyPanel installation with real WhatsApp,
+agent posted and owner reporting "AI is unresponsive." None of the six causes
+appeared as an error for whoever operated: the conversation showed **"AI answering"** the
+all the time. It's the `J3`/`J8` journey up close, and the pattern is always the same —
+**a place that swallows the answer and returns success**.
 
-| # | Onde | Defeito | Como foi provado | Correção |
+| # | Where | Defect | How it was proven | Correction |
 |---|---|---|---|---|
-| 1 | `edge/crm/session-watchdog.ts` | Hold `go_live` (número novo) mandava **todo `inbound_turn`** para `run_after='infinity'` — não só o disparo proativo. O único sinal era um item de Central `info` falando de "outbound" | item aberto na Central + zero `llm_calls` para a conversa | hold reason-aware: `go_live` retém só `followup_turn` |
-| 2 | `resolve-turn-agent.ts` | Roteador **ativo com zero membros e sem fallback** derrubava a sessão inteira no agente genérico, que caía em `settings.llm` sem credencial → `LlmNotConfiguredError` → 5 tentativas → job morto | `GET /api/v1/ai/routers` (`member_count: 0`) + aviso `Job descartado após esgotar tentativas` | sem fallback, atende o agente publicado da sessão |
-| 3 | `agent/inbound-turn.ts` | Fora da **janela anti-ban** (7h–22h) o veto do `pacingGate` virava erro de ensino ao modelo: turno terminava `ok`, sem envio e sem reagendamento | run `agent_turn` `ok` às 22:56 e **zero outbound** na conversa | reagenda o job para a abertura (doutrina `restricao-de-canal.md` §2) |
-| 4 | `agent/agent-config.ts` | **Horário de funcionamento** da versão publicada (08:00–18:00 seg–sex) não era lido por ninguém vivo — só pelo dispatcher legado, hoje NO-OP | agente respondendo 21:55 de uma terça | janela lida no turno; fora dela, adia |
-| 5 | `followup/node-handlers.ts` | Enrollment morria com `action_turn_never_completed` em ~25 min esperando a janela abrir | enrollment `dead` no nó de abertura com o worker vivo | backoff + orçamento de ~11h |
-| 6 | `ai/log-invocation.ts` + card do agente | Duas telas mentindo: `erro_legado` no lugar de `limite_ou_saldo` (chave sem saldo), e o card anunciando o modelo da **criação** (`claude-sonnet-5`) enquanto o motor rodava o da **versão publicada** (`nvidia/nemotron-…:free`) | `/app/ai/runs` + `GET /versions` | `normalizarErro` no caminho legado; card lê a versão publicada |
+| 1 | `edge/crm/session-watchdog.ts` | Hold `go_live` (new number) sent **all `inbound_turn`** to `run_after='infinity'` — not just the proactive fire. The only sign was an item from Central `info` talking about "outbound" | open item in Central + zero `llm_calls` for the conversation | hold reason-aware: `go_live` only holds `followup_turn` |
+| 2 | `resolve-turn-agent.ts` | Router **active with zero members and no fallback** dropped the entire session on the generic agent, which dropped to `settings.llm` without credentials → `LlmNotConfiguredError` → 5 attempts → job dead | `GET /api/v1/ai/routers` (`member_count: 0`) + warning `Job descartado após esgotar tentativas` | no fallback, serves the session's published agent |
+| 3 | `agent/inbound-turn.ts` | Outside the **anti-ban window** (7am–10pm) the `pacingGate` veto became a teaching error for the model: shift ended `ok`, without sending and without rescheduling | run `agent_turn` `ok` at 22:56 and **zero outbound** in the conversation | reschedules the job for opening (doctrine `restricao-de-canal.md` §2) |
+| 4 | `agent/agent-config.ts` | **Opening hours** of the published version (08:00–18:00 Mon–Fri) were not read by anyone alive — only by the legacy dispatcher, currently NO-OP | agent responding 9:55 pm on a Tuesday | window read in shift; outside of it, postpone |
+| 5 | `followup/node-handlers.ts` | Enrollment died with `action_turn_never_completed` in ~25 min waiting for the window to open | enrollment `dead` on opening node with live worker | backoff + ~11h budget |
+| 6 | `ai/log-invocation.ts` + agent card | Two screens lying: `erro_legado` in place of `limite_ou_saldo` (key without balance), and the card announcing the model of the **creation** (`claude-sonnet-5`) while the engine ran that of the **published version** (`nvidia/nemotron-…:free`) | `/app/ai/runs` + `GET /versions` | `normalizarErro` in legacy path; card reads the published version |
 
-**Lição para o mapa:** nenhum desses casos falha com tela vermelha. Todos falham
-com **status verde e mensagem ausente**. Um caso de jornada que só verifica "a
-tela não deu erro" passa em todos os seis — a prova precisa ser sempre *a
-mensagem chegou no WhatsApp do lead*.
-## O sistema cabe num telefone de 390px? (2026-08-20)
+**Lesson for the map:** none of these cases fail with a red screen. Everyone fails
+with **green status and missing message**. A case of a journey that only checks "the
+screen gave no error" passes all six tests — the test must always be *a
+message arrived at WhatsApp of the lead*.
+## Does the system fit on a 390px phone? (2026-08-20)
 
-Origem: issue #203 — em 390px o shell reservava a faixa do sidebar de desktop
-(`ml-60`/`ml-16`) e o header vazava para fora, medido `scrollWidth=462` contra
-`clientWidth=390`. O usuário leigo abre o CRM no celular; barra horizontal na
-primeira tela é a primeira impressão.
+Source: issue #203 — at 390px the shell reserved the desktop sidebar strip
+(`ml-60`/`ml-16`) and the header leaked out, measured `scrollWidth=462` against
+`clientWidth=390`. The lay user opens the CRM on their cell phone; horizontal bar on
+first screen is the first impression.
 
-| caso | prioridade | estado |
+| case | priority | status |
 |---|---|---|
-| Em 390×844, o sidebar de desktop sai da árvore acessível e a navegação vira gaveta | `[P1]` | **PASS**, medido por ferramenta em `tests/e2e/navegacao.spec.ts` (bloco `mobile`): `documentElement.scrollWidth <= clientWidth + 1` depois do login, com a gaveta aberta, e depois de navegar por ela. Evidência em `.superpowers/evidence/nav-mobile-390-drawer-aberta.png` — a captura é apoio, quem afirma é a medida |
-| `/admin` em 390px | — | **NÃO COBERTO.** `components/admin/AdminSidebar.tsx:58` é `w-60` sem prefixo responsivo: o mesmo defeito da #203, instância não consertada. Público é só platform admin, por isso ficou como issue e não como bloqueio |
-| Estouro DENTRO do `<main>` | — | **NÃO COBERTO.** `AppShell.tsx` dá `overflow-auto` ao `<main>`, que é contêiner de rolagem próprio: conteúdo largo rola lá dentro sem aumentar `documentElement.scrollWidth`. A sonda é fiel ao sintoma da #203 e não prova que as telas densas (Kanban, Inbox) são usáveis em 390px. **O Inbox em 390px tem a J49 escrita** (2026-10-21: tela cheia, estouro dentro da camada, alvos, voltar, faixa de canal caído e teclado, medidos por ferramenta) — vira PASS só no primeiro verde do CI; o Kanban continua NÃO COBERTO |
+| At 390×844, the desktop sidebar leaves the accessible tree and the navigation becomes a drawer | `[P1]` | **PASS**, measured by tool in `tests/e2e/navegacao.spec.ts` (block `mobile`): `documentElement.scrollWidth <= clientWidth + 1` after login, with the drawer open, and after browsing through it. Evidence in `.superpowers/evidence/nav-mobile-390-drawer-aberta.png` — capture is support, whoever affirms is the measure |
+| `/admin` at 390px | — | **NOT COVERED.** `components/admin/AdminSidebar.tsx:58` is `w-60` without responsive prefix: same defect as #203, unfixed instance. Public is just platform admin, that's why it was considered an issue and not a block |
+| Burst INSIDE `<main>` | — | **NOT COVERED.** `AppShell.tsx` gives `overflow-auto` to `<main>`, which is its own scrolling container: wide content scrolls inside without increasing `documentElement.scrollWidth`. The probe is faithful to the #203 symptom and does not prove that dense screens (Kanban, Inbox) are usable at 390px. **The Inbox at 390px has J49 written** (2026-10-21: full screen, overflow inside the layer, targets, return, dropped channel strip and keyboard, measured by tool) — becomes PASS only in the first green of the CI; Kanban remains NOT COVERED |
 
-**Armadilha que custou dois testes verdes:** `loginComoAdmin` espera a virada da
-janela TOTP entre logins consecutivos (o servidor recusa código repetido), e
-essa espera sozinha estoura o teto global de 30 s do `playwright.config.ts`.
-Toda spec que usa o helper sobe o teto (240 s em quatro delas, 90 s em uma) —
-isso não está escrito em lugar nenhum, e quem adota o helper sem subir o teto vê
-dois testes alheios estourarem sem call log de locator. Se você for adotar o
-helper numa spec nova: `test.describe.configure({ timeout: 120_000 })`.
+**Trap that cost two green tests:** `loginComoAdmin` waits for the turn of the
+TOTP window between consecutive logins (server refuses repeated code), and
+this wait alone blows `playwright.config.ts`'s global 30 s ceiling.
+Every spec that uses the helper raises the ceiling (240 s in four of them, 90 s in one) —
+this is not written anywhere, and whoever adopts the helper without raising the roof sees
+two other tests fail without locator call log. If you are going to adopt the
+helper in a new spec: `test.describe.configure({ timeout: 120_000 })`.
 
-## O menu inteiro cabe na dobra de um notebook? (2026-09-04)
+## Does the entire menu fit in the fold of a notebook? (2026-09-04)
 
-Origem: PR #546 pôs a tela de **Tarefas** no grupo CRM e o menu passou a rolar.
-Medido pela tela, 1280×900, logado como admin: `nav.scrollHeight` **776** contra
-**763** de altura útil — **13px** de excesso, 19 links, 5 grupos. Nenhum título
-de grupo caía fora da dobra; o que quebrava era o `rola`.
+Source: PR #546 put the **Tasks** screen in the CRM group and the menu started to scroll.
+Measured by screen, 1280×900, logged in as admin: `nav.scrollHeight` **776** against
+**763** usable height — **13px** excess, 19 links, 5 groups. No title
+of group fell outside the fold; what broke was `rola`.
 
-A resposta NÃO foi raspar densidade: o comentário de `components/shell/Sidebar.tsx`
-já dizia, desde a vez em que Produtos estourou a dobra por uma linha, que "quando
-o quinto destino de CRM aparecer, é hub que se cria, não mais 4px que se raspa".
-Tarefas foi o quinto. Criou-se `/app/crm` — o mesmo mecanismo (`group.hub`) que o
-grupo IA já usava.
+The answer was NOT to shave density: `components/shell/Sidebar.tsx`'s comment
+already said, since the time Produtos broke the fold for a line, that "when
+the fifth CRM destination appears, it is a hub that is created, no longer 4px that is scraped".
+Chores was fifth. `/app/crm` was created — the same mechanism (`group.hub`) as the
+IA group already used it.
 
-| caso | prioridade | estado |
+| case | priority | status |
 |---|---|---|
-| Em 1280×900 o menu inteiro cabe sem rolar | `[P1]` | **PASS**, medido por ferramenta em `tests/e2e/navegacao.spec.ts`: `scrollHeight` **763** = altura **763**, excesso **0**, 18 links. A folga real — distância entre o fim do último grupo e o fim da caixa de conteúdo da `<nav>`, que o `scrollHeight` grampeado NÃO revela — é **7px** desde que o rodapé fixo ganhou o link da Ajuda (ver abaixo) |
-| Etapas do funil continua alcançável pelo CRM, não por Configurações | `[P1]` | **PASS**, e o caminho é percorrido inteiro: sidebar → "Ver tudo em CRM" → `/app/crm` → card → `settings/tenant/pipelines`. Evidência em `.superpowers/evidence/nav-hub-crm.png` |
-| Produtos, que saiu do menu, continua tendo porta (DoD 14) | `[P1]` | **PASS**, caso próprio na mesma spec: o link não existe no sidebar (`toHaveCount(0)`) e existe no hub |
-| A folga de 19px é real | — | **PROVADO POR SABOTAGEM.** Um sexto destino de CRM com `sidebar: true` devolve o excesso a exatamente **+13px** e reprova o mesmo caso — previsto antes de rodar, e batido |
-| 19px é menos de uma linha (28px + 4px de intervalo = 32px) | — | **ACEITO, com a saída declarada.** O próximo item de sidebar volta a estourar. Só que CRM, IA e Organização têm hub: tela nova em qualquer um dos três não pressiona mais o menu. Quem ainda pressiona é grupo SEM hub — Atendimento (4), Canais (3), Análise (3) —, e para eles a resposta escrita é a mesma: cria-se o hub |
+| At 1280×900 the entire menu fits without scrolling | `[P1]` | **PASS**, measured by tool at `tests/e2e/navegacao.spec.ts`: `scrollHeight` **763** = height **763**, excess **0**, 18 links. The actual gap — the distance between the end of the last group and the end of the `<nav>` content box, which the stapled `scrollHeight` DOES NOT reveal — is **7px** since the fixed footer gained the Help link (see below) |
+| pipeline stages still reachable via CRM, not Settings | `[P1]` | **PASS**, and the entire path is covered: sidebar → "See all in CRM" → `/app/crm` → card → `settings/tenant/pipelines`. Evidence in `.superpowers/evidence/nav-hub-crm.png` |
+| Products, which were removed from the menu, continue to have a door (DoD 14) | `[P1]` | **PASS**, proper case in the same spec: the link does not exist in the sidebar (`toHaveCount(0)`) and exists in the hub |
+| The 19px gap is real | — | **PROVEN BY SABOTAGE.** A sixth CRM destination with `sidebar: true` returns the excess to exactly **+13px** and fails the same case — predicted before running, and beaten |
+| 19px is less than one line (28px + 4px range = 32px) | — | **ACCEPT, with exit declared.** The next sidebar item pops again. However, CRM, IA and Organization have a hub: a new screen in any of the three no longer presses the menu. Those still pushing are the SEM hub group — Service (4), Channels (3), Analysis (3) —, and for them the written response is the same: the hub is created |
 
-**O que a medição do `scrollHeight` NÃO responde:** quando o conteúdo cabe, ele é
-grampeado no `clientHeight`, então "excesso 0" e "sobra 200px" dão o MESMO número.
-Quem quiser saber quanta folga restou tem de medir o `bottom` do último filho
-contra a caixa de conteúdo da `<nav>` — foi assim que os 19px saíram.
+**What the `scrollHeight` measurement DOES NOT answer:** when the content fits, it is
+stapled to `clientHeight`, so "excess 0" and "excess 200px" give the SAME number.
+Anyone who wants to know how much slack is left must measure the `bottom` of the last child
+against `<nav>`'s content box — that's how the 19px came out.
 
-### O rodapé fixo também come altura (2026-10-30)
+### Fixed footer also eats height (2026-10-30)
 
-O link da **Ajuda** entrou no rodapé fixo, e rodapé não tem hub: cada linha dele é
-altura subtraída da `<nav>`. O conteúdo da nav não mudou (**744px**, 18 links), mas
-a caixa visível caiu de **763** para **731** — os **32px** da linha nova (28px de
-item + `mb-1`) — e `navegacao.spec.ts:238` reprovou por **13px**.
+The **Help** link was included in the fixed footer, and the footer does not have a hub: each line of it is
+height subtracted from `<nav>`. The nav content has not changed (**744px**, 18 links), but
+the visible box fell from **763** to **731** — the **32px** of the new line (28px of
+item + `mb-1`) — and `navegacao.spec.ts:238` disapproved by **13px**.
 
-A devolução veio da moldura, não de item: 4px no topo/rodapé da nav (`p-2` →
-`px-2 py-1`), 4px no rodapé fixo (`p-2` → `px-2 py-1`) e 2px entre os dois links
-fixos (`mb-1` → `mb-0.5`) = **16px**. Resultado: conteúdo **736px** contra caixa
-**743px**, folga **7px**, `py-1`/`text-sm` de cada destino intactos. A regra do hub
-continua valendo — nenhum destino de menu apareceu aqui; quem pesou foi o rodapé.
+The return came from the frame, not the item: 4px at the top/footer of the nav (`p-2` →
+`px-2 py-1`), 4px in the fixed footer (`p-2` → `px-2 py-1`) and 2px between the two links
+fixed (`mb-1` → `mb-0.5`) = **16px**. Result: content **736px** against box
+**743px**, gap **7px**, `py-1`/`text-sm` of each target intact. The hub rule
+still applies — no menu destinations appeared here; It was the baseboard that weighed the most.
 
-## Os contadores do menu: Casos e a Fila (2026-09-27)
+## The menu counters: Cases and the Queue (2026-09-27)
 
-Origem: numa loja que vende pelo WhatsApp, a IA abriu um caso e passou duas
-conversas para a equipe numa manhã, e o dono só soube abrindo cada tela e
-procurando. «Casos» sobe para o menu da IA com o número de casos em
-`awaiting_human`, e «Inbox» ganha o número da aba Fila. Para o menu seguir
-cabendo em 1280×900 — a folga medida acima é de 19px, menos de uma linha —,
-«Roteadores» sai do menu no mesmo passo e fica no hub «Ver tudo em IA».
+Source: in a store that sells through WhatsApp, the AI opened a case and spent two
+conversations for the team one morning, and the owner only found out by opening each screen and
+looking for. «Cases» goes up to the AI menu with the number of cases in
+`awaiting_human`, and «Inbox» gets the Queue tab number. For the menu follow
+fitting in 1280×900 — the gap measured above is 19px, less than one line —,
+“Routers” leaves the menu in the same step and remains in the “See everything in AI” hub.
 
-| caso | prioridade | estado |
+| case | priority | status |
 |---|---|---|
-| O número de Casos é o da lista de Casos (itens «Aguardando você»), sobe com um caso novo e desce quando ele fecha | `[P1]` | **PASS** (2026-09-27), `tests/e2e/contadores-do-menu.spec.ts` — semeia o próprio caso. Medido: 1 → 2 com o caso, de volta a 1 ao fechar. Evidência: `evidence/contadores-no-menu/01-casos-com-contador.png`, `evidence/contadores-no-menu/02-casos-depois-de-fechar.png` e `evidence/contadores-no-menu/medidas-casos.json` |
-| O número de Inbox é o da aba Fila e desce quando a conversa sai dela | `[P1]` | **PASS** (2026-09-27), mesma spec: 3 na aba e no menu, 2 depois. Evidência: `evidence/contadores-no-menu/03-inbox-com-contador-da-fila.png`, `evidence/contadores-no-menu/04-inbox-depois-de-sair-da-fila.png` e `evidence/contadores-no-menu/medidas-fila.json` |
-| Zero não desenha nada | `[P1]` | `tests/unit/contador-de-casos.test.tsx` e `tests/unit/contador-da-fila.test.tsx`; na spec, quando a organização fica sem pendência |
-| O selo mora dentro do item e não quebra a linha | `[P1]` | **PASS**, medido por `getBoundingClientRect` na spec: selo contido no item, altura do item **28px** = a do vizinho sem selo |
-| O menu continua cabendo em 900px com Casos no lugar de Roteadores | `[P1]` | **PASS**, `tests/e2e/navegacao.spec.ts` (o caso da dobra); a folga medida pela spec nova segue **19px**, sem rolar |
-| Roteadores continua tendo porta (DoD 14) | `[P1]` | `tests/unit/navegacao-completude.test.ts` e o hub «Ver tudo em IA» |
+| The number of Cases is that of the Cases list (items “Waiting for you”), it goes up with a new case and goes down when it closes | `[P1]` | **PASS** (2026-09-27), `tests/e2e/contadores-do-menu.spec.ts` — sows the case itself. Measured: 1 → 2 with the case, back to 1 when closing. Evidence: `evidence/contadores-no-menu/01-casos-com-contador.png`, `evidence/contadores-no-menu/02-casos-depois-de-fechar.png` and `evidence/contadores-no-menu/medidas-casos.json` |
+| The Inbox number is that of the Queue tab and goes down when the conversation leaves it | `[P1]` | **PASS** (2026-09-27), same spec: 3 in the tab and menu, 2 later. Evidence: `evidence/contadores-no-menu/03-inbox-com-contador-da-fila.png`, `evidence/contadores-no-menu/04-inbox-depois-de-sair-da-fila.png` and `evidence/contadores-no-menu/medidas-fila.json` |
+| Zero doesn't draw anything | `[P1]` | `tests/unit/contador-de-casos.test.tsx` and `tests/unit/contador-da-fila.test.tsx`; in spec, when the organization has no pending issues |
+| The seal lives inside the item and does not break the thread | `[P1]` | **PASS**, measured by `getBoundingClientRect` in the spec: stamp contained in the item, item height **28px** = that of the neighbor without a stamp |
+| The menu continues to fit at 900px with Cases instead of Routers | `[P1]` | **PASS**, `tests/e2e/navegacao.spec.ts` (the fold case); the gap measured by the new spec remains **19px**, without scrolling |
+| Routers continue to have ports (DoD 14) | `[P1]` | `tests/unit/navegacao-completude.test.ts` and the “See everything in AI” hub |
 
-## O inbox em tempo real — o defeito que veio de fora (2026-08-24)
+## Inbox in real time — the defect that came from outside (2026-08-24)
 
-**Sintoma relatado pelo dono:** *"Recebemos mensagem e só reflete no inbox (na
-UI) se atualizarmos a página."*
+**Symptom reported by the owner:** *"We received a message and it only reflects in the inbox (in the
+UI) if we refresh the page."*
 
-**Causa raiz, medida no socket — não estava em nenhuma linha nossa.** O cookie
-de sessão é httpOnly, então o supabase-js do browser não enxerga a sessão. Nesse
-caso a callback `accessToken` PADRÃO do `SupabaseClient` termina em
-`?? this.supabaseKey`: **o socket do Realtime assinava com a anon key**. Canal
-anônimo responde `SUBSCRIBED`, a RLS filtra do outro lado, e ele nunca entrega
-nada — em silêncio, com todo sinal disponível dizendo "saudável".
+**Root cause, measured on the socket — it wasn't on any of our lines.** The cookie
+session is httpOnly, so the browser's supabase-js does not see the session. In this
+if the `accessToken` DEFAULT callback of `SupabaseClient` ends in
+`?? this.supabaseKey`: **the Realtime socket signed with the anon key**. Channel
+anonymous responds `SUBSCRIBED`, RLS filters on the other side, and it never delivers
+nothing—in silence, with every available sign saying "healthy."
 
-O repo já corrigia isto chamando `supabase.realtime.setAuth(token)`. **Aquilo
-parou de funcionar num bump de dependência**, sem uma linha nossa mudar: a
-partir do realtime-js 2.112.x a callback vence o token manual, o que a própria
-biblioteca documenta em `setAuth` — *"the callback is the source of truth (…)
+The repo already fixed this by calling `supabase.realtime.setAuth(token)`. **That
+stopped working in a dependency bump**, without a line of ours changing: the
+From realtime-js 2.112.x the callback overrides the manual token, which itself
+library documents at `setAuth` — *"the callback is the source of truth (…)
 even after a bootstrap/override `setAuth(token)` call"*.
 
-**Como foi medido** (ligando o `logger` do realtime-js e instrumentando
-`setAuth`, com dois canais no mesmo socket — que é o que o inbox faz, lista +
-conversa aberta):
+**How it was measured** (connecting realtime-js `logger` and instrumenting
+`setAuth`, with two channels on the same socket — which is what the inbox does, list +
+open conversation):
 
-| Sonda | O que assinou | Entregas |
+| Probe | What signed | Deliveries |
 |---|---|---|
-| tabela de controle sozinha, policy `using(true)` | 1 canal | **entregou** |
-| `conversations` sozinha | 1 canal | **entregou** |
-| controle **+** `conversations` no mesmo socket | 2 canais | 1º entregou, **2º zero** |
+| control table alone, policy `using(true)` | 1 channel | **delivered** |
+| `conversations` alone | 1 channel | **delivered** |
+| control **+** `conversations` on the same socket | 2 channels | 1st delivered, **2nd zero** |
 
-O `phx_join` do 1º levava `{"iss":"…/auth/v1"}` (JWT do usuário); o do 2º levava
-`{"iss":"supabase-demo","role":"anon"}`. Instrumentando `setAuth`: o token do
-usuário durava ~2ms antes de `_setAuthSafely` o trocar, e o heartbeat (~30s)
-refazia a troca para sempre.
+The `phx_join` of the 1st one took `{"iss":"…/auth/v1"}` (user JWT); the 2nd one took
+`{"iss":"supabase-demo","role":"anon"}`. Instrumenting `setAuth`: the token of
+user lasted ~2ms before `_setAuthSafely` switched it, and the heartbeat (~30s)
+I would redo the swap forever.
 
-**O que a tabela de controle provou, e por que ela importa.** Sem ela, "zero
-entregas" seria indistinguível de instrumento quebrado — que devolve zero do
-mesmo jeito. Ela é o controle positivo que valida a sonda.
+**What the control table proved, and why it matters.** Without it, "zero
+deliveries" would be indistinguishable from a broken instrument — which returns zero from the
+same way. It is the positive control that validates the probe.
 
-**Conserto:** fonte ÚNICA de token, na callback `realtime.accessToken` de
-`lib/supabase/browser.ts`. Ela é melhor que o `setAuth` por uma razão que
-independe do bug: o socket a chama de novo a cada heartbeat e em cada reconexão,
-então o token de 1h deixa de ser bomba-relógio para quem fica com o inbox
-aberto. Sai do `useRealtimeChannel` toda a dança de auth — mantê-la seria manter
-duas fontes, que era o defeito.
+**Fix:** SINGLE token source, in the `realtime.accessToken` callback of
+`lib/supabase/browser.ts`. She's better than `setAuth` for a reason
+independent of the bug: the socket calls it again every heartbeat and every reconnection,
+so the 1h token is no longer a time bomb for those who keep the inbox
+open. Leave `useRealtimeChannel` the whole auth dance — keeping it would be keeping
+two sources, which was the defect.
 
-**Complemento medido na Task2 (2026-09-05):** no SDK 2.112.4, o primeiro
-subscribe pode emitir join antes de resolver a callback. O hook agora aguarda
-o bootstrap da MESMA fonte e setAuth antes de criar o canal; a callback segue
-renovando. Epoch/cancelamento impedem resposta tardia de contexto anterior.
-A jornada de suporte em múltiplas abas exige todos os joins authenticated e
-evento postgres_changes real antes de aceitar a atualização B. Nenhum EXECUTE
-foi concedido a anon.
+**Add-on measured in Task2 (2026-09-05):** in SDK 2.112.4, the first
+subscribe can issue join before resolving the callback. The hook now waits
+bootstrap the SAME source and setAuth before creating the channel; the callback follows
+renewing. Epoch/cancellation prevents late response from previous context.
+The multi-tab support journey requires all authenticated joins and
+actual postgres_changes event before accepting update B. None EXECUTE
+was awarded to anon.
 
-**Segundo achado, do mesmo puxão:** o inbox era **a única tela viva sem rede de
-segurança**. Board (`useBoard`) e linha do tempo (`useLeadTimeline`) já usavam
-`useRefetchDeSeguranca`; o inbox tinha só `refetchOnWindowFocus`, que exige
-TROCAR DE ABA. E o inbox é a tela em que se fica parado olhando: com o canal
-morto e a aba em foco, a lista ficava congelada indefinidamente num passado que
-parece presente. Agora as duas pontas (lista e conversa) têm a rede.
+**Second finding, from the same pull:** the inbox was **the only live screen without a network
+security**. Board (`useBoard`) and timeline (`useLeadTimeline`) already used
+`useRefetchDeSeguranca`; the inbox only had `refetchOnWindowFocus`, which requires
+CHANGE TAP. And the inbox is the screen where you stop looking: with the channel
+dead and the tab in focus, the list was frozen indefinitely in a past that
+seems present. Now both ends (list and conversation) have the network.
 
-**Por que os testes estavam verdes o tempo todo** — a lição que vale além deste
-bug: eles exercitavam `authenticateRealtime` contra um cliente FAKE
-(`{ realtime: { setAuth: vi.fn() } }`) e afirmavam que `setAuth` fora CHAMADO. O
-que quebrou foi o EFEITO de chamá-lo. **Teste que guarda a chamada em vez do
-comportamento não vermelhece quando o comportamento morre.**
+**Why the tests were green all the time** — the lesson that applies beyond this
+bug: they exercised `authenticateRealtime` against a FAKE client
+(`{ realtime: { setAuth: vi.fn() } }`) and stated that `setAuth` had been CALLED. O
+What broke it was the EFFECT of calling it. **Test that stores the call instead of the
+behavior does not redden when behavior dies.**
 
-| # | Caso | Prova |
+| # | Case | Proof |
 |---|------|-------|
-| JR.1 | Mensagem chega na conversa ABERTA, sem reload | `tests/e2e/inbox-tempo-real.spec.ts` (dirige a tela; nenhum `reload()` depois de abrir o inbox) |
-| JR.2 | A LISTA reage à mesma mensagem | mesmo spec — é o 2º canal do socket, o que ficava anônimo |
-| JR.3 | A callback é a fonte do token, e nunca a anon key | `tests/unit/realtime-token-do-socket.test.ts` |
-| JR.4 | O hook não autentica por conta própria (fonte única) | idem |
-| JR.5 | Token perto de vencer é renovado; token válido vem do cache | idem |
-| JR.6 | As duas pontas do inbox têm rede de segurança | `tests/unit/realtime-reconecta.test.ts` |
+| JR.1 | Message arrives in the OPEN conversation, without reload | `tests/e2e/inbox-tempo-real.spec.ts` (directs the screen; none `reload()` after opening the inbox) |
+| JR.2 | LIST reacts to the same message | same spec — it is the 2nd channel of the socket, which would be anonymous |
+| JR.3 | The callback is the source of the token, never the anon key | `tests/unit/realtime-token-do-socket.test.ts` |
+| JR.4 | Hook does not authenticate on its own (single source) | ditto |
+| JR.5 | Token close to expiry is renewed; valid token comes from cache | ditto |
+| JR.6 | Both ends of the inbox have a safety net | `tests/unit/realtime-reconecta.test.ts` |
 
-**Sabotagens que confirmam que os testes vigiam** (rodadas em 2026-08-24, com o
-conserto já commitado):
+**Sabotages that confirm that the tests are monitoring** (runs on 2026-08-24, with the
+fix already committed):
 
-| Sabotagem | Reprovações |
+| Sabotage | Rejections |
 |---|---|
-| remover a callback de `browser.ts` | 6 de 7 |
-| a callback devolve a anon key (o que a PADRÃO fazia) | 3, incluindo *"devolve o token da sessão — NUNCA a anon key"* |
-| tirar a rede de segurança da lista de conversas | 1, apontando a lista |
+| remove `browser.ts` callback | 6 of 7 |
+| the callback returns the anon key (what STANDARD did) | 3, including *"returns the session token — NEVER the anon key"* |
+| remove safety net from chat list | 1, pointing list |
 
-**A prova que fecha o caso — o mesmo teste dos dois lados** (2026-08-24, build de
-produção contra o Supabase local, banco semeado pelos scripts do repo):
+**The evidence that closes the case — the same test on both sides** (2026-08-24, build
+production against the local Supabase, database seeded by the repo scripts):
 
-| Código sob teste | Resultado |
+| Code under test | Result |
 |---|---|
-| com o conserto | `1 passed` — a mensagem apareceu na tela sem reload |
+| with the repair | `1 passed` — the message appeared on the screen without reloading |
 | revertido ao da `main` (`git checkout main -- lib/supabase/browser.ts hooks/realtime/useRealtimeChannel.ts`) | `1 failed` — *element(s) not found*, 25 s |
 
-Reverter **só o fonte**, mantendo o teste, é o que separa "o teste vigia" de "o
-teste passa". Um verde sozinho não distingue as duas coisas.
+Reverting **only the source**, keeping the test, is what separates "the watchdog test" from "the
+test passes". A green alone does not distinguish the two things.
 
-⚠️ **Achado de ambiente, não do repo:** o build morria com
+⚠️ **Environment finding, not repo:** the build died with
 `'node_modules/node_modules' is a symlink causes that causes an infinite loop!` —
-um symlink auto-referente de 2026-08-13, resíduo de sessão anterior (nenhum
-script do repo o cria). E o primeiro build parecia ter passado porque
-`pnpm e2e:build 2>&1 | tail -20` devolve o exit do `tail`, não o do build
-([[feedback-pipe-tail-mascara-exit]]). Confira `.next/BUILD_ID`, nunca o exit de
-um pipe.
+a self-referencing symlink from 2026-08-13, previous session residue (none
+repo script creates it). And the first build seemed to have passed because
+`pnpm e2e:build 2>&1 | tail -20` returns the exit of `tail`, not the build
+([[feedback-pipe-tail-mascara-exit]]). Check `.next/BUILD_ID`, never the exit code from
+a pipe.
 
-### Vai escrever uma spec que depende de tempo real? Leia isto primeiro
+### Are you going to write a spec that depends on real time? Read this first
 
-**No CI, o Realtime sobe ANTES de as tabelas entrarem na publication.** O `e2e.yml` faz
-`supabase start` (que sobe o Realtime) e só depois aplica o `baseline.sql`, que é quem
-adiciona `messages`, `conversations`, `crm_leads` e as demais à publication
-`supabase_realtime`. O Realtime já subiu sem elas e não as reconhece depois: **assina,
-responde `SUBSCRIBED` e nunca entrega**.
+**In CI, Realtime goes up BEFORE the tables enter publication.** `e2e.yml` does
+`supabase start` (which raises Realtime) and only then applies `baseline.sql`, which is who
+adds `messages`, `conversations`, `crm_leads` and others to the publication
+`supabase_realtime`. Realtime already uploaded them without them and doesn't recognize them afterwards: **sign,
+responds `SUBSCRIBED` and never delivers**.
 
-Custou três rodadas de CI de 15 minutos para achar, porque o sintoma é idêntico ao do canal
-anônimo — os dois respondem `SUBSCRIBED` e calam. O que separou os dois foi cruzar o log do
-script (`[e2e-chega-mensagem] entregue em 6f5fd1f2…`) com o snapshot da página no mesmo
-instante (`"Nenhuma mensagem nesta conversa."`): gravado no banco, nunca entregue à tela.
+It took three rounds of 15-minute CI to find, because the symptom is identical to the channel
+anonymous — they both respond `SUBSCRIBED` and remain silent. What separated the two was crossing the log
+script (`[e2e-chega-mensagem] entregue em 6f5fd1f2…`) with the page snapshot in the same
+instant (`"Nenhuma mensagem nesta conversa."`): recorded on the bench, never delivered to the screen.
 
-Há um passo no `e2e.yml` que reinicia o Realtime depois do baseline e resolve isso. **Ele
-existe desde o PR #327 — confira que continua lá antes de culpar o seu código:**
+There is a step in `e2e.yml` that restarts Realtime after the baseline and resolves this. **He
+It's been around since PR #327 — check it's still there before blaming your code:**
 
 ```bash
 grep -c "Reiniciar o Realtime" .github/workflows/e2e.yml   # 1 = está lá
 ```
 
-Na VPS o problema não existe: o `install.sh` aplica o baseline e só então o compose sobe os
-serviços. É o CI que inverte a ordem.
+On VPS the problem does not exist: `install.sh` applies the baseline and only then does compose raise the
+services. It is the IC that reverses the order.
 
-⚠️ **Uma spec que navega com `page.goto()` antes de cada asserção NÃO exercita o canal** —
-ela refaz o fetch e passaria mesmo com o tempo real morto. `inbox-quem-manda.spec.ts` é assim
-(medido: `goto` nas linhas 174 e 272, asserções depois), e por isso ela não foi afetada pelo
-defeito acima. Se a sua spec existe para provar tempo real, ela não pode recarregar depois de
-abrir a tela — e vale afirmar `data-realtime-status="subscribed"` **antes** de provocar o
-evento, senão um canal que suba tarde passa igual.
+⚠️ **A spec that navigates with `page.goto()` before each assertion DOES NOT exercise the channel** —
+it redoes the fetch and it would pass even with the real time dead. `inbox-quem-manda.spec.ts` it's like this
+(measured: `goto` in lines 174 and 272, assertions later), and therefore it was not affected by
+above defect. If your spec exists to prove realtime, it cannot reload after
+open the screen — and it's worth stating `data-realtime-status="subscribed"` **before** triggering the
+event, otherwise a channel that goes up late goes through the same.
 
-**A `degradacao-silenciosa.spec.ts` provavelmente está reprovando em silêncio hoje — e é
-uma PREDIÇÃO, não uma medição.** Achado do QA nesta revisão, verificado por mim na fonte:
+**`degradacao-silenciosa.spec.ts` is probably silently disapproving today — and it's
+a PREDICTION, not a measurement.** QA finding in this review, verified by me at source:
 
-- Ela mata o socket de propósito (`routeWebSocket`, linha 113) e tem uma **pré-condição**
-  antes da asserção que interessa (linhas 156-164): `expect(engolidos).toBeGreaterThan(0)`,
-  cuja razão escrita é "se nenhum quadro de dados foi engolido, a entrega não foi morta e o
-  teste não mediu degradação nenhuma".
-- Mas ela é `test.fail()`, e o próprio arquivo avisa (linhas 89-92) que isso **esconde QUAL
-  asserção falhou**: "uma cerca que falha na PRÉ-CONDIÇÃO parece idêntica a uma que falha no
-  ponto certo". O escape é `CERCA_CRUA=1`.
+- It kills the socket on purpose (`routeWebSocket`, line 113) and has a **precondition**
+before the assertion that matters (lines 156-164): `expect(engolidos).toBeGreaterThan(0)`,
+whose written reason is "if no data frames were swallowed, the delivery was not killed and the
+test did not measure any degradation."
+- But she is `test.fail()`, and the file itself warns (lines 89-92) that this **hides WHICH
+assertion failed**: "a fence that fails the PRECONDITION looks identical to one that fails the
+right point". The escape is `CERCA_CRUA=1`.
 
-Junte as duas com o defeito da publication: se o canal já não entrega nada, não há quadro de
-entrega para engolir → `engolidos` fica 0 → a pré-condição reprova → e o `test.fail()` diz
-"falhou como esperado". **A cerca estaria quebrada sem sinal.**
+Combine the two with the publication defect: if the channel no longer delivers anything, there is no
+delivery to swallow → `engolidos` becomes 0 → the precondition fails → and `test.fail()` says
+"failed as expected". **The fence would be broken without a sign.**
 
-**O mecanismo foi FECHADO por leitura (QA, 2026-08-25) — cada elo é uma linha, nenhum é
-inferência.** Verificado na fonte por mim:
+**The mechanism was CLOSED by reading (QA, 2026-08-25) — each link is a line, none are
+inference.** Verified at source by me:
 
 ```
 ehEntrega()                        → só true se q[3] === "postgres_changes"
@@ -2619,1851 +2619,1851 @@ if (ehEntrega(...)) { engolidos++ }  ← é o ÚNICO lugar que incrementa
 expect(engolidos).toBeGreaterThan(0) ← a pré-condição, antes da asserção que interessa
 ```
 
-⚠️ **Sem número de linha, de propósito.** A primeira versão deste bloco citava `:105`, `:149`
-e `:159` — e estava certa na branch onde foi escrita e errada na `main`, porque o próprio
-cabeçalho que documenta isto empurrou o arquivo 31 linhas. O registro mudou o objeto que ele
-descreve. Ache por `grep -n "function ehEntrega" tests/e2e/degradacao-silenciosa.spec.ts`.
+⚠️ **No line number, on purpose.** The first version of this block cited `:105`, `:149`
+and `:159` — and it was right in the branch where it was written and wrong in `main`, because the branch itself
+header documenting this pushed the file 31 lines. The registry changed the object it
+describes. Find it by `grep -n "function ehEntrega" tests/e2e/degradacao-silenciosa.spec.ts`.
 
-Com a publication sem as tabelas, o servidor **nunca emite** quadro `postgres_changes` — emite
-`join`, `phx_reply` e `heartbeat`, que são justamente os que o proxy deixa passar de propósito.
-Logo `ehEntrega` nunca devolve true, `engolidos` fica 0, a pré-condição reprova, e o
-`test.fail()` mostra "falhou como esperado".
+With publication without tables, the server **never emits** frame `postgres_changes` — emits
+`join`, `phx_reply` and `heartbeat`, which are precisely the ones that the proxy lets through on purpose.
+Therefore `ehEntrega` never returns true, `engolidos` is 0, the precondition fails, and the
+`test.fail()` shows "failed as expected".
 
-**E a consequência é mais interessante que o bug** (formulação do QA): se a predição se
-confirmar, aquela cerca esteve quebrada desde que o defeito da publication existe, e ninguém
-podia ver — não por descuido, mas porque **o mecanismo que a protege de virar teatro (o
-`test.fail()`) é o mesmo que escondeu que ela virou**. É uma cerca cujo desenho de segurança
-criou o próprio ponto cego.
+**And the consequence is more interesting than the bug** (QA formulation): if the prediction
+confirm, that fence has been broken since the publication defect exists, and no one
+could see — not because of carelessness, but because **the mechanism that protects it from becoming theater (the
+`test.fail()`) is the same one who hid that she turned **. It is a fence whose security design
+created his own blind spot.
 
-Como confirmar (ninguém mediu ainda): rodar `CERCA_CRUA=1 pnpm exec playwright test
-degradacao-silenciosa.spec.ts` no CI antes e depois do passo de restart. Se antes ela falha na
-pré-condição e depois no ponto certo, a predição se confirma — e o conserto do CI terá tirado
-essa spec de um estado em que ela não provava nada.
+How to confirm (no one has measured it yet): run `CERCA_CRUA=1 pnpm exec playwright test
+degradacao-silenciosa.spec.ts` on the CI before and after the restart step. If before it fails
+precondition and then at the right point, the prediction is confirmed — and the IC repair will have removed
+this spec from a state in which it proved nothing.
 
-**O que continua faltando nela, e não é o mesmo que a pré-condição:** não há controle
-positivo estrito — nenhum caso com o canal VIVO afirmando que a tela **não** mostra o aviso.
-A pré-condição garante que a sabotagem funcionou; ela não garante que o aviso é consequência
-da sabotagem. Se o aviso fosse incondicional, a spec passaria idêntica. O QA estimou cinco
-linhas para fechar isso, e a dívida é dele por escrito — não foi feita aqui porque a spec não
-é deste PR.
+**What is still missing from it, and is not the same as the precondition:** there is no control
+strictly positive — no case with a LIVE channel asserting that the screen **doesn't** show the warning.
+The precondition guarantees that the sabotage worked; it does not guarantee that the warning is a consequence
+of sabotage. If the warning were unconditional, the spec would pass identically. QA estimated five
+lines to close this, and the debt is his in writing — it was not done here because the spec did not
+It's from this PR.
 
-**Registro de dívida, apontado pelo QA na revisão desta entrega:** enquanto o passo do
-restart estiver só na branch do #327 e não na `main`, toda spec nova de tempo real nasce
-quebrada no CI pelo motivo acima — e quem a escrever vai perder as mesmas horas.
+**Debt record, pointed out by QA in the review of this delivery:** while the step of
+restart is only in the #327 branch and not in `main`, every new real-time spec is born
+broken in the IC for the above reason — and whoever writes it will lose the same hours.
 
-**Evidência visual:** `evidence/inbox-tempo-real/mensagem-sem-reload.png` — a
-conversa aberta com as mensagens das rodadas, cada uma entregue sem recarregar.
+**Visual evidence:** `evidence/inbox-tempo-real/mensagem-sem-reload.png` — a
+open conversation with round messages, each delivered without reloading.
 
-## O gate de CHANGELOG que falta — desenho combinado (2026-08-25)
+## The missing CHANGELOG gate — combined design (2026-08-25)
 
-**Nada no repo cobra que mudança de comportamento tenha entrada no CHANGELOG.** Esquecer é de
-graça, e aconteceu duas vezes num dia: o PR #326 entrou na `main` sem linha nenhuma (a
-normalização do Respondi altera dado do cliente em silêncio — telefone sem DDI vira
-brasileiro), e o conserto do tempo real do inbox só não saiu pelo mesmo buraco porque o dono
+**Nothing in the repo demands that behavior changes be entered into the CHANGELOG.** Forgetting is a
+grace, and it happened twice in one day: PR #326 entered `main` without any line (the
+normalization of Respondi changes customer data silently — phone without DDI becomes
+Brazilian), and the real time repair of the inbox just didn't come through the same hole because the owner
 mandou reconciliar com o time.
 
-O QA (`Assistente e Testes`) vai escrever o gate. Desenho combinado numa revisão cruzada, com
-as armadilhas já medidas — está aqui porque a conversa bateu no teto anti-loop do Espaço antes
-do último ponto ser entregue.
+QA (`Assistente e Testes`) will write the gate. Design combined in a cross review, with
+the traps already measured — you're here because the conversation hit Space's anti-loop ceiling before
+of the last point being delivered.
 
-**A armadilha que matou o primeiro desenho:** um teste em `tests/unit` que faça
-`git diff origin/main...HEAD` **nasce cego**. O `actions/checkout` do `ci.yml` não tem
-`fetch-depth`, então o clone traz UM commit e não há `origin/main` contra o que comparar — o
-gate passaria vazio, verde sempre. *Gate que nasce cego é pior que gate ausente, porque
-ninguém procura o que já tem cerca.*
+**The trap that killed the first drawing:** a test on `tests/unit` that does
+`git diff origin/main...HEAD` **born blind**. `actions/checkout` of `ci.yml` does not have
+`fetch-depth`, so the clone brings ONE commit and there is no `origin/main` to compare it against — the
+gate would pass empty, always green. *A gate that is born blind is worse than an absent gate, because
+no one looks for what is already around.*
 
-**Forma acordada:**
+**Agreed form:**
 
-| peça | o quê |
+| piece | what |
 |---|---|
-| `scripts/gate-changelog.ts` | a lógica; recebe a lista de arquivos tocados como argumento |
-| `pnpm gate:changelog` | uso local, alimentado por `git diff --name-only origin/main...HEAD` (local TEM o histórico) |
-| passo no workflow | alimentado por `github.event.pull_request.base.sha`, que o Actions dá de graça |
-| o que cobra | **entrada em `[Não lançado]`**, nunca "o arquivo foi tocado" — um cobra o efeito, o outro o gesto |
-| allowlist | **nomeada e travada por `toEqual([...])`**, como `tests/unit/branding.test.ts` — travar por contagem deixa trocar uma dívida por outra em silêncio |
+| `scripts/gate-changelog.ts` | logic; receives the list of played files as an argument |
+| `pnpm gate:changelog` | local use, powered by `git diff --name-only origin/main...HEAD` (local HAS history) |
+| step in the workflow | powered by `github.event.pull_request.base.sha`, which Actions gives away for free |
+| what charges | **entry at `[Não lançado]`**, never "the file was touched" — one charges the effect, the other the gesture |
+| allowlist | **named and locked by `toEqual([...])`**, like `tests/unit/branding.test.ts` — locking by counting lets you exchange one debt for another silently |
 
-**O ponto que ficou sem resposta, e a proposta:** como separar "mudou comportamento" de
-"refactor puro" sem virar imposto. A ideia de cobrar só de quem toca `app/api` ou `app/app`
-**falha no primeiro caso real** — medido: o PR #327 não toca nenhum dos dois (mexe em `lib/`,
-`hooks/inbox`, `components/inbox`) e é a mudança mais visível ao usuário daquele dia. Falso
-negativo silencioso.
+**The point that remained unanswered, and the proposal:** how to separate "changed behavior" from
+"pure refactor" without becoming imposed. The idea of charging only those who play `app/api` or `app/app`
+**failure in the first real case** — measured: the PR #327 does not touch either of the two (it touches `lib/`,
+`hooks/inbox`, `components/inbox`) and is the most visible change to the user that day. False
+silent negative.
 
-Proposta alternativa: **inverter o ônus em vez de adivinhar**. Todo PR que toca código de
-produto exige entrada; quem acha que não precisa **declara** (uma linha no corpo do PR ou no
-commit, com o motivo) e o gate lê a declaração. Três ganhos: não há falso negativo silencioso
-(não ter entrada passa a exigir ato consciente); a decisão fica **escrita e auditável**; e não
-vira imposto, porque uma linha de declaração custa menos que uma linha vazia de changelog —
-que é o risco real, já que ela polui a tela de produto do operador. Não é convenção nova: o
-`tests/unit/navegacao-completude.test.ts` já aceita exceção **com justificativa escrita**.
+Alternative proposal: **reverse the burden instead of guessing**. Every PR that touches code
+product requires input; whoever thinks they don't need it **declares** (a line in the body of the PR or in the
+commit, with the reason) and the gate reads the declaration. Three Wins: No Silent False Negative
+(not having entry now requires a conscious act); the decision is **written and auditable**; and not
+becomes a tax, because a declaration line costs less than an empty changelog line —
+which is the real risk, as it pollutes the operator's product screen. It is not a new convention: the
+`tests/unit/navegacao-completude.test.ts` already accepts exception **with written justification**.
 
-## J19 — Quem instala em espanhol usa o sistema em espanhol? `[P0]` (2026-08-27)
+## J19 — Whoever installs in Spanish uses the system in Spanish? `[P0]` (2026-08-27)
 
-Primeira impressão de quem instala fora do Brasil, que é o público do
-espanhol: a pessoa escolhe o idioma na instalação e abre o produto. Se a tela
-vier em português, ela conclui que a opção não funciona — e ela teria razão,
-porque até este passe o seletor da organização era gravado no banco e **não era
-lido por ninguém**.
+First impression of those who install outside Brazil, which is the public
+espanhol: the person chooses the language during installation and opens the product. If the screen
+comes in Portuguese, she concludes that the option doesn't work — and she would be right,
+because until this pass the organization selector was engraved on the bank and **was not
+read by no one**.
 
-**Como foi provado.** Supabase local pg17 com o `baseline.sql` (o que o
-`install.sh` aplica, não a cadeia de migrations, que não sobe do zero), `next
-build` + `next start` de produção, login com conta de teste real, cinco telas
-percorridas pelo browser. Spec: `tests/e2e/i18n-espanhol-na-tela.spec.ts`.
-Evidência: `evidence/i18n-es/01-inbox-em-espanhol.png` e
+**As proven.** Supabase location pg17 with `baseline.sql` (what the
+`install.sh` applies, not the migration chain, which does not go up from scratch), `next
+build` + `next start`, login with real test account, five screens
+scrolled through by the browser. Spec: `tests/e2e/i18n-espanhol-na-tela.spec.ts`.
+Evidence: `evidence/i18n-es/01-inbox-em-espanhol.png` and
 `evidence/i18n-es/02-inbox-de-volta-em-portugues.png`.
 
-**Achados, todos consertados neste mesmo passe:**
+**Founds, all repaired in this same pass:**
 
-1. **A troca se desfazia sozinha na primeira navegação.** O `revalidatePath`
-   invalida o cache do servidor; o Router Cache do cliente guarda o layout de
-   `/app`, que é quem monta o provider de idioma. Logo após o clique a tela
-   mostrava o idioma novo, ao navegar voltava ao antigo, e só um reload
-   acertava. `router.refresh()` melhora e não resolve — medido: a primeira
-   navegação ainda vinha antiga, só a segunda vinha certa.
-2. **Os rótulos do Índice de Atrito** (`lib/metrics/atrito.ts`) chegavam à tela
-   sem passar por `t()`. São montados em lógica pura, e o guarda estático não
-   os alcança porque `{par.titulo}` é expressão, não literal.
-3. **"Atendente" e "Funil" crus** em `/app/metrics` — o guarda estático não os
-   viu porque a régua dele é ortográfica (ç, ã, õ, lh/nh) e nenhuma das duas
-   palavras tem acento. É o falso negativo assumido dele, e é a razão de os
-   dois guardas existirem: o estático alcança todo arquivo, o e2e alcança o que
-   a régua do estático não distingue.
+1. **The exchange was undone by itself on the first navigation.** `revalidatePath`
+   invalidates the server cache; the client's Router Cache stores the layout of
+   `/app`, which is who sets up the language provider. Right after clicking the screen
+   it showed the new language, when browsing it returned to the old one, and just a reload
+   got it right. `router.refresh()` improves and does not resolve — measured: the first
+   navigation was still old, only the second one was correct.
+2. **Friction Index labels** (`lib/metrics/atrito.ts`) arrived on the screen
+   without going through `t()`. They are assembled using pure logic, and the static guard does not
+   reaches them because `{par.titulo}` is expression, not literal.
+3. ** "Attendant" and "pipeline" raw** at `/app/metrics` — the static guard does not
+   saw why his ruler is orthographic (ç, ã, õ, lh/nh) and neither of the two
+   words have an accent. It's his assumed false negative, and it's the reason the
+   two guards exist: the static one reaches every file, the e2e reaches what
+the static ruler does not distinguish.
 
-**A data, que a primeira versão desta jornada declarava como não coberta,
-passou a ser medida aqui.** Existe `lib/i18n/datas.ts`, e a spec reprova se
-achar mês ou dia da semana em português com a interface em espanhol.
+**The date, which the first version of this journey declared as not covered,
+is now measured here.** There is `lib/i18n/datas.ts`, and the spec fails if
+find the month or day of the week in Portuguese with the interface in Spanish.
 
-⚠️ Essa asserção nasceu VACUOSA, e o registro do porquê vale mais que ela: as
-telas percorridas não imprimiam data por extenso naquele banco, então a régua
-não tinha o que achar — sabotei a camada de idioma e o teste passou VERDE.
-Hoje ela tem um **controle positivo** (exige achar data em português no retrato
-inicial, senão falha dizendo que o problema é o teste) e uma **fixture** que
-garante o dado: `ContactsTable` só escreve a data por extenso quando é de hoje
-ou ontem, e fora disso imprime `dd/MM/yyyy` — idêntico nos dois idiomas.
+⚠️ This assertion was born VACUUM, and the record of why is worth more than it: the
+screens viewed did not print the date in full on that bank, so the ruler
+I had nothing to find — I sabotaged the language layer and the test passed GREEN.
+Today she has **positive control** (requires finding the date in Portuguese on the portrait
+initial, otherwise it fails saying that the problem is the test) and a **fixture** that
+guarantees the data: `ContactsTable` only writes the date in full when it is today
+or yesterday, and otherwise it prints `dd/MM/yyyy` — identical in both languages.
 
-**O que segue fora:** e-mail e o PDF de LGPD, com o motivo escrito em
+**What follows:** email and PDF from LGPD, with the reason written in
 `tests/unit/i18n-a-data-segue-o-idioma.test.ts`.
 
-## A migração para o Tailwind 4 mudou 252 classes que ninguém sabia estarem mortas (2026-08-26)
+## The migration to Tailwind 4 changed 252 classes that no one knew were dead (2026-08-26)
 
-Origem: subir `tailwindcss` de 3.4 para 4, com o config saindo do
-`tailwind.config.ts` (deletado) para um `@theme inline` em `app/globals.css`.
+Source: upgrading `tailwindcss` from 3.4 to 4, with the configuration moving out of the
+`tailwind.config.ts` (deleted) to a `@theme inline` in `app/globals.css`.
 
-**O achado que a migração destapou.** No v3, um modificador de opacidade sobre
-cor declarada como `var(--…)` sem o marcador `<alpha-value>` fazia o Tailwind
-**não emitir a regra** — a classe simplesmente não existia no CSS, em silêncio.
-Todo token deste produto é `var(--color-*)`, então **62 classes distintas em 252
-usos** eram letra morta: `bg-destructive/10` num aviso de erro não pintava fundo
-nenhum, `border-destructive/30` caía na cor neutra da regra global de borda,
-`text-muted-foreground/60` herdava a cor do pai. O v4 resolve opacidade por
-`color-mix()`, que funciona com qualquer cor — então **as 252 passaram a pintar
-o que quem escreveu queria desde o começo**.
+**The finding that the migration uncovered.** In v3, an opacity modifier on
+color declared as `var(--…)` without the marker `<alpha-value>` made Tailwind
+**do not issue the rule** — the class simply did not exist in CSS, silently.
+Every token in this product is `var(--color-*)`, so **62 distinct classes out of 252
+uses** were dead letters: `bg-destructive/10` in an error warning did not paint the background
+none, `border-destructive/30` fell into the neutral color of the global edge rule,
+`text-muted-foreground/60` inherited its father's color. v4 resolves opacity by
+`color-mix()`, which works with any color — so **the 252 started painting
+what whoever wrote it wanted from the beginning**.
 
-Medido com o v3 real, e não deduzido: um `tailwindcss@3.4.19` de descarte,
-alimentado com 7 classes, emitiu **4** — nenhuma das 3 com barra.
+Measured with the actual v3, not deducted: a discard `tailwindcss@3.4.19`,
+fed with 7 classes, issued **4** — none of the 3 with bar.
 
-| caso | prioridade | estado |
+| case | priority | status |
 |---|---|---|
-| Tokens resolvem em claro e escuro depois do `@theme inline` | `[P0]` | **PASS**, medido por `getComputedStyle` em `tests/sonda-tailwind-4.ts`: `--color-bg` = `#faf9f6` claro / `#161510` escuro, e `body` acompanha |
-| A auto-referência do `@theme inline` (`--color-bg: var(--color-bg)`) não vence o `:root` autoral | `[P0]` | **PASS.** A teoria é de cascata (sem layer vence layer); a medida é a linha acima. Congelado em `tests/unit/tailwind-tokens.test.ts`, que reprova se alguém embrulhar `:root` num `@layer` |
-| `class="border"` sem cor continua na cor de borda do produto, e não em `currentColor` | `[P0]` | **PASS**: `rgb(231,227,218)` (claro) e `rgb(51,49,42)` (escuro) — os dois são o `--color-border` do tema |
-| As classes de opacidade revividas pintam de verdade | `[P1]` | **PASS parcial**: `bg-muted/40` medido em elemento real do onboarding, com alfa `0.4` nos dois temas. O antes/depois confirma 25 bordas e 8 fundos que passaram de cor chapada / transparente para cor com alfa. As demais estão no CSS construído, mas **não foram medidas uma a uma na tela** |
-| Onboarding completo (6 passos) em claro e escuro, instalação fresca | `[P0]` | **PASS**, 0 erro de console. Capturas em `evidence/tailwind-4/` |
-| **ANTES/DEPOIS**: as duas versões contra o MESMO banco, comparadas elemento a elemento | `[P0]` | **PASS**. `tests/sonda-tailwind-4-antes-depois.ts` sobe v3 em `:3002` e v4 em `:3001`, casa cada elemento pelo **caminho estrutural no DOM** (não pelo `className`, que a migração renomeou) e reporta todo estilo computado que divergiu, mais o diff de pixel. Pares em `evidence/tailwind-4/{antes,depois}/`, números em `antes-depois.json` |
-| Telas internas (`/app`, kanban, inbox, contatos) | — | **NÃO COBERTO.** Numa instalação fresca todas redirecionam para `/onboarding/welcome`; alcançá-las pede concluir o onboarding, o que pede WAHA e chave de IA. A sonda registra o redirecionamento em vez de fingir cobertura |
-| O efeito visual das 252 revividas foi *revisto por um designer* | — | **NÃO MEDIDO.** A migração provou que passaram a pintar; não provou que cada uma pinta o que a tela precisa. Onde a intenção original estava errada, o erro agora está visível |
+| Tokens resolve in light and dark after `@theme inline` | `[P0]` | **PASS**, measured by `getComputedStyle` in `tests/sonda-tailwind-4.ts`: `--color-bg` = `#faf9f6` light / `#161510` dark, and `body` accompanies |
+| The `@theme inline` (`--color-bg: var(--color-bg)`) self-reference does not beat the authorial `:root` | `[P0]` | **PASS.** The theory is cascade (no layer beats layer); the measurement is the line above. Frozen in `tests/unit/tailwind-tokens.test.ts`, which disapproves if someone wraps `:root` in a `@layer` |
+| `class="border"` no color remains in the product border color, not `currentColor` | `[P0]` | **PASS**: `rgb(231,227,218)` (light) and `rgb(51,49,42)` (dark) — both are the `--color-border` of the theme |
+| Revived opacity classes really paint | `[P1]` | **Partial PASS**: `bg-muted/40` measured in real onboarding element, with alpha `0.4` in both themes. The before/after confirms 25 edges and 8 backgrounds that went from solid/transparent color to alpha color. The rest are in the constructed CSS, but **they were not measured one by one on the screen** |
+| Complete onboarding (6 steps) in light and dark, fresh installation | `[P0]` | **PASS**, 0 console error. Captures at `evidence/tailwind-4/` |
+| **BEFORE/AFTER**: the two versions against the SAME bank, compared element by element | `[P0]` | **PASS**. `tests/sonda-tailwind-4-antes-depois.ts` goes up v3 in `:3002` and v4 in `:3001`, matches each element by the **structural path in the DOM** (not by `className`, which the migration renamed) and reports all computed style that diverged, plus the pixel diff. Pairs in `evidence/tailwind-4/{antes,depois}/`, numbers in `antes-depois.json` |
+| Internal screens (`/app`, kanban, inbox, contacts) | — | **NOT COVERED.** On a fresh installation they all redirect to `/onboarding/welcome`; Reaching them requires completing onboarding, which requires WAHA and an AI key. Probe records redirection instead of faking coverage |
+| The visual effect of the 252 revives was *reviewed by a designer* | — | **NOT MEASURED.** The migration proved that they started painting; he didn't prove that each one paints what the canvas needs. Where the original intent was wrong, the error is now visible |
 
-### O que a linha "NÃO COBERTO" acima custou: `text-accent-fg` (2026-09-10)
+### What the "NOT COVERED" line above cost: `text-accent-fg` (2026-09-10)
 
-A tabela acima declara, desde 2026-08-26, que as telas internas de `/app` não
-foram medidas — porque numa instalação fresca elas redirecionam para o
-onboarding, e alcançá-las pede WAHA e chave de IA. **Um defeito morou exatamente
-ali por duas semanas, e quem o encontrou foi uma clínica em produção.**
+The table above states, as of 2026-08-26, that `/app` internal screens are not
+have been measured — because in a fresh installation they redirect to the
+onboarding, and reaching them asks for WAHA and AI key. **A defect occurred exactly
+there for two weeks, and the person who found it was a clinic in production.**
 
-A classe `text-accent-fg` **nunca existiu**. O `@theme inline` faz a ponte com o
-nome `--color-accent-foreground`; `--color-accent-fg` é o token do `:root`, e
-token do `:root` não vira utilitário sozinho. Escrever `text-accent-fg` não é
-erro — é NADA: a regra não é emitida, o elemento não recebe `color`, e o texto
-herda a cor da página. Como a mesma `className` trazia `bg-accent`, que existe, o
-resultado era fundo da marca com letra da página.
+The class `text-accent-fg` **never existed**. The `@theme inline` bridges the gap with the
+name `--color-accent-foreground`; `--color-accent-fg` is the token for `:root`, and
+`:root` token does not become a utility on its own. Writing `text-accent-fg` is not
+error — is NOTHING: the rule is not issued, the element does not receive `color`, and the text
+inherits the page color. As the same `className` brought `bg-accent`, which exists, the
+The result was the brand's background with the page's font.
 
-Medido no CSS que o dev server servia: `bg-accent` 24 vezes, `text-accent-fg`
-**zero**. Numa instalação com marca escura (`#062b46`, cliente real) isso deu
-escuro sobre escuro em 9 lugares de 6 arquivos — aba do histórico, dia de hoje na
-grade, dia e horário escolhidos na marcação. Com a paleta Sage padrão o defeito
-existia igual, só menos gritante, e por isso ninguém viu.
+Measured in the CSS that the dev server served: `bg-accent` 24 times, `text-accent-fg`
+**zero**. In an installation with a dark brand (`#062b46`, real customer) this resulted in
+dark on dark in 9 places in 6 files — history tab, today in
+grid, day and time chosen when booking. With the standard Sage palette the defect
+It was the same, just less obvious, and that's why no one saw it.
 
-| caso | prioridade | estado |
+| case | priority | status |
 |---|---|---|
-| Toda classe de cor usada em componente corresponde a chave do `@theme inline` | `[P0]` | **PASS**, congelado em `tests/unit/tailwind-tokens.test.ts`. A guarda deriva a lista de proibidos do próprio CSS (token do `:root` sem ponte), não de lista digitada — no nascimento o conjunto era exatamente um: `accent-fg`. Sabotagem provada nas duas direções |
-| A letra sobre `bg-accent` passa no contraste, nos dois temas, com marca de cliente | `[P0]` | **PASS** por medição de token: `#062b46` dá 14.57 no claro e 6.97 no escuro; a auditoria completa da marca deu **0 reprovas** em 18 + 26 pares |
-| As telas internas de `/app` medidas na tela, em instalação com marca | `[P0]` | **CONTINUA NÃO COBERTO.** Este defeito foi achado por leitura de CSS e por print de usuário, não por sonda. A lacuna que o produziu segue aberta |
+| Every color class used in a component corresponds to the key `@theme inline` | `[P0]` | **PASS**, frozen at `tests/unit/tailwind-tokens.test.ts`. The guard derives the prohibited list from the CSS itself (`:root` token without a bridge), not from a typed list — at birth the set was exactly one: `accent-fg`. Sabotage proven in both directions |
+| The lyrics about `bg-accent` contrast, in both themes, with the client's brand | `[P0]` | **PASS** by token measurement: `#062b46` gives 14.57 in light and 6.97 in dark; the brand's full audit gave **0 failures** in 18 + 26 pairs |
+| The `/app` internal screens measured on the screen, in branded installation | `[P0]` | **CONTINUES NOT COVERED.** This defect was found by reading CSS and by user print, not by probe. The gap that produced it remains open |
 
-### O defeito que só o antes/depois encontrou: o rótulo colado no campo
+### The defect that only the before/after found: the label pasted on the field
 
-O `space-*` inverteu o lado da margem — e isso não é cosmético:
+`space-*` has reversed the margin side — and this is not cosmetic:
 
 ```
 v3:  .space-y-2 > :not([hidden]) ~ :not([hidden])   { margin-top }      ← filho SEGUINTE
 v4:  :where(.space-y-2 > :not(:last-child))         { margin-block-end } ← filho ANTERIOR
 ```
 
-Num grupo `<Label>` + campo, o filho anterior é o **rótulo**. E `<label>` nasce
-`display: inline`, que **ignora margem vertical** — a margem do grupo evaporava.
-Medido: todo grupo de formulário perdia exatamente um `--space-N`, e a tela de
-boas-vindas ficava 24px mais curta, com rótulo colado no campo. Zero erro, zero
-teste vermelho, no meio de 91 arquivos alterados.
+In a group `<Label>` + field, the previous child is the **label**. And `<label>` is born
+`display: inline`, which **ignores vertical margin** — the group margin evaporated.
+Measured: every form group lost exactly one `--space-N`, and the
+welcome was 24px shorter, with a label pasted in the field. Zero error, zero
+red test, in the middle of 91 changed files.
 
-Conserto em `components/ui/label.tsx`: `inline-block` na classe base. Não é
-`block` porque medi os dois — `inline-block` preserva a largura shrink-to-fit que
-o `inline` dava e fica a **4px** do que o v3 rendia, contra 10px do `block`.
+Fix in `components/ui/label.tsx`: `inline-block` in the base class. It is not
+`block` because I measured both — `inline-block` preserves the shrink-to-fit width that
+`inline` yielded and is **4px** of what v3 yielded, versus 10px for `block`.
 
-| caso | prioridade | estado |
+| case | priority | status |
 |---|---|---|
-| O respiro entre rótulo e campo sobrevive à migração | `[P0]` | **PASS**, medido: 8px nos dois lados |
-| Rótulo inline não volta | `[P0]` | **PASS**, `tests/unit/tailwind-tokens.test.ts` — e provado por sabotagem: revertendo a classe, o teste reprova |
-| O `<label>` CRU tem o mesmo defeito, e o componente consertado não o alcança | `[P0]` | **PASS.** A sonda achou 1 na tela; a varredura estática achou **10** em 3 arquivos (`app/app/audit`, `webhooks/CapturasTab`, `onboarding/funil`), todos primeiro filho de `space-y-*`. Corrigidos, e a varredura virou teste — também provado por sabotagem. Confirmado depois na tela: **zero** filhos inline em container `space-*` nas 7 telas provadas |
-| Diferença residual de 4px por grupo | — | **CONHECIDA e não fechada.** É o `leading-none` da própria classe do rótulo finalmente valendo — enquanto ele era `inline`, quem mandava na altura da linha era o strut do pai. Fechar exige tirar o `leading-none`: decisão de design, não de migração |
-| `<option>` de `<select>` nativo perde 2px de `padding-left` e o fundo branco do popup | — | **MEDIDO, impacto visual NÃO PROVADO.** O preflight do v4 zera `padding` em `*` (o v3 não zerava). São 10 `<select>` no produto; o popup é desenhado pelo SO, então o Playwright não o captura |
-| `outline-none` → `outline-hidden` muda `outlineStyle` de `solid` para `none` em 2 campos | — | **ESPERADO, não é regressão.** O v3 punha contorno transparente SEMPRE; o v4 só sob `forced-colors`. O indicador de foco visível sempre foi o `ring`, e a regra `forced-colors` do `globals.css` cobre o resto |
-| Paleta default (amber, emerald) muda de sRGB para oklch | — | **NÃO MEDIDO** se o desvio é perceptível. São ~20 elementos, todos de aviso/estado |
-| Telas internas (`/app`, kanban, inbox, contatos) | — | **NÃO COBERTO**, mesmo motivo de antes: instalação fresca redireciona para o onboarding |
+| The breath between label and field survives migration | `[P0]` | **PASS**, measured: 8px on both sides |
+| Inline label does not return | `[P0]` | **PASS**, `tests/unit/tailwind-tokens.test.ts` — and proven by sabotage: reversing the class, the test fails |
+| The `<label>` CRU has the same defect, and the repaired component does not reach it | `[P0]` | **PASS.** The probe found 1 on the screen; static scan found **10** in 3 files (`app/app/audit`, `webhooks/CapturasTab`, `onboarding/funil`), all first child of `space-y-*`. Corrected, and the scan became a test — also proven to be sabotage. Confirmed later on the screen: **zero** inline children in container `space-*` on the 7 screens tested |
+| Residual difference of 4px per group | — | **KNOWN and not closed.** It's the `leading-none` of the label's own class finally taking effect — while it was `inline`, the parent's strut was in charge of the line height. Closing requires removing `leading-none`: design decision, not migration |
+| `<option>` of native `<select>` loses 2px of `padding-left` and the white background of the popup | — | **MEASURED, visual impact NOT PROVEN.** The v4 preflight resets `padding` to `*` (the v3 did not reset). There are 10 `<select>` in the product; the popup is designed by the OS, so Playwright doesn't capture it |
+| `outline-none` → `outline-hidden` changes `outlineStyle` from `solid` to `none` in 2 fields | — | **EXPECTED, it's not a regression.** The v3 ALWAYS put a transparent outline; the v4 only under `forced-colors`. The visible focus indicator has always been the `ring`, and the `forced-colors` of the `globals.css` rule covers the rest |
+| Default palette (amber, emerald) changes from sRGB to oklch | — | **NOT MEASURE** if the deviation is noticeable. There are ~20 elements, all warning/status |
+| Internal screens (`/app`, kanban, inbox, contacts) | — | **NOT COVERED**, same reason as before: fresh install redirects to onboarding |
 
-### O risco que o dono do projeto nomeou antes da migração, medido
+### The risk that the project owner named before the migration, measured
 
-Na issue #239 o mantenedor deixou um aviso específico: uma varredura de "tokens
-sem consumidor" apontaria `duration-fast/base/slow` como mortos, e deletar o
-bloco `transitionDuration` **apagaria a transição de todo botão, input, textarea
-e badge do produto** — em silêncio, com `typecheck`, `lint`, `test:unit`,
-`invariants` e `build-and-size` verdes, porque `grep -rn toHaveScreenshot tests/`
-devolve zero.
+In issue #239 the maintainer left a specific warning: a scan of "tokens
+without consumer" would point out `duration-fast/base/slow` as dead, and delete the
+`transitionDuration` block **would delete the transition of every button, input, textarea
+and product badge** — silently, with `typecheck`, `lint`, `test:unit`,
+`invariants` and `build-and-size` green, because `grep -rn toHaveScreenshot tests/`
+returns zero.
 
-No Tailwind 4 o risco é maior que no 3, e por um motivo novo: **não existe espaço
-de tema `--duration-*`**. Um `@theme inline` não tem onde declará-los, e a
-tradução ingênua do config os perderia sem erro nenhum. Aqui eles viraram
-`@utility` explícito em `app/globals.css`.
+In Tailwind 4 the risk is greater than in 3, and for a new reason: **there is no space
+theme `--duration-*`**. A `@theme inline` has nowhere to declare them, and the
+naive translation of the config would lose them without any error. Here they turned
+`@utility` explicit in `app/globals.css`.
 
-| caso | prioridade | estado |
+| case | priority | status |
 |---|---|---|
-| Botão e campo mantêm a duração de transição | `[P0]` | **PASS**, medido em elemento real nas duas versões ao mesmo tempo: `transitionDuration` = `0.12s` no `<button type="submit">` e no `<input type="email">` do login, idêntico em v3 e v4 |
-| `duration-base` / `duration-slow` não aparecem no CSS construído | — | **ESPERADO, não é regressão.** Nenhum arquivo os usa, e o Tailwind só emite classe usada — no v3 era igual. O `--duration-slow` que o `.card-pulse` consome é a **variável**, não a classe, e continua no `:root` |
+| Button and field maintain transition duration | `[P0]` | **PASS**, measured in real element in both versions at the same time: `transitionDuration` = `0.12s` in `<button type="submit">` and `<input type="email">` of the login, identical in v3 and v4 |
+| `duration-base` / `duration-slow` do not appear in the constructed CSS | — | **EXPECTED, it's not regression.** No file uses them, and Tailwind only emits used classes — in v3 it was the same. The `--duration-slow` that `.card-pulse` consumes is the **variable**, not the class, and continues into the `:root` |
 
-### As provas versionadas
+### Versioned tests
 
-Só os quatro pares que sustentam uma afirmação — o resto das capturas é artefato
-de execução e não entra no repositório (a regra é de
-`tests/unit/evidencia-citada.test.ts`, e ela reprovou esta entrega antes de eu
-podar). Para regerar todas: suba as duas versões e rode
+Only the four pairs that support a claim — the rest of the captures are artifacts
+execution and does not enter the repository (the rule is
+`tests/unit/evidencia-citada.test.ts`, and she failed this delivery before I
+prune). To regenerate them all: upload both versions and run
 `tests/sonda-tailwind-4-antes-depois.ts`.
 
-| par | o que ele prova |
+| pair | what does it prove |
 |---|---|
-| `tailwind-4/antes/02-onboarding-welcome-claro.png` → `tailwind-4/depois/02-onboarding-welcome-claro.png` | O respiro entre rótulo e campo. É aqui que o defeito do `<label>` inline aparecia: a página inteira 24px mais curta, três grupos colados |
-| `tailwind-4/antes/02-onboarding-welcome-escuro.png` → `tailwind-4/depois/02-onboarding-welcome-escuro.png` | O tema escuro sobrevive à troca do `@theme inline` — mesma tela, tokens escuros resolvendo |
-| `tailwind-4/antes/05-onboarding-ia-escuro.png` → `tailwind-4/depois/05-onboarding-ia-escuro.png` | O cartão de aviso âmbar, que concentra as classes de opacidade revividas e a paleta default que passou a oklch |
-| `tailwind-4/antes/01-login-claro.png` → `tailwind-4/depois/01-login-claro.png` | A tela mais simples do produto, com borda, foco e anel — o controle: se algo básico tivesse quebrado, quebraria aqui |
+| `tailwind-4/antes/02-onboarding-welcome-claro.png` → `tailwind-4/depois/02-onboarding-welcome-claro.png` | The breather between label and field. This is where the `<label>` inline defect appeared: the entire page 24px shorter, three groups pasted together |
+| `tailwind-4/antes/02-onboarding-welcome-escuro.png` → `tailwind-4/depois/02-onboarding-welcome-escuro.png` | Dark theme survives `@theme inline` switch — same screen, dark tokens resolving |
+| `tailwind-4/antes/05-onboarding-ia-escuro.png` → `tailwind-4/depois/05-onboarding-ia-escuro.png` | The amber warning card, which contains the revived opacity classes and the default palette that became oklch |
+| `tailwind-4/antes/01-login-claro.png` → `tailwind-4/depois/01-login-claro.png` | The simplest screen in the product, with border, focus and ring — the control: if something basic had broken, it would break here |
 
-**Armadilha que custou duas medições falsas.** Sonda que injeta `<div
-class="p-7">` por JavaScript não mede nada: a classe nunca esteve na fonte, o
-scanner nunca a viu, e o zero medido é artefato da sonda. Pelo mesmo motivo, o
-primeiro elemento com `class="border"` da tela de login é o `<input>`
-autofocado — ele casa `focus-visible:border-accent-500` e devolve a cor do
-foco. A sonda só mede elemento real, e pula elemento em foco e elemento que já
-traga classe de cor própria.
+**Trap that cost two false measurements.** Probe that injects `<div
+class="p-7">` by JavaScript does not measure anything: the class was never in the source, the
+scanner never saw it, and the measured zero is an artifact of the probe. For the same reason, the
+first element with `class="border"` on the login screen is `<input>`
+autofocused — it matches `focus-visible:border-accent-500` and returns the color of the
+focus. The probe only measures real element, and skips element in focus and element that already
+bring own color class.
 
 ---
 
-## O campo que oferecia hoje e o servidor recusava (2026-09-03)
+## The field I offered today and the server refused (2026-09-03)
 
-Achado de varredura adversarial contra o PR #496, no SHA `f700f3e1`. Mesma tela
-do #496 — **Conexões › Proteção de envio** —, campo ao lado do que ele acabara
-de consertar, e o mesmo desfecho para quem opera: a ficha inteira deixa de
-salvar.
+Adversarial scan finding against PR #496, in SHA `f700f3e1`. Same screen
+from #496 — **Connections › Send Protection** —, field next to the one he just finished
+to repair, and the same outcome for those who operate: the entire record stops working.
+save.
 
-`<input type="date">` fala em dia LOCAL; `AntiBanSheet` encaixa o dia escolhido
-às 12h UTC (meia-noite viraria o dia anterior a oeste); e a guarda do schema
-comparava esse encaixe com `Date.now()` — um DIA contra um RELÓGIO.
+`<input type="date">` speaks of a LOCAL day; `AntiBanSheet` fits the chosen day
+at 12:00 UTC (midnight would turn the day before west); and schema custody
+I compared this fit with `Date.now()` — a DAY against a CLOCK.
 
-| régua | recusa começa | recusa para | quem sente |
+| ruler | refusal begins | refusal to | who feels |
 |---|---|---|---|
-| dia que a tela mostra (`America/Sao_Paulo`, UTC−3) | 03:00 UTC | 12:00 UTC | 00:00 às 09:00 no relógio de quem opera |
-| dia UTC (o que o `max` do campo oferecia, vindo de `toISOString()`) | 00:00 UTC | 12:00 UTC | as primeiras 12 horas UTC do dia |
+| day the screen shows (`America/Sao_Paulo`, UTC−3) | 03:00 UTC | 12:00 UTC | 00:00 to 09:00 on the operator's clock |
+| day UTC (what the `max` of the field offered, coming from `toISOString()`) | 00:00 UTC | 12:00 UTC | the first 12 UTC hours of the day |
 
-Medido varrendo as 48 meias-horas do dia com relógio falso, chamando o schema
-real com a carga exata que a tela monta — não pela tela: **NÃO MEDIDO** pelo
-browser num ambiente fresco estilo VPS. O que a varredura de horas prova é a
-fronteira; o que ela não prova é o que o operador vê quando ela dispara.
+Measured by sweeping the 48 half-hours of the day with a fake clock, calling the schema
+actual with the exact load that the screen mounts — not by the screen: **NOT MEASURED** by
+browser in a cool VPS-style environment. What the hour sweep proves is the
+border; What it doesn't prove is what the operator sees when it fires.
 
-**A lição, e ela não é sobre fusos.** O produto oferece o dia num campo e o
-recusa no servidor: a mesma classe do controle decorativo, ao contrário — não é
-o controle que não faz nada, é o limite do campo que promete o que a outra ponta
-nega. Toda validação de data merece a pergunta *"as duas pontas falam do mesmo
-dia, ou uma delas fala de instante?"*.
+**The lesson, and it is not about time zones.** The product offers the day in a field and the
+refusal on the server: the same class as the decorative control, in reverse — it is not
+the control that does nothing, is the limit of the field that promises what the other end
+denies. Every date validation deserves the question *"both ends talk about the same
+day, or does one of them speak of an instant?"*.
 
-**Onde mais essa pergunta cabe** (levantado, **não medido**, e fora do escopo do
-conserto): `lib/kanban/filters.ts` e `lib/automation/throttle.ts` derivam "hoje"
-de `toISOString().slice(0, 10)`, que é o dia UTC. Se algum deles compara com dia
-local, é a mesma classe.
-## J21 — Uma loja no México escolhe sua moeda `[P0]` (2026-09-04)
+**Where else does this question fit** (surveyed, **not measured**, and outside the scope of the
+fix): `lib/kanban/filters.ts` and `lib/automation/throttle.ts` derive from "today"
+from `toISOString().slice(0, 10)`, which is the UTC day. If any of them compare with day
+local, it is the same class.
+## J21 — A store in Mexico chooses its currency `[P0]` (2026-09-04)
 
-Migration 0208 dá a `organizations` uma coluna `currency`; o resto do frente
-(seletor, herança no catálogo, formatação) não valia nada sem provar pela tela
-que a escolha sobrevive e que o preço sai do jeito certo — a mesma armadilha
-que o seletor de idioma do perfil já teve antes desta feature: campo que
-aceita clique e não muda nada.
+Migration 0208 gives `organizations` a column `currency`; the rest of the front
+(selector, inheritance in the catalog, formatting) was worth nothing without proving it on the screen
+that the choice survives and that the price comes out just right — the same trap
+that the profile language selector already had before this feature: field that
+accepts click and doesn't change anything.
 
-Banco: `supabase/baseline.sql` reaplicado no Supabase local (idempotente —
-`add column if not exists`, confirmado sem perda de dado na única organização
-que já existia). `pnpm e2e:build && pnpm test:e2e -- moeda-da-organizacao`,
-Chromium real, login com MFA real.
+Database: `supabase/baseline.sql` reapplied to local Supabase (idempotent —
+`add column if not exists`, confirmed without data loss in the single organization
+that already existed). `pnpm e2e:build && pnpm test:e2e -- moeda-da-organizacao`,
+Real Chromium, real MFA login.
 
-| Caso | Prioridade | Resultado |
+| Case | Priority | Result |
 |---|---|---|
-| Trocar para peso mexicano em Configurações › Organização e RECARREGAR a página | `[P0]` | **PASS.** `#currency` mostra `MXN` depois do `page.reload()` — não só depois de salvar. Evidência: `evidence/moeda-da-organizacao/moeda-01-antes.png`, `evidence/moeda-da-organizacao/moeda-02-mxn-salvo.png`, `evidence/moeda-da-organizacao/moeda-03-mxn-apos-reload.png` |
-| Produto cadastrado com a organização em MXN mostra o preço na convenção mexicana | `[P0]` | **PASS.** `$249.90` — ponto decimal, cifrão na frente. **Não** `MXN 249,90`, que era o que `comoMoeda()` (removida neste PR) mostrava: a asserção nega esse texto explicitamente, porque uma spec que só checasse "o preço apareceu" teria passado verde com o defeito antigo. Evidência: `evidence/moeda-da-organizacao/moeda-04-produto-mxn.png` |
+| Switch to Mexican Peso in Settings › Organization and RELOAD the page | `[P0]` | **PASS.** `#currency` shows `MXN` after `page.reload()` — not just after saving. Evidence: `evidence/moeda-da-organizacao/moeda-01-antes.png`, `evidence/moeda-da-organizacao/moeda-02-mxn-salvo.png`, `evidence/moeda-da-organizacao/moeda-03-mxn-apos-reload.png` |
+| Product registered with the organization in MXN shows the price at the Mexican convention | `[P0]` | **PASS.** `$249.90` — decimal point, dollar sign in front. **No** `MXN 249,90`, which was what `comoMoeda()` (removed in this PR) showed: the assertion explicitly denies this text, because a spec that only checked "the price appeared" would have passed green with the old defect. Evidence: `evidence/moeda-da-organizacao/moeda-04-produto-mxn.png` |
 
-**Achado de infraestrutura, não desta feature:** `pnpm e2e:build` falhou na
-primeira tentativa com `Cannot find module '@tailwindcss/postcss'` — o merge de
-`upstream/main` trouxe a migração para Tailwind 4 (`package.json` já
-declarava a dependência), mas `pnpm install` não tinha rodado depois. `pnpm
-install` + `pnpm build` (exit 0) resolveram antes de tentar o e2e de novo.
+**Infrastructure finding, not this feature:** `pnpm e2e:build` failed
+first try with `Cannot find module '@tailwindcss/postcss'` — the merge of
+`upstream/main` brought the migration to Tailwind 4 (`package.json` already
+declared the dependency), but `pnpm install` had not run afterwards. `pnpm
+install` + `pnpm build` (exit 0) resolved before trying e2e again.
 
-**Achado de doutrina, não desta feature:** o piso de Postgres mudou de pg17
-para pg15 no mesmo merge (PR #422, `tests/unit/baseline-no-piso-do-postgres.test.ts`
-novo). Conferido: a migration 0208 não usa nada exclusivo de pg17 (só `ADD
-COLUMN`, `UPDATE`, `ALTER COLUMN`, um bloco `DO` com `pg_constraint`), e
-`scripts/test-db.sh` já sobe `pgvector/pgvector:pg15` — os `pnpm test:db`
-anteriores desta sessão já corriam contra o piso certo, mesmo antes deste
-achado.
+**Finding of doctrine, not of this feature:** the floor of Postgres changed pg17
+to pg15 in the same merge (PR #422, `tests/unit/baseline-no-piso-do-postgres.test.ts`
+new). Checked: migration 0208 does not use anything exclusive to pg17 (only `ADD
+COLUMN`, `UPDATE`, `ALTER COLUMN`, um bloco `DO` com `pg_constraint`), and
+`scripts/test-db.sh` already goes up `pgvector/pgvector:pg15` — the `pnpm test:db`
+previous sessions of this session were already running against the right floor, even before this
+found.
 
-### [P0] Organizações: criar, convidar e alternar (comunidade 360)
+### [P0] Organizations: create, invite and switch (360 community)
 
-- Porta: `TenantSwitcher` → **Gerenciar organizações**, inclusive com uma membership, somente platform admin.
-- `organizacoes-criacao-convite-e-cache.spec.ts`: organização A única → formulário cria B e vínculo do criador → link copiável e validade sem Resend → inbox A→B→A com contatos distinguíveis e novo documento → responsável aceita convite e chega a B. Seeds exclusivos locais; nenhuma pessoa real recebe mensagem.
-- Rodada de correção 1: navegador em produção verde; contatos verificados dentro de `[data-conversation-id]` (o banner de canal não vale como prova da lista). Evidência adicional da falha de troca registrada no relatório local da Task1.
-- Recuperação após resposta perdida: três respostas reais pós-commit abortadas, novo clique conserva chave, ID e link; recibo legado forjado é ignorado pelo handler. Falha de rede na troca libera a guarda e mantém cookie, organização e inbox. Proteção do recibo (INSERT/UPDATE/DELETE/TRUNCATE e namespaces LGPD/MCP) coberta em `organizacoes-recibo-confiavel.test.ts`.
-- Aceite preserva `invited_by`; replay não regrava papel ativo e convite anterior/legado não desfaz revogação. Prova no banco em `organizacoes-criacao-e-convite.test.ts`; resposta antiga em voo e troca de usuário cobertas em `organizacoes-cache-por-contexto.test.tsx`.
-- Recuperação: falha de entrega mantém link; convite vencido pode ser reemitido em Equipe. Troca recusada mostra erro e mantém organização anterior. Onboarding conserva saída para outra organização (spec existente).
-- Execução local em produção passou no commit `815f59ea`: criação, cópia real do link, aceite e A→B→A. Guarda de transição medida com `getBoundingClientRect`/`getComputedStyle`; sentinela confirma novo documento. Screenshots em `.superpowers/evidence/comunidade-360/` (`criacao-convite`, `transicao-para-A/B`, `inbox-volta-a`, `aceite-na-org-b`); comandos e limites em `.superpowers/sdd/comunidade-360/task-1-report.md`.
-
-
-## Acompanhamento administrativo por sessão (Task2, 2026-09-05)
-
-- [P0] Administração → organização B → acompanhamento full → dados B → editar contato → audit do ator real → sair → A sem cache antigo.
-- [P0] Somente leitura B, inclusive administrador físico B: inbox navega sem marcar lida/enviar; API comum e administração recusam escrita.
-- [P0] Expiração/revogação: nenhuma volta silenciosa a A; saída continua disponível após perder plataforma.
-- Duas abas da mesma sessão acompanham início/fim e dados B/A; sessão distinta da mesma pessoa não recebe grant/contexto da observadora.
-- [P0] B com onboarding incompleto abre shell com banner/saída em ambos os modos; acesso direto ao wizard retorna ao app, sem concluir setup.
-- Receiver HTTP do transporte configurado confirma reconexão full (stop/create/start), readonly sem recepção e outra sessão operando A. Não é prova de envio de mensagem WhatsApp.
-- Fonte de prova: `tests/e2e/suporte-temporario.spec.ts`, produção local: jornada ampliada passou em produção local (21,2 s), incluindo zero403 espontâneo, banner medido e screenshot sem toast residual.
-- Achado visual: consulta auxiliar de automático exigia agent e gerava toast403 para viewer; hook passou a respeitar permissão efetiva e mantém dado desconhecido, sem ampliar RBAC.
-- DB: `tests/invariants/suporte-temporario.test.ts` prova grant,TTL,MFA,restrições DML/RPC e callbacks; não confundir com a jornada frontend.
+- Port: `TenantSwitcher` → **Manage organizations**, including with a membership, platform admin only.
+- `organizacoes-criacao-convite-e-cache.spec.ts`: organization A only → form creates B and creator link → copyable link and validity without Resend → inbox A→B→A with distinguishable contacts and new document → person responsible accepts invitation and reaches B. Local exclusive seeds; no real person receives message.
+- Fix round 1: browser in green production; verified contacts within `[data-conversation-id]` (the channel banner is not valid as proof of the list). Additional evidence of the switch failure recorded in the Task1 local report.
+- Recovery after lost response: three real post-commit responses aborted, new click preserves key, ID and link; forged legacy receipt is ignored by the handler. Network failure in the exchange releases the custody and maintains cookie, organization and inbox. Receipt protection (INSERT/UPDATE/DELETE/TRUNCATE and namespaces LGPD/MCP) covered in `organizacoes-recibo-confiavel.test.ts`.
+- Accept preserves `invited_by`; replay does not rewrite active role and previous/legacy invitation does not undo revocation. Test at the bank at `organizacoes-criacao-e-convite.test.ts`; old answer in flight and user switching covered in `organizacoes-cache-por-contexto.test.tsx`.
+- Recovery: delivery failure maintains link; Expired invitation can be reissued in Team. Refused exchange shows error and maintains previous organization. Onboarding conserves output to another organization (existing spec).
+- Local execution in production passed commit `815f59ea`: creation, real copy of the link, accept and A→B→A. Transition guard measured with `getBoundingClientRect`/`getComputedStyle`; sentry confirms new document. Screenshots at `.superpowers/evidence/comunidade-360/` (`criacao-convite`, `transicao-para-A/B`, `inbox-volta-a`, `aceite-na-org-b`); commands and limits in `.superpowers/sdd/comunidade-360/task-1-report.md`.
 
 
-## Interface por membro e convite — comunidade 360
+## Administrative monitoring per session (Task2, 2026-09-05)
 
-- [P0] Convite emitido pela tela com interface selecionada antes do aceite; sem serviço de e-mail o link permite entrar na home calculada. Replay do convite preserva ajuste posterior do administrador.
-- [P1] Dois membros com mesmo papel veem apresentações diferentes. Outro administrador edita pela Equipe; evento real de Realtime atualiza a navegação sem logout nem perda de formulário aberto.
-- [P1] Seleção apenas de destino hub-only mantém porta no desktop/mobile e resultados úteis no ⌘K; sino oculto não monta consulta. URL autorizada oculta continua acessível; endpoint privilegiado continua 403.
-- Spec: `tests/e2e/interface-por-vinculo.spec.ts`; imagens/trace locais em `.superpowers/evidence/comunidade-360/`. Resultado executado e limitações ficam no report da Task3.
+- [P0] Administration → organization B → full monitoring → data B → edit contact → real actor audit → exit → A without old cache.
+- [P0] Read only B, including physical administrator B: inbox navigates without marking read/send; Common API and administration refuse writing.
+- [P0] Expiration/revocation: no silent return to A; exit remains available after losing platform.
+- Two tabs of the same session track start/end and B/A data; distinct session by the same person does not receive grant/context from the observer.
+- [P0] B with incomplete onboarding opens shell with banner/exit in both modes; direct access to the wizard returns to the app, without completing setup.
+- Receiver HTTP of the configured transport confirms full reconnection (stop/create/start), readonly without reception and another session operating A. It is not proof of sending the WhatsApp message.
+- Source of evidence: `tests/e2e/suporte-temporario.spec.ts`, local production: extended journey passed in local production (21.2 s), including spontaneous zero403, measured banner and screenshot without residual toast.
+- Visual finding: automatic auxiliary query required agent and generated toast403 for viewer; hook now respects effective permission and keeps unknown data, without expanding RBAC.
+- DB: `tests/invariants/suporte-temporario.test.ts` proves grant,TTL,MFA,DML/RPC restrictions and callbacks; not to be confused with the frontend journey.
 
 
-## Comunidade 360 — encerramento e memória (Task4)
+## Interface by member and invitation — community 360
 
-Spec: `tests/e2e/encerramento-atendimento.spec.ts`. Banco Supabase aplicado pelo baseline, frontend de produção e receiver HTTP local. Execução final FIX3-r1: **2 casos passaram em 20,7s**, com traces persistentes em `.superpowers/evidence/comunidade-360/task4-browser-fix3-r1/` e screenshots carregadas inspecionadas.
+- [P0] Invitation issued by the screen with interface selected before acceptance; Without an email service, the link allows you to access the calculated home page. Replay of the invitation preserves later adjustment by the administrator.
+- [P1] Two members with the same role see different presentations. Another admin edits for the Team; Realtime event updates navigation without logout or loss of open form.
+- [P1] Hub-only target selection keeps port on desktop/mobile and results useful on ⌘K; hidden bell does not mount query. Hidden authorized URL remains accessible; privileged endpoint remains 403.
+- Spec: `tests/e2e/interface-por-vinculo.spec.ts`; local images/trace at `.superpowers/evidence/comunidade-360/`. Executed result and limitations are in the Task3 report.
 
-| Caso | Prioridade | Prova |
+
+## Comunidade 360 — closure and memory (Task4)
+
+Spec: `tests/e2e/encerramento-atendimento.spec.ts`. Bank Supabase applied by baseline, production frontend and local HTTP receiver. Final run FIX3-r1: **2 cases passed in 20.7s**, with traces persisted at `.superpowers/evidence/comunidade-360/task4-browser-fix3-r1/` and uploaded screenshots inspected.
+
+| Case | Priority | Proof |
 |---|---|---|
-| Fechar conversa preserva demanda e outro canal | P0 | UI Fechar, consulta estado e screenshot carregada |
-| Registrar desfecho explicitamente | P0 | Formulário no painel vigente, revisão CAS |
-| Novo inbound volta à fila com demanda nova | P0 | Ingestão persistida, fila, assumir e responder pelo composer |
-| Memória mantém fatos e rotula histórico | P1 | Notas duráveis no painel; checkpoint/mensagens antigas fora do contexto corrente em teste DB |
-| Trabalho antigo não envia após close/reopen | P0 | Tool e sink canônico contra receiver HTTP real; controle positivo do transporte |
-| Concorrência e tenant | P0 | Invariantes DB: inbound simultâneo, CAS, dois tenants e merge com duas conexões |
+| Closing conversation preserves demand and another channel | P0 | UI Close, status query and screenshot loaded |
+| Record outcome explicitly | P0 | Form in current panel, CAS review |
+| New inbound returns to the queue with new demand | P0 | Persisted ingest, queue, take over and respond by composer |
+| Memory keeps facts and labels history | P1 | Durable notes on the panel; checkpoint/old messages outside the current context in DB test |
+| Old job doesn't send after close/reopen | P0 | Tool and canonical sink against real HTTP receiver; positive transport control |
+| Competition and tenant | P0 | DB invariants: simultaneous inbound, CAS, two tenants and merge with two connections |
 
-Limite operacional: a revalidação acontece imediatamente antes do efeito. Um transporte que já aceitou a mensagem não é desfeito pelo encerramento posterior.
+Operational limit: revalidation takes place immediately before the effect. A transport that has already accepted the message is not undone by later termination.
 
 
-Task4 fix1 — `encerramento-atendimento.spec.ts` amplia a prova: formulário conserva seleção durante refetch; histórico de desfecho em ES; resposta a caso antigo registra aviso e referência preservados na Central, sem link cru e com zero envio extra (projeção autorizada de navegação pertence à Task5); silêncio usa mensagem persistida pelo PostgREST (legado/reabertura não autorizam, entrada nova vigente autoriza). Execução final passou; logs/evidência no relatório Task4. A corrida real close/refetch → conversa null → perda do formulário foi corrigida preservando draft e CAS capturada no painel. Troca real de contato/conversa descarta o draft; conflito exige Cancelar/reabrir. Browser aguarda atribuição efetiva (Atendente/Liberar, sem Sem responsável) antes de responder e também prova reabertura/fechamento manual.
+Task4 fix1 — `encerramento-atendimento.spec.ts` extends the proof: form preserves selection during refetch; history of ES outcome; response to old case records notice and reference preserved in the Center, without raw link and with zero extra sending (authorized navigation projection belongs to Task5); silence uses message persisted by PostgREST (legacy/reopening does not authorize, new current entry does). Final execution passed; logs/evidence in the Task4 report. The real race close/refetch → null conversation → form loss was fixed by preserving draft and CAS captured in the panel. Real exchange of contact/conversation rules out the draft; conflict requires Cancel/reopen. Browser waits for effective assignment (Attendant/Release, without Responsible) before responding and also tries manual reopening/closing.
 
-Capturas selecionadas: `evidence/comunidade-360/task4-conversa-fechada-demanda-aberta.png`, `evidence/comunidade-360/task4-reaberto-respondido.png`, `evidence/comunidade-360/task4-caso-obsoleto-aviso.png` e `evidence/comunidade-360/task4-historico-es.png`.
+Selected captures: `evidence/comunidade-360/task4-conversa-fechada-demanda-aberta.png`, `evidence/comunidade-360/task4-reaberto-respondido.png`, `evidence/comunidade-360/task4-caso-obsoleto-aviso.png` and `evidence/comunidade-360/task4-historico-es.png`.
 
-### Comunidade 360 — Central de avisos com contexto (Task 5)
+### Comunidade 360 — Notice center with context (Task 5)
 
-[P1] `tests/e2e/central-avisos-destino.spec.ts`: aviso de conversa → contexto real → F5 → Back ainda aberto → resolver → Resolvidos → reabrir; contato e referência removida; links sob RLS em `own`/`own_and_unassigned`, outro responsável e outro tenant; manager/admin/viewer e bearer sem sessão; destino autorizado mesmo oculto no menu; desktop/mobile com medidas e screenshot carregado. Executado em 2026-09-06: quatro cenários passaram no build de produção do QA isolado, incluindo clique que abre o dossiê do negócio no funil certo e mobile em espanhol. Provas selecionadas: `evidence/comunidade-360/task5-desktop.png` e `evidence/comunidade-360/task5-mobile.png`, com medidas JSON ao lado. Comandos, logs e limites em `.superpowers/sdd/comunidade-360/task-5-report.md`.
+[P1] `tests/e2e/central-avisos-destino.spec.ts`: conversation warning → real context → F5 → Back still open → resolve → Resolved → reopen; contact and reference removed; links under RLS at `own`/`own_and_unassigned`, another person responsible and another tenant; manager/admin/viewer and bearer without session; authorized destination even hidden in the menu; desktop/mobile with measurements and screenshot uploaded. Run on 2026-09-06: four scenarios passed the isolated QA production build, including click that opens the deal dossier in the right pipeline and mobile in Spanish. Selected tests: `evidence/comunidade-360/task5-desktop.png` and `evidence/comunidade-360/task5-mobile.png`, with JSON measurements alongside. Commands, logs and limits in `.superpowers/sdd/comunidade-360/task-5-report.md`.
 
-O link vem da projeção autenticada `lib/ai/inbox-destino.ts`; não muda o status do aviso. Modelos de canal abrem a área de templates de Conexões/Parceiro, e referências técnicas sem tela recebem orientação. O recorte humano do Radar passa a usar a RLS de lead/conversa na Task6, conforme contrato em `docs/architecture/ponte-agendamento-followup.md`.
+The link comes from the authenticated projection `lib/ai/inbox-destino.ts`; does not change the status of the warning. Channel templates open the Connections/Partner template area, and screenless technical references receive guidance. Radar's human cutout starts using the lead/conversation RLS in Task6, as per the contract in `docs/architecture/ponte-agendamento-followup.md`.
 
-## Comunidade 360 — Agenda, presença e recuperação (Task6)
+## Comunidade 360 — Agenda, presence and recovery (Task6)
 
-Executado em 2026-09-06 no QA isolado, build de produção do produto `bfa2ab2f`, baseline fresco preservado e migrations até0224: **7 casos passaram em1,2min**, um worker e nenhum retry, na spec `tests/e2e/agenda-presenca-recuperacao.spec.ts` (basename registrado no CI). Originais e sete traces permanecem em `.superpowers/evidence/comunidade-360/task6-browser-r3/`; as duas rodadas anteriores não foram sobrescritas.
+Executed on 2026-09-06 in isolated QA, production build of product `bfa2ab2f`, fresh baseline preserved and migrations until0224: **7 cases passed in 1.2min**, one worker and no retry, in spec `tests/e2e/agenda-presenca-recuperacao.spec.ts` (basename registered in CI). Originals and seven traces remain at `.superpowers/evidence/comunidade-360/task6-browser-r3/`; the previous two rounds were not overwritten.
 
-| Jornada | Prioridade | Prova executada |
+| Journey | Priority | Test performed |
 |---|---|---|
-| Inbox → compromisso → Central → detalhe antigo | P0 | Contato/conversa vinculados pela tela; cron abre aviso; snooze e presença humana com mensagem/ator persistidos |
-| Datas PT/ES em navegador inglês/Honolulu | P1 | GET traz São Paulo; intervalo29/08 23h30→30/08 00h30 contrasta com29/08 16h30→17h30 do browser; seletor real troca idioma sem mudar instantes/autoria/revisão |
-| Gestão configura prazos e falta recuperável | P0 | Configuração persistida; Faltou → evento pending → cron drain → done/recibo started → UI; replay conserva inscrição e inbound interrompe |
-| Ausência de configuração e outro fluxo ativo | P0 | Impedimento terminal legível, sem começar recuperação tardia quando a vaga abre |
-| Receiver com inline/daemon e interrupção no preparo | P0 | Nos dois sentidos, um recebimento e um avanço por intenção mesmo após callback indisponível; aquisição antiga não envia;1001 pendências antes do protetor não escondem proteção; PG/Supabase concordam e nenhum envio novo ocorre |
-| Radar com RLS real | P0 | Lead fora do pool frio, demanda sem lead com conversa visível, own/own_and_unassigned e gestão/suporte; contagens respeitam acesso |
-| Duas sessões e rascunho antigo | P0 | Outra sessão remarca; polling bloqueia cancelamento até descarte/revisão; confirmação atual cancela; cleanup termina sem erro |
+| Inbox → appointment → Center → old detail | P0 | Contact/conversation linked via the screen; cron opens warning; snooze and human presence with persisted message/actor |
+| PT/ES dates in English/Honolulu browser | P1 | GET brings São Paulo; interval29/08 23:30→30/08 00:30 contrasts with29/08 16:30→17:30 of the browser; real selector changes language without changing instants/authorship/review |
+| Management sets deadlines and recoverable shortages | P0 | Persisted configuration; Missed → event pending → cron drain → done/recibo started → UI; replay preserves subscription and inbound interrupts |
+| Lack of configuration and other active flow | P0 | Readable terminal impediment, without starting late recovery when vacancy opens |
+| Receiver with inline/daemon and interruption in preparation | P0 | In both directions, a reception and an advance by intention even after an unavailable callback; old acquisition does not send; 1001 pending items before the protector do not hide protection; PG/Supabase agree and no new submissions occur |
+| Radar with real RLS | P0 | Lead outside the cold pool, demand without lead with visible conversation, own/own_and_unassigned and management/support; counts respect access |
+| Two sessions and old draft | P0 | Another session reschedules; polling blocks cancellation until discard/review; current confirmation cancels; cleanup ends without error |
 
-Achado visual da primeira rodada: detalhe PT usava idioma/fuso do navegador. FIX4 usa idioma canônico e fuso existente do compromisso, incluindo dia final; três controles de draft/CAS permanecem. As seis capturas carregadas finais foram abertas pelo autor/controlador, e o controlador confirmou ausência de novo defeito no recorte. Painel desktop:384px dentro de viewport1280, scrollWidth=clientWidth=383; mobile:292,5px dentro de390, scrollWidth=clientWidth=292; visibility=visible em todas.
+Visual finding from the first round: detail PT used browser language/zone. FIX4 uses the appointment's existing canonical language and time zone, including end day; three draft/CAS controls remain. The final six uploaded captures were opened by the author/controller, and the controller confirmed the absence of a new defect in the clipping. Desktop panel:384px within viewport1280, scrollWidth=clientWidth=383; mobile:292.5px within390, scrollWidth=clientWidth=292; visibility=visible in all.
 
-Evidências selecionadas, copiadas sem edição dos originais:
+Selected evidence, copied without editing from the originals:
 
-- Presença: `evidence/comunidade-360/task6-presenca-desktop.png` e `evidence/comunidade-360/task6-presenca-mobile.png`.
-- Datas em português: `evidence/comunidade-360/task6-datas-pt-BR-desktop.png` e `evidence/comunidade-360/task6-datas-pt-BR-mobile.png`.
-- Datas em espanhol: `evidence/comunidade-360/task6-datas-es-desktop.png` e `evidence/comunidade-360/task6-datas-es-mobile.png`.
-- Medidas, origem e SHA256 das seis capturas: `evidence/comunidade-360/task6-medidas.json`.
+- Presence: `evidence/comunidade-360/task6-presenca-desktop.png` and `evidence/comunidade-360/task6-presenca-mobile.png`.
+- Dates in Portuguese: `evidence/comunidade-360/task6-datas-pt-BR-desktop.png` and `evidence/comunidade-360/task6-datas-pt-BR-mobile.png`.
+- Dates in Spanish: `evidence/comunidade-360/task6-datas-es-desktop.png` and `evidence/comunidade-360/task6-datas-es-mobile.png`.
+- Measurements, origin and SHA256 of the six captures: `evidence/comunidade-360/task6-medidas.json`.
 
-Prova DB integral preservada:166 arquivos/1310 casos passaram, mais1expected fail/1skip, com INSTALL/UPDATE PG15 e teardown. Cobre desfecho/CAS/recibo privado, inbound fora de ordem, transação anterior à confirmação, loop/callback velho, retenção, lease/retry/aviso e isolamento/ACL. Nenhum SQL mudou no FIX4. Receiver HTTP é real e local; não prova pareamento/entrega de WhatsApp real, consentimento Google ou convite entregue. Logs e reconciliação em `.superpowers/sdd/comunidade-360/task-6-report.md`.
+Full DB proof preserved: 166 files/1310 cases passed, plus 1expected fail/1skip, with INSTALL/UPDATE PG15 and teardown. Covers outcome/CAS/private receipt, out-of-order inbound, pre-commit transaction, old loop/callback, hold, lease/retry/notice, and isolation/ACL. No SQL has changed in FIX4. HTTP Receiver is real and local; does not prove actual WhatsApp pairing/delivery, Google consent, or delivered invitation. Logs and reconciliation at `.superpowers/sdd/comunidade-360/task-6-report.md`.
 
-## Comunidade 360 — Seleção de agendas e reconciliação Google (Task7)
+## Comunidade 360 — Agenda selection and reconciliation Google (Task7)
 
-**Jornada executada:2casos PASS em25,0s,exit0**, output local `task7-browser-r2`, build de produção6726941e e Supabase55431/55432. `tests/e2e/agenda-google-sync.spec.ts` está registrada no CI. Usa sessão real do produto e receiver HTTP controlado, sem conta Google externa. O controlador abriu as nove capturas finais e medidas, sem novo achado visual; validação concluída, aguardando re-review FIX4/aprovação da Task7.
+**Journey executed: 2 PASS cases in 25.0s, exit0**, local output `task7-browser-r2`, production build6726941e and Supabase55431/55432. `tests/e2e/agenda-google-sync.spec.ts` is registered with the CI. Uses real product session and controlled HTTP receiver, without external Google account. The controller opened the final nine captures and measured them, with no new visual findings; Validation completed, awaiting re-review FIX4/Task7 approval.
 
-| Jornada | Prioridade | Resultado observado |
+| Journey | Priority | Observed result |
 |---|---|---|
-| Selecionar fontes e destino entre contas | P0 | PASS — salva pela tela e espera PATCH200/refetch; um destino na segunda conta, reader sem escrita. Cartão/10h bloqueados e12h disponível → fonte desmarcada → cartão some,10h abre confirmação e12h/cache permanecem; desktop/mobile medidos |
-| Retentar publicação indisponível | P0 | PASS — botão do detalhe → RPC autenticada → mesma consulta de candidatos do cron contra PostgREST, após50 vínculos anonimizados → executor com receiver HTTP → sucesso visível |
-| Horários divergentes | P0 | PASS — intenção local usa slot oferecido pela rota canônica; mudança remota gera comparação → escolha pela tela aplica horário Google e conserva título e tupla original, apesar da troca de destino; sem PATCH remoto adicional |
+| Select sources and destination across accounts | P0 | PASS — saves the screen and waits PATCH200/refetch; a destination on the second account, reader without writing. Card/10h blocked and12h available → source unchecked → card disappears,10h opens confirmation and12h/cache remains; desktop/mobile measured |
+| Retry publication unavailable | P0 | PASS — detail button → authenticated RPC → same cron candidate query against PostgREST, after 50 anonymized links → executor with HTTP receiver → visible success |
+| Divergent schedules | P0 | PASS — local intent uses slot offered by the canonical route; remote change generates comparison → choice on the screen applies time Google and preserves title and original tuple, despite the change of destination; without additional remote PATCH |
 
-Capturas versionadas, sem edição e idênticas aos originais:
+Versioned captures, unedited and identical to the originals:
 
-- Fonte ocupada: `evidence/comunidade-360/task7-fonte-ocupada-grade.png` e `evidence/comunidade-360/task7-fonte-ocupada-horarios.png` —12h enquadrado no painel.
-- Seleção salva: `evidence/comunidade-360/task7-selecao.png` e `evidence/comunidade-360/task7-selecao-mobile.png`.
-- Fonte retirada: `evidence/comunidade-360/task7-fonte-retirada-grade.png` e `evidence/comunidade-360/task7-fonte-retirada-horarios.png` —10h selecionado e12h preservado.
-- Publicação e decisão: `evidence/comunidade-360/task7-publicado.png`, `evidence/comunidade-360/task7-conflito.png` e `evidence/comunidade-360/task7-resolvido-mobile.png`.
+- Busy source: `evidence/comunidade-360/task7-fonte-ocupada-grade.png` and `evidence/comunidade-360/task7-fonte-ocupada-horarios.png` —12h framed in the panel.
+- Saved selection: `evidence/comunidade-360/task7-selecao.png` and `evidence/comunidade-360/task7-selecao-mobile.png`.
+- Source removed: `evidence/comunidade-360/task7-fonte-retirada-grade.png` and `evidence/comunidade-360/task7-fonte-retirada-horarios.png` —10h selected and 12h preserved.
+- Publication and decision: `evidence/comunidade-360/task7-publicado.png`, `evidence/comunidade-360/task7-conflito.png` and `evidence/comunidade-360/task7-resolvido-mobile.png`.
 
-`evidence/comunidade-360/task7-medidas.json` registra origem, SHA256 e medidas das nove capturas, sem overflow horizontal. O controle12h tem altura44 e interseção integral com a viewport nos dois painéis. A r1 e seus dois diagnósticos de fixture/espera foram preservados, com reconciliação em `.superpowers/sdd/comunidade-360/task-7-report.md`; nenhuma assertion ou regra de produto foi relaxada para fechar a r2.
+`evidence/comunidade-360/task7-medidas.json` records origin, SHA256 and measurements of the nine captures, without horizontal overflow. The 12h control has height44 and intersects integrally with the viewport in both panels. r1 and its two fixture/standby diagnostics were preserved, with reconciliation at `.superpowers/sdd/comunidade-360/task-7-report.md`; no assertions or product rules were relaxed to close r2.
 
-Gates de produto preservados: unit integral706arquivos/7622PASS+1expected fail; DB integral169arquivos/1348PASS+1expected fail+1skip, INSTALL/UPDATE PG15; typecheck/lint/cercas/build verdes. Claims, callbacks tardios, escrita aceita sem resposta, edição local concorrente, RSVP/412, cursor e redação são exercitados contra banco e receiver. FIX4 passou typecheck/lint da spec e browser no mesmo build. AfterAll e sonda0|0 confirmaram limpeza; app/receiver efêmeros encerrados.0224/0225 aplicadas e imutáveis no QA. Receiver local comprova transporte/estados; não comprova consentimento Google real, pareamento WhatsApp ou convite entregue.
+Preserved product gates: integral unit706files/7622PASS+1expected failure; Full DB169files/1348PASS+1expected fail+1skip, INSTALL/UPDATE PG15; typecheck/lint/cercas/build verde. Claims, late callbacks, writing accepted without response, concurrent local editing, RSVP/412, cursor and writing are exercised against bank and receiver. FIX4 passed typecheck/lint from the spec and browser in the same build. AfterAll and probe0|0 confirmed cleanliness; closed ephemeral app/receiver.0224/0225 applied and immutable in QA. Local receiver proves transportation/states; does not prove actual Google consent, WhatsApp pairing, or delivered invitation.
 
-## Comunidade 360 — Google Meet e entrega transacional (Task8)
+## Comunidade 360 — Google Meet and transactional delivery (Task8)
 
-Browser r3 passou **2 jornadas/30,0s**, appprodução3013, sessão e PostgREST reais no QA55431/55432, com receivers HTTP locais. Produto8539a815 e spec b73cc573. Root abriu e aprovou as nove capturas e suas medidas; os defeitos de consulta de telefone e destino da Central encontrados em r2 foram corrigidos e receberam regressões. Não se alega conta Google real, OAuth, convite externo ou entrega na rede WhatsApp.
+Browser r3 spent **2 journeys/30.0s**, appproduction3013, real session and PostgREST on QA55431/55432, with local HTTP receivers. Product8539a815 and spec b73cc573. Root opened and approved the nine catches and their measurements; The Central destination and phone query defects found in r2 have been fixed and given regressions. No account is claimed to be real Google, OAuth, external invitation or delivery to the WhatsApp network.
 
-| Caminho | Prioridade | Prova atual |
+| Path | Priority | Current test |
 | --- | --- | --- |
-| Link pendente, pronto, copiar/abrir e falha/retry | P0 | UI cria por slot oferecido, mostra pending sem URL, recebe ready do executor, expõe href válido e copia para clipboard real; failure/retry chega pela Central e preserva identidade Google |
-| Autorização de entrega com destino visível | P0 | UI mostra Maria Meet antes do clique; consumer real entrega ao chat e à sessão da fixture, revision/request observados conferidos. SQL prova owner/ator/org/suporte/MFA negativos, sem ampliar o browser |
-| Canal indisponível e replay | P0 | Consumer/gates/ledger/handler/adapter reais com SQL e receiver HTTP local; queued não significa sent; aceite anterior reconcilia mesmo após expirar/remover autorização de IA, sem HTTP novo, enquanto ausência de aceite continua bloqueada |
-| Atendimento encerra/reabre | P0 | UI fecha; inbound canônico reabre MESMO UUID; novo clique cria outra intenção/job e segundo POST. Ledger accepted real e job done antigos permanecem byte-equivalentes em seus snapshots; fronteira original preserva no-op |
-| Link solicitado por humano em conversa sob controle humano | P0 | UI autoriza e HTTP chega com assignee user, silêncio, force_human e allowlist preservados. Dois payloads medem texto, destinatário e sessão. Booking automático bloqueado e demais negativos seguem medidos em DB |
-| Aquisição antiga/cancelamento/redação concorrente | P0 | Reclaim e cancelamento antes do sink barram POST; redação durante POST aceito impede callback reidratar link/prévia |
-| Solicitação Google incerta | P0 | POST aceito sem resposta conserva requestId; GET reconhece recibo sem reconhecer remarcação ainda não enviada |
-| Acesso LGPD aos novos dados | P0 | Coletor paginado com tenant/titular/referência validada; testes renderizam PDF real, extraem entregas/avisos em múltiplas páginas e preservam controlador/DPO, sem payload/claim/marca |
+| Link pending, ready, copy/open and fail/retry | P0 | UI creates per offered slot, shows pending without URL, receives ready from executor, exposes valid href and copies to real clipboard; failure/retry arrives via Central and preserves identity Google |
+| Delivery authorization with visible destination | P0 | UI shows Maria Meet before click; real consumer delivers to chat and fixture session, revision/request observed checked. SQL proves negative owner/ator/org/suporte/MFA, without expanding the browser |
+| Channel unavailable and replay | P0 | Real consumer/gates/ledger/handler/adapter with SQL and local HTTP receiver; queued does not mean sent; previous acceptance reconciles even after AI authorization expires/removes, without new HTTP, while no acceptance remains blocked |
+| Service closes/reopens | P0 | UI closes; canonical inbound reopens SAME UUID; new click creates another intention/job and second POST. Old ledger accepted real and job done remain byte-equivalent in their snapshots; original border preserves no-op |
+| Link requested by human in conversation under human control | P0 | UI authorizes and HTTP arrives with assignee user, silence, force_human and allowlist preserved. Two payloads measure text, recipient and session. Automatic booking blocked and other negatives are still measured in DB |
+| Old acquisition/cancellation/competing newsroom | P0 | Reclaim and cancel before sink stops POST; writing during POST accepted prevents callback rehydrate link/preview |
+| Request Google uncertain | P0 | POST accepted without response preserves requestId; GET recognizes receipt without recognizing markdown not yet sent |
+| Access LGPD to new data | P0 | Collector paginated with validated tenant/holder/reference; tests render real PDF, extract deliveries/warnings on multiple pages and preserve controller/DPO, without payload/claim/mark |
 
-| Captura inspecionada | Evidência |
+| Inspected catch | Evidence |
 | --- | --- |
 | Pending desktop | `evidence/comunidade-360/task8-pending-desktop.png` |
 | Pending mobile | `evidence/comunidade-360/task8-pending-mobile.png` |
-| Ready/copiar desktop | `evidence/comunidade-360/task8-ready-desktop.png` |
-| Ready mobile | `evidence/comunidade-360/task8-ready-mobile.png` |
-| Envio concluído | `evidence/comunidade-360/task8-sent-desktop.png` |
-| Nova autorização após reabrir | `evidence/comunidade-360/task8-reopened-mobile.png` |
-| Falha desktop | `evidence/comunidade-360/task8-failure-desktop.png` |
-| Falha mobile | `evidence/comunidade-360/task8-failure-mobile.png` |
-| Retry concluído mobile | `evidence/comunidade-360/task8-retry-ready-mobile.png` |
-| Prévia do PDF LGPD | `evidence/comunidade-360/task8-lgpd-export-preview.png` |
+| Ready/copy desktop | `evidence/comunidade-360/task8-ready-desktop.png` |
+| Mobile ready | `evidence/comunidade-360/task8-ready-mobile.png` |
+| Shipping completed | `evidence/comunidade-360/task8-sent-desktop.png` |
+| New authorization after reopening | `evidence/comunidade-360/task8-reopened-mobile.png` |
+| Desktop crash | `evidence/comunidade-360/task8-failure-desktop.png` |
+| Mobile failure | `evidence/comunidade-360/task8-failure-mobile.png` |
+| Retry completed mobile | `evidence/comunidade-360/task8-retry-ready-mobile.png` |
+| PDF Preview LGPD | `evidence/comunidade-360/task8-lgpd-export-preview.png` |
 
-`evidence/comunidade-360/task8-medidas.json` contém origem, hashes e medidas reais. Seção Meet com335px no desktop1440 e243,5px no mobile390; sem overflow horizontal, controles na viewport. A aquisição do job no browser é SQL manual restrita à fixture: prova consumer/ledger/HTTP, não o scheduler completo. Incerteza, opt-out, revogação, claim antigo, cancelamento e redação durante HTTP permanecem nas provas DB/receiver; não são atribuídos às duas jornadas UI.
+`evidence/comunidade-360/task8-medidas.json` contains origin, hashes and real measurements. Meet section with 335px on desktop1440 and 243.5px on mobile390; no horizontal overflow, controls in the viewport. The acquisition of the job in the browser is manual SQL restricted to the fixture: proof consumer/ledger/HTTP, not the complete scheduler. Uncertainty, opt-out, revocation, old claim, cancellation and redaction during HTTP remain in the DB/receiver tests; are not assigned to the two UI journeys.
 
-Testes: `tests/e2e/agenda-google-meet.spec.ts`, `tests/invariants/agenda-meet.test.ts`, `tests/invariants/agenda-meet-export.test.ts`, `tests/unit/agenda-meet*.test.ts*` e `tests/unit/lgpd-pdf-meet.test.ts`. Unit integral710arquivos/7671PASS+1expectedfail; DB integral171arquivos/1386PASS+1expectedfail+1skip, INSTALL/UPDATE PG15. Após o reparo runtime,75casos focados/type/lint e novo build/browser passaram; sem repetição do DB sem delta SQL.0226 aplicada/imutável no QA, junto com0224/0225. Limpeza0organizações/0usuários meet-ui, app/receivers/pools encerrados e namespace demo preservado. Histórico e limites completos em `.superpowers/sdd/comunidade-360/task-8-report.md`.
+Testes: `tests/e2e/agenda-google-meet.spec.ts`, `tests/invariants/agenda-meet.test.ts`, `tests/invariants/agenda-meet-export.test.ts`, `tests/unit/agenda-meet*.test.ts*` and `tests/unit/lgpd-pdf-meet.test.ts`. Unit integral710files/7671PASS+1expectedfail; Full DB171files/1386PASS+1expectedfail+1skip, INSTALL/UPDATE PG15. After runtime repair, 75cases focused/type/lint and new build/browser passed; no DB repeat without delta SQL.0226 applied/immutable in QA, along with0224/0225. Cleaned up 0organizations/0users meet-ui, app/receivers/pools closed and demo namespace preserved. Full history and limits at `.superpowers/sdd/comunidade-360/task-8-report.md`.
 
-### Autonomia e revisão de respostas (Task9)
+### Autonomy and review of responses (Task9)
 
-- [P0] Agente sem publicação: salvar versão, testar cenário e ver candidata/propostas sem mensagem operacional. Mesmo ritual de abertura, compactação e fechamento; provedor controlado deve ser identificado como tal.
-- [P0] Recuperação do agente legado: escolher canal/modelo/credencial explicitamente; preservar prompt/RAG e qualquer versão humana existente. Falta de configuração mostra reparo, nunca “no ar”.
-- [P1] Assistido: inbound gera sugestão; editar/aprovar/rejeitar na conversa. Aprovação autoriza só texto e preserva autonomia/assignment/silêncio; mudanças de contexto tornam a sugestão obsoleta.
-- [P1] Pausar e retomar: ponteiro publicado permanece; assistência manual continua. Troca de modo em voo impede efeitos automáticos obsoletos.
-- Provas Task9 em preparação: `tests/invariants/autonomia-replies.test.ts`, `lib/agent-engine/agent/preview.test.ts`. Evidência browser será registrada após revisão e aplicação da migration0227 no QA.
+- [P0] Agent without publication: save version, test scenario and see candidate/proposals without operational message. Same opening, compacting and closing ritual; controlled provider must be identified as such.
+- [P0] Legacy agent recovery: choose channel/model/credential explicitly; preserve prompt/RAG and any existing human version. Lack of configuration shows repair, never “on air”.
+- [P1] Assisted: inbound generates suggestion; edit/approve/reject in the conversation. Approval authorizes text only and preserves autonomy/assignment/silence; context changes make the suggestion obsolete.
+- [P1] Pause and resume: published pointer remains; manual assistance continues. In-flight mode switching prevents stale automatic effects.
+- Task9 tests in preparation: `tests/invariants/autonomia-replies.test.ts`, `lib/agent-engine/agent/preview.test.ts`. Browser evidence will be recorded after review and application of migration0227 in QA.
 
-## J25 — Instalar e usar uma extensão declarativa publicada após o build `[P0]`
+## J25 — Install and use a declarative extension published after build `[P0]`
 
-Specs: `tests/e2e/extensoes-declarativas.spec.ts` e `tests/e2e/extensoes-recuperacao.spec.ts`.
-Estado: **as duas passaram inteiras em 16/09/2026**, sobre o build `mpuyz81eEv5s9QLf96iqr` gerado do
-commit `2bce4b7ec` — a branch já integrada com a `main` —, a principal em 39,1 s e a de recuperação em
-16,6 s, rodando sozinhas depois de duas tentativas mortas por ambiente (a fixture recebeu
-`Processing this request timed out` com a máquina em load 53; depois o servidor de teste foi morto
-com 0,06 GB livres). A primeira vez que passaram inteiras foi em 15/09, sobre o build
-`ALAqeLI0VQJi4bpWWFbUL` do commit `5a19ce8fa`. Foram sete
-rodadas até lá: quatro defeitos da própria prova (espera por URL que a aba já tinha, seletor
-`data-slot` que o Card do repositório não tem, clique no cabeçalho rolado para fora da vista, prazo
-de 5 s em asserções que dependem de duas idas ao servidor) e um defeito de produto que só ela achou
-(a aba original não recarregava depois que outra aba reconciliava o recibo). Entre `5a19ce8fa` e o
-HEAD, `git diff --stat b4b186219..HEAD -- app lib components` só mostra arquivos de voz vindos da
-`main`, um comentário e as frases de voz no dicionário — nada do caminho das extensões. A fixture
-recusa credenciais fora das portas locais dedicadas, cria usuários e organizações exclusivos,
-publica dois pacotes pelo CLI depois de encontrar `.next/BUILD_ID` e inicia o catálogo HTTP real em
-`127.0.0.1:56331`, com SQLite e PID próprios.
+Specs: `tests/e2e/extensoes-declarativas.spec.ts` and `tests/e2e/extensoes-recuperacao.spec.ts`.
+Estado: **both passed in full on 09/16/2026**, on the build `mpuyz81eEv5s9QLf96iqr` generated from
+commit `2bce4b7ec` — the branch already integrated with `main` —, the main one in 39.1 s and the recovery one in
+16.6 s, running alone after two dead attempts per environment (the fixture received
+`Processing this request timed out` with the machine at load 53; then the test server was killed
+with 0.06 GB free). The first time they passed in full was on 09/15, about the build
+`ALAqeLI0VQJi4bpWWFbUL` from commit `5a19ce8fa`. There were seven
+rounds until then: four defects in the test itself (wait for URL that the tab already had, selector
+`data-slot` that the repository Card does not have, click on the header scrolled out of view, deadline
+of 5 s in assertions that depend on two visits to the server) and a product defect that only she found
+(the original tab would not reload after another tab reconciled the receipt). Between `5a19ce8fa` and the
+HEAD, `git diff --stat b4b186219..HEAD -- app lib components` only shows voice files coming from the
+`main`, a comment and the voice phrases in the dictionary — nothing in the way of extensions. The fixture
+refuses credentials outside dedicated local ports, creates unique users and organizations,
+publishes two packages via the CLI after finding `.next/BUILD_ID` and starts the actual HTTP catalog at
+`127.0.0.1:56331`, with SQLite and own PID.
 
-| Caso | Prioridade | Prova prevista |
+| Case | Priority | Expected test |
 |---|---|---|
-| Admitir arquivo revisado e instalar pela UI | P0 | Catálogo exportado pelo CLI; origem, revisão, SHA-256, instante e bytes conferidos no SQLite, no HTTP e no banco do CRM |
-| Resposta da instalação perdida depois do commit | P0 | `route.fetch()` completa a rota real e só a resposta ao navegador é abortada; o recibo local reconcilia uma única instalação persistida |
-| Pacote alterado após exportar o catálogo | P0 | O SQLite troca um byte depois da exportação e antes da admissão pela UI, preservando o tamanho; o HTTP entrega SHA divergente do arquivo admitido, o recibo guarda `extension_digest_mismatch` e nenhuma instalação nasce |
-| Storage indisponível antes do pedido | P0 | Falha restrita ao namespace dos recibos bloqueia a UI antes de qualquer POST ou nova operação; após restaurar o Storage e recarregar, a instalação volta a estar disponível |
-| Resposta perdida reconciliada em outra aba | P0 | O UUID aparece no namespace ator+organização antes do fetch; outra aba lê a conclusão e remove o mesmo recibo, com um único POST e uma instalação |
-| Cancelar durante download real | P0 | A segunda aba vê o recibo `preparing` e cancela enquanto metade do corpo continua aberta; a entrega tardia termina como `cancelled` e não publica instalação |
-| Socket interrompido | P0 | O receiver entrega parte dos bytes publicados e encerra o socket; a UI mostra falha e próxima tentativa, o recibo guarda `extension_download_failed` e nenhuma instalação nasce |
-| Configurar e ativar somente na organização A | P0 | Densidade compacta e descrição oculta persistem; B não recebe vínculo, card ou acesso direto ao guia |
-| Troca concorrente entre abas | P0 | Uma aba carregada em A envia a organização esperada; após outra aba trocar a sessão para B, o salvamento recebe 409, recarrega o contexto e não cria vínculo em B nem altera A |
-| Usar o guia até o núcleo | P0 | Card do hub CRM abre o guia; Enter no botão revalidado abre Tarefas; tarefa criada e concluída pela UI pertence somente a A |
-| Desativar, revalidar aba antiga e reativar | P0 | URL e ação já abertas passam a recusar; reativação preserva a configuração anterior |
-| Trocar A/B pelo seletor e desligar o catálogo | P0 | `tenant-switcher-item-<id>` muda o contexto; conteúdo instalado continua vindo do banco local com o catálogo indisponível |
-| Papéis sem gestão | P0 | `agent` e `viewer` veem a tela sem controles de mutação; POST/PUT diretos respondem 403 sem criar operação |
-| Desktop, móvel e teclado | P1 | Capturas em `.superpowers/evidence/extensoes-integracao/e2e/`, viewport móvel de 390 px, sem overflow horizontal nem erro de console; trace ligado |
-| Tema escuro e espanhol | P1 | Controles reais mudam tema e idioma; tela em espanhol mantém o aviso explícito quando um texto do pacote usa fallback português, sem overflow; capturas complementares ficam em `e2e/recuperacao/` |
-| Auditoria visível | P0 | Banco identifica ator e organização nas ações `extension.*`; `/admin/audit` filtra pelos controles canônicos e mostra `extension.configured` |
+| Admit revised file and install via UI | P0 | Catalog exported by CLI; origin, revision, SHA-256, instant and bytes checked in SQLite, in HTTP and in the CRM database |
+| Installation response lost after commit | P0 | `route.fetch()` completes the actual route and only the response to the browser is aborted; local receipt reconciles a single persisted installation |
+| Package changed after exporting catalog | P0 | SQLite swaps a byte after export and before admission by the UI, preserving size; HTTP delivers SHA that differs from the admitted file, the receipt saves `extension_digest_mismatch` and no installation is created |
+| Storage unavailable before ordering | P0 | Failure restricted to the receipts namespace blocks the UI before any POST or new operation; after restoring Storage and reloading, the installation is available again |
+| Lost answer reconciled in another tab | P0 | The UUID appears in the actor+organization namespace before the fetch; another tab reads the completion and removes the same receipt, with a single POST and an install |
+| Cancel during actual download | P0 | The second tab sees the receipt `preparing` and cancels it while half the body remains open; late delivery ends as `cancelled` and does not publish installation |
+| Socket stopped | P0 | The receiver delivers part of the published bytes and closes the socket; the UI shows failure and next attempt, the receipt saves `extension_download_failed` and no installation is born |
+| Configure and activate only in organization A | P0 | Compact density and hidden description persist; B does not receive a link, card or direct access to the guide |
+| Competitor switching between tabs | P0 | A loaded tab in A sends the expected organization; after another tab switches the session to B, the save receives 409, reloads the context and does not create a link in B or change A |
+| Use the guide to the core | P0 | CRM hub card opens the guide; Entering the revalidated button opens Tasks; task created and completed by the UI belongs only to A |
+| Deactivate, revalidate old tab and reactivate | P0 | URL and action already opened will be rejected; reactivation preserves the previous configuration |
+| Change A/B using the selector and turn off the catalog | P0 | `tenant-switcher-item-<id>` changes the context; installed content continues to come from the local bank with the catalog unavailable |
+| Unmanaged roles | P0 | `agent` and `viewer` see the screen without mutation controls; Direct POST/PUT respond 403 without creating operation |
+| Desktop, Mobile and Keyboard | P1 | Captures at `.superpowers/evidence/extensoes-integracao/e2e/`, 390 px mobile viewport, without horizontal overflow or console errors; trace on |
+| Dark and Spanish Theme | P1 | Real controls change theme and language; screen in Spanish maintains the explicit warning when a text in the package uses Portuguese fallback, without overflow; complementary captures are at `e2e/recuperacao/` |
+| Visible audit | P0 | Bank identifies actor and organization in actions `extension.*`; `/admin/audit` filters by canonical controls and shows `extension.configured` |
 
-Limite declarado: esta jornada prova o perfil declarativo e o catálogo local de ensaio. Não prova
-marketplace público, autoria criptográfica nem execução de código de pacote. Atualizar, desfazer,
-remover e reinstalar são o J26, abaixo. A escrita SQL direta sob RLS pertence à suíte de
-invariantes de banco desta integração.
+Declared Limit: This journey proves declarative profile and essay local catalogue. Does not prove
+public marketplace, cryptographic authoring, nor package code execution. Update, undo,
+remove and reinstall are J26, below. Direct SQL writing under RLS belongs to the
+bank invariants of this integration.
 
 
-## J26 — Atualizar, desfazer a última troca, remover e reinstalar uma extensão `[P0]`
+## J26 — Update, undo the last switch, remove and reinstall an extension `[P0]`
 
-Spec: `tests/e2e/extensoes-versao.spec.ts`. Fixture: `criarCatalogoDeVersoes` em
-`tests/e2e/fixtures/catalogo-extensoes.ts`, que publica a MESMA identidade em 1.0.0 e 1.1.0 depois
-de encontrar `.next/BUILD_ID`, serve pelo processo HTTP real em `127.0.0.1:56331` e sabe desligar e
-religar o catálogo no meio da jornada. Evidência: `evidence/extensoes/versao/` (oito capturas e o
-catálogo daquela rodada).
+Spec: `tests/e2e/extensoes-versao.spec.ts`. Fixture: `criarCatalogoDeVersoes` in
+`tests/e2e/fixtures/catalogo-extensoes.ts`, which publishes the SAME identity in 1.0.0 and 1.1.0 after
+to find `.next/BUILD_ID`, it serves the real HTTP process at `127.0.0.1:56331` and knows to disconnect and
+reconnect the catalog in the middle of the journey. Evidence: `evidence/extensoes/versao/` (eight captures and the
+catalog for that round).
 
-Estado: **passou inteira em 16/09/2026**, em 28,3 s, sobre o build `mpuyz81eEv5s9QLf96iqr` (do
-commit `2bce4b7ec`, a branch já integrada com a `main`), na mesma rodada das duas specs do J25. As
-capturas abaixo são dessa rodada. Antes dela: seis rodadas até a primeira vez inteira (sobre o build
-`FL9GZvWqPoj8aE9XSY2E_`, commit `213dee0d4`), cujos defeitos da própria prova estão listados abaixo,
-e duas repetições mortas por ambiente — uma na fixture com a máquina em load 53, outra com o servidor
-de teste morto por falta de memória.
+Estado: **completely passed on 09/16/2026**, in 28.3 s, on build `mpuyz81eEv5s9QLf96iqr` (from
+commit `2bce4b7ec`, the branch already integrated with `main`), in the same round as the two J25 specs. The
+Captures below are from this round. Before it: six rounds until the entire first turn (about the build
+`FL9GZvWqPoj8aE9XSY2E_`, commit `213dee0d4`), whose defects in the proof itself are listed below,
+and two dead repetitions per environment — one in the fixture with the machine at load 53, another with the server
+test dead due to lack of memory.
 
-| Caso | Prioridade | Prova |
+| Case | Priority | Proof |
 |---|---|---|
-| Admitir o catálogo com as duas versões e instalar a 1.0.0 | P0 | O catálogo oferece "Instalar versão revisada" para a 1.0.0 e "Atualizar para 1.1.0" para a mesma identidade, nunca uma segunda instalação; banco com revisão 1 e sem anterior |
-| Ativar em A; B sem nada | P0 | Vínculo de A ativo, revisão 1; B sem vínculo; o bloco "Em todas as organizações" diz "1 organização está com esta extensão ativa." |
-| Atualizar para 1.1.0 | P0 | O diálogo diz "1 organização tem esta extensão ativa e continua com ela ativa" (`evidence/extensoes/versao/1-confirmar-atualizacao.png`); banco em 1.1.0, revisão 2, com anterior; o vínculo de A segue ativo e com a mesma revisão; o guia de A mostra o card novo da 1.1.0 e o card estável (`evidence/extensoes/versao/2-guia-na-1.1.0.png`) |
-| Desfazer com o catálogo desligado | P0 | O processo do catálogo é encerrado antes; o diálogo nomeia a versão de destino e a contagem; banco volta à 1.0.0, revisão 3, sem nenhum download |
-| Aba antiga recusada | P0 | Outra sessão aberta antes do desfazer ainda mostra "volta para 1.0.0"; ao confirmar, recebe "A extensão mudou em outra sessão" e recarrega para "volta para 1.1.0" (`evidence/extensoes/versao/3-aba-antiga-recusada.png`); o banco continua na revisão 3 |
-| Remover | P0 | O diálogo diz "1 organização com ela ativa deixa de ver os guias agora" (`evidence/extensoes/versao/4-confirmar-remocao.png`); banco com `removed_at`, vínculo de A desligado com a marca da remoção; o guia aberto de A diz "removeu esta extensão de todas as organizações", sem "desativada nesta organização" e sem "Tentar novamente" (`evidence/extensoes/versao/5-guia-removido.png`); a gestão de A mostra "Removida"; a auditoria de A tem exatamente uma `extension.deactivated_by_removal` com `reason = installation_removed`, visível em `/app/audit` (`evidence/extensoes/versao/6-auditoria-da-organizacao.png`) |
-| Religar o catálogo, reinstalar e reativar em A | P0 | O catálogo oferece "Reinstalar versão 1.0.0"; o diálogo diz "1 organização a usava e não volta a vê-la sozinha"; banco sem remoção e sem anterior, revisão 5, na MESMA instalação; o card de A diz "Estava ativa até ser removida… Ative de novo" (`evidence/extensoes/versao/7-reinstalada-por-ativar.png`); ativar apaga a marca |
-| Atualização que falha no download | P0 | Com o catálogo desligado, o recibo desta identidade fica "Atualização · Falhou" com o motivo (`evidence/extensoes/versao/8-atualizacao-falhou.png`); banco com `extension_download_failed` e a instalação intacta; um `dispatched` do atualizador do core é aceito em seguida e encerrado na hora |
+| Admit the catalog with both versions and install 1.0.0 | P0 | The catalog offers "Install revised version" for 1.0.0 and "Upgrade to 1.1.0" for the same identity, never a second installation; bank with revision 1 and no previous |
+| Activate on A; B with nothing | P0 | A-bond active, revision 1; B no link; the "Across all organizations" block says "1 organization has this extension active." |
+| Update to 1.1.0 | P0 | The dialog says "1 organization has this extension active and continues to have it active" (`evidence/extensoes/versao/1-confirmar-atualizacao.png`); bank in 1.1.0, revision 2, with previous; A's link remains active and with the same review; A's guide shows the new card from 1.1.0 and the stable card (`evidence/extensoes/versao/2-guia-na-1.1.0.png`) |
+| Undo with catalog turned off | P0 | The catalog process ends early; the dialog names the target version and count; bank returns to 1.0.0, revision 3, without any downloads |
+| Old flap refused | P0 | Another session opened before the undo still shows "go back to 1.0.0"; when confirming, you receive "The extension changed in another session" and reload to "go back to 1.1.0" (`evidence/extensoes/versao/3-aba-antiga-recusada.png`); the bank continues in review 3 |
+| Remove | P0 | The dialogue says "1 organization with it active stops seeing the guides now" (`evidence/extensoes/versao/4-confirmar-remocao.png`); bank with `removed_at`, A link disconnected with removal mark; A's open guide says "removed this extension from all organizations", without "disabled in this organization" and without "Try again" (`evidence/extensoes/versao/5-guia-removido.png`); the management of the show "Removed"; A's audit has exactly one `extension.deactivated_by_removal` with `reason = installation_removed`, visible at `/app/audit` (`evidence/extensoes/versao/6-auditoria-da-organizacao.png`) |
+| Reconnect the catalog, reinstall and reactivate in A | P0 | The catalog offers "Reinstall version 1.0.0"; the dialogue says "1 organization used her and won't see her alone again"; seat without removal and without previous, revision 5, in the SAME installation; A's card says "It was active until removed… Activate again" (`evidence/extensoes/versao/7-reinstalada-por-ativar.png`); activating erases the mark |
+| Update failing to download | P0 | With the catalog turned off, the receipt for this identity reads "Update · Failed" with the reason (`evidence/extensoes/versao/8-atualizacao-falhou.png`); bench with `extension_download_failed` and installation intact; a `dispatched` from the core updater is then accepted and closed immediately |
 
-Defeitos da própria prova, medidos antes de mexer:
+Defects in the test itself, measured before moving:
 
-- página em segundo plano não anima no Chromium sem janela: depois de abrir o guia em outra página
-  do mesmo contexto, o clique na gestão esperava "estável" para sempre;
-- gravar o trace de uma jornada longa acontecia depois do corpo e estourava os 30 s globais: o
-  contexto da aba antiga passou a fechar no próprio passo, e o arquivo tem prazo próprio;
-- com a máquina em carga 100, o aviso de 4 s saía antes de o Playwright olhar: os avisos são
-  registrados ao entrar na página e conferidos pelo texto;
-- a Atividade recente lista recibos de rodadas anteriores, e um "Atualização · Falhou" antigo
-  satisfazia o filtro antes de a falha desta rodada existir: os filtros exigem a identidade;
-- com o Supabase sintético sobrecarregado (autenticação em 504, papel em 500), a gestão caía no
-  estado "Tentar novamente" e a prova esperava uma aba que só volta com esse clique: ela agora
-  clica como uma pessoa faria, registra cada nova tentativa como anotação e desiste depois de três.
+- background page does not animate in windowless Chromium: after opening the guide on another page
+  from the same context, the management click expected "stable" forever;
+- recording the trace of a long journey happened after the body and exceeded the global 30 s: the
+  context of the old tab now closes at its own pace, and the file has its own deadline;
+- with the machine at load 100, the 4 s warning went out before Playwright looked: the warnings are
+  registered when entering the page and checked by the text;
+- a Recent activity lists receipts from previous rounds, and an old "Update · Failed"
+  satisfied the filter before this round's failure existed: filters require identity;
+- with the overloaded synthetic Supabase (authentication at 504, role at 500), management fell into the
+  "Try again" state and the test expected a tab that only returns with this click: it now
+  clicks like a person would, records each new attempt as a note and gives up after three.
 
-Limite declarado: prova o perfil declarativo e o catálogo local de ensaio, com um só responsável
-pela instalação. Não prova duas pessoas administrando a instalação ao mesmo tempo (pedido de outro
-responsável, cancelamento cruzado); isso está nos testes de unidade da gestão e no invariante de
-banco `tests/invariants/extensoes-declarativas.test.ts`.
+Declared limit: proves the declarative profile and the local test catalogue, with a single person responsible
+by installation. Does not prove two people managing the installation at the same time (request from another
+responsible, cross cancellation); This is in the management unit tests and in the invariant of
+bank `tests/invariants/extensoes-declarativas.test.ts`.
 
 
 
-## Comunidade 360 — aceite integrado de 2026-09-06
+## Comunidade 360 — integrated acceptance of 2026-09-06
 
-Produto `7f1d0f3e`, integrado à main `ca895850`: as dez specs de organizações, suporte, interface por vínculo, encerramento, Central, presença/recuperação, Calendar, Meet, autonomia assistida e roteamento passaram juntas: **22 casos em 3,7 minutos**. A execução usa build de produção `F0cVqvOg8JuwVlWss4ijk`, banco QA local e receivers HTTP controlados; não comprova OAuth externo, WhatsApp pareado ou qualidade de modelo externo.
+Product `7f1d0f3e`, integrated into main `ca895850`: the ten specs of organizations, support, link interface, closure, Central, presence/recovery, Calendar, Meet, assisted autonomy and routing passed together: **22 cases in 3.7 minutes**. Execution uses production build `F0cVqvOg8JuwVlWss4ijk`, local QA database and controlled HTTP receivers; does not prove external OAuth, paired WhatsApp or external model quality.
 
-Evidência local preservada em `.superpowers/evidence/comunidade-360/final-qa-targeted-r4/` e log `.superpowers/sdd/comunidade-360/final-qa-targeted-r4.log`. A rodada inclui atualização concorrente da interface sem perder formulário, sugestão obsoleta sem confirmação antiga de sucesso e encerramento de suporte com retorno ao contexto original.
+Local evidence preserved in `.superpowers/evidence/comunidade-360/final-qa-targeted-r4/` and log `.superpowers/sdd/comunidade-360/final-qa-targeted-r4.log`. The round includes concurrent interface update without losing form, obsolete suggestion without old confirmation of success and termination of support with return to the original context.
 
-Validação integral do mesmo produto: 733 arquivos unitários / 7.911 casos aprovados + 1 falha esperada; 184 arquivos de banco / 1.466 casos aprovados + 1 falha esperada e 1 ignorado, com INSTALL e UPDATE; tipos, lint (0 erros, 344 avisos) e build aprovados. `lint:channels`, validadores shell e conferência de release também passaram. Os checks remotos continuam sendo condição do merge pelo revisor da PR #613.
+Full validation of the same product: 733 unit files / 7,911 approved cases + 1 expected failure; 184 database files / 1,466 approved cases + 1 expected failure and 1 ignored, with INSTALL and UPDATE; types, lint (0 errors, 344 warnings) and build approved. `lint:channels`, shell validators and release conference also passed. Remote checks continue to be a condition of the merge by PR reviewer #613.
 
-## J23 — Clientes pela agenda: o administrador liga, e quem tem horário vira cliente `[P1]` (2026-09-15)
+## J23 — Customers by appointment: the administrator calls, and whoever has an appointment becomes a customer `[P1]` (2026-09-15)
 
-Contribuição de @423313 (PR #867), com a decisão do dono: a regra nasce
-**desligada** em toda organização, e só um administrador a liga, em
-Configurações › Tipos de agendamento (migration 0262). A porta secundária é o
-rodapé da tela de Funis, que diz onde ligar enquanto estiver desligada.
+Contribution by @423313 (PR #867), with the owner's decision: the rule is born
+**off** in every organization, and only an administrator turns it on, in
+Settings › Schedule types (migration 0262). The secondary port is the
+footer of the Funis screen, which tells you where to call while it is offline.
 
-Spec: `tests/e2e/cliente-pela-agenda.spec.ts` (organização e admin próprios,
-criados e apagados pela spec — ligar a regra na organização compartilhada do CI
-etiquetaria os contatos das outras specs). Banco: `tests/invariants/cliente-nasce-do-agendamento.test.ts`.
+Spec: `tests/e2e/cliente-pela-agenda.spec.ts` (own organization and admin,
+created and deleted by the spec — turn on the rule in the shared CI organization
+would label the contacts of the other specs). Bank: `tests/invariants/cliente-nasce-do-agendamento.test.ts`.
 
-| Caso | Prioridade | Resultado |
+| Case | Priority | Result |
 |---|---|---|
-| J23.1 Marcar horário para um contato PELA AGENDA com a regra desligada: a lista de Contatos não mostra selo "Cliente", a célula Tags da linha não tem "cliente" e a ficha não tem o chip nem "Cliente desde" | `[P1]` | **PASS** — `evidence/cliente-pela-agenda/1-contatos-regra-desligada.png` |
-| J23.2 Configurações › Tipos de agendamento (pelo hub) mostra "Desligado: …"; ligar abre a confirmação que diz que religar tira a etiqueta de quem ficou sem horário e que desligar não tira a etiqueta | `[P1]` | **PASS** — `evidence/cliente-pela-agenda/2-regra-desligada.png`, `evidence/cliente-pela-agenda/3-confirmacao.png` |
-| J23.3 Confirmar: "1 contato ganhou a etiqueta “cliente”."; o interruptor fica `aria-checked=true`, habilitado e com opacidade 1 (medido por `getComputedStyle`) | `[P1]` | **PASS** — `evidence/cliente-pela-agenda/4-regra-ligada.png` |
-| J23.4 Ligada: selo "Cliente" na lista, filtro "cliente" acha o contato, ficha mostra "Cliente desde" com a data do primeiro horário que conta — o dia em que se combinou, ou o dia do atendimento quando ele for mais antigo —, nunca uma data futura, Funis oferece "Funil de clientes" | `[P1]` | **PASS** — `evidence/cliente-pela-agenda/5-contatos-filtro-cliente.png`, `evidence/cliente-pela-agenda/6-ficha-cliente-desde.png` |
-| J23.5 Marcar o funil de clientes, RECARREGAR: o selo "Clientes" e o botão "Deixar de ser funil de clientes" continuam | `[P1]` | **PASS** — `evidence/cliente-pela-agenda/7-funis-com-funil-de-clientes.png` |
+| J23.1 Set an appointment for a contact BY THE AGENDA with the rule turned off: the Contacts list does not show a "Customer" stamp, the Tags cell of the line does not have "customer" and the record does not have the chip or "Customer since" | `[P1]` | **PASS** — `evidence/cliente-pela-agenda/1-contatos-regra-desligada.png` |
+| J23.2 Settings › Schedule types (via hub) shows "Off: …"; turning on opens the confirmation that says that reconnecting removes the tag from those who have lost their time and that turning off does not remove the tag | `[P1]` | **PASS** — `evidence/cliente-pela-agenda/2-regra-desligada.png`, `evidence/cliente-pela-agenda/3-confirmacao.png` |
+| J23.3 Confirm: "1 contact has the “customer” tag."; the switch is `aria-checked=true`, enabled and with opacity 1 (measured by `getComputedStyle`) | `[P1]` | **PASS** — `evidence/cliente-pela-agenda/4-regra-ligada.png` |
+| J23.4 On: "Customer" stamp in the list, filter "customer" finds the contact, file shows "Customer since" with the date of the first appointment that counts — the day on which the appointment was made, or the day of service when it is older —, never a future date, Funis offers "Customer pipeline" | `[P1]` | **PASS** — `evidence/cliente-pela-agenda/5-contatos-filtro-cliente.png`, `evidence/cliente-pela-agenda/6-ficha-cliente-desde.png` |
+| J23.5 Mark customer pipeline, REFILL: "Customers" badge and "Leave customer pipeline" button remain | `[P1]` | **PASS** — `evidence/cliente-pela-agenda/7-funis-com-funil-de-clientes.png` |
 
-Execução (2026-09-15): build de produção (`pnpm e2e:build`) da árvore
-`f1fa08a19` + a spec, Supabase local próprio com o `baseline.sql` aplicado
-(`ON_ERROR_STOP=1`, 0 erros), Chromium real, `next start`. 1 passed.
+Execution (2026-09-15): production build (`pnpm e2e:build`) of the tree
+`f1fa08a19` + a spec, Supabase own location with `baseline.sql` applied
+(`ON_ERROR_STOP=1`, 0 errors), real Chromium, `next start`. 1 pass.
 
-**Controle da spec:** com o trigger sabotado para ignorar o interruptor (no
-banco do teste, restaurado depois), a spec reprova — em J23.3, e não em J23.1
-como eu previra: o selo da lista é escondido pela própria regra desligada
-(`ActiveOrg.cliente_pela_agenda`), então o contato etiquetado indevidamente só
-aparece quando ligar diz "Nenhum contato tinha horário marcado ainda".
+**Spec control:** with the trigger sabotaged to bypass the switch (not
+test bench, later restored), the spec fails — in J23.3, not J23.1
+as I predicted: the list seal is hidden by the disabled rule itself
+(`ActiveOrg.cliente_pela_agenda`), then the improperly tagged contact only
+appears when you call and says "No contact has an appointment yet".
 
-**Achado da própria spec, não do produto:** a primeira versão conferia o botão
-de Funis com `toContainText`, que não exige visibilidade — passou com a tela
-ainda no esqueleto do `loading.tsx` (o conteúdo chega num `<div hidden>` do
-streaming), e a evidência capturada era o esqueleto. Agora a spec espera
-`toBeVisible` antes do texto. Uma rodada caiu por 504 do GoTrue local sob carga
-da máquina (`AuthRetryableFetchError`, média de carga 24); a seguinte passou sem
-nenhum 504.
+**Finding from the spec itself, not from the product:** the first version checked the button
+of Funis with `toContainText`, which does not require visibility — passed with the screen
+still in the `loading.tsx` skeleton (the content arrives in a `<div hidden>` of the
+streaming), and the captured evidence was the skeleton. Now the spec waits
+`toBeVisible` before the text. A round dropped by 504 from the GoTrue spot under load
+machine (`AuthRetryableFetchError`, load average 24); the next one passed without
+no 504.
 
-O que a tela NÃO prova, e onde está provado: cancelado e falta não contam, a
-etiqueta tirada à mão não volta, o `contact.tag_added` no formato do app, a
-classificação do histórico só da organização que liga e sem evento, e quem pode
-ligar (admin, MFA, suporte) — todos no invariante acima, contra Postgres real.
+What the screen DOES NOT prove, and where it is proven: canceled and missing do not count,
+label taken by hand does not return, the `contact.tag_added` in the app format, the
+classification of the history only of the organization that calls and without an event, and who can
+call (admin, MFA, support) — all in the above invariant, against real Postgres.
 
-**Rodada 2 (2026-09-15), sobre os achados da revisão.** Execução: build de
-produção da árvore `88461bda5`, Supabase local próprio (project `fx867-e2e`,
-portas 556xx) com o `baseline.sql` aplicado (`ON_ERROR_STOP=1`, 0 erros),
-Chromium real, `next start` na 3867. 1 passed (23s). A evidência 6 agora mostra
-"Criado em 15/09/2026 · Cliente desde 15/09/2026" — a da rodada 1 mostrava
-"Cliente desde 21/09/2026", o dia do horário, que ainda não tinha chegado.
+**Round 2 (2026-09-15), on review findings.** Execution: build of
+tree production `88461bda5`, Supabase own location (project `fx867-e2e`,
+556xx ports) with `baseline.sql` applied (`ON_ERROR_STOP=1`, 0 errors),
+Real Chromium, `next start` on 3867. 1 passed (23s). Evidence 6 now shows
+"Created on 09/15/2026 · Customer since 09/15/2026" — round 1 showed
+"Customer since 09/21/2026", the day of the appointment, which had not yet arrived.
 
-Controles, cada um com a previsão escrita antes:
+Controls, each with the prediction written before:
 
-- **E2E-S1** (o trigger ignora o interruptor, no banco do teste, restaurado
-  depois): reprova no **J23.1**, na célula Tags (`toHaveCount(0)`, recebido 1).
-  Na rodada 1 esse passo não reprovava, porque só olhava o selo que a tela
-  esconde por `ActiveOrg`.
-- **E2E-S2** (`/app/kanban` sem `is_client_pipeline` no select, build
-  refeito): reprova no **J23.5**, depois do reload ("Funil de clientes" onde
-  devia estar "Deixar de ser funil de clientes"). Sem o reload, passava.
+- **E2E-S1** (trigger ignores switch, on test bench, reset
+  after): fails in **J23.1**, in cell Tags (`toHaveCount(0)`, received 1).
+  In round 1, this step did not fail, because I only looked at the seal that the screen
+  hide by `ActiveOrg`.
+- **E2E-S2** (`/app/kanban` without `is_client_pipeline` in select, build
+  redone): fails in **J23.5**, after reload ("Customer pipeline" where
+  should be "Stop being a customer pipeline"). Without the reload, it passed.
 
-Duas rodadas caíram antes da verde por carga da máquina (média 25–42, de outras
-sessões): um 502 do Kong em `fn_support_context` (`recv() failed (104:
-Connection reset by peer)` do PostgREST), que a rota do funil devolve como 503
-`upstream_unavailable`, e 504 do GoTrue em `/auth/v1/user`. Nenhuma das duas
-falhas tocou código desta feature; a terceira rodada, com a carga em 12, passou.
+Two rounds fell short of green per machine charge (average 25–42, other
+sessions): a 502 from Kong at `fn_support_context` (`recv() failed (104:
+Connection reset by peer)` from PostgREST), which the pipeline route returns as 503
+`upstream_unavailable`, and 504 from GoTrue into `/auth/v1/user`. Neither of the two
+failures touched this feature's code; the third round, with the charge at 12, passed.
 
-**Rodada 3 (2026-09-15), sobre os achados da segunda revisão.** Três defeitos
-achados executando, nenhum deles alcançável pela spec atual — e é isso que os
-torna interessantes de registrar aqui:
+**Round 3 (2026-09-15), on the findings of the second review.** Three defects
+found by running, none of them achievable by the current spec — and that's what
+makes it interesting to record here:
 
-- **A frase da tela sobre a agenda que só tem cancelamento.** Organização cujo
-  único contato TEM horário marcado, todos cancelados: o corpo da RPC era
-  `{ganharam: 0, perderam: 0, clientes: 0}` — três números idênticos aos de uma
-  agenda vazia — e a tela dizia "Nenhum contato tinha horário marcado ainda".
-  Numa clínica com cancelamentos é a primeira frase depois de ligar. Provado e
-  guardado em `components/agenda/ClientePelaAgenda.test.tsx` (o corpo agora tem
-  um quarto número) e no invariante I38. **A spec não alcança**: ela monta uma
-  organização com um horário que CONTA, e montar a agenda só de cancelamento
-  seria uma segunda organização inteira pela tela.
-- **A etiqueta que a equipe repõe à mão.** O sistema a tirava no cancelamento
-  seguinte, porque o dono só era reconciliado quando a data mudava. Invariante
-  I34 (e I34b, o par). **A spec não alcança**: são quatro edições de etiqueta
-  pela tela de Contatos, com um cancelamento no meio.
-- **As três colunas gravadas por sessão.** Um `viewer` da própria organização
-  gravava `first_service_at = '2019-01-01'` com `UPDATE 1`. Invariante I36 (e
-  I37, o par). **A spec não alcança**: nenhuma tela oferece essa escrita — o
-  caminho é a API/PostgREST, e o que a fecha é um trigger.
+- **The phrase on the screen about the agenda that can only be canceled.** Organization whose
+only contact HAS an appointment, all canceled: the RPC body was
+`{ganharam: 0, perderam: 0, clientes: 0}` — three numbers identical to those in a
+empty calendar — and the screen said "No contacts have an appointment yet."
+In a clinic with cancellations, it is the first sentence after calling. Proven and
+stored in `components/agenda/ClientePelaAgenda.test.tsx` (the body now has
+a fourth number) and in the invariant I38. **The spec does not reach**: it mounts a
+organization with a schedule that COUNTS, and create a cancellation-only agenda
+it would be an entire second organization across the screen.
+- **The label that the team replaces by hand.** The system removed it upon cancellation
+next, because the owner was only reconciled when the date changed. Invariant
+I34 (and I34b, the pair). **Spec does not reach**: there are four label editions
+through the Contacts screen, with a cancellation in the middle.
+- **The three columns recorded per session.** One `viewer` from the organization itself
+recorded `first_service_at = '2019-01-01'` with `UPDATE 1`. Invariant I36 (and
+I37, the pair). **The spec does not reach**: no screen offers this writing — the
+path is the API/PostgREST, and what closes it is a trigger.
 
-Não houve rodada nova de Playwright nesta rodada 3: nenhuma das três mudanças de
-comportamento é alcançável pela jornada da spec, e a única mudança de TEXTO na
-tela (a frase nova e a das automações) é medida pelo teste de componente. O que
-a rodada 2 provou pela tela continua valendo — a árvore mudou o corpo da RPC,
-não o caminho que a spec percorre.
+There was no new round of Playwright in this round 3: none of the three changes of
+behavior is achievable by the spec journey, and the only TEXT change in the
+screen (the new phrase and the automation phrase) is measured by the component test. What
+round 2 proved the screen is still valid — the tree changed the body of the PRC,
+not the path that the spec takes.
 
-## Lote 11 da triagem, em ambiente fresco estilo VPS (2026-09-15)
+## Lot 11 of the screening, in a cool VPS-style environment (2026-09-15)
 
-QA visual da integração `integracao/triagem-15set-l11` no SHA `d82366250`: os PRs
-**#867** ("clientes pela agenda", @423313) e **#897** (o título do compromisso
-pessoal do Google sai do alcance do colega, @webtecnica — issue #892). Provas e
-receita completa do ambiente em `evidence/triagem-15set-l11/README.md`.
+Visual QA of `integracao/triagem-15set-l11` integration into SHA `d82366250`: the PRs
+**#867** ("clients by calendar", @423313) and **#897** (the title of the appointment
+folks from Google get out of reach of their colleague, @webtecnica — issue #892). Evidence and
+complete environment recipe at `evidence/triagem-15set-l11/README.md`.
 
-Ambiente: Supabase local pg **17.6** próprio (`qa-l11`, portas 6132x) montado **só
-pelo `supabase/baseline.sql`** (`ON_ERROR_STOP=1`, exit 0), chave de cifra semeada
-como o kit faz, dona por `scripts/bootstrap-owner.ts`, **onboarding concluído pela
-tela**, `pnpm e2e:build` exit 0 (399 s) + `next start`, e **os envs opcionais
-ausentes** — sem Resend, sem Google, sem chave de IA, sem Redis. Chromium real em
+Ambiente: Supabase local pg **17.6** own (`qa-l11`, ports 6132x) mounted **only
+by `supabase/baseline.sql`** (`ON_ERROR_STOP=1`, exit 0), seeded cipher key
+as the kit does, owner by `scripts/bootstrap-owner.ts`, **onboarding completed by
+screen**, `pnpm e2e:build` exit 0 (399 s) + `next start`, and **optional envs
+missing** — no Resend, no Google, no AI key, no Redis. Real Chromium on
 `America/Sao_Paulo`/`pt-BR`.
 
-Esta rodada é complementar à J23 acima, que exercita a spec `cliente-pela-agenda`
-numa organização própria: aqui o banco é o de uma **instalação recém-feita**, e o
-que se mede é o que a spec não alcança — o caminho pela navegação, o ciclo
-completo da automação com drenagem de cron de verdade, o papel `agent`, 400 px e
-tema escuro, e a privacidade do #897 com dois logins distintos.
+This round is complementary to J23 above, which exercises the spec `cliente-pela-agenda`
+in its own organization: here the bank is that of a **newly built installation**, and the
+What is measured is what the spec does not achieve — the navigation path, the cycle
+complete automation with real cron drain, the role `agent`, 400 px and
+dark theme, and #897 privacy with two different logins.
 
-| Caso | Prioridade | Resultado |
+| Case | Priority | Result |
 |---|---|---|
-| L11.1 O banco recém-instalado pelo baseline já traz as três colunas da 0262, os quatro gatilhos, as três funções, a view **sem** `title` e `has_column_privilege(authenticated, …, title, SELECT) = false` | `[P0]` | **PASS** — tabela no README |
-| L11.2 `organizations.settings` de uma organização nova **não tem** `crm.cliente_pela_agenda`: a regra nasce desligada | `[P0]` | **PASS** |
-| L11.3 Com a regra desligada, marcar horário pela Agenda para um contato não dá etiqueta, não dá "Cliente desde" e não escreve `first_service_at` | `[P1]` | **PASS** — `evidence/triagem-15set-l11/867-01-marcado-com-a-regra-desligada.png`, `evidence/triagem-15set-l11/867-02-ficha-sem-etiqueta-regra-desligada.png` |
-| L11.4 Chegar ao interruptor **pela navegação**: barra lateral › Configurações › SUA EMPRESA › Tipos de agendamento | `[P1]` | **PASS** — `evidence/triagem-15set-l11/867-04-hub-de-configuracoes-tipos-de-agendamento.png`, `evidence/triagem-15set-l11/867-05-interruptor-nasce-desligado.png` |
-| L11.5 Ligar como admin: confirmação antes, "2 contatos ganharam a etiqueta"; quem tinha horário que conta ganha etiqueta e "Cliente desde"; **quem só tinha horário cancelado não ganha** | `[P1]` | **PASS** — `evidence/triagem-15set-l11/867-06-confirmacao-antes-de-ligar.png`, `evidence/triagem-15set-l11/867-07-ligado-com-o-resultado.png`, `evidence/triagem-15set-l11/867-08-ficha-marina-cliente-desde.png`, `evidence/triagem-15set-l11/867-09-ficha-bruno-so-cancelado-sem-etiqueta.png` |
-| L11.6 A equipe tira a etiqueta à mão e marca **outro** horário: a etiqueta não volta (`client_tag_by_system` vai a `null` e fica) | `[P1]` | **PASS** — `evidence/triagem-15set-l11/867-21-tirando-a-etiqueta-a-mao.png`, `evidence/triagem-15set-l11/867-22-helena-sem-a-etiqueta.png`, `evidence/triagem-15set-l11/867-23-a-etiqueta-nao-volta.png` |
-| L11.7 Automação criada **pela tela** ("quando um contato ganhar a tag `cliente`, adicionar `recepcao-de-cliente`"), primeiro horário de um contato novo, **drenagem pelo endpoint de cron com o segredo** (`scanned 7, done 7`): a automação executa, aparece no histórico e o efeito chega à ficha | `[P1]` | **PASS** — `evidence/triagem-15set-l11/867-14-automacao-quando-ganhar-a-etiqueta.png`, `evidence/triagem-15set-l11/867-16-automacao-ligada.png`, `evidence/triagem-15set-l11/867-19-historico-da-automacao.png`, `evidence/triagem-15set-l11/867-18-diego-com-a-etiqueta-da-automacao.png` |
-| L11.8 Desligar não tira etiqueta de ninguém (tabela idêntica antes/depois, sem diálogo); religar não repõe a que a equipe tirou | `[P1]` | **PASS** — `evidence/triagem-15set-l11/867-27-desligado-ninguem-perde-a-etiqueta.png`, `evidence/triagem-15set-l11/867-28-religado-a-etiqueta-tirada-a-mao-nao-volta.png` |
-| L11.9 `agent` vê a seção mas o interruptor está **desabilitado**, com "Só um administrador pode mudar essa regra."; clique forçado não muda o banco | `[P1]` | **PASS** — `evidence/triagem-15set-l11/867-25-atendente-nao-liga-o-interruptor.png` |
-| L11.10 A tela do interruptor em **400 px, tema escuro**: `scrollWidth` 400 = `clientWidth` 400, 0 elementos fora da tela | `[P2]` | **PASS** — `evidence/triagem-15set-l11/867-26-interruptor-400px-tema-escuro.png` |
-| L11.11 **#897** Atendente criada 100% pela tela (convite › link copiável sem Resend › criar conta › confirmação na caixa local › Inbox) | `[P0]` | **PASS** — `evidence/triagem-15set-l11/897-02-link-do-convite-na-tela.png`, `evidence/triagem-15set-l11/897-06-atendente-dentro-do-sistema.png` |
-| L11.12 **#897** Nenhuma tela da Atendente mostra o título do compromisso pessoal da dona — varrido em `innerText` **e** no `outerHTML` inteiro, nas visões Semana, Dia, Mês, na semana do evento e no painel de marcar | `[P0]` | **PASS** — `evidence/triagem-15set-l11/897-07-atendente-agenda-semana.png`, `evidence/triagem-15set-l11/897-08-atendente-semana-do-evento.png`, `evidence/triagem-15set-l11/897-09-atendente-segunda-21-sem-as-10h.png` |
-| L11.13 **#897** Pela REST com o token de sessão da Atendente: `title` na tabela → `42501`; `title` na view → `42703`; `select=*` na view → a linha sem título. **Controle positivo**: a chave de serviço lê o título | `[P0]` | **PASS** — tabela no README |
-| L11.14 **#897** Para a dona nada quebrou: 1 bloco "Ocupado" na semana, GET com `titulo: "Ocupado"`, painel sem 10:00/10:30 — e ela também não alcança o `title` | `[P1]` | **PASS** — `evidence/triagem-15set-l11/897-11-dona-semana-do-evento.png`, `evidence/triagem-15set-l11/897-12-dona-segunda-21-sem-as-10h.png` |
-| L11.15 Regressão do lote 10: a Atendente não recebe 10:00/10:30 e o encaixe 10:15 é recusado com `422 agenda_horario_indisponivel`, sem citar o título | `[P1]` | **PASS** — `evidence/triagem-15set-l11/897-10-atendente-encaixe-1015-recusado.png` |
-| L11.16 Regressão: "Outro horário" num encaixe livre (`201`, "Marcado.") e `/admin/meta` abre (`200`) | `[P2]` | **PASS** — `evidence/triagem-15set-l11/regr-01-encaixe-1515-marcado.png`, `evidence/triagem-15set-l11/regr-02-admin-meta-carrega.png` |
+| L11.1 The database recently installed by the baseline already has the three columns of 0262, the four triggers, the three functions, the view **sem** `title` and `has_column_privilege(authenticated, …, title, SELECT) = false` | `[P0]` | **PASS** — table in README |
+| L11.2 `organizations.settings` from a new organization **does not have** `crm.cliente_pela_agenda`: the rule is born disconnected | `[P0]` | **PASS** |
+| L11.3 With the rule turned off, scheduling an appointment through the Calendar for a contact does not give a label, does not give "Customer since" and does not write `first_service_at` | `[P1]` | **PASS** — `evidence/triagem-15set-l11/867-01-marcado-com-a-regra-desligada.png`, `evidence/triagem-15set-l11/867-02-ficha-sem-etiqueta-regra-desligada.png` |
+| L11.4 Get to the switch **via navigation**: sidebar › Settings › YOUR COMPANY › Schedule types | `[P1]` | **PASS** — `evidence/triagem-15set-l11/867-04-hub-de-configuracoes-tipos-de-agendamento.png`, `evidence/triagem-15set-l11/867-05-interruptor-nasce-desligado.png` |
+| L11.5 Call as admin: confirmation before, "2 contacts got the tag"; whoever had hours that counts gets a tag and "Customer since"; **those who only had a canceled time do not win** | `[P1]` | **PASS** — `evidence/triagem-15set-l11/867-06-confirmacao-antes-de-ligar.png`, `evidence/triagem-15set-l11/867-07-ligado-com-o-resultado.png`, `evidence/triagem-15set-l11/867-08-ficha-marina-cliente-desde.png`, `evidence/triagem-15set-l11/867-09-ficha-bruno-so-cancelado-sem-etiqueta.png` |
+| L11.6 The team removes the tag by hand and sets **another** time: the tag does not return (`client_tag_by_system` goes to `null` and stays) | `[P1]` | **PASS** — `evidence/triagem-15set-l11/867-21-tirando-a-etiqueta-a-mao.png`, `evidence/triagem-15set-l11/867-22-helena-sem-a-etiqueta.png`, `evidence/triagem-15set-l11/867-23-a-etiqueta-nao-volta.png` |
+| L11.7 Automation created **through the screen** ("when a contact gains the tag `cliente`, add `recepcao-de-cliente`"), first time of a new contact, **draining through the cron endpoint with the secret** (`scanned 7, done 7`): the automation runs, appears in the history and the effect reaches the form | `[P1]` | **PASS** — `evidence/triagem-15set-l11/867-14-automacao-quando-ganhar-a-etiqueta.png`, `evidence/triagem-15set-l11/867-16-automacao-ligada.png`, `evidence/triagem-15set-l11/867-19-historico-da-automacao.png`, `evidence/triagem-15set-l11/867-18-diego-com-a-etiqueta-da-automacao.png` |
+| L11.8 Hanging up does not remove anyone's label (identical before/after table, without dialogue); reconnecting does not replace what the team took | `[P1]` | **PASS** — `evidence/triagem-15set-l11/867-27-desligado-ninguem-perde-a-etiqueta.png`, `evidence/triagem-15set-l11/867-28-religado-a-etiqueta-tirada-a-mao-nao-volta.png` |
+| L11.9 `agent` sees the section but the switch is **disabled**, with "Only an administrator can change this rule."; forced click does not change the bank | `[P1]` | **PASS** — `evidence/triagem-15set-l11/867-25-atendente-nao-liga-o-interruptor.png` |
+| L11.10 The switch screen at **400 px, dark theme**: `scrollWidth` 400 = `clientWidth` 400, 0 off-screen elements | `[P2]` | **PASS** — `evidence/triagem-15set-l11/867-26-interruptor-400px-tema-escuro.png` |
+| L11.11 **#897** Attendant created 100% via screen (invitation › copyable link without Resend › create account › confirmation in local box › Inbox) | `[P0]` | **PASS** — `evidence/triagem-15set-l11/897-02-link-do-convite-na-tela.png`, `evidence/triagem-15set-l11/897-06-atendente-dentro-do-sistema.png` |
+| L11.12 **#897** No Attendant screen shows the title of the owner's personal appointment — scanned in `innerText` **and** in the entire `outerHTML`, in the Week, Day, Month views, in the event week and in the schedule panel | `[P0]` | **PASS** — `evidence/triagem-15set-l11/897-07-atendente-agenda-semana.png`, `evidence/triagem-15set-l11/897-08-atendente-semana-do-evento.png`, `evidence/triagem-15set-l11/897-09-atendente-segunda-21-sem-as-10h.png` |
+| L11.13 **#897** By REST with the Attendant's session token: `title` in the table → `42501`; `title` in view → `42703`; `select=*` in the view → the untitled line. **Positive Control**: Service Key Reads Title | `[P0]` | **PASS** — table in README |
+| L11.14 **#897** Nothing broke for the owner: 1 "Busy" block in the week, GET with `titulo: "Ocupado"`, panel without 10:00/10:30 — and she also doesn't reach `title` | `[P1]` | **PASS** — `evidence/triagem-15set-l11/897-11-dona-semana-do-evento.png`, `evidence/triagem-15set-l11/897-12-dona-segunda-21-sem-as-10h.png` |
+| L11.15 Regression of batch 10: the Attendant does not receive 10:00/10:30 and the 10:15 slot is rejected with `422 agenda_horario_indisponivel`, without mentioning the title | `[P1]` | **PASS** — `evidence/triagem-15set-l11/897-10-atendente-encaixe-1015-recusado.png` |
+| L11.16 Regression: "Other time" in a free slot (`201`, "Marked.") and `/admin/meta` opens (`200`) | `[P2]` | **PASS** — `evidence/triagem-15set-l11/regr-01-encaixe-1515-marcado.png`, `evidence/triagem-15set-l11/regr-02-admin-meta-carrega.png` |
 
-**Nenhum defeito no código do lote.** Dois achados anteriores a ele, com o detalhe
-e as medidas no README:
+**No defect in the batch code.** Two finds prior to it, with detail
+and the measurements in the README:
 
-1. O contato criado de dentro do painel de marcar leva alguns segundos para
-   aparecer em "Quem será atendido", e nesse intervalo a tela exibe
-   "Compromisso pessoal, sem cliente" **sem indicação de carregamento** — uma
-   escolha de negócio legítima, mostrada como se fosse a escolhida. Medido: ~4 s
-   com a máquina carregada, menos de 1,5 s com ela saudável, e **não consegui
-   produzir um agendamento sem cliente** quando o ambiente estava saudável. O que
-   está medido é o estado EXIBIDO, não um desfecho errado.
-   `components/agenda/VinculoDaMarcacao.tsx`, não tocado pelo lote.
-2. Todo agendamento emite `crm.activity_write_failed` com
-   `origem: "agenda (sem negócio aberto para ancorar)"` — contato criado direto na
-   Agenda não tem negócio para ancorar a atividade de timeline. Aparece também com
-   a regra desligada, então é independente do #867.
+1. The contact created from within the dial panel takes a few seconds to
+   appears in "Who will be served", and in this interval the screen displays
+   "Personal commitment, no client" **no loading indication** — a
+   legitimate business choice, shown as if it were the chosen one. Measured: ~4 s
+   with the machine loaded, less than 1.5 s with it healthy, and **I couldn't
+   produce a clientless appointment** when the environment was healthy. What
+   is measured is the DISPLAYed state, not an erroneous outcome.
+   `components/agenda/VinculoDaMarcacao.tsx`, untouched by batch.
+2. Every schedule issues `crm.activity_write_failed` with
+   `origem: "agenda (sem negócio aberto para ancorar)"` — contact created directly in
+   Calendar has no business anchoring timeline activity. It also appears with
+   the rule is turned off, so it is independent of #867.
 
-**Duas armadilhas de ambiente**, para quem repetir: `supabase start` derruba o
-stack inteiro (exit **137**, que lê como OOM e não é) quando um contêiner falha o
-healthcheck, levando junto o `psql` do baseline — o log do CLI é que diz
-`container is not ready: unhealthy`; e um Realtime unhealthy varrendo o WAL levou o
-Postgres a `57014 statement timeout` e o GoTrue a `504`. **O Realtime não foi
-exercitado nesta rodada.**
+**Two environmental traps**, for those who repeat: `supabase start` drops the
+entire stack (exit **137**, which reads as OOM and is not) when a container fails the
+healthcheck, taking `psql` from the baseline along with it — the CLI log says
+`container is not ready: unhealthy`; and an unhealthy Realtime sweeping WAL took the
+Postgres to `57014 statement timeout` and GoTrue to `504`. **Realtime was not
+exercised in this round.**
 
 ---
 
-## J24 — O vocabulário de etiquetas da organização `[P1]` (2026-09-15)
+## J24 — The organization's etiquette vocabulary `[P1]` (2026-09-15)
 
-Tela nova de Configurações › Tags (PR #955, issue #852 fatia S4): a lista das
-etiquetas com o peso de cada uma e as três operações — renomear, juntar, excluir.
+New Settings screen › Tags (PR #955, issue #852 slice S4): the list of
+labels with the weight of each one and the three operations — rename, join, delete.
 
-**As três ações são irreversíveis na prática** (não há desfazer) e uma delas é
-destrutiva. Registrado aqui porque a tela foi para o lote **sem ninguém ter
-clicado nos botões uma vez**: o autor declara no PR "a tela não foi aberta em
-navegador nem coberta por Playwright", e o aceite da própria issue #852 pedia
+**The three actions are irreversible in practice** (there is no undoing) and one of them is
+destructive. Registered here because the screen went to the lot **without anyone having
+clicked on the buttons once**: the author states in the PR "the screen was not opened in
+browser nor covered by Playwright", and acceptance of the issue #852 itself asked
 Playwright.
 
-Regra no banco: `tests/invariants/tags-vocabulario.test.ts` (`pnpm test:db`).
-Contrato da rota, sem banco: `tests/unit/tags-vocabulario-rota.test.ts`.
+Rule on the bench: `tests/invariants/tags-vocabulario.test.ts` (`pnpm test:db`).
+Route contract, without bank: `tests/unit/tags-vocabulario-rota.test.ts`.
 
-| # | Caso | Resultado |
+| # | Case | Result |
 |---|---|---|
-| J24.1 | Renomear uma etiqueta que está numa regra de automação de DOIS tipos de ação deixa a regra com as duas | **PASS por invariante** (`renomear preserva TODAS as ações da regra`). Era o defeito BLOQUEADOR achado na triagem: o `group by (regra, tipo)` truncava a regra ao subconjunto de um tipo, em toda organização, mesmo numa regra que nunca citou a etiqueta. Medido num Postgres real antes do conserto: regra com `add_tag` + `assign_owner` ficava com 1 ação |
-| J24.2 | Juntar duas etiquetas de chaves diferentes não deixa a etiqueta repetida no array | **PASS por invariante** (`juntar duas etiquetas de chaves DIFERENTES…`). Medido antes do conserto: `{VIP, obra}` juntando `obra` em `VIP` devolvia `{VIP, VIP}` — e a leitura conta OCORRÊNCIAS, então o registro passava a pesar 2 na tela que deveria arrumá-lo |
-| J24.3 | A lista carrega com as contagens, pela tela | **NÃO COBERTO** — falta Playwright e evidência visual |
-| J24.4 | Excluir mostra o aviso de quantas regras continuam escrevendo a etiqueta | **NÃO COBERTO pela tela** — a regra está no invariante (`excluir … NÃO apaga a regra`), o AVISO não foi visto por ninguém |
-| J24.5 | Quem é `viewer`/`agent` não chega à tela | **PASS por leitura de código + invariante** (`viewer é recusado antes de qualquer escrita`). O atalho de platform admin saiu da página e da rota na triagem: `fn_role_at_least` não conhece platform admin, então a tela oferecia três botões que todos voltavam 403 |
-| J24.6 | O painel em espanhol | **CORRIGIDO na triagem, sem prova de tela** — seis chamadas `t()` recebiam template literal com interpolação, que `traduzir()` nunca casa: o diálogo inteiro e os dois toasts saíam em português para quem escolheu espanhol, e o guarda de i18n não vê `TemplateExpression` |
-## Lote 12 · G2 — Inbox: painel do contato e leads recentes (PRs #909, #944, #946)
+| J24.1 | Renaming a tag that is in an automation rule with TWO action types leaves the rule with both | **PASS by invariant** (`renomear preserva TODAS as ações da regra`). It was the BLOCKER defect found in the screening: `group by (regra, tipo)` truncated the rule to the subset of a type, in every organization, even in a rule that never mentioned the label. Measured in a real Postgres before repair: rule with `add_tag` + `assign_owner` was 1 action |
+| J24.2 | Joining two different key labels does not leave the label repeated in the array | **PASS by invariant** (`juntar duas etiquetas de chaves DIFERENTES…`). Measured before repair: `{VIP, obra}` adding `obra` to `VIP` returned `{VIP, VIP}` — and the reading counts OCCURRENCES, so the record now weighs 2 on the screen that should fix it |
+| J24.3 | The list loads with the counts, on the screen | **NOT COVERED** — missing Playwright and visual evidence |
+| J24.4 | Delete shows warning how many rules keep writing tag | **NOT COVERED by the screen** — the rule is in the invariant (`excluir … NÃO apaga a regra`), the WARNING was not seen by anyone |
+| J24.5 | Who is `viewer`/`agent` doesn't make it to the screen | **PASS by code reading + invariant** (`viewer é recusado antes de qualquer escrita`). The platform admin shortcut left the page and the route in the screening: `fn_role_at_least` doesn't know platform admin, so the screen offered three buttons that all returned 403 |
+| J24.6 | The panel in Spanish | **FIXED in screening, without screen proof** — six `t()` calls received a literal template with interpolation, which `traduzir()` never matches: the entire dialogue and the two toasts were sent out in Portuguese for those who chose Spanish, and the i18n guard doesn't see `TemplateExpression` |
+## Lot 12 · G2 — Inbox: contact panel and recent leads (PRs #909, #944, #946)
 
-**PENDENTE POR EXECUÇÃO — nenhuma linha desta seção foi provada em tela.** Ela
-existe porque a lacuna é de FERRAMENTA, não de descuido: os consertos do grupo
-estão medidos em jsdom e em dublê de banco, e um deles jsdom e dublê são
-estruturalmente incapazes de alcançar.
+**PENDING BY EXECUTION — no lines from this section have been proven on screen.** It
+exists because the gap is due to TOOL, not carelessness: the group's repairs
+are measured in jsdom and bench double, and one of them jsdom and double are
+structurally incapable of achieving.
 
-| Caso | Prioridade | Estado |
+| Case | Priority | Status |
 |---|---|---|
-| L12.G2.1 `GET /api/v1/contact-tags` responde **200** (e não um 400 de parse do PostgREST) numa organização com pelo menos um contato SEM tag e um COM tag. Abrir o painel do Inbox › "Tag" e conferir a resposta pelo DevTools; anexar em `evidence/` | `[P1]` | **NÃO MEDIDO** |
-| L12.G2.2 O rótulo "Novo Lead" cabe na fileira de botões do painel (`flex flex-wrap gap-2`, `components/inbox/CRMSidePanel.tsx`) sem quebrar a fileira nem sumir, em 400 px e no tema escuro | `[P2]` | **PARCIAL** — a PRESENÇA do botão está inscrita em `tests/e2e/encerramento-atendimento.spec.ts` (`SPECS_PARTE_3`), que o CI roda a cada PR; o ENCAIXE em 400 px continua sem medida |
-| L12.G2.3 A linha "Funil · Etapa" com nome longo de funil: medir `getBoundingClientRect().width` contra `scrollWidth` do `div.line-clamp-2`, e o mesmo em celular, onde não há hover para o `title` | `[P2]` | **NÃO MEDIDO** |
+| L12.G2.1 `GET /api/v1/contact-tags` responds **200** (not a 400 from PostgREST parse) in an organization with at least one contact WITHOUT tag and one WITH tag. Open the Inbox panel › "Tag" and check the response via DevTools; attach to `evidence/` | `[P1]` | **NOT MEASURED** |
+| L12.G2.2 The "New Lead" label fits in the row of panel buttons (`flex flex-wrap gap-2`, `components/inbox/CRMSidePanel.tsx`) without breaking the row or disappearing, at 400 px and in the dark theme | `[P2]` | **PARTIAL** — the PRESENCE of the button is registered in `tests/e2e/encerramento-atendimento.spec.ts` (`SPECS_PARTE_3`), which the CI runs at each PR; the FITTING at 400 px remains unmeasured |
+| L12.G2.3 The "pipeline · Step" line with a long pipeline name: measure `getBoundingClientRect().width` against `scrollWidth` of `div.line-clamp-2`, and the same on mobile, where there is no hover for `title` | `[P2]` | **NOT MEASURED** |
 
-**Por que L12.G2.1 não tem substituto unitário.** `app/api/v1/contact-tags/route.ts`
-filtra com `.neq("tags", "{}")` sobre uma coluna `text[]`, e quem decide se essa
-sintaxe é aceita é o PostgREST — não o Postgres, e muito menos o dublê de
-`tests/unit/tags-do-contato-rota.test.ts`, que trata `"{}"` como caso especial
-escrito à mão. Um dublê não pode reprovar uma sintaxe que ele mesmo define. É a
-ÚNICA `.neq()` sobre coluna de array no repositório; para conferir em vez de
-acreditar nesta linha (o número envelhece, o comando não):
+**Why L12.G2.1 has no unitary substitute.** `app/api/v1/contact-tags/route.ts`
+filters with `.neq("tags", "{}")` on a column `text[]`, and who decides whether this
+syntax is accepted is PostgREST — not Postgres, much less the double of
+`tests/unit/tags-do-contato-rota.test.ts`, which treats `"{}"` as a special case
+handwritten. A stuntman cannot disapprove a syntax that he defines himself. It's the
+SINGLE `.neq()` over array column in repository; to check instead of
+believe this line (the number ages, the command doesn't):
 
 ```bash
 grep -rn '\.neq(' app lib workers --include='*.ts' --include='*.tsx' \
   | grep -v '\.test\.' | grep -v ': *//' | sed 's/.*\.neq(/.neq(/'
 ```
 
-O repositório já pagou o preço de um dublê de `.neq()` que no-opava: está
-escrito, com o desfecho em produção, no comentário de `upsertConversation`, em `lib/channels/zernio/ingest.ts`.
+The repository has already paid the price for a double of `.neq()` that no-opava: it's
+written, with the outcome in production, in the comment of `upsertConversation`, in `lib/channels/zernio/ingest.ts`.
 
-A favor de a sintaxe estar certa, e é o que sustenta `[P1]` em vez de `[P0]`: o
-schema não deixa NULL na coluna (`supabase/baseline.sql:1343`, tabela
-`contacts` — `"tags" "text"[] DEFAULT '{}'::"text"[] NOT NULL`), então não há o
-terceiro valor que fez o `<>` do zernio devolver desconhecido. E o desfecho de
-falha é contido: a rota alimenta SUGESTÃO de tag, e o editor segue gravando o
-que se digita.
+In favor of the syntax being right, and it's what supports `[P1]` instead of `[P0]`: o
+schema does not leave NULL in column (`supabase/baseline.sql:1343`, table
+`contacts` — `"tags" "text"[] DEFAULT '{}'::"text"[] NOT NULL`), then there is no
+third value that made zernio's `<>` return unknown. And the outcome of
+failure is contained: the route feeds the tag SUGGESTION, and the editor continues recording the
+that is typed.
 
 ---
 
-## Lote 12 · QA visual em tela — 16/set/2026 `[P0]` (funil) / `[P1]` (resto)
+## Lot 12 · Visual QA on screen — 16/Sep/2026 `[P0]` (pipeline) / `[P1]` (rest)
 
-Prova em tela de dezesseis PRs, no SHA `778d1dcb2` da
-`integracao/triagem-15set-l12`, em banco montado **só pelo `supabase/baseline.sql`**
-num Supabase pg17 próprio, com **WhatsApp, IA, Resend, Google e Redis ausentes** —
-o estado de um primeiro deploy. Evidência, medições e ressalvas de ambiente em
-`evidence/triagem-16set-l12/README.md`; as specs desta sessão são
+Screen test of sixteen PRs, in the SHA `778d1dcb2` of
+`integracao/triagem-15set-l12`, on a bench set up **only by `supabase/baseline.sql`**
+on its own Supabase pg17, with **WhatsApp, IA, Resend, Google and Redis absent** —
+the status of a first deployment. Evidence, measurements and environmental caveats in
+`evidence/triagem-16set-l12/README.md`; the specs for this session are
 `tests/e2e/qa-l12-*.spec.ts`.
 
-**O que esta seção NÃO é.** Nenhuma spec daqui está em `SPECS_PARTE_*` do
-`e2e.yml`: são o instrumento de UMA sessão de QA, não um gate. O que vigia cada
-conserto a cada PR continua sendo o teste de unidade/invariante que o próprio
+**What this section is NOT.** No specs here are in `SPECS_PARTE_*` of
+`e2e.yml`: they are the instrument of ONE QA session, not a gate. What watches each
+fixing each PR continues to be the unit/invariant test that the
 grupo trouxe.
 
-| # | Caso | Resultado |
+| # | Case | Result |
 |---|---|---|
-| L12.QA.1 | **#938** · a janela de perder oferece os motivos DO FUNIL e grava o escolhido | **PASS pela tela** — os `value` dos rádios são `["Sem orçamento","Fora do perfil","other"]` num funil que cadastrou os dois primeiros; "Falha no pagamento" tem contagem 0; `POST /lose` = 200 e o banco grava `lost_reason="Sem orçamento"`. Evidência: `evidence/triagem-16set-l12/938-01-menu-motivos-do-funil.png`, `evidence/triagem-16set-l12/938-02-menu-card-perdido.png` |
-| L12.QA.2 | **#938** · "Outro" com e sem detalhe | **PASS pela tela** — com texto fora da lista, `role="alert"` e `Confirmar` desabilitado ANTES do clique; sem detalhe, `Confirmar` habilitado, `POST` = 200 e `lost_reason="other"`. Evidência: `evidence/triagem-16set-l12/938-03-outro-texto-recusado.png`, `evidence/triagem-16set-l12/938-04-outro-vazio-gravado.png` |
-| L12.QA.3 | **#935** · os TRÊS caminhos para a etapa de perda | **PASS pela tela** — menu grava; **arrasto** (teclado do `@hello-pangea/dnd`, mesmo `onDragEnd` do mouse) responde **422 `lost_reason_required`**, o card volta e o banco fica intacto; **lote** responde 422 **nomeando os dois cards** em `details.lead_ids`. Evidência: `evidence/triagem-16set-l12/935-05-arrasto-recusado-com-aviso.png`, `evidence/triagem-16set-l12/935-06-lote-dois-selecionados.png`, `evidence/triagem-16set-l12/935-07-lote-recusado.png` |
-| L12.QA.4 | ⚠️ **#935** · a recusa diz o QUE FAZER? | **FALHOU** — a tela mostra só *"Informe o motivo da perda."* (+ `ID: <requestId>`). O fragmento `.changes/etapa-de-perda-exige-motivo.md` promete a recusa *"com o que fazer"* e nomeia o caminho ("use 'Marcar como perdido' no menu do próprio card"); **esse complemento não está na tela**. **Consertado na integração** (`fix(leads): a recusa do arrasto para a perda diz a saída`): a recusa do arrasto e do lote passa a nomear “Marcar como perdido” no menu do card, a rota `/lose` (o próprio menu) mantém o texto curto, e um teste prende a frase ao rótulo real do menu. A prova de tela do conserto é esta mesma spec, `qa-l12-funil.spec.ts`, que agora afirma a saída e roda no `e2e` do CI |
-| J4.41 | **#919** · arrastar o mesmo card duas vezes seguidas | **PASS pela tela, reexecutado aqui** — `tests/e2e/kanban-owner-filter.spec.ts`, com o refetch do quadro segurado em 15 s (sem isso o teste fica verde mesmo com o conserto revertido) |
-| J4.38 | **#911** · excluir pelo menu do card, inclusive no toque | **PASS pela tela** — o menu traz "Excluir", o `AlertDialog` nomeia o card e diz que não dá para desfazer, o `POST` é `{"action":"delete",…}` = 200 e o banco devolve `[]`. Em 390×844 com `hasTouch` e **sem hover**, a opacidade COMPUTADA do botão é `1`. Evidência: `911-11`…`911-15` |
-| J4.39 | **#948** · tag em lote oferece as tags que já existem | **PASS pela tela — o caso que faltava** — quadro com **13 tags distintas**, menu oferece **10** (o teto), e digitar `verão` com `vip` na lista deixa o campo com **`"verão"` inteiro**; o `Enter` envia `params.add=["verão"]` e a tag do MENU não vai para ninguém. Evidência: `948-08`…`948-10` |
-| L12.QA.5 | **#936** · levar o negócio para outro funil | **PASS nos EFEITOS** — não há botão (o próprio fragmento declara "por enquanto pela API"). `POST /clone` = **201** do navegador logado; o clone chega ao destino com `custom_fields` inteiro (lido pelo `value` dos `<input>`, não pelo `innerText`), a linha do tempo dele diz "Veio de outro funil · Veio do funil X" e a origem fica `lost` com a atividade que nomeia o destino. Evidência: `936-01`…`936-04` |
-| L12.QA.6 | ⚠️ **#936** · a recusa de fronteira fala com desenvolvedor | **REPORTADO com ressalva** — `"Move cross-pipeline não é permitido. Use POST /api/v1/leads/[id]/clone…"` num campo que o `ApiErrorToast` mostra cru. A `main` já tinha o jargão; o lote acrescentou o verbo HTTP e a rota. **Não alcancei pela tela**: o quadro só desenha as etapas de UM funil. Vira defeito de tela quando o botão da fatia seguinte chegar |
-| J4.25 | **#941** · radar sem leads de funil arquivado | **PASS pela tela** — dois funis (ativo e arquivado) com lead aberto e frio no mesmo contato: o do ativo aparece, o do arquivado não. Evidência: `evidence/triagem-16set-l12/941-10-radar-sem-funil-arquivado.png` |
-| L12.G2.1 | **#946** · `GET /api/v1/contact-tags` responde 200 | **PASS — era NÃO MEDIDO** — 200 com corpo, numa organização com contato SEM tag e contatos COM tag; a rota é pedida quando o editor monta, no clique em "Tag". A `.neq("tags","{}")` sobre `text[]` é aceita pelo PostgREST |
-| L12.G2.2 | **#909/#944** · o painel cabe em 400 px, tema escuro | **PASS** — `documentElement.scrollWidth` 400 × `clientWidth` 400. Evidência: `evidence/triagem-16set-l12/g2-06-inbox-400px-escuro.png` |
-| L12.G2.3 | **#944** · a linha "Funil · Etapa" com nome longo | **PASS** — `scrollWidth` 245 × `clientWidth` 245 no `div.line-clamp-2`, com nome de funil de 40+ caracteres |
-| L12.QA.7 | **#909** · o botão tem o nome do diálogo que abre | **PASS pela tela** — botão "Novo Lead", título do diálogo "Novo Lead". Evidência: `evidence/triagem-16set-l12/909-01-painel-com-botao-novo-lead.png`, `evidence/triagem-16set-l12/909-02-dialogo-mesmo-nome.png` |
-| L12.QA.8 | **#944** · "Leads recentes" diz Funil · Etapa e Ganho/Perdido | **PASS pela tela** — dois leads de mesmo título aparecem distintos pela etapa; o desfecho lê **"Ganho"** e "Pago" tem contagem 0, **apesar** de o `crm_pipelines.vocabulary` daquele funil dizer `{"won":"Pago"}` no banco no mesmo instante; o lead de funil arquivado não aparece. Evidência: `evidence/triagem-16set-l12/944-03-leads-recentes-funil-e-etapa.png` |
-| L12.QA.9 | **#946** · sugestão de tags com caixa mista e duplicata | **PASS pela tela** — `"VIP"`, `"vip "` e `"vip"` em contatos diferentes colapsam num chip só, em minúscula; `+ vip` **não** é oferecido porque o contato já a tem (e a rota conhece `vip`, o que separa "não oferece" de "não existe"); clicar grava a forma normalizada. Evidência: `evidence/triagem-16set-l12/946-04-sugestao-de-tags.png`, `evidence/triagem-16set-l12/946-05-tag-gravada-normalizada.png` |
-| J24.3 | **#955** · a lista carrega com as contagens, pela tela | **PASS — era NÃO COBERTO** — a porta está em `/app/settings` (link para `/app/settings/tags`), e a linha da etiqueta traz 2 contatos e 1 regra de agente, com os três botões. Evidência: `evidence/triagem-16set-l12/955-01-porta-em-configuracoes.png`, `evidence/triagem-16set-l12/955-02-lista-com-contagens.png` |
-| J24.1 | **#955** · renomear preserva as ações da regra | **PASS pela tela** — 200, contatos renomeados **e** a regra de automação reescrita na mesma operação, com todas as ações. Evidência: `evidence/triagem-16set-l12/955-03-renomear-formulario.png`, `evidence/triagem-16set-l12/955-04-renomeada-na-tela.png` |
-| J24.2 | **#955** · juntar não duplica a etiqueta | **PASS pela tela** — o contato que tinha as duas fica com a de destino **uma vez**. Evidência: `evidence/triagem-16set-l12/955-05-juntar-formulario.png`, `evidence/triagem-16set-l12/955-06-juntadas.png` |
-| J24.4 | **#955** · excluir avisa quantas regras continuam escrevendo | **PASS — era NÃO COBERTO pela tela** — o aviso lido por ferramenta traz "Atenção: 1 regra(s) de agente continuam escrevendo esta etiqueta…", e depois do 200 a regra **continua no banco**. Evidência: `evidence/triagem-16set-l12/955-07-excluir-aviso-de-regras.png`, `evidence/triagem-16set-l12/955-08-excluida.png` |
-| J24.5 | **#955** · viewer e agent não chegam à tela | **PASS pela tela** — os dois param em `/403`, e a porta em `/app/settings` tem contagem **0** para ambos. Evidência: `evidence/triagem-16set-l12/955-09-viewer-recusado.png`, `evidence/triagem-16set-l12/955-09-agent-recusado.png` |
-| J24.6 | **#955** · o painel em espanhol | **NÃO MEDIDO nesta sessão** — segue preso por `tests/unit/tags-vocabulario-painel-em-espanhol.test.tsx` |
-| L12.QA.10 | **#955** · o aviso de teto com ≥500 etiquetas | **NÃO MEDIDO** — semear 500 etiquetas mede o `limit 500` da função, não o conserto do lote |
-| J16.8 | **#931/#933** · a instalação SEM Google | **PASS pela tela** — nenhum botão "Conectar Google" (contagem 0) e o endereço de retorno impresso para registrar no console. Evidência: `evidence/triagem-16set-l12/931-01-agenda-sem-google.png` |
-| J16.6 | **#933** · a URL com `prompt=consent select_account` | **NÃO MEDIDO nesta sessão** — exige `GOOGLE_CALENDAR_CLIENT_ID`/`SECRET`, e semeá-los mede a configuração, não o conserto. O `Location` de verdade segue preso por `tests/unit/agenda-google-connect-route.test.ts`. A dívida nº 1 do grupo G4 (ninguém abriu a tela do Google com duas contas) **continua de pé** |
-| L12.QA.11 | **#915** · o compromisso que atravessa a meia-noite | **PASS pela tela** — o bloco aparece como **"Ocupado"** e o título sensível não chega nem à tela nem à rota. ⚠️ **O RECORTE não foi exercitado**: a tela abre na visão Semana (`de=13/09 03:00Z` `ate=20/09 03:00Z`) e o evento cai inteiro dentro. Medir o recorte exige a visão **Dia**. Evidência: `evidence/triagem-16set-l12/915-04-agenda-com-bloco-ocupado.png` |
-| L12.QA.12 | **#907** · o nome editado vence o do WhatsApp | **PASS pela tela** — depois de editar em "Editar contato", o Inbox (lista, cabeçalho e painel) mostra só o nome escolhido, o radar idem, e `GET /api/v1/conversations` — a MESMA linha de onde a notificação tira o título — traz as duas colunas, com `name` primeiro na precedência. Evidência: `907-05`…`907-07` |
-| L12.QA.13 | ⚠️ `Display name` em inglês na ficha do contato | **REPORTADO, anterior ao lote** — a ficha mostra "NOME" e "DISPLAY NAME" lado a lado, a segunda crua, sem `t()`, num produto que serve pt-BR e es (`app/app/contacts/[id]/_client.tsx:148`). Está igual na `main` |
-| L12.QA.14 | **#942** · a ferramenta que confere e marca | **PARCIAL** — a CONFIGURAÇÃO está provada na tela: o pacote "Vender e mover o funil" aparece, a capacidade "Ver se o horário está livre e já marcar" mora atrás de "Escolher uma a uma (modo avançado)", nasce **desligada** e, como `admin`, o clique a liga. **O COMPORTAMENTO é NÃO MEDIDO: falta chave de IA** (`AI_GATEWAY_API_KEY`/`ANTHROPIC_API_KEY`/`OPENROUTER_API_KEY`) — sem ela o motor pula toda resposta com `reason='ai_gateway_key_missing'`. Evidência: `evidence/triagem-16set-l12/942-00-pacotes-do-agente.png`, `evidence/triagem-16set-l12/942-01-capacidade-na-tela-do-agente.png`, `evidence/triagem-16set-l12/942-02-capacidade-ligada.png` |
-| L12.QA.15 | ⚠️ O papel que a tela do agente exige para ESCREVER | **medido, não é defeito** — a porta é `minRole: "manager"`, mas `app/app/ai/agents/[id]/page.tsx:68` faz `readOnly = ROLE_RANK[role] < ROLE_RANK.admin`: como `manager` a caixa aparece **desabilitada** com `0 de 25` do teto usado. Registrado porque foi o que fez a primeira medição de #942 parecer defeito do lote |
+| L12.QA.1 | **#938** · the lose window offers the pipeline reasons and records the chosen one | **PASS through the screen** — the `value` of the radios are `["Sem orçamento","Fora do perfil","other"]` in a pipeline that registered the first two; "Payment failure" has count 0; `POST /lose` = 200 and the bank writes `lost_reason="Sem orçamento"`. Evidence: `evidence/triagem-16set-l12/938-01-menu-motivos-do-funil.png`, `evidence/triagem-16set-l12/938-02-menu-card-perdido.png` |
+| L12.QA.2 | **#938** · "Other" with and without detail | **PASS through the screen** — with text outside the list, `role="alert"` and `Confirmar` disabled BEFORE the click; no detail, `Confirmar` enabled, `POST` = 200 and `lost_reason="other"`. Evidence: `evidence/triagem-16set-l12/938-03-outro-texto-recusado.png`, `evidence/triagem-16set-l12/938-04-outro-vazio-gravado.png` |
+| L12.QA.3 | **#935** · the THREE paths to the loss stage | **PASS through the screen** — menu saves; **drag** (keyboard from `@hello-pangea/dnd`, even `onDragEnd` from the mouse) responds **422 `lost_reason_required`**, the card returns and the bank remains intact; **batch** responds 422 **naming the two cards** at `details.lead_ids`. Evidence: `evidence/triagem-16set-l12/935-05-arrasto-recusado-com-aviso.png`, `evidence/triagem-16set-l12/935-06-lote-dois-selecionados.png`, `evidence/triagem-16set-l12/935-07-lote-recusado.png` |
+| L12.QA.4 | ⚠️ **#935** · refusal tells you WHAT TO DO? | **FAILED** — the screen only shows *"Enter the reason for the loss."* (+ `ID: <requestId>`). The fragment `.changes/etapa-de-perda-exige-motivo.md` promises the refusal *"with what to do"* and names the path ("use 'Mark as lost' in the card's own menu"); **this add-on is not on screen**. **Fixed in integration** (`fix(leads): a recusa do arrasto para a perda diz a saída`): rejecting drag and batch now names “Mark as lost” in the card menu, the route `/lose` (the menu itself) keeps the text short, and a test attaches the phrase to the actual menu label. The screenshot of the fix is this same spec, `qa-l12-funil.spec.ts`, which now asserts the output and runs on `e2e` of the CI |
+| J4.41 | **#919** · drag the same card twice in a row | **PASS through the screen, re-executed here** — `tests/e2e/kanban-owner-filter.spec.ts`, with the frame refetch held at 15 s (without this the test is green even with the fix reversed) |
+| J4.38 | **#911** · delete via the card menu, including on tap | **PASS through the screen** — the menu says "Delete", `AlertDialog` names the card and says it cannot be undone, `POST` is `{"action":"delete",…}` = 200 and the bank returns `[]`. At 390×844 with `hasTouch` and **no hover**, the COMPUTED opacity of the button is `1`. Evidence: `911-11`…`911-15` |
+| J4.39 | **#948** · batch tag offers tags that already exist | **PASS through the screen — the missing case** — frame with **13 different tags**, menu offers **10** (the ceiling), and typing `verão` with `vip` in the list leaves the field with the entire **`"verão"`**; `Enter` sends `params.add=["verão"]` and the MENU tag doesn't go to anyone. Evidence: `948-08`…`948-10` |
+| L12.QA.5 | **#936** · take the business to another pipeline | **PASS in EFFECTS** — there is no button (the fragment itself states "for now via the API"). `POST /clone` = **201** from the logged in browser; the clone arrives at the destination with `custom_fields` in full (read by `value` of the `<input>`, not by `innerText`), its timeline says "Came from another pipeline · Came from pipeline X" and the origin is `lost` with the activity that names the destination. Evidence: `936-01`…`936-04` |
+| L12.QA.6 | ⚠️ **#936** · border refusal talks to developer | **REPORTED with reservations** — `"Move cross-pipeline não é permitido. Use POST /api/v1/leads/[id]/clone…"` in a field that `ApiErrorToast` shows raw. `main` already had the jargon; batch added the HTTP verb and route. **I couldn't reach the screen**: the board only draws the steps of ONE pipeline. It becomes a screen defect when the next slice button arrives |
+| J4.25 | **#941** · radar no pipeline leads archived | **PASS through the screen** — two funnels (active and archived) with open and cold leads in the same contact: the active one appears, the archived one does not. Evidence: `evidence/triagem-16set-l12/941-10-radar-sem-funil-arquivado.png` |
+| L12.G2.1 | **#946** · `GET /api/v1/contact-tags` replies 200 | **PASS — was UNMEASURED** — 200 with body, in an organization with contact WITHOUT tag and contacts WITH tag; the route is requested when the editor mounts it, when clicking on "Tag". `.neq("tags","{}")` over `text[]` is accepted by PostgREST |
+| L12.G2.2 | **#909/#944** · panel fits 400 px, dark theme | **PASS** — `documentElement.scrollWidth` 400 × `clientWidth` 400. Evidence: `evidence/triagem-16set-l12/g2-06-inbox-400px-escuro.png` |
+| L12.G2.3 | **#944** · the "pipeline · Step" line with long name | **PASS** — `scrollWidth` 245 × `clientWidth` 245 in `div.line-clamp-2`, with 40+ character pipeline name |
+| L12.QA.7 | **#909** · the button has the name of the dialog it opens | **PASS through the screen** — "New Lead" button, dialog title "New Lead". Evidence: `evidence/triagem-16set-l12/909-01-painel-com-botao-novo-lead.png`, `evidence/triagem-16set-l12/909-02-dialogo-mesmo-nome.png` |
+| L12.QA.8 | **#944** · "Recent leads" says Funil · Stage and Gain/Lost | **PASS through the screen** — two leads with the same title appear distinct through the stage; the outcome reads **"Won"** and "Paid" has a count of 0, **despite** the `crm_pipelines.vocabulary` of that pipeline saying `{"won":"Pago"}` in the bank at the same moment; the archived pipeline lead does not appear. Evidence: `evidence/triagem-16set-l12/944-03-leads-recentes-funil-e-etapa.png` |
+| L12.QA.9 | **#946** · suggested tags with mixed case and duplicates | **PASS through the screen** — `"VIP"`, `"vip "` and `"vip"` on different contacts collapse into a single chip, in lowercase; `+ vip` is **not** offered because the contact already has it (and the route knows `vip`, which separates "does not offer" from "does not exist"); clicking writes the normalized shape. Evidence: `evidence/triagem-16set-l12/946-04-sugestao-de-tags.png`, `evidence/triagem-16set-l12/946-05-tag-gravada-normalizada.png` |
+| J24.3 | **#955** · the list loads with the counts, on the screen | **PASS — was NOT COVERED** — the port is at `/app/settings` (link to `/app/settings/tags`), and the label line has 2 contacts and 1 agent rule, with the three buttons. Evidence: `evidence/triagem-16set-l12/955-01-porta-em-configuracoes.png`, `evidence/triagem-16set-l12/955-02-lista-com-contagens.png` |
+| J24.1 | **#955** · renaming preserves rule actions | **PASS through the screen** — 200, contacts renamed **and** the automation rule rewritten in the same operation, with all actions. Evidence: `evidence/triagem-16set-l12/955-03-renomear-formulario.png`, `evidence/triagem-16set-l12/955-04-renomeada-na-tela.png` |
+| J24.2 | **#955** · joining does not duplicate the tag | **PASS through the screen** — the contact that had both gets the target one **once**. Evidence: `evidence/triagem-16set-l12/955-05-juntar-formulario.png`, `evidence/triagem-16set-l12/955-06-juntadas.png` |
+| J24.4 | **#955** · delete warns how many rules keep writing | **PASS — was NOT COVERED by the screen** — the warning read by the tool says "Attention: 1 agent rule(s) continue to write this label…", and after 200 the rule **continues in the database**. Evidence: `evidence/triagem-16set-l12/955-07-excluir-aviso-de-regras.png`, `evidence/triagem-16set-l12/955-08-excluida.png` |
+| J24.5 | **#955** · viewer and agent do not reach the screen | **PASS through the screen** — they both stop at `/403`, and the door at `/app/settings` has count **0** for both. Evidence: `evidence/triagem-16set-l12/955-09-viewer-recusado.png`, `evidence/triagem-16set-l12/955-09-agent-recusado.png` |
+| J24.6 | **#955** · the panel in Spanish | **NOT MEASURED in this session** — remains in prison for `tests/unit/tags-vocabulario-painel-em-espanhol.test.tsx` |
+| L12.QA.10 | **#955** · ceiling warning with ≥500 tags | **NOT MEASURE** — seeding 500 tags measures the `limit 500` of the function, not the batch fix |
+| J16.8 | **#931/#933** · installation WITHOUT Google | **PASS screen** — no "Connect Google" button (count 0) and return address printed to log to console. Evidence: `evidence/triagem-16set-l12/931-01-agenda-sem-google.png` |
+| J16.6 | **#933** · the URL with `prompt=consent select_account` | **NOT MEASURED in this session** — requires `GOOGLE_CALENDAR_CLIENT_ID`/`SECRET`, and seeding them measures setup, not fixing. The real `Location` is still arrested by `tests/unit/agenda-google-connect-route.test.ts`. The number 1 debt of the G4 group (no one opened the Google screen with two accounts) **still stands** |
+| L12.QA.11 | **#915** · the commitment that crosses midnight | **PASS through screen** — the block appears as **"Busy"** and the sensitive title does not reach the screen or the route. ⚠️ **CUTTING was not exercised**: the screen opens in Week view (`de=13/09 03:00Z` `ate=20/09 03:00Z`) and the entire event falls inside. Measuring the cutout requires **Day** vision. Evidence: `evidence/triagem-16set-l12/915-04-agenda-com-bloco-ocupado.png` |
+| L12.QA.12 | **#907** · the edited name wins over WhatsApp | **PASS through the screen** — after editing in "Edit contact", the Inbox (list, header and panel) only shows the chosen name, the radar ditto, and `GET /api/v1/conversations` — the SAME line from which the notification takes its title — brings both columns, with `name` first in precedence. Evidence: `907-05`…`907-07` |
+| L12.QA.13 | ⚠️ `Display name` in English in the contact form | **REPORTED, prior to the batch** — the card shows "NAME" and "DISPLAY NAME" side by side, the second raw, without `t()`, in a product that serves pt-BR and es (`app/app/contacts/[id]/_client.tsx:148`). It's the same as `main` |
+| L12.QA.14 | **#942** · the tool that checks and marks | **PARTIAL** — the CONFIGURATION is shown on the screen: the "Sell and move the pipeline" package appears, the ability "See if the time is free and book now" lives behind "Choose one by one (advanced mode)", appears **off** and, like `admin`, the click turns it on. **BEHAVIOR is UNMEASURED: missing AI key** (`AI_GATEWAY_API_KEY`/`ANTHROPIC_API_KEY`/`OPENROUTER_API_KEY`) — without it the engine skips every response with `reason='ai_gateway_key_missing'`. Evidence: `evidence/triagem-16set-l12/942-00-pacotes-do-agente.png`, `evidence/triagem-16set-l12/942-01-capacidade-na-tela-do-agente.png`, `evidence/triagem-16set-l12/942-02-capacidade-ligada.png` |
+| L12.QA.15 | ⚠️ The role that the agent's screen requires to WRITE | **measured, not defect** — the door is `minRole: "manager"`, but `app/app/ai/agents/[id]/page.tsx:68` does `readOnly = ROLE_RANK[role] < ROLE_RANK.admin`: like `manager` the box appears **disabled** with `0 de 25` of the ceiling used. Recorded because it was what made the first measurement of #942 appear to be a batch defect |
 
-**A seção "Lote 12 · G2" acima deixa de estar PENDENTE POR EXECUÇÃO**: os três
-casos dela (L12.G2.1, G2.2 e G2.3) estão provados nas linhas acima.
+**The "Lot 12 · G2" section above is no longer PENDING BY EXECUTION**: the three
+Her cases (L12.G2.1, G2.2 and G2.3) are proven in the lines above.
 
 ---
 
-## J27 — O construtor de fluxos diz a verdade sobre a regra `[P1]` (2026-09-17)
+## J27 — Flow builder tells the truth about rule `[P1]` (2026-09-17)
 
-Origem: um print do dono do produto, do construtor aberto, com a frase "Corrija
-por favor". O que o cartão mostrava e o que o motor fazia eram coisas
-diferentes — e nada na tela acusava a diferença.
+Source: a screenshot from the product owner of the open builder, with the phrase "Correja
+please." What the card showed and what the engine did were things
+different — and nothing on the screen showed the difference.
 
-Contexto do código: `app/app/ai/followups/[id]/_components/` (cartão, formulário
-da condição, canvas), `lib/followup/vocabulario.ts` (a frase da regra),
-`lib/followup/node-handlers.ts` (a avaliação) e
-`lib/followup/validate-publish.ts` (o portão do publicar). A etapa do funil é
-comparada pelo `stage_id`; o cartão mostra o nome, resolvido em UMA fonte
-(`EtapasDoFluxo`) que o canvas inteiro lê.
+Code context: `app/app/ai/followups/[id]/_components/` (card, form
+of the condition, canvas), `lib/followup/vocabulario.ts` (the rule phrase),
+`lib/followup/node-handlers.ts` (the evaluation) and
+`lib/followup/validate-publish.ts` (the publish gate). The pipeline stage is
+compared by `stage_id`; the card shows the name, resolved in ONE font
+(`EtapasDoFluxo`) that the entire canvas reads.
 
-Spec: `tests/e2e/followup-cartoes.spec.ts` (parte 3 do `e2e`). Ambiente desta
-sessão: Supabase local pg15 com o `baseline.sql` reaplicado, `next build` +
-`next start` na porta 3111, sem chave de IA, sem Resend, sem WAHA — o estado de
-um primeiro deploy. Cron drenado pelo endpoint, como em produção.
+Spec: `tests/e2e/followup-cartoes.spec.ts` (part 3 of `e2e`). This environment
+session: Supabase location pg15 with `baseline.sql` reapplied, `next build` +
+`next start` on port 3111, no AI key, no Resend, no WAHA — the state of
+a first deployment. Cron drained by the endpoint, as in production.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J27.1 | A regra de etapa é escolhida numa lista, agrupada por funil | grava o `stage_id`; a saída do cartão lê «O lead está na etapa “Etapa · Funil”» | PASS |
-| J27.2 | O cartão não mostra identificador interno | nenhum uuid no texto do cartão | PASS |
-| J27.3 | Nada de texto cortado no cartão | `scrollWidth ≤ clientWidth` e `scrollHeight ≤ clientHeight` em todo subtítulo e toda saída | PASS — medido, não olhado |
-| J27.4 | O passo de classificar fala português | "2 classes · espera 15 min"; saídas "Interessado", "Sem interesse", "Sem resposta", "Outros casos"; nenhum cartão com a palavra "grace" | PASS |
-| J27.5 | A saída de escape de um nó ramificado | "Outros casos", nunca "Sempre" (que prometia o que o motor não faz) | PASS |
-| J27.6 | A linha entre dois passos é visível no tema claro | `stroke` sai de token do tema, não do cinza `#b1b1b7` da biblioteca | PASS |
-| J27.7 | Publicar com regra sem valor | recusado, com o aviso ancorado no nó dizendo QUAL regra | PASS |
-| J27.8 | **A consequência**: dois leads, duas saídas | o lead NA etapa escolhida sai pela saída daquela regra; o de outra etapa sai por "Nenhuma delas" | PASS — antes do conserto os dois terminavam no mesmo nó |
-| J27.9 | Leitura de etapas que falha (500) | o construtor diz que não deu para carregar; NÃO acusa a regra de apontar para etapa inexistente | PASS — provado em unit (`EtapasDoFluxo.test.tsx`, `NodeCard.test.tsx`); visto na tela por acaso, quando a RPC de sessão administrativa falhou sob carga |
-| J27.10 | Nó solto não se acusa antes de Publicar | — | **NÃO CONSERTADO** — item separado: o aviso existe, mas só depois do clique em Publicar |
-| J27.11 | O 422 do publish mostra id interno e jargão dentro do cartão | `Nó "ai_classify-2" não tem edge class_match…` | **NÃO CONSERTADO** — anterior a este trabalho; vale um item próprio, porque é o cartão falando a língua do banco |
+| J27.1 | The step rule is chosen from a list, grouped by pipeline | write `stage_id`; the card output reads «The lead is in the “Stage · pipeline”» | PASS |
+| J27.2 | Card does not show internal identifier | no uuid in card text | PASS |
+| J27.3 | No cut text on the card | `scrollWidth ≤ clientWidth` and `scrollHeight ≤ clientHeight` in every subtitle and every output | PASS — measured, not looked at |
+| J27.4 | The classification step speaks Portuguese | "2 classes · wait 15 min"; outputs "Interested", "Not interested", "No response", "Other cases"; no card with the word "grace" | PASS |
+| J27.5 | The escape output of a branch node | "Other cases", never "Always" (which promised what the engine doesn't do) | PASS |
+| J27.6 | The line between two steps is visible in the light theme | `stroke` comes out of the theme token, not the gray `#b1b1b7` of the library | PASS |
+| J27.7 | Publish with no value rule | refused, with the notice anchored in the node saying WHICH rule | PASS |
+| J27.8 | **The consequence**: two leads, two exits | the lead IN the chosen step leaves through the exit of that rule; the one from another stage comes out as "None of them" | PASS — before the repair, both ended in the same node |
+| J27.9 | Reading steps that fail (500) | the builder says it couldn't be loaded; DOES NOT accuse the rule of pointing to a non-existent step | PASS — proven in unit (`EtapasDoFluxo.test.tsx`, `NodeCard.test.tsx`); seen on screen by chance when administrative session RPC failed under load |
+| J27.10 | A loose knot does not accuse itself before publishing | — | **NOT FIXED** — separate item: warning exists, but only after clicking Publish |
+| J27.11 | The 422 of the publish shows internal id and jargon inside the card | `Nó "ai_classify-2" não tem edge class_match…` | **NOT FIXED** — prior to this work; it's worth its own item, because it's the card speaking the bank's language |
 
-Evidência: `evidence/followup-cartoes/cartoes-01-regra-de-etapa-pelo-nome.png` ·
+Evidence: `evidence/followup-cartoes/cartoes-01-regra-de-etapa-pelo-nome.png` ·
 `evidence/followup-cartoes/cartoes-02-regra-sem-valor-nao-publica.png` ·
 `evidence/followup-cartoes/cartoes-03-dois-leads-duas-saidas.png`.
 
-**Ressalva de ambiente, medida:** com a máquina em load 60+ (outras sessões), a
-RPC `fn_support_context` falhou e derrubou `/api/v1/pipelines` com 500 — e foi
-assim que o estado "não consegui carregar as etapas" apareceu na tela sem ser
-provocado. A função existe e tem `EXECUTE` para `authenticated` no banco local;
-a falha foi de carga, não de permissão.
+**Environment caveat, measured:** with the machine at load 60+ (other sessions), the
+RPC `fn_support_context` failed and dropped `/api/v1/pipelines` with 500 — and was
+as soon as the status "I was unable to load the steps" appeared on the screen without being
+provoked. The function exists and has `EXECUTE` to `authenticated` in the local bank;
+the failure was one of loading, not permission.
 
-### Conexão por código de pareamento — 2026-09-15
+### Connection by pairing code — 2026-09-15
 
-[P0] Conexões → Conectar novo WhatsApp → Conectar por código → telefone com país
-e DDD → Gerar código → confirmação no celular → polling WORKING. Mesmo
-componente no onboarding. QR permanece disponível para retorno.
+[P0] Connections → Connect new WhatsApp → Connect by code → phone with country
+and DDD → Generate code → confirmation on cell phone → polling WORKING. Even
+component in onboarding. QR remains available for return.
 
-Cobertura automatizada: `lib/channels/pairing-code.test.ts`,
+Automated coverage: `lib/channels/pairing-code.test.ts`,
 `app/api/v1/channel-sessions/[id]/pairing-code/route.test.ts`,
-`components/connections/PairingOptions.test.tsx`: contrato de transporte,
-isolamento da consulta, RBAC/MFA, arquivado, estados não pareáveis, rate limit,
-timeout, sanitização, formulário, geração explícita e retorno ao QR.
-Teste de componente/contrato não prova pareamento real no celular.
+`components/connections/PairingOptions.test.tsx`: transport contract,
+query isolation, RBAC/MFA, archived, non-pairable states, rate limit,
+timeout, sanitization, form, explicit generation and return to QR.
+Component/contract testing does not prove actual cell phone pairing.
 
-Prova em 15/09/2026: 853 arquivos / 8.791 testes aprovados + 1 falha esperada;
-typecheck e build local/amd64 aprovados; lint sem erros (avisos preexistentes).
-Imagem `1.24.0-saraiva-pairing.edae079` saudável na VPS. Pela tela real,
-Conectar novo WhatsApp abriu QR/código, telefone curto desabilitou o envio,
-telefone malformado exibiu validação do servidor e a volta ao QR funcionou.
-API real retornou 401 sem login, 400 para telefone inválido, 404 para sessão
-ausente, 409 para sessão já conectada e 429 para repetição. Sessão vazia de QA
-removida pelo fluxo de exclusão, após conferir zero histórico/vínculos; canal
-original permaneceu WORKING. Código gerado pelo transporte é coberto por teste
-de contrato; pareamento real por código ainda requer confirmação no celular.
+Test on 09/15/2026: 853 files / 8,791 tests approved + 1 expected failure;
+typecheck and build local/amd64 approved; error-free lint (pre-existing warnings).
+Image `1.24.0-saraiva-pairing.edae079` healthy on VPS. By the real screen,
+Connect new WhatsApp opened QR/code, short phone disabled sending,
+Malformed phone displayed server validation and reverting to QR worked.
+Actual API returned 401 no login, 400 for invalid phone, 404 for session
+absent, 409 for already connected session and 429 for repeat. Empty QA session
+removed by the deletion flow, after checking zero history/links; channel
+original remained WORKING. Code generated by transport is covered by testing
+contract; Actual pairing by code still requires confirmation on the cell phone.
 
-## Redes sociais nativas — 2026-09-15
+## Native social networks — 2026-09-15
 
-- [P0] Conexões → Redes sociais: credencial/perfil, contas e conexão sem expor chave.
-- [P0] Instagram/Facebook: habilitar recebimento, IA pausada, abrir Inbox existente.
-- [P0] Webhook de outra conta/rede, assinatura inválida e evento repetido não produzem resposta.
-- [P1] Conta sem DMs implementados informa a limitação; não oferece ativação fictícia.
-- [P1] Falha na assinatura do webhook fica visível e retenta com reconciliação por URL.
-- Evidência automatizada: `social/parser.test.ts`, `social/client.test.ts`, rota social,
-  `RedesSociaisClient.test.tsx`, invariante de banco `social-native.test.ts`.
-- QA local com Supabase e provedor de teste: entrada assinada, resposta manual, deduplicação, assinatura inválida, conta incorreta e concorrência de registro aprovadas.
-- QA visual local e na instalação self-host concluída; app/worker `788b0fe` saudáveis e testes de webhook do provedor aprovados. DM real e pareamento confirmado no celular permanecem pendentes.
+- [P0] Connections → Social networks: credentials/profile, accounts and connection without exposing key.
+- [P0] Instagram/Facebook: enable receipt, AI paused, open existing Inbox.
+- [P0] Webhook from another account/network, invalid subscription and repeated event produce no response.
+- [P1] Account without DMs implemented reports the limitation; does not offer dummy activation.
+- [P1] Webhook signature failure is visible and retries with URL reconciliation.
+- Automated evidence: `social/parser.test.ts`, `social/client.test.ts`, social route,
+  `RedesSociaisClient.test.tsx`, bank invariant `social-native.test.ts`.
+- Local QA with Supabase and test provider: signed input, manual response, deduplication, invalid signature, bad account, and record concurrency passed.
+- QA local visual and self-host installation complete; healthy app/worker `788b0fe` and provider webhook tests passed. Actual DM and confirmed cellphone pairing remain pending.
 
-## Prospecção nativa — 2026-09-15
+## Native prospecting — 2026-09-15
 
-[P0] Validado no navegador, com Next em modo produção e Supabase local: resultados comerciais semeados → escolher agente publicado, conexão, funil e duas etapas → definir oferta, critérios e ritmo → iniciar → ver contato, negócio e conversa criados → pausar a fila. Consulta do banco confirmou `paused/queued`, os três vínculos e zero mensagens. A busca paga e a entrega a pessoas reais não foram executadas neste QA. A Prospecção tem entrada direta na seção CRM do menu lateral para administradores.
+[P0] Validated in the browser, with Next in production mode and Supabase local: seeded commercial results → choose published agent, connection, pipeline and two stages → define offer, criteria and rhythm → start → see contact, deal and conversation created → pause the queue. Bank query confirmed `paused/queued`, the three links and zero messages. Paid search and delivery to real people were not performed in this QA. Prospecting has a direct entry in the CRM section of the side menu for administrators.
 
-### Contexto de prospecção no Inbox
+### Prospecting context in Inbox
 
-O bloco `LeadEnrichment` do `CRMSidePanel` recebe os campos comerciais normalizados
-por `GET /api/v1/contacts/[id]/crm-summary` e permite consultar site/redes/Maps
-sem sair do atendimento. A rota autoriza primeiro o contato por RLS; a leitura
-administrativa de candidatos restringe organização e contato, projetando somente
-campos públicos. Sem candidato, mostra ausência; erro de consulta mostra tentativa
-novamente sem bloquear as outras seções. Contato anonimizado não mostra o contexto.
+The `LeadEnrichment` block of `CRMSidePanel` receives the normalized commercial fields
+by `GET /api/v1/contacts/[id]/crm-summary` and allows you to consult website/networks/Maps
+without leaving the service. The route first authorizes contact via RLS; the reading
+candidate administration restricts organization and contact, projecting only
+public fields. Without a candidate, it shows absence; query error shows attempt
+again without blocking the other sections. Anonymized contact does not show context.
 
-Living System Checklist: entrada = prospecting_candidates; saída = atendente e
-fontes externas HTTP(S); superfície/porta = conversa existente no Inbox; configuração
-= busca de prospecção existente; continuidade = contexto da IA disponível ao humano.
-Leitura pura: não emite mutação/auditoria, não agenda ação nem altera o agente.
-Retorno de erro = estado explícito e nova leitura. Mapa: prospeccao-nativa.
-Cobertura: inbox-enrichment-route.test.ts e inbox-demandas-abertas.test.tsx.
+Living System Checklist: input = prospecting_candidates; output = attendant and
+HTTP(S) external sources; surface/port = existing conversation in Inbox; configuration
+= search for existing prospecting; continuity = AI context available to humans.
+Pure reading: does not issue mutation/audit, does not schedule action or change the agent.
+Error return = explicit state and new reading. Map: native prospecting.
+Cobertura: inbox-enrichment-route.test.ts and inbox-demandas-abertas.test.tsx.
 
-### Auditoria do site na fila (spec 24) `[P1]`
+### Queued site audit (spec 24) `[P1]`
 
-Candidatos com `data.site` exibem veredito, raio-X, estratégia e score na fila de Prospecção e no painel do Inbox; a fila ordena por score; reanálise e prévia por candidato. Cobertura: `tests/e2e/prospeccao-auditoria-do-site.spec.ts` (valores exatos: veredito, motivo, KPI médio, reordenação) + unit de classificação/estratégia/score com sabotagem. Reanálise (fetch real) e prévia (LLM) fora do e2e de propósito. Evidência: `evidence/prospeccao-auditoria-do-site/fila-com-auditoria.png`.
+Candidates with `data.site` display verdict, X-ray, strategy and score in the Prospecting queue and on the Inbox panel; the queue orders by score; reanalysis and preview per candidate. Coverage: `tests/e2e/prospeccao-auditoria-do-site.spec.ts` (exact values: verdict, reason, average KPI, reordering) + classification/strategy/score unit with sabotage. Reanalysis (real fetch) and preview (LLM) outside of e2e on purpose. Evidence: `evidence/prospeccao-auditoria-do-site/fila-com-auditoria.png`.
 
-### Prospecção a partir da própria planilha (spec 30) `[P1]`
+### Prospecting from the spreadsheet itself (spec 30) `[P1]`
 
-No cartão "1. Encontrar empresas", a aba "Usar minha planilha" recebe um `.csv` ou `.xlsx` (primeira aba, até 500 empresas, colunas obrigatórias: nome da empresa e telefone), pede o nome da campanha, o público e "De onde veio esta lista?" e cria uma campanha em rascunho, sem busca paga e sem chave de provedor. A tela mostra o resumo ("N linhas · X entraram · Y já estavam na base ou foram excluídas a pedido do titular · Z recusadas") e a lista das recusadas com o número da linha e o motivo; a campanha aparece em "Suas campanhas" com o rótulo "Planilha". Quem já é contato do CRM não é abordado, e reenviar o mesmo arquivo não duplica. Cobertura: `tests/e2e/prospeccao-por-planilha.spec.ts` (5 linhas: 3 entram, 1 sem telefone, 1 repetida), unit de leitura/rota e invariante de isolamento e supressão (`tests/invariants/prospeccao-planilha-isolamento-e-supressao.test.ts`). Evidência: o relatório do Playwright no CI do PR. Mapa: prospeccao-nativa.
-## J28 — Uma pessoa assume uma conversa que a IA passou `[P0]` (2026-09-18)
+In the "1. Find companies" card, the "Use my spreadsheet" tab receives a `.csv` or `.xlsx` (first tab, up to 500 companies, required columns: company name and phone number), asks for the name of the campaign, the audience and "Where did this list come from?" and creates a draft campaign, without paid search and without provider key. The screen shows the summary ("N lines · The campaign appears in "Your Campaigns" with the label "Spreadsheet." Anyone who is already a CRM contact is not approached, and resending the same file does not duplicate it. Coverage: `tests/e2e/prospeccao-por-planilha.spec.ts` (5 lines: 3 enter, 1 without telephone, 1 repeated), reading/route unit and isolation and suppression invariant (`tests/invariants/prospeccao-planilha-isolamento-e-supressao.test.ts`). Evidence: the Playwright report on the PR CI. Map: native prospecting.
+## J28 — A person takes over a conversation that the AI passed `[P0]` (2026-09-18)
 
-**Por que P0:** é a jornada em que o cliente mais sente a diferença entre um CRM com IA e
-um robô que abandona a conversa. Toda passagem para humano termina com uma pessoa lendo
-alguma coisa e digitando a primeira frase — e é essa frase que o cliente recebe.
+**Why P0:** is the journey in which the customer most feels the difference between a CRM with AI and
+a robot that abandons the conversation. Every passage to human ends with a person reading
+something and typing the first sentence — and that's the sentence the customer receives.
 
-### O que a onda entregou, e o que ela NÃO provou
+### What the wave delivered, and what it DIDN'T prove
 
-A onda de MOTOR fez as treze passagens gravarem o contexto, corrigiu a verdade do
-"cliente já foi avisado", trocou o dedup do aviso por adendo e fez o aviso se resolver
-sozinho quando alguém assume. **A onda seguinte trouxe o cartão, a rota, o cobrador e o
-laço de retorno** — e mesmo assim a jornada EM TELA ainda não existe: nada aqui foi
-dirigido por um browser, e dizer que passou seria afirmar o que não se mediu.
+The MOTOR wave made the thirteen passages record the context, corrected the truth of the
+"customer has already been notified", changed the dedup of the warning to an addendum and made the warning resolve itself
+alone when someone takes over. **The next wave brought the card, the route, the conductor and the
+return loop** — and yet the journey ON SCREEN does not yet exist: nothing here has been
+directed by a browser, and to say that it passed would be to state what was not measured.
 
-| caso | estado |
+| case | status |
 |---|---|
-| J28.1 · a passagem vira linha nos DOIS motores, com origem declarada | **PASS por unidade** — `tests/unit/passagem-registro-e-dedup.test.ts`, com pool falso (motor A) e client falso (motor B) |
-| J28.2 · a segunda passagem da mesma conversa vira ADENDO, não descarte | **PASS por unidade** — mesmo arquivo, nos dois motores |
-| J28.3 · "o cliente JÁ FOI avisado" só quando a mensagem saiu | **PASS por unidade** — `tests/unit/passagem-verdade-do-aviso.test.ts`, nos dois emissores |
-| J28.4 · assumir a conversa fecha a passagem e resolve o aviso | **PENDENTE POR EXECUÇÃO** — `tests/invariants/passagem-se-reconhece-sozinha.test.ts` existe e precisa de `pnpm test:db` |
-| J28.5 · **pela TELA**, quem assume lê o porquê, o que a IA tentou e a fala do cliente | **PASS pela tela** — fechado por J30 (`tests/e2e/passagem-com-contexto.spec.ts`), rodado contra a bancada; evidência em `evidence/casos-vivos/passagem/` |
-| J28.6 · **pela TELA**, o aviso da Central leva a "Abrir conversa" e some ao assumir | **PASS pela tela** — fechado por J30, no mesmo spec |
-| J28.7 · o cartão decide os SETE estados (nova, reconhecida, devolvida, recolhida, sem resumo, opt-out, anonimizada) | **PASS por unidade** — `tests/unit/cartao-da-passagem.test.ts` (25 casos), sobre a função pura que o JSX consome |
-| J28.8 · a rota das passagens lê com o client da SESSÃO, e não com o admin | **PASS por unidade** — `tests/unit/passagens-da-conversa-rota.test.ts`; a RLS em si é do `test:db` |
-| J28.9 · a passagem que ninguém assumiu volta a pedir, e para no terceiro aviso | **PASS por unidade** — `tests/unit/cobrador-de-passagem-nao-reconhecida.test.ts` (10 casos) |
-| J28.10 · o laço de retorno: o cliente repetiu depois da passagem? | **PENDENTE POR EXECUÇÃO** — `tests/invariants/atrito-repeticao-pos-passagem.test.ts` existe e precisa de `pnpm test:db` |
+| J28.1 · the passage becomes a line in BOTH engines, with declared origin | **PASS per unit** — `tests/unit/passagem-registro-e-dedup.test.ts`, with fake pool (engine A) and fake client (engine B) |
+| J28.2 · the second passage of the same conversation becomes ADDENDUM, do not discard | **PASS per unit** — same file, on both engines |
+| J28.3 · "the customer HAS ALREADY BEEN notified" only when the message was sent out | **PASS per unit** — `tests/unit/passagem-verdade-do-aviso.test.ts`, on both transmitters |
+| J28.4 · taking over the conversation closes the passage and resolves the warning | **PENDING BY EXECUTION** — `tests/invariants/passagem-se-reconhece-sozinha.test.ts` exists and needs `pnpm test:db` |
+| J28.5 · **on the SCREEN**, whoever takes over reads why, what the AI tried and what the customer says | **PASS through the screen** — closed by J30 (`tests/e2e/passagem-com-contexto.spec.ts`), rotated against the bench; evidence in `evidence/casos-vivos/passagem/` |
+| J28.6 · **on the SCREEN**, the Central warning leads to "Open conversation" and disappears when assumed | **PASS through the screen** — closed by J30, on the same spec |
+| J28.7 · the card decides the SEVEN states (new, recognized, returned, collected, without summary, opt-out, anonymized) | **PASS per unit** — `tests/unit/cartao-da-passagem.test.ts` (25 cases), over the pure function that JSX consumes |
+| J28.8 · passage route reads with the SESSION client, not with the admin | **PASS per unit** — `tests/unit/passagens-da-conversa-rota.test.ts`; the RLS itself is from `test:db` |
+| J28.9 · the passage that no one took asks for again, and stops at the third warning | **PASS per unit** — `tests/unit/cobrador-de-passagem-nao-reconhecida.test.ts` (10 cases) |
+| J28.10 · the feedback loop: did the customer repeat after the pass? | **PENDING BY EXECUTION** — `tests/invariants/atrito-repeticao-pos-passagem.test.ts` exists and needs `pnpm test:db` |
 
-### O que a onda do CARTÃO entregou — e a linha que continua NÃO COBERTA
+### What the CARD wave delivered — and the line that remains NOT COVERED
 
-O cartão existe, dentro do fio da conversa, e a decisão dos sete estados está provada por
-unidade. **J28.5 e J28.6 continuam NÃO COBERTOS**, e a distinção importa: o que foi provado
-é que a função decide certo e que a rota entrega a leitura ao client que tem RLS. Que a
-TELA renderiza aquilo, que o botão "Assumir e responder" muda o estado do cartão e que o
-aviso sai da lista de abertos é jornada em tela — DoD 12 —, e é da onda 12. Declarar PASS
-aqui seria inventar uma medição.
+The card exists, within the thread of the conversation, and the decision of the seven states is proven by
+unit. **J28.5 and J28.6 remain UNCOVERED**, and the distinction matters: what has been proven
+is that the function decides correctly and that the route delivers the reading to the client that has RLS. That the
+SCREEN renders that, that the "Assume and Reply" button changes the state of the card and that the
+notice leaves the open list and is on screen — DoD 12 — and is from wave 12. Declare PASS
+Here it would be inventing a measurement.
 
-**Por que o cartão mora no fio, e não no cabeçalho:** o `ConversationHeader.tsx` carrega um
-comentário de 11 linhas contando que ele já travou a largura da tela inteira em 707px e
-empurrou o painel de CRM 311px para fora da viewport em 1280px. Um cartão de seis linhas
-ali reintroduz o defeito que o `flex-wrap` acabou de consertar. O fio já intercala
-mensagens e notas por timestamp e o auto-scroll traz o fim para a viewport — e como a
-passagem CALA a IA, ela é quase sempre o último evento quando a pessoa chega.
+**Why does the card live on the wire, and not in the header:** `ConversationHeader.tsx` carries a
+11-line comment saying that it has already locked the width of the entire screen at 707px and
+pushed the 311px CRM dashboard out of the viewport by 1280px. A six-line card
+there it reintroduces the defect that `flex-wrap` just fixed. The thread already intersperses
+messages and notes by timestamp and auto-scroll brings the end to the viewport — and how the
+passage SHUTS the AI, it is almost always the last event when the person arrives.
 
-**Achado desta onda, e não é do produto:** `docs/architecture/escalacao-ciclo-humano.architecture.json`
-estava na `main` da branch **com marcadores de conflito de merge commitados** (`<<<<<<< HEAD`
-nas linhas 422 e 910, do merge `f7523adc5`). O arquivo não era JSON válido e
-`tests/unit/mapas-de-arquitetura.test.ts` estava **vermelho em 5 casos** desde então.
-Resolvido pela UNIÃO dos dois lados, com as arestas do lado `feat/casos-vivos` renumeradas
-(`e75`–`e83` → `e81`–`e89`) porque os ids colidiam. 121/121 depois.
+**Found from this wave, and not from the product:** `docs/architecture/escalacao-ciclo-humano.architecture.json`
+was on `main` of the branch **with committed merge conflict markers** (`<<<<<<< HEAD`
+on lines 422 and 910, from merge `f7523adc5`). The file was not valid JSON and
+`tests/unit/mapas-de-arquitetura.test.ts` was **red in 5 cases** since then.
+Resolved by the UNION on both sides, with the edges on the `feat/casos-vivos` side renumbered
+(`e75`–`e83` → `e81`–`e89`) because the ids collided. 121/121 later.
 
-### O achado que mudou o desenho, e que a tela não teria encontrado
+### The finding that changed the drawing, and that the screen would not have found
 
-**`queued` contava como "cliente avisado", nos dois motores.** `sendMessageHandler` não
-lança em falha de canal: modo de teste, canal arquivado, contato sem telefone e recusa do
-transporte viram `status='failed'` na linha da mensagem, e canal fora do ar vira `queued`.
-Os dois emissores liam só a ausência de exceção. O resultado é a Central afirmando "O
-cliente JÁ FOI avisado de que uma pessoa vai assumir" para quem não recebeu nada — e o
-atendente abrindo a conversa respondendo a alguém que não sabia que ele vinha.
+**`queued` counted as a "notified customer", on both engines.** `sendMessageHandler` no
+launches on channel failure: test mode, archived channel, contact without telephone and refusal of the
+transport becomes `status='failed'` in the message line, and the off-air channel becomes `queued`.
+The two transmitters only read the absence of exception. The result is the Central stating "The
+customer HAS ALREADY BEEN notified that someone will take over" for those who did not receive anything — and the
+attendant opening the conversation responding to someone who didn't know he was coming.
 
-Não é achado de tela: pela tela o texto está lá e parece certo. É achado de ler o que a
-função devolve.
+It's not a screen find: on the screen the text is there and it looks right. It is found reading what the
+function returns.
 
-### A evidência da tela do chat do caso, e o que ela não prova (2026-09-18)
+### The chat screen evidence of the case, and what it doesn't prove (2026-09-18)
 
-Três imagens da tela do caso estavam versionadas **sem nenhum documento que as citasse**
-— `tests/unit/evidencia-citada.test.ts` reprovava a branch por isso, e o segundo lado da
-regra existe exatamente para impedir que imagem entre antes do documento que a justifica.
-Elas ficam citadas aqui, com o que EU vi ao abri-las (olhei as três, uma a uma):
+Three images of the case screen were versioned **without any document citing them**
+— `tests/unit/evidencia-citada.test.ts` disapproved the branch for this, and the second side of the
+The rule exists precisely to prevent images from entering before the document that justifies them.
+They are quoted here, with what I saw when I opened them (I looked at all three, one by one):
 
-| imagem | o que ela mostra |
+| image | what it shows |
 |---|---|
-| `evidence/casos-vivos/chat/01-entrou.png` | a tela de **login em branco**, antes de entrar. O nome diz "entrou"; a imagem diz o contrário |
-| `evidence/casos-vivos/chat/02-lista-de-casos.png` | **a única que prova o que o nome diz**: `/app/ai/cases` com a aba "Abertos (1)" e o caso "Desconto acima da alça… · Aguardando você", mais o painel vazio à direita ("Selecione um caso à esquerda") |
-| `evidence/casos-vivos/chat/03-detalhe-do-caso.png` | a tela de **Contatos** em estado de esqueleto (blocos cinza carregando). Não é o detalhe de caso nenhum |
+| `evidence/casos-vivos/chat/01-entrou.png` | the **blank login screen**, before entering. The name says "entered"; the image says otherwise |
+| `evidence/casos-vivos/chat/02-lista-de-casos.png` | **the only one that proves what the name says**: `/app/ai/cases` with the "Open (1)" tab and the "Discount above handle… · Waiting for you" case, plus the empty panel on the right ("Select a case on the left") |
+| `evidence/casos-vivos/chat/03-detalhe-do-caso.png` | the **Contacts** screen in a skeleton state (gray blocks loading). Not the details of any case |
 
-**O que estas três imagens provam, e o que provou a jornada.** Duas das três não mostram o
-passo que o nome delas promete, e a terceira prova só que a LISTA renderiza. Elas ficam
-aqui como o registro do que a primeira tentativa alcançou — e não como prova da jornada.
+**What do these three images prove, and what did the journey prove.** Two of the three do not show the
+step that their name promises, and the third proves only that the LIST renders. They stay
+here as a record of what the first attempt achieved—not as proof of the journey.
 
-A prova da jornada veio depois, em outra captura: `evidence/casos-vivos/README.md`, com o
-caso aberto e a resposta da IA na tela. **É aquele README que responde "o chat do caso
-funciona?"**, não estas três imagens; esta tabela existe para que ninguém as tome por
-prova ao encontrá-las soltas no diretório.
+The proof of the journey came later, in another capture: `evidence/casos-vivos/README.md`, with the
+open case and the AI response on the screen. **It's that README that answers "the case chat
+does it work?”**, not these three images; This table exists so that no one takes it for granted.
+proof by finding them loose in the directory.
 
 ---
 
-## Onda 12 — A PROVA EM TELA dos casos vivos `[P0]` (2026-09-18)
+## Wave 12 — THE ON-SCREEN EVIDENCE of live cases `[P0]` (2026-09-18)
 
-Três funcionalidades do épico "casos vivos" passam a ter jornada dirigida por **browser**,
-com medida por ferramenta (`getBoundingClientRect` / `getComputedStyle` / `count()`), num
-banco fresco estilo VPS (`supabase/baseline.sql` + `bootstrap-owner` + seeds), build de
-produção e **sem chave de IA** — o dublê `INTERNAL_AGENT_RUN_STUB`, que é como o CI roda.
+Three features of the epic "living cases" now have a journey directed by **browser**,
+with measurement by tool (`getBoundingClientRect` / `getComputedStyle` / `count()`), in a
+VPS style fresh bank (`supabase/baseline.sql` + `bootstrap-owner` + seeds), build
+production and **no AI key** — the stunt `INTERNAL_AGENT_RUN_STUB`, which is how the CI runs.
 
-As capturas e o que cada uma mostra estão em
-[`evidence/casos-vivos/README.md`](../../evidence/casos-vivos/README.md). Aqui fica o estado
-de cada caso.
+The captures and what each one shows are in
+[`evidence/casos-vivos/README.md`](../../evidence/casos-vivos/README.md). Here is the state
+of each case.
 
-### J28 — Conversar com a IA que abriu o caso `[P0]`
+### J28 — Talk to the AI that opened the case `[P0]`
 
 Spec: `tests/e2e/conversa-do-caso.spec.ts` → `SPECS_PARTE_2`.
 
-| caso | o que se mede | estado |
+| case | what is measured | status |
 |---|---|---|
-| J28.1 | o painel "Conversar sobre o caso" existe UMA vez no detalhe do caso | PASS |
-| J28.2 | o aviso de persona diz **quem** responde quando não é o agente do caso | PASS |
-| J28.3 | a pergunta pronta PREENCHE o campo e **não** envia (contagem de bolhas não muda) | PASS |
-| J28.4 | pergunta e resposta aparecem com **autor e hora**, e a resposta é prosa (não o JSON dos outros ramos do dublê) | PASS |
-| J28.5 | **persistência**: F5 e as duas bolhas continuam lá | PASS |
-| J28.6 | **compartilhamento**: outra pessoa da equipe abre o mesmo caso e vê a pergunta de quem chegou antes | PASS |
-| J28.7 | **visibilidade**: em `visibility_mode='own'`, o `agent` que não é dono não vê o caso **nem na fila nem pelo link direto** | PASS |
-| J28.8 | o painel de decisão vizinho continua alcançável (um só botão "Enviar"; a primeira `textarea` é a dele) | PASS |
-| J28.9 | layout por ferramenta: botão alcançável, fonte e cor do produto, zero rolagem horizontal em 1440px **e** em 390px | PASS |
-| J28.10 | sem jargão (`case_chat`, `purpose`, `llm_call`, `undefined`, `null`, `error_code`) | PASS |
-| J28.11 | contato **anonimizado**: o campo some e a tela diz o motivo | PASS |
-| J28.12 | o estado **sem chave de IA** | **NÃO COBERTO em tela** — o dublê injeta a chave, então `ia_configurada` é sempre verdadeiro sob ele. Guardado por `tests/unit/` |
+| J28.1 | "Chat about the case" panel exists ONCE in the case detail | PASS |
+| J28.2 | persona notice says **who** responds when not the case officer | PASS |
+| J28.3 | the ready question FILLS the field and **doesn't** send (bubble count doesn't change) | PASS |
+| J28.4 | question and answer appear with **author and time**, and the answer is prose (not the JSON from the other branches of the double) | PASS |
+| J28.5 | **persistence**: F5 and the two bubbles are still there | PASS |
+| J28.6 | **sharing**: another person on the team opens the same case and sees the question of who arrived first | PASS |
+| J28.7 | **visibility**: in `visibility_mode='own'`, `agent` who is not the owner does not see the case **neither in the queue nor via the direct link** | PASS |
+| J28.8 | the neighboring decision panel remains reachable (a single "Submit" button; the first `textarea` is his) | PASS |
+| J28.9 | layout by tool: reachable button, product font and color, zero horizontal scrolling at 1440px **and** at 390px | PASS |
+| J28.10 | no jargon (`case_chat`, `purpose`, `llm_call`, `undefined`, `null`, `error_code`) | PASS |
+| J28.11 | contact **anonymized**: the field disappears and the screen says the reason | PASS |
+| J28.12 | the state **without AI key** | **NOT COVERED on screen** — the stuntman injects the key, so `ia_configurada` is always true under him. Saved by `tests/unit/` |
 
-### J29 — O aviso de caso no WhatsApp da equipe `[P0]`
+### J29 — The case notice on WhatsApp from the `[P0]` team
 
-Duas specs, e a divisão é uma restrição medida, não preguiça:
-`tests/e2e/aviso-de-caso-no-whatsapp.spec.ts` (`SPECS_PARTE_2`) e
-`tests/e2e/aviso-de-caso-chega-no-whatsapp.spec.ts` (`FORA_DO_CI`, com o motivo escrito no
+Two specs, and the split is a measured constraint, not laziness:
+`tests/e2e/aviso-de-caso-no-whatsapp.spec.ts` (`SPECS_PARTE_2`) and
+`tests/e2e/aviso-de-caso-chega-no-whatsapp.spec.ts` (`FORA_DO_CI`, with the reason written on the
 workflow).
 
-| caso | o que se mede | estado |
+| case | what is measured | status |
 |---|---|---|
-| J29.1 | a tela é de quem **administra** — um `manager` cai em 403 | PASS (CI) |
-| J29.2 | o `admin` entra com verificação em duas etapas | PASS (CI) |
-| J29.3 | o **estado efetivo** vem ANTES do formulário no fio do DOM, e a instalação sem endereço público lê "Este sistema ainda não tem um endereço na internet" | PASS (CI) |
-| J29.4 | o interruptor fica **travado**, e a decisão do dono ("o aviso sai na hora, inclusive fora do horário") está escrita na tela | PASS (CI) |
-| J29.5 | telefone pela metade é recusado, e o seletor fala de **capacidade**, nunca de provedor | PASS (CI) |
-| J29.6 | o preço do teste ("manda mensagem de verdade e conta no limite diário") vem antes do clique | PASS (CI) |
-| J29.7 | o teste **recusa dizendo o que falta**, não um "não deu certo" | PASS (CI) |
-| J29.8 | **a recusa é honesta ponta a ponta**: caso aberto + dreno → entrega `falhou / sem_endereco_publico`, e a tela explica | PASS (CI) |
-| J29.9 | layout por ferramenta e ausência de jargão (inclusive `waha` e `http://`) | PASS (CI) |
-| J29.10 | com endereço público o interruptor **destrava** e o aviso de teste **chega** num receptor HTTP de verdade | PASS (local, `FORA_DO_CI`) |
-| J29.11 | o caso aberto dispara **um** aviso, cujo texto tem assunto, primeiro nome e link, e **não** tem sobrenome, telefone do cliente nem trecho de conversa | PASS (local) |
-| J29.12 | drenar de novo **não** manda de novo (idempotência) | PASS (local) |
-| J29.13 | a entrega aparece como **enviada** na tela, e a linha do tempo do caso diz "Avisamos o suporte no WhatsApp" | PASS (local) |
-| J29.14 | o número interno que responde **não vira contato nem conversa** | **NÃO COBERTO em tela** — o webhook exige token e HMAC do canal, e o cenário desta bancada nasce com segredo de placeholder. Guardado por `tests/unit/numero-interno-de-aviso.test.ts` |
-| J29.15 | a falha de entrega vira aviso na Central **depois do teto de tentativas** | **NÃO COBERTO em tela** — o teto exige atravessar a janela de reivindicação (2 min por rodada); medido por unidade |
+| J29.1 | the screen belongs to whoever **administers** — a `manager` falls in 403 | PASS (CI) |
+| J29.2 | `admin` enters with two-step verification | PASS (CI) |
+| J29.3 | the **effective state** comes BEFORE the form in the DOM thread, and the installation without a public address reads "This system does not yet have an internet address" | PASS (CI) |
+| J29.4 | the switch is **locked**, and the owner's decision ("the warning comes out immediately, even after hours") is written on the screen | PASS (CI) |
+| J29.5 | half-finished phone is refused, and the selector talks about **capacity**, never about provider | PASS (CI) |
+| J29.6 | the price of the test ("send a real message and count towards the daily limit") comes before the click | PASS (CI) |
+| J29.7 | the test **refuses saying what's missing**, not "it didn't work" | PASS (CI) |
+| J29.8 | **the refusal is honest end to end**: open case + drain → delivery `falhou / sem_endereco_publico`, and the screen explains | PASS (CI) |
+| J29.9 | layout per tool and absence of jargon (including `waha` and `http://`) | PASS (CI) |
+| J29.10 | with a public address the switch **unlocks** and the test warning **arrives** on a real HTTP receiver | PASS (location, `FORA_DO_CI`) |
+| J29.11 | the open case triggers **a** warning, whose text has a subject, first name and link, and **does not** have a last name, customer telephone number or excerpt of conversation | PASS (local) |
+| J29.12 | drain again **doesn't** send it again (idempotency) | PASS (local) |
+| J29.13 | the delivery appears as **sent** on the screen, and the case timeline says "We have notified support at WhatsApp" | PASS (local) |
+| J29.14 | the internal number that responds **does not become a contact or conversation** | **NOT COVERED on screen** — the webhook requires the channel's token and HMAC, and the scenario of this workbench is created with a placeholder secret. Saved by `tests/unit/numero-interno-de-aviso.test.ts` |
+| J29.15 | delivery failure becomes a warning at Central **after the maximum number of attempts** | **NOT COVERED in canvas** — ceiling requires crossing the claim window (2 min per round); measured per unit |
 
-**Por que J29.10–13 não rodam no CI.** `lib/escalacao/aviso-de-teste.ts` e
-`lib/escalacao/aviso-ao-suporte.ts` recusam mandar um aviso cujo link não abriria no celular
-de outra pessoa, e `scripts/gerar-env-e2e.sh` grava `NEXT_PUBLIC_APP_URL=http://localhost:$E2E_PORT`
-— que é o endereço em que o servidor sob teste responde de verdade, e do qual três specs de
-fluxo por e-mail dependem. O endereço é lido uma vez no boot, então não há como valer só
-para uma spec. O que roda no CI **não pula o assunto**: J29.8 cobra a recusa inteira.
+**Why J29.10–13 doesn't run on CI.** `lib/escalacao/aviso-de-teste.ts` and
+`lib/escalacao/aviso-ao-suporte.ts` refuse to send a notice whose link would not open on the cell phone
+from someone else, and `scripts/gerar-env-e2e.sh` writes `NEXT_PUBLIC_APP_URL=http://localhost:$E2E_PORT`
+— which is the address to which the server under test actually responds, and from which three specs of
+email flow depend. The address is read once at boot, so there is no way to use it just
+for a spec. What runs on CI **does not skip the subject**: J29.8 charges the entire refusal.
 
-### J30 — A passagem para humano chega com contexto `[P0]`
+### J30 — Transition to human arrives with context `[P0]`
 
-Spec: `tests/e2e/passagem-com-contexto.spec.ts` → `SPECS_PARTE_3`. **Isto fecha J28.5 e
-J28.6**, que estavam declarados NÃO COBERTOS na onda do cartão.
+Spec: `tests/e2e/passagem-com-contexto.spec.ts` → `SPECS_PARTE_3`. **This closes J28.5 and
+J28.6**, which were declared NOT COVERED in the card wave.
 
-| caso | o que se mede | estado |
+| case | what is measured | status |
 |---|---|---|
-| J30.1 (= J28.5) | o cartão "Por que a IA passou para você" está no fio, com motivo em português, "O cliente quer", "A IA já tentou" e a fala literal do cliente entre aspas | PASS |
-| J30.2 | vocabulário de banco não chega à tela (`requested_human`, `suspected_optout`, `ferramenta_do_modelo`, `motivo_codigo`) | PASS |
-| J30.3 | o convite **"Assumir e responder" está dentro da janela** quando a pessoa chega | FAIL → PASS (ver o achado abaixo) |
-| J30.4 (= J28.6) | a Central mostra "O assistente passou um atendimento para um humano" com **"Abrir conversa"** apontando para aquela conversa, e o corpo do aviso **não** repete a fala do cliente | PASS |
-| J30.5 | clicar "Assumir e responder" muda o cartão para **reconhecida** e ele passa a dizer quem assumiu | PASS |
-| J30.6 | e o aviso sai dos abertos da Central **sozinho**, por gatilho | PASS |
-| J30.7 | layout em 390px: o cartão cabe e a conversa não rola para o lado | PASS |
-| J30.8 | o caminho da **ferramenta** do modelo e a passagem por `suspected_optout` | **NÃO COBERTO em tela** — guardados por `tests/unit/cartao-da-passagem.test.ts` |
+| J30.1 (= J28.5) | the card "Why AI passed it on to you" is on the thread, with the motif in Portuguese, "The client wants", "AI has already tried" and the client's literal speech in quotation marks | PASS |
+| J30.2 | bank vocabulary does not reach the screen (`requested_human`, `suspected_optout`, `ferramenta_do_modelo`, `motivo_codigo`) | PASS |
+| J30.3 | the invitation **"Assume and respond" is inside the window** when the person arrives | FAIL → PASS (see finding below) |
+| J30.4 (= J28.6) | the Center shows "The assistant passed a service to a human" with **"Open conversation"** pointing to that conversation, and the body of the notice **does not** repeat the customer's speech | PASS |
+| J30.5 | clicking "Assume and respond" changes the card to **acknowledged** and it says who assumed | PASS |
+| J30.6 | and the warning leaves the Central offices **alone**, by trigger | PASS |
+| J30.7 | layout at 390px: the card fits and the conversation doesn't slide to the side | PASS |
+| J30.8 | the path of the model **tool** and the passage through `suspected_optout` | **NOT COVERED on screen** — saved by `tests/unit/cartao-da-passagem.test.ts` |
 
-### Os três defeitos que a prova em tela encontrou, e o conserto de cada um
+### The three defects that the test on screen found, and the repair of each one
 
-1. **O convite de assumir nascia abaixo da dobra** (J30.3). Medido: botão em **y=1008 numa
-   janela de 720px** — montado, clicável por programa e invisível para quem chegou.
-   `ChatThread` decidia "a abertura já terminou" pelo contador de páginas da consulta de
-   MENSAGENS, e o cartão chega de consulta própria, depois da primeira pintura; numa conversa
-   sem mensagens (o normal logo após uma passagem) a guarda "o usuário está lendo o histórico"
-   passava a valer sobre alguém que não tinha rolado nada. Consertado em
-   `components/inbox/ChatThread.tsx`; a catraca é a medição do botão contra a janela.
-2. **A fila de casos ficava vazia sem dizer por quê.** `GET /api/v1/ai/cases` (e o detalhe)
-   tinham `catch` NU: o 500 virava `data === undefined` no React Query e a tela mostrava
-   "Nenhum caso aberto" — indistinguível de "não há casos" — com o log do servidor mudo.
-   Quem diagnosticava tinha o banco certo, a tela errada e nada entre os dois. Agora a causa
-   é registrada; a frase para quem lê a tela não mudou.
-3. **A tela do aviso virava beco sem saída no primeiro engasgo.** `useAvisoDeCaso` usava
-   `retry: false` (razão escrita: "403 não muda se repetir"), e com isso QUALQUER falha
-   passageira trocava o formulário por "Não foi possível abrir esta tela agora. Atualize a
-   página", sem volta automática. Medido com o banco saturado (504 e `canceling statement due
-   to statement timeout`): aconteceu em 2 de 3 aberturas. Agora repete o que é passageiro e
-   nunca o que é `4xx`. **Servidor apertado não é exceção de laboratório** — é a VPS pequena
-   que roda banco, aplicação e WhatsApp no mesmo disco.
+1. **The invitation to take over was born below the fold** (J30.3). Measured: button at **y=1008 in one
+   720px window** — mounted, clickable by program and invisible to those who arrived.
+   `ChatThread` decided "the opening has already ended" by the query page counter
+   MESSAGES, and the card arrives after the first painting; in a conversation
+   no messages (normal right after a pass) the guard "the user is reading the history"
+   it took effect over someone who hadn't happened anything. Fixed in
+   `components/inbox/ChatThread.tsx`; the ratchet is the measurement of the button against the window.
+2. **The case queue was empty without saying why.** `GET /api/v1/ai/cases` (and the detail)
+   they had `catch` NU: the 500 became `data === undefined` in the React Query and the screen showed
+   "No open cases" — indistinguishable from "no cases" — with the server log muted.
+   Whoever diagnosed had the right bank, the wrong screen and nothing in between. Now the cause
+   is registered; the phrase for those reading the screen has not changed.
+3. **The warning screen turned into a dead end at the first choke.** `useAvisoDeCaso` used
+   `retry: false` (written reason: "403 does not change if repeated"), and with that ANY failure
+   passenger changed the form to "Unable to open this screen now. Update the
+   page", without automatic return. Measured with the bank saturated (504 and `canceling statement due
+   to statement timeout`): happened in 2 of 3 openings. Now repeat what is temporary and
+   never what is `4xx`. **Tight server is no lab exception** — it's the small VPS
+   which runs bank, application and WhatsApp on the same disk.
 
-Um quarto achado, de FERRAMENTA e não de produto: `playwright.config.ts` calculava a porta
-antes de publicar o `.env.e2e` no processo, então o processo que sobe o servidor e o worker
-que dirige o browser resolviam `E2E_PORT` para valores **diferentes** — servidor numa porta,
-`page.goto` em outra, e `ERR_CONNECTION_REFUSED` com um servidor saudável no ar. O CI nunca
-pisou nisso porque o gerador não escreve `E2E_PORT`; quem monta bancada em porta própria,
-sim. Consertado pela ordem: publicar primeiro, decidir a porta depois.
+A fourth find, a TOOL and not a product: `playwright.config.ts` calculated the door
+before publishing `.env.e2e` in the process, then the process that climbs the server and the worker
+that runs the browser resolved `E2E_PORT` to **different** values — server on a port,
+`page.goto` in another, and `ERR_CONNECTION_REFUSED` with a healthy server on air. The IC never
+stepped on it because the generator doesn't write `E2E_PORT`; those who set up a bench on their own door,
+yes. Fixed by order: publish first, decide port later.
 
 
-## Conversões de anúncios — reprocessamento
+## Ad conversions — reprocessing
 
-[P1] `tests/e2e/conversoes-reprocessamento.spec.ts`: administrador abre Conversões sem credenciais opcionais, vê o que falta, identifica origem de uma venda pendente e agenda reprocessamento pela tela. A spec confere o evento exclusivo e captura screenshot; integra o CI. O teste não prova aceite/atribuição por contas reais de anúncios.
+[P1] `tests/e2e/conversoes-reprocessamento.spec.ts`: administrator opens Conversions without optional credentials, sees what's missing, identifies the source of a pending sale and schedules reprocessing via the screen. The spec checks the exclusive event and captures a screenshot; integrates the IC. Testing does not prove acceptance/attribution by actual ad accounts.
 
-### Regras de etapa da Meta sem conexão direta (06/10/2026)
+### Step rules for Meta without direct connection (06/10/2026)
 
-- [P1] `tests/e2e/conversoes-reprocessamento.spec.ts`: organização SEM conexão direta com a Meta. Com a chave "Enviar vendas pelo canal da conversa" desligada, a seção "O que cada etapa do funil informa à Meta" não aparece; ligada, aparece com as etapas do funil para editar. Evidência: `evidence/regras-meta-pelo-canal/01-regras-visiveis-sem-conexao-direta.png`. Não prova o envio ao provedor (coberto por `tests/unit/conversao-pelo-canal.test.ts`).
+- [P1] `tests/e2e/conversoes-reprocessamento.spec.ts`: organization WITHOUT direct connection to Meta. With the "Send sales via conversation channel" switch turned off, the section "What each stage of the pipeline tells Meta" does not appear; On, it appears with the pipeline steps to edit. Evidence: `evidence/regras-meta-pelo-canal/01-regras-visiveis-sem-conexao-direta.png`. It does not prove sending to the provider (covered by `tests/unit/conversao-pelo-canal.test.ts`).
 
-### Conversões Google: captura e qualificação
+### Conversions Google: capture and qualification
 
-- [P1] `tests/e2e/conversoes-reprocessamento.spec.ts`: salvar captura Google pela tela, recarregar configuração, abrir endereço com wbraid e verificar a referência criada. Destino WhatsApp interceptado; não envia mensagem nem comprova atribuição externa.
-- Componentes: `tests/unit/conversoes-formularios.test.tsx` cobre escolha de etapa/ação, bloqueio da mesma ação de compra e formulário de captura.
-- Banco: `tests/invariants/conversoes-qualificacao-isolada.test.ts` cobre identificadores, isolamento da etapa, snapshot e reprocessamento por evento.
-- Piloto real ainda necessário: anúncio → mensagem → etapa → recibo e diagnóstico da plataforma.
+- [P1] `tests/e2e/conversoes-reprocessamento.spec.ts`: save capture Google on the screen, reload configuration, open address with wbraid and check the created reference. Destination WhatsApp intercepted; does not send a message or prove external attribution.
+- Components: `tests/unit/conversoes-formularios.test.tsx` covers step/action choice, blocking of the same purchase action and capture form.
+- Database: `tests/invariants/conversoes-qualificacao-isolada.test.ts` covers identifiers, step isolation, snapshot, and event-based reprocessing.
+- Real pilot still required: announcement → message → step → platform receipt and diagnostics.
 
-- Script do site: `tests/unit/script-do-site.test.ts` executa o JS distribuído, cobre navegação, filtros, storage bloqueado, links dinâmicos e exclusão. `tests/e2e/conversoes-reprocessamento.spec.ts` instala o snippet copiado da tela em uma página de teste, navega sem query e segue até a captura real, com WhatsApp interceptado.
+- Website script: `tests/unit/script-do-site.test.ts` runs distributed JS, covers navigation, filters, locked storage, dynamic links, and deletion. `tests/e2e/conversoes-reprocessamento.spec.ts` installs the snippet copied from the screen on a test page, navigates without query and continues to the real capture, with WhatsApp intercepted.
 
-## J33 — Um roteiro de atendimento coleta dados e a ficha mostra `[P1]` (2026-09-24)
+## J33 — A service script collects data and the form shows `[P1]` (2026-09-24)
 
-Port do #1130 (@vgamkt), PR 3 de 4. Spec: `tests/e2e/fluxo-de-atendimento.spec.ts` (job e2e, parte 5).
+Port from #1130 (@vgamkt), PR 3 of 4. Spec: `tests/e2e/fluxo-de-atendimento.spec.ts` (job e2e, part 5).
 
-| Caso | Esperado |
+| Case | Expected |
 |---|---|
-| J33.1 | O dono do servidor liga «Fluxos de atendimento» em /admin/sistema e a chave fica gravada na instalação |
-| J33.2 | O gerente cria o roteiro em IA › Fluxos de atendimento; a paleta tem SÓ Início, Pergunta, Skill e Fim (medido no DOM) |
-| J33.3 | Palavra-gatilho no Início, uma Pergunta de CPF e uma de lista; publicar grava o gatilho na versão ativa |
-| J33.4 | Três mensagens pelo webhook do WAHA; a ficha mostra o roteiro «Concluído» com CPF e modelo (caixa medida por `boundingBox` e estilo computado) |
+| J33.1 | The server owner turns on “Service Flows” in /admin/system and the key is saved in the installation |
+| J33.2 | The manager creates the roadmap using AI › Service flows; the palette has ONLY Start, Question, Skill and End (measured in DOM) |
+| J33.3 | Trigger word at the beginning, a CPF question and a list question; publish writes the trigger to the active version |
+| J33.4 | Three messages via the WAHA webhook; the sheet shows the script «Completed» with CPF and model (box measured by `boundingBox` and computed style) |
 
-**NÃO coberto por esta spec:** o turno do agente roda com o worker e o modelo de verdade — no CI não há nenhum dos dois, e a spec chama as mesmas funções do motor (`prepararRoteiroDoTurno`, `garantirPerguntaDoRoteiro`) com o validador devolvendo `indefinido`. A pergunta enviada ao cliente pelo WhatsApp e a leitura pelo validador de modelo ficam para a prova do PR 4.
+**NOT covered by this spec:** the agent's turn runs with the worker and the real model — in CI there is neither, and the spec calls the same engine functions (`prepararRoteiroDoTurno`, `garantirPerguntaDoRoteiro`) with the validator returning `indefinido`. The question sent to the client by WhatsApp and read by the model validator are for the PR 4 test.
 
-## Avisos que pedem gente — a etapa que avisa na Central `[P1]` (2026-09-27)
+## Notices that ask for people — the stage that notifies the Central `[P1]` (2026-09-27)
 
-Migration 0440. Spec: `tests/e2e/etapa-avisa-na-central.spec.ts` (job e2e, parte 2). Organização, administrador, funil e negócio criados pela service role no Supabase local; o movimento do card pela rota do quadro com a sessão do usuário; o dreno do `event_log` chamado pela rota do cron.
+Migration 0440. Spec: `tests/e2e/etapa-avisa-na-central.spec.ts` (job e2e, part 2). Organization, administrator, pipeline and business created by the service role in Supabase location; the movement of the card along the frame route with the user session; the `event_log` drain called by the cron route.
 
-| Caso | Esperado |
+| Case | Expected |
 |---|---|
-| AV.1 | Em Configurações › Funis, cada etapa mostra «Avisar a equipe na Central quando um negócio entrar aqui», desligada |
-| AV.2 | Ligar a chave numa etapa grava só ela: recarregar a tela mostra a mesma coisa, e a etapa vizinha segue desligada |
-| AV.3 | O negócio que entra na etapa marcada abre na Central «Negócio entrou em «<etapa>»», sem o nome do cliente |
-| AV.4 | O negócio que entra numa etapa SEM a marca não abre aviso |
-| AV.5 | «Abrir negócio» leva ao negócio dentro do funil (`/app/pipelines/<funil>?lead=<id>`) |
+| AV.1 | In Settings › Funnels, each step shows «Notify the team in Central when a deal comes in here», turned off |
+| AV.2 | Turning on the key in a stage only records it: reloading the screen shows the same thing, and the neighboring stage remains turned off |
+| AV.3 | The business that enters the marked stage opens in the Central «Business entered at «<etapa>»», without the customer's name |
+| AV.4 | The business that enters a stage WITHOUT the brand does not open a notice |
+| AV.5 | «Open business» leads to business within the pipeline (`/app/pipelines/<funil>?lead=<id>`) |
 
-**NÃO coberto por esta spec:** o movimento pelo assistente de IA (o mesmo evento `lead.stage_changed`, emitido por `agent-stage-sync.ts`) e o arrasto do card com o mouse — os dois têm spec própria e chegam ao mesmo handler.
+**NOT covered by this spec:** movement by the AI assistant (the same event `lead.stage_changed`, issued by `agent-stage-sync.ts`) and dragging the card with the mouse — both have their own spec and arrive at the same handler.
 
-Evidência: `evidence/etapa-avisa-na-central/01-chave-ligada-na-etapa.png` (a chave ligada na etapa), `evidence/etapa-avisa-na-central/02-aviso-na-central.png` (o aviso na Central, sem o nome do cliente) e `evidence/etapa-avisa-na-central/03-abrir-negocio.png` (o negócio aberto pelo botão).
+Evidence: `evidence/etapa-avisa-na-central/01-chave-ligada-na-etapa.png` (the key turned on in the step), `evidence/etapa-avisa-na-central/02-aviso-na-central.png` (the notice in the Central, without the customer's name) and `evidence/etapa-avisa-na-central/03-abrir-negocio.png` (the deal opened by the button).
 
-### Os sons dos avisos `[P1]` (2026-09-27)
+### The sounds of warnings `[P1]` (2026-09-27)
 
-Migration 0441. Spec: `tests/e2e/sons-dos-avisos.spec.ts` (job e2e, parte 1). O som é medido trocando, antes de a página carregar, `HTMLMediaElement.prototype.play` e `AudioContext.prototype.createOscillator` por versões que anotam a chamada — a decisão de tocar, qual som e quando são do produto.
+Migration 0441. Spec: `tests/e2e/sons-dos-avisos.spec.ts` (job e2e, part 1). The sound is measured by swapping, before the page loads, `HTMLMediaElement.prototype.play` and `AudioContext.prototype.createOscillator` with versions that note the call — the decision to play, what sound and when are from the product.
 
-| Caso | Esperado |
+| Case | Expected |
 |---|---|
-| AV.6 | A gestora vê «Sons dos avisos» em Configurações › Notificações, com «Etapa que avisa» e «Precisa de uma pessoa» no som do sistema |
-| AV.7 | Um arquivo de texto com nome `.mp3` é recusado («O som precisa ser MP3, OGG ou WAV.») e nada muda no banco |
-| AV.8 | Um WAV entra: a tela diz «Som personalizado», o caminho fica em `settings.sons_de_aviso` sob a pasta da organização e o arquivo está no bucket `org-sounds` |
-| AV.9 | «Usar o do sistema» tira a chave e apaga o arquivo |
-| AV.10 | A visualizadora vê o som que vale e o botão «Ouvir», mas não vê «Trocar som» nem «Usar o do sistema» |
-| AV.11 | Com o site aberto, o aviso antigo não toca; a passagem NOVA toca o arquivo da organização (URL assinada); a etapa que avisa NOVA, sem arquivo, toca o bipe do produto |
+| AV.6 | The manager sees “Warning sounds” in Settings › Notifications, with “Step that warns” and “Needs a person” in the system sound |
+| AV.7 | A text file with name `.mp3` is rejected ("The sound must be MP3, OGG or WAV.") and nothing changes in the database |
+| AV.8 | A WAV comes in: the screen says «Custom sound», the path is `settings.sons_de_aviso` under the organization folder and the file is in the bucket `org-sounds` |
+| AV.9 | «Use system» removes the key and deletes the file |
+| AV.10 | The viewer sees the valid sound and the «Listen» button, but does not see «Change sound» or «Use system» |
+| AV.11 | With the website open, the old warning does not play; the NEW pass touches the organization's file (signed URL); the step that warns NEW, no file, the product beep sounds |
 
-**NÃO coberto por esta spec:** o som saindo de um alto-falante de verdade, e o navegador que recusa áudio antes de a pessoa interagir (o hook cai no bipe e, se nem isso, o aviso segue visível).
+**NOT covered by this spec:** the sound coming from a real speaker, and the browser that refuses audio before the person interacts (the hook drops to the beep and, if not, the warning remains visible).
 
-Evidência: `evidence/sons-dos-avisos/01-som-personalizado.png` (a gestora com o som escolhido para «Precisa de uma pessoa») e `evidence/sons-dos-avisos/02-visualizadora.png` (a visualizadora, sem o botão de trocar).
+Evidence: `evidence/sons-dos-avisos/01-som-personalizado.png` (the manager with the sound chosen for “Need a person”) and `evidence/sons-dos-avisos/02-visualizadora.png` (the viewer, without the change button).
 
-### O push dos avisos no celular `[P1]` (2026-09-27)
+### The push of notices on your cell phone `[P1]` (2026-09-27)
 
-Migration 0442. **Sem spec de tela, e é declarado:** o que muda é o que chega a um celular com o CRM fechado, e o CI não tem aparelho nem serviço de push de navegador. A regra (quais avisos, texto no idioma da organização, sem dado do cliente, destino da Central) está em `tests/unit/push-dos-avisos.test.ts`; o anúncio do aviso no barramento, contra Postgres, em `tests/invariants/aviso-da-central-no-barramento.test.ts`.
+Migration 0442. **No screen spec, and it is stated:** what changes is what arrives on a cell phone with the CRM closed, and the CI does not have a device or browser push service. The rule (which warnings, text in the organization's language, without customer data, Central destination) is at `tests/unit/push-dos-avisos.test.ts`; the announcement of the warning on the bus, against Postgres, at `tests/invariants/aviso-da-central-no-barramento.test.ts`.
 
-**NÃO coberto:** a notificação aparecendo num celular de verdade (Android/iPhone), com o par VAPID configurado.
+**NOT COVERED:** the notification appearing on a real cell phone (Android/iPhone), with the VAPID pair configured.
 
-### Continuação de conversões: links nomeados (27/09/2026)
+### Continued Conversions: Named Links (09/27/2026)
 
-- [P1] Configurações → Conversões → Links rastreáveis: criar, recarregar, editar/desativar, copiar link/script e verificar instalação.
-- Unidade: `tests/unit/links-rastreaveis.test.ts`, `tests/unit/links-rastreaveis-action.test.ts`, `tests/unit/script-do-site.test.ts` cobrem captura, fallback, tenant, MFA e compatibilidade.
-- Banco: `tests/invariants/links-rastreaveis-isolados.test.ts` cobre ACL e FK composta; execução local pendente por ausência de Docker.
-- Prova visual em ambiente fresco e envio real ao Google/Meta ainda pendentes; unitários não substituem estes aceites.
+- [P1] Settings → Conversions → Trackable links: create, reload, edit/deactivate, copy link/script and verify installation.
+- Unit: `tests/unit/links-rastreaveis.test.ts`, `tests/unit/links-rastreaveis-action.test.ts`, `tests/unit/script-do-site.test.ts` cover capture, fallback, tenant, MFA and compatibility.
+- Bank: `tests/invariants/links-rastreaveis-isolados.test.ts` covers ACL and composite FK; local execution pending due to absence of Docker.
+- Visual proof in cool environment and actual shipping to Google/Meta still pending; Units do not replace these acceptances.
 
-## J34 — Achar uma mensagem dentro da conversa aberta `[P1]` (2026-09-27)
+## J34 — Find a message within the open conversation `[P1]` (2026-09-27)
 
-Busca nas mensagens já carregadas (#1795, extraída do #1793 de @gustavorodcruz96).
-Spec: `tests/e2e/busca-na-conversa.spec.ts` (job e2e, parte 3; seed próprio: um
-canal e duas conversas, a B também contém o termo para o "não vaza" não passar por
-falta do que marcar). Evidência: `evidence/busca-na-conversa/` (gerada no job;
-o CI só publica artefato em falha). Medido no run 36309605444, parte 3, head
-`5ece7265f`: `✓ busca-na-conversa.spec.ts (8.8s)`, parte `90 passed`.
+Search through already loaded messages (#1795, extracted from #1793 by @gustavorodcruz96).
+Spec: `tests/e2e/busca-na-conversa.spec.ts` (e2e job, part 3; own seed: one
+channel and two conversations, B also contains the term for the "does not leak" not to go through
+lack of anything to mark). Evidence: `evidence/busca-na-conversa/` (generated in the job;
+CI only publishes artifact on failure). Measured in run 36309605444, part 3, head
+`5ece7265f`: `✓ busca-na-conversa.spec.ts (8.8s)`, part `90 passed`.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J34.1 | A lupa não faz a barra de ações quebrar | `aria-expanded="false"`; fileiras da barra com a lupa = sem ela (1280px, `getBoundingClientRect`, filhos sem caixa fora da conta) | PASS — a lupa não acrescenta fileira: 2 com ela e 2 sem ela (contrafactual `display:none`); a barra já quebrava em 2 nesse estado (Arquivar desce) |
-| J34.2 | Clicar abre o campo com o foco | `searchbox` "Buscar nas mensagens carregadas" focado | PASS |
-| J34.3 | Termo em 2 de 4 mensagens (uma em maiúsculas) | contador "Resultados nas mensagens carregadas: 2"; as 2 bolhas com o anel no `box-shadow` COMPUTADO (`0 0 0 4px`, cor ≠ fundo), uma enviada e uma recebida; as outras 2 sem anel | PASS — anel `rgb(28, 26, 22) 0 0 0 4px` sobre recebida `rgb(245, 243, 238)` e enviada `rgb(80, 109, 72)`; sem anel nas outras |
-| J34.4 | Esc fecha | campo, contador e marcas somem; o foco volta à lupa | PASS |
-| J34.5 | Trocar de conversa pela lista, sem recarregar | a conversa B (que tem o termo) abre sem campo, sem contador e sem marca; abrir a busca nela começa vazia | PASS |
+| J34.1 | The magnifying glass doesn't make the stock bar break | `aria-expanded="false"`; rows of the bar with the magnifying glass = without it (1280px, `getBoundingClientRect`, children without box outside the account) | PASS — the magnifying glass does not add a row: 2 with it and 2 without it (counterfactual `display:none`); the bar was already breaking at 2 in this state (Archive goes down) |
+| J34.2 | Clicking opens the field with focus | `searchbox` "Search loaded messages" focused | PASS |
+| J34.3 | Term in 2 of 4 messages (one in capital letters) | counter "Results in loaded messages: 2"; the 2 bubbles with the ring in the COMPUTED `box-shadow` (`0 0 0 4px`, color ≠ background), one sent and one received; the other 2 without rings | PASS — ring `rgb(28, 26, 22) 0 0 0 4px` over received `rgb(245, 243, 238)` and sent `rgb(80, 109, 72)`; without ring on others |
+| J34.4 | Esc closes | field, counter and marks disappear; the focus returns to the magnifying glass | PASS |
+| J34.5 | Switch conversations through the list, without reloading | conversation B (which has the term) opens without a field, without a counter and without a mark; opening the search on it starts empty | PASS |
 
-## J38 — Enviar e classificar a resposta: o cliente tem o prazo inteiro `[P1]` (2026-09-26)
+## J38 — Send and rate response: customer has the entire deadline `[P1]` (2026-09-26)
 
-O fluxo mais natural do construtor: uma mensagem e, logo depois, o passo
-"Classificar resposta" com um prazo de espera. A tela promete que o cliente tem
-esse prazo para responder; só depois dele o fluxo segue por "Sem resposta".
+The builder's most natural flow: a message and then the step
+"Sort response" with a wait time. The screen promises that the customer has
+this deadline to respond; only after that does the flow continue with "No response".
 
-**Achado de origem (medido na `main` 610142d21):** o turno de classificar rodava
-segundos depois do envio, não via resposta e concluía `no_reply` sozinho — o
-fluxo saía por "Sem resposta" sem o prazo correr. Consertado em
-`lib/agent-engine/agent/followup-turn.ts`; a verificação cética do conserto
-achou três defeitos irmãos, consertados na mesma branch:
+**Origin finding (measured at `main` 610142d21):** the sorting shift ran
+seconds after sending it, I didn't see a response and concluded `no_reply` alone — the
+flow came out as "No response" without the deadline running. Fixed in
+`lib/agent-engine/agent/followup-turn.ts`; the skeptical check of the repair
+found three sister defects, fixed in the same branch:
 
-1. **O desfecho sumia.** Com a saída "sem resposta" acontecendo só pela carência
-   vencida (tick do motor), o evento era `node_advanced` sem classe, e a
-   condição "Desfecho do passo anterior" (#527) lia `null` — o mesmo grafo e o
-   mesmo lead iam para `e_sim` na `main` e para `e_nao` depois do 1º conserto.
-   Agora o avanço grava `class: "no_reply"` e `ultimoDesfechoDe` o lê.
-2. **A resposta sumia quando o agente respondia primeiro.** O candidato era "a
-   última inbound depois do último outbound de QUALQUER um". Numa organização
-   com agente ativo, o agente responde na hora e o job de classificar sai no
-   tick seguinte: nenhum candidato, carência recomeçando, saída por "Sem
-   resposta" com o cliente tendo respondido. Agora é a resposta do lead ao
-   ENVIO DO FLUXO (o último outbound até o `action_sent`), pela posição no
-   histórico.
-3. **A espera parecia travamento.** O dossiê mostrava "Pediu ao agente para
-   interpretar a resposta" e mais nada por até o prazo inteiro. Agora o turno
-   que espera grava `classify_waiting`, lido como "Esperando a resposta do
-   cliente — se ele não responder até <hora>, o fluxo segue sem a resposta"; e a
-   saída pelo prazo vencido é lida como "O cliente não respondeu dentro do prazo".
+1. **The outcome disappeared.** With the "unanswered" exit happening just due to lack
+   won (engine tick), the event was `node_advanced` classless, and the
+   condition "Outcome of previous step" (#527) read `null` — the same graph and the
+   same lead went to `e_sim` at `main` and to `e_nao` after the 1st repair.
+   Now forward writes `class: "no_reply"` and `ultimoDesfechoDe` reads it.
+2. **The response disappeared when the agent responded first.** The candidate was "the
+   last inbound after the last outbound from ANYONE". In an organization
+   with an active agent, the agent responds immediately and the classification job exits immediately.
+   next tick: no candidate, grace period starting over, exit with "No
+   response" with the customer having responded. Now it’s the lead’s response to
+   FLOW SENDING (the last outbound to `action_sent`), by position in the
+   historical.
+3. **The wait seemed to be stuck.** The dossier showed "Asked the agent to
+   interpret the answer" and nothing else for up to the entire deadline. Now the turn
+   waiting writes `classify_waiting`, read as "Waiting for response from
+   client — if he doesn't respond by <hora>, the flow continues without a response"; and the
+   Output due to deadline is read as "The customer did not respond within the deadline".
 
-| # | Caso | Esperado | Resultado |
+| # | Case | Expected | Result |
 |---|------|----------|-----------|
-| J38.1 | Sem resposta, o 1º job roda | o enrollment segue no classificar, em `waiting_reply`, com o prazo inteiro; job `done` em 1 tentativa; uma linha "Esperando a resposta do cliente" no dossiê | PASS no `test:db` (`followup-classificar-espera-a-resposta.test.ts`, catraca; `followup-classificar-ciclo-completo.test.ts`, caso D) |
-| J38.2 | A resposta chega DEPOIS do job vazio | reatividade (linha REAL de `event_log`) acorda o nó, o tick enfileira o 2º job sem forçar relógio, e ele classifica pela classe | PASS no `test:db` (ciclo completo, caso A) |
-| J38.3 | O lead responde e o AGENTE responde antes do job | a resposta do lead ao envio do fluxo é a classificada; o texto do agente não vai ao modelo | PASS no `test:db` (caso C) e em unit (`tests/unit/followup-classificar-sem-resposta.test.ts`) |
-| J38.4 | A resposta chega entre o envio e a 1ª entrada no classificar | o 1º job já classifica | PASS no `test:db` (caso E) |
-| J38.5 | Ninguém responde até o prazo vencer | o motor sai por "Sem resposta" sem chamar o modelo e grava o desfecho `no_reply` | PASS no `test:db` (caso B; controle 2 do arquivo irmão) |
-| J38.6 | Condição "Desfecho do passo anterior" depois de "Sem resposta" | `last_outcome = no_reply`; com a classe "não quer", a mesma condição vai para o outro ramo | PASS no `test:db` (ciclo completo, `describe` do #527) e em unit (`followup-desfecho-do-passo-anterior.test.ts`) |
-| J38.7 | O dossiê do enrollment pela TELA | as duas linhas novas aparecem em português | **PASS** em tela — as duas specs verdes contra `pnpm e2e:build` numa bancada fresca com as sementes do CI (26/09, `5 passed`; capturas `evidence/followup-dossie/08-classificar-sem-resposta.png` e `e2e-artifacts/followup-8.3-035-dossie-esperando-resposta.png`): "Esperando a resposta do cliente" na jornada (`followup-journey.spec.ts`, passo 6 — `awaiting_reply` injetado pelo seam `complete-turn`, dossiê aberto pela fila) e as duas frases em `followup-dossie.spec.ts` (classificar sem resposta → carência vencida pelo cron). Até rodar, a prova é a mesma `descreveEvento` que a tela chama, sobre a linha REAL do banco (caso D/B), e `lib/followup/eventos-legiveis.test.ts` |
-| J38.8 | Dois envios e dois classificar: sem resposta à 2ª oferta | o 2º classificar espera — a resposta à 1ª oferta NÃO é classificada de novo; com resposta à 2ª, é ela a lida | PASS no `test:db` (`followup-classificar-le-o-envio-mais-recente.test.ts`); sabotado `max` → `min` em `envioDoFluxoFechadoEm`, o caso sem resposta reprova (`e_nao`) |
+| J38.1 | No response, the 1st job runs | the enrollment continues in the classification, at `waiting_reply`, for the entire term; job `done` in 1 attempt; a line "Waiting for customer response" in the dossier | PASS at `test:db` (`followup-classificar-espera-a-resposta.test.ts`, turnstile; `followup-classificar-ciclo-completo.test.ts`, case D) |
+| J38.2 | The response arrives AFTER the empty job | reactivity (REAL line of `event_log`) wakes up the node, the tick queues the 2nd job without forcing clock, and it sorts by class | PASS no `test:db` (complete cycle, case A) |
+| J38.3 | The lead responds and the AGENT responds before the job | the lead's response to sending the flow is classified; agent text does not go to model | PASS in `test:db` (case C) and in unit (`tests/unit/followup-classificar-sem-resposta.test.ts`) |
+| J38.4 | The response arrives between submission and the 1st entry in the classify | the 1st job already ranks | PASS no `test:db` (case E) |
+| J38.5 | No one responds until the deadline passes | the engine exits with "No response" without calling the model and records the outcome `no_reply` | PASS in `test:db` (case B; control 2 of sibling file) |
+| J38.6 | "Outcome of previous step" condition after "No response" | `last_outcome = no_reply`; with the "don't want" class, the same condition goes to the other branch | PASS in `test:db` (complete cycle, `describe` of #527) and in unit (`followup-desfecho-do-passo-anterior.test.ts`) |
+| J38.7 | The enrollment dossier by TELA | the two new lines appear in Portuguese | **PASS** on screen — the two green specs against `pnpm e2e:build` on a fresh bench with the CI seeds (26/09, `5 passed`; captures `evidence/followup-dossie/08-classificar-sem-resposta.png` and `e2e-artifacts/followup-8.3-035-dossie-esperando-resposta.png`): "Waiting for customer response" in journey (`followup-journey.spec.ts`, step 6 — `awaiting_reply` injected by seam `complete-turn`, dossier opened by queue) and the two sentences in `followup-dossie.spec.ts` (classify no response → grace period expired by cron). Until it runs, the test is the same `descreveEvento` that the screen calls, on the REAL bank line (case D/B), and `lib/followup/eventos-legiveis.test.ts` |
+| J38.8 | Two submissions and two classification: no response to the 2nd offer | the 2nd sort waits — the response to the 1st offer is NOT sorted again; with an answer to the 2nd, it is read | PASS on `test:db` (`followup-classificar-le-o-envio-mais-recente.test.ts`); sabotaged `max` → `min` in `envioDoFluxoFechadoEm`, unanswered case fails (`e_nao`) |
 
-Sabotagens medidas (cada conserto desfeito, o teste fica vermelho, restaurado com
-`cp -p` e conferido com `cmp`): sem a classe no avanço, B e o desfecho reprovam
-(`e_nao` no lugar de `e_sim`); `ultimoDesfechoDe` lendo só `ai_classified`, o
-desfecho reprova; o candidato antigo, C reprova (e 3 casos em unit); a janela por
-horário em vez de posição, o caso do mesmo segundo reprova; sem o rastro, D
-reprova; o nó sem reenfileirar no despertar, A e C reprovam.
+Measured sabotages (each repair undone, the test turns red, restored with
+`cp -p` and checked with `cmp`): without the class in the advance, B and the outcome fail
+(`e_nao` instead of `e_sim`); `ultimoDesfechoDe` reading only `ai_classified`, the
+outcome fails; the old candidate, C fails (and 3 cases in unit); the window by
+time instead of position, the case of the same second fails; without the trace, D
+disapprove; the node without requeuing on awakening, A and C fail.
 
-**Fica declarado:** sem nenhum envio do fluxo antes do classificar (classificar
-logo depois do acionamento), vale a regra antiga — a inbound que ninguém
-respondeu; se a mensagem do fluxo saiu da janela do histórico (`historyLimit`),
-vale o horário, no segundo. Uma inbound sem texto acorda o nó, não é
-classificada, e a carência recomeça desse despertar (comportamento anterior do
-motor, não mexido aqui).
+**It is declared:** without sending the flow before classifying (classify
+right after activation), the old rule applies — the inbound that no one
+replied; if the flow message left the history window (`historyLimit`),
+worth the time, in the second. An inbound without text wakes up the node, doesn't it?
+classified, and the lack resumes from this awakening (previous behavior of the
+engine, not changed here).
 
-## J39 — O fluxo de silêncio espera antes de recomeçar para quem já passou por ele `[P1]` (2026-09-27)
+## J39 — The flow of silence waits before starting again for those who have already gone through it `[P1]` (2026-09-27)
 
-Contexto do código: num fluxo de silêncio com `cancel_on_reply`, cada resposta do
-cliente cancelava a inscrição e a varredura seguinte o inscrevia de novo, do
-primeiro passo, depois do limiar (medido numa instalação real: uma oferta nova a
-cada "obrigado"; dois contatos em laço de ~95 reinscrições). O cooldown da
-varredura não segura esse caso: ele conta o limiar desde o fim da tentativa, e a
-resposta que encerra a inscrição é a mesma que começa o silêncio. A pausa
-(`trigger_config.params.reentry_pause_minutes`, regra em
-`lib/followup/pausa-de-reentrada.ts`) só vale se a TELA a grava e a preserva — o
-formulário do gatilho remonta os `params` a partir dos campos.
+Code context: in a flow of silence with `cancel_on_reply`, each response from the
+customer would unsubscribe and the next scan would enroll him again,
+first step, after the threshold (measured in a real installation: a new offer to
+every "thank you"; two contacts in loop of ~95 reinscriptions). The cooldown of
+scan does not handle this case: it counts the threshold from the end of the attempt, and the
+The answer that ends the registration is the same one that begins the silence. The break
+(`trigger_config.params.reentry_pause_minutes`, rule in
+`lib/followup/pausa-de-reentrada.ts`) is only valid if the SCREEN records and preserves it — the
+trigger form reassembles the `params` from the fields.
 
 Spec: `tests/e2e/pausa-de-reentrada.spec.ts`.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J39.1 | Pôr 48 h no campo «Pausa antes de recomeçar (horas)» e salvar | o banco guarda `reentry_pause_minutes: 2880`; o botão diz «pausa de 48 h» | **PASS pela tela** — Evidência: `evidence/triagem-16set-l12/pausa-01-campo-preenchido.png`, `evidence/triagem-16set-l12/pausa-02-rotulo-com-pausa.png` |
-| J39.2 | Editar OUTRO campo do gatilho | a pausa sobrevive | **PASS pela tela** |
-| J39.3 | Zerar a pausa | a chave sai do gatilho (comportamento de antes) | **PASS pela tela** |
-| J39.4 | Quem encerrou uma inscrição há menos que a pausa / quem nunca passou / conversa com pessoa no comando / sem pausa (só o cooldown) | pula / entra / pula (salvo `handoff_policy='allow'`) / entra de novo no limiar | **PASS (invariante)** — `tests/invariants/followup-silence-sweep.test.ts` |
-| J39.5 | Teto do silêncio: 5 com mínimo 10 é recusado; 60 é gravado e o botão mostra «10–60 min»; na varredura, quem está calado há 20 min entra e há 3 h fica de fora | tela + invariante | **PASS pela tela** — Evidência: `evidence/triagem-16set-l12/silencio-01-teto-de-60.png`; invariante no mesmo arquivo de J39.4 |
-| J39.6 | Pausa de 24 h contada do último envio (a opção só aparece com pausa > 0) | o banco guarda `reentry_pause_basis: "ultimo_envio"`; o botão diz «no máximo 1× a cada 24 h»; desligar tira a chave; na varredura, quem encerrou há 25 h e escreveu há 20 min entra (pela base padrão, fica na pausa) | **PASS pela tela** — Evidência: `evidence/triagem-16set-l12/pausa-03-base-do-ultimo-envio.png`; invariante no mesmo arquivo de J39.4 |
+| J39.1 | Enter 48 hours in the “Pause before restarting (hours)” field and save | the bank holds `reentry_pause_minutes: 2880`; the button says “48 h break” | **PASS screen** — Evidence: `evidence/triagem-16set-l12/pausa-01-campo-preenchido.png`, `evidence/triagem-16set-l12/pausa-02-rotulo-com-pausa.png` |
+| J39.2 | Edit OTHER trigger field | the break survives | **PASS through the screen** |
+| J39.3 | Reset pause | the key comes out of the trigger (behavior from before) | **PASS through the screen** |
+| J39.4 | Those who completed a registration less than the pause ago / those who never passed / talk to the person in charge / without pause (just the cooldown) | jumps / enters / skips (save `handoff_policy='allow'`) / enters threshold again | **PASS (invariant)** — `tests/invariants/followup-silence-sweep.test.ts` |
+| J39.5 | Ceiling of silence: 5 with a minimum of 10 is refused; 60 is recorded and the button shows «10–60 min»; in scanning, whoever has been silent for 20 minutes enters and is left out for 3 hours | screen + invariant | **PASS screen** — Evidence: `evidence/triagem-16set-l12/silencio-01-teto-de-60.png`; invariant in the same J39.4 file |
+| J39.6 | Pause of 24 hours from the last sending (the option only appears with pause > 0) | the bank holds `reentry_pause_basis: "ultimo_envio"`; the button says “maximum 1× every 24 h”; turning off takes away the key; in the scan, whoever finished it 25 hours ago and wrote 20 minutes ago enters (by default, it stays on pause) | **PASS screen** — Evidence: `evidence/triagem-16set-l12/pausa-03-base-do-ultimo-envio.png`; invariant in the same J39.4 file |
 
-## J40 — O pino de localização chega com a rua e a cidade aproximadas `[P1]` (2026-09-28)
+## J40 — Location pin arrives with approximate street and city `[P1]` (2026-09-28)
 
-Contexto: medido numa loja, 10 de 10 pinos do mês chegaram só com coordenadas —
-o agente lia um link e perguntava a cidade de novo. Com a chave da Geocoding API
-(Agente de IA › Provedores, cartão «Mapas (Google)»; tabela
-`map_provider_credentials`, migration 0504; regra em `lib/mapas/`), o pino ganha
-o endereço aproximado no corpo (o que o agente lê) e no cartão do pino da
-conversa. Os nomes vêm no idioma da organização (`organizations.locale`, pelo
-registro de idiomas).
+Contexto: measured in a store, 10 of the month's 10 pins arrived with just coordinates —
+the agent would read a link and ask for the city again. With the Geocoding API key
+(AI Agent › Providers, card «Maps (Google)»; table
+`map_provider_credentials`, migration 0504; rule at `lib/mapas/`), the pin wins
+the approximate address on the body (what the agent reads) and on the PIN card
+conversation. Names are in the organization's language (`organizations.locale`, at least
+language registration).
 
 Spec: `tests/e2e/mapas-em-provedores.spec.ts`.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J40.1 | Admin cola a chave e grava | o banco guarda a chave CIFRADA e os 4 últimos; a tela mostra «Chave gravada ···XXXX», limpa o campo, e a chave não aparece no HTML | **PASS pela tela** — Evidência: `evidence/triagem-16set-l12/mapas-01-chave-colada.png` |
-| J40.2 | «Testar» com chave recusada pelo Google | a tela explica a recusa (API não habilitada × chave recusada são mensagens diferentes), nunca «Funcionou» | **PASS pela tela** — Evidência: `evidence/triagem-16set-l12/mapas-02-teste-explica-a-recusa.png` |
-| J40.3 | Remover a chave | a linha sai do banco e o cartão volta a «Sem chave» | **PASS pela tela** |
-| J40.4 | Pino recebido com chave / sem chave / Google fora | corpo com «… (aprox.)» / corpo idêntico ao de antes e nenhuma chamada ao Google / corpo de antes | **PASS (unit)** — `tests/unit/mapas-pino-com-endereco.test.ts` |
-| J40.5 | A tabela não é servida pelo PostgREST | `anon`/`authenticated` sem privilégio, `permission denied`, RLS ligada sem policy | **PASS (invariante)** — `tests/invariants/credencial-de-mapas-e-server-side.test.ts` |
-| J40.6 | O que o Google diz × o endereço anotado em 8 pedidos confirmados (28/09/2026, numa instalação real) | município 8/8, região 8/8, localidade 7/8 (na zona rural virou o povoado), rua 3/5, bairro 1/8, número interpolado → a cidade é o MUNICÍPIO; bairro e número não saem | **MEDIDO em produção** (fora deste repositório); regra em `tests/unit/mapas-pino-com-endereco.test.ts` |
-| J40.7 | O pino com endereço aproximado, aberto na conversa pela equipe | o cartão do pino mostra «Rua, Cidade, Estado (aprox.)», com o texto inteiro no `title` (o cartão corta com …) e o toque abre as COORDENADAS no mapa | **PASS pela tela** — Evidência: `evidence/triagem-16set-l12/mapas-03-pino-na-conversa.png` |
-| J40.8 | O evento do canal intermediado chega SEM `metadata.location` (o caso de 24/09/2026; medido 29/09/2026: a busca na API dava timeout dentro da requisição) | a mensagem entra com o marcador, sem nenhuma chamada ao provedor dentro da requisição do webhook, e pede nova busca (`message.location_retry_requested`); 5 s depois — antes do turno do agente —, e a cada 2 min até 15, busca na API e grava tipo `location` + link (+ endereço aproximado com chave); nunca rebaixa um pino que já tem coordenadas; desiste sem virar incidente | **PASS (unit)** — `tests/unit/pino-reintento.test.ts`, `tests/unit/channel-ingest-zernio.test.ts` |
-| J40.9 | O evento do canal intermediado traz `metadata.location` (medido 27/10/2026: 50 de 50 pinos em 30 dias; 29 de 129 entregas de pino tinham vencido os 5 s do provedor enquanto a busca era feita na requisição) | grava tipo `location`, link e nome/endereço direto do webhook, sem perguntar ao provedor; só o endereço aproximado do Google (com chave) roda na requisição | **PASS (unit)** — `tests/unit/channel-webhook-zernio.test.ts`, `tests/unit/channel-ingest-zernio.test.ts`, `tests/unit/mapas-pino-com-endereco.test.ts` |
+| J40.1 | Admin pastes the key and saves | the bank keeps the ENCRYPTED key and the last 4; the screen shows «Saved key ···XXXX», clears the field, and the key does not appear in the HTML | **PASS screen** — Evidence: `evidence/triagem-16set-l12/mapas-01-chave-colada.png` |
+| J40.2 | «Test» with key refused by Google | the screen explains the refusal (API not enabled × key refused are different messages), it never «Worked» | **PASS screen** — Evidence: `evidence/triagem-16set-l12/mapas-02-teste-explica-a-recusa.png` |
+| J40.3 | Remove the key | the line leaves the bank and the card returns to «No key» | **PASS through the screen** |
+| J40.4 | Pin received with key / without key / Google out | body with «… (approx.)» / body identical to the one before and no call to Google / body from before | **PASS (unit)** — `tests/unit/mapas-pino-com-endereco.test.ts` |
+| J40.5 | The table is not served by PostgREST | `anon`/`authenticated` no privilege, `permission denied`, RLS on no policy | **PASS (invariant)** — `tests/invariants/credencial-de-mapas-e-server-side.test.ts` |
+| J40.6 | What Google says × the address noted on 8 confirmed orders (28/09/2026, in a real installation) | municipality 8/8, region 8/8, locality 7/8 (in the rural area it became a village), street 3/5, neighborhood 1/8, interpolated number → the city is the MUNICIPALITY; neighborhood and number do not come out | **MEASURED in production** (outside this repository); rule in `tests/unit/mapas-pino-com-endereco.test.ts` |
+| J40.7 | The pin with the approximate address, opened in the conversation by the team | the pin card shows «Street, City, State (approx.)», with the entire text in `title` (the card cuts with …) and tapping opens the COORDINATES on the map | **PASS screen** — Evidence: `evidence/triagem-16set-l12/mapas-03-pino-na-conversa.png` |
+| J40.8 | The intermediated channel event arrives WITHOUT `metadata.location` (the case of 09/24/2026; measured 09/29/2026: the API search gave a timeout within the request) | the message enters with the marker, without any call to the provider within the webhook request, and requests a new search (`message.location_retry_requested`); 5 s later — before the agent's shift —, and every 2 min up to 15, search the API and write type `location` + link (+ approximate address with key); never demotes a pin that already has coordinates; gives up without becoming an incident | **PASS (unit)** — `tests/unit/pino-reintento.test.ts`, `tests/unit/channel-ingest-zernio.test.ts` |
+| J40.9 | The brokered channel event brings `metadata.location` (measured 10/27/2026: 50 of 50 pins in 30 days; 29 of 129 pin deliveries had exceeded the provider's 5s while the fetch was being done on the request) | records type `location`, link and name/address directly from the webhook, without asking the provider; only the approximate address of Google (with key) runs in the request | **PASS (unit)** — `tests/unit/channel-webhook-zernio.test.ts`, `tests/unit/channel-ingest-zernio.test.ts`, `tests/unit/mapas-pino-com-endereco.test.ts` |
 
-### Dados externos — o que o assistente pode ver
+### External data — what the assistant can see
 
-| Prioridade | Caso | Prova |
+| Priority | Case | Proof |
 |---|---|---|
-| [P0] | Conexão nova nasce sem nada liberado e o painel leva a pessoa a escolher | `tests/e2e/integracao-dados-fontes-liberadas.spec.ts` passos 2 e 3 (catálogo simulado na rede; o catálogo real contra um PostgreSQL fica para a prova na VPS) |
-| [P0] | Marcar, descrever e salvar; a lista persiste | mesmo spec, passos 3 e 4 |
-| [P1] | Coluna do cliente travada; modo "tudo" com aviso forte | mesmo spec, passos 3 e 5 |
-| [P1] | Quem só lê vê a lista e não edita | mesmo spec, passo 6 |
-| [P2] | Fonte que sumiu do banco, catálogo fora do ar | só teste de componente (`PainelDeFontes.test.tsx` 6 e 9) |
+| [P0] | New connection is born with nothing released and the panel leads the person to choose | `tests/e2e/integracao-dados-fontes-liberadas.spec.ts` steps 2 and 3 (simulated catalog on the network; the real catalog against PostgreSQL is for testing on the VPS) |
+| [P0] | Mark, describe and save; the list persists | same spec, steps 3 and 4 |
+| [P1] | Customer column locked; "everything" mode with strong warning | same spec, steps 3 and 5 |
+| [P1] | Those who only read see the list and do not edit | same spec, step 6 |
+| [P2] | Font that disappeared from the bank, catalog down | component test only (`PainelDeFontes.test.tsx` 6 and 9) |
 
-## J42 — Gestão de tenants pelo admin da plataforma `[P1]` (2026-09-29, recortada em 2026-10-05)
+## J42 — Tenant management by platform admin `[P1]` (2026-09-29, cut from 2026-10-05)
 
-Corrigir o e-mail de acesso de um membro, editar o cadastro e excluir um tenant pela
-tela de `/admin/tenants/<id>` — PR #1967 (@Draven9), recortado: a suspensão é a da
-`main` (J37/`suspensao-administrativa.spec.ts`) e saiu desta jornada. Spec:
-`tests/e2e/admin-gestao-de-tenants.spec.ts` (job e2e, parte 5; cria o próprio tenant
-e o próprio login e se desfaz deles), em instalação sem envio de e-mail configurado.
+Correct a member's login email, edit registration and delete a tenant via
+`/admin/tenants/<id>` screen — PR #1967 (@Draven9), cropped: the suspension is that of
+`main` (J37/`suspensao-administrativa.spec.ts`) and left this journey. Spec:
+`tests/e2e/admin-gestao-de-tenants.spec.ts` (e2e job, part 5; creates your own tenant
+and the login itself and gets rid of them), in installation without configured email sending.
 
-**Estado da medição: os casos abaixo ainda NÃO rodaram na forma recortada.** A spec foi
-reescrita sem rodar localmente (pedido do dono: máquina sem memória para `next build` +
-`next start`); a primeira medição é a do job `e2e` deste PR. As fotos versionadas
+**Measurement status: the cases below have NOT yet run in cropped form.** The spec has been
+rewritten without running locally (owner's request: machine without memory for `next build` +
+`next start`); the first measurement is that of job `e2e` of this PR. Versioned photos
 `evidence/admin-gestao-de-tenants/01-ativo.png`,
 `evidence/admin-gestao-de-tenants/02-email-corrigido.png`,
 `evidence/admin-gestao-de-tenants/04-dados-editados.png`,
-`evidence/admin-gestao-de-tenants/06-confirmacao-da-exclusao.png` e
-`evidence/admin-gestao-de-tenants/07-lista-depois.png` são da versão de 29/09 do PR
-(renomeadas para a numeração nova) e são regravadas na primeira rodada; as da Central
-e da recusa por cobrança só existem depois dela. A transação da exclusão tem prova
-própria em `tests/invariants/gestao-de-tenants.test.ts` e
+`evidence/admin-gestao-de-tenants/06-confirmacao-da-exclusao.png` and
+`evidence/admin-gestao-de-tenants/07-lista-depois.png` are from the 29/09 version of the PR
+(renamed for the new number) and are re-recorded in the first round; those of the Central
+and refusal due to collection only exist after it. The deletion transaction has proof
+itself in `tests/invariants/gestao-de-tenants.test.ts` and
 `tests/invariants/exclusao-recusa-cobranca.test.ts`.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J42.1 | Tenant ativo | cabeçalho com o nome; o e-mail de login do membro na lista; sem "Excluir tenant", com a instrução "suspenda-o primeiro" | a medir (CI) |
-| J42.2 | Corrigir o e-mail de acesso | a lista mostra o novo; o login com o NOVO entra em `/app`; o ANTIGO é recusado; a troca segue sem envio de e-mail configurado | a medir (CI) |
-| J42.3 | A empresa fica sabendo | a Central (`/app/ai/inbox`) do tenant, vista pelo membro, mostra UM aviso com o nome da pessoa, sem nenhum `@`, e o botão "Abrir a equipe" | a medir (CI) |
-| J42.4 | Editar dados | o nome novo aparece no cabeçalho e está gravado no banco | a medir (CI) |
-| J42.5 | Suspensa por cobrança | sem "Excluir tenant", com a explicação; `POST …/delete` → `409 exclusao_com_cobranca_pendente`; a organização continua no banco | a medir (CI) |
-| J42.6 | Suspensa administrativa pela tela, e excluída | botão travado com identificador errado; com o certo, a organização some do banco, a lápide `organization.deleted` fica e o login que só pertencia a ela é removido | a medir (CI) |
+| J42.1 | Active Tenant | header with name; the list member's login email; without "Delete tenant", with the instruction "suspend it first" | to measure (CI) |
+| J42.2 | Correct the access email | the list shows the new; login with NOVO enters `/app`; the OLD is refused; the exchange continues without configured email sending | to measure (CI) |
+| J42.3 | The company finds out | the tenant Central (`/app/ai/inbox`), seen by the member, shows ONE notice with the person's name, without any `@`, and the "Open team" button | to measure (CI) |
+| J42.4 | Edit data | the new name appears in the header and is engraved on the database | to measure (CI) |
+| J42.5 | Suspended due to charges | without "Delete tenant", with explanation; `POST …/delete` → `409 exclusao_com_cobranca_pendente`; the organization remains at the bank | to measure (CI) |
+| J42.6 | Administrative suspension due to the screen, and deleted | button stuck with wrong identifier; with the correct option, the organization disappears from the bank, the tombstone `organization.deleted` remains and the login that only belonged to it is removed | to measure (CI) |
 
-Não provado pela tela: o desligamento externo da exclusão (WhatsApp, voz, loja), que
-agora só acontece depois do commit — o tenant de teste não tem canal conectado; a ordem
-é medida por unidade em `lib/tenants/exclusao.test.ts`. O e-mail ao endereço antigo,
-que sem envio configurado não sai: medido por unidade na rota. O aviso em CADA empresa em
-que o login tem acesso ativo (não só na do path) e o 404 para vínculo revogado — com o
-botão "Alterar e-mail" travado para quem tem o selo "Acesso revogado": medidos por
-unidade na rota (`…/members/[userId]/email/route.test.ts`). A exclusão interrompida depois
-do commit (resposta perdida, processo reiniciado) e retomada pela segunda tentativa a
-partir da lápide, com o 500 que não diz "nada foi apagado": medida por unidade em
-`lib/tenants/exclusao.test.ts` e `…/delete/route.test.ts`, e o inventário da lápide em
+Not proven by the screen: the external shutdown of exclusion (WhatsApp, voice, store), which
+now only happens after commit — the test tenant has no channel connected; the order
+is measured per unit in `lib/tenants/exclusao.test.ts`. Email to the old address,
+which does not go out without configured shipping: measured per unit on the route. The notice in EVERY company in
+that the login has active access (not just the path) and the 404 for revoked link — with the
+"Change email" button stuck for those with the "Access revoked" badge: measured by
+unit on the route (`…/members/[userId]/email/route.test.ts`). Deletion stopped after
+of the commit (response lost, process restarted) and resumed for the second attempt
+starting from the tombstone, with the 500 that does not say "nothing was erased": measured per unit in
+`lib/tenants/exclusao.test.ts` and `…/delete/route.test.ts`, and the tombstone inventory in
 `tests/invariants/gestao-de-tenants.test.ts`.
 
-## J60 — A mensagem que saiu por modelo diz qual e mostra as opções `[P1]` (2026-11-03)
+## J60 — The message that came out by model says which one and shows the options `[P1]` (2026-11-03)
 
-Contexto: com a janela de 24 h fechada, só sai modelo aprovado. A conversa
-mostrava o corpo como um texto qualquer — quem lia não sabia que tinha saído por
-modelo nem quais botões o cliente recebeu, e a resposta dele («Quero mudar
-algo») ficava solta. O envio passa a gravar os textos dos botões, lidos do
-espelho da definição, em `messages.metadata.template_buttons`
-(`app/api/v1/messages/_handler.ts`, `lib/messaging/botoes-do-modelo.ts`), e a
-rota de mensagens passa a devolver `template_name`/`template_language`.
+Contexto: with the 24-hour window closed, only the approved model will be released. The conversation
+showed the body like any text - whoever read it didn't know it had come out
+model or which buttons the customer received, and his response (“I want to change
+something») was left loose. The sending starts to record the button texts, read from the
+mirror of the definition, at `messages.metadata.template_buttons`
+(`app/api/v1/messages/_handler.ts`, `lib/messaging/botoes-do-modelo.ts`), and the
+message route now returns `template_name`/`template_language`.
 
 Spec: `tests/e2e/inbox-mensagem-por-modelo.spec.ts`.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J60.1 | Abrir uma conversa com uma mensagem por modelo e uma de texto | o balão do modelo tem o selo «Modelo do WhatsApp · <nome>» e a lista «Opções enviadas ao cliente» com os botões na ordem; o de texto, nenhum dos dois; as opções cabem no balão (`boundingBox`) | **Spec escrita, não rodada localmente** — a prova pela tela fica com o CI (`SPECS_PARTE_7`); a captura sai em `evidence/inbox-mensagem-por-modelo/` |
-| J60.2 | Enviar modelo com botões / sem espelho / texto comum com botões forjados no `metadata` | grava os botões da definição, na ordem / não grava nada e envia / não grava nada (o `metadata` de entrada não fala pelos botões) | **PASS (unit)** — `tests/unit/messages-handler-canal-intermediado.test.ts` |
-| J60.3 | Mensagem por modelo enviada antes desta versão (sem botões gravados) | só o selo, sem lista | **PASS (unit)** — `components/inbox/MessageBubble.test.tsx` |
+| J60.1 | Open a conversation with a template message and a text message | the model bubble has the stamp «Model of WhatsApp · <nome>» and the list «Options sent to customer» with the buttons in order; the text one, neither; the options fit in the balloon (`boundingBox`) | **Spec written, not run locally** — proof on the screen remains with the CI (`SPECS_PARTE_7`); the capture comes out in `evidence/inbox-mensagem-por-modelo/` |
+| J60.2 | Send model with buttons / mirrorless / plain text with forged buttons at `metadata` | records the definition buttons, in the order / does not record anything and sends / does not record anything (the input `metadata` does not speak for the buttons) | **PASS (unit)** — `tests/unit/messages-handler-canal-intermediado.test.ts` |
+| J60.3 | Template message sent before this version (no engraved buttons) | just the seal, no list | **PASS (unit)** — `components/inbox/MessageBubble.test.tsx` |
 
-## J50 — Reenviar uma mensagem que falhou `[P0]` (2026-10-21)
+## J50 — Resend a failed message `[P0]` (2026-10-21)
 
-Contexto: ADR-0006, fase F2 ("Atende pelo celular"), PR C. Antes, a bolha que
-falhava mostrava só «Falhou», com o motivo num Tooltip que o dedo não abre, e não
-havia como enviar de novo sem redigitar (e arriscar mandar em dobro). Agora a bolha
-diz o motivo em frase de tela e, quando a regra permite, oferece «Tentar de novo».
-Por que P0: o atendente no celular, com uma mão, não tem outra saída; e mandar em
-dobro ao cliente é o pior erro que a tela pode induzir.
+Contexto: ADR-0006, phase F2 ("Answer by cell phone"), PR C. Before, the bubble that
+failed, it only showed “Failed”, with the reason being a Tooltip that the finger does not open, and
+there was a way to send it again without retyping (and risking sending it twice). Now the bubble
+says the reason in a sentence on the screen and, when the rule allows it, offers “Try again”.
+Why P0: the attendant on the cell phone, with one hand, has no other way out; and send in
+Doubling down on the customer is the worst mistake the screen can induce.
 
-Regra única em `lib/messaging/reenvio.ts` (lida pela rota e pela bolha): `seguro`
-quando nada saiu, `confirmar` quando pode ter saído (o desconhecido cai aqui),
-`nenhum` em voo, já saída, IA/automação, ou quando reenviar não resolve. A rota
-`POST /api/v1/messages/{id}/retry` reenvia na MESMA linha, travada pelo
-`updated_at` lido (dois toques = um envio), e audita `message.retried`.
+Single rule in `lib/messaging/reenvio.ts` (read by route and bubble): `seguro`
+when nothing came out, `confirmar` when it could have come out (the unknown falls here),
+`nenhum` in flight, already departing, AI/automation, or when resending does not resolve the issue. The route
+`POST /api/v1/messages/{id}/retry` resends on the SAME line, blocked by
+`updated_at` read (two taps = one send), and audit `message.retried`.
 
-Spec: `tests/e2e/reenvio-pelo-celular.spec.ts` (parte 5), 390x844 com toque, login
-`agent`. Evidência: `evidence/reenvio-pelo-celular-20261021/` (gravada pelo CI).
+Spec: `tests/e2e/reenvio-pelo-celular.spec.ts` (part 5), 390x844 with touch, login
+`agent`. Evidence: `evidence/reenvio-pelo-celular-20261021/` (recorded by the CI).
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J50.1 `[P0]` | A bolha que falhou diz o motivo | falha produzida pelo envio do composer em canal desativado; «Este número está desativado. Reative em Conexões para enviar.» à vista, sem código do canal nem endereço; «Tentar de novo» ≥ 44×44 e dentro dos 390px; a setinha de opções pega o dedo 10px além do desenho | a medir (CI) + UNIT `MessageBubble.test` |
-| J50.2 `[P0]` | Tentar de novo muda a MESMA bolha | canal reativado em `STARTING`; o toque leva a bolha a «Não enviada — sem conexão» (nunca «Aguardando conexão»: ninguém reenvia sozinho a mensagem do atendente), sem «Falhou», com o botão ainda lá; a contagem de bolhas não muda; como nada saiu, a bolha fica antes da mensagem que o cliente mandou depois da falha (só o envio aceito vai para o fim do fio) | a medir (CI) + UNIT `mensagem-retry-rota` |
-| J50.3 | Pode ter chegado: pede confirmação | `sending` posto à mão com 10 min, `failed/send_timeout` gravado pelo cron `recover-stuck-messages`; o toque abre o aviso «Confira no WhatsApp do cliente…» dentro da tela; «Cancelar» mantém «Falhou»; «Enviar de novo» reenvia | a medir (CI) + UNIT |
-| J50.4 | Mensagem da IA que falhou | motivo à vista, sem botão (o motor da IA tem quem tente de novo) | a medir (CI) + UNIT `reenvio.test` |
-| J50.5 | Dois toques ao mesmo tempo | a trava pelo `updated_at` deixa passar um só (409 `reenvio_em_curso` no outro) | UNIT `mensagem-retry-rota` |
-| J50.6 | Recusa antes do envio (contato bloqueado, pessoal) | a linha volta ao estado lido e o erro chega à tela | UNIT `mensagem-retry-rota` |
-| J50.7 | O mesmo texto depois de erro de rede | o composer reaproveita a chave de idempotência por até 2 min depois do erro; o servidor devolve o recibo em vez de mandar de novo. Mais tarde, ou com o primeiro ainda em voo, o mesmo texto é mensagem nova | UNIT `use-send-message-idempotencia` |
+| J50.1 `[P0]` | The bubble that failed says why | failure caused by sending the composer to a deactivated channel; «This number is deactivated. Reactivate in Connections to send.» in plain view, without channel code or address; «Try again» ≥ 44×44 and within 390px; the options arrow takes the finger 10px beyond the drawing | to measure (CI) + UNIT `MessageBubble.test` |
+| J50.2 `[P0]` | Trying again changes the SAME bubble | channel reactivated at `STARTING`; the touch takes the bubble to «Not sent — no connection» (never «Waiting for connection»: no one resends the attendant's message alone), without «Failed», with the button still there; bubble count does not change; as nothing came out, the bubble is before the message that the client sent after the failure (only the accepted sending goes to the end of the thread) | to measure (CI) + UNIT `mensagem-retry-rota` |
+| J50.3 | It may have arrived: requests confirmation | `sending` set by hand with 10 min, `failed/send_timeout` recorded by cron `recover-stuck-messages`; the touch opens the warning «Check the customer's WhatsApp...» inside the screen; «Cancel» keeps «Failed»; “Send again” resends | to measure (CI) + UNIT |
+| J50.4 | Message from the failed AI | reason in sight, no button (the AI engine has people trying again) | to measure (CI) + UNIT `reenvio.test` |
+| J50.5 | Two rings at the same time | the lock at `updated_at` only allows one to pass (409 `reenvio_em_curso` in the other) | UNIT `mensagem-retry-rota` |
+| J50.6 | Refusal before shipping (contact blocked, personal) | the line returns to the read state and the error appears on the screen | UNIT `mensagem-retry-rota` |
+| J50.7 | Same text after network error | the composer reuses the idempotence key for up to 2 minutes after the error; the server returns the receipt instead of sending it again. Later, or with the first one still in flight, the same text is a new message | UNIT `use-send-message-idempotencia` |
 
-**Laço de retorno (sistema vivo):** falhar de novo devolve a bolha a «Falhou» com o
-motivo novo; cada tentativa fica no audit (`message.retried`, com o status, o
-código e a hora anteriores e se houve confirmação).
+**Loopback (live system):** failing again returns the bubble to «Failed» with the
+new motif; each attempt is in audit (`message.retried`, with the status, the
+previous code and time and whether there was confirmation).
 
-**NÃO COBERTO, declarado:** que o canal de verdade entrega o reenvio (o CI não tem
-WhatsApp; o caminho termina em «Não enviada — sem conexão»); o toque num iPhone e num
-Android reais; o reenvio de mídia pela tela (coberto só pela regra e pela rota).
+**NOT COVERED, declared:** that the channel actually delivers the forwarding (the CI does not have
+WhatsApp; the path ends in «Not sent — no connection»); touch a iPhone and a
+Real Android; resending media via the screen (covered only by rule and route).
 
-## Conferência integrada de correções — 26/10/2026
+## Integrated Corrections Conference — 10/26/2026
 
-[Registro do lote #3462](lote-3462-2026-10-26.md): oito contribuições provadas numa
-aplicação compilada, com banco fresco, navegador, Storage, Realtime, autorização e
-webhook assinado reais. O registro delimita cada PASS, a autoria e os serviços externos
-que não foram medidos; capturas e traces contêm somente dados sintéticos.
+[Batch record #3462](lote-3462-2026-10-26.md): eight contributions proven in a
+compiled application, with fresh database, browser, Storage, Realtime, authorization and
+Real signed webhook. The registry delimits each PASS, authorship and external services
+that were not measured; captures and traces contain only synthetic data.
 
-## Controles do topo — nome acessível `[P1]` (2026-10-26, PR #3409)
+## Top controls — accessible name `[P1]` (2026-10-26, PR #3409)
 
-O seletor de idioma e o menu da pessoa incluem seus textos visíveis (PT/ES e
-iniciais) no nome acessível, sem mudar a aparência. O Axe 4.14 encontrou a ausência
-na regra `label-content-name-mismatch`, nos dois casos de `rbac-roles.spec.ts`:
-admin com MFA em API Tokens/cobrança e atendente no Inbox/Funis.
+The person's language selector and menu include their visible texts (PT/ES and
+initials) in the accessible name, without changing the appearance. Ax 4.14 found the absence
+in rule `label-content-name-mismatch`, in both cases of `rbac-roles.spec.ts`:
+admin with MFA in API Tokens/billing and attendant in Inbox/Funis.
 
-**PASS pela tela:** os mesmos dois casos, sem excluir a regra do Axe, em banco
-fresco do `baseline.sql` com `ON_ERROR_STOP=1`, `bootstrap-owner.ts`, contas
-sintéticas e build de produção, no candidato `bfca6673f` sobre a base `bb7b6cb33`.
-Capturas dos dois casos e traces foram inspecionados; evidência local em
-`.superpowers/evidence/pr3409-01a178b3/`. O unitário
-`tests/unit/controles-do-topo-nome-acessivel.test.tsx` cobre os nomes em PT/ES e
-iniciais com nome completo, um nome e fallback pelo e-mail: 8 vermelhos antes,
-8 verdes depois. **Não medido:** reconhecimento de voz em aparelho real e o
-fluxo inteiro em espanhol (a cobertura em espanhol aqui é do componente).
+**PASS through the screen:** the same two cases, without excluding the Ax rule, in bank
+fresh from `baseline.sql` with `ON_ERROR_STOP=1`, `bootstrap-owner.ts`, bills
+synthetic and production build, on candidate `bfca6673f` on base `bb7b6cb33`.
+Captures from both cases and traces were inspected; local evidence in
+`.superpowers/evidence/pr3409-01a178b3/`. The unitary
+`tests/unit/controles-do-topo-nome-acessivel.test.tsx` covers names in PT/ES and
+initials with full name, a name and fallback by email: 8 red ones before,
+8 greens later. **Not measured:** voice recognition on a real device and the
+entire stream in Spanish (Spanish coverage here is from the component).
 
 
-## Cadências de e-mail opcionais (PR1738 / decisão75B) `[P1]`
+## Optional email cadences (PR1738/decision75B) `[P1]`
 
-Estado: **PASS pela tela e SMTP real** (rodada r7, head `2d44615877`, vps-teste, banco fresco do `baseline.sql`, build de produção, Mailpit) em tudo o que a tabela marca assim. O descadastro e o item cosmético de 375 px mudaram depois dessa rodada, e estão **PENDENTES de refazer pela tela** no head do PR.
+Estado: **PASS through the screen and real SMTP** (round r7, head `2d44615877`, vps-test, `baseline.sql` fresh bank, production build, Mailpit) in everything the table marks like this. The unsubscribe and the 375 px cosmetic item changed after this round, and are **PENDING to be redone on the screen** in the PR head.
 
-| Gesto | Resultado exigido | Evidência |
+| Gesture | Required result | Evidence |
 |---|---|---|
-| Clonar/aplicar baseline sem instalar | Nenhuma das três tabelas de cadências existe; menu/rotas/worker sem efeito | **PASS** r7: 0 tabelas, API 404, worker sem efeito, menu 0; invariante `cadencias-provisionadora` |
-| Dono instala em /admin/modulos; admin da empresa liga | Tabelas protegidas e porta no menu; outra empresa segue desligada | **PASS** r7 |
-| Gerente cria e ativa sequência; inscreve negócio sem autorização de rastreio | E-mail real no transporte de teste, link de descadastro e nenhum pixel | **PASS** r7 |
-| Inscreve outro contato com autorização | Pixel soma somente com consentimento e empresa ligados; evento aparece na atividade | **PASS** r7 |
-| Pausa/desliga com fila vencida | Nenhum novo envio; dados preservados | **PASS** r7 |
-| Destinatário concluiu sequência e clica descadastro com empresa desligada | Supressão persistente; reinscrição recusada; repetição idempotente | **PASS** r7 pelo GET antigo; **PENDENTE** refazer com o botão de confirmar |
-| Filtro de e-mail abre o link (GET e HEAD, sem sessão) | Inscrição segue ativa; a página só pede a confirmação | r7 reprovou: os dois paravam a inscrição, sem volta. Conserto com `route.test.ts`; **PENDENTE** refazer pela tela |
-| Provedor de e-mail faz o POST de um clique, sem cookie | E-mail traz `List-Unsubscribe` e `List-Unsubscribe-Post`; o POST descadastra | `lib/email/cabecalhos-do-envio.test.ts` e `worker-envio.test.ts`; **PENDENTE** conferir os cabeçalhos no Mailpit |
-| Abre o construtor a 375 px | Nome da cadência ativa sem cortar; botão de inserir passo com 44x44 | r7 mediu 51 px de largura e 24x24; **PENDENTE** medir de novo |
-| Exporta e anonimiza o titular | Inscrições/eventos exportados; fila encerrada; pixel revogado; vizinho preservado | **PASS** r7: coletor e cascata reais; invariante LGPD |
-| Transporte aceita mas avanço falha | Fila não reenvia; inscrição mostra resultado incerto para revisão | **PASS** r7 |
-| Empresa B abre a tela e a API da empresa A | Nada de A aparece; 404 ou lista vazia | **PASS** r7 |
+| Clone/apply baseline without installing | None of the three cadence tables exist; menu/routes/worker no effect | **PASS** r7: 0 tables, API 404, worker ineffective, menu 0; invariant `cadencias-provisionadora` |
+| Owner installs in /admin/modules; company admin calls | Protected tables and port in the menu; another company remains closed | **PASS** r7 |
+| Manager creates and activates sequence; registers business without screening authorization | Real email in test transport, unsubscribe link and no pixels | **PASS** r7 |
+| Register another contact with authorization | Pixel adds only with linked consent and company; event appears in activity | **PASS** r7 |
+| Pause/shut down with queue expired | No new submissions; preserved data | **PASS** r7 |
+| Recipient completed sequence and clicks unsubscribe with disconnected company | Persistent suppression; re-enrollment refused; idempotent repetition | **PASS** r7 via the old GET; **PENDING** redo with the confirm button |
+| Email filter opens the link (GET and HEAD, without session) | Registration remains active; the page only asks for confirmation | r7 failed: they both stopped the registration, with no turning back. Fix with `route.test.ts`; **PENDING** redo on screen |
+| Email provider makes one-click POST, without cookies | Email has `List-Unsubscribe` and `List-Unsubscribe-Post`; POST unsubscribes | `lib/email/cabecalhos-do-envio.test.ts` and `worker-envio.test.ts`; **PENDING** check the headers in Mailpit |
+| Opens the builder at 375 px | Name of the active cadence without cutting; insert step button with 44x44 | r7 measured 51 px wide and 24x24; **PENDING** measure again |
+| Exports and anonymizes the holder | Exported registrations/events; queue closed; revoked pixel; preserved neighbor | **PASS** r7: real collector and cascade; invariant LGPD |
+| Transport accepted but progress fails | Queue does not resend; registration shows uncertain result for review | **PASS** r7 |
+| Company B opens Company A's screen and API | Nothing of A appears; 404 or empty list | **PASS** r7 |
 
-## Atendimento e follow-ups — integração #3475 (2026-10-26)
+## Service and follow-ups — integration #3475 (2026-10-26)
 
-**Medido em bancada sintética real:** build de produção `20f335eae` /
-`cyznjcUkNaQa9Fn5H6iU4`, Supabase próprio com baseline install/update
-`ON_ERROR_STOP=1`, GoTrue e Realtime. [Relatório e limites](../../evidence/atendimento-followups-3475/README.md).
-Os seis cenários passaram em rodadas dirigidas, sem reivindicar a suíte inteira:
+**Measured on real synthetic bench:** production build `20f335eae` /
+`cyznjcUkNaQa9Fn5H6iU4`, Supabase own with baseline install/update
+`ON_ERROR_STOP=1`, GoTrue and Realtime. [Report and limits](../../evidence/atendimento-followups-3475/README.md).
+The six scenarios passed in directed rounds, without claiming the entire suite:
 
-| Caso | Resultado observado |
+| Case | Observed result |
 | --- | --- |
-| Cancelar dormente/coletando no dossiê | PASS: fila → dossiê → estado/timeline imediato, banco/evento, reload e tick sem despertar; viewer403 e outra org404 |
-| Parar dormente pelo Inbox | PASS: botão antes, inscrição cancelled/sem relógio, reload carregado sem Parar e com seletor para Iniciar |
-| Enviar por integração em nome de atendente | PASS: transporte e pausa de cinco minutos reais; token puro não pausa, sem escopo403, retorno automático na tela após o prazo |
-| Assinatura de automação e Prospecção | PASS: produtores reais, provider HTTP controlado, assinatura exata no receiver WAHA, mensagem persistida e corpo no Inbox |
-| Filtro/âncora dos avisos | PASS no recorte INSERT/Realtime, toast, rota autenticada e decisão do job Web Push: palavra recusada/aceita, mídia sem texto e agente já engajado |
-| ACK fora de ordem e recuperação | PASS: UI → receiver; webhook HMAC, read não regride por2/1/-1; failed não recupera por1, recupera por2/3; indicador/reload e isolamento tenant |
-| Bolha invisível no turno real | PASS da guarda: webhook HMAC → pós-entrada → drain/claim/fronteira/handler; U+200E recusado com corpo_vazio observado no HTTP do provider e traço canônico não dry-run, sem outbound/HTTP WAHA. Controle legível completou com assinatura e bolha |
+| Cancel dormant/collecting in dossier | PASS: queue → dossier → immediate status/timeline, bank/event, reload and tick without waking up; viewer403 and another org404 |
+| Stop dormant via Inbox | PASS: button before, registration cancelled/without clock, reload loaded without Stopping and with Start selector |
+| Send via integration on behalf of attendant | PASS: transport and real five-minute break; pure token does not pause, no scope403, automatic return to the screen after the deadline |
+| Automation and Prospecting Subscription | PASS: real producers, controlled HTTP provider, exact signature in the receiver WAHA, persisted message and body in the Inbox |
+| Notice filter/anchor | PASS in the INSERT/Realtime clipping, toast, authenticated route and Web Push job decision: word refused/accepted, media without text and agent already engaged |
+| ACK out of order and recovery | PASS: UI → receiver; HMAC webhook, read does not regress by 2/1/-1; failed does not recover by1, recovers by2/3; indicator/reload and tenant isolation |
+| Invisible bubble in real shift | Guard PASS: HMAC webhook → post-input → drain/claim/border/handler; U+200E refused with corpo_vazio observed in the provider's HTTP and non-dry-run canonical trace, without outbound/HTTP WAHA. Readable control completed with signature and bubble |
 
-**Limites:** a tentativa invisível termina por HTTP400 intencional do provider
-depois da recusa, para limitar a prova; não mede reescrita autônoma. O sandbox
-intercepta a tool antes dessa guarda e não foi aceito como prova. Nos quatro
-controles de avisos não foi medido o despacho completo da IA pela pós-entrada/handler;
-a âncora é histórico sintético persistido. Entrega de Push/FCM não foi medida
-(envelope não recebido), nem modelo/WhatsApp externos. PG15 foi usado na bancada
-Supabase; os invariantes PG17 são do CI.
+**Limits:** the invisible attempt ends due to the provider's intentional HTTP400
+after refusal, to limit the evidence; does not measure autonomous rewriting. The sandbox
+intercepts the tool before this custody and was not accepted as evidence. In the four
+warning controls the complete dispatch of the AI by the post-entry/handler was not measured;
+the anchor is persisted synthetic history. Push/FCM delivery was not measured
+(envelope not received), nor external model/WhatsApp. PG15 was used on the bench
+Supabase; the PG17 invariants are from the IC.
 
-**Achados da bancada:** preflight confundia UUID reservado do candidato com envio;
-Prospecção exige admin, ferramenta e funil publicados; INSERT anterior ao JOIN
-Realtime perdia o toast; ausência de botão durante reload ainda vazio não prova
-estado. O runner foi corrigido e as tentativas/capturas antigas foram conservadas
-com esses limites. O manager original não foi promovido, os guards do produto
-não foram alterados e os recursos exclusivos foram removidos ao fim.
+**Bench findings:** preflight confused candidate's reserved UUID with submission;
+Prospecting requires a published admin, tool and pipeline; INSERT before JOIN
+Realtime lost toast; absence of button during reload, still empty, does not prove
+state. The runner has been corrected and old attempts/captures have been kept
+with these limits. The original manager was not promoted, the product guards
+were not changed and the unique features were removed at the end.
 
 
-## Preferências e textos da operação — resgate #3402/#3405/#3458
+## Operation preferences and texts — rescue #3402/#3405/#3458
 
-Estado: a primeira execução real do CI encontrou quatro falhas nas jornadas
-novas. As fixtures e o loader foram corrigidos; a nova execução ainda está
-pendente. Testes dirigidos e coleção do Playwright não são prova de UX. Contratos, consumidores
-compartilhados, transporte sintético e limites em
+Estado: the first real CI run found four journey failures
+new ones. Fixtures and loader have been fixed; the new execution is still
+pending. Directed testing and collection of Playwright are not proof of UX. Contracts, consumers
+shared, synthetic transport and limits on
 [antigos-core-3402-3405-3458.md](antigos-core-3402-3405-3458.md).
 
-| Origem | Jornada preparada | Evidência a recolher |
+| Origin | Journey prepared | Evidence to collect |
 | --- | --- | --- |
-| #3402 | Número e Não lidos por organização, recarga, A/B/A, removido e armazenamento bloqueado | `inbox-busca-e-filtros-dizem-a-verdade.spec.ts`; PNG em `evidence/antigos-core-3402/` |
-| #3405 | Resposta rápida criada pela tela e texto recebido por HTTP; campanha prepara reserva e nome no snapshot real | `qa-l12-inbox.spec.ts` e `campanha-com-modelo-aprovado.spec.ts`; PNG em `evidence/antigos-core-3405/` |
-| #3458 | Par handler/ferramenta com resposta LLM sintética, SQL real e o card após genérica, concreta, preservação e null | `qa-l12-funil.spec.ts`; PNG em `evidence/antigos-core-3458/` |
+| #3402 | Number and Unread by Organization, Reload, A/B/A, Removed, and Locked Storage | `inbox-busca-e-filtros-dizem-a-verdade.spec.ts`; PNG at `evidence/antigos-core-3402/` |
+| #3405 | Quick response created by screen and text received via HTTP; campaign prepares reservation and name in real snapshot | `qa-l12-inbox.spec.ts` and `campanha-com-modelo-aprovado.spec.ts`; PNG at `evidence/antigos-core-3405/` |
+| #3458 | Handler/tool pair with synthetic LLM response, real SQL and the card after generic, concrete, preservation and null | `qa-l12-funil.spec.ts`; PNG at `evidence/antigos-core-3458/` |
 
-## Lote de correções de acesso, documento e atendimento (2026-10-26)
+## Lot of access, document and service corrections (2026-10-26)
 
-**Preparado; NÃO EXECUTADO neste lote no navegador nem em Postgres local.**
-Os specs existentes no CI usam usuários sintéticos, app e banco reais. O CI
-publica a evidência nova em `evidence/lote-bugfixes-01a178b3/` somente se a parte
-passar. Este documento não afirma que capturas já existam.
+**Prepared; NOT RUN this batch in the browser nor Postgres local.**
+The existing specs in CI use synthetic users, real apps and banks. The IC
+publishes new evidence to `evidence/lote-bugfixes-01a178b3/` only if the party
+pass. This document does not state that catches already exist.
 
-| Jornada | Instrumento preparado |
+| Journey | Instrument prepared |
 |---|---|
-| Rascunho preservado, apagar religa, `/` substitui e recurso com imagem abre prévia sem enviar | `inbox-responder-citando.spec.ts`, upload real no Storage e contagem de mensagens |
-| CPF inválido após blur, corrigir e criar; vazio opcional; organização PT confere NIF em vez de CPF | `contato-salva-email.spec.ts`, cliques reais e POST do formulário |
-| Dois CNPJs informados inválidos não criam empresas, pessoas ou contatos de mesmo nome | `importar-leads-planilha.spec.ts`, API multipart real, lote/linhas e tabelas relidas |
-| Em Só os seus, abrir conversa livre assume; repetir abertura e dois claims 409 não repetem auditoria, evento nem atividade | `inbox-responder-citando.spec.ts`, sessão agent real e quatro contagens no banco |
-| Exceção SQL só para claim próprio com CAS, transferência recusada, dois tenants e dois claims concorrentes com um vencedor | `assumir-conversa-livre-claim-cas.test.ts`, invariante Postgres, sem alterar a cerca de transferência anterior |
-| Conta nova por convite, alternar cadastro/login sem perder token, confirmar no Mailpit e entrar só na equipe convidada | `invite-lifecycle.spec.ts`, conta ausente antes, token_hash de confirmação, assinatura adulterada não preenche e-mail, vínculo agent único e convite aceito; até quatro capturas |
+| Draft preserved, delete reconnects, `/` replaces and resource with image opens preview without sending | `inbox-responder-citando.spec.ts`, actual upload to Storage and message count |
+| CPF invalid after blur, fix and create; empty optional; PT organization checks NIF instead of CPF | `contato-salva-email.spec.ts`, real clicks and form POST |
+| Two CNPJs entered invalidly do not create companies, people or contacts with the same name | `importar-leads-planilha.spec.ts`, real multipart API, batch/rows and reread tables |
+| In Only yours, open free conversation takes over; repeat opening and two 409 claims do not repeat audit, event or activity | `inbox-responder-citando.spec.ts`, real agent session and four bank counts |
+| SQL exception only for own claim with CAS, transfer refused, two tenants and two competing claims with one winner | `assumir-conversa-livre-claim-cas.test.ts`, invariant Postgres, without changing the previous transfer fence |
+| New account by invitation, switch registration/login without losing token, confirm in Mailpit and only join the invited team | `invite-lifecycle.spec.ts`, account missing before, confirmation token_hash, tampered signature does not fill email, single agent link and invitation accepted; up to four catches |
 
-Os registros anteriores de #3475 permanecem acima com seu head efetivamente
-medido. Não provam este lote. As ofertas de campanha são capacidade nova do
-#3503 e permanecem fora desta integração; não há receiver LLM ou prova de MCP
-neste recorte. Não houve execução de build, typecheck, DB, Docker ou browser local.
-A aprovação continua dependendo dos checks obrigatórios e da inspeção dos
-artefatos produzidos no head do lote.
+#3475's previous records remain above with their head effectively
+measured. Don't try this batch. Campaign offers are a new feature of
+#3503 and remain outside this integration; there is no LLM receiver or proof of MCP
+in this cut. There was no build, typecheck, DB, Docker or local browser execution.
+Approval continues to depend on mandatory checks and inspection of
+artifacts produced at the head of the batch.
 
 
-## Nome e rótulo do documento recebido — adaptação #3511 (2026-10-26)
+## Name and label of the document received — adaptation #3511 (2026-10-26)
 
-**Prova real confirmada no head `20e366d6f`.** A
-[parte 6 do CI de 2026-10-27](https://github.com/melgarafael/DeskcommCRM/actions/runs/40449568814/job/122009511765)
-passou os 87 casos, incluindo o documento em 11,4s, sobre o checkout de merge
-`28912fdea8ad75e5114f48ba073c2c56428dfa7f`. O agregador E2E e as sete partes
-passaram. A composição posterior com `main@f44736e7b` mantém o código e o caso
-do documento byte a byte; seus checks próprios ainda precisam confirmar o conjunto.
+**Real proof confirmed in head `20e366d6f`.** A
+[part 6 of the IC of 2026-10-27](https://github.com/melgarafael/DeskcommCRM/actions/runs/40449568814/job/122009511765)
+passed the 87 cases, including the document in 11.4s, about the merge checkout
+`28912fdea8ad75e5114f48ba073c2c56428dfa7f`. The E2E aggregator and the seven parties
+passed. Further composition with `main@f44736e7b` keeps the code and case
+of the document byte by byte; your own checks still need to confirm the set.
 
-O caso de `atender-pelo-celular.spec.ts` usa banco e Storage reais, a conta agent
-e a conversa sintética do spec. XLSX/PDF com nomes acentuados são salvos por
-toque nativo, com `suggestedFilename` e bytes completos conferidos. A rota de
-preview é relida sem pedir download. Uma terceira mensagem sem nome usa objeto
-real de extensão genérica `.bin` e mostra `Documento XLSX` pelo MIME; a medição
-física confirmou 124px visíveis para 124px de texto. Os unitários mantêm os
-controles discriminantes sem path; o E2E precisa do objeto para montar a bolha.
-Nenhuma rota, resposta ou Storage foi dublado nesse caso.
+The case of `atender-pelo-celular.spec.ts` uses real bank and Storage, the agent account
+and the synthetic talk of the spec. XLSX/PDF with accented names are saved by
+native ringtone, with `suggestedFilename` and full bytes checked. The route of
+preview is reread without asking for download. A third unnamed message uses object
+real of generic extension `.bin` and shows `Documento XLSX` by MIME; the measurement
+physics confirmed 124px visible for 124px text. Unitarians keep the
+pathless discriminant controls; E2E needs the object to assemble the bubble.
+No routes, responses or Storage were voiced in this case.
 
-Os três PNGs e os dois JSONs em `evidence/documento-3511-01a178b3/` foram
-recolhidos do artefato e inspecionados. Cada download mede área de 44×44px,
-quatro pontos livres no download e quatro no menu, centro na viewport de
-390×844, cartão contido e página sem overflow horizontal. O toque concluiu e
-a cadeia observada foi rota302 → Storage200. Nomes arbitrários longos mantêm
-truncamento e título integral. As capturas e recibos físicos são preservados
-antes da limpeza dos recursos sintéticos.
+The three PNGs and the two JSONs in `evidence/documento-3511-01a178b3/` were
+collected from the artifact and inspected. Each download measures an area of 44×44px,
+four free points in the download and four in the menu, center in the viewport
+390×844, contained card and page without horizontal overflow. The ringing concluded and
+the chain observed was route302 → Storage200. Long arbitrary names keep
+truncation and full title. Physical captures and receipts are preserved
+before cleaning synthetic resources.
 
-O CI já executa o spec na parte 6; a distribuição não mudou. Trace/vídeo são
-opções de worker e ficam desligados neste arquivo para não arquivar URLs
-assinadas; as capturas e assertivas antigas permanecem, mas suas falhas não
-terão trace/vídeo. Não foi medido download na janela anterior à persistência
-do worker, viewer PDF ou aplicativo externo. O PASS de UX deste head não
-substitui os cinco checks obrigatórios: o verify antigo falhou no teste de
-relógio, cujo reparo central entra pela composição da main, sem repetir a rodada antiga.
-## Gestão delegada de organizações por agência `[P1]`
+The CI already runs the spec in part 6; the distribution has not changed. Trace/video are
+worker options and are turned off in this file so as not to file URLs
+signed; the old captures and assertions remain, but their failures do not
+will have trace/video. No download was measured in the window before persistence
+from the worker, PDF viewer or external application. This head's UX PASS does not
+replaces the five mandatory checks: the old verify failed the
+clock, whose central repair enters the composition of the main, without repeating the old round.
+## Delegated management of organizations by agency `[P1]`
 
-Spec: `tests/e2e/agencias-organizacoes.spec.ts`. Com o módulo `agencias` desligado (o padrão, doc 321), o painel da empresa não mostra o card de agência e `/api/v1/agencia/clientes` responde 404; o teste liga o módulo e só então a plataforma habilita a agência e define a cota; o administrador direto cria um cliente pelo seletor do topo, entra no CRM do cliente e volta. A desabilitação pela plataforma invalida a sessão já aberta. A API global permanece proibida e a auditoria identifica a pessoa real. Prova local realizada e limites do ambiente registrados em [organizacoes-agencias](../specs/organizacoes-agencias.md); execução da spec no ambiente oficial fresco ainda pendente.
+Spec: `tests/e2e/agencias-organizacoes.spec.ts`. With module `agencias` turned off (the default, doc 321), the company panel does not show the agency card and `/api/v1/agencia/clientes` responds 404; the test turns on the module and only then does the platform enable the agency and define the quota; the direct administrator creates a customer using the selector at the top, enters the customer's CRM and returns. Disabling the platform invalidates the already opened session. The global API remains banned and the audit identifies the real person. Local test carried out and environmental limits registered at [organizations-agencies](../specs/organizacoes-agencias.md); Spec execution in the fresh official environment still pending.
 
-## Transcrição pelo serviço da OpenRouter — adaptação #3408 (2026-10-27)
+## Transcription by OpenRouter service — adaptation #3408 (2026-10-27)
 
-**Prova real confirmada no head `081d4b2a`.** A
-[parte 6 do CI de 2026-10-27](https://github.com/melgarafael/DeskcommCRM/actions/runs/40451116611/job/122021774747)
-passou os 87 casos; o caso próprio de STT concluiu em 6,0s, sobre o checkout de
-merge `988212603648ff7f5bacc2a045e66302927aa1d1`. PNG e recibo físico foram
-baixados e inspecionados. Essa prova fica distinta do E2E global, que falhou
-na parte 1 no passo herdado de prova do hotfix. O novo candidato compõe o
-reparo dessa bancada e do catálogo por merge normal do #3544; seus checks
-próprios ainda precisam confirmar o conjunto.
+**Real proof confirmed in head `081d4b2a`.** A
+[part 6 of the IC of 2026-10-27](https://github.com/melgarafael/DeskcommCRM/actions/runs/40451116611/job/122021774747)
+passed 87 cases; the STT case itself concluded in 6.0s, on the checkout of
+merge `988212603648ff7f5bacc2a045e66302927aa1d1`. PNG and physical receipt were
+downloaded and inspected. This test is distinct from global E2E, which failed
+in part 1 in the legacy hotfix proof step. The new candidate makes up the
+repair of this bench and the catalog by normal #3544 merge; your checks
+themselves still need to confirm the set.
 
-O caso de `atender-pelo-celular.spec.ts` usa tenant sintético próprio,
-credencial cifrada pelo helper canônico e OGG/Opus válido gerado pelo ffmpeg
-da parte 6. Processor de entrada, eventos persistidos, handlers de persistência
-e derivação, banco e Storage são reais. Somente os servidores HTTP de origem
-da mídia e do fornecedor são sintéticos, locais e explícitos. O transporte
-continua passando pelo egress canônico; fetch global não foi substituído.
+The `atender-pelo-celular.spec.ts` case uses its own synthetic tenant,
+credential encrypted by canonical helper and valid OGG/Opus generated by ffmpeg
+from part 6. Input processor, persisted events, persistence handlers
+and derivation, bank and Storage are real. Origin HTTP servers only
+of the media and the supplier are synthetic, local and explicit. The transport
+continues passing through the canonical egress; fetch global has not been replaced.
 
-O JSON confirmou bytes iguais no Storage, multipart com arquivo/modelo/idioma,
-texto e estado `ready`, e custo informado de 0,0508 centavos persistido. Houve
-uma chamada positiva e um controle de redirecionamento recusado, com zero
-requisições ao destino recusado. O controle do conversor antigo recusou OGG
-antes do HTTP. O PNG mostra um manager lendo no painel o anúncio do modelo e
-a razão da escolha; não mede edição de credencial. O recibo contém apenas
-indicadores e medidas, sem chave ou URL. Os recursos próprios foram limpos.
+JSON confirmed equal bytes in Storage, multipart with file/model/language,
+text and state `ready`, and reported cost of 0.0508 cents persisted. There was
+a positive call and a rejected redirection control, with zero
+requests to destination refused. Old converter control refused OGG
+before HTTP. The PNG shows a manager reading the model ad on the panel and
+the reason for the choice; does not measure credential editing. The receipt only contains
+indicators and measures, without key or URL. Own resources have been cleaned up.
 
-Os unitários cobrem 25 MB somente nesse fornecedor, ausência/invalidade do custo
-e erro/rejeição da gravação do estado terminal. O teto global continua 50 MiB.
-A guarda atual do worker e seu tratamento terminal foram preservados; o reparo
-da bancada não altera o produto STT já provado neste head.
+Units cover 25 MB only from this supplier, absence/invalidity of cost
+and terminal state write error/rejection. The global ceiling remains 50 MiB.
+The worker's current custody and terminal treatment were preserved; the repair
+from the bench does not change the STT product already proven in this head.
 
-**Limites:** não mede aceitação, qualidade ou latência da OpenRouter pública,
-pareamento WhatsApp, webhook HTTP/HMAC, agendador ou turno do agente. Handlers
-são chamados sobre os eventos da própria mensagem, sem drenar a fila global.
-Não houve provedor pago nem runtime/DB/browser local. Coleta e unidades não
-contam como execução dessa jornada. O aceite do conjunto depende dos cinco
-checks obrigatórios e da inspeção dos novos artefatos.
-## O pacote do titular no caminho manual — resgate #3543
+**Limits:** does not measure acceptance, quality or latency of public OpenRouter,
+WhatsApp peering, HTTP/HMAC webhook, scheduler or agent shift. Handlers
+are called on the events of the message itself, without draining the global queue.
+There was no paid provider or local runtime/DB/browser. Collection and units not
+count as completion of this journey. Acceptance of the set depends on the five
+mandatory checks and inspection of new artifacts.
+## The holder's package in the manual path — redeem #3543
 
-**PREPARADO, não executado contra app/Storage/navegador nesta rodada.** O caso
-independente de `suspensao-administrativa.spec.ts` prepara dois pedidos próprios
-com o worker real, sem e-mail, e mede dois downloads, bytes/hash, JWT72h,
-isolamento HTTP, legado sem JSON e arquivo ausente. Aprovação é fixture; não
-mede SMTP, PAdES com chave real nem esperar o prazo expirar. Captura e recibo
-só serão escritos em `evidence/lgpd-pacote-manual/` após asserções e limpeza.
+**PREPARED, not run against app/Storage/browser this round.** The case
+independent of `suspensao-administrativa.spec.ts` prepares two own requests
+with the real worker, without email, and measures two downloads, bytes/hash, JWT72h,
+HTTP isolation, legacy without JSON and missing file. Approval is fixture; no
+measure SMTP, PAdES with real key or wait for the deadline to expire. Capture and receipt
+will only be written to `evidence/lgpd-pacote-manual/` after assertions and cleaning.
 
-A rota continua admin+, mas seu viewer403 não é prova de ACL admin-only no
-Storage. A policy observada noSQL é mais ampla; a auditoria desse acesso direto
-é separada. Contrato, instrumentos e limites:
+The route remains admin+, but its viewer403 is not proof of an admin-only ACL on
+Storage. The policy observed in SQL is broader; auditing this direct access
+is separate. Contract, instruments and limits:
 [pacote-lgpd-manual.md](pacote-lgpd-manual.md).
 
-## Respostas rápidas com conteúdos combinados — adaptação #3538
+## Quick responses with combined content — adaptation #3538
 
-**Preparado para o CI; sem execução local de navegador ou banco.** A fonte de
-@webtecnica (`48895c6f`) é preservada na composição. Destino: **núcleo**, pois
-cadastro, edição e uso de respostas rápidas pertencem ao atendimento comum.
+**Prepared for CI; without local browser or database execution.** The source of
+@webtecnica (`48895c6f`) is preserved in the composition. Destination: **core**, as
+registration, editing and use of quick responses belong to common service.
 
-`respostas-rapidas-conteudos.spec.ts`, no CI canônico, prepara uma organização e uma
-sessão manager novas, cadastra as sete combinações pela tela e usa os botões do
-Inbox com prévia e confirmação. App, autenticação, PostgREST, Storage, pipeline
-de envio e bytes são reais; somente o transporte do fornecedor usa um receptor
-HTTP local explicitamente sintético. Não mede pareamento, conversão de áudio
-nem entrega no WhatsApp público.
+`respostas-rapidas-conteudos.spec.ts`, in the canonical CI, prepares an organization and a
+new manager session, register the seven combinations on the screen and use the buttons on the
+Inbox with preview and confirmation. App, authentication, PostgREST, Storage, pipeline
+sending and bytes are real; only supplier shipping uses a receiver
+Explicitly synthetic local HTTP. Does not measure pairing, audio conversion
+nor delivery to public WhatsApp.
 
-O mesmo caso prepara substituição de áudio no teto5, remoção junto de imagem,
-recusa que conserva o arquivo anterior, remoção pendente/desfazer/cancelar,
-conflito de edição e controles de isolamento de arquivos. Os testes dirigidos
-de rota, formulário e SDK também cobrem confirmação perdida: conservar o
-objeto é preferível a deixar uma referência sem bytes. Uma criação cujo upload
-falhou pode permanecer vazia e recuperável na lista; o diálogo fecha e orienta
-a conferi-la antes de repetir. O uso de conteúdo vazio continua recusado.
+The same case prepares audio replacement on the ceiling5, image removal,
+refusal that keeps the previous file, pending removal/undo/cancel,
+conflict editing and file isolation controls. Directed tests
+route, form and SDK also cover lost confirmation: retain the
+object is preferable to leaving a reference without bytes. A creation whose upload
+failed may remain empty and recoverable in the list; the dialogue closes and guides
+to check it before repeating. The use of empty content remains rejected.
 
-Todos os novos fluxos da tela enviam o snapshot esperado e consomem a lista
-fresca. Compatibilidade de clientes antigos sem snapshot cobre somente a
-janela entre leitura e escrita da rota; escrita direta permitida por RLS não
-ganha garantia global de concorrência. Sem nova revisão monotônica, schema,
-RLS, bucket ou configuração. O laço de retorno usa o erro visível, a lista
-recarregada e a edição existente; mutações confirmadas seguem na auditoria de
-templates. A regra herdada de legenda após falha parcial de envio está fora
-deste recorte.
+All new screen flows send the expected snapshot and consume the list
+fresh. Legacy non-snapshot client compatibility only covers the
+window between reading and writing the route; direct writing permitted by RLS does not
+gains global guarantee of competition. No new monotonic review, schema,
+RLS, bucket or configuration. The loopback uses the visible error, the list
+reloaded and the existing edition; confirmed mutations continue in the audit
+templates. Legacy subtitle rule after partial send failure is out
+of this clipping.
 
-PNG e recibo sanitizado são gravados em `evidence/respostas-rapidas-3538/`
-e anexados por arquivo ao resultado Playwright, inclusive na falha. O recibo
-vem antes da limpeza e recebe seu resultado ao final; falha de evidência também
-reprova, depois da tentativa de limpeza. Trace e vídeo ficam desligados apenas
-nesta spec para não arquivar URLs assinadas. A limpeza é limitada aos UUIDs
-sintéticos desta execução. A coleta `--list` não é prova de UX; a aceitação
-depende do CI do candidato e da inspeção das capturas produzidas.
+PNG and sanitized receipt are written to `evidence/respostas-rapidas-3538/`
+and attached by file to the result Playwright, including on failure. The receipt
+comes before cleaning and receives its result at the end; failure of evidence too
+fails after attempting to clean. Trace and video are only turned off
+in this spec to not archive signed URLs. Cleaning is limited to UUIDs
+synthetics of this execution. Collecting `--list` is not proof of UX; the acceptance
+depends on the candidate's CI and inspection of the catches produced.
 
-## J59 — Avisar a equipe pelo número oficial, com modelo aprovado `[P1]` (2026-11-03)
+## J59 — Notify the team via the official number, with an approved model `[P1]` (2026-11-03)
 
-Quem só tem o número oficial estável não conseguia avisar a equipe: fora da janela de 24 h ele
-só manda modelo aprovado, e a tela Aviso no WhatsApp (Agente de IA › Acompanhar o agente) só oferecia número de texto livre —
-o aviso de caso era condenado (`canal_nao_aceita_aviso_livre`) e a ação "Mensagem para a equipe"
-pulava em todo disparo. Desde a 9094 a configuração guarda o modelo aprovado
-(`config_aviso_de_caso.modelo_id`), com UMA variável no corpo, e o texto do aviso entra nela numa
-linha só. Regra única em `lib/escalacao/modelo-do-aviso.ts`. Spec:
-`tests/e2e/aviso-pelo-numero-oficial.spec.ts` (sem rede: o teste é recusado antes do provedor).
+Those who only have the official stable number were unable to notify the team: outside the 24-hour window they
+it only sends an approved model, and the Notice screen on WhatsApp (AI Agent › Track Agent) only offered a free text number —
+the case notice was condemned (`canal_nao_aceita_aviso_livre`) and the action "Message to the team"
+jumped at every shot. Since 9094 the configuration saves the approved model
+(`config_aviso_de_caso.modelo_id`), with ONE variable in the body, and the warning text enters it in a
+line only. Single rule in `lib/escalacao/modelo-do-aviso.ts`. Spec:
+`tests/e2e/aviso-pelo-numero-oficial.spec.ts` (no network: test is refused before provider).
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J59.1 | Número oficial com um modelo aprovado de uma variável | aparece no seletor marcado «só modelo aprovado»; a tela pede o modelo, já escolhido quando é o único, com a prévia do texto e o aviso de que cada mensagem é cobrada; o de duas variáveis não é oferecido | spec escrita; **não executada nesta entrega** (sem Docker na bancada) — fica com o `e2e` do CI, parte 7 |
-| J59.2 | Salvar | o banco guarda o modelo DESTA conexão; recarregar mostra o mesmo modelo | idem |
-| J59.3 | Enviar aviso de teste | passa da barreira do canal: a recusa que sobra é a do endereço público da bancada, não «só envia mensagens aprovadas» | idem |
-| J59.4 | O modelo volta para revisão na plataforma | bloqueio «Escolha o modelo aprovado que leva o aviso», switch travado; a conexão salva segue no seletor e diz que não tem modelo; em 390px sem rolagem lateral | idem |
-| J59.5 | Modelo de outra organização ou de outro número | a FK composta recusa o de outra organização; o RPC recusa os dois (`aviso_de_caso_modelo_invalido`); a linha sem conexão da conta oficial serve só ao número dela | `tests/invariants/aviso-por-modelo-aprovado.test.ts` (test:db) |
-| J59.6 | Aviso de caso e "Mensagem para a equipe" pelo número oficial | saem DENTRO do modelo, conferido no envio; sem modelo que sirva, o mesmo motivo de antes | **PASS (unit)** — `tests/unit/aviso-de-caso-decide.test.ts`, `tests/unit/aviso-por-modelo-acao-equipe.test.ts` |
+| J59.1 | Official number with an approved one-variable model | appears in the selector marked “approved model only”; the screen asks for the model, already chosen when it is the only one, with a preview of the text and a warning that each message is charged; the two-variable one is not offered | spec writing; **not executed in this delivery** (without Docker on the bench) — keep the `e2e` of the CI, part 7 |
+| J59.2 | Save | the bank keeps the model of THIS connection; reload shows the same model | ditto |
+| J59.3 | Send test notice | passes the channel barrier: the remaining refusal is that of the bench's public address, not «only sends approved messages» | ditto |
+| J59.4 | The model returns for review on the platform | lock «Choose the approved model that carries the warning», switch stuck; the saved connection remains in the selector and says it has no model; at 390px without side scrolling | ditto |
+| J59.5 | Template from another organization or from another number | the composite FK refuses that of another organization; the RPC refuses both (`aviso_de_caso_modelo_invalido`); the unconnected line on the official account only serves her number | `tests/invariants/aviso-por-modelo-aprovado.test.ts` (test:db) |
+| J59.6 | Case notice and "Message to the team" via official number | they come out INSIDE the model, checked upon shipping; no model that fits, the same reason as before | **PASS (unit)** — `tests/unit/aviso-de-caso-decide.test.ts`, `tests/unit/aviso-por-modelo-acao-equipe.test.ts` |
 
-Não provado: a entrega real no celular por um número oficial de verdade (precisa de um modelo
-aprovado pela plataforma); o comando RESPONDER/PERGUNTAR por esse número, que segue fora do
-escopo; e os avisos de proposta, de agendamento e de passagem para humano, que dividem a conexão
-do aviso de caso e continuam exigindo texto livre.
+Not proven: actual delivery to the cell phone via a real official number (needs a template
+approved by the platform); the ANSWER/ASK command by that number, which continues outside the
+scope; and proposal, scheduling and transition to human notices, which share the connection
+of the case notice and continue to require free text.
 
-## Cold Call: ligar para uma lista de leads, um por vez (2026-11-03)
+## Cold Call: calling a list of leads one at a time (2026-11-03)
 
-- `[P1]` Fila e sessão de ligações abertas pela tela, com a API simulada por Playwright: `evidence/cold-call/fila-desktop.png`, `evidence/cold-call/sessao-desktop.png` e `evidence/cold-call/sessao-celular.png`. As variáveis do roteiro saem preenchidas com o lead, quem liga e a organização, sem rolagem lateral em 1920 px nem no celular.
-- **Não medido:** banco fresco do `baseline.sql` e ligação real pelo canal de voz.
+- `[P1]` Queue and call session opened on the screen, with the API simulated by Playwright: `evidence/cold-call/fila-desktop.png`, `evidence/cold-call/sessao-desktop.png` and `evidence/cold-call/sessao-celular.png`. The script variables are filled in with the lead, caller and organization, without side scrolling at 1920 px or on cell phones.
+- **Not measured:** `baseline.sql` fresh bank and real call via voice channel.
 
-## J66 — A empresa nova nasce com a IA do molde escolhido pelo dono do servidor `[P1]` (2026-11-03)
+## J66 — The new company is born with the AI model chosen by the server owner `[P1]` (2026-11-03)
 
-Numa instalação que hospeda várias empresas, toda empresa nova nascia sem escolha de modelo por
-função e com o padrão do produto, e o dono do servidor copiava a configuração de IA de uma
-empresa de referência à mão, função por função. Desde a 9096, Recursos opcionais › "IA das
-empresas novas" escolhe uma empresa ativa como molde
-(`platform_settings.molde_de_ia_org_id`), e o gatilho `fn_molde_de_ia_na_org_nova` copia as
-funções copiáveis com `credential_id` nulo — regra única em `lib/ai/molde-de-ia.ts`. Spec:
+In an installation that hosts several companies, every new company was born without choosing a model by
+function and with the product standard, and the server owner copied the AI configuration from a
+reference company at hand, function by function. Since 9096, Optional Features › "AI
+new companies" chooses an active company as a template
+(`platform_settings.molde_de_ia_org_id`), and the trigger `fn_molde_de_ia_na_org_nova` copies the
+Copyable functions with null `credential_id` — single rule in `lib/ai/molde-de-ia.ts`. Spec:
 `tests/e2e/molde-de-ia-empresas-novas.spec.ts`.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J66.1 | Sem molde (o padrão) | a tela diz que cada empresa nova começa com o padrão do produto; a empresa nasce sem funções | **não medido pela tela localmente** — CI `e2e` parte 7; banco: `tests/invariants/molde-de-ia-empresas-novas.test.ts` (CI `invariants`) |
-| J66.2 | Escolher o molde | a tela mostra quantas funções e quais modelos vão ser copiados, o padrão e o que fica de fora; recarregar mostra a escolha salva | **não medido pela tela localmente** — CI `e2e` parte 7 |
-| J66.3 | Criar a empresa em Empresas › Nova | o formulário avisa de que empresa vem a IA; a página da nova mostra "IA copiada do molde" | **não medido pela tela localmente** — CI `e2e` parte 7 |
-| J66.4 | Agente de IA › Provedores da empresa nova | as funções copiadas com o modelo do molde; a de endereço próprio não veio e herda o padrão do molde | **não medido pela tela localmente** — CI `e2e` parte 7 |
-| J66.5 | Assinatura, Jev, Google, DeepSeek, endereço próprio; molde excluído; RPC de criação; outras organizações | nada disso é copiado; credencial do molde nunca vai junto; molde excluído zera a coluna e criar empresa não falha; a RPC também copia; nenhuma outra organização muda | **CI `invariants`** — `tests/invariants/molde-de-ia-empresas-novas.test.ts` |
-| J66.6 | A lista de provedores que a tela promete = a que o banco copia | `PROVEDORES_DO_MOLDE` = provedores com chave da instalação = literais do gatilho | **PASS (unit)** — `tests/unit/molde-de-ia.test.ts` |
+| J66.1 | No mold (the default) | the screen says that every new company starts with the product standard; the company was born without functions | **not measured by screen locally** — CI `e2e` part 7; bank: `tests/invariants/molde-de-ia-empresas-novas.test.ts` (CI `invariants`) |
+| J66.2 | Choose the mold | the screen shows how many functions and which models will be copied, the default and what is left out; reload shows saved choice | **not measured by screen locally** — CI `e2e` part 7 |
+| J66.3 | Create the company in Companies › New | the form notifies which company the AI comes from; the page of the new exhibition "AI copied from the mold" | **not measured by screen locally** — CI `e2e` part 7 |
+| J66.4 | AI Agent › New Enterprise Providers | the functions copied with the mold model; the one with its own address did not come and inherits the template pattern | **not measured by screen locally** — CI `e2e` part 7 |
+| J66.5 | Signature, Jev, Google, DeepSeek, own address; mold excluded; creation RPC; other organizations | none of this is copied; mold credential never goes together; deleted template resets the column and creating company does not fail; the PRC also copies; no other organization changes | **CI `invariants`** — `tests/invariants/molde-de-ia-empresas-novas.test.ts` |
+| J66.6 | The list of providers that the screen promises = the one that the bank copies | `PROVEDORES_DO_MOLDE` = providers with installation key = trigger literals | **PASS (unit)** — `tests/unit/molde-de-ia.test.ts` |
 
-Não provado: que a primeira chamada de IA da empresa nova sai com a chave da instalação (o
-painel mostra modelo e origem, não faz chamada paga).
+Not proven: that the first AI call from the new company leaves with the installation key (the
+panel shows model and origin, does not make paid calls).
 
-## J68 — Capacidade do produto, ligada por empresa `[P1]` (2026-11-06)
+## J68 — Product capability, linked by company `[P1]` (2026-11-06)
 
-Recorte do #3472 (commit `44cac90dd`, de @adsinside, publicado por @igornewmedia). O relato de
-prova do fork é contexto: as capturas dele mostram o campo `cor`, que a main não tem, e por isso
-não entram aqui. Quem liga é a empresa, em `/app/settings/tenant`, cartão Catálogo.
+Clipping from #3472 (commit `44cac90dd`, from @adsinside, published by @igornewmedia). The report of
+proof of the fork is context: its captures show the field `cor`, which main does not have, and therefore
+don't come in here. The company is the one calling, at `/app/settings/tenant`, Catalog card.
 
-| # | Caso | Expectativa | Resultado |
+| # | Case | Expectation | Result |
 |---|------|-------------|-----------|
-| J68.1 | Chave desligada, o padrão | sem campo ao criar e editar, sem o valor na lista; POST e PATCH com capacidade dão 422 | **PASS (unit)** — `tests/unit/catalogo-edicao-do-produto.test.tsx`, `app/api/v1/products/route.test.ts`, `app/api/v1/products/[id]/route.test.ts`. Tela: **NÃO MEDIDO** |
-| J68.2 | Ligar no cartão Catálogo | grava `settings.catalogo.capacidade`, audita, e a escrita concorrente vira 409 | **PASS (unit)** — `app/api/v1/settings/catalogo/route.test.ts`. Tela: **NÃO MEDIDO** |
-| J68.3 | Ligada: criar, editar, limpar, ver na lista | o campo vem depois de Categoria e a lista mostra o valor | Tela: **NÃO MEDIDO** |
-| J68.4 | Planilha | desligada, a coluna vai para as colunas não usadas; ligada, lê a coluna, 61 caracteres recusam a linha com o motivo e sem a coluna não apaga | **PASS (unit)** — `tests/unit/capacidade-do-produto.test.ts`. Tela: **NÃO MEDIDO** |
-| J68.5 | Busca do agente | ligada, «iphone 256gb» acha o produto cujo nome não repete a capacidade e elimina o de 512GB; desligada, não pontua nem devolve | **PASS (unit)** — `tests/unit/capacidade-do-produto.test.ts` |
-| J68.6 | Desligar de novo | o valor some da tela e continua no banco | Tela: **NÃO MEDIDO** |
-| J68.7 | Editar só o preço de um produto com estoque | quantidade, controle de estoque e `ativo` não mudam | **PASS (unit)** — `app/api/v1/products/[id]/route.test.ts`. Tela: **NÃO MEDIDO** |
+| J68.1 | Key off, the default | no field when creating and editing, no value in the list; POST and PATCH capacity gives 422 | **PASS (unit)** — `tests/unit/catalogo-edicao-do-produto.test.tsx`, `app/api/v1/products/route.test.ts`, `app/api/v1/products/[id]/route.test.ts`. Screen: **NOT MEASURED** |
+| J68.2 | Call card Catalog | writes `settings.catalogo.capacidade`, audits it, and the concurrent writing becomes 409 | **PASS (unit)** — `app/api/v1/settings/catalogo/route.test.ts`. Screen: **NOT MEASURED** |
+| J68.3 | Connected: create, edit, clear, view in list | the field comes after Category and the list shows the value | Screen: **NOT MEASURED** |
+| J68.4 | Spreadsheet | off, the column goes to unused columns; on, reads the column, 61 characters refuse the line with the reason and without the column does not delete | **PASS (unit)** — `tests/unit/capacidade-do-produto.test.ts`. Screen: **NOT MEASURED** |
+| J68.5 | Agent Search | On, «iphone 256gb» finds the product whose name does not repeat the capacity and eliminates the 512GB one; disconnected, does not score or return | **PASS (unit)** — `tests/unit/capacidade-do-produto.test.ts` |
+| J68.6 | Power off again | the value disappears from the screen and remains in the bank | Screen: **NOT MEASURED** |
+| J68.7 | Edit only the price of a product with stock | quantity, stock control and `ativo` do not change | **PASS (unit)** — `app/api/v1/products/[id]/route.test.ts`. Screen: **NOT MEASURED** |
 
-## E-mail da organização — conta e domínio (#3443 + #3464)
+## Organization email — account and domain (#3443 + #3464)
 
-**Estado:** spec `conta-resend-da-organizacao.spec.ts` verde no CI em `d531c6ebe` (27/10,
-53,2 s, parte 2); prova pela tela em instalação limpa na vps-teste **verde** no head
-`8e8871611` (08/11, 41 de 42 marcas; a que sobra é observação: Desconectar sai num
-clique, sem confirmação — decisão do mantenedor). O
-receiver recebe requisições reais da SDK com credenciais e destinatários artificiais; isso
-não prova entrega pela Resend nem chegada à caixa de entrada.
+**Status:** spec `conta-resend-da-organizacao.spec.ts` green on CI at `d531c6ebe` (10/27,
+53.2 s, part 2); test on the screen in a clean installation on the vps-test **green** in the head
+`8e8871611` (08/11, 41 of 42 marks; what remains is observation: Disconnecting comes out in a
+click, without confirmation — maintainer's decision). O
+receiver receives real requests from the SDK with artificial credentials and recipients; this
+does not prove delivery by Resend or arrival in the inbox.
 
-| Jornada | Aceite | Estado |
+| Journey | Accept | Status |
 |---|---|---|
-| Admin encontra Configurações › Marca › Como seus e-mails saem | conecta uma conta com From válido e domínio habilitado na Resend; chave não volta após recarregar | spec no CI; action/SDK unitários |
-| Chave só de envio, domínio pendente, envio desabilitado ou falha de rede | causa nomeada; sem escrita nem segredo em payload/log | unitários; spec no CI |
-| Conta ausente versus conta ilegível | ausência mantém transporte da instalação; cifra/consulta falhando recusa, sem enviar pela outra conta | unitários; invariantes e spec no CI |
-| Duas organizações com contas diferentes | automação entrega ao receiver com a chave e From da sua organização; convite/LGPD seguem pela plataforma | SDK→HTTP real para duas contas; spec no CI |
-| Conferir domínio com Reply-To de outro domínio | usa From da conta e registros oficiais; campos do browser não escolhem tenant/domínio | unitários; spec no CI |
-| Return-Path personalizado/CNAME, null MX, SPF divergente e timeout | consulta nomes oficiais; mostra divergência/indisponibilidade separadamente do estado da Resend; sem selo de garantia de entrega | unitários; spec no CI |
-| Desconectar pela tela | remove só a conta da organização ativa e restaura o transporte da instalação | action unitária; spec no CI |
+| Admin finds Settings › Branding › How your emails go out | connects an account with a valid From and domain enabled on Resend; key does not return after recharging | spec in CI; action/unitary SDK |
+| Send-Only Key, Pending Domain, Send Disabled, or Network Failure | named cause; no writing or secret in payload/log | unitary; spec on CI |
+| Missing account versus unreadable account | absence maintains transportation from the facility; cipher/query failing refusal, without sending from the other account | unitary; invariants and spec in CI |
+| Two organizations with different accounts | automation delivers the key and From of your organization to the receiver; invitation/LGPD follow on the platform | Real SDK→HTTP for two accounts; spec on CI |
+| Check domain with Reply-To from another domain | uses From account and official records; browser fields do not choose tenant/domain | unitary; spec on CI |
+| Custom Return-Path/CNAME, null MX, divergent SPF and timeout | consult official names; shows divergence/unavailability separately from Resend status; without delivery guarantee seal | unitary; spec on CI |
+| Disconnect via screen | removes only the active organization account and restores installation transport | unitary action; spec on CI |
 
-Fontes: `lib/email/resend-da-organizacao*.test.ts`, `lib/email/dominio-de-envio*.test.ts`,
-`tests/unit/conferir-dominio-de-envio.test.ts` e
-`tests/unit/conectar-conta-resend-da-organizacao.test.ts`. As provas do resgate
-permanecem associadas ao checkout e ao head nos recibos operacionais; nenhum PASS
-unitário é contado como captura de UX.
+Sources: `lib/email/resend-da-organizacao*.test.ts`, `lib/email/dominio-de-envio*.test.ts`,
+`tests/unit/conferir-dominio-de-envio.test.ts` and
+`tests/unit/conectar-conta-resend-da-organizacao.test.ts`. Evidence of rescue
+remain associated with the checkout and head in operational receipts; no PASS
+unit is counted as UX capture.
 
-## Ofertas da campanha no atendimento — resgate #3503 (medido em 2026-11-07)
+## Campaign offers on service — redemption #3503 (measured on 2026-11-07)
 
-A seção final de `prospeccao-auditoria-do-site.spec.ts` mantém o caso anterior de
-score/KPI/ordenação e seu teto de 120s. Fixtures próprias cobrem três ofertas com
-agente válido, site-only e duas automações sem site, pela configuração recarregada e
-pelo modal real, em build de produção sobre banco novo do baseline. O caso inteiro
-levou 14,1s. A frase nova cabe no modal em 1280px e 375px.
+The final section of `prospeccao-auditoria-do-site.spec.ts` maintains the previous case of
+score/KPI/ordination and its ceiling of 120s. Own fixtures cover three offers with
+valid agent, site-only and two automations without site, by the reloaded configuration and
+via the real modal, in production build on the new baseline database. The whole case
+it took 14.1s. The new phrase fits in the modal at 1280px and 375px.
 
-O helper de inbound e tool direta usa a mesma conversa e o mesmo texto cru. Modelo e
-canal controlados medem encadeamento; não provam semântica de modelo, resposta
-persistida na Inbox ou entrega. O invariante A/B usa SQL real e mede filtros
-explícitos, sem alegar RLS/PostgREST pelo adapter postgres. O lado do modelo real
-está NAO_ALCANCAVEL: nenhuma sessão lê chave de provedor.
+The inbound helper and direct tool use the same conversation and the same raw text. Model and
+controlled channel measure chaining; do not prove template semantics, answer
+persisted in Inbox or delivery. A/B invariant uses real SQL and measures filters
+explicit, without claiming RLS/PostgREST by adapter postgres. The real model side
+is NAO_ALCANCAVEL: no session reads provider key.
 
-Entrada: `prospecting_campaigns.config.ofertas`; consumidores: contexto do inbound,
-`crm_get_prospecting_site_audit` e estratégia no modal de Prospecção. A consulta
-aparece no registro de ferramentas do agente; falha de leitura mantém o resultado
-explícito de indisponibilidade. Laço: comparar as ofertas persistidas, tool direta
-e resposta observada, bloqueando o aceite quando divergem. Mapa: `prospeccao-nativa`.
-[Registro da prova](ofertas-da-campanha.md). CNPJ já foi
-entregue na 1.93.0 e não integra esta capacidade nova; crédito de ofertas: @paulolimajr77.
+Entrada: `prospecting_campaigns.config.ofertas`; consumers: inbound context,
+`crm_get_prospecting_site_audit` and strategy in the Prospecting modal. The consultation
+appears in the agent's tool log; read failure keeps the result
+explicit unavailability. Loop: compare persisted offers, direct tool
+and observed response, blocking acceptance when they disagree. Map: `prospeccao-nativa`.
+[Test record](ofertas-da-campanha.md). CNPJ already gone
+delivered in 1.93.0 and does not integrate this new capability; offer credit: @paulolimajr77.
 
-## Consultas MCP no Testar e no assistido — resgate #3564 (2026-10-27)
+## Consultations MCP in Testing and assisted — redemption #3564 (2026-10-27)
 
-Fonte preservada: `8088f3a65e3e3cece8d7427487ec4725f9aa23e8`, de @Denispds.
-Uma consulta externa escolhida como leitura pelo administrador e declarada
-`readOnlyHint` pelo servidor era recusada como ferramenta desconhecida na prévia.
-O montador agora marca o objeto final, e a política reconhece essa identidade;
-os wrappers do inbound preservam o objeto até essa decisão. Escritas, cópias e
-nomes colidentes continuam sujeitos às guardas existentes.
+Preserved source: `8088f3a65e3e3cece8d7427487ec4725f9aa23e8`, by @Denispds.
+An external query chosen as readable by the administrator and declared
+`readOnlyHint` by the server was rejected as an unknown tool in the preview.
+The assembler now marks the final object, and politics recognizes this identity;
+inbound wrappers preserve the object until this decision. Writings, copies and
+conflicting names remain subject to existing safeguards.
 
-**PASS da composição inprocess, sem prova de rota HTTP ou UX.** A bancada
-reservada aplicou o baseline canônico em PG17 nos modos INSTALL e UPDATE com
-`ON_ERROR_STOP`, moldes de uma/duas aplicações e banco novo por arquivo. Rodaram
-somente `pg-como-supabase.test.ts` e `mcp-previa-composta.test.ts`, um worker:
-33/33 antes dos controles causais (20,178s de processo) e 33/33 após restaurar
-os hashes (20,036s). No GREEN final, os 12 casos novos somaram 12,496s;
-os 21 controles do adapter somaram 0,556s. Não foi executada a suíte DB inteira.
-O unitário recortado e seus dois vizinhos passaram 34/34 antes da bancada.
+**PASS of inprocess composition, without proof of HTTP or UX route.** The workbench
+reserved applied the canonical baseline at PG17 in INSTALL and UPDATE modes with
+`ON_ERROR_STOP`, templates for one/two applications and new bank per file. They rotated
+only `pg-como-supabase.test.ts` and `mcp-previa-composta.test.ts`, a worker:
+33/33 before causal controls (20.178s of process) and 33/33 after restoring
+the hashes (20,036s). In the final GREEN, the 12 new cases totaled 12,496s;
+the adapter's 21 controls totaled 0.556s. The entire DB suite was not executed.
+The cutout unit and its two neighbors passed 34/34 before the bench.
 
-| Caminho medido | Resultado observado no código final |
+| Measured path | Result observed in the final code |
 |---|---|
-| Testar e rascunho assistido | motor real → pick/wrappers/policy reais, mesma referência marcada → SDK e socket HTTP reais → candidata com o texto recebido |
-| Hint ausente/falso ou escolha de escrita | impedimento antes de chamar a ferramenta no servidor |
-| Cópia deliberada e nome nativo colidente | cópia sem autoridade pela marca; implementação nativa preservada; nenhuma chamada remota |
-| Sem escolha/opção, identidade divergente e contato de outra organização | descoberta/execução recusadas nos pontos correspondentes |
-| Recusa do fornecedor | chamada observada, sem candidata de consulta bem-sucedida |
-| Instrumento | bytes cifrados comparados, carga/descriptografia reais, token de leitura revogado, auditoria real e estado operacional do cliente preservado |
+| Testing and assisted drafting | real engine → real pick/wrappers/policy, same marked reference → real SDK and HTTP socket → candidate with received text |
+| Missing/False Hint or Writing Choice | impediment before calling the tool on the server |
+| Deliberate copying and clashing native name | copy without authority by the brand; native implementation preserved; no remote calls |
+| No choice/option, divergent identity and contact from another organization | discovery/execution refused in corresponding points |
+| Supplier refusal | observed call, no successful query candidate |
+| Instrument | cipher bytes compared, actual load/decryption, read token revoked, actual audit, and client operational state preserved |
 
-As sabotagens tiveram RED reais, com as previsões originais preservadas:
-remover a marca deu 5 falhas/7 passes, em vez de 4/8, pois o controle de recusa
-também deixou de alcançar o socket. Substituir a conferência da marca por
-`!catalog` deu 7 falhas/5 passes: além dos controles de classificação, o mutante
-amplo liberou `send_message` sem o tratamento da prévia e atingiu o veto
-`preview_operational_job_forbidden`. Não se alteraram asserções para acertar a
-contagem; os hashes foram restaurados antes do novo GREEN separado.
+The sabotages had real RED, with the original predictions preserved:
+removing the mark gave 5 fails/7 passes instead of 4/8 as refusal control
+also stopped reaching the socket. Replace the brand conference with
+`!catalog` gave 7 fails/5 passes: beyond rating controls, the mutant
+broad released `send_message` without the preview treatment and reached the veto
+`preview_operational_job_forbidden`. No assumptions were changed to correct the
+count; the hashes were restored before the new separate GREEN.
 
-O adapter PG existente foi mantido. Só o teste novo traduz `api_tokens.scopes`
-para JSONB e conserva bytea no formato wire em um pool separado; o pool do motor,
-o token e a criptografia permanecem reais. Provider do modelo e fornecedor MCP
-são sintéticos explícitos; a exceção de transporte fica na junta existente do
-teste para seu próprio socket efêmero. AntiSSRF produtivo permanece intacto.
-Não foram medidos PostgREST, Auth, RLS, rotas HTTP, interface, ERP ou modelo
-público. Os cinco checks do novo head remoto continuam obrigatórios e pendentes
-até sua própria execução; este registro não é um E2E global verde.
+The existing PG adapter was maintained. Only the new test translates `api_tokens.scopes`
+to JSONB and saves bytea in wire format in a separate pool; the engine pool,
+the token and crypto remain real. Model Provider and Supplier MCP
+are explicit synthetics; the transport exception is in the existing joint of the
+test for your own ephemeral socket. Productive AntiSSRF remains intact.
+PostgREST, Auth, RLS, HTTP routes, interface, ERP or model were not measured
+public. The five checks for the new remote head remain mandatory and pending
+until his own execution; this registry is not a green global E2E.
 
-O retorno usa os consumidores existentes: `mcp.tool_called` na auditoria e
-impedimentos no resultado da prévia ajudam o operador a revisar as escolhas em
-Capacidades e a configuração do servidor externo. A próxima execução relê essa
-configuração; não há novo subsistema, tela, rota ou autorização de escrita.
+The return uses existing consumers: `mcp.tool_called` in the audit and
+Impediments in the preview result help the operator to review choices in
+External server capabilities and configuration. The next run rereads this
+configuration; there is no new subsystem, screen, route or write authorization.
 
-## J-midia — Fotos e PDFs recebidos: ordem e Baixar (2026-11-09)
+## J-midia — Photos and PDFs received: order and Download (2026-11-09)
 
-Relato de um escritório pela API oficial da Meta: Foto 1-2-3 e PDF 1-2-3 apareceram 3-2-1, e a
-foto não tinha download em lugar nenhum. Spec: `tests/e2e/inbox-baixar-midia-e-ordem.spec.ts`
-(parte 6), 1366×900; evidência em `evidence/inbox-baixar-midia-e-ordem/`.
+Report from an office via Meta's official API: Photo 1-2-3 and PDF 1-2-3 appeared 3-2-1, and the
+photo was not downloadable anywhere. Spec: `tests/e2e/inbox-baixar-midia-e-ordem.spec.ts`
+(part 6), 1366×900; evidence at `evidence/inbox-baixar-midia-e-ordem/`.
 
-| Caso | O que prova | Como |
+| Case | What proves | How |
 |---|---|---|
-| Ordem no mesmo segundo `[P0]` | 3 fotos e 3 PDFs com o mesmo `sent_at` e ids sorteados ao contrário saem na ordem de chegada | E2E (ordem lida no DOM) + invariante `messages-list-paginacao` (rajada e virada de página) |
-| Baixar a foto | miniatura, foto ampliada e menu «Baixar» disparam download com `foto-AAAA-MM-DD-HHhMM-<id>.png` e os mesmos bytes | E2E (evento de download) |
-| Baixar o PDF pelo menu | «Baixar» no menu salva com o nome original | E2E (evento de download) |
+| Order in the same second `[P0]` | 3 photos and 3 PDFs with the same `sent_at` and ids drawn in reverse are in the order of arrival | E2E (order read from DOM) + invariant `messages-list-paginacao` (burst and page flip) |
+| Download photo | thumbnail, enlarged photo and «Download» menu trigger download with `foto-AAAA-MM-DD-HHhMM-<id>.png` and the same bytes | E2E (Download Event) |
+| Download the PDF through the menu | «Download» in the menu saves with the original name | E2E (Download Event) |
 
-Capturas da prova: `evidence/inbox-baixar-midia-e-ordem/01-ordem-das-fotos.png`,
+Test captures: `evidence/inbox-baixar-midia-e-ordem/01-ordem-das-fotos.png`,
 `evidence/inbox-baixar-midia-e-ordem/02-ordem-dos-pdfs.png`,
 `evidence/inbox-baixar-midia-e-ordem/03-miniatura-com-baixar.png`,
 `evidence/inbox-baixar-midia-e-ordem/04-foto-ampliada-com-baixar.png`,

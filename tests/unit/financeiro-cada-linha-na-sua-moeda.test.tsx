@@ -6,10 +6,10 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 import { ListaDeLancamentos, type Lancamento } from "@/app/app/faturamento/_lancamentos";
 import { Recorrencias, type Recorrencia } from "@/app/app/settings/tenant/financeiro/_recorrencias";
 
-/** O `Intl` separa símbolo e número com espaço inseparável; o teste lê espaço. */
-const semNbsp = (s: string) => s.replace(/[  ]/g, " ");
 
-function lancamento(id: string, currency: string, description: string): Lancamento {
+const withoutNbsp = (s: string) => s.replace(/[  ]/g, " ");
+
+function launch(id: string, currency: string, description: string): Lancamento {
   return {
     id,
     direction: "in",
@@ -22,7 +22,7 @@ function lancamento(id: string, currency: string, description: string): Lancamen
   };
 }
 
-function recorrencia(id: string, currency: string, name: string): Recorrencia {
+function recurrence(id: string, currency: string, name: string): Recorrencia {
   return {
     id,
     name,
@@ -34,22 +34,22 @@ function recorrencia(id: string, currency: string, name: string): Recorrencia {
   };
 }
 
-function linhaDe(texto: string): string {
-  const alvo = screen.getByText(texto, { exact: false });
-  return semNbsp(alvo.closest("tr, li")?.textContent ?? "");
+function rowOf(text: string): string {
+  const target = screen.getByText(text, { exact: false });
+  return withoutNbsp(target.closest("tr, li")?.textContent ?? "");
 }
 
-describe("lançamentos do período", () => {
-  const montar = () =>
+describe("period releases", () => {
+  const build = () =>
     render(
       <ListaDeLancamentos
         lancamentos={[
-          lancamento("l-brl", "BRL", "Aluguel da sala"),
-          lancamento("l-eur", "EUR", "Material importado"),
+          launch("l-brl", "BRL", "Aluguel da sala"),
+          launch("l-eur", "EUR", "Material importado"),
         ]}
         contas={[]}
-        // A régua de DIGITAÇÃO (#3367) não é o assunto aqui — estas linhas já
-        // gravadas seguem a moeda da própria (#1531); o teste só precisa de uma.
+
+
         moeda="BRL"
         podeLancar={false}
         onCriar={vi.fn()}
@@ -58,26 +58,26 @@ describe("lançamentos do período", () => {
       />,
     );
 
-  it("o lançamento em real sai em real", () => {
-    montar();
-    expect(linhaDe("Aluguel da sala")).toContain("+R$ 50,00");
+  it("the launch in real comes out in real", () => {
+    build();
+    expect(rowOf("Aluguel da sala")).toContain("+R$ 50,00");
   });
 
-  it("o lançamento em euro sai em euro, e não em real", () => {
-    montar();
-    const linha = linhaDe("Material importado");
-    expect(linha).toContain("+50,00 €");
-    expect(linha).not.toContain("R$");
+  it("the euro launch comes out in euros, not in reais", () => {
+    build();
+    const row = rowOf("Material importado");
+    expect(row).toContain("+50,00 €");
+    expect(row).not.toContain("R$");
   });
 });
 
-describe("lançamentos recorrentes", () => {
-  const montar = () =>
+describe("recurring releases", () => {
+  const build = () =>
     render(
       <Recorrencias
         recorrencias={[
-          recorrencia("r-brl", "BRL", "Rent"),
-          recorrencia("r-eur", "EUR", "Licença anual"),
+          recurrence("r-brl", "BRL", "Rent"),
+          recurrence("r-eur", "EUR", "Licença anual"),
         ]}
         contas={[]}
         podeEditar={false}
@@ -88,15 +88,15 @@ describe("lançamentos recorrentes", () => {
       />,
     );
 
-  it("a recorrência em real sai em real", () => {
-    montar();
-    expect(linhaDe("Rent ·")).toContain("R$ 50,00");
+  it("the recurrence in real comes out in real", () => {
+    build();
+    expect(rowOf("Rent ·")).toContain("R$ 50,00");
   });
 
-  it("a recorrência em euro sai em euro, e não em real", () => {
-    montar();
-    const linha = linhaDe("Licença anual");
-    expect(linha).toContain("50,00 €");
-    expect(linha).not.toContain("R$");
+  it("the return in euros comes out in euros, not in reais", () => {
+    build();
+    const row = rowOf("Licença anual");
+    expect(row).toContain("50,00 €");
+    expect(row).not.toContain("R$");
   });
 });

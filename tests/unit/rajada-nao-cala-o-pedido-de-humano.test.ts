@@ -7,93 +7,93 @@ import { buildOpeningMessage, inboundsNaoRespondidos } from "@/lib/agent-engine/
 import { detectAmbiguousOptOut, detectHumanHandoffRequest } from "@/lib/agent-engine/agent/human-handoff";
 import type { LeadContext } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
-const PRIMEIRA = "oi";
-const SEGUNDA = "quero falar com uma pessoa";
+const FIRST = "oi";
+const SECOND = "quero falar com uma pessoa";
 
-/** A rajada como o turno a enxerga: nada nosso saiu entre as duas. */
-const contexto: LeadContext = {
+
+const context: LeadContext = {
   lead_id: "11111111-1111-4111-8111-111111111111",
   contact: { name: "Cristiano", phone: null, email: null, tags: [], is_blocked: false },
   conversation_id: "22222222-2222-4222-8222-222222222222",
   last_human_decision: null,
   messages: [
     { direction: "outbound", body: "Oi! Como posso ajudar?", sent_at: "2026-09-06T09:00:00-04:00" },
-    { direction: "inbound", body: PRIMEIRA, sent_at: "2026-09-06T09:03:00-04:00" },
-    { direction: "inbound", body: SEGUNDA, sent_at: "2026-09-06T09:03:03-04:00" },
+    { direction: "inbound", body: FIRST, sent_at: "2026-09-06T09:03:00-04:00" },
+    { direction: "inbound", body: SECOND, sent_at: "2026-09-06T09:03:03-04:00" },
   ],
 } as unknown as LeadContext;
 
-describe("rajada coalescida: o turno responde à 1ª e OUVE a 2ª", () => {
-  it("o bloco de mensagem atual nomeia a mensagem do job — a PRIMEIRA", () => {
-    // `currentInboundText` é o corpo da linha que o job aponta.
-    const abertura = buildOpeningMessage(null, null, contexto, "sem notas", false, [], "", PRIMEIRA);
+describe("coalesced burst: turn responds to 1st and LISTEN to 2nd", () => {
+  it("the current message block names the job message — the FIRST", () => {
 
-    expect(abertura).toContain("## The customer's current message — priority source");
-    expect(abertura).toContain(JSON.stringify({ texto: PRIMEIRA }));
-    // E não promove a segunda a "mensagem atual" — ela é do histórico, e é lá
-    // que o modelo a lê. Promovê-la desfaria o conserto do registro concorrente.
-    expect(abertura).not.toContain(JSON.stringify({ texto: SEGUNDA }));
+    const opening = buildOpeningMessage(null, null, context, "sem notas", false, [], "", FIRST);
+
+    expect(opening).toContain("## The customer's current message — priority source");
+    expect(opening).toContain(JSON.stringify({ texto: FIRST }));
+
+
+    expect(opening).not.toContain(JSON.stringify({ texto: SECOND }));
   });
 
-  it("o pedido de humano da 2ª mensagem É ouvido — é a linha que o pin quase calou", () => {
-    const pendentes = inboundsNaoRespondidos(contexto.messages);
-    expect(pendentes).toEqual([PRIMEIRA, SEGUNDA]);
+  it("the human request from the 2nd message is heard — it's the line that the pin almost missed", () => {
+    const pending = inboundsNaoRespondidos(context.messages);
+    expect(pending).toEqual([FIRST, SECOND]);
 
-    // A checagem do turno é `.some(...)`, com o detector REAL. Só a mensagem do
-    // job (`PRIMEIRA`) não dispararia nada — é exatamente esse o dano colateral.
-    expect(detectHumanHandoffRequest(PRIMEIRA)).toBe(false);
-    expect(pendentes.some((t) => detectHumanHandoffRequest(t))).toBe(true);
+
+
+    expect(detectHumanHandoffRequest(FIRST)).toBe(false);
+    expect(pending.some((t) => detectHumanHandoffRequest(t))).toBe(true);
   });
 
-  it("por MENSAGEM, nunca emendado: 'PARAR' na 2ª ainda é palavra isolada", () => {
-    const rajada = [PRIMEIRA, "PARAR"];
-    expect(detectAmbiguousOptOut(rajada.join("\n"))).toBe(false);
-    expect(rajada.some((t) => detectAmbiguousOptOut(t))).toBe(true);
+  it("by MESSAGE, never amended: 'STOP' in the 2nd is still an isolated word", () => {
+    const burst = [FIRST, "PARAR"];
+    expect(detectAmbiguousOptOut(burst.join("\n"))).toBe(false);
+    expect(burst.some((t) => detectAmbiguousOptOut(t))).toBe(true);
   });
 
-  it("o corte é a nossa última resposta — o que já foi respondido não volta", () => {
-    const jaRespondido: LeadContext["messages"] = [
+  it("the cut is our last response — what has already been answered does not come back", () => {
+    const alreadyAnswered: LeadContext["messages"] = [
       { direction: "inbound", body: "quero falar com um atendente", sent_at: "2026-09-05T10:00:00-04:00" },
       { direction: "outbound", body: "Claro, já chamo alguém.", sent_at: "2026-09-05T10:01:00-04:00" },
       { direction: "inbound", body: "obrigado", sent_at: "2026-09-06T09:03:00-04:00" },
     ] as unknown as LeadContext["messages"];
-    // Sem o corte, um pedido de humano de ontem — já atendido — re-dispararia
-    // handoff a cada turno novo.
-    expect(inboundsNaoRespondidos(jaRespondido)).toEqual(["obrigado"]);
+
+
+    expect(inboundsNaoRespondidos(alreadyAnswered)).toEqual(["obrigado"]);
   });
 
-  it("registro concorrente sem corpo não vira mensagem pendente", () => {
-    const comVazio = [
+  it("concurrent record without body does not become pending message", () => {
+    const withEmpty = [
       { direction: "outbound", body: "Hi!", sent_at: "2026-09-06T09:00:00-04:00" },
-      { direction: "inbound", body: SEGUNDA, sent_at: "2026-09-06T09:03:00-04:00" },
+      { direction: "inbound", body: SECOND, sent_at: "2026-09-06T09:03:00-04:00" },
       { direction: "inbound", body: "   ", sent_at: "2026-09-06T09:03:02-04:00" },
     ] as unknown as LeadContext["messages"];
-    expect(inboundsNaoRespondidos(comVazio)).toEqual([SEGUNDA]);
+    expect(inboundsNaoRespondidos(withEmpty)).toEqual([SECOND]);
   });
 });
 
-const FONTE = readFileSync(
+const SOURCE = readFileSync(
   join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"),
   "utf8",
 );
 
-describe("fiação — as duas perguntas leem de fontes diferentes", () => {
-  it("handoff, opt-out e urgência leem os inbounds pendentes, POR MENSAGEM", () => {
-    // Presença antes de qualquer coisa: uma asserção que some junto com o código
-    // que ela vigia não vigia nada.
-    expect(FONTE).toMatch(/const inboundsPendentes = inboundsNaoRespondidos\(/);
-    expect(FONTE).toMatch(/inboundsPendentes\.some\([\s\S]{0,200}?detectHumanHandoffRequest\(/);
-    expect(FONTE).toMatch(/inboundsPendentes\.some\(\(texto\) => detectAmbiguousOptOut\(texto\)\)/);
-    expect(FONTE).toMatch(/inboundsPendentes\.some\(\(texto\) => detectUrgencySignal\(texto\)\)/);
-    // E nenhum deles voltou a olhar só a última linha do histórico.
-    expect(FONTE).not.toMatch(/detectAmbiguousOptOut\(latestInboundSignal\(/);
+describe("wiring — the two questions read from different sources", () => {
+  it("handoff, opt-out and urgency read pending inbounds, BY MESSAGE", () => {
+
+
+    expect(SOURCE).toMatch(/const inboundsPendentes = inboundsNaoRespondidos\(/);
+    expect(SOURCE).toMatch(/inboundsPendentes\.some\([\s\S]{0,200}?detectHumanHandoffRequest\(/);
+    expect(SOURCE).toMatch(/inboundsPendentes\.some\(\(texto\) => detectAmbiguousOptOut\(texto\)\)/);
+    expect(SOURCE).toMatch(/inboundsPendentes\.some\(\(texto\) => detectUrgencySignal\(texto\)\)/);
+
+    expect(SOURCE).not.toMatch(/detectAmbiguousOptOut\(latestInboundSignal\(/);
   });
 
-  it("o veto do falso-vazio segue na mensagem PINADA — é sobre o que o turno responde", () => {
-    const i = FONTE.indexOf("send_message: tool({");
-    const j = FONTE.indexOf("update_lead_state: tool({", i);
+  it("the false-empty veto follows in the PINADA message — this is what the shift responds to", () => {
+    const i = SOURCE.indexOf("send_message: tool({");
+    const j = SOURCE.indexOf("update_lead_state: tool({", i);
     expect(i).toBeGreaterThan(-1);
     expect(j).toBeGreaterThan(i);
-    expect(FONTE.slice(i, j)).toMatch(/claimsCurrentInboundIsEmpty\(body, mensagemDoJob\)/);
+    expect(SOURCE.slice(i, j)).toMatch(/claimsCurrentInboundIsEmpty\(body, mensagemDoJob\)/);
   });
 });

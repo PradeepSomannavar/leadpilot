@@ -32,13 +32,13 @@ const event = {
 let snapshot: Record<string, unknown>,
   actions: Array<{ action: string; args: Record<string, unknown> }>,
   batches: Array<Record<string, unknown>>,
-  consultasDeVinculo: number[],
+  queriesOfBond: number[],
   linked: { id: string; google_event_id: string } | null,
   transport: ReturnType<typeof vi.fn<typeof fetch>>;
 function db() {
   return {
-    rpc: async (_name: string, p: Record<string, unknown>) => {
-      if (_name === "fn_google_calendar_page_batch") {
+    rpc: async (name: string, p: Record<string, unknown>) => {
+      if (name === "fn_google_calendar_page_batch") {
         const args = p.p_args as Record<string, unknown>;
         batches.push(args);
         return {
@@ -63,8 +63,8 @@ function db() {
       const c = {
         select: () => c,
         eq: () => c,
-        in: async (_k: string, ids: string[]) => {
-          consultasDeVinculo.push(ids.length);
+        in: async (k: string, ids: string[]) => {
+          queriesOfBond.push(ids.length);
           return { data: linked ? [linked] : [], error: null };
         },
         maybeSingle: async () => ({ data: linked, error: null }),
@@ -90,7 +90,7 @@ beforeEach(() => {
   };
   actions = [];
   batches = [];
-  consultasDeVinculo = [];
+  queriesOfBond = [];
   linked = null;
   transport = vi
     .fn()
@@ -99,8 +99,8 @@ beforeEach(() => {
   vi.mocked(reconcileAppointment).mockResolvedValue("processed");
 });
 const item = () => batches[0]?.items && (batches[0].items as unknown[])[0];
-describe("leitura paginada sob claim original", () => {
-  it("traduz terceiro sem duplicar título pessoal e só conclui após itens", async () => {
+describe("paginated reading under original claim", () => {
+  it("translates third party without duplicating personal title and only concludes after items", async () => {
     expect(await syncCalendar(db(), org, id, transport)).toBe("complete");
     expect(item()).toMatchObject({
       external_event_id: event.id,
@@ -111,7 +111,7 @@ describe("leitura paginada sob claim original", () => {
     });
     expect(actions.map((a) => a.action)).toEqual(["claim", "release"]);
   });
-  it("sem fuso de calendário usa organização, inclusive dia inteiro", async () => {
+  it("no calendar zone uses organization, including full day", async () => {
     snapshot.time_zone = null;
     transport.mockResolvedValue(
       new Response(
@@ -124,7 +124,7 @@ describe("leitura paginada sob claim original", () => {
     await syncCalendar(db(), org, id, transport);
     expect(item()).toMatchObject({ starts_at: "2026-09-02T04:00:00.000Z" });
   });
-  it("tupla ligada reconcilia antes de remover ocupação duplicada, mesmo tombstone", async () => {
+  it("linked tuple reconciles before removing duplicate occupancy, same tombstone", async () => {
     linked = { id: "appointment", google_event_id: event.id };
     transport.mockResolvedValue(
       new Response(
@@ -143,7 +143,7 @@ describe("leitura paginada sob claim original", () => {
     );
     expect(batches[0]?.prune_ids).toEqual([event.id]);
   });
-  it("prefixo sem tupla é problema visível, nunca silêncio por anti-eco", async () => {
+  it("prefix without tuple is visible problem, never silence due to anti-echo", async () => {
     transport.mockResolvedValue(
       new Response(
         JSON.stringify({ items: [{ ...event, id: idDeEventoDoGoogle(id) }], nextSyncToken: "new" }),
@@ -153,7 +153,7 @@ describe("leitura paginada sob claim original", () => {
     expect(actions.some((a) => a.action === "error")).toBe(true);
     expect(batches).toHaveLength(0);
   });
-  it("cancelamento de terceiro preserva lápide sem horários", async () => {
+  it("third-party cancellation preserves tombstone without schedules", async () => {
     transport.mockResolvedValue(
       new Response(
         JSON.stringify({ items: [{ id: "deleted", status: "cancelled" }], nextSyncToken: "new" }),
@@ -162,13 +162,13 @@ describe("leitura paginada sob claim original", () => {
     await syncCalendar(db(), org, id, transport);
     expect(item()).toMatchObject({ external_event_id: "deleted", status: "cancelled" });
   });
-  it("410 invalida ciclo com fence e agenda reconstrução sem falso fim", async () => {
+  it("410 invalidates cycle with fence and schedules reconstruction without false end", async () => {
     transport.mockResolvedValue(new Response("{}", { status: 410 }));
     expect(await syncCalendar(db(), org, id, transport)).toBe("failed");
     expect(actions.map((a) => a.action)).toEqual(["claim", "reset", "release"]);
     expect(actions[1]!.args).toEqual({ claim, cursor });
   });
-  it("mestre de série impede avanço e prune", async () => {
+  it("series master prevents advance and prune", async () => {
     transport.mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -181,13 +181,13 @@ describe("leitura paginada sob claim original", () => {
     expect(item()).toBeUndefined();
     expect(batches).toHaveLength(0);
   });
-  it("cifra indisponível não faz HTTP nem grava cache", async () => {
+  it("unavailable cipher does not do HTTP or write cache", async () => {
     vi.mocked(tokenForConnection).mockRejectedValue(new Error("cipher unavailable"));
     expect(await syncCalendar(db(), org, id, transport)).toBe("failed");
     expect(transport).not.toHaveBeenCalled();
     expect(item()).toBeUndefined();
   });
-  it("página vazia parcial não conclui cobertura; próxima página mantém aquisição", async () => {
+  it("partial empty page does not complete coverage; next page keeps acquisition", async () => {
     transport.mockResolvedValue(new Response(JSON.stringify({ items: [], nextPageToken: "next" })));
     expect(await syncCalendar(db(), org, id, transport)).toBe("partial");
     expect(batches[0]).toEqual({
@@ -199,7 +199,7 @@ describe("leitura paginada sob claim original", () => {
       next_sync_token: null,
     });
   });
-  it("incremental não vira full por página vazia", async () => {
+  it("incremental does not become full due to empty page", async () => {
     snapshot.sync_cursor = { ...cursor, mode: "incremental", base_sync_token: "original" };
     transport.mockResolvedValue(new Response(JSON.stringify({ items: [], nextSyncToken: "next" })));
     await syncCalendar(db(), org, id, transport);
@@ -207,25 +207,25 @@ describe("leitura paginada sob claim original", () => {
     expect(String(transport.mock.calls[0]![0])).not.toContain("timeMin");
     expect(batches[0]!.cursor).toEqual(snapshot.sync_cursor);
   });
-  it("compromisso ocupado por outro claim impede checkpoint de página", async () => {
+  it("commitment occupied by another claim prevents page checkpoint", async () => {
     linked = { id: "appointment", google_event_id: event.id };
     vi.mocked(reconcileAppointment).mockResolvedValue("busy");
     expect(await syncCalendar(db(), org, id, transport)).toBe("deferred");
     expect(batches).toHaveLength(0);
     expect(actions.map((a) => a.action)).toEqual(["claim", "renew", "release"]);
   });
-  it("todos os writes carregam claim recebido, sem recuperação de token novo", async () => {
+  it("all writes carry received claim, without new token recovery", async () => {
     await syncCalendar(db(), org, id, transport);
     for (const action of actions.filter((a) => a.action !== "claim")) {
       expect(action.args.claim).toEqual(claim);
     }
     expect(batches[0]!.cursor).toEqual(cursor);
   });
-  it("página cheia consulta os vínculos em blocos de até 50 ids", async () => {
+  it("full page queries links in blocks of up to 50 ids", async () => {
     const items = Array.from({ length: 120 }, (_, i) => ({ ...event, id: `${event.id}-${i}` }));
     transport.mockResolvedValue(new Response(JSON.stringify({ items, nextSyncToken: "new" })));
     expect(await syncCalendar(db(), org, id, transport)).toBe("complete");
-    expect(consultasDeVinculo).toEqual([50, 50, 20]);
+    expect(queriesOfBond).toEqual([50, 50, 20]);
     expect(batches[0]!.items).toHaveLength(120);
   });
 });

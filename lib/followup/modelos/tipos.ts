@@ -1,65 +1,62 @@
-/**
- * MODELO DE FOLLOW-UP — um fluxo pronto, com os textos já escritos, que uma
- * organização instala em vez de desenhar.
- */
+
+
+
+
 import type { TriggerConfig } from "@/lib/followup/api-schemas";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 
-/** Para qual tipo de negócio o modelo foi escrito. Hoje só clínica; o catálogo já é plural. */
+
 export const NICHOS_DE_MODELO = ["clinica"] as const;
 export type NichoDeModelo = (typeof NICHOS_DE_MODELO)[number];
 
-/** O que a pessoa precisa escolher na tela para o modelo virar um fluxo instalável. */
+
 export interface EntradaDoModelo {
-  /** Etapa do funil que dispara — só para modelos com `pedeEtapa`. */
+
   stageId?: string;
 }
 
 export interface ModeloDeFollowup {
-  /** Id estável. Vai para o audit log e para a tela; renomear quebra o histórico. */
+
   id: string;
   nicho: NichoDeModelo;
-  /** Vira o `name` do ponteiro — e `followup_flow_pointers` tem `unique (organization_id, name)`. */
+
   nome: string;
-  /** A jornada do paciente, como a recepção chama: Consulta, Exame, Cirurgia, Falta. */
+
   jornada: string;
-  /** Uma frase, na voz de quem opera a clínica. */
+
   resumo: string;
-  /** O gatilho em português, para a tela não mostrar `stage_change`. */
+
   oQueDispara: string;
-  /** `true` quando o gatilho é `stage_change`: a tela pede a etapa antes de instalar. */
+
   pedeEtapa: boolean;
   handoffPolicy: "pause" | "cancel" | "allow";
-  /** Monta o `trigger_config`. Quem valida a entrada é a rota; aqui é montagem pura. */
-  gatilho(entrada: EntradaDoModelo): TriggerConfig;
+
+  gatilho(input: EntradaDoModelo): TriggerConfig;
   grafo: FlowGraph;
 }
 
-/** Quantas mensagens o paciente recebe, no pior caso (ninguém respondeu nunca). */
-export function toquesDoModelo(grafo: FlowGraph): number {
-  return grafo.nodes.filter((n) => n.type === "action").length;
+
+export function toquesDoModelo(graph: FlowGraph): number {
+  return graph.nodes.filter((n) => n.type === "action").length;
 }
 
-/**
- * Por quanto tempo o fluxo acompanha o paciente, em ms — o caminho mais longo
- * do gatilho até um fim, somando espera fixa e prazo de resposta.
- */
-export function horizonteDoModeloMs(grafo: FlowGraph): number {
-  const saidas = new Map<string, string[]>();
-  for (const e of grafo.edges) saidas.set(e.source, [...(saidas.get(e.source) ?? []), e.target]);
-  const porId = new Map(grafo.nodes.map((n) => [n.id, n]));
+
+export function horizonteDoModeloMs(graphLocal: FlowGraph): number {
+  const outputs = new Map<string, string[]>();
+  for (const e of graphLocal.edges) outputs.set(e.source, [...(outputs.get(e.source) ?? []), e.target]);
+  const byId = new Map(graphLocal.nodes.map((n) => [n.id, n]));
 
   const memo = new Map<string, number>();
-  const emCurso = new Set<string>();
-  const caminho = (id: string): number => {
-    const jaVisto = memo.get(id);
-    if (jaVisto !== undefined) return jaVisto;
+  const inProgress = new Set<string>();
+  const path = (id: string): number => {
+    const alreadySeen = memo.get(id);
+    if (alreadySeen !== undefined) return alreadySeen;
     // Cinto de segurança: um ciclo faria esta recursão não terminar, e quem paga
     // seria a aba do navegador de quem só queria ver o catálogo.
-    if (emCurso.has(id)) return 0;
-    emCurso.add(id);
-    const no = porId.get(id);
-    const proprio =
+    if (inProgress.has(id)) return 0;
+    inProgress.add(id);
+    const no = byId.get(id);
+    const own =
       no?.type === "wait"
         ? no.config.mode === "fixed"
           ? no.config.duration_ms
@@ -69,13 +66,13 @@ export function horizonteDoModeloMs(grafo: FlowGraph): number {
           : no?.type === "ai_classify"
             ? no.config.grace_timeout_ms
             : 0;
-    const depois = (saidas.get(id) ?? []).reduce((maior, alvo) => Math.max(maior, caminho(alvo)), 0);
-    const total = proprio + depois;
-    emCurso.delete(id);
+    const after = (outputs.get(id) ?? []).reduce((largest, targetLocal) => Math.max(largest, path(targetLocal)), 0);
+    const total = own + after;
+    inProgress.delete(id);
     memo.set(id, total);
     return total;
   };
 
-  const inicio = grafo.nodes.find((n) => n.type === "trigger");
-  return inicio ? caminho(inicio.id) : 0;
+  const start = graphLocal.nodes.find((n) => n.type === "trigger");
+  return start ? path(start.id) : 0;
 }

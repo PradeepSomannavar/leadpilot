@@ -16,59 +16,59 @@ import {
   type CaseIds,
 } from "./human-cases";
 
-const AGORA = new Date("2026-10-21T14:00:00.000Z");
+const NOW = new Date("2026-10-21T14:00:00.000Z");
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONVERSA = "22222222-2222-4222-8222-222222222222";
-const CASO_ANTIGO = "33333333-3333-4333-8333-333333333333";
-const CANAL = "44444444-4444-4444-8444-444444444444";
-const DESTINO = "+553****6398";
+const CONVERSATION = "22222222-2222-4222-8222-222222222222";
+const CASE_OLD = "33333333-3333-4333-8333-333333333333";
+const CHANNEL = "44444444-4444-4444-8444-444444444444";
+const DESTINATION = "+553****6398";
 
-const ids: CaseIds = { tenantId: ORG, conversationId: CONVERSA };
+const ids: CaseIds = { tenantId: ORG, conversationId: CONVERSATION };
 
-/** Payload do pedido novo — o mesmo formato do closure do turno. */
-const PEDIDO_NOVO = {
+
+const REQUEST_NEW = {
   title: "Liberar acesso ao painel novo",
   summary: "O cliente pediu outra coisa depois do caso já aberto.",
   blocker: "Precisa de uma pessoa para liberar.",
 };
 
-function poolDoEngine(linhas: Array<{ case_id: string }>, rowCount = linhas.length) {
-  const consultas: Array<{ sql: string; params: unknown[] }> = [];
+function poolOfEngine(rowsLocal: Array<{ case_id: string }>, rowCount = rowsLocal.length) {
+  const queries: Array<{ sql: string; params: unknown[] }> = [];
   const pool = {
     query: (sql: string, params: unknown[]) => {
-      consultas.push({ sql, params });
-      return Promise.resolve({ rows: linhas, rowCount });
+      queries.push({ sql, params });
+      return Promise.resolve({ rows: rowsLocal, rowCount });
     },
   } as never;
-  return { pool, consultas };
+  return { pool, consultas: queries };
 }
 
-/** Uma linha de `entregas_de_aviso_de_caso` como o adapter a devolve. */
-function entrega(over: Partial<EntregaDoAviso> = {}): EntregaDoAviso {
+
+function delivery(over: Partial<EntregaDoAviso> = {}): EntregaDoAviso {
   return {
     id: "55555555-5555-4555-8555-555555555555",
     organization_id: ORG,
-    case_id: CASO_ANTIGO,
-    destino: DESTINO,
+    case_id: CASE_OLD,
+    destino: DESTINATION,
     status: "pendente",
     tentativas: 0,
-    created_at: new Date(AGORA.getTime() - 60_000).toISOString(),
-    updated_at: new Date(AGORA.getTime() - 60_000).toISOString(),
+    created_at: new Date(NOW.getTime() - 60_000).toISOString(),
+    updated_at: new Date(NOW.getTime() - 60_000).toISOString(),
     ...over,
   };
 }
 
-function montaAviso() {
-  const entregas = new Map<string, EntregaDoAviso>();
-  const eventosDoCaso: Array<{ kind: string; actorKind: string }> = [];
-  const envios: string[] = [];
+function buildsNotice() {
+  const deliveries = new Map<string, EntregaDoAviso>();
+  const eventsOfCase: Array<{ kind: string; actorKind: string }> = [];
+  const sends: string[] = [];
 
   const db: AvisoDb = {
     async carregaConfig() {
       return {
         organization_id: ORG,
-        channel_session_id: CANAL,
-        telefone_destino: DESTINO,
+        channel_session_id: CHANNEL,
+        telefone_destino: DESTINATION,
         destino_jid: null,
         ligado: true,
         resposta_whatsapp_habilitada: false,
@@ -76,46 +76,46 @@ function montaAviso() {
     },
     async carregaCaso() {
       return {
-        id: CASO_ANTIGO,
+        id: CASE_OLD,
         organization_id: ORG,
-        conversation_id: CONVERSA,
+        conversation_id: CONVERSATION,
         kind: "acesso",
         source: "agent",
         status: "awaiting_human",
-        title: PEDIDO_NOVO.title,
-        summary: PEDIDO_NOVO.summary,
-        blocker: PEDIDO_NOVO.blocker,
+        title: REQUEST_NEW.title,
+        summary: REQUEST_NEW.summary,
+        blocker: REQUEST_NEW.blocker,
       };
     },
     async contatoAnonimizado() {
       return false;
     },
-    async reivindicaEntrega(entrada) {
-      const chave = `${entrada.caseId}:${entrada.destino}`;
-      const existente = entregas.get(chave);
-      if (existente) return { criada: false, entrega: existente };
-      const nova = entrega({ destino: entrada.destino, case_id: entrada.caseId });
-      entregas.set(chave, nova);
-      return { criada: true, entrega: nova };
+    async reivindicaEntrega(input) {
+      const key = `${input.caseId}:${input.destino}`;
+      const existing = deliveries.get(key);
+      if (existing) return { criada: false, entrega: existing };
+      const newValue = delivery({ destino: input.destino, case_id: input.caseId });
+      deliveries.set(key, newValue);
+      return { criada: true, entrega: newValue };
     },
-    async atualizaEntrega(_org, entregaId, patch) {
-      for (const [chave, linha] of entregas) {
-        if (linha.id !== entregaId) continue;
-        entregas.set(chave, { ...linha, ...patch } as EntregaDoAviso);
+    async atualizaEntrega(_org, deliveryId, patch) {
+      for (const [keyLocal, row] of deliveries) {
+        if (row.id !== deliveryId) continue;
+        deliveries.set(keyLocal, { ...row, ...patch } as EntregaDoAviso);
       }
     },
     async cancelaPendentesDoCaso() {
       return 0;
     },
     async carregaCanal() {
-      return { id: CANAL, status: "WORKING", archived_at: null, aceitaMensagemLivre: true };
+      return { id: CHANNEL, status: "WORKING", archived_at: null, aceitaMensagemLivre: true };
     },
     async destinoEhDaPropriaOrganizacao() {
       return false;
     },
     async avisaNaCentral() {},
     async registraEventoDoCaso({ kind, actorKind }) {
-      eventosDoCaso.push({ kind, actorKind });
+      eventsOfCase.push({ kind, actorKind });
     },
     async registraJidDoAviso() {},
     async nomeDoContato() {
@@ -132,11 +132,11 @@ function montaAviso() {
       async configurado() {
         return true;
       },
-      async resolveDestino(_org, _canal, telefone) {
-        return `${telefone.replace(/\D/g, "")}@c.us`;
+      async resolveDestino(_org, _channel, phone) {
+        return `${phone.replace(/\D/g, "")}@c.us`;
       },
-      async envia(_org, _canal, to) {
-        envios.push(to);
+      async envia(_org, _channelLocal, to) {
+        sends.push(to);
         return { externalId: "wamid.X" };
       },
     },
@@ -146,108 +146,108 @@ function montaAviso() {
       },
       async registraEnvio() {},
     },
-    clock: () => AGORA,
+    clock: () => NOW,
     urlPublica: "https://crm.exemplo.com.br",
     origemDoDreno: () => "worker",
     audita: () => {},
   };
 
-  return { deps, entregas, eventosDoCaso, envios };
+  return { deps, entregas: deliveries, eventosDoCaso: eventsOfCase, envios: sends };
 }
 
-/** A linha do `event_log` que a trigger do banco emite ao abrir o caso. */
-const ROW_DO_CASO: EventRow = {
+
+const ROW_OF_CASE: EventRow = {
   id: "66666666-6666-4666-8666-666666666666",
   organization_id: ORG,
   event_type: EVENTO_CASO_ABERTO,
   entity_kind: "agent_case",
-  entity_id: CASO_ANTIGO,
+  entity_id: CASE_OLD,
   payload: {
-    case_id: CASO_ANTIGO,
-    conversation_id: CONVERSA,
+    case_id: CASE_OLD,
+    conversation_id: CONVERSATION,
     contact_id: "77777777-7777-4777-8777-777777777777",
     source: "agent",
   },
   metadata: {},
   consumed_by: [],
   attempts: 0,
-  created_at: new Date(AGORA.getTime() - 30_000).toISOString(),
+  created_at: new Date(NOW.getTime() - 30_000).toISOString(),
 };
 
-describe("pedido novo num caso já aberto (#3097)", () => {
-  it("a recusa da guarda devolve INSTRUÇÃO: proíbe prometer que a equipe foi acionada e diz o que o cliente pode ouvir", async () => {
-    // O statement atômico não devolveu linha: a guarda de caso aberto recusou —
-    // é a sequência exata do relato (caso em awaiting_human, pedido novo).
-    const { pool } = poolDoEngine([]);
+describe("new request in an already open case (#3097)", () => {
+  it("guard rejection returns INSTRUCTIONS: forbids claiming team notification and says what the customer may hear", async () => {
 
-    const res = await openCase(pool, ids, PEDIDO_NOVO);
+
+    const { pool } = poolOfEngine([]);
+
+    const res = await openCase(pool, ids, REQUEST_NEW);
 
     expect(res.ok).toBe(false);
     if (res.ok) throw new Error("a guarda de caso aberto deveria recusar");
     expect(res.error.code).toBe("case_already_open");
 
-    const instrucao = res.error.message;
-    // A verdade do caminho: ninguém foi avisado agora.
-    expect(instrucao).toContain("the team was NOT notified of this new request, and nothing new went out to anyone now.");
-    // A proibição da promessa que o relato flagrou.
-    expect(instrucao).toContain("DON'T tell the customer the team was called, notified or that the request was forwarded, and don't promise a time frame or that someone will reply because of it.");
-    expect(instrucao).toContain("não prometa prazo");
-    // A guarda recusa QUALQUER caso aberto da conversa, sem comparar assunto:
-    // afirmar "outro assunto" seria falso quando o cliente insiste no mesmo.
-    expect(instrucao).not.toContain("outro assunto");
-    expect(instrucao).toContain("Se você tiver a ferramenta crm_add_case_note");
-    expect(instrucao).toContain("NÃO use provide_case_update");
-    expect(instrucao).toContain("Só diga ao cliente que o pedido ficou registrado no caso se você registrou de fato");
-    expect(instrucao).toContain(FRASE_AO_CLIENTE_EM_PEDIDO_SOBRE_CASO_ABERTO);
-    // A frase precisa ser verdadeira mesmo quando o registro NÃO aconteceu.
+    const instruction = res.error.message;
+
+    expect(instruction).toContain("the team was NOT notified of this new request, and nothing new went out to anyone now.");
+
+    expect(instruction).toContain("DON'T tell the customer the team was called, notified or that the request was forwarded, and don't promise a time frame or that someone will reply because of it.");
+    expect(instruction).toContain("não prometa prazo");
+
+
+    expect(instruction).not.toContain("outro assunto");
+    expect(instruction).toContain("Se você tiver a ferramenta crm_add_case_note");
+    expect(instruction).toContain("NÃO use provide_case_update");
+    expect(instruction).toContain("Só diga ao cliente que o pedido ficou registrado no caso se você registrou de fato");
+    expect(instruction).toContain(FRASE_AO_CLIENTE_EM_PEDIDO_SOBRE_CASO_ABERTO);
+
     expect(FRASE_AO_CLIENTE_EM_PEDIDO_SOBRE_CASO_ABERTO).not.toContain("registrado no caso");
   });
 
-  it("controle — o primeiro pedido continua igual: sem caso aberto, o caso abre, e nada carrega instrução", async () => {
-    const { pool, consultas } = poolDoEngine([{ case_id: CASO_ANTIGO }]);
+  it("control — the first request is unchanged: no open case means a new case without instructions", async () => {
+    const { pool, consultas: queriesLocal } = poolOfEngine([{ case_id: CASE_OLD }]);
 
-    const res = await openCase(pool, ids, PEDIDO_NOVO);
+    const res = await openCase(pool, ids, REQUEST_NEW);
 
-    expect(res).toEqual({ ok: true, caseId: CASO_ANTIGO });
-    // O caso e o evento `opened` nascem no MESMO statement atômico — uma ida ao
-    // pool, como antes da mudança (a linha em si é do Postgres; ver o invariante).
-    expect(consultas).toHaveLength(1);
-    expect(consultas[0]!.sql).toContain("insert into agent_cases");
-    expect(consultas[0]!.sql).toContain("'opened'");
+    expect(res).toEqual({ ok: true, caseId: CASE_OLD });
+
+
+    expect(queriesLocal).toHaveLength(1);
+    expect(queriesLocal[0]!.sql).toContain("insert into agent_cases");
+    expect(queriesLocal[0]!.sql).toContain("'opened'");
   });
 
-  it("o registro do agente no caso aberto grava agent_noted e NUNCA alert_sent — anotar não avisa ninguém", async () => {
-    const { pool, consultas } = poolDoEngine([], 1);
+  it("agent notes in the open case record agent_noted and NEVER alert_sent; notes notify nobody", async () => {
+    const { pool, consultas: queriesLocal2 } = poolOfEngine([], 1);
 
-    const registrou = await registrarNotaDoAgente(pool, ORG, CASO_ANTIGO, "pedido novo do cliente");
+    const recorded = await registrarNotaDoAgente(pool, ORG, CASE_OLD, "pedido novo do cliente");
 
-    expect(registrou).toBe(true);
-    expect(consultas).toHaveLength(1);
-    expect(consultas[0]!.sql).toContain("'agent_noted'");
-    // O fato medido pelo autor: `agent_noted` não gera `alert_sent`. Se algum
-    // caminho do pedido novo escrevesse o aviso, ele apareceria aqui.
-    expect(consultas.some((c) => c.sql.includes("alert_sent"))).toBe(false);
+    expect(recorded).toBe(true);
+    expect(queriesLocal2).toHaveLength(1);
+    expect(queriesLocal2[0]!.sql).toContain("'agent_noted'");
+
+
+    expect(queriesLocal2.some((c) => c.sql.includes("alert_sent"))).toBe(false);
   });
 
-  it("controle — o aviso sai UMA vez por caso, e o pedido novo no mesmo caso não cria linha nem segundo aviso", async () => {
-    const { deps, entregas, eventosDoCaso, envios } = montaAviso();
+  it("control — sends ONE notice per case; a new request creates neither a row nor a second notice", async () => {
+    const { deps, entregas: deliveriesLocal, eventosDoCaso: eventsOfCaseLocal, envios: sendsLocal } = buildsNotice();
 
-    // O aviso inicial do caso (o único momento em que a equipe é avisada).
-    const primeiro = await aplicaAvisoDeCaso(deps, ROW_DO_CASO);
-    expect(primeiro.status).toBe("ok");
-    expect(entregas.size).toBe(1);
-    expect(envios).toHaveLength(1);
-    expect(eventosDoCaso).toEqual([{ kind: "alert_sent", actorKind: "system" }]);
 
-    // O dreno reentrega o MESMO evento (retry/outro processo) — não repete o
-    // aviso: o controle de repetição é a reivindicação da entrega.
-    const segundo = await aplicaAvisoDeCaso(deps, ROW_DO_CASO);
-    expect(segundo.status).toBe("skipped");
-    expect(segundo.detail).toContain("ja_resolvido:enviado");
-    expect(entregas.size).toBe(1);
-    expect(envios).toHaveLength(1);
-    expect(eventosDoCaso).toHaveLength(1);
+    const first = await aplicaAvisoDeCaso(deps, ROW_OF_CASE);
+    expect(first.status).toBe("ok");
+    expect(deliveriesLocal.size).toBe(1);
+    expect(sendsLocal).toHaveLength(1);
+    expect(eventsOfCaseLocal).toEqual([{ kind: "alert_sent", actorKind: "system" }]);
 
-    expect(eventosDoCaso.filter((e) => e.kind !== "alert_sent")).toHaveLength(0);
+
+
+    const second = await aplicaAvisoDeCaso(deps, ROW_OF_CASE);
+    expect(second.status).toBe("skipped");
+    expect(second.detail).toContain("ja_resolvido:enviado");
+    expect(deliveriesLocal.size).toBe(1);
+    expect(sendsLocal).toHaveLength(1);
+    expect(eventsOfCaseLocal).toHaveLength(1);
+
+    expect(eventsOfCaseLocal.filter((e) => e.kind !== "alert_sent")).toHaveLength(0);
   });
 });

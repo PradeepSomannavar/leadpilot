@@ -1,7 +1,4 @@
-/**
- * O que dizer a quem está INSTALANDO, por balde de erro. Sem import nenhum de
- * propósito:
- */
+
 export const EXPLICACAO_POR_BALDE = {
   limite_ou_saldo: "The AI provider declined due to insufficient balance or usage limit. Add credit to its account — without that, it won't reply to any client.",
   credencial_recusada: "The AI provider didn't accept this key. Check that it was pasted in full and that it's the key for the provider you chose.",
@@ -12,6 +9,6 @@ export const EXPLICACAO_POR_BALDE = {
 /** Balde que este módulo não conhece: nunca vazio, nunca o corpo do provedor. */
 export const EXPLICACAO_SEM_BALDE = "The AI provider declined the test call, and I can't tell why from its response. Check the balance and the key in the AI provider's account.";
 
-export function explicacaoParaQuemInstala(codigo: string): string {
-  return (EXPLICACAO_POR_BALDE as Record<string, string>)[codigo] ?? EXPLICACAO_SEM_BALDE;
+export function explicacaoParaQuemInstala(code: string): string {
+  return (EXPLICACAO_POR_BALDE as Record<string, string>)[code] ?? EXPLICACAO_SEM_BALDE;
 }

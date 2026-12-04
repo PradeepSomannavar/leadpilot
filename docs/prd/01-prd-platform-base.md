@@ -1,46 +1,46 @@
 ---
-title: Sub-PRD 01 — Plataforma Base
+title: Sub-PRD 01 — Base Platform
 parent: 00-prd-master.md
 version: 0.1
-status: em revisão
+status: under review
 date: 2026-04-28
 owner: Rafael Melgaço
 referencia_arquitetural: docs/research/reference-synthesis.md
 ---
 
-# Sub-PRD 01 — Plataforma Base
+# Sub-PRD 01 — Base Platform
 
-> Foundation do DeskcommCRM. Todo subsistema posterior (Customer 360, WhatsApp, Pipeline, IA, Nuvemshop) depende das capacidades aqui definidas. Profundidade técnica (schema, RLS policies, payloads de API) vai pra `docs/specs/` na próxima fase.
-
----
-
-## 1. Contexto & Posicionamento
-
-A Plataforma Base resolve o **problema fundacional**: todo dado tocado pelo DeskcommCRM precisa estar autenticado, isolado por tenant, autorizado por role, auditado por mutação, e respeitar LGPD desde o primeiro request. Sem isso, qualquer feature em cima vira risco regulatório e operacional.
-
-A Plataforma Base também sustenta a administração transversal da instalação. Quando uma pessoa administradora precisa acompanhar uma organização, o acesso operacional é uma sessão temporária com alvo, modo e prazo próprios; não é um bypass permanente nem uma membership implícita. O contrato vigente está em [`docs/support-sessions.md`](../support-sessions.md).
-
-Esta camada **é invisível pro cliente final** mas governa todas as garantias de segurança, conformidade e operação multi-tenant do produto.
+> Foundation of DeskcommCRM. Every subsequent subsystem (Customer 360, WhatsApp, Pipeline, IA, Nuvemshop) depends on the capabilities defined here. Technical depth (schema, RLS policies, API payloads) goes to `docs/specs/` in the next phase.
 
 ---
 
-## 2. Escopo
+## 1. Context & Positioning
 
-### Dentro do escopo deste sub-PRD
+The Base Platform solves the **foundational problem**: all data touched by DeskcommCRM needs to be authenticated, isolated by tenant, authorized by role, audited by mutation, and respect LGPD from the first request. Without this, any feature above becomes a regulatory and operational risk.
 
-1. Autenticação de usuários (humanos via UI, server-to-server via API)
+The Base Platform also supports the transversal administration of the installation. When an administrator needs to monitor an organization, operational access is a temporary session with its own target, mode and deadline; It is neither a permanent bypass nor an implicit membership. The current contract is at [`docs/support-sessions.md`](../support-sessions.md).
+
+This layer **is invisible to the end customer** but governs all guarantees of security, compliance and multi-tenant operation of the product.
+
+---
+
+## 2. Scope
+
+### Within the scope of this sub-PRD
+
+1. User authentication (humans via UI, server-to-server via API)
 2. Modelo de tenancy (organizations, user_organizations, super-admin)
-3. RBAC com 4 roles canônicas + super-admin de plataforma
-4. Audit trail de toda mutação relevante
+3. RBAC with 4 canonical roles + platform super-admin
+4. Audit trail of all relevant mutations
 5. Framework LGPD (consentimento, redact, data_request)
-6. Onboarding de tenant (mesmo que ainda não exposto publicamente)
-7. Convenções da API REST `/api/v1/` (auth, idempotência, paginação, formato de erro, rate limit)
+6. Tenant onboarding (even if not publicly exposed yet)
+7. REST API conventions `/api/v1/` (auth, idempotence, pagination, error format, rate limit)
 
-### Fora do escopo deste sub-PRD (vão pra outros sub-PRDs)
+### Outside the scope of this sub-PRD (go to other sub-PRDs)
 
-- Modelagem de cliente final / contatos / pedidos → Sub-PRD 02
+- End customer modeling / contacts / orders → Sub-PRD 02
 - Captura/envio de mensagens WhatsApp → Sub-PRD 03
-- Pipeline e tickets → Sub-PRD 04
+- Pipeline and tickets → Sub-PRD 04
 - IA, RAG, sentiment → Sub-PRD 05
 - Webhooks Nuvemshop → Sub-PRD 06
 
@@ -48,281 +48,281 @@ Esta camada **é invisível pro cliente final** mas governa todas as garantias d
 
 ## 3. Capacidades Funcionais
 
-### 3.1 Autenticação
+### 3.1 Authentication
 
-**O que provê.** Login humano via Supabase Auth (email + senha + opcionalmente magic link); auth server-to-server via Bearer token (`Authorization: Bearer tok_...`); MFA TOTP forçado pra role `admin` e super-admin.
+**What it provides.** Human login via Supabase Auth (email + password + optionally magic link); auth server-to-server via Bearer token (`Authorization: Bearer tok_...`); MFA TOTP forced to role `admin` and super-admin.
 
-**Princípios.**
-- Sempre `getUser()` (valida JWT no backend), nunca `getSession()` (confia no cookie local)
-- API key NUNCA aceita em query string (vaza em logs de Vercel/CloudFlare)
-- Plaintext de Bearer token mostrado **uma vez** na criação; depois apenas hash SHA256 no DB
-- Session timeout de 1h com refresh rotation habilitado
-- Cookie SameSite=Strict, HttpOnly, Secure em produção
+**Principles.**
+- Always `getUser()` (validates JWT in backend), never `getSession()` (trusts local cookie)
+- API key NEVER accepted in query string (leaks in logs from Vercel/CloudFlare)
+- Plaintext of Bearer token shown **once** at creation; then just hash SHA256 in the DB
+- Session timeout of 1h with refresh rotation enabled
+- Cookie SameSite=Strict, HttpOnly, Secure in production
 
-**ACs principais.**
-- Login com email/senha bem-sucedido devolve JWT com claim `tenant_id`
-- Tentativa de uso de token revogado retorna 401 com `error.code='token_revoked'`
-- Admin sem MFA é forçado a configurar TOTP no primeiro login
-- API key passada em query string retorna 400 com `error.code='auth_in_query_forbidden'`
+**ACs main.**
+- Login with successful email/password returns JWT with claim `tenant_id`
+- Attempt to use revoked token returns 401 with `error.code='token_revoked'`
+- Admin without MFA is forced to configure TOTP on first login
+- API key passed in query string returns 400 with `error.code='auth_in_query_forbidden'`
 
-### 3.2 Tenancy multi-tenant
+### 3.2 Multi-tenant Tenancy
 
-**O que provê.** Isolamento de dados forte por tenant via Postgres Row-Level Security em **toda tabela tenant-aware**. Helper canônico `fn_user_org_ids()` retorna lista de orgs do usuário; policies usam essa função pra filtrar.
+**What it provides.** Strong data isolation per tenant via Postgres Row-Level Security on **every tenant-aware table**. Canonical helper `fn_user_org_ids()` returns list of user orgs; policies use this function to filter.
 
-**Princípios.**
-- `organization_id uuid not null references organizations(id) on delete cascade` em toda tabela tenant-aware
-- Policy padrão `tenant_isolation_<tabela>_all` aplicada a todas
-- Service role bypassa RLS apenas em handlers de webhook e cron, e **deve filtrar manualmente** `organization_id` resolvido de fonte confiável (cookie, JWT, webhook secret, path token) — nunca do body
-- Roteamento de API pode usar header `X-Tenant-ID` ou subdomain (`<tenant>.api.deskcomm.com`); decisão final na Spec
+**Principles.**
+- `organization_id uuid not null references organizations(id) on delete cascade` in every tenant-aware table
+- Default Policy `tenant_isolation_<tabela>_all` applied to all
+- Service role bypasses RLS only in webhook and cron handlers, and **must filter manually** `organization_id` resolved from trusted source (cookie, JWT, webhook secret, path token) — never from the body
+- API routing can use header `X-Tenant-ID` or subdomain (`<tenant>.api.deskcomm.com`); final decision on Spec
 
-**ACs principais.**
-- Cliente A não consegue ler nenhum recurso do cliente B em nenhum endpoint
-- Tentativa de inserir registro com `organization_id` diferente do JWT do usuário retorna 403
-- Teste automatizado de isolamento (cria 2 tenants + verifica não-vazamento) passa no CI antes de qualquer merge
-- Query do admin client com `bypassed_rls=true` é logada no audit trail
+**ACs main.**
+- Client A cannot read any resources from client B on any endpoint
+- Attempt to insert record with `organization_id` different from the user's JWT returns 403
+- Automated isolation test (creates 2 tenants + checks for non-leaks) passes CI before any merge
+- Query from admin client with `bypassed_rls=true` is logged in the audit trail
 
 ### 3.3 RBAC
 
-**O que provê.** 4 roles canônicas hierarquicas dentro de cada tenant.
+**What it provides.** 4 hierarchical canonical roles within each tenant.
 
-| Role | Hierarchy | Permissões |
+| Scroll | Hierarchy | Permissions |
 |---|---|---|
-| `viewer` | 1 | GET em todos os recursos do tenant |
-| `agent` | 2 | + POST/PATCH em leads e activities atribuídos a si; sem DELETE |
-| `manager` | 3 | + DELETE leads; CRUD em pipelines e stages |
-| `admin` | 4 | Tudo, incluindo gestão de api_tokens, webhooks e visualização de audit log |
+| `viewer` | 1 | GET on all tenant resources |
+| `agent` | 2 | + POST/PATCH on leads and activities assigned to you; without DELETE |
+| `manager` | 3 | + DELETE leads; CRUD in pipelines and stages |
+| `admin` | 4 | Everything, including api_tokens management, webhooks and audit log viewing |
 
-**Princípios.**
-- Roles vivem em `user_organizations` (junção user × org × role)
-- 1 usuário pode ter roles diferentes em orgs diferentes
-- Permissão por pipeline (`user_pipeline_access`) **NÃO entra no MVP** — adicionar quando cliente real pedir
-- Role mudança é evento auditado
+**Principles.**
+- Roles live in `user_organizations` (user × org × role junction)
+- 1 user can have different roles in different orgs
+- Pipeline permission (`user_pipeline_access`) **DOES NOT enter MVP** — add when real customer requests
+- Role change is an audited event
 
-**ACs principais.**
-- Viewer não consegue criar lead (403 `forbidden_role`)
-- Agent só consegue editar leads atribuídos a si (`owner_user_id = self`)
-- Audit trail registra mudança de role com `who/from/to/when`
+**ACs main.**
+- Viewer cannot create lead (403 `forbidden_role`)
+- Agent can only edit leads assigned to you (`owner_user_id = self`)
+- Audit trail records role change with `who/from/to/when`
 
-### 3.4 Super-admin de plataforma
+### 3.4 Platform super-admin
 
-**O que provê.** Autoridade transversal para administrar a instalação e iniciar acompanhamento temporário de uma organização sem assumir a identidade de cliente.
+**What it provides.** Transversal authority to manage the installation and initiate temporary monitoring of an organization without assuming the identity of a customer.
 
-**Princípios.**
-- A autoridade vive em `platform_admins`; `scope` limita o máximo efetivo e revogação encerra a continuidade.
-- Dados de uma organização são acompanhados por uma linha em `platform_support_sessions`, ligada ao ator e à `auth.session_id`, com modo `full` ou `support_readonly` e TTL máximo de uma hora.
-- A sessão projeta a organização e o papel efetivos sem criar `user_organizations`. Outra sessão do mesmo ator mantém seu próprio contexto, e direitos de plataforma preexistentes fora do alvo não são removidos.
-- `support_readonly` prevalece até sobre membership admin física no alvo; cercas de banco e guardas da aplicação bloqueiam efeitos sem paralisar workers ou outros usuários.
-- O início e cada uso reconfirmam autoridade, sessão, alvo, prazo e política de MFA. Expiração ou revogação exigem saída explícita; a saída restaura a organização anterior.
-- Operações pelas superfícies do aplicativo registram o ator real e `support_session_id`; não há promessa de auditoria de DML bruto fora dessas superfícies.
+**Principles.**
+- Authority lives in `platform_admins`; `scope` limits the effective maximum and revocation ends continuity.
+- Data from an organization is accompanied by a line at `platform_support_sessions`, linked to the actor and `auth.session_id`, with mode `full` or `support_readonly` and a maximum TTL of one hour.
+- The session designs the effective organization and role without creating `user_organizations`. Another session from the same actor retains its own context, and pre-existing off-target platform rights are not removed.
+- `support_readonly` overrides even physical admin membership on the target; Bench fences and application guards block effects without paralyzing workers or other users.
+- Start and each use reconfirm authority, session, target, deadline, and MFA policy. Expiration or revocation requires explicit exit; exit restores the previous organization.
+- Operations by application surfaces register the real actor and `support_session_id`; there is no promise of raw DML auditing outside of these surfaces.
 
-**ACs principais.**
-- A pessoa administradora escolhe edição ou somente leitura no detalhe da organização e vê banner com ação de saída durante todo o acompanhamento.
-- Outra sessão do mesmo ator não muda de organização. Expiração ou revogação retiram o snapshot até a saída; downgrade `full → support_readonly` retira escrita e estado de admin, mas mantém a leitura permitida na sessão ativa.
-- Somente leitura não marca inbox como lida, não executa mutações e continua restritiva mesmo se o ator for admin físico no alvo.
-- O acompanhamento termina pela posse da própria sessão, mesmo se a autoridade de plataforma tiver sido revogada.
+**ACs main.**
+- The administrator chooses editing or read-only in the organization detail and sees a banner with exit action throughout the monitoring.
+- Another session by the same actor does not change organization. Expiration or revocation removes the snapshot until exit; downgrade `full → support_readonly` removes writing and admin state, but keeps reading allowed in the active session.
+- Read-only does not mark inbox as read, does not perform mutations and remains restrictive even if the actor is a physical admin on the target.
+- Tracking ends upon possession of the session itself, even if platform authority has been revoked.
 
-Contrato completo e limites OAuth: [`docs/support-sessions.md`](../support-sessions.md).
+Complete contract and limits OAuth: [`docs/support-sessions.md`](../support-sessions.md).
 
 ### 3.5 Audit trail
 
-**O que provê.** Log denso de toda mutação relevante (CRUD em leads, pipelines, contacts, mensagens, configurações, tokens, webhooks). Imutável após inserção. Visível pra `admin` do tenant e super-admin de plataforma.
+**What it provides.** Dense log of all relevant mutations (CRUD on leads, pipelines, contacts, messages, configurations, tokens, webhooks). Immutable upon insertion. Visible to `admin` of the tenant and platform super-admin.
 
-**Princípios.**
-- Tabela `api_audit_log` registra: `who` (user_id, api_token_id, ip, user_agent), `what` (action canônica `lead.created`, `token.revoked`, etc.), `which` (resource_type, resource_id), `when` (created_at), `metadata` (diff, params relevantes)
-- Logging é fire-and-forget (nunca bloqueia request)
-- GET não-batch não é logado por padrão (volume); GET de export massivo SIM
-- Retenção 5 anos (boas práticas ANPD)
-- Audit log NÃO recebe RLS policy de UPDATE/DELETE — é append-only
+**Principles.**
+- Table `api_audit_log` records: `who` (user_id, api_token_id, ip, user_agent), `what` (canonical action `lead.created`, `token.revoked`, etc.), `which` (resource_type, resource_id), `when` (created_at), `metadata` (diff, relevant params)
+- Logging is fire-and-forget (never blocks request)
+- GET non-batch is not logged by default (volume); SIM massive export GET
+- 5 year retention (ANPD good practices)
+- Audit log does NOT receive RLS policy from UPDATE/DELETE — it is append-only
 
-**ACs principais.**
-- Toda mutação POST/PATCH/DELETE bem-sucedida gera 1 entrada de audit em ≤500ms p99
-- Audit log não pode ser editado nem deletado via API (só via DBA manual com double-confirmation)
-- Admin do tenant consulta audit log filtrável por `actor`, `action`, `resource_type`, `date_range` em endpoint dedicado
-- Falha em escrever audit log gera alerta operacional (Sentry/PagerDuty), mas não impede a mutação principal
+**ACs main.**
+- Every successful POST/PATCH/DELETE mutation generates 1 audit entry in ≤500ms p99
+- Audit log cannot be edited or deleted via API (only via manual DBA with double-confirmation)
+- Tenant admin queries audit log filterable by `actor`, `action`, `resource_type`, `date_range` on dedicated endpoint
+- Failure to write audit log generates operational alert (Sentry/PagerDuty), but does not prevent main mutation
 
 ### 3.6 LGPD framework
 
-**O que provê.** Mecanismos pro tenant (e pra ANPD em última instância) exercerem direitos LGPD: consentimento granular, exportação de dados pessoais, anonimização ou exclusão.
+**What it provides.** Mechanisms for the tenant (and for ANPD ultimately) to exercise LGPD rights: granular consent, export of personal data, anonymization or deletion.
 
-**Princípios.**
-- **Consentimento granular**: `contacts.consent` jsonb com chaves `marketing`, `transactional`, `profiling`, cada uma com `{granted_at, source, version}`
-- **Anonimização preferida sobre delete**: vendas históricas precisam permanecer pro faturamento; nome/telefone/email do contato vira hash + token "Cliente Anonimizado #N"
-- **Delete físico** apenas quando solicitado e sem dependências (raro: pré-venda sem nenhum pedido)
-- **Audit completo** de toda operação em dados sensíveis (`lgpd.data_request_received`, `lgpd.export_generated`, `lgpd.redact_executed`, `lgpd.consent_changed`)
-- **SLA**: data_request entregue em D+7 dias úteis; redact executado em D+15
-- **Imutabilidade**: dados anonimizados não podem ser revertidos (decisão definitiva)
+**Principles.**
+- **Granular consent**: `contacts.consent` jsonb with keys `marketing`, `transactional`, `profiling`, each with `{granted_at, source, version}`
+- **Anonymization preferred over delete**: historical sales must remain for revenue; contact's name/phone/email becomes hash + token "Anonymized Customer #N"
+- **Physical delete** only when requested and without dependencies (rare: pre-sale without any request)
+- **Complete audit** of all operations on sensitive data (`lgpd.data_request_received`, `lgpd.export_generated`, `lgpd.redact_executed`, `lgpd.consent_changed`)
+- **SLA**: data_request delivered in D+7 business days; redact executed in D+15
+- **Immutability**: anonymized data cannot be reversed (definitive decision)
 
-**Endpoints (detalhe vai na Spec):**
-- `POST /api/v1/lgpd/data-request` — recebe `{contact_id | email | phone | cpf}`, dispara job assíncrono que gera export estruturado (JSON + PDF assinado) e o entrega via email ou link assinado
-- `POST /api/v1/lgpd/redact` — recebe `{contact_id, mode: 'anonymize' | 'delete'}`, valida pré-condições, executa cascade
-- `GET /api/v1/contacts/:id/consent` — lê estado de consentimento
-- `PATCH /api/v1/contacts/:id/consent` — atualiza com audit
+**Endpoints (details in Spec):**
+- `POST /api/v1/lgpd/data-request` — receives `{contact_id | email | phone | cpf}`, triggers an asynchronous job that generates structured export (JSON + signed PDF) and delivers it via email or signed link
+- `POST /api/v1/lgpd/redact` — receives `{contact_id, mode: 'anonymize' | 'delete'}`, validates preconditions, executes cascade
+- `GET /api/v1/contacts/:id/consent` — reads consent status
+- `PATCH /api/v1/contacts/:id/consent` — update with audit
 
-**ACs principais.**
-- Tenant admin solicita export de cliente X via UI → recebe PDF/JSON em D+7 com 100% dos dados pessoais armazenados
-- Anonimização cascade afeta: contact, conversations (preserva histórico), messages (mídia removida do storage), activities (mantém timestamps e tipos)
-- Tentativa de reverter anonimização retorna 403 `lgpd_anonymization_irreversible`
-- Audit do redact registra `who`, `which contact`, `mode`, `cascaded_to=[conversations:N, messages:M, activities:K]`
+**ACs main.**
+- Tenant admin requests export from client X via UI → receives PDF/JSON in D+7 with 100% of personal data stored
+- Cascade anonymization affects: contact, conversations (preserves history), messages (media removed from storage), activities (maintains timestamps and types)
+- Attempt to reverse anonymization returns 403 `lgpd_anonymization_irreversible`
+- redact Audit records `who`, `which contact`, `mode`, `cascaded_to=[conversations:N, messages:M, activities:K]`
 
-### 3.7 Criação e primeiro acesso de uma organização
+### 3.7 Creating and first accessing an organization
 
-**O que provê.** Em Administração → Gerenciar organizações, uma pessoa com autoridade de plataforma `full` cria a organização e define o responsável. A porta continua visível mesmo quando ela possui um único vínculo.
+**What it provides.** In Administration → Manage organizations, a person with platform authority `full` creates the organization and defines the person responsible. The port remains visible even when it has a single link.
 
-**Princípios.**
-- A criação valida UUID, payload, autoridade e MFA em dívida. Organização, vínculo `admin` aceito do ator criador e recibo idempotente confiável são gravados na mesma transação; falha intermediária reverte o conjunto.
-- A chave idempotente pertence ao ator e ao payload normalizado, vale por 24 horas e permite recuperar a mesma organização e o mesmo link após perda de resposta, sem repetir envio nem auditoria da criação. Recibo antigo ou editável não é autoridade.
-- Se o responsável é outra pessoa, o convite HMAC é emitido depois do commit. O link assinado de 24 horas é sempre exibido e pode ser copiado; ausência ou falha do Resend não desfaz a criação nem finge e-mail entregue.
-- O aceite serializa o vínculo. Replay de vínculo já ativo não altera papel ou interface; vínculo revogado só pode ser reativado por convite emitido depois da revogação.
-- O aceite ativa a organização convidada; troca normal continua sendo uma operação distinta, baseada em membership aceita e ativa.
-- OAuth, conexão WhatsApp e seed de pipeline são fluxos independentes; este contrato de criação não os declara concluídos.
+**Principles.**
+- Creation validates UUID, payload, authority, and outstanding MFA. Organization, creator actor's accepted `admin` link, and trusted idempotent receipt are written in the same transaction; Intermediate failure reverses the set.
+- The idempotent key belongs to the actor and the normalized payload, is valid for 24 hours and allows the same organization and the same link to be recovered after loss of response, without repeating sending or auditing the creation. Old or editable receipt is not authority.
+- If the person responsible is someone else, the HMAC invitation is issued after the commit. The 24-hour signed link is always displayed and can be copied; absence or failure of Resend does not undo the creation or fake delivered email.
+- Accept serializes the link. Replay of an already active link does not change the role or interface; revoked link can only be reactivated by invitation issued after revocation.
+- Accept activates the invited organization; Normal exchange remains a distinct operation, based on accepted and active membership.
+- OAuth, connection WhatsApp and pipeline seed are independent flows; This creation contract does not declare them completed.
 
-**ACs principais.**
-- A criação devolve organização, validade, estado real do envio e link copiável mesmo sem Resend.
-- Repetir a mesma intenção dentro do TTL recupera o mesmo resultado; trocar o payload sob a mesma chave retorna conflito.
-- Responsável aceita o convite e entra na organização; replay não promove papel nem sobrescreve preferência alterada depois.
-- Falha da troca mantém cookie, contexto e dados da organização anterior e apresenta erro.
+**ACs main.**
+- Creation returns organization, validity, actual sending status and copyable link even without Resend.
+- Repeating the same intent within the TTL returns the same result; exchanging the payload under the same key returns conflict.
+- Responsible person accepts the invitation and joins the organization; replay does not promote role or overwrite preference changed later.
+- Exchange failure keeps cookie, context and data from the previous organization and displays an error.
 
-### 3.8 API base & convenções
+### 3.8 API base & conventions
 
-**O que provê.** Convenções universais que **toda rota `/api/v1/`** seguirá, em todo subsistema.
+**What it provides.** Universal conventions that **every route `/api/v1/`** will follow, in every subsystem.
 
-| Aspecto | Convenção |
+| Appearance | Convention |
 |---|---|
-| Versionamento | Por path: `/api/v1/`, depois `/api/v2/` |
-| Formato | JSON `snake_case` em request e response |
+| Versioning | By path: `/api/v1/`, then `/api/v2/` |
+| Format | JSON `snake_case` in request and response |
 | IDs | UUID v4 |
-| Datas | ISO-8601 UTC |
-| Dinheiro | `_cents` (bigint) + `currency` ISO-4217 |
-| Wrapper de sucesso | `{ data: T, meta?: { cursor, has_more, total } }` |
-| Wrapper de erro | `{ error: { code, message, details? } }` |
-| Paginação | Cursor por default (cursor opaco base64 com HMAC) |
-| Idempotência | Header `Idempotency-Key: <uuid>` em POST de criação; TTL 24h |
+| Dates | ISO-8601 UTC |
+| Money | `_cents` (bigint) + `currency` ISO-4217 |
+| Success Wrapper | `{ data: T, meta?: { cursor, has_more, total } }` |
+| Error Wrapper | `{ error: { code, message, details? } }` |
+| Pagination | Cursor by default (opaque base64 cursor with HMAC) |
+| Idempotence | Header `Idempotency-Key: <uuid>` in creation POST; TTL 24h |
 | Rate limit | Upstash Redis sliding window; headers `X-RateLimit-*` + `Retry-After` |
-| Auth | Cookie session (frontend) OU `Authorization: Bearer tok_...` (server-to-server) |
+| Auth | Cookie session (frontend) OR `Authorization: Bearer tok_...` (server-to-server) |
 | Status codes | 200 / 201 / 204 / 400 / 401 / 403 / 404 / 409 / 422 / 429 / 500 |
-| CORS | Allowlist explícita por tenant; nunca `*` |
-| Request ID | Header `X-Request-Id` correlaciona com audit log |
+| CORS | Explicit allowlist per tenant; never `*` |
+| Request ID | Header `X-Request-Id` correlates with audit log |
 
-**ACs principais.**
-- Toda response de erro segue o wrapper `{ error: { code, message, ...} }`
-- Idempotency-Key recebida 2x com mesmo body retorna mesma response sem duplicar efeito; com body diferente retorna 409 `idempotency_conflict`
-- Rate limit excedido retorna 429 com `Retry-After` e `error.code='rate_limited'`
-- Cliente recebe `X-Request-Id` em todo response e pode usá-lo pra suporte (audit log linka via esse ID)
+**ACs main.**
+- Every error response follows the `{ error: { code, message, ...} }` wrapper
+- Idempotency-Key received 2x with the same body returns the same response without duplicating effect; with different body returns 409 `idempotency_conflict`
+- Rate limit exceeded returns 429 with `Retry-After` and `error.code='rate_limited'`
+- Client receives `X-Request-Id` in every response and can use it for support (audit log link via this ID)
 
 ---
 
-## 4. Requisitos Não-Funcionais
+## 4. Non-Functional Requirements
 
-### 4.1 Segurança
-- Toda comunicação HTTPS (TLS 1.3 mínimo)
-- Postgres com `pgcrypto` ativo pra encrypt at-rest de campos sensíveis quando aplicável
-- Sentry com `beforeSend` removendo headers/body sensíveis antes de enviar evento
-- Logs sanitizados: `x-api-key`, `authorization`, `cookie`, `password`, `webhook_secret` filtrados antes de gravar
-- `INTERNAL_SECRET` (cron) **diferente** do `SUPABASE_SERVICE_ROLE_KEY`
-- DNS rebinding protection ativa em endpoints sensíveis
+### 4.1 Security
+- All HTTPS communication (TLS 1.3 minimum)
+- Postgres with `pgcrypto` active to encrypt at-rest sensitive fields when applicable
+- Sentry with `beforeSend` removing sensitive headers/body before sending event
+- Sanitized logs: `x-api-key`, `authorization`, `cookie`, `password`, `webhook_secret` filtered before recording
+- `INTERNAL_SECRET` (cron) **different** from `SUPABASE_SERVICE_ROLE_KEY`
+- DNS rebinding protection activates on sensitive endpoints
 
 ### 4.2 Performance
-- p95 de auth check: <50ms
-- p95 de tenant resolution + RLS query simples: <100ms
-- p95 de mutação simples (POST/PATCH lead): <300ms
-- p95 de audit log write: <500ms (fire-and-forget)
-- Suporte concorrente: 100 RPS por tenant no MVP
+- p95 of auth check: <50ms
+- p95 of tenant resolution + simple RLS query: <100ms
+- p95 single mutation (POST/PATCH lead): <300ms
+- p95 of audit log write: <500ms (fire-and-forget)
+- Concurrent support: 100 RPS per tenant on MVP
 
 ### 4.3 Compliance
-- LGPD desde o dia 1 (vide §3.6)
-- Audit log retenção 5 anos
-- Backup diário do Postgres (Supabase) + retenção 30 dias
-- Documentação operacional (runbook LGPD) entregue antes do primeiro tenant em produção
+- LGPD since day 1 (see §3.6)
+- Audit log retention 5 years
+- Daily backup of Postgres (Supabase) + 30-day retention
+- Operational documentation (runbook LGPD) delivered before the first tenant in production
 
-### 4.4 Observabilidade
-- Sentry pra erros (com sanitização)
-- Métricas custom (latência, taxa de erro, audit log lag) em painel a definir na Spec
-- Health check endpoint público `/api/v1/health` (sem auth, retorna 200 + status de dependências)
+### 4.4 Observability
+- Sentry for errors (with sanitization)
+- Custom metrics (latency, error rate, audit log lag) in a panel to be defined in the Spec
+- Health check public endpoint `/api/v1/health` (no auth, returns 200 + dependencies status)
 
 ---
 
 ## 5. Acceptance Criteria do sub-PRD
 
-A Plataforma Base é considerada **MVP-completa** quando:
+The Base Platform is considered **MVP-complete** when:
 
-1. ✅ 2 tenants podem ser criados pela porta administrativa com vínculo inicial e recibo idempotente atômicos; isolamento de dados é verificado por teste automatizado no CI
-2. ✅ MFA TOTP pode ser exigido pelas políticas independentes da plataforma e da organização; quem já possui fator verificado prova `aal2` nas rotas protegidas
-3. ✅ Bearer token criado pelo admin permite chamada server-to-server, e tem audit log de criação/uso
-4. ✅ Endpoint LGPD `data-request` gera export JSON + PDF em ≤7 dias úteis pra um contato real
-5. ✅ Endpoint LGPD `redact` anonimiza um contato com cascade pra conversations/messages/activities, sem perda de histórico de pedidos
-6. ✅ Audit log captura todas as mutações listadas e não pode ser editado via API
-7. ✅ Super-admin inicia acompanhamento temporário em edição ou somente leitura, sai para o contexto anterior e mantém auditoria do ator real nas operações do aplicativo
-8. ✅ Rate limit funciona em endpoint crítico (login + criação de lead)
-9. ✅ Health check endpoint retorna 200 com status de Supabase, Redis e WAHA
-10. ✅ Documentação operacional (runbook LGPD + matriz RBAC + lista de eventos auditados) entregue
+1. ✅ 2 tenants can be created by administrative port with atomic initial link and idempotent receipt; Data isolation is verified by automated testing in CI
+2. ✅ MFA TOTP may be required by platform and organization independent policies; those who already have a verified factor prove `aal2` on protected routes
+3. ✅ Bearer token created by admin allows server-to-server calls, and has an audit log of creation/use
+4. ✅ Endpoint LGPD `data-request` generates export JSON + PDF in ≤7 business days for real contact
+5. ✅ Endpoint LGPD `redact` anonymizes a contact with cascade for conversations/messages/activities, without loss of order history
+6. ✅ Audit log captures all listed mutations and cannot be edited via API
+7. ✅ Super-admin starts temporary monitoring in edit or read-only, exits to the previous context and maintains audit of the real actor in the application operations
+8. ✅ Rate limit works on critical endpoint (login + lead creation)
+9. ✅ Health check endpoint returns 200 with statuses of Supabase, Redis and WAHA
+10. ✅ Operational documentation (runbook LGPD + RBAC matrix + list of audited events) delivered
 
 ---
 
-## 6. Dependências
+## 6. Dependencies
 
 ### Internas (outros sub-PRDs)
-- Nenhuma. Plataforma Base é foundation de todos os outros.
+- None. Base Platform is the foundation of all others.
 
 ### Externas
-- **Supabase** (Auth, Postgres, Storage) — projeto provisionado, plano Pro mínimo pra produção
-- **Vercel AI Gateway** — só o gateway de LLM, via `AI_GATEWAY_API_KEY` (pra Sub-PRDs futuros). Hospedagem não entra aqui: quem instala roda o CRM na própria infraestrutura
-- **Upstash Redis** — instância de produção pra rate limit
-- **Sentry** — projeto criado, com regras de sanitização aprovadas
-- **Domínio + subdomínio** `admin.deskcomm.com` (pra UI super-admin)
+- **Supabase** (Auth, Postgres, Storage) — project provisioned, minimum Pro plan for production
+- **Vercel AI Gateway** — only the LLM gateway, via `AI_GATEWAY_API_KEY` (for future Sub-PRDs). Hosting does not come into play here: whoever installs it runs the CRM on their own infrastructure
+- **Upstash Redis** — production instance for rate limit
+- **Sentry** — project created, with sanitization rules approved
+- **Domain + subdomain** `admin.deskcomm.com` (for super-admin UI)
 
-### Decisões deferidas pra Spec
-- Tabela auxiliar `platform_admins` vs coluna `is_platform_admin` em `auth.users`
+### Decisions granted to Spec
+- Auxiliary table `platform_admins` vs column `is_platform_admin` in `auth.users`
 - Roteamento por subdomain vs header `X-Tenant-ID`
-- Gerador de cursor (HMAC com qual chave?)
-- Política exata de retenção de mensagens por tenant (configurável dentro de bounds)
+- Cursor generator (HMAC with which key?)
+- Exact message retention policy per tenant (configurable within bounds)
 
 ---
 
-## 7. Riscos Específicos do sub-PRD
+## 7. Sub-PRD Specific Risks
 
-| # | Risco | Mitigação |
+| # | Risk | Mitigation |
 |---|---|---|
-| P1 | RLS policy mal escrita vaza dados cross-tenant | Templates de policy + linter SQL no CI + teste de isolamento obrigatório por tabela tenant-aware |
-| P2 | Service role key vaza em log/repo | Variável de ambiente apenas; nunca em código; `.gitleaks` no pre-commit; rotação trimestral |
-| P3 | MFA TOTP perdido bloqueia admin | Códigos de recuperação gerados na configuração; processo de reset via super-admin com audit duplo |
-| P4 | Audit log explode em volume e custa caro | Retenção em hot storage 90 dias; rest em cold storage (S3) com lifecycle policy; sampling em GET-volume baixo |
-| P5 | Super-admin abusivo vê dados sem necessidade | Toda ação loggeada com flag; revisão semanal pelo líder operacional; consideração futura de "modo restrito" exigindo justificativa por sessão |
-| P6 | LGPD data_request demora além de D+7 | Job assíncrono com fila própria + alarme em D+5; runbook de escalação pra super-admin |
-| P7 | Onboarding manual erra config (webhook secret, role inicial) | CLI script ou wizard guiado; validação automática pós-criação (ping em todos os endpoints essenciais) |
+| P1 | Poorly written RLS policy leaks cross-tenant data | Policy templates + SQL linter in CI + mandatory isolation testing per tenant-aware table |
+| P2 | Service role key leaks in log/repo | Environment variable only; never in code; `.gitleaks` in pre-commit; quarterly rotation |
+| P3 | Lost MFA TOTP blocks admin | Recovery codes generated in the configuration; reset process via super-admin with double audit |
+| P4 | Audit log explodes in volume and is expensive | Hot storage retention 90 days; rest in cold storage (S3) with lifecycle policy; sampling in GET-low volume |
+| P5 | Abusive super-admin sees data unnecessarily | Every action logged with flag; weekly review by the operational leader; future consideration of "restricted mode" requiring justification per session |
+| P6 | LGPD data_request delay beyond T+7 | Asynchronous job with its own queue + alarm on D+5; escalation runbook for super-admin |
+| P7 | Manual onboarding error config (webhook secret, initial role) | CLI script or guided wizard; automatic post-creation validation (ping all essential endpoints) |
 
 ---
 
-## 8. Fora de Escopo (deste sub-PRD)
+## 8. Out of Scope (of this sub-PRD)
 
-- SSO empresarial (SAML, OIDC, Google Workspace) — entra em fase pós-MVP quando demanda enterprise surgir
-- 2FA por SMS — não recomendado (SIM swap); só TOTP/WebAuthn
-- Pentest formal externo — entra na Fase 1.5 (Hardening)
-- Certificações SOC 2, ISO 27001 — entram na Fase 2+ conforme demanda comercial
-- Multi-fator avançado (WebAuthn / passkey) — Fase 1.5 ou 2
-- Self-service de criação de tenant (signup público) — Fase SaaS
-- Permissão por pipeline (`user_pipeline_access`) — adicionar quando 1º cliente real pedir
-- Localização (multi-language) — produto começa só em PT-BR
+- enterprise SSO (SAML, OIDC, Google Workspace) — enters post-MVP phase when enterprise demand emerges
+- 2FA via SMS — not recommended (SIM swap); only TOTP/WebAuthn
+- Formal external Pentest — enters Phase 1.5 (Hardening)
+- SOC 2, ISO 27001 certifications — enter Phase 2+ according to commercial demand
+- Advanced Multi-Factor (WebAuthn /passkey) — Phase 1.5 or 2
+- Tenant creation self-service (public signup) — SaaS Phase
+- Pipeline permission (`user_pipeline_access`) — add when 1st real customer requests
+- Localization (multi-language) — product starts only in PT-BR
 
 ---
 
-## 9. Decisões deferidas pra Spec (Fase 3)
+## 9. Decisions granted for Spec (Phase 3)
 
-A serem decididas no spec correspondente (`docs/specs/01-spec-platform-base.md`):
+To be decided in the corresponding spec (`docs/specs/01-spec-platform-base.md`):
 
-1. Schema SQL completo de `organizations`, `user_organizations`, `auth.users` extensions, `api_tokens`, `api_audit_log`, `platform_admins` (se virar tabela)
-2. Templates exatos de RLS policy por tabela
-3. Estrutura completa do payload de Bearer token (claims, escopos)
-4. Formato exato do cursor opaco (algoritmo HMAC, schema interno)
-5. Lista canônica de actions auditadas (ex: `lead.created`, `token.revoked`, `consent.changed`, `redact.executed`, etc.) — versão completa
-6. Esquema do export LGPD (estrutura JSON, layout do PDF)
-7. Fluxo de UI do super-admin (mockups na Spec)
-8. CLI ou wizard de onboarding de tenant
-9. Estratégia de cold storage de audit log (S3 + lifecycle policies)
+1. Complete SQL Schema of `organizations`, `user_organizations`, `auth.users` extensions, `api_tokens`, `api_audit_log`, `platform_admins` (if turned into table)
+2. Exact RLS policy templates per table
+3. Complete structure of the Bearer token payload (claims, scopes)
+4. Exact format of opaque cursor (HMAC algorithm, internal schema)
+5. Canonical list of audited actions (e.g. `lead.created`, `token.revoked`, `consent.changed`, `redact.executed`, etc.) — full version
+6. Export schema LGPD (JSON structure, PDF layout)
+7. Super-admin UI flow (mockups in Spec)
+8. CLI or tenant onboarding wizard
+9. Audit log cold storage strategy (S3 + lifecycle policies)
 
 ---
 
 ## Anexos
 
 - `docs/research/reference-synthesis.md` — pontos herdados (especialmente §4 Multi-tenancy, §6 API REST, §7 RBAC)
-- `docs/prd/00-prd-master.md` — visão geral
-- `tasks/todo.md` — fluxo de construção
+- `docs/prd/00-prd-master.md` — overview
+- `tasks/todo.md` — build flow

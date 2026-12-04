@@ -13,38 +13,38 @@ import {
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      const linha = tabela === "channel_sessions"
+    from: (table: string) => {
+      const row = table === "channel_sessions"
         ? {
             meta_phone_number_id: "1103328999528818",
             meta_token_encrypted: "\\xprova",
           }
         : [];
-      const alvo: Record<string, unknown> = {
-        maybeSingle: async () => ({ data: linha, error: null }),
-        limit: async () => ({ data: linha, error: null }),
+      const target: Record<string, unknown> = {
+        maybeSingle: async () => ({ data: row, error: null }),
+        limit: async () => ({ data: row, error: null }),
         upsert: async () => ({ data: null, error: null }),
         update: async () => ({ data: null, error: null }),
       };
-      alvo.select = () => alvo;
-      alvo.eq = () => alvo;
-      alvo.is = () => alvo;
-      alvo.order = () => alvo;
-      return alvo;
+      target.select = () => target;
+      target.eq = () => target;
+      target.is = () => target;
+      target.order = () => target;
+      return target;
     },
-    rpc: async (nome: string) =>
-      nome === "fn_decrypt_oauth"
+    rpc: async (name: string) =>
+      name === "fn_decrypt_oauth"
         ? { data: "token-da-sessao", error: null }
         : { data: null, error: null },
   }),
 }));
 
-const NUMERO = "1103328999528818";
+const NUMBER = "1103328999528818";
 const WABA = "waba-de-prova";
 const ORG = "00000000-0000-4000-8000-000000000817";
 
-/** Uma requisição que o receptor viu. O receptor é a verdade do arquivo. */
-interface Chegada {
+
+interface Arrival {
   metodo: string;
   caminho: string;
   busca: string;
@@ -54,13 +54,13 @@ interface Chegada {
 
 let server: Server;
 let base: string;
-let chegadas: Chegada[] = [];
-let responder: (chegada: Chegada, res: ServerResponse) => void;
+let chegadas: Arrival[] = [];
+let responder: (arrival: Arrival, response: ServerResponse) => void;
 
 beforeAll(async () => {
-  server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
+  server = createServer(async (req: IncomingMessage, response: ServerResponse) => {
     let bruto = "";
-    for await (const pedaco of req) bruto += String(pedaco);
+    for await (const piece of req) bruto += String(piece);
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     chegadas.push({
       metodo: req.method ?? "",
@@ -69,26 +69,26 @@ beforeAll(async () => {
       corpo: bruto ? JSON.parse(bruto) : null,
       authorization: req.headers.authorization,
     });
-    responder(chegadas[chegadas.length - 1]!, res);
+    responder(chegadas[chegadas.length - 1]!, response);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const endereco = server.address() as AddressInfo;
-  base = `http://127.0.0.1:${endereco.port}`;
+  const address = server.address() as AddressInfo;
+  base = `http://127.0.0.1:${address.port}`;
 });
 
 afterAll(
   () => new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
 );
 
-/** O desfecho mais comum do bloco: a Meta aceitou e devolveu o id da mensagem. */
-function aceitando(corpo: unknown) {
-  return (chegada: Chegada, res: ServerResponse) => {
-    const oQueEsteCaminhoQuer =
-      chegada.caminho.includes("phone_numbers")
-        ? { data: [{ id: NUMERO }] }
-        : (corpo as Record<string, unknown>);
-    res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify(oQueEsteCaminhoQuer));
+
+function aceitando(body: unknown) {
+  return (arrival: Arrival, response: ServerResponse) => {
+    const thatThisPathQuer =
+      arrival.caminho.includes("phone_numbers")
+        ? { data: [{ id: NUMBER }] }
+        : (body as Record<string, unknown>);
+    response.setHeader("content-type", "application/json");
+    response.end(JSON.stringify(thatThisPathQuer));
   };
 }
 
@@ -109,46 +109,46 @@ afterEach(() => {
   vi.resetModules();
 });
 
-describe("o knob resolve — a base montada a partir dele", () => {
-  it("sem a variável, a instalação fala com o host real da Meta", () => {
+describe("the knob resolves — the base assembled from it", () => {
+  it("without the variable, the installation talks to the real Meta host", () => {
     delete process.env.META_GRAPH_BASE_URL;
     expect(graphHost()).toBe(HOST_PADRAO_DA_GRAPH);
     expect(graphBaseUrl()).toBe(`${HOST_PADRAO_DA_GRAPH}/v19.0`);
   });
 
-  it("VAZIA cai no host real — a promessa escrita no `.env.example`", () => {
-    // `??` não cumpriria: string vazia é valor. O caminho é o do `zernioBaseUrl`
-    // (mesma classe de defeito, mesma casa).
+  it("EMPTY falls on the real host — the promise written in `.env.example`", () => {
+
+
     process.env.META_GRAPH_BASE_URL = "";
     expect(graphHost()).toBe(HOST_PADRAO_DA_GRAPH);
   });
 
-  it("só espaço em branco também cai no host real", () => {
+  it("only whitespace also falls on the real host", () => {
     process.env.META_GRAPH_BASE_URL = "   ";
     expect(graphHost()).toBe(HOST_PADRAO_DA_GRAPH);
   });
 
-  it("valor real vence, e a barra final é aparada", () => {
-    // Sem o `replace`, a base viraria `.../v19.0//123` e o receptor jamais casaria
-    // — o sintoma seria "o knob não funciona" sem ninguém ver o motivo.
+  it("real value wins, and the trailing bar is trimmed", () => {
+
+
     process.env.META_GRAPH_BASE_URL = `${base}/`;
     expect(graphHost()).toBe(base);
     expect(graphBaseUrl()).toBe(`${base}/v19.0`);
   });
 
-  it("um caminho na base é PRESERVADO — receiver atrás de prefixo (`/graph`) continua alcançável", () => {
+  it("a path in the base is PRESERVED — receiver behind prefix (`/graph`) remains reachable", () => {
     process.env.META_GRAPH_BASE_URL = `${base}/graph`;
     expect(graphBaseUrl()).toBe(`${base}/graph/v19.0`);
   });
 });
 
-describe("o portão do override é fechado, e a recusa é ABERTA", () => {
-  /** Recusa o valor e DEVOLVE o aviso — sem o console silencioso. */
-  function recusando(valor: string): { host: string; avisos: unknown[][] } {
-    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
-    process.env.META_GRAPH_BASE_URL = valor;
+describe("the override gate is closed, and the refusal is OPEN", () => {
+
+  function refusing(value: string): { host: string; avisos: unknown[][] } {
+    const notice = vi.spyOn(console, "warn").mockImplementation(() => {});
+    process.env.META_GRAPH_BASE_URL = value;
     const host = graphHost();
-    return { host, avisos: aviso.mock.calls };
+    return { host, avisos: notice.mock.calls };
   }
 
   it.each([
@@ -157,44 +157,44 @@ describe("o portão do override é fechado, e a recusa é ABERTA", () => {
     ["esquema que não é web", "ftp://exemplo.test/graph"],
     ["arquivo local", "file:///etc/passwd"],
     ["javascript", "javascript:alert(1)"],
-  ])("%s cai no host real", (_nome, valor) => {
-    const { host, avisos } = recusando(valor);
+  ])("%s drops on real host", (nameLocal, value) => {
+    const { host, avisos: notices } = refusing(value);
     expect(host).toBe(HOST_PADRAO_DA_GRAPH);
-    // Aberta na informação: o valor que chegou precisa aparecer no log, senão o
-    // operador vê o override "sem efeito nenhum" sem nenhuma pista.
-    expect(avisos.length).toBe(1);
-    expect(String(avisos[0]![0])).toContain("META_GRAPH_BASE_URL");
+
+
+    expect(notices.length).toBe(1);
+    expect(String(notices[0]![0])).toContain("META_GRAPH_BASE_URL");
     vi.restoreAllMocks();
   });
 
-  it("consulta e fragmento colados no env NÃO entram na base", () => {
-    // `?token=x` na base viraria transportado para o meio do caminho de cada
-    // requisição — e o `Authorization` de cada uma delas, no log de proxy.
+  it("query and fragment pasted into the env DO NOT enter the base", () => {
+
+
     expect(hostAceito("https://recetor.test/g?token=segredo")).toBe("https://recetor.test/g");
     expect(hostAceito("https://recetor.test/g#topo")).toBe("https://recetor.test/g");
   });
 
-  it("http de loopback é aceito — é o receiver local que a prova em tela precisa", () => {
+  it("loopback http is accepted — it is the local receiver that the screen test needs", () => {
     expect(hostAceito("http://127.0.0.1:8080")).toBe("http://127.0.0.1:8080");
     expect(hostAceito("http://localhost:8080")).toBe("http://localhost:8080");
   });
 });
 
-describe("a regra 4: em produção o http de FORA cai, o de dentro passa", () => {
-  function emProducao(valor: string): { host: string; avisos: unknown[][] } {
+describe("rule 4: in production the OUTSIDE http goes down, the inside goes through", () => {
+  function inProduction(value: string): { host: string; avisos: unknown[][] } {
     vi.stubEnv("NODE_ENV", "production");
-    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
-    process.env.META_GRAPH_BASE_URL = valor;
-    return { host: graphHost(), avisos: aviso.mock.calls };
+    const notice = vi.spyOn(console, "warn").mockImplementation(() => {});
+    process.env.META_GRAPH_BASE_URL = value;
+    return { host: graphHost(), avisos: notice.mock.calls };
   }
 
-  it("http para host EXTERNO cai no host real — é o token que não sai em claro", () => {
-    const { host, avisos } = emProducao("http://receptor.exemplo.test:8080");
+  it("http to EXTERNAL host falls on the real host — it's the token that doesn't come out clear", () => {
+    const { host, avisos: notices } = inProduction("http://receptor.exemplo.test:8080");
     expect(host).toBe(HOST_PADRAO_DA_GRAPH);
-    // Aberta na informação, como as outras recusas: o operador precisa ver que o
-    // override não teve efeito, e por quê.
-    expect(avisos.length).toBe(1);
-    expect(String(avisos[0]![0])).toContain("META_GRAPH_BASE_URL");
+
+
+    expect(notices.length).toBe(1);
+    expect(String(notices[0]![0])).toContain("META_GRAPH_BASE_URL");
     vi.restoreAllMocks();
   });
 
@@ -204,38 +204,38 @@ describe("a regra 4: em produção o http de FORA cai, o de dentro passa", () =>
     ["faixa privada", "http://192.168.0.9:8080"],
     ["nome de serviço sem ponto", "http://waha:3000"],
     ["IPv6 de loopback", "http://[::1]:8080"],
-  ])("http para %s continua aceito — é o receptor local da prova em tela", (_nome, valor) => {
-    const { host, avisos } = emProducao(valor);
-    expect(host).toBe(valor);
-    expect(avisos.length).toBe(0);
+  ])("http to %s continues to be accepted — it is the local recipient of the test on screen", (nameLocal, value) => {
+    const { host, avisos: notices } = inProduction(value);
+    expect(host).toBe(value);
+    expect(notices.length).toBe(0);
     vi.restoreAllMocks();
   });
 
-  it("https para host externo segue aceito — a regra é sobre o esquema, não o destino", () => {
+  it("https for external host is still accepted — the rule is about the scheme, not the destination", () => {
     expect(hostAceito("https://receptor.exemplo.test")).toBe("https://receptor.exemplo.test");
   });
 
-  it("o eixo de anúncio tem a MESMA regra, e o receptor local dele também passa", () => {
+  it("the ad axis has the SAME rule, and its local receiver also passes", () => {
     vi.stubEnv("NODE_ENV", "production");
-    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const notice = vi.spyOn(console, "warn").mockImplementation(() => {});
     process.env.META_ADS_GRAPH_BASE_URL = "http://receptor.exemplo.test:8080";
     expect(hostDaGraphDeAnuncio()).toBe(HOST_PADRAO_DA_GRAPH_DE_ANUNCIO);
-    expect(aviso.mock.calls.length).toBe(1);
+    expect(notice.mock.calls.length).toBe(1);
     process.env.META_ADS_GRAPH_BASE_URL = base;
     expect(hostDaGraphDeAnuncio()).toBe(base);
     vi.restoreAllMocks();
   });
 });
 
-describe("o eixo de anúncio tem o SEU knob, e ele não herda o do canal", () => {
-  it("vazio nos dois = host real da Meta nos dois", () => {
+describe("the announcement axis has YOUR knob, and it does not inherit the channel's", () => {
+  it("empty on both = real Meta host on both", () => {
     delete process.env.META_GRAPH_BASE_URL;
     delete process.env.META_ADS_GRAPH_BASE_URL;
     expect(hostDaGraphDeAnuncio()).toBe(HOST_PADRAO_DA_GRAPH_DE_ANUNCIO);
     expect(graphHost()).toBe(HOST_PADRAO_DA_GRAPH);
   });
 
-  it("apontar o canal NÃO leva o anúncio junto — e vice-versa", () => {
+  it("pointing out the channel DOES NOT take the ad with it — and vice versa", () => {
     process.env.META_GRAPH_BASE_URL = base;
     delete process.env.META_ADS_GRAPH_BASE_URL;
     expect(graphBaseUrl()).toBe(`${base}/v19.0`);
@@ -247,56 +247,56 @@ describe("o eixo de anúncio tem o SEU knob, e ele não herda o do canal", () =>
     expect(baseDaGraphDeAnuncio()).toBe(`${base}/v22.0`);
   });
 
-  it("o eixo de anúncio usa a versão FIXA dele, não a variável do canal", () => {
-    // O anúncio não herda `META_GRAPH_VERSION` — decisão já escrita em
-    // `lib/graph-version.ts` e mantida aqui.
+  it("the ad axis uses the FIXED version of it, not the channel variable", () => {
+
+
     process.env.META_ADS_GRAPH_BASE_URL = base;
     expect(baseDaGraphDeAnuncio()).toBe(`${base}/v22.0`);
   });
 
-  it("o portão do anúncio é o mesmo: valor ruim cai no host real", () => {
-    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("the ad gate is the same: bad value falls on the real host", () => {
+    const notice = vi.spyOn(console, "warn").mockImplementation(() => {});
     process.env.META_ADS_GRAPH_BASE_URL = "nao-e-url";
     expect(hostDaGraphDeAnuncio()).toBe(HOST_PADRAO_DA_GRAPH_DE_ANUNCIO);
-    expect(String(aviso.mock.calls[0]![0])).toContain("META_ADS_GRAPH_BASE_URL");
+    expect(String(notice.mock.calls[0]![0])).toContain("META_ADS_GRAPH_BASE_URL");
     vi.restoreAllMocks();
   });
 });
 
-describe("CONTROLE DE VACUIDADE — o receptor viu requisição, alguma", () => {
-  it("as sete caminhos do canal e os dois do anúncio chegam no receptor", async () => {
-    // O bloco principal roda aqui: cada item exercita UM ponto do levantamento, e
-    // a asserção é sobre o que CHEGOU, não sobre o que o código chamou.
-    const { registrarWebhookDoNumero, desfazerWebhookDoNumero } = await import(
+describe("VACUITY CONTROL — the receiver saw the request, some", () => {
+  it("the seven paths of the channel and the two of the advertisement arrive at the receiver", async () => {
+
+
+    const { registrarWebhookDoNumero: recordWebhookDoNumber, desfazerWebhookDoNumero: undoWebhookDoNumber } = await import(
       "@/lib/channels/meta/webhook-override"
     );
-    const { validateMetaCredentials } = await import("@/lib/channels/meta/validate-credentials");
+    const { validateMetaCredentials: validateGoalCredentials } = await import("@/lib/channels/meta/validate-credentials");
     const { sendTemplate } = await import("@/lib/channels/meta/send-template");
     const { getAdapter } = await import("@/lib/channels");
-    const { transporteMeta } = await import("@/lib/plataformas-de-anuncio/meta/conversions");
-    const { montarUrl } = await import("@/lib/plataformas-de-anuncio/meta/insights");
+    const { transporteMeta: transportGoal } = await import("@/lib/plataformas-de-anuncio/meta/conversions");
+    const { montarUrl: buildUrl } = await import("@/lib/plataformas-de-anuncio/meta/insights");
 
 
-    // 1 — validação de credencial (o que a tela de CONECTAR chama)
+
     responder = aceitando({ display_phone_number: "5541999999999", verified_name: "Channel" });
-    const validacao = await validateMetaCredentials({ phoneNumberId: NUMERO, token: "tok", wabaId: WABA });
-    expect(validacao.ok).toBe(true);
+    const validation = await validateGoalCredentials({ phoneNumberId: NUMBER, token: "tok", wabaId: WABA });
+    expect(validation.ok).toBe(true);
 
-    // 2 — envio de mensagem (o `send` do adapter)
+
     responder = aceitando({ messages: [{ id: "wamid.REAL" }] });
     const adapter = getAdapter("meta_cloud");
-    const enviado = await adapter.send({
+    const sent = await adapter.send({
       organizationId: ORG,
-      sessionRef: NUMERO,
+      sessionRef: NUMBER,
       to: "5531999998888",
       kind: "text",
       body: "oi",
     });
-    expect(enviado).toEqual({ externalId: "wamid.REAL" });
+    expect(sent).toEqual({ externalId: "wamid.REAL" });
 
-    // 3 — modelo aprovado
-    const modelo = await sendTemplate({
-      phoneNumberId: NUMERO,
+
+    const template = await sendTemplate({
+      phoneNumberId: NUMBER,
       token: "tok",
       graphVersion: "v19.0",
       to: "5531999998888",
@@ -314,45 +314,45 @@ describe("CONTROLE DE VACUIDADE — o receptor viu requisição, alguma", () => 
         components: [{ type: "BODY", text: "Olá" }],
       },
     });
-    expect(modelo).toMatchObject({ sent: true });
+    expect(template).toMatchObject({ sent: true });
 
-    // 4 — registro do webhook do número (inscrição na WABA + override)
+
     responder = aceitando({ success: true });
-    const registrado = await registrarWebhookDoNumero({
-      phoneNumberId: NUMERO,
+    const registered = await recordWebhookDoNumber({
+      phoneNumberId: NUMBER,
       wabaId: WABA,
       token: "tok",
       callbackUrl: "https://painel.test/api/v1/webhooks/meta/abc",
       verifyToken: "verifica",
     });
-    expect(registrado.ok).toBe(true);
-    const desfeito = await desfazerWebhookDoNumero({ phoneNumberId: NUMERO, token: "tok" });
-    expect(desfeito.ok).toBe(true);
+    expect(registered.ok).toBe(true);
+    const undone = await undoWebhookDoNumber({ phoneNumberId: NUMBER, token: "tok" });
+    expect(undone.ok).toBe(true);
 
-    // 5 — status/qualidade do número (`checkHealth` do adapter)
+
     responder = aceitando({ display_phone_number: "5541999999999", quality_rating: "GREEN" });
-    const saude = await adapter.checkHealth!({
+    const health = await adapter.checkHealth!({
       organizationId: ORG,
-      sessionRef: NUMERO,
+      sessionRef: NUMBER,
     });
-    expect(saude).toMatchObject({ reachable: true, status: "WORKING" });
+    expect(health).toMatchObject({ reachable: true, status: "WORKING" });
 
     const { syncTemplates } = await import("@/lib/channels/meta/template-sync");
     responder = aceitando({ data: [] });
-    const contagens = await syncTemplates({
+    const counts = await syncTemplates({
       organizationId: ORG,
       wabaId: WABA,
       token: "tok",
       graphVersion: "v19.0",
     });
-    expect(contagens.inserted + contagens.updated + contagens.unchanged).toBe(0);
+    expect(counts.inserted + counts.updated + counts.unchanged).toBe(0);
 
     responder = aceitando({
       id: "987654321",
       url: "https://cdn-de-prova.example.test/attachments/987654321",
       mime_type: "audio/ogg",
     });
-    const antes = chegadas.length;
+    const before = chegadas.length;
     await expect(
       adapter.fetchInboundMedia!({
         organizationId: ORG,
@@ -361,12 +361,12 @@ describe("CONTROLE DE VACUIDADE — o receptor viu requisição, alguma", () => 
         hintMime: "audio/ogg",
       }),
     ).rejects.toThrow(/unexpected media host/);
-    // O LOOKUP, esse sim, tem de ter chegado ao receptor.
-    expect(chegadas.slice(antes).some((c) => c.caminho === "/v19.0/987654321")).toBe(true);
 
-    // 8 — conversão de anúncio
+    expect(chegadas.slice(before).some((c) => c.caminho === "/v19.0/987654321")).toBe(true);
+
+
     responder = aceitando({ events_received: 1 });
-    const desfecho = await transporteMeta.enviar(
+    const outcome = await transportGoal.enviar(
       {
         datasetId: "dataset-de-prova",
         accessToken: "token-de-anuncio",
@@ -384,35 +384,35 @@ describe("CONTROLE DE VACUIDADE — o receptor viu requisição, alguma", () => 
         moeda: "BRL",
       } as never,
     );
-    expect(desfecho).toEqual({ tipo: "ok" });
+    expect(outcome).toEqual({ tipo: "ok" });
 
-    // 9 — leitura de métricas de anúncio
-    const url = montarUrl("act_123/insights", { fields: "cpm" });
+
+    const url = buildUrl("act_123/insights", { fields: "cpm" });
     expect(url.startsWith(`${base}/v22.0/act_123/insights`)).toBe(true);
     expect(new URL(url).searchParams.get("fields")).toBe("cpm");
 
-    // ─── A CONTAGEM, que é a asserção que este bloco existe para fazer ────────
-    const noReceptor = chegadas.map((c) => `${c.metodo} ${c.caminho}${c.busca}`);
 
-    expect(noReceptor.some((u) => u.startsWith(`GET /v19.0/${NUMERO}?fields=display_phone_number`))).toBe(true);
-    expect(noReceptor.some((u) => u.startsWith(`GET /v19.0/${WABA}/phone_numbers`))).toBe(true);
-    expect(noReceptor.some((u) => u.startsWith(`POST /v19.0/${NUMERO}/messages`))).toBe(true);
-    expect(noReceptor.some((u) => u.startsWith(`POST /v19.0/${WABA}/subscribed_apps`))).toBe(true);
-    expect(noReceptor.some((u) => u.startsWith(`GET /v19.0/${WABA}/message_templates`))).toBe(true);
-    // `checkHealth` e o lookup de mídia pedem o MESMO caminho da validação e do
-    // `send` — eles são distinguidos pelo CAMPO pedido, e é isso que se mede.
-    expect(noReceptor.some((u) => u === `GET /v19.0/${NUMERO}?fields=display_phone_number,quality_rating`)).toBe(true);
-    expect(noReceptor.some((u) => u === "GET /v19.0/987654321")).toBe(true);
-    // Dois caminhos do ANÚNCIO, com a versão do eixo (`v22.0`), não a do canal.
-    expect(noReceptor.some((u) => u.startsWith("POST /v22.0/dataset-de-prova/events"))).toBe(true);
+    const inReceptor = chegadas.map((c) => `${c.metodo} ${c.caminho}${c.busca}`);
 
-    // O token viaja no HEADER, nunca na query string (convenção que a casa
-    // mediu e adotou: token em URL vaza para log de proxy).
-    for (const chegada of chegadas) {
-      expect(chegada.busca).not.toContain("token=");
-      expect(chegada.authorization).toMatch(/^Bearer /);
+    expect(inReceptor.some((u) => u.startsWith(`GET /v19.0/${NUMBER}?fields=display_phone_number`))).toBe(true);
+    expect(inReceptor.some((u) => u.startsWith(`GET /v19.0/${WABA}/phone_numbers`))).toBe(true);
+    expect(inReceptor.some((u) => u.startsWith(`POST /v19.0/${NUMBER}/messages`))).toBe(true);
+    expect(inReceptor.some((u) => u.startsWith(`POST /v19.0/${WABA}/subscribed_apps`))).toBe(true);
+    expect(inReceptor.some((u) => u.startsWith(`GET /v19.0/${WABA}/message_templates`))).toBe(true);
+
+
+    expect(inReceptor.some((u) => u === `GET /v19.0/${NUMBER}?fields=display_phone_number,quality_rating`)).toBe(true);
+    expect(inReceptor.some((u) => u === "GET /v19.0/987654321")).toBe(true);
+
+    expect(inReceptor.some((u) => u.startsWith("POST /v22.0/dataset-de-prova/events"))).toBe(true);
+
+
+
+    for (const arrival of chegadas) {
+      expect(arrival.busca).not.toContain("token=");
+      expect(arrival.authorization).toMatch(/^Bearer /);
     }
 
-    expect(noReceptor.length).toBeGreaterThanOrEqual(9);
+    expect(inReceptor.length).toBeGreaterThanOrEqual(9);
   });
 });

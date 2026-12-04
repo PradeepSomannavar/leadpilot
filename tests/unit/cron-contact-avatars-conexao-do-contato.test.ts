@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const CONTATO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const CONTACT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const CAMINHO = `${ORG}/avatars/${CONTATO}.jpg`;
+const PATH = `${ORG}/avatars/${CONTACT}.jpg`;
 
-/** Chamadas feitas ao `fetchProfilePictureUrl` do adapter. */
-const pedidos: Array<{ organizationId: string; sessionRef: string; recipient: string }> = [];
-/** Patches recebidos pelo UPDATE de `contacts` (carimbos). */
+
+const orders: Array<{ organizationId: string; sessionRef: string; recipient: string }> = [];
+
 const updates: Record<string, unknown>[] = [];
-/** Linhas devolvidas pelo carimbo: [] = contato anonimizado no meio. */
-let linhasAfetadas: { id: string }[] = [];
+
+let rowsAffected: { id: string }[] = [];
 
 vi.mock("@/lib/env", () => ({
   env: { INTERNAL_CRON_SECRET: "segredo-de-teste", INTERNAL_SECRET: "segredo-de-teste" },
@@ -30,8 +30,8 @@ vi.mock("@/lib/channels", () => ({
     return null;
   },
   getAdapter: (provider: string) => {
-    // O adapter social (Instagram/Facebook) não expõe foto de perfil: é o
-    // canal que não tem `fetchProfilePictureUrl`.
+
+
     if (provider === "zernio_social") return {};
     return {
       fetchProfilePictureUrl: async (input: {
@@ -39,7 +39,7 @@ vi.mock("@/lib/channels", () => ({
         sessionRef: string;
         recipient: string;
       }) => {
-        pedidos.push(input);
+        orders.push(input);
         return "https://cdn.exemplo.invalid/foto.jpg";
       },
     };
@@ -48,27 +48,27 @@ vi.mock("@/lib/channels", () => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => ({
+    from: (table: string) => ({
       select: () => {
-        let dados: unknown;
-        if (tabela === "contacts") {
-          dados = [linhaDoContato];
-        } else if (tabela === "conversations") {
-          dados = conversaDoContato;
+        let data: unknown;
+        if (table === "contacts") {
+          data = [rowContact];
+        } else if (table === "conversations") {
+          data = conversationContact;
         } else {
-          // As conexões de mensagem da empresa. Por padrão, só a social: tem
-          // ref, mas o adapter dela não busca foto.
-          dados = sessoesDaEmpresa;
+
+
+          data = sessionsOfCompany;
         }
         const proxy: Record<string, unknown> = new Proxy(
           {},
           {
-            get(_t, prop) {
+            get(t, prop) {
               if (prop === "then") {
                 return (ok: (v: unknown) => unknown) =>
-                  Promise.resolve({ data: dados, error: null }).then(ok);
+                  Promise.resolve({ data: data, error: null }).then(ok);
               }
-              if (prop === "maybeSingle") return async () => ({ data: dados, error: null });
+              if (prop === "maybeSingle") return async () => ({ data: data, error: null });
               return () => proxy;
             },
           },
@@ -79,17 +79,17 @@ vi.mock("@/lib/supabase/admin", () => ({
         const proxy: Record<string, unknown> = new Proxy(
           {},
           {
-            get(_t, prop) {
+            get(t, prop) {
               if (prop === "then") {
                 return (ok: (v: unknown) => unknown) => {
                   updates.push(patch);
-                  return Promise.resolve({ data: linhasAfetadas, error: null }).then(ok);
+                  return Promise.resolve({ data: rowsAffected, error: null }).then(ok);
                 };
               }
               if (prop === "select") {
                 return () => {
                   updates.push(patch);
-                  return Promise.resolve({ data: linhasAfetadas, error: null });
+                  return Promise.resolve({ data: rowsAffected, error: null });
                 };
               }
               return () => proxy;
@@ -106,28 +106,28 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { POST } from "@/app/api/v1/cron/contact-avatars/route";
 
-let linhaDoContato: Record<string, unknown> = {};
-let conversaDoContato: unknown = null;
+let rowContact: Record<string, unknown> = {};
+let conversationContact: unknown = null;
 const SOCIAL = {
   provider: "zernio_social",
   zernio_account_id: "conta-social-da-empresa",
   status: "WORKING",
   archived_at: null,
 };
-let sessoesDaEmpresa: unknown[] = [SOCIAL];
+let sessionsOfCompany: unknown[] = [SOCIAL];
 
 beforeEach(() => {
-  pedidos.length = 0;
+  orders.length = 0;
   updates.length = 0;
-  linhasAfetadas = [{ id: CONTATO }];
-  sessoesDaEmpresa = [SOCIAL];
+  rowsAffected = [{ id: CONTACT }];
+  sessionsOfCompany = [SOCIAL];
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => new Response(new Uint8Array([1, 2, 3]), { status: 200 })),
   );
 });
 
-function chamar(): Promise<Response> {
+function call(): Promise<Response> {
   return POST(
     new Request("http://localhost/api/v1/cron/contact-avatars", {
       method: "POST",
@@ -136,26 +136,26 @@ function chamar(): Promise<Response> {
   );
 }
 
-function gravouCaminho() {
-  return updates.some((u) => u.avatar_storage_path === CAMINHO);
+function recordedPath() {
+  return updates.some((u) => u.avatar_storage_path === PATH);
 }
 
-function carimbouSemFoto() {
-  // Sem foto = o patch do carimbo não traz avatar_storage_path.
+function carimbouWithoutPhoto() {
+
   return updates.some((u) => u.avatar_storage_path === undefined);
 }
 
-describe("cron de fotos: a foto vem da conexão da conversa do contato", () => {
-  it("a) conversa numa sessão WORKING com ref → chama fetchProfilePictureUrl com o ref DESSA sessão", async () => {
-    linhaDoContato = {
-      id: CONTATO,
+describe("photo cron: the photo comes from the contact's conversation connection", () => {
+  it("a) conversation in a WORKING session with ref → calls fetchProfilePictureUrl with the ref OF THAT session", async () => {
+    rowContact = {
+      id: CONTACT,
       organization_id: ORG,
       wa_identity: "phone:+5511999990000",
       wa_lid: null,
       phone_number: "+5511999990000",
       avatar_storage_path: null,
     };
-    conversaDoContato = {
+    conversationContact = {
       channel_sessions: {
         provider: "waha",
         waha_session_name: "sessao-do-contato",
@@ -164,24 +164,24 @@ describe("cron de fotos: a foto vem da conexão da conversa do contato", () => {
       },
     };
 
-    await chamar();
+    await call();
 
-    expect(pedidos).toEqual([
+    expect(orders).toEqual([
       { organizationId: ORG, sessionRef: "sessao-do-contato", recipient: "5511999990000@c.us" },
     ]);
-    expect(gravouCaminho()).toBe(true);
+    expect(recordedPath()).toBe(true);
   });
 
-  it("b) empresa tem sessão social WORKING sem ref, mas conversa do contato é WhatsApp → foto pedida e gravada", async () => {
-    linhaDoContato = {
-      id: CONTATO,
+  it("b) company has a WORKING social session without a reference, but the contact's conversation is WhatsApp → photo requested and recorded", async () => {
+    rowContact = {
+      id: CONTACT,
       organization_id: ORG,
       wa_identity: "phone:+5511999990000",
       wa_lid: null,
       phone_number: "+5511999990000",
       avatar_storage_path: null,
     };
-    conversaDoContato = {
+    conversationContact = {
       channel_sessions: {
         provider: "waha",
         waha_session_name: "sessao-waha-do-contato",
@@ -190,25 +190,25 @@ describe("cron de fotos: a foto vem da conexão da conversa do contato", () => {
       },
     };
 
-    await chamar();
+    await call();
 
-    // A foto vem da sessão da conversa (WhatsApp), nunca da linha social sem ref.
-    expect(pedidos).toEqual([
+
+    expect(orders).toEqual([
       { organizationId: ORG, sessionRef: "sessao-waha-do-contato", recipient: "5511999990000@c.us" },
     ]);
-    expect(gravouCaminho()).toBe(true);
+    expect(recordedPath()).toBe(true);
   });
 
-  it("c) conversa numa sessão STOPPED → não chama o canal, carimba sem foto", async () => {
-    linhaDoContato = {
-      id: CONTATO,
+  it("c) conversation in a STOPPED session → does not call the channel, stamps without photo", async () => {
+    rowContact = {
+      id: CONTACT,
       organization_id: ORG,
       wa_identity: "phone:+5511999990000",
       wa_lid: null,
       phone_number: "+5511999990000",
       avatar_storage_path: null,
     };
-    conversaDoContato = {
+    conversationContact = {
       channel_sessions: {
         provider: "waha",
         waha_session_name: "sessao-parada",
@@ -217,23 +217,23 @@ describe("cron de fotos: a foto vem da conexão da conversa do contato", () => {
       },
     };
 
-    await chamar();
+    await call();
 
-    expect(pedidos).toEqual([]);
-    expect(carimbouSemFoto()).toBe(true);
-    expect(gravouCaminho()).toBe(false);
+    expect(orders).toEqual([]);
+    expect(carimbouWithoutPhoto()).toBe(true);
+    expect(recordedPath()).toBe(false);
   });
 
-  it("c) conversa arquivada → não chama o canal, carimba sem foto", async () => {
-    linhaDoContato = {
-      id: CONTATO,
+  it("c) archived conversation → does not call the channel, stamps without photo", async () => {
+    rowContact = {
+      id: CONTACT,
       organization_id: ORG,
       wa_identity: "phone:+5511999990000",
       wa_lid: null,
       phone_number: "+5511999990000",
       avatar_storage_path: null,
     };
-    conversaDoContato = {
+    conversationContact = {
       channel_sessions: {
         provider: "waha",
         waha_session_name: "sessao-arquivada",
@@ -242,65 +242,65 @@ describe("cron de fotos: a foto vem da conexão da conversa do contato", () => {
       },
     };
 
-    await chamar();
+    await call();
 
-    expect(pedidos).toEqual([]);
-    expect(carimbouSemFoto()).toBe(true);
-    expect(gravouCaminho()).toBe(false);
+    expect(orders).toEqual([]);
+    expect(carimbouWithoutPhoto()).toBe(true);
+    expect(recordedPath()).toBe(false);
   });
 
-  it("d1) contato sem conversa e empresa com conexão de mensagem que busca foto → pede pela conexão da empresa", async () => {
-    linhaDoContato = {
-      id: CONTATO,
+  it("d1) contact without conversation and company with message connection that seeks photo → asks for company connection", async () => {
+    rowContact = {
+      id: CONTACT,
       organization_id: ORG,
       wa_identity: "phone:+5511999990000",
       wa_lid: null,
       phone_number: "+5511999990000",
       avatar_storage_path: null,
     };
-    conversaDoContato = null;
-    // A social vem primeiro na ordem: a escolha tem de pular ela pela capacidade.
-    sessoesDaEmpresa = [
+    conversationContact = null;
+
+    sessionsOfCompany = [
       SOCIAL,
       { provider: "waha", waha_session_name: "sessao-da-empresa", status: "WORKING", archived_at: null },
     ];
 
-    await chamar();
+    await call();
 
-    expect(pedidos).toEqual([
+    expect(orders).toEqual([
       { organizationId: ORG, sessionRef: "sessao-da-empresa", recipient: "5511999990000@c.us" },
     ]);
-    expect(gravouCaminho()).toBe(true);
+    expect(recordedPath()).toBe(true);
   });
 
-  it("d2) contato sem conversa e empresa só com a conexão social → não chama o canal, carimba sem foto", async () => {
-    linhaDoContato = {
-      id: CONTATO,
+  it("d2) contact without conversation and company only with social connection → does not call the channel, stamps without photo", async () => {
+    rowContact = {
+      id: CONTACT,
       organization_id: ORG,
       wa_identity: "phone:+5511999990000",
       wa_lid: null,
       phone_number: "+5511999990000",
       avatar_storage_path: null,
     };
-    conversaDoContato = null;
+    conversationContact = null;
 
-    await chamar();
+    await call();
 
-    expect(pedidos).toEqual([]);
-    expect(carimbouSemFoto()).toBe(true);
-    expect(gravouCaminho()).toBe(false);
+    expect(orders).toEqual([]);
+    expect(carimbouWithoutPhoto()).toBe(true);
+    expect(recordedPath()).toBe(false);
   });
 
-  it("e) sessão da conversa é de adapter sem fetchProfilePictureUrl (social) → carimba sem foto, sem erro", async () => {
-    linhaDoContato = {
-      id: CONTATO,
+  it("e) conversation session is adapter without fetchProfilePictureUrl (social) → stamp without photo, without error", async () => {
+    rowContact = {
+      id: CONTACT,
       organization_id: ORG,
       wa_identity: "phone:+5511999990000",
       wa_lid: null,
       phone_number: "+5511999990000",
       avatar_storage_path: null,
     };
-    conversaDoContato = {
+    conversationContact = {
       channel_sessions: {
         provider: "zernio_social",
         zernio_account_id: "conta-social-da-empresa",
@@ -309,10 +309,10 @@ describe("cron de fotos: a foto vem da conexão da conversa do contato", () => {
       },
     };
 
-    await chamar();
+    await call();
 
-    expect(pedidos).toEqual([]);
-    expect(carimbouSemFoto()).toBe(true);
-    expect(gravouCaminho()).toBe(false);
+    expect(orders).toEqual([]);
+    expect(carimbouWithoutPhoto()).toBe(true);
+    expect(recordedPath()).toBe(false);
   });
 });

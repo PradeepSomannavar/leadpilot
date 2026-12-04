@@ -1,7 +1,7 @@
 import { tipoDeFalha } from "@/lib/api/retentativa";
 
-/** O QUE A LISTA DIZ QUANDO NÃO CONSEGUIU LER (#4508). */
-export function textoDaFalhaDaLista(err: unknown, t: (texto: string) => string): string {
+
+export function textoDaFalhaDaLista(err: unknown, t: (text: string) => string): string {
   switch (tipoDeFalha(err)) {
     case "tempo_esgotado":
       return t("The conversations query timed out.");

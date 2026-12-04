@@ -5,7 +5,7 @@ const state = vi.hoisted(() => ({
   credentials: [] as Array<Record<string, unknown>>,
   organizations: [] as Array<Record<string, unknown>>,
   versions: [] as Array<Record<string, unknown>>,
-  /** Tabelas cuja leitura devolve `error` — o supabase-js não lança. */
+
   falhas: new Set<string>(),
   env: {
     AI_GATEWAY_API_KEY: "",
@@ -36,7 +36,7 @@ vi.mock("@/lib/supabase/admin", () => ({
           ai_knowledge_versions: state.versions,
         }[table] ?? state.credentials;
       const filters: Array<(row: Record<string, unknown>) => boolean> = [];
-      const achadas = () => rows.filter((row) => filters.every((f) => f(row)));
+      const findings = () => rows.filter((row) => filters.every((f) => f(row)));
       const query = {
         select: () => query,
         eq: (column: string, value: unknown) => {
@@ -50,11 +50,11 @@ vi.mock("@/lib/supabase/admin", () => ({
         order: () => query,
         limit: () => query,
         then: (ok: (v: { data: unknown; error: unknown }) => void) =>
-          ok(state.falhas.has(table) ? { data: null, error: { message: "falha" } } : { data: achadas(), error: null }),
+          ok(state.falhas.has(table) ? { data: null, error: { message: "falha" } } : { data: findings(), error: null }),
         maybeSingle: async () =>
           state.falhas.has(table)
             ? { data: null, error: { message: "connection reset" } }
-            : { data: achadas()[0] ?? null, error: null },
+            : { data: findings()[0] ?? null, error: null },
       };
       return query;
     },
@@ -98,17 +98,17 @@ beforeEach(() => {
 });
 
 describe("resolverChaveDeEmbedding", () => {
-  it("credencial OpenRouter validada serve à indexação e à consulta da própria organização", async () => {
+  it("a validated OpenRouter credential serves indexing and queries for its own organization", async () => {
     state.credentials = [
       credential({ organization_id: "outra-org", api_key_encrypted: "chave-alheia" }),
       credential({}),
     ];
 
-    const indexar = await resolverChaveDeEmbedding("org-1", "embedding_indexar");
-    const consultar = await resolverChaveDeEmbedding("org-1", "embedding_consultar");
+    const index = await resolverChaveDeEmbedding("org-1", "embedding_indexar");
+    const query = await resolverChaveDeEmbedding("org-1", "embedding_consultar");
 
-    for (const chave of [indexar, consultar]) {
-      expect(chave).toMatchObject({
+    for (const key of [index, query]) {
+      expect(key).toMatchObject({
         apiKey: "chave-ficticia-openrouter",
         baseUrl: "https://openrouter.ai/api/v1",
         provedor: "openrouter",
@@ -118,7 +118,7 @@ describe("resolverChaveDeEmbedding", () => {
     expect(await resolverChaveDeEmbedding("outra-org")).toMatchObject({ apiKey: "chave-alheia" });
   });
 
-  it("preserva a precedência da credencial OpenAI existente", async () => {
+  it("preserves existing OpenAI credential precedence", async () => {
     state.credentials = [
       credential({}),
       credential({ id: "cred-openai", provider: "openai", api_key_encrypted: "chave-ficticia-openai" }),
@@ -131,7 +131,7 @@ describe("resolverChaveDeEmbedding", () => {
     });
   });
 
-  it("não usa credencial OpenRouter inativa ou ainda não validada", async () => {
+  it("does not use inactive or unvalidated OpenRouter credentials", async () => {
     state.credentials = [
       credential({ is_active: false }),
       credential({ id: "cred-2", validated_at: null }),
@@ -140,7 +140,7 @@ describe("resolverChaveDeEmbedding", () => {
     expect(await resolverChaveDeEmbedding("org-1")).toBeNull();
   });
 
-  it("aceita a chave OpenRouter da instalação quando não há credencial da organização", async () => {
+  it("accepts the installation OpenRouter key without organization credentials", async () => {
     state.env.OPENROUTER_API_KEY = "chave-ficticia-instalacao";
 
     expect(await resolverChaveDeEmbedding("org-1")).toMatchObject({
@@ -151,7 +151,7 @@ describe("resolverChaveDeEmbedding", () => {
     });
   });
 
-  it("OPENAI_API_KEY da instalação vence a credencial OpenRouter da organização", async () => {
+  it("installation OPENAI_API_KEY overrides organization OpenRouter credentials", async () => {
     state.env.OPENAI_API_KEY = "chave-ficticia-env-openai";
     state.credentials = [credential({})];
 
@@ -162,7 +162,7 @@ describe("resolverChaveDeEmbedding", () => {
     });
   });
 
-  it("o gateway da instalação vence a credencial OpenRouter da organização", async () => {
+  it("the installation gateway overrides organization OpenRouter credentials", async () => {
     state.env.AI_GATEWAY_API_KEY = "gateway-ficticio";
     state.credentials = [credential({})];
 
@@ -172,7 +172,7 @@ describe("resolverChaveDeEmbedding", () => {
     });
   });
 
-  it("a credencial OpenRouter da organização vence a OPENROUTER_API_KEY da instalação", async () => {
+  it("organization OpenRouter credentials override installation OPENROUTER_API_KEY", async () => {
     state.env.OPENROUTER_API_KEY = "chave-ficticia-instalacao";
     state.credentials = [credential({})];
 
@@ -182,7 +182,7 @@ describe("resolverChaveDeEmbedding", () => {
     });
   });
 
-  it("binding explícito de OpenRouter usa a própria credencial e o modelo permanece fixo", async () => {
+  it("explicit OpenRouter binding uses its own credential and keeps the fixed model", async () => {
     state.bindings = [
       {
         organization_id: "org-1",
@@ -202,8 +202,8 @@ describe("resolverChaveDeEmbedding", () => {
     });
   });
 
-  // #1130 (@vgamkt): cada empresa escolhe OpenAI ou Google para a base.
-  it("binding explícito para uma credencial do Google: provedor google, sem base_url", async () => {
+
+  it("explicit Google credential binding: google provider, no base_url", async () => {
     state.bindings = [
       {
         organization_id: "org-1",
@@ -219,23 +219,23 @@ describe("resolverChaveDeEmbedding", () => {
       credential({ id: "cred-google", provider: "google", api_key_encrypted: "chave-ficticia-google" }),
     ];
 
-    const chave = await resolverChaveDeEmbedding("org-1", "embedding_consultar");
-    expect(chave).toMatchObject({
+    const key = await resolverChaveDeEmbedding("org-1", "embedding_consultar");
+    expect(key).toMatchObject({
       apiKey: "chave-ficticia-google",
       provedor: "google",
       baseUrl: null,
       origem: "binding_do_ponto",
       avisos: [],
     });
-    expect(modeloDeEmbedding(chave!.provedor)).toBe("google/gemini-embedding-001");
-    // Perguntar por OUTRA família ignora o binding do Google: é o que a tela
-    // pergunta antes de oferecer "Trocar para a OpenAI".
+    expect(modeloDeEmbedding(key!.provedor)).toBe("google/gemini-embedding-001");
+
+
     expect(
       await resolverChaveDeEmbedding("org-1", "embedding_consultar", { familia: "openai" }),
     ).toMatchObject({ provedor: "openai", origem: "chave_da_instalacao" });
   });
 
-  it("credencial do Google sem escolha só vale quando não há NENHUMA via OpenAI", async () => {
+  it("an unselected Google credential applies only without ANY OpenAI path", async () => {
     state.credentials = [
       credential({ id: "cred-google", provider: "google", api_key_encrypted: "chave-ficticia-google" }),
     ];
@@ -244,13 +244,13 @@ describe("resolverChaveDeEmbedding", () => {
       origem: "credencial_da_organizacao",
     });
 
-    // Quem já indexava pela OpenRouter não troca de fornecedor numa atualização.
+
     state.credentials.push(credential({}));
     expect(await resolverChaveDeEmbedding("org-1")).toMatchObject({ provedor: "openrouter" });
   });
 });
 
-describe("a família da base não muda porque uma credencial apareceu ou sumiu", () => {
+describe("the knowledge-base family does not change when a credential appears or disappears", () => {
   const google = () =>
     credential({ id: "cred-google", provider: "google", api_key_encrypted: "chave-ficticia-google" });
   const openai = () =>
@@ -261,24 +261,24 @@ describe("a família da base não muda porque uma credencial apareceu ou sumiu",
       created_at: "2026-09-28T10:00:00Z",
     });
 
-  /** O que o indexador deixa gravado ao ativar a versão de uma fonte. */
-  function indexou(modelo: string) {
+
+  function indexed(model: string) {
     state.versions = [
       {
         organization_id: "org-1",
         is_active: true,
-        embedding_model: modelo,
+        embedding_model: model,
         activated_at: "2026-09-28T09:00:00Z",
       },
     ];
   }
 
-  /** `fn_buscar_trechos_das_fontes` recusa trecho de versão calculada com outro modelo. */
-  function bancoComUmTrecho(modeloDoTrecho: string) {
+
+  function databaseWithOneChunk(chunkModel: string) {
     return {
       rpc: async (_fn: string, args: { p_embedding_model: string }) => ({
         data:
-          args.p_embedding_model === modeloDoTrecho
+          args.p_embedding_model === chunkModel
             ? [
                 {
                   chunk_id: "chunk-1",
@@ -294,63 +294,63 @@ describe("a família da base não muda porque uma credencial apareceu ou sumiu",
     };
   }
 
-  it("indexou com o Google, cadastrou a OpenAI depois: a busca continua achando o material", async () => {
+  it("indexed with Google, added OpenAI later: search still finds the material", async () => {
     state.credentials = [google()];
-    const chaveDaIndexacao = await resolverChaveDeEmbedding("org-1", "embedding_indexar");
-    expect(chaveDaIndexacao).toMatchObject({ provedor: "google" });
-    const modeloDoIndice = modeloDeEmbedding(chaveDaIndexacao!.provedor);
-    indexou(modeloDoIndice);
+    const indexingKey = await resolverChaveDeEmbedding("org-1", "embedding_indexar");
+    expect(indexingKey).toMatchObject({ provedor: "google" });
+    const indexModel = modeloDeEmbedding(indexingKey!.provedor);
+    indexed(indexModel);
 
     state.credentials.push(openai());
 
-    const resultado = await buscarConhecimento(bancoComUmTrecho(modeloDoIndice) as never, {
+    const result = await buscarConhecimento(databaseWithOneChunk(indexModel) as never, {
       organizationId: "org-1",
       knowledgeSourceIds: ["fonte-1"],
       pergunta: "quanto custa a consulta?",
       topK: 5,
       limiar: 0.4,
     });
-    expect(resultado.trechos.map((t) => t.chunk_id)).toEqual(["chunk-1"]);
-    // E a próxima indexação também segue no Google: senão o pulo incremental
-    // falharia e a base inteira seria refeita com a outra família, calada.
+    expect(result.trechos.map((t) => t.chunk_id)).toEqual(["chunk-1"]);
+
+
     expect(await resolverChaveDeEmbedding("org-1", "embedding_indexar")).toMatchObject({
       provedor: "google",
     });
   });
 
-  it("a escolha gravada vence o índice e a escada", async () => {
+  it("stored choice overrides the index and fallback chain", async () => {
     state.credentials = [google(), openai()];
-    indexou(modeloDeEmbedding("openai"));
+    indexed(modeloDeEmbedding("openai"));
     state.organizations = [{ id: "org-1", settings: { base_de_conhecimento: { familia: "google" } } }];
 
-    for (const ponto of ["embedding_indexar", "embedding_consultar"] as const) {
-      expect(await resolverChaveDeEmbedding("org-1", ponto)).toMatchObject({ provedor: "google" });
+    for (const point of ["embedding_indexar", "embedding_consultar"] as const) {
+      expect(await resolverChaveDeEmbedding("org-1", point)).toMatchObject({ provedor: "google" });
     }
     const { model } = await embedText("oi", { organizationId: "org-1", ponto: "embedding_consultar" });
     expect(model).toBe("google/gemini-embedding-001");
   });
 
-  it("a chave da família sumiu: não há chave — nunca a outra família em silêncio", async () => {
+  it("the family key disappeared: no key, never a silent family switch", async () => {
     state.credentials = [openai()];
     state.env.OPENAI_API_KEY = "chave-ficticia-env-openai";
     state.organizations = [{ id: "org-1", settings: { base_de_conhecimento: { familia: "google" } } }];
 
     expect(await resolverChaveDeEmbedding("org-1", "embedding_consultar")).toBeNull();
-    // A mesma organização, perguntando pela família OpenAI, tem chave: é o que
-    // a tela usa para oferecer a troca explícita.
+
+
     expect(
       await resolverChaveDeEmbedding("org-1", "embedding_indexar", { familia: "openai" }),
     ).toMatchObject({ provedor: "openai" });
   });
 
-  it("indexou com a OpenAI e a chave OpenAI foi removida: o Google cadastrado não assume", async () => {
+  it("indexed with OpenAI and removed its key: a registered Google key does not take over", async () => {
     state.credentials = [google()];
-    indexou(modeloDeEmbedding("openai"));
+    indexed(modeloDeEmbedding("openai"));
 
     expect(await resolverChaveDeEmbedding("org-1", "embedding_indexar")).toBeNull();
   });
 
-  it("binding do painel para uma chave de outra família é ignorado, com aviso", async () => {
+  it("a panel binding to another-family key is ignored with a warning", async () => {
     state.credentials = [google(), openai()];
     state.bindings = [
       {
@@ -362,21 +362,21 @@ describe("a família da base não muda porque uma credencial apareceu ou sumiu",
         base_url: null,
       },
     ];
-    indexou(modeloDeEmbedding("openai"));
+    indexed(modeloDeEmbedding("openai"));
 
-    const chave = await resolverChaveDeEmbedding("org-1", "embedding_indexar");
-    expect(chave).toMatchObject({ provedor: "openai", origem: "credencial_da_organizacao" });
-    expect(chave!.avisos).toHaveLength(1);
+    const key = await resolverChaveDeEmbedding("org-1", "embedding_indexar");
+    expect(key).toMatchObject({ provedor: "openai", origem: "credencial_da_organizacao" });
+    expect(key!.avisos).toHaveLength(1);
   });
 
-  it("a leitura de `organizations` falhou: nenhuma chave sai, nem a da outra família", async () => {
-    // Escolheu o Google e a base ainda não foi indexada: só a escolha diz a família.
+  it("failed organizations read: no key sent, including another-family keys", async () => {
+
     state.credentials = [google(), openai()];
     state.organizations = [{ id: "org-1", settings: { base_de_conhecimento: { familia: "google" } } }];
     state.falhas.add("organizations");
 
-    for (const ponto of ["embedding_indexar", "embedding_consultar"] as const) {
-      await expect(resolverChaveDeEmbedding("org-1", ponto)).rejects.toBeInstanceOf(
+    for (const point of ["embedding_indexar", "embedding_consultar"] as const) {
+      await expect(resolverChaveDeEmbedding("org-1", point)).rejects.toBeInstanceOf(
         FamiliaDaBaseIlegivelError,
       );
     }
@@ -385,22 +385,22 @@ describe("a família da base não muda porque uma credencial apareceu ou sumiu",
     ).rejects.toBeInstanceOf(FamiliaDaBaseIlegivelError);
   });
 
-  it("a leitura de `ai_knowledge_versions` falhou: nenhuma chave sai, nem a da outra família", async () => {
+  it("failed ai_knowledge_versions read: no key sent, including another-family keys", async () => {
     state.credentials = [google(), openai()];
-    indexou(modeloDeEmbedding("google"));
+    indexed(modeloDeEmbedding("google"));
     state.falhas.add("ai_knowledge_versions");
 
     await expect(resolverChaveDeEmbedding("org-1", "embedding_indexar")).rejects.toBeInstanceOf(
       FamiliaDaBaseIlegivelError,
     );
-    // Controle: com a leitura de pé, a mesma organização segue no Google.
+
     state.falhas.clear();
     expect(await resolverChaveDeEmbedding("org-1", "embedding_indexar")).toMatchObject({
       provedor: "google",
     });
   });
 
-  it("a resposta informativa do cadastro não quebra quando a família não pôde ser lida", async () => {
+  it("informative registration response does not break when the family could not be read", async () => {
     state.credentials = [google()];
     state.falhas.add("organizations");
 

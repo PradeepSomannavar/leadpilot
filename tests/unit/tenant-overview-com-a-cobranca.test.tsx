@@ -15,7 +15,7 @@ const ORG: TenantOrganization = {
   suspended_at: null,
   created_at: "2026-01-01T12:00:00.000Z",
   settings: { plan: "pro" },
-  // Os dados cadastrais que o #1967 passou a carregar no detalhe do tenant.
+
   country: null,
   timezone: null,
   locale: null,
@@ -29,17 +29,17 @@ const COUNTS: TenantCounts = {
   user_count: 1, conversations_count: 0, messages_count: 0, leads_count: 0, orders_count: 0,
   lgpd_requests_pending: 0, ai_invocations_30d: 0, waha_sessions_count: 0,
 };
-const INTEGRACOES = { nuvemshop_status: null, nuvemshop_connected_at: null };
+const INTEGRATIONS = { nuvemshop_status: null, nuvemshop_connected_at: null };
 afterEach(cleanup);
 
-describe("TenantOverview — o badge Plano e a chave da cobrança", () => {
-  it("desligada (padrão): o badge do rótulo antigo segue igual", () => {
-    const { container } = render(<TenantOverview organization={ORG} counts={COUNTS} integrations={INTEGRACOES} />);
+describe("TenantOverview — the Plan badge and billing key", () => {
+  it("off (default): the old label badge remains the same", () => {
+    const { container } = render(<TenantOverview organization={ORG} counts={COUNTS} integrations={INTEGRATIONS} />);
     expect(within(container).getByText("Plan").nextElementSibling?.textContent).toBe("pro");
   });
 
-  it("⭐ ligada: nenhuma linha 'Plano' no overview", () => {
-    const { container } = render(<TenantOverview organization={ORG} counts={COUNTS} integrations={INTEGRACOES} cobrancaLigada />);
+  it("⭐ on: no 'Plan' line in the overview", () => {
+    const { container } = render(<TenantOverview organization={ORG} counts={COUNTS} integrations={INTEGRATIONS} cobrancaLigada />);
     expect(within(container).queryByText("Plan")).toBeNull();
   });
 });

@@ -3,16 +3,16 @@ import { describe, expect, it, vi } from "vitest";
 import { runSilenceSweep, type SilenceSweepDb } from "./silence-sweep";
 
 const ORG = "org-1";
-const NUMERO_A = "numero-a";
-const NUMERO_B = "numero-b";
-const AGENTE_A = "agente-a";
-const AGENTE_B = "agente-b";
+const NUMBER_A = "numero-a";
+const NUMBER_B = "numero-b";
+const AGENT_A = "agente-a";
+const AGENT_B = "agente-b";
 
 interface FakeOpts {
   comCanal: boolean;
 }
 
-function fakeDb({ comCanal }: FakeOpts): { db: SilenceSweepDb; insert: ReturnType<typeof vi.fn> } {
+function fakeDb({ comCanal: withChannel }: FakeOpts): { db: SilenceSweepDb; insert: ReturnType<typeof vi.fn> } {
   const insert = vi.fn(async () => ({ inserted: true }));
   const db: SilenceSweepDb = {
     loadActiveSilencePointers: async () => [
@@ -28,51 +28,51 @@ function fakeDb({ comCanal }: FakeOpts): { db: SilenceSweepDb; insert: ReturnTyp
     loadContactIdsEmCooldown: async () => new Set<string>(),
     insertEnrollment: insert,
   };
-  if (comCanal) {
-    // A conversa de cada silencioso — é o que o adapter de produção tira da
-    // MESMA leitura do silêncio.
+  if (withChannel) {
+
+
     db.loadCanalDoSilencioso = async () => new Map([
-      ["contato-a", NUMERO_A],
-      ["contato-b", NUMERO_B],
+      ["contato-a", NUMBER_A],
+      ["contato-b", NUMBER_B],
     ]);
   }
   return { db, insert };
 }
 
-/** Cada fluxo é armado só pelo agente do SEU número. */
+
 const GATE = {
   loadEnabledPublishedFollowupAgents: async () => [
-    { agentId: AGENTE_A, pointerIds: ["fluxo-a"], channelSessionIds: [NUMERO_A] },
-    { agentId: AGENTE_B, pointerIds: ["fluxo-b"], channelSessionIds: [NUMERO_B] },
+    { agentId: AGENT_A, pointerIds: ["fluxo-a"], channelSessionIds: [NUMBER_A] },
+    { agentId: AGENT_B, pointerIds: ["fluxo-b"], channelSessionIds: [NUMBER_B] },
   ],
 };
 
 const CLOCK = () => new Date("2026-11-03T12:00:00Z");
 
-describe("#3852 — varredura de silêncio escolhe o agente pelo canal da conversa", () => {
-  it("cada fluxo inscreve SÓ o silencioso do seu número, com o agente dele", async () => {
+describe("#3852 — silence sweep selects agents by conversation channel", () => {
+  it("each flow enrolls ONLY its number's silent contacts with its agent", async () => {
     const { db, insert } = fakeDb({ comCanal: true });
 
     const summary = await runSilenceSweep({ db, gateDb: GATE, clock: CLOCK });
 
-    const inscricoes = insert.mock.calls.map(([entrada]) => entrada as {
+    const enrollments = insert.mock.calls.map(([input]) => input as {
       pointer_id: string;
       contact_id: string;
       agent_id: string | null;
     });
-    // Sem o canal, este conjunto tem QUATRO linhas: `fluxo-a` alcança também
-    // `contato-b` (silencioso do número B) e escreve com o agente de A.
+
+
     expect(
-      inscricoes
+      enrollments
         .map((i) => `${i.pointer_id}:${i.contact_id}:${i.agent_id}`)
         .sort(),
     ).toEqual(["fluxo-a:contato-a:agente-a", "fluxo-b:contato-b:agente-b"]);
     expect(summary.enrolled).toBe(2);
-    // O silencioso do número do outro agente não é inscrito — e aparece contado.
+
     expect(summary.skipped_sem_agente_no_canal).toBe(2);
   });
 
-  it("sem o canal disponível (adapter antigo), o comportamento é o de HOJE: os dois fluxos alcançam os dois contatos", async () => {
+  it("legacy channel-unaware adapters retain both-flow/both-contact behavior", async () => {
     const { db, insert } = fakeDb({ comCanal: false });
 
     const summary = await runSilenceSweep({ db, gateDb: GATE, clock: CLOCK });
@@ -80,31 +80,31 @@ describe("#3852 — varredura de silêncio escolhe o agente pelo canal da conver
     expect(insert).toHaveBeenCalledTimes(4);
     expect(summary.enrolled).toBe(4);
     expect(summary.skipped_sem_agente_no_canal).toBe(0);
-    // E o agente pinado é o do fluxo — a decisão por organização, byte a byte.
-    const porFluxo = new Map<string, Set<string | null>>();
-    for (const [entrada] of insert.mock.calls) {
-      const e = entrada as { pointer_id: string; agent_id: string | null };
-      const set = porFluxo.get(e.pointer_id) ?? new Set();
+
+    const byFlow = new Map<string, Set<string | null>>();
+    for (const [inputLocal] of insert.mock.calls) {
+      const e = inputLocal as { pointer_id: string; agent_id: string | null };
+      const set = byFlow.get(e.pointer_id) ?? new Set();
       set.add(e.agent_id);
-      porFluxo.set(e.pointer_id, set);
+      byFlow.set(e.pointer_id, set);
     }
-    expect(porFluxo.get("fluxo-a")).toEqual(new Set([AGENTE_A]));
-    expect(porFluxo.get("fluxo-b")).toEqual(new Set([AGENTE_B]));
+    expect(byFlow.get("fluxo-a")).toEqual(new Set([AGENT_A]));
+    expect(byFlow.get("fluxo-b")).toEqual(new Set([AGENT_B]));
   });
 
-  it("canal conhecido e sem agente nele: o silencioso do número B nunca é inscrito", async () => {
+  it("known channels without agents never enroll number B's silent contact", async () => {
     const { db, insert } = fakeDb({ comCanal: true });
-    // O único agente armando os DOIS fluxos está publicado no número A.
-    const gateSoNoA = {
+
+    const gateOnlyInA = {
       loadEnabledPublishedFollowupAgents: async () => [
-        { agentId: AGENTE_A, pointerIds: ["fluxo-a", "fluxo-b"], channelSessionIds: [NUMERO_A] },
+        { agentId: AGENT_A, pointerIds: ["fluxo-a", "fluxo-b"], channelSessionIds: [NUMBER_A] },
       ],
     };
 
-    const summary = await runSilenceSweep({ db, gateDb: gateSoNoA, clock: CLOCK });
+    const summary = await runSilenceSweep({ db, gateDb: gateOnlyInA, clock: CLOCK });
 
-    const alvos = insert.mock.calls.map(([entrada]) => (entrada as { contact_id: string }).contact_id);
-    expect(alvos).toEqual(["contato-a", "contato-a"]);
+    const targets = insert.mock.calls.map(([inputLocal2]) => (inputLocal2 as { contact_id: string }).contact_id);
+    expect(targets).toEqual(["contato-a", "contato-a"]);
     expect(summary.skipped_sem_agente_no_canal).toBe(2);
   });
 });

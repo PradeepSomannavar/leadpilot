@@ -67,29 +67,29 @@ beforeAll(() => {
   `);
 });
 
-describe("G4-02 — contagens por visão são RLS-scoped", () => {
-  it("agent na visão 'Todas' conta só o escopo (own + fila), NÃO o total da org", () => {
-    // own(CONV_MINE) + fila(CONV_QUEUE) = 2; NÃO conta CONV_OTHER.
+describe("G4-02 — counts per vision are RLS-scoped", () => {
+  it("agent in the 'All' view only counts the scope (own + queue), NOT the total of the org", () => {
+
     expect(countAs(AGENT, ALL)).toBe(2);
   });
 
-  it("manager na visão 'Todas' conta o total da org (org-wide read)", () => {
+  it("manager in the 'All' view counts the total of the org (org-wide read)", () => {
     expect(countAs(MANAGER, ALL)).toBe(3);
   });
 
-  it("prova anti-admin: agent (2) < manager (3) — a contagem herda a RLS do caller", () => {
+  it("anti-admin proof: agent (2) < manager (3) — the count inherits the RLS of the caller", () => {
     expect(countAs(AGENT, ALL)).toBeLessThan(countAs(MANAGER, ALL));
   });
 
-  it("agent 'Fila' = conversas abertas sem dono no escopo dele", () => {
+  it("agent 'Queue' = open conversations with no owner in their scope", () => {
     expect(countAs(AGENT, UNASSIGNED)).toBe(1);
   });
 
-  it("agent 'Minhas' = só as atribuídas a ele", () => {
+  it("agent 'My' = only those assigned to him", () => {
     expect(countAs(AGENT, mineFor(AGENT))).toBe(1);
   });
 
-  it("forçar ?filter=all não vaza: agent não conta a conversa de outro agent", () => {
+  it("forcing ?filter=all does not leak: agent does not count another agent's conversation", () => {
     expect(
       countAs(
         AGENT,

@@ -8,20 +8,18 @@ const fixture = JSON.parse(
   readFileSync("lib/waha/__fixtures__/grupos-noweb-2026.7.2.json", "utf8"),
 ) as { groups: Array<{ id: string; subject: string }> };
 
-/** O WAHA real devolve objeto chaveado por id (Task 0) — não o array cru da fixture. */
-const gruposComoOWahaDevolve = Object.fromEntries(fixture.groups.map((g) => [g.id, g]));
+const groupsAsWahaReturns = Object.fromEntries(fixture.groups.map((g) => [g.id, g]));
 
 let server: Server;
 let base = "";
-let sessao: {
+let session: {
   name: string;
   status: string;
   engine: { engine: string };
   config: { ignore: Record<string, boolean>; webhooks: unknown[] };
 };
-let putsRecebidos: unknown[] = [];
-/** Controla o caso "PUT responde 200 mas não aplica" sem depender de timing (regra do controlador). */
-let ignorarProximoPut = false;
+let putsReceivedItems: unknown[] = [];
+let ignoreNextPut = false;
 
 beforeAll(async () => {
   server = createServer((req, res) => {
@@ -29,14 +27,14 @@ beforeAll(async () => {
     req.on("data", (c) => (body += c));
     req.on("end", () => {
       res.setHeader("content-type", "application/json");
-      if (req.url?.endsWith("/groups")) return res.end(JSON.stringify(gruposComoOWahaDevolve));
-      if (req.url === "/api/sessions/s1" && req.method === "GET") return res.end(JSON.stringify(sessao));
+      if (req.url?.endsWith("/groups")) return res.end(JSON.stringify(groupsAsWahaReturns));
+      if (req.url === "/api/sessions/s1" && req.method === "GET") return res.end(JSON.stringify(session));
       if (req.url === "/api/sessions/s1" && req.method === "PUT") {
         const j = JSON.parse(body);
-        putsRecebidos.push(j);
-        if (!ignorarProximoPut) sessao = { ...sessao, config: j.config };
-        ignorarProximoPut = false;
-        return res.end(JSON.stringify(sessao));
+        putsReceivedItems.push(j);
+        if (!ignoreNextPut) session = { ...session, config: j.config };
+        ignoreNextPut = false;
+        return res.end(JSON.stringify(session));
       }
       if (req.url === "/api/server/version") return res.end(JSON.stringify({ engine: "NOWEB" }));
       res.statusCode = 404;
@@ -48,9 +46,9 @@ beforeAll(async () => {
 });
 afterAll(() => new Promise<void>((r) => server.close(() => r())));
 beforeEach(() => {
-  putsRecebidos = [];
-  ignorarProximoPut = false;
-  sessao = {
+  putsReceivedItems = [];
+  ignoreNextPut = false;
+  session = {
     name: "s1",
     status: "WORKING",
     engine: { engine: "NOWEB" },
@@ -58,55 +56,54 @@ beforeEach(() => {
   };
 });
 
-const cliente = () => new WahaClient(base, "chave-teste");
+const customer = () => new WahaClient(base, "chave-teste");
 
-describe("grupos no cliente do WAHA", () => {
-  it("lista grupos como { chatId, subject } a partir do formato real medido", async () => {
-    const grupos = await cliente().listarGrupos("s1");
-    expect(grupos.length).toBeGreaterThan(0);
-    expect(grupos.length).toBe(fixture.groups.length);
-    for (const g of grupos) {
+describe("WAHA client groups", () => {
+  it("Lists groups as chatId/subject using measured real format", async () => {
+    const groupsLocal = await customer().listarGrupos("s1");
+    expect(groupsLocal.length).toBeGreaterThan(0);
+    expect(groupsLocal.length).toBe(fixture.groups.length);
+    for (const g of groupsLocal) {
       expect(g.chatId).toMatch(/@g\.us$/);
       expect(typeof g.subject === "string" || g.subject === null).toBe(true);
     }
   });
 
-  it("ligar grupos grava ignore.groups=false preservando o resto do config, e confirma relendo", async () => {
-    await expect(cliente().definirRecebimentoDeGrupos("s1", true)).resolves.toBe(true);
-    expect(putsRecebidos).toHaveLength(1);
+  it("Enabling groups stores ignore.groups=false, preserves config and verifies by rereading", async () => {
+    await expect(customer().definirRecebimentoDeGrupos("s1", true)).resolves.toBe(true);
+    expect(putsReceivedItems).toHaveLength(1);
     expect(
-      (putsRecebidos[0] as { config: { ignore: Record<string, boolean>; webhooks: unknown } }).config,
+      (putsReceivedItems[0] as { config: { ignore: Record<string, boolean>; webhooks: unknown } }).config,
     ).toMatchObject({
       ignore: { status: true, broadcast: true, channels: true, groups: false },
       webhooks: [],
     });
   });
 
-  it("I1: pedir o valor que a sessão JÁ tem confirma sem PUT (sem reinício de sessão)", async () => {
-    sessao.config.ignore.groups = false;
-    await expect(cliente().definirRecebimentoDeGrupos("s1", true)).resolves.toBe(true);
-    sessao.config.ignore.groups = true;
-    await expect(cliente().definirRecebimentoDeGrupos("s1", false)).resolves.toBe(true);
-    expect(putsRecebidos).toHaveLength(0);
+  it("I1: requesting the existing value confirms without PUT or session restart", async () => {
+    session.config.ignore.groups = false;
+    await expect(customer().definirRecebimentoDeGrupos("s1", true)).resolves.toBe(true);
+    session.config.ignore.groups = true;
+    await expect(customer().definirRecebimentoDeGrupos("s1", false)).resolves.toBe(true);
+    expect(putsReceivedItems).toHaveLength(0);
   });
 
-  it("devolve false quando o WAHA responde 200 mas o GET não reflete a troca", async () => {
-    ignorarProximoPut = true;
-    await expect(cliente().definirRecebimentoDeGrupos("s1", true)).resolves.toBe(false);
-    // o PUT foi de fato tentado — o caso mede "200 sem efeito", não "PUT nunca aconteceu"
-    expect(putsRecebidos).toHaveLength(1);
+  it("Returns false when WAHA 200 is not reflected by GET", async () => {
+    ignoreNextPut = true;
+    await expect(customer().definirRecebimentoDeGrupos("s1", true)).resolves.toBe(false);
+    expect(putsReceivedItems).toHaveLength(1);
   });
 
-  it("sessão com groups=false continua compatível e a convergência NÃO a reverte", async () => {
-    sessao.config.ignore.groups = false;
-    await cliente().convergirConfigDaSessao("s1");
-    expect(putsRecebidos).toHaveLength(0);
+  it("groups=false remains compatible and convergence does NOT reverse it", async () => {
+    session.config.ignore.groups = false;
+    await customer().convergirConfigDaSessao("s1");
+    expect(putsReceivedItems).toHaveLength(0);
   });
 
-  it("a convergência ainda corrige as outras chaves e preserva groups", async () => {
-    sessao.config.ignore = { status: false, broadcast: true, channels: true, groups: false };
-    await cliente().convergirConfigDaSessao("s1");
-    expect((putsRecebidos[0] as { config: { ignore: Record<string, boolean> } }).config.ignore).toEqual({
+  it("Convergence still fixes other keys while preserving groups", async () => {
+    session.config.ignore = { status: false, broadcast: true, channels: true, groups: false };
+    await customer().convergirConfigDaSessao("s1");
+    expect((putsReceivedItems[0] as { config: { ignore: Record<string, boolean> } }).config.ignore).toEqual({
       status: true,
       broadcast: true,
       channels: true,

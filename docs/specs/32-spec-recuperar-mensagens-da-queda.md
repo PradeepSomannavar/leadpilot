@@ -1,8 +1,8 @@
 ---
-title: "Spec Técnica 32 — Quando o número volta de uma queda, as conversas do período entram sozinhas (só de quem já tem ficha)"
+title: "Technical Spec 32 — When the number returns from a drop, the conversations for the period come in on their own (only for those who already have a record)"
 parent: 00-prd-master.md
 type: spec
-scope: canais (WAHA), importação do histórico, Central
+scope: channels (WAHA), history import, Central
 status: draft
 version: 0.3.0
 owner: arquitetura
@@ -11,312 +11,312 @@ related:
   - 28-spec-status-do-whatsapp-nao-volta.md
 ---
 
-# Spec 32 — Quando o número volta de uma queda, as conversas do período entram sozinhas
+# Spec 32 — When the number comes back from a drop, the period conversations come in alone
 
-Status: **PROPOSTA**. O código citado é o da `main` em `f13d26f6b` (28/10/2026). O estado foi
-medido nesse dia numa instalação em produção, só com leitura, sempre filtrando por
-`organization_id`, numa organização com um número WAHA ativo.
+Status: **PROPOSAL**. The code cited is that of `main` in `f13d26f6b` (28/10/2026). The state was
+measured on that day in a production installation, with reading only, always filtering by
+`organization_id`, in an organization with an active number WAHA.
 
 ## O problema, em duas frases
 
-1. Quando o número cai (a conexão vai para `FAILED` e só volta com QR novo), a empresa continua
-   atendendo pelo celular. Nada do que entra ou sai nesse período chega ao CRM, nem depois que o
-   número volta. O servidor do canal tem essas mensagens, mas ninguém as busca.
-2. A importação do histórico, que já existe, busca essas mensagens, mas só quando alguém aperta o
-   botão. E ela traz **todo mundo**: cria ficha para cada número que falou com o celular. Quem quer
-   só completar as conversas dos clientes do CRM não tem essa opção.
+1. When the number drops (the connection goes to `FAILED` and only returns with a new QR), the company continues
+answering on the cell phone. Nothing that enters or leaves during this period reaches the CRM, not even after the
+number back. The channel server has these messages, but no one searches for them.
+2. The import of the history, which already exists, searches for these messages, but only when someone presses the
+button. And she brings **everyone**: she creates a record for each number she spoke to on her cell phone. Who wants
+just completing CRM customer conversations does not have this option.
 
-## O que foi medido
+## What was measured
 
-### No banco (uma organização, últimos 30 dias, 28/10/2026)
+### At the database (an organization, last 30 days, 10/28/2026)
 
-| # | Medição | Resultado |
+| # | Measurement | Result |
 |---|---|---|
-| B1 | Saídas de `WORKING` do número, pelo par de `channel_session.status_changed` (`from_status = 'WORKING'` até o próximo `to_status = 'WORKING'`) | 147: **142 com menos de 10 s**, 3 entre 10 s e 1 min, **2 de cerca de 24 h** |
-| B2 | As 2 quedas longas | As duas passaram por `FAILED → STOPPED → STARTING → SCAN_QR_CODE` e só voltaram com QR novo |
-| B3 | Mensagens no CRM durante a queda mais recente (24 h) | **0** |
-| B4 | Mensagens no servidor do canal no mesmo período (lidas pela API do WAHA: lista de chats, depois as últimas 100 mensagens de cada chat com atividade) | **pelo menos 7 conversas e 26 mensagens**: 16 recebidas e 10 mandadas pelo aparelho. 6 das 7 pessoas já tinham ficha viva no CRM |
-| B5 | Mensagens recebidas pelo webhook com atraso (`created_at − sent_at`), fora as importadas | 741, todas abaixo de 5 s. Nenhuma chegou atrasada depois dos 142 reinícios curtos |
-| B6 | Prévia da importação de 30 dias, pela tela, na mesma conexão | "Pelo menos 225 conversas, 186 mensagens, 1 áudio e 9 imagens", porque inclui quem não tem ficha |
-| B7 | Configuração da sessão no WAHA | `noweb.store = { enabled: true, fullSync: true }` ("Guardar o histórico anterior à vinculação" ligado) |
+| B1 | Outputs from `WORKING` of the number, by the pair of `channel_session.status_changed` (`from_status = 'WORKING'` until the next `to_status = 'WORKING'`) | 147: **142 less than 10 s**, 3 between 10 s and 1 min, **2 around 24 h** |
+| B2 | The 2 long falls | The two went through `FAILED → STOPPED → STARTING → SCAN_QR_CODE` and only came back with a new QR |
+| B3 | Messages in CRM during the most recent drop (24 h) | **0** |
+| B4 | Messages on the channel server in the same period (read by the WAHA API: list of chats, then the last 100 messages from each chat with activity) | **at least 7 conversations and 26 messages**: 16 received and 10 sent by the device. 6 of the 7 people already had a live record in the CRM |
+| B5 | Messages received by the webhook late (`created_at − sent_at`), other than those imported | 741, all below 5 s. None arrived late after 142 short restarts |
+| B6 | Preview of the 30-day import, via the screen, in the same connection | "At least 225 conversations, 186 messages, 1 audio and 9 images", because it includes those who do not have a record |
+| B7 | Session configuration on WAHA | `noweb.store = { enabled: true, fullSync: true }` ("Save pre-link history" on) |
 
-Leitura: a queda que perde mensagem é a **longa**, que termina em novo pareamento (B1–B3). O
-reinício de segundos não deixou rastro de perda (B5). Recuperar só as fichas do CRM teria trazido
-as 26 mensagens de 6 conversas, e não as 225 conversas da importação inteira (B4, B6).
+Leitura: the drop that loses message is the **long** one, which ends in a new pairing (B1–B3). O
+seconds restart left no trace of loss (B5). Recovering just the CRM records would have brought
+the 26 messages from 6 conversations, not the 225 conversations from the entire import (B4, B6).
 
-### No código
+### In code
 
-| # | Fato | Onde |
+| # | Fact | Where |
 |---|---|---|
-| C1 | A importação tem os estados `previa → rodando → concluida \| erro \| cancelada`; a rota só muda estado e o cron anda uma rodada por minuto | `app/api/v1/channel-sessions/[id]/historico/route.ts`; `app/api/v1/cron/historico-import/route.ts`; `lib/channels/historico/rodada.ts` |
-| C2 | O pedido só aceita `dias ∈ {30, 90, 180, 365}`. A janela é "de `desde` até agora": não há fim (`até`) nem filtro de quem entra. O banco repete a regra no CHECK `dias in (30, 90, 180, 365)` | Zod `corpo` na rota; `importacoes_de_historico` no `supabase/baseline.sql`; `rodada.ts` (`desde: ... - imp.dias * SEGUNDOS_POR_DIA`) |
-| C3 | Para cada chat, a rodada chama `fn_upsert_wa_contact`, que acha a ficha por `wa_lid` e depois pelo telefone (com e sem o nono dígito) e, **se não acha, cria** a ficha (`source = 'whatsapp'`) | `rodada.ts`, `garantirContatoEConversa` |
-| C4 | Antes de gravar, a rodada pergunta `fn_titular_apagado_a_pedido` e pula a conversa de quem pediu apagamento | `rodada.ts` |
-| C5 | Mensagem importada leva `metadata.historico_importado = 'true'`, e a migration 0760 corta por essa chave: não reabre conversa, não abre demanda, não emite `message.received`/`message.sent`/`message.outbound`, não chama IA | `lib/channels/historico/mapear.ts`; bloco da 0760 no `baseline.sql`; cerca `tests/invariants/historico-importado-nao-dispara.test.ts` |
-| C6 | Mensagem repetida não entra duas vezes: a rodada consulta antes de gravar as grafias candidatas do `external_id` (ver C19), e `messages_org_external_id_unique (organization_id, external_id)` pega a corrida | `mapear.ts`; `supabase/baseline.sql` |
-| C7 | Só uma importação `rodando` por conexão: índice único parcial `importacoes_de_historico_uma_rodando_idx` | `supabase/baseline.sql` |
-| C8 | A troca de status grava `channel_sessions.status` e o gatilho emite `channel_session.status_changed` com `from_status`/`to_status`. **Nenhum código consome esse evento**: ele nasce `done`, na lista de "registro" | `lib/waha/ingest.ts` (`handleSessionStatus`); `fn_emit_channel_session_status_changed`, `fn_event_log_e_registro` no baseline; `git grep -n "channel_session.status_changed" origin/main -- lib app workers docker` não devolve nada |
-| C9 | O que reage hoje à volta do número não busca mensagem: fecha o aviso da Central (`sincronizarSaudeDaConexao`), reenvia saídas `queued` (`session-reconciler.ts`) | `lib/channels/health.ts`; `lib/agent-engine/edge/crm/session-reconciler.ts` |
-| C10 | `last_status_change_at` é regravado por várias rotas (reconectar, varredura de saúde). Não serve para saber "fora desde quando" | `app/api/v1/cron/channel-health/route.ts`, rotas de `channel-sessions` |
-| C11 | Achar a ficha pelo telefone **sem criar**: `encontrarContatoPorTelefone` (variantes, `is_merged_into is null`; ver C16). Para chat `@lid` sem telefone, a rodada já tem `resolvePhoneForLid` | `lib/channels/contato-por-telefone.ts`; `rodada.ts` |
-| C12 | Avisos da Central têm `kind` num CHECK único (`agent_inbox_items_kind_check`) | `supabase/baseline.sql` |
+| C1 | The import has the states `previa → rodando → concluida \| erro \| cancelada`; the route only changes state and cron runs one round per minute | `app/api/v1/channel-sessions/[id]/historico/route.ts`; `app/api/v1/cron/historico-import/route.ts`; `lib/channels/historico/rodada.ts` |
+| C2 | The request only accepts `dias ∈ {30, 90, 180, 365}`. The window is "from `desde` until now": there is no end (`até`) and no filter for who enters. The database repeats the rule in CHECK `dias in (30, 90, 180, 365)` | Zod `corpo` on route; `importacoes_de_historico` at `supabase/baseline.sql`; `rodada.ts` (`desde: ... - imp.dias * SEGUNDOS_POR_DIA`) |
+| C3 | For each chat, the round calls `fn_upsert_wa_contact`, who finds the form by `wa_lid` and then by phone (with and without the ninth digit) and, **if he doesn't find it, creates** the form (`source = 'whatsapp'`) | `rodada.ts`, `garantirContatoEConversa` |
+| C4 | Before recording, the round asks `fn_titular_apagado_a_pedido` and skips the conversation of those who requested deletion | `rodada.ts` |
+| C5 | Imported message takes `metadata.historico_importado = 'true'`, and migration 0760 cuts using this key: does not reopen conversation, does not open demand, does not issue `message.received`/`message.sent`/`message.outbound`, does not call IA | `lib/channels/historico/mapear.ts`; 0760 block at `baseline.sql`; fence `tests/invariants/historico-importado-nao-dispara.test.ts` |
+| C6 | Repeated message is not entered twice: the round consults before recording the candidate spellings of `external_id` (see C19), and `messages_org_external_id_unique (organization_id, external_id)` takes the race | `mapear.ts`; `supabase/baseline.sql` |
+| C7 | Only one import `rodando` per connection: partial unique index `importacoes_de_historico_uma_rodando_idx` | `supabase/baseline.sql` |
+| C8 | The status switch writes `channel_sessions.status` and the trigger outputs `channel_session.status_changed` with `from_status`/`to_status`. **No code consumes this event**: it is born `done`, in the "registration" list | `lib/waha/ingest.ts` (`handleSessionStatus`); `fn_emit_channel_session_status_changed`, `fn_event_log_e_registro` in baseline; `git grep -n "channel_session.status_changed" origin/main -- lib app workers docker` returns nothing |
+| C9 | Anyone who reacts to the number today does not search for a message: close the Central notice (`sincronizarSaudeDaConexao`), resend departures `queued` (`session-reconciler.ts`) | `lib/channels/health.ts`; `lib/agent-engine/edge/crm/session-reconciler.ts` |
+| C10 | `last_status_change_at` is rewritten via multiple routes (reconnect, health scan). It's not useful to know "since when" | `app/api/v1/cron/channel-health/route.ts`, `channel-sessions` routes |
+| C11 | Find the form over the phone **without creating**: `encontrarContatoPorTelefone` (variants, `is_merged_into is null`; see C16). For chat `@lid` without a phone, the round already has `resolvePhoneForLid` | `lib/channels/contato-por-telefone.ts`; `rodada.ts` |
+| C12 | Central notices have `kind` in a single CHECK (`agent_inbox_items_kind_check`) | `supabase/baseline.sql` |
 
-### Achados de código da revisão (conferidos)
+### Review code findings (checked)
 
-| # | Fato | Onde |
+| # | Fact | Where |
 |---|---|---|
-| C13 | O CHECK de status só aceita `previa \| rodando \| concluida \| erro \| cancelada`; o índice único só cobre `rodando`; o cron só anda linhas `rodando`; o GET da tela lê só a importação mais recente da conexão | `supabase/baseline.sql` (`importacoes_de_historico`, `importacoes_de_historico_uma_rodando_idx`); `app/api/v1/cron/historico-import/route.ts`; `historico/route.ts` (GET) |
-| C14 | O corte da 0760 também tira o `message.received` que alimenta o follow-up de silêncio e a resposta de campanha; a detecção de "PARE" mora no pós-entrada (`lib/channels/pos-entrada.ts`), que a rodada não chama | comentário do bloco 0760 no baseline; `lib/channels/historico/rodada.ts` (cabeçalho) |
-| C15 | `fn_upsert_wa_conversation_importada` devolve a conversa existente **intocada**: nem `last_message_at`, nem não lidas, nem dono | `supabase/baseline.sql` |
-| C16 | `encontrarContatoPorTelefone` ignora o erro da consulta (erro vira "sem ficha") e não filtra `is_anonymized`; a trava de LGPD da rodada falha fechada | `lib/channels/contato-por-telefone.ts`; `rodada.ts` |
-| C17 | Logo depois de um pareamento novo, `resolvePhoneForLid` devolve `null` (a tabela de `@lid` do canal é povoada por atividade) | `lib/waha/client.ts` |
-| C18 | A varredura de saúde também grava `status` (a cada 5 min), e o gatilho emite o evento nesse momento. Outros escritores (redes sociais, voz) emitem o mesmo evento | `app/api/v1/cron/channel-health/route.ts`; `docker/scheduler/entrypoint.sh`; `lib/channels/social/store.ts`; `app/api/v1/voice/sessions/pair/route.ts` |
-| C19 | O `external_id` do acervo não é idêntico ao do webhook (o sufixo muda). Quem evita a repetição é a consulta por candidatos antes de gravar; o índice único é `DEFERRABLE` e só pega a corrida | `mapear.ts`; `rodada.ts` (`gravarMensagens`) |
-| C20 | Avisos da Central: `kind` num CHECK único reconstruído por migration (cerca `tests/unit/kind-check-migration-x-baseline.test.ts`), política por kind em `POLITICAS_DE_AVISO` (completude cobrada na compilação), texto em `lib/ai/agent-inbox-copy.ts`; deduplicação **não** é geral: só alguns kinds têm índice único parcial próprio (ex.: `agent_inbox_canal_pausado_aberto_unico`); os outros dependem do `not exists` de `insertInboxItem` (`lib/agent-engine/db/repository.ts`), que tem corrida e não atualiza; o destino vem de `ref_kind` (conexão leva à tela de Conexões, só admin) | `lib/ai/inbox-destino.ts`; `supabase/baseline.sql` |
-| C21 | `message.received` é consumido pelo worker de resposta da IA, pelo de sentimento, pelo push, pelas automações, pelo aviso ao dono da carteira, pela conversão de anúncio, pela resposta de campanha e pelo follow-up. O corte da 0760 em `fn_emit_message_event` é por tudo ou nada | `workers/ai-response-worker.handler.ts`, `workers/ai-sentiment-worker.handler.ts`, `lib/notifications/push.handler.ts`, `lib/automation/engine.handler.ts`, `lib/carteira/aviso-ao-dono.ts`, `lib/conversoes/clique-meta.handler.ts`, `lib/campanhas/resposta.handler.ts`, `lib/followup/reactivity.handler.ts` |
-| C22 | No `23505` (mensagem já gravada), o webhook só reacelera o pipeline e retorna: não aplica opt-out, não marca a conversa, não despacha o agente | `lib/waha/ingest.ts`, bloco "inbound ja ingerido" |
-| C23 | `channel_sessions.phone_number` só é gravado pelo GET da conexão (abertura da tela de Conexões); `handleSessionStatus` e a varredura de saúde não gravam | `app/api/v1/channel-sessions/[id]/route.ts`; `lib/waha/ingest.ts`; `app/api/v1/cron/channel-health/route.ts` |
-| C24 | `importacoes_de_historico.dias` é `not null`, e os CHECKs de `dias` e `status` são inline e sem nome | `supabase/baseline.sql`, `create table if not exists public.importacoes_de_historico` |
+| C13 | Status CHECK only accepts `previa \| rodando \| concluida \| erro \| cancelada`; the unique index only covers `rodando`; cron only runs lines `rodando`; the screen's GET only reads the most recent import from the connection | `supabase/baseline.sql` (`importacoes_de_historico`, `importacoes_de_historico_uma_rodando_idx`); `app/api/v1/cron/historico-import/route.ts`; `historico/route.ts` (GET) |
+| C14 | Cutting 0760 also removes the `message.received` that feeds the silent follow-up and campaign response; the "STOP" detection lives in the post-entry (`lib/channels/pos-entrada.ts`), which the round does not call | comment from block 0760 in the baseline; `lib/channels/historico/rodada.ts` (header) |
+| C15 | `fn_upsert_wa_conversation_importada` returns the existing conversation **untouched**: neither `last_message_at`, nor unread, nor owned | `supabase/baseline.sql` |
+| C16 | `encontrarContatoPorTelefone` ignores the query error (error becomes "no record") and does not filter `is_anonymized`; round LGPD lock fails closed | `lib/channels/contato-por-telefone.ts`; `rodada.ts` |
+| C17 | Immediately after a new pairing, `resolvePhoneForLid` returns `null` (the channel's `@lid` table is populated by activity) | `lib/waha/client.ts` |
+| C18 | The health scan also records `status` (every 5 min), and the trigger emits the event at that time. Other writers (social media, voice) broadcast the same event | `app/api/v1/cron/channel-health/route.ts`; `docker/scheduler/entrypoint.sh`; `lib/channels/social/store.ts`; `app/api/v1/voice/sessions/pair/route.ts` |
+| C19 | The `external_id` of the collection is not identical to that of the webhook (the suffix changes). What avoids repetition is the consultation by candidates before recording; the unique index is `DEFERRABLE` and only gets the race | `mapear.ts`; `rodada.ts` (`gravarMensagens`) |
+| C20 | Central Warnings: `kind` in a single CHECK reconstructed by migration (about `tests/unit/kind-check-migration-x-baseline.test.ts`), policy by kind in `POLITICAS_DE_AVISO` (completeness charged at compilation), text in `lib/ai/agent-inbox-copy.ts`; deduplication is **not** general: only some kinds have their own unique partial index (e.g.: `agent_inbox_canal_pausado_aberto_unico`); the others depend on `not exists` of `insertInboxItem` (`lib/agent-engine/db/repository.ts`), which is running and does not update; the destination comes from `ref_kind` (connection leads to the Connections screen, admin only) | `lib/ai/inbox-destino.ts`; `supabase/baseline.sql` |
+| C21 | `message.received` is consumed by the AI response worker, the sentiment worker, the push worker, the automations, the notification to the wallet owner, the ad conversion, the campaign response and the follow-up. The 0760 cut at `fn_emit_message_event` is all or nothing | `workers/ai-response-worker.handler.ts`, `workers/ai-sentiment-worker.handler.ts`, `lib/notifications/push.handler.ts`, `lib/automation/engine.handler.ts`, `lib/carteira/aviso-ao-dono.ts`, `lib/conversoes/clique-meta.handler.ts`, `lib/campanhas/resposta.handler.ts`, `lib/followup/reactivity.handler.ts` |
+| C22 | At `23505` (message already recorded), the webhook only reaccelerates the pipeline and returns: does not apply opt-out, does not mark the conversation, does not dispatch the agent | `lib/waha/ingest.ts`, block "inbound already ingested" |
+| C23 | `channel_sessions.phone_number` is only recorded by GET of the connection (opening the Connections screen); `handleSessionStatus` and health scan don't record | `app/api/v1/channel-sessions/[id]/route.ts`; `lib/waha/ingest.ts`; `app/api/v1/cron/channel-health/route.ts` |
+| C24 | `importacoes_de_historico.dias` is `not null`, and the CHECKs of `dias` and `status` are inline and unnamed | `supabase/baseline.sql`, `create table if not exists public.importacoes_de_historico` |
 
-## O que muda
+## What changes
 
-### 1. A importação ganha "só contatos do CRM" e uma janela com fim
+### 1. The import gains "CRM contacts only" and a window with an end
 
-- **Escopo** novo: `todos` (o de hoje) ou `so_crm`. Ele é escolhido na ação `previa` e vale para a
-  `importar` dessa mesma linha.
-- Com `so_crm`, a conversa do canal só entra se o chat casar com uma **ficha viva** da organização:
-  `is_merged_into is null`, `is_anonymized = false` e sem pedido de apagamento (C4).
-  - O casamento usa, nesta ordem: o `wa_lid` da ficha; o telefone do chat; os telefones que as
-    próprias mensagens trazem (`remoteJidAlt`); `resolvePhoneForLid` (que pode estar vazio logo
-    depois de um pareamento novo, C17). Telefones comparados com as variantes do nono dígito.
-    Toda consulta filtra `organization_id` da importação.
-  - **Falha fechada:** erro na consulta da ficha para a rodada com `erro` (como a trava de LGPD),
-    nunca vira "sem ficha" (C16). Por isso a busca não usa `encontrarContatoPorTelefone` como está.
-  - Não cria ficha e não altera a ficha achada (nem nome, nem `source_metadata`). Chat sem ficha
-    conta em `mensagens_ignoradas`.
-  - Chat ignorado pelo escopo **não gasta** o teto de conversas por rodada (`TETO_PADRAO`): só a
-    conversa que entra conta. Sem isso, uma recuperação de 6 conversas no meio de 200 chats levaria
-    dezenas de minutos.
-- **Janela com fim:** a importação passa a ter `desde` e `ate`. A manual continua "de N dias até
-  agora" (`dias` preenchido, `desde`/`ate` vazios). A automática (item 2) usa `desde`/`ate` e deixa
-  `dias` vazio.
-  - O cliente do canal só filtra `timestamp >= desde` no servidor (`lib/waha/client.ts`); `ate` é
-    filtro **local**, na rodada, e a mensagem cortada continua contando em `lidas` (o offset do
-    cursor depende disso).
-  - A rodada não grava mensagem fora de `[desde, ate)`.
-- **Prévia:** respeita o escopo. `calcularPrevia` passa a receber o cliente administrador e o
-  `organization_id` para resolver as fichas. Com `so_crm`, conta só o que casaria; a resolução de
-  `@lid` gasta do mesmo teto de chamadas da prévia (100).
-- **Tela:** opção **"Só contatos do CRM"**, ligada por padrão; a prévia mostra o número do escopo
-  escolhido.
-- Repetida não entra (C19); grupo e status ficam fora; só imagem e áudio baixam; só administrador
-  inicia a manual.
+- **New scope**: `todos` (today's) or `so_crm`. It is chosen in action `previa` and is valid for
+  `importar` from that same line.
+- With `so_crm`, the channel conversation only enters if the chat matches a **live record** of the organization:
+  `is_merged_into is null`, `is_anonymized = false` and without deletion request (C4).
+  - Marriage uses, in this order: the `wa_lid` of the form; the chat phone number; the telephones that
+    own messages bring (`remoteJidAlt`); `resolvePhoneForLid` (which may be empty soon
+    after a new pairing, C17). Phones compared to ninth digit variants.
+    Every query filters `organization_id` from the import.
+  - **Closed failure:** error in querying the form for the round with `erro` (such as the LGPD lock),
+    never becomes "no record" (C16). That's why the search doesn't use `encontrarContatoPorTelefone` as is.
+  - Does not create a record and does not change the found record (neither name nor `source_metadata`). Chat without registration
+    account at `mensagens_ignoradas`.
+  - Chat ignored by the scope **does not spend** the conversation cap per round (`TETO_PADRAO`): only
+    conversation that comes in counts. Without this, a recovery of 6 conversations out of 200 chats would take
+    tens of minutes.
+- **Window with end:** the import now has `desde` and `ate`. The manual continues "from N days until
+  now" (`dias` filled in, `desde`/`ate` empty). The automatic (item 2) uses `desde`/`ate` and leaves
+  `dias` empty.
+  - The channel client only filters `timestamp >= desde` on the server (`lib/waha/client.ts`); `ate` is
+    **local** filter, in the round, and the cut message continues counting at `lidas` (the offset of the
+    cursor depends on it).
+  - Round does not write message outside `[desde, ate)`.
+- **Preview:** respects the scope. `calcularPrevia` starts to receive the administrator client and the
+  `organization_id` to solve the chips. With `so_crm`, only count what would marry; the resolution of
+  `@lid` spends from the same call limit as the preview (100).
+- **Screen:** option **"CRM contacts only"**, on by default; the preview shows the scope number
+  chosen.
+- Repeated does not enter (C19); group and status are left out; only image and audio download; admin only
+  start the manual.
 
-### 2. Volta de uma queda dispara a recuperação sozinha
+### 2. Coming back from a fall triggers recovery on its own
 
-- **Queda** = o par de `channel_session.status_changed` de uma conexão: a saída
-  (`from_status = 'WORKING'`) e a próxima volta (`to_status = 'WORKING'`) da mesma
-  `channel_session_id`. Nunca `last_status_change_at` (C10).
-  - Só queda de **5 minutos ou mais** (B1, B5).
-  - Os eventos podem vir do webhook ou da varredura de saúde, que tem até 5 minutos de atraso
-    (C18). Por isso a janela começa **10 minutos antes** do evento de saída e **termina no evento de
-    volta** (`ate` = instante do evento de volta, nunca depois). O que chegou entre a volta real e
-    o evento atrasado veio pelo webhook ao vivo. Uma margem para frente faria a recuperação gravar
-    primeiro uma mensagem ao vivo, e o webhook, ao ver a repetida (`23505` em `lib/waha/ingest.ts`),
-    não aplicaria os efeitos nem chamaria o agente: a mensagem ficaria sem resposta.
-  - Cada queda vira **uma** importação. Janelas que se sobrepõem não se juntam: a mensagem repetida
-    não entra duas vezes (C19), e juntar a janela de uma importação que já começou deslocaria o
-    cursor (`rodada.ts` fixa `desde` na primeira rodada).
-  - Queda sem volta ainda não dispara nada.
-- **Quem dispara:** o cron `historico-import` (que hoje só lê `importacoes_de_historico`) ganha um
-  passo antes das rodadas:
-  - lê `event_log` **por organização operante** (o índice é `(organization_id, event_type,
-    created_at desc)`), `event_type = 'channel_session.status_changed'`, com o **evento de volta**
-    nos últimos **7 dias** (queda cuja volta é mais antiga não é recuperada sozinha; `event_log`
-    não tem expurgo, C8);
-  - o `channel_session_id` do payload é dado do evento: só vale se existir
+- **Drop** = the `channel_session.status_changed` pair of a connection: the output
+(`from_status = 'WORKING'`) and the next lap (`to_status = 'WORKING'`) of the same
+  `channel_session_id`. Never `last_status_change_at` (C10).
+  - Only drop of **5 minutes or more** (B1, B5).
+  - Events can come from the webhook or health scan, which are up to 5 minutes late
+    (C18). Therefore the window starts **10 minutes before** the exit event and **ends at the exit event.
+    back** (`ate` = moment of the back event, never after). What arrived between the real return and
+    the delayed event came via the live webhook. A margin forward would make the recovery record
+    first a live message, and the webhook, when seeing the repeated (`23505` in `lib/waha/ingest.ts`),
+    it would not apply the effects or call the agent: the message would remain unanswered.
+  - Every fall becomes **an** import. Overlapping windows do not merge: the message repeated
+    does not enter twice (C19), and joining the window of an import that has already started would move the
+    cursor (`rodada.ts` sets `desde` in the first round).
+  - Fall without return still doesn't trigger anything.
+- **Whoever fires:** the cron `historico-import` (which today only reads `importacoes_de_historico`) gets a
+  step before rounds:
+  - reads `event_log` **per operating organization** (the index is `(organization_id, event_type,
+    created_at desc)`), `event_type = 'channel_session.status_changed'`, with the **event back**
+    in the last **7 days** (a fall whose return is older is not recovered alone; `event_log`
+    there is no purge, C8);
+  - the `channel_session_id` of the payload is event data: only valid if it exists
     `channel_sessions.id = payload.channel_session_id and organization_id = event_log.organization_id
     and provider = 'waha' and archived_at is null`;
-  - conexão de outro provedor (redes sociais, voz) não dispara.
-- **O número precisa ser o mesmo.** O `phone_number` dos eventos **não** prova isso: o webhook e a
-  varredura de saúde não gravam o número; quem grava é a abertura da tela de Conexões. Por isso a
-  importação da queda nasce com o número da conexão naquele momento, e **antes de começar** o cron
-  lê o número ao vivo (`getVerifiedSession` + `numeroObservadoDaSessao`, `lib/channels/numero-observado.ts`)
-  e compara com as variantes do nono dígito:
-  - igual → segue;
-  - diferente → a importação vira `cancelada` com o motivo "o número da conexão mudou", e abre o
-    aviso do item 4;
-  - não foi possível ler (canal fora, erro) → continua `aguardando` e tenta na próxima passada; se
-    passar **60 minutos** sem conseguir, `cancelada` com o motivo, e o aviso. Nunca começa sem
-    confirmar.
-- **Uma por queda, garantido no banco:** a importação guarda o id do evento de saída
-  (`evento_de_saida_id`), com índice único parcial. Duas passadas ao mesmo tempo não criam duas
-  (`23505` tratado como "já existe").
-- **Espera:** estado novo **`aguardando`** (troca do CHECK, de `StatusDaImportacao` em `rodada.ts`
-  e das transições da rota). A importação da queda nasce `aguardando`. O cron a promove com
-  `update ... set status = 'rodando' where id = ... and status = 'aguardando'`, e o `23505` do índice
-  `importacoes_de_historico_uma_rodando_idx` (outra já `rodando` na conexão) deixa a linha
-  `aguardando` para a próxima passada, sem erro.
-  - `cancelar` aceita `aguardando`.
-  - Enquanto a da queda está `aguardando` ou `rodando`, a importação manual dessa conexão fica
-    indisponível (a rota já responde 409, "Já há uma importação em andamento"). A tela diz isso e
-    mostra a recuperação em curso; o GET passa a ler a manual mais recente **e** a da queda
-    aberta, em vez de só a mais recente (C13).
-- Conexão com "Guardar o histórico" **desligado**: não há o que buscar. Nenhuma importação; abre o
-  aviso do item 4 com o motivo.
-- Escopo sempre `so_crm`. Origem gravada `queda` (as que existem viram `manual`).
-- Audit: o início automático grava `channel.historico_import_started` com ator sistema
-  (`actorUserId` ausente) e `origem = queda`; o fim já é auditado pelo cron. Só audita quando criou
-  a importação (passada sem queda nova não audita).
+  - connection from another provider (social networks, voice) does not work.
+- **The number needs to be the same.** The `phone_number` of the events **doesn't** prove this: the webhook and the
+  health scan does not record the number; who records is the opening of the Connections screen. That's why the
+  drop import starts with the connection number at that moment, and **before starting** the cron
+  reads the number live (`getVerifiedSession` + `numeroObservadoDaSessao`, `lib/channels/numero-observado.ts`)
+  and compares with the ninth digit variants:
+  - equal → follows;
+  - different → the import becomes `cancelada` with the reason "the connection number has changed", and opens the
+    notice of item 4;
+  - could not read (channel out, error) → continue `aguardando` and try on the next pass; if
+    spend **60 minutes** without being able to, `cancelada` with the reason, and the warning. Never start without
+    confirm.
+- **One per drop, guaranteed in the database:** the import stores the output event id
+  (`evento_de_saida_id`), with partial unique index. Two passes at the same time do not create two
+  (`23505` treated as "already exists").
+- **Wait:** new status **`aguardando`** (CHECK change, from `StatusDaImportacao` to `rodada.ts`
+  and route transitions). The import of the fall is born `aguardando`. Cron promotes it with
+  `update ... set status = 'rodando' where id = ... and status = 'aguardando'`, and the `23505` of the index
+  `importacoes_de_historico_uma_rodando_idx` (another one already `rodando` on the connection) leaves the line
+  `aguardando` for the next pass, no error.
+  - `cancelar` accepts `aguardando`.
+  - While the drop is `aguardando` or `rodando`, manual import of this connection is
+    unavailable (the route already responds 409, "An import is already in progress"). The screen says this and
+    shows ongoing recovery; GET starts reading the most recent manual **and** the one from the fall
+    open, instead of just the most recent one (C13).
+- Connection with "Save history" **off**: there is nothing to search for. No imports; open the
+  notice in item 4 with the reason.
+- Scope always `so_crm`. Origin recorded `queda` (those that exist become `manual`).
+- Audit: automatic start records `channel.historico_import_started` with system actor
+  (`actorUserId` absent) and `origem = queda`; the end is already audited by cron. Only audit when created
+  import (passed without new drop not audited).
 
-### 3. A mensagem recuperada tem o efeito de "o cliente respondeu", sem resposta automática
+### 3. The retrieved message has the effect of "the customer responded", without an automatic response
 
-A 0760 corta tudo de uma importação de meses (C5, C14). A recuperação da queda **também não emite
-`message.received`**, porque esse evento é o gatilho de quem responde e notifica: o worker de
-resposta da IA (`workers/ai-response-worker.handler.ts`), o de sentimento (chamada paga de
-modelo), o push, as automações do cliente (`lib/automation/engine.handler.ts`), o aviso ao dono da
-carteira e a conversão de anúncio. O corte da 0760 é por tudo ou nada; não há corte por consumidor.
+The 0760 cuts everything from an import of months (C5, C14). Fall recovery **also does not issue
+`message.received`**, because this event is the trigger for whoever responds and notifies: the
+response from the AI (`workers/ai-response-worker.handler.ts`), the sentiment one (paid call from
+model), push, customer automation (`lib/automation/engine.handler.ts`), notification to the owner of the
+portfolio and ad conversion. The 0760 cut is all or nothing; there is no cut per consumer.
 
-Por isso a rodada da queda, depois de gravar cada mensagem **recebida**, chama **direto** só os
-efeitos de "o cliente respondeu":
+That's why the drop round, after recording each **received** message, calls **directly** only the
+effects of "the customer responded":
 
-| Efeito | Na recuperação da queda | Quem faz (o mesmo da ingestão) |
+| Effect | In recovery from the fall | Who does (the same as ingestion) |
 |---|---|---|
-| Detecção de "PARE" (`lib/opt-out/deteccao.ts`), com o bloqueio e o fechamento de negócios e demandas de quem pediu parar | **roda** | `aplicarOptOut` em `lib/channels/pos-entrada.ts` (hoje privada: exportar uma entrada só com os efeitos permitidos) |
-| Resposta à campanha | **roda** | `avaliarCampanha` (`pos-entrada.ts`) e `aplicarRespostaNaCampanha` (`lib/campanhas/resposta.ts`) |
-| Follow-up de silêncio para, porque o cliente respondeu | **roda** | `applyReactivityEvent` (`lib/followup/reactivity.ts`) com a linha do evento montada em memória, sem gravar em `event_log`, e `aplicarTextoNosFollowups` |
-| A conversa sobe na caixa: `last_message_at` (com `greatest`, então mensagem mais velha não desce a conversa), prévia e não lidas (+1 por recebida recuperada) | **roda** | `marcarConversaComMensagem` (`lib/channels/marcar-conversa.ts`) |
-| IA responde, despacho do agente, roteador, sentimento, demanda nova, automações, webhook de saída, push, aviso ao dono, conversão | **não** | `message.received` não é emitido; `pedirDespachoDoAgente`, `abrirDemanda` e `drenarEventosDoInbound` não são chamados |
+| Detection of "STOP" (`lib/opt-out/deteccao.ts`), with the blocking and closing of businesses and demands from those who asked to stop | **wheel** | `aplicarOptOut` in `lib/channels/pos-entrada.ts` (today private: export an entry with only the allowed effects) |
+| Campaign response | **wheel** | `avaliarCampanha` (`pos-entrada.ts`) and `aplicarRespostaNaCampanha` (`lib/campanhas/resposta.ts`) |
+| Silence follow-up stops, because the customer responded | **wheel** | `applyReactivityEvent` (`lib/followup/reactivity.ts`) with the event line mounted in memory, without writing to `event_log`, and `aplicarTextoNosFollowups` |
+| The conversation goes up in the box: `last_message_at` (with `greatest`, so an older message does not go down the conversation), preview and unread (+1 per received received) | **wheel** | `marcarConversaComMensagem` (`lib/channels/marcar-conversa.ts`) |
+| AI responds, agent dispatch, router, sentiment, new demand, automations, outbound webhook, push, notice to owner, conversion | **no** | `message.received` is not output; `pedirDespachoDoAgente`, `abrirDemanda` and `drenarEventosDoInbound` are not called |
 
-Regras dos mesmos efeitos na ingestão, que a recuperação repete:
-- canal pausado: nenhum efeito (`idsDosCanaisDesativados`, `lib/channels/desativado.ts`, a régua
-  única);
-- contato pessoal (`is_personal`, spec 21): nenhum efeito, como em `pos-entrada.ts`;
-- mensagem **enviada pelo aparelho** (`fromMe`) recuperada entra na conversa e não tem efeito, mas
-  conta como "a equipe respondeu" para o aviso do item 4.
+Rules of the same effects on ingestion, which recovery repeats:
+- channel paused: no effect (`idsDosCanaisDesativados`, `lib/channels/desativado.ts`, the ruler
+  single);
+- personal contact (`is_personal`, spec 21): no effect, as in `pos-entrada.ts`;
+- message **sent by the device** (`fromMe`) recovered enters the conversation and has no effect, but
+  counts as "the team responded" to the notice in item 4.
 
-A conversa que **não** existia nasce como hoje (`fn_upsert_wa_conversation_importada`: fechada e
-sem dono, C15). Quem avisa a equipe sobre ela é o aviso "cliente sem resposta" do item 4.
+The conversation that **didn't** exist is born as it is today (`fn_upsert_wa_conversation_importada`: closed and
+ownerless, C15). The person who notifies the team about it is the "unresponsive customer" notice in item 4.
 
-A importação **manual** fica como hoje (corta tudo, nenhum efeito).
+The **manual** import is as it is today (cuts everything, no effect).
 
-### 4. Quem precisa saber fica sabendo, e o laço se fecha
+### 4. Whoever needs to know gets to know, and the bond closes
 
-Dois `kinds` novos na Central. Cada um entra:
-- no CHECK único `agent_inbox_items_kind_check` (o bloco de reconstrução que o baseline já tem,
-  cerca `tests/unit/kind-check-migration-x-baseline.test.ts`);
-- na união `InboxKind` (`lib/agent-engine/db/repository.ts`), em `POLITICAS_DE_AVISO`
-  (`lib/ai/inbox-destino.ts`, completude cobrada na compilação), no texto
-  (`lib/ai/agent-inbox-copy.ts`) e no som por kind (cerca `tests/unit/sons-dos-avisos.test.ts`);
-- com **índice único parcial próprio** `(organization_id, ref_id) where kind = '<kind>' and status =
-  'open'`, como `agent_inbox_canal_pausado_aberto_unico`. O `not exists` de `insertInboxItem` não
-  basta: tem corrida e não atualiza.
+Two new `kinds` at Central. Each enters:
+- no single CHECK `agent_inbox_items_kind_check` (the reconstruction block that the baseline already has,
+  about `tests/unit/kind-check-migration-x-baseline.test.ts`);
+- in the union `InboxKind` (`lib/agent-engine/db/repository.ts`), in `POLITICAS_DE_AVISO`
+  (`lib/ai/inbox-destino.ts`, completeness charged in compilation), in the text
+  (`lib/ai/agent-inbox-copy.ts`) and in sound by kind (about `tests/unit/sons-dos-avisos.test.ts`);
+- with **its own partial unique index** `(organization_id, ref_id) where kind = '<kind>' and status =
+  'open'`, como `agent_inbox_canal_pausado_aberto_unico`. O `not exists` de `insertInboxItem` no
+  is enough: it is running and does not update.
 
-Os avisos:
-- **Resumo da recuperação** (`ref_kind = channel_session`, ref = a conexão; vai para o
-  administrador, como os outros avisos de conexão). Um aberto por conexão: nova queda com o aviso
-  ainda aberto **atualiza** o mesmo aviso (código novo, um upsert sobre o índice único). Textos:
-  - concluída com mensagens: "Recuperamos N mensagens de M conversas do período em que o número
-    ficou fora (<início> a <fim>)";
-  - terminou em `erro`: "A recuperação das conversas da queda parou: <erro resumido>", com o atalho
-    para a tela de Conexões;
-  - número mudou, número não confirmado em 60 minutos, ou "Guardar o histórico" desligado: o
-    motivo, sem importação.
-  - Concluída com 0 mensagens: nenhum aviso. Fecha quando o administrador o resolve, ou sozinho
-    quando uma recuperação seguinte da mesma conexão conclui.
-- **Cliente sem resposta na queda** (`ref_kind = conversation`, ref = a conversa). Público: quem
-  pode ver a conversa, papel mínimo `agent`, pelo mesmo destino dos avisos de conversa
-  (`resolverDestinosDosAvisos`); não há "dono" a quem mandar, porque a conversa recuperada pode não
-  ter. Um por conversa cuja última mensagem recuperada é do cliente e não tem mensagem da equipe
-  depois dela (nem pelo aparelho). Fecha sozinho quando sai uma resposta na conversa.
+Warnings:
+- **Recovery Summary** (`ref_kind = channel_session`, ref = the connection; goes to the
+  administrator, like the other connection prompts). One open per connection: new drop with warning
+  still open **updates** the same warning (new code, an upsert on the unique index). Texts:
+  - concluded with messages: "We retrieved N messages from M conversations from the period in which the number
+    was left out (<início> to <fim>)";
+  - ended in `erro`: "Recovery of crash conversations stopped: <erro resumido>", with the shortcut
+    to the Connections screen;
+  - number changed, number not confirmed within 60 minutes, or "Save history" turned off: o
+    reason, without import.
+  - Completed with 0 messages: no warning. Closes when the administrator resolves it, or on its own
+    when a subsequent recovery of the same connection completes.
+- **Customer unresponsive when dropped** (`ref_kind = conversation`, ref = the conversation). Audience: who
+  can see the conversation, minimal role `agent`, by the same destination as the conversation notices
+  (`resolverDestinosDosAvisos`); there is no "owner" to send it to, because the recovered conversation may not
+  have. One per conversation whose last message retrieved is from the customer and has no message from the team
+  after it (not even through the device). It closes by itself when a response comes out in the conversation.
 
-Schema (migration nova, apêndice idempotente no `supabase/baseline.sql`, linha `-- manifest:`;
-número por `pnpm checar:colisao-de-migration`):
-- `importacoes_de_historico`: colunas `escopo` (`todos | so_crm`, default `todos`), `origem`
-  (`manual | queda`, default `manual`), `desde`, `ate`, `evento_de_saida_id` (índice único parcial
+Schema (new migration, idempotent appendage at `supabase/baseline.sql`, line `-- manifest:`;
+number by `pnpm checar:colisao-de-migration`):
+- `importacoes_de_historico`: columns `escopo` (`todos | so_crm`, default `todos`), `origem`
+  (`manual | queda`, default `manual`), `desde`, `ate`, `evento_de_saida_id` (unique partial index
   `where evento_de_saida_id is not null`), `numero_esperado`;
 - `alter column dias drop not null`;
-- os CHECKs de `dias` e `status` são **inline e sem nome** no baseline, então o Postgres os chamou
-  `importacoes_de_historico_dias_check` e `importacoes_de_historico_status_check`: `drop constraint
-  if exists` por esses nomes e `add constraint` com o mesmo nome. O vocabulário só cresce
-  (`aguardando` entra; nenhum sai), e cada constraint é definida uma só vez no baseline (cercas
-  `baseline-constraint-reconstruida` e `migrations-nao-encolhem-vocabulario`). O CHECK de `dias`
-  passa a ser `(dias in (30, 90, 180, 365) and desde is null and ate is null) or (dias is null and
-  desde is not null and ate is not null and desde < ate)`. As linhas existentes cumprem os dois
-  (todas têm `dias` válido e `desde`/`ate` vazios);
-- os dois `kinds` e os dois índices únicos parciais.
+- the CHECKs of `dias` and `status` are **inline and unnamed** in the baseline, so the Postgres called them
+  `importacoes_de_historico_dias_check` and `importacoes_de_historico_status_check`: `drop constraint
+  if exists` by those names and `add constraint` with the same name. Vocabulary only grows
+  (`aguardando` enters; none exits), and each constraint is defined only once in the baseline (about
+  `baseline-constraint-reconstruida` and `migrations-nao-encolhem-vocabulario`). `dias`'S CHECK
+  becomes `(dias in (30, 90, 180, 365) and desde is null and ate is null) or (dias is null and
+  desde is not null and ate is not null and desde < ate)`. The existing lines fulfill both
+  (all have valid `dias` and empty `desde`/`ate`);
+- the two `kinds` and the two partial unique indexes.
 
-As importações que já existem ficam `escopo = todos`, `origem = manual`. Fragmento em `.changes/`.
+Imports that already exist are `escopo = todos`, `origem = manual`. Fragment in `.changes/`.
 
-## Fora desta spec (de propósito)
+## Outside this spec (on purpose)
 
-- Trazer quem não tem ficha na recuperação automática.
-- A IA responder mensagem antiga.
-- Meta e Zernio (não têm importação do histórico).
-- Queda que voltou antes de qualquer registro de status (sem o par de eventos, não há o que medir).
-- Evitar a queda em si.
-- Vídeo, documento e figurinha antigos.
+- Bring those who do not have a record into automatic recovery.
+- The AI responds to an old message.
+- Meta and Zernio (do not have history import).
+- Drop that returned before any status record (without the event pair, there is nothing to measure).
+- Avoid the fall itself.
+- Old video, document and sticker.
 
-## Como provar
+## How to prove it
 
-Cada caso com a sabotagem que o deixa vermelho.
+Every case with the sabotage that makes you blush.
 
-- **Escopo `so_crm` (unidade da rodada, canal simulado):** chats que casam por telefone, por `@lid`
-  com `wa_lid` da ficha e por `remoteJidAlt` entram; chat sem ficha, de ficha mesclada, anonimizada,
-  com pedido de apagamento ou de **outra organização** não entra; nenhuma ficha é criada nem
-  alterada; chat ignorado não gasta o teto da rodada. *Sabotagem:* chamar `fn_upsert_wa_contact` em
-  `so_crm` (nasce ficha); tirar o filtro de `is_anonymized`; tirar o filtro de organização.
-- **Falha fechada:** a busca da ficha devolve erro → a rodada termina em `erro`, nenhuma mensagem
-  pulada em silêncio. *Sabotagem:* usar `encontrarContatoPorTelefone` como está.
-- **Janela:** mensagem no instante `ate` ou depois não entra, e continua contando em `lidas`.
-  *Sabotagem:* ignorar `ate`.
-- **Prévia `so_crm`:** com 3 chats e 1 ficha, a prévia conta 1. *Sabotagem:* contar todos.
-- **Disparo:** par com 4 min → nada; 6 min → 1 importação `aguardando` com `desde` = saída − 10 min
-  e `ate` = volta; o mesmo par em duas passadas simultâneas → 1 (índice único); duas quedas
-  sobrepostas → 2 importações, e a mensagem do trecho comum entra uma vez; `channel_session_id` do
-  payload de outra organização → nada; conexão `zernio_social` → nada; volta há 8 dias → nada.
-  *Sabotagem:* usar `last_status_change_at`; tirar o índice único; tirar o filtro de provedor; ler o
-  `channel_session_id` sem conferir a organização.
-- **Número:** número ao vivo diferente do esperado (com `phone_number` da conexão **igual** nos dois
-  eventos) → `cancelada` e 1 aviso; número ilegível → segue `aguardando`, e depois de 60 min
-  `cancelada` e aviso. *Sabotagem:* comparar o `phone_number` dos eventos.
-- **Espera:** com uma manual `rodando`, a da queda fica `aguardando` (o `23505` da promoção não vira
-  erro), a tela mostra a manual e a recuperação, e a da queda começa quando a manual termina.
-  *Sabotagem:* criar a da queda como `previa`.
-- **Efeitos da queda:** mensagem recuperada "PARE" bloqueia o contato; mensagem recuperada para o
-  follow-up de silêncio pendente e marca a resposta da campanha; a conversa existente sobe e ganha
-  não lida; contato pessoal e canal pausado: nenhum efeito. **E zero linhas** de `message.received`,
-  `message.sent`, `message.outbound` e `ai_agent.dispatch_requested` em `event_log` geradas pela
-  recuperação. *Sabotagem:* deixar o corte da 0760 igual para `origem = queda` (o follow-up sai);
-  afrouxar o corte para `origem = queda` (aparece `message.received`).
-- **Corrida com o webhook:** mensagem com instante depois de `ate` chega pelo webhook enquanto a
-  recuperação roda → a recuperação não a grava, e ela recebe os efeitos e o despacho normais.
-  *Sabotagem:* `ate` = volta + 5 min.
-- **Avisos:** concluída com mensagens → 1 resumo; segunda queda com o resumo aberto → o mesmo aviso
-  atualizado; duas gravações simultâneas do resumo → 1 linha (índice único); `erro` na primeira
-  rodada → aviso de erro; conversa com cliente sem resposta → 1 aviso dela, que fecha quando sai
-  resposta; resposta pelo aparelho recuperada → nenhum aviso. *Sabotagem:* não emitir aviso em
-  `erro`; tirar o índice único.
-- **Banco (`tests/invariants`):** a importação manual continua sem emitir evento (cerca da 0760);
-  sessão de A não importa nada para B (guarda de isolamento); migration sobre linhas existentes não
-  viola os CHECKs novos.
-- **Tela (Playwright):** "Só contatos do CRM" vem ligada e a prévia muda de número ao desligar.
-- **Prova real (receiver real):** derrubar a conexão de teste por mais de 5 minutos; pelo aparelho,
-  trocar mensagens com um contato que tem ficha e outro que não tem; reconectar. Em alguns minutos
-  as do primeiro aparecem na conversa dele, as do segundo não, e a Central mostra o resumo.
+- **Scope `so_crm` (round unit, simulated channel):** chats that match by phone, by `@lid`
+  with `wa_lid` on the form and with `remoteJidAlt` they enter; chat without a record, with a merged record, anonymized,
+  with a request for deletion or from **another organization** does not enter; no token is created nor
+  altered; Ignored chat does not spend the round cap. *Sabotage:* call `fn_upsert_wa_contact` at
+  `so_crm` (token is born); remove the filter from `is_anonymized`; remove the organization filter.
+- **Failed closed:** the token search returns an error → the round ends in `erro`, no message
+  jumped in silence. *Sabotage:* use `encontrarContatoPorTelefone` as is.
+- **Window:** message at `ate` or later it does not enter, and continues counting at `lidas`.
+  *Sabotage:* ignore `ate`.
+- **Preview `so_crm`:** with 3 chats and 1 form, the preview counts 1. *Sabotage:* count all.
+- **Trigger:** even with 4 min → nothing; 6 min → 1 import `aguardando` with `desde` = output − 10 min
+  and `ate` = return; the same pair in two simultaneous passes → 1 (single index); two falls
+  overlapping → 2 imports, and the message from the common section enters once; `channel_session_id` do
+  payload from another organization → nothing; connection `zernio_social` → nothing; back 8 days ago → nothing.
+  *Sabotage:* use `last_status_change_at`; remove the unique index; remove the provider filter; read the
+  `channel_session_id` without checking the organization.
+- **Number:** live number different from expected (with connection `phone_number` **the same** on both
+  events) → `cancelada` and 1 warning; illegible number → follows `aguardando`, and after 60 min
+  `cancelada` and warning. *Sabotage:* compare the `phone_number` of the events.
+- **Wait:** with a `rodando` manual, the drop one becomes `aguardando` (the promotion's `23505` does not turn
+  error), the screen shows manual and recovery, and the fall starts when manual ends.
+*Sabotage:* create the fall as `previa`.
+- **Effects of the fall:** recovered message "STOP" blocks the contact; message retrieved for
+pending silence follow-up and mark campaign response; the existing conversation rises and gains
+unread; personal contact and channel paused: no effect. **And zero lines** of `message.received`,
+`message.sent`, `message.outbound` and `ai_agent.dispatch_requested` in `event_log` generated by
+recovery. *Sabotage:* leave the 0760 cutoff the same as `origem = queda` (the follow-up exits);
+loosen the cut to `origem = queda` (`message.received` appears).
+- **Race with the webhook:** message immediately after `ate` arrives via the webhook while the
+recovery runs → recovery does not record it, and it receives the normal effects and dispatch.
+*Sabotage:* `ate` = return + 5 min.
+- **Notices:** completed with messages → 1 summary; second drop with summary open → same warning
+updated; two simultaneous recordings of the summary → 1 line (single index); `erro` in the first
+round → error warning; conversation with unanswered customer → 1 warning from her, which closes when she leaves
+response; response by device recovered → no warning. *Sabotage:* do not issue a warning in
+`erro`; remove the unique index.
+- **Database (`tests/invariants`):** manual import continues without issuing an event (around 0760);
+A's session doesn't matter anything to B (isolation guard); migration over existing lines does not
+violates the new CHECKs.
+- **Screen (Playwright):** "CRM contacts only" is on and the preview changes number when turned off.
+- **Real test (real receiver):** drop the test connection for more than 5 minutes; by the device,
+exchange messages with a contact who has a record and another who does not; reconnect. In a few minutes
+those of the first appear in his conversation, those of the second do not, and the Central shows the summary.
 
 ## Destino
 
-**Núcleo.** Conexão de WhatsApp e histórico servem a todo nicho, e só o núcleo vê a troca de status
-do canal. Régua: se nenhuma organização tiver queda, nada muda.
+**Nucleus.** WhatsApp connection and history serve every niche, and only the nucleus sees the status change
+of the channel. Rule: if no organization falls, nothing changes.
 
-## Perguntas ao mantenedor
+## Questions to the maintainer
 
-1. O disparo fica no cron `historico-import` (que já roda a cada minuto; hoje lê só
-   `importacoes_de_historico`, e passa a ler também o `event_log` por organização), ou vira
-   consumidor de `channel_session.status_changed`? A segunda opção exige tirar o evento da lista de
-   registro (`fn_event_log_e_registro`), onde ele nasce `done`.
-2. "Só contatos do CRM" ligado por padrão muda a importação manual para quem já usava. De acordo?
-3. Para chamar os efeitos de "o cliente respondeu" sem emitir `message.received`, `aplicarOptOut` e
-   `avaliarCampanha` precisam sair de `pos-entrada.ts` numa entrada exportada só com esses efeitos.
-   Prefere isso, ou um `message.received` marcado que cada consumidor aprenda a ignorar?
+1. The trigger is in the cron `historico-import` (which already runs every minute; today it only reads
+`importacoes_de_historico`, and also reads `event_log` per organization), or becomes
+consumer of `channel_session.status_changed`? The second option requires removing the event from the list of
+record (`fn_event_log_e_registro`), where he is born `done`.
+2. "Only CRM contacts" turned on by default changes the manual import for those who already used it. Accordingly?
+3. To call the "client responded" effects without issuing `message.received`, `aplicarOptOut` and
+`avaliarCampanha` need to leave `pos-entrada.ts` in an exported entry with only these effects.
+Would you prefer that, or a marked `message.received` that every consumer learns to ignore?

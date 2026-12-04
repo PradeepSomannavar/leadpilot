@@ -7,23 +7,23 @@ import {
   type DesfechoDaEscrita,
 } from "@/lib/ai/runtime/efeito-das-escritas";
 
-const AFIRMACAO = "Já registrei seu interesse.";
+const STATEMENT = "Já registrei seu interesse.";
 
-function tentarEnvio(body: string, desfecho?: DesfechoDaEscrita) {
+function trySend(body: string, outcome?: DesfechoDaEscrita) {
   const client = { query: vi.fn().mockResolvedValue({ rows: [] }), release: vi.fn() };
   const pool = {
     connect: vi.fn().mockResolvedValue(client),
     query: vi.fn().mockResolvedValue({ rows: [{ id: "trace-registro" }] }),
   } as unknown as pg.Pool;
-  const efeitos = criarEfeitoDasEscrituras();
-  if (desfecho !== undefined) efeitos.registrar("crm_create_lead", desfecho);
-  const send = vi.fn(async (_body: string) => ({
+  const effects = criarEfeitoDasEscrituras();
+  if (outcome !== undefined) effects.registrar("crm_create_lead", outcome);
+  const send = vi.fn(async (bodyLocal: string) => ({
     kind: "sent" as const,
     idempotencyKey: "registro-real-k",
     messageId: "registro-real-m",
   }));
-  // A variável reproduz a fronteira real do inbound-turn: campo adicional no
-  // objeto não garante que o runner o carregue para seu GateContext.
+
+
   const args = {
     pool,
     log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -37,17 +37,17 @@ function tentarEnvio(body: string, desfecho?: DesfechoDaEscrita) {
     now: new Date("2026-10-26T13:00:00.000Z"),
     rng: () => 0,
     sleep: async () => {},
-    registro: { active: true, ferramentas: ["crm_create_lead"], efeitos },
+    registro: { active: true, ferramentas: ["crm_create_lead"], efeitos: effects },
     send,
   };
   return { result: runBeforeSend(args), send };
 }
 
-describe("registro chega ao contexto da cadeia real de envio", () => {
+describe("record reaches the context of the actual sending chain", () => {
   it.each([undefined, "falhou", "incerto"] as const)(
-    "sem efeito confirmado (%s), a afirmação não chama o transporte",
-    async (desfecho) => {
-      const { result, send } = tentarEnvio(AFIRMACAO, desfecho);
+    "no confirmed effect (%s), the assertion does not call the transport",
+    async (outcome) => {
+      const { result, send } = trySend(STATEMENT, outcome);
       const r = await result;
       expect(r.status).toBe("vetoed");
       expect(send).not.toHaveBeenCalled();
@@ -57,18 +57,18 @@ describe("registro chega ao contexto da cadeia real de envio", () => {
     },
   );
 
-  it("controle positivo: efeito confirmado permite a mesma afirmação uma vez", async () => {
-    const { result, send } = tentarEnvio(AFIRMACAO, "produziu_efeito");
+  it("positive control: confirmed effect allows the same statement once", async () => {
+    const { result, send } = trySend(STATEMENT, "produziu_efeito");
     const r = await result;
     expect(r.status).toBe("sent");
-    expect(send).toHaveBeenCalledExactlyOnceWith(AFIRMACAO);
+    expect(send).toHaveBeenCalledExactlyOnceWith(STATEMENT);
     expect(r.trace).toContainEqual({ gate: "registro_sem_efeito", verdict: "pass" });
   });
 
   it.each(["Seu interesse será registrado.", "Seu interesse pode ser registrado."])(
-    "futuro/possibilidade sem efeito não afirma registro consumado: %s",
+    "future/possibility without effect does not affirm completed record: %s",
     async (body) => {
-      const { result, send } = tentarEnvio(body);
+      const { result, send } = trySend(body);
       expect((await result).status).toBe("sent");
       expect(send).toHaveBeenCalledExactlyOnceWith(body);
     },

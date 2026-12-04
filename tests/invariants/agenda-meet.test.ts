@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { seedGov, GOV_AGENT_A, GOV_AGENT_B, GOV_VIEWER } from "./gov-helpers";
-import { criarOrigemDeFollowup } from "./followup-service-origin";
+import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
 import { appointmentSnapshotSchema, expectedAppointment } from "@/lib/agenda/google/sync-store";
 import { assertMeetingDeliveryPg } from "@/lib/agenda/meet-delivery";
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
@@ -39,7 +39,7 @@ async function fixture(owner: string | null = GOV_AGENT_A) {
     "insert into contacts(id,organization_id,name,display_name) values($1,$2,'Cliente Meet','Cliente Meet')",
     [contact, org],
   );
-  const boundary = await criarOrigemDeFollowup(pool, org, contact);
+  const boundary = await createOrigemDeFollowup(pool, org, contact);
   if (owner) {
     await pool.query(
       "insert into calendar_connections(id,organization_id,user_id,provider,account_email,status) values($1,$2,$3,'google_calendar',$4,'healthy')",
@@ -88,7 +88,7 @@ const human = "select fn_meet_action($1,$2,$3,$4,$5,$6) r";
 async function row(id: string) {
   return (await pool.query("select * from calendar_appointments where id=$1", [id])).rows[0];
 }
-it("metadata Meet não reconhece revisão publicável e protege claim/tenant", async () => {
+it("metadata Meet does not recognize publishable revision and protects claim/tenant", async () => {
   const f = await fixture(),
     a = appointmentSnapshotSchema.parse(await app(f, "claim"));
   expect(a.meeting_request_id).toBeTruthy();
@@ -125,7 +125,7 @@ it("metadata Meet não reconhece revisão publicável e protege claim/tenant", a
     ]),
   ).rejects.toThrow();
 });
-it("retry desconhecido conserva solicitação; failure confirmado gira só por decisão humana", async () => {
+it("unknown retry preserves request; confirmed failure turns only by human decision", async () => {
   const f = await fixture(),
     a = appointmentSnapshotSchema.parse(await app(f, "claim"));
   await app(f, "meet", {
@@ -141,7 +141,7 @@ it("retry desconhecido conserva solicitação; failure confirmado gira só por d
   await actor(GOV_AGENT_A, human, [f.org, f.id, a.revision, a.meeting_request_id, "retry", null]);
   expect((await row(f.id)).meeting_request_id).not.toBe(a.meeting_request_id);
 });
-it("RPC humana: positivo dono A/B; nega outro ator, viewer, anon, outra org e owner NULL", async () => {
+it("Human RPC: positive owner A/B; denies other actor, viewer, anon, other org and owner NULL", async () => {
   for (const owner of [GOV_AGENT_A, GOV_AGENT_B]) {
     const f = await fixture(owner),
       a = await row(f.id);
@@ -160,7 +160,7 @@ it("RPC humana: positivo dono A/B; nega outro ator, viewer, anon, outra org e ow
     actor(GOV_AGENT_A, human, [f.org, f.id, "1", a.meeting_request_id, "retry", null]),
   ).rejects.toThrow("meet_forbidden");
 });
-it("suporte readonly e expirado negam ação; full positivo conserva ator", async () => {
+it("readonly and expired support deny action; full positive conserves actor", async () => {
   const f = await fixture(),
     a = await row(f.id),
     session = randomUUID(),
@@ -199,7 +199,7 @@ it("suporte readonly e expirado negam ação; full positivo conserva ator", asyn
     await pool.query("delete from auth.sessions where id=$1", [session]);
   }
 });
-it("ready enfileira uma entrega explícita; claim antigo não envia/liquida após reclaim", async () => {
+it("ready queues an explicit delivery; old claim does not send/settle after reclaim", async () => {
   const f = await fixture(),
     a = appointmentSnapshotSchema.parse(await app(f, "claim"));
   await actor(GOV_AGENT_A, human, [
@@ -275,7 +275,7 @@ it("ready enfileira uma entrega explícita; claim antigo não envia/liquida apó
     JSON.stringify((await pool.query("select payload from job_queue where id=$1", [jid])).rows[0]),
   ).not.toContain("https://");
 });
-it("cancelamento/redação invalidam solicitação, intenção e URL; contexto auxiliar é minimizado", async () => {
+it("cancellation/redaction invalidates request, intent and URL; auxiliary context is minimized", async () => {
   const f = await fixture(),
     a = appointmentSnapshotSchema.parse(await app(f, "claim"));
   await actor(GOV_AGENT_A, human, [
@@ -338,7 +338,7 @@ it("cancelamento/redação invalidam solicitação, intenção e URL; contexto a
   ).rejects.toThrow();
 });
 
-it("HTTP controlado: POST pending, polling GET, success/failure/unknown e convite preservado", async () => {
+it("HTTP controlled: POST pending, polling GET, success/failure/unknown and invitation preserved", async () => {
   const { createServer } = await import("node:http");
   const { reconcileAppointment } = await import("@/lib/agenda/google/sync-executor");
   const f = await fixture();
@@ -380,7 +380,7 @@ it("HTTP controlado: POST pending, polling GET, success/failure/unknown e convit
   const address = receiver.address();
   if (!address || typeof address === "string") throw Error("receiver");
   const db = {
-    rpc: async (_name: string, args: Record<string, unknown>) => {
+    rpc: async (name: string, args: Record<string, unknown>) => {
       try {
         return { data: await app(f, String(args.p_action), args.p_args), error: null };
       } catch (error) {
@@ -440,7 +440,7 @@ it("HTTP controlado: POST pending, polling GET, success/failure/unknown e convit
     expect(ready.google_local_revision).toBe(a.google_local_revision);
     expect(ready.meeting_delivery.state).toBe("none");
     expect(writes).toHaveLength(1);
-    // Nova fixture de intenção existente: falha explícita não vira ready nem outro POST.
+
     await pool.query(
       "update calendar_appointments set meeting_state='pending',meeting_next_attempt_at=now() where id=$1",
       [f.id],
@@ -458,7 +458,7 @@ it("HTTP controlado: POST pending, polling GET, success/failure/unknown e convit
     await actor(GOV_AGENT_A, human, [f.org, f.id, a.revision, a.meeting_request_id, "retry", null]);
     const retry = await row(f.id);
     expect(retry.meeting_request_id).not.toBe(a.meeting_request_id);
-    // O GET de failure antigo não é recibo da nova intenção.
+
     await reconcileAppointment(db, f.org, f.id, options);
     expect(writes).toHaveLength(2);
     expect(writes[1]!.method).toBe("PATCH");
@@ -483,7 +483,7 @@ it("HTTP controlado: POST pending, polling GET, success/failure/unknown e convit
   }
 });
 
-it("HTTP aceito com resposta perdida conserva request; recibo não reconhece remarcação não enviada", async () => {
+it("HTTP accepted with lost response preserves request; receipt does not recognize unsent markdown", async () => {
   const { createServer } = await import("node:http");
   const { reconcileAppointment } = await import("@/lib/agenda/google/sync-executor");
   const f = await fixture();
@@ -532,11 +532,11 @@ it("HTTP aceito com resposta perdida conserva request; recibo não reconhece rem
   const address = receiver.address();
   if (!address || typeof address === "string") throw Error("receiver");
   const db = {
-    rpc: async (_name: string, args: Record<string, unknown>) => {
+    rpc: async (name: string, args: Record<string, unknown>) => {
       try {
-        const data = await app(f, String(args.p_action), args.p_args);
-        if (args.p_action === "meet") receipts.push(data);
-        return { data, error: null };
+        const date = await app(f, String(args.p_action), args.p_args);
+        if (args.p_action === "meet") receipts.push(date);
+        return { data: date, error: null };
       } catch (error) {
         return { data: null, error };
       }
@@ -578,7 +578,7 @@ it("HTTP aceito com resposta perdida conserva request; recibo não reconhece rem
   }
 });
 
-it("entrega real controlada: fila→gates→ledger→handler→HTTP; replay não duplica nem silencia", async () => {
+it("actual controlled delivery: queue→gates→ledger→handler→HTTP; replay does not duplicate or mute", async () => {
   const { createServer } = await import("node:http");
   const { createMeetDeliveryHandler } = await import("@/lib/agent-engine/agent/meet-delivery");
   const f = await fixture();
@@ -599,7 +599,7 @@ it("entrega real controlada: fila→gates→ledger→handler→HTTP; replay não
     "update conversations set assignee_kind='ai',bot_silenced_until=null where id=$1",
     [f.boundary.conversation_id],
   );
-  // As alterações de atribuição não reancoram trabalho antigo: intenção nasce DEPOIS.
+
   const a = appointmentSnapshotSchema.parse(await app(f, "claim"));
   await actor(GOV_AGENT_A, human, [
     f.org,
@@ -701,7 +701,7 @@ it("entrega real controlada: fila→gates→ledger→handler→HTTP; replay não
         ])
       ).rows[0].normalized_text,
     ).not.toContain("https://meet.");
-    // Simula crash entre receipt e settle; spinning/cap já registraram o primeiro envio.
+
     await pool.query(
       'update calendar_appointments set meeting_delivery=meeting_delivery||\'{"state":"queued"}\' where id=$1',
       [f.id],
@@ -728,7 +728,7 @@ it("entrega real controlada: fila→gates→ledger→handler→HTTP; replay não
   }
 });
 
-it("booking aceita somente contexto interno do job original; metadados diretos são privados", async () => {
+it("booking only accepts internal context of the original job; direct metadata is private", async () => {
   const f = await fixture(),
     jid = randomUUID();
   const job = (
@@ -767,7 +767,7 @@ it("booking aceita somente contexto interno do job original; metadados diretos s
   ).rejects.toThrow("meet_metadata_private");
 });
 
-it("entrega antiga não reancora após encerrar/reabrir; nova intenção exige novo clique", async () => {
+it("old delivery does not re-anchor after closing/reopening; new intent requires new click", async () => {
   const { createMeetDeliveryHandler } = await import("@/lib/agent-engine/agent/meet-delivery");
   const f = await fixture(),
     a = appointmentSnapshotSchema.parse(await app(f, "claim"));
@@ -838,7 +838,7 @@ it("entrega antiga não reancora após encerrar/reabrir; nova intenção exige n
 });
 
 it.each(["reclaim", "cancel", "redact"] as const)(
-  "fence até o sink/callback HTTP: %s em voo",
+  "fence to HTTP sink/callback: %s in flight",
   async (mode) => {
     const { createServer } = await import("node:http");
     const { createMeetDeliveryHandler } = await import("@/lib/agent-engine/agent/meet-delivery");
@@ -907,7 +907,7 @@ it.each(["reclaim", "cancel", "redact"] as const)(
           res.end(JSON.stringify({ numberExists: true, chatId: "553198765432@c.us" }));
           return;
         }
-        for await (const _chunk of req) {
+        for await (const chunkLocal of req) {
         }
         posted++;
         if (mode === "redact" && !mutation) await mutate();
@@ -970,7 +970,7 @@ it.each(["reclaim", "cancel", "redact"] as const)(
   },
 );
 
-it("erros repetidos têm teto e backoff; retry incerto não gira requestId", async () => {
+it("repeated errors have a ceiling and backoff; uncertain retry does not rotate requestId", async () => {
   const f = await fixture(),
     a = appointmentSnapshotSchema.parse(await app(f, "claim"));
   for (let n = 0; n < 20; n++)
@@ -985,7 +985,7 @@ it("erros repetidos têm teto e backoff; retry incerto não gira requestId", asy
   expect(retry.meeting_request_id).toBe(a.meeting_request_id);
   expect(retry.meeting_attempts).toBe(0);
 });
-it("dois executores Google: busy e reclaim cercam resposta antiga sem segundo POST/sala", async () => {
+it("two Google executors: busy and reclaim surround old answer without second POST/room", async () => {
   const { createServer } = await import("node:http");
   const { reconcileAppointment } = await import("@/lib/agenda/google/sync-executor");
   const f = await fixture();
@@ -1047,12 +1047,12 @@ it("dois executores Google: busy e reclaim cercam resposta antiga sem segundo PO
     expect(winner.meeting_received_at).not.toBeNull();
     release();
     expect(await first).toBe("failed");
-    const final = await row(f.id);
+    const end = await row(f.id);
     expect(posts).toBe(1);
-    expect(final.meeting_request_id).toBe(winner.meeting_request_id);
-    expect(final.google_claim_epoch).toBe(winner.google_claim_epoch);
-    expect(final.meeting_state).toBe("pending");
-    expect(final.google_claim_token).toBeNull();
+    expect(end.meeting_request_id).toBe(winner.meeting_request_id);
+    expect(end.google_claim_epoch).toBe(winner.google_claim_epoch);
+    expect(end.meeting_state).toBe("pending");
+    expect(end.google_claim_token).toBeNull();
   } finally {
     release();
     await first;
@@ -1061,7 +1061,7 @@ it("dois executores Google: busy e reclaim cercam resposta antiga sem segundo PO
   }
 });
 
-it("FIX1 I1: RPC direta exige aal2 com TOTP verificado, sem fator preserva acesso", async () => {
+it("FIX1 I1: Direct RPC requires aal2 with TOTP checked, no factor preserves access", async () => {
   const f = await fixture(),
     a = await row(f.id),
     factor = randomUUID();
@@ -1191,7 +1191,7 @@ async function deliveryFixture(
 }
 async function controlledDelivery(
   setup: Awaited<ReturnType<typeof deliveryFixture>>,
-  onResolve?: () => Promise<void>,
+  onResolves?: () => Promise<void>,
   crashBeforeSettle = false,
 ) {
   const { createServer } = await import("node:http");
@@ -1207,9 +1207,9 @@ async function controlledDelivery(
     }
     try {
       if (req.method === "GET") {
-        if (onResolve && !mutation) {
+        if (onResolves && !mutation) {
           mutation = true;
-          await onResolve();
+          await onResolves();
         }
         res.end(
           JSON.stringify({ numberExists: true, chatId: "553198765432@c.us" }),
@@ -1226,8 +1226,8 @@ async function controlledDelivery(
       res.end("{}");
     }
   });
-  await new Promise<void>((resolve) =>
-    receiver.listen(0, "127.0.0.1", resolve),
+  await new Promise<void>((resolves) =>
+    receiver.listen(0, "127.0.0.1", resolves),
   );
   const address = receiver.address();
   if (!address || typeof address === "string") throw Error("receiver");
@@ -1263,7 +1263,7 @@ async function controlledDelivery(
     if (previousKey === undefined) delete process.env.WAHA_API_KEY;
     else process.env.WAHA_API_KEY = previousKey;
     receiver.closeAllConnections();
-    await new Promise<void>((resolve) => receiver.close(() => resolve()));
+    await new Promise<void>((resolves) => receiver.close(() => resolves()));
   }
 }
 it.each([
@@ -1272,7 +1272,7 @@ it.each([
   "conversa_de_humano",
   "sem_autorizacao",
 ])(
-  "FIX1 M1: comando humano vence somente veto de autonomia %s; booking automático não",
+  "FIX1 M1: human command only overcomes autonomy veto %s; automatic booking no",
   async (restriction) => {
     for (const origin of ["user", "ai_agent"] as const) {
       const setup = await deliveryFixture(origin, restriction),
@@ -1314,7 +1314,7 @@ it.each([
   },
 );
 it.each(["opt_out", "channel", "actor", "claim", "boundary"])(
-  "FIX1 M1: %s continua impedindo ambos os caminhos",
+  "FIX1 M1: %s continues to prevent both paths",
   async (restriction) => {
     for (const origin of ["user", "ai_agent"] as const) {
       const setup = await deliveryFixture(origin),
@@ -1367,7 +1367,7 @@ it.each(["opt_out", "channel", "actor", "claim", "boundary"])(
   },
 );
 it.each(["user", "ai_agent"] as const)(
-  "FIX1 M1: autoridade revogada durante preparo HTTP barra sink %s",
+  "FIX1 M1: authority revoked during HTTP preparation bar sink %s",
   async (origin) => {
     const setup = await deliveryFixture(origin);
     await pool.query(
@@ -1385,7 +1385,7 @@ it.each(["user", "ai_agent"] as const)(
     expect((await row(setup.f.id)).meeting_delivery.state).not.toBe("sent");
   },
 );
-it("FIX1 I4: enviado→close/reopen mesmo UUID precisa clique novo; intenção antiga nunca reancora", async () => {
+it("FIX1 I4: sent→close/reopen same UUID needs click new; old intention never reasserts", async () => {
   const setup = await deliveryFixture("user"),
     { f, a } = setup;
   expect((await controlledDelivery(setup)).bodies).toHaveLength(1);
@@ -1434,7 +1434,7 @@ it("FIX1 I4: enviado→close/reopen mesmo UUID precisa clique novo; intenção a
   ).toBe(true);
   expect((await actor(GOV_AGENT_A, human, args)).rows[0].r).toBe(false);
 });
-it("FIX1 M1: booking não pode forjar recibo humano mesmo com claim válido", async () => {
+it("FIX1 M1: booking cannot forge human receipt even with valid claim", async () => {
   const f = await fixture(),
     jid = randomUUID();
   const job = (
@@ -1458,7 +1458,7 @@ it("FIX1 M1: booking não pode forjar recibo humano mesmo com claim válido", as
     ),
   ).rejects.toThrow("meet_booking_origin_invalid");
 });
-it("FIX1 M1: troca de canal não transporta autorização antiga; clique explícito cria intenção nova", async () => {
+it("FIX1 M1: channel change does not carry old authorization; explicit click creates new intent", async () => {
   const setup = await deliveryFixture("user"), { f, a } = setup;
   const original = (await row(f.id)).meeting_delivery;
   const channel = (await pool.query("insert into channel_sessions(organization_id,waha_session_name,status,webhook_secret_encrypted) values($1,gen_random_uuid()::text,'WORKING',decode('00','hex')) returning id", [f.org])).rows[0].id;
@@ -1473,7 +1473,7 @@ it("FIX1 M1: troca de canal não transporta autorização antiga; clique explíc
 
 
 it.each(["removed", "expired"] as const)(
-  "FIX2 N1: aceite anterior reconcilia com autonomia %s; sem aceite continua bloqueado",
+  "FIX2 N1: previous acceptance reconciles with autonomy %s; without acceptance it remains blocked",
   async (mode) => {
     const setup = await deliveryFixture("ai_agent"),
       { f, channel, job } = setup;
@@ -1514,7 +1514,7 @@ it.each(["removed", "expired"] as const)(
     expect(claimOfJob(reacquired)!.acquired_at).not.toBe(
       claimOfJob(job)!.acquired_at,
     );
-    // Aquisição antiga não reconhece nem liquida a tomada nova, mesmo com aceite.
+
     expect((await controlledDelivery(setup)).bodies).toHaveLength(0);
     expect((await row(f.id)).meeting_delivery.state).toBe("queued");
     expect(

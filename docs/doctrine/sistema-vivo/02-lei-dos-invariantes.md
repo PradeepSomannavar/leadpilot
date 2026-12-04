@@ -1,158 +1,158 @@
-# 2. A lei dos invariantes
+# 2. The law of invariants
 
-> As sete propriedades que toda peça precisa ter para estar viva.
+> The seven properties that every piece needs to have to be alive.
 
-Um invariante não é uma boa prática. É uma propriedade que **vale sempre**, cuja violação é um defeito, e para a qual existe uma verificação. Se você não consegue escrever a verificação, ainda não é um invariante — é uma intenção, e intenções não sobrevivem a seis meses de pressão de prazo.
+An invariant is not a good practice. It is a property that is **always valid**, whose violation is a defect, and for which there is a check. If you can't write the check, it's still not an invariant — it's an intention, and intentions don't survive six months of deadline pressure.
 
-Este capítulo é o espelho comentado de [`../sistema-vivo.md`](../sistema-vivo.md). A lei é lá; aqui está o porquê de cada uma e a armadilha que cada uma tenta evitar.
-
----
-
-# Princípio
-
-## O princípio-raiz
-
-> Chegou uma demanda — alguém interessado ou alguém com um problema — e o sistema é **responsável pela linha do tempo inteira dessa demanda até a resolução ou o encerramento declarado pela própria pessoa.**
-
-Nada pode morrer no sistema por falta de resolução, de resposta, ou porque ninguém viu que havia algo ali precisando de atenção.
-
-Onde a automação termina, começa uma continuidade contextualizada para o humano. Onde o humano termina, há um input estruturado para a automação retomar. Onde ambos param, há histórico legível do que foi feito.
-
-Os sete invariantes são a decomposição verificável dessa frase.
+This chapter is the commented mirror of [`../sistema-vivo.md`](../sistema-vivo.md). The law is there; Here's why each one and the pitfall they each try to avoid.
 
 ---
 
-## Invariante 1 — Nada é ilha
+# Principle
 
-**Toda peça tem no mínimo uma aresta de entrada e uma de saída no grafo do sistema.**
+## The root principle
 
-A peça de origem é um polvo: recebe e distribui. Uma feature que só recebe, ou só emite, e não alimenta nada, está morta por definição.
+> A demand has arrived — someone interested or someone with a problem — and the system is **responsible for the entire timeline of that demand until self-declared resolution or closure.**
 
-*A armadilha que isto evita:* o CRUD disfarçado de funcionalidade. "Sistema de atendentes" como tela de cadastro de usuários é uma ilha. Atendente **vivo** é atribuição + carga + capacidade + métrica + relatório + log de atividade + destino de handoff.
+Nothing can die in the system due to lack of resolution, lack of response, or because no one saw that there was something there that needed attention.
 
-*Verificação:* a peça aparece no mapa de arquitetura com ≥2 arestas reais — não decorativas.
+Where automation ends, a contextualized continuity for the human begins. Where the human leaves off, there is structured input for automation to pick up again. Where both stop, there is readable history of what was done.
 
-*O que este invariante **não** garante:* que exista ciclo. Uma esteira linear tem todas as peças com entrada e saída e mesmo assim nada volta. Isso é o invariante 7.
-
-## Invariante 2 — Continuidade nas duas direções
-
-**Automação → humano:** quando a automação para (handoff, veto, incerteza), o humano recebe **contexto pronto para continuar** — um resumo do que aconteceu e por quê, não o registro cru.
-
-**Humano → automação:** quando o humano para (responde, atribui, agenda), fica um **input estruturado** que a automação lê para retomar com contexto.
-
-*A armadilha:* implementar o roteamento e chamar de handoff. Passar a conversa adiante não é continuidade; é transferência de custo. Se o humano precisa ler cinquenta mensagens para entender onde está, o sistema não entregou nada — só mudou o portador do problema.
-
-*Verificação:* existe o payload de continuidade **nas duas direções**, não só o roteamento.
-
-*Nota:* este invariante cobre a *qualidade* da passagem. Ele não cobre a *carga* — o que acontece quando o humano não dá conta. Ver capítulo 4.
-
-## Invariante 3 — Log universal e visível
-
-**Toda mutação relevante gera atividade — e aparece na tela.**
-
-Não basta gravar. Registro que existe só no banco é registro morto: ninguém o consulta, ele não muda decisão nenhuma, e continua custando armazenamento e complexidade.
-
-*A armadilha:* confundir auditoria com observabilidade. Auditoria responde "quem fez o quê" para quando alguém perguntar. Observabilidade responde "o que está acontecendo agora" para quem precisa agir. Os dois são necessários e **não são o mesmo artefato**.
-
-*Verificação:* a mutação emite atividade **e** existe um lugar na interface onde ela é lida como parte da linha do tempo.
-
-## Invariante 4 — Nenhuma demanda sem próximo passo
-
-**Follow-up não é uma feature de agendamento; é o mecanismo anti-morte.**
-
-O invariante operacional: para toda demanda aberta existe **(a)** um próximo passo definido e visível, ou **(b)** uma resolução/encerramento registrado. Uma demanda sem nenhum dos dois é um vazamento — o sistema falhou na missão.
-
-*A armadilha:* achar que o silêncio é neutro. Não é. Silêncio é a forma mais comum de perda, e é invisível por construção: ninguém reclama de um atendimento que simplesmente parou.
-
-*Verificação:* a lista de demandas abertas sem próximo passo tem que ser consultável. Se ela não pode ser consultada, o invariante não está sendo verificado — está sendo assumido.
-
-## Invariante 5 — Informação com propósito
-
-**Todo dado exibido responde: por que estou vendo isto, e o que faço a seguir.**
-
-Traz insight e direção, não só estado. Um número na tela que não muda nenhuma decisão é ruído — e ruído tem custo: ele compete por atenção com o número que importava.
-
-*A armadilha:* o painel de vaidade. Números que sobem, que todo mundo gosta de ver, e que nenhum deles altera o que alguém faria hoje.
-
-*Verificação:* cada elemento de dado tem um "e daí?" — leva a uma ação, uma priorização ou um alerta.
-
-## Invariante 6 — Toda configuração tem superfície
-
-Os invariantes 3 e 5 cobrem o que **aconteceu** e o que se **vê**. Este cobre o que está **valendo**.
-
-**Nenhum mecanismo pode depender de estado configurável que não tenha: tela para ver, tela para mudar, e caminho visível de falha.** Um mecanismo operável apenas por quem lê o banco não é operável.
-
-*A armadilha:* o mecanismo invisível que funciona. Ele é pior do que não existir — quando falha, falha sem culpado, e ninguém sabe sequer onde procurar.
-
-*Verificação:* para todo estado configurável existe (a) leitura na interface, (b) escrita na interface, e (c) a ausência de configuração vira alerta ou aviso — nunca um retorno mudo no worker.
-
-*Corolário — tela sem porta não conta.* Ter tela e ser alcançável são coisas diferentes. Um destino a que só se chega digitando a URL é alcançável por ninguém.
-
-## Invariante 7 — Todo laço se fecha
-
-**Toda decisão automatizada tem um retorno mensurável que altera decisão futura.**
-
-Para cada decisão que o sistema toma sozinho — responder, escalar, agendar, priorizar, avançar um estágio — existe um sinal de desfecho que volta e muda o comportamento seguinte: uma métrica que altera prioridade, um caso que vira conhecimento, um padrão que vira proposta de mudança.
-
-*A armadilha, e ela é sutil:* os invariantes 1 a 6 podem estar todos satisfeitos num sistema que **não aprende nada**. Cada peça com entrada e saída, todos os registros gravados, todas as telas no lugar — e ainda assim uma esteira: a informação entra, atravessa, sai, e nada volta para mudar o que acontece amanhã.
-
-A pergunta que expõe: **quando o sistema erra, o que muda nele?** Se a resposta é "fica registrado", o registro é um estoque morto. Registro é memória, e memória sem ninguém lendo é só custo de disco.
-
-*Verificação:* para cada classe de decisão automatizada, nomeie o sinal de retorno e onde ele é consumido. "Nenhum" é uma resposta válida apenas com justificativa escrita — e é dívida declarada, não ausência de defeito.
-
-*Distinção importante:* fechar o laço **não** significa que o sistema se altera sozinho. Um laço pode terminar numa proposta que um humano aprova. O que o invariante proíbe é o laço que termina em lugar nenhum.
+The seven invariants are the verifiable decomposition of this sentence.
 
 ---
 
-## A regra do tempo (correção de um erro comum)
+## Invariant 1 — Nothing is an island
 
-Uma formulação que parece invariante e não é:
+**Every part has at least one entry and one exit edge in the system graph.**
 
-> ~~"Todas as áreas do sistema devem funcionar em tempo real."~~
+The original piece is an octopus: it receives and distributes. A feature that only receives, or only emits, and does not feed anything, is dead by definition.
 
-Tempo real é excelente para **observação** — o humano vendo o sistema operar ao vivo é o que torna a governança possível. Para **ação**, é uma armadilha: loop de reforço com delay curto demais oscila, e agir na velocidade da máquina contra um humano do outro lado é perseguição, não atendimento.
+*The trap this avoids:* CRUD disguised as functionality. "Attendant system" as a user registration screen is an island. **Live** attendant is assignment + load + capacity + metric + report + activity log + handoff destination.
 
-A formulação correta:
+*Check:* the part appears on the architecture map with ≥2 real edges — not decorative.
 
-> **Observação em tempo real. Ação no tempo apropriado ao humano do outro lado.**
+*What this invariant does **not** guarantee:* that there is a cycle. A linear conveyor has all the parts with input and output and still nothing comes back. This is invariant 7.
 
-Não é preciosismo. Invariantes mal escritos viram decisão errada meses depois, tomada por alguém que leu a doutrina como lei — inclusive por quem a escreveu. Capítulo 6 desenvolve.
+## Invariant 2 — Continuity in both directions
+
+**Automation → human:** when automation stops (handoff, veto, uncertainty), the human receives **ready-to-go context** — a summary of what happened and why, not the raw record.
+
+**Human → automation:** when the human stops (responds, assigns, schedules), there is a **structured input** that the automation reads to resume with context.
+
+*The trap:* implement routing and call it a handoff. Moving the conversation along is not continuity; it is cost transfer. If a human needs to read fifty messages to understand where they are, the system hasn't delivered anything — only the person with the problem has changed.
+
+*Verification:* there is a continuity payload **in both directions**, not just routing.
+
+*Note:* this invariant covers the *quality* of the passage. It doesn't cover the *load* — what happens when humans can't handle it. See chapter 4.
+
+## Invariant 3 — Universal and visible log
+
+**Every relevant mutation generates activity — and appears on the screen.**
+
+Do not merely record. A record that exists only in the database is a dead record: no one consults it, it changes no decisions, and it still costs storage and complexity.
+
+*The trap:* confusing auditing with observability. Audit answers “who did what” when someone asks. Observability answers “what’s happening now” for those who need to act. Both are necessary and **not the same artifact**.
+
+*Check:* the mutation emits activity **and** there is a place in the interface where it is read as part of the timeline.
+
+## Invariant 4 — No demand without next step
+
+**Follow-up is not a scheduling feature; is the anti-death mechanism.**
+
+The operational invariant: for every open demand there is **(a)** a defined and visible next step, or **(b)** a registered resolution/closure. A demand without either is a leak — the system has failed its mission.
+
+*The trap:* thinking that silence is neutral. It is not. Silence is the most common form of loss, and it is invisible by design: no one complains about a service that simply stopped.
+
+*Verification:* the list of open demands without a next step must be consultable. If it cannot be queried, the invariant is not being checked — it is being assumed.
+
+## Invariant 5 — Information with purpose
+
+**Every data displayed answers: why am I seeing this, and what do I do next.**
+
+It brings insight and direction, not just state. A number on the screen that doesn't change any decision is noise — and noise has a cost: it competes for attention with the number that matters.
+
+*The trap:* the vanity panel. Numbers that go up, that everyone likes to see, and that none of them change what someone would do today.
+
+*Check:* every data element has a "so what?" — leads to an action, a prioritization or an alert.
+
+## Invariant 6 — Every configuration has a surface
+
+Invariants 3 and 5 cover what **happened** and what **is seen**. This covers what it is **worth**.
+
+**No mechanism can depend on a configurable state that does not have: screen to see, screen to change, and visible failure path.** A mechanism operable only by whoever reads the database is not operable.
+
+*The trap:* the invisible mechanism that works. It's worse than not existing — when it fails, it fails with no one to blame, and no one even knows where to look.
+
+*Verification:* for every configurable state there is (a) reading in the interface, (b) writing in the interface, and (c) the absence of configuration becomes an alert or warning — never a mute return in the worker.
+
+*Corollary — screen without a door doesn't count.* Having a screen and being reachable are different things. A destination that can only be reached by typing the URL is reachable by no one.
+
+## Invariant 7 — Every loop closes
+
+**Every automated decision has a measurable return that changes future decisions.**
+
+For each decision that the system makes alone — responding, escalating, scheduling, prioritizing, advancing a stage — there is an outcome signal that comes back and changes the next behavior: a metric that changes priority, a case that becomes knowledge, a pattern that becomes a proposal for change.
+
+*The trap, and it is subtle:* invariants 1 to 6 can all be satisfied in a system that **doesn't learn anything**. Every piece with input and output, all recorded records, all screens in place — and yet a conveyor belt: information comes in, goes through, goes out, and nothing comes back to change what happens tomorrow.
+
+The question that poses: **when the system makes a mistake, what changes in it?** If the answer is "it stays recorded", the record is dead stock. Record is memory, and memory without anyone reading it is just disk cost.
+
+*Check:* For each automated decision class, name the feedback signal and where it is consumed. "None" is a valid answer only with written justification — and it is declared debt, not absence of defect.
+
+*Important distinction:* closing the loop **doesn't** mean that the system changes itself. A loop can end in a proposal that a human approves. What the invariant prohibits is the loop that ends nowhere.
 
 ---
 
-## O que deliberadamente **não** é invariante
+## The rule of time (correction of a common error)
 
-Uma lista de invariantes que cresce sem controle deixa de ser cobrada. Estas três são regras boas, e não estão aqui de propósito:
+A formulation that appears invariant and is not:
 
-- **Cobertura de testes.** É meio, não propriedade do sistema. Vira invariante disfarçado de número e envelhece mal.
-- **Padrões de nomenclatura e estilo.** Importam, mas pertencem à doutrina de código, e um gate automático já os cobra sem consumir atenção humana.
-- **Escolhas de stack.** Contingentes por definição. Doutrina que fixa framework morre com o framework.
+> ~~"All areas of the system must work in real time."~~
 
-O teste para admitir um invariante novo: **é possível escrever a verificação?** e **a violação é um defeito, não uma preferência?** Se as duas respostas não forem sim, ele vai para a doutrina de código, não para cá.
+Real time is great for **observation** — the human seeing the system operate live is what makes governance possible. For **action**, it's a trap: reinforcement loop with too short a delay oscillates, and acting at machine speed against a human on the other side is persecution, not service.
+
+The correct formulation:
+
+> **Real-time observation. Action at the appropriate time for the human on the other side.**
+
+It's not precious. Poorly written invariants turn into a wrong decision months later, taken by someone who read the doctrine as law — including those who wrote it. Chapter 6 develops.
 
 ---
 
-# Aplicação de referência — DeskcommCRM
+## What is deliberately **not** invariant
 
-**Onde a lei é cobrada:**
+A list of invariants that grows unchecked ceases to be charged. These three are good rules, and not here on purpose:
 
-| Camada | Artefato | Garante |
+- **Test coverage.** It's a means, not a property of the system. It becomes an invariant disguised as a number and ages poorly.
+- **Naming and style standards.** They matter, but they belong to the code doctrine, and an automatic gate already collects them without consuming human attention.
+- **Stack choices.** Contingent by definition. Doctrine that fixes the framework dies with the framework.
+
+The test for admitting a new invariant: **is it possible to write the check?** and **is the violation a defect, not a preference?** If both answers are not yes, it goes to code doctrine, not here.
+
+---
+
+# Reference application — DeskcommCRM
+
+**Where the law applies:**
+
+| Layer | Artifact | Guarantee |
 |---|---|---|
-| Mentalidade | Skill `sistema-vivo` | Injeta o checklist em toda feature |
-| Gate de sessão | Item "Living System Checklist" no DoD (`CLAUDE.md`) | Nenhuma task fecha sem responder |
-| Mapa vivo | `docs/architecture/` + `graphify-out/` | Peça nova aparece com ≥2 arestas |
-| CI (mecânico) | `tests/unit/navegacao-completude.test.ts` | Tela sem porta reprova o build |
+| Mindset | Skill `sistema-vivo` | Inject the checklist into every feature |
+| Session Gate | "Living System Checklist" item in DoD (`CLAUDE.md`) | No task closes without responding |
+| Living map | `docs/architecture/` + `graphify-out/` | New part appears with ≥2 edges |
+| CI (mechanical) | `tests/unit/navegacao-completude.test.ts` | Screen without port fails the build |
 
-**Estado por invariante:**
+**Invariant state:**
 
-| # | Invariante | Estado |
+| # | Invariant | Status |
 |---|---|---|
-| 1 | Nada é ilha | Vigiado por hábito + mapa |
-| 2 | Continuidade nas duas direções | Vivo — resumo de handoff contextual vai ao inbox humano |
-| 3 | Log universal e visível | Vivo — `event_log`, `api_audit_log`, `crm_lead_activities` renderizada no inbox |
-| 4 | Nenhuma demanda sem próximo passo | Vivo — motor de follow-up + Radar de Risco |
-| 5 | Informação com propósito | Vigiado por hábito |
-| 6 | Configuração tem superfície | Vivo, com gate mecânico de navegação |
-| 7 | **Todo laço se fecha** | **Parcial** — o flywheel existe e fecha o laço do agente; as demais classes de decisão ainda não declaram retorno |
+| 1 | Nothing is an island | Watched by habit + map |
+| 2 | Continuity in both directions | Live — contextual handoff summary goes to the human inbox |
+| 3 | Universal and visible log | Live — `event_log`, `api_audit_log`, `crm_lead_activities` rendered in inbox |
+| 4 | No request without a next step | Live — follow-up engine + Risk Radar |
+| 5 | Information with purpose | Watched out of habit |
+| 6 | Configuration has a surface | Live, with a mechanical navigation gate |
+| 7 | **Every loop closes** | **Partial** — the flywheel exists and closes the agent's loop; the other decision classes do not yet declare a return |
 
-O invariante 7 entra como **dívida declarada**, não como propriedade em vigor. Declarar é o que impede que ele seja assumido como verdadeiro em revisão futura — e é exatamente o que o próprio invariante 5 exige de qualquer estado do sistema.
+Invariant 7 enters as **declared debt**, not as property in force. Declaring is what prevents it from being assumed as true in a future review — and it is exactly what invariant 5 itself requires of any state of the system.

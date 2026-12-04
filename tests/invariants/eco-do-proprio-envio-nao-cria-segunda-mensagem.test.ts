@@ -18,71 +18,71 @@ const pool = new pg.Pool({
   max: 3,
 });
 
-/** O cliente que a rota monta com service_role (mesma escolha do vizinho). */
+
 const db = pgComoSupabase(pool);
 
 const ORG = "e2000000-1323-4000-8000-000000000001";
-const SESSAO = "e2000000-1323-4000-8000-000000000002";
-const CONTA_ZERNIO = "6a3572a15f7d1751ab117832";
+const SESSION = "e2000000-1323-4000-8000-000000000002";
+const ACCOUNT_ZERNIO = "6a3572a15f7d1751ab117832";
 
-/** >= MIN_SECRET_LEN do roteador: segredo curto é recusado antes de tudo. */
-const SEGREDO = "segredo-de-teste-do-eco-zernio-1323";
 
-/** Thread que o CRM conhece (a conversa tem `provider_conversation_id`). */
-const THREAD_CONHECIDA = "6a76a2dc4b8fe115e5f6c301";
-/** Thread que o CRM NÃO conhece: cai na âncora nova (`fn_upsert_wa_conversation`). */
+const SECRET = "segredo-de-teste-do-eco-zernio-1323";
+
+
+const THREAD_KNOWN = "6a76a2dc4b8fe115e5f6c301";
+
 const THREAD_DESCONHECIDA = "6a76a2dc4b8fe115e5f6c399";
 
-/** lado A, thread conhecida. */
-const CONTATO_A1 = "e2000000-1323-4000-8000-0000000000a1";
-const CONVERSA_A1 = "e2000000-1323-4000-8000-0000000000a2";
-const TELEFONE_A1 = "+5511990001323";
-const ECO_A1 = "wamid.ECO-A1-PROPRIA";
 
-/** lado A, âncora nova — é aqui que a pausa da IA está 10 linhas abaixo. */
-const CONTATO_A2 = "e2000000-1323-4000-8000-0000000000b1";
-const CONVERSA_A2 = "e2000000-1323-4000-8000-0000000000b2";
-const TELEFONE_A2 = "+5511990001324";
-const ECO_A2 = "wamid.ECO-A2-PROPRIA";
+const CONTACTA_1 = "e2000000-1323-4000-8000-0000000000a1";
+const CONVERSATIONA_1 = "e2000000-1323-4000-8000-0000000000a2";
+const PHONE_1 = "+5511990001323";
+const ECO_1 = "wamid.ECO-A1-PROPRIA";
 
-/** lado B: saída de terceiro, `external_id` que o banco nunca viu. */
-const CONTATO_B = "e2000000-1323-4000-8000-0000000000c1";
-const CONVERSA_B = "e2000000-1323-4000-8000-0000000000c2";
-const TELEFONE_B = "+5511990001325";
-const SAIDA_TERCEIRO = "wamid.SAIDA-DE-TERCEIRO";
-const THREAD_TERCEIRO = "6a76a2dc4b8fe115e5f6c3b7";
 
-/** INSERT cru contra a constraint. */
-const CONTATO_CRU = "e2000000-1323-4000-8000-0000000000d1";
-const CONVERSA_CRU = "e2000000-1323-4000-8000-0000000000d2";
-const EXTERNAL_ID_CRU = "wamid.INSERT-CRU";
+const CONTACTA_2 = "e2000000-1323-4000-8000-0000000000b1";
+const CONVERSATIONA_2 = "e2000000-1323-4000-8000-0000000000b2";
+const PHONE_2 = "+5511990001324";
+const ECO_2 = "wamid.ECO-A2-PROPRIA";
 
-const sessao = {
-  id: SESSAO,
+
+const CONTACT_B = "e2000000-1323-4000-8000-0000000000c1";
+const CONVERSATION_B = "e2000000-1323-4000-8000-0000000000c2";
+const PHONE_B = "+5511990001325";
+const SAIDATHIRD = "wamid.SAIDA-DE-TERCEIRO";
+const THREADTHIRD = "6a76a2dc4b8fe115e5f6c3b7";
+
+
+const CONTACTCRU = "e2000000-1323-4000-8000-0000000000d1";
+const CONVERSATIONCRU = "e2000000-1323-4000-8000-0000000000d2";
+const EXTERNAL_ID_RAW = "wamid.INSERT-CRU";
+
+const session = {
+  id: SESSION,
   organization_id: ORG,
   provider: "zernio",
   display_name: "Canal Zernio (1323)",
   phone_number: "+5511900001323",
 };
 
-// ─── A rede é proibida, não só ausente ──────────────────────────────────────
+
 
 const fetchOriginal = globalThis.fetch;
-const chamadasDeRede: string[] = [];
-const fetchProibido = (async (entrada: unknown) => {
-  chamadasDeRede.push(String(entrada));
+const callsOfRede: string[] = [];
+const fetchProhibited = (async (entry: unknown) => {
+  callsOfRede.push(String(entry));
   throw new Error("rede proibida neste invariante: adapter Zernio mockado");
 }) as unknown as typeof fetch;
 
-// ─── Fixture do evento ──────────────────────────────────────────────────────
 
-function eventoDaPlataforma(
+
+function eventOfPlatform(
   msg: Record<string, unknown>,
   over: Record<string, unknown> = {},
 ): Record<string, unknown> {
-  // `participantPhoneNumber` descreve o OUTRO lado (o cliente) e por isso não
-  // vai para dentro de `message`: na saída, quem está lá somos nós.
-  const { participantPhoneNumber, ...dentroDaMensagem } = msg;
+
+
+  const { participantPhoneNumber, ...insideOfMessage } = msg;
 
   const message: Record<string, unknown> = {
     id: "m-1323",
@@ -92,21 +92,21 @@ function eventoDaPlataforma(
     direction: "outgoing",
     text: "bom dia! seu pedido saiu para entrega",
     attachments: [],
-    sender: { phoneNumber: TELEFONE_A1, name: "Support" },
+    sender: { phoneNumber: PHONE_1, name: "Support" },
     sentAt: "2026-08-08T01:00:00.000Z",
     isRead: false,
-    ...dentroDaMensagem,
+    ...insideOfMessage,
   };
 
   return {
     id: "evt-1323-eco",
-    // O provider publica o que SAI por ele com este nome de evento; o direção
-    // é o que o ingest usa para decidir pausar a IA.
+
+
     event: "message.sent",
-    account: { id: CONTA_ZERNIO },
+    account: { id: ACCOUNT_ZERNIO },
     conversation: {
       id: String(message.conversationId),
-      participantId: String(participantPhoneNumber ?? TELEFONE_A1).replace(/\D/g, ""),
+      participantId: String(participantPhoneNumber ?? PHONE_1).replace(/\D/g, ""),
       participantName: "Cliente do outro lado",
     },
     message,
@@ -114,29 +114,29 @@ function eventoDaPlataforma(
   };
 }
 
-async function entregar(payload: unknown): Promise<Desfecho> {
+async function deliver(payload: unknown): Promise<Outcome> {
   const rawBody = JSON.stringify(payload);
-  const assinatura = createHmac("sha256", SEGREDO).update(rawBody, "utf8").digest("hex");
-  const headers = new Headers({ "x-zernio-signature": `sha256=${assinatura}` });
+  const signature = createHmac("sha256", SECRET).update(rawBody, "utf8").digest("hex");
+  const headers = new Headers({ "x-zernio-signature": `sha256=${signature}` });
   return handleInboundWebhook(db, {
-    session: sessao,
+    session: session,
     rawBody,
     headers,
-    secret: SEGREDO,
+    secret: SECRET,
   });
 }
 
-type Desfecho = Awaited<ReturnType<typeof handleInboundWebhook>>;
+type Outcome = Awaited<ReturnType<typeof handleInboundWebhook>>;
 
-/** `status` do desfecho, ou `erro:<code>` — nunca silencia uma recusa. */
-function statusDo(r: Desfecho): string {
-  const qualquer = r as { ok?: boolean; code?: string; body?: { status?: unknown } };
-  return qualquer.ok ? String(qualquer.body?.status ?? "(sem status)") : `erro:${qualquer.code}`;
+
+function statusOf(r: Outcome): string {
+  const any = r as { ok?: boolean; code?: string; body?: { status?: unknown } };
+  return any.ok ? String(any.body?.status ?? "(sem status)") : `erro:${any.code}`;
 }
 
-// ─── Semeadura ──────────────────────────────────────────────────────────────
 
-async function semearOrgEPrecoes(): Promise<void> {
+
+async function seedOrgEPrecoes(): Promise<void> {
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name)
      values ($1, 'eco-1323', 'Eco do Próprio Envio LTDA', 'Eco 1323')
@@ -148,32 +148,32 @@ async function semearOrgEPrecoes(): Promise<void> {
        (id, organization_id, provider, zernio_account_id, waha_session_name, status, webhook_secret_encrypted)
      values ($1, $2, 'zernio', $3, 'sessao-eco-1323', 'WORKING', '\\x00'::bytea)
      on conflict (id) do nothing`,
-    [SESSAO, ORG, CONTA_ZERNIO],
+    [SESSION, ORG, ACCOUNT_ZERNIO],
   );
 }
 
-async function semearConversa(
-  contato: string,
-  conversa: string,
-  telefone: string,
+async function seedConversation(
+  contact: string,
+  conversation: string,
+  phone: string,
   thread: string | null,
 ): Promise<void> {
   await pool.query(
     `insert into contacts (id, organization_id, name, phone_number)
      values ($1, $2, 'Contato do eco', $3) on conflict (id) do nothing`,
-    [contato, ORG, telefone],
+    [contact, ORG, phone],
   );
   await pool.query(
     `insert into conversations
        (id, organization_id, contact_id, channel_session_id, channel, status, is_group, provider_conversation_id)
      values ($1, $2, $3, $4, 'whatsapp', 'open', false, $5) on conflict (id) do nothing`,
-    [conversa, ORG, contato, SESSAO, thread],
+    [conversation, ORG, contact, SESSION, thread],
   );
 }
 
-async function semearEnvioNosso(
-  conversa: string,
-  contato: string,
+async function seedSendOur(
+  conversation: string,
+  contact: string,
   externalId: string,
 ): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
@@ -183,14 +183,14 @@ async function semearEnvioNosso(
      values ($1, $2, $3, $4, $5, 'outbound', 'external_device', 'sent', 'text',
              'bom dia! seu pedido saiu para entrega', '{}'::jsonb, now() - interval '1 minute')
      returning id`,
-    [ORG, conversa, contato, SESSAO, externalId],
+    [ORG, conversation, contact, SESSION, externalId],
   );
   return rows[0]!.id;
 }
 
-// ─── Leituras ───────────────────────────────────────────────────────────────
 
-async function contarPorExternalId(externalId: string): Promise<number> {
+
+async function countByExternalId(externalId: string): Promise<number> {
   const { rows } = await pool.query<{ n: string }>(
     "select count(*)::text as n from messages where organization_id = $1 and external_id = $2",
     [ORG, externalId],
@@ -198,15 +198,15 @@ async function contarPorExternalId(externalId: string): Promise<number> {
   return Number(rows[0]!.n);
 }
 
-async function contarNaConversa(conversa: string): Promise<number> {
+async function countInConversation(conversation: string): Promise<number> {
   const { rows } = await pool.query<{ n: string }>(
     "select count(*)::text as n from messages where conversation_id = $1",
-    [conversa],
+    [conversation],
   );
   return Number(rows[0]!.n);
 }
 
-async function totalDeMensagens(): Promise<number> {
+async function totalOfMessages(): Promise<number> {
   const { rows } = await pool.query<{ n: string }>(
     "select count(*)::text as n from messages where organization_id = $1",
     [ORG],
@@ -214,8 +214,8 @@ async function totalDeMensagens(): Promise<number> {
   return Number(rows[0]!.n);
 }
 
-/** Conversas da organização com a IA calada AGORA (a pausa que o lado B faz). */
-async function pausadas(): Promise<string[]> {
+
+async function paused(): Promise<string[]> {
   const { rows } = await pool.query<{ id: string }>(
     `select id from conversations
       where organization_id = $1 and bot_silenced_until is not null and bot_silenced_until > now()
@@ -225,7 +225,7 @@ async function pausadas(): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
-async function pausadasDeFuturo(): Promise<{ id: string; last_handoff_reason: string | null }[]> {
+async function pausedOfFuture(): Promise<{ id: string; last_handoff_reason: string | null }[]> {
   const { rows } = await pool.query<{ id: string; last_handoff_reason: string | null }>(
     `select id, last_handoff_reason from conversations
       where organization_id = $1 and bot_silenced_until is not null and bot_silenced_until > now()
@@ -235,22 +235,22 @@ async function pausadasDeFuturo(): Promise<{ id: string; last_handoff_reason: st
   return rows;
 }
 
-function novas(antes: string[], depois: string[]): string[] {
-  return depois.filter((id) => !antes.includes(id));
+function newValues(before: string[], after: string[]): string[] {
+  return after.filter((id) => !before.includes(id));
 }
 
 beforeAll(async () => {
-  globalThis.fetch = fetchProibido;
+  globalThis.fetch = fetchProhibited;
   process.env.ZERNIO_API_KEY ??= "chave-de-teste-nunca-usada";
-  process.env.ZERNIO_ACCOUNT_ID ??= CONTA_ZERNIO;
+  process.env.ZERNIO_ACCOUNT_ID ??= ACCOUNT_ZERNIO;
   process.env.ZERNIO_API_BASE_URL ??= "https://zernio.invalid/api";
 
   await pool.query("select 1");
-  await semearOrgEPrecoes();
-  await semearConversa(CONTATO_A1, CONVERSA_A1, TELEFONE_A1, THREAD_CONHECIDA);
-  await semearConversa(CONTATO_A2, CONVERSA_A2, TELEFONE_A2, null);
-  await semearConversa(CONTATO_B, CONVERSA_B, TELEFONE_B, null);
-  await semearConversa(CONTATO_CRU, CONVERSA_CRU, "+5511990001326", null);
+  await seedOrgEPrecoes();
+  await seedConversation(CONTACTA_1, CONVERSATIONA_1, PHONE_1, THREAD_KNOWN);
+  await seedConversation(CONTACTA_2, CONVERSATIONA_2, PHONE_2, null);
+  await seedConversation(CONTACT_B, CONVERSATION_B, PHONE_B, null);
+  await seedConversation(CONTACTCRU, CONVERSATIONCRU, "+5511990001326", null);
 });
 
 afterAll(async () => {
@@ -258,154 +258,154 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("eco do próprio envio social (Zernio) — #1323 parte 2", () => {
-  it("lado A: o eco não cria segunda mensagem nem pausa a IA (thread conhecida)", async () => {
-    const linha = await semearEnvioNosso(CONVERSA_A1, CONTATO_A1, ECO_A1);
-    expect(linha).toBeTruthy();
+describe("echo of own social sending (Zernio) — #1323 part 2", () => {
+  it("side A: echo does not create second message or pause AI (known thread)", async () => {
+    const row = await seedSendOur(CONVERSATIONA_1, CONTACTA_1, ECO_1);
+    expect(row).toBeTruthy();
 
-    const pausadasAntes = await pausadas();
-    const totalAntes = await totalDeMensagens();
+    const pausedBefore = await paused();
+    const totalBefore = await totalOfMessages();
 
-    const desfecho = await entregar(
-      eventoDaPlataforma({
-        conversationId: THREAD_CONHECIDA,
-        platformMessageId: ECO_A1,
-        sender: { phoneNumber: TELEFONE_A1, name: "Support" },
-        participantPhoneNumber: TELEFONE_A1,
+    const outcome = await deliver(
+      eventOfPlatform({
+        conversationId: THREAD_KNOWN,
+        platformMessageId: ECO_1,
+        sender: { phoneNumber: PHONE_1, name: "Support" },
+        participantPhoneNumber: PHONE_1,
       }),
     );
 
-    // O eco é reconhecido como duplicata: não é erro, é absorção.
-    expect(statusDo(desfecho)).toBe("duplicate");
 
-    // NEM SEGUNDA MENSAGEM: a linha do envio continua sendo uma só.
-    expect(await contarPorExternalId(ECO_A1)).toBe(1);
-    expect(await contarNaConversa(CONVERSA_A1)).toBe(1);
-    expect(await totalDeMensagens()).toBe(totalAntes);
+    expect(statusOf(outcome)).toBe("duplicate");
 
-    // NEM IA PAUSADA.
-    expect(novas(pausadasAntes, await pausadas())).toEqual([]);
 
-    // E a rede ficou intocada, apesar de haver credencial configurada.
-    expect(chamadasDeRede).toEqual([]);
+    expect(await countByExternalId(ECO_1)).toBe(1);
+    expect(await countInConversation(CONVERSATIONA_1)).toBe(1);
+    expect(await totalOfMessages()).toBe(totalBefore);
+
+
+    expect(newValues(pausedBefore, await paused())).toEqual([]);
+
+
+    expect(callsOfRede).toEqual([]);
   });
 
-  it("lado A: o eco que cai na âncora nova também é absorvido, sem pausar a IA", async () => {
-    await semearEnvioNosso(CONVERSA_A2, CONTATO_A2, ECO_A2);
+  it("side A: the echo that falls on the new anchor is also absorbed, without pausing the AI", async () => {
+    await seedSendOur(CONVERSATIONA_2, CONTACTA_2, ECO_2);
 
-    const pausadasAntes = await pausadas();
-    const totalAntes = await totalDeMensagens();
+    const pausedBefore = await paused();
+    const totalBefore = await totalOfMessages();
 
-    const desfecho = await entregar(
-      eventoDaPlataforma({
+    const outcome = await deliver(
+      eventOfPlatform({
         conversationId: THREAD_DESCONHECIDA,
-        platformMessageId: ECO_A2,
-        sender: { phoneNumber: TELEFONE_A2, name: "Support" },
-        participantPhoneNumber: TELEFONE_A2,
+        platformMessageId: ECO_2,
+        sender: { phoneNumber: PHONE_2, name: "Support" },
+        participantPhoneNumber: PHONE_2,
       }),
     );
 
-    expect(statusDo(desfecho)).toBe("duplicate");
-    expect(await contarPorExternalId(ECO_A2)).toBe(1);
-    expect(await contarNaConversa(CONVERSA_A2)).toBe(1);
-    expect(await totalDeMensagens()).toBe(totalAntes);
-    expect(novas(pausadasAntes, await pausadas())).toEqual([]);
-    expect(chamadasDeRede).toEqual([]);
+    expect(statusOf(outcome)).toBe("duplicate");
+    expect(await countByExternalId(ECO_2)).toBe(1);
+    expect(await countInConversation(CONVERSATIONA_2)).toBe(1);
+    expect(await totalOfMessages()).toBe(totalBefore);
+    expect(newValues(pausedBefore, await paused())).toEqual([]);
+    expect(callsOfRede).toEqual([]);
   });
 
-  it("lado B: saída de terceiro com external_id e thread inéditos entra e PAUSA a IA", async () => {
-    const pausadasAntes = await pausadas();
-    const totalAntes = await totalDeMensagens();
+  it("side B: third party exit with external_id and new thread enters and PAUSES the AI", async () => {
+    const pausedBefore = await paused();
+    const totalBefore = await totalOfMessages();
 
-    const desfecho = await entregar(
-      eventoDaPlataforma({
-        conversationId: THREAD_TERCEIRO,
-        platformMessageId: SAIDA_TERCEIRO,
+    const outcome = await deliver(
+      eventOfPlatform({
+        conversationId: THREADTHIRD,
+        platformMessageId: SAIDATHIRD,
         text: "oi, sou eu aqui no celular do escritório",
-        sender: { phoneNumber: TELEFONE_B, name: "Support" },
-        participantPhoneNumber: TELEFONE_B,
+        sender: { phoneNumber: PHONE_B, name: "Support" },
+        participantPhoneNumber: PHONE_B,
       }),
     );
 
-    // Sem colisão, a saída entra como linha nova — o CRM passa a saber que
-    // alguém respondeu por fora dele.
-    expect(statusDo(desfecho)).toBe("ingested");
-    expect(await contarPorExternalId(SAIDA_TERCEIRO)).toBe(1);
-    expect(await totalDeMensagens()).toBe(totalAntes + 1);
 
-    // Onde a saída caiu? O CRM tem que saber para exigir que a pausa seja
-    // DAQUELA conversa — pausa é por conversa, não por organização.
-    const { rows: destinoRows } = await pool.query<{ conversation_id: string }>(
+
+    expect(statusOf(outcome)).toBe("ingested");
+    expect(await countByExternalId(SAIDATHIRD)).toBe(1);
+    expect(await totalOfMessages()).toBe(totalBefore + 1);
+
+
+
+    const { rows: destinationRows } = await pool.query<{ conversation_id: string }>(
       "select conversation_id from messages where organization_id = $1 and external_id = $2",
-      [ORG, SAIDA_TERCEIRO],
+      [ORG, SAIDATHIRD],
     );
-    expect(destinoRows).toHaveLength(1);
-    const destino = destinoRows[0]!.conversation_id;
-    expect(destino).toBe(CONVERSA_B);
+    expect(destinationRows).toHaveLength(1);
+    const destination = destinationRows[0]!.conversation_id;
+    expect(destination).toBe(CONVERSATION_B);
 
-    // E a IA é calada nessa conversa — não em qualquer conversa da organização.
-    const pausadasDepois = await pausadas();
-    expect(novas(pausadasAntes, pausadasDepois)).toContain(destino);
 
-    // Prova direta no banco: a conversa ficou com a IA pausada até um instante
-    // no futuro, com motivo registrado.
-    const { rows: pausa } = await pool.query<{
+    const pausedAfter = await paused();
+    expect(newValues(pausedBefore, pausedAfter)).toContain(destination);
+
+
+
+    const { rows: pause } = await pool.query<{
       bot_silenced_until: string | null;
       last_handoff_reason: string | null;
     }>("select bot_silenced_until, last_handoff_reason from conversations where id = $1", [
-      destino,
+      destination,
     ]);
-    expect(pausa[0]!.bot_silenced_until).not.toBeNull();
-    expect(new Date(pausa[0]!.bot_silenced_until as string).getTime()).toBeGreaterThan(Date.now());
-    expect(pausa[0]!.last_handoff_reason).not.toBeNull();
+    expect(pause[0]!.bot_silenced_until).not.toBeNull();
+    expect(new Date(pause[0]!.bot_silenced_until as string).getTime()).toBeGreaterThan(Date.now());
+    expect(pause[0]!.last_handoff_reason).not.toBeNull();
 
-    const comMotivo = await pausadasDeFuturo();
-    expect(comMotivo.length).toBeGreaterThan(0);
-    expect(comMotivo.every((c) => c.last_handoff_reason !== null)).toBe(true);
+    const withReason = await pausedOfFuture();
+    expect(withReason.length).toBeGreaterThan(0);
+    expect(withReason.every((c) => c.last_handoff_reason !== null)).toBe(true);
 
-    expect(chamadasDeRede).toEqual([]);
+    expect(callsOfRede).toEqual([]);
   });
 
-  it("INSERT cru com o mesmo external_id bate na messages_org_external_id_unique", async () => {
-    const colunas = `(organization_id, conversation_id, contact_id, channel_session_id, external_id,
+  it("Raw INSERT with the same external_id hits messages_org_external_id_unique", async () => {
+    const columns = `(organization_id, conversation_id, contact_id, channel_session_id, external_id,
                       direction, sent_via, status, type, body, metadata, sent_at)`;
-    const valores = `($1, $2, $3, $4, $5, 'outbound', 'external_device', 'sent', 'text',
+    const values = `($1, $2, $3, $4, $5, 'outbound', 'external_device', 'sent', 'text',
                       'linha crua', '{}'::jsonb, now())`;
 
-    const primeira = await pool.query(
-      `insert into messages ${colunas} values ${valores}`,
-      [ORG, CONVERSA_CRU, CONTATO_CRU, SESSAO, EXTERNAL_ID_CRU],
+    const first = await pool.query(
+      `insert into messages ${columns} values ${values}`,
+      [ORG, CONVERSATIONCRU, CONTACTCRU, SESSION, EXTERNAL_ID_RAW],
     );
-    expect(primeira.rowCount).toBe(1);
+    expect(first.rowCount).toBe(1);
 
-    const cliente = await pool.connect();
-    let erro: { code?: string; constraint?: string; message?: string } | null = null;
+    const customer = await pool.connect();
+    let error: { code?: string; constraint?: string; message?: string } | null = null;
     try {
-      await cliente.query("begin");
-      await cliente.query(`insert into messages ${colunas} values ${valores}`, [
+      await customer.query("begin");
+      await customer.query(`insert into messages ${columns} values ${values}`, [
         ORG,
-        CONVERSA_CRU,
-        CONTATO_CRU,
-        SESSAO,
-        EXTERNAL_ID_CRU,
+        CONVERSATIONCRU,
+        CONTACTCRU,
+        SESSION,
+        EXTERNAL_ID_RAW,
       ]);
-      await cliente.query("commit");
+      await customer.query("commit");
     } catch (e) {
-      erro = e as { code?: string; constraint?: string; message?: string };
+      error = e as { code?: string; constraint?: string; message?: string };
     } finally {
-      await cliente.query("rollback").catch(() => undefined);
-      cliente.release();
+      await customer.query("rollback").catch(() => undefined);
+      customer.release();
     }
 
-    expect(erro?.code).toBe("23505");
-    expect(erro?.constraint ?? erro?.message ?? "").toContain("messages_org_external_id_unique");
+    expect(error?.code).toBe("23505");
+    expect(error?.constraint ?? error?.message ?? "").toContain("messages_org_external_id_unique");
 
-    // E o banco continua com UMA linha: a recusa não deixou rastro.
-    expect(await contarPorExternalId(EXTERNAL_ID_CRU)).toBe(1);
+
+    expect(await countByExternalId(EXTERNAL_ID_RAW)).toBe(1);
   });
 
-  it("o caminho inteiro não toca a rede (adapter Zernio mockado)", () => {
-    expect(globalThis.fetch).toBe(fetchProibido);
-    expect(chamadasDeRede).toEqual([]);
+  it("the entire path does not touch the network (Zernio adapter mocked)", () => {
+    expect(globalThis.fetch).toBe(fetchProhibited);
+    expect(callsOfRede).toEqual([]);
   });
 });

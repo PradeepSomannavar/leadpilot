@@ -18,31 +18,31 @@ function sql(query: string): string {
   ).trim();
 }
 
-function tabelasCujaPkCobreFkPara(alvo: string): string[] {
-  const saida = sql(`
+function tablesWhosePkCoversFkTo(target: string): string[] {
+  const output = sql(`
     select distinct pk.conrelid::regclass::text
       from pg_constraint pk
       join pg_constraint fk on fk.conrelid = pk.conrelid
                            and fk.contype = 'f'
-                           and fk.confrelid = '${alvo}'::regclass
+                           and fk.confrelid = '${target}'::regclass
                            and fk.conkey <@ pk.conkey
      where pk.contype = 'p'
        and pk.connamespace = 'public'::regnamespace
      order by 1;
   `);
-  return saida ? saida.split("\n") : [];
+  return output ? output.split("\n") : [];
 }
 
-describe("junção falsa user_organizations <-> organizations", () => {
-  it("a sonda enxerga a tabela que liga membro a serviço (guarda contra instrumento morto)", () => {
-    expect(tabelasCujaPkCobreFkPara("public.user_organizations")).toContain(
+describe("fake join user_organizations <-> organizations", () => {
+  it("the probe sees the table that connects member to service (guard against dead instrument)", () => {
+    expect(tablesWhosePkCoversFkTo("public.user_organizations")).toContain(
       "calendar_service_professionals",
     );
   });
 
-  it("nenhuma PK de public cobre ao mesmo tempo FK para organizations e para user_organizations", () => {
-    const paraMembro = new Set(tabelasCujaPkCobreFkPara("public.user_organizations"));
-    const ambas = tabelasCujaPkCobreFkPara("public.organizations").filter((t) => paraMembro.has(t));
+  it("no public PK covers FK for organizations and user_organizations at the same time", () => {
+    const toMember = new Set(tablesWhosePkCoversFkTo("public.user_organizations"));
+    const ambas = tablesWhosePkCoversFkTo("public.organizations").filter((t) => toMember.has(t));
     expect(ambas).toEqual([]);
   });
 });

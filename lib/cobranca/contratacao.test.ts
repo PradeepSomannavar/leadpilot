@@ -6,39 +6,38 @@ import { lerIntencaoDeContratacao, primeiroPagamentoPendente, VALIDADE_DA_INTENC
 
 const USER = "11111111-1111-4111-8111-111111111111";
 let ORG: string;
-const PLANO = "33333333-3333-4333-8333-333333333333";
-const AGORA = Date.parse("2026-10-27T12:00:00Z");
+const PLAN = "33333333-3333-4333-8333-333333333333";
+const NOW = Date.parse("2026-10-27T12:00:00Z");
 let org: Record<string, unknown>;
-let assinatura: Record<string, unknown>;
+let subscription: Record<string, unknown>;
 let audit: Record<string, unknown> | null;
-/** Linhas de cadastro mais novas que `audit`, na ordem em que o banco as devolve. */
-let maisNovas: Array<Record<string, unknown>>;
-let erro = false;
-function banco() {
+let moreNew: Array<Record<string, unknown>>;
+let errorLocal = false;
+function database() {
   return bancoFalso((c) => ({
-    data: c.tabela === "organizations" ? org : c.tabela === "cobranca_assinaturas" ? assinatura : audit ? [...maisNovas, audit] : null,
-    error: erro ? { message: "unavailable" } : null,
+    data: c.tabela === "organizations" ? org : c.tabela === "cobranca_assinaturas" ? subscription : audit ? [...moreNew, audit] : null,
+    error: errorLocal ? { message: "unavailable" } : null,
   }));
 }
 beforeEach(() => {
   vi.stubEnv("INTERNAL_SECRET", "segredo-controlado-so-para-qa");
-  org = { created_by: USER, created_at: new Date(AGORA - 60_000).toISOString(), status: "suspended", suspended_kind: "cobranca" };
-  assinatura = { plano_id: PLANO, estado: "trial", pagamento_inicial_pendente: true, periodo_pago_desde: null };
-  audit = { id: "44444444-4444-4444-8444-444444444444", created_at: new Date(AGORA - 120_000).toISOString(), metadata: { contratacao: criarIntencaoDeContratacao(USER, PLANO, AGORA - 120_000) } };
+  org = { created_by: USER, created_at: new Date(NOW - 60_000).toISOString(), status: "suspended", suspended_kind: "cobranca" };
+  subscription = { plano_id: PLAN, estado: "trial", pagamento_inicial_pendente: true, periodo_pago_desde: null };
+  audit = { id: "44444444-4444-4444-8444-444444444444", created_at: new Date(NOW - 120_000).toISOString(), metadata: { contratacao: criarIntencaoDeContratacao(USER, PLAN, NOW - 120_000) } };
   ORG = (audit.metadata as { contratacao: { organization_id: string } }).contratacao.organization_id;
-  maisNovas = [];
-  erro = false;
+  moreNew = [];
+  errorLocal = false;
 });
-describe("intenção auditada de continuar o cadastro", () => {
-  it("preserva plano, pessoa e empresa e não faz escrita ou RPC", async () => {
-    const db = banco();
-    expect(await lerIntencaoDeContratacao(db.cliente as unknown as SupabaseClient, USER, ORG, AGORA)).toMatchObject({ planoId: PLANO });
+describe("Audited intent to continue registration", () => {
+  it("Preserves plan, person and company without writes or RPC", async () => {
+    const db = database();
+    expect(await lerIntencaoDeContratacao(db.cliente as unknown as SupabaseClient, USER, ORG, NOW)).toMatchObject({ planoId: PLAN });
     expect(filtros(db.cadeias[0]!)).toContainEqual(["eq", "id", ORG]);
     expect(filtros(db.cadeias[1]!)).toContainEqual(["eq", "organization_id", ORG]);
-    const prova = filtros(db.cadeias[2]!);
-    expect(prova).toContainEqual(["eq", "actor_user_id", USER]);
-    expect(prova).toContainEqual(["eq", "action", "auth.signup_requested"]);
-    expect(prova).toContainEqual(["eq", "metadata->contratacao->>plano_id", PLANO]);
+    const proof = filtros(db.cadeias[2]!);
+    expect(proof).toContainEqual(["eq", "actor_user_id", USER]);
+    expect(proof).toContainEqual(["eq", "action", "auth.signup_requested"]);
+    expect(proof).toContainEqual(["eq", "metadata->contratacao->>plano_id", PLAN]);
     expect(db.cadeias.every((c) => c.passos.every((p) => !["insert", "update", "delete"].includes(p.metodo)))).toBe(true);
     expect(db.rpcs).toEqual([]);
   });
@@ -46,57 +45,57 @@ describe("intenção auditada de continuar o cadastro", () => {
     ["outro criador", { created_by: ORG }],
     ["administrative suspension", { suspended_kind: "administrativa" }],
     ["empresa operante", { status: "active" }],
-    ["empresa anterior ao pedido", { created_at: new Date(AGORA - 3_600_000).toISOString() }],
-  ])("%s não transforma o login em cobrança", async (_nome, delta) => {
+    ["empresa anterior ao pedido", { created_at: new Date(NOW - 3_600_000).toISOString() }],
+  ])("%s does not turn login into billing", async (_name, delta) => {
     Object.assign(org, delta);
-    expect(await lerIntencaoDeContratacao(banco().cliente as unknown as SupabaseClient, USER, ORG, AGORA)).toBeNull();
+    expect(await lerIntencaoDeContratacao(database().cliente as unknown as SupabaseClient, USER, ORG, NOW)).toBeNull();
   });
-  it("outra empresa da mesma pessoa e plano não herda o aceite original", async () => {
-    expect(await lerIntencaoDeContratacao(banco().cliente as unknown as SupabaseClient, USER, "55555555-5555-4555-8555-555555555555", AGORA)).toBeNull();
+  it("Another company of the same person and plan does not inherit original consent", async () => {
+    expect(await lerIntencaoDeContratacao(database().cliente as unknown as SupabaseClient, USER, "55555555-5555-4555-8555-555555555555", NOW)).toBeNull();
   });
   it.each([
     ["paga", { estado: "ativa" }],
     ["período já pago", { periodo_pago_desde: "2026-10-01" }],
     ["sem flag inicial", { pagamento_inicial_pendente: false }],
-  ])("%s não é primeiro pagamento", async (_nome, delta) => {
-    Object.assign(assinatura, delta);
-    expect(await lerIntencaoDeContratacao(banco().cliente as unknown as SupabaseClient, USER, ORG, AGORA)).toBeNull();
+  ])("%s is not an initial payment", async (_nameLocal, delta) => {
+    Object.assign(subscription, delta);
+    expect(await lerIntencaoDeContratacao(database().cliente as unknown as SupabaseClient, USER, ORG, NOW)).toBeNull();
   });
-  it("cancelamento conserva a tela de primeira contratação, mas retira autoprosseguimento", async () => {
-    assinatura.estado = "cancelada";
-    expect(primeiroPagamentoPendente(assinatura as { pagamento_inicial_pendente: boolean; periodo_pago_desde: null; estado: string })).toBe(true);
-    expect(await lerIntencaoDeContratacao(banco().cliente as unknown as SupabaseClient, USER, ORG, AGORA)).toBeNull();
+  it("Cancellation preserves initial contracting UI but removes automatic continuation", async () => {
+    subscription.estado = "cancelada";
+    expect(primeiroPagamentoPendente(subscription as { pagamento_inicial_pendente: boolean; periodo_pago_desde: null; estado: string })).toBe(true);
+    expect(await lerIntencaoDeContratacao(database().cliente as unknown as SupabaseClient, USER, ORG, NOW)).toBeNull();
   });
-  it("metadata editável sem recibo auditado não vale como intenção", async () => {
+  it("Editable metadata without an audited receipt does not count as intent", async () => {
     audit = null;
-    expect(await lerIntencaoDeContratacao(banco().cliente as unknown as SupabaseClient, USER, ORG, AGORA)).toBeNull();
+    expect(await lerIntencaoDeContratacao(database().cliente as unknown as SupabaseClient, USER, ORG, NOW)).toBeNull();
   });
   it.each([
     ["plano diferente", { contratacao: { versao: 1, plano_id: ORG } }],
-    ["versão desconhecida", { contratacao: { versao: 2, plano_id: PLANO } }],
+    ["versão desconhecida", { contratacao: { versao: 2, plano_id: PLAN } }],
     ["no intent", {}],
-  ])("recibo %s não cria checkout", async (_nome, metadata) => {
+  ])("Receipt %s does not create checkout", async (_nameLocal2, metadata) => {
     audit!.metadata = metadata;
-    expect(await lerIntencaoDeContratacao(banco().cliente as unknown as SupabaseClient, USER, ORG, AGORA)).toBeNull();
+    expect(await lerIntencaoDeContratacao(database().cliente as unknown as SupabaseClient, USER, ORG, NOW)).toBeNull();
   });
-  it.each([AGORA + 1, AGORA - VALIDADE_DA_INTENCAO_MS - 1])("recibo fora da janela (%s) não cria checkout", async (data) => {
-    audit!.metadata = { contratacao: criarIntencaoDeContratacao(USER, PLANO, data) };
-    expect(await lerIntencaoDeContratacao(banco().cliente as unknown as SupabaseClient, USER, ORG, AGORA)).toBeNull();
+  it.each([NOW + 1, NOW - VALIDADE_DA_INTENCAO_MS - 1])("Receipt outside the window (%s) does not create checkout", async (data) => {
+    audit!.metadata = { contratacao: criarIntencaoDeContratacao(USER, PLAN, data) };
+    expect(await lerIntencaoDeContratacao(database().cliente as unknown as SupabaseClient, USER, ORG, NOW)).toBeNull();
   });
-  it("a intenção é a mais nova VÁLIDA: uma linha mais nova que não verifica não encobre a válida", async () => {
-    const valida = (audit!.metadata as { contratacao: Record<string, unknown> }).contratacao;
-    const outra = criarIntencaoDeContratacao(USER, PLANO, AGORA - 60_000)!;
-    maisNovas = [{ id: "55555555-5555-4555-8555-555555555555", created_at: new Date(AGORA - 60_000).toISOString(),
-      metadata: { contratacao: { ...outra, assinatura: "0".repeat(64) } } }];
-    const db = banco();
-    expect(await lerIntencaoDeContratacao(db.cliente as unknown as SupabaseClient, USER, ORG, AGORA)).toEqual({ id: valida.nonce, planoId: PLANO });
-    const prova = db.cadeias[2]!;
-    expect(prova.passos).toContainEqual({ metodo: "lte", args: ["created_at", new Date(AGORA).toISOString()] });
-    expect(prova.passos).toContainEqual({ metodo: "limit", args: [5] });
+  it("Intent is the newest VALID one: a newer invalid row does not mask a valid row", async () => {
+    const valid = (audit!.metadata as { contratacao: Record<string, unknown> }).contratacao;
+    const other = criarIntencaoDeContratacao(USER, PLAN, NOW - 60_000)!;
+    moreNew = [{ id: "55555555-5555-4555-8555-555555555555", created_at: new Date(NOW - 60_000).toISOString(),
+      metadata: { contratacao: { ...other, assinatura: "0".repeat(64) } } }];
+    const db = database();
+    expect(await lerIntencaoDeContratacao(db.cliente as unknown as SupabaseClient, USER, ORG, NOW)).toEqual({ id: valid.nonce, planoId: PLAN });
+    const proofLocal = db.cadeias[2]!;
+    expect(proofLocal.passos).toContainEqual({ metodo: "lte", args: ["created_at", new Date(NOW).toISOString()] });
+    expect(proofLocal.passos).toContainEqual({ metodo: "limit", args: [5] });
   });
-  it("falha de leitura fecha o caminho, sem inventar intenção", async () => {
-    erro = true;
-    await expect(lerIntencaoDeContratacao(banco().cliente as unknown as SupabaseClient, USER, ORG, AGORA)).rejects.toThrow("unavailable");
+  it("Read failure closes the path without inventing intent", async () => {
+    errorLocal = true;
+    await expect(lerIntencaoDeContratacao(database().cliente as unknown as SupabaseClient, USER, ORG, NOW)).rejects.toThrow("unavailable");
   });
-  it("ausência de assinatura não é pagamento inicial pendente", () => expect(primeiroPagamentoPendente(null)).toBe(false));
+  it("Absence of a subscription is not a pending initial payment", () => expect(primeiroPagamentoPendente(null)).toBe(false));
 });

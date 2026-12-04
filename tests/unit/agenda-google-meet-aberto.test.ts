@@ -1,11 +1,11 @@
 // @vitest-environment node
-// #2063 — Meet criado já aberto (opção por organização, desligada por padrão).
-// Testa o GATE (deveCriarEspacoAberto + meetAbertoLigado + temEscopoDeEspacoAberto)
-// e o transporte `criarEspacoAberto` (corpo, endpoint e recusa). O executor
-// inteiro não é exercitado aqui: o teste descartável da spec (curl real contra a
-// API do Meet) não roda nesta máquina — sem credencial, a API devolve 401. Este
-// arquivo prova o estado DESLIGADO (default) e o LIGADO (opção + escopo) no
-// contrato puro.
+
+
+
+
+
+
+
 import { describe, it, expect } from "vitest";
 import {
   googleTransport,
@@ -18,53 +18,53 @@ import {
 } from "@/lib/agenda/google/oauth";
 import { meetAbertoLigado, AVISO_MEET_ABERTO } from "@/lib/schemas/settings";
 
-// ─── estado DESLIGADO (default) ─────────────────────────────────────────────
-describe("meet aberto — estado desligado (default)", () => {
-  it("sem chave no settings, a opção está desligada (default)", () => {
+
+describe("meet open — off state (default)", () => {
+  it("no key in settings, the option is off (default)", () => {
     expect(meetAbertoLigado(undefined)).toBe(false);
     expect(meetAbertoLigado(null)).toBe(false);
     expect(meetAbertoLigado({})).toBe(false);
     expect(meetAbertoLigado({ google_meet_acesso_aberto: false })).toBe(false);
-    // `"true"` em string é lixo, não boolean — desligado, mesma régua do banco.
+
     expect(meetAbertoLigado({ google_meet_acesso_aberto: "true" })).toBe(false);
   });
 
-  it("o gate fica fechado mesmo com escopo, quando a opção está off", () => {
+  it("the gate is closed even with scope, when the option is off", () => {
     expect(deveCriarEspacoAberto({ ligada: false }, [ESCOPO_MEET_ESPACO_ABERTO])).toBe(false);
   });
 
-  it("o gate fica fechado sem o escopo opcional, mesmo com a opção ligada", () => {
+  it("the gate is closed without the optional scope, even with the option turned on", () => {
     expect(deveCriarEspacoAberto({ ligada: true }, ["https://www.googleapis.com/auth/calendar.events"])).toBe(false);
     expect(deveCriarEspacoAberto({ ligada: true }, undefined)).toBe(false);
     expect(deveCriarEspacoAberto({ ligada: true }, null)).toBe(false);
   });
 });
 
-// ─── estado LIGADO (opção + escopo) ─────────────────────────────────────────
-describe("meet aberto — estado ligado (opção + escopo)", () => {
-  it("só o `true` explícito liga a opção", () => {
+
+describe("meet open — on state (option + scope)", () => {
+  it("only the explicit `true` turns on the option", () => {
     expect(meetAbertoLigado({ google_meet_acesso_aberto: true })).toBe(true);
   });
 
-  it("opção ligada + escopo concedido abre o gate", () => {
+  it("option on + scope granted opens the gate", () => {
     expect(
       deveCriarEspacoAberto({ ligada: true }, [ESCOPO_MEET_ESPACO_ABERTO]),
     ).toBe(true);
   });
 
-  it("o escopo isolado é reconhecido quando concedido", () => {
+  it("the isolated scope is recognized when granted", () => {
     expect(temEscopoDeEspacoAberto(ESCOPO_MEET_ESPACO_ABERTO)).toBe(true);
     expect(temEscopoDeEspacoAberto(`a b ${ESCOPO_MEET_ESPACO_ABERTO}`)).toBe(true);
   });
 
-  it("o aviso de risco acompanha a opção", () => {
+  it("the risk warning accompanies the option", () => {
     expect(AVISO_MEET_ABERTO).toContain("⚠ With an open Meet, whoever has the meeting link gets in alone, with nobody admitting them.");
   });
 });
 
-// ─── transporte criarEspacoAberto ───────────────────────────────────────────
-describe("criarEspacoAberto (transporte Meet)", () => {
-  it("cria espaço aberto com accessType OPEN e devolve meetingUri", async () => {
+
+describe("createEspacoAberto (Meet transport)", () => {
+  it("creates open space with accessType OPEN and returns meetingUri", async () => {
     const calls: Array<{ url: unknown; init: RequestInit | undefined }> = [];
     const api = googleTransport("test-token", async (url, init) => {
       calls.push({ url, init });
@@ -83,14 +83,14 @@ describe("criarEspacoAberto (transporte Meet)", () => {
     expect(JSON.parse(String(call.init!.body))).toEqual({ config: { accessType: "OPEN" } });
   });
 
-  it("2xx sem accessType OPEN é recusa, não link", async () => {
+  it("2xx without accessType OPEN is refusal, not link", async () => {
     const api = googleTransport("t", async () =>
       new Response(JSON.stringify({ name: "spaces/x", meetingUri: "https://meet.google.com/abc" }), { status: 200 }),
     );
     await expect(api.criarEspacoAberto()).rejects.toThrow("didn't return a valid open space");
   });
 
-  it("2xx com meetingUri inválido é recusa", async () => {
+  it("2xx with invalid meetingUri is refusal", async () => {
     const api = googleTransport("t", async () =>
       new Response(
         JSON.stringify({ name: "spaces/x", meetingUri: "https://evil.example/x", config: { accessType: "OPEN" } }),
@@ -100,7 +100,7 @@ describe("criarEspacoAberto (transporte Meet)", () => {
     await expect(api.criarEspacoAberto()).rejects.toThrow("didn't return a valid video link");
   });
 
-  it("recusa HTTP vira GoogleHttpError com status", async () => {
+  it("HTTP refusal becomes GoogleHttpError with status", async () => {
     const api = googleTransport("t", async () => new Response("{}", { status: 403 }));
     await expect(api.criarEspacoAberto()).rejects.toBeInstanceOf(GoogleHttpError);
   });

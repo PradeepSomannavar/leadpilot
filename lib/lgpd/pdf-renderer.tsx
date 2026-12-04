@@ -13,20 +13,20 @@ import {
 
 import type { ExportPayload } from "./export-collector";
 
-/** O vocabulário legal do PAÍS que o produto chama de padrão (issue #2344). */
-/** O papel do responsável pelos dados: o do payload, ou o do perfil padrão. */
-function papelControlador(_data: ExportPayload): string {
+
+
+function roleController(_data: ExportPayload): string {
   return "Controller";
 }
 
-/** O papel de quem recebe os pedidos do titular: o do payload, ou o padrão. */
-function papelEncarregado(_data: ExportPayload): string {
+
+function roleDpo(_data: ExportPayload): string {
   return "Data Protection Officer (DPO)";
 }
 
-/** O que a alínea do art. 15.º em branco diz, no vocabulário do país. */
-function naoInformado(data: ExportPayload): string {
-  return naoInformadoPelo(papelControlador(data));
+
+function notProvided(data: ExportPayload): string {
+  return naoInformadoPelo(roleController(data));
 }
 
 const styles = StyleSheet.create({
@@ -86,15 +86,12 @@ interface Props {
   unsignedWarning?: boolean;
 }
 
-/**
- * Sem `fuso` (Brasil) a data sai como sempre saiu. Com `fuso` (organização
- * fora do Brasil) sai no fuso DELA e com o nome do fuso escrito:
- */
-function formatarData(s: string | null | undefined, fuso?: string): string {
+
+function formatDate(s: string | null | undefined, timezone?: string): string {
   if (!s) return "—";
   try {
-    if (!fuso) return new Date(s).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
-    return new Date(s).toLocaleString("pt-PT", { timeZone: fuso, timeZoneName: "short" });
+    if (!timezone) return new Date(s).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+    return new Date(s).toLocaleString("pt-PT", { timeZone: timezone, timeZoneName: "short" });
   } catch {
     return s;
   }
@@ -106,17 +103,14 @@ function fmtMoney(cents: number | null | undefined, currency: string | null | un
   return `${currency ?? "BRL"} ${v.toFixed(2)}`;
 }
 
-/**
- * A MESMA cadeia que `lib/lgpd/sla-alarm.ts:93` já usa
- * (organização acima, instalação abaixo — resolvida pelo
- */
-function encarregado(data: ExportPayload): string {
-  // O renderizador não consulta configuração: ele desenha o que recebeu.
-  return data.dpo_email || naoInformado(data);
+
+function dpo(data: ExportPayload): string {
+
+  return data.dpo_email || notProvided(data);
 }
 
-// Concluir o processamento do job não comprova envio: ele também pode terminar
-// com um bloqueio. O relatório conserva essa diferença, sem anunciar entrega.
+
+
 const deliveryStatus: Record<string, string> = {
   pending: "Pending",
   running: "Processing",
@@ -130,27 +124,24 @@ const noticeStatus: Record<string, string> = {
   dismissed: "Dispensado",
 };
 
-/**
- * O CPF que o titular informou na conversa, MASCARADO, para a linha do
- * documento no relatório (issue #2341).
- */
-function cpfMascarado(contact: ExportPayload["contact"]): string {
-  const campos = contact?.custom_fields ?? {};
-  const candidatos = new Set(
-    Object.entries(campos)
-      .filter(([chave]) => chave.toLowerCase().includes("cpf"))
-      .map(([, valor]) => (typeof valor === "number" ? String(valor) : valor))
-      .filter((valor): valor is string => typeof valor === "string" && mascaraCpf(valor) !== null)
-      .map((valor) => valor.replace(/\D/g, "")),
+
+function cpfMasked(contact: ExportPayload["contact"]): string {
+  const fields = contact?.custom_fields ?? {};
+  const candidates = new Set(
+    Object.entries(fields)
+      .filter(([key]) => key.toLowerCase().includes("cpf"))
+      .map(([, value]) => (typeof value === "number" ? String(value) : value))
+      .filter((value): value is string => typeof value === "string" && mascaraCpf(value) !== null)
+      .map((value) => value.replace(/\D/g, "")),
   );
-  const [unico] = candidatos;
-  return (candidatos.size === 1 ? mascaraCpf(unico) : null) ?? "value not available in this report";
+  const [unique] = candidates;
+  return (candidates.size === 1 ? mascaraCpf(unique) : null) ?? "value not available in this report";
 }
 
 export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElement {
   const shortId = data.request_id.slice(0, 8);
-  // ponytail: o nome antigo, já preso ao fuso deste documento — as ~25 chamadas abaixo não mudam.
-  const fmtDate = (s: string | null | undefined) => formatarData(s, data.fuso);
+
+  const fmtDate = (s: string | null | undefined) => formatDate(s, data.fuso);
 
   return (
     <Document>
@@ -159,9 +150,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
         <View style={styles.header}>
           <Text style={styles.title}>Data Access Report</Text>
           <Text style={styles.subtitle}>
-            {/* A lei vem do PERFIL do país da organização (issue #1033): país
-                sem citação revisada não cita lei nenhuma — citar a errada é
-                pior do que não citar artigo nenhum. */}
+            {}
             {`Right exercised: `}{data.lei_citada ?? "not declared (country without a reviewed citation)"} ·
             Request #{shortId}
           </Text>
@@ -174,10 +163,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             <Text style={styles.label}>ID:</Text>
             <Text style={styles.value}>{data.request_id}</Text>
           </View>
-          {/* A razão social vem primeiro e o uuid vira "ID interno": o campo
-              existe para o TITULAR saber de quem são os dados, e um uuid cru
-              não responde isso a ninguém. O id continua no documento porque é
-              o que o suporte pede quando alguém liga citando o relatório. */}
+            {}
           <View style={styles.row}>
             <Text style={styles.label}>Organization:</Text>
             <Text style={styles.value}>{data.organization_legal_name || "—"}</Text>
@@ -200,11 +186,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
           ) : null}
         </View>
 
-        {/* Art. 15.º, n.º 1 — alínea a alínea (issue #2340, doc 88).
-            Sai SÓ quando o coletor emitiu `art15`: Brasil (documento da LGPD,
-            art. 18 II) e país sem autoridade revisada no perfil ficam byte a
-            byte — os fixtures em tests/fixtures/lgpd-brasil-antes-do-doc88/ é
-            que travam isto, não este comentário. */}
+          {}
         {data.art15 ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>
@@ -213,19 +195,19 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             <View style={styles.row}>
               <Text style={styles.label}>a) Purposes:</Text>
               <Text style={styles.value}>
-                {data.art15.finalidades ?? naoInformado(data)}
+                {data.art15.finalidades ?? notProvided(data)}
               </Text>
             </View>
             <View style={styles.row}>
               <Text style={styles.label}>c) Recipients:</Text>
               <Text style={styles.value}>
-                {data.art15.destinatarios ?? naoInformado(data)}
+                {data.art15.destinatarios ?? notProvided(data)}
               </Text>
             </View>
             <View style={styles.row}>
               <Text style={styles.label}>d) Retention:</Text>
               <Text style={styles.value}>
-                {data.art15.prazo_conservacao ?? naoInformado(data)}
+                {data.art15.prazo_conservacao ?? notProvided(data)}
               </Text>
             </View>
             <View style={styles.itemBlock}>
@@ -262,11 +244,11 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
               <Text style={styles.label}>Telefone:</Text>
               <Text style={styles.value}>{data.contact.phone_number ?? "—"}</Text>
             </View>
-            {/* Endereço da pessoa física (issue #3494): só aparece quando há, como na ficha. */}
-            {enderecoDoContato(data.contact) ? (
+              {}
+            {addressOfContact(data.contact) ? (
               <View style={styles.row}>
                 <Text style={styles.label}>Address:</Text>
-                <Text style={styles.value}>{enderecoDoContato(data.contact)}</Text>
+                <Text style={styles.value}>{addressOfContact(data.contact)}</Text>
               </View>
             ) : null}
             <View style={styles.row}>
@@ -282,7 +264,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
                 {data.contact.cpf_present
                   ? "Stored (encrypted)"
                   : data.contact.cpf_informado_na_conversa
-                    ? `Provided in the conversation (${cpfMascarado(data.contact)})`
+                    ? `Provided in the conversation (${cpfMasked(data.contact)})`
                     : "—"}
               </Text>
             </View>
@@ -301,16 +283,15 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
           </View>
         ) : null}
 
-        {/* Respostas e campos personalizados (roteiros de atendimento, etc.) */}
+          {}
         {data.contact && (data.contact.campos_legiveis ?? []).length > 0 ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Answers and custom fields</Text>
-            {/* A pergunta em linha própria: rótulo de roteiro é frase, e na coluna
-                de 110pt dos dados fixos ele quebrava no meio da palavra. */}
-            {data.contact.campos_legiveis.map((campo, i) => (
+              {}
+            {data.contact.campos_legiveis.map((field, i) => (
               <View key={i} style={styles.itemBlock}>
-                <Text style={styles.small}>{campo.rotulo}</Text>
-                <Text>{campo.valor}</Text>
+                <Text style={styles.small}>{field.rotulo}</Text>
+                <Text>{field.valor}</Text>
               </View>
             ))}
           </View>
@@ -375,7 +356,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
           </View>
         ) : null}
 
-        {/* Mensagens em grupos de WhatsApp escritas pelo titular (migration 0482) */}
+          {}
         {data.group_messages_authored.length > 0 ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Mensagens em Grupos de WhatsApp</Text>
@@ -427,8 +408,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
           </View>
         ) : null}
 
-        {/* Propostas — o documento comercial que a pessoa RECEBEU; sem esta
-            seção o relatório não mencionava proposta nenhuma. */}
+          {}
         {data.proposals?.length ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Commercial proposals</Text>
@@ -448,10 +428,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
           </View>
         ) : null}
 
-        {/* Agenda — vai no PDF, e não só no JSON, porque é a substância legível
-            do Art. 18 II: "houve consulta no dia tal, sobre isto". `activities`
-            fica só no JSON de propósito (type/source_module é telemetria); um
-            compromisso, não. */}
+          {}
         {data.appointments.length > 0 ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Agenda — Compromissos</Text>
@@ -475,8 +452,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
           </View>
         ) : null}
 
-        {/* O fluxo entrega este PDF; armazenar as categorias só no JSON não
-            as disponibiliza ao titular. Consumir apenas a projeção do coletor. */}
+          {}
         {data.reply_drafts?.length ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Suggestions and reviewed replies</Text>
@@ -530,9 +506,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
           </View>
         ) : null}
 
-        {/* Captação — de onde a pessoa veio. Entra no PDF porque `remote_ip`,
-            `user_agent` e `utm` são dados que a organização guarda A RESPEITO
-            dela e que ela raramente imagina que existem. */}
+          {}
         {data.webhook_captures.length > 0 ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>How your data reached us</Text>
@@ -572,7 +546,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
         {/* Unsigned warning */}
         {unsignedWarning ? (
           <View style={styles.warningBanner}>
-            {/* Fora do Brasil o titular não lê o nome de uma variável que cita a LGPD. */}
+          {}
             {data.fuso === undefined && data.lei_rotulo === undefined ? (
               <Text>
                 PAdES DIGITAL SIGNATURE PENDING — LGPD_SIGNING_KEY not set. The document's integrity is guaranteed by a SHA-256 hash recorded in an auditable log.
@@ -592,7 +566,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
             dados". Ver o cabeçalho deste arquivo sobre a marca. */}
         <View style={styles.footer} fixed>
           <Text>
-            {`${papelControlador(data)}: ${data.organization_legal_name || "—"} · Data Access Report${data.lei_citada ? ` — ${data.lei_citada}` : ""} · ${papelEncarregado(data)}: ${encarregado(data)} · Download link validity as per the email received`}
+            {`${roleController(data)}: ${data.organization_legal_name || "—"} · Data Access Report${data.lei_citada ? ` — ${data.lei_citada}` : ""} · ${roleDpo(data)}: ${dpo(data)} · Download link validity as per the email received`}
           </Text>
         </View>
       </Page>
@@ -600,7 +574,7 @@ export function LgpdExportPdf({ data, unsignedWarning }: Props): React.ReactElem
   );
 }
 
-function enderecoDoContato(c: NonNullable<ExportPayload["contact"]>): string {
+function addressOfContact(c: NonNullable<ExportPayload["contact"]>): string {
   return [c.street, c.number, c.complement, c.district, c.city, c.state, c.zip_code].filter(Boolean).join(", ");
 }
 

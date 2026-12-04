@@ -1,7 +1,7 @@
-/** AS DUAS PARCELAS DO PERÍODO — a fatia 2, item 1, da issue #3602. */
+
 import { PERIODICIDADE_PADRAO } from "@/lib/leads/valor-recorrente";
 
-/** A linha do negócio como os painéis precisam dela — nada além disso. */
+
 export interface NegocioComValor {
   status: string | null;
   closed_at: string | null;
@@ -11,18 +11,15 @@ export interface NegocioComValor {
   recurring_period?: string | null;
 }
 
-/** Uma das duas parcelas do período. */
+
 export interface ParcelaDoPeriodo {
-  /**
-   * Soma em centavos — `null` quando a janela mistura moedas (aí a leitura
-   * honesta é `por_moeda`, porque um único número somaria dólar com real).
-   */
+
   centavos: number | null;
-  /** Quantos negócios entraram nesta soma. */
+
   negocios: number;
 }
 
-/** O mesmo par de parcelas, dentro de uma moeda só. */
+
 export interface BaldeDeMoeda {
   /** `null` = a organização não declarou moeda e o negócio também não. */
   moeda: string | null;
@@ -33,122 +30,122 @@ export interface BaldeDeMoeda {
 }
 
 export interface ValoresDoPeriodo {
-  /** De que universo saem os números — viaja junto para não virar mentira. */
+
   base: string;
-  /** A moeda única da janela; `null` quando mistura moedas ou não há moeda. */
+
   moeda: string | null;
-  /** `true` quando `por_moeda` tem mais de um balde. */
+
   moeda_mista: boolean;
   unico: ParcelaDoPeriodo;
   recorrente_mensal: ParcelaDoPeriodo;
-  /** Quantos ganhos da janela têm `recurring_value_cents` preenchido. */
+
   negocios_com_recorrencia: number;
   por_moeda: BaldeDeMoeda[];
-  /** A rota não leu todas as linhas da janela: as parcelas são um piso. */
+
   truncado: boolean;
-  /** Só quando há algo a declarar (piso ou moeda mista); senão `null`. */
+
   nota: string | null;
 }
 
-/** Centavos que uma coluna pode somar. */
-function centavos(valor: number | null | undefined): number {
-  if (typeof valor !== "number" || !Number.isFinite(valor)) return 0;
-  return Math.max(0, Math.round(valor));
+
+function cents(value: number | null | undefined): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
+  return Math.max(0, Math.round(value));
 }
 
-/** O negócio foi GANHO dentro da janela? (`closed_at` é a data da venda.) */
-function ganhoNaJanela(negocio: NegocioComValor, de: number, ate: number): boolean {
-  if (negocio.status !== "won") return false;
-  if (!negocio.closed_at) return false;
-  const quando = Date.parse(negocio.closed_at);
-  if (!Number.isFinite(quando)) return false;
-  if (!Number.isFinite(de) || !Number.isFinite(ate)) return false;
-  return quando >= de && quando < ate;
+
+function wonInWindow(deal: NegocioComValor, from: number, until: number): boolean {
+  if (deal.status !== "won") return false;
+  if (!deal.closed_at) return false;
+  const when = Date.parse(deal.closed_at);
+  if (!Number.isFinite(when)) return false;
+  if (!Number.isFinite(from) || !Number.isFinite(until)) return false;
+  return when >= from && when < until;
 }
 
-export function separarValoresDoPeriodo(entrada: {
+export function separarValoresDoPeriodo(entry: {
   negocios: readonly NegocioComValor[];
   janela: { from: string; to: string };
   /** Moeda da organização: reserva quando o negócio não traz a própria. */
   moedaDaOrganizacao?: string | null;
-  /** A rota parou no teto de páginas e as parcelas são um piso. */
+
   truncado?: boolean;
 }): ValoresDoPeriodo {
-  const de = Date.parse(entrada.janela.from);
-  const ate = Date.parse(entrada.janela.to);
-  const reserva = entrada.moedaDaOrganizacao?.trim() || null;
+  const from = Date.parse(entry.janela.from);
+  const until = Date.parse(entry.janela.to);
+  const reservation = entry.moedaDaOrganizacao?.trim() || null;
 
-  const baldes = new Map<string, BaldeDeMoeda>();
-  let negociosComRecorrencia = 0;
+  const buckets = new Map<string, BaldeDeMoeda>();
+  let dealsWithRecurrence = 0;
 
-  for (const negocio of entrada.negocios) {
-    if (!ganhoNaJanela(negocio, de, ate)) continue;
+  for (const deal of entry.negocios) {
+    if (!wonInWindow(deal, from, until)) continue;
 
-    const moeda = negocio.currency?.trim() || reserva;
-    const chave = moeda ?? "";
-    const balde = baldes.get(chave) ?? {
-      moeda,
+    const currency = deal.currency?.trim() || reservation;
+    const key = currency ?? "";
+    const bucket = buckets.get(key) ?? {
+      moeda: currency,
       unico_centavos: 0,
       recorrente_mensal_centavos: 0,
       negocios: 0,
       negocios_com_recorrencia: 0,
     };
 
-    balde.negocios += 1;
-    balde.unico_centavos += centavos(negocio.value_cents);
+    bucket.negocios += 1;
+    bucket.unico_centavos += cents(deal.value_cents);
 
-    // `null` é "não há recorrência"; qualquer outra coisa é "há" — inclusive
-    // zero, que é recorrência preenchida com valor zero (dado esquisito, mas …
-    const temRecorrencia =
-      negocio.recurring_value_cents !== null && negocio.recurring_value_cents !== undefined;
-    if (temRecorrencia) {
-      balde.negocios_com_recorrencia += 1;
-      negociosComRecorrencia += 1;
-      // A periodicidade ausente nasce MENSAL (regra 2 da fatia 1).
-      const periodicidade = negocio.recurring_period?.trim() || PERIODICIDADE_PADRAO;
-      if (periodicidade === PERIODICIDADE_PADRAO) {
-        balde.recorrente_mensal_centavos += centavos(negocio.recurring_value_cents);
+
+
+    const hasRecurrence =
+      deal.recurring_value_cents !== null && deal.recurring_value_cents !== undefined;
+    if (hasRecurrence) {
+      bucket.negocios_com_recorrencia += 1;
+      dealsWithRecurrence += 1;
+
+      const periodicity = deal.recurring_period?.trim() || PERIODICIDADE_PADRAO;
+      if (periodicity === PERIODICIDADE_PADRAO) {
+        bucket.recorrente_mensal_centavos += cents(deal.recurring_value_cents);
       }
     }
 
-    baldes.set(chave, balde);
+    buckets.set(key, bucket);
   }
 
-  // Balde sem moeda é ausência, não é código ISO: fica por último (a mesma
-  // ordem do `calcularOrigem` do funil).
-  const porMoeda = [...baldes.values()].sort((a, b) => {
-    const semA = Number(a.moeda === null);
-    const semB = Number(b.moeda === null);
-    if (semA !== semB) return semA - semB;
+
+
+  const byCurrency = [...buckets.values()].sort((a, b) => {
+    const withoutA = Number(a.moeda === null);
+    const withoutB = Number(b.moeda === null);
+    if (withoutA !== withoutB) return withoutA - withoutB;
     return (a.moeda ?? "").localeCompare(b.moeda ?? "", "pt-BR");
   });
 
-  const moedaMista = porMoeda.length > 1;
-  const unico = porMoeda[0];
-  const truncado = entrada.truncado === true;
-  const negociosNoPeriodo = porMoeda.reduce((soma, balde) => soma + balde.negocios, 0);
+  const currencyMixed = byCurrency.length > 1;
+  const unique = byCurrency[0];
+  const truncated = entry.truncado === true;
+  const dealsInPeriod = byCurrency.reduce((sum, bucket) => sum + bucket.negocios, 0);
 
-  const nota = truncado
+  const note = truncated
     ? "The reading stopped at this route's page cap: the parts add up what was read and are a floor, not the period's total."
-    : moedaMista
+    : currencyMixed
       ? "The window has more than one currency: the top parts are null on purpose and the honest number is the one in `por_moeda`."
       : null;
 
   return {
     base: "WON deals with `closed_at` within the window; the one-time value is `value_cents` and the new recurrence is the monthly `recurring_value_cents`. The two parts are never added together.",
-    moeda: moedaMista ? null : (unico?.moeda ?? null),
-    moeda_mista: moedaMista,
+    moeda: currencyMixed ? null : (unique?.moeda ?? null),
+    moeda_mista: currencyMixed,
     unico: {
-      centavos: moedaMista ? null : (unico?.unico_centavos ?? 0),
-      negocios: negociosNoPeriodo,
+      centavos: currencyMixed ? null : (unique?.unico_centavos ?? 0),
+      negocios: dealsInPeriod,
     },
     recorrente_mensal: {
-      centavos: moedaMista ? null : (unico?.recorrente_mensal_centavos ?? 0),
-      negocios: unico?.negocios_com_recorrencia ?? 0,
+      centavos: currencyMixed ? null : (unique?.recorrente_mensal_centavos ?? 0),
+      negocios: unique?.negocios_com_recorrencia ?? 0,
     },
-    negocios_com_recorrencia: negociosComRecorrencia,
-    por_moeda: porMoeda,
-    truncado,
-    nota,
+    negocios_com_recorrencia: dealsWithRecurrence,
+    por_moeda: byCurrency,
+    truncado: truncated,
+    nota: note,
   };
 }

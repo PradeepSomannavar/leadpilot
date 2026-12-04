@@ -26,14 +26,14 @@ vi.mock("ws", async () => {
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => {
-      const consulta = {
-        select: () => consulta,
+      const query = {
+        select: () => query,
         update: (m: Record<string, unknown>) => {
           fakes.updates.push(m);
-          return consulta;
+          return query;
         },
-        eq: () => consulta,
-        in: () => consulta,
+        eq: () => query,
+        in: () => query,
         single: async () => ({
           data: {
             id: "chamada-1",
@@ -48,7 +48,7 @@ vi.mock("@/lib/supabase/admin", () => ({
         maybeSingle: async () => ({ data: { status: "active" }, error: null }),
         then: (ok: (r: unknown) => unknown) => Promise.resolve({ data: [{ id: "chamada-1" }], error: null }).then(ok),
       };
-      return consulta;
+      return query;
     },
   }),
 }));
@@ -70,7 +70,7 @@ vi.mock("@/lib/ai/usage/registrar-chamada", () => ({ registrarChamadaDeIa: async
 
 import { handleAudioSocketConnection } from "./index";
 
-function socketDeBrinquedo() {
+function socketOfBrinquedo() {
   const s = new EventEmitter() as EventEmitter & Record<string, unknown>;
   s.setNoDelay = vi.fn();
   s.write = vi.fn();
@@ -85,10 +85,10 @@ beforeEach(() => {
   fakes.wsAbertos = 0;
 });
 
-describe("AudioSocket de ligação recusada pela tela", () => {
-  it("recusada (linha ended): fecha o socket, não abre a IA nem regrava a linha", async () => {
+describe("AudioSocket connection refused by screen", () => {
+  it("refused (line ended): closes the socket, does not open the AI or rewrite the line", async () => {
     fakes.status = "ended";
-    const socket = socketDeBrinquedo();
+    const socket = socketOfBrinquedo();
     await handleAudioSocketConnection(socket as never, "uuid-1", Buffer.alloc(0));
 
     expect(socket.end).toHaveBeenCalledTimes(1);
@@ -96,9 +96,9 @@ describe("AudioSocket de ligação recusada pela tela", () => {
     expect(fakes.updates).toEqual([]);
   });
 
-  it("controle: tocando, a IA atende e a linha vira connected", async () => {
+  it("control: ringing, the AI answers and the line becomes connected", async () => {
     fakes.status = "ringing";
-    const socket = socketDeBrinquedo();
+    const socket = socketOfBrinquedo();
     await handleAudioSocketConnection(socket as never, "uuid-1", Buffer.alloc(0));
 
     expect(socket.end).not.toHaveBeenCalled();

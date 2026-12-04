@@ -13,18 +13,18 @@ import { evaluateBeforeSend, type GateContext } from "@/lib/agent-engine/guardra
 import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 
-/** Um horário fora da janela de envio em America/Sao_Paulo (UTC-3). */
-const NOITE = new Date("2026-10-04T01:57:58Z");
-/** Meio-dia em São Paulo, dentro da janela. */
-const DIA = new Date("2026-10-04T15:00:00Z");
 
-function contexto(now: Date, over: Partial<GateContext> = {}): GateContext {
+const NIGHT = new Date("2026-10-04T01:57:58Z");
+
+const DAY = new Date("2026-10-04T15:00:00Z");
+
+function context(now: Date, over: Partial<GateContext> = {}): GateContext {
   return {
     now,
     body: "",
     optedOut: false,
     provider: DEFAULT_CHANNEL_PROVIDER,
-    // O cenário do sandbox: a mensagem do cliente acabou de chegar.
+
     messagingWindow: { lastInboundAt: now },
     pacing: {
       knobs: PACING_DEFAULTS,
@@ -44,7 +44,7 @@ function contexto(now: Date, over: Partial<GateContext> = {}): GateContext {
   };
 }
 
-function previa(kind: TurnPreview["kind"]): TurnPreview {
+function preview(kind: TurnPreview["kind"]): TurnPreview {
   return {
     kind,
     organizationId: "org-do-teste",
@@ -57,153 +57,153 @@ function previa(kind: TurnPreview["kind"]): TurnPreview {
   };
 }
 
-const definicao = (executar: (args: unknown) => unknown) =>
+const definition = (run: (args: unknown) => unknown) =>
   tool({
     inputSchema: z.object({ body: z.string().optional() }).passthrough(),
-    execute: async (args) => executar(args),
+    execute: async (args) => run(args),
   });
 
-async function chamar(
+async function call(
   tools: ReturnType<typeof applyPreviewPolicy>,
-  nome: string,
+  name: string,
   args: unknown = {},
 ): Promise<unknown> {
-  return tools[nome]!.execute!(args, { toolCallId: "t", messages: [], context: undefined });
+  return tools[name]!.execute!(args, { toolCallId: "t", messages: [], context: undefined });
 }
 
-const RESPOSTA = "Que bom! Para eu te ajudar melhor: o chalé seria para lazer, moradia ou locação?";
+const ANSWER = "Que bom! Para eu te ajudar melhor: o chalé seria para lazer, moradia ou locação?";
 
-describe("sandbox fora da janela de envio", () => {
-  it("a cadeia de PRODUÇÃO veta outside_window à noite — a premissa do defeito", () => {
-    const r = evaluateBeforeSend({ ...contexto(NOITE), body: RESPOSTA });
+describe("sandbox outside the submission window", () => {
+  it("the PRODUCTION chain vetoes outside_window at night — the premise of the defect", () => {
+    const r = evaluateBeforeSend({ ...context(NIGHT), body: ANSWER });
     expect(r.veto?.code).toBe("outside_window");
   });
 
-  it("sandbox à noite gera o candidato e avisa do embargo sem bloquear", async () => {
-    const enviar = vi.fn();
-    const p = previa("sandbox");
+  it("sandbox at night generates the candidate and warns about the embargo without blocking", async () => {
+    const send = vi.fn();
+    const p = preview("sandbox");
     const tools = applyPreviewPolicy(
-      { send_message: definicao(enviar) },
+      { send_message: definition(send) },
       p,
-      contexto(NOITE),
+      context(NIGHT),
       () => [],
     );
 
-    const retorno = await chamar(tools, "send_message", { body: RESPOSTA });
+    const returnValue = await call(tools, "send_message", { body: ANSWER });
 
-    expect(enviar).not.toHaveBeenCalled();
-    expect(p.result.candidates.map((c) => c.body)).toEqual([RESPOSTA]);
+    expect(send).not.toHaveBeenCalled();
+    expect(p.result.candidates.map((c) => c.body)).toEqual([ANSWER]);
     expect(p.result.impediments).toEqual([]);
     expect(p.result.warnings.map((w) => w.code)).toEqual(["outside_window"]);
-    // O aviso diz que em produção a mensagem NÃO sairia agora, e que nada saiu.
-    const aviso = p.result.warnings[0]!.message;
-    expect(aviso).toMatch(/In production this reply wouldn't go out now \(/);
-    expect(aviso).toMatch(/The test shows the reply anyway; no message was sent\./i);
-    // O modelo é informado de que nada foi enviado — candidato, não entrega.
-    expect(retorno).toMatchObject({ ok: true, status: "simulated" });
-    // O trace mostra a janela como NÃO aplicada ao teste, nunca como "pass".
+
+    const notice = p.result.warnings[0]!.message;
+    expect(notice).toMatch(/In production this reply wouldn't go out now \(/);
+    expect(notice).toMatch(/The test shows the reply anyway; no message was sent\./i);
+
+    expect(returnValue).toMatchObject({ ok: true, status: "simulated" });
+
     const pacing = p.result.candidates[0]!.trace.find((t) => t.gate === "pacing");
     expect(pacing).toEqual({ gate: "pacing", verdict: "skipped", code: "sandbox_send_embargo" });
   });
 
-  it("vários candidatos no mesmo turno não repetem o aviso", async () => {
-    const p = previa("sandbox");
+  it("several candidates in the same shift do not repeat the warning", async () => {
+    const p = preview("sandbox");
     const tools = applyPreviewPolicy(
-      { send_message: definicao(vi.fn()) },
+      { send_message: definition(vi.fn()) },
       p,
-      contexto(NOITE),
+      context(NIGHT),
       () => [],
     );
-    await chamar(tools, "send_message", { body: RESPOSTA });
-    await chamar(tools, "send_message", { body: "E você já tem o terreno?" });
+    await call(tools, "send_message", { body: ANSWER });
+    await call(tools, "send_message", { body: "E você já tem o terreno?" });
     expect(p.result.candidates).toHaveLength(2);
     expect(p.result.warnings).toHaveLength(1);
   });
 
-  it("sandbox de dia não ganha aviso nenhum", async () => {
-    const p = previa("sandbox");
+  it("sandbox during the day does not receive any warning", async () => {
+    const p = preview("sandbox");
     const tools = applyPreviewPolicy(
-      { send_message: definicao(vi.fn()) },
+      { send_message: definition(vi.fn()) },
       p,
-      contexto(DIA),
+      context(DAY),
       () => [],
     );
-    await chamar(tools, "send_message", { body: RESPOSTA });
+    await call(tools, "send_message", { body: ANSWER });
     expect(p.result.candidates).toHaveLength(1);
     expect(p.result.warnings).toEqual([]);
     const pacing = p.result.candidates[0]!.trace.find((t) => t.gate === "pacing");
     expect(pacing?.verdict).toBe("pass");
   });
 
-  it("o RASCUNHO assistido (contato real) continua vetado pela janela", async () => {
-    const enviar = vi.fn();
-    const p = previa("assisted");
+  it("assisted DRAFT (real contact) remains vetoed by the window", async () => {
+    const send = vi.fn();
+    const p = preview("assisted");
     const tools = applyPreviewPolicy(
-      { send_message: definicao(enviar) },
+      { send_message: definition(send) },
       p,
-      contexto(NOITE),
+      context(NIGHT),
       () => [],
     );
 
-    const retorno = await chamar(tools, "send_message", { body: RESPOSTA });
+    const returnValue = await call(tools, "send_message", { body: ANSWER });
 
-    expect(enviar).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
     expect(p.result.candidates).toEqual([]);
     expect(p.result.impediments.map((i) => i.code)).toEqual(["outside_window"]);
     expect(p.result.warnings).toEqual([]);
-    expect(retorno).toMatchObject({ ok: false, error: { code: "outside_window" } });
+    expect(returnValue).toMatchObject({ ok: false, error: { code: "outside_window" } });
   });
 
-  it("opt-out segue bloqueando o sandbox à noite — o aviso não é aprovação", async () => {
-    const p = previa("sandbox");
+  it("opt-out continues to block the sandbox at night — the warning is not approval", async () => {
+    const p = preview("sandbox");
     const tools = applyPreviewPolicy(
-      { send_message: definicao(vi.fn()) },
+      { send_message: definition(vi.fn()) },
       p,
-      contexto(NOITE, { optedOut: true }),
+      context(NIGHT, { optedOut: true }),
       () => [],
     );
-    await chamar(tools, "send_message", { body: RESPOSTA });
+    await call(tools, "send_message", { body: ANSWER });
     expect(p.result.candidates).toEqual([]);
     expect(p.result.impediments.map((i) => i.code)).toEqual(["contato_bloqueado"]);
   });
 
-  it("gate de conteúdo segue vetando à noite — e agora chega a ser avaliado", async () => {
-    const p = previa("sandbox");
+  it("content gate continues to veto at night — and now it is being evaluated", async () => {
+    const p = preview("sandbox");
     const tools = applyPreviewPolicy(
-      { send_message: definicao(vi.fn()) },
+      { send_message: definition(vi.fn()) },
       p,
-      contexto(NOITE),
+      context(NIGHT),
       () => [],
     );
-    await chamar(tools, "send_message", {
+    await call(tools, "send_message", {
       body: "Registrei aqui com update_lead_state e save_lead_note, pode deixar.",
     });
     expect(p.result.candidates).toEqual([]);
     expect(p.result.impediments.map((i) => i.code)).toEqual(["internal_vocabulary_leak"]);
   });
 
-  it("handoff e escrita no CRM seguem PROPOSTA à noite — nenhum executor roda", async () => {
+  it("handoff and writing to CRM follow PROPOSAL at night — no executor runs", async () => {
     const handoff = vi.fn(),
-      etapa = vi.fn(),
-      enviar = vi.fn();
-    const p = previa("sandbox");
+      stage = vi.fn(),
+      send = vi.fn();
+    const p = preview("sandbox");
     const tools = applyPreviewPolicy(
       {
-        request_human_handoff: definicao(handoff),
-        update_lead_state: definicao(etapa),
-        send_message: definicao(enviar),
+        request_human_handoff: definition(handoff),
+        update_lead_state: definition(stage),
+        send_message: definition(send),
       },
       p,
-      contexto(NOITE),
+      context(NIGHT),
       () => [],
     );
-    const r1 = await chamar(tools, "request_human_handoff", { reason: "pediu humano" });
-    const r2 = await chamar(tools, "update_lead_state", { stage: "contacted" });
-    await chamar(tools, "send_message", { body: RESPOSTA });
+    const r1 = await call(tools, "request_human_handoff", { reason: "pediu humano" });
+    const r2 = await call(tools, "update_lead_state", { stage: "contacted" });
+    await call(tools, "send_message", { body: ANSWER });
 
     expect(handoff).not.toHaveBeenCalled();
-    expect(etapa).not.toHaveBeenCalled();
-    expect(enviar).not.toHaveBeenCalled();
+    expect(stage).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
     expect(r1).toMatchObject({ ok: true, status: "proposal_only" });
     expect(r2).toMatchObject({ ok: true, status: "proposal_only" });
     expect(p.result.proposals.map((x) => x.tool)).toEqual([

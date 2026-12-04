@@ -7,45 +7,43 @@ import { esperarARevelacaoNasCargas, test, expect, esperarARevelacao, type Locat
 import { loginComoAdmin, lerCreds, type CredsE2E } from "./helpers/login-admin";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const EVIDENCIA =
+const EVIDENCE =
   process.env.E2E_EVIDENCIA ?? path.join(process.cwd(), "evidence", "tokens-visual-2026-11-01");
-const CELULAR = { width: 375, height: 812 };
+const PHONE = { width: 375, height: 812 };
 
 let creds: CredsE2E = lerCreds();
 
-function fixturesDePublicacao(): { credential_id: string; channel_session_id: string } {
-  const ler = () =>
+function fixturesOfPublication(): { credential_id: string; channel_session_id: string } {
+  const read = () =>
     (JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as {
       elegibilidade?: { credential_id: string; channel_session_id: string };
     }).elegibilidade;
-  if (!ler()) {
+  if (!read()) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-elegibilidade.ts"], { stdio: "inherit" });
   }
-  const bloco = ler();
-  if (!bloco) throw new Error("bloco `elegibilidade` ausente depois do seed — veja a saída de seed-e2e-elegibilidade.ts");
-  return bloco;
+  const block = read();
+  if (!block) throw new Error("bloco `elegibilidade` ausente depois do seed — veja a saída de seed-e2e-elegibilidade.ts");
+  return block;
 }
 
-const PUBLICAVEL = fixturesDePublicacao();
+const PUBLICAVEL = fixturesOfPublication();
 
 test.use({ locale: "pt-BR" });
-// 240s, como as vizinhas: inclui UMA re-semeadura do TOTP no login e duas publicações.
 test.describe.configure({ timeout: 240_000 });
 
 test.beforeEach(async ({ page }) => {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
+  fs.mkdirSync(EVIDENCE, { recursive: true });
   creds = await loginComoAdmin(page, creds);
 });
 
-async function foto(page: Page, nome: string): Promise<void> {
-  await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true });
+async function photo(page: Page, name: string): Promise<void> {
+  await page.screenshot({ path: path.join(EVIDENCE, `${name}.png`), fullPage: true });
 }
 
-/** Agente publicável (credencial validada + número conectado), pela API real. */
-async function criarAgente(page: Page, nome: string): Promise<string> {
+async function createAgent(page: Page, name: string): Promise<string> {
   const r = await page.request.post("/api/v1/ai/agents", {
     data: {
-      name: nome,
+      name: name,
       version: {
         system_prompt: "Você é a recepção de uma clínica. Atenda com educação, em pt-BR.",
         provider: "anthropic",
@@ -59,19 +57,18 @@ async function criarAgente(page: Page, nome: string): Promise<string> {
   return ((await r.json()) as { data: { agent: { id: string } } }).data.agent.id;
 }
 
-async function publicar(page: Page, n: number): Promise<void> {
-  const botao = page.getByRole("button", { name: `Publicar v${n}` }).first();
+async function publish(page: Page, n: number): Promise<void> {
+  const button = page.getByRole("button", { name: `Publicar v${n}` }).first();
   const motivo = page.getByTestId("motivo-do-publicar");
-  const porque = (await motivo.count()) > 0 ? await motivo.innerText() : "";
-  await expect(botao, `o Publicar v${n} devia estar livre (motivo na tela: "${porque}")`).toBeEnabled();
-  await botao.click();
+  const why = (await motivo.count()) > 0 ? await motivo.innerText() : "";
+  await expect(button, `o Publicar v${n} devia estar livre (motivo na tela: "${why}")`).toBeEnabled();
+  await button.click();
   await page.getByRole("alertdialog").getByRole("button", { name: `Publicar v${n}` }).click();
   await expect(page.getByText(`v${n} publicada e ativa.`)).toBeVisible({ timeout: 30_000 });
-  // O `router.refresh()` reinicia o formulário: mexer antes dele é mexer no que vai sumir.
   await expect(page.getByText(`Publicado v${n}`, { exact: true })).toBeVisible({ timeout: 30_000 });
 }
 
-interface Medida {
+interface Measurement {
   largura: number;
   direita: number;
   scrollWidth: number;
@@ -80,211 +77,202 @@ interface Medida {
   docClientWidth: number;
 }
 
-/** Caixa do controle e a rolagem dele e da página — medidas no DOM. */
-async function medir(controle: Locator, caixa: Locator): Promise<Medida> {
-  await caixa.scrollIntoViewIfNeeded();
-  const largura = await controle.evaluate((el) => el.getBoundingClientRect().width);
-  return caixa.evaluate(
-    (el, larguraDoControle) => ({
-      largura: Math.round(larguraDoControle * 10) / 10,
+async function measure(control: Locator, box: Locator): Promise<Measurement> {
+  await box.scrollIntoViewIfNeeded();
+  const width = await control.evaluate((el) => el.getBoundingClientRect().width);
+  return box.evaluate(
+    (el, widthOfControl) => ({
+      largura: Math.round(widthOfControl * 10) / 10,
       direita: Math.round(el.getBoundingClientRect().right * 10) / 10,
       scrollWidth: el.scrollWidth,
       clientWidth: el.clientWidth,
       docScrollWidth: document.documentElement.scrollWidth,
       docClientWidth: document.documentElement.clientWidth,
     }),
-    largura,
+    width,
   );
 }
 
-function cabeSemRolar(m: Medida, onde: string): void {
-  expect(m.largura, `${onde}: o controle não tem largura`).toBeGreaterThan(0);
-  expect(m.scrollWidth, `${onde}: a caixa rola na horizontal`).toBeLessThanOrEqual(m.clientWidth);
-  expect(m.direita, `${onde}: a caixa passa da borda de ${CELULAR.width}px`).toBeLessThanOrEqual(CELULAR.width);
-  expect(m.docScrollWidth, `${onde}: a PÁGINA rola na horizontal`).toBeLessThanOrEqual(m.docClientWidth);
+function fitsWithoutRolar(m: Measurement, where: string): void {
+  expect(m.largura, `${where}: o controle não tem largura`).toBeGreaterThan(0);
+  expect(m.scrollWidth, `${where}: a caixa rola na horizontal`).toBeLessThanOrEqual(m.clientWidth);
+  expect(m.direita, `${where}: a caixa passa da borda de ${PHONE.width}px`).toBeLessThanOrEqual(PHONE.width);
+  expect(m.docScrollWidth, `${where}: a PÁGINA rola na horizontal`).toBeLessThanOrEqual(m.docClientWidth);
 }
 
-test.describe("Ver as fotos que o cliente envia, por agente", () => {
-  test("nasce ligada, desligar + salvar + publicar sobrevive ao recarregar, e o Diff mostra a troca", async ({
+test.describe("View photos the customer sends, per agent", () => {
+  test("is born on, shutdown + save + publish survives on reload, and Diff shows the switch", async ({
     page,
   }) => {
-    // O padrão de quem cria pela tela.
     await page.goto("/app/ai/agents/new");
     await expect(page.locator("#image_vision_enabled")).toHaveAttribute("aria-checked", "true");
 
-    const nome = `E2E Fotos ${Date.now()}`;
-    const agentId = await criarAgente(page, nome);
+    const name = `E2E Fotos ${Date.now()}`;
+    const agentId = await createAgent(page, name);
     try {
       await page.goto(`/app/ai/agents/${agentId}`);
-      await expect(page.getByRole("heading", { name: nome })).toBeVisible();
+      await expect(page.getByRole("heading", { name: name })).toBeVisible();
 
-      const chave = page.locator("#image_vision_enabled");
-      // O padrão de quem nasce pela API: o default da coluna.
-      await expect(chave).toHaveAttribute("aria-checked", "true");
+      const key = page.locator("#image_vision_enabled");
+      await expect(key).toHaveAttribute("aria-checked", "true");
       await expect(page.getByText("See the photos the client sends", { exact: true })).toBeVisible();
-      const ajuda = page.getByTestId("visao-de-foto-ajuda");
-      await expect(ajuda).toContainText("cada foto descrita é uma chamada paga");
-      await expect(ajuda).toContainText("PDF não muda com esta opção");
-      console.info(`[prova-fotos] ajuda="${(await ajuda.innerText()).trim()}"`);
-      await ajuda.scrollIntoViewIfNeeded();
-      await foto(page, "fotos-01-padrao-ligado");
+      const help = page.getByTestId("visao-de-foto-ajuda");
+      await expect(help).toContainText("cada foto descrita é uma chamada paga");
+      await expect(help).toContainText("PDF não muda com esta opção");
+      console.info(`[prova-fotos] ajuda="${(await help.innerText()).trim()}"`);
+      await help.scrollIntoViewIfNeeded();
+      await photo(page, "fotos-01-padrao-ligado");
 
-      await publicar(page, 1);
+      await publish(page, 1);
 
-      await chave.click();
-      await expect(chave).toHaveAttribute("aria-checked", "false");
-      const salvar = page.getByRole("button", { name: "Save draft" });
-      await expect(salvar, "desligar a chave de fotos não contou como mudança a salvar").toBeEnabled();
-      await salvar.click();
+      await key.click();
+      await expect(key).toHaveAttribute("aria-checked", "false");
+      const save = page.getByRole("button", { name: "Save draft" });
+      await expect(save, "desligar a chave de fotos não contou como mudança a salvar").toBeEnabled();
+      await save.click();
       await expect(page.getByText("Rascunho v2 salvo.")).toBeVisible({ timeout: 30_000 });
-      await publicar(page, 2);
+      await publish(page, 2);
 
       await page.reload();
-      await expect(page.getByRole("heading", { name: nome })).toBeVisible();
+      await expect(page.getByRole("heading", { name: name })).toBeVisible();
       await expect(page.locator("#image_vision_enabled")).toHaveAttribute("aria-checked", "false");
       await page.getByTestId("visao-de-foto-ajuda").scrollIntoViewIfNeeded();
-      await foto(page, "fotos-02-desligada-depois-de-recarregar");
+      await photo(page, "fotos-02-desligada-depois-de-recarregar");
 
-      // A comparação de versões: v2 publicada, v1 substituída.
       await page.getByRole("tab", { name: "History" }).click();
-      const linhaV2 = page.locator("li").filter({ has: page.locator("span.font-mono", { hasText: /^v2$/ }) });
-      await linhaV2.getByRole("button", { name: "Compare" }).click();
-      const dialogo = page.getByRole("dialog");
-      await expect(dialogo.getByRole("heading", { name: "Diff v1 ↔ v2" })).toBeVisible();
-      const troca = dialogo.locator("tr").filter({ hasText: "image_vision_enabled" });
-      await expect(troca).toHaveCount(1);
-      const celulas = (await troca.locator("td").allInnerTexts()).map((s) => s.trim());
+      const rowV2 = page.locator("li").filter({ has: page.locator("span.font-mono", { hasText: /^v2$/ }) });
+      await rowV2.getByRole("button", { name: "Compare" }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("heading", { name: "Diff v1 ↔ v2" })).toBeVisible();
+      const switchValue = dialog.locator("tr").filter({ hasText: "image_vision_enabled" });
+      await expect(switchValue).toHaveCount(1);
+      const celulas = (await switchValue.locator("td").allInnerTexts()).map((s) => s.trim());
       console.info(`[prova-fotos] diff=${JSON.stringify(celulas)}`);
       expect(celulas).toEqual(["image_vision_enabled", "true", "false"]);
-      await foto(page, "fotos-03-diff-v1-v2");
+      await photo(page, "fotos-03-diff-v1-v2");
       await page.keyboard.press("Escape");
 
-      // A 375 px a chave e a ajuda cabem sem rolagem horizontal.
-      await page.setViewportSize(CELULAR);
+      await page.setViewportSize(PHONE);
       await page.reload();
       await page.getByRole("tab", { name: "History" }).click();
-      const abaConfig = page.getByRole("tab", { name: "Configuration" });
-      await abaConfig.click({ timeout: 15_000 });
-      await expect(abaConfig).toHaveAttribute("aria-selected", "true");
-      const fila = await abaConfig.evaluate((aba) => {
-        const lista = aba.parentElement!;
+      const tabConfig = page.getByRole("tab", { name: "Configuration" });
+      await tabConfig.click({ timeout: 15_000 });
+      await expect(tabConfig).toHaveAttribute("aria-selected", "true");
+      const queue = await tabConfig.evaluate((tab) => {
+        const list = tab.parentElement!;
         return {
-          abaLeft: Math.round(aba.getBoundingClientRect().left),
-          listaLeft: Math.round(lista.getBoundingClientRect().left),
-          listaScrollWidth: lista.scrollWidth,
-          listaClientWidth: lista.clientWidth,
+          abaLeft: Math.round(tab.getBoundingClientRect().left),
+          listaLeft: Math.round(list.getBoundingClientRect().left),
+          listaScrollWidth: list.scrollWidth,
+          listaClientWidth: list.clientWidth,
         };
       });
-      console.info(`[prova-fotos] 375px abas ${JSON.stringify(fila)}`);
-      expect(fila.abaLeft, "a primeira aba saiu pela esquerda da fila").toBeGreaterThanOrEqual(fila.listaLeft);
-      const caixa = page.getByTestId("visao-de-foto-ajuda").locator("..");
-      const m = await medir(page.locator("#image_vision_enabled"), caixa);
+      console.info(`[prova-fotos] 375px abas ${JSON.stringify(queue)}`);
+      expect(queue.abaLeft, "a primeira aba saiu pela esquerda da fila").toBeGreaterThanOrEqual(queue.listaLeft);
+      const box = page.getByTestId("visao-de-foto-ajuda").locator("..");
+      const m = await measure(page.locator("#image_vision_enabled"), box);
       console.info(`[prova-fotos] 375px ${JSON.stringify(m)}`);
-      cabeSemRolar(m, "chave de fotos a 375px");
-      await foto(page, "fotos-04-375px");
+      fitsWithoutRolar(m, "chave de fotos a 375px");
+      await photo(page, "fotos-04-375px");
     } finally {
       await page.request.delete(`/api/v1/ai/agents/${agentId}`);
     }
   });
 });
 
-const TEXTO_CURTO =
+const TEXT_SHORT =
   "Atendimento de segunda a sexta, das 9h às 18h. Nunca prometa desconto sem falar com um humano. " +
   "Chame o cliente pelo primeiro nome. Consulta de avaliação custa R$ 150 e pode ser parcelada em duas vezes. " +
   "Se o cliente pedir para remarcar, ofereça os dois próximos horários livres. " +
   "Retorno em até 30 dias não é cobrado.";
 
-async function tokensNaTela(page: Page): Promise<number> {
-  const texto = await page.getByTestId("memoria-peso").innerText();
-  const m = texto.match(/≈\s*([\d.]+)\s*tokens/);
-  expect(m, `o peso não está em tokens: "${texto}"`).not.toBeNull();
+async function tokensInScreen(page: Page): Promise<number> {
+  const text = await page.getByTestId("memoria-peso").innerText();
+  const m = text.match(/≈\s*([\d.]+)\s*tokens/);
+  expect(m, `o peso não está em tokens: "${text}"`).not.toBeNull();
   return Number(m![1]!.replace(/\./g, ""));
 }
 
-async function salvarLimite(page: Page, valor: number): Promise<void> {
-  const campo = page.locator("#memoria-limite-tokens");
-  await campo.fill(String(valor));
+async function saveLimit(page: Page, value: number): Promise<void> {
+  const field = page.locator("#memoria-limite-tokens");
+  await field.fill(String(value));
   await page.getByTestId("memoria-limite").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
-  await expect(campo).toHaveValue(String(valor));
+  await expect(field).toHaveValue(String(value));
 }
 
-test.describe("Limite do aviso de peso da Memória da IA", () => {
-  test("o admin baixa para 100 e o aviso acende com texto curto; fica salvo; o gerente só lê", async ({
+test.describe("AI Memory weight warning limit", () => {
+  test("the admin drops it to 100 and the warning lights up with short text; is saved; the manager only reads", async ({
     page,
     browser,
   }, testInfo) => {
     await page.goto("/app/ai/memory");
-    const campo = page.locator("#memoria-limite-tokens");
-    await expect(campo).toHaveValue("1500");
+    const field = page.locator("#memoria-limite-tokens");
+    await expect(field).toHaveValue("1500");
     await expect(page.getByTestId("memoria-limite")).toContainText("Show the weight warning above");
     await expect(page.getByText(/^Recomendado: 1\.500 tokens\./)).toBeVisible();
 
     const textarea = page.locator("textarea").first();
-    await textarea.fill(TEXTO_CURTO);
-    const tokens = await tokensNaTela(page);
+    await textarea.fill(TEXT_SHORT);
+    const tokens = await tokensInScreen(page);
     console.info(`[prova-memoria] peso="${(await page.getByTestId("memoria-peso").innerText()).trim()}"`);
     expect(tokens, "o texto da prova precisa pesar entre 100 e 1500 tokens").toBeGreaterThan(100);
     expect(tokens).toBeLessThan(1500);
     await expect(page.getByTestId("memoria-peso-aviso")).toHaveCount(0);
 
     try {
-      await salvarLimite(page, 100);
-      const aviso = page.getByTestId("memoria-peso-aviso");
-      await expect(aviso).toBeVisible();
-      const estilo = await aviso.evaluate((el) => {
+      await saveLimit(page, 100);
+      const notice = page.getByTestId("memoria-peso-aviso");
+      await expect(notice).toBeVisible();
+      const style = await notice.evaluate((el) => {
         const r = el.getBoundingClientRect();
         const s = getComputedStyle(el);
         return { altura: r.height, cor: s.color, display: s.display, visibility: s.visibility };
       });
-      console.info(`[prova-memoria] aviso="${(await aviso.innerText()).trim()}" ${JSON.stringify(estilo)}`);
-      expect(estilo.altura).toBeGreaterThan(0);
-      expect(estilo.visibility).toBe("visible");
-      await foto(page, "memoria-01-limite-100-aviso-aceso");
+      console.info(`[prova-memoria] aviso="${(await notice.innerText()).trim()}" ${JSON.stringify(style)}`);
+      expect(style.altura).toBeGreaterThan(0);
+      expect(style.visibility).toBe("visible");
+      await photo(page, "memoria-01-limite-100-aviso-aceso");
 
-      // Recarregar: o valor vem do banco, e é ele que acende o aviso.
       await page.reload();
       await expect(page.locator("#memoria-limite-tokens")).toHaveValue("100");
-      await page.locator("textarea").first().fill(TEXTO_CURTO);
+      await page.locator("textarea").first().fill(TEXT_SHORT);
       await expect(page.getByTestId("memoria-peso-aviso")).toBeVisible();
-      await foto(page, "memoria-02-depois-de-recarregar");
+      await photo(page, "memoria-02-depois-de-recarregar");
 
-      // A 375 px o campo do limite cabe sem rolagem horizontal.
-      await page.setViewportSize(CELULAR);
-      const m = await medir(page.locator("#memoria-limite-tokens"), page.getByTestId("memoria-limite"));
+      await page.setViewportSize(PHONE);
+      const m = await measure(page.locator("#memoria-limite-tokens"), page.getByTestId("memoria-limite"));
       console.info(`[prova-memoria] 375px ${JSON.stringify(m)}`);
-      cabeSemRolar(m, "campo do limite a 375px");
-      await foto(page, "memoria-03-375px");
+      fitsWithoutRolar(m, "campo do limite a 375px");
+      await photo(page, "memoria-03-375px");
 
-      // O gerente: vê o limite em vigor, não vê o campo.
       const ctx = await browser.newContext({ baseURL: testInfo.project.use.baseURL, locale: "pt-BR" });
       ctx.on("page", esperarARevelacaoNasCargas);
       try {
-        const gerente = await ctx.newPage();
-        await gerente.goto("/login");
-        await gerente.locator("#email").fill(creds.users.manager!.email);
-        await gerente.locator("#password").fill(creds.password);
-        await gerente.getByRole("button", { name: "Log in", exact: true }).click();
-        await gerente.waitForURL(/\/app(\/|$)/, { timeout: 60_000 });
-        await gerente.goto("/app/ai/memory");
-        await esperarARevelacao(gerente);
-        const leitura = gerente.getByTestId("memoria-limite");
-        await expect(leitura).toHaveText("Mostrar o aviso de peso acima de 100 tokens");
-        console.info(`[prova-memoria] gerente="${(await leitura.innerText()).trim()}"`);
-        await expect(gerente.locator("#memoria-limite-tokens")).toHaveCount(0);
-        await expect(leitura.getByRole("button", { name: "Save" })).toHaveCount(0);
-        await gerente.locator("textarea").first().fill(TEXTO_CURTO);
-        await expect(gerente.getByTestId("memoria-peso-aviso")).toBeVisible();
-        await gerente.screenshot({ path: path.join(EVIDENCIA, "memoria-04-gerente-so-le.png"), fullPage: true });
+        const manager = await ctx.newPage();
+        await manager.goto("/login");
+        await manager.locator("#email").fill(creds.users.manager!.email);
+        await manager.locator("#password").fill(creds.password);
+        await manager.getByRole("button", { name: "Log in", exact: true }).click();
+        await manager.waitForURL(/\/app(\/|$)/, { timeout: 60_000 });
+        await manager.goto("/app/ai/memory");
+        await esperarARevelacao(manager);
+        const reading = manager.getByTestId("memoria-limite");
+        await expect(reading).toHaveText("Mostrar o aviso de peso acima de 100 tokens");
+        console.info(`[prova-memoria] gerente="${(await reading.innerText()).trim()}"`);
+        await expect(manager.locator("#memoria-limite-tokens")).toHaveCount(0);
+        await expect(reading.getByRole("button", { name: "Save" })).toHaveCount(0);
+        await manager.locator("textarea").first().fill(TEXT_SHORT);
+        await expect(manager.getByTestId("memoria-peso-aviso")).toBeVisible();
+        await manager.screenshot({ path: path.join(EVIDENCE, "memoria-04-gerente-so-le.png"), fullPage: true });
       } finally {
         await ctx.close();
       }
     } finally {
-      // O limite é da empresa inteira: volta ao recomendado pela tela.
       await page.setViewportSize({ width: 1280, height: 720 });
       await page.goto("/app/ai/memory");
       if ((await page.locator("#memoria-limite-tokens").inputValue()) !== "1500") {
-        await salvarLimite(page, 1500);
+        await saveLimit(page, 1500);
       }
     }
     await page.reload();
@@ -292,47 +280,46 @@ test.describe("Limite do aviso de peso da Memória da IA", () => {
   });
 });
 
-test.describe("Skills por agente", () => {
-  test("trocar para lista própria com uma skill marcada sobrevive ao recarregar", async ({ page }) => {
-    const nome = `E2E Skills ${Date.now()}`;
-    const agentId = await criarAgente(page, nome);
+test.describe("Skills per agent", () => {
+  test("Switching to your own list with a marked skill survives on reload", async ({ page }) => {
+    const name = `E2E Skills ${Date.now()}`;
+    const agentId = await createAgent(page, name);
     try {
       await page.goto(`/app/ai/agents/${agentId}`);
-      await expect(page.getByRole("heading", { name: nome })).toBeVisible();
+      await expect(page.getByRole("heading", { name: name })).toBeVisible();
 
-      const secao = page.getByTestId("agente-skills");
-      const todas = page.getByTestId("skills-todas");
-      await expect(secao.getByText("Use all of the organization's skills (default)")).toBeVisible();
-      await expect(todas).toBeChecked();
+      const section = page.getByTestId("agente-skills");
+      const all = page.getByTestId("skills-todas");
+      await expect(section.getByText("Use all of the organization's skills (default)")).toBeVisible();
+      await expect(all).toBeChecked();
 
-      await todas.uncheck();
-      const caixas = page.getByTestId("skills-lista").locator('input[type="checkbox"]');
-      const quantas = await caixas.count();
+      await all.uncheck();
+      const boxes = page.getByTestId("skills-lista").locator('input[type="checkbox"]');
+      const quantas = await boxes.count();
       expect(quantas, "a organização devia ter skills de plataforma do baseline").toBeGreaterThan(0);
-      // Sair do padrão começa com TODAS marcadas; desmarco todas e marco uma.
-      for (let i = 0; i < quantas; i++) await caixas.nth(i).uncheck();
+      for (let i = 0; i < quantas; i++) await boxes.nth(i).uncheck();
       await expect(page.getByTestId("skills-nenhuma-marcada")).toBeVisible();
-      const escolhida = caixas.first();
-      const idDaEscolhida = (await escolhida.getAttribute("data-testid"))!;
-      await escolhida.check();
-      console.info(`[prova-skills] marcada=${idDaEscolhida} de ${quantas}`);
-      await foto(page, "skills-01-lista-propria-antes-de-salvar");
+      const chosen = boxes.first();
+      const idOfChosen = (await chosen.getAttribute("data-testid"))!;
+      await chosen.check();
+      console.info(`[prova-skills] marcada=${idOfChosen} de ${quantas}`);
+      await photo(page, "skills-01-lista-propria-antes-de-salvar");
 
       await page.getByRole("button", { name: "Save draft" }).click();
       await expect(page.getByText(/^Rascunho v\d+ salvo\.$/)).toBeVisible({ timeout: 30_000 });
 
       await page.reload();
-      await expect(page.getByRole("heading", { name: nome })).toBeVisible();
+      await expect(page.getByRole("heading", { name: name })).toBeVisible();
       await expect(page.getByTestId("skills-todas")).not.toBeChecked();
-      await expect(page.getByTestId(idDaEscolhida)).toBeChecked();
-      const marcadas = await page
+      await expect(page.getByTestId(idOfChosen)).toBeChecked();
+      const marked = await page
         .getByTestId("skills-lista")
         .locator('input[type="checkbox"]:checked')
         .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
-      console.info(`[prova-skills] depois de recarregar marcadas=${JSON.stringify(marcadas)}`);
-      expect(marcadas).toEqual([idDaEscolhida]);
+      console.info(`[prova-skills] depois de recarregar marcadas=${JSON.stringify(marked)}`);
+      expect(marked).toEqual([idOfChosen]);
       await page.getByTestId("agente-skills").scrollIntoViewIfNeeded();
-      await foto(page, "skills-02-depois-de-recarregar");
+      await photo(page, "skills-02-depois-de-recarregar");
     } finally {
       await page.request.delete(`/api/v1/ai/agents/${agentId}`);
     }

@@ -1,50 +1,50 @@
 #!/usr/bin/env bash
-# #2945 — o FIM da instalação volta a PROVAR que a rota PÚBLICA `/auth/v1/*`
-# chega ao GoTrue do Supabase no modo `REVERSE_PROXY=traefik`.
+# #2945 — the END of the installation once again PROVES that the PUBLIC route
+# `/auth/v1/*` reaches GoTrue from Supabase in `REVERSE_PROXY=traefik` mode.
 #
-# O QUE ESTÁ SOB PROVA
+# WHAT IS UNDER TESTING
 #
-# O #2933 mandou o `v_sb_key()` do install.sh perguntar ao gateway INTERNO
-# (`SUPABASE_INTERNAL_URL`) — o certo atrás de Cloudflare laranja, o padrão do
-# kit. De efeito colateral, a instalação perdeu a única coisa que provava, sem
-# querer, que a rota pública `/auth/v1/*` chega ao Envoy do Supabase (#2099):
-# sem as etiquetas do Traefik, ela terminava verde e o erro só aparecia no
-# primeiro login. A sonda `sondar_rota_publica_do_supabase` (`_common.sh`)
-# devolve essa prova: bate em `https://DOMINIO/auth/v1/settings` com a anon key
-# e reprova quando quem responde é o app (404, ou o 3xx para `/login` que o
-# Traefik da hospedagem provoca), citando o #2099.
+# #2933 sent install.sh's `v_sb_key()` to ask the INTERNAL gateway
+# (`SUPABASE_INTERNAL_URL`) — the right one behind the orange Cloudflare, the
+# kit's default. As a side effect, the installation lost the only thing that proved,
+# unintentionally, that the public route `/auth/v1/*` reaches the Envoy from
+# Supabase (#2099): without the Traefik labels, it ended up green and the error only
+# appeared on the first login. The probe `sondar_rota_publica_do_supabase` (`_common.sh`)
+# return this proof: hit `https://DOMINIO/auth/v1/settings` with the anon key
+# and disapproves when the app responds (404, or 3xx to
+# `/login` that the hosting Traefik causes), citing #2099.
 #
-# QUATRO BLOCOS
+# FOUR BLOCKS
 #
-#   (1) COMPORTAMENTO da sonda, com o `curl` dublado: 200 do GoTrue aprova; a
-#       ASSINATURA do app REPROVA e a mensagem cita o #2099 — e ela tem duas
-#       formas, o 404 e o 3xx para `/login` (o que o Traefik da hospedagem
-#       provoca de verdade: o pedido cai no CRM e o CRM manda para a tela de
-#       login); falha transitória (000) ganha nova tentativa; as duas formas da
-#       assinatura são DEFINITIVAS (uma chamada só, não se insiste contra quem
-#       já respondeu); e o que NÃO é a assinatura (000, 5xx, um 3xx para outro
-#       lugar) não para a instalação — devolve 2, que o chamador trata como
-#       aviso. O dublê registra a URL e o cabeçalho de cada chamada, e é o que
-#       prova que a sonda usa a URL PÚBLICA com o sufixo `/auth/v1/settings` e
-#       a anon key — não o gateway interno da VPS.
+#   (1) BEHAVIOR of the probe, with `curl` dubbed: 200 from GoTrue approves;
+#       the app's SIGNATURE FAILS and the message mentions #2099 — and it has
+#       two forms, 404 and 3xx for `/login` (which the hosting Traefik actually
+#       causes: the order lands in the CRM and the CRM sends it to the login
+#       screen); transient failure (000) gets a new attempt; both forms of
+#       signature are DEFINITIVE (one call only, no insistence is made against
+#       anyone who has already responded); and what is NOT the signature (000, 5xx,
+#       a 3xx for somewhere else) does not stop installation — it returns 2, which
+#       the caller treats as a warning. The double records the URL and header of
+#       each call, which is what proves that the probe uses the PUBLIC URL with the
+#       suffix `/auth/v1/settings` and the anon key — not the VPS's internal gateway.
 #
-#   (2) A GUARDA, lida do install.sh e AVALIADA de verdade (não uma
-#       reimplementação, que ficaria verde com o install.sh sabotado): a sonda
-#       entra no modo traefik com o Supabase desta VPS, e NÃO entra em caddy —
-#       nem num traefik com o Supabase na NUVEM, em que a URL pública não tem
-#       as APIs e o 404 seria o mesmo falso alarme que o #2933 tirou da fase 2.
+#   (2) THE GUARD, read from install.sh and REALLY EVALUATED (not a
+#       reimplementation, which would turn green with the install.sh sabotaged): the probe
+#       goes into traefik mode with the Supabase of this VPS, and DOES NOT go into a caddy —
+#       not even a traefik with the Supabase in the CLOUD, where the public URL does not have
+#       the APIs and the 404 would be the same false alarm that #2933 took from the 2 phase.
 #
-#   (3) O QUE O install.sh FAZ COM O rc, também lido de lá e AVALIADO: 0
-#       aprova, 1 PARA a instalação, 2 AVISA e segue. Sem este bloco, "só a
-#       assinatura para a instalação" seria promessa de comentário: o dia em
-#       que alguém trocar o `case` por um `else die` que mata qualquer falha,
-#       nada mais acusaria.
+#   (3) WHAT install.sh DOES WITH rc, also read from there and
+#       EVALUATED: 0 approves, 1 FOR installation, 2 NOTICES and follows.
+#       Without this block, "só a assinatura para a instalação" would be a
+#       promise of comment: the day someone exchanges the `case` for a
+#       `else die` that eliminates any failure, nothing else would be blamed.
 #
-#   (4) AS PONTAS: onde a sonda mora, onde ela é chamada, e o comentário do
-#       install-single-server.sh, que passou a citar o 3xx do app.
+#   (4) THE POINTS: where the probe lives, where it is called, and the
+#       comment from install-single-server.sh, who started to mention the app's 3xx.
 #
-# Nada aqui toca Docker, rede ou a máquina de quem roda: o `curl` é dublê e
-# nenhuma chamada HTTP acontece de verdade.
+# Nothing here touches Docker, the network or the machine of the
+# person running it: `curl` is a double and no HTTP calls actually happen.
 #
 #   bash tests/shell/single-server-traefik-rota-publica.test.sh
 set -uo pipefail
@@ -57,9 +57,9 @@ COMMON="$KIT/_common.sh"
 INSTALL_SH="$KIT/install.sh"
 INSTALADOR="$KIT/install-single-server.sh"
 DOMINIO="https://crm.exemplo.com.br"
-# O destino que o app devolve quando o Traefik entrega `/auth/v1/*` ao CRM: o
-# pedido cai no app, e o app manda para a tela de login com o `next` de volta.
-# É a forma MEDIDA numa instalação real (307, não 404).
+# The destination that the app returns when Traefik delivers `/auth/v1/*` to the
+# CRM: the order lands in the app, and the app sends it to the login screen with
+# the `next` back. It is the MEASURED form in a real installation (307, not 404).
 LOGIN="https://crm.exemplo.com.br/login?next=%2Fauth%2Fv1%2Fsettings"
 ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiJ9.assinatura-de-teste"
 FAILS=0
@@ -81,19 +81,19 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 # ════════════════════════════════════════════════════════════════════════════
-# (1) A sonda — o `_common.sh` DE VERDADE, com o `curl` dublado
+# (1) The probe — the REAL `_common.sh`, with a `curl` test double
 # ════════════════════════════════════════════════════════════════════════════
-# O dublê devolve os códigos na ordem dada (o último repete quando a lista
-# acaba) e REGISTRA a URL e o cabeçalho de cada chamada. É a mesma forma que o
-# test-validators.sh usa para os validadores do install.sh: a função real, sob
-# um `curl` que não sai da máquina.
+# The double returns the codes in the given order (the last one repeats when the
+# list ends) and RECORDS the URL and header of each call. It's the same way as the
+# test-validators.sh uses for install.sh validators: the real function, under
+# a `curl` that doesn't come out of the machine.
 #
-# O dublê também responde `%{redirect_url}` — a sonda passou a pedir os dois no
-# mesmo `-w` (código e destino), porque sem seguir o redirecionamento é o
-# DESTINO que diz se o 3xx veio do app. Os destinos são o quarto argumento, na
-# mesma forma da lista de códigos, e o vazio quer dizer "sem redirecionamento"
-# (o pedaço sai vazio, como no curl de verdade quando não houve Location).
-sonda_roda() {  # sonda_roda <casa> <códigos, um por linha> [anon key] [destinos, um por linha] → "rc|saída"
+# The test doubles also responds `%{redirect_url}` — the probe started to ask for both
+# in the same `-w` (code and destination), because without following the redirection it
+# is the DESTINATION that says whether the 3xx came from the app. The destinations are
+# the fourth argument, in the same form as the code list, and the empty one means "sem
+# redirecionamento" (the piece comes out empty, as in real curl when there was no Location).
+sonda_roda() {  # sonda_roda <home> <codes, one per line> [anon key] [destinations, one per line] → "rc|saída"
   local casa="$1" codigos="$2" anon="${3-$ANON}" destinos="${4-}" rc saida
   mkdir -p "$casa"
   saida="$(CODIGOS="$codigos" DESTINOS="$destinos" CONTADOR="$casa/contador" REGISTRO="$casa/registro" \
@@ -157,12 +157,12 @@ check "404 do app: a mensagem diz que quem respondeu foi o CRM" \
 check "404 é DEFINITIVO: uma única chamada (não se insiste contra o app)" \
   igual "$(chamadas "$c404")" '1'
 
-# ── A assinatura do app, forma 2: o 307 para /login ─────────────────────────
-# O caso MEDIDO numa instalação real atrás do Traefik da hospedagem: o pedido
-# cai no CRM e o CRM responde 307 para a tela de login. A sonda não segue
-# redirecionamento, então o que ela recebe é o 307 cru — e ele quer dizer
-# exatamente o mesmo que o 404. Antes, lido como "código desconhecido", custava
-# as 10 tentativas (30 s) e parava a instalação pela mensagem genérica.
+# ── The app signature, form 2: the 307 for /login ─────────────────────────
+# The case MEASURED in a real installation behind the hosting Traefik: the
+# order goes into the CRM and the CRM responds 307 to the login screen. The
+# probe doesn't follow redirection, so what it receives is raw 307 — and it
+# means exactly the same as 404. Previously, read as "código desconhecido", it
+# cost 10 attempts (30 s) and stopped the installation via the generic message.
 c307="$WORK/caso-307"
 saida307="$(sonda_roda "$c307" 307 "$ANON" "$LOGIN")"
 check "307 para /login (o pedido caiu no CRM): a sonda REPROVA a instalação" \
@@ -177,8 +177,8 @@ check "…e sem a mensagem do \"não consegui provar\"" \
 check "307 é DEFINITIVO: uma única chamada (não se insiste contra o app)" \
   igual "$(chamadas "$c307")" '1'
 
-# O 3xx que NÃO vai para /login não é assinatura nenhuma: é falha transitória
-# como as outras, e uma instalação certa não pode cair por ele.
+# The 3xx that DOES NOT go to /login is not a signature at all: it is a
+# transient failure like the others, and a correct installation cannot fall due to it.
 c307outro="$WORK/caso-307-outro"
 check "3xx para outro lugar não é a assinatura: a sonda insiste e aprova no 200" \
   igual "$(sonda_roda "$c307outro" "$(printf '307\n200')" "$ANON" "https://outro.exemplo.com/qualquer")" '0|'
@@ -208,15 +208,15 @@ check "…e diz qual variável falta" contem "$saidasem" "NEXT_PUBLIC_SUPABASE_A
 check "…sem tocar a rede (nenhuma chamada registrada)" igual "$(chamadas "$csem")" '0'
 
 # ════════════════════════════════════════════════════════════════════════════
-# (2) A guarda — lida do install.sh e AVALIADA
+# (2) The guard — read by install.sh and RATED
 # ════════════════════════════════════════════════════════════════════════════
 echo
 echo "a guarda (#2945): a sonda só entra no traefik, com o Supabase desta VPS"
 
-# A linha `if` que abre o bloco, LIDA do arquivo e executada: a condição de
-# verdade, não uma cópia. Se o install.sh deixar de exigir o modo traefik, é
-# este caso que cai — reescrever a condição aqui ficaria verde com o fonte
-# sabotado.
+# The `if` line that opens the block, READ from the file and
+# executed: the truth condition, not a copy. If install.sh stops
+# requiring traefik mode, this is the case that falls —
+# rewriting the condition here would be green with the source sabotaged.
 n_sonda="$(grep -n 'sondar_rota_publica_do_supabase' "$INSTALL_SH" | head -1 | cut -d: -f1)"
 guarda=""
 for ((i = n_sonda; i > 0; i--)); do
@@ -249,15 +249,15 @@ check "CONTROLE app não saudável: a sonda NÃO entra" \
   igual "$(veredito_guarda traefik http://127.0.0.1:8000 0)" NAO
 
 # ════════════════════════════════════════════════════════════════════════════
-# (3) O que o install.sh FAZ com o rc — lido de lá e AVALIADO
+# (3) What install.sh DOES with rc — read from there and RATED
 # ════════════════════════════════════════════════════════════════════════════
 echo
 echo "o rc (#2945): 0 aprova, 1 PARA a instalação, 2 avisa e segue"
 
-# O bloco de verdade, LIDO do install.sh (da linha que zera o rc até o `esac`)
-# e EXECUTADO com a sonda e as saídas trocadas por dublês: é a decisão real que
-# está sob prova, não uma reimplementação dela. Se o bloco mudar de forma, o
-# caso "não é vacuidade" cai e avisa.
+# The real block, READ from install.sh (from the line that resets the rc
+# to `esac`) and EXECUTED with the probe and outputs replaced by doubles:
+# it is the real decision that is under test, not a reimplementation of
+# it. If the block changes shape, the "não é vacuidade" case drops and warns.
 n_rc="$(grep -n '^  rota_publica_rc=0$' "$INSTALL_SH" | head -1 | cut -d: -f1)"
 n_case="$(grep -n 'case "\$rota_publica_rc" in' "$INSTALL_SH" | head -1 | cut -d: -f1)"
 n_esac="$(awk -v i="${n_case:-0}" 'NR >= i && /^  esac$/ { print NR; exit }' "$INSTALL_SH")"
@@ -267,7 +267,7 @@ if [ -n "$n_rc" ] && [ -n "$n_case" ] && [ -n "$n_esac" ]; then
 fi
 check "li o tratamento do rc do install.sh (não é vacuidade)" test -n "$bloco_rc"
 
-veredito_rc() {  # veredito_rc <rc devolvido pela sonda> → OK|PARA|AVISO
+veredito_rc() {  # veredito_rc <rc returned by probe> → OK|FOR|WARNING
   RC_DA_SONDA="$1" BLOCO="$bloco_rc" bash -c '
     set -uo pipefail
     DOMAIN="crm.exemplo.com.br"
@@ -288,7 +288,7 @@ check "CONTROLE rc desconhecido (5xx, 521, 000 de outra origem): nunca vira verd
   igual "$(veredito_rc 9)" AVISO
 
 # ════════════════════════════════════════════════════════════════════════════
-# (4) As pontas: onde a sonda mora, onde ela é chamada, e o comentário do #2099
+# (4) The tips: where the probe lives, where it is called, and the #2099 comment
 # ════════════════════════════════════════════════════════════════════════════
 echo
 echo "as pontas (#2945)"
@@ -308,8 +308,8 @@ check "a sonda é chamada ANTES da tela final (a prova não chega depois do verd
 check "a URL sondada é o domínio do .env (DOMAIN), e não a URL do Supabase da nuvem" \
   grep -q 'sondar_rota_publica_do_supabase "https://\${DOMAIN}"' "$INSTALL_SH"
 
-# O pedido 2 do autor: o comentário do install-single-server.sh afirmava que
-# `v_sb_key()` chama a rota pública — não chama mais desde o #2933.
+# Author's 2 request: install-single-server.sh's comment stated that
+# `v_sb_key()` calls the public route — no longer calls since #2933.
 check "o comentário não afirma mais que v_sb_key() chama a rota pública" \
   bash -c '! grep -q "v_sb_key() chama" "$1"' _ "$INSTALADOR"
 check "…e aponta a sonda que passou a provar a rota pública" \

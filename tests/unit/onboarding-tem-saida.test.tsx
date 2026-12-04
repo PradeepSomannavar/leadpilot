@@ -28,22 +28,22 @@ beforeEach(() => {
   replace.mockClear();
 });
 
-describe("a saída do wizard", () => {
-  it("não existe para quem só tem esta organização", () => {
+describe("the wizard output", () => {
+  it("does not exist for those who only have this organization", () => {
     render(<OutrasOrganizacoes outras={[]} />);
     expect(screen.queryByTestId("sair-do-onboarding")).toBeNull();
   });
 
-  it("com uma organização, o rótulo diz PARA ONDE se vai", () => {
-    // "Trocar de organização" faria a pessoa abrir um menu para descobrir a
-    // única resposta. Quem está preso aqui quer o nome do lugar de onde veio.
+  it("with an organization, the label says WHERE you are going", () => {
+
+
     render(<OutrasOrganizacoes outras={[{ id: "o1", nome: "Clínica Vida" }]} />);
     expect(screen.getByTestId("sair-do-onboarding")).toHaveTextContent("Back to Clínica Vida");
   });
 
-  it("clicar troca a organização E NAVEGA — as duas coisas", async () => {
-    // ⚠️ A navegação é metade do conserto. `setActiveOrg` muda o cookie; sem a navegação completa o wizard continua na tela,
-    // idêntico. O clique pareceria não ter feito nada.
+  it("clicking changes the organization AND NAVIGATE — both", async () => {
+
+
     render(<OutrasOrganizacoes outras={[{ id: "o1", nome: "Clínica Vida" }]} />);
     fireEvent.click(screen.getByTestId("sair-do-onboarding"));
 
@@ -51,7 +51,7 @@ describe("a saída do wizard", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/app/inbox"));
   });
 
-  it("com várias, vira menu — e cada organização é um destino", async () => {
+  it("with several, it becomes a menu — and each organization is a destination", async () => {
     const user = userEvent.setup();
     render(
       <OutrasOrganizacoes
@@ -61,11 +61,11 @@ describe("a saída do wizard", () => {
         ]}
       />,
     );
-    const gatilho = screen.getByTestId("sair-do-onboarding");
-    expect(gatilho).toHaveTextContent("Go to another organization");
-    await user.click(gatilho);
-    // O menu do Radix monta ao abrir; os dois destinos têm testid próprio para a
-    // spec em tela poder escolher um deles sem depender da ordem.
+    const trigger = screen.getByTestId("sair-do-onboarding");
+    expect(trigger).toHaveTextContent("Go to another organization");
+    await user.click(trigger);
+
+
     expect(await screen.findByTestId("sair-do-onboarding-item-o1")).toBeInTheDocument();
     expect(screen.getByTestId("sair-do-onboarding-item-o2")).toBeInTheDocument();
   });

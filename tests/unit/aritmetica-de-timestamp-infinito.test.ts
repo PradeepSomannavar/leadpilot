@@ -3,103 +3,103 @@ import { join, relative, sep } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = join(__dirname, "..", "..");
+const ROOT = join(__dirname, "..", "..");
 const AREAS = ["lib", "app", "workers", "supabase/migrations", "scripts"];
-const IGNORADAS = new Set(["node_modules", ".next", "dist"]);
+const IGNORED = new Set(["node_modules", ".next", "dist"]);
 
-/** Caminho relativo sempre em barra normal — as mensagens deste gate são lidas. */
+
 function rel(abs: string): string {
-  return relative(RAIZ, abs).split(sep).join("/");
+  return relative(ROOT, abs).split(sep).join("/");
 }
 
-function arquivos(dir: string, out: string[] = []): string[] {
-  let entradas: string[];
+function files(dir: string, out: string[] = []): string[] {
+  let entries: string[];
   try {
-    entradas = readdirSync(dir);
+    entries = readdirSync(dir);
   } catch {
     return out;
   }
-  for (const nome of entradas) {
-    if (IGNORADAS.has(nome)) continue;
-    const p = join(dir, nome);
+  for (const name of entries) {
+    if (IGNORED.has(name)) continue;
+    const p = join(dir, name);
     let st;
     try {
       st = statSync(p);
     } catch {
       continue;
     }
-    if (st.isDirectory()) arquivos(p, out);
-    else if (/\.(ts|tsx|sql)$/.test(nome) && !/\.test\.tsx?$/.test(nome)) out.push(p);
+    if (st.isDirectory()) files(p, out);
+    else if (/\.(ts|tsx|sql)$/.test(name) && !/\.test\.tsx?$/.test(name)) out.push(p);
   }
   return out;
 }
 
-const FONTES = AREAS.flatMap((a) => arquivos(join(RAIZ, a)));
+const SOURCES = AREAS.flatMap((a) => files(join(ROOT, a)));
 
-function colunasQueAceitamInfinito(): Set<string> {
+function columnsThatAcceptInfinite(): Set<string> {
   const achadas = new Set<string>();
   const rx = /([a-z_][a-z0-9_]{2,})\s*=\s*'infinity'/gi;
-  for (const arquivo of FONTES) {
-    const src = readFileSync(arquivo, "utf8");
+  for (const file of SOURCES) {
+    const src = readFileSync(file, "utf8");
     let m: RegExpExecArray | null;
     while ((m = rx.exec(src)) !== null) achadas.add(m[1]!.toLowerCase());
   }
   return achadas;
 }
 
-function subtracoesDe(coluna: string): RegExp {
+function subtracoesDe(column: string): RegExp {
   return new RegExp(
-    String.raw`(?:\b${coluna}\b[\s)]*-\s*now\s*\(\s*\)` +
-      String.raw`|now\s*\(\s*\)\s*-[\s(]*\b${coluna}\b` +
-      String.raw`|\bage\s*\(\s*[^)]*\b${coluna}\b)`,
+    String.raw`(?:\b${column}\b[\s)]*-\s*now\s*\(\s*\)` +
+      String.raw`|now\s*\(\s*\)\s*-[\s(]*\b${column}\b` +
+      String.raw`|\bage\s*\(\s*[^)]*\b${column}\b)`,
     "i",
   );
 }
 
-function temClampDoTimestamp(trecho: string, coluna: string): boolean {
+function hasClampOfTimestamp(excerpt: string, column: string): boolean {
   const rx = new RegExp(
-    String.raw`least\s*\(\s*(?:min\s*\(\s*)?\b${coluna}\b`,
+    String.raw`least\s*\(\s*(?:min\s*\(\s*)?\b${column}\b`,
     "i",
   );
-  return rx.test(trecho);
+  return rx.test(excerpt);
 }
 
-describe("aritmética de timestamp sobre coluna que aceita 'infinity'", () => {
-  const colunas = colunasQueAceitamInfinito();
+describe("timestamp arithmetic on column that accepts 'infinity'", () => {
+  const columns = columnsThatAcceptInfinite();
 
-  it("a varredura ACHA as colunas que aceitam infinito — senão o gate é vácuo", () => {
+  it("the scan FINDS the columns that accept infinity — otherwise the gate is vacuum", () => {
     expect(
-      colunas.size,
+      columns.size,
       "nenhuma coluna com 'infinity' encontrada — a varredura ficou cega",
     ).toBeGreaterThan(0);
-    expect(colunas).toContain("run_after");
+    expect(columns).toContain("run_after");
   });
 
-  it("varre um número de arquivos compatível com o repo", () => {
-    expect(FONTES.length, "a caminhada de arquivos não achou fontes").toBeGreaterThan(300);
+  it("scan a number of files compatible with the repo", () => {
+    expect(SOURCES.length, "a caminhada de arquivos não achou fontes").toBeGreaterThan(300);
   });
 
-  it("nenhuma subtração crua — o clamp vem ANTES, no timestamp", () => {
+  it("no raw subtraction — the clamp comes BEFORE, in the timestamp", () => {
     const infratores: string[] = [];
 
-    for (const arquivo of FONTES) {
-      const src = readFileSync(arquivo, "utf8");
-      const linhas = src.split("\n");
+    for (const file of SOURCES) {
+      const src = readFileSync(file, "utf8");
+      const rows = src.split("\n");
 
-      for (const coluna of colunas) {
-        if (!src.includes(coluna)) continue;
-        const rx = subtracoesDe(coluna);
+      for (const column of columns) {
+        if (!src.includes(column)) continue;
+        const rx = subtracoesDe(column);
 
-        linhas.forEach((linha, i) => {
-          const semComentario = linha.replace(/--.*$/, "").replace(/^\s*\*.*$/, "");
-          if (!rx.test(semComentario)) return;
+        rows.forEach((row, i) => {
+          const withoutComment = row.replace(/--.*$/, "").replace(/^\s*\*.*$/, "");
+          if (!rx.test(withoutComment)) return;
 
-          // A subtração pode estar quebrada em várias linhas (é SQL formatado).
-          // Olho a vizinhança para achar o clamp.
-          const vizinhanca = linhas.slice(Math.max(0, i - 3), i + 2).join(" ");
-          if (temClampDoTimestamp(vizinhanca, coluna)) return;
 
-          infratores.push(`${rel(arquivo)}:${i + 1} → ${coluna} (${semComentario.trim().slice(0, 70)})`);
+
+          const vizinhanca = rows.slice(Math.max(0, i - 3), i + 2).join(" ");
+          if (hasClampOfTimestamp(vizinhanca, column)) return;
+
+          infratores.push(`${rel(file)}:${i + 1} → ${column} (${withoutComment.trim().slice(0, 70)})`);
         });
       }
     }

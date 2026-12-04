@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { sql } from "./gov-helpers";
 import { provisionadorasDoCatalogo, violacoesDaForma } from "./molde-de-provisionadora";
 
-/** O corpo de uma provisionadora BEM-COMPORTADA: cria só a tabela dela. */
-const CORPO_LIMPO = `
+
+const BODY_LIMPO = `
 begin
   create table if not exists public.sonda_modulo_comanda (
     id uuid primary key default gen_random_uuid(),
@@ -17,7 +17,7 @@ begin
 end
 `;
 
-function criarProvisionadora(opts: {
+function createProvisionadora(opts: {
   nome: string;
   parametros?: string;
   corpo?: string;
@@ -25,22 +25,22 @@ function criarProvisionadora(opts: {
   concederA?: readonly string[];
 }): void {
   const params = opts.parametros ?? "";
-  const assinatura = `public.${opts.nome}(${params.replace(/\w+\s+/g, "")})`;
+  const signature = `public.${opts.nome}(${params.replace(/\w+\s+/g, "")})`;
   sql(`
     create or replace function public.${opts.nome}(${params})
     returns void language plpgsql security definer set search_path = public
-    as $prov$ ${opts.corpo ?? CORPO_LIMPO} $prov$;
+    as $prov$ ${opts.corpo ?? BODY_LIMPO} $prov$;
     ${
       opts.revogar === false
         ? ""
-        : `revoke execute on function ${assinatura} from public, anon, authenticated;
-           grant execute on function ${assinatura} to service_role;`
+        : `revoke execute on function ${signature} from public, anon, authenticated;
+           grant execute on function ${signature} to service_role;`
     }
-    ${(opts.concederA ?? []).map((r) => `grant execute on function ${assinatura} to ${r};`).join("\n")}
+    ${(opts.concederA ?? []).map((r) => `grant execute on function ${signature} to ${r};`).join("\n")}
   `);
 }
 
-function limparSondas(): void {
+function cleanSondas(): void {
   sql(`
     do $limpa$
     declare f record;
@@ -56,40 +56,40 @@ function limparSondas(): void {
   `);
 }
 
-/** As violações que a varredura enxerga AGORA, em todo o catálogo. */
-function violacoesDoCatalogo() {
+
+function violationsOfCatalog() {
   return provisionadorasDoCatalogo().flatMap((p) => violacoesDaForma(p));
 }
 
-describe("varredura: provisionadora de módulo respeita a forma da ADR-0002 (D4)", () => {
-  afterEach(limparSondas);
+describe("scan: module provisioner respects the shape of ADR-0002 (D4)", () => {
+  afterEach(cleanSondas);
 
-  it("o conjunto real do catálogo está limpo", () => {
-    expect(violacoesDoCatalogo()).toEqual([]);
+  it("the actual catalog set is clean", () => {
+    expect(violationsOfCatalog()).toEqual([]);
   });
 
-  it("uma provisionadora bem-comportada é ENCONTRADA e não viola nada (controle de vacuidade)", () => {
-    criarProvisionadora({ nome: "fn_sondamod_provisionar" });
-    const achada = provisionadorasDoCatalogo().find((p) => p.nome === "fn_sondamod_provisionar");
-    expect(achada, "a varredura não enxergou uma fn_*_provisionar que existe").toBeDefined();
-    expect(violacoesDaForma(achada!)).toEqual([]);
+  it("a well-behaved provisioner is FOUND and does not violate anything (empty control)", () => {
+    createProvisionadora({ nome: "fn_sondamod_provisionar" });
+    const found = provisionadorasDoCatalogo().find((p) => p.nome === "fn_sondamod_provisionar");
+    expect(found, "a varredura não enxergou uma fn_*_provisionar que existe").toBeDefined();
+    expect(violacoesDaForma(found!)).toEqual([]);
   });
 
-  it("REPROVA provisionadora COM PARÂMETRO (regra 1)", () => {
-    criarProvisionadora({
+  it("FAIL provisioner WITH PARAMETER (rule 1)", () => {
+    createProvisionadora({
       nome: "fn_sondaparam_provisionar",
       parametros: "p_org uuid",
       corpo: "begin perform p_org; end",
     });
-    const regras = violacoesDoCatalogo().map((v) => v.regra);
-    expect(regras).toContain("sem parâmetro");
+    const rules = violationsOfCatalog().map((v) => v.regra);
+    expect(rules).toContain("sem parâmetro");
   });
 
   it("REPROVA provisionadora exposta a anon (regra 2, origem do default privileges)", () => {
-    // `revogar: false` = a função como NASCE neste banco. É o caso real: quem
-    // copia as duas linhas de uma função antiga e não repete os revokes.
-    criarProvisionadora({ nome: "fn_sondaexposta_provisionar", revogar: false });
-    const v = violacoesDoCatalogo().filter((x) => x.fn.includes("fn_sondaexposta_provisionar"));
+
+
+    createProvisionadora({ nome: "fn_sondaexposta_provisionar", revogar: false });
+    const v = violationsOfCatalog().filter((x) => x.fn.includes("fn_sondaexposta_provisionar"));
     expect(v.map((x) => x.regra)).toContain("execute só de service_role");
     expect(
       v.some((x) => x.detalhe.includes("`anon` EXECUTA")),
@@ -97,30 +97,30 @@ describe("varredura: provisionadora de módulo respeita a forma da ADR-0002 (D4)
     ).toBe(true);
   });
 
-  it("REPROVA provisionadora com EXECUTE para authenticated (regra 2)", () => {
-    criarProvisionadora({ nome: "fn_sondaauth_provisionar", concederA: ["authenticated"] });
-    const v = violacoesDoCatalogo().filter((x) => x.fn.includes("fn_sondaauth_provisionar"));
+  it("FAIL provisioner with EXECUTE to authenticated (rule 2)", () => {
+    createProvisionadora({ nome: "fn_sondaauth_provisionar", concederA: ["authenticated"] });
+    const v = violationsOfCatalog().filter((x) => x.fn.includes("fn_sondaauth_provisionar"));
     expect(
       v.some((x) => x.detalhe.includes("`authenticated` EXECUTA")),
       `authenticated com EXECUTE passou: ${JSON.stringify(v)}`,
     ).toBe(true);
   });
 
-  it("REPROVA provisionadora com EXECUTE para PUBLIC — que `revoke from anon` não tira (regra 2)", () => {
-    // A segunda origem, isolada: revoga de anon e authenticated, e devolve a
-    // PUBLIC. `has_function_privilege('anon', …)` volta a ser true POR HERANÇA.
-    criarProvisionadora({ nome: "fn_sondapublic_provisionar" });
+  it("FAIL provisioner with EXECUTE for PUBLIC — which `revoke from anon` does not remove (rule 2)", () => {
+
+
+    createProvisionadora({ nome: "fn_sondapublic_provisionar" });
     sql(`grant execute on function public.fn_sondapublic_provisionar() to public;
          revoke execute on function public.fn_sondapublic_provisionar() from anon;`);
-    const v = violacoesDoCatalogo().filter((x) => x.fn.includes("fn_sondapublic_provisionar"));
+    const v = violationsOfCatalog().filter((x) => x.fn.includes("fn_sondapublic_provisionar"));
     expect(
       v.some((x) => x.detalhe.includes("PUBLIC tem EXECUTE")),
       `PUBLIC com EXECUTE passou — é a origem que \`revoke from anon\` não remove: ${JSON.stringify(v)}`,
     ).toBe(true);
   });
 
-  it("REPROVA corpo que ESCREVE em tabela do núcleo (regra 3)", () => {
-    criarProvisionadora({
+  it("FAIL body that WRITES in core table (rule 3)", () => {
+    createProvisionadora({
       nome: "fn_sondanucleo_provisionar",
       corpo: `
         begin
@@ -132,55 +132,55 @@ describe("varredura: provisionadora de módulo respeita a forma da ADR-0002 (D4)
         end
       `,
     });
-    const v = violacoesDoCatalogo().filter((x) => x.fn.includes("fn_sondanucleo_provisionar"));
+    const v = violationsOfCatalog().filter((x) => x.fn.includes("fn_sondanucleo_provisionar"));
     expect(v.map((x) => x.regra)).toContain("corpo não escreve fora do módulo");
     expect(v.find((x) => x.regra === "corpo não escreve fora do módulo")?.detalhe).toContain(
       "organizations",
     );
   });
 
-  it("NÃO confunde chave estrangeira para o núcleo com escrita no núcleo (controle do controle)", () => {
-    criarProvisionadora({ nome: "fn_sondamod_provisionar" });
-    const achada = provisionadorasDoCatalogo().find((p) => p.nome === "fn_sondamod_provisionar");
+  it("DO NOT confuse foreign key to the core with writing to the core (control control)", () => {
+    createProvisionadora({ nome: "fn_sondamod_provisionar" });
+    const found = provisionadorasDoCatalogo().find((p) => p.nome === "fn_sondamod_provisionar");
     expect(
-      violacoesDaForma(achada!).filter((v) => v.regra === "corpo não escreve fora do módulo"),
+      violacoesDaForma(found!).filter((v) => v.regra === "corpo não escreve fora do módulo"),
       "`references public.organizations(id)` foi lido como escrita no núcleo",
     ).toEqual([]);
   });
 
-  it("REPROVA quem revogou de TODO MUNDO — inclusive de service_role (controle positivo)", () => {
-    criarProvisionadora({ nome: "fn_sondamuda_provisionar" });
+  it("FAIL anyone who revoked from EVERYONE — including service_role (positive control)", () => {
+    createProvisionadora({ nome: "fn_sondamuda_provisionar" });
     sql(`revoke execute on function public.fn_sondamuda_provisionar() from service_role;`);
-    const v = violacoesDoCatalogo().filter((x) => x.fn.includes("fn_sondamuda_provisionar"));
+    const v = violationsOfCatalog().filter((x) => x.fn.includes("fn_sondamuda_provisionar"));
     expect(v.map((x) => x.regra)).toContain("service_role PRECISA executar");
   });
 });
 
-describe("as rotinas de proteção da D5 existem e protegem (migration 0325)", () => {
+describe("D5 protection routines exist and protect (migration 0325)", () => {
   afterEach(() => {
     sql(`drop table if exists public.sonda_protecao_0325 cascade;`);
   });
 
-  it("uma tabela de organização criada FORA do baseline nasce desprotegida", () => {
-    // O fato que justifica a D5 inteira, medido aqui e não citado de memória.
+  it("an organization table created OUTSIDE the baseline is born unprotected", () => {
+
     sql(`create table public.sonda_protecao_0325 (
            id uuid primary key default gen_random_uuid(),
            organization_id uuid not null references public.organizations(id) on delete cascade);`);
-    const estado = sql(`
+    const state = sql(`
       select c.relrowsecurity::text || '|' || has_table_privilege('anon', c.oid, 'select')::text
              || '|' || (select count(*) from pg_policy p where p.polrelid = c.oid)::text
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relname = 'sonda_protecao_0325';`);
-    expect(estado, "RLS desligada, anon lendo, zero policies — é o estado que a D5 descreve").toBe(
+    expect(state, "RLS desligada, anon lendo, zero policies — é o estado que a D5 descreve").toBe(
       "false|true|0",
     );
   });
 
-  it("fn_proteger_modulo_provisionado() a protege, e é idempotente", () => {
+  it("fn_proteger_modulo_provisionado() protects it, and is idempotent", () => {
     sql(`create table public.sonda_protecao_0325 (
            id uuid primary key default gen_random_uuid(),
            organization_id uuid not null references public.organizations(id) on delete cascade);`);
-    const medir = () =>
+    const measure = () =>
       sql(`
         select c.relrowsecurity::text || '|' || has_table_privilege('anon', c.oid, 'select')::text
                || '|' || exists(select 1 from pg_policy p where p.polrelid = c.oid
@@ -191,17 +191,17 @@ describe("as rotinas de proteção da D5 existem e protegem (migration 0325)", (
          where n.nspname = 'public' and c.relname = 'sonda_protecao_0325';`);
 
     sql(`select public.fn_proteger_modulo_provisionado();`);
-    expect(medir(), "RLS ligada, anon fora, isolamento e as 3 travas do suporte").toBe(
+    expect(measure(), "RLS ligada, anon fora, isolamento e as 3 travas do suporte").toBe(
       "true|false|true|3",
     );
 
     sql(`select public.fn_proteger_modulo_provisionado();`);
-    expect(medir(), "a segunda chamada mudou algo — a rotina tem que convergir").toBe(
+    expect(measure(), "a segunda chamada mudou algo — a rotina tem que convergir").toBe(
       "true|false|true|3",
     );
   });
 
-  it("não toca em tabela que já decidiu a própria proteção", () => {
+  it("does not touch a table that has already decided on its own protection", () => {
     sql(`create table public.sonda_protecao_0325 (
            id uuid primary key default gen_random_uuid(),
            organization_id uuid not null references public.organizations(id) on delete cascade);
@@ -214,8 +214,8 @@ describe("as rotinas de proteção da D5 existem e protegem (migration 0325)", (
     expect(policies, "a rotina criou a policy ampla numa tabela que já tinha RLS ligada").toBe("0");
   });
 
-  it("as rotinas não são executáveis por anon, authenticated nem service_role", () => {
-    const fora = sql(`
+  it("routines are not executable by anon, authenticated nor service_role", () => {
+    const out = sql(`
       select coalesce(string_agg(t, ', '), '') from (
         select p.proname || ':' || r.rolname as t
           from pg_proc p
@@ -228,7 +228,7 @@ describe("as rotinas de proteção da D5 existem e protegem (migration 0325)", (
            and has_function_privilege(r.rolname, p.oid, 'EXECUTE')
       ) s;`);
     expect(
-      fora,
+      out,
       "rotina de proteção alcançável por papel do PostgREST. Ela não é definer: chamada por " +
         "outro papel falharia no primeiro comando — mas o EXECUTE sai das duas origens assim mesmo.",
     ).toBe("");

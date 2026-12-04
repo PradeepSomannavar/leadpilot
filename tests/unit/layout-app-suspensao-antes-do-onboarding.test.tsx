@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const estado = vi.hoisted(() => ({ linha: null as unknown, erro: null as unknown }));
+const state = vi.hoisted(() => ({ linha: null as unknown, erro: null as unknown }));
 const adminClient = {
   from: () => ({
-    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: estado.linha, error: estado.erro }) }) }),
+    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: state.linha, error: state.erro }) }) }),
   }),
 };
 vi.mock("@/lib/channels/health", () => ({ listarConexoesCaidas: async () => [] }));
@@ -17,8 +17,8 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 vi.mock("@/lib/auth/vinculo-revogado", () => ({ acessoFoiRevogado: async () => false }));
 vi.mock("next/navigation", () => ({
-  redirect: (destino: string) => {
-    throw new Error(`redirect:${destino}`);
+  redirect: (destination: string) => {
+    throw new Error(`redirect:${destination}`);
   },
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, getAll: () => [] }) }));
@@ -31,25 +31,25 @@ vi.mock("@/lib/branding/organizacao", () => ({
 }));
 
 beforeEach(() => {
-  estado.linha = { onboarded_at: "2026-01-01", status: "active", settings: null };
-  estado.erro = null;
+  state.linha = { onboarded_at: "2026-01-01", status: "active", settings: null };
+  state.erro = null;
 });
 
-describe("layout de /app × org parada", () => {
-  it("org suspensa que nunca terminou o onboarding vai para /account-suspended, não /onboarding", async () => {
-    estado.linha = { onboarded_at: null, status: "suspended", settings: null };
+describe("/app × org layout stop", () => {
+  it("suspended org that never finished onboarding goes to /account-suspended, not /onboarding", async () => {
+    state.linha = { onboarded_at: null, status: "suspended", settings: null };
     const { default: AppLayout } = await import("@/app/app/layout");
     await expect(AppLayout({ children: null })).rejects.toThrow("redirect:/account-suspended");
   });
 
-  it("leitura de organizations que falha LANÇA em vez de renderizar a casca", async () => {
-    estado.linha = null;
-    estado.erro = { message: "connection reset" };
+  it("reading organizations failing LAUNCH instead of rendering shell", async () => {
+    state.linha = null;
+    state.erro = { message: "connection reset" };
     const { default: AppLayout } = await import("@/app/app/layout");
     await expect(AppLayout({ children: null })).rejects.toThrow(/organizacao_ilegivel/);
   });
 
-  it("CONTROLE: org ativa e onboardada renderiza", async () => {
+  it("CONTROL: active and onboarded org renders", async () => {
     const { default: AppLayout } = await import("@/app/app/layout");
     await expect(AppLayout({ children: null })).resolves.toBeTruthy();
   });

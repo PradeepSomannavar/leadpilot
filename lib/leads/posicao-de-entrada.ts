@@ -3,10 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { posicaoDeEntradaNaEtapa } from "@/lib/kanban/entrada-na-etapa";
 import { logger } from "@/lib/logger";
 
-/**
- * A posição de quem CHEGA à etapa pelos movimentos automáticos (espelho de
- * etapa do agente, agendamento, transferência para humano) — o TOPO, a mesma …
- */
+
 export async function lerPosicaoDeEntrada(
   admin: SupabaseClient,
   organizationId: string,
@@ -28,6 +25,6 @@ export async function lerPosicaoDeEntrada(
     });
     return null;
   }
-  const primeira = (data as { position_in_stage?: number | string | null } | null)?.position_in_stage;
-  return posicaoDeEntradaNaEtapa(primeira == null ? null : Number(primeira));
+  const first = (data as { position_in_stage?: number | string | null } | null)?.position_in_stage;
+  return posicaoDeEntradaNaEtapa(first == null ? null : Number(first));
 }

@@ -14,11 +14,7 @@ export function useUpdateContact(id: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["contact", id] });
       qc.invalidateQueries({ queryKey: ["contacts"] });
-      // O Inbox (CRMSidePanel) lê o contato via conversation.contacts, não via
-      // ["contact", id] — sem isto, editar tags/nome do contato por aqui não …
       qc.invalidateQueries({ queryKey: ["conversations"] });
-      // As tags do contato ALIMENTAM a lista de sugestões do editor
-      // (`useContactTagVocabulary`, staleTime de 5min).
       qc.invalidateQueries({ queryKey: ["contact-tag-vocabulary"] });
     },
   });

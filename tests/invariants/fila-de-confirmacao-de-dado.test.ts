@@ -14,25 +14,25 @@ const pool = new pg.Pool({
 
 const ORG = "f11a7e00-0000-4000-8000-000000000001";
 
-async function criarContato(nome: string): Promise<string> {
+async function createContact(name: string): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into contacts (organization_id, display_name, source) values ($1, $2, 'whatsapp') returning id`,
-    [ORG, nome],
+    [ORG, name],
   );
   return rows[0]!.id;
 }
 
 async function propor(
   contactId: string,
-  campo: string,
-  valor: string,
+  field: string,
+  value: string,
   extras: Record<string, unknown> = {},
 ): Promise<string> {
   const base: Record<string, unknown> = {
     organization_id: ORG,
     contact_id: contactId,
-    campo,
-    valor_proposto: valor,
+    campo: field,
+    valor_proposto: value,
     expires_at: new Date(Date.now() + 7 * 24 * 3600_000).toISOString(),
     ...extras,
   };
@@ -58,27 +58,27 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("uma proposta viva por contato e campo — a idempotência é do BANCO", () => {
-  it("a segunda proposta do MESMO campo é recusada pelo índice", async () => {
-    const c = await criarContato("Repetidor Silva");
+describe("a live proposal through contact and field — idempotence belongs to the BANK", () => {
+  it("the second proposal from the SAME field is rejected by the index", async () => {
+    const c = await createContact("Repetidor Silva");
     await propor(c, "email", "primeiro@exemplo.com");
     await expect(propor(c, "email", "segundo@exemplo.com")).rejects.toThrow(
       /duplicate key|uq_contact_field_proposals_uma_viva/i,
     );
   });
 
-  it("campos DIFERENTES do mesmo contato convivem", async () => {
-    // "o cliente disse o e-mail e depois o telefone" é um caso normal, não um
-    // conflito. A chave é (contato, campo), não só contato.
-    const c = await criarContato("Dois Dados Souza");
+  it("DIFFERENT fields from the same contact coexist", async () => {
+
+
+    const c = await createContact("Dois Dados Souza");
     await propor(c, "email", "dois@exemplo.com");
     await expect(propor(c, "phone_number", "+5531988887777")).resolves.toBeTruthy();
   });
 
-  it("depois de DECIDIDA, uma nova proposta do mesmo campo é permitida", async () => {
-    // O índice é PARCIAL de propósito: o cliente pode corrigir o e-mail que ele
-    // mesmo deu errado, e bloquear isso deixaria a correção sem caminho.
-    const c = await criarContato("Corrigiu Depois");
+  it("Once DECIDED, a new proposal from the same field is allowed", async () => {
+
+
+    const c = await createContact("Corrigiu Depois");
     const id = await propor(c, "email", "errado@exemplo.com");
     await pool.query(
       "update contact_field_proposals set status = 'dismissed', decided_at = now() where id = $1",
@@ -87,7 +87,7 @@ describe("uma proposta viva por contato e campo — a idempotência é do BANCO"
     await expect(propor(c, "email", "certo@exemplo.com")).resolves.toBeTruthy();
   });
 
-  it("o índice é por ORGANIZAÇÃO — o contato de outro tenant não interfere", async () => {
+  it("the index is by ORGANIZATION — contact from another tenant does not interfere", async () => {
     const { rows } = await pool.query<{ n: string }>(
       `select count(*) as n from pg_indexes
         where indexname = 'uq_contact_field_proposals_uma_viva'
@@ -97,9 +97,9 @@ describe("uma proposta viva por contato e campo — a idempotência é do BANCO"
   });
 });
 
-describe("a proposta SEMPRE tem prazo, e a decisão sempre tem data", () => {
-  it("prazo no passado é recusado — proposta não pode nascer vencida", async () => {
-    const c = await criarContato("Nasceu Vencida");
+describe("the proposal ALWAYS has a deadline, and the decision always has a date", () => {
+  it("deadline in the past is refused — proposal cannot be expired", async () => {
+    const c = await createContact("Nasceu Vencida");
     await expect(
       propor(c, "email", "vencida@exemplo.com", {
         expires_at: new Date(Date.now() - 3600_000).toISOString(),
@@ -107,16 +107,16 @@ describe("a proposta SEMPRE tem prazo, e a decisão sempre tem data", () => {
     ).rejects.toThrow(/prazo_no_futuro|violates check/i);
   });
 
-  it("decidir sem carimbar a data é recusado", async () => {
-    const c = await criarContato("Sem Data");
+  it("decide without stamping the date is refused", async () => {
+    const c = await createContact("Sem Data");
     const id = await propor(c, "email", "semdata@exemplo.com");
     await expect(
       pool.query("update contact_field_proposals set status = 'accepted' where id = $1", [id]),
     ).rejects.toThrow(/decisao_datada|violates check/i);
   });
 
-  it("voltar para pendente exige LIMPAR a data — o par não pode ficar incoerente", async () => {
-    const c = await criarContato("Voltou Pendente");
+  it("returning to pending requires CLEARING the date — the pair cannot become incoherent", async () => {
+    const c = await createContact("Voltou Pendente");
     const id = await propor(c, "email", "voltou@exemplo.com");
     await pool.query(
       "update contact_field_proposals set status = 'accepted', decided_at = now() where id = $1",
@@ -128,15 +128,15 @@ describe("a proposta SEMPRE tem prazo, e a decisão sempre tem data", () => {
   });
 });
 
-describe("vocabulário fechado", () => {
-  it("campo fora da lista é recusado — o que entra aqui vira escrita em contacts", async () => {
-    const c = await criarContato("Campo Livre");
+describe("closed vocabulary", () => {
+  it("field outside the list is rejected — what enters here becomes written in contacts", async () => {
+    const c = await createContact("Campo Livre");
     await expect(propor(c, "cpf", "12345678900")).rejects.toThrow(/campo_check|violates check/i);
     await expect(propor(c, "is_platform_admin", "true")).rejects.toThrow(/campo_check|violates check/i);
   });
 
-  it("status fora da lista é recusado", async () => {
-    const c = await criarContato("Status Livre");
+  it("off-list status is declined", async () => {
+    const c = await createContact("Status Livre");
     const id = await propor(c, "email", "status@exemplo.com");
     await expect(
       pool.query(
@@ -147,28 +147,28 @@ describe("vocabulário fechado", () => {
   });
 });
 
-describe("LGPD — anonimizar o contato apaga as propostas dele", () => {
-  it("por QUALQUER caminho que anonimize, porque a trava é no estado", async () => {
-    const c = await criarContato("Vai Esquecer");
+describe("LGPD — anonymizing the contact deletes their proposals", () => {
+  it("by ANY path that anonymizes, because the lock is in the state", async () => {
+    const c = await createContact("Vai Esquecer");
     await propor(c, "email", "esquecer@exemplo.com");
 
-    const { rows: antes } = await pool.query<{ n: string }>(
+    const { rows: before } = await pool.query<{ n: string }>(
       "select count(*) as n from contact_field_proposals where contact_id = $1",
       [c],
     );
-    expect(antes[0]!.n, "controle: a proposta existe antes").toBe("1");
+    expect(before[0]!.n, "controle: a proposta existe antes").toBe("1");
 
     await pool.query("update contacts set is_anonymized = true, anonymized_at = now() where id = $1", [c]);
 
-    const { rows: depois } = await pool.query<{ n: string }>(
+    const { rows: after } = await pool.query<{ n: string }>(
       "select count(*) as n from contact_field_proposals where contact_id = $1",
       [c],
     );
-    expect(depois[0]!.n, "nenhuma PII pode sobreviver na fila").toBe("0");
+    expect(after[0]!.n, "nenhuma PII pode sobreviver na fila").toBe("0");
   });
 
-  it("apagar o contato leva as propostas junto (cascade da FK)", async () => {
-    const c = await criarContato("Vai Sumir");
+  it("Deleting the contact takes the proposals with it (FK cascade)", async () => {
+    const c = await createContact("Vai Sumir");
     await propor(c, "email", "sumir@exemplo.com");
     await pool.query("delete from contacts where id = $1", [c]);
     const { rows } = await pool.query<{ n: string }>(
@@ -179,8 +179,8 @@ describe("LGPD — anonimizar o contato apaga as propostas dele", () => {
   });
 });
 
-describe("isolamento entre organizações", () => {
-  it("a tabela tem RLS ligada e policy de tenant", async () => {
+describe("isolation between organizations", () => {
+  it("the table has RLS linked and tenant policy", async () => {
     const { rows } = await pool.query<{ relrowsecurity: boolean }>(
       "select relrowsecurity from pg_class where relname = 'contact_field_proposals'",
     );
@@ -194,7 +194,7 @@ describe("isolamento entre organizações", () => {
     expect(pol[0]!.n, "a policy precisa filtrar por fn_user_org_ids()").not.toBe("0");
   });
 
-  it("`anon` não alcança a tabela", async () => {
+  it("`anon` does not reach the table", async () => {
     const { rows } = await pool.query<{ n: string }>(
       `select count(*) as n from information_schema.role_table_grants
         where table_name = 'contact_field_proposals' and grantee = 'anon'`,

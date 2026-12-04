@@ -10,20 +10,20 @@ import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 const { url, serviceRole } = credenciaisSupabaseDeTeste();
 const db = createClient(url, serviceRole, { auth: { autoRefreshToken: false, persistSession: false } });
 
-const EVIDENCIA = path.join(process.cwd(), "evidence", "molde-ia-empresas-nuevas");
-const SUFIXO = Date.now().toString(36);
-const SENHA = `Senha-e2e-${SUFIXO}!`;
-const EMAIL = `dono-molde-${SUFIXO}@exemplo.test`;
-const NOME_DO_MOLDE = `Molde E2E ${SUFIXO}`;
-const NOME_DA_NOVA = `Nova do Molde ${SUFIXO}`;
+const EVIDENCE = path.join(process.cwd(), "evidence", "molde-ia-empresas-nuevas");
+const SUFFIX = Date.now().toString(36);
+const PASSWORD = `Senha-e2e-${SUFFIX}!`;
+const EMAIL = `dono-molde-${SUFFIX}@exemplo.test`;
+const NAME_OF_MOLD = `Molde E2E ${SUFFIX}`;
+const NAME_OF_NEW = `Nova do Molde ${SUFFIX}`;
 
-let donoId = "";
-let moldeId = "";
-let novaId = "";
+let ownerId = "";
+let moldId = "";
+let newId = "";
 
-async function foto(page: Page, nome: string): Promise<void> {
-  fs.mkdirSync(EVIDENCIA, { recursive: true });
-  await page.screenshot({ path: path.join(EVIDENCIA, `${nome}.png`), fullPage: true });
+async function photo(page: Page, name: string): Promise<void> {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  await page.screenshot({ path: path.join(EVIDENCE, `${name}.png`), fullPage: true });
 }
 
 test.describe.configure({ mode: "serial" });
@@ -31,141 +31,128 @@ test.describe.configure({ mode: "serial" });
 test.beforeAll(async () => {
   const { data: u, error: ue } = await db.auth.admin.createUser({
     email: EMAIL,
-    password: SENHA,
+    password: PASSWORD,
     email_confirm: true,
     user_metadata: { full_name: "Dono do molde" },
   });
   if (ue || !u.user) throw new Error(`createUser: ${ue?.message}`);
-  donoId = u.user.id;
+  ownerId = u.user.id;
 
   const { data: org, error: oe } = await db
     .from("organizations")
     .insert({
-      slug: `e2e-molde-${SUFIXO}`,
-      legal_name: `${NOME_DO_MOLDE} LTDA`,
-      display_name: NOME_DO_MOLDE,
+      slug: `e2e-molde-${SUFFIX}`,
+      legal_name: `${NAME_OF_MOLD} LTDA`,
+      display_name: NAME_OF_MOLD,
       onboarded_at: new Date().toISOString(),
       settings: { llm: { provider: "openai", default_model: "gpt-5-mini" } },
     })
     .select("id")
     .single();
   if (oe || !org) throw new Error(`organizations: ${oe?.message}`);
-  moldeId = org.id as string;
+  moldId = org.id as string;
 
-  const vinculo = await db
+  const bond = await db
     .from("user_organizations")
-    .insert({ user_id: donoId, organization_id: moldeId, role: "admin", accepted_at: new Date().toISOString() });
-  if (vinculo.error) throw new Error(`user_organizations: ${vinculo.error.message}`);
+    .insert({ user_id: ownerId, organization_id: moldId, role: "admin", accepted_at: new Date().toISOString() });
+  if (bond.error) throw new Error(`user_organizations: ${bond.error.message}`);
 
-  // Dono do servidor sem fator: a política de MFA deste produto é opcional, e o
-  // caminho que a spec mede é o do molde, não o do segundo fator.
   const pa = await db
     .from("platform_admins")
-    .insert({ user_id: donoId, granted_by: donoId, scope: "full", mfa_required: false, reason: "fixture e2e do molde de IA" });
+    .insert({ user_id: ownerId, granted_by: ownerId, scope: "full", mfa_required: false, reason: "fixture e2e do molde de IA" });
   if (pa.error) throw new Error(`platform_admins: ${pa.error.message}`);
 
-  // A configuração de IA do molde: duas funções copiáveis e uma com endereço
-  // próprio, que tem de ficar de fora.
-  const funcoes = await db.from("ai_purpose_bindings").insert([
-    { organization_id: moldeId, purpose: "stage_classifier", provider: "anthropic", model_id: "claude-haiku-4-5" },
-    { organization_id: moldeId, purpose: "compaction", provider: "openai", model_id: "gpt-5-mini" },
+  const functions = await db.from("ai_purpose_bindings").insert([
+    { organization_id: moldId, purpose: "stage_classifier", provider: "anthropic", model_id: "claude-haiku-4-5" },
+    { organization_id: moldId, purpose: "compaction", provider: "openai", model_id: "gpt-5-mini" },
     {
-      organization_id: moldeId,
+      organization_id: moldId,
       purpose: "checkpoint",
       provider: "openai",
       model_id: "gpt-do-gateway",
       base_url: "https://gw.exemplo.test/v1",
     },
   ]);
-  if (funcoes.error) throw new Error(`ai_purpose_bindings: ${funcoes.error.message}`);
+  if (functions.error) throw new Error(`ai_purpose_bindings: ${functions.error.message}`);
 
-  // Ponto de partida conhecido: a instalação sem molde.
   await db.from("platform_settings").upsert({ id: 1, molde_de_ia_org_id: null }, { onConflict: "id" });
 });
 
 test.afterAll(async () => {
-  // O molde é da INSTALAÇÃO: sem esta linha, as próximas specs da parte criariam
-  // empresas com a IA deste molde.
   await db.from("platform_settings").update({ molde_de_ia_org_id: null }).eq("id", 1);
-  for (const id of [novaId, moldeId]) if (id) await db.from("organizations").delete().eq("id", id);
-  if (donoId) {
-    await db.from("platform_admins").delete().eq("user_id", donoId);
-    await db.auth.admin.deleteUser(donoId).catch(() => undefined);
+  for (const id of [newId, moldId]) if (id) await db.from("organizations").delete().eq("id", id);
+  if (ownerId) {
+    await db.from("platform_admins").delete().eq("user_id", ownerId);
+    await db.auth.admin.deleteUser(ownerId).catch(() => undefined);
   }
 });
 
-test("escolher o molde, criar a empresa e ver a IA copiada — pela tela", async ({ page }) => {
+test("choose the template, create the company and see the AI copied — on the screen", async ({ page }) => {
   test.setTimeout(240_000);
 
   await page.goto("/login");
   await page.locator("#email").fill(EMAIL);
-  await page.locator("#password").fill(SENHA);
+  await page.locator("#password").fill(PASSWORD);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 60_000 });
 
-  // ── 1. Sem molde: a tela diz que nada é copiado ─────────────────────────
   await page.goto("/admin/sistema");
-  const cartao = page.getByTestId("molde-de-ia");
-  await expect(cartao.getByText("AI for new companies", { exact: true })).toBeVisible();
+  const card = page.getByTestId("molde-de-ia");
+  await expect(card.getByText("AI for new companies", { exact: true })).toBeVisible();
   await expect(page.getByTestId("resumo-do-molde")).toContainText(
     "Cada empresa nova começa com o modelo padrão do produto",
   );
-  await cartao.scrollIntoViewIfNeeded();
-  await foto(page, "01-sem-molde");
+  await card.scrollIntoViewIfNeeded();
+  await photo(page, "01-sem-molde");
 
-  // ── 2. Escolher o molde: a tela diz o que vai ser copiado ───────────────
   await page.getByRole("combobox", { name: "AI for new companies" }).click();
-  await page.getByRole("option", { name: NOME_DO_MOLDE, exact: true }).click();
-  const resumo = page.getByTestId("resumo-do-molde");
-  await expect(resumo).toContainText("A próxima empresa vai nascer com 2 funções de IA configuradas:");
+  await page.getByRole("option", { name: NAME_OF_MOLD, exact: true }).click();
+  const summary = page.getByTestId("resumo-do-molde");
+  await expect(summary).toContainText("A próxima empresa vai nascer com 2 funções de IA configuradas:");
   await expect(page.getByTestId("modelos-do-molde")).toContainText("claude-haiku-4-5");
   await expect(page.getByTestId("modelos-do-molde")).toContainText("gpt-5-mini");
   await expect(page.getByTestId("modelos-do-molde")).not.toContainText("gpt-do-gateway");
   await expect(page.getByTestId("padrao-do-molde")).toContainText("gpt-5-mini");
   await expect(page.getByTestId("deixadas-do-molde")).toContainText("1 função desta empresa fica de fora");
-  await foto(page, "02-molde-escolhido");
+  await photo(page, "02-molde-escolhido");
 
-  // A escolha ficou gravada — é dela que o gatilho lê.
   await expect
     .poll(async () => (await db.from("platform_settings").select("molde_de_ia_org_id").eq("id", 1).single()).data)
-    .toEqual({ molde_de_ia_org_id: moldeId });
+    .toEqual({ molde_de_ia_org_id: moldId });
 
-  // Recarregar mostra a escolha salva, não o estado do componente.
   await page.reload();
-  await expect(page.getByRole("combobox", { name: "AI for new companies" })).toContainText(NOME_DO_MOLDE);
+  await expect(page.getByRole("combobox", { name: "AI for new companies" })).toContainText(NAME_OF_MOLD);
 
-  // ── 3. Criar a empresa: o formulário avisa de onde vem a IA ─────────────
   await page.goto("/admin/tenants/new");
-  await expect(page.getByTestId("aviso-molde-de-ia")).toContainText(NOME_DO_MOLDE);
-  await page.getByLabel("Display name").fill(NOME_DA_NOVA);
+  await expect(page.getByTestId("aviso-molde-de-ia")).toContainText(NAME_OF_MOLD);
+  await page.getByLabel("Display name").fill(NAME_OF_NEW);
   await page.getByLabel("Responsible party’s email").fill(EMAIL);
-  const resposta = page.waitForResponse(
+  const response = page.waitForResponse(
     (r) => r.url().endsWith("/api/v1/admin/tenants") && r.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Create organization", exact: true }).click();
-  const criada = await resposta;
-  expect(criada.status()).toBe(201);
-  novaId = ((await criada.json()) as { data: { id: string } }).data.id;
+  const created = await response;
+  expect(created.status()).toBe(201);
+  newId = ((await created.json()) as { data: { id: string } }).data.id;
   await expect(page.getByText("Organization created", { exact: true })).toBeVisible();
-  await foto(page, "03-empresa-criada");
+  await photo(page, "03-empresa-criada");
 
-  // ── 4. A página da empresa nova diz que a IA veio do molde ──────────────
   await page.getByRole("link", { name: "View organization" }).click();
-  await page.waitForURL(`**/admin/tenants/${novaId}`, { timeout: 30_000 });
+  await page.waitForURL(`**/admin/tenants/${newId}`, { timeout: 30_000 });
   const ia = page.getByTestId("ia-do-molde");
-  await expect(ia).toContainText(`Esta empresa nasceu com a IA de ${NOME_DO_MOLDE}.`);
+  await expect(ia).toContainText(`Esta empresa nasceu com a IA de ${NAME_OF_MOLD}.`);
   await expect(ia).toContainText("2 funções de IA copiadas");
   await expect(ia).toContainText("gpt-5-mini");
-  await foto(page, "04-pagina-da-empresa");
+  await photo(page, "04-pagina-da-empresa");
 
-  const pronto = await db.from("organizations").update({ onboarded_at: new Date().toISOString() }).eq("id", novaId);
-  if (pronto.error) throw new Error(`onboarded_at: ${pronto.error.message}`);
+  const ready = await db.from("organizations").update({ onboarded_at: new Date().toISOString() }).eq("id", newId);
+  if (ready.error) throw new Error(`onboarded_at: ${ready.error.message}`);
   await page.goto("/app");
   await page.getByTestId("tenant-switcher").click();
-  await page.getByTestId(`tenant-switcher-item-${novaId}`).click();
-  const seletor = page.getByTestId("tenant-switcher");
-  await expect(seletor, "a troca para a empresa nova não terminou").toBeEnabled({ timeout: 60_000 });
-  await expect(seletor, "a troca para a empresa nova não pegou").toContainText(NOME_DA_NOVA, { timeout: 20_000 });
+  await page.getByTestId(`tenant-switcher-item-${newId}`).click();
+  const selector = page.getByTestId("tenant-switcher");
+  await expect(selector, "a troca para a empresa nova não terminou").toBeEnabled({ timeout: 60_000 });
+  await expect(selector, "a troca para a empresa nova não pegou").toContainText(NAME_OF_NEW, { timeout: 20_000 });
 
   await page.goto("/app/ai/providers");
   await page.waitForSelector('[data-testid="painel-de-provedores"]', { timeout: 30_000 });
@@ -175,19 +162,17 @@ test("escolher o molde, criar a empresa e ver a IA copiada — pela tela", async
 
   await page.getByTestId("avancado-lembrar").click();
   await expect(page.getByTestId("ponto-compaction")).toContainText("gpt-5-mini");
-  // A função com endereço próprio NÃO veio: o ponto herda o padrão — que é o do molde.
   await expect(page.getByTestId("ponto-checkpoint")).not.toContainText("gpt-do-gateway");
   await expect(page.getByTestId("ponto-checkpoint")).toContainText("gpt-5-mini");
   await page.getByTestId("ponto-compaction").scrollIntoViewIfNeeded();
-  await foto(page, "05-provedores-da-empresa-nova");
+  await photo(page, "05-provedores-da-empresa-nova");
 
-  // O banco confirma o que a tela mostrou: duas funções, nenhuma com a chave do molde.
-  const { data: copiadas } = await db
+  const { data: copied } = await db
     .from("ai_purpose_bindings")
     .select("purpose, provider, model_id, credential_id, base_url")
-    .eq("organization_id", novaId)
+    .eq("organization_id", newId)
     .order("purpose");
-  expect(copiadas).toEqual([
+  expect(copied).toEqual([
     { purpose: "compaction", provider: "openai", model_id: "gpt-5-mini", credential_id: null, base_url: null },
     {
       purpose: "stage_classifier",

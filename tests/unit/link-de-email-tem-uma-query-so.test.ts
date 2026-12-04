@@ -3,10 +3,10 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const raiz = process.cwd();
-const ler = (p: string) => readFileSync(join(raiz, p), "utf8");
+const root = process.cwd();
+const read = (p: string) => readFileSync(join(root, p), "utf8");
 
-const PARES = [
+const PAIRS = [
   {
     fluxo: "recovery",
     action: "app/actions/auth/requestPasswordReset.ts",
@@ -19,21 +19,21 @@ const PARES = [
   },
 ] as const;
 
-describe("o link do e-mail de auth tem UMA query só", () => {
-  for (const { fluxo, action, template } of PARES) {
-    it(`${fluxo}: o Action ABRE a query com ?type=`, () => {
-      const fonte = ler(action);
-      // Guarda de vacuidade: arquivo movido ou vazio faria o `toMatch` abaixo
-      // falhar por ausência de dado, e a mensagem não diria isso.
-      expect(fonte.length, `${action} veio vazio — o teste ficou cego`).toBeGreaterThan(200);
+describe("the auth email link has only ONE query", () => {
+  for (const { fluxo: flow, action, template } of PAIRS) {
+    it(`${flow}: Action OPENS the query with ?type=`, () => {
+      const source = read(action);
+
+
+      expect(source.length, `${action} veio vazio — o teste ficou cego`).toBeGreaterThan(200);
       expect(
-        fonte,
-        `${action} precisa anexar ?type=${fluxo} ao redirect — é o que sobrevive ao hop do GoTrue no formato PKCE`,
-      ).toMatch(new RegExp(`/auth/confirm\\?type=${fluxo}`));
+        source,
+        `${action} precisa anexar ?type=${flow} ao redirect — é o que sobrevive ao hop do GoTrue no formato PKCE`,
+      ).toMatch(new RegExp(`/auth/confirm\\?type=${flow}`));
     });
 
-    it(`${fluxo}: o template CONTINUA a query com &token_hash=`, () => {
-      const html = ler(template);
+    it(`${flow}: the template CONTINUES the query with &token_hash=`, () => {
+      const html = read(template);
       expect(html.length, `${template} veio vazio — o teste ficou cego`).toBeGreaterThan(200);
 
       const href = /href="(\{\{ \.RedirectTo \}\}[^"]*)"/.exec(html)?.[1];

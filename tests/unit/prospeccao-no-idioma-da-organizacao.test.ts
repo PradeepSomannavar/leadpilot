@@ -11,7 +11,7 @@ import { searchSchema } from "@/lib/prospecting/schema";
 import { createSearch } from "@/lib/prospecting/store";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const BUSCA = searchSchema.parse({
+const SEARCH = searchSchema.parse({
   name: "concesionarias",
   niche: "venta de vehiculos",
   location: "Montevideo, Uruguay",
@@ -26,7 +26,7 @@ beforeEach(() => {
   fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: { id: "run", status: "RUNNING" } })));
   vi.stubGlobal("fetch", fetch);
 });
-const corpo = () => JSON.parse(String(fetch.mock.calls.at(-1)![1].body)) as Record<string, unknown>;
+const body = () => JSON.parse(String(fetch.mock.calls.at(-1)![1].body)) as Record<string, unknown>;
 
 describe("idiomaDaOrganizacao", () => {
   const db = (locale: string | null | undefined) => ({
@@ -39,19 +39,19 @@ describe("idiomaDaOrganizacao", () => {
     [null, "en"],
     [undefined, "en"],
     ["fr-FR", "en"],
-  ])("locale %s → %s", async (locale, esperado) => {
-    expect(await idiomaDaOrganizacao(db(locale as string | null | undefined) as never, ORG)).toBe(esperado);
+  ])("locale %s → %s", async (locale, expected) => {
+    expect(await idiomaDaOrganizacao(db(locale as string | null | undefined) as never, ORG)).toBe(expected);
   });
 });
 
 describe("startSearch", () => {
   it("without an explicit language, the low-level provider keeps its legacy pt-BR default", async () => {
-    await startSearch("k", BUSCA);
-    expect(corpo()).toMatchObject({ language: "pt-BR", countryCode: "br" });
+    await startSearch("k", SEARCH);
+    expect(body()).toMatchObject({ language: "pt-BR", countryCode: "br" });
   });
 });
 
-describe("createSearch leva o idioma da organização até a busca", () => {
+describe("createSearch brings the organization's language to the search", () => {
   function fakeDb(locale: string | null) {
     const query = vi.fn(async (sql: string, params: unknown[] = []) => {
       if (sql.includes("pg_try_advisory_lock") || sql.includes("pg_advisory_unlock")) return { rows: [{ locked: true }] };
@@ -69,10 +69,10 @@ describe("createSearch leva o idioma da organização até a busca", () => {
   it.each([
     ["en", "en", false],
     [null, "en", false],
-  ])("locale %s → language %s (país Brasil: %s)", async (locale, language, comPais) => {
+  ])("locale %s → language %s (country Brazil: %s)", async (locale, language, withCountry) => {
     const db = fakeDb(locale);
-    await createSearch(db.pool as never, {} as never, ORG, "77777777-7777-4777-8777-777777777777", BUSCA);
-    expect(corpo().language).toBe(language);
-    expect("countryCode" in corpo()).toBe(comPais);
+    await createSearch(db.pool as never, {} as never, ORG, "77777777-7777-4777-8777-777777777777", SEARCH);
+    expect(body().language).toBe(language);
+    expect("countryCode" in body()).toBe(withCountry);
   });
 });

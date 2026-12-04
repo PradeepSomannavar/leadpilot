@@ -10,16 +10,16 @@ import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import { rechecksOciososDaAcao, type EnrollmentEventRef, type EnrollmentRow } from "@/lib/followup/node-handlers";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
 
-/** Inscrição já RETOMADA: `active` de novo, parada no nó de `action`. */
+
 function enrollmentRetomado(): EnrollmentRow {
   return {
     id: "e1",
     organization_id: ORG,
     pointer_id: "p1",
     version_id: "v1",
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     conversation_id: null,
     current_node_id: "a1",
     status: "active",
@@ -28,7 +28,7 @@ function enrollmentRetomado(): EnrollmentRow {
     attempts: 0,
     max_attempts: 3,
     last_error: null,
-    // A estadia já enfileirou um turno: `a1:1` é a chave daquele passo.
+
     steps_taken: 2,
     outcome: null,
     cancel_reason: null,
@@ -38,7 +38,7 @@ function enrollmentRetomado(): EnrollmentRow {
   };
 }
 
-const GRAFO = flowGraphSchema.parse({
+const GRAPH = flowGraphSchema.parse({
   nodes: [
     { id: "n1", type: "trigger", label: "gatilho", position: { x: 0, y: 0 }, config: {} },
     {
@@ -62,45 +62,45 @@ const GRAFO = flowGraphSchema.parse({
   ],
 });
 
-/** O turno que a PAUSA descartou — o evento que sempre existiu. */
-const TURNO_ENFILEIRADO: EnrollmentEventRef = {
+
+const SHIFT_QUEUED: EnrollmentEventRef = {
   node_id: "a1",
   idempotency_key: "a1:1",
   event_type: "turn_enqueued",
   payload: { purpose: "send_message" },
 };
 
-/** O rastro que faltava (#2262) — mesma chave `…:descartado` da migration 0501. */
-const TURNO_DESCARTADO: EnrollmentEventRef = {
+
+const SHIFT_DISCARDED: EnrollmentEventRef = {
   node_id: "a1",
   idempotency_key: "a1:1:descartado",
   event_type: "turn_discarded",
   payload: { motivo: "inscricao_pausada" },
 };
 
-function cenario(eventos: EnrollmentEventRef[]) {
+function scenario(events: EnrollmentEventRef[]) {
   const jobs: FollowupJobRequest[] = [];
   const patches: Array<Record<string, unknown>> = [];
-  const eventosGravados: string[] = [];
+  const eventsRecorded: string[] = [];
 
   const db: AdminClient = {
     async claimDueEnrollments() {
       return [enrollmentRetomado()];
     },
     async loadFlowGraph() {
-      return GRAFO;
+      return GRAPH;
     },
     async loadLeadFacts() {
       return { lead_stage: "etapa-a", tags: [], contact_name: "Client", custom_fields: {} };
     },
     async loadEnrollmentEvents() {
-      return eventos;
+      return events;
     },
     async insertEnrollmentEvent(event) {
-      eventosGravados.push(event.event_type);
+      eventsRecorded.push(event.event_type);
       return { inserted: true };
     },
-    async updateEnrollment(_id, _org, patch) {
+    async updateEnrollment(id, org, patch) {
       patches.push(patch as Record<string, unknown>);
     },
     async loadLastInboundBody() {
@@ -121,42 +121,42 @@ function cenario(eventos: EnrollmentEventRef[]) {
     },
   };
 
-  return { deps, jobs, patches, eventosGravados };
+  return { deps, jobs, patches, eventosGravados: eventsRecorded };
 }
 
-describe("#2262 — turno descartado durante a pausa não é reenfileirado na retomada", () => {
-  it("⭐ ANTES (sem o rastro): a retomada só recheca — nenhum turno novo sai, o passo fica parado", async () => {
-    const c = cenario([TURNO_ENFILEIRADO]);
+describe("#2262 — shift dropped during pause is not requeued on resume", () => {
+  it("⭐ BEFORE (without the trail): the resumption only rechecks — no new shift comes out, the pace remains still", async () => {
+    const c = scenario([SHIFT_QUEUED]);
 
-    const resumo = await runFollowupTick(c.deps);
+    const summary = await runFollowupTick(c.deps);
 
-    expect(resumo.failed, "o tick não deveria falhar").toBe(0);
-    expect(resumo.dead, "o dead-man ainda não cobrou").toBe(0);
+    expect(summary.failed, "o tick não deveria falhar").toBe(0);
+    expect(summary.dead, "o dead-man ainda não cobrou").toBe(0);
     expect(c.jobs, "sem turn_discarded a retomada não reenfileira nada").toHaveLength(0);
     expect(c.eventosGravados).toEqual(["action_recheck"]);
     expect(c.patches[0]).toMatchObject({ current_node_id: "a1", status: "active" });
   });
 
-  it("⭐ DEPOIS (com o rastro gravado pela pausa): a retomada enfileira UM turno novo de envio", async () => {
-    const c = cenario([TURNO_ENFILEIRADO, TURNO_DESCARTADO]);
+  it("⭐ AFTER (with the trail recorded by the pause): the resumption queues ONE new sending shift", async () => {
+    const c = scenario([SHIFT_QUEUED, SHIFT_DISCARDED]);
 
-    const resumo = await runFollowupTick(c.deps);
+    const summary = await runFollowupTick(c.deps);
 
-    expect(resumo.failed).toBe(0);
-    expect(resumo.scheduled).toBe(1);
+    expect(summary.failed).toBe(0);
+    expect(summary.scheduled).toBe(1);
     expect(c.jobs, "o rastro turn_discarded tem de virar um turno novo").toHaveLength(1);
     expect(c.jobs[0]?.payload.purpose).toBe("send_message");
     expect(c.jobs[0]?.payload.followup_enrollment_id).toBe("e1");
     expect(c.jobs[0]?.payload.node_id).toBe("a1");
-    // A chave do passo NOVO (`a1:2`) é diferente da do descartado (`a1:1`):
-    // a estadia avança, e um replay não enfileira a segunda vez.
+
+
     expect(c.eventosGravados).toEqual(["turn_enqueued"]);
     expect(c.patches[0]).toMatchObject({ current_node_id: "a1", status: "active" });
   });
 
-  it("o rastro também ZERA o orçamento do dead-man — a retomada não nasce devendo rechecks", async () => {
-    expect(rechecksOciososDaAcao([TURNO_ENFILEIRADO, TURNO_DESCARTADO], "a1")).toBe(0);
-    // Controle: sem o rastro, o mesmo conjunto de eventos já vinha com dívida.
-    expect(rechecksOciososDaAcao([TURNO_ENFILEIRADO], "a1")).toBe(1);
+  it("the trail also ZEROES the dead-man's budget — the recovery is not born due to rechecks", async () => {
+    expect(rechecksOciososDaAcao([SHIFT_QUEUED, SHIFT_DISCARDED], "a1")).toBe(0);
+
+    expect(rechecksOciososDaAcao([SHIFT_QUEUED], "a1")).toBe(1);
   });
 });

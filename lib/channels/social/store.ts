@@ -26,7 +26,6 @@ export async function readSocialIntegration(db: SupabaseClient, org: string) {
     );
   return { profileId: data.profile_id as string, key };
 }
-/** Salva a chave do perfil e ressincroniza a cópia por canal (spec 22, D1). */
 export async function configureSocialIntegration(
   db: SupabaseClient,
   org: string,
@@ -69,48 +68,47 @@ export async function configureSocialIntegration(
       500,
     );
 }
-/** Desvincula o perfil social da organização (spec 22, D2). */
 export async function desvincularPerfilSocial(db: SupabaseClient, org: string) {
-  const ativos = await socialChannels(db, org);
-  if (ativos.length > 0)
+  const activeItems = await socialChannels(db, org);
+  if (activeItems.length > 0)
     throw new SocialError(
       "There are active social channels. Archive or delete the channels before unlinking the profile.",
       409,
     );
-  const { data: removida, error: deleteError } = await db
+  const { data: removed, error: deleteError } = await db
     .from("channel_integrations")
     .delete()
     .eq("organization_id", org)
     .select("organization_id")
     .maybeSingle();
   if (deleteError) throw new SocialError("Couldn't unlink the profile.", 500);
-  if (!removida) throw new SocialError("No linked profile to unlink.", 404);
-  let avisosFechados: "resolvido" | "sem_mudanca" | "falhou" = "sem_mudanca";
+  if (!removed) throw new SocialError("No linked profile to unlink.", 404);
+  let noticesClosed: "resolvido" | "sem_mudanca" | "falhou" = "sem_mudanca";
   try {
-    const { data: sessoes, error: sessoesError } = await db
+    const { data: sessions, error: sessionsError } = await db
       .from("channel_sessions")
       .select("id")
       .eq("organization_id", org)
       .eq("provider", SOCIAL_PROVIDER);
-    if (sessoesError) throw sessoesError;
-    let fechou = false;
-    for (const sessao of (sessoes ?? []) as { id: string }[]) {
-      const estado = await resolverSaudeDaConexaoRemovida(db, {
-        id: sessao.id,
+    if (sessionsError) throw sessionsError;
+    let closed = false;
+    for (const session of (sessions ?? []) as { id: string }[]) {
+      const state = await resolverSaudeDaConexaoRemovida(db, {
+        id: session.id,
         organization_id: org,
         status: "STOPPED",
       });
-      if (estado === "resolvido") fechou = true;
+      if (state === "resolvido") closed = true;
     }
-    if (fechou) avisosFechados = "resolvido";
+    if (closed) noticesClosed = "resolvido";
   } catch (err) {
-    avisosFechados = "falhou";
+    noticesClosed = "falhou";
     logger.warn("Falha ao fechar os avisos das conexões sociais desvinculadas", {
       organization_id: org,
       erro: err instanceof Error ? err.message : String(err),
     });
   }
-  return { desvinculado: true as const, avisos_fechados: avisosFechados };
+  return { desvinculado: true as const, avisos_fechados: noticesClosed };
 }
 export async function socialChannels(db: SupabaseClient, org: string) {
   const { data, error } = await db
@@ -206,7 +204,6 @@ export async function connectSocialInbox(
       })
       .select("id")
       .single();
-    // Limite de números do plano (spec cobrança §5): sobe CRU para a rota dizer o número.
     if (lerLimiteEstourado(error)) throw error;
     if (error || !data)
       throw new SocialError(
@@ -263,10 +260,6 @@ export async function connectSocialInbox(
     throw error;
   }
 }
-/**
- * Ressincroniza a URL da assinatura de webhook de um canal social pela ORIGEM
- * ATUAL, mantendo caminho (token), segredo e eventos (issue #2863).
- */
 export async function ressincronizarAssinaturaSocial(
   db: SupabaseClient,
   org: string,
@@ -275,49 +268,47 @@ export async function ressincronizarAssinaturaSocial(
 ): Promise<{ channel_id: string; resynced: boolean }> {
   const integration = await readSocialIntegration(db, org);
   if (!integration) throw new SocialError("Set up the integration first.", 422);
-  const canal = (await socialChannels(db, org)).find((c) => c.accountId === accountId);
-  if (!canal) throw new SocialError("No social channel to resync.", 404);
+  const channelLocal = (await socialChannels(db, org)).find((c) => c.accountId === accountId);
+  if (!channelLocal) throw new SocialError("No social channel to resync.", 404);
   const { data, error } = await db
     .from("channel_sessions")
     .select("webhook_path_token")
     .eq("organization_id", org)
-    .eq("id", canal.id)
+    .eq("id", channelLocal.id)
     .maybeSingle();
   if (error)
     throw new SocialError("We couldn't read the channel to resync the webhook.", 500);
   const token = data?.webhook_path_token;
   if (typeof token !== "string" || token.length === 0)
     throw new SocialError("We couldn't retrieve the connection's subscription.", 422);
-  const caminho = `/api/v1/webhooks/channel/${token}`;
-  const assinaturas = async () =>
+  const pathLocal = `/api/v1/webhooks/channel/${token}`;
+  const subscriptions = async () =>
     z
       .object({
         webhooks: z.array(z.object({ _id: z.string(), url: z.string(), isActive: z.boolean() })),
       })
       .parse(await socialRequest(integration.key, "webhooks/settings")).webhooks;
-  const achada = (await assinaturas()).find((w) => w.url.endsWith(caminho));
-  if (!achada) throw new SocialError("There's no webhook subscription to resync.", 422);
-  const url = `${publicBase}${caminho}`;
-  if (achada.url === url) {
-    if (!achada.isActive)
+  const foundLocal = (await subscriptions()).find((w) => w.url.endsWith(pathLocal));
+  if (!foundLocal) throw new SocialError("There's no webhook subscription to resync.", 422);
+  const url = `${publicBase}${pathLocal}`;
+  if (foundLocal.url === url) {
+    if (!foundLocal.isActive)
       throw new SocialError(
         "The webhook was deactivated by the provider. Reactivate it after fixing the failure.",
         409,
       );
-    return { channel_id: canal.id, resynced: false };
+    return { channel_id: channelLocal.id, resynced: false };
   }
   await socialRequest(
     integration.key,
     "webhooks/settings",
-    { webhookId: achada._id, url, isActive: true },
+    { webhookId: foundLocal._id, url, isActive: true },
     "PUT",
   );
-  // Um 200 não prova a troca: um provedor que ignora o corpo responde ok e a
-  // tela diria "ressincronizado" com a assinatura ainda no domínio antigo, ou …
-  const relida = (await assinaturas()).find((w) => w._id === achada._id);
-  if (relida?.url !== url || !relida.isActive)
+  const reread = (await subscriptions()).find((w) => w._id === foundLocal._id);
+  if (reread?.url !== url || !reread.isActive)
     throw new SocialError("The provider didn't confirm the new webhook address.", 502);
-  return { channel_id: canal.id, resynced: true };
+  return { channel_id: channelLocal.id, resynced: true };
 }
 /** 404 on a provider DELETE means a previous attempt already removed it; retries must converge. */
 async function deleteAtProvider(key: string, path: string) {
@@ -327,8 +318,7 @@ async function deleteAtProvider(key: string, path: string) {
     if (!(error instanceof SocialError && error.upstreamStatus === 404)) throw error;
   }
 }
-/** Apaga no provedor a assinatura cujo id o CRM nunca chegou a gravar (issue #2364). */
-async function apagarAssinaturaSemId(
+async function deleteSubscriptionWithoutId(
   db: SupabaseClient,
   org: string,
   channelId: string,
@@ -344,19 +334,15 @@ async function apagarAssinaturaSemId(
     throw new SocialError("Couldn't read the channel to reconcile the webhook.", 500);
   const token = data?.webhook_path_token;
   if (typeof token !== "string" || token.length === 0) return;
-  const caminho = `/api/v1/webhooks/channel/${token}`;
-  const lista = z
+  const pathLocal2 = `/api/v1/webhooks/channel/${token}`;
+  const listLocal = z
     .object({ webhooks: z.array(z.object({ _id: z.string(), url: z.string() })) })
     .parse(await socialRequest(key, "webhooks/settings"));
-  const achada = lista.webhooks.find((w) => w.url.endsWith(caminho));
-  if (!achada) return;
-  await deleteAtProvider(key, `webhooks/settings?webhookId=${encodeURIComponent(achada._id)}`);
+  const foundLocal2 = listLocal.webhooks.find((w) => w.url.endsWith(pathLocal2));
+  if (!foundLocal2) return;
+  await deleteAtProvider(key, `webhooks/settings?webhookId=${encodeURIComponent(foundLocal2._id)}`);
 }
-/**
- * A regra ÚNICA de "qual assinatura apagar", usada pelo desconectar e pelo DELETE
- * da Central de Conexões (#2424): id gravado e não vazio → apaga pelo id;
- */
-async function apagarAssinaturaDoCanal(
+async function deleteSubscriptionOfChannel(
   db: SupabaseClient,
   org: string,
   channelId: string,
@@ -365,9 +351,8 @@ async function apagarAssinaturaDoCanal(
 ) {
   if (typeof webhookId === "string" && webhookId.length > 0)
     await deleteAtProvider(key, `webhooks/settings?webhookId=${encodeURIComponent(webhookId)}`);
-  else await apagarAssinaturaSemId(db, org, channelId, key);
+  else await deleteSubscriptionWithoutId(db, org, channelId, key);
 }
-/** Apaga no provedor a assinatura de webhook de UM canal social (issue #2419). */
 export async function apagarAssinaturaSocial(
   db: SupabaseClient,
   org: string,
@@ -383,7 +368,7 @@ export async function apagarAssinaturaSocial(
     .maybeSingle();
   if (error)
     throw new SocialError("Couldn't read the channel to delete the webhook.", 500);
-  await apagarAssinaturaDoCanal(
+  await deleteSubscriptionOfChannel(
     db,
     org,
     channelId,
@@ -409,10 +394,8 @@ export async function disconnectSocialAccount(
   );
   const channel = (await socialChannels(db, org)).find((c) => c.accountId === accountId);
   if (!listed && !channel) throw new SocialError("Account not found in this profile.", 404);
-  // Antes do patch de arquivamento: sem id gravado, a assinatura só é achada pela
-  // URL do token que esta linha ainda tem (issue #2364).
   if (channel)
-    await apagarAssinaturaDoCanal(
+    await deleteSubscriptionOfChannel(
       db,
       org,
       channel.id,
@@ -443,26 +426,25 @@ export async function disconnectSocialAccount(
   if (error) throw new SocialError("Couldn't archive the channel. Try again.", 500);
   // Best-effort: the channel is already out; an open health alert must not block that.
   // But the failure is not swallowed:
-  let avisosFechados: "resolvido" | "sem_mudanca" | "falhou";
+  let noticesClosedLocal: "resolvido" | "sem_mudanca" | "falhou";
   try {
-    avisosFechados = await resolverSaudeDaConexaoRemovida(db, {
+    noticesClosedLocal = await resolverSaudeDaConexaoRemovida(db, {
       id: channel.id,
       organization_id: org,
       status: "STOPPED",
     });
   } catch (err) {
-    avisosFechados = "falhou";
+    noticesClosedLocal = "falhou";
     logger.warn("Falha ao fechar os avisos de saúde da conexão social removida", {
       channel_session_id: channel.id,
       organization_id: org,
       erro: err instanceof Error ? err.message : String(err),
     });
   }
-  // A conta pode ter sido pausada em Conexões (o mesmo PATCH …/disabled):
   await fecharAvisoDePausaDoCanalArquivado(db, { id: channel.id, organization_id: org });
   return {
     channel_id: channel.id,
     account_removed: removeAccount && listed,
-    avisos_fechados: avisosFechados,
+    avisos_fechados: noticesClosedLocal,
   };
 }

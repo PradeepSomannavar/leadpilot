@@ -20,7 +20,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-async function cenario() {
+async function scenario() {
   const org = randomUUID();
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name) values ($1, $2, 'Jev Par', 'Jev Par')`,
@@ -30,21 +30,21 @@ async function cenario() {
     `insert into contacts (organization_id, name, phone_number) values ($1, 'Lead', '+5511900000442') returning id`,
     [org],
   );
-  const contato = ct[0]!.id;
+  const contact = ct[0]!.id;
   const job = async () => {
     const { rows } = await pool.query<{ id: string }>(
       `insert into job_queue (organization_id, contact_id, kind, payload) values ($1, $2, 'followup_turn', '{}'::jsonb) returning id`,
-      [org, contato],
+      [org, contact],
     );
     return rows[0]!.id;
   };
-  return { org, contato, jobDoPasso: await job(), jobDeOutroPasso: await job() };
+  return { org, contato: contact, jobDoPasso: await job(), jobDeOutroPasso: await job() };
 }
 
-function escolha(classe: string, messageId: string): EscolhaDoJev {
+function choice(classValue: string, messageId: string): EscolhaDoJev {
   return {
     estado: "observando",
-    classe,
+    classe: classValue,
     probabilidade: 0.8,
     confianca: 0.7,
     modelo: "jev-1.13.0",
@@ -55,7 +55,7 @@ function escolha(classe: string, messageId: string): EscolhaDoJev {
   };
 }
 
-async function linhas(org: string) {
+async function rowsLocal(org: string) {
   const { rows } = await pool.query(
     `select job_id, rotulo_jev, rotulo_atual, concordou from jev_observacoes where organization_id = $1 and tarefa = 'followup'`,
     [org],
@@ -63,7 +63,7 @@ async function linhas(org: string) {
   return rows;
 }
 
-async function custos(org: string): Promise<number> {
+async function costs(org: string): Promise<number> {
   const { rows } = await pool.query<{ n: number }>(
     `select count(*)::int as n from llm_calls where organization_id = $1 and purpose = 'followup_classify' and provider = 'typesafe'`,
     [org],
@@ -71,35 +71,35 @@ async function custos(org: string): Promise<number> {
   return rows[0]!.n;
 }
 
-describe("o par do Jev na resposta ao follow-up", () => {
-  it("outro job sobre a MESMA mensagem não completa o par sem a IA de sempre — o mesmo job completa", async () => {
-    const c = await cenario();
-    const mensagem = randomUUID();
-    const entrada = (jobId: string) => ({ organizationId: c.org, contactId: c.contato, jobId, conversationId: null });
+describe("Jev's date in response to follow-up", () => {
+  it("another job on the SAME message does not complete the pair without the usual AI — the same job completes", async () => {
+    const c = await scenario();
+    const message = randomUUID();
+    const entry = (jobId: string) => ({ organizationId: c.org, contactId: c.contato, jobId, conversationId: null });
 
-    // O passo não foi concluído com a saída da IA de sempre: a linha nasce sem par.
-    await registrarFollowupDoJev(pool, entrada(c.jobDoPasso), escolha("não quer", mensagem), null);
-    expect(await linhas(c.org)).toEqual([
+
+    await registrarFollowupDoJev(pool, entry(c.jobDoPasso), choice("não quer", message), null);
+    expect(await rowsLocal(c.org)).toEqual([
       { job_id: c.jobDoPasso, rotulo_jev: "não quer", rotulo_atual: null, concordou: null },
     ]);
 
-    // Outro passo "Classificar", com OUTRAS saídas, lê a mesma resposta.
-    await registrarFollowupDoJev(pool, entrada(c.jobDeOutroPasso), escolha("respondeu", mensagem), "respondeu");
-    expect(await linhas(c.org)).toEqual([
+
+    await registrarFollowupDoJev(pool, entry(c.jobDeOutroPasso), choice("respondeu", message), "respondeu");
+    expect(await rowsLocal(c.org)).toEqual([
       { job_id: c.jobDoPasso, rotulo_jev: "não quer", rotulo_atual: null, concordou: null },
     ]);
-    // A chamada dele aconteceu e foi paga: o custo entra mesmo sem par.
-    expect(await custos(c.org)).toBe(2);
 
-    // A repetição do MESMO job, que concluiu o passo: o par se completa, com a 1ª resposta do Jev.
-    await registrarFollowupDoJev(pool, entrada(c.jobDoPasso), escolha("quer", mensagem), "quer");
-    expect(await linhas(c.org)).toEqual([
+    expect(await costs(c.org)).toBe(2);
+
+
+    await registrarFollowupDoJev(pool, entry(c.jobDoPasso), choice("quer", message), "quer");
+    expect(await rowsLocal(c.org)).toEqual([
       { job_id: c.jobDoPasso, rotulo_jev: "não quer", rotulo_atual: "quer", concordou: false },
     ]);
 
-    // Completo, o par não muda mais — nem pelo mesmo job.
-    await registrarFollowupDoJev(pool, entrada(c.jobDoPasso), escolha("quer", mensagem), "não quer");
-    expect(await linhas(c.org)).toEqual([
+
+    await registrarFollowupDoJev(pool, entry(c.jobDoPasso), choice("quer", message), "não quer");
+    expect(await rowsLocal(c.org)).toEqual([
       { job_id: c.jobDoPasso, rotulo_jev: "não quer", rotulo_atual: "quer", concordou: false },
     ]);
   });

@@ -14,57 +14,57 @@ vi.mock("@/lib/audit", () => ({
   hashEmail: (e: string) => e,
 }));
 
-const servico = vi.hoisted(() => ({ db: null as unknown }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => servico.db }));
+const service = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => service.db }));
 
 const ORG = "44444444-4444-4444-8444-444444444444";
-const USUARIO = "55555555-5555-4555-8555-555555555555";
-const CONTATO = "66666666-6666-4666-8666-666666666666";
-const CONVERSA = "77777777-7777-4777-8777-777777777777";
-const TELEFONE = "(11) 98888-7777";
+const USER = "55555555-5555-4555-8555-555555555555";
+const CONTACT = "66666666-6666-4666-8666-666666666666";
+const CONVERSATION = "77777777-7777-4777-8777-777777777777";
+const PHONE = "(11) 98888-7777";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-/** `from(...)` encadeável como o PostgREST: só resolve no `await`. */
-function cadeia(tabela: string, sessoes: Linha[]) {
-  let atual = tabela === "channel_sessions" ? [...sessoes] : [];
-  let teto: number | null = null;
+
+function chain(table: string, sessions: Row[]) {
+  let current = table === "channel_sessions" ? [...sessions] : [];
+  let ceiling: number | null = null;
   const self = {
     select: () => self,
     insert: () => self,
     update: () => self,
-    order: (coluna: string) => {
-      atual = [...atual].sort((a, b) =>
-        String(a[coluna] ?? "").localeCompare(String(b[coluna] ?? "")),
+    order: (column: string) => {
+      current = [...current].sort((a, b) =>
+        String(a[column] ?? "").localeCompare(String(b[column] ?? "")),
       );
       return self;
     },
     eq: (c: string, v: unknown) => {
-      atual = atual.filter((l) => l[c] === v);
+      current = current.filter((l) => l[c] === v);
       return self;
     },
     is: (c: string, v: unknown) => {
-      atual = atual.filter((l) => (l[c] ?? null) === v);
+      current = current.filter((l) => (l[c] ?? null) === v);
       return self;
     },
     in: (c: string, vs: unknown[]) => {
-      atual = atual.filter((l) => vs.includes(l[c]));
+      current = current.filter((l) => vs.includes(l[c]));
       return self;
     },
     not: () => self,
     limit: (n: number) => {
-      teto = n;
+      ceiling = n;
       return self;
     },
     maybeSingle: async () => ({ data: null, error: null }),
     single: async () => ({
-      // O insert de `contacts` devolve a ficha como o PostgREST devolveria.
+
       data:
-        tabela === "contacts"
+        table === "contacts"
           ? {
-              id: CONTATO,
+              id: CONTACT,
               organization_id: ORG,
-              phone_number: TELEFONE,
+              phone_number: PHONE,
               name: "Ana",
               display_name: null,
               email: null,
@@ -76,37 +76,37 @@ function cadeia(tabela: string, sessoes: Linha[]) {
           : null,
       error: null,
     }),
-    then: (ok: (r: { data: Linha[]; error: null }) => unknown) =>
-      ok({ data: teto === null ? atual : atual.slice(0, teto), error: null }),
+    then: (ok: (r: { data: Row[]; error: null }) => unknown) =>
+      ok({ data: ceiling === null ? current : current.slice(0, ceiling), error: null }),
   };
   return self;
 }
 
-function cliente(
-  opcoes: {
-    sessoes?: Linha[];
+function customer(
+  options: {
+    sessoes?: Row[];
     erroDaRpc?: { message: string } | null;
-    /** `authenticated` = cliente do cookie: sem EXECUTE em `fn_service_begin`. */
+
     papel?: "service_role" | "authenticated";
   } = {},
 ) {
   const rpcs: Array<{ nome: string; args: Record<string, unknown> }> = [];
-  const from = vi.fn((tabela: string) => cadeia(tabela, opcoes.sessoes ?? []));
-  const rpc = vi.fn(async (nome: string, args: Record<string, unknown> = {}) => {
-    rpcs.push({ nome, args });
-    if (nome !== "fn_service_begin") return { data: null, error: null };
-    if (opcoes.papel === "authenticated") {
+  const from = vi.fn((table: string) => chain(table, options.sessoes ?? []));
+  const rpc = vi.fn(async (name: string, args: Record<string, unknown> = {}) => {
+    rpcs.push({ nome: name, args });
+    if (name !== "fn_service_begin") return { data: null, error: null };
+    if (options.papel === "authenticated") {
       return {
         data: null,
         error: { code: "42501", message: "permission denied for function fn_service_begin" },
       };
     }
-    if (opcoes.erroDaRpc) return { data: null, error: opcoes.erroDaRpc };
+    if (options.erroDaRpc) return { data: null, error: options.erroDaRpc };
     return {
       data: {
         organization_id: ORG,
-        contact_id: CONTATO,
-        conversation_id: CONVERSA,
+        contact_id: CONTACT,
+        conversation_id: CONVERSATION,
         service_revision: 1,
         demanda_id: null,
         demanda_revision: null,
@@ -119,8 +119,8 @@ function cliente(
   return { db: { from, rpc } as never, rpcs, from };
 }
 
-/** Nomeadas pela CAPACIDADE, não pelo fornecedor (doutrina de restrição de canal). */
-const SESSAO_QUE_DISCA: Linha = {
+
+const SESSION_THAT_DISCA: Row = {
   id: "sessao-que-disca",
   organization_id: ORG,
   provider: PROVIDERS_DE_TELEFONE[0],
@@ -128,7 +128,7 @@ const SESSAO_QUE_DISCA: Linha = {
   archived_at: null,
   created_at: "2026-01-01T00:00:00Z",
 };
-const SESSAO_SOCIAL: Linha = {
+const SESSION_SOCIAL: Row = {
   id: "sessao-social",
   organization_id: ORG,
   provider: PROVIDERS_DE_MENSAGEM.find(
@@ -136,19 +136,19 @@ const SESSAO_SOCIAL: Linha = {
   )!,
   status: "WORKING",
   archived_at: null,
-  created_at: "2025-01-01T00:00:00Z", // mais antiga: é ela que o `order` traria sem a preferência
+  created_at: "2025-01-01T00:00:00Z",
 };
 
 function ctx(): HandlerCtx {
-  return { organization_id: ORG, actor: { type: "user", id: USUARIO }, requestId: "req-3718" };
+  return { organization_id: ORG, actor: { type: "user", id: USER }, requestId: "req-3718" };
 }
 
-/** A rota com cookie: o handler recebe o cliente da SESSÃO; o de serviço vem do módulo. */
-function criar(doServico: { db: never }, daSessao = cliente({ papel: "authenticated" })) {
-  servico.db = doServico.db;
-  return createContactHandler(daSessao.db, ctx(), {
+
+function create(doService: { db: never }, ofSession = customer({ papel: "authenticated" })) {
+  service.db = doService.db;
+  return createContactHandler(ofSession.db, ctx(), {
     name: "Ana",
-    phone_number: TELEFONE,
+    phone_number: PHONE,
   } as never);
 }
 
@@ -156,65 +156,65 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("createContactHandler — o contato novo abre a conversa (#3718)", () => {
-  it("abre pela sessão de TELEFONE, mesmo com a social sendo a mais antiga da org", async () => {
-    const banco = cliente({ sessoes: [SESSAO_SOCIAL, SESSAO_QUE_DISCA] });
-    const daSessao = cliente({ papel: "authenticated" });
+describe("createContactHandler — the new contact opens the conversation (#3718)", () => {
+  it("opens via the PHONE session, even though the social one is the oldest in the organization", async () => {
+    const database = customer({ sessoes: [SESSION_SOCIAL, SESSION_THAT_DISCA] });
+    const ofSession = customer({ papel: "authenticated" });
 
-    const { contact } = await criar(banco, daSessao);
+    const { contact } = await create(database, ofSession);
 
-    expect(contact.id).toBe(CONTATO);
-    const abertura = banco.rpcs.find((r) => r.nome === "fn_service_begin");
-    expect(abertura?.args).toMatchObject({
+    expect(contact.id).toBe(CONTACT);
+    const opening = database.rpcs.find((r) => r.nome === "fn_service_begin");
+    expect(opening?.args).toMatchObject({
       p_org: ORG,
-      p_contact: CONTATO,
+      p_contact: CONTACT,
       p_session: "sessao-que-disca",
     });
-    // E o evento do contato continua saindo, como antes, pelo cliente da rota.
-    expect(daSessao.rpcs.some((r) => r.nome === "emit_event")).toBe(true);
+
+    expect(ofSession.rpcs.some((r) => r.nome === "emit_event")).toBe(true);
   });
 
-  it("conversa que falha não derruba o cadastro — e agora deixa o erro no log", async () => {
-    const aviso = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
-    const banco = cliente({
-      sessoes: [SESSAO_QUE_DISCA],
+  it("conversation that fails does not undo the registration — and now leaves the error in the log", async () => {
+    const notice = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const database = customer({
+      sessoes: [SESSION_THAT_DISCA],
       erroDaRpc: { message: "service_channel_not_found" },
     });
 
-    const { contact, action } = await criar(banco);
+    const { contact, action } = await create(database);
 
     expect(action).toBe("created");
-    expect(contact.id).toBe(CONTATO);
-    // O defeito da issue: antes este `catch` era vazio, então a mesma falha
-    // produzia um 201 impecável e um contato sem conversa, sem uma linha de log.
-    expect(aviso).toHaveBeenCalledTimes(1);
-    expect(aviso.mock.calls[0]![1]).toMatchObject({
+    expect(contact.id).toBe(CONTACT);
+
+
+    expect(notice).toHaveBeenCalledTimes(1);
+    expect(notice.mock.calls[0]![1]).toMatchObject({
       porta: "manual",
       organization_id: ORG,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
       detail: "service_channel_not_found",
     });
   });
 
-  it("pelo cookie, a conversa abre pelo cliente de serviço — a sessão não executa fn_service_begin", async () => {
-    const aviso = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
-    const daSessao = cliente({ sessoes: [SESSAO_QUE_DISCA], papel: "authenticated" });
-    const doServico = cliente({ sessoes: [SESSAO_QUE_DISCA] });
+  it("via the cookie, the conversation opens via the service client — the session does not execute fn_service_begin", async () => {
+    const notice = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const ofSession = customer({ sessoes: [SESSION_THAT_DISCA], papel: "authenticated" });
+    const doService = customer({ sessoes: [SESSION_THAT_DISCA] });
 
-    await criar(doServico, daSessao);
+    await create(doService, ofSession);
 
-    expect(aviso).not.toHaveBeenCalled();
-    expect(daSessao.rpcs.some((r) => r.nome === "fn_service_begin")).toBe(false);
-    expect(doServico.rpcs.find((r) => r.nome === "fn_service_begin")?.args).toMatchObject({
+    expect(notice).not.toHaveBeenCalled();
+    expect(ofSession.rpcs.some((r) => r.nome === "fn_service_begin")).toBe(false);
+    expect(doService.rpcs.find((r) => r.nome === "fn_service_begin")?.args).toMatchObject({
       p_org: ORG,
-      p_contact: CONTATO,
+      p_contact: CONTACT,
       p_session: "sessao-que-disca",
     });
   });
 
-  it("o falso de sessão acima recusa a RPC porque o baseline não a concede a authenticated", () => {
+  it("the above session fake refuses RPC because the baseline does not grant it to authenticated", () => {
     const baseline = readFileSync(join(process.cwd(), "supabase/baseline.sql"), "utf8");
-    // A instrução inteira até o `;`: o `to` pode cair na linha de baixo.
+
     const grants = [
       ...baseline.matchAll(
         /grant\s+execute\s+on\s+function\s+public\.fn_service_begin\([^)]*\)\s+to\s+([^;]+);/gi,
@@ -225,33 +225,33 @@ describe("createContactHandler — o contato novo abre a conversa (#3718)", () =
   });
 });
 
-describe("createContactHandler pela prospecção — o cadastro não abre a conversa", () => {
-  it("porta prospeccao: nenhuma fn_service_begin e nenhuma leitura de sessão, e o contato é criado", async () => {
-    const doServico = cliente({ sessoes: [SESSAO_QUE_DISCA] });
-    const daSessao = cliente({ papel: "authenticated" });
-    servico.db = doServico.db;
+describe("createContactHandler for prospecting — registration does not open the conversation", () => {
+  it("prospecting port: no fn_service_begin and no session reading, and contact is created", async () => {
+    const doService = customer({ sessoes: [SESSION_THAT_DISCA] });
+    const ofSession = customer({ papel: "authenticated" });
+    service.db = doService.db;
 
     const { contact, action } = await createContactHandler(
-      daSessao.db,
+      ofSession.db,
       ctx(),
-      { name: "Clínica", phone_number: TELEFONE } as never,
+      { name: "Clínica", phone_number: PHONE } as never,
       undefined,
       { porta: "prospeccao" },
     );
 
     expect(action).toBe("created");
-    expect(contact.id).toBe(CONTATO);
-    expect(doServico.rpcs.some((r) => r.nome === "fn_service_begin")).toBe(false);
-    expect(doServico.from).not.toHaveBeenCalledWith("channel_sessions");
-    // O resto do cadastro segue igual: o evento do contato continua saindo.
-    expect(daSessao.rpcs.some((r) => r.nome === "emit_event")).toBe(true);
+    expect(contact.id).toBe(CONTACT);
+    expect(doService.rpcs.some((r) => r.nome === "fn_service_begin")).toBe(false);
+    expect(doService.from).not.toHaveBeenCalledWith("channel_sessions");
+
+    expect(ofSession.rpcs.some((r) => r.nome === "emit_event")).toBe(true);
   });
 
-  it("controle: sem a opção, o mesmo cadastro abre a conversa (porta manual)", async () => {
-    const doServico = cliente({ sessoes: [SESSAO_QUE_DISCA] });
+  it("control: without the option, the same registration opens the conversation (manual port)", async () => {
+    const doService = customer({ sessoes: [SESSION_THAT_DISCA] });
 
-    await criar(doServico);
+    await create(doService);
 
-    expect(doServico.rpcs.some((r) => r.nome === "fn_service_begin")).toBe(true);
+    expect(doService.rpcs.some((r) => r.nome === "fn_service_begin")).toBe(true);
   });
 });

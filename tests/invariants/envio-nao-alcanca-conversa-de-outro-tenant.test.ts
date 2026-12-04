@@ -19,29 +19,29 @@ const pool = new pg.Pool({
 });
 const db = pgComoSupabase(pool);
 
-/** A organização do token que está agindo. */
-const ORG_A = "ce000781-0000-4000-8000-00000000000a";
-/** A vítima: outra organização, com a conversa dela. */
+
+const ORG = "ce000781-0000-4000-8000-00000000000a";
+
 const ORG_B = "ce000781-0000-4000-8000-00000000000b";
 
-const CONTATO_B = "ce000781-0000-4000-8000-0000000000b1";
-const SESSAO_B = "ce000781-0000-4000-8000-0000000000b2";
-const CONVERSA_B = "ce000781-0000-4000-8000-0000000000b3";
+const CONTACT_B = "ce000781-0000-4000-8000-0000000000b1";
+const SESSIONB = "ce000781-0000-4000-8000-0000000000b2";
+const CONVERSATION_B = "ce000781-0000-4000-8000-0000000000b3";
 
-const CONTATO_A = "ce000781-0000-4000-8000-0000000000a1";
-const SESSAO_A = "ce000781-0000-4000-8000-0000000000a2";
-const CONVERSA_A = "ce000781-0000-4000-8000-0000000000a3";
+const CONTACT = "ce000781-0000-4000-8000-0000000000a1";
+const SESSIONA = "ce000781-0000-4000-8000-0000000000a2";
+const CONVERSATION = "ce000781-0000-4000-8000-0000000000a3";
 
-/** O contexto que `resolveAuthDual` monta no ramo do token (`via: "token"`). */
-function ctxDoTokenDeA(): HandlerCtx {
+
+function ctxOfTokenOf(): HandlerCtx {
   return {
-    organization_id: ORG_A,
+    organization_id: ORG,
     actor: { type: "ai_agent", id: "tok-de-a", role: "agent" },
     requestId: "req-781-cross-tenant",
   };
 }
 
-function texto(conversationId: string): SendMessageInput {
+function text(conversationId: string): SendMessageInput {
   return {
     conversation_id: conversationId,
     type: "text",
@@ -49,7 +49,7 @@ function texto(conversationId: string): SendMessageInput {
   } as SendMessageInput;
 }
 
-async function semearOrg(
+async function seedOrg(
   org: string,
   slug: string,
   ids: { contato: string; sessao: string; conversa: string },
@@ -76,24 +76,24 @@ async function semearOrg(
   );
 }
 
-async function mensagensDa(conversa: string): Promise<number> {
+async function messagesOf(conversation: string): Promise<number> {
   const { rows } = await pool.query<{ n: string }>(
     "select count(*)::text as n from messages where conversation_id = $1",
-    [conversa],
+    [conversation],
   );
   return Number(rows[0]!.n);
 }
 
 beforeAll(async () => {
-  await semearOrg(ORG_A, "envio-cross-a", {
-    contato: CONTATO_A,
-    sessao: SESSAO_A,
-    conversa: CONVERSA_A,
+  await seedOrg(ORG, "envio-cross-a", {
+    contato: CONTACT,
+    sessao: SESSIONA,
+    conversa: CONVERSATION,
   });
-  await semearOrg(ORG_B, "envio-cross-b", {
-    contato: CONTATO_B,
-    sessao: SESSAO_B,
-    conversa: CONVERSA_B,
+  await seedOrg(ORG_B, "envio-cross-b", {
+    contato: CONTACT_B,
+    sessao: SESSIONB,
+    conversa: CONVERSATION_B,
   });
 }, 60_000);
 
@@ -101,53 +101,53 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("a conversa da outra organização", () => {
-  it("o cenário está montado — sem isto, o caso principal mede o vazio", async () => {
+describe("the other organization's conversation", () => {
+  it("the stage is set — without this, the main case measures the void", async () => {
     const { rows } = await pool.query<{ organization_id: string }>(
       "select organization_id from conversations where id = $1",
-      [CONVERSA_B],
+      [CONVERSATION_B],
     );
     expect(rows[0]?.organization_id).toBe(ORG_B);
-    expect(await mensagensDa(CONVERSA_B)).toBe(0);
+    expect(await messagesOf(CONVERSATION_B)).toBe(0);
   });
 
-  it("o INSTRUMENTO enxerga os embeds — sem isto, o caso principal passa por erro de SQL", async () => {
-    const { data, error } = await db
+  it("the INSTRUMENT sees the embeds — without this, the main case goes through an SQL error", async () => {
+    const { data: date, error } = await db
       .from("conversations")
       .select(
         "id, organization_id, contacts:contact_id(phone_number, is_blocked), channel_sessions:channel_session_id(provider, waha_session_name, status)",
       )
-      .eq("id", CONVERSA_B)
+      .eq("id", CONVERSATION_B)
       .maybeSingle();
     expect(error).toBeNull();
-    const linha = data as unknown as {
+    const row = date as unknown as {
       contacts: { is_blocked: boolean } | null;
       channel_sessions: { status: string } | null;
     } | null;
-    expect(linha?.contacts?.is_blocked).toBe(false);
-    expect(linha?.channel_sessions?.status).toBe("WORKING");
+    expect(row?.contacts?.is_blocked).toBe(false);
+    expect(row?.channel_sessions?.status).toBe("WORKING");
   });
 
-  it("o envio pela PRÓPRIA organização funciona — o controle positivo", async () => {
-    // Sem este caso, um handler que recusasse TODO envio ficaria verde no caso
-    // principal: a ausência de vazamento viria de o produto estar morto.
+  it("submission by OWN organization works — positive control", async () => {
+
+
     const msg = await sendMessageHandler(
       db,
-      { ...ctxDoTokenDeA(), organization_id: ORG_A },
-      texto(CONVERSA_A),
+      { ...ctxOfTokenOf(), organization_id: ORG },
+      text(CONVERSATION),
     );
     expect(msg.id).toBeTruthy();
-    expect(await mensagensDa(CONVERSA_A)).toBe(1);
+    expect(await messagesOf(CONVERSATION)).toBe(1);
   });
 
-  it("NÃO recebe mensagem de um chamador de service-role de outra org", async () => {
-    await expect(sendMessageHandler(db, ctxDoTokenDeA(), texto(CONVERSA_B))).rejects.toMatchObject({
+  it("DOES NOT receive a message from a service-role caller from another org", async () => {
+    await expect(sendMessageHandler(db, ctxOfTokenOf(), text(CONVERSATION_B))).rejects.toMatchObject({
       status: 404,
       code: "not_found",
     });
   });
 
-  it("e o banco da vítima continua sem a linha — recusar depois de gravar não conta", async () => {
-    expect(await mensagensDa(CONVERSA_B)).toBe(0);
+  it("and the victim's bank is still without a line - refusing after recording does not count", async () => {
+    expect(await messagesOf(CONVERSATION_B)).toBe(0);
   });
 });

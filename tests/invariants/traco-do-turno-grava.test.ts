@@ -14,7 +14,7 @@ const pool = new pg.Pool({
   max: 3,
 });
 
-const logQueReprova: Logger = {
+const logThatReprova: Logger = {
   info: () => {},
   warn: (msg, fields) => {
     throw new Error(`warn inesperado: ${msg} ${JSON.stringify(fields)}`);
@@ -25,16 +25,16 @@ const logQueReprova: Logger = {
 };
 
 const org = randomUUID();
-const contato = randomUUID();
+const contact = randomUUID();
 const job = randomUUID();
 
-function entrada(extra: Partial<EntradaDoTraco> = {}): EntradaDoTraco {
+function entry(extra: Partial<EntradaDoTraco> = {}): EntradaDoTraco {
   return {
     organizationId: org,
     jobId: job,
     previewRunId: null,
     conversationId: null,
-    contactId: contato,
+    contactId: contact,
     agentId: null,
     agentVersionId: null,
     isDryRun: false,
@@ -58,18 +58,18 @@ beforeAll(async () => {
     [org],
   );
   await pool.query("insert into contacts(id,organization_id,display_name) values($1,$2,'Traço')", [
-    contato,
+    contact,
     org,
   ]);
   await pool.query(
     "insert into job_queue(id,organization_id,contact_id,kind,status,payload,locked_by,locked_at) values($1,$2,$3,'inbound_turn','running','{}','traco-test',now())",
-    [job, org, contato],
+    [job, org, contact],
   );
-  // OUTRO modelo nas chamadas do job: é o que o fallback do `coalesce` pegaria.
+
   await pool.query(
     `insert into llm_calls(organization_id,contact_id,job_id,provider,model,input_tokens,output_tokens,cost_cents,latency_ms)
      values($1,$2,$3,'provedor-auxiliar','zz-modelo-auxiliar',100,20,3,400)`,
-    [org, contato, job],
+    [org, contact, job],
   );
 });
 
@@ -78,9 +78,9 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("registrarTracoDoTurno num banco real", () => {
-  it("grava a linha do turno real com o modelo DO TURNO e os agregados do job", async () => {
-    await registrarTracoDoTurno(pool, montarTracoDoTurno(entrada()), logQueReprova);
+describe("registerTracoDoTurno in a real bank", () => {
+  it("writes the actual shift line with the SHIFT model and job aggregates", async () => {
+    await registrarTracoDoTurno(pool, montarTracoDoTurno(entry()), logThatReprova);
 
     const { rows } = await pool.query(
       "select status, provider, model, messages_sent, tokens_in, tokens_out, ferramentas, is_dry_run from agent_turn_traces where job_id = $1",
@@ -101,13 +101,13 @@ describe("registrarTracoDoTurno num banco real", () => {
     ]);
   });
 
-  it("repetir o mesmo job ATUALIZA a linha em vez de duplicar", async () => {
+  it("repeating the same job UPDATE the line instead of duplicating", async () => {
     await registrarTracoDoTurno(
       pool,
       montarTracoDoTurno(
-        entrada({ status: "failed", model: "modelo-da-retentativa", errorMessage: "caiu" }),
+        entry({ status: "failed", model: "modelo-da-retentativa", errorMessage: "caiu" }),
       ),
-      logQueReprova,
+      logThatReprova,
     );
 
     const { rows } = await pool.query(
@@ -119,12 +119,12 @@ describe("registrarTracoDoTurno num banco real", () => {
     ]);
   });
 
-  it("a prévia grava com a própria chave, marcada como prévia, e guarda o modelo", async () => {
+  it("the preview records with its own key, marked as preview, and saves the model", async () => {
     const run = `run-${randomUUID()}`;
     await registrarTracoDoTurno(
       pool,
-      montarTracoDoTurno(entrada({ jobId: null, previewRunId: run, isDryRun: true })),
-      logQueReprova,
+      montarTracoDoTurno(entry({ jobId: null, previewRunId: run, isDryRun: true })),
+      logThatReprova,
     );
 
     const { rows } = await pool.query(
@@ -136,7 +136,7 @@ describe("registrarTracoDoTurno num banco real", () => {
     ]);
   });
 
-  it("a sessão do usuário NÃO grava: a escrita é só do motor", async () => {
+  it("the user session DOES NOT record: writing is only done by the engine", async () => {
     const client = await pool.connect();
     try {
       await client.query("begin");

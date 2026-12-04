@@ -1,36 +1,30 @@
-/**
- * A TELEFONIA ESTÁ EM USO NESTA ORGANIZAÇÃO? — o sinal que o item de menu precisa
- * (issue #1290).
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-type Leitura = PromiseLike<{ data: unknown[] | null; error: unknown }>;
+type Read = PromiseLike<{ data: unknown[] | null; error: unknown }>;
 
-// A consulta é MONTADA dentro do try: um cliente que não tenha `limit` (ou que
-// lance ao encadear) derruba só esta fonte, nunca o sinal inteiro.
-async function temLinha(
-  leitura: () => Leitura,
-  fonte: string,
+async function hasRow(
+  read: () => Read,
+  source: string,
   organizationId: string,
 ): Promise<boolean> {
   try {
-    const { data, error } = await leitura();
+    const { data, error } = await read();
     if (error) {
       logger.warn("telefonia em uso: leitura recusada — a fonte não conta", {
         organization_id: organizationId,
-        fonte,
+        fonte: source,
         detalhe: (error as { message?: string }).message,
       });
       return false;
     }
     return Array.isArray(data) && data.length > 0;
-  } catch (erro) {
+  } catch (errorLocal) {
     logger.warn("telefonia em uso: leitura falhou — a fonte não conta", {
       organization_id: organizationId,
-      fonte,
-      detalhe: erro instanceof Error ? erro.message : String(erro),
+      fonte: source,
+      detalhe: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),
     });
     return false;
   }
@@ -38,8 +32,8 @@ async function temLinha(
 
 export async function telefoniaEmUso(db: SupabaseClient, organizationId: string): Promise<boolean> {
   if ((process.env.VOIP_TRUNK_ENDPOINT ?? "").trim() !== "") return true;
-  const fontes = await Promise.all([
-    temLinha(
+  const sources = await Promise.all([
+    hasRow(
       () =>
         db
           .from("voip_trunk_settings")
@@ -49,7 +43,7 @@ export async function telefoniaEmUso(db: SupabaseClient, organizationId: string)
       "trunk saved",
       organizationId,
     ),
-    temLinha(
+    hasRow(
       () =>
         db
           .from("phone_numbers")
@@ -60,7 +54,7 @@ export async function telefoniaEmUso(db: SupabaseClient, organizationId: string)
       "active number",
       organizationId,
     ),
-    temLinha(
+    hasRow(
       () =>
         db
           .from("voice_calls")
@@ -72,5 +66,5 @@ export async function telefoniaEmUso(db: SupabaseClient, organizationId: string)
       organizationId,
     ),
   ]);
-  return fontes.some(Boolean);
+  return sources.some(Boolean);
 }

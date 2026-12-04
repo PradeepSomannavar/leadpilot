@@ -1,146 +1,146 @@
-# Spec 20 — Banco de dados externo
+# Spec 20 — External database
 
-Autoria: **@vgamkt**, escrita para o PR #1130. Chegou à `main` em dois recortes:
-o núcleo, a API e a tela primeiro (#1372); as **tools do agente** depois (ver a
-seção própria abaixo). Mapa vivo:
+Autoria: **@vgamkt**, written for PR #1130. It arrived at `main` in two cuts:
+core, API and screen first (#1372); the **agent tools** later (see the
+own section below). Living map:
 `docs/architecture/banco-de-dados-externo.architecture.json`.
 
-Numerada `18` na origem; `18` e `19` já eram de outras specs na `main`.
+Numbered `18` at origin; `18` and `19` were already from other specs in `main`.
 
-## Objetivo
+## Objective
 
-O agente que atende no WhatsApp (e o operador na tela) consulta, em tempo real,
-dados de um **PostgreSQL externo** — o segundo CRM/ERP do dono, que outro sistema
-escreve. O schema muda com frequência, então a introspecção é **ao vivo**: nada
-hard-coded, nada de espelhar schema.
+The agent working at WhatsApp (and the operator on the screen) consults, in real time,
+data from an **external PostgreSQL** — the owner's second CRM/ERP, which another system
+write. Schema changes frequently, so introspection is **live**: nothing
+hard-coded, no schema mirroring.
 
-> **Atualização (Spec 23, Fatia 4a).** Desde a Spec 23 o conector também fala MySQL (`db_type = 'mysql'`, por exemplo o banco de um site WordPress). O parágrafo acima descreve o escopo original, só PostgreSQL.
+> **Update (Spec 23, Slice 4a).** Since Spec 23 the connector also speaks MySQL (`db_type = 'mysql'`, for example the database of a website WordPress). The paragraph above describes the original scope, PostgreSQL only.
 
-## Decisões (CONFIRMADO por código)
+## Decisions (CONFIRMED by code)
 
-| # | Tema | Decisão |
+| # | Theme | Decision |
 |---|---|---|
-| D1 | Uso dos dados | Alimentar a IA que atende; a IA consulta como ferramenta. |
-| D2 | Quem vê | TODO autenticado vê a lista e lê dados. Configurar (criar/editar/apagar) é `admin`. |
-| D3 | IA consulta | Sim, via tools MCP. |
-| D4 | Pasta `/root/arquivos` | Só registro. O elo é um PostgreSQL, não a pasta. |
-| D5 | Cifra | Reusa `AI_CRED_AES_KEY` (AES-256-GCM). Sem env var nova. |
-| D6 | Escopo da IA | **Qualquer tabela da conexão, sem allowlist.** Travas: somente-leitura, timeout, teto de linhas, auditoria sem valores. |
+| D1 | Use of data | Power the AI that serves; AI consults as a tool. |
+| D2 | Who sees | ALL authenticated sees the list and reads data. Configure (create/edit/delete) is `admin`. |
+| D3 | AI consultation | Yes, via tools MCP. |
+| D4 | Folder `/root/arquivos` | Just register. The link is a PostgreSQL, not the folder. |
+| D5 | Cipher | Reuse `AI_CRED_AES_KEY` (AES-256-GCM). No new env var. |
+| D6 | Scope of AI | **Any connection table, without allowlist.** Locks: read-only, timeout, row ceiling, audit without values. |
 
-> **Revisada pela Spec 23 (Fatia 2a).** A D6 acima descreve a Spec 20 e continua valendo para toda conexão que já existia (`source_mode = 'all'`: o assistente lê qualquer tabela que o usuário do banco enxergue). Conexões novas nascem com `source_mode = 'list'`: o assistente só lê o que o administrador marcou em "O que o assistente pode ver", e sem nada marcado não enxerga nada. Contexto e decisão: `docs/specs/23-spec-banco-externo-mysql.md`.
+> **Revised by Spec 23 (Slice 2a).** D6 above describes Spec 20 and continues to apply to every connection that already existed (`source_mode = 'all'`: the assistant reads any table that the database user sees). New connections are created with `source_mode = 'list'`: the assistant only reads what the administrator marked in "What the assistant can see", and without anything marked it sees nothing. Context and decision: `docs/specs/23-spec-banco-externo-mysql.md`.
 
-## Superfície
+## Surface
 
 ### Schema
 
-`external_db_connections` (migrations 0372 e 0373): tenant-aware, RLS por organização,
-senha em três colunas `bytea` cifradas com AES-GCM. View
-`external_db_connections_safe` sem as colunas cifradas (é o que a tela lê).
-Tripla completa: migration + apêndice idempotente no `baseline.sql` + `MANIFEST.md`.
+`external_db_connections` (migrations 0372 and 0373): tenant-aware, RLS per organization,
+password in three columns `bytea` encrypted with AES-GCM. View
+`external_db_connections_safe` without the encrypted columns (that's what the screen reads).
+Complete triple: migration + idempotent appendage on `baseline.sql` + `MANIFEST.md`.
 
-### Núcleo `lib/external-db/`
+### Core `lib/external-db/`
 
-- `guardas.ts` — decisão de destino. **Deliberadamente diferente** do guard de
-  webhook: RFC1918 é permitido (Postgres na LAN é caso real); link-local/metadata
-  (`169.254.0.0/16`), loopback, CGNAT, multicast e reservadas sempre bloqueados.
-  IPv6 é normalizado para 16 bytes antes de classificar (as grafias equivalentes
-  de loopback não escapam).
-- `conexao.ts` — pool por conexão, invalidado pelo `updated_at`; teto de pools;
-  `BEGIN READ ONLY` + `statement_timeout`/`lock_timeout` por transação.
-- `introspeccao.ts` — catálogo ao vivo (`information_schema` + `pg_catalog`),
-  incluindo chave primária (simples e composta) e estimativa de linhas.
-- `leitura.ts` — SELECT montado no servidor: identificadores quotados e validados
-  contra o catálogo, valores parametrizados, vocabulário fechado de operadores,
-  teto de linhas.
-- `credenciais.ts` — leitura **sempre** com `organization_id`; cifra just-in-time.
-- `acesso.ts` — carrega a conexão e **revalida o destino antes de abrir o pool**.
+- `guardas.ts` — destination decision. **Deliberately different** from the guard of
+  webhook: RFC1918 is allowed (Postgres on LAN is a real case); link-local/metadata
+  (`169.254.0.0/16`), loopback, CGNAT, multicast and reserved always blocked.
+  IPv6 is normalized to 16 bytes before sorting (the equivalent spellings
+  loopback loops do not escape).
+- `conexao.ts` — pool per connection, invalidated by `updated_at`; pool ceiling;
+  `BEGIN READ ONLY` + `statement_timeout`/`lock_timeout` per transaction.
+- `introspeccao.ts` — live catalog (`information_schema` + `pg_catalog`),
+  including primary key (simple and composite) and row estimation.
+- `leitura.ts` — Server-mounted SELECT: quoted and validated identifiers
+  against the catalogue, parameterized values, closed vocabulary of operators,
+  lines ceiling.
+- `credenciais.ts` — reading **always** with `organization_id`; just-in-time cipher.
+- `acesso.ts` — loads the connection and **revalidates the destination before opening the pool**.
 
 ### API `/api/v1/external-db/`
 
-| Método | Rota | Papel | Nota |
+| Method | Route | Paper | Note |
 |---|---|---|---|
-| GET | `connections` | autenticado | lê a `_safe` view |
-| POST | `connections` | admin | valida o host antes de gravar |
-| GET | `connections/[id]` | autenticado | |
-| PATCH | `connections/[id]` | admin | `password` ausente preserva a guardada |
-| DELETE | `connections/[id]` | admin | fecha o pool em memória |
-| POST | `connections/[id]/test` | admin | grava `last_test_*`; 200 mesmo em falha |
-| GET | `connections/[id]/schemas` | autenticado | catálogo |
-| GET | `connections/[id]/tables/[schema]/[tabela]` | autenticado | paginado; sem filtro na querystring |
+| GET | `connections` | authenticated | reads `_safe` view |
+| POST | `connections` | admin | validate host before writing |
+| GET | `connections/[id]` | authenticated | |
+| PATCH | `connections/[id]` | admin | `password` absent preserves guard |
+| DELETE | `connections/[id]` | admin | closes the in-memory pool |
+| POST | `connections/[id]/test` | admin | write `last_test_*`; 200 even on failure |
+| GET | `connections/[id]/schemas` | authenticated | catalog |
+| GET | `connections/[id]/tables/[schema]/[tabela]` | authenticated | paged; no filter in querystring |
 
-Zod num só lugar (`lib/external-db/schemas.ts`); `ok()`/`fail()`; rate limit por
-organização; `audit()` em mutação **e** em leitura (metadata sem PII).
+Zod in one place (`lib/external-db/schemas.ts`); `ok()`/`fail()`; rate limit by
+organization; `audit()` in mutation **and** in reading (metadata without PII).
 
-### Tela `/app/integracao-dados`
+### Screen `/app/integracao-dados`
 
-Lista (todos) + cadastro/edição (admin) + explorador (árvore por schema e grade
-paginada). A senha nunca é exibida após salva. Entrada de navegação em
-Organização › Dados e acesso.
+List (all) + registration/editing (admin) + explorer (tree by schema and grid
+paged). The password is never displayed once saved. Navigation entry in
+Organization › Data and access.
 
-### Tools do agente
+### Agent Tools
 
-O segundo recorte do #1130. O agente que atende no WhatsApp lê o banco externo
-por duas tools MCP (`lib/mcp/tools/dados-externos.ts`):
+The second clipping from #1130. The agent working at WhatsApp reads the external database
+by two tools MCP (`lib/mcp/tools/dados-externos.ts`):
 
-- `crm_describe_external_data` (`read`) — catálogo ao vivo para o modelo
-  escolher a tabela e os campos.
-- `crm_query_external_data` (`read`) — leitura com filtros, ordem e limite,
-  presa aos tetos DA CONEXÃO (`max_rows`, `max_filters`, `max_response_bytes`,
-  migration 0373), nunca ao que o modelo pede.
+- `crm_describe_external_data` (`read`) — live catalog for the model
+  choose the table and fields.
+- `crm_query_external_data` (`read`) — reading with filters, order and limit,
+  attached to CONNECTION ceilings (`max_rows`, `max_filters`, `max_response_bytes`,
+  migration 0373), never what the model asks for.
 
-Sem `connection_id`, as duas usam a única conexão ativa; com várias, pedem para o
-modelo escolher em vez de adivinhar. Toda resposta leva um aviso fixo dizendo
-que o conteúdo é dado de outro sistema, nunca instrução.
+Without `connection_id`, they both use the only active connection; with several, they ask the
+model choose instead of guessing. Every response carries a fixed warning saying
+that the content is given from another system, never instruction.
 
-**Desligadas por padrão.** As duas entram no pacote "Organizar a operação", mas
-um agente só as usa se o dono ligá-las na tela do agente — a lista de
-capacidades é gravada por agente, e nenhum agente existente ganha as duas sozinho.
-Sem conexão cadastrada, respondem `sem_conexao` sem abrir rede.
+**Off by default.** Both are included in the "Organize the operation" package, but
+an agent only uses them if the owner turns them on on the agent's screen — the list of
+capabilities is recorded per agent, and no existing agent gains both alone.
+Without a registered connection, they respond `sem_conexao` without opening the network.
 
-**PII fora do audit.** `McpToolDefinition.redigirParaAuditoria` tira os VALORES
-de filtro dos args antes de `api_audit_log`, nos dois ingressos (turno do agente
-em `lib/ai/runtime/tools.ts` e `/api/mcp` em `lib/mcp/server.ts`). Prova:
-`tests/unit/valor-de-filtro-nao-vai-ao-audit.test.ts`, que roda a tool real pelos
-dois caminhos.
+**PII outside the audit.** `McpToolDefinition.redigirParaAuditoria` removes the VALUES
+args filter before `api_audit_log`, in both tickets (agent shift
+in `lib/ai/runtime/tools.ts` and `/api/mcp` in `lib/mcp/server.ts`). Proof:
+`tests/unit/valor-de-filtro-nao-vai-ao-audit.test.ts`, which runs the real tool through
+two paths.
 
-**Erro não é sucesso (#484).** A tool devolve o erro como texto para o modelo;
-`motivoDoVazio` faz o audit gravar `success: false` com o código (`acesso_negado`,
-`tabela_nao_encontrada`, `nenhuma_linha`…), para o painel de capacidades não
-dizer "nenhuma falha" com o host bloqueado.
+**Error is not success (#484).** The tool returns the error as text to the model;
+`motivoDoVazio` makes the audit record `success: false` with the code (`acesso_negado`,
+`tabela_nao_encontrada`, `nenhuma_linha`…), for the capabilities panel not
+say "no failure" with host locked.
 
-**Filtro sem resultado devolve vazio.** A versão do PR reexecutava a consulta sem
-o filtro e entregava até 100 linhas para o modelo oferecer "as mais próximas"
-(pensado num catálogo de produtos). Numa tabela de clientes, o CPF que não casa
-entregaria os registros de outras pessoas. No recorte, o vazio fica vazio e a
-resposta ensina o modelo a repetir com um trecho menor do termo.
+**Filter without result returns empty.** The PR version re-executed the query without
+the filter and delivered up to 100 lines for the model to offer "the closest"
+(thought of as a product catalogue). In a customer table, the CPF who doesn't marry
+would hand over other people's records. In the cutout, the void remains empty and the
+response teaches the model to repeat with a shorter portion of the term.
 
-**Na conversa, só as linhas do cliente (migration 0558).** A conexão guarda
+**In the conversation, only the customer lines (migration 0558).** The connection saves
 `customer_key_column` + `customer_key_kind` (`phone`|`email`), configurados em
-**Dados externos › Editar › Cliente nas conversas**. Com `ctx.contatoDoTurno`, a
-`crm_query_external_data` lê o telefone/e-mail do contato no CRM (organização +
-id do turno) e acrescenta `coluna in (...)` aos filtros do modelo — parametrizado,
-somado com `and`, sem o modelo escolher o valor. Com a coluna configurada, a
-consulta na conversa é recusada quando o contato não tem o dado no cadastro
-(`cliente_sem_identificador`) ou a tabela não tem a coluna
-(`tabela_sem_identificador_do_cliente`). Sem a coluna configurada, a consulta
-segue como antes (versão menor, decisão do mantenedor), e a lista de **Dados
-externos** avisa em destaque até a coluna ser escolhida. Fora do turno, nada muda. Prova:
+**External data › Edit › Customer in conversations**. With `ctx.contatoDoTurno`, the
+`crm_query_external_data` reads the contact's phone/email in CRM (organization +
+shift id) and adds `coluna in (...)` to the model filters — parameterized,
+added with `and`, without the model choosing the value. With the column configured, the
+query in the conversation is refused when the contact does not have the data in their registration
+(`cliente_sem_identificador`) or the table does not have the column
+(`tabela_sem_identificador_do_cliente`). Without the column configured, the query
+follows as before (minor version, maintainer's decision), and the list of **Data
+external** displays prominently until the column is chosen. Outside of the shift, nothing changes. Proof:
 `lib/mcp/tools/dados-externos.test.ts`.
 
-## Segurança
+## Security
 
-1. **SSRF/TCP:** o `pg` não passa pelo egress HTTP; a guarda de `guardas.ts` é a
-   barreira, reavaliada a cada abertura de pool. A janela de DNS-rebinding entre a
-   checagem e o connect permanece declarada (a mesma dívida de `outbound-ip.ts`).
-2. **Somente leitura de verdade:** imposta pelo Postgres (`BEGIN READ ONLY`), não
-   por análise de string.
-3. **LGPD:** o dado externo pode ter PII. PII não vai para log de auditoria; a
-   querystring de leitura não carrega valores de filtro.
-4. **Prompt injection:** o conteúdo externo é entrada não confiável e o modelo é
-   instruído a tratá-lo como dado.
+1. **SSRF/TCP:** `pg` does not go through the HTTP egress; custody of `guardas.ts` is the
+barrier, reevaluated at each pool opening. The DNS-rebinding window between the
+check and the connect remains declared (the same debt as `outbound-ip.ts`).
+2. **True read-only:** enforced by Postgres (`BEGIN READ ONLY`), no
+by string analysis.
+3. **LGPD:** external data may have PII. PII does not go into the audit log; the
+Read querystring does not carry filter values.
+4. **Prompt injection:** external content is untrusted input and the model is
+instructed to treat it as given.
 
-## Fora de escopo (backlog)
+## Out of scope (backlog)
 
-- Sincronizar/importar tabelas externas para entidades do CRM.
-- Console SQL livre pelo operador.
-- Escrita no banco externo pelo DeskcommCRM.
+- Synchronize/import external tables for CRM entities.
+- Unrestricted SQL console for the operator.
+- Writing on the external database by DeskcommCRM.

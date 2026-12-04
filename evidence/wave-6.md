@@ -1,68 +1,68 @@
-# Wave 6 — o dossiê do negócio · 2026-07-25
+# Wave 6 — the business dossier · 2026-07-25
 
-Três provas de tela, e as duas primeiras existem porque a terceira expôs um
-defeito de eixo que nenhuma delas teria pego sozinha.
+Three screen tests, and the first two exist because the third exposed a
+axle defect that none of them would have caught alone.
 
 | | |
 |---|---|
-| Carimbo | `dc03a74` (eixo) e `e340882` (registro de edição), árvore limpa nos arquivos envolvidos |
-| Aparato | `tests/sonda-dossie-d20-d21.ts` |
+| Stamp | `dc03a74` (axis) and `e340882` (edit record), tree cleaned in the files involved |
+| Apparatus | `tests/sonda-dossie-d20-d21.ts` |
 
-## D24 — o negócio SEM contato deixa de dizer "nada aconteceu"
+## D24 — contactless business stops saying "nothing happened"
 
-![dossiê de um lead sem contato](wave6-d24-lead-sem-contato.png)
+![dossier of a contactless lead](wave6-d24-lead-sem-contato.png)
 
-O dossiê usava a timeline do CONTATO, indexada por `contact_id`. Negócio sem
-contato não tinha porta de entrada nenhuma, e a tela afirmava "Nada aconteceu
-com este negócio ainda" para um lead com 111 atividades registradas.
+The dossier used the CONTACT timeline, indexed by `contact_id`. Business without
+contact had no gateway at all, and the screen stated "Nothing happened
+with this business still" for a lead with 111 registered activities.
 
-Medido antes do conserto: **14 de 55 leads sem contato (25%)**, carregando
-**126 de 198 atividades (64%)**. Não era caso de canto.
+Measured before repair: **14 of 55 contactless leads (25%)**, loading
+**126 of 198 activities (64%)**. It wasn't a corner case.
 
-O defeito não estava NA peça — a timeline do contato está correta sobre o
-contato. Ela foi reusada como dossiê do negócio, que é outro substantivo. E as
-duas falhas se leem idênticas na tela: **vazio por falta de EIXO tem a mesma
-aparência de vazio por falta de ACONTECIMENTO**.
+The defect was not IN the part — the contact timeline is correct about the
+contact. It was reused as a business dossier, which is another noun. And the
+two faults read identically on the screen: **empty due to lack of AXIS has the same
+appearance of emptiness due to lack of EVENT**.
 
-| Alvo | Rota | Da própria linha | Órfãs | De OUTRO negócio |
+| Target | Route | From the line itself | Orphans | From OTHER business |
 |---|---|---|---|---|
-| `fd24dd44` (111 atividades, sem contato) | 200 · 100 itens | 100 | 0 | 0 |
-| controle (com contato) | 200 · 5 itens | 5 | 0 | 0 |
+| `fd24dd44` (111 activities, contactless) | 200 · 100 items | 100 | 0 | 0 |
+| control (with contact) | 200 · 5 items | 5 | 0 | 0 |
 
-O controle é o que sustenta a prova: 100 itens aparecendo seria compatível com
-"a cláusula pegou tudo demais". O lead com contato devolvendo 5 e **zero de
-outro negócio** exclui essa hipótese. Sem ele, eu teria provado que a porta
-abriu — não que abriu no lugar certo.
+Control is what supports the test: 100 items appearing would be compatible with
+"the clause took too much of everything". The lead with contact returning 5 and **zero
+other business** excludes this hypothesis. Without it, I would have proved that the door
+opened — not that it opened in the right place.
 
-## D20 — editar pelo dossiê registra, e não fecha o Sheet
+## D20 — editing via the dossier registers, and does not close the Sheet
 
-![edição entrando na timeline sem fechar](wave6-d20-editar-sem-fechar.png)
+![edit entering the timeline without closing](wave6-d20-editar-sem-fechar.png)
 
-Quem edita precisa VER o registro que acabou de gerar; fechar esconderia a prova
-justamente de quem a produziu.
+Whoever edits needs to SEE the record they just generated; closing would hide the evidence
+precisely from those who produced it.
 
-| Verificação | Resultado |
+| Verification | Result |
 |---|---|
-| Sheet continua aberto | sim |
-| A linha entra marcada "agora" | sim |
-| O texto digitado NÃO vaza para a linha | sim — o reason nomeia o campo, nunca o valor |
-| Nomeia SÓ o campo alterado | sim, **depois do conserto** |
-| Salvar sem mexer em nada não registra | sim — e o PATCH SAIU (1 requisição, `updated_at` mudou no banco) |
+| Sheet remains open | yes |
+| The line enters marked "now" | yes |
+| Typed text does NOT leak onto the | yes — reason names the field, never the value |
+| Name ONLY the changed field | yes, **after repair** |
+| Saving without changing anything does not register | yes — and the PATCH IS OUT (1 request, `updated_at` changed in the bank) |
 
-O defeito que esta prova achou: mudei apenas a descrição e a timeline registrou
-*"Alterou o título, a descrição, o valor, a data prevista de fechamento e as
-tags"*. O formulário envia o form inteiro a cada salvamento e o handler lia
-ENVIO como ALTERAÇÃO. Registro que afirma o que não aconteceu é pior que
-registro nenhum: entra na auditoria, e quem investigar "quem mexeu no título?"
-acusa a pessoa errada.
+The defect that this test found: I only changed the description and the timeline recorded it
+*"Changes the title, description, value, expected closing date and
+tags"*. The form sends the entire form with each save and the handler read
+SHIPPING as AMENDMENT. Record that states what did not happen is worse than
+no record: enters the audit, and whoever investigates "who changed the title?"
+accuses the wrong person.
 
-As duas últimas linhas da tabela andam juntas de propósito. "Não registrou"
-passaria igualzinho se o clique não tivesse feito nada — o teste acertaria pelo
-motivo errado e provaria o oposto do que afirma.
+The last two lines of the table go together on purpose. "Not registered"
+would pass exactly the same if the click had done nothing — the test would be correct at least
+wrong reason and would prove the opposite of what he claims.
 
-## D21 — ação de outra aba entra ao vivo
+## D21 — action from another tab goes live
 
-![atividade de outra aba entrando na timeline](wave6-d21-outra-aba-ao-vivo.png)
+![activity from another tab entering the timeline](wave6-d21-outra-aba-ao-vivo.png)
 
-`PATCH` disparado de uma segunda aba pela rota real que a UI usa; a aba do
-dossiê **não** é recarregada. A linha entra, marcada, com o canal `subscribed`.
+`PATCH` fired from a second tab via the actual route the UI uses; the flap of
+dossier **is not** reloaded. The line enters, marked, with the channel `subscribed`.

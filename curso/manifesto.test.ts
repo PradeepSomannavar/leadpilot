@@ -6,12 +6,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { abrirManifestoDaRodada, type Manifesto } from "./manifesto";
 import type { Captura } from "./capturar";
 
-const pastas: string[] = [];
+const directories: string[] = [];
 afterEach(() => {
-  for (const pasta of pastas.splice(0)) rmSync(pasta, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
   vi.unstubAllEnvs();
 });
-const foto: Captura = {
+const photo: Captura = {
   foto: "capturas/cena.jpg",
   clicar: null,
   destaques: [],
@@ -21,18 +21,18 @@ const foto: Captura = {
   capturado_em: "2026-10-27T17:00:00.000Z",
 };
 function fixture() {
-  const pasta = mkdtempSync(path.join(tmpdir(), "curso-manifesto-es-"));
-  pastas.push(pasta);
-  const arquivo = path.join(pasta, "capturas.json");
-  const ler = (): Manifesto => JSON.parse(readFileSync(arquivo, "utf8"));
-  return { pasta, arquivo, ler };
+  const directory = mkdtempSync(path.join(tmpdir(), "curso-manifesto-es-"));
+  directories.push(directory);
+  const file = path.join(directory, "capturas.json");
+  const read = (): Manifesto => JSON.parse(readFileSync(file, "utf8"));
+  return { pasta: directory, arquivo: file, ler: read };
 }
 
-describe("manifesto comum das fotografias", () => {
-  it("abre sem git ou metadados e só publica a origem da foto concluída", async () => {
+describe("shared photograph manifest", () => {
+  it("opens without git or metadata and only publishes the completed photo's origin", async () => {
     vi.stubEnv("CURSO_COMMIT_FOTOS", "inválido");
     const f = fixture();
-    const registrar = abrirManifestoDaRodada(f.arquivo, ["primeira", "segunda"]);
+    const register = abrirManifestoDaRodada(f.arquivo, ["primeira", "segunda"]);
     expect(f.ler()).toEqual({
       largura: 1440,
       altura: 900,
@@ -40,32 +40,32 @@ describe("manifesto comum das fotografias", () => {
       falhas: ["primeira", "segunda"],
     });
     await expect(
-      registrar("primeira", async () => {
+      register("primeira", async () => {
         throw new Error("medição falhou");
       }),
     ).rejects.toThrow("medição falhou");
     expect(f.ler().capturas).toEqual({});
-    await registrar("primeira", async () => foto);
+    await register("primeira", async () => photo);
     expect(f.ler()).toMatchObject({
       idioma: "es",
-      commit_fonte: foto.commit_fonte,
-      versao: foto.versao,
-      gerado_em: foto.capturado_em,
+      commit_fonte: photo.commit_fonte,
+      versao: photo.versao,
+      gerado_em: photo.capturado_em,
       falhas: ["segunda"],
-      capturas: { primeira: foto },
+      capturas: { primeira: photo },
     });
   });
 
-  it("falha de persistência não libera uma cena no sucesso da seguinte", async () => {
+  it("a persistence failure does not release a scene when the next one succeeds", async () => {
     const f = fixture();
-    const registrar = abrirManifestoDaRodada(f.arquivo, ["primeira", "segunda"]);
-    const temporario = path.join(f.pasta, `.capturas.json.${process.pid}.tmp`);
-    mkdirSync(temporario); // Impede a escrita real do arquivo temporário.
-    await expect(registrar("primeira", async () => foto)).rejects.toThrow();
-    rmSync(temporario, { recursive: true });
-    await registrar("segunda", async () => foto);
+    const register = abrirManifestoDaRodada(f.arquivo, ["primeira", "segunda"]);
+    const temporary = path.join(f.pasta, `.capturas.json.${process.pid}.tmp`);
+    mkdirSync(temporary);
+    await expect(register("primeira", async () => photo)).rejects.toThrow();
+    rmSync(temporary, { recursive: true });
+    await register("segunda", async () => photo);
     expect(f.ler().falhas).toEqual(["primeira"]);
     expect(f.ler().capturas).not.toHaveProperty("primeira");
-    expect(f.ler().capturas.segunda).toEqual(foto);
+    expect(f.ler().capturas.segunda).toEqual(photo);
   });
 });

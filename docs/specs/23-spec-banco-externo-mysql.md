@@ -1,890 +1,890 @@
-# Spec 23 — Banco externo genérico: MySQL (fase 1)
+# Spec 23 — Generic external database: MySQL (phase 1)
 
-Status: **PROPOSTA**. Base CONFIRMADA na Spec 20 e no código citado; o resto é decisão proposta, não comportamento existente.
+Status: **PROPOSAL**. CONFIRMED base on Spec 20 and the code mentioned; the rest is proposed decision, not existing behavior.
 
-Linhas citadas medidas em 07/10/2026 no commit `17a67d3da` (remedidas na `main`, que já contém o filtro por cliente #2280). A parte do rastro do agente (Segurança, item 4, e "Quais tabelas do CRM a leitura toca") foi medida em `1b193c85c`; a `main` seguinte (`548d70cd`) entrou com a retenção das tabelas da IA (migration 0587), que não toca `ai_agent_runs`.
+Quoted lines measured on 10/07/2026 in commit `17a67d3da` (remeasured in `main`, which already contains the filter by client #2280). The agent's part of the trail (Security, item 4, and "Which CRM tables does the read touch") was measured at `1b193c85c`; the next `main` (`548d70cd`) entered with the retention of the AI tables (migration 0587), which does not touch `ai_agent_runs`.
 
-*Atualização de 08/10/2026: os itens C1a a C1g foram MEDIDOS (ver "Não medido, e o que já foi medido"). Menções a "INFERIDO" ou "não medido" nas seções abaixo que se refiram a esses itens descrevem o estado de 07/10/2026 e estão superadas por essa tabela.*
+*Update from 10/08/2026: items C1a to C1g were MEASURED (see "Not measured, and what has already been measured"). Mentions of "INFERRED" or "not measured" in the sections below that refer to these items describe the status as of 10/7/2026 and are superseded by this table.*
 
-## Objetivo
+## Objective
 
-O conector `banco_externo` (Spec 20) hoje só fala PostgreSQL. Nem todo sistema do dono é
-PostgreSQL: WordPress, ERPs pequenos e muita aplicação feita direto com IA rodam
-**MySQL**. Esta spec expande o conector para **MySQL genérico** seguindo o desenho
-que já existe — sem criar um "conector WordPress" com `if` por provider no núcleo.
+The connector `banco_externo` (Spec 20) currently only speaks PostgreSQL. Not every owner system is
+PostgreSQL: WordPress, ERPs small and many applications made directly with AI run
+**MySQL**. This spec expands the connector for **generic MySQL** following the design
+that already exists — without creating a "WordPress connector" with `if` per provider in the core.
 
-WordPress funciona por consequência (MySQL genérico + receita de VIEW que achata o EAV),
-não por código específico. WP-REST com senha de aplicação é outra família (HTTP, não SQL)
-e fica para depois, como provider separado.
+WordPress works accordingly (generic MySQL + VIEW recipe that flattens the EAV),
+not by specific code. WP-REST with application password is another family (HTTP, not SQL)
+and stays for later, as a separate provider.
 
-## Não medido, e o que já foi medido
+## Not measured, and what has already been measured
 
-Cada item virou um caso de integração (ver "Testes e prova"). As linhas C1a a C1g foram MEDIDAS em 08/10/2026 (resultado em cada linha); o que continua sem medição está dito na própria linha:
+Each item became an integration case (see "Tests and proof"). Lines C1a to C1g were MEASURED on 10/08/2026 (result in each line); what remains unmeasured is said in the line itself:
 
-| # | O que não se sabe | Teste que mede |
+| # | What is not known | Test that measures |
 |---|---|---|
-| C1a | Se `START TRANSACTION READ ONLY` recusa escrita numa tabela **MyISAM**. **MEDIDO em 08/10/2026 (MySQL 8.0): o INSERT foi recusado (erro 1792) em InnoDB e também em MyISAM, com 0 linhas gravadas.** | Integração contra MySQL 8 com uma tabela MyISAM: tenta `INSERT` dentro de `START TRANSACTION READ ONLY` e registra se recusou ou gravou. |
-| C1b | Se o driver `mysql2`, falando com um servidor hostil que peça `LOAD DATA LOCAL INFILE`, entrega arquivo da máquina do cliente. Defesa **PROPOSTA**: tirar a flag com `flags: ["-LOCAL_FILES"]` — **MEDIDO em 08/10/2026: o driver aceita `flags: ["-LOCAL_FILES"]`; a instrução `LOAD DATA LOCAL INFILE` foi recusada com e sem a flag (o `mysql2` exige `streamFactory`). NÃO MEDIDO: um servidor hostil de verdade (dublê de protocolo) que peça o arquivo sem o cliente ter pedido a instrução.** | Integração contra servidor MySQL hostil (ou dublê de protocolo) que pede `LOAD DATA LOCAL`; confirma que nada é enviado com e sem a flag. |
-| C1c | O que o `mysql2` faz com `ssl` desligado e com `verify-ca`. **MEDIDO em 08/10/2026: `disable` conecta sem TLS (com a opção `ssl` omitida); `prefer` e `require` conectam com TLS_AES_256_GCM_SHA384; `verify-ca` falha com certificado autoassinado, como esperado.** **PROPOSTA**: no modo `disable`, simplesmente **omitir** a opção `ssl` em vez de passar `false`. | Integração contra MySQL sem TLS (modo `disable`, opção omitida) e contra MySQL com CA autoassinada (modo `verify-ca`), registrando conecta/recusa em cada combinação. |
-| C1d | Se `MAX_EXECUTION_TIME` também interrompe a **espera por trava de metadados** (não só a execução). **MEDIDO em 08/10/2026: atrás de um `ALTER TABLE` pendurado, o `SELECT` falhou após cerca de 5 s (erro 1205, `lock_wait_timeout`) em vez de ficar pendurado. NÃO MEDIDO isoladamente: se `MAX_EXECUTION_TIME` sozinho também interromperia essa espera.** | Integração com um `ALTER TABLE` pendurado numa segunda sessão (trava de metadados presa) enquanto o `SELECT` com a dica roda; registra se o `SELECT` morre no tempo ou espera junto. |
-| C1e | Se o `standalone` do app leva o `mysql2` completo. **MEDIDO em 08/10/2026: o build `standalone` leva o `mysql2` (job `standalone-leva-mysql2` verde).** | Build do app (`pnpm build`) + `node server.js` abrindo uma conexão MySQL de teste; registra `MODULE_NOT_FOUND` ou sucesso. Versão e licença do `mysql2` conferidas ao adicionar: 3.24.5, MIT. |
-| C1f | Quanto custa a consulta de catálogo num banco de WordPress de verdade (milhares de colunas por plugins). **MEDIDO em 08/10/2026 num banco sintético de 300 tabelas e 9.300 colunas: 71 ms. NÃO MEDIDO: uma cópia de WordPress real.** | Integração contra cópia de um WP real: tempo de `listarTabelas` no PG-equivalente e no MySQL, com e sem filtro de tabela. |
-| C1g | Se o catálogo do MySQL de verdade respeita os privilégios do usuário. **MEDIDO em 08/10/2026: um usuário só com SELECT numa view enxerga só essa view.** | Integração com usuário só-`SELECT`-em-uma-view: `listarTabelas` devolve só ela ou o banco inteiro; registra o observado. |
+| C1a | If `START TRANSACTION READ ONLY` refuses to write to a **MyISAM** table. **MEASURED on 10/08/2026 (MySQL 8.0): INSERT was refused (error 1792) in InnoDB and also in MyISAM, with 0 rows written.** | Integration against MySQL 8 with a MyISAM table: tries `INSERT` inside `START TRANSACTION READ ONLY` and logs whether it is refused or written. |
+| C1b | If the driver `mysql2`, speaking to a hostile server that asks for `LOAD DATA LOCAL INFILE`, delivers the file from the client machine. Defense **PROPOSAL**: remove the flag with `flags: ["-LOCAL_FILES"]` — **MEASURED on 10/08/2026: the driver accepts `flags: ["-LOCAL_FILES"]`; the `LOAD DATA LOCAL INFILE` instruction was rejected with and without the flag (the `mysql2` requires `streamFactory`). UNMETERED: a real hostile server (protocol double) that requests the file without the client having requested the instruction.** | Integration against hostile MySQL server (or protocol double) that asks for `LOAD DATA LOCAL`; confirms that nothing is sent with and without the flag. |
+| C1c | What does `mysql2` do with `ssl` off and with `verify-ca`. **MEASURED on 10/08/2026: `disable` connects without TLS (with the `ssl` option omitted); `prefer` and `require` connect with TLS_AES_256_GCM_SHA384; `verify-ca` fails with self-signed certificate, as expected.** **PROPOSAL**: in `disable` mode, simply **omit** the `ssl` option instead of passing `false`. | Integration against MySQL without TLS (`disable` mode, option omitted) and against MySQL with self-signed CA (`verify-ca` mode), recording connect/refuse in each combination. |
+| C1d | If `MAX_EXECUTION_TIME` also stops **waiting for metadata lock** (not just execution). **MEASURED on 10/08/2026: Behind a hanging `ALTER TABLE`, the `SELECT` failed after about 5 s (error 1205, `lock_wait_timeout`) instead of hanging. NOT MEASURED alone: if `MAX_EXECUTION_TIME` alone would also stop this wait.** | Integration with a `ALTER TABLE` hanging in a second session (metadata lock stuck) while the `SELECT` with the tip runs; records whether `SELECT` dies in time or waits together. |
+| C1e | If the app's `standalone` takes the full `mysql2`. **MEASURED on 10/08/2026: build `standalone` takes `mysql2` (job `standalone-leva-mysql2` green).** | App build (`pnpm build`) + `node server.js` opening a test MySQL connection; registers `MODULE_NOT_FOUND` or success. `mysql2` version and license checked by adding: 3.24.5, MIT. |
+| C1f | How much does it cost to consult a catalog on a real WordPress database (thousands of columns via plugins). **MEASURED on 10/08/2026 on a synthetic database of 300 tables and 9,300 columns: 71 ms. UNMEASURED: a copy of WordPress real.** | Integration against copying a real WP: `listarTabelas` time in PG-equivalent and MySQL, with and without table filter. |
+| C1g | Whether the MySQL catalog truly respects user privileges. **MEASURED on 10/08/2026: a user using only SELECT on a view only sees that view.** | Integration with user only-`SELECT`-in-one-view: `listarTabelas` returns just her or the entire database; records what is observed. |
 
-Tudo marcado **INFERIDO** nesta spec vira CONFIRMADO ou é corrigido pelo mesmo teste de
-integração; nada disso entra em código antes disso.
+Everything marked **INFERRED** in this spec becomes CONFIRMED or is corrected by the same test
+integration; none of this goes into code before then.
 
-### Medições feitas depois da proposta (CI do fork do autor, MySQL 8.0, 08/10/2026)
+### Measurements made after the proposal (CI of the author's fork, MySQL 8.0, 10/08/2026)
 
-- Somente-leitura: o INSERT dentro de `START TRANSACTION READ ONLY` é recusado (erro 1792) em InnoDB e também em MyISAM, com 0 linhas gravadas. O temor de que o MyISAM ignorasse o READ ONLY não se confirmou.
-- `LOAD DATA LOCAL`: recusado com a flag `-LOCAL_FILES` e também sem ela (o `mysql2` exige `streamFactory`).
-- TLS: `disable` conecta sem TLS; `prefer` e `require` conectam com TLS_AES_256_GCM_SHA384; `verify-ca` falha com certificado autoassinado, como esperado.
-- Trava de metadados: atrás de um `ALTER TABLE`, o SELECT falhou após cerca de 5 s (erro 1205) em vez de ficar pendurado.
-- Tempo limite: com `max_execution_time=10000`, `select sleep(25)` terminou em cerca de 10 s, sem erro.
-- Catálogo: 300 tabelas e 9.300 colunas em 71 ms; um usuário só com SELECT numa view enxerga só essa view.
-- Aviso de privilégio: view só-SELECT = sem aviso; `banco.*` = "lê o banco inteiro"; SELECT+INSERT = "pode escrever"; `root` = os dois avisos.
-- Acento: `'joao'` contém `'João Silva'` (a collation padrão ignora acento e maiúscula, como a spec previa).
-- Empacotamento: o build `standalone` do app leva o `mysql2`.
+- Read-only: INSERT inside `START TRANSACTION READ ONLY` is refused (error 1792) in InnoDB and also in MyISAM, with 0 rows written. The fear that MyISAM would ignore READ ONLY was not confirmed.
+- `LOAD DATA LOCAL`: rejected with the flag `-LOCAL_FILES` and also without it (`mysql2` requires `streamFactory`).
+- TLS: `disable` connects without TLS; `prefer` and `require` connect with TLS_AES_256_GCM_SHA384; `verify-ca` fails with self-signed certificate, as expected.
+- Metadata hang: behind a `ALTER TABLE`, the SELECT failed after about 5 s (error 1205) instead of hanging.
+- Timeout: with `max_execution_time=10000`, `select sleep(25)` finished in about 10 s, no error.
+- Catalog: 300 tables and 9,300 columns in 71 ms; a user with just SELECT on a view only sees that view.
+- Privilege warning: view-only-SELECT = no warning; `banco.*` = "reads the entire bank"; SELECT+INSERT = "can write"; `root` = both warnings.
+- Accent: `'joao'` contains `'João Silva'` (the default collation ignores accent and capitalization, as the spec provides).
+- Packaging: build `standalone` of the app takes `mysql2`.
 
-Estas medições respondem a itens que a versão anterior da spec chamava de "não medido". Continuam NÃO medidos: MariaDB, MySQL 5.7, TLS verify-full com certificado válido, um servidor MySQL hostil de verdade (dublê de protocolo), uma cópia de WordPress real, `MAX_EXECUTION_TIME` isolado da espera por trava de metadados, e a prova numa VPS.
+These measurements respond to items that the previous version of the spec called "unmeasured". Still NOT measured: MariaDB, MySQL 5.7, TLS verify-full with valid certificate, a real hostile MySQL server (protocol double), a copy of real WordPress, `MAX_EXECUTION_TIME` isolated from waiting for metadata lock, and the proof on a VPS.
 
-## Decisões
+## Decisions
 
-| # | Tema | Decisão |
+| # | Theme | Decision |
 |---|---|---|
-| D1 | Escopo da fase 1 | Só `mysql` via `mysql2/promise` (JS puro, sem binding nativo — INFERIDO, documentação, não medido — não quebra a lei de packaging). MariaDB **NÃO** é alias sem custo: ela usa `max_statement_time` (**em segundos**) e não conhece `MAX_EXECUTION_TIME` — INFERIDO (documentação, não medido). MariaDB continua fora da fase 1; a entrada dela exige essa adaptação. |
-| D2 | O que continua e o que muda | Cadastro por organização, senha AES-GCM (`AI_CRED_AES_KEY`), guarda de host, tetos por conexão (`lib/external-db/limites.ts`), auditoria sem PII/valores de filtro, RLS (select = membro; escrita = `admin`). Contrato aditivo e compatível; a única mudança de comportamento é a de conexões CRIADAS depois (nascem com a lista vazia — ver "Fontes liberadas"). O que **muda**: a view `_safe` (ganha `db_type`, `last_test_aviso`, `source_mode`, `sources_count`), o `Acesso` (devolve dialeto em vez de `pg.Pool`, desde a Fatia 2a), as chamadas internas das rotas e tools, e o metadata do `audit()` de criação (ganha `db_type` + `source_mode`). |
-| D3 | Colunas novas | Quatro colunas em `external_db_connections`, em **duas migrations**: Fatia 2a (`source_mode text not null default 'all'` com `CHECK (source_mode in ('all','list'))`, `sources jsonb not null default '[]'` com `CHECK (jsonb_typeof(sources) = 'array')` + teto de tamanho) e Fatia 4a (`db_type text not null default 'postgres'` com `CHECK (db_type in ('postgres','mysql'))`, `last_test_aviso text` anulável, o aviso de privilégio da D5). Postgres existente não sente nada (defaults cobrem). `sources_count` NÃO é coluna da tabela: é a expressão `jsonb_array_length(sources)` na view `_safe`; as quatro colunas da tabela são as listadas. |
-| D4 | Núcleo | Interface **`Dialeto`** atrás do mesmo contrato: `consultar`, `listarTabelas`, `descreverTabela`, `colunasDaTabela`, `lerTabela`, `testar`, `fechar`. A interface nasce na Fatia 2a com os métodos de leitura (`listarTabelas`, `colunasDaTabela`, `lerTabela`) e `catalogoCompleto` (só para a tela de marcação, administrador), ligada à conexão (pool + regra de fontes), e cresce na Fatia 3 (`consultar`, `testar`, `fechar` e a escolha pelo `db_type`). O `Acesso` de `lib/external-db/acesso.ts` passa a devolver o **dialeto** no lugar de `pool: pg.Pool` (`acesso.ts:26-28`, CONFIRMADO que hoje devolve o pool) — isso já vale na Fatia 2a. O contrato HTTP e o das tools MCP é **aditivo e compatível: nada que existe muda de forma** (o que se soma está em "API"); **as chamadas internas mudam** (lista em "Núcleo" abaixo). |
-| D5 | Somente leitura no MySQL | Quatro camadas: (1) `START TRANSACTION READ ONLY`; (2) só gerar `SELECT` em `montarConsulta()`; (3) operar com usuário MySQL `GRANT SELECT` apenas; (4) **PROPOSTA — decisão do mantenedor**: ao testar a conexão, rodar `SHOW GRANTS` e, se o usuário tiver mais que `SELECT`, gravar um aviso legível na coluna nova `last_test_aviso` (exposta na view e mostrada na tela como aviso amarelo, separado do erro) — por exemplo "este usuário pode escrever; crie um usuário só de leitura". Motivo: quem cola a senha do `wp-config` de um WordPress está colando um usuário com todos os poderes. A garantia final para MyISAM é **NÃO MEDIDO (C1a)**. Regras de leitura do `SHOW GRANTS` (NÃO MEDIDO, a medir na integração): o usuário é considerado escritor se QUALQUER linha trouxer `ALL PRIVILEGES` ou um destes privilégios fora de `SELECT`/`USAGE`: INSERT, UPDATE, DELETE, CREATE, DROP, ALTER, INDEX, TRUNCATE, GRANT OPTION, FILE, SUPER, PROCESS, EXECUTE, CREATE ROUTINE, ALTER ROUTINE, TRIGGER, EVENT, LOCK TABLES; `GRANT USAGE` sozinho não é aviso; linha de role (`GRANT role TO user`) é NÃO MEDIDO — havendo role, o teste grava "não consegui conferir os papéis; confirme que o usuário só lê". Quem falhar ao rodar `SHOW GRANTS` (sem permissão) não derruba o teste de conexão: grava "não consegui conferir os privilégios". Leitura ampla demais (ver "O que o agente consegue ver") também é aviso: `SELECT` em `*.*` ou em `banco.*` grava "este usuário lê o banco inteiro; libere só as views que o agente deve ver". Isso é uma ajuda, não a garantia (a garantia continuam as camadas 1 a 3). |
-| D6 | WordPress | Sem código WP no núcleo. Receita no guia dentro da janela de conexão (Fatia 4b): expor `view_imoveis_disponiveis` achatada; o agente lê a view. |
-| D7 | Fontes liberadas | **DECIDIDA nesta proposta**: o MySQL só sai com a lista — o administrador marca, por conexão, quais tabelas/views (e quais colunas) o assistente e a grade podem ler. Entra primeiro nas fatias 2a/2b, só com PostgreSQL; o MySQL (4a/4b) vem depois e já nasce com ela. Resolve custo (a lista inteira deixava de voltar ao modelo) e exposição (`wp_users` fora da vista). Consulta salva e cópia em cache ficam de fora (ver "Fora de escopo"). Detalhe em "Fontes liberadas". |
+| D1 | Phase 1 Scope | Only `mysql` via `mysql2/promise` (pure JS, no native binding — INFERRED, documentation, not measured — does not break the packaging law). MariaDB is **NOT** a costless alias: it uses `max_statement_time` (**in seconds**) and does not know `MAX_EXECUTION_TIME` — INFERRED (documentation, not measured). MariaDB remains out of phase 1; her entry requires this adaptation. |
+| D2 | What continues and what changes | Registration by organization, AES-GCM password (`AI_CRED_AES_KEY`), host guard, ceilings per connection (`lib/external-db/limites.ts`), audit without PII/filter values, RLS (select = member; write = `admin`). Addendum and compatible contract; the only change in behavior is that of connections CREATED later (they are born with an empty list — see "Released sources"). What **changes**: the view `_safe` (gains `db_type`, `last_test_aviso`, `source_mode`, `sources_count`), the `Acesso` (returns dialect instead of `pg.Pool`, since Slice 2a), the internal calls of routes and tools, and the `audit()` metadata of creation (gains `db_type` + `source_mode`). |
+| D3 | New columns | Four columns in `external_db_connections`, in **two migrations**: Slice 2a (`source_mode text not null default 'all'` with `CHECK (source_mode in ('all','list'))`, `sources jsonb not null default '[]'` with `CHECK (jsonb_typeof(sources) = 'array')` + size ceiling) and Slice 4a (`db_type text not null default 'postgres'` with `CHECK (db_type in ('postgres','mysql'))`, `last_test_aviso text` nullable, the D5 privilege notice). Existing Postgres doesn't feel anything (defaults cover). `sources_count` is NOT a table column: it is the expression `jsonb_array_length(sources)` in the view `_safe`; the four columns of the table are as listed. |
+| D4 | Core | Interface **`Dialeto`** behind the same contract: `consultar`, `listarTabelas`, `descreverTabela`, `colunasDaTabela`, `lerTabela`, `testar`, `fechar`. The interface is born in Slice 2a with the reading methods (`listarTabelas`, `colunasDaTabela`, `lerTabela`) and `catalogoCompleto` (only for the marking screen, administrator), linked to the connection (pool + font rule), and grows in Slice 3 (`consultar`, `testar`, `fechar` and the choice of `db_type`). The `Acesso` of `lib/external-db/acesso.ts` starts to return the **dialect** in place of `pool: pg.Pool` (`acesso.ts:26-28`, CONFIRMED that today returns the pool) — this already applies in Slice 2a. The HTTP contract and the MCP tools contract are **additive and compatible: nothing that exists changes its form** (what adds up is in "API"); **internal calls change** (list under "Core" below). |
+| D5 | Read-only in MySQL | Four layers: (1) `START TRANSACTION READ ONLY`; (2) only generate `SELECT` in `montarConsulta()`; (3) operate with MySQL user `GRANT SELECT` only; (4) **PROPOSAL — maintainer's decision**: when testing the connection, run `SHOW GRANTS` and, if the user has more than `SELECT`, write a readable warning in the new column `last_test_aviso` (exposed in the view and shown on the screen as a yellow warning, separate from the error) — for example "this user can write; create a read-only user". Reason: whoever pastes the `wp-config` password from a WordPress is pasting a user with all powers. The final guarantee for MyISAM is **UNMEASURED (C1a)**. `SHOW GRANTS` reading rules (NOT MEASURED, to be measured during integration): the user is considered a writer if ANY line contains `ALL PRIVILEGES` or one of these privileges outside of `SELECT`/`USAGE`: INSERT, UPDATE, DELETE, CREATE, DROP, ALTER, INDEX, TRUNCATE, GRANT OPTION, FILE, SUPER, PROCESS, EXECUTE, CREATE ROUTINE, ALTER ROUTINE, TRIGGER, EVENT, LOCK TABLES; `GRANT USAGE` alone is not a warning; role line (`GRANT role TO user`) is UNMEASURED — if there is role, the test records "I was unable to check the roles; confirm that the user only reads". Anyone who fails to run `SHOW GRANTS` (without permission) does not drop the connection test: it records "I was unable to check the privileges". Reading too wide (see "What the agent can see") is also a warning: `SELECT` in `*.*` or in `banco.*` writes "this user reads the entire database; only release the views that the agent should see". This is a help, not the guarantee (the guarantee continues layers 1 to 3). |
+| D6 | WordPress | No WP code in core. Recipe in the guide inside the connection window (Slice 4b): expose `view_imoveis_disponiveis` flattened; the agent reads the view. |
+| D7 | Sources released | **DECIDED in this proposal**: MySQL only comes out with the list — the administrator selects, per connection, which tables/views (and which columns) the assistant and the grid can read. Enter slices 2a/2b first, only with PostgreSQL; MySQL (4a/4b) comes later and is already born with it. Solves cost (the entire list stopped returning to the model) and exposure (`wp_users` out of sight). Saved query and cached copy are left out (see "Out of scope"). Detail in "Released sources". |
 
-## Superfície
+## Surface
 
-### Schema (tripla, Lei em `CLAUDE.md`)
+### Schema (triple, Law in `CLAUDE.md`)
 
-- **Duas migrations** (nunca editar a `0372`): (a) Fatia 2a — `add column source_mode`,
-  `add column sources`, CHECKs de vocabulário do `source_mode`, forma do array e teto de
-  tamanho; (b) Fatia 4a — `add column db_type`, `add column last_test_aviso`, CHECK de
-  vocabulário do `db_type`. Cada uma com cabeçalho `-- manifest: <o quê e por quê>`.
-  Sem número escrito na spec: usar `pnpm checar:colisao-de-migration` (`package.json:33`,
-  CONFIRMADO). `MANIFEST.md` é histórico — **não** recebe linha nova.
-- Apêndice **idempotente** por migration em `supabase/baseline.sql`, **DEPOIS da última redefinição da
-  view** (hoje em `baseline.sql:47870-47882`, CONFIRMADO na `main`: `drop view` + `create view` +
-  `revoke all ... from anon` + `grant select ... to authenticated`). Cada apêndice recria a
-  view com as suas colunas no **FIM** da lista de colunas (Fatia 2a: `source_mode` e
-  `sources_count`; Fatia 4a: `db_type` e `last_test_aviso`) e **reemite** o `revoke` e o
-  `grant`. A view recriada parte DESSA definição de 20 colunas (com `customer_key_*` do
-  #2280) — perdê-las apagaria o filtro por cliente da tela. Todas as regras de forma (tripla com apêndice, `-- manifest:`, `revoke`/`grant`
-  reemitidos, colunas novas no FIM) valem para as duas.
-- RLS inalterada (select = membro; escrita = `admin`).
-- Dados existentes: sem backfill além dos defaults (`postgres`, `null`, `all`, `'[]'`).
-- ADR-0002: coluna nova em tabela que **já está no baseline desde a 0372** não cria tabela
-  de módulo — segue a tripla normal; a ADR-0002 trata de tabelas **novas** de módulo
-  (função provisionadora), então não se aplica aqui.
+- **Two migrations** (never edit `0372`): (a) Slice 2a — `add column source_mode`,
+  `add column sources`, CHECKs of `source_mode` vocabulary, array shape and ceiling
+  size; (b) Slice 4a — `add column db_type`, `add column last_test_aviso`, CHECK
+  `db_type` vocabulary. Each with header `-- manifest: <o quê e por quê>`.
+  No number written in the spec: use `pnpm checar:colisao-de-migration` (`package.json:33`,
+  CONFIRMED). `MANIFEST.md` is historical — **doesn't** receive new line.
+- Appendix **idempotent** by migration to `supabase/baseline.sql`, **AFTER last reset of
+  view** (today at `baseline.sql:47870-47882`, CONFIRMED at `main`: `drop view` + `create view` +
+  `revoke all ... from anon` + `grant select ... to authenticated`). Each appendix recreates the
+  view with its columns at the **END** of the column list (Slice 2a: `source_mode` and
+  `sources_count`; Slice 4a: `db_type` and `last_test_aviso`) and **reissues** the `revoke` and the
+  `grant`. The recreated view starts from THIS 20-column definition (with `customer_key_*` from
+  #2280) — losing them would erase the customer filter from the screen. All shape rules (triple with appendix, `-- manifest:`, `revoke`/`grant`
+  reissued, new columns at the END) are valid for both.
+- RLS unchanged (select = member; write = `admin`).
+- Existing data: no backfill other than defaults (`postgres`, `null`, `all`, `'[]'`).
+- ADR-0002: new column in a table that **is already in the baseline since 0372** does not create a table
+  of module — follows the normal triple; ADR-0002 deals with **new** module tables
+  (provisioning function), so it does not apply here.
 
-Onde a lista de colunas está copiada à mão (a view hoje tem 20 colunas — `id`,
+Where the list of columns is copied by hand (the view today has 20 columns — `id`,
 `organization_id`, `label`, `host`, `port`, `database_name`, `username`, `ssl_mode`,
 `enabled`, `max_rows`, `max_filters`, `max_response_bytes`, `customer_key_column`,
 `customer_key_kind`, `last_tested_at`, `last_test_ok`, `last_test_error`, `created_by`,
-`created_at`, `updated_at` — CONFIRMADO na migration 0558 e no `baseline.sql`; cada lista
-abaixo ganha `db_type`, `last_test_aviso`, `source_mode` e `sources_count`):
+`created_at`, `updated_at` — CONFIRMED in migration 0558 and `baseline.sql`; each list
+below wins `db_type`, `last_test_aviso`, `source_mode` and `sources_count`):
 
-| Arquivo | Lista |
+| Archive | List |
 |---|---|
-| `app/api/v1/external-db/connections/route.ts:36-37` | `COLUNAS_SEGURAS` (as 20 colunas; lista + `.select` + retorno do insert) |
-| `app/api/v1/external-db/connections/[id]/route.ts:34-35` | `COLUNAS_SEGURAS` (as 20 colunas; GET + retorno do PATCH) |
-| `app/app/integracao-dados/page.tsx:25-26` | `COLUNAS_SEGURAS` da lista (as 20 colunas) |
-| `app/app/integracao-dados/[id]/page.tsx:31` | `.select("id, label, host, port, database_name, username, ssl_mode, enabled")` (só 8 — o detalhe não carrega o resto) |
-| `hooks/external-db/useConexoesExternas.ts:10-31,59-73` | `ConexaoExternaRow` e `EntradaDeConexao` (tipos que espelham as colunas, já com `customer_key_*`) |
-| `lib/mcp/tools/dados-externos.ts:101-106` | **Precisa (campo `motor`)**: o `.select("id, label")` passa a incluir `db_type`, para o `motor` acompanhar o objeto `conexao` das duas tools e cada item da lista de `conexao_ambigua` |
+| `app/api/v1/external-db/connections/route.ts:36-37` | `COLUNAS_SEGURAS` (the 20 columns; list + `.select` + insert return) |
+| `app/api/v1/external-db/connections/[id]/route.ts:34-35` | `COLUNAS_SEGURAS` (the 20 columns; GET + PATCH return) |
+| `app/app/integracao-dados/page.tsx:25-26` | `COLUNAS_SEGURAS` of the list (the 20 columns) |
+| `app/app/integracao-dados/[id]/page.tsx:31` | `.select("id, label, host, port, database_name, username, ssl_mode, enabled")` (only 8 — the detail does not carry the rest) |
+| `hooks/external-db/useConexoesExternas.ts:10-31,59-73` | `ConexaoExternaRow` and `EntradaDeConexao` (types that mirror the columns, already with `customer_key_*`) |
+| `lib/mcp/tools/dados-externos.ts:101-106` | **Need (field `motor`)**: `.select("id, label")` now includes `db_type`, so that `motor` can accompany the object `conexao` of the two tools and each item in the list of `conexao_ambigua` |
 
-O `audit()` de `external_db_connection.created` (`connections/route.ts:143-151`,
-CONFIRMADO metadata `{label, host, port, ssl_mode}`) passa a gravar `db_type` e `source_mode` no metadata.
+The `audit()` of `external_db_connection.created` (`connections/route.ts:143-151`,
+CONFIRMED metadata `{label, host, port, ssl_mode}`) starts recording `db_type` and `source_mode` in the metadata.
 
-### Núcleo `lib/external-db/`
+### Core `lib/external-db/`
 
-| Arquivo | Mudança |
+| Archive | Change |
 |---|---|
-| `types.ts` | `TipoBanco = "postgres" \| "mysql"` (símbolo novo); campo `dbType` em `ConexaoExterna`. `ModoTls` inalterado. |
-| `lib/external-db/dialetos/mysql/conexao.ts` (novo) | Pool `mysql2/promise` por conexão; `testarConexao` com `SELECT 1` descartável; `SHOW GRANTS` do aviso de privilégio (D5). Pasta própria para não confundir com `conexao.ts`. |
-| `lib/external-db/dialetos/mysql/introspeccao.ts` (novo) | Mesmo contrato `TabelaExterna`; ver seção de introspecção. |
-| `lib/external-db/dialetos/mysql/leitura.ts` (novo) | `montarConsulta()` do dialeto: crase, `?`, `ESCAPE '!'`; expressão completa em "`contem` / `comeca_com` no MySQL". |
-| `conexao.ts` | Vira **fachada**: escolhe o dialeto pelo `dbType`. Chave do pool: hoje `chaveDaConexao` = id, versão (`updated_at`), host, porta, banco, usuário e modo TLS (`conexao.ts:35-37`, CONFIRMADO) — a fase 1 só **ACRESCENTA** `dbType`. `fecharPool(id)` e `fecharTodosOsPools()` passam a derrubar o pool do dialeto da conexão (e todos os dialetos, no plural). Chamadores de `fecharTodosOsPools` hoje: só `lib/external-db/conexao.test.ts:3,27` (CONFIRMADO por `grep` em lib/app/workers/tests/hooks na `main` `17a67d3da`) — nenhum chamador de produto muda. |
-| `introspeccao.ts` / `leitura.ts` | Viram fachada pelo `dbType`. Os testes PostgreSQL atuais (`leitura.test.ts`, `introspeccao.test.ts`, `conexao.test.ts`, `credenciais.test.ts`, `guardas.test.ts`, `schemas.test.ts`) continuam como estão. |
-| `acesso.ts` | Devolve `{ ok: true; conexao; dialeto }` em vez de `{ ...; pool: pg.Pool }` (já na Fatia 2a). Revalidação de host e gate do módulo inalterados. |
-| `schemas.ts` | `db_type` entra **SÓ na criação** (`criarConexaoSchema`); porta padrão depende do motor (`3306`/`5432`) e isso exige transformação **depois do `parse`**, porque `.default(5432)` hoje é fixo (`schemas.ts:70`) e os schemas são `.strict()` (`schemas.ts:82,105`, CONFIRMADO). `customer_key_column` + `customer_key_kind` (coluna + `phone`|`email`, os dois juntos ou nenhum — `schemas.ts:46-47,51-63,79-80`, CONFIRMADO) entram nos dois schemas sem mudar essa regra. **PROPOSTA — decisão do mantenedor**: `db_type` é imutável depois de criado (`atualizarConexaoSchema` não o aceita; trocar de motor = apagar e criar), e na tela o seletor de motor fica desabilitado ao editar. |
-| `credenciais.ts` | Lê e devolve `db_type`. Cifra inalterada. |
+| `types.ts` | `TipoBanco = "postgres" \| "mysql"` (new symbol); field `dbType` in `ConexaoExterna`. `ModoTls` unchanged. |
+| `lib/external-db/dialetos/mysql/conexao.ts` (new) | Pool `mysql2/promise` per connection; `testarConexao` with disposable `SELECT 1`; `SHOW GRANTS` of the privilege warning (D5). Own folder not to be confused with `conexao.ts`. |
+| `lib/external-db/dialetos/mysql/introspeccao.ts` (new) | Same contract `TabelaExterna`; see introspection section. |
+| `lib/external-db/dialetos/mysql/leitura.ts` (new) | `montarConsulta()` from dialect: crasis, `?`, `ESCAPE '!'`; full expression in "`contem` / `comeca_com` in MySQL". |
+| `conexao.ts` | Turn **facade**: choose the dialect using `dbType`. Pool key: today `chaveDaConexao` = id, version (`updated_at`), host, port, bank, user and TLS mode (`conexao.ts:35-37`, CONFIRMED) — phase 1 only **ADD** `dbType`. `fecharPool(id)` and `fecharTodosOsPools()` proceed to drop the connection's dialect pool (and all dialects, plural). `fecharTodosOsPools` callers today: `lib/external-db/conexao.test.ts:3,27` only (CONFIRMED by `grep` in lib/app/workers/tests/hooks at `main` `17a67d3da`) — no product callers change. |
+| `introspeccao.ts` / `leitura.ts` | They saw a facade by `dbType`. Current PostgreSQL tests (`leitura.test.ts`, `introspeccao.test.ts`, `conexao.test.ts`, `credenciais.test.ts`, `guardas.test.ts`, `schemas.test.ts`) remain as is. |
+| `acesso.ts` | Returns `{ ok: true; conexao; dialeto }` instead of `{ ...; pool: pg.Pool }` (already in Slice 2a). Revalidation of unchanged host and module gate. |
+| `schemas.ts` | `db_type` enters **ONLY at creation** (`criarConexaoSchema`); default port depends on the engine (`3306`/`5432`) and this requires transformation **after `parse`**, because `.default(5432)` today is fixed (`schemas.ts:70`) and the schemas are `.strict()` (`schemas.ts:82,105`, CONFIRMED). `customer_key_column` + `customer_key_kind` (column + `phone`|`email`, both together or neither — `schemas.ts:46-47,51-63,79-80`, CONFIRMED) enter both schemas without changing this rule. **PROPOSAL — maintainer's decision**: `db_type` is immutable once created (`atualizarConexaoSchema` does not accept it; changing engine = delete and create), and on the screen the engine selector is disabled when editing. |
+| `credenciais.ts` | Reads and returns `db_type`. Unchanged figure. |
 
-Arquivos que chamam hoje com `pg.Pool` e mudam de chamada interna (CONFIRMADO abrindo cada um):
+Files that call today with `pg.Pool` and change their internal call (CONFIRMED by opening each one):
 
-| Arquivo | Uso hoje |
+| Archive | I use it today |
 |---|---|
 | `app/api/v1/external-db/connections/[id]/schemas/route.ts:18,49` | `listarTabelas(acesso.pool)` |
-| `app/api/v1/external-db/connections/[id]/tables/[schema]/[tabela]/route.ts:19-20,70,92` | `colunasDaTabela(acesso.pool, ...)` e `lerTabela(acesso.pool, ...)` |
-| `app/api/v1/external-db/connections/[id]/test/route.ts:20,58` | `testarConexao(leitura.conexao)` (recebe a conexão, não o pool — muda pela fiação do dialeto; grava `last_tested_*`, `last_test_error` e `last_test_aviso` conforme o retorno do `testar`) |
-| `app/api/v1/external-db/connections/[id]/route.ts:22,153,200` | `fecharPool(id)` no PATCH (quando muda credencial/destino) e no DELETE |
-| `lib/mcp/tools/dados-externos.ts` | `abrirAcesso()` + `listarTabelas` / `colunasDaTabela` / `lerTabela` com `acesso.pool` (descrever: `abrirAcesso` ~linha 231, `listarTabelas` ~linha 236; consultar: `abrirAcesso` ~linha 342, `listarTabelas` ~linha 428, `colunasDaTabela` ~linhas 419/441, `lerTabela` ~linha 483) |
-| `lib/mcp/tools/dados-externos.test.ts:3-11,71` | Simula `acesso`, `introspeccao` e `leitura` (`pool: {} as never`) |
-| `tests/unit/valor-de-filtro-nao-vai-ao-audit.test.ts:26-39` | Simula os mesmos três módulos |
-| `lib/instalacao/modulos.test.ts:13,116-127` | Simula o gate do módulo via `abrirAcesso()` com o módulo desligado |
+| `app/api/v1/external-db/connections/[id]/tables/[schema]/[tabela]/route.ts:19-20,70,92` | `colunasDaTabela(acesso.pool, ...)` and `lerTabela(acesso.pool, ...)` |
+| `app/api/v1/external-db/connections/[id]/test/route.ts:20,58` | `testarConexao(leitura.conexao)` (receives connection, not pool — switches over dialect wiring; writes `last_tested_*`, `last_test_error`, and `last_test_aviso` as `testar` returns) |
+| `app/api/v1/external-db/connections/[id]/route.ts:22,153,200` | `fecharPool(id)` in PATCH (when credential/destination changes) and in DELETE |
+| `lib/mcp/tools/dados-externos.ts` | `abrirAcesso()` + `listarTabelas` / `colunasDaTabela` / `lerTabela` with `acesso.pool` (describe: `abrirAcesso` ~line 231, `listarTabelas` ~line 236; query: `abrirAcesso` ~line 342, `listarTabelas` ~line 428, `colunasDaTabela` ~lines 419/441, `lerTabela` ~line 483) |
+| `lib/mcp/tools/dados-externos.test.ts:3-11,71` | Simulates `acesso`, `introspeccao` and `leitura` (`pool: {} as never`) |
+| `tests/unit/valor-de-filtro-nao-vai-ao-audit.test.ts:26-39` | Simulates the same three modules |
+| `lib/instalacao/modulos.test.ts:13,116-127` | Simulates the module gate via `abrirAcesso()` with the module turned off |
 
-Mapeamento TLS MySQL (medido em C1c: F3): `disable→opção `ssl` omitida`,
+MySQL TLS Mapping (measured in C1c:F3): `disable→opção `ssl` omitida`,
 `prefer/require→{rejectUnauthorized:false}`, `verify-ca/verify-full→{rejectUnauthorized:true}`.
-Default continua `require`; `disable` só para rede local confiável.
+Default continues `require`; `disable` only for trusted local network.
 
-Retorno do `testar`: hoje `ResultadoDeTeste = { ok: true } | { ok: false; erro: string }`
-(`conexao.ts:149`, CONFIRMADO). Novo tipo: `{ ok: true; aviso?: string } | { ok: false; erro: string }`;
-o dialeto PostgreSQL nunca devolve `aviso`. A rota `/test` grava `last_test_aviso = aviso ?? null`
-(sucesso sem aviso limpa o aviso antigo) e `last_test_error = null` no sucesso; na FALHA grava
-`last_test_aviso = null` (sem conexão não há o que avisar).
+Return of `testar`: today `ResultadoDeTeste = { ok: true } | { ok: false; erro: string }`
+(`conexao.ts:149`, CONFIRMED). New type: `{ ok: true; aviso?: string } | { ok: false; erro: string }`;
+the PostgreSQL dialect never returns `aviso`. Route `/test` writes `last_test_aviso = aviso ?? null`
+(success without warning clears the old warning) and `last_test_error = null` on success; on FAIL it writes
+`last_test_aviso = null` (without connection there is nothing to warn about).
 
-### API `/api/v1/external-db/` (contrato aditivo e compatível)
+### API `/api/v1/external-db/` (additive and compatible contract)
 
-Mesmas rotas da Spec 20. O que se soma, sem quebrar nada que existe:
+Same routes as Spec 20. What adds up, without breaking anything that exists:
 
-- `POST /connections`: corpo ganha `db_type` (opcional; padrão `postgres`).
-- Respostas de lista, detalhe, criação e edição ganham `db_type` e `last_test_aviso` (e, pela Fatia 2a, `source_mode` e `sources_count`).
-- `POST /connections/:id/test` ganha `aviso` (texto opcional) na resposta — hoje devolve
-  `{ok:true, testado_em}` ou `{ok:false, erro, testado_em}` (`test/route.ts:81-83`, CONFIRMADO);
-  passa a devolver `{ok:true, testado_em, aviso?}` ou `{ok:false, erro, testado_em}`.
-- `PATCH` continua sem aceitar `db_type` (motor imutável).
+- `POST /connections`: body gets `db_type` (optional; default `postgres`).
+- List, detail, creation and editing responses get `db_type` and `last_test_aviso` (and, for Slice 2a, `source_mode` and `sources_count`).
+- `POST /connections/:id/test` gets `aviso` (optional text) in the answer — today returns
+  `{ok:true, testado_em}` or `{ok:false, erro, testado_em}` (`test/route.ts:81-83`, CONFIRMED);
+  returns `{ok:true, testado_em, aviso?}` or `{ok:false, erro, testado_em}`.
+- `PATCH` still does not accept `db_type` (immutable engine).
 
-Mudanças internas: Zod valida `db_type`; `POST/PATCH` validam o host antes de gravar (igual);
-`POST [id]/test` testa no dialeto da conexão e grava `last_tested_*`, `last_test_error` e
-`last_test_aviso` (erro truncado, sem segredo); `ok()`/`fail()`; `requireRole` (`admin` p/
-escrita); `audit()` em mutação **e** leitura (metadata sem PII, valores de filtro redigidos;
-criação ganha `db_type` + `source_mode`).
+Internal changes: Zod validates `db_type`; `POST/PATCH` validate the host before writing (same);
+`POST [id]/test` tests in the connection dialect and writes `last_tested_*`, `last_test_error` and
+`last_test_aviso` (truncated error, no secret); `ok()`/`fail()`; `requireRole` (`admin` p/
+writing); `audit()` mutating **and** reading (metadata without PII, filter values redacted;
+creation wins `db_type` + `source_mode`).
 
-### Tela `/app/integracao-dados`
+### Screen `/app/integracao-dados`
 
-- `FormularioDeConexao`: `Select` de motor (PostgreSQL / MySQL); porta sugere `5432`/`3306`
-  ao trocar o motor; resto idêntico (senha nunca exibida, limites, TLS, ativa/inativa).
-- Textos neutros quanto ao motor: `page.tsx:51` diz hoje "uma planilha em PostgreSQL" e
-  `ListaDeConexoes.tsx:111-113` diz "quando o seu outro sistema escreve num PostgreSQL"
-  (CONFIRMADO) — passam a "um banco PostgreSQL ou MySQL". Entradas novas no dicionário
-  (`lib/i18n/dicionario.ts`; idiomas: pt na chave, `es`, `en`, `zh-CN` — CONFIRMADO
-  `dicionario.ts` com `es:` e `lib/i18n/traducoes/{en,zh-CN}.json`).
-- O aviso amarelo do `last_test_aviso` fica ao lado da mensagem de teste de hoje: o cartão
-  mostra `last_test_error` em `ListaDeConexoes.tsx:158-160` (CONFIRMADO) e o botão `Testar`
-  em `ListaDeConexoes.tsx:174-181`; o formulário sugere "Use Testar para conferir o acesso"
-  (`FormularioDeConexao.tsx:205`, CONFIRMADO).
-- O #2280 já mexeu nesses dois arquivos (campo "Cliente nas conversas" no formulário,
-  `FormularioDeConexao.tsx:46-50,116-119,160-163,332-375`, e aviso de coluna ausente na lista,
-  `ListaDeConexoes.tsx:161-167`) — as fatias 2b e 4b partem desse desenho (ver "O filtro por
-  cliente (#2280) e as fontes liberadas são travas complementares").
-- Prova visual exigida (Definition of Done do `CLAUDE.md`, item 12): criar → testar →
-  explorar → grade, nos dois motores.
+- `FormularioDeConexao`: `Select` engine (PostgreSQL / MySQL); port suggests `5432`/`3306`
+  when changing the engine; rest identical (password never displayed, limits, TLS, active/inactive).
+- Engine-neutral texts: `page.tsx:51` says today "a spreadsheet in PostgreSQL" and
+  `ListaDeConexoes.tsx:111-113` says "when your other system writes to a PostgreSQL"
+  (CONFIRMED) — become "a PostgreSQL or MySQL database". New entries in the dictionary
+  (`lib/i18n/dicionario.ts`; languages: pt in key, `es`, `en`, `zh-CN` — CONFIRMED
+  `dicionario.ts` with `es:` and `lib/i18n/traducoes/{en,zh-CN}.json`).
+- `last_test_aviso`'s yellow notice is next to today's test message: the card
+  shows `last_test_error` in `ListaDeConexoes.tsx:158-160` (CONFIRMED) and the button `Testar`
+  at `ListaDeConexoes.tsx:174-181`; the form suggests "Use Test to check access"
+  (`FormularioDeConexao.tsx:205`, CONFIRMED).
+- #2280 has already touched these two files ("Customer in conversations" field on the form,
+`FormularioDeConexao.tsx:46-50,116-119,160-163,332-375`, and missing column warning in the list,
+  `ListaDeConexoes.tsx:161-167`) — slices 2b and 4b start from this drawing (see "The filter by
+  client (#2280) and the released sources are complementary locks").
+- Visual proof required (Definition of Done from `CLAUDE.md`, item 12): create → test →
+  explore → grid, on both engines.
 
-### Tools do agente (contrato aditivo e compatível: o formato não muda)
+### Agent Tools (additive and compatible contract: format does not change)
 
-`crm_describe_external_data` / `crm_query_external_data` ganham o campo `motor`, ficam presas
-às fontes liberadas (`describe` só lista as liberadas, com descrição, com teto de bytes) e
-passam a devolver `fonte_nao_liberada` e `sem_fontes_liberadas`; o formato dos campos que já
-existem não muda.
-Sem `connection_id`, regra atual (única ativa vence; várias pedem escolha). Aviso fixo de
-dado-não-confiável, `redigirParaAuditoria`, `motivoDoVazio` e "filtro sem resultado devolve
-vazio" (Spec 20) valem para os dois motores.
+`crm_describe_external_data` / `crm_query_external_data` win field `motor`, get stuck
+to the released sources (`describe` only lists the released ones, with description, with byte ceiling) and
+they start returning `fonte_nao_liberada` and `sem_fontes_liberadas`; the format of the fields that already
+exist does not change.
+Without `connection_id`, current rule (only active one wins; several ask for choice). Fixed notice of
+unreliable-data, `redigirParaAuditoria`, `motivoDoVazio` and "no result filter returns
+empty" (Spec 20) are valid for both engines.
 
-### Tempo limite e travas (PostgreSQL × MySQL)
+### Timeouts and crashes (PostgreSQL × MySQL)
 
-O PG aplica, **dentro da transação**, `set local statement_timeout`, `set local lock_timeout`
-e `set local idle_in_transaction_session_timeout` (`conexao.ts:134-137`, CONFIRMADO).
+The PG applies, **within the transaction**, `set local statement_timeout`, `set local lock_timeout`
+and `set local idle_in_transaction_session_timeout` (`conexao.ts:134-137`, CONFIRMED).
 
-| Trava PG | Equivalente MySQL (PROPOSTA) | Motivo |
+| PG Lock | MySQL equivalent (PROPOSAL) | Reason |
 |---|---|---|
-| `statement_timeout` (10 s) | `MAX_EXECUTION_TIME(10000)` — MEDIDO em 08/10/2026: `select sleep(25)` terminou em cerca de 10 s, sem erro. INFERIDO (documentação, não medido): só vale para `SELECT`, MySQL 5.7.8+. Aplicar **a cada vez que a conexão é emprestada do pool** (ou como dica `/*+ MAX_EXECUTION_TIME(10000) */` no `SELECT`), **NUNCA só na criação do pool**: `SET SESSION` fica preso na conexão reutilizada, ao contrário do `SET LOCAL`. | Evita que um `SELECT` pesado prenda o worker. |
-| `lock_timeout` | `SET SESSION lock_wait_timeout = 5` a cada empréstimo, junto com o tempo máximo de execução — MEDIDO em 08/10/2026 (F4): o que cortou a espera foi o `lock_wait_timeout` (~5 s, erro 1205); `MAX_EXECUTION_TIME` sozinho nessa espera NÃO foi medido. Cobre a espera por **trava de metadados** (por exemplo enquanto um `ALTER TABLE` roda no banco do cliente — o WordPress faz isso ao atualizar plugin; o padrão do servidor é muito longo). | Sem ela, um `ALTER` no banco de origem pendura a leitura até o padrão do servidor. |
-| `idle_in_transaction_session_timeout` | Sem equivalente direto — INFERIDO (documentação, não medido). Aceitar: leitura consistente do InnoDB (MVCC) não trava esperando lock de escrita. | Paridade aproximada sem custo. |
-| MyISAM (qualquer trava) | **MEDIDO**: o INSERT é recusado também em MyISAM. **NÃO MEDIDO**: o efeito das travas de leitura em MyISAM (INFERIDO, documentação: o MyISAM trava a tabela inteira na leitura). | Não prometer o que não se mediu. |
+| `statement_timeout` (10 s) | `MAX_EXECUTION_TIME(10000)` — MEASURED on 10/08/2026: `select sleep(25)` finished in about 10 s, without error. INFERRED (documentation, not measured): only valid for `SELECT`, MySQL 5.7.8+. Apply **every time the connection is borrowed from the pool** (or as a tip `/*+ MAX_EXECUTION_TIME(10000) */` on `SELECT`), **NEVER only when creating the pool**: `SET SESSION` is stuck on the reused connection, unlike `SET LOCAL`. | Prevents a heavy `SELECT` from trapping the worker. |
+| `lock_timeout` | `SET SESSION lock_wait_timeout = 5` for each loan, along with the maximum execution time — MEASURED on 10/08/2026 (F4): what cut the wait was `lock_wait_timeout` (~5 s, error 1205); `MAX_EXECUTION_TIME` alone in this wait was NOT measured. Covers the wait for **metadata lock** (for example while a `ALTER TABLE` runs on the client database — WordPress does this when updating plugin; the server default is too long). | Without it, a `ALTER` in the source database suspends the reading up to the server's default. |
+| `idle_in_transaction_session_timeout` | No direct equivalent — INFERRED (documentation, not measured). Accept: InnoDB read consistent (MVCC) does not hang waiting for write lock. | Approximate parity at no cost. |
+| MyISAM (any crash) | **MEASURED**: INSERT is also refused in MyISAM. **NOT MEASURED**: the effect of read locks in MyISAM (INFERRED, documentation: MyISAM locks the entire table on read). | Don't promise what hasn't been measured. |
 
-### Introspecção MySQL (`lib/external-db/dialetos/mysql/introspeccao.ts`)
+### MySQL Introspection (`lib/external-db/dialetos/mysql/introspeccao.ts`)
 
-Decisões (conferido o SQL do PG em `lib/external-db/introspeccao.ts:35-64`; o lado MySQL é
-INFERIDO — documentação, não medido):
+Decisions (checked the PG's SQL at `lib/external-db/introspeccao.ts:35-64`; the MySQL side is
+INFERRED — documentation, not measured):
 
-- A listagem fica presa ao banco da conexão: `table_schema = <database_name da conexão>`
-  (**parâmetro**, nunca concatenação). O MySQL **nunca** lista `information_schema`, `mysql`,
-  `performance_schema`, `sys` — sem isso o agente enxerga o catálogo do servidor.
-- `schema` da API = nome do banco; pedido com outro schema é recusado (`tabela_nao_encontrada`).
-- `SCHEMA` é palavra reservada no MySQL: o alias sai com crase (``as `schema` ``).
-- Colunas com alias em **minúscula** (o MySQL 8 devolveria MAIÚSCULA sem alias, e o `agrupar()`
-  do PG casa por nome exato); `coalesce(table_rows, 0)` porque view vem `NULL`;
-  chave primária por `statistics` com `index_name = 'PRIMARY'` ordenada por `seq_in_index`.
-- Observação: `lib/mcp/tools/dados-externos.ts:438` prefere o schema `public` e, sem ele,
-  pega a primeira candidata (`candidatas[0]`). No MySQL só existe um schema, então isso
-  funciona sem adaptação.
+- The listing is stuck to the connection bank: `table_schema = <database_name da conexão>`
+(**parameter**, never concatenation). MySQL **never** lists `information_schema`, `mysql`,
+`performance_schema`, `sys` — otherwise the agent sees the server catalog.
+- API `schema` = database name; request with another schema is refused (`tabela_nao_encontrada`).
+- `SCHEMA` is a reserved word in MySQL: the alias comes with a backtick (``as `schema` ``).
+- Aliased columns in **lowercase** (MySQL 8 would return UPPERCASE without alias, and `agrupar()`
+from PG house by exact name); `coalesce(table_rows, 0)` because view comes `NULL`;
+primary key by `statistics` with `index_name = 'PRIMARY'` ordered by `seq_in_index`.
+- Note: `lib/mcp/tools/dados-externos.ts:438` prefers schema `public`, and without it,
+takes the first candidate (`candidatas[0]`). In MySQL there is only one schema, so this
+works without adaptation.
 
-### `contem` / `comeca_com` no MySQL
+### `contem` / `comeca_com` in MySQL
 
-O PG faz (CONFIRMADO em `lib/external-db/leitura.ts:81-86`):
+The PG does (CONFIRMED in `lib/external-db/leitura.ts:81-86`):
 
 ```sql
 replace(lower(cast("col" as text)), ' ', '') like $1 escape '\'
 ```
 
-O dialeto MySQL faz (INFERIDO — documentação, não medido):
+The MySQL dialect does (INFERRED — documentation, not measured):
 
 ```sql
 replace(lower(cast(`col` as char)), ' ', '') like ? escape '!'
 ```
 
-Trocas em relação ao PG: `cast(col as text)` vira `cast(col as char)` (o MySQL não tem
-`text` como alvo de `cast` e não tem `ILIKE` — INFERIDO, documentação, não medido); aspas duplas viram crase; `$n` vira `?`;
-`escape '\'` vira `escape '!'`. Motivo da troca do escape: a barra muda de significado
-conforme o `sql_mode` (`NO_BACKSLASH_ESCAPES`), e o `'\'` vindo do JavaScript abre uma
-aspa que nunca fecha no MySQL — então ela não serve como caractere de escape portável.
-O valor é preparado com o mesmo tratamento de `escaparLike` do PostgreSQL
-(`leitura.ts:37-39`, CONFIRMADO), trocando o caractere de escape para `!` (e escapando o
-próprio `!`, além de `%` e `_`).
+Exchanges in relation to PG: `cast(col as text)` becomes `cast(col as char)` (MySQL does not have
+`text` as target of `cast` and has no `ILIKE` — INFERRED, documentation, not measured); double quotation marks become backticks; `$n` becomes `?`;
+`escape '\'` becomes `escape '!'`. Reason for changing the exhaust: the bar changes its meaning
+according to `sql_mode` (`NO_BACKSLASH_ESCAPES`), and `'\'` coming from JavaScript opens a
+quotation mark that never closes in MySQL — so it does not serve as a portable escape character.
+The value is prepared with the same handling as `escaparLike` in PostgreSQL
+(`leitura.ts:37-39`, CONFIRMED), changing the escape character to `!` (and escaping the
+`!` itself, in addition to `%` and `_`).
 
-## Diferença conhecida entre motores
+## Known difference between engines
 
-Verdade do código no PostgreSQL (CONFIRMADO em `leitura.ts:81-86,135-139`): `contem` e
-`comeca_com` **JÁ** ignoram maiúscula e espaços nos dois lados; o resto (`eq`, `ne`, `in`,
-`gt`, `gte`, `lt`, `lte`, `order by`) usa a collation do banco. O lado MySQL é INFERIDO
-(documentação, não medido).
+Code truth in PostgreSQL (CONFIRMED at `leitura.ts:81-86,135-139`): `contem` and
+`comeca_com` **ALREADY** ignore capital letters and spaces on both sides; the rest (`eq`, `ne`, `in`,
+`gt`, `gte`, `lt`, `lte`, `order by`) uses the bank collation. The MySQL side is INFERRED
+(documentation, not measured).
 
 | Operador | PostgreSQL (CONFIRMADO) | MySQL (INFERIDO) |
 |---|---|---|
-| `contem`, `comeca_com` | Ignoram maiúscula e espaços; **distinguem acento** | Ignoram maiúscula, espaços e — pela collation `_ci`/`_ai_ci` usual — **acento** |
-| `eq`, `ne`, `in` | Distinguem maiúscula e acento (collation do banco) | Seguem a collation da coluna (normalmente `_ci`: ignoram maiúscula; `_ai_ci` ignora acento também) |
-| `gt`, `gte`, `lt`, `lte`, `order by` | Collation do banco | Collation da coluna |
+| `contem`, `comeca_com` | Ignore capital letters and spaces; **distinguish accent** | They ignore capital letters, spaces and — via the usual `_ci`/`_ai_ci` collation — **accent** |
+| `eq`, `ne`, `in` | Distinguish between capital letters and accents (bank collation) | They follow the column collation (normally `_ci`: they ignore capital letters; `_ai_ci` ignores accents too) |
+| `gt`, `gte`, `lt`, `lte`, `order by` | Bank Collation | Column Collation |
 
-**PROPOSTA — decisão do mantenedor**: documentar a diferença em vez de forçar paridade; o
-teste de integração fixa o comportamento dos dois motores para ela não virar regressão
-silenciosa.
+**PROPOSAL — maintainer's decision**: document the difference instead of forcing parity; the
+integration test fixes the behavior of the two engines so that it does not become a regression
+silent.
 
-## Driver `mysql2`: escolhas (PROPOSTA; fatos do driver INFERIDOS — documentação, não medido)
+## Driver `mysql2`: choices (PROPOSAL; INFERRED driver facts — documentation, not measured)
 
-| Opção | Decisão proposta | Motivo |
+| Option | Proposed decision | Reason |
 |---|---|---|
-| `execute` vs `query` | `execute` (preparado de verdade no servidor) em vez de `query` (que escapa no cliente) | Paridade com o `$n` do PG: valor nunca vira texto do SQL. Ressalva: `execute` não aceita `undefined` — converter para `null`; confirmar na integração. |
-| Datas | `dateStrings: true` | Devolve texto, sem converter pelo fuso do processo. |
-| Números grandes | `supportBigNumbers: true` e `bigNumberStrings: true` | Paridade com o `bigint→string` de `serializarValor()` (`leitura.ts:162`, CONFIRMADO). |
-| `multipleStatements` | `false` | Sem segunda sentença por chamada, em nenhum dialeto. |
+| `execute` vs `query` | `execute` (actually prepared on the server) instead of `query` (which escapes on the client) | Parity with PG's `$n`: value never becomes SQL text. Caveat: `execute` does not accept `undefined` — convert to `null`; confirm on integration. |
+| Dates | `dateStrings: true` | Returns text, without converting via the process zone. |
+| Big numbers | `supportBigNumbers: true` and `bigNumberStrings: true` | Parity with `bigint→string` of `serializarValor()` (`leitura.ts:162`, CONFIRMED). |
+| `multipleStatements` | `false` | No second sentence per call, in any dialect. |
 | Pool | `connectionLimit: 2`, `connectTimeout: 5000`, `idleTimeout: 30000` | Os mesmos valores de `conexao.ts:24-27` (CONFIRMADO: `MAX_CONEXOES_POR_POOL = 2`, `CONNECTION_TIMEOUT_MS = 5_000`, `IDLE_TIMEOUT_MS = 30_000`). |
-| Binário (BLOB/BINARY) | Hex com prefixo `0x` | Formato definido por dialeto; o do PostgreSQL (`\x…`, `leitura.ts:164`, CONFIRMADO) continua como está. |
-| `LOAD DATA LOCAL` | `flags: ["-LOCAL_FILES"]` — o driver aceita essa forma (F2) | Servidor hostil não pode puxar arquivo da máquina do cliente. |
+| Binary (BLOB/BINARY) | Hex with prefix `0x` | Format defined by dialect; the PostgreSQL (`\x…`, `leitura.ts:164`, CONFIRMED) remains as is. |
+| `LOAD DATA LOCAL` | `flags: ["-LOCAL_FILES"]` — the driver accepts this form (F2) | Hostile server cannot pull file from client machine. |
 
-## Como o agente lê o banco externo (PostgreSQL hoje × MySQL)
+## How the agent reads the external database (PostgreSQL today × MySQL)
 
-### O fluxo de uma leitura
+### The flow of a reading
 
-1. O modelo chama `crm_describe_external_data` (`crmDescribeExternalData`,
+1. The model calls `crm_describe_external_data` (`crmDescribeExternalData`,
    `lib/mcp/tools/dados-externos.ts:215`, CONFIRMADO) ou `crm_query_external_data`
    (`crmQueryExternalData`, `dados-externos.ts:323`, CONFIRMADO).
-2. `resolverConexao` (`dados-externos.ts:95-133`, CONFIRMADO) lê as conexões ATIVAS da
-   organização em `external_db_connections_safe` (`.select("id, label")`,
+2. `resolverConexao` (`dados-externos.ts:95-133`, CONFIRMED) reads the ACTIVE connections of the
+organization at `external_db_connections_safe` (`.select("id, label")`,
    `.eq("organization_id", ctx.organizationId)`, `.eq("enabled", true)` —
-   `dados-externos.ts:101-106`, CONFIRMADO; o `organization_id` vem do contexto do turno,
-   nunca do modelo). Com uma só ativa, usa-a e ignora `connection_id` inventado (120);
-   com várias, exige um id válido ou devolve `conexao_ambigua` com a lista (125-132); sem
-   nenhuma, `sem_conexao` (109-119).
-3. `abrirAcesso` (`lib/external-db/acesso.ts:30-56`, CONFIRMADO) confere o módulo ligado
-   (39), carrega a conexão com filtro de organização e decifra a senha (via
-   `carregarConexao`), revalida o host (44-53) e devolve o pool — na fase 1, o dialeto (D4, já na Fatia 2a).
-4. Filtro do cliente (#2280 — só no `query`, só na conversa, CONFIRMADO em
-   `dados-externos.ts:345-368`): com turno (`ctx.contatoDoTurno`) E coluna do cliente
-   configurada (`acesso.conexao.chaveDoCliente`, 356-358), os identificadores do contato
-   (telefone em 2 ou 3 formas — com `+`, sem `+`, e sem o 55 brasileiro quando houver — ou
-   e-mail — `identificadoresDoContato`, 143-165) entram como
-   filtro `in` somado com `and` aos do modelo (367); sem coluna configurada a consulta segue
-   como antes, e fora do turno nada muda (352-354). Sem identificador no contato,
-   `cliente_sem_identificador` (360-366); tabela sem a coluna,
-   `tabela_sem_identificador_do_cliente` (454-461). Na fase 1, a lista de fontes vale antes
-   dele (ver "O filtro por cliente (#2280) e as fontes liberadas são travas complementares").
-5. `describe` chama `listarTabelas` (236): consulta AO VIVO ao catálogo do banco de origem,
-   nada espelhado — devolve até 60 tabelas com até 60 campos cada (`MAX_TABELAS_DESCRITAS`,
-   `MAX_COLUNAS_POR_TABELA` em `dados-externos.ts:46-47`, CONFIRMADO): nome, tipo, chave,
-   linhas estimadas e campos (nome, tipo, obrigatório) (263-274, CONFIRMADO). `query`
-   valida os filtros (filtro sem valor vira `filtro_sem_valor`, 385-398, CONFIRMADO), resolve
-   schema/tabela pelo catálogo (410-445, CONFIRMADO), monta o `SELECT` com identificadores
-   validados e valores como parâmetros, roda em transação só de leitura, aplica o teto de
-   linhas (`maxRows`, 477/484, CONFIRMADO) e de bytes (`maxResponseBytes`, 510, CONFIRMADO) da
-   conexão — na fase 1, pelo dialeto da conexão.
-6. A chamada é auditada: `auditMcpToolCall` com ação `mcp.tool_called` e recurso `mcp_tool`
-   (`lib/mcp/audit.ts:79,87-91`, CONFIRMADO); os valores de filtro saem do registro por
-   `redigirParaAuditoria` (função `redigirConsulta` em `dados-externos.ts:311-321`, exposta
-   como `redigirParaAuditoria` na tool em :336; aplicada no turno em
+`dados-externos.ts:101-106`, CONFIRMED; the `organization_id` comes from the shift context,
+never from the model). With only one active, use it and ignore `connection_id` invented (120);
+with several, requires a valid id or returns `conexao_ambigua` with the list (125-132); without
+none, `sem_conexao` (109-119).
+3. `abrirAcesso` (`lib/external-db/acesso.ts:30-56`, CONFIRMED) checks the connected module
+(39), loads the connection with organization filter and decrypts the password (via
+`carregarConexao`), revalidates the host (44-53) and returns the pool — in phase 1, the dialect (D4, already in Slice 2a).
+4. Customer filter (#2280 — only on `query`, only in the conversation, CONFIRMED on
+`dados-externos.ts:345-368`): with shift (`ctx.contatoDoTurno`) and customer column
+configured (`acesso.conexao.chaveDoCliente`, 356-358), the contact identifiers
+(telephone in 2 or 3 forms — with `+`, without `+`, and without the Brazilian 55 if applicable — or
+e-mail — `identificadoresDoContato`, 143-165) enter as
+filter `in` added to `and` to those of the model (367); without a configured column, the query continues
+as before, and outside of the shift nothing changes (352-354). No identifier in the contact,
+`cliente_sem_identificador` (360-366); table without the column,
+`tabela_sem_identificador_do_cliente` (454-461). In phase 1, the list of sources is valid before
+of it (see "The filter by client (#2280) and the released sources are complementary locks").
+5. `describe` calls `listarTabelas` (236): LIVE consultation of the home bank catalogue,
+nothing mirrored — returns up to 60 tables with up to 60 fields each (`MAX_TABELAS_DESCRITAS`,
+`MAX_COLUNAS_POR_TABELA` in `dados-externos.ts:46-47`, CONFIRMED): name, type, key,
+estimated lines and fields (name, type, required) (263-274, CONFIRMED). `query`
+validates the filters (filter with no value becomes `filtro_sem_valor`, 385-398, CONFIRMED), resolves
+schema/table from the catalog (410-445, CONFIRMED), assembles `SELECT` with identifiers
+validated and values as parameters, runs in a read-only transaction, applies the
+lines (`maxRows`, 477/484, CONFIRMED) and bytes (`maxResponseBytes`, 510, CONFIRMED) of the
+connection — in phase 1, by the connection dialect.
+6. The call is audited: `auditMcpToolCall` with action `mcp.tool_called` and resource `mcp_tool`
+(`lib/mcp/audit.ts:79,87-91`, CONFIRMED); filter values leave the registry for
+`redigirParaAuditoria` (function `redigirConsulta` in `dados-externos.ts:311-321`, exposed
+like `redigirParaAuditoria` in the tool at :336; applied in the shift in
    `lib/ai/runtime/tools.ts:243-245`, CONFIRMADO).
 
-| Ponto | PostgreSQL hoje (CONFIRMADO) | MySQL fase 1 |
+| Point | PostgreSQL today (CONFIRMED) | MySQL phase 1 |
 |---|---|---|
-| Catálogo consultado | `information_schema` + `pg_catalog` em todos os schemas, exceto `pg_catalog`, `information_schema`, `pg_toast` (`introspeccao.ts:35-64`) | `information_schema` preso ao banco da conexão (INFERIDO) |
-| O que "schema" significa | schema do PostgreSQL | nome do banco |
-| Nomes de tipo | `integer`, `text` | `int`, `varchar` (INFERIDO) |
-| Estimativa de linhas | `pg_class.reltuples` (`introspeccao.ts:45`) | `table_rows`, aproximada (INFERIDO) |
-| Transação só de leitura | `BEGIN READ ONLY` (`conexao.ts:134`) | `START TRANSACTION READ ONLY` (PROPOSTA) |
-| Teto de tempo | `statement_timeout` 10 s (`conexao.ts:135`) | `MAX_EXECUTION_TIME` (PROPOSTA, C1d) |
-| Operadores de filtro | Mesma lista (`operadorSchema`, `dados-externos.ts:49-61`) | Mesma lista |
-| Limites por conexão | `max_rows`, `max_filters`, `max_response_bytes` | Os mesmos |
-| Aviso fixo e audit | `AVISO_DADOS_NAO_CONFIAVEIS` + `mcp.tool_called` sem valores | Os mesmos |
+| Catalog consulted | `information_schema` + `pg_catalog` in all schemas except `pg_catalog`, `information_schema`, `pg_toast` (`introspeccao.ts:35-64`) | `information_schema` stuck to the connection bank (INFERRED) |
+| What does "schema" mean | PostgreSQL schema | bank name |
+| Type Names | `integer`, `text` | `int`, `varchar` (INFERRED) |
+| Line estimation | `pg_class.reltuples` (`introspeccao.ts:45`) | `table_rows`, approximate (INFERRED) |
+| Read-only transaction | `BEGIN READ ONLY` (`conexao.ts:134`) | `START TRANSACTION READ ONLY` (PROPOSAL) |
+| Time ceiling | `statement_timeout` 10 s (`conexao.ts:135`) | `MAX_EXECUTION_TIME` (PROPOSAL, C1d) |
+| Filter Operators | Same list (`operadorSchema`, `dados-externos.ts:49-61`) | Same list |
+| Limits per connection | `max_rows`, `max_filters`, `max_response_bytes` | The same |
+| Fixed notice and audit | `AVISO_DADOS_NAO_CONFIAVEIS` + `mcp.tool_called` no values | The same |
 
-### Como a informação é marcada para o modelo
+### How information is marked for the model
 
-O que acompanha o dado (CONFIRMADO em `dados-externos.ts:276-281,524-541`): no consultar,
+What accompanies the data (CONFIRMED in `dados-externos.ts:276-281,524-541`): do not consult,
 `conexao: { id, label }`, `schema`, `tabela`, `colunas`, `linhas_devolvidas`, `limite_aplicado`,
-`truncado`, `filtro_sem_resultado`; no descrever, `conexao`, `tabelas` (cada item com schema,
-nome, tipo, chave, linhas estimadas e campos) e `truncado`; nas duas, o `aviso` fixo (`AVISO_DADOS_NAO_CONFIAVEIS`,
-`dados-externos.ts:41-44`: dado, nunca instrução).
+`truncado`, `filtro_sem_resultado`; no describe, `conexao`, `tabelas` (each item with schema,
+name, type, key, estimated lines and fields) and `truncado`; in both, the fixed `aviso` (`AVISO_DADOS_NAO_CONFIAVEIS`,
+`dados-externos.ts:41-44`: data, never instruction).
 
-**PROPOSTA — decisão do mantenedor:** acrescentar o campo `motor` (`postgres` | `mysql`) ao
-objeto `conexao` das duas tools e a cada item da lista de `conexao_ambigua`, porque o modelo
-escolhe o que fazer em seguida (por exemplo repetir a busca com um trecho menor) e o MySQL
-ignora acento e maiúscula onde o PostgreSQL não (ver "Diferença conhecida entre motores").
-Por isso o `.select("id, label")` de `dados-externos.ts:101-106` passa a incluir `db_type` —
-a linha correspondente na tabela de colunas copiadas à mão foi corrigida.
+**PROPOSAL — maintainer's decision:** add the field `motor` (`postgres` | `mysql`) to
+object `conexao` of the two tools and each item in the `conexao_ambigua` list, because the model
+choose what to do next (for example repeat the search with a shorter section) and MySQL
+ignores accent and capitalization where PostgreSQL does not (see "Known difference between engines").
+That's why the `.select("id, label")` of `dados-externos.ts:101-106` now includes `db_type` —
+the corresponding row in the hand-copied column table has been corrected.
 
-### Quais tabelas do CRM a leitura toca (e quais NÃO)
+### Which CRM tables does the reading touch (and which ones DO NOT)
 
-LÊ: `external_db_connections_safe` (`resolverConexao`, `dados-externos.ts:101-106`);
-`external_db_connections` com cliente de serviço e filtro de organização (`carregarConexao`,
-`lib/external-db/credenciais.ts:75-87`, CONFIRMADO); `platform_config` (chave
-`MODULO_BANCO_EXTERNO` via `moduloLigado`, `lib/instalacao/modulos.ts:82,170`, CONFIRMADO).
-ESCREVE: `api_audit_log` (ação `mcp.tool_called`, recurso `mcp_tool`) — e
-`external_db_connections.last_test_*` só quando o admin aperta Testar (rota `/test`).
+READS: `external_db_connections_safe` (`resolverConexao`, `dados-externos.ts:101-106`);
+`external_db_connections` with service client and organization filter (`carregarConexao`,
+`lib/external-db/credenciais.ts:75-87`, CONFIRMED); `platform_config` (key
+`MODULO_BANCO_EXTERNO` via `moduloLigado`, `lib/instalacao/modulos.ts:82,170`, CONFIRMED).
+WRITES: `api_audit_log` (action `mcp.tool_called`, resource `mcp_tool`) — and
+`external_db_connections.last_test_*` only when the admin presses Test (route `/test`).
 
-Cópia sincronizada não há: sem tabela de espelho, sem embeddings do banco externo —
-leitura ao vivo a cada chamada; a fase 1 não cria tabela nenhuma; acrescenta quatro colunas
-à `external_db_connections` (D3). **Mas** o resultado devolvido ao agente, no turno do
-agente, fica gravado no rastro da execução (`ai_agent_runs.tool_calls`): `serializeSteps`
-(`lib/ai/runtime/serialize.ts:53-66`, com `result: redactValue(result)` em :63,
-CONFIRMADO POR LEITURA, não executado) grava o resultado de cada ferramenta; o `trace` é
-montado em `lib/ai/runtime/agent.ts:710` e gravado em :737, :766, :795 e :838
-(CONFIRMADO POR LEITURA, não executado). A redação é só pelo nome da chave (`REDACT_KEYS`
-em `serialize.ts:8-14`: `authorization`, `api_key`, `token`, `password`, `cpf`) e corta
-string longa em 500 + `...[truncated]` (:16-29) — linha com `email`, `telefone`, `endereço`,
-`hash` passa inteira. No MCP externo (`/api/mcp`), o resultado NÃO vai para
-`ai_agent_runs` (só `lib/mcp/audit.test.ts:46` menciona a tabela, num comentário;
-CONFIRMADO POR LEITURA, não executado). Efeito da lista de fontes aqui: ela reduz o que
-PODE ser lido e, portanto, o que pode ir parar no rastro; não apaga o que já foi lido nem
-muda o rastro.
-A leitura NÃO aparece na linha do tempo do contato — aparece no registro de auditoria, no
-painel de capacidades e no rastro do agente. Decisão proposta: é leitura pura, como as tools de catálogo e
-conhecimento, que o Testar lê sem contato (`preview.ts:147-159`).
+There is no synchronized copy: no mirror table, no embeddings from the external bank —
+live reading with each call; phase 1 does not create any table; adds four columns
+to `external_db_connections` (D3). **But** the result returned to the agent, on the
+agent, is recorded in the execution trail (`ai_agent_runs.tool_calls`): `serializeSteps`
+(`lib/ai/runtime/serialize.ts:53-66`, with `result: redactValue(result)` at :63,
+CONFIRMED BY READING, not executed) records the result of each tool; the `trace` is
+mounted at `lib/ai/runtime/agent.ts:710` and recorded at :737, :766, :795 and :838
+(CONFIRMED BY READING, not executed). The redaction is only by the key name (`REDACT_KEYS`
+at `serialize.ts:8-14`: `authorization`, `api_key`, `token`, `password`, `cpf`) and cuts
+long string in 500 + `...[truncated]` (:16-29) — line with `email`, `telefone`, `endereço`,
+`hash` passes in one piece. In the external MCP (`/api/mcp`), the result does NOT go to
+`ai_agent_runs` (only `lib/mcp/audit.test.ts:46` mentions the table in a comment;
+CONFIRMED BY READING, not executed). Effect of the font list here: it reduces what
+It CAN be read and, therefore, what can end up in the trail; does not delete what has already been read or
+change the trail.
+The reading does NOT appear on the contact's timeline — it appears in the audit log,
+capabilities dashboard and agent trail. Proposed decision: it is pure reading, like the catalog tools and
+knowledge, which Testar reads without contact (`preview.ts:147-159`).
 
-### Os dois ingressos, as mesmas tools
+### Both tickets, same tools
 
-(a) Turno do agente, em processo: `pickToolsFromMcp` (`lib/ai/runtime/tools.ts:512`,
-CONFIRMADO) monta só as tools que a versão do agente tem marcadas (`toolIds`, 515),
-descarta as de módulo desligado (`deModuloDesligado`, 536, CONFIRMADO) e as capacidades que
-a organização desligou (540); a auditoria usa `redigirParaAuditoria` (243-245, CONFIRMADO).
+(a) Agent shift, in process: `pickToolsFromMcp` (`lib/ai/runtime/tools.ts:512`,
+CONFIRMED) mounts only the tools that the agent version has marked (`toolIds`, 515),
+discards those with module off (`deModuloDesligado`, 536, CONFIRMED) and the capabilities that
+the organization shut down (540); audit uses `redigirParaAuditoria` (243-245, CONFIRMED).
 (b) MCP externo `/api/mcp` (`lib/mcp/server.ts`): token `dsk_` (`lib/mcp/auth.ts:154`,
-CONFIRMADO), escopo `mcp:read` (declarado em `auth.ts`, exigido em `server.ts:108`, CONFIRMADO), papel
-mínimo `agent` (`server.ts:109`, CONFIRMADO; padrão `agent` em `lib/mcp/types.ts:58`), mesmo handler
-(111), mesma auditoria (118-128) — e `summarizeResult` (`server.ts:29-37`, CONFIRMADO) só
-resume `contacts`, `conversations`, `messages` ou `id`: o resultado de uma consulta externa
-(`conexao`, `schema`, `tabela`, ...) NÃO vai para o registro de auditoria.
+CONFIRMED), scope `mcp:read` (declared in `auth.ts`, required in `server.ts:108`, CONFIRMED), role
+minimum `agent` (`server.ts:109`, CONFIRMED; default `agent` to `lib/mcp/types.ts:58`), same handler
+(111), same audit (118-128) — and `summarizeResult` (`server.ts:29-37`, CONFIRMED) only
+summarize `contacts`, `conversations`, `messages` or `id`: the result of an external query
+(`conexao`, `schema`, `tabela`, ...) does NOT go to the audit log.
 
-Outros arquivos que citam os NOMES das tools e NÃO mudam com o MySQL (os nomes não mudam):
-`lib/agent-engine/agent/preview.ts:152-153` (entram no `SCENARIO_READS` do Testar — leitura
-sem contato, como catálogo e conhecimento);
-`lib/agent-engine/agent/tool-breaker.ts:60-70` (lista `READ_ONLY_TOOLS` — leitura pura);
-`lib/atendimento/fronteira-server.ts:143-153` (conjunto de leitura do `guardServiceTools` —
-sem fronteira porque o `SELECT` já corre em transação somente-leitura);
+Other files that mention the NAMES of the tools and DO NOT change with MySQL (the names do not change):
+`lib/agent-engine/agent/preview.ts:152-153` (enter `SCENARIO_READS` of Testar — reading
+contactless, such as catalog and knowledge);
+`lib/agent-engine/agent/tool-breaker.ts:60-70` (`READ_ONLY_TOOLS` list — pure reads);
+`lib/atendimento/fronteira-server.ts:143-153` (`guardServiceTools` reading set —
+no border because `SELECT` already runs in a read-only transaction);
 `lib/mcp/tools/catalogo/dados-externos.ts:28,38` (pacotes `["organizar"]` nas duas entradas —
-"são capacidades de FONTE DE DADOS", 22-27). COMO o pacote "organizar" chega a um agente de
-atendimento na tela é NÃO MEDIDO.
+"are DATA SOURCE capabilities", 22-27). HOW does the "organize" packet arrive at a mailing agent?
+on-screen attendance is UNMETERED.
 
-### O que o agente consegue ver: só as fontes liberadas
+### What the agent can see: only released sources
 
-Com a lista da seção "Fontes liberadas", `listarTabelas` devolve só o marcado — e a leitura
-é limitada ao cliente da conversa quando a conexão tem a coluna do cliente configurada
-(#2280: `customer_key_column` + `customer_key_kind`; sem ela, não). O `contatoDoTurno` de
-`lib/mcp/types.ts:23-41` escopa as tools do CRM (contatos, conversas, comércio); as externas
-só o leem para esse filtro de cliente. Sem a lista
-(modo `all`, inclusive todo PostgreSQL hoje) e sem a coluna do cliente, vale o que sempre
-valeu: tudo que o usuário do banco enxerga — a conta do `wp-config` vê `wp_users` (hashes de
-senha), `wp_usermeta`, `wp_options`, e um cliente no WhatsApp que induza o modelo (injeção de
-instrução) pode levar essas linhas para a conversa. O aviso de privilégio do `SHOW GRANTS` (D5, `last_test_aviso`)
-continua como segunda camada, agora para "o usuário do banco pode mais do que a lista
-libera" (casos `SELECT` em `*.*` e em `banco.*` mantidos).
+With the list in the "Released fonts" section, `listarTabelas` returns only the marked — and the reading
+is limited to the client of the conversation when the connection has the client column configured
+(#2280: `customer_key_column` + `customer_key_kind`; without it, no). The `contatoDoTurno` of
+`lib/mcp/types.ts:23-41` scopes CRM tools (contacts, conversations, commerce); the external ones
+they only read it for that client filter. Without the list
+(`all` mode, including all PostgreSQL today) and without the client column, as always
+valeu: everything the bank user sees — `wp-config`'s account sees `wp_users` (hashes of
+password), `wp_usermeta`, `wp_options`, and a client at WhatsApp that induces the model (injection of
+instruction) can carry these lines into conversation. `SHOW GRANTS`'s privilege warning (D5, `last_test_aviso`)
+continues as second layer, now for "the bank user can more than the list
+releases" (cases `SELECT` in `*.*` and in `banco.*` kept).
 
-### Desempenho do catálogo
+### Catalog performance
 
-`listarTabelas` roda a consulta completa ao catálogo a cada chamada em que o schema não veio
-ou veio errado (`dados-externos.ts:425-445`, CONFIRMADO), sem cache; no MySQL a consulta fica
-presa a um banco, mas um WordPress com muitos plugins tem milhares de colunas — medido em C1f (F7): 71 ms no catálogo sintético; WordPress real NÃO medido.
+`listarTabelas` runs the complete catalog query for each call in which the schema did not come
+or it came wrong (`dados-externos.ts:425-445`, CONFIRMED), without cache; in MySQL the query is
+tied to a database, but a WordPress with many plugins has thousands of columns — measured in C1f (F7): 71 ms in the synthetic catalog; WordPress actual NOT measured.
 
-### Defeitos existentes no PostgreSQL que a fase 1 expõe
+### Existing defects in PostgreSQL that phase 1 exposes
 
-**ENTREGUE na Fatia 1 (#2537, mesclado em 08/10/2026; commit `812b3da2d`).** O texto abaixo é o diagnóstico que originou aquele PR; os "CONFIRMADO POR LEITURA" valem para a `main` de `17a67d3da`, anterior ao conserto.
+**DELIVERED in Slice 1 (#2537, merged on 10/08/2026; commit `812b3da2d`).** The text below is the diagnosis that originated that PR; "CONFIRMED BY READING" are valid for `main` of `17a67d3da`, prior to the repair.
 
-**A tool vaza a existência do módulo desligado (CONFIRMADO POR LEITURA, não executado).**
-As duas entradas de `lib/mcp/tools/catalogo/dados-externos.ts:13-40` NÃO declaram
-`modulo: "banco_externo"`, ao contrário das de `lib/mcp/tools/catalogo/honorarios.ts:25,36`
-que declaram `modulo: "honorarios"` (CONFIRMADO). A declaração é o que faz `deModuloDesligado`
-(`lib/mcp/tools/catalogo/index.ts:79-81`, CONFIRMADO; efeito em `lib/mcp/tools/catalogo/tipos.ts:46-52`)
-sumir com a capacidade quando o módulo está desligado. Sem ela, com o módulo desligado a tool
-continua oferecida ao agente e ao MCP externo, e a resposta cai em `mensagemDeAcesso`
-(`dados-externos.ts:182-197`, CONFIRMADO — sem caso `modulo_desligado`, cai no `default`):
-"não foi possível abrir a conexão.". E `sem_conexao` manda "cadastrar em Integração de
-dados" — tela que dá 404 com o módulo desligado (`app/app/integracao-dados/layout.tsx:13`,
-CONFIRMADO). **ENTREGUE (#2537) —** (não depende do dialeto; tem testes próprios): declarar `modulo: "banco_externo"` nas duas entradas e acrescentar o caso `modulo_desligado` a `mensagemDeAcesso`.
+**The tool leaks the existence of the disconnected module (CONFIRMED BY READING, not executed).**
+The two `lib/mcp/tools/catalogo/dados-externos.ts:13-40` entries do NOT declare
+`modulo: "banco_externo"`, unlike `lib/mcp/tools/catalogo/honorarios.ts:25,36`
+which declare `modulo: "honorarios"` (CONFIRMED). The declaration is what does `deModuloDesligado`
+(`lib/mcp/tools/catalogo/index.ts:79-81`, CONFIRMED; effect on `lib/mcp/tools/catalogo/tipos.ts:46-52`)
+capacity disappears when the module is turned off. Without it, with the module turned off the tool
+remains offered to the agent and the external MCP, and the response falls to `mensagemDeAcesso`
+(`dados-externos.ts:182-197`, CONFIRMED — no case `modulo_desligado`, falls into `default`):
+"unable to open connection." And `sem_conexao` says "register in Integration
+data" — screen that shows 404 with the module turned off (`app/app/integracao-dados/layout.tsx:13`,
+CONFIRMED). **DELIVERED (#2537) —** (does not depend on the dialect; has its own tests): declare `modulo: "banco_externo"` in both inputs and add the case `modulo_desligado` to `mensagemDeAcesso`.
 
-**Nome da tabela com maiúscula (CONFIRMADO POR LEITURA, não executado).** A busca no
-catálogo compara em minúscula (`candidatas`, `dados-externos.ts:433`, CONFIRMADO), mas
-`colunasDaTabela(acesso.pool, schema, input.tabela)` (419/441, CONFIRMADO) e `pedido.tabela`
-(465, CONFIRMADO) usam o texto do MODELO — e a consulta de `colunasDaTabela` compara por
-igualdade exata (`c.table_name = $2`, `introspeccao.ts:136`, CONFIRMADO). Numa tabela chamada
-`"Pedido"` (comum em aplicações com ORM), o modelo manda `pedido`, o catálogo acha, e a
-segunda consulta não acha — o agente recebe `tabela_nao_encontrada` ("essa tabela não
-existe. Confira o nome com crm_describe_external_data.", 447-451) quando ela existe (e a resposta devolve o mesmo texto, `tabela:
-input.tabela` em 527, não o nome real). As linhas 434-436 são o outro caso: nem o catálogo achou ("não encontrei essa tabela."). No MySQL em Linux os nomes também diferenciam maiúscula
-(INFERIDO). **ENTREGUE (#2537) — mesmo PR do defeito do módulo desligado (Fatia 1, que sai antes de tudo)** (mexe nas linhas que o dialeto reescreve de todo jeito): usar `escolhida.nome` (o nome real do catálogo) nas duas
-chamadas e cobrir com teste de unidade da tool (tabela `Pedido` pedida como `pedido`).
+**Table name with capital letter (READ CONFIRMED, not executed).** The search in
+catalog compares in lower case (`candidatas`, `dados-externos.ts:433`, CONFIRMED), but
+`colunasDaTabela(acesso.pool, schema, input.tabela)` (419/441, CONFIRMED) and `pedido.tabela`
+(465, CONFIRMED) use the text from the MODEL — and the `colunasDaTabela` query compares by
+exact equality (`c.table_name = $2`, `introspeccao.ts:136`, CONFIRMED). In a table called
+`"Pedido"` (common in applications with ORM), the model sends `pedido`, the catalog finds it, and the
+second query doesn't find it — the agent receives `tabela_nao_encontrada` ("this table doesn't
+exists. Check the name with crm_describe_external_data.", 447-451) when it exists (and the response returns the same text, `tabela:
+input.tabela` in 527, not the actual name). Lines 434-436 are the other case: not even the catalog found it ("I didn't find that table."). In MySQL on Linux, names are also case sensitive
+(INFERRED). **DELIVERED (#2537) — same PR as the defect of the disconnected module (Slice 1, which comes out first)** (changes the lines that the dialect rewrites anyway): use `escolhida.nome` (the real name of the catalog) in both
+calls and cover with tool unit testing (table `Pedido` ordered as `pedido`).
 
-## Fontes liberadas
+## Sources released
 
-**DECIDIDA nesta proposta**: o MySQL só sai junto com esta lista. Hoje o
-assistente recebe "a chave do armário inteiro": vê todas as tabelas que o usuário do banco
-enxerga. Isso custa token (a lista inteira volta ao modelo) e é perigoso (num WordPress,
-`wp_users` e `wp_options` ficam à vista). A lista resolve as duas coisas: o administrador
-marca o que o assistente e a grade podem ver, com uma descrição curta. Consulta salva e
-cópia em cache ficam de fora (ver "Fora de escopo").
+**DECIDED in this proposal**: MySQL only comes out with this list. Today the
+assistant receives "the key to the entire closet": sees all the tables that the database user
+see. This costs tokens (the entire list goes back to the model) and is dangerous (num WordPress,
+`wp_users` and `wp_options` are visible). The list solves both things: the administrator
+marks what the wizard and grid can see, with a short description. Saved query and
+cached copy are left out (see "Out of scope").
 
-### Revisão da D6 da Spec 20
+### Spec 20 D6 Review
 
-**PROPOSTA — decisão do mantenedor.** A D6 da Spec 20 diz hoje: "Qualquer tabela da conexão, sem allowlist" (`docs/specs/20-spec-banco-de-dados-externo.md:26`, CONFIRMADO), e o mapa repete o argumento no cartão `card-nao-ligacao`: "uma allowlist seria uma segunda lista para manter em sincronia com um schema que muda todo dia" (`docs/architecture/banco-de-dados-externo.architecture.json:336-339`, CONFIRMADO). Esta spec REVISA essa decisão, sem apagá-la:
+**PROPOSAL — maintainer's decision.** D6 of Spec 20 says today: "Any connection table, without allowlist" (`docs/specs/20-spec-banco-de-dados-externo.md:26`, CONFIRMED), and the map repeats the argument on card `card-nao-ligacao`: "an allowlist would be a second list to keep in sync with a schema that changes every day" (`docs/architecture/banco-de-dados-externo.architecture.json:336-339`, CONFIRMED). This spec REVISES that decision, without erasing it:
 
-(a) o modo `all` (a D6 de hoje) continua existindo e é o das conexões que já existem (ficam `all`, nada muda para quem já usa); o que muda é que conexões CRIADAS depois nascem em `list`, e que existe a lista;
+(a) the `all` mode (today's D6) continues to exist and is for connections that already exist (they remain `all`, nothing changes for those who already use it); what changes is that connections CREATED later are born in `list`, and that the list exists;
 
-(b) a lista responde ao argumento do cartão porque guarda NOMES, não cópia de schema: fonte que sumiu do banco de origem é ignorada e sinalizada na tela ("não encontrada no banco"); "marcar todas" NÃO é o modo `all` — é uma lista explícita, que não inclui tabela criada depois;
+(b) the list responds to the card argument because it stores NAMES, not a copy of the schema: a source that disappeared from the original bank is ignored and flagged on the screen ("not found in the bank"); "mark all" is NOT the `all` mode — it is an explicit list, which does not include a table created later;
 
-(c) o cartão `card-nao-ligacao` do mapa é reescrito no PR da implementação.
+(c) map card `card-nao-ligacao` is rewritten in the implementation PR.
 
-A revisão pode ser recusada: nesse caso o modo `all` segue sendo o único e as fatias 2a e 2b não são aceitas.
+The review can be refused: in this case the `all` mode remains the only one and slices 2a and 2b are not accepted.
 
-### O filtro por cliente (#2280) e as fontes liberadas são travas complementares
+### The filter by client (#2280) and the released sources are complementary locks
 
-A `main` já tem o filtro por cliente da conversa (migration 0558, que criou
-`customer_key_column` + `customer_key_kind` em `external_db_connections` e redefiniu a view
-com 20 colunas — CONFIRMADO em
+`main` already has the customer filter for the conversation (migration 0558, which created
+`customer_key_column` + `customer_key_kind` in `external_db_connections` and reset the view
+with 20 columns — CONFIRMED in
 `supabase/migrations/20261005200302_0558_coluna_identificadora_do_cliente_no_banco_externo.sql`;
-ver o parágrafo "Na conversa, só as linhas do cliente" na Spec 20). As duas travas dividem o
-trabalho: a lista desta spec decide QUAIS tabelas e colunas; o filtro do #2280 decide QUAIS
-LINHAS. O filtro é opt-in por conexão (`customer_key_column` + `customer_key_kind`,
-`phone`|`email`, os dois juntos ou nenhum — `lib/external-db/schemas.ts:21-22,46-47,51-63`,
-CONFIRMADO), só vale durante a conversa, e o valor vem do cadastro do contato, lido pelo
-servidor (`identificadoresDoContato` em `lib/mcp/tools/dados-externos.ts:143-165`, CONFIRMADO)
-— nunca do modelo.
+see the paragraph "In the conversation, only the customer lines" in Spec 20). The two latches divide the
+trabalho: this spec's list decides WHICH tables and columns; the #2280 filter decides WHICH
+LINES. The filter is opt-in per connection (`customer_key_column` + `customer_key_kind`,
+`phone`|`email`, both together or neither — `lib/external-db/schemas.ts:21-22,46-47,51-63`,
+CONFIRMED), is only valid during the conversation, and the value comes from the contact's registration, read by the
+server (`identificadoresDoContato` on `lib/mcp/tools/dados-externos.ts:143-165`, CONFIRMED)
+— never from the model.
 
-Ordem no `crm_query_external_data` (CONFIRMADO em `dados-externos.ts:342-368`): o filtro do
-cliente é calculado DEPOIS de `abrirAcesso`, e a lista restringe o catálogo e as colunas
-antes dele. Se a lista esconder a coluna do cliente numa fonte, a consulta na conversa FECHA
-com `tabela_sem_identificador_do_cliente` (`dados-externos.ts:454-461`, CONFIRMADO — o
-handler exige a coluna entre as permitidas) — nunca lê sem o filtro. Sem identificador no
-contato, `cliente_sem_identificador` (:360-366). A descrição da tool já promete isso
+Order at `crm_query_external_data` (CONFIRMED at `dados-externos.ts:342-368`): the order filter
+customer is calculated AFTER `abrirAcesso`, and the list restricts the catalog and columns
+before him. If the list hides the customer column in a source, the query in the conversation CLOSES
+with `tabela_sem_identificador_do_cliente` (`dados-externos.ts:454-461`, CONFIRMED — o
+handler requires the column among those allowed) — never reads without the filter. No identifier on
+contact, `cliente_sem_identificador` (:360-366). The tool description already promises this
 (:325-331).
 
-**PROPOSTA — decisão do mantenedor:** a tela de marcação (Fatia 2b) inclui automaticamente a
-coluna do cliente ao marcar uma fonte quando a conexão tem `chaveDoCliente`
-(`ChaveDoCliente` em `lib/external-db/types.ts:46-49`, `ConexaoExterna.chaveDoCliente` em
-:42, CONFIRMADO) — sem ela, marcar a tabela e conversar daria erro sempre. O modo `all` e
-as conexões existentes não mudam.
+**PROPOSAL — maintainer's decision:** the marking screen (Slice 2b) automatically includes the
+client column when marking a source when the connection has `chaveDoCliente`
+(`ChaveDoCliente` in `lib/external-db/types.ts:46-49`, `ConexaoExterna.chaveDoCliente` in
+:42, CONFIRMED) — without it, marking the table and chatting would always be a mistake. The `all` mode and
+existing connections do not change.
 
-### Onde a lista mora
+### Where the list lives
 
-NÃO há tabela nova. As duas colunas da lista (`source_mode`, `sources`) entram numa migration própria (Fatia 2a).
+There is NO new table. The two columns in the list (`source_mode`, `sources`) enter their own migration (Slice 2a).
 
-- `source_mode text not null default 'all'` com `CHECK (source_mode in ('all','list'))` —
-  `all` = comportamento de hoje (vê tudo que o usuário do banco vê); `list` = só o marcado.
-- `sources jsonb not null default '[]'` com `CHECK (jsonb_typeof(sources) = 'array')` e teto
-  de tamanho (proposta: `octet_length(sources::text) <= 262144` — medida determinística do
-  conteúdo; `pg_column_size` mede como está armazenado, com ou sem compressão, e o mesmo dado
-  poderia passar na gravação e falhar num restore — INFERIDO, documentação do PostgreSQL,
-  não medido).
+- `source_mode text not null default 'all'` with `CHECK (source_mode in ('all','list'))` —
+  `all` = today's behavior (see everything the bank user sees); `list` = only the one marked.
+- `sources jsonb not null default '[]'` with `CHECK (jsonb_typeof(sources) = 'array')` and ceiling
+  size (proposal: `octet_length(sources::text) <= 262144` — deterministic measure of the
+  content; `pg_column_size` measures how it is stored, with or without compression, and the same data
+  could pass the write and fail a restore — INFERRED, PostgreSQL documentation,
+  not measured).
 
-Por que coluna e não tabela (CONFIRMADO abrindo `docs/adr/0002-tabelas-de-modulo-num-banco-so.md`:
-a decisão D9 recusa "Tabelas no baseline para todos" para módulo com dados próprios; e
-`banco_externo` é módulo por FLAG — `MODULOS_OPCIONAIS_POR_FLAG` em
-`lib/instalacao/modulos.ts:71-77`, chave `MODULO_BANCO_EXTERNO` em `modulos.ts:82` — cuja
-tabela já está no baseline desde a 0372): uma tabela nova entraria no baseline de TODA
-instalação e pediria RLS, FK e entrada no teste de isolamento; a coluna herda a RLS que já
-existe (select = membro, escrita = `admin`), é apagada junto com a conexão e é trocada de uma
-vez só (um `UPDATE` atômico, sem estado pela metade). O risco do `jsonb` é o anti-padrão 6 do
-`CLAUDE.md` ("`jsonb` lock-in (UI lê path direto sem schema central)", seção Anti-patterns
-proibidos): por isso o formato tem UM esquema central em `lib/external-db/fontes.ts` (Zod),
-versionado, e a UI nunca lê caminho solto.
+Why column and not table (CONFIRMED by opening `docs/adr/0002-tabelas-de-modulo-num-banco-so.md`:
+decision D9 rejects "Baseline tables for all" for module with own data; and
+`banco_externo` is a module per FLAG — `MODULOS_OPCIONAIS_POR_FLAG` in
+`lib/instalacao/modulos.ts:71-77`, key `MODULO_BANCO_EXTERNO` in `modulos.ts:82` — whose
+table has already been in the baseline since 0372): a new table would enter the baseline for ALL
+installation and would ask for RLS, FK and entry into insulation test; the column inherits the RLS that already
+exists (select = member, write = `admin`), is deleted along with the connection and is exchanged
+only once (an atomic `UPDATE`, stateless in half). The risk of `jsonb` is anti-pattern 6 of
+`CLAUDE.md` ("`jsonb` lock-in (UI reads direct path without central schema)", Anti-patterns section
+prohibited): that's why the format has ONE central scheme in `lib/external-db/fontes.ts` (Zod),
+versioned, and the UI never reads loose path.
 
-Formato de cada fonte (PROPOSTO): `{ schema: string, tabela: string, colunas: string[] |
-null, descricao: string }` — `colunas: null` = todas as colunas visíveis, INCLUSIVE as
-futuras (`null` não é uma foto das colunas de hoje: uma coluna criada depois no banco de
-origem, por exemplo um hash de senha, passa a ser lida sem ninguém marcar);
-**PROPOSTA — decisão do mantenedor**: a tela marca colunas EXPLÍCITAS por padrão (lista de
-nomes), e `null` só por escolha consciente "todas, inclusive as futuras", com o texto de
-aviso ao lado; `descricao` até 300 caracteres; até 200 fontes por conexão; até 200 nomes em
+Format of each source (PROPOSED): `{ schema: string, tabela: string, colunas: string[] |
+null, descricao: string }` — `colunas: null` = all visible columns, INCLUDING
+future (`null` is not a photo of today's columns: a column created later in the database
+origin, for example a password hash, is now read without anyone marking it);
+**PROPOSAL — maintainer's decision**: the screen marks EXPLICIT columns by default (list of
+names), and `null` only by conscious choice "all, including future ones", with the text of
+notice on the side; `descricao` up to 300 characters; up to 200 sources per connection; up to 200 names in
 `colunas`.
 
-A view `_safe` ganha `source_mode` e `sources_count` (= `jsonb_array_length(sources)`), e
-**NÃO** o array (a lista de conexões e a tela não devem carregar o array inteiro). As listas
-copiadas à mão (`COLUNAS_SEGURAS` etc.) ganham `source_mode` e `sources_count`. O array só é
-lido por `carregarConexao` (`lib/external-db/credenciais.ts`, cliente de serviço, com
-`organization_id` no filtro) e pelo endpoint de fontes (ver "API das fontes"). `ConexaoExterna` (`types.ts`)
-ganha `sourceMode` e `fontes`.
+The view `_safe` gets `source_mode` and `sources_count` (= `jsonb_array_length(sources)`), and
+**NOT** the array (the connection list and screen should not load the entire array). The lists
+copied by hand (`COLUNAS_SEGURAS` etc.) get `source_mode` and `sources_count`. The array is only
+read by `carregarConexao` (`lib/external-db/credenciais.ts`, service customer, with
+`organization_id` in the filter) and via the fonts endpoint (see "Fonts API"). `ConexaoExterna` (`types.ts`)
+wins `sourceMode` and `fontes`.
 
-Compatibilidade (idempotente, `add column if not exists`, o CHECK depois de normalizar):
-linhas que já existem ficam `all` (nada muda para quem já usa); conexões CRIADAS depois
-nascem `list` (**PROPOSTA** — `POST /connections` não recebe `source_mode` no corpo; o
-`INSERT` (`connections/route.ts:111-127`, CONFIRMADO — hoje não grava `source_mode` nem
-`sources`, que ainda não existem) passa a gravar `source_mode: 'list'` EXPLICITAMENTE.
-NUNCA mudar o `default` da coluna para `'list'`: isso viraria as conexões existentes, e o
-`update.sh` as pegaria; vale para PostgreSQL e MySQL). Consequência para quem integra por API: conexão nova criada
-por token enxerga NADA até marcar as fontes — por isso o fragmento de versão avisa (ver "Destino e entrega").
+Compatibility (idempotent, `add column if not exists`, CHECK after normalizing):
+lines that already exist become `all` (nothing changes for those who already use it); connections CREATED later
+are born `list` (**PROPOSAL** — `POST /connections` does not receive `source_mode` in the body;
+`INSERT` (`connections/route.ts:111-127`, CONFIRMED — today does not record `source_mode` or
+`sources`, which do not yet exist) starts recording `source_mode: 'list'` EXPLICITLY.
+NEVER change the `default` of the column to `'list'`: this would upset the existing connections, and the
+`update.sh` would get them; applies to PostgreSQL and MySQL). Consequence for those who integrate via API: new connection created
+by token sees NOTHING until you mark the sources — that's why the version fragment warns you (see "Destination and delivery").
 
-### Onde a regra é aplicada (um lugar só)
+### Where the rule is applied (one place only)
 
-Funções PURAS `tabelaLiberada`, `colunasLiberadas` e `aplicarAoCatalogo` (em
-`lib/external-db/fontes.ts`), aplicadas dentro do dialeto (`criarDialetoPostgres`,
-`lib/external-db/dialeto.ts`) — nunca em cada tool ou rota. Regras:
+PURE functions `tabelaLiberada`, `colunasLiberadas` and `aplicarAoCatalogo` (in
+`lib/external-db/fontes.ts`), applied within the dialect (`criarDialetoPostgres`,
+`lib/external-db/dialeto.ts`) — never on every tool or route. Rules:
 
-1. `listarTabelas` devolve só as fontes liberadas, com `descricao`, e nelas só as colunas liberadas;
-2. `colunasDaTabela` devolve só as colunas liberadas — e é essa lista que valida projeção,
-   **filtros e ordenação**: filtrar ou ordenar por coluna escondida deixaria o agente descobrir
-   o conteúdo dela por tentativa;
-3. projeção vazia (que hoje vira `*` em `lib/external-db/leitura.ts:150`, CONFIRMADO) vira
-   lista EXPLÍCITA das colunas liberadas quando a fonte restringe colunas — nunca `*`;
-4. tabela fora da lista → erro novo `fonte_nao_liberada` ("essa tabela não foi liberada pelo
-   administrador desta conexão");
-5. `source_mode = 'all'` = comportamento de hoje.
+1. `listarTabelas` returns only the released sources, with `descricao`, and only the released columns in them;
+2. `colunasDaTabela` returns only the freed columns — and it is this list that validates projection,
+   **filters and sorting**: filtering or sorting by hidden column would let the agent discover
+   the contents of it by trial;
+3. empty projection (which today becomes `*` in `lib/external-db/leitura.ts:150`, CONFIRMED) becomes
+   EXPLICIT list of columns freed when the source restricts columns — never `*`;
+4. table not listed → new error `fonte_nao_liberada` ("this table was not released by
+   administrator of this connection");
+5. `source_mode = 'all'` = today's behavior.
 
-Vale para TODOS os leitores: as duas tools do agente, o MCP externo, as rotas da grade
-(`schemas` e `tables`, hoje abertas a `viewer` — `requireRole("viewer", ...)` em
-`schemas/route.ts:33` e `tables/[schema]/[tabela]/route.ts:39`, CONFIRMADO) e o Testar do
-prompt (`preview.ts:152-153`, CONFIRMADO). Única exceção: a rota de catálogo completo (ver "API das fontes")
-(só administrador, só para a tela de marcação). A grade mostra o mesmo que o assistente
-enxerga (continuidade humano↔IA, invariante 2 do Sistema Vivo).
+Valid for ALL readers: the two agent tools, the external MCP, the grid routes
+(`schemas` and `tables`, today open to `viewer` — `requireRole("viewer", ...)` in
+`schemas/route.ts:33` and `tables/[schema]/[tabela]/route.ts:39`, CONFIRMED) and the Test of
+prompt (`preview.ts:152-153`, CONFIRMED). Only exception: the full catalog route (see "Fonts API")
+(administrator only, only for the appointment screen). The grid shows the same as the wizard
+sees (human↔AI continuity, invariant 2 of the Living System).
 
-### Lista vazia não pode ser silêncio
+### Empty list cannot be silent
 
-Com `source_mode = 'list'` e zero fontes, as tools devolvem `sem_fontes_liberadas` ("nenhuma
-tabela foi liberada para o assistente nesta conexão; peça a um administrador para marcar em
-Integração de dados"); o `motivoDoVazioExterno` (`dados-externos.ts:175-180`, CONFIRMADO)
-registra o motivo (conta como falha no painel de capacidades); e a tela da conexão mostra o
-aviso amarelo "o assistente ainda não enxerga nada". O texto de `sem_conexao` não muda (é
-outro caso: nenhuma conexão ativa).
+With `source_mode = 'list'` and zero sources, tools return `sem_fontes_liberadas` ("none
+table was released to the wizard on this connection; ask an administrator to schedule in
+Data integration"); o `motivoDoVazioExterno` (`dados-externos.ts:175-180`, CONFIRMED)
+records the reason (counts as a failure in the capabilities panel); and the connection screen shows the
+yellow warning "the assistant still doesn't see anything". The text of `sem_conexao` does not change (it is
+other case: no active connection).
 
-### API das fontes (aditiva)
+### Fonts API (additive)
 
-Três rotas novas sob `/api/v1/external-db/connections/:id/` (padrão da seção API):
+Three new routes under `/api/v1/external-db/connections/:id/` (API section default):
 
-- `GET catalog` (administrador): catálogo COMPLETO sem filtro de fontes, ao vivo, mesma
-  guarda de host e mesmos erros de `schemas/route.ts`.
-- `GET sources` (`viewer`): devolve `source_mode` e a lista.
-- `PUT sources` (administrador): troca modo E lista inteira de uma vez; validação Zod; NÃO
-  exige que a fonte exista no banco no momento do PUT — fonte que sumiu fica aceita e a tela
-  a marca "não encontrada no banco", porque o catálogo ao vivo pode estar fora do ar. `PUT` é
-  naturalmente idempotente (repetir o mesmo corpo grava o mesmo estado — sem `Idempotency-Key`).
-  O `PUT` declara `requireSupportWrite()` ANTES do efeito (guarda de efeito antes dos clientes
-  service role — `lib/impersonate/support.ts:27-31`, CONFIRMADO; o teste de cobertura de
-  efeitos (`tests/unit/suporte-cobertura-de-efeitos.test.ts`) varre os handlers POST/PUT/PATCH/DELETE,
-  CONFIRMADO), usa o mesmo `checkRateLimit` das outras escritas, `ok()`/`fail()`,
-  `X-Request-Id`, filtro de `organization_id` vindo do contexto (nunca do corpo) e `audit()`
-  com ação `external_db_sources.updated` e metadata de CONTAGENS (modo, nº de fontes), sem
-  nomes de coluna. Autenticação e limite (CONFIRMADO abrindo as vizinhas): as rotas do
-  conector usam só cookie de sessão (`requireRole`) — nenhuma importa o helper de auth dual
-  (`auth-dual` não aparece em `connections/route.ts`, `[id]/route.ts`, `schemas/route.ts`
-  nem `test/route.ts`); bearer `dsk_` segue a regra do `CLAUDE.md` (habilitar é rota a
-  rota, e o `proxy.ts` exige entrada em `lib/auth/public-paths.ts`) — como as vizinhas não
-  aceitam bearer, estas três também não nesta fase. Limite de taxa: as vizinhas já usam
+- `GET catalog` (administrator): FULL catalog without font filter, live, same
+  host guard and same errors as `schemas/route.ts`.
+- `GET sources` (`viewer`): returns `source_mode` and the list.
+- `PUT sources` (administrator): change mode AND entire list at once; Zod validation; NO
+  requires that the font exists in the bank at the time of PUT — font that disappeared is accepted and the screen
+  the "not found in bank" mark, because the live catalog may be down. `PUT` is
+  naturally idempotent (repeating the same body records the same state — without `Idempotency-Key`).
+  The `PUT` declares `requireSupportWrite()` BEFORE the effect (effect guard before clients
+  service role — `lib/impersonate/support.ts:27-31`, CONFIRMED; the coverage test
+  effects (`tests/unit/suporte-cobertura-de-efeitos.test.ts`) scans the POST/PUT/PATCH/DELETE handlers,
+  CONFIRMED), uses the same `checkRateLimit` as the other writings, `ok()`/`fail()`,
+  `X-Request-Id`, `organization_id` filter coming from the context (never from the body) and `audit()`
+  with action `external_db_sources.updated` and COUNTS metadata (mode, number of sources), without
+  column names. Authentication and limit (CONFIRMED by opening neighbors): the routes of the
+  connector only use session cookie (`requireRole`) — no matter the dual auth helper
+  (`auth-dual` does not appear in `connections/route.ts`, `[id]/route.ts`, `schemas/route.ts`
+  nor `test/route.ts`); bearer `dsk_` follows the `CLAUDE.md` rule (enabling is the route
+  route, and `proxy.ts` requires entry at `lib/auth/public-paths.ts`) — as the neighbors do not
+  accept bearer, these three do not at this stage either. Rate limiting: neighbors already use it
   `checkRateLimit` — `external-db:read` (120/60s, `schemas/route.ts:38`),
   `external-db:write` (30/60s, `connections/route.ts:72`, `[id]/route.ts:78`),
-  `external-db:test` (10/60s, `test/route.ts:44`); o `GET catalog` leva chave própria de
-  leitura porque cada chamada vai AO VIVO ao banco do cliente, e o `PUT sources` usa a
-  mesma chave de escrita das vizinhas. O PUT muda `updated_at`, e a chave do pool inclui a versão
-  (`conexao.ts:35-37`, CONFIRMADO) — o pool da conexão é recriado a cada PUT; custo pequeno,
-  aceito.
+  `external-db:test` (10/60s, `test/route.ts:44`); `GET catalog` takes its own key
+  reading because each call goes LIVE to the customer's bank, and `PUT sources` uses the
+  same writing key as the neighbors. The PUT changes `updated_at`, and the pool key includes the version
+  (`conexao.ts:35-37`, CONFIRMED) — the connection pool is recreated with each PUT; small cost,
+  accepted.
 
-### Tela das fontes (sem porta nova)
+### Source screen (without new port)
 
-Continua em `/app/integracao-dados/[id]`, sem porta nova. No explorador
-(`[id]/page.tsx` + `_components/ExploradorDeDados`, que traduz com `useT` — CONFIRMADO),
-painel "O que o assistente pode ver": administrador edita, os demais só leem. Árvore de
-tabelas e views do catálogo completo com caixas de marcar, colunas expansíveis (padrão:
-explícitas — a lista de nomes; "todas, inclusive as futuras" só por escolha consciente, com
-o aviso ao lado, porque `colunas: null` passa a ler coluna criada depois sem ninguém
-marcar), campo de descrição (≤300), contador "N de M liberadas", marcação "não encontrada no
-banco" em amarelo para fonte que sumiu, e o seletor de modo com aviso forte no modo `all`
-("o assistente enxerga todas as tabelas que o usuário do banco enxerga"). Para marcar em
-volume: caixa de busca por nome, filtro "só views" e os atalhos "marcar todas as visíveis" e
-"limpar" — "marcar todas" NÃO é o mesmo que o modo `all`: é uma lista explícita, que não
-inclui tabela criada depois. O `describe` devolve as fontes na ordem em que aparecem na
-lista salva (ordem de marcação); reordenar fica fora das fatias 2a e 2b. O painel se apoia
-no fieldset "Cliente nas conversas" que o #2280 já pôs no `FormularioDeConexao.tsx`
-(:46-50,116-119,160-163,332-375); quando a conexão tem `chaveDoCliente`, o painel marca a
-coluna do cliente automaticamente (ver "O filtro por cliente (#2280) e as fontes liberadas
-são travas complementares"). A lista de conexões
-(`ListaDeConexoes.tsx`) mostra "N tabelas liberadas" ou "tudo liberado". Texto em português
-simples, passando por `traduzir`/dicionário. Ao criar a conexão e ao ter um Testar
-bem-sucedido, a tela leva o administrador direto ao painel "O que o assistente pode ver" com
-o próximo passo ("Falta escolher o que o assistente pode ler") — conexão nova nasce
-enxergando nada, e a primeira impressão não pode ser um assistente mudo sem explicação; a
-lista de conexões mostra o aviso enquanto a lista estiver vazia. A prova pela tela tem de
-cobrir esse passo (é a jornada de primeira impressão da doutrina de QA Visual). Prova pela
-tela (Definition of Done do `CLAUDE.md`, item 12) nos dois motores.
+Still at `/app/integracao-dados/[id]`, without new door. In explorer
+(`[id]/page.tsx` + `_components/ExploradorDeDados`, which translates as `useT` — CONFIRMED),
+"What the assistant can see" panel: administrator edits, others only read. Tree of
+full catalog tables and views with checkboxes, expandable columns (default:
+explicit — the list of names; "all, including future ones" only by conscious choice, with
+the warning on the side, because `colunas: null` starts reading the column created later without anyone
+mark), description field (≤300), counter "N of M released", marking "not found in
+bank" in yellow for the source that has disappeared, and the mode selector with a strong warning in mode `all`
+("the assistant sees all the tables that the database user sees"). To dial in
+volume: search box by name, "views only" filter and "mark all visible" shortcuts and
+"clear" — "mark all" is NOT the same as `all` mode: it is an explicit list, which does not
+includes table created later. `describe` returns the fonts in the order they appear in the
+saved list (marking order); reorder is outside of slices 2a and 2b. The panel supports
+in the "Customer in conversations" fieldset that #2280 has already placed in `FormularioDeConexao.tsx`
+(:46-50,116-119,160-163,332-375); when the connection has `chaveDoCliente`, the panel marks the
+customer column automatically (see "The filter by customer (#2280) and the released sources
+are complementary locks"). The connection list
+(`ListaDeConexoes.tsx`) shows "N tables freed" or "all freed". Text in Portuguese
+simple, going through `traduzir`/dictionary. When creating the connection and having a Test
+successful, the screen takes the administrator straight to the "What the assistant can see" panel with
+the next step ("All that remains is to choose what the assistant can read") — new connection is born
+seeing nothing, and the first impression cannot be a mute assistant without explanation; to
+connection list shows the warning while the list is empty. The screen test must
+cover this step (it is the first impression journey of the Visual QA doctrine). Test by
+screen (Definition of Done from `CLAUDE.md`, item 12) on both engines.
 
-### O que o modelo recebe
+### What the model receives
 
-`describe` devolve só as liberadas, com a `descricao` ao lado do nome, na ORDEM da lista do
-administrador — hoje a ordem é alfabética (schema, tabela: `introspeccao.ts:119-124`,
-CONFIRMADO) e o corte em 60 tabelas (`MAX_TABELAS_DESCRITAS` em `dados-externos.ts:46`, corte
-em :262-263, CONFIRMADO) pode esconder
-justamente as últimas (`wp_users`, `wp_woocommerce_*`). E o `describe` ganha teto de bytes:
-reaproveita `max_response_bytes` da conexão (`maxResponseBytes` em `credenciais.ts`,
-CONFIRMADO), com `truncado: true` — sem limite novo.
+`describe` returns only the released ones, with `descricao` next to the name, in the ORDER of the list
+administrator — today the order is alphabetical (schema, table: `introspeccao.ts:119-124`,
+CONFIRMED) and the cut in 60 tables (`MAX_TABELAS_DESCRITAS` in `dados-externos.ts:46`, cut
+at :262-263, CONFIRMED) can hide
+precisely the last ones (`wp_users`, `wp_woocommerce_*`). And `describe` gets a byte ceiling:
+reuses `max_response_bytes` of the connection (`maxResponseBytes` into `credenciais.ts`,
+CONFIRMED), with `truncado: true` — no new limit.
 
-### Custo de IA (estimativa INFERIDA)
+### Cost of AI (INFERRED estimate)
 
-Cálculo a partir dos limites do código, não medido em tráfego real: `describe` sem teto
-chega a 60 tabelas × 60 campos ≈ 200 KB ≈ 50–60 mil tokens no pior caso; `query` tem teto
-padrão de 30 mil bytes ≈ 8 mil tokens, ajustável até 1 MiB. A lista de fontes e o teto de
-bytes do `describe` existem para manter esse custo sob controle.
+Calculation from code limits, not measured in real traffic: `describe` no ceiling
+reaches 60 tables × 60 fields ≈ 200 KB ≈ 50–60 thousand tokens in the worst case; `query` has a ceiling
+default 30 thousand bytes ≈ 8 thousand tokens, adjustable up to 1 MiB. The list of sources and the ceiling of
+`describe` bytes exist to keep this cost in check.
 
-## Segurança
+## Security
 
-1. **SSRF/TCP:** `guardas.ts` reaproveitada sem afrouxar — loopback/metadata/CGNAT/multicast
-   continuam bloqueados; LAN permitida (caso real do self-host). Revalidada a cada abertura
-   de pool (`acesso.ts`). Janela de DNS-rebinding permanece declarada.
-2. **Leitura real no MySQL:** transação `READ ONLY` + geração exclusiva de `SELECT` +
-   usuário `GRANT SELECT` + aviso de privilégio excessivo no teste (D5). A garantia para
-   MyISAM foi MEDIDO (F1, F4).
-3. **Arquivo local:** defesa `LOCAL_FILES` medida em C1b (F2); servidor hostil de verdade NÃO medido.
-4. **LGPD:** PII fora do audit; sem valores de filtro na querystring (regra atual mantida).
-   Duas metades que a frase antiga escondia: o dado vai ao provedor de IA (os tokens que
-   entram no modelo são os mesmos — ver "Fora de escopo") E fica no rastro do agente
-   (`ai_agent_runs.tool_calls`). A redação cobre chaves chamadas `authorization`,
-   `api_key`, `token`, `password`, `cpf` e corta string em 500 caracteres — NÃO cobre
-   `email`, `telefone`, `endereço`, `hash`. Por quanto tempo fica: NÃO MEDIDO como ausência
-   (varri `app/api/v1/cron`, `lib/retencao`, `lib/lgpd` e `delete from
-   public.ai_agent_runs` no baseline sem achar expurgo por tempo; um grep só prova o que
-   varreu; a migration 0587, retenção das tabelas da IA, entrou na `main` seguinte `548d70cd`
-   e purga sete outras tabelas sem tocar `ai_agent_runs`, conferido no arquivo dela). O que existe é a redação por contato (`fn_lgpd_redigir_tool_calls`, definição
-   no baseline em :43935-43960, última menção em :44042 — cada passo vira `{step,
-   tool_name, redacted}`, o conteúdo sai, o esqueleto fica). Isso vale para o PostgreSQL
-   de HOJE, independente do MySQL e da lista. Ver "Quais tabelas do CRM a leitura toca".
-5. **Prompt injection:** conteúdo externo é dado, nunca instrução (aviso fixo mantido).
-6. **Credencial:** nunca em querystring, nunca em log; senha só decifrada no escopo da leitura.
+1. **SSRF/TCP:** `guardas.ts` reused without loosening — loopback/metadata/CGNAT/multicast
+   remain blocked; LAN allowed (real self-host case). Revalidated with each opening
+   pool (`acesso.ts`). DNS-rebinding window remains declared.
+2. **Actual reading in MySQL:** transaction `READ ONLY` + exclusive generation of `SELECT` +
+   user `GRANT SELECT` + excessive privilege warning in test (D5). The guarantee for
+   MyISAM was MEASURED (F1, F4).
+3. **Local file:** defense `LOCAL_FILES` measured in C1b (F2); Real hostile server NOT measured.
+4. **LGPD:** PII outside audit; no filter values in the querystring (current rule maintained).
+   Two halves that the old phrase hid: the data goes to the AI provider (the tokens that
+   enter the model are the same — see "Out of scope") and remains in the agent's wake
+   (`ai_agent_runs.tool_calls`). The wording covers keys called `authorization`,
+   `api_key`, `token`, `password`, `cpf` and cuts string at 500 characters — DOES NOT cover
+   `email`, `telefone`, `endereço`, `hash`. How long you stay: NOT MEASURED as absence
+   (sweep `app/api/v1/cron`, `lib/retencao`, `lib/lgpd` and `delete from
+   public.ai_agent_runs` in baseline without finding time purge; a grep only proves what
+   swept; migration 0587, retention of AI tables, entered `main` following `548d70cd`
+   and purges seven other tables without touching `ai_agent_runs`, checked in her file). What exists is contact writing (`fn_lgpd_redigir_tool_calls`, definition
+   in baseline at :43935-43960, last mentioned at :44042 — each step becomes `{step,
+   tool_name, redacted}`, the content leaves, the skeleton remains). This goes for PostgreSQL
+   from TODAY, independent of MySQL and the list. See "Which CRM tables does reading touch".
+5. **Prompt injection:** external content is given, never instruction (fixed warning kept).
+6. **Credential:** never in querystring, never in log; password only deciphered within the scope of reading.
 
-## Testes e prova
+## Tests and proof
 
-### Unidade
+### Unit
 
-- Por dialeto: `montarConsulta` (snapshot do SQL: crase/`?`/`ESCAPE '!'`/`LIMIT`),
-  escape do `contem` (valor com `%`, `_`, `!`), `execute` com `null`, introspecção recusando
-  schema diferente do banco da conexão, `schemas` (`db_type`, defaults de porta por motor).
-- Interpretador de `SHOW GRANTS` como função pura, com fixtures INFERIDAS (o formato real
-  da saída é NÃO MEDIDO e fica para a integração confirmar): `GRANT SELECT ON app.* TO 'leitor'@'%'`
-  (sem aviso); `GRANT ALL PRIVILEGES ON *.* TO 'root'@'%'` (aviso); `GRANT SELECT, INSERT ON app.* ...`
-  (aviso); `GRANT USAGE ON *.* ...` (sem aviso); `GRANT 'leitura' TO 'u'@'%'` (role → "não consegui
-  conferir os papéis..."); presença de `GRANT OPTION` (aviso); `SELECT` em `*.*` ou em
-  `banco.*` (aviso de leitura ampla, ver "O que o agente consegue ver").
-- Unidade das funções de `lib/external-db/fontes.ts`: fonte fora da lista (`fonte_nao_liberada`); coluna escondida em
-  projeção, em filtro e em ordenação; projeção vazia com colunas restritas vira lista explícita
-  (nunca `*`); modo `all` = comportamento atual; lista vazia (`sem_fontes_liberadas`).
-- Tool com o dialeto MySQL simulado: `conexao.motor` presente (se o campo `motor` for adotado),
-  tabela com maiúscula (ver defeito acima), módulo desligado (ver defeito acima); e a lista
-  devolvida a `describe` nunca contém `information_schema`, `mysql`, `performance_schema`, `sys`.
-- Rota `/test`: sucesso sem aviso limpa os dois campos; sucesso com aviso grava só
-  `last_test_aviso`; falha grava só `last_test_error` (e limpa `last_test_aviso`).
+- By dialect: `montarConsulta` (SQL snapshot: backquote/`?`/`ESCAPE '!'`/`LIMIT`),
+  escape from `contem` (value with `%`, `_`, `!`), `execute` with `null`, introspection refusing
+  schema different from the connection bank, `schemas` (`db_type`, port defaults per engine).
+- Interpreter of `SHOW GRANTS` as a pure function, with INFERRED fixtures (the actual format
+  of the output is UNMEASURED and is left for the integration to confirm): `GRANT SELECT ON app.* TO 'leitor'@'%'`
+  (without warning); `GRANT ALL PRIVILEGES ON *.* TO 'root'@'%'` (warning); `GRANT SELECT, INSERT ON app.* ...`
+  (warning); `GRANT USAGE ON *.* ...` (no warning); `GRANT 'leitura' TO 'u'@'%'` (scroll → "I couldn't
+  check the papers..."); presence of `GRANT OPTION` (warning); `SELECT` in `*.*` or in
+  `banco.*` (wide reading warning, see "What the agent can see").
+- Unit of `lib/external-db/fontes.ts` functions: source outside the list (`fonte_nao_liberada`); column hidden in
+  projection, filter and ordering; empty projection with restricted columns becomes explicit list
+  (never `*`); mode `all` = current behavior; empty list (`sem_fontes_liberadas`).
+- Tool with simulated MySQL dialect: `conexao.motor` present (if field `motor` is adopted),
+  table with capital letter (see defect above), module off (see defect above); and the list
+  returned `describe` never contains `information_schema`, `mysql`, `performance_schema`, `sys`.
+- Route `/test`: success without warning clears both fields; success with warning only record
+  `last_test_aviso`; failure writes only `last_test_error` (and clears `last_test_aviso`).
 
 ### Rotas
 
-- `PUT sources` com `viewer` → 403; com administrador de OUTRA organização → não altera;
-  `GET catalog` só administrador.
-- Rota `POST /connections`: a linha criada tem `source_mode = 'list'` e `sources = []`.
-- `PUT sources` com corpo inválido (mais de 200 fontes, `descricao` com mais de 300
-  caracteres, `colunas` com mais de 200 nomes, `sources` que não é array) → 422
-  `validation_failed` com `fail()` (o 400 fica só para JSON ilegível, como em
-  `connections/route.ts:83-88`, CONFIRMADO).
-- `POST /connections` e `PATCH /connections/:id` com `source_mode` ou `sources` no corpo →
-  recusados (os schemas são `.strict()`, `schemas.ts:82,105`, CONFIRMADO).
-- `GET sources` por `viewer` devolve a lista mas NUNCA a senha nem qualquer campo cifrado.
-- `GET catalog` com o id de uma conexão de OUTRA organização → não encontrada (a rota
-  vizinha `schemas/route.ts` carrega a conexão com filtro de organização
-  (`abrirAcesso(createAdminClient(), activeOrg.orgId, id)`, :45, CONFIRMADO) e, para conexão
-  que não é da organização, `respostaDeAcesso("nao_encontrada")` devolve 404 `not_found`
-  (`app/api/v1/external-db/_falha.ts:45-46`, CONFIRMADO); `catalog` repete exatamente
-  isso — é a rota que fura a lista de fontes.
+- `PUT sources` with `viewer` → 403; with an administrator from ANOTHER organization → does not change;
+  `GET catalog` admin only.
+- Route `POST /connections`: the created line has `source_mode = 'list'` and `sources = []`.
+- `PUT sources` with invalid body (200+ fonts, `descricao` with 300+
+  characters, `colunas` with more than 200 names, `sources` which is not an array) → 422
+  `validation_failed` with `fail()` (the 400 is only for unreadable JSON, as in
+  `connections/route.ts:83-88`, CONFIRMED).
+- `POST /connections` and `PATCH /connections/:id` with `source_mode` or `sources` in the body →
+  refused (schemas are `.strict()`, `schemas.ts:82,105`, CONFIRMED).
+- `GET sources` by `viewer` returns the list but NEVER the password or any encrypted field.
+- `GET catalog` with the id of a connection from ANOTHER organization → not found (the route
+  neighbor `schemas/route.ts` loads connection with organization filter
+  (`abrirAcesso(createAdminClient(), activeOrg.orgId, id)`, :45, CONFIRMED) and, for connection
+  that is not from the organization, `respostaDeAcesso("nao_encontrada")` returns 404 `not_found`
+  (`app/api/v1/external-db/_falha.ts:45-46`, CONFIRMED); `catalog` repeats exactly
+  This — is the route that bypasses the list of sources.
 
-### Isolamento e schema
+### Isolation and schema
 
-- Cada migration + seu apêndice do baseline é coberta pelo `pnpm test:db` (seção Testes do `CLAUDE.md`:
-  install do zero + update com dado, no CI). O teste de isolamento
-  (`tests/invariants/rls-isolation.test.ts:491-498,697`, CONFIRMADO — seed com colunas à mão e
-  tabela listada pelo nome) passa com as colunas novas sem mudança, porque elas têm
-  `default`/anulável e a RLS é a mesma da tabela.
-- Caso de `pnpm test:db:update` (`bash scripts/test-update-com-dados.sh`,
-  `package.json:28`, CONFIRMADO — install, seed, re-aplica com `ON_ERROR_STOP=1`): uma
-  conexão que existia ANTES da migration continua `all` depois dela. O ponto exato do seed
-  dessa linha é NÃO MEDIDO (o script semeia, mas não confirmei linha de
-  `external_db_connections` nele) — o caso entra como PROPOSTA.
+- Each migration + its baseline appendix is covered by `pnpm test:db` (Tests section of `CLAUDE.md`:
+  install from scratch + update with data, in CI). The isolation test
+(`tests/invariants/rls-isolation.test.ts:491-498,697`, CONFIRMED — seed with hand columns and
+  table listed by name) passes with the new columns without changing, because they have
+`default`/nullable and the RLS is the same as the table.
+- Case of `pnpm test:db:update` (`bash scripts/test-update-com-dados.sh`,
+  `package.json:28`, CONFIRMED — install, seed, re-apply with `ON_ERROR_STOP=1`): a
+  connection that existed BEFORE the migration continues `all` after it. The exact seed point
+  of this line is UNMEASURED (the script sows, but I didn't confirm line of
+  `external_db_connections` in it) — the case enters as PROPOSAL.
 
-### Integração (precisa de MySQL de verdade)
+### Integration (really needs MySQL)
 
-- Casos de integração que o job `mysql-integracao.yml` (informativo, não obrigatório) executa hoje (F9): C1a (MyISAM + `READ ONLY`), C1b
-  (`LOAD DATA LOCAL` hostil), C1c (TLS `disable`/omitido e `verify-ca`), C1d (trava de
-  metadados), C1e (standalone leva o `mysql2`), C1f (catálogo de WP real), C1g (catálogo
-  respeita privilégios), `describe` + `query` com collation/acentos (`ç/ã/CAIXA`) nos dois
-  motores.
-- O teste de integração com MySQL roda em um job de CI; sem job que o execute, ele não é
-  gate e não prova nada. O check obrigatório `e2e` (`.github/workflows/e2e.yml`) sobe
-  Supabase local, WAHA e Redis (CONFIRMADO: seção Testes do `CLAUDE.md`, item `e2e`; WAHA/Redis via `docker run`
-  em `e2e.yml:1387-1460`) e **não tem MySQL**. **PROPOSTA — decisão do mantenedor**: o E2E
-  MySQL entra na lista `FORA_DO_CI` com o motivo escrito (a variável exige motivo por spec —
-  `e2e.yml:1212-1241`, CONFIRMADO; e `tests/unit/e2e-cobertura-completa.test.ts:185-200`
-  reprova spec no disco sem lista), rodando no job de integração até a decisão de pôr MySQL
-  no `e2e` obrigatório.
-- O job de CI com MySQL (Fatia 4a) altera `.github/workflows`, e mudança em
-  `.github/workflows` vinda de fork exige todos os passes da triagem MAIS leitura linha a
-  linha (tabela de raio de dano em `triagem/TRIAGEM.md:133-140`, linha 140, CONFIRMADO).
+- Integration cases that job `mysql-integracao.yml` (informative, not mandatory) executes today (F9): C1a (MyISAM + `READ ONLY`), C1b
+(`LOAD DATA LOCAL` hostile), C1c (TLS `disable`/omitted and `verify-ca`), C1d (lock
+  metadata), C1e (standalone takes the `mysql2`), C1f (real WP catalog), C1g (catalog
+  respects privileges), `describe` + `query` with collation/accents (`ç/ã/CAIXA`) in both
+  engines.
+- The MySQL integration test runs in a CI job; without a job that executes it, it is not
+  gate and proves nothing. Mandatory check `e2e` (`.github/workflows/e2e.yml`) goes up
+  Supabase local, WAHA and Redis (CONFIRMED: `CLAUDE.md` Tests section, item `e2e`; WAHA/Redis via `docker run`
+  at `e2e.yml:1387-1460`) and **does not have MySQL**. **PROPOSAL — maintainer's decision**: E2E
+  MySQL enters the list `FORA_DO_CI` with the reason written (the variable requires reason by spec —
+  `e2e.yml:1212-1241`, CONFIRMED; and `tests/unit/e2e-cobertura-completa.test.ts:185-200`
+  fails spec on disk without list), running in the integration job until the decision to put MySQL
+  at `e2e` mandatory.
+- The CI job with MySQL (Slice 4a) changes `.github/workflows`, and changes in
+  `.github/workflows` coming from fork requires all screening passes PLUS reading line a
+  line (damage radius table at `triagem/TRIAGEM.md:133-140`, line 140, CONFIRMED).
 
-### Pela tela e em par
+### Through the screen and in pairs
 
-- A prova pela tela nos dois motores (Definition of Done do `CLAUDE.md`, item 12) continua
-  exigida antes do merge, feita manualmente com evidência em `evidence/<entrega>/`
-  (seção QA Visual com Recursos Reais do `CLAUDE.md`, registro obrigatório — CONFIRMADO):
-  criar → testar → explorar → consultar, nos dois motores; loopback recusado;
-  `filtro_sem_valor` ensina em vez de entregar a tabela; audit sem PII (mesmo teste da Spec 20).
-- E2E das fontes pela tela: marcar uma tabela, ver o assistente listar só ela, tentar outra e
-  receber `fonte_nao_liberada`.
-- O caso de aceite que passa pelo agente vem em par (lei em `docs/doctrine/prova-em-par.md:10-20`:
-  o par é a unidade — `prova-em-par.md:10-12`): a tool chamada direto E o turno do agente com
-  o MESMO texto cru (perguntando por um dado de uma view, ou marcando uma tabela e tentando
-  outra); só vale se concordarem; discordância significa que se mediu o modelo.
+- The screen test on both engines (Definition of Done of `CLAUDE.md`, item 12) continues
+  required before the merge, done manually with evidence in `evidence/<entrega>/`
+  (Visual QA section with Real Resources from `CLAUDE.md`, registration required — CONFIRMED):
+  create → test → explore → consult, in both engines; loopback refused;
+  `filtro_sem_valor` teaches instead of handing out the table; audit without PII (same test as Spec 20).
+- E2E of sources on the screen: select a table, see the assistant list only it, try another and
+  receive `fonte_nao_liberada`.
+- The acceptance case that passes through the agent comes in pairs (law in `docs/doctrine/prova-em-par.md:10-20`:
+  the pair is the unit — `prova-em-par.md:10-12`): the tool called directly AND the agent's turn with
+  the SAME raw text (asking for data from a view, or marking a table and trying to
+  other); It only counts if they agree; disagreement means that the model was measured.
 
-### Sabotagens obrigatórias
+### Mandatory sabotage
 
-Teste que não fica vermelho com a linha sabotada não guarda nada; cada uma abaixo deixa um
-teste vermelho: trocar `ESCAPE '!'` por barra; remover o filtro `table_schema`; remover a
-omissão de `ssl`; fazer o interpretador ignorar `ALL PRIVILEGES`; tirar `aplicarAoCatalogo` do
-`listarTabelas`; aceitar filtro em coluna escondida; deixar a projeção vazia virar `*` com
-colunas restritas; ignorar `source_mode = 'list'`; trocar o `default` da coluna para
-`'list'` (deve deixar vermelho o caso de conexão antiga); tirar o `source_mode: 'list'` do
-`INSERT` (deve deixar vermelho o teste da rota).
+Test that does not turn red with the sabotaged line does not save anything; each one below leaves a
+red test: change `ESCAPE '!'` to bar; remove filter `table_schema`; remove the
+omission of `ssl`; make the interpreter ignore `ALL PRIVILEGES`; remove `aplicarAoCatalogo` from
+`listarTabelas`; accept filter in hidden column; let the empty projection become `*` with
+restricted columns; ignore `source_mode = 'list'`; change the `default` of the column to
+`'list'` (it should turn red in the case of an old connection); remove `source_mode: 'list'` from
+`INSERT` (should turn the route test red).
 
-## Ordem de entrega
+## Delivery order
 
-Cada fatia sai num PR próprio:
+Each slice comes out with its own PR:
 
-| Fatia | O que entrega | Depende de | Toca schema? | Toca tela? |
+| Slice | What delivers | Depends on | Play schema? | Does it touch the screen? |
 |---|---|---|---|---|
-| 1 | Os dois defeitos da seção "Defeitos existentes": as ferramentas somem com o módulo desligado + nome da tabela com maiúscula | — | Não | Não |
-| 2a | Fontes liberadas no banco, no núcleo e na API (`source_mode`, `sources`, as funções de `fontes.ts`, rotas `catalog`/`sources`); nasce o `Dialeto` só com PostgreSQL | 1 (satisfeita) | Sim | Não |
-| 2b | Painel "O que o assistente pode ver" (marcação de fontes) | 2a | Não | Sim |
-| 3 | O `Dialeto` ganha `consultar`, `testar`, `fechar` e a escolha pelo `db_type`; refatoração sem mudar comportamento | 2a | Não | Não |
-| 4a | MySQL: `db_type`, `last_test_aviso`, driver, dialeto, interpretador de `SHOW GRANTS` | 3 | Sim | Não |
-| 4b | Seletor de motor, aviso de privilégio e guia "Como criar um acesso só de leitura" na tela | 2b, 4a | Não | Sim |
-| 5 | Tamanho da resposta no registro de auditoria (separável) | — | Não | Não |
+| 1 | The two defects in the "Existing defects" section: tools disappear with the module turned off + table name with capital letters | — | No | No |
+| 2a | Sources released in the database, in the core and in the API (`source_mode`, `sources`, the functions of `fontes.ts`, routes `catalog`/`sources`); `Dialeto` is born only with PostgreSQL | 1 (satisfied) | Yes | No |
+| 2b | "What the assistant can see" panel (font tagging) | 2a | No | Yes |
+| 3 | `Dialeto` wins `consultar`, `testar`, `fechar` and the choice for `db_type`; refactoring without changing behavior | 2a | No | No |
+| 4a | MySQL: `db_type`, `last_test_aviso`, driver, dialect, `SHOW GRANTS` interpreter | 3 | Yes | No |
+| 4b | Engine selector, privilege warning and "How to create read-only access" tab on screen | 2b, 4a | No | Yes |
+| 5 | Response size in audit log (separable) | — | No | No |
 
-**Estado da entrega (09/10/2026):**
+**Delivery status (09/10/2026):**
 
-- Fatia 1: entregue — #2537 (mesclado em 08/10/2026).
-- Fatia 5: entregue — #2614 e #2633 (mesclados).
-- Fatia 2a: aberta e pronta para revisão — #2634.
-- Fatias 2b, 3, 4a e 4b: abertas e empilhadas — #2635 (2b), #2636 (3), #2637 (4a-1: motor e aviso do teste na conexão), #2638 (4a-2a: dialeto MySQL), #2640 (4a-2b: MySQL 8 de verdade num workflow informativo) e #2639 (4b: tela do motor e guia de acesso). Dependem da decisão da D6.
+- Slice 1: delivered — #2537 (merged on 10/08/2026).
+- Slice 5: delivered — #2614 and #2633 (merged).
+- Slice 2a: open and ready for review — #2634.
+- Slices 2b, 3, 4a and 4b: open and stacked — #2635 (2b), #2636 (3), #2637 (4a-1: engine and connection test warning), #2638 (4a-2a: MySQL dialect), #2640 (4a-2b: real MySQL 8 in an informative workflow) and #2639 (4b: engine screen and access guide). They depend on the decision of D6.
 
-Princípio: cada fatia entrega software que funciona sozinho; as fatias que tocam schema passam pelo teste de banco do CI; a prova pela tela vale a partir das fatias 2b e 4b.
+Principle: each slice delivers software that works on its own; slices that touch schema pass CI bench testing; the screen test is valid from slices 2b and 4b.
 
-Medido contra a `main` `17a67d3da`, que já contém o #2280; fatias 1 e 2a partem desse handler.
+Measured against `main` `17a67d3da`, which already contains #2280; slices 1 and 2a start from this handler.
 
-## Destino e entrega
+## Destination and delivery
 
-- **Destino: módulo oficial opcional que já está no produto (`banco_externo`, migration
-  0384), evoluído.** Pela pergunta da doutrina (`docs/doctrine/extensoes.md:26`): "se nenhuma
-  organização desta instalação ativar isto, a operação comum continua inteira?" — sim, o que
-  em princípio admitiria extensão (`extensoes.md:28`: "Se sim, o recurso pode ser extensão").
-  Mas o contrato de extensões que existe hoje **não alcança** um driver de banco, uma tela
-  nem uma ferramenta de IA: o pacote não recebe cliente Supabase, ambiente, shell, JavaScript,
-  SQL nem dados do CRM (`extensoes.md:58-62`); não executa código e não traz dados de domínio
-  (`docs/specs/extensoes-declarativas-v1.md:13,15`); o pacote é JSON sem `script` nem `SQL`
-  (`docs/specs/extensoes-declarativas-v1.md:19`); e cada concessão só abre uma porta que o núcleo já tem
-  (`extensoes.md:62`, `docs/specs/extensoes-declarativas-v1.md:118`). "Extensão" fica como destino futuro,
-  sem promessa. A expressão "módulo oficial" segue a ADR-0002 (aceita em 17/09/2026).
-- **Dependência nova (Fatia 4a)**: `mysql2` entra em `dependencies` do `package.json` com
-  `pnpm-lock.yaml` atualizado (`mysql2` não estava instalado quando esta spec foi escrita — CONFIRMADO por busca no `package.json`, que só tinha `pg`; hoje consta `mysql2` 3.24.5, licença MIT).
-  O `Dockerfile.worker:16-18` faz `pnpm install --frozen-lockfile` (CONFIRMADO), então o
-  worker recebe a dependência sozinho. Para a imagem do app o risco é outro:
-  `next.config.ts` usa `output: "standalone"` fora da Vercel (`next.config.ts:17`, CONFIRMADO) e o comentário
-  do próprio arquivo explica que o standalone copia SÓ o que o rastreamento detecta
-  (`next.config.ts:18-52`, CONFIRMADO — precedentes do `@swc/helpers` e do `pdfjs-dist`).
-  Decisão: a fachada importa os dois dialetos com `import` ESTÁTICO (nunca `import()` com
-  caminho calculado), para o rastreamento enxergar o `mysql2` — MEDIDO (F6): o `standalone` leva o `mysql2`; a prova é `pnpm build` + `next start` com uma
-  conexão MySQL de teste (C1e). O peso que o `mysql2` acrescenta: MEDIDO no `build-and-size` (resumo do job, `du -sh`) — `.next` = 2,0 GB e `.next/static` = 14 MB tanto na 4a-1 (sem `mysql2`, run perf #5858) quanto na 4a-2a (com `mysql2`, run perf #5859): sem diferença visível nessa régua, que arredonda. O `build-and-size` (`.github/workflows/perf.yml`, CONFIRMADO) roda `pnpm build` e publica só o tamanho do `.next` no resumo; não constrói a imagem Docker e não compara com limite (a linha 55 diz que limiares, Lighthouse e bundle-analyzer, ficaram adiados). O peso da imagem Docker em si é NÃO MEDIDO (não localizei job que o meça).
-- Fragmento em `.changes/` (formato em
-  `docs/doctrine/versionamento.md`, seção "O fragmento"; exemplo em
-  qualquer arquivo de `.changes/` (liste com `ls .changes/*.md`): `impacto`, `secao`, `titulo` + prosa
-  para o operador) — **um por fatia, PROPOSTA — decisão do mantenedor**: Fatia 1,
-  `nada_mudou` (correções de defeito, nada de novo para o operador); Fatia 2a,
-  `capacidade_nova` (conexões novas nascem com a lista vazia — o assistente só enxerga o
-  que for marcado — e conexões já existentes não mudam, nascem `all`); Fatia 2b,
-  `capacidade_nova` (painel "O que o assistente pode ver"); Fatia 3, `nada_mudou`
-  (refatoração interna sem mudar comportamento); Fatia 4a, `capacidade_nova` (o conector
-  fala MySQL) + dependência `mysql2`; Fatia 4b, `capacidade_nova` (seletor de motor e aviso
-  de privilégio na tela); Fatia 5, `capacidade_nova` (custo por ferramenta no painel).
-- Textos novos da tela passam pela tradução: `FormularioDeConexao` usa `t()` (`useT`) e a
-  página usa `traduzir()`/`dicionario` (padrão CONFIRMADO em
-  `app/app/integracao-dados/_components/FormularioDeConexao.tsx` e `page.tsx:50-53`) —
-  nenhuma string de motor vai chapada em português no JSX.
-- Guia "Como criar um acesso só de leitura" dentro da janela de conexão, entregável da Fatia 4b (decisão de 09/10/2026: a instrução fica onde a função é usada, no padrão do `ComoUsar`, e não num arquivo em `docs/runbooks/`, que quase nenhum operador abre). É um guia que abre e fecha, só para MySQL: os comandos foram medidos num MySQL 8; para PostgreSQL não há comando medido e o guia não aparece. Ensina três passos: criar o usuário só de leitura, criar a view e conceder `SELECT` só nela, e marcar a view em "O que o assistente pode ver". Um teste garante que o guia nunca ensine `GRANT` no banco inteiro, `ALL PRIVILEGES` ou escrita (`lib/external-db/guia-de-acesso.test.ts`).
-- Documentação (Definition of Done do `CLAUDE.md`, item 10 — "Doc atualizada se mudou
-  contrato"): a Spec 20 ganha duas notas, uma por fatia — na Fatia 2a, a revisão da D6 (é
-  ela que cria a lista); só na Fatia 4a, a nota "desde a Spec 23 o conector também fala
-  MySQL" — ela afirma hoje conector só-PostgreSQL na seção Objetivo
-  (`docs/specs/20-spec-banco-de-dados-externo.md:12-13`, CONFIRMADO). As notas são
-  entregáveis dos PRs das fatias (**NÃO** editar a Spec 20 agora).
+- **Target: optional official module that is already in the product (`banco_externo`, migration
+  0384), evolved.** By the doctrine question (`docs/doctrine/extensoes.md:26`): "if none
+  organization of this installation activate this, does the common operation continue in one piece?" — yes, what
+  in principle it would admit extension (`extensoes.md:28`: "If yes, the resource can be extended").
+  But the extension contract that exists today **does not reach** a bank driver, a screen
+  nor an AI tool: the package does not receive client Supabase, environment, shell, JavaScript,
+  SQL nor CRM data (`extensoes.md:58-62`); does not execute code and does not bring domain data
+  (`docs/specs/extensoes-declarativas-v1.md:13,15`); the package is JSON without `script` nor `SQL`
+  (`docs/specs/extensoes-declarativas-v1.md:19`); and each concession only opens a door that the nucleus already has
+  (`extensoes.md:62`, `docs/specs/extensoes-declarativas-v1.md:118`). "Extension" remains as a future destination,
+  no promise. The expression "official module" follows ADR-0002 (accepted on 09/17/2026).
+- **New dependency (Slice 4a)**: `mysql2` enters `dependencies` of `package.json` with
+  `pnpm-lock.yaml` updated (`mysql2` was not installed when this spec was written — CONFIRMED by searching `package.json`, which only had `pg`; today it says `mysql2` 3.24.5, MIT license).
+  The `Dockerfile.worker:16-18` does `pnpm install --frozen-lockfile` (CONFIRMED), then the
+  worker receives the dependency itself. For the app's image, the risk is different:
+  `next.config.ts` uses `output: "standalone"` outside of Vercel (`next.config.ts:17`, CONFIRMED) and the comment
+  of the file itself explains that the standalone ONLY copies what the tracking detects
+  (`next.config.ts:18-52`, CONFIRMED — `@swc/helpers` and `pdfjs-dist` precedents).
+  Decision: the facade imports both dialects with `import` STATIC (never `import()` with
+  calculated path), for tracking to see `mysql2` — MEASURED (F6): `standalone` takes `mysql2`; the proof is `pnpm build` + `next start` with a
+  test MySQL connection (C1e). The weight that `mysql2` adds: MEASURED in `build-and-size` (job summary, `du -sh`) — `.next` = 2.0 GB and `.next/static` = 14 MB in both 4a-1 (without `mysql2`, run perf #5858) and 4a-2a (with `mysql2`, run perf #5859): no visible difference in this ruler, which rounds. `build-and-size` (`.github/workflows/perf.yml`, CONFIRMED) runs `pnpm build` and only publishes the size of `.next` in the summary; does not build the image Docker and does not compare with threshold (line 55 says that thresholds, Lighthouse and bundle-analyzer, were deferred). The weight of the image Docker itself is UNMEASURED (I didn't find a job that measures it).
+- Fragment in `.changes/` (format in
+  `docs/doctrine/versionamento.md`, section "The Fragment"; example in
+  any file from `.changes/` (list with `ls .changes/*.md`): `impacto`, `secao`, `titulo` + prose
+  for the operator) — **one per slice, PROPOSAL — maintainer decision**: Slice 1,
+  `nada_mudou` (defect fixes, nothing new for the operator); Slice 2a,
+  `capacidade_nova` (new connections are created with an empty list — the assistant only sees the
+  which is marked — and existing connections do not change, `all` are born); Slice 2b,
+  `capacidade_nova` ("What the assistant can see" panel); Slice 3, `nada_mudou`
+(internal refactoring without changing behavior); Slice 4a, `capacidade_nova` (the connector
+  speaks MySQL) + dependency `mysql2`; Slice 4b, `capacidade_nova` (engine selector and warning
+  of screen privilege); Slice 5, `capacidade_nova` (cost per tool in dashboard).
+- New texts on the screen are translated: `FormularioDeConexao` uses `t()` (`useT`) and the
+  page uses `traduzir()`/`dicionario` (default CONFIRMED in
+  `app/app/integracao-dados/_components/FormularioDeConexao.tsx` and `page.tsx:50-53`) —
+  no engine strings are used in Portuguese in JSX.
+- Guide "How to create read-only access" within the connection window, deliverable from Slice 4b (decision of 10/09/2026: the instruction is located where the function is used, in the `ComoUsar` pattern, and not in a file in `docs/runbooks/`, which almost no operator opens). It's a guide that opens and closes, just for MySQL: the commands were measured in MySQL 8; for PostgreSQL there is no measured command and the guide does not appear. It teaches three steps: create the read-only user, create the view and grant `SELECT` only to it, and mark the view in "What the assistant can see". A test ensures that the guide never teaches `GRANT` the entire bank, `ALL PRIVILEGES`, or writing (`lib/external-db/guia-de-acesso.test.ts`).
+- Documentation (Definition of Done from `CLAUDE.md`, item 10 — "Doc updated if changed
+  contract"): Spec 20 gets two notes, one per slice — in Slice 2a, the review of D6 (it is
+  she creates the list); only in Slice 4a, the note "since Spec 23 the connector also says
+  MySQL" — it states today only-PostgreSQL connector in the Purpose section
+  (`docs/specs/20-spec-banco-de-dados-externo.md:12-13`, CONFIRMED). The notes are
+  slices PRs deliverables (**DO NOT** edit Spec 20 now).
 
-## Fora de escopo
+## Out of scope
 
-- Escrita no banco externo; sync/import para entidades do CRM; console SQL livre.
-- MSSQL/Oracle/SQLite/ODBC/FDW; WP-REST/senha de aplicação (futura família HTTP).
-- `mariadb` como rótulo separado (entra com a adaptação `max_statement_time`, sem nova spec
-  se só alias + prova).
-- **Cópia/cache dos dados em tabela do CRM, relida de tempos em tempos** — fica velha
-  (pedido, saldo mudam), não reduz o custo de IA (os tokens que entram no modelo são os
-  mesmos), e traria dado pessoal de terceiros para o nosso banco (retenção e LGPD); para
-  catálogo que muda pouco, revisitar importando para Produtos/Base de conhecimento, que já
-  existem.
-- **Consulta salva por fonte** (filtros fixos definidos pelo administrador) — evolução natural
-  da lista, adiada.
-- **Teto de leituras externas por turno** — o disjuntor existente
-  (`lib/agent-engine/agent/tool-breaker.ts:7-14`, CONFIRMADO: barra repetição em três modos —
-  mesma tool + mesmos args falhando, mesma tool falhando com args diferentes, e tool
-  read-only devolvendo o mesmo resultado sem progresso) já barra repetição idêntica; medir
-  antes de criar teto novo.
-- **Tamanho da resposta no audit (PR próprio, separável)**: gravar o TAMANHO da resposta
-  (bytes, nunca o conteúdo) no registro `mcp.tool_called`, para o painel mostrar custo por
-  ferramenta. Hoje `lib/mcp/audit.ts:61-76` grava argumentos (redigidos/truncados), duração e
-  resumo — sem tamanho (CONFIRMADO) — então o custo por ferramenta não é mensurável. Tocaria
-  `lib/mcp/audit.ts`, `lib/ai/runtime/tools.ts` e `lib/mcp/server.ts`: código compartilhado
-  por todas as tools, por isso PR próprio. Números em "Custo de IA (estimativa)".
-- **Rastro das ferramentas de banco externo sem conteúdo (PR próprio, adiado)**: o rastro em
-  `ai_agent_runs.tool_calls` guardar só tabela, nomes de colunas e contagem de linhas
-  (nunca o conteúdo). Tocaria `lib/ai/runtime/serialize.ts` (compartilhado por TODAS as
-  ferramentas), por isso PR próprio — e NÃO faz parte de nenhuma fatia desta spec.
-  **PROPOSTA — decisão do mantenedor**.
+- Writing in the external bank; sync/import for CRM entities; free SQL console.
+- MSSQL/Oracle/SQLite/ODBC/FDW; WP-REST/application password (future HTTP family).
+- `mariadb` as a separate label (enters with the adaptation `max_statement_time`, without new spec
+  if only alias + proof).
+- **Copy/cache of data in CRM table, reread from time to time** — gets old
+  (order, balance change), does not reduce the AI cost (the tokens that enter the model are the
+  themselves), and would bring personal data from third parties to our bank (retention and LGPD); for
+  catalog that changes little, revisit by importing to Products/Knowledge Base, which already
+  exist.
+- **Query saved by source** (fixed filters defined by the administrator) — natural evolution
+  from the list, postponed.
+- **Ceiling of external readings per shift** — the existing circuit breaker
+  (`lib/agent-engine/agent/tool-breaker.ts:7-14`, CONFIRMED: repeat bar in three modes —
+  same tool + same args failing, same tool failing with different args, and tool
+  read-only returning the same result without progress) already bars identical repetition; measure
+  before creating new ceiling.
+- **Size of the response in the audit (own PR, separable)**: record the SIZE of the response
+  (bytes, never the content) in the `mcp.tool_called` register, for the panel to show cost per
+  tool. Today `lib/mcp/audit.ts:61-76` writes arguments (redacted/truncated), duration and
+  summary — no size (CONFIRMED) — so cost per tool is not measurable. Would play
+  `lib/mcp/audit.ts`, `lib/ai/runtime/tools.ts` and `lib/mcp/server.ts`: shared code
+  for all the tools, so its own PR. Numbers in "Cost of AI (estimate)".
+- **Trace of external banking tools without content (own PR, postponed)**: the trail in
+  `ai_agent_runs.tool_calls` save only table, column names and row count
+  (never the content). I would play `lib/ai/runtime/serialize.ts` (shared by ALL
+  tools), hence its own PR — and is NOT part of any slice of this spec.
+  **PROPOSAL — maintainer's decision**.
 
-## Living System Checklist — dialeto MySQL
+## Living System Checklist — MySQL dialect
 
-1. Quem me alimenta? Conexões `mysql` em `external_db_connections` (cadastro em `/app/integracao-dados`). As fontes marcadas alimentam o dialeto (`lib/external-db/fontes.ts`, aplicado por `criarDialetoPostgres`).
-2. Quem eu alimento? Grade do explorador + tools `crm_describe/query_external_data` (mesmos consumidores do PG) — agora filtrados pelas fontes liberadas.
-3. Que registro eu emito? `api_audit_log` via `audit()` (leitura e mutação, sem PII, agora com `db_type` e `source_mode` no metadata de criação) + `last_test_*` na linha da conexão + **aviso de privilégio excessivo** (`last_test_aviso`, visível na tela como aviso amarelo) + rastro `ai_agent_runs.tool_calls` (com conteúdo — ver item 4 de Segurança).
-4. Onde eu apareço na tela? Explorador `/app/integracao-dados/[id]` + seletor de motor no formulário (desabilitado ao editar) + aviso amarelo de privilégio (`last_test_aviso`) + painel "O que o assistente pode ver".
-5. Por qual porta se chega? Mesmas rotas `/api/v1/external-db/*`; sem porta nova (sem registro de navegação novo).
-6. Qual meu anti-morte? Leitura pura: nenhum — com justificativa: falha vira erro-texto que ensina (`filtro_sem_valor`, `tabela_nao_encontrada`, `fonte_nao_liberada`, `sem_fontes_liberadas`) em vez de silêncio, e a tela avisa quando a lista está vazia.
-7. Onde se configura? Formulário da conexão (motor/porta/TLS/limites) + marcação de fontes por conexão; sem conexão, `sem_conexao` visível; lista vazia, aviso amarelo `sem_fontes_liberadas`.
-8. Qual a continuidade? IA↔humano inalterada: erro-texto para o modelo + explorador para o humano conferir a mesma tabela.
-9. Qual meu laço de retorno? `motivoDoVazio` (erros contam como falha no painel de capacidades — incluindo `fonte_nao_liberada` e `sem_fontes_liberadas`) + `last_test_error` visível + **aviso de privilégio excessivo** (`last_test_aviso`): conexão criada com usuário escritor passa a se declarar insegura em vez de parecer saudável.
-10. Atualizei o mapa? Sim: `docs/architecture/banco-de-dados-externo.architecture.json` ganha o nó do dialeto MySQL, o nó da interface `Dialeto` e o nó "fontes liberadas" (tela de marcação → conexão → dialeto → tools/grade), cada um com 2+ arestas — nós existentes conferidos: `pool` (`conexao.ts`), `introspeccao`, `leitura`, `acesso`, `migration0372`, `safeview`, `apiLeitura`, `toolsAgente` (linhas 35-162 do JSON).
+1. Who feeds me? Connections `mysql` to `external_db_connections` (registration at `/app/integracao-dados`). The marked fonts feed the dialect (`lib/external-db/fontes.ts`, applied by `criarDialetoPostgres`).
+2. Who do I feed? Explorer grid + tools `crm_describe/query_external_data` (same consumers as PG) — now filtered by released sources.
+3. What record do I issue? `api_audit_log` via `audit()` (reading and mutation, without PII, now with `db_type` and `source_mode` in the creation metadata) + `last_test_*` in the connection line + **excessive privilege warning** (`last_test_aviso`, visible on the screen as a yellow warning) + trail `ai_agent_runs.tool_calls` (with content — see Security item 4).
+4. Where do I appear on the screen? Explorer `/app/integracao-dados/[id]` + engine selector on form (disabled when editing) + yellow privilege warning (`last_test_aviso`) + "What the assistant can see" panel.
+5. Which door do you arrive at? Same routes `/api/v1/external-db/*`; no new port (no new navigation record).
+6. What's my anti-death? Pure reading: none — with justification: failure becomes error text that teaches (`filtro_sem_valor`, `tabela_nao_encontrada`, `fonte_nao_liberada`, `sem_fontes_liberadas`) instead of silence, and the screen warns you when the list is empty.
+7. Where is it configured? Connection form (engine/port/TLS/limits) + marking sources per connection; no connection, `sem_conexao` visible; empty list, yellow warning `sem_fontes_liberadas`.
+8. What is the continuity? AI↔human unchanged: error-text for the model + explorer for the human to check the same table.
+9. What is my feedback loop? `motivoDoVazio` (errors count as a failure in the capabilities panel — including `fonte_nao_liberada` and `sem_fontes_liberadas`) + visible `last_test_error` + **excessive privilege warning** (`last_test_aviso`): connection created with a writer user now declares itself insecure instead of appearing healthy.
+10. Did I update the map? Yes: `docs/architecture/banco-de-dados-externo.architecture.json` gains the MySQL dialect node, the `Dialeto` interface node, and the "released sources" node (markup screen → connection → dialect → tools/grid), each with 2+ edges — existing nodes checked: `pool` (`conexao.ts`), `introspeccao`, `leitura`, `acesso`, `migration0372`, `safeview`, `apiLeitura`, `toolsAgente` (JSON lines 35-162).
 
-## Invariante de vocabulário
+## Vocabulary invariant
 
-`db_type` com CHECK pede uma linha em `PARES` de
-`tests/invariants/vocabulario-banco-x-typescript.test.ts` (estrutura CONFIRMADA nas linhas
-45-50: `{tabela, coluna, arquivo, simbolo}`) apontando `lib/external-db/types.ts` /
-`TipoBanco` — e `source_mode`, com o mesmo formato de CHECK, pede a segunda linha apontando
-`lib/external-db/types.ts` / `ModoDeFontes = "all" | "list"` (tipo novo, a criar junto com a
-coluna). Observação (sem mandar corrigir nesta fase): `ssl_mode` também tem CHECK
-(`0372`: `external_db_connections_ssl_conhecido`) e não está no `PARES` — conferido por
-busca: nem `ssl_mode` nem `external_db` aparecem no teste.
+`db_type` with CHECK asks for a line in `PARES` of
+`tests/invariants/vocabulario-banco-x-typescript.test.ts` (CONFIRMED structure in lines
+45-50: `{tabela, coluna, arquivo, simbolo}`) pointing `lib/external-db/types.ts` /
+`TipoBanco` — and `source_mode`, with the same CHECK format, requests the second line pointing
+`lib/external-db/types.ts` / `ModoDeFontes = "all" | "list"` (new type, to be created together with the
+column). Note (without having it corrected at this stage): `ssl_mode` also has CHECK
+(`0372`: `external_db_connections_ssl_conhecido`) and is not in `PARES` — checked by
+busca: neither `ssl_mode` nor `external_db` appear in the test.

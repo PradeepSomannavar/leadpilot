@@ -1,26 +1,23 @@
-/**
- * Conformidade LGPD como gate de release (F4-09; edge-contract §5.5 achado 5.6 +
- * §6 "Metadado legal_basis + data_origin por contato").
- */
+
 import type pg from 'pg';
 import type { Logger } from '../../obs/logger';
 
-/** Base legal de um contato para prospecção (LGPD art. 7º). */
+
 export interface LegalBasis {
   /** hipótese derivada do `contacts.consent`; null = nenhuma. */
   basis: 'consent' | 'legitimate_interest' | null;
-  /** referência da LIA (Legitimate Interest Assessment) — exigida para legitimate_interest. */
+
   legalBasisRef: string | null;
   /** consentimento de marketing efetivamente concedido (consent.marketing.granted_at no CRM). */
   consentGranted: boolean;
-  /** origem do dado (contacts.source): 'whatsapp', 'import', etc. 'import' sem prova = inválida. */
+
   dataOrigin: string | null;
 }
 
 /** O que o gate LGPD lê, montado de fonte confiável (CRM) fora da cadeia. */
 export interface LgpdInput {
   isAnonymized: boolean;
-  /** true = envio de PROSPECÇÃO (cold, sem inbound do lead); false = resposta a inbound (MVP). */
+
   isProspecting: boolean;
   legalBasis: LegalBasis;
 }
@@ -38,7 +35,7 @@ export function isLegalBasisValid(lb: LegalBasis): boolean {
   return false;
 }
 
-/** Shape mínimo do contato que carrega os sinais de LGPD (linha de `contacts` do CRM). */
+
 export interface LgpdContactFields {
   source: string | null;
   consent: Record<string, unknown> | null;
@@ -52,16 +49,13 @@ function asRecord(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-/**
- * Deriva o LgpdInput de uma linha de `contacts`. `isProspecting` NÃO vem do contato — é do
- * fluxo (o caller decide se é cold touch);
- */
+
 export function deriveLgpdFromContact(c: LgpdContactFields, isProspecting: boolean): LgpdInput {
   const consent = c.consent ?? {};
   const marketing = asRecord(consent.marketing);
   const consentGranted = typeof marketing?.granted_at === 'string' && marketing.granted_at.trim() !== '';
-  const lia = asRecord(consent.legitimate_interest);
-  const legalBasisRef = typeof lia?.ref === 'string' && lia.ref.trim() !== '' ? lia.ref : null;
+  const readBefore = asRecord(consent.legitimate_interest);
+  const legalBasisRef = typeof readBefore?.ref === 'string' && readBefore.ref.trim() !== '' ? readBefore.ref : null;
   const basis = consentGranted ? 'consent' : legalBasisRef !== null ? 'legitimate_interest' : null;
   return {
     isAnonymized: c.is_anonymized === true,

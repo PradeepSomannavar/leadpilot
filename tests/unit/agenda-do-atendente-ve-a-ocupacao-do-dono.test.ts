@@ -4,230 +4,230 @@ import { razaoDoBloco } from "@/lib/agenda/grade-interativa";
 import { lerOcupacaoExterna } from "@/lib/agenda/ocupacao-externa";
 
 const ORG = "org-1";
-const DONA = "u-dona";
-const ATENDENTE = "u-atendente";
-/** Um dono cuja leitura falha — para medir que a falha de UM não apaga os outros. */
-const DONO_QUE_FALHA = "u-quebrado";
+const OWNER = "u-dona";
+const ATTENDANT = "u-atendente";
 
-const RECORTE = {
+const OWNER_THAT_FAILURE = "u-quebrado";
+
+const CROP = {
   organizationId: ORG,
   de: "2026-09-16T12:00:00.000Z",
   ate: "2026-09-16T18:00:00.000Z",
 };
 
-/** Uma linha de `calendar_selected_external_events` como o banco a guarda. */
-type LinhaDaConexao = {
+
+type RowOfConnection = {
   starts_at: string;
   ends_at: string;
   transparency?: string | null;
   status?: string | null;
-  /** Dono da conexão — é por aqui que a RLS da sessão corta. */
+
   dono: string;
 };
 
-const COMPROMISSO_DA_DONA: LinhaDaConexao = {
+const COMMITMENT_OF_OWNER: RowOfConnection = {
   starts_at: "2026-09-16T14:00:00.000Z",
   ends_at: "2026-09-16T15:00:00.000Z",
-  dono: DONA,
+  dono: OWNER,
 };
 
-/** No Google, `transparent` é "livre": existe e não ocupa. */
-const LIVRE_DA_DONA: LinhaDaConexao = {
+
+const FREE_OF_OWNER: RowOfConnection = {
   starts_at: "2026-09-16T15:00:00.000Z",
   ends_at: "2026-09-16T16:00:00.000Z",
   transparency: "transparent",
-  dono: DONA,
+  dono: OWNER,
 };
 
-const COMPROMISSO_DO_ATENDENTE: LinhaDaConexao = {
+const COMMITMENT_OF_ATTENDANT: RowOfConnection = {
   starts_at: "2026-09-16T16:00:00.000Z",
   ends_at: "2026-09-16T17:00:00.000Z",
-  dono: ATENDENTE,
+  dono: ATTENDANT,
 };
 
-const LINHAS = [COMPROMISSO_DA_DONA, LIVRE_DA_DONA, COMPROMISSO_DO_ATENDENTE];
+const ROWS = [COMMITMENT_OF_OWNER, FREE_OF_OWNER, COMMITMENT_OF_ATTENDANT];
 
-function clienteComRls(quemOlha: string) {
+function customerWithRls(whoLooks: string) {
   const froms: string[] = [];
   const rpcs: Array<{ nome: string; args: Record<string, unknown> }> = [];
 
-  const colunas = (linha: LinhaDaConexao) => ({
-    id: `conexao:${linha.dono}:${linha.starts_at}`,
-    starts_at: linha.starts_at,
-    ends_at: linha.ends_at,
-    transparency: linha.transparency ?? null,
-    status: linha.status ?? null,
-    calendar_connections: { user_id: linha.dono },
+  const columns = (row: RowOfConnection) => ({
+    id: `conexao:${row.dono}:${row.starts_at}`,
+    starts_at: row.starts_at,
+    ends_at: row.ends_at,
+    transparency: row.transparency ?? null,
+    status: row.status ?? null,
+    calendar_connections: { user_id: row.dono },
   });
 
-  /** Encadeável que aceita QUALQUER filtro do PostgREST e resolve as linhas. */
-  const encadeavelCom = (visiveis: Array<Record<string, unknown>>) => {
-    const encadeavel: Record<string, unknown> = new Proxy(
+
+  const chainableWith = (visible: Array<Record<string, unknown>>) => {
+    const chainable: Record<string, unknown> = new Proxy(
       {},
       {
-        get: (_alvo, propriedade) => {
-          if (propriedade === "then") {
-            return (resolver: (valor: unknown) => unknown) =>
-              resolver({ data: visiveis, error: null });
+        get: (target, property) => {
+          if (property === "then") {
+            return (resolves: (value: unknown) => unknown) =>
+              resolves({ data: visible, error: null });
           }
-          return () => encadeavel;
+          return () => chainable;
         },
       },
     );
-    return encadeavel;
+    return chainable;
   };
 
-  const cliente = {
-    from(tabela: string) {
-      froms.push(tabela);
-      // A sessão só enxerga a conexão de quem olha.
-      const visiveis =
-        tabela === "calendar_selected_external_events"
-          ? LINHAS.filter((linha) => linha.dono === quemOlha).map(colunas)
+  const customer = {
+    from(table: string) {
+      froms.push(table);
+
+      const visible =
+        table === "calendar_selected_external_events"
+          ? ROWS.filter((row) => row.dono === whoLooks).map(columns)
           : [];
-      return encadeavelCom(visiveis);
+      return chainableWith(visible);
     },
-    async rpc(nome: string, args: Record<string, unknown>) {
-      rpcs.push({ nome, args });
-      const dono = args.p_owner;
-      if (dono === DONO_QUE_FALHA) {
+    async rpc(name: string, args: Record<string, unknown>) {
+      rpcs.push({ nome: name, args });
+      const owner = args.p_owner;
+      if (owner === OWNER_THAT_FAILURE) {
         return { data: null, error: { message: "permission denied (falsificado)" } };
       }
       return {
-        data: LINHAS.filter((linha) => linha.dono === dono).map(colunas),
+        data: ROWS.filter((row) => row.dono === owner).map(columns),
         error: null,
       };
     },
   };
 
-  return { cliente, froms, rpcs };
+  return { cliente: customer, froms, rpcs };
 }
 
-const comoCliente = (falso: ReturnType<typeof clienteComRls>["cliente"]) =>
-  falso as unknown as Parameters<typeof lerOcupacaoExterna>[0];
+const howCustomer = (falseValue: ReturnType<typeof customerWithRls>["cliente"]) =>
+  falseValue as unknown as Parameters<typeof lerOcupacaoExterna>[0];
 
-type Blocos = Awaited<ReturnType<typeof lerOcupacaoExterna>>["blocos"];
+type Blocks = Awaited<ReturnType<typeof lerOcupacaoExterna>>["blocos"];
 
-/** A conta que a grade faz para decidir se a fatia encosta num compromisso. */
-function fatiaOcupada(blocos: Blocos, inicio: string, fim: string): boolean {
-  const de = new Date(inicio).getTime();
-  const ate = new Date(fim).getTime();
-  return blocos.some(
-    (bloco) => new Date(bloco.iniciaEm).getTime() < ate && new Date(bloco.terminaEm).getTime() > de,
+
+function sliceBusy(blocks: Blocks, start: string, end: string): boolean {
+  const ofValue = new Date(start).getTime();
+  const until = new Date(end).getTime();
+  return blocks.some(
+    (block) => new Date(block.iniciaEm).getTime() < until && new Date(block.terminaEm).getTime() > ofValue,
   );
 }
 
-describe("lerOcupacaoExterna — a ocupação do dono chega para quem não é dono", () => {
-  it("o Atendente recebe o compromisso da dona, e nada é lido pela sessão", async () => {
-    const falso = clienteComRls(ATENDENTE);
+describe("readOcupacaoExterna — the owner's occupation reaches those who are not owners", () => {
+  it("the Attendant receives the owner's commitment, and nothing is read by the session", async () => {
+    const falseValue = customerWithRls(ATTENDANT);
 
-    const leitura = await lerOcupacaoExterna(comoCliente(falso.cliente), RECORTE, [
-      DONA,
-      ATENDENTE,
+    const reading = await lerOcupacaoExterna(howCustomer(falseValue.cliente), CROP, [
+      OWNER,
+      ATTENDANT,
     ]);
 
-    expect(leitura.erro).toBeNull();
-    expect(leitura.blocos).toEqual([
+    expect(reading.erro).toBeNull();
+    expect(reading.blocos).toEqual([
       {
-        id: `${DONA}:2026-09-16T14:00:00.000Z:2026-09-16T15:00:00.000Z`,
-        donoId: DONA,
+        id: `${OWNER}:2026-09-16T14:00:00.000Z:2026-09-16T15:00:00.000Z`,
+        donoId: OWNER,
         iniciaEm: "2026-09-16T14:00:00.000Z",
         terminaEm: "2026-09-16T15:00:00.000Z",
       },
       {
-        id: `${ATENDENTE}:2026-09-16T16:00:00.000Z:2026-09-16T17:00:00.000Z`,
-        donoId: ATENDENTE,
+        id: `${ATTENDANT}:2026-09-16T16:00:00.000Z:2026-09-16T17:00:00.000Z`,
+        donoId: ATTENDANT,
         iniciaEm: "2026-09-16T16:00:00.000Z",
         terminaEm: "2026-09-16T17:00:00.000Z",
       },
     ]);
 
-    // A prova de que a RLS deixou de ser o filtro: NADA foi pedido à sessão.
-    expect(falso.froms).toEqual([]);
 
-    // E a pergunta foi feita POR DONO, à função, dentro da organização e do recorte.
-    expect(falso.rpcs).toEqual([
+    expect(falseValue.froms).toEqual([]);
+
+
+    expect(falseValue.rpcs).toEqual([
       {
         nome: "fn_agenda_ocupacao_google_do_dono",
-        args: { p_org: ORG, p_owner: DONA, p_de: RECORTE.de, p_ate: RECORTE.ate },
+        args: { p_org: ORG, p_owner: OWNER, p_de: CROP.de, p_ate: CROP.ate },
       },
       {
         nome: "fn_agenda_ocupacao_google_do_dono",
-        args: { p_org: ORG, p_owner: ATENDENTE, p_de: RECORTE.de, p_ate: RECORTE.ate },
+        args: { p_org: ORG, p_owner: ATTENDANT, p_de: CROP.de, p_ate: CROP.ate },
       },
     ]);
   });
 
-  it("o compromisso 'transparent' do Google não ocupa a fatia", async () => {
-    const falso = clienteComRls(ATENDENTE);
+  it("Google's 'transparent' commitment does not take up the share", async () => {
+    const falseValue = customerWithRls(ATTENDANT);
 
-    const leitura = await lerOcupacaoExterna(comoCliente(falso.cliente), RECORTE, [DONA]);
+    const reading = await lerOcupacaoExterna(howCustomer(falseValue.cliente), CROP, [OWNER]);
 
-    expect(leitura.blocos.map((bloco) => bloco.donoId)).toEqual([DONA]);
-    // 15:00–16:00 era o `transparent`: o único bloco é o compromisso das 14h.
+    expect(reading.blocos.map((block) => block.donoId)).toEqual([OWNER]);
+
     expect(
-      fatiaOcupada(leitura.blocos, "2026-09-16T15:30:00.000Z", "2026-09-16T15:45:00.000Z"),
+      sliceBusy(reading.blocos, "2026-09-16T15:30:00.000Z", "2026-09-16T15:45:00.000Z"),
     ).toBe(false);
     expect(
-      fatiaOcupada(leitura.blocos, "2026-09-16T14:30:00.000Z", "2026-09-16T14:45:00.000Z"),
+      sliceBusy(reading.blocos, "2026-09-16T14:30:00.000Z", "2026-09-16T14:45:00.000Z"),
     ).toBe(true);
   });
 
-  it("sem dono na lista, ninguém é perguntado e nada é inventado", async () => {
-    const falso = clienteComRls(ATENDENTE);
+  it("no owner on the list, no one is asked and nothing is invented", async () => {
+    const falseValue = customerWithRls(ATTENDANT);
 
-    const leitura = await lerOcupacaoExterna(comoCliente(falso.cliente), RECORTE, []);
+    const reading = await lerOcupacaoExterna(howCustomer(falseValue.cliente), CROP, []);
 
-    expect(leitura).toEqual({ blocos: [], erro: null });
-    expect(falso.rpcs).toEqual([]);
-    expect(falso.froms).toEqual([]);
+    expect(reading).toEqual({ blocos: [], erro: null });
+    expect(falseValue.rpcs).toEqual([]);
+    expect(falseValue.froms).toEqual([]);
   });
 
-  it("a falha de um dono não apaga a ocupação dos outros, e é relatada", async () => {
-    const falso = clienteComRls(ATENDENTE);
+  it("the failure of one owner does not erase the occupancy of others, and is reported", async () => {
+    const falseValue = customerWithRls(ATTENDANT);
 
-    const leitura = await lerOcupacaoExterna(comoCliente(falso.cliente), RECORTE, [
-      DONA,
-      DONO_QUE_FALHA,
+    const reading = await lerOcupacaoExterna(howCustomer(falseValue.cliente), CROP, [
+      OWNER,
+      OWNER_THAT_FAILURE,
     ]);
 
-    expect(leitura.erro).toContain("permission denied");
-    expect(leitura.blocos.map((bloco) => bloco.donoId)).toEqual([DONA]);
+    expect(reading.erro).toContain("permission denied");
+    expect(reading.blocos.map((block) => block.donoId)).toEqual([OWNER]);
   });
 });
 
-describe("a frase da trava distingue 'ocupado' de 'fora da jornada'", () => {
-  it("com o compromisso da dona à vista, a frase é a de ocupado — a que a issue cobra", async () => {
-    const falso = clienteComRls(ATENDENTE);
-    const leitura = await lerOcupacaoExterna(comoCliente(falso.cliente), RECORTE, [DONA]);
+describe("the lock phrase distinguishes 'busy' from 'off the clock'", () => {
+  it("with the owner's commitment in sight, the phrase is busy — what the issue charges", async () => {
+    const falseValue = customerWithRls(ATTENDANT);
+    const reading = await lerOcupacaoExterna(howCustomer(falseValue.cliente), CROP, [OWNER]);
 
-    // A fatia que o Atendente tentaria marcar: dentro do compromisso da dona.
-    const ocupado = fatiaOcupada(
-      leitura.blocos,
+
+    const busy = sliceBusy(
+      reading.blocos,
       "2026-09-16T14:30:00.000Z",
       "2026-09-16T14:45:00.000Z",
     );
 
-    expect(ocupado).toBe(true);
-    const razao = razaoDoBloco({ motivo: null, ocupado, passado: false });
-    expect(razao).toBe("there's already an appointment at this time");
-    // O defeito era cair nesta frase, que manda o Atendente procurar no lugar errado.
-    expect(razao).not.toBe("outside the hours you published");
+    expect(busy).toBe(true);
+    const reason = razaoDoBloco({ motivo: null, ocupado: busy, passado: false });
+    expect(reason).toBe("there's already an appointment at this time");
+
+    expect(reason).not.toBe("outside the hours you published");
   });
 
-  it("sem ocupação lida (o estado do defeito), a mesma chamada produz a frase da jornada", async () => {
-    const falso = clienteComRls(ATENDENTE);
-    // Lista vazia de donos: é o que a leitura pela sessão devolvia ao Atendente.
-    const leitura = await lerOcupacaoExterna(comoCliente(falso.cliente), RECORTE, []);
+  it("with no occupation read (the defect state), the same call produces the journey phrase", async () => {
+    const falseValue = customerWithRls(ATTENDANT);
 
-    const ocupado = fatiaOcupada(
-      leitura.blocos,
+    const reading = await lerOcupacaoExterna(howCustomer(falseValue.cliente), CROP, []);
+
+    const busy = sliceBusy(
+      reading.blocos,
       "2026-09-16T14:30:00.000Z",
       "2026-09-16T14:45:00.000Z",
     );
 
-    expect(ocupado).toBe(false);
-    expect(razaoDoBloco({ motivo: null, ocupado, passado: false })).toBe(
+    expect(busy).toBe(false);
+    expect(razaoDoBloco({ motivo: null, ocupado: busy, passado: false })).toBe(
       "outside the hours you published",
     );
   });

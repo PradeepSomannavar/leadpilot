@@ -10,7 +10,7 @@ import type { AuthUser } from "@/lib/auth/types";
 const ORG_A = "11111111-1111-4111-8111-111111111111";
 const ORG_B = "22222222-2222-4222-8222-222222222222";
 
-function usuario(orgs: Array<{ id: string; senha_provisoria?: boolean }>): Pick<AuthUser, "support" | "organizations"> {
+function user(orgs: Array<{ id: string; senha_provisoria?: boolean }>): Pick<AuthUser, "support" | "organizations"> {
   return {
     organizations: orgs.map((o) => ({
       organization_id: o.id,
@@ -23,20 +23,20 @@ function usuario(orgs: Array<{ id: string; senha_provisoria?: boolean }>): Pick<
 }
 
 describe("senhaProvisoriaPendente", () => {
-  it("convidado (sem a marca) não é obrigado a trocar", () => {
-    expect(senhaProvisoriaPendente(usuario([{ id: ORG_A }]))).toBe(false);
-    expect(senhaProvisoriaPendente(usuario([{ id: ORG_A, senha_provisoria: false }]))).toBe(false);
+  it("invitees without the marker need not change passwords", () => {
+    expect(senhaProvisoriaPendente(user([{ id: ORG_A }]))).toBe(false);
+    expect(senhaProvisoriaPendente(user([{ id: ORG_A, senha_provisoria: false }]))).toBe(false);
   });
 
-  it("criado pelo admin é obrigado a trocar", () => {
-    const u = usuario([{ id: ORG_A, senha_provisoria: true }]);
+  it("admin-created users must change passwords", () => {
+    const u = user([{ id: ORG_A, senha_provisoria: true }]);
     expect(senhaProvisoriaPendente(u)).toBe(true);
   });
 
-  it("a obrigação é da PESSOA: convite aceito em outra empresa não a dispensa", () => {
-    // Quem criou a conta conhece a senha provisória. Se a obrigação fosse por
-    // vínculo, a organização B (convite) abriria livre com essa senha.
-    const u = usuario([
+  it("the obligation belongs to the PERSON: accepting another-company invitation does not waive it", () => {
+
+
+    const u = user([
       { id: ORG_A, senha_provisoria: true },
       { id: ORG_B, senha_provisoria: false },
     ]);
@@ -44,18 +44,18 @@ describe("senhaProvisoriaPendente", () => {
     expect(organizacoesComSenhaProvisoria(u)).toEqual([ORG_A]);
   });
 
-  it("sessão de acompanhamento nunca é gated", () => {
+  it("support sessions are never gated", () => {
     const u = {
-      ...usuario([{ id: ORG_A, senha_provisoria: true }]),
-      // Sessão de acompanhamento: o formato completo mora em `SupportContext`;
-      // aqui só importa que o campo exista.
+      ...user([{ id: ORG_A, senha_provisoria: true }]),
+
+
       support: { status: "active" } as unknown as AuthUser["support"],
     };
     expect(senhaProvisoriaPendente(u)).toBe(false);
     expect(organizacoesComSenhaProvisoria(u)).toEqual([]);
   });
 
-  it("o código da recusa é estável — a tela e o cliente dependem dele", () => {
+  it("the refusal code is stable: screen and client depend on it", () => {
     expect(CODIGO_SENHA_PROVISORIA).toBe("password_change_required");
   });
 });

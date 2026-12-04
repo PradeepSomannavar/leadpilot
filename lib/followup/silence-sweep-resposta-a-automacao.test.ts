@@ -37,8 +37,8 @@ const DEPS_BASE = {
   clock: () => new Date("2026-10-28T13:00:00Z"),
 };
 
-describe("runSilenceSweep — resposta a mensagem automática (#3720)", () => {
-  it("quem só agradeceu o parabéns NÃO é inscrito; o lead frio de verdade entra", async () => {
+describe("runSilenceSweep — replies to automation (#3720)", () => {
+  it("birthday acknowledgments do NOT enroll; genuinely cold leads do", async () => {
     const insert = vi.fn(async () => ({ inserted: true }));
     const db = fakeDb({ soAutomacao: new Set(["so-agradeceu"]), insert });
 
@@ -51,18 +51,18 @@ describe("runSilenceSweep — resposta a mensagem automática (#3720)", () => {
     expect(insert).not.toHaveBeenCalledWith(expect.objectContaining({ contact_id: "so-agradeceu" }));
   });
 
-  it("a guarda é perguntada ANTES do cooldown: o contador conta o motivo certo", async () => {
+  it("guard precedes cooldown so counters report correct reasons", async () => {
     const db = fakeDb({ soAutomacao: new Set(["so-agradeceu"]) });
     db.loadContactIdsEmCooldown = async (_org, _pointer, ids) => new Set(ids);
 
     const summary = await runSilenceSweep({ db, ...DEPS_BASE });
 
     expect(summary.skipped_resposta_a_automacao).toBe(1);
-    expect(summary.skipped_cooldown).toBe(1); // o outro contato
+    expect(summary.skipped_cooldown).toBe(1);
     expect(summary.enrolled).toBe(0);
   });
 
-  it("adapter sem o método: ninguém é barrado por este motivo (comportamento de antes)", async () => {
+  it("legacy adapters without method preserve prior behavior", async () => {
     const insert = vi.fn(async () => ({ inserted: true }));
     const db = fakeDb({ omitirMetodo: true, insert });
 
@@ -73,7 +73,7 @@ describe("runSilenceSweep — resposta a mensagem automática (#3720)", () => {
     expect(insert).toHaveBeenCalledTimes(2);
   });
 
-  it("ninguém respondeu a automação: o fluxo segue idêntico", async () => {
+  it("no automation replies means identical flow behavior", async () => {
     const db = fakeDb({ soAutomacao: new Set<string>() });
 
     const summary = await runSilenceSweep({ db, ...DEPS_BASE });

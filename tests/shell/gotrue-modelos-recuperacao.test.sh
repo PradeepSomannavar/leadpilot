@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
-# #2109 — a recuperação de senha num install-single-server.sh.
+# #2109 — password recovery on install-single-server.sh.
 #
-# O QUE ESTÁ SOB PROVA: o instalador, rodando com um domínio de exemplo, grava
-# no `.env` do Supabase as duas chaves que fazem o GoTrue buscar o molde NO APP
-# (GOTRUE_MAILER_TEMPLATES_RECOVERY e ..._CONFIRMATION) — e o override do
-# compose entrega essas chaves ao contêiner `auth`. Sem elas o GoTrue sobe no
-# modelo padrão, o link vai para `/auth/v1/verify` e devolve a sessão no
-# FRAGMENTO da URL; fragmento nunca chega ao servidor, `app/auth/confirm` não
-# acha `code` nem `token_hash` e manda o clique para `/login?error=link_invalido`.
-# Ninguém consegue trocar a própria senha.
+# WHAT IS UNDER TESTING: the installer, running with an example domain,
+# writes to Supabase's `.env` the two keys that make GoTrue look for the
+# template IN THE APP (GOTRUE_MAILER_TEMPLATES_RECOVERY and ..._CONFIRMATION)
+# — and the compose override delivers these keys to the `auth` container.
+# Without them, GoTrue goes up to the standard model, the link goes to
+# `/auth/v1/verify` and returns the session in the URL FRAGMENT; fragment never
+# reaches the server, `app/auth/confirm` does not find `code` or `token_hash` and
+# sends the click to `/login?error=link_invalido`. No one can change their own password.
 #
-# O CAMINHO é o instalador INTEIRO, com dublê de `docker` no PATH e
-# `install.sh` trocado por um registrador: nada sobe, nada é baixado, nenhum
-# contêiner é tocado, e o `.env` que sai é o do instalador de verdade.
+# The PATH is the ENTIRE installer, with a double of `docker` in the PATH and
+# `install.sh` exchanged for a register: nothing goes up, nothing is downloaded, no
+# container is touched, and the `.env` that comes out is that of the real installer.
 #
-# Caso de controle: um molde que o operador já apontou não é sobrescrito.
+# Control case: a template that the operator has already pointed to is not overwritten.
 #
-# #2587 — o molde aponta para o app pela REDE PRIVADA (`http://app:3000`), não
-# pelo domínio público: de dentro do contêiner do auth, o domínio resolve para o
-# IP da própria VPS, e atrás de um Traefik externo esse retorno dá timeout.
+# #2587 — the template points to the app via the PRIVATE NETWORK (`http://app:3000`), no
+# via the public domain: from within the auth container, the domain resolves to the
+# IP of the VPS itself, and behind an external Traefik this return gives a timeout.
 #
-# O assunto dos dois e-mails (caso 10): o GoTrue o lê de `GOTRUE_MAILER_SUBJECTS_*`,
-# e sem elas o single-server mandava o padrão dele, em inglês.
+# The subject of the two emails (case 10): GoTrue read it from
+# `GOTRUE_MAILER_SUBJECTS_*`, and without them the single-server sent its pattern, in English.
 
 set -uo pipefail
 
@@ -46,11 +46,11 @@ check() {
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# ── Dublês ──────────────────────────────────────────────────────────────────
-# `docker`: sem ele o instalador morre na porta de entrada, e com ele ele não
-# toca em contêiner nenhum. Toda chamada sai 0 e vazia — não há outra árvore
-# dona dos contêineres (as guardas passam), não há linha no banco (o SMTP não
-# sincroniza) e o `up -d` do Supabase não sobe nada.
+# ── test doubles ───────────────────────────────── ─────────────────────────────────
+# `docker`: without it the installer dies at the entrance, and with it he
+# doesn't touch any container. Every call leaves 0 and empty — there is no other
+# tree that owns the containers (the guards pass), there is no line in the
+# database (SMTP does not synchronize) and `up -d` from Supabase does not go up at all.
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/docker" <<'DUBLO'
 #!/usr/bin/env bash
@@ -59,10 +59,10 @@ exit 0
 DUBLO
 chmod +x "$WORK/bin/docker"
 
-# `install.sh`: o passo canônico (imagens, compose do CRM, bootstrap) é outro
-# teste. Aqui ele só prova que foi chamado — o que está sob prova é o que o
-# instalador de single-server grava ao redor dele.
-instalador_canonico_dublo() {  # instalador_canonico_dublo <árvore>
+# `install.sh`: the canonical step (images, CRM compose, bootstrap)
+# is another test. Here it only proves that it was called — what is
+# under proof is what the single-server installer writes around it.
+instalador_canonico_dublo() {  # instalador_canonico_dublo <tree>
   cat > "$1/hostgator-setup-kit/install.sh" <<'DUBLO'
 #!/usr/bin/env bash
 printf 'chamado\n' >> "${INSTALL_SH_LOG:-/dev/null}"
@@ -71,10 +71,10 @@ DUBLO
   chmod +x "$1/hostgator-setup-kit/install.sh"
 }
 
-# ── A árvore falsa: o que o instalador encontra numa VPS recém-criada ──────
-# O `.env` do Supabase é o que o setup.sh oficial DEIXA antes do instalador
-# mexer nele — por isso o bloco de download do próprio instalador é pulado.
-montar_arvore() {  # montar_arvore <árvore> [<chave>=<valor> ...] (extras no .env do Supabase)
+# ── The fake tree: what the installer finds on a newly created VPS ──────
+# Supabase's `.env` is what the official setup.sh LEAVES before the installer
+# touches it — that's why the download block of the installer itself is skipped.
+montar_arvore() {  # montar_arvore <tree> [<key>=<value> ...] (extras in Supabase's .env)
   local raiz="$1"; shift
   mkdir -p "$raiz/hostgator-setup-kit" "$raiz/.runtime/supabase"
   cp "$KIT"/*.sh "$raiz/hostgator-setup-kit/"
@@ -91,7 +91,7 @@ montar_arvore() {  # montar_arvore <árvore> [<chave>=<valor> ...] (extras no .e
   chmod 600 "$raiz/.runtime/supabase/.env"
 }
 
-rodar_instalador() {  # rodar_instalador <árvore> [<CHAVE>=<valor> ...] (exportadas)
+rodar_instalador() {  # rodar_instalador <tree> [<KEY>=<value> ...] (exported)
   local raiz="$1"; shift
   PATH="$WORK/bin:$PATH" SINGLE_SERVER_ALLOW_LOW_MEMORY=1 DOCKER_LOG="$WORK/docker.log" \
     INSTALL_SH_LOG="$WORK/install-sh.log" "$@" \
@@ -99,9 +99,9 @@ rodar_instalador() {  # rodar_instalador <árvore> [<CHAVE>=<valor> ...] (export
     > "$WORK/saida.log" 2>&1
 }
 
-# Duas árvores: uma para o caso comum, outra para o caso de controle. O
-# instalador morre cedo em erro de guarda/dublê, e um caso não pode deixar
-# resto para o outro.
+# Two trees: one for the normal case, another for the
+# control. The installer exits early on guard/test-double
+# failures, and neither case may leave state for the other.
 ARVORE="$WORK/fresca"
 montar_arvore "$ARVORE"
 CONTROLE="$WORK/controle"
@@ -119,29 +119,29 @@ check "o dublê do docker foi o que o instalador usou (nada subiu de verdade)" \
 ENV_SB="$ARVORE/.runtime/supabase/.env"
 RECOVERY="GOTRUE_MAILER_TEMPLATES_RECOVERY=http://app:3000/email-templates/recovery"
 CONFIRMACAO="GOTRUE_MAILER_TEMPLATES_CONFIRMATION=http://app:3000/email-templates/confirmation"
-# O padrão ANTIGO do kit (antes do #2587): o domínio público.
+# The OLD kit standard (before #2587): the public domain.
 RECOVERY_ANTIGO="GOTRUE_MAILER_TEMPLATES_RECOVERY=https://$DOMINIO/email-templates/recovery"
 CONFIRMACAO_ANTIGA="GOTRUE_MAILER_TEMPLATES_CONFIRMATION=https://$DOMINIO/email-templates/confirmation"
 
-# (1) As duas linhas, com a base INTERNA do app (rede privada) — não o domínio
-#     público, que de dentro do auth só se alcança pelo IP da própria VPS.
+# (1) The two lines, with the INTERNAL base of the app (private network) — not the
+#     public domain, which from within the auth can only be reached via the IP of the VPS itself.
 check "grava o molde de recuperação de senha apontando para o app" \
   grep -qxF "$RECOVERY" "$ENV_SB"
 check "grava o molde de confirmação de cadastro apontando para o app" \
   grep -qxF "$CONFIRMACAO" "$ENV_SB"
 
-# (2) Uma linha por chave: `set_env_var` apaga a chave antes de escrever, e uma
-#     cópia sobrando deixaria o compose interpolando o último valor — invisível
-#     para quem lê o arquivo.
+# (2) One line per key: `set_env_var` erases the key before
+#     writing, and a leftover copy would leave compose
+#     interpolating the last value — invisible to anyone reading the file.
 conta() { grep -c "^$1=" "$ENV_SB" || true; }
 check "cada chave aparece exatamente uma vez no .env do Supabase" \
   test "$(conta GOTRUE_MAILER_TEMPLATES_RECOVERY)" = 1 -a \
        "$(conta GOTRUE_MAILER_TEMPLATES_CONFIRMATION)" = 1
 
-# (3) A gravação é ANTES do `dc_supabase up -d --wait`: no primeiro boot o auth
-#     já nasce configurado, e numa re-execução o compose recria o contêiner cujo
-#     ambiente mudou. Se gravasse depois, a instalação terminaria com o GoTrue
-#     no modelo padrão até alguém reiniciar o serviço à mão.
+# (3) The recording is BEFORE `dc_supabase up -d --wait`: on the first boot, the
+#     auth is already configured, and upon re-execution, compose recreates the
+#     container whose environment changed. If you recorded it later, the installation
+#     would end with GoTrue in the default model until someone restarted the service by hand.
 linha_gravacao="$(grep -n '^[[:space:]]*gravar_modelos_do_gotrue ' "$INSTALADOR" | head -1 | cut -d: -f1)"
 linha_boot="$(grep -nE '^[[:space:]]*dc_supabase up -d --wait' "$INSTALADOR" | head -1 | cut -d: -f1)"
 gravacao_antes_do_boot() {
@@ -149,14 +149,14 @@ gravacao_antes_do_boot() {
 }
 check "modelos gravados antes de o Supabase subir" gravacao_antes_do_boot
 
-# (4) Re-execução (o instalador ensinado a rodar de novo) não duplica nem troca.
+# (4) Re-run (installer taught to run again) does not duplicate or swap.
 check "segunda execução termina sem erro" rodar_instalador "$ARVORE"
 check "segunda execução é idempotente: as mesmas duas linhas, ainda uma por chave" \
   bash -c 'grep -qxF "$1" "$2" && grep -qxF "$3" "$2" && [ "$(grep -c "^GOTRUE_MAILER_TEMPLATES_RECOVERY=" "$2")" = 1 ] && [ "$(grep -c "^GOTRUE_MAILER_TEMPLATES_CONFIRMATION=" "$2")" = 1 ]' \
   _ "$RECOVERY" "$ENV_SB" "$CONFIRMACAO"
 
-# (5) CASO DE CONTROLE: o operador já apontou um molde próprio. O instalador
-#     preserva o que existe e completa só o que falta.
+# (5) CONTROL CASE: the operator has already indicated a specific mold.
+#     The installer preserves what exists and only completes what is missing.
 check "controle: instalador roda sobre um .env que já tem um molde" \
   rodar_instalador "$CONTROLE"
 ENV_C="$CONTROLE/.runtime/supabase/.env"
@@ -165,16 +165,16 @@ check "controle: molde de recuperação já posto pelo operador não é sobrescr
 check "controle: a chave que faltava é gravada ao lado da pré-existente" \
   grep -qxF "$CONFIRMACAO" "$ENV_C"
 
-# (6) O `.env` só muda o contêiner se o compose mapear a chave: o compose
-#     oficial não mapeia GOTRUE_MAILER_TEMPLATES_*, então o override é parte
-#     da correção — e o default vazio preserva o molde padrão do GoTrue.
+# (6) `.env` only changes the container if compose maps the key: the
+#     official compose doesn't map GOTRUE_MAILER_TEMPLATES_*, so the override is
+#     part of the fix — and the empty default preserves the GoTrue default template.
 check "override entrega o molde de confirmação ao serviço auth (default vazio)" \
   grep -qxF '      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: "${GOTRUE_MAILER_TEMPLATES_CONFIRMATION:-}"' "$OVERRIDE"
 check "override entrega o molde de recuperação ao serviço auth (default vazio)" \
   grep -qxF '      GOTRUE_MAILER_TEMPLATES_RECOVERY: "${GOTRUE_MAILER_TEMPLATES_RECOVERY:-}"' "$OVERRIDE"
-# O bloco do auth é RECORTADO (de `  auth:` até o próximo serviço), não uma
-# janela de N linhas: a janela fixa vazava para o serviço seguinte e perdia o
-# fim do auth quando o `environment` crescesse.
+# The auth block is CUT (from ` auth:` to the next service),
+# not a window of N lines: the fixed window would leak to the
+# next service and miss the end of the auth when `environment` grew.
 bloco_auth() { awk '/^  auth:$/{d=1;next} d&&/^  [^ #]/{exit} d' "$OVERRIDE"; }
 check "auth permanece na rede padrão do Supabase" \
   bash -c 'grep -qxF "      default: {}" <<<"$1"' _ "$(bloco_auth)"
@@ -183,23 +183,23 @@ check "auth alcança o app pela rede privada" \
 check "a rede privada que o auth usa é a declarada no topo do override" \
   bash -c 'awk "/^networks:\$/{d=1;next} d" "$1" | grep -qxF "  deskcomm_private:"' _ "$OVERRIDE"
 
-# (7) QUEM JÁ INSTALOU: o update.sh chama `atualizar_supabase_single_server`
-#     (_common.sh), e é no CORPO dela que a gravação tem de acontecer — numa
-#     atualização quem executa é o update.sh ANTIGO, que relê o _common.sh
-#     novo (#1653). O .env de partida é o de uma instalação anterior a este
-#     conserto: tem o SITE_URL que o instalador gravou e nenhuma das chaves.
-#     A ref já é a pinada, então o update.sh oficial do Supabase não é chamado.
+# (7) WHO HAS ALREADY INSTALLED IT: update.sh calls
+#     `atualizar_supabase_single_server` (_common.sh), and it is in her BODY that the
+#     recording has to take place — in an update, the OLD update.sh performs it, who
+#     rereads the new _common.sh (#1653). The starting .env is from an installation prior
+#     to this fix: it has the SITE_URL that the installer saved and none of the keys. The
+#     ref is already the pinned one, so the official update.sh of the Supabase is not called.
 ANTIGA="$WORK/antiga"
 SB_A="$ANTIGA/.runtime/supabase"
 mkdir -p "$SB_A"
 ref_pinada="$(bash -c 'KIT_DIR="$1"; . "$KIT_DIR/_common.sh"; printf %s "$SUPABASE_REF"' _ "$KIT")"
 printf 'ref=%s\n' "$ref_pinada" > "$SB_A/.supabase-version"
-instalacao_antiga() {  # instalacao_antiga [<linha extra do .env>]
+instalacao_antiga() {  # instalacao_antiga [<extra line from .env>]
   { printf 'SITE_URL=https://%s\n' "$DOMINIO"; printf 'DISABLE_SIGNUP=false\n'
     [ $# -gt 0 ] && printf '%s\n' "$1"; } > "$SB_A/.env"
 }
-# O compose do Supabase roda sob `env -i` (dc_supabase): o caminho do log vai
-# ESCRITO no dublê, porque DOCKER_LOG não sobrevive até ele.
+# Supabase's compose runs under `env -i` (dc_supabase): the log path
+# is WRITTEN in the double, because DOCKER_LOG doesn't survive until it.
 mkdir -p "$WORK/bin-update"
 { printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> %q\nexit 0\n' "$WORK/docker-update.log"; } \
   > "$WORK/bin-update/docker"
@@ -220,9 +220,9 @@ atualizar_antiga
 check "update: molde que o operador já apontou não é sobrescrito" \
   grep -qxF 'GOTRUE_MAILER_TEMPLATES_RECOVERY=https://molde.do.operador.br/recupera' "$SB_A/.env"
 check "update: e a chave que faltava é completada" grep -qxF "$CONFIRMACAO" "$SB_A/.env"
-# (8) #2587 — QUEM JÁ INSTALOU com o padrão antigo (o domínio público, que o
-#     próprio kit gravou) é migrado para a base interna. O que o operador
-#     apontou para outro lugar fica — inclusive outro molde no mesmo domínio.
+# (8) #2587 — THOSE WHO ALREADY INSTALLED with the old standard (the public domain,
+#     which the kit itself recorded) are migrated to the internal base. What the
+#     operator pointed to elsewhere remains — including another template in the same domain.
 instalacao_antiga "$RECOVERY_ANTIGO"
 printf '%s\n' "$CONFIRMACAO_ANTIGA" >> "$SB_A/.env"
 atualizar_antiga
@@ -237,9 +237,9 @@ atualizar_antiga
 check "update: molde do operador no MESMO domínio, fora do padrão do kit, fica" \
   grep -qxF "GOTRUE_MAILER_TEMPLATES_RECOVERY=https://$DOMINIO/meu-molde/recovery" "$SB_A/.env"
 
-# (9) A GUARDA é estreita: aceita https:// e EXATAMENTE a base interna do app.
-#     Outro http (localhost, sobretudo) não grava nada — dentro do contêiner
-#     do auth, localhost é o próprio auth.
+# (9) THE GUARD is narrow: it accepts https:// and EXACTLY the internal base of the app.
+#     Another http (localhost, mainly) does not record anything
+#     — inside the auth container, localhost is the auth itself.
 printf 'DISABLE_SIGNUP=false\n' > "$SB_A/.env"
 bash -c 'KIT_DIR="$1"; . "$KIT_DIR/_common.sh"; gravar_modelos_do_gotrue "$2" "http://localhost:3000"' \
   _ "$KIT" "$SB_A/.env" > /dev/null 2>&1
@@ -249,11 +249,11 @@ atualizar_antiga
 check "update: sem SITE_URL, o molde interno é gravado (não depende do domínio)" \
   grep -qxF "$RECOVERY" "$SB_A/.env"
 
-# (10) O ASSUNTO. O GoTrue o lê de uma configuração própria, nunca do molde: sem
-#      `GOTRUE_MAILER_SUBJECTS_*` ele manda o padrão dele, em inglês, por cima
-#      do corpo em português. Gravado pelo mesmo caminho dos moldes — na
-#      instalação e na atualização —, sem a marca (a do revendedor mora no
-#      banco), e o que o operador escreveu fica.
+# (10) THE SUBJECT. GoTrue reads it from its own configuration, never from
+#      the template: without `GOTRUE_MAILER_SUBJECTS_*` it sends its pattern, in
+#      English, over the body in Portuguese. Recorded using the same path as the
+#      templates — during installation and updating —, without the brand (the
+#      dealer's brand lives in the database), and what the operator wrote remains.
 ASSUNTO_CONFIRMACAO="GOTRUE_MAILER_SUBJECTS_CONFIRMATION=Confirm your email"
 ASSUNTO_RECOVERY="GOTRUE_MAILER_SUBJECTS_RECOVERY=Reset your password"
 check "assunto: a instalação grava o da confirmação" grep -qxF "$ASSUNTO_CONFIRMACAO" "$ENV_SB"

@@ -5,42 +5,42 @@ import { describe, it, expect } from "vitest";
 
 import { costCents, precoDoModelo, type TokenUsage } from "./pricing";
 
-const NADA: TokenUsage = {
+const NOTHING: TokenUsage = {
   inputTokens: 0,
   outputTokens: 0,
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
 };
 
-const ANTES_DA_VIRADA = new Date("2026-12-31T23:59:59.999Z");
-const VIRADA_2027 = new Date("2027-01-01T00:00:00.000Z");
+const BEFORE_CUTOFF = new Date("2026-12-31T23:59:59.999Z");
+const CUTOFF_2027 = new Date("2027-01-01T00:00:00.000Z");
 
-/** 1 MTok só de entrada (sem cache) → cents. Isola a tarifa de entrada. */
-function entrada(model: string, em?: Date): number | null {
-  return costCents(model, { ...NADA, inputTokens: 1_000_000 }, "1h", em);
+
+function input(model: string, inValue?: Date): number | null {
+  return costCents(model, { ...NOTHING, inputTokens: 1_000_000 }, "1h", inValue);
 }
 
-/** 1 MTok só de saída → cents. Isola a tarifa de saída. */
-function saida(model: string, em?: Date): number | null {
-  return costCents(model, { ...NADA, outputTokens: 1_000_000 }, "1h", em);
+
+function output(model: string, inValue?: Date): number | null {
+  return costCents(model, { ...NOTHING, outputTokens: 1_000_000 }, "1h", inValue);
 }
 
-/** 1 MTok inteiro lido do cache → cents. */
-function leituraDeCache(model: string, em?: Date): number | null {
-  return costCents(model, { ...NADA, inputTokens: 1_000_000, cacheReadTokens: 1_000_000 }, "1h", em);
+
+function cacheRead(model: string, inValue?: Date): number | null {
+  return costCents(model, { ...NOTHING, inputTokens: 1_000_000, cacheReadTokens: 1_000_000 }, "1h", inValue);
 }
 
-/** 1 MTok gravado no cache, no TTL pedido → cents. */
-function gravacaoDeCache(model: string, ttl: "5m" | "1h", em?: Date): number | null {
-  return costCents(model, { ...NADA, inputTokens: 1_000_000, cacheWriteTokens: 1_000_000 }, ttl, em);
+
+function cacheWrite(model: string, ttl: "5m" | "1h", inValue?: Date): number | null {
+  return costCents(model, { ...NOTHING, inputTokens: 1_000_000, cacheWriteTokens: 1_000_000 }, ttl, inValue);
 }
 
-describe("costCents — cada tarifa isolada, por modelo", () => {
-  // Entrada e saída medidas SEPARADAMENTE de propósito: somadas, uma troca
-  // acidental de 5/25 por 25/5 daria os mesmos US$ 30 e passaria verde.
+describe("costCents — each rate separately, per model", () => {
+
+
   it.each([
-    // modelo,              entrada, saída, leitura de cache, gravação 5m, gravação 1h
-    // Família 5.5 (conferida em 11/10/2026): leitura de cache a 0.05× no Sonnet e no Opus.
+
+
     ["claude-haiku-5-5", 10, 50, 1, 12.5, 20],
     ["claude-sonnet-5-5", 200, 1000, 10, 250, 400],
     ["claude-opus-5-5", 400, 2000, 20, 500, 800],
@@ -52,18 +52,18 @@ describe("costCents — cada tarifa isolada, por modelo", () => {
     ["claude-opus-4-7", 500, 2500, 50, 625, 1000],
     ["claude-opus-4-6", 500, 2500, 50, 625, 1000],
     ["claude-opus-4-5", 500, 2500, 50, 625, 1000],
-    // Aposentados, e 3× mais caros que o Opus 4.5 — é o par que o prefixo confundia.
+
     ["claude-opus-4-1", 1500, 7500, 150, 1875, 3000],
     ["claude-opus-4", 1500, 7500, 150, 1875, 3000],
-    // OpenAI — gpt-4o, gpt-4o-mini e linha 5.x do catálogo (issue #1478)
+
     ["gpt-4o-mini", 15, 60, 7.5, 15, 15],
     ["gpt-4o", 250, 1000, 125, 250, 250],
     ["gpt-4o-2024-05-13", 500, 1500, 500, 500, 500],
-    // Linha 6 (conferida em 11/10/2026; Terra em 27/10/2026): leitura de cache a
-    // 0.05× só no gpt-6.1-sol e no gpt-6.1-terra.
+
+
     ["gpt-6-astra", 1000, 5000, 100, 1250, 1250],
     ["gpt-6.1-sol", 200, 1000, 10, 250, 250],
-    // Terra: helpers usam 1M de entrada (>272k), logo entrada/cache estão na faixa longa.
+
     ["gpt-6.1-terra", 200, 500, 10, 250, 250],
     ["gpt-6-luna", 10, 50, 1, 12.5, 12.5],
     ["gpt-5.6-terra", 200, 1200, 20, 250, 250],
@@ -75,8 +75,8 @@ describe("costCents — cada tarifa isolada, por modelo", () => {
     ["gpt-5.4-mini", 75, 450, 7.5, 75, 75],
     ["gpt-5.4-nano", 20, 125, 2, 20, 20],
     ["gpt-5.4-pro", 3000, 18000, 3000, 3000, 3000],
-    // Google — leitura de cache a 0.1× a entrada (2.0 Flash não tem cache implícito, ver pricing.ts).
-    // 3.6/3.7/3.8 Flash têm virada em 2027-01-01T00:00:00Z; os casos datados ficam no describe abaixo.
+
+
     ["gemini-3.1-flash-lite", 25, 150, 2.5, 25, 25],
     ["gemini-3.5-flash", 150, 900, 15, 150, 150],
     ["gemini-3.5-flash-lite", 30, 250, 3, 30, 30],
@@ -85,135 +85,135 @@ describe("costCents — cada tarifa isolada, por modelo", () => {
     ["gemini-2.5-flash", 30, 250, 3, 30, 30],
     ["gemini-2.5-flash-lite", 10, 40, 1, 10, 10],
     ["gemini-2.0-flash", 10, 40, 10, 10, 10],
-  ])("%s", (model, cIn, cOut, cLeitura, cGrav5m, cGrav1h) => {
-    expect(entrada(model)).toBeCloseTo(cIn, 6);
-    expect(saida(model)).toBeCloseTo(cOut, 6);
-    expect(leituraDeCache(model)).toBeCloseTo(cLeitura, 6);
-    expect(gravacaoDeCache(model, "5m")).toBeCloseTo(cGrav5m, 6);
-    expect(gravacaoDeCache(model, "1h")).toBeCloseTo(cGrav1h, 6);
+  ])("%s", (model, cIn, cOut, cRead, cWrite5m, cWrite1h) => {
+    expect(input(model)).toBeCloseTo(cIn, 6);
+    expect(output(model)).toBeCloseTo(cOut, 6);
+    expect(cacheRead(model)).toBeCloseTo(cRead, 6);
+    expect(cacheWrite(model, "5m")).toBeCloseTo(cWrite5m, 6);
+    expect(cacheWrite(model, "1h")).toBeCloseTo(cWrite1h, 6);
   });
 });
 
-describe("Gemini 3.6/3.7/3.8 Flash — a promo acaba em 2027-01-01T00:00:00Z", () => {
-  const MODELOS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash"] as const;
+describe("Gemini 3.6/3.7/3.8 Flash — promotion ends at 2027-01-01T00:00:00Z", () => {
+  const MODELS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash"] as const;
 
-  it.each(MODELOS)("%s cobra a promo no instante anterior à virada", (model) => {
-    expect(entrada(model, ANTES_DA_VIRADA)).toBeCloseTo(75, 6);
-    expect(saida(model, ANTES_DA_VIRADA)).toBeCloseTo(375, 6);
-    expect(leituraDeCache(model, ANTES_DA_VIRADA)).toBeCloseTo(7.5, 6);
-    expect(gravacaoDeCache(model, "5m", ANTES_DA_VIRADA)).toBeCloseTo(75, 6);
-    expect(gravacaoDeCache(model, "1h", ANTES_DA_VIRADA)).toBeCloseTo(75, 6);
+  it.each(MODELS)("%s charges the promotional rate just before the cutoff", (model) => {
+    expect(input(model, BEFORE_CUTOFF)).toBeCloseTo(75, 6);
+    expect(output(model, BEFORE_CUTOFF)).toBeCloseTo(375, 6);
+    expect(cacheRead(model, BEFORE_CUTOFF)).toBeCloseTo(7.5, 6);
+    expect(cacheWrite(model, "5m", BEFORE_CUTOFF)).toBeCloseTo(75, 6);
+    expect(cacheWrite(model, "1h", BEFORE_CUTOFF)).toBeCloseTo(75, 6);
   });
 
-  it.each(MODELOS)("%s cobra 1,50/7,50/0,15 a partir de 2027-01-01T00:00:00Z", (model) => {
-    expect(entrada(model, VIRADA_2027)).toBeCloseTo(150, 6);
-    expect(saida(model, VIRADA_2027)).toBeCloseTo(750, 6);
-    expect(leituraDeCache(model, VIRADA_2027)).toBeCloseTo(15, 6);
-    expect(gravacaoDeCache(model, "5m", VIRADA_2027)).toBeCloseTo(150, 6);
-    expect(gravacaoDeCache(model, "1h", VIRADA_2027)).toBeCloseTo(150, 6);
+  it.each(MODELS)("%s charges 1.50/7.50/0.15 starting at 2027-01-01T00:00:00Z", (model) => {
+    expect(input(model, CUTOFF_2027)).toBeCloseTo(150, 6);
+    expect(output(model, CUTOFF_2027)).toBeCloseTo(750, 6);
+    expect(cacheRead(model, CUTOFF_2027)).toBeCloseTo(15, 6);
+    expect(cacheWrite(model, "5m", CUTOFF_2027)).toBeCloseTo(150, 6);
+    expect(cacheWrite(model, "1h", CUTOFF_2027)).toBeCloseTo(150, 6);
   });
 
-  it("o prefixo google/ do OpenRouter acompanha a virada", () => {
-    expect(entrada("google/gemini-3.8-flash", ANTES_DA_VIRADA)).toBeCloseTo(75, 6);
-    expect(entrada("google/gemini-3.8-flash", VIRADA_2027)).toBeCloseTo(150, 6);
-    expect(saida("google/gemini-3.6-flash", VIRADA_2027)).toBeCloseTo(750, 6);
-    expect(leituraDeCache("google/gemini-3.7-flash", VIRADA_2027)).toBeCloseTo(15, 6);
-    expect(entrada("google/gemini-3.8-flash-20270101", VIRADA_2027)).toBeCloseTo(150, 6);
-    expect(entrada("gemini-3.6-flash-20261231", ANTES_DA_VIRADA)).toBeCloseTo(75, 6);
+  it("the OpenRouter google/ prefix follows the cutoff", () => {
+    expect(input("google/gemini-3.8-flash", BEFORE_CUTOFF)).toBeCloseTo(75, 6);
+    expect(input("google/gemini-3.8-flash", CUTOFF_2027)).toBeCloseTo(150, 6);
+    expect(output("google/gemini-3.6-flash", CUTOFF_2027)).toBeCloseTo(750, 6);
+    expect(cacheRead("google/gemini-3.7-flash", CUTOFF_2027)).toBeCloseTo(15, 6);
+    expect(input("google/gemini-3.8-flash-20270101", CUTOFF_2027)).toBeCloseTo(150, 6);
+    expect(input("gemini-3.6-flash-20261231", BEFORE_CUTOFF)).toBeCloseTo(75, 6);
   });
 
-  it("um Gemini sem promoção não muda de preço na virada", () => {
-    expect(entrada("gemini-3.5-flash", ANTES_DA_VIRADA)).toBeCloseTo(150, 6);
-    expect(entrada("gemini-3.5-flash", VIRADA_2027)).toBeCloseTo(150, 6);
-    expect(entrada("gemini-3.1-flash-lite", VIRADA_2027)).toBeCloseTo(25, 6);
+  it("a Gemini without a promotion does not change price at the cutoff", () => {
+    expect(input("gemini-3.5-flash", BEFORE_CUTOFF)).toBeCloseTo(150, 6);
+    expect(input("gemini-3.5-flash", CUTOFF_2027)).toBeCloseTo(150, 6);
+    expect(input("gemini-3.1-flash-lite", CUTOFF_2027)).toBeCloseTo(25, 6);
   });
 });
 
-describe("Gemini 4 Argon — a promo acaba em 2026-12-01T00:00:00Z", () => {
-  const ANTES_DA_VIRADA_ARGON = new Date("2026-11-30T23:59:59.999Z");
-  const VIRADA_ARGON = new Date("2026-12-01T00:00:00.000Z");
+describe("Gemini 4 Argon — promotion ends at 2026-12-01T00:00:00Z", () => {
+  const BEFORE_ARGON_CUTOFF = new Date("2026-11-30T23:59:59.999Z");
+  const ARGON_CUTOFF = new Date("2026-12-01T00:00:00.000Z");
 
-  it("cobra a promo no instante anterior à virada", () => {
-    expect(entrada("gemini-4-argon", ANTES_DA_VIRADA_ARGON)).toBeCloseTo(200, 6);
-    expect(saida("gemini-4-argon", ANTES_DA_VIRADA_ARGON)).toBeCloseTo(1000, 6);
-    expect(leituraDeCache("gemini-4-argon", ANTES_DA_VIRADA_ARGON)).toBeCloseTo(10, 6);
-    expect(gravacaoDeCache("gemini-4-argon", "5m", ANTES_DA_VIRADA_ARGON)).toBeCloseTo(200, 6);
-    expect(gravacaoDeCache("gemini-4-argon", "1h", ANTES_DA_VIRADA_ARGON)).toBeCloseTo(200, 6);
+  it("charges the promotional rate just before the cutoff", () => {
+    expect(input("gemini-4-argon", BEFORE_ARGON_CUTOFF)).toBeCloseTo(200, 6);
+    expect(output("gemini-4-argon", BEFORE_ARGON_CUTOFF)).toBeCloseTo(1000, 6);
+    expect(cacheRead("gemini-4-argon", BEFORE_ARGON_CUTOFF)).toBeCloseTo(10, 6);
+    expect(cacheWrite("gemini-4-argon", "5m", BEFORE_ARGON_CUTOFF)).toBeCloseTo(200, 6);
+    expect(cacheWrite("gemini-4-argon", "1h", BEFORE_ARGON_CUTOFF)).toBeCloseTo(200, 6);
   });
 
-  it("cobra 4/20/0,20 a partir de 2026-12-01T00:00:00Z", () => {
-    expect(entrada("gemini-4-argon", VIRADA_ARGON)).toBeCloseTo(400, 6);
-    expect(saida("gemini-4-argon", VIRADA_ARGON)).toBeCloseTo(2000, 6);
-    expect(leituraDeCache("gemini-4-argon", VIRADA_ARGON)).toBeCloseTo(20, 6);
-    expect(gravacaoDeCache("gemini-4-argon", "5m", VIRADA_ARGON)).toBeCloseTo(400, 6);
-    expect(gravacaoDeCache("gemini-4-argon", "1h", VIRADA_ARGON)).toBeCloseTo(400, 6);
+  it("charges 4/20/0.20 starting at 2026-12-01T00:00:00Z", () => {
+    expect(input("gemini-4-argon", ARGON_CUTOFF)).toBeCloseTo(400, 6);
+    expect(output("gemini-4-argon", ARGON_CUTOFF)).toBeCloseTo(2000, 6);
+    expect(cacheRead("gemini-4-argon", ARGON_CUTOFF)).toBeCloseTo(20, 6);
+    expect(cacheWrite("gemini-4-argon", "5m", ARGON_CUTOFF)).toBeCloseTo(400, 6);
+    expect(cacheWrite("gemini-4-argon", "1h", ARGON_CUTOFF)).toBeCloseTo(400, 6);
   });
 
-  it("o prefixo google/ e o sufixo de data acompanham a virada", () => {
-    expect(entrada("google/gemini-4-argon", ANTES_DA_VIRADA_ARGON)).toBeCloseTo(200, 6);
-    expect(saida("google/gemini-4-argon", VIRADA_ARGON)).toBeCloseTo(2000, 6);
-    expect(entrada("gemini-4-argon-20261201", VIRADA_ARGON)).toBeCloseTo(400, 6);
+  it("the google/ prefix and date suffix follow the cutoff", () => {
+    expect(input("google/gemini-4-argon", BEFORE_ARGON_CUTOFF)).toBeCloseTo(200, 6);
+    expect(output("google/gemini-4-argon", ARGON_CUTOFF)).toBeCloseTo(2000, 6);
+    expect(input("gemini-4-argon-20261201", ARGON_CUTOFF)).toBeCloseTo(400, 6);
   });
 
-  it("cada promo tem o seu corte: a do Argon não mexe na dos Flash", () => {
-    expect(entrada("gemini-3.8-flash", VIRADA_ARGON)).toBeCloseTo(75, 6);
-    expect(entrada("gemini-4-argon", ANTES_DA_VIRADA)).toBeCloseTo(400, 6);
+  it("each promotion has its own cutoff: Argon does not affect Flash", () => {
+    expect(input("gemini-3.8-flash", ARGON_CUTOFF)).toBeCloseTo(75, 6);
+    expect(input("gemini-4-argon", BEFORE_CUTOFF)).toBeCloseTo(400, 6);
   });
 
-  it("um id que só começa igual não herda o preço do Argon", () => {
+  it("an id merely sharing a prefix does not inherit Argon pricing", () => {
     expect(precoDoModelo("gemini-4")).toBeUndefined();
     expect(precoDoModelo("gemini-4-argon-pro")).toBeUndefined();
   });
 });
 
-describe("costCents — o TTL do cache é o que o knob LLM_CACHE_TTL diz", () => {
-  it("gravação em 5m custa 1,25× a entrada, não 2×", () => {
-    expect(gravacaoDeCache("claude-sonnet-5", "5m")).toBeCloseTo(250, 6);
-    expect(gravacaoDeCache("claude-sonnet-5", "1h")).toBeCloseTo(400, 6);
+describe("costCents — cache TTL follows the LLM_CACHE_TTL knob", () => {
+  it("a 5m write costs 1.25× input, not 2×", () => {
+    expect(cacheWrite("claude-sonnet-5", "5m")).toBeCloseTo(250, 6);
+    expect(cacheWrite("claude-sonnet-5", "1h")).toBeCloseTo(400, 6);
   });
 
-  it("sem TTL informado, vale a doutrina do repo: 1h", () => {
-    const comGravacao: TokenUsage = { ...NADA, inputTokens: 1_000_000, cacheWriteTokens: 1_000_000 };
-    expect(costCents("claude-sonnet-5", comGravacao)).toBeCloseTo(400, 6);
+  it("without a TTL, repository doctrine applies: 1h", () => {
+    const withWrite: TokenUsage = { ...NOTHING, inputTokens: 1_000_000, cacheWriteTokens: 1_000_000 };
+    expect(costCents("claude-sonnet-5", withWrite)).toBeCloseTo(400, 6);
   });
 });
 
-describe("costCents — id que a tabela não conhece volta NULL", () => {
+describe("costCents — an id unknown to the table returns NULL", () => {
   it.each([
     ["gpt-desconhecido-9"],
     ["claude-inexistente-9"],
     [""],
-    // O caso que o `startsWith` deixava passar: começa igual a um id conhecido,
-    // mas é outro modelo. Custo errado não-nulo não acende gasto incompleto.
+
+
     ["claude-sonnet-50"],
     ["claude-opus-4-9"],
     ["claude-opus-48"],
-    // Vizinhos da família 5.5: nenhum herda o preço do Haiku 5.5 (20× mais barato
-    // que o Opus 5), nem o Haiku 5.5 o de outro.
+
+
     ["claude-haiku-5"],
     ["claude-haiku-5-50"],
     ["claude-haiku-5-5-1"],
     ["claude-haiku-55"],
-    // Vizinhos da linha 6: o gpt-6-sol ficou fora do catálogo (o 6.1 o sucede) e
-    // não herda o preço de ninguém; nem o gpt-6-luna empresta o seu a um id parecido.
+
+
     ["gpt-6-sol"],
     ["gpt-6"],
     ["gpt-6.1-luna"],
     ["gpt-6-luna-mini"],
-    // Mesmo com o recorte do prefixo tolerado, modelo que não casa em NENHUM
-    // formato continua NULL — o recorte não inventa preço (armadilha 3).
+
+
     ["anthropic/claude-sonnet-50"],
     ["anthropic/claude-opus-4-9"],
     ["anthropic.claude-sonnet-5"],
   ])("%s → null", (model) => {
-    expect(costCents(model, { ...NADA, inputTokens: 1_000_000 })).toBeNull();
+    expect(costCents(model, { ...NOTHING, inputTokens: 1_000_000 })).toBeNull();
     expect(precoDoModelo(model)).toBeUndefined();
   });
 });
 
-describe("costCents — id com prefixo provider/ (formato OpenRouter)", () => {
+describe("costCents — id with provider/ prefix (OpenRouter format)", () => {
   it.each([
-    // modelo, entrada, saída, leitura de cache, gravação 5m, gravação 1h
+
     ["anthropic/claude-sonnet-5", 200, 1000, 20, 250, 400],
     ["anthropic/claude-sonnet-4-6", 300, 1500, 30, 375, 600],
     ["anthropic/claude-haiku-4-5", 100, 500, 10, 125, 200],
@@ -221,76 +221,76 @@ describe("costCents — id com prefixo provider/ (formato OpenRouter)", () => {
     ["anthropic/claude-haiku-5-5", 10, 50, 1, 12.5, 20],
     ["openai/gpt-6-luna", 10, 50, 1, 12.5, 12.5],
     ["google/gemini-3.5-flash-lite", 30, 250, 3, 30, 30],
-  ])("%s custa como o id sem prefixo", (model, cIn, cOut, cLeitura, cGrav5m, cGrav1h) => {
-    expect(entrada(model)).toBeCloseTo(cIn, 6);
-    expect(saida(model)).toBeCloseTo(cOut, 6);
-    expect(leituraDeCache(model)).toBeCloseTo(cLeitura, 6);
-    expect(gravacaoDeCache(model, "5m")).toBeCloseTo(cGrav5m, 6);
-    expect(gravacaoDeCache(model, "1h")).toBeCloseTo(cGrav1h, 6);
+  ])("%s costs the same as the unprefixed id", (model, cIn, cOut, cRead, cWrite5m, cWrite1h) => {
+    expect(input(model)).toBeCloseTo(cIn, 6);
+    expect(output(model)).toBeCloseTo(cOut, 6);
+    expect(cacheRead(model)).toBeCloseTo(cRead, 6);
+    expect(cacheWrite(model, "5m")).toBeCloseTo(cWrite5m, 6);
+    expect(cacheWrite(model, "1h")).toBeCloseTo(cWrite1h, 6);
   });
 
-  it("sufixo de data do vendor é tolerado mesmo com o prefixo provider/", () => {
-    expect(entrada("anthropic/claude-opus-4-1-20250805")).toBeCloseTo(1500, 6);
-    expect(entrada("anthropic/claude-sonnet-4-5-20250929")).toBeCloseTo(300, 6);
+  it("vendor date suffixes are tolerated even with the provider/ prefix", () => {
+    expect(input("anthropic/claude-opus-4-1-20250805")).toBeCloseTo(1500, 6);
+    expect(input("anthropic/claude-sonnet-4-5-20250929")).toBeCloseTo(300, 6);
   });
 
-  it("o TTL do cache continua respeitando o knob com prefixo", () => {
-    expect(gravacaoDeCache("anthropic/claude-sonnet-5", "5m")).toBeCloseTo(250, 6);
-    expect(gravacaoDeCache("anthropic/claude-sonnet-5", "1h")).toBeCloseTo(400, 6);
+  it("cache TTL still follows the knob with a prefix", () => {
+    expect(cacheWrite("anthropic/claude-sonnet-5", "5m")).toBeCloseTo(250, 6);
+    expect(cacheWrite("anthropic/claude-sonnet-5", "1h")).toBeCloseTo(400, 6);
   });
 
-  it("a conversa real com prefixo deixa de ser null", () => {
-    const turnoReal: TokenUsage = {
+  it("the real conversation with a prefix stops being null", () => {
+    const realTurn: TokenUsage = {
       inputTokens: 359_369,
       outputTokens: 4_070,
       cacheReadTokens: 294_128,
       cacheWriteTokens: 0,
     };
-    const custo = costCents("anthropic/claude-sonnet-5", turnoReal);
-    expect(custo).not.toBeNull();
-    expect(custo).toBeGreaterThan(22);
-    expect(custo).toBeLessThan(24);
+    const cost = costCents("anthropic/claude-sonnet-5", realTurn);
+    expect(cost).not.toBeNull();
+    expect(cost).toBeGreaterThan(22);
+    expect(cost).toBeLessThan(24);
   });
 });
 
-describe("costCents — id com PONTO no lugar do hífen (formato atual do OpenRouter)", () => {
-  const USO: TokenUsage = {
+describe("costCents — id with DOT instead of hyphen (current OpenRouter format)", () => {
+  const USAGE: TokenUsage = {
     inputTokens: 359_369,
     outputTokens: 4_070,
     cacheReadTokens: 294_128,
     cacheWriteTokens: 0,
   };
 
-  it("o id com ponto custa o MESMO que o id canônico com hífen", () => {
-    const canonico = costCents("claude-haiku-5-5", USO, "1h");
-    const comPonto = costCents("anthropic/claude-haiku-5.5", USO, "1h");
-    expect(canonico).not.toBeNull();
-    expect(comPonto).not.toBeNull();
-    expect(comPonto).toBeCloseTo(canonico as number, 10);
+  it("the dotted id costs the SAME as the canonical hyphenated id", () => {
+    const canonical = costCents("claude-haiku-5-5", USAGE, "1h");
+    const withDot = costCents("anthropic/claude-haiku-5.5", USAGE, "1h");
+    expect(canonical).not.toBeNull();
+    expect(withDot).not.toBeNull();
+    expect(withDot).toBeCloseTo(canonical as number, 10);
   });
 
   it.each([
-    // id com PONTO, id canônico com hífen
+
     ["anthropic/claude-haiku-5.5", "claude-haiku-5-5"],
     ["anthropic/claude-haiku-4.5", "claude-haiku-4-5"],
     ["anthropic/claude-sonnet-5.5", "claude-sonnet-5-5"],
     ["anthropic/claude-opus-5.5", "claude-opus-5-5"],
-  ])("%s precifica como %s em todas as tarifas", (comPonto, canonico) => {
-    expect(entrada(comPonto)).toBeCloseTo(entrada(canonico) as number, 6);
-    expect(saida(comPonto)).toBeCloseTo(saida(canonico) as number, 6);
-    expect(leituraDeCache(comPonto)).toBeCloseTo(leituraDeCache(canonico) as number, 6);
-    expect(gravacaoDeCache(comPonto, "1h")).toBeCloseTo(
-      gravacaoDeCache(canonico, "1h") as number,
+  ])("%s prices like %s across all rates", (withDot, canonical) => {
+    expect(input(withDot)).toBeCloseTo(input(canonical) as number, 6);
+    expect(output(withDot)).toBeCloseTo(output(canonical) as number, 6);
+    expect(cacheRead(withDot)).toBeCloseTo(cacheRead(canonical) as number, 6);
+    expect(cacheWrite(withDot, "1h")).toBeCloseTo(
+      cacheWrite(canonical, "1h") as number,
       6,
     );
   });
 
-  it("ponto + sufixo de data do vendor casa a linha sem data", () => {
-    expect(entrada("anthropic/claude-haiku-4.5-20251001")).toBeCloseTo(100, 6);
+  it("dot + vendor date suffix matches the undated row", () => {
+    expect(input("anthropic/claude-haiku-4.5-20251001")).toBeCloseTo(100, 6);
   });
 });
 
-describe("costCents — sufixo de data do vendor é tolerado", () => {
+describe("costCents — vendor date suffixes are tolerated", () => {
   it.each([
     ["claude-opus-4-1-20250805", 1500],
     ["claude-opus-4-20250514", 1500],
@@ -298,112 +298,112 @@ describe("costCents — sufixo de data do vendor é tolerado", () => {
     ["claude-haiku-4-5-20251001", 100],
     ["gpt-4o-mini-2024-07-18", 15],
     ["gpt-4o-2024-08-06", 250],
-  ])("%s custa como o id sem data", (model, cIn) => {
-    expect(entrada(model)).toBeCloseTo(cIn, 6);
+  ])("%s costs the same as the undated id", (model, cIn) => {
+    expect(input(model)).toBeCloseTo(cIn, 6);
   });
 
-  it("snapshot com preço próprio não herda o do id sem data (gpt-4o-2024-05-13)", () => {
-    expect(entrada("gpt-4o-2024-05-13")).toBeCloseTo(500, 6);
-    expect(entrada("gpt-4o-2024-05-13")).not.toBeCloseTo(250, 6);
+  it("a separately priced snapshot does not inherit the undated id price (gpt-4o-2024-05-13)", () => {
+    expect(input("gpt-4o-2024-05-13")).toBeCloseTo(500, 6);
+    expect(input("gpt-4o-2024-05-13")).not.toBeCloseTo(250, 6);
   });
 
-  it("data mal formada não vira desconto silencioso", () => {
-    expect(entrada("claude-opus-4-1-2025")).toBeNull();
-    expect(entrada("claude-opus-4-1-202508051")).toBeNull();
+  it("a malformed date does not become a silent discount", () => {
+    expect(input("claude-opus-4-1-2025")).toBeNull();
+    expect(input("claude-opus-4-1-202508051")).toBeNull();
   });
 });
 
-describe("costCents — a conversa real que originou este PR", () => {
-  it("359.369 de entrada com 294.128 vindos do cache, em claude-sonnet-5", () => {
-    const turnoReal: TokenUsage = {
+describe("costCents — the real conversation behind this PR", () => {
+  it("359,369 input with 294,128 from cache, on claude-sonnet-5", () => {
+    const realTurn: TokenUsage = {
       inputTokens: 359_369,
       outputTokens: 4_070,
       cacheReadTokens: 294_128,
       cacheWriteTokens: 0,
     };
-    // Entrada não-cacheada: 359.369 − 294.128 = 65.241 tokens.
-    const esperado = (((359_369 - 294_128) * 2 + 294_128 * 0.2 + 4_070 * 10) / 1_000_000) * 100;
-    expect(costCents("claude-sonnet-5", turnoReal)).toBeCloseTo(esperado, 6);
-    // ~23 cents: o número que a tela Uso e orçamento passa a somar, e que antes
-    // deste conserto era NULL — zero para o teto mensal.
-    expect(costCents("claude-sonnet-5", turnoReal)).toBeGreaterThan(22);
-    expect(costCents("claude-sonnet-5", turnoReal)).toBeLessThan(24);
+
+    const expected = (((359_369 - 294_128) * 2 + 294_128 * 0.2 + 4_070 * 10) / 1_000_000) * 100;
+    expect(costCents("claude-sonnet-5", realTurn)).toBeCloseTo(expected, 6);
+
+
+    expect(costCents("claude-sonnet-5", realTurn)).toBeGreaterThan(22);
+    expect(costCents("claude-sonnet-5", realTurn)).toBeLessThan(24);
   });
 
-  it("gpt-4o-mini com tokens reais não devolve custo nulo (Anditec / issue #1478)", () => {
-    const turnoReal: TokenUsage = {
+  it("gpt-4o-mini with real tokens does not return null cost (Anditec / issue #1478)", () => {
+    const realTurn: TokenUsage = {
       inputTokens: 1_200,
       outputTokens: 150,
       cacheReadTokens: 500,
       cacheWriteTokens: 0,
     };
-    const custo = costCents("gpt-4o-mini", turnoReal);
-    expect(custo).not.toBeNull();
-    expect(custo).toBeCloseTo(0.02325, 5);
+    const cost = costCents("gpt-4o-mini", realTurn);
+    expect(cost).not.toBeNull();
+    expect(cost).toBeCloseTo(0.02325, 5);
   });
 });
 
-describe("costCents — o Jev cobra só a entrada, em fração de centavo", () => {
-  it("1 MTok de entrada custa 4,2 centavos, e a saída é de graça", () => {
-    expect(entrada("jev-1.13.0")).toBeCloseTo(4.2, 10);
-    expect(saida("jev-1.13.0")).toBe(0);
+describe("costCents — Jev charges input only, in fractions of a cent", () => {
+  it("1 MTok input costs 4.2 cents and output is free", () => {
+    expect(input("jev-1.13.0")).toBeCloseTo(4.2, 10);
+    expect(output("jev-1.13.0")).toBe(0);
   });
 
-  it("uma medição real (388 de entrada, 18 de saída) vale fração, nunca 1 centavo", () => {
-    // O caminho do worker arredonda para cima (lib/ai/cost.ts) e transformaria
-    // cada decisão em 1 centavo — ~600× o real. Este é o número que vai à coluna.
-    const custo = costCents("jev-1.13.0", { ...NADA, inputTokens: 388, outputTokens: 18 });
-    expect(custo).toBeCloseTo(0.0016296, 7);
+  it("a real measurement (388 input, 18 output) is a fraction, never 1 cent", () => {
+
+
+    const cost = costCents("jev-1.13.0", { ...NOTHING, inputTokens: 388, outputTokens: 18 });
+    expect(cost).toBeCloseTo(0.0016296, 7);
   });
 
-  it("o apelido móvel NÃO herda o preço da versão fixada", () => {
-    expect(costCents("jev-latest", { ...NADA, inputTokens: 1_000 })).toBeNull();
+  it("the moving alias does NOT inherit the pinned version price", () => {
+    expect(costCents("jev-latest", { ...NOTHING, inputTokens: 1_000 })).toBeNull();
   });
 });
 
-describe("catálogo — Gemini 3.6/3.7/3.8 Flash fica em 150/750 nas duas tabelas", () => {
-  // O apêndice mais tarde vence: o baseline é reaplicado inteiro e o último
-  // insert com on conflict é o preço que o self-hoster recebe.
+describe("catalog — Gemini 3.6/3.7/3.8 Flash remains at 150/750 in both tables", () => {
+
+
   const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
-  function ultimoPrecoDaConta(id: string): { prompt: number; completion: number; notes: string } | undefined {
+  function lastBillingPrice(id: string): { prompt: number; completion: number; notes: string } | undefined {
     const re = new RegExp(`\\('${id}',\\s*(\\d+),\\s*(\\d+),\\s*'([^']*)'`, "g");
-    let ultimo: { prompt: number; completion: number; notes: string } | undefined;
+    let lastValue: { prompt: number; completion: number; notes: string } | undefined;
     for (const m of baseline.matchAll(re)) {
-      ultimo = { prompt: Number(m[1]), completion: Number(m[2]), notes: m[3]! };
+      lastValue = { prompt: Number(m[1]), completion: Number(m[2]), notes: m[3]! };
     }
-    return ultimo;
+    return lastValue;
   }
 
-  function ultimoPrecoDaTela(id: string): { entrada: number; saida: number } | undefined {
+  function lastScreenPrice(id: string): { entrada: number; saida: number } | undefined {
     const re = new RegExp(`'${id}'[\\s\\S]{0,500}?(\\d+),\\s*(\\d+),\\s*true\\)`, "g");
-    let ultimo: { entrada: number; saida: number } | undefined;
+    let lastValue: { entrada: number; saida: number } | undefined;
     for (const m of baseline.matchAll(re)) {
-      ultimo = { entrada: Number(m[1]), saida: Number(m[2]) };
+      lastValue = { entrada: Number(m[1]), saida: Number(m[2]) };
     }
-    return ultimo;
+    return lastValue;
   }
 
   it.each(["gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash"])(
-    "%s está a 150/750 no catálogo e na conta, com notes de catálogo",
+    "%s is 150/750 in catalog and billing, with catalog notes",
     (id) => {
-      const tela = ultimoPrecoDaTela(id);
-      const conta = ultimoPrecoDaConta(id);
-      expect(tela, `${id} sem preço em ai_models`).toEqual({ entrada: 150, saida: 750 });
-      expect(conta?.prompt, `${id} entrada em ai_pricing`).toBe(150);
-      expect(conta?.completion, `${id} saída em ai_pricing`).toBe(750);
-      expect(conta?.notes.startsWith("catálogo"), `${id} notes=${conta?.notes}`).toBe(true);
-      expect(tela?.entrada).toBe(conta?.prompt);
-      expect(tela?.saida).toBe(conta?.completion);
+      const screen = lastScreenPrice(id);
+      const bill = lastBillingPrice(id);
+      expect(screen, `${id} sem preço em ai_models`).toEqual({ entrada: 150, saida: 750 });
+      expect(bill?.prompt, `${id} entrada em ai_pricing`).toBe(150);
+      expect(bill?.completion, `${id} saída em ai_pricing`).toBe(750);
+      expect(bill?.notes.startsWith("catálogo"), `${id} notes=${bill?.notes}`).toBe(true);
+      expect(screen?.entrada).toBe(bill?.prompt);
+      expect(screen?.saida).toBe(bill?.completion);
     },
   );
 
-  it("gemini-4-argon está a 400/2000 (tarifa de 01/12/2026) no catálogo e na conta", () => {
-    const tela = ultimoPrecoDaTela("gemini-4-argon");
-    const conta = ultimoPrecoDaConta("gemini-4-argon");
-    expect(tela, "gemini-4-argon sem preço em ai_models").toEqual({ entrada: 400, saida: 2000 });
-    expect(conta?.prompt).toBe(400);
-    expect(conta?.completion).toBe(2000);
-    expect(conta?.notes.startsWith("catálogo"), `notes=${conta?.notes}`).toBe(true);
+  it("gemini-4-argon is 400/2000 (rate from 01/12/2026) in catalog and billing", () => {
+    const screen = lastScreenPrice("gemini-4-argon");
+    const bill = lastBillingPrice("gemini-4-argon");
+    expect(screen, "gemini-4-argon sem preço em ai_models").toEqual({ entrada: 400, saida: 2000 });
+    expect(bill?.prompt).toBe(400);
+    expect(bill?.completion).toBe(2000);
+    expect(bill?.notes.startsWith("catálogo"), `notes=${bill?.notes}`).toBe(true);
   });
 });

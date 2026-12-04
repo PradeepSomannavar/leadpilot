@@ -48,8 +48,8 @@ function fakeDb(opts: {
   return db;
 }
 
-describe("teto de repeticoes no sweep", () => {
-  it("quem bateu o teto fica de fora; quem ainda tem vez entra", async () => {
+describe("ceiling of repetitions in the sweep", () => {
+  it("whoever hit the ceiling is left out; Who still has time comes in", async () => {
     const insert = vi.fn(async () => ({ inserted: true }));
     const db = fakeDb({
       teto: 3,
@@ -67,7 +67,7 @@ describe("teto de repeticoes no sweep", () => {
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ contact_id: "novato" }));
   });
 
-  it("contagem ACIMA do teto tambem barra (nao e igualdade)", async () => {
+  it("count ABOVE the ceiling also slashes (not equality)", async () => {
     const db = fakeDb({ teto: 2, contagem: new Map([["veterano", 9]]) });
 
     const summary = await runSilenceSweep({ db, ...DEPS_BASE });
@@ -76,7 +76,7 @@ describe("teto de repeticoes no sweep", () => {
     expect(summary.enrolled).toBe(1);
   });
 
-  it("SEM teto configurado: a contagem nao e nem consultada", async () => {
+  it("WITHOUT configured ceiling: the count is not even consulted", async () => {
     const db = fakeDb({ contagem: new Map([["veterano", 99]]) });
     const espia = vi.fn(db.loadContagemDeInscricoes!);
     db.loadContagemDeInscricoes = espia;
@@ -88,7 +88,7 @@ describe("teto de repeticoes no sweep", () => {
     expect(summary.enrolled).toBe(2);
   });
 
-  it("teto configurado e adaptador sem o metodo: falha FECHADA", async () => {
+  it("configured ceiling and adapter without method: fault CLOSED", async () => {
     const insert = vi.fn(async () => ({ inserted: true }));
     const db = fakeDb({ teto: 3, omitirMetodo: true, insert });
 
@@ -99,7 +99,7 @@ describe("teto de repeticoes no sweep", () => {
     expect(insert).not.toHaveBeenCalled();
   });
 
-  it("contato ausente da contagem conta como zero e entra", async () => {
+  it("contact absent from the count counts as zero and enters", async () => {
     const db = fakeDb({ teto: 1, contagem: new Map([["veterano", 1]]) });
 
     const summary = await runSilenceSweep({ db, ...DEPS_BASE });
@@ -109,62 +109,62 @@ describe("teto de repeticoes no sweep", () => {
   });
 });
 
-describe("o contrato do teto", () => {
+describe("the ceiling contract", () => {
   const base = { kind: "silence", params: { threshold_minutes: 1440 } };
 
-  it("aceita de 1 a 50", () => {
+  it("accepts 1 to 50", () => {
     for (const n of [1, 3, 50]) {
       const cfg = { ...base, params: { ...base.params, max_enrollments_por_contato: n } };
       expect(triggerConfigSchema.safeParse(cfg).success).toBe(true);
     }
   });
 
-  it("recusa 0, negativo e fracionario — 0 se diz OMITINDO o campo", () => {
+  it("refuses 0, negative and fractional — 0 is said by OMITTING the field", () => {
     for (const n of [0, -1, 2.5, 51]) {
       const cfg = { ...base, params: { ...base.params, max_enrollments_por_contato: n } };
       expect(triggerConfigSchema.safeParse(cfg).success).toBe(false);
     }
   });
 
-  it("o gatilho de sempre, sem o campo, continua valido", () => {
+  it("the usual trigger, without the field, remains valid", () => {
     expect(triggerConfigSchema.safeParse(base).success).toBe(true);
   });
 });
 
-describe("avisos do gatilho na publicacao", () => {
-  const silencio = (params: Record<string, unknown>) =>
+describe("trigger warnings in publication", () => {
+  const silence = (params: Record<string, unknown>) =>
     triggerConfigSchema.parse({ kind: "silence", params: { threshold_minutes: 180, ...params } });
 
-  it("fluxo de silencio cru rende os TRES avisos", () => {
-    const avisos = avisosDoGatilho(silencio({}));
-    expect(avisos.map((a) => a.code).sort()).toEqual([...PUBLISH_WARNING_CODES].sort());
+  it("flow of raw silence yields the THREE warnings", () => {
+    const notices = avisosDoGatilho(silence({}));
+    expect(notices.map((a) => a.code).sort()).toEqual([...PUBLISH_WARNING_CODES].sort());
   });
 
-  it("cada knob preenchido cala o seu aviso, e so o seu", () => {
-    expect(avisosDoGatilho(silencio({ max_silence_minutes: 360 })).map((a) => a.code)).toEqual([
+  it("each filled knob silences its warning, and only your", () => {
+    expect(avisosDoGatilho(silence({ max_silence_minutes: 360 })).map((a) => a.code)).toEqual([
       "silencio_sem_limite_de_repeticoes",
       "silencio_alcanca_nao_atendido",
     ]);
     expect(
-      avisosDoGatilho(silencio({ max_enrollments_por_contato: 3 })).map((a) => a.code),
+      avisosDoGatilho(silence({ max_enrollments_por_contato: 3 })).map((a) => a.code),
     ).toEqual(["silencio_sem_teto", "silencio_alcanca_nao_atendido"]);
     expect(
-      avisosDoGatilho(silencio({ exige_resposta_da_equipe: true })).map((a) => a.code),
+      avisosDoGatilho(silence({ exige_resposta_da_equipe: true })).map((a) => a.code),
     ).toEqual(["silencio_sem_teto", "silencio_sem_limite_de_repeticoes"]);
   });
 
-  it("com os tres preenchidos, nenhum aviso", () => {
-    const avisos = avisosDoGatilho(
-      silencio({
+  it("with all three filled in, no warning", () => {
+    const notices = avisosDoGatilho(
+      silence({
         max_silence_minutes: 360,
         max_enrollments_por_contato: 3,
         exige_resposta_da_equipe: true,
       }),
     );
-    expect(avisos).toEqual([]);
+    expect(notices).toEqual([]);
   });
 
-  it("gatilho que NAO e de silencio nao rende aviso nenhum", () => {
+  it("trigger that is NOT silent does not give any warning", () => {
     expect(avisosDoGatilho(triggerConfigSchema.parse({ kind: "manual" }))).toEqual([]);
     expect(
       avisosDoGatilho(
@@ -176,19 +176,19 @@ describe("avisos do gatilho na publicacao", () => {
     ).toEqual([]);
   });
 
-  it("gatilho ausente nao rende aviso (nada a dizer sobre o que nao se sabe)", () => {
+  it("missing trigger does not give warning (nothing to say about what is not known)", () => {
     expect(avisosDoGatilho(undefined)).toEqual([]);
   });
 
-  it("toda mensagem de aviso diz o que FAZER, nao so que ha algo errado", () => {
-    for (const aviso of avisosDoGatilho(silencio({}))) {
-      expect(aviso.message.length).toBeGreaterThan(80);
+  it("every warning message tells you what to DO, not just that there is something wrong", () => {
+    for (const notice of avisosDoGatilho(silence({}))) {
+      expect(notice.message.length).toBeGreaterThan(80);
     }
   });
 });
 
-describe("a compatibilidade do resultado da validacao", () => {
-  const grafoValido = {
+describe("the compatibility of the validation result", () => {
+  const graphValido = {
     nodes: [
       { id: "t", type: "trigger", label: "Começo", position: { x: 0, y: 0 }, config: {} },
       {
@@ -206,28 +206,28 @@ describe("a compatibilidade do resultado da validacao", () => {
     ],
   };
 
-  it("sem gatilho no contexto, o sucesso NAO ganha campo novo (consumidor antigo intacto)", () => {
-    const r = validateFlowForPublish(grafoValido as never, {});
+  it("without a trigger in the context, success does NOT gain a new field (old consumer intact)", () => {
+    const r = validateFlowForPublish(graphValido as never, {});
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.warnings).toBeUndefined();
   });
 
-  it("com gatilho de silencio cru, o sucesso carrega os avisos", () => {
-    const r = validateFlowForPublish(grafoValido as never, {
+  it("with raw silence trigger, success carries the warnings", () => {
+    const r = validateFlowForPublish(graphValido as never, {
       trigger: triggerConfigSchema.parse({ kind: "silence", params: { threshold_minutes: 180 } }),
     });
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.warnings).toHaveLength(3);
   });
 
-  it("grafo REPROVADO segue reprovado, e os avisos viajam ao lado dos erros", () => {
-    const semGatilho = { nodes: [], edges: [] };
-    const r = validateFlowForPublish(semGatilho as never, {
+  it("FAILURE graph remains disapproved, and warnings travel alongside errors", () => {
+    const withoutTrigger = { nodes: [], edges: [] };
+    const r = validateFlowForPublish(withoutTrigger as never, {
       trigger: triggerConfigSchema.parse({ kind: "silence", params: { threshold_minutes: 180 } }),
     });
     expect(r.ok).toBe(false);
     if (!r.ok) {
-      // O que todo consumidor atual lê continua no lugar.
+
       expect(r.errors.length).toBeGreaterThan(0);
       expect(r.warnings).toHaveLength(3);
     }

@@ -4,27 +4,27 @@ import { describe, expect, it, vi } from "vitest";
 
 import { AtalhosDoNegocio } from "./AtalhosDoCard";
 
-const contato = vi.hoisted(() => ({
+const contact = vi.hoisted(() => ({
   atual: null as Record<string, unknown> | null,
 }));
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 vi.mock("@/hooks/contacts/useContact", () => ({
-  useContact: () => ({ data: contato.atual ? { data: contato.atual } : undefined }),
+  useContact: () => ({ data: contact.atual ? { data: contact.atual } : undefined }),
 }));
 
-function comContato(campos: Record<string, unknown> | null) {
-  contato.atual = {
+function withContact(fields: Record<string, unknown> | null) {
+  contact.atual = {
     id: "contato-1",
     name: "Maria Silva",
     display_name: null,
     phone_number: "+55 11 99999-9999",
     email: "maria@exemplo.com",
-    custom_fields: campos ?? {},
+    custom_fields: fields ?? {},
   };
 }
 
-const ATALHOS = [
+const SHORTCUTS = [
   { rotulo: "Turn on", icone: "telefone" as const, url: "tel:{{telefone}}" },
   {
     rotulo: "Tirar pedido",
@@ -33,28 +33,25 @@ const ATALHOS = [
   },
 ];
 
-const NEGOCIO = { id: "lead-1", custom_fields: { erp_id: "ERP-4471" } };
+const DEAL = { id: "lead-1", custom_fields: { erp_id: "ERP-4471" } };
 
-describe("AtalhosDoNegocio — a faixa de botões do card", () => {
-  it("desenha os botões com o href montado e o `tel:` sem espaço", () => {
-    comContato({});
-    render(<AtalhosDoNegocio atalhos={ATALHOS} lead={NEGOCIO} contactId="contato-1" />);
+describe("AtalhosDoNegocio — card button strip", () => {
+  it("Renders buttons with constructed href and a whitespace-free `tel:`", () => {
+    withContact({});
+    render(<AtalhosDoNegocio atalhos={SHORTCUTS} lead={DEAL} contactId="contato-1" />);
 
-    const ligar = screen.getByRole("link", { name: /Turn on/ });
-    expect(ligar).toHaveAttribute("href", "tel:+5511999999999");
-    // `tel:` entrega o clique ao softphone: não é aba nova.
-    expect(ligar).not.toHaveAttribute("target");
+    const enable = screen.getByRole("link", { name: /Turn on/ });
+    expect(enable).toHaveAttribute("href", "tel:+5511999999999");
+    expect(enable).not.toHaveAttribute("target");
 
-    const pedido = screen.getByRole("link", { name: /Tirar pedido/ });
-    expect(pedido).toHaveAttribute("href", "https://pedidos.exemplo.com/?cliente=ERP-4471");
-    expect(pedido).toHaveAttribute("target", "_blank");
-    expect(pedido).toHaveAttribute("rel", "noopener noreferrer");
+    const request = screen.getByRole("link", { name: /Tirar pedido/ });
+    expect(request).toHaveAttribute("href", "https://pedidos.exemplo.com/?cliente=ERP-4471");
+    expect(request).toHaveAttribute("target", "_blank");
+    expect(request).toHaveAttribute("rel", "noopener noreferrer");
   });
 
-  it("`sem_pais` desenha DDD + número — a forma que o PABX disca (#3487, 2ª fatia)", () => {
-    // O mesmo contato, dois destinos: `completo` disca internacional e
-    // `sem_pais` disca como o softphone do relato. O que muda é o atalho.
-    contato.atual = {
+  it("`sem_pais` renders area code + number — the format dialed by PABX (#3487, second slice)", () => {
+    contact.atual = {
       id: "contato-1",
       name: "Maria Silva",
       display_name: null,
@@ -65,19 +62,19 @@ describe("AtalhosDoNegocio — a faixa de botões do card", () => {
     render(
       <AtalhosDoNegocio
         atalhos={[{ rotulo: "Turn on", icone: "telefone", url: "tel:{{telefone}}", discagem: "sem_pais" }]}
-        lead={NEGOCIO}
+        lead={DEAL}
         contactId="contato-1"
       />,
     );
     expect(screen.getByRole("link", { name: /Turn on/ })).toHaveAttribute("href", "tel:11988887777");
   });
 
-  it("`javascript:` gravado por fora NÃO vira link na tela", () => {
-    comContato({});
+  it("Externally stored `javascript:` does NOT become a screen link", () => {
+    withContact({});
     const { container } = render(
       <AtalhosDoNegocio
         atalhos={[{ rotulo: "Armadilha", icone: "link", url: "javascript:alert(1)" }]}
-        lead={NEGOCIO}
+        lead={DEAL}
         contactId="contato-1"
       />,
     );
@@ -85,10 +82,8 @@ describe("AtalhosDoNegocio — a faixa de botões do card", () => {
     expect(screen.queryByTestId("atalhos-do-negocio")).toBeNull();
   });
 
-  it("botão sem o dado NÃO aparece — nem desabilitado, nem vazio", () => {
-    // Contato sem telefone: `Ligar` some; `Tirar pedido` fica, porque o ERP está
-    // no negócio.
-    contato.atual = {
+  it("A button without data does NOT appear — neither disabled nor empty", () => {
+    contact.atual = {
       id: "contato-1",
       name: "Maria Silva",
       display_name: null,
@@ -96,14 +91,14 @@ describe("AtalhosDoNegocio — a faixa de botões do card", () => {
       email: null,
       custom_fields: {},
     };
-    render(<AtalhosDoNegocio atalhos={ATALHOS} lead={NEGOCIO} contactId="contato-1" />);
+    render(<AtalhosDoNegocio atalhos={SHORTCUTS} lead={DEAL} contactId="contato-1" />);
 
     expect(screen.queryByRole("link", { name: /Turn on/ })).toBeNull();
     expect(screen.getByRole("link", { name: /Tirar pedido/ })).toBeInTheDocument();
   });
 
-  it("sem NENHUM dado resolvível, a faixa não existe no DOM", () => {
-    contato.atual = {
+  it("Without ANY resolvable data, the strip does not exist in DOM", () => {
+    contact.atual = {
       id: "contato-1",
       name: null,
       display_name: null,
@@ -112,35 +107,35 @@ describe("AtalhosDoNegocio — a faixa de botões do card", () => {
       custom_fields: {},
     };
     const { container } = render(
-      <AtalhosDoNegocio atalhos={ATALHOS} lead={null} contactId="contato-1" />,
+      <AtalhosDoNegocio atalhos={SHORTCUTS} lead={null} contactId="contato-1" />,
     );
     expect(container.querySelector("a")).toBeNull();
     expect(container.innerHTML).toBe("");
   });
 
-  it("funil sem atalho não busca contato nem desenha nada", () => {
-    contato.atual = null;
+  it("A pipeline without shortcuts neither fetches a contact nor renders anything", () => {
+    contact.atual = null;
     const { container } = render(
-      <AtalhosDoNegocio atalhos={[]} lead={NEGOCIO} contactId="contato-1" />,
+      <AtalhosDoNegocio atalhos={[]} lead={DEAL} contactId="contato-1" />,
     );
     expect(container.innerHTML).toBe("");
   });
 
-  it("`{{documento}}` vem do campo do contato; sem ele o botão não aparece", () => {
-    comContato({ cpf: "123.456.789-09" });
+  it("`{{documento}}` comes from the contact field; without it the button does not appear", () => {
+    withContact({ cpf: "123.456.789-09" });
     const boleto = [
       { rotulo: "Segunda via", icone: "boleto" as const, url: "https://fin.exemplo.com/?doc={{documento}}" },
     ];
     const { rerender } = render(
-      <AtalhosDoNegocio atalhos={boleto} lead={NEGOCIO} contactId="contato-1" />,
+      <AtalhosDoNegocio atalhos={boleto} lead={DEAL} contactId="contato-1" />,
     );
     expect(screen.getByRole("link", { name: /Segunda via/ })).toHaveAttribute(
       "href",
       "https://fin.exemplo.com/?doc=123.456.789-09",
     );
 
-    comContato({});
-    rerender(<AtalhosDoNegocio atalhos={boleto} lead={NEGOCIO} contactId="contato-1" />);
+    withContact({});
+    rerender(<AtalhosDoNegocio atalhos={boleto} lead={DEAL} contactId="contato-1" />);
     expect(screen.queryByRole("link", { name: /Segunda via/ })).toBeNull();
   });
 });

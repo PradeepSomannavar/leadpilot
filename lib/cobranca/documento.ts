@@ -1,40 +1,32 @@
-/**
- * O CPF/CNPJ de quem paga (spec da cobrança do revendedor §6.2, §7b). O Asaas
- * exige o documento para emitir Pix e boleto;
- */
 import type { ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
 import { isValidCpf } from "@/lib/legal/perfil-do-pais";
 
-const PESOS_DO_CNPJ = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-const SEPARADORES = /[.\-/\s]/g;
+const WEIGHTS_OF_CNPJ = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+const SEPARATORS = /[.\-/\s]/g;
 
-/** Mod-11 da Receita; cada posição vale o código do caractere − 48 (dígito = ele mesmo, A = 17). */
-function digitoDoCnpj(base: string): number {
-  const pesos = PESOS_DO_CNPJ.slice(PESOS_DO_CNPJ.length - base.length);
-  const soma = [...base].reduce((total, c, i) => total + (c.charCodeAt(0) - 48) * (pesos[i] ?? 0), 0);
-  const resto = soma % 11;
-  return resto < 2 ? 0 : 11 - resto;
+function digitOfCnpj(base: string): number {
+  const weights = WEIGHTS_OF_CNPJ.slice(WEIGHTS_OF_CNPJ.length - base.length);
+  const sum = [...base].reduce((total, c, i) => total + (c.charCodeAt(0) - 48) * (weights[i] ?? 0), 0);
+  const rest = sum % 11;
+  return rest < 2 ? 0 : 11 - rest;
 }
 
-export function isValidCnpj(bruto: string): boolean {
-  const s = bruto.replace(SEPARADORES, "").toUpperCase();
+export function isValidCnpj(raw: string): boolean {
+  const s = raw.replace(SEPARATORS, "").toUpperCase();
   if (!/^[0-9A-Z]{12}\d{2}$/.test(s) || /^(\d)\1{13}$/.test(s)) return false;
-  return digitoDoCnpj(s.slice(0, 12)) === Number(s[12]) && digitoDoCnpj(s.slice(0, 13)) === Number(s[13]);
+  return digitOfCnpj(s.slice(0, 12)) === Number(s[12]) && digitOfCnpj(s.slice(0, 13)) === Number(s[13]);
 }
 
-/** Só os caracteres do documento (CPF 11 dígitos; CNPJ 14), ou `null` se o dígito verificador não bate. */
-export function documentoDoPagador(bruto: string): string | null {
-  const s = bruto.replace(SEPARADORES, "").toUpperCase();
+export function documentoDoPagador(rawLocal: string): string | null {
+  const s = rawLocal.replace(SEPARATORS, "").toUpperCase();
   if (/^\d{11}$/.test(s)) return isValidCpf(s) ? s : null;
   return isValidCnpj(s) ? s : null;
 }
 
-/** Pedir o documento só quando o checkout vai CRIAR o cliente no Asaas: quem já é cliente lá (reassinar) não digita de novo. */
-export function exigeDocumento(provedor: ProvedorDeCobranca | null, clienteJaExiste: boolean): boolean {
-  return provedor === "asaas" && !clienteJaExiste;
+export function exigeDocumento(provider: ProvedorDeCobranca | null, customerAlreadyExists: boolean): boolean {
+  return provider === "asaas" && !customerAlreadyExists;
 }
 
-/** O CNPJ do cadastro da empresa vira sugestão só se o dígito confere; senão a pessoa digita. */
 export function sugestaoDoCadastro(cnpj: string | null): string | null {
   return cnpj === null ? null : documentoDoPagador(cnpj);
 }

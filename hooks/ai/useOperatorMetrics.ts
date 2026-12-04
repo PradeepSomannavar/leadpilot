@@ -3,10 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 
-/**
- * O papel que organiza o sistema, medido — as três medidas que a spec 16 §7
- * prometeu e que não existiam.
- */
 export interface MetricasDoOperador {
   dias: number;
   turnos: number;
@@ -15,10 +11,8 @@ export interface MetricasDoOperador {
   quisAgirENaoPode: number;
 }
 
-export function useOperatorMetrics(habilitado: boolean, agentId: string | null) {
+export function useOperatorMetrics(enabled: boolean, agentId: string | null) {
   return useQuery({
-    // O id entra na CHAVE, não só na URL: sem ele o cache do react-query serviria
-    // o número do agente anterior ao abrir o próximo — o mesmo erro de dimensão …
     queryKey: ["ai", "operator-metrics", agentId] as const,
     queryFn: async () =>
       (
@@ -26,8 +20,6 @@ export function useOperatorMetrics(habilitado: boolean, agentId: string | null) 
           `/api/v1/ai/operator-metrics?agent_id=${encodeURIComponent(agentId ?? "")}`,
         )
       ).data,
-    // Não busca quando o papel está desligado: a tela não faz pergunta cuja
-    // resposta ela já sabe que é vazia. Nem sem agente: a métrica é DELE.
-    enabled: habilitado && agentId !== null,
+    enabled: enabled && agentId !== null,
   });
 }

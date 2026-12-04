@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const embedTextFalso = vi.hoisted(() =>
+const embedTextFake = vi.hoisted(() =>
   vi.fn(async () => {
     throw new Error("embedding_sem_chave: o modo leitura_direta não pode chamar embedding");
   }),
 );
 
-vi.mock("@/lib/ai/embed", () => ({ embedText: embedTextFalso }));
+vi.mock("@/lib/ai/embed", () => ({ embedText: embedTextFake }));
 
 import {
   TETO_DE_CARACTERES_DO_DOCUMENTO,
@@ -19,7 +19,7 @@ import {
 } from "./indice-de-conhecimento";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const OUTRA_ORG = "99999999-9999-4999-8999-999999999999";
+const OTHER_ORG = "99999999-9999-4999-8999-999999999999";
 
 interface FonteFalsa {
   id: string;
@@ -31,7 +31,7 @@ interface FonteFalsa {
   chunks_count: number;
 }
 
-function bancoFalso(estado: {
+function databaseFake(state: {
   fonte: FonteFalsa | null;
   faq?: { question: string; answer: string }[];
   totalDoFaq?: number;
@@ -41,25 +41,25 @@ function bancoFalso(estado: {
     query: async (sql: string, params?: unknown[]) => {
       if (sql.includes("from ai_knowledge_sources")) {
         const [id, org] = params as [string, string];
-        const bate =
-          estado.fonte !== null && estado.fonte.id === id && estado.fonte.organization_id === org;
-        return { rows: bate ? [estado.fonte] : [] };
+        const matches =
+          state.fonte !== null && state.fonte.id === id && state.fonte.organization_id === org;
+        return { rows: matches ? [state.fonte] : [] };
       }
       if (sql.includes("count(*)::int as total")) {
-        return { rows: [{ total: estado.totalDoFaq ?? estado.faq?.length ?? 0 }] };
+        return { rows: [{ total: state.totalDoFaq ?? state.faq?.length ?? 0 }] };
       }
       if (sql.includes("from ai_faq_items")) {
-        return { rows: estado.faq ?? [] };
+        return { rows: state.faq ?? [] };
       }
       if (sql.includes("from ai_chunks")) {
-        return { rows: (estado.trechos ?? []).map((content) => ({ content })) };
+        return { rows: (state.trechos ?? []).map((content) => ({ content })) };
       }
       return { rows: [] };
     },
   } as never;
 }
 
-function fonte(p: Partial<FonteFalsa> & { id: string }): FonteFalsa {
+function source(p: Partial<FonteFalsa> & { id: string }): FonteFalsa {
   return {
     organization_id: ORG,
     name: "Material",
@@ -73,13 +73,13 @@ function fonte(p: Partial<FonteFalsa> & { id: string }): FonteFalsa {
 
 beforeEach(() => {
   limparCacheDoIndiceDeConhecimento();
-  embedTextFalso.mockClear();
+  embedTextFake.mockClear();
 });
 
-describe("ler_documento — os três caminhos", () => {
-  it("FAQ: devolve os pares na ordem, como texto", async () => {
-    const db = bancoFalso({
-      fonte: fonte({ id: "a1", name: "Perguntas frequentes", source_type: "faq" }),
+describe("ler_documento — all three paths", () => {
+  it("FAQ: returns pairs as text in order", async () => {
+    const db = databaseFake({
+      fonte: source({ id: "a1", name: "Perguntas frequentes", source_type: "faq" }),
       faq: [
         { question: "que horas abrem?", answer: "das 9h às 18h" },
         { question: "aceitam pix?", answer: "sim" },
@@ -94,9 +94,9 @@ describe("ler_documento — os três caminhos", () => {
     expect(out.motivo).toBeNull();
   });
 
-  it("FAQ com mais pares que o teto da leitura: parcial com motivo", async () => {
-    const db = bancoFalso({
-      fonte: fonte({ id: "a1", source_type: "faq", name: "FAQ grande" }),
+  it("FAQ exceeding the read cap: partial with reason", async () => {
+    const db = databaseFake({
+      fonte: source({ id: "a1", source_type: "faq", name: "FAQ grande" }),
       faq: [{ question: "p", answer: "r" }],
       totalDoFaq: 900,
     });
@@ -108,13 +108,13 @@ describe("ler_documento — os três caminhos", () => {
     expect(out.motivo).toContain("900");
   });
 
-  it("blob: reusa a extração (o MESMO caminho da tela)", async () => {
-    const extrair = vi.fn(async () => ({
+  it("blob: reuses extraction, the SAME path as the screen", async () => {
+    const extract = vi.fn(async () => ({
       texto: "Política de troca: 30 dias.",
       extensao: "md" as const,
     }));
-    const db = bancoFalso({
-      fonte: fonte({
+    const db = databaseFake({
+      fonte: source({
         id: "b2",
         name: "Exchange policy",
         source_metadata: { blob_path: `${ORG}/pol.md`, ext: "md" },
@@ -123,18 +123,18 @@ describe("ler_documento — os três caminhos", () => {
     const out = await lerDocumentoDoMaterial(
       db,
       { organizationId: ORG, sourceId: "b2" },
-      { extrair },
+      { extrair: extract },
     );
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     expect(out.origem).toBe("arquivo");
     expect(out.conteudo).toBe("Política de troca: 30 dias.");
-    expect(extrair).toHaveBeenCalledWith(`${ORG}/pol.md`, "md");
+    expect(extract).toHaveBeenCalledWith(`${ORG}/pol.md`, "md");
   });
 
-  it("chunks: cai no índice da versão ativa e declara o que não coube", async () => {
-    const db = bancoFalso({
-      fonte: fonte({
+  it("chunks: uses the active version index and declares omissions", async () => {
+    const db = databaseFake({
+      fonte: source({
         id: "c3",
         name: "Previous conversations",
         source_type: "conversations",
@@ -152,16 +152,16 @@ describe("ler_documento — os três caminhos", () => {
     expect(out.motivo).not.toBeNull();
   });
 
-  it("material grande: conteúdo parcial com `truncado` e o motivo escrito", async () => {
-    const enorme = "x".repeat(TETO_DE_CARACTERES_DO_DOCUMENTO + 500);
-    const extrair = vi.fn(async () => ({ texto: enorme, extensao: "md" as const }));
-    const db = bancoFalso({
-      fonte: fonte({ id: "d4", source_metadata: { blob_path: `${ORG}/big.md` } }),
+  it("large material: partial content with `truncado` and a written reason", async () => {
+    const huge = "x".repeat(TETO_DE_CARACTERES_DO_DOCUMENTO + 500);
+    const extractLocal = vi.fn(async () => ({ texto: huge, extensao: "md" as const }));
+    const db = databaseFake({
+      fonte: source({ id: "d4", source_metadata: { blob_path: `${ORG}/big.md` } }),
     });
     const out = await lerDocumentoDoMaterial(
       db,
       { organizationId: ORG, sourceId: "d4" },
-      { extrair },
+      { extrair: extractLocal },
     );
     expect(out.ok).toBe(true);
     if (!out.ok) return;
@@ -171,9 +171,9 @@ describe("ler_documento — os três caminhos", () => {
   });
 });
 
-describe("ler_documento — desfechos são ENSINO, nunca exceção", () => {
-  it("id inexistente devolve documento_nao_encontrado", async () => {
-    const out = await lerDocumentoDoMaterial(bancoFalso({ fonte: null }), {
+describe("ler_documento — outcomes TEACH, never throw", () => {
+  it("nonexistent id returns documento_nao_encontrado", async () => {
+    const out = await lerDocumentoDoMaterial(databaseFake({ fonte: null }), {
       organizationId: ORG,
       sourceId: "nao-existe",
     });
@@ -182,9 +182,9 @@ describe("ler_documento — desfechos são ENSINO, nunca exceção", () => {
     expect(out.error.message).toContain("there's no material with that id in this company's knowledge base — check the id in the document index (in brackets).");
   });
 
-  it("id de OUTRA organização é MISS, não vazamento", async () => {
-    const db = bancoFalso({
-      fonte: fonte({ id: "z9", organization_id: OUTRA_ORG, name: "Segredo de outra empresa" }),
+  it("another organization's id is a MISS, not a leak", async () => {
+    const db = databaseFake({
+      fonte: source({ id: "z9", organization_id: OTHER_ORG, name: "Segredo de outra empresa" }),
     });
     const out = await lerDocumentoDoMaterial(db, { organizationId: ORG, sourceId: "z9" });
     expect(out.ok).toBe(false);
@@ -193,9 +193,9 @@ describe("ler_documento — desfechos são ENSINO, nunca exceção", () => {
     expect(JSON.stringify(out)).not.toContain("Segredo de outra empresa");
   });
 
-  it("material vazio devolve documento_vazio com o motivo da tela", async () => {
+  it("empty material returns documento_vazio with the screen's reason", async () => {
     const out = await lerDocumentoDoMaterial(
-      bancoFalso({ fonte: fonte({ id: "e5", source_type: "documento" }) }),
+      databaseFake({ fonte: source({ id: "e5", source_type: "documento" }) }),
       { organizationId: ORG, sourceId: "e5" },
     );
     expect(out.ok).toBe(false);
@@ -204,7 +204,7 @@ describe("ler_documento — desfechos são ENSINO, nunca exceção", () => {
     expect(out.error.message).toContain("Reply with what you already know and don't make up its content.");
   });
 
-  it("falha do banco vira internal_error (o turno não cai)", async () => {
+  it("database failure becomes internal_error without crashing the turn", async () => {
     const db = {
       query: async () => {
         throw new Error("connection reset");
@@ -216,15 +216,15 @@ describe("ler_documento — desfechos são ENSINO, nunca exceção", () => {
     expect(out.error.code).toBe("internal_error");
   });
 
-  it("pares de FAQ são renderizados em P:/R: — o mesmo formato em todo lugar", () => {
+  it("renders FAQ pairs as P:/R:, using the same format everywhere", () => {
     expect(renderizarParesDeFaq([{ question: "q", answer: "a" }])).toBe("P: q\nR: a");
   });
 });
 
-describe("#4133 — leitura_direta faz ZERO chamada a embedding", () => {
-  it("índice e leitura funcionam com um embedText que LANÇA", async () => {
-    // Se qualquer um dos dois chamasse embedding, este teste explodiria.
-    const dbDoIndice = {
+describe("#4133 — leitura_direta makes ZERO embedding calls", () => {
+  it("indexing and reading work with a THROWING embedText", async () => {
+
+    const dbOfIndex = {
       query: async (sql: string) => {
         if (sql.includes("from ai_knowledge_sources")) {
           return {
@@ -244,17 +244,17 @@ describe("#4133 — leitura_direta faz ZERO chamada a embedding", () => {
         return { rows: [] };
       },
     } as never;
-    const indice = await buildKnowledgeIndexBlock(dbDoIndice, ORG, ["a1"], 600);
-    expect(indice).toContain("[a1] Horários — que horas abrem?");
+    const index = await buildKnowledgeIndexBlock(dbOfIndex, ORG, ["a1"], 600);
+    expect(index).toContain("[a1] Horários — que horas abrem?");
 
-    const leitura = await lerDocumentoDoMaterial(
-      bancoFalso({ fonte: fonte({ id: "a1", source_type: "faq" }) }),
+    const read = await lerDocumentoDoMaterial(
+      databaseFake({ fonte: source({ id: "a1", source_type: "faq" }) }),
       { organizationId: ORG, sourceId: "a1" },
       { extrair: vi.fn(async () => ({ texto: "", extensao: "md" as const })) },
     );
-    expect(leitura.ok).toBe(false); // vazio, mas por conteúdo — não por chave
-    if (leitura.ok) return;
-    expect(leitura.error.code).toBe("documento_vazio");
-    expect(embedTextFalso).not.toHaveBeenCalled();
+    expect(read.ok).toBe(false);
+    if (read.ok) return;
+    expect(read.error.code).toBe("documento_vazio");
+    expect(embedTextFake).not.toHaveBeenCalled();
   });
 });

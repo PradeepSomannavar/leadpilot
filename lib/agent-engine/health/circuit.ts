@@ -1,4 +1,4 @@
-/** Circuito de saúde do número (F2-26; blueprint risco nº 1, achado 5.2). */
+
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import type pg from 'pg';
@@ -10,7 +10,7 @@ import type { Logger } from '../obs/logger';
 import { enforceHolds } from '../edge/crm/session-watchdog';
 import { HEALTH_DEFAULTS, type HealthKnobs } from './defaults';
 
-/** ref_kind do inbox_item de saúde — o discriminador do episódio (dedup) e o alvo (ref_id=session). */
+
 export const HEALTH_HOLD_REF_KIND = 'number_health';
 
 type HoldReason = 'go_live' | 'block_rate' | 'response_rate';
@@ -21,10 +21,7 @@ function errMsg(err: unknown): string {
   return (message.split('\n', 1)[0] ?? '').slice(0, 300);
 }
 
-/**
- * Valida o shape do jsonb de knobs (defesa em profundidade com o CHECK da 0012, que
- * só garante "é objeto"). Não-objeto → null (o load usa defaults + warn);
- */
+
 function parseHealthKnobs(value: unknown): HealthKnobs | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const o = value as Record<string, unknown>;
@@ -40,7 +37,7 @@ function parseHealthKnobs(value: unknown): HealthKnobs | null {
   };
 }
 
-/** Knobs efetivos do número: `channel_knobs.health_knobs` sobre os defaults. */
+
 export async function loadHealthKnobs(
   db: pg.Pool,
   tenantId: string,
@@ -71,10 +68,7 @@ interface SessionRates {
   respondedLeads: number;
 }
 
-/**
- * Computa block/response rate do número na janela — só de fontes já drenadas/medidas.
- * Atribuição send_ledger→número:
- */
+
 export async function computeSessionRates(
   db: pg.Pool,
   tenantId: string,
@@ -133,22 +127,19 @@ export async function computeSessionRates(
   };
 }
 
-/** Percentual legível para o diagnóstico (fora de qualquer linha com literal de saúde). */
+
 function pct(fraction: number): string {
   return `${(fraction * 100).toFixed(0)}%`;
 }
 
-/**
- * O item que a trava de número novo abre na Central. É o ÚNICO sinal na tela de
- * que os retornos automáticos do número pararam, e por isso nasce `warn`, não …
- */
+
 export const TITULO_DO_GO_LIVE = 'New number awaiting release (go-live)';
-// Uma linha só, sem `+`: a catraca do espanhol só resolve const de topo literal.
+
 export const CORPO_DO_GO_LIVE =
   'Automatic follow-ups from this number are paused until you release it. They wait in the queue, nothing is lost, and they resume spaced out over the following hours. Replying to whoever wrote to you keeps working normally. Mark this item as resolved when the number is ready to send.';
 
-export function textoDoGoLive(idioma: Idioma): { title: string; body: string } {
-  return { title: traduzir(TITULO_DO_GO_LIVE, idioma), body: traduzir(CORPO_DO_GO_LIVE, idioma) };
+export function textoDoGoLive(language: Idioma): { title: string; body: string } {
+  return { title: traduzir(TITULO_DO_GO_LIVE, language), body: traduzir(CORPO_DO_GO_LIVE, language) };
 }
 
 /** Texto do diagnóstico do inbox_item de saúde degradada (pt-br; SÓ taxas/contagens — PII jamais). */
@@ -166,17 +157,17 @@ function diagnosisBody(reason: Exclude<HoldReason, 'go_live'>, rates: SessionRat
 }
 
 export interface HealthTickResult {
-  /** sessões avaliadas neste tick */
+
   evaluated: number;
-  /** sessões que ENTRARAM em health-hold neste tick */
+
   held: number;
-  /** sessões que SAÍRAM de health-hold neste tick (manual ou cool-down) */
+
   released: number;
-  /** agent_inbox_items(number_health) inseridos (dedup por episódio) */
+
   alerts: number;
-  /** jobs de envio retidos pelo enforce deste tick (F2-14, reason-aware) */
+
   jobsHeld: number;
-  /** jobs de envio liberados pelo enforce deste tick */
+
   jobsReleased: number;
 }
 
@@ -187,10 +178,7 @@ interface HealthRow {
   has_open_item: boolean;
 }
 
-/**
- * Decide e aplica a transição de UMA sessão sob lock (FOR UPDATE) — dois ticks
- * concorrentes serializam na row do espelho, então nunca duplicam item nem hold. …
- */
+
 async function evaluateSession(
   harness: pg.Pool,
   tenantId: string,
@@ -200,9 +188,9 @@ async function evaluateSession(
 ): Promise<{ held: number; released: number; alerts: number }> {
   const delta = { held: 0, released: 0, alerts: 0 };
   const client = await harness.connect();
-  // #2624 — mesma marcação do #2621: o finally só libera COM erro quem falhou
-  // dentro da transação (release(err) → _remove no pg-pool, cliente descartado).
-  let erroNaTransacao: Error | undefined;
+
+
+  let transactionError: Error | undefined;
   try {
     await client.query('begin');
     const { rows } = await client.query<HealthRow>(
@@ -223,7 +211,7 @@ async function evaluateSession(
     );
     const row = rows[0];
     if (row === undefined) {
-      // sessão sumiu entre o list e o lock — nada a fazer
+
       await client.query('rollback');
       return delta;
     }
@@ -239,7 +227,7 @@ async function evaluateSession(
     const unhealthy = blockUnhealthy || responseUnhealthy;
     const degradeReason: HoldReason = blockUnhealthy ? 'block_rate' : 'response_rate';
 
-    const idiomaDaOrg = async (): Promise<Idioma> => {
+    const orgLanguage = async (): Promise<Idioma> => {
       const org = await client.query<{ locale: string | null }>(
         'select locale from organizations where id = $1',
         [tenantId],
@@ -257,12 +245,12 @@ async function evaluateSession(
       delta.held = 1;
       const item =
         reason === 'go_live'
-          ? textoDoGoLive(await idiomaDaOrg())
+          ? textoDoGoLive(await orgLanguage())
           : {
               title: 'Number health degraded — outbound on automatic hold',
               body: diagnosisBody(reason, rates, k),
             };
-      // inbox item 1× por episódio: só cria se não há item aberto do número (dedup).
+
       const ins = await client.query(
         `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
          select $1, 'other', $2, $3, $4, $5, $6
@@ -293,8 +281,8 @@ async function evaluateSession(
     };
 
     if (row.health_released_at === null) {
-      // Número novo (fail-safe): nasce em hold com razão go_live; libera SÓ por ato
-      // explícito (humano resolve o item = liberação inicial de go-live).
+
+
       if (!row.health_hold_active) {
         await engageHold('go_live');
       } else if (!row.has_open_item) {
@@ -306,9 +294,9 @@ async function evaluateSession(
         );
         delta.released = 1;
       } else {
-        // Item aberto antes de o aviso subir para `warn`: reescrito UMA vez com o
-        // texto de hoje — quem atualiza com número ainda em aquecimento precisa …
-        const item = textoDoGoLive(await idiomaDaOrg());
+
+
+        const item = textoDoGoLive(await orgLanguage());
         await client.query(
           `update agent_inbox_items set severity = 'warn', title = $3, body = $4
            where organization_id = $1 and ref_kind = $5 and ref_id = $2 and status = 'open' and severity = 'info'`,
@@ -316,12 +304,12 @@ async function evaluateSession(
         );
       }
     } else if (row.health_hold_active) {
-      // Já liberado alguma vez → circuito de degradação. Retomada:
+
       if (!row.has_open_item) {
-        // manual: humano resolveu o item.
+
         await clearHold();
       } else if (row.cooldown_elapsed && !unhealthy) {
-        // automática: cool-down decorrido E recuperado → libera e auto-resolve o episódio.
+
         await clearHold();
         await client.query(
           `update agent_inbox_items set status = 'resolved'
@@ -336,9 +324,9 @@ async function evaluateSession(
     await client.query('commit');
     return delta;
   } catch (err) {
-    // #2624 — marcado ANTES do rollback: se o rollback estourar e virar
-    // AggregateError, o cliente ainda sai COM erro e o pg-pool o descarta.
-    erroNaTransacao = err instanceof Error ? err : new Error(String(err));
+
+
+    transactionError = err instanceof Error ? err : new Error(String(err));
     try {
       await client.query('rollback');
     } catch (rollbackErr) {
@@ -346,14 +334,11 @@ async function evaluateSession(
     }
     throw err;
   } finally {
-    client.release(erroNaTransacao);
+    client.release(transactionError);
   }
 }
 
-/**
- * Um tick do circuito: para cada número do espelho, computa taxas → decide hold/unhold
- * (sob lock) → enforce dos holds (reason-aware, uma vez no fim). Idempotente;
- */
+
 export async function channelHealthTick(harness: pg.Pool, log?: Logger): Promise<HealthTickResult> {
   const result: HealthTickResult = {
     evaluated: 0,
@@ -395,14 +380,11 @@ export async function channelHealthTick(harness: pg.Pool, log?: Logger): Promise
 }
 
 export interface HealthLoopConfig {
-  /** ritmo do ticker — knob NUMBER_HEALTH_INTERVAL_MS */
+
   intervalMs: number;
 }
 
-/**
- * Loop de produção (main.ts) — roda contra o Postgres do harness (não precisa do CRM;
- * só lê o que já foi drenado/medido). Tick falhado loga e espera o próximo.
- */
+
 export async function runHealthLoop(
   harness: pg.Pool,
   cfg: HealthLoopConfig,

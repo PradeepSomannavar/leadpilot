@@ -4,24 +4,23 @@ import { useT } from "@/hooks/i18n/useT";
 import { useCases } from "@/hooks/ai/useCases";
 import { cn } from "@/lib/utils";
 
-/** Quantos casos esperam uma PESSOA — o número ao lado de "Casos" no menu. */
-export function ContadorDeCasos({ compacto }: { compacto: boolean }) {
+export function ContadorDeCasos({ compacto: compact }: { compacto: boolean }) {
   const t = useT();
   const { data } = useCases("open");
-  const pendentes = (data?.cases ?? []).filter((c) => c.status === "awaiting_human").length;
-  if (pendentes === 0) return null;
-  const rotulo = pendentes === 1 ? t("1 case waiting for you") : `${pendentes} ${t("cases waiting for you")}`;
+  const pendingItems = (data?.cases ?? []).filter((c) => c.status === "awaiting_human").length;
+  if (pendingItems === 0) return null;
+  const label = pendingItems === 1 ? t("1 case waiting for you") : `${pendingItems} ${t("cases waiting for you")}`;
   return (
     <span
       data-testid="contador-de-casos"
-      aria-label={rotulo}
-      title={rotulo}
+      aria-label={label}
+      title={label}
       className={cn(
         "rounded-full bg-red-600 text-[10px] font-semibold leading-none text-white tabular-nums",
-        compacto ? "absolute top-1 right-1 h-2 w-2" : "ml-auto px-1.5 py-0.5",
+        compact ? "absolute top-1 right-1 h-2 w-2" : "ml-auto px-1.5 py-0.5",
       )}
     >
-      {compacto ? null : pendentes}
+      {compact ? null : pendingItems}
     </span>
   );
 }

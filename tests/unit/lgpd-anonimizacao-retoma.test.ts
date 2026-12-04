@@ -12,58 +12,58 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "33333333-3333-4333-8333-333333333333";
+const CONTACT = "33333333-3333-4333-8333-333333333333";
 
-interface Escritas {
+interface Writes {
   contacts: Record<string, unknown>[];
   leads: Array<{ id: string; patch: Record<string, unknown> }>;
   atividades: Record<string, unknown>[];
 }
 
-let escrito: Escritas;
+let written: Writes;
 
 function db(
-  contato: Record<string, unknown>,
+  contact: Record<string, unknown>,
   leads: Array<{ id: string; title: string | null }>,
-  atividades: Array<{ id: string; payload: unknown }> = [{ id: "atv-1", payload: { texto: "PII" } }],
+  activities: Array<{ id: string; payload: unknown }> = [{ id: "atv-1", payload: { texto: "PII" } }],
   step?: { already_anonymized: boolean; anonymized_at: string | null; error?: { code: string; message: string } },
 ) {
-  const cliente = {
-    from: (tabela: string) => ({
+  const customer = {
+    from: (table: string) => ({
       select: () => {
-        const filtros: Array<[string, string | boolean]> = [];
+        const filters: Array<[string, string | boolean]> = [];
         const q: Record<string, unknown> = {
           eq: (col: string, val: string | boolean) => {
-            filtros.push([col, val]);
+            filters.push([col, val]);
             return q;
           },
           in: () => q,
           not: () => q,
           limit: () => q,
-          maybeSingle: async () => ({ data: contato, error: null }),
+          maybeSingle: async () => ({ data: contact, error: null }),
           then: (r: (v: { data: unknown; error: null }) => unknown) => {
-            const linhas =
-              tabela === "crm_leads" ? leads : tabela === "crm_lead_activities" ? atividades : [];
-            return Promise.resolve({ data: linhas, error: null }).then(r);
+            const rows =
+              table === "crm_leads" ? leads : table === "crm_lead_activities" ? activities : [];
+            return Promise.resolve({ data: rows, error: null }).then(r);
           },
         };
         return q;
       },
       update: (patch: Record<string, unknown>) => {
-        let alvo = "";
+        let target = "";
         const q: Record<string, unknown> = {
           eq: (col: string, val: string) => {
-            if (col === "id" || col === "contact_id") alvo = val;
+            if (col === "id" || col === "contact_id") target = val;
             return q;
           },
-          in: (_col: string, vals: string[]) => {
-            alvo = vals.join(",");
+          in: (colLocal: string, vals: string[]) => {
+            target = vals.join(",");
             return q;
           },
           then: (r: (v: unknown) => unknown) => {
-            if (tabela === "contacts") escrito.contacts.push(patch);
-            else if (tabela === "crm_leads") escrito.leads.push({ id: alvo, patch });
-            else if (tabela === "crm_lead_activities") escrito.atividades.push({ ...patch, alvo });
+            if (table === "contacts") written.contacts.push(patch);
+            else if (table === "crm_leads") written.leads.push({ id: target, patch });
+            else if (table === "crm_lead_activities") written.atividades.push({ ...patch, alvo: target });
             return Promise.resolve({ error: null }).then(r);
           },
         };
@@ -72,23 +72,23 @@ function db(
     }),
     rpc: vi.fn(async (name: string, args: Record<string, unknown>) => {
       if (name !== "fn_lgpd_anonymize_contact") return { error: null };
-      expect(args).toEqual({ p_organization_id: ORG, p_contact_id: CONTATO });
-      const data: NonNullable<typeof step> = step ?? { already_anonymized: contato.is_anonymized === true, anonymized_at: typeof contato.anonymized_at === "string" ? contato.anonymized_at : contato.is_anonymized ? null : "2026-09-06T12:00:00.000Z" };
+      expect(args).toEqual({ p_organization_id: ORG, p_contact_id: CONTACT });
+      const data: NonNullable<typeof step> = step ?? { already_anonymized: contact.is_anonymized === true, anonymized_at: typeof contact.anonymized_at === "string" ? contact.anonymized_at : contact.is_anonymized ? null : "2026-09-06T12:00:00.000Z" };
       if (data.error) return { data: null, error: data.error };
-      if (!data.already_anonymized) escrito.contacts.push({ name: null, is_anonymized: true });
+      if (!data.already_anonymized) written.contacts.push({ name: null, is_anonymized: true });
       return { data, error: null };
     }),
-    // A rota valida o JWT no backend com `getUser()` (nunca `getSession()`), e
-    // é a primeira coisa que ela faz.
+
+
     auth: { getUser: async () => ({ data: { user: { id: USER } }, error: null }) },
   };
-  vi.mocked(createClient).mockResolvedValue(cliente as never);
-  return cliente;
+  vi.mocked(createClient).mockResolvedValue(customer as never);
+  return customer;
 }
 
-function contato(over: Record<string, unknown> = {}) {
+function contact(over: Record<string, unknown> = {}) {
   return {
-    id: CONTATO,
+    id: CONTACT,
     organization_id: ORG,
     is_anonymized: false,
     anonymized_at: null,
@@ -96,151 +96,151 @@ function contato(over: Record<string, unknown> = {}) {
   };
 }
 
-async function anonimizar() {
+async function anonymize() {
   vi.mocked(requireRole).mockResolvedValue({ ok: true } as never);
   const { POST } = await import("@/app/api/v1/lgpd/anonymize/route");
   const req = new NextRequest("http://localhost/api/v1/lgpd/anonymize", {
     method: "POST",
-    body: JSON.stringify({ contact_id: CONTATO, justification: "pedido do titular por e-mail" }),
+    body: JSON.stringify({ contact_id: CONTACT, justification: "pedido do titular por e-mail" }),
     headers: { "content-type": "application/json" },
   });
-  const res = await POST(req);
-  return { status: res.status, corpo: await res.json() };
+  const response = await POST(req);
+  return { status: response.status, corpo: await response.json() };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  escrito = { contacts: [], leads: [], atividades: [] };
+  written = { contacts: [], leads: [], atividades: [] };
 });
 
-describe("cascata de anonimização — retomada", () => {
-  it("passo transacional revalida estado após o mutex e preserva a data de outra execução", async () => {
+describe("anonymization cascade — resumption", () => {
+  it("transactional step revalidates state after the mutex and preserves the date of another execution", async () => {
     const originalTime = "2026-08-01T10:00:00.000Z";
-    const client = db(contato(), [{ id: "lead-pendente", title: "Budget" }], [], { already_anonymized: true, anonymized_at: originalTime });
-    const result = await anonimizar();
+    const client = db(contact(), [{ id: "lead-pendente", title: "Budget" }], [], { already_anonymized: true, anonymized_at: originalTime });
+    const result = await anonymize();
     expect(result.status).toBe(200);
-    expect(client.rpc).toHaveBeenCalledWith("fn_lgpd_anonymize_contact", { p_organization_id: ORG, p_contact_id: CONTATO });
-    expect(escrito.contacts).toEqual([]);
+    expect(client.rpc).toHaveBeenCalledWith("fn_lgpd_anonymize_contact", { p_organization_id: ORG, p_contact_id: CONTACT });
+    expect(written.contacts).toEqual([]);
     expect(result.corpo.data).toMatchObject({ action: "resumed", anonymized_at: originalTime });
     expect(vi.mocked(audit).mock.calls.map(call => call[0].action)).toContain("lgpd.anonymize_catchup");
   });
 
-  it("negação de autoridade na RPC interrompe a cascata sem declarar execução", async () => {
-    db(contato(), [{ id: "lead-pendente", title: "Budget" }], [], { already_anonymized: false, anonymized_at: null, error: { code: "42501", message: "contact_anonymize_forbidden" } });
-    const result = await anonimizar();
+  it("denial of authority in PRC stops cascade without declaring execution", async () => {
+    db(contact(), [{ id: "lead-pendente", title: "Budget" }], [], { already_anonymized: false, anonymized_at: null, error: { code: "42501", message: "contact_anonymize_forbidden" } });
+    const result = await anonymize();
     expect(result.status).toBe(403);
-    expect(escrito).toEqual({ contacts: [], leads: [], atividades: [] });
+    expect(written).toEqual({ contacts: [], leads: [], atividades: [] });
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("⭐ contato JÁ anonimizado com lead pendente: a cascata roda o que faltou", async () => {
-    // O estado real depois de uma requisição que caiu entre o passo 1 e o 2.
-    db(contato({ is_anonymized: true, anonymized_at: "2026-08-01T10:00:00.000Z" }), [
+  it("⭐ ALREADY anonymized contact with pending lead: the waterfall rotates what was missing", async () => {
+
+    db(contact({ is_anonymized: true, anonymized_at: "2026-08-01T10:00:00.000Z" }), [
       { id: "lead-pendente", title: "Orçamento telhado do cliente" },
     ]);
 
-    const r = await anonimizar();
+    const r = await anonymize();
 
     expect(r.status).toBe(200);
     expect(
-      escrito.leads.map((l) => l.id),
+      written.leads.map((l) => l.id),
       "a lead do contato anonimizado continua com o título original — PII que a cascata prometeu remover",
     ).toContain("lead-pendente");
     expect(
-      escrito.atividades.length,
+      written.atividades.length,
       "as atividades do contato continuam não redigidas",
     ).toBeGreaterThan(0);
-    expect(escrito.atividades[0]).toMatchObject({ payload: { redacted: true } });
-    // O passo 1 NÃO se repete: reescrever `anonymized_at` apagaria a data real
-    // do exercício do direito, que é o que responde ao prazo legal.
-    expect(escrito.contacts, "reescreveu contacts numa retomada").toEqual([]);
+    expect(written.atividades[0]).toMatchObject({ payload: { redacted: true } });
+
+
+    expect(written.contacts, "reescreveu contacts numa retomada").toEqual([]);
     expect(r.corpo.data.action).toBe("resumed");
   });
 
-  it("retomada SEM resíduo continua dizendo que nada faltava", async () => {
+  it("resumption WITHOUT residue continues saying that nothing was missing", async () => {
     db(
-      contato({ is_anonymized: true }),
+      contact({ is_anonymized: true }),
       [{ id: "lead-ja-feita", title: "Orçamento (anonimizado)" }],
       [{ id: "atv-ja-feita", payload: { redacted: true } }],
     );
 
-    const r = await anonimizar();
+    const r = await anonymize();
 
-    // A distinção só vale se ela discrimina: se todo caminho devolvesse
-    // "resumed", o desfecho novo seria decoração.
+
+
     expect(r.corpo.data.action).toBe("already_anonymized");
-    expect(escrito.leads).toEqual([]);
-    expect(escrito.atividades, "reescreveu atividade já redigida").toEqual([]);
+    expect(written.leads).toEqual([]);
+    expect(written.atividades, "reescreveu atividade já redigida").toEqual([]);
   });
 
-  it("⭐ a auditoria lista as tabelas que foram REALMENTE tocadas", async () => {
+  it("⭐ audit lists tables that were ACTUALLY touched", async () => {
     db(
-      contato({ is_anonymized: true }),
+      contact({ is_anonymized: true }),
       [{ id: "lead-ja-feita", title: "Orçamento (anonimizado)" }],
       [{ id: "atv-ja-feita", payload: { redacted: true } }],
     );
 
-    await anonimizar();
+    await anonymize();
 
-    const linha = vi.mocked(audit).mock.calls.map((c) => c[0] as { action: string; metadata: Record<string, unknown> })
+    const row = vi.mocked(audit).mock.calls.map((c) => c[0] as { action: string; metadata: Record<string, unknown> })
       .find((c) => c.action === "lgpd.anonymize_catchup");
-    expect(linha, "a retomada não auditou").toBeDefined();
+    expect(row, "a retomada não auditou").toBeDefined();
     expect(
-      linha!.metadata.redacted_tables,
+      row!.metadata.redacted_tables,
       "afirmou ter redigido tabelas que não tocou — sucesso declarado sobre trabalho não feito",
     ).toEqual([]);
   });
 
-  it("⭐ rodar duas vezes não come o título: quem já tem o sufixo é pulado", async () => {
-    db(contato({ is_anonymized: true }), [
+  it("⭐ running twice does not eat the title: anyone who already has the suffix is skipped", async () => {
+    db(contact({ is_anonymized: true }), [
       { id: "lead-ja-feita", title: "Orçamento telhado (anonimizado)" },
     ]);
 
-    await anonimizar();
+    await anonymize();
 
     expect(
-      escrito.leads,
+      written.leads,
       'reescreveu uma lead já redigida — o retry produziria "... (an (anonimizado)"',
     ).toEqual([]);
   });
 
-  it("a retomada deixa rastro próprio, não se disfarça de primeira execução", async () => {
-    db(contato({ is_anonymized: true }), [{ id: "lead-pendente", title: "Budget" }]);
+  it("the resumption leaves its own trail, it does not disguise itself as a first execution", async () => {
+    db(contact({ is_anonymized: true }), [{ id: "lead-pendente", title: "Budget" }]);
 
-    await anonimizar();
+    await anonymize();
 
-    const acoes = vi.mocked(audit).mock.calls.map((c) => (c[0] as { action: string }).action);
-    expect(acoes).toContain("lgpd.anonymize_catchup");
-    expect(acoes, "uma retomada auditada como execução original mente sobre a data").not.toContain(
+    const actions = vi.mocked(audit).mock.calls.map((c) => (c[0] as { action: string }).action);
+    expect(actions).toContain("lgpd.anonymize_catchup");
+    expect(actions, "uma retomada auditada como execução original mente sobre a data").not.toContain(
       "lgpd.anonymize_executed",
     );
   });
 
-  it("primeira execução segue igual: os três passos, e o desfecho diz o que fez", async () => {
-    db(contato(), [{ id: "lead-nova", title: "Orçamento telhado do cliente" }]);
+  it("first execution remains the same: the three steps, and the outcome says what you did", async () => {
+    db(contact(), [{ id: "lead-nova", title: "Orçamento telhado do cliente" }]);
 
-    const r = await anonimizar();
+    const r = await anonymize();
 
-    expect(escrito.contacts.length, "o passo 1 não rodou").toBe(1);
-    expect(escrito.contacts[0]).toMatchObject({ is_anonymized: true, name: null });
-    expect(escrito.leads.map((l) => l.id)).toContain("lead-nova");
-    expect(escrito.atividades.length).toBeGreaterThan(0);
-    // Hoje o caminho feliz OMITE `action`, e quem consome não distingue os dois
-    // desfechos sem inspecionar o corpo inteiro.
+    expect(written.contacts.length, "o passo 1 não rodou").toBe(1);
+    expect(written.contacts[0]).toMatchObject({ is_anonymized: true, name: null });
+    expect(written.leads.map((l) => l.id)).toContain("lead-nova");
+    expect(written.atividades.length).toBeGreaterThan(0);
+
+
     expect(r.corpo.data.action).toBe("anonymized");
   });
 
-  it("contato sem lead pendente não inventa escrita", async () => {
-    db(contato({ is_anonymized: true }), []);
+  it("contact without a pending lead does not invent writing", async () => {
+    db(contact({ is_anonymized: true }), []);
 
-    const r = await anonimizar();
+    const r = await anonymize();
 
     expect(r.status).toBe(200);
-    expect(escrito.leads).toEqual([]);
+    expect(written.leads).toEqual([]);
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof SupportModule>(),
   requireSupportWrite: vi.fn(async () => null),

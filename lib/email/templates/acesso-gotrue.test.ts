@@ -8,7 +8,7 @@ import {
   montarTemplateDeAcesso,
 } from "@/lib/email/templates/acesso-gotrue";
 
-const MARCA: MarcaDeSaida = {
+const BRAND: MarcaDeSaida = {
   nome: 'Acme "Test" & Cia',
   logoUrl: "https://exemplo.test/logo.png",
   accent: "#506d48",
@@ -16,50 +16,47 @@ const MARCA: MarcaDeSaida = {
   origens: { nome: "instalacao", cor: "instalacao" },
 };
 
-describe("moldes de acesso do GoTrue", () => {
-  for (const modelo of MODELOS_DE_ACESSO) {
-    describe(modelo, () => {
-      const html = montarTemplateDeAcesso(modelo, MARCA);
+describe("GoTrue access templates", () => {
+  for (const template of MODELOS_DE_ACESSO) {
+    describe(template, () => {
+      const html = montarTemplateDeAcesso(template, BRAND);
 
-      it("linka com token_hash — o formato que NÃO depende de cookie", () => {
+      it("Links through token_hash without depending on cookies", () => {
         expect(html).toContain("{{ .TokenHash }}");
         expect(html).not.toContain("{{ .ConfirmationURL }}");
       });
 
-      it("usa `&`, nunca `?` — `.RedirectTo` já traz `?type=`", () => {
-        // Com `?` o separador duplica (`...?type=signup?token_hash=...`) e o
-        // parser de URL do browser para de reconhecer `token_hash`.
+      it("Uses `&`, never `?`, because `.RedirectTo` already contains `?type=`", () => {
         expect(html).toContain("{{ .RedirectTo }}&token_hash={{ .TokenHash }}");
         expect(html).not.toContain("{{ .RedirectTo }}?token_hash");
       });
 
-      it("não sobrou placeholder de renderização por script", () => {
+      it("No script-rendering placeholder remains", () => {
         expect(html).not.toMatch(/__[A-Z_]+__/);
       });
 
-      it("escapa a marca — ela vem de texto livre no banco", () => {
+      it("Escapes branding because it comes from free database text", () => {
         expect(html).toContain("Acme &quot;Test&quot; &amp; Cia");
         expect(html).not.toContain('Acme "Test" & Cia');
       });
 
-      it("o assunto leva a marca — senão chega em inglês, do padrão do GoTrue", () => {
-        expect(assuntoDoModelo(modelo, MARCA)).toContain(MARCA.nome);
+      it("The subject includes branding instead of default GoTrue English", () => {
+        expect(assuntoDoModelo(template, BRAND)).toContain(BRAND.nome);
       });
     });
   }
 
-  it("sem logo configurado, nada é desenhado no lugar", () => {
-    const html = montarTemplateDeAcesso("confirmation", { ...MARCA, logoUrl: null });
+  it("Without a configured logo, nothing is rendered in its place", () => {
+    const html = montarTemplateDeAcesso("confirmation", { ...BRAND, logoUrl: null });
     expect(html).not.toContain("<img");
   });
 
-  it("a rota dos moldes é PÚBLICA — senão o GoTrue recebe a tela de login", () => {
-    const publico = (p: string) => PUBLIC_PATHS.some((re) => re.test(p));
-    for (const modelo of MODELOS_DE_ACESSO) {
-      expect(publico(`/email-templates/${modelo}`)).toBe(true);
+  it("The template route is PUBLIC so GoTrue does not receive a login screen", () => {
+    const publicValue = (p: string) => PUBLIC_PATHS.some((re) => re.test(p));
+    for (const templateLocal of MODELOS_DE_ACESSO) {
+      expect(publicValue(`/email-templates/${templateLocal}`)).toBe(true);
     }
-    // E não abre a porta para sub-path futuro nascer público de carona.
-    expect(publico("/email-templates/qualquer-outra")).toBe(false);
-    expect(publico("/email-templates/confirmation/x")).toBe(false);
+    expect(publicValue("/email-templates/qualquer-outra")).toBe(false);
+    expect(publicValue("/email-templates/confirmation/x")).toBe(false);
   });
 });

@@ -4,17 +4,17 @@ import { describe, expect, it } from "vitest";
 
 import { RAIZ_DO_REPO } from "./helpers/varrer-codigo";
 
-/** O CHECK da coluna, como está escrito no arquivo: o texto entre parênteses. */
-function checksDoCnpjNormalizado(arquivo: string): string[] {
-  const sql = readFileSync(path.join(RAIZ_DO_REPO, arquivo), "utf8");
+
+function checksDoCnpjNormalizado(file: string): string[] {
+  const sql = readFileSync(path.join(RAIZ_DO_REPO, file), "utf8");
   const achados: string[] = [];
   const re = /check\s*\(([^;]*?normalized_cnpj[^;]*?)\)\s*[,;]/g;
   for (const m of sql.matchAll(re)) achados.push(m[1]!);
   return achados;
 }
 
-describe("o schema aceita o CNPJ alfanumérico da Receita (#3495)", () => {
-  it("o baseline não guarda CHECK de 14 DÍGITOS em normalized_cnpj", () => {
+describe("the scheme accepts the alphanumeric CNPJ of the Revenue (#3495)", () => {
+  it("the baseline does not store 14 DIGIT CHECK in normalized_cnpj", () => {
     const checks = checksDoCnpjNormalizado("supabase/baseline.sql");
     expect(checks.length).toBeGreaterThan(0);
     expect(
@@ -23,7 +23,7 @@ describe("o schema aceita o CNPJ alfanumérico da Receita (#3495)", () => {
     ).toEqual([]);
   });
 
-  it("a migration da régua nova vem DEPOIS da 0448 que criou a coluna", () => {
+  it("the migration of the new ruler comes AFTER the 0448 that created the column", () => {
     const culpada = "20260928132000_0448_empresas_pessoas_importacao.sql";
     const migration = readdirSync(path.join(RAIZ_DO_REPO, "supabase", "migrations")).find((n) =>
       /^[0-9]{14}_9056_[a-z0-9_]+\.sql$/.test(n),
@@ -32,18 +32,18 @@ describe("o schema aceita o CNPJ alfanumérico da Receita (#3495)", () => {
     expect(migration! > culpada).toBe(true);
   });
 
-  it("o CHECK admite as 12 posições alfanuméricas + os 2 dígitos, em maiúscula", () => {
+  it("CHECK supports 12 alphanumeric positions + 2 digits, in capital letters", () => {
     const baseline = checksDoCnpjNormalizado("supabase/baseline.sql");
     expect(baseline.length).toBeGreaterThan(0);
     expect(baseline.join("\n")).toContain("[0-9A-Z]{14}");
   });
 
-  it("a migration que muda a régua existe e é reaplicável (drop antes do add)", () => {
-    const arquivo = readdirSync(path.join(RAIZ_DO_REPO, "supabase", "migrations")).find((n) =>
+  it("the migration that changes the ruler exists and is reappliable (drop before the add)", () => {
+    const file = readdirSync(path.join(RAIZ_DO_REPO, "supabase", "migrations")).find((n) =>
       /^[0-9]{14}_9056_[a-z0-9_]+\.sql$/.test(n),
     );
-    expect(arquivo, "migration 9056 do CNPJ alfanumérico não encontrada").toBeTruthy();
-    const sql = readFileSync(path.join(RAIZ_DO_REPO, "supabase", "migrations", arquivo!), "utf8");
+    expect(file, "migration 9056 do CNPJ alfanumérico não encontrada").toBeTruthy();
+    const sql = readFileSync(path.join(RAIZ_DO_REPO, "supabase", "migrations", file!), "utf8");
     expect(sql).toMatch(/drop constraint if exists companies_normalized_cnpj_digits/);
     expect(sql).toMatch(/add constraint companies_normalized_cnpj_digits/);
     expect(sql).toMatch(/\[0-9A-Z\]\{14\}/);

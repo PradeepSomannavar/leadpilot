@@ -9,13 +9,13 @@ import type { ResultadoDeTeste } from "../../conexao";
 import type { ConexaoExterna, ModoTls } from "../../types";
 
 const MAX_POOLS = 32;
-const MAX_CONEXOES_POR_POOL = 2;
+const MAX_CONNECTIONS_BY_POOL = 2;
 const CONNECTION_TIMEOUT_MS = 5_000;
 const IDLE_TIMEOUT_MS = 30_000;
 const MAX_EXECUTION_TIME_MS = 10_000;
 const LOCK_WAIT_TIMEOUT_S = 5;
 
-/** O mínimo que o código usa de uma conexão emprestada — e que os testes simulam. */
+
 export interface ConexaoEmprestada {
   query(sql: string): Promise<unknown>;
   execute(sql: string, values: unknown[]): Promise<[unknown, Array<{ name: string }>]>;
@@ -27,17 +27,17 @@ export interface PoolMysql {
   end(): Promise<void>;
 }
 
-type Entrada = { chave: string; pool: PoolMysql };
-const pools = new Map<string, Entrada>();
+type Input = { chave: string; pool: PoolMysql };
+const pools = new Map<string, Input>();
 
-function chaveDaConexao(c: ConexaoExterna): string {
+function keyFromConnection(c: ConexaoExterna): string {
   return [c.id, c.versao, c.dbType, c.host, c.port, c.database, c.username, c.sslMode].join("\u0000");
 }
 
-function sslPara(modo: ModoTls): PoolOptions["ssl"] | undefined {
-  switch (modo) {
+function sslFor(mode: ModoTls): PoolOptions["ssl"] | undefined {
+  switch (mode) {
     case "disable":
-      return undefined; // a opção é OMITIDA (não `false`): proposta da spec, confirmada na 4a-2b
+      return undefined;
     case "prefer":
     case "require":
       return { rejectUnauthorized: false };
@@ -47,9 +47,9 @@ function sslPara(modo: ModoTls): PoolOptions["ssl"] | undefined {
   }
 }
 
-/** As opções do `mysql2` de uma conexão. Pura: é o que os testes conferem. */
+
 export function configMysql(c: ConexaoExterna): PoolOptions {
-  const ssl = sslPara(c.sslMode);
+  const ssl = sslFor(c.sslMode);
   return {
     host: c.host,
     port: c.port,
@@ -57,10 +57,10 @@ export function configMysql(c: ConexaoExterna): PoolOptions {
     password: c.password,
     database: c.database,
     ...(ssl === undefined ? {} : { ssl }),
-    connectionLimit: MAX_CONEXOES_POR_POOL,
+    connectionLimit: MAX_CONNECTIONS_BY_POOL,
     connectTimeout: CONNECTION_TIMEOUT_MS,
     idleTimeout: IDLE_TIMEOUT_MS,
-    // Sem LOAD DATA LOCAL, sem segunda sentença, sem converter data pelo fuso do processo.
+
     flags: ["-LOCAL_FILES"],
     multipleStatements: false,
     dateStrings: true,
@@ -69,46 +69,46 @@ export function configMysql(c: ConexaoExterna): PoolOptions {
   };
 }
 
-function evictarSeNecessario(): void {
+function evictIfNecessary(): void {
   while (pools.size > MAX_POOLS) {
-    const primeira = pools.keys().next().value as string | undefined;
-    if (primeira === undefined) return;
-    const entrada = pools.get(primeira);
-    pools.delete(primeira);
-    if (entrada) void entrada.pool.end().catch(() => undefined);
+    const first = pools.keys().next().value as string | undefined;
+    if (first === undefined) return;
+    const input = pools.get(first);
+    pools.delete(first);
+    if (input) void input.pool.end().catch(() => undefined);
   }
 }
 
-/** Pool da conexão, criando/invalidando conforme o cadastro atual. */
+
 export function obterPoolMysql(c: ConexaoExterna): PoolMysql {
-  const chave = chaveDaConexao(c);
-  const existente = pools.get(c.id);
-  if (existente && existente.chave === chave) {
+  const key = keyFromConnection(c);
+  const existing = pools.get(c.id);
+  if (existing && existing.chave === key) {
     pools.delete(c.id);
-    pools.set(c.id, existente); // toque de LRU
-    return existente.pool;
+    pools.set(c.id, existing); // toque de LRU
+    return existing.pool;
   }
-  if (existente) {
+  if (existing) {
     pools.delete(c.id);
-    void existente.pool.end().catch(() => undefined);
+    void existing.pool.end().catch(() => undefined);
   }
   const pool = mysql.createPool(configMysql(c)) as unknown as PoolMysql;
-  pools.set(c.id, { chave, pool });
-  evictarSeNecessario();
+  pools.set(c.id, { chave: key, pool });
+  evictIfNecessary();
   return pool;
 }
 
 export async function fecharPoolMysql(connectionId: string): Promise<void> {
-  const entrada = pools.get(connectionId);
-  if (!entrada) return;
+  const inputLocal = pools.get(connectionId);
+  if (!inputLocal) return;
   pools.delete(connectionId);
-  await entrada.pool.end().catch(() => undefined);
+  await inputLocal.pool.end().catch(() => undefined);
 }
 
 export async function fecharTodosOsPoolsMysql(): Promise<void> {
-  const entradas = [...pools.values()];
+  const inputs = [...pools.values()];
   pools.clear();
-  await Promise.all(entradas.map((e) => e.pool.end().catch(() => undefined)));
+  await Promise.all(inputs.map((e) => e.pool.end().catch(() => undefined)));
 }
 
 export interface ResultadoMysql<T> {
@@ -130,7 +130,7 @@ export async function consultarMysql<T = Record<string, unknown>>(
     await conexao.query(`SET SESSION max_execution_time = ${MAX_EXECUTION_TIME_MS}`);
     await conexao.query(`SET SESSION lock_wait_timeout = ${LOCK_WAIT_TIMEOUT_S}`);
     await conexao.query("START TRANSACTION READ ONLY");
-    // `execute` não aceita `undefined`.
+
     const [rows, fields] = await conexao.execute(sql, values.map((v) => (v === undefined ? null : v)));
     await conexao.query("COMMIT");
     return { rows: rows as T[], fields };
@@ -142,7 +142,7 @@ export async function consultarMysql<T = Record<string, unknown>>(
   }
 }
 
-function mensagemSegura(err: unknown): string {
+function messageHolds(err: unknown): string {
   if (err instanceof Error) {
     // Primeira linha, truncada: o erro do driver pode citar host/porta, nunca a senha.
     return (err.message.split("\n", 1)[0] ?? "erro desconhecido").slice(0, 300);
@@ -150,10 +150,7 @@ function mensagemSegura(err: unknown): string {
   return "erro desconhecido";
 }
 
-/**
- * Testa a conexão com um cliente descartável (sem poluir o cache de pools) e lê o
- * `SHOW GRANTS` para o aviso de privilégio.
- */
+
 export async function testarConexaoMysql(c: ConexaoExterna): Promise<ResultadoDeTeste> {
   let cliente: Awaited<ReturnType<typeof mysql.createConnection>> | null = null;
   try {
@@ -162,18 +159,18 @@ export async function testarConexaoMysql(c: ConexaoExterna): Promise<ResultadoDe
     await cliente.query("SELECT 1");
     let aviso: string | null;
     try {
-      const [linhas] = (await cliente.query("SHOW GRANTS")) as unknown as [Array<Record<string, unknown>>, unknown];
+      const [rowsLocal] = (await cliente.query("SHOW GRANTS")) as unknown as [Array<Record<string, unknown>>, unknown];
       aviso = interpretarGrants(
-        linhas.map((l) => String(Object.values(l)[0] ?? "")),
+        rowsLocal.map((l) => String(Object.values(l)[0] ?? "")),
         c.database,
       );
     } catch (err) {
-      logger.warn("[external-db.mysql] SHOW GRANTS falhou", { connectionId: c.id, erro: mensagemSegura(err) });
+      logger.warn("[external-db.mysql] SHOW GRANTS falhou", { connectionId: c.id, erro: messageHolds(err) });
       aviso = AVISO_SEM_CONFERIR;
     }
     return aviso === null ? { ok: true } : { ok: true, aviso };
   } catch (err) {
-    return { ok: false, erro: mensagemSegura(err) };
+    return { ok: false, erro: messageHolds(err) };
   } finally {
     await cliente?.end().catch(() => undefined);
   }

@@ -11,7 +11,7 @@ export const COMPLEMENTO_SEM_SITE = "Automated support answers people who reach 
 export async function criarFixtureDeOfertas(
   pool: pg.Pool,
   org: string,
-  ofertas: OfertaDaCampanha[] = TRES_OFERTAS,
+  offers: OfertaDaCampanha[] = TRES_OFERTAS,
 ) {
   const ids = {
     org, agent: randomUUID(), version: randomUUID(), channel: randomUUID(),
@@ -19,15 +19,15 @@ export async function criarFixtureDeOfertas(
     qualifiedStage: randomUUID(), campaign: randomUUID(), candidate: randomUUID(), historicalMessage: randomUUID(),
     credential: randomUUID(),
   };
-  const nome = `Ofertas QA ${ids.campaign.slice(0, 8)}`;
+  const name = `Ofertas QA ${ids.campaign.slice(0, 8)}`;
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const { rows: pessoas } = await client.query<{ user_id: string }>(
+    const { rows: people } = await client.query<{ user_id: string }>(
       "select user_id from user_organizations where organization_id=$1 and role='admin' and accepted_at is not null order by user_id limit 1",
       [org],
     );
-    const criador = pessoas[0]?.user_id ?? null;
+    const criador = people[0]?.user_id ?? null;
     await client.query(
       "insert into channel_sessions(id,organization_id,waha_session_name,display_name,status,webhook_secret_encrypted) values($1,$2,$3,'Canal da prova de ofertas','WORKING',decode('00','hex'))",
       [ids.channel, org, `ofertas-qa-${ids.channel}`],
@@ -36,21 +36,21 @@ export async function criarFixtureDeOfertas(
       "insert into channel_knobs(organization_id,channel_session_id,window_start_hour,window_end_hour,resposta_start_hour,resposta_end_hour,timezone,allow_sunday,throttle_ms,jitter_max_ms) values($1,$2,0,24,0,24,'UTC',true,0,0)",
       [org, ids.channel],
     );
-    await client.query("insert into crm_pipelines(id,organization_id,name,slug) values($1,$2,$3,$4)", [ids.pipeline, org, nome, `ofertas-${ids.pipeline.slice(0, 8)}`]);
-    for (const [id, slug, posicao] of [[ids.stage, "novo", 10], [ids.qualifiedStage, "qualificado", 20]] as const) {
+    await client.query("insert into crm_pipelines(id,organization_id,name,slug) values($1,$2,$3,$4)", [ids.pipeline, org, name, `ofertas-${ids.pipeline.slice(0, 8)}`]);
+    for (const [id, slug, position] of [[ids.stage, "novo", 10], [ids.qualifiedStage, "qualificado", 20]] as const) {
       await client.query(
         "insert into crm_stages(id,organization_id,pipeline_id,name,slug,position) values($1,$2,$3,$4,$4,$5)",
-        [id, org, ids.pipeline, slug, posicao],
+        [id, org, ids.pipeline, slug, position],
       );
     }
     await client.query(
       "insert into ai_agents(id,organization_id,name,kind,system_prompt,operation_mode,created_by) values($1,$2,$3,'mcp_agent','Responda usando as informações confirmadas da conversa.','automatic',$4)",
-      [ids.agent, org, nome, criador],
+      [ids.agent, org, name, criador],
     );
     await client.query(
       `insert into ai_provider_credentials(id,organization_id,provider,label,api_key_encrypted,api_key_iv,api_key_tag,api_key_last4,validated_at)
        values($1,$2,'anthropic',$3,decode('00','hex'),decode('00','hex'),decode('00','hex'),'qa00',now())`,
-      [ids.credential, org, nome],
+      [ids.credential, org, name],
     );
     await client.query(
       `insert into ai_agent_versions(id,organization_id,agent_id,version_number,system_prompt,provider,model,channel_session_id,status,tool_ids,pipeline_ids,created_by,credential_id)
@@ -58,10 +58,10 @@ export async function criarFixtureDeOfertas(
       [ids.version, org, ids.agent, ids.channel, ["crm_get_prospecting_site_audit"], [ids.pipeline], criador, ids.credential],
     );
     await client.query("update ai_agents set published_version_id=$1 where organization_id=$2 and id=$3", [ids.version, org, ids.agent]);
-    const telefone = `+55119${String(parseInt(ids.contact.slice(0, 8), 16)).padStart(8, "0").slice(-8)}`;
+    const phone = `+55119${String(parseInt(ids.contact.slice(0, 8), 16)).padStart(8, "0").slice(-8)}`;
     await client.query(
       "insert into contacts(id,organization_id,name,display_name,phone_number) values($1,$2,$3,$3,$4)",
-      [ids.contact, org, nome, telefone],
+      [ids.contact, org, name, phone],
     );
     const { rows } = await client.query<{ boundary: { conversation_id: string } }>(
       "select fn_service_begin($1,$2,$3) as boundary", [org, ids.contact, ids.channel],
@@ -78,21 +78,21 @@ export async function criarFixtureDeOfertas(
       stage_id: ids.stage, qualified_stage_id: ids.qualifiedStage,
       instruction: "Converse com empresas que responderam à campanha.",
       qualification: "Confirmar como a empresa atende os pedidos de seus clientes.",
-      legal_basis_ref: "fixture-sintetica-de-qa", ofertas,
+      legal_basis_ref: "fixture-sintetica-de-qa", ofertas: offers,
     });
     await client.query(
       `insert into prospecting_campaigns(id,organization_id,request_id,name,search,config,status,search_status)
        values($1,$2,$3,$4,$5::jsonb,$6::jsonb,'paused','succeeded')`,
-      [ids.campaign, org, randomUUID(), nome, JSON.stringify({ niche: "Clínicas", location: "Sorocaba, SP" }), JSON.stringify(config)],
+      [ids.campaign, org, randomUUID(), name, JSON.stringify({ niche: "Clínicas", location: "Sorocaba, SP" }), JSON.stringify(config)],
     );
-    // Representa abordagem anterior; não executa primeira abordagem nem transporte.
+
     await client.query(
       `insert into messages(id,organization_id,conversation_id,channel_session_id,contact_id,type,direction,status,body,sent_via,sent_at,created_at)
        values($1,$2,$3,$4,$5,'text','outbound','sent','Olá. Este é o histórico sintético da prova. Se não quiser mensagens, diga SAIR.','automation',now()-interval '1 minute',now()-interval '1 minute')`,
       [ids.historicalMessage, org, conversation, ids.channel, ids.contact],
     );
-    const dados: Prospect = {
-      key: ids.candidate, name: nome, phone: telefone,
+    const date: Prospect = {
+      key: ids.candidate, name: name, phone: phone,
       website: "https://links.example.test/prova", category: "Clínicas",
       address: "Rua QA, 1", maps_url: null, rating: null, reviews: 0, socials: [], emails: [],
       site: {
@@ -105,10 +105,10 @@ export async function criarFixtureDeOfertas(
     await client.query(
       `insert into prospecting_candidates(id,organization_id,campaign_id,place_id,data,status,contact_id,conversation_id,message_id,automatic_sends,exit_offered_at,exit_offer_message_id)
        values($1,$2,$3,$8,$4::jsonb,'sent',$5,$6,$7,1,now()-interval '1 minute',$7)`,
-      [ids.candidate, org, ids.campaign, JSON.stringify(dados), ids.contact, conversation, ids.historicalMessage, ids.candidate],
+      [ids.candidate, org, ids.campaign, JSON.stringify(date), ids.contact, conversation, ids.historicalMessage, ids.candidate],
     );
     await client.query("COMMIT");
-    return { ...ids, conversation, nome };
+    return { ...ids, conversation, nome: name };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -119,38 +119,38 @@ export async function criarFixtureDeOfertas(
 
 export type FixtureDeOfertas = Awaited<ReturnType<typeof criarFixtureDeOfertas>>;
 
-export async function mudarOfertas(pool: pg.Pool, f: FixtureDeOfertas, ofertas: OfertaDaCampanha[]) {
+export async function mudarOfertas(pool: pg.Pool, f: FixtureDeOfertas, offers: OfertaDaCampanha[]) {
   const result = await pool.query(
     "update prospecting_campaigns set config=jsonb_set(config,'{ofertas}',$3::jsonb) where organization_id=$1 and id=$2",
-    [f.org, f.campaign, JSON.stringify(ofertas)],
+    [f.org, f.campaign, JSON.stringify(offers)],
   );
   if (result.rowCount !== 1) throw new Error("A fixture perdeu sua campanha ao mudar as ofertas.");
 }
 
-/** O chamador conserva a org/usuário do seed; só UUIDs desta fixture saem. */
+
 export async function limparFixtureDeOfertas(pool: pg.Pool, f: FixtureDeOfertas) {
-  const fim = Date.now() + 10_000;
+  const end = Date.now() + 10_000;
   const client = await pool.connect();
   try {
-    const executar = async (text: string, values: string[]) => {
-      const restante = fim - Date.now();
-      if (restante <= 0) throw new Error("A limpeza própria de ofertas excedeu o prazo.");
-      await client.query("select set_config('statement_timeout',$1,false)", [String(Math.min(restante, 5000))]);
+    const run = async (text: string, values: string[]) => {
+      const remaining = end - Date.now();
+      if (remaining <= 0) throw new Error("A limpeza própria de ofertas excedeu o prazo.");
+      await client.query("select set_config('statement_timeout',$1,false)", [String(Math.min(remaining, 5000))]);
       await client.query(text, values);
     };
-    await executar("delete from job_queue where organization_id=$1 and payload->>'conversation_id'=$2", [f.org, f.conversation]);
-    await executar("delete from ai_agent_runs where organization_id=$1 and agent_id=$2", [f.org, f.agent]);
-    await executar("delete from prospecting_candidates where organization_id=$1 and campaign_id=$2", [f.org, f.campaign]);
-    await executar("delete from prospecting_campaigns where organization_id=$1 and id=$2", [f.org, f.campaign]);
-    await executar("delete from conversations where organization_id=$1 and id=$2", [f.org, f.conversation]);
-    await executar("delete from contacts where organization_id=$1 and id=$2", [f.org, f.contact]);
-    await executar("update ai_agents set published_version_id=null where organization_id=$1 and id=$2", [f.org, f.agent]);
-    await executar("delete from ai_agents where organization_id=$1 and id=$2", [f.org, f.agent]);
-    await executar("delete from ai_provider_credentials where organization_id=$1 and id=$2", [f.org, f.credential]);
-    await executar("delete from channel_sessions where organization_id=$1 and id=$2", [f.org, f.channel]);
-    await executar("delete from crm_pipelines where organization_id=$1 and id=$2", [f.org, f.pipeline]);
+    await run("delete from job_queue where organization_id=$1 and payload->>'conversation_id'=$2", [f.org, f.conversation]);
+    await run("delete from ai_agent_runs where organization_id=$1 and agent_id=$2", [f.org, f.agent]);
+    await run("delete from prospecting_candidates where organization_id=$1 and campaign_id=$2", [f.org, f.campaign]);
+    await run("delete from prospecting_campaigns where organization_id=$1 and id=$2", [f.org, f.campaign]);
+    await run("delete from conversations where organization_id=$1 and id=$2", [f.org, f.conversation]);
+    await run("delete from contacts where organization_id=$1 and id=$2", [f.org, f.contact]);
+    await run("update ai_agents set published_version_id=null where organization_id=$1 and id=$2", [f.org, f.agent]);
+    await run("delete from ai_agents where organization_id=$1 and id=$2", [f.org, f.agent]);
+    await run("delete from ai_provider_credentials where organization_id=$1 and id=$2", [f.org, f.credential]);
+    await run("delete from channel_sessions where organization_id=$1 and id=$2", [f.org, f.channel]);
+    await run("delete from crm_pipelines where organization_id=$1 and id=$2", [f.org, f.pipeline]);
   } finally {
-    // A conexão exclusiva sai com seu timeout; não o deixa no pool compartilhado.
+
     client.release(true);
   }
 }

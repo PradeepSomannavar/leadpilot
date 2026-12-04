@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { FlowGraph } from "./graph-schema";
 
-/** O RASCUNHO QUE A TELA DESENHA — e por que ele não pode ser só a coluna. */
+
 export async function rascunhoDoFluxo(
   supabase: SupabaseClient,
   pointer: {
@@ -22,7 +22,7 @@ export async function rascunhoDoFluxo(
     .eq("organization_id", organizationId)
     .maybeSingle();
 
-  // Falha de leitura devolve null, que é o canvas em branco — o mesmo que
-  // acontecia antes. Não é ideal, mas é o desfecho já conhecido: nunca pior.
+
+
   return ((data as { graph?: FlowGraph } | null)?.graph as FlowGraph | undefined) ?? null;
 }

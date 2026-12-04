@@ -4,7 +4,7 @@ import { MOEDA_PADRAO } from "@/lib/money";
 
 import { moedaDaOrganizacao } from "./moeda-da-org";
 
-function supabaseCom(data: unknown, error: unknown = null) {
+function supabaseWith(data: unknown, error: unknown = null) {
   return {
     from: () => ({
       select: () => ({
@@ -22,30 +22,30 @@ beforeEach(() => {
 });
 
 describe("moedaDaOrganizacao", () => {
-  it("devolve a moeda declarada", async () => {
-    const moeda = await moedaDaOrganizacao(supabaseCom({ currency: "MXN" }), "org-1");
-    expect(moeda).toBe("MXN");
+  it("returns the declared currency", async () => {
+    const currency = await moedaDaOrganizacao(supabaseWith({ currency: "MXN" }), "org-1");
+    expect(currency).toBe("MXN");
   });
 
-  it("cai no padrão quando a linha não vem, e o fallback é audível", async () => {
+  it("missing row uses the default with an observable fallback", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    const moeda = await moedaDaOrganizacao(supabaseCom(null), "org-1");
+    const currency = await moedaDaOrganizacao(supabaseWith(null), "org-1");
 
-    expect(moeda).toBe(MOEDA_PADRAO);
+    expect(currency).toBe(MOEDA_PADRAO);
     expect(spy).toHaveBeenCalledOnce();
     expect(spy.mock.calls[0]![0]).toContain("moeda-da-org");
   });
 
-  it("cai no padrão quando a query devolve erro, e o fallback é audível", async () => {
+  it("query errors use the default with an observable fallback", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    const moeda = await moedaDaOrganizacao(
-      supabaseCom(null, { message: "permission denied" }),
+    const currency = await moedaDaOrganizacao(
+      supabaseWith(null, { message: "permission denied" }),
       "org-1",
     );
 
-    expect(moeda).toBe(MOEDA_PADRAO);
+    expect(currency).toBe(MOEDA_PADRAO);
     expect(spy).toHaveBeenCalledOnce();
   });
 });

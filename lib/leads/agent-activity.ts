@@ -8,24 +8,21 @@ import { podeOperarNoFunil } from "@/lib/leads/escopo-de-funil";
 export interface AgentActivityInput {
   pool: pg.Pool;
   organizationId: string;
-  /** No harness, "lead" é o CONTATO (inbound-turn: leadId = job.contact_id). */
+
   contactId: string;
   type: ActivityType;
   reason: string;
-  /** O QUE ORIGINOU (um ponteiro), não confundir com evidence. */
+
   sourceModule: string;
   sourceId?: string | null;
-  /** O QUE SUSTENTA. Sem isto a linha entra como 'system' (constraint 0071). */
+
   evidence?: ActivityEvidence | null;
   agentId?: string | null;
-  /** A PESSOA que agiu, quando houve uma. */
+
   usuarioId?: string | null;
-  /** Negócio apontado pelo modelo no retorno nativo (`lead_id`). */
+
   negocioEscolhido?: string | null;
-  /**
-   * Os funis do agente (`pipelineIds`). A escolha explícita passa pelo mesmo
-   * `podeOperarNoFunil` que trava `crm_schedule_followup` na ponte:
-   */
+
   escopoDoNegocioEscolhido?: readonly string[] | null;
   payload?: Record<string, unknown>;
 }
@@ -34,14 +31,14 @@ export type AgentActivityResult =
   | { routed: true; leadId: string }
   | { routed: false; reason: "no_open_lead" | "ambiguous_open_leads" };
 
-/** O motor do agente escrevendo no barramento da vida do lead. */
+
 export async function emitAgentActivityForContact(
   input: AgentActivityInput,
 ): Promise<AgentActivityResult> {
   const { pool, organizationId, contactId } = input;
 
-  // Os negócios em que o contato é o principal E os em que ele é pessoa
-  // relacionada (#3669; vínculo da #3083).
+
+
   const { rows } = await pool.query<LeadCandidate>(
     `select l.id, l.organization_id, l.pipeline_id, l.status,
             l.last_activity_at, l.created_at, 'principal' as via
@@ -67,22 +64,22 @@ export async function emitAgentActivityForContact(
     [organizationId],
   );
 
-  const escolhido = input.negocioEscolhido
+  const chosen = input.negocioEscolhido
     ? rows.find(
         (r) =>
           r.id === input.negocioEscolhido &&
           r.via !== "relacionado" &&
-          // A consulta já filtra; a conferência fica como em `assertMesmaOrg`, que
-          // este atalho não chama.
+
+
           r.organization_id === organizationId &&
           podeOperarNoFunil(input.escopoDoNegocioEscolhido, r.pipeline_id).permitido,
       )
     : undefined;
-  const alvo = escolhido
-    ? ({ routed: true, leadId: escolhido.id } as const)
+  const target = chosen
+    ? ({ routed: true, leadId: chosen.id } as const)
     : resolveActiveLeadForContact(rows, { defaultPipelineId: defaults[0]?.id ?? null });
 
-  if (!alvo.routed) {
+  if (!target.routed) {
     await pool.query(
       `insert into event_log (organization_id, event_type, entity_kind, entity_id, payload, metadata)
        values ($1, 'agent.activity_unrouted', 'contact', $2, $3, $4)`,
@@ -90,29 +87,28 @@ export async function emitAgentActivityForContact(
         organizationId,
         contactId,
         JSON.stringify({
-          reason: alvo.reason,
-          candidate_lead_ids: alvo.candidateIds,
+          reason: target.reason,
+          candidate_lead_ids: target.candidateIds,
           activity_type: input.type,
         }),
         JSON.stringify({ source_module: input.sourceModule, source_id: input.sourceId ?? null }),
       ],
     );
-    return { routed: false, reason: alvo.reason };
+    return { routed: false, reason: target.reason };
   }
 
   const row = buildLeadActivityRow({
     organizationId,
-    leadId: alvo.leadId,
+    leadId: target.leadId,
     contactId,
     type: input.type,
     sourceModule: input.sourceModule,
     sourceId: input.sourceId ?? null,
     actor: input.usuarioId
-      ? // Pessoa antes de máquina: quem tem nome assina.
+      ?
         { type: "user", id: input.usuarioId }
       : input.agentId
-        ? // `agent_id` explícito: é ele que vai para a coluna com FK. Ver o ⚠️ de
-          // `Actor` em lib/api/handlers/types.ts.
+        ?
           { type: "ai_agent", id: input.agentId, agent_id: input.agentId, role: "agent" }
         : { type: "webhook_source", id: input.sourceModule },
     reason: input.reason,
@@ -141,5 +137,5 @@ export async function emitAgentActivityForContact(
     ],
   );
 
-  return { routed: true, leadId: alvo.leadId };
+  return { routed: true, leadId: target.leadId };
 }

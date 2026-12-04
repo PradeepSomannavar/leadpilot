@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-/** O COLD CALL: uma fila de ligações sobre um funil comum do CRM. */
 export const ETAPAS_DO_COLD_CALL = [
   { slug: "na-fila", name: "In queue", is_won: false, is_lost: false },
   { slug: "nao-atendeu", name: "No answer", is_won: false, is_lost: false },
@@ -11,7 +10,6 @@ export const ETAPAS_DO_COLD_CALL = [
   { slug: "perdido", name: "Lost", is_won: false, is_lost: true },
 ] as const;
 
-/** Etapas que voltam a tocar: quem não atendeu continua na fila, depois de quem nunca foi tentado. */
 export const ETAPAS_DA_FILA: readonly string[] = ["na-fila", "nao-atendeu", "caixa-postal"];
 
 export const RESULTADOS = {
@@ -26,25 +24,19 @@ export const RESULTADOS = {
 
 export type ResultadoDaLigacao = keyof typeof RESULTADOS;
 
-/** O rótulo de cada resultado que encerra o lead é o motivo da perda gravado. */
 export const MOTIVOS_DE_PERDA_DO_COLD_CALL: readonly string[] = Object.values(RESULTADOS).flatMap((r) =>
   "perde" in r ? [r.rotulo] : [],
 );
 
-/**
- * `settings` com os motivos do Cold Call que faltam acrescentados ao fim de `lost_reasons`, ou
- * `null` se nenhum falta. O que já está na lista fica como está, texto ou `{ label }`.
- */
 export function comMotivosDoColdCall(settings: unknown): Record<string, unknown> | null {
   const base =
     settings && typeof settings === "object" && !Array.isArray(settings) ? (settings as Record<string, unknown>) : {};
-  const atuais: unknown[] = Array.isArray(base.lost_reasons) ? base.lost_reasons : [];
-  const rotulos = new Set(atuais.map((e) => (typeof e === "string" ? e : (e as { label?: unknown } | null)?.label)));
-  const faltam = MOTIVOS_DE_PERDA_DO_COLD_CALL.filter((m) => !rotulos.has(m));
-  return faltam.length ? { ...base, lost_reasons: [...atuais, ...faltam] } : null;
+  const currentItems: unknown[] = Array.isArray(base.lost_reasons) ? base.lost_reasons : [];
+  const labels = new Set(currentItems.map((e) => (typeof e === "string" ? e : (e as { label?: unknown } | null)?.label)));
+  const missing = MOTIVOS_DE_PERDA_DO_COLD_CALL.filter((m) => !labels.has(m));
+  return missing.length ? { ...base, lost_reasons: [...currentItems, ...missing] } : null;
 }
 
-/** O que aparece como botão depois da ligação. "Tirado da fila" é gesto da lista, não resultado de ligação. */
 export const RESULTADOS_DA_LIGACAO: readonly ResultadoDaLigacao[] = [
   "nao_atendeu",
   "caixa_postal",
@@ -64,18 +56,13 @@ export const roteiroSchema = z.object({ roteiro: z.string().trim().min(1).max(10
 
 const configSchema = z.object({ ativo: z.literal(true), roteiro: z.string().default("") });
 
-/** A leitura de `settings.cold_call`, num lugar só. Funil sem a marca devolve `null`. */
 export function configDoFunil(settings: unknown): { roteiro: string } | null {
-  const bruto = (settings as { cold_call?: unknown } | null)?.cold_call;
-  const lido = configSchema.safeParse(bruto);
-  return lido.success ? { roteiro: lido.data.roteiro } : null;
+  const raw = (settings as { cold_call?: unknown } | null)?.cold_call;
+  const read = configSchema.safeParse(raw);
+  return read.success ? { roteiro: read.data.roteiro } : null;
 }
 
-/**
- * O roteiro com que o funil nasce. Neutro de propósito: vai para toda instalação, de qualquer
- * nicho, então não vende produto nenhum.
- */
-const ROTEIROS_PADRAO: Record<"pt" | "es" | "en", string> = {
+const SCRIPTS_DEFAULT: Record<"pt" | "es" | "en", string> = {
   pt: `# Opening
 - Hi, am I speaking with someone from [lead name]?
 - My name is [your name], from [your company]. I know this call wasn't scheduled. Can I take 30 seconds to tell you why I'm calling, and then you decide if we continue?
@@ -120,46 +107,39 @@ const ROTEIROS_PADRAO: Record<"pt" | "es" | "en", string> = {
 - [Not the decision maker] Who takes care of that? Could you give me their name and the best time to reach them?`,
 };
 
-/**
- * O roteiro inicial no idioma de quem cria o funil; o que não for espanhol nem inglês sai em
- * português. `string`, e não `Idioma`:
- */
-export function roteiroPadrao(idioma: string): string {
-  return idioma === "es" ? ROTEIROS_PADRAO.es : idioma === "en" ? ROTEIROS_PADRAO.en : ROTEIROS_PADRAO.pt;
+export function roteiroPadrao(language: string): string {
+  return language === "es" ? SCRIPTS_DEFAULT.es : language === "en" ? SCRIPTS_DEFAULT.en : SCRIPTS_DEFAULT.pt;
 }
 
 export type LinhaDoRoteiro =
   | { tipo: "titulo"; texto: string }
   | { tipo: "fala"; marca: string | null; texto: string };
 
-/** O texto vira linhas para a tela, com o nome do lead no lugar da lacuna. Nunca vira HTML. */
-export function linhasDoRoteiro(roteiro: string, dados: { negocio: string; quemLiga: string; suaEmpresa?: string }): LinhaDoRoteiro[] {
-  const preenchido = roteiro
-    .replace(/\[(?:sua empresa|tu empresa|your company)\]/gi, () => dados.suaEmpresa ?? "")
-    // `$` no nome do lead é texto: a função impede o `replace` de ler como padrão.
-    .replace(/\[(?:nome d[ao] )?(?:neg[oó]cio|empresa|lead|cliente)\]/gi, () => dados.negocio)
-    .replace(/\[(?:nombre del? )?(?:negocio|empresa|lead|cliente)\]/gi, () => dados.negocio)
-    .replace(/\[(?:lead|client|business|company)(?: name)?\]/gi, () => dados.negocio)
-    .replace(/\[(?:seu nome|meu nome|nome de quem liga|tu nombre|mi nombre|your name|my name)\]/gi, () => dados.quemLiga)
-    // O negrito colado de outro lugar: a tela mostra texto puro, e os asteriscos sobravam.
+export function linhasDoRoteiro(script: string, dataLocal: { negocio: string; quemLiga: string; suaEmpresa?: string }): LinhaDoRoteiro[] {
+  const filled = script
+    .replace(/\[(?:sua empresa|tu empresa|your company)\]/gi, () => dataLocal.suaEmpresa ?? "")
+    .replace(/\[(?:nome d[ao] )?(?:neg[oó]cio|empresa|lead|cliente)\]/gi, () => dataLocal.negocio)
+    .replace(/\[(?:nombre del? )?(?:negocio|empresa|lead|cliente)\]/gi, () => dataLocal.negocio)
+    .replace(/\[(?:lead|client|business|company)(?: name)?\]/gi, () => dataLocal.negocio)
+    .replace(/\[(?:seu nome|meu nome|nome de quem liga|tu nombre|mi nombre|your name|my name)\]/gi, () => dataLocal.quemLiga)
     .replace(/\*\*(.+?)\*\*/g, "$1");
-  const linhas: LinhaDoRoteiro[] = [];
-  for (const crua of preenchido.split("\n")) {
-    const linha = crua.trim();
-    if (!linha) continue;
-    if (linha.startsWith("#")) {
-      linhas.push({ tipo: "titulo", texto: linha.replace(/^#+\s*/, "") });
+  const rows: LinhaDoRoteiro[] = [];
+  for (const rawLocal of filled.split("\n")) {
+    const row = rawLocal.trim();
+    if (!row) continue;
+    if (row.startsWith("#")) {
+      rows.push({ tipo: "titulo", texto: row.replace(/^#+\s*/, "") });
       continue;
     }
-    const semMarcador = linha.replace(/^[-•]\s*/, "");
-    const marca = semMarcador.match(/^\[([^\]]+)\]\s*/);
-    linhas.push({
+    const withoutMarker = row.replace(/^[-•]\s*/, "");
+    const brand = withoutMarker.match(/^\[([^\]]+)\]\s*/);
+    rows.push({
       tipo: "fala",
-      marca: marca ? marca[1]! : null,
-      texto: marca ? semMarcador.slice(marca[0].length) : semMarcador,
+      marca: brand ? brand[1]! : null,
+      texto: brand ? withoutMarker.slice(brand[0].length) : withoutMarker,
     });
   }
-  return linhas;
+  return rows;
 }
 
 export interface LeadDaFila {
@@ -170,75 +150,51 @@ export interface LeadDaFila {
   criado_em: string;
 }
 
-/**
- * Quem liga primeiro: quem nunca foi tentado, por ordem de chegada; depois quem foi
- * tentado há mais tempo. Etapas fora da fila (follow-up, reunião) não entram.
- */
 export function ordenarFila<T extends LeadDaFila>(leads: readonly T[]): T[] {
   return leads
     .filter((l) => ETAPAS_DA_FILA.includes(l.etapa))
     .sort((a, b) => {
       if (a.tentativas !== b.tentativas) return a.tentativas - b.tentativas;
-      const quando = (l: T) => l.ultima_tentativa_em ?? l.criado_em;
-      return quando(a).localeCompare(quando(b));
+      const when = (l: T) => l.ultima_tentativa_em ?? l.criado_em;
+      return when(a).localeCompare(when(b));
     });
 }
 
-/** Motivos que, numa ligação não atendida, querem dizer que o outro lado barrou a chamada. */
-const MOTIVOS_DE_RECUSA: readonly string[] = ["user_ended", "declined", "rejected", "busy", "do_not_disturb"];
+const REASONS_OF_REJECTION: readonly string[] = ["user_ended", "declined", "rejected", "busy", "do_not_disturb"];
 
 export type ComoTerminou = "recusada" | "sem_resposta" | "encerrada";
 
-/**
- * Como a ligação terminou, para o som e o aviso. Medido em produção: quando o lead recusa, o
- * WhatsApp avisa `user_ended`, o mesmo motivo de quando se desliga daqui.
- */
-export function comoTerminou(fim: { end_reason: string | null; atendida: boolean; porMim: boolean }): ComoTerminou {
-  if (fim.porMim || fim.atendida) return "encerrada";
-  if (fim.end_reason === "timeout") return "sem_resposta";
-  return MOTIVOS_DE_RECUSA.includes(fim.end_reason ?? "") ? "recusada" : "encerrada";
+export function comoTerminou(end: { end_reason: string | null; atendida: boolean; porMim: boolean }): ComoTerminou {
+  if (end.porMim || end.atendida) return "encerrada";
+  if (end.end_reason === "timeout") return "sem_resposta";
+  return REASONS_OF_REJECTION.includes(end.end_reason ?? "") ? "recusada" : "encerrada";
 }
 
-/**
- * Por onde a ligação sai. O discador do aparelho é só para quando se SABE que não há canal de
- * voz:
- */
 export function caminhoDaLigacao(
-  voz: { configured: boolean; paired: boolean } | null | undefined,
-  contatoId: string | null | undefined,
-  naoLigar: MotivoParaNaoLigar | null = null,
+  voice: { configured: boolean; paired: boolean } | null | undefined,
+  contactId: string | null | undefined,
+  notEnable: MotivoParaNaoLigar | null = null,
 ): "crm" | "discador" | "indefinido" | "nao-ligar" {
-  // Antes de qualquer canal: o discador do aparelho não passa pela rota de voz, e é aqui que
-  // ele aprende a mesma recusa que ela dá.
-  if (naoLigar) return "nao-ligar";
-  if (!voz) return "indefinido";
-  return voz.configured && voz.paired && contatoId ? "crm" : "discador";
+  if (notEnable) return "nao-ligar";
+  if (!voice) return "indefinido";
+  return voice.configured && voice.paired && contactId ? "crm" : "discador";
 }
 
-/**
- * Por que este contato NÃO recebe ligação — a regra de `app/api/v1/voice/calls/route.ts`
- * (403 para bloqueado e pessoal, 422 para anonimizado), num lugar que a fila, o botão Ligar …
- */
 export type MotivoParaNaoLigar = "bloqueado" | "pessoal" | "anonimizado";
 
 export function motivoParaNaoLigar(
-  contato: { is_blocked?: boolean | null; is_personal?: boolean | null; is_anonymized?: boolean | null } | null | undefined,
+  contact: { is_blocked?: boolean | null; is_personal?: boolean | null; is_anonymized?: boolean | null } | null | undefined,
 ): MotivoParaNaoLigar | null {
-  if (contato?.is_blocked) return "bloqueado";
-  if (contato?.is_personal) return "pessoal";
-  if (contato?.is_anonymized) return "anonimizado";
+  if (contact?.is_blocked) return "bloqueado";
+  if (contact?.is_personal) return "pessoal";
+  if (contact?.is_anonymized) return "anonimizado";
   return null;
 }
 
-/**
- * Resultado de LIGAÇÃO só existe para quem pode receber ligação. A rota de resultado e a tela
- * (seletor, atalhos e Salvar) leem esta mesma resposta.
- */
-export function aceitaResultadoDaLigacao(naoLigar: MotivoParaNaoLigar | null | undefined): boolean {
-  return !naoLigar;
+export function aceitaResultadoDaLigacao(notEnableLocal: MotivoParaNaoLigar | null | undefined): boolean {
+  return !notEnableLocal;
 }
 
-/** O motivo como a tela o escreve (chave de `t()`). */
 export const ROTULO_DE_NAO_LIGAR: Record<MotivoParaNaoLigar, string> = {
   bloqueado: "Asked not to be contacted",
   pessoal: "Personal contact",

@@ -14,9 +14,8 @@ interface RecoveryCodesPanelProps {
   onAcknowledge: () => void;
 }
 
-/** Prefixo do arquivo baixado, derivado da marca da instalação. */
-export function prefixoDoArquivo(nome: string): string {
-  const slug = nome
+export function prefixoDoArquivo(nameLocal: string): string {
+  const slug = nameLocal
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -32,9 +31,7 @@ export function prefixoDoArquivo(nome: string): string {
 export function RecoveryCodesPanel({ codes, onAcknowledge }: RecoveryCodesPanelProps) {
   const t = useT();
   const [acked, setAcked] = useState(false);
-  // A marca vem por PROP do servidor (`lib/branding/contexto.tsx`), não de
-  // `branding()`:
-  const marca = useMarcaDaInstalacao();
+  const brand = useMarcaDaInstalacao();
 
   const handleCopy = async () => {
     const ok = await copyToClipboard(codes.join("\n"));
@@ -47,7 +44,7 @@ export function RecoveryCodesPanel({ codes, onAcknowledge }: RecoveryCodesPanelP
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${prefixoDoArquivo(marca.name)}-recovery-codes.txt`;
+    a.download = `${prefixoDoArquivo(brand.name)}-recovery-codes.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

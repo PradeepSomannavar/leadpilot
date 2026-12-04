@@ -1,73 +1,73 @@
-# Propriedade da fila de execução
+# Execution queue property
 
-`job_queue` é o registro interno de trabalho, identidade e lease do motor.
-O cliente de sessão lê estado da própria organização. A escrita direta pertence
-à conexão interna e ao cliente de serviço; a role dedicada do worker conserva
-seus grants próprios, conforme [o guia self-host](../deploy-selfhost/README.md).
+`job_queue` is the engine's internal record of work, identity and lease.
+The session client reads state from the organization itself. Direct writing belongs
+to internal connection and service client; the worker's dedicated role retains
+your own grants, according to [the self-host guide](../deploy-selfhost/README.md).
 
-| Ação | Porta |
+| Action | Door |
 |---|---|
-| Conferir estado de entrega | SELECT de sessão, sob RLS existente |
-| Aprovar resposta assistida | fn_reply_action, com ator, MFA, contexto e revisão |
-| Autorizar/repetir entrega de compromisso | fn_meet_action, com dono, destino e revisão |
-| Criar, reivindicar e dispor trabalho | produtores internos e serviço; lease canônico |
-| Assumir conversa, suspender organização, LGPD e fusão | comandos/gatilhos já existentes |
+| Check delivery status | Session SELECT, under existing RLS |
+| Approve assisted response | fn_reply_action, with actor, MFA, context and review |
+| Authorize/repeat commitment delivery | fn_meet_action, with owner, destination and review |
+| Create, claim and dispose of work | in-house producers and service; canonical lease |
+| Take over talk, suspend organization, LGPD and merge | existing commands/triggers |
 
-A migration 9020 separa essas portas por ACL sem alterar estados, índices,
-policies ou assinaturas dos comandos humanos. Não há nova configuração,
-credencial ou permissão em outras tabelas.
+The 9020 migration separates these ports by ACL without changing states, indexes,
+policies or signatures of human commands. There is no new configuration,
+credential or permission on other tables.
 
-A coluna nullable `job_queue.catalog_presentation_snapshot` começa vazia em
-linhas legadas e não recebe backfill. A chave antiga no payload NÃO autentica
-estado: o runtime de apresentação ignora essa chave por completo. Não há limpeza histórica
-que apague retomadas válidas quando o baseline é reaplicado.
+The nullable column `job_queue.catalog_presentation_snapshot` starts empty at
+legacy lines and does not receive backfill. The old key in the payload DOES NOT authenticate
+state: the presentation runtime ignores this key completely. There is no historical cleanup
+that deletes valid retakes when the baseline is reapplied.
 
-`catalog_presentation_snapshot` é estado reservado de execução. Não é
-entrada de enqueue, mesmo quando o enqueue é produzido pelo scheduler. Sua
-presença no payload de INSERT recusa o job, inclusive com valor null; uma coluna
-preenchida no INSERT também é recusada. O produtor interno
-legítimo grava o snapshot por UPDATE do job running, sob o lease original;
-esta migration não muda essa aquisição nem autoriza dados pelo nome de uma role
-ou por um campo do JSON. A allowlist do estado inclui só o plano já existente e
-os quatro campos canônicos de AgentOperation (`organizationId`, `agentId`,
-`versionId`, `revision`), sem copiar o contexto inteiro, mais a impressão da
-operação sem `paused_at` (md5 das colunas que `trg_reply_agent_revision` conta).
-A leitura valida plano, escopo e identidade originais. Antes de cada envio,
-BeforeSend e sendTurnMessage reconferem essa mesma operação; não escolhem a
-publicação mais recente para reautorizar o plano. A única troca é a da
-`revision` depois de pausar e despausar (que soma 2 sem mudar a operação): a
-retomada aceita a revisão vigente só com o agente despausado, a impressão igual
-e a capacidade ligada (`operacaoDepoisDaPausa`, em `lib/ai/agents/operation.ts`).
+`catalog_presentation_snapshot` is a reserved execution state. It's not
+enqueue entry, even when the enqueue is produced by the scheduler. Your
+presence in the INSERT payload rejects the job, even with a null value; a column
+filled in the INSERT is also rejected. The in-house producer
+legitimate writes the snapshot by UPDATE of the running job, under the original lease;
+This migration does not change this acquisition nor authorize data by the name of a role
+or by a JSON field. The state's allowlist includes only existing plans and
+the four canonical fields of AgentOperation (`organizationId`, `agentId`,
+`versionId`, `revision`), without copying the entire context, plus the printout of the
+operation without `paused_at` (md5 of the columns that `trg_reply_agent_revision` counts).
+Reading validates original plan, scope and identity. Before each shipment,
+BeforeSend and sendTurnMessage reconfer this same operation; do not choose
+most recent publication to reauthorize the plan. The only exchange is that of
+`revision` after pausing and unpausing (which adds 2 without changing the operation): the
+resumption accepts the current revision only with the unpaused agent, the same impression
+and the connected capacity (`operacaoDepoisDaPausa`, in `lib/ai/agents/operation.ts`).
 
-A virada de `contacts.is_anonymized` limpa a coluna na própria org/contato por
-trigger restrito. Excluir o contato continua usando a FK com ON DELETE CASCADE.
-O produtor recusa gravação posterior à anonimização. Na mesma transação,
-adquire primeiro o mutex de atendimento existente `fn_service_lock(org,contato)`
-e depois bloqueia o job com a identidade/lease exatos. Só então faz o UPDATE em
-uma nova instrução, conferindo contato não anonimizado e `rowCount`. Esse é o
-mesmo ordenamento contato→job da anonimização canônica; um EXISTS isolado não
-serializa os dois produtores. A prova em duas sessões está em
-`tests/invariants/fila-snapshot-e-lgpd-concorrencia.test.ts`. ACL não substitui
-os cortes de lease, atendimento e operação no código confiável do worker.
-O UPDATE direto de `contacts.is_anonymized` já passa pelo gatilho canônico
-`fn_contact_redaction_lock`: quando o mutex está ocupado, a tentativa não
-espera com o row lock invertido; recusa com `40001/contact_redaction_busy`.
-O chamador precisa repetir a transação inteira. A 9020 conserva essa porta.
+Turning `contacts.is_anonymized` clears the column in the org/contact itself by
+restricted trigger. Deleting the contact continues using the FK with ON DELETE CASCADE.
+The producer refuses recording after anonymization. In the same transaction,
+first acquire the existing service mutex `fn_service_lock(org,contato)`
+and then lock the job with the exact identity/lease. Only then do the UPDATE in
+a new instruction, checking non-anonymized contact and `rowCount`. This is the
+same contact→job ordering as canonical anonymization; an isolated EXISTS does not
+serializes the two producers. The test in two sessions is in
+`tests/invariants/fila-snapshot-e-lgpd-concorrencia.test.ts`. ACL does not replace
+lease, service, and operation cuts into the worker's trusted code.
+The direct UPDATE from `contacts.is_anonymized` already passes through the canonical trigger
+`fn_contact_redaction_lock`: when the mutex is busy, the attempt is not
+wait with the row lock inverted; refuse with `40001/contact_redaction_busy`.
+The caller needs to retry the entire transaction. The 9020 retains this port.
 
-Provas de banco em `tests/invariants/fila-propriedade-e-snapshot-interno.test.ts`:
-ACL por dois tenants, serviço/worker, claim/lease, RPCs humanas, cascata e porta
-do scheduler. Preparação de teste não significa execução; o relatório do PR
-deve registrar os resultados reais de install/update e os limites observados.
+Database tests in `tests/invariants/fila-propriedade-e-snapshot-interno.test.ts`:
+ACL for two tenants, service/worker, claim/lease, RPCs human, cascade and port
+of the scheduler. Test preparation does not mean execution; the PR report
+should record the actual install/update results and observed limits.
 
-A retomada do catálogo usa a coluna dedicada de uma linha reivindicada pela
-fila, inclusive em processo novo. ColunaNULL permite o caminho normal do handler;
-payload legado não autoriza nem decide o replay. Identidade ausente, inválida ou
-operação alterada falham fechadas. O lease é conferido antes da materialização e
-novamente pelo corte canônico do envio. A ferramenta terminal impede fallback
-após falha durante a apresentação.
+Catalog resumption uses the dedicated column of a row claimed by the
+queue, including in a new process. ColumnNULL allows the normal handler path;
+Legacy payload does not authorize or decide replay. Missing, invalid or missing identity
+changed operation fail closed. The lease is granted before materialization and
+again by the canonical cut of the shipping. Terminal tool prevents fallback
+after failure during presentation.
 
 `tests/invariants/catalogo-operacao-persistida-real.test.ts` mede o produtor real,
-LGPD concorrente e processo novo com handler/BeforeSend e receptor HTTP local.
-Reusa a ponte SQL do harness; não mede HTTP PostgREST. O teste de salvar,
-recarregar e revisão obsoleta está em `tests/e2e/fotos-no-catalogo.spec.ts`.
-O relatório do PR distingue prova executada e evidência visual ainda pendente.
+LGPD competitor and new process with handler/BeforeSend and local HTTP receiver.
+Reuses the harness SQL bridge; does not measure HTTP PostgREST. The save test,
+reload and obsolete revision is at `tests/e2e/fotos-no-catalogo.spec.ts`.
+The PR report distinguishes executed evidence and visual evidence still pending.

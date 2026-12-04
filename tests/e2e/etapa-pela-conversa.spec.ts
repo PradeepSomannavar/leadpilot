@@ -3,43 +3,43 @@ import { randomInt, randomUUID } from "node:crypto";
 import { expect, test } from "./helpers/test";
 import { abreConversa, admin, captura, creds, insere, login, registra, type Creds } from "./qa-l12-comum";
 
-const SUFIXO = `${Date.now()}`.slice(-7);
+const SUFFIX = `${Date.now()}`.slice(-7);
 
 let c: Creds;
-let conversaId = "";
-let funilId = "";
+let conversationId = "";
+let pipelineId = "";
 let leadId = "";
-let etapaDados = "";
-let etapaConfirmado = "";
+let stageDate = "";
+let stageConfirmed = "";
 
-test.describe("Etapa do negócio pela conversa", () => {
+test.describe("Business step by conversation", () => {
   test.describe.configure({ timeout: 300_000 });
 
   test.beforeAll(async () => {
     c = creds();
-    const contatoId = await insere("contacts", {
+    const contactId = await insere("contacts", {
       organization_id: c.org_id,
-      name: `Cliente Etapa ${SUFIXO}`,
+      name: `Cliente Etapa ${SUFFIX}`,
       phone_number: `+5511${randomInt(100000000, 1000000000)}`,
     });
-    const canal = await insere("channel_sessions", {
+    const channel = await insere("channel_sessions", {
       organization_id: c.org_id,
       waha_session_name: `qa-etapa-${randomUUID()}`,
       display_name: "Canal QA etapa",
       status: "WORKING",
       webhook_secret_encrypted: "\\x00",
     });
-    conversaId = await insere("conversations", {
+    conversationId = await insere("conversations", {
       organization_id: c.org_id,
-      contact_id: contatoId,
-      channel_session_id: canal,
+      contact_id: contactId,
+      channel_session_id: channel,
       status: "open",
     });
     await insere("messages", {
       organization_id: c.org_id,
-      contact_id: contatoId,
-      conversation_id: conversaId,
-      channel_session_id: canal,
+      contact_id: contactId,
+      conversation_id: conversationId,
+      channel_session_id: channel,
       direction: "inbound",
       type: "text",
       status: "received",
@@ -48,96 +48,94 @@ test.describe("Etapa do negócio pela conversa", () => {
       sent_at: new Date().toISOString(),
     });
 
-    funilId = await insere("crm_pipelines", {
+    pipelineId = await insere("crm_pipelines", {
       organization_id: c.org_id,
-      name: `Pedidos ${SUFIXO}`,
-      slug: `qa-etapa-${SUFIXO}`,
+      name: `Pedidos ${SUFFIX}`,
+      slug: `qa-etapa-${SUFFIX}`,
     });
-    etapaDados = await insere("crm_stages", {
+    stageDate = await insere("crm_stages", {
       organization_id: c.org_id,
-      pipeline_id: funilId,
+      pipeline_id: pipelineId,
       name: "Datos incompletos",
-      slug: `datos-${SUFIXO}`,
+      slug: `datos-${SUFFIX}`,
       position: 1000,
     });
-    etapaConfirmado = await insere("crm_stages", {
+    stageConfirmed = await insere("crm_stages", {
       organization_id: c.org_id,
-      pipeline_id: funilId,
+      pipeline_id: pipelineId,
       name: "Pedido confirmado",
-      slug: `confirmado-${SUFIXO}`,
+      slug: `confirmado-${SUFFIX}`,
       position: 2000,
     });
     await insere("crm_stages", {
       organization_id: c.org_id,
-      pipeline_id: funilId,
+      pipeline_id: pipelineId,
       name: "Canceled",
-      slug: `cancelado-${SUFIXO}`,
+      slug: `cancelado-${SUFFIX}`,
       position: 3000,
       is_lost: true,
     });
     leadId = await insere("crm_leads", {
       organization_id: c.org_id,
-      pipeline_id: funilId,
-      stage_id: etapaDados,
-      contact_id: contatoId,
-      title: `Pedido ${SUFIXO}`,
+      pipeline_id: pipelineId,
+      stage_id: stageDate,
+      contact_id: contactId,
+      title: `Pedido ${SUFFIX}`,
       position_in_stage: 1000,
       source: "manual",
     });
   });
 
   test.afterAll(async () => {
-    if (funilId) {
-      await admin.from("crm_lead_activities").delete().eq("pipeline_id", funilId);
-      await admin.from("crm_leads").delete().eq("pipeline_id", funilId);
-      await admin.from("crm_stages").delete().eq("pipeline_id", funilId);
-      await admin.from("crm_pipelines").delete().eq("id", funilId);
+    if (pipelineId) {
+      await admin.from("crm_lead_activities").delete().eq("pipeline_id", pipelineId);
+      await admin.from("crm_leads").delete().eq("pipeline_id", pipelineId);
+      await admin.from("crm_stages").delete().eq("pipeline_id", pipelineId);
+      await admin.from("crm_pipelines").delete().eq("id", pipelineId);
     }
-    await admin.from("contacts").delete().like("name", `%${SUFIXO}%`);
+    await admin.from("contacts").delete().like("name", `%${SUFFIX}%`);
   });
 
-  test("o cliente confirma na conversa e o negócio vai a «Pedido confirmado» pelo painel", async ({ page }) => {
+  test("the customer confirms in the conversation and the business goes to «Order confirmed» on the panel", async ({ page }) => {
     await login(page, c.users.manager!.email, c.password);
-    await abreConversa(page, conversaId);
-    await expect(page.getByText(`Cliente Etapa ${SUFIXO}`).first()).toBeVisible({ timeout: 60_000 });
+    await abreConversa(page, conversationId);
+    await expect(page.getByText(`Cliente Etapa ${SUFFIX}`).first()).toBeVisible({ timeout: 60_000 });
 
-    const bloco = page.locator('[data-testid="inbox-etapa-do-negocio"]');
-    await expect(bloco).toBeVisible({ timeout: 30_000 });
-    const seletor = bloco.getByTestId("inbox-etapa-select");
-    await expect(seletor).toContainText("Datos incompletos");
+    const block = page.locator('[data-testid="inbox-etapa-do-negocio"]');
+    await expect(block).toBeVisible({ timeout: 30_000 });
+    const selector = block.getByTestId("inbox-etapa-select");
+    await expect(selector).toContainText("Datos incompletos");
     await captura(page, "etapa-01-seletor-na-conversa");
 
-    await seletor.click();
-    const opcoes = page.getByRole("option");
-    await expect(opcoes.filter({ hasText: "Pedido confirmado" })).toBeVisible();
-    // Perda aparece, mas pede motivo: escolhê-la abre a janela, não move (coberto no unit).
-    await expect(opcoes.filter({ hasText: "Canceled" })).toHaveCount(1);
-    registra(`etapa · opções = ${JSON.stringify(await opcoes.allInnerTexts())}`);
+    await selector.click();
+    const options = page.getByRole("option");
+    await expect(options.filter({ hasText: "Pedido confirmado" })).toBeVisible();
+    await expect(options.filter({ hasText: "Canceled" })).toHaveCount(1);
+    registra(`etapa · opções = ${JSON.stringify(await options.allInnerTexts())}`);
     await captura(page, "etapa-02-opcoes");
 
-    const resposta = page.waitForResponse((r) => r.url().includes("/api/v1/leads/bulk") && r.request().method() === "POST");
-    await opcoes.filter({ hasText: "Pedido confirmado" }).click();
-    const r = await resposta;
+    const response = page.waitForResponse((r) => r.url().includes("/api/v1/leads/bulk") && r.request().method() === "POST");
+    await options.filter({ hasText: "Pedido confirmado" }).click();
+    const r = await response;
     registra(`etapa · POST /api/v1/leads/bulk = ${r.status()}`);
     expect(r.status()).toBe(200);
 
     await expect
       .poll(async () => {
-        const { data } = await admin.from("crm_leads").select("stage_id").eq("id", leadId).single();
-        return (data as { stage_id: string }).stage_id;
+        const { data: date } = await admin.from("crm_leads").select("stage_id").eq("id", leadId).single();
+        return (date as { stage_id: string }).stage_id;
       })
-      .toBe(etapaConfirmado);
-    const { data: atividades } = await admin
+      .toBe(stageConfirmed);
+    const { data: activities } = await admin
       .from("crm_lead_activities")
       .select("type, payload")
       .eq("lead_id", leadId)
       .eq("type", "stage_changed");
-    registra(`etapa · atividades stage_changed = ${JSON.stringify(atividades)}`);
-    expect((atividades ?? []).length).toBeGreaterThan(0);
+    registra(`etapa · atividades stage_changed = ${JSON.stringify(activities)}`);
+    expect((activities ?? []).length).toBeGreaterThan(0);
 
-    // A tela relê o resumo: o seletor e a linha "Funil · Etapa" dizem a etapa nova.
-    await expect(seletor).toContainText("Pedido confirmado", { timeout: 30_000 });
-    await expect(page.locator('[data-testid="inbox-campos-lead"]')).toContainText(`Pedidos ${SUFIXO} · Pedido confirmado`);
+    await expect(selector).toContainText("Pedido confirmado", { timeout: 30_000 });
+    await expect(page.locator('[data-testid="inbox-campos-lead"]')).toContainText(`Pedidos ${SUFFIX} · Pedido confirmado`);
     await captura(page, "etapa-03-movido");
   });
 });

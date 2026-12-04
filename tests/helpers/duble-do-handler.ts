@@ -18,12 +18,9 @@ export interface OpcoesDoDubleDoHandler {
   rpcData?: unknown | (() => unknown);
   semColunaArquivada?: boolean;
   projetarConversa?: boolean;
-  /** Linhas que já estavam em `messages` antes deste envio (eco do webhook). */
   mensagensIniciais?: LinhaDoDuble[];
   indiceUnicoMensagem?: boolean;
-  /** Linha de `organizations` lida pelo aviso ao lead, pela guarda de agenda e pelo assert de org operante. Padrão: `{ settings: {}, status: "active" }`. */
   organizacao?: LinhaDoDuble;
-  /** Linhas de `calendar_appointments` lidas pela guarda de agenda. Padrão: `[]`. */
   agenda?: LinhaDoDuble[];
   politicasDeNumero?: LinhaDoDuble[];
   responsaveisDeNumero?: LinhaDoDuble[];
@@ -34,44 +31,43 @@ export interface OpcoesDoDubleDoHandler {
 export interface RetornoDoDubleDoHandler {
   supabase: SupabaseClient;
   capturas: CapturasDoDubleDoHandler;
-  /** A tabela `messages` VIVA: o teste lê o que sobrou depois do envio. */
   mensagens: LinhaDoDuble[];
 }
 
-interface CadeiaAguardavel extends PromiseLike<{ error: null }> {
-  eq: (coluna: string, valor: unknown) => CadeiaAguardavel;
+interface ChainAwaitable extends PromiseLike<{ error: null }> {
+  eq: (column: string, value: unknown) => ChainAwaitable;
 }
 
-function cadeiaAguardavel(
-  tabela: string,
+function chainAwaitable(
+  table: string,
   capturas: CapturasDoDubleDoHandler,
-): CadeiaAguardavel {
-  const cadeia: CadeiaAguardavel = {
-    eq: (coluna, valor) => {
-      capturas.filtros[tabela]!.push({ coluna, valor });
-      return cadeia;
+): ChainAwaitable {
+  const chain: ChainAwaitable = {
+    eq: (column, value) => {
+      capturas.filtros[table]!.push({ coluna: column, valor: value });
+      return chain;
     },
-    then: (resolve, reject) => Promise.resolve({ error: null }).then(resolve, reject),
+    then: (resolves, reject) => Promise.resolve({ error: null }).then(resolves, reject),
   };
-  return cadeia;
+  return chain;
 }
 
 export function colunasDoSelect(select: string): string[] {
-  let profundidade = 0;
-  let atual = "";
-  const partes: string[] = [];
+  let depth = 0;
+  let current = "";
+  const parts: string[] = [];
   for (const ch of select) {
-    if (ch === "(") profundidade++;
-    else if (ch === ")") profundidade--;
-    if (ch === "," && profundidade === 0) {
-      partes.push(atual);
-      atual = "";
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    if (ch === "," && depth === 0) {
+      parts.push(current);
+      current = "";
       continue;
     }
-    atual += ch;
+    current += ch;
   }
-  partes.push(atual);
-  return partes
+  parts.push(current);
+  return parts
     .map((p) => p.trim().split("(")[0]!.split(":")[0]!.trim())
     .filter((p) => p.length > 0);
 }
@@ -82,14 +78,13 @@ export function colunasDoEmbed(select: string, apelido: string): string[] {
   return m[1]!.split(",").map((c) => c.trim()).filter(Boolean);
 }
 
-/** A linha como o PostgREST a devolveria: só o que o `select` pediu. */
-export function projetar(linha: LinhaDoDuble, select: string): LinhaDoDuble {
-  const querem = new Set(colunasDoSelect(select));
-  return Object.fromEntries(Object.entries(linha).filter(([k]) => querem.has(k)));
+export function projetar(rowLocal: LinhaDoDuble, select: string): LinhaDoDuble {
+  const want = new Set(colunasDoSelect(select));
+  return Object.fromEntries(Object.entries(rowLocal).filter(([k]) => want.has(k)));
 }
 
 export function criarDubleDoHandler(
-  opcoes: OpcoesDoDubleDoHandler,
+  options: OpcoesDoDubleDoHandler,
 ): RetornoDoDubleDoHandler {
   const capturas: CapturasDoDubleDoHandler = {
     patches: { conversations: [], messages: [], contacts: [] },
@@ -114,25 +109,25 @@ export function criarDubleDoHandler(
     rpcs: [],
   };
 
-  const mensagens: LinhaDoDuble[] = (opcoes.mensagensIniciais ?? []).map((r) => ({ ...r }));
-  let contadorDeMensagens = 0;
-  const filtrarMensagens = (
-    filtros: Array<(r: LinhaDoDuble) => boolean>,
-  ): LinhaDoDuble[] => mensagens.filter((r) => filtros.every((f) => f(r)));
+  const messages: LinhaDoDuble[] = (options.mensagensIniciais ?? []).map((r) => ({ ...r }));
+  let counterOfMessages = 0;
+  const filterMessages = (
+    filters: Array<(r: LinhaDoDuble) => boolean>,
+  ): LinhaDoDuble[] => messages.filter((r) => filters.every((f) => f(r)));
 
   const client = {
-    from(tabela: string) {
-      if (tabela === "conversations") {
+    from(table: string) {
+      if (table === "conversations") {
         return {
-          select: (colunas = "") => {
-            capturas.selects.conversations!.push(colunas);
-            const cadeia = {
-              eq: (coluna: string, valor: unknown) => {
-                capturas.filtros.conversations!.push({ coluna, valor });
-                return cadeia;
+          select: (columns = "") => {
+            capturas.selects.conversations!.push(columns);
+            const chain = {
+              eq: (column: string, value: unknown) => {
+                capturas.filtros.conversations!.push({ coluna: column, valor: value });
+                return chain;
               },
               maybeSingle: async () => {
-                if (opcoes.semColunaArquivada === true && colunas.includes("archived_at")) {
+                if (options.semColunaArquivada === true && columns.includes("archived_at")) {
                   return {
                     data: null,
                     error: {
@@ -143,169 +138,169 @@ export function criarDubleDoHandler(
                 }
                 return {
                   data:
-                    opcoes.projetarConversa === true
-                      ? projetar(opcoes.conversation, colunas)
-                      : { ...opcoes.conversation },
+                    options.projetarConversa === true
+                      ? projetar(options.conversation, columns)
+                      : { ...options.conversation },
                   error: null,
                 };
               },
             };
-            return cadeia;
+            return chain;
           },
           update: (patch: LinhaDoDuble) => {
             capturas.patches.conversations!.push(patch);
-            return cadeiaAguardavel("conversations", capturas);
+            return chainAwaitable("conversations", capturas);
           },
         };
       }
 
-      if (tabela === "channel_sessions") {
-        const sessao = (opcoes.conversation.channel_sessions ?? {}) as LinhaDoDuble;
-        const cadeia = {
-          select: (colunas = "") => {
-            capturas.selects.channel_sessions!.push(colunas);
-            return cadeia;
+      if (table === "channel_sessions") {
+        const session = (options.conversation.channel_sessions ?? {}) as LinhaDoDuble;
+        const chain = {
+          select: (columns = "") => {
+            capturas.selects.channel_sessions!.push(columns);
+            return chain;
           },
-          eq: (coluna: string, valor: unknown) => {
-            capturas.filtros.channel_sessions!.push({ coluna, valor });
-            return cadeia;
+          eq: (column: string, value: unknown) => {
+            capturas.filtros.channel_sessions!.push({ coluna: column, valor: value });
+            return chain;
           },
-          in: (coluna: string, valores: unknown[]) => ({
-            then: (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
+          in: (column: string, values: unknown[]) => ({
+            then: (ok: (v: unknown) => unknown, error?: (e: unknown) => unknown) =>
               Promise.resolve({
-                data: (opcoes.sessoesDeNumero ?? []).filter((l) => valores.includes(l[coluna])),
+                data: (options.sessoesDeNumero ?? []).filter((l) => values.includes(l[column])),
                 error: null,
-              }).then(ok, erro),
+              }).then(ok, error),
           }),
           maybeSingle: async () => ({
             data: {
-              metadata: opcoes.channelMetadata ?? {},
-              provider: sessao.provider ?? null,
-              meta_waba_id: sessao.meta_waba_id ?? null,
-              meta_phone_number_id: sessao.meta_phone_number_id ?? null,
-              zernio_account_id: sessao.zernio_account_id ?? null,
-              status: sessao.status ?? null,
-              archived_at: sessao.archived_at ?? null,
+              metadata: options.channelMetadata ?? {},
+              provider: session.provider ?? null,
+              meta_waba_id: session.meta_waba_id ?? null,
+              meta_phone_number_id: session.meta_phone_number_id ?? null,
+              zernio_account_id: session.zernio_account_id ?? null,
+              status: session.status ?? null,
+              archived_at: session.archived_at ?? null,
             },
             error: null,
           }),
         };
-        return cadeia;
+        return chain;
       }
 
-      if (tabela === "meta_templates") {
-        const cadeia = {
-          eq: (coluna: string, valor: unknown) => {
-            capturas.filtros.meta_templates!.push({ coluna, valor });
-            return cadeia;
+      if (table === "meta_templates") {
+        const chain = {
+          eq: (column: string, value: unknown) => {
+            capturas.filtros.meta_templates!.push({ coluna: column, valor: value });
+            return chain;
           },
-          is: (coluna: string, valor: unknown) => {
-            capturas.filtros.meta_templates!.push({ coluna, valor });
-            return cadeia;
+          is: (column: string, value: unknown) => {
+            capturas.filtros.meta_templates!.push({ coluna: column, valor: value });
+            return chain;
           },
-          maybeSingle: async () => ({ data: opcoes.templateRow ?? null, error: null }),
+          maybeSingle: async () => ({ data: options.templateRow ?? null, error: null }),
         };
         return {
-          select: (colunas = "") => {
-            capturas.selects.meta_templates!.push(colunas);
-            return cadeia;
+          select: (columns = "") => {
+            capturas.selects.meta_templates!.push(columns);
+            return chain;
           },
         };
       }
 
-      if (tabela === "organizations") {
+      if (table === "organizations") {
         const padrao = { settings: {}, status: "active" };
-        const cadeia = {
-          select: (colunas = "") => {
-            capturas.selects.organizations!.push(colunas);
-            return cadeia;
+        const chain = {
+          select: (columns = "") => {
+            capturas.selects.organizations!.push(columns);
+            return chain;
           },
-          eq: (coluna: string, valor: unknown) => {
-            capturas.filtros.organizations!.push({ coluna, valor });
-            return cadeia;
+          eq: (column: string, value: unknown) => {
+            capturas.filtros.organizations!.push({ coluna: column, valor: value });
+            return chain;
           },
-          maybeSingle: async () => ({ data: opcoes.organizacao ?? padrao, error: null }),
-          single: async () => ({ data: opcoes.organizacao ?? padrao, error: null }),
+          maybeSingle: async () => ({ data: options.organizacao ?? padrao, error: null }),
+          single: async () => ({ data: options.organizacao ?? padrao, error: null }),
         };
-        return cadeia;
+        return chain;
       }
 
-      if (tabela === "calendar_appointments") {
-        const filtros: Array<(r: LinhaDoDuble) => boolean> = [];
-        const cadeia: {
-          select: (colunas?: string) => typeof cadeia;
-          eq: (coluna: string, valor: unknown) => typeof cadeia;
-          in: (coluna: string, valores: unknown[]) => typeof cadeia;
-          order: (...args: unknown[]) => typeof cadeia;
-          limit: (...args: unknown[]) => typeof cadeia;
+      if (table === "calendar_appointments") {
+        const filters: Array<(r: LinhaDoDuble) => boolean> = [];
+        const chain: {
+          select: (columns?: string) => typeof chain;
+          eq: (column: string, value: unknown) => typeof chain;
+          in: (column: string, values: unknown[]) => typeof chain;
+          order: (...args: unknown[]) => typeof chain;
+          limit: (...args: unknown[]) => typeof chain;
           maybeSingle: () => Promise<{ data: LinhaDoDuble | null; error: null }>;
           single: () => Promise<{ data: LinhaDoDuble | null; error: null }>;
           then: (
-            resolve: (v: { data: LinhaDoDuble[]; error: null }) => unknown,
+            resolves: (v: { data: LinhaDoDuble[]; error: null }) => unknown,
             reject?: (e: unknown) => unknown,
           ) => PromiseLike<unknown>;
         } = {
-          select: () => cadeia,
-          eq: (coluna: string, valor: unknown) => {
-            filtros.push((r) => r[coluna] === valor);
-            return cadeia;
+          select: () => chain,
+          eq: (column: string, value: unknown) => {
+            filters.push((r) => r[column] === value);
+            return chain;
           },
-          in: () => cadeia,
-          order: () => cadeia,
-          limit: () => cadeia,
+          in: () => chain,
+          order: () => chain,
+          limit: () => chain,
           maybeSingle: async () => ({
-            data: (opcoes.agenda ?? []).find((r) => filtros.every((f) => f(r))) ?? null,
+            data: (options.agenda ?? []).find((r) => filters.every((f) => f(r))) ?? null,
             error: null,
           }),
           single: async () => ({
-            data: (opcoes.agenda ?? []).find((r) => filtros.every((f) => f(r))) ?? null,
+            data: (options.agenda ?? []).find((r) => filters.every((f) => f(r))) ?? null,
             error: null,
           }),
-          then: (resolve, reject) =>
-            Promise.resolve({ data: [...(opcoes.agenda ?? [])], error: null }).then(
-              resolve,
+          then: (resolves, reject) =>
+            Promise.resolve({ data: [...(options.agenda ?? [])], error: null }).then(
+              resolves,
               reject,
             ),
         };
-        return cadeia;
+        return chain;
       }
 
-      if (tabela === "ai_agents") {
-        const cadeia = {
-          select: (colunas = "") => {
-            capturas.selects.ai_agents!.push(colunas);
-            return cadeia;
+      if (table === "ai_agents") {
+        const chain = {
+          select: (columns = "") => {
+            capturas.selects.ai_agents!.push(columns);
+            return chain;
           },
           eq: () => {
-            return cadeia;
+            return chain;
           },
           maybeSingle: async () => ({
-            data: typeof opcoes.agente === "function" ? opcoes.agente() : (opcoes.agente ?? null),
+            data: typeof options.agente === "function" ? options.agente() : (options.agente ?? null),
             error: null,
           }),
         };
-        return cadeia;
+        return chain;
       }
 
-      if (tabela === "contacts") {
+      if (table === "contacts") {
         return {
           update: (patch: LinhaDoDuble) => {
             capturas.patches.contacts!.push(patch);
-            return cadeiaAguardavel("contacts", capturas);
+            return chainAwaitable("contacts", capturas);
           },
         };
       }
 
-      if (tabela === "messages") {
-        const resolverUpdate = (
+      if (table === "messages") {
+        const resolvesUpdate = (
           patch: LinhaDoDuble,
-          filtros: Array<(r: LinhaDoDuble) => boolean>,
+          filters: Array<(r: LinhaDoDuble) => boolean>,
         ): { data: LinhaDoDuble | null; error: { code: string; message: string } | null } => {
-          const alvos = filtrarMensagens(filtros);
+          const alvos = filterMessages(filters);
           const externo = typeof patch.external_id === "string" ? patch.external_id : null;
-          if (externo !== null && opcoes.indiceUnicoMensagem === true) {
+          if (externo !== null && options.indiceUnicoMensagem === true) {
             const org = alvos[0]?.organization_id;
-            const colide = mensagens.some(
+            const colide = messages.some(
               (r) =>
                 !alvos.includes(r) &&
                 r.external_id === externo &&
@@ -328,9 +323,9 @@ export function criarDubleDoHandler(
 
         return {
           insert: (row: LinhaDoDuble) => {
-            contadorDeMensagens += 1;
-            const nova: LinhaDoDuble = {
-              id: `msg-${contadorDeMensagens}`,
+            counterOfMessages += 1;
+            const newValue: LinhaDoDuble = {
+              id: `msg-${counterOfMessages}`,
               external_id: null,
               ack: null,
               error_code: null,
@@ -338,52 +333,52 @@ export function criarDubleDoHandler(
               created_at: new Date().toISOString(),
               ...row,
             };
-            mensagens.push(nova);
+            messages.push(newValue);
             capturas.inserts.messages!.push(row);
             return {
-              select: (colunas = "") => {
-                capturas.selects.messages!.push(colunas);
-                return { single: async () => ({ data: { ...nova }, error: null }) };
+              select: (columns = "") => {
+                capturas.selects.messages!.push(columns);
+                return { single: async () => ({ data: { ...newValue }, error: null }) };
               },
             };
           },
           update: (patch: LinhaDoDuble) => {
             capturas.patches.messages!.push(patch);
-            const filtros: Array<(r: LinhaDoDuble) => boolean> = [];
-            const cadeia = {
-              eq: (coluna: string, valor: unknown) => {
-                filtros.push((r) => r[coluna] === valor);
-                capturas.filtros.messages!.push({ coluna, valor });
-                return cadeia;
+            const filters: Array<(r: LinhaDoDuble) => boolean> = [];
+            const chain = {
+              eq: (column: string, value: unknown) => {
+                filters.push((r) => r[column] === value);
+                capturas.filtros.messages!.push({ coluna: column, valor: value });
+                return chain;
               },
-              select: (colunas = "") => {
-                capturas.selects.messages!.push(colunas);
-                return cadeia;
+              select: (columns = "") => {
+                capturas.selects.messages!.push(columns);
+                return chain;
               },
-              maybeSingle: async () => resolverUpdate(patch, filtros),
-              single: async () => resolverUpdate(patch, filtros),
+              maybeSingle: async () => resolvesUpdate(patch, filters),
+              single: async () => resolvesUpdate(patch, filters),
             };
-            return cadeia;
+            return chain;
           },
           delete: () => {
-            const filtros: Array<(r: LinhaDoDuble) => boolean> = [];
-            const cadeia = {
-              eq: (coluna: string, valor: unknown) => {
-                filtros.push((r) => r[coluna] === valor);
-                capturas.filtros.messages!.push({ coluna, valor });
-                return cadeia;
+            const filters: Array<(r: LinhaDoDuble) => boolean> = [];
+            const chain = {
+              eq: (column: string, value: unknown) => {
+                filters.push((r) => r[column] === value);
+                capturas.filtros.messages!.push({ coluna: column, valor: value });
+                return chain;
               },
-              neq: (coluna: string, valor: unknown) => {
-                filtros.push((r) => r[coluna] !== valor);
-                capturas.filtros.messages!.push({ coluna, valor: `neq:${String(valor)}` });
-                return cadeia;
+              neq: (column: string, value: unknown) => {
+                filters.push((r) => r[column] !== value);
+                capturas.filtros.messages!.push({ coluna: column, valor: `neq:${String(value)}` });
+                return chain;
               },
-              in: (coluna: string, valores: unknown[]) => {
-                filtros.push((r) => valores.includes(r[coluna]));
-                capturas.filtros.messages!.push({ coluna, valor: valores });
-                return cadeia;
+              in: (column: string, values: unknown[]) => {
+                filters.push((r) => values.includes(r[column]));
+                capturas.filtros.messages!.push({ coluna: column, valor: values });
+                return chain;
               },
-              like: (coluna: string, padrao: string) => {
+              like: (column: string, padrao: string) => {
                 const re = new RegExp(
                   "^" +
                     padrao.replace(/\\_|%|_|[.*+?^${}()|[\]\\]/g, (t) =>
@@ -391,108 +386,108 @@ export function criarDubleDoHandler(
                     ) +
                     "$",
                 );
-                filtros.push((r) => typeof r[coluna] === "string" && re.test(r[coluna] as string));
-                capturas.filtros.messages!.push({ coluna, valor: `like:${padrao}` });
-                return cadeia;
+                filters.push((r) => typeof r[column] === "string" && re.test(r[column] as string));
+                capturas.filtros.messages!.push({ coluna: column, valor: `like:${padrao}` });
+                return chain;
               },
               then: (
-                resolve: (v: { error: null }) => unknown,
+                resolves: (v: { error: null }) => unknown,
                 reject?: (e: unknown) => unknown,
               ) => {
-                for (const alvo of filtrarMensagens(filtros)) {
-                  const i = mensagens.indexOf(alvo);
-                  if (i >= 0) mensagens.splice(i, 1);
+                for (const target of filterMessages(filters)) {
+                  const i = messages.indexOf(target);
+                  if (i >= 0) messages.splice(i, 1);
                 }
-                return Promise.resolve({ error: null }).then(resolve, reject);
+                return Promise.resolve({ error: null }).then(resolves, reject);
               },
             };
-            return cadeia;
+            return chain;
           },
-          select: (colunas = "") => {
-            capturas.selects.messages!.push(colunas);
-            const filtros: Array<(r: LinhaDoDuble) => boolean> = [];
-            const cadeia = {
-              eq: (coluna: string, valor: unknown) => {
-                filtros.push((r) => r[coluna] === valor);
-                capturas.filtros.messages!.push({ coluna, valor });
-                return cadeia;
+          select: (columns = "") => {
+            capturas.selects.messages!.push(columns);
+            const filters: Array<(r: LinhaDoDuble) => boolean> = [];
+            const chain = {
+              eq: (column: string, value: unknown) => {
+                filters.push((r) => r[column] === value);
+                capturas.filtros.messages!.push({ coluna: column, valor: value });
+                return chain;
               },
-              neq: (coluna: string, valor: unknown) => {
-                filtros.push((r) => r[coluna] !== valor);
-                capturas.filtros.messages!.push({ coluna, valor: `neq:${String(valor)}` });
-                return cadeia;
+              neq: (column: string, value: unknown) => {
+                filters.push((r) => r[column] !== value);
+                capturas.filtros.messages!.push({ coluna: column, valor: `neq:${String(value)}` });
+                return chain;
               },
-              in: (coluna: string, valores: unknown[]) => {
-                filtros.push((r) => valores.includes(r[coluna]));
-                capturas.filtros.messages!.push({ coluna, valor: valores });
-                return cadeia;
+              in: (column: string, values: unknown[]) => {
+                filters.push((r) => values.includes(r[column]));
+                capturas.filtros.messages!.push({ coluna: column, valor: values });
+                return chain;
               },
-              order: () => cadeia,
-              limit: () => cadeia,
+              order: () => chain,
+              limit: () => chain,
               then: (
-                resolve: (v: { data: LinhaDoDuble[]; error: null }) => unknown,
+                resolves: (v: { data: LinhaDoDuble[]; error: null }) => unknown,
                 reject?: (e: unknown) => unknown,
               ) =>
                 Promise.resolve({
-                  data: mensagens.map((r) => ({ ...r })),
+                  data: messages.map((r) => ({ ...r })),
                   error: null,
-                }).then(resolve, reject),
+                }).then(resolves, reject),
               maybeSingle: async () => {
-                const alvos = filtrarMensagens(filtros);
+                const alvos = filterMessages(filters);
                 return { data: alvos[0] ? { ...alvos[0] } : null, error: null };
               },
               single: async () => {
-                const alvos = filtrarMensagens(filtros);
+                const alvos = filterMessages(filters);
                 return { data: alvos[0] ? { ...alvos[0] } : null, error: null };
               },
             };
-            return cadeia;
+            return chain;
           },
         };
       }
 
       if (
-        tabela === "channel_routing_policies" ||
-        tabela === "channel_routing_responsibles"
+        table === "channel_routing_policies" ||
+        table === "channel_routing_responsibles"
       ) {
-        const linhas =
-          tabela === "channel_routing_policies"
-            ? opcoes.politicasDeNumero ?? []
-            : opcoes.responsaveisDeNumero ?? [];
-        const filtros: Array<[string, unknown]> = [];
-        const listas: Array<[string, unknown[]]> = [];
-        const casa = (l: LinhaDoDuble) =>
-          filtros.every(([c, v]) => l[c] === v) &&
-          listas.every(([c, vs]) => vs.includes(l[c]));
-        const cadeia = {
-          select: () => cadeia,
-          eq: (coluna: string, valor: unknown) => {
-            filtros.push([coluna, valor]);
-            return cadeia;
+        const rows =
+          table === "channel_routing_policies"
+            ? options.politicasDeNumero ?? []
+            : options.responsaveisDeNumero ?? [];
+        const filters: Array<[string, unknown]> = [];
+        const lists: Array<[string, unknown[]]> = [];
+        const home = (l: LinhaDoDuble) =>
+          filters.every(([c, v]) => l[c] === v) &&
+          lists.every(([c, vs]) => vs.includes(l[c]));
+        const chain = {
+          select: () => chain,
+          eq: (column: string, value: unknown) => {
+            filters.push([column, value]);
+            return chain;
           },
-          in: (coluna: string, valores: unknown[]) => {
-            listas.push([coluna, valores]);
-            return cadeia;
+          in: (column: string, values: unknown[]) => {
+            lists.push([column, values]);
+            return chain;
           },
           maybeSingle: async () => ({
-            data: linhas.find(casa) ?? null,
+            data: rows.find(home) ?? null,
             error: null,
           }),
-          then: (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
+          then: (ok: (v: unknown) => unknown, error?: (e: unknown) => unknown) =>
             Promise.resolve({
-              data: linhas.filter(casa),
+              data: rows.filter(home),
               error: null,
-            }).then(ok, erro),
+            }).then(ok, error),
         };
-        return cadeia;
+        return chain;
       }
 
-      throw new Error(`duble-do-handler: tabela inesperada '${tabela}'`);
+      throw new Error(`duble-do-handler: tabela inesperada '${table}'`);
     },
-    rpc: async (nome: string, args?: Record<string, unknown>) => {
-      capturas.rpcs.push({ nome, args: args ?? {} });
+    rpc: async (name: string, args?: Record<string, unknown>) => {
+      capturas.rpcs.push({ nome: name, args: args ?? {} });
       return {
-        data: typeof opcoes.rpcData === "function" ? opcoes.rpcData() : opcoes.rpcData,
+        data: typeof options.rpcData === "function" ? options.rpcData() : options.rpcData,
         error: null,
       };
     },
@@ -501,6 +496,6 @@ export function criarDubleDoHandler(
   return {
     supabase: client as unknown as SupabaseClient,
     capturas,
-    mensagens,
+    mensagens: messages,
   };
 }

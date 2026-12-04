@@ -6,9 +6,9 @@ import { buildEphemeralPrefix } from "@/lib/ai/runtime/mcp_token";
 
 import { GOV_ORG, GOV_ADMIN, seedGov, sql } from "./gov-helpers";
 
-const PORTA = process.env.TEST_DB_PORT ?? "54329";
+const PORT = process.env.TEST_DB_PORT ?? "54329";
 const pool = new pg.Pool({
-  connectionString: `postgres://postgres:postgres@127.0.0.1:${PORTA}/postgres`,
+  connectionString: `postgres://postgres:postgres@127.0.0.1:${PORT}/postgres`,
   max: 2,
 });
 
@@ -18,9 +18,9 @@ beforeAll(async () => {
     `select count(*)::text as n from public.organizations where id = $1`,
     [GOV_ORG],
   );
-  // Controle positivo: pool no banco errado devolveria contagens zeradas e
-  // pareceria medição.
-  if (rows[0]?.n !== "1") throw new Error(`pool fora do banco do harness (porta ${PORTA})`);
+
+
+  if (rows[0]?.n !== "1") throw new Error(`pool fora do banco do harness (porta ${PORT})`);
 });
 
 afterAll(async () => {
@@ -37,10 +37,10 @@ async function mintar(runId: string): Promise<string> {
   return rows[0]!.id;
 }
 
-describe("token efêmero do turno", () => {
-  it("a constraint que causou o defeito existe de verdade", () => {
-    // Sem esta guarda, os casos abaixo passariam num banco SEM a constraint —
-    // verde por ausência do mecanismo, não por conserto dele.
+describe("ephemeral turn token", () => {
+  it("the constraint that caused the defect actually exists", () => {
+
+
     const def = sql(
       `select pg_get_constraintdef(oid) from pg_constraint
         where conname = 'api_tokens_organization_id_prefix_key';`,
@@ -49,34 +49,34 @@ describe("token efêmero do turno", () => {
     expect(def).toContain("prefix");
   });
 
-  it("o MESMO run mintando duas vezes não colide — é o caso da retentativa", async () => {
+  it("the SAME run lying twice does not collide — this is the case with retry", async () => {
     const runId = "7f3a91cc-0000-4000-8000-000000000001";
-    const primeiro = await mintar(runId);
-    // Exatamente o que acontecia quando um job falhava e era retentado.
-    const segundo = await mintar(runId);
-    expect(primeiro).not.toBe(segundo);
+    const first = await mintar(runId);
+
+    const second = await mintar(runId);
+    expect(first).not.toBe(second);
   });
 
-  it("dez mintagens do mesmo run seguem passando", async () => {
-    // Retentativa em rajada: o defeito aparecia na SEGUNDA, mas um prefixo com
-    // pouca entropia só adiaria o problema.
+  it("ten mintages of the same run continue to pass", async () => {
+
+
     const runId = "7f3a91cc-0000-4000-8000-000000000002";
     const ids = new Set<string>();
     for (let i = 0; i < 10; i++) ids.add(await mintar(runId));
     expect(ids.size).toBe(10);
   });
 
-  it("dois runs com os 8 primeiros caracteres iguais não colidem", async () => {
-    // O irmão silencioso: uuids distintos podem começar igual, e o prefixo
-    // usava só os 8 primeiros.
+  it("two runs with the same first 8 characters do not collide", async () => {
+
+
     const a = await mintar("aaaaaaaa-1111-4000-8000-000000000001");
     const b = await mintar("aaaaaaaa-2222-4000-8000-000000000002");
     expect(a).not.toBe(b);
   });
 });
 
-describe("o aviso de capacidades ausentes", () => {
-  it("'capabilities_missing' é aceito pelo banco (migration 0102)", () => {
+describe("the missing capabilities warning", () => {
+  it("'capabilities_missing' is accepted by the bank (migration 0102)", () => {
     const def = sql(
       `select pg_get_constraintdef(oid) from pg_constraint
         where conname = 'agent_inbox_items_kind_check';`,
@@ -84,11 +84,11 @@ describe("o aviso de capacidades ausentes", () => {
     expect(def).toContain("capabilities_missing");
   });
 
-  it("o aviso nasce na Central e deduplica por episódio aberto", async () => {
-    // A função REAL do turno, não uma cópia do INSERT: com uma cópia, remover a
-    // guarda de dedup lá deixaria este teste verde.
+  it("the notice appears in the Central and is doubled per episode opened", async () => {
+
+
     const mudo = { info: () => undefined, warn: () => undefined, error: () => undefined, debug: () => undefined } as never;
-    const contar = async (): Promise<number> => {
+    const count = async (): Promise<number> => {
       const { rows } = await pool.query<{ n: string }>(
         `select count(*)::text as n from agent_inbox_items
           where organization_id = $1 and kind = 'capabilities_missing' and status = 'open'`,
@@ -104,22 +104,22 @@ describe("o aviso de capacidades ausentes", () => {
     const CONV = "cccccccc-4444-4000-8000-000000000001";
 
     await avisarCapacidadesAusentes(pool, GOV_ORG, CONV, "ephemeral_token_insert_failed", mudo);
-    expect(await contar()).toBe(1);
+    expect(await count()).toBe(1);
 
-    // Rajada de retentativas não pode virar dezenas de linhas iguais: inbox
-    // inundado é inbox ignorado.
+
+
     await avisarCapacidadesAusentes(pool, GOV_ORG, CONV, "de novo", mudo);
     await avisarCapacidadesAusentes(pool, GOV_ORG, CONV, "e de novo", mudo);
-    expect(await contar()).toBe(1);
+    expect(await count()).toBe(1);
 
-    // Resolvido e o problema voltando ⇒ aviso NOVO. Silenciar para sempre seria
-    // trocar o defeito por um mudo.
+
+
     await pool.query(
       `update agent_inbox_items set status = 'resolved'
         where organization_id = $1 and kind = 'capabilities_missing'`,
       [GOV_ORG],
     );
     await avisarCapacidadesAusentes(pool, GOV_ORG, CONV, "voltou", mudo);
-    expect(await contar()).toBe(1);
+    expect(await count()).toBe(1);
   });
 });

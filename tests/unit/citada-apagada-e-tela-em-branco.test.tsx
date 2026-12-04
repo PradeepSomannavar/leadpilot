@@ -38,8 +38,8 @@ function msg(over: Partial<Message> = {}): Message {
   } as Message;
 }
 
-describe("a citação de uma mensagem APAGADA não devolve o texto", () => {
-  it("mostra o aviso no lugar do conteúdo", () => {
+describe("quoting a DELETED message does not return the text", () => {
+  it("shows the warning in place of the content", () => {
     render(
       <MessageBubble
         message={msg({ id: "m2", direction: "outbound", body: "claro, já resolvo" })}
@@ -47,13 +47,13 @@ describe("a citação de uma mensagem APAGADA não devolve o texto", () => {
       />,
     );
     expect(screen.queryByText(/segredo que o cliente apagou/)).toBeNull();
-    // Duas ocorrências seria a bolha principal também apagada; aqui só a citada.
+
     expect(screen.getAllByText("This message was deleted")).toHaveLength(1);
   });
 
-  it("CONTROLE: a citada viva continua aparecendo", () => {
-    // Sem este caso, apagar o texto de TODA citação passaria no teste acima e
-    // mataria a feature inteira — o gate ficaria verde pelo motivo errado.
+  it("CONTROL: the aforementioned alive continues to appear", () => {
+
+
     render(
       <MessageBubble
         message={msg({ id: "m2", direction: "outbound", body: "claro, já resolvo" })}
@@ -64,7 +64,7 @@ describe("a citação de uma mensagem APAGADA não devolve o texto", () => {
     expect(screen.queryByText("This message was deleted")).toBeNull();
   });
 
-  it("a resposta em si continua legível — o fio some, a resposta não", () => {
+  it("the answer itself remains readable — the thread disappears, the answer does not", () => {
     render(
       <MessageBubble
         message={msg({ id: "m2", direction: "outbound", body: "claro, já resolvo" })}
@@ -75,55 +75,55 @@ describe("a citação de uma mensagem APAGADA não devolve o texto", () => {
   });
 });
 
-function visivelNoCelular(classes: string): boolean {
-  const abaixoDoMd = classes
+function visibleInPhone(classes: string): boolean {
+  const belowDoMd = classes
     .split(/\s+/)
     .flatMap((c) => (c.startsWith("max-md:") ? [c.slice("max-md:".length)] : c.includes(":") ? [] : [c]));
-  return abaixoDoMd.includes("flex") && !abaixoDoMd.includes("hidden") && !abaixoDoMd.includes("invisible");
+  return belowDoMd.includes("flex") && !belowDoMd.includes("hidden") && !belowDoMd.includes("invisible");
 }
 
-describe("no celular sempre há exatamente UMA coluna na tela", () => {
+describe("on cell phones there is always exactly ONE column on the screen", () => {
   it.each([
     ["sem conversa escolhida", false],
     ["com conversa escolhida", true],
-  ])("%s", (_nome, temSelecao) => {
-    const { lista, conversa } = colunasDoCelular(temSelecao);
-    const naTela = [visivelNoCelular(lista), visivelNoCelular(conversa)].filter(Boolean);
-    expect(naTela, "as duas escondidas é a tela branca; as duas visíveis é o empilhado").toHaveLength(1);
+  ])("%s", (name, hasSelection) => {
+    const { lista: list, conversa: conversation } = colunasDoCelular(hasSelection);
+    const inScreen = [visibleInPhone(list), visibleInPhone(conversation)].filter(Boolean);
+    expect(inScreen, "as duas escondidas é a tela branca; as duas visíveis é o empilhado").toHaveLength(1);
   });
 
-  it("escolhida a conversa, quem aparece é ELA", () => {
-    // Sem este caso, inverter as duas passaria no invariante acima — o gate
-    // ficaria verde com a lista aberta em cima de uma conversa aberta.
-    const { lista, conversa } = colunasDoCelular(true);
-    expect(visivelNoCelular(conversa)).toBe(true);
-    expect(visivelNoCelular(lista)).toBe(false);
+  it("chosen the conversation, the one who appears is SHE", () => {
+
+
+    const { lista: list, conversa: conversation } = colunasDoCelular(true);
+    expect(visibleInPhone(conversation)).toBe(true);
+    expect(visibleInPhone(list)).toBe(false);
   });
 
-  it("no desktop as duas convivem — a regra é só do celular", () => {
-    for (const temSelecao of [false, true]) {
-      const { lista, conversa } = colunasDoCelular(temSelecao);
-      for (const c of [lista, conversa]) {
+  it("on the desktop, the two coexist — the rule is only for cell phones", () => {
+    for (const hasSelection of [false, true]) {
+      const { lista: list, conversa: conversation } = colunasDoCelular(hasSelection);
+      for (const c of [list, conversation]) {
         expect(c.split(/\s+/).includes("hidden") ? c : `${c} md:flex`).toContain("md:flex");
-        // Camada e invisibilidade valem SÓ abaixo do `md`: sem prefixo, o
-        // computador ganharia uma conversa por cima da lista.
-        const semPrefixo = c.split(/\s+/).filter((x) => !x.includes(":"));
-        expect(semPrefixo).not.toContain("fixed");
-        expect(semPrefixo).not.toContain("invisible");
+
+
+        const withoutPrefix = c.split(/\s+/).filter((x) => !x.includes(":"));
+        expect(withoutPrefix).not.toContain("fixed");
+        expect(withoutPrefix).not.toContain("invisible");
       }
     }
   });
 
-  it("escolhida a conversa, ela vira camada de tela cheia acima das barras e abaixo das faixas", () => {
-    const { conversa } = colunasDoCelular(true);
-    const classes = conversa.split(/\s+/);
+  it("Once you choose the conversation, it becomes a full screen layer above the bars and below the tracks", () => {
+    const { conversa: conversation } = colunasDoCelular(true);
+    const classes = conversation.split(/\s+/);
     expect(classes).toContain("max-md:fixed");
     expect(classes).toContain("max-md:inset-x-0");
     expect(classes).toContain("max-md:z-[45]");
-    expect(conversa).toContain("max-md:top-[max(var(--vv-topo,0px),var(--faixas-de-cima,0px))]");
-    expect(conversa).toMatch(/max-md:h-\[calc\(var\(--vv-topo,0px\)\+var\(--vv-altura,100dvh\)-/);
+    expect(conversation).toContain("max-md:top-[max(var(--vv-topo,0px),var(--faixas-de-cima,0px))]");
+    expect(conversation).toMatch(/max-md:h-\[calc\(var\(--vv-topo,0px\)\+var\(--vv-altura,100dvh\)-/);
     expect(classes).toContain("max-md:pb-[env(safe-area-inset-bottom)]");
-    // Com o teclado aberto o indicador de home não está na tela.
+
     expect(classes).toContain("max-md:data-[teclado-aberto]:pb-0");
   });
 });

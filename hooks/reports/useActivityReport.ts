@@ -8,7 +8,6 @@ export interface RelatorioComJanela extends RelatorioDeAtividades {
   window: { from: string; to: string };
 }
 
-/** O fuso vai no pedido porque a série diária é agrupada NO BANCO. */
 export function fusoDoNavegador(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -17,13 +16,13 @@ export function fusoDoNavegador(): string {
   }
 }
 
-export function useActivityReport(dias: number) {
+export function useActivityReport(days: number) {
   const tz = fusoDoNavegador();
   return useQuery({
-    queryKey: ["reports", "activities", dias, tz],
+    queryKey: ["reports", "activities", days, tz],
     queryFn: async () =>
       apiClient.get<{ data: RelatorioComJanela }>(
-        `/api/v1/reports/activities?days=${dias}&tz=${encodeURIComponent(tz)}`,
+        `/api/v1/reports/activities?days=${days}&tz=${encodeURIComponent(tz)}`,
       ),
     staleTime: 30_000,
   });

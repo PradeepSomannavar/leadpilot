@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   definirOuvidoria: vi.fn(),
 }));
 
-/** As duas bases: a do cliente de SESSÃO e a do cliente de SERVIÇO. */
+
 const bancos = vi.hoisted(() => ({
   leitura: undefined as unknown,
   escrita: undefined as unknown,
@@ -45,7 +45,7 @@ import OuvidoriaPage from "@/app/app/ouvidoria/page";
 import { createClient } from "@/lib/supabase/server";
 import { OUTRA_ORG, ORG_ID, USER_ID, makeDb, type DbOpts } from "@/tests/helpers/stages-db-double";
 
-const MAN_A = {
+const MAN = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   organization_id: ORG_ID,
   protocolo: "OUV-20261028-AAAA1111",
@@ -69,22 +69,22 @@ const MAN_B = {
   updated_at: "2026-10-28T13:00:00.000Z",
 };
 
-function prepararBancos(opcoes: { leitura: DbOpts; escrita?: DbOpts }) {
-  const copiar = (o: DbOpts): DbOpts => ({
+function prepareBancos(options: { leitura: DbOpts; escrita?: DbOpts }) {
+  const copy = (o: DbOpts): DbOpts => ({
     ...o,
-    manifestacoes: (o.manifestacoes ?? []).map((linha) => ({ ...linha })),
+    manifestacoes: (o.manifestacoes ?? []).map((row) => ({ ...row })),
   });
 
-  const bLeitura = makeDb(copiar(opcoes.leitura));
-  const bEscrita = opcoes.escrita ? makeDb(copiar(opcoes.escrita)) : bLeitura;
-  bancos.leitura = bLeitura.client;
-  bancos.escrita = bEscrita.client;
+  const bReading = makeDb(copy(options.leitura));
+  const bWrite = options.escrita ? makeDb(copy(options.escrita)) : bReading;
+  bancos.leitura = bReading.client;
+  bancos.escrita = bWrite.client;
   vi.mocked(createClient).mockImplementation(async () => bancos.leitura as never);
-  return { bLeitura, bEscrita };
+  return { bLeitura: bReading, bEscrita: bWrite };
 }
 
-/** Sessão de trabalho. `support` só quando o caso é o de acompanhamento. */
-function sessao(
+
+function session(
   role: "admin" | "manager" | "agent" | "viewer" = "admin",
   support: Record<string, unknown> | null = null,
 ) {
@@ -96,8 +96,8 @@ function sessao(
   mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG_ID, name: "Org", role });
 }
 
-function acompanhamento() {
-  sessao("admin", {
+function followUp() {
+  session("admin", {
     id: "77777777-7777-4777-8777-777777777777",
     organization_id: ORG_ID,
     actor_user_id: USER_ID,
@@ -116,41 +116,41 @@ beforeEach(() => {
   mocks.audit.mockResolvedValue(undefined);
   mocks.moduloLigado.mockResolvedValue(true);
   mocks.definirOuvidoria.mockResolvedValue({ ok: true });
-  sessao("admin");
+  session("admin");
 });
 
-describe("a porta da ouvidoria: quem entra", () => {
-  it("sem sessão: unauthenticated, sem tocar no banco", async () => {
+describe("the ombudsman's door: who enters", () => {
+  it("no session: unauthenticated, without touching the bank", async () => {
     mocks.loadAuthUser.mockResolvedValue(null);
-    const { bLeitura } = prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+    const { bLeitura: bReading } = prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
     await expect(listarManifestacoesDaOuvidoria({})).resolves.toEqual({
       ok: false,
       error: "unauthenticated",
     });
     expect(mocks.resolveActiveOrg).not.toHaveBeenCalled();
-    expect(bLeitura.escritas).toHaveLength(0);
+    expect(bReading.escritas).toHaveLength(0);
   });
 
-  it("⭐ sessão de acompanhamento não vê a lista — barrada ANTES de resolver tenant", async () => {
-    acompanhamento();
-    prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+  it("⭐ monitoring session does not see the list — barred BEFORE resolving tenant", async () => {
+    followUp();
+    prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
     await expect(listarManifestacoesDaOuvidoria({})).resolves.toEqual({
       ok: false,
       error: "forbidden_role",
     });
-    // A barreira é a da fatia 1: descobrir a organização ativa já é informação
-    // que a sessão de acompanhamento não precisa para ser recusada.
+
+
     expect(mocks.resolveActiveOrg).not.toHaveBeenCalled();
     expect(createClient).not.toHaveBeenCalled();
   });
 
-  it("⭐ papel abaixo de admin não vê a lista nem a action", async () => {
-    prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+  it("⭐ role below admin does not see the list or the action", async () => {
+    prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
     for (const role of ["agent", "manager", "viewer"] as const) {
-      sessao(role);
+      session(role);
       await expect(listarManifestacoesDaOuvidoria({})).resolves.toEqual({
         ok: false,
         error: "forbidden_role",
@@ -159,135 +159,135 @@ describe("a porta da ouvidoria: quem entra", () => {
     }
   });
 
-  it("admin da organização vê a lista da própria empresa", async () => {
-    const { bLeitura } = prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+  it("organization admin sees their own company's list", async () => {
+    const { bLeitura: bReading } = prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    const resultado = await listarManifestacoesDaOuvidoria({});
+    const result = await listarManifestacoesDaOuvidoria({});
 
-    expect(resultado.ok).toBe(true);
-    if (resultado.ok) expect(resultado.pagina.manifestacoes.map((m) => m.protocolo)).toEqual([MAN_A.protocolo]);
-    expect(bLeitura.escritas).toHaveLength(0);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.pagina.manifestacoes.map((m) => m.protocolo)).toEqual([MAN.protocolo]);
+    expect(bReading.escritas).toHaveLength(0);
   });
 });
 
-describe("o módulo da instalação (ADR-0002)", () => {
-  it("⭐ sem o módulo instalado: lista e mudança de status respondem not_found, sem ler a tabela", async () => {
+describe("installation module (ADR-0002)", () => {
+  it("⭐ without module installed: list and status change respond not_found, without reading the table", async () => {
     mocks.moduloLigado.mockResolvedValue(false);
-    const { bLeitura } = prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+    const { bLeitura: bReading } = prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
     await expect(listarManifestacoesDaOuvidoria({})).resolves.toEqual({ ok: false, error: "not_found" });
     await expect(
-      mudarStatusDaManifestacao({ id: MAN_A.id, status: "em_analise" }),
+      mudarStatusDaManifestacao({ id: MAN.id, status: "em_analise" }),
     ).resolves.toEqual({ ok: false, error: "not_found" });
     expect(mocks.moduloLigado).toHaveBeenCalledWith(expect.anything(), "ouvidoria");
     expect(createClient).not.toHaveBeenCalled();
-    expect(bLeitura.escritas).toHaveLength(0);
+    expect(bReading.escritas).toHaveLength(0);
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("⭐ sem o módulo instalado: as duas telas são 404, não redirecionamento", async () => {
+  it("⭐ without the module installed: both screens are 404, not redirection", async () => {
     mocks.moduloLigado.mockResolvedValue(false);
-    prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+    prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
     await expect(OuvidoriaPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("notFound");
-    await expect(ManifestacaoPage({ params: Promise.resolve({ id: MAN_A.id }) })).rejects.toThrow("notFound");
+    await expect(ManifestacaoPage({ params: Promise.resolve({ id: MAN.id }) })).rejects.toThrow("notFound");
   });
 
-  it("papel abaixo de admin é recusado ANTES de perguntar pelo módulo", async () => {
-    sessao("manager");
-    prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+  it("role below admin is refused BEFORE asking for the module", async () => {
+    session("manager");
+    prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
     await expect(listarManifestacoesDaOuvidoria({})).resolves.toEqual({ ok: false, error: "forbidden_role" });
     expect(mocks.moduloLigado).not.toHaveBeenCalled();
   });
 });
 
-describe("a lista só mostra a organização da sessão", () => {
-  it("⭐ admin da empresa A não vê a manifestação da empresa B", async () => {
-    // As duas organizações com manifestação na MESMA base: sem o predicado de
-    // organização, a linha da B entra na página e este `toEqual` recebe duas.
-    const { bLeitura } = prepararBancos({ leitura: { manifestacoes: [MAN_A, MAN_B] } });
+describe("the list only shows the organization of the session", () => {
+  it("⭐ admin of company A does not see the statement from company B", async () => {
 
-    const resultado = await listarManifestacoesDaOuvidoria({});
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
-    expect(resultado.pagina.manifestacoes.map((m) => m.protocolo)).toEqual([MAN_A.protocolo]);
-    expect(resultado.pagina.total).toBe(1);
-    expect(bLeitura.escritas).toHaveLength(0);
+    const { bLeitura: bReading } = prepareBancos({ leitura: { manifestacoes: [MAN, MAN_B] } });
+
+    const result = await listarManifestacoesDaOuvidoria({});
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.pagina.manifestacoes.map((m) => m.protocolo)).toEqual([MAN.protocolo]);
+    expect(result.pagina.total).toBe(1);
+    expect(bReading.escritas).toHaveLength(0);
   });
 
-  it("o filtro de status não abre a porta para o outro tenant", async () => {
-    prepararBancos({ leitura: { manifestacoes: [MAN_A, MAN_B] } });
+  it("status filter does not open the port to the other tenant", async () => {
+    prepareBancos({ leitura: { manifestacoes: [MAN, MAN_B] } });
 
-    const resultado = await listarManifestacoesDaOuvidoria({ status: "recebida" });
+    const result = await listarManifestacoesDaOuvidoria({ status: "recebida" });
 
-    expect(resultado.ok).toBe(true);
-    if (resultado.ok) expect(resultado.pagina.manifestacoes.map((m) => m.id)).toEqual([MAN_A.id]);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.pagina.manifestacoes.map((m) => m.id)).toEqual([MAN.id]);
   });
 });
 
-describe("filtro por status e página", () => {
-  const linhas = [
-    { ...MAN_A, id: "11111111-1111-4111-8111-111111111111", status: "concluida", protocolo: "OUV-20261028-CCCC3333" },
-    { ...MAN_A, id: "22222222-2222-4222-8222-222222222222", status: "em_analise", protocolo: "OUV-20261028-DDDD4444" },
-    MAN_A,
+describe("filter by status and page", () => {
+  const rows = [
+    { ...MAN, id: "11111111-1111-4111-8111-111111111111", status: "concluida", protocolo: "OUV-20261028-CCCC3333" },
+    { ...MAN, id: "22222222-2222-4222-8222-222222222222", status: "em_analise", protocolo: "OUV-20261028-DDDD4444" },
+    MAN,
   ];
 
-  it("status válido filtra; status desconhecido cai em TODAS (não em página vazia)", async () => {
-    prepararBancos({ leitura: { manifestacoes: linhas } });
+  it("valid status filters; unknown status falls on ALL (not on empty page)", async () => {
+    prepareBancos({ leitura: { manifestacoes: rows } });
 
-    const concluidas = await listarManifestacoesDaOuvidoria({ status: "concluida" });
-    expect(concluidas.ok).toBe(true);
-    if (concluidas.ok) expect(concluidas.pagina.manifestacoes.map((m) => m.status)).toEqual(["concluida"]);
+    const completed = await listarManifestacoesDaOuvidoria({ status: "concluida" });
+    expect(completed.ok).toBe(true);
+    if (completed.ok) expect(completed.pagina.manifestacoes.map((m) => m.status)).toEqual(["concluida"]);
 
-    // Um link antigo com `?status=aberta` não pode dizer "não há manifestação".
+
     const invalido = await listarManifestacoesDaOuvidoria({ status: "aberta" });
     expect(invalido.ok).toBe(true);
     if (invalido.ok) expect(invalido.pagina.total).toBe(3);
   });
 
-  it("página inválida (0, -3, abc) vira página 1; página além do fim é vazia, sem erro", async () => {
-    prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+  it("invalid page (0, -3, abc) becomes page 1; page beyond the end is empty, no error", async () => {
+    prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    for (const pagina of ["0", "-3", "abc", "2x"]) {
-      const resultado = await listarManifestacoesDaOuvidoria({ pagina });
-      expect(resultado.ok).toBe(true);
-      if (resultado.ok) expect(resultado.pagina.pagina).toBe(1);
+    for (const page of ["0", "-3", "abc", "2x"]) {
+      const result = await listarManifestacoesDaOuvidoria({ pagina: page });
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.pagina.pagina).toBe(1);
     }
 
-    const { bLeitura } = prepararBancos({
+    const { bLeitura: bReading } = prepareBancos({
       leitura: {
-        manifestacoes: [MAN_A],
+        manifestacoes: [MAN],
         readError: () => ({ code: "PGRST103", message: "Requested range not satisfiable" }),
       },
     });
-    const alemDoFim = await listarManifestacoesDaOuvidoria({ pagina: "9" });
-    expect(alemDoFim.ok).toBe(true);
-    if (alemDoFim.ok) {
-      expect(alemDoFim.pagina.manifestacoes).toEqual([]);
-      expect(alemDoFim.pagina.pagina).toBe(9);
+    const beyondEnd = await listarManifestacoesDaOuvidoria({ pagina: "9" });
+    expect(beyondEnd.ok).toBe(true);
+    if (beyondEnd.ok) {
+      expect(beyondEnd.pagina.manifestacoes).toEqual([]);
+      expect(beyondEnd.pagina.pagina).toBe(9);
     }
-    expect(bLeitura.escritas).toHaveLength(0);
+    expect(bReading.escritas).toHaveLength(0);
   });
 });
 
-describe("mudança de status", () => {
-  it("⭐ recebida → em_analise grava com organização, id e status de origem, e AUDITA", async () => {
-    const { bEscrita } = prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+describe("status change", () => {
+  it("⭐ received → em_analise records with organization, id and status of origin, and AUDITA", async () => {
+    const { bEscrita: bWrite } = prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    const resultado = await mudarStatusDaManifestacao({ id: MAN_A.id, status: "em_analise" });
+    const result = await mudarStatusDaManifestacao({ id: MAN.id, status: "em_analise" });
 
-    expect(resultado).toEqual({ ok: true, de: "recebida", para: "em_analise" });
-    expect(bEscrita.escritas).toHaveLength(1);
-    expect(bEscrita.escritas[0]!.tipo).toBe("update");
-    expect(bEscrita.escritas[0]!.patch).toEqual({
+    expect(result).toEqual({ ok: true, de: "recebida", para: "em_analise" });
+    expect(bWrite.escritas).toHaveLength(1);
+    expect(bWrite.escritas[0]!.tipo).toBe("update");
+    expect(bWrite.escritas[0]!.patch).toEqual({
       status: "em_analise",
       updated_at: expect.any(String),
     });
-    expect(bEscrita.escritas[0]!.filtros).toEqual([
+    expect(bWrite.escritas[0]!.filtros).toEqual([
       ["organization_id", ORG_ID],
-      ["id", MAN_A.id],
+      ["id", MAN.id],
       ["status", "recebida"],
     ]);
     expect(mocks.audit).toHaveBeenCalledWith(
@@ -296,179 +296,179 @@ describe("mudança de status", () => {
         actorUserId: USER_ID,
         organizationId: ORG_ID,
         resourceType: "ouvidoria_manifestacao",
-        resourceId: MAN_A.id,
+        resourceId: MAN.id,
         metadata: { de: "recebida", para: "em_analise", motivo: null, reabertura: false },
       }),
     );
   });
 
-  it("⭐ concluida → recebida SEM motivo é recusada: nada é escrito e nada é auditado", async () => {
-    const { bEscrita } = prepararBancos({
-      leitura: { manifestacoes: [{ ...MAN_A, status: "concluida" }] },
+  it("⭐ completed → received WITHOUT reason is refused: nothing is written and nothing is audited", async () => {
+    const { bEscrita: bWrite } = prepareBancos({
+      leitura: { manifestacoes: [{ ...MAN, status: "concluida" }] },
     });
 
-    const resultado = await mudarStatusDaManifestacao({ id: MAN_A.id, status: "recebida" });
+    const result = await mudarStatusDaManifestacao({ id: MAN.id, status: "recebida" });
 
-    expect(resultado).toEqual({ ok: false, error: "motivo_obrigatorio" });
-    expect(bEscrita.escritas).toHaveLength(0);
+    expect(result).toEqual({ ok: false, error: "motivo_obrigatorio" });
+    expect(bWrite.escritas).toHaveLength(0);
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("⭐ concluida → recebida COM motivo grava e leva o motivo para a trilha", async () => {
-    const { bEscrita } = prepararBancos({
-      leitura: { manifestacoes: [{ ...MAN_A, status: "concluida" }] },
+  it("⭐ completed → received WITH reason records and takes the reason to the track", async () => {
+    const { bEscrita: bWrite } = prepareBancos({
+      leitura: { manifestacoes: [{ ...MAN, status: "concluida" }] },
     });
-    const motivo = "A pessoa respondeu que o problema voltou.";
+    const reason = "A pessoa respondeu que o problema voltou.";
 
-    const resultado = await mudarStatusDaManifestacao({
-      id: MAN_A.id,
+    const result = await mudarStatusDaManifestacao({
+      id: MAN.id,
       status: "recebida",
-      motivo,
+      motivo: reason,
     });
 
-    expect(resultado).toEqual({ ok: true, de: "concluida", para: "recebida" });
-    expect(bEscrita.escritas).toHaveLength(1);
+    expect(result).toEqual({ ok: true, de: "concluida", para: "recebida" });
+    expect(bWrite.escritas).toHaveLength(1);
     expect(mocks.audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "ouvidoria.status_updated",
-        metadata: { de: "concluida", para: "recebida", motivo, reabertura: true },
+        metadata: { de: "concluida", para: "recebida", motivo: reason, reabertura: true },
       }),
     );
   });
 
-  it("motivo curto demais não é motivo", async () => {
-    const { bEscrita } = prepararBancos({
-      leitura: { manifestacoes: [{ ...MAN_A, status: "concluida" }] },
+  it("too short a reason is not a reason", async () => {
+    const { bEscrita: bWrite } = prepareBancos({
+      leitura: { manifestacoes: [{ ...MAN, status: "concluida" }] },
     });
 
-    const resultado = await mudarStatusDaManifestacao({
-      id: MAN_A.id,
+    const result = await mudarStatusDaManifestacao({
+      id: MAN.id,
       status: "recebida",
       motivo: "ok",
     });
 
-    expect(resultado).toEqual({ ok: false, error: "motivo_obrigatorio" });
-    expect(bEscrita.escritas).toHaveLength(0);
+    expect(result).toEqual({ ok: false, error: "motivo_obrigatorio" });
+    expect(bWrite.escritas).toHaveLength(0);
   });
 
-  it("pular a análise (recebida → concluida) é recusado", async () => {
-    const { bEscrita } = prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+  it("skipping analysis (received → completed) is declined", async () => {
+    const { bEscrita: bWrite } = prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    const resultado = await mudarStatusDaManifestacao({ id: MAN_A.id, status: "concluida" });
+    const result = await mudarStatusDaManifestacao({ id: MAN.id, status: "concluida" });
 
-    expect(resultado).toEqual({ ok: false, error: "salto_de_etapa" });
-    expect(bEscrita.escritas).toHaveLength(0);
+    expect(result).toEqual({ ok: false, error: "salto_de_etapa" });
+    expect(bWrite.escritas).toHaveLength(0);
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("status igual ao atual não é transição", async () => {
-    const { bEscrita } = prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+  it("status equal to current is not transition", async () => {
+    const { bEscrita: bWrite } = prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    const resultado = await mudarStatusDaManifestacao({ id: MAN_A.id, status: "recebida" });
+    const result = await mudarStatusDaManifestacao({ id: MAN.id, status: "recebida" });
 
-    expect(resultado).toEqual({ ok: false, error: "mesmo_status" });
-    expect(bEscrita.escritas).toHaveLength(0);
+    expect(result).toEqual({ ok: false, error: "mesmo_status" });
+    expect(bWrite.escritas).toHaveLength(0);
   });
 
-  it("⭐ compare-and-set: se o status mudou entre a leitura e a escrita, é conflito (nada gravado de novo)", async () => {
-    prepararBancos({
-      leitura: { manifestacoes: [{ ...MAN_A, status: "em_analise" }] },
-      escrita: { manifestacoes: [{ ...MAN_A, status: "concluida" }] },
+  it("⭐ compare-and-set: if the status changed between reading and writing, it's conflict (nothing written again)", async () => {
+    prepareBancos({
+      leitura: { manifestacoes: [{ ...MAN, status: "em_analise" }] },
+      escrita: { manifestacoes: [{ ...MAN, status: "concluida" }] },
     });
 
-    const resultado = await mudarStatusDaManifestacao({ id: MAN_A.id, status: "concluida" });
+    const result = await mudarStatusDaManifestacao({ id: MAN.id, status: "concluida" });
 
-    expect(resultado).toEqual({ ok: false, error: "conflito" });
+    expect(result).toEqual({ ok: false, error: "conflito" });
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("⭐ manifestação de outra organização: not_found, sem escrita e sem auditoria", async () => {
-    const { bEscrita } = prepararBancos({ leitura: { manifestacoes: [MAN_B] } });
+  it("⭐ manifestation of another organization: not_found, no writing and no audit", async () => {
+    const { bEscrita: bWrite } = prepareBancos({ leitura: { manifestacoes: [MAN_B] } });
 
-    const resultado = await mudarStatusDaManifestacao({ id: MAN_B.id, status: "em_analise" });
+    const result = await mudarStatusDaManifestacao({ id: MAN_B.id, status: "em_analise" });
 
-    expect(resultado).toEqual({ ok: false, error: "not_found" });
-    expect(bEscrita.escritas).toHaveLength(0);
+    expect(result).toEqual({ ok: false, error: "not_found" });
+    expect(bWrite.escritas).toHaveLength(0);
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("⭐ sessão de acompanhamento não muda status", async () => {
-    acompanhamento();
-    const { bEscrita } = prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+  it("⭐ tracking session does not change status", async () => {
+    followUp();
+    const { bEscrita: bWrite } = prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    const resultado = await mudarStatusDaManifestacao({ id: MAN_A.id, status: "em_analise" });
+    const result = await mudarStatusDaManifestacao({ id: MAN.id, status: "em_analise" });
 
-    expect(resultado).toEqual({ ok: false, error: "forbidden_role" });
-    expect(bEscrita.escritas).toHaveLength(0);
+    expect(result).toEqual({ ok: false, error: "forbidden_role" });
+    expect(bWrite.escritas).toHaveLength(0);
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("papel abaixo de admin não muda status", async () => {
-    prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+  it("role below admin does not change status", async () => {
+    prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
     for (const role of ["agent", "manager", "viewer"] as const) {
-      sessao(role);
+      session(role);
       await expect(
-        mudarStatusDaManifestacao({ id: MAN_A.id, status: "em_analise" }),
+        mudarStatusDaManifestacao({ id: MAN.id, status: "em_analise" }),
       ).resolves.toEqual({ ok: false, error: "forbidden_role" });
     }
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("pedido com campo a mais é recusado antes de qualquer leitura", async () => {
-    const { bLeitura } = prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+  it("request with extra field is rejected before any reading", async () => {
+    const { bLeitura: bReading } = prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    const resultado = await mudarStatusDaManifestacao({
-      id: MAN_A.id,
+    const result = await mudarStatusDaManifestacao({
+      id: MAN.id,
       status: "em_analise",
       organization_id: OUTRA_ORG,
     } as never);
 
-    expect(resultado).toEqual({ ok: false, error: "validation_failed" });
-    expect(bLeitura.escritas).toHaveLength(0);
+    expect(result).toEqual({ ok: false, error: "validation_failed" });
+    expect(bReading.escritas).toHaveLength(0);
     expect(mocks.loadAuthUser).not.toHaveBeenCalled();
   });
 });
 
-describe("a tela da ouvidoria", () => {
-  it("⭐ viewer e agent não veem a tela: redireciona em vez de mostrar lista vazia", async () => {
-    prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+describe("the ombudsman screen", () => {
+  it("⭐ viewer and agent do not see the screen: redirects instead of showing empty list", async () => {
+    prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
     for (const role of ["agent", "manager", "viewer"] as const) {
-      sessao(role);
+      session(role);
       await expect(OuvidoriaPage({ searchParams: Promise.resolve({}) })).rejects.toThrow(
         "redirect:/app",
       );
     }
-    // Lista vazia diria "a empresa não tem manifestação" — outra frase.
+
     expect(createClient).not.toHaveBeenCalled();
   });
 
-  it("⭐ a sessão de acompanhamento também não vê a tela do detalhe", async () => {
-    acompanhamento();
-    prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+  it("⭐ the follow-up session also does not see the detail screen", async () => {
+    followUp();
+    prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
     await expect(
-      ManifestacaoPage({ params: Promise.resolve({ id: MAN_A.id }) }),
+      ManifestacaoPage({ params: Promise.resolve({ id: MAN.id }) }),
     ).rejects.toThrow("redirect:/app");
   });
 
-  it("admin vê protocolo, canal e status — e o RELATO não está na lista", async () => {
-    prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+  it("admin sees protocol, channel and status — and RELATO is not in the list", async () => {
+    prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
     render(await OuvidoriaPage({ searchParams: Promise.resolve({}) }));
 
-    expect(screen.getByText(MAN_A.protocolo)).toBeInTheDocument();
+    expect(screen.getByText(MAN.protocolo)).toBeInTheDocument();
     expect(screen.getByText("Received")).toBeInTheDocument();
-    // O relato é do DETALHE: a lista carrega 25 linhas e nenhum texto.
-    expect(screen.queryByText(MAN_A.texto)).toBeNull();
+
+    expect(screen.queryByText(MAN.texto)).toBeNull();
   });
 
-  it("a lista obedece o filtro da URL", async () => {
-    prepararBancos({
+  it("the list obeys the URL filter", async () => {
+    prepareBancos({
       leitura: {
         manifestacoes: [
-          MAN_A,
+          MAN,
           { ...MAN_B, organization_id: ORG_ID, id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", protocolo: "OUV-20261028-EEEE5555", status: "concluida" },
         ],
       },
@@ -479,37 +479,37 @@ describe("a tela da ouvidoria", () => {
     );
 
     expect(screen.getByText("OUV-20261028-EEEE5555")).toBeInTheDocument();
-    expect(screen.queryByText(MAN_A.protocolo)).toBeNull();
+    expect(screen.queryByText(MAN.protocolo)).toBeNull();
   });
 
-  it("o detalhe mostra o relato a quem é autorizado", async () => {
-    prepararBancos({ leitura: { manifestacoes: [MAN_A] } });
+  it("the detail shows the report to whom it is authorized", async () => {
+    prepareBancos({ leitura: { manifestacoes: [MAN] } });
 
-    render(await ManifestacaoPage({ params: Promise.resolve({ id: MAN_A.id }) }));
+    render(await ManifestacaoPage({ params: Promise.resolve({ id: MAN.id }) }));
 
-    expect(screen.getByText(MAN_A.texto)).toBeInTheDocument();
-    expect(screen.getByText(MAN_A.protocolo)).toBeInTheDocument();
-    // O formulário de status é oferecido com a etapa seguinte — nunca com o
-    // salto, que a action recusaria.
+    expect(screen.getByText(MAN.texto)).toBeInTheDocument();
+    expect(screen.getByText(MAN.protocolo)).toBeInTheDocument();
+
+
     expect(screen.getByRole("heading", { name: "Change status" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Under review" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Completed" })).toBeNull();
   });
 
-  it("a chave de receber manifestações mostra o estado gravado na empresa", async () => {
-    prepararBancos({ leitura: { manifestacoes: [], organizationSettings: { ouvidoria: { ativa: true } } } });
+  it("the key to receive manifestations shows the status recorded in the company", async () => {
+    prepareBancos({ leitura: { manifestacoes: [], organizationSettings: { ouvidoria: { ativa: true } } } });
     render(await OuvidoriaPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByRole("switch", { name: "Receive submissions in this company" })).toBeChecked();
   });
 
-  it("sem a chave gravada, receber manifestações aparece desligado", async () => {
-    prepararBancos({ leitura: { manifestacoes: [] } });
+  it("without the key recorded, receiving manifestations appears turned off", async () => {
+    prepareBancos({ leitura: { manifestacoes: [] } });
     render(await OuvidoriaPage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByRole("switch", { name: "Receive submissions in this company" })).not.toBeChecked();
   });
 
-  it("detalhe de outra organização: 'não encontrada' e o relato não aparece", async () => {
-    prepararBancos({ leitura: { manifestacoes: [MAN_B] } });
+  it("detail from another organization: 'not found' and the report does not appear", async () => {
+    prepareBancos({ leitura: { manifestacoes: [MAN_B] } });
 
     render(await ManifestacaoPage({ params: Promise.resolve({ id: MAN_B.id }) }));
 

@@ -1,10 +1,4 @@
 // @vitest-environment node
-//
-// Os casos leem o texto de DENTRO do PDF gerado, pelo mesmo motivo de
-// `lib/propostas/documento/pdf-do-documento.test.ts`: em jsdom o pdfjs-dist
-// quebra ("Bad FCHECK in flate stream"). O render é o MESMO de
-// `lib/propostas/pdf-da-proposta.ts`, então a prova aqui é a prova do produto:
-// texto extraído do arquivo que o operador vai baixar.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,12 +14,10 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/users/nome-do-atendente", () => ({ nomesDosAtendentes: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(), isServiceRoleConfigured: () => true }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: vi.fn() }));
-vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: (texto: string) => texto }));
+vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: (text: string) => text }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
-// A marca da ORGANIZAÇÃO vem do settings em produção; aqui devolve uma fixa,
-// para o cabeçalho ser determinístico e nenhum teste depender de logo externo.
 vi.mock("@/lib/propostas/marca-da-organizacao-para-pdf", () => ({
   marcaDaOrganizacaoParaPdf: vi.fn(async () => ({
     appName: "Clínica Bem Viver",
@@ -49,13 +41,12 @@ import {
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const CONV_ID = "33333333-3333-4333-8333-333333333333";
-const CONTATO_ID = "44444444-4444-4444-8444-444444444444";
-const ATENDENTE_ID = "11111111-1111-4111-8111-111111111111";
+const CONTACT_ID = "44444444-4444-4444-8444-444444444444";
+const ATTENDANT_ID = "11111111-1111-4111-8111-111111111111";
 
-/** A tradução da suíte é a identidade: a frase fixa sai igual no PDF. */
-const t = (texto: string) => texto;
+const t = (textLocal: string) => textLocal;
 
-const conversa: ConversaParaPdf = {
+const conversation: ConversaParaPdf = {
   id: CONV_ID,
   channel: "whatsapp",
   status: "open",
@@ -63,7 +54,7 @@ const conversa: ConversaParaPdf = {
   contato: { name: "José da Silva", display_name: null, phone_number: "+5511999990000" },
 };
 
-function mensagensDe3(): MensagemParaPdf[] {
+function threeMessages(): MensagemParaPdf[] {
   const base = { type: "text", media_derived_text: null, edited_at: null, revoked_at: null, metadata: {} };
   return [
     {
@@ -72,7 +63,7 @@ function mensagensDe3(): MensagemParaPdf[] {
       direction: "outbound",
       body: "Terceira mensagem do atendente",
       sent_via: "user",
-      sent_by_user_id: ATENDENTE_ID,
+      sent_by_user_id: ATTENDANT_ID,
       sent_at: "2026-09-01T12:05:00.000Z",
       created_at: "2026-09-01T12:05:00.000Z",
     },
@@ -99,16 +90,16 @@ function mensagensDe3(): MensagemParaPdf[] {
   ];
 }
 
-const nomesDosUsuarios: Map<string, string | null> = new Map([[ATENDENTE_ID, "Ana Souza"]]);
+const namesOfUsers: Map<string, string | null> = new Map([[ATTENDANT_ID, "Ana Souza"]]);
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function clienteFalso(
-  ajustar: (tabelas: Record<string, Linha[]>) => void = () => {},
-  erroEm: string | null = null,
-  aposLeitura?: (tabela: string, filtros: ReadonlyArray<[string, unknown]>) => void,
+function customerFake(
+  adjust: (tables: Record<string, Row[]>) => void = () => {},
+  errorIn: string | null = null,
+  afterRead?: (table: string, filters: ReadonlyArray<[string, unknown]>) => void,
 ): SupabaseClient {
-  const tabelas: Record<string, Linha[]> = {
+  const tablesLocal: Record<string, Row[]> = {
     organizations: [
       {
         id: ORG_ID,
@@ -121,7 +112,7 @@ function clienteFalso(
       {
         id: CONV_ID,
         organization_id: ORG_ID,
-        contact_id: CONTATO_ID,
+        contact_id: CONTACT_ID,
         channel: "whatsapp",
         status: "open",
         created_at: "2026-08-31T10:00:00.000Z",
@@ -129,7 +120,7 @@ function clienteFalso(
     ],
     contacts: [
       {
-        id: CONTATO_ID,
+        id: CONTACT_ID,
         organization_id: ORG_ID,
         name: "José da Silva",
         display_name: null,
@@ -145,7 +136,7 @@ function clienteFalso(
         type: "text",
         body: "Terceira mensagem do atendente",
         sent_via: "user",
-        sent_by_user_id: ATENDENTE_ID,
+        sent_by_user_id: ATTENDANT_ID,
         sent_at: "2026-09-01T12:05:00.000Z",
         created_at: "2026-09-01T12:05:00.000Z",
         metadata: {},
@@ -179,77 +170,77 @@ function clienteFalso(
     ],
   };
 
-  ajustar(tabelas);
+  adjust(tablesLocal);
 
-  const criar = (tabela: string) => {
-    const filtros: Array<[string, unknown]> = [];
-    const negados: Array<[string, unknown]> = [];
-    const ordenar: Array<{ campo: string; asc: boolean }> = [];
-    let limite: number | null = null;
+  const create = (tableLocal: string) => {
+    const filtersLocal: Array<[string, unknown]> = [];
+    const denied: Array<[string, unknown]> = [];
+    const sortLocal: Array<{ campo: string; asc: boolean }> = [];
+    let limitLocal: number | null = null;
 
-    const selecionar = (): Linha[] => {
-      let saida = (tabelas[tabela] ?? []).filter(
-        (l) => filtros.every(([c, v]) => l[c] === v) && negados.every(([c, v]) => l[c] !== v),
+    const selectLocal = (): Row[] => {
+      let output = (tablesLocal[tableLocal] ?? []).filter(
+        (l) => filtersLocal.every(([c, v]) => l[c] === v) && denied.every(([c, v]) => l[c] !== v),
       );
-      if (ordenar.length > 0) {
-        saida = [...saida].sort((a, b) => {
-          for (const ordem of ordenar) {
-            const x = String(a[ordem.campo] ?? "");
-            const y = String(b[ordem.campo] ?? "");
-            const diferenca = ordem.asc ? x.localeCompare(y) : y.localeCompare(x);
-            if (diferenca !== 0) return diferenca;
+      if (sortLocal.length > 0) {
+        output = [...output].sort((a, b) => {
+          for (const orderLocal of sortLocal) {
+            const x = String(a[orderLocal.campo] ?? "");
+            const y = String(b[orderLocal.campo] ?? "");
+            const difference = orderLocal.asc ? x.localeCompare(y) : y.localeCompare(x);
+            if (difference !== 0) return difference;
           }
           return 0;
         });
       }
-      const pagina = limite === null ? saida : saida.slice(0, limite);
-      const copia = pagina.map((linha) => ({ ...linha }));
-      aposLeitura?.(tabela, filtros);
-      return copia;
+      const page = limitLocal === null ? output : output.slice(0, limitLocal);
+      const copy = page.map((row) => ({ ...row }));
+      afterRead?.(tableLocal, filtersLocal);
+      return copy;
     };
 
-    const cadeia = {
-      select: () => cadeia,
-      eq: (coluna: string, valor: unknown) => {
-        filtros.push([coluna, valor]);
-        return cadeia;
+    const chain = {
+      select: () => chain,
+      eq: (column: string, value: unknown) => {
+        filtersLocal.push([column, value]);
+        return chain;
       },
-      is: (coluna: string, valor: unknown) => {
-        filtros.push([coluna, valor]);
-        return cadeia;
+      is: (columnLocal: string, valueLocal: unknown) => {
+        filtersLocal.push([columnLocal, valueLocal]);
+        return chain;
       },
-      not: (coluna: string, operador: string, valor: unknown) => {
-        if (operador !== "is") throw new Error(`Operador não implementado no dublê: ${operador}`);
-        negados.push([coluna, valor]);
-        return cadeia;
+      not: (columnLocal2: string, operator: string, valueLocal2: unknown) => {
+        if (operator !== "is") throw new Error(`Operador não implementado no dublê: ${operator}`);
+        denied.push([columnLocal2, valueLocal2]);
+        return chain;
       },
-      order: (campo: string, opts?: { ascending?: boolean }) => {
-        ordenar.push({ campo, asc: opts?.ascending ?? true });
-        return cadeia;
+      order: (field: string, opts?: { ascending?: boolean }) => {
+        sortLocal.push({ campo: field, asc: opts?.ascending ?? true });
+        return chain;
       },
       limit: (n: number) => {
-        limite = n;
-        return cadeia;
+        limitLocal = n;
+        return chain;
       },
       maybeSingle: async () =>
-        tabela === erroEm
+        tableLocal === errorIn
           ? { data: null, error: { message: "falha simulada" } }
-          : { data: selecionar()[0] ?? null, error: null },
+          : { data: selectLocal()[0] ?? null, error: null },
       then: (
-        aoDar: ((v: unknown) => unknown) | null | undefined,
-        aoFalhar: ((e: unknown) => unknown) | null | undefined,
+        onGive: ((v: unknown) => unknown) | null | undefined,
+        onFail: ((e: unknown) => unknown) | null | undefined,
       ) =>
         Promise.resolve(
-          tabela === erroEm ? { data: null, error: { message: "falha simulada" } } : { data: selecionar(), error: null },
-        ).then(aoDar, aoFalhar),
+          tableLocal === errorIn ? { data: null, error: { message: "falha simulada" } } : { data: selectLocal(), error: null },
+        ).then(onGive, onFail),
     };
-    return cadeia;
+    return chain;
   };
 
-  return { from: (tabela: string) => criar(tabela) } as unknown as SupabaseClient;
+  return { from: (tableLocal2: string) => create(tableLocal2) } as unknown as SupabaseClient;
 }
 
-function requisicao(query = "formato=pdf"): NextRequest {
+function request(query = "formato=pdf"): NextRequest {
   return new NextRequest(`http://localhost/api/v1/conversations/${CONV_ID}/export?${query}`);
 }
 
@@ -257,30 +248,30 @@ function ctx(id = CONV_ID): { params: Promise<{ id: string }> } {
   return { params: Promise.resolve({ id }) };
 }
 
-function permitir(): void {
+function allow(): void {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: ATENDENTE_ID, idioma: "en", full_name: "Carlos Supervisor", email: "carlos@clinicabr.com" },
+    user: { id: ATTENDANT_ID, idioma: "en", full_name: "Carlos Supervisor", email: "carlos@clinicabr.com" },
     org: { orgId: ORG_ID, name: "Clínica Bem Viver", role: "agent" },
   } as never);
 }
 
-async function rota() {
+async function route() {
   return import("@/app/api/v1/conversations/[id]/export/route");
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(nomesDosAtendentes).mockResolvedValue(new Map(nomesDosUsuarios));
+  vi.mocked(nomesDosAtendentes).mockResolvedValue(new Map(namesOfUsers));
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true, count: 1, limit: 5, window_sec: 60 });
 });
 
 describe("conversas/exporta-pdf", () => {
-  it("coloca as 3 mensagens da conversa fake em ordem cronológica, com autor e horário", async () => {
-    const pdf = await montarPdfDaConversa(clienteFalso(), ORG_ID, conversa, mensagensDe3(), {
+  it("Orders all 3 fake-conversation messages chronologically with author and time", async () => {
+    const pdf = await montarPdfDaConversa(customerFake(), ORG_ID, conversation, threeMessages(), {
       t,
       exportadoPor: "Carlos Supervisor",
-      nomesDosUsuarios,
+      nomesDosUsuarios: namesOfUsers,
       geradoEm: "2026-10-03T15:30:00.000Z",
     });
 
@@ -288,41 +279,38 @@ describe("conversas/exporta-pdf", () => {
     if (!pdf.ok) throw new Error(pdf.motivo);
     expect(pdf.nomeDoArquivo).toBe("historico-conversa-jose-da-silva-2026-10-03.pdf");
 
-    const texto = await extractPdfText(pdf.buffer);
+    const textLocal2 = await extractPdfText(pdf.buffer);
 
-    // As 3 estão, e estão NA ORDEM — a ordem é a do tempo, não a de entrada.
-    const p1 = texto.indexOf("Primeira mensagem do cliente");
-    const p2 = texto.indexOf("Segunda mensagem do cliente");
-    const p3 = texto.indexOf("Terceira mensagem do atendente");
+    const p1 = textLocal2.indexOf("Primeira mensagem do cliente");
+    const p2 = textLocal2.indexOf("Segunda mensagem do cliente");
+    const p3 = textLocal2.indexOf("Terceira mensagem do atendente");
     expect([p1, p2, p3].every((p) => p >= 0)).toBe(true);
     expect(p1).toBeLessThan(p2);
     expect(p2).toBeLessThan(p3);
 
-    // Autor + horário, na MESMA linha, acima do corpo da mensagem.
-    expect(texto).toContain("José da Silva · 01/09/2026 09:00 · received");
-    expect(texto).toContain("José da Silva · 01/09/2026 09:02 · received");
-    expect(texto).toContain("Ana Souza · 01/09/2026 09:05 · sent");
+    expect(textLocal2).toContain("José da Silva · 01/09/2026 09:00 · received");
+    expect(textLocal2).toContain("José da Silva · 01/09/2026 09:02 · received");
+    expect(textLocal2).toContain("Ana Souza · 01/09/2026 09:05 · sent");
 
-    // Cabeçalho datado, com quem baixou e o controlador no rodapé.
-    expect(texto).toContain("Conversation history");
-    expect(texto).toContain("José da Silva · whatsapp");
-    expect(texto).toContain("Messages: 3");
-    expect(texto).toContain("Exported by: Carlos Supervisor on 03/10/2026 12:30");
-    expect(texto).toContain("Clínica Bem Viver LTDA");
+    expect(textLocal2).toContain("Conversation history");
+    expect(textLocal2).toContain("José da Silva · whatsapp");
+    expect(textLocal2).toContain("Messages: 3");
+    expect(textLocal2).toContain("Exported by: Carlos Supervisor on 03/10/2026 12:30");
+    expect(textLocal2).toContain("Clínica Bem Viver LTDA");
   });
 
-  it("linhasDoHistorico ordena pelo tempo, com autor, horário e direção em cada linha", () => {
-    const linhas = linhasDoHistorico(conversa, mensagensDe3(), { t, nomesDosUsuarios });
+  it("linhasDoHistorico orders by time with author, time and direction in every row", () => {
+    const rows = linhasDoHistorico(conversation, threeMessages(), { t, nomesDosUsuarios: namesOfUsers });
 
-    expect(linhas.map((l) => l.id)).toEqual(["m1", "m2", "m3"]);
-    expect(linhas.map((l) => l.horario)).toEqual([
+    expect(rows.map((l) => l.id)).toEqual(["m1", "m2", "m3"]);
+    expect(rows.map((l) => l.horario)).toEqual([
       "01/09/2026 09:00",
       "01/09/2026 09:02",
       "01/09/2026 09:05",
     ]);
-    expect(linhas.map((l) => l.autor)).toEqual(["José da Silva", "José da Silva", "Ana Souza"]);
-    expect(linhas.map((l) => l.direcao)).toEqual(["inbound", "inbound", "outbound"]);
-    expect(linhas.map((l) => l.texto)).toEqual([
+    expect(rows.map((l) => l.autor)).toEqual(["José da Silva", "José da Silva", "Ana Souza"]);
+    expect(rows.map((l) => l.direcao)).toEqual(["inbound", "inbound", "outbound"]);
+    expect(rows.map((l) => l.texto)).toEqual([
       "Primeira mensagem do cliente",
       "Segunda mensagem do cliente",
       "Terceira mensagem do atendente",
@@ -330,18 +318,18 @@ describe("conversas/exporta-pdf", () => {
   });
 
 
-  it("mensagem apagada pelo autor fica como linha, sem o texto que saiu do ar", () => {
-    const apagada = mensagensDe3()[0] as MensagemParaPdf;
-    const linhas = linhasDoHistorico(conversa, [
-      { ...apagada, body: "o texto que a pessoa apagou", revoked_at: "2026-09-01T12:10:00.000Z" },
+  it("A sender-deleted message remains as a row without removed text", () => {
+    const deleted = threeMessages()[0] as MensagemParaPdf;
+    const rowsLocal = linhasDoHistorico(conversation, [
+      { ...deleted, body: "o texto que a pessoa apagou", revoked_at: "2026-09-01T12:10:00.000Z" },
     ], { t });
 
-    expect(linhas).toHaveLength(1);
-    expect(linhas[0]?.texto).toBe("Message deleted by the author.");
-    expect(linhas[0]?.texto).not.toContain("o texto que a pessoa apagou");
+    expect(rowsLocal).toHaveLength(1);
+    expect(rowsLocal[0]?.texto).toBe("Message deleted by the author.");
+    expect(rowsLocal[0]?.texto).not.toContain("o texto que a pessoa apagou");
   });
 
-  it("GET com papel errado (viewer) devolve 403 e não toca no banco", async () => {
+  it("GET with viewer role returns 403 without database access", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("forbidden_role", "Insufficient permission. Requires role >= agent.", 403, {
@@ -349,21 +337,19 @@ describe("conversas/exporta-pdf", () => {
       }),
     } as never);
 
-    const { GET } = await rota();
-    const res = await GET(requisicao(), ctx());
+    const { GET } = await route();
+    const res = await GET(request(), ctx());
 
     expect(res.status).toBe(403);
-    // Gate antes de qualquer leitura: sem papel não há client, não há query,
-    // não há render — nada do histórico chega a ser buscado.
     expect(createClient).not.toHaveBeenCalled();
   });
 
-  it("GET com papel certo devolve o PDF baixável, datado no nome, e audita sem PII", async () => {
-    permitir();
-    vi.mocked(createClient).mockResolvedValue(clienteFalso() as never);
+  it("GET with the correct role returns a downloadable dated PDF and audits without PII", async () => {
+    allow();
+    vi.mocked(createClient).mockResolvedValue(customerFake() as never);
 
-    const { GET } = await rota();
-    const res = await GET(requisicao(), ctx());
+    const { GET } = await route();
+    const res = await GET(request(), ctx());
 
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe("application/pdf");
@@ -372,15 +358,14 @@ describe("conversas/exporta-pdf", () => {
     );
     expect(res.headers.get("Cache-Control")).toBe("no-store");
 
-    const texto = await extractPdfText(Buffer.from(await res.arrayBuffer()));
-    expect(texto).toContain("Primeira mensagem do cliente");
-    expect(texto).toContain("José da Silva · 01/09/2026 09:00 · received");
-    expect(texto).toContain("Ana Souza · 01/09/2026 09:05 · sent");
+    const textLocal3 = await extractPdfText(Buffer.from(await res.arrayBuffer()));
+    expect(textLocal3).toContain("Primeira mensagem do cliente");
+    expect(textLocal3).toContain("José da Silva · 01/09/2026 09:00 · received");
+    expect(textLocal3).toContain("Ana Souza · 01/09/2026 09:05 · sent");
 
-    // Audit: quem, qual conversa e QUANTAS linhas — nunca o corpo da mensagem.
     expect(audit).toHaveBeenCalledWith({
       action: "conversation.exported",
-      actorUserId: ATENDENTE_ID,
+      actorUserId: ATTENDANT_ID,
       organizationId: ORG_ID,
       resourceType: "conversation",
       resourceId: CONV_ID,
@@ -389,91 +374,86 @@ describe("conversas/exporta-pdf", () => {
     });
   });
 
-  it("GET pedindo outro formato não devolve PDF em silêncio: 422", async () => {
-    permitir();
+  it("GET requesting another format returns 422 instead of silently returning PDF", async () => {
+    allow();
 
-    const { GET } = await rota();
-    const res = await GET(requisicao("formato=csv"), ctx());
+    const { GET } = await route();
+    const res = await GET(request("formato=csv"), ctx());
 
     expect(res.status).toBe(422);
     expect(createClient).not.toHaveBeenCalled();
   });
-  it("contato anonimizado: o PDF e o nome do arquivo saem com o rótulo anônimo, nunca o nome antigo", async () => {
-    permitir();
-    // O estado que `fn_lgpd_cascade_redact_contact` deixa no banco: nome e
-    // display_name viram o rótulo, telefone some, corpo e metadata redigidos.
+  it("An anonymized contact uses the anonymous label in PDF and filename, never the old name", async () => {
+    allow();
     vi.mocked(createClient).mockResolvedValue(
-      clienteFalso((tabelas) => {
-        tabelas.contacts = [
+      customerFake((tablesLocal2) => {
+        tablesLocal2.contacts = [
           {
-            id: CONTATO_ID,
+            id: CONTACT_ID,
             organization_id: ORG_ID,
             name: "Cliente Anonimizado #7",
             display_name: "Cliente Anonimizado #7",
             phone_number: null,
           },
         ];
-        tabelas.messages = (tabelas.messages ?? []).map((m) => ({ ...m, body: "[mensagem anonimizada]", metadata: {} }));
+        tablesLocal2.messages = (tablesLocal2.messages ?? []).map((m) => ({ ...m, body: "[mensagem anonimizada]", metadata: {} }));
       }) as never,
     );
 
-    const { GET } = await rota();
-    const res = await GET(requisicao(), ctx());
+    const { GET } = await route();
+    const res = await GET(request(), ctx());
 
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Disposition")).toMatch(/filename="historico-conversa-cliente-anonimizado-7-/);
-    const texto = await extractPdfText(Buffer.from(await res.arrayBuffer()));
-    expect(texto).toContain("Cliente Anonimizado #7");
-    expect(texto).toContain("[mensagem anonimizada]");
-    expect(texto).not.toContain("José");
-    expect(texto).not.toContain("99999");
-    expect(texto).not.toContain("Primeira mensagem do cliente");
+    const textLocal4 = await extractPdfText(Buffer.from(await res.arrayBuffer()));
+    expect(textLocal4).toContain("Cliente Anonimizado #7");
+    expect(textLocal4).toContain("[mensagem anonimizada]");
+    expect(textLocal4).not.toContain("José");
+    expect(textLocal4).not.toContain("99999");
+    expect(textLocal4).not.toContain("Primeira mensagem do cliente");
   });
 
-  it("o rodapé e o 'em' do cabeçalho passam pela tradução, sem frase fixa em português", async () => {
-    // Um `t` que TRADUZ de fato: com a identidade, uma frase escrita fixa no
-    // render sairia igual e o caso passaria sem provar nada.
-    const emIngles: Record<string, string> = {
+  it("Footer and header date prefix are translated without fixed Portuguese wording", async () => {
+    const inEnglish: Record<string, string> = {
       "página {atual} de {total}": "page {atual} of {total}",
       "{quem} em {quando}": "{quem} on {quando}",
     };
-    const pdf = await montarPdfDaConversa(clienteFalso(), ORG_ID, conversa, mensagensDe3(), {
-      t: (texto: string) => emIngles[texto] ?? texto,
+    const pdf = await montarPdfDaConversa(customerFake(), ORG_ID, conversation, threeMessages(), {
+      t: (textLocal5: string) => inEnglish[textLocal5] ?? textLocal5,
       exportadoPor: "Carlos Supervisor",
       geradoEm: "2026-10-03T15:30:00.000Z",
     });
     expect(pdf.ok).toBe(true);
     if (!pdf.ok) return;
-    const texto = await extractPdfText(pdf.buffer);
-    expect(texto).toContain("page 1 of 1");
-    expect(texto).not.toContain("página 1 de 1");
-    expect(texto).toContain("Carlos Supervisor on 03/10/2026 12:30");
-    expect(texto).not.toContain("Carlos Supervisor em");
+    const textLocal6 = await extractPdfText(pdf.buffer);
+    expect(textLocal6).toContain("page 1 of 1");
+    expect(textLocal6).not.toContain("página 1 de 1");
+    expect(textLocal6).toContain("Carlos Supervisor on 03/10/2026 12:30");
+    expect(textLocal6).not.toContain("Carlos Supervisor em");
   });
 
-  it("GET além do teto de exportações devolve 429 com Retry-After e não lê o banco", async () => {
-    permitir();
+  it("GET exceeding export limits returns 429 with Retry-After without reading the database", async () => {
+    allow();
     vi.mocked(checkRateLimit).mockResolvedValueOnce({ allowed: false, count: 6, limit: 5, window_sec: 60 });
 
-    const { GET } = await rota();
-    const res = await GET(requisicao(), ctx());
+    const { GET } = await route();
+    const res = await GET(request(), ctx());
 
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("60");
-    // Pedido já barrado pela pessoa não gasta o minuto da organização.
     expect(checkRateLimit).toHaveBeenCalledTimes(1);
     expect(createClient).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("GET com a pessoa dentro do teto mas a organização fora devolve 429 pelo teto da organização", async () => {
-    permitir();
+  it("GET within the person limit but beyond the organization limit returns organization-level 429", async () => {
+    allow();
     vi.mocked(checkRateLimit)
       .mockResolvedValueOnce({ allowed: true, count: 1, limit: 5, window_sec: 60 })
       .mockResolvedValueOnce({ allowed: false, count: 21, limit: 20, window_sec: 60 });
 
-    const { GET } = await rota();
-    const res = await GET(requisicao(), ctx());
+    const { GET } = await route();
+    const res = await GET(request(), ctx());
 
     expect(res.status).toBe(429);
     expect(res.headers.get("X-RateLimit-Limit")).toBe("20");
@@ -482,21 +462,21 @@ describe("conversas/exporta-pdf", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("GET com falha ao ler o contato devolve 500 em vez de um PDF sem nome", async () => {
-    permitir();
-    vi.mocked(createClient).mockResolvedValue(clienteFalso(() => {}, "contacts") as never);
+  it("Contact-read failure returns 500 instead of a nameless PDF", async () => {
+    allow();
+    vi.mocked(createClient).mockResolvedValue(customerFake(() => {}, "contacts") as never);
 
-    const { GET } = await rota();
-    const res = await GET(requisicao(), ctx());
+    const { GET } = await route();
+    const res = await GET(request(), ctx());
 
     expect(res.status).toBe(500);
     expect(audit).not.toHaveBeenCalled();
   });
-  it("o aviso de corte aparece só quando a conversa PASSA do limite, e as mais antigas é que saem", async () => {
-    const AVISO = "Note: this conversation exceeds the message limit per file";
-    const conversaCom = (n: number) =>
-      clienteFalso((tabelas) => {
-        tabelas.messages = Array.from({ length: n }, (_, i) => ({
+  it("Truncation notice appears only ABOVE the limit and oldest messages are removed", async () => {
+    const NOTICE = "Note: this conversation exceeds the message limit per file";
+    const conversationWith = (n: number) =>
+      customerFake((tablesLocal3) => {
+        tablesLocal3.messages = Array.from({ length: n }, (_, i) => ({
           id: `g${String(i).padStart(4, "0")}`,
           organization_id: ORG_ID,
           conversation_id: CONV_ID,
@@ -510,30 +490,28 @@ describe("conversas/exporta-pdf", () => {
           metadata: {},
         }));
       });
-    const { GET } = await rota();
-    permitir();
+    const { GET } = await route();
+    allow();
 
-    // Exatamente no limite: a conversa inteira cabe, e o PDF não pode dizer que cortou.
-    vi.mocked(createClient).mockResolvedValue(conversaCom(LIMITE_DE_MENSAGENS) as never);
-    const cheia = await GET(requisicao(), ctx());
-    expect(cheia.status).toBe(200);
-    expect(await extractPdfText(Buffer.from(await cheia.arrayBuffer()))).not.toContain(AVISO);
+    vi.mocked(createClient).mockResolvedValue(conversationWith(LIMITE_DE_MENSAGENS) as never);
+    const full = await GET(request(), ctx());
+    expect(full.status).toBe(200);
+    expect(await extractPdfText(Buffer.from(await full.arrayBuffer()))).not.toContain(NOTICE);
 
-    // Uma a mais: avisa, leva as LIMITE mais recentes e a mais antiga fica de fora.
     vi.mocked(audit).mockClear();
-    vi.mocked(createClient).mockResolvedValue(conversaCom(LIMITE_DE_MENSAGENS + 1) as never);
-    const cortada = await GET(requisicao(), ctx());
-    const texto = await extractPdfText(Buffer.from(await cortada.arrayBuffer()));
-    expect(texto).toContain(AVISO);
-    expect(texto).toContain(`mensagem numero ${LIMITE_DE_MENSAGENS}`);
-    expect(texto).not.toContain("mensagem numero 0");
+    vi.mocked(createClient).mockResolvedValue(conversationWith(LIMITE_DE_MENSAGENS + 1) as never);
+    const truncated = await GET(request(), ctx());
+    const textLocal7 = await extractPdfText(Buffer.from(await truncated.arrayBuffer()));
+    expect(textLocal7).toContain(NOTICE);
+    expect(textLocal7).toContain(`mensagem numero ${LIMITE_DE_MENSAGENS}`);
+    expect(textLocal7).not.toContain("mensagem numero 0");
     expect(vi.mocked(audit).mock.calls[0]?.[0]).toMatchObject({ metadata: { mensagens: LIMITE_DE_MENSAGENS } });
   }, 60_000);
 
-  it("a importação tardia conserva o atendimento recente e a mensagem sem data de envio", async () => {
-    permitir();
-    vi.mocked(createClient).mockResolvedValue(clienteFalso((tabelas) => {
-      const comum = {
+  it("Late import preserves recent service and messages without send timestamps", async () => {
+    allow();
+    vi.mocked(createClient).mockResolvedValue(customerFake((tablesLocal4) => {
+      const common = {
         organization_id: ORG_ID,
         conversation_id: CONV_ID,
         direction: "inbound",
@@ -544,9 +522,9 @@ describe("conversas/exporta-pdf", () => {
         edited_at: null,
         revoked_at: null,
       };
-      tabelas.messages = [
+      tablesLocal4.messages = [
         ...Array.from({ length: LIMITE_DE_MENSAGENS }, (_, i) => ({
-          ...comum,
+          ...common,
           id: `importada-${i}`,
           body: `Mensagem antiga importada ${i}`,
           sent_at: new Date(Date.parse("2026-01-01T12:00:00.000Z") + i * 60_000).toISOString(),
@@ -554,7 +532,7 @@ describe("conversas/exporta-pdf", () => {
           metadata: { historico_importado: "true" },
         })),
         {
-          ...comum,
+          ...common,
           id: "recente",
           body: "ATENDIMENTO MAIS RECENTE SINTETICO",
           sent_at: "2026-11-11T12:00:00.000Z",
@@ -562,7 +540,7 @@ describe("conversas/exporta-pdf", () => {
           metadata: {},
         },
         {
-          ...comum,
+          ...common,
           id: "sem-envio",
           body: "AGUARDANDO ENVIO SINTETICO",
           sent_at: null,
@@ -571,45 +549,45 @@ describe("conversas/exporta-pdf", () => {
         },
       ];
     }) as never);
-    const { GET } = await rota();
+    const { GET } = await route();
 
-    const res = await GET(requisicao(), ctx());
+    const res = await GET(request(), ctx());
     expect(res.status).toBe(200);
-    const texto = await extractPdfText(Buffer.from(await res.arrayBuffer()));
+    const textLocal8 = await extractPdfText(Buffer.from(await res.arrayBuffer()));
 
-    expect(texto).toContain("ATENDIMENTO MAIS RECENTE SINTETICO");
-    expect(texto).toContain("AGUARDANDO ENVIO SINTETICO");
-    expect(texto).not.toContain("Mensagem antiga importada 0");
-    expect(texto).toContain("this conversation exceeds the message limit per file — only the most recent ones are included in this history.");
+    expect(textLocal8).toContain("ATENDIMENTO MAIS RECENTE SINTETICO");
+    expect(textLocal8).toContain("AGUARDANDO ENVIO SINTETICO");
+    expect(textLocal8).not.toContain("Mensagem antiga importada 0");
+    expect(textLocal8).toContain("this conversation exceeds the message limit per file — only the most recent ones are included in this history.");
     expect(vi.mocked(audit).mock.calls.at(-1)?.[0]).toMatchObject({
       metadata: { mensagens: LIMITE_DE_MENSAGENS },
     });
   }, 60_000);
 
-  it("a confirmação de envio entre as leituras entra uma vez, com o instante confirmado", async () => {
-    permitir();
-    let pendente: Linha;
-    vi.mocked(createClient).mockResolvedValue(clienteFalso(
-      (tabelas) => {
-        pendente = tabelas.messages![1]!;
-        pendente.sent_at = null;
+  it("Send confirmation arriving between reads appears once with the confirmed timestamp", async () => {
+    allow();
+    let pending: Row;
+    vi.mocked(createClient).mockResolvedValue(customerFake(
+      (tablesLocal5) => {
+        pending = tablesLocal5.messages![1]!;
+        pending.sent_at = null;
       },
       null,
-      (tabela, filtros) => {
-        if (tabela === "messages" && filtros.some(([coluna, valor]) => coluna === "sent_at" && valor === null)) {
-          pendente.sent_at = "2026-09-01T12:06:00.000Z";
+      (tableLocal3, filtersLocal2) => {
+        if (tableLocal3 === "messages" && filtersLocal2.some(([columnLocal3, valueLocal3]) => columnLocal3 === "sent_at" && valueLocal3 === null)) {
+          pending.sent_at = "2026-09-01T12:06:00.000Z";
         }
       },
     ) as never);
-    const { GET } = await rota();
+    const { GET } = await route();
 
-    const res = await GET(requisicao(), ctx());
-    const texto = await extractPdfText(Buffer.from(await res.arrayBuffer()));
+    const res = await GET(request(), ctx());
+    const textLocal9 = await extractPdfText(Buffer.from(await res.arrayBuffer()));
 
     expect(res.status).toBe(200);
-    expect(texto.match(/Segunda mensagem do cliente/g)).toHaveLength(1);
-    expect(texto.indexOf("Segunda mensagem do cliente")).toBeGreaterThan(
-      texto.indexOf("Terceira mensagem do atendente"),
+    expect(textLocal9.match(/Segunda mensagem do cliente/g)).toHaveLength(1);
+    expect(textLocal9.indexOf("Segunda mensagem do cliente")).toBeGreaterThan(
+      textLocal9.indexOf("Terceira mensagem do atendente"),
     );
     expect(vi.mocked(audit).mock.calls.at(-1)?.[0]).toMatchObject({
       metadata: { mensagens: 3 },

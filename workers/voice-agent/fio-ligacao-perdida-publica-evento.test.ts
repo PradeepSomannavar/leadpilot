@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
 const fakes = vi.hoisted(() => ({
-  chamadas: [] as Linha[],
-  eventos: [] as Linha[],
+  chamadas: [] as Row[],
+  eventos: [] as Row[],
   roteamento: {
     organization_id: "org-do-fio",
     routing_mode: "ai",
@@ -15,44 +15,44 @@ const fakes = vi.hoisted(() => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      if (tabela === "event_log") {
+    from: (table: string) => {
+      if (table === "event_log") {
         return {
-          insert: async (linha: Linha) => {
-            fakes.eventos.push(linha);
+          insert: async (row: Row) => {
+            fakes.eventos.push(row);
             return { data: null, error: null };
           },
         };
       }
       return {
-        insert: (linha: Linha) => {
-          const gravada = { id: `chamada-${fakes.chamadas.length + 1}`, ...linha };
-          fakes.chamadas.push(gravada);
-          const resultado = { data: gravada, error: null };
+        insert: (row: Row) => {
+          const recorded = { id: `chamada-${fakes.chamadas.length + 1}`, ...row };
+          fakes.chamadas.push(recorded);
+          const result = { data: recorded, error: null };
           return {
-            select: () => ({ single: async () => resultado }),
-            then: (ok: (r: unknown) => unknown) => Promise.resolve(resultado).then(ok),
+            select: () => ({ single: async () => result }),
+            then: (ok: (r: unknown) => unknown) => Promise.resolve(result).then(ok),
           };
         },
-        update: (mudanca: Linha) => {
-          const filtros: Array<(l: Linha) => boolean> = [];
-          const consulta = {
-            in: (col: string, valores: unknown[]) => {
-              filtros.push((l) => valores.includes(l[col]));
-              return consulta;
+        update: (change: Row) => {
+          const filters: Array<(l: Row) => boolean> = [];
+          const query = {
+            in: (col: string, values: unknown[]) => {
+              filters.push((l) => values.includes(l[col]));
+              return query;
             },
-            eq: (col: string, valor: unknown) => {
-              filtros.push((l) => l[col] === valor);
-              return consulta;
+            eq: (col: string, value: unknown) => {
+              filters.push((l) => l[col] === value);
+              return query;
             },
-            select: () => consulta,
+            select: () => query,
             maybeSingle: async () => {
-              const alvo = fakes.chamadas.filter((l) => filtros.every((f) => f(l)));
-              for (const l of alvo) Object.assign(l, mudanca);
-              return { data: alvo[0] ? { ...alvo[0] } : null, error: null };
+              const target = fakes.chamadas.filter((l) => filters.every((f) => f(l)));
+              for (const l of target) Object.assign(l, change);
+              return { data: target[0] ? { ...target[0] } : null, error: null };
             },
           };
-          return consulta;
+          return query;
         },
       };
     },
@@ -82,35 +82,35 @@ vi.mock("@/lib/organizacao/operante", () => ({ ehOperante: () => true }));
 
 import { handleChannelDestroyed, handleStasisStart } from "./index";
 
-const CANAL_NATIVO = "1789081888.5";
-const TELEFONE_DE_QUEM_LIGA = "27992759009";
+const CHANNEL_NATIVE = "1789081888.5";
+const PHONE_OF_WHO_LEAGUE = "27992759009";
 
 beforeEach(() => {
   fakes.chamadas = [];
   fakes.eventos = [];
 });
 
-async function recebidaTocando() {
+async function receivedTocando() {
   await handleStasisStart({
     type: "StasisStart",
     channel: {
-      id: CANAL_NATIVO,
+      id: CHANNEL_NATIVE,
       dialplan: { exten: "552731912377" },
-      caller: { number: TELEFONE_DE_QUEM_LIGA },
+      caller: { number: PHONE_OF_WHO_LEAGUE },
     },
   } as never);
 }
 
-describe("fio: a ligação recebida sem atendimento vira evento", () => {
-  it("o ChannelDestroyed da recebida tocando publica voice_call.missed com contato e número", async () => {
-    await recebidaTocando();
+describe("wire: a call received without answer becomes an event", () => {
+  it("ChannelDestroyed of incoming ringing publishes voice_call.missed with contact and number", async () => {
+    await receivedTocando();
     expect(fakes.chamadas).toHaveLength(1);
 
     const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
     try {
       await handleChannelDestroyed({
         type: "ChannelDestroyed",
-        channel: { id: CANAL_NATIVO },
+        channel: { id: CHANNEL_NATIVE },
         cause_txt: "Normal Clearing",
       } as never);
     } finally {
@@ -122,33 +122,33 @@ describe("fio: a ligação recebida sem atendimento vira evento", () => {
     expect(fakes.eventos[0]).toMatchObject({
       organization_id: "org-do-fio",
       event_type: "voice_call.missed",
-      // O motor hidrata `context.contact` pela linha do evento; sem
-      // `entity_kind='contact'` a regra não teria contato nenhum.
+
+
       entity_kind: "contact",
       entity_id: "contato-do-fio",
     });
     expect(fakes.eventos[0]!.payload).toMatchObject({
       contact_id: "contato-do-fio",
       call_id: "chamada-1",
-      peer_phone: TELEFONE_DE_QUEM_LIGA,
+      peer_phone: PHONE_OF_WHO_LEAGUE,
     });
   });
 
-  it("CONTROLE: a recebida ATENDIDA não publica o evento", async () => {
-    await recebidaTocando();
+  it("CONTROL: the received ATTENDED does not publish the event", async () => {
+    await receivedTocando();
     fakes.chamadas[0]!.status = "connected";
 
     await handleChannelDestroyed({
       type: "ChannelDestroyed",
-      channel: { id: CANAL_NATIVO },
+      channel: { id: CHANNEL_NATIVE },
     } as never);
 
     expect(fakes.chamadas[0]).toMatchObject({ status: "connected" });
     expect(fakes.eventos).toHaveLength(0);
   });
 
-  it("CONTROLE: a ligação FEITA que toca e cai não é 'perdida' e não publica", async () => {
-    const canalDaFeita = "7aba2d23-3b56-494f-a486-952cb4a0071d";
+  it("CONTROL: the DONE connection that rings and drops is not 'lost' and does not publish", async () => {
+    const channelOfDone = "7aba2d23-3b56-494f-a486-952cb4a0071d";
     fakes.chamadas.push({
       id: "feita",
       organization_id: "org-do-fio",
@@ -156,14 +156,14 @@ describe("fio: a ligação recebida sem atendimento vira evento", () => {
       status: "ringing",
       peer_phone: "27999998888",
       contact_id: "contato-da-feita",
-      asterisk_channel_id: canalDaFeita,
+      asterisk_channel_id: channelOfDone,
     });
 
     const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
     try {
       await handleChannelDestroyed({
         type: "ChannelDestroyed",
-        channel: { id: canalDaFeita },
+        channel: { id: channelOfDone },
       } as never);
     } finally {
       info.mockRestore();
@@ -173,14 +173,14 @@ describe("fio: a ligação recebida sem atendimento vira evento", () => {
     expect(fakes.eventos).toHaveLength(0);
   });
 
-  it("chamada que já estava encerrada (recusa pela tela) não publica de novo", async () => {
-    await recebidaTocando();
+  it("call that was already closed (refusal via screen) does not publish again", async () => {
+    await receivedTocando();
     fakes.chamadas[0]!.status = "ended";
     fakes.chamadas[0]!.end_reason = "declined_by_user";
 
     await handleChannelDestroyed({
       type: "ChannelDestroyed",
-      channel: { id: CANAL_NATIVO },
+      channel: { id: CHANNEL_NATIVE },
     } as never);
 
     expect(fakes.eventos).toHaveLength(0);

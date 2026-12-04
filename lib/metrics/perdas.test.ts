@@ -2,114 +2,114 @@ import { describe, it, expect } from "vitest";
 
 import { agruparPerdas, type PerdaLinha } from "./perdas";
 
-function linha(parcial: Partial<PerdaLinha>): PerdaLinha {
+function row(partial: Partial<PerdaLinha>): PerdaLinha {
   return {
     lost_reason: null,
     lost_from_stage_id: null,
     value_cents: null,
     currency: null,
-    ...parcial,
+    ...partial,
   };
 }
 
 describe("agruparPerdas (#1537)", () => {
-  it("agrupa por motivo e pela categoria resolvida no funil", () => {
-    const linhas = [
-      linha({ lost_reason: "price", pipeline_id: "f1" }),
-      linha({ lost_reason: "price", pipeline_id: "f1" }),
-      linha({ lost_reason: "Não tinha o perfil", pipeline_id: "f1" }),
+  it("agrupa by reason and by the categoria resolvida in the funil", () => {
+    const rows = [
+      row({ lost_reason: "price", pipeline_id: "f1" }),
+      row({ lost_reason: "price", pipeline_id: "f1" }),
+      row({ lost_reason: "Não tinha o perfil", pipeline_id: "f1" }),
     ];
-    const relatorio = agruparPerdas(linhas, {
+    const report = agruparPerdas(rows, {
       settingsPorFunil: {
         f1: { lost_reasons: [{ label: "Não tinha o perfil", categoria: "Mérito" }] },
       },
     });
 
-    expect(relatorio.porMotivo).toEqual([
+    expect(report.porMotivo).toEqual([
       { chave: "price", quantidade: 2 },
       { chave: "Não tinha o perfil", quantidade: 1 },
     ]);
-    expect(relatorio.porCategoria).toEqual([
+    expect(report.porCategoria).toEqual([
       { chave: "Nós", quantidade: 2 },
       { chave: "Mérito", quantidade: 1 },
     ]);
-    expect(relatorio.total).toBe(3);
+    expect(report.total).toBe(3);
   });
 
-  it("a MESMA categoria pode ser resolvida funil a funil (pipeline_id importa)", () => {
-    const linhas = [
-      linha({ lost_reason: "Price", pipeline_id: "f1" }),
-      linha({ lost_reason: "Price", pipeline_id: "f2" }),
+  it("the MESMA categoria pode ser resolvida funil the funil (pipeline_id importa)", () => {
+    const rows = [
+      row({ lost_reason: "Price", pipeline_id: "f1" }),
+      row({ lost_reason: "Price", pipeline_id: "f2" }),
     ];
-    const relatorio = agruparPerdas(linhas, {
+    const report = agruparPerdas(rows, {
       settingsPorFunil: {
         f1: { lost_reasons: [{ label: "Price", categoria: "Concorrência" }] },
         f2: { lost_reasons: ["Price"] },
       },
     });
-    // f2 cadastrou "Preço" como TEXTO PURO e não é canônico (`price` é): sem
-    // categoria declarada ele fica no balde honesto, sem puxar regra de outro.
-    expect(relatorio.porCategoria).toEqual([
+
+
+    expect(report.porCategoria).toEqual([
       { chave: "Concorrência", quantidade: 1 },
       { chave: "No category", quantidade: 1 },
     ]);
   });
 
-  it("transferência entre funis não entra no relatório nem no total (0266)", () => {
-    const relatorio = agruparPerdas([
-      linha({ lost_reason: "moved_to_another_pipeline", value_cents: 500, currency: "BRL" }),
-      linha({ lost_reason: "price", value_cents: 100, currency: "BRL" }),
+  it("transferência between funis nãthe enters in the relatório nem in the total (0266)", () => {
+    const report = agruparPerdas([
+      row({ lost_reason: "moved_to_another_pipeline", value_cents: 500, currency: "BRL" }),
+      row({ lost_reason: "price", value_cents: 100, currency: "BRL" }),
     ]);
-    expect(relatorio.total).toBe(1);
-    expect(relatorio.porMotivo).toEqual([{ chave: "price", quantidade: 1 }]);
-    expect(relatorio.porMoeda).toEqual([{ moeda: "BRL", quantidade: 1, valor_cents: 100 }]);
+    expect(report.total).toBe(1);
+    expect(report.porMotivo).toEqual([{ chave: "price", quantidade: 1 }]);
+    expect(report.porMoeda).toEqual([{ moeda: "BRL", quantidade: 1, valor_cents: 100 }]);
   });
 
-  it("sem motivo e sem categoria viram rótulos honestos, não some da soma", () => {
-    const relatorio = agruparPerdas([linha({})], {});
-    expect(relatorio.porMotivo).toEqual([{ chave: "No reason recorded", quantidade: 1 }]);
-    expect(relatorio.porCategoria).toEqual([{ chave: "No category", quantidade: 1 }]);
-    expect(relatorio.porEtapa).toEqual([{ chave: "Unknown stage", quantidade: 1 }]);
+  it("without reason and without categoria viram rótulos honestos, nãthe some of the soma", () => {
+    const report = agruparPerdas([row({})], {});
+    expect(report.porMotivo).toEqual([{ chave: "No reason recorded", quantidade: 1 }]);
+    expect(report.porCategoria).toEqual([{ chave: "No category", quantidade: 1 }]);
+    expect(report.porEtapa).toEqual([{ chave: "Unknown stage", quantidade: 1 }]);
   });
 
-  it("valor NUNCA mistura moedas: cada balde é o da própria moeda", () => {
-    const linhas = [
-      linha({ lost_reason: "price", value_cents: 120_00, currency: "BRL" }),
-      linha({ lost_reason: "price", value_cents: 90_00, currency: "USD" }),
-      linha({ lost_reason: "price", value_cents: 40_00, currency: null }),
-      linha({ lost_reason: "price", value_cents: 10_00, currency: "BRL" }),
+  it("valor NEVER mistura moedas: each balde é the of the própria moeda", () => {
+    const rows = [
+      row({ lost_reason: "price", value_cents: 120_00, currency: "BRL" }),
+      row({ lost_reason: "price", value_cents: 90_00, currency: "USD" }),
+      row({ lost_reason: "price", value_cents: 40_00, currency: null }),
+      row({ lost_reason: "price", value_cents: 10_00, currency: "BRL" }),
     ];
-    const relatorio = agruparPerdas(linhas, {});
+    const report = agruparPerdas(rows, {});
 
-    expect(relatorio.porMoeda).toEqual([
+    expect(report.porMoeda).toEqual([
       { moeda: "BRL", quantidade: 2, valor_cents: 130_00 },
       { moeda: "USD", quantidade: 1, valor_cents: 90_00 },
       { moeda: "no currency", quantidade: 1, valor_cents: 40_00 },
     ]);
-    // Não existe campo "total geral" de valor — a soma das moedas não é número.
-    expect(Object.keys(relatorio)).not.toContain("valor_total");
+
+    expect(Object.keys(report)).not.toContain("valor_total");
   });
 
-  it("a etapa de saída vira nome quando existe e id quando o nome não veio", () => {
-    const relatorio = agruparPerdas(
+  it("the etapa of saíof the vira name when existe and id when the name nãthe veio", () => {
+    const report = agruparPerdas(
       [
-        linha({ lost_from_stage_id: "s1" }),
-        linha({ lost_from_stage_id: "s1" }),
-        linha({ lost_from_stage_id: "s2" }),
+        row({ lost_from_stage_id: "s1" }),
+        row({ lost_from_stage_id: "s1" }),
+        row({ lost_from_stage_id: "s2" }),
       ],
       { etapas: { s1: "Sent proposal" } },
     );
-    expect(relatorio.porEtapa).toEqual([
+    expect(report.porEtapa).toEqual([
       { chave: "Sent proposal", quantidade: 2 },
       { chave: "s2", quantidade: 1 },
     ]);
   });
 
-  it("ordena do maior para o menor, com desempate alfabético estável", () => {
-    const relatorio = agruparPerdas(
-      [linha({ lost_reason: "b" }), linha({ lost_reason: "a" }), linha({ lost_reason: "b" })],
+  it("ordena of the maior for the menor, with desempate alfabético estável", () => {
+    const report = agruparPerdas(
+      [row({ lost_reason: "b" }), row({ lost_reason: "a" }), row({ lost_reason: "b" })],
       {},
     );
-    expect(relatorio.porMotivo.map((c) => c.chave)).toEqual(["b", "a"]);
+    expect(report.porMotivo.map((c) => c.chave)).toEqual(["b", "a"]);
   });
 });

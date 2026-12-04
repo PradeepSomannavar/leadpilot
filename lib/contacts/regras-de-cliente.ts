@@ -1,10 +1,8 @@
-/** AS REGRAS QUE DECIDEM "É CLIENTE?" — lidas do banco de UMA vez (#3644). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 import { regrasDeCliente, type RegrasDeCliente } from "@/lib/schemas/settings";
 
-/** O estado de uma organização que nunca configurou nada — e o de toda falha. */
 export const REGRAS_DE_CLIENTE_PADRAO: RegrasDeCliente = {
   pelaAgenda: false,
   pelaVenda: false,

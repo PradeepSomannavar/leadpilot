@@ -1,14 +1,14 @@
-# Evidências de segurança — vocabulário de etiquetas paginado
+# Security evidence — paginated tag vocabulary
 
-Escopo: complemento do PR #2855, revisão em 2026-10-14. Destino: núcleo; paginação/busca atende o vocabulário comum sem dependência paga ou configuração nova. Dados exclusivamente fictícios. Esta é evidência de regressão focada, não resultado de scanner/SARIF nem auditoria global.
+Scope: supplement to PR #2855, revised 2026-10-14. Destination: core; pagination/search serves the shared vocabulary without a paid dependency or new configuration. Exclusively fictitious data. This is focused regression evidence, not scanner/SARIF results or a global audit.
 
-## Superfície e ameaças
+## Surface and threats
 
-- `hooks/contacts/useContactTagVocabulary.ts` e `hooks/inbox/useConversationTags.ts`: separar cache por organização/busca; impedir que a busca injete parâmetros adicionais; propagar recusa do servidor.
-- Rotas de sugestões e gerência: organização vem da sessão autorizada, não da query. A gerência mantém o gate manager e a política MFA existente; sugestões mantêm viewer. RPC usa cliente de sessão.
-- `fn_vocabulario_de_tags_pagina`: SECURITY INVOKER, RLS vigente, grants explícitos sem execução anon; paginação limitada. Busca é texto literal, não SQL dinâmico nem wildcard.
+- `hooks/contacts/useContactTagVocabulary.ts` and `hooks/inbox/useConversationTags.ts`: separate cache by organization/search; prevent the search from injecting additional parameters; propagate refusal from the server.
+- Suggestions and management routes: organization comes from the authorized session, not the query. Management maintains the gate manager and existing MFA policy; suggestions keep viewer. RPC uses session client.
+- `fn_vocabulario_de_tags_pagina`: SECURITY INVOKER, RLS in effect, explicit grants without anon execution; limited pagination. Search is literal text, not dynamic SQL or wildcard.
 
-## Execuções reproduzíveis
+## Reproducible runs
 
 ```sh
 pnpm exec vitest run --project produto tests/unit/tags-vocabulary.security.test.ts tests/unit/tags-busca-api.test.ts tests/unit/tags-paginadas-schema.test.ts
@@ -17,22 +17,22 @@ pnpm typecheck
 pnpm exec eslint tests/unit/tags-vocabulary.security.test.ts
 ```
 
-Resultados na revisão: 20 testes unitários passaram; cinco invariantes de banco passaram com baseline install + update no PostgreSQL 15 descartável; typecheck e lint do arquivo novo passaram.
+Review results: 20 unit tests passed; five database invariants passed with baseline install + update in disposable PostgreSQL 15; typecheck and lint of the new file passed.
 
-A recusa `permission denied for function fn_vocabulario_de_tags_pagina` no log da suíte é o teste negativo anon esperado, não falha de instalação.
+The refusal `permission denied for function fn_vocabulario_de_tags_pagina` in the suite log is the expected anon negative test, not installation failure.
 
-| Ameaça | Prova e limite |
+| Threat | Proof and limit |
 | --- | --- |
-| Cache compartilhado entre organizações | Teste dos dois hooks captura opções reais de useQuery e compara chaves de tenants distintos; não é ensaio de troca de sessão no navegador. |
-| Busca injeta organization_id | Hooks usam encodeURIComponent; teste chama queryFn e verifica URL/sinal. Rotas recebem query maliciosa e usam org da sessão. Autenticação é mockada na suíte unitária. |
-| Acesso sem autorização | Teste das três rotas retorna 403 sem RPC. Banco usa identidade authenticated real e outra organização: items vazio, total zero; anon não executa. |
-| Busca/paginação abusiva | Schema recusa busca enorme; banco limita tamanho e corrige offset negativo; % é literal. |
-| Falha aparece como lista vazia | API retorna 500 para banco/contrato inválidos; ambos os hooks propagam rejeição. |
+| Cache shared between organizations | Testing both hooks captures real options from useQuery and compares keys from different tenants; It is not a session switching test in the browser. |
+| Search injects organization_id | Hooks use encodeURIComponent; test calls queryFn and checks URL/signal. Routes receive malicious query and use session org. Authentication is mocked in the unitary suite. |
+| Access without authorization | Testing all three routes returns 403 without RPC. Bank uses real authenticated identity and other organization: items empty, total zero; anon does not execute. |
+| Abusive search/paging | Schema refuses huge search; bank limits size and corrects negative offset; % is literal. |
+| Failure appears as empty list | API returns 500 for invalid bank/contract; both hooks propagate rejection. |
 
 ## Controle negativo
 
-Removida temporariamente `encodeURIComponent` apenas do hook de contatos: o teste de injeção de parâmetro reprovou. Arquivo restaurado e suíte novamente verde. A alteração negativa não integra o commit.
+Temporarily removed `encodeURIComponent` from contacts hook only: parameter injection test failed. Archive restored and suite green again. The negative change is not included in the commit.
 
-## Revisão e limites
+## Review and limits
 
-Não foram adicionados segredos, dependências, endpoints públicos sem autenticação, workflows ou integração externa. Não houve mudança funcional neste complemento: testes e documentação somente. Não é prova end-to-end do proxy/cookie/MFA, varredura de dependências/segredos nem homologação de todas as rotas. A avaliação do bot e os checks obrigatórios do repositório continuam sujeitos à triagem do mantenedor; registrar estas evidências não garante aprovação automática.
+No secrets, dependencies, public endpoints without authentication, workflows or external integration were added. There were no functional changes to this add-on: testing and documentation only. It is not end-to-end proof of proxy/cookie/MFA, scanning of dependencies/secrets or approval of all routes. Bot evaluation and mandatory repository checks remain subject to maintainer screening; Recording this evidence does not guarantee automatic approval.

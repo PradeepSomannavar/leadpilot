@@ -22,50 +22,50 @@ const base: AmbienteDoAparelho = {
   dedo: false,
   temPedido: false,
 };
-const com = (extra: Partial<AmbienteDoAparelho>) => estadoDoApp({ ...base, ...extra });
+const withLocal = (extra: Partial<AmbienteDoAparelho>) => estadoDoApp({ ...base, ...extra });
 
-describe("o que a tela de instalar mostra", () => {
-  it("sem conexão segura não há app, nem com o pedido do navegador na mão", () => {
-    expect(com({ seguro: false, ua: ANDROID, temPedido: true })).toBe("sem-https");
-    expect(com({ seguro: false, ua: IPHONE })).toBe("sem-https");
+describe("Installation screen content", () => {
+  it("Without a secure connection, there is no app even with a browser prompt", () => {
+    expect(withLocal({ seguro: false, ua: ANDROID, temPedido: true })).toBe("sem-https");
+    expect(withLocal({ seguro: false, ua: IPHONE })).toBe("sem-https");
   });
 
-  it("aberto pelo ícone, já é o app", () => {
-    expect(com({ standalone: true, ua: IPHONE })).toBe("instalado");
+  it("Opening from the icon means already installed", () => {
+    expect(withLocal({ standalone: true, ua: IPHONE })).toBe("instalado");
   });
 
-  it("iPhone: passo a passo do Compartilhar; iPad que se diz Mac também", () => {
-    expect(com({ ua: IPHONE, plataforma: "iPhone", toques: 5 })).toBe("iphone");
-    expect(com({ ua: DESKTOP, plataforma: "MacIntel", toques: 5 })).toBe("iphone");
+  it("iPhone uses Share instructions; iPad identifying as Mac also qualifies", () => {
+    expect(withLocal({ ua: IPHONE, plataforma: "iPhone", toques: 5 })).toBe("iphone");
+    expect(withLocal({ ua: DESKTOP, plataforma: "MacIntel", toques: 5 })).toBe("iphone");
   });
 
-  it("Chrome, Firefox e Edge do iPhone também adicionam à tela de início, mas o passo não cita o Safari", () => {
+  it("Chrome, Firefox and Edge on iPhone also add to home screen without mentioning Safari", () => {
     for (const ua of [IPHONE_CHROME, IPHONE_FIREFOX, IPHONE_EDGE]) {
-      expect(com({ ua, plataforma: "iPhone", toques: 5 })).toBe("iphone-outro-navegador");
+      expect(withLocal({ ua, plataforma: "iPhone", toques: 5 })).toBe("iphone-outro-navegador");
     }
   });
 
-  it("navegador de dentro de outro aplicativo não instala: manda abrir no navegador", () => {
-    expect(com({ ua: IPHONE_INSTAGRAM, plataforma: "iPhone", toques: 5, swOk: false })).toBe("iphone-embutido");
-    expect(com({ ua: ANDROID_WEBVIEW, dedo: true })).toBe("android-embutido");
+  it("An embedded browser cannot install and asks to open in a browser", () => {
+    expect(withLocal({ ua: IPHONE_INSTAGRAM, plataforma: "iPhone", toques: 5, swOk: false })).toBe("iphone-embutido");
+    expect(withLocal({ ua: ANDROID_WEBVIEW, dedo: true })).toBe("android-embutido");
   });
 
-  it("https em que o navegador recusou o SW (certificado não reconhecido) também fica sem app", () => {
-    expect(com({ ua: ANDROID, swOk: false, temPedido: true })).toBe("sem-sw");
+  it("HTTPS with rejected service worker due to an untrusted certificate also cannot install", () => {
+    expect(withLocal({ ua: ANDROID, swOk: false, temPedido: true })).toBe("sem-sw");
   });
 
-  it("com o pedido do navegador capturado, há botão", () => {
-    expect(com({ ua: ANDROID, temPedido: true })).toBe("android-botao");
-    expect(com({ ua: DESKTOP, temPedido: true })).toBe("android-botao");
+  it("A captured browser installation prompt enables the button", () => {
+    expect(withLocal({ ua: ANDROID, temPedido: true })).toBe("android-botao");
+    expect(withLocal({ ua: DESKTOP, temPedido: true })).toBe("android-botao");
   });
 
-  it("Android sem pedido: pelo menu; o Chrome em modo computador também conta como celular", () => {
-    expect(com({ ua: ANDROID })).toBe("android-menu");
-    expect(com({ ua: DESKTOP, plataforma: "Linux armv8l", dedo: true, toques: 5 })).toBe("android-menu");
-    expect(com({ ua: DESKTOP, celularPelaDica: true })).toBe("android-menu");
+  it("Android without a prompt uses the menu; desktop-mode Chrome also counts as mobile", () => {
+    expect(withLocal({ ua: ANDROID })).toBe("android-menu");
+    expect(withLocal({ ua: DESKTOP, plataforma: "Linux armv8l", dedo: true, toques: 5 })).toBe("android-menu");
+    expect(withLocal({ ua: DESKTOP, celularPelaDica: true })).toBe("android-menu");
   });
 
-  it("computador sem pedido: abra no celular", () => {
-    expect(com({})).toBe("outro");
+  it("A desktop without a prompt asks to open on mobile", () => {
+    expect(withLocal({})).toBe("outro");
   });
 });

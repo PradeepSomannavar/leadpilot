@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-// Adaptação para módulo opcional: aqui o módulo está LIGADO. O caminho
-// desligado (e a contagem de idas ao banco dele) é medido em `modulo.test.ts`.
 vi.mock("@/lib/revisao-por-km/modulo", () => ({
   revisaoPorKmLigada: vi.fn(async () => true),
   revisaoPorKmLigadaComMemo: vi.fn(async () => true),
@@ -10,14 +8,14 @@ vi.mock("@/lib/revisao-por-km/modulo", () => ({
 import { armarProximaRevisaoNoCard } from "@/lib/revisao-por-km/no-card";
 import { casaNaData } from "@/lib/automation/gatilho-de-data-do-funil";
 
-const CAMPOS_DO_FUNIL = [
+const FIELDS_OF_PIPELINE = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },
   { key: "km_atual", label: "Km atual", type: "number" },
   { key: "proxima_revisao", label: "Próxima revisão", type: "date" },
 ];
 
 const SETTINGS = {
-  fields: CAMPOS_DO_FUNIL,
+  fields: FIELDS_OF_PIPELINE,
   revisao_por_km: {
     campo_retirada: "data_retirada",
     campo_km: "km_atual",
@@ -28,59 +26,57 @@ const SETTINGS = {
   },
 };
 
-function portas(fuso: string | null = "America/Sao_Paulo", falhaNoFuso = false) {
-  const gravados: Array<Record<string, unknown>> = [];
+function entryPoints(timezone: string | null = "America/Sao_Paulo", failureInTimezone = false) {
+  const storedItems: Array<Record<string, unknown>> = [];
   return {
-    gravados,
+    gravados: storedItems,
     portas: {
       fusoDaOrganizacao: vi.fn(async () => {
-        if (falhaNoFuso) throw new Error("organizations indisponível");
-        return fuso;
+        if (failureInTimezone) throw new Error("organizations indisponível");
+        return timezone;
       }),
-      gravarCampos: vi.fn(async (campos: Record<string, unknown>) => {
-        gravados.push(campos);
+      gravarCampos: vi.fn(async (fieldsLocal: Record<string, unknown>) => {
+        storedItems.push(fieldsLocal);
         return true;
       }),
     },
   };
 }
 
-describe("armarProximaRevisaoNoCard", () => {
-  it("grava a data prevista usando o dia da ORGANIZAÇÃO, não o do servidor", async () => {
-    const { portas: p, gravados } = portas();
+describe("Schedule next review on card", () => {
+  it("Saves the projected date using the ORGANIZATION day, not the server day", async () => {
+    const { portas: p, gravados: storedItemsLocal } = entryPoints();
 
-    const resultado = await armarProximaRevisaoNoCard({
+    const result = await armarProximaRevisaoNoCard({
       settings: SETTINGS,
       campos: { data_retirada: "2026-01-01", km_atual: "3000" },
       portas: p,
-      // 01/04/2026 01:00 UTC = 31/03/2026 22:00 em São Paulo.
       agora: new Date("2026-04-01T01:00:00Z"),
     });
 
-    expect(resultado).toMatchObject({ status: "armada", data: "2026-10-25", campo: "proxima_revisao" });
-    expect(gravados).toEqual([{ proxima_revisao: "2026-10-25" }]);
-    // O gatilho de 30 dias dispara no dia certo — 25/09/2026.
+    expect(result).toMatchObject({ status: "armada", data: "2026-10-25", campo: "proxima_revisao" });
+    expect(storedItemsLocal).toEqual([{ proxima_revisao: "2026-10-25" }]);
     expect(casaNaData("2026-10-25", "2026-09-25", 30)).toBe(true);
   });
 
-  it("fuso ilegível não impede a data de ser gravada (cai no padrão do produto)", async () => {
-    const { portas: p, gravados } = portas(null, true);
+  it("Unreadable timezone uses the product default without blocking the date write", async () => {
+    const { portas: p, gravados: storedItemsLocal2 } = entryPoints(null, true);
 
-    const resultado = await armarProximaRevisaoNoCard({
+    const resultLocal = await armarProximaRevisaoNoCard({
       settings: SETTINGS,
       campos: { data_retirada: "2026-01-01", km_atual: "3000" },
       portas: p,
       agora: new Date("2026-04-01T12:00:00Z"),
     });
 
-    expect(resultado).toMatchObject({ status: "armada", data: "2026-10-28" });
-    expect(gravados).toEqual([{ proxima_revisao: "2026-10-28" }]);
+    expect(resultLocal).toMatchObject({ status: "armada", data: "2026-10-28" });
+    expect(storedItemsLocal2).toEqual([{ proxima_revisao: "2026-10-28" }]);
   });
 
-  it("edição que não mexeu no km não grava de novo (nem rearma o aviso)", async () => {
-    const { portas: p, gravados } = portas();
+  it("Editing without mileage changes does not rewrite or rearm", async () => {
+    const { portas: p, gravados: storedItemsLocal3 } = entryPoints();
 
-    const resultado = await armarProximaRevisaoNoCard({
+    const resultLocal2 = await armarProximaRevisaoNoCard({
       settings: SETTINGS,
       camposAnteriores: { data_retirada: "2026-01-01", km_atual: "3000" },
       campos: { data_retirada: "2026-01-01", km_atual: "3000" },
@@ -88,14 +84,14 @@ describe("armarProximaRevisaoNoCard", () => {
       agora: new Date("2026-04-01T12:00:00Z"),
     });
 
-    expect(resultado).toEqual({ status: "nenhuma_escrita", motivo: "ja_gravada" });
-    expect(gravados).toEqual([]);
+    expect(resultLocal2).toEqual({ status: "nenhuma_escrita", motivo: "ja_gravada" });
+    expect(storedItemsLocal3).toEqual([]);
   });
 
-  it("km novo na mesma semana projeta de novo e a data muda (o aviso rearma)", async () => {
-    const { portas: p, gravados } = portas();
+  it("New mileage in the same week recalculates and rearms the reminder", async () => {
+    const { portas: p, gravados: storedItemsLocal4 } = entryPoints();
 
-    const resultado = await armarProximaRevisaoNoCard({
+    const resultLocal3 = await armarProximaRevisaoNoCard({
       settings: SETTINGS,
       camposAnteriores: { data_retirada: "2026-01-01", km_atual: "3000", proxima_revisao: "2026-10-28" },
       campos: { data_retirada: "2026-01-01", km_atual: "6000", proxima_revisao: "2026-10-28" },
@@ -103,22 +99,21 @@ describe("armarProximaRevisaoNoCard", () => {
       agora: new Date("2026-06-01T12:00:00Z"),
     });
 
-    expect(resultado.status).toBe("armada");
-    // 6.000 km em 151 dias = 39,7 km/dia; faltam 4.000 km = 101 dias.
-    expect(gravados).toEqual([{ proxima_revisao: "2026-09-10" }]);
+    expect(resultLocal3.status).toBe("armada");
+    expect(storedItemsLocal4).toEqual([{ proxima_revisao: "2026-09-10" }]);
   });
 
-  it("BORDA sem data de retirada: não grava e o motivo volta nomeado", async () => {
-    const { portas: p, gravados } = portas();
+  it("BOUNDARY missing pickup date writes nothing and names the reason", async () => {
+    const { portas: p, gravados: storedItemsLocal5 } = entryPoints();
 
-    const resultado = await armarProximaRevisaoNoCard({
+    const resultLocal4 = await armarProximaRevisaoNoCard({
       settings: SETTINGS,
       campos: { km_atual: "8000" },
       portas: p,
       agora: new Date("2026-04-01T12:00:00Z"),
     });
 
-    expect(resultado).toEqual({ status: "nenhuma_escrita", motivo: "sem_data_de_retirada" });
-    expect(gravados).toEqual([]);
+    expect(resultLocal4).toEqual({ status: "nenhuma_escrita", motivo: "sem_data_de_retirada" });
+    expect(storedItemsLocal5).toEqual([]);
   });
 });

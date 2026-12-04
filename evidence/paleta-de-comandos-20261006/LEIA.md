@@ -1,42 +1,42 @@
-# A paleta de comandos (⌘K) volta a caber na tela
+# The command palette (⌘K) returns to fit the screen
 
-Prova pela tela (DoD 12) do conserto de posicionamento da busca rápida.
+Screenshot (DoD 12) of quick search positioning fix.
 
-## O defeito, e de onde ele veio
+## The defect, and where it came from
 
-A paleta encostava no alto da janela e saía cortada. A causa não estava nela:
-estava na animação de entrada dos sobrepostos que esta mesma linha de trabalho
-acrescentou ao promover os keyframes do showcase.
+The palette touched the top of the window and came out cut. The cause was not in her:
+was in the input animation of the overlays that this same line of work
+added while promoting the showcase keyframes.
 
 `@keyframes ds-modal-entra` terminava em `translate: -50% -50%` — o
-deslocamento que centraliza um diálogo comum. Com `animation-fill-mode: both`, o
-valor final de uma animação **continua valendo depois que ela termina**, e por
-isso passava por cima do `translate-y-0` da paleta, que abria presa ao topo com
-`top-[10%]`. Resultado: ela era puxada meia altura para cima do próprio ponto de
+displacement that centralizes a common dialogue. With `animation-fill-mode: both`, the
+final value of an animation **remains valid after it ends**, and therefore
+this went over the `translate-y-0` of the palette, which opened attached to the top with
+`top-[10%]`. Result: she was pulled half a height above her own point of departure.
 ancoragem.
 
-Antes deste ciclo o defeito não existia porque as classes de animação estavam
-**mortas** — `tailwindcss-animate` não está instalado, e `animate-in` /
-`slide-in-from-top-[48%]` não geravam CSS nenhum. Ressuscitá-las acendeu o
-conflito que estava latente.
+Before this cycle the defect did not exist because the animation classes were
+**dead** — `tailwindcss-animate` is not installed, and `animate-in` /
+`slide-in-from-top-[48%]` didn't generate any CSS. Resurrecting them lit the
+conflict that was latent.
 
 ## O conserto, nas duas pontas
 
-1. A paleta abre **centralizada**, e a sobra de altura se reparte nas duas
+1. The palette opens **centered**, and the excess height is divided between the two
    pontas. O teto do `DialogContent` (`max-h-[calc(100dvh-2rem)]`) resolve lista
-   longa com rolagem interna.
-2. Os keyframes passaram a ler `--ds-modal-x` / `--ds-modal-y`, com `-50%` de
-   padrão. Quem ancorar diferente declara a variável e a animação acompanha —
-   em vez de impor a própria posição e quebrar em silêncio.
+long with internal scrolling.
+2. The keyframes now read `--ds-modal-x` / `--ds-modal-y`, with `-50%` as
+standard. Who anchors differently declares the variable and the animation follows —
+instead of imposing one's own position and breaking into silence.
 
-## Medido, não olhado
+## Measured, not looked at
 
-![A paleta de comandos aberta e centralizada na janela](evidence/paleta-de-comandos-20261006/paleta-centralizada.png)
+![The command palette open and centered in the window](evidence/paleta-de-comandos-20261006/paleta-centralizada.png)
 
-`getBoundingClientRect()` numa janela de 900px de altura:
+`getBoundingClientRect()` in a 900px tall window:
 
 ```
 topo: 115px · base: 785px · folga em cima: 115px · folga embaixo: 115px
 ```
 
-Simétrica — que é a definição de centralizada, e o que a captura mostra.
+Symmetrical — which is the definition of centered, and what the capture shows.

@@ -4,69 +4,69 @@ import { describe, expect, it } from "vitest";
 import { textoDoCompromisso } from "@/lib/agenda/texto-do-compromisso";
 import { meetingDeliveryBody } from "@/lib/agent-engine/agent/meet-delivery";
 
-const EM = "2026-09-24T14:30:00.000Z";
+const IN = "2026-09-24T14:30:00.000Z";
 
-describe("o texto do compromisso", () => {
-  it("⛔ SEM link não fala de link — e é isso que permite mandar um presencial", () => {
-    const texto = textoDoCompromisso({ startsAt: EM, timeZone: "America/Sao_Paulo", url: null, idioma: "en" });
-    expect(texto).not.toMatch(/link/i);
-    expect(texto).not.toMatch(/meet/i);
-    expect(texto).toMatch(/Appointment/i);
-    expect(texto).toContain("America/Sao_Paulo");
+describe("the text of the commitment", () => {
+  it("⛔ NO link doesn’t mean a link — and that’s what allows you to send a face-to-face", () => {
+    const text = textoDoCompromisso({ startsAt: IN, timeZone: "America/Sao_Paulo", url: null, idioma: "en" });
+    expect(text).not.toMatch(/link/i);
+    expect(text).not.toMatch(/meet/i);
+    expect(text).toMatch(/Appointment/i);
+    expect(text).toContain("America/Sao_Paulo");
   });
 
-  it("⛔ CONTROLE: COM link, o link continua saindo", () => {
-    // Sem este par, uma função que apagasse o link sempre passaria no caso acima.
+  it("⛔ CONTROL: WITH link, the link keeps leaving", () => {
+
     const url = "https://meet.google.com/abc-defg-hij";
-    const texto = textoDoCompromisso({ startsAt: EM, timeZone: "UTC", url, idioma: "en" });
-    expect(texto).toContain(url);
-    expect(texto).toMatch(/Meeting/i);
+    const text = textoDoCompromisso({ startsAt: IN, timeZone: "UTC", url, idioma: "en" });
+    expect(text).toContain(url);
+    expect(text).toMatch(/Meeting/i);
   });
 
-  it("formata no fuso do COMPROMISSO, não no do servidor", () => {
-    const sp = textoDoCompromisso({ startsAt: EM, timeZone: "America/Sao_Paulo", url: null, idioma: "en" });
-    const lisboa = textoDoCompromisso({ startsAt: EM, timeZone: "Europe/Lisbon", url: null, idioma: "en" });
-    expect(sp).not.toBe(lisboa);
+  it("Formats in the COMMITMENT zone, not the server's", () => {
+    const sp = textoDoCompromisso({ startsAt: IN, timeZone: "America/Sao_Paulo", url: null, idioma: "en" });
+    const lisbon = textoDoCompromisso({ startsAt: IN, timeZone: "Europe/Lisbon", url: null, idioma: "en" });
+    expect(sp).not.toBe(lisbon);
   });
 
 
-  it("⛔ REMARCADO diz que mudou, em vez de repetir a mesma frase com outra data", () => {
-    const texto = textoDoCompromisso({
+  it("⛔ RESCHEDULED says it has changed, instead of repeating the same phrase with another date", () => {
+    const text = textoDoCompromisso({
       motivo: "remarcado",
-      startsAt: EM,
+      startsAt: IN,
       timeZone: "UTC",
       url: "https://meet.google.com/abc-defg-hij",
       idioma: "en",
     });
-    expect(texto).toMatch(/Your meeting time has changed\./i);
-    expect(texto).not.toMatch(/está marcada para/i);
+    expect(text).toMatch(/Your meeting time has changed\./i);
+    expect(text).not.toMatch(/está marcada para/i);
   });
 
-  it("⛔ remarcação SEM link também diz que mudou, e segue sem falar de link", () => {
-    const texto = textoDoCompromisso({
+  it("⛔ rebooking WITHOUT a link also says that it has changed, and continues without mentioning a link", () => {
+    const text = textoDoCompromisso({
       motivo: "remarcado",
-      startsAt: EM,
+      startsAt: IN,
       timeZone: "UTC",
       url: null,
       idioma: "en",
     });
-    expect(texto).toMatch(/Your appointment time has changed\./i);
-    expect(texto).not.toMatch(/link/i);
+    expect(text).toMatch(/Your appointment time has changed\./i);
+    expect(text).not.toMatch(/link/i);
   });
 
-  it("⛔ CONTROLE: sem motivo declarado, é o texto de sempre", () => {
-    // O padrão tem de ser o comportamento ANTIGO: toda entrega que já estava na
-    // fila quando isto entrou não declara motivo, e não pode virar "mudou".
-    const texto = textoDoCompromisso({ startsAt: EM, timeZone: "UTC", url: null, idioma: "en" });
-    expect(texto).not.toMatch(/mudou/i);
-    expect(texto).toMatch(/Your appointment is scheduled for/i);
+  it("⛔ CONTROL: for no stated reason, it is the usual text", () => {
+
+
+    const text = textoDoCompromisso({ startsAt: IN, timeZone: "UTC", url: null, idioma: "en" });
+    expect(text).not.toMatch(/mudou/i);
+    expect(text).toMatch(/Your appointment is scheduled for/i);
   });
 
-  it("⛔ há UMA régua: `meetingDeliveryBody` delega em vez de repetir o molde", () => {
-    // Duas réguas para o mesmo texto divergem na primeira mudança.
+  it("⛔ there is ONE rule: `meetingDeliveryBody` delegates instead of repeating the template", () => {
+
     const url = "https://meet.google.com/abc-defg-hij";
-    expect(meetingDeliveryBody(EM, "UTC", url, "en")).toBe(
-      textoDoCompromisso({ startsAt: EM, timeZone: "UTC", url, idioma: "en" }),
+    expect(meetingDeliveryBody(IN, "UTC", url, "en")).toBe(
+      textoDoCompromisso({ startsAt: IN, timeZone: "UTC", url, idioma: "en" }),
     );
   });
 });

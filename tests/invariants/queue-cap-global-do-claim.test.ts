@@ -5,13 +5,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./psql-transporte";
 
-const FONTE = join(process.cwd(), "lib", "agent-engine", "queue", "queue.ts");
+const SOURCE = join(process.cwd(), "lib", "agent-engine", "queue", "queue.ts");
 
 const ORG = "0be7a70a-2580-4000-8000-000000000260";
-const LINHAS_MORTAS = 50_000;
+const ROWS_MORTAS = 50_000;
 
-function selectDoCapGlobal(): string[] {
-  const src = readFileSync(FONTE, "utf8")
+function selectOfCapGlobal(): string[] {
+  const src = readFileSync(SOURCE, "utf8")
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/^\s*\/\/.*$/gm, "");
   return [...src.matchAll(/`([^`]*from\s+job_queue[^`]*)`/g)]
@@ -19,10 +19,10 @@ function selectDoCapGlobal(): string[] {
     .filter((q) => /count\s*\(/.test(q));
 }
 
-/** Soma `hit=`/`read=` da PRIMEIRA linha `Buffers:` — a do nó de topo. */
-function buffersDoTopo(plano: string): number {
-  const linha = plano.split("\n").find((l) => l.includes("Buffers:")) ?? "";
-  return [...linha.matchAll(/(?:hit|read)=(\d+)/g)].reduce((s, m) => s + Number(m[1]), 0);
+
+function buffersOfTop(plan: string): number {
+  const row = plan.split("\n").find((l) => l.includes("Buffers:")) ?? "";
+  return [...row.matchAll(/(?:hit|read)=(\d+)/g)].reduce((s, m) => s + Number(m[1]), 0);
 }
 
 beforeAll(() => {
@@ -34,7 +34,7 @@ beforeAll(() => {
     -- O histórico que uma fila real acumula: turnos concluídos que ninguém poda.
     insert into job_queue (organization_id, contact_id, kind, payload, status, run_after)
     select '${ORG}', null, 'watchdog', '{}'::jsonb, 'done', now()
-      from generate_series(1, ${LINHAS_MORTAS});
+      from generate_series(1, ${ROWS_MORTAS});
 
     -- E os poucos jobs em voo, que é tudo o que a pergunta do cap quer contar.
     insert into job_queue (organization_id, contact_id, kind, payload, status, run_after)
@@ -45,26 +45,26 @@ beforeAll(() => {
   `);
 });
 
-describe("cap global do claim × volume da fila", () => {
-  it("o instrumento acha o select que o claimJobs realmente roda", () => {
-    const achados = selectDoCapGlobal();
-    expect(achados, `nenhum select de contagem sobre job_queue em ${FONTE}`).toHaveLength(1);
+describe("global claim cap × queue volume", () => {
+  it("the instrument finds the select that claimJobs actually runs", () => {
+    const achados = selectOfCapGlobal();
+    expect(achados, `nenhum select de contagem sobre job_queue em ${SOURCE}`).toHaveLength(1);
     expect(achados[0]).toMatch(/status\s*=\s*'running'/);
   });
 
-  it("com 50 mil linhas na fila, o cap global usa o índice — nunca Seq Scan", () => {
-    const consulta = selectDoCapGlobal()[0] ?? "";
-    const plano = sql(`explain (analyze, buffers) ${consulta}`);
+  it("with 50k rows in the queue, global cap uses the index — never Seq Scan", () => {
+    const query = selectOfCapGlobal()[0] ?? "";
+    const plan = sql(`explain (analyze, buffers) ${query}`);
 
-    expect(plano, "o cap do claim voltou a varrer job_queue inteira a cada rodada").not.toMatch(
+    expect(plan, "o cap do claim voltou a varrer job_queue inteira a cada rodada").not.toMatch(
       /Seq Scan on job_queue/,
     );
-    expect(plano).toMatch(/Index (Only )?Scan using idx_job_queue_running/);
-    expect(buffersDoTopo(plano), `buffers do nó de topo:\n${plano}`).toBeLessThan(50);
+    expect(plan).toMatch(/Index (Only )?Scan using idx_job_queue_running/);
+    expect(buffersOfTop(plan), `buffers do nó de topo:\n${plan}`).toBeLessThan(50);
   });
 
-  it("o índice chegou pelo baseline, com a definição e o delator esperados", () => {
-    const [def = "", comentario = ""] = sql(`
+  it("the index arrived at the baseline, with the expected definition and whistleblower", () => {
+    const [def = "", comment = ""] = sql(`
       select coalesce(pg_get_indexdef(c.oid), ''),
              coalesce(obj_description(c.oid, 'pg_class'), '')
         from pg_class c
@@ -76,6 +76,6 @@ describe("cap global do claim × volume da fila", () => {
       "ON public.job_queue USING btree (status)",
     );
     expect(def).toContain("WHERE (status = 'running'");
-    expect(comentario, "o COMMENT delator do índice sumiu").toContain("Cap global do claim");
+    expect(comment, "o COMMENT delator do índice sumiu").toContain("Cap global do claim");
   });
 });

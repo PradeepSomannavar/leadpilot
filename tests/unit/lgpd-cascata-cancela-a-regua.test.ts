@@ -7,14 +7,14 @@ import {
 } from "@/lib/lgpd/cascata";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const OUTRA_ORG = "44444444-4444-4444-8444-444444444444";
-const CONTATO = "contacts:a";
-const OUTRO_CONTATO = "contacts:b";
+const OTHER_ORG = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "contacts:a";
+const OTHER_CONTACT = "contacts:b";
 
-/** O motivo é pinado por VALOR: vocabulário de auditoria não é detalhe interno. */
-const MOTIVO = "Anonymized contact (LGPD)";
 
-interface Linha {
+const REASON = "Anonymized contact (LGPD)";
+
+interface Row {
   id: string;
   organization_id: string;
   contact_id?: string | null;
@@ -28,61 +28,61 @@ interface Linha {
   completed_at?: string | null;
 }
 
-interface Escrita {
+interface Write {
   tabela: string;
   patch: Record<string, unknown>;
   alvos: string[];
 }
 
-function banco(linhas: Linha[]) {
-  const escritas: Escrita[] = [];
+function database(rows: Row[]) {
+  const writes: Write[] = [];
 
-  const aplicar = (tabela: string, patch: Record<string, unknown>, alvos: Linha[]) => {
-    escritas.push({ tabela, patch, alvos: alvos.map((l) => l.id) });
+  const apply = (table: string, patch: Record<string, unknown>, alvos: Row[]) => {
+    writes.push({ tabela: table, patch, alvos: alvos.map((l) => l.id) });
     for (const l of alvos) Object.assign(l, patch);
   };
 
-  const cliente = {
-    from(tabela: string) {
-      const casar = (filtros: Array<[string, unknown]>, dentro: [string, string[]] | null): Linha[] =>
-        linhas.filter((l) => {
-          if ((l.id.split(":")[0] ?? "") !== tabela) return false;
-          for (const [col, val] of filtros) {
+  const customer = {
+    from(table: string) {
+      const match = (filters: Array<[string, unknown]>, inside: [string, string[]] | null): Row[] =>
+        rows.filter((l) => {
+          if ((l.id.split(":")[0] ?? "") !== table) return false;
+          for (const [col, val] of filters) {
             if ((l as unknown as Record<string, unknown>)[col] !== val) return false;
           }
-          if (dentro) {
-            const [col, vals] = dentro;
-            const valor = (l as unknown as Record<string, string | undefined>)[col];
-            if (valor === undefined || !vals.includes(valor)) return false;
+          if (inside) {
+            const [col, vals] = inside;
+            const value = (l as unknown as Record<string, string | undefined>)[col];
+            if (value === undefined || !vals.includes(value)) return false;
           }
           return true;
         });
 
       const construir = (modo: "select" | "update", patch: Record<string, unknown>) => {
-        const filtros: Array<[string, unknown]> = [];
-        let dentro: [string, string[]] | null = null;
-        let teto: number | null = null;
+        const filters: Array<[string, unknown]> = [];
+        let inside: [string, string[]] | null = null;
+        let ceiling: number | null = null;
         const q: Record<string, unknown> = {
           eq: (col: string, val: unknown) => {
-            filtros.push([col, val]);
+            filters.push([col, val]);
             return q;
           },
           in: (col: string, vals: string[]) => {
-            dentro = [col, vals];
+            inside = [col, vals];
             return q;
           },
-          // `.not(col, "is", null)` do passo da transcrição (0497): este arquivo
-          // não planta mensagem, então a tabela nunca casa e o filtro só precisa existir.
+
+
           not: () => q,
           limit: (n: number) => {
-            teto = n;
+            ceiling = n;
             return q;
           },
           then: (r: (v: unknown) => unknown) => {
-            let achadas = casar(filtros, dentro);
-            if (teto !== null) achadas = achadas.slice(0, teto);
+            let achadas = match(filters, inside);
+            if (ceiling !== null) achadas = achadas.slice(0, ceiling);
             if (modo === "update") {
-              aplicar(tabela, patch, achadas);
+              apply(table, patch, achadas);
               return Promise.resolve({ error: null }).then(r);
             }
             return Promise.resolve({ data: achadas, error: null }).then(r);
@@ -98,21 +98,21 @@ function banco(linhas: Linha[]) {
     },
   } as unknown as ClienteDaCascata;
 
-  return { cliente, escritas, linhas };
+  return { cliente: customer, escritas: writes, linhas: rows };
 }
 
-/** Contato já anonimizado, como a linha que a varredura encontra no banco. */
-function contatoAnonimizado(sufixo = "a", org = ORG): Linha {
-  return { id: `contacts:${sufixo}`, organization_id: org, is_anonymized: true };
+
+function contactAnonymized(suffix = "a", org = ORG): Row {
+  return { id: `contacts:${suffix}`, organization_id: org, is_anonymized: true };
 }
 
-function matricula(
-  sufixo: string,
+function registration(
+  suffix: string,
   status: string,
-  { org = ORG, contactId = CONTATO }: { org?: string; contactId?: string } = {},
-): Linha {
+  { org = ORG, contactId = CONTACT }: { org?: string; contactId?: string } = {},
+): Row {
   return {
-    id: `followup_enrollments:${sufixo}`,
+    id: `followup_enrollments:${suffix}`,
     organization_id: org,
     contact_id: contactId,
     status,
@@ -121,106 +121,106 @@ function matricula(
   };
 }
 
-/** As escritas na régua, que é o que este arquivo vigia. */
-function escritasNaRegua(alvo: ReturnType<typeof banco>): Escrita[] {
-  return alvo.escritas.filter((e) => e.tabela === "followup_enrollments");
+
+function writesInRule(target: ReturnType<typeof database>): Write[] {
+  return target.escritas.filter((e) => e.tabela === "followup_enrollments");
 }
 
-describe("a cascata cancela a régua de recuperação do contato", () => {
-  it("⭐ régua viva do contato anonimizado é cancelada — é a causa, não o sintoma", async () => {
-    const alvo = banco([
-      contatoAnonimizado(),
-      matricula("e1", "active"),
-      matricula("e2", "waiting_reply"),
-      matricula("e3", "paused_handoff"),
-      matricula("e4", "paused_manual"),
+describe("cascade clear contact recovery ruler", () => {
+  it("⭐ anonymized contact live ruler is canceled — it's the cause, not the symptom", async () => {
+    const target = database([
+      contactAnonymized(),
+      registration("e1", "active"),
+      registration("e2", "waiting_reply"),
+      registration("e3", "paused_handoff"),
+      registration("e4", "paused_manual"),
     ]);
 
-    await completarRedacaoDoContato(alvo.cliente, { id: CONTATO, organizationId: ORG });
+    await completarRedacaoDoContato(target.cliente, { id: CONTACT, organizationId: ORG });
 
-    const escritas = escritasNaRegua(alvo);
-    expect(escritas, "a régua continuou correndo para o contato anonimizado").toHaveLength(1);
-    expect(escritas[0]!.alvos.sort()).toEqual([
+    const writes = writesInRule(target);
+    expect(writes, "a régua continuou correndo para o contato anonimizado").toHaveLength(1);
+    expect(writes[0]!.alvos.sort()).toEqual([
       "followup_enrollments:e1",
       "followup_enrollments:e2",
       "followup_enrollments:e3",
       "followup_enrollments:e4",
     ]);
-    expect(escritas[0]!.patch.status).toBe("cancelled");
-    expect(escritas[0]!.patch.cancel_reason).toBe(MOTIVO);
-    // Sem soltar o relógio e o lease, a linha cancelada continua parecendo
-    // reivindicável: é o `next_eval_at`/`claimed_until` que o claim filtra.
-    expect(escritas[0]!.patch.next_eval_at).toBeNull();
-    expect(escritas[0]!.patch.claimed_until).toBeNull();
-    expect(typeof escritas[0]!.patch.completed_at).toBe("string");
+    expect(writes[0]!.patch.status).toBe("cancelled");
+    expect(writes[0]!.patch.cancel_reason).toBe(REASON);
 
-    // A auditoria registra o que foi tocado de verdade — a linha
-    // `lgpd.anonymize_catchup` deixaria de citar a régua se ela não entrasse aqui.
-    expect(escritas[0]!.patch).toHaveProperty("completed_at");
+
+    expect(writes[0]!.patch.next_eval_at).toBeNull();
+    expect(writes[0]!.patch.claimed_until).toBeNull();
+    expect(typeof writes[0]!.patch.completed_at).toBe("string");
+
+
+
+    expect(writes[0]!.patch).toHaveProperty("completed_at");
   });
 
-  it("⭐ régua de OUTRO contato e de OUTRA organização não é tocada", async () => {
-    const alvo = banco([
-      contatoAnonimizado(),
-      contatoAnonimizado("b"),
-      contatoAnonimizado("z", OUTRA_ORG),
-      matricula("e1", "active"),
-      matricula("e2", "active", { contactId: OUTRO_CONTATO }),
-      matricula("e3", "active", { org: OUTRA_ORG }),
+  it("⭐ ruler of ANOTHER contact and ANOTHER organization is not touched", async () => {
+    const target = database([
+      contactAnonymized(),
+      contactAnonymized("b"),
+      contactAnonymized("z", OTHER_ORG),
+      registration("e1", "active"),
+      registration("e2", "active", { contactId: OTHER_CONTACT }),
+      registration("e3", "active", { org: OTHER_ORG }),
     ]);
 
-    await completarRedacaoDoContato(alvo.cliente, { id: CONTATO, organizationId: ORG });
+    await completarRedacaoDoContato(target.cliente, { id: CONTACT, organizationId: ORG });
 
-    const escritas = escritasNaRegua(alvo);
-    expect(escritas, "cancelou régua alheia").toHaveLength(1);
-    expect(escritas[0]!.alvos).toEqual(["followup_enrollments:e1"]);
+    const writes = writesInRule(target);
+    expect(writes, "cancelou régua alheia").toHaveLength(1);
+    expect(writes[0]!.alvos).toEqual(["followup_enrollments:e1"]);
   });
 
-  it("⭐ régua já terminal não é reescrita — a varredura diária não grava sobre dado certo", async () => {
-    const alvo = banco([
-      contatoAnonimizado(),
-      matricula("e1", "completed"),
-      matricula("e2", "cancelled"),
-      matricula("e3", "dead"),
+  it("⭐ already terminal ruler is not rewritten — daily scan does not record over right data", async () => {
+    const target = database([
+      contactAnonymized(),
+      registration("e1", "completed"),
+      registration("e2", "cancelled"),
+      registration("e3", "dead"),
     ]);
 
-    const r = await completarRedacaoDoContato(alvo.cliente, { id: CONTATO, organizationId: ORG });
+    const r = await completarRedacaoDoContato(target.cliente, { id: CONTACT, organizationId: ORG });
 
-    expect(escritasNaRegua(alvo), "reescreveu régua que já tinha terminado").toEqual([]);
+    expect(writesInRule(target), "reescreveu régua que já tinha terminado").toEqual([]);
     expect(r.tabelas).not.toContain("followup_enrollments");
   });
 
-  it("⭐ a segunda passada não escreve — idempotência é o que torna o cron diário seguro", async () => {
-    const alvo = banco([contatoAnonimizado(), matricula("e1", "active")]);
+  it("⭐ second pass doesn't write — idempotence is what makes daily cron safe", async () => {
+    const target = database([contactAnonymized(), registration("e1", "active")]);
 
-    await completarRedacaoDoContato(alvo.cliente, { id: CONTATO, organizationId: ORG });
-    const depoisDaPrimeira = escritasNaRegua(alvo).length;
-    await completarRedacaoDoContato(alvo.cliente, { id: CONTATO, organizationId: ORG });
-    await completarRedacaoDoContato(alvo.cliente, { id: CONTATO, organizationId: ORG });
+    await completarRedacaoDoContato(target.cliente, { id: CONTACT, organizationId: ORG });
+    const afterOfFirst = writesInRule(target).length;
+    await completarRedacaoDoContato(target.cliente, { id: CONTACT, organizationId: ORG });
+    await completarRedacaoDoContato(target.cliente, { id: CONTACT, organizationId: ORG });
 
-    expect(escritasNaRegua(alvo), "a régua foi cancelada mais de uma vez").toHaveLength(depoisDaPrimeira);
+    expect(writesInRule(target), "a régua foi cancelada mais de uma vez").toHaveLength(afterOfFirst);
   });
 
-  it("⭐ `tabelas` passa a citar a régua quando ela foi tocada", async () => {
-    const alvo = banco([contatoAnonimizado(), matricula("e1", "active")]);
+  it("⭐ `tabelas` starts quoting the ruler when it was touched", async () => {
+    const target = database([contactAnonymized(), registration("e1", "active")]);
 
-    const r = await completarRedacaoDoContato(alvo.cliente, { id: CONTATO, organizationId: ORG });
+    const r = await completarRedacaoDoContato(target.cliente, { id: CONTACT, organizationId: ORG });
 
     expect(r.tabelas).toContain("followup_enrollments");
   });
 
-  it("⭐ a varredura do cron alcança a régua do contato que ficou pela metade", async () => {
-    const alvo = banco([
-      contatoAnonimizado(),
-      { id: "crm_leads:1", organization_id: ORG, contact_id: CONTATO, title: "Orçamento com PII" },
-      matricula("e1", "active"),
+  it("⭐ cron scan reaches the contact ruler that was half full", async () => {
+    const target = database([
+      contactAnonymized(),
+      { id: "crm_leads:1", organization_id: ORG, contact_id: CONTACT, title: "Orçamento com PII" },
+      registration("e1", "active"),
     ]);
 
-    const r = await varrerRedacoesIncompletas(alvo.cliente);
+    const r = await varrerRedacoesIncompletas(target.cliente);
 
     expect(r.completados).toHaveLength(1);
-    const escritas = escritasNaRegua(alvo);
-    expect(escritas, "o cron completou o resíduo e deixou a régua correndo").toHaveLength(1);
-    expect(escritas[0]!.alvos).toEqual(["followup_enrollments:e1"]);
+    const writes = writesInRule(target);
+    expect(writes, "o cron completou o resíduo e deixou a régua correndo").toHaveLength(1);
+    expect(writes[0]!.alvos).toEqual(["followup_enrollments:e1"]);
   });
 });

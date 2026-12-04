@@ -1,7 +1,3 @@
-/**
- * O veredito EFETIVO de um candidato — o que a LEITURA deve mostrar (tela,
- * prévia, contador). Morada única: ninguém deriva "sem site" de segunda mão.
- */
 import {
   ehSemSite,
   problemasMedidos,
@@ -11,94 +7,72 @@ import {
   type SiteEnrichment,
 } from "@/lib/prospecting/site-classify";
 
-/** O mínimo que a leitura precisa de um candidato (não amarra a `Prospect`). */
 export interface DadosComSite {
   website: string | null;
   site?: SiteEnrichment | null;
 }
 
-/** Teto de reverificações de um veredito provisório antes de congelar. */
 export const LIMITE_TENTATIVAS = 3;
 
-// As 3 tentativas cobrem 1h (30min × 2 intervalos), não 3 minutos de queda de rede; domínio inexistente nem espera.
 export const INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN = 30;
 
-/** Verdadeiro enquanto um veredito provisório ainda aceita nova tentativa. */
 export function deveReverificar(site: { provisorio: boolean; tentativas: number }): boolean {
   return site.provisorio && site.tentativas < LIMITE_TENTATIVAS;
 }
 
-/** O checklist que a LEITURA usa: `wa.me` no site é telefone de contato. */
-function checklistLido(checklist: RaioXDoSite | undefined, resumo: string | null): RaioXDoSite {
-  const lido: RaioXDoSite = {
+function checklistRead(checklist: RaioXDoSite | undefined, summary: string | null): RaioXDoSite {
+  const read: RaioXDoSite = {
     tem: [...(checklist?.tem ?? [])],
     falta: [...(checklist?.falta ?? [])],
   };
-  if (checklist?.inconclusivo) lido.inconclusivo = true;
-  if (lido.tem.includes("whatsapp") && !lido.tem.includes("tel")) lido.tem.push("tel");
-  // O resumo guardado abre com "Título: …" quando a página TINHA `<title>`: a
-  // falta de título do veredito antigo era o mínimo de 8 caracteres, não o site.
-  if (resumo && /^Título:\s*\S/m.test(resumo) && !lido.tem.includes("titulo")) lido.tem.push("titulo");
-  const tem = new Set<string>(lido.tem);
-  lido.falta = lido.falta.filter((item: ItemDoRaioX) => !tem.has(item));
-  return lido;
+  if (checklist?.inconclusivo) read.inconclusivo = true;
+  if (read.tem.includes("whatsapp") && !read.tem.includes("tel")) read.tem.push("tel");
+  if (summary && /^Título:\s*\S/m.test(summary) && !read.tem.includes("titulo")) read.tem.push("titulo");
+  const hasLocal = new Set<string>(read.tem);
+  read.falta = read.falta.filter((item: ItemDoRaioX) => !hasLocal.has(item));
+  return read;
 }
 
-/**
- * A LEITURA do veredito gravado, corrigida pela regra "medido × não medido"
- * (#3723). Função pura, sem banco:
- */
-export function normalizarVeredito(gravado: SiteEnrichment): SiteEnrichment {
-  const checklist = checklistLido(gravado.checklist, gravado.conteudo_resumo);
-  const medidos = problemasMedidos(gravado.problemas);
-  const codigoDeBloqueio = medidos.find((p) => /^http-(401|403|406|429|451|503)$/.test(p));
-  const semProvaDeQueda =
-    gravado.classe === "fora-do-ar" && gravado.http_status === null && !medidos.includes("dns-morto");
-  const semDefeito =
-    gravado.classe === "site-ruim" && medidos.length === 0 && gravado.problemas.length > 0;
+export function normalizarVeredito(stored: SiteEnrichment): SiteEnrichment {
+  const checklist = checklistRead(stored.checklist, stored.conteudo_resumo);
+  const measuredItems = problemasMedidos(stored.problemas);
+  const codeOfLock = measuredItems.find((p) => /^http-(401|403|406|429|451|503)$/.test(p));
+  const withoutProofOfDrop =
+    stored.classe === "fora-do-ar" && stored.http_status === null && !measuredItems.includes("dns-morto");
+  const withoutDefect =
+    stored.classe === "site-ruim" && measuredItems.length === 0 && stored.problemas.length > 0;
 
-  let classe = gravado.classe;
-  let problemas = medidos;
-  if (codigoDeBloqueio || semProvaDeQueda) {
-    classe = "nao-medido";
-    // O código antigo dizia "o site responde com erro (403)" — que é o que NÃO
-    // se sabe. O da medição barrada diz o que aconteceu com a nossa tentativa.
-    problemas = [codigoDeBloqueio ? "medicao-bloqueada" : "medicao-instavel"];
-  } else if (semDefeito) {
-    classe = "site-ok";
+  let classLocal = stored.classe;
+  let problems = measuredItems;
+  if (codeOfLock || withoutProofOfDrop) {
+    classLocal = "nao-medido";
+    problems = [codeOfLock ? "medicao-bloqueada" : "medicao-instavel"];
+  } else if (withoutDefect) {
+    classLocal = "site-ok";
   }
 
-  const mudouChecklist =
-    checklist.tem.length !== (gravado.checklist?.tem.length ?? 0) ||
-    checklist.falta.length !== (gravado.checklist?.falta.length ?? 0) ||
-    checklist.inconclusivo !== gravado.checklist?.inconclusivo;
-  // Nada a corrigir: devolve o MESMO objeto (a tela chama isto por linha).
-  const mesmosProblemas =
-    problemas.length === gravado.problemas.length &&
-    problemas.every((p, i) => p === gravado.problemas[i]);
-  if (classe === gravado.classe && mesmosProblemas && !mudouChecklist) return gravado;
+  const changedChecklist =
+    checklist.tem.length !== (stored.checklist?.tem.length ?? 0) ||
+    checklist.falta.length !== (stored.checklist?.falta.length ?? 0) ||
+    checklist.inconclusivo !== stored.checklist?.inconclusivo;
+  const sameProblems =
+    problems.length === stored.problemas.length &&
+    problems.every((p, i) => p === stored.problemas[i]);
+  if (classLocal === stored.classe && sameProblems && !changedChecklist) return stored;
 
-  return { ...gravado, classe, problemas, checklist };
+  return { ...stored, classe: classLocal, problemas: problems, checklist };
 }
 
-/**
- * O veredito que a leitura usa: o gravado (já corrigido por
- * `normalizarVeredito`) quando existe;
- */
-export function siteEfetivo(data: DadosComSite, agoraIso: string): SiteEnrichment | null {
+export function siteEfetivo(data: DadosComSite, nowIso: string): SiteEnrichment | null {
   if (data.site) return normalizarVeredito(data.site);
-  if (ehSemSite(data.website)) return vereditoPuro(null, agoraIso);
+  if (ehSemSite(data.website)) return vereditoPuro(null, nowIso);
   return null;
 }
 
-/**
- * Quem o botão "Verificar sites" ainda pode socorrer: site preenchido e ainda
- * sem veredito, ou provisório já elegível para nova rodada.
- */
-export function precisaDeRede(data: DadosComSite, agoraIso: string): boolean {
-  const gravado = data.site;
-  if (!gravado) return !ehSemSite(data.website);
-  if (!deveReverificar(gravado)) return false;
-  const decorrido = Date.parse(agoraIso) - Date.parse(gravado.verificado_em);
-  return decorrido >= INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN * 60_000;
+export function precisaDeRede(data: DadosComSite, nowIsoLocal: string): boolean {
+  const storedLocal = data.site;
+  if (!storedLocal) return !ehSemSite(data.website);
+  if (!deveReverificar(storedLocal)) return false;
+  const elapsed = Date.parse(nowIsoLocal) - Date.parse(storedLocal.verificado_em);
+  return elapsed >= INTERVALO_MINIMO_ENTRE_TENTATIVAS_MIN * 60_000;
 }

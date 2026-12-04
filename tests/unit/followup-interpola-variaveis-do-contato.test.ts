@@ -7,10 +7,10 @@ import type { EnrollmentEventRef, EnrollmentRow } from "@/lib/followup/node-hand
 
 const NOW = new Date("2026-10-08T17:03:00.000Z");
 const ORG = "org-1";
-const CONTATO = "contact-1";
-const CONVERSA = "conversa-1";
-const CANAL = "canal-1";
-const MODELO_ID = "22222222-2222-4222-8222-222222222222";
+const CONTACT = "contact-1";
+const CONVERSATION = "conversa-1";
+const CHANNEL = "canal-1";
+const TEMPLATE_ID = "22222222-2222-4222-8222-222222222222";
 
 const runBeforeSend = vi.fn(async (args: Record<string, unknown>) => {
   await (args.send as (b: string) => Promise<unknown>)(args.body as string);
@@ -34,11 +34,11 @@ vi.mock("@/lib/agent-engine/edge/crm/send-ledger", () => ({
   resultadoDoEnvioDoFollowup: vi.fn(async () => ({ kind: "sent" })),
 }));
 
-/** 1º caso: o TEXTO FIXO do nó `action` enfileirado pelo engine. */
-describe("texto fixo do follow-up (#2528)", () => {
+
+describe("sticky follow-up text (#2528)", () => {
   const BODY = "Oi {{primeiro_nome}}, esta é a volta {{volta}} de {{voltas}}";
 
-  function grafo(body: string): FlowGraph {
+  function graph(body: string): FlowGraph {
     return {
       nodes: [{ id: "action-1", type: "action", config: { mode: "text", body } }],
       edges: [],
@@ -51,7 +51,7 @@ describe("texto fixo do follow-up (#2528)", () => {
       organization_id: ORG,
       pointer_id: "ptr-1",
       version_id: "ver-1",
-      contact_id: CONTATO,
+      contact_id: CONTACT,
       conversation_id: null,
       current_node_id: "action-1",
       status: "active",
@@ -69,8 +69,8 @@ describe("texto fixo do follow-up (#2528)", () => {
     };
   }
 
-  /** A volta do `repeat` anterior — mora nos eventos, não na linha do lead. */
-  const EVENTOS: EnrollmentEventRef[] = [
+
+  const EVENTS: EnrollmentEventRef[] = [
     {
       node_id: "repeat-1",
       idempotency_key: "repeat-1:2",
@@ -79,13 +79,13 @@ describe("texto fixo do follow-up (#2528)", () => {
     },
   ];
 
-  async function enfileirar(body: string, contexto: Record<string, unknown> | null): Promise<Record<string, unknown>> {
+  async function enqueue(body: string, context: Record<string, unknown> | null): Promise<Record<string, unknown>> {
     const payloads: Array<Record<string, unknown>> = [];
     const db = {
-      loadFlowGraph: vi.fn(async () => grafo(body)),
+      loadFlowGraph: vi.fn(async () => graph(body)),
       loadLeadFacts: vi.fn(async () => ({ lead_stage: null, tags: [] })),
-      loadRenderContext: vi.fn(async () => contexto),
-      loadEnrollmentEvents: vi.fn(async () => EVENTOS),
+      loadRenderContext: vi.fn(async () => context),
+      loadEnrollmentEvents: vi.fn(async () => EVENTS),
       loadLastInboundBody: vi.fn(async () => null),
       loadFlowPointerName: vi.fn(async () => null),
       insertEnrollmentEvent: vi.fn(async () => ({ inserted: true })),
@@ -103,8 +103,8 @@ describe("texto fixo do follow-up (#2528)", () => {
     return payloads[0]!;
   }
 
-  it("⭐ sai com o PRIMEIRO NOME e a volta preenchidos — nunca a marcação crua", async () => {
-    const payload = await enfileirar(BODY, {
+  it("⭐ leaves with the FIRST NAME and return filled in — never the raw marking", async () => {
+    const payload = await enqueue(BODY, {
       contact: { name: "Ana Souza" },
       lead: { custom_fields: { servico: "reforma" } },
     });
@@ -112,14 +112,14 @@ describe("texto fixo do follow-up (#2528)", () => {
     expect(payload.fixed_body).toBe("Oi Ana, esta é a volta 2 de 3");
   });
 
-  it("⭐ variável sem valor sai da frase com a pontuação vizinha: \"Oi!\"", async () => {
-    const payload = await enfileirar("Oi {{primeiro_nome}}!", { contact: { name: null }, lead: null });
+  it("⭐ variable without value leaves the sentence with neighboring punctuation: \"Hi!\"", async () => {
+    const payload = await enqueue("Oi {{primeiro_nome}}!", { contact: { name: null }, lead: null });
 
     expect(payload.fixed_body).toBe("Oi!");
   });
 
-  it("o valor do cadastro entra como TEXTO — passada única, nunca vira modelo", async () => {
-    const payload = await enfileirar("Oi {{nome}}", {
+  it("the registration value is entered as TEXT — single pass, never becomes a model", async () => {
+    const payload = await enqueue("Oi {{nome}}", {
       contact: { name: "{{lead.title}}" },
       lead: { title: "Obra" },
     });
@@ -127,28 +127,28 @@ describe("texto fixo do follow-up (#2528)", () => {
     expect(payload.fixed_body).toBe("Oi {{lead.title}}");
   });
 
-  it("sem contexto no adaptador o comportamento é o de antes — marcação literais, nunca vazias", async () => {
-    const payload = await enfileirar(BODY, null);
+  it("without context in the adapter the behavior is as before — marking literals, never empty", async () => {
+    const payload = await enqueue(BODY, null);
 
     expect(payload.fixed_body).toBe("Oi {{primeiro_nome}}, esta é a volta 2 de 3");
   });
 });
 
-/** 2º caso: o CORPO de `message_templates` resolvido no turno do worker. */
-describe("modelo do follow-up (#2528)", () => {
-  const CORPO = "Fechou a {{lead.custom_fields.servico}}, {{contact.name}}?";
+
+describe("follow-up template (#2528)", () => {
+  const BodyLocal = "Fechou a {{lead.custom_fields.servico}}, {{contact.name}}?";
 
   function fakePool() {
     const query = vi.fn(async (sql: string): Promise<{ rows: Array<Record<string, unknown>> }> => {
-      // A fronteira de serviço do turno (a mesma consulta da #1913) — vem antes
-      // porque as demais citam outras tabelas no corpo.
+
+
       if (sql.includes("d.fechada_em::text")) {
         return {
           rows: [
             {
               organization_id: ORG,
-              contact_id: CONTATO,
-              conversation_id: CONVERSA,
+              contact_id: CONTACT,
+              conversation_id: CONVERSATION,
               service_revision: 1,
               demanda_id: null,
               demanda_revision: null,
@@ -161,13 +161,13 @@ describe("modelo do follow-up (#2528)", () => {
       if (sql.includes("select current_node_id, status from followup_enrollments")) {
         return { rows: [{ current_node_id: "passo", status: "active" }] };
       }
-      if (/from message_templates/.test(sql)) return { rows: [{ body: CORPO }] };
+      if (/from message_templates/.test(sql)) return { rows: [{ body: BodyLocal }] };
       if (/from crm_leads/.test(sql)) {
         return { rows: [{ id: "lead-1", title: "Obra", custom_fields: { servico: "reforma" } }] };
       }
-      if (/from contacts/.test(sql)) return { rows: [{ id: CONTATO, name: "Ana Souza", email: null }] };
+      if (/from contacts/.test(sql)) return { rows: [{ id: CONTACT, name: "Ana Souza", email: null }] };
       if (/from conversations/.test(sql)) {
-        return { rows: [{ id: CONVERSA, channel_session_id: CANAL, archived_at: null }] };
+        return { rows: [{ id: CONVERSATION, channel_session_id: CHANNEL, archived_at: null }] };
       }
       return { rows: [] };
     });
@@ -178,7 +178,7 @@ describe("modelo do follow-up (#2528)", () => {
     return {
       id: "job-1",
       organization_id: ORG,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
       kind: "followup_turn",
       source_event_id: null,
       payload: {
@@ -188,8 +188,8 @@ describe("modelo do follow-up (#2528)", () => {
         ...payload,
         service_boundary: {
           organization_id: ORG,
-          contact_id: CONTATO,
-          conversation_id: CONVERSA,
+          contact_id: CONTACT,
+          conversation_id: CONVERSATION,
           service_revision: 1,
           demanda_id: null,
           demanda_revision: null,
@@ -208,40 +208,40 @@ describe("modelo do follow-up (#2528)", () => {
   }
 
   function deps() {
-    const send = vi.fn(async (_input: Record<string, unknown>) => ({ ok: true }));
-    const completeFollowupTurn = vi.fn(async () => undefined);
+    const send = vi.fn(async (input: Record<string, unknown>) => ({ ok: true }));
+    const completeFollowUpTurn = vi.fn(async () => undefined);
     const d = {
       log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
       crmCfg: {},
       llmCfg: {},
       knobs: {},
       channel: () => ({ send }),
-      completeFollowupTurn,
+      completeFollowupTurn: completeFollowUpTurn,
     } as never;
     return { d, send };
   }
 
-  let criarHandler: typeof import("@/lib/agent-engine/agent/followup-turn").createFollowupTurnHandler;
+  let createHandler: typeof import("@/lib/agent-engine/agent/followup-turn").createFollowupTurnHandler;
 
   beforeAll(async () => {
-    ({ createFollowupTurnHandler: criarHandler } = await import("@/lib/agent-engine/agent/followup-turn"));
+    ({ createFollowupTurnHandler: createHandler } = await import("@/lib/agent-engine/agent/followup-turn"));
   }, 60_000);
 
-  it("⭐ o corpo do modelo sai com o NEGÓCIO e o CONTATO resolvidos", async () => {
+  it("⭐ the model body comes out with the BUSINESS and CONTACT resolved", async () => {
     const { d } = deps();
     runBeforeSend.mockClear();
-    await criarHandler(d)(job({ template_id: MODELO_ID }), fakePool(), { workerId: "w1" });
+    await createHandler(d)(job({ template_id: TEMPLATE_ID }), fakePool(), { workerId: "w1" });
 
     expect(runBeforeSend).toHaveBeenCalledTimes(1);
     expect(runBeforeSend.mock.calls[0]![0].body).toBe("Fechou a reforma, Ana Souza?");
   });
 
-  it("⭐ o texto fixo NÃO passa pelo render de novo no turno — já chega renderizado do enfileiramento", async () => {
-    // O `fixed_body` traz o dado do cadastro já posto no lugar. Se o turno o
-    // renderizasse outra vez, um nome com marcação viraria modelo.
+  it("⭐ the fixed text does NOT go through rendering again in turn — it is already rendered from the queue", async () => {
+
+
     const { d } = deps();
     runBeforeSend.mockClear();
-    await criarHandler(d)(job({ fixed_body: "Oi {{lead.custom_fields.servico}}, tudo?" }), fakePool(), {
+    await createHandler(d)(job({ fixed_body: "Oi {{lead.custom_fields.servico}}, tudo?" }), fakePool(), {
       workerId: "w1",
     });
 

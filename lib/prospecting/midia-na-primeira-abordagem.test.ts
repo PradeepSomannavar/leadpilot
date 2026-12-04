@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const id = "10000000-0000-4000-8000-000000000001";
-const CONVERSA = id;
-const CAMINHO_DA_MIDIA = `${id}/templates/10000000-0000-4000-8000-0000000000aa/10000000-0000-4000-8000-0000000000bb.jpg`;
-const URL_ASSINADA = `https://supabase.local/storage/v1/object/sign/whatsapp-media/${CAMINHO_DA_MIDIA}?token=abc`;
+const CONVERSATION = id;
+const PATH_OF_MEDIA = `${id}/templates/10000000-0000-4000-8000-0000000000aa/10000000-0000-4000-8000-0000000000bb.jpg`;
+const URL_SIGNED = `https://supabase.local/storage/v1/object/sign/whatsapp-media/${PATH_OF_MEDIA}?token=abc`;
 
-/** O estado que a guarda lê — e que o envio da bolha anterior altera. */
-const estado = {
+const state = {
   conversation: {
     status: "open",
     last_inbound_at: null as string | null,
@@ -16,30 +15,21 @@ const estado = {
   },
 };
 
-/** O que o handler recebeu — só entra aqui o que de fato foi ao CANAL. */
-type Envio = {
+type Sending = {
   conversation_id: string;
   type: string;
   body?: string;
   media_url?: string;
   media_mime?: string;
 };
-const envios: Envio[] = [];
-/** As linhas `messages` que o handler "gravou", por `internalMessageId`. */
-const linhasPorId = new Map<string, { id: string; status: string }>();
-/** Quantas vezes a guarda de primeiro contato rodou na entrada. */
-const guardasNaEntrada = { chamadas: 0 };
-/** Os pedidos de assinatura de URL feitos ao Storage. */
-const assinaturas: Array<{ bucket: string; caminho: string; validade: number }> = [];
-/** Erro de Storage forçado pelo caso. */
-let assinaturaFalha = false;
-/** Erro transitório do canal na próxima 1ª bolha. */
-let falharPrimeiraBolha = false;
-/** O "Estilo de resposta" do agente que o tick lê (`ai_agent_versions`). */
-let estiloDoAgente = { split_messages: true, split_max_chars: 60 };
-/** Quantas abordagens com mídia o número já mandou hoje (a contagem que o teto lê). */
-let midiasHoje = 0;
-/** Todo SQL que o caminho pediu — é onde se vê o candidato sendo marcado. */
+const sends: Sending[] = [];
+const rowsById = new Map<string, { id: string; status: string }>();
+const guardsInEntry = { chamadas: 0 };
+const subscriptions: Array<{ bucket: string; caminho: string; validade: number }> = [];
+let subscriptionFailure = false;
+let failFirstBubble = false;
+let styleOfAgent = { split_messages: true, split_max_chars: 60 };
+let mediaToday = 0;
 const sqls: Array<{ sql: string; params?: unknown[] }> = [];
 
 const mocks = vi.hoisted(() => ({
@@ -62,24 +52,23 @@ vi.mock("@/app/api/v1/messages/_handler", async () => {
     sendMessageHandler: async (
       _supabase: unknown,
       ctx: { prospectingDelivery?: unknown; internalMessageId?: string },
-      input: Envio,
+      input: Sending,
     ) => {
       if (ctx.prospectingDelivery) {
-        guardasNaEntrada.chamadas++;
-        await assertProspectingDelivery(clienteDoSupa() as never, ctx.prospectingDelivery as never);
+        guardsInEntry.chamadas++;
+        await assertProspectingDelivery(customerOfSupa() as never, ctx.prospectingDelivery as never);
       }
-      // Ramo 23505: a linha já existe para este id → devolve SEM mandar ao canal.
-      if (ctx.internalMessageId && linhasPorId.has(ctx.internalMessageId))
-        return linhasPorId.get(ctx.internalMessageId)!;
-      if (falharPrimeiraBolha && envios.length === 0) {
-        falharPrimeiraBolha = false;
+      if (ctx.internalMessageId && rowsById.has(ctx.internalMessageId))
+        return rowsById.get(ctx.internalMessageId)!;
+      if (failFirstBubble && sends.length === 0) {
+        failFirstBubble = false;
         throw new Error("canal indisponível");
       }
-      envios.push(input);
-      estado.conversation.last_outbound_at = new Date().toISOString();
-      const linha = { id: `balao-${envios.length}`, status: "sent" };
-      if (ctx.internalMessageId) linhasPorId.set(ctx.internalMessageId, linha);
-      return linha;
+      sends.push(input);
+      state.conversation.last_outbound_at = new Date().toISOString();
+      const row = { id: `balao-${sends.length}`, status: "sent" };
+      if (ctx.internalMessageId) rowsById.set(ctx.internalMessageId, row);
+      return row;
     },
   };
 });
@@ -109,9 +98,9 @@ vi.mock("@/lib/agent-engine/pacing/engine", () => ({
   proximaAberturaDaProspeccao: () => new Date(Date.now() + 3600000),
   decidePacing: () => ({ allow: true, waitMs: 0 }),
   proximaAberturaDaJanela: () => new Date(Date.now() + 3600000),
-  warmupCapFor: (_idade: number, degraus: Array<{ minAgeDays: number; cap: number | null }>) => {
-    let cap: number | null = degraus[0]?.cap ?? null;
-    for (const d of degraus) if (_idade >= d.minAgeDays) cap = d.cap;
+  warmupCapFor: (_age: number, steps: Array<{ minAgeDays: number; cap: number | null }>) => {
+    let cap: number | null = steps[0]?.cap ?? null;
+    for (const d of steps) if (_age >= d.minAgeDays) cap = d.cap;
     return cap;
   },
 }));
@@ -123,8 +112,6 @@ vi.mock("@/lib/organizacao/operante", async (importOriginal) => ({
 vi.mock("@/lib/prospecting/store", () => ({
   withProspectingLock: vi.fn(),
   synchronizeSearch: vi.fn(),
-  // A validação de servidor fica DUBLADA aqui de propósito: o que este arquivo
-  // mede é o ENVIO. A régua de tipo/tamanho/posse tem os casos dela abaixo.
   validateConfig: vi.fn().mockResolvedValue(undefined),
   prepararCandidatoNoEnvio: mocks.prepare,
 }));
@@ -142,13 +129,13 @@ import {
   VALIDADE_DA_URL_DA_MIDIA_S,
 } from "@/lib/prospecting/midia-da-abordagem";
 
-function clienteDoSupa() {
-  const linhas: Record<string, unknown> = {
+function customerOfSupa() {
+  const rowsLocal: Record<string, unknown> = {
     prospecting_candidates: {
       campaign_id: id,
       contact_id: id,
       status: "sending",
-      conversation_id: CONVERSA,
+      conversation_id: CONVERSATION,
     },
     prospecting_campaigns: { status: "running" },
     contacts: {
@@ -161,23 +148,23 @@ function clienteDoSupa() {
   };
   return {
     from(table: string) {
-      const consulta = {
-        select: () => consulta,
-        eq: () => consulta,
+      const queryLocal = {
+        select: () => queryLocal,
+        eq: () => queryLocal,
         maybeSingle: async () => ({
-          data: table === "conversations" ? estado.conversation : (linhas[table] ?? null),
+          data: table === "conversations" ? state.conversation : (rowsLocal[table] ?? null),
           error: null,
         }),
       };
-      return consulta;
+      return queryLocal;
     },
     storage: {
       from(bucket: string) {
         return {
-          createSignedUrl: async (caminho: string, validade: number) => {
-            assinaturas.push({ bucket, caminho, validade });
-            if (assinaturaFalha) return { data: null, error: { message: "Object not found" } };
-            return { data: { signedUrl: URL_ASSINADA }, error: null };
+          createSignedUrl: async (path: string, validity: number) => {
+            subscriptions.push({ bucket, caminho: path, validade: validity });
+            if (subscriptionFailure) return { data: null, error: { message: "Object not found" } };
+            return { data: { signedUrl: URL_SIGNED }, error: null };
           },
         };
       },
@@ -185,8 +172,8 @@ function clienteDoSupa() {
   };
 }
 
-const MIDIA = {
-  storage_path: CAMINHO_DA_MIDIA,
+const MEDIA = {
+  storage_path: PATH_OF_MEDIA,
   media_mime: "image/jpeg",
   media_size_bytes: 320_000,
 };
@@ -204,32 +191,30 @@ const configBase = {
   legal_basis_ref: "LIA-example",
 };
 
-/** A campanha do caso — com ou sem a mídia da fatia. */
-function campanha(comMidia: boolean): Campaign {
+function campaignLocal(withMedia: boolean): Campaign {
   return {
     id,
     organization_id: id,
     next_send_at: new Date(0),
-    config: comMidia ? { ...configBase, midia_da_abordagem: MIDIA } : { ...configBase },
+    config: withMedia ? { ...configBase, midia_da_abordagem: MEDIA } : { ...configBase },
   } as Campaign;
 }
 
 const candidate = {
   id: "candidate",
   contact_id: id,
-  conversation_id: CONVERSA,
+  conversation_id: CONVERSATION,
   message_id: "stable-message",
   phone: "+551****0000",
-  service_boundary: { conversation_id: CONVERSA },
+  service_boundary: { conversation_id: CONVERSATION },
   data: { name: "Example", socials: [] },
 };
 
-const textoDoModelo =
+const textOfTemplate =
   "Olá! Somos a Acme e ajudamos lojas como a de vocês a vender mais.\n\n" +
   "Queria entender como vocês atendem hoje.";
 
-/** O banco do tick e do envio. O `config` vem do caso corrente. */
-function banco(config: Campaign) {
+function database(config: Campaign) {
   return {
     query: vi.fn(async (sql: string, params?: unknown[]) => {
       sqls.push({ sql, params });
@@ -245,7 +230,7 @@ function banco(config: Campaign) {
         )
       )
         return { rows: [config] };
-      if (sql === ABORDAGENS_COM_MIDIA_DESDE_SQL) return { rows: [{ n: midiasHoje }] };
+      if (sql === ABORDAGENS_COM_MIDIA_DESDE_SQL) return { rows: [{ n: mediaToday }] };
       if (sql.startsWith("select daily_message_limit"))
         return { rows: [{ daily_message_limit: 50 }] };
       if (sql.includes("count(*) filter"))
@@ -254,13 +239,12 @@ function banco(config: Campaign) {
       if (sql.startsWith("select locale from organizations"))
         return { rows: [{ locale: "pt-BR" }] };
       if (/^select (a\.)?published_version_id/.test(sql))
-        // O "Estilo de resposta" do caso (teto baixo o bastante para fatiar).
         return {
           rows: [
             {
               published_version_id: id,
               operation_revision: 1,
-              ...estiloDoAgente,
+              ...styleOfAgent,
             },
           ],
         };
@@ -269,40 +253,38 @@ function banco(config: Campaign) {
   };
 }
 
-/** Roda o TICK inteiro para a campanha do caso. */
-async function rodarOTick(comMidia: boolean) {
-  const db = banco(campanha(comMidia));
+async function runOTick(withMediaLocal: boolean) {
+  const db = database(campaignLocal(withMediaLocal));
   (withProspectingLock as unknown as ReturnType<typeof vi.fn>).mockImplementation(
     async (_pool: unknown, _org: unknown, fn: (d: unknown) => Promise<unknown>) => fn(db),
   );
   const pool = { query: vi.fn(async () => ({ rows: [{ organization_id: id }] })) };
-  await tickProspecting(pool as never, clienteDoSupa() as never);
+  await tickProspecting(pool as never, customerOfSupa() as never);
   return db;
 }
 
-/** Só os envios que levaram o arquivo. */
-function enviosComMidia(): Envio[] {
-  return envios.filter((e) => e.media_url != null);
+function sendsWithMedia(): Sending[] {
+  return sends.filter((e) => e.media_url != null);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  estado.conversation = {
+  state.conversation = {
     status: "open",
     last_inbound_at: null,
     last_outbound_at: null,
     assigned_to_user_id: null,
     bot_silenced_until: null,
   };
-  envios.length = 0;
-  linhasPorId.clear();
-  assinaturas.length = 0;
+  sends.length = 0;
+  rowsById.clear();
+  subscriptions.length = 0;
   sqls.length = 0;
-  guardasNaEntrada.chamadas = 0;
-  assinaturaFalha = false;
-  falharPrimeiraBolha = false;
-  estiloDoAgente = { split_messages: true, split_max_chars: 60 };
-  midiasHoje = 0;
+  guardsInEntry.chamadas = 0;
+  subscriptionFailure = false;
+  failFirstBubble = false;
+  styleOfAgent = { split_messages: true, split_max_chars: 60 };
+  mediaToday = 0;
   mocks.dayStart.mockReturnValue(new Date("2026-11-15T03:00:00.000Z"));
   mocks.knobs.mockResolvedValue({ knobs: {} });
   mocks.open.mockReturnValue(true);
@@ -310,164 +292,150 @@ beforeEach(() => {
   mocks.boundary.mockResolvedValue(undefined);
   mocks.authorize.mockResolvedValue({ ok: true });
   mocks.paradas.mockResolvedValue([]);
-  mocks.generate.mockResolvedValue({ ok: true, texto: textoDoModelo });
+  mocks.generate.mockResolvedValue({ ok: true, texto: textOfTemplate });
 });
 
-describe("campanha COM mídia: o arquivo vai junto da 1ª abordagem", () => {
-  it("a mídia sai UMA vez, na MESMA mensagem da 1ª bolha, e a abordagem continua igual", async () => {
-    await rodarOTick(true);
+describe("Campaign WITH media attaches the file to first outreach", () => {
+  it("Media sends ONCE in the SAME first-bubble message without changing outreach", async () => {
+    await runOTick(true);
 
-    // O arquivo foi pedido ao Storage: o caminho da configuração, no bucket das
-    // mídias do atendimento, com a validade da fatia.
-    expect(assinaturas).toEqual([
-      { bucket: "whatsapp-media", caminho: CAMINHO_DA_MIDIA, validade: VALIDADE_DA_URL_DA_MIDIA_S },
+    expect(subscriptions).toEqual([
+      { bucket: "whatsapp-media", caminho: PATH_OF_MEDIA, validade: VALIDADE_DA_URL_DA_MIDIA_S },
     ]);
 
-    // A 1ª bolha é a mídia, com o texto dela como LEGENDA — e a saída dentro.
-    expect(envios).toHaveLength(3);
-    expect(envios[0]).toMatchObject({
+    expect(sends).toHaveLength(3);
+    expect(sends[0]).toMatchObject({
       type: "image",
-      media_url: URL_ASSINADA,
+      media_url: URL_SIGNED,
       media_mime: "image/jpeg",
     });
-    expect(envios[0]!.body, "a legenda não levou o texto da 1ª bolha").toBeTruthy();
-    expect(envios[0]!.body, "a saída não está na legenda").toContain("reply PARAR");
-    // Nenhuma bolha depois da primeira leva o arquivo: o texto segue sozinho.
-    for (const seguinte of envios.slice(1)) {
-      expect(seguinte.type).toBe("text");
-      expect(seguinte.media_url).toBeUndefined();
+    expect(sends[0]!.body, "a legenda não levou o texto da 1ª bolha").toBeTruthy();
+    expect(sends[0]!.body, "a saída não está na legenda").toContain("reply PARAR");
+    for (const next of sends.slice(1)) {
+      expect(next.type).toBe("text");
+      expect(next.media_url).toBeUndefined();
     }
-    expect(enviosComMidia()).toHaveLength(1);
+    expect(sendsWithMedia()).toHaveLength(1);
 
-    // A trilha registra que a abordagem saiu COM arquivo.
     expect(mocks.audit.mock.calls[0]?.[0]).toMatchObject({
       action: "prospecting.approach_sent",
       metadata: { media_type: "image", sent: true },
     });
   });
 
-  it("legenda acima do teto da plataforma é repartida: o texto não vai cortado dentro do arquivo", async () => {
-    estiloDoAgente = { split_messages: true, split_max_chars: 4000 };
+  it("Splits captions exceeding platform limits instead of truncating file text", async () => {
+    styleOfAgent = { split_messages: true, split_max_chars: 4000 };
     mocks.generate.mockResolvedValue({ ok: true, texto: "palavra ".repeat(220).trim() });
 
-    await rodarOTick(true);
+    await runOTick(true);
 
-    expect(envios[0]!.type).toBe("image");
-    // A legenda (com a saída dentro) cabe no teto da plataforma.
-    expect(envios[0]!.body!.length).toBeLessThanOrEqual(TETO_DE_LEGENDA);
-    // O que não coube na legenda continua saindo, nas bolhas seguintes.
-    const textoEntregue = envios.map((e) => e.body ?? "").join(" ");
-    expect(textoEntregue.match(/palavra/g)).toHaveLength(220);
+    expect(sends[0]!.type).toBe("image");
+    expect(sends[0]!.body!.length).toBeLessThanOrEqual(TETO_DE_LEGENDA);
+    const textDelivered = sends.map((e) => e.body ?? "").join(" ");
+    expect(textDelivered.match(/palavra/g)).toHaveLength(220);
   });
 
-  it("Storage sem o arquivo configurado RECUSA a abordagem — não sai texto sem a mídia", async () => {
-    assinaturaFalha = true;
+  it("Missing configured Storage media REJECTS outreach rather than sending text alone", async () => {
+    subscriptionFailure = true;
 
-    await rodarOTick(true);
+    await runOTick(true);
 
-    // Nada saiu: nem a mídia (que não foi possível assinar) nem o texto no lugar dela.
-    expect(envios).toHaveLength(0);
-    // E o candidato ficou com o motivo, em vez de seguir em silêncio.
-    const falhou = sqls.find((q) => q.sql.includes("set status='failed',error=$3"));
-    expect(falhou?.params?.[2], "o motivo da recusa não chegou ao candidato").toContain(
+    expect(sends).toHaveLength(0);
+    const failed = sqls.find((q) => q.sql.includes("set status='failed',error=$3"));
+    expect(failed?.params?.[2], "o motivo da recusa não chegou ao candidato").toContain(
       "isn't in this installation's Storage",
     );
   });
 });
 
-describe("teto diário de mídia por número (doc 358 › 2A)", () => {
-  it("o teto padrão é 30 abordagens com mídia por número por dia", () => {
+describe("Daily media limit per number (doc 358 › 2A)", () => {
+  it("Default limit is 30 media outreach messages per number per day", () => {
     expect(TETO_DIARIO_DE_MIDIA_POR_NUMERO).toBe(30);
   });
 
-  it("abaixo do teto a mídia vai, e a contagem é do NÚMERO desde o início do dia no fuso dele", async () => {
-    midiasHoje = TETO_DIARIO_DE_MIDIA_POR_NUMERO - 1;
+  it("Below the limit, sends media and counts the NUMBER since local day start", async () => {
+    mediaToday = TETO_DIARIO_DE_MIDIA_POR_NUMERO - 1;
     mocks.knobs.mockResolvedValue({ knobs: { timezone: "America/Sao_Paulo" } });
 
-    await rodarOTick(true);
+    await runOTick(true);
 
-    expect(enviosComMidia()).toHaveLength(1);
-    expect(envios[0]!.type).toBe("image");
+    expect(sendsWithMedia()).toHaveLength(1);
+    expect(sends[0]!.type).toBe("image");
     expect(mocks.dayStart).toHaveBeenCalledWith(expect.any(Date), "America/Sao_Paulo");
-    const contagem = sqls.find((q) => q.sql === ABORDAGENS_COM_MIDIA_DESDE_SQL);
-    expect(contagem?.params).toEqual([id, id, new Date("2026-11-15T03:00:00.000Z")]);
+    const count = sqls.find((q) => q.sql === ABORDAGENS_COM_MIDIA_DESDE_SQL);
+    expect(count?.params).toEqual([id, id, new Date("2026-11-15T03:00:00.000Z")]);
     const metadata = (mocks.audit.mock.calls[0]?.[0] as { metadata: Record<string, unknown> })
       .metadata;
     expect(metadata).not.toHaveProperty("media_omitted");
   });
 
-  it("no teto, a abordagem sai só com texto, a campanha segue e a trilha diz por quê", async () => {
-    midiasHoje = TETO_DIARIO_DE_MIDIA_POR_NUMERO;
+  it("At the limit, sends text only, continues the campaign and records why", async () => {
+    mediaToday = TETO_DIARIO_DE_MIDIA_POR_NUMERO;
 
-    await rodarOTick(true);
+    await runOTick(true);
 
-    // Nenhum arquivo: nem assinado, nem enviado. O texto sai inteiro.
-    expect(assinaturas).toHaveLength(0);
-    expect(enviosComMidia()).toHaveLength(0);
-    expect(envios.length).toBeGreaterThan(0);
-    for (const envio of envios) expect(envio.type).toBe("text");
-    expect(envios[0]!.body, "a saída não está na 1ª bolha").toContain("reply PARAR");
+    expect(subscriptions).toHaveLength(0);
+    expect(sendsWithMedia()).toHaveLength(0);
+    expect(sends.length).toBeGreaterThan(0);
+    for (const sending of sends) expect(sending.type).toBe("text");
+    expect(sends[0]!.body, "a saída não está na 1ª bolha").toContain("reply PARAR");
     expect(sqls.some((q) => q.sql.includes("set status='failed',error=$3"))).toBe(false);
     expect(sqls.some((q) => q.sql.includes("status='paused'"))).toBe(false);
-    // O rastro: a trilha da abordagem diz que a mídia foi omitida pelo teto.
     expect(mocks.audit.mock.calls[0]?.[0]).toMatchObject({
       action: "prospecting.approach_sent",
       metadata: { sent: true, media_omitted: "teto_diario_por_numero", media_daily_cap: 30 },
     });
   });
 
-  it("campanha sem mídia nem consulta a contagem", async () => {
-    await rodarOTick(false);
+  it("A campaign without media does not query counts", async () => {
+    await runOTick(false);
     expect(sqls.some((q) => q.sql === ABORDAGENS_COM_MIDIA_DESDE_SQL)).toBe(false);
   });
 });
 
-describe("campanha SEM mídia: nada muda", () => {
-  it("as bolhas saem de texto, sem arquivo, e o Storage não é consultado", async () => {
-    await rodarOTick(false);
+describe("Campaign WITHOUT media remains unchanged", () => {
+  it("Bubbles send as text without files or Storage reads", async () => {
+    await runOTick(false);
 
-    expect(assinaturas).toHaveLength(0);
-    expect(envios).toHaveLength(3);
-    for (const envio of envios) {
-      expect(envio.type).toBe("text");
-      expect(envio.media_url).toBeUndefined();
+    expect(subscriptions).toHaveLength(0);
+    expect(sends).toHaveLength(3);
+    for (const sendingLocal of sends) {
+      expect(sendingLocal.type).toBe("text");
+      expect(sendingLocal.media_url).toBeUndefined();
     }
-    expect(envios[0]!.body, "a saída não está na 1ª bolha").toContain("reply PARAR");
-    // A trilha de sempre, sem o campo da mídia.
+    expect(sends[0]!.body, "a saída não está na 1ª bolha").toContain("reply PARAR");
     const metadata = (mocks.audit.mock.calls[0]?.[0] as { metadata: Record<string, unknown> })
       .metadata;
     expect(metadata).not.toHaveProperty("media_type");
   });
 });
 
-describe("repetição: a mídia não sai duas vezes", () => {
-  it("com a 1ª bolha já gravada, o MESMO id devolve a linha e não reenvia o arquivo", async () => {
-    await rodarOTick(true);
-    expect(enviosComMidia()).toHaveLength(1);
+describe("Retry never sends media twice", () => {
+  it("An already stored first bubble with the SAME ID returns its row without resending", async () => {
+    await runOTick(true);
+    expect(sendsWithMedia()).toHaveLength(1);
 
-    // A repetição do tick: a conversa não tem carimbo de saída (é o estado em que
-    // o candidato volta para a fila), a 1ª bolha leva o MESMO `p.message_id`.
-    estado.conversation.last_outbound_at = null;
-    await rodarOTick(true);
+    state.conversation.last_outbound_at = null;
+    await runOTick(true);
 
-    expect(enviosComMidia()).toHaveLength(1);
+    expect(sendsWithMedia()).toHaveLength(1);
   });
 
-  it("depois de a 1ª tentativa falhar sem sair, a retentativa manda o arquivo UMA vez", async () => {
-    falharPrimeiraBolha = true;
-    await rodarOTick(true);
-    expect(envios).toHaveLength(0);
+  it("After a failed unsent first attempt, retry sends the file ONCE", async () => {
+    failFirstBubble = true;
+    await runOTick(true);
+    expect(sends).toHaveLength(0);
 
-    estado.conversation.last_outbound_at = null;
-    await rodarOTick(true);
+    state.conversation.last_outbound_at = null;
+    await runOTick(true);
 
-    expect(enviosComMidia()).toHaveLength(1);
-    expect(envios[0]!.type).toBe("image");
+    expect(sendsWithMedia()).toHaveLength(1);
+    expect(sends[0]!.type).toBe("image");
   });
 });
 
-describe("a régua da mídia da abordagem: tipo e tamanho", () => {
-  it("aceita imagem, vídeo e PDF dentro do teto do tipo", () => {
+describe("Outreach media rules: type and size", () => {
+  it("Accepts images, video and PDF within type limits", () => {
     expect(
       classificarMidiaDaAbordagem({ media_mime: "image/png", media_size_bytes: 200_000 }),
     ).toEqual({
@@ -488,18 +456,18 @@ describe("a régua da mídia da abordagem: tipo e tamanho", () => {
     ).toMatchObject({ ok: true, tipo: "document", mime: "application/pdf" });
   });
 
-  it("recusa áudio, documento que não é PDF e tipo desconhecido", () => {
+  it("Rejects audio, non-PDF documents and unknown types", () => {
     for (const mime of ["audio/ogg", "application/zip", "text/plain", "image/bmp"]) {
-      const classificada = classificarMidiaDaAbordagem({
+      const classified = classificarMidiaDaAbordagem({
         media_mime: mime,
         media_size_bytes: 1_000,
       });
-      expect(classificada.ok, `${mime} deveria ser recusado`).toBe(false);
-      if (!classificada.ok) expect(classificada.motivo).toMatch(/imagem|vídeo|PDF/);
+      expect(classified.ok, `${mime} deveria ser recusado`).toBe(false);
+      if (!classified.ok) expect(classified.motivo).toMatch(/imagem|vídeo|PDF/);
     }
   });
 
-  it("recusa acima do teto do tipo — e o de vídeo não é o da imagem", () => {
+  it("Rejects above each type limit; video and image limits differ", () => {
     expect(
       problemaNaMidiaDaAbordagem({ media_mime: "image/jpeg", media_size_bytes: 6 * 1024 * 1024 }),
     ).toContain("5 MB");

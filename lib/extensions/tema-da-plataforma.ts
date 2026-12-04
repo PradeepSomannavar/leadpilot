@@ -1,7 +1,4 @@
-/**
- * O TEMA DA PLATAFORMA (#3790): a paleta de uma extensão aplicada à INSTALAÇÃO
- * inteira — login, `/admin` e as organizações que não escolheram tema.
- */
+
 import { logger } from "@/lib/logger";
 import { valorDaInstalacao } from "@/lib/instalacao/config";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -14,100 +11,91 @@ import {
   type TemaDeExtensao,
 } from "./tema";
 
-/** A chave em `platform_config`. O valor é o id da INSTALAÇÃO da extensão. */
+
 export const CHAVE_TEMA_DA_PLATAFORMA = "APP_TEMA_DA_PLATAFORMA";
 
 const TTL_MEMO_MS = 30_000;
 
-/**
- * Quantas instalações a tela Marca oferece como tema. O mesmo teto do
- * `lib/extensions/service.ts` para a lista de instaladas (128);
- */
-const LIMITE_DE_INSTALACOES = 128;
 
-/** Uma extensão instalada que oferece um tema — o que o seletor mostra. */
+const LIMIT_OF_INSTALLATIONS = 128;
+
+
 export type TemaInstalado = {
   readonly instalacaoId: string;
-  /** `publicador/nome` — o rótulo que a tela de extensões já usa. */
+
   readonly rotulo: string;
   readonly versao: string;
   readonly tema: TemaDeExtensao;
 };
 
-/**
- * A coluna aninhada: o manifesto mora no ARTEFATO da instalação, e é dele que
- * sai `contributions.theme` (o mesmo caminho de `app/app/layout.tsx`).
- */
-// ⚠️ Literal de UMA linha, e não concatenação: o cliente tipado do Supabase
-// infere o formato do retorno pelo TIPO do literal.
-const SELECT_DA_INSTALACAO =
+
+
+
+const SELECT_FROM_INSTALLATION =
   "id,publisher,name,version,removed_at,extension_artifacts!extension_installations_artifact_id_fkey(manifest)" as const;
 
-function temaDoManifesto(manifest: unknown): TemaDeExtensao | null {
+function themeOfManifest(manifest: unknown): TemaDeExtensao | null {
   if (typeof manifest !== "object" || manifest === null) return null;
-  const contribuicoes = (manifest as Record<string, unknown>).contributions;
-  if (typeof contribuicoes !== "object" || contribuicoes === null) return null;
-  const bruto = (contribuicoes as Record<string, unknown>).theme;
-  if (bruto === undefined) return null;
-  const tema = esquemaDaContribuicaoDeTema.safeParse(bruto);
-  return tema.success ? tema.data : null;
+  const contributionsLocal = (manifest as Record<string, unknown>).contributions;
+  if (typeof contributionsLocal !== "object" || contributionsLocal === null) return null;
+  const raw = (contributionsLocal as Record<string, unknown>).theme;
+  if (raw === undefined) return null;
+  const themeLocal = esquemaDaContribuicaoDeTema.safeParse(raw);
+  return themeLocal.success ? themeLocal.data : null;
 }
 
-function doArtefato(valor: unknown): unknown {
-  const artefato = Array.isArray(valor) ? valor[0] : valor;
-  if (typeof artefato !== "object" || artefato === null) return null;
-  return (artefato as Record<string, unknown>).manifest;
+function ofArtifact(value: unknown): unknown {
+  const artifact = Array.isArray(value) ? value[0] : value;
+  if (typeof artifact !== "object" || artifact === null) return null;
+  return (artifact as Record<string, unknown>).manifest;
 }
 
-/** As extensões instaladas que oferecem tema, para o seletor de `/admin/marca`. */
+
 export async function temasInstaladosDaPlataforma(): Promise<readonly TemaInstalado[]> {
   try {
     const { data, error } = await createAdminClient()
       .from("extension_installations")
-      .select(SELECT_DA_INSTALACAO)
+      .select(SELECT_FROM_INSTALLATION)
       .is("removed_at", null)
       .order("installed_at", { ascending: false })
-      .limit(LIMITE_DE_INSTALACOES);
+      .limit(LIMIT_OF_INSTALLATIONS);
     if (error) {
       logger.warn("tema da plataforma: a lista de extensões instaladas não foi lida", {
         codigo: "platform_theme_list_failed",
       });
       return [];
     }
-    const temas: TemaInstalado[] = [];
-    for (const linha of data ?? []) {
-      const tema = temaDoManifesto(doArtefato(linha.extension_artifacts));
-      if (tema === null) continue;
-      temas.push({
-        instalacaoId: linha.id,
-        rotulo: `${linha.publisher}/${linha.name}`,
-        versao: linha.version,
-        tema,
+    const themes: TemaInstalado[] = [];
+    for (const row of data ?? []) {
+      const themeLocal2 = themeOfManifest(ofArtifact(row.extension_artifacts));
+      if (themeLocal2 === null) continue;
+      themes.push({
+        instalacaoId: row.id,
+        rotulo: `${row.publisher}/${row.name}`,
+        versao: row.version,
+        tema: themeLocal2,
       });
     }
-    return temas;
-  } catch (erro) {
+    return themes;
+  } catch (errorLocal) {
     logger.warn("tema da plataforma: a lista de extensões instaladas não foi lida", {
       codigo: "platform_theme_list_failed",
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),
     });
     return [];
   }
 }
 
-/**
- * A instalação escolhida para a plataforma, ou `null` quando ninguém escolheu
- * (o caso comum: sem linha em `platform_config`).
- */
+
 export async function idDoTemaDaPlataforma(): Promise<string | null> {
   try {
-    const { valor } = await valorDaInstalacao(CHAVE_TEMA_DA_PLATAFORMA);
-    const id = valor?.trim();
+    const { valor: valueLocal } = await valorDaInstalacao(CHAVE_TEMA_DA_PLATAFORMA);
+    const id = valueLocal?.trim();
     return id ? id : null;
-  } catch (erro) {
+  } catch (errorLocal2) {
     logger.warn("tema da plataforma: a escolha não foi lida", {
       codigo: "platform_theme_read_failed",
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: errorLocal2 instanceof Error ? errorLocal2.message : String(errorLocal2),
     });
     return null;
   }
@@ -117,122 +105,116 @@ export type ConferenciaDoTema =
   | { readonly ok: true; readonly tema: TemaDeExtensao }
   | { readonly ok: false; readonly motivo: "nao_instalada" | "sem_tema" | "banco_indisponivel" };
 
-/**
- * A GUARDA DA AÇÃO: confere no BANCO que a instalação existe, não foi removida
- * e traz um tema válido.
- */
-export async function conferirTemaDaPlataforma(instalacaoId: string): Promise<ConferenciaDoTema> {
+
+export async function conferirTemaDaPlataforma(installationId: string): Promise<ConferenciaDoTema> {
   let data: unknown;
   try {
-    const resposta = await createAdminClient()
+    const reply = await createAdminClient()
       .from("extension_installations")
-      .select(SELECT_DA_INSTALACAO)
-      .eq("id", instalacaoId)
+      .select(SELECT_FROM_INSTALLATION)
+      .eq("id", installationId)
       .is("removed_at", null)
       .maybeSingle();
-    if (resposta.error) {
+    if (reply.error) {
       logger.warn("tema da plataforma: a instalação escolhida não foi conferida", {
         codigo: "platform_theme_check_failed",
       });
       return { ok: false, motivo: "banco_indisponivel" };
     }
-    data = resposta.data;
-  } catch (erro) {
+    data = reply.data;
+  } catch (errorLocal3) {
     logger.warn("tema da plataforma: a instalação escolhida não foi conferida", {
       codigo: "platform_theme_check_failed",
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: errorLocal3 instanceof Error ? errorLocal3.message : String(errorLocal3),
     });
     return { ok: false, motivo: "banco_indisponivel" };
   }
 
   if (typeof data !== "object" || data === null) return { ok: false, motivo: "nao_instalada" };
-  const tema = temaDoManifesto(doArtefato((data as Record<string, unknown>).extension_artifacts));
-  if (tema === null) return { ok: false, motivo: "sem_tema" };
-  return { ok: true, tema };
+  const themeLocal3 = themeOfManifest(ofArtifact((data as Record<string, unknown>).extension_artifacts));
+  if (themeLocal3 === null) return { ok: false, motivo: "sem_tema" };
+  return { ok: true, tema: themeLocal3 };
 }
 
-type CacheDoTema = {
+type ThemeCache = {
   readonly css: string | null;
   readonly expiraEm: number;
 };
-type EstadoGlobal = typeof globalThis & {
-  __temaDaPlataformaDaInstalacao?: CacheDoTema;
+type GlobalState = typeof globalThis & {
+  __temaDaPlataformaDaInstalacao?: ThemeCache;
   __geracaoTemaDaPlataformaDaInstalacao?: number;
 };
 
-/**
- * Lê o CSS do tema escolhido direto do banco. Devolve o texto montado, ou
- * `null` quando não há escolha/instalação/tema.
- */
-async function lerDoBanco(): Promise<{
+
+async function readOfDatabase(): Promise<{
   readonly css: string | null;
   readonly memoizavel: boolean;
 }> {
   const id = await idDoTemaDaPlataforma();
   if (id === null) return { css: null, memoizavel: true };
 
-  const conferencia = await conferirTemaDaPlataforma(id);
-  if (!conferencia.ok) {
-    // Instalação removida ou sem tema é ESCOLHA que envelheceu — memoizável
-    // (a leitura seguinte responde o mesmo) —, mas falha de transporte não é.
-    const memoizavel = conferencia.motivo !== "banco_indisponivel";
-    if (memoizavel) {
+  const check = await conferirTemaDaPlataforma(id);
+  if (!check.ok) {
+
+
+    const memoizable = check.motivo !== "banco_indisponivel";
+    if (memoizable) {
       logger.warn("tema da plataforma: a escolha gravada não vale mais; paleta de fábrica", {
         codigo: "platform_theme_stale",
-        motivo: conferencia.motivo,
+        motivo: check.motivo,
       });
     }
-    return { css: null, memoizavel };
+    return { css: null, memoizavel: memoizable };
   }
 
-  // `semAsChavesDaCorDeAcao` ANTES do construtor: as chaves de accent não têm
-  // dono aqui (a cor de ação é da tela Marca), e filtrar depois de montar …
-  const { css, motivos } = cssDaExtensaoDeTema(
-    semAsChavesDaCorDeAcao(conferencia.tema),
+
+
+  const { css, motivos: reasons } = cssDaExtensaoDeTema(
+    semAsChavesDaCorDeAcao(check.tema),
     ESCOPO_DA_INSTALACAO,
   );
-  if (motivos.length > 0) {
+  if (reasons.length > 0) {
     logger.warn("tema da plataforma: o tema escolhido não foi aplicado como está", {
       codigo: "platform_theme_refused",
-      motivos,
+      motivos: reasons,
     });
     return { css: null, memoizavel: true };
   }
   return { css, memoizavel: true };
 }
 
-async function lerMemoizado(): Promise<string | null> {
-  const global = globalThis as EstadoGlobal;
-  const atual = global.__temaDaPlataformaDaInstalacao;
-  if (atual && atual.expiraEm > Date.now()) return atual.css;
+async function readMemoized(): Promise<string | null> {
+  const global = globalThis as GlobalState;
+  const current = global.__temaDaPlataformaDaInstalacao;
+  if (current && current.expiraEm > Date.now()) return current.css;
 
-  const geracao = global.__geracaoTemaDaPlataformaDaInstalacao ?? 0;
-  const { css, memoizavel } = await lerDoBanco();
-  // Guarda de geração: a escrita invalidou o memo ENQUANTO esta leitura estava
-  // em voo, e gravar agora ressuscitaria o valor de antes da escrita.
-  if (memoizavel && (global.__geracaoTemaDaPlataformaDaInstalacao ?? 0) === geracao) {
+  const generation = global.__geracaoTemaDaPlataformaDaInstalacao ?? 0;
+  const { css, memoizavel: memoizableLocal1 } = await readOfDatabase();
+
+
+  if (memoizableLocal1 && (global.__geracaoTemaDaPlataformaDaInstalacao ?? 0) === generation) {
     global.__temaDaPlataformaDaInstalacao = { css, expiraEm: Date.now() + TTL_MEMO_MS };
   }
   return css;
 }
 
-/** O CSS do tema da plataforma para o `<style>` do layout raiz, ou `null`. */
-export async function cssDoTemaDaPlataforma(desligada: boolean): Promise<string | null> {
-  if (desligada) return null;
+
+export async function cssDoTemaDaPlataforma(disabled: boolean): Promise<string | null> {
+  if (disabled) return null;
   try {
-    return await lerMemoizado();
-  } catch (erro) {
+    return await readMemoized();
+  } catch (errorLocal4) {
     logger.warn("tema da plataforma: indisponível; paleta de fábrica", {
       codigo: "platform_theme_unavailable",
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: errorLocal4 instanceof Error ? errorLocal4.message : String(errorLocal4),
     });
     return null;
   }
 }
 
-/** Chamado pela ação depois de gravar: a próxima tela relê do banco. */
+
 export function invalidarTemaDaPlataforma(): void {
-  const global = globalThis as EstadoGlobal;
+  const global = globalThis as GlobalState;
   global.__geracaoTemaDaPlataformaDaInstalacao =
     (global.__geracaoTemaDaPlataformaDaInstalacao ?? 0) + 1;
   delete global.__temaDaPlataformaDaInstalacao;

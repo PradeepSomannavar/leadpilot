@@ -1,32 +1,20 @@
-/**
- * O VOCABULÁRIO do aviso de agendamento no WhatsApp — espelho dos CHECKs de
- * `entregas_de_aviso_de_agendamento` (migration 0753).
- */
 
 export const STATUS_DA_ENTREGA_DE_AGENDAMENTO = [
   "pendente",
   "enviado",
   "falhou",
   "cancelado",
-  /**
-   * Chegou entre 22h e 7h no fuso da organização: não sai aviso individual, e
-   * o agendamento entra no resumo das 7h.
-   */
   "para_o_resumo",
-  /** Já foi contado no resumo das 7h. */
   "no_resumo",
 ] as const;
 export type StatusDaEntregaDeAgendamento = (typeof STATUS_DA_ENTREGA_DE_AGENDAMENTO)[number];
 
-/** O que a linha de entrega representa: um aviso de evento, o resumo do dia ou o lembrete antes do horário (9326). */
 export const TIPOS_DA_ENTREGA_DE_AGENDAMENTO = ["aviso", "resumo", "lembrete"] as const;
 export type TipoDaEntregaDeAgendamento = (typeof TIPOS_DA_ENTREGA_DE_AGENDAMENTO)[number];
 
-/** Para onde a entrega foi: o número do dono ou o grupo da equipe (migration 9060). */
 export const ALVOS_DA_ENTREGA_DE_AGENDAMENTO = ["numero", "grupo"] as const;
 export type AlvoDaEntregaDeAgendamento = (typeof ALVOS_DA_ENTREGA_DE_AGENDAMENTO)[number];
 
-/** Os três eventos de `lib/agenda/laco.ts` que este aviso consome. */
 export const EVENTOS_DO_AVISO_DE_AGENDAMENTO = [
   "appointment.created",
   "appointment.rescheduled",
@@ -34,7 +22,6 @@ export const EVENTOS_DO_AVISO_DE_AGENDAMENTO = [
 ] as const;
 export type EventoDoAvisoDeAgendamento = (typeof EVENTOS_DO_AVISO_DE_AGENDAMENTO)[number];
 
-/** A frase de cada status, para a lista de entregas da tela. */
 export const FRASE_DO_STATUS_DE_AGENDAMENTO = {
   pendente: "Waiting to send",
   enviado: "Sent",

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const DIR = join(process.cwd(), ".github/workflows");
 
-const ESCRITA_JUSTIFICADA: Record<string, string> = {
+const WRITE_JUSTIFICADA: Record<string, string> = {
   "publish-image.yml::packages: write":
     "publica a imagem do app no GHCR — é o artefato que o self-hoster instala",
   "vigia-de-colisao.yml::pull-requests: write":
@@ -20,59 +20,59 @@ const ESCRITA_JUSTIFICADA: Record<string, string> = {
 interface Workflow {
   arquivo: string;
   linhas: string[];
-  /** `permissions:` na coluna 0 vale para todos os jobs do arquivo. */
+
   temPermissionsNoTopo: boolean;
   jobs: { nome: string; linha: number; temPermissions: boolean }[];
 }
 
-function lerWorkflows(): Workflow[] {
+function readWorkflows(): Workflow[] {
   return readdirSync(DIR)
     .filter((f) => f.endsWith(".yml") || f.endsWith(".yaml"))
-    .map((arquivo) => {
-      const linhas = readFileSync(join(DIR, arquivo), "utf8").split("\n");
-      // Comentário não conta: um `#` mencionando `permissions:` não pode satisfazer
-      // o gate. Este arquivo tem comentários longos justamente sobre permissions.
-      const efetivas = linhas.map((l) => (l.trimStart().startsWith("#") ? "" : l));
+    .map((file) => {
+      const rows = readFileSync(join(DIR, file), "utf8").split("\n");
 
-      const temPermissionsNoTopo = efetivas.some((l) => /^permissions:/.test(l));
+
+      const efetivas = rows.map((l) => (l.trimStart().startsWith("#") ? "" : l));
+
+      const hasPermissionsInTop = efetivas.some((l) => /^permissions:/.test(l));
 
       const jobs: Workflow["jobs"] = [];
       const iJobs = efetivas.findIndex((l) => /^jobs:\s*$/.test(l));
       if (iJobs !== -1) {
         for (let i = iJobs + 1; i < efetivas.length; i++) {
           const l = efetivas[i]!;
-          if (/^\S/.test(l)) break; // saiu do bloco `jobs:`
+          if (/^\S/.test(l)) break;
           const m = l.match(/^ {2}([A-Za-z0-9_-]+):\s*$/);
           if (!m) continue;
-          // O corpo do job vai até o próximo job (indentação de 2) ou o fim do bloco.
-          let fim = efetivas.length;
+
+          let end = efetivas.length;
           for (let j = i + 1; j < efetivas.length; j++) {
             if (/^\S/.test(efetivas[j]!) || /^ {2}[A-Za-z0-9_-]+:\s*$/.test(efetivas[j]!)) {
-              fim = j;
+              end = j;
               break;
             }
           }
           jobs.push({
             nome: m[1]!,
             linha: i + 1,
-            temPermissions: efetivas.slice(i + 1, fim).some((x) => /^ {4}permissions:/.test(x)),
+            temPermissions: efetivas.slice(i + 1, end).some((x) => /^ {4}permissions:/.test(x)),
           });
         }
       }
-      return { arquivo, linhas, temPermissionsNoTopo, jobs };
+      return { arquivo: file, linhas: rows, temPermissionsNoTopo: hasPermissionsInTop, jobs };
     });
 }
 
-describe("workflows declaram o privilégio do GITHUB_TOKEN", () => {
-  it("o instrumento está vivo: lê os workflows e enxerga os jobs", () => {
-    const ws = lerWorkflows();
+describe("workflows declare GITHUB_TOKEN privilege", () => {
+  it("the instrument is alive: it reads the workflows and sees the jobs", () => {
+    const ws = readWorkflows();
     expect(ws.length, "workflows lidos em .github/workflows").toBeGreaterThanOrEqual(4);
     const totalJobs = ws.reduce((n, w) => n + w.jobs.length, 0);
     expect(totalJobs, "jobs encontrados no total").toBeGreaterThanOrEqual(5);
   });
 
-  it("todo job tem permissions — no job ou no topo do workflow", () => {
-    const semGuarda = lerWorkflows()
+  it("every job has permissions — on the job or at the top of the workflow", () => {
+    const withoutStores = readWorkflows()
       .flatMap((w) =>
         w.jobs
           .filter((j) => !j.temPermissions && !w.temPermissionsNoTopo)
@@ -80,13 +80,13 @@ describe("workflows declaram o privilégio do GITHUB_TOKEN", () => {
       )
       .sort();
 
-    // Este é exatamente o conjunto que o CodeQL acusava antes do conserto — e a
-    // mensagem nomeia o arquivo e a linha para o próximo leitor não ter de procurar.
-    expect(semGuarda, "job sem permissions: o token herda o default do REPOSITÓRIO").toEqual([]);
+
+
+    expect(withoutStores, "job sem permissions: o token herda o default do REPOSITÓRIO").toEqual([]);
   });
 
-  it("escopo de escrita só existe com justificativa escrita aqui", () => {
-    const naoJustificados = lerWorkflows()
+  it("scope of writing only exists with justification written here", () => {
+    const notJustificados = readWorkflows()
       .flatMap((w) =>
         w.linhas
           .filter((l) => !l.trimStart().startsWith("#"))
@@ -94,11 +94,11 @@ describe("workflows declaram o privilégio do GITHUB_TOKEN", () => {
           .filter((m): m is RegExpMatchArray => m !== null)
           .map((m) => `${w.arquivo}::${m[1]!.replace(/\s+/g, " ")}`),
       )
-      .filter((chave) => !(chave in ESCRITA_JUSTIFICADA))
+      .filter((key) => !(key in WRITE_JUSTIFICADA))
       .sort();
 
     expect(
-      naoJustificados,
+      notJustificados,
       "escopo de escrita novo: acrescente a ESCRITA_JUSTIFICADA com a razão, ou tire o privilégio",
     ).toEqual([]);
   });

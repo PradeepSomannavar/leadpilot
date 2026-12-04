@@ -9,9 +9,9 @@ describe("tamanhoDoResultado", () => {
   });
 
   it("conta bytes, não caracteres: acento e emoji pesam mais de 1", () => {
-    const texto = { n: "João 😀" };
-    expect(tamanhoDoResultado(texto)).toBe(Buffer.byteLength(JSON.stringify(texto), "utf8"));
-    expect(tamanhoDoResultado(texto)!).toBeGreaterThan(JSON.stringify(texto).length);
+    const text = { n: "João 😀" };
+    expect(tamanhoDoResultado(text)).toBe(Buffer.byteLength(JSON.stringify(text), "utf8"));
+    expect(tamanhoDoResultado(text)!).toBeGreaterThan(JSON.stringify(text).length);
   });
 
   it("resultado que não dá para medir devolve undefined, nunca lança", () => {

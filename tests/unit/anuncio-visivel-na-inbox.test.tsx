@@ -11,7 +11,7 @@ import {
 } from "@/lib/leads/atribuicao-de-anuncio";
 import type { Message } from "@/lib/types/messaging";
 
-const atribuicao = (over: Partial<AtribuicaoDeAnuncio> = {}): AtribuicaoDeAnuncio => ({
+const assignment = (over: Partial<AtribuicaoDeAnuncio> = {}): AtribuicaoDeAnuncio => ({
   plataforma: "meta_ads",
   sourceId: "clique-1",
   adId: "120200000000000001",
@@ -23,7 +23,7 @@ const atribuicao = (over: Partial<AtribuicaoDeAnuncio> = {}): AtribuicaoDeAnunci
   ...over,
 });
 
-describe("urlSegura — só https chega a href/src da inbox", () => {
+describe("Secure url — only https reaches the href/src in the inbox", () => {
   it.each([
     ["https://fb.me/lavadora", "https://fb.me/lavadora"],
     ["http://fb.me/lavadora", null],
@@ -32,14 +32,14 @@ describe("urlSegura — só https chega a href/src da inbox", () => {
     ["não é url", null],
     ["", null],
     [42, null],
-  ])("%s → %s", (entrada, esperado) => {
-    expect(urlSegura(entrada)).toBe(esperado);
+  ])("%s → %s", (entry, expected) => {
+    expect(urlSegura(entry)).toBe(expected);
   });
 });
 
-describe("metadataDoAnuncio — a mensagem guarda o link e a imagem, não o clique", () => {
-  it("título, texto, id, link e miniatura", () => {
-    expect(metadataDoAnuncio(atribuicao())).toEqual({
+describe("metadataDoAnuncio — the message stores the link and image, not the click", () => {
+  it("title, text, id, link and thumbnail", () => {
+    expect(metadataDoAnuncio(assignment())).toEqual({
       anuncio: {
         titulo: "FRETE GRÁTIS",
         texto: "Lavadora de alta pressão. Pague na entrega.",
@@ -50,16 +50,16 @@ describe("metadataDoAnuncio — a mensagem guarda o link e a imagem, não o cliq
     });
   });
 
-  it("endereço que não é https não é gravado", () => {
-    const { anuncio } = metadataDoAnuncio(atribuicao({ sourceUrl: "javascript:alert(1)", miniatura: "http://x/y.jpg" }));
-    expect(anuncio).toEqual({
+  it("address that is not https is not recorded", () => {
+    const { anuncio: ad } = metadataDoAnuncio(assignment({ sourceUrl: "javascript:alert(1)", miniatura: "http://x/y.jpg" }));
+    expect(ad).toEqual({
       titulo: "FRETE GRÁTIS",
       texto: "Lavadora de alta pressão. Pague na entrega.",
       ad_id: "120200000000000001",
     });
   });
 
-  it("lerAnuncioDaMensagem devolve os endereços só se forem https", () => {
+  it("lerAnuncioDaMensagem returns addresses only if they are https", () => {
     expect(lerAnuncioDaMensagem({ titulo: "T", url: "javascript:x", miniatura: "https://a/b.jpg" })).toEqual({
       titulo: "T",
       texto: null,
@@ -70,7 +70,7 @@ describe("metadataDoAnuncio — a mensagem guarda o link e a imagem, não o cliq
   });
 });
 
-describe("lerAnuncioDoContato — o primeiro toque, como a inbox o mostra", () => {
+describe("readAnuncioDoContato — the first touch, as the inbox shows it", () => {
   const carimbado = {
     ad_platform: "meta_ads",
     ad_id: "120200000000000001",
@@ -80,7 +80,7 @@ describe("lerAnuncioDoContato — o primeiro toque, como a inbox o mostra", () =
     ad_captured_at: "2026-10-12T13:42:00.000Z",
   };
 
-  it("contato carimbado a partir desta versão: a miniatura vem de ad_thumbnail_url", () => {
+  it("contact stamped from this version: thumbnail comes from ad_thumbnail_url", () => {
     expect(lerAnuncioDoContato({ ...carimbado, ad_thumbnail_url: "https://cdn.example/nova.jpg" })).toEqual({
       titulo: "FRETE GRÁTIS",
       texto: "Lavadora de alta pressão.",
@@ -91,7 +91,7 @@ describe("lerAnuncioDoContato — o primeiro toque, como a inbox o mostra", () =
     });
   });
 
-  it("contato carimbado antes: a miniatura sai do payload cru, nas duas formas", () => {
+  it("contact stamped before: the thumbnail comes out of the raw payload, in both forms", () => {
     expect(lerAnuncioDoContato({ ...carimbado, ad_raw: { thumbnail_url: "https://cdn.example/oficial.jpg" } })?.miniatura).toBe(
       "https://cdn.example/oficial.jpg",
     );
@@ -100,15 +100,15 @@ describe("lerAnuncioDoContato — o primeiro toque, como a inbox o mostra", () =
     );
   });
 
-  it("sem plataforma não há anúncio (contato que não veio de clique)", () => {
+  it("without a platform there is no ad (contact that did not come from a click)", () => {
     expect(lerAnuncioDoContato({ waha_chat_id: "x", notify_name: "y" })).toBeNull();
     expect(lerAnuncioDoContato(null)).toBeNull();
     expect(lerAnuncioDoContato("lixo")).toBeNull();
   });
 
-  it("clique do Google (só o gclid, sem peça criativa): sem cartão — o rótulo do cartão é da Meta", () => {
-    // A forma que `extrairEEstamparAtribuicaoGoogle` carimba: plataforma e
-    // clique, sem id, título, texto nem link.
+  it("click from Google (gclid only, no creative): no card — card label is from Meta", () => {
+
+
     expect(
       lerAnuncioDoContato({
         ad_platform: "google_ads",
@@ -124,14 +124,14 @@ describe("lerAnuncioDoContato — o primeiro toque, como a inbox o mostra", () =
     ).toBeNull();
   });
 
-  it("link perigoso some, o resto fica", () => {
+  it("dangerous link disappears, the rest stays", () => {
     const a = lerAnuncioDoContato({ ...carimbado, ad_source_url: "javascript:alert(1)" });
     expect(a?.url).toBeNull();
     expect(a?.titulo).toBe("FRETE GRÁTIS");
   });
 });
 
-function mensagem(over: Partial<Message> = {}): Message {
+function message(over: Partial<Message> = {}): Message {
   return {
     id: "m1",
     organization_id: "org1",
@@ -162,23 +162,23 @@ function mensagem(over: Partial<Message> = {}): Message {
   } as Message;
 }
 
-describe("a bolha da mensagem nascida do clique mostra o anúncio", () => {
-  it("título, texto, imagem e link no topo da bolha, acima do texto do cliente", () => {
-    render(<MessageBubble message={mensagem({ metadata: metadataDoAnuncio(atribuicao()) })} />);
-    const cartao = screen.getByTestId("anuncio-card");
-    expect(cartao).toHaveTextContent("FRETE GRÁTIS");
-    expect(cartao).toHaveTextContent("Lavadora de alta pressão. Pague na entrega.");
+describe("click born message bubble shows ad", () => {
+  it("title, text, image and link at the top of the bubble, above the customer text", () => {
+    render(<MessageBubble message={message({ metadata: metadataDoAnuncio(assignment()) })} />);
+    const card = screen.getByTestId("anuncio-card");
+    expect(card).toHaveTextContent("FRETE GRÁTIS");
+    expect(card).toHaveTextContent("Lavadora de alta pressão. Pague na entrega.");
     expect(screen.getByRole("link", { name: /View ad/ })).toHaveAttribute("href", "https://fb.me/lavadora");
-    expect(cartao.querySelector("img")).toHaveAttribute("src", "https://scontent.example.fbcdn.net/lavadora.jpg");
-    // Acima do que o cliente escreveu, como o WhatsApp mostra no celular.
-    const texto = screen.getByText("Qual é o preço?");
-    expect(cartao.compareDocumentPosition(texto) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.querySelector("img")).toHaveAttribute("src", "https://scontent.example.fbcdn.net/lavadora.jpg");
+
+    const text = screen.getByText("Qual é o preço?");
+    expect(card.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("mensagem antiga (só título e texto) mostra o cartão sem link nem imagem", () => {
+  it("old message (just title and text) shows the card without a link or image", () => {
     render(
       <MessageBubble
-        message={mensagem({ metadata: { anuncio: { titulo: "ENTREGA RÁPIDA", texto: "Protetor solar.", ad_id: "1" } } })}
+        message={message({ metadata: { anuncio: { titulo: "ENTREGA RÁPIDA", texto: "Protetor solar.", ad_id: "1" } } })}
       />,
     );
     expect(screen.getByTestId("anuncio-card")).toHaveTextContent("ENTREGA RÁPIDA");
@@ -186,13 +186,13 @@ describe("a bolha da mensagem nascida do clique mostra o anúncio", () => {
     expect(screen.getByTestId("anuncio-card").querySelector("img")).toBeNull();
   });
 
-  it("mensagem sem anúncio e mensagem ENVIADA não mostram cartão", () => {
-    const { unmount } = render(<MessageBubble message={mensagem()} />);
+  it("message without ad and message SENT do not show card", () => {
+    const { unmount } = render(<MessageBubble message={message()} />);
     expect(screen.queryByTestId("anuncio-card")).toBeNull();
     unmount();
     render(
       <MessageBubble
-        message={mensagem({ direction: "outbound", sent_via: "ai", metadata: metadataDoAnuncio(atribuicao()) })}
+        message={message({ direction: "outbound", sent_via: "ai", metadata: metadataDoAnuncio(assignment()) })}
       />,
     );
     expect(screen.queryByTestId("anuncio-card")).toBeNull();

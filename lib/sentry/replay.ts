@@ -1,4 +1,3 @@
-/** O Replay passa pelo MESMO scrub de URL que o resto da telemetria. */
 import { scrubUrl, sentryScrubHooks, urlComCredencial } from "./scrub";
 
 type RecordingEventLike = {
@@ -28,7 +27,6 @@ type ReplayEventLike = Parameters<typeof sentryScrubHooks.beforeSend>[0] & {
   urls?: unknown;
 };
 
-/** Processador do `replay_event`, que o `beforeSend` nunca vê. */
 export const replayEventSemUrlCrua = {
   name: "ReplayEventSemUrlCrua",
   processEvent<T extends ReplayEventLike>(event: T): T {
@@ -41,18 +39,18 @@ export const replayEventSemUrlCrua = {
   },
 };
 
-type OpcoesDoReplay = { beforeAddRecordingEvent: typeof limparEventoDeGravacao };
+type OptionsOfReplay = { beforeAddRecordingEvent: typeof limparEventoDeGravacao };
 
 /**
  * As integrações de Replay para a página carregada em `urlDaPagina`: nenhuma
  * quando a URL carrega credencial (ver item 3 do cabeçalho).
  */
 export function integracoesDeReplay<R>(
-  urlDaPagina: string,
-  criarReplay: (opcoes: OpcoesDoReplay) => R,
+  urlOfPage: string,
+  createReplay: (options: OptionsOfReplay) => R,
 ): Array<R | typeof replayEventSemUrlCrua> {
-  if (urlComCredencial(urlDaPagina)) return [];
-  return [criarReplay({ beforeAddRecordingEvent: limparEventoDeGravacao }), replayEventSemUrlCrua];
+  if (urlComCredencial(urlOfPage)) return [];
+  return [createReplay({ beforeAddRecordingEvent: limparEventoDeGravacao }), replayEventSemUrlCrua];
 }
 
 /**

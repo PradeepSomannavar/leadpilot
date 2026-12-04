@@ -10,7 +10,7 @@ import {
 } from "@/lib/impersonate/support";
 
 const ORG = "f3300000-0000-4000-8000-000000000001";
-const SUPORTE: SupportContext = {
+const SUPPORT: SupportContext = {
   id: "f3300000-0000-4000-8000-000000000002",
   organization_id: ORG,
   actor_user_id: "f3300000-0000-4000-8000-000000000003",
@@ -23,11 +23,11 @@ const SUPORTE: SupportContext = {
   status: "active",
 };
 
-const estado = vi.hoisted(() => ({ support: null as unknown, emitidos: 0 }));
+const state = vi.hoisted(() => ({ support: null as unknown, emitidos: 0 }));
 
 vi.mock("next/navigation", () => ({
-  redirect: (destino: string) => {
-    throw new Error(`REDIRECT:${destino}`);
+  redirect: (destination: string) => {
+    throw new Error(`REDIRECT:${destination}`);
   },
 }));
 vi.mock("@/lib/auth/cache-curto", () => ({ invalidarOrg: () => undefined }));
@@ -44,141 +44,141 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: async () => ({
-    id: SUPORTE.actor_user_id,
+    id: SUPPORT.actor_user_id,
     email: "dono@exemplo.invalid",
     full_name: "Owner",
     organizations: [],
-    support: estado.support,
+    support: state.support,
   }),
   resolveActiveOrg: async () => ({ orgId: ORG, name: "Business", role: "admin" }),
 }));
 vi.mock("@/lib/team/convites", () => ({
   emitirConvite: async () => {
-    estado.emitidos += 1;
+    state.emitidos += 1;
     return { email_dispatched: true, accept_url: "https://exemplo.invalid/aceite" };
   },
 }));
 vi.mock("@/lib/auth/issue-invite", () => ({
   issueInvite: async () => {
-    estado.emitidos += 1;
+    state.emitidos += 1;
     return { email_dispatched: true, accept_url: "https://exemplo.invalid/aceite" };
   },
 }));
 
-const CONVITE = { invitations: [{ email: "novo@exemplo.invalid", role: "admin" as const }] };
+const INVITATION = { invitations: [{ email: "novo@exemplo.invalid", role: "admin" as const }] };
 
 describe("a regra", () => {
-  it("recusa toda sessão de acompanhamento, de qualquer modo e estado, e só ela", () => {
+  it("refuses all follow-up sessions, in any form and state, and only she", () => {
     expect(permanentAccessError(null)).toBeNull();
     expect(permanentAccessError(undefined)).toBeNull();
-    expect(permanentAccessError(SUPORTE)).toBe(PERMANENT_ACCESS_MESSAGE);
-    expect(permanentAccessError({ ...SUPORTE, access_mode: "support_readonly" })).toBe(PERMANENT_ACCESS_MESSAGE);
-    expect(permanentAccessError({ ...SUPORTE, status: "expired" })).toBe(PERMANENT_ACCESS_MESSAGE);
+    expect(permanentAccessError(SUPPORT)).toBe(PERMANENT_ACCESS_MESSAGE);
+    expect(permanentAccessError({ ...SUPPORT, access_mode: "support_readonly" })).toBe(PERMANENT_ACCESS_MESSAGE);
+    expect(permanentAccessError({ ...SUPPORT, status: "expired" })).toBe(PERMANENT_ACCESS_MESSAGE);
   });
 });
 
-describe("convite pela action do onboarding", () => {
+describe("invitation via onboarding action", () => {
   beforeEach(() => {
-    estado.emitidos = 0;
+    state.emitidos = 0;
   });
 
-  it("acompanhamento ativo com acesso total: recusa antes de emitir", async () => {
-    estado.support = SUPORTE;
+  it("active tracking with full access: decline before issuing", async () => {
+    state.support = SUPPORT;
     const { sendOnboardingInvites } = await import("@/app/actions/onboarding/sendOnboardingInvites");
-    expect(await sendOnboardingInvites(CONVITE)).toEqual({ ok: false, error: "forbidden" });
-    expect(estado.emitidos).toBe(0);
+    expect(await sendOnboardingInvites(INVITATION)).toEqual({ ok: false, error: "forbidden" });
+    expect(state.emitidos).toBe(0);
   });
 
-  it("a recusa carrega a mensagem única da regra", async () => {
-    estado.support = SUPORTE;
+  it("refusal carries the rule's unique message", async () => {
+    state.support = SUPPORT;
     const { requireOnboardingCtx } = await import("@/app/actions/onboarding/_shared");
     await expect(requireOnboardingCtx()).rejects.toThrow(PERMANENT_ACCESS_MESSAGE);
   });
 
-  it("controle: sem acompanhamento, o convite é emitido", async () => {
-    estado.support = null;
+  it("control: without follow-up, the invitation is issued", async () => {
+    state.support = null;
     const { sendOnboardingInvites } = await import("@/app/actions/onboarding/sendOnboardingInvites");
-    await expect(sendOnboardingInvites(CONVITE)).rejects.toThrow("REDIRECT:/onboarding");
-    expect(estado.emitidos).toBe(1);
+    await expect(sendOnboardingInvites(INVITATION)).rejects.toThrow("REDIRECT:/onboarding");
+    expect(state.emitidos).toBe(1);
   });
 });
 
-// ─── A cerca ────────────────────────────────────────────────────────────────
 
-/** Tabela de credencial → escritas que CRIAM ou AMPLIAM acesso. Revogar (update
- * de `revoked_at` em convite/token) reduz acesso e fica de fora. */
-const ESCRITAS_DE_CREDENCIAL: Record<string, readonly string[]> = {
+
+
+
+const WRITES_OF_CREDENTIAL: Record<string, readonly string[]> = {
   team_invites: ["insert", "upsert"],
   api_tokens: ["insert", "upsert"],
-  user_organizations: ["insert", "upsert", "update"], // update = troca de papel
+  user_organizations: ["insert", "upsert", "update"],
   platform_admins: ["insert", "upsert"],
   contato_mcp_credenciais: ["insert", "upsert"],
 };
-/** Helpers de `lib/` que emitem ou aplicam convite. */
+
 const EMISSORES = new Set(["emitirConvite", "reenviarConvite", "issueInvite", "aplicarConvite"]);
-/** A regra, e os contextos que comprovadamente a aplicam (conferidos abaixo). */
-const REGRA = "permanentAccessError";
-const CONTEXTOS_QUE_APLICAM_A_REGRA: Record<string, string> = {
+
+const RULE = "permanentAccessError";
+const CONTEXTS_THAT_APPLY_RULE: Record<string, string> = {
   requireOnboardingCtx: "app/actions/onboarding/_shared.ts",
 };
-const GUARDAS = new Set([REGRA, ...Object.keys(CONTEXTOS_QUE_APLICAM_A_REGRA)]);
+const GUARDS = new Set([RULE, ...Object.keys(CONTEXTS_THAT_APPLY_RULE)]);
 
-function nomeChamado(call: ts.CallExpression): string | null {
+function nameCalled(call: ts.CallExpression): string | null {
   const e = call.expression;
   if (ts.isIdentifier(e)) return e.text;
   if (ts.isPropertyAccessExpression(e)) return e.name.text;
   return null;
 }
 
-/** `x.from("tabela").insert(...)` → "tabela.insert"; o resto → null. */
-function escritaDeCredencial(call: ts.CallExpression): string | null {
+
+function writeOfCredential(call: ts.CallExpression): string | null {
   if (!ts.isPropertyAccessExpression(call.expression)) return null;
-  const escrita = call.expression.name.text;
-  const origem = call.expression.expression;
-  if (!ts.isCallExpression(origem) || nomeChamado(origem) !== "from") return null;
-  const tabela = origem.arguments[0];
-  if (!tabela || !ts.isStringLiteralLike(tabela)) return null;
-  return ESCRITAS_DE_CREDENCIAL[tabela.text]?.includes(escrita) ? `${tabela.text}.${escrita}` : null;
+  const write = call.expression.name.text;
+  const origin = call.expression.expression;
+  if (!ts.isCallExpression(origin) || nameCalled(origin) !== "from") return null;
+  const table = origin.arguments[0];
+  if (!table || !ts.isStringLiteralLike(table)) return null;
+  return WRITES_OF_CREDENTIAL[table.text]?.includes(write) ? `${table.text}.${write}` : null;
 }
 
-function chamadas(no: ts.Node): ts.CallExpression[] {
+function callsLocal(inValue: ts.Node): ts.CallExpression[] {
   const achadas: ts.CallExpression[] = [];
   const visitar = (n: ts.Node) => {
     if (ts.isCallExpression(n)) achadas.push(n);
     ts.forEachChild(n, visitar);
   };
-  visitar(no);
+  visitar(inValue);
   return achadas;
 }
 
-/** Por declaração de topo: efeitos de credencial que ela faz sem chamar a regra. */
-function semGuarda(caminho: string, fonte: string): string[] {
-  const sf = ts.createSourceFile(caminho, fonte, ts.ScriptTarget.Latest, true);
+
+function withoutStores(path: string, source: string): string[] {
+  const sf = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
   const achados: string[] = [];
   for (const stmt of sf.statements) {
-    const calls = chamadas(stmt);
-    if (calls.some((c) => GUARDAS.has(nomeChamado(c) ?? ""))) continue;
+    const calls = callsLocal(stmt);
+    if (calls.some((c) => GUARDS.has(nameCalled(c) ?? ""))) continue;
     for (const c of calls) {
-      const nome = nomeChamado(c);
-      const efeito = escritaDeCredencial(c) ?? (nome && EMISSORES.has(nome) ? `${nome}()` : null);
-      if (efeito) achados.push(`${caminho}:${sf.getLineAndCharacterOfPosition(c.getStart()).line + 1} ${efeito}`);
+      const name = nameCalled(c);
+      const effect = writeOfCredential(c) ?? (name && EMISSORES.has(name) ? `${name}()` : null);
+      if (effect) achados.push(`${path}:${sf.getLineAndCharacterOfPosition(c.getStart()).line + 1} ${effect}`);
     }
   }
   return achados;
 }
 
-const ACOES = arquivosDeCodigo(["app/actions"]).map((abs) => ({
+const ACTIONS = arquivosDeCodigo(["app/actions"]).map((abs) => ({
   caminho: caminhoRelativo(abs),
   fonte: readFileSync(abs, "utf8"),
 }));
 
-describe("cerca: action que cria acesso permanente passa pela regra", () => {
-  it("controle positivo: a varredura enxerga as actions que emitem convite", () => {
-    const comEfeito = ACOES.filter(({ caminho, fonte }) => {
-      const sf = ts.createSourceFile(caminho, fonte, ts.ScriptTarget.Latest, true);
-      return chamadas(sf).some((c) => escritaDeCredencial(c) || EMISSORES.has(nomeChamado(c) ?? ""));
+describe("fence: action that creates permanent access passes through the rule", () => {
+  it("positive control: the scan sees the actions that issue an invitation", () => {
+    const withEffect = ACTIONS.filter(({ caminho: path, fonte: source }) => {
+      const sf = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+      return callsLocal(sf).some((c) => writeOfCredential(c) || EMISSORES.has(nameCalled(c) ?? ""));
     }).map((a) => a.caminho);
-    expect(comEfeito).toEqual(
+    expect(withEffect).toEqual(
       expect.arrayContaining([
         "app/actions/onboarding/sendOnboardingInvites.ts",
         "app/actions/team/acceptInvite.ts",
@@ -186,8 +186,8 @@ describe("cerca: action que cria acesso permanente passa pela regra", () => {
     );
   });
 
-  it("reprova uma action falsa sem a regra, e aceita a mesma com ela", () => {
-    const falsa = `"use server";
+  it("disapproves a false action without the rule, and accepts it with it", () => {
+    const falseValue = `"use server";
 export async function plantar() {
   const admin = createAdminClient();
   await admin
@@ -199,34 +199,34 @@ export async function plantar() {
 export async function revogar() {
   await createAdminClient().from("api_tokens").update({ revoked_at: "agora" });
 }`;
-    expect(semGuarda("app/actions/falsa.ts", falsa)).toEqual([
+    expect(withoutStores("app/actions/falsa.ts", falseValue)).toEqual([
       "app/actions/falsa.ts:4 api_tokens.insert",
       "app/actions/falsa.ts:7 user_organizations.update",
       "app/actions/falsa.ts:8 emitirConvite()",
     ]);
-    const guardada = falsa.replace(
+    const saved = falseValue.replace(
       "const admin = createAdminClient();",
       "if (permanentAccessError((await loadAuthUser())?.support)) return;\n  const admin = createAdminClient();",
     );
-    expect(semGuarda("app/actions/falsa.ts", guardada)).toEqual([]);
+    expect(withoutStores("app/actions/falsa.ts", saved)).toEqual([]);
   });
 
-  it("o contexto aceito como guarda aplica a regra de fato", () => {
-    for (const [funcao, caminho] of Object.entries(CONTEXTOS_QUE_APLICAM_A_REGRA)) {
-      const sf = ts.createSourceFile(caminho, readFileSync(caminho, "utf8"), ts.ScriptTarget.Latest, true);
+  it("the context accepted as a guard applies the rule in fact", () => {
+    for (const [functionValue, path] of Object.entries(CONTEXTS_THAT_APPLY_RULE)) {
+      const sf = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
       const decl = sf.statements.find(
-        (s): s is ts.FunctionDeclaration => ts.isFunctionDeclaration(s) && s.name?.text === funcao,
+        (s): s is ts.FunctionDeclaration => ts.isFunctionDeclaration(s) && s.name?.text === functionValue,
       );
-      expect(decl, `${funcao} não está mais em ${caminho}`).toBeDefined();
+      expect(decl, `${functionValue} não está mais em ${path}`).toBeDefined();
       expect(
-        chamadas(decl!).some((c) => nomeChamado(c) === REGRA),
-        `${funcao} deixou de chamar ${REGRA}(): as actions que confiam nele ficaram sem guarda`,
+        callsLocal(decl!).some((c) => nameCalled(c) === RULE),
+        `${functionValue} deixou de chamar ${RULE}(): as actions que confiam nele ficaram sem guarda`,
       ).toBe(true);
     }
   });
 
-  it("nenhuma action grava credencial ou emite convite sem a regra", () => {
-    const achados = ACOES.flatMap(({ caminho, fonte }) => semGuarda(caminho, fonte));
+  it("no action records credentials or issues invitation without the rule", () => {
+    const achados = ACTIONS.flatMap(({ caminho: path, fonte: source }) => withoutStores(path, source));
     expect(
       achados,
       [

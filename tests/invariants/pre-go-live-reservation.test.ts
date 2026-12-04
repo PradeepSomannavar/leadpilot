@@ -24,20 +24,20 @@ async function reserve(org: string, key: string, onboarding: boolean) {
   finally { client.release(); }
 }
 
-describe("reserva WAHA preserva pré-go-live da main", () => {
-  it.each([false,true])("canal novo onboarding=%s fechado; retry conserva decisão posterior", async (onboarding) => {
+describe("WAHA reserve preserves main's pre-go-live", () => {
+  it.each([false,true])("new channel onboarding=%s closed; retry preserves later decision", async (onboarding) => {
     const org=randomUUID(),key=randomUUID();
     await pool.query("insert into organizations(id,slug,legal_name,display_name) values($1,$2,'Reserva','Reserva')",[org,org]);
     await pool.query("insert into user_organizations(organization_id,user_id,role,accepted_at) values($1,$2,'admin',now())",[org,actor]);
     const first=await reserve(org,key,onboarding);
     expect(first.channel.organization_id).toBe(org);
     expect(first.channel.metadata).toEqual({...metadataInicialDoCanal(),...(onboarding?{onboarding:true}:{})});
-    // O WAHA (devlikeapro/waha:latest-2026.7.2) valida `name` de sessão com
-    // @MaxLength(54). `org_<32>_<32>` = 69 tomava 400 em todo POST /api/sessions.
+
+
     expect(first.channel.waha_session_name).toMatch(/^org_[0-9a-f]{8}_[0-9a-f]{32}$/);
     expect(first.channel.waha_session_name.length).toBeLessThanOrEqual(TETO_NOME_DE_SESSAO_WAHA);
     await pool.query("select fn_finish_channel_connection($1,$2,$3,'FAILED','connection_repair_required')",[org,first.receipt_id,first.lease_token]);
-    // Mudança explícita do operador não pode ser desfeita por retry de conexão.
+
     const mode=onboarding?"pre_go_live":"open";
     await pool.query("select fn_configurar_pre_go_live_canal($1,$2,$3,$4)",[org,first.channel.id,mode,["+5511987654321"]]);
     await pool.query("update channel_sessions set metadata=metadata||'{\"transport\":{\"keep\":true}}'::jsonb where organization_id=$1 and id=$2",[org,first.channel.id]);

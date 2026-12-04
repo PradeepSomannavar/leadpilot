@@ -1,7 +1,4 @@
-/**
- * Grupos de WhatsApp na inbox: qual grupo de cada número entra no CRM.
- * Spec: docs/superpowers/specs/2026-09-23-grupos-na-inbox-design.md
- */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
@@ -21,61 +18,49 @@ export class GrupoError extends Error {
   }
 }
 
-// Aceita o formato atual (`<digitos>@g.us`) e o legado medido no servidor real
-// (`<digitos>-<digitos>@g.us`) — a régua não é a forma nova, é a que o WhatsApp …
-const chatIdDeGrupo = z.string().regex(/^[\d-]+@g\.us$/);
+
+
+const chatIdOfGroup = z.string().regex(/^[\d-]+@g\.us$/);
 
 export interface GrupoDoNumero {
   chatId: string;
   subject: string | null;
   enabled: boolean;
   enabledAt: string | null;
-  /**
-   * O WhatsApp devolveu este grupo agora? `false` = ligado no banco mas o
-   * número já saiu dele (ou o grupo sumiu) — um ÓRFÃO.
-   */
+
   presente: boolean;
-  /** #2729 — a chave POR GRUPO "Permitir que a IA responda neste grupo". */
+
   iaResponde: boolean;
 }
 
-interface LinhaDeGrupo {
+interface GroupRow {
   group_chat_id: string;
   subject: string | null;
   enabled: boolean;
   enabled_at: string | null;
-  /** #2729 — a chave por grupo; `null` nunca vem do banco (`not null`). */
+
   ia_responde: boolean | null;
 }
 
-/**
- * O que a tela da fila grava: a chave da IA NÃO entra aqui. Ela nasce no
- * default da coluna (desligada) e só muda pela `definirIa` — ligar um grupo …
- */
-type LinhaDeGravacao = Omit<LinhaDeGrupo, "ia_responde"> & { enabled_by_user_id: string | null };
+
+type WriteRow = Omit<GroupRow, "ia_responde"> & { enabled_by_user_id: string | null };
 
 export interface GruposDb {
   lerSessao(
     org: string,
     sessionId: string,
   ): Promise<{ provider: ChannelProvider; sessionRef: string; groupsCapability: "full" | "limited" | "none" } | null>;
-  listarLinhas(org: string, sessionId: string): Promise<LinhaDeGrupo[]>;
+  listarLinhas(org: string, sessionId: string): Promise<GroupRow[]>;
   contarLigados(org: string, sessionId: string): Promise<number>;
-  gravarLinha(org: string, sessionId: string, row: LinhaDeGravacao): Promise<{ id: string }>;
-  /**
-   * #2729 — grava a chave por grupo SEM passar pelo transporte: atualiza só
-   * linha LIGADA (um `update ... where enabled = true`).
-   */
-  definirIa(org: string, sessionId: string, groupChatId: string, valor: boolean): Promise<{ id: string } | null>;
+  gravarLinha(org: string, sessionId: string, row: WriteRow): Promise<{ id: string }>;
+
+  definirIa(org: string, sessionId: string, groupChatId: string, value: boolean): Promise<{ id: string } | null>;
 }
 
 export interface DepsDeGrupos {
   db: GruposDb;
   listGroups(provider: ChannelProvider, sessionRef: string): Promise<ChannelGroup[]>;
-  /**
-   * PODE LANÇAR (timeout/rede) mesmo declarando `Promise<boolean>` — o contrato
-   * é "eu tento" e a exceção é um resultado, não um bug de tipo.
-   */
+
   setGroupIntake(provider: ChannelProvider, sessionRef: string, receive: boolean): Promise<boolean>;
   audit(entry: {
     action: string;
@@ -88,7 +73,7 @@ export interface DepsDeGrupos {
   agora(): Date;
 }
 
-async function sessaoComGrupos(deps: DepsDeGrupos, org: string, sessionId: string) {
+async function sessionWithGroups(deps: DepsDeGrupos, org: string, sessionId: string) {
   const s = await deps.db.lerSessao(org, sessionId);
   if (!s) throw new GrupoError("sessao_nao_encontrada");
   if (s.groupsCapability === "none") throw new GrupoError("canal_sem_grupos");
@@ -99,15 +84,15 @@ export async function listarGruposDoNumero(
   deps: DepsDeGrupos,
   e: { organizationId: string; channelSessionId: string },
 ): Promise<GrupoDoNumero[]> {
-  const s = await sessaoComGrupos(deps, e.organizationId, e.channelSessionId);
-  const [doCanal, gravados] = await Promise.all([
+  const s = await sessionWithGroups(deps, e.organizationId, e.channelSessionId);
+  const [ofChannel, recorded] = await Promise.all([
     deps.listGroups(s.provider, s.sessionRef),
     deps.db.listarLinhas(e.organizationId, e.channelSessionId),
   ]);
-  const porId = new Map(gravados.map((l) => [l.group_chat_id, l]));
-  const daLista = doCanal.map((g) => {
-    const l = porId.get(g.chatId);
-    porId.delete(g.chatId); // o que sobrar no Map depois disto é órfão.
+  const byId = new Map(recorded.map((l) => [l.group_chat_id, l]));
+  const fromList = ofChannel.map((g) => {
+    const l = byId.get(g.chatId);
+    byId.delete(g.chatId);
     return {
       chatId: g.chatId,
       subject: g.subject ?? l?.subject ?? null,
@@ -119,9 +104,9 @@ export async function listarGruposDoNumero(
       iaResponde: l?.ia_responde === true,
     };
   });
-  // Órfãos: LIGADOS no banco, mas o WhatsApp não devolveu mais (o número saiu
-  // do grupo, ou o grupo deixou de existir).
-  const orfaos = [...porId.values()]
+
+
+  const orphans = [...byId.values()]
     .filter((l) => l.enabled)
     .map((l) => ({
       chatId: l.group_chat_id,
@@ -129,17 +114,14 @@ export async function listarGruposDoNumero(
       enabled: l.enabled,
       enabledAt: l.enabled_at,
       presente: false,
-      // Órfão LIGADO traz a chave junto: a IA pode estar respondendo num grupo
-      // que o número deixou, e a tela tem de poder calá-la.
+
+
       iaResponde: l.ia_responde === true,
     }));
-  return [...daLista, ...orfaos];
+  return [...fromList, ...orphans];
 }
 
-/**
- * Concorrência: dois gestores trocando o MESMO número ao mesmo tempo não têm
- * trava (não há transação através do PostgREST). Não precisa:
- */
+
 export async function alternarGrupo(
   deps: DepsDeGrupos,
   e: {
@@ -152,15 +134,15 @@ export async function alternarGrupo(
     requestId: string;
   },
 ): Promise<{ enabled: boolean }> {
-  chatIdDeGrupo.parse(e.groupChatId);
-  const s = await sessaoComGrupos(deps, e.organizationId, e.channelSessionId);
+  chatIdOfGroup.parse(e.groupChatId);
+  const s = await sessionWithGroups(deps, e.organizationId, e.channelSessionId);
 
-  if (e.ligar) return ligarGrupo(deps, s, e);
-  return desligarGrupo(deps, s, e);
+  if (e.ligar) return enableGroup(deps, s, e);
+  return disableGroup(deps, s, e);
 }
 
-type SessaoComGrupos = Awaited<ReturnType<typeof sessaoComGrupos>>;
-interface AlternarInput {
+type SessionWithGroups = Awaited<ReturnType<typeof sessionWithGroups>>;
+interface ToggleInput {
   organizationId: string;
   channelSessionId: string;
   groupChatId: string;
@@ -169,13 +151,10 @@ interface AlternarInput {
   requestId: string;
 }
 
-/**
- * LIGAR: confirma o filtro ANTES de gravar — nunca fica "ligado" no banco sem
- * estar ligado de verdade no WhatsApp (invariante do serviço).
- */
-async function ligarGrupo(deps: DepsDeGrupos, s: SessaoComGrupos, e: AlternarInput): Promise<{ enabled: boolean }> {
-  // `setGroupIntake` pode LANÇAR (timeout, rede) em vez de resolver `false` —
-  // as duas coisas significam a mesma coisa aqui: sem confirmação, nada liga.
+
+async function enableGroup(deps: DepsDeGrupos, s: SessionWithGroups, e: ToggleInput): Promise<{ enabled: boolean }> {
+
+
   let confirmou: boolean;
   try {
     confirmou = await deps.setGroupIntake(s.provider, s.sessionRef, true);
@@ -202,11 +181,8 @@ async function ligarGrupo(deps: DepsDeGrupos, s: SessaoComGrupos, e: AlternarInp
   return { enabled: true };
 }
 
-/**
- * DESLIGAR: grava a linha PRIMEIRO, e só DEPOIS decide o filtro pela
- * contagem já gravada (I1). Duas razões, uma escrita:
- */
-async function desligarGrupo(deps: DepsDeGrupos, s: SessaoComGrupos, e: AlternarInput): Promise<{ enabled: boolean }> {
+
+async function disableGroup(deps: DepsDeGrupos, s: SessionWithGroups, e: ToggleInput): Promise<{ enabled: boolean }> {
   const row = await deps.db.gravarLinha(e.organizationId, e.channelSessionId, {
     group_chat_id: e.groupChatId,
     subject: e.subject,
@@ -214,24 +190,24 @@ async function desligarGrupo(deps: DepsDeGrupos, s: SessaoComGrupos, e: Alternar
     enabled_at: null,
     enabled_by_user_id: null,
   });
-  const restantes = await deps.db.contarLigados(e.organizationId, e.channelSessionId);
-  const precisaDesligarFiltro = restantes === 0;
-  let filtroDesligado: boolean | null = null;
-  let motivoFalhaDoFiltro: string | null = null;
-  if (precisaDesligarFiltro) {
+  const remaining = await deps.db.contarLigados(e.organizationId, e.channelSessionId);
+  const needsDisableFilter = remaining === 0;
+  let filterDisabled: boolean | null = null;
+  let reasonFailureOfFilter: string | null = null;
+  if (needsDisableFilter) {
     try {
-      filtroDesligado = await deps.setGroupIntake(s.provider, s.sessionRef, false);
-      if (!filtroDesligado) motivoFalhaDoFiltro = "recusado_pelo_whatsapp";
+      filterDisabled = await deps.setGroupIntake(s.provider, s.sessionRef, false);
+      if (!filterDisabled) reasonFailureOfFilter = "recusado_pelo_whatsapp";
     } catch (err) {
-      filtroDesligado = false;
-      motivoFalhaDoFiltro = err instanceof Error ? err.message : String(err);
+      filterDisabled = false;
+      reasonFailureOfFilter = err instanceof Error ? err.message : String(err);
     }
-    if (!filtroDesligado) {
+    if (!filterDisabled) {
       logger.warn("grupos: não deu para desligar o filtro de recebimento depois de desligar o último grupo", {
         organizationId: e.organizationId,
         channelSessionId: e.channelSessionId,
         groupChatId: e.groupChatId,
-        causa: motivoFalhaDoFiltro,
+        causa: reasonFailureOfFilter,
       });
     }
   }
@@ -244,15 +220,15 @@ async function desligarGrupo(deps: DepsDeGrupos, s: SessaoComGrupos, e: Alternar
     metadata: {
       channel_session_id: e.channelSessionId,
       group_chat_id: e.groupChatId,
-      filtro_trocado: precisaDesligarFiltro,
-      filtro_desligado: filtroDesligado,
-      motivo_falha_do_filtro: motivoFalhaDoFiltro,
+      filtro_trocado: needsDisableFilter,
+      filtro_desligado: filterDisabled,
+      motivo_falha_do_filtro: reasonFailureOfFilter,
     },
   });
   return { enabled: false };
 }
 
-/** #2729 — a segunda chave, POR GRUPO: "Permitir que a IA responda neste grupo". */
+
 export async function definirIaDoGrupo(
   deps: DepsDeGrupos,
   e: {
@@ -264,8 +240,8 @@ export async function definirIaDoGrupo(
     requestId: string;
   },
 ): Promise<{ ia_responde: boolean }> {
-  chatIdDeGrupo.parse(e.groupChatId);
-  await sessaoComGrupos(deps, e.organizationId, e.channelSessionId);
+  chatIdOfGroup.parse(e.groupChatId);
+  await sessionWithGroups(deps, e.organizationId, e.channelSessionId);
 
   const row = await deps.db.definirIa(e.organizationId, e.channelSessionId, e.groupChatId, e.iaResponde);
   if (!row) throw new GrupoError("grupo_desligado");
@@ -305,7 +281,7 @@ export function criarDepsDeGrupos(admin: SupabaseClient): DepsDeGrupos {
           .select("group_chat_id, subject, enabled, enabled_at, ia_responde")
           .eq("organization_id", org)
           .eq("channel_session_id", sessionId);
-        return (data ?? []) as LinhaDeGrupo[];
+        return (data ?? []) as GroupRow[];
       },
       async contarLigados(org, sessionId) {
         const { count } = await admin
@@ -325,12 +301,12 @@ export function criarDepsDeGrupos(admin: SupabaseClient): DepsDeGrupos {
         if (error) throw error;
         return data as { id: string };
       },
-      async definirIa(org, sessionId, groupChatId, valor) {
-        // O `enabled = true` no WHERE é o que faz a atualização devolver
-        // `null` para grupo FORA da fila (sem linha, ou linha desligada) — é a …
+      async definirIa(org, sessionId, groupChatId, valueLocal) {
+
+
         const { data, error } = await admin
           .from("channel_session_groups")
-          .update({ ia_responde: valor })
+          .update({ ia_responde: valueLocal })
           .eq("organization_id", org)
           .eq("channel_session_id", sessionId)
           .eq("group_chat_id", groupChatId)

@@ -1,7 +1,7 @@
-/**
- * Move um user para uma org NOVA sem onboarded_at, pra forçar o fluxo de onboarding.
- * Run: npx tsx scripts/reset-user-onboarding.ts <email> [org-slug]
- */
+
+
+
+
 import { createClient } from "@supabase/supabase-js";
 import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
 
@@ -51,7 +51,7 @@ async function main() {
     }
   }
 
-  // Remove memberships antigas pra essa org não competir como "first"
+
   const del = await admin
     .from("user_organizations")
     .delete()

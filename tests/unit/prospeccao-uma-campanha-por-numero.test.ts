@@ -34,7 +34,7 @@ vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
 vi.mock("@/lib/prospecting/guard", () => ({
   assertProspectingDelivery: mocks.guard,
   assertProspectingContinuation: mocks.continuation,
-  // A leitura das marcas ANTES da vaga: aqui o contato é sempre limpo.
+
   vetoDoContatoAntesDaVaga: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("@/lib/agent-engine/pacing/store", () => ({
@@ -48,9 +48,9 @@ vi.mock("@/lib/agent-engine/pacing/engine", () => ({
   decidePacing: mocks.pacing,
   proximaAberturaDaJanela: () => new Date(Date.now() + 3600000),
   proximaAberturaDaProspeccao: () => new Date(Date.now() + 3600000),
-  warmupCapFor: (_idade: number, degraus: Array<{ minAgeDays: number; cap: number | null }>) => {
-    let cap: number | null = degraus[0]?.cap ?? null;
-    for (const d of degraus) if (_idade >= d.minAgeDays) cap = d.cap;
+  warmupCapFor: (age: number, steps: Array<{ minAgeDays: number; cap: number | null }>) => {
+    let cap: number | null = steps[0]?.cap ?? null;
+    for (const d of steps) if (age >= d.minAgeDays) cap = d.cap;
     return cap;
   },
 }));
@@ -70,13 +70,13 @@ import { ProspectingError } from "@/lib/prospecting/provider";
 import { tickProspecting } from "@/lib/prospecting/worker";
 
 const ORG = "10000000-0000-4000-8000-000000000001";
-const CANAL_A = "20000000-0000-4000-8000-00000000000a";
-const CANAL_B = "20000000-0000-4000-8000-00000000000b";
-const CAMPANHA_A = "30000000-0000-4000-8000-00000000000a";
-const CAMPANHA_B = "30000000-0000-4000-8000-00000000000b";
+const CHANNEL = "20000000-0000-4000-8000-00000000000a";
+const CHANNEL_B = "20000000-0000-4000-8000-00000000000b";
+const CAMPAIGN = "30000000-0000-4000-8000-00000000000a";
+const CAMPAIGN_B = "30000000-0000-4000-8000-00000000000b";
 
-/** Uma campanha `running` no molde real: coluna e `config` com o MESMO número. */
-function campanha(id: string, canal: string, extra: Partial<Campaign> = {}): Campaign {
+
+function campaign(id: string, channel: string, extra: Partial<Campaign> = {}): Campaign {
   return {
     id,
     organization_id: ORG,
@@ -84,7 +84,7 @@ function campanha(id: string, canal: string, extra: Partial<Campaign> = {}): Cam
     search: { niche: "n", location: "l" } as Campaign["search"],
     config: {
       agent_id: id,
-      channel_session_id: canal,
+      channel_session_id: channel,
       pipeline_id: id,
       stage_id: id,
       qualified_stage_id: "10000000-0000-4000-8000-000000000002",
@@ -102,13 +102,13 @@ function campanha(id: string, canal: string, extra: Partial<Campaign> = {}): Cam
     next_send_at: new Date(0),
     created_at: new Date(0),
     error: null,
-    channel_session_id: canal,
+    channel_session_id: channel,
     channel_down_since: null,
     ...extra,
   };
 }
 
-const candidato = (id: string) => ({
+const candidate = (id: string) => ({
   id: `cand-${id.slice(-1)}`,
   organization_id: ORG,
   campaign_id: id,
@@ -123,15 +123,15 @@ const candidato = (id: string) => ({
   data: { name: "Example", socials: [] },
 });
 
-function banco(opts: {
+function database(opts: {
   rodando: Campaign[];
   relidas?: Record<string, Campaign | null>;
-  contagens?: (canal: string) => { campaign: number; total: number; last_attempt?: Date | null };
+  contagens?: (channel: string) => { campaign: number; total: number; last_attempt?: Date | null };
   canalSumiu?: boolean;
 }) {
-  const chamadas: Array<[string, unknown[] | undefined]> = [];
+  const calls: Array<[string, unknown[] | undefined]> = [];
   const query = vi.fn(async (sql: string, params?: unknown[]) => {
-    chamadas.push([sql, params]);
+    calls.push([sql, params]);
     if (sql.includes("pg_try_advisory_lock")) return { rows: [{ locked: true }] };
     if (sql.includes("pg_advisory_unlock")) return { rows: [] };
     if (sql.startsWith("select pc.organization_id")) return { rows: [{ organization_id: ORG }] };
@@ -142,8 +142,8 @@ function banco(opts: {
       )
     ) {
       const id = String(params?.[1]);
-      // `relidas` só manda nas campanhas que ele DECLARA: a outra continua
-      // vindo de `rodando`, que é o estado normal entre a seleção e o envio.
+
+
       const c =
         opts.relidas && id in opts.relidas
           ? opts.relidas[id]
@@ -151,24 +151,24 @@ function banco(opts: {
       return { rows: c && c.status === "running" ? [c] : [] };
     }
     if (sql.includes("count(*) filter")) {
-      const canal = String(params?.[2]);
-      const c = opts.contagens?.(canal) ?? { campaign: 0, total: 0 };
+      const channel = String(params?.[2]);
+      const c = opts.contagens?.(channel) ?? { campaign: 0, total: 0 };
       return { rows: [{ retry_at: null, last_attempt: null, ...c }] };
     }
     if (sql.startsWith("select daily_message_limit"))
       return { rows: opts.canalSumiu ? [] : [{ daily_message_limit: 50 }] };
     if (sql.startsWith("select * from prospecting_candidates"))
-      return { rows: [candidato(String(params?.[1]))] };
+      return { rows: [candidate(String(params?.[1]))] };
     if (/^select (a\.)?published_version_id/.test(sql))
       return { rows: [{ published_version_id: ORG, operation_revision: 1 }] };
     return { rows: [] };
   });
-  return { query, release: vi.fn(), chamadas };
+  return { query, release: vi.fn(), chamadas: calls };
 }
 
-function montarTick(db: ReturnType<typeof banco>) {
+function buildTick(db: ReturnType<typeof database>) {
   (withProspectingLock as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-    async (_p: unknown, _o: unknown, fn: (d: unknown) => Promise<unknown>) => fn(db),
+    async (p: unknown, _o: unknown, fn: (d: unknown) => Promise<unknown>) => fn(db),
   );
   return tickProspecting({ query: db.query, connect: async () => db } as never, {} as never);
 }
@@ -191,171 +191,171 @@ beforeEach(() => {
   mocks.send.mockResolvedValue({ status: "sent" });
 });
 
-describe("tick da prospecção: uma campanha por NÚMERO (#3896)", () => {
-  it("GREEN: duas campanhas rodando em números diferentes ENVIAM as duas na mesma rodada", async () => {
-    const a = campanha(CAMPANHA_A, CANAL_A);
-    const b = campanha(CAMPANHA_B, CANAL_B);
-    await montarTick(banco({ rodando: [a, b] }));
+describe("prospecting tick: one campaign per NUMBER (#3896)", () => {
+  it("GREEN: two campaigns running on different numbers SEND both in the same round", async () => {
+    const a = campaign(CAMPAIGN, CHANNEL);
+    const b = campaign(CAMPAIGN_B, CHANNEL_B);
+    await buildTick(database({ rodando: [a, b] }));
     expect(mocks.send).toHaveBeenCalledTimes(2);
-    const canais = vi.mocked(recordSend).mock.calls.map((c) => c[2]);
-    expect(canais).toEqual([CANAL_A, CANAL_B]);
+    const channels = vi.mocked(recordSend).mock.calls.map((c) => c[2]);
+    expect(channels).toEqual([CHANNEL, CHANNEL_B]);
   });
 
-  it("a ordem do claim é determinística: `order by next_send_at,id` (sem ele, qual das duas enviava variava)", async () => {
-    const db = banco({ rodando: [campanha(CAMPANHA_A, CANAL_A)] });
-    await montarTick(db);
+  it("the order of the claim is deterministic: `order by next_send_at,id` (without it, which one sent would vary)", async () => {
+    const db = database({ rodando: [campaign(CAMPAIGN, CHANNEL)] });
+    await buildTick(db);
     const claim = db.chamadas.find(([sql]) => sql.includes("order by next_send_at,id"))?.[0];
     expect(claim).toBeDefined();
     expect(claim).toMatch(/organization_id=\$1/);
     expect(claim).toMatch(/status='running'/);
   });
 
-  it("LADO OPOSTO (b/e): campanha pausada entre a seleção e a vez dela NÃO envia — a releitura antes do envio é a cerca", async () => {
-    const a = campanha(CAMPANHA_A, CANAL_A);
-    const b = campanha(CAMPANHA_B, CANAL_B);
-    await montarTick(
-      banco({ rodando: [a, b], relidas: { [CAMPANHA_A]: { ...a, status: "paused" } } }),
+  it("OPPOSITE SIDE (b/e): campaign paused between selection and her turn DOES NOT send — re-reading before sending is the fence", async () => {
+    const a = campaign(CAMPAIGN, CHANNEL);
+    const b = campaign(CAMPAIGN_B, CHANNEL_B);
+    await buildTick(
+      database({ rodando: [a, b], relidas: { [CAMPAIGN]: { ...a, status: "paused" } } }),
     );
     expect(mocks.send).toHaveBeenCalledTimes(1);
     expect(mocks.send.mock.calls[0]?.[1]).toMatchObject({
-      agentOperation: { agentId: CAMPANHA_B },
+      agentOperation: { agentId: CAMPAIGN_B },
     });
   });
 
-  it("LADO OPOSTO (e): o que ficou preso em `sending` depois de um restart vira `failed`, nunca volta para a fila", async () => {
-    const db = banco({ rodando: [] });
-    await montarTick(db);
-    const recuperacao = db.chamadas.find(([sql]) =>
+  it("OPPOSITE SIDE (e): what was stuck in `sending` after a restart becomes `failed`, never returns to the queue", async () => {
+    const db = database({ rodando: [] });
+    await buildTick(db);
+    const recovery = db.chamadas.find(([sql]) =>
       sql.includes("status='sending' and attempted_at"),
     )?.[0];
-    expect(recuperacao).toBeDefined();
-    expect(recuperacao).toMatch(/status='failed'/);
-    expect(recuperacao).not.toMatch(/status='queued'/);
+    expect(recovery).toBeDefined();
+    expect(recovery).toMatch(/status='failed'/);
+    expect(recovery).not.toMatch(/status='queued'/);
   });
 
-  it("LADO OPOSTO (f): conexão que sumiu/foi arquivada não recebe envio", async () => {
-    await montarTick(banco({ rodando: [campanha(CAMPANHA_A, CANAL_A)], canalSumiu: true }));
+  it("OPPOSITE SIDE (f): connection that disappeared/was archived does not receive sending", async () => {
+    await buildTick(database({ rodando: [campaign(CAMPAIGN, CHANNEL)], canalSumiu: true }));
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
-  it("o prazo de 180 s do tick vale ENTRE as campanhas da mesma organização, não só entre organizações", async () => {
-    // Uma org com muitos números roda N campanhas sob o MESMO bloqueio; sem a
-    // conferência dentro do laço, ela sozinha estoura o prazo do tick.
-    let agora = 1_000_000_000_000;
-    const relogio = vi.spyOn(Date, "now").mockImplementation(() => agora);
+  it("the 180 s tick period is valid BETWEEN campaigns from the same organization, not just between organizations", async () => {
+
+
+    let now = 1_000_000_000_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
     mocks.send.mockImplementation(async () => {
-      agora += 181_000;
+      now += 181_000;
       return { status: "sent" };
     });
     try {
-      await montarTick(
-        banco({ rodando: [campanha(CAMPANHA_A, CANAL_A), campanha(CAMPANHA_B, CANAL_B)] }),
+      await buildTick(
+        database({ rodando: [campaign(CAMPAIGN, CHANNEL), campaign(CAMPAIGN_B, CHANNEL_B)] }),
       );
     } finally {
-      relogio.mockRestore();
+      clock.mockRestore();
     }
     expect(mocks.send).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("teto e intervalos são POR NÚMERO (#3896)", () => {
-  it("a contagem é feita pelo canal da campanha, não pela organização", async () => {
-    const db = banco({ rodando: [campanha(CAMPANHA_A, CANAL_A)] });
-    await montarTick(db);
-    const contagem = db.chamadas.find(([sql]) => sql.includes("count(*) filter"));
-    expect(contagem?.[0]).toMatch(/pc\.channel_session_id=\$3/);
-    expect(contagem?.[1]).toEqual([ORG, CAMPANHA_A, CANAL_A]);
+describe("ceiling and ranges are BY NUMBER (#3896)", () => {
+  it("counting is done by the campaign channel, not by the organization", async () => {
+    const db = database({ rodando: [campaign(CAMPAIGN, CHANNEL)] });
+    await buildTick(db);
+    const count = db.chamadas.find(([sql]) => sql.includes("count(*) filter"));
+    expect(count?.[0]).toMatch(/pc\.channel_session_id=\$3/);
+    expect(count?.[1]).toEqual([ORG, CAMPAIGN, CHANNEL]);
   });
 
-  it("LADO OPOSTO (d): canal A no teto de 50 NÃO impede o canal B de enviar", async () => {
-    const a = campanha(CAMPANHA_A, CANAL_A);
-    const b = campanha(CAMPANHA_B, CANAL_B);
-    await montarTick(
-      banco({
+  it("OPPOSITE SIDE (d): channel A at ceiling of 50 DOES NOT prevent channel B from sending", async () => {
+    const a = campaign(CAMPAIGN, CHANNEL);
+    const b = campaign(CAMPAIGN_B, CHANNEL_B);
+    await buildTick(
+      database({
         rodando: [a, b],
-        contagens: (canal) =>
-          canal === CANAL_A ? { campaign: 50, total: 50 } : { campaign: 0, total: 0 },
+        contagens: (channel) =>
+          channel === CHANNEL ? { campaign: 50, total: 50 } : { campaign: 0, total: 0 },
       }),
     );
     expect(mocks.send).toHaveBeenCalledTimes(1);
     expect(mocks.send.mock.calls[0]?.[1]).toMatchObject({
-      agentOperation: { agentId: CAMPANHA_B },
+      agentOperation: { agentId: CAMPAIGN_B },
     });
   });
 
-  it("LADO OPOSTO (d): a tentativa recente do número A segura A — e NÃO segura B", async () => {
-    const a = campanha(CAMPANHA_A, CANAL_A);
-    const b = campanha(CAMPANHA_B, CANAL_B);
-    const agora = new Date();
-    await montarTick(
-      banco({
+  it("OPPOSITE SIDE (d): recent attempt at number A holds A — and DOES NOT hold B", async () => {
+    const a = campaign(CAMPAIGN, CHANNEL);
+    const b = campaign(CAMPAIGN_B, CHANNEL_B);
+    const now = new Date();
+    await buildTick(
+      database({
         rodando: [a, b],
-        // A acabou de tentar (dentro dos 15 min do intervalo); B, não.
-        contagens: (canal) =>
-          canal === CANAL_A
-            ? { campaign: 1, total: 1, last_attempt: agora }
+
+        contagens: (channel) =>
+          channel === CHANNEL
+            ? { campaign: 1, total: 1, last_attempt: now }
             : { campaign: 0, total: 0, last_attempt: null },
       }),
     );
-    // Antes da #3896 a contagem era da ORGANIZAÇÃO: a tentativa de A segurava
-    // B também, e os dois números andavam no passo de um só.
+
+
     expect(mocks.send).toHaveBeenCalledTimes(1);
     expect(mocks.send.mock.calls[0]?.[1]).toMatchObject({
-      agentOperation: { agentId: CAMPANHA_B },
+      agentOperation: { agentId: CAMPAIGN_B },
     });
   });
 });
 
-describe("`assertCanalLivre`: a trava é do número, com nome de quem ocupa", () => {
-  function cliente(ocupada: { id: string; name: string } | null) {
+describe("`assertCanalLivre`: the lock is numbered, with the name of whoever occupies it", () => {
+  function customer(busy: { id: string; name: string } | null) {
     return {
-      query: vi.fn(async () => ({ rows: ocupada ? [ocupada] : [] })),
+      query: vi.fn(async () => ({ rows: busy ? [busy] : [] })),
     } as never;
   }
 
-  it("LADO OPOSTO (a): mesmo número continua bloqueado, com 409 e `prospecting_channel_busy`", async () => {
-    const erro = await assertCanalLivre(
-      cliente({ id: CAMPANHA_A, name: "Campanha A" }),
+  it("OPPOSITE SIDE (a): same number remains blocked, with 409 and `prospecting_channel_busy`", async () => {
+    const error = await assertCanalLivre(
+      customer({ id: CAMPAIGN, name: "Campanha A" }),
       ORG,
-      CAMPANHA_B,
-      CANAL_A,
+      CAMPAIGN_B,
+      CHANNEL,
     ).catch((e: unknown) => e);
-    expect(erro).toBeInstanceOf(ProspectingError);
-    expect((erro as ProspectingError).status).toBe(409);
-    expect((erro as ProspectingError).codigo).toBe("prospecting_channel_busy");
-    expect((erro as ProspectingError).detalhes).toEqual({
-      campaign_id: CAMPANHA_A,
+    expect(error).toBeInstanceOf(ProspectingError);
+    expect((error as ProspectingError).status).toBe(409);
+    expect((error as ProspectingError).codigo).toBe("prospecting_channel_busy");
+    expect((error as ProspectingError).detalhes).toEqual({
+      campaign_id: CAMPAIGN,
       campaign_name: "Campanha A",
     });
-    expect((erro as ProspectingError).message).toContain("Campanha A");
+    expect((error as ProspectingError).message).toContain("Campanha A");
   });
 
-  it("GREEN: número diferente passa", async () => {
+  it("GREEN: different number passes", async () => {
     await expect(
-      assertCanalLivre(cliente(null), ORG, CAMPANHA_B, CANAL_B),
+      assertCanalLivre(customer(null), ORG, CAMPAIGN_B, CHANNEL_B),
     ).resolves.toBeUndefined();
   });
 
-  it("LADO OPOSTO (b): pausada/encerrada não ocupa — a consulta só olha `running`", async () => {
-    const db = cliente(null);
-    await assertCanalLivre(db, ORG, CAMPANHA_B, CANAL_A);
+  it("OPPOSITE SIDE (b): paused/closed does not occupy — the query only looks at `running`", async () => {
+    const db = customer(null);
+    await assertCanalLivre(db, ORG, CAMPAIGN_B, CHANNEL);
     const [sql, params] = (db as unknown as { query: { mock: { calls: [string, unknown[]][] } } })
       .query.mock.calls[0]!;
     expect(sql).toMatch(/status='running'/);
-    expect(params).toEqual([ORG, CANAL_A, CAMPANHA_B]);
+    expect(params).toEqual([ORG, CHANNEL, CAMPAIGN_B]);
   });
 
-  it("LADO OPOSTO (c): a consulta é da ORGANIZAÇÃO — campanha de outra org nunca ocupa este número", async () => {
-    const db = cliente(null);
-    await assertCanalLivre(db, ORG, CAMPANHA_B, CANAL_A);
+  it("OPPOSITE SIDE (c): the query belongs to the ORGANIZATION — another organization's campaign never occupies this number", async () => {
+    const db = customer(null);
+    await assertCanalLivre(db, ORG, CAMPAIGN_B, CHANNEL);
     const [sql] = (db as unknown as { query: { mock: { calls: [string, unknown[]][] } } }).query
       .mock.calls[0]!;
     expect(sql).toMatch(/organization_id=\$1/);
     expect(sql).toMatch(/id<>\$3/);
   });
 
-  it("campanha sem número (rascunho nunca iniciado) não é travada por engano", async () => {
-    const db = cliente({ id: CAMPANHA_A, name: "A" });
-    await expect(assertCanalLivre(db, ORG, CAMPANHA_B, null)).resolves.toBeUndefined();
+  it("campaign without number (draft never started) is not stopped by mistake", async () => {
+    const db = customer({ id: CAMPAIGN, name: "A" });
+    await expect(assertCanalLivre(db, ORG, CAMPAIGN_B, null)).resolves.toBeUndefined();
   });
 });

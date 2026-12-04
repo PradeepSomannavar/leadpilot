@@ -1,78 +1,78 @@
 #!/usr/bin/env bash
-# Prova do `hostgator-setup-kit/update.sh` num repositório git descartável, com
-# `docker` e `crontab` substituídos por dublês — nada aqui toca a máquina de
-# quem roda (nenhum container sobe, nenhum crontab real é escrito).
+# Proof of `hostgator-setup-kit/update.sh` in a disposable git repository, with
+# `docker` and `crontab` replaced by doubles — nothing here touches the
+# machine of the person running it (no containers go up, no real crontab is written).
 #
 #   bash tests/shell/update-guard.test.sh
 #
-# O que está sob prova (defeitos reais achados na revisão final da branch):
-#   1. Alvo ANTERIOR ao que está instalado é recusado ANTES do backup — numa
-#      instalação que segue a `main`, `git describe --exact-match` é vazio e a
-#      comparação de tags passa batido: sem a guarda de ancestralidade, o
-#      script rebobinava a instalação para a última tag publicada.
-#   2. `--force` continua sendo a saída explícita de quem quer mesmo voltar.
-#   3. A imagem escolhida é GRAVADA no .env (não só exportada), sem duplicar a
-#      chave a cada execução — senão o próximo `docker compose up -d` do dono
-#      volta pro ":latest" e desfaz a atualização.
-#   4. A linha de cron do agente entra na pasta do projeto (o agent.sh resolve
-#      o projeto pelo diretório corrente, e no cron o CWD é o home).
-#   5. Mesmo quando o update é recusado, o agente da tela fica instalado — é o
-#      que faz o bootstrap pelo terminal ter fim.
-#   6. `compare_failed` no heartbeat tem DUAS linhas independentes em
-#      agent.sh que podem acendê-lo (CONTIDA=2 vindo do `is_already_in_head`,
-#      e o fallback de "nenhuma tag conhecida + fetch falhou") — casos 8 e 9
-#      isolam cada uma, provado por sabotagem cirúrgica de cada linha.
+# What is under test (real defects found in the final branch review):
+#   1. Target BEFORE the one installed is rejected BEFORE the backup — in a
+#      installation that follows `main`, `git describe --exact-match` is
+#      empty and the tag comparison goes unnoticed: without the ancestry
+#      guard, the script rewound the installation to the last published tag.
+#   2. `--force` continues to be the explicit exit for those who really want to return.
+#   3. The chosen image is SAVED in the .env (not just exported), without duplicating the
+#      key with each execution — otherwise the owner's next
+#      `docker compose up -d` returns to ":latest" and undoes the update.
+#   4. The agent's cron line goes into the project folder (the agent.sh resolves
+#      the project by the current directory, and in cron the CWD is the home).
+#   5. Even when the update is refused, the screen agent remains installed — it is the
+#      which makes the bootstrap through the terminal end.
+#   6. `compare_failed` in heartbeat has TWO independent lines in
+#      agent.sh that can light it (CONTIDA=2 coming from
+#      `is_already_in_head`, and the fallback from "nenhuma tag conhecida + fetch
+#      falhou") — cases 8 and 9 isolate each, proven by surgical sabotage of each line.
 set -uo pipefail
-# Isolamento do git: um GIT_DIR herdado (suíte rodada de dentro de um hook ou de um
-# `rebase --exec`) manda por cima de todo `cd`/`git -C` dos repositórios descartáveis
-# abaixo, e init/commit/config caem no repositório de quem roda — foi uma escrita de
-# `user.*` assim que assinou como "Pessoa <alguem@fork.dev>" 829 commits da main a
-# partir de 10/09/2026. Zera o ambiente local do git (o idioma do próprio git) e dá a
-# identidade por ambiente: nenhum teste aqui mede o autor.
+# Git isolation: an inherited GIT_DIR (suite run from within a hook or a `rebase
+# --exec`) overrides all `cd`/`git -C` from the disposable repositories below,
+# and init/commit/config falls into the repository of whoever runs it — it was
+# written by `user.*` as soon as it was signed as "Pessoa <alguem@fork.dev>" 829
+# commits from main from from 10/09/2026. Zeroes the local git environment (git's own
+# language) and gives the identity by environment: no test here measures the author.
 unset $(git rev-parse --local-env-vars)
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t.t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t.t
 
-# O namespace das imagens publicadas, lido da FONTE (hostgator-setup-kit/_common.sh)
-# em vez de repetido aqui. Este arquivo tinha o literal em 29 lugares — fixtures e
-# asserções —, o que amarrava a suíte a UM publicador: um fork que publica as
-# próprias imagens fica vermelho sem ter quebrado nada. O que estes casos provam é
-# que as três imagens andam na MESMA versão, e isso independe de quem publica.
+# The namespace of published images, read from SOURCE
+# (hostgator-setup-kit/_common.sh) rather than repeated here. This file had the literal in
+# 29 places — fixtures and assertions —, which tied the suite to ONE publisher: a fork that
+# publishes its own images is red without having broken anything. What these cases prove is
+# that the three images are in the SAME version, and this is independent of who publishes it.
 #
-# O CUSTO DE DERIVAR, e onde ele é pago. Enquanto o literal estava aqui, este
-# arquivo era a única canária do repo contra um IMG_NS errado: um valor trocado
-# reprovava 4 casos (medido). Derivando, ele deixa de reprovar — os testes
-# passam a concordar entre si sobre o valor errado, que é a família do teste que
-# mede a si mesmo. A proteção não sumiu: mudou de lugar, para
-# `tests/unit/namespace-das-imagens.test.ts`, que assere o literal UMA vez e
-# confere que o compose, o `.env` de exemplo e o workflow de publicação dizem o
-# mesmo. Se você veio parar aqui procurando a guarda do namespace, é lá.
+# THE COST OF DERIVING, and where it is paid. While the literal was here,
+# this file was the repo's only canary against a wrong IMG_NS: a swapped value
+# failed 4 cases (measured). By deriving, it stops failing — the tests start
+# to agree among themselves on the wrong value, which is the family of the
+# test that measures itself. The protection didn't disappear: it changed place,
+# to `tests/unit/namespace-das-imagens.test.ts`, which asserts the literal ONCE
+# and checks that the compose, the example `.env` and the publication workflow
+# say the same. If you ended up here looking for namespace custody, this is it.
 NS="$(sed -n 's/^IMG_NS="\(.*\)"$/\1/p' "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../hostgator-setup-kit" && pwd)/_common.sh" | head -1)"
 [ -n "$NS" ] || { echo "não consegui ler IMG_NS de _common.sh"; exit 1; }
-# Exportado porque o dublê de `docker` (escrito mais abaixo num heredoc quoted)
-# resolve $NS em tempo de execução, já dentro de outro processo.
+# Exported because the double of `docker` (written below in a
+# heredoc quoted) resolves $NS at runtime, already within another process.
 export NS
 
 
-# Capturado ANTES de qualquer `cd`: o script muda de diretório várias vezes, e
-# `${BASH_SOURCE[0]}` é relativo ao cwd de quem invocou. Resolvê-lo lá embaixo
-# devolvia string vazia, e o `.` virava `/_common.sh`.
+# Captured BEFORE any `cd`: the script changes directories several times, and
+# `${BASH_SOURCE[0]}` is relative to the summoner's cwd. Solve it down there
+# returned an empty string, and `.` became `/_common.sh`.
 KIT_DIR_TESTE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../hostgator-setup-kit" && pwd)"
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# git de verdade, resolvido ANTES de $WORK/bin entrar no PATH (senão o shim
-# abaixo se acharia a si mesmo e recursaria pra sempre).
+# Real git, resolved BEFORE $WORK/bin enters PATH (otherwise the shim
+# below would find itself and recurse forever).
 REAL_GIT="$(command -v git)"
 REAL_UNAME="$(command -v uname)"
 
 FAILS=0
-check() {  # check <descrição> <comando de verificação...>
+check() {  # check <description> <check command...>
   if "${@:2}"; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; FAILS=$((FAILS + 1)); fi
 }
 
-# ── Dublês de `docker` e `crontab` ───────────────────────────────────────────
+# ── Doubles of `docker` and `crontab` ───────────────────── ──────────────────────
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/docker" <<'STUB'
 #!/usr/bin/env bash
@@ -133,15 +133,15 @@ cat > "$WORK/bin/crontab" <<'STUB'
 [ "${1:-}" = "-" ] && { cat > "$FAKE_CRONTAB"; exit 0; }
 exit 0
 STUB
-# flock não existe no macOS e o agent.sh depende dele; aqui a exclusão mútua
-# não está sob prova, então o dublê só deixa passar.
+# flock does not exist on macOS and agent.sh depends on it; here mutual
+# exclusion is not under proof, so the test doubles just lets it pass.
 cat > "$WORK/bin/flock" <<'STUB'
 #!/usr/bin/env bash
 exit 0
 STUB
-# O "app": responde ao heartbeat que ALGUÉM PEDIU uma atualização (é o que faz
-# o agente sair do heartbeat e ir executar) e guarda cada corpo enviado, que é
-# como a prova lê o desfecho reportado.
+# "app": responds to the heartbeat that SOMEONE REQUESTED an update
+# (this is what makes the agent leave the heartbeat and go execute) and
+# stores each body sent, which is how the proof reads the reported outcome.
 cat > "$WORK/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 payload=""
@@ -155,12 +155,12 @@ case "$payload" in
   *)           printf '{"data":{}}\n200' ;;
 esac
 STUB
-# `git` de verdade para tudo, EXCETO `fetch --unshallow` quando
-# FORCE_UNSHALLOW_FAIL=1 estiver no ambiente — é o que isola o caso 8 (a
-# comparação genuinamente NÃO SABE porque o unshallow falhou) de um fetch
-# --tags comum, que continua funcionando contra a origin de verdade. Fora
-# desse gate (a maioria das chamadas do arquivo inteiro, casos 1-7 incluídos)
-# o dublê é 100% transparente.
+# True `git` for everything EXCEPT `fetch --unshallow` when
+# FORCE_UNSHALLOW_FAIL=1 is in the environment — this is what isolates the 8 case (the
+# comparison genuinely DOESN'T KNOW why the unshallow failed)
+# of a common fetch --tags, which continues to work against
+# the real origin. Outside this gate (most calls in the
+# entire file, 1-7 cases included) the double is 100% transparent.
 cat > "$WORK/bin/git" <<STUB
 #!/usr/bin/env bash
 if [ "\${FORCE_UNSHALLOW_FAIL:-0}" = "1" ]; then
@@ -173,12 +173,12 @@ if [ "\${FORCE_UNSHALLOW_FAIL:-0}" = "1" ]; then
 fi
 exec "$REAL_GIT" "\$@"
 STUB
-# `uname -m` responde x86_64. O `_common.sh` recusa, antes de qualquer trabalho,
-# todo `update.sh` que não roda em amd64 — e aqui quem está sob prova é o
-# update.sh, não o processador de quem roda a suíte. Sem o dublê, num Mac Apple
-# Silicon (`arm64`) o script saía na guarda antes de todos os casos (medido: 45
-# provas vermelhas). A recusa de ARM tem prova própria em
-# tests/shell/arquitetura-kit.test.sh; qualquer outro uso de `uname` vai ao real.
+# `uname -m` returns x86_64. `_common.sh` rejects non-amd64
+# `update.sh` runs before doing any work — this test measures
+# update.sh, not the suite runner's processor. Without the test double,
+# an Apple Silicon Mac (`arm64`) exited at the guard before all cases
+# (measured: 45 failed checks). ARM rejection has its own proof in
+# tests/shell/arquitetura-kit.test.sh; other `uname` uses call the real command.
 cat > "$WORK/bin/uname" <<STUB
 #!/usr/bin/env bash
 [ "\$*" = "-m" ] && { printf 'x86_64\n'; exit 0; }
@@ -189,21 +189,21 @@ export DOCKER_LOG="$WORK/docker.log" CURL_LOG="$WORK/curl.log"
 export FAKE_CRONTAB="$WORK/crontab.txt"
 export PATH="$WORK/bin:$PATH"
 
-# ── Instalação de mentira: repo git + kit + .env ─────────────────────────────
+# ── Fake installation: git repo + kit + .env ─────────────────────────────
 PROJ="$WORK/deskcommcrm"
 mkdir -p "$PROJ/hostgator-setup-kit" "$PROJ/supabase"
 cp "$REPO_ROOT/hostgator-setup-kit/_common.sh" "$REPO_ROOT/hostgator-setup-kit/_manifestos.sh" "$REPO_ROOT/hostgator-setup-kit/_i18n.sh" \
    "$REPO_ROOT/hostgator-setup-kit/update.sh" \
    "$REPO_ROOT/hostgator-setup-kit/agent.sh" "$REPO_ROOT/hostgator-setup-kit/manutencao.sh" \
    "$PROJ/hostgator-setup-kit/"
-# O aviso de manutencao entra no fixture porque o `update.sh` o carrega com
-# `source` DURO, como faz com o `_common.sh`. Deixa-lo de fora nao da um vermelho
-# que fale de manutencao: da 22 casos vermelhos espalhados, todos dizendo "a
-# atualizacao nao explicou nada" — porque o script morre na linha 21, antes de
-# qualquer mensagem. Foi exatamente o que aconteceu ao escrever isto.
+# The maintenance notice enters the fixture because `update.sh` loads it with
+# `source` HARD, as it does with `_common.sh`. Leaving it out does not give a
+# red that talks about maintenance: from 22 there are scattered red cases,
+# all saying "a atualizacao nao explicou nada" — because the script dies on the
+# 21 line, before any message. That's exactly what happened when writing this.
 cp -R "$REPO_ROOT/hostgator-setup-kit/manutencao" "$PROJ/hostgator-setup-kit/"
-# backup.sh de mentira: deixa um rastro. É o marco "o script já começou a
-# mexer" — a guarda de retrocesso só vale se abortar ANTES dele.
+# backup.sh of lies: leaves a trail. It's the "o script já começou a
+# mexer" milestone — the throwback guard is only valid if you abort BEFORE it.
 BACKUP_MARK="$WORK/backup-rodou"
 cat > "$PROJ/hostgator-setup-kit/backup.sh" <<STUB
 #!/usr/bin/env bash
@@ -211,9 +211,9 @@ touch "$BACKUP_MARK"
 STUB
 # shellcheck disable=SC2016  # o ${APP_IMAGE} é literal DENTRO do compose
 printf 'services:\n  app:\n    image: \${APP_IMAGE:-x}\n' > "$PROJ/docker-compose.prod.yml"
-# O overlay de build local existe no repo de verdade e o caminho de recuperação
-# do caso 12 o referencia por nome: sem ele aqui, o caso acusaria um arquivo que
-# existe na máquina do cliente.
+# The local build overlay actually exists in the repo and the
+# recovery path for the 12 case references it by name: without it
+# here, the case would refer to a file that exists on the client machine.
 printf 'services:\n  app:\n    pull_policy: never\n    build:\n      context: .\n' > "$PROJ/docker-compose.build.yml"
 printf 'select 1;\n' > "$PROJ/supabase/baseline.sql"
 cat > "$PROJ/.env" <<ENV
@@ -227,26 +227,26 @@ ENV
 chmod 600 "$PROJ/.env"
 
 cd "$PROJ" || exit 1
-# Como no repositório de verdade (`.gitignore`: `.env*`): o .env não é
-# versionado. Versionado, toda escrita do kit nele antes do checkout (o par
-# VAPID nasce antes da decisão de versão) virava "alteração local" e a
-# atualização recusava — um defeito do fixture, não do produto.
+# As in the real repository (`.gitignore`: `.env*`): the .env is not
+# versioned. Versioned, every kit written to it before checkout (the
+# VAPID pair is born before the version decision) turned into "alteração
+# local" and the update refused — a defect in the fixture, not the product.
 printf '.env*\n' > .gitignore
 git init --quiet
 git add -A
 git commit --quiet -m "v0.9.0"
 git tag v0.9.0
-# Instalação que SEGUE A MAIN: HEAD à frente da última tag publicada.
+# Installation that FOLLOWS MAIN: HEAD ahead of the last published tag.
 echo topo > topo.txt; git add -A; git commit --quiet -m "topo da main"
 
 OUTFILE="$WORK/saida.txt"
-run_update() {  # run_update <args...> → saída em $OUTFILE, status em $RC
+run_update() {  # run_update <args...> → output in $OUTFILE, status in $RC
   rm -f "$BACKUP_MARK"
-  # `|| RC=$?` em vez de `RC=$?` na linha seguinte: o caso 10 carrega o
-  # _common.sh do kit, que traz `set -e` junto com as funções. Sem este guarda,
-  # um caminho que o teste ESPERA que falhe (o "antes" da issue 1060) derrubava
-  # o harness no meio do caso — a suíte saía 1 sem imprimir QUAL prova falhou,
-  # que é justamente o silêncio que este arquivo existe para caçar.
+  # `|| RC=$?` instead of `RC=$?` on the next line: the 10 case carries the
+  # _common.sh of the kit, which brings `set -e` along with the functions. Without
+  # this guard, a path that the test EXPECTS to fail ("antes" from issue 1060) would
+  # drop the harness in the middle of the case — the suite would exit 1 without
+  # printing WHICH test failed, which is precisely the silence that this file exists to hunt.
   RC=0
   bash hostgator-setup-kit/update.sh "$@" > "$OUTFILE" 2>&1 || RC=$?
 }
@@ -258,7 +258,7 @@ check "explica em português que é retrocesso" grep -q "ANTERIOR à que já est
 check "não chegou a rodar o backup" test ! -f "$BACKUP_MARK"
 
 echo "── 2. Sem --to, a última tag publicada também é recusada se já está no HEAD"
-# É o caso do defeito: o dono copia da tela o comando sem argumento nenhum.
+# This is the case with the defect: the owner copies the command from the screen without any arguments.
 run_update
 check "aborta com status != 0" test "$RC" -ne 0
 check "não chegou a rodar o backup" test ! -f "$BACKUP_MARK"
@@ -269,17 +269,17 @@ echo "── 3. --force é a saída explícita de quem quer mesmo voltar"
 : > "$DOCKER_LOG"
 run_update --to v0.9.0 --force
 check "passou da guarda e rodou o backup" test -f "$BACKUP_MARK"
-# O pré-voo de PLATAFORMA (`preflight_plataforma_atualizacao`) é só do ARM64:
-# no AMD64 toda imagem publicada tem amd64. O preflight geral da #1955
-# (`preflight_atualizacao`) consulta o buildx em toda arquitetura, de propósito
-# e com motivo nomeado — por isso a régua aqui é a RECUSA do pré-voo ARM, não
-# o `imagetools` no log do docker. Se o AMD64 voltar a passar por ele, este
-# dublê (sem registro) faz o pré-voo recusar, e a mensagem aparece na saída.
+# The PLATFORM preflight (`preflight_plataforma_atualizacao`) is ARM64-only:
+# every published image supports amd64. The general #1955 preflight
+# (`preflight_atualizacao`) deliberately queries buildx on every architecture,
+# with a stated reason — so this check measures ARM preflight REJECTION, not
+# `imagetools` in the docker log. If AMD64 enters that preflight again, this
+# registry-less test double makes it reject the update, and the message appears in the output.
 check "em AMD64 a atualização não passa pelo pré-voo de plataforma do ARM64" bash -c "! grep -q 'não está completa para' '$OUTFILE'"
 
 echo "── 4. Atualização de verdade grava a imagem no .env, sem duplicar a chave"
-# Estado de quem sofreu um rollback antes: o agente deixou a imagem apontando
-# para um ID local e a política em "missing" (ID não se puxa do registro).
+# State of who was rolled back before: the agent left the image pointing to a
+# local ID and the policy at "missing" (ID is not pulled from the registry).
 set_env_missing() { grep -v '^APP_PULL_POLICY=' .env > .env.t; echo 'APP_PULL_POLICY=missing' >> .env.t; mv .env.t .env; }
 set_env_missing
 git checkout --quiet main 2>/dev/null || git checkout --quiet master
@@ -289,8 +289,8 @@ run_update --to v1.1.0
 check "a atualização termina com sucesso" test "$RC" -eq 0
 check ".env aponta para a imagem da versão instalada" grep -q "^APP_IMAGE=${NS}/deskcommcrm:1.1.0$" .env
 check "a chave APP_IMAGE não duplicou" test "$(grep -c '^APP_IMAGE=' .env)" -eq 1
-# A ida para frente guarda de onde saiu: é o único alvo de volta que o agente
-# do host aceita do app (agent.sh). A reinstalação da mesma versão não regrava.
+# The forward route keeps where it came from: it is the only return target that the host
+# agent accepts from the app (agent.sh). Reinstalling the same version does not rewrite.
 check "a ida para frente grava a versão de onde saiu" grep -qx 'v0.9.0' .update-de-onde-vim
 run_update --to v1.1.0 --force
 check "segunda execução também não duplica" test "$(grep -c '^APP_IMAGE=' .env)" -eq 1
@@ -301,25 +301,25 @@ check "a política de pull vira 'missing' — a tag é imutável, e 'always' der
 check "e sem duplicar a chave" test "$(grep -c '^APP_PULL_POLICY=' .env)" -eq 1
 check ".env continua 600 (só o dono lê)" test -n "$(find .env -perm 600)"
 
-# Esta prova exigia 'always' até 2026-08-13, e o motivo escrito era real: um
-# rollback deixava 'missing' no .env com um ID de imagem LOCAL, e ninguém
-# desfazia — o `up -d` manual do dono parava de puxar imagem para sempre.
+# This test required 'always' to 2026-08-13, and the reason written was
+# real: a rollback left 'missing' in the .env with a LOCAL image ID, and no
+# one undo it — the `up -d` owner's manual stopped pulling images forever.
 #
-# O que mudou não foi a preocupação, foi a régua. Medido: com 'always' e o
-# registro sem responder para aquela referência, o `up -d` FALHA e o contêiner
-# NÃO SOBE, mesmo com a imagem já no disco. Como a instalação agora nasce e
-# permanece pinada numa tag imutável, 'always' deixou de proteger de qualquer
-# coisa e passou a amarrar a subida do CRM de um cliente pago à disponibilidade
-# do GHCR. O medo original continua coberto por outro caminho: o update.sh faz
-# `dc pull` EXPLÍCITO, que independe do pull_policy, e regrava a tag por cima do
-# ID local do rollback — que é o que a prova logo acima verifica.
-# Ver docs/doctrine/packaging.md, invariante 5.
+# What changed was not the concern, it was the measurement criterion. Measured:
+# with 'always' and the registry not responding to that reference, `up -d`
+# FAILS and the container DOES NOT GO UP, even with the image already on disk.
+# As the installation is now born and remains pinned to an immutable tag,
+# 'always' no longer protects against anything and starts tying the rise of a paid
+# customer's CRM to the availability of GHCR. The original fear continues to be
+# covered by another path: update.sh does an EXPLICIT `dc pull`, which is
+# independent of pull_policy, and rewrites the tag over the local ID of the rollback —
+# which is what the proof above verifies. See docs/doctrine/packaging.md, invariant 5.
 
 echo "── 4b. As três imagens sobem juntas, na mesma versão"
-# O worker e o scheduler eram `build:`-only no compose: `dc pull` os pulava e o
-# `up -d` sem --build recriava o contêiner sobre a imagem velha. O worker — o
-# runtime do agente de IA — ficava congelado no código do dia da instalação.
-# Se estas três linhas voltarem a divergir, o defeito voltou.
+# The worker and scheduler were `build:`-only in compose: `dc pull` skipped
+# them and `up -d` without --build recreated the container over the old
+# image. The worker — the AI agent runtime — was frozen in the code on the day
+# of installation. If these three lines diverge again, the defect has returned.
 check "o worker é pinado na MESMA versão do app" \
   grep -q "^WORKER_IMAGE=${NS}/deskcomm-worker:1.1.0$" .env
 check "o scheduler é pinado na MESMA versão do app" \
@@ -332,11 +332,11 @@ check "nenhuma das chaves novas duplicou" \
   test "$(grep -cE '^(WORKER|SCHEDULER)_(IMAGE|PULL_POLICY)=' .env)" -eq 4
 
 echo "── 4c. Deadlock com o app no ar: o banco é aplicado de novo antes do ✓"
-# Medido numa VPS real na v1.27.3: com o app atendendo, o `create policy` logo
-# depois de um `drop policy` perdeu um deadlock, o script avisou e seguiu, e a
-# tabela ficou sem a policy de leitura. A função tem a própria suíte
-# (baseline-reaplica-apos-disputa.test.sh); este caso prova que o update.sh
-# passa por ela e que a tela diz a verdade nos dois desfechos.
+# Measured on a real VPS in v1.27.3: with the app serving, `create policy`,
+# right after a `drop policy`, lost a deadlock, the script warned and
+# continued, and the table was left without the read policy. The function has its
+# own suite (baseline-reaplica-apos-disputa.test.sh); this case proves that the
+# update.sh goes through it and that the screen tells the truth in both outcomes.
 ROTEIRO_UG="$WORK/roteiro-baseline"
 DEADLOCK_UG='psql:/b.sql:16766: ERROR:  deadlock detected'
 mkdir -p "$ROTEIRO_UG"
@@ -347,15 +347,15 @@ check "a atualização termina com sucesso" test "$RC" -eq 0
 check "o update.sh aplicou o baseline duas vezes" test "$(grep -c -- '-f /b.sql' "$DOCKER_LOG")" -eq 2
 check "e diz ✓ banco atualizado" grep -qF "✓ database updated" "$OUTFILE"
 check "  contando que foi na 2ª passada (o ✓ depois de disputa não é mudo)" grep -qF "✓ database updated on pass 2" "$OUTFILE"
-# linha_de <texto fixo>: número da primeira linha da saída que contém o texto (0 se nenhuma).
+# linha_de <fixed text>: number of the first line of the output containing the text (0 if none).
 linha_de() { grep -nF -- "$1" "$OUTFILE" | head -1 | cut -d: -f1 | grep . || echo 0; }
 check "  e a linha que perdeu a disputa foi listada ANTES do ✓" \
   test "$(linha_de 'psql:/b.sql:16766: ERROR:  deadlock detected')" -gt 0 -a \
        "$(linha_de 'psql:/b.sql:16766: ERROR:  deadlock detected')" -lt "$(linha_de '✓ database updated on pass 2')"
 check "  sem o aviso de banco" test -z "$(grep -F 'NOT the expected ones' "$OUTFILE" || true)"
 check "  e o fim diz Atualização concluída" grep -qF "✓ Update complete" "$OUTFILE"
-# Com --force na mesma tag ninguém conferiu a imagem: a frase antiga ("o app está
-# rodando uma imagem antiga") mentia justo para quem seguiu a dica de repetir.
+# With --force in the same tag, no one checked the image: the old phrase ("o app
+# está rodando uma imagem antiga") was lying to those who followed the tip to repeat it.
 check "--force na mesma tag diz que está refazendo, sem inventar imagem antiga" grep -qF "Redoing version v1.1.0" "$OUTFILE"
 check "  (a frase da imagem antiga não aparece)" test -z "$(grep -F 'running an old image' "$OUTFILE" || true)"
 
@@ -366,28 +366,28 @@ BASELINE_ROTEIRO="$ROTEIRO_UG" BASELINE_ESPERA_S=0 run_update --to v1.1.0 --forc
 check "deadlock que não passa aplica 3 vezes e desiste" test "$(grep -c -- '-f /b.sql' "$DOCKER_LOG")" -eq 3
 check "  NÃO vira ✓ banco atualizado" test -z "$(grep -F '✓ database updated' "$OUTFILE" || true)"
 check "  a tela mostra o deadlock" grep -q "deadlock detected" "$OUTFILE"
-# Sem --force, repetir o update.sh responderia "já está na versão mais recente"
-# e não tocaria no banco.
+# Without --force, repeating update.sh would respond "já
+# está na versão mais recente" and not touch the database.
 check "  e ensina a repetir de um jeito que re-aplica" grep -qF "update.sh --to v1.1.0 --force" "$OUTFILE"
-# Na v1.27.3 de uma VPS real o aviso do passo 4 ficou soterrado pelo docker pull,
-# e a última frase da tela era "Atualização concluída".
-# O cabeçalho do bloco FINAL, e não a frase do passo 6: as duas diziam "banco NÃO
-# terminou limpo", e o check passava com o bloco final apagado (medido em sabotagem).
+# In v1.27.3 of a real VPS, the warning for step 4 was buried by the docker
+# pull, and the last sentence on the screen was "Atualização concluída". The
+# header of the FINAL block, not the phrase from step 6: both said "banco NÃO
+# terminou limpo", and the check passed with the final block erased (measured in sabotage).
 check "  o FIM da tela repete que o banco NÃO terminou limpo" \
   grep -qF "Warning: the database did NOT finish clean in this update" "$OUTFILE"
 check "  e não diz Atualização concluída" test -z "$(grep -F '✓ Update complete' "$OUTFILE" || true)"
 check "  a dica aparece no passo do banco E no fim" test "$(grep -cF 'update.sh --to v1.1.0 --force' "$OUTFILE")" -eq 2
-# O backup não volta por cima do banco em uso (#2120): o aviso disso vem depois do
-# que se pode fazer, que é repetir.
+# The backup does not return to the database in use (#2120): the
+# warning about this comes after what can be done, which is to repeat.
 check "  no passo do banco, repetir vem ANTES do aviso sobre o backup" \
   test "$(linha_de 'update.sh --to v1.1.0 --force')" -gt 0 -a \
        "$(linha_de 'update.sh --to v1.1.0 --force')" -lt "$(linha_de 'The backup made before this update does NOT go back')"
 check "  e a orientação é a ÚLTIMA coisa da saída, depois do passo 7" \
   test -n "$(tail -n 8 "$OUTFILE" | grep -F 'update.sh --to v1.1.0 --force' || true)"
 
-# Lista grande (role sem dono: milhares de "must be owner") com a disputa no topo.
-# `printf | head -20` sob pipefail levava SIGPIPE e o set -e matava o update.sh
-# com 141 — antes do aviso de PERMISSÃO, que existe para este caso e agora o encerra.
+# Large list (unowned scroll: thousands of "must be owner") with the dispute at the
+# top. `printf | head -20` under pipefail took SIGPIPE and the set -e killed update.sh
+# with 141 — before the PERMISSION warning, which exists for this case and now closes it.
 rm -rf "$ROTEIRO_UG"; mkdir -p "$ROTEIRO_UG"
 { printf '%s\n' "$DEADLOCK_UG"; for i in $(seq 1 4000); do printf 'psql:/b.sql:%s: ERROR:  must be owner of table tabela_%s\n' "$i" "$i"; done; } > "$ROTEIRO_UG/passada.1"
 cp "$ROTEIRO_UG/passada.1" "$ROTEIRO_UG/passada.2"; cp "$ROTEIRO_UG/passada.1" "$ROTEIRO_UG/passada.3"
@@ -397,13 +397,13 @@ check "lista de erros maior que o buffer do pipe não mata o update.sh (para com
 check "  a disputa no topo foi reconhecida (3 passadas)" test "$(grep -c -- '-f /b.sql' "$DOCKER_LOG")" -eq 3
 check "  o aviso de PERMISSÃO chegou à tela" grep -qF "There are PERMISSION errors" "$OUTFILE"
 check "  e o fim diz que o banco NÃO terminou limpo" grep -qF "database did NOT finish clean" "$OUTFILE"
-# Lista misturada: repetir cura a parte da disputa e NÃO cura a de permissão. As
-# duas metades são ditas — escolher uma escondia a ação possível da outra.
+# Mixed list: repeat cures the dispute part and DOES NOT cure the permission
+# part. The two halves are said — choosing one hid the possible action of the other.
 check "  a metade que repetir cura é dita" grep -qF "Part didn't apply because the database stayed busy" "$OUTFILE"
 check "  e a metade que repetir NÃO cura também" grep -qF "repeating won't cure those" "$OUTFILE"
 check "  e o fim orienta a conexão do dono" test -n "$(tail -n 8 "$OUTFILE" | grep -F 'SUPABASE_DB_ADMIN_URL' || true)"
 
-# Só permissão, sem disputa nenhuma: uma passada, e o fim diz o que fazer.
+# Just permission, without any dispute: one pass, and the end tells you what to do.
 rm -rf "$ROTEIRO_UG"; mkdir -p "$ROTEIRO_UG"
 for i in $(seq 1 200); do printf 'psql:/b.sql:%s: ERROR:  must be owner of table tabela_%s\n' "$i" "$i"; done > "$ROTEIRO_UG/passada.1"
 : > "$DOCKER_LOG"
@@ -414,10 +414,10 @@ check "  e o FIM orienta a conexão do dono" test -n "$(tail -n 8 "$OUTFILE" | g
 check "  e PARA com 1, sem baixar a imagem nova" test "$RC" -eq 1
 check "  (nenhum pull depois do banco)" test -z "$(grep -E ' pull( |$)' "$DOCKER_LOG" || true)"
 
-# Erro que repetir não cura DEPOIS de um `drop policy` que o `create` não refez.
-# A parada por banco incompleto vem DEPOIS da conferência das regras: saindo
-# antes dela, o trap subia app, worker e scheduler sem a regra — tela vazia para
-# todo mundo. Com a ordem certa o CRM fica parado com o aviso vermelho.
+# Error that repeating does not cure AFTER a `drop policy` that `create` did not
+# redo. The stop due to incomplete database comes AFTER the rules check: leaving
+# before it, the trap would raise the app, worker and scheduler without the rule — an
+# empty screen for everyone. With the right order, the CRM stops with the red warning.
 printf 'drop policy if exists "leitura" on public.leads;\ncreate policy "leitura" on public.leads using (true);\n' > "$PROJ/supabase/baseline.sql"
 rm -rf "$ROTEIRO_UG"; mkdir -p "$ROTEIRO_UG"
 printf 'psql:/b.sql:2: ERROR:  column "organization_id" does not exist\n' > "$ROTEIRO_UG/passada.1"
@@ -432,11 +432,11 @@ check "  e o CRM NÃO subiu depois do banco" \
 git -C "$PROJ" checkout --quiet -- supabase/baseline.sql
 
 # ── Clone RASO: a topologia que o install.sh realmente entrega ───────────────
-# `install.sh` instala com `git clone --depth 1`. Num repositório raso o
-# `merge-base --is-ancestor` responde "não é ancestral" para QUALQUER coisa
-# fora do único commit baixado — inclusive para uma tag velha. Era o furo que
-# mantinha o retrocesso vivo mesmo com a guarda: o fixture acima (git init
-# completo) não tinha como pegar.
+# `install.sh` installs with `git clone --depth 1`. In a shallow
+# repository, `merge-base --is-ancestor` responds "não é ancestral"
+# to ANYTHING outside of the single downloaded commit — including an
+# old tag. It was the hole that kept the rollback alive even with the
+# guard: the fixture above (complete git init) had no way to catch it.
 SRC="$WORK/src"
 mkdir -p "$SRC"
 cp -R "$PROJ/hostgator-setup-kit" "$SRC/"
@@ -492,9 +492,9 @@ check "não chegou a rodar o backup" test ! -f "$BACKUP_MARK"
 check "NÃO rebobinou: o HEAD é o mesmo de antes" test "$(git rev-parse HEAD)" = "$HEAD_ANTES"
 
 echo "── 7. Recusa não é falha no meio: o agente não desfaz o que nunca foi feito"
-# O update.sh recusa (RC=3) e o agent.sh, antes, tratava qualquer RC!=0 como
-# "quebrou": reiniciava o container, reescrevia o .env e reportava
-# "failed_rolled_back" — estrago inventado, para um run que não tocou em nada.
+# update.sh refuses (RC=3) and agent.sh, previously, treated any RC!=0 as
+# "quebrou": restarted the container, rewrote the .env and reported
+# "failed_rolled_back" — invented damage, for a run that didn't touch anything.
 AGENTE="$WORK/agente"
 clona_raso "$AGENTE"
 cd "$AGENTE" || exit 1
@@ -511,10 +511,10 @@ check "o motivo em português chegou no log que a tela mostra" \
   grep -qi 'anterior' "$CURL_LOG"
 
 echo "── 8. CONTIDA=2 (unshallow falhou) SOZINHO já acende compare_failed, mesmo com fetch --tags OK"
-# Isola a linha `[ "$CONTIDA" = 2 ] && COMPARE_FAILED=true`. O modo de falha
-# mais provável numa VPS fraca é exatamente este: um `fetch --tags` é barato e
-# passa (FETCH_OK=1), mas o `--unshallow` (que baixa a história inteira) é caro
-# e falha — origin continua alcançável o tempo todo, ao contrário do caso 9.
+# Isolates the `[ "$CONTIDA" = 2 ] && COMPARE_FAILED=true` line. The failure mode
+# most likely on a weak VPS is exactly this: a `fetch --tags` is cheap and
+# passes (FETCH_OK=1), but the `--unshallow` (which downloads the entire story) is
+# expensive and fails — origin remains reachable all the time, unlike the 9 case.
 echo mid > "$SRC/mid.txt"; git -C "$SRC" add -A; git -C "$SRC" commit --quiet -m "depois da 0.9.0"
 echo nova > "$SRC/nova.txt"; git -C "$SRC" add -A; git -C "$SRC" commit --quiet -m "release nova"
 git -C "$SRC" tag v1.1.0
@@ -532,11 +532,11 @@ check "e não anuncia a tag que não conseguiu confirmar" \
   grep -q '"latest_version":""' "$CURL_LOG"
 
 echo "── 9. Sem NENHUMA tag conhecida + fetch --tags falhou: fallback isolado"
-# Isola a linha `[ -z "$LATEST_TAG" ] && [ "$FETCH_OK" = 0 ]`. Diferente do
-# caso 8: aqui a origin fica INALCANÇÁVEL desde o primeiro fetch (FETCH_OK=0),
-# e o CONTIDA nunca chega a ser calculado porque não há tag nenhuma conhecida
-# localmente (`--no-tags` no clone) — só este fallback pode acender
-# compare_failed neste cenário.
+# Isolates the `[ -z "$LATEST_TAG" ] && [ "$FETCH_OK" = 0 ]` line. Different from
+# 8 case: here the origin is UNREACHABLE from the first fetch
+# (FETCH_OK=0), and the CONTIDA is never calculated because
+# there is no known tag locally (`--no-tags` in the clone) —
+# only this fallback can light compare_failed in this scenario.
 SEM_TAG="$WORK/sem-tag"
 git clone --depth 1 --no-tags --quiet "file://$SRC" "$SEM_TAG"
 cp "$RASO/.env" "$SEM_TAG/.env"; chmod 600 "$SEM_TAG/.env"
@@ -553,21 +553,21 @@ check "e não anuncia versão nenhuma" \
 echo
 
 echo "── 10. Pin pela metade: o estado que a 1ª atualização deixa, e ninguém via"
-# Medido em ensaio e depois na produção: quem executa a primeira atualização de
-# uma instalação legada é o `update.sh` que já estava no disco — o antigo —, e
-# ele só grava APP_IMAGE. O worker cai no default do compose (`:stable`, canal
-# MÓVEL) e o script termina com "Atualização concluída — app no ar e saudável".
-# Nada na tela dizia que o worker ficou solto; na release seguinte o canal se
-# move e um `up -d` levaria o worker sozinho, com o app na versão antiga.
-# A função vive no _common.sh do kit e precisa ser carregada AQUI. Sem isto os
-# casos cujo esperado é vazio passavam por VACUIDADE — "comando não encontrado"
-# devolve string vazia, que casa com o esperado. Três de cinco verdes eram
-# falsos até esta linha existir.
+# Measured in testing and then in production: the person who performs the first
+# update of a legacy installation is the `update.sh` that was already on the disk —
+# the old one — and it only writes APP_IMAGE. The worker falls into the compose
+# default (`:stable`, MOBILE channel) and the script ends with "Atualização
+# concluída — app no ar e saudável". Nothing on the screen said that the worker was
+# left loose; in the next release the channel moves and a `up -d` would take the
+# worker alone, with the app in the old version. The function lives in _common.sh of
+# the kit and needs to be loaded HERE. Without this, cases whose expected value is
+# empty would be considered EMPTY — "comando não encontrado" returns an empty string,
+# which matches the expected. Three out of five greens were fake until this line existed.
 # shellcheck source=/dev/null
 . "$KIT_DIR_TESTE/_common.sh"
 command -v pin_incompleto >/dev/null || { echo "  ✗ pin_incompleto não carregou — teste inconclusivo"; FAILS=$((FAILS+1)); }
 
-pin_caso() {  # pin_caso <descrição> <conteúdo do .env> <esperado>
+pin_caso() {  # pin_caso <description> <contents of .env> <expected>
   local d="$1" env="$2" esperado="$3" r
   printf '%s\n' "$env" > "$PROJ/.env.pin"
   r="$(cd "$PROJ" && pin_incompleto .env.pin || true)"
@@ -585,11 +585,11 @@ WORKER_IMAGE=${NS}/deskcomm-worker:1.3.0
 SCHEDULER_IMAGE=${NS}/deskcomm-scheduler:1.3.0" ""
 pin_caso "app num canal deliberado (:latest) → não é 'metade', silêncio" \
   "APP_IMAGE=${NS}/deskcommcrm:latest" ""
-# As aspas SIMPLES são o objeto deste caso — o `install.sh` grava assim. Elas
-# ficam literais porque estão DENTRO da string de aspas duplas; trocá-las por
-# duplas FECHA a string, e o conteúdo sai sem aspa nenhuma. Medido: nessa forma
-# o caso vira byte-a-byte igual ao "as três na mesma versão" logo acima, e o
-# rótulo passa a mentir sobre o que está sendo exercitado.
+# SINGLE quotes are the object of this case — `install.sh` writes like this. They
+# are literal because they are INSIDE the double-quote string; Replacing them with
+# doubles CLOSES the string, and the content comes out without any quotation
+# marks. Measured: in this way the case becomes byte-by-byte equal to "as três na
+# mesma versão" just above, and the label starts to lie about what is being exercised.
 pin_caso "valores entre aspas, como o install grava → silêncio" \
   "APP_IMAGE='${NS}/deskcommcrm:1.3.0'
 WORKER_IMAGE='${NS}/deskcomm-worker:1.3.0'
@@ -599,14 +599,14 @@ rm -f "$PROJ/.env.pin"
 
 
 echo "── 11. Autocorreção do pin: preenche lacuna, nunca sobrescreve decisão"
-# O `agent.sh` (cron de 5 min) completa o pin AUSENTE com a versão que a imagem
-# em execução declara. A regra que torna isso seguro: chave ausente é omissão do
-# `update.sh` antigo; chave presente é decisão de quem opera — inclusive a de
-# seguir um canal móvel. Um cron que corrigisse escolha alheia seria pior que o
-# defeito que ele conserta.
+# `agent.sh` (5 min cron) completes the ABSENT pin with the version that
+# the running image declares. The rule that makes this safe: missing key
+# is omission of old `update.sh`; The key to this is the decision of
+# whoever operates — including whether to follow a mobile channel. A cron
+# that corrected someone else's choice would be worse than the defect it fixes.
 #
-# Aqui o docker é dublado: o que se testa é a REGRA, não o daemon. O caminho com
-# imagem real foi exercitado na VPS, com cron de verdade.
+# Here docker is dubbed: what is tested is the RULE, not the daemon.
+# The path with real image was exercised on the VPS, with real cron.
 PIN_DIR="$WORK/autopin"; mkdir -p "$PIN_DIR/bin"
 cat > "$PIN_DIR/bin/docker" <<'STUBDOCKER'
 #!/usr/bin/env bash
@@ -626,7 +626,7 @@ esac
 STUBDOCKER
 chmod +x "$PIN_DIR/bin/docker"
 
-autopin() {  # autopin <conteúdo do .env> → ecoa o que a função corrigiu
+autopin() {  # autopin <contents of .env> → echoes what the function fixed
   printf '%s
 ' "$1" > "$PIN_DIR/.env"
   ( cd "$PIN_DIR" && PATH="$PIN_DIR/bin:$PATH" bash -c \
@@ -640,14 +640,14 @@ check "  e grava a versão da imagem em execução, não um canal" \
 check "  com pull_policy de tag imutável" \
   grep -q "^WORKER_PULL_POLICY=missing$" "$PIN_DIR/.env"
 
-# Rodar de novo sobre o resultado: nada a fazer, e o arquivo não muda.
+# Run again on the result: nothing to do, and the file does not change.
 ANTES_MD5="$(md5sum "$PIN_DIR/.env" | cut -d' ' -f1)"
 R="$( ( cd "$PIN_DIR" && PATH="$PIN_DIR/bin:$PATH" bash -c ". '$KIT_DIR_TESTE/_common.sh'; completar_pin_ausente .env" 2>/dev/null ) || true )"
 check "idempotente: 2ª passada não corrige nada" test -z "$R"
 check "  e não altera um byte do .env" test "$ANTES_MD5" = "$(md5sum "$PIN_DIR/.env" | cut -d' ' -f1)"
 
-# A REGRA QUE PROTEGE O OPERADOR. Se esta cair, o cron passa a sobrescrever
-# escolha explícita — e a decisão de implementar a autocorreção deixa de valer.
+# THE RULE THAT PROTECTS THE OPERATOR. If this falls, cron starts overwriting the
+# explicit choice — and the decision to implement self-correction is no longer valid.
 R="$(autopin "APP_IMAGE=${NS}/deskcommcrm:1.3.0
 WORKER_IMAGE=${NS}/deskcomm-worker:stable
 SCHEDULER_IMAGE=${NS}/deskcomm-scheduler:stable")"
@@ -660,30 +660,30 @@ WORKER_IMAGE=${NS}/deskcomm-worker:1.3.0
 SCHEDULER_IMAGE=${NS}/deskcomm-scheduler:1.3.0")"
 check "já pinada → silêncio" test -z "$R"
 
-# Imagem sem o label (build local): não há versão para gravar, e inventar uma
-# seria pior que não fazer nada.
+# Image without the label (local build): there is no version
+# to save, and inventing one would be worse than doing nothing.
 R="$( printf "APP_IMAGE=${NS}/deskcommcrm:1.3.0\n" > "$PIN_DIR/.env"
       cd "$PIN_DIR" && PATH="$PIN_DIR/bin:$PATH" DUBLE_VERSION="<no value>" bash -c \
         ". '$KIT_DIR_TESTE/_common.sh'; completar_pin_ausente .env" 2>/dev/null || true )"
 check "imagem sem label de versão → não inventa pin" test -z "$R"
 
-# ── 11. Conserto que vive numa função do kit vale JÁ NA PRIMEIRA passada ─────
-# O `update.sh` carrega `_common.sh` na linha 16, ANTES do `git checkout` da tag
-# nova. Sem reler o arquivo depois do checkout, o resto da atualização roda com
-# as funções da versão ANTIGA — e um conserto que more numa função do kit só
-# chega na atualização SEGUINTE. Medido em produção com o conserto do segredo no
-# crontab (GHSA-vm36-w42w-rr5v): a linha antiga, com o segredo escrito nela,
-# continuava no crontab depois de atualizar para a versão que a conserta.
+# ── 11. Repairs that live in a function of the kit are valid ON THE FIRST pass ─────
+# `update.sh` loads `_common.sh` on the 16 line, BEFORE the `git checkout` of
+# the new tag. Without rereading the file after checkout, the rest of the
+# update runs with the functions of the OLD version — and a fix that resides in
+# a kit function only arrives in the NEXT update. Measured in production with
+# the secret fix in crontab (GHSA-vm36-w42w-rr5v): the old line, with the secret
+# written on it, remained in crontab after upgrading to the version that fixes it.
 #
-# A instalação deste caso parte do kit ANTIGO — que é a situação de quem já
-# instalou — e a tag de destino tem o kit NOVO. Uma passada só.
+# The installation of this case comes from the OLD kit — which is the situation for those
+# who have already installed it — and the destination tag has the NEW kit. Just one pass.
 echo "── 11. Conserto em função do kit vale já na primeira passada"
 CASO11="$WORK/caso11"
 cp -R "$PROJ" "$CASO11"
 cd "$CASO11" || exit 1
 NOVO_COMMON="$WORK/common-novo.sh"
 cp hostgator-setup-kit/_common.sh "$NOVO_COMMON"
-# Kit ANTIGO: a linha do cron carrega o segredo, como antes do conserto.
+# OLD kit: the cron line carries the secret, as before the repair.
 python3 - "$CASO11/hostgator-setup-kit/_common.sh" <<'PATCH'
 import sys
 p = sys.argv[1]
@@ -708,11 +708,11 @@ s = s.replace(grava, "")
 open(p, "w", encoding="utf-8").write(s)
 PATCH
 git add -A; git commit --quiet -m "kit antigo (linha do cron com o segredo)"
-# Tag de destino: kit NOVO.
+# Destination tag: NEW kit.
 cp "$NOVO_COMMON" hostgator-setup-kit/_common.sh
 git add -A; git commit --quiet -m "kit novo (linha do cron aponta para o arquivo)"
 git tag v9.9.9
-git checkout --quiet HEAD~1   # a instalação está no kit ANTIGO
+git checkout --quiet HEAD~1   # installation is in the OLD kit
 : > "$FAKE_CRONTAB"
 rm -f "$CASO11/.env.cron-drain"
 bash hostgator-setup-kit/update.sh --to v9.9.9 --skip-backup > "$WORK/saida11.txt" 2>&1
@@ -720,32 +720,32 @@ check "a linha do cron é a do vigia e leva o arquivo de cabeçalho (conserto ap
   bash -c "grep -q 'drain-watchdog.sh' \"$FAKE_CRONTAB\" && grep -q '.env.cron-drain' \"$FAKE_CRONTAB\""
 check "  e o segredo NÃO está escrito na linha do cron" \
   bash -c '! grep -q "Authorization: Bearer" "$FAKE_CRONTAB"'
-# `stat -c` (GNU) PRIMEIRO e `stat -f` (BSD) como reserva, nesta ordem: no Linux,
-# `stat -f %Lp` NÃO falha — ele responde sobre o SISTEMA DE ARQUIVOS e sai 0 —,
-# então a ordem inversa nunca chega à reserva e a prova reprova no CI dizendo que
-# a permissão está errada quando ela está certa. Medido: reprovou 1 prova no
-# `verify` do #1115, só esta.
+# `stat -c` (GNU) FIRST and `stat -f` (BSD) as the reserve, in this
+# order: on Linux, `stat -f %Lp` DOES NOT fail — it responds about the
+# FILE SYSTEM and exits 0 — so the reverse order never reaches the
+# reserve and the proof fails CI saying the permission is wrong when it
+# is right. Measured: failed 1 test in `verify` of #1115, just this one.
 modo_do_arquivo() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1" 2>/dev/null; }
 check "  o arquivo de cabeçalho nasceu com permissão 600" \
   test "$(modo_do_arquivo "$CASO11/.env.cron-drain")" = "600"
 cd "$PROJ" || exit 1
 
 echo "── 12. VPS de outra arquitetura: atualizar se recupera sozinho (issue 1060)"
-# O defeito: o registro responde "no matching manifest for linux/arm64/v8", o
-# `pull` não traz imagem nenhuma e o `up -d` morre junto. Medido no Compose,
-# worker, scheduler e voz — que TÊM `build:` ao lado do `image:` — são
-# reconstruídos sozinhos em qualquer falha de pull; o `app` fica SEM `build:`
-# de propósito (#1060), e é a falta da imagem dele que faz o `up -d` falhar e
-# entrega a decisão à guarda, que é quem julga quando o registro não responde.
-# Antes da guarda o script terminava como se tivesse dado certo: o CRM ficava
-# na versão velha e o dono não era avisado. Pelo botão "Atualizar" nem isso,
-# porque o agente roda sozinho no cron. O desfecho certo é construir aqui a
-# MESMA versão alvo e dizer, em português, o que aconteceu.
+# The defect: the registry responds "no matching manifest for linux/arm64/v8",
+# `pull` does not bring any image and `up -d` dies together. Measured in
+# Compose, worker, scheduler and voice — which HAVE `build:` next to `image:` —
+# are rebuilt on their own on any pull failure; `app` is left WITHOUT `build:` on
+# purpose (#1060), and it is the lack of his image that makes `up -d` fail and
+# hand over the decision to the guard, who is the one who judges when the registry
+# does not respond. Before the guard, the script ended as if it had worked: the
+# CRM remained in the old version and the owner was not notified. Using the
+# "Atualizar" button, not even that, because the agent runs alone in cron. The right
+# outcome is to build the SAME target version here and say, in Portuguese, what happened.
 cd "$PROJ" || exit 1
 export DOCKER_BUILD_FEITO="$WORK/build-feito"
 rm -f "$DOCKER_BUILD_FEITO"
-# Instalado numa versão anterior à alvo: sem isto a guarda de retrocesso
-# recusaria antes de chegar ao `up -d`.
+# Installed in a version earlier than the target: without
+# this the rewind guard would fail before reaching `up -d`.
 sed -i.bak "s|^APP_IMAGE=.*|APP_IMAGE=${NS}/deskcommcrm:0.9.0|" .env && rm -f .env.bak
 : > "$DOCKER_LOG"
 export ARQ_DIFERENTE=1
@@ -759,14 +759,14 @@ check "caiu para o build local do overlay de build" \
 check "subiu pelo override (pull_policy: never), sem voltar ao registro" \
   grep -q -- "-f docker-compose.build.yml up -d" "$DOCKER_LOG"
 check "explica em português o que aconteceu" grep -qF "ready-made images don't work on this VPS" "$OUTFILE"
-# O que sobra na tela do site é o rabo da saída (agent.sh: tail -40). Explicação
-# que fica só lá em cima não chega a quem clicou em "Atualizar".
+# The website displays the output's tail (agent.sh: tail -40). An
+# explanation only at the top never reaches the person who clicked "Atualizar".
 fim_tem() { tail -40 "$OUTFILE" | grep -F "$1" >/dev/null; }
 check "e diz no FIM, que é o que o agente manda para a tela" \
   fim_tem "built here on this VPS"
 
-# O caminho feliz NÃO muda de comportamento: imagem disponível, nada de build
-# local e nenhuma menção a arquitetura.
+# The happy path does NOT change behavior: image available, no build
+# location and no mention of architecture.
 sed -i.bak "s|^APP_IMAGE=.*|APP_IMAGE=${NS}/deskcommcrm:0.9.0|" .env && rm -f .env.bak
 : > "$DOCKER_LOG"
 run_update --to v1.1.0
@@ -776,52 +776,52 @@ check "caminho feliz: não constrói nada aqui (não paga o build à toa)" \
 check "caminho feliz: a saída não fala em arquitetura nem em construção local" \
   bash -c "! grep -qiE 'architecture|built here on this VPS' '$OUTFILE'"
 
-# O passo 9 do install.sh tinha o MESMO buraco do `up -d` sem guarda, e a saída
-# dele também. A recuperação é a MESMA função de _common.sh, exercitada acima de
-# ponta a ponta pelo update.sh; aqui se prova que o install.sh a chama — e logo
-# depois do `up -d` que pode falhar, não em outro lugar qualquer.
+# install.sh's 9 step had the SAME hole as the unguarded `up -d`, and so
+# did its exit. Recovery is the SAME function as _common.sh, exercised
+# above from end to end by update.sh; here it is proven that install.sh
+# calls it — and right after `up -d` that it can fail, not anywhere else.
 #
-# A janela do grep era -A1 e virou -A6 na #2631: o portão `build_local_permitido`
-# entrou EXATAMENTE entre o `if ! dc up -d; then` e a chamada da recuperação, e
-# -A1 passou a apontar para o portão. A intenção da prova não mudou (a
-# recuperação fica no bloco do `up -d`); o que se ganhou é a segunda metade da
-# mesma régua: o portão vem ANTES de construir. O comportamento dos dois lados
-# — portão aberto e portão fechado — é provado de ponta a ponta em
-# tests/shell/install-portao-do-build.test.sh.
+# The grep window was -A1 and became -A6 at #2631: the gate
+# `build_local_permitido` entered EXACTLY between the `if ! dc up -d;
+# then` and the recovery call, and -A1 started to point to the gate. The
+# intention of the test has not changed (the recovery is in the `up -d`
+# block); what we gained is the second half of the same rule: the gate
+# comes BEFORE building. The behavior of both sides — open gate and closed
+# gate — is proved end-to-end in tests/shell/install-portao-do-build.test.sh.
 check "install.sh consulta o portão build_local_permitido no mesmo bloco do up -d, antes de chamar a recuperação" \
   bash -c "b=\"\$(grep -A6 'if ! dc up -d; then' '$REPO_ROOT/hostgator-setup-kit/install.sh')\"; printf '%s\n' \"\$b\" | grep -q build_local_permitido && printf '%s\n' \"\$b\" | grep -q construir_aqui_e_subir"
 
 echo "── 12b. Worker, scheduler e voz com image: + build:; o app SEM build:, de propósito (#1060)"
-# A parte boa medida no Compose fica: com `image:` + `build:` no mesmo bloco,
-# o `up -d` CONSTRÓI em QUALQUER falha de pull (tag inexistente, registro fora
-# por DNS, "no matching manifest", com `pull_policy` `always`, `missing` ou sem
-# a chave) — é o escape do `up -d` à mão que as mensagens do próprio kit
-# ensinam (`docker compose ... up -d`), e o build de worker, scheduler e voz é
-# barato (`pnpm install` e `apk add`).
-# O `app` fica SEM `build:` de propósito, e é o outro lado da mesma régua: ele
-# é o único build pesado, e com `build:` aqui o Compose construiria o Next
-# sozinho em QUALQUER falha de pull — o portão `build_local_permitido` do
-# update.sh, que recusa construir com o registro fora, só é consultado quando o
-# `up -d` FALHA (#1955). Quem quer construir o app usa o
-# docker-compose.build.yml, que passa APP_VERSION como argumento (por este
-# `build:` ele sairia com `APP_VERSION=dev`).
-# Serviço `build:`-only continua proibido (invariante 1 da doutrina de
-# packaging) — por isso a prova exige as DUAS chaves nos serviços que constroem.
-# Sabotagem: pôr `build:` de volta no `app` em docker-compose.prod.yml reprova
-# o teste de unit (packaging-artefato-do-cliente) E esta prova.
-bloco_do_servico() { # <nome> → bloco (4 espaços) do serviço no compose de produção
+# The good part in Compose is: with `image:` + `build:` in the same block,
+# `up -d` BUILDS on ANY pull failure (non-existent tag, registration out
+# via DNS, "no matching manifest", with `pull_policy` `always`, `missing`
+# or without the key) — it is the `up -d` escape by hand that the messages
+# in the kit itself teach (`docker compose ... up -d`), and the worker,
+# scheduler and voice build is cheap (`pnpm install` and `apk add`). `app`
+# is left WITHOUT `build:` on purpose, and it is the other side of the same
+# measurement criterion: it is the only heavy build, and with `build:` here
+# Compose would build Next alone on ANY pull failure — update.sh's
+# `build_local_permitido` gate, which refuses to build with the register out, is
+# only consulted when `up -d` FAILS (#1955). Whoever wants to build the app uses the
+# docker-compose.build.yml, which passes APP_VERSION as an argument (hence
+# `build:` he would go out with `APP_VERSION=dev`). `build:`-only
+# service remains prohibited (1 invariant of the packaging doctrine)
+# — so the test requires BOTH keys in the services they build.
+# Sabotage: putting `build:` back into `app` at docker-compose.prod.yml
+# fails the unit test (packaging-artifact-of-the-client) And this proof.
+bloco_do_servico() { # <name> → block (4 spaces) of the service in the production compose
   awk -v alvo="  $1:" '
     $0 == alvo { dentro = 1; next }
     dentro && /^  [A-Za-z0-9_-]+:$/ { exit }
     dentro { print }
   ' "$REPO_ROOT/docker-compose.prod.yml"
 }
-# `grep -q` dentro de `set -o pipefail` é cilada (o grep fecha o pipe cedo e o
-# awk sai por SIGPIPE), então a leitura é feita linha a linha em bash: menos
-# processos e nenhum falso vermelho por causa do próprio instrumento. A régua
-# de valor não vazio é do teste de unit (packaging-artefato-do-cliente), que
-# parseia o YAML inteiro — aqui o que se prende é a PRESENÇA da chave.
-tem_chave() { # <bloco> <prefixo da linha> → 0 quando alguma linha começa com ele
+# `grep -q` inside `set -o pipefail` is trapped (grep closes the pipe early and the
+# awk exits through SIGPIPE), so reading is done line by line in bash: less
+# processes and no false reds because of the instrument itself. The
+# non-empty value rule is from the unit test (packaging-artefato-do-cliente),
+# which parses the entire YAML — here what matters is the PRESENCE of the key.
+tem_chave() { # <block> <line prefix> → 0 when any line starts with it
   local bloco="$1" pref="$2" linha
   while IFS= read -r linha; do
     case "$linha" in
@@ -830,7 +830,7 @@ tem_chave() { # <bloco> <prefixo da linha> → 0 quando alguma linha começa com
   done <<< "$bloco"
   return 1
 }
-imagem_e_build_juntos() { # <serviço> → 0 quando image: e build: convivem no bloco
+imagem_e_build_juntos() { # <service> → 0 when image: and build: coexist in the block
   local bloco
   bloco="$(bloco_do_servico "$1")"
   [ -n "$bloco" ] || return 1
@@ -843,11 +843,11 @@ for svc in worker scheduler voice-agent; do
     imagem_e_build_juntos "$svc"
 done
 
-# O outro lado da régua, invertido: o `app` declara `image:` (nunca build-only)
-# e NÃO declara `build:` — de propósito. É a falta da imagem dele que faz o
-# `up -d` falhar e entrega a decisão ao portão do update.sh; com `build:` aqui o
-# Compose construiria o Next sozinho em QUALQUER falha de pull e o portão nunca
-# seria consultado.
+# The other side of the measurement criterion, inverted: `app` declares
+# `image:` (never build-only) and DOES NOT declare `build:` — on
+# purpose. It's the lack of his image that makes `up -d` fail and delivers
+# the decision to update.sh's gate; with `build:` here Compose would
+# build Next itself on ANY pull failure and the gate would never be consulted.
 app_sem_build() {
   local bloco
   bloco="$(bloco_do_servico app)"
@@ -862,10 +862,10 @@ app_sem_build() {
 check "o serviço 'app' declara image: e NÃO declara build: (o portão depende do up -d falhar)" \
   app_sem_build
 
-# O outro lado da régua: `build:` é só das NOSSAS imagens. Ganhar build num
-# binário de terceiro seria construir na VPS do cliente algo que ninguém aqui
-# mantém — waha, redis, srh, caddy, asterisk e wacalls são upstream e continuam
-# só puxados do registro.
+# The other side of the measurement criterion: `build:` is only for OUR
+# images. Building a third-party binary would mean building something on
+# the client's VPS that no one here maintains — waha, redis, srh, caddy,
+# asterisk and wacalls are upstream and continue to be pulled from the registry.
 nenhum_build_upstream() {
   local svc
   for svc in waha redis srh caddy asterisk wacalls; do
@@ -880,9 +880,9 @@ check "nenhum serviço upstream ganhou build: (worker, scheduler e voz são as �
   nenhum_build_upstream
 
 echo "── 13. \"Nada a atualizar\" derruba o aviso de manutenção preso (PR #1524)"
-# Medido numa VPS real: a atualização morreu depois de subir o aviso, com a tag
-# nova já no disco. Toda execução seguinte caía na saída antecipada e o aviso —
-# que segura o apelido de rede `app` — seguia respondendo 503 por 6h30.
+# Measured on a real VPS: the update died after uploading the warning, with the new
+# tag already on the disk. Every subsequent execution fell into early exit and the
+# warning — which holds the network nickname `app` — continued responding 503 for 6:30.
 cd "$PROJ" || exit 1
 : > "$DOCKER_LOG"
 rm -f "$FAKE_CRONTAB"
@@ -901,10 +901,10 @@ check "sem aviso de pé: não mexe em contêiner nenhum" \
 check "  e não fala de aviso preso" bash -c "! grep -qF 'maintenance notice stuck' '$OUTFILE'"
 
 echo "── 14. O par VAPID nasce também quando não há versão nova (ADR-0006, D6)"
-# A tela de Notificações manda rodar a atualização SEM --force. Quem já está na
-# última versão sai pela saída "nada a atualizar", e quem segue a main sai pela
-# recusa de versão anterior: nos dois o par tem de nascer, e o app e o worker
-# têm de subir de novo para lê-lo do .env.
+# The Notifications screen tells you to run the update WITHOUT --force. Those who are
+# already on the latest version exit through the "nada a atualizar" exit, and those
+# who follow main exit via the previous version refusal: in both cases the pair has to
+# be created, and the app and the worker have to rise again to read it from the .env.
 sem_vapid() { { grep -v 'VAPID_' .env || true; } > .env.sem && mv .env.sem .env; }
 tamanho_da_publica() { sed -n 's/^VAPID_PUBLIC_KEY=//p' .env | tail -1 | tr -d "\"'" | awk '{print length}'; }
 cd "$PROJ" || exit 1

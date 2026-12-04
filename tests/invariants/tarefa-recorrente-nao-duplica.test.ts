@@ -11,40 +11,40 @@ const pool = new Pool({
   max: 4,
 });
 
-/** A PORTA de produção apontada para o banco efêmero. */
+
 const db = criarPorta(pool);
 
 afterAll(async () => {
   await pool.end();
 });
 
-// ── Fixtures ────────────────────────────────────────────────────────────────
+
 const ORG_SP = "e4595000-0000-4000-8000-00000000000a";
 const ORG_MA = "e4595000-0000-4000-8000-00000000000b";
 
-/** Segunda-feira, 08:00 em Brasília — antes das 9h da série. */
-const SEGUNDA_8H = new Date("2026-11-16T11:00:00.000Z");
 
-const REGRA_SEGUNDA_9H = { dias: [1], hora: 9, ativa: true };
+const SECOND_8_H = new Date("2026-11-16T11:00:00.000Z");
 
-async function criarTarefa(organizationId: string, titulo: string, recurrence: unknown): Promise<string> {
-  const [linha] = await db.query<{ id: string }>(
+const RULE_SECOND_9_H = { dias: [1], hora: 9, ativa: true };
+
+async function createTask(organizationId: string, titulo: string, recurrence: unknown): Promise<string> {
+  const [row] = await db.query<{ id: string }>(
     `insert into crm_tasks (organization_id, title, recurrence)
      values ($1, $2, $3::jsonb)
      returning id`,
     [organizationId, titulo, recurrence === null ? null : JSON.stringify(recurrence)],
   );
-  if (!linha) throw new Error("insert da série não devolveu id");
-  return linha.id;
+  if (!row) throw new Error("insert da série não devolveu id");
+  return row.id;
 }
 
-async function ocorrenciasDe(serieId: string) {
+async function incidentsOf(seriesId: string) {
   return db.query<{ due_date: Date; recurrence: unknown; title: string; status: string }>(
     `select due_date, recurrence, title, status
        from crm_tasks
       where recurrence_source_id = $1
       order by due_date`,
-    [serieId],
+    [seriesId],
   );
 }
 
@@ -57,79 +57,79 @@ beforeAll(async () => {
   );
 });
 
-describe("a série de segunda às 9h", () => {
-  it("gera a próxima segunda, e rodar de novo no mesmo minuto não duplica", async () => {
-    const serie = await criarTarefa(ORG_SP, "Ligar para a carteira", REGRA_SEGUNDA_9H);
+describe("the series Monday at 9am", () => {
+  it("generates the next second, and running again in the same minute does not double", async () => {
+    const series = await createTask(ORG_SP, "Ligar para a carteira", RULE_SECOND_9_H);
 
-    await gerarOcorrencias(db, SEGUNDA_8H);
-    const depoisDaPrimeira = await ocorrenciasDe(serie);
-    expect(depoisDaPrimeira).toHaveLength(1);
+    await gerarOcorrencias(db, SECOND_8_H);
+    const afterOfFirst = await incidentsOf(series);
+    expect(afterOfFirst).toHaveLength(1);
 
-    // A ocorrência nasce como TAREFA (o trabalho se repete, o desfecho não):
-    // mesma segunda às 9h no fuso da organização, pendente, sem regra própria.
-    expect(depoisDaPrimeira[0]!.due_date.toISOString()).toBe("2026-11-16T12:00:00.000Z");
-    expect(depoisDaPrimeira[0]!.status).toBe("pending");
-    expect(depoisDaPrimeira[0]!.recurrence).toBeNull();
 
-    // A SEGUNDA rodada, no mesmo minuto, é o caso do critério: o cron roda de
-    // dez em dez minutos e uma rodada atrasada pode encontrar a outra.
-    const segunda = await gerarOcorrencias(db, SEGUNDA_8H);
-    expect(segunda.criadas).toBe(0);
-    expect(await ocorrenciasDe(serie)).toHaveLength(1);
+
+    expect(afterOfFirst[0]!.due_date.toISOString()).toBe("2026-11-16T12:00:00.000Z");
+    expect(afterOfFirst[0]!.status).toBe("pending");
+    expect(afterOfFirst[0]!.recurrence).toBeNull();
+
+
+
+    const second = await gerarOcorrencias(db, SECOND_8_H);
+    expect(second.criadas).toBe(0);
+    expect(await incidentsOf(series)).toHaveLength(1);
   });
 
-  it("duas rodadas CONCORRENTES gravam uma só — quem barra é o índice único", async () => {
-    const serie = await criarTarefa(ORG_SP, "Conferir a agenda do dia", REGRA_SEGUNDA_9H);
-    await Promise.all([gerarOcorrencias(db, SEGUNDA_8H), gerarOcorrencias(db, SEGUNDA_8H)]);
-    expect(await ocorrenciasDe(serie)).toHaveLength(1);
+  it("two COMPETITION rounds record only one — the only index is the one who slashes", async () => {
+    const series = await createTask(ORG_SP, "Conferir a agenda do dia", RULE_SECOND_9_H);
+    await Promise.all([gerarOcorrencias(db, SECOND_8_H), gerarOcorrencias(db, SECOND_8_H)]);
+    expect(await incidentsOf(series)).toHaveLength(1);
 
-    const [existente] = await ocorrenciasDe(serie);
-    const duplicata = await pool
+    const [existing] = await incidentsOf(series);
+    const duplicate = await pool
       .query(
         `insert into crm_tasks (organization_id, title, due_date, recurrence_source_id)
          values ($1, 'duplicata', $2, $3)`,
-        [ORG_SP, existente!.due_date, serie],
+        [ORG_SP, existing!.due_date, series],
       )
       .then(() => null)
-      .catch((erro: { code?: string }) => erro);
-    expect(duplicata?.code).toBe("23505");
+      .catch((error: { code?: string }) => error);
+    expect(duplicate?.code).toBe("23505");
   });
 });
 
-describe("o que NUNCA vira ocorrência", () => {
-  it("tarefa sem recorrência não é gerada (é o caso de todo o histórico)", async () => {
-    const avulsa = await criarTarefa(ORG_SP, "Revisar os textos do agente", null);
-    await gerarOcorrencias(db, SEGUNDA_8H);
-    expect(await ocorrenciasDe(avulsa)).toHaveLength(0);
+describe("which NEVER happens", () => {
+  it("task without recurrence is not generated (this is the case for the entire history)", async () => {
+    const avulsa = await createTask(ORG_SP, "Revisar os textos do agente", null);
+    await gerarOcorrencias(db, SECOND_8_H);
+    expect(await incidentsOf(avulsa)).toHaveLength(0);
   });
 
-  it("série desligada para de gerar", async () => {
-    const desligada = await criarTarefa(ORG_SP, "Religar a carteira antiga", {
-      ...REGRA_SEGUNDA_9H,
+  it("series off stops generating", async () => {
+    const disabled = await createTask(ORG_SP, "Religar a carteira antiga", {
+      ...RULE_SECOND_9_H,
       ativa: false,
     });
-    await gerarOcorrencias(db, SEGUNDA_8H);
-    expect(await ocorrenciasDe(desligada)).toHaveLength(0);
+    await gerarOcorrencias(db, SECOND_8_H);
+    expect(await incidentsOf(disabled)).toHaveLength(0);
   });
 
-  it("série de organização PARADA não gera — a suspensão vale para a recorrência", async () => {
-    const parada = await criarTarefa(ORG_MA, "Carteira da org suspensa", REGRA_SEGUNDA_9H);
+  it("organization series PARADA does not generate — suspension is valid for recurrence", async () => {
+    const stopped = await createTask(ORG_MA, "Carteira da org suspensa", RULE_SECOND_9_H);
 
-    await gerarOcorrencias(db, SEGUNDA_8H, new Set([ORG_MA]));
+    await gerarOcorrencias(db, SECOND_8_H, new Set([ORG_MA]));
 
-    expect(await ocorrenciasDe(parada)).toHaveLength(0);
+    expect(await incidentsOf(stopped)).toHaveLength(0);
   });
 });
 
-describe("o fuso é o da organização", () => {
-  it("a mesma regra de 9h vira 13:00Z em Manaus e 12:00Z em Brasília", async () => {
-    const emManaus = await criarTarefa(ORG_MA, "Ligar para a carteira do Norte", REGRA_SEGUNDA_9H);
-    await gerarOcorrencias(db, SEGUNDA_8H);
+describe("the axis is that of the organization", () => {
+  it("the same 9am rule becomes 13:00Z in Manaus and 12:00Z in Brasília", async () => {
+    const inManaus = await createTask(ORG_MA, "Ligar para a carteira do Norte", RULE_SECOND_9_H);
+    await gerarOcorrencias(db, SECOND_8_H);
 
-    const [ocorrencia] = await ocorrenciasDe(emManaus);
-    expect(ocorrencia).toBeDefined();
-    // 9h em Manaus (UTC-4) = 13:00Z. Em UTC cru seria 09:00Z — três horas
-    // antes, e a pessoa receberia a tarefa no meio da madrugada.
-    expect(ocorrencia!.due_date.toISOString()).toBe("2026-11-16T13:00:00.000Z");
+    const [incident] = await incidentsOf(inManaus);
+    expect(incident).toBeDefined();
+
+
+    expect(incident!.due_date.toISOString()).toBe("2026-11-16T13:00:00.000Z");
   });
 });

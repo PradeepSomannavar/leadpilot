@@ -1,4 +1,4 @@
-/** O PAINEL DE PROVEDORES ALCANÇA TAMBÉM A PILHA ANTIGA. */
+
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
@@ -16,203 +16,191 @@ import { logarResolucaoDeModelo, provedorNaturalDoModelo, validarParProvedorMode
 
 export interface ModeloResolvido {
   model: LanguageModel;
-  /** Para o log: qual modelo e de onde veio a decisão. */
+
   modelId: string;
   origem: "binding" | "credencial_da_organizacao" | "padrao";
-  /**
-   * O provedor do binding ou da credencial da organização; vazio quando quem
-   * atende é a chave da instalação (origem `padrao`).
-   */
+
   provider: string;
 }
 
-/**
- * O que os degraus internos montam antes de o provedor ser anexado: só
- * `devolver` sabe o provedor do endereço, e é dele que o par sai completo.
- */
-type ResolucaoSemProvedor = Omit<ModeloResolvido, "provider">;
 
-/** Resolve o modelo de um ponto, honrando o painel quando há binding. */
+type ResolutionWithoutProvider = Omit<ModeloResolvido, "provider">;
+
+
 export interface OpcoesDoResolvedor {
-  /**
-   * Quando nem a credencial da organização nem a chave da instalação executam
-   * o modelo pedido, usar o padrão da organização (`settings.llm`:
-   */
+
   naFaltaUsarOPadraoDaOrganizacao?: boolean;
 }
 
 export async function resolverModeloDoPonto(
   purpose: string,
   organizationId: string,
-  padrao: ModelId,
-  opcoes: OpcoesDoResolvedor = {},
+  defaultValue: ModelId,
+  options: OpcoesDoResolvedor = {},
 ): Promise<ModeloResolvido | null> {
-  const idPadrao = String(padrao);
-  const binding = await lerBinding(purpose, organizationId);
+  const defaultId = String(defaultValue);
+  const binding = await readBinding(purpose, organizationId);
 
-  // O provedor do ENDEREÇO vem de quem vai receber a chamada: o binding, ou a
-  // credencial da própria organização — cuja leitura já abre `settings.llm` …
-  const daOrg = binding === null ? await credencialDaOrganizacao(organizationId) : null;
-  const providerEfetivo = binding !== null ? binding.provider : daOrg?.provider ?? null;
 
-  const devolver = (
-    resolvido: ResolucaoSemProvedor | null,
+
+  const fromOrg = binding === null ? await organizationCredential(organizationId) : null;
+  const effectiveProvider = binding !== null ? binding.provider : fromOrg?.provider ?? null;
+
+  const returnValue = (
+    resolved: ResolutionWithoutProvider | null,
     provider: string,
     model: string,
-    origem: string,
-    motivo?: string,
+    origin: string,
+    reason?: string,
   ): ModeloResolvido | null => {
-    // O log da execução: provedor, modelo, propósito e origem da configuração,
-    // em TODO ponto — é o que a tela e o operador usam para dizer qual modelo …
+
+
     logarResolucaoDeModelo(logger, {
       organization_id: organizationId,
       purpose,
       provider,
       model,
-      origem,
-      motivo,
+      origem: origin,
+      motivo: reason,
     });
-    // O provedor EFETIVO entra aqui, e não em cada degrau (#3098):
-    return resolvido === null
+
+    return resolved === null
       ? null
-      : { ...resolvido, provider: resolvido.origem === "padrao" ? "" : provider };
+      : { ...resolved, provider: resolved.origem === "padrao" ? "" : provider };
   };
 
-  // `DEFAULT_CLASSIFIER_MODEL` nasceu Anthropic quando a Anthropic era a
-  // única chave que o instalador pedia:
-  const defaultNaoExecutaAqui =
-    ehODefaultAnthropicDoProduto(idPadrao) && provedorDiretoNaoAnthropic(providerEfetivo);
 
-  /**
-   * O fallback comum aos TRÊS pontos em que o resolvedor precisava escolher
-   * algo para executar:
-   */
-  const padraoExecutavel = async (
-    motivoDeQueda?: string,
-    // `true` quando o BINDING foi descartado (sem chave utilizavel ou par
-    // invalido):
-    bindingDescartado = false,
+
+  const defaultDoesNotRunHere =
+    isProductAnthropicDefault(defaultId) && nonAnthropicDirectProvider(effectiveProvider);
+
+
+  const executableDefault = async (
+    fallbackReason?: string,
+
+
+    discardedBinding = false,
   ): Promise<ModeloResolvido | null> => {
-    const providerDoPadrao = bindingDescartado
-      ? provedorNaturalDoModelo(idPadrao) ?? providerEfetivo
-      : providerEfetivo;
-    if (defaultNaoExecutaAqui && !bindingDescartado) {
-      const motivo =
-        `this point's default is Anthropic's default ("${idPadrao}") and the effective provider is "${providerEfetivo}" — the product's default isn't run under another provider`;
-      // Quem NÃO pediu a queda continua recebendo `null` (a mesma regra da
-      // opção `naFaltaUsarOPadraoDaOrganizacao`):
-      if (opcoes.naFaltaUsarOPadraoDaOrganizacao !== true) {
+    const defaultProvider = discardedBinding
+      ? provedorNaturalDoModelo(defaultId) ?? effectiveProvider
+      : effectiveProvider;
+    if (defaultDoesNotRunHere && !discardedBinding) {
+      const reason =
+        `this point's default is Anthropic's default ("${defaultId}") and the effective provider is "${effectiveProvider}" — the product's default isn't run under another provider`;
+
+
+      if (options.naFaltaUsarOPadraoDaOrganizacao !== true) {
         logarResolucaoDeModelo(logger, {
           organization_id: organizationId,
           purpose,
-          provider: providerEfetivo ?? "",
-          model: idPadrao,
+          provider: effectiveProvider ?? "",
+          model: defaultId,
           origem: "padrao",
-          motivo: `${motivo} — and this point doesn't ask to fall back to the organization's pair`,
+          motivo: `${reason} — and this point doesn't ask to fall back to the organization's pair`,
         });
         return null;
       }
-      const coerente = await padraoDaOrganizacao(organizationId, credencialUtilizavel(daOrg), purpose);
-      if (coerente !== null) return devolver(coerente, providerEfetivo ?? "", coerente.modelId, coerente.origem, motivo);
-      // PISO, não silêncio: sem par próprio executável, o default do produto
-      // segue rodando pelo PRÓPRIO provedor dele, como antes da régua — uma …
-      const piso = await padraoDaInstalacao(provedorNaturalDoModelo(idPadrao), padrao, { purpose, organizationId });
-      return devolver(
-        piso === null ? null : { model: piso, modelId: idPadrao, origem: "padrao" },
-        provedorNaturalDoModelo(idPadrao) ?? "",
-        idPadrao,
+      const consistent = await organizationDefault(organizationId, usableCredential(fromOrg), purpose);
+      if (consistent !== null) return returnValue(consistent, effectiveProvider ?? "", consistent.modelId, consistent.origem, reason);
+
+
+      const floor = await installationDefault(provedorNaturalDoModelo(defaultId), defaultValue, { purpose, organizationId });
+      return returnValue(
+        floor === null ? null : { model: floor, modelId: defaultId, origem: "padrao" },
+        provedorNaturalDoModelo(defaultId) ?? "",
+        defaultId,
         "padrao",
-        `${motivo} — and the organization has no runnable pair of its own: the product's default runs as the floor`,
+        `${reason} — and the organization has no runnable pair of its own: the product's default runs as the floor`,
       );
     }
-    const model = await padraoDaInstalacao(providerDoPadrao, padrao, { purpose, organizationId });
+    const model = await installationDefault(defaultProvider, defaultValue, { purpose, organizationId });
     if (model === null) return null;
-    return devolver({ model, modelId: idPadrao, origem: "padrao" }, providerDoPadrao ?? "", idPadrao, "padrao", motivoDeQueda);
+    return returnValue({ model, modelId: defaultId, origem: "padrao" }, defaultProvider ?? "", defaultId, "padrao", fallbackReason);
   };
 
   if (binding === null) {
-    // Sem modelo nenhum para servir de padrão: nada é inventado.
-    if (idPadrao.trim() === "") {
-      const coerente = opcoes.naFaltaUsarOPadraoDaOrganizacao === true
-        ? await padraoDaOrganizacao(organizationId, credencialUtilizavel(daOrg), purpose)
+
+    if (defaultId.trim() === "") {
+      const consistent = options.naFaltaUsarOPadraoDaOrganizacao === true
+        ? await organizationDefault(organizationId, usableCredential(fromOrg), purpose)
         : null;
-      if (coerente !== null) return devolver(coerente, providerEfetivo ?? "", coerente.modelId, coerente.origem);
-      return devolver(
+      if (consistent !== null) return returnValue(consistent, effectiveProvider ?? "", consistent.modelId, consistent.origem);
+      return returnValue(
         null,
-        providerEfetivo ?? "",
+        effectiveProvider ?? "",
         "",
         "padrao",
         "the resolver received no model at all for this point and the organization has no pair of its own",
       );
     }
 
-    if (defaultNaoExecutaAqui) return padraoExecutavel();
+    if (defaultDoesNotRunHere) return executableDefault();
 
-    // Antes da chave da instalação vem a credencial da PRÓPRIA organização —
-    // o degrau do meio de `resolveOrgLlmConfig`, que esta pilha pulava.
-    if (daOrg !== null && daOrg.apiKey !== null) {
-      const idNoProvider = idParaOProvider(daOrg.provider ?? "", idPadrao);
-      if (daOrg.provider !== null && idNoProvider !== null) {
-        const par = validarParProvedorModelo(daOrg.provider, idNoProvider);
+
+
+    if (fromOrg !== null && fromOrg.apiKey !== null) {
+      const providerId = idForProvider(fromOrg.provider ?? "", defaultId);
+      if (fromOrg.provider !== null && providerId !== null) {
+        const pair = validarParProvedorModelo(fromOrg.provider, providerId);
         const model =
-          par.valido ? instanciar(daOrg.provider, daOrg.apiKey, idNoProvider, null) : null;
+          pair.valido ? instantiate(fromOrg.provider, fromOrg.apiKey, providerId, null) : null;
         if (model !== null) {
-          return devolver(
-            { model, modelId: idPadrao, origem: "credencial_da_organizacao" },
-            daOrg.provider,
-            idPadrao,
+          return returnValue(
+            { model, modelId: defaultId, origem: "credencial_da_organizacao" },
+            fromOrg.provider,
+            defaultId,
             "credencial_da_organizacao",
           );
         }
-        if (!par.valido) {
+        if (!pair.valido) {
           logarResolucaoDeModelo(logger, {
             organization_id: organizationId,
             purpose,
-            provider: daOrg.provider,
-            model: idPadrao,
+            provider: fromOrg.provider,
+            model: defaultId,
             origem: "credencial_da_organizacao",
-            motivo: par.motivo,
+            motivo: pair.motivo,
           });
         }
       }
     }
-    // Sem credencial cadastrada sobra a chave da INSTALAÇÃO, e quem diz de QUEM
-    // é essa chave é o provedor que a organização escolheu (issue #1181).
-    const instalacao = await padraoExecutavel(
+
+
+    const installation = await executableDefault(
       "no key on this installation serves the point's provider+model pair",
     );
-    if (instalacao !== null) return instalacao;
-    if (opcoes.naFaltaUsarOPadraoDaOrganizacao === true) {
-      const coerente = await padraoDaOrganizacao(organizationId, credencialUtilizavel(daOrg), purpose);
-      return devolver(
-        coerente,
-        providerEfetivo ?? "",
-        coerente?.modelId ?? "",
-        coerente?.origem ?? "padrao_da_organizacao",
-        coerente === null ? "the effective provider doesn't run the point's default and the organization has no pair of its own" : undefined,
+    if (installation !== null) return installation;
+    if (options.naFaltaUsarOPadraoDaOrganizacao === true) {
+      const consistent = await organizationDefault(organizationId, usableCredential(fromOrg), purpose);
+      return returnValue(
+        consistent,
+        effectiveProvider ?? "",
+        consistent?.modelId ?? "",
+        consistent?.origem ?? "padrao_da_organizacao",
+        consistent === null ? "the effective provider doesn't run the point's default and the organization has no pair of its own" : undefined,
       );
     }
-    return devolver(null, providerEfetivo ?? "", idPadrao, "padrao", "no key on this installation serves the point's provider+model pair");
+    return returnValue(null, effectiveProvider ?? "", defaultId, "padrao", "no key on this installation serves the point's provider+model pair");
   }
 
-  const apiKey = await decifrarChave(binding.credential_id, organizationId);
+  const apiKey = await decryptKeyLocal(binding.credential_id, organizationId);
   if (apiKey === null) {
-    // Binding configurado mas sem chave utilizável: cai no padrão em vez de
-    // deixar o ponto morto.
+
+
     logger.warn("[gateway-binding] binding sem credencial utilizável — usando o padrão", {
       organization_id: organizationId,
       purpose,
     });
-    return padraoExecutavel("the binding's provider doesn't run the point's default", true);
+    return executableDefault("the binding's provider doesn't run the point's default", true);
   }
 
-  // O PAR DO BINDING também é conferido antes de instanciar: a tela valida na
-  // escrita, mas uma linha gravada antes da validação (ou um provedor que …
-  const parDoBinding = validarParProvedorModelo(binding.provider, binding.model_id);
+
+
+  const bindingPair = validarParProvedorModelo(binding.provider, binding.model_id);
   const model =
-    parDoBinding.valido ? instanciar(binding.provider, apiKey, binding.model_id, binding.base_url) : null;
+    bindingPair.valido ? instantiate(binding.provider, apiKey, binding.model_id, binding.base_url) : null;
   if (model !== null) {
-    return devolver(
+    return returnValue(
       { model, modelId: binding.model_id, origem: "binding" },
       binding.provider,
       binding.model_id,
@@ -223,43 +211,43 @@ export async function resolverModeloDoPonto(
     organization_id: organizationId,
     purpose,
     provider: binding.provider,
-    ...(parDoBinding.valido ? {} : { motivo: parDoBinding.motivo }),
+    ...(bindingPair.valido ? {} : { motivo: bindingPair.motivo }),
   });
-  return padraoExecutavel(
-    parDoBinding.valido
+  return executableDefault(
+    bindingPair.valido
       ? "the binding's provider doesn't run the point's default"
-      : parDoBinding.motivo,
+      : bindingPair.motivo,
     true,
   );
 }
 
-/** O default de CLASSIFICAÇÃO do produto — o único que sobrou como constante. */
-function ehODefaultAnthropicDoProduto(id: string): boolean {
+
+function isProductAnthropicDefault(id: string): boolean {
   return id === DEFAULT_CLASSIFIER_MODEL;
 }
 
-function provedorDiretoNaoAnthropic(provider: string | null): boolean {
+function nonAnthropicDirectProvider(provider: string | null): boolean {
   return provider !== null && ["openai", "google", "deepseek"].includes(provider);
 }
 
-function credencialUtilizavel(
-  daOrg: { provider: string | null; apiKey: string | null } | null,
+function usableCredential(
+  fromOrg: { provider: string | null; apiKey: string | null } | null,
 ): { provider: string; apiKey: string } | null {
-  if (daOrg === null || daOrg.provider === null || daOrg.apiKey === null) return null;
-  return { provider: daOrg.provider, apiKey: daOrg.apiKey };
+  if (fromOrg === null || fromOrg.provider === null || fromOrg.apiKey === null) return null;
+  return { provider: fromOrg.provider, apiKey: fromOrg.apiKey };
 }
 
-interface LinhaBinding {
+interface BindingRow {
   provider: string;
   credential_id: string | null;
   model_id: string;
   base_url: string | null;
 }
 
-async function lerBinding(
+async function readBinding(
   purpose: string,
   organizationId: string,
-): Promise<LinhaBinding | null> {
+): Promise<BindingRow | null> {
   try {
     const admin = createAdminClient();
     // Admin client bypassa RLS, então o filtro por organização é PROGRAMÁTICO e
@@ -271,10 +259,10 @@ async function lerBinding(
       .eq("purpose", purpose)
       .eq("is_enabled", true)
       .maybeSingle();
-    return (data as LinhaBinding | null) ?? null;
+    return (data as BindingRow | null) ?? null;
   } catch (err) {
-    // Tabela ausente (clone sem o baseline aplicado) não pode derrubar o
-    // atendimento — mas também não pode passar em silêncio.
+
+
     logger.warn("[gateway-binding] não consegui ler o binding — usando o padrão", {
       organization_id: organizationId,
       purpose,
@@ -284,13 +272,10 @@ async function lerBinding(
   }
 }
 
-/**
- * O id canônico traduzido para o que o provider da organização entende — ou
- * `null` quando ele não sabe executar aquele modelo.
- */
-function idParaOProvider(provider: string, id: string): string | null {
-  // Os roteadores levam o prefixo inteiro — inclusive o provedor personalizado
-  // (#1642), que serve id de QUALQUER fabricante atrás do próprio endpoint.
+
+function idForProvider(provider: string, id: string): string | null {
+
+
   if (provider === "openrouter" || provider === "requesty" || provider === "custom")
     return id;
   if (!id.includes("/")) return id;
@@ -298,83 +283,77 @@ function idParaOProvider(provider: string, id: string): string | null {
   return null;
 }
 
-/**
- * O último degrau da escada: a chave da INSTALAÇÃO, no provedor que a
- * configuração manda usar.
- */
-async function padraoDaInstalacao(
-  providerEfetivo: string | null,
-  padrao: ModelId,
-  contexto: { purpose: string; organizationId: string },
+
+async function installationDefault(
+  effectiveProvider: string | null,
+  defaultValue: ModelId,
+  context: { purpose: string; organizationId: string },
 ): Promise<LanguageModel | null> {
-  const id = String(padrao);
-  const recusar = (provider: string, motivo: string): null => {
-    // O buraco da issue #2377: o prefixo desta linha era sintetizado AQUI, a
-    // partir do provedor da configuração, e um id BARE como `claude-sonnet-5` …
+  const id = String(defaultValue);
+  const refuse = (provider: string, reason: string): null => {
+
+
     logarResolucaoDeModelo(logger, {
-      organization_id: contexto.organizationId,
-      purpose: contexto.purpose,
+      organization_id: context.organizationId,
+      purpose: context.purpose,
       provider,
       model: id,
       origem: "padrao",
-      motivo,
+      motivo: reason,
     });
     return null;
   };
 
-  const provider = providerEfetivo;
-  const ehBare = !id.includes("/");
-  const podeRotearPeloProvider = provider !== null && provider !== "openrouter";
+  const provider = effectiveProvider;
+  const isBare = !id.includes("/");
+  const canRouteByProvider = provider !== null && provider !== "openrouter";
 
-  // Id BARE: quem decide o destino desta linha é ESTA função (degrau 1, o id
-  // cru; degrau 2, `${providerEfetivo}/${id}` sintetizado aqui).
-  let recusaDoProvider: string | null = null;
-  if (ehBare && podeRotearPeloProvider) {
-    const par = validarParProvedorModelo(provider, id);
-    if (!par.valido) recusaDoProvider = par.motivo;
+
+
+  let providerRefusal: string | null = null;
+  if (isBare && canRouteByProvider) {
+    const pair = validarParProvedorModelo(provider, id);
+    if (!pair.valido) providerRefusal = pair.motivo;
   }
-  const cobrarRecusa = (): null => {
-    if (recusaDoProvider === null || provider === null) return null;
-    return recusar(provider, recusaDoProvider);
+  const countRefusal = (): null => {
+    if (providerRefusal === null || provider === null) return null;
+    return refuse(provider, providerRefusal);
   };
 
-  // Degrau 1 — o id cru. Pulado quando a configuração já prova que este id não
-  // é deste endereço:
-  if (recusaDoProvider === null) {
-    const peloId = resolveLanguageModel(id);
-    if (peloId !== null) return peloId;
-  }
-  if (!ehBare) return cobrarRecusa();
 
-  // Degrau 2 — a rota sintetizada com o provedor da configuração.
-  if (recusaDoProvider === null && podeRotearPeloProvider) {
-    const peloProvider = resolveLanguageModel(`${provider}/${id}`);
-    if (peloProvider !== null) return peloProvider;
+
+  if (providerRefusal === null) {
+    const byId = resolveLanguageModel(id);
+    if (byId !== null) return byId;
+  }
+  if (!isBare) return countRefusal();
+
+
+  if (providerRefusal === null && canRouteByProvider) {
+    const byProvider = resolveLanguageModel(`${provider}/${id}`);
+    if (byProvider !== null) return byProvider;
   }
 
-  // A CONTA NÃO TEM CHAVE PARA ESTE ID — e a instalação tem. A rota de cima
-  // sintetiza o prefixo a partir do provedor que a ORGANIZAÇÃO escolheu (ou do …
-  const provedorDoModelo = await provedorDoModeloNoCatalogo(id);
-  if (provedorDoModelo !== null) {
-    const parDoCatalogo = validarParProvedorModelo(provedorDoModelo, id);
-    if (!parDoCatalogo.valido) return recusar(provedorDoModelo, parDoCatalogo.motivo);
-    // O mesmo provedor da configuração já foi tentado no degrau 2 — repetir é
-    // custo de leitura sem resposta nova.
-    if (provedorDoModelo !== provider) {
-      const peloCatalogo = resolveLanguageModel(`${provedorDoModelo}/${id}`);
-      if (peloCatalogo !== null) return peloCatalogo;
+
+
+  const modelProvider = await catalogModelProvider(id);
+  if (modelProvider !== null) {
+    const catalogPair = validarParProvedorModelo(modelProvider, id);
+    if (!catalogPair.valido) return refuse(modelProvider, catalogPair.motivo);
+
+
+    if (modelProvider !== provider) {
+      const byCatalog = resolveLanguageModel(`${modelProvider}/${id}`);
+      if (byCatalog !== null) return byCatalog;
     }
   }
-  // Nenhum degrau achou endereço para este id: se o par com a configuração
-  // estava errado, agora sim ele é cobrado — com provedor, modelo e motivo no …
-  return cobrarRecusa();
+
+
+  return countRefusal();
 }
 
-/**
- * O provedor de um id BARE segundo o catálogo `ai_models` — `null` quando o
- * catálogo não o conhece (id legado, catálogo ainda não sincronizado).
- */
-async function provedorDoModeloNoCatalogo(modelId: string): Promise<string | null> {
+
+async function catalogModelProvider(modelId: string): Promise<string | null> {
   try {
     const admin = createAdminClient();
     const { data } = await admin
@@ -385,29 +364,26 @@ async function provedorDoModeloNoCatalogo(modelId: string): Promise<string | nul
       .maybeSingle();
     const provider = (data as { provider?: unknown } | null)?.provider;
     return typeof provider === "string" && provider !== "" ? provider : null;
-  } catch (erro) {
-    // Mesma regra das outras leituras do módulo: fecha a ação (o desfecho é o
-    // `null` de antes), abre a informação, e o log leva só a CLASSE do erro.
+  } catch (error) {
+
+
     logger.warn("[gateway-binding] não consegui ler o provedor do modelo no catálogo", {
       model_id: modelId,
-      erro: erro instanceof Error ? erro.name : typeof erro,
+      erro: error instanceof Error ? error.name : typeof error,
     });
     return null;
   }
 }
 
-/**
- * O último recurso de `naFaltaUsarOPadraoDaOrganizacao`: o par (provedor,
- * modelo) que a organização escolheu, com a credencial dela quando existe e …
- */
-async function padraoDaOrganizacao(
+
+async function organizationDefault(
   organizationId: string,
-  daOrg: { provider: string; apiKey: string | null } | null,
+  fromOrg: { provider: string; apiKey: string | null } | null,
   purpose: string,
-): Promise<ResolucaoSemProvedor | null> {
-  const llm = await llmDaOrganizacao(organizationId);
+): Promise<ResolutionWithoutProvider | null> {
+  const llm = await organizationLlm(organizationId);
   if (llm === null || llm.defaultModel === null) return null;
-  const defaultModel = await modeloDoProvedor(organizationId, llm.provider, llm.defaultModel);
+  const defaultModel = await providerModel(organizationId, llm.provider, llm.defaultModel);
   const modelId =
     llm.provider === "openrouter" ||
     llm.provider === "requesty" ||
@@ -415,50 +391,47 @@ async function padraoDaOrganizacao(
     defaultModel.startsWith(`${llm.provider}/`)
       ? defaultModel
       : `${llm.provider}/${defaultModel}`;
-  // O ÚLTIMO freio do par (issue #2377): `modeloDoProvedor` conserta o par
-  // lido no caminho normal, mas o degrau `oGravado` — catálogo ilegível …
-  const par = validarParProvedorModelo(llm.provider, modelId);
-  if (!par.valido) {
+
+
+  const pair = validarParProvedorModelo(llm.provider, modelId);
+  if (!pair.valido) {
     logarResolucaoDeModelo(logger, {
       organization_id: organizationId,
       purpose,
       provider: llm.provider,
       model: modelId,
       origem: "padrao_da_organizacao",
-      motivo: par.motivo,
+      motivo: pair.motivo,
     });
     return null;
   }
-  if (daOrg !== null && daOrg.provider === llm.provider && daOrg.apiKey !== null) {
-    const id = idParaOProvider(llm.provider, modelId);
-    const model = id === null ? null : instanciar(llm.provider, daOrg.apiKey, id, null);
+  if (fromOrg !== null && fromOrg.provider === llm.provider && fromOrg.apiKey !== null) {
+    const id = idForProvider(llm.provider, modelId);
+    const model = id === null ? null : instantiate(llm.provider, fromOrg.apiKey, id, null);
     if (model !== null) return { model, modelId, origem: "credencial_da_organizacao" };
   }
-  const model = await padraoDaInstalacao(llm.provider, modelId as ModelId, {
+  const model = await installationDefault(llm.provider, modelId as ModelId, {
     purpose,
     organizationId,
   });
   return model === null ? null : { model, modelId, origem: "padrao" };
 }
 
-/**
- * O `default_model` da organização, se ele for DESTE provedor — senão, o do
- * catálogo do provedor pela régua do onboarding.
- */
-async function modeloDoProvedor(
+
+async function providerModel(
   organizationId: string,
   provider: string,
   defaultModel: string,
 ): Promise<string> {
-  const idNoCatalogo =
+  const catalogId =
     provider !== "openrouter" && defaultModel.startsWith(`${provider}/`)
       ? defaultModel.slice(provider.length + 1)
       : defaultModel;
-  const oGravado = (motivo: string): string => {
+  const storedValue = (reason: string): string => {
     logger.warn("[gateway-binding] não consegui conferir o modelo padrão no catálogo — usando o gravado", {
       organization_id: organizationId,
       provider,
-      motivo,
+      motivo: reason,
     });
     return defaultModel;
   };
@@ -470,29 +443,29 @@ async function modeloDoProvedor(
       .from("ai_models")
       .select("model_id")
       .eq("provider", provider)
-      .eq("model_id", idNoCatalogo)
+      .eq("model_id", catalogId)
       .limit(1)
       .maybeSingle();
-    if (error) return oGravado(error.message);
+    if (error) return storedValue(error.message);
     if (data !== null) return defaultModel;
 
-    const escolha = await escolherModeloNoCatalogo(admin, provider);
-    if (escolha === null) return oGravado("unreadable catalog");
-    if (!escolha.escolhido) return defaultModel;
+    const choice = await escolherModeloNoCatalogo(admin, provider);
+    if (choice === null) return storedValue("unreadable catalog");
+    if (!choice.escolhido) return defaultModel;
     logger.warn("[gateway-binding] o modelo padrão da organização não é do provedor dela — usando o do catálogo", {
       organization_id: organizationId,
       provider,
       gravado: defaultModel,
-      usado: escolha.modelId,
+      usado: choice.modelId,
     });
-    return escolha.modelId;
-  } catch (erro) {
-    return oGravado(erro instanceof Error ? erro.name : typeof erro);
+    return choice.modelId;
+  } catch (error) {
+    return storedValue(error instanceof Error ? error.name : typeof error);
   }
 }
 
-/** O provedor que a organização escolheu (Configurações › IA). */
-async function llmDaOrganizacao(
+
+async function organizationLlm(
   organizationId: string,
 ): Promise<{ provider: string; defaultModel: string | null } | null> {
   try {
@@ -510,20 +483,20 @@ async function llmDaOrganizacao(
     const defaultModel =
       typeof llm.default_model === "string" && llm.default_model !== "" ? llm.default_model : null;
     return { provider: llm.provider, defaultModel };
-  } catch (erro) {
+  } catch (error) {
     logger.warn("[gateway-binding] não consegui ler o provedor da organização", {
       organization_id: organizationId,
-      erro: erro instanceof Error ? erro.name : typeof erro,
+      erro: error instanceof Error ? error.name : typeof error,
     });
     return null;
   }
 }
 
-/** A credencial que a organização cadastrou para o SEU provider. */
-async function credencialDaOrganizacao(
+
+async function organizationCredential(
   organizationId: string,
 ): Promise<{ provider: string | null; apiKey: string | null }> {
-  // O PROVEDOR sai desta leitura mesmo sem credencial utilizável:
+
   try {
     const admin = createAdminClient();
     const { data: org } = await admin
@@ -532,8 +505,8 @@ async function credencialDaOrganizacao(
       .eq("id", organizationId)
       .maybeSingle();
     const provider = (org?.settings as { llm?: { provider?: string } } | null)?.llm?.provider;
-    const provedorEscolhido = typeof provider === "string" && provider !== "" ? provider : null;
-    if (provedorEscolhido === null) return { provider: null, apiKey: null };
+    const chosenProvider = typeof provider === "string" && provider !== "" ? provider : null;
+    if (chosenProvider === null) return { provider: null, apiKey: null };
 
     // Admin client bypassa RLS: filtro por organização é PROGRAMÁTICO e
     // obrigatório (CLAUDE.md, anti-pattern 10).
@@ -541,35 +514,35 @@ async function credencialDaOrganizacao(
       .from("ai_provider_credentials")
       .select("api_key_encrypted, api_key_iv, api_key_tag")
       .eq("organization_id", organizationId)
-      .eq("provider", provedorEscolhido)
+      .eq("provider", chosenProvider)
       .eq("is_active", true)
       .not("validated_at", "is", null)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (!data) return { provider: provedorEscolhido, apiKey: null };
+    if (!data) return { provider: chosenProvider, apiKey: null };
 
     return {
-      provider: provedorEscolhido,
+      provider: chosenProvider,
       apiKey: decryptKey({
         ciphertext: byteaToBuffer(data.api_key_encrypted),
         iv: byteaToBuffer(data.api_key_iv),
         tag: byteaToBuffer(data.api_key_tag),
       }),
     };
-  } catch (erro) {
-    // Falha FECHADA na ação (segue para a chave da instalação) e ABERTA na
-    // informação.
+  } catch (error) {
+
+
     logger.warn("credencial da organização não pôde ser lida; seguindo para a chave da instalação", {
       organizationId,
-      erro: erro instanceof Error ? erro.name : typeof erro,
+      erro: error instanceof Error ? error.name : typeof error,
     });
     return { provider: null, apiKey: null };
   }
 }
 
-/** Decifra a chave da organização. Plaintext só existe no retorno. */
-async function decifrarChave(
+
+async function decryptKeyLocal(
   credentialId: string | null,
   organizationId: string,
 ): Promise<string | null> {
@@ -590,22 +563,19 @@ async function decifrarChave(
       iv: byteaToBuffer(data.api_key_iv),
       tag: byteaToBuffer(data.api_key_tag),
     });
-  } catch (erro) {
-    // Mesma regra do catch acima: fecha a ação, abre a informação, e o log leva
-    // só a classe do erro.
+  } catch (error) {
+
+
     logger.warn("credencial escolhida no painel não pôde ser decifrada; seguindo para o padrão", {
       credentialId,
-      erro: erro instanceof Error ? erro.name : typeof erro,
+      erro: error instanceof Error ? error.name : typeof error,
     });
     return null;
   }
 }
 
-/**
- * Instancia o provider. Espelha `createDefaultRegistry` do agent-engine — e a
- * duplicação é consciente e temporária:
- */
-function instanciar(
+
+function instantiate(
   provider: string,
   apiKey: string,
   modelId: string,
@@ -619,12 +589,12 @@ function instanciar(
     case "google":
       return createGoogleGenerativeAI({ apiKey })(modelId);
     case "openrouter":
-      return createOpenAI({ apiKey, baseURL: baseUrl ?? OPENROUTER_BASE_URL }).chat(modelId); // ver providers.ts A DeepSeek fala a API da OpenAI.
+      return createOpenAI({ apiKey, baseURL: baseUrl ?? OPENROUTER_BASE_URL }).chat(modelId);
     case "deepseek":
       return createOpenAI({ apiKey, baseURL: baseUrl ?? DEEPSEEK_ENDPOINT })(modelId);
     case "requesty":
-      return createOpenAI({ apiKey, baseURL: baseUrl ?? REQUESTY_ENDPOINT }).chat(modelId); // ver providers.ts Provedor personalizado (#1642): endpoint do
-      // operador.
+      return createOpenAI({ apiKey, baseURL: baseUrl ?? REQUESTY_ENDPOINT }).chat(modelId);
+
     case "custom":
       return baseUrl
         ? createOpenAI({

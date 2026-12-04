@@ -1,5 +1,4 @@
 import { z } from "zod";
-/** Autoridade de agência é independente do plano comercial. */
 export const configuracaoAgenciaSchema = z
   .object({
     habilitada: z.boolean(),

@@ -8,10 +8,6 @@ interface AnonymizeResponse {
   data: {
     contact_id: string;
     anonymized_at: string | null;
-    /**
-     * `resumed` é o desfecho que faltava: o contato já constava anonimizado e a
-     * cascata completou o que tinha ficado para trás.
-     */
     action: "anonymized" | "resumed" | "already_anonymized";
     redacted_lead_ids: string[];
     redacted_activities: number;

@@ -5,40 +5,40 @@ import { ImportarLeads } from "@/app/app/kanban/_components/ImportarLeads";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-const RESUMO = { total_linhas: 1, criados: 1, contatos_criados: 1, erros: [], colunas_ignoradas: [] };
+const SUMMARY = { total_linhas: 1, criados: 1, contatos_criados: 1, erros: [], colunas_ignoradas: [] };
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 
-async function importarCom(resposta: { ok: boolean; corpo: unknown }, onImportado?: () => void) {
-  const fetchFalso = vi.fn(async () => ({ ok: resposta.ok, json: async () => resposta.corpo }));
-  vi.stubGlobal("fetch", fetchFalso);
-  render(<ImportarLeads funis={[{ id: "funil", name: "Cold Call" } as never]} onImportado={onImportado} />);
+async function importWith(answer: { ok: boolean; corpo: unknown }, onImported?: () => void) {
+  const fetchFalse = vi.fn(async () => ({ ok: answer.ok, json: async () => answer.corpo }));
+  vi.stubGlobal("fetch", fetchFalse);
+  render(<ImportarLeads funis={[{ id: "funil", name: "Cold Call" } as never]} onImportado={onImported} />);
   fireEvent.click(screen.getByTestId("abrir-importar-leads"));
-  const entrada = (await screen.findByTestId("arquivo-de-leads")) as HTMLInputElement;
-  fireEvent.change(entrada, { target: { files: [new File(["nome,telefone\nAna,11999999999"], "leads.csv", { type: "text/csv" })] } });
-  await waitFor(() => expect(fetchFalso).toHaveBeenCalledTimes(1));
-  return fetchFalso;
+  const entry = (await screen.findByTestId("arquivo-de-leads")) as HTMLInputElement;
+  fireEvent.change(entry, { target: { files: [new File(["nome,telefone\nAna,11999999999"], "leads.csv", { type: "text/csv" })] } });
+  await waitFor(() => expect(fetchFalse).toHaveBeenCalledTimes(1));
+  return fetchFalse;
 }
 
-describe("ImportarLeads avisa quem importou", () => {
-  it("planilha aceita: onImportado é chamado uma vez", async () => {
-    const onImportado = vi.fn();
-    await importarCom({ ok: true, corpo: { data: RESUMO } }, onImportado);
-    await waitFor(() => expect(onImportado).toHaveBeenCalledTimes(1));
+describe("ImportLeads notifies who imported", () => {
+  it("spreadsheet accepted: onImportado is called once", async () => {
+    const onImported = vi.fn();
+    await importWith({ ok: true, corpo: { data: SUMMARY } }, onImported);
+    await waitFor(() => expect(onImported).toHaveBeenCalledTimes(1));
   });
 
-  it("planilha recusada: não avisa", async () => {
-    const onImportado = vi.fn();
-    await importarCom({ ok: false, corpo: { error: { message: "não li" } } }, onImportado);
+  it("spreadsheet refused: no notification", async () => {
+    const onImported = vi.fn();
+    await importWith({ ok: false, corpo: { error: { message: "não li" } } }, onImported);
     await screen.findByText("não li");
-    expect(onImportado).not.toHaveBeenCalled();
+    expect(onImported).not.toHaveBeenCalled();
   });
 
-  it("sem a prop (o quadro): importa e mostra o resumo como antes", async () => {
-    await importarCom({ ok: true, corpo: { data: RESUMO } });
+  it("without the prop (the frame): imports and shows the summary as before", async () => {
+    await importWith({ ok: true, corpo: { data: SUMMARY } });
     expect(await screen.findByTestId("resumo-da-importacao")).toBeTruthy();
   });
 });

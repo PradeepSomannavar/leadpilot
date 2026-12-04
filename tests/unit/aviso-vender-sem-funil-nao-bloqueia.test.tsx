@@ -4,23 +4,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
 const ORG = "33333333-3333-4333-8333-333333333333";
-const AGENTE = "44444444-4444-4444-8444-444444444444";
-const CREDENCIAL = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
-const FUNIL = "55555555-5555-4555-8555-555555555555";
+const AGENT = "44444444-4444-4444-8444-444444444444";
+const CREDENTIAL = "11111111-1111-4111-8111-111111111111";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
+const PIPELINE = "55555555-5555-4555-8555-555555555555";
 
-const acoes = vi.hoisted(() => ({ salvar: vi.fn(), publicar: vi.fn(), criar: vi.fn() }));
+const actions = vi.hoisted(() => ({ salvar: vi.fn(), publicar: vi.fn(), criar: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
-  usePathname: () => `/app/ai/agents/${AGENTE}`,
+  usePathname: () => `/app/ai/agents/${AGENT}`,
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() } }));
 vi.mock("@/app/app/ai/agents/[id]/_actions", () => ({
-  saveAgentDraftAction: acoes.salvar,
-  publishAgentAction: acoes.publicar,
-  createMcpAgentAction: acoes.criar,
+  saveAgentDraftAction: actions.salvar,
+  publishAgentAction: actions.publicar,
+  createMcpAgentAction: actions.criar,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/auth/server", () => ({
@@ -38,13 +38,13 @@ vi.mock("@/lib/ai/agents/escopo", () => ({
 import { AgentForm } from "@/app/app/ai/agents/[id]/_components/AgentForm";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 
-const CREDENCIAIS = [
-  { id: CREDENCIAL, provider: "anthropic", label: "chave da casa", is_active: true },
+const CREDENTIALS = [
+  { id: CREDENTIAL, provider: "anthropic", label: "chave da casa", is_active: true },
 ];
-const SESSOES = [{ id: CANAL, label: "WhatsApp da clínica", status: "WORKING" }];
+const SESSIONS = [{ id: CHANNEL, label: "WhatsApp da clínica", status: "WORKING" }];
 
-const AGENTE_ROW = {
-  id: AGENTE,
+const AGENT_ROW = {
+  id: AGENT,
   organization_id: ORG,
   name: "Recepção",
   description: "atende quem chega",
@@ -63,20 +63,20 @@ const AGENTE_ROW = {
   updated_at: "2026-01-01T00:00:00Z",
 };
 
-/** A versão publicada: pacote "vender" ligado no operador, NENHUM funil marcado. */
-function versao(extra: Record<string, unknown> = {}) {
+
+function version(extra: Record<string, unknown> = {}) {
   return {
     id: "v1",
     organization_id: ORG,
-    agent_id: AGENTE,
+    agent_id: AGENT,
     version_number: 1,
     status: "published",
     system_prompt: "Você é a recepção da clínica. Atenda com educação.",
     provider: "anthropic",
     model: "claude-sonnet-5",
-    credential_id: CREDENCIAL,
+    credential_id: CREDENTIAL,
     tool_ids: [],
-    channel_session_id: CANAL,
+    channel_session_id: CHANNEL,
     max_steps: 10,
     token_budget: 50000,
     cost_budget_cents: 50,
@@ -102,109 +102,109 @@ function versao(extra: Record<string, unknown> = {}) {
   };
 }
 
-const FUNIS = [{ id: FUNIL, name: "Clínicas", is_default: true }];
+const PIPELINES = [{ id: PIPELINE, name: "Clínicas", is_default: true }];
 
-function abrirEditor(v: Record<string, unknown> = versao(), locale?: string) {
+function openEditor(v: Record<string, unknown> = version(), locale?: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <IdiomaProvider locale={locale}>
       <QueryClientProvider client={qc}>
         <AgentForm
           mode="edit"
-          agent={AGENTE_ROW as never}
-          credentials={CREDENCIAIS as never}
-          channelSessions={SESSOES as never}
-          draft={versao({ id: "v2", version_number: 2, status: "draft" }) as never}
+          agent={AGENT_ROW as never}
+          credentials={CREDENTIALS as never}
+          channelSessions={SESSIONS as never}
+          draft={version({ id: "v2", version_number: 2, status: "draft" }) as never}
           published={v as never}
           base={v as never}
           draftObsoleto={null}
-          funis={FUNIS as never}
+          funis={PIPELINES as never}
         />
       </QueryClientProvider>
     </IdiomaProvider>,
   );
-  // A aba onde os dois controles moram: a ferramenta ("O que ele pode mexer no
-  // sistema") e o funil ("Em que negócios ele pode mexer").
+
+
   fireEvent.click(screen.getByTestId("papel-operacao"));
 }
 
-/** O estado do "Publicar": habilitado? e qual motivo a tela mostra? */
-function situacaoDoPublicar() {
-  const botao = screen.getByRole("button", { name: /^Publish/ });
-  const motivo = screen.queryByTestId("motivo-do-publicar");
-  return { habilitado: !(botao as HTMLButtonElement).disabled, motivo: motivo?.textContent ?? null };
+
+function statusOfPublish() {
+  const button = screen.getByRole("button", { name: /^Publish/ });
+  const reason = screen.queryByTestId("motivo-do-publicar");
+  return { habilitado: !(button as HTMLButtonElement).disabled, motivo: reason?.textContent ?? null };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  acoes.salvar.mockResolvedValue({ ok: true, data: { version_id: "v2", version_number: 2 } });
+  actions.salvar.mockResolvedValue({ ok: true, data: { version_id: "v2", version_number: 2 } });
 });
 afterEach(cleanup);
 
-describe("agente com 'Vender e mover o funil' e nenhum funil marcado", () => {
-  it("avisa na aba 'Organiza o sistema' e nomeia o pacote", () => {
-    abrirEditor();
-    const aviso = screen.getByTestId("aviso-vender-sem-funil");
-    expect(aviso).toBeVisible();
-    expect(aviso).toHaveTextContent(/Sell and move the pipeline/);
-    expect(aviso).toHaveTextContent(/The "Sell and move the pipeline" bundle is on, but no pipeline is checked just below:/);
-    // A frase diz que NÃO é bloqueio — senão o aviso vira medo de publicar.
-    expect(aviso).toHaveTextContent(/It's not a block — you can save and publish now and check the pipeline later\./);
+describe("agent with 'Sell and move funnel' and no funnel checked", () => {
+  it("warns in the 'Organize the system' tab and names the package", () => {
+    openEditor();
+    const notice = screen.getByTestId("aviso-vender-sem-funil");
+    expect(notice).toBeVisible();
+    expect(notice).toHaveTextContent(/Sell and move the pipeline/);
+    expect(notice).toHaveTextContent(/The "Sell and move the pipeline" bundle is on, but no pipeline is checked just below:/);
+
+    expect(notice).toHaveTextContent(/It's not a block — you can save and publish now and check the pipeline later\./);
   });
 
-  it("NÃO bloqueia salvar: o rascunho vai ao servidor mesmo com o aviso na tela", async () => {
-    abrirEditor();
+  it("Does NOT block saving: the draft goes to the server even with the warning on the screen", async () => {
+    openEditor();
     expect(screen.getByTestId("aviso-vender-sem-funil")).toBeVisible();
 
-    const nome = document.querySelector("#name") as HTMLInputElement;
-    fireEvent.change(nome, { target: { value: "Recepção nova" } });
+    const name = document.querySelector("#name") as HTMLInputElement;
+    fireEvent.change(name, { target: { value: "Recepção nova" } });
     fireEvent.click(screen.getByRole("button", { name: /Save draft/i }));
 
-    await waitFor(() => expect(acoes.salvar).toHaveBeenCalled());
+    await waitFor(() => expect(actions.salvar).toHaveBeenCalled());
     expect(screen.getByTestId("aviso-vender-sem-funil")).toBeVisible();
   });
 
-  it("NÃO bloqueia publicar: o estado do Publicar é o mesmo com e sem o aviso", () => {
-    abrirEditor();
+  it("DOES NOT block publishing: the Publish status is the same with and without the warning", () => {
+    openEditor();
     expect(screen.getByTestId("aviso-vender-sem-funil")).toBeVisible();
-    const comAviso = situacaoDoPublicar();
+    const withNotice = statusOfPublish();
     cleanup();
 
-    // A mesma versão com o pacote desligado — o aviso não aparece. Se o aviso
-    // mexesse no Publicar, estes dois estados seriam diferentes.
-    abrirEditor(versao({ operator_tool_ids: ["crm_get_lead"] }));
-    expect(screen.queryByTestId("aviso-vender-sem-funil")).toBeNull();
-    const semAviso = situacaoDoPublicar();
 
-    expect(comAviso).toEqual(semAviso);
-    // E o motivo que existir não pode ser o funil: essa é a correção do #4118,
-    // não uma condição nova de publicação.
-    expect(comAviso.motivo ?? "").not.toMatch(/Pipeline/i);
+
+    openEditor(version({ operator_tool_ids: ["crm_get_lead"] }));
+    expect(screen.queryByTestId("aviso-vender-sem-funil")).toBeNull();
+    const withoutNotice = statusOfPublish();
+
+    expect(withNotice).toEqual(withoutNotice);
+
+
+    expect(withNotice.motivo ?? "").not.toMatch(/Pipeline/i);
   });
 
-  it("some quando o primeiro funil é marcado", () => {
-    abrirEditor();
+  it("disappears when the first funnel is marked", () => {
+    openEditor();
     expect(screen.getByTestId("aviso-vender-sem-funil")).toBeVisible();
 
-    fireEvent.click(screen.getByTestId(`funil-${FUNIL}`));
+    fireEvent.click(screen.getByTestId(`funil-${PIPELINE}`));
 
     expect(screen.queryByTestId("aviso-vender-sem-funil")).toBeNull();
   });
 
-  it("não aparece quando o pacote não está ligado (agente que só conversa)", () => {
-    abrirEditor(versao({ operator_tool_ids: ["crm_get_lead"] }));
+  it("does not appear when the package is not connected (agent that only talks)", () => {
+    openEditor(version({ operator_tool_ids: ["crm_get_lead"] }));
     expect(screen.queryByTestId("aviso-vender-sem-funil")).toBeNull();
   });
 
-  it("não aparece quando já há funil marcado", () => {
-    abrirEditor(versao({ pipeline_ids: [FUNIL] }));
+  it("does not appear when there is already a funnel marked", () => {
+    openEditor(version({ pipeline_ids: [PIPELINE] }));
     expect(screen.queryByTestId("aviso-vender-sem-funil")).toBeNull();
   });
 
-  it("em espanhol o aviso também é espanhol", () => {
-    abrirEditor(versao(), "es");
-    const aviso = screen.getByTestId("aviso-vender-sem-funil");
-    expect(aviso).toHaveTextContent(/Sell and move the pipeline/);
-    expect(aviso).toHaveTextContent(/It's not a block/);
+  it("in Spanish the warning is also Spanish", () => {
+    openEditor(version(), "es");
+    const notice = screen.getByTestId("aviso-vender-sem-funil");
+    expect(notice).toHaveTextContent(/Sell and move the pipeline/);
+    expect(notice).toHaveTextContent(/It's not a block/);
   });
 });

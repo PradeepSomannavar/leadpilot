@@ -1,4 +1,3 @@
-/** QUEM RECEBE OS E-MAILS DA COBRANÇA (spec §7a, §7d). Melhor esforço, sempre: */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { marcaDaSaida } from "@/lib/branding/saida";
@@ -12,117 +11,104 @@ import { logger } from "@/lib/logger";
 
 const base = () => (env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/+$/, "");
 
-/**
- * `estrito`: o auth-js devolve falha de rede/5xx como `{ user: null, error }` sem
- * lançar. No melhor esforço (avisos) isso tira só aquele destinatário;
- */
-async function emailsDe(admin: SupabaseClient, ids: readonly string[], estrito = false): Promise<string[]> {
-  const lidos = await Promise.all(
+async function emailsOf(admin: SupabaseClient, ids: readonly string[], strict = false): Promise<string[]> {
+  const readItems = await Promise.all(
     ids.map(async (id) => {
       const { data, error } = await admin.auth.admin.getUserById(id);
-      if (error && estrito) throw new Error(`unreadable admin email (${error.code ?? error.status ?? "sem_codigo"})`);
+      if (error && strict) throw new Error(`unreadable admin email (${error.code ?? error.status ?? "sem_codigo"})`);
       return data.user?.email ?? null;
     }),
   );
-  return [...new Set(lidos.filter((e): e is string => typeof e === "string" && e.includes("@")))];
+  return [...new Set(readItems.filter((e): e is string => typeof e === "string" && e.includes("@")))];
 }
 
-/**
- * Admins ativos da empresa, o mais antigo primeiro. LANÇA se a leitura dos
- * vínculos falhar;
- */
 export async function emailsDosAdmins(
   admin: SupabaseClient,
   orgId: string,
   {
-    semProvisorio = false,
-    exceto = [],
-    estrito = false,
+    semProvisorio: withoutProvisional = false,
+    exceto: except = [],
+    estrito: strictLocal = false,
   }: { semProvisorio?: boolean; exceto?: readonly string[]; estrito?: boolean } = {},
 ): Promise<string[]> {
-  let consulta = admin
+  let query = admin
     .from("user_organizations")
     .select("user_id")
     .eq("organization_id", orgId)
     .eq("role", "admin")
     .is("revoked_at", null);
-  if (semProvisorio) consulta = consulta.eq("provisional_until_handover", false);
-  const { data, error } = await consulta.order("created_at");
+  if (withoutProvisional) query = query.eq("provisional_until_handover", false);
+  const { data, error } = await query.order("created_at");
   if (error) throw new Error(`unreadable admins (${error.code ?? "sem_codigo"})`);
   const ids = ((data ?? []) as Array<{ user_id: string }>).map((l) => l.user_id);
-  return emailsDe(admin, ids.filter((id) => !exceto.includes(id)), estrito);
+  return emailsOf(admin, ids.filter((id) => !except.includes(id)), strictLocal);
 }
 
-/**
- * O e-mail do cliente da empresa no provedor quando quem gera o link é o dono
- * (D-15):
- */
 export async function emailDoAdminDaEmpresa(admin: SupabaseClient, orgId: string): Promise<string | null> {
   const { data, error } = await admin.from("platform_admins").select("user_id").is("revoked_at", null);
   if (error) throw new Error(`unreadable owners (${error.code ?? "sem_codigo"})`);
-  const donos = ((data ?? []) as Array<{ user_id: string }>).map((l) => l.user_id);
-  return (await emailsDosAdmins(admin, orgId, { semProvisorio: true, exceto: donos, estrito: true }))[0] ?? null;
+  const owners = ((data ?? []) as Array<{ user_id: string }>).map((l) => l.user_id);
+  return (await emailsDosAdmins(admin, orgId, { semProvisorio: true, exceto: owners, estrito: true }))[0] ?? null;
 }
 
-async function enviarParaCada(
-  para: readonly string[],
+async function sendToEach(
+  toLocal: readonly string[],
   email: { subject: string; html: string; text: string },
   fromName: string,
-  contexto: Record<string, unknown>,
+  context: Record<string, unknown>,
 ): Promise<void> {
-  for (const to of para) {
+  for (const to of toLocal) {
     const r = await sendEmail({ to, subject: email.subject, html: email.html, text: email.text, fromName, tags: [{ name: "tipo", value: "cobranca" }] });
-    if (!r.ok) logger.warn("cobranca.email_nao_saiu", { ...contexto, erro: r.error ?? "desconhecido", via: r.via ?? null });
+    if (!r.ok) logger.warn("cobranca.email_nao_saiu", { ...context, erro: r.error ?? "desconhecido", via: r.via ?? null });
   }
 }
 
 export async function enviarAvisoAosAdmins(
   admin: SupabaseClient,
   org: { id: string; idioma: Idioma },
-  texto: TextoDoAviso,
-  linkDePagamento: string | null,
+  textLocal: TextoDoAviso,
+  linkOfPayment: string | null,
 ): Promise<void> {
   try {
-    const para = await emailsDosAdmins(admin, org.id);
-    if (para.length === 0) return;
+    const toLocal2 = await emailsDosAdmins(admin, org.id);
+    if (toLocal2.length === 0) return;
     const t = (s: string) => traduzir(s, org.idioma);
-    const marca = await marcaDaSaida(org.id, { semMemo: true });
+    const brand = await marcaDaSaida(org.id, { semMemo: true });
     const email = buildEmailDaCobranca({
-      titulo: texto.titulo,
-      corpo: texto.corpo,
-      marca,
+      titulo: textLocal.titulo,
+      corpo: textLocal.corpo,
+      marca: brand,
       idioma: org.idioma,
-      botao: linkDePagamento
-        ? { rotulo: t("Pay now"), href: linkDePagamento }
+      botao: linkOfPayment
+        ? { rotulo: t("Pay now"), href: linkOfPayment }
         : { rotulo: t("Open plan and billing"), href: `${base()}/app/settings/billing` },
       rodape: t("You receive this alert because you manage this company."),
     });
-    await enviarParaCada(para, email, marca.nome, { organization_id: org.id });
+    await sendToEach(toLocal2, email, brand.nome, { organization_id: org.id });
   } catch (e) {
     logger.warn("cobranca.email_nao_saiu", { organization_id: org.id, erro: e instanceof Error ? e.message : "desconhecido" });
   }
 }
 
-/** Troca da chave da instalação (§7a): todo platform admin com acesso total fica sabendo. */
 export async function avisarTrocaDeChave(admin: SupabaseClient, o: { antigo: string | null; novo: string }): Promise<void> {
   try {
     const { data, error } = await admin.from("platform_admins").select("user_id").eq("scope", "full").is("revoked_at", null);
     if (error) throw new Error(`unreadable owners (${error.code ?? "sem_codigo"})`);
-    const para = await emailsDe(admin, ((data ?? []) as Array<{ user_id: string }>).map((l) => l.user_id));
-    if (para.length === 0) return;
-    const marca = await marcaDaSaida(null, { semMemo: true });
-    const titulo = o.antigo
+    const toLocal3 = await emailsOf(admin, ((data ?? []) as Array<{ user_id: string }>).map((l) => l.user_id));
+    if (toLocal3.length === 0) return;
+    const brandLocal = await marcaDaSaida(null, { semMemo: true });
+    const title = o.antigo
       ? `The installation's billing key was changed (…${o.antigo} → …${o.novo})`
       : `The installation's billing key was connected (…${o.novo})`;
     const email = buildEmailDaCobranca({
-      titulo,
+      titulo: title,
       corpo: "If it wasn't you, go to Admin › Billing › Connection and connect the right key now.",
-      marca,
+      marca: brandLocal,
       idioma: "en",
       botao: { rotulo: "Open Billing", href: `${base()}/admin/cobranca` },
       rodape: "You're receiving this notice because you administer this installation.",
     });
-    await enviarParaCada(para, email, marca.nome, { destino: "donos_da_instalacao" });
+    await sendToEach(toLocal3, email, brandLocal.nome, { destino: "donos_da_instalacao" });
   } catch (e) {
     logger.warn("cobranca.email_nao_saiu", { destino: "donos_da_instalacao", erro: e instanceof Error ? e.message : "desconhecido" });
   }

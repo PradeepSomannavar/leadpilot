@@ -1,8 +1,8 @@
-/** O que a contagem de uso quer dizer para quem configura o agente. */
+
 import { COBERTA_PELA_NATIVA } from "@/lib/mcp/tools/ferramentas-do-harness";
 import type { ToolRisk } from "@/lib/mcp/tools/pacotes";
 
-/** Uma linha como `fn_agent_tool_usage` devolve. */
+
 export interface LinhaDeUso {
   tool_name: string;
   total: number;
@@ -11,7 +11,7 @@ export interface LinhaDeUso {
   ultima_vez: string | null;
 }
 
-/** O mínimo do catálogo que a projeção precisa. */
+
 export interface CapacidadeConhecida {
   name: string;
   rotulo: string;
@@ -35,147 +35,141 @@ export interface CapacidadeComUso extends CapacidadeConhecida {
   em_teste: number;
   ultima_vez: string | null;
   sinal: SinalDeUso;
-  /** O "e daí?" — o que o humano faz com este número. */
+
   recomendacao: string;
 }
 
-/**
- * Ordem de gravidade. É a ordem em que os cartões aparecem: o que exige ação
- * primeiro, o que está bem por último.
- */
-const GRAVIDADE: Record<SinalDeUso, number> = {
+
+const SEVERITY: Record<SinalDeUso, number> = {
   so_falha: 0,
   falhando: 1,
   fora_da_configuracao: 2,
   nunca_usada: 3,
   so_em_teste: 4,
   saudavel: 5,
-  // Recém-ligada não pede decisão nenhuma: vai para o fim da lista.
+
   recem_ligada: 6,
 };
 
-function classificar(
-  ligada: boolean,
-  uso: LinhaDeUso | undefined,
-  configuracaoRecente: boolean,
+function classify(
+  enabled: boolean,
+  usage: LinhaDeUso | undefined,
+  recentConfiguration: boolean,
 ): SinalDeUso {
-  const total = uso?.total ?? 0;
-  const falhas = uso?.falhas ?? 0;
-  const emTeste = uso?.em_teste ?? 0;
+  const total = usage?.total ?? 0;
+  const failures = usage?.falhas ?? 0;
+  const inTest = usage?.em_teste ?? 0;
 
-  // "Nunca usada nos últimos 30 dias, considere desligar" só quer dizer algo se
-  // a capacidade TEVE 30 dias para ser usada.
-  if (total === 0) return configuracaoRecente ? "recem_ligada" : "nunca_usada";
-  if (falhas === total) return "so_falha";
-  if (falhas > 0) return "falhando";
-  if (!ligada) return "fora_da_configuracao";
-  if (emTeste === total) return "so_em_teste";
+
+
+  if (total === 0) return recentConfiguration ? "recem_ligada" : "nunca_usada";
+  if (failures === total) return "so_falha";
+  if (failures > 0) return "falhando";
+  if (!enabled) return "fora_da_configuracao";
+  if (inTest === total) return "so_em_teste";
   return "saudavel";
 }
 
-function recomendar(
-  sinal: SinalDeUso,
-  uso: { total: number; falhas: number; em_teste: number },
-  janelaEmDias: number,
+function recommend(
+  signal: SinalDeUso,
+  usage: { total: number; falhas: number; em_teste: number },
+  windowInDays: number,
 ): string {
-  if (sinal === "recem_ligada") {
+  if (signal === "recem_ligada") {
     return "Turned on recently. There hasn't been a support interaction where it was useful yet — check back here in a few days.";
   }
-  switch (sinal) {
+  switch (signal) {
     case "so_falha":
-      return uso.total === 1
+      return usage.total === 1
         ? "The only attempt failed. Open the run to see the reason — meanwhile the agent keeps trying and failing."
-        : `All ${uso.total} attempts failed. Open the runs to see the reason — meanwhile the agent keeps trying and failing.`;
+        : `All ${usage.total} attempts failed. Open the runs to see the reason — meanwhile the agent keeps trying and failing.`;
     case "falhando":
-      return `${uso.falhas} of ${uso.total} attempts failed. It's worth opening the runs to understand what's stopping it.`;
+      return `${usage.falhas} of ${usage.total} attempts failed. It's worth opening the runs to understand what's stopping it.`;
     case "fora_da_configuracao":
-      // Não afirme a causa: quem cai aqui pode ser o pedido de ajuda humana
-      // (que o sistema oferece sozinho) ou uma capacidade desligada DEPOIS de …
+
+
       return "The agent used this capability without it being turned on in this configuration. Either it was turned off after already being used, or it's the human-help request — the system offers that one on its own when handoff to a person is enabled.";
     case "nunca_usada":
-      return `On and never used in the last ${janelaEmDias} days. It takes up one of the slots and competes with the others when the agent chooses what to do — consider turning it off.`;
+      return `On and never used in the last ${windowInDays} days. It takes up one of the slots and competes with the others when the agent chooses what to do — consider turning it off.`;
     case "so_em_teste":
       return "It's only been used in your tests. No real support interaction has needed it yet.";
     case "saudavel":
-      return uso.em_teste > 0
-        ? `${uso.total} uses, no failures (${uso.em_teste} in tests).`
-        : `${uso.total} uses, no failures.`;
+      return usage.em_teste > 0
+        ? `${usage.total} uses, no failures (${usage.em_teste} in tests).`
+        : `${usage.total} uses, no failures.`;
   }
 }
 
 export interface MontarUsoInput {
-  /** `tool_ids` da versão que o humano está olhando. */
+
   ligadas: ReadonlyArray<string>;
   catalogo: ReadonlyArray<CapacidadeConhecida>;
   linhas: ReadonlyArray<LinhaDeUso>;
   janelaEmDias: number;
-  /**
-   * Quando esta configuração passou a valer (ISO). Se ela é mais nova que a
-   * janela, "nunca usada" não é diagnóstico — é só o relógio.
-   */
+
   configuradaEm?: string | null;
-  /** Injetável para o teste não depender do relógio da máquina. */
+
   agora?: number;
 }
 
-/** Junta configuração (o que está ligado) com realidade (o que foi usado). */
+
 export function montarUsoDeCapacidades(input: MontarUsoInput): CapacidadeComUso[] {
-  const { ligadas, catalogo, linhas, janelaEmDias, configuradaEm } = input;
+  const { ligadas: enabledItems, catalogo: catalog, linhas: rows, janelaEmDias: windowInDays, configuradaEm: configuredAt } = input;
 
-  const agora = input.agora ?? Date.now();
-  const configuracaoRecente =
-    configuradaEm != null &&
-    agora - new Date(configuradaEm).getTime() < janelaEmDias * 86_400_000;
+  const now = input.agora ?? Date.now();
+  const recentConfiguration =
+    configuredAt != null &&
+    now - new Date(configuredAt).getTime() < windowInDays * 86_400_000;
 
-  const usoPorNome = new Map(linhas.map((l) => [l.tool_name, l]));
-  const ligadasSet = new Set(ligadas);
+  const usageByName = new Map(rows.map((l) => [l.tool_name, l]));
+  const enabledSet = new Set(enabledItems);
 
-  const nomes = new Set<string>([...ligadas, ...linhas.map((l) => l.tool_name)]);
-  const porNome = new Map(catalogo.map((c) => [c.name, c]));
+  const names = new Set<string>([...enabledItems, ...rows.map((l) => l.tool_name)]);
+  const byName = new Map(catalog.map((c) => [c.name, c]));
 
-  const resultado: CapacidadeComUso[] = [];
-  for (const name of nomes) {
-    const uso = usoPorNome.get(name);
-    const ligada = ligadasSet.has(name);
-    const conhecida = porNome.get(name);
-    const sinal = classificar(ligada, uso, configuracaoRecente);
-    const total = uso?.total ?? 0;
-    const falhas = uso?.falhas ?? 0;
-    const emTeste = uso?.em_teste ?? 0;
-    // A capacidade que a ferramenta interna cobre sai do atendimento quando a
-    // interna está lá (`COBERTA_PELA_NATIVA`), e o uso da interna não entra nesta …
-    const coberta = COBERTA_PELA_NATIVA[name];
-    const recomendacao =
-      coberta !== undefined && sinal === "nunca_usada"
-        ? coberta.nota
-        : recomendar(sinal, { total, falhas, em_teste: emTeste }, janelaEmDias);
+  const result: CapacidadeComUso[] = [];
+  for (const name of names) {
+    const usage = usageByName.get(name);
+    const enabled = enabledSet.has(name);
+    const known = byName.get(name);
+    const signal = classify(enabled, usage, recentConfiguration);
+    const total = usage?.total ?? 0;
+    const failures = usage?.falhas ?? 0;
+    const inTest = usage?.em_teste ?? 0;
 
-    resultado.push({
+
+    const covered = COBERTA_PELA_NATIVA[name];
+    const recommendation =
+      covered !== undefined && signal === "nunca_usada"
+        ? covered.nota
+        : recommend(signal, { total, falhas: failures, em_teste: inTest }, windowInDays);
+
+    result.push({
       name,
-      // Capacidade que saiu do catálogo entre a configuração e agora: mostrar o
-      // id cru é feio, mas sumir com a linha esconderia uso real do agente.
-      rotulo: conhecida?.rotulo ?? name,
-      o_que_toca: conhecida?.o_que_toca ?? "Capability removed from the system",
-      risco: conhecida?.risco ?? "atencao",
-      ligada,
+
+
+      rotulo: known?.rotulo ?? name,
+      o_que_toca: known?.o_que_toca ?? "Capability removed from the system",
+      risco: known?.risco ?? "atencao",
+      ligada: enabled,
       total,
-      falhas,
-      em_teste: emTeste,
-      ultima_vez: uso?.ultima_vez ?? null,
-      sinal,
-      recomendacao,
+      falhas: failures,
+      em_teste: inTest,
+      ultima_vez: usage?.ultima_vez ?? null,
+      sinal: signal,
+      recomendacao: recommendation,
     });
   }
 
-  return resultado.sort((a, b) => {
-    const porGravidade = GRAVIDADE[a.sinal] - GRAVIDADE[b.sinal];
-    if (porGravidade !== 0) return porGravidade;
+  return result.sort((a, b) => {
+    const bySeverity = SEVERITY[a.sinal] - SEVERITY[b.sinal];
+    if (bySeverity !== 0) return bySeverity;
     if (b.total !== a.total) return b.total - a.total;
     return a.rotulo.localeCompare(b.rotulo, "pt-BR");
   });
 }
 
-/** Uma linha como `fn_agent_tool_usage_por_termo` devolve. */
+
 export interface LinhaDeTermo {
   tool_name: string;
   termo: string;
@@ -184,22 +178,22 @@ export interface LinhaDeTermo {
   ultima_vez: string | null;
 }
 
-/** Um termo que não achou, já pronto para a tela. */
+
 export interface TermoSemResultado {
   tool_name: string;
   termo: string;
   total: number;
   falhas: number;
-  /** `falhas / total`, entre 0 e 1 — separa "termo difícil" de "não existe". */
+
   taxa_de_falha: number;
   ultima_vez: string | null;
 }
 
-/** Os termos que NÃO acharam — a lista de compras do dono da loja (#484, caminho 2). */
+
 export function termosSemResultado(
-  linhas: ReadonlyArray<LinhaDeTermo>,
+  rows: ReadonlyArray<LinhaDeTermo>,
 ): TermoSemResultado[] {
-  return linhas
+  return rows
     .filter((l) => l.falhas > 0)
     .map((l) => ({
       tool_name: l.tool_name,
@@ -217,17 +211,17 @@ export function termosSemResultado(
     );
 }
 
-/** O resumo de uma linha só, para o topo do painel. */
-export function resumirUso(capacidades: ReadonlyArray<CapacidadeComUso>): {
+
+export function resumirUso(capabilities: ReadonlyArray<CapacidadeComUso>): {
   usos: number;
   falhas: number;
   precisam_de_atencao: number;
 } {
   return {
-    usos: capacidades.reduce((acc, c) => acc + c.total, 0),
-    falhas: capacidades.reduce((acc, c) => acc + c.falhas, 0),
-    // `recem_ligada` fica de fora de propósito: ela não pede decisão nenhuma.
-    precisam_de_atencao: capacidades.filter(
+    usos: capabilities.reduce((acc, c) => acc + c.total, 0),
+    falhas: capabilities.reduce((acc, c) => acc + c.falhas, 0),
+
+    precisam_de_atencao: capabilities.filter(
       (c) => c.sinal === "so_falha" || c.sinal === "falhando" || c.sinal === "nunca_usada",
     ).length,
   };

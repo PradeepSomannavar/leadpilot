@@ -6,17 +6,17 @@ import { test, expect, type Page } from "./helpers/test";
 
 import { irParaASemanaSeguinte } from "./helpers/agenda-semana-integra";
 
-const RAIZ = path.resolve(__dirname, "../..");
+const root = path.resolve(__dirname, "../..");
 
-interface Creds {
+interface credentials {
   password: string;
   users: Record<string, { email: string } | undefined>;
   agenda?: { tipo_nome: string; tipo_slug: string; fuso?: string };
 }
 
-function rotuloNoFuso(instante: Date, fuso: string): string {
+function labelNotimezone(instante: Date, timezone: string): string {
   const fmt = new Intl.DateTimeFormat("pt-BR", {
-    timeZone: fuso,
+    timeZone: timezone,
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
@@ -24,150 +24,139 @@ function rotuloNoFuso(instante: Date, fuso: string): string {
   return fmt.format(instante);
 }
 
-function lerCreds(): Creds {
-  const p = path.join(RAIZ, ".e2e-creds.json");
+function readcredentials(): credentials {
+  const p = path.join(root, ".e2e-creds.json");
   if (!fs.existsSync(p)) throw new Error("`.e2e-creds.json` ausente — rode `scripts/seed-e2e-credentials.ts`");
-  let c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
+  let c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   if (!c.agenda) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-agenda.ts"], { stdio: "inherit" });
-    c = JSON.parse(fs.readFileSync(p, "utf8")) as Creds;
+    c = JSON.parse(fs.readFileSync(p, "utf8")) as credentials;
   }
   if (!c.agenda) throw new Error("seed-e2e-agenda não gravou o bloco `agenda`");
   return c;
 }
 
-async function entrar(page: Page, creds: Creds) {
-  // `manager` e não `admin`: o admin do seed tem MFA com challenge, e esta spec
-  // não é sobre login. Mesmo molde das irmãs.
-  const usuario = creds.users.manager;
-  if (!usuario) throw new Error(".e2e-creds.json sem o usuário `manager`");
+async function signIn(page: Page, credentialsLocal1: credentials) {
+  const user = credentialsLocal1.users.manager;
+  if (!user) throw new Error(".e2e-creds.json sem o usuário `manager`");
   await page.goto("/login");
-  await page.getByLabel(/e-?mail/i).fill(usuario.email);
-  await page.getByLabel(/senha/i).fill(creds.password);
+  await page.getByLabel(/e-?mail/i).fill(user.email);
+  await page.getByLabel(/senha/i).fill(credentialsLocal1.password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 20_000 });
   await page.goto("/app/agenda");
   await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 20_000 });
 }
 
-async function escolherOTipoDoSeed(page: Page, nome: string) {
-  const seletor = page.getByTestId("tipo-da-grade");
-  // Organização com um tipo só não precisa de seletor, e ele não é renderizado.
-  if ((await seletor.count()) === 0) return;
-  await seletor.getByRole("button", { name: new RegExp(`^${nome}$`) }).click();
+async function chooseOtypeOfSeed(page: Page, name: string) {
+  const selector = page.getByTestId("tipo-da-grade");
+  if ((await selector.count()) === 0) return;
+  await selector.getByRole("button", { name: new RegExp(`^${name}$`) }).click();
 }
 
-function blocoLivre(page: Page) {
+function blockFree(page: Page) {
   return page.locator('[data-testid^="bloco-"][data-livre="true"]').first();
 }
 
-/** Um bloco recusado que NÃO é do passado — o que tem de explicar a regra. */
-function blocoBloqueado(page: Page) {
+function blockBlocked(page: Page) {
   return page
     .locator('[data-testid^="bloco-"][data-livre="false"]:not([aria-label*="já passou"])')
     .first();
 }
 
-async function irParaASemanaIntegra(page: Page) {
+async function irToAweekIntegrates(page: Page) {
   await irParaASemanaSeguinte(page);
   await expect(
-    blocoLivre(page),
+    blockFree(page),
     "nenhum bloco livre na semana desenhada — a rota de horários respondeu vazio, " +
       "ou a grade não está consultando a disponibilidade",
   ).toBeAttached({ timeout: 25_000 });
 }
 
-/** O `data-testid` diz o dia e a hora do bloco: `bloco-2026-08-28-09:30`. */
-function horarioDoBloco(testid: string): { dia: string; hora: string } {
+function scheduleDoblock(testid: string): { dia: string; hora: string } {
   const m = /^bloco-(\d{4}-\d{2}-\d{2})-(\d{2}:\d{2})$/.exec(testid);
   if (!m) throw new Error(`testid de bloco fora do formato esperado: ${testid}`);
   return { dia: m[1]!, hora: m[2]! };
 }
 
-async function distanciaVertical(page: Page, de: string, ate: string): Promise<number> {
+async function distanciaVertical(page: Page, of: string, until: string): Promise<number> {
   return page.evaluate(
     ([a, b]) => {
-      const y = (seletor: string) => {
-        const el = document.querySelector(seletor);
-        if (!el) throw new Error(`elemento ausente na medição: ${seletor}`);
+      const y = (selector: string) => {
+        const el = document.querySelector(selector);
+        if (!el) throw new Error(`elemento ausente na medição: ${selector}`);
         return el.getBoundingClientRect().y;
       };
       return y(a) - y(b);
     },
-    [de, ate] as const,
+    [of, until] as const,
   );
 }
 
 test.describe.configure({ timeout: 150_000 });
 
-test("clicar num bloco livre abre a marcação NAQUELE horário", async ({ page }) => {
-  const creds = lerCreds();
-  await entrar(page, creds);
-  await escolherOTipoDoSeed(page, creds.agenda!.tipo_nome);
-  await irParaASemanaIntegra(page);
+test("clicking on a free block opens the appointment at THAT time", async ({ page }) => {
+  const credentialsLocal1 = readcredentials();
+  await signIn(page, credentialsLocal1);
+  await chooseOtypeOfSeed(page, credentialsLocal1.agenda!.tipo_nome);
+  await irToAweekIntegrates(page);
 
-  const bloco = blocoLivre(page);
-  const rotulo = (await bloco.getAttribute("aria-label"))!;
-  const oferecido = /Marcar às (\d{2}:\d{2})/.exec(rotulo)?.[1];
-  expect(oferecido, `o bloco livre não anuncia o horário que vai marcar: "${rotulo}"`).toBeTruthy();
+  const block = blockFree(page);
+  const label = (await block.getAttribute("aria-label"))!;
+  const offered = /Marcar às (\d{2}:\d{2})/.exec(label)?.[1];
+  expect(offered, `o bloco livre não anuncia o horário que vai marcar: "${label}"`).toBeTruthy();
 
-  await bloco.click();
+  await block.click();
 
-  const painel = page.getByTestId("painel-de-marcacao");
-  await expect(painel).toBeVisible({ timeout: 15_000 });
+  const panel = page.getByTestId("painel-de-marcacao");
+  await expect(panel).toBeVisible({ timeout: 15_000 });
   await expect(
-    painel,
+    panel,
     "o painel abriu, mas não no tempo de confirmar — quem clicou num bloco já escolheu o horário",
   ).toHaveAttribute("data-tempo", "confirmando", { timeout: 10_000 });
-  await expect(page.getByTestId("confirmacao")).toContainText(oferecido!);
-  // A evidência é gravada DEPOIS da asserção, e não no lugar dela: imagem prova
-  // o que a régua já mediu, e serve para o humano que vai revisar sem rodar.
+  await expect(page.getByTestId("confirmacao")).toContainText(offered!);
   await page.screenshot({ path: "evidence/calendario/grade-clique-abre-no-horario.png" });
 });
 
-test("bloco fora da disponibilidade não marca — e diz por quê", async ({ page }) => {
-  const creds = lerCreds();
-  await entrar(page, creds);
-  await escolherOTipoDoSeed(page, creds.agenda!.tipo_nome);
-  await irParaASemanaIntegra(page);
+test("block out of availability does not mark — and says why", async ({ page }) => {
+  const credentialsLocal1 = readcredentials();
+  await signIn(page, credentialsLocal1);
+  await chooseOtypeOfSeed(page, credentialsLocal1.agenda!.tipo_nome);
+  await irToAweekIntegrates(page);
 
-  const bloqueado = blocoBloqueado(page);
-  await expect(bloqueado).toBeAttached({ timeout: 15_000 });
+  const blocked = blockBlocked(page);
+  await expect(blocked).toBeAttached({ timeout: 15_000 });
 
-  await expect(bloqueado).toBeDisabled();
+  await expect(blocked).toBeDisabled();
 
-  // E DIZ POR QUÊ. A frase sai da mesma conta que apaga o bloco; sem ela o
-  // usuário vê uma área morta e conclui que o produto quebrou.
-  const razao = (await bloqueado.getAttribute("aria-label"))!;
+  const reason = (await blocked.getAttribute("aria-label"))!;
   expect(
-    razao,
-    `o bloco bloqueado não explica nada: "${razao}"`,
+    reason,
+    `o bloco bloqueado não explica nada: "${reason}"`,
   ).toMatch(/fora dos horários|não publicou|já há um compromisso|não consegui carregar/);
-  await expect(bloqueado).toHaveAttribute("title", /.+/);
+  await expect(blocked).toHaveAttribute("title", /.+/);
 
-  // Clicar não abre marcação nenhuma.
-  await bloqueado.click({ force: true });
+  await blocked.click({ force: true });
   await expect(page.getByTestId("painel-de-marcacao")).toHaveCount(0);
   await page.screenshot({ path: "evidence/calendario/grade-bloco-recusado-diz-por-que.png" });
 });
 
-test("arrastar um card remarca — e o horário novo sobrevive ao reload", async ({ page }) => {
-  const creds = lerCreds();
-  await entrar(page, creds);
-  await escolherOTipoDoSeed(page, creds.agenda!.tipo_nome);
-  await irParaASemanaIntegra(page);
+test("dragging a card reschedules — and the new time survives the reload", async ({ page }) => {
+  const credentialsLocal1 = readcredentials();
+  await signIn(page, credentialsLocal1);
+  await chooseOtypeOfSeed(page, credentialsLocal1.agenda!.tipo_nome);
+  await irToAweekIntegrates(page);
 
-  // ── o compromisso de trabalho, criado pelo caminho novo ────────────────
-  const respostas: string[] = [];
+  const responses: string[] = [];
   page.on("response", (r) => {
     if (!r.url().includes("/api/v1/agenda/agendamentos")) return;
     void r
       .text()
-      .then((t) => respostas.push(`${r.status()} ${r.request().method()} ${t.slice(0, 300)}`))
+      .then((t) => responses.push(`${r.status()} ${r.request().method()} ${t.slice(0, 300)}`))
       .catch(() => undefined);
   });
 
-  const origem = blocoLivre(page);
+  const origem = blockFree(page);
   const testidOrigem = (await origem.getAttribute("data-testid"))!;
   await origem.click();
   await expect(page.getByTestId("painel-de-marcacao")).toBeVisible({ timeout: 15_000 });
@@ -175,9 +164,9 @@ test("arrastar um card remarca — e o horário novo sobrevive ao reload", async
   await expect(page.getByTestId("ver-na-agenda")).toBeVisible({ timeout: 20_000 });
   await page.keyboard.press("Escape");
 
-  const criado = respostas.find((r) => r.startsWith("201 POST"));
-  const id = criado?.match(/"id":"([0-9a-f-]{36})"/)?.[1];
-  expect(id, `o POST não devolveu id. Respostas:\n${respostas.join("\n")}`).toBeTruthy();
+  const created = responses.find((r) => r.startsWith("201 POST"));
+  const id = created?.match(/"id":"([0-9a-f-]{36})"/)?.[1];
+  expect(id, `o POST não devolveu id. Respostas:\n${responses.join("\n")}`).toBeTruthy();
 
   const card = page.locator(`button:has([data-testid="faixa-${id}"])`);
   await expect(card).toBeVisible({ timeout: 20_000 });
@@ -187,34 +176,28 @@ test("arrastar um card remarca — e o horário novo sobrevive ao reload", async
     "o horário recém-marcado continua sendo oferecido — a grade não reconsultou a disponibilidade",
   ).toHaveAttribute("data-livre", "false", { timeout: 20_000 });
 
-  // ── o alvo: outro bloco livre, no mesmo dia ────────────────────────────
-  const { dia } = horarioDoBloco(testidOrigem);
-  const alvo = page.locator(`[data-testid^="bloco-${dia}-"][data-livre="true"]`).first();
-  await expect(alvo).toBeAttached({ timeout: 15_000 });
-  const testidAlvo = (await alvo.getAttribute("data-testid"))!;
-  const horarioOferecido = /Marcar às (\d{2}:\d{2})/.exec((await alvo.getAttribute("aria-label"))!)![1]!;
+  const { dia: day } = scheduleDoblock(testidOrigem);
+  const target = page.locator(`[data-testid^="bloco-${day}-"][data-livre="true"]`).first();
+  await expect(target).toBeAttached({ timeout: 15_000 });
+  const testidtarget = (await target.getAttribute("data-testid"))!;
+  const scheduleOffered = /Marcar às (\d{2}:\d{2})/.exec((await target.getAttribute("aria-label"))!)![1]!;
   expect(
-    testidAlvo,
+    testidtarget,
     "o alvo do arraste é o mesmo bloco de origem — a semana só tem uma vaga e o caso não prova nada",
   ).not.toBe(testidOrigem);
 
   await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
-  const caixaCard = (await card.boundingBox())!;
-  const caixaAlvo = (await alvo.boundingBox())!;
-  // Sem os dois na tela ao mesmo tempo não há gesto de ponteiro possível — e a
-  // falha diria "o arraste não funciona", que é a acusação errada.
+  const boxCard = (await card.boundingBox())!;
+  const boxtarget = (await target.boundingBox())!;
   expect(
-    caixaCard.y > 0 && caixaAlvo.y > 0,
-    `card (y=${Math.round(caixaCard.y)}) e alvo (y=${Math.round(caixaAlvo.y)}) não estão ` +
+    boxCard.y > 0 && boxtarget.y > 0,
+    `card (y=${Math.round(boxCard.y)}) e alvo (y=${Math.round(boxtarget.y)}) não estão ` +
       "visíveis ao mesmo tempo — o arraste não teria como acontecer nem com o produto certo",
   ).toBe(true);
 
-  // ── o arraste, com o ponteiro de verdade ───────────────────────────────
-  await page.mouse.move(caixaCard.x + caixaCard.width / 2, caixaCard.y + 4);
+  await page.mouse.move(boxCard.x + boxCard.width / 2, boxCard.y + 4);
   await page.mouse.down();
-  // Passos, e não um salto: o limiar de 4px só entra em arraste depois de um
-  // `pointermove` de verdade, e um salto único não desenha o fantasma.
-  await page.mouse.move(caixaAlvo.x + caixaAlvo.width / 2, caixaAlvo.y + 4, { steps: 12 });
+  await page.mouse.move(boxtarget.x + boxtarget.width / 2, boxtarget.y + 4, { steps: 12 });
   await expect(
     page.getByTestId("fantasma-do-arraste"),
     "arrastar não desenhou onde o card cairia — o gesto não está sendo capturado",
@@ -222,13 +205,12 @@ test("arrastar um card remarca — e o horário novo sobrevive ao reload", async
   await page.screenshot({ path: "evidence/calendario/grade-arraste-fantasma.png" });
   await page.mouse.up();
 
-  // ── confirmação ANTES de consumar: remarcar avisa quem está do outro lado ──
-  const confirmacao = page.getByTestId("confirmar-remarcacao");
+  const confirmation = page.getByTestId("confirmar-remarcacao");
   await expect(
-    confirmacao,
+    confirmation,
     "soltar remarcou sem perguntar — o cliente do outro lado recebe aviso de remarcação",
   ).toBeVisible({ timeout: 10_000 });
-  await expect(confirmacao).toContainText(horarioOferecido);
+  await expect(confirmation).toContainText(scheduleOffered);
   await page.screenshot({ path: "evidence/calendario/grade-confirma-antes-de-remarcar.png" });
   await page.getByTestId("confirmar-remarcacao-botao").click();
 
@@ -239,61 +221,60 @@ test("arrastar um card remarca — e o horário novo sobrevive ao reload", async
           `/api/v1/agenda/agendamentos?de=${encodeURIComponent(new Date(Date.now() - 86_400_000).toISOString())}` +
             `&ate=${encodeURIComponent(new Date(Date.now() + 30 * 86_400_000).toISOString())}`,
         );
-        const corpo = (await r.json()) as { data?: Array<{ id: string; iniciaEm: string }> };
-        const alvoNaApi = (corpo.data ?? []).find((a) => a.id === id);
-        return alvoNaApi
-          ? rotuloNoFuso(new Date(alvoNaApi.iniciaEm), creds.agenda!.fuso ?? "UTC")
+        const body = (await r.json()) as { data?: Array<{ id: string; iniciaEm: string }> };
+        const targetInApi = (body.data ?? []).find((a) => a.id === id);
+        return targetInApi
+          ? labelNotimezone(new Date(targetInApi.iniciaEm), credentialsLocal1.agenda!.fuso ?? "UTC")
           : "ausente";
       },
       { timeout: 20_000, message: "o servidor não registrou o horário novo" },
     )
-    .toBe(horarioOferecido);
+    .toBe(scheduleOffered);
 
   await page.reload();
   await expect(page.getByTestId("tela-agenda")).toBeVisible({ timeout: 20_000 });
   await irParaASemanaSeguinte(page);
-  const cardDepois = page.locator(`button:has([data-testid="faixa-${id}"])`);
-  await expect(cardDepois).toHaveAttribute("aria-label", new RegExp(`${horarioOferecido} às`), {
+  const cardafter = page.locator(`button:has([data-testid="faixa-${id}"])`);
+  await expect(cardafter).toHaveAttribute("aria-label", new RegExp(`${scheduleOffered} às`), {
     timeout: 20_000,
   });
 
-  const seletorDoNovoHorario = `[data-testid="bloco-${dia}-${horarioOferecido}"]`;
-  await page.locator(seletorDoNovoHorario).scrollIntoViewIfNeeded();
-  const foraDaFaixa = await distanciaVertical(
+  const selectorDonewSchedule = `[data-testid="bloco-${day}-${scheduleOffered}"]`;
+  await page.locator(selectorDonewSchedule).scrollIntoViewIfNeeded();
+  const outOfRange = await distanciaVertical(
     page,
     `button:has([data-testid="faixa-${id}"])`,
-    seletorDoNovoHorario,
+    selectorDonewSchedule,
   );
   expect(
-    Math.abs(foraDaFaixa),
-    `o card foi remarcado para ${horarioOferecido} e está desenhado ${Math.round(
-      foraDaFaixa,
+    Math.abs(outOfRange),
+    `o card foi remarcado para ${scheduleOffered} e está desenhado ${Math.round(
+      outOfRange,
     )}px fora da faixa daquela hora`,
   ).toBeLessThanOrEqual(2);
 
-  // LIMPEZA, como as irmãs: sem isto cada corrida consome uma vaga da agenda.
-  const apagou = await page.request.delete("/api/v1/agenda/agendamentos", {
+  const erased = await page.request.delete("/api/v1/agenda/agendamentos", {
     data: { id, reason: "limpeza da spec da grade interativa" },
   });
-  expect(apagou.ok(), `a spec não conseguiu cancelar o que criou (${apagou.status()})`).toBe(true);
+  expect(erased.ok(), `a spec não conseguiu cancelar o que criou (${erased.status()})`).toBe(true);
 });
 
-test("arrastar para fora da disponibilidade é RECUSADO e o card volta", async ({ page }) => {
-  const creds = lerCreds();
-  await entrar(page, creds);
-  await escolherOTipoDoSeed(page, creds.agenda!.tipo_nome);
-  await irParaASemanaIntegra(page);
+test("dragging out of availability is REFUSED and the card returns", async ({ page }) => {
+  const credentialsLocal1 = readcredentials();
+  await signIn(page, credentialsLocal1);
+  await chooseOtypeOfSeed(page, credentialsLocal1.agenda!.tipo_nome);
+  await irToAweekIntegrates(page);
 
-  const respostas: string[] = [];
+  const responses: string[] = [];
   page.on("response", (r) => {
     if (!r.url().includes("/api/v1/agenda/agendamentos")) return;
     void r
       .text()
-      .then((t) => respostas.push(`${r.status()} ${r.request().method()} ${t.slice(0, 200)}`))
+      .then((t) => responses.push(`${r.status()} ${r.request().method()} ${t.slice(0, 200)}`))
       .catch(() => undefined);
   });
 
-  const origem = blocoLivre(page);
+  const origem = blockFree(page);
   const testidOrigem = (await origem.getAttribute("data-testid"))!;
   await origem.click();
   await expect(page.getByTestId("painel-de-marcacao")).toBeVisible({ timeout: 15_000 });
@@ -301,54 +282,47 @@ test("arrastar para fora da disponibilidade é RECUSADO e o card volta", async (
   await expect(page.getByTestId("ver-na-agenda")).toBeVisible({ timeout: 20_000 });
   await page.keyboard.press("Escape");
 
-  const id = respostas.find((r) => r.startsWith("201 POST"))?.match(/"id":"([0-9a-f-]{36})"/)?.[1];
-  expect(id, `o POST não devolveu id. Respostas:\n${respostas.join("\n")}`).toBeTruthy();
+  const id = responses.find((r) => r.startsWith("201 POST"))?.match(/"id":"([0-9a-f-]{36})"/)?.[1];
+  expect(id, `o POST não devolveu id. Respostas:\n${responses.join("\n")}`).toBeTruthy();
 
   const card = page.locator(`button:has([data-testid="faixa-${id}"])`);
   await expect(card).toBeVisible({ timeout: 20_000 });
-  const rotuloAntes = (await card.getAttribute("aria-label"))!;
+  const labelbefore = (await card.getAttribute("aria-label"))!;
 
-  const distanciaAoBloco = () =>
+  const distanciaAoblock = () =>
     distanciaVertical(page, `button:has([data-testid="faixa-${id}"])`, `[data-testid="${testidOrigem}"]`);
-  const distanciaAntes = await distanciaAoBloco();
+  const distanciabefore = await distanciaAoblock();
 
-  const bloqueado = blocoBloqueado(page);
+  const blocked = blockBlocked(page);
   await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
-  const caixaCard = (await card.boundingBox())!;
-  const caixaBloqueada = (await bloqueado.boundingBox())!;
+  const boxCard = (await card.boundingBox())!;
+  const boxBlocked = (await blocked.boundingBox())!;
 
-  await page.mouse.move(caixaCard.x + caixaCard.width / 2, caixaCard.y + 4);
+  await page.mouse.move(boxCard.x + boxCard.width / 2, boxCard.y + 4);
   await page.mouse.down();
-  await page.mouse.move(caixaBloqueada.x + caixaBloqueada.width / 2, caixaBloqueada.y + 4, {
+  await page.mouse.move(boxBlocked.x + boxBlocked.width / 2, boxBlocked.y + 4, {
     steps: 12,
   });
-  // O fantasma existe e está marcado como INVÁLIDO — o gesto continua legível,
-  // e a recusa é vista antes de soltar em vez de o card voltar sem explicação.
   await expect(page.getByTestId("fantasma-do-arraste")).toHaveAttribute("data-valido", "false");
   await page.mouse.up();
 
-  // Recusa explícita, com o motivo. E NENHUMA confirmação: remarcar para um
-  // horário fora da disponibilidade publicada não é uma pergunta a fazer.
   await expect(page.getByTestId("remarcacao-recusada")).toBeVisible({ timeout: 10_000 });
   await page.screenshot({ path: "evidence/calendario/grade-arraste-recusado.png" });
   await expect(page.getByTestId("confirmar-remarcacao")).toHaveCount(0);
 
-  // O CARD VOLTOU. Não basta não ter remarcado: o card tem de estar onde
-  // estava, senão a tela mente sobre o estado real.
-  await expect(card).toHaveAttribute("aria-label", rotuloAntes);
+  await expect(card).toHaveAttribute("aria-label", labelbefore);
   expect(
-    Math.abs((await distanciaAoBloco()) - distanciaAntes),
+    Math.abs((await distanciaAoblock()) - distanciabefore),
     "o arraste foi recusado e o card ficou no lugar novo — a tela está mentindo sobre o horário",
   ).toBeLessThanOrEqual(1);
 
-  // E o servidor não foi tocado: nenhum PATCH saiu.
   expect(
-    respostas.filter((r) => r.includes(" PATCH ")),
-    `um destino inválido virou PATCH: ${respostas.join(" | ")}`,
+    responses.filter((r) => r.includes(" PATCH ")),
+    `um destino inválido virou PATCH: ${responses.join(" | ")}`,
   ).toHaveLength(0);
 
-  const apagou = await page.request.delete("/api/v1/agenda/agendamentos", {
+  const erased = await page.request.delete("/api/v1/agenda/agendamentos", {
     data: { id, reason: "limpeza da spec da grade interativa" },
   });
-  expect(apagou.ok(), `a spec não conseguiu cancelar o que criou (${apagou.status()})`).toBe(true);
+  expect(erased.ok(), `a spec não conseguiu cancelar o que criou (${erased.status()})`).toBe(true);
 });

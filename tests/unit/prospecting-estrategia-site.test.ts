@@ -32,46 +32,46 @@ const base: EntradaDaEstrategia = {
   followUpsEnviados: 0,
 };
 
-describe("complementar: a oferta de automação ao lado do site", () => {
-  const FRASE_CRM = "Beyond the website, automated support answers people who reach out after hours, without replacing anyone on the team.";
-  const FRASE_N8N = "Beyond the website, automations remove repetitive work, without replacing anyone on the team.";
+describe("complementary: the automation offer alongside the website", () => {
+  const PHRASE_CRM = "Beyond the website, automated support answers people who reach out after hours, without replacing anyone on the team.";
+  const PHRASE_N_8_N = "Beyond the website, automations remove repetitive work, without replacing anyone on the team.";
 
-  it("agregador (só rede social) com automação de CRM traz a frase do atendimento fora de hora", () => {
+  it("aggregator (social network only) with CRM automation brings the phrase “out of hours service”", () => {
     const e = montarEstrategia({ ...base, classe: "agregador", ofertas: ["site", "automacao_crm"], numAvaliacoes: 20 });
     expect(e.cenario).toBe("Social media only");
-    expect(e.complementar).toBe(FRASE_CRM);
+    expect(e.complementar).toBe(PHRASE_CRM);
   });
 
-  it("automação de N8N traz a frase das automações que tiram o trabalho repetido", () => {
+  it("N8N automation brings the phrase of automations that take away repeated work", () => {
     const e = montarEstrategia({ ...base, classe: "sem-site", ofertas: ["site", "automacao_n8n"], numAvaliacoes: 20 });
-    expect(e.complementar).toBe(FRASE_N8N);
+    expect(e.complementar).toBe(PHRASE_N_8_N);
   });
 
-  it("as duas automações numa só frase, com as duas ideias", () => {
+  it("the two automations in a single sentence, with both ideas", () => {
     const e = montarEstrategia({ ...base, classe: "agregador", ofertas: ["site", "automacao_crm", "automacao_n8n"], numAvaliacoes: 20 });
     expect(e.complementar).toContain("Beyond the website, automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.");
     expect(e.complementar).toContain("Beyond the website, automated support answers people who reach out after hours and automations remove repetitive work, without replacing anyone on the team.");
     expect(e.complementar?.startsWith("Beyond the website")).toBe(true);
   });
 
-  it("só ['site'] não traz complementar", () => {
+  it("only ['site'] does not bring additional", () => {
     expect(montarEstrategia({ ...base, classe: "agregador", ofertas: ["site"], numAvaliacoes: 20 }).complementar).toBeNull();
   });
 
-  it("'Site ok, demanda alta' continua igual: automação já é o ângulo, complementar null", () => {
+  it("'Site ok, high demand' remains the same: automation is already the angle, complement null", () => {
     const e = montarEstrategia({ ...base, classe: "site-ok", ofertas: ["site", "automacao_crm"], numAvaliacoes: 120 });
     expect(e.cenario).toBe("Site OK, high demand");
     expect(e.angulo).toContain("automation");
     expect(e.complementar).toBeNull();
   });
 
-  it("verificação provisória não ganha complementar, mesmo com automação marcada", () => {
+  it("provisional verification does not gain additional, even with automation checked", () => {
     const e = montarEstrategia({ ...base, classe: "fora-do-ar", provisorio: true, ofertas: ["automacao_crm"] });
     expect(e.cenario).toBe("Verification pending");
     expect(e.complementar).toBeNull();
   });
 
-  it("o campo existe em todo ramo, inclusive no 'Site ok' sem volume", () => {
+  it("the field exists in every sector, including the 'Site ok' without volume", () => {
     const e = montarEstrategia({ ...base, classe: "site-ok", ofertas: ["automacao_crm"], numAvaliacoes: 10 });
     expect(e.cenario).toBe("Site OK");
     expect(e.complementar).toBe("Automated support answers people who reach out after hours, without replacing anyone on the team.");
@@ -85,107 +85,107 @@ describe("complementar: a oferta de automação ao lado do site", () => {
     { ofertas: ["automacao_crm"] },
     { ofertas: ["automacao_n8n"] },
     { ofertas: ["automacao_crm", "automacao_n8n"] },
-  ])("automação sem site não anuncia site na frase nova: $ofertas", ({ ofertas }) => {
-    const e = montarEstrategia({ ...base, classe: "agregador", ofertas, numAvaliacoes: 20 });
+  ])("automation without a website does not advertise a website in the new phrase: $offers", ({ ofertas: offers }) => {
+    const e = montarEstrategia({ ...base, classe: "agregador", ofertas: offers, numAvaliacoes: 20 });
     expect(e.complementar).not.toBeNull();
     expect(e.complementar).not.toMatch(/Website/i);
   });
 });
 
-describe("estrategia-site", () => {
-  it("sem-site com Instagram vende complemento, não substituto", () => {
+describe("website strategy", () => {
+  it("no-site with Instagram sells complement, not substitute", () => {
     const e = montarEstrategia(base);
     expect(e.cenario).toBe("No website");
     expect(e.angulo).toContain("Instagram is active — position the website as the complement that captures searchers, never as a replacement for the social network.");
-    // O checklist NÃO vira gancho (#3723): `falta-*` é melhoria, não defeito
-    // medido — e o gancho antigo mandava citar uma delas na primeira mensagem.
+
+
     expect(e.ganchos.join(" ")).not.toContain("Faltas concretas");
     expect(e.ganchos.join(" ")).not.toContain("whatsapp");
     expect(e.objecoes.length).toBeGreaterThan(0);
   });
 
-  it("próximo passo segue o vocabulário de prospecting_candidates.status", () => {
+  it("next step follows the vocabulary of prospecting_candidates.status", () => {
     for (const status of ["new", "queued", "sending"]) {
       expect(montarEstrategia({ ...base, status }).proximoPasso).toMatch(/^Generate the outreach preview, review it in your tone and send it over WhatsApp; when they reply, continue with the strategy above\./);
     }
     expect(montarEstrategia({ ...base, status: "sent" }).proximoPasso).toMatch(/^Lead contacted without reply:/);
-    // Status desconhecido (o Inbox não sabe o do candidato): não afirma contato nenhum.
+
     expect(montarEstrategia({ ...base, status: "" }).proximoPasso).toBe("");
-    // Descartado pela triagem ou com falha: nada de sugerir envio.
+
     for (const status of ["skipped", "failed"]) {
       expect(montarEstrategia({ ...base, status }).proximoPasso).toBe("");
     }
   });
 
-  it("fora-do-ar abre como aviso de cortesia", () => {
+  it("off-air opens as a courtesy notice", () => {
     const e = montarEstrategia({ ...base, classe: "fora-do-ar" });
     expect(e.cenario).toBe("Website down");
     expect(e.angulo).toContain("Open with a courtesy WARNING (it creates gratitude, doesn't feel like a sale) and offer to rebuild it fast.");
   });
 
-  it("site-ok sem automação é prioridade baixa sem objeções", () => {
+  it("site-ok without automation is low priority no objections", () => {
     const e = montarEstrategia({ ...base, classe: "site-ok" });
     expect(e.cenario).toBe("Site OK");
     expect(e.objecoes).toEqual([]);
   });
 
-  it("site-ok com volume alto e automação vira dor de atendimento", () => {
+  it("site-ok with high volume and automation becomes a pain in service", () => {
     const e = montarEstrategia({ ...base, classe: "site-ok", ofertas: ["automacao_crm"] });
     expect(e.cenario).toBe("Site OK, high demand");
     expect(e.angulo).toContain("support — unanswered messages");
   });
 
-  it("default sem ofertas comporta-se como site", () => {
+  it("default without offers behaves like a website", () => {
     const e = montarEstrategia({ ...base, ofertas: [] });
     expect(e.cenario).toBe("No website");
   });
 
-  it("follow-up conta elemento novo e não repete argumento", () => {
+  it("follow-up counts new element and does not repeat argument", () => {
     const e = montarEstrategia({ ...base, status: "contatado", followUpsEnviados: 2 });
     expect(e.proximoPasso).toContain("2 follow-up");
     expect(e.proximoPasso).toContain("a NEW element");
   });
 
-  it("vocabulário por nicho com fallback", () => {
+  it("vocabulary by niche with fallback", () => {
     expect(vocabularioDoNicho("Clínica de Estética")).toBe("patient scheduling");
     expect(vocabularioDoNicho("RESTAURANTE")).toBe("reservations and orders");
     expect(vocabularioDoNicho("nicho estranho")).toContain("nicho estranho");
     expect(normalizarNicho("Clínica")).toBe("clinica");
   });
 
-  it("score espelha a fórmula com motivo", () => {    // nota 5.0 → 40 + 100 aval → 30 + sem-site 30 = 100
+  it("score mirrors the formula with motive", () => {
     expect(pontuarCandidato(5.0, 120, "sem-site")).toEqual({
       valor: 100,
       motivo: "high rating + review volume",
     });
     expect(pontuarCandidato(4.0, 0, "site-ok").valor).toBe(10);
-    // automação pesa avaliações e alivia o site
+
     const auto = pontuarCandidato(4.2, 150, "site-ok", "automacao_crm");
     expect(auto.valor).toBe(8 + 60 + 14);
     expect(pontuarCandidato(null, null, "agregador").motivo).toContain("no website of their own");
   });
 
-  it("provisório não gera ângulo, não é citado e pesa neutro", () => {
+  it("provisional does not generate an angle, is not cited and weighs neutral", () => {
     const e = montarEstrategia({ ...base, classe: "fora-do-ar", provisorio: true });
     expect(e.cenario).toBe("Verification pending");
     expect(e.ganchos).toEqual([]);
-    const dados = montarDadosDeAbordagem(
+    const dataLocal = montarDadosDeAbordagem(
       { name: "Vitta", category: "Estética", address: "Rua X", website: "https://x.com", rating: 5, socials: [] },
       { classe: "fora-do-ar", problemas: ["fora-do-ar"], conteudo_resumo: "x", provisorio: true, verificado_em: "2026-10-10T12:00:00.000Z" },
     );
-    expect(dados["Audit"]).toBeUndefined();
+    expect(dataLocal["Audit"]).toBeUndefined();
     const score = pontuarCandidato(5.0, 120, "fora-do-ar", "site", true);
     expect(score.valor).toBe(40 + 30 + 18);
     expect(score.motivo).toContain("verification pending");
   });
 
-  it("não medido não gera ângulo, não é citado e pesa neutro", () => {
+  it("not measured does not generate an angle, is not quoted and weighs neutral", () => {
     const e = montarEstrategia({ ...base, classe: "nao-medido", problemas: ["medicao-bloqueada"] });
     expect(e.cenario).toBe("Website not measured");
     expect(e.ganchos).toEqual([]);
     expect(e.objecoes).toEqual([]);
     expect(e.angulo).toContain("We couldn't open the site from here (our automated access was blocked or the network is unstable), so there's NO measured fault to mention.");
-    const dados = montarDadosDeAbordagem(
+    const dataLocal = montarDadosDeAbordagem(
       { name: "Vitta", category: "Estética", address: "Rua X", website: "https://x.com", rating: 5, socials: [] },
       {
         classe: "nao-medido",
@@ -195,17 +195,17 @@ describe("estrategia-site", () => {
         verificado_em: "2026-10-10T12:00:00.000Z",
       },
     );
-    // Definitivo, mas NÃO medido: nem o campo Auditoria, nem o resumo raspado.
-    expect(dados["Audit"]).toBeUndefined();
-    expect(dados["Details"]).toBeUndefined();
+
+    expect(dataLocal["Audit"]).toBeUndefined();
+    expect(dataLocal["Details"]).toBeUndefined();
     const score = pontuarCandidato(5.0, 120, "nao-medido", "site");
     expect(score.valor).toBe(40 + 30 + 18);
     expect(score.motivo).not.toContain("website with problems");
     expect(pontuarCandidato(null, null, "nao-medido").motivo).toBe("website not measured");
   });
 
-  it("rótulos cobrem todas as classes e itens (Record fechado)", () => {
-    for (const classe of [
+  it("labels cover all classes and items (Record closed)", () => {
+    for (const classValue of [
       "agregador",
       "sem-site",
       "site-ok",
@@ -214,32 +214,32 @@ describe("estrategia-site", () => {
       "fora-do-ar",
       "nao-medido",
     ] as const) {
-      expect(rotuloDaClasse(classe, (s) => s).length).toBeGreaterThan(0);
+      expect(rotuloDaClasse(classValue, (s) => s).length).toBeGreaterThan(0);
     }
     for (const item of ["whatsapp", "tel", "mailto", "social", "mapa", "fotos", "titulo", "description", "favicon"] as const) {
       expect(rotuloDoItem(item, (s) => s).length).toBeGreaterThan(0);
     }
   });
 
-  it("dados da abordagem mantêm os 6 campos do envio + auditoria", () => {
-    const dados = montarDadosDeAbordagem(
+  it("approach data maintains the 6 sending fields + audit", () => {
+    const dataLocal = montarDadosDeAbordagem(
       { name: "Vitta", category: "Estética", address: "Rua X", website: "https://x.com", rating: 5, socials: ["https://instagram.com/x"] },
       { classe: "fora-do-ar", problemas: ["fora-do-ar"], conteudo_resumo: "Title: Vitta", provisorio: false, verificado_em: "2026-10-10T12:00:00.000Z" },
     );
-    expect(dados["Company"]).toBe("Vitta");
-    expect(dados["Website"]).toBe("https://x.com");
-    expect(dados["Audit"]).toContain("Website down");
-    expect(dados["Audit"]).toContain("checked on 10/10/2026");
-    expect(dados["Details"]).toBe("Title: Vitta");
-    const semSite = montarDadosDeAbordagem(
+    expect(dataLocal["Company"]).toBe("Vitta");
+    expect(dataLocal["Website"]).toBe("https://x.com");
+    expect(dataLocal["Audit"]).toContain("Website down");
+    expect(dataLocal["Audit"]).toContain("checked on 10/10/2026");
+    expect(dataLocal["Details"]).toBe("Title: Vitta");
+    const withoutSite = montarDadosDeAbordagem(
       { name: "V", category: null, address: null, website: null, rating: null, socials: [] },
       null,
     );
-    expect(semSite["Audit"]).toBeUndefined();
+    expect(withoutSite["Audit"]).toBeUndefined();
     expect(instrucaoDeAbordagemFria("Oi", "Q").length).toBeGreaterThan("Oi".length);
   });
 
-  it("ofertas defaultam para site e actions novas validam", () => {
+  it("Default offers for website and new actions validate", () => {
     expect(ofertasDaCampanhaSchema.parse(undefined)).toEqual(["site"]);
     expect(
       prospectingInputSchema.safeParse({ action: "reanalisar_site", id: "00000000-0000-4000-8000-000000000001", candidate_ids: [] }).success,
@@ -273,30 +273,30 @@ describe("estrategia-site", () => {
     expect(cfg.ofertas).toEqual(["site"]);
   });
 
-  it("voz vazia não muda a instrução; com voz, soma o bloco", () => {
-    const semVoz = instrucaoDeAbordagemFria("Oi", "Q");
-    expect(instrucaoDeAbordagemFria("Oi", "Q", "")).toBe(semVoz);
-    const comVoz = instrucaoDeAbordagemFria("Oi", "Q", "Quem envia:\n- Nome: Ana");
-    expect(comVoz.startsWith(semVoz)).toBe(true);
-    expect(comVoz).toContain("Ana");
+  it("empty voice does not change the instruction; with voice, add the block", () => {
+    const withoutVoice = instrucaoDeAbordagemFria("Oi", "Q");
+    expect(instrucaoDeAbordagemFria("Oi", "Q", "")).toBe(withoutVoice);
+    const withVoice = instrucaoDeAbordagemFria("Oi", "Q", "Quem envia:\n- Nome: Ana");
+    expect(withVoice.startsWith(withoutVoice)).toBe(true);
+    expect(withVoice).toContain("Ana");
   });
 
-  it("sobrescrita de vocabulário vence sem quebrar o default", () => {
+  it("Vocabulary overwrite wins without breaking the default", () => {
     const e = montarEstrategia({ ...base, sobrescritaVocabulario: { clinica: "convênios" } });
     expect(e.angulo).toContain("convênios");
-    const sem = montarEstrategia(base);
-    expect(sem.angulo).toContain("Every search with no result is patient scheduling going to the competitor who shows up.");
+    const without = montarEstrategia(base);
+    expect(without.angulo).toContain("Every search with no result is patient scheduling going to the competitor who shows up.");
   });
 });
 
-describe("a estratégia vai para o agente sem carregar conteúdo de terceiro", () => {
-  const EMPRESA = "Clínica Vitta";
-  const ENDERECO = "Rua das Flores, 123 — Centro";
-  const CONTEUDO = "Promoção imperdível de verão";
+describe("the strategy goes to the agent without loading third-party content", () => {
+  const COMPANY = "Clínica Vitta";
+  const ADDRESS = "Rua das Flores, 123 — Centro";
+  const CONTENT = "Promoção imperdível de verão";
   const data = {
-    name: EMPRESA,
+    name: COMPANY,
     category: "Estética",
-    address: ENDERECO,
+    address: ADDRESS,
     website: "https://vitta.test",
     rating: 4.8,
     reviews: 120,
@@ -306,76 +306,76 @@ describe("a estratégia vai para o agente sem carregar conteúdo de terceiro", (
     classe: "fora-do-ar" as const,
     problemas: ["fora-do-ar"],
     checklist: { tem: [], falta: [] },
-    conteudo_resumo: CONTEUDO,
+    conteudo_resumo: CONTENT,
     provisorio: false,
     verificado_em: "2026-10-10T12:00:00.000Z",
   };
 
-  it("D) nem o bloco de estratégia nem a instrução carregam conteúdo publicado por terceiro", () => {
-    const estrategia = estrategiaDoCandidato(data, site, {
+  it("D) neither the strategy block nor the instruction carries content published by a third party", () => {
+    const strategy = estrategiaDoCandidato(data, site, {
       ofertas: ["site"],
       nicho: "clínica",
       status: "new",
     });
-    const bloco = blocoDeEstrategiaParaAgente(estrategia);
-    const instrucao = instrucaoDeAbordagemFria(
+    const block = blocoDeEstrategiaParaAgente(strategy);
+    const instruction = instrucaoDeAbordagemFria(
       "Instrução do operador",
       "Qualificação",
       undefined,
-      estrategia,
+      strategy,
     );
-    for (const sentinela of [EMPRESA, ENDERECO, CONTEUDO]) {
-      expect(bloco, `"${sentinela}" é conteúdo de terceiro e não pertence ao system`).not.toContain(
+    for (const sentinela of [COMPANY, ADDRESS, CONTENT]) {
+      expect(block, `"${sentinela}" é conteúdo de terceiro e não pertence ao system`).not.toContain(
         sentinela,
       );
-      expect(instrucao).not.toContain(sentinela);
+      expect(instruction).not.toContain(sentinela);
     }
-    // E o que o agente PRECISA receber está lá: o cenário e o ângulo.
-    expect(bloco).toContain(estrategia.cenario);
-    expect(instrucao).toContain(estrategia.angulo);
+
+    expect(block).toContain(strategy.cenario);
+    expect(instruction).toContain(strategy.angulo);
   });
 
-  it("o bloco não leva objeções e respeita o teto de 900 caracteres", () => {
-    const estrategia = estrategiaDoCandidato(data, site, {
+  it("the block does not raise objections and respects the 900 character ceiling", () => {
+    const strategy = estrategiaDoCandidato(data, site, {
       ofertas: ["site"],
       nicho: "clínica",
       status: "new",
     });
-    const curta = blocoDeEstrategiaParaAgente({
-      ...estrategia,
+    const short = blocoDeEstrategiaParaAgente({
+      ...strategy,
       ganchos: [],
       objecoes: [{ objecao: "OBJECAO-SENTINELA", resposta: "RESPOSTA-SENTINELA" }],
     });
-    expect(curta).not.toContain("OBJECAO-SENTINELA");
-    expect(curta).not.toContain("RESPOSTA-SENTINELA");
-    const longa = blocoDeEstrategiaParaAgente({
-      ...estrategia,
+    expect(short).not.toContain("OBJECAO-SENTINELA");
+    expect(short).not.toContain("RESPOSTA-SENTINELA");
+    const long = blocoDeEstrategiaParaAgente({
+      ...strategy,
       ganchos: Array.from({ length: 40 }, (_, i) => `gancho longo número ${i} com bastante texto`),
     });
-    expect(longa.length).toBeLessThanOrEqual(900);
+    expect(long.length).toBeLessThanOrEqual(900);
   });
 
-  it("sem estratégia, a instrução é byte a byte a de antes (o par tela×envio não sente)", () => {
+  it("without strategy, the instruction is byte by byte as before (the screen×send pair does not feel)", () => {
     const base = instrucaoDeAbordagemFria("Oi", "Q", "Quem envia:\n- Nome: Ana");
     expect(instrucaoDeAbordagemFria("Oi", "Q", "Quem envia:\n- Nome: Ana", null)).toBe(base);
     expect(instrucaoDeAbordagemFria("Oi", "Q", "Quem envia:\n- Nome: Ana", undefined)).toBe(base);
   });
 
-  it("com estratégia, o bloco SOMA à instrução e preserva a voz do vendedor", () => {
-    const estrategia = estrategiaDoCandidato(data, site, {
+  it("with strategy, the block SUMPS to the instruction and preserves the seller's voice", () => {
+    const strategy = estrategiaDoCandidato(data, site, {
       ofertas: ["site"],
       nicho: "clínica",
       status: "new",
     });
-    const comEstrategia = instrucaoDeAbordagemFria(
+    const withStrategy = instrucaoDeAbordagemFria(
       "Instrução do operador",
       "Qualificação",
       "Voz do vendedor",
-      estrategia,
+      strategy,
     );
-    expect(comEstrategia).toContain("Voz do vendedor");
-    expect(comEstrategia).toContain(estrategia.cenario);
-    expect(comEstrategia.startsWith(instrucaoDeAbordagemFria("Instrução do operador", "Qualificação", "Voz do vendedor"))).toBe(
+    expect(withStrategy).toContain("Voz do vendedor");
+    expect(withStrategy).toContain(strategy.cenario);
+    expect(withStrategy.startsWith(instrucaoDeAbordagemFria("Instrução do operador", "Qualificação", "Voz do vendedor"))).toBe(
       true,
     );
   });

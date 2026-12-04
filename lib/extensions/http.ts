@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import { ExtensionError } from "./errors";
 
-/** Falhas do gestor, separadas das falhas do arquivo/distribuição. */
+
 export class ExtensionServiceError extends Error {
   constructor(
     readonly code: string,
@@ -25,7 +25,7 @@ export class ExtensionServiceError extends Error {
 
 type PlatformCheck = { ok: true; user: AuthUser } | { ok: false; response: Response };
 
-/** Guard de API: o guard de páginas redireciona e não deve virar resposta JSON 500. */
+
 export async function requireExtensionPlatform(): Promise<PlatformCheck> {
   const user = await loadAuthUser();
   if (!user) {
@@ -34,12 +34,12 @@ export async function requireExtensionPlatform(): Promise<PlatformCheck> {
   return requireExtensionPlatformFor(user);
 }
 
-/** O que a REGRA devolve: o usuário, ou o CÓDIGO que a resposta de API traduz. */
+
 export type RegraPlatformAdmin =
   | { ok: true; user: AuthUser }
   | { ok: false; codigo: "forbidden" | "upstream_unavailable" | "mfa_required" };
 
-/** A conferência em si: plataforma, sessão de suporte, escopo `full` e `aal2`. */
+
 export async function regraPlatformAdmin(user: AuthUser): Promise<RegraPlatformAdmin> {
   if (!user.is_platform_admin || user.support) return { ok: false, codigo: "forbidden" };
   const db = await createClient();
@@ -57,21 +57,18 @@ export async function regraPlatformAdmin(user: AuthUser): Promise<RegraPlatformA
   return { ok: true, user };
 }
 
-/**
- * A mesma conferência, para quem já carregou o usuário. Recarregar faria um segundo getUser() pela
- * rede, e uma falha passageira nele viraria 401, lido como "não administra a instalação".
- */
+
 export async function requireExtensionPlatformFor(user: AuthUser): Promise<PlatformCheck> {
-  const regra = await regraPlatformAdmin(user);
-  if (regra.ok) return { ok: true, user: regra.user };
+  const rule = await regraPlatformAdmin(user);
+  if (rule.ok) return { ok: true, user: rule.user };
   const t = (text: string) => traduzir(text, user.idioma);
-  if (regra.codigo === "upstream_unavailable") {
+  if (rule.codigo === "upstream_unavailable") {
     return {
       ok: false,
       response: fail("upstream_unavailable", t("We couldn't confirm the access permission."), 503),
     };
   }
-  if (regra.codigo === "mfa_required") {
+  if (rule.codigo === "mfa_required") {
     return {
       ok: false,
       response: fail(
@@ -99,10 +96,7 @@ export function operationKey(request: Request): string {
   return key.data;
 }
 
-/**
- * Precondição da tela, nunca autoridade. A organização continua vindo do
- * resolvedor canônico;
- */
+
 export function requireExtensionOrganization(request: Request, organizationId: string): void {
   const expected = z.string().uuid().safeParse(request.headers.get("X-Expected-Organization-Id"));
   if (!expected.success) {
@@ -127,7 +121,7 @@ export function extensionId(value: string): string {
   return result.data;
 }
 
-/** O teto alcança os bytes lidos, inclusive quando o cabeçalho mente ou está ausente. */
+
 export async function readExtensionBody(request: Request, maxBytes: number): Promise<Uint8Array> {
   const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
   if (contentType !== "application/json") {

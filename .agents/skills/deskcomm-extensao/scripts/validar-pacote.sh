@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Valida um pacote de extensão contra o schema REAL do host — o mesmo módulo que a
-# instalação usa (lib/extensions/manifest.ts), não uma cópia das regras.
+# Validates an extension package against the host's REAL schema — the same module
+# that the installation uses (lib/extensions/manifest.ts), not a copy of the rules.
 #
 #   bash .agents/skills/deskcomm-extensao/scripts/validar-pacote.sh caminho/do/pacote.json
 #
-# Sai 0 quando o pacote passa por parseManifest() e por checkCompatibility(); sai 1
-# quando é recusado, e imprime o que a entrada de catálogo teria de dizer (sha256 e
-# byte_length) para quem for publicá-lo.
+# Exits with 0 when the package passes parseManifest() and
+# checkCompatibility(); exits with 1 when rejected. Prints the catalog
+# entry's required metadata (sha256 and byte_length) for whoever publishes it.
 set -euo pipefail
 
 pacote="${1:-}"

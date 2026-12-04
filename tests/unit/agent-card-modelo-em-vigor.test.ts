@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { modeloEmVigor } from "@/app/app/ai/agents/_components/AgentCard";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 
-function agente(over: Partial<AgentRow>): AgentRow {
+function agent(over: Partial<AgentRow>): AgentRow {
   return {
     id: "a1",
     organization_id: "org-1",
@@ -25,16 +25,16 @@ function agente(over: Partial<AgentRow>): AgentRow {
   } as AgentRow;
 }
 
-describe("modelo mostrado no cartão do agente", () => {
-  it("não repete o modelo no lugar do provedor", () => {
-    // O defeito literal: sem barra, o `split` devolvia o próprio modelo.
-    expect(modeloEmVigor(agente({ model: "claude-sonnet-4-6" }))).toBe("claude-sonnet-4-6");
+describe("model shown on the agent card", () => {
+  it("does not repeat the model in place of the provider", () => {
+
+    expect(modeloEmVigor(agent({ model: "claude-sonnet-4-6" }))).toBe("claude-sonnet-4-6");
   });
 
-  it("mostra o modelo da versão PUBLICADA, não o do cadastro", () => {
-    // `ai_agents.model` é o valor do cadastro e nunca é atualizado ao publicar.
-    // Quem responde no WhatsApp é o da versão.
-    const a = agente({
+  it("shows the model of the PUBLISHED version, not the one in the registration", () => {
+
+
+    const a = agent({
       model: "claude-sonnet-4-6",
       published_version_id: "v7",
       versao_publicada: { provider: "anthropic", model: "claude-sonnet-5" },
@@ -42,12 +42,12 @@ describe("modelo mostrado no cartão do agente", () => {
     expect(modeloEmVigor(a)).toBe("anthropic · claude-sonnet-5");
   });
 
-  it("mantém provedor · modelo para o rag_bot legado, onde a coluna é a fonte", () => {
-    const a = agente({ kind: "rag_bot", model: "anthropic/claude-sonnet-4-6" });
+  it("maintains provider · model for legacy rag_bot, where column is the source", () => {
+    const a = agent({ kind: "rag_bot", model: "anthropic/claude-sonnet-4-6" });
     expect(modeloEmVigor(a)).toBe("anthropic · claude-sonnet-4-6");
   });
 
-  it("agente sem modelo nenhum não inventa um", () => {
-    expect(modeloEmVigor(agente({ model: "" }))).toBe("—");
+  it("an agent with no model does not invent one", () => {
+    expect(modeloEmVigor(agent({ model: "" }))).toBe("—");
   });
 });

@@ -4,7 +4,7 @@ import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { reconcileAppointment } from "@/lib/agenda/google/sync-executor";
 vi.mock("@/lib/agenda/google/membros", () => ({
-  apenasDeMembrosAtivos: vi.fn(async (_db, rows) => rows),
+  apenasDeMembrosAtivos: vi.fn(async (db, rows) => rows),
 }));
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async () => undefined),
@@ -28,8 +28,8 @@ beforeEach(() => {
       filters.push(v);
       return chain;
     },
-    in: (coluna: string, valores: readonly string[]) => {
-      filters.push(`in:${coluna}=${valores.join(",")}`);
+    in: (column: string, values: readonly string[]) => {
+      filters.push(`in:${column}=${values.join(",")}`);
       return chain;
     },
     gt: () => chain,
@@ -45,26 +45,26 @@ const request = (authorized = true) =>
   new NextRequest("http://localhost/api/v1/cron/agenda-google-push", {
     headers: authorized ? { authorization: "Bearer cron" } : {},
   });
-describe("push usa o executor comum por compromisso", () => {
-  it("publica por organização/id pelo claim comum, sem selecionar conexão incidental", async () => {
+describe("push uses the common executor by commitment", () => {
+  it("publishes by organization/id by common claim, without selecting incidental connection", async () => {
     expect((await GET(request())).status).toBe(200);
     expect(reconcileAppointment).toHaveBeenCalledWith(expect.anything(), org, "appointment");
     expect(filters[0]).toContain("needs_google_push.eq.true");
-    // A cadeia inteira passa pelo dublê: o recorte de status é o mesmo da view
-    // (`calendar_service_google_push_queue`), e é ele que o `.in()` aplica.
+
+
     expect(filters).toContain("in:status=pending,confirmed,cancelled");
   });
-  it("sem conexão/claim disponível não marca sucesso nem audita entrega", async () => {
+  it("no connection/claim available does not mark success or audit delivery", async () => {
     vi.mocked(reconcileAppointment).mockResolvedValue("busy");
     await GET(request());
     expect(audit).not.toHaveBeenCalled();
   });
-  it("cancelamento segue mesma identidade e protocolo do executor", async () => {
+  it("cancellation follows the same identity and protocol as the executor", async () => {
     rows = [{ id: "cancelled", organization_id: org }];
     await GET(request());
     expect(reconcileAppointment).toHaveBeenCalledWith(expect.anything(), org, "cancelled");
   });
-  it("erro do executor é contado com org correta sem fingir sucesso", async () => {
+  it("executor error is counted with correct org without faking success", async () => {
     vi.mocked(reconcileAppointment).mockResolvedValue("failed");
     await GET(request());
     expect(audit).toHaveBeenCalledWith(
@@ -74,7 +74,7 @@ describe("push usa o executor comum por compromisso", () => {
       }),
     );
   });
-  it("ex-membro recusado pelo executor não impede outras organizações e não mistura audit", async () => {
+  it("former member rejected by executor does not impede other organizations and does not mix audit", async () => {
     rows.push({ id: "other", organization_id: "another-org" });
     vi.mocked(reconcileAppointment)
       .mockRejectedValueOnce(new Error("google_owner_unavailable"))
@@ -88,12 +88,12 @@ describe("push usa o executor comum por compromisso", () => {
       }),
     );
   });
-  it("sem segredo é401 antes de DB/efeito", async () => {
+  it("no secret is 401 before DB/effect", async () => {
     expect((await GET(request(false))).status).toBe(401);
     expect(createAdminClient).not.toHaveBeenCalled();
     expect(reconcileAppointment).not.toHaveBeenCalled();
   });
-  it("rodada vazia ou observação sem mudança não audita", async () => {
+  it("empty round or observation without change does not audit", async () => {
     rows = [];
     await GET(request());
     expect(audit).not.toHaveBeenCalled();
@@ -104,14 +104,14 @@ describe("push usa o executor comum por compromisso", () => {
   });
 });
 
-it("ex-membro é excluído antes de entregar o compromisso ao executor/token", async () => {
+it("former member is deleted before delivering commitment to executor/token", async () => {
   vi.mocked(apenasDeMembrosAtivos).mockResolvedValueOnce([]);
   await GET(request());
   expect(reconcileAppointment).not.toHaveBeenCalled();
   expect(audit).not.toHaveBeenCalled();
 });
 
-it("titular redigido durante seleção é terminal sem auditar inação repetida", async () => {
+it("holder drafted during selection is terminal without auditing repeated inaction", async () => {
   vi.mocked(reconcileAppointment).mockResolvedValue("terminal");
   await GET(request());
   await GET(request());

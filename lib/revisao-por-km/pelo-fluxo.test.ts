@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// Adaptação para módulo opcional: aqui o módulo está LIGADO. O caminho
-// desligado (e a contagem de idas ao banco dele) é medido em `modulo.test.ts`.
 vi.mock("@/lib/revisao-por-km/modulo", () => ({
   revisaoPorKmLigada: vi.fn(async () => true),
   revisaoPorKmLigadaComMemo: vi.fn(async () => true),
@@ -10,14 +8,14 @@ vi.mock("@/lib/revisao-por-km/modulo", () => ({
 import { armarProximaRevisaoPeloFluxo } from "@/lib/revisao-por-km/pelo-fluxo";
 import { casaNaData } from "@/lib/automation/gatilho-de-data-do-funil";
 
-const CAMPOS_DO_FUNIL = [
+const FIELDS_OF_PIPELINE = [
   { key: "data_retirada", label: "Data da retirada", type: "date" },
   { key: "km_atual", label: "Km atual", type: "number" },
   { key: "proxima_revisao", label: "Próxima revisão", type: "date" },
 ];
 
 const SETTINGS = {
-  fields: CAMPOS_DO_FUNIL,
+  fields: FIELDS_OF_PIPELINE,
   revisao_por_km: {
     campo_retirada: "data_retirada",
     campo_km: "km_atual",
@@ -28,139 +26,136 @@ const SETTINGS = {
   },
 };
 
-interface Cenario {
+interface Scenario {
   campos: Record<string, unknown>;
   settings: Record<string, unknown>;
   fuso?: string | null;
-  /** Resultado da segunda consulta (a escrita). */
   escreveu?: unknown;
 }
 
-function bancoDe(cenario: Cenario) {
-  const chamadas: Array<{ sql: string; params: unknown[] }> = [];
+function databaseOf(scenario: Scenario) {
+  const calls: Array<{ sql: string; params: unknown[] }> = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
-    chamadas.push({ sql, params });
+    calls.push({ sql, params });
     if (sql.includes("fn_lead_anotar_campos")) {
-      return { rows: [{ campos: cenario.escreveu === undefined ? {} : cenario.escreveu }] };
+      return { rows: [{ campos: scenario.escreveu === undefined ? {} : scenario.escreveu }] };
     }
-    return { rows: [{ campos: cenario.campos, settings: cenario.settings, fuso: cenario.fuso ?? "America/Sao_Paulo" }] };
+    return { rows: [{ campos: scenario.campos, settings: scenario.settings, fuso: scenario.fuso ?? "America/Sao_Paulo" }] };
   });
-  return { db: { query }, chamadas };
+  return { db: { query }, chamadas: calls };
 }
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("armarProximaRevisaoPeloFluxo", () => {
-  it("depois da resposta de km, grava a data prevista pela função do banco", async () => {
-    // 2026-04-01 12:00 UTC = 09:00 em São Paulo: o dia da organização é 1º/abril.
+describe("Schedule next review through the flow", () => {
+  it("After the mileage reply, saves the projected date through the database function", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-04-01T12:00:00Z"));
 
-    const { db, chamadas } = bancoDe({
+    const { db, chamadas: callsLocal } = databaseOf({
       campos: { data_retirada: "2026-01-01", km_atual: "3000" },
       settings: SETTINGS,
       escreveu: { data_retirada: "2026-01-01", km_atual: "3000", proxima_revisao: "2026-10-28" },
     });
 
-    const resultado = await armarProximaRevisaoPeloFluxo(db, {
+    const result = await armarProximaRevisaoPeloFluxo(db, {
       organizationId: "org-1",
       leadId: "lead-1",
       campoGravado: "km_atual",
     });
 
-    expect(resultado).toMatchObject({
+    expect(result).toMatchObject({
       status: "armada",
       data: "2026-10-28",
       campo: "proxima_revisao",
     });
-    const escrita = chamadas.find((c) => c.sql.includes("fn_lead_anotar_campos"));
-    expect(escrita).toBeDefined();
-    expect(escrita!.params).toEqual(["org-1", "lead-1", JSON.stringify({ proxima_revisao: "2026-10-28" })]);
-    // O gatilho de 30 dias alcança a data: o aviso sai em 28/09/2026.
+    const writing = callsLocal.find((c) => c.sql.includes("fn_lead_anotar_campos"));
+    expect(writing).toBeDefined();
+    expect(writing!.params).toEqual(["org-1", "lead-1", JSON.stringify({ proxima_revisao: "2026-10-28" })]);
     expect(casaNaData("2026-10-28", "2026-09-28", 30)).toBe(true);
   });
 
-  it("resposta que não é km não recalcula revisão (nem rearma o aviso)", async () => {
-    const { db, chamadas } = bancoDe({
+  it("A nonmileage reply neither recalculates nor rearms", async () => {
+    const { db, chamadas: callsLocal2 } = databaseOf({
       campos: { data_retirada: "2026-01-01", km_atual: "3000" },
       settings: SETTINGS,
     });
 
-    const resultado = await armarProximaRevisaoPeloFluxo(db, {
+    const resultLocal = await armarProximaRevisaoPeloFluxo(db, {
       organizationId: "org-1",
       leadId: "lead-1",
       campoGravado: "cidade",
     });
 
-    expect(resultado).toEqual({ status: "nenhuma_escrita", motivo: "sem_km", detalhe: "cidade" });
-    expect(chamadas.some((c) => c.sql.includes("fn_lead_anotar_campos"))).toBe(false);
+    expect(resultLocal).toEqual({ status: "nenhuma_escrita", motivo: "sem_km", detalhe: "cidade" });
+    expect(callsLocal2.some((c) => c.sql.includes("fn_lead_anotar_campos"))).toBe(false);
   });
 
-  it("funil sem a configuração: nenhuma escrita", async () => {
-    const { db, chamadas } = bancoDe({
+  it("Unconfigured pipeline performs no writes", async () => {
+    const { db, chamadas: callsLocal3 } = databaseOf({
       campos: { data_retirada: "2026-01-01", km_atual: "3000" },
-      settings: { fields: CAMPOS_DO_FUNIL },
+      settings: { fields: FIELDS_OF_PIPELINE },
     });
 
-    const resultado = await armarProximaRevisaoPeloFluxo(db, {
+    const resultLocal2 = await armarProximaRevisaoPeloFluxo(db, {
       organizationId: "org-1",
       leadId: "lead-1",
       campoGravado: "km_atual",
     });
 
-    expect(resultado).toEqual({ status: "nenhuma_escrita", motivo: "sem_configuracao" });
-    expect(chamadas.some((c) => c.sql.includes("fn_lead_anotar_campos"))).toBe(false);
+    expect(resultLocal2).toEqual({ status: "nenhuma_escrita", motivo: "sem_configuracao" });
+    expect(callsLocal3.some((c) => c.sql.includes("fn_lead_anotar_campos"))).toBe(false);
   });
 
-  it("BORDA km decrescente no fluxo: não grava e preserva a data do card", async () => {
-    const { db, chamadas } = bancoDe({
+  it("BOUNDARY decreasing flow mileage writes nothing and preserves the card date", async () => {
+    const { db, chamadas: callsLocal4 } = databaseOf({
       campos: {
         data_retirada: "2026-01-01",
         km_atual: 9_000,
         proxima_revisao: "2026-10-28",
       },
       settings: {
-        fields: CAMPOS_DO_FUNIL,
+        fields: FIELDS_OF_PIPELINE,
         revisao_por_km: { ...(SETTINGS.revisao_por_km as object), campo_km_da_ultima_revisao: undefined },
       },
     });
 
-    const resultado = await armarProximaRevisaoPeloFluxo(db, {
+    const resultLocal3 = await armarProximaRevisaoPeloFluxo(db, {
       organizationId: "org-1",
       leadId: "lead-1",
       campoGravado: "km_atual",
     });
 
-    expect(resultado.status).toBe("armada");
-    expect(chamadas.some((c) => c.sql.includes("fn_lead_anotar_campos"))).toBe(true);
+    expect(resultLocal3.status).toBe("armada");
+    expect(callsLocal4.some((c) => c.sql.includes("fn_lead_anotar_campos"))).toBe(true);
   });
 
-  it("card fechado/sumido: a função do banco devolve null e nada é anunciado", async () => {
-    const { db } = bancoDe({
+  it("A closed/missing card returns null without announcing anything", async () => {
+    const { db } = databaseOf({
       campos: { data_retirada: "2026-01-01", km_atual: "3000" },
       settings: SETTINGS,
       escreveu: null,
     });
 
-    const resultado = await armarProximaRevisaoPeloFluxo(db, {
+    const resultLocal4 = await armarProximaRevisaoPeloFluxo(db, {
       organizationId: "org-1",
       leadId: "lead-1",
       campoGravado: "km_atual",
     });
 
-    expect(resultado).toEqual({ status: "falhou", motivo: "gravacao_recusada" });
+    expect(resultLocal4).toEqual({ status: "falhou", motivo: "gravacao_recusada" });
   });
 
-  it("negócio que não está mais aberto não é lido", async () => {
+  it("A deal no longer open is not read", async () => {
     const query = vi.fn(async () => ({ rows: [] }));
-    const resultado = await armarProximaRevisaoPeloFluxo({ query }, {
+    const resultLocal5 = await armarProximaRevisaoPeloFluxo({ query }, {
       organizationId: "org-1",
       leadId: "lead-1",
       campoGravado: "km_atual",
     });
 
-    expect(resultado).toEqual({ status: "nenhuma_escrita", motivo: "sem_km" });
+    expect(resultLocal5).toEqual({ status: "nenhuma_escrita", motivo: "sem_km" });
   });
 });

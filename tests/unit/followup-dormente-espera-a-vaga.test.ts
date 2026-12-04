@@ -15,16 +15,16 @@ import { descreveEvento } from "@/lib/followup/eventos-legiveis";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
 import type { EnrollmentRow } from "@/lib/followup/node-handlers";
 
-const AGORA = new Date("2026-10-20T16:37:00.000Z");
-const DIA_MS = 24 * 60 * 60 * 1000;
-/** Os status que ocupam a vaga — é o `where status in (...)` do índice do banco. */
-const STATUS_QUE_OCUPAM_VAGA = new Set(["active", "waiting_reply", "paused_handoff"]);
-const RECUSA_DO_INDICE = {
+const NOW = new Date("2026-10-20T16:37:00.000Z");
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const STATUS_THAT_OCCUPY_SLOT = new Set(["active", "waiting_reply", "paused_handoff"]);
+const REFUSAL_DO_INDEX = {
   code: "23505",
   message: 'duplicate key value violates unique constraint "idx_followup_enrollments_one_live"',
 };
 
-const GRAFO: FlowGraph = {
+const GRAPH: FlowGraph = {
   nodes: [
     {
       id: "espera",
@@ -38,7 +38,7 @@ const GRAFO: FlowGraph = {
   edges: [{ id: "espera-fim", source: "espera", target: "fim", priority: 0, condition: { type: "always" } }],
 };
 
-interface EventoDaTrilha {
+interface EventOfTrail {
   enrollment_id: string;
   node_id: string | null;
   idempotency_key: string | null;
@@ -46,7 +46,7 @@ interface EventoDaTrilha {
   payload: Record<string, unknown>;
 }
 
-function inscricaoDe(id: string, status: EnrollmentRow["status"], maxAttempts: number): EnrollmentRow {
+function registrationOf(id: string, status: EnrollmentRow["status"], maxAttempts: number): EnrollmentRow {
   return {
     id,
     organization_id: "org",
@@ -56,7 +56,7 @@ function inscricaoDe(id: string, status: EnrollmentRow["status"], maxAttempts: n
     conversation_id: null,
     current_node_id: "espera",
     status,
-    next_eval_at: AGORA.toISOString(),
+    next_eval_at: NOW.toISOString(),
     claimed_until: null,
     attempts: 0,
     max_attempts: maxAttempts,
@@ -64,50 +64,50 @@ function inscricaoDe(id: string, status: EnrollmentRow["status"], maxAttempts: n
     steps_taken: 3,
     outcome: null,
     cancel_reason: null,
-    started_at: AGORA.toISOString(),
+    started_at: NOW.toISOString(),
     completed_at: null,
-    updated_at: AGORA.toISOString(),
+    updated_at: NOW.toISOString(),
   };
 }
 
-function loja(opts: {
-  /** O status com que a inscrição DORME. */
+function store(opts: {
+
   status?: EnrollmentRow["status"];
   maxAttempts?: number;
-  /** Quantas inscrições do MESMO contato o tick carrega. */
+
   quantas?: number;
-  /** Quem ocupa a vaga do contato: `null` = livre, `"outro"` = outro fluxo. */
+
   vaga?: string | null;
 } = {}) {
-  let agora = AGORA;
-  let vaga = opts.vaga === undefined ? "outro" : opts.vaga;
+  let now = NOW;
+  let slot = opts.vaga === undefined ? "outro" : opts.vaga;
   const status = opts.status ?? "dormente";
-  const inscricoes: EnrollmentRow[] = Array.from(
+  const enrollments: EnrollmentRow[] = Array.from(
     { length: opts.quantas ?? 1 },
-    (_, i) => inscricaoDe(`enr-${i + 1}`, status, opts.maxAttempts ?? 5),
+    (_, i) => registrationOf(`enr-${i + 1}`, status, opts.maxAttempts ?? 5),
   );
-  // A espera já começou no passo anterior: é o que faz o nó `wait` dar a espera
-  // por vencida, e é o que o motor usa para saber que ela VENCEU.
-  const trilha: EventoDaTrilha[] = inscricoes.map((e) => ({
+
+
+  const trail: EventOfTrail[] = enrollments.map((e) => ({
     enrollment_id: e.id,
     node_id: "espera",
     idempotency_key: "espera:2",
     event_type: "wait_started",
     payload: {},
   }));
-  const avisos = vi.fn(
-    async (_item: { organization_id: string; title: string; body: string; ref_id: string }) => undefined,
+  const notices = vi.fn(
+    async (item: { organization_id: string; title: string; body: string; ref_id: string }) => undefined,
   );
   const db: AdminClient = {
     async claimDueEnrollments() {
-      return inscricoes
-        .filter((e) => e.next_eval_at !== null && Date.parse(e.next_eval_at) <= agora.getTime())
+      return enrollments
+        .filter((e) => e.next_eval_at !== null && Date.parse(e.next_eval_at) <= now.getTime())
         .map((e) => ({ ...e }));
     },
-    loadFlowGraph: async () => GRAFO,
+    loadFlowGraph: async () => GRAPH,
     loadLeadFacts: async () => ({ lead_stage: null, tags: [] }),
     loadEnrollmentEvents: async (id) =>
-      trilha
+      trail
         .filter((e) => e.enrollment_id === id)
         .map((e) => ({
           node_id: e.node_id,
@@ -117,16 +117,16 @@ function loja(opts: {
         })),
     loadLastInboundBody: async () => null,
     async insertEnrollmentEvent(e) {
-      // A chave é a trava do banco (`idx_followup_events_idem`): o insert
-      // repetido é ignorado, e o motor lê isso como "replay".
+
+
       if (
-        trilha.some(
+        trail.some(
           (x) => x.enrollment_id === e.enrollment_id && x.idempotency_key === e.idempotency_key,
         )
       ) {
         return { inserted: false };
       }
-      trilha.push({
+      trail.push({
         enrollment_id: e.enrollment_id,
         node_id: e.node_id,
         idempotency_key: e.idempotency_key,
@@ -135,59 +135,59 @@ function loja(opts: {
       });
       return { inserted: true };
     },
-    async updateEnrollment(id, _org, patch) {
-      // O que o `fn_followup_patch` faz: recusa levar a inscrição a um status que
-      // ocupa vaga quando outra inscrição do contato já ocupa a dela.
-      if (patch.status !== undefined && STATUS_QUE_OCUPAM_VAGA.has(patch.status)) {
-        if (vaga !== null && vaga !== id) throw erroDoPatch(RECUSA_DO_INDICE);
-        vaga = id;
+    async updateEnrollment(id, org, patch) {
+
+
+      if (patch.status !== undefined && STATUS_THAT_OCCUPY_SLOT.has(patch.status)) {
+        if (slot !== null && slot !== id) throw erroDoPatch(REFUSAL_DO_INDEX);
+        slot = id;
       }
-      Object.assign(inscricoes.find((e) => e.id === id)!, patch);
+      Object.assign(enrollments.find((e) => e.id === id)!, patch);
     },
     loadFlowPointerName: async () => "Prospecção · abordagem por IA",
-    insertDeadInboxItem: avisos,
+    insertDeadInboxItem: notices,
     persistirRespostaFollowup: async () => undefined,
   };
-  const tick = () => runFollowupTick({ db, clock: () => agora, enqueueJob: async () => undefined });
+  const tick = () => runFollowupTick({ db, clock: () => now, enqueueJob: async () => undefined });
   return {
-    inscricoes,
-    trilha,
-    avisos,
+    inscricoes: enrollments,
+    trilha: trail,
+    avisos: notices,
     tick,
-    inscricao: (id = "enr-1") => inscricoes.find((e) => e.id === id)!,
-    eventosDe: (id = "enr-1") => trilha.filter((e) => e.enrollment_id === id),
+    inscricao: (id = "enr-1") => enrollments.find((e) => e.id === id)!,
+    eventosDe: (id = "enr-1") => trail.filter((e) => e.enrollment_id === id),
     eventosDoTipo: (eventType: string, id = "enr-1") =>
-      trilha.filter((e) => e.enrollment_id === id && e.event_type === eventType),
-    /** Leva o relógio adiante — o adiamento só acontece quando o tempo passa. */
+      trail.filter((e) => e.enrollment_id === id && e.event_type === eventType),
+
     passarPara: (ms: number) => {
-      agora = new Date(agora.getTime() + ms);
+      now = new Date(now.getTime() + ms);
     },
-    /** O outro acompanhamento termina: a vaga do contato fica livre. */
+
     liberarVaga: () => {
-      vaga = null;
+      slot = null;
     },
-    /** Semeia a espera que já está na trilha (o `desde` de um adiamento antigo). */
-    semearEspera: (desdeISO: string, id = "enr-1") => {
-      trilha.push({
+
+    semearEspera: (sinceISO: string, id = "enr-1") => {
+      trail.push({
         enrollment_id: id,
         node_id: "espera",
         idempotency_key: "espera:3:vaga_ocupada",
         event_type: "waiting_for_taken_slot",
-        payload: { desde: desdeISO, reavaliar_em: desdeISO },
+        payload: { desde: sinceISO, reavaliar_em: sinceISO },
       });
     },
   };
 }
 
-describe("a dormente acorda e encontra outro fluxo no contato", () => {
-  it("⭐ adia: continua dormente, volta a tentar em 1 h, sem gastar tentativa e sem aviso na Central", async () => {
-    const l = loja({ status: "dormente" });
+describe("the sleeper wakes up and finds another flow in contact", () => {
+  it("⭐ postpone: remains dormant, try again in 1 hour, without wasting an attempt and without warning at the Center", async () => {
+    const l = store({ status: "dormente" });
     await l.tick();
 
     const e = l.inscricao();
     expect(e.status).toBe("dormente");
     expect(e.next_eval_at).toBe(
-      new Date(AGORA.getTime() + INTERVALO_DA_VAGA_OCUPADA_MS).toISOString(),
+      new Date(NOW.getTime() + INTERVALO_DA_VAGA_OCUPADA_MS).toISOString(),
     );
     expect(e.attempts).toBe(0);
     expect(e.last_error).toBeNull();
@@ -197,16 +197,16 @@ describe("a dormente acorda e encontra outro fluxo no contato", () => {
 
     const esperas = l.eventosDoTipo("waiting_for_taken_slot");
     expect(esperas).toHaveLength(1);
-    expect(esperas[0]!.payload.desde).toBe(AGORA.toISOString());
+    expect(esperas[0]!.payload.desde).toBe(NOW.toISOString());
     expect(esperas[0]!.payload.reavaliar_em).toBe(
-      new Date(AGORA.getTime() + INTERVALO_DA_VAGA_OCUPADA_MS).toISOString(),
+      new Date(NOW.getTime() + INTERVALO_DA_VAGA_OCUPADA_MS).toISOString(),
     );
   });
 
-  it("⭐ com as tentativas no limite, continua adiando (o desfecho medido era `dead`)", async () => {
-    // `max_attempts: 0` põe a PRIMEIRA falha no `markDead` — o caminho antigo
-    // abriria aqui o aviso "Um fluxo de follow-up parou de tentar".
-    const l = loja({ status: "dormente", maxAttempts: 0 });
+  it("⭐ with attempts at the limit, continues to postpone (the measured outcome was `dead`)", async () => {
+
+
+    const l = store({ status: "dormente", maxAttempts: 0 });
     await l.tick();
 
     expect(l.inscricao().status).toBe("dormente");
@@ -214,30 +214,30 @@ describe("a dormente acorda e encontra outro fluxo no contato", () => {
     expect(l.avisos).not.toHaveBeenCalled();
   });
 
-  it("adiar de novo não repete o evento, e o `desde` do primeiro continua valendo", async () => {
-    const l = loja({ status: "dormente" });
+  it("Postponing again does not repeat the event, and the `desde` of the first one continues to be valid", async () => {
+    const l = store({ status: "dormente" });
     await l.tick();
-    const primeiro = l.eventosDoTipo("waiting_for_taken_slot")[0]!;
+    const first = l.eventosDoTipo("waiting_for_taken_slot")[0]!;
 
     l.passarPara(INTERVALO_DA_VAGA_OCUPADA_MS);
     await l.tick();
 
     const esperas = l.eventosDoTipo("waiting_for_taken_slot");
     expect(esperas).toHaveLength(1);
-    expect(esperas[0]!.payload.desde).toBe(primeiro.payload.desde);
+    expect(esperas[0]!.payload.desde).toBe(first.payload.desde);
     expect(l.inscricao().status).toBe("dormente");
     expect(l.inscricao().next_eval_at).toBe(
-      new Date(AGORA.getTime() + 2 * INTERVALO_DA_VAGA_OCUPADA_MS).toISOString(),
+      new Date(NOW.getTime() + 2 * INTERVALO_DA_VAGA_OCUPADA_MS).toISOString(),
     );
     expect(l.avisos).not.toHaveBeenCalled();
   });
 
-  it("⭐ com a vaga livre, a MESMA inscrição retoma e avança (sem repetir o evento de avanço)", async () => {
-    const l = loja({ status: "dormente" });
+  it("⭐ with the vacancy free, the SAME registration resumes and advances (without repeating the advancement event)", async () => {
+    const l = store({ status: "dormente" });
     await l.tick();
     expect(l.inscricao().status).toBe("dormente");
 
-    // O outro acompanhamento termina; a inscrição volta a ser devida.
+
     l.liberarVaga();
     l.passarPara(INTERVALO_DA_VAGA_OCUPADA_MS);
     await l.tick();
@@ -246,23 +246,23 @@ describe("a dormente acorda e encontra outro fluxo no contato", () => {
     expect(e.current_node_id).toBe("fim");
     expect(e.status).toBe("active");
     expect(e.cancel_reason).toBeNull();
-    // O `node_advanced` do passo JÁ estava gravado do tick que adiou — a
-    // retomada passa pelo replay, e não repete o avanço.
+
+
     expect(l.eventosDoTipo("node_advanced")).toHaveLength(1);
     expect(l.eventosDoTipo("waiting_for_taken_slot")).toHaveLength(1);
     expect(l.avisos).not.toHaveBeenCalled();
   });
 
-  it("duas dormentes do MESMO contato no mesmo tick: uma avança, a outra adia, e nenhuma morre", async () => {
-    const l = loja({ status: "dormente", quantas: 2, vaga: null });
+  it("two sleepers of the SAME contact on the same tick: one advances, the other delays, and neither dies", async () => {
+    const l = store({ status: "dormente", quantas: 2, vaga: null });
     await l.tick();
 
-    const [primeira, segunda] = l.inscricoes;
-    expect(primeira!.status).toBe("active");
-    expect(primeira!.current_node_id).toBe("fim");
-    expect(segunda!.status).toBe("dormente");
-    expect(segunda!.next_eval_at).toBe(
-      new Date(AGORA.getTime() + INTERVALO_DA_VAGA_OCUPADA_MS).toISOString(),
+    const [firstLocal, second] = l.inscricoes;
+    expect(firstLocal!.status).toBe("active");
+    expect(firstLocal!.current_node_id).toBe("fim");
+    expect(second!.status).toBe("dormente");
+    expect(second!.next_eval_at).toBe(
+      new Date(NOW.getTime() + INTERVALO_DA_VAGA_OCUPADA_MS).toISOString(),
     );
 
     for (const e of l.inscricoes) {
@@ -276,54 +276,54 @@ describe("a dormente acorda e encontra outro fluxo no contato", () => {
     expect(l.avisos).not.toHaveBeenCalled();
   });
 
-  it("⭐ depois de 7 dias esperando, desiste COM aviso na Central", async () => {
-    const l = loja({ status: "dormente" });
-    l.semearEspera(new Date(AGORA.getTime() - 8 * DIA_MS).toISOString());
+  it("⭐ after waiting 7 days, give up WITH notice at the Center", async () => {
+    const l = store({ status: "dormente" });
+    l.semearEspera(new Date(NOW.getTime() - 8 * DAY_MS).toISOString());
     await l.tick();
 
     const e = l.inscricao();
     expect(e.status).toBe("cancelled");
     expect(e.cancel_reason).toBe(MOTIVO_DA_VAGA_OCUPADA_DEMAIS);
     expect(e.next_eval_at).toBeNull();
-    expect(e.completed_at).toBe(AGORA.toISOString());
+    expect(e.completed_at).toBe(NOW.toISOString());
 
     expect(l.avisos).toHaveBeenCalledTimes(1);
-    const aviso = l.avisos.mock.calls[0]![0];
-    expect(aviso.title).toBe("A scheduled follow-up couldn't be sent");
-    expect(aviso.body).toContain("Prospecção · abordagem por IA");
-    expect(aviso.body).toContain("The flow \"Prospecção · abordagem por IA\" waited 7 days for this contact's other follow-up to finish, and the sending was canceled (enrollment");
-    expect(aviso.body).toContain("enrollment enr-1");
-    expect(aviso.body).toContain("Reach the contact another way if it still makes sense.");
+    const notice = l.avisos.mock.calls[0]![0];
+    expect(notice.title).toBe("A scheduled follow-up couldn't be sent");
+    expect(notice.body).toContain("Prospecção · abordagem por IA");
+    expect(notice.body).toContain("The flow \"Prospecção · abordagem por IA\" waited 7 days for this contact's other follow-up to finish, and the sending was canceled (enrollment");
+    expect(notice.body).toContain("enrollment enr-1");
+    expect(notice.body).toContain("Reach the contact another way if it still makes sense.");
 
     expect(l.eventosDoTipo("gave_up_taken_slot")).toHaveLength(1);
-    // A espera não foi repetida: a trilha tem UM registro do começo da espera.
+
     expect(l.eventosDoTipo("waiting_for_taken_slot")).toHaveLength(1);
   });
 
-  it("a fronteira do limite é o limite: um minuto antes, ainda adia", async () => {
-    const quase = loja({ status: "dormente" });
-    quase.semearEspera(
-      new Date(AGORA.getTime() - (LIMITE_DA_VAGA_OCUPADA_MS - 60_000)).toISOString(),
+  it("the border of the limit is the limit: a minute before, it still postpones", async () => {
+    const almost = store({ status: "dormente" });
+    almost.semearEspera(
+      new Date(NOW.getTime() - (LIMITE_DA_VAGA_OCUPADA_MS - 60_000)).toISOString(),
     );
-    await quase.tick();
+    await almost.tick();
 
-    expect(quase.inscricao().status).toBe("dormente");
-    expect(quase.inscricao().cancel_reason).toBeNull();
-    expect(quase.avisos).not.toHaveBeenCalled();
+    expect(almost.inscricao().status).toBe("dormente");
+    expect(almost.inscricao().cancel_reason).toBeNull();
+    expect(almost.avisos).not.toHaveBeenCalled();
 
-    const noLimite = loja({ status: "dormente" });
-    noLimite.semearEspera(
-      new Date(AGORA.getTime() - LIMITE_DA_VAGA_OCUPADA_MS).toISOString(),
+    const inLimit = store({ status: "dormente" });
+    inLimit.semearEspera(
+      new Date(NOW.getTime() - LIMITE_DA_VAGA_OCUPADA_MS).toISOString(),
     );
-    await noLimite.tick();
+    await inLimit.tick();
 
-    expect(noLimite.inscricao().status).toBe("cancelled");
-    expect(noLimite.inscricao().cancel_reason).toBe(MOTIVO_DA_VAGA_OCUPADA_DEMAIS);
-    expect(noLimite.avisos).toHaveBeenCalledTimes(1);
+    expect(inLimit.inscricao().status).toBe("cancelled");
+    expect(inLimit.inscricao().cancel_reason).toBe(MOTIVO_DA_VAGA_OCUPADA_DEMAIS);
+    expect(inLimit.avisos).toHaveBeenCalledTimes(1);
   });
 
-  it("a mesma recusa numa inscrição que JÁ estava viva continua falha com retentativa", async () => {
-    const l = loja({ status: "active" });
+  it("the same refusal on an application that was ALREADY alive continues to fail with a retry", async () => {
+    const l = store({ status: "active" });
     await l.tick();
 
     const e = l.inscricao();
@@ -334,29 +334,29 @@ describe("a dormente acorda e encontra outro fluxo no contato", () => {
   });
 });
 
-describe("só a recusa do índice de vaga vira o erro tipado", () => {
+describe("only the refusal of the vacancy index becomes the typed error", () => {
   it("23505 em idx_followup_enrollments_one_live → VagaDoContatoOcupadaError", () => {
-    expect(erroDoPatch(RECUSA_DO_INDICE)).toBeInstanceOf(VagaDoContatoOcupadaError);
+    expect(erroDoPatch(REFUSAL_DO_INDEX)).toBeInstanceOf(VagaDoContatoOcupadaError);
   });
 
-  it("23505 de OUTRO índice continua erro comum", () => {
+  it("23505 OTHER index continues common error", () => {
     const e = erroDoPatch({ code: "23505", message: 'duplicate key value violates unique constraint "outro_indice"' });
     expect(e).not.toBeInstanceOf(VagaDoContatoOcupadaError);
     expect(e.message).toContain("outro_indice");
   });
 
-  it("erro sem código continua erro comum, com a mensagem original", () => {
+  it("error without code remains common error, with the original message", () => {
     const e = erroDoPatch({ message: "connection reset" });
     expect(e).not.toBeInstanceOf(VagaDoContatoOcupadaError);
     expect(e.message).toBe("connection reset");
   });
 });
 
-describe("a trilha do acompanhamento diz o que está acontecendo", () => {
+describe("the accompaniment track tells you what's going on", () => {
 
-  it("a espera diz que tenta de novo a cada hora, por até 7 dias", () => {
+  it("wait says try again every hour, for up to 7 days", () => {
     const r = descreveEvento(
-      { id: "e1", node_id: "espera", event_type: "waiting_for_taken_slot", payload: {}, created_at: AGORA.toISOString() },
+      { id: "e1", node_id: "espera", event_type: "waiting_for_taken_slot", payload: {}, created_at: NOW.toISOString() },
       {},
       "pt-BR",
     );
@@ -364,9 +364,9 @@ describe("a trilha do acompanhamento diz o que está acontecendo", () => {
     expect(r.detalhe).toBe("tries again every hour, for up to 7 days");
   });
 
-  it("a desistência diz que o outro acompanhamento ocupou o contato por 7 dias", () => {
+  it("the withdrawal says that the other follow-up occupied the contact for 7 days", () => {
     const r = descreveEvento(
-      { id: "e1", node_id: "espera", event_type: "gave_up_taken_slot", payload: {}, created_at: AGORA.toISOString() },
+      { id: "e1", node_id: "espera", event_type: "gave_up_taken_slot", payload: {}, created_at: NOW.toISOString() },
       {},
       "pt-BR",
     );
@@ -374,10 +374,10 @@ describe("a trilha do acompanhamento diz o que está acontecendo", () => {
   });
 });
 
-describe("o motivo do cancelamento sai no idioma de quem lê", () => {
+describe("the reason for cancellation is written in the language of those who read it", () => {
 
-  it("a tela do acompanhamento passa o motivo pelo tradutor, e não o mostra cru", () => {
-    const fonte = readFileSync("app/app/ai/followups/enrollments/[id]/_components/DossieDoFollowup.tsx", "utf8");
-    expect(fonte).toMatch(/\{t\("Reason"\)\}: \{t\(data\.cancel_reason\)\}/);
+  it("the accompaniment screen passes the motif through the translator, and does not show it raw", () => {
+    const source = readFileSync("app/app/ai/followups/enrollments/[id]/_components/DossieDoFollowup.tsx", "utf8");
+    expect(source).toMatch(/\{t\("Reason"\)\}: \{t\(data\.cancel_reason\)\}/);
   });
 });

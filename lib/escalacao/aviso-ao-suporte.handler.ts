@@ -1,7 +1,4 @@
-/**
- * Adapter fino que pluga `aplicaAvisoDeCaso` (`./aviso-ao-suporte.ts`) no
- * dispatcher genérico do `event_log` — mesmo padrão de …
- */
+
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { audit } from "@/lib/audit";
 import { criarPacingDoCanal } from "@/lib/agent-engine/pacing/ledger-supabase";
@@ -26,26 +23,26 @@ export const avisoDeCasoAoSuporteHandler: EventHandler = {
   async handle(row): Promise<HandlerResult> {
     try {
       const admin = createAdminClient();
-      const desfecho = await aplicaAvisoDeCaso(
+      const outcome = await aplicaAvisoDeCaso(
         {
           db: createSupabaseAvisoDb(admin),
-          // O transporte é resolvido em `lib/channels/` — este arquivo nunca
-          // conhece provedor.
+
+
           transporte: await criarTransporteDoAviso(admin),
           pacing: await criarPacingDoCanal(admin),
           clock: () => new Date(),
           urlPublica: env.NEXT_PUBLIC_APP_URL,
           origemDoDreno,
-          audita: (entrada) => {
-            // Fire-and-forget, como todo audit do produto: a trilha nunca pode
-            // segurar o efeito que ela registra.
+          audita: (input) => {
+
+
             void audit({
-              action: entrada.action,
-              organizationId: entrada.organizationId,
+              action: input.action,
+              organizationId: input.organizationId,
               resourceType: "agent_case",
-              resourceId: entrada.caseId,
+              resourceId: input.caseId,
               bypassedRls: true,
-              metadata: entrada.metadata,
+              metadata: input.metadata,
             });
           },
         },
@@ -53,9 +50,9 @@ export const avisoDeCasoAoSuporteHandler: EventHandler = {
       );
       return {
         consumer_key: AVISO_DE_CASO_HANDLER_KEY,
-        status: desfecho.status,
-        ...(desfecho.retry_at ? { retry_at: desfecho.retry_at } : {}),
-        detail: desfecho.detail,
+        status: outcome.status,
+        ...(outcome.retry_at ? { retry_at: outcome.retry_at } : {}),
+        detail: outcome.detail,
       };
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
@@ -64,10 +61,7 @@ export const avisoDeCasoAoSuporteHandler: EventHandler = {
   },
 };
 
-/**
- * O transporte, montado a partir do canal — sem nome de provedor fora de
- * `lib/channels/`.
- */
+
 export async function criarTransporteDoAviso(
   admin: ReturnType<typeof createAdminClient>,
 ): Promise<TransporteDoAviso> {
@@ -75,69 +69,69 @@ export async function criarTransporteDoAviso(
     "@/lib/channels"
   );
 
-  /** Uma leitura por canal, memoizada pelo id. */
+
   const refs = new Map<string, { provider: string; sessionRef: string } | null>();
-  async function refDoCanal(organizationId: string, canalId: string) {
-    const chave = `${organizationId}:${canalId}`;
-    if (refs.has(chave)) return refs.get(chave) ?? null;
+  async function refOfChannel(organizationId: string, channelId: string) {
+    const keyLocal = `${organizationId}:${channelId}`;
+    if (refs.has(keyLocal)) return refs.get(keyLocal) ?? null;
     // ⚠️ `organization_id` filtrado À MÃO: o client é o de service role, que
     // BYPASSA a RLS. A organização vem da linha do `event_log`, não de um corpo.
     const { data } = await admin
       .from("channel_sessions")
       .select(CHANNEL_SESSION_REF_COLUMNS)
       .eq("organization_id", organizationId)
-      .eq("id", canalId)
+      .eq("id", channelId)
       .maybeSingle();
-    const linha = data as Parameters<typeof resolveSessionRef>[0] | null;
-    const resolvido = linha
-      ? { provider: linha.provider, sessionRef: resolveSessionRef(linha) }
+    const rowLocal = data as Parameters<typeof resolveSessionRef>[0] | null;
+    const resolved = rowLocal
+      ? { provider: rowLocal.provider, sessionRef: resolveSessionRef(rowLocal) }
       : null;
-    refs.set(chave, resolvido);
-    return resolvido;
+    refs.set(keyLocal, resolved);
+    return resolved;
   }
 
   return {
-    async configurado(organizationId, canal) {
-      const ref = await refDoCanal(organizationId, canal.id);
+    async configurado(organizationId, channel) {
+      const ref = await refOfChannel(organizationId, channel.id);
       if (!ref) return false;
       return getAdapter(ref.provider as never).isConfigured();
     },
 
-    async resolveDestino(organizationId, canal, telefone) {
-      const ref = await refDoCanal(organizationId, canal.id);
+    async resolveDestino(organizationId, channelLocal, phone) {
+      const ref = await refOfChannel(organizationId, channelLocal.id);
       if (!ref) return null;
-      // O CHECK do banco já garantiu E.164 com `+` — ou o `chatId` de um grupo
-      // (`…@g.us`, aviso de agendamento).
-      const ehGrupo = telefone.endsWith("@g.us");
+
+
+      const isGroupLocal = phone.endsWith("@g.us");
       return getAdapter(ref.provider as never).resolveRecipient({
-        isGroup: ehGrupo,
-        groupChatId: ehGrupo ? telefone : null,
-        phoneNumber: telefone,
+        isGroup: isGroupLocal,
+        groupChatId: isGroupLocal ? phone : null,
+        phoneNumber: phone,
         waIdentity: null,
         waLid: null,
       });
     },
 
-    async envia(organizationId, canal, to, body, opcoes) {
-      const ref = await refDoCanal(organizationId, canal.id);
+    async envia(organizationId, channelLocal2, to, body, options) {
+      const ref = await refOfChannel(organizationId, channelLocal2.id);
       if (!ref) throw new Error("canal_sem_referencia_de_transporte");
-      // TRANSPORTE DIRETO, fora do `sendMessageHandler`: o aviso NÃO nasce como
-      // linha em `messages`.
-      const modelo = opcoes?.modelo;
-      if (modelo) {
-        const [{ enviarModeloDireto }, { umaLinhaParaOModelo }] = await Promise.all([
+
+
+      const model = options?.modelo;
+      if (model) {
+        const [{ enviarModeloDireto: sendModelDirect }, { umaLinhaParaOModelo: oneRowForOModel }] = await Promise.all([
           import("@/lib/channels/modelo-direto"),
           import("@/lib/escalacao/modelo-do-aviso"),
         ]);
-        return enviarModeloDireto(admin, {
+        return sendModelDirect(admin, {
           organizationId,
-          channelSessionId: canal.id,
+          channelSessionId: channelLocal2.id,
           provider: ref.provider,
           sessionRef: ref.sessionRef,
           to,
-          name: modelo.name,
-          language: modelo.language,
-          values: { [modelo.chave]: umaLinhaParaOModelo(body) },
+          name: model.name,
+          language: model.language,
+          values: { [model.chave]: oneRowForOModel(body) },
         });
       }
       return getAdapter(ref.provider as never).send({

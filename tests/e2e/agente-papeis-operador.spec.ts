@@ -6,36 +6,34 @@ import { test, expect, esperarARevelacaoNasCargas, type Browser, type Page } fro
 import { loginComoAdmin, lerCreds, type CredsE2E } from "./helpers/login-admin";
 
 import { CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA } from "@/lib/ai/guardrails/lista-de-conferencia";
-let creds: CredsE2E = lerCreds();
+let credentials: CredsE2E = lerCreds();
 
 test.use({ locale: "pt-BR" });
 
-// Mesmo orçamento dos vizinhos: o login pode disparar uma re-semeadura de
-// credenciais quando outra sessão rotaciona o fator TOTP deste banco.
 test.describe.configure({ timeout: 240_000 });
 
 test.beforeAll(() => {
   execFileSync("npx", ["tsx", "scripts/seed-e2e-capacidades.ts"], { stdio: "inherit" });
-  creds = lerCreds();
+  credentials = lerCreds();
 });
 
 test.describe.configure({ mode: "serial" });
 
-let pagina: Page;
+let page: Page;
 
 test.beforeAll(async ({ browser }: { browser: Browser }) => {
-  const contexto = await browser.newContext({ locale: "pt-BR" });
-  contexto.on("page", esperarARevelacaoNasCargas);
-  pagina = await contexto.newPage();
-  creds = await loginComoAdmin(pagina, creds);
+  const context = await browser.newContext({ locale: "pt-BR" });
+  context.on("page", esperarARevelacaoNasCargas);
+  page = await context.newPage();
+  credentials = await loginComoAdmin(page, credentials);
 });
 
 test.afterAll(async () => {
-  await pagina?.context().close();
+  await page?.context().close();
 });
 
-function agenteDeTeste(): string {
-  const id = creds.capacidades?.agent_id;
+function agentOfTeste(): string {
+  const id = credentials.capacidades?.agent_id;
   if (id === undefined || id === "") {
     throw new Error(
       "`.e2e-creds.json` sem `capacidades.agent_id` — o beforeAll deveria ter semeado. " +
@@ -45,158 +43,145 @@ function agenteDeTeste(): string {
   return id;
 }
 
-/** Abre o agente semeado e vai para a aba do papel que organiza o sistema. */
-async function abrirAbaDoOperador(): Promise<void> {
-  await pagina.goto(`/app/ai/agents/${agenteDeTeste()}`);
+async function abrirtabOfOperador(): Promise<void> {
+  await page.goto(`/app/ai/agents/${agentOfTeste()}`);
 
-  const caixasPendentes = await pagina.evaluate(
+  const boxspending = await page.evaluate(
     () => document.querySelectorAll('div[hidden][id^="S:"]').length,
   );
   expect(
-    caixasPendentes,
+    boxspending,
     "a caixa do streaming SSR sobrou depois do goto — a espera da revelação não valeu",
   ).toBe(0);
 
-  await pagina.getByTestId("papel-operacao").click();
+  await page.getByTestId("papel-operacao").click();
 }
 
-test.describe("A aba do papel que organiza o sistema", () => {
-  test("os TRÊS papéis aparecem, e os nomes dizem o que cada um faz", async () => {
-    await pagina.goto(`/app/ai/agents/${agenteDeTeste()}`);
+test.describe("The paper flap that organizes the system", () => {
+  test("the THREE roles appear, and the names say what each one does", async () => {
+    await page.goto(`/app/ai/agents/${agentOfTeste()}`);
 
-    await expect(pagina.getByTestId("papel-conversa")).toHaveText(/conversa com o cliente/i);
-    await expect(pagina.getByTestId("papel-operacao")).toHaveText(/organiza o sistema/i);
-    // O TERCEIRO. O épico se chama "os três papéis" e foi entregue com dois na
-    // tela — a cadeia de conferências rodava e ninguém que configura sabia.
-    await expect(pagina.getByTestId("papel-seguranca")).toHaveText(/confere antes de enviar/i);
+    await expect(page.getByTestId("papel-conversa")).toHaveText(/conversa com o cliente/i);
+    await expect(page.getByTestId("papel-operacao")).toHaveText(/organiza o sistema/i);
+    await expect(page.getByTestId("papel-seguranca")).toHaveText(/confere antes de enviar/i);
   });
 
-  test("o papel que confere mostra a lista inteira, aberta, e sem interruptor decorativo", async () => {
-    await pagina.goto(`/app/ai/agents/${agenteDeTeste()}`);
-    await pagina.getByTestId("papel-seguranca").click();
+  test("the checking paper shows the entire list, open, and without decorative switch", async () => {
+    await page.goto(`/app/ai/agents/${agentOfTeste()}`);
+    await page.getByTestId("papel-seguranca").click();
 
-    const painel = pagina.getByTestId("painel-de-seguranca");
-    await expect(painel).toBeVisible();
+    const panel = page.getByTestId("painel-de-seguranca");
+    await expect(panel).toBeVisible();
 
-    const altura = await painel.evaluate((el) => el.getBoundingClientRect().height);
-    expect(altura, "o painel está no DOM e não ocupa espaço na tela").toBeGreaterThan(100);
+    const height = await panel.evaluate((el) => el.getBoundingClientRect().height);
+    expect(height, "o painel está no DOM e não ocupa espaço na tela").toBeGreaterThan(100);
 
-    const itens = painel.locator('[data-testid^="item-conferencia-"]');
-    await expect(itens).toHaveCount([...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA].length);
+    const items = panel.locator('[data-testid^="item-conferencia-"]');
+    await expect(items).toHaveCount([...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA].length);
 
-    const comEscolha = [...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA].filter((c) => c.escolha !== null);
+    const withChoice = [...CONFERENCIAS_DE_SAIDA, CONFERENCIA_DE_ENTRADA].filter((c) => c.escolha !== null);
     expect(
-      comEscolha.filter((c) => c.escolha?.consultaModelo).length,
+      withChoice.filter((c) => c.escolha?.consultaModelo).length,
       "as camadas pagas (que consultam modelo) continuam sendo duas",
     ).toBe(2);
-    await expect(painel.locator('[data-testid^="conferencia-"][role="switch"]')).toHaveCount(comEscolha.length);
+    await expect(panel.locator('[data-testid^="conferencia-"][role="switch"]')).toHaveCount(withChoice.length);
 
-    const CARTOES_DECLARADOS = ["ajustes-de-estilo"];
-    const soltos = await painel.evaluate(
-      (el, cartoes) =>
+    const CARTOESDECLARADOS = ["ajustes-de-estilo"];
+    const soltos = await panel.evaluate(
+      (el, cards) =>
         Array.from(el.querySelectorAll('[role="switch"]'))
-          // O rótulo é do PRÓPRIO interruptor, nunca de um ancestral: a primeira
-          // versão desta linha perguntava pelo `closest`, e aí um interruptor
-          // embrulhado num cartão `conferencia-*` sem carregar o rótulo escapava
-          // das DUAS asserções — nem contava como conferência, nem aparecia como
-          // solto. Medido em bancada antes de entrar.
+
+
+
+
+
           .filter((s) => !s.getAttribute("data-testid")?.startsWith("conferencia-"))
-          .filter((s) => !cartoes.some((c) => s.closest(`[data-testid="${c}"]`)))
+          .filter((s) => !cards.some((c) => s.closest(`[data-testid="${c}"]`)))
           .map((s) => s.getAttribute("data-testid") ?? s.outerHTML.slice(0, 80)),
-      CARTOES_DECLARADOS,
+      CARTOESDECLARADOS,
     );
     expect(soltos, "interruptor no painel de segurança sem categoria declarada").toEqual([]);
 
-    const registro = painel.getByTestId("item-conferencia-registro_sem_efeito");
-    await expect(registro).toBeVisible();
-    await expect(registro.getByText("Conferir a escrita antes de afirmar registro", { exact: true })).toBeVisible();
-    await expect(registro).toContainText("nenhuma escrita neste turno");
-    const fixa = registro.getByTestId("conferencia-registro_sem_efeito-fixa");
-    await expect(fixa).toBeVisible();
-    await expect(fixa).toContainText("This can't be turned off.");
-    await expect(fixa).toContainText("Regra fixa, sem custo.");
-    await expect(registro.getByRole("switch")).toHaveCount(0);
+    const record = panel.getByTestId("item-conferencia-registro_sem_efeito");
+    await expect(record).toBeVisible();
+    await expect(record.getByText("Conferir a escrita antes de afirmar registro", { exact: true })).toBeVisible();
+    await expect(record).toContainText("nenhuma escrita neste turno");
+    const fixed = record.getByTestId("conferencia-registro_sem_efeito-fixa");
+    await expect(fixed).toBeVisible();
+    await expect(fixed).toContainText("This can't be turned off.");
+    await expect(fixed).toContainText("Regra fixa, sem custo.");
+    await expect(record.getByRole("switch")).toHaveCount(0);
     mkdirSync("evidence/registro-no-envio", { recursive: true });
-    await registro.screenshot({ path: "evidence/registro-no-envio/linha-fixa.png" });
+    await record.screenshot({ path: "evidence/registro-no-envio/linha-fixa.png" });
   });
 
-  test("desligado, a tela diz o que CONTINUA acontecendo — não só o que para", async () => {
-    await abrirAbaDoOperador();
+  test("turned off, the screen tells you what KEEP happening — not just what stops", async () => {
+    await abrirtabOfOperador();
 
-    const aviso = pagina.getByTestId("operador-consequencia");
-    await expect(aviso).toBeVisible();
-    await expect(aviso).toContainText(/continua atendendo/i);
-    await expect(aviso).toContainText(/registrado sozinho/i);
-    await expect(aviso).toContainText(/decidir sobre a operação/i);
+    const notice = page.getByTestId("operador-consequencia");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(/continua atendendo/i);
+    await expect(notice).toContainText(/registrado sozinho/i);
+    await expect(notice).toContainText(/decidir sobre a operação/i);
   });
 
-  test("desligado, não oferece configuração que não vai valer", async () => {
-    await abrirAbaDoOperador();
-    // Convidar alguém a escolher capacidades de um papel desligado produz a
-    // conclusão de que o produto quebrou quando nada acontece.
-    await expect(pagina.getByTestId("operador-capacidades")).toBeHidden();
+  test("off, does not offer configuration that will not be valid", async () => {
+    await abrirtabOfOperador();
+    await expect(page.getByTestId("operador-capacidades")).toBeHidden();
   });
 
-  test("ligar revela as escolhas do papel, e elas são SÓ dele", async () => {
-    await abrirAbaDoOperador();
-    await pagina.getByTestId("operador-liga").click();
+  test("calling reveals the role's choices, and they are his ONLY", async () => {
+    await abrirtabOfOperador();
+    await page.getByTestId("operador-liga").click();
 
-    await expect(pagina.getByTestId("operador-capacidades")).toBeVisible();
-    // A frase que impede o modelo mental errado: esta lista não é a mesma da
-    // aba de conversa.
-    await expect(pagina.getByText(/só deste papel/i)).toBeVisible();
-    // Sem nada marcado, o papel ainda tem função — e a tela diz qual, senão o
-    // usuário liga, não marca nada e conclui que quebrou.
-    await expect(pagina.getByTestId("operador-sem-capacidade")).toContainText(/prometer algo/i);
+    await expect(page.getByTestId("operador-capacidades")).toBeVisible();
+    await expect(page.getByText(/só deste papel/i)).toBeVisible();
+    await expect(page.getByTestId("operador-sem-capacidade")).toContainText(/prometer algo/i);
   });
 
-  test("a escolha SOBREVIVE ao recarregar — o caso que pega o campo perdido no meio do caminho", async () => {
-    await abrirAbaDoOperador();
+  test("the SURVIVE choice when reloading — the case that catches the lost field midway", async () => {
+    await abrirtabOfOperador();
 
-    // Estado inicial: desligado (default do banco — migration não liga sozinha
-    // um papel que gasta modelo na chave do self-hoster).
-    await expect(pagina.getByTestId("operador-consequencia")).toBeVisible();
+    await expect(page.getByTestId("operador-consequencia")).toBeVisible();
 
-    await pagina.getByTestId("operador-liga").click();
-    await expect(pagina.getByTestId("operador-capacidades")).toBeVisible();
+    await page.getByTestId("operador-liga").click();
+    await expect(page.getByTestId("operador-capacidades")).toBeVisible();
 
-    await pagina.getByRole("button", { name: /salvar rascunho/i }).click();
-    await expect(pagina.getByText(/rascunho v\d+ salvo/i)).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: /salvar rascunho/i }).click();
+    await expect(page.getByText(/rascunho v\d+ salvo/i)).toBeVisible({ timeout: 20_000 });
 
-    await pagina.reload();
-    await pagina.getByTestId("papel-operacao").click();
+    await page.reload();
+    await page.getByTestId("papel-operacao").click();
 
     await expect(
-      pagina.getByTestId("operador-capacidades"),
+      page.getByTestId("operador-capacidades"),
       "o papel voltou desligado depois do refresh — algum ponto do caminho não " +
         "carrega operator_enabled (ver agent-version-columns-drift.test.ts)",
     ).toBeVisible();
-    await expect(pagina.getByTestId("operador-consequencia")).toBeHidden();
+    await expect(page.getByTestId("operador-consequencia")).toBeHidden();
   });
 
-  test("o modelo do papel volta a herdar, e isso também sobrevive ao refresh", async () => {
-    await abrirAbaDoOperador();
-    await pagina.getByTestId("operador-liga").click();
+  test("the role model inherits again, and this also survives the refresh", async () => {
+    await abrirtabOfOperador();
+    await page.getByTestId("operador-liga").click();
 
-    // Com o papel recém-ligado e sem modelo escolhido, o caminho de volta não
-    // faz sentido — não há para onde voltar.
-    await expect(pagina.getByTestId("operador-modelo-herdar")).toBeHidden();
+    await expect(page.getByTestId("operador-modelo-herdar")).toBeHidden();
 
-    await pagina.getByRole("button", { name: /salvar rascunho/i }).click();
-    await expect(pagina.getByText(/rascunho v\d+ salvo/i)).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: /salvar rascunho/i }).click();
+    await expect(page.getByText(/rascunho v\d+ salvo/i)).toBeVisible({ timeout: 20_000 });
 
-    await pagina.reload();
-    await pagina.getByTestId("papel-operacao").click();
-    await expect(pagina.getByTestId("operador-modelo-herdar")).toBeHidden();
+    await page.reload();
+    await page.getByTestId("papel-operacao").click();
+    await expect(page.getByTestId("operador-modelo-herdar")).toBeHidden();
   });
 
-  test("a tela do papel não fala a NOSSA língua", async () => {
-    await abrirAbaDoOperador();
-    await pagina.getByTestId("operador-liga").click();
+  test("the paper screen does not speak OUR language", async () => {
+    await abrirtabOfOperador();
+    await page.getByTestId("operador-liga").click();
 
-    const corpo = (await pagina.locator("main").innerText()).toLowerCase();
+    const body = (await page.locator("main").innerText()).toLowerCase();
     for (const jargao of ["operator_", "tool_ids", "mcp", "payload", "job_queue"]) {
-      expect(corpo, `vocabulário interno na tela: ${jargao}`).not.toContain(jargao);
+      expect(body, `vocabulário interno na tela: ${jargao}`).not.toContain(jargao);
     }
   });
 });

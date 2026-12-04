@@ -15,11 +15,11 @@ describe("clientePelaAgendaLigado", () => {
     ["string 'true'", { crm: { cliente_pela_agenda: "true" } }],
     ["número 1", { crm: { cliente_pela_agenda: 1 } }],
     ["settings array", [{ crm: { cliente_pela_agenda: true } }]],
-  ])("%s → desligado", (_nome, settings) => {
+  ])("%s → desligado", (name, settings) => {
     expect(clientePelaAgendaLigado(settings)).toBe(false);
   });
 
-  it("só o booleano true liga, e o resto de settings não interfere", () => {
+  it("only the boolean true turns on, and the rest of the settings do not interfere", () => {
     expect(clientePelaAgendaLigado({ crm: { cliente_pela_agenda: true } })).toBe(true);
     expect(
       clientePelaAgendaLigado({

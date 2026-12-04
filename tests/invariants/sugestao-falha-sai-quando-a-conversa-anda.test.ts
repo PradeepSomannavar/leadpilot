@@ -12,7 +12,7 @@ const pool = new pg.Pool({
 beforeAll(() => seedGov());
 afterAll(() => pool.end());
 
-// Fixture copiada de tests/invariants/autonomia-replies.test.ts (não é exportada).
+
 async function fixture() {
   const org = randomUUID(),
     contact = randomUUID(),
@@ -84,16 +84,16 @@ async function pending(f: F) {
   return d;
 }
 
-/** A geração falhou. `aprovada` = a pessoa já tinha aprovado e o ENVIO falhou. */
-async function falhar(f: F, d: { id: string }, aprovada = false) {
+
+async function fail(f: F, d: { id: string }, approved = false) {
   await pool.query(
     "update ai_reply_drafts set status='failed', error_code='no_candidate', approved_body=$3 where organization_id=$1 and id=$2",
-    [f.org, d.id, aprovada ? "Olá" : null],
+    [f.org, d.id, approved ? "Olá" : null],
   );
 }
 
-/** Uma mensagem de saída criada agora, depois da sugestão. */
-async function mensagemDeSaida(f: F, status: string) {
+
+async function messageOfOutput(f: F, status: string) {
   await pool.query(
     "insert into messages(id,organization_id,conversation_id,channel_session_id,contact_id,type,direction,status,sent_via,body) values($1::uuid,$2,$3,$4,$5,'text','outbound',$6,'ai','Resposta')",
     [randomUUID(), f.org, f.conversation, f.channel, f.contact, status],
@@ -104,7 +104,7 @@ async function status(f: F) {
   return (await listarSugestoesDaConversa(pool, f.org, f.conversation))[0]?.status;
 }
 
-async function revisaoDaConversa(f: F) {
+async function reviewOfConversation(f: F) {
   return (
     await pool.query(
       "select reply_context_revision::text as r from conversations where organization_id=$1 and id=$2",
@@ -118,79 +118,79 @@ async function current(f: F, id: unknown) {
     .rows[0].current;
 }
 
-it("a: falha de geração sem nada depois continua 'failed' (não aposenta demais)", async () => {
+it("a: generation failure with nothing then remains 'failed' (does not retire too much)", async () => {
   const f = await fixture(),
     d = await pending(f);
-  await falhar(f, d);
+  await fail(f, d);
   expect(await status(f)).toBe("failed");
 });
 
-it("b: falha de geração + saída enviada depois vira 'stale'", async () => {
+it("b: generation failure + output sent later becomes 'stale'", async () => {
   const f = await fixture(),
     d = await pending(f);
-  await falhar(f, d);
+  await fail(f, d);
   expect(await status(f)).toBe("failed");
-  await mensagemDeSaida(f, "sent");
+  await messageOfOutput(f, "sent");
   expect(await status(f)).toBe("stale");
 });
 
-it("c: falha + só uma saída que também falhou depois continua 'failed'", async () => {
+it("c: failure + only one output that also failed then remains 'failed'", async () => {
   const f = await fixture(),
     d = await pending(f);
-  await falhar(f, d);
-  await mensagemDeSaida(f, "failed");
+  await fail(f, d);
+  await messageOfOutput(f, "failed");
   expect(await status(f)).toBe("failed");
 });
 
-it("d: falha + revisão do contexto andou (sem saída) vira 'stale'", async () => {
+it("d: failure + revision of the context walked (no way out) becomes 'stale'", async () => {
   const f = await fixture(),
     d = await pending(f);
-  await falhar(f, d);
+  await fail(f, d);
   expect(await status(f)).toBe("failed");
-  const antes = await revisaoDaConversa(f);
-  // bot_silenced_until é campo observado pelo gatilho fn_reply_conversation_revision.
+  const before = await reviewOfConversation(f);
+
   await pool.query(
     "update conversations set bot_silenced_until=now()+interval '1 hour' where organization_id=$1 and id=$2",
     [f.org, f.conversation],
   );
-  expect(Number(await revisaoDaConversa(f))).toBeGreaterThan(Number(antes));
+  expect(Number(await reviewOfConversation(f))).toBeGreaterThan(Number(before));
   expect(await status(f)).toBe("stale");
 });
 
-it("e: falha de ENVIO (approved_body preenchido) + saída depois continua 'failed'", async () => {
+it("e: SEND failure (approved_body filled) + output then remains 'failed'", async () => {
   const f = await fixture(),
     d = await pending(f);
-  await falhar(f, d, true);
-  await mensagemDeSaida(f, "sent");
+  await fail(f, d, true);
+  await messageOfOutput(f, "sent");
   expect(await status(f)).toBe("failed");
 });
 
-it("f: contato bloqueado não faz o aviso de falha sumir", async () => {
+it("f: blocked contact does not make the failure warning disappear", async () => {
   const f = await fixture(),
     d = await pending(f);
-  await falhar(f, d);
-  const antes = await revisaoDaConversa(f);
-  // O gatilho de is_blocked só mexe em contato_trava_humano, que não entra na
-  // revisão do contexto: por isso o bloqueio é construível sem mudar revisão.
+  await fail(f, d);
+  const before = await reviewOfConversation(f);
+
+
   await pool.query("update contacts set is_blocked=true where organization_id=$1 and id=$2", [
     f.org,
     f.contact,
   ]);
-  expect(await revisaoDaConversa(f)).toBe(antes);
+  expect(await reviewOfConversation(f)).toBe(before);
   expect(await current(f, d.id)).toBe(false);
   expect(await status(f)).toBe("failed");
 });
 
-it("g: isolamento: saída posterior em OUTRA organização não aposenta a falha", async () => {
+it("g: isolation: later exit in ANOTHER organization does not retire the failure", async () => {
   const f = await fixture(),
     d = await pending(f);
-  await falhar(f, d);
-  const outra = await fixture();
-  await mensagemDeSaida(outra, "sent");
+  await fail(f, d);
+  const other = await fixture();
+  await messageOfOutput(other, "sent");
   expect(await status(f)).toBe("failed");
 });
 
-it("h: regressão: sugestão pendente cujo contexto mudou continua 'stale'", async () => {
+it("h:regression: pending suggestion whose context changed remains 'stale'", async () => {
   const f = await fixture();
   await pending(f);
   expect(await status(f)).toBe("pending");

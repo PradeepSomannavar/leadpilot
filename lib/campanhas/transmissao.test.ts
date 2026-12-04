@@ -16,35 +16,35 @@ const item = (x: Partial<DestinatarioDaTransmissao>): DestinatarioDaTransmissao 
   ...x,
 });
 
-const reservado = { status: "sending", sent_at: null, delivered_at: null, read_at: null };
+const reserved = { status: "sending", sent_at: null, delivered_at: null, read_at: null };
 
 describe("desfechoDaTransmissao", () => {
-  it("reservado que o provedor entregou vira `delivered`, com as duas horas", () => {
+  it("reserved recipient delivered by provider becomes `delivered` with both timestamps", () => {
     expect(
-      desfechoDaTransmissao(reservado, item({ status: "delivered", entregueEm: "2026-10-16T21:31:07.000Z" })),
+      desfechoDaTransmissao(reserved, item({ status: "delivered", entregueEm: "2026-10-16T21:31:07.000Z" })),
     ).toEqual({ sent_at: "2026-10-16T21:31:04.508Z", delivered_at: "2026-10-16T21:31:07.000Z", status: "delivered" });
   });
 
-  it("não rebaixa: o `read` que o eco trouxe não volta a `delivered` numa leitura atrasada", () => {
-    const lido = { status: "read", sent_at: "t1", delivered_at: "t2", read_at: "t3" };
-    expect(desfechoDaTransmissao(lido, item({ status: "delivered", entregueEm: "t2" }))).toBeNull();
+  it("no downgrade: echo-provided `read` never regresses to `delivered` on delayed reports", () => {
+    const read = { status: "read", sent_at: "t1", delivered_at: "t2", read_at: "t3" };
+    expect(desfechoDaTransmissao(read, item({ status: "delivered", entregueEm: "t2" }))).toBeNull();
   });
 
-  it("falha traz o código e a explicação, e solta a reserva", () => {
+  it("failure includes code and explanation and releases the reservation", () => {
     expect(
       desfechoDaTransmissao(
-        reservado,
+        reserved,
         item({ status: "failed", codigoDoErro: "131049", erro: "Meta chose not to deliver", enviadoEm: null }),
       ),
     ).toEqual({ status: "failed", last_error_code: "131049", last_error_detail: "Meta chose not to deliver", sending_at: null });
   });
 
-  it("falha não apaga uma entrega que já aconteceu", () => {
-    const entregue = { status: "delivered", sent_at: "t1", delivered_at: "t2", read_at: null };
-    expect(desfechoDaTransmissao(entregue, item({ status: "failed", enviadoEm: null }))).toBeNull();
+  it("failure does not erase an existing delivery", () => {
+    const delivered = { status: "delivered", sent_at: "t1", delivered_at: "t2", read_at: null };
+    expect(desfechoDaTransmissao(delivered, item({ status: "failed", enviadoEm: null }))).toBeNull();
   });
 
-  it("quem respondeu, saiu ou foi cancelado mantém o status — só ganha as horas que faltavam", () => {
+  it("replied, opted-out and cancelled recipients retain status and gain only missing timestamps", () => {
     for (const status of ["replied", "opted_out", "cancelled"]) {
       expect(
         desfechoDaTransmissao(
@@ -55,15 +55,15 @@ describe("desfechoDaTransmissao", () => {
     }
   });
 
-  it("devolvido à fila por uma rodada que caiu, mas que o provedor mandou: o relatório corrige", () => {
-    expect(desfechoDaTransmissao({ ...reservado, status: "pending" }, item({ status: "sent" }))).toEqual({
+  it("provider-sent recipient requeued by a failed round is corrected by the report", () => {
+    expect(desfechoDaTransmissao({ ...reserved, status: "pending" }, item({ status: "sent" }))).toEqual({
       sent_at: "2026-10-16T21:31:04.508Z",
       status: "sent",
     });
   });
 
-  it("ainda pendente no provedor, ou ausente do relatório: nada muda", () => {
-    expect(desfechoDaTransmissao(reservado, item({ status: "pending", enviadoEm: null }))).toBeNull();
-    expect(desfechoDaTransmissao(reservado, undefined)).toBeNull();
+  it("pending at provider or absent from report: unchanged", () => {
+    expect(desfechoDaTransmissao(reserved, item({ status: "pending", enviadoEm: null }))).toBeNull();
+    expect(desfechoDaTransmissao(reserved, undefined)).toBeNull();
   });
 });

@@ -1,30 +1,30 @@
-# Plano de comandos — deploy isolado na VPS (PARA REVISÃO DO MAESTRO)
+# Command plan — isolated deployment on VPS (FOR MAESTRO REVIEW)
 
-> Terminal B, 2026-07-18. NADA daqui roda antes da aprovação. Recon read-only já
+> Terminal B, 2026-07-18. NOTHING here runs before approval. Recon read-only now
 > feito: portas-alvo 18080/13030/15440/18787 LIVRES (ss -tlnp), 173G disco,
-> 5.3G RAM disponível, git 2.52, Docker 29.5.1 + compose v5.3.1. Sem psql nativo
-> (uso docker exec). Swarm ativo (Easypanel) — compose clássico convive sem tocar.
+> 5.3G RAM available, git 2.52, Docker 29.5.1 + compose v5.3.1. No native psql
+> (use docker exec). Active Swarm (Easypanel) — classic compose lives without touching.
 
-## ⚠️ DECISÃO PRÉVIA NECESSÁRIA — o banco (tensão no plano original)
+## ⚠️ PREVIOUS DECISION REQUIRED — the database (tension in the original plan)
 
-O plano pede "Postgres PRÓPRIO no compose" E "configurar agente na tela". Os dois
-juntos não fecham: o LOGIN da tela usa Supabase Auth (GoTrue) — com PG puro +
-stubs, a tela não autentica (gap já documentado da prova local). Opções:
+The plan asks for "Postgres OWN in compose" AND "configure agent on screen". Both
+together they do not close: the LOGIN screen uses Supabase Auth (GoTrue) — with pure PG +
+stubs, the screen does not authenticate (gap already documented in the local test). Options:
 
-- **(A) RECOMENDADA — projeto Supabase NOVO dedicado** ("deskcomm-fusion-vps",
-  sa-east-1, criado via Management API na org do dono): é literalmente o caminho
-  do README; a tela funciona; isolamento total do dev (banco zerado próprio).
-  ⚠️ CUSTO: se a org do Supabase é Pro, projeto adicional pode custar ~US$10/mês
-  (apagável após a prova — custo de dias). GATE DE GASTO: só com ok do dono.
-- **(B) sem custo — PG próprio no compose da VPS** (pgvector:pg17, porta
-  127.0.0.1:15440): isolamento máximo, MAS a tela não loga → o agente teria de
-  ser publicado por SQL (a prova "configura na tela" degrada para "config por
-  ponteiro verificada no banco"). Honesto, porém prova menos.
+- **(A) RECOMMENDED — NEW dedicated Supabase project** ("deskcomm-fusion-vps",
+sa-east-1, created via Management API in the owner's org): it is literally the way
+from README; the screen works; total isolation of the dev (own zero database).
+⚠️ COST: if the Supabase org is Pro, additional project may cost ~US$10/month
+(erasable after proof – cost of days). EXPENDITURE GATE: only with approval from the owner.
+- **(B) free of charge — own PG in the VPS compose** (pgvector:pg17, port
+127.0.0.1:15440): maximum isolation, BUT the screen does not log in → the agent would have to
+be published by SQL (the "configure on screen" test degrades to "config by
+pointer checked at the database"). Honest, but less proof.
 
-O plano abaixo assume (A); com (B), trocam-se os passos A1–A3 pelo serviço
-postgres no override e o prelude+baseline via docker exec.
+The plan below assumes (A); with (B), steps A1–A3 are exchanged for the service
+postgres in the override and the prelude+baseline via docker exec.
 
-## FASE A — preparação (local; só toca Supabase, nada na VPS)
+## PHASE A — preparation (local; only plays Supabase, nothing on VPS)
 
 ```bash
 # A1. criar o projeto (Management API, org pzaxvazodcffkfkpyqtl), aguardar ACTIVE_HEALTHY
@@ -41,7 +41,7 @@ create role agent_worker login password '<gerada>' bypassrls; + grants do README
 # organizations + user_organizations (admin) via SQL
 ```
 
-## FASE B — VPS (cada comando abaixo é o que rodarei via ssh; NADA além disso)
+## PHASE B — VPS (each command below is what I will run via ssh; NOTHING beyond that)
 
 ```bash
 # B1. transporte do código SEM push ao GitHub (git bundle — zero efeito externo)
@@ -78,20 +78,20 @@ ssh ... 'curl -s http://127.0.0.1:18787/healthz'   # worker ok contra o banco no
 ssh ... 'docker compose -p deskcomm-fusion ... ps'  # tudo healthy; ss -tlnp → só as novas portas
 ```
 
-## FASE C — prova final (gates humanos)
-1. Sessão WAHA: eu crio via API (127.0.0.1:13030 por túnel ssh) → QR ao dono
-   (Maestro serve a página, como na Fase 1).
-2. Dono loga na tela (http://203.0.113.10:18080/app, credencial do usuário de
-   teste criado em A3) → cria/publica o agente.
-3. Mensagem real de outro número → resposta do agente → verificação no banco NOVO
-   (job_queue/messages/before_send_traces) + Playwright da tela.
+## PHASE C — final test (human gates)
+1. Session WAHA: I create it via API (127.0.0.1:13030 via ssh tunnel) → QR to owner
+(Maestro serves the page, as in Phase 1).
+2. Owner logs into the screen (http://203.0.113.10:18080/app, user credentials
+test created in A3) → creates/publishes the agent.
+3. Real message from another number → agent response → database verification NEW
+(job_queue/messages/before_send_traces) + Playwright of the screen.
 
-## Firewall (checagem antes do C2)
+## Firewall (check before C2)
 Se firewalld bloquear 18080 externamente: proponho `firewall-cmd --add-port=18080/tcp`
-(temporário, sem --permanent) — SÓ com aprovação explícita; alternativa sem
-mudança: túnel ssh -L pro dono.
+(temporary, without --permanent) — ONLY with explicit approval; alternative without
+change: ssh tunnel -L for owner.
 
-## O que eu NÃO farei (fronteira)
-Sem parar/reiniciar/prune de QUALQUER container existente; sem portas ocupadas;
-sem rede easypanel; sem Traefik/Coolify/Swarm; sem push ao GitHub; sem --permanent
-no firewall; rollback = `docker compose -p deskcomm-fusion down` (só a nossa stack).
+## What I will NOT do (border)
+No stopping/restarting/pruning of ANY existing container; no ports occupied;
+without easypanel network; no Traefik/Coolify/Swarm; no push to GitHub; without --permanent
+on the firewall; rollback = `docker compose -p deskcomm-fusion down` (only our stack).

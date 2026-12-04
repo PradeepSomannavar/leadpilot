@@ -1,26 +1,26 @@
-# Logo por tema: compatibilidade e reversão
+# Logo by theme: compatibility and rollback
 
-A mudança 0406 acrescenta `platform_branding.logo_dark_path` e o campo homônimo em `organizations.settings.branding`. O bucket e as regras de tamanho, formato, autorização e auditoria são os mesmos do logo padrão. O upload conserva os bytes da imagem.
+Change 0406 adds `platform_branding.logo_dark_path` and the homonymous field to `organizations.settings.branding`. The bucket and size, format, authorization and auditing rules are the same as the standard logo. Uploading conserves image bytes.
 
-A rota `POST/DELETE /api/v1/marca/logo` aceita `tema=claro|escuro`; omitir o tema conserva o contrato antigo (`claro`). A resposta mantém `logo_path` e `logo_url`, relativos ao tema pedido. O RPC antigo delega ao mesmo escritor com o tema claro. Nome/cor não alteram os ponteiros dos arquivos.
+Route `POST/DELETE /api/v1/marca/logo` accepts `tema=claro|escuro`; omitting the theme preserves the old contract (`claro`). The response maintains `logo_path` and `logo_url`, relating to the requested topic. The old RPC delegates to the same writer with the clear topic. Name/color do not change file pointers.
 
-## Operação
+## Operation
 
-Em Marca, envie o logo padrão e, se desejar, o logo para o tema escuro. A prévia mostra o resultado nos dois fundos. O segundo arquivo é opcional e deve ter contraste sobre fundo escuro; o sistema não modifica sua cor nem acrescenta moldura. O login usa a instalação; o menu usa a organização. E-mails continuam usando o logo padrão.
+In Brand, upload the default logo and, if desired, the logo for the dark theme. The preview shows the result in both funds. The second file is optional and must have contrast on a dark background; the system does not modify its color or add a frame. Login uses installation; the menu uses organization. Emails continue to use the default logo.
 
-## Reversão
+## Reversal
 
-Para desfazer a escolha visual, remova o logo escuro pela própria tela. O padrão volta a aparecer no escuro com a proteção branca anterior.
+To undo the visual choice, remove the dark logo from the screen itself. The pattern appears again in the dark with the previous white protection.
 
-Para reverter a versão do aplicativo, restaure a imagem anterior registrada na implantação. A migration é aditiva: deixe coluna, função e dados no banco; não é necessário apagar nenhum arquivo ou restaurar o banco para voltar ao código anterior. Essa versão ignora a arte escura, e o RPC legado continua funcionando. Preserve o backup e confira login, marca e funcionamento da aplicação após a reversão.
+To roll back the application version, restore the previous image recorded at deployment. The migration is additive: leave column, function and data in the database; It is not necessary to delete any files or restore the database to return to the previous code. This version ignores dark art, and legacy RPC continues to work. Preserve the backup and check the login, brand and operation of the application after the rollback.
 
-## Checklist de integração
+## Integration checklist
 
-- Entrada: campos da tela de marca, autorizados por escopo; os dois temas passam pela mesma rota.
-- Saída: resolvedor → menu, login e prévia; e-mails permanecem no padrão claro.
-- Registro: `org.branding_updated` ou `platform_branding.updated`, com tema e campo alterado.
-- Acesso/configuração: páginas de marca já registradas na navegação; nenhum menu novo.
-- Retorno: erros da rota aparecem na tela; a prévia aplica a resposta sem depender do refresh.
-- Continuidade IA/humano: não se aplica, a mudança só representa a identidade visual.
-- Próximo passo: remoção de cada arquivo restaura o fallback; não há fila nem atividade pendente.
+- Input: fields from the brand screen, authorized by scope; the two themes follow the same route.
+- Output: resolver → menu, login and preview; Emails remain in clear default.
+- Registration: `org.branding_updated` or `platform_branding.updated`, with theme and field changed.
+- Access/configuration: brand pages already registered in the navigation; no new menu.
+- Return: route errors appear on the screen; the preview applies the response without depending on refresh.
+- AI/human continuity: not applicable, the change only represents the visual identity.
+- Next step: removing each file restores the fallback; there is no queue or pending activity.
 - Mapa: `docs/architecture/marca-propria.architecture.json` descreve a mesma cadeia de consumidores.

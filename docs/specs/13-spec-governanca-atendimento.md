@@ -1,44 +1,44 @@
-# Spec 13 — Governança de Atendimento (fechamento de lacunas)
+# Spec 13 — Service Governance (closing gaps)
 
-> Status: esqueleto aprovado — §3/§4/§5 detalhados pelas features G1-04/G1-05/G1-06;
-> apêndices A/B preenchidos por G1-03/G1-04.
-> Construída pelo **gov-loop** (`plan/features.json`, fases em `plan/phases.md`).
-> Complementa — **não duplica** — a `04-spec-pipeline-attendance.md` (claim atômico
-> AT-02, fila/round-robin AT-03, supervisor read-only AT-04, status/heartbeat AT-08,
-> ReassignDialog, bulk-assign §6.5) e a `05-spec-ai-rag-handoff.md` (handoff IA).
-> Doutrina soberana: `CLAUDE.md` do repo (multi-tenancy, migrations em tripla,
-> idempotência, RBAC, LGPD, anti-patterns).
+> Status: skeleton approved — §3/§4/§5 detailed by features G1-04/G1-05/G1-06;
+> appendices A/B completed by G1-03/G1-04.
+> Built by **gov-loop** (`plan/features.json`, phases at `plan/phases.md`).
+> Complements — **does not duplicate** — `04-spec-pipeline-attendance.md` (atomic claim
+> AT-02, queue/round-robin AT-03, read-only supervisor AT-04, status/heartbeat AT-08,
+> ReassignDialog, bulk-assign §6.5) and `05-spec-ai-rag-handoff.md` (IA handoff).
+> Sovereign doctrine: `CLAUDE.md` of the repo (multi-tenancy, triple migrations,
+> idempotence, RBAC, LGPD, anti-patterns).
 
-## 1. Problema e origem
+## 1. Problem and origin
 
-Governança de atendimento é o conjunto: **quem pode ver o quê** (RBAC + escopo),
-**quem atende quem** (atribuição), **como muda de mão** (transferência/assumir,
-auditado), **como chega a uma mão** (roteamento + fila + horário), **como se
-categoriza** (tags), e **como um agente de IA participa disso** (assignee de
-1ª classe + contrato externo).
+Service governance is the set: **who can see what** (RBAC + scope),
+**who serves who** (attribution), **how it changes hands** (transfer/take over,
+audited), **how it reaches a hand** (routing + queue + schedule), **as if
+categorizes** (tags), and **how an AI agent participates in this** (assignee of
+1st class + external contract).
 
-O backlog nasce de 7 eixos de dor extraídos de feedbacks reais de usuários do
-sistema-modelo (TomikCRM), **abstraídos por tema — zero PII neste repo**:
+The backlog is born from 7 axes of pain extracted from real feedback from users of the
+model system (TomikCRM), **abstracted by theme — zero PII in this repo**:
 
-| Eixo | Dor observada no sistema-modelo | Fase que fecha |
+| Axis | Pain observed in the model system | Phase closing |
 |---|---|---|
-| 1. RBAC | Atendente com privilégios de owner; nível de acesso não-editável pós-atribuição; enforcement só no frontend | G2 |
-| 2. Atribuição | Lead/conversa sem registro de quem atende; card sem responsável; sem campo na importação em massa | G3 |
-| 3. Transferência | Assumir/transferir com erro, sem auditoria | G3 |
-| 4. Roteamento | Sem fila, sem horário por atendente, sem modo configurável, sem painel | G5 |
-| 5. Escopo | "Select sem where": atendente vê tudo; métricas sem filtro por responsável | G4 |
-| 6. Handoff IA | IA não sabe direcionar para humano disponível/fila | G6 (+ fase FG do Vendaval) |
-| 7. Tags | Origem/categoria/etiquetas ausentes ou não-filtráveis | G3 |
+| 1. RBAC | Attendant with owner privileges; post-assignment non-editable access level; enforcement only on the frontend | G2 |
+| 2. Attribution | Lead/conversation without record of who answers; card without responsible; no field on bulk import | G3 |
+| 3. Transfer | Take over/transfer in error, without audit | G3 |
+| 4. Routing | No queue, no schedule per attendant, no configurable mode, no panel | G5 |
+| 5. Scope | "Select without where": attendant sees everything; metrics without filter by person responsible | G4 |
+| 6. Handoff IA | AI does not know how to direct to available human/queue | G6 (+ FG phase of Vendaval) |
+| 7. Tags | Missing or unfilterable source/category/tags | G3 |
 
-**Anti-padrões declarados** (lições do sistema-modelo — proibidos aqui):
-1. UI de atribuição antes do modelo de dados normalizado.
-2. Enforcement de RBAC atrás de feature-flag default-off (matriz vira decoração).
-3. Escopo só no frontend (a RLS é a fronteira; a matriz na rota é a segunda linha).
+**Declared anti-patterns** (lessons from the model system — prohibited here):
+1. Assignment UI before normalized data model.
+2. Enforcement of RBAC behind feature-flag default-off (matrix becomes decoration).
+3. Scope only in the frontend (the RLS is the boundary; the matrix in the route is the second line).
 
-## 2. O que já existe (não reimplementar)
+## 2. What already exists (do not reimplement)
 
-Do baseline (`supabase/baseline.sql`) e das specs 04/05 — inventário completo com
-evidência `arquivo:linha` no **Apêndice B** (G1-04):
+From the baseline (`supabase/baseline.sql`) and specs 04/05 — complete inventory with
+evidence `arquivo:linha` in **Appendix B** (G1-04):
 
 - `user_organizations.role` CHECK `viewer|agent|manager|admin` + helpers
   `fn_user_org_ids()` / `fn_user_role_in_org()` / `fn_role_at_least()`.
@@ -46,25 +46,25 @@ evidência `arquivo:linha` no **Apêndice B** (G1-04):
   status (`claimed`, `ai_handling`…), `bot_silenced_until`, `last_handoff_*`.
 - `contacts.is_blocked` / `force_human` / `tags text[]`; `crm_leads.owner_user_id`
   + `tags text[]`; `crm_stages.requires_human`.
-- Claim atômico (spec 04 §9: UPDATE condicional + 409), fila de não-atribuídas
+- Atomic Claim (spec 04 §9: conditional UPDATE + 409), unassigned queue
   (§8.3), status do atendente (§8.1-8.2), supervisor read-only (§10).
 - 13 MCP tools org-scoped incl. `crm_request_human_handoff`, `crm_move_lead_stage`.
-- `event_log` + padrão worker com claim transacional (trigger nunca faz HTTP).
+- `event_log` + worker pattern with transactional claim (trigger never does HTTP).
 - `api_audit_log` append-only.
 
-## 3. Modelo de dados alvo (G1-05)
+## 3. Target Data Model (G1-05)
 
-DDL **rascunho** — vira migration real (tripla: `migrations/` + `baseline.sql` +
-MANIFEST + `database.types.ts`) nas fases indicadas, **não agora**. Cada estrutura
+DDL **draft** — becomes real migration (triple: `migrations/` + `baseline.sql` +
+MANIFEST + `database.types.ts`) in the indicated phases, **not now**. Each structure
 justifica DIRC (Derive? Infer? Reuse? Create?) contra o baseline atual; a doutrina
-do repo (Duplicar/Integrar/Referenciar/Calcular do CLAUDE.md) é a mesma pergunta
-por outro ângulo. Convenções seguidas: `type` é `text` + CHECK (não enum),
-`tags text[]` + GIN, config declarativa em `settings jsonb` com Zod.
+from the repo (Duplicate/Integrate/Reference/Calculate from CLAUDE.md) is the same question
+from another angle. Conventions followed: `type` is `text` + CHECK (not enum),
+`tags text[]` + GIN, declarative config in `settings jsonb` with Zod.
 
 ### 3.1 `conversation_assignment_events` (G3-01)
 
-Auditoria estruturada de TODA mudança de dono de conversa — a "história de
-atendimento" que o sistema-modelo nunca teve (eixo 3).
+Structured audit of EVERY conversation owner change — the “story of
+service" that the model system never had (axis 3).
 
 ```sql
 -- RASCUNHO (migration real em G3-01)
@@ -91,18 +91,18 @@ create index if not exists idx_cae_conversation
 -- Append-only: sem policy de UPDATE/DELETE (mesma família de api_audit_log).
 ```
 
-**DIRC** — *Derive?* Não: `conversations` só guarda o dono ATUAL
-(`assigned_to_user_id`); a história não é derivável do estado. *Reuse?*
-`api_audit_log` é genérico (payload jsonb, retenção própria, select admin-only) —
-sem `from/to/reason` tipados nem consulta eficiente por conversa;
-`crm_lead_activities` é timeline de LEAD, não de conversa. → **Create**.
+**DIRC** — *Derive?* No: `conversations` only stores the CURRENT owner
+(`assigned_to_user_id`); history is not derivable from the state. *Reuse?*
+`api_audit_log` is generic (jsonb payload, own retention, select admin-only) —
+no typed `from/to/reason` nor efficient conversational querying;
+`crm_lead_activities` is a LEAD timeline, not a conversation timeline. → **Create**.
 
 ### 3.2 `conversations.assignee_kind` (G3-02)
 
-Decisão de design: **quem atende é `'user'` OU `'ai'`, nunca ambíguo** — unifica
-o status `ai_handling` (baseline.sql:1407) com o assignment. Handoff IA→humano
-vira reassignment auditado (`reason='handoff'` em 3.1). Conversa `kind='user'` ⇒
-pipeline do bot vetado deterministicamente (mesma família de guard de
+Design decision: **who answers is `'user'` OR `'ai'`, never ambiguous** — unifies
+the status `ai_handling` (baseline.sql:1407) with assignment. AI→human handoff
+becomes audited reassignment (`reason='handoff'` in 3.1). Conversation `kind='user'` ⇒
+deterministically vetted bot pipeline (same security guard family
 `force_human`/`bot_silenced_until`).
 
 ```sql
@@ -128,11 +128,11 @@ alter table conversations
 --   where status = 'ai_handling' and assigned_to_user_id is null;
 ```
 
-**DIRC** — *Reuse + Derive*: reusa as colunas existentes
-(`assigned_to_user_id`, `status`) e desambigua a semântica dupla de
-`ai_handling`; nenhuma tabela nova. Coluna mínima em vez de tabela `assignees`
-polimórfica (anti-pattern 8 do CLAUDE.md) — só existem 2 kinds e o humano já tem
-FK própria. → **Create (coluna)**, não tabela.
+**DIRC** — *Reuse + Derive*: reuses existing columns
+(`assigned_to_user_id`, `status`) and disambiguates the double semantics of
+`ai_handling`; no new tables. Minimum column instead of table `assignees`
+polymorphic (anti-pattern 8 of CLAUDE.md) — there are only 2 types and the human already has
+Own FK. → **Create (column)**, not table.
 
 ### 3.3 `conversations.tags text[]` (G3-05)
 
@@ -145,22 +145,22 @@ create index if not exists idx_conversations_tags_gin
   on conversations using gin (tags);
 ```
 
-Vocabulário canônico: `organizations.settings.canonical_conversation_tags`
-(array jsonb, schema Zod declarativo) — **não** o
-`crm_pipelines.settings.canonical_tags` (baseline.sql:1500), porque conversa não
-é pipeline-scoped; vocabulário de atendimento é da org. G3-05 registra/valida.
+Canonical vocabulary: `organizations.settings.canonical_conversation_tags`
+(jsonb array, declarative Zod schema) — **not** o
+`crm_pipelines.settings.canonical_tags` (baseline.sql:1500), because no conversation
+is pipeline-scoped; service vocabulary is from the org. G3-05 registers/validates.
 
-**DIRC** — *Reuse do padrão*: mesmíssimo shape de `contacts.tags`
-(baseline.sql:1356 + GIN :2372) e `crm_leads.tags` (:1476 + :2424). *Por que não
-reusa `contacts.tags` direto?* Tag de contato qualifica a PESSOA (duradouro:
-"vip"); tag de conversa qualifica o ATENDIMENTO (episódico: "reclamação",
-"troca") — 1 contato tem N conversas de categorias distintas; inferir da mais
-recente perde informação. → **Create (coluna)**, padrão reusado.
+**DIRC** — *Reuse the pattern*: same shape as `contacts.tags`
+(baseline.sql:1356 + GIN :2372) and `crm_leads.tags` (:1476 + :2424). *Why not
+reuse `contacts.tags` direct?* Contact tag qualifies the PERSON (lasting:
+"VIP"); conversation tag qualifies the SERVICE (episodic: "complaint",
+"exchange") — 1 contact has N conversations from different categories; infer from the most
+recent loses information. → **Create (column)**, reused pattern.
 
 ### 3.4 `attendant_availability` (G5-01)
 
-Persiste o `<AttendantStatusToggle>`/heartbeat da spec 04 §8.1-8.2 (hoje 100%
-ausente — Apêndice B).
+The `<AttendantStatusToggle>`/heartbeat of spec 04 §8.1-8.2 persists (today 100%
+absent — Appendix B).
 
 ```sql
 -- RASCUNHO (migration real em G5-01)
@@ -180,16 +180,16 @@ create table if not exists attendant_availability (
 -- WRITE: a própria linha (user_id = auth.uid()) OU fn_role_at_least(org,'manager').
 ```
 
-**DIRC** — *Derive?* Presença não é derivável: é declarada (toggle) + heartbeat.
-*Infer?* `last_outbound_at` das mensagens seria heurística frágil (atendente
-online sem responder). *Reuse?* `user_organizations` é membership/RBAC — misturar
-estado mutável de alta frequência com a tabela que a RLS consulta em todo request
-é hot-path errado. → **Create** (1 linha por org×user).
+**DIRC** — *Derive?* Presence is not derivable: it is declared (toggle) + heartbeat.
+*Infer?* `last_outbound_at` of the messages would be fragile heuristics (attendant
+online without responding). *Reuse?* `user_organizations` is membership/RBAC — mix
+high-frequency mutable state with the table that RLS consults in every request
+it's wrong hot-path. → **Create** (1 line per org×user).
 
 ### 3.5 `organizations.settings.routing` + `visibility_mode` (G5-01 / G4-01)
 
-Config de org, não tabela — shape declarativo (Zod em `lib/schemas/`, mesmo
-padrão de `crm_pipelines.settings.fields`):
+Org config, not table — declarative shape (Zod at `lib/schemas/`, even
+`crm_pipelines.settings.fields` pattern):
 
 ```jsonc
 // organizations.settings (jsonb já existente — baseline.sql:1750)
@@ -204,412 +204,412 @@ padrão de `crm_pipelines.settings.fields`):
 }
 ```
 
-**DIRC** — *Reuse*: `organizations.settings jsonb` já existe e é o lugar canônico
-de config org-level de baixa cardinalidade; tabela dedicada (`routing_rules`)
-seria over-modeling para 1 linha por org sem histórico. Se um dia routing tiver
-N regras condicionais por org, aí promove-se a tabela. → **Reuse**.
+**DIRC** — *Reuse*: `organizations.settings jsonb` already exists and is the canonical place
+from low cardinality org-level config; dedicated table (`routing_rules`)
+it would be over-modeling for 1 line per org with no history. If a routing day has
+N conditional rules per org, then the table is promoted. → **Reuse**.
 
-## 4. Matriz role×recurso (G1-05; pendências fechadas pelas decisões G1-06/INB-01)
+## 4. Role×resource matrix (G1-05; pending issues closed by decisions G1-06/INB-01)
 
-Formato: célula = `{none|own|org}` × `{read|write}`. `own` = registros cujo
-`assigned_to_user_id`/`owner_user_id` é o próprio usuário (+ os sem dono, conforme
+Formato: cell = `{none|own|org}` × `{read|write}`. `own` = records whose
+`assigned_to_user_id`/`owner_user_id` is the user himself (+ those without an owner, as per
 `visibility_mode` — §3.5). A fase G2 aplica esta matriz server-side; G4 aplica o
-escopo `own` na RLS.
+scope `own` in RLS.
 
 | Recurso | viewer | agent | manager | admin |
 |---|---|---|---|---|
-| conversations | org:read ¹ | own:read+write (default `own_and_unassigned` — decisão G1-06a: as suas + fila não-atribuída) | org:read+write ² | org:read+write |
-| messages | org:read ¹ | segue conversations (own:read+write) | segue conversations ² | org:read+write |
+| conversations | org:read ¹ | own:read+write (default `own_and_unassigned` — decision G1-06a: yours + unassigned queue) | org:read+write ² | org:read+write |
+| messages | org:read ¹ | follow conversations (own:read+write) | follow conversations ² | org:read+write |
 | contacts | org:read | org:read+write ³ | org:read+write | org:read+write |
-| crm_leads | org:read | own:read+write (mesmo escopo da decisão G1-06a: os seus + sem dono) | org:read+write | org:read+write |
+| crm_leads | org:read | own:read+write (same scope as decision G1-06a: yours + unowned) | org:read+write | org:read+write |
 | pipelines (config) | org:read ⁴ | org:read ⁴ | org:read+write | org:read+write |
-| settings | none | none | atendimento/routing: org:read+write ⁵; demais: none ⁵ | org:read+write |
+| settings | none | none | service/routing: org:read+write ⁵; too many: none ⁵ | org:read+write |
 | api_tokens | none | none | none ⁶ | org:read+write |
-| billing | none | none | none (admin-only; derivado: sem decisão explícita do dono, conservador) | org:read+write |
-| team (membros/papéis) | none | none | org:read ⁷ | org:read+write |
+| billing | none | none | none (admin-only; derived: no explicit decision by the owner, conservative) | org:read+write |
+| team (members/roles) | none | none | org:read ⁷ | org:read+write |
 | audit | none | none | org:read ⁸ | org:read |
-| métricas | none | own:read (decisão G1-06e: agent só as próprias) | org:read, incl. individuais de todos os atendentes (decisão G1-06e) | org:read |
+| metrics | none | own:read (decision G1-06e: agent only own) | org:read, incl. of all attendants (decision G1-06e) | org:read |
 
 Notas:
-1. `viewer` é o papel de leitura org-wide (invariante "viewer NÃO escreve" —
-   Apêndice A, GAP G2). `visibility_mode` restringe apenas o role **agent**;
-   viewer segue org:read — decisão do dono (INB-01): viewer é o observador
+1. `viewer` is the org-wide reading role ("viewer does NOT write" invariant —
+   Appendix A, GAP G2). `visibility_mode` restricts only the **agent** role;
+   viewer follows org:read — owner's decision (INB-01): viewer is the observer
    read-only org-wide.
-2. Resolvido pela decisão do dono (**INB-01**, inbox do loop, 2026-07-16): o
-   modo supervisor read-only da spec 04 §10 está **descartado** — viewer já
-   cobre a observação read-only; manager mantém escrita plena
-   (`org:read+write`) em conversations/messages, sem audit
+2. Resolved by owner's decision (**INB-01**, loop inbox, 2026-07-16): o
+   spec 04 §10 read-only supervisor mode is **discarded** — viewer already
+   covers read-only observation; manager maintains full writing
+   (`org:read+write`) in conversations/messages, without audit
    `observed_by_supervisor`.
-3. Contato é entidade compartilhada (1 contato × N atendimentos); escopo fino
-   fica nas conversas, não na pessoa. Escrita de agent é operacional (nome, nota,
-   tags de contato) — anonimização LGPD segue admin-only (spec 01).
-4. Leitura da estrutura (stages, vocabulário) é necessária pra renderizar
-   board/inbox; **write de config é manager+** (invariante "agent NÃO escreve
-   config de pipeline" — Apêndice A, GAP G2).
-5. Config de atendimento/roteamento (§3.5 `settings.routing`,
-   `attendant_availability` de terceiros) é manager+ — já fixado pelos acceptances
-   de G5-01/G5-04. As demais chaves de `settings` (perfil da org etc.) ficam
-   admin-only (derivado: sem decisão explícita do dono, conservador — manager
-   gerencia a operação de atendimento, não a configuração geral da org).
-6. Baseline já aplica `api_tokens_admin_only` (baseline.sql:3289) — manter.
-7. Manager lê a lista de membros para o painel de atendentes (G5-04); gestão de
-   papéis (PATCH role) é admin-only (G2-02, "último admin não rebaixa").
-8. Hoje o baseline restringe select de `api_audit_log` a admin
-   (baseline.sql:3297); abrir `org:read` a manager é a mudança-alvo aplicada em G2.
-9. Decisão **G1-06c**: o role `agent` existente É o atendente — sem role novo,
-   sem rename de coluna. Decisão **G1-06d**: transferência é imediata (auditada
-   via §3.1 + notificação ao destino), sem aceite — o write de transfer não tem
-   etapa de aprovação.
+3. Contact is a shared entity (1 contact × N calls); slim scope
+   it stays in the conversations, not in the person. Agent writing is operational (name, note,
+   contact tags) — anonymization LGPD follows admin-only (spec 01).
+4. Reading the structure (stages, vocabulary) is necessary to render
+   board/inbox; **config write is manager+** (invariant "agent does NOT write
+   pipeline config" — Appendix A, GAP G2).
+5. Server/Routing Config (§3.5 `settings.routing`,
+   `attendant_availability` from third parties) is manager+ — already fixed by acceptances
+   of G5-01/G5-04. The other `settings` keys (org profile, etc.) are
+   admin-only (derived: no explicit decision by the owner, conservative — manager
+   manages the fulfillment operation, not the overall configuration of the org).
+6. Baseline already applies `api_tokens_admin_only` (baseline.sql:3289) — keep.
+7. Manager reads the list of members for the attendant panel (G5-04); management of
+   PATCH role is admin-only (G2-02, "last admin does not demote").
+8. Today the baseline restricts select from `api_audit_log` to admin
+   (baseline.sql:3297); open `org:read` a manager is the target change applied to G2.
+9. Decision **G1-06c**: the existing role `agent` IS the attendant — no new role,
+   without column rename. Decision **G1-06d**: transfer is immediate (audited
+   via §3.1 + notification to destination), without acceptance — the transfer write has no
+   approval stage.
 
-Enforcement em **duas camadas obrigatórias**: RLS (fronteira) + helper único de
-rota (`require-role`, G2-01) — nunca só UI (anti-padrão 3).
+Enforcement in **two mandatory layers**: RLS (border) + single helper
+route (`require-role`, G2-01) — never only UI (anti-pattern 3).
 
-**DIRC — escopo `own` de `crm_leads` via RLS, não filtro server-side (G4-03).**
-O escopo `own` do agent (linha 220 da matriz) é aplicado na **RLS** por
-`fn_can_view_lead(p_org, p_owner_user_id)` (migration 0036), espelho exato de
-`fn_can_view_conversation` (G4-01): mesma lógica (role via `fn_user_role_in_org`
-+ `visibility_mode` + campo-dono da row), `STABLE SECURITY DEFINER`, `search_path`
-blindado, `EXECUTE` só para `authenticated`/`service_role`. O "dono" do lead é
-`crm_leads.owner_user_id` (não `assigned_to_user_id` — isso é conversa), e o knob
-é o **mesmo** `organizations.settings.visibility_mode` (§3.5) — a matriz diz
-"mesmo escopo da G1-06a", logo é reuse do botão, não um novo. *Por que RLS e não
-filtro server-side*: (**D**uplicar/**I**ntegrar) o predicado de visibilidade já
-vive no banco para conversations — repeti-lo em cada caller (board, MCP,
-`listLeadsHandler`, bulk, move) seria N cópias a manter em sincronia, e a primeira
-que alguém esquecer vira vazamento cross-atendente (anti-padrão 10: "select sem
-where"). A RLS é a fronteira única que **todo** caller cookie/JWT atravessa
-(defesa em profundidade no banco, consistente com o precedente G4-01) → **Reuse**
-da fn-pattern na RLS. A escrita é re-expressa por-comando (a `FOR ALL` org-flat
-governaria o SELECT junto, anulando o escopo): agent = own-scope pela **mesma**
-fn (por isso o drag-and-drop de lead próprio e a puxada da fila não-atribuída no
-modo `own_and_unassigned` continuam UPDATE-áveis pelo agent — espelho das
-conversas), manager+ = org-wide (bulk assign G3-04 intacto), viewer = none.
+**DIRC — scope `own` of `crm_leads` via RLS, not server-side filter (G4-03).**
+The agent scope `own` (line 220 of the matrix) is applied to **RLS** by
+`fn_can_view_lead(p_org, p_owner_user_id)` (migration 0036), exact mirror of
+`fn_can_view_conversation` (G4-01): same logic (scroll via `fn_user_role_in_org`
++ `visibility_mode` + row-owner field), `STABLE SECURITY DEFINER`, `search_path`
+shielded, `EXECUTE` only for `authenticated`/`service_role`. The “owner” of the lead is
+`crm_leads.owner_user_id` (not `assigned_to_user_id` — that's talk), and the knob
+is the **same** `organizations.settings.visibility_mode` (§3.5) — the matrix says
+"same scope as G1-06a", so it is a reuse of the button, not a new one. *Why RLS and not
+server-side filter*: (**Duplicate/**I**integrate) the visibility predicate already
+lives in the database for conversations — repeat it on every caller (board, MCP,
+`listLeadsHandler`, bulk, move) would be N copies to keep in sync, and the first
+that someone forgets becomes a cross-attendant leak (anti-pattern 10: "select without
+where"). RLS is the single boundary that **every** cookie/JWT caller crosses
+(defense in depth on the bench, consistent with G4-01 precedent) → **Reuse**
+from fn-pattern on RLS. The write is re-expressed by-command (a `FOR ALL` org-flat
+would govern the SELECT together, nullifying the scope): agent = own-scope for the **same**
+fn (hence the drag-and-drop of own lead and the pulling of the unassigned queue in
+`own_and_unassigned` mode remains UPDATE-able by the agent — mirror of
+conversations), manager+ = org-wide (bulk assign G3-04 intact), viewer = none.
 
-### 4.1 Auditoria de policies RLS por role (G2-03)
+### 4.1 Audit of RLS policies by role (G2-03)
 
-Auditoria mecânica do `supabase/baseline.sql` (gov/G2, 2026-07-16): tabela →
-policy de escrita → role mínimo efetivo. **Org-flat** = qualquer membro da org
-(incl. viewer) escreve. Tabelas fora da matriz §4 (ai_*, channel_sessions,
-contacts operacionais etc.) não são "config" e ficam fora do alvo desta fase.
+Mechanical audit of `supabase/baseline.sql` (gov/G2, 2026-07-16): table →
+writing policy → minimum effective role. **Org-flat** = any member of the org
+(incl. viewer) writes. Tables outside the matrix §4 (ai_*, channel_sessions,
+operational contacts etc.) are not "config" and are outside the scope of this phase.
 
-| Tabela | Policy de escrita (baseline) | Role mínimo | Org-flat? | Config §4? | Ação G2-03 |
+| Table | Writing policy (baseline) | Minimum role | Org-flat? | Config §4? | Action G2-03 |
 |---|---|---|---|---|---|
-| api_tokens | `api_tokens_admin_only` | admin | não | sim | manter |
-| lgpd_requests | `lgpd_requests_admin_write` | admin | não | — | manter |
-| merge_queue | `merge_queue_manager_write` | manager | não | — | manter |
-| tenant_integrations | `tenant_integrations_admin_write` | manager | não | sim (integrações) | manter |
-| user_organizations (team) | `user_orgs_insert/update/delete` | admin | não | sim | manter |
-| organizations (settings) | `orgs_write_platform_admin` | platform admin (tenant escreve via service role + guard de rota) | não | sim | manter |
-| **crm_pipelines** | `tenant_isolation_crm_pipelines_all` (ALL) | **qualquer membro** | **sim** | **sim (pipelines config)** | **migration 0030: write manager+** |
-| **crm_stages** | `tenant_isolation_crm_stages_all` (ALL) | **qualquer membro** | **sim** | **sim (config de pipeline, nota 4)** | **migration 0030: write manager+** |
-| **conversations** | `conversations_tenant_isolation_all` (ALL) | **qualquer membro (incl. viewer)** | **sim** | não é config, mas viewer é read-only (nota 1) | **migration 0030: write agent+; SELECT intocado (escopo own é G4-01)** |
-| messages | `messages_tenant_isolation_all` (ALL) | qualquer membro | sim | não (operacional; escopo segue conversations) | G4-01 |
-| contacts | `tenant_isolation_contacts_all` (ALL) | qualquer membro | sim | não (agent tem org:write, nota 3; viewer-write fica pra G4 junto do escopo) | G4 |
-| crm_leads / crm_lead_activities / crm_lead_links | `tenant_isolation_*` (ALL) | qualquer membro | sim | não (operacional; escopo own é G4-01) | G4-01 |
-| channel_sessions, ai_*, orders, nuvemshop_products, idempotency_keys, warmup, storage_redaction_queue | `*_tenant_isolation_*` (ALL) | qualquer membro | sim | não classificado na matriz §4 | fora do escopo G2-03 |
-| api_audit_log | `audit_log_insert_tenant_member` (insert-only, append) | qualquer membro | por design | — | manter (select manager é read, não write) |
+| api_tokens | `api_tokens_admin_only` | admin | no | yes | maintain |
+| lgpd_requests | `lgpd_requests_admin_write` | admin | no | — | maintain |
+| merge_queue | `merge_queue_manager_write` | manager | no | — | maintain |
+| tenant_integrations | `tenant_integrations_admin_write` | manager | no | yes (integrations) | maintain |
+| user_organizations (team) | `user_orgs_insert/update/delete` | admin | no | yes | maintain |
+| organizations (settings) | `orgs_write_platform_admin` | platform admin (tenant writes via service role + route guard) | no | yes | maintain |
+| **crm_pipelines** | `tenant_isolation_crm_pipelines_all` (ALL) | **any member** | **yes** | **yes (pipelines config)** | **migration 0030: write manager+** |
+| **crm_stages** | `tenant_isolation_crm_stages_all` (ALL) | **any member** | **yes** | **yes (pipeline config, grade 4)** | **migration 0030: write manager+** |
+| **conversations** | `conversations_tenant_isolation_all` (ALL) | **any member (incl. viewer)** | **yes** | is not config, but viewer is read-only (note 1) | **migration 0030: write agent+; SELECT untouched (own scope is G4-01)** |
+| messages | `messages_tenant_isolation_all` (ALL) | any member | yes | no (operational; scope follows conversations) | G4-01 |
+| contacts | `tenant_isolation_contacts_all` (ALL) | any member | yes | no (agent has org:write, note 3; viewer-write is for G4 next to the scope) | G4 |
+| crm_leads / crm_lead_activities / crm_lead_links | `tenant_isolation_*` (ALL) | any member | yes | no (operational; own scope is G4-01) | G4-01 |
+| channel_sessions, ai_*, orders, nuvemshop_products, idempotency_keys, warmup, storage_redaction_queue | `*_tenant_isolation_*` (ALL) | any member | yes | not sorted in matrix §4 | out of scope G2-03 |
+| api_audit_log | `audit_log_insert_tenant_member` (insert-only, append) | any member | by design | — | keep (select manager is read, not write) |
 
-Resultado: as tabelas de **config org-flat** são `crm_pipelines` e `crm_stages`;
-a migration `20260716120000_0030_config_rls_role_policies.sql` aplica
-`fn_role_at_least(organization_id, 'manager')` nas write-policies delas e
-`fn_role_at_least(organization_id, 'agent')` no write de `conversations`
-(viewer read-only), mantendo todos os SELECTs org-flat.
+Resultado: the **config org-flat** tables are `crm_pipelines` and `crm_stages`;
+migration `20260716120000_0030_config_rls_role_policies.sql` applies
+`fn_role_at_least(organization_id, 'manager')` in their write-policies and
+`fn_role_at_least(organization_id, 'agent')` no write from `conversations`
+(viewer read-only), keeping all SELECTs org-flat.
 
-## 5. Roteamento (decisões G1-06; G5 implementa)
+## 5. Routing (decisions G1-06; G5 implements)
 
-- **Modos no MVP** (decisão G1-06b): `manual` (só claim/atribuição humana) e
-  `round_robin` (rodízio entre elegíveis). `load` (menor carga) fica pós-MVP —
-  `settings.routing` é jsonb, entra sem quebrar contrato. Elegível =
-  disponível ∧ dentro do horário ∧ abaixo da capacidade.
-- **Default por org**: `mode = 'manual'` — round-robin é opt-in (derivado de
-  G1-06b: o dono escolheu os modos, não o default; manual é o comportamento
-  atual e conservador).
-- **Atendente** (decisão G1-06c): é o role `agent` existente do RBAC — nenhum
-  role novo.
-- **Visibilidade** (decisão G1-06a): `visibility_mode` default
-  `own_and_unassigned` — agent vê as suas conversas + a fila não-atribuída.
-- **Transferência** (decisão G1-06d): imediata, sem aceite do destino —
-  auditada em `conversation_assignment_events` (§3.1) + notificação ao novo
-  atendente.
-- Mecânica: evento `conversation.routing_requested` no `event_log`; worker
-  consome com claim + dedup (at-least-once seguro: conversa que já tem dono nunca
-  é reatribuída pelo replay).
-- Sem elegível ⇒ fila (visível, com posição) + re-agenda com backoff.
-- **Notificação e Central** (reconciliação 2026-09): a atribuição continua
-  aparecendo ao novo dono pelo par **unread badge + realtime**:
-  `fn_conversation_assign` zera `unread_count_for_assignee`, define
-  `assigned_to_user_id` e a subscription RLS-aware faz a conversa surgir em
-  "Minhas". Além desse sinal operacional, o produto possui a Central baseada em
-  `agent_inbox_items` para avisos produzidos pelos fluxos que a alimentam.
-- O GET da Central calcula contexto e próximo passo no servidor a partir de um
-  catálogo fechado de tipos e referências. A projeção usa a sessão autenticada,
-  organização explícita e RLS/ownership vigentes; referência removida, invisível,
-  de outro tenant, desconhecida ou cuja consulta falhou não se transforma em URL.
-  Quando não há tela segura e inequívoca, o card mostra orientação geral honesta.
-- Abrir o contexto é navegação por `Link` e não altera o estado do aviso. Resolver
-  ou reabrir é uma mutação separada, escopada à organização e auditada. A Central
-  não inventa telas técnicas para toda referência nem amplia RBAC por causa de um
-  menu oculto ou de uma preferência de interface.
-- **Fila com posição/espera** (G5-03): a visão Fila (`assigned_to=unassigned`)
-  ordena por `last_inbound_at` ASC (quem espera há mais tempo primeiro); posição =
-  índice na lista ordenada; "aguardando há X" derivado de `last_inbound_at`. **A
-  hora no canto da linha, na Fila, é a MESMA** (`last_inbound_at`): a coluna de
-  horas tem de ler na ordem da lista, e `last_message_at` anda quando o atendente
-  responde — faria os números saírem fora de ordem numa lista que está certa (é
-  o relato da #464). Nas demais visões vale a régua delas, a atividade recente. A
-  contagem da fila casa com `counts.unassigned` (mesmo predicado: sem dono +
+- **Modes in MVP** (decision G1-06b): `manual` (only claim/human assignment) and
+  `round_robin` (rotation between those eligible). `load` (least load) is post-MVP —
+  `settings.routing` is jsonb, enter without breaking the contract. Eligible =
+  available ∧ on schedule ∧ below capacity.
+- **Default by org**: `mode = 'manual'` — round-robin is opt-in (derived from
+  G1-06b: the owner chose the modes, not the default; manual is the behavior
+  current and conservative).
+- **Attendant** (decision G1-06c): is the existing RBAC role `agent` — none
+  new role.
+- **Visibility** (decision G1-06a): `visibility_mode` default
+  `own_and_unassigned` — agent sees your conversations + the unassigned queue.
+- **Transfer** (decision G1-06d): immediate, without acceptance by destination —
+  audited at `conversation_assignment_events` (§3.1) + notification to new
+  attendant.
+- Mechanics: event `conversation.routing_requested` at `event_log`; worker
+  consume with claim + dedup (at-least-once insurance: conversation that already has an owner never
+  is reassigned by replay).
+- Not eligible ⇒ queue (visible, with position) + re-schedule with backoff.
+- **Notification and Central** (reconciliation 2026-09): assignment continues
+  appearing to the new owner through the pair **unread badge + realtime**:
+  `fn_conversation_assign` resets `unread_count_for_assignee`, sets
+  `assigned_to_user_id` and the RLS-aware subscription makes the conversation come up in
+  "Mine." In addition to this operational signal, the product has a Central based on
+  `agent_inbox_items` for warnings produced by the streams that feed it.
+- Central's GET calculates context and next step on the server from a
+  closed catalog of types and references. Projection uses the authenticated session,
+  explicit organization and current RLS/ownership; reference removed, invisible,
+from another tenant, unknown or whose query failed does not become a URL.
+  When there is no safe and unambiguous screen, the card shows honest general guidance.
+- Opening the context is navigation by `Link` and does not change the state of the warning. Solve
+  or reopening is a separate mutation, scoped to the organization and audited. The Central
+  does not invent technical screens for every reference nor expand RBAC because of a
+  hidden menu or an interface preference.
+- **Queue with position/wait** (G5-03): the Queue view (`assigned_to=unassigned`)
+  sort by `last_inbound_at` ASC (who waits the longest first); position =
+  index in ordered list; "waiting for X" derived from `last_inbound_at`. **A
+  time at the corner of the line, in the Queue, is the SAME** (`last_inbound_at`): the column of
+  hours must be read in the order of the list, and `last_message_at` goes when the attendant
+  answers — it would make the numbers come out of order in a list that is correct (it is
+  #464's report). In other visions, their ruler, recent activity, is valid. A
+  queue count matches `counts.unassigned` (same predicate: no owner +
   status `open`).
 
-> Origem das decisões deste documento (§3.5 defaults, §4 matriz, §5 roteamento):
-> decisões do dono, 2026-07-16, inbox INB-01/INB-02 (`loop/inbox.items.md`).
+> Source of decisions in this document (§3.5 defaults, §4 matrix, §5 routing):
+> owner's decisions, 2026-07-16, inbox INB-01/INB-02 (`loop/inbox.items.md`).
 
-## 6. Métricas por responsável (G4-04)
+## 6. Metrics per person responsible (G4-04)
 
-Feedback do sistema-modelo: *"não é possível filtrar por atendente nas métricas;
-impossibilita visualizar performance individual"*. Esta seção define **antes do
-código** cada métrica: fórmula exata, fonte (tabela/coluna), janela temporal e
-como escopo/role a afetam. Implementação: `fn_attendant_metrics()` (SQL
-**SECURITY INVOKER** — a RLS das tabelas se aplica) + rota
-`GET /api/v1/metrics/attendants` + página `/app/metrics`.
+Feedback from the model system: *"it is not possible to filter by attendant in the metrics;
+makes it impossible to view individual performance"*. This section defines **before the
+code** each metric: exact formula, source (table/column), time window and
+how scope/role affect it. Implementation: `fn_attendant_metrics()` (SQL
+**SECURITY INVOKER** — table RLS applies) + route
+`GET /api/v1/metrics/attendants` + page `/app/metrics`.
 
-### 6.1 Convenções transversais
+### 6.1 Cross-cutting conventions
 
-- **Janela temporal**: intervalo **semiaberto** `[from, to)` (inclui `from`,
-  exclui `to`), dois query params ISO-8601 UTC. Default = últimos 30 dias
-  (`to = now()`, `from = now() - 30d`). Cada métrica declara sobre QUAL coluna a
-  janela incide (não é a mesma para todas).
-- **Escopo/role (o gate é a própria RLS, não uma checagem paralela)**: a agregação
-  roda com o **client user-scoped** (cookie session) — a RLS de `crm_leads`
-  (migration 0036, `fn_can_view_lead`) e `conversations` (migration 0035,
-  `fn_can_view_conversation`) já filtra por atendente. Consequência:
-  - **agent** agregando → a RLS colapsa os resultados aos **próprios**
-    leads/conversas (own-scope, decisão G1-06a); a "visão por atendente" reduz a
-    UMA linha (a dele). É assim que "agent só vê as próprias" (acceptance 1) é
-    garantido SEM lógica extra — a mesma policy do kanban/inbox.
-  - **manager+** agregando → RLS org-wide; a "visão por atendente" lista todos, e
-    o filtro `owner_user_id`/`assigned_to_user_id` (query param) é um WHERE
-    explícito. Piso de rota = `agent` (vê as próprias); a comparação entre
-    atendentes é naturalmente manager+ porque a RLS impede o agent de ver outros.
-- **Sem cross-tenant**: `organization_id = <org do cookie>` em TODA subquery;
-  nunca do body. `fn_attendant_metrics(p_org, …)` recebe a org de fonte confiável.
-- **Atribuição**: métricas de lead usam `crm_leads.owner_user_id` (o dono do
-  negócio); métricas de conversa usam `conversations.assigned_to_user_id` (o
-  atendente da conversa) — são responsáveis distintos por design (§3, §4).
+- **Time window**: interval **half-open** `[from, to)` (includes `from`,
+  excludes `to`), two ISO-8601 UTC query params. Default = last 30 days
+  (`to = now()`, `from = now() - 30d`). Each metric declares about WHICH column to
+  window (not the same for everyone).
+- **Scope/role (the gate is the RLS itself, not a parallel check)**: the aggregation
+  runs with the **client user-scoped** (cookie session) — the RLS of `crm_leads`
+  (migration 0036, `fn_can_view_lead`) and `conversations` (migration 0035,
+  `fn_can_view_conversation`) already filters by attendant. Consequence:
+  - **agent** aggregating → RLS collapses results to **own**
+    leads/conversations (own-scope, decision G1-06a); "attendant vision" reduces the
+    ONE line (his). This is how "agent only sees itself" (acceptance 1) is
+    guaranteed NO extra logic — the same policy as kanban/inbox.
+  - **manager+** aggregating → RLS org-wide; the "view by attendant" lists them all, and
+    the filter `owner_user_id`/`assigned_to_user_id` (query param) is a WHERE
+    explicit. Route floor = `agent` (see own); the comparison between
+    agents is naturally manager+ because RLS prevents the agent from seeing others.
+- **No cross-tenant**: `organization_id = <org do cookie>` in EVERY subquery;
+  never from the body. `fn_attendant_metrics(p_org, …)` receives the org from a trusted source.
+- **Attribution**: Lead metrics use `crm_leads.owner_user_id` (the lead owner
+  business); conversation metrics use `conversations.assigned_to_user_id` (the
+conversation attendant) — are responsible for different design (§3, §4).
 
-### 6.2 Funil por owner (acceptance 1)
+### 6.2 pipeline by owner (acceptance 1)
 
-- **Definição**: contagem de leads **abertos** por stage, opcionalmente filtrada
-  por dono. É um **snapshot atual** — NÃO usa janela temporal (o funil é o estado
-  do board agora).
-- **Fórmula**: para cada `crm_stages` (não-arquivado) do org,
+- **Definition**: count of **open** leads per stage, optionally filtered
+  by owner. It is a **current snapshot** — does NOT use a time window (the pipeline is the state
+  from the board now).
+- **Formula**: for each `crm_stages` (non-archived) in the org,
   `count(crm_leads) where status = 'open' and stage_id = <stage>
   [and owner_user_id = p_owner]`.
-- **Fonte**: `crm_leads.stage_id`, `crm_leads.status`, `crm_leads.owner_user_id`;
+- **Source**: `crm_leads.stage_id`, `crm_leads.status`, `crm_leads.owner_user_id`;
   `crm_stages.id/name/position/is_archived`.
-- **Índice**: `idx_crm_leads_org_owner_status` (já existe, parcial
-  `WHERE status='open'`) cobre org+owner+open.
+- **Index**: `idx_crm_leads_org_owner_status` (already exists, partial
+  `WHERE status='open'`) covers org+owner+open.
 
-### 6.3 Leads ganhos por owner (acceptance 2)
+### 6.3 Leads gained by owner (acceptance 2)
 
-- **Definição**: leads que o dono **fechou como ganho na janela**.
-- **Fórmula**: `count(crm_leads) where status = 'won' and closed_at >= from and
-  closed_at < to [and owner_user_id = p_owner]`, agrupado por `owner_user_id`.
-- **Janela**: incide sobre **`closed_at`** (momento em que virou ganho — o CHECK
-  `crm_leads_closed_at_consistency` garante `closed_at NOT NULL` sse
-  `status ∈ {won,lost}`, então a janela é sempre bem-definida para won/lost).
-- **Fonte**: `crm_leads.status`, `crm_leads.closed_at`, `crm_leads.owner_user_id`.
+- **Definition**: leads that the owner **closed as won in the window**.
+- **Formula**: `count(crm_leads) where status = 'won' and closed_at >= from and
+  closed_at < to [and owner_user_id = p_owner]`, grouped by `owner_user_id`.
+- **Window**: affects **`closed_at`** (the moment it became a gain — the CHECK
+  `crm_leads_closed_at_consistency` guarantees `closed_at NOT NULL` if
+  `status ∈ {won,lost}`, so the window is always well-defined for won/lost).
+- **Source**: `crm_leads.status`, `crm_leads.closed_at`, `crm_leads.owner_user_id`.
 
-### 6.4 Leads perdidos por owner (acceptance 2)
+### 6.4 Leads lost by owner (acceptance 2)
 
-- Idêntico a §6.3 com `status = 'lost'`. Mesma janela (`closed_at`), mesma fonte.
+- Identical to §6.3 with `status = 'lost'`. Same window (`closed_at`), same font.
 
-### 6.5 Conversas atendidas por assignee (acceptance 2)
+### 6.5 Conversations answered by assignee (acceptance 2)
 
-- **Definição**: conversas que o atendente **assumiu na janela** (foi atribuído
-  a ele). "Atendida" = atribuída ao atendente no período — não depende de a
-  conversa já estar fechada (uma conversa em andamento já foi atendida).
-- **Fórmula**: `count(conversations) where assigned_to_user_id is not null and
+- **Definition**: conversations that the attendant **took over in the window** (was assigned
+  to him). "Attended" = assigned to the attendant in the period — does not depend on the
+  conversation is already closed (a conversation in progress has already been answered).
+- **Formula**: `count(conversations) where assigned_to_user_id is not null and
   assigned_at >= from and assigned_at < to [and assigned_to_user_id = p_owner]`,
-  agrupado por `assigned_to_user_id`.
-- **Janela**: incide sobre **`assigned_at`** (momento da atribuição).
-- **Fonte**: `conversations.assigned_to_user_id`, `conversations.assigned_at`.
+  grouped by `assigned_to_user_id`.
+- **Window**: affects **`assigned_at`** (attribution time).
+- **Source**: `conversations.assigned_to_user_id`, `conversations.assigned_at`.
 
-### 6.6 Tempo até 1ª resposta por assignee (acceptance 2)
+### 6.6 Time until 1st response by assignee (acceptance 2)
 
-- **Definição**: por conversa atribuída ao atendente, o intervalo entre a
-  **primeira mensagem inbound** (cliente) e a **primeira mensagem outbound de um
-  atendente HUMANO** — a resposta do bot/IA **não** conta. Métrica = **média (em
-  segundos)** desse intervalo sobre as conversas cuja 1ª resposta humana caiu na
-  janela.
-- **Coluna que distingue humano de bot**: **`messages.sent_by_user_id`** — é o
-  usuário que enviou; `NOT NULL` ⇒ atendente humano. A resposta do bot/IA tem
-  `sent_via = 'ai'` e `sent_by_user_id IS NULL` (CHECK `messages_sent_via_check`
-  admite `'ai'`). Logo a definição filtra `direction='outbound' AND
-  sent_by_user_id IS NOT NULL` — **exclui o bot explicitamente** (não há
-  ambiguidade; a coluna existe e distingue). Se no futuro o bot passar a gravar
-  `sent_by_user_id`, este filtro precisa de um discriminador adicional
-  (`sent_via <> 'ai'`) — registrado aqui como ponto de atenção.
-- **Fórmula** (por conversa `c` com `assigned_to_user_id = X`):
+- **Definition**: per conversation assigned to the attendant, the interval between
+  **first inbound message** (customer) and the **first outbound message from a
+  HUMAN attendant** — bot/AI response **doesn’t** count. Metric = **average (in
+  seconds)** of this interval about conversations whose first human response fell on
+  window.
+- **Column that distinguishes human from bot**: **`messages.sent_by_user_id`** — is the
+  user who sent; `NOT NULL` ⇒ human attendant. The bot/AI response has
+  `sent_via = 'ai'` and `sent_by_user_id IS NULL` (CHECK `messages_sent_via_check`
+admits `'ai'`). Therefore the definition filters `direction='outbound' AND
+  sent_by_user_id IS NOT NULL` — **excludes the bot explicitly** (there is no
+  ambiguity; the column exists and distinguishes). If in the future the bot starts recording
+  `sent_by_user_id`, this filter needs an additional discriminator
+  (`sent_via <> 'ai'`) — registered here as a point of attention.
+- **Formula** (per conversation `c` with `assigned_to_user_id = X`):
   `t0 = min(messages.sent_at) where conversation_id = c and direction = 'inbound'`;
   `t1 = min(messages.sent_at) where conversation_id = c and direction = 'outbound'
-  and sent_by_user_id is not null`. TTFR da conversa `= t1 - t0`, **somente** se
-  `t0` e `t1` existem e `t1 > t0` (respostas anteriores ao 1º inbound — conversa
-  iniciada pelo atendente — são descartadas: não há "tempo de resposta"). A
-  métrica é `avg(extract(epoch from (t1 - t0)))` sobre as conversas do atendente
-  com `t1 ∈ [from, to)`.
-- **Fonte**: `messages.direction`, `messages.sent_by_user_id`, `messages.sent_at`
-  (timestamp da mensagem; `NOT NULL default now()`), `messages.conversation_id`;
-  `conversations.assigned_to_user_id`. Atribuído ao `assigned_to_user_id` da
-  conversa (o dono da conversa), não ao autor da mensagem.
+  and sent_by_user_id is not null`. TTFR da conversa `= t1 - t0`, **only** if
+  `t0` and `t1` exist and `t1 > t0` (responses prior to the 1st inbound — conversation
+  initiated by the attendant — are discarded: there is no "response time"). A
+  metric is `avg(extract(epoch from (t1 - t0)))` on agent conversations
+  with `t1 ∈ [from, to)`.
+- **Source**: `messages.direction`, `messages.sent_by_user_id`, `messages.sent_at`
+  (message timestamp; `NOT NULL default now()`), `messages.conversation_id`;
+  `conversations.assigned_to_user_id`. Assigned to `assigned_to_user_id` of
+  conversation (the owner of the conversation), not the author of the message.
 
-### 6.7 Índices dedicados (acceptance 3 — migration 0037)
+### 6.7 Dedicated indexes (acceptance 3 — migration 0037)
 
-Os índices existentes não cobrem won/lost por owner (o parcial de `crm_leads` é
-`WHERE status='open'`) nem a agregação org-wide de conversas por assignee
-(`idx_conversations_assigned` lidera por `assigned_to`, não por `organization_id`).
-A migration 0037 adiciona:
+Existing indices do not cover won/lost by owner (the partial of `crm_leads` is
+`WHERE status='open'`) nor org-wide aggregation of conversations by assignee
+(`idx_conversations_assigned` leads by `assigned_to`, not `organization_id`).
+Migration 0037 adds:
 
 - `idx_crm_leads_org_status_closed_owner` = `crm_leads (organization_id, status,
-  closed_at, owner_user_id) WHERE closed_at IS NOT NULL` — cobre §6.3/§6.4
-  (org+status+janela de `closed_at`, filtro/grupo por owner). Parcial mantém o
-  índice pequeno (só won/lost têm `closed_at`).
+  closed_at, owner_user_id) WHERE closed_at IS NOT NULL` — covers §6.3/§6.4
+  (org+status+`closed_at` window, filter/group by owner). Partial keeps the
+  small index (only won/lost have `closed_at`).
 - `idx_conversations_org_assignee_assigned` = `conversations (organization_id,
   assigned_to_user_id, assigned_at) WHERE assigned_to_user_id IS NOT NULL` —
-  cobre §6.5 e o filtro por org da §6.6.
+  covers §6.5 and the filter by org from §6.6.
 
-TTFR (§6.6) reusa `idx_messages_conversation_sent (conversation_id, sent_at)` para
-o `min(...)` por conversa — sem índice novo em `messages`. `EXPLAIN (ANALYZE)`
-sob role `agent` E `manager` (com a RLS ativa, que muda o plano) prova ausência de
-seq scan em `crm_leads`/`conversations`/`messages` — documentado no verification.
+TTFR (§6.6) reuses `idx_messages_conversation_sent (conversation_id, sent_at)` to
+o `min(...)` per conversation — no new index on `messages`. `EXPLAIN (ANALYZE)`
+under role `agent` E `manager` (with RLS active, which changes the plane) proves absence of
+seq scan at `crm_leads`/`conversations`/`messages` — documented in verification.
 
-## 7. Contrato para agentes externos (G6 → spec 14)
+## 7. Contract for external agents (G6 → spec 14)
 
-A superfície que o Vendaval (e qualquer agente externo) consome nasce na fase G6
-e é documentada em `docs/specs/14-contrato-governanca-agentes-externos.md`
-(estilo edge-contract: autocontido, refs `arquivo:linha`, proibições explícitas).
-Aprovação do checkpoint G6 é o gatilho da fase FG do Vendaval.
+The surface that Gale (and any external agent) consumes is born in phase G6
+and is documented at `docs/specs/14-contrato-governanca-agentes-externos.md`
+(edge-contract style: self-contained, refs `arquivo:linha`, explicit prohibitions).
+Approval of the G6 checkpoint is the trigger for the FG phase of Vendaval.
 
 ---
 
-## Apêndice A — Invariantes de governança (G1-03)
+## Appendix A — Governance Invariants (G1-03)
 
-Suíte executável em `tests/invariants/gov-*.test.ts` (1 arquivo por eixo),
-rodada por `pnpm test:invariants` (mesmo harness Postgres descartável do
-`pnpm test:db` — `scripts/test-db.sh`). Gap conhecido = `it.fails` com
-comentário `GAP(Gx)`: passa enquanto o gap existe; quando a fase corrigir, o
-`it.fails` quebra e obriga o flip para teste normal (catraca). Isolamento RLS
-entre orgs (pré-requisito de tudo) já é coberto por
+Suite executable at `tests/invariants/gov-*.test.ts` (1 file per axis),
+round by `pnpm test:invariants` (same disposable Postgres harness as
+`pnpm test:db` — `scripts/test-db.sh`). Known gap = `it.fails` with
+comment `GAP(Gx)`: passes while the gap exists; When the phase corrects, the
+`it.fails` breaks and forces the flip to normal test (ratchet). RLS insulation
+between orgs (prerequisite for everything) is already covered by
 `tests/invariants/rls-isolation.test.ts` (G1-02).
 
-| Eixo | Invariante (arquivo → teste) | Status |
+| Axis | Invariant (file → test) | Status |
 |---|---|---|
-| 1. RBAC | `gov-1-rbac.test.ts` → "fn_role_at_least ordena viewer < agent < manager < admin" | passa |
-| 1. RBAC | `gov-1-rbac.test.ts` → "fn_user_role_in mapeia viewer→1, agent→2, manager→3, admin→4" | passa |
-| 1. RBAC | `gov-1-rbac.test.ts` → "RLS impede agent de se auto-promover (user_orgs_update é admin-only)" | passa |
-| 1. RBAC | `gov-1-rbac.test.ts` → "role de membro é editável via API — PATCH /api/v1/team/[user_id]/role existe" (gap do plano JÁ fechado pelo EPIC-09) | passa |
-| 1. RBAC | `gov-1-rbac.test.ts` → "agent NÃO escreve config de pipeline (spec 13 §4: manager+)" | passa (fechado por G2-03, migration 0030) |
-| 1. RBAC | `gov-1-rbac.test.ts` → "viewer NÃO escreve em conversations (spec 13 §4: viewer é read-only)" | passa (fechado por G2-03, migration 0030) |
-| 2. Atribuição | `gov-2-assignment.test.ts` → "conversations tem assigned_to_user_id + assigned_at, com FK para auth.users" | passa |
-| 2. Atribuição | `gov-2-assignment.test.ts` → "crm_leads tem owner_user_id" | passa |
-| 2. Atribuição | `gov-2-assignment.test.ts` → "mudança de owner em crm_leads emite lead.assigned no event_log" | passa |
-| 3. Transferência | `gov-3-transfer.test.ts` → "claim atômico: UPDATE condicional atribui 1x; segundo claim concorrente perde" | passa |
-| 3. Transferência | `gov-3-transfer.test.ts` → "transferência é auditada: tabela conversation_assignment_events existe" | GAP G3 |
-| 4. Roteamento/fila | `gov-4-routing.test.ts` → "índice parcial idx_conversations_open_unassigned existe (base da fila)" | passa |
-| 4. Roteamento/fila | `gov-4-routing.test.ts` → "disponibilidade por atendente: tabela attendant_availability existe" | GAP G5 |
-| 5. Escopo | `gov-5-visibility-scope.test.ts` → "agent vê conversa atribuída a si mesmo (controle positivo)" | passa |
-| 5. Escopo | `gov-5-visibility-scope.test.ts` → "agent NÃO vê conversa atribuída a outro agent (spec 13 §4: own*)" | GAP G4 |
-| 6. Handoff IA | `gov-6-ai-handoff.test.ts` → "colunas de handoff do estado atual existem (bot_silenced_until, last_handoff_*, force_human)" | passa |
-| 6. Handoff IA | `gov-6-ai-handoff.test.ts` → "status 'ai_handling' é aceito pelo check de conversations.status" | passa |
-| 6. Handoff IA | `gov-6-ai-handoff.test.ts` → "conversations.assignee_kind ('user'\|'ai') existe" | GAP G6 |
-| 7. Tags | `gov-7-tags.test.ts` → "contacts.tags e crm_leads.tags existem com índice GIN" | passa |
-| 7. Tags | `gov-7-tags.test.ts` → "conversations.tags text[] existe" | GAP G3 |
+| 1. RBAC | `gov-1-rbac.test.ts` → "fn_role_at_least orders viewer < agent < manager < admin" | passes |
+| 1. RBAC | `gov-1-rbac.test.ts` → "fn_user_role_in maps viewer→1, agent→2, manager→3, admin→4" | passes |
+| 1. RBAC | `gov-1-rbac.test.ts` → "RLS prevents agent from promoting itself (user_orgs_update is admin-only)" | passes |
+| 1. RBAC | `gov-1-rbac.test.ts` → "member role is editable via API — PATCH /api/v1/team/[user_id]/role exists" (plan gap ALREADY closed by EPIC-09) | passes |
+| 1. RBAC | `gov-1-rbac.test.ts` → "agent does NOT write pipeline config (spec 13 §4: manager+)" | passes (closed by G2-03, migration 0030) |
+| 1. RBAC | `gov-1-rbac.test.ts` → "viewer does NOT write to conversations (spec 13 §4: viewer is read-only)" | passes (closed by G2-03, migration 0030) |
+| 2. Attribution | `gov-2-assignment.test.ts` → "conversations have assigned_to_user_id + assigned_at, with FK for auth.users" | passes |
+| 2. Attribution | `gov-2-assignment.test.ts` → "crm_leads has owner_user_id" | passes |
+| 2. Attribution | `gov-2-assignment.test.ts` → "change of owner in crm_leads issues lead.assigned in event_log" | passes |
+| 3. Transfer | `gov-3-transfer.test.ts` → "atomic claim: conditional UPDATE assigns 1x; second competing claim loses" | passes |
+| 3. Transfer | `gov-3-transfer.test.ts` → "transfer is audited: table conversation_assignment_events exists" | GAP G3 |
+| 4. Routing/queue | `gov-4-routing.test.ts` → "partial index idx_conversations_open_unassigned exists (queue base)" | passes |
+| 4. Routing/queue | `gov-4-routing.test.ts` → "availability per attendant: table attendant_availability exists" | GAP G5 |
+| 5. Scope | `gov-5-visibility-scope.test.ts` → "agent sees conversation assigned to itself (positive control)" | passes |
+| 5. Scope | `gov-5-visibility-scope.test.ts` → "agent does NOT see conversation assigned to another agent (spec 13 §4: own*)" | GAP G4 |
+| 6. Handoff IA | `gov-6-ai-handoff.test.ts` → "current state handoff columns exist (bot_silenced_until, last_handoff_*, force_human)" | passes |
+| 6. Handoff IA | `gov-6-ai-handoff.test.ts` → "status 'ai_handling' is accepted by conversations.status check" | passes |
+| 6. Handoff IA | `gov-6-ai-handoff.test.ts` → "conversations.assignee_kind ('user'\|'ai') exists" | GAP G6 |
+| 7. Tags | `gov-7-tags.test.ts` → "contacts.tags and crm_leads.tags exist with GIN index" | passes |
+| 7. Tags | `gov-7-tags.test.ts` → "conversations.tags text[] exists" | GAP G3 |
 
-## Apêndice B — Auditoria spec 04/05 vs código (G1-04)
+## Appendix B — Audit spec 04/05 vs code (G1-04)
 
-Auditoria mecânica em `gov/G1` (2026-07-16). Status: **implementado** = funciona
-de ponta a ponta; **parcial** = existe mas incompleto (a evidência diz o que
-falta); **ausente** = só spec. Itens parcial/ausente apontam a feature G* que os
-cobre (`plan/features.json`); gap sem feature → proposta na inbox do loop.
-Conferido também nas branches `vendaval/F2-19..22` (`git grep`): nenhum artefato
-de governança implementado lá além das próprias specs — nada a anotar.
+Mechanical audit at `gov/G1` (2026-07-16). Status: **implemented** = works
+from end to end; **partial** = exists but incomplete (the evidence says what
+missing); **absent** = spec only. Partial/missing items point to the G* feature that
+copper (`plan/features.json`); gap without feature → proposal in the loop inbox.
+Also checked in branches `vendaval/F2-19..22` (`git grep`): no artifacts
+of governance implemented there beyond the specs themselves — nothing to note.
 
-### B.1 — Spec 04 (Pipeline + Atendimento)
+### B.1 — Spec 04 (Pipeline + Service)
 
-| Item da spec | Status | Evidência (arquivo:linha) | Cobre |
+| Spec item | Status | Evidence (file:line) | Copper |
 |---|---|---|---|
-| Claim atômico §9.2 (AT-02): UPDATE condicional `assigned_to_user_id IS NULL` + 409 | implementado | `app/api/v1/conversations/[id]/claim/route.ts:59-78` (UPDATE condicional com optimistic lock `expected_assignee`), `:83-85` (0 linhas → 409 `state_conflict`); audit `conversation.claimed` `:89-96`; `emit_event` `:98-109` | — (código de erro é `state_conflict`, não `conversation_already_claimed` da spec §9.2 — desvio cosmético) |
-| Claim UI §9.1/§9.3: botão "Eu cuido" + tratamento de 409 | implementado | botão "Assumir" em `components/inbox/ConversationHeader.tsx:55-68` (render se `isOpen`, `:36`); hook `hooks/inbox/useClaimConversation.ts:15-29` (409 → `showApiError` + `invalidateQueries` `:21-24`) | — (sem o Dialog de confirmação da §9.1 — claim é 1 clique; desvio de UX, não de mecânica) |
-| Release (soltar conversa — par do claim, base do `reason=release` da spec 13 §3) | implementado | `app/api/v1/conversations/[id]/release/route.ts:47-53` (UPDATE limpa assignee, filtro `assigned_to_user_id = caller`), `:61` (409 se não é o dono); botão "Liberar" `components/inbox/ConversationHeader.tsx:70-78` | — |
-| `<ReassignDialog>` (transferir para outro atendente — §3 estrutura de pastas, §14) | ausente | nenhum componente/endpoint de reassign: `components/kanban/`+`components/inbox/` não têm o arquivo (`ls components/inbox components/kanban`); único caminho de troca de dono é claim com `expected_assignee` (`claim/route.ts:69-76`), que é takeover pelo próprio caller, não atribuição a terceiro | **G3-01** (desc.: "habilita o ReassignDialog de verdade") |
-| `<UnassignedQueueAlert>` §8.3 (alerta de contagem "N conversas sem responsável") | parcial | componente de alerta não existe; o que há: aba "Não atribuídos" no inbox `components/inbox/InboxFilters.tsx:17,92-94` mapeada para filtro `assigned_to: "unassigned", status: "open"` em `components/inbox/InboxLayout.tsx:22-23`; índice parcial da fila `supabase/baseline.sql:2380` (`idx_conversations_open_unassigned`) | **G5-03** (fila visível com posição + notificação); **G4-02** (visões minhas/fila/todas) |
-| Round-robin de não-atribuídas (AT-03, §8.3 "worker server-side") | parcial | round-robin existe SÓ no caminho do handoff MCP: `lib/mcp/tools/handoff.ts:37` (`pickRoundRobinAssignee`), invocado em `:106`; não há worker de roteamento geral consumindo `event_log` (handlers registrados: `lib/event-log/register-handlers.ts:20-25` — nenhum de routing) | **G5-02** (desc.: "AT-03 de verdade") |
-| `<AttendantStatusToggle>` §8.1 (online/busy/offline + pinned) | ausente | nenhum componente/hook de presença de atendente em `components/`/`hooks/` (`grep -r "AttendantStatusToggle\|useAgentStatus\|useHeartbeat"` → 0); sem tabela de disponibilidade no schema (`grep -c attendant_availability supabase/baseline.sql` → 0) | **G5-01** (desc.: "persiste o AttendantStatusToggle da spec 04 §8"); painel em **G5-04** |
-| Heartbeat 60s + auto-offline 15min §8.2 (AT-08) + worker server-side 90s | ausente | mesma evidência da linha anterior — não há `hooks/presence/`, endpoint de heartbeat nem cron (`app/api/v1/cron/` tem só agent-dispatcher, lgpd-sla-watcher, kb-conversations-batch, storage-redaction) | **G5-01** (schema/API de disponibilidade) |
-| Supervisor read-only §10 (AT-04): composer bloqueado p/ manager não-dono + 403 server-side + audit `conversation.observed_by_supervisor` | ausente | UI: composer só desabilita por status/bloqueio — `components/inbox/Composer.tsx:31` (`disabled \|\| blockedReason \|\| isPending`), `components/inbox/InboxLayout.tsx:130` (`disabled={status === "closed"}`) — nenhum conceito de supervisor; API: POST de mensagens não checa assignee (único 403 é `no_active_org`, `app/api/v1/conversations/[id]/messages/route.ts:38`); audit action inexistente (`grep -r observed_by_supervisor app lib` → 0) | **nenhuma feature G\*** — proposta registrada na inbox do loop (**INB-01**). Nota: a matriz §4 desta spec dá `org:read+write` a manager, o que conflita com o read-only da spec 04 §10 — decisão de produto |
-| Bulk actions §6.5 (AT-06): move/assign/tag + limite 50 | parcial | API completa: `app/api/v1/leads/bulk/route.ts:21` (`MAX_BULK = 50`), `:49` (422 `bulk_too_large`), case `assign` aceita qualquer `owner_user_id` uuid `:90-104` + `lib/schemas/leads.ts:111-113`; UI: `components/kanban/BulkActionBar.tsx:55-101` (runMove/runAssign/runTagAdd/runDelete), mas "Atribuir a…" só oferece "Eu"/"Remover responsável" `:134-136` — sem seleção de outro atendente | **G3-04** (atribuição em massa de ponta a ponta — falta só o seletor de atendente na UI) |
-| Dashboard lite §13 (4 cards: abertas por atendente, 1ª resposta, pendentes, resolução) | ausente | `/dashboard/atendimento` não existe; `app/app/page.tsx:3` redireciona direto pra `/app/inbox`; nenhum card de métrica de atendimento em `app/app/` | **G4-04** (métricas por responsável + performance individual) |
-| Dono do lead visível no card do kanban (§6.2 `card.owner`) + filtro por dono (§6.4) | parcial | card mostra avatar com iniciais derivadas do **id** (não nome): `components/kanban/KanbanCard.tsx:31-33,96-99`; filtro por dono existe incl. "unassigned": `components/kanban/FilterBar.tsx:53,84` + `lib/kanban/filters.ts:18` | **G3-03** (nome/badge "sem responsável" + coluna na lista) |
+| Atomic claim §9.2 (AT-02): conditional UPDATE `assigned_to_user_id IS NULL` + 409 | implemented | `app/api/v1/conversations/[id]/claim/route.ts:59-78` (conditional UPDATE with optimistic lock `expected_assignee`), `:83-85` (0 lines → 409 `state_conflict`); audit `conversation.claimed` `:89-96`; `emit_event` `:98-109` | — (error code is `state_conflict`, not `conversation_already_claimed` from spec §9.2 — cosmetic deviation) |
+| Claim UI §9.1/§9.3: "I care" button + 409 handling | implemented | "Assume" button at `components/inbox/ConversationHeader.tsx:55-68` (surrender if `isOpen`, `:36`); hook `hooks/inbox/useClaimConversation.ts:15-29` (409 → `showApiError` + `invalidateQueries` `:21-24`) | — (without the confirmation Dialog from §9.1 — claim is 1 click; UX deviation, not mechanics) |
+| Release (release conversation — claim pair, base of `reason=release` from spec 13 §3) | implemented | `app/api/v1/conversations/[id]/release/route.ts:47-53` (UPDATE clears assignee, filter `assigned_to_user_id = caller`), `:61` (409 if not the owner); "Release" button `components/inbox/ConversationHeader.tsx:70-78` | — |
+| `<ReassignDialog>` (transfer to another agent — §3 folder structure, §14) | absent | no reassign component/endpoint: `components/kanban/`+`components/inbox/` do not have the file (`ls components/inbox components/kanban`); the only way to change ownership is claim with `expected_assignee` (`claim/route.ts:69-76`), which is takeover by the caller himself, not attribution to a third party | **G3-01** (desc.: "enables ReassignDialog for real") |
+| `<UnassignedQueueAlert>` §8.3 ("N conversations without responsible" count alert) | partial | alert component does not exist; what's there: "Unassigned" tab in inbox `components/inbox/InboxFilters.tsx:17,92-94` mapped to filter `assigned_to: "unassigned", status: "open"` in `components/inbox/InboxLayout.tsx:22-23`; partial index of queue `supabase/baseline.sql:2380` (`idx_conversations_open_unassigned`) | **G5-03** (visible queue with position + notification); **G4-02** (views of me/queue/all) |
+| Unassigned round-robin (AT-03, §8.3 "worker server-side") | partial | round-robin exists ONLY in the handoff path MCP: `lib/mcp/tools/handoff.ts:37` (`pickRoundRobinAssignee`), invoked at `:106`; there is no general routing worker consuming `event_log` (registered handlers: `lib/event-log/register-handlers.ts:20-25` — none routing) | **G5-02** (desc.: "AT-03 for real") |
+| `<AttendantStatusToggle>` §8.1 (online/busy/offline + pinned) | absent | no attendant presence component/hook in `components/`/`hooks/` (`grep -r "AttendantStatusToggle\|useAgentStatus\|useHeartbeat"` → 0); without availability table in schema (`grep -c attendant_availability supabase/baseline.sql` → 0) | **G5-01** (desc.: "the AttendantStatusToggle of spec 04 §8 persists"); panel in **G5-04** |
+| Heartbeat 60s + auto-offline 15min §8.2 (AT-08) + worker server-side 90s | absent | same evidence as the previous line — there is no `hooks/presence/`, heartbeat endpoint or cron (`app/api/v1/cron/` there is only agent-dispatcher, lgpd-sla-watcher, kb-conversations-batch, storage-redaction) | **G5-01** (availability schema/API) |
+| Read-only supervisor §10 (AT-04): composer blocked by non-owner manager + 403 server-side + audit `conversation.observed_by_supervisor` | absent | UI: composer only disables by status/lock — `components/inbox/Composer.tsx:31` (`disabled \|\| blockedReason \|\| isPending`), `components/inbox/InboxLayout.tsx:130` (`disabled={status === "closed"}`) — no concept of supervisor; API: POST of messages does not check assignee (only 403 is `no_active_org`, `app/api/v1/conversations/[id]/messages/route.ts:38`); audit action does not exist (`grep -r observed_by_supervisor app lib` → 0) | **no feature G\*** — proposal registered in the loop inbox (**INB-01**). Note: matrix §4 of this spec gives `org:read+write` to manager, which conflicts with the read-only of spec 04 §10 — product decision |
+| Bulk actions §6.5 (AT-06): move/assign/tag + limit 50 | partial | Full API: `app/api/v1/leads/bulk/route.ts:21` (`MAX_BULK = 50`), `:49` (422 `bulk_too_large`), case `assign` accepts any `owner_user_id` uuid `:90-104` + `lib/schemas/leads.ts:111-113`; UI: `components/kanban/BulkActionBar.tsx:55-101` (runMove/runAssign/runTagAdd/runDelete), but "Assign to…" only offers "Me"/"Remove assignee" `:134-136` — without selecting another attendant | **G3-04** (end-to-end mass assignment — only the attendant selector is missing in the UI) |
+| Dashboard lite §13 (4 cards: opened by attendant, 1st response, pending, resolution) | absent | `/dashboard/atendimento` does not exist; `app/app/page.tsx:3` redirects directly to `/app/inbox`; no service metric card in `app/app/` | **G4-04** (metrics per person responsible + individual performance) |
+| Lead owner visible on the kanban card (§6.2 `card.owner`) + filter by owner (§6.4) | partial | card shows avatar with initials derived from **id** (not name): `components/kanban/KanbanCard.tsx:31-33,96-99`; filter by owner exists incl. "unassigned": `components/kanban/FilterBar.tsx:53,84` + `lib/kanban/filters.ts:18` | **G3-03** (name/badge "without responsible" + column in the list) |
 
-### B.2 — Spec 05 (Handoff IA) e baseline
+### B.2 — Spec 05 (Handoff IA) and baseline
 
-| Item da spec | Status | Evidência (arquivo:linha) | Cobre |
+| Spec item | Status | Evidence (file:line) | Copper |
 |---|---|---|---|
-| Gatilhos de handoff §7.1-§7.4 (G1 pedido explícito, G2 sentiment, G3 incerteza, G4 jurídico/estágio) | implementado | predicados `lib/ai/handoff/triggers.ts:22-40` (checkG1/checkG4Legal/checkG3) e `:43-78` (checkG4Stage via `crm_stages.requires_human`); triagem síncrona pré-bot `workers/ai-response-worker.ts:96-121` (G1/G4), pós-resposta `:143-153` (G3); G2 via evento `ai.sentiment_alert` → `workers/ai-handoff-from-sentiment.handler.ts:20,97` | — |
-| Ação de handoff §7.5 (`triggerHandoff`: pending + silêncio + activity + event_log + broadcast + audit) | implementado | `lib/ai/handoff/orchestrator.ts:51` (entrada), `:92-100` (UPDATE `status='pending'`, `bot_silenced_until='infinity'`, `last_handoff_*`), `:117` (activity), `:139` (emit_event `ai.handoff_triggered`), `:180` (audit); janela de idempotência 5s `:47` | — |
-| Política de retomada §7.6 (bot não reassume; "Passar pra IA" limpa silêncio) | parcial | gate de silêncio respeitado pelo worker `workers/ai-response-worker.ts:291`; endpoint `app/api/v1/conversations/[id]/reactivate-bot/route.ts:52` (UPDATE `bot_silenced_until: null`, guarda role≥agent `:37`); **sem UI** — nenhum botão chama o endpoint (`grep -r reactivate-bot hooks components app/app` → 0) | **G3-02** (handoff vira reassignment `assignee_kind`; a devolução p/ IA é o reassign inverso) |
-| MCP `crm_request_human_handoff` (superfície p/ agentes externos) | implementado | `lib/mcp/tools/handoff.ts:17` (usa o orchestrator central), `:37,106` (atribuição round-robin best-effort por role mínimo) | upgrade (fila/horário/atendente-alvo) em **G6-01** |
-| Baseline: `conversations.assigned_to_user_id` + `assigned_at` + FK + índices | implementado | `supabase/baseline.sql:1386-1387` (colunas), `:3005` (FK `auth.users` ON DELETE SET NULL), `:2376` (`idx_conversations_assigned`), `:2380` (`idx_conversations_open_unassigned`), `:1392` (`unread_count_for_assignee`) | — |
-| Baseline: status `claimed`/`ai_handling` no CHECK de `conversations.status` | implementado | `supabase/baseline.sql:1407` (CHECK aceita `open/pending/resolved/claimed/ai_handling/closed/archived`); comentário sobre dualidade legado+EPIC-03 `:1414` | consolidação semântica em **G3-02** (`assignee_kind` desambigua `ai_handling`) |
-| Baseline: colunas de handoff (`bot_silenced_until`, `last_handoff_at/reason`) + índice | implementado | `supabase/baseline.sql:1398-1400` (colunas), `:2292` (`conversations_bot_silenced_idx`) | — |
-| Auditoria de mudança de dono (spec 13 §3 `conversation_assignment_events`) | ausente | tabela não existe (`grep -c conversation_assignment_events supabase/baseline.sql` → 0); hoje só `api_audit_log` actions `conversation.claimed`/`.released` (`app/api/v1/conversations/[id]/claim/route.ts:89-96`, `.../release/route.ts:67`) — sem from/to/reason estruturados | **G3-01** |
+| Handoff triggers §7.1-§7.4 (G1 explicit request, G2 sentiment, G3 uncertainty, G4 legal/internship) | implemented | predicates `lib/ai/handoff/triggers.ts:22-40` (checkG1/checkG4Legal/checkG3) and `:43-78` (checkG4Stage via `crm_stages.requires_human`); pre-bot synchronous screening `workers/ai-response-worker.ts:96-121` (G1/G4), post-response `:143-153` (G3); G2 via event `ai.sentiment_alert` → `workers/ai-handoff-from-sentiment.handler.ts:20,97` | — |
+| Handoff action §7.5 (`triggerHandoff`: pending + silence + activity + event_log + broadcast + audit) | implemented | `lib/ai/handoff/orchestrator.ts:51` (input), `:92-100` (UPDATE `status='pending'`, `bot_silenced_until='infinity'`, `last_handoff_*`), `:117` (activity), `:139` (emit_event `ai.handoff_triggered`), `:180` (audit); idempotence window 5s `:47` | — |
+| Resume Policy §7.6 (bot does not resume; "Pass to AI" clears silence) | partial | silence gate respected by worker `workers/ai-response-worker.ts:291`; endpoint `app/api/v1/conversations/[id]/reactivate-bot/route.ts:52` (UPDATE `bot_silenced_until: null`, guard role≥agent `:37`); **no UI** — no buttons call the endpoint (`grep -r reactivate-bot hooks components app/app` → 0) | **G3-02** (handoff becomes reassignment `assignee_kind`; return to IA is the reverse reassignment) |
+| MCP `crm_request_human_handoff` (surface for external agents) | implemented | `lib/mcp/tools/handoff.ts:17` (uses the central orchestrator), `:37,106` (best-effort round-robin assignment by minimum role) | upgrade (queue/time/target attendant) in **G6-01** |
+| Baseline: `conversations.assigned_to_user_id` + `assigned_at` + FK + indices | implemented | `supabase/baseline.sql:1386-1387` (columns), `:3005` (FK `auth.users` ON DELETE SET NULL), `:2376` (`idx_conversations_assigned`), `:2380` (`idx_conversations_open_unassigned`), `:1392` (`unread_count_for_assignee`) | — |
+| Baseline: status `claimed`/`ai_handling` on CHECK of `conversations.status` | implemented | `supabase/baseline.sql:1407` (CHECK accepts `open/pending/resolved/claimed/ai_handling/closed/archived`); legacy duality comment+EPIC-03 `:1414` | semantic consolidation in **G3-02** (`assignee_kind` disambiguates `ai_handling`) |
+| Baseline: handoff columns (`bot_silenced_until`, `last_handoff_at/reason`) + index | implemented | `supabase/baseline.sql:1398-1400` (columns), `:2292` (`conversations_bot_silenced_idx`) | — |
+| Change of owner audit (spec 13 §3 `conversation_assignment_events`) | absent | table does not exist (`grep -c conversation_assignment_events supabase/baseline.sql` → 0); today only `api_audit_log` actions `conversation.claimed`/`.released` (`app/api/v1/conversations/[id]/claim/route.ts:89-96`, `.../release/route.ts:67`) — no structured from/to/reason | **G3-01** |
 
-### B.3 — Contagem
+### B.3 — Count
 
-implementado: **9** · parcial: **5** · ausente: **6** (dos quais 1 sem feature G* → INB-01 na inbox).
+implementado: **9** · partial: **5** · absent: **6** (of which 1 without feature G* → INB-01 in the inbox).
 
-## Turno autônomo após tomada humana (migrations 0594 e 0615)
+## Autonomous shift after human takeover (migrations 0594 and 0615)
 
-Assumir ou transferir a conversa invalida, na transação do evento de atribuição,
-os jobs `inbound_turn`/`case_reply_turn` pendentes ou em execução daquela conversa e organização. O lease original é
-revogado; devolver ao automático não revive o trabalho antigo. A atribuição por
-roteamento e o handoff intencional do próprio agente não têm essa semântica.
+Taking over or transferring the conversation invalidates, in the assignment event transaction,
+the jobs `inbound_turn`/`case_reply_turn` pending or running for that conversation and organization. The original lease is
+revoked; returning to automatic does not revive the old work. The attribution by
+Routing and the agent's own intentional handoff do not have this semantics.
 
-A fronteira de execução verifica o lease antes de efeitos e novamente após
-consultas assíncronas nos caminhos de reserva, alteração de card e envio.
-`approved_reply`, `transactional_delivery` e `operator_turn` seguem suas próprias
-autoridades. O follow-up em execução recebe no `event_log` um fato terminal de
-revogação com seu job e conversa, na mesma transação de Assumir. A guarda de
-lease (inclusive o envio inline) lê esse fato; devolver não o remove. A
-`fn_autonomous_turn_revoked`, exclusiva do servidor, mantém o predicado único por
-organização, job, conversa, tipo, entidade e estado concluído. A
-`fn_followup_claim_current` continua validando o lease no worker, no envio inline
-e na aplicação do passo; a nova função não substitui essa conferência.
+The execution boundary checks the lease before it takes effect and again after it takes effect.
+asynchronous queries on reservation, card change and sending paths.
+`approved_reply`, `transactional_delivery` and `operator_turn` follow their own
+authorities. The follow-up in execution receives at `event_log` a terminal fact of
+revocation with your job and conversation, in the same Assume transaction. The guard of
+lease (including inline submission) reads this fact; returning it does not remove it. A
+`fn_autonomous_turn_revoked`, exclusive to the server, keeps the predicate unique for
+organization, job, conversation, type, entity and completed state. A
+`fn_followup_claim_current` continues validating the lease in the worker, when sending inline
+and in the application of the step; the new function does not replace this conference.
 
-O worker
-encerra somente o turno e registra `turn_discarded` na mesma transação, sob sua
-autoridade interna, para que retomar uma inscrição pausada não pareça worker
-morto. A política pause/cancel/allow e os follow-ups futuros continuam próprios
-do fluxo; Assumir não altera o estado da inscrição. Se o lease já mudou antes de
-persistir o descarte, o worker não mexe no ciclo novo nem inventa `turn_discarded`:
-registra `followup_stale_discard_lease_changed` com identificadores operacionais,
-sem conteúdo de contato. Expiração pelo reaper continua sendo um caminho próprio.
+The worker
+only ends the shift and records `turn_discarded` in the same transaction, under your
+internal authority, so resuming a paused subscription doesn't look like worker
+dead. The pause/cancel/allow policy and future follow-ups remain their own
+of the flow; Committing does not change the enrollment status. If the lease has already changed before
+If the discard persists, the worker does not change the new cycle or invent `turn_discarded`:
+registers `followup_stale_discard_lease_changed` with operational identifiers,
+no contact content. Expiration by reaper remains its own path.
 
-A disposição final do catch de `agent-worker/main.ts` usa
-`dispor-job-apos-falha.ts`; sua cobertura importa esse mesmo módulo, sem iniciar
-loops de produção. A migração 0615 é forward-fix, preservando a 0594 aplicada.
+The final catch disposition of `agent-worker/main.ts` uses
+`dispor-job-apos-falha.ts`; your coverage imports this same module, without starting
+production loops. Migration 0615 is forward-fix, preserving the 0594 applied.
 
-O gatilho e a revalidação não desfazem efeito já concluído nem retiram mensagem
-já entregue ao transporte. Não há transação mantida durante HTTP: uma tomada
-que ocorrer entre a última conferência e o início do efeito ainda pode encontrar
-aquela operação em andamento.
+Trigger and revalidation do not undo an already completed effect or remove a message
+already delivered to transport. No Transaction Maintained During HTTP: One Take
+that occurs between the last conference and the start of the effect may still encounter
+that ongoing operation.
 
-Prova: `tests/invariants/assumir-interrompe-turno.test.ts` e
+Proof: `tests/invariants/assumir-interrompe-turno.test.ts` and
 `tests/invariants/revogacao-canonica-e-descarte-worker.test.ts` no baseline PostgreSQL;
-`tests/unit/dispor-job-apos-falha.test.ts` e `lib/followup/enviar-texto-fixo.test.ts`
-para a disposição real e o envio inline;
+`tests/unit/dispor-job-apos-falha.test.ts` and `lib/followup/enviar-texto-fixo.test.ts`
+for actual layout and inline shipping;
 `tests/unit/assumir-interrompe-turno.test.ts`,
-`tests/unit/pessoa-marca-fora-da-grade.test.ts` e
-`tests/unit/envio-por-bolha-confere-uma-vez.test.ts` para a fronteira e os handlers.
-A spec já existente `tests/e2e/inbox-quem-manda.spec.ts` acrescenta a prova de
-revogação no clique Assumir e persistência após Devolver. Modelo real e transporte
-externo são medições separadas.
+`tests/unit/pessoa-marca-fora-da-grade.test.ts` and
+`tests/unit/envio-por-bolha-confere-uma-vez.test.ts` for the boundary and handlers.
+The existing spec `tests/e2e/inbox-quem-manda.spec.ts` adds proof of
+revocation on Assume click and persistence after Return. Actual model and shipping
+external are separate measurements.

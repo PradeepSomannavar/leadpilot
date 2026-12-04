@@ -1,23 +1,23 @@
-# Provas do resgate de automações #3267 / #3522
+# Evidence of automation rescue #3267 / #3522
 
-A fonte autoral `7ca04fa958186e9471f8723ae9698ae3b7dc7e64` permanece na história. A decisão 203A autoriza somente os três diffs protegidos já examinados; esses arquivos continuam iguais à fonte. A integração normal preserva a main `3b3bec7d66acea1299fb09baaea8797c7b691913`, incluindo as propostas de campos de #3476.
+The authorial source `7ca04fa958186e9471f8723ae9698ae3b7dc7e64` remains in the story. Decision 203A authorizes only the three protected diffs already examined; these files remain the same as the source. Normal integration preserves main `3b3bec7d66acea1299fb09baaea8797c7b691913`, including field proposals from #3476.
 
 ## Tipos reais
 
-O [recibo da geração](../../evidence/automacoes-3267/typegen-real-3522.json) declara os dois pais do merge, o hash do baseline combinado e os hashes bruto e formatado. Um Postgres 17.11 novo aplicou o prelude canônico e o baseline completo em instalação e atualização, ambos com `ON_ERROR_STOP=1`. O CLI Supabase 2.122.0 gerou `public` duas vezes com bytes idênticos; ambas as saídas foram formatadas com o Prettier do candidato antes da cópia integral para `lib/database.types.ts`.
+The [generation receipt](../../evidence/automacoes-3267/typegen-real-3522.json) declares the two parents of the merge, the combined baseline hash, and the raw and formatted hashes. A new Postgres 17.11 applied the canonical prelude and the full baseline in installation and upgrade, both with `ON_ERROR_STOP=1`. CLI Supabase 2.122.0 generated `public` twice with identical bytes; both outputs were formatted with candidate Prettier before full copying to `lib/database.types.ts`.
 
-Contra os tipos da main, o delta é de 67 linhas acrescentadas: `automation_rule_contact_claims`, `automation_rule_runs.contact_id` anulável e sua relação. Os demais contratos públicos e o membro completo `lead_field_proposals` permanecem idênticos. O banco próprio teve limite de 1 GiB, uma CPU e porta somente em localhost; contêiner e porta foram removidos ao terminar. Nenhum tipo foi ajustado à mão.
+Against the main types, the delta is 67 added lines: `automation_rule_contact_claims`, `automation_rule_runs.contact_id` nullable and their relationship. The remaining public contracts and the full member `lead_field_proposals` remain identical. The database itself had a limit of 1 GiB, one CPU and port only on localhost; container and door were removed when finished. No type was adjusted by hand.
 
-## Falhas de harness e reparos
+## Harness failures and repairs
 
-No head de origem `d4c35ceb0c37c7065e38f84c83c02788b36f4585`, o [verify](https://github.com/melgarafael/DeskcommCRM/actions/runs/40422574182/job/121920325929) parou porque o `fetch` nativo expõe `ok` como booleano. O teste agora lê essa propriedade; chamadas `APIResponse.ok()` do Playwright permanecem com sua API original.
+In the source head `d4c35ceb0c37c7065e38f84c83c02788b36f4585`, [verify](https://github.com/melgarafael/DeskcommCRM/actions/runs/40422574182/job/121920325929) stopped because the native `fetch` exposes `ok` as boolean. The test now reads this property; `APIResponse.ok()` calls from Playwright remain with their original API.
 
-A [parte 3 do E2E](https://github.com/melgarafael/DeskcommCRM/actions/runs/40422574146/job/121921396931) recusou `trace` e `video` dentro de `describe`. A derivação de `test` no escopo do arquivo desliga esses registros somente no cenário que emite bearers sintéticos. A captura de tela explícita e todas as asserções permanecem. A coleção pelo Playwright instalado 1.64.1, com configuração própria e credenciais sintéticas, reproduziu a recusa e passou a listar os dois casos; não iniciou navegador, servidor ou seed.
+[E2E part 3](https://github.com/melgarafael/DeskcommCRM/actions/runs/40422574146/job/121921396931) declined `trace` and `video` within `describe`. Derivation of `test` at file scope turns off these registers only in the scenario that emits synthetic bearers. The explicit screenshot and all assertions remain. The collection by Playwright installed 1.64.1, with its own configuration and synthetic credentials, reproduced the refusal and started to list both cases; did not start browser, server or seed.
 
-Os [PG15](https://github.com/melgarafael/DeskcommCRM/actions/runs/40422574182/job/121924084076) e [PG17](https://github.com/melgarafael/DeskcommCRM/actions/runs/40422574182/job/121924084070) tiveram uma falha de parser no novo invariante de recibos históricos. Um controle real de `json_agg` no Postgres confirmou newline legítimo entre os registros. O parser agora lê o JSON completo entre os marcadores de recibo e auditoria, preservando os dois registros e as duas passadas. O SQL do produto e as asserções de conteúdo, concorrência e auditoria não mudaram.
+[PG15](https://github.com/melgarafael/DeskcommCRM/actions/runs/40422574182/job/121924084076) and [PG17](https://github.com/melgarafael/DeskcommCRM/actions/runs/40422574182/job/121924084070) had a parser failure in the new historical receipt invariant. A real check of `json_agg` on Postgres confirmed legitimate newline between the records. The parser now reads the full JSON between the receipt and audit markers, preserving both records and both passes. The product's SQL and content, concurrency, and audit assertions have not changed.
 
 ## Limites atuais
 
-Os 22 arquivos dirigidos de tipos, leitores e automações passaram: 217 testes, um worker e heap de 1536 MiB. ESLint dos dois testes reparados e `git diff --check` passaram. Os controles do parser rejeitam JSON inválido e demonstram a falha do leitor antigo com a saída bruta real.
+The 22 files driven by types, readers and automations passed: 217 tests, one worker and 1536 MiB heap. ESLint of the two tests repaired and `git diff --check` passed. The parser controls reject invalid JSON and demonstrate the failure of the old reader with the actual raw output.
 
-A navegação real, a captura visual e as matrizes completas de banco do candidato final continuam dependentes do próximo CI oficial. Coleção de testes e geração de tipos não são prova visual. Não houve build local, instalação de dependências, Docker no Mac, alteração de ambiente ou publicação de site.
+Actual navigation, visual capture and complete final candidate database matrices remain dependent on the next official CI. Test collection and type generation are not visual proof. There was no local build, installation of dependencies, Docker on Mac, environment change or website publishing.

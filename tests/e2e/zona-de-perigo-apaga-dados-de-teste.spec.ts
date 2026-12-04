@@ -5,10 +5,10 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page } from "./helpers/test";
 
-const RAIZ = path.resolve(__dirname, "../..");
-const CREDS_PATH = path.join(RAIZ, ".e2e-creds.json");
+const ROOT = path.resolve(__dirname, "../..");
+const CREDS_PATH = path.join(ROOT, ".e2e-creds.json");
 
-interface Zona {
+interface Zone {
   org_a_id: string;
   org_a_nome: string;
   org_a_contato: string;
@@ -25,33 +25,32 @@ interface Creds {
   password: string;
   org_id: string;
   users: Record<string, { email: string } | undefined>;
-  zona_de_perigo?: Zona;
+  zona_de_perigo?: Zone;
 }
 
-/** Semeia SEMPRE: a spec anterior desta suíte apaga o dado que ela precisa ver. */
-function semear(): Creds {
+function seed(): Creds {
   execFileSync("npx", ["tsx", "scripts/seed-e2e-zona-de-perigo.ts"], {
     stdio: "inherit",
-    cwd: RAIZ,
+    cwd: ROOT,
   });
   const c = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   if (!c.zona_de_perigo) throw new Error("o seed não gravou o bloco `zona_de_perigo`");
   return c;
 }
 
-function bancoDeTeste() {
+function databaseOfTeste() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const chave = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !chave) {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
     throw new Error(
       "sem NEXT_PUBLIC_SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY no processo de teste — " +
         "o playwright.config publica o .env.e2e aqui; se sumiu, a conferência no banco é cega",
     );
   }
-  return createClient(url, chave, { auth: { autoRefreshToken: false, persistSession: false } });
+  return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
 }
 
-const TABELAS = [
+const TABLES = [
   "messages",
   "conversations",
   "calendar_appointments",
@@ -60,80 +59,78 @@ const TABELAS = [
   "contacts",
 ] as const;
 
-async function contarTudo(orgId: string): Promise<Record<string, number>> {
-  const db = bancoDeTeste();
+async function countEverything(orgId: string): Promise<Record<string, number>> {
+  const db = databaseOfTeste();
   const saida: Record<string, number> = {};
-  for (const tabela of TABELAS) {
+  for (const table of TABLES) {
     const { count, error } = await db
-      .from(tabela)
+      .from(table)
       .select("id", { count: "exact", head: true })
       .eq("organization_id", orgId);
-    if (error) throw new Error(`contar ${tabela}: ${error.message}`);
-    saida[tabela] = count ?? 0;
+    if (error) throw new Error(`contar ${table}: ${error.message}`);
+    saida[table] = count ?? 0;
   }
   return saida;
 }
 
-async function entrar(page: Page, email: string, senha: string) {
+async function signIn(page: Page, email: string, password: string) {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
+  await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
 }
 
-async function trocarPara(page: Page, orgId: string) {
-  const seletor = page.getByTestId("tenant-switcher");
-  await expect(seletor).toBeVisible({ timeout: 20_000 });
-  await seletor.click();
+async function switchTo(page: Page, orgId: string) {
+  const selector = page.getByTestId("tenant-switcher");
+  await expect(selector).toBeVisible({ timeout: 20_000 });
+  await selector.click();
   await page.getByTestId(`tenant-switcher-item-${orgId}`).click();
-  await expect(seletor).toBeEnabled({ timeout: 60_000 });
+  await expect(selector).toBeEnabled({ timeout: 60_000 });
 }
 
 test.describe.configure({ timeout: 180_000 });
 
-test("o admin zera os dados da sua organização pela tela — e a vizinha não sente nada", async ({
+test("the admin resets his organization's data on the screen — and the neighbor doesn't feel a thing", async ({
   page,
 }) => {
-  const creds = semear();
+  const creds = seed();
   const z = creds.zona_de_perigo!;
 
-  // ── Precondição medida, não presumida ───────────────────────────────────
-  const antesA = await contarTudo(z.org_a_id);
-  const antesB = await contarTudo(z.org_b_id);
-  for (const tabela of TABELAS) {
-    expect(antesA[tabela], `o fixture de A não tem ${tabela} — a spec não provaria nada`).toBeGreaterThan(0);
-    expect(antesB[tabela], `o fixture de B não tem ${tabela}`).toBeGreaterThan(0);
+  const before = await countEverything(z.org_a_id);
+  const beforeB = await countEverything(z.org_b_id);
+  for (const table of TABLES) {
+    expect(before[table], `o fixture de A não tem ${table} — a spec não provaria nada`).toBeGreaterThan(0);
+    expect(beforeB[table], `o fixture de B não tem ${table}`).toBeGreaterThan(0);
   }
 
-  await entrar(page, z.usuario_email, creds.password);
+  await signIn(page, z.usuario_email, creds.password);
   await page.goto("/app/inbox");
-  await trocarPara(page, z.org_a_id);
+  await switchTo(page, z.org_a_id);
 
   await page.goto("/app/contacts");
   await expect(page.getByText(z.org_a_contato)).toBeVisible({ timeout: 30_000 });
   await page.goto(`/app/pipelines/${z.org_a_funil_id}`);
   await expect(page.getByText(z.org_a_lead)).toBeVisible({ timeout: 30_000 });
 
-  // ── A zona de perigo, com a confirmação por nome ────────────────────────
   await page.goto("/app/settings/tenant");
-  const zona = page.getByTestId("zona-de-perigo");
-  await expect(zona).toBeVisible({ timeout: 30_000 });
+  const zone = page.getByTestId("zona-de-perigo");
+  await expect(zone).toBeVisible({ timeout: 30_000 });
   await page.getByTestId("abrir-zona-de-perigo").click();
 
-  const apagar = page.getByTestId("apagar-de-vez");
+  const clear = page.getByTestId("apagar-de-vez");
   await expect(
-    apagar,
+    clear,
     "o botão destrutivo nasceu habilitado — um clique só bastaria para zerar a organização",
   ).toBeDisabled();
 
-  const campo = page.getByTestId("confirmar-nome-da-organizacao");
-  await campo.fill(`${z.org_a_nome} Ltda`);
-  await expect(apagar, "nome errado habilitou o botão").toBeDisabled();
+  const field = page.getByTestId("confirmar-nome-da-organizacao");
+  await field.fill(`${z.org_a_nome} Ltda`);
+  await expect(clear, "nome errado habilitou o botão").toBeDisabled();
 
-  await campo.fill(z.org_a_nome);
-  await expect(apagar).toBeEnabled({ timeout: 10_000 });
-  await apagar.click();
+  await field.fill(z.org_a_nome);
+  await expect(clear).toBeEnabled({ timeout: 10_000 });
+  await clear.click();
 
   await expect(page.getByText(/dados apagados/i)).toBeVisible({ timeout: 30_000 });
 
@@ -142,8 +139,6 @@ test("o admin zera os dados da sua organização pela tela — e a vizinha não 
   await expect(page.getByText(z.org_a_contato)).toHaveCount(0);
 
   await page.goto(`/app/pipelines/${z.org_a_funil_id}`);
-  // Quem entra é admin: para ele o nome da etapa é o campo editável do
-  // cabeçalho (#1738), e `getByText` não lê o valor de um <input>.
   await expect(page.getByRole("textbox", { name: `«${z.org_a_etapa}»` }).first()).toHaveValue(
     z.org_a_etapa,
     { timeout: 30_000 },
@@ -151,32 +146,28 @@ test("o admin zera os dados da sua organização pela tela — e a vizinha não 
   await expect(page.getByText(z.org_a_lead)).toHaveCount(0);
 
   await page.goto("/app/inbox");
-  await trocarPara(page, z.org_b_id);
+  await switchTo(page, z.org_b_id);
   await page.goto("/app/contacts");
   await expect(
     page.getByText(z.org_b_contato),
     "o contato da organização VIZINHA sumiu — o DELETE atravessou o tenant",
   ).toBeVisible({ timeout: 30_000 });
 
-  // ── E a prova pelo BANCO, tabela a tabela ───────────────────────────────
-  const depoisA = await contarTudo(z.org_a_id);
-  const depoisB = await contarTudo(z.org_b_id);
-  for (const tabela of TABELAS) {
-    expect(depoisA[tabela], `${tabela} da organização A sobreviveu ao reset`).toBe(0);
-    expect(depoisB[tabela], `${tabela} da organização B foi apagada junto`).toBe(antesB[tabela]);
+  const after = await countEverything(z.org_a_id);
+  const afterB = await countEverything(z.org_b_id);
+  for (const table of TABLES) {
+    expect(after[table], `${table} da organização A sobreviveu ao reset`).toBe(0);
+    expect(afterB[table], `${table} da organização B foi apagada junto`).toBe(beforeB[table]);
   }
 
-  // A organização compartilhada do harness é uma terceira testemunha: ela não
-  // é nem A nem B, e um DELETE sem filtro a levaria junto.
-  const compartilhada = await contarTudo(creds.org_id);
+  const shared = await countEverything(creds.org_id);
   expect(
-    compartilhada.contacts,
+    shared.contacts,
     "os contatos da organização compartilhada do harness sumiram — o reset saiu do tenant",
   ).toBeGreaterThan(0);
 
-  // ── O rastro: a mutação está no audit log ───────────────────────────────
-  const db = bancoDeTeste();
-  const { data: linhas, error } = await db
+  const db = databaseOfTeste();
+  const { data: rows, error } = await db
     .from("api_audit_log")
     .select("action, organization_id, metadata")
     .eq("organization_id", z.org_a_id)
@@ -184,29 +175,26 @@ test("o admin zera os dados da sua organização pela tela — e a vizinha não 
     .order("created_at", { ascending: false })
     .limit(1);
   if (error) throw new Error(`ler audit: ${error.message}`);
-  expect(linhas?.length, "o reset não deixou linha em api_audit_log").toBe(1);
-  const meta = linhas![0]!.metadata as { counts?: Record<string, number> } | null;
-  expect(meta?.counts?.contacts).toBe(antesA.contacts);
+  expect(rows?.length, "o reset não deixou linha em api_audit_log").toBe(1);
+  const goal = rows![0]!.metadata as { counts?: Record<string, number> } | null;
+  expect(goal?.counts?.contacts).toBe(before.contacts);
 });
 
-test("quem não administra a organização não chega na zona de perigo", async ({ page }) => {
-  const creds = semear();
+test("those who do not manage the organization do not reach the danger zone", async ({ page }) => {
+  const creds = seed();
   const z = creds.zona_de_perigo!;
 
-  // O `agent` do harness: nunca é admin de organização nenhuma.
-  const agente = creds.users.agent;
-  if (!agente) throw new Error("`.e2e-creds.json` sem o usuário `agent`");
-  await entrar(page, agente.email, creds.password);
+  const agent = creds.users.agent;
+  if (!agent) throw new Error("`.e2e-creds.json` sem o usuário `agent`");
+  await signIn(page, agent.email, creds.password);
   await page.goto("/app/settings/tenant");
   await expect(page.getByTestId("zona-de-perigo")).toHaveCount(0);
   await expect(page).toHaveURL(/\/403/, { timeout: 20_000 });
 
-  // E o MESMO usuário do primeiro caso — que é admin em A — não alcança a tela
-  // na organização onde ele é só `manager`. É o gate de PAPEL, não de pessoa.
   await page.context().clearCookies();
-  await entrar(page, z.usuario_email, creds.password);
+  await signIn(page, z.usuario_email, creds.password);
   await page.goto("/app/inbox");
-  await trocarPara(page, creds.org_id);
+  await switchTo(page, creds.org_id);
   await page.goto("/app/settings/tenant");
   await expect(page.getByTestId("zona-de-perigo")).toHaveCount(0);
   await expect(page).toHaveURL(/\/403/, { timeout: 20_000 });

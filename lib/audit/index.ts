@@ -126,10 +126,7 @@ export async function audit(entry: AuditEntry): Promise<void> {
   }
 }
 
-/**
- * O mesmo fato de plataforma registrado na auditoria de N organizações, num único insert de N
- * linhas. Existe para a remoção de uma extensão:
- */
+
 export async function auditForOrganizations(
   entry: Omit<AuditEntry, "organizationId" | "actorAuthSessionId">,
   organizationIds: readonly string[],
@@ -159,10 +156,7 @@ export async function auditForOrganizations(
   }
 }
 
-/**
- * Falha de audit não bloqueia a mutação (por doutrina), mas TEM que ser
- * barulhenta em algum lugar — senão a trilha de auditoria pode parar inteira …
- */
+
 function reportAuditFailure(
   message: string,
   entry: Pick<AuditEntry, "action" | "resourceType" | "organizationId">,

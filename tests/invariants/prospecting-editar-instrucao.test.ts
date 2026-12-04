@@ -29,47 +29,47 @@ const pool = new pg.Pool({
   statement_timeout: 5000,
 });
 
-const TEXTO_ANTIGO = "Converse com empresas que responderam à campanha.";
-const CRITERIO_ANTIGO = "Confirmar como a empresa atende os pedidos de seus clientes.";
+const TEXT_OLD = "Converse com empresas que responderam à campanha.";
+const CRITERION_OLD = "Confirmar como a empresa atende os pedidos de seus clientes.";
 
-const NOVO = {
+const NEW = {
   instruction: "Ofereça a auditoria do site e proponha uma conversa de quinze minutos.",
   qualification: "Confirmou que os pedidos chegam pelo WhatsApp e quer responder mais rápido.",
   ofertas: ["site", "automacao_crm"] as const,
 };
 
 let f: FixtureDeOfertas;
-/** Segunda campanha, em OUTRA organização: só o status muda (rodando). */
-let rodando: FixtureDeOfertas;
-let orgAlheia: string;
-/** Empresa da MESMA campanha que ainda está na fila, com a prévia escrita antes da edição. */
-const naFila = { candidate: randomUUID(), contact: randomUUID(), conversation: "" };
-const PREVIA_VELHA = "Olá! Rascunho escrito com o texto antigo da campanha.";
 
-const ORG_A = "0a130000-0000-4000-8000-000000000001";
+let running: FixtureDeOfertas;
+let orgAlheia: string;
+
+const inQueue = { candidate: randomUUID(), contact: randomUUID(), conversation: "" };
+const PREVIEW_OLD = "Olá! Rascunho escrito com o texto antigo da campanha.";
+
+const ORG = "0a130000-0000-4000-8000-000000000001";
 const ORG_B = "0a130000-0000-4000-8000-000000000002";
 
-async function configDe(id: string): Promise<Record<string, unknown> | null> {
+async function configOf(id: string): Promise<Record<string, unknown> | null> {
   const { rows } = await pool.query("select config from prospecting_campaigns where id=$1", [id]);
   return rows[0]?.config ?? null;
 }
 
-async function historicoDa(conversation: string) {
-  const { rows: mensagens } = await pool.query(
+async function historyOf(conversation: string) {
+  const { rows: messages } = await pool.query(
     "select id, body, direction, sent_at from messages where conversation_id=$1 order by id",
     [conversation],
   );
-  const { rows: candidatos } = await pool.query(
+  const { rows: candidates } = await pool.query(
     "select id, status, conversation_id, message_id, contact_id, data from prospecting_candidates where conversation_id=$1 order by id",
     [conversation],
   );
-  return { mensagens, candidatos };
+  return { mensagens: messages, candidatos: candidates };
 }
 
 beforeAll(async () => {
   orgAlheia = "0a130000-0000-4000-8000-000000000099";
   for (const [org, slug] of [
-    [ORG_A, "edicao-qa-a"],
+    [ORG, "edicao-qa-a"],
     [ORG_B, "edicao-qa-b"],
     [orgAlheia, "edicao-qa-alheia"],
   ] as const) {
@@ -78,27 +78,27 @@ beforeAll(async () => {
       [org, slug],
     );
   }
-  f = await criarFixtureDeOfertas(pool, ORG_A);
-  rodando = await criarFixtureDeOfertas(pool, ORG_B);
-  // A empresa na fila: contato e conversa próprios (ainda sem mensagem), status
-  // `queued` e uma prévia válida, escrita pelo agente da campanha ANTES da edição.
-  const telefone = `+5511988${String(parseInt(naFila.contact.slice(0, 8), 16)).slice(-6).padStart(6, "0")}`;
+  f = await criarFixtureDeOfertas(pool, ORG);
+  running = await criarFixtureDeOfertas(pool, ORG_B);
+
+
+  const phone = `+5511988${String(parseInt(inQueue.contact.slice(0, 8), 16)).slice(-6).padStart(6, "0")}`;
   await pool.query(
     "insert into contacts(id,organization_id,name,display_name,phone_number) values($1,$2,'Na fila QA','Na fila QA',$3)",
-    [naFila.contact, ORG_A, telefone],
+    [inQueue.contact, ORG, phone],
   );
   const { rows } = await pool.query<{ boundary: { conversation_id: string } }>(
     "select fn_service_begin($1,$2,$3) as boundary",
-    [ORG_A, naFila.contact, f.channel],
+    [ORG, inQueue.contact, f.channel],
   );
-  naFila.conversation = rows[0]!.boundary.conversation_id;
+  inQueue.conversation = rows[0]!.boundary.conversation_id;
   const verificado = "2026-11-01T00:00:00.000Z";
   await pool.query(
     "insert into prospecting_candidates(id,organization_id,campaign_id,place_id,phone,data,status,contact_id) values($1,$2,$3,$4,$5,$6::jsonb,'queued',$7)",
     [
-      naFila.candidate, ORG_A, f.campaign, `na-fila-${naFila.candidate}`, telefone,
+      inQueue.candidate, ORG, f.campaign, `na-fila-${inQueue.candidate}`, phone,
       JSON.stringify({
-        key: naFila.candidate, name: "Na fila QA", phone: telefone, website: null,
+        key: inQueue.candidate, name: "Na fila QA", phone: phone, website: null,
         category: "Clínicas", address: null, maps_url: null, rating: null, reviews: 0,
         emails: [], socials: [],
         site: {
@@ -107,28 +107,28 @@ beforeAll(async () => {
           pagespeed: null, verificado_em: verificado, provisorio: false, tentativas: 0,
         },
         previa: {
-          texto: PREVIA_VELHA, baseada_em: `sem-site@${verificado}`,
+          texto: PREVIEW_OLD, baseada_em: `sem-site@${verificado}`,
           gerada_em: verificado, agente_id: f.agent,
         },
       }),
-      naFila.contact,
+      inQueue.contact,
     ],
   );
   await pool.query(
     "update prospecting_campaigns set status='running', channel_session_id=(config->>'channel_session_id')::uuid where id=$1",
-    [rodando.campaign],
+    [running.campaign],
   );
 });
 
 afterAll(async () => {
   try {
-    // A conversa da empresa na fila usa o canal da fixture: sai antes dele.
-    if (naFila.conversation)
-      await pool.query("delete from conversations where id=$1", [naFila.conversation]);
+
+    if (inQueue.conversation)
+      await pool.query("delete from conversations where id=$1", [inQueue.conversation]);
     if (f) await limparFixtureDeOfertas(pool, f);
-    await pool.query("delete from contacts where id=$1", [naFila.contact]);
-    if (rodando) await limparFixtureDeOfertas(pool, rodando);
-    for (const org of [ORG_A, ORG_B, orgAlheia]) {
+    await pool.query("delete from contacts where id=$1", [inQueue.contact]);
+    if (running) await limparFixtureDeOfertas(pool, running);
+    for (const org of [ORG, ORG_B, orgAlheia]) {
       await pool.query("delete from organizations where id=$1", [org]);
     }
   } finally {
@@ -136,34 +136,34 @@ afterAll(async () => {
   }
 });
 
-describe("a campanha pausada passa a falar o texto novo, e só ele", () => {
-  it("antes da edição o contexto da conversa traz o texto antigo", async () => {
-    const texto = await prospectingConversationContext(pool, f.org, f.conversation);
-    expect(texto).toContain(`Objetivo definido pelo operador: ${TEXTO_ANTIGO}`);
-    expect(texto).toContain(`Critérios de qualificação a confirmar com a pessoa: ${CRITERIO_ANTIGO}`);
+describe("the paused campaign starts speaking the new text, and only it", () => {
+  it("before editing the context of the conversation brings the old text", async () => {
+    const text = await prospectingConversationContext(pool, f.org, f.conversation);
+    expect(text).toContain(`Objetivo definido pelo operador: ${TEXT_OLD}`);
+    expect(text).toContain(`Critérios de qualificação a confirmar com a pessoa: ${CRITERION_OLD}`);
   });
 
-  it("edita instrução, critérios e ofertas e preserva o resto da configuração", async () => {
-    const antes = (await configDe(f.campaign)) ?? {};
-    const resultado = await editBriefing(pool as unknown as pg.Pool, f.org, f.campaign, {
-      ...NOVO,
-      ofertas: [...NOVO.ofertas],
+  it("edit instruction, criteria and offers and preserve the rest of the configuration", async () => {
+    const before = (await configOf(f.campaign)) ?? {};
+    const result = await editBriefing(pool as unknown as pg.Pool, f.org, f.campaign, {
+      ...NEW,
+      ofertas: [...NEW.ofertas],
     });
-    expect(resultado.previous).toEqual({
-      instruction: TEXTO_ANTIGO,
-      qualification: CRITERIO_ANTIGO,
+    expect(result.previous).toEqual({
+      instruction: TEXT_OLD,
+      qualification: CRITERION_OLD,
       ofertas: ["site", "automacao_crm", "automacao_n8n"],
     });
-    const depois = (await configDe(f.campaign)) ?? {};
-    expect(depois).toEqual({
-      ...antes,
-      instruction: NOVO.instruction,
-      qualification: NOVO.qualification,
-      ofertas: [...NOVO.ofertas],
+    const after = (await configOf(f.campaign)) ?? {};
+    expect(after).toEqual({
+      ...before,
+      instruction: NEW.instruction,
+      qualification: NEW.qualification,
+      ofertas: [...NEW.ofertas],
       briefing_editado_em: expect.any(String),
     });
-    // O que NÃO podia mudar, nomeado: a edição não pode arrastar o resto junto.
-    for (const chave of [
+
+    for (const key of [
       "agent_id",
       "channel_session_id",
       "pipeline_id",
@@ -173,55 +173,55 @@ describe("a campanha pausada passa a falar o texto novo, e só ele", () => {
       "daily_limit",
       "interval_minutes",
     ]) {
-      expect(depois[chave], `a chave ${chave} não pode mudar na edição do briefing`).toEqual(
-        antes[chave],
+      expect(after[key], `a chave ${key} não pode mudar na edição do briefing`).toEqual(
+        before[key],
       );
     }
-    // A configuração gravada continua passando no schema que o turno usa.
-    expect(campaignConfigSchema.safeParse(depois).success).toBe(true);
+
+    expect(campaignConfigSchema.safeParse(after).success).toBe(true);
   });
 
-  it("a conversa JÁ ABERTA segue com o texto com que começou", async () => {
-    const texto = await prospectingConversationContext(pool, f.org, f.conversation);
-    expect(texto).toContain(`Objetivo definido pelo operador: ${TEXTO_ANTIGO}`);
-    expect(texto).toContain(`Critérios de qualificação a confirmar com a pessoa: ${CRITERIO_ANTIGO}`);
-    expect(texto).not.toContain(NOVO.instruction);
+  it("the ALREADY OPEN conversation continues with the text it started with", async () => {
+    const text = await prospectingConversationContext(pool, f.org, f.conversation);
+    expect(text).toContain(`Objetivo definido pelo operador: ${TEXT_OLD}`);
+    expect(text).toContain(`Critérios de qualificação a confirmar com a pessoa: ${CRITERION_OLD}`);
+    expect(text).not.toContain(NEW.instruction);
   });
 
-  it("a prévia escrita com o texto velho sai da fila", async () => {
+  it("the preview written with the old text leaves the queue", async () => {
     const { rows } = await pool.query<{ data: Record<string, unknown> }>(
       "select data from prospecting_candidates where id=$1",
-      [naFila.candidate],
+      [inQueue.candidate],
     );
     expect(rows[0]?.data).not.toHaveProperty("previa");
-    // O resto do que se sabe da empresa fica.
+
     expect(rows[0]?.data).toHaveProperty("site");
   });
 
-  it("a prévia que o preparo terminou com o texto velho DURANTE a edição nasce vencida", async () => {
-    // O preparo não toma o bloqueio da edição: leu a config antiga, gerou, e grava depois.
+  it("the preview that the preparation ended with the old text DURING the edition is expired", async () => {
+
     await gravarPrevia(pool, {
       organizationId: f.org,
       campaignId: f.campaign,
-      candidateId: naFila.candidate,
+      candidateId: inQueue.candidate,
       previa: {
-        texto: PREVIA_VELHA,
+        texto: PREVIEW_OLD,
         baseada_em: "sem-site@2026-11-01T00:00:00.000Z",
         gerada_em: new Date().toISOString(),
         agente_id: f.agent,
       },
     });
-    const cfg = campaignConfigSchema.parse(await configDe(f.campaign));
+    const cfg = campaignConfigSchema.parse(await configOf(f.campaign));
     const { rows } = await pool.query<{ data: DadosDaPrevia }>(
       "select data from prospecting_candidates where id=$1",
-      [naFila.candidate],
+      [inQueue.candidate],
     );
     expect(previaDoAgente(rows[0]!.data, cfg.agent_id, cfg.briefing_editado_em)).toBeNull();
-    // A que o preparo escreve DEPOIS, com o texto novo, leva o carimbo atual e vale.
+
     await gravarPrevia(pool, {
       organizationId: f.org,
       campaignId: f.campaign,
-      candidateId: naFila.candidate,
+      candidateId: inQueue.candidate,
       previa: {
         texto: "Olá! Rascunho com o texto novo.",
         baseada_em: "sem-site@2026-11-01T00:00:00.000Z",
@@ -230,35 +230,35 @@ describe("a campanha pausada passa a falar o texto novo, e só ele", () => {
         briefing_editado_em: cfg.briefing_editado_em,
       },
     });
-    const { rows: depois } = await pool.query<{ data: DadosDaPrevia }>(
+    const { rows: after } = await pool.query<{ data: DadosDaPrevia }>(
       "select data from prospecting_candidates where id=$1",
-      [naFila.candidate],
+      [inQueue.candidate],
     );
-    expect(previaDoAgente(depois[0]!.data, cfg.agent_id, cfg.briefing_editado_em)?.texto).toBe(
+    expect(previaDoAgente(after[0]!.data, cfg.agent_id, cfg.briefing_editado_em)?.texto).toBe(
       "Olá! Rascunho com o texto novo.",
     );
   });
 
-  it("a empresa abordada DEPOIS da edição conversa com o texto novo, sem o antigo", async () => {
-    // O que o envio grava ao abordar: status e conversa do candidato.
+  it("the company approached AFTER editing talks to the new text, without the old one", async () => {
+
     await pool.query(
       "update prospecting_candidates set status='sent', conversation_id=$2, attempted_at=now() where id=$1",
-      [naFila.candidate, naFila.conversation],
+      [inQueue.candidate, inQueue.conversation],
     );
-    const texto = await prospectingConversationContext(pool, f.org, naFila.conversation);
-    expect(texto).toContain(`Objetivo definido pelo operador: ${NOVO.instruction}`);
-    expect(texto).toContain(
-      `Critérios de qualificação a confirmar com a pessoa: ${NOVO.qualification}`,
+    const text = await prospectingConversationContext(pool, f.org, inQueue.conversation);
+    expect(text).toContain(`Objetivo definido pelo operador: ${NEW.instruction}`);
+    expect(text).toContain(
+      `Critérios de qualificação a confirmar com a pessoa: ${NEW.qualification}`,
     );
-    expect(texto).not.toContain(TEXTO_ANTIGO);
-    expect(texto).not.toContain(CRITERIO_ANTIGO);
-    // As ofertas novas também chegam: a primeira da lista manda no argumento.
-    expect(texto).toContain(
+    expect(text).not.toContain(TEXT_OLD);
+    expect(text).not.toContain(CRITERION_OLD);
+
+    expect(text).toContain(
       "O que esta campanha vende, em ordem: Site profissional; Automação do atendimento (CRM).",
     );
   });
 
-  it("a campanha segue pausada depois da edição", async () => {
+  it("the campaign remains paused after editing", async () => {
     const { rows } = await pool.query("select status from prospecting_campaigns where id=$1", [
       f.campaign,
     ]);
@@ -266,30 +266,30 @@ describe("a campanha pausada passa a falar o texto novo, e só ele", () => {
   });
 });
 
-describe("a conversa já em andamento não é reescrita", () => {
-  it("mensagens e candidato ficam como estavam: nada de histórico regravado", async () => {
-    // Uma segunda edição, com o histórico já formado, para capturar antes/depois.
-    const antes = await historicoDa(f.conversation);
+describe("the conversation already in progress is not rewritten", () => {
+  it("messages and candidate remain as they were: no history re-recorded", async () => {
+
+    const before = await historyOf(f.conversation);
     await editBriefing(pool as unknown as pg.Pool, f.org, f.campaign, {
-      instruction: `${NOVO.instruction} Peça permissão antes de falar de preço.`,
-      qualification: NOVO.qualification,
+      instruction: `${NEW.instruction} Peça permissão antes de falar de preço.`,
+      qualification: NEW.qualification,
       ofertas: ["automacao_crm"],
     });
-    const depois = await historicoDa(f.conversation);
-    expect(depois).toEqual(antes);
-    expect(depois.mensagens).toHaveLength(1);
+    const after = await historyOf(f.conversation);
+    expect(after).toEqual(before);
+    expect(after.mensagens).toHaveLength(1);
   });
 
-  it("nem a segunda edição alcança o PRÓXIMO turno das conversas já abertas", async () => {
-    // A primeira conversa segue com o texto com que começou, mesmo duas edições depois.
-    const texto = await prospectingConversationContext(pool, f.org, f.conversation);
-    expect(texto).toContain(`Objetivo definido pelo operador: ${TEXTO_ANTIGO}`);
-    expect(texto).not.toContain("Peça permissão antes de falar de preço.");
-    // A abordada entre as duas edições segue com o texto da primeira edição.
-    const daFila = await prospectingConversationContext(pool, f.org, naFila.conversation);
-    expect(daFila).toContain(`Objetivo definido pelo operador: ${NOVO.instruction}`);
-    expect(daFila).not.toContain("Peça permissão antes de falar de preço.");
-    // E o que já foi trocado não volta atrás: a mensagem antiga continua sendo a antiga.
+  it("not even the second edition reaches the NEXT round of already open conversations", async () => {
+
+    const text = await prospectingConversationContext(pool, f.org, f.conversation);
+    expect(text).toContain(`Objetivo definido pelo operador: ${TEXT_OLD}`);
+    expect(text).not.toContain("Peça permissão antes de falar de preço.");
+
+    const ofQueue = await prospectingConversationContext(pool, f.org, inQueue.conversation);
+    expect(ofQueue).toContain(`Objetivo definido pelo operador: ${NEW.instruction}`);
+    expect(ofQueue).not.toContain("Peça permissão antes de falar de preço.");
+
     const { rows } = await pool.query<{ body: string }>(
       "select body from messages where conversation_id=$1",
       [f.conversation],
@@ -298,45 +298,45 @@ describe("a conversa já em andamento não é reescrita", () => {
   });
 });
 
-describe("quem não pode editar não altera nada", () => {
-  it("campanha rodando: 409 com a mensagem das irmãs, e a linha não muda", async () => {
-    const antes = await configDe(rodando.campaign);
+describe("those who can't edit don't change anything", () => {
+  it("campaign running: 409 with the sisters' message, and the line doesn't change", async () => {
+    const before = await configOf(running.campaign);
     await expect(
-      editBriefing(pool as unknown as pg.Pool, rodando.org, rodando.campaign, {
-        ...NOVO,
-        ofertas: [...NOVO.ofertas],
+      editBriefing(pool as unknown as pg.Pool, running.org, running.campaign, {
+        ...NEW,
+        ofertas: [...NEW.ofertas],
       }),
     ).rejects.toMatchObject({ status: 409, message: MENSAGEM_DE_CAMPANHA_PAUSADA_PARA_EDITAR });
-    expect(await configDe(rodando.campaign)).toEqual(antes);
+    expect(await configOf(running.campaign)).toEqual(before);
   });
 
-  it("o update cru também recusa a campanha rodando — a guarda não mora só na leitura", async () => {
-    const antes = await configDe(rodando.campaign);
+  it("the raw update also refuses the campaign to run — the guard doesn’t just reside in reading", async () => {
+    const before = await configOf(running.campaign);
     const { rows } = await pool.query(EDICAO_DO_BRIEFING_SQL, [
-      rodando.org,
-      rodando.campaign,
+      running.org,
+      running.campaign,
       "Qualquer texto novo.",
       "Qualquer critério novo.",
       JSON.stringify(["site"]),
       new Date().toISOString(),
     ]);
     expect(rows).toHaveLength(0);
-    expect(await configDe(rodando.campaign)).toEqual(antes);
+    expect(await configOf(running.campaign)).toEqual(before);
   });
 
-  it("outra organização, com o id certo da campanha, recebe 404 e a linha não muda", async () => {
-    const antes = await configDe(f.campaign);
+  it("another organization, with the right campaign id, receives 404 and the line does not change", async () => {
+    const before = await configOf(f.campaign);
     await expect(
       editBriefing(pool as unknown as pg.Pool, orgAlheia, f.campaign, {
-        ...NOVO,
-        ofertas: [...NOVO.ofertas],
+        ...NEW,
+        ofertas: [...NEW.ofertas],
       }),
     ).rejects.toMatchObject({ status: 404 });
-    expect(await configDe(f.campaign)).toEqual(antes);
+    expect(await configOf(f.campaign)).toEqual(before);
   });
 
-  it("o update cru também recusa a organização errada", async () => {
-    const antes = await configDe(f.campaign);
+  it("the raw update also refuses the wrong organization", async () => {
+    const before = await configOf(f.campaign);
     const { rows } = await pool.query(EDICAO_DO_BRIEFING_SQL, [
       orgAlheia,
       f.campaign,
@@ -346,22 +346,22 @@ describe("quem não pode editar não altera nada", () => {
       new Date().toISOString(),
     ]);
     expect(rows).toHaveLength(0);
-    expect(await configDe(f.campaign)).toEqual(antes);
+    expect(await configOf(f.campaign)).toEqual(before);
   });
 
-  it("campanha pausada SEM configuração recusa: `null || jsonb` apagaria tudo", async () => {
-    const vazia = await criarFixtureDeOfertas(pool, f.org);
+  it("campaign paused WITHOUT configuration refuses: `null || jsonb` would delete everything", async () => {
+    const empty = await criarFixtureDeOfertas(pool, f.org);
     try {
-      await pool.query("update prospecting_campaigns set config=null where id=$1", [vazia.campaign]);
+      await pool.query("update prospecting_campaigns set config=null where id=$1", [empty.campaign]);
       await expect(
-        editBriefing(pool as unknown as pg.Pool, f.org, vazia.campaign, {
-          ...NOVO,
-          ofertas: [...NOVO.ofertas],
+        editBriefing(pool as unknown as pg.Pool, f.org, empty.campaign, {
+          ...NEW,
+          ofertas: [...NEW.ofertas],
         }),
       ).rejects.toMatchObject({ status: 409 });
-      expect(await configDe(vazia.campaign)).toBeNull();
+      expect(await configOf(empty.campaign)).toBeNull();
     } finally {
-      await limparFixtureDeOfertas(pool, vazia);
+      await limparFixtureDeOfertas(pool, empty);
     }
   });
 });

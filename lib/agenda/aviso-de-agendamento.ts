@@ -1,7 +1,3 @@
-/**
- * O WHATSAPP DO DONO É AVISADO QUANDO UM HORÁRIO É MARCADO, REMARCADO OU
- * CANCELADO — e recebe às 7h o resumo do dia.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 
@@ -39,47 +35,35 @@ import {
   type StatusDaEntregaDeAgendamento,
 } from "./vocabulario-do-aviso-de-agendamento";
 
-/** A hora local em que o resumo sai, e em que a madrugada termina. */
 export const HORA_DO_RESUMO = 7;
-/** A hora local em que a madrugada começa. */
 export const INICIO_DA_MADRUGADA = 22;
-/** Até que hora local o resumo ainda pode sair. */
 export const HORA_LIMITE_DO_RESUMO = 10;
 
-/** Entre 22h e 7h no relógio da organização. */
-export function ehMadrugada(horaLocal: number): boolean {
-  return horaLocal >= INICIO_DA_MADRUGADA || horaLocal < HORA_DO_RESUMO;
+export function ehMadrugada(localTime: number): boolean {
+  return localTime >= INICIO_DA_MADRUGADA || localTime < HORA_DO_RESUMO;
 }
 
-/** Os estados em que o agendamento ainda vai acontecer. */
-const SITUACOES_VIVAS = new Set(["pending", "confirmed"]);
+const LIVE_STATUSES = new Set(["pending", "confirmed"]);
 
-/** A configuração EM VIGOR — já resolvida a opção "usar o número do aviso de caso". */
 export interface ConfigDoAvisoDeAgendamento {
   organization_id: string;
   channel_session_id: string | null;
   telefone_destino: string | null;
-  /** O `chatId` (`…@g.us`) de um grupo da mesma conexão — destino EXTRA. */
   grupo_destino: string | null;
   ligado: boolean;
-  /**
-   * Também lembrar o dono ANTES de cada horário (migration 9326), nos degraus
-   * do tipo de atendimento. Opcional no tipo para os dublês antigos:
-   */
   lembrar_antes?: boolean;
 }
 
-/** Para onde vai cada entrega: o número e o grupo, cada um quando existe. */
 export interface DestinoDoAviso {
   alvo: AlvoDaEntregaDeAgendamento;
   destino: string;
 }
 
 export function destinosDe(cfg: ConfigDoAvisoDeAgendamento): DestinoDoAviso[] {
-  const destinos: DestinoDoAviso[] = [];
-  if (cfg.telefone_destino) destinos.push({ alvo: "numero", destino: cfg.telefone_destino });
-  if (cfg.grupo_destino) destinos.push({ alvo: "grupo", destino: cfg.grupo_destino });
-  return destinos;
+  const destinations: DestinoDoAviso[] = [];
+  if (cfg.telefone_destino) destinations.push({ alvo: "numero", destino: cfg.telefone_destino });
+  if (cfg.grupo_destino) destinations.push({ alvo: "grupo", destino: cfg.grupo_destino });
+  return destinations;
 }
 
 export interface AgendamentoDoAviso {
@@ -98,7 +82,6 @@ export interface EntregaDeAgendamento {
   organization_id: string;
   appointment_id: string | null;
   evento: string | null;
-  /** O número ou o grupo: sem isto, a falha de um e a do outro se leem iguais. */
   alvo: AlvoDaEntregaDeAgendamento;
   destino: string;
   status: StatusDaEntregaDeAgendamento | string;
@@ -126,8 +109,7 @@ export interface AvisoDeAgendamentoDb
   carregaAgendamento(orgId: string, appointmentId: string): Promise<AgendamentoDoAviso | null>;
   nomeDoServico(orgId: string, eventTypeId: string): Promise<string | null>;
   nomeDoProfissional(orgId: string, userId: string): Promise<string | null>;
-  /** INSERT com a `unique`; `criada:false` = outro processo chegou primeiro. */
-  reivindicaAviso(entrada: {
+  reivindicaAviso(entry: {
     organizationId: string;
     eventId: string;
     appointmentId: string;
@@ -137,27 +119,22 @@ export interface AvisoDeAgendamentoDb
     channelSessionId: string;
     status: "pendente" | "para_o_resumo";
   }): Promise<{ criada: boolean; entrega: EntregaDeAgendamento | null }>;
-  reivindicaResumo(entrada: {
+  reivindicaResumo(entry: {
     organizationId: string;
     dia: string;
     alvo: AlvoDaEntregaDeAgendamento;
     destino: string;
     channelSessionId: string;
   }): Promise<{ criada: boolean; entrega: EntregaDeAgendamento | null }>;
-  atualizaEntrega(orgId: string, entregaId: string, patch: PatchDaEntregaDeAgendamento): Promise<void>;
-  /** `pendente` e `para_o_resumo` do agendamento viram `cancelado`; devolve quantas. */
-  cancelaPendentesDoAgendamento(orgId: string, appointmentId: string, excetoEventId: string): Promise<number>;
-  /** Algum aviso deste agendamento já saiu (ou entrou no resumo) para ESTE destino. */
-  houveAvisoEnviado(orgId: string, appointmentId: string, alvo: AlvoDaEntregaDeAgendamento): Promise<boolean>;
-  /** A agenda do dia, `pending`/`confirmed`, entre os dois instantes. */
-  agendaEntre(orgId: string, inicio: Date, fim: Date): Promise<AgendamentoDoAviso[]>;
-  /** As entregas `para_o_resumo` DESTE destino ainda não contadas, com o agendamento de cada uma. */
+  atualizaEntrega(orgId: string, deliveryId: string, patch: PatchDaEntregaDeAgendamento): Promise<void>;
+  cancelaPendentesDoAgendamento(orgId: string, appointmentId: string, exceptEventId: string): Promise<number>;
+  houveAvisoEnviado(orgId: string, appointmentId: string, target: AlvoDaEntregaDeAgendamento): Promise<boolean>;
+  agendaEntre(orgId: string, start: Date, end: Date): Promise<AgendamentoDoAviso[]>;
   represadasParaOResumo(
     orgId: string,
-    alvo: AlvoDaEntregaDeAgendamento,
+    target: AlvoDaEntregaDeAgendamento,
   ): Promise<Array<{ entrega: EntregaDeAgendamento; agendamento: AgendamentoDoAviso | null }>>;
-  /** Marca as represadas como `no_resumo` depois que o resumo saiu. */
-  marcaNoResumo(orgId: string, entregaIds: string[]): Promise<void>;
+  marcaNoResumo(orgId: string, deliveryIds: string[]): Promise<void>;
 }
 
 export interface AvisoDeAgendamentoDeps {
@@ -166,8 +143,7 @@ export interface AvisoDeAgendamentoDeps {
   pacing: PacingDoAviso;
   clock: () => Date;
   origemDoDreno: () => "worker" | "request";
-  /** Fire-and-forget: auditar nunca pode segurar o aviso. */
-  audita: (entrada: {
+  audita: (entry: {
     action: "agenda.aviso_whatsapp_enviado" | "agenda.aviso_whatsapp_falhou";
     organizationId: string;
     resourceId: string;
@@ -176,126 +152,106 @@ export interface AvisoDeAgendamentoDeps {
 }
 
 export interface DesfechoDoAvisoDeAgendamento {
-  /** NUNCA `error` — ver o cabeçalho. */
   status: "ok" | "skipped" | "retry";
   detail: string;
   retry_at?: string;
 }
 
 const skipped = (detail: string): DesfechoDoAvisoDeAgendamento => ({ status: "skipped", detail });
-const retry = (quando: Date, detail: string): DesfechoDoAvisoDeAgendamento => ({
+const retry = (when: Date, detail: string): DesfechoDoAvisoDeAgendamento => ({
   status: "retry",
   detail,
-  retry_at: quando.toISOString(),
+  retry_at: when.toISOString(),
 });
 
-/**
- * Um desfecho por destino vira um só para o dreno. Um destino que pede outra
- * rodada a pede para todos — e o que já saiu volta como `ja_resolvido`, sem …
- */
 export function juntaDesfechos(
-  porDestino: Array<{ alvo: AlvoDaEntregaDeAgendamento; desfecho: DesfechoDoAvisoDeAgendamento }>,
+  byDestination: Array<{ alvo: AlvoDaEntregaDeAgendamento; desfecho: DesfechoDoAvisoDeAgendamento }>,
 ): DesfechoDoAvisoDeAgendamento {
-  const [unico] = porDestino;
-  if (porDestino.length === 1 && unico) return unico.desfecho;
-  const detail = porDestino.map((d) => `${d.alvo}:${d.desfecho.detail}`).join(" | ");
-  const quandos = porDestino.flatMap((d) => (d.desfecho.retry_at ? [Date.parse(d.desfecho.retry_at)] : []));
-  if (quandos.length > 0) return retry(new Date(Math.min(...quandos)), detail);
-  if (porDestino.some((d) => d.desfecho.status === "ok")) return { status: "ok", detail };
+  const [unique] = byDestination;
+  if (byDestination.length === 1 && unique) return unique.desfecho;
+  const detail = byDestination.map((d) => `${d.alvo}:${d.desfecho.detail}`).join(" | ");
+  const whens = byDestination.flatMap((d) => (d.desfecho.retry_at ? [Date.parse(d.desfecho.retry_at)] : []));
+  if (whens.length > 0) return retry(new Date(Math.min(...whens)), detail);
+  if (byDestination.some((d) => d.desfecho.status === "ok")) return { status: "ok", detail };
   return skipped(detail);
 }
 
-/**
- * O grupo é destino EXTRA: um defeito no caminho dele (grupo que sumiu, leitura
- * que lançou) adia só ele, e nunca vira `error` que levaria o número junto.
- */
-async function porDestino(
-  destinos: DestinoDoAviso[],
-  agora: Date,
-  avisa: (d: DestinoDoAviso) => Promise<DesfechoDoAvisoDeAgendamento>,
+async function byDestination(
+  destinations: DestinoDoAviso[],
+  now: Date,
+  notify: (d: DestinoDoAviso) => Promise<DesfechoDoAvisoDeAgendamento>,
 ): Promise<DesfechoDoAvisoDeAgendamento> {
-  const desfechos: Array<{ alvo: AlvoDaEntregaDeAgendamento; desfecho: DesfechoDoAvisoDeAgendamento }> = [];
-  for (const d of destinos) {
+  const outcomes: Array<{ alvo: AlvoDaEntregaDeAgendamento; desfecho: DesfechoDoAvisoDeAgendamento }> = [];
+  for (const d of destinations) {
     if (d.alvo === "numero") {
-      desfechos.push({ alvo: d.alvo, desfecho: await avisa(d) });
+      outcomes.push({ alvo: d.alvo, desfecho: await notify(d) });
       continue;
     }
     try {
-      desfechos.push({ alvo: d.alvo, desfecho: await avisa(d) });
+      outcomes.push({ alvo: d.alvo, desfecho: await notify(d) });
     } catch (err) {
       logger.warn("[aviso-de-agendamento] envio ao grupo falhou", { causa: err instanceof Error ? err.name : "erro" });
-      desfechos.push({ alvo: d.alvo, desfecho: retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "group failed") });
+      outcomes.push({ alvo: d.alvo, desfecho: retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), "group failed") });
     }
   }
-  return juntaDesfechos(desfechos);
+  return juntaDesfechos(outcomes);
 }
-const textoOuNulo = (v: unknown): string | null => (typeof v === "string" && v.trim().length > 0 ? v : null);
+const textOrNull = (v: unknown): string | null => (typeof v === "string" && v.trim().length > 0 ? v : null);
 
-function ehEventoDoAviso(tipo: string): tipo is EventoDoAvisoDeAgendamento {
-  return (EVENTOS_DO_AVISO_DE_AGENDAMENTO as readonly string[]).includes(tipo);
+function isNoticeEvent(type: string): type is EventoDoAvisoDeAgendamento {
+  return (EVENTOS_DO_AVISO_DE_AGENDAMENTO as readonly string[]).includes(type);
 }
 
-/** Mesma régua do aviso de caso: sem `created_at`, o evento não é velho. */
-function passouDoTeto(row: EventRow, agora: Date): boolean {
+function exceededLimit(row: EventRow, now: Date): boolean {
   if (!row.created_at) return false;
-  const emitido = Date.parse(row.created_at);
-  if (Number.isNaN(emitido)) return false;
-  return agora.getTime() - emitido > IDADE_MAXIMA_DO_EVENTO_MS;
+  const issued = Date.parse(row.created_at);
+  if (Number.isNaN(issued)) return false;
+  return now.getTime() - issued > IDADE_MAXIMA_DO_EVENTO_MS;
 }
 
-/** Aplica UMA linha de `appointment.created`, `.rescheduled` ou `.cancelled`. */
 export async function aplicaAvisoDeAgendamento(
   deps: AvisoDeAgendamentoDeps,
   row: EventRow,
 ): Promise<DesfechoDoAvisoDeAgendamento> {
-  if (!ehEventoDoAviso(row.event_type)) return skipped("evento_ignorado");
-  const evento = row.event_type;
-  const agora = deps.clock();
+  if (!isNoticeEvent(row.event_type)) return skipped("evento_ignorado");
+  const event = row.event_type;
+  const now = deps.clock();
   const orgId = row.organization_id;
-  const appointmentId = textoOuNulo(row.payload.appointment_id) ?? textoOuNulo(row.entity_id);
+  const appointmentId = textOrNull(row.payload.appointment_id) ?? textOrNull(row.entity_id);
   if (!appointmentId) return skipped("payload_incompleto");
 
-  // Antes de tudo, inclusive da configuração: um aviso que ficou represado
-  // pelo espaçamento ou pela madrugada não pode sair DEPOIS de o horário ter …
-  let canceladas = 0;
-  if (evento === "appointment.cancelled") {
-    canceladas = await deps.db.cancelaPendentesDoAgendamento(orgId, appointmentId, row.id);
+  let cancelled = 0;
+  if (event === "appointment.cancelled") {
+    cancelled = await deps.db.cancelaPendentesDoAgendamento(orgId, appointmentId, row.id);
   }
 
-  // ── 0. Dreno DENTRO da requisição: adia sem tocar a rede ─────────────────
   if (deps.origemDoDreno() === "request") {
-    return retry(new Date(agora.getTime() + ADIAMENTO_DO_DRENO_EM_REQUEST_MS), "adiado: dreno dentro do webhook");
+    return retry(new Date(now.getTime() + ADIAMENTO_DO_DRENO_EM_REQUEST_MS), "adiado: dreno dentro do webhook");
   }
 
-  // ── 1. Configuração — o caminho de toda instalação que nunca ligou ───────
   const cfg = await deps.db.carregaConfig(orgId);
-  const destinos = cfg ? destinosDe(cfg) : [];
-  if (!cfg || !cfg.ligado || !cfg.channel_session_id || destinos.length === 0) {
-    return skipped(canceladas > 0 ? `cancelado=${canceladas}:sem_configuracao` : "sem_configuracao");
+  const destinations = cfg ? destinosDe(cfg) : [];
+  if (!cfg || !cfg.ligado || !cfg.channel_session_id || destinations.length === 0) {
+    return skipped(cancelled > 0 ? `cancelado=${cancelled}:sem_configuracao` : "sem_configuracao");
   }
   const channelSessionId = cfg.channel_session_id;
 
-  // ── 2. Teto de idade do EVENTO ───────────────────────────────────────────
-  if (passouDoTeto(row, agora)) return skipped("evento_velho");
+  if (exceededLimit(row, now)) return skipped("evento_velho");
 
-  // ── 3. O agendamento ainda merece este aviso? ────────────────────────────
-  const agendamento = await deps.db.carregaAgendamento(orgId, appointmentId);
-  if (!agendamento) return skipped("agendamento_inexistente");
-  if (evento !== "appointment.cancelled" && !SITUACOES_VIVAS.has(agendamento.status)) {
-    // Marcou e cancelou antes do dreno chegar: o cancelamento é a notícia.
-    return skipped(`agendamento_${agendamento.status}`);
+  const appointment = await deps.db.carregaAgendamento(orgId, appointmentId);
+  if (!appointment) return skipped("agendamento_inexistente");
+  if (event !== "appointment.cancelled" && !LIVE_STATUSES.has(appointment.status)) {
+    return skipped(`agendamento_${appointment.status}`);
   }
 
-  // ── 4. Madrugada: vai no resumo das 7h ───────────────────────────────────
-  const fuso = await deps.db.fusoDaOrganizacao(orgId);
-  const madrugada = ehMadrugada(partesNoFuso(agora, fuso).hora);
+  const timezone = await deps.db.fusoDaOrganizacao(orgId);
+  const earlyMorning = ehMadrugada(partesNoFuso(now, timezone).hora);
 
-  const ctx = { row, evento, orgId, appointmentId, agendamento, channelSessionId, fuso, madrugada, agora, canceladas };
-  return await porDestino(destinos, agora, (d) => avisaUmDestino(deps, { ...ctx, ...d }));
+  const ctx = { row, evento: event, orgId, appointmentId, agendamento: appointment, channelSessionId, fuso: timezone, madrugada: earlyMorning, agora: now, canceladas: cancelled };
+  return await byDestination(destinations, now, (d) => notifyOneDestination(deps, { ...ctx, ...d }));
 }
 
-/** Os passos 5 → 14 para UM destino — o número e o grupo têm entregas próprias. */
-async function avisaUmDestino(
+async function notifyOneDestination(
   deps: AvisoDeAgendamentoDeps,
   ctx: DestinoDoAviso & {
     row: EventRow;
@@ -310,100 +266,88 @@ async function avisaUmDestino(
     canceladas: number;
   },
 ): Promise<DesfechoDoAvisoDeAgendamento> {
-  const { row, evento, orgId, appointmentId, agendamento, channelSessionId, fuso, madrugada, agora, alvo, destino, canceladas } =
+  const { row, evento: event, orgId, appointmentId, agendamento: appointment, channelSessionId, fuso: timezone, madrugada: earlyMorning, agora: now, alvo: target, destino: destination, canceladas: cancelled } =
     ctx;
 
-  // Este destino nunca soube do horário (o aviso dele ainda estava na fila e o
-  // cancelamento o segurou): avisar que ele foi cancelado é ruído.
-  if (evento === "appointment.cancelled" && canceladas > 0 && !(await deps.db.houveAvisoEnviado(orgId, appointmentId, alvo))) {
-    return { status: "ok", detail: `cancelado=${canceladas}:nada_a_avisar` };
+  if (event === "appointment.cancelled" && cancelled > 0 && !(await deps.db.houveAvisoEnviado(orgId, appointmentId, target))) {
+    return { status: "ok", detail: `cancelado=${cancelled}:nada_a_avisar` };
   }
 
-  // ── 5. REIVINDICA antes de tocar a rede ──────────────────────────────────
-  const { criada, entrega } = await deps.db.reivindicaAviso({
+  const { criada: created, entrega: delivery } = await deps.db.reivindicaAviso({
     organizationId: orgId,
     eventId: row.id,
     appointmentId,
-    evento,
-    alvo,
-    destino,
+    evento: event,
+    alvo: target,
+    destino: destination,
     channelSessionId,
-    status: madrugada ? "para_o_resumo" : "pendente",
+    status: earlyMorning ? "para_o_resumo" : "pendente",
   });
-  if (!entrega) return skipped("reivindicacao_sem_linha");
-  if (criada && madrugada) return skipped("madrugada:vai_no_resumo");
+  if (!delivery) return skipped("reivindicacao_sem_linha");
+  if (created && earlyMorning) return skipped("madrugada:vai_no_resumo");
 
-  if (!criada) {
-    if (entrega.status !== "pendente") return skipped(`ja_resolvido:${entrega.status}`);
-    if (entrega.tentativas >= TETO_ABSOLUTO_DE_TENTATIVAS) {
-      return await condena(deps, orgId, entrega, "indeterminado", agora);
+  if (!created) {
+    if (delivery.status !== "pendente") return skipped(`ja_resolvido:${delivery.status}`);
+    if (delivery.tentativas >= TETO_ABSOLUTO_DE_TENTATIVAS) {
+      return await condena(deps, orgId, delivery, "indeterminado", now);
     }
-    const desdeOToque = agora.getTime() - Date.parse(entrega.updated_at);
-    if (desdeOToque >= 0 && desdeOToque < JANELA_DE_REIVINDICACAO_MS) {
-      return retry(new Date(agora.getTime() + JANELA_DE_REIVINDICACAO_MS), "another round is sending this notification");
+    const sinceTouch = now.getTime() - Date.parse(delivery.updated_at);
+    if (sinceTouch >= 0 && sinceTouch < JANELA_DE_REIVINDICACAO_MS) {
+      return retry(new Date(now.getTime() + JANELA_DE_REIVINDICACAO_MS), "another round is sending this notification");
     }
   }
 
-  // ── 6. Validade da entrega ───────────────────────────────────────────────
-  const idadeDaEntrega = agora.getTime() - Date.parse(entrega.created_at);
-  if (Number.isFinite(idadeDaEntrega) && idadeDaEntrega > VALIDADE_DA_ENTREGA_MS) {
-    return await condena(deps, orgId, entrega, "expirou", agora, "cancelado");
+  const deliveryAge = now.getTime() - Date.parse(delivery.created_at);
+  if (Number.isFinite(deliveryAge) && deliveryAge > VALIDADE_DA_ENTREGA_MS) {
+    return await condena(deps, orgId, delivery, "expirou", now, "cancelado");
   }
 
-  // ── 7. O titular pediu para ser esquecido ────────────────────────────────
-  if (agendamento.contact_id && (await deps.db.contatoAnonimizado(orgId, agendamento.contact_id))) {
-    await deps.db.atualizaEntrega(orgId, entrega.id, { status: "cancelado", erro_codigo: "titular_anonimizado" });
+  if (appointment.contact_id && (await deps.db.contatoAnonimizado(orgId, appointment.contact_id))) {
+    await deps.db.atualizaEntrega(orgId, delivery.id, { status: "cancelado", erro_codigo: "titular_anonimizado" });
     return skipped("titular_anonimizado");
   }
 
-  // ── 8 → 14. O caminho de envio do aviso de caso ──────────────────────────
-  const marca = await deps.db.marcaDaOrganizacao(orgId);
-  const [cliente, servico, profissional] = await Promise.all([
-    agendamento.contact_id ? deps.db.nomeDoContato(orgId, agendamento.contact_id) : Promise.resolve(null),
-    agendamento.event_type_id ? deps.db.nomeDoServico(orgId, agendamento.event_type_id) : Promise.resolve(null),
-    agendamento.owner_user_id ? deps.db.nomeDoProfissional(orgId, agendamento.owner_user_id) : Promise.resolve(null),
+  const mark = await deps.db.marcaDaOrganizacao(orgId);
+  const [customer, service, professional] = await Promise.all([
+    appointment.contact_id ? deps.db.nomeDoContato(orgId, appointment.contact_id) : Promise.resolve(null),
+    appointment.event_type_id ? deps.db.nomeDoServico(orgId, appointment.event_type_id) : Promise.resolve(null),
+    appointment.owner_user_id ? deps.db.nomeDoProfissional(orgId, appointment.owner_user_id) : Promise.resolve(null),
   ]);
   const body = montarAvisoDeAgendamento({
-    marca: marca.nome,
-    idioma: marca.idioma,
-    evento,
-    cliente,
-    servico: servico ?? agendamento.title,
-    inicio: new Date(agendamento.starts_at),
-    fuso,
-    profissional,
-    // A AUTORIA DA MUDANÇA, quando o emissor a mandou; senão quem marcou.
-    origem: origemDoAutor(row.payload.autor ?? agendamento.created_by_kind),
+    marca: mark.nome,
+    idioma: mark.idioma,
+    evento: event,
+    cliente: customer,
+    servico: service ?? appointment.title,
+    inicio: new Date(appointment.starts_at),
+    fuso: timezone,
+    profissional: professional,
+    origem: origemDoAutor(row.payload.autor ?? appointment.created_by_kind),
   });
 
-  return await entrega_(deps, { orgId, channelSessionId, destino, entrega, agora, body });
+  return await entrega_(deps, { orgId, channelSessionId, destino: destination, entrega: delivery, agora: now, body });
 }
 
-/**
- * O RESUMO DAS 7H de UMA organização. Chamado pelo cron
- * `app/api/v1/cron/agenda-resumo-do-dia`, a cada 10 minutos.
- */
 export async function aplicaResumoDoDia(
   deps: Omit<AvisoDeAgendamentoDeps, "origemDoDreno">,
   orgId: string,
 ): Promise<DesfechoDoAvisoDeAgendamento> {
-  const agora = deps.clock();
+  const now = deps.clock();
   const cfg = await deps.db.carregaConfig(orgId);
-  const destinos = cfg ? destinosDe(cfg) : [];
-  if (!cfg || !cfg.ligado || !cfg.channel_session_id || destinos.length === 0) return skipped("sem_configuracao");
+  const destinations = cfg ? destinosDe(cfg) : [];
+  if (!cfg || !cfg.ligado || !cfg.channel_session_id || destinations.length === 0) return skipped("sem_configuracao");
   const channelSessionId = cfg.channel_session_id;
 
-  const fuso = await deps.db.fusoDaOrganizacao(orgId);
-  const parede = partesNoFuso(agora, fuso);
-  if (parede.hora < HORA_DO_RESUMO || parede.hora >= HORA_LIMITE_DO_RESUMO) return skipped("fora_da_hora");
+  const timezone = await deps.db.fusoDaOrganizacao(orgId);
+  const wallTime = partesNoFuso(now, timezone);
+  if (wallTime.hora < HORA_DO_RESUMO || wallTime.hora >= HORA_LIMITE_DO_RESUMO) return skipped("fora_da_hora");
 
-  return await porDestino(destinos, agora, (d) =>
-    resumoParaUmDestino(deps, { ...d, orgId, channelSessionId, fuso, parede, agora }),
+  return await byDestination(destinations, now, (d) =>
+    summaryForOneDestination(deps, { ...d, orgId, channelSessionId, fuso: timezone, parede: wallTime, agora: now }),
   );
 }
 
-/** O resumo de UM destino: cada um tem a sua entrega do dia e as suas represadas. */
-async function resumoParaUmDestino(
+async function summaryForOneDestination(
   deps: Omit<AvisoDeAgendamentoDeps, "origemDoDreno">,
   ctx: DestinoDoAviso & {
     orgId: string;
@@ -413,104 +357,95 @@ async function resumoParaUmDestino(
     agora: Date;
   },
 ): Promise<DesfechoDoAvisoDeAgendamento> {
-  const { orgId, channelSessionId, fuso, parede, agora, alvo, destino } = ctx;
-  const dia = diaLocalISO(agora, fuso);
-  const { criada, entrega } = await deps.db.reivindicaResumo({
+  const { orgId, channelSessionId, fuso: timezone, parede: wallTime, agora: now, alvo: target, destino: destination } = ctx;
+  const day = diaLocalISO(now, timezone);
+  const { criada: created, entrega: delivery } = await deps.db.reivindicaResumo({
     organizationId: orgId,
-    dia,
-    alvo,
-    destino,
+    dia: day,
+    alvo: target,
+    destino: destination,
     channelSessionId,
   });
-  if (!entrega) return skipped("reivindicacao_sem_linha");
-  if (!criada) {
-    if (entrega.status !== "pendente") return skipped(`ja_resolvido:${entrega.status}`);
-    if (entrega.tentativas >= TETO_ABSOLUTO_DE_TENTATIVAS) {
-      return await condena(deps, orgId, entrega, "indeterminado", agora);
+  if (!delivery) return skipped("reivindicacao_sem_linha");
+  if (!created) {
+    if (delivery.status !== "pendente") return skipped(`ja_resolvido:${delivery.status}`);
+    if (delivery.tentativas >= TETO_ABSOLUTO_DE_TENTATIVAS) {
+      return await condena(deps, orgId, delivery, "indeterminado", now);
     }
-    const desdeOToque = agora.getTime() - Date.parse(entrega.updated_at);
-    if (desdeOToque >= 0 && desdeOToque < JANELA_DE_REIVINDICACAO_MS) return skipped("another round is sending the summary");
+    const sinceTouch = now.getTime() - Date.parse(delivery.updated_at);
+    if (sinceTouch >= 0 && sinceTouch < JANELA_DE_REIVINDICACAO_MS) return skipped("another round is sending the summary");
   }
 
-  // O dia local inteiro, de 00:00 a 00:00 do dia seguinte, em instantes —
-  // por `instanteDe`, que sabe o que fazer no dia em que o relógio muda.
-  const inicioDoDia = instanteDe({ ano: parede.ano, mes: parede.mes, dia: parede.dia }, fuso);
-  const amanha = partesNoFuso(new Date(inicioDoDia.getTime() + 36 * 60 * 60 * 1000), fuso);
-  const fimDoDia = instanteDe({ ano: amanha.ano, mes: amanha.mes, dia: amanha.dia }, fuso);
-  const [agendaBruta, represadas, marca] = await Promise.all([
-    deps.db.agendaEntre(orgId, inicioDoDia, fimDoDia),
-    deps.db.represadasParaOResumo(orgId, alvo),
+  const startOfDay = instanteDe({ ano: wallTime.ano, mes: wallTime.mes, dia: wallTime.dia }, timezone);
+  const tomorrow = partesNoFuso(new Date(startOfDay.getTime() + 36 * 60 * 60 * 1000), timezone);
+  const endOfDay = instanteDe({ ano: tomorrow.ano, mes: tomorrow.mes, dia: tomorrow.dia }, timezone);
+  const [rawCalendar, buffered, mark] = await Promise.all([
+    deps.db.agendaEntre(orgId, startOfDay, endOfDay),
+    deps.db.represadasParaOResumo(orgId, target),
     deps.db.marcaDaOrganizacao(orgId),
   ]);
 
-  const nomes = criaCacheDeNomes(deps.db, orgId);
-  const agenda: LinhaDoResumo[] = await Promise.all(
-    agendaBruta.map(async (a) => ({
+  const names = createNameCache(deps.db, orgId);
+  const calendar: LinhaDoResumo[] = await Promise.all(
+    rawCalendar.map(async (a) => ({
       inicio: new Date(a.starts_at),
-      cliente: await nomes.cliente(a.contact_id),
-      servico: (await nomes.servico(a.event_type_id)) ?? a.title,
-      profissional: await nomes.profissional(a.owner_user_id),
+      cliente: await names.cliente(a.contact_id),
+      servico: (await names.servico(a.event_type_id)) ?? a.title,
+      profissional: await names.profissional(a.owner_user_id),
     })),
   );
-  const daNoite: MudancaDaNoite[] = [];
-  for (const { entrega: r, agendamento } of represadas) {
-    if (!agendamento || !r.evento) continue;
-    daNoite.push({
+  const atNight: MudancaDaNoite[] = [];
+  for (const { entrega: r, agendamento: appointment } of buffered) {
+    if (!appointment || !r.evento) continue;
+    atNight.push({
       evento: r.evento as MudancaDaNoite["evento"],
-      inicio: new Date(agendamento.starts_at),
-      cliente: await nomes.cliente(agendamento.contact_id),
+      inicio: new Date(appointment.starts_at),
+      cliente: await names.cliente(appointment.contact_id),
     });
   }
 
-  const body = montarResumoDoDia({ marca: marca.nome, idioma: marca.idioma, fuso, dia: agora, agenda, daNoite });
-  const desfecho = await entrega_(deps, {
+  const body = montarResumoDoDia({ marca: mark.nome, idioma: mark.idioma, fuso: timezone, dia: now, agenda: calendar, daNoite: atNight });
+  const outcome = await entrega_(deps, {
     orgId,
     channelSessionId,
-    destino,
-    entrega,
-    agora,
+    destino: destination,
+    entrega: delivery,
+    agora: now,
     body,
   });
-  if (desfecho.status === "ok" && represadas.length > 0) {
+  if (outcome.status === "ok" && buffered.length > 0) {
     try {
       await deps.db.marcaNoResumo(
         orgId,
-        represadas.map((r) => r.entrega.id),
+        buffered.map((r) => r.entrega.id),
       );
     } catch (err) {
-      // Falha ABERTA: o resumo já está no celular de alguém. O pior desfecho
-      // é a mesma mudança aparecer de novo no resumo de amanhã.
       logger.warn("[aviso-de-agendamento] represadas não marcadas como no resumo", {
         organizationId: orgId,
         causa: err instanceof Error ? err.message : String(err),
       });
     }
   }
-  return desfecho;
+  return outcome;
 }
 
-/** Os nomes de quem aparece no resumo, um por id: um profissional com dez horários é lido uma vez. */
-function criaCacheDeNomes(db: AvisoDeAgendamentoDb, orgId: string) {
+function createNameCache(db: AvisoDeAgendamentoDb, orgId: string) {
   const memo = new Map<string, Promise<string | null>>();
-  const lembra = (chave: string, ler: () => Promise<string | null>) => {
-    const ja = memo.get(chave);
-    if (ja) return ja;
-    const p = ler().catch(() => null);
-    memo.set(chave, p);
+  const remind = (key: string, read: () => Promise<string | null>) => {
+    const already = memo.get(key);
+    if (already) return already;
+    const p = read().catch(() => null);
+    memo.set(key, p);
     return p;
   };
   return {
-    cliente: (id: string | null) => (id ? lembra(`c:${id}`, () => db.nomeDoContato(orgId, id)) : Promise.resolve(null)),
-    servico: (id: string | null) => (id ? lembra(`s:${id}`, () => db.nomeDoServico(orgId, id)) : Promise.resolve(null)),
+    cliente: (id: string | null) => (id ? remind(`c:${id}`, () => db.nomeDoContato(orgId, id)) : Promise.resolve(null)),
+    servico: (id: string | null) => (id ? remind(`s:${id}`, () => db.nomeDoServico(orgId, id)) : Promise.resolve(null)),
     profissional: (id: string | null) =>
-      id ? lembra(`p:${id}`, () => db.nomeDoProfissional(orgId, id)) : Promise.resolve(null),
+      id ? remind(`p:${id}`, () => db.nomeDoProfissional(orgId, id)) : Promise.resolve(null),
   };
 }
 
-/**
- * Os passos 8 → 15 do aviso de caso, na MESMA ordem: canal, transporte,
- * espaçamento e teto, destino que voltou a ser da organização, endereço …
- */
 export async function entrega_(
   deps: Omit<AvisoDeAgendamentoDeps, "origemDoDreno">,
   ctx: {
@@ -522,71 +457,63 @@ export async function entrega_(
     body: string;
   },
 ): Promise<DesfechoDoAvisoDeAgendamento> {
-  const { orgId, channelSessionId, destino, entrega, agora, body } = ctx;
-  const tentativas = entrega.tentativas + 1;
+  const { orgId, channelSessionId, destino: destination, entrega: delivery, agora: now, body } = ctx;
+  const attempts = delivery.tentativas + 1;
 
-  const canal: CanalDoAviso | null = await deps.db.carregaCanal(orgId, channelSessionId);
-  if (!canal || canal.archived_at) return await condena(deps, orgId, entrega, "canal_arquivado", agora);
-  if (canal.desativado) return await condena(deps, orgId, entrega, "canal_desativado", agora);
-  if (!canal.aceitaMensagemLivre) return await condena(deps, orgId, entrega, "canal_nao_aceita_aviso_livre", agora);
-  if (canal.status !== "WORKING") {
-    if (tentativas >= TETO_DE_TENTATIVAS_DO_CANAL) return await condena(deps, orgId, entrega, "canal_desconectado", agora);
-    await deps.db.atualizaEntrega(orgId, entrega.id, { tentativas, erro_codigo: "canal_desconectado" });
-    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), `canal ${canal.status}`);
+  const channel: CanalDoAviso | null = await deps.db.carregaCanal(orgId, channelSessionId);
+  if (!channel || channel.archived_at) return await condena(deps, orgId, delivery, "canal_arquivado", now);
+  if (channel.desativado) return await condena(deps, orgId, delivery, "canal_desativado", now);
+  if (!channel.aceitaMensagemLivre) return await condena(deps, orgId, delivery, "canal_nao_aceita_aviso_livre", now);
+  if (channel.status !== "WORKING") {
+    if (attempts >= TETO_DE_TENTATIVAS_DO_CANAL) return await condena(deps, orgId, delivery, "canal_desconectado", now);
+    await deps.db.atualizaEntrega(orgId, delivery.id, { tentativas: attempts, erro_codigo: "canal_desconectado" });
+    return retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), `canal ${channel.status}`);
   }
 
-  if (!(await deps.transporte.configurado(orgId, canal))) {
-    if (tentativas >= TETO_DE_TENTATIVAS_DE_ENVIO) return await condena(deps, orgId, entrega, "transporte_ausente", agora);
-    await deps.db.atualizaEntrega(orgId, entrega.id, { tentativas, erro_codigo: "transporte_ausente" });
-    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "transport down");
+  if (!(await deps.transporte.configurado(orgId, channel))) {
+    if (attempts >= TETO_DE_TENTATIVAS_DE_ENVIO) return await condena(deps, orgId, delivery, "transporte_ausente", now);
+    await deps.db.atualizaEntrega(orgId, delivery.id, { tentativas: attempts, erro_codigo: "transporte_ausente" });
+    return retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), "transport down");
   }
 
-  // Espaçamento e teto diário do `pacing_ledger`. A janela de horário do
-  // anti-ban não entra:
-  const pacing = await deps.pacing.decide(orgId, channelSessionId, agora);
+  const pacing = await deps.pacing.decide(orgId, channelSessionId, now);
   if (!pacing.liberado) {
-    await deps.db.atualizaEntrega(orgId, entrega.id, {
+    await deps.db.atualizaEntrega(orgId, delivery.id, {
       erro_codigo: pacing.motivo === "teto_diario" ? "teto_diario_do_numero" : null,
     });
     return retry(pacing.liberaEm, `pacing:${pacing.motivo}`);
   }
 
-  // O destino pode ter voltado a ser número de uma conexão ATIVA da própria
-  // organização depois de salvo (conexão reativada) — a mesma pergunta do …
-  if (await deps.db.destinoEhDaPropriaOrganizacao(orgId, destino)) {
-    return await condena(deps, orgId, entrega, "destino_da_propria_organizacao", agora);
+  if (await deps.db.destinoEhDaPropriaOrganizacao(orgId, destination)) {
+    return await condena(deps, orgId, delivery, "destino_da_propria_organizacao", now);
   }
 
-  const to = await deps.transporte.resolveDestino(orgId, canal, destino);
-  if (!to) return await condena(deps, orgId, entrega, "destino_invalido", agora);
+  const to = await deps.transporte.resolveDestino(orgId, channel, destination);
+  if (!to) return await condena(deps, orgId, delivery, "destino_invalido", now);
 
   let externalId: string | null = null;
   try {
-    externalId = (await deps.transporte.envia(orgId, canal, to, body)).externalId;
+    externalId = (await deps.transporte.envia(orgId, channel, to, body)).externalId;
   } catch (err) {
-    if (tentativas >= TETO_DE_TENTATIVAS_DE_ENVIO) return await condena(deps, orgId, entrega, "falha_no_envio", agora);
-    // A causa crua do transporte NÃO é guardada: ela pode ecoar o número ou o
-    // texto, e esta tabela não entra na cascata de LGPD. O log leva só o código.
+    if (attempts >= TETO_DE_TENTATIVAS_DE_ENVIO) return await condena(deps, orgId, delivery, "falha_no_envio", now);
     logger.warn("[aviso-de-agendamento] envio recusado", {
       organizationId: orgId,
       causa: err instanceof Error ? err.name : "erro",
     });
-    await deps.db.atualizaEntrega(orgId, entrega.id, { tentativas, erro_codigo: "falha_no_envio" });
-    return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "sending refused");
+    await deps.db.atualizaEntrega(orgId, delivery.id, { tentativas: attempts, erro_codigo: "falha_no_envio" });
+    return retry(new Date(now.getTime() + ADIAMENTO_DO_CANAL_MS), "sending refused");
   }
 
-  // ── Saiu. Daqui para baixo TUDO falha ABERTO ─────────────────────────────
-  await deps.db.atualizaEntrega(orgId, entrega.id, {
+  await deps.db.atualizaEntrega(orgId, delivery.id, {
     status: "enviado",
-    tentativas,
+    tentativas: attempts,
     erro_codigo: null,
     external_id: externalId,
-    // O TEXTO NUNCA É GUARDADO — só o resumo criptográfico dele.
     corpo_hash: createHash("sha256").update(body).digest("hex"),
-    enviado_em: agora.toISOString(),
+    enviado_em: now.toISOString(),
   });
   try {
-    await deps.pacing.registraEnvio(orgId, channelSessionId, agora);
+    await deps.pacing.registraEnvio(orgId, channelSessionId, now);
   } catch (err) {
     logger.warn("[aviso-de-agendamento] envio não contabilizado no pacing", {
       organizationId: orgId,
@@ -597,82 +524,74 @@ export async function entrega_(
   deps.audita({
     action: "agenda.aviso_whatsapp_enviado",
     organizationId: orgId,
-    resourceId: entrega.appointment_id ?? entrega.id,
-    metadata: { entrega_id: entrega.id, evento: entrega.evento, alvo: entrega.alvo, canal: channelSessionId, tentativas },
+    resourceId: delivery.appointment_id ?? delivery.id,
+    metadata: { entrega_id: delivery.id, evento: delivery.evento, alvo: delivery.alvo, canal: channelSessionId, tentativas: attempts },
   });
-  return { status: "ok", detail: `sent channel=${channelSessionId} attempts=${tentativas}` };
+  return { status: "ok", detail: `sent channel=${channelSessionId} attempts=${attempts}` };
 }
 
-/** A falha DEFINITIVA: grava o desfecho e audita. `skipped`, nunca `error`. */
 export async function condena(
   deps: Pick<AvisoDeAgendamentoDeps, "db" | "audita">,
   orgId: string,
-  entrega: EntregaDeAgendamento,
-  codigo: ErroDaEntregaDeAviso,
-  agora: Date,
+  delivery: EntregaDeAgendamento,
+  code: ErroDaEntregaDeAviso,
+  now: Date,
   status: "falhou" | "cancelado" = "falhou",
 ): Promise<DesfechoDoAvisoDeAgendamento> {
-  await deps.db.atualizaEntrega(orgId, entrega.id, {
+  await deps.db.atualizaEntrega(orgId, delivery.id, {
     status,
-    tentativas: entrega.tentativas + 1,
-    erro_codigo: codigo,
+    tentativas: delivery.tentativas + 1,
+    erro_codigo: code,
   });
   deps.audita({
     action: "agenda.aviso_whatsapp_falhou",
     organizationId: orgId,
-    resourceId: entrega.appointment_id ?? entrega.id,
-    // NUNCA o número inteiro, NUNCA o corpo: `api_audit_log` é append-only.
+    resourceId: delivery.appointment_id ?? delivery.id,
     metadata: {
-      entrega_id: entrega.id,
-      evento: entrega.evento,
-      alvo: entrega.alvo,
-      erro_codigo: codigo,
-      destino_mascarado: mascara(entrega.destino),
-      quando: agora.toISOString(),
+      entrega_id: delivery.id,
+      evento: delivery.evento,
+      alvo: delivery.alvo,
+      erro_codigo: code,
+      destino_mascarado: mascara(delivery.destino),
+      quando: now.toISOString(),
     },
   });
-  return skipped(`${status}:${codigo}`);
+  return skipped(`${status}:${code}`);
 }
 
-// Adapter de produção — `AvisoDeAgendamentoDb` sobre o client de service role.
 
-const COLUNAS_DA_ENTREGA =
+const DELIVERY_COLUMNS =
   "id, organization_id, appointment_id, evento, alvo, destino, status, tentativas, created_at, updated_at";
-const COLUNAS_DO_AGENDAMENTO =
+const APPOINTMENT_COLUMNS =
   "id, status, starts_at, contact_id, owner_user_id, event_type_id, title, created_by_kind";
 
-/**
- * ⚠️ TODA consulta filtra `organization_id` À MÃO. O client é o de service
- * role, que BYPASSA a RLS:
- */
 export function createSupabaseAvisoDeAgendamentoDb(
   admin: SupabaseClient,
-  doCaso: Pick<
+  ofCase: Pick<
     AvisoDb,
     "carregaCanal" | "destinoEhDaPropriaOrganizacao" | "contatoAnonimizado" | "nomeDoContato" | "marcaDaOrganizacao"
   >,
 ): AvisoDeAgendamentoDb {
-  async function inserirEntrega(
-    linha: Record<string, unknown>,
-    relerPor: Record<string, string>,
+  async function insertDelivery(
+    rowLocal: Record<string, unknown>,
+    rereadBy: Record<string, string>,
   ): Promise<{ criada: boolean; entrega: EntregaDeAgendamento | null }> {
     const { data, error } = await admin
       .from("entregas_de_aviso_de_agendamento")
-      .insert(linha)
-      .select(COLUNAS_DA_ENTREGA)
+      .insert(rowLocal)
+      .select(DELIVERY_COLUMNS)
       .maybeSingle();
     if (!error) return { criada: true, entrega: (data as EntregaDeAgendamento | null) ?? null };
-    // 23505 = uma das duas `unique`. Caminho NORMAL sob concorrência.
     if (error.code !== "23505") throw new Error(error.message);
-    let q = admin.from("entregas_de_aviso_de_agendamento").select(COLUNAS_DA_ENTREGA);
-    for (const [coluna, valor] of Object.entries(relerPor)) q = q.eq(coluna, valor);
-    const relida = await q.maybeSingle();
-    if (relida.error) throw new Error(relida.error.message);
-    return { criada: false, entrega: (relida.data as EntregaDeAgendamento | null) ?? null };
+    let q = admin.from("entregas_de_aviso_de_agendamento").select(DELIVERY_COLUMNS);
+    for (const [column, value] of Object.entries(rereadBy)) q = q.eq(column, value);
+    const reread = await q.maybeSingle();
+    if (reread.error) throw new Error(reread.error.message);
+    return { criada: false, entrega: (reread.data as EntregaDeAgendamento | null) ?? null };
   }
 
   return {
-    ...doCaso,
+    ...ofCase,
 
     async carregaConfig(orgId) {
       const { data, error } = await admin
@@ -681,7 +600,7 @@ export function createSupabaseAvisoDeAgendamentoDb(
         .eq("organization_id", orgId)
         .maybeSingle();
       if (error) throw new Error(error.message);
-      const linha = data as {
+      const rowLocal = data as {
         organization_id: string;
         usa_numero_do_aviso_de_caso: boolean;
         channel_session_id: string | null;
@@ -690,33 +609,31 @@ export function createSupabaseAvisoDeAgendamentoDb(
         ligado: boolean;
         lembrar_antes: boolean | null;
       } | null;
-      if (!linha) return null;
-      if (!linha.usa_numero_do_aviso_de_caso) {
+      if (!rowLocal) return null;
+      if (!rowLocal.usa_numero_do_aviso_de_caso) {
         return {
           organization_id: orgId,
-          channel_session_id: linha.channel_session_id,
-          telefone_destino: linha.telefone_destino,
-          grupo_destino: linha.grupo_destino,
-          ligado: linha.ligado,
-          lembrar_antes: linha.lembrar_antes === true,
+          channel_session_id: rowLocal.channel_session_id,
+          telefone_destino: rowLocal.telefone_destino,
+          grupo_destino: rowLocal.grupo_destino,
+          ligado: rowLocal.ligado,
+          lembrar_antes: rowLocal.lembrar_antes === true,
         };
       }
-      // "Usar o mesmo número do aviso de caso": a conexão e o número são LIDOS
-      // de lá a cada envio, não copiados.
-      const caso = await admin
+      const caseItem = await admin
         .from("config_aviso_de_caso")
         .select("channel_session_id, telefone_destino")
         .eq("organization_id", orgId)
         .maybeSingle();
-      if (caso.error) throw new Error(caso.error.message);
-      const deCaso = caso.data as { channel_session_id: string | null; telefone_destino: string | null } | null;
+      if (caseItem.error) throw new Error(caseItem.error.message);
+      const ofCaseLocal = caseItem.data as { channel_session_id: string | null; telefone_destino: string | null } | null;
       return {
         organization_id: orgId,
-        channel_session_id: deCaso?.channel_session_id ?? null,
-        telefone_destino: deCaso?.telefone_destino ?? null,
-        grupo_destino: linha.grupo_destino,
-        ligado: linha.ligado,
-        lembrar_antes: linha.lembrar_antes === true,
+        channel_session_id: ofCaseLocal?.channel_session_id ?? null,
+        telefone_destino: ofCaseLocal?.telefone_destino ?? null,
+        grupo_destino: rowLocal.grupo_destino,
+        ligado: rowLocal.ligado,
+        lembrar_antes: rowLocal.lembrar_antes === true,
       };
     },
 
@@ -728,7 +645,7 @@ export function createSupabaseAvisoDeAgendamentoDb(
     async carregaAgendamento(orgId, appointmentId) {
       const { data, error } = await admin
         .from("calendar_appointments")
-        .select(COLUNAS_DO_AGENDAMENTO)
+        .select(APPOINTMENT_COLUMNS)
         .eq("organization_id", orgId)
         .eq("id", appointmentId)
         .maybeSingle();
@@ -747,140 +664,136 @@ export function createSupabaseAvisoDeAgendamentoDb(
     },
 
     async nomeDoProfissional(orgId, userId) {
-      // Só membro DESTA organização tem o nome lido: o `owner_user_id` vem do
-      // compromisso, e a conferência impede ler o perfil de quem não é daqui.
-      const { data: membro } = await admin
+      const { data: member } = await admin
         .from("user_organizations")
         .select("user_id")
         .eq("organization_id", orgId)
         .eq("user_id", userId)
         .maybeSingle();
-      if (!membro) return null;
+      if (!member) return null;
       const { data } = await admin.auth.admin.getUserById(userId);
-      const nome = data?.user?.user_metadata?.full_name;
-      return typeof nome === "string" && nome.trim() ? nome : null;
+      const name = data?.user?.user_metadata?.full_name;
+      return typeof name === "string" && name.trim() ? name : null;
     },
 
-    reivindicaAviso({ organizationId, eventId, appointmentId, evento, alvo, destino, channelSessionId, status }) {
-      return inserirEntrega(
+    reivindicaAviso({ organizationId, eventId, appointmentId, evento: event, alvo: target, destino: destination, channelSessionId, status }) {
+      return insertDelivery(
         {
           organization_id: organizationId,
           tipo: "aviso",
           event_id: eventId,
           appointment_id: appointmentId,
-          evento,
-          alvo,
-          destino,
+          evento: event,
+          alvo: target,
+          destino: destination,
           channel_session_id: channelSessionId,
           status,
         },
-        { organization_id: organizationId, event_id: eventId, alvo },
+        { organization_id: organizationId, event_id: eventId, alvo: target },
       );
     },
 
-    reivindicaResumo({ organizationId, dia, alvo, destino, channelSessionId }) {
-      return inserirEntrega(
+    reivindicaResumo({ organizationId, dia: day, alvo: target, destino: destination, channelSessionId }) {
+      return insertDelivery(
         {
           organization_id: organizationId,
           tipo: "resumo",
-          dia,
-          alvo,
-          destino,
+          dia: day,
+          alvo: target,
+          destino: destination,
           channel_session_id: channelSessionId,
           status: "pendente",
         },
-        { organization_id: organizationId, tipo: "resumo", dia, alvo },
+        { organization_id: organizationId, tipo: "resumo", dia: day, alvo: target },
       );
     },
 
-    async atualizaEntrega(orgId, entregaId, patch) {
+    async atualizaEntrega(orgId, deliveryId, patch) {
       const { error } = await admin
         .from("entregas_de_aviso_de_agendamento")
         .update(patch)
         .eq("organization_id", orgId)
-        .eq("id", entregaId);
+        .eq("id", deliveryId);
       if (error) throw new Error(error.message);
     },
 
-    async cancelaPendentesDoAgendamento(orgId, appointmentId, excetoEventId) {
+    async cancelaPendentesDoAgendamento(orgId, appointmentId, exceptEventId) {
       const { data, error } = await admin
         .from("entregas_de_aviso_de_agendamento")
         .update({ status: "cancelado", erro_codigo: null })
         .eq("organization_id", orgId)
         .eq("appointment_id", appointmentId)
         .in("status", ["pendente", "para_o_resumo"])
-        .neq("event_id", excetoEventId)
+        .neq("event_id", exceptEventId)
         .select("id");
       if (error) throw new Error(error.message);
       return (data ?? []).length;
     },
 
-    async houveAvisoEnviado(orgId, appointmentId, alvo) {
+    async houveAvisoEnviado(orgId, appointmentId, target) {
       const { data, error } = await admin
         .from("entregas_de_aviso_de_agendamento")
         .select("id")
         .eq("organization_id", orgId)
         .eq("appointment_id", appointmentId)
-        .eq("alvo", alvo)
+        .eq("alvo", target)
         .in("status", ["enviado", "no_resumo"])
         .limit(1);
       if (error) throw new Error(error.message);
       return (data ?? []).length > 0;
     },
 
-    async agendaEntre(orgId, inicio, fim) {
+    async agendaEntre(orgId, start, end) {
       const { data, error } = await admin
         .from("calendar_appointments")
-        .select(COLUNAS_DO_AGENDAMENTO)
+        .select(APPOINTMENT_COLUMNS)
         .eq("organization_id", orgId)
         .in("status", ["pending", "confirmed"])
-        .gte("starts_at", inicio.toISOString())
-        .lt("starts_at", fim.toISOString())
+        .gte("starts_at", start.toISOString())
+        .lt("starts_at", end.toISOString())
         .order("starts_at", { ascending: true })
-        // Um teto que nenhuma agenda de PME alcança, e que impede uma
-        // mensagem de WhatsApp gigante se algo der muito errado.
         .limit(60);
       if (error) throw new Error(error.message);
       return (data ?? []) as AgendamentoDoAviso[];
     },
 
-    async represadasParaOResumo(orgId, alvo) {
+    async represadasParaOResumo(orgId, target) {
       const { data, error } = await admin
         .from("entregas_de_aviso_de_agendamento")
-        .select(COLUNAS_DA_ENTREGA)
+        .select(DELIVERY_COLUMNS)
         .eq("organization_id", orgId)
         .eq("tipo", "aviso")
-        .eq("alvo", alvo)
+        .eq("alvo", target)
         .eq("status", "para_o_resumo")
         .order("created_at", { ascending: true })
         .limit(30);
       if (error) throw new Error(error.message);
-      const entregas = (data ?? []) as EntregaDeAgendamento[];
-      const ids = [...new Set(entregas.map((e) => e.appointment_id).filter((v): v is string => Boolean(v)))];
-      const porId = new Map<string, AgendamentoDoAviso>();
+      const deliveries = (data ?? []) as EntregaDeAgendamento[];
+      const ids = [...new Set(deliveries.map((e) => e.appointment_id).filter((v): v is string => Boolean(v)))];
+      const byId = new Map<string, AgendamentoDoAviso>();
       if (ids.length > 0) {
-        const ags = await admin
+        const appointments = await admin
           .from("calendar_appointments")
-          .select(COLUNAS_DO_AGENDAMENTO)
+          .select(APPOINTMENT_COLUMNS)
           .eq("organization_id", orgId)
           .in("id", ids);
-        if (ags.error) throw new Error(ags.error.message);
-        for (const a of (ags.data ?? []) as AgendamentoDoAviso[]) porId.set(a.id, a);
+        if (appointments.error) throw new Error(appointments.error.message);
+        for (const a of (appointments.data ?? []) as AgendamentoDoAviso[]) byId.set(a.id, a);
       }
-      return entregas.map((entrega) => ({
-        entrega,
-        agendamento: entrega.appointment_id ? (porId.get(entrega.appointment_id) ?? null) : null,
+      return deliveries.map((delivery) => ({
+        entrega: delivery,
+        agendamento: delivery.appointment_id ? (byId.get(delivery.appointment_id) ?? null) : null,
       }));
     },
 
-    async marcaNoResumo(orgId, entregaIds) {
-      if (entregaIds.length === 0) return;
+    async marcaNoResumo(orgId, deliveryIds) {
+      if (deliveryIds.length === 0) return;
       const { error } = await admin
         .from("entregas_de_aviso_de_agendamento")
         .update({ status: "no_resumo" })
         .eq("organization_id", orgId)
         .eq("status", "para_o_resumo")
-        .in("id", entregaIds);
+        .in("id", deliveryIds);
       if (error) throw new Error(error.message);
     },
   };

@@ -9,12 +9,12 @@ const fakes = vi.hoisted(() => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      const consulta = {
-        select: () => consulta,
-        update: () => consulta,
-        eq: () => consulta,
-        in: () => consulta,
+    from: (table: string) => {
+      const query = {
+        select: () => query,
+        update: () => query,
+        eq: () => query,
+        in: () => query,
         single: async () => ({
           data: { id: "chamada-1", organization_id: "org-1", contact_id: "contato-1" },
           error: null,
@@ -22,8 +22,8 @@ vi.mock("@/lib/supabase/admin", () => ({
         maybeSingle: async () => ({ data: { status: "active" }, error: null }),
         then: (ok: (r: unknown) => unknown) => Promise.resolve({ data: [{ id: "chamada-1" }], error: null }).then(ok),
       };
-      void tabela;
-      return consulta;
+      void table;
+      return query;
     },
   }),
 }));
@@ -43,13 +43,13 @@ vi.mock("@/lib/ai/knowledge/busca", () => ({
 }));
 vi.mock("@/lib/organizacao/operante", () => ({ ehOperante: () => true }));
 vi.mock("@/lib/ai/usage/registrar-chamada", () => ({
-  registrarChamadaDeIa: async (_admin: unknown, linha: Record<string, unknown>) => {
-    fakes.registradas.push(linha);
+  registrarChamadaDeIa: async (admin: unknown, row: Record<string, unknown>) => {
+    fakes.registradas.push(row);
   },
 }));
 vi.mock("./audioSocketBridge", () => ({
   AudioSocketCallBridge: class {
-    constructor(_socket: unknown, ctx: { onCallEnded: () => Promise<void> | void }) {
+    constructor(socketLocal: unknown, ctx: { onCallEnded: () => Promise<void> | void }) {
       fakes.aoEncerrar = ctx.onCallEnded;
     }
     usoDaSessao() {
@@ -72,8 +72,8 @@ beforeEach(() => {
   fakes.registradas = [];
 });
 
-describe("finalizeAudioSocketCall grava o uso da ligação", () => {
-  it("o fim da ligação grava UMA linha em llm_calls, com os tokens e custo nulo", async () => {
+describe("finalizeAudioSocketCall records call usage", () => {
+  it("the end of the call writes ONE line to llm_calls, with the tokens and zero cost", async () => {
     const socket = new EventEmitter() as EventEmitter & { end: () => void };
     socket.end = vi.fn();
     await handleAudioSocketConnection(socket as never, "uuid-1", Buffer.alloc(0));

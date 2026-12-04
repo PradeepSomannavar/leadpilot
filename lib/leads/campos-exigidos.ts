@@ -1,7 +1,4 @@
-/**
- * OS CAMPOS QUE O FUNIL EXIGE — a pergunta única de TODOS os caminhos que mudam
- * etapa ou encerram (issue #1536).
- */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -11,10 +8,7 @@ import { logger } from "@/lib/logger";
 import { camposVisiveis } from "@/lib/schemas/mostrar-quando";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
-/**
- * `crm_pipelines.settings` do funil do lead — a carga que TODOS os caminhos
- * fazem antes de validar.
- */
+
 export async function settingsDoFunil(
   supabase: SupabaseClient,
   pipelineId: string | null | undefined,
@@ -33,77 +27,62 @@ export async function settingsDoFunil(
   }
 }
 
-/** Um campo que a escrita pede e o lead não tem: chave + rótulo para a tela. */
+
 export interface CampoFaltando {
   chave: string;
   rotulo: string;
-  /**
-   * O tipo do campo (`text`, `date`, `select`…) e as opções de um `select` —
-   * ADITIVO ao contrato `{chave, rotulo}` da issue:
-   */
+
   tipo?: CustomFieldDef["type"];
   opcoes?: { value: string; label: string }[];
 }
 
-/** O veredito: lista vazia = pode escrever. */
+
 export interface VereditoDeCampos {
   faltando: CampoFaltando[];
 }
 
-/** O que a escrita faz com o negócio — os três gatilhos de exigência. */
+
 export interface DestinoDaEscrita {
-  /** Etapa de destino da escrita (para `obrigatorio_em.etapas`). */
+
   stageId?: string | null;
-  /** `won`/`lost` quando a escrita fecha o negócio; `null` quando só move. */
+
   desfecho?: "won" | "lost" | null;
 }
 
-interface EntradaDeCampos {
+interface FieldsInput {
   lead: Record<string, unknown>;
-  /** `crm_pipelines.settings` cru (ou `null` — funil desconhecido = nada exigido). */
+
   settingsDoFunil: unknown;
   destino: DestinoDaEscrita;
-  /**
-   * O motivo de ganho que esta escrita traz (rota `/win`, `crm_close_demand`).
-   * Vem separado porque ele NÃO mora em `custom_fields`:
-   */
+
   motivoDeGanho?: string | null;
-  /**
-   * Os valores que a escrita TRAZ junto (o diálogo de campos obrigatórios
-   * reenvia o move com eles — issue #1536).
-   */
+
   customFieldsPropostos?: Record<string, unknown> | null;
-  /**
-   * As chaves de campo `file` que TÊM anexo em `crm_lead_attachments` (#3229) —
-   * de `camposComAnexo()`. Campo de arquivo não se lê de `custom_fields`:
-   */
+
   camposComAnexo?: ReadonlySet<string> | null;
-  /**
-   * A CRIAÇÃO de um negócio: o anexo é do negócio (`crm_lead_attachments.lead_id`)
-   * e só pode ser enviado DEPOIS que ele existe, então o campo `file` não é …
-   */
+
   semAnexosAinda?: boolean;
 }
 
-/** `undefined`/`null`/branco/array vazio são ausência; `false` e `0` são resposta. */
-function valorPreenchido(valor: unknown): boolean {
-  if (valor === undefined || valor === null) return false;
-  if (typeof valor === "string") return valor.trim().length > 0;
-  if (Array.isArray(valor)) return valor.length > 0;
+
+function valueFilled(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value === "string") return value.trim().length > 0;
+  if (Array.isArray(value)) return value.length > 0;
   return true;
 }
 
-/** Quais campos `file` exigíveis deste funil têm anexo neste negócio (#3229). */
+
 export async function camposComAnexo(
   supabase: SupabaseClient,
   settings: unknown,
   organizationId: string,
   leadId: string,
 ): Promise<ReadonlySet<string>> {
-  const exigiveis = camposDoFunil(settingsComoRecord(settings)).some(
-    (campo) => campo.type === "file" && campo.obrigatorio_em,
+  const enforceable = camposDoFunil(settingsAsRecord(settings)).some(
+    (field) => field.type === "file" && field.obrigatorio_em,
   );
-  if (!exigiveis) return new Set();
+  if (!enforceable) return new Set();
   const { data, error } = await supabase
     .from("crm_lead_attachments")
     .select("field_key")
@@ -116,130 +95,121 @@ export async function camposComAnexo(
     });
     return new Set();
   }
-  return new Set(((data ?? []) as { field_key: string }[]).map((linha) => linha.field_key));
+  return new Set(((data ?? []) as { field_key: string }[]).map((row) => row.field_key));
 }
 
-/** O `settings` do funil como record tolerante — lixo vira objeto vazio. */
-function settingsComoRecord(settings: unknown): Record<string, unknown> {
+
+function settingsAsRecord(settings: unknown): Record<string, unknown> {
   return settings && typeof settings === "object" && !Array.isArray(settings)
     ? (settings as Record<string, unknown>)
     : {};
 }
 
-/** O campo é exigido NESTE destino? — a régua de `obrigatorio_em`. */
-function campoExigidoNoDestino(
-  campo: CustomFieldDef,
-  destino: DestinoDaEscrita,
+
+function fieldRequiredInDestination(
+  field: CustomFieldDef,
+  destination: DestinoDaEscrita,
 ): boolean {
-  const regra = campo.obrigatorio_em;
-  if (!regra) return false;
-  if (destino.stageId && regra.etapas?.includes(destino.stageId)) return true;
-  if (destino.desfecho === "won" && regra.ao_ganhar) return true;
-  if (destino.desfecho === "lost" && regra.ao_perder) return true;
+  const rule = field.obrigatorio_em;
+  if (!rule) return false;
+  if (destination.stageId && rule.etapas?.includes(destination.stageId)) return true;
+  if (destination.desfecho === "won" && rule.ao_ganhar) return true;
+  if (destination.desfecho === "lost" && rule.ao_perder) return true;
   return false;
 }
 
-/** OS CAMPOS QUE ESTE DESTINO EXIGE — a lista, não o veredito. */
+
 export function camposExigidosNoDestino(
-  settingsDoFunil: unknown,
-  destino: DestinoDaEscrita,
+  settingsOfPipeline: unknown,
+  destination: DestinoDaEscrita,
 ): CustomFieldDef[] {
-  return camposDoFunil(settingsComoRecord(settingsDoFunil)).filter(
-    (campo) => escopoDoCampo(campo) === "negocio" && campoExigidoNoDestino(campo, destino),
+  return camposDoFunil(settingsAsRecord(settingsOfPipeline)).filter(
+    (field) => escopoDoCampo(field) === "negocio" && fieldRequiredInDestination(field, destination),
   );
 }
 
-/**
- * Devolve o que FALTA para esta escrita poder acontecer — nunca decide se a
- * escrita acontece (quem escreve é quem chama, e a recusa é 422 com esta lista …
- */
-export function validaCamposExigidos(entrada: EntradaDeCampos): VereditoDeCampos {
-  const faltando: CampoFaltando[] = [];
-  const settings = settingsComoRecord(entrada.settingsDoFunil);
-  const valores = {
-    ...((entrada.lead.custom_fields as Record<string, unknown> | null | undefined) ?? {}),
-    ...(entrada.customFieldsPropostos ?? {}),
+
+export function validaCamposExigidos(entry: FieldsInput): VereditoDeCampos {
+  const missing: CampoFaltando[] = [];
+  const settings = settingsAsRecord(entry.settingsDoFunil);
+  const values = {
+    ...((entry.lead.custom_fields as Record<string, unknown> | null | undefined) ?? {}),
+    ...(entry.customFieldsPropostos ?? {}),
   };
 
-  const campos = camposDoFunil(settings);
-  const visiveis = new Set(camposVisiveis(campos, valores).map((campo) => campo.key));
+  const fields = camposDoFunil(settings);
+  const visibleItems = new Set(camposVisiveis(fields, values).map((field) => field.key));
 
-  // Escopo (só campo do NEGÓCIO) e destino (`obrigatorio_em`) são filtrados
-  // pelo recorte compartilhado com a tela — ver `camposExigidosNoDestino`.
-  for (const campo of camposExigidosNoDestino(settings, entrada.destino)) {
-    // O campo OCULTO pela condição não é cobrado (issue #2728):
-    if (!visiveis.has(campo.key)) continue;
-    // A CRIAÇÃO não cobra o arquivo (#3433): o anexo é do negócio que ainda vai
-    // nascer.
-    if (campo.type === "file" && entrada.semAnexosAinda) continue;
-    const preenchido =
-      campo.type === "file"
-        ? (entrada.camposComAnexo?.has(campo.key) ?? false)
-        : valorPreenchido(valores[campo.key]);
-    if (preenchido) continue;
-    faltando.push({
-      chave: campo.key,
-      rotulo: campo.label,
-      tipo: campo.type,
-      ...(campo.options ? { opcoes: campo.options } : {}),
+
+
+  for (const field of camposExigidosNoDestino(settings, entry.destino)) {
+
+    if (!visibleItems.has(field.key)) continue;
+
+
+    if (field.type === "file" && entry.semAnexosAinda) continue;
+    const filled =
+      field.type === "file"
+        ? (entry.camposComAnexo?.has(field.key) ?? false)
+        : valueFilled(values[field.key]);
+    if (filled) continue;
+    missing.push({
+      chave: field.key,
+      rotulo: field.label,
+      tipo: field.type,
+      ...(field.options ? { opcoes: field.options } : {}),
     });
   }
 
-  // O MOTIVO DE GANHO NATIVO (issue #1536): coluna própria, lista própria,
-  // opt-in por funil.
+
+
   if (
-    entrada.destino.desfecho === "won" &&
+    entry.destino.desfecho === "won" &&
     settings.won_reason_required === true &&
-    !valorPreenchido(entrada.motivoDeGanho ?? entrada.lead.won_reason)
+    !valueFilled(entry.motivoDeGanho ?? entry.lead.won_reason)
   ) {
-    faltando.push({ chave: "won_reason", rotulo: "Win reason" });
+    missing.push({ chave: "won_reason", rotulo: "Win reason" });
   }
 
-  return { faltando };
+  return { faltando: missing };
 }
 
-/**
- * A recusa pronta, no idioma pedido — o texto que todas as rotas devolvem.
- * A lista de faltando vai no `details`, nunca na frase:
- */
+
 export function recusaDeCamposObrigatorios(
-  faltando: CampoFaltando[],
-  idioma?: Idioma | null,
+  missing: CampoFaltando[],
+  language?: Idioma | null,
 ): { codigo: "required_fields_missing"; mensagem: string } {
-  // Só o rótulo nativo tem tradução; o de campo personalizado é texto do funil.
-  const nomes = faltando
+
+  const names = missing
     .map((c) =>
-      c.chave === "won_reason" ? traduzir("Win reason", idioma ?? IDIOMA_PADRAO) : c.rotulo,
+      c.chave === "won_reason" ? traduzir("Win reason", language ?? IDIOMA_PADRAO) : c.rotulo,
     )
     .join(", ");
   return {
     codigo: "required_fields_missing",
     mensagem: traduzir(
       "Fill in the required fields before continuing: {campos}.",
-      idioma ?? IDIOMA_PADRAO,
-    ).replace("{campos}", nomes),
+      language ?? IDIOMA_PADRAO,
+    ).replace("{campos}", names),
   };
 }
 
-/**
- * O motivo de ganho está no vocabulário do funil? — espelho de
- * `recusaDeMotivoForaDoVocabulario`, com DUAS diferenças honestas:
- */
+
 export function recusaDeMotivoDoGanho(input: {
   motivo?: string | null;
   settingsDoFunil: unknown;
   idioma?: Idioma | null;
 }): { codigo: "won_reason_invalid"; mensagem: string } | null {
-  const motivo = (input.motivo ?? "").trim();
-  if (motivo.length === 0) return null;
+  const reason = (input.motivo ?? "").trim();
+  if (reason.length === 0) return null;
 
-  const cadastrados = settingsComoRecord(input.settingsDoFunil).won_reasons;
-  if (!Array.isArray(cadastrados) || cadastrados.length === 0) return null;
+  const registered = settingsAsRecord(input.settingsDoFunil).won_reasons;
+  if (!Array.isArray(registered) || registered.length === 0) return null;
 
-  const aceitos = new Set(
-    cadastrados.filter((v): v is string => typeof v === "string"),
+  const accepted = new Set(
+    registered.filter((v): v is string => typeof v === "string"),
   );
-  if (aceitos.has(motivo)) return null;
+  if (accepted.has(reason)) return null;
 
   return {
     codigo: "won_reason_invalid",

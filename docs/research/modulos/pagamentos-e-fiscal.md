@@ -1,40 +1,40 @@
-# Pagamento confirmado sozinho e nota fiscal: o ponto é núcleo, o provedor é módulo
+# Payment confirmed alone and invoice: the point is the core, the provider is the module
 
-**02/out/2026.** Medido em `efed1d574`; **revisado em 14/out/2026 contra `ccbae41fd`**, porque a
-cobrança do revendedor (ADR-0004) e a extração da comanda para módulo (0619) mudaram o que existe.
-Continua sendo **pesquisa**: nada do desenho abaixo foi decidido nem construído. Este documento responde a um pedido da comunidade e serve de
-**caso de prova** da [ADR-0005](../../adr/0005-plataforma-de-modulos-de-terceiro.md): se a plataforma
-de módulos não resolver este caso, ela não serve.
+**02/Oct/2026.** Measured at `efed1d574`; **revised on 14/Oct/2026 against `ccbae41fd`**, because the
+dealer charging (ADR-0004) and the extraction of the command for the module (0619) changed what exists.
+It continues to be **research**: nothing in the design below has been decided or built. This document responds to a request from the community and serves as a
+**proof case** of [ADR-0005](../../adr/0005-plataforma-de-modulos-de-terceiro.md): if the platform
+of modules does not solve this case, it is not useful.
 
-> *"Eu implementaria também a API do banco central que confirma automaticamente pagamentos pix e
-> também stripe, asaas… Até o nubank hoje em dia gera link de pagamento. Expedir notas fiscais."*
-> — engenheiro de software, usuário do produto
+> *"I would also implement the central bank API that automatically confirms payments pix and
+> also stripe, asaas… Even nubank nowadays generates a payment link. Send invoices."*
+> — software engineer, product user
 
-O pedido está certo no destino e vale uma correção no caminho — e é justamente essa correção que
-mostra por que isto é arquitetura de plataforma, e não uma integração.
+The order is right at the destination and is worth a correction along the way — and it is precisely this correction that
+shows why this is platform architecture, not integration.
 
 ---
 
-## O que existe hoje (medido, não suposto)
+## What exists today (measured, not supposed)
 
-**O caixa é núcleo** e já está construído: `financial_accounts`, `payment_methods` (nome da forma +
-a conta em que o dinheiro cai), `financial_entries` (`direction`, `amount_cents`, `currency`,
+**The box is core** and is already built: `financial_accounts`, `payment_methods` (shape name +
+the account receiving the money), `financial_entries` (`direction`, `amount_cents`, `currency`,
 `status in ('pending','paid')`, `paid_at`).
 
-**A comanda não é mais núcleo.** Desde a 0619 (09/10), `sales`, `sale_items` e as demais tabelas da
-comanda nascem só onde o módulo oficial `financeiro` é instalado (ADR-0002), e
-`financial_entries.sale_id` fica sem FK onde ele não está:
+**The command is no longer a nucleus.** Since 0619 (09/10), `sales`, `sale_items` and the other tables in the
+commands are only born where the official module `financeiro` is installed (ADR-0002), and
+`financial_entries.sale_id` is left without FK where he is not:
 
 ```bash
 head -1 supabase/migrations/20261009113329_0619_provisionadora_do_financeiro.sql
 grep -n 'slug:' lib/modulos/catalogo.ts
 ```
 
-**Já existe cobrança com confirmação automática — mas de outro eixo.** Desde 05–06/10 (ADR-0004, aceita em
-29/09), o núcleo tem a **cobrança do revendedor**: o dono da instalação cobra as empresas que atende,
-com checkout hospedado Stripe ou Asaas, Pix e boleto recorrentes pelo Asaas, um webhook assinado em
-`/api/v1/webhooks/cobranca/[provedor]` e as tabelas `cobranca_planos` e `cobranca_assinaturas`. Ela é
-capacidade com chave, desligada por padrão. **Não** serve à empresa cobrar o cliente final dela:
+**Charging with automatic confirmation already exists — but from another axis.** Since 05–06/10 (ADR-0004, accepted in
+29/09), the center has **reseller charges**: the owner of the installation charges the companies he serves,
+with checkout hosted Stripe or Asaas, Pix and recurring boleto by Asaas, a webhook signed in
+`/api/v1/webhooks/cobranca/[provedor]` and the tables `cobranca_planos` and `cobranca_assinaturas`. She is
+keyed capacity, off by default. **It is not** useful for the company to charge its end customer:
 
 ```bash
 ls lib/cobranca/provedores/                 # contrato.ts, stripe.ts, asaas.ts
@@ -42,193 +42,193 @@ grep -oE 'create table (if not exists )?public\.(cobranc|charge|invoice|nota|doc
 # vazio = nenhuma tabela de cobrança do cliente final nem de documento fiscal
 ```
 
-O que **não** existe é a cobrança do **cliente final da empresa**: link de pagamento, confirmação
-automática de que o cliente pagou, e documento fiscal. Para o caixa da empresa, uma forma de pagamento
-chamada "Pix" é hoje só um rótulo: alguém olha o extrato do banco e marca o lançamento como pago à
-mão. É exatamente o trabalho que o pedido quer eliminar.
+What **doesn't** exist is the charge for **the company's end customer**: payment link, confirmation
+automatic confirmation that the customer paid, and tax document. For the company's cashier, a payment method
+called "Pix" is today just a label: someone looks at the bank statement and marks the entry as paid to
+hand. It's exactly the work the order wants to eliminate.
 
 ---
 
-## A correção de caminho: o Banco Central não confirma o seu Pix
+## The path correction: the Central Bank does not confirm its Pix
 
-O Banco Central publica o padrão da API Pix e opera a infraestrutura (SPI, e o DICT, que é o
-diretório de chaves). O acesso a ela é de **instituição participante** — banco ou instituição de
-pagamento autorizada. Um CRM não se credencia como participante, e não deveria querer: isso é
+The Central Bank publishes the Pix API standard and operates the infrastructure (SPI, and the DICT, which is the
+key directory). Access to it is from **participating institution** - bank or institution
+authorized payment. A CRM does not accredit itself as a participant, and it should not want to: this is
 atividade regulada.
 
-Quem confirma que um Pix caiu é **o PSP da conta que recebeu** — o banco ou o gateway do lojista.
-Cada um expõe isso de um jeito: um banco grande costuma exigir certificado de cliente (mTLS) mais
-OAuth e devolve um aviso de "Pix recebido" num webhook; um gateway como Asaas, Stripe ou Mercado Pago
-resolve com chave de API e webhook assinado; e há PSP que só oferece link gerado na tela, sem API
-nenhuma — nesse caso não existe confirmação automática a ser integrada, e o módulo precisa dizer isso
-na cara do usuário em vez de fingir.
+The person who confirms that a Pix has fallen is **the PSP of the account that received** — the bank or the retailer's gateway.
+Each one explains this in a different way: a large bank usually requires a client certificate (mTLS) that is more
+OAuth and returns a "Pix received" notice in a webhook; a gateway like Asaas, Stripe or Mercado Pago
+resolves with API key and signed webhook; and there is a PSP that only offers a link generated on the screen, without an API
+none — in this case there is no automatic confirmation to be integrated, and the module needs to say so
+in the user's face instead of pretending.
 
-**Consequência arquitetural:** não existe "a integração de Pix". Existem N provedores, com N formatos
-de credencial, N formatos de aviso e N vocabulários de estado. É a definição de um ponto de extensão —
-e é o mesmo formato que o produto já resolveu **três** vezes: no canal de mensagem (`ChannelAdapter`),
-no transporte de conversão de anúncio e — o mais próximo deste caso — no **contrato de provedor de
-cobrança** do eixo 3 (`lib/cobranca/provedores/contrato.ts`, com Stripe e Asaas). Antes de desenhar um
-contrato novo, vale avaliar reutilizar aquele: ele já tem `Situacao` relida na API, `SinalDoWebhook`
-e `ErroDoProvedor` sem vazar corpo do provedor para log.
+**Architectural consequence:** there is no "integration of Pix". There are N providers, with N formats
+of credentials, N warning formats and N state vocabularies. It is the definition of an extension point —
+and it is the same format that the product has already solved **three** times: in the message channel (`ChannelAdapter`),
+in ad conversion transport and — closest to this case — in the **advertisement provider agreement
+charge** of axis 3 (`lib/cobranca/provedores/contrato.ts`, with Stripe and Asaas). Before drawing a
+new contract, it's worth evaluating reusing that one: it already has `Situacao` reread in the API, `SinalDoWebhook`
+and `ErroDoProvedor` without leaking provider body to log.
 
-Se cada provedor virar código no núcleo, o Core engorda para sempre e cada cliente carrega o
-integrador de um banco que não usa. Se cada provedor virar fork, voltamos ao problema que a plataforma
-existe para acabar.
+If each provider becomes code in the core, the Core grows fat forever and each client carries the
+integrator of a bank that he doesn't use. If each provider becomes a fork, we return to the problem that the platform
+exists to end.
 
-**Por que o eixo 3 ficou no núcleo e este iria para módulo.** A ADR-0004 aceitou manter dois
-adaptadores de provedor **no núcleo** ("o preço de a cobrança sobreviver à atualização"). Isso não
-contradiz o argumento acima, mas o restringe: lá são **dois** provedores, escolhidos pelo projeto, para
-**um** usuário por instalação (o dono). Aqui o provedor é escolha de **cada empresa** — o banco ou
-gateway em que ela já recebe —, com uma cauda longa de PSPs e de credenciais (inclusive mTLS). É a
-cauda longa, e não o tema "pagamento", que empurra o provedor para módulo. *Inferência, não medição:*
-se a demanda real se concentrar em dois ou três gateways, o argumento do eixo 3 volta a valer e o
-caminho núcleo fica mais barato.
+**Because axis 3 remained in the nucleus and this would go to the module.** ADR-0004 agreed to maintain two
+provider adapters **in core** ("the price of the charge surviving the upgrade"). That's not
+contradicts the argument above, but restricts it: there are **two** providers, chosen by the project, to
+**one** user per installation (the owner). Here the provider is the choice of **each company** — the bank or
+gateway in which it already receives —, with a long tail of PSPs and credentials (including mTLS). It's the
+long tail, not the "payment" theme, which pushes the provider to module. *Inference, not measurement:*
+if the real demand is concentrated in two or three gateways, the axis 3 argument comes back into force and the
+core path becomes cheaper.
 
 ---
 
-## O desenho
+## The design
 
-### 1. O núcleo ganha o RECEBIMENTO, que nenhum provedor possui
+### 1. The core gains RECEIVING, which no provider has
 
-Uma tabela de núcleo — chame de `recebimentos` — com o ciclo de vida genérico e nada específico de
-provedor. **Não** `cobrancas`: `cobranca` já é o nome do eixo 3 inteiro (o módulo-flag em
-`MODULOS_OPCIONAIS`, as tabelas `cobranca_*`, `lib/cobranca/`, as rotas `/api/v1/cobranca/*` e o
-webhook `/api/v1/webhooks/cobranca/[provedor]`), e dar o mesmo nome a outro eixo de dinheiro
-confundiria os dois domínios. Este é **outro eixo**: a empresa cobrando o cliente final dela, fora da
-tabela de eixos da ADR-0004 (D1).
+A core table — call it `recebimentos` — with the generic lifecycle and nothing specific to
+provider. **No** `cobrancas`: `cobranca` is already the name of the entire axis 3 (the flag module in
+`MODULOS_OPCIONAIS`, the tables `cobranca_*`, `lib/cobranca/`, the routes `/api/v1/cobranca/*` and the
+webhook `/api/v1/webhooks/cobranca/[provedor]`), and give the same name to another money shaft
+would confuse the two domains. This is **another axis**: the company charging its end customer, outside the
+axis table of ADR-0004 (D1).
 
-- `organization_id`, e vínculo opcional a contato e lead (referenciar, nunca duplicar); o vínculo à
-  comanda segue o padrão de `financial_entries.sale_id` — coluna sem FK onde o módulo `financeiro` não
-  está instalado;
-- `amount_cents` + `currency` (a régua de dinheiro do projeto), `due_at`, `description`;
+- `organization_id`, and optional link to contact and lead (reference, never duplicate); the link to
+  command follows the pattern of `financial_entries.sale_id` — column without FK where module `financeiro` does not
+  is installed;
+- `amount_cents` + `currency` (the project money ruler), `due_at`, `description`;
 - `status`: `rascunho` → `aguardando` → `paga` | `expirada` | `cancelada` | `estornada`;
-- `provedor` (o slug do módulo que a atende) e `provedor_ref` (o id lá fora);
-- `unique (organization_id, provedor, provedor_ref)` e o aviso do provedor com
-  `unique (organization_id, external_id)` + captura de `23505` — o mesmo desenho de idempotência que
-  a ingestão de WhatsApp já usa, porque webhook de PSP repete por projeto;
-- o link e o QR quando o provedor os devolve.
+- `provedor` (the slug of the module that serves it) and `provedor_ref` (the id out there);
+- `unique (organization_id, provedor, provedor_ref)` and the provider's warning with
+  `unique (organization_id, external_id)` + capture of `23505` — the same idempotence design as
+  WhatsApp ingestion already uses, because PSP webhook repeats by design;
+- the link and QR when the provider returns them.
 
-**Quando o recebimento é pago, o núcleo faz o lançamento** em `financial_entries`, na conta apontada pela
-forma de pagamento, dentro da mesma transação em que marca o recebimento. Essa é a razão de o
-recebimento ser núcleo e não de módulo: dinheiro batendo no caixa é invariante do produto, e a ADR-0002 D9 já
-recusou `jsonb` para domínio com dinheiro. Um módulo nunca escreve em `financial_entries`.
+**When the receipt is paid, the nucleus makes the entry** in `financial_entries`, in the account indicated by the
+payment method, within the same transaction in which you mark receipt. This is the reason why the
+receipt be a core and not a module: money hitting the cash register is invariant to the product, and the ADR-0002 D9 already
+declined `jsonb` for domain with money. A module never writes to `financial_entries`.
 
-`payment_methods` ganha um vínculo opcional ao provedor. Assim "Pix Itaú" é uma forma de pagamento que
-sabe qual módulo a executa e em que conta o dinheiro cai, sem duplicar nada.
+`payment_methods` gains an optional link to the provider. So "Pix Itaú" is a form of payment that
+knows which module executes it and which account the money falls into, without duplicating anything.
 
-### 2. O módulo implementa um provedor, e só isso
+### 2. The module implements a provider, and that's it
 
-Contrato de adaptador, no molde do que já existe no canal de mensagem:
+Adapter contract, along the lines of what already exists in the message channel:
 
-| Operação | O que o módulo faz |
+| Operation | What the module does |
 |---|---|
-| `criar_cobranca` | recebe valor, vencimento, pagador e devolve id, link e QR |
-| `consultar` | reconcilia o estado quando o aviso se perde |
-| `cancelar` | encerra a cobrança lá fora |
-| `estornar` | quando o provedor suporta |
-| `capacidades` | declarativo: pix, boleto, cartão, link, recorrência — e o host só oferece o que está declarado |
+| `criar_cobranca` | receives value, due date, payer and returns id, link and QR |
+| `consultar` | reconciles state when warning is lost |
+| `cancelar` | ends the charge outside |
+| `estornar` | when the provider supports it |
+| `capacidades` | declarative: pix, boleto, card, link, recurrence — and the host only offers what is declared |
 
-As capacidades são **dados**, como já são no canal: os gates do núcleo perguntam pela capacidade,
-nunca pelo nome do provedor. Isso é o que impede o Core de ganhar um `if provedor === 'stripe'`.
+The capabilities are **data**, as they are already in the channel: the core gates ask for the capability,
+never by the name of the provider. This is what prevents Core from gaining a `if provedor === 'stripe'`.
 
-O módulo **só pode confirmar a cobrança que ele mesmo criou**. A escrita entra por uma rota do host,
-com o token do módulo, e o host confere o par (módulo, cobrança) antes de qualquer coisa — um módulo
-de pagamento não pode marcar como paga a cobrança de outro provedor, nem de outra organização.
+The module **can only confirm the charge it created**. The writing enters via a host route,
+with the module token, and the host checks the pair (module, charge) before anything else — a module
+payment provider cannot mark the charge from another provider or organization as paid.
 
-### 3. O aviso do provedor entra por uma rota do host, não do módulo — e só acorda a leitura
+### 3. The provider's warning enters via a host route, not the module's — and only wakes up reading
 
-Uma rota de host com token por (instalação, organização), seguindo a regra que a ADR-0004 D4 já
-aceitou para o eixo 3: **o aviso nunca é fonte de estado**. A rota confere a assinatura no corpo cru
-(comparação de tempo constante), grava um ponteiro idempotente por `external_id`, responde rápido e
-**acorda** a releitura; quem decide se o recebimento foi pago é a operação `consultar` do provedor,
-relida na API dele. É o que `/api/v1/webhooks/cobranca/[provedor]` já faz:
+A tokenized host route by (facility, organization), following the rule that ADR-0004 D4 already
+accepted for axis 3: **warning is never a source of status**. The route checks the signature on the raw body
+(constant time comparison), writes an idempotent pointer by `external_id`, responds quickly and
+**wakes up** rereading; The provider's operation `consultar` decides whether the receipt has been paid,
+rereads in its API. This is what `/api/v1/webhooks/cobranca/[provedor]` already does:
 
 ```bash
 sed -n '1,12p' 'app/api/v1/webhooks/cobranca/[provedor]/route.ts'
 ```
 
-Arquivar o corpo cru para depuração continua útil, mas como diagnóstico, nunca como entrada da
-decisão. O módulo recebe o evento já atribuído a uma organização — ele nunca escolhe de quem é o
+Archiving the raw body for debugging remains useful, but as a diagnostic, never as input to the
+decision. The module receives the event already assigned to an organization — it never chooses whose event it is.
 pagamento.
 
-### 4. A credencial fica na VPS do cliente, atrás de um proxy do host
+### 4. The credential is located on the customer's VPS, behind a host proxy
 
-Este é o ponto que decide se o caso funciona de verdade.
+This is the point that decides whether the case really works.
 
-Um módulo `connected` roda no servidor do autor. Se ele precisasse da chave do banco do cliente, cada
-cliente entregaria a credencial da própria conta bancária a um terceiro — inaceitável, e é o oposto do
-motivo pelo qual alguém escolhe self-host.
+A module `connected` runs on the author's server. If he needed the customer's bank key, each
+customer would hand over their own bank account credentials to a third party — unacceptable, and is the opposite of
+reason why someone chooses self-host.
 
-A saída é o padrão de "segredo atrás do proxy", que Zendesk e Atlassian usam: o segredo é guardado
-**cifrado no banco do cliente** (o produto já cifra credencial de canal com `fn_encrypt_oauth`), o
-módulo declara os destinos que pode alcançar, e escreve `{{segredo.chave}}` no lugar do valor. **O
-host faz a chamada**, injeta o segredo no momento do envio e nunca o devolve ao módulo — reaproveitando
-a proteção contra SSRF e a régua de destino por organização que já existem no webhook de saída.
+The output is the "secret behind the proxy" pattern that Zendesk and Atlassian use: the secret is kept
+**encrypted in the customer's bank** (the product already encrypts channel credentials with `fn_encrypt_oauth`), the
+module declares the destinations it can reach, and writes `{{segredo.chave}}` in place of the value. **THE
+host makes the call**, injects the secret at send time, and never returns it to the module — reusing
+SSRF protection and per-organization target rule that already exist in the outgoing webhook.
 
-E uma peça nova, sem a qual o caso principal não existe: **o proxy precisa suportar certificado de
-cliente (mTLS)**, porque é assim que a API Pix dos bancos grandes autentica. Sem isso, só gateway
-funciona, e o pedido de "confirmar Pix direto no banco" fica de fora. Vale dizer na cara: é uma peça
-nova do host, não do módulo.
+And a new piece, without which the main case does not exist: **the proxy must support certificate of
+client (mTLS)**, because that's how the Pix API of big banks authenticates. Without that, just gateway
+works, and the request to "confirm Pix directly at the bank" is left out. It's worth saying straight away: it's a piece
+new from the host, not from the module.
 
-### 5. Nota fiscal: o mesmo desenho, com uma recusa deliberada
+### 5. Invoice: the same design, with a deliberate refusal
 
-`documentos_fiscais` no núcleo, com estados (`emitindo`, `autorizado`, `rejeitado`, `cancelado`),
-chave, número, série, o que foi emitido, e PDF/XML no Storage com URL assinada. O emissor é módulo.
+`documentos_fiscais` in core, with states (`emitindo`, `autorizado`, `rejeitado`, `cancelado`),
+key, number, series, what was issued, and PDF/XML in Storage with signed URL. The emitter is module.
 
-A recusa: **a primeira versão não guarda o certificado digital A1 da empresa do cliente.** Guardar
-certificado de assinatura numa VPS de 4 GB sem módulo de segurança é assumir uma responsabilidade
-desproporcional ao que o produto é hoje, e um vazamento ali não é "dado exposto", é documento fiscal
-assinado em nome de outra empresa. O caminho da primeira versão é integrar com um emissor que já
-guarda o certificado e já responde pela conformidade municipal e estadual — que é, de fato, como a
-maioria dos sistemas resolve. Guardar o certificado localmente volta à mesa quando houver onde
-guardá-lo.
+Refusal: **the first version does not save the A1 digital certificate of the customer's company.** Save
+signing certificate on a 4 GB VPS without security module is assuming a responsibility
+disproportionate to what the product is today, and a leak there is not "exposed data", it is a tax document
+signed in the name of another company. The path for the first version is to integrate with an issuer that already
+keeps the certificate and is already responsible for municipal and state compliance — which is, in fact, like
+most systems resolve it. Saving the certificate locally returns to the table when there is
+keep it.
 
-Também vale escrever o que o produto **não** promete: nota fiscal de serviço é municipal, com padrão
-nacional em adoção desigual, e nota de produto é estadual. Um módulo cobre os municípios que o emissor
-dele cobre. Prometer "expedir notas fiscais" sem essa fronteira seria anunciar o que não existe — o
-não-negociável 11.
+It's also worth writing what the product **doesn't** promise: service invoice is municipal, with standard
+nationwide in uneven adoption, and product rating is statewide. One module covers the municipalities that the issuer
+his copper. Promising to "issue invoices" without this boundary would be announcing what does not exist — the
+non-negotiable 11.
 
 ---
 
-## Por que este caso é a prova da plataforma
+## Why this case is proof of the platform
 
-Ele exercita, de uma vez, tudo o que separa "módulo de verdade" de "pacote de JSON":
+It exercises, at once, everything that separates "real module" from "JSON package":
 
-| O que o caso exige | Classe de módulo que precisa existir |
+| What the case demands | Module class that needs to exist |
 |---|---|
-| tela de cobranças, lista e ficha | `data` (tela renderizada pelo host) |
-| tabela própria do provedor (conciliação, taxas) | `data` (objetos declarados, compilados pelo host) |
-| chamar o PSP e receber aviso | `connected` |
-| credencial do banco e certificado | proxy de segredo do host, com mTLS |
-| "enviar o link da cobrança no WhatsApp" | **rascunho sugerido**, nunca envio direto: o envio por token não passa pela cadeia anti-banimento |
-| "cobrar o cliente que não pagou" | ação de automação do módulo + gatilho de cobrança vencida |
-| o agente de IA informar se o cliente pagou | ferramenta de IA do módulo, de leitura, com o resultado tratado como dado e não como instrução |
-| vender o módulo | cobrança pelo autor, organização como unidade (ADR-0005 D9, aceita em 14/10) |
+| billing screen, list and form | `data` (host rendered screen) |
+| provider's own table (reconciliation, fees) | `data` (declared objects, host-compiled) |
+| call the PSP and receive a notification | `connected` |
+| bank credential and certificate | host secret proxy, with mTLS |
+| "send the billing link to WhatsApp" | **suggested draft**, never direct shipping: token shipping does not go through the anti-ban chain |
+| "charge the customer who didn't pay" | module automation action + overdue billing trigger |
+| the AI agent informs whether the customer has paid | module AI tool, reading, with the result treated as data and not as an instruction |
+| sell the module | billing by author, organization as unit (ADR-0005 D9, accepted 10/14) |
 
-E ele também mostra o limite: nada disso justifica deixar um módulo decidir dentro do turno do agente
-ou dentro da cadeia de envio. Pagamento é caminho frio.
-
----
-
-## O que falta decidir
-
-1. **O recebimento entra como núcleo ou como módulo oficial com tabelas?** Recomendação: **núcleo**,
-   pela mesma razão que o caixa é núcleo — dinheiro batendo no caixa é invariante do produto. O que é
-   de provedor fica no módulo. (A comanda foi para módulo na 0619; o caixa não.)
-2. **O proxy com mTLS entra junto com a onda 2 ou depois?** Recomendação: **junto**, senão o caso
-   principal do pedido (Pix direto no banco) não é atendido e a plataforma se prova só com gateway.
-3. **Qual provedor é o primeiro?** Recomendação: um gateway com webhook assinado e documentação aberta,
-   para a prova de ponta a ponta ser barata; e um banco com mTLS logo em seguida, porque é ele que
-   valida a peça nova.
-4. **O projeto mantém um módulo de pagamento oficial, ou isso é da comunidade desde o início?**
-   Recomendação: um oficial, de referência, que serve de exemplo vivo de autoria — e é o que permite
-   cobrar da plataforma a mesma régua que se cobra de terceiro.
+And it also shows the limit: none of this justifies letting a module decide within the agent's turn
+or within the shipping chain. Payment is a cold road.
 
 ---
 
-## Resposta ao autor do pedido
+## What remains to be decided
 
-Em uma frase: **está no plano, e o pedido mudou o plano para melhor** — ele virou o caso que a
-arquitetura de módulos tem de atender para ser aceita. A única correção é que não se integra "a API do
-Banco Central": integra-se o PSP de cada cliente, e por isso a resposta certa é um ponto de extensão
-com um módulo por provedor, em vez de um integrador de Pix dentro do Core.
+1. **Does receipt come as a core or as an official module with tables?** Recommendation: **core**,
+for the same reason that cash is the nucleus — money hitting the cash register is invariant to the product. What is it
+of provider is in the module. (The command went to module at 0619; the cashier did not.)
+2. **Does the proxy with mTLS come in with wave 2 or later?** Recommendation: **together**, otherwise the case
+main order (Pix directly at the bank) is not fulfilled and the platform only works with a gateway.
+3. **Which provider is first?** Recommendation: a gateway with a signed webhook and open documentation,
+for end-to-end testing to be cheap; and a bank with mTLS right after, because it is the one that
+validates the new part.
+4. **Does the project maintain an official payment module, or has this been from the community since the beginning?**
+Recommendation: an official, reference, which serves as a living example of authorship — and is what allows
+charge the platform the same rate as a third party.
+
+---
+
+## Reply to the author of the request
+
+In one sentence: **it's in the plan, and the request changed the plan for the better** — it became the case that the
+module architecture must meet to be accepted. The only correction is that it does not integrate "the API of
+Central Bank": each customer's PSP is integrated, and therefore the right answer is an extension point
+with one module per provider, instead of a Pix integrator within the Core.

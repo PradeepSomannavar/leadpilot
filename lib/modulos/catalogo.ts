@@ -1,4 +1,4 @@
-/** O catálogo de módulos instaláveis (ADR-0002, D3). */
+
 export interface ModuloCatalogo {
   slug: string;
   nome: string;
@@ -18,11 +18,11 @@ export const CATALOGO_DE_MODULOS: readonly ModuloCatalogo[] = [
       "Fee contract (flat, contingency or mixed) and the installment schedule, linked to the core's cash flow. For law firms that bill by case.",
   },
   {
-    // #1907 item 4 — sem esta linha `service.ts:84` recusava o slug fora do
-    // catálogo (`extension_module_unknown`) e não havia como instalar a …
+
+
     slug: "financeiro",
-    // As cinco tabelas da comanda nascem SÓ onde o módulo é instalado (ADR-0002
-    // D2/D3). O texto abaixo é o que quem administra lê em `/admin/modulos`.
+
+
     nome: "Service orders",
     descricao:
       "The service tab: items, payment method, commissions and loyalty. The cash register stays in the system even without this module. Every installation older than this version keeps Tabs turned on.",
@@ -34,8 +34,8 @@ export const CATALOGO_DE_MODULOS: readonly ModuloCatalogo[] = [
       "When a time slot opens, the spot is offered to one person at a time, among those who agreed to be notified. Each company chooses the offer deadlines before turning it on.",
   },
   {
-    // #3611: volta ao catálogo junto com a tela de gestão (#3636) — antes dela,
-    // instalar daria uma tabela que ninguém conseguia abrir.
+
+
     slug: "ouvidoria",
     nome: "Ombudsman",
     descricao:

@@ -27,8 +27,8 @@ vi.mock('@/lib/agent-engine/agent/agent-config', async (importOriginal) => ({
   loadPublishedAgentConfigById: mocks.byId,
   loadPublishedAgentConfig: mocks.bySession,
   loadConversationAgentConfig: mocks.conversationAgent,
-  // #3722: a escolha do agente do número passa por aqui; o dublê deriva do
-  // `bySession` acima, sem público.
+
+
   escolherAgenteDoNumero: async (...a: unknown[]) => ({ config: await (mocks.bySession as (...x: unknown[]) => unknown)(...a), motivo: 'primeiro_da_fila' }),
 }));
 vi.mock('@/lib/agent-engine/agent/reply-drafts', () => ({ generateReplyDraft: mocks.draft }));
@@ -55,7 +55,7 @@ vi.mock('@/lib/agent-engine/edge/crm/get-lead-context', async (importOriginal) =
   ...(await importOriginal<Record<string, unknown>>()),
   getLeadContext: mocks.leadContext,
 }));
-// A restrição comercial (#2877) fica fora do que este arquivo mede: desligada.
+
 vi.mock('@/lib/escalacao/assunto-comercial', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(), comercialExigeHumano: vi.fn(async () => false),
 }));
@@ -132,11 +132,11 @@ const deps = {
   llmCfg: {},
   crmCfg: {},
   knobs: {},
-  // Seam de canal injetado: o aviso da passagem nunca constrói um adapter real.
+
   channel: () => ({ send: vi.fn(async () => ({ kind: 'sent' })) }),
 } as unknown as InboundTurnDeps;
 
-const assistido = {
+const assisted = {
   agentId: 'A',
   versionId: 'version-A',
   operationRevision: '7',
@@ -147,9 +147,9 @@ const assistido = {
 
 function pool() {
   mocks.router.mockResolvedValue(null);
-  mocks.byId.mockResolvedValue(assistido);
-  mocks.bySession.mockResolvedValue(assistido);
-  mocks.conversationAgent.mockResolvedValue(assistido);
+  mocks.byId.mockResolvedValue(assisted);
+  mocks.bySession.mockResolvedValue(assisted);
+  mocks.conversationAgent.mockResolvedValue(assisted);
   return {
     query: vi.fn(async (sql: string) => {
       if (typeof sql === 'string' && sql.includes('lead_checkpoints')) return { rows: [] };
@@ -158,9 +158,9 @@ function pool() {
   };
 }
 
-/** O contexto do lead como o turno o enxerga — fonte dos inbounds pendentes. */
-function contexto(
-  mensagens: Array<{ direction: 'inbound' | 'outbound'; body: string }>,
+
+function context(
+  messages: Array<{ direction: 'inbound' | 'outbound'; body: string }>,
   isBlocked = false,
 ) {
   return {
@@ -172,7 +172,7 @@ function contexto(
       contact: { name: 'Client', phone: null, email: null, tags: [], is_blocked: isBlocked },
       conversation_id: ids.conversation,
       last_human_decision: null,
-      messages: mensagens,
+      messages: messages,
     },
   };
 }
@@ -185,25 +185,25 @@ beforeEach(() => {
   mocks.avisoLendo.mockResolvedValue({ avisado: true });
   mocks.passagem.mockResolvedValue(undefined);
   mocks.cancel.mockResolvedValue(2);
-  mocks.leadContext.mockResolvedValue(contexto([{ direction: 'inbound', body: 'oi, tudo bem?' }]));
+  mocks.leadContext.mockResolvedValue(context([{ direction: 'inbound', body: 'oi, tudo bem?' }]));
 });
 
-describe('modo assistido: as detecções determinísticas rodam antes do rascunho (#1648)', () => {
-  // (1) STOP/OPT-OUT — o caso de LGPD. O rascunho pendente de aprovação não
-  // segura este ramo: o pedido de parar é registrado AGORA.
-  it('STOP no inbound → aviso + passagem de opt-out, e NENHUM rascunho', async () => {
-    mocks.leadContext.mockResolvedValue(contexto([{ direction: 'inbound', body: 'SAIR' }]));
+describe('assisted mode: deterministic detections run before draft (#1648)', () => {
+
+
+  it('STOP on inbound → warning + opt-out pass, and NO draft', async () => {
+    mocks.leadContext.mockResolvedValue(context([{ direction: 'inbound', body: 'SAIR' }]));
     const p = pool();
     await createInboundTurnHandler(deps)(inbound as never, p as never, { workerId: 'w' });
 
-    // O aviso sai ANTES da passagem — ordem obrigação (force_human armaria o
-    // gate que o vetaria). É a mesma ordem do caminho automático.
+
+
     expect(mocks.aviso).toHaveBeenCalledTimes(1);
     expect(mocks.aviso.mock.calls[0]?.[2]).toEqual(
       expect.objectContaining({ motivo: 'suspeita_de_opt_out' }),
     );
-    // `performHumanHandoff` é o que silencia para sempre E cancela os crons
-    // agendados (F4-07) — o mesmo mecanismo durável do automático.
+
+
     expect(mocks.passagem).toHaveBeenCalledTimes(1);
     expect(mocks.passagem).toHaveBeenCalledWith(
       p,
@@ -213,10 +213,10 @@ describe('modo assistido: as detecções determinísticas rodam antes do rascunh
     expect(mocks.draft, 'quem pediu para parar não ganha rascunho').not.toHaveBeenCalled();
   });
 
-  // (2) PEDIDO DE HUMANO — a detecção regex built-in (F4-06).
-  it('pedido explícito de humano → passagem de handoff na Central, não rascunho', async () => {
+
+  it('explicit request from human → handoff passage at Central, not draft', async () => {
     mocks.leadContext.mockResolvedValue(
-      contexto([{ direction: 'inbound', body: 'quero falar com uma pessoa' }]),
+      context([{ direction: 'inbound', body: 'quero falar com uma pessoa' }]),
     );
     const p = pool();
     await createInboundTurnHandler(deps)(inbound as never, p as never, { workerId: 'w' });
@@ -232,9 +232,9 @@ describe('modo assistido: as detecções determinísticas rodam antes do rascunh
     expect(mocks.draft).not.toHaveBeenCalled();
   });
 
-  it('palavra-chave de handoff configurada → passagem, não só rascunho', async () => {
+  it('handoff keyword configured → pass, not just draft', async () => {
     mocks.leadContext.mockResolvedValue(
-      contexto([{ direction: 'inbound', body: 'abre um chamado no suporte pra mim' }]),
+      context([{ direction: 'inbound', body: 'abre um chamado no suporte pra mim' }]),
     );
     const p = pool();
     await createInboundTurnHandler(deps)(inbound as never, p as never, { workerId: 'w' });
@@ -243,7 +243,7 @@ describe('modo assistido: as detecções determinísticas rodam antes do rascunh
     expect(mocks.draft).not.toHaveBeenCalled();
   });
 
-  it('STOP com o CRM fora → aviso lendo o contato do banco, e a passagem acontece', async () => {
+  it('STOP with the CRM out → notice reading the bank contact, and the transfer takes place', async () => {
     mocks.leadContext.mockResolvedValue({ ok: false, error: { code: 'crm_unavailable' } });
     const p = pool();
     p.query.mockImplementation(async (sql: string) => {
@@ -269,9 +269,9 @@ describe('modo assistido: as detecções determinísticas rodam antes do rascunh
     expect(mocks.draft).not.toHaveBeenCalled();
   });
 
-  // CONTROLE POSITIVO — sem ele os quatro vermelhos de cima ficariam verdes
-  // por AUSÊNCIA se o modo assistido inteiro morresse.
-  it('mensagem comum → o rascunho SAI e nada é escalado (controle)', async () => {
+
+
+  it('common message → the draft EXITS and nothing is escalated (control)', async () => {
     const p = pool();
     await createInboundTurnHandler(deps)(inbound as never, p as never, { workerId: 'w' });
 
@@ -279,17 +279,17 @@ describe('modo assistido: as detecções determinísticas rodam antes do rascunh
     expect(mocks.draft).toHaveBeenCalledWith(
       p,
       deps,
-      expect.objectContaining({ agent: assistido, organizationId: ids.org }),
+      expect.objectContaining({ agent: assisted, organizationId: ids.org }),
     );
     expect(mocks.passagem).not.toHaveBeenCalled();
     expect(mocks.aviso).not.toHaveBeenCalled();
   });
 
-  // (1, corolário) O opt-out JÁ registrado na fonte: sem mensagem nova que
-  // casasse, mas os crons agendados têm de morrer no mesmo turno.
-  it('contato já bloqueado no CRM → follow-ups agendados cancelados agora', async () => {
+
+
+  it('contact already blocked in CRM → scheduled follow-ups canceled now', async () => {
     mocks.leadContext.mockResolvedValue(
-      contexto([{ direction: 'inbound', body: 'oi, tudo bem?' }], true),
+      context([{ direction: 'inbound', body: 'oi, tudo bem?' }], true),
     );
     const p = pool();
     await createInboundTurnHandler(deps)(inbound as never, p as never, { workerId: 'w' });
@@ -297,9 +297,9 @@ describe('modo assistido: as detecções determinísticas rodam antes do rascunh
     expect(mocks.cancel).toHaveBeenCalledWith(p, ids.org, ids.contact);
   });
 
-  // (3) FOLLOW-UP — caía no `return` genérico e sumia: sem envio, sem rascunho
-  // e sem aviso. Agora vira rascunho, como o inbound.
-  it('follow-up de agente assistido vira rascunho em vez de sumir', async () => {
+
+
+  it('assisted agent follow-up becomes a draft instead of disappearing', async () => {
     const p = pool();
     await runAgentTurn(
       deps,
@@ -308,7 +308,7 @@ describe('modo assistido: as detecções determinísticas rodam antes do rascunh
       { workerId: 'w' },
       {
         resolvedAgent: {
-          config: assistido,
+          config: assisted,
           routerId: null,
           intentName: null,
           confidence: null,
@@ -326,41 +326,41 @@ describe('modo assistido: as detecções determinísticas rodam antes do rascunh
     expect(mocks.draft).toHaveBeenCalledWith(
       p,
       deps,
-      expect.objectContaining({ agent: assistido, conversationId: ids.conversation }),
+      expect.objectContaining({ agent: assisted, conversationId: ids.conversation }),
     );
   });
 });
 
-describe('fiação — a detecção vem ANTES do desvio para o rascunho', () => {
-  const FONTE = readFileSync(join(process.cwd(), 'lib/agent-engine/agent/inbound-turn.ts'), 'utf8');
+describe('wiring — detection comes BEFORE bypass to draft', () => {
+  const SOURCE = readFileSync(join(process.cwd(), 'lib/agent-engine/agent/inbound-turn.ts'), 'utf8');
 
-  function trecho(assinatura: string): string {
-    const i = FONTE.indexOf(assinatura);
-    expect(i, `assinatura ausente do fonte: ${assinatura}`).toBeGreaterThan(-1);
-    return FONTE.slice(i);
+  function excerpt(signature: string): string {
+    const i = SOURCE.indexOf(signature);
+    expect(i, `assinatura ausente do fonte: ${signature}`).toBeGreaterThan(-1);
+    return SOURCE.slice(i);
   }
 
-  it('createInboundTurnHandler (inbound) detecta antes de rascunhar', () => {
-    const t = trecho('export function createInboundTurnHandler(');
+  it('createInboundTurnHandler (inbound) detect before draft', () => {
+    const t = excerpt('export function createInboundTurnHandler(');
     const det = t.indexOf('deteccoesDeterministicasDoAssistido(');
-    const rascunho = t.indexOf('generateReplyDraft(');
+    const draft = t.indexOf('generateReplyDraft(');
     expect(det, 'o ramo assistido do handler não roda as detecções').toBeGreaterThan(-1);
-    expect(rascunho, 'o rascunho sumiu do ramo assistido').toBeGreaterThan(det);
+    expect(draft, 'o rascunho sumiu do ramo assistido').toBeGreaterThan(det);
   });
 
-  it('executarTurnoDoAgente detecta antes de rascunhar, e o follow-up entra no ramo', () => {
-    const t = trecho('async function executarTurnoDoAgente(');
+  it('executeTurnoDoAgente detects it before drafting, and the follow-up enters the branch', () => {
+    const t = excerpt('async function executarTurnoDoAgente(');
     const det = t.indexOf('deteccoesDeterministicasDoAssistido(');
-    const rascunho = t.indexOf('generateReplyDraft(');
+    const draft = t.indexOf('generateReplyDraft(');
     expect(det, 'o ramo assistido do turno não roda as detecções').toBeGreaterThan(-1);
-    expect(rascunho).toBeGreaterThan(det);
+    expect(draft).toBeGreaterThan(det);
     expect(t).toMatch(/job\.kind === 'followup_turn'/);
   });
 });
 
-describe('o aviso de suspeita de opt-out só descreve a ação que existe (#1713)', () => {
-  /** O que o `performHumanHandoff` recebeu — o item da Central nasce daqui. */
-  function opcoesDoHandoff(): {
+describe('the suspected opt-out warning only describes the action that exists (#1713)', () => {
+
+  function optionsOfHandoff(): {
     inboxTitle?: string;
     reason?: string;
     passagem?: { origem?: string; motivoCodigo?: string };
@@ -369,26 +369,26 @@ describe('o aviso de suspeita de opt-out só descreve a ação que existe (#1713
     return mocks.passagem.mock.calls[0]?.[2] as never;
   }
 
-  // PONTO 1 — o ramo ASSISTIDO (`deteccoesDeterministicasDoAssistido`).
-  it('caminho ASSISTIDO: o item da Central sai com o título da ação existente', async () => {
-    mocks.leadContext.mockResolvedValue(contexto([{ direction: 'inbound', body: 'SAIR' }]));
+
+  it('ASSISTED path: the Central item comes out with the title of the existing action', async () => {
+    mocks.leadContext.mockResolvedValue(context([{ direction: 'inbound', body: 'SAIR' }]));
     const p = pool();
 
     await createInboundTurnHandler(deps)(inbound as never, p as never, { workerId: 'w' });
 
-    const opts = opcoesDoHandoff();
+    const opts = optionsOfHandoff();
     expect(opts.reason, 'este caso só mede o handoff de suspeita de opt-out').toBe(
       'suspected_optout',
     );
     expect(opts.inboxTitle).toBe(TITULO_DO_HANDOFF_POR_SUSPEITA_DE_OPT_OUT);
-    // O RESTO DO HANDOFF fica INTACTO: o motivo e a passagem não mudaram.
+
     expect(opts.passagem).toEqual(
       expect.objectContaining({ origem: 'opt_out_provavel', motivoCodigo: 'suspected_optout' }),
     );
   });
 
-  it('caminho AUTOMÁTICO: o mesmo título, com o mesmo resto de handoff', async () => {
-    const automatico = {
+  it('AUTOMATIC path: the same title, with the same handoff remainder', async () => {
+    const automatic = {
       agentId: 'A',
       versionId: 'version-A',
       operationRevision: '7',
@@ -400,16 +400,16 @@ describe('o aviso de suspeita de opt-out só descreve a ação que existe (#1713
       toolIds: [],
     } as unknown as PublishedAgentConfig;
     mocks.router.mockResolvedValue(null);
-    mocks.byId.mockResolvedValue(automatico);
-    mocks.bySession.mockResolvedValue(automatico);
-    mocks.conversationAgent.mockResolvedValue(automatico);
+    mocks.byId.mockResolvedValue(automatic);
+    mocks.bySession.mockResolvedValue(automatic);
+    mocks.conversationAgent.mockResolvedValue(automatic);
     mocks.classify.mockResolvedValue({ intentName: null, confidence: null, outcome: 'fallback' });
-    mocks.leadContext.mockResolvedValue(contexto([{ direction: 'inbound', body: 'SAIR' }]));
+    mocks.leadContext.mockResolvedValue(context([{ direction: 'inbound', body: 'SAIR' }]));
     const p = pool();
 
     await runAgentTurn(deps, inbound as never, p as never, { workerId: 'w' }, {
       resolvedAgent: {
-        config: automatico,
+        config: automatic,
         routerId: null,
         intentName: null,
         confidence: null,
@@ -420,7 +420,7 @@ describe('o aviso de suspeita de opt-out só descreve a ação que existe (#1713
       buildOpening: () => '',
     } as never);
 
-    const opts = opcoesDoHandoff();
+    const opts = optionsOfHandoff();
     expect(opts.reason).toBe('suspected_optout');
     expect(opts.inboxTitle, 'os dois caminhos dizem a MESMA coisa').toBe(
       TITULO_DO_HANDOFF_POR_SUSPEITA_DE_OPT_OUT,
@@ -430,34 +430,34 @@ describe('o aviso de suspeita de opt-out só descreve a ação que existe (#1713
     );
   });
 
-  describe('a promessa que o produto não cumpre não sobrou em lugar nenhum', () => {
-    const RAIZ = process.cwd();
+  describe('the promise that the product does not fulfill is nowhere to be found', () => {
+    const ROOT = process.cwd();
     const RAIZES = ['app', 'components', 'hooks', 'lib', 'workers'] as const;
-    const PROIBIDO = /confirmar\s+bloqueio\s+do\s+contato/iu;
+    const PROHIBITED = /confirmar\s+bloqueio\s+do\s+contato/iu;
 
-    function arquivos(dir: string): string[] {
+    function files(dir: string): string[] {
       const alvos: string[] = [];
-      for (const entrada of readdirSync(join(RAIZ, dir), { withFileTypes: true })) {
-        const rel = posix.join(dir, entrada.name);
-        if (entrada.isDirectory()) alvos.push(...arquivos(rel));
+      for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+        const rel = posix.join(dir, entry.name);
+        if (entry.isDirectory()) alvos.push(...files(rel));
         else if (rel.endsWith('.ts') || rel.endsWith('.tsx')) alvos.push(rel);
       }
       return alvos;
     }
 
-    const alvos = RAIZES.flatMap((r) => arquivos(r));
+    const alvos = RAIZES.flatMap((r) => files(r));
 
-    it('nenhum arquivo de produção manda a equipe bloquear o contato à mão', () => {
+    it('no production file tells the team to block contact by hand', () => {
       expect(alvos.length, 'guarda de vacuidade: a varredura não achou arquivo').toBeGreaterThan(500);
-      const culpados = alvos.filter((f) => PROIBIDO.test(readFileSync(join(RAIZ, f), 'utf8')));
+      const culpados = alvos.filter((f) => PROHIBITED.test(readFileSync(join(ROOT, f), 'utf8')));
       expect(culpados, 'aviso mandando a equipe bloquear um contato à mão (DEC-013, fora)').toEqual([]);
     });
 
-    it('controle negativo: a varredura enxerga a frase quando ela existe', () => {
+    it('negative control: the scan sees the phrase when it exists', () => {
       const restaurado = `inboxTitle: 'Suspeita de opt-out — ${['confirmar', 'bloqueio', 'do', 'contato'].join(' ')} no CRM',`;
-      expect(PROIBIDO.test(restaurado)).toBe(true);
-      // E o detector NÃO acusa o que está vivo hoje.
-      expect(PROIBIDO.test(`inboxTitle: '${TITULO_DO_HANDOFF_POR_SUSPEITA_DE_OPT_OUT}',`)).toBe(false);
+      expect(PROHIBITED.test(restaurado)).toBe(true);
+
+      expect(PROHIBITED.test(`inboxTitle: '${TITULO_DO_HANDOFF_POR_SUSPEITA_DE_OPT_OUT}',`)).toBe(false);
     });
   });
 });

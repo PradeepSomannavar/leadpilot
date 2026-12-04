@@ -1,4 +1,4 @@
-/** Capacidades do BANCO DE DADOS EXTERNO (Fase 5). */
+
 import { declararTools } from "./tipos";
 
 export const TOOLS_DADOS_EXTERNOS = declararTools([
@@ -10,8 +10,8 @@ export const TOOLS_DADOS_EXTERNOS = declararTools([
       "Shows which tables and fields exist in the database you connected, so the assistant knows where to look for the data before replying.",
     oQueToca: "Connected database",
     risco: "seguro",
-    // Em "Organizar a operação", e não em "Atender"/"Vender": estas são
-    // capacidades de FONTE DE DADOS, configuradas junto das demais integrações …
+
+
     pacotes: ["organizar"],
     modulo: "banco_externo",
   },

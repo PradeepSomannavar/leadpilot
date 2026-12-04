@@ -1,49 +1,49 @@
-# Türkçe terim sözlüğü ve üslup kuralları
+# Turkish glossary and style guide
 
-Bu dosya, `lib/i18n/traducoes/tr.json` kataloğunu çevirenlerin tek başvuru kaynağıdır. Kataloğun anahtarı Portekizce ekran metnidir. Değeri o metnin Türkçesidir. Çeviri bağlamı için her anahtarın İspanyolcası ve İngilizcesi de verilir.
+This file is the single reference for translators of the `lib/i18n/traducoes/tr.json` catalog. Each key is Portuguese screen text. Its value is the Turkish translation. Spanish and English versions of each key are also provided as translation context.
 
-Çeviri süreci:
+Translation process:
 
-1. `pnpm tsx scripts/i18n/lotes-para-traduzir.ts --idioma tr --tamanho 400 --saida <klasör>` komutu, eksik metinleri `lote-NNN.json` paketlerine böler.
-2. Her paket çevrilir ve sonuç aynı klasöre `lote-NNN.tr.json` olarak yazılır. Biçim düzdür: `"anahtar": "Türkçesi"`.
-3. `pnpm tsx scripts/i18n/juntar-lotes.ts --idioma tr --entrada <klasör>` komutu paketleri doğrular ve kataloğa birleştirir.
+1. `pnpm tsx scripts/i18n/lotes-para-traduzir.ts --idioma tr --tamanho 400 --saida <klasör>` splits missing texts into `lote-NNN.json` batches.
+2. Translate each batch and write the result to `lote-NNN.tr.json` in the same folder. Use a flat format: `"anahtar": "Türkçesi"`.
+3. `pnpm tsx scripts/i18n/juntar-lotes.ts --idioma tr --entrada <klasör>` validates the batches and merges them into the catalog.
 
-## Bozulmaz kurallar
+## Inviolable rules
 
-Bunlar ekranı bozar. Birleştirme aracı ve testler bu tür hataları reddeder.
+Violating these rules breaks the screen. The merge tool and tests reject these errors.
 
-1. **Anahtar birebir korunur.** Tırnak, boşluk, nokta, büyük/küçük harf ve özel karakter (`›`, `—`, `×`, `…`, `“ ”`) dahil hiçbir şey değişmez. Anahtarı "düzeltmek" yeni bir anahtar yaratır. Gerçek ekran metni ise Portekizce kalır.
-2. **Yer tutucular birebir korunur.** `{nome}` ve `{{nome}}` olduğu gibi kalır. Tek parantez ile çift parantez birbirine dönüşmez, içindeki ad çevrilmez. Türkçede sırası değişebilir, sayısı değişemez.
-3. **Baştaki ve sondaki boşluk korunur.** `" (personalizada)"` gibi anahtarlar, ekranın başka bir kelimenin arkasına eklediği parçalardır. Anahtar boşlukla başlıyorsa Türkçesi de boşlukla başlar. Boşlukla bitiyorsa Türkçesi de boşlukla biter.
-4. **Değer boş bırakılmaz.** Çevrilecek bir şey yoksa (örneğin yalnızca sembol, sayı veya marka adıysa) değer anahtarla aynı yazılır.
-5. **HTML etiketleri, Markdown işaretleri, adresler ve e-posta adresleri** olduğu gibi kalır.
+1. **Preserve keys exactly.** Do not change quotes, spaces, punctuation, case or special characters (`›`, `—`, `×`, `…`, `“ ”`). "Correcting" a key creates a new key. The actual source screen text remains Portuguese.
+2. **Preserve placeholders exactly.** Leave `{nome}` and `{{nome}}` unchanged. Do not swap single and double braces or translate the name inside. Their order may change in Turkish, but their count must not.
+3. **Preserve leading and trailing spaces.** Keys such as `" (personalizada)"` are fragments appended to other words on screen. If the key starts with a space, its Turkish value must start with a space. If it ends with a space, its Turkish value must end with a space.
+4. **Do not leave values empty.** If there is nothing to translate (for example, only a symbol, number or brand name), use the key itself as the value.
+5. **Preserve HTML tags, Markdown markers, URLs and email addresses** unchanged.
 
-## Üslup
+## Style
 
-- **Düğmeler emir kipindedir:** "Kaydet", "Ara", "Sil", "Yeni kişi ekle".
-- **Kullanıcıya "siz" ile hitap edilir:** "Bir plan seçin", "Bağlantınızı kontrol edin". "Sen" kullanılmaz.
-- **Kısa ve sade yazılır.** Ekran metnidir. Portekizcedeki uzun cümle Türkçede daha kısa söylenebiliyorsa kısa olan seçilir.
-- **Büyük harf kullanımı Portekizceyi izler.** Cümle başı büyük harfle başlar. Başlıkta her kelime büyük yazılmaz.
-- **Sayıdan sonra çoğul eki gelmez:** "3 mesaj" yazılır, "3 mesajlar" yazılmaz. Ekran sayıyı ayrı bir parçanın önüne koyuyorsa (`incidentes`, `solicitações`, `conexões`), o parça tekil çevrilir: "olay", "talep", "bağlantı".
-- **Arama kutusu "Ara" ile başlar:** "Ara: ad, telefon, son mesaj…". Dar kutu metni keser. "Ada göre ara…" kesilince "Ada" (ada, yani deniz adası) kalır.
-- **Brezilya'ya özgü yasa, belge ve para birimi Türkçe ekranda geçmez.** Okuyan, Belçika'da veya Türkiye'de çalışan bir şirkettir. Karşılıklar aşağıdaki terim tablosundadır.
-- **Yer tutucuya hal eki bağlanmaz.** `{nome}'e` gibi bir yazım, ekin ünlü uyumu ada göre değiştiği için çoğu zaman yanlış çıkar. Cümle yeniden kurulur: "{nome} adlı kişiye", "Kişi: {nome}".
-- **Cümle parçaları parça olarak çevrilir.** Bazı anahtarlar ekranda bir sayının veya başka bir metnin önüne ya da arkasına eklenir ("no máximo 1× a cada", "(publicada como v"). Anlam korunur. Gerekirse daha nötr bir kalıp seçilir.
-- **"IA" her zaman "AI" olur.** "Agente de IA" "AI asistanı" olarak çevrilir.
+- **Use the imperative for buttons:** "Kaydet", "Ara", "Sil", "Yeni kişi ekle".
+- **Address users with the polite "siz":** "Bir plan seçin", "Bağlantınızı kontrol edin". Do not use "sen".
+- **Keep wording short and plain.** This is screen text. If a long Portuguese sentence can be expressed more briefly in Turkish, choose the shorter version.
+- **Follow Portuguese capitalization.** Capitalize the start of a sentence. Do not capitalize every word in headings.
+- **Do not use a plural suffix after a number:** write "3 mesaj", not "3 mesajlar". If the screen puts a number before a separate fragment (`incidentes`, `solicitações`, `conexões`), translate the fragment in the singular: "olay", "talep", "bağlantı".
+- **Start search placeholders with "Ara":** "Ara: ad, telefon, son mesaj…". Narrow fields truncate text. Truncating "Ada göre ara…" leaves "Ada" (meaning an island).
+- **Do not retain Brazil-specific laws, documents or currency on Turkish screens.** The reader is a company operating in Belgium or Turkey. Equivalents are listed in the glossary below.
+- **Do not attach case suffixes to placeholders.** Forms such as `{nome}'e` are often wrong because vowel harmony depends on the name. Rephrase: "{nome} adlı kişiye", "Kişi: {nome}".
+- **Translate sentence fragments as fragments.** Some keys are placed before or after a number or other text on screen ("no máximo 1× a cada", "(publicada como v"). Preserve their meaning and choose a more neutral construction if needed.
+- **Always translate "IA" as "AI".** Translate "Agente de IA" as "AI asistanı".
 
-## Çevrilmeyecek adlar
+## Names not to translate
 
-Bu adlar olduğu gibi yazılır:
+Write these names unchanged:
 
 WhatsApp, Instagram, Meta, API, CSV, PIX, Stripe, Asaas, OpenAI, Anthropic, Claude, Supabase, Google, Gmail, GDPR, SMTP, JSON, PDF, URL, Webhook
 
-Ürün adı (marka) da çevrilmez.
+Do not translate the product name (brand) either.
 
-## Tarih kalıpları
+## Date patterns
 
-Tarih kalıpları date-fns `tr` yerel ayarıyla biçimlenir. Portekizcedeki `'de'` ve `'às'` gibi sabit sözcükler kalmaz. Sıralama Türkçeye göre değişir. Kalıp içindeki harfler (`d`, `M`, `y`, `E`, `H`, `m`) birer alan kodudur. Kalıba Türkçe bir sözcük eklenmesi gerekiyorsa sözcük tek tırnak içine yazılır (`'saat'`), yoksa date-fns onu alan kodu sanar.
+Format dates with the date-fns `tr` locale. Do not retain fixed Portuguese words such as `'de'` and `'às'`. Reorder the pattern for Turkish. Letters in the pattern (`d`, `M`, `y`, `E`, `H`, `m`) are field codes. If a Turkish word must be added to a pattern, enclose it in single quotes (`'saat'`); otherwise date-fns treats it as a field code.
 
-| Portekizce kalıp | Türkçe kalıp | Örnek çıktı |
+| Portuguese pattern | Turkish pattern | Example output |
 |---|---|---|
 | `d 'de' MMM` | `d MMM` | 19 Eki |
 | `d 'de' MMMM` | `d MMMM` | 19 Ekim |
@@ -53,113 +53,113 @@ Tarih kalıpları date-fns `tr` yerel ayarıyla biçimlenir. Portekizcedeki `'de
 | `EEEE, d 'de' MMMM 'às' HH:mm` | `d MMMM EEEE HH:mm` | 19 Ekim Pazartesi 14:30 |
 | `MMMM 'de' yyyy` | `MMMM yyyy` | Ekim 2026 |
 
-`'de'` içermeyen kalıplar (`dd/MM/yyyy`, `HH:mm` gibi) olduğu gibi kalır.
+Patterns without `'de'` (such as `dd/MM/yyyy`, `HH:mm`) remain unchanged.
 
-## Terimler
+## Terms
 
-Emin olunmayan bir terimde bu tablo esas alınır. Aynı Portekizce terim her yerde aynı Türkçe karşılıkla çevrilir.
+When in doubt, use this table. Always translate the same Portuguese term with the same Turkish equivalent.
 
-| Portekizce | Türkçe |
+| Term | Turkish |
 |---|---|
 | lead | potansiyel müşteri |
-| funil | satış hunisi |
-| etapa | aşama |
-| negócio / oportunidade | fırsat |
-| contato | kişi |
-| conversa | konuşma |
-| atendimento | görüşme (isim). Fiil olarak "atender" bağlama göre "yanıt vermek" veya "ilgilenmek" olur: "o assistente vai atender" → "asistan yanıt verir". |
-| atendente | temsilci (insan). İspanyolcası "Agente" ise kastedilen AI asistanıdır: "asistan". |
-| RGPD | GDPR |
-| LGPD | GDPR (karar: 2026-10-21) |
+| pipeline | satış hunisi |
+| stage | aşama |
+| deal / opportunity | fırsat |
+| contact | kişi |
+| conversation | konuşma |
+| customer service | görüşme (noun). As a verb, "atender" becomes "yanıt vermek" or "ilgilenmek" depending on context: "the assistant will answer" → "asistan yanıt verir". |
+| attendant | temsilci (human). If the Spanish version says "Agente", it means an AI assistant: "asistan". |
+| GDPR | GDPR |
+| LGPD | GDPR (decision: 2026-10-21) |
 | CNPJ | vergi numarası |
-| CPF ou CNPJ | kimlik veya vergi numarası |
-| tenant | şirket ("Tenants" menüsü: "Şirketler") |
+| CPF or CNPJ | kimlik veya vergi numarası |
+| tenant | şirket ("Tenants" menu: "Şirketler") |
 | cross-tenant | tüm şirketler |
-| duplicado (kayıt) | mükerrer kayıt |
-| Moeda (alan türü) | para tutarı |
-| agente de IA | AI asistanı |
+| duplicate (record) | mükerrer kayıt |
+| Currency (field type) | para tutarı |
+| AI agent | AI asistanı |
 | follow-up | takip mesajı |
-| etiqueta / tag | etiket |
-| empresa / organização | şirket |
-| equipe / time | ekip |
-| painel | panel |
-| plano | plan |
-| cobrança | ödeme |
-| assinatura | abonelik |
-| conexão | bağlantı |
-| canal | kanal |
-| disparo | toplu gönderim |
-| campanha | kampanya |
-| roteador | yönlendirici |
-| transferir para humano | bir çalışana aktar |
-| caixa de entrada | gelen kutusu |
-| mensagem | mesaj |
-| modelo (de mensagem) / template | şablon |
-| resposta rápida | hazır yanıt |
-| agenda | takvim |
-| agendamento / compromisso | randevu |
-| tarefa | görev |
-| configurações | ayarlar |
-| usuário | kullanıcı |
-| permissão | yetki |
-| papel / função | rol |
-| dono | sahip |
-| administrador | yönetici |
-| relatório | rapor |
-| desempenho | performans |
-| automação | otomasyon |
-| gatilho | tetikleyici |
-| regra | kural |
-| fila | kuyruk |
-| base de conhecimento | bilgi bankası |
-| integração | entegrasyon |
-| extensão | eklenti |
-| módulo | modül |
-| campo personalizado | özel alan |
-| responsável | sorumlu |
-| prospecção | müşteri adayı bulma |
-| janela de envio | gönderim aralığı |
-| fuso horário | saat dilimi |
-| horário de atendimento | çalışma saatleri |
-| instalação | kurulum |
-| servidor | sunucu |
-| Salvar | Kaydet |
-| Cancelar | İptal |
-| Excluir | Sil |
-| Arquivar | Arşivle |
-| Editar | Düzenle |
-| Voltar | Geri |
-| Continuar | Devam et |
-| Tentar de novo | Tekrar dene |
-| comanda | adisyon |
-| caixa (o do dinheiro) | kasa |
-| comissão | komisyon |
-| fidelidade | sadakat |
-| esfriando (durum adı) | soğuyor |
+| label / tag | etiket |
+| company / organization | şirket |
+| team | ekip |
+| panel | panel |
+| plan | plan |
+| billing | ödeme |
+| subscription | abonelik |
+| connection | bağlantı |
+| channel | kanal |
+| broadcast | toplu gönderim |
+| campaign | kampanya |
+| router | yönlendirici |
+| transfer to human | bir çalışana aktar |
+| inbox | gelen kutusu |
+| message | mesaj |
+| template (message) / template | şablon |
+| quick response | hazır yanıt |
+| calendar | takvim |
+| scheduling/appointment | randevu |
+| task | görev |
+| settings | ayarlar |
+| user | kullanıcı |
+| permission | yetki |
+| role / function | rol |
+| owner | sahip |
+| administrator | yönetici |
+| report | rapor |
+| performance | performans |
+| automation | otomasyon |
+| trigger | tetikleyici |
+| rule | kural |
+| queue | kuyruk |
+| knowledge base | bilgi bankası |
+| integration | entegrasyon |
+| extension | eklenti |
+| module | modül |
+| custom field | özel alan |
+| person responsible | sorumlu |
+| prospecting | müşteri adayı bulma |
+| sending window | gönderim aralığı |
+| time zone | saat dilimi |
+| opening hours | çalışma saatleri |
+| installation | kurulum |
+| server | sunucu |
+| Save | Kaydet |
+| Cancel | İptal |
+| Delete | Sil |
+| Archive | Arşivle |
+| Edit | Düzenle |
+| Back | Geri |
+| Continue | Devam et |
+| Try again | Tekrar dene |
+| tab | adisyon |
+| box (that of money) | kasa |
+| commission | komisyon |
+| loyalty | sadakat |
+| cooling (status name) | soğuyor |
 | Inbox | Gelen kutusu |
-| Automático | Otomatik |
-| acompanhar / acompanhamento (konuşmayı) | izle / izleme |
-| abordar / abordagem (müşteri adayına) | iletişime geç / ilk temas |
-| Central / Central de avisos | Bildirim merkezi |
-| agente (tek başına) | asistan |
-| cadastro | kayıt |
-| chamado | talep |
-| capacidade (yetenek anlamında) | yetenek |
-| jornada (asistanın özelliği; İngilizcesi "journey") | yolculuk |
-| jornada publicada / horário publicado (çalışma saatleri) | çalışma düzeni |
+| Automatic | Otomatik |
+| monitor / monitoring (a conversation) | izle / izleme |
+| approach / outreach (to a lead) | iletişime geç / ilk temas |
+| Central / Notice center | Bildirim merkezi |
+| agent (on its own) | asistan |
+| registration | kayıt |
+| request | talep |
+| capability (meaning an ability) | yetenek |
+| journey (assistant feature; "journey" in English) | yolculuk |
+| published journey / published schedule (working hours) | çalışma düzeni |
 | skill | beceri |
-| caso | vaka |
-| acervo | arşiv |
-| carteira (müşteri) | portföy |
-| quadro (kanban) | pano |
-| passagem (devir anlamında) | devir |
-| Central de Conexões | Bağlantı Merkezi |
-| estornar | iade et |
+| case | vaka |
+| collection | arşiv |
+| portfolio (customers) | portföy |
+| board (kanban) | pano |
+| handoff (meaning transfer) | devir |
+| Connection Center | Bağlantı Merkezi |
+| refund | iade et |
 
-**CSV sütun adları çevrilmez.** `nome, telefone, email, cpf, nascimento, tags` gibi sütun adları içe aktarıcının tanıdığı başlıklardır (`lib/contacts/csv.ts`). Metinde olduğu gibi kalır.
+**Do not translate CSV column names.** Column names such as `nome, telefone, email, cpf, nascimento, tags` are headers recognized by the importer (`lib/contacts/csv.ts`). Leave them unchanged in prose.
 
-**SSS işaretleri çevrilmez.** `## Pergunta:`, `## Resposta:`, `## P:` ve `## R:` işaretlerini SSS ayrıştırıcısı tanır (`lib/ai/rag/ingest/faq.ts`). Metinde olduğu gibi kalır.
+**Do not translate FAQ markers.** The FAQ parser recognizes `## Pergunta:`, `## Resposta:`, `## P:` and `## R:` (`lib/ai/rag/ingest/faq.ts`). Leave them unchanged in prose.
 
-**Durdurma kelimeleri çevrilmez.** Metin müşterinin yazacağı bir kelimeyi söylüyorsa (`responda PARAR`, `envie SAIR`, `BAJA`, `STOP`), Türkçede **STOP** yazılır: "müşteriden STOP yazmasını isteyin". Sistem yalnızca bu kelimeleri tanır. "DUR" veya "İPTAL" yazılırsa müşteri yazar ama engellenmez.
+**Do not translate opt-out keywords.** If the text specifies a word for the customer to send (`responda PARAR`, `envie SAIR`, `BAJA`, `STOP`), use **STOP** in Turkish: "müşteriden STOP yazmasını isteyin". The system recognizes only these words. If the instruction says "DUR" or "İPTAL", the customer may send it but will not be blocked.
 
-Tırnak içindeki örnek adlar (`etiqueta “cliente”` gibi) çevrilir: “müşteri”. Bunlar kayıtlı veri değil, açıklamadaki örneklerdir. İngilizce sürüm de onları çevirir.
+Translate quoted example names (such as `etiqueta “cliente”`): “müşteri”. They are explanatory examples, not stored data. The English version translates them too.

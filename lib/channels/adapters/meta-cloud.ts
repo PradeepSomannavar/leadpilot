@@ -1,4 +1,3 @@
-/** Adapter da WhatsApp Cloud API — o transporte do canal oficial. */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { metaContactsPayload } from "@/lib/channels/meta/contact-card";
 import { graphBaseUrl } from "@/lib/channels/meta/graph-base";
@@ -12,16 +11,13 @@ import type {
   RecipientInput,
 } from "../types";
 
-/** Só dígitos. `+55 (31) 99896-6398` → `5531998966398`. */
 export function toE164Digits(raw: string): string {
   return raw.replace(/\D/g, "");
 }
 
-/** Credencial do ambiente — o caminho de instalação de número único. */
 import { metaCredsFromEnv } from "../meta/credentials";
 export { metaCredsFromEnv as getMetaCreds };
 
-/** `kind: "contact"` → objeto `contacts` da Cloud API. */
 export function contactPayload(env: OutboundEnvelope): Record<string, unknown> | null {
   if (env.kind !== "contact" || !env.contact) return null;
   return {
@@ -30,7 +26,6 @@ export function contactPayload(env: OutboundEnvelope): Record<string, unknown> |
   };
 }
 
-/** `kind` do envelope → objeto de mídia da Cloud API. */
 export function mediaPayload(env: OutboundEnvelope): Record<string, unknown> | null {
   if (!env.media) return null;
   const link = env.media.url;
@@ -42,8 +37,6 @@ export function mediaPayload(env: OutboundEnvelope): Record<string, unknown> | n
     case "video":
       return { type: "video", video: { link, ...(caption ? { caption } : {}) } };
     case "audio":
-      // `voice: true` é o que faz virar BOLHA DE VOZ. Sem ele, anexo de música.
-      // Exige ogg/opus — a Meta não converte, diferente do outro canal.
       return { type: "audio", audio: { link, voice: true } };
     default:
       return {
@@ -61,23 +54,16 @@ export const metaCloudAdapter: ChannelAdapter = {
   provider: "meta_cloud",
 
   resolveRecipient(input: RecipientInput): string | null {
-    // Grupos: a API de grupos da Cloud é recente e não faz parte deste seam ainda.
     if (input.isGroup) return null;
     if (!input.phoneNumber) return null;
     const digits = toE164Digits(input.phoneNumber);
     return digits.length > 0 ? digits : null;
   },
 
-  /**
-   * SEMPRE `true`, e isso não é preguiça: para este canal a pergunta não tem
-   * resposta síncrona honesta.
-   */
   isConfigured(): boolean {
-    // Quem decide é `send()`, que pode consultar o banco. Ver o comentário.
     return true;
   },
 
-  /** Pergunta à plataforma se o número ainda responde. */
   async checkHealth(
     input: ChannelTenantScope & { sessionRef: string },
   ): Promise<ChannelHealth> {
@@ -92,8 +78,6 @@ export const metaCloudAdapter: ChannelAdapter = {
         `${graphBaseUrl()}/${input.sessionRef}?fields=display_phone_number,quality_rating`,
         {
           headers: { Authorization: `Bearer ${creds.token}` },
-          // Teto de espera: um endpoint que pendura a conexão penduraria o cron
-          // junto, e a varredura pararia para TODAS as sessões.
           signal: AbortSignal.timeout(15_000),
         },
       );
@@ -105,8 +89,6 @@ export const metaCloudAdapter: ChannelAdapter = {
         return { reachable: true, status: "FAILED", detail: null };
       }
       if (!res.ok || body.error) {
-        // A Graph devolve 400 com `error.code` para token vencido — que é falha
-        // de credencial, não indisponibilidade.
         return { reachable: true, status: "FAILED", detail: (body.error?.message ?? "").slice(0, 200) || null };
       }
       return { reachable: true, status: "WORKING", detail: null };
@@ -151,20 +133,20 @@ export const metaCloudAdapter: ChannelAdapter = {
       error?: { code?: number; message?: string };
     };
     if (!lookup.ok || metadata.error || !metadata.url) {
-      const detalhe = metadata.error?.message ?? lookup.statusText ?? "no URL";
+      const detailLocal = metadata.error?.message ?? lookup.statusText ?? "no URL";
       throw new Error(
-        `meta_media_lookup_failed: ${metadata.error?.code ?? lookup.status} ${detalhe}`.trim(),
+        `meta_media_lookup_failed: ${metadata.error?.code ?? lookup.status} ${detailLocal}`.trim(),
       );
     }
 
     // ⚠️ ALLOWLIST DE HOST, e ela é fail-closed de propósito: a `url` vem da
     // resposta da Graph API, e seguir cegamente uma URL que chegou de fora é …
-    const HOSTS_DE_MIDIA_DA_META = [".fbsbx.com", ".fbcdn.net"] as const;
+    const HOSTS_OF_MEDIA_OF_META = [".fbsbx.com", ".fbcdn.net"] as const;
     const mediaUrl = new URL(metadata.url);
-    const hostPermitido = HOSTS_DE_MIDIA_DA_META.some(
-      (sufixo) => mediaUrl.hostname === sufixo.slice(1) || mediaUrl.hostname.endsWith(sufixo),
+    const hostAllowed = HOSTS_OF_MEDIA_OF_META.some(
+      (suffix) => mediaUrl.hostname === suffix.slice(1) || mediaUrl.hostname.endsWith(suffix),
     );
-    if (mediaUrl.protocol !== "https:" || !hostPermitido) {
+    if (mediaUrl.protocol !== "https:" || !hostAllowed) {
       throw new Error(
         `meta_media_lookup_failed: unexpected media host (${mediaUrl.protocol}//${mediaUrl.hostname}).`,
       );
@@ -187,7 +169,6 @@ export const metaCloudAdapter: ChannelAdapter = {
     return { buffer, mime };
   },
 
-  /** "digitando…" no aparelho do cliente, antes da 1ª bolha do turno da IA. */
   async signalTyping(
     input: ChannelTenantScope & { sessionRef: string; recipient: string; inboundExternalId: string | null },
   ): Promise<void> {
@@ -210,8 +191,6 @@ export const metaCloudAdapter: ChannelAdapter = {
         message_id: input.inboundExternalId,
         typing_indicator: { type: "text" },
       }),
-      // Teto curto de propósito: no início do turno ninguém espera esta chamada
-      // (`acenderDigitando`), mas antes da 1ª bolha `esperarComoHumano` a aguarda …
       signal: AbortSignal.timeout(5_000),
     });
     const body = (await res.json().catch(() => ({}))) as {
@@ -237,21 +216,17 @@ export const metaCloudAdapter: ChannelAdapter = {
   },
 
   async send(envelope: OutboundEnvelope): Promise<{ externalId: string | null }> {
-    // Sessão primeiro, env como fallback. O `sessionRef` do canal oficial É o
-    // `phone_number_id` (ver `resolveSessionRef`), então ele é a chave da busca.
     const creds = await resolveMetaCreds(createAdminClient(), {
       organizationId: envelope.organizationId,
       phoneNumberId: envelope.sessionRef,
     });
-    // LANÇA, não devolve null: com `isConfigured` sempre true, quem desiste é
-    // este ponto — e `{externalId:
     if (!creds) {
       throw new Error(
         "meta_not_configured: no credential for this session (neither in the session nor in the environment).",
       );
     }
 
-    const corpo =
+    const bodyLocal =
       contactPayload(envelope) ??
       mediaPayload(envelope) ??
       { type: "text", text: { body: envelope.body ?? "" } };
@@ -269,7 +244,7 @@ export const metaCloudAdapter: ChannelAdapter = {
           messaging_product: "whatsapp",
           recipient_type: "individual",
           to: envelope.to,
-          ...corpo,
+          ...bodyLocal,
         }),
       },
     );
@@ -280,15 +255,12 @@ export const metaCloudAdapter: ChannelAdapter = {
     };
 
     if (!res.ok || body.error) {
-      // `details` é o campo que diz QUAL parâmetro divergiu; sem ele o operador lê
-      // "Parameter format does not match" e não tem pista nenhuma.
-      const detalhe = body.error?.error_data?.details ?? body.error?.message ?? `http_${res.status}`;
-      throw new Error(`meta_${body.error?.code ?? res.status}: ${detalhe}`);
+      const detailLocal2 = body.error?.error_data?.details ?? body.error?.message ?? `http_${res.status}`;
+      throw new Error(`meta_${body.error?.code ?? res.status}: ${detailLocal2}`);
     }
 
     return { externalId: body.messages?.[0]?.id ?? null };
   },
 
-  /** Gestão das definições aprovadas PELA TELA (#3635). */
   templates: metaCloudTemplateOps,
 };

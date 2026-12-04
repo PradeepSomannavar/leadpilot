@@ -1,4 +1,3 @@
-/** Conexão de um canal por CREDENCIAL — do lado de dentro do seam. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 import { metadataInicialDoCanal } from "@/lib/ai/elegibilidade/pre-go-live";
@@ -21,16 +20,10 @@ import {
 } from "./zernio/webhook-da-instalacao";
 import type { ChannelProvider } from "./types";
 
-/** O canal conectável por credencial nesta instalação. */
 export const PARTNER_CHANNEL_PROVIDER: ChannelProvider = CHANNEL_PROVIDER_ZERNIO;
 
-/** Como o canal se chama PARA O USUÁRIO. */
 export const PARTNER_CHANNEL_LABEL = "Zernio";
 
-/**
- * Endpoint base do parceiro — o que a tela mostra para o operador reaproveitar
- * em outro sistema. Não é segredo (endereço público do provedor);
- */
 export function partnerEndpoint(): string {
   return zernioBaseUrl();
 }
@@ -43,15 +36,12 @@ export interface PartnerCredentialsInput {
 export type PartnerValidation =
   | {
       ok: true;
-      /** Número conectado, para a tela confirmar que é o esperado. */
       phoneNumber: string | null;
       displayName: string | null;
-      /** Qualidade do número segundo a plataforma (GREEN/YELLOW/RED). */
       qualityRating: string | null;
     }
   | { ok: false; reason: string };
 
-/** A credencial presta, e a conta é mesmo de WhatsApp? */
 export async function validatePartnerCredentials(
   input: PartnerCredentialsInput,
 ): Promise<PartnerValidation> {
@@ -61,14 +51,10 @@ export async function validatePartnerCredentials(
 
   let res: Response;
   try {
-    // LISTA e não `GET /accounts/{id}`: medido contra a API, o endpoint por id
-    // aceita só `PUT` e responde 405 ao GET — e um 405 tratado como "credencial …
     res = await fetch(`${zernioBaseUrl()}/v1/accounts`, {
       headers: { Authorization: `Bearer ${apiKey}` },
     });
   } catch {
-    // Rede caída não é credencial errada, e dizer "chave inválida" mandaria o
-    // operador trocar uma chave que estava certa.
     return { ok: false, reason: "Couldn't reach the provider. Try again." };
   }
 
@@ -82,49 +68,42 @@ export async function validatePartnerCredentials(
   const json = (await res.json().catch(() => null)) as {
     accounts?: Record<string, unknown>[];
   } | null;
-  const contas = Array.isArray(json?.accounts) ? json.accounts : [];
-  const conta = contas.find((c) => String(c._id ?? c.id) === accountId) ?? null;
+  const accountsLocal = Array.isArray(json?.accounts) ? json.accounts : [];
+  const account = accountsLocal.find((c) => String(c._id ?? c.id) === accountId) ?? null;
 
-  if (!conta) {
-    // O operador colou o id do PERFIL no campo CONTA (o provedor lista perfis
-    // em outro endpoint):
-    if (await pareceIdDePerfil(apiKey, accountId)) {
+  if (!account) {
+    if (await appearsIdOfProfile(apiKey, accountId)) {
       return { ok: false, reason: "This id is a PROFILE's. The ACCOUNT's id goes here." };
     }
-    if (contas.length === 0) {
-      // Medido contra o provedor com chave válida: sem perfil a lista vem
-      // `{"accounts":[]}` — a chave presta, mas não lista nada sozinha.
+    if (accountsLocal.length === 0) {
       return {
         ok: false,
         reason: "The key doesn't list any account. Check the profile and the account in the provider's dashboard.",
       };
     }
-    // A chave presta, mas não alcança esta conta. É diferente de chave inválida,
-    // e a mensagem precisa dizer QUAL das duas para o operador saber o que …
     return {
       ok: false,
       reason: "Account out of this key's reach. Check that the account belongs to this key's profile.",
     };
   }
 
-  if (conta.platform !== "whatsapp") {
+  if (account.platform !== "whatsapp") {
     return {
       ok: false,
-      reason: `This account is for ${String(conta.platform ?? "another network")}, not WhatsApp.`,
+      reason: `This account is for ${String(account.platform ?? "another network")}, not WhatsApp.`,
     };
   }
 
-  const meta = (conta.metadata ?? {}) as Record<string, unknown>;
+  const meta = (account.metadata ?? {}) as Record<string, unknown>;
   return {
     ok: true,
     phoneNumber: typeof meta.displayPhoneNumber === "string" ? meta.displayPhoneNumber : null,
-    displayName: typeof conta.displayName === "string" ? conta.displayName : null,
+    displayName: typeof account.displayName === "string" ? account.displayName : null,
     qualityRating: typeof meta.qualityRating === "string" ? meta.qualityRating : null,
   };
 }
 
-/** O id colado é de um PERFIL, não de uma CONTA? */
-async function pareceIdDePerfil(apiKey: string, accountId: string): Promise<boolean> {
+async function appearsIdOfProfile(apiKey: string, accountId: string): Promise<boolean> {
   try {
     const res = await fetch(`${zernioBaseUrl()}/v1/profiles`, {
       headers: { Authorization: `Bearer ${apiKey}` },
@@ -134,39 +113,30 @@ async function pareceIdDePerfil(apiKey: string, accountId: string): Promise<bool
     const json = (await res.json().catch(() => null)) as {
       profiles?: Record<string, unknown>[];
     } | null;
-    const perfis = Array.isArray(json?.profiles) ? json.profiles : [];
-    return perfis.some((p) => String(p._id ?? p.id) === accountId);
+    const profilesLocal = Array.isArray(json?.profiles) ? json.profiles : [];
+    return profilesLocal.some((p) => String(p._id ?? p.id) === accountId);
   } catch {
     return false;
   }
 }
 
-// Persistência
 
-/**
- * As colunas da sessão carregam o nome do provider — e é assim que a migration
- * 0117/0118 as criou, porque o CHECK precisa saber qual exigir.
- */
 export interface PartnerSession {
   id: string;
   accountId: string | null;
   phoneNumber: string | null;
   displayName: string | null;
   status: string | null;
-  /** O defeito de um número de pé, gravado pelo vigia de saúde (`./defeito-do-numero.ts`). */
   statusReason: string | null;
   webhookPathToken: string | null;
   hasApiKey: boolean;
   archivedAt: string | null;
-  /** Fala pela chave da INSTALAÇÃO (conexão por um clique), não por uma chave própria. */
   pelaInstalacao: boolean;
-  /** Perfil do provedor em que a conta foi conectada (só a conexão por um clique o grava). */
   profileId: string | null;
-  /** Assinatura de webhook que a instalação registrou. Nulo = configurada à mão. */
   webhookId: string | null;
 }
 
-const COLUNAS =
+const COLUMNS =
   "id, zernio_account_id, phone_number, display_name, status, status_reason, webhook_path_token, zernio_token_encrypted, zernio_credencial_da_instalacao, zernio_profile_id, zernio_webhook_id";
 
 function toPartnerSession(row: Record<string, unknown> | null): PartnerSession | null {
@@ -191,22 +161,21 @@ export async function findPartnerSession(
   admin: SupabaseClient,
   organizationId: string,
 ): Promise<PartnerSession | null> {
-  const buscar = (colunas: string) =>
+  const search = (columns: string) =>
     admin
       .from("channel_sessions")
-      .select(colunas)
+      .select(columns)
       .eq("organization_id", organizationId)
       .eq("provider", PARTNER_CHANNEL_PROVIDER)
       .maybeSingle();
 
   const { data } = await queryTolerantToMissingArchived(
-    () => buscar(`${COLUNAS}, ${ARCHIVED_AT}`),
-    () => buscar(COLUNAS),
+    () => search(`${COLUMNS}, ${ARCHIVED_AT}`),
+    () => search(COLUMNS),
   );
   return toPartnerSession(data as Record<string, unknown> | null);
 }
 
-/** Grava (ou ressuscita) a sessão. Devolve o id dela. */
 export async function savePartnerSession(
   admin: SupabaseClient,
   input: {
@@ -220,13 +189,13 @@ export async function savePartnerSession(
     displayName: string;
   },
 ): Promise<{ error: string | null; id: string | null }> {
-  const pelaInstalacao = input.credencial.tipo === "instalacao";
-  const linha = {
+  const byInstallation = input.credencial.tipo === "instalacao";
+  const rowLocal = {
     organization_id: input.organizationId,
     provider: PARTNER_CHANNEL_PROVIDER,
     zernio_account_id: input.accountId,
     zernio_token_encrypted: input.credencial.tipo === "propria" ? input.credencial.apiKeyEncrypted : null,
-    zernio_credencial_da_instalacao: pelaInstalacao,
+    zernio_credencial_da_instalacao: byInstallation,
     zernio_profile_id: input.credencial.tipo === "instalacao" ? input.credencial.profileId : null,
     zernio_webhook_id: null,
     webhook_path_token: input.webhookPathToken,
@@ -240,13 +209,11 @@ export async function savePartnerSession(
   if (input.existingId) {
     const { error } = await admin
       .from("channel_sessions")
-      .update(linha)
+      .update(rowLocal)
       .eq("id", input.existingId)
       .eq("organization_id", input.organizationId);
     if (error) return { error: error.message, id: null };
 
-    // Medido numa instalação real: o dono reconectou a MESMA linha de conexão
-    // apontando para outra conta do provedor (outro número), e a aba "Modelos do …
     await limparModelosDeOutraConta(admin, {
       organizationId: input.organizationId,
       sessionId: input.existingId,
@@ -256,16 +223,12 @@ export async function savePartnerSession(
   }
   const { data, error } = await admin
     .from("channel_sessions")
-    .insert({ ...linha, metadata: metadataInicialDoCanal() })
+    .insert({ ...rowLocal, metadata: metadataInicialDoCanal() })
     .select("id")
     .single();
   return { error: error?.message ?? null, id: (data as { id: string } | null)?.id ?? null };
 }
 
-/**
- * O segredo de webhook que a sessão JÁ tem, em claro — para reconectar sem
- * trocar a assinatura que está entregando (nenhum evento se perde no caminho). …
- */
 export async function segredoAtualDoWebhook(
   admin: SupabaseClient,
   organizationId: string,
@@ -277,15 +240,11 @@ export async function segredoAtualDoWebhook(
     .eq("organization_id", organizationId)
     .eq("id", sessionId)
     .maybeSingle();
-  const cifrado = (data as { webhook_secret_encrypted?: string } | null)?.webhook_secret_encrypted;
-  if (error || !cifrado) return null;
-  return decryptWebhookSecret(admin, cifrado);
+  const encrypted = (data as { webhook_secret_encrypted?: string } | null)?.webhook_secret_encrypted;
+  if (error || !encrypted) return null;
+  return decryptWebhookSecret(admin, encrypted);
 }
 
-/**
- * Registra no provedor o webhook do número, FILTRADO à conta, e grava o id na
- * sessão.
- */
 export async function registrarWebhookDoNumero(
   admin: SupabaseClient,
   input: {
@@ -313,19 +272,15 @@ export async function registrarWebhookDoNumero(
       .eq("id", input.sessionId);
     if (error) throw new Error(error.message);
     return webhookId;
-  } catch (erro) {
+  } catch (errorLocal) {
     logger.warn("[channels.connect] webhook do número não registrado no provedor", {
       session_id: input.sessionId,
-      detail: erro instanceof Error ? erro.message : String(erro),
+      detail: errorLocal instanceof Error ? errorLocal.message : String(errorLocal),
     });
     return null;
   }
 }
 
-/**
- * Põe o perfil desta conexão de um clique no webhook ÚNICO da instalação e grava
- * na sessão o id da assinatura que a entrega.
- */
 export async function registrarNoWebhookDaInstalacao(
   admin: SupabaseClient,
   input: {
@@ -344,10 +299,10 @@ export async function registrarNoWebhookDaInstalacao(
     });
     if (!webhookId) throw new Error("the installation's webhook was left without the connection");
     if (input.legado && input.legado !== webhookId) {
-      await apagarWebhook(input.apiKey, input.legado).catch((erro: unknown) =>
+      await apagarWebhook(input.apiKey, input.legado).catch((errorLocal2: unknown) =>
         logger.warn("[channels.connect] assinatura antiga do número não apagada", {
           session_id: input.sessionId,
-          detail: erro instanceof Error ? erro.message : String(erro),
+          detail: errorLocal2 instanceof Error ? errorLocal2.message : String(errorLocal2),
         }),
       );
     }
@@ -358,16 +313,15 @@ export async function registrarNoWebhookDaInstalacao(
       .eq("id", input.sessionId);
     if (error) throw new Error(error.message);
     return webhookId;
-  } catch (erro) {
+  } catch (errorLocal3) {
     logger.warn("[channels.connect] conexão fora do webhook da instalação", {
       session_id: input.sessionId,
-      detail: erro instanceof Error ? erro.message : String(erro),
+      detail: errorLocal3 instanceof Error ? errorLocal3.message : String(errorLocal3),
     });
     return null;
   }
 }
 
-/** Desfaz, no provedor, o que a INSTALAÇÃO fez por esta sessão. */
 export async function desfazerNoProvedor(
   admin: SupabaseClient,
   organizationId: string,
@@ -382,40 +336,40 @@ export async function desfazerNoProvedor(
     .eq("id", sessionId)
     .maybeSingle();
   if (error) throw new Error(`session not read: ${error.message}`);
-  const linha = data as {
+  const rowLocal2 = data as {
     zernio_account_id: string | null;
     zernio_token_encrypted: string | null;
     zernio_credencial_da_instalacao: boolean | null;
     zernio_webhook_id: string | null;
     zernio_profile_id: string | null;
   } | null;
-  if (!linha) return "nada_a_desfazer";
-  const pelaInstalacao = linha.zernio_credencial_da_instalacao === true;
-  if (!linha.zernio_webhook_id && !pelaInstalacao) return "nada_a_desfazer";
-  const chave = pelaInstalacao
+  if (!rowLocal2) return "nada_a_desfazer";
+  const byInstallationLocal = rowLocal2.zernio_credencial_da_instalacao === true;
+  if (!rowLocal2.zernio_webhook_id && !byInstallationLocal) return "nada_a_desfazer";
+  const key = byInstallationLocal
     ? await chaveDaInstalacao()
-    : linha.zernio_token_encrypted
-      ? await decryptWebhookSecret(admin, linha.zernio_token_encrypted)
+    : rowLocal2.zernio_token_encrypted
+      ? await decryptWebhookSecret(admin, rowLocal2.zernio_token_encrypted)
       : null;
-  if (!chave) return "sem_credencial";
-  if (!pelaInstalacao) {
-    if (linha.zernio_webhook_id) await apagarWebhook(chave, linha.zernio_webhook_id);
+  if (!key) return "sem_credencial";
+  if (!byInstallationLocal) {
+    if (rowLocal2.zernio_webhook_id) await apagarWebhook(key, rowLocal2.zernio_webhook_id);
     return "desfeito";
   }
-  const conta = linha.zernio_account_id;
-  const perfil = linha.zernio_profile_id;
-  if (conta && perfil && (await contaEstaNoPerfil(chave, perfil, conta))) {
-    const compartilhado = await idDoWebhookDaInstalacao();
-    if (linha.zernio_webhook_id && linha.zernio_webhook_id !== compartilhado) {
-      await apagarWebhook(chave, linha.zernio_webhook_id);
+  const accountLocal = rowLocal2.zernio_account_id;
+  const profile = rowLocal2.zernio_profile_id;
+  if (accountLocal && profile && (await contaEstaNoPerfil(key, profile, accountLocal))) {
+    const shared = await idDoWebhookDaInstalacao();
+    if (rowLocal2.zernio_webhook_id && rowLocal2.zernio_webhook_id !== shared) {
+      await apagarWebhook(key, rowLocal2.zernio_webhook_id);
     }
-    await desconectarConta(chave, conta);
-  } else if (conta) {
+    await desconectarConta(key, accountLocal);
+  } else if (accountLocal) {
     logger.warn("[channels.connect] conta fora do perfil da organização: nada desconectado no provedor", {
       session_id: sessionId,
       organization_id: organizationId,
     });
   }
-  await sincronizarWebhookDaInstalacao(admin, chave, { nome: "", excluirSessao: sessionId });
+  await sincronizarWebhookDaInstalacao(admin, key, { nome: "", excluirSessao: sessionId });
   return "desfeito";
 }

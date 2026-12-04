@@ -7,12 +7,12 @@ import {
   resumoDoPlano,
 } from "@/lib/catalogo/feed";
 
-const FOTOS = [
+const PHOTOS = [
   "https://cdn.revenda.example/fone-1.jpg",
   "https://cdn.revenda.example/fone-2.jpg",
 ];
 
-const existente = (over: Partial<ProdutoDoCatalogo> = {}): ProdutoDoCatalogo => ({
+const existing = (over: Partial<ProdutoDoCatalogo> = {}): ProdutoDoCatalogo => ({
   id: "p-existente",
   id_externo: "SKU-1",
   nome: "Fone Bluetooth",
@@ -24,66 +24,66 @@ const existente = (over: Partial<ProdutoDoCatalogo> = {}): ProdutoDoCatalogo => 
   ...over,
 });
 
-const feedDe = (itens: unknown[]): string => JSON.stringify(itens);
+const feedOf = (items: unknown[]): string => JSON.stringify(items);
 
-describe("planejarFeed: o plano da rodada", () => {
-  it("cria o novo, atualiza o que mudou e desativa o que saiu do feed", () => {
-    const feed = feedDe([
-      // Já existe, com preço novo.
+describe("planejarFeed: round plan", () => {
+  it("creates new products, updates changes and disables products removed from the feed", () => {
+    const feed = feedOf([
+
       { id: "SKU-1", nome: "Fone Bluetooth", preco: "1.200,00", descricao: "Fone de ouvido sem fio" },
-      // Não existe ainda.
+
       { id: "SKU-2", nome: "Carregador turbo", preco: 89.9 },
     ]);
 
-    const resultado = planejarFeed({
+    const result = planejarFeed({
       conteudo: feed,
       formato: "json",
       existentes: [
-        existente(),
-        // Sumiu do feed: continua na tabela, mas desativado.
-        existente({ id: "p-sumiu", id_externo: "SKU-9", nome: "Capa antiga" }),
+        existing(),
+
+        existing({ id: "p-sumiu", id_externo: "SKU-9", nome: "Capa antiga" }),
       ],
     });
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
 
-    expect(resumoDoPlano(resultado.plano)).toMatchObject({
+    expect(resumoDoPlano(result.plano)).toMatchObject({
       criar: 1,
       atualizar: 1,
       desativar: 1,
       inalterados: 0,
       erros: 0,
     });
-    expect(resultado.plano.criar[0]).toMatchObject({ id_externo: "SKU-2", preco_cents: 8_990 });
-    expect(resultado.plano.atualizar[0]).toMatchObject({ id: "p-existente", id_externo: "SKU-1" });
-    expect(resultado.plano.atualizar[0]!.campos.preco_cents).toBe(120_000);
-    // Desativar carrega o ID da LINHA — não há DELETE em lugar nenhum do plano.
-    expect(resultado.plano.desativar[0]).toMatchObject({ id: "p-sumiu", id_externo: "SKU-9" });
+    expect(result.plano.criar[0]).toMatchObject({ id_externo: "SKU-2", preco_cents: 8_990 });
+    expect(result.plano.atualizar[0]).toMatchObject({ id: "p-existente", id_externo: "SKU-1" });
+    expect(result.plano.atualizar[0]!.campos.preco_cents).toBe(120_000);
+
+    expect(result.plano.desativar[0]).toMatchObject({ id: "p-sumiu", id_externo: "SKU-9" });
   });
 
-  it("rodar de novo com o MESMO feed não cria, não atualiza e não desativa nada", () => {
-    const feed = feedDe([
+  it("rerunning the SAME feed creates, updates and disables nothing", () => {
+    const feed = feedOf([
       { id: "SKU-1", nome: "Fone Bluetooth", preco: "1.200,00", descricao: "Fone de ouvido sem fio" },
       { id: "SKU-2", nome: "Carregador turbo", preco: 89.9 },
     ]);
 
-    // O estado DEPOIS da rodada anterior: o preço já é o do feed, o novo já
-    // existe e o que saiu já está desativado.
-    const resultado = planejarFeed({
+
+
+    const result = planejarFeed({
       conteudo: feed,
       formato: "json",
       existentes: [
-        existente({ preco_cents: 120_000 }),
-        existente({ id: "p-novo", id_externo: "SKU-2", nome: "Carregador turbo", preco_cents: 8_990 }),
-        existente({ id: "p-sumiu", id_externo: "SKU-9", nome: "Capa antiga", ativo: false }),
+        existing({ preco_cents: 120_000 }),
+        existing({ id: "p-novo", id_externo: "SKU-2", nome: "Carregador turbo", preco_cents: 8_990 }),
+        existing({ id: "p-sumiu", id_externo: "SKU-9", nome: "Capa antiga", ativo: false }),
       ],
     });
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
 
-    expect(resumoDoPlano(resultado.plano)).toMatchObject({
+    expect(resumoDoPlano(result.plano)).toMatchObject({
       criar: 0,
       atualizar: 0,
       desativar: 0,
@@ -91,9 +91,9 @@ describe("planejarFeed: o plano da rodada", () => {
     });
   });
 
-  it("id externo repetido no feed: um entra, o outro vira erro — não duplica", () => {
-    const resultado = planejarFeed({
-      conteudo: feedDe([
+  it("repeated external ID in the feed: one enters, the other errors without duplication", () => {
+    const result = planejarFeed({
+      conteudo: feedOf([
         { id: "SKU-7", nome: "Película", preco: 19.9 },
         { id: "sku-7 ", nome: "Película (repetida)", preco: 29.9 },
       ]),
@@ -101,18 +101,18 @@ describe("planejarFeed: o plano da rodada", () => {
       existentes: [],
     });
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
 
-    expect(resultado.plano.criar).toHaveLength(1);
-    expect(resultado.plano.criar[0]).toMatchObject({ id_externo: "SKU-7", preco_cents: 1_990 });
-    expect(resultado.plano.errosPorItem).toHaveLength(1);
-    expect(resultado.plano.errosPorItem[0]!.motivo).toContain("external id repeated in the feed (\"sku-7\") — only the first one counts");
+    expect(result.plano.criar).toHaveLength(1);
+    expect(result.plano.criar[0]).toMatchObject({ id_externo: "SKU-7", preco_cents: 1_990 });
+    expect(result.plano.errosPorItem).toHaveLength(1);
+    expect(result.plano.errosPorItem[0]!.motivo).toContain("external id repeated in the feed (\"sku-7\") — only the first one counts");
   });
 
-  it("item sem id externo vira erro e a rodada NÃO aborta", () => {
-    const resultado = planejarFeed({
-      conteudo: feedDe([
+  it("missing external ID errors per item without aborting the round", () => {
+    const result = planejarFeed({
+      conteudo: feedOf([
         { nome: "Item sem código", preco: 10 },
         { id: "SKU-3", nome: "Cabo USB-C", preco: 25 },
       ]),
@@ -120,158 +120,158 @@ describe("planejarFeed: o plano da rodada", () => {
       existentes: [],
     });
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
 
-    expect(resultado.plano.criar).toHaveLength(1);
-    expect(resultado.plano.criar[0]!.id_externo).toBe("SKU-3");
-    expect(resultado.plano.errosPorItem).toHaveLength(1);
-    expect(resultado.plano.errosPorItem[0]!.motivo).toContain("item without an external id — the feed needs an identifier column");
+    expect(result.plano.criar).toHaveLength(1);
+    expect(result.plano.criar[0]!.id_externo).toBe("SKU-3");
+    expect(result.plano.errosPorItem).toHaveLength(1);
+    expect(result.plano.errosPorItem[0]!.motivo).toContain("item without an external id — the feed needs an identifier column");
   });
 
-  it("o produto que deu erro no feed NÃO é desativado — ele ainda está no feed", () => {
-    const resultado = planejarFeed({
-      conteudo: feedDe([{ id: "SKU-1", nome: "Fone Bluetooth", preco: "incompreensível" }]),
+  it("products with feed errors are NOT disabled because they remain in the feed", () => {
+    const result = planejarFeed({
+      conteudo: feedOf([{ id: "SKU-1", nome: "Fone Bluetooth", preco: "incompreensível" }]),
       formato: "json",
-      existentes: [existente()],
+      existentes: [existing()],
     });
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
 
-    expect(resultado.plano.errosPorItem).toHaveLength(1);
-    expect(resultado.plano.desativar).toHaveLength(0);
+    expect(result.plano.errosPorItem).toHaveLength(1);
+    expect(result.plano.desativar).toHaveLength(0);
   });
 
-  it("compara as fotos NA ORDEM e preço em centavos", () => {
-    const feed = feedDe([{ id: "SKU-1", nome: "Fone Bluetooth", preco: "1.000,00", fotos: FOTOS }]);
+  it("compares photos IN ORDER and prices in cents", () => {
+    const feed = feedOf([{ id: "SKU-1", nome: "Fone Bluetooth", preco: "1.000,00", fotos: PHOTOS }]);
 
-    const igual = planejarFeed({
+    const equal = planejarFeed({
       conteudo: feed,
       formato: "json",
-      existentes: [existente({ fotos: FOTOS })],
+      existentes: [existing({ fotos: PHOTOS })],
     });
-    expect(igual.ok && igual.plano.atualizar).toHaveLength(0);
+    expect(equal.ok && equal.plano.atualizar).toHaveLength(0);
 
-    const invertida = planejarFeed({
+    const inverted = planejarFeed({
       conteudo: feed,
       formato: "json",
-      existentes: [existente({ fotos: [...FOTOS].reverse() })],
+      existentes: [existing({ fotos: [...PHOTOS].reverse() })],
     });
-    expect(invertida.ok && invertida.plano.atualizar).toHaveLength(1);
-    expect(invertida.ok && invertida.plano.atualizar[0]!.mudou).toContain("fotos");
+    expect(inverted.ok && inverted.plano.atualizar).toHaveLength(1);
+    expect(inverted.ok && inverted.plano.atualizar[0]!.mudou).toContain("fotos");
   });
 
-  it("feed sem a coluna de foto não apaga a foto que a tela gravou", () => {
-    const resultado = planejarFeed({
-      conteudo: feedDe([{ id: "SKU-1", nome: "Fone Bluetooth", preco: "1.000,00" }]),
+  it("feeds without a photo column preserve screen-uploaded photos", () => {
+    const result = planejarFeed({
+      conteudo: feedOf([{ id: "SKU-1", nome: "Fone Bluetooth", preco: "1.000,00" }]),
       formato: "json",
-      existentes: [existente({ fotos: FOTOS })],
+      existentes: [existing({ fotos: PHOTOS })],
     });
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
-    expect(resultado.plano.atualizar).toHaveLength(0);
-    expect(resultado.plano.inalterados).toBe(1);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plano.atualizar).toHaveLength(0);
+    expect(result.plano.inalterados).toBe(1);
   });
 
-  it("le CSV com o mapeamento de colunas", () => {
+  it("reads CSV with column mapping", () => {
     const csv = [
       "codigo;nome;preco;fotos",
       "SKU-2;Carregador turbo;89,90;",
       "SKU-1;Fone Bluetooth;1.000,00;",
     ].join("\n");
 
-    const resultado = planejarFeed({ conteudo: csv, formato: "csv", existentes: [existente()] });
+    const result = planejarFeed({ conteudo: csv, formato: "csv", existentes: [existing()] });
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
-    expect(resumoDoPlano(resultado.plano)).toMatchObject({ criar: 1, atualizar: 0, inalterados: 1 });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(resumoDoPlano(result.plano)).toMatchObject({ criar: 1, atualizar: 0, inalterados: 1 });
   });
 
-  it("feed ilegível é recusa inteira, não catálogo vazio", () => {
-    const resultado = planejarFeed({ conteudo: "{isto não é json", formato: "json", existentes: [] });
+  it("unreadable feeds are rejected entirely, not treated as empty catalogs", () => {
+    const result = planejarFeed({ conteudo: "{isto não é json", formato: "json", existentes: [] });
 
-    expect(resultado.ok).toBe(false);
-    if (resultado.ok) return;
-    expect(resultado.motivo).toContain("JSON");
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.motivo).toContain("JSON");
   });
 
-  it("o mesmo preço escrito de outro jeito é o MESMO preço", () => {
-    const resultado = planejarFeed({
-      conteudo: feedDe([{ id: "SKU-1", nome: "Fone Bluetooth", preco: "R$ 1.000,00" }]),
+  it("differently formatted equal prices remain the SAME price", () => {
+    const result = planejarFeed({
+      conteudo: feedOf([{ id: "SKU-1", nome: "Fone Bluetooth", preco: "R$ 1.000,00" }]),
       formato: "json",
-      existentes: [existente()],
+      existentes: [existing()],
     });
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
-    expect(resultado.plano.atualizar).toHaveLength(0);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plano.atualizar).toHaveLength(0);
   });
 
-  it("feed válido e VAZIO não desativa nada", () => {
-    const resultado = planejarFeed({
+  it("valid EMPTY feeds disable nothing", () => {
+    const result = planejarFeed({
       conteudo: "[]",
       formato: "json",
-      existentes: [existente(), existente({ id: "p-2", id_externo: "SKU-2", nome: "Cabo" })],
+      existentes: [existing(), existing({ id: "p-2", id_externo: "SKU-2", nome: "Cabo" })],
     });
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
-    expect(resultado.plano.desativar).toHaveLength(0);
-    expect(resultado.plano.recusa).toContain("the feed didn't bring any recognizable item — no product was deactivated");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plano.desativar).toHaveLength(0);
+    expect(result.plano.recusa).toContain("the feed didn't bring any recognizable item — no product was deactivated");
   });
 
-  it("feed em que NENHUMA linha é reconhecível (coluna de id renomeada) também não desativa nada", () => {
-    const resultado = planejarFeed({
-      conteudo: feedDe([{ codigo_novo: "SKU-1", nome: "Fone", preco: 10 }]),
+  it("feeds with NO recognizable rows after ID-column renaming also disable nothing", () => {
+    const result = planejarFeed({
+      conteudo: feedOf([{ codigo_novo: "SKU-1", nome: "Fone", preco: 10 }]),
       formato: "json",
-      existentes: [existente()],
+      existentes: [existing()],
     });
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
-    expect(resultado.plano.desativar).toHaveLength(0);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plano.desativar).toHaveLength(0);
   });
 
-  it("controle: com UM item reconhecível, o que sumiu continua sendo desativado", () => {
-    const resultado = planejarFeed({
-      conteudo: feedDe([{ id: "SKU-1", nome: "Fone Bluetooth", preco: "1.000,00" }]),
+  it("control: with ONE recognizable item, missing products are still disabled", () => {
+    const result = planejarFeed({
+      conteudo: feedOf([{ id: "SKU-1", nome: "Fone Bluetooth", preco: "1.000,00" }]),
       formato: "json",
-      existentes: [existente(), existente({ id: "p-sumiu", id_externo: "SKU-9", nome: "Capa antiga" })],
+      existentes: [existing(), existing({ id: "p-sumiu", id_externo: "SKU-9", nome: "Capa antiga" })],
     });
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
-    expect(resultado.plano.desativar.map((p) => p.id)).toEqual(["p-sumiu"]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plano.desativar.map((p) => p.id)).toEqual(["p-sumiu"]);
   });
 
-  /** O TETO PROPORCIONAL: mais da metade dos ativos da fonte fora do feed = feed quebrado. */
-  const catalogo = (n: number) =>
-    Array.from({ length: n }, (_, i) => existente({ id: `p-${i}`, id_externo: `SKU-${i}`, nome: `Item ${i}` }));
-  const feedCom = (n: number) => feedDe(Array.from({ length: n }, (_, i) => ({ id: `SKU-${i}`, nome: `Item ${i}`, preco: "1.000,00" })));
 
-  it("feed que desativaria MAIS da metade (6 de 10) é recusado inteiro e não desativa nada", () => {
+  const catalog = (n: number) =>
+    Array.from({ length: n }, (_, i) => existing({ id: `p-${i}`, id_externo: `SKU-${i}`, nome: `Item ${i}` }));
+  const feedWith = (n: number) => feedOf(Array.from({ length: n }, (_, i) => ({ id: `SKU-${i}`, nome: `Item ${i}`, preco: "1.000,00" })));
+
+  it("feeds disabling MORE than half (6 of 10) are rejected entirely", () => {
     expect(MINIMO_PARA_O_TETO).toBe(10);
-    const resultado = planejarFeed({ conteudo: feedCom(4), formato: "json", existentes: catalogo(10) });
+    const result = planejarFeed({ conteudo: feedWith(4), formato: "json", existentes: catalog(10) });
 
-    expect(resultado.ok).toBe(true);
-    if (!resultado.ok) return;
-    expect(resultado.plano.desativar).toHaveLength(0);
-    expect(resultado.plano.recusa).toContain("6 of 10");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plano.desativar).toHaveLength(0);
+    expect(result.plano.recusa).toContain("6 of 10");
   });
 
-  it("controle: EXATAMENTE a metade (5 de 10) ainda desativa", () => {
-    const resultado = planejarFeed({ conteudo: feedCom(5), formato: "json", existentes: catalogo(10) });
+  it("control: EXACTLY half (5 of 10) still disables", () => {
+    const result = planejarFeed({ conteudo: feedWith(5), formato: "json", existentes: catalog(10) });
 
-    expect(resultado.ok && resultado.plano.recusa).toBe(null);
-    expect(resultado.ok && resultado.plano.desativar).toHaveLength(5);
+    expect(result.ok && result.plano.recusa).toBe(null);
+    expect(result.ok && result.plano.desativar).toHaveLength(5);
   });
 
-  it("abaixo do mínimo (3 de 4 ativos) a regra não vale: desativa", () => {
-    const resultado = planejarFeed({ conteudo: feedCom(1), formato: "json", existentes: catalogo(4) });
+  it("below the minimum (3 of 4 active products), the rule does not apply: disables", () => {
+    const result = planejarFeed({ conteudo: feedWith(1), formato: "json", existentes: catalog(4) });
 
-    expect(resultado.ok && resultado.plano.recusa).toBe(null);
-    expect(resultado.ok && resultado.plano.desativar).toHaveLength(3);
+    expect(result.ok && result.plano.recusa).toBe(null);
+    expect(result.ok && result.plano.desativar).toHaveLength(3);
   });
 });

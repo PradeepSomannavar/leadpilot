@@ -2,21 +2,21 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { countAs, sql, writeCountAs } from "./gov-helpers";
 
-// Namespace pela migration (0392), como manda meta-templates-rls.test.ts.
-const ORG_A = "0392aaaa-0000-4000-8000-000000000001";
+
+const ORG = "0392aaaa-0000-4000-8000-000000000001";
 const ORG_B = "0392bbbb-0000-4000-8000-000000000002";
-const USER_A = "0392aaaa-1111-4000-8000-000000000001";
+const USER = "0392aaaa-1111-4000-8000-000000000001";
 const USER_B = "0392bbbb-1111-4000-8000-000000000002";
-const SESS_A = "0392aaaa-2222-4000-8000-000000000001";
+const SESS = "0392aaaa-2222-4000-8000-000000000001";
 const SESS_B = "0392bbbb-2222-4000-8000-000000000002";
-const CT_A = "0392aaaa-3333-4000-8000-000000000001";
+const CT = "0392aaaa-3333-4000-8000-000000000001";
 const CT_B = "0392bbbb-3333-4000-8000-000000000002";
-const CV_A = "0392aaaa-4444-4000-8000-000000000001";
+const CV = "0392aaaa-4444-4000-8000-000000000001";
 const CV_B = "0392bbbb-4444-4000-8000-000000000002";
-const DM_A = "0392aaaa-5555-4000-8000-000000000001";
+const DM = "0392aaaa-5555-4000-8000-000000000001";
 const DM_B = "0392bbbb-5555-4000-8000-000000000002";
 
-function semear(org: string, user: string, sess: string, ct: string, cv: string, dm: string, tag: string): string {
+function seed(org: string, user: string, sess: string, ct: string, cv: string, dm: string, tag: string): string {
   return `
     insert into auth.users (id, email) values ('${user}', 'dm-${tag}@invariant.test')
       on conflict (id) do nothing;
@@ -46,66 +46,66 @@ function semear(org: string, user: string, sess: string, ct: string, cv: string,
 
 beforeAll(() => {
   sql(
-    semear(ORG_A, USER_A, SESS_A, CT_A, CV_A, DM_A, "a") +
-      semear(ORG_B, USER_B, SESS_B, CT_B, CV_B, DM_B, "b"),
+    seed(ORG, USER, SESS, CT, CV, DM, "a") +
+      seed(ORG_B, USER_B, SESS_B, CT_B, CV_B, DM_B, "b"),
   );
 });
 
-describe.each(["demandas", "demanda_conversas"] as const)("RLS de %s", (tabela) => {
-  it("controle positivo: cada usuário lê a linha da PRÓPRIA organização", () => {
-    // Sem isto, um zero abaixo poderia ser falta de linha ou de privilégio, não RLS.
+describe.each(["demandas", "demanda_conversas"] as const)("RLS de %s", (table) => {
+  it("positive control: each user reads their OWN organization's line", () => {
+
     expect(
-      countAs(USER_A, `select count(*) from public.${tabela} where organization_id = '${ORG_A}';`),
+      countAs(USER, `select count(*) from public.${table} where organization_id = '${ORG}';`),
     ).toBe(1);
     expect(
-      countAs(USER_B, `select count(*) from public.${tabela} where organization_id = '${ORG_B}';`),
+      countAs(USER_B, `select count(*) from public.${table} where organization_id = '${ORG_B}';`),
     ).toBe(1);
   });
 
-  it("usuário de A NÃO lê nada de B, e o de B nada de A", () => {
+  it("user A does NOT read anything from B, and user B reads nothing from A", () => {
     expect(
-      countAs(USER_A, `select count(*) from public.${tabela} where organization_id = '${ORG_B}';`),
+      countAs(USER, `select count(*) from public.${table} where organization_id = '${ORG_B}';`),
     ).toBe(0);
     expect(
-      countAs(USER_B, `select count(*) from public.${tabela} where organization_id = '${ORG_A}';`),
+      countAs(USER_B, `select count(*) from public.${table} where organization_id = '${ORG}';`),
     ).toBe(0);
   });
 
-  it("usuário de A NÃO altera nem apaga a linha de B", () => {
+  it("A's user DOES NOT change or delete B's line", () => {
     expect(
       writeCountAs(
-        USER_A,
-        `update public.${tabela} set organization_id = organization_id where organization_id = '${ORG_B}'`,
+        USER,
+        `update public.${table} set organization_id = organization_id where organization_id = '${ORG_B}'`,
       ),
     ).toBe(0);
     expect(
-      writeCountAs(USER_A, `delete from public.${tabela} where organization_id = '${ORG_B}'`),
+      writeCountAs(USER, `delete from public.${table} where organization_id = '${ORG_B}'`),
     ).toBe(0);
     expect(
-      countAs(USER_B, `select count(*) from public.${tabela} where organization_id = '${ORG_B}';`),
+      countAs(USER_B, `select count(*) from public.${table} where organization_id = '${ORG_B}';`),
     ).toBe(1);
   });
 });
 
-describe("o lado `with check`: usuário de A NÃO escreve COM o organization_id de B", () => {
+describe("the `with check` side: A's user DOES NOT write WITH B's organization_id", () => {
   it("demandas", () => {
     expect(
       writeCountAs(
-        USER_A,
+        USER,
         `insert into public.demandas (organization_id, contact_id, origem, estado, dono_kind)
            values ('${ORG_B}', '${CT_B}', 'manual', 'aberta', 'ia')`,
       ),
     ).toBe(0);
   });
 
-  it("demanda_conversas", () => {
-    // A demanda e a conversa são de B: o vínculo novo só pode ser recusado pela
-    // policy. O par (DM_B, CV_A) não existe, então não há conflito de chave.
+  it("demand_conversations", () => {
+
+
     expect(
       writeCountAs(
-        USER_A,
+        USER,
         `insert into public.demanda_conversas (organization_id, demanda_id, conversation_id)
-           values ('${ORG_B}', '${DM_B}', '${CV_A}')`,
+           values ('${ORG_B}', '${DM_B}', '${CV}')`,
       ),
     ).toBe(0);
   });

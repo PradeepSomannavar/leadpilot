@@ -15,33 +15,33 @@ describe("conversaFicaComQuemAtendeu", () => {
     ["false", { routing: { conversation_stays_with_attendant: false } }],
     ["texto \"true\"", { routing: { conversation_stays_with_attendant: "true" } }],
     ["1", { routing: { conversation_stays_with_attendant: 1 } }],
-  ])("desligado com %s", (_nome, settings) => {
+  ])("turned off with %s", (name, settings) => {
     expect(conversaFicaComQuemAtendeu(settings)).toBe(false);
   });
 
-  it("liga só com o booleano true em settings.routing", () => {
+  it("only connects with the boolean true in settings.routing", () => {
     expect(
       conversaFicaComQuemAtendeu({ routing: { conversation_stays_with_attendant: true } }),
     ).toBe(true);
   });
 
-  it("o padrão do schema é desligado", () => {
+  it("the schema default is turned off", () => {
     expect(routingConfigSchema.parse({}).conversation_stays_with_attendant).toBe(false);
   });
 });
 
-describe("mesclarSettingsDeAtendimento preserva o ajuste", () => {
-  const ligado = { routing: { ...routingConfigSchema.parse({}), conversation_stays_with_attendant: true } };
+describe("mergeAtendimentoSettings preserves the setting", () => {
+  const enabled = { routing: { ...routingConfigSchema.parse({}), conversation_stays_with_attendant: true } };
 
-  it("cliente antigo que não manda a chave não desliga o ajuste por omissão", () => {
+  it("old customer who does not send the key does not turn off the default setting", () => {
     const input = atendimentoConfigPatchSchema.parse({ mode: "round_robin" });
-    const { settings } = mesclarSettingsDeAtendimento(ligado, input);
+    const { settings } = mesclarSettingsDeAtendimento(enabled, input);
     expect(conversaFicaComQuemAtendeu(settings)).toBe(true);
   });
 
-  it("mandar false desliga, mandar true liga", () => {
+  it("sending false turns it off, sending true turns it on", () => {
     const off = mesclarSettingsDeAtendimento(
-      ligado,
+      enabled,
       atendimentoConfigPatchSchema.parse({ mode: "manual", conversation_stays_with_attendant: false }),
     );
     expect(conversaFicaComQuemAtendeu(off.settings)).toBe(false);
@@ -52,7 +52,7 @@ describe("mesclarSettingsDeAtendimento preserva o ajuste", () => {
     expect(conversaFicaComQuemAtendeu(on.settings)).toBe(true);
   });
 
-  it("empresa que nunca mexeu continua desligada depois de salvar outra coisa", () => {
+  it("company that never changed remains offline after saving something else", () => {
     const { settings } = mesclarSettingsDeAtendimento(
       {},
       atendimentoConfigPatchSchema.parse({ mode: "manual" }),

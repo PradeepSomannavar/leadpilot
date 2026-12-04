@@ -1,5 +1,5 @@
-/** O vínculo de canal é limitado pelo banco, mesmo com service_role. Avisos têm
- * ciclo completo: dedup, resolução após cancelamento/vencimento/desativação. */
+
+
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -40,8 +40,8 @@ beforeAll(() => {
     insert into auth.users(id,email) values('${USER}','remetente-manager@invariant.test');
     insert into user_organizations(user_id,organization_id,role) values('${USER}','${A}','manager');`);
 });
-describe("configuração de remetente em banco real", () => {
-  it("legado nasce nulo, canal da mesma organização persiste e nulo permite voltar", () => {
+describe("sender configuration in real bank", () => {
+  it("legacy is born null, channel from the same organization persists and null allows return", () => {
     expect(
       sql(`select reminder_channel_session_id is null from calendar_event_types where id='${T}'`),
     ).toBe("t");
@@ -51,7 +51,7 @@ describe("configuração de remetente em banco real", () => {
     ).toBe(C);
     sql(`update calendar_event_types set reminder_channel_session_id=null where id='${T}';`);
   });
-  it("service_role também não consegue associar canal de outra organização", () => {
+  it("service_role also cannot associate channel from another organization", () => {
     expect(() =>
       sql(
         `begin; set role service_role; update calendar_event_types set reminder_channel_session_id='${D}' where id='${T}'; commit;`,
@@ -61,7 +61,7 @@ describe("configuração de remetente em banco real", () => {
       sql(`select reminder_channel_session_id is null from calendar_event_types where id='${T}'`),
     ).toBe("t");
   });
-  it("manager grava sua configuração pela RLS; outra organização permanece invisível", () => {
+  it("manager writes its configuration via RLS; another organization remains invisible", () => {
     const out =
       sql(`begin; set role authenticated; select set_config('request.jwt.claims','{"sub":"${USER}"}',true);
       update calendar_event_types set reminder_channel_session_id='${C}' where id='${T}' returning reminder_channel_session_id;
@@ -69,8 +69,8 @@ describe("configuração de remetente em banco real", () => {
     expect(out).toContain(C);
     expect(out).toContain("\n0\n");
   });
-  it("reaplicação substitui a FK antiga sem apagar a configuração existente", () => {
-    // Reproduz a prévia anterior do PR, que instalava NO ACTION.
+  it("reapplication replaces the old FK without erasing the existing configuration", () => {
+
     sql(`alter table calendar_event_types drop constraint calendar_event_types_reminder_channel_org_fkey;
       alter table calendar_event_types add constraint calendar_event_types_reminder_channel_org_fkey
       foreign key (organization_id, reminder_channel_session_id)
@@ -90,31 +90,31 @@ describe("configuração de remetente em banco real", () => {
       and conrelid='calendar_event_types'::regclass`),
     ).toContain("ON DELETE SET NULL (reminder_channel_session_id)");
   });
-  it("excluir um canal limpa só o vínculo, preserva o serviço e não afeta outra organização", () => {
-    const removido = "ca110009-0000-4000-8000-000000000007";
-    const tipo = "ca110009-0000-4000-8000-000000000008";
-    const outroTipo = "ca110009-0000-4000-8000-000000000009";
+  it("Deleting a channel only clears the link, preserves the service and does not affect another organization", () => {
+    const removed = "ca110009-0000-4000-8000-000000000007";
+    const type = "ca110009-0000-4000-8000-000000000008";
+    const otherType = "ca110009-0000-4000-8000-000000000009";
     sql(`insert into channel_sessions(id,organization_id,webhook_secret_encrypted,waha_session_name)
-      values('${removido}','${A}','fixture','fixture-removivel');
+      values('${removed}','${A}','fixture','fixture-removivel');
       insert into calendar_event_types(id,organization_id,name,slug,reminder_channel_session_id,
         reminder_enabled,duration_minutes,default_price_cents) values
-      ('${tipo}','${A}','Serviço preservado','servico-preservado','${removido}',true,45,12345),
-      ('${outroTipo}','${B}','Outro serviço','outro-servico','${D}',true,30,54321);
-      begin; delete from channel_sessions where id='${removido}' and organization_id='${A}'; commit;`);
+      ('${type}','${A}','Serviço preservado','servico-preservado','${removed}',true,45,12345),
+      ('${otherType}','${B}','Outro serviço','outro-servico','${D}',true,30,54321);
+      begin; delete from channel_sessions where id='${removed}' and organization_id='${A}'; commit;`);
     expect(
       sql(`select organization_id,reminder_channel_session_id is null,name,
-      reminder_enabled,duration_minutes,default_price_cents from calendar_event_types where id='${tipo}'`),
+      reminder_enabled,duration_minutes,default_price_cents from calendar_event_types where id='${type}'`),
     ).toBe(`${A}|t|Serviço preservado|t|45|12345`);
-    expect(sql(`select count(*) from channel_sessions where id='${removido}'`)).toBe("0");
+    expect(sql(`select count(*) from channel_sessions where id='${removed}'`)).toBe("0");
     expect(
       sql(`select reminder_channel_session_id from calendar_event_types where id='${T}'`),
     ).toBe(C);
     expect(
       sql(`select organization_id,reminder_channel_session_id,reminder_enabled,default_price_cents
-      from calendar_event_types where id='${outroTipo}'`),
+      from calendar_event_types where id='${otherType}'`),
     ).toBe(`${B}|${D}|t|54321`);
   });
-  it("aviso duplicado é recusado atomicamente, mas pode reabrir após resolução", () => {
+  it("Duplicate warning is atomically declined, but may reopen after resolution", () => {
     sql(
       `insert into agent_inbox_items(organization_id,kind,title,ref_kind,ref_id) values('${A}','other','Canal pendente','agenda_reminder_sender','${T}');`,
     );
@@ -129,7 +129,7 @@ describe("configuração de remetente em banco real", () => {
       sql(`select count(*) from agent_inbox_items where ref_id='${T}' and status='open'`),
     ).toBe("1");
   });
-  it("limpeza fecha cancelados, vencidos, apagados e tipo desligado; preserva o válido", () => {
+  it("cleaning closes canceled, expired, deleted and type off; preserves the valid", () => {
     sql(`insert into calendar_appointments(organization_id,event_type_id,title,starts_at,ends_at,status)
       values ('${A}','${T}','válido',now()+interval '2 days',now()+interval '2 days 1 hour','confirmed'),
       ('${A}','${T}','cancelado',now()+interval '2 days',now()+interval '2 days 1 hour','confirmed'),
@@ -152,7 +152,7 @@ describe("configuração de remetente em banco real", () => {
       ),
     ).toBe("0");
   });
-  it("limpeza global não fica exposta a membros ou anônimos", () => {
+  it("global cleanup is not exposed to members or anonymous", () => {
     expect(
       sql(
         `select has_function_privilege('anon','public.fn_resolver_avisos_de_lembrete_expirados()','execute'),has_function_privilege('authenticated','public.fn_resolver_avisos_de_lembrete_expirados()','execute'),has_function_privilege('service_role','public.fn_resolver_avisos_de_lembrete_expirados()','execute')`,
@@ -161,8 +161,8 @@ describe("configuração de remetente em banco real", () => {
   });
 });
 
-describe("integrações do vínculo novo", () => {
-  it("anonimização fecha o aviso e remove o ponteiro de identidade", () => {
+describe("new link integrations", () => {
+  it("anonymization closes the warning and removes the identity pointer", () => {
     sql(`do $$ declare c uuid; a uuid; begin
       insert into contacts(organization_id,name,phone_number) values('${A}','Pessoa fictícia','+5500000000000') returning id into c;
       insert into calendar_appointments(organization_id,event_type_id,contact_id,title,starts_at,ends_at)
@@ -177,7 +177,7 @@ describe("integrações do vínculo novo", () => {
       ),
     ).toBe("resolved|t|Contato anonimizado.");
   });
-  it("exclusão da organização não é bloqueada pela referência entre suas próprias tabelas", () => {
+  it("Organization deletion is not blocked by reference between your own tables", () => {
     expect(() =>
       sql(`do $$ declare o uuid; c uuid; begin
       insert into organizations(slug,legal_name,display_name) values('lembrete-remetente-apagavel','Apagável','Apagável') returning id into o;

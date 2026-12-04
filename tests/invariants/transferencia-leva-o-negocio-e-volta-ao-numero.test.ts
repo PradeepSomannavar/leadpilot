@@ -4,12 +4,12 @@ import { lastLine, sql } from "./gov-helpers";
 
 const ORG = "eeeeeeee-0000-4000-8000-000000000001";
 
-const A = "eeeeeeee-1111-4000-8000-000000000001"; // atendente dono do card
-const B = "eeeeeeee-1111-4000-8000-000000000002"; // atendente que recebe
-const ADMIN = "eeeeeeee-1111-4000-8000-000000000003"; // responde por X e por Y
-const L = "eeeeeeee-1111-4000-8000-000000000004"; // responde só por Y
+const A = "eeeeeeee-1111-4000-8000-000000000001";
+const B = "eeeeeeee-1111-4000-8000-000000000002";
+const ADMIN = "eeeeeeee-1111-4000-8000-000000000003";
+const L = "eeeeeeee-1111-4000-8000-000000000004";
 
-/** Os números. X é o de origem; Y é o do colega; Z é o número próprio de B. */
+
 const S_X = "eeeeeeee-2222-4000-8000-000000000001";
 const S_Y = "eeeeeeee-2222-4000-8000-000000000002";
 const S_Z = "eeeeeeee-2222-4000-8000-000000000003";
@@ -17,9 +17,9 @@ const P_X = "eeeeeeee-7777-4000-8000-000000000001";
 const P_Y = "eeeeeeee-7777-4000-8000-000000000002";
 
 const PIPELINE = "eeeeeeee-5555-4000-8000-000000000001";
-const ETAPA = "eeeeeeee-5555-4000-8000-000000000002";
+const STAGE = "eeeeeeee-5555-4000-8000-000000000002";
 
-/** Um contato por caso: um caso não contamina o outro (1 conversa por par). */
+
 const CT = {
   dono: "eeeeeeee-3333-4000-8000-000000000001",
   naoDono: "eeeeeeee-3333-4000-8000-000000000002",
@@ -46,62 +46,62 @@ const NEG = {
   semDono: "eeeeeeee-6666-4000-8000-000000000003",
 } as const;
 
-function donoDaConversa(conversa: string): string {
+function ownerOfConversation(conversation: string): string {
   return lastLine(
-    sql(`select coalesce(assigned_to_user_id::text, 'SEM_DONO') from public.conversations where id = '${conversa}';`),
+    sql(`select coalesce(assigned_to_user_id::text, 'SEM_DONO') from public.conversations where id = '${conversation}';`),
   );
 }
 
-function numeroDaConversa(conversa: string): string {
-  return lastLine(sql(`select channel_session_id::text from public.conversations where id = '${conversa}';`));
+function numberOfConversation(conversation: string): string {
+  return lastLine(sql(`select channel_session_id::text from public.conversations where id = '${conversation}';`));
 }
 
-function donoDoNegocio(negocio: string): string {
+function ownerOfDeal(deal: string): string {
   return lastLine(
-    sql(`select coalesce(owner_user_id::text, 'SEM_DONO') from public.crm_leads where id = '${negocio}';`),
+    sql(`select coalesce(owner_user_id::text, 'SEM_DONO') from public.crm_leads where id = '${deal}';`),
   );
 }
 
-function numeroDaTransferencia(conversa: string, para: string): string {
+function numberOfTransfer(conversation: string, to: string): string {
   return lastLine(
     sql(`set role service_role;
-      select coalesce(public.fn_numero_da_transferencia('${ORG}', '${conversa}', '${para}')::text, 'FICA');`),
+      select coalesce(public.fn_numero_da_transferencia('${ORG}', '${conversation}', '${to}')::text, 'FICA');`),
   );
 }
 
-function previaDoNegocio(como: string | null, conversa: string, para: string): string {
-  const sessao =
-    como === null
+function previewOfDeal(how: string | null, conversation: string, to: string): string {
+  const session =
+    how === null
       ? "set role service_role;"
-      : `set role authenticated;\n select set_config('request.jwt.claims', '{"sub":"${como}"}', false);`;
+      : `set role authenticated;\n select set_config('request.jwt.claims', '{"sub":"${how}"}', false);`;
   return lastLine(
-    sql(`${sessao}
+    sql(`${session}
       select coalesce(tem_negocio::text, 'SEM_LINHA') || '|' || coalesce(leva::text, '-') || '|'
              || coalesce(dono_user_id::text, 'SEM_DONO')
-        from public.fn_previa_do_negocio_na_transferencia('${ORG}', '${conversa}', '${para}');`),
+        from public.fn_previa_do_negocio_na_transferencia('${ORG}', '${conversation}', '${to}');`),
   );
 }
 
-/** A chamada da rota de transferência (sessão de pessoa), com a assinatura de 6. */
-function atribui(p: { como: string | null; conversa: string; para: string }): void {
-  const sessao =
+
+function assign(p: { como: string | null; conversa: string; para: string }): void {
+  const session =
     p.como === null
       ? "set role service_role;"
       : `set role authenticated;\n select set_config('request.jwt.claims', '{"sub":"${p.como}"}', false);`;
-  sql(`${sessao}
+  sql(`${session}
     select public.fn_conversation_assign('${ORG}', '${p.conversa}', '${p.para}', 'transfer', null, false);`);
 }
 
-function conversaNova(id: string, contato: string, dono: string | null, sessao: string): void {
+function conversationNew(id: string, contact: string, owner: string | null, session: string): void {
   sql(`
     insert into public.conversations
       (id, organization_id, contact_id, channel_session_id, status, assigned_to_user_id, assigned_at)
-    values ('${id}', '${ORG}', '${contato}', '${sessao}', '${dono ? "claimed" : "open"}',
-            ${dono ? `'${dono}'` : "null"}, ${dono ? "now()" : "null"});
+    values ('${id}', '${ORG}', '${contact}', '${session}', '${owner ? "claimed" : "open"}',
+            ${owner ? `'${owner}'` : "null"}, ${owner ? "now()" : "null"});
   `);
 }
 
-function mensagem(p: {
+function message(p: {
   id: string;
   conversa: string;
   contato: string;
@@ -118,12 +118,12 @@ function mensagem(p: {
   `);
 }
 
-function negocioNovo(id: string, contato: string, dono: string | null): void {
+function dealNew(id: string, contact: string, owner: string | null): void {
   sql(`
     insert into public.crm_leads
       (id, organization_id, pipeline_id, stage_id, title, contact_id, status, owner_user_id, owner_kind)
-    values ('${id}', '${ORG}', '${PIPELINE}', '${ETAPA}', 'Negócio do caso #4312', '${contato}', 'open',
-            ${dono ? `'${dono}'` : "null"}, ${dono ? "'user'" : "null"});
+    values ('${id}', '${ORG}', '${PIPELINE}', '${STAGE}', 'Negócio do caso #4312', '${contact}', 'open',
+            ${owner ? `'${owner}'` : "null"}, ${owner ? "'user'" : "null"});
   `);
 }
 
@@ -182,7 +182,7 @@ beforeAll(() => {
     on conflict (id) do nothing;
 
     insert into public.crm_stages (id, organization_id, pipeline_id, name, slug, position) values
-      ('${ETAPA}', '${ORG}', '${PIPELINE}', 'Novo', 'novo-transferencia-leva', 1000)
+      ('${STAGE}', '${ORG}', '${PIPELINE}', 'Novo', 'novo-transferencia-leva', 1000)
     on conflict (id) do nothing;
 
     insert into public.contacts (id, organization_id, display_name, phone_number) values
@@ -196,17 +196,17 @@ beforeAll(() => {
     on conflict (id) do nothing;
   `);
 
-  // Caso 1 — A é dona da conversa E do card; transfere para B em `own`.
-  conversaNova(CONV.dono, CT.dono, A, S_X);
-  negocioNovo(NEG.dono, CT.dono, A);
 
-  // Caso 2 — A transfere, mas o card é do ADMIN: a regra de permissão continua
-  // valendo, e a prévia é quem conta isso ao diálogo.
-  conversaNova(CONV.naoDono, CT.naoDono, A, S_X);
-  negocioNovo(NEG.doAdmin, CT.naoDono, ADMIN);
+  conversationNew(CONV.dono, CT.dono, A, S_X);
+  dealNew(NEG.dono, CT.dono, A);
 
-  conversaNova(CONV.devolucao, CT.devolucao, null, S_X);
-  mensagem({
+
+
+  conversationNew(CONV.naoDono, CT.naoDono, A, S_X);
+  dealNew(NEG.doAdmin, CT.naoDono, ADMIN);
+
+  conversationNew(CONV.devolucao, CT.devolucao, null, S_X);
+  message({
     id: "eeeeeeee-8888-4000-8000-000000000001",
     conversa: CONV.devolucao,
     contato: CT.devolucao,
@@ -220,7 +220,7 @@ beforeAll(() => {
            status = 'claimed'
      where id = '${CONV.devolucao}';
   `);
-  mensagem({
+  message({
     id: "eeeeeeee-8888-4000-8000-000000000002",
     conversa: CONV.devolucao,
     contato: CT.devolucao,
@@ -229,9 +229,9 @@ beforeAll(() => {
     quando: "now() - interval '1 hour'",
   });
 
-  // Caso 4 (lado oposto) — a última entrada do cliente é no número ATUAL.
-  conversaNova(CONV.entradaAtual, CT.entradaAtual, L, S_Y);
-  mensagem({
+
+  conversationNew(CONV.entradaAtual, CT.entradaAtual, L, S_Y);
+  message({
     id: "eeeeeeee-8888-4000-8000-000000000003",
     conversa: CONV.entradaAtual,
     contato: CT.entradaAtual,
@@ -240,10 +240,10 @@ beforeAll(() => {
     quando: "now() - interval '30 minutes'",
   });
 
-  // Caso 5 (lado oposto) — transferência comum: o destino tem número próprio,
-  // e a última entrada do cliente é num número de que ele não é responsável.
-  conversaNova(CONV.primeiroNumero, CT.primeiroNumero, A, S_X);
-  mensagem({
+
+
+  conversationNew(CONV.primeiroNumero, CT.primeiroNumero, A, S_X);
+  message({
     id: "eeeeeeee-8888-4000-8000-000000000004",
     conversa: CONV.primeiroNumero,
     contato: CT.primeiroNumero,
@@ -260,13 +260,13 @@ beforeAll(() => {
     on conflict do nothing;
   `);
 
-  // Caso 6 (lado oposto) — contato SEM negócio aberto: a prévia não inventa card.
-  conversaNova(CONV.semNegocio, CT.semNegocio, A, S_X);
 
-  // Caso 7 — o card aberto do contato está SEM responsável. Em `own`, o agente
-  // não enxerga card sem dono, e a escrita da transferência o pula.
-  conversaNova(CONV.cardSemDono, CT.cardSemDono, A, S_X);
-  negocioNovo(NEG.semDono, CT.cardSemDono, null);
+  conversationNew(CONV.semNegocio, CT.semNegocio, A, S_X);
+
+
+
+  conversationNew(CONV.cardSemDono, CT.cardSemDono, A, S_X);
+  dealNew(NEG.semDono, CT.cardSemDono, null);
 });
 
 afterAll(() => {
@@ -288,80 +288,80 @@ afterAll(() => {
   `);
 });
 
-describe("#4312 — a transferência leva o que anda junto", () => {
-  it("defeito 1, o caminho escolhido: o DONO do card transfere em `own` e o negócio vai junto", () => {
-    expect(donoDaConversa(CONV.dono)).toBe(A);
-    expect(donoDoNegocio(NEG.dono)).toBe(A);
-    // A prévia do diálogo, ANTES da troca: o negócio acompanha.
-    expect(previaDoNegocio(A, CONV.dono, B)).toBe(`true|true|${A}`);
+describe("#4312 — transfer takes what goes with it", () => {
+  it("defect 1, the chosen path: the card OWNER transfers in `own` and the deal goes along", () => {
+    expect(ownerOfConversation(CONV.dono)).toBe(A);
+    expect(ownerOfDeal(NEG.dono)).toBe(A);
 
-    atribui({ como: A, conversa: CONV.dono, para: B });
+    expect(previewOfDeal(A, CONV.dono, B)).toBe(`true|true|${A}`);
 
-    const evento = lastLine(
+    assign({ como: A, conversa: CONV.dono, para: B });
+
+    const event = lastLine(
       sql(`select from_user_id::text || '>' || to_user_id::text
              from public.conversation_assignment_events
             where conversation_id = '${CONV.dono}' and reason = 'transfer'
             order by created_at desc limit 1;`),
     );
-    expect(evento).toBe(`${A}>${B}`);
-    expect(donoDaConversa(CONV.dono)).toBe(B);
-    // O defeito da issue: aqui o card ficava com A.
-    expect(donoDoNegocio(NEG.dono)).toBe(B);
+    expect(event).toBe(`${A}>${B}`);
+    expect(ownerOfConversation(CONV.dono)).toBe(B);
+
+    expect(ownerOfDeal(NEG.dono)).toBe(B);
   });
 
-  it("defeito 1, o outro caminho: quem NÃO é dono não leva o card — e a prévia diz com quem ele fica", () => {
-    expect(donoDoNegocio(NEG.doAdmin)).toBe(ADMIN);
-    // `leva = false` e o dono NOMEADO: é o que o diálogo usa para avisar que o
-    // negócio continua com outra pessoa (nunca o silêncio).
-    expect(previaDoNegocio(A, CONV.naoDono, B)).toBe(`true|false|${ADMIN}`);
+  it("defect 1, the other way: whoever is NOT the owner doesn't get the card — and the preview tells you who it ends up with", () => {
+    expect(ownerOfDeal(NEG.doAdmin)).toBe(ADMIN);
 
-    atribui({ como: A, conversa: CONV.naoDono, para: B });
 
-    expect(donoDaConversa(CONV.naoDono)).toBe(B);
-    expect(donoDoNegocio(NEG.doAdmin)).toBe(ADMIN);
+    expect(previewOfDeal(A, CONV.naoDono, B)).toBe(`true|false|${ADMIN}`);
+
+    assign({ como: A, conversa: CONV.naoDono, para: B });
+
+    expect(ownerOfConversation(CONV.naoDono)).toBe(B);
+    expect(ownerOfDeal(NEG.doAdmin)).toBe(ADMIN);
   });
 
-  it("defeito 2: devolver a conversa escolhe o número da última entrada do cliente, não o do colega", () => {
-    expect(numeroDaConversa(CONV.devolucao)).toBe(S_Y);
-    expect(numeroDaTransferencia(CONV.devolucao, ADMIN)).toBe(S_X);
+  it("defect 2: returning the conversation chooses the number of the customer's last entry, not the colleague's", () => {
+    expect(numberOfConversation(CONV.devolucao)).toBe(S_Y);
+    expect(numberOfTransfer(CONV.devolucao, ADMIN)).toBe(S_X);
 
-    atribui({ como: L, conversa: CONV.devolucao, para: ADMIN });
+    assign({ como: L, conversa: CONV.devolucao, para: ADMIN });
 
-    expect(donoDaConversa(CONV.devolucao)).toBe(ADMIN);
-    // O cliente falou por último em X: a conversa volta para X.
-    expect(numeroDaConversa(CONV.devolucao)).toBe(S_X);
+    expect(ownerOfConversation(CONV.devolucao)).toBe(ADMIN);
+
+    expect(numberOfConversation(CONV.devolucao)).toBe(S_X);
   });
 
-  it("lado oposto: com a última entrada no número ATUAL, a conversa não muda de número", () => {
-    expect(numeroDaTransferencia(CONV.entradaAtual, ADMIN)).toBe("FICA");
+  it("opposite side: with the last entry on the CURRENT number, the conversation does not change number", () => {
+    expect(numberOfTransfer(CONV.entradaAtual, ADMIN)).toBe("FICA");
 
-    atribui({ como: L, conversa: CONV.entradaAtual, para: ADMIN });
+    assign({ como: L, conversa: CONV.entradaAtual, para: ADMIN });
 
-    expect(donoDaConversa(CONV.entradaAtual)).toBe(ADMIN);
-    expect(numeroDaConversa(CONV.entradaAtual)).toBe(S_Y);
+    expect(ownerOfConversation(CONV.entradaAtual)).toBe(ADMIN);
+    expect(numberOfConversation(CONV.entradaAtual)).toBe(S_Y);
   });
 
-  it("lado oposto: a transferência comum continua escolhendo o número do destino (regra da 9039)", () => {
-    expect(numeroDaTransferencia(CONV.primeiroNumero, B)).toBe(S_Z);
+  it("opposite side: common transfer continues to choose the destination number (9039 rule)", () => {
+    expect(numberOfTransfer(CONV.primeiroNumero, B)).toBe(S_Z);
 
-    atribui({ como: A, conversa: CONV.primeiroNumero, para: B });
+    assign({ como: A, conversa: CONV.primeiroNumero, para: B });
 
-    expect(donoDaConversa(CONV.primeiroNumero)).toBe(B);
-    expect(numeroDaConversa(CONV.primeiroNumero)).toBe(S_Z);
+    expect(ownerOfConversation(CONV.primeiroNumero)).toBe(B);
+    expect(numberOfConversation(CONV.primeiroNumero)).toBe(S_Z);
   });
 
-  it("card sem responsável: a prévia diz o que a escrita faz (prova de tela do #4530, item 2c)", () => {
-    // Antes do conserto, a prévia dizia `leva = true` ("vai junto") e a escrita
-    // pulava o card: o diálogo prometia o que a transferência não fazia.
-    expect(previaDoNegocio(A, CONV.cardSemDono, B)).toBe("true|false|SEM_DONO");
+  it("card without guardian: the preview tells what the writing does (screenshot of #4530, item 2c)", () => {
 
-    atribui({ como: A, conversa: CONV.cardSemDono, para: B });
 
-    expect(donoDaConversa(CONV.cardSemDono)).toBe(B);
-    expect(donoDoNegocio(NEG.semDono)).toBe("SEM_DONO");
+    expect(previewOfDeal(A, CONV.cardSemDono, B)).toBe("true|false|SEM_DONO");
+
+    assign({ como: A, conversa: CONV.cardSemDono, para: B });
+
+    expect(ownerOfConversation(CONV.cardSemDono)).toBe(B);
+    expect(ownerOfDeal(NEG.semDono)).toBe("SEM_DONO");
   });
 
-  it("a prévia não inventa negócio para contato sem card aberto", () => {
-    expect(previaDoNegocio(A, CONV.semNegocio, B)).toBe("false|false|SEM_DONO");
+  it("the preview does not invent business for contact without an open card", () => {
+    expect(previewOfDeal(A, CONV.semNegocio, B)).toBe("false|false|SEM_DONO");
   });
 });

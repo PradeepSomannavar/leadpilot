@@ -1,7 +1,4 @@
-/**
- * O ROTEADOR, PERGUNTADO AO JEV — a terceira tarefa dele, a segunda no turno do
- * agente (`lib/agent-engine/agent/resolve-turn-agent.ts`).
- */
+
 import type pg from "pg";
 
 import type { IntentVerdict } from "@/lib/agent-engine/agent/intent-classifier";
@@ -27,137 +24,122 @@ import { codigoDoErroDoJev } from "./textos";
 
 export { MEMBROS_NO_MAXIMO } from "./tarefas";
 
-/** "Nenhuma se aplica" — a mesma palavra do classificador de sempre (`parseIntentVerdict`). */
-const NENHUMA = "none";
 
-const INSTRUCAO =
+const NONE = "none";
+
+const INSTRUCTION =
   "Which of these intents describes the customer's LAST message? It decides which area of the company will serve them.";
 
-/**
- * A pergunta, ou `null` quando não há o que perguntar: sem membro nenhum, ou
- * com mais do que o fornecedor aceita — a API recusaria a chamada inteira, e a …
- */
+
 export function perguntaDoRoteador(
-  membros: readonly RouterMember[],
-  /**
-   * Fatos do CRM do contato (#3917), lidos no TURNO: funis/etapas onde ele tem
-   * negócio ABERTO e as etiquetas.
-   */
-  fatos?: FatosDoCrm | null,
+  members: readonly RouterMember[],
+
+  facts?: FatosDoCrm | null,
 ): Pergunta | null {
-  if (!roteadorCabeNaPergunta(membros.length)) return null;
-  const criterios: Record<string, string> = {};
-  for (const m of membros) {
-    const exemplos = m.examples.length > 0 ? ` Exemplos: ${m.examples.join("; ")}.` : "";
-    criterios[m.intentName] = `${m.intentDescription}.${exemplos}`;
+  if (!roteadorCabeNaPergunta(members.length)) return null;
+  const criteria: Record<string, string> = {};
+  for (const m of members) {
+    const examples = m.examples.length > 0 ? ` Exemplos: ${m.examples.join("; ")}.` : "";
+    criteria[m.intentName] = `${m.intentDescription}.${examples}`;
   }
-  criterios[NENHUMA] = "None of the intents above applies.";
-  // Cada nome já sai mascarado de `normalizarNome` (scrub ANTES do corte). O
-  // scrub do bloco aqui é a borda de quem envia:
-  const textoDosFatos = scrubMessage(formatarFatosDoCrm(fatos));
-  // O cabeçalho é o mesmo do classificador de sempre, e diz em voz alta que o
-  // bloco NÃO é o que se classifica: sem isso o Jev responderia sobre o funil.
-  const instrucao =
-    textoDosFatos === ""
-      ? INSTRUCAO
-      : `${INSTRUCAO}\n\n${CABECALHO_DOS_FATOS_NO_PROMPT}\n${textoDosFatos}`;
-  return { tipo: "choice", instrucao, criterios };
+  criteria[NONE] = "None of the intents above applies.";
+
+
+  const factsText = scrubMessage(formatarFatosDoCrm(facts));
+
+
+  const instruction =
+    factsText === ""
+      ? INSTRUCTION
+      : `${INSTRUCTION}\n\n${CABECALHO_DOS_FATOS_NO_PROMPT}\n${factsText}`;
+  return { tipo: "choice", instrucao: instruction, criterios: criteria };
 }
 
 export interface EscolhaDoJev {
-  /** O estado da tarefa quando ele respondeu. */
+
   estado: EstadoQuePergunta;
-  /**
-   * Na língua do classificador de sempre: a intenção (`null` = nenhuma, ou uma
-   * que não é do roteador) e a probabilidade calibrada da escolha — é sobre ela …
-   */
+
   veredito: IntentVerdict;
   confianca: number;
-  /** A versão que DE FATO respondeu — vai para `llm_calls.model` e para o preço. */
+
   modelo: string;
   tokensDeEntrada: number;
   tokensDeSaida: number;
   latenciaMs: number;
 }
 
-/**
- * Por que ele não opinou — é o que a cobertura grava. Também quando nada saiu
- * para a rede (sem chave, disjuntor aberto):
- */
-interface FalhaDoJev {
+
+interface JevFailure {
   motivo: MotivoDaAusencia;
   status: number | null;
   latenciaMs: number | null;
   linhaId: string | null;
 }
 
-type RespostaDoJev = { escolha: EscolhaDoJev; falha: null } | { escolha: null; falha: FalhaDoJev | null };
+type JevResponse = { escolha: EscolhaDoJev; falha: null } | { escolha: null; falha: JevFailure | null };
 
-const SEM_OPINIAO: RespostaDoJev = { escolha: null, falha: null };
+const WITHOUT_OPINION: JevResponse = { escolha: null, falha: null };
 
-/** A pergunta não saiu — mas, se ele decide, a IA de sempre o cobre, e isso deixa rastro. */
-const semRede = (motivo: "sem_credencial" | "disjuntor_aberto"): RespostaDoJev => ({
+
+const withoutNetwork = (reason: "sem_credencial" | "disjuntor_aberto"): JevResponse => ({
   escolha: null,
-  falha: { motivo, status: null, latenciaMs: null, linhaId: null },
+  falha: { motivo: reason, status: null, latenciaMs: null, linhaId: null },
 });
 
 export interface EntradaDoRoteador {
   organizationId: string;
-  /** A última mensagem do cliente, sozinha. */
+
   mensagem: string;
   membros: readonly RouterMember[];
   contactId: string | null;
   jobId: string | null;
-  /** Os fatos do CRM do contato (#3917) — getter, e não valor, de propósito: */
+
   fatosDoCrmDoTurno?: () => Promise<FatosDoCrm | null>;
 }
 
-/**
- * Pergunta ao Jev com a tarefa já lida (`estado`). Sem escolha quando ele não
- * opina:
- */
-async function perguntar(
+
+async function ask(
   pool: pg.Pool,
-  entrada: EntradaDoRoteador,
-  estado: EstadoQuePergunta,
-  pergunta: Pergunta,
+  input: EntradaDoRoteador,
+  state: EstadoQuePergunta,
+  question: Pergunta,
   deps: DependenciasDoPonto,
-): Promise<RespostaDoJev> {
-  const alvo = { organizationId: entrada.organizationId, tarefa: TAREFA_DO_ROTEADOR.id };
-  if (!podeTentar(alvo)) return semRede("disjuntor_aberto");
+): Promise<JevResponse> {
+  const target = { organizationId: input.organizationId, tarefa: TAREFA_DO_ROTEADOR.id };
+  if (!podeTentar(target)) return withoutNetwork("disjuntor_aberto");
 
   const r = await decidirNoPonto(
     {
       ponto: "intent_router",
-      organizationId: entrada.organizationId,
-      estado: scrubMessage(entrada.mensagem),
-      perguntas: { roteador: pergunta },
+      organizationId: input.organizationId,
+      estado: scrubMessage(input.mensagem),
+      perguntas: { roteador: question },
     },
     deps,
   );
   if (!r.ok) {
-    registrarFalha(alvo, r.motivo, Date.now(), r.retryAfterMs);
+    registrarFalha(target, r.motivo, Date.now(), r.retryAfterMs);
     if (r.motivo !== "sem_credencial") {
       logger.warn("Jev não respondeu sobre o roteador; vale só a IA de sempre", {
-        organization_id: entrada.organizationId,
+        organization_id: input.organizationId,
         motivo: r.motivo,
       });
     }
-    const linhaId = r.exigeAcao
-      ? await registrarFalhaQuePedeAcao(pool, { ...entrada, purpose: "intent_router" }, r)
+    const rowId = r.exigeAcao
+      ? await registrarFalhaQuePedeAcao(pool, { ...input, purpose: "intent_router" }, r)
       : null;
-    if (r.motivo === "sem_credencial" || r.motivo === "disjuntor_aberto") return semRede(r.motivo);
+    if (r.motivo === "sem_credencial" || r.motivo === "disjuntor_aberto") return withoutNetwork(r.motivo);
     return {
       escolha: null,
-      falha: { motivo: r.motivo, status: r.status, latenciaMs: r.latenciaMs ?? null, linhaId },
+      falha: { motivo: r.motivo, status: r.status, latenciaMs: r.latenciaMs ?? null, linhaId: rowId },
     };
   }
 
-  const resposta = r.respostas["roteador"];
-  if (resposta?.tipo !== "choice") {
-    registrarFalha(alvo, "resposta_ilegivel", Date.now());
+  const response = r.respostas["roteador"];
+  if (response?.tipo !== "choice") {
+    registrarFalha(target, "resposta_ilegivel", Date.now());
     logger.warn("Jev respondeu ao roteador fora de uma escolha; vale só a IA de sempre", {
-      organization_id: entrada.organizationId,
+      organization_id: input.organizationId,
     });
     return {
       escolha: null,
@@ -165,18 +147,18 @@ async function perguntar(
     };
   }
 
-  registrarSucesso(alvo);
-  const conhecida = resposta.escolha !== NENHUMA && entrada.membros.some((m) => m.intentName === resposta.escolha);
-  const probabilidade = resposta.probabilidades[resposta.escolha] ?? resposta.confianca;
+  registrarSucesso(target);
+  const known = response.escolha !== NONE && input.membros.some((m) => m.intentName === response.escolha);
+  const probability = response.probabilidades[response.escolha] ?? response.confianca;
   return {
     escolha: {
-      estado,
-      // Fora da lista, a confiança é zero, como no `parseIntentVerdict`: não há
-      // probabilidade de "nenhuma" que ele tenha de fato dado.
-      veredito: conhecida
-        ? { intentName: resposta.escolha, confidence: probabilidade }
-        : { intentName: null, confidence: resposta.escolha === NENHUMA ? probabilidade : 0 },
-      confianca: resposta.confianca,
+      estado: state,
+
+
+      veredito: known
+        ? { intentName: response.escolha, confidence: probability }
+        : { intentName: null, confidence: response.escolha === NONE ? probability : 0 },
+      confianca: response.confianca,
       modelo: r.modelo,
       tokensDeEntrada: r.uso.tokensDeEntrada,
       tokensDeSaida: r.uso.tokensDeSaida,
@@ -186,14 +168,14 @@ async function perguntar(
   };
 }
 
-/** Decidindo, o Jev não respondeu e a IA de sempre escolheu no lugar dele: */
-async function registrarCobertura(pool: pg.Pool, entrada: EntradaDoRoteador, falha: FalhaDoJev): Promise<void> {
+
+async function recordCoverage(pool: pg.Pool, input: EntradaDoRoteador, failure: JevFailure): Promise<void> {
   try {
-    if (falha.linhaId !== null) {
+    if (failure.linhaId !== null) {
       await pool.query(
         `update public.llm_calls set origem_da_escolha = 'reserva_do_jev'
           where id = $1 and organization_id = $2`,
-        [falha.linhaId, entrada.organizationId],
+        [failure.linhaId, input.organizationId],
       );
       return;
     }
@@ -203,19 +185,19 @@ async function registrarCobertura(pool: pg.Pool, entrada: EntradaDoRoteador, fal
           input_tokens, output_tokens, cost_cents, latency_ms, status, error_code, http_status, origem_da_escolha)
        values ($1, $2, $3, 'intent_router', 'typesafe', $4, 0, 0, 0, $5, 'erro', $6, $7, 'reserva_do_jev')`,
       [
-        entrada.organizationId,
-        entrada.contactId,
-        entrada.jobId,
+        input.organizationId,
+        input.contactId,
+        input.jobId,
         `typesafe/${MODELO_DO_JEV}`,
-        falha.latenciaMs,
-        codigoDoErroDoJev(falha.motivo),
-        falha.status,
+        failure.latenciaMs,
+        codigoDoErroDoJev(failure.motivo),
+        failure.status,
       ],
     );
-  } catch (erro) {
+  } catch (error) {
     logger.warn("cobertura do Jev no roteador não foi gravada", {
-      organization_id: entrada.organizationId,
-      erro: erro instanceof Error ? erro.message.slice(0, 200) : typeof erro,
+      organization_id: input.organizationId,
+      erro: error instanceof Error ? error.message.slice(0, 200) : typeof error,
     });
   }
 }
@@ -225,37 +207,31 @@ export interface RegistroDoRoteador {
   contactId: string | null;
   jobId: string | null;
   jev: EscolhaDoJev;
-  /** A escolha dele valeu no turno — é a origem da linha em `llm_calls`. */
+
   decidiu: boolean;
-  /**
-   * O par que o cartão compara. `null` na tela "Testar classificação": uma
-   * frase digitada por quem configura não é concordância de atendimento (R5).
-   */
+
   observacao: {
     conversationId: string | null;
     messageId: string | null;
-    /** O agente a que a escolha DELE levaria. */
+
     rotuloDoJev: string;
-    /** O agente a que a da IA de sempre levou; `null` quando ela não decidiu. */
+
     rotuloDaIa: string | null;
     intencaoDaIa?: string | null;
   } | null;
 }
 
-/**
- * Uma linha em `llm_calls` (o custo, em Execuções — R8) e, no turno, uma em
- * `jev_observacoes`, no MESMO comando:
- */
+
 export async function registrarRoteadorDoJev(pool: pg.Pool, r: RegistroDoRoteador): Promise<void> {
-  const custo = [
+  const cost = [
     r.organizationId,
     r.contactId,
     r.jobId,
     `typesafe/${r.jev.modelo}`,
     r.jev.tokensDeEntrada,
     r.jev.tokensDeSaida,
-    // Fracionário: a centavo por chamada, o Jev custaria ~600x o preço real.
-    // Versão sem preço na tabela sai `null`, nunca o preço de outra.
+
+
     costCents(r.jev.modelo, {
       inputTokens: r.jev.tokensDeEntrada,
       outputTokens: r.jev.tokensDeSaida,
@@ -263,17 +239,17 @@ export async function registrarRoteadorDoJev(pool: pg.Pool, r: RegistroDoRoteado
       cacheWriteTokens: 0,
     }),
     r.jev.latenciaMs,
-    // Sem observação é o clique de teste: dizer "registrada para comparar" em
-    // Execuções seria falso.
+
+
     r.observacao === null ? "jev_teste" : r.decidiu ? "jev" : "jev_observacao",
   ];
-  const insertDoCusto = `insert into public.llm_calls
+  const costInsert = `insert into public.llm_calls
        (organization_id, contact_id, job_id, purpose, provider, model,
         input_tokens, output_tokens, cost_cents, latency_ms, status, origem_da_escolha)
      values ($1, $2, $3, 'intent_router', 'typesafe', $4, $5, $6, $7, $8, 'ok', $9)`;
   try {
     if (r.observacao === null) {
-      await pool.query(insertDoCusto, custo);
+      await pool.query(costInsert, cost);
       return;
     }
     await pool.query(
@@ -287,9 +263,9 @@ export async function registrarRoteadorDoJev(pool: pg.Pool, r: RegistroDoRoteado
          -- resposta fica, e o custo da segunda entra em llm_calls, porque houve.
          on conflict (organization_id, tarefa, message_id) where message_id is not null do nothing
        )
-       ${insertDoCusto}`,
+       ${costInsert}`,
       [
-        ...custo,
+        ...cost,
         TAREFA_DO_ROTEADOR.id,
         r.jev.estado,
         r.observacao.conversationId,
@@ -303,112 +279,103 @@ export async function registrarRoteadorDoJev(pool: pg.Pool, r: RegistroDoRoteado
         r.observacao.intencaoDaIa ?? null,
       ],
     );
-  } catch (erro) {
-    // A observação é telemetria: perdê-la não pode derrubar o atendimento.
+  } catch (error) {
+
     logger.warn("resposta do Jev sobre o roteador não foi gravada", {
       organization_id: r.organizationId,
-      erro: erro instanceof Error ? erro.message.slice(0, 200) : typeof erro,
+      erro: error instanceof Error ? error.message.slice(0, 200) : typeof error,
     });
   }
 }
 
-/** A consulta ao Jev no roteador; o turno escolhe quando chamar a IA de sempre. */
+
 export interface JevNoRoteador {
-  /**
-   * O estado da tarefa, lido do banco — rápido, e é ele que diz se o turno
-   * espera pela escolha.
-   */
+
   estado: Promise<EstadoDaTarefa>;
-  /** No modo sob demanda, o classificador da IA de sempre só roda se a escolha do Jev não bastar. */
+
   modo?: Promise<"comparacao" | "sob_demanda">;
-  /** A escolha dele, ou `null` quando não opinou. Nunca rejeita. */
+
   escolha: Promise<EscolhaDoJev | null>;
-  /**
-   * Grava a escolha, quando houver, ao lado da de sempre — sem que ninguém
-   * espere por isso: observando, o turno já seguiu. Nunca lança.
-   */
+
   observar(r: {
     conversationId: string | null;
     messageId: string | null;
-    /** O agente a que um veredito leva — a mesma régua para os dois lados. */
-    rotuloDe: (veredito: IntentVerdict) => string;
-    /** O veredito da IA de sempre; `null` quando ela não decidiu. */
+
+    rotuloDe: (verdict: IntentVerdict) => string;
+
     vereditoDaIa: IntentVerdict | null;
     decidiu: boolean;
-    /**
-     * Decidindo, e ele não respondeu: a IA de sempre escolheu no lugar dele. É
-     * o turno quem sabe — o estado, e se a IA de sempre respondeu.
-     */
+
     aIaCobriu: boolean;
   }): void;
 }
 
 export function consultarJevNoRoteador(
   pool: pg.Pool,
-  entrada: EntradaDoRoteador,
+  input: EntradaDoRoteador,
   deps: DependenciasDoPonto = {},
 ): JevNoRoteador {
-  const config = entrada.mensagem.trim() === ""
+  const config = input.mensagem.trim() === ""
     ? Promise.resolve(lerConfigDoJev(null))
-    : configDaTarefaNoPool(pool, entrada.organizationId, TAREFA_DO_ROTEADOR);
-  const estado: Promise<EstadoDaTarefa> = config.then((c) => estadoEfetivoDaTarefa(c, TAREFA_DO_ROTEADOR)).catch(() => 'desligada');
-  const modo = config.then((c) => c.modo_roteador).catch(() => 'comparacao' as const);
-  // A pergunta só é montada com a tarefa rodando: desligado, o Jev não custa
-  // nada ao turno além da leitura do estado.
-  const resposta: Promise<RespostaDoJev> = estado
+    : configDaTarefaNoPool(pool, input.organizationId, TAREFA_DO_ROTEADOR);
+  const state: Promise<EstadoDaTarefa> = config.then((c) => estadoEfetivoDaTarefa(c, TAREFA_DO_ROTEADOR)).catch(() => 'desligada');
+  const mode = config.then((c) => c.modo_roteador).catch(() => 'comparacao' as const);
+
+
+  const response: Promise<JevResponse> = state
     .then(async (e) => {
-      if (e === "desligada") return SEM_OPINIAO;
-      // Os fatos vêm do TURNO (#3917): uma leitura só, feita por quem já ia
-      // ler para o classificador.
-      const fatos =
-        entrada.fatosDoCrmDoTurno === undefined
+      if (e === "desligada") return WITHOUT_OPINION;
+
+
+      const facts =
+        input.fatosDoCrmDoTurno === undefined
           ? null
-          : await entrada.fatosDoCrmDoTurno().catch(() => null);
-      const pergunta = perguntaDoRoteador(entrada.membros, fatos);
-      return pergunta === null ? SEM_OPINIAO : perguntar(pool, entrada, e, pergunta, deps);
+          : await input.fatosDoCrmDoTurno().catch(() => null);
+      const question = perguntaDoRoteador(input.membros, facts);
+      return question === null ? WITHOUT_OPINION : ask(pool, input, e, question, deps);
     })
     // O turno espera esta promessa quando o Jev decide: rejeitada, ela levaria
     // o roteamento inteiro para o caminho de erro. Sem escolha, vale a de sempre.
-    .catch((erro: unknown) => {
+    .catch((error: unknown) => {
       logger.warn("Jev não pôde ser perguntado sobre o roteador; vale só a IA de sempre", {
-        organization_id: entrada.organizationId,
-        erro: erro instanceof Error ? erro.name : typeof erro,
+        organization_id: input.organizationId,
+        erro: error instanceof Error ? error.name : typeof error,
       });
-      return SEM_OPINIAO;
+      return WITHOUT_OPINION;
     });
-  const escolha = resposta.then((r) => r.escolha);
+  const choice = response.then((r) => r.escolha);
   return {
-    estado,
-    modo,
-    escolha,
-    observar: ({ conversationId, messageId, rotuloDe, vereditoDaIa, decidiu, aIaCobriu }) => {
-      void resposta
-        .then(({ escolha: jev, falha }) =>
+    estado: state,
+    modo: mode,
+    escolha: choice,
+    observar: ({ conversationId, messageId, rotuloDe: labelOf, vereditoDaIa: aiVerdict, decidiu: decided, aIaCobriu: aiCovered }) => {
+      void response
+        .then(({ escolha: jev, falha: failure }) =>
           jev === null
-            ? aIaCobriu && falha !== null
-              ? registrarCobertura(pool, entrada, falha)
+            ? aiCovered && failure !== null
+              ? recordCoverage(pool, input, failure)
               : undefined
             : registrarRoteadorDoJev(pool, {
-                organizationId: entrada.organizationId,
-                contactId: entrada.contactId,
-                jobId: entrada.jobId,
+                organizationId: input.organizationId,
+                contactId: input.contactId,
+                jobId: input.jobId,
                 jev,
-                decidiu,
+                decidiu: decided,
                 observacao: {
                   conversationId,
                   messageId,
-                  rotuloDoJev: rotuloDe(jev.veredito),
-                  rotuloDaIa: vereditoDaIa === null ? null : rotuloDe(vereditoDaIa),
-                  intencaoDaIa: vereditoDaIa?.intentName ?? null,
+                  rotuloDoJev: labelOf(jev.veredito),
+                  rotuloDaIa: aiVerdict === null ? null : labelOf(aiVerdict),
+                  intencaoDaIa: aiVerdict?.intentName ?? null,
                 },
               }),
         )
         // Ninguém espera esta promessa: sem o catch, um `rotuloDe` que lançasse
         // viraria rejeição solta, e o Node derruba o processo do worker por ela.
-        .catch((erro: unknown) => {
+        .catch((error: unknown) => {
           logger.warn("resposta do Jev sobre o roteador não foi gravada", {
-            organization_id: entrada.organizationId,
-            erro: erro instanceof Error ? erro.message.slice(0, 200) : typeof erro,
+            organization_id: input.organizationId,
+            erro: error instanceof Error ? error.message.slice(0, 200) : typeof error,
           });
         });
     },

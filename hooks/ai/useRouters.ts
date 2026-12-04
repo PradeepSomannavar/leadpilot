@@ -19,9 +19,7 @@ export interface RouterMember {
   intent_description: string;
   examples: string[];
   position: number;
-  /** Fluxo de atendimento que começa quando a intenção casa. `null` = só agente. */
   flow_pointer_id: string | null;
-  /** Funil de DESTINO do card quando a intenção casa (#2155). `null` = só roteia. */
   pipeline_id: string | null;
   stage_id: string | null;
 }
@@ -32,7 +30,6 @@ export interface RouterMemberInput {
   intent_description: string;
   examples: string[];
   flow_pointer_id: string | null;
-  /** Funil de DESTINO do card quando a intenção casa (#2155). `null` = só roteia. */
   pipeline_id: string | null;
   stage_id: string | null;
 }
@@ -44,7 +41,6 @@ export interface RouterDetail {
   is_active: boolean;
   config: Record<string, unknown>;
   fallback_agent_id: string | null;
-  /** #4363 — a frase do cliente na troca automática. `null` = desligada. */
   passagem_ao_cliente: string | null;
 }
 
@@ -57,27 +53,17 @@ export interface RouterTestResult {
   ia_consultada?: boolean;
   modo_roteador?: "comparacao" | "sob_demanda";
   intent_name: string | null;
-  /**
-   * `null` quando NÃO houve veredito — não é zero. O tipo importa mais que a
-   * rota:
-   */
   confidence: number | null;
   min_confidence: number;
   agent_id: string | null;
   agent_name: string | null;
-  /**
-   * O Jev na mesma frase, quando a tarefa do roteador dele roda. `null` com ela
-   * desligada; ausente na resposta da imagem anterior.
-   */
   jev?: {
     estado: "observando" | "decidindo";
     respondeu: boolean;
     intent_name: string | null;
-    /** A probabilidade da escolha dele; `null` quando ele não respondeu. */
     confidence: number | null;
     agent_id: string | null;
     agent_name: string | null;
-    /** Em produção valeria a escolha dele, conforme o modo de roteamento salvo. */
     decide: boolean;
   } | null;
 }
@@ -92,17 +78,8 @@ export interface UpdateRouterInput {
   name?: string;
   is_active?: boolean;
   fallback_agent_id?: string | null;
-  /**
-   * #4340 — leva o roteador INTEIRO para o número novo. A rota só aceita quando
-   * o número atual está arquivado e o destino está vivo e sem roteador;
-   */
   channel_session_id?: string;
-  /**
-   * #4363 — a frase que o CLIENTE lê quando o roteador troca de agente
-   * automaticamente. `null` = desligada (o padrão, e o comportamento de antes).
-   */
   passagem_ao_cliente?: string | null;
-  /** Mesclada com a config existente pelo PATCH — mandar um campo não apaga os outros. */
   config?: Record<string, unknown>;
 }
 
@@ -121,8 +98,6 @@ export function useRouters(initial?: { routers: RouterListItem[] }) {
 export function useRouter(id: string, initial?: RouterDetailState) {
   return useQuery({
     queryKey: detailKey(id),
-    // #2569 — `placeholderData`, não `initialData`: o snapshot do SSR é o
-    // estado ENQUANTO a busca não volta, não o estado final.
     ...(initial !== undefined ? { placeholderData: initial } : {}),
     queryFn: () =>
       apiClient
@@ -131,16 +106,13 @@ export function useRouter(id: string, initial?: RouterDetailState) {
   });
 }
 
-/** Uma etapa do funil, no recorte que o seletor de destino do roteador usa. */
 export interface EstagioDoFunil {
   id: string;
   name: string;
-  /** Etapa de fechamento: nenhum card NASCE em Ganho/Perdido. */
   is_won: boolean;
   is_lost: boolean;
 }
 
-/** #2569 — as etapas de UM funil, para o seletor "Etapa de destino" do roteador. */
 export function useEstagiosDoFunil(pipelineId: string | null) {
   return useQuery({
     queryKey: ["roteador-estagios-do-funil", pipelineId],

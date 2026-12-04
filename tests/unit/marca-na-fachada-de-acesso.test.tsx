@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MarcaDeSaida } from "@/lib/branding/saida";
 
-const marcaDaSaida = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida }));
+const brandOfOutput = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida: brandOfOutput }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({
@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/server", () => ({
   })),
 }));
 
-const MARCA: MarcaDeSaida = {
+const BRAND: MarcaDeSaida = {
   nome: "Vendas Turbo",
   logoUrl: null,
   accent: "#2f6f4e",
@@ -20,39 +20,39 @@ const MARCA: MarcaDeSaida = {
   origens: { nome: "banco", cor: "banco" },
 };
 
-async function fachada(marca: MarcaDeSaida): Promise<string> {
-  marcaDaSaida.mockResolvedValue(marca);
+async function fachada(brand: MarcaDeSaida): Promise<string> {
+  brandOfOutput.mockResolvedValue(brand);
   const { default: PublicLayout } = await import("@/app/(public)/layout");
   return renderToStaticMarkup(await PublicLayout({ children: <p>formulário</p> }));
 }
 
-describe("a casca das telas de acesso", () => {
+describe("the shell of the access screens", () => {
   beforeEach(() => {
     vi.resetModules();
-    marcaDaSaida.mockReset();
+    brandOfOutput.mockReset();
   });
 
-  it("com logo configurado, a fachada o desenha", async () => {
-    const html = await fachada({ ...MARCA, logoUrl: "https://cdn.exemplo.test/revenda.png" });
+  it("with a configured logo, the facade draws it", async () => {
+    const html = await fachada({ ...BRAND, logoUrl: "https://cdn.exemplo.test/revenda.png" });
 
     expect(html).toContain('src="https://cdn.exemplo.test/revenda.png"');
-    // Legendado com a marca DESTA resolução: é ela que produziu a imagem.
+
     expect(html).toContain('alt="Vendas Turbo"');
-    // Guarda de vacuidade: sem o conteúdo, a asserção de cima poderia estar
-    // medindo uma casca que engoliu o formulário de login.
+
+
     expect(html).toContain("formulário");
   });
 
-  it("sem logo, nenhuma imagem — e nunca um `src` vazio", async () => {
-    const html = await fachada(MARCA);
+  it("no logo, no image — and never an empty `src`", async () => {
+    const html = await fachada(BRAND);
 
     expect(html).not.toContain("<img");
     expect(html).toContain("formulário");
   });
 
-  it("a fachada resolve a marca SEM organização — é o que `null` declara ali", async () => {
-    await fachada(MARCA);
+  it("the facade solves the brand WITHOUT organization — that's what `null` declares there", async () => {
+    await fachada(BRAND);
 
-    expect(marcaDaSaida).toHaveBeenCalledWith(null);
+    expect(brandOfOutput).toHaveBeenCalledWith(null);
   });
 });

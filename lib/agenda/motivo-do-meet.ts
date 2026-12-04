@@ -1,30 +1,20 @@
-/** O que a tela diz quando o envio do link do Meet é recusado. */
 
-/** A mensagem do erro, sem o que nao pode sair daqui. */
-export function semSegredos(mensagem: string | undefined | null): string | null {
-  if (!mensagem) return null;
-  return mensagem.replace(/https?:\/\/\S+/g, "[link]").slice(0, 300);
+export function semSegredos(message: string | undefined | null): string | null {
+  if (!message) return null;
+  return message.replace(/https?:\/\/\S+/g, "[link]").slice(0, 300);
 }
 
-/** Como a recusa deve chegar a quem clicou. */
 export interface MotivoDoMeet {
-  /** Código da resposta da API — vira `error.code` no cliente. */
   readonly codigo: string;
-  /** HTTP. **Nunca 5xx para recusa conhecida** — ver `naoRepetir` abaixo. */
   readonly status: number;
-  /** Em português; quem chama passa pelo `t()` do idioma de quem lê. */
   readonly texto: string;
-  /** `true` quando repetir não adianta — e é isto que acaba com os 20 segundos. */
   readonly naoRepetir: boolean;
 }
 
-/** Os motivos que `fn_meet_action` levanta, traduzidos. */
-const POR_NOME: Readonly<Record<string, Omit<MotivoDoMeet, "naoRepetir">>> = {
+const BY_NAME: Readonly<Record<string, Omit<MotivoDoMeet, "naoRepetir">>> = {
   meet_conversation_stale: {
     codigo: "meet_conversation_stale",
     status: 409,
-    // Sem menção a "link": `fn_meet_boundary_current` compara `service_revision`,
-    // `current_demanda_id`, `demanda.revision`, `fechada_em` e o status da …
     texto:
       "The support handling this conversation changed. Choose the current conversation and authorize sending again.",
   },
@@ -67,29 +57,23 @@ const POR_NOME: Readonly<Record<string, Omit<MotivoDoMeet, "naoRepetir">>> = {
   },
 };
 
-/** Quando nem o nome nem o SQLSTATE dizem algo conhecido. */
-const DESCONHECIDO: MotivoDoMeet = {
+const UNKNOWN: MotivoDoMeet = {
   codigo: "internal_error",
   status: 500,
   texto: "Couldn't log the action. The reason was recorded on the server with the identifier below.",
   naoRepetir: false,
 };
 
-/** Traduz o erro do banco na recusa que a tela mostra. */
-export function motivoDoMeet(erro: unknown): MotivoDoMeet {
-  const e = (erro ?? {}) as { message?: unknown; code?: unknown; details?: unknown };
-  const texto = [e.message, e.details].filter((v) => typeof v === "string").join(" ");
+export function motivoDoMeet(error: unknown): MotivoDoMeet {
+  const e = (error ?? {}) as { message?: unknown; code?: unknown; details?: unknown };
+  const text = [e.message, e.details].filter((v) => typeof v === "string").join(" ");
 
-  for (const nome of Object.keys(POR_NOME)) {
-    // Limites de palavra: sem eles, `meet_stale` casaria dentro de
-    // `meet_conversation_stale` conforme a ordem das chaves — e a recusa …
-    if (new RegExp(`(^|[^a-z_])${nome}([^a-z_]|$)`).test(texto))
-      return { ...POR_NOME[nome]!, naoRepetir: true };
+  for (const name of Object.keys(BY_NAME)) {
+    if (new RegExp(`(^|[^a-z_])${name}([^a-z_]|$)`).test(text))
+      return { ...BY_NAME[name]!, naoRepetir: true };
   }
 
   const code = typeof e.code === "string" ? e.code : "";
-  // ⚠️ `PT409` é o código da casa para recusa PERMANENTE, e ele entra AO LADO
-  // de `40001`, não no lugar dele.
   if (code === "PT409" || code === "40001" || code === "22023")
     return {
       codigo: "conflict",
@@ -97,8 +81,6 @@ export function motivoDoMeet(erro: unknown): MotivoDoMeet {
       texto: "The appointment or conversation changed. Refresh and try again.",
       naoRepetir: true,
     };
-  // `55P03` = `lock_not_available`: a espera pela trava do atendimento estourou
-  // o prazo que a migration 0243 pôs no PAPEL (`lock_timeout`), e não na …
   if (code === "55P03")
     return {
       codigo: "meet_ocupado",
@@ -114,5 +96,5 @@ export function motivoDoMeet(erro: unknown): MotivoDoMeet {
       texto: "This action requires the person responsible for the appointment and an available conversation.",
       naoRepetir: true,
     };
-  return DESCONHECIDO;
+  return UNKNOWN;
 }

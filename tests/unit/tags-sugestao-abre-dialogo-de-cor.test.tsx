@@ -7,9 +7,9 @@ import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
 import { ConversationTagsEditor } from "@/components/inbox/ConversationTagsEditor";
 import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
 
-const estado = vi.hoisted(() => ({ papel: "manager" }));
+const state = vi.hoisted(() => ({ papel: "manager" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
-  useAuth: () => ({ activeOrg: { orgId: "org-1", role: estado.papel } }),
+  useAuth: () => ({ activeOrg: { orgId: "org-1", role: state.papel } }),
 }));
 
 const get = vi.fn();
@@ -20,22 +20,22 @@ const mutate = vi.fn();
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({
   useUpdateContact: () => ({ mutate, isPending: false }),
 }));
-// O editor da CONVERSA lê vocabulário e grava por outro gancho; o mesmo diálogo
-// tem de valer lá, senão a #2789 fica consertada só numa das duas telas.
-const mutateConversa = vi.fn();
+
+
+const mutateConversation = vi.fn();
 vi.mock("@/hooks/inbox/useConversationTags", () => ({
-  useUpdateConversationTags: () => ({ mutate: mutateConversa, isPending: false }),
+  useUpdateConversationTags: () => ({ mutate: mutateConversation, isPending: false }),
   useConversationTagVocabulary: () => ({ data: ["google", "vip"] }),
 }));
-const definirCor = vi.fn();
+const setColor = vi.fn();
 vi.mock("@/hooks/tags/useDefinirCorDaEtiqueta", () => ({
-  useDefinirCorDaEtiqueta: () => ({ definirCor }),
+  useDefinirCorDaEtiqueta: () => ({ definirCor: setColor }),
 }));
 
 const ORG = "org-1";
-const dialogo = () => screen.getByRole("dialog");
+const dialog = () => screen.getByRole("dialog");
 
-function montar(tags: string[] = ["vip"]) {
+function build(tags: string[] = ["vip"]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
@@ -49,159 +49,159 @@ function montar(tags: string[] = ["vip"]) {
 beforeEach(() => {
   get.mockReset();
   mutate.mockReset();
-  mutateConversa.mockReset();
-  definirCor.mockReset();
-  estado.papel = "manager";
-  // Duas leituras na mesma tela: vocabulário das sugestões e mapa de cores.
+  mutateConversation.mockReset();
+  setColor.mockReset();
+  state.papel = "manager";
+
   get.mockImplementation(async (url: string) =>
     url === "/api/v1/tags/cores" ? { data: [] } : { data: ["google", "vip"] },
   );
 });
 
-describe("sugestão de etiqueta — caixa de diálogo antes de enviar", () => {
-  it("clicar na sugestão ABRE o diálogo e ainda NÃO grava a tag", async () => {
-    montar();
+describe("label suggestion — dialog before sending", () => {
+  it("clicking on the suggestion OPENS the dialog and still DOES NOT save the tag", async () => {
+    build();
 
-    const sugestao = await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 });
-    await userEvent.click(sugestao);
+    const suggestion = await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 });
+    await userEvent.click(suggestion);
 
-    expect(dialogo()).toBeTruthy();
+    expect(dialog()).toBeTruthy();
     expect(mutate).not.toHaveBeenCalled();
   });
 
-  it("confirmar grava a tag E define o tom escolhido no vocabulário", async () => {
-    montar();
+  it("confirm saves the tag AND defines the chosen tone in the vocabulary", async () => {
+    build();
 
-    const sugestao = await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 });
-    await userEvent.click(sugestao);
+    const suggestion = await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 });
+    await userEvent.click(suggestion);
 
-    const caixa = dialogo();
-    await userEvent.click(within(caixa).getByRole("button", { name: "Indigo" }));
-    await userEvent.click(within(caixa).getByRole("button", { name: "Add tag" }));
+    const box = dialog();
+    await userEvent.click(within(box).getByRole("button", { name: "Indigo" }));
+    await userEvent.click(within(box).getByRole("button", { name: "Add tag" }));
 
     expect(mutate).toHaveBeenCalledWith({ tags: ["vip", "google"] });
-    // Sem esta linha o clique poderia gravar a tag SÓ sem cor — o defeito
-    // original disfarçado de corrigido.
-    expect(definirCor).toHaveBeenCalledWith("google", "#3e63dd");
+
+
+    expect(setColor).toHaveBeenCalledWith("google", "#3e63dd");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("cancelar não grava nada e fecha o diálogo", async () => {
-    montar();
+  it("cancel does not record anything and closes the dialog", async () => {
+    build();
 
-    const sugestao = await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 });
-    await userEvent.click(sugestao);
+    const suggestion = await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 });
+    await userEvent.click(suggestion);
 
-    await userEvent.click(within(dialogo()).getByRole("button", { name: "Cancel" }));
+    await userEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
 
     expect(mutate).not.toHaveBeenCalled();
-    expect(definirCor).not.toHaveBeenCalled();
+    expect(setColor).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("abre com o tom que a sugestão JÁ tem no vocabulário pré-marcado", async () => {
-    // Sem isto, abrir como se a tag não tivesse cor faria "Confirmar" apagar o
-    // que estava lá — a mesma pegadinha da #2771.
+  it("opens with the tone that the suggestion ALREADY has in the pre-marked vocabulary", async () => {
+
+
     get.mockImplementation(async (url: string) =>
       url === "/api/v1/tags/cores"
         ? { data: [{ tag: "google", cor: "#3e63dd" }] }
         : { data: ["google", "vip"] },
     );
-    montar();
+    build();
 
-    const sugestao = await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 });
-    await userEvent.click(sugestao);
+    const suggestion = await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 });
+    await userEvent.click(suggestion);
 
-    const caixa = dialogo();
-    expect(within(caixa).getByRole("button", { name: "Indigo" }).getAttribute("aria-pressed")).toBe("true");
+    const box = dialog();
+    expect(within(box).getByRole("button", { name: "Indigo" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("Sem cor sobre sugestão colorida apaga a cor do vocabulário", async () => {
-    // No diálogo, `null` é "Sem cor" escolhido de propósito. Tratá-lo como "não
-    // mexer" fazia a etiqueta entrar com o tom que o gerente acabou de recusar.
+  it("No color on colored suggestion erases color from vocabulary", async () => {
+
+
     get.mockImplementation(async (url: string) =>
       url === "/api/v1/tags/cores"
         ? { data: [{ tag: "google", cor: "#3e63dd" }] }
         : { data: ["google", "vip"] },
     );
-    montar();
+    build();
     await userEvent.click(await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 }));
-    const caixa = dialogo();
-    await userEvent.click(within(caixa).getByRole("button", { name: "No color" }));
-    await userEvent.click(within(caixa).getByRole("button", { name: "Add tag" }));
+    const box = dialog();
+    await userEvent.click(within(box).getByRole("button", { name: "No color" }));
+    await userEvent.click(within(box).getByRole("button", { name: "Add tag" }));
     expect(mutate).toHaveBeenCalledWith({ tags: ["vip", "google"] });
-    expect(definirCor).toHaveBeenCalledWith("google", null);
+    expect(setColor).toHaveBeenCalledWith("google", null);
   });
 
-  it("Sem cor sobre sugestão colorida mostra a prévia SEM cor", async () => {
-    // A prévia é a promessa do que vai ser gravado: com "Sem cor" marcado, ela
-    // não pode continuar pintada com o tom do vocabulário.
+  it("No color on colored suggestion shows preview WITHOUT color", async () => {
+
+
     get.mockImplementation(async (url: string) =>
       url === "/api/v1/tags/cores"
         ? { data: [{ tag: "google", cor: "#3e63dd" }] }
         : { data: ["google", "vip"] },
     );
-    montar();
+    build();
     await userEvent.click(await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 }));
-    const caixa = dialogo();
-    expect(within(caixa).getByText("google").style.backgroundColor).not.toBe("");
-    await userEvent.click(within(caixa).getByRole("button", { name: "No color" }));
-    expect(within(caixa).getByText("google").style.backgroundColor).toBe("");
+    const box = dialog();
+    expect(within(box).getByText("google").style.backgroundColor).not.toBe("");
+    await userEvent.click(within(box).getByRole("button", { name: "No color" }));
+    expect(within(box).getByText("google").style.backgroundColor).toBe("");
   });
 
-  it("confirmar o tom já marcado grava a tag sem regravar a cor", async () => {
+  it("confirming the already marked tone saves the tag without re-recording the color", async () => {
     get.mockImplementation(async (url: string) =>
       url === "/api/v1/tags/cores"
         ? { data: [{ tag: "google", cor: "#3e63dd" }] }
         : { data: ["google", "vip"] },
     );
-    montar();
+    build();
     await userEvent.click(await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 }));
-    await userEvent.click(within(dialogo()).getByRole("button", { name: "Add tag" }));
+    await userEvent.click(within(dialog()).getByRole("button", { name: "Add tag" }));
     expect(mutate).toHaveBeenCalledWith({ tags: ["vip", "google"] });
-    expect(definirCor).not.toHaveBeenCalled();
+    expect(setColor).not.toHaveBeenCalled();
   });
 
-  it("cor que chega DEPOIS de o diálogo abrir não é apagada pelo Sem cor que o gerente viu", async () => {
-    let soltarCores: (v: unknown) => void = () => {};
+  it("color that arrives AFTER the dialog opens is not erased by the No color the manager saw", async () => {
+    let releaseColors: (v: unknown) => void = () => {};
     get.mockImplementation((url: string) =>
       url === "/api/v1/tags/cores"
         ? new Promise((resolve) => {
-            soltarCores = resolve;
+            releaseColors = resolve;
           })
         : Promise.resolve({ data: ["google", "vip"] }),
     );
-    montar();
+    build();
     await userEvent.click(await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 }));
-    const caixa = dialogo();
-    expect(within(caixa).getByRole("button", { name: "No color" }).getAttribute("aria-pressed")).toBe("true");
+    const box = dialog();
+    expect(within(box).getByRole("button", { name: "No color" }).getAttribute("aria-pressed")).toBe("true");
 
-    await act(async () => soltarCores({ data: [{ tag: "google", cor: "#3e63dd" }] }));
+    await act(async () => releaseColors({ data: [{ tag: "google", cor: "#3e63dd" }] }));
     await waitFor(() =>
       expect(document.querySelector('[data-ponto-da-etiqueta="google"]')).not.toBeNull(),
     );
 
-    await userEvent.click(within(caixa).getByRole("button", { name: "Add tag" }));
+    await userEvent.click(within(box).getByRole("button", { name: "Add tag" }));
     expect(mutate).toHaveBeenCalledWith({ tags: ["vip", "google"] });
-    expect(definirCor).not.toHaveBeenCalled();
+    expect(setColor).not.toHaveBeenCalled();
   });
 
-  it("sem permissão o clique continua direto — a rota recusaria o diálogo", async () => {
-    estado.papel = "agent";
-    montar();
+  it("without permission the click continues straight — the route would refuse the dialog", async () => {
+    state.papel = "agent";
+    build();
 
-    const sugestao = await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 });
-    await userEvent.click(sugestao);
+    const suggestion = await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 });
+    await userEvent.click(suggestion);
 
-    // POST /api/v1/tags/vocabulario exige manager + MFA: a tela não oferece o
-    // que a escrita recusa (#2718). Aqui a tag entra sem tom, como antes.
+
+
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(mutate).toHaveBeenCalledWith({ tags: ["vip", "google"] });
   });
 });
 
-describe("sugestão de etiqueta no editor da CONVERSA", () => {
-  it("abre o diálogo, não grava no clique, e confirmar grava com o tom escolhido", async () => {
+describe("etiquette suggestion in the CONVERSA editor", () => {
+  it("opens the dialog, does not record on click, and confirm records with the chosen tone", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -212,14 +212,14 @@ describe("sugestão de etiqueta no editor da CONVERSA", () => {
     );
 
     await userEvent.click(await screen.findByRole("button", { name: "+ google" }, { timeout: 5000 }));
-    expect(mutateConversa).not.toHaveBeenCalled();
+    expect(mutateConversation).not.toHaveBeenCalled();
 
-    const caixa = dialogo();
-    await userEvent.click(within(caixa).getByRole("button", { name: "Indigo" }));
-    await userEvent.click(within(caixa).getByRole("button", { name: "Add tag" }));
+    const box = dialog();
+    await userEvent.click(within(box).getByRole("button", { name: "Indigo" }));
+    await userEvent.click(within(box).getByRole("button", { name: "Add tag" }));
 
-    expect(mutateConversa).toHaveBeenCalledWith({ conversation_id: "conv-1", tags: ["vip", "google"] });
-    expect(definirCor).toHaveBeenCalledWith("google", "#3e63dd");
+    expect(mutateConversation).toHaveBeenCalledWith({ conversation_id: "conv-1", tags: ["vip", "google"] });
+    expect(setColor).toHaveBeenCalledWith("google", "#3e63dd");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

@@ -14,7 +14,7 @@ import type { McpToolDefinition } from "../types";
 
 // buscar no acervo
 
-const buscarInputShape = {
+const searchInputShape = {
   pergunta: z.string().trim().min(1).describe("What you want to know, in natural language."),
   quantidade: z.number().int().min(1).max(10).optional().default(5),
   /**
@@ -24,11 +24,11 @@ const buscarInputShape = {
   assistente_id: z.string().uuid().optional(),
 };
 
-export const crmSearchKnowledge: McpToolDefinition<typeof buscarInputShape> = {
+export const crmSearchKnowledge: McpToolDefinition<typeof searchInputShape> = {
   name: "crm_search_knowledge",
   description:
     "Semantic search in the organization's knowledge library (RAG). Returns the most relevant excerpts with each one's similarity. When nothing passes the threshold, it returns `melhor_similaridade` to tell 'there's nothing about this' apart from 'there's something close, but weak'.",
-  inputSchema: buscarInputShape,
+  inputSchema: searchInputShape,
   category: "read",
   requiresRole: "agent",
   requiresScope: "mcp:read",
@@ -44,8 +44,8 @@ export const crmSearchKnowledge: McpToolDefinition<typeof buscarInputShape> = {
       };
     }
 
-    const fontes = await resolverAcervoDoAgente(ctx.supabase, ctx.organizationId, agentId);
-    if (fontes.length === 0) {
+    const sources = await resolverAcervoDoAgente(ctx.supabase, ctx.organizationId, agentId);
+    if (sources.length === 0) {
       // Nao e erro: e um estado legitimo e acionavel — o assistente ainda nao
       // tem material publicado.
       return {
@@ -55,32 +55,32 @@ export const crmSearchKnowledge: McpToolDefinition<typeof buscarInputShape> = {
       };
     }
 
-    const resultado = await buscarConhecimento(ctx.supabase, {
+    const result = await buscarConhecimento(ctx.supabase, {
       organizationId: ctx.organizationId,
-      knowledgeSourceIds: fontes,
+      knowledgeSourceIds: sources,
       pergunta: input.pergunta,
       topK: input.quantidade,
       limiar: LIMIAR_PADRAO_BUSCA,
     });
 
     return {
-      trechos: resultado.trechos,
-      melhor_similaridade: resultado.melhorSimilaridade,
+      trechos: result.trechos,
+      melhor_similaridade: result.melhorSimilaridade,
     };
   },
 };
 
 // listar o material do acervo
 
-const listarMateriaisInputShape = {
+const listMaterialsInputShape = {
   apenas_ativos: z.boolean().optional().default(true),
 };
 
-export const crmListKnowledgeSources: McpToolDefinition<typeof listarMateriaisInputShape> = {
+export const crmListKnowledgeSources: McpToolDefinition<typeof listMaterialsInputShape> = {
   name: "crm_list_knowledge_sources",
   description:
     "Lists the materials that make up the organization's knowledge library, with indexing status and excerpt count. Useful to know whether an answer was missing because of absent material or an indexing failure.",
-  inputSchema: listarMateriaisInputShape,
+  inputSchema: listMaterialsInputShape,
   category: "read",
   requiresRole: "agent",
   requiresScope: "mcp:read",
@@ -106,15 +106,15 @@ export const crmListKnowledgeSources: McpToolDefinition<typeof listarMateriaisIn
 
 // propostas de melhoria (flywheel) — LEITURA. A IA não aprova a si mesma.
 
-const propostasInputShape = {
+const proposalsInputShape = {
   limite: z.number().int().min(1).max(20).optional().default(10),
 };
 
-export const crmListImprovementProposals: McpToolDefinition<typeof propostasInputShape> = {
+export const crmListImprovementProposals: McpToolDefinition<typeof proposalsInputShape> = {
   name: "crm_list_improvement_proposals",
   description:
     "Lists the improvement proposals the learning cycle generated, with type, target and the evidence that motivated them. READ only: approving is still a person's decision.",
-  inputSchema: propostasInputShape,
+  inputSchema: proposalsInputShape,
   category: "read",
   requiresRole: "agent",
   requiresScope: "mcp:read",
@@ -133,28 +133,28 @@ export const crmListImprovementProposals: McpToolDefinition<typeof propostasInpu
 
 // memória da organização
 
-const lerMemoriaInputShape = {
+const readMemoryInputShape = {
   limite: z.number().int().min(1).max(50).optional().default(20),
 };
 
-export const crmGetOrgMemory: McpToolDefinition<typeof lerMemoriaInputShape> = {
+export const crmGetOrgMemory: McpToolDefinition<typeof readMemoryInputShape> = {
   name: "crm_get_org_memory",
   description:
     "Reads what the company recorded about itself — policies, agreements and learnings that apply to every conversation. Use it before making up a business rule. A note with `valid_until` is the one with a deadline: outside it, it doesn't even appear here, because it has already expired (last week's schedule, a promotion that ended).",
-  inputSchema: lerMemoriaInputShape,
+  inputSchema: readMemoryInputShape,
   category: "read",
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
     // #2369 — o prazo é decidido no fuso da ORGANIZAÇÃO (`dataIsoNoFuso`, a régua
     // de D8), e não em `new Date().toISOString()`:
-    const hoje = dataIsoNoFuso(new Date(), await fusoDaOrganizacao(ctx.supabase, ctx.organizationId));
+    const today = dataIsoNoFuso(new Date(), await fusoDaOrganizacao(ctx.supabase, ctx.organizationId));
     const { data, error } = await ctx.supabase
       .from("org_memory_entries")
       .select("id, title, body, source, status, created_at, updated_at, valid_until")
       .eq("organization_id", ctx.organizationId)
       .eq("status", "active")
-      .or(`valid_until.is.null,valid_until.gte.${hoje}`)
+      .or(`valid_until.is.null,valid_until.gte.${today}`)
       .order("updated_at", { ascending: false })
       .limit(input.limite);
 
@@ -163,7 +163,7 @@ export const crmGetOrgMemory: McpToolDefinition<typeof lerMemoriaInputShape> = {
   },
 };
 
-const gravarMemoriaInputShape = {
+const storeMemoryInputShape = {
   titulo: z.string().trim().min(3).max(200),
   corpo: z.string().trim().min(10).max(4000),
   /**
@@ -173,11 +173,11 @@ const gravarMemoriaInputShape = {
   valido_ate: z.string().date().optional(),
 };
 
-export const crmSaveOrgMemory: McpToolDefinition<typeof gravarMemoriaInputShape> = {
+export const crmSaveOrgMemory: McpToolDefinition<typeof storeMemoryInputShape> = {
   name: "crm_save_org_memory",
   description:
     "Records a learning that applies to the whole operation, not to a single customer. It's created with origin 'agent' so the human can tell what the AI noted apart from what they wrote themselves. When the content has a deadline (the week's schedule, the month's promotion), send `valido_ate`; after that date it stops being read on its own.",
-  inputSchema: gravarMemoriaInputShape,
+  inputSchema: storeMemoryInputShape,
   category: "write",
   // `ai_operator`: a rota equivalente (`ai/memory/entries` POST) exige `manager`
   // — um atendente humano não escreve política da empresa pela tela, e a IA não …

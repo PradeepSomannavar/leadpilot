@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { agenteAceitaComandoDeCelular, lerComandoDeControle } from "./comando-de-canal";
 
-describe("lerComandoDeControle — reconhece #on/#off, e SÓ a mensagem inteira", () => {
+describe("lerComandoDeControle — recognizes #on/#off only as the ENTIRE message", () => {
   it.each([
     ["#on", "on"],
     ["#off", "off"],
@@ -12,8 +12,8 @@ describe("lerComandoDeControle — reconhece #on/#off, e SÓ a mensagem inteira"
     ["#OFF", "off"],
     ["#On", "on"],
     ["#oFf", "off"],
-  ])("%j → %s", (entrada, esperado) => {
-    expect(lerComandoDeControle(entrada)).toBe(esperado);
+  ])("%j → %s", (input, expected) => {
+    expect(lerComandoDeControle(input)).toBe(expected);
   });
 
   it.each([
@@ -29,11 +29,11 @@ describe("lerComandoDeControle — reconhece #on/#off, e SÓ a mensagem inteira"
     ["#desligar", "sinônimo não aceito"],
     ["", "vazio"],
     ["   ", "só espaços"],
-  ])("%j → null (%s)", (entrada) => {
-    expect(lerComandoDeControle(entrada)).toBeNull();
+  ])("%j → null (%s)", (inputLocal) => {
+    expect(lerComandoDeControle(inputLocal)).toBeNull();
   });
 
-  it("null/undefined → null (nunca lança)", () => {
+  it("null/undefined → null without throwing", () => {
     expect(lerComandoDeControle(null)).toBeNull();
     expect(lerComandoDeControle(undefined)).toBeNull();
   });
@@ -45,10 +45,10 @@ function admin(over: {
   error?: unknown;
   agentes?: unknown[];
 } = {}) {
-  const agentes = over.agentes ?? [
+  const agents = over.agentes ?? [
     { id: "ag-1", config: over.config ?? {}, kind: "mcp_agent", is_active: true, paused_at: null, published_version_id: "v1", archived_at: null },
   ];
-  const tabela = (nome: string) => {
+  const table = (name: string) => {
     const chain: Record<string, unknown> = {};
     for (const m of ["select", "eq", "is", "order", "limit"]) chain[m] = () => chain;
     chain.maybeSingle = () =>
@@ -57,50 +57,50 @@ function admin(over: {
         error: over.error ?? null,
       });
     chain.then = (r: (v: unknown) => unknown) =>
-      Promise.resolve({ data: nome === "ai_agents" ? agentes : [], error: null }).then(r);
+      Promise.resolve({ data: name === "ai_agents" ? agents : [], error: null }).then(r);
     return chain;
   };
-  return { from: vi.fn(tabela) } as never;
+  return { from: vi.fn(table) } as never;
 }
 
-describe("agenteAceitaComandoDeCelular — liga/desliga pela UI", () => {
+describe("agenteAceitaComandoDeCelular — UI enable/disable", () => {
   const ORG = "11111111-1111-4111-8111-111111111111";
   const CONV = "22222222-2222-4222-8222-222222222222";
 
-  it("`true` explícito → aceita", async () => {
+  it("explicit true → accepts", async () => {
     await expect(
       agenteAceitaComandoDeCelular(admin({ config: { aceita_comandos_celular: true } }), ORG, CONV),
     ).resolves.toBe(true);
   });
 
-  it("`false` → não aceita", async () => {
+  it("false → rejects", async () => {
     await expect(
       agenteAceitaComandoDeCelular(admin({ config: { aceita_comandos_celular: false } }), ORG, CONV),
     ).resolves.toBe(false);
   });
 
-  it("chave ausente → não aceita (default fechado)", async () => {
+  it("missing key → rejects, closed default", async () => {
     await expect(agenteAceitaComandoDeCelular(admin({ config: {} }), ORG, CONV)).resolves.toBe(false);
   });
 
-  it("sem conversa → não aceita", async () => {
+  it("no conversation → rejects", async () => {
     await expect(
       agenteAceitaComandoDeCelular(admin({ config: { aceita_comandos_celular: true }, conversa: null }), ORG, CONV),
     ).resolves.toBe(false);
   });
 
-  it("dois agentes sem vínculo com a conversa → ninguém decide → não aceita", async () => {
-    const ligado = { kind: "mcp_agent", is_active: true, paused_at: null, archived_at: null, config: { aceita_comandos_celular: true } };
+  it("two agents unrelated to conversation → no decision, rejects", async () => {
+    const enabled = { kind: "mcp_agent", is_active: true, paused_at: null, archived_at: null, config: { aceita_comandos_celular: true } };
     await expect(
       agenteAceitaComandoDeCelular(
-        admin({ agentes: [{ id: "a", published_version_id: "va", ...ligado }, { id: "b", published_version_id: "vb", ...ligado }] }),
+        admin({ agentes: [{ id: "a", published_version_id: "va", ...enabled }, { id: "b", published_version_id: "vb", ...enabled }] }),
         ORG,
         CONV,
       ),
     ).resolves.toBe(false);
   });
 
-  it("erro de leitura → não aceita (fail-closed)", async () => {
+  it("read error → rejects, fail-closed", async () => {
     await expect(
       agenteAceitaComandoDeCelular(
         admin({ config: { aceita_comandos_celular: true }, error: { message: "boom" } }),

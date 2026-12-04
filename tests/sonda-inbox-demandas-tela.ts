@@ -5,10 +5,10 @@ import { chromium } from "@playwright/test";
 const BASE = process.env.E2E_PORT
   ? `http://127.0.0.1:${process.env.E2E_PORT}`
   : "http://127.0.0.1:3100";
-const CONVERSA = "8b9fcd5f-252d-4f6b-9538-f7c2c538807f";
-const CONTATO = "564d1c58-52a1-4610-bd43-2d88df13064c";
+const CONVERSATION = "8b9fcd5f-252d-4f6b-9538-f7c2c538807f";
+const CONTACT = "564d1c58-52a1-4610-bd43-2d88df13064c";
 const ORG = "ad365e5b-45e5-45d3-99fa-33b388501fec";
-const MARCA = "sonda-inbox-demanda";
+const BRAND = "sonda-inbox-demanda";
 const c = JSON.parse(readFileSync("/Users/rafaelmelgaco/DeskcommCRM/.e2e-creds.json", "utf8"));
 
 function psql(script: string): string {
@@ -19,43 +19,43 @@ function psql(script: string): string {
   );
 }
 
-const limpar = `delete from public.demandas where assunto = '${MARCA}';`;
+const clean = `delete from public.demandas where assunto = '${BRAND}';`;
 
-function semear(): number {
+function seed(): number {
   psql(`
-    ${limpar}
+    ${clean}
     insert into public.demandas
       (organization_id, contact_id, aberta_em, origem, estado, assunto, proximo_passo, proximo_passo_em)
     values
-      ('${ORG}', '${CONTATO}', now() - interval '9 hours', 'inbound', 'aberta', '${MARCA}', null, null),
-      ('${ORG}', '${CONTATO}', now() - interval '3 hours', 'handoff', 'em_atendimento', '${MARCA}',
+      ('${ORG}', '${CONTACT}', now() - interval '9 hours', 'inbound', 'aberta', '${BRAND}', null, null),
+      ('${ORG}', '${CONTACT}', now() - interval '3 hours', 'handoff', 'em_atendimento', '${BRAND}',
        'Enviar o orçamento revisado', now() + interval '1 day');
   `);
   return Number(
     psql(
-      `select count(*) from public.demandas where contact_id='${CONTATO}' and fechada_em is null;`,
+      `select count(*) from public.demandas where contact_id='${CONTACT}' and fechada_em is null;`,
     ).trim(),
   );
 }
 
-async function entrar(p: import("@playwright/test").Page): Promise<void> {
+async function signIn(p: import("@playwright/test").Page): Promise<void> {
   await p.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
   const email = p.locator('input[type="email"]');
-  const senha = p.locator('input[type="password"]');
+  const password = p.locator('input[type="password"]');
   await email.waitFor({ state: "visible" });
 
-  for (let tentativa = 1; tentativa <= 3; tentativa += 1) {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
     await email.fill("");
     await email.click();
     await email.pressSequentially(c.users.manager.email, { delay: 12 });
-    await senha.fill("");
-    await senha.click();
-    await senha.pressSequentially(c.password, { delay: 12 });
-    const digitado = await email.inputValue();
-    const senhaOk = (await senha.inputValue()).length === c.password.length;
-    if (digitado === c.users.manager.email && senhaOk) break;
-    if (tentativa === 3) {
-      throw new Error(`campo não aceitou o texto: "${digitado}" (esperado "${c.users.manager.email}")`);
+    await password.fill("");
+    await password.click();
+    await password.pressSequentially(c.password, { delay: 12 });
+    const typed = await email.inputValue();
+    const passwordOk = (await password.inputValue()).length === c.password.length;
+    if (typed === c.users.manager.email && passwordOk) break;
+    if (attempt === 3) {
+      throw new Error(`campo não aceitou o texto: "${typed}" (esperado "${c.users.manager.email}")`);
     }
   }
 
@@ -64,21 +64,21 @@ async function entrar(p: import("@playwright/test").Page): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const noBanco = semear();
+  const inDatabase = seed();
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
-  const erros: string[] = [];
+  const errors: string[] = [];
   let statusSummary = 0;
   p.on("console", (m) => {
-    if (m.type() === "error") erros.push(m.text());
+    if (m.type() === "error") errors.push(m.text());
   });
   p.on("response", (r) => {
     if (r.url().includes("/crm-summary")) statusSummary = r.status();
   });
 
-  await entrar(p);
+  await signIn(p);
 
-  await p.goto(`${BASE}/app/inbox?id=${CONVERSA}`, { waitUntil: "networkidle" });
+  await p.goto(`${BASE}/app/inbox?id=${CONVERSATION}`, { waitUntil: "networkidle" });
   await p.waitForTimeout(3000);
 
   const m = (await p.evaluate(`(() => {
@@ -118,30 +118,30 @@ async function main(): Promise<void> {
   })()`)) as Record<string, unknown>;
 
   const statusFeliz = statusSummary;
-  const errosFeliz = [...erros];
-  console.log(JSON.stringify({ ...m, statusSummary: statusFeliz, noBanco, erros: errosFeliz }, null, 2));
+  const errorsFeliz = [...errors];
+  console.log(JSON.stringify({ ...m, statusSummary: statusFeliz, noBanco: inDatabase, erros: errorsFeliz }, null, 2));
   await p.screenshot({ path: "evidence/passo4-inbox-demandas.png", fullPage: false });
 
-  const PASSO = "Enviar a segunda via do boleto";
+  const STEP = "Enviar a segunda via do boleto";
   let statusPatch = 0;
   p.on("response", (r) => {
     if (r.url().includes("/api/v1/demandas/")) statusPatch = r.status();
   });
   await p.locator('[data-testid="marcar-proximo-passo"]').first().click();
-  await p.locator('[data-testid="campo-proximo-passo"]').pressSequentially(PASSO, { delay: 8 });
+  await p.locator('[data-testid="campo-proximo-passo"]').pressSequentially(STEP, { delay: 8 });
   await p.locator('[data-testid="salvar-proximo-passo"]').click();
   await p.waitForTimeout(2500);
 
-  const noBancoDepois = psql(
+  const inDatabaseAfter = psql(
     `select coalesce(proximo_passo,'(nulo)') from public.demandas
-      where assunto = '${MARCA}' and proximo_passo is not null;`,
+      where assunto = '${BRAND}' and proximo_passo is not null;`,
   ).trim();
-  const aindaSemPasso = Number(
+  const stillWithoutStep = Number(
     psql(
-      `select count(*) from public.demandas where assunto='${MARCA}' and proximo_passo is null;`,
+      `select count(*) from public.demandas where assunto='${BRAND}' and proximo_passo is null;`,
     ).trim(),
   );
-  const naTelaDepois = (await p.evaluate(`(() => {
+  const inScreenAfter = (await p.evaluate(`(() => {
     var sec = document.querySelector('[data-testid="inbox-demandas"]');
     return {
       sem_passo: sec.querySelectorAll('[data-testid="demanda-sem-proximo-passo"]').length,
@@ -155,7 +155,7 @@ async function main(): Promise<void> {
   ).trim();
   console.log(
     "CICLO:",
-    JSON.stringify({ statusPatch, noBancoDepois, aindaSemPasso, naTelaDepois, audit }),
+    JSON.stringify({ statusPatch, noBancoDepois: inDatabaseAfter, aindaSemPasso: stillWithoutStep, naTelaDepois: inScreenAfter, audit }),
   );
   await p.screenshot({ path: "evidence/passo4-inbox-proximo-passo.png", fullPage: false });
 
@@ -164,7 +164,7 @@ async function main(): Promise<void> {
   );
   await p.reload({ waitUntil: "networkidle" });
   await p.waitForTimeout(2500);
-  const falha = (await p.evaluate(`(() => {
+  const failure = (await p.evaluate(`(() => {
     var sec = document.querySelector('[data-testid="inbox-demandas"]');
     if (!sec) return { presente: false };
     var t = sec.innerText;
@@ -175,16 +175,16 @@ async function main(): Promise<void> {
       oferece_retry: /Tentar de novo/.test(t),
     };
   })()`)) as Record<string, unknown>;
-  console.log("SOB FALHA:", JSON.stringify(falha));
+  console.log("SOB FALHA:", JSON.stringify(failure));
   await p.screenshot({ path: "evidence/passo4-inbox-demandas-falha.png", fullPage: false });
 
   await b.close();
-  psql(limpar);
+  psql(clean);
 
-  const casos: Array<[string, boolean]> = [
+  const cases: Array<[string, boolean]> = [
     ["a rota respondeu 200", statusFeliz === 200],
     ["a seção está na tela", m.presente === true],
-    ["mostra TODAS as demandas abertas do banco", Number(m.itens_sem_passo) + Number(m.itens_com_passo) === noBanco],
+    ["mostra TODAS as demandas abertas do banco", Number(m.itens_sem_passo) + Number(m.itens_com_passo) === inDatabase],
     ["a sem próximo passo é distinguível", Number(m.itens_sem_passo) >= 1],
     ["a com próximo passo também aparece", Number(m.itens_com_passo) >= 1],
     ["diz a ausência por escrito, não só por cor", m.diz_por_escrito === true],
@@ -192,29 +192,29 @@ async function main(): Promise<void> {
     ["não confessa falha de leitura (a RLS deixou ler)", m.confessa_falha === false],
     ["vem antes dos negócios", m.antes_dos_leads === true],
     ["sem scroll horizontal", m.scroll_horizontal === false],
-    ["sem erro de console", errosFeliz.length === 0],
-    ["sob falha: a seção continua na tela", falha.presente === true],
-    ["sob falha: CONFESSA que não conseguiu ler", falha.confessa === true],
-    ["sob falha: NÃO afirma 'nenhuma demanda aberta'", falha.mente === false],
-    ["sob falha: oferece tentar de novo", falha.oferece_retry === true],
+    ["sem erro de console", errorsFeliz.length === 0],
+    ["sob falha: a seção continua na tela", failure.presente === true],
+    ["sob falha: CONFESSA que não conseguiu ler", failure.confessa === true],
+    ["sob falha: NÃO afirma 'nenhuma demanda aberta'", failure.mente === false],
+    ["sob falha: oferece tentar de novo", failure.oferece_retry === true],
     ["ciclo: o PATCH respondeu 200", statusPatch === 200],
-    ["ciclo: o BANCO gravou o próximo passo", noBancoDepois.includes(PASSO)],
-    ["ciclo: sobrou 1 demanda sem passo (a outra já tinha)", aindaSemPasso === 0],
-    ["ciclo: a tela releu e a demanda saiu do estado de vazamento", naTelaDepois.sem_passo === 0],
-    ["ciclo: o texto novo aparece na tela", naTelaDepois.texto.includes(PASSO)],
+    ["ciclo: o BANCO gravou o próximo passo", inDatabaseAfter.includes(STEP)],
+    ["ciclo: sobrou 1 demanda sem passo (a outra já tinha)", stillWithoutStep === 0],
+    ["ciclo: a tela releu e a demanda saiu do estado de vazamento", inScreenAfter.sem_passo === 0],
+    ["ciclo: o texto novo aparece na tela", inScreenAfter.texto.includes(STEP)],
     ["ciclo: emitiu audit (invariante 3)", Number(audit) >= 1],
   ];
-  let falhas = 0;
-  for (const [nome, ok] of casos) {
-    console.log(`${ok ? "  ok  " : "FALHA "} ${nome}`);
-    if (!ok) falhas += 1;
+  let failures = 0;
+  for (const [name, ok] of cases) {
+    console.log(`${ok ? "  ok  " : "FALHA "} ${name}`);
+    if (!ok) failures += 1;
   }
-  console.log(falhas === 0 ? "\nTODOS OS CASOS PASSARAM" : `\n${falhas} CASO(S) FALHARAM`);
-  process.exit(falhas === 0 ? 0 : 1);
+  console.log(failures === 0 ? "\nTODOS OS CASOS PASSARAM" : `\n${failures} CASO(S) FALHARAM`);
+  process.exit(failures === 0 ? 0 : 1);
 }
 
 main().catch((e) => {
-  psql(limpar);
+  psql(clean);
   console.error(e);
   process.exit(1);
 });

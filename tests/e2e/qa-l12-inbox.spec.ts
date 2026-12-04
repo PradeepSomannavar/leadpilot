@@ -17,61 +17,59 @@ import {
   type Creds,
 } from "./qa-l12-comum";
 
-const SUFIXO = `${Date.now()}`.slice(-7);
+const SUFFIX = `${Date.now()}`.slice(-7);
 
 let c: Creds;
-let contatoId = "";
-let conversaId = "";
-let funilLongoId = "";
-let funilArquivadoId = "";
+let contactId = "";
+let conversationId = "";
+let pipelineLongId = "";
+let pipelineArchivedId = "";
 
-test.describe("Lote 12 — painel do contato no Inbox", () => {
+test.describe("Lot 12 — contact panel in Inbox", () => {
   test.describe.configure({ timeout: 420_000 });
 
   test.beforeAll(async () => {
     test.setTimeout(420_000);
     c = creds();
 
-    for (const [nome, tags] of [
-      [`Vizinha ${SUFIXO} A`, ["VIP"]],
-      [`Vizinha ${SUFIXO} B`, ["vip "]],
-      [`Vizinha ${SUFIXO} C`, ["vip", "Obra"]],
-      // O contato SEM tag — a metade que faz o `.neq("tags","{}")` valer.
-      [`Vizinha ${SUFIXO} D`, []],
+    for (const [name, tags] of [
+      [`Vizinha ${SUFFIX} A`, ["VIP"]],
+      [`Vizinha ${SUFFIX} B`, ["vip "]],
+      [`Vizinha ${SUFFIX} C`, ["vip", "Obra"]],
+      [`Vizinha ${SUFFIX} D`, []],
     ] as [string, string[]][]) {
       await insere("contacts", {
         organization_id: c.org_id,
-        name: nome,
+        name: name,
         phone_number: `+5511${randomInt(100000000, 1000000000)}`,
         tags,
       });
     }
 
-    // ── O contato da conversa: já tem "VIP" em CAIXA ALTA ─────────────────
-    contatoId = await insere("contacts", {
+    contactId = await insere("contacts", {
       organization_id: c.org_id,
-      name: `Cliente L12 ${SUFIXO}`,
-      phone_number: `+55119${SUFIXO}`,
+      name: `Cliente L12 ${SUFFIX}`,
+      phone_number: `+55119${SUFFIX}`,
       tags: ["VIP"],
     });
-    const canal = await insere("channel_sessions", {
+    const channel = await insere("channel_sessions", {
       organization_id: c.org_id,
       waha_session_name: `qa-l12-${randomUUID()}`,
       display_name: "Canal QA L12",
       status: "WORKING",
       webhook_secret_encrypted: "\\x00",
     });
-    conversaId = await insere("conversations", {
+    conversationId = await insere("conversations", {
       organization_id: c.org_id,
-      contact_id: contatoId,
-      channel_session_id: canal,
+      contact_id: contactId,
+      channel_session_id: channel,
       status: "open",
     });
     await insere("messages", {
       organization_id: c.org_id,
-      contact_id: contatoId,
-      conversation_id: conversaId,
-      channel_session_id: canal,
+      contact_id: contactId,
+      conversation_id: conversationId,
+      channel_session_id: channel,
       direction: "inbound",
       type: "text",
       status: "received",
@@ -80,68 +78,66 @@ test.describe("Lote 12 — painel do contato no Inbox", () => {
       sent_at: new Date().toISOString(),
     });
 
-    funilLongoId = await insere("crm_pipelines", {
+    pipelineLongId = await insere("crm_pipelines", {
       organization_id: c.org_id,
-      name: `Funil de Vendas Consultivas B2B Enterprise ${SUFIXO}`,
-      slug: `qa-l12-longo-${SUFIXO}`,
+      name: `Funil de Vendas Consultivas B2B Enterprise ${SUFFIX}`,
+      slug: `qa-l12-longo-${SUFFIX}`,
     });
-    funilArquivadoId = await insere("crm_pipelines", {
+    pipelineArchivedId = await insere("crm_pipelines", {
       organization_id: c.org_id,
-      name: `Funil Arquivado ${SUFIXO}`,
-      slug: `qa-l12-arq-${SUFIXO}`,
+      name: `Funil Arquivado ${SUFFIX}`,
+      slug: `qa-l12-arq-${SUFFIX}`,
       is_archived: true,
     });
 
-    const etapaLonga = await insere("crm_stages", {
+    const stageLong = await insere("crm_stages", {
       organization_id: c.org_id,
-      pipeline_id: funilLongoId,
+      pipeline_id: pipelineLongId,
       name: "Proposta enviada ao comitê",
-      slug: `proposta-${SUFIXO}`,
+      slug: `proposta-${SUFFIX}`,
       position: 1000,
     });
-    const etapaGanho = await insere("crm_stages", {
+    const stageGain = await insere("crm_stages", {
       organization_id: c.org_id,
-      pipeline_id: funilLongoId,
+      pipeline_id: pipelineLongId,
       name: "Closed",
-      slug: `fechado-${SUFIXO}`,
+      slug: `fechado-${SUFFIX}`,
       position: 2000,
       is_won: true,
     });
-    const etapaArq = await insere("crm_stages", {
+    const stageArq = await insere("crm_stages", {
       organization_id: c.org_id,
-      pipeline_id: funilArquivadoId,
+      pipeline_id: pipelineArchivedId,
       name: "Etapa Sumida",
-      slug: `sumida-${SUFIXO}`,
+      slug: `sumida-${SUFFIX}`,
       position: 1000,
     });
 
-    // Dois leads de MESMO título em funis diferentes — o defeito da #943.
     await insere("crm_leads", {
       organization_id: c.org_id,
-      pipeline_id: funilLongoId,
-      stage_id: etapaLonga,
-      contact_id: contatoId,
-      title: `Proposta ${SUFIXO}`,
+      pipeline_id: pipelineLongId,
+      stage_id: stageLong,
+      contact_id: contactId,
+      title: `Proposta ${SUFFIX}`,
       position_in_stage: 1000,
       source: "manual",
     });
     await insere("crm_leads", {
       organization_id: c.org_id,
-      pipeline_id: funilLongoId,
-      stage_id: etapaGanho,
-      contact_id: contatoId,
-      title: `Proposta ${SUFIXO}`,
+      pipeline_id: pipelineLongId,
+      stage_id: stageGain,
+      contact_id: contactId,
+      title: `Proposta ${SUFFIX}`,
       position_in_stage: 2000,
       source: "manual",
       status: "won",
     });
-    // O lead do funil ARQUIVADO — não pode aparecer.
     await insere("crm_leads", {
       organization_id: c.org_id,
-      pipeline_id: funilArquivadoId,
-      stage_id: etapaArq,
-      contact_id: contatoId,
-      title: `Fantasma ${SUFIXO}`,
+      pipeline_id: pipelineArchivedId,
+      stage_id: stageArq,
+      contact_id: contactId,
+      title: `Fantasma ${SUFFIX}`,
       position_in_stage: 1000,
       source: "manual",
     });
@@ -149,195 +145,184 @@ test.describe("Lote 12 — painel do contato no Inbox", () => {
 
   test.afterAll(async () => {
     test.setTimeout(420_000);
-    for (const p of [funilLongoId, funilArquivadoId]) {
+    for (const p of [pipelineLongId, pipelineArchivedId]) {
       if (!p) continue;
       await admin.from("crm_lead_activities").delete().eq("pipeline_id", p);
       await admin.from("crm_leads").delete().eq("pipeline_id", p);
       await admin.from("crm_stages").delete().eq("pipeline_id", p);
       await admin.from("crm_pipelines").delete().eq("id", p);
     }
-    await admin.from("contacts").delete().like("name", `%${SUFIXO}%`);
+    await admin.from("contacts").delete().like("name", `%${SUFFIX}%`);
   });
 
-  test("#909 + #944 — o botão e o diálogo têm o mesmo nome; os leads dizem Funil · Etapa e Ganho/Perdido", async ({
+  test("#909 + #944 — button and dialog have the same name; leads say Funnel · Stage and Win/Lost", async ({
     page,
   }) => {
     await login(page, c.users.manager!.email, c.password);
 
-    const respostaResumo = page.waitForResponse((r) => r.url().includes("/crm-summary"));
-    await abreConversa(page, conversaId);
-    await expect(page.getByText(`Cliente L12 ${SUFIXO}`).first()).toBeVisible({ timeout: 60_000 });
+    const responseSummary = page.waitForResponse((r) => r.url().includes("/crm-summary"));
+    await abreConversa(page, conversationId);
+    await expect(page.getByText(`Cliente L12 ${SUFFIX}`).first()).toBeVisible({ timeout: 60_000 });
 
-    const rr = await respostaResumo;
+    const rr = await responseSummary;
     registra(`#944 · GET /crm-summary = ${rr.status()}`);
 
-    // ── #909: o rótulo do botão é o TÍTULO do diálogo que ele abre ─────────
-    const botao = page.getByRole("button", { name: "New deal" });
-    await expect(botao).toBeVisible({ timeout: 30_000 });
-    registra(`#909 · rótulo do botão = "${await botao.innerText()}"`);
+    const button = page.getByRole("button", { name: "New deal" });
+    await expect(button).toBeVisible({ timeout: 30_000 });
+    registra(`#909 · rótulo do botão = "${await button.innerText()}"`);
     await captura(page, "909-01-painel-com-botao-novo-lead");
-    await botao.click();
-    const dialogo = page.getByRole("dialog");
-    await expect(dialogo).toBeVisible();
-    const titulo = await dialogo.getByRole("heading").first().innerText();
+    await button.click();
+    const dialogLocal = page.getByRole("dialog");
+    await expect(dialogLocal).toBeVisible();
+    const titulo = await dialogLocal.getByRole("heading").first().innerText();
     registra(`#909 · título do diálogo = "${titulo}"`);
     expect(titulo.trim()).toBe("New deal");
     await captura(page, "909-02-dialogo-mesmo-nome");
     await page.keyboard.press("Escape");
-    await expect(dialogo).toHaveCount(0);
+    await expect(dialogLocal).toHaveCount(0);
 
-    // ── #944: Funil · Etapa e o desfecho pelas PALAVRAS FIXAS ─────────────
-    const secao = page.locator('[data-testid="inbox-campos-lead"]');
-    await expect(secao.getByText("Recent deals")).toBeVisible();
-    const texto = await secao.innerText();
-    registra(`#944 · seção "Negócios recentes" = ${JSON.stringify(texto)}`);
+    const section = page.locator('[data-testid="inbox-campos-lead"]');
+    await expect(section.getByText("Recent deals")).toBeVisible();
+    const text = await section.innerText();
+    registra(`#944 · seção "Negócios recentes" = ${JSON.stringify(text)}`);
 
-    expect(texto, "o lead do funil ARQUIVADO não pode aparecer").not.toContain(`Fantasma ${SUFIXO}`);
-    expect(texto).toContain(`Funil de Vendas Consultivas B2B Enterprise ${SUFIXO} · Proposta enviada ao comitê`);
-    expect(texto).toContain(`Funil de Vendas Consultivas B2B Enterprise ${SUFIXO} · Fechado`);
-    expect(texto, 'o desfecho é "Ganho", nunca o "Pago" do vocabulário de e-commerce').toContain("Won");
-    expect(texto).not.toContain("Pago");
+    expect(text, "o lead do funil ARQUIVADO não pode aparecer").not.toContain(`Fantasma ${SUFFIX}`);
+    expect(text).toContain(`Funil de Vendas Consultivas B2B Enterprise ${SUFFIX} · Proposta enviada ao comitê`);
+    expect(text).toContain(`Funil de Vendas Consultivas B2B Enterprise ${SUFFIX} · Fechado`);
+    expect(text, 'o desfecho é "Ganho", nunca o "Pago" do vocabulário de e-commerce').toContain("Won");
+    expect(text).not.toContain("Pago");
 
-    // O vocabulário GRAVADO no funil, para provar que a tela o ignorou de propósito.
     const { data: voc } = await admin
       .from("crm_pipelines")
       .select("vocabulary")
-      .eq("id", funilLongoId)
+      .eq("id", pipelineLongId)
       .single();
     registra(`#944 · crm_pipelines.vocabulary do funil = ${JSON.stringify(voc)}`);
     await captura(page, "944-03-leads-recentes-funil-e-etapa");
 
-    // ── L12.G2.3: a linha "Funil · Etapa" transborda? ─────────────────────
-    const linha = await medeTransbordo(page, '[data-testid="inbox-campos-lead"] .line-clamp-2');
-    registra(`L12.G2.3 · 1440px "Funil · Etapa": scrollWidth=${linha.scrollWidth} clientWidth=${linha.clientWidth} transborda=${linha.transborda}`);
+    const row = await medeTransbordo(page, '[data-testid="inbox-campos-lead"] .line-clamp-2');
+    registra(`L12.G2.3 · 1440px "Funil · Etapa": scrollWidth=${row.scrollWidth} clientWidth=${row.clientWidth} transborda=${row.transborda}`);
   });
 
-  test("#946 — a sugestão colapsa caixa mista e duplicata, e não oferece o que o contato já tem", async ({
+  test("#946 — the suggestion collapses mixed and duplicate boxes, and does not offer what the contact already has", async ({
     page,
   }) => {
     await login(page, c.users.manager!.email, c.password);
-    const respostaTags = page.waitForResponse((r) => r.url().includes("/api/v1/contact-tags"));
-    await abreConversa(page, conversaId);
-    await expect(page.getByText(`Cliente L12 ${SUFIXO}`).first()).toBeVisible({ timeout: 60_000 });
+    const responseTags = page.waitForResponse((r) => r.url().includes("/api/v1/contact-tags"));
+    await abreConversa(page, conversationId);
+    await expect(page.getByText(`Cliente L12 ${SUFFIX}`).first()).toBeVisible({ timeout: 60_000 });
 
     await page.getByRole("button", { name: "Contact tags", exact: true }).click();
-    const rt = await respostaTags;
-    const corpoTags = await rt.text();
-    registra(`L12.G2.1 · GET /api/v1/contact-tags = ${rt.status()} · corpo = ${corpoTags.slice(0, 400)}`);
+    const rt = await responseTags;
+    const bodyTags = await rt.text();
+    registra(`L12.G2.1 · GET /api/v1/contact-tags = ${rt.status()} · corpo = ${bodyTags.slice(0, 400)}`);
     expect(rt.status(), "a org tem contato SEM tag e contato COM tag").toBe(200);
 
-    const campo = page.getByLabel("Add tag to contact");
-    await expect(campo).toBeVisible();
+    const field = page.getByLabel("Add tag to contact");
+    await expect(field).toBeVisible();
 
     const chips = await page.getByRole("button", { name: /^\+ / }).allInnerTexts();
     registra(`#946 · chips oferecidos = ${JSON.stringify(chips)}`);
-    // "VIP", "vip " e "vip" viraram UM chip — e ele não é oferecido, porque o
-    // contato desta conversa já tem "VIP".
     expect(chips.filter((x) => x.trim().toLowerCase() === "+ vip")).toEqual([]);
     expect(chips.map((x) => x.trim())).toContain("+ obra");
-    // A etiqueta que o CONTATO já tem, em CAIXA ALTA, não é oferecida — e a
-    // rota conhece "vip", o que separa "não oferece" de "não existe".
-    expect(corpoTags).toContain("vip");
-    // Nenhum chip repetido, e todos em minúscula.
-    const limpos = chips.map((x) => x.replace(/^\+\s*/, "").trim());
-    expect(new Set(limpos).size, "nenhuma duplicata na sugestão").toBe(limpos.length);
-    expect(limpos.every((x) => x === x.toLowerCase()), "a sugestão mostra a forma que o clique grava").toBe(true);
+    expect(bodyTags).toContain("vip");
+    const clean = chips.map((x) => x.replace(/^\+\s*/, "").trim());
+    expect(new Set(clean).size, "nenhuma duplicata na sugestão").toBe(clean.length);
+    expect(clean.every((x) => x === x.toLowerCase()), "a sugestão mostra a forma que o clique grava").toBe(true);
     await captura(page, "946-04-sugestao-de-tags");
 
-    // Clicar no chip grava a forma normalizada.
-    const antes = (await admin.from("contacts").select("tags").eq("id", contatoId).single()).data;
-    const resposta = page.waitForResponse(
-      (r) => r.url().includes(`/contacts/${contatoId}`) && r.request().method() === "PATCH",
+    const before = (await admin.from("contacts").select("tags").eq("id", contactId).single()).data;
+    const response = page.waitForResponse(
+      (r) => r.url().includes(`/contacts/${contactId}`) && r.request().method() === "PATCH",
     );
     await page.getByRole("button", { name: "+ obra", exact: true }).click();
-    // #2789: para manager a sugestão abre o diálogo de cor; o PATCH sai no Adicionar.
-    const dialogo = page.getByRole("dialog");
-    await expect(dialogo).toBeVisible();
-    await dialogo.getByRole("button", { name: "Add tag" }).click();
-    const r = await resposta;
-    const { data: depois } = await admin.from("contacts").select("tags").eq("id", contatoId).single();
-    registra(`#946 · PATCH = ${r.status()} · antes=${JSON.stringify(antes)} depois=${JSON.stringify(depois)}`);
-    expect((depois as { tags: string[] }).tags).toContain("obra");
+    const dialogLocal = page.getByRole("dialog");
+    await expect(dialogLocal).toBeVisible();
+    await dialogLocal.getByRole("button", { name: "Add tag" }).click();
+    const r = await response;
+    const { data: after } = await admin.from("contacts").select("tags").eq("id", contactId).single();
+    registra(`#946 · PATCH = ${r.status()} · antes=${JSON.stringify(before)} depois=${JSON.stringify(after)}`);
+    expect((after as { tags: string[] }).tags).toContain("obra");
     await captura(page, "946-05-tag-gravada-normalizada");
   });
 
-  test("#1206 — o filtro por marcador acha a conversa pelas duas caixas", async ({ page }) => {
-    const soNoContato = `l12-contato-${SUFIXO}`;
-    const soNaConversa = `l12-conversa-${SUFIXO}`;
-    const reservado = `l12, (reservado) {${SUFIXO}}`;
+  test("#1206 — the label filter finds the conversation in both boxes", async ({ page }) => {
+    const onlyInContact = `l12-contato-${SUFFIX}`;
+    const onlyInConversation = `l12-conversa-${SUFFIX}`;
+    const reserved = `l12, (reservado) {${SUFFIX}}`;
 
-    const canal = await insere("channel_sessions", {
+    const channel = await insere("channel_sessions", {
       organization_id: c.org_id,
       waha_session_name: `qa-l12-tag-${randomUUID()}`,
       display_name: "Canal QA L12 tags",
       status: "WORKING",
       webhook_secret_encrypted: "\\x00",
     });
-    const conversaCom = async (nome: string, tagsDoContato: string[], tagsDaConversa: string[]) => {
-      const contato = await insere("contacts", {
+    const conversationWith = async (name: string, tagsOfContact: string[], tagsOfConversation: string[]) => {
+      const contact = await insere("contacts", {
         organization_id: c.org_id,
-        name: `${nome} ${SUFIXO}`,
+        name: `${name} ${SUFFIX}`,
         phone_number: `+5511${randomInt(100000000, 1000000000)}`,
-        tags: tagsDoContato,
+        tags: tagsOfContact,
       });
       return insere("conversations", {
         organization_id: c.org_id,
-        contact_id: contato,
-        channel_session_id: canal,
+        contact_id: contact,
+        channel_session_id: channel,
         status: "open",
-        tags: tagsDaConversa,
+        tags: tagsOfConversation,
       });
     };
-    const peloContato = await conversaCom("Marcada no contato", [soNoContato, reservado], []);
-    const pelaConversa = await conversaCom("Marcada na conversa", [], [soNaConversa]);
-    const semMarca = await conversaCom("Sem marcador", [], []);
+    const byContact = await conversationWith("Marcada no contato", [onlyInContact, reserved], []);
+    const byConversation = await conversationWith("Marcada na conversa", [], [onlyInConversation]);
+    const withoutBrand = await conversationWith("Sem marcador", [], []);
 
     try {
       await login(page, c.users.manager!.email, c.password);
-      const idsDoFiltro = async (tag: string) => {
+      const idsOfFilter = async (tag: string) => {
         const r = await page.request.get(
           `/api/v1/conversations?limit=100&tag=${encodeURIComponent(tag)}`,
         );
-        const corpo = await r.text();
-        registra(`#1206 · GET ?tag=${tag} = ${r.status()} · ${corpo.slice(0, 200)}`);
+        const body = await r.text();
+        registra(`#1206 · GET ?tag=${tag} = ${r.status()} · ${body.slice(0, 200)}`);
         expect(r.status(), `a lista filtrada por "${tag}" responde`).toBe(200);
-        return (JSON.parse(corpo) as { data: { id: string }[] }).data.map((x) => x.id);
+        return (JSON.parse(body) as { data: { id: string }[] }).data.map((x) => x.id);
       };
 
-      const doContato = await idsDoFiltro(soNoContato);
-      expect(doContato).toContain(peloContato);
-      expect(doContato).not.toContain(pelaConversa);
-      expect(doContato).not.toContain(semMarca);
+      const ofContact = await idsOfFilter(onlyInContact);
+      expect(ofContact).toContain(byContact);
+      expect(ofContact).not.toContain(byConversation);
+      expect(ofContact).not.toContain(withoutBrand);
 
-      const daConversa = await idsDoFiltro(soNaConversa);
-      expect(daConversa).toContain(pelaConversa);
-      expect(daConversa).not.toContain(peloContato);
-      expect(daConversa).not.toContain(semMarca);
+      const ofConversation = await idsOfFilter(onlyInConversation);
+      expect(ofConversation).toContain(byConversation);
+      expect(ofConversation).not.toContain(byContact);
+      expect(ofConversation).not.toContain(withoutBrand);
 
-      expect(await idsDoFiltro(reservado)).toEqual([peloContato]);
+      expect(await idsOfFilter(reserved)).toEqual([byContact]);
 
-      const contagem = await page.request.get(
-        `/api/v1/conversations/counts?tag=${encodeURIComponent(soNoContato)}`,
+      const count = await page.request.get(
+        `/api/v1/conversations/counts?tag=${encodeURIComponent(onlyInContact)}`,
       );
-      const corpoDaContagem = await contagem.text();
+      const bodyOfCount = await count.text();
       registra(
-        `#1259 · GET counts?tag=${soNoContato} = ${contagem.status()} · ${corpoDaContagem.slice(0, 200)}`,
+        `#1259 · GET counts?tag=${onlyInContact} = ${count.status()} · ${bodyOfCount.slice(0, 200)}`,
       );
-      expect(contagem.status(), "a contagem das abas responde com marcador filtrado").toBe(200);
-      const { data: numeros } = JSON.parse(corpoDaContagem) as { data: { all: number } };
-      expect(numeros.all, "a aba Todas conta a conversa que o filtro acha").toBeGreaterThanOrEqual(1);
+      expect(count.status(), "a contagem das abas responde com marcador filtrado").toBe(200);
+      const { data: numbers } = JSON.parse(bodyOfCount) as { data: { all: number } };
+      expect(numbers.all, "a aba Todas conta a conversa que o filtro acha").toBeGreaterThanOrEqual(1);
     } finally {
-      await admin.from("conversations").delete().in("id", [peloContato, pelaConversa, semMarca]);
-      await admin.from("channel_sessions").delete().eq("id", canal);
+      await admin.from("conversations").delete().in("id", [byContact, byConversation, withoutBrand]);
+      await admin.from("channel_sessions").delete().eq("id", channel);
     }
   });
 });
 
-test.describe("Lote 12 — o painel em 400 px e no tema escuro", () => {
+test.describe("Lot 12 — the panel at 400 px and in the dark theme", () => {
   test.describe.configure({ timeout: 420_000 });
   test.use({ viewport: { width: 400, height: 860 }, colorScheme: "dark" });
 
-  test("L12.G2.2/G2.3 — a fileira de botões e a linha Funil · Etapa cabem", async ({ page }) => {
+  test("L12.G2.2/G2.3 — Button Row and Funnel Line Step Fit", async ({ page }) => {
     const cc = creds();
     await login(page, cc.users.manager!.email, cc.password);
     const { data: conv } = await admin
@@ -351,116 +336,113 @@ test.describe("Lote 12 — o painel em 400 px e no tema escuro", () => {
     expect(id, "a conversa da fixture tem de existir").toBeTruthy();
     await abreConversa(page, id!);
 
-    // Em 400 px o painel do CRM costuma virar uma aba/gaveta — abrir pela tela.
-    const botaoPainel = page.getByRole("button", { name: /Contato|CRM|Painel/i }).first();
-    if (await botaoPainel.count()) await botaoPainel.click().catch(() => {});
+    const buttonPanel = page.getByRole("button", { name: /Contato|CRM|Painel/i }).first();
+    if (await buttonPanel.count()) await buttonPanel.click().catch(() => {});
 
-    const pagina = await transbordoDaPagina(page);
-    registra(`L12.G2.2 · 400px tema escuro · documento: scrollWidth=${pagina.scrollWidth} clientWidth=${pagina.clientWidth} transborda=${pagina.transborda}`);
+    const pageLocal = await transbordoDaPagina(page);
+    registra(`L12.G2.2 · 400px tema escuro · documento: scrollWidth=${pageLocal.scrollWidth} clientWidth=${pageLocal.clientWidth} transborda=${pageLocal.transborda}`);
     await captura(page, "g2-06-inbox-400px-escuro");
-    expect(pagina.transborda, "nada pode rolar na horizontal em 400 px").toBe(false);
+    expect(pageLocal.transborda, "nada pode rolar na horizontal em 400 px").toBe(false);
   });
 });
 
 
-test("resposta rápida usa a reserva sem nome e preserva o nome preenchido no envio real", async ({ page }) => {
+test("quick response uses nameless reservation and preserves the name filled in the actual submission", async ({ page }) => {
   test.setTimeout(150_000);
   const { createServer } = await import("node:http");
   const { mkdirSync } = await import("node:fs");
-  const { carregarEnvLocal } = await import("../../scripts/lib/env-de-teste");
-  const { loginComoAdmin, lerCreds } = await import("./helpers/login-admin");
+  const { carregarEnvLocal: loadEnvLocal } = await import("../../scripts/lib/env-de-teste");
+  const { loginComoAdmin: loginHowAdmin, lerCreds: readCreds } = await import("./helpers/login-admin");
   const cc = creds();
-  const ambiente = carregarEnvLocal();
-  const transporte = new URL(ambiente.WAHA_API_BASE_URL!);
-  expect(["127.0.0.1", "localhost"]).toContain(transporte.hostname);
-  expect(Number(transporte.port)).toBeGreaterThan(0);
-  const recebidos: string[] = [];
-  const servidor = createServer((req, res) => {
-    let corpo = "";
-    req.on("data", (c) => { corpo += c; });
+  const environment = loadEnvLocal();
+  const transport = new URL(environment.WAHA_API_BASE_URL!);
+  expect(["127.0.0.1", "localhost"]).toContain(transport.hostname);
+  expect(Number(transport.port)).toBeGreaterThan(0);
+  const received: string[] = [];
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => { body += c; });
     req.on("end", () => {
       if (req.url?.endsWith("/sendText")) {
-        const data = JSON.parse(corpo) as { text?: unknown };
-        if (typeof data.text === "string") recebidos.push(data.text);
+        const date = JSON.parse(body) as { text?: unknown };
+        if (typeof date.text === "string") received.push(date.text);
       }
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ id: `reserva-${randomUUID()}`, status: "WORKING" }));
     });
   });
-  let canal = "";
-  let contato = "";
-  let conversa = "";
-  const sufixo = randomUUID().slice(0, 8);
-  const titulo = `Reserva ${sufixo}`;
-  const atalho = `reserva${sufixo}`;
+  let channel = "";
+  let contact = "";
+  let conversation = "";
+  const suffix = randomUUID().slice(0, 8);
+  const titulo = `Reserva ${suffix}`;
+  const shortcut = `reserva${suffix}`;
   try {
-    await new Promise<void>((resolve, reject) => {
-      servidor.once("error", reject);
-      servidor.listen(Number(transporte.port), transporte.hostname, resolve);
+    await new Promise<void>((resolves, reject) => {
+      server.once("error", reject);
+      server.listen(Number(transport.port), transport.hostname, resolves);
     });
-    canal = await insere("channel_sessions", { organization_id: cc.org_id, display_name: titulo, waha_session_name: `reserva-${sufixo}`, status: "WORKING", webhook_secret_encrypted: "\\x00" });
-    const knobs = await admin.from("channel_knobs").insert({ organization_id: cc.org_id, channel_session_id: canal, window_start_hour: 0, window_end_hour: 24, timezone: "UTC", allow_sunday: true, throttle_ms: 0, jitter_max_ms: 0 });
+    channel = await insere("channel_sessions", { organization_id: cc.org_id, display_name: titulo, waha_session_name: `reserva-${suffix}`, status: "WORKING", webhook_secret_encrypted: "\\x00" });
+    const knobs = await admin.from("channel_knobs").insert({ organization_id: cc.org_id, channel_session_id: channel, window_start_hour: 0, window_end_hour: 24, timezone: "UTC", allow_sunday: true, throttle_ms: 0, jitter_max_ms: 0 });
     expect(knobs.error).toBeNull();
-    contato = await insere("contacts", { organization_id: cc.org_id, name: null, display_name: null, phone_number: `+5511${randomInt(100000000, 1000000000)}` });
-    conversa = await insere("conversations", { organization_id: cc.org_id, channel_session_id: canal, contact_id: contato, status: "open", assignee_kind: "user", assigned_to_user_id: cc.users.admin!.id });
-    await insere("messages", { organization_id: cc.org_id, conversation_id: conversa, channel_session_id: canal, contact_id: contato, direction: "inbound", type: "text", body: "Olá", status: "delivered", sent_via: "external_device", sent_at: new Date().toISOString() });
-    await loginComoAdmin(page, lerCreds());
-    // O admin do seed tem uma organização: não existe seletor para trocar
-    // para a própria empresa. O recibo real da criação confirma o escopo.
+    contact = await insere("contacts", { organization_id: cc.org_id, name: null, display_name: null, phone_number: `+5511${randomInt(100000000, 1000000000)}` });
+    conversation = await insere("conversations", { organization_id: cc.org_id, channel_session_id: channel, contact_id: contact, status: "open", assignee_kind: "user", assigned_to_user_id: cc.users.admin!.id });
+    await insere("messages", { organization_id: cc.org_id, conversation_id: conversation, channel_session_id: channel, contact_id: contact, direction: "inbound", type: "text", body: "Olá", status: "delivered", sent_via: "external_device", sent_at: new Date().toISOString() });
+    await loginHowAdmin(page, readCreds());
     await page.goto("/app/templates");
     await page.getByRole("button", { name: "New quick reply", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText('To avoid depending on the data, add fallback text: {{primeiro_nome|"student"}}.')).toBeVisible();
     await dialog.getByLabel("Title", { exact: true }).fill(titulo);
     await dialog.getByLabel("Message", { exact: true }).fill('Oi {{primeiro_nome|"aluno"}}!');
-    await dialog.getByLabel("Shortcut (optional)").fill(atalho);
-    const [criada] = await Promise.all([
+    await dialog.getByLabel("Shortcut (optional)").fill(shortcut);
+    const [created] = await Promise.all([
       page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/message-templates" && r.request().method() === "POST"),
       dialog.getByRole("button", { name: "Create quick reply", exact: true }).click(),
     ]);
-    expect(criada.ok()).toBe(true);
-    const recibo = (await criada.json()) as { data: { id: string; organization_id: string } };
-    expect(recibo.data.organization_id).toBe(cc.org_id);
-    const templateId = recibo.data.id;
-    const escolher = async (esperado: string) => {
-      await page.goto(`/app/inbox?id=${conversa}`);
-      const campo = page.getByRole("textbox", { name: "Message", exact: true });
-      await campo.fill(`/${atalho}`);
+    expect(created.ok()).toBe(true);
+    const receipt = (await created.json()) as { data: { id: string; organization_id: string } };
+    expect(receipt.data.organization_id).toBe(cc.org_id);
+    const templateId = receipt.data.id;
+    const choose = async (expected: string) => {
+      await page.goto(`/app/inbox?id=${conversation}`);
+      const field = page.getByRole("textbox", { name: "Message", exact: true });
+      await field.fill(`/${shortcut}`);
       await page.getByRole("listbox", { name: "Script templates" }).getByRole("button", { name: new RegExp(titulo) }).click();
-      await expect(campo).toHaveValue(esperado);
+      await expect(field).toHaveValue(expected);
     };
-    for (const [nome, esperado] of [[null, "Oi aluno!"], ["Ana Souza", "Oi Ana!"]] as const) {
-      const pessoa = await admin.from("contacts").update({ name: nome }).eq("organization_id", cc.org_id).eq("id", contato);
-      expect(pessoa.error).toBeNull();
-      await escolher(esperado);
+    for (const [name, expected] of [[null, "Oi aluno!"], ["Ana Souza", "Oi Ana!"]] as const) {
+      const person = await admin.from("contacts").update({ name: name }).eq("organization_id", cc.org_id).eq("id", contact);
+      expect(person.error).toBeNull();
+      await choose(expected);
       await page.getByRole("button", { name: "Send", exact: true }).click();
-      await expect.poll(() => recebidos.includes(esperado)).toBe(true);
-      await expect(page.getByText(esperado, { exact: true })).toBeVisible();
+      await expect.poll(() => received.includes(expected)).toBe(true);
+      await expect(page.getByText(expected, { exact: true })).toBeVisible();
     }
-    const invalida = 'Oi {{primeiro_nome|aluno}}!';
-    const editada = await page.request.patch(`/api/v1/message-templates/${templateId}`, { data: { body: invalida } });
-    expect(editada.ok()).toBe(true);
-    await escolher(invalida);
-    expect(recebidos).toEqual(["Oi aluno!", "Oi Ana!"]);
+    const invalidates = 'Oi {{primeiro_nome|aluno}}!';
+    const edited = await page.request.patch(`/api/v1/message-templates/${templateId}`, { data: { body: invalidates } });
+    expect(edited.ok()).toBe(true);
+    await choose(invalidates);
+    expect(received).toEqual(["Oi aluno!", "Oi Ana!"]);
     mkdirSync("evidence/antigos-core-3405", { recursive: true });
     await page.screenshot({ path: "evidence/antigos-core-3405/resposta-rapida-e-envios.png" });
   } finally {
-    const erros: boolean[] = [];
+    const errors: boolean[] = [];
     try {
-      for (const [tabela, coluna, valor] of [
-        ["message_templates", "title", titulo], ["messages", "conversation_id", conversa],
-        ["conversations", "id", conversa], ["contacts", "id", contato],
-        ["channel_knobs", "channel_session_id", canal], ["channel_sessions", "id", canal],
+      for (const [table, column, value] of [
+        ["message_templates", "title", titulo], ["messages", "conversation_id", conversation],
+        ["conversations", "id", conversation], ["contacts", "id", contact],
+        ["channel_knobs", "channel_session_id", channel], ["channel_sessions", "id", channel],
       ]) {
-        if (!valor) continue;
+        if (!value) continue;
         try {
-          const { error } = await admin.from(tabela!).delete().eq("organization_id", cc.org_id).eq(coluna!, valor!);
-          erros.push(error !== null);
-        } catch { erros.push(true); }
+          const { error } = await admin.from(table!).delete().eq("organization_id", cc.org_id).eq(column!, value!);
+          errors.push(error !== null);
+        } catch { errors.push(true); }
       }
     } finally {
-      if (servidor.listening) await new Promise<void>((resolve, reject) => servidor.close((error) => error ? reject(error) : resolve()));
+      if (server.listening) await new Promise<void>((resolves, reject) => server.close((error) => error ? reject(error) : resolves()));
     }
-    expect(erros.every((erro) => !erro), "limpeza da fixture da resposta rápida").toBe(true);
+    expect(errors.every((errorLocal) => !errorLocal), "limpeza da fixture da resposta rápida").toBe(true);
   }
 });

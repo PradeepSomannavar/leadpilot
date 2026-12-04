@@ -4,72 +4,72 @@ import type { Lead } from "@/lib/types/leads";
 
 import { anexarTarefasAosNegocios, type LinhaDaTarefaNoQuadro } from "./tarefas-no-quadro";
 
-const AGORA = new Date("2026-10-11T12:00:00-03:00");
-const ONTEM = "2026-10-10T09:00:00-03:00";
-const AMANHA = "2026-10-12T09:00:00-03:00";
+const NOW = new Date("2026-10-11T12:00:00-03:00");
+const YESTERDAY = "2026-10-10T09:00:00-03:00";
+const TOMORROW = "2026-10-12T09:00:00-03:00";
 
 const lead = (id: string): Lead => ({ id }) as Lead;
 
-const tarefa = (
+const task = (
   lead_id: string | null,
-  resto: Partial<LinhaDaTarefaNoQuadro> = {},
-): LinhaDaTarefaNoQuadro => ({ lead_id, due_date: null, status: "pending", ...resto });
+  rest: Partial<LinhaDaTarefaNoQuadro> = {},
+): LinhaDaTarefaNoQuadro => ({ lead_id, due_date: null, status: "pending", ...rest });
 
-describe("anexarTarefasAosNegocios — o selo de tarefas do card", () => {
-  it("⭐ conta as abertas e, entre elas, as que passaram do prazo", () => {
-    const [negocio] = anexarTarefasAosNegocios(
+describe("anexarTarefasAosNegocios — card task badge", () => {
+  it("⭐ counts open tasks and overdue tasks among them", () => {
+    const [deal] = anexarTarefasAosNegocios(
       [lead("l1")],
       [
-        tarefa("l1", { due_date: ONTEM }),
-        tarefa("l1", { due_date: AMANHA, status: "in_progress" }),
-        tarefa("l1"),
+        task("l1", { due_date: YESTERDAY }),
+        task("l1", { due_date: TOMORROW, status: "in_progress" }),
+        task("l1"),
       ],
-      AGORA,
+      NOW,
     );
 
-    expect(negocio?.tarefas).toEqual({ abertas: 3, atrasadas: 1 });
+    expect(deal?.tarefas).toEqual({ abertas: 3, atrasadas: 1 });
   });
 
-  it("encerrada não conta — nem a concluída, nem a cancelada com prazo vencido", () => {
-    const [negocio] = anexarTarefasAosNegocios(
+  it("closed tasks do not count: neither completed nor overdue canceled tasks", () => {
+    const [deal] = anexarTarefasAosNegocios(
       [lead("l1")],
       [
-        tarefa("l1", { due_date: AMANHA }),
-        tarefa("l1", { due_date: ONTEM, status: "done" }),
-        tarefa("l1", { due_date: ONTEM, status: "cancelled" }),
+        task("l1", { due_date: TOMORROW }),
+        task("l1", { due_date: YESTERDAY, status: "done" }),
+        task("l1", { due_date: YESTERDAY, status: "cancelled" }),
       ],
-      AGORA,
+      NOW,
     );
 
-    expect(negocio?.tarefas).toEqual({ abertas: 1, atrasadas: 0 });
+    expect(deal?.tarefas).toEqual({ abertas: 1, atrasadas: 0 });
   });
 
-  it("negócio só com tarefas encerradas não ganha selo de zero", () => {
-    const [negocio] = anexarTarefasAosNegocios(
+  it("deal with only closed tasks gets no zero badge", () => {
+    const [deal] = anexarTarefasAosNegocios(
       [lead("l1")],
-      [tarefa("l1", { status: "done" })],
-      AGORA,
+      [task("l1", { status: "done" })],
+      NOW,
     );
 
-    expect(negocio).not.toHaveProperty("tarefas");
+    expect(deal).not.toHaveProperty("tarefas");
   });
 
-  it("cada negócio conta só as SUAS; tarefa avulsa (sem negócio) não entra em card nenhum", () => {
-    const negocios = anexarTarefasAosNegocios(
+  it("each deal counts only ITS tasks; standalone tasks enter no card", () => {
+    const deals = anexarTarefasAosNegocios(
       [lead("l1"), lead("l2"), lead("l3")],
-      [tarefa("l1"), tarefa("l2", { due_date: ONTEM }), tarefa("l2"), tarefa(null)],
-      AGORA,
+      [task("l1"), task("l2", { due_date: YESTERDAY }), task("l2"), task(null)],
+      NOW,
     );
 
-    expect(negocios.map((n) => n.tarefas)).toEqual([
+    expect(deals.map((n) => n.tarefas)).toEqual([
       { abertas: 1, atrasadas: 0 },
       { abertas: 2, atrasadas: 1 },
       undefined,
     ]);
   });
 
-  it("sem linha nenhuma devolve a MESMA lista (o quadro não recria os objetos à toa)", () => {
+  it("no rows returns SAME list: board does not recreate objects unnecessarily", () => {
     const leads = [lead("l1")];
-    expect(anexarTarefasAosNegocios(leads, [], AGORA)).toBe(leads);
+    expect(anexarTarefasAosNegocios(leads, [], NOW)).toBe(leads);
   });
 });

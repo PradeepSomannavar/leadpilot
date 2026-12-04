@@ -5,8 +5,8 @@ import { escolherDiaDesenhado } from "./helpers/agenda-semana-integra";
 test.use({ timezoneId: "UTC" });
 
 const ORIGEM = "http://agenda-falsa.test";
-const AGORA = new Date("2026-09-27T04:20:00Z");
-const SEMANA_DESENHADA = [
+const now = new Date("2026-09-27T04:20:00Z");
+const SEMANADESENHADA = [
   "2026-10-04",
   "2026-10-05",
   "2026-10-06",
@@ -16,9 +16,7 @@ const SEMANA_DESENHADA = [
   "2026-10-10",
 ];
 
-// O painel reduzido ao que o helper lê. `janela(mes)` repete a conta de
-// `janelaDoMesVisivel`: do 1º (ou de agora) até `endOfMonth + 1 dia`.
-const PAGINA = `<!doctype html><html><body><div id="painel"></div>
+const page = `<!doctype html><html><body><div id="painel"></div>
 <button data-testid="mes-seguinte">›</button>
 <script>
   const chave = (d) => d.toISOString().slice(0, 10);
@@ -51,26 +49,25 @@ const PAGINA = `<!doctype html><html><body><div id="painel"></div>
   pedir(mes);
 </script></body></html>`;
 
-test("depois de 'mês seguinte', o dia escolhido é da semana desenhada, não do quadro de transição", async ({
-  page,
+test("after 'next month', the day chosen is from the drawn week, not from the transition table", async ({
+  page: pageLocal1,
 }) => {
-  await page.clock.setFixedTime(AGORA);
-  await page.route(`${ORIGEM}/api/v1/agenda/horarios-livres*`, async (rota) => {
-    const u = new URL(rota.request().url());
-    const de = new Date(u.searchParams.get("de")!);
-    const ate = new Date(u.searchParams.get("ate")!);
-    const livres: Record<string, true> = {};
-    for (let d = new Date(Date.UTC(de.getUTCFullYear(), de.getUTCMonth(), de.getUTCDate() + 1)); d < ate; d.setUTCDate(d.getUTCDate() + 1)) {
-      if (d.getUTCDay() >= 1 && d.getUTCDay() <= 5) livres[d.toISOString().slice(0, 10)] = true;
+  await pageLocal1.clock.setFixedTime(now);
+  await pageLocal1.route(`${ORIGEM}/api/v1/agenda/horarios-livres*`, async (route) => {
+    const u = new URL(route.request().url());
+    const of = new Date(u.searchParams.get("de")!);
+    const until = new Date(u.searchParams.get("ate")!);
+    const free: Record<string, true> = {};
+    for (let d = new Date(Date.UTC(of.getUTCFullYear(), of.getUTCMonth(), of.getUTCDate() + 1)); d < until; d.setUTCDate(d.getUTCDate() + 1)) {
+      if (d.getUTCDay() >= 1 && d.getUTCDay() <= 5) free[d.toISOString().slice(0, 10)] = true;
     }
     await new Promise((r) => setTimeout(r, 400));
-    await rota.fulfill({ json: livres });
+    await route.fulfill({ json: free });
   });
-  await page.route(`${ORIGEM}/`, (rota) => rota.fulfill({ contentType: "text/html", body: PAGINA }));
-  await page.goto(`${ORIGEM}/`);
+  await pageLocal1.route(`${ORIGEM}/`, (route) => route.fulfill({ contentType: "text/html", body: page }));
+  await pageLocal1.goto(`${ORIGEM}/`);
 
-  // Pré-condição do defeito: setembro em tela, com o dia 1º de outubro na janela.
-  await expect(page.getByTestId("dia-2026-09-28")).toHaveAttribute("data-disponivel", "true");
+  await expect(pageLocal1.getByTestId("dia-2026-09-28")).toHaveAttribute("data-disponivel", "true");
 
-  expect(await escolherDiaDesenhado(page, SEMANA_DESENHADA)).toBe("2026-10-05");
+  expect(await escolherDiaDesenhado(pageLocal1, SEMANADESENHADA)).toBe("2026-10-05");
 });

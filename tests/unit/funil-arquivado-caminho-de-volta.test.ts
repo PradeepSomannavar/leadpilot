@@ -12,11 +12,11 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-const ARQUIVADO = "55555555-5555-4555-8555-555555555555";
-/** O funil ATIVO que passou a usar o nome enquanto o outro estava no arquivo (#2559). */
+const ARCHIVED = "55555555-5555-4555-8555-555555555555";
+
 const OCUPANTE = "66666666-6666-4666-8666-666666666666";
-/** O funil marcado como funil de clientes (#2559). */
-const CLIENTES = "77777777-7777-4777-8777-777777777777";
+
+const CUSTOMERS = "77777777-7777-4777-8777-777777777777";
 
 function patch(id: string, body: Record<string, unknown>): Promise<Response> {
   return PATCH(
@@ -29,16 +29,16 @@ function patch(id: string, body: Record<string, unknown>): Promise<Response> {
   );
 }
 
-/** A porta de arquivar (`DELETE` sem `?definitivo=1`) — é ela que conta as dependências. */
-function arquivar(id: string): Promise<Response> {
+
+function archive(id: string): Promise<Response> {
   return DELETE(
     new NextRequest(`http://localhost/api/v1/pipelines/${id}`, { method: "DELETE" }),
     { params: Promise.resolve({ id }) },
   );
 }
 
-async function mensagem(res: Response): Promise<string> {
-  return ((await res.json()) as { error: { message: string } }).error.message;
+async function message(response: Response): Promise<string> {
+  return ((await response.json()) as { error: { message: string } }).error.message;
 }
 
 beforeEach(() => {
@@ -47,122 +47,122 @@ beforeEach(() => {
   authOk();
 });
 
-describe("funil arquivado — o caminho de volta (#979)", () => {
-  it("a resposta separa os arquivados dos vivos, em vez de escondê-los", () => {
+describe("archived funnel — the way back (#979)", () => {
+  it("the answer separates the archived from the living, rather than hiding them", () => {
     const body = corpo([
       funilRow({ id: PIPE, name: "Sales" }),
-      funilRow({ id: ARQUIVADO, name: "GMN antigo", is_archived: true }),
+      funilRow({ id: ARCHIVED, name: "GMN antigo", is_archived: true }),
     ]);
 
-    // Os vivos continuam sozinhos em `pipelines`: é essa lista que alimenta os
-    // seletores de funil do produto, e funil morto ali seria o defeito de volta.
+
+
     expect(body.pipelines.map((p) => p.id)).toEqual([PIPE]);
-    expect(body.arquivados.map((p) => p.id)).toEqual([ARQUIVADO]);
+    expect(body.arquivados.map((p) => p.id)).toEqual([ARCHIVED]);
     expect(body.arquivados[0]?.name).toBe("GMN antigo");
   });
 
-  it("o PATCH tira o funil do arquivo quando o pedido é só esse", async () => {
+  it("PATCH removes the funnel from the file when the request is just this", async () => {
     const db = makeDb({
       pipelines: [
         funilRow({ id: PIPE, name: "Sales", is_default: true }),
-        funilRow({ id: ARQUIVADO, name: "GMN antigo", is_archived: true }),
+        funilRow({ id: ARCHIVED, name: "GMN antigo", is_archived: true }),
       ],
     });
     vi.mocked(createClient).mockResolvedValue(db.client as never);
 
-    const res = await patch(ARQUIVADO, { is_archived: false });
+    const response = await patch(ARCHIVED, { is_archived: false });
 
-    expect(res.status).toBe(200);
-    const escrita = db.escritas.find((e) => e.table === "crm_pipelines");
-    expect(escrita?.patch).toMatchObject({ is_archived: false });
-    expect(escrita?.filtros).toContainEqual(["organization_id", ORG_ID]);
+    expect(response.status).toBe(200);
+    const write = db.escritas.find((e) => e.table === "crm_pipelines");
+    expect(write?.patch).toMatchObject({ is_archived: false });
+    expect(write?.filtros).toContainEqual(["organization_id", ORG_ID]);
   });
 
-  it("o resto continua recusado: editar um funil que sumiu da lista segue 409", async () => {
+  it("the rest remain rejected: editing a funnel that disappeared from the list follows 409", async () => {
     const db = makeDb({
       pipelines: [
         funilRow({ id: PIPE, name: "Sales", is_default: true }),
-        funilRow({ id: ARQUIVADO, name: "GMN antigo", is_archived: true }),
+        funilRow({ id: ARCHIVED, name: "GMN antigo", is_archived: true }),
       ],
     });
     vi.mocked(createClient).mockResolvedValue(db.client as never);
 
-    const res = await patch(ARQUIVADO, { name: "GMN novo" });
+    const response = await patch(ARCHIVED, { name: "GMN novo" });
 
-    expect(res.status).toBe(409);
+    expect(response.status).toBe(409);
     expect(db.escritas.filter((e) => e.table === "crm_pipelines")).toHaveLength(0);
   });
 
-  it("desarquivar junto com outra mudança é recusado — o pedido misto vira edição", async () => {
+  it("unarchiving together with another change is rejected — the mixed request becomes an edit", async () => {
     const db = makeDb({
       pipelines: [
         funilRow({ id: PIPE, name: "Sales", is_default: true }),
-        funilRow({ id: ARQUIVADO, name: "GMN antigo", is_archived: true }),
+        funilRow({ id: ARCHIVED, name: "GMN antigo", is_archived: true }),
       ],
     });
     vi.mocked(createClient).mockResolvedValue(db.client as never);
 
-    const res = await patch(ARQUIVADO, { is_archived: false, name: "GMN novo" });
+    const response = await patch(ARCHIVED, { is_archived: false, name: "GMN novo" });
 
-    expect(res.status).toBe(409);
+    expect(response.status).toBe(409);
     expect(db.escritas.filter((e) => e.table === "crm_pipelines")).toHaveLength(0);
   });
 
-  it("tirar do arquivo com o nome já ocupado por um ATIVO é recusado com o conselho (#2559)", async () => {
+  it("removing from the file with the name already occupied by an ASSET is refused with the advice (#2559)", async () => {
     const db = makeDb({
       pipelines: [
         funilRow({ id: PIPE, name: "Sales", is_default: true }),
         funilRow({ id: OCUPANTE, name: "GMN antigo" }),
-        // Caixa e espaço sobrando: quem digita "gmn antigo " é o MESMO funil
-        // para `chaveDeNome`, e a régua tem de casar igual.
-        funilRow({ id: ARQUIVADO, name: " GMN ANTIGO ", is_archived: true }),
+
+
+        funilRow({ id: ARCHIVED, name: " GMN ANTIGO ", is_archived: true }),
       ],
     });
     vi.mocked(createClient).mockResolvedValue(db.client as never);
 
-    const res = await patch(ARQUIVADO, { is_archived: false });
+    const response = await patch(ARCHIVED, { is_archived: false });
 
-    expect(res.status).toBe(409);
-    const texto = await mensagem(res);
-    // Cita o funil que a pessoa VÊ na lista (o ativo), e dá a saída.
-    expect(texto).toContain("GMN antigo");
-    expect(texto).toContain("Rename one of the two before you unarchive this pipeline.");
+    expect(response.status).toBe(409);
+    const text = await message(response);
+
+    expect(text).toContain("GMN antigo");
+    expect(text).toContain("Rename one of the two before you unarchive this pipeline.");
     expect(db.escritas.filter((e) => e.table === "crm_pipelines")).toHaveLength(0);
   });
 
-  it("arquivar o funil de clientes sem outro marcado é recusado com o conselho (#2559)", async () => {
+  it("archiving customer funnel without another marked is declined with advice (#2559)", async () => {
     const db = makeDb({
       pipelines: [
         funilRow({ id: PIPE, name: "Sales", is_default: true }),
-        funilRow({ id: CLIENTES, name: "Clients", is_client_pipeline: true }),
+        funilRow({ id: CUSTOMERS, name: "Clients", is_client_pipeline: true }),
       ],
     });
     vi.mocked(createClient).mockResolvedValue(db.client as never);
 
-    const res = await arquivar(CLIENTES);
+    const response = await archive(CUSTOMERS);
 
-    expect(res.status).toBe(422);
-    const texto = await mensagem(res);
-    expect(texto).toContain("«Clients» is the client pipeline");
-    expect(texto).toContain("Mark ANOTHER pipeline as the client pipeline");
-    // Nenhuma escrita: nem `is_archived: true` sai.
+    expect(response.status).toBe(422);
+    const text = await message(response);
+    expect(text).toContain("«Clients» is the client pipeline");
+    expect(text).toContain("Mark ANOTHER pipeline as the client pipeline");
+
     expect(db.escritas.filter((e) => e.table === "crm_pipelines")).toHaveLength(0);
   });
 
-  /** A regressão da regressão: a recusa nova não pode travar o arquivar comum. */
-  it("arquivar um funil sem marca continua gravando só is_archived", async () => {
+
+  it("archiving a funnel without a brand continues recording only is_archived", async () => {
     const db = makeDb({
       pipelines: [
         funilRow({ id: PIPE, name: "Sales", is_default: true }),
-        funilRow({ id: CLIENTES, name: "Clients" }),
+        funilRow({ id: CUSTOMERS, name: "Clients" }),
       ],
     });
     vi.mocked(createClient).mockResolvedValue(db.client as never);
 
-    const res = await arquivar(CLIENTES);
+    const response = await archive(CUSTOMERS);
 
-    expect(res.status).toBe(200);
-    const escrita = db.escritas.find((e) => e.table === "crm_pipelines");
-    expect(escrita?.patch).toEqual({ is_archived: true });
+    expect(response.status).toBe(200);
+    const write = db.escritas.find((e) => e.table === "crm_pipelines");
+    expect(write?.patch).toEqual({ is_archived: true });
   });
 });

@@ -3,75 +3,75 @@ import { describe, expect, it } from "vitest";
 import { oQueMaisExiste } from "@/lib/onboarding/o-que-mais-existe";
 import { NAV_DESTINATIONS } from "@/lib/navigation/registry";
 
-const PECAS = oQueMaisExiste();
+const PIECES = oQueMaisExiste();
 
-describe("o que mais existe", () => {
-  it("mostra um punhado, não as 34 telas", () => {
-    // Despejar tudo trocaria "não sei o que existe" por "não sei por onde
-    // começar".
-    expect(PECAS.length).toBeGreaterThanOrEqual(4);
-    expect(PECAS.length).toBeLessThanOrEqual(8);
+describe("what more existe", () => {
+  it("mostra the punhado, nãthe the 34 telas", () => {
+
+
+    expect(PIECES.length).toBeGreaterThanOrEqual(4);
+    expect(PIECES.length).toBeLessThanOrEqual(8);
   });
 
-  it("todo destino existe no registro de navegação", () => {
+  it("every destino existe in the registro of navegaçãthe", () => {
     const hrefs = new Set(NAV_DESTINATIONS.map((d) => d.href as string));
-    const orfaos = PECAS.filter((p) => !hrefs.has(p.href));
-    expect(orfaos, "card apontando para uma tela que não existe mais").toEqual([]);
+    const orphans = PIECES.filter((p) => !hrefs.has(p.href));
+    expect(orphans, "card apontando para uma tela que não existe mais").toEqual([]);
   });
 
-  it("as descrições vêm do registro — nunca de uma segunda redação", () => {
-    // Se alguém reescrever a frase aqui, ela passa a divergir do menu e da
-    // busca na primeira edição de qualquer um dos dois.
-    const porHref = new Map(NAV_DESTINATIONS.map((d) => [d.href as string, d]));
-    for (const p of PECAS) {
-      expect(p.descricao, p.href).toBe(porHref.get(p.href)?.description);
-      expect(p.label, p.href).toBe(porHref.get(p.href)?.label);
+  it("the descrições vêm of the registro — NEVER of the segunda redaçãthe", () => {
+
+
+    const byHref = new Map(NAV_DESTINATIONS.map((d) => [d.href as string, d]));
+    for (const p of PIECES) {
+      expect(p.descricao, p.href).toBe(byHref.get(p.href)?.description);
+      expect(p.label, p.href).toBe(byHref.get(p.href)?.label);
     }
   });
 
-  it("cada peça explica por que importa para quem acabou de montar o funcionário", () => {
-    for (const p of PECAS) {
+  it("each peçthe explica by that importa for quem acabou of montar the funcionário", () => {
+    for (const p of PIECES) {
       expect(p.porQue.trim().length, p.href).toBeGreaterThan(30);
     }
   });
 
-  it("apresenta a peça pelo que ela FAZ, não pelo nome técnico do menu", () => {
-    // "Inbox", "Kanban", "Follow-ups", "Alertas" são os rótulos do menu — quem
-    // instalou o sistema há dez minutos não reconhece nenhum deles.
-    const tecnicos = /^(inbox|kanban|follow-?ups?|alertas|radar|propostas)$/i;
-    const crus = PECAS.filter((p) => tecnicos.test(p.comoChamar.trim()));
-    expect(crus.map((p) => p.comoChamar)).toEqual([]);
+  it("apresenta the peçthe by the that ela FAZ, nãthe by the name técnico of the menu", () => {
+
+
+    const technical = /^(inbox|kanban|follow-?ups?|alertas|radar|propostas)$/i;
+    const raw = PIECES.filter((p) => technical.test(p.comoChamar.trim()));
+    expect(raw.map((p) => p.comoChamar)).toEqual([]);
   });
 });
 
-describe("o tutorial de cada peça", () => {
-  it("toda peça explica COMO funciona, em passos", () => {
-    // Uma frase basta para dizer que a peça existe; não basta para as técnicas.
-    for (const p of PECAS) {
+describe("the tutorial of each peçthe", () => {
+  it("every peçthe explica how funciona, in passos", () => {
+
+    for (const p of PIECES) {
       expect(p.comoFunciona.length, p.href).toBeGreaterThanOrEqual(3);
       expect(p.comoFunciona.length, p.href).toBeLessThanOrEqual(6);
     }
   });
 
-  it("os passos são frases inteiras, não rótulos", () => {
-    for (const p of PECAS) {
-      for (const passo of p.comoFunciona) {
-        expect(passo.trim().length, `${p.href}: ${passo}`).toBeGreaterThan(20);
+  it("the passos sãthe frases inteiras, nãthe rótulos", () => {
+    for (const p of PIECES) {
+      for (const step of p.comoFunciona) {
+        expect(step.trim().length, `${p.href}: ${step}`).toBeGreaterThan(20);
       }
     }
   });
 
-  it("o follow-up diz que o retorno PARA quando o cliente responde", () => {
-    const followup = PECAS.find((p) => p.href === "/app/ai/followups");
+  it("the follow-up diz that the retorno for when the cliente responde", () => {
+    const followup = PIECES.find((p) => p.href === "/app/ai/followups");
     expect(followup, "o tour precisa apresentar o follow-up").toBeTruthy();
-    const texto = followup!.comoFunciona.join(" ").toLowerCase();
-    expect(texto).toMatch(/if the client responds, the follow-up stops right away/);
-    expect(texto).toMatch(/if the client asks to stop/);
+    const text = followup!.comoFunciona.join(" ").toLowerCase();
+    expect(text).toMatch(/if the client responds, the follow-up stops right away/);
+    expect(text).toMatch(/if the client asks to stop/);
   });
 
-  it("nenhum passo usa nome técnico", () => {
-    const tecnicos = /\b(enrollment|webhook|endpoint|trigger|payload|jsonb|prompt|token)\b/i;
-    const sujos = PECAS.flatMap((p) => p.comoFunciona.filter((x) => tecnicos.test(x)));
-    expect(sujos).toEqual([]);
+  it("none passo usa name técnico", () => {
+    const technical = /\b(enrollment|webhook|endpoint|trigger|payload|jsonb|prompt|token)\b/i;
+    const dirty = PIECES.flatMap((p) => p.comoFunciona.filter((x) => technical.test(x)));
+    expect(dirty).toEqual([]);
   });
 });

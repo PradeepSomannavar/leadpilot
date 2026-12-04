@@ -32,7 +32,7 @@ export const mudancaSchema = z.discriminatedUnion("tipo", [
 ]);
 export type Mudanca = z.infer<typeof mudancaSchema>;
 
-const respostaShape = {
+const responseShape = {
   mudancas: z.array(mudancaSchema)
     .describe("The changes the instruction asks for — ONLY those, nothing that wasn't asked."),
   nao_entendido: z.string().nullable()
@@ -51,39 +51,39 @@ export interface EstadoDaProposta {
  * Aplica uma lista de mudanças JÁ REVISADAS pela pessoa (vindas do POST
  * .../assistant, nunca geradas de novo aqui).
  */
-export function aplicarMudancas(estado: EstadoDaProposta, mudancas: readonly Mudanca[]): EstadoDaProposta {
-  let novo: EstadoDaProposta = { ...estado, itens: estado.itens.map((it) => ({ ...it })) };
+export function aplicarMudancas(state: EstadoDaProposta, changes: readonly Mudanca[]): EstadoDaProposta {
+  let newValue: EstadoDaProposta = { ...state, itens: state.itens.map((it) => ({ ...it })) };
 
-  for (const m of mudancas) {
+  for (const m of changes) {
     if (m.tipo === "editar_item") {
-      const idx = novo.itens.findIndex((it) => it.id === m.item_id);
+      const idx = newValue.itens.findIndex((it) => it.id === m.item_id);
       if (idx === -1) continue;
-      const item = novo.itens[idx]!;
-      const valor = m.campo === "descricao" ? String(m.para) : Number(m.para);
-      novo = { ...novo, itens: novo.itens.map((it, i) => (i === idx ? { ...item, [m.campo]: valor } : it)) };
+      const item = newValue.itens[idx]!;
+      const value = m.campo === "descricao" ? String(m.para) : Number(m.para);
+      newValue = { ...newValue, itens: newValue.itens.map((it, i) => (i === idx ? { ...item, [m.campo]: value } : it)) };
     } else if (m.tipo === "remover_item") {
-      novo = { ...novo, itens: novo.itens.filter((it) => it.id !== m.item_id) };
+      newValue = { ...newValue, itens: newValue.itens.filter((it) => it.id !== m.item_id) };
     } else if (m.tipo === "editar_proposta") {
-      novo = { ...novo, [m.campo]: m.para };
+      newValue = { ...newValue, [m.campo]: m.para };
     } else if (m.tipo === "editar_briefing") {
-      novo = { ...novo, briefing: definirCaminho(novo.briefing, m.campo, m.para) };
+      newValue = { ...newValue, briefing: definirCaminho(newValue.briefing, m.campo, m.para) };
     }
   }
-  return novo;
+  return newValue;
 }
 
-function promptDoEstado(estado: EstadoDaProposta): string {
-  const itens = estado.itens
+function promptOfState(state: EstadoDaProposta): string {
+  const items = state.itens
     .map((it) => `- [${it.id}] ${it.descricao} — qty ${it.quantidade} × ${it.preco_unitario_cents === null ? "a definir" : `R$ ${(it.preco_unitario_cents / 100).toFixed(2)}`}, discount R$ ${(it.desconto_cents / 100).toFixed(2)}`)
     .join("\n");
   return [
     `Proposta atual:`,
-    `Title: ${estado.titulo}`,
-    `Validade: ${estado.valid_until ?? "not defined"}`,
-    `Terms: ${estado.condicoes ?? "nenhuma"}`,
-    `Briefing atual (jsonb): ${JSON.stringify(estado.briefing)}`,
+    `Title: ${state.titulo}`,
+    `Validade: ${state.valid_until ?? "not defined"}`,
+    `Terms: ${state.condicoes ?? "nenhuma"}`,
+    `Briefing atual (jsonb): ${JSON.stringify(state.briefing)}`,
     `Itens:`,
-    itens,
+    items,
   ].join("\n");
 }
 
@@ -97,7 +97,7 @@ export async function gerarMudancas(input: {
   const messages: ModelMessage[] = [
     {
       role: "user",
-      content: `${promptDoEstado(input.estado)}
+      content: `${promptOfState(input.estado)}
 
 User's instruction: ${input.instrucao}
 
@@ -113,19 +113,19 @@ ALWAYS call the propor_mudancas tool, even if the instruction doesn't describe a
     messages,
     tools: {
       propor_mudancas: tool({
-        inputSchema: z.object(respostaShape),
+        inputSchema: z.object(responseShape),
         execute: async (args) => args,
       }),
     },
   });
 
-  // Single-step (sem maxSteps — default do SDK é 1 step): result.toolCalls do
+
   // topo é seguro aqui, ao contrário do caso multi-step do turno do agente …
-  const chamada = result.toolCalls?.find((c) => c.toolName === "propor_mudancas");
-  if (!chamada) {
+  const call = result.toolCalls?.find((c) => c.toolName === "propor_mudancas");
+  if (!call) {
     return { mudancas: [], nao_entendido: "The assistant couldn't interpret this instruction." };
   }
-  const parsed = z.object(respostaShape).safeParse(chamada.input);
+  const parsed = z.object(responseShape).safeParse(call.input);
   if (!parsed.success) {
     return { mudancas: [], nao_entendido: "The assistant returned an unexpected format." };
   }

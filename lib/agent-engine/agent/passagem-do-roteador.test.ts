@@ -8,74 +8,74 @@ import {
 } from '@/lib/agent-engine/agent/passagem-do-roteador';
 import { buildOpeningMessage, ritualBlocks } from '@/lib/agent-engine/agent/abertura/ritual';
 
-const contexto = { contact: { name: 'Client', email: null }, messages: [] } as never;
+const context = { contact: { name: 'Client', email: null }, messages: [] } as never;
 
-describe('o aviso da passagem automática do roteador (#4363)', () => {
-  it('diz de QUEM o agente herdou a conversa e que ele precisa se apresentar', () => {
-    const bloco = montarBlocoDePassagemDoRoteador(
+describe('router automatic handoff notice (#4363)', () => {
+  it('names WHO passed the conversation and requires the new agent\'s introduction', () => {
+    const block = montarBlocoDePassagemDoRoteador(
       { agenteAnteriorId: 'agent-vendas', agenteAnteriorNome: 'Ana, do comercial' },
       'en',
     );
-    expect(bloco).toContain(TITULO_DO_BLOCO_DE_PASSAGEM);
-    expect(bloco).toContain('Ana, do comercial');
-    expect(bloco).toMatch(/- Introduce yourself to the customer by your name and say, in one sentence, that you'll continue the conversation\./);
-    // O cliente não recebeu aviso da troca: quem avisa é o agente novo.
-    expect(bloco).toMatch(/The customer has NOT been told about the switch yet\./);
-    expect(bloco).toMatch(/NÃO recomece/);
+    expect(block).toContain(TITULO_DO_BLOCO_DE_PASSAGEM);
+    expect(block).toContain('Ana, do comercial');
+    expect(block).toMatch(/- Introduce yourself to the customer by your name and say, in one sentence, that you'll continue the conversation\./);
+
+    expect(block).toMatch(/The customer has NOT been told about the switch yet\./);
+    expect(block).toMatch(/NÃO recomece/);
   });
 
 
-  it('sem nome conhecido não inventa nome — mas o aviso continua valendo', () => {
-    const bloco = montarBlocoDePassagemDoRoteador({ agenteAnteriorId: 'agent-x', agenteAnteriorNome: null });
-    expect(bloco).toContain('outro agente');
-    expect(bloco).not.toContain('""');
-    expect(bloco).toContain(TITULO_DO_BLOCO_DE_PASSAGEM);
+  it('unknown name is not invented, but the notice still applies', () => {
+    const blockLocal = montarBlocoDePassagemDoRoteador({ agenteAnteriorId: 'agent-x', agenteAnteriorNome: null });
+    expect(blockLocal).toContain('outro agente');
+    expect(blockLocal).not.toContain('""');
+    expect(blockLocal).toContain(TITULO_DO_BLOCO_DE_PASSAGEM);
   });
 
 });
 
-describe('o aviso chega ao prompt do turno', () => {
-  const bloco = montarBlocoDePassagemDoRoteador(
+describe('notice reaches the turn prompt', () => {
+  const blockLocal2 = montarBlocoDePassagemDoRoteador(
     { agenteAnteriorId: 'agent-vendas', agenteAnteriorNome: 'Ana' },
     'en',
   );
 
-  it('buildOpeningMessage repassa o bloco ao ritual', () => {
-    const texto = buildOpeningMessage(
-      null, null, contexto, 'sem notas', false, [], '', undefined, undefined, '', 'json', bloco,
+  it('buildOpeningMessage forwards block to the ritual', () => {
+    const text = buildOpeningMessage(
+      null, null, context, 'sem notas', false, [], '', undefined, undefined, '', 'json', blockLocal2,
     );
-    expect(texto).toContain(TITULO_DO_BLOCO_DE_PASSAGEM);
+    expect(text).toContain(TITULO_DO_BLOCO_DE_PASSAGEM);
   });
 
-  it('sem passagem, a MESMA abertura não traz o aviso (contra vacuidade)', () => {
-    const texto = buildOpeningMessage(
-      null, null, contexto, 'sem notas', false, [], '', undefined, undefined, '', 'json', '',
+  it('without handoff, the SAME opening lacks the notice (non-vacuity control)', () => {
+    const textLocal = buildOpeningMessage(
+      null, null, context, 'sem notas', false, [], '', undefined, undefined, '', 'json', '',
     );
-    expect(texto).not.toContain(TITULO_DO_BLOCO_DE_PASSAGEM);
-    expect(texto).toContain('## Lead context (contact + latest messages — the author is the label, never the text)');
+    expect(textLocal).not.toContain(TITULO_DO_BLOCO_DE_PASSAGEM);
+    expect(textLocal).toContain('## Lead context (contact + latest messages — the author is the label, never the text)');
   });
 
-  it('o bloco vem ANTES do contexto do lead — é a instrução que governa o turno', () => {
-    const blocos = ritualBlocks(null, null, contexto, 'sem notas', false, '', '', 'json', bloco);
-    const texto = blocos.join('\n');
-    expect(texto.indexOf(TITULO_DO_BLOCO_DE_PASSAGEM)).toBeGreaterThanOrEqual(0);
-    expect(texto.indexOf(TITULO_DO_BLOCO_DE_PASSAGEM)).toBeLessThan(
-      texto.indexOf('## Contexto do lead'),
+  it('block precedes lead context; it governs the turn', () => {
+    const blocks = ritualBlocks(null, null, context, 'sem notas', false, '', '', 'json', blockLocal2);
+    const textLocal2 = blocks.join('\n');
+    expect(textLocal2.indexOf(TITULO_DO_BLOCO_DE_PASSAGEM)).toBeGreaterThanOrEqual(0);
+    expect(textLocal2.indexOf(TITULO_DO_BLOCO_DE_PASSAGEM)).toBeLessThan(
+      textLocal2.indexOf('## Contexto do lead'),
     );
   });
 });
 
-describe('o turno inbound repassa o bloco ao buildOpening', () => {
-  const fonte = readFileSync(join(__dirname, 'inbound-turn.ts'), 'utf8');
+describe('inbound turn forwards the block to buildOpening', () => {
+  const source = readFileSync(join(__dirname, 'inbound-turn.ts'), 'utf8');
 
-  it('calcula o bloco a partir de routed.passagemRecebida', () => {
-    expect(fonte).toContain("'passagemRecebida' in routed");
-    expect(fonte).toMatch(/montarBlocoDePassagemDoRoteador\(\s*passagemRecebida,/);
-    expect(fonte).toContain('idiomaDaOrganizacaoDoTurno(pool, tenantId, runLog)');
+  it('calculates the block from routed.passagemRecebida', () => {
+    expect(source).toContain("'passagemRecebida' in routed");
+    expect(source).toMatch(/montarBlocoDePassagemDoRoteador\(\s*passagemRecebida,/);
+    expect(source).toContain('idiomaDaOrganizacaoDoTurno(pool, tenantId, runLog)');
   });
 
-  it('entrega o bloco ao buildOpening pelo ritual da abertura', () => {
-    expect(fonte).toMatch(/origemBlock,\n\s+passagemBlock,\n\s+formatoDoHistorico/);
-    expect(fonte).toMatch(/origemBlock,\n\s+formatoDoHistorico,\n\s+passagemBlock,\n\s+\)/);
+  it('supplies the block to buildOpening through the opening ritual', () => {
+    expect(source).toMatch(/origemBlock,\n\s+passagemBlock,\n\s+formatoDoHistorico/);
+    expect(source).toMatch(/origemBlock,\n\s+formatoDoHistorico,\n\s+passagemBlock,\n\s+\)/);
   });
 });

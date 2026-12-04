@@ -4,86 +4,86 @@ import { dayStartInTz } from "@/lib/agent-engine/pacing/engine";
 
 import { estadoDeEnvio } from "./estado-de-envio";
 
-describe("teto diário conta no fuso do cliente", () => {
-  const FUSO = "America/Sao_Paulo";
+describe("daily limit counts in the customer's timezone", () => {
+  const TIMEZONE = "America/Sao_Paulo";
 
-  it("21h30 em São Paulo ainda é o MESMO dia — UTC já virou", () => {
-    // 2026-09-19T00:30:00Z = 21h30 de 18/09 em São Paulo.
-    const vinteUmaETrinta = new Date("2026-09-19T00:30:00.000Z");
+  it("21:30 in São Paulo is still the SAME day although UTC has rolled over", () => {
 
-    const certo = dayStartInTz(vinteUmaETrinta, FUSO);
-    const errado = new Date(vinteUmaETrinta);
-    errado.setUTCHours(0, 0, 0, 0);
+    const twentyOneThirty = new Date("2026-09-19T00:30:00.000Z");
 
-    // O jeito errado corta o dia às 21h locais e "zera" o teto cedo demais.
-    expect(errado.toISOString()).toBe("2026-09-19T00:00:00.000Z");
-    // O certo ainda aponta para a meia-noite LOCAL do dia 18.
-    expect(certo.toISOString()).toBe("2026-09-18T03:00:00.000Z");
-    expect(certo.getTime()).toBeLessThan(errado.getTime());
+    const correct = dayStartInTz(twentyOneThirty, TIMEZONE);
+    const wrong = new Date(twentyOneThirty);
+    wrong.setUTCHours(0, 0, 0, 0);
+
+
+    expect(wrong.toISOString()).toBe("2026-09-19T00:00:00.000Z");
+
+    expect(correct.toISOString()).toBe("2026-09-18T03:00:00.000Z");
+    expect(correct.getTime()).toBeLessThan(wrong.getTime());
   });
 
-  it("um envio das 10h da manhã continua contando às 21h30 do mesmo dia", () => {
-    const dezDaManha = new Date("2026-09-18T13:00:00.000Z"); // 10h em SP
-    const vinteUmaETrinta = new Date("2026-09-19T00:30:00.000Z"); // 21h30 em SP
+  it("a 10:00 send still counts at 21:30 on the same day", () => {
+    const tenOfMorning = new Date("2026-09-18T13:00:00.000Z");
+    const twentyOneThirty = new Date("2026-09-19T00:30:00.000Z");
 
-    const inicioCerto = dayStartInTz(vinteUmaETrinta, FUSO);
-    const inicioErrado = new Date(vinteUmaETrinta);
-    inicioErrado.setUTCHours(0, 0, 0, 0);
+    const startCorrect = dayStartInTz(twentyOneThirty, TIMEZONE);
+    const startWrong = new Date(twentyOneThirty);
+    startWrong.setUTCHours(0, 0, 0, 0);
 
-    // Com o fuso certo, o envio das 10h está DENTRO do dia — o teto segura.
-    expect(dezDaManha.getTime()).toBeGreaterThanOrEqual(inicioCerto.getTime());
-    // Com UTC, ele cai fora — `enviadasHoje` volta a zero e a campanha dispara.
-    expect(dezDaManha.getTime()).toBeLessThan(inicioErrado.getTime());
+
+    expect(tenOfMorning.getTime()).toBeGreaterThanOrEqual(startCorrect.getTime());
+
+    expect(tenOfMorning.getTime()).toBeLessThan(startWrong.getTime());
   });
 
-  it("fuso negativo distante (America/Los_Angeles) tem o mesmo risco", () => {
-    const vinteUmaETrinta = new Date("2026-09-19T04:30:00.000Z"); // 21h30 em LA
-    const certo = dayStartInTz(vinteUmaETrinta, "America/Los_Angeles");
-    const errado = new Date(vinteUmaETrinta);
-    errado.setUTCHours(0, 0, 0, 0);
-    expect(certo.getTime()).toBeLessThan(errado.getTime());
+  it("distant negative timezone America/Los_Angeles has the same risk", () => {
+    const twentyOneThirty = new Date("2026-09-19T04:30:00.000Z");
+    const correct = dayStartInTz(twentyOneThirty, "America/Los_Angeles");
+    const wrong = new Date(twentyOneThirty);
+    wrong.setUTCHours(0, 0, 0, 0);
+    expect(correct.getTime()).toBeLessThan(wrong.getTime());
   });
 });
 
-describe("estadoDeEnvio conta o dia no fuso que recebe", () => {
-  /** Supabase falso: conta e lê os envios a partir do corte que a função pedir em `gte`. */
-  function adminComEnvios(enviosEm: string[]) {
+describe("estadoDeEnvio counts days in the supplied timezone", () => {
+
+  function adminWithSends(sendsAt: string[]) {
     return {
       from: () => {
-        let corte = "";
-        const desdeOCorte = () => enviosEm.filter((s) => s >= corte);
-        const consulta: Record<string, unknown> = {
-          select: () => consulta,
-          eq: () => consulta,
-          gte: (_coluna: string, valor: string) => ((corte = valor), consulta),
-          order: () => consulta,
-          limit: async () => ({ data: desdeOCorte().map((sent_at) => ({ sent_at })), error: null }),
-          then: (ok: (v: unknown) => unknown) => Promise.resolve({ count: desdeOCorte().length, error: null }).then(ok),
+        let cutoff = "";
+        const sinceCutoff = () => sendsAt.filter((s) => s >= cutoff);
+        const query: Record<string, unknown> = {
+          select: () => query,
+          eq: () => query,
+          gte: (_column: string, value: string) => ((cutoff = value), query),
+          order: () => query,
+          limit: async () => ({ data: sinceCutoff().map((sent_at) => ({ sent_at })), error: null }),
+          then: (ok: (v: unknown) => unknown) => Promise.resolve({ count: sinceCutoff().length, error: null }).then(ok),
         };
-        return consulta;
+        return query;
       },
     } as never;
   }
 
-  const DEZ_DA_MANHA_EM_SP = "2026-09-18T13:00:00.000Z";
+  const TEN_AM_IN_SP = "2026-09-18T13:00:00.000Z";
 
-  it("às 21h30 em São Paulo, o envio das 10h ainda conta no teto de hoje", async () => {
-    const estado = await estadoDeEnvio(
-      adminComEnvios([DEZ_DA_MANHA_EM_SP]),
+  it("at 21:30 in São Paulo, the 10:00 send still counts toward today's limit", async () => {
+    const state = await estadoDeEnvio(
+      adminWithSends([TEN_AM_IN_SP]),
       "c1",
       new Date("2026-09-19T00:30:00.000Z"),
       "America/Sao_Paulo",
     );
-    expect(estado.enviadasHoje).toBe(1);
+    expect(state.enviadasHoje).toBe(1);
   });
 
-  it("no dia local seguinte o teto zera — a campanha não fica presa", async () => {
-    const estado = await estadoDeEnvio(
-      adminComEnvios([DEZ_DA_MANHA_EM_SP]),
+  it("next local day resets the limit without trapping the campaign", async () => {
+    const state = await estadoDeEnvio(
+      adminWithSends([TEN_AM_IN_SP]),
       "c1",
-      new Date("2026-09-19T13:00:00.000Z"), // 10h de 19/09 em SP
+      new Date("2026-09-19T13:00:00.000Z"),
       "America/Sao_Paulo",
     );
-    expect(estado.enviadasHoje).toBe(0);
+    expect(state.enviadasHoje).toBe(0);
   });
 });

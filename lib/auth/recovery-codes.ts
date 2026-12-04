@@ -29,7 +29,7 @@ export function generateRecoveryCodes(): string[] {
   return Array.from({ length: CODE_COUNT }, () => generateRecoveryCode());
 }
 
-/** O que a pessoa digita vira o código como foi mostrado: sem espaços nem hífens, em maiúsculas. */
+
 export function normalizeRecoveryCode(input: string): string {
   return input.replace(/[\s-]/g, "").toUpperCase();
 }
@@ -39,8 +39,8 @@ export function normalizeRecoveryCode(input: string): string {
  * do insert e a URL do filtro sem mudar, e o Postgres a lê como os mesmos 32 …
  */
 export function hashRecoveryCode(code: string): string {
-  const segredo = process.env.INTERNAL_SECRET?.trim();
-  if (!segredo) throw new Error("INTERNAL_SECRET missing: recovery codes unavailable");
-  const mac = createHmac("sha256", segredo).update(`recovery-code:v2:${normalizeRecoveryCode(code)}`).digest("hex");
+  const secret = process.env.INTERNAL_SECRET?.trim();
+  if (!secret) throw new Error("INTERNAL_SECRET missing: recovery codes unavailable");
+  const mac = createHmac("sha256", secret).update(`recovery-code:v2:${normalizeRecoveryCode(code)}`).digest("hex");
   return `\\x${mac}`;
 }

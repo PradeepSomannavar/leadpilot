@@ -19,7 +19,7 @@ if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
 }
 const containerName: string = container;
-const porta = process.env.TEST_DB_PORT ?? "54329";
+const port = process.env.TEST_DB_PORT ?? "54329";
 
 function psql(script: string): string {
   return execFileSync(
@@ -30,17 +30,17 @@ function psql(script: string): string {
 }
 
 const ORG = "a7a1b0b0-0000-4000-8000-000000000001";
-const AGENTE_B = "a7a1b0b0-0000-4000-8000-0000000000b1";
-const AGENTE_C = "a7a1b0b0-0000-4000-8000-0000000000c1";
-const SESSAO = "e2e-radar-session";
-const S2 = CENARIOS.find((c) => c.id === "S2-casos-off")!;
-const DO_LOTE = "a7a1b0b0-0000-4000-8000-000000000a01";
-const DE_OUTRO_LOTE = "a7a1b0b0-0000-4000-8000-000000000a02";
-const DO_LOTE_CEGO = "a7a1b0b0-0000-4000-8000-000000000a03";
-const DO_LOTE_2 = "a7a1b0b0-0000-4000-8000-000000000a04";
-const ALHEIO = "a7a1b0b0-0000-4000-8000-000000000a05";
-const DESDE = new Date("2026-11-03T12:00:00Z");
-const depois = (min: number) => new Date(DESDE.getTime() + min * 60_000).toISOString();
+const AGENT_B = "a7a1b0b0-0000-4000-8000-0000000000b1";
+const AGENT_C = "a7a1b0b0-0000-4000-8000-0000000000c1";
+const SESSION = "e2e-radar-session";
+const S_2 = CENARIOS.find((c) => c.id === "S2-casos-off")!;
+const OF_BATCH = "a7a1b0b0-0000-4000-8000-000000000a01";
+const DEOTHERLOTE = "a7a1b0b0-0000-4000-8000-000000000a02";
+const OF_BATCH_CEGO = "a7a1b0b0-0000-4000-8000-000000000a03";
+const OF_BATCH_2 = "a7a1b0b0-0000-4000-8000-000000000a04";
+const OTHER = "a7a1b0b0-0000-4000-8000-000000000a05";
+const SINCE = new Date("2026-11-03T12:00:00Z");
+const after = (min: number) => new Date(SINCE.getTime() + min * 60_000).toISOString();
 
 let pool: pg.Pool;
 
@@ -49,77 +49,77 @@ beforeAll(() => {
     insert into organizations (id, slug, legal_name, display_name)
     values ('${ORG}', 'aval-parada', 'Avaliação', 'Avaliação');
     insert into channel_sessions (organization_id, waha_session_name, display_name, status, webhook_secret_encrypted)
-    values ('${ORG}', '${SESSAO}', 'Avaliação da parada', 'WORKING', '\\x00');
+    values ('${ORG}', '${SESSION}', 'Avaliação da parada', 'WORKING', '\\x00');
     insert into ai_agents (id, organization_id, name, system_prompt) values
-      ('${AGENTE_B}', '${ORG}', '${NOME_DO_AGENTE}', 'p'),
-      ('${AGENTE_C}', '${ORG}', 'Avaliação de tokens — clinica', 'p');
+      ('${AGENT_B}', '${ORG}', '${NOME_DO_AGENTE}', 'p'),
+      ('${AGENT_C}', '${ORG}', 'Avaliação de tokens — clinica', 'p');
     insert into contacts (id, organization_id, name, phone_number) values
-      ('${DO_LOTE}', '${ORG}', 'lote 89', '+${telefoneDaExecucao(89, S2, "off", 1)}'),
-      ('${DE_OUTRO_LOTE}', '${ORG}', 'lote 90', '+${telefoneDaExecucao(90, S2, "off", 1)}'),
-      ('${DO_LOTE_CEGO}', '${ORG}', 'lote 88', '+${telefoneDaExecucao(88, S2, "off", 1)}'),
-      ('${DO_LOTE_2}', '${ORG}', 'lote 89 #2', '+${telefoneDaExecucao(89, S2, "observe", 2)}'),
-      ('${ALHEIO}', '${ORG}', 'cliente de verdade', '+5531999990000');
+      ('${OF_BATCH}', '${ORG}', 'lote 89', '+${telefoneDaExecucao(89, S_2, "off", 1)}'),
+      ('${DEOTHERLOTE}', '${ORG}', 'lote 90', '+${telefoneDaExecucao(90, S_2, "off", 1)}'),
+      ('${OF_BATCH_CEGO}', '${ORG}', 'lote 88', '+${telefoneDaExecucao(88, S_2, "off", 1)}'),
+      ('${OF_BATCH_2}', '${ORG}', 'lote 89 #2', '+${telefoneDaExecucao(89, S_2, "observe", 2)}'),
+      ('${OTHER}', '${ORG}', 'cliente de verdade', '+5531999990000');
 
     insert into llm_calls (organization_id, purpose, provider, model, contact_id, agent_id, input_tokens, output_tokens, cost_cents, created_at) values
       -- do lote 89: o turno do contato, e o sentimento do agente B sem contato
-      ('${ORG}', 'agent_turn', 'openai', 'gpt-5.6-luna', '${DO_LOTE}', '${AGENTE_B}', 900, 40, 10, '${depois(1)}'),
-      ('${ORG}', 'sentiment_classify', 'openai', 'gpt-5.6-luna', null, '${AGENTE_B}', 200, 5, 3, '${depois(2)}'),
+      ('${ORG}', 'agent_turn', 'openai', 'gpt-5.6-luna', '${OF_BATCH}', '${AGENT_B}', 900, 40, 10, '${after(1)}'),
+      ('${ORG}', 'sentiment_classify', 'openai', 'gpt-5.6-luna', null, '${AGENT_B}', 200, 5, 3, '${after(2)}'),
       -- do agente B, mas de antes deste executar
-      ('${ORG}', 'sentiment_classify', 'openai', 'gpt-5.6-luna', null, '${AGENTE_B}', 200, 5, 7, '${depois(-5)}'),
+      ('${ORG}', 'sentiment_classify', 'openai', 'gpt-5.6-luna', null, '${AGENT_B}', 200, 5, 7, '${after(-5)}'),
       -- da prévia do C/F5: com o agente dela, e os auxiliares sem agente — um deles CEGO
-      ('${ORG}', 'agent_preview', 'anthropic', 'claude-sonnet-4-6', null, '${AGENTE_C}', 9000, 300, 100, '${depois(3)}'),
-      ('${ORG}', 'checkpoint', 'anthropic', 'claude-sonnet-4-6', null, null, 4000, 200, 50, '${depois(3)}'),
-      ('${ORG}', 'promise_semantic', 'anthropic', 'claude-sonnet-4-6', null, null, 500, 20, null, '${depois(4)}'),
+      ('${ORG}', 'agent_preview', 'anthropic', 'claude-sonnet-4-6', null, '${AGENT_C}', 9000, 300, 100, '${after(3)}'),
+      ('${ORG}', 'checkpoint', 'anthropic', 'claude-sonnet-4-6', null, null, 4000, 200, 50, '${after(3)}'),
+      ('${ORG}', 'promise_semantic', 'anthropic', 'claude-sonnet-4-6', null, null, 500, 20, null, '${after(4)}'),
       -- de outro lote
-      ('${ORG}', 'agent_turn', 'openai', 'gpt-5.6-luna', '${DE_OUTRO_LOTE}', '${AGENTE_B}', 900, 40, 1000, '${depois(1)}'),
+      ('${ORG}', 'agent_turn', 'openai', 'gpt-5.6-luna', '${DEOTHERLOTE}', '${AGENT_B}', 900, 40, 1000, '${after(1)}'),
       -- do lote 88: tokens sem custo
-      ('${ORG}', 'agent_turn', 'openai', 'gpt-5.6-luna', '${DO_LOTE_CEGO}', '${AGENTE_B}', 900, 40, null, '${depois(1)}');
+      ('${ORG}', 'agent_turn', 'openai', 'gpt-5.6-luna', '${OF_BATCH_CEGO}', '${AGENT_B}', 900, 40, null, '${after(1)}');
   `);
-  pool = new pg.Pool({ connectionString: `postgres://postgres:postgres@127.0.0.1:${porta}/postgres`, max: 2 });
+  pool = new pg.Pool({ connectionString: `postgres://postgres:postgres@127.0.0.1:${port}/postgres`, max: 2 });
 });
 
 afterAll(async () => {
   await pool?.end();
 });
 
-describe("teto do lote da parada — soma só o que é do lote", () => {
-  it("o contato do lote e o sem-contato do agente avaliado entram; a prévia de outro agente, não", async () => {
-    // Antes: 10 + 3 + 100 + 50 = 163 centavos e 1 chamada cega (a da prévia).
-    expect(await gastoDoLote(pool, 89, DESDE, SESSAO)).toEqual({ centavos: 13, chamadasCegas: 0 });
+describe("stop lot ceiling — adds only what is in the lot", () => {
+  it("batch contact and rated agent non-contact enter; the preview of another agent, not", async () => {
+
+    expect(await gastoDoLote(pool, 89, SINCE, SESSION)).toEqual({ centavos: 13, chamadasCegas: 0 });
   });
 
-  it("chamada do lote com tokens e sem custo continua cegando o teto (falha fechado)", async () => {
-    const g = await gastoDoLote(pool, 88, DESDE, SESSAO);
+  it("lot call with tokens and no cost continues to blind the ceiling (closed failure)", async () => {
+    const g = await gastoDoLote(pool, 88, SINCE, SESSION);
     expect(g.chamadasCegas).toBe(1);
   });
 });
 
-describe("retornos do lote — cancelados pela regra do produto, só os do lote", () => {
-  it("cancela os retornos dos contatos do lote e deixa o resto agendado", async () => {
-    const agora = new Date();
-    const emDoisDias = new Date(agora.getTime() + 2 * 86_400_000).toISOString();
-    const janela = { minAheadMs: 300_000, maxAheadMs: 15_552_000_000, staggerWindowMs: 0 };
-    for (const contato of [DO_LOTE, DO_LOTE_2, DE_OUTRO_LOTE, ALHEIO]) {
+describe("batch returns — canceled by product rule, only those in the batch", () => {
+  it("cancels returns from batch contacts and leaves the rest scheduled", async () => {
+    const now = new Date();
+    const inTwoDays = new Date(now.getTime() + 2 * 86_400_000).toISOString();
+    const window = { minAheadMs: 300_000, maxAheadMs: 15_552_000_000, staggerWindowMs: 0 };
+    for (const contact of [OF_BATCH, OF_BATCH_2, DEOTHERLOTE, OTHER]) {
       const r = await applyScheduleFollowup(
         pool,
-        { clock: () => agora, knobs: janela },
-        { tenantId: ORG, leadId: contato, agentId: AGENTE_B },
-        { reason: "cliente pediu para chamar amanhã às 10h", promised_at: emDoisDias, promise: "te chamo amanhã às 10h", context_snapshot: null },
+        { clock: () => now, knobs: window },
+        { tenantId: ORG, leadId: contact, agentId: AGENT_B },
+        { reason: "cliente pediu para chamar amanhã às 10h", promised_at: inTwoDays, promise: "te chamo amanhã às 10h", context_snapshot: null },
       );
       expect(r.ok).toBe(true);
     }
-    // Um cron do contato do lote que NÃO é retorno.
-    await scheduleCronJob(pool, ORG, { leadId: DO_LOTE, spec: { kind: "every", intervalMs: 3_600_000 }, jobKind: "watchdog", staggerWindowMs: 0 });
 
-    expect(await cancelarRetornosDoLote(pool, 89, agora)).toBe(2);
-    expect(await cancelarRetornosDoLote(pool, 89, agora)).toBe(0);
+    await scheduleCronJob(pool, ORG, { leadId: OF_BATCH, spec: { kind: "every", intervalMs: 3_600_000 }, jobKind: "watchdog", staggerWindowMs: 0 });
 
-    const linhas = psql(`
+    expect(await cancelarRetornosDoLote(pool, 89, now)).toBe(2);
+    expect(await cancelarRetornosDoLote(pool, 89, now)).toBe(0);
+
+    const rows = psql(`
       select c.name || '|' || j.job_kind || '|' || j.enabled::text || '|' || coalesce(j.cancel_reason, '-') || '|' || (j.cancelled_at is not null)::text
         from cron_jobs j join contacts c on c.id = j.contact_id
        where j.organization_id = '${ORG}';
     `).split("\n");
-    expect(linhas.sort()).toEqual(
+    expect(rows.sort()).toEqual(
       [
         `lote 89|followup_turn|false|${MOTIVO_DO_CANCELAMENTO}|true`,
         `lote 89 #2|followup_turn|false|${MOTIVO_DO_CANCELAMENTO}|true`,

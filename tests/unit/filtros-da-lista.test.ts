@@ -9,10 +9,10 @@ import {
 } from "@/lib/kanban/filtros-da-lista";
 
 const ANA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const AGENTE = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const AGENT = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 describe("filtrosDaLista", () => {
-  it("leva Responsável e Status; \"Todos\" vira ausência", () => {
+  it("takes Responsible and Status; \"Everyone\" becomes absence", () => {
     expect(filtrosDaLista({ owner: ANA, status: "lost", search: "x" })).toEqual({
       owner: ANA,
       status: "lost",
@@ -22,25 +22,25 @@ describe("filtrosDaLista", () => {
 });
 
 describe("paramsDosFiltrosDaLista", () => {
-  it("ordem FIXA — é a identidade do filtro na chave de cache", () => {
+  it("FIXED order — is the identity of the filter in the cache key", () => {
     expect(paramsDosFiltrosDaLista({ status: "won", owner: ANA })).toBe(`owner=${ANA}&status=won`);
     expect(paramsDosFiltrosDaLista({})).toBe("");
   });
 
-  it("ida e volta: o que a tela escreve é o que a rota lê", () => {
+  it("round trip: what the screen writes is what the route reads", () => {
     for (const f of [
       { owner: ANA },
-      { owner: `agent:${AGENTE}`, status: "open" as const },
+      { owner: `agent:${AGENT}`, status: "open" as const },
       { owner: "unassigned", status: "lost" as const },
     ]) {
-      const lido = lerFiltrosDaLista(new URLSearchParams(paramsDosFiltrosDaLista(f)));
-      expect(lido).toEqual({ ok: true, filtros: f });
+      const read = lerFiltrosDaLista(new URLSearchParams(paramsDosFiltrosDaLista(f)));
+      expect(read).toEqual({ ok: true, filtros: f });
     }
   });
 });
 
 describe("filtrosForaDaLista", () => {
-  it("lista só os ATIVOS que a Lista ainda não aplica", () => {
+  it("lists only the ASSETS that the List does not yet apply", () => {
     expect(
       filtrosForaDaLista({
         owner: ANA,
@@ -57,15 +57,15 @@ describe("filtrosForaDaLista", () => {
 });
 
 describe("donoDoFiltro", () => {
-  it("pessoa, agente e ninguém viram a coluna certa", () => {
+  it("person, agent and no one saw the right column", () => {
     expect(donoDoFiltro(ANA)).toEqual({ coluna: "owner_user_id", id: ANA });
-    expect(donoDoFiltro(`agent:${AGENTE}`)).toEqual({ coluna: "owner_agent_id", id: AGENTE });
+    expect(donoDoFiltro(`agent:${AGENT}`)).toEqual({ coluna: "owner_agent_id", id: AGENT });
     expect(donoDoFiltro("unassigned")).toBe("ninguem");
   });
 });
 
 describe("lerFiltrosDaLista", () => {
-  it("valor desconhecido é erro, com o campo — nunca \"sem filtro\"", () => {
+  it("unknown value is an error, with the field — never \"without filter\"", () => {
     expect(lerFiltrosDaLista(new URLSearchParams("owner=vania"))).toEqual({ ok: false, campo: "owner" });
     expect(lerFiltrosDaLista(new URLSearchParams("owner=agent:"))).toEqual({ ok: false, campo: "owner" });
     expect(lerFiltrosDaLista(new URLSearchParams("status=archived"))).toEqual({ ok: false, campo: "status" });

@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { listContactsHandler } from "@/app/api/v1/contacts/_handler";
 import { idsDeContatosPessoais } from "@/app/api/v1/conversations/_handler";
 
-const ORG_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ORG_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const FONE = "+5511999999999";
+const PHONE = "+5511999999999";
 
-function contato(org: string, id: string, pessoal: boolean) {
+function contact(org: string, id: string, personal: boolean) {
   return {
     id,
     organization_id: org,
@@ -16,12 +16,12 @@ function contato(org: string, id: string, pessoal: boolean) {
     display_name: id,
     email: null,
     email_normalized: null,
-    phone_number: FONE,
+    phone_number: PHONE,
     cpf_hash: null,
     birthdate: null,
     is_blocked: false,
     blocked_reason: null,
-    is_personal: pessoal,
+    is_personal: personal,
     is_anonymized: false,
     anonymized_at: null,
     is_merged_into: null,
@@ -38,19 +38,19 @@ function contato(org: string, id: string, pessoal: boolean) {
   };
 }
 
-const LINHAS = [
-  contato(ORG_A, "a-pessoal", true),
-  contato(ORG_A, "a-livre", false),
-  contato(ORG_B, "b-pessoal", true),
-  contato(ORG_B, "b-livre", false),
+const ROWS = [
+  contact(ORG, "a-pessoal", true),
+  contact(ORG, "a-livre", false),
+  contact(ORG_B, "b-pessoal", true),
+  contact(ORG_B, "b-livre", false),
 ];
 
-/** Fake que honra `.eq()` de organização e de pessoal, como o PostgREST. */
-function banco() {
+
+function database() {
   return {
-    from: (tabela: string) => ({
+    from: (table: string) => ({
       select: () => {
-        if (tabela === "conversations") {
+        if (table === "conversations") {
           const q: {
             eq: () => unknown;
             in: () => unknown;
@@ -62,9 +62,9 @@ function banco() {
           };
           return q;
         }
-        const filtros: Array<(r: Record<string, unknown>) => boolean> = [];
+        const filters: Array<(r: Record<string, unknown>) => boolean> = [];
         const q: {
-          eq: (coluna: string, valor: unknown) => unknown;
+          eq: (column: string, value: unknown) => unknown;
           is: () => unknown;
           or: () => unknown;
           contains: () => unknown;
@@ -72,8 +72,8 @@ function banco() {
           limit: () => unknown;
           then: (ok: (v: unknown) => unknown) => unknown;
         } = {
-          eq: (coluna, valor) => {
-            filtros.push((r) => r[coluna] === valor);
+          eq: (column, value) => {
+            filters.push((r) => r[column] === value);
             return q;
           },
           is: () => q,
@@ -83,8 +83,8 @@ function banco() {
           limit: () => q,
           then: (ok) =>
             Promise.resolve({
-              data: LINHAS.filter((r) =>
-                filtros.every((f) => f(r as unknown as Record<string, unknown>)),
+              data: ROWS.filter((r) =>
+                filters.every((f) => f(r as unknown as Record<string, unknown>)),
               ),
               error: null,
             }).then(ok),
@@ -103,24 +103,24 @@ function ctx(org: string) {
   } as never;
 }
 
-describe("org A marca; org B com o mesmo telefone nada muda", () => {
-  it("lista padrão da A: só o livre da A", async () => {
-    const r = await listContactsHandler(banco(), ctx(ORG_A), {});
+describe("org The brand; org B with the same phone nothing changes", () => {
+  it("A's standard list: only A's free one", async () => {
+    const r = await listContactsHandler(database(), ctx(ORG), {});
     expect(r.contacts.map((c) => c.id)).toEqual(["a-livre"]);
   });
 
-  it("lista padrão da B: só o livre da B (nada da A vaza para cá)", async () => {
-    const r = await listContactsHandler(banco(), ctx(ORG_B), {});
+  it("B's standard list: only the free one from B (nothing from A leaks here)", async () => {
+    const r = await listContactsHandler(database(), ctx(ORG_B), {});
     expect(r.contacts.map((c) => c.id).sort()).toEqual(["b-livre"]);
   });
 
-  it("filtro pessoais da A: só o pessoal da A", async () => {
-    const r = await listContactsHandler(banco(), ctx(ORG_A), { pessoais: true });
+  it("A's personal filter: only A's staff", async () => {
+    const r = await listContactsHandler(database(), ctx(ORG), { pessoais: true });
     expect(r.contacts.map((c) => c.id)).toEqual(["a-pessoal"]);
   });
 
-  it("ids de pessoais da A não carregam os da B", async () => {
-    const ids = await idsDeContatosPessoais(banco(), ORG_A);
+  it("A's personal ids do not carry B's", async () => {
+    const ids = await idsDeContatosPessoais(database(), ORG);
     expect(ids).toEqual(["a-pessoal"]);
   });
 });

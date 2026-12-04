@@ -7,9 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-/** O DOCUMENTO LIDO PELA IA, ESPERANDO UMA PESSOA — NA TELA DO CARD (#3316). */
 
-interface Proposta {
+interface Proposal {
   id: string;
   campo: string;
   rotulo: string;
@@ -24,10 +23,8 @@ interface Proposta {
 
 interface Props {
   leadId: string;
-  /** Só quem pode editar o card pode decidir; abaixo disso a fila é leitura. */
   podeDecidir: boolean;
-  /** O valor que o servidor confirmou, para atualizar só este campo do card. */
-  aoDecidir?: (confirmado: CampoConfirmadoDoDocumento) => void;
+  aoDecidir?: (confirmed: CampoConfirmadoDoDocumento) => void;
 }
 
 export interface CampoConfirmadoDoDocumento {
@@ -36,105 +33,87 @@ export interface CampoConfirmadoDoDocumento {
   valor: unknown;
 }
 
-/**
- * O valor como a pessoa o lê, do jeito que veio (jsonb): número com separador
- * do idioma, lista por vírgula, booleano em palavra.
- */
-function valorParaExibir(valor: unknown): string {
-  if (valor === null || valor === undefined) return "—";
-  if (Array.isArray(valor)) return valor.map((v) => String(v)).join(", ");
-  if (typeof valor === "boolean") return valor ? "Yes" : "No";
-  if (typeof valor === "number") return valor.toLocaleString();
-  return String(valor);
+function valueToDisplay(valueLocal: unknown): string {
+  if (valueLocal === null || valueLocal === undefined) return "—";
+  if (Array.isArray(valueLocal)) return valueLocal.map((v) => String(v)).join(", ");
+  if (typeof valueLocal === "boolean") return valueLocal ? "Yes" : "No";
+  if (typeof valueLocal === "number") return valueLocal.toLocaleString();
+  return String(valueLocal);
 }
 
-/** O texto do input de correção: some a representação de máquina, fica o dado. */
-function valorEditavel(valor: unknown): string {
-  if (valor === null || valor === undefined) return "";
-  if (Array.isArray(valor)) return valor.map((v) => String(v)).join(", ");
-  if (typeof valor === "boolean") return valor ? "true" : "false";
-  return String(valor);
+function valueEditable(valueLocal2: unknown): string {
+  if (valueLocal2 === null || valueLocal2 === undefined) return "";
+  if (Array.isArray(valueLocal2)) return valueLocal2.map((v) => String(v)).join(", ");
+  if (typeof valueLocal2 === "boolean") return valueLocal2 ? "true" : "false";
+  return String(valueLocal2);
 }
 
-export function RevisaoDoDocumento({ leadId, podeDecidir, aoDecidir }: Props) {
+export function RevisaoDoDocumento({ leadId, podeDecidir: canDecide, aoDecidir: onDecide }: Props) {
   const t = useT();
-  const [itens, setItens] = useState<Proposta[] | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
-  const [ocupado, setOcupado] = useState<string | null>(null);
-  const [correcao, setCorrecao] = useState<Record<string, string>>({});
+  const [items, setItems] = useState<Proposal[] | null>(null);
+  const [errorLocal, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [correction, setCorrection] = useState<Record<string, string>>({});
 
-  /**
-   * `preservarErro` existe por causa de um caso concreto: um 409 ("venceu pelo
-   * prazo", "já foi decidida") precisa FICAR na tela — é a explicação de por que …
-   */
-  const carregar = useCallback(async (preservarErro = false) => {
+  const load = useCallback(async (preserveError = false) => {
     try {
       const r = await fetch(`/api/v1/leads/${leadId}/field-proposals`, { cache: "no-store" });
       if (!r.ok) throw new Error("falhou");
-      const body = (await r.json()) as { data: { propostas: Proposta[] } };
-      setItens(body.data.propostas);
-      if (!preservarErro) setErro(null);
+      const body = (await r.json()) as { data: { propostas: Proposal[] } };
+      setItems(body.data.propostas);
+      if (!preserveError) setError(null);
     } catch {
-      // Não esvazia a lista: uma fila que some por falha de rede diz "não há
-      // nada pendente", que é mentira.
-      setErro(t("We couldn't load the document data right now."));
+      setError(t("We couldn't load the document data right now."));
     }
   }, [leadId, t]);
 
   useEffect(() => {
-    void carregar();
-  }, [carregar]);
+    void load();
+  }, [load]);
 
-  async function decidir(id: string, decision: "accept" | "dismiss"): Promise<void> {
-    setOcupado(id);
-    setErro(null);
-    const digitado = correcao[id];
-    const proposta = (itens ?? []).find((p) => p.id === id);
-    // Só manda `valor` quando a pessoa REALMENTE mudou o texto: reenviar o
-    // mesmo valor como "correção" faria o servidor tratar o que a IA leu como …
-    const valor =
-      digitado !== undefined && proposta && digitado !== valorEditavel(proposta.valor_proposto)
-        ? digitado
+  async function decide(id: string, decision: "accept" | "dismiss"): Promise<void> {
+    setBusy(id);
+    setError(null);
+    const typed = correction[id];
+    const proposal = (items ?? []).find((p) => p.id === id);
+    const valueLocal3 =
+      typed !== undefined && proposal && typed !== valueEditable(proposal.valor_proposto)
+        ? typed
         : undefined;
     try {
       const r = await fetch(`/api/v1/leads/${leadId}/field-proposals/${id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision, ...(valor !== undefined ? { valor } : {}) }),
+        body: JSON.stringify({ decision, ...(valueLocal3 !== undefined ? { valor: valueLocal3 } : {}) }),
       });
       if (!r.ok) {
         const body = (await r.json().catch(() => null)) as { error?: { message?: string } } | null;
-        // A mensagem do servidor é a que explica o 409 ("venceu pelo prazo",
-        // "já foi decidida") — e é exatamente o caso em que a pessoa precisa …
-        setErro(
+        setError(
           body?.error?.message
             ? t(body.error.message)
             : t("Couldn't record the decision."),
         );
-        // A lista recarrega (a proposta vencida já não deve aparecer), mas a
-        // frase do servidor fica: é ela que explica o que aconteceu.
-        await carregar(true);
+        await load(true);
         return;
       }
-      setCorrecao((atual) => {
-        const proximo = { ...atual };
-        delete proximo[id];
-        return proximo;
+      setCorrection((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
       });
-      const confirmacao = decision === "accept"
+      const confirmation = decision === "accept"
         ? (await r.json()) as { data: { campo: string; valor: unknown } }
         : null;
-      await carregar();
-      if (confirmacao) aoDecidir?.({ leadId, ...confirmacao.data });
+      await load();
+      if (confirmation) onDecide?.({ leadId, ...confirmation.data });
     } catch {
-      setErro(t("Couldn't record the decision."));
+      setError(t("Couldn't record the decision."));
     } finally {
-      setOcupado(null);
+      setBusy(null);
     }
   }
 
-  // Nada pendente e nada errado: a seção não existe.
-  if (!erro && (itens === null || itens.length === 0)) return null;
+  if (!errorLocal && (items === null || items.length === 0)) return null;
 
   return (
     <div
@@ -144,25 +123,23 @@ export function RevisaoDoDocumento({ leadId, podeDecidir, aoDecidir }: Props) {
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <p className="text-sm font-medium">{t("Data read from the document")}</p>
         <Badge variant="warning">
-          {itens?.length ?? 0} {t("awaiting you")}
+          {items?.length ?? 0} {t("awaiting you")}
         </Badge>
       </div>
       <p className="mb-3 text-xs text-text-muted">
         {t("Nothing has been saved to the card yet. Check the document excerpt and decide field by field.")}
       </p>
 
-      {erro && <p className="mb-3 text-sm text-error-fg">{erro}</p>}
+      {errorLocal && <p className="mb-3 text-sm text-error-fg">{errorLocal}</p>}
 
       <ul className="space-y-3">
-        {(itens ?? []).map((p) => (
+        {(items ?? []).map((p) => (
           <li key={p.id} data-proposta={p.campo} className="rounded-md border bg-background p-3">
             <div className="flex flex-wrap items-baseline gap-2">
               <span className="text-xs uppercase tracking-wide text-text-muted">{p.rotulo}</span>
-              <span className="font-medium">{valorParaExibir(p.valor_proposto)}</span>
-              {/* O valor atual fica à vista: sem ele, "confirmar" não diz o que
-                  vai ser substituído. */}
+              <span className="font-medium">{valueToDisplay(p.valor_proposto)}</span>
               <span className="text-xs text-text-muted">
-                ({t("today:")} {valorParaExibir(p.valor_atual)})
+                ({t("today:")} {valueToDisplay(p.valor_atual)})
               </span>
             </div>
 
@@ -183,33 +160,30 @@ export function RevisaoDoDocumento({ leadId, podeDecidir, aoDecidir }: Props) {
               </a>
             )}
 
-            {podeDecidir && (
+            {canDecide && (
               <div className="mt-3 space-y-2">
-                {/* Corrigir antes de confirmar: a IA lê errado, e o caminho de
-                    consertar tinha de estar na MESMA linha do valor — mandar a
-                    pessoa para o formulário abaixo faria ela perder o trecho. */}
                 <Input
                   aria-label={`${t("Correct")} ${p.rotulo}`}
-                  value={correcao[p.id] ?? valorEditavel(p.valor_proposto)}
+                  value={correction[p.id] ?? valueEditable(p.valor_proposto)}
                   onChange={(e) =>
-                    setCorrecao((atual) => ({ ...atual, [p.id]: e.target.value }))
+                    setCorrection((currentLocal) => ({ ...currentLocal, [p.id]: e.target.value }))
                   }
-                  disabled={ocupado === p.id}
+                  disabled={busy === p.id}
                   className="h-8 text-sm"
                 />
                 <div className="flex gap-2">
                   <Button
                     size="sm"
-                    disabled={ocupado === p.id}
-                    onClick={() => void decidir(p.id, "accept")}
+                    disabled={busy === p.id}
+                    onClick={() => void decide(p.id, "accept")}
                   >
-                    {ocupado === p.id ? t("Saving…") : t("That's correct, save")}
+                    {busy === p.id ? t("Saving…") : t("That's correct, save")}
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={ocupado === p.id}
-                    onClick={() => void decidir(p.id, "dismiss")}
+                    disabled={busy === p.id}
+                    onClick={() => void decide(p.id, "dismiss")}
                   >
                     {t("Discard")}
                   </Button>

@@ -13,11 +13,11 @@ import {
   sql,
 } from "./gov-helpers";
 
-const REVOGADO = "3981a0a0-1111-4000-8000-000000000001";
-const OUTRA_ORG = "3981a0a0-0000-4000-8000-000000000001";
-const LEAD_DO_B = "3981a0a0-6666-4000-8000-000000000001";
-const LEAD_DE_OUTRA_ORG = "3981a0a0-6666-4000-8000-000000000002";
-const LEAD_INEXISTENTE = "3981a0a0-6666-4000-8000-0000000000ff";
+const REPEALED = "3981a0a0-1111-4000-8000-000000000001";
+const OTHER_ORG = "3981a0a0-0000-4000-8000-000000000001";
+const LEAD_OF_B = "3981a0a0-6666-4000-8000-000000000001";
+const LEAD_OF_OTHER_ORG = "3981a0a0-6666-4000-8000-000000000002";
+const LEAD_NONEXISTENT = "3981a0a0-6666-4000-8000-0000000000ff";
 
 const SUB = {
   a: "https://push.invariant.test/3981-agente-a",
@@ -26,82 +26,82 @@ const SUB = {
   revogado: "https://push.invariant.test/3981-revogado",
 };
 
-function inscricoesQueVeem(org: string, lead: string): string[] {
+function enrollmentsThatSee(org: string, lead: string): string[] {
   const out = sql(
     `select coalesce(string_agg(endpoint || ':' || ampla, ',' order by endpoint), '')
        from public.fn_push_inscricoes_que_veem_o_negocio('${org}', '${lead}');`,
   );
-  const linha = lastLine(out);
-  return linha ? linha.split(",") : [];
+  const row = lastLine(out);
+  return row ? row.split(",") : [];
 }
 
-/** Só os endpoints, para o caso em que a largura não importa. */
-function quemRecebe(org: string, lead: string): string[] {
-  return inscricoesQueVeem(org, lead).map((l) => l.replace(/:(true|false)$/, ""));
+
+function whoReceives(org: string, lead: string): string[] {
+  return enrollmentsThatSee(org, lead).map((l) => l.replace(/:(true|false)$/, ""));
 }
 
 beforeAll(() => {
   seedGov();
   sql(`
-    insert into auth.users (id, email) values ('${REVOGADO}', 'push-3981-revogado@invariant.test') on conflict do nothing;
+    insert into auth.users (id, email) values ('${REPEALED}', 'push-3981-revogado@invariant.test') on conflict do nothing;
     insert into public.user_organizations (user_id, organization_id, role, accepted_at, revoked_at)
-      values ('${REVOGADO}', '${GOV_ORG}', 'manager', now(), now()) on conflict do nothing;
+      values ('${REPEALED}', '${GOV_ORG}', 'manager', now(), now()) on conflict do nothing;
     insert into public.organizations (id, slug, legal_name, display_name)
-      values ('${OUTRA_ORG}', 'push-3981-outra', 'Push 3981 Outra Org', 'Push 3981 Outra') on conflict do nothing;
+      values ('${OTHER_ORG}', 'push-3981-outra', 'Push 3981 Outra Org', 'Push 3981 Outra') on conflict do nothing;
     insert into public.crm_pipelines (id, organization_id, name, slug)
-      values ('3981a0a0-5555-4000-8000-000000000001', '${OUTRA_ORG}', 'Outra', 'outra-3981') on conflict do nothing;
+      values ('3981a0a0-5555-4000-8000-000000000001', '${OTHER_ORG}', 'Outra', 'outra-3981') on conflict do nothing;
     insert into public.crm_stages (id, organization_id, pipeline_id, name, slug, position)
-      values ('3981a0a0-5555-4000-8000-000000000002', '${OUTRA_ORG}', '3981a0a0-5555-4000-8000-000000000001', 'Novo', 'novo-3981', 1000) on conflict do nothing;
+      values ('3981a0a0-5555-4000-8000-000000000002', '${OTHER_ORG}', '3981a0a0-5555-4000-8000-000000000001', 'Novo', 'novo-3981', 1000) on conflict do nothing;
     insert into public.push_subscriptions (organization_id, user_id, endpoint, p256dh, auth) values
       ('${GOV_ORG}', '${GOV_AGENT_A}', '${SUB.a}', 'k', 'a'),
       ('${GOV_ORG}', '${GOV_AGENT_B}', '${SUB.b}', 'k', 'a'),
       ('${GOV_ORG}', '${GOV_MANAGER}', '${SUB.manager}', 'k', 'a'),
-      ('${GOV_ORG}', '${REVOGADO}', '${SUB.revogado}', 'k', 'a')
+      ('${GOV_ORG}', '${REPEALED}', '${SUB.revogado}', 'k', 'a')
     on conflict (endpoint) do nothing;
     insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, title, owner_user_id)
-      values ('${LEAD_DO_B}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', 'Negócio do agente B', '${GOV_AGENT_B}')
+      values ('${LEAD_OF_B}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', 'Negócio do agente B', '${GOV_AGENT_B}')
     on conflict do nothing;
     insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, title)
-      values ('${LEAD_DE_OUTRA_ORG}', '${OUTRA_ORG}', '3981a0a0-5555-4000-8000-000000000001', '3981a0a0-5555-4000-8000-000000000002', 'Negócio de outra org')
+      values ('${LEAD_OF_OTHER_ORG}', '${OTHER_ORG}', '3981a0a0-5555-4000-8000-000000000001', '3981a0a0-5555-4000-8000-000000000002', 'Negócio de outra org')
     on conflict do nothing;
   `);
 });
 
-describe("push da etapa: só as inscrições de quem pode ver o negócio", () => {
-  it("negócio do agent B em own_and_unassigned: B e o gerente; o agent A não", () => {
-    expect(quemRecebe(GOV_ORG, LEAD_DO_B).sort()).toEqual([SUB.b, SUB.manager].sort());
+describe("stage push: only registrations from those who can see the business", () => {
+  it("agent B's business in own_and_unassigned: B is the manager; agent A does not", () => {
+    expect(whoReceives(GOV_ORG, LEAD_OF_B).sort()).toEqual([SUB.b, SUB.manager].sort());
   });
 
-  it("o `ampla` separa a gestão de quem vê só a carteira — é ele que libera a soma do dia", () => {
-    expect(inscricoesQueVeem(GOV_ORG, LEAD_DO_B).sort()).toEqual(
+  it("`ampla` separates management from those who only see the portfolio — it is he who releases the day's sum", () => {
+    expect(enrollmentsThatSee(GOV_ORG, LEAD_OF_B).sort()).toEqual(
       [`${SUB.b}:false`, `${SUB.manager}:true`].sort(),
     );
   });
 
-  it("negócio sem dono em own_and_unassigned: os dois agentes e o gerente; vínculo revogado nunca", () => {
-    expect(quemRecebe(GOV_ORG, GOV_LEAD).sort()).toEqual([SUB.a, SUB.b, SUB.manager].sort());
+  it("ownerless business in owned_and_unassigned: the two agents and the manager; bond never revoked", () => {
+    expect(whoReceives(GOV_ORG, GOV_LEAD).sort()).toEqual([SUB.a, SUB.b, SUB.manager].sort());
   });
 
-  it("negócio de OUTRA organização: ninguém", () => {
-    expect(inscricoesQueVeem(OUTRA_ORG, LEAD_DO_B)).toEqual([]);
-    expect(inscricoesQueVeem(GOV_ORG, LEAD_DE_OUTRA_ORG)).toEqual([]);
+  it("business of ANOTHER organization: no one", () => {
+    expect(enrollmentsThatSee(OTHER_ORG, LEAD_OF_B)).toEqual([]);
+    expect(enrollmentsThatSee(GOV_ORG, LEAD_OF_OTHER_ORG)).toEqual([]);
   });
 
-  it("negócio inexistente: ninguém", () => {
-    expect(inscricoesQueVeem(GOV_ORG, LEAD_INEXISTENTE)).toEqual([]);
+  it("non-existent business: nobody", () => {
+    expect(enrollmentsThatSee(GOV_ORG, LEAD_NONEXISTENT)).toEqual([]);
   });
 
-  it("devolve as claims de quem chamou intactas", () => {
+  it("returns the caller's claims intact", () => {
     const out = sql(`
       begin;
       select set_config('request.jwt.claims', '{"sub":"${GOV_AGENT_A}"}', true);
-      select count(*) from public.fn_push_inscricoes_que_veem_o_negocio('${GOV_ORG}', '${LEAD_DO_B}');
+      select count(*) from public.fn_push_inscricoes_que_veem_o_negocio('${GOV_ORG}', '${LEAD_OF_B}');
       select current_setting('request.jwt.claims') || '|' || auth.uid()::text;
     `);
     expect(lastLine(out)).toBe(`{"sub":"${GOV_AGENT_A}"}|${GOV_AGENT_A}`);
   });
 
-  it("só o service role executa", () => {
+  it("only the service role executes", () => {
     const out = sql(`
       select string_agg(r, ',' order by r) from unnest(array['anon','authenticated','service_role']) r
        where has_function_privilege(r, 'public.fn_push_inscricoes_que_veem_o_negocio(uuid, uuid)', 'execute');
@@ -109,20 +109,20 @@ describe("push da etapa: só as inscrições de quem pode ver o negócio", () =>
     expect(lastLine(out)).toBe("service_role");
   });
 
-  // Daqui para baixo muda o visibility_mode do GOV_ORG (cada arquivo tem banco
-  // próprio); os casos rodam em ordem.
-  it("em 'own': o negócio do B chega ao B e ao gerente; o agent A fica de fora", () => {
-    definirModo("own");
-    expect(quemRecebe(GOV_ORG, LEAD_DO_B).sort()).toEqual([SUB.b, SUB.manager].sort());
+
+
+  it("in 'own': B's business reaches B and the manager; agent A is left out", () => {
+    setModo("own");
+    expect(whoReceives(GOV_ORG, LEAD_OF_B).sort()).toEqual([SUB.b, SUB.manager].sort());
   });
 
-  it("em 'all': os dois agentes e o gerente — o modo 'all' continua como era", () => {
-    definirModo("all");
-    expect(quemRecebe(GOV_ORG, LEAD_DO_B).sort()).toEqual([SUB.a, SUB.b, SUB.manager].sort());
+  it("in 'all': the two agents and the manager — 'all' mode remains as it was", () => {
+    setModo("all");
+    expect(whoReceives(GOV_ORG, LEAD_OF_B).sort()).toEqual([SUB.a, SUB.b, SUB.manager].sort());
   });
 });
 
-function definirModo(modo: "own" | "all"): void {
+function setModo(modo: "own" | "all"): void {
   sql(`update public.organizations set settings = coalesce(settings, '{}'::jsonb) || '{"visibility_mode":"${modo}"}'
         where id = '${GOV_ORG}';`);
 }

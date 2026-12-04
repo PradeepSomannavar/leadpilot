@@ -51,14 +51,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const RECENT_MESSAGES_LIMIT = 20;
 const RAG_TOP_K = 5;
-// 0.40 e nao 0.72: o valor foi CALIBRADO com medicao na migration 0097 (pergunta literal 0.849, parafrase 0.49-0.65, irrelevante 0.27).
+
 const RAG_THRESHOLD = 0.4;
-/**
- * Limiar do gate G3 (bot inseguro) — era o `config` do agente, que a tela
- * deixou de oferecer (issue #1660).
- */
-const LIMIAR_DE_CONFIANCA_G3 = 0.5;
-const WINDOW_24H_MS = 24 * 60 * 60 * 1000;
+
+
+
+
+const THRESHOLD_OF_TRUST_G_3 = 0.5;
+const WINDOW_24_H_MS = 24 * 60 * 60 * 1000;
 const HANDOFF_RECENT_GUARD_MS = 5_000;
 
 export interface ProcessResult {
@@ -114,8 +114,8 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
   }
   ctx.serviceBoundary = boundary;
 
-  // ── Synchronous triage (G1, G4) — bypass LLM entirely if a hard handoff
-  //    signal is present in the inbound body or the lead's stage. -----------
+
+
   const leadId = await resolveLeadId(ctx.organization_id, ctx.contact_id);
 
   if (checkG1(ctx.inbound_body)) {
@@ -166,8 +166,8 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
     };
   }
 
-  // Mesma armadilha que quebrava o ai-sentiment-worker, e aqui ela é mais cara:
-  // este é o worker que RESPONDE O CLIENTE.
+
+
   const resolvido = await resolverModeloDoPonto(
     "bot_respond",
     ctx.organization_id,
@@ -187,15 +187,15 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
     };
   }
 
-  // ⚠️ A POSIÇÃO É LOAD-BEARING, e ela mudou. O veto morava dentro de
-  // `buildContext`, e `processMessageReceived` faz `return` no primeiro skip …
-  const veto = await vetoPorTetoDeGasto({
+
+
+  const veto = await vetoByCeilingOfGasto({
     orgId: ctx.organization_id,
     conversationId: ctx.conversation_id,
     serviceBoundary: ctx.serviceBoundary,
     leadId,
-    // O teto de IA do PLANO só vincula a chave da instalação (spec cobrança §5):
-    // é por isso que a resolução do modelo agora vem antes deste veto.
+
+
     origemDaChave: resolvido.origem === "padrao" ? "chave_da_instalacao" : "credencial_da_organizacao",
   });
   if (veto !== null) {
@@ -208,20 +208,20 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
     return { status: "skipped", reason: veto.reason, detail: veto.detail };
   }
 
-  // Daqui para baixo, o modelo RESOLVIDO pelo painel é o que vai para o provedor
-  // E para a telemetria.
+
+
   try {
     const response = await invokeBot(ctx, model);
     const post = postProcess(response.text);
 
-    // Persist the message (may serve as a draft for the human) but DO NOT
-    // dispatch via WAHA, and trigger handoff.
+
+
     const confidence = response.citations[0]?.similarity ?? null;
     if (
       checkG3({
         confidence,
         outputText: response.text,
-        threshold: LIMIAR_DE_CONFIANCA_G3,
+        threshold: THRESHOLD_OF_TRUST_G_3,
       })
     ) {
       const persisted = await persistAndDispatch(ctx, response, post.text, {
@@ -239,7 +239,7 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
           message_id: ctx.message_id,
           outbound_message_id: persisted.outbound_message_id,
           confidence,
-          limiar: LIMIAR_DE_CONFIANCA_G3,
+          limiar: THRESHOLD_OF_TRUST_G_3,
           source: "g3_low_confidence",
         },
       });
@@ -249,8 +249,8 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
         conversation_id: ctx.conversation_id,
         message_id: persisted.outbound_message_id,
         invocation_kind: "bot_respond",
-        // O provedor EFETIVO do binding (issue #3098) — o comentário acima já
-        // dizia que o modelo RESOLVIDO é o que vai para o provedor;
+
+
         provider: resolvido.provider,
         model: resolvido.modelId,
         prompt_tokens: response.prompt_tokens,
@@ -278,7 +278,7 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
       conversation_id: ctx.conversation_id,
       message_id: persisted.outbound_message_id,
       invocation_kind: "bot_respond",
-      // O provedor EFETIVO do binding (issue #3098) — ver o G3 acima.
+
       provider: resolvido.provider,
       model: resolvido.modelId,
       prompt_tokens: response.prompt_tokens,
@@ -306,8 +306,8 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
       conversation_id: ctx.conversation_id,
       message_id: ctx.message_id,
       invocation_kind: "bot_respond",
-      // A linha de ERRO também diz de quem era a chamada (issue #3098): o id do
-      // modelo tem barra nos dois casos e o palpite diria `openrouter`.
+
+
       provider: resolvido.provider,
       model: resolvido.modelId,
       prompt_tokens: 0,
@@ -321,24 +321,24 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
   }
 }
 
-// O TETO DE GASTO NESTE CAMINHO — a mina desarmada
 
-/**
- * Este guard lia `ai_budgets.is_throttled` / `is_disabled`. As duas flags
- * perderam o ÚNICO escritor quando `workers/ai-budget-checker.cron.ts` foi …
- */
-async function vetoPorTetoDeGasto(alvo: {
+
+
+
+
+
+async function vetoByCeilingOfGasto(target: {
   serviceBoundary?: ServiceBoundary;
   orgId: string;
   conversationId: string;
   leadId: string | null;
   origemDaChave: OrigemDaChaveLlm;
 }): Promise<SkipDecision | null> {
-  const orgId = alvo.orgId;
+  const orgId = target.orgId;
   let status: BudgetStatus;
   try {
-    // `getBudgetStatus` degrada em vez de lançar, mas o `createAdminClient()` de
-    // dentro dele lança quando falta `SUPABASE_SERVICE_ROLE_KEY` — e ficar sem …
+
+
     status = await getBudgetStatus(orgId);
   } catch (err) {
     logger.warn("[ai-response] orçamento não pôde ser lido — a resposta SEGUE sem teto", {
@@ -348,69 +348,69 @@ async function vetoPorTetoDeGasto(alvo: {
     return null;
   }
 
-  // A alavanca de emergência desliga os DOIS tetos (decisão D-9 da cobrança) —
-  // a mesma ordem de `aplicarOrcamento` no engine.
+
+
   if (status.enforcement_env === "off") return null;
 
   const admin = createAdminClient();
 
-  // O TETO DE IA DO PLANO vem antes do orçamento da org, e só vincula a chave
-  // da instalação (spec cobrança §5).
-  if (alvo.origemDaChave === "chave_da_instalacao") {
-    const vetoDoPlano = await vetoPorTetoDoPlano(admin, alvo, {
+
+
+  if (target.origemDaChave === "chave_da_instalacao") {
+    const vetoPlan = await vetoByCeilingPlan(admin, target, {
       gastoCents: status.current_month_consumed_cents,
       chave: status.enforcement_env,
     });
-    if (vetoDoPlano !== null) return vetoDoPlano;
+    if (vetoPlan !== null) return vetoPlan;
   }
 
-  // Retorno mais cedo do orçamento da org: no dia 1 toda organização está em
-  // 'off', e nem a consulta do aviso chega a sair.
+
+
   if (status.enforcement_mode === "off") return null;
-  // "Neste mês", e não "aberto": fechar o aviso à mão não pode virar bypass
-  // permanente do bloqueio — é a mesma régua da CTE `avisado_antes`.
-  const inicioDoMes = new Date(
+
+
+  const startDoMonth = new Date(
     Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1),
   ).toISOString();
-  const { count, error: erroDoAviso } = await admin
+  const { count, error: errorNotice } = await admin
     .from("agent_inbox_items")
     .select("id", { count: "exact", head: true })
     .eq("organization_id", orgId)
     .eq("kind", "budget_warning")
-    .gte("created_at", inicioDoMes);
-  if (erroDoAviso) {
-    // Sem saber se houve aviso, a condição 6 resolve para "não avisou" — o lado
-    // que no máximo avisa de novo, nunca o que bloqueia sem aviso.
+    .gte("created_at", startDoMonth);
+  if (errorNotice) {
+
+
     logger.warn("[ai-response] não deu para saber se já houve aviso de orçamento neste mês", {
       organization_id: orgId,
-      causa: erroDoAviso.message,
+      causa: errorNotice.message,
     });
   }
 
-  const veredito = decidirOrcamento({
+  const verdict = decidirOrcamento({
     modo: status.enforcement_mode,
     tetoCents: status.monthly_limit_cents,
     gastoCents: status.current_month_consumed_cents,
     efetivoEm:
       status.enforcement_effective_at === null ? null : new Date(status.enforcement_effective_at),
     agora: new Date(),
-    // Turno de resposta ao lead. Nunca está em `PURPOSES_ISENTOS` (que cobre
-    // diagnóstico e guardrail) — nomeado para que a isenção seja uma decisão …
+
+    // diagnosis and guardrail) — named so that the exemption is a decision …
     purpose: "agent_turn",
     chave: status.enforcement_env,
     limiarPct: status.alarm_threshold_pct,
     avisadoNesteMes: (count ?? 0) > 0,
   });
 
-  // LAÇO DE RETORNO: gasto abaixo do limiar (virou o mês, ou o admin subiu o
-  // teto) retrata os dois itens. É o espelho da CTE `retrata` de SQL_ORCAMENTO.
-  if (veredito.acao === "seguir") {
-    if (veredito.porque === "abaixo_do_limiar") await retratarItensDeOrcamento(admin, orgId);
+
+
+  if (verdict.acao === "seguir") {
+    if (verdict.porque === "abaixo_do_limiar") await retratarItemsOfBudget(admin, orgId);
     return null;
   }
 
-  if (veredito.acao === "avisar_e_seguir") {
-    await abrirItemDeOrcamento(admin, orgId, {
+  if (verdict.acao === "avisar_e_seguir") {
+    await openItemOfBudget(admin, orgId, {
       kind: "budget_warning",
       severity: "warn",
       title: AVISO_TITULO,
@@ -419,14 +419,14 @@ async function vetoPorTetoDeGasto(alvo: {
     });
     logger.warn("[ai-response] gasto de IA passou do aviso — a resposta SEGUE", {
       organization_id: orgId,
-      porque: veredito.porque,
+      porque: verdict.porque,
       gasto_cents: status.current_month_consumed_cents,
       teto_cents: status.monthly_limit_cents,
     });
     return null;
   }
 
-  await abrirItemDeOrcamento(admin, orgId, {
+  await openItemOfBudget(admin, orgId, {
     kind: "budget_exceeded",
     severity: "critical",
     title: BLOQUEIO_TITULO,
@@ -434,114 +434,114 @@ async function vetoPorTetoDeGasto(alvo: {
     refKind: "ai_budget",
   });
 
-  // Sem isto, os dois caminhos do produto dariam respostas OPOSTAS ao mesmo
-  // veredito:
-  return devolverAoHumanoPorTeto(alvo, {
+
+
+  return returnToHumanByCeiling(target, {
     source: "teto_de_gasto",
     gastoCents: status.current_month_consumed_cents,
     tetoCents: status.monthly_limit_cents,
   });
 }
 
-/**
- * O teto de IA do PLANO no caminho legado — espelho do passo (2) de
- * `aplicarOrcamento`. Ler o teto falhou → segue:
- */
-async function vetoPorTetoDoPlano(
+
+
+
+
+async function vetoByCeilingPlan(
   admin: ReturnType<typeof createAdminClient>,
-  alvo: {
+  target: {
     serviceBoundary?: ServiceBoundary;
     orgId: string;
     conversationId: string;
     leadId: string | null;
     origemDaChave: OrigemDaChaveLlm;
   },
-  leitura: { gastoCents: number; chave: BudgetStatus["enforcement_env"] },
+  reading: { gastoCents: number; chave: BudgetStatus["enforcement_env"] },
 ): Promise<SkipDecision | null> {
   const { data, error } = await admin.rpc("fn_limite_do_plano", {
-    p_org: alvo.orgId,
+    p_org: target.orgId,
     p_recurso: "ia_usd_cents",
   });
   if (error) {
     logger.warn("[ai-response] teto do plano não pôde ser lido — a resposta SEGUE sem ele", {
-      organization_id: alvo.orgId,
+      organization_id: target.orgId,
       causa: `${error.code ?? "sem_sqlstate"}: ${error.message}`,
     });
     return null;
   }
-  const tetoCents = typeof data === "number" ? data : null;
-  const veredito = decidirTetoDoPlano({
-    tetoUsdCents: tetoCents,
-    gastoUsdCents: leitura.gastoCents,
-    origemDaChave: alvo.origemDaChave,
+  const ceilingCents = typeof data === "number" ? data : null;
+  const verdict = decidirTetoDoPlano({
+    tetoUsdCents: ceilingCents,
+    gastoUsdCents: reading.gastoCents,
+    origemDaChave: target.origemDaChave,
     purpose: "agent_turn",
-    chave: leitura.chave,
+    chave: reading.chave,
   });
-  if (veredito.acao === "seguir") return null;
+  if (verdict.acao === "seguir") return null;
 
-  await abrirItemDeOrcamento(admin, alvo.orgId, {
+  await openItemOfBudget(admin, target.orgId, {
     kind: "budget_exceeded",
     severity: "critical",
     title: TITULO_TETO_DO_PLANO,
     body: CORPO_TETO_DO_PLANO,
     refKind: "plano",
   });
-  return devolverAoHumanoPorTeto(alvo, {
+  return returnToHumanByCeiling(target, {
     source: "teto_do_plano",
-    gastoCents: leitura.gastoCents,
-    tetoCents: tetoCents ?? 0,
+    gastoCents: reading.gastoCents,
+    tetoCents: ceilingCents ?? 0,
   });
 }
 
-/**
- * A saída comum dos dois tetos: a conversa vai para a FILA HUMANA, igual ao
- * engine.
- */
-async function devolverAoHumanoPorTeto(
-  alvo: { serviceBoundary?: ServiceBoundary; orgId: string; conversationId: string; leadId: string | null },
-  teto: { source: "teto_de_gasto" | "teto_do_plano"; gastoCents: number; tetoCents: number },
+
+
+
+
+async function returnToHumanByCeiling(
+  target: { serviceBoundary?: ServiceBoundary; orgId: string; conversationId: string; leadId: string | null },
+  ceiling: { source: "teto_de_gasto" | "teto_do_plano"; gastoCents: number; tetoCents: number },
 ): Promise<SkipDecision> {
   await triggerHandoff({
-    conversationId: alvo.conversationId,
-    serviceBoundary: alvo.serviceBoundary,
-    organizationId: alvo.orgId,
+    conversationId: target.conversationId,
+    serviceBoundary: target.serviceBoundary,
+    organizationId: target.orgId,
     reason: HANDOFF_REASON_ORCAMENTO,
     origem: "legado_teto",
-    leadId: alvo.leadId,
-    metadata: { source: teto.source, gasto_cents: teto.gastoCents, teto_cents: teto.tetoCents },
+    leadId: target.leadId,
+    metadata: { source: ceiling.source, gasto_cents: ceiling.gastoCents, teto_cents: ceiling.tetoCents },
   });
   logger.warn("[ai-response] resposta recusada pelo teto de gasto — conversa na fila humana", {
-    organization_id: alvo.orgId,
-    conversation_id: alvo.conversationId,
-    fonte: teto.source,
-    gasto_cents: teto.gastoCents,
-    teto_cents: teto.tetoCents,
+    organization_id: target.orgId,
+    conversation_id: target.conversationId,
+    fonte: ceiling.source,
+    gasto_cents: ceiling.gastoCents,
+    teto_cents: ceiling.tetoCents,
   });
   return skip("budget_exceeded");
 }
 
-/**
- * Abre o item na Central, deduplicado por episódio ABERTO — mesmo predicado das
- * CTEs de `SQL_ORCAMENTO`.
- */
-async function abrirItemDeOrcamento(
+
+
+
+
+async function openItemOfBudget(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
   item: { kind: string; severity: string; title: string; body: string; refKind: "ai_budget" | "plano" },
 ): Promise<void> {
-  const { count, error: erroDaBusca } = await admin
+  const { count, error: errorOfSearch } = await admin
     .from("agent_inbox_items")
     .select("id", { count: "exact", head: true })
     .eq("organization_id", orgId)
     .eq("kind", item.kind)
-    // Dedup por teto: o item do plano não cala o da org, nem o contrário.
+
     .eq("ref_kind", item.refKind)
     .eq("status", "open");
-  if (erroDaBusca) {
+  if (errorOfSearch) {
     logger.warn("[ai-response] dedupe do item de orçamento falhou — item não aberto", {
       organization_id: orgId,
       kind: item.kind,
-      causa: erroDaBusca.message,
+      causa: errorOfSearch.message,
     });
     return;
   }
@@ -557,11 +557,11 @@ async function abrirItemDeOrcamento(
     ref_id: orgId,
   });
   if (error) {
-    // `23505` = o índice único parcial da 0540 recusou a segunda linha: o item
-    // JÁ estava aberto (outro processo chegou primeiro).
-    const jaEstavaAberto = error.code === "23505";
+
+
+    const alreadyEstavaOpen = error.code === "23505";
     logger.warn(
-      jaEstavaAberto
+      alreadyEstavaOpen
         ? "[ai-response] item de orçamento já estava aberto — segunda linha recusada"
         : "[ai-response] item de orçamento não pôde ser aberto na Central",
       {
@@ -573,8 +573,8 @@ async function abrirItemDeOrcamento(
   }
 }
 
-/** Fecha os dois itens de orçamento abertos. Espelho da CTE `retrata`. */
-async function retratarItensDeOrcamento(
+
+async function retratarItemsOfBudget(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
 ): Promise<void> {
@@ -584,7 +584,7 @@ async function retratarItensDeOrcamento(
     .eq("organization_id", orgId)
     .eq("status", "open")
     .in("kind", ["budget_exceeded", "budget_warning"])
-    // O mesmo recorte da CTE `retrata`: nunca o item do teto do PLANO.
+
     .or("ref_kind.is.null,ref_kind.eq.ai_budget");
   if (error) {
     logger.warn("[ai-response] retrato dos itens de orçamento falhou", {
@@ -594,8 +594,8 @@ async function retratarItensDeOrcamento(
   }
 }
 
-// 1. buildContext + 2. checkGuards (combined — guards inspect data we already
-// have to fetch for context, so they share the same query set).
+
+
 
 interface BuildContextInput {
   organizationId: string;
@@ -606,9 +606,9 @@ interface BuildContextInput {
 async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
   const admin = createAdminClient();
 
-  // A PRIMEIRA consulta, de propósito: toda organização com agente publicado
-  // emite `message.received` por mensagem, e este worker não tem o que fazer …
-  const { data: candidatos } = await admin
+
+
+  const { data: candidates } = await admin
     .from("ai_agents")
     .select(
       "id, organization_id, model, system_prompt, config, guardrails, active_kb_version_id, is_active, is_default, kind, published_version_id, archived_at, paused_at",
@@ -619,11 +619,11 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
     .order("is_default", { ascending: false })
     .order("created_at", { ascending: true });
 
-  const agent = (candidatos ?? []).find(precisaRecuperarLegado) ?? null;
+  const agent = (candidates ?? []).find(precisaRecuperarLegado) ?? null;
   if (!agent) return skip("agent_inactive_or_missing");
 
-  // Conversation + contact + agent in 2 round trips. Service-role bypasses RLS,
-  // so org filter is mandatory on every where-clause.
+
+
   const { data: conv, error: convErr } = await admin
     .from("conversations")
     .select(
@@ -645,7 +645,7 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
     bot_silenced_until: string | null;
     last_handoff_at: string | null;
     assignee_kind: string | null;
-    /** `conversations.metadata` — o modo "IA com o dono" (#3967) mora aqui. */
+
     metadata: unknown;
     contacts: {
       id: string;
@@ -653,10 +653,10 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
       display_name: string | null;
       locale: string | null;
       is_blocked: boolean;
-      /** Spec 21: contato pessoal nunca recebe turno (mesma família de guard do bloqueio). */
+
       is_personal: boolean;
       force_human: boolean;
-      /** A marca permanente "sempre atendimento humano" (issue 2379). */
+
       ai_opt_out: boolean;
     } | null;
   };
@@ -665,17 +665,17 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
   if (c.contacts.is_blocked) return skip("contact_blocked");
   if (c.contacts.is_personal === true) return skip("contact_personal");
   if (c.contacts.force_human) return skip("force_human");
-  // A marca PERMANENTE (issue 2379): devolução manual ou automática não a
-  // desfaz, então este guard é a última linha que impede o worker legado de …
+
+
   if (c.contacts.ai_opt_out) return skip("ai_opt_out");
-  // G3-02 — assignee de 1ª classe: humano atendendo (kind='user') veta o bot
-  // deterministicamente, mesma família de guard de force_human/bot_silenced_until.
+
+
   if (donoHumanoVetaIA({ assigneeKind: c.assignee_kind, iaComDono: lerModoIaComDono(c.metadata) })) {
     return skip("assigned_to_human");
   }
 
-  // GATE DE ELEGIBILIDADE (opt-in por canal — `metadata.ai_gate = 'allowlist'`).
-  // Este worker é o caminho PRÉ-ENGINE:
+
+
   try {
     const elegib = await decidirElegibilidadeDaConversaViaSupabase(admin, {
       organizationId: input.organizationId,
@@ -693,22 +693,22 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
     );
   }
 
-  // 24h window (IA-01). Use last_inbound_at — webhook updates it on receive.
+
   if (c.last_inbound_at) {
     const age = Date.now() - new Date(c.last_inbound_at).getTime();
-    if (age > WINDOW_24H_MS) return skip("window_24h_expired");
+    if (age > WINDOW_24_H_MS) return skip("window_24h_expired");
   }
-  // Post-handoff silence (IA-06).
+
   if (silencioVigente(c.bot_silenced_until, new Date()).vigente) {
     return skip("silenced_post_handoff");
   }
-  // Recent handoff (idempotency for S-06.03)
+
   if (c.last_handoff_at) {
     const since = Date.now() - new Date(c.last_handoff_at).getTime();
     if (since < HANDOFF_RECENT_GUARD_MS) return skip("handoff_recent");
   }
 
-  // Inbound message body (the trigger payload doesn't carry it).
+
   const { data: msg, error: msgErr } = await admin
     .from("messages")
     .select("id, body, direction, organization_id")
@@ -721,14 +721,14 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
   const inbound_body = (msg.body ?? "").trim();
   if (!inbound_body) return skip("empty_inbound_body");
 
-  // O aviso de legado sai só para a conversa que passou as guardas acima.
-  for (const candidate of candidatos ?? []) {
+
+  for (const candidate of candidates ?? []) {
     if (precisaRecuperarLegado(candidate))
       await recordLegacyNotice(admin, input.organizationId, candidate.id, "sem_versao");
   }
 
-  // O ENGINE É O DONO DA RESPOSTA QUANDO HÁ VERSÃO PUBLICADA (issue #129).
-  const { data: publicado } = await admin
+
+  const { data: published } = await admin
     .from("ai_agents")
     .select("id")
     .eq("organization_id", input.organizationId)
@@ -736,14 +736,14 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
     .is("archived_at", null)
     .limit(1)
     .maybeSingle();
-  if (publicado) return skip("engine_owns_reply");
+  if (published) return skip("engine_owns_reply");
 
-  // Base de conhecimento ausente NÃO cala mais o bot.
 
-  // O teto de gasto NÃO mora aqui. Ele é aplicado em `processMessageReceived`,
-  // DEPOIS da triagem determinística (G1/G4) — ver o comentário no call site. …
 
-  // Recent messages (chronological, last RECENT_MESSAGES_LIMIT)
+
+
+
+
   const { data: recents } = await admin
     .from("messages")
     .select("id, body, direction, created_at")
@@ -753,7 +753,7 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
     .limit(RECENT_MESSAGES_LIMIT);
   const recent_messages: RecentMessage[] = ((recents ?? []) as RecentMessage[]).slice().reverse();
 
-  // RAG best-effort: lista vazia quando não há material ou não há chave.
+
   const retrieved_chunks = elegivelParaWorkerLegado(agent)
     ? await retrieveContext({
         organizationId: input.organizationId,
@@ -774,12 +774,12 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
       recent_messages,
       agent: {
         kind: agent.kind,
-        // A consulta acima já traz a coluna; faltava carregá-la até aqui, e a
-        // decisão que a lê ("este agente atende?") ficava sem o dado.
+
+
         paused_at: agent.paused_at,
         id: agent.id,
-        // Sem `|| DEFAULT_BOT_MODEL` (issue #2377): aquele OU injetava um
-        // Claude da Anthropic num agente sem modelo — para uma empresa em …
+
+
         model: agent.model,
         system_prompt: agent.system_prompt,
         config: (agent.config as Record<string, unknown>) ?? {},
@@ -830,38 +830,38 @@ async function resolveLeadId(organizationId: string, contactId: string): Promise
 
 interface RetrieveInput {
   organizationId: string;
-  /** LEGADO: só é usado quando a organização não tem material cadastrado. */
+
   kbVersionId: string | null;
   query: string;
 }
 
-/**
- * Este caminho só roda em organização SEM agente publicado (o engine é dono da
- * resposta quando há um).
- */
+
+
+
+
 async function retrieveContext(input: RetrieveInput): Promise<RagHit[]> {
   const admin = createAdminClient();
 
-  const { data: fontesRows } = await admin
+  const { data: sourcesRows } = await admin
     .from("ai_knowledge_sources")
     .select("id")
     .eq("organization_id", input.organizationId)
     .eq("is_active", true)
     .eq("status", "ready")
     .not("active_kb_version_id", "is", null);
-  const fontes = ((fontesRows ?? []) as Array<{ id: string }>).map((f) => f.id);
+  const sources = ((sourcesRows ?? []) as Array<{ id: string }>).map((f) => f.id);
 
-  if (fontes.length === 0 && !input.kbVersionId) return [];
+  if (sources.length === 0 && !input.kbVersionId) return [];
 
   let embedding: number[];
-  let modelo: string;
+  let template: string;
   try {
     const { embedding: e, model } = await embedText(input.query, {
       organizationId: input.organizationId,
       ponto: "embedding_consultar",
     });
     embedding = e;
-    modelo = model;
+    template = model;
   } catch (err) {
     logger.warn("[ai-response-worker] embed falhou; segue sem RAG", {
       error: err instanceof Error ? err.message : String(err),
@@ -871,20 +871,20 @@ async function retrieveContext(input: RetrieveInput): Promise<RagHit[]> {
   }
 
   const { data, error } =
-    fontes.length > 0
+    sources.length > 0
       ? await admin.rpc(
           "fn_buscar_trechos_das_fontes" as never,
           {
             p_organization_id: input.organizationId,
-            p_source_ids: fontes as unknown as string,
+            p_source_ids: sources as unknown as string,
             p_embedding: embedding as unknown as string,
             p_k: RAG_TOP_K,
             p_threshold: RAG_THRESHOLD,
-            p_embedding_model: modelo,
+            p_embedding_model: template,
           } as never,
         )
-      : modelo === MODELO_DE_EMBEDDING_DO_GOOGLE
-        ? // Legado sem filtro de modelo e só com vetores OpenAI (ver search-knowledge.ts).
+      : template === MODELO_DE_EMBEDDING_DO_GOOGLE
+        ?
           { data: [], error: null }
         : await admin.rpc(
           "retrieve_top_k_chunks" as never,
@@ -920,16 +920,16 @@ async function retrieveContext(input: RetrieveInput): Promise<RagHit[]> {
   }));
 }
 
-// 3. invokeBot
 
-// `model` chega resolvido de fora (ver o guard em processMessageReceived):
+
+
 async function invokeBot(ctx: BotContext, model: LanguageModel): Promise<BotResponse> {
   const renderedSystem = renderSystemPrompt(ctx.agent.system_prompt, ctx);
   const cfg = gatewayConfig();
   const headers = cfg ? gatewayHeaders({ organizationId: ctx.organization_id }) : undefined;
 
-  // Build a chronological multi-turn message history. The most recent inbound
-  // is the implicit final user turn; we also include it explicitly to be safe.
+
+
   const messages = ctx.recent_messages
     .filter((m) => (m.body ?? "").trim().length)
     .map((m) => ({
@@ -978,28 +978,28 @@ async function invokeBot(ctx: BotContext, model: LanguageModel): Promise<BotResp
   };
 }
 
-// 4. postProcess — minimal at wave 1; sentiment/handoff stubs land in S-06.02/03
+
 
 function postProcess(text: string): { text: string; flags: string[] } {
   const trimmed = text.trim();
-  // Hard cap to avoid sending wall-of-text. WhatsApp soft-limit is ~4096; keep headroom.
+
   const capped = trimmed.length > 3500 ? `${trimmed.slice(0, 3500).trimEnd()}…` : trimmed;
   return { text: capped, flags: [] };
 }
 
-// 5. persistAndDispatch
+
 
 interface PersistOptions {
-  /** When true, do NOT emit `message.send_requested` (G3 handoff path). */
+
   skipDispatch?: boolean;
-  /** When set, marks the message as blocked by this handoff reason. */
+
   handoffReason?: string;
 }
 
 async function persistAndDispatch(
   ctx: BotContext,
   response: BotResponse,
-  finalText: string,
+  endText: string,
   options: PersistOptions = {},
 ): Promise<{ outbound_message_id: string }> {
   const admin = createAdminClient();
@@ -1012,7 +1012,7 @@ async function persistAndDispatch(
     type: "text",
     direction: "outbound" as const,
     status: "sending",
-    body: finalText,
+    body: endText,
     sent_via: "ai" as const,
     sent_at: new Date().toISOString(),
     metadata: {
@@ -1037,8 +1037,8 @@ async function persistAndDispatch(
     throw new Error(`outbound_insert_failed: ${error?.message ?? "no row returned"}`);
   }
 
-  // Note: the trigger `trg_messages_emit_event` already emits a `message.sending`
-  // event on insert.
+
+
   if (!options.skipDispatch) {
     const { error: emitErr } = await admin.rpc(
       "emit_event" as never,
@@ -1063,7 +1063,7 @@ async function persistAndDispatch(
     }
   }
 
-  // Domain event for downstream consumers (UI realtime, audit).
+
   void admin
     .rpc(
       "emit_event" as never,

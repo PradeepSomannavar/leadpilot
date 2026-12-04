@@ -5,43 +5,43 @@ import "@/lib/automation/actions/assign-owner";
 import { CABECALHO_DO_ASSISTIDO } from "@/lib/automation/parada-no-assistido";
 import type { ActionCtx } from "@/lib/automation/types";
 
-const PESSOA = "11111111-1111-4111-8111-111111111111";
+const PERSON = "11111111-1111-4111-8111-111111111111";
 
-type Escrita = { alvo: string; cabecalhos?: Record<string, string> };
+type Write = { alvo: string; cabecalhos?: Record<string, string> };
 
-function builder(alvo: string, escritas: Escrita[], resposta: { data: unknown; error: null }) {
-  const registro: Escrita = { alvo };
-  if (alvo.startsWith("rpc:")) escritas.push(registro);
+function builder(target: string, writes: Write[], answer: { data: unknown; error: null }) {
+  const record: Write = { alvo: target };
+  if (target.startsWith("rpc:")) writes.push(record);
   const b = {
     select: () => b,
     eq: () => b,
     is: () => b,
     update: () => {
-      escritas.push(registro);
+      writes.push(record);
       return b;
     },
     maybeSingle: () => b,
-    setHeader(nome: string, valor: string) {
-      registro.cabecalhos = { ...(registro.cabecalhos ?? {}), [nome]: valor };
+    setHeader(name: string, value: string) {
+      record.cabecalhos = { ...(record.cabecalhos ?? {}), [name]: value };
       return b;
     },
-    then: (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) => Promise.resolve(resposta).then(ok, falha),
+    then: (ok: (v: unknown) => unknown, failure?: (e: unknown) => unknown) => Promise.resolve(answer).then(ok, failure),
   };
   return b;
 }
 
-function adminFalso() {
-  const escritas: Escrita[] = [];
+function adminFalse() {
+  const writes: Write[] = [];
   const admin = {
-    from: (tabela: string) =>
-      builder(tabela, escritas, {
-        data: tabela === "user_organizations" ? { user_id: PESSOA, role: "agent" } : null,
+    from: (table: string) =>
+      builder(table, writes, {
+        data: table === "user_organizations" ? { user_id: PERSON, role: "agent" } : null,
         error: null,
       }),
-    rpc: (fn: string) => builder(`rpc:${fn}`, escritas, { data: { user_id: PESSOA, posicao: 1 }, error: null }),
+    rpc: (fn: string) => builder(`rpc:${fn}`, writes, { data: { user_id: PERSON, posicao: 1 }, error: null }),
     auth: { admin: { getUserById: async () => ({ data: { user: { user_metadata: { full_name: "Ana" } } }, error: null }) } },
   };
-  return { admin, escritas };
+  return { admin, escritas: writes };
 }
 
 function ctx(admin: unknown, metadata: Record<string, unknown>): ActionCtx {
@@ -57,38 +57,38 @@ function ctx(admin: unknown, metadata: Record<string, unknown>): ActionCtx {
 }
 
 const MARCADO = { actor_type: "ai_agent", actor_operation_mode: "assisted" };
-const SEM_MARCA = { actor_type: "ai_agent" };
+const WITHOUT_BRAND = { actor_type: "ai_agent" };
 
-describe("assign_owner herda a marca do assistido", () => {
-  it("modo fixo, evento da IA no assistido: o UPDATE do dono leva o cabeçalho", async () => {
-    const { admin, escritas } = adminFalso();
-    const r = await getAction("assign_owner")!.execute(ctx(admin, MARCADO), { user_id: PESSOA });
+describe("assign_owner inherits the tag from the assisted", () => {
+  it("fixed mode, unattended AI event: the owner's UPDATE takes the header", async () => {
+    const { admin, escritas: writes } = adminFalse();
+    const r = await getAction("assign_owner")!.execute(ctx(admin, MARCADO), { user_id: PERSON });
     expect(r.status).toBe("success");
-    const escrita = escritas.find((e) => e.alvo === "crm_leads");
-    expect(escrita?.cabecalhos).toEqual({ [CABECALHO_DO_ASSISTIDO]: "assisted" });
+    const write = writes.find((e) => e.alvo === "crm_leads");
+    expect(write?.cabecalhos).toEqual({ [CABECALHO_DO_ASSISTIDO]: "assisted" });
   });
 
-  it("rodízio, evento da IA no assistido: a função que grava o dono recebe o cabeçalho", async () => {
-    const { admin, escritas } = adminFalso();
+  it("rotation, AI event in the attended: the function that records the owner receives the header", async () => {
+    const { admin, escritas: writes } = adminFalse();
     const r = await getAction("assign_owner")!.execute(ctx(admin, MARCADO), { modo: "rodizio", fila: [] });
     expect(r.status).toBe("success");
-    const chamada = escritas.find((e) => e.alvo === "rpc:fn_automation_rodizio_atribuir");
-    expect(chamada?.cabecalhos).toEqual({ [CABECALHO_DO_ASSISTIDO]: "assisted" });
+    const call = writes.find((e) => e.alvo === "rpc:fn_automation_rodizio_atribuir");
+    expect(call?.cabecalhos).toEqual({ [CABECALHO_DO_ASSISTIDO]: "assisted" });
   });
 
-  it("CONTROLE: o mesmo evento sem a marca não leva cabeçalho em nenhum dos dois caminhos", async () => {
-    const fixo = adminFalso();
-    expect((await getAction("assign_owner")!.execute(ctx(fixo.admin, SEM_MARCA), { user_id: PESSOA })).status).toBe("success");
-    const escrita = fixo.escritas.find((e) => e.alvo === "crm_leads");
-    expect(escrita).toBeDefined();
-    expect(escrita?.cabecalhos).toBeUndefined();
+  it("CONTROL: the same event without the brand does not have a header in either path", async () => {
+    const fixed = adminFalse();
+    expect((await getAction("assign_owner")!.execute(ctx(fixed.admin, WITHOUT_BRAND), { user_id: PERSON })).status).toBe("success");
+    const write = fixed.escritas.find((e) => e.alvo === "crm_leads");
+    expect(write).toBeDefined();
+    expect(write?.cabecalhos).toBeUndefined();
 
-    const rodizio = adminFalso();
+    const rotation = adminFalse();
     expect(
-      (await getAction("assign_owner")!.execute(ctx(rodizio.admin, SEM_MARCA), { modo: "rodizio", fila: [] })).status,
+      (await getAction("assign_owner")!.execute(ctx(rotation.admin, WITHOUT_BRAND), { modo: "rodizio", fila: [] })).status,
     ).toBe("success");
-    const chamada = rodizio.escritas.find((e) => e.alvo === "rpc:fn_automation_rodizio_atribuir");
-    expect(chamada).toBeDefined();
-    expect(chamada?.cabecalhos).toBeUndefined();
+    const call = rotation.escritas.find((e) => e.alvo === "rpc:fn_automation_rodizio_atribuir");
+    expect(call).toBeDefined();
+    expect(call?.cabecalhos).toBeUndefined();
   });
 });

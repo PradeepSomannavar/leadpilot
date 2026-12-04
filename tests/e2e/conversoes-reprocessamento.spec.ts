@@ -6,13 +6,12 @@ import { expect, test } from "./helpers/test";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 import { lerCreds, loginComoAdmin } from "./helpers/login-admin";
 
-// O segundo login pode aguardar uma janela TOTP inteira antes de testar a tela.
 test.describe.configure({ timeout: 60_000 });
 
 const { url, serviceRole } = credenciaisSupabaseDeTeste();
 const admin = createClient<Database>(url, serviceRole, { auth: { persistSession: false } });
 
-test("conversões: instalação sem credenciais explica a ausência e permite reprocessar uma pendência", async ({
+test("conversions: installation without credentials explains the absence and allows you to reprocess an issue", async ({
   page,
 }, testInfo) => {
   const creds = await loginComoAdmin(page, lerCreds());
@@ -20,14 +19,14 @@ test("conversões: instalação sem credenciais explica a ausência e permite re
   if (usersError) throw usersError;
   const user = users.users.find((u) => u.email === creds.users.admin!.email);
   if (!user) throw new Error("Admin de teste ausente");
-  const { data: membro, error: membroError } = await admin
+  const { data: memberLocal, error: memberError } = await admin
     .from("user_organizations")
     .select("organization_id")
     .eq("user_id", user.id)
     .limit(1)
     .single();
-  if (membroError) throw membroError;
-  const org = membro.organization_id;
+  if (memberError) throw memberError;
+  const org = memberLocal.organization_id;
   const pipeline = randomUUID(),
     stage = randomUUID(),
     lead = randomUUID();
@@ -76,24 +75,24 @@ test("conversões: instalação sem credenciais explica a ausência e permite re
     await expect(page.getByRole("heading", { name: "Conversions", exact: true })).toBeVisible();
     await expect(page.getByTestId("google-ads-nao-configurado")).toBeVisible();
     await expect(page.getByText(/Aceite da API não confirma atribuição/)).toBeVisible();
-    const linha = page.getByRole("row").filter({ hasText: titulo });
-    await expect(linha.getByRole("cell", { name: "Google Ads", exact: true })).toBeVisible();
-    const resposta = page.waitForResponse(
+    const rowLocal = page.getByRole("row").filter({ hasText: titulo });
+    await expect(rowLocal.getByRole("cell", { name: "Google Ads", exact: true })).toBeVisible();
+    const responseLocal = page.waitForResponse(
       (r) => r.url().endsWith(`/leads/${lead}/conversion/retry`) && r.request().method() === "POST",
     );
-    await linha.getByRole("button", { name: "Verify or try again", exact: true }).click();
-    expect((await resposta).status()).toBe(200);
+    await rowLocal.getByRole("button", { name: "Verify or try again", exact: true }).click();
+    expect((await responseLocal).status()).toBe(200);
     await expect(
       page.getByText("Reprocessing scheduled. Track the result on this screen.").first(),
     ).toBeVisible();
-    const { data: eventos, error: e } = await admin
+    const { data: events, error: e } = await admin
       .from("event_log")
       .select("id")
       .eq("organization_id", org)
       .eq("entity_id", lead)
       .eq("event_type", "ad_conversion.retry_requested");
     if (e) throw e;
-    expect(eventos).toHaveLength(1);
+    expect(events).toHaveLength(1);
     await page.screenshot({
       path: testInfo.outputPath("conversoes-reprocessamento.png"),
       fullPage: true,
@@ -106,7 +105,7 @@ test("conversões: instalação sem credenciais explica a ausência e permite re
   }
 });
 
-test("regras de etapa da Meta: sem conexão direta, aparecem quando a venda sai pelo canal da conversa", async ({
+test("Goal stage rules: without direct connection, appear when the sale goes through the conversation channel", async ({
   page,
 }) => {
   const creds = await loginComoAdmin(page, lerCreds());
@@ -114,44 +113,43 @@ test("regras de etapa da Meta: sem conexão direta, aparecem quando a venda sai 
   if (usersError) throw usersError;
   const user = users.users.find((u) => u.email === creds.users.admin!.email);
   if (!user) throw new Error("Admin de teste ausente");
-  const { data: membro, error: membroError } = await admin
+  const { data: memberLocal, error: memberError } = await admin
     .from("user_organizations")
     .select("organization_id")
     .eq("user_id", user.id)
     .limit(1)
     .single();
-  if (membroError) throw membroError;
-  const org = membro.organization_id;
-  // O caso mede a instalação que reporta SÓ pelo canal: sem conexão direta.
-  const { data: conexao, error: erroConexao } = await admin
+  if (memberError) throw memberError;
+  const org = memberLocal.organization_id;
+  const { data: connection, error: errorConnection } = await admin
     .from("ad_platform_connections")
     .select("organization_id")
     .eq("organization_id", org)
     .eq("platform", "meta_ads")
     .maybeSingle();
-  if (erroConexao) throw erroConexao;
-  expect(conexao, "este caso exige uma organização sem conexão direta com a Meta").toBeNull();
-  const { data: linhaOrg, error: erroOrg } = await admin
+  if (errorConnection) throw errorConnection;
+  expect(connection, "este caso exige uma organização sem conexão direta com a Meta").toBeNull();
+  const { data: rowOrg, error: errorOrg } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", org)
     .single();
-  if (erroOrg) throw erroOrg;
-  const original = linhaOrg.settings ?? {};
-  const objeto = typeof original === "object" && !Array.isArray(original) ? original : {};
-  const conversoes = objeto.conversions;
-  const comAChave = (ligada: boolean) => ({
-    ...objeto,
+  if (errorOrg) throw errorOrg;
+  const original = rowOrg.settings ?? {};
+  const object = typeof original === "object" && !Array.isArray(original) ? original : {};
+  const conversions = object.conversions;
+  const withKey = (enabled: boolean) => ({
+    ...object,
     conversions: {
-      ...(conversoes && typeof conversoes === "object" && !Array.isArray(conversoes)
-        ? conversoes
+      ...(conversions && typeof conversions === "object" && !Array.isArray(conversions)
+        ? conversions
         : {}),
-      report_via_channel: ligada,
+      report_via_channel: enabled,
     },
   });
   const pipeline = randomUUID(),
     stage = randomUUID();
-  const etapa = `Orçamento enviado ${stage.slice(0, 8)}`;
+  const stageLocal = `Orçamento enviado ${stage.slice(0, 8)}`;
   const titulo = page.getByRole("heading", { name: "What each pipeline stage reports to Meta" });
   try {
     const { error: p } = await admin.from("crm_pipelines").insert({
@@ -165,33 +163,29 @@ test("regras de etapa da Meta: sem conexão direta, aparecem quando a venda sai 
       id: stage,
       organization_id: org,
       pipeline_id: pipeline,
-      name: etapa,
+      name: stageLocal,
       slug: `orcamento-${stage.slice(0, 8)}`,
       position: 1,
     });
     if (s) throw s;
 
-    // Chave desligada e sem conexão direta: o evento de etapa não tem destino,
-    // e a seção não aparece.
     const { error: e1 } = await admin
       .from("organizations")
-      .update({ settings: comAChave(false) })
+      .update({ settings: withKey(false) })
       .eq("id", org);
     if (e1) throw e1;
     await page.goto("/app/settings/conversoes");
     await expect(page.getByRole("heading", { name: "Conversions", exact: true })).toBeVisible();
     await expect(titulo).toHaveCount(0);
 
-    // Chave ligada: o evento de etapa sai pelo canal, e quem opera precisa ver
-    // e editar o que cada etapa envia.
     const { error: e2 } = await admin
       .from("organizations")
-      .update({ settings: comAChave(true) })
+      .update({ settings: withKey(true) })
       .eq("id", org);
     if (e2) throw e2;
     await page.reload();
     await expect(titulo).toBeVisible();
-    await expect(page.getByText(etapa, { exact: true })).toBeVisible();
+    await expect(page.getByText(stageLocal, { exact: true })).toBeVisible();
     await titulo.scrollIntoViewIfNeeded();
     await page.screenshot({
       path: "evidence/regras-meta-pelo-canal/01-regras-visiveis-sem-conexao-direta.png",
@@ -204,7 +198,7 @@ test("regras de etapa da Meta: sem conexão direta, aparecem quando a venda sai 
   }
 });
 
-test("captura Google: configure pela tela, recarregue e leve wbraid ao link do WhatsApp", async ({
+test("Google capture: configure from the screen, reload and take wbraid to the WhatsApp link", async ({
   page,
 }, testInfo) => {
   const creds = await loginComoAdmin(page, lerCreds());
@@ -212,22 +206,21 @@ test("captura Google: configure pela tela, recarregue e leve wbraid ao link do W
   if (usersError) throw usersError;
   const user = users.users.find((u) => u.email === creds.users.admin!.email);
   if (!user) throw new Error("Admin de teste ausente");
-  const { data: membro, error: membroError } = await admin
+  const { data: memberLocal, error: memberError } = await admin
     .from("user_organizations")
     .select("organization_id")
     .eq("user_id", user.id)
     .limit(1)
     .single();
-  if (membroError) throw membroError;
-  const org = membro.organization_id;
-  // As tabelas de captura são server-only; o browser opera pela action real.
+  if (memberError) throw memberError;
+  const org = memberLocal.organization_id;
   const db = admin;
-  const { data: anterior, error: erroAnterior } = await db
+  const { data: previous, error: errorPrevious } = await db
     .from("google_ads_landing_pages")
     .select("*")
     .eq("organization_id", org)
     .maybeSingle();
-  if (erroAnterior) throw erroAnterior;
+  if (errorPrevious) throw errorPrevious;
   const click = `teste-${randomUUID()}`;
   let site: ReturnType<typeof createServer> | undefined;
   try {
@@ -237,8 +230,8 @@ test("captura Google: configure pela tela, recarregue e leve wbraid ao link do W
     await form
       .getByLabel("Text the person will send", { exact: true })
       .fill("Olá! Teste de origem. [ref:{token}]");
-    const ligado = form.getByRole("switch", { name: "Capture address on", exact: true });
-    if ((await ligado.getAttribute("aria-checked")) !== "true") await ligado.click();
+    const enabledLocal = form.getByRole("switch", { name: "Capture address on", exact: true });
+    if ((await enabledLocal.getAttribute("aria-checked")) !== "true") await enabledLocal.click();
     await form.getByRole("button", { name: "Save capture address", exact: true }).click();
     await expect(page.getByText("Capture address saved.", { exact: true })).toBeVisible();
     await page.reload();
@@ -251,12 +244,12 @@ test("captura Google: configure pela tela, recarregue e leve wbraid ao link do W
       path: testInfo.outputPath("conversoes-captura-google.png"),
       fullPage: true,
     });
-    let destino = "";
+    let destination = "";
     await page.route(
       (url) => url.href.startsWith(`${link}?`),
       async (route) => {
-        const resposta = await route.fetch({ maxRedirects: 0 });
-        destino = resposta.headers()["location"] ?? "";
+        const responseLocal = await route.fetch({ maxRedirects: 0 });
+        destination = responseLocal.headers()["location"] ?? "";
         await route.fulfill({
           status: 200,
           contentType: "text/html",
@@ -264,18 +257,17 @@ test("captura Google: configure pela tela, recarregue e leve wbraid ao link do W
         });
       },
     );
-    // Cinto: nenhuma execução do CI abre o WhatsApp real.
     await page.context().route("https://wa.me/**", (route) => route.abort());
     const snippet = await page.getByTestId("script-do-site").locator("code").innerText();
-    site = createServer((_req, res) => {
+    site = createServer((req, res) => {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       res.end(
         `<!doctype html><html><head>${snippet}</head><body><h1>Site de teste</h1><a href="/produto">Ver produto</a><a id="whatsapp" href="https://wa.me/5511999999999">WhatsApp</a></body></html>`,
       );
     });
-    await new Promise<void>((resolve, reject) => {
+    await new Promise<void>((resolves, reject) => {
       site!.once("error", reject);
-      site!.listen(0, "127.0.0.1", resolve);
+      site!.listen(0, "127.0.0.1", resolves);
     });
     const address = site.address();
     if (!address || typeof address === "string") throw new Error("Site de teste sem porta");
@@ -295,9 +287,9 @@ test("captura Google: configure pela tela, recarregue e leve wbraid ao link do W
     await expect(
       page.getByRole("heading", { name: "Destino WhatsApp de teste", exact: true }),
     ).toBeVisible();
-    expect(destino.startsWith("https://wa.me/5511999999999?")).toBe(true);
-    const texto = new URL(destino).searchParams.get("text");
-    const token = texto?.match(/\[ref:([23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6})\]/)?.[1];
+    expect(destination.startsWith("https://wa.me/5511999999999?")).toBe(true);
+    const text = new URL(destination).searchParams.get("text");
+    const token = text?.match(/\[ref:([23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6})\]/)?.[1];
     expect(token).toBeTruthy();
     const { data: ref, error } = await db
       .from("google_ads_click_refs")
@@ -309,17 +301,17 @@ test("captura Google: configure pela tela, recarregue e leve wbraid ao link do W
     expect(ref).toEqual({ gclid: null, wbraid: click });
   } finally {
     if (site?.listening) {
-      await new Promise<void>((resolve, reject) =>
-        site!.close((error) => (error ? reject(error) : resolve())),
+      await new Promise<void>((resolves, reject) =>
+        site!.close((error) => (error ? reject(error) : resolves())),
       );
     }
     await db.from("google_ads_click_refs").delete().eq("organization_id", org).eq("wbraid", click);
-    if (anterior) await db.from("google_ads_landing_pages").upsert(anterior);
+    if (previous) await db.from("google_ads_landing_pages").upsert(previous);
     else await db.from("google_ads_landing_pages").delete().eq("organization_id", org);
   }
 });
 
-test("links nomeados: cadastro pela tela, captura pública e desativação", async ({
+test("named links: registration via screen, public capture and deactivation", async ({
   page,
 }, testInfo) => {
   const creds = await loginComoAdmin(page, lerCreds());
@@ -349,13 +341,13 @@ test("links nomeados: cadastro pela tela, captura pública e desativação", asy
     const row = pane.getByRole("row").filter({ hasText: name });
     await row.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(pane.getByLabel("Name", { exact: true })).toHaveValue(name);
-    const { data: link, error: le } = await admin
+    const { data: link, error: reads } = await admin
       .from("ad_tracking_links")
       .select("id")
       .eq("organization_id", org)
       .eq("name", name)
       .single();
-    if (le) throw le;
+    if (reads) throw reads;
     id = link.id;
     const response = await page.request.get(`/api/v1/rastreio/${id}?wbraid=e2e-${id}`, {
       maxRedirects: 0,

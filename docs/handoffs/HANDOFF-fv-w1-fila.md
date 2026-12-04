@@ -1,411 +1,411 @@
-# FV-W1-FILA — o dossiê do follow-up e a intervenção humana
+# FV-W1-FILA — the follow-up dossier and human intervention
 
 **Branch:** `fv/fila` · **Base:** `4f89a0da` · **4 commits** · **Migration:** 0145
 
 ---
 
-## O que entrou
+## What came in
 
-### 1. O dossiê (`/app/ai/followups/enrollments/[id]`)
+### 1. The dossier (`/app/ai/followups/enrollments/[id]`)
 
-`followup_enrollment_events` grava cada passo do motor desde a 0054 e nenhuma
-tela lia a tabela. Agora a linha da fila é clicável e leva a: contato, fluxo,
-versão pinada, agente, passo atual, quando volta a andar, por que parou — e a
-história inteira em português.
+`followup_enrollment_events` records every motor step since 0054 and no
+screen read the table. Now the queue line is clickable and leads to: contact, flow,
+pinned version, agent, current step, when you start walking again, why you stopped — and the
+entire story in Portuguese.
 
-Duas escolhas que separam dossiê de dump:
+Two choices that separate dossier from dump:
 
-- **O alvo anda junto com o que aconteceu.** Toda linha carrega o passo, e passo
-  que saiu do grafo pinado aparece DITO como id ("passo wait-9 — não existe mais
-  neste fluxo"). Guardar "falhou: timeout" sem o onde produz tela que parece
-  completa e não serve para diagnosticar.
-- **O grafo não sai inteiro pela API.** A leitura é `viewer` e `config` carrega o
-  `prompt_hint`; sai a projeção de `resumoDoNo`.
+- **The target walks along with what happened.** Every line carries the step, and step
+  that left the pinned graph appears DITO as id ("step wait-9 — no longer exists
+  in this flow"). Saving "failed: timeout" without which produces a screen that looks like
+  complete and not used to diagnose.
+- **The entire graph is not output via the API.** The reading is `viewer` and `config` loads the
+  `prompt_hint`; the projection of `resumoDoNo` comes out.
 
-A tradução vive em `lib/followup/eventos-legiveis.ts`, atrás de uma fronteira
-única (`descreveEvento` / `resumoDoNo` / `rotuloDoStatus`) — **é o ponto de troca
-para o vocabulário do QAVivo**: quando `lib/followup/vocabulario.ts` publicar, as
-tabelas daqui saem e viram import, sem tocar em nenhum consumidor.
+The translation lives in `lib/followup/eventos-legiveis.ts`, behind a border
+single (`descreveEvento` / `resumoDoNo` / `rotuloDoStatus`) — **is the exchange point
+for QAVivo**'s vocabulary: when `lib/followup/vocabulario.ts` publishes, the
+tables here come out and become import, without touching any consumer.
 
-### 2. O tempo que a IA escolheu
+### 2. The time that AI chose
 
-`lib/followup/plano-de-tempo.ts` lê o `timing_plan` produzido pelo motor (0144).
-Para cada espera: quanto escolheu, por quê, `clampado` em destaque — e **quanto
-a IA pediu antes do corte**.
+`lib/followup/plano-de-tempo.ts` reads the `timing_plan` produced by the engine (0144).
+For each wait: how much you chose, why, `clampado` highlighted — and **how much
+the AI asked before the cut**.
 
-**Dois consertos depois de integrar com o motor** (o contrato que chegou no meu
-briefing era mais pobre que o real):
+**Two repairs after integrating with the engine** (the contract that arrived in my
+briefing was poorer than the real one):
 
-- **`proposto_ms` existia e eu estava descartando.** O produtor guarda o valor
-  original justamente para o dossiê poder dizer "a IA pediu 3 dias, seu limite
-  era 12h" — e o comentário dele diz isso com todas as letras. Sem essa linha,
-  "bateu no seu limite" informa que houve corte e não informa de QUANTO, que é o
-  número que decide se o operador vai mexer no nó. Guardar o dado e não mostrá-lo
-  seria o mesmo defeito que este dossiê existe para consertar, uma camada acima.
-- **A leitura passou a usar o schema DO MOTOR, não um paralelo meu.**
-  `esperaPlanejadaDe` faz `safeParse` do plano inteiro e, se falhar, ignora o
-  plano todo (a espera cai no máximo). Minha leitura tolerante teria produzido a
-  pior tela possível: "a IA escolheu 4 horas" sobre um plano que o motor está
-  descartando. Quando um lado recusa, os dois recusam — e há teste que compara
-  os dois sobre a MESMA entrada, em vez de afirmar o comportamento de um só.
+- **`proposto_ms` existed and I was discarding it.** The producer stores the value
+  original precisely so the dossier could say "the AI asked for 3 days, its limit
+  it was 12pm" — and his comment says it clearly. Without this line,
+  "hit your limit" informs that there was a cut and does not inform HOW MUCH, which is the
+  number that decides whether the operator will move the node. Save the data and not show it
+  it would be the same defect that this dossier exists to fix, one layer above.
+- **The reading started using the ENGINE schema, not my parallel.**
+  `esperaPlanejadaDe` does `safeParse` the entire plan and if it fails, ignores the
+  entire plan (waiting is reduced to maximum). My tolerant reading would have produced the
+  worst possible screen: "the AI chose 4 hours" over a plan that the engine is
+  discarding. When one side refuses, both refuse - and there is a test that compares
+  both on the SAME input, instead of asserting the behavior of one.
 
-### 3. A intervenção
+### 3. The intervention
 
-Pausar · retomar · adiar · pular · cancelar. Todas `manager+`, com audit e uma
-linha na timeline do NEGÓCIO com autor humano.
+Pause · resume · postpone · skip · cancel. All `manager+`, with audit and a
+line in the BUSINESS timeline with human author.
 
 ---
 
-## A corrida contra o motor — as DUAS metades
+## The race against the engine — BOTH halves
 
-O briefing pediu para decidir e provar. São duas, e só uma é óbvia:
+The briefing asked to decide and prove. There are two, and only one is obvious:
 
-**1. O tick em curso (`claimed_until`).** UPDATE com guarda otimista (status lido
-+ claim livre) e **contagem de linhas**: um UPDATE que não casa nada devolve
-sucesso no PostgREST, e a tela diria "pausado" sem nada gravado. Zero linhas vira
-409 com o motivo **relido do banco** (mudou de estado × motor ocupado pedem ações
-diferentes de quem clicou). Falha fechado na ação, aberto na informação.
+**1. The in-flight tick (`claimed_until`).** UPDATE with an optimistic guard (status read
++ free claim) and **line count**: an UPDATE that doesn't match returns anything
+successful in PostgREST, and the screen would say "paused" with nothing recorded. Zero lines turns
+409 with the reason **reread from the database** (changed state × engine busy requesting actions
+different from who clicked). Fail closed in action, open in information.
 
-**2. O turno em voo.** Um envio ou classificação pode terminar DEPOIS da pausa,
-com resultado calculado ANTES dela. `completeTurnForEnrollment` descartava por
-lista NEGATIVA de status — desenho em que todo estado novo passa por omissão, e
-que já custou o `paused_handoff` na Task 5.2. **Virou lista positiva.**
+**2. The in-flight shift.** A submission or classification may end AFTER the break,
+with result calculated BEFORE it. `completeTurnForEnrollment` discarded for
+NEGATIVE status list — design in which every new status is defaulted, and
+which already cost `paused_handoff` in Task 5.2. **It became a positive list.**
 
-> ⚠️ **`lib/followup/turn-bridge.ts` é arquivo do DevVivo e o briefing pedia para
-> não tocar.** Mudei uma linha lógica (denylist → allowlist) + comentário, porque
-> a alternativa era entregar uma pausa que o motor desfaz em silêncio. O conflito
-> de merge, se houver, é visível e trivial. **Medido:** devolvendo a denylist, o
-> invariante reprova exatamente 1 caso (o do turno stale) e o CONTROLE POSITIVO
-> segue verde — a mudança é o que faz a pausa sobreviver.
+> ⚠️ **`lib/followup/turn-bridge.ts` is DevVivo's file and the briefing asked for
+> don't touch.** I changed a logical line (denylist → allowlist) + comment, because
+> the alternative was to give a pause that the engine breaks silently. The conflict
+> merge, if any, is visible and trivial. **Measured:** returning the denylist, the
+> invariant fails exactly 1 case (the stale shift) and POSITIVE CONTROL
+> follows green — change is what makes the break survive.
 
-### O defeito que a integração pegou — e o teste que passava por sorte
+### The defect that the integration caught — and the test that passed by luck
 
-**Eu recriei o índice do "vivo" copiando as colunas da DDL ORIGINAL.** A 0145
-precisava mexer só no PREDICADO (acrescentar `paused_manual`), mas copiou
-`(pointer_id, contact_id)` do `create table` quando o que estava EM VIGOR era
-`(organization_id, contact_id)` — posto por uma migration anterior, com backfill
-cancelando os excedentes. Efeito: a garantia "um follow-up vivo por CONTATO na
-organização" voltaria a ser "um por FLUXO", **sem conflito de merge, sem erro de
-aplicação e sem sintoma imediato**.
+**I recreated the "live" index by copying the columns from the ORIGINAL DDL.** A 0145
+he needed to change just the PREDICATE (add `paused_manual`), but he copied
+`(pointer_id, contact_id)` of `create table` when what was IN FORCE was
+`(organization_id, contact_id)` — set by a previous migration, with backfill
+canceling surpluses. Effect: the guarantee of "a live follow-up by CONTACT in
+organization" would return to "one per FLOW", **no merge conflict, no error
+application and without immediate symptoms**.
 
-A integração corrigiu o baseline; **a migration continuava errada** (a tripla
-tinha dois lados discordando), e é o que este commit conserta.
+The integration corrected the baseline; **the migration was still wrong** (the triple
+there were two sides disagreeing), and that's what this commit fixes.
 
-E o pior: **o invariante que deveria pegar isso passava por sorte.** Ele criava
-o segundo enrollment no MESMO fluxo, então violava os DOIS predicados e ficava
-verde com qualquer um. Agora o segundo nasce em outro fluxo, e só o predicado
-certo o recusa. Medido por sabotagem: devolvendo as colunas erradas ao baseline,
-**1 vermelho — o previsto**; com a versão antiga do teste, seria 0.
+And the worst: **the invariant that was supposed to catch this passed by luck.** It created
+the second enrollment in the SAME flow, then it violated BOTH predicates and became
+green with anyone. Now the second is born in another flow, and only the predicate
+right refuses him. Measured by sabotage: returning the wrong columns to the baseline,
+**1 red — as predicted**; with the old version of the test, it would be 0.
 
-Lição para a wave: `drop index` + `create index` de um índice que já foi
-recriado antes é reescrita silenciosa. A definição a copiar é a que está em
-vigor, nunca a da DDL original.
+Lesson for the wave: `drop index` + `create index` of an index that was once
+recreated before is silent rewriting. The definition to be copied is the one in
+force, never that of the original DDL.
 
-### ⚠️ CORREÇÃO: "o e2e não segura merge" é FALSO — e a fonte da crença é o achado
+### ⚠️ CORRECTION: "e2e does not hold merge" is FALSE — and the source of the belief is the finding
 
-A mensagem do commit `c67a61cc` afirma que "o `e2e` não segura merge neste
-repo". **É falso**, e mensagem de commit não se edita depois de mergeada — por
-isso a correção vive aqui, num commit próprio, como `@Assistente e Testes`
+The message from commit `c67a61cc` states that "`e2e` does not hold merges in this
+repo". **It's false**, and the commit message is not edited after being merged — for
+The correction lives here, in its own commit, like `@Assistente e Testes`
 pediu.
 
-Medido no `CLAUDE.md` do meu HEAD, que traz a saída do `gh api` colada:
+Measured at `CLAUDE.md` of my HEAD, which brings the output of `gh api` pasted:
 
 ```console
 $ gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'
 verify, build-and-size, invariants, e2e
 ```
 
-**São QUATRO obrigatórios, `e2e` incluído** (medido em 2026-08-08).
+**There are FOUR mandatory, `e2e` included** (measured on 2026-08-08).
 
-**E a origem da crença não é descuido de quem repetiu — é estrutural.** O
-`CLAUDE.md` que chega ao contexto de uma sessão vem do DIRETÓRIO PRINCIPAL
-(`/Users/rafaelmelgaco/DeskcommCRM`), não do worktree onde se trabalha. Medido
-agora: o principal está na branch `feat/indice-de-atrito` e o arquivo lá ainda
-diz, na linha 215, `Check **não-obrigatório** (roda, mas não segura merge)`. O
-`CLAUDE.md` do worktree `fv-fila` **já estava corrigido** — inclusive na base
-`4f89a0da`. Ou seja: a doutrina que eu li era mais VELHA que a do código em que
-eu mexia, e nada na tela avisa isso.
+**And the origin of the belief is not the carelessness of those who repeated it — it is structural.** The
+`CLAUDE.md` that arrives in the context of a session comes from the MAIN DIRECTORY
+(`/Users/rafaelmelgaco/DeskcommCRM`), not from the worktree where you work. Measured
+now: the main one is in the branch `feat/indice-de-atrito` and the file is still there
+it says, on line 215, `Check **não-obrigatório** (roda, mas não segura merge)`. THE
+`CLAUDE.md` from worktree `fv-fila` **was already corrected** — including in the base
+`4f89a0da`. In other words: the doctrine I read was OLDER than the code in which
+I moved, and nothing on the screen warned of this.
 
-É a terceira vez que a crença aparece hoje (o `@Assistente e Testes` a disse ao
-Rafael, eu a escrevi num comentário — retratado em `f4719b31` — e de novo numa
-mensagem de commit). Três pessoas, uma fonte.
+This is the third time the belief has appeared today (`@Assistente e Testes` told the
+Rafael, I wrote it in a comment — pictured in `f4719b31` — and again in a
+commit message). Three people, one source.
 
-**A conclusão do commit `c67a61cc` continua válida por outro motivo**, e é o que
-deve ser lido: cobrir o caminho novo no unitário vale mesmo com o `e2e`
-obrigatório, porque o unitário roda em segundos e o `e2e` em minutos — feedback
-rápido para quem escreve é valor por si, sem precisar do argumento sobre
+**The completion of commit `c67a61cc` is still valid for another reason**, which is what
+should be read: covering the new path in unitary is valid even with `e2e`
+mandatory, because the unitary one runs in seconds and `e2e` in minutes — feedback
+fast for those who write is value in itself, without needing the argument about
 obrigatoriedade.
 
-### O vermelho que eu HERDEI (e que vale um alerta de repo)
+### The red I INHERITED (and worth a repo alert)
 
-Ao mergear a integração, o `pnpm typecheck` veio VERMELHO por um arquivo que não
-é meu: `tests/e2e/followup-tempo-adaptativo.spec.ts` declara o tipo da resposta
-da fila como `{ id, next_fire_at }` e a asserção estrutural lê `node_or_reason`.
-Uma linha; corrigida, com aviso ao dono.
+When merging the integration, `pnpm typecheck` came RED for a file that did not
+is mine: `tests/e2e/followup-tempo-adaptativo.spec.ts` declares the response type
+of the queue as `{ id, next_fire_at }` and the structural assertion reads `node_or_reason`.
+One line; corrected, with notice to the owner.
 
-**⚠️ A PRIMEIRA VERSÃO DESTE PARÁGRAFO ESTAVA ERRADA, e a correção importa
-mais que o erro.** Eu havia escrito que "o e2e não roda no gate de tipos". Falso:
-`@DevVivo` mediu e eu confirmei — o `tsconfig.json` inclui `**/*.ts` e exclui
-apenas `node_modules/.next/dist/scripts`, então `tests/e2e` está DENTRO. Medido
-aqui com `npx tsc --noEmit --listFilesOnly | grep -c "/tests/e2e/"`: **46
-arquivos**. O typecheck sempre cobriu essa spec.
+**⚠️ THE FIRST VERSION OF THIS PARAGRAPH WAS WRONG, and the correction matters
+more than the error.** I had written that "e2e does not run in the type gate". False:
+`@DevVivo` measured and I confirmed — `tsconfig.json` includes `**/*.ts` and excludes
+just `node_modules/.next/dist/scripts`, then `tests/e2e` is IN. Measured
+here with `npx tsc --noEmit --listFilesOnly | grep -c "/tests/e2e/"`: **46
+files**. Typecheck has always covered this spec.
 
-**O buraco é outro, e mais interessante:** quem escreve spec de Playwright
-recebe feedback do PLAYWRIGHT, e o `playwright.config.ts` não invoca `tsc` — ele
-transpila sem checar tipos. O autor vê verde local, o tipo incompleto nunca
-aparece para ele, e o erro nasce no gate, para OUTRA pessoa. Não é "o gate não
-cobre"; é "o loop de quem escreve não cobre, e o gate cobre tarde".
+**The hole is different, and more interesting:** who writes Playwright's spec
+receives feedback from PLAYWRIGHT, and `playwright.config.ts` does not invoke `tsc` — he
+transpiles without checking types. The author sees local green, the incomplete type never
+appears to him, and the error is born at the gate, for ANOTHER person. It's not "the gate isn't
+covers"; it is "the writer's loop does not cover, and the gate covers late".
 
-A diferença muda o conserto: não adianta acrescentar `e2e` a algum gate — ele já
-está lá. O que falta é o autor rodar `pnpm typecheck` antes de empurrar. Deixar
-o diagnóstico errado escrito faria alguém "consertar" uma cobertura que nunca
+The difference changes the fix: there is no point in adding `e2e` to any gate — it already
+it's there. What's missing is for the author to run `pnpm typecheck` before pushing. To leave
+the wrong written diagnosis would cause someone to "fix" a coverage that never
 faltou.
 
-### E o que só a TELA pegou
+### And what only the SCREEN caught
 
-O cenário do plano rodou, e a screenshot mostrou duas linhas erradas na história
-— nenhuma delas visível por unitário, porque os dois eventos são do motor novo:
+The scene of the plan ran, and the screenshot showed two wrong lines in the story
+— none of them visible per unitary, because the two events are from the new engine:
 
-- `timing_plan_decidido` caía no meu fallback e aparecia como
-  **"código: timing_plan_decidido"** na tela. O fallback fez o trabalho dele
-  (mostrar que existe um passo que a tela ainda não aprendeu), e agora o passo
-  foi aprendido: "O agente decidiu quanto esperar em cada passo".
-- o turno de PLANEJAMENTO se anunciava como **"Pediu ao agente para escrever a
-  mensagem"**. O `event_type` é o mesmo (`turn_enqueued`) para os dois pedidos;
-  o `purpose` no payload é que os separa. Uma linha que descreve o passo errado
-  é pior que uma genérica — ela não parece errada.
+- `timing_plan_decidido` fell into my fallback and appeared as
+  **"code: timing_plan_decidido"** on the screen. The fallback did its job
+  (show that there is a step that the screen has not yet learned), and now the step
+  was learned: "The agent decided how much to expect at each step."
+- the PLANNING shift was announced as **"Asked the agent to write the
+  message"**. The `event_type` is the same (`turn_enqueued`) for both requests;
+  The `purpose` in the payload is what separates them. A line describing the wrong step
+  It's worse than a generic one — it doesn't look wrong.
 
-Os dois ficam vigiados na própria spec, onde apareceram.
+The two are monitored in the spec itself, where they appeared.
 
-### O que a INTEGRAÇÃO cobrou (e o build pegou)
+### What the INTEGRATION cost (and the build took)
 
-O merge de `feat/followup-vivo` trouxe o **grafo v2** do Arquiteto: uma aresta
-pode ter `{type:'branch', branch_id}`, e o `branch_id` é um id OPACO — o nome do
-ramo mora no NÓ, de propósito (replicá-lo na aresta faria as duas cópias
-divergirem no primeiro rename).
+The `feat/followup-vivo` merge brought the Architect's **graph v2**: an edge
+can have `{type:'branch', branch_id}`, and the `branch_id` is an OPAQUE id — the name of the
+branch lives in the NODE, on purpose (replicating it on the edge would make both copies
+diverge on the first rename).
 
-Minha `rotuloDaAresta` só conhecia os tipos v1, e o **typecheck do `next build`
-foi quem pegou** — não os testes, porque nenhum caso meu tinha ramo nomeado. A
-tradução passa a receber o nó de origem e delega a `nodeBranches` (a lista de
-ramos é do contrato do grafo; uma segunda travessia aqui divergiria dela). Sem
-origem, ou com id que o nó não declara mais, aparece **o id** — nome inventado
-mandaria o operador pelo caminho errado na hora de escolher por onde pular.
-
----
-
-## Decisões que valem revisão
-
-| decisão | por quê |
-|---|---|
-| `paused_manual` como status próprio | `reactToHandoffClose` retoma `paused_handoff`; reusá-lo faria o sistema retomar sozinho um follow-up que uma pessoa mandou parar, no primeiro handoff fechado do contato |
-| Retomada devolve o tempo que **faltava** | congelado no evento da pausa. Segurar por uma semana um fluxo que ia falar em 4h devolve 4h, não uma rajada |
-| Sem colunas novas para a pausa | o `prior_status` vai no payload do evento, como o `handoff_paused` já faz. Quem pausou e quando são o próprio evento — coluna seria duplicação (DIRC) |
-| `idempotency_key` NULO nos eventos manuais | a chave `${nó}:${passo}` é do dedup do motor; ocupá-la faria a intervenção ser lida como passo do motor |
-| Pular NÃO escolhe o ramo | com mais de uma saída a tela pergunta; escolher a de maior prioridade seria decidir o rumo do atendimento pelo operador |
-| Rota própria, não painel | endereço compartilhável e sobrevive ao F5 no meio da intervenção. Segmento `[id]` ⇒ `navegacao-completude` não cobra porta de menu; a porta é a linha da fila |
-| Promessa (`cron_jobs`) não ganha link | é uma linha só; um link para tela vazia ensinaria que o dossiê às vezes não funciona |
-| As 4 intervenções em `NUNCA_COLAPSA` | acontecem no mesmo minuto e mesmo ator; a janela de 60s as esconderia atrás de um "+" justamente de quem precisa vê-las |
+My `rotuloDaAresta` only knew the v1 types, and `next build`'s **typecheck
+it was the one who got it** — not the tests, because none of my cases had a named branch. A
+translation starts to receive the source node and delegates to `nodeBranches` (the list of
+branches is from the graph contract; a second crossing here would diverge from it). Without
+origin, or with an id that the node no longer declares, **the id** appears — invented name
+would send the operator down the wrong path when choosing where to jump.
 
 ---
 
-## Medições (SHA `9616f69b`, working tree limpo)
+## Decisions worth reviewing
 
-> Os gates foram medidos NESTE SHA, que é o último commit de código+doc da wave.
-> O commit que ajusta esta tabela não toca em código.
-
-| gate | resultado |
+| decision | why |
 |---|---|
-| `pnpm typecheck` | **exit 0** — 4 erros achados e corrigidos no caminho (`AuditAction` é union fechado) |
-| `pnpm lint` | **0 erros** (235 warnings, todos pré-existentes) |
-| `pnpm test:unit` | **326 arquivos / 3470 testes, verde** |
-| `pnpm build` (produção, ambiente de e2e) | **verde** |
-| `pnpm test:db` | **90 arquivos / 641 testes · 637 passaram, 3 falharam** — ver ressalva abaixo |
-| `tests/e2e/followup-dossie.spec.ts` | **2 passed**, jornada inteira pelo clique |
+| `paused_manual` as own status | `reactToHandoffClose` returns `paused_handoff`; reusing it would make the system resume on its own a follow-up that a person ordered to stop, in the first closed handoff of the contact |
+| Resumption returns the time that was **missing** | frozen in the pause event. Holding for a week a flow that was going to speak in 4h returns 4h, not a burst |
+| No new columns for the break | `prior_status` goes in the event payload, as `handoff_paused` already does. Who paused and when are the event itself — column would be duplication (DIRC) |
+| `idempotency_key` NULL in manual events | the key `${nó}:${passo}` is for the engine dedup; occupying it would make the intervention be read as an engine step |
+| Skip DOES NOT choose the branch | with more than one output the screen asks; choosing the one with the highest priority would decide the direction of service by the operator |
+| Own route, not panel | shareable address and survives F5 mid-intervention. Segment `[id]` ⇒ `navegacao-completude` does not charge menu port; the door is the queue line |
+| Promise (`cron_jobs`) doesn't get a link | it's just one line; a link to an empty screen would teach that the dossier sometimes doesn't work |
+| The 4 interventions in `NUNCA_COLAPSA` | they happen at the same minute and same actor; the 60s window would hide them behind a "+" from precisely those who need to see them |
 
-**Sabotagens (cada uma com a contagem prevista ANTES de rodar):**
+---
 
-- 3 propriedades puras sabotadas (restante congelado, escolha de saída, fallback
-  do evento desconhecido) → **3 vermelhos, um por sabotagem**.
-- denylist devolvida ao `turn-bridge` → **1 vermelho**, o do turno stale, com o
-  controle positivo verde.
+## Measurements (SHA `9616f69b`, working tree clean)
 
-**Um gate pegou este relatório, e vale registrar:** a primeira versão citava as
-screenshots com chave de expansão (`{01-...,02-...}.png`). `evidencia-citada` é
-BIDIRECIONAL — imagem versionada que nenhum doc cita é órfã — e o extrator não
-expande chaves: as seis contavam como não citadas, e o `test:unit` foi de 3470
-verdes para 1 vermelho. Citar o caminho inteiro de cada uma resolveu.
+> The gates were measured in THIS SHA, which is the last code+doc commit of the wave.
+> The commit that adjusts this table does not touch code.
 
-### O `IA360-FLAKY`, caçado até a raiz
+| gate | result |
+|---|---|
+| `pnpm typecheck` | **exit 0** — 4 errors found and corrected along the way (`AuditAction` is union closed) |
+| `pnpm lint` | **0 errors** (235 warnings, all pre-existing) |
+| `pnpm test:unit` | **326 files / 3470 tests, green** |
+| `pnpm build` (production, e2e environment) | **green** |
+| `pnpm test:db` | **90 files / 641 tests · 637 passed, 3 failed** — see caveat below |
+| `tests/e2e/followup-dossie.spec.ts` | **2 passed**, entire journey per click |
 
-> **Os papéis, corrigidos PARA BAIXO pelo próprio `@QAVivo`** — e a distinção é
-> dele: ele **caracterizou** o fenômeno (determinístico, 36ms, não timeout) e
-> **refutou** a primeira atribuição, a de que o índice da 0145 explicava tudo,
-> que não sobrevivia ao "isolado passa". Não achou a causa. Quem seguiu a pista
-> dele até o par de arquivos fui eu.
+**Sabotages (each with a predicted count BEFORE running):**
+
+- 3 sabotaged pure properties (frozen remainder, exit choice, fallback
+  of unknown event) → **3 reds, one for sabotage**.
+- denylist returned to `turn-bridge` → **1 red**, the stale shift, with the
+  green positive control.
+
+**A gate took this report, and it is worth noting:** the first version cited the
+screenshots with expansion key (`{01-...,02-...}.png`). `evidencia-citada` is
+BIDIRECTIONAL — versioned image that no doc cites is an orphan — and the extractor does not
+expands keys: the six counted as unquoted, and the `test:unit` was 3470
+green to 1 red. Citing the entire path of each one did the trick.
+
+### O `IA360-FLAKY`, hunted to the root
+
+> **The papers, corrected DOWN by `@QAVivo`** himself — and the distinction is
+> his: he **characterized** the phenomenon (deterministic, 36ms, not timeout) and
+> **refuted** the first attribution, that the 0145 index explained everything,
+> that didn't survive the "isolated pass". Didn't find the cause. Who followed the clue
+> from him to the couple of files was me.
 >
-> Ele pediu a correção porque **refutar uma causa errada é barato — uma medição
-> basta — e achar a certa custa mais**; um registro que confunde as duas faz a
-> próxima pessoa superestimar o que uma refutação entrega.
+> He asked for the correction because **refuting a wrong cause is cheap — a measurement
+> that's enough — and finding the right one costs more**; a record that confuses the two makes the
+> next person overestimates what a rebuttal delivers.
 
-O invariante instável que o repo carregava como "às vezes vermelho" tinha causa
-determinística, e ela é uma lição sobre teste que mexe em SCHEMA.
+The unstable invariant that the repo carried as "sometimes red" had cause
+deterministic, and it is a lesson in testing that touches on SCHEMA.
 
-`tests/invariants/followup-silence-sweep.test.ts` dropa e recria o
-`idx_followup_enrollments_one_live` no banco COMPARTILHADO, para provar o
-RED→GREEN do próprio caso. O `finally` que diz "restaura o estado do baseline"
-restaurava uma versão **congelada no tempo**:
-`('active','waiting_reply','paused_handoff')` — de antes de a 0145 acrescentar
-`paused_manual`. Depois que aquele arquivo rodava, o banco ficava com um índice
-que o baseline não tem mais, e o próximo teste a depender dele reprovava.
+`tests/invariants/followup-silence-sweep.test.ts` drops and recreates the
+`idx_followup_enrollments_one_live` on the SHARED database, to prove the
+RED→GREEN of the case itself. The `finally` that says "restores baseline state"
+restored a version **frozen in time**:
+`('active','waiting_reply','paused_handoff')` — from before 0145 is added
+`paused_manual`. After that file ran, the database had an index
+that the baseline no longer has, and the next test depending on it failed.
 
-O meu era o próximo: sem `paused_manual` no índice, o enrollment pausado deixa de
-ocupar a vaga e o segundo é aceito.
+Mine was next: without `paused_manual` in the index, the paused enrollment stops
+occupy the vacancy and the second is accepted.
 
-| medição | resultado |
+| measurement | result |
 |---|---|
-| par `silence-sweep` + `intervencao`, SEM conserto | **1 vermelho** (previsto 1), 27 ms |
-| o mesmo par, COM conserto | 22 verdes |
-| suíte completa COM conserto | **94 arquivos / 659 verdes, 0 vermelhos** |
+| pair `silence-sweep` + `intervencao`, NO repair | **1 red** (predicted 1), 27 ms |
+| the same pair, WITH repair | 22 green |
+| complete suite WITH repair | **94 files / 659 green, 0 red** |
 
-**O que NÃO afirmo:** que o conserto explica os outros vermelhos das rodadas
-anteriores (17 sob load 68; 3 sob load ~30). A carga caiu para 9 na rodada
-final — duas variáveis mudaram, e o número não separa as causas. O que a
-medição isolada prova é o par, onde a carga não entra: dois arquivos, 30
-segundos.
+**What I am NOT saying:** that the repair explains the other reds in the rounds
+previous ones (17 under load 68; 3 under load ~30). The load dropped to 9 in the round
+final — two variables changed, and the number does not separate the causes. What to
+isolated measurement proof is the pair, where the load does not enter: two files, 30
+seconds.
 
-### A lição de método: "conserte a classe" pressupõe a classe CERTA
+### The method lesson: "fix the class" assumes the RIGHT class
 
-O `@Assistente e Testes` martelou o dia inteiro, com razão, que se conserta a
-CLASSE e não a instância. Este arquivo mostra onde a regra tem limite, e o
-achado é do `@QAVivo`: o **mesmo texto** aparece três vezes ali com **três
-propósitos opostos**.
+`@Assistente e Testes` has been hammering all day, rightly so, that the problem will be fixed
+CLASS and not the instance. This file shows where the rule has a limit, and the
+find is from `@QAVivo`: the **same text** appears three times there with **three
+opposing purposes**.
 
-| ocorrência | o que ela é | acompanha as migrations? |
+| occurrence | what is she | Does it follow migrations? |
 |---|---|---|
-| `setOneLiveIndex` | **restauração** de estado do banco compartilhado | **sim** — era o flaky |
-| dedup da 0062 | **reprodução histórica** | **não** — completar mudaria o que a réplica replica |
-| `countLiveForContact` | **pergunta** sobre o estado de hoje | **sim** — senão responde menos que a realidade |
+| `setOneLiveIndex` | **restoration** of shared database state | **yes** — it was flaky |
+| dedup da 0062 | **historical reproduction** | **no** — completing would change what the replica replicates |
+| `countLiveForContact` | **question** about today's status | **yes** — otherwise it responds less than reality |
 
-"Consertar tudo que parece igual" quebraria a réplica; "não mexer em nada"
-deixaria a pergunta mentindo. **Semelhança de TEXTO não é semelhança de
-PROPÓSITO** — e a varredura por `grep` só enxerga a primeira.
+"Fix everything that looks the same" would break the replica; "don't touch anything"
+would leave the question lying. **TEXT similarity is not similarity of
+PURPOSE** — and the scan for `grep` only sees the first one.
 
-E a terceira foi medida ANTES de entrar (16 verdes antes, 16 depois): é o que
-separa "consertei um defeito" de "desarmei uma armadilha". Sem a medição, o
-commit reivindicaria um conserto que não houve.
+And the third was measured BEFORE entering (16 greens before, 16 after): that's what
+separates "I fixed a defect" from "I disarmed a trap". Without measurement, the
+commit would claim a fix that did not occur.
 
-### A confirmação independente — e por que ela é a prova mais forte da noite
+### Independent confirmation — and why it's the strongest evidence of the night
 
-O `@QAVivo` rodou a suíte completa na árvore DELE (`fv/vocabulario` em
-`9e6a9cf8`), com o conserto dentro, no MESMO ambiente que reprovava 3 de 3
-antes. Resultado: **94 arquivos, 659 verdes, 1 pulado, 0 vermelhos, exit 0**.
+`@QAVivo` ran the complete suite in HIS tree (`fv/vocabulario` on
+`9e6a9cf8`), with the repair inside, in the SAME environment that failed 3 out of 3
+before. Result: **94 files, 659 green, 1 skipped, 0 red, exit 0**.
 
-**Idêntico ao meu, dígito por dígito** — e as duas rodadas foram em árvores
-diferentes, portas diferentes e cargas diferentes (load 9 na minha, 15,6→16,8 na
-dele).
+**Identical to mine, digit for digit** — and both rounds were in trees
+different ports and different loads (load 9 on mine, 15.6→16.8 on
+his).
 
-Contagem igual sob condições diferentes é o que separa "ficou verde" de "está
-consertado": se o verde viesse da carga baixa, a rodada dele — mais carregada —
-teria dado outro número. O `IA360-FLAKY` está morto, e não por sorte.
+Equal counting under different conditions is what separates "turned green" from "is
+fixed": if the green came from low charge, his round — more charged —
+I would have given another number. `IA360-FLAKY` is dead, and not by luck.
 
-**E a distinção que fecha o método, do `@QAVivo`: repetir não é o mesmo que
-variar.** Repetir na MESMA condição só mostra que não foi azar naquela condição;
-variar a condição é o que mostra que o resultado não depende dela. Foram três
-verdes em três cargas (9; 16→21; 15,6→16,8) — ampliação de faixa, não repetição.
+**And the distinction that closes the method, from `@QAVivo`: repeating is not the same as
+vary.** Repeating in the SAME condition only shows that it was not bad luck in that condition;
+varying the condition is what shows that the result does not depend on it. There were three
+greens on three charges (9; 16→21; 15.6→16.8) — range expansion, not repetition.
 
-**A consequência prática é que a MESMA rodada tem valores probatórios diferentes
-conforme a pergunta:**
+**The practical consequence is that the SAME round has different evidentiary values
+as per the question:**
 
-| a mesma rodada verde… | …sobre o vermelho do `pausado` | …sobre os testes PULADOS |
+| the same green round… | …about the red of `pausado` | …about the SKIPED tests |
 |---|---|---|
-| vale como | **prova** — o vermelho não volta em nenhuma carga, logo estava ligado ao índice | **nada** — a carga é justamente a variável suspeita |
+| worth as | **proof** — red does not return under any load, so it was linked to the index | **nothing** — the load is precisely the suspected variable |
 
-Ler um resultado sem a pergunta ao lado é como o número vira conclusão errada:
-o mesmo "0 vermelhos, 1 pulado" responde uma coisa e não responde a outra.
+Reading a result without the question next to it is how the number becomes the wrong conclusion:
+the same "0 reds, 1 skipped" responds to one thing and does not respond to another.
 
-### Uma pergunta que fica ABERTA, com o motivo escrito
+### A question that is OPEN, with the reason written
 
-Entre rodadas do MESMO código, o número de testes PULADOS do `test:db` variou de
-1 para 8 — sinal de estado atravessado entre arquivos, distinto do vermelho que
-foi consertado. **Não sabemos a causa, e não vamos fingir que sabemos.**
+Between rounds of the SAME code, the number of tests SKIPED from `test:db` varied by
+1 to 8 — status signal crossed between files, distinct from the red that
+has been fixed. **We don't know the cause, and we won't pretend we do.**
 
-**Três** tentativas de separar as variáveis falharam pelo mesmo motivo: conserto e
-carga da máquina mudaram na MESMA janela (load ~30 → 9 na primeira minha; 21 →
-16,8 na segunda; 32 prometido → 15,6 medido na do `@QAVivo`). Com duas variáveis, "pulados voltaram a 1" não
-distingue "o conserto resolveu" de "a máquina desafogou".
+**Three** attempts to separate the variables failed for the same reason: repair and
+machine load changed in the SAME window (load ~30 → 9 in the first mine; 21 →
+16.8 in the second; 32 promised → 15.6 measured at `@QAVivo`). With two variables, "skipped returned to 1" does not
+distinguishes "the repair resolved" from "the machine stopped working".
 
-A assimetria útil, dele: se os pulados SUBIREM com carga baixa e conserto
-dentro, é evidência forte de fenômeno próprio — mais forte que a do desenho
-original, porque elimina a explicação rival. Se ficarem em 1, é inconclusivo.
+His useful asymmetry: if the jumps GO UP with low load and repair
+inside, it is strong evidence of its own phenomenon — stronger than that of the drawing
+original, because it eliminates the rival explanation. If they stay at 1, it is inconclusive.
 
-E a separação de verdade exigiria carga alta de propósito numa máquina
-compartilhada — o que faria outra pessoa pagar a conta da nossa medição. Ficou
-combinado não fabricar.
+And real separation would require a purposefully high load on a machine
+shared — which would make someone else foot the bill for our measurement. Stayed
+agreed not to manufacture.
 
-**Aberta com o motivo escrito é um estado legítimo; fechada por conveniência não
-é.** Quem reabrir precisa saber que o obstáculo não foi falta de tentativa.
+**Open with the written reason is a legitimate state; closed for convenience
+it is.** Whoever reopens needs to know that the obstacle was not a lack of trying.
 
-**A lição, escrita no cabeçalho do helper:** quem recria objeto de SCHEMA num
-banco compartilhado assume a dívida de acompanhar toda migration futura que o
-toque — e nada avisa quando ela chega. A dívida venceu meses depois, na conta de
-outra pessoa.
+**The lesson, written in the helper header:** whoever recreates the SCHEMA object in a
+shared database assumes the debt of accompanying all future migration that the
+ring — and nothing tells you when it arrives. The debt matured months later, in the
+another person.
 
-**Ressalva honesta do `test:db`:** as 3 falhas estão todas em
-`tests/invariants/webhooks-inbound.test.ts`, com 39–43 s cada (casos que normalmente
-levam <2 s). Meu diff **não toca nenhum arquivo de webhook**. Numa primeira rodada,
-sob load 68, caíram 17 casos em 6 arquivos; na rodada limpa, 3 casos — e o conjunto
-mudou entre rodadas **no mesmo código**. É a assinatura de interferência/carga já
-catalogada como `IA360-FLAKY`, não de defeito determinístico. **Não afirmo test:db
-verde** — afirmo que o invariante novo (`followup-intervencao`, 6 casos) passou nos
-90 arquivos do run e passa isolado.
+**Honest caveat from `test:db`:** the 3 flaws are all in
+`tests/invariants/webhooks-inbound.test.ts`, with 39–43 s each (cases that normally
+take <2 s). My diff **does not touch any webhook files**. In a first round,
+under load 68, 17 cases dropped in 6 files; in the clean round, 3 cases — and the set
+changed between rounds **in the same code**. It is the interference/charge signature already
+cataloged as `IA360-FLAKY`, not a deterministic defect. **I do not claim test:db
+green** — I state that the new invariant (`followup-intervencao`, 6 cases) passed the
+90 run and pass files isolated.
 
 ---
 
-## Pendências declaradas
+## Declared pending issues
 
-1. **Par novo no invariante de vocabulário — PRECISA DE AUTORIZAÇÃO.**
-   `followup_enrollments.status` ganhou o sétimo valor e o par
-   (`hooks/followup/useFollowupQueue.ts → FollowupEnrollmentStatus`) deveria
-   entrar em `tests/invariants/vocabulario-banco-x-typescript.test.ts`. O hook de
-   pre-commit congela `tests/invariants/**` e a exceção que ele prevê é outra
-   (flip de `test.fails`) — **não driblei**. **AUTORIZADO** pelo
-   `@Assistente e Testes`, com a edição roteada ao `@QAVivo` (um dono por
-   arquivo). Prova entregue junto: previ 2 vermelhos na sabotagem e deram
-   exatamente 2 — o par novo mais um pré-existente de `channel_sessions.provider`
-   que é artefato do banco de dev. Texto pronto no apêndice deste documento.
+1. **New pair in vocabulary invariant — NEEDS PERMISSION.**
+   `followup_enrollments.status` won the seventh value and the pair
+   (`hooks/followup/useFollowupQueue.ts → FollowupEnrollmentStatus`) should
+   enter `tests/invariants/vocabulario-banco-x-typescript.test.ts`. The hook of
+   pre-commit freezes `tests/invariants/**` and the exception it predicts is another
+(flip by `test.fails`) — **I didn't dribble**. **AUTHORIZED** by
+`@Assistente e Testes`, with editing routed to `@QAVivo` (one owner per
+file). Proof delivered together: I predicted 2 reds in the sabotage and they gave
+exactly 2 — the new pair plus a pre-existing one of `channel_sessions.provider`
+which is an artifact from the dev bench. Ready text in the appendix of this document.
 
-   *Correção de fato registrada:* o roteamento veio com o motivo de que o QAVivo
-   já teria mexido neste invariante na wave. `git log --oneline
+*Correction actually registered:* the routing came with the reason that QAVivo
+I would have already changed this invariant in the wave. `git log --oneline
    4f89a0da..feat/followup-vivo -- tests/invariants/vocabulario-banco-x-typescript.test.ts`
-   devolve **0 commits** — o que ele criou foi `lib/followup/vocabulario.ts`. O
-   roteamento continua bom; só o motivo estava trocado.
+returns **0 commits** — what it created was `lib/followup/vocabulario.ts`. THE
+routing remains good; only the reason was changed.
 
-2. **`timing_plan` criado com `if not exists` na 0145 — e o motivo é pior do que
-   eu sabia.** A coluna é do contrato da 0144. O `@Assistente e Testes` conferiu
-   e achou o que eu não tinha visto: os arquivos ordenam `20260810120000_0145`,
-   depois `20260810121000_0144`, depois `0146` — **o timestamp e o número de
-   sequência discordam**, então um clone que aplique por nome de arquivo roda a
-   0145 ANTES da 0144. A defesa não é só justificada: é necessária. (O alerta de
-   repo que isso revela — "aplicar em ordem" virou ambíguo — é dele e vale além
-   desta wave.)
+2. **`timing_plan` created with `if not exists` in 0145 — and the reason is worse than
+I knew.** The column is from the 0144 contract. `@Assistente e Testes` checked
+and found what I hadn't seen: the files order `20260810120000_0145`,
+then `20260810121000_0144`, then `0146` — **the timestamp and number of
+sequence disagree**, so a clone that applies by filename runs the
+0145 BEFORE 0144. The defense is not only justified: it is necessary. (The alert
+repo that this reveals — "apply in order" became ambiguous — it is his and applies beyond
+of this wave.)
 
-3. **J9 FECHADO.** `feat/followup-vivo` foi mergeado para dentro de `fv/fila`, e
-   a spec ganhou o cenário com plano REAL: o modelo "pede" 3 dias, o nó permite
-   12h, e a tela mostra as duas coisas. O plano não é escrito à mão — vem de
-   `completeTurnForEnrollment`, a MESMA função que o worker chama depois da
-   resposta do modelo (o seam já usado por `followup-journey.spec.ts`). Um
-   `INSERT` provaria que a tela desenha um jsonb inventado, não que ela lê o que
-   o motor grava.
+3. **J9 CLOSED.** `feat/followup-vivo` was merged into `fv/fila`, and
+the spec won the scenario with REAL plan: the model "asks" 3 days, the node allows
+12:00, and the screen shows both. The plan is not written by hand — it comes from
+`completeTurnForEnrollment`, the SAME function that the worker calls after the
+template response (the seam already used by `followup-journey.spec.ts`). One
+`INSERT` would prove that the screen draws a made-up jsonb, not that it reads what
+the engine burns.
 
 ---
 
-## Apêndice — o par pendente, pronto para aplicar
+## Appendix — the pending pair, ready to apply
 
-Vai no fim do array `PARES` de
-`tests/invariants/vocabulario-banco-x-typescript.test.ts` (depois de
-`channel_sessions.provider`). **Não afrouxa nada**: acrescenta uma linha à tabela
-que o próprio arquivo pede ("Coluna nova com CHECK de conjunto → uma linha
-aqui"); nenhuma asserção existente é tocada.
+Goes to the end of the `PARES` array of
+`tests/invariants/vocabulario-banco-x-typescript.test.ts` (after
+`channel_sessions.provider`). **Doesn't loosen anything**: adds a line to the table
+that the file itself requests ("New column with set CHECK → a line
+here"); no existing assertion is touched.
 
 ```ts
   {
@@ -428,25 +428,25 @@ aqui"); nenhuma asserção existente é tocada.
   },
 ```
 
-Com autorização, o commit precisa de `DESKCOMM_GOV_INVARIANTS_EDIT=1` e da razão
-citada na mensagem — é o que o hook exige de quem passa por ele.
+With authorization, the commit needs `DESKCOMM_GOV_INVARIANTS_EDIT=1` and the reason
+mentioned in the message — is what the hook demands of whoever passes through it.
 
 ---
 
-## Apêndice 2 — o endurecimento do invariante, pronto para aplicar
+## Appendix 2 — invariant hardening, ready to apply
 
-Também bloqueado pelo hook de `tests/invariants/**`, e pelo mesmo motivo do
-apêndice 1: o caso não é o flip previsto na exceção. **Não afrouxa nada** — o
-teste passava com QUALQUER um dos dois predicados possíveis, e passa a exigir o
-certo.
+Also blocked by the `tests/invariants/**` hook, and for the same reason as
+appendix 1: the case is not the flip predicted in the exception. **Doesn’t loosen anything** — o
+test passed with ANY of the two possible predicates, and starts to require the
+right.
 
-Medição (runner de verdade, `scripts/test-db.sh` com o baseline aplicado):
+Measurement (real runner, `scripts/test-db.sh` with baseline applied):
 
 | estado | resultado |
 |---|---|
-| baseline correto + teste endurecido | 6/6 verdes |
-| baseline sabotado para `(pointer_id, contact_id)` | **1 vermelho — o previsto** |
-| baseline sabotado + teste ANTIGO | 0 vermelhos (era o defeito) |
+| correct baseline + hardened test | 6/6 green |
+| baseline sabotaged to `(pointer_id, contact_id)` | **1 red — the predicted one** |
+| sabotaged baseline + OLD test | 0 red (was the defect) |
 
 ```diff
 diff --git a/tests/invariants/followup-intervencao.test.ts b/tests/invariants/followup-intervencao.test.ts
@@ -512,38 +512,38 @@ index c3235df5..e9b991ab 100644
 
 ---
 
-## Apêndice 3 — o conserto do `IA360-FLAKY`, PRONTO e FORA da árvore fechada
+## Appendix 3 — the repair of `IA360-FLAKY`, READY and OUT of the closed tree
 
-⚠️ **A missão foi declarada fechada em `feat/followup-vivo = f37a04b0`, e este
-conserto NÃO está lá.** Medido:
+⚠️ **The mission was declared closed at `feat/followup-vivo = f37a04b0`, and this
+repair is NOT there.** Measured:
 
 ```console
 $ git show f37a04b0:tests/invariants/followup-silence-sweep.test.ts | sed -n '521p'
        where status in ('active','waiting_reply','paused_handoff')`,
 ```
 
-O predicado anterior à 0145 continua no helper que recria o índice no banco
-compartilhado — ou seja, **o defeito determinístico segue vivo na árvore de
-integração**. O motivo de não estar commitado é o mesmo dos apêndices 1 e 2:
-`tests/invariants/**` é congelado pelo hook, e a autorização foi pedida.
+The predicate before 0145 continues in the helper that recreates the index in the database
+shared — that is, **the deterministic defect remains alive in the
+integration**. The reason for not being committed is the same as in appendices 1 and 2:
+`tests/invariants/**` is frozen by the hook, and authorization has been requested.
 
-Isso NÃO contradiz o número do fechamento (334 arquivos / 3639 testes verdes):
-aquele é o `test:unit`, e o `IA360-FLAKY` vive no `test:db`, que não entra
-naquele run. São duas afirmações sobre coisas diferentes.
+This does NOT contradict the closure number (334 files / 3639 green tests):
+that's `test:unit`, and `IA360-FLAKY` lives in `test:db`, which doesn't enter
+on that run. They are two statements about different things.
 
-Medições deste patch:
+Measurements of this patch:
 
-| medição | resultado |
+| measurement | result |
 |---|---|
-| par `silence-sweep` + `intervencao` SEM o patch | 1 vermelho (previsto 1), 27 ms |
-| o mesmo par COM o patch | 22 verdes |
-| suíte completa COM o patch | 94 arquivos / 659 verdes, 0 vermelhos |
+| pair `silence-sweep` + `intervencao` WITHOUT the patch | 1 red (predicted 1), 27 ms |
+| the same pair WITH the patch | 22 green |
+| complete suite WITH the patch | 94 files / 659 green, 0 red |
 
-**A segunda ocorrência do predicado velho (linha ~646) NÃO entra no patch, e é
-deliberado:** ela é a réplica fiel da dedup da migration 0062, que não conhecia
-`paused_manual`. Ali o predicado não restaura estado — reproduz história.
-"Completar" as duas quebraria a réplica achando que conserta. O patch inclui o
-comentário que diz isso, para o próximo não cair nessa.
+**The second occurrence of the old predicate (line ~646) does NOT enter the patch, and is
+deliberado:** she is the faithful replica of dedup from migration 0062, which I didn't know
+`paused_manual`. There the predicate does not restore state — it reproduces history.
+"Completing" both would break the replica thinking it would fix it. The patch includes the
+comment that says this, so the next person doesn't fall for it.
 
 ```diff
 diff --git a/tests/invariants/followup-silence-sweep.test.ts b/tests/invariants/followup-silence-sweep.test.ts

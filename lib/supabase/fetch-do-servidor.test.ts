@@ -23,19 +23,14 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-// O cookieStore real só existe dentro de um request; aqui o contrato inteiro é
-// "sem sessão", que é o estado de quem clica no login com Google.
 vi.mock("next/headers", () => ({
   cookies: async () => ({ getAll: () => [], set: () => {}, delete: () => {} }),
 }));
 
-/** Chamadas que o SDK fez — é por aqui que se vê PRA ONDE a requisição foi. */
-const destinos: string[] = [];
+const destinations: string[] = [];
 
-const fetchFalso = vi.fn(async (input: RequestInfo | URL) => {
-  destinos.push(String(input));
-  // Forma que o storage-js lê (`result.ok` + `result.json()`), e o corpo que
-  // devolve o endpoint de sign: um caminho RELATIVO, como o GoTrue faz.
+const fetchFake = vi.fn(async (input: RequestInfo | URL) => {
+  destinations.push(String(input));
   return {
     ok: true,
     status: 200,
@@ -45,32 +40,31 @@ const fetchFalso = vi.fn(async (input: RequestInfo | URL) => {
 });
 
 beforeEach(() => {
-  destinos.length = 0;
-  fetchFalso.mockClear();
-  vi.stubGlobal("fetch", fetchFalso);
+  destinations.length = 0;
+  fetchFake.mockClear();
+  vi.stubGlobal("fetch", fetchFake);
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("com SUPABASE_SERVER_URL preenchida, os LINKS continuam na origem pública", () => {
-  it("createSignedUrl devolve a pública, e a requisição vai pelo caminho interno", async () => {
-    const cliente = await createClientDeServidor();
+describe("Configured SUPABASE_SERVER_URL keeps LINKS on the public origin", () => {
+  it("createSignedUrl returns public URLs while requests use the internal path", async () => {
+    const customer = await createClientDeServidor();
 
-    const { data, error } = await cliente.storage.from("b").createSignedUrl("p.png", 60);
+    const { data, error } = await customer.storage.from("b").createSignedUrl("p.png", 60);
 
     expect(error).toBeNull();
     expect(data?.signedUrl).toContain(V.PUBLICA);
     expect(data?.signedUrl).not.toContain("kong:8000");
-    // O contraprova: o transporte é o interno, senão o teste passaria à toa.
-    expect(destinos[0]).toContain(`${V.INTERNA}/storage/v1/object/sign/b/p.png`);
+    expect(destinations[0]).toContain(`${V.INTERNA}/storage/v1/object/sign/b/p.png`);
   });
 
-  it("signInWithOAuth devolve data.url na pública (login com Google)", async () => {
-    const servidor = await createClientDeEntradaComGoogle();
+  it("signInWithOAuth returns public data.url for Google login", async () => {
+    const server = await createClientDeEntradaComGoogle();
 
-    const { data, error } = await servidor.auth.signInWithOAuth({
+    const { data, error } = await server.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${V.APP}/auth/callback`, skipBrowserRedirect: true },
     });
@@ -81,7 +75,7 @@ describe("com SUPABASE_SERVER_URL preenchida, os LINKS continuam na origem públ
     expect(data?.url).not.toContain("kong:8000");
   });
 
-  it("o client admin (service role) segue a mesma regra", async () => {
+  it("The service-role admin client follows the same rule", async () => {
     const admin = createAdminClient();
 
     const { data, error } = await admin.storage.from("b").createSignedUrl("p.png", 60);
@@ -89,25 +83,25 @@ describe("com SUPABASE_SERVER_URL preenchida, os LINKS continuam na origem públ
     expect(error).toBeNull();
     expect(data?.signedUrl).toContain(V.PUBLICA);
     expect(data?.signedUrl).not.toContain("kong:8000");
-    expect(destinos.some((d) => d.startsWith(V.INTERNA))).toBe(true);
+    expect(destinations.some((d) => d.startsWith(V.INTERNA))).toBe(true);
   });
 
-  it("controle — com a base na interna, o mesmo SDK entrega o link interno", async () => {
-    const defeito = createClient(V.INTERNA, "anon-key-de-teste");
+  it("Control: an internally based SDK returns an internal link", async () => {
+    const defect = createClient(V.INTERNA, "anon-key-de-teste");
 
-    const { data } = await defeito.storage.from("b").createSignedUrl("p.png", 60);
+    const { data } = await defect.storage.from("b").createSignedUrl("p.png", 60);
 
     expect(data?.signedUrl).toContain("kong:8000");
     expect(data?.signedUrl).not.toContain(V.PUBLICA);
   });
 
-  it("proxy.ts liga o mesmo fetch de desvio", () => {
-    const fonte = readFileSync(join(__dirname, "..", "..", "proxy.ts"), "utf8");
+  it("proxy.ts uses the same redirecting fetch", () => {
+    const source = readFileSync(join(__dirname, "..", "..", "proxy.ts"), "utf8");
 
-    expect(fonte).toContain("fetchDoServidor(");
-    expect(fonte).toContain(
+    expect(source).toContain("fetchDoServidor(");
+    expect(source).toContain(
       "urlDoSupabaseNoServidor(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL)",
     );
-    expect(fonte).toContain("env.NEXT_PUBLIC_SUPABASE_URL,");
+    expect(source).toContain("env.NEXT_PUBLIC_SUPABASE_URL,");
   });
 });

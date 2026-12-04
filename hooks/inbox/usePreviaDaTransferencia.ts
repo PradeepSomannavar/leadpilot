@@ -9,19 +9,11 @@ export interface NumeroDaTransferencia {
   phone_number: string | null;
 }
 
-/**
- * O NEGÓCIO aberto do contato nesta transferência (#4312): `leva` diz se ele
- * acompanha a conversa, e `dono_user_id` com quem ele fica quando não acompanha.
- */
 export interface NegocioDaTransferencia {
   leva: boolean;
   dono_user_id: string | null;
 }
 
-/**
- * A PRÉVIA da transferência, para o destino escolhido: por qual número a
- * conversa continua (#3642, doc 237, escolha 2-A) e o que acontece com o …
- */
 export interface PreviaDaTransferencia {
   numero: NumeroDaTransferencia | null;
   negocio: NegocioDaTransferencia | null;

@@ -11,63 +11,63 @@ vi.mock("@/lib/event-log/dispatcher", () => ({
 
 import { drainEventLog } from "@/lib/event-log/drain";
 
-interface Chamada {
+interface Call {
   tabela: string;
   op: string;
   payload?: Record<string, unknown>;
   filtros: Array<[string, string, unknown]>;
 }
 
-function dublarAdmin(linhas: Array<Record<string, unknown>>) {
-  const chamadas: Chamada[] = [];
-  function cadeia(tabela: string) {
-    const registro: Chamada = { tabela, op: "select", filtros: [] };
+function dublarAdmin(rows: Array<Record<string, unknown>>) {
+  const calls: Call[] = [];
+  function chain(table: string) {
+    const record: Call = { tabela: table, op: "select", filtros: [] };
     const self: Record<string, unknown> = {
       select: () => {
-        if (registro.op === "select") chamadas.push(registro);
+        if (record.op === "select") calls.push(record);
         return self;
       },
       update: (payload: Record<string, unknown>) => {
-        registro.op = "update";
-        registro.payload = payload;
-        chamadas.push(registro);
+        record.op = "update";
+        record.payload = payload;
+        calls.push(record);
         return self;
       },
       eq: (c: string, v: unknown) => {
-        registro.filtros.push(["eq", c, v]);
+        record.filtros.push(["eq", c, v]);
         return self;
       },
       lt: (c: string, v: unknown) => {
-        registro.filtros.push(["lt", c, v]);
+        record.filtros.push(["lt", c, v]);
         return self;
       },
       or: (v: unknown) => {
-        registro.filtros.push(["or", "", v]);
+        record.filtros.push(["or", "", v]);
         return self;
       },
       in: (c: string, v: unknown) => {
-        registro.filtros.push(["in", c, v]);
+        record.filtros.push(["in", c, v]);
         return self;
       },
       order: (c: string, o: unknown) => {
-        registro.filtros.push(["order", c, o]);
+        record.filtros.push(["order", c, o]);
         return self;
       },
       limit: () => self,
       then: (resolve: (r: unknown) => void) => {
-        if (registro.op === "update") return resolve({ data: [{ id: "e1" }], error: null });
-        if (tabela === "organizations") {
+        if (record.op === "update") return resolve({ data: [{ id: "e1" }], error: null });
+        if (table === "organizations") {
           return resolve({ data: [{ id: "org-1", status: "active" }], error: null });
         }
-        resolve({ data: linhas, error: null });
+        resolve({ data: rows, error: null });
       },
     };
     return self;
   }
-  return { admin: { from: (t: string) => cadeia(t) }, chamadas };
+  return { admin: { from: (t: string) => chain(t) }, chamadas: calls };
 }
 
-const LINHA = {
+const ROW = {
   id: "e1",
   organization_id: "org-1",
   event_type: "message.received",
@@ -80,10 +80,10 @@ const LINHA = {
   created_at: new Date().toISOString(),
 };
 
-const ESCOPO = { organizationId: "org-1", handlers: ["followup-gatilho-retorno.v1"] };
+const SCOPE = { organizationId: "org-1", handlers: ["followup-gatilho-retorno.v1"] };
 
-function escritaFinal(chamadas: Chamada[]) {
-  return chamadas.filter(
+function writeEnd(calls: Call[]) {
+  return calls.filter(
     (c) => c.tabela === "event_log" && c.op === "update" && c.payload?.status !== "processing",
   );
 }
@@ -98,100 +98,100 @@ beforeEach(() => {
   ]);
 });
 
-describe("drainEventLog com escopo", () => {
-  it("consulta só a organização e os tipos dos handlers escopados, sem varrer órfãos", async () => {
+describe("scoped drainEventLog", () => {
+  it("queries only the organization and types of scoped handlers, without scanning for orphans", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "followup-gatilho-retorno.v1", status: "ok" }]);
-    const { admin, chamadas } = dublarAdmin([LINHA]);
+    const { admin, chamadas: calls } = dublarAdmin([ROW]);
 
-    await drainEventLog(admin as never, { escopo: ESCOPO });
+    await drainEventLog(admin as never, { escopo: SCOPE });
 
-    const selects = chamadas.filter((c) => c.tabela === "event_log" && c.op === "select");
+    const selects = calls.filter((c) => c.tabela === "event_log" && c.op === "select");
     expect(
       selects.some((c) => c.filtros.some(([t, col, v]) => t === "eq" && col === "status" && v === "processing")),
       "o dreno da requisição varreu órfãos de todas as organizações",
     ).toBe(false);
-    const [busca] = selects;
-    expect(busca!.filtros).toContainEqual(["eq", "organization_id", "org-1"]);
-    expect(busca!.filtros).toContainEqual(["in", "event_type", ["message.received"]]);
-    expect(dispatch.mock.calls[0]![1]).toMatchObject({ soHandlers: ESCOPO.handlers });
+    const [search] = selects;
+    expect(search!.filtros).toContainEqual(["eq", "organization_id", "org-1"]);
+    expect(search!.filtros).toContainEqual(["in", "event_type", ["message.received"]]);
+    expect(dispatch.mock.calls[0]![1]).toMatchObject({ soHandlers: SCOPE.handlers });
   });
 
-  it("devolve o evento a `pending` com o consumed_by acrescido enquanto falta handler", async () => {
+  it("returns the event to `pending` with consumed_by added while handler is missing", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "followup-gatilho-retorno.v1", status: "ok" }]);
-    const { admin, chamadas } = dublarAdmin([LINHA]);
+    const { admin, chamadas: calls } = dublarAdmin([ROW]);
 
-    const resumo = await drainEventLog(admin as never, { escopo: ESCOPO });
+    const summary = await drainEventLog(admin as never, { escopo: SCOPE });
 
-    const [final] = escritaFinal(chamadas);
-    expect(final!.payload).toMatchObject({
+    const [end] = writeEnd(calls);
+    expect(end!.payload).toMatchObject({
       status: "pending",
       consumed_by: ["followup-gatilho-retorno.v1"],
     });
-    expect(resumo.done).toBe(0);
-    expect(resumo.retried, "concluir a parte do escopo não é tentativa de novo").toBe(0);
-    expect(resumo.deixados_ao_worker).toBe(1);
+    expect(summary.done).toBe(0);
+    expect(summary.retried, "concluir a parte do escopo não é tentativa de novo").toBe(0);
+    expect(summary.deixados_ao_worker).toBe(1);
   });
 
-  it("lê do mais novo: a mensagem desta requisição não fica atrás do acúmulo da organização", async () => {
+  it("reads from the youngest: the message of this request does not lag behind the organization's backlog", async () => {
     dispatch.mockResolvedValue([]);
-    const { admin, chamadas } = dublarAdmin([]);
+    const { admin, chamadas: calls } = dublarAdmin([]);
 
-    await drainEventLog(admin as never, { escopo: ESCOPO });
+    await drainEventLog(admin as never, { escopo: SCOPE });
 
-    const [busca] = chamadas.filter((c) => c.tabela === "event_log" && c.op === "select");
-    expect(busca!.filtros).toContainEqual(["order", "created_at", { ascending: false }]);
+    const [search] = calls.filter((c) => c.tabela === "event_log" && c.op === "select");
+    expect(search!.filtros).toContainEqual(["order", "created_at", { ascending: false }]);
   });
 
-  it("não reclama a linha em que o escopo já fez a sua parte", async () => {
+  it("does not claim the line where the scope has already done its part", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "followup-gatilho-retorno.v1", status: "ok" }]);
-    const antigas = Array.from({ length: 10 }, (_, i) => ({
-      ...LINHA,
+    const old = Array.from({ length: 10 }, (_, i) => ({
+      ...ROW,
       id: `antiga-${i}`,
       consumed_by: ["followup-gatilho-retorno.v1"],
     }));
-    const { admin, chamadas } = dublarAdmin([...antigas, { ...LINHA, id: "atual" }]);
+    const { admin, chamadas: calls } = dublarAdmin([...old, { ...ROW, id: "atual" }]);
 
-    const resumo = await drainEventLog(admin as never, { escopo: ESCOPO });
+    const summary = await drainEventLog(admin as never, { escopo: SCOPE });
 
-    const reclamadas = chamadas
+    const reclamadas = calls
       .filter((c) => c.tabela === "event_log" && c.op === "update" && c.payload?.status === "processing")
       .map((c) => c.filtros.find(([, col]) => col === "id")?.[2]);
     expect(reclamadas).toEqual(["atual"]);
     expect(dispatch).toHaveBeenCalledTimes(1);
-    expect(resumo.retried).toBe(0);
+    expect(summary.retried).toBe(0);
   });
 
-  it("marca `done` quando o escopado era o último que faltava", async () => {
+  it("marks `done` when the scope was the last one left", async () => {
     dispatch.mockResolvedValue([{ consumer_key: "followup-gatilho-retorno.v1", status: "ok" }]);
-    const { admin, chamadas } = dublarAdmin([{ ...LINHA, consumed_by: ["ai-sentiment.v1"] }]);
+    const { admin, chamadas: calls } = dublarAdmin([{ ...ROW, consumed_by: ["ai-sentiment.v1"] }]);
 
-    await drainEventLog(admin as never, { escopo: ESCOPO });
+    await drainEventLog(admin as never, { escopo: SCOPE });
 
-    expect(escritaFinal(chamadas)[0]!.payload?.status).toBe("done");
+    expect(writeEnd(calls)[0]!.payload?.status).toBe("done");
   });
 
-  it("falha do handler escopado não conta tentativa nem adia o evento para o worker", async () => {
+  it("Scoped handler failure does not count attempt or defer the event to the worker", async () => {
     dispatch.mockResolvedValue([
       { consumer_key: "followup-gatilho-retorno.v1", status: "error", detail: "timeout" },
     ]);
-    const { admin, chamadas } = dublarAdmin([LINHA]);
+    const { admin, chamadas: calls } = dublarAdmin([ROW]);
 
-    await drainEventLog(admin as never, { escopo: ESCOPO });
+    await drainEventLog(admin as never, { escopo: SCOPE });
 
-    const [final] = escritaFinal(chamadas);
-    expect(final!.payload?.status).toBe("pending");
-    expect(final!.payload).not.toHaveProperty("attempts");
-    expect(final!.payload).not.toHaveProperty("next_attempt_at");
-    expect(final!.payload?.consumed_by).toEqual([]);
+    const [end] = writeEnd(calls);
+    expect(end!.payload?.status).toBe("pending");
+    expect(end!.payload).not.toHaveProperty("attempts");
+    expect(end!.payload).not.toHaveProperty("next_attempt_at");
+    expect(end!.payload?.consumed_by).toEqual([]);
   });
 
-  it("sem escopo, o dreno continua global: varre órfãos e não filtra organização", async () => {
+  it("without scope, the drain remains global: it sweeps orphans and does not filter organization", async () => {
     dispatch.mockResolvedValue([]);
-    const { admin, chamadas } = dublarAdmin([]);
+    const { admin, chamadas: calls } = dublarAdmin([]);
 
     await drainEventLog(admin as never);
 
-    const selects = chamadas.filter((c) => c.tabela === "event_log" && c.op === "select");
+    const selects = calls.filter((c) => c.tabela === "event_log" && c.op === "select");
     expect(
       selects.some((c) => c.filtros.some(([t, col, v]) => t === "eq" && col === "status" && v === "processing")),
     ).toBe(true);
@@ -199,30 +199,30 @@ describe("drainEventLog com escopo", () => {
   });
 });
 
-describe("dispatchEvent com soHandlers", () => {
-  it("roda só os handlers pedidos; os outros do mesmo evento ficam intocados", async () => {
+describe("dispatchEvent with soHandlers", () => {
+  it("runs only the requested handlers; the others from the same event remain untouched", async () => {
     const real = await vi.importActual<typeof import("@/lib/event-log/dispatcher")>(
       "@/lib/event-log/dispatcher",
     );
-    const rodou: string[] = [];
+    const ran: string[] = [];
     for (const key of ["escopado.v1", "outro.v1"]) {
       real.registerHandler({
         key,
         naOrgParada: "roda",
         events: ["teste.so_handlers"],
         async handle() {
-          rodou.push(key);
+          ran.push(key);
           return { consumer_key: key, status: "ok" };
         },
       });
     }
 
-    const resultados = await real.dispatchEvent(
-      { ...LINHA, event_type: "teste.so_handlers" } as never,
+    const results = await real.dispatchEvent(
+      { ...ROW, event_type: "teste.so_handlers" } as never,
       { orgParada: false, soHandlers: ["escopado.v1"] },
     );
 
-    expect(rodou).toEqual(["escopado.v1"]);
-    expect(resultados.map((r) => r.consumer_key)).toEqual(["escopado.v1"]);
+    expect(ran).toEqual(["escopado.v1"]);
+    expect(results.map((r) => r.consumer_key)).toEqual(["escopado.v1"]);
   });
 });

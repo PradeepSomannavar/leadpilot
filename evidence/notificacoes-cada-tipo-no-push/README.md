@@ -1,18 +1,18 @@
-# Cada aviso do celular liga e desliga sozinho (PR #4310, de @mbiero)
+# Each cell phone warning turns on and off by itself (PR #4310, by @mbiero)
 
-**Tipo:** REGERADA. As duas capturas saem de `tests/e2e/notificacoes-cada-tipo-no-push.spec.ts`
-a cada execução (função `captura`), pela tela **Configurações › Notificações**, com a permissão e o
-`PushManager` do navegador dublados (o Chromium headless responde `denied` e não há FCM no runner).
-A tela, a rota `/api/v1/notifications/push`, a sessão e o banco são de verdade.
+**Type:** REGENERATED. Both captures come from `tests/e2e/notificacoes-cada-tipo-no-push.spec.ts`
+with each execution (function `captura`), through the **Settings › Notifications** screen, with permission and
+`PushManager` from the browser dubbed (headless Chromium responds `denied` and there is no FCM in the runner).
+The screen, the route `/api/v1/notifications/push`, the session and the bank are real.
 
-| Arquivo | O que prova |
+| Archive | What proves |
 |---|---|
-| `01-antes.png` | A tela antes de mexer: todo tipo com o seu interruptor de Push ligado, e os dois tipos novos ("A IA passou uma conversa para a equipe" e "Negócio entrou numa etapa que avisa") só com Push — dentro do app eles são a Central de avisos. |
-| `02-so-lead-atribuido.png` | Depois de desligar "Nova mensagem", a passagem da IA e a etapa: "Lead atribuído a você" segue ligado e clicável, e a frase diz que cada aviso liga e desliga sozinho. O spec confere, junto, que nenhum DELETE da inscrição saiu. |
+| `01-antes.png` | The screen before moving: all types with their Push switch turned on, and the two new types ("The AI passed a conversation to the team" and "Business has entered a stage that warns") only with Push — within the app they are the Notice Center. |
+| `02-so-lead-atribuido.png` | After turning off "New message", the AI passage and the step: "Lead assigned to you" remain on and clickable, and the phrase says that each warning turns on and off by itself. The spec confirms that no DELETE of the registration was carried out. |
 
-**Para reproduzir:** `pnpm test:e2e tests/e2e/notificacoes-cada-tipo-no-push.spec.ts` (mesmos
-pré-requisitos de `notificacoes-diz-o-que-falta.spec.ts`).
+**To play:** `pnpm test:e2e tests/e2e/notificacoes-cada-tipo-no-push.spec.ts` (same
+`notificacoes-diz-o-que-falta.spec.ts` prerequisites).
 
-**Não medido por estas capturas:** o aviso chegando de verdade num celular, e o servidor deixando de
-mandar o tipo calado. O segundo é coberto por `lib/notifications/web_push.test.ts`
-("o aparelho escolhe os tipos de aviso").
+**Not measured by these captures:** the warning actually arriving on a cell phone, and the server failing to
+send the guy silent. The second is covered by `lib/notifications/web_push.test.ts`
+("the device chooses the types of warnings").

@@ -1,192 +1,192 @@
-# Videochamada (Jitsi Meet)
+# Video call (Jitsi Meet)
 
-O botão **Vídeo** no cabeçalho da conversa abre uma sala de videochamada numa
-**aba nova** do navegador. O contato entra pelo link que chega na conversa, sem
-instalar nada e sem conta. No `meet.jit.si` público, quem abre a sala (o
-operador) precisa entrar com conta Google, GitHub ou Facebook desde 24/08/2023
-([blog do Jitsi](https://jitsi.org/blog/authentication-on-meet-jit-si/)); num
-servidor próprio, a regra é a dele.
+The **Video** button in the conversation header opens a video meeting room in a
+**new browser tab**. The contact joins through the link sent in the conversation,
+without installing anything or creating an account. On public `meet.jit.si`, whoever opens the room (the
+operator) has needed to sign in with a Google, GitHub or Facebook account since 24/08/2023
+([Jitsi's blog](https://jitsi.org/blog/authentication-on-meet-jit-si/)); in a
+self-hosted server, that server's own rules apply.
 
-A feature nasce **desligada**. Sem `JITSI_SERVER_URL` no `.env`, o botão não
-renderiza: a tela fica igual a de antes, sem aviso e sem erro (`lib/video/jitsi.ts`).
+The feature is **off** by default. Without `JITSI_SERVER_URL` in `.env`, the button does not
+render: the screen remains unchanged, with no warning or error (`lib/video/jitsi.ts`).
 
-## Para que serve, medido
+## Measured use cases
 
-A base já liga para o contato (chamada de voz: WaCalls #628/#697 e SIP #677), mas
-só se ouve. Os usos que aparecem nos clientes desta instalação:
+The product already supports calling contacts (voice calls: WaCalls #628/#697 and SIP #677), but
+only audio is available. Use cases seen among this installation's customers:
 
-- **Telemedicina e teleatendimento** — o paciente chega pelo WhatsApp, o
-  profissional envia o link da sala e o encontro acontece no celular do paciente.
-  É o caso em que a URL do servidor próprio mais importa: a sala fica na
-  infraestrutura de quem presta o cuidado.
-- **Atendimento consultivo** — mostrar a tela, o produto, o formulário, o
-  equipamento, o passo a passo de instalação.
-- **Lives e reuniões rápidas da equipe** — a mesma sala serve de sala de
-  reunião rápida.
+- **Telemedicine and remote care** — the patient arrives through WhatsApp, the
+  professional sends the room link and the meeting takes place on the patient's phone.
+  This is where a self-hosted server URL matters most: the room runs on
+  the care provider's infrastructure.
+- **Consultative service** — show the screen, product, form,
+  equipment or installation process step by step.
+- **Live sessions and quick team meetings** — the same room works for a
+  quick meeting.
 
-## Como funciona
+## How it works
 
-1. O operador clica em **Vídeo** no cabeçalho (ao lado do botão de ligar).
-2. Abre um `Dialog` com três saídas sobre **um mesmo link**:
-   - **Abrir sala em nova aba** — `<JITSI_SERVER_URL>/sala-<uuid>`.
-   - **Copiar link** — clipboard, sem tocar em API.
-   - **Enviar link na conversa** — passa por `useSendMessage`, ou seja, é uma
-     mensagem normal como outra qualquer.
-3. Fechar o diálogo descarta o link **da tela**, não a sala: a sala do Jitsi
-   continua existindo, e o link que já foi enviado no chat segue abrindo a
-   mesma sala. Reabrir o diálogo gera **outro** link — é outra chamada.
+1. The operator clicks **Vídeo** in the header (next to the call button).
+2. A `Dialog` opens with three actions for **the same link**:
+   - **Open room in new tab** — `<JITSI_SERVER_URL>/sala-<uuid>`.
+   - **Copiar link** — copies to the clipboard without calling an API.
+   - **Send link in conversation** — goes by `useSendMessage`, that is, it is a
+     normal message like any other.
+3. Closing the dialog discards the **screen** link, not the room: Jitsi's room
+   continues to exist, and the link that was already sent in the chat continues to open the
+   same room. Reopening the dialog generates **another** link — a different call.
 
-### Por que NOVA ABA e não iframe
+### Why NEW TAB and not iframe
 
-O iframe era o caminho óbvio e é o que o review do #2441 derrubou, por dois
-motivos medidos no próprio app:
+An iframe was the obvious approach, but the review of #2441 rejected it for two
+reasons measured in the app itself:
 
-1. **`Permissions-Policy` de produção nega a mídia no iframe.** O `next.config.ts`
-   manda `Permissions-Policy: camera=(), microphone=(self)` em **toda rota**. O
-   iframe do Jitsi é outra origem, então dentro dele `camera=false` e
-   `microphone=false` — a sala abriria muda, sem imagem e sem áudio. Medido no
-   review: com o header de produção `{camera:false, microphone:false}`; sem ele,
-   `true`. E o header é exatamente o que não se tira em produção.
-2. **O `meet.jit.si` derruba chamada embutida em 5 minutos** (post oficial do
-   Jitsi, 18/05/2023, "meet.jit.si – Embedded sessions are dropped after 5
-   minutes"). Fora da página incorporada esse limite não se aplica.
+1. **`Permissions-Policy` production denies the media in the iframe.** The `next.config.ts`
+   sends `Permissions-Policy: camera=(), microphone=(self)` on **every route**. The
+   Jitsi iframe uses another origin, so inside it `camera=false` and
+   `microphone=false` — the room would open without video or audio. Measured during
+   review: with the production header, `{camera:false, microphone:false}`; without it,
+   `true`. That header is precisely what must not be removed in production.
+2. **`meet.jit.si` drops embedded call in 5 minutes** (official post from
+Jitsi, 18/05/2023, "meet.jit.si – Embedded sessions are dropped after 5
+   minutes"). Outside the embedded page this limit does not apply.
 
-Abrindo em aba nova (`target="_blank" rel="noopener noreferrer"`), a aba carrega
-a página **do Jitsi**, com o `Permissions-Policy` e as regras **dele**: a
-permissão de câmera/microfone acontece na origem certa, e o corte de 5 minutos
-não existe. `rel="noopener"` para a sala não receber `window.opener` e não
-manipular a tela de quem abriu.
+Opening in a new tab (`target="_blank" rel="noopener noreferrer"`), the tab loads
+**Jitsi's** page, with its own `Permissions-Policy` and rules:
+camera/microphone permission is requested on the correct origin, and the 5-minute cutoff
+does not apply. `rel="noopener"` prevents the room from receiving `window.opener` and
+manipulating the screen that opened it.
 
-### A sala é aleatória e dura uma chamada
+### The room is random and lasts one call
 
-`sala-<uuid aleatório>`, gerado por `randomId()` (`lib/random-id.ts`) **no
-momento em que o diálogo abre**, e esquecido pela tela quando ele fecha. Nada é
-gravado, nenhum estado novo no banco. Não é `crypto.randomUUID` cru: o
-navegador só o expõe em contexto seguro, e no self-host em `http://IP` o clique
-em **Vídeo** lançaria `TypeError`.
+`sala-<uuid aleatório>`, generated by `randomId()` (`lib/random-id.ts`) **at the
+moment the dialog opens**, and discarded by the screen when it closes. Nothing is
+stored; no new database state is created. It does not use `crypto.randomUUID` directly: the
+browser only exposes it in a secure context, and in the self-host at `http://IP` the click
+on **Video** would throw a `TypeError`.
 
-O formato anterior era `deskcomm-<conversationId>`, e o review do #2441 trocou
-as duas metades dele:
+The previous format was `deskcomm-<conversationId>`, and the #2441 review changed
+the two halves of it:
 
-- **O UUID da conversa saía para fora.** O link é dado sensível que vai parar na
-  tela do cliente final — o id interno da nossa conversa não é informação dele.
-- **A sala era fixa**, então o link de UMA consulta entraria na seguinte enquanto
-  a conversa existir, e o segundo clique no botão reenviava a MESMA sala já
-  aberta.
+- **The UUID of the conversation would be displayed.** The link is sensitive data that will end up in the
+  end customer screen — the internal id of our conversation is not their information.
+- **The room was fixed**, so the link from ONE consultation would go into the next while
+  the conversation exists, and the second click on the button resends the SAME room already
+  open.
 
-E o prefixo virou `sala-`, neutro: este link cai na tela de quem revende a
-instalação, e a sala não é lugar de marca (`lib/video/jitsi.ts` fica de fora de
-`MARCA_CONGELADA` por isso).
+And the prefix became `sala-`, neutral: this link appears on the screen of those who resell the
+installation, and the room is not a branded place (`lib/video/jitsi.ts` is left out of
+`MARCA_CONGELADA` that's why).
 
-**Quem tem o link entra.** O link é tratado como dado sensível (mesma régua do
-link de reset de senha): ele passa pelo chat, então quem lê o histórico da
-conversa o vê. Vale também no `meet.jit.si` público.
+**Whoever has the link enters.** The link is treated as sensitive data (same rule as
+password reset link): it goes through the chat, so whoever reads the history of the
+conversation can see it. This also applies to public `meet.jit.si`.
 
-### As duas travas de quem envia o link
+### The two locks of whoever sends the link
 
-O "Enviar link na conversa" não é um atalho em volta das regras: ele é o composer
-enxuto, com a **mesma** régua.
+"Send link in conversation" does not bypass the rules: it is a lean
+composer with the **same** checks.
 
-1. **Janela de 24h.** `POST /api/v1/messages` só confere a janela para
-   `api_token`/`ai_agent`; quem envia da tela entra como `user` e a rota **não
-   barra** (`app/api/v1/messages/_handler.ts`, ~linha 548). Sem a trava aqui o
-   link sairia como texto livre: a rota responde `201` e a plataforma recusa a
-   entrega depois com `131047` — a falha silenciosa da #1614. Por isso o botão
-   lê `estadoDaJanela(provider, last_inbound_at, agora)` de
-   `lib/channels/janela.ts`, o mesmo código do composer, e desabilita o envio.
-   **O motivo fica visível** (`data-testid="video-bloqueio"`): a regra não pode
-   ser descoberta pelo erro da plataforma.
-2. **Contato bloqueado/anonimizado e conversa encerrada.** Os textos saem das
-   MESMAS funções do composer (`motivoDoContato` e `motivoDaJanelaFechada`, em
-   `lib/inbox/motivo-do-envio-bloqueado.ts`), inclusive o da rede sem modelo
-   aprovado (`zernio_social`), que manda aguardar o cliente. Conversa encerrada
-   (`encerrada`) só desabilita o envio, sem texto, como o composer faz.
+1. **24h window.** `POST /api/v1/messages` only checks the window for
+   `api_token`/`ai_agent`; sending from the screen uses `user`, which the route **does not
+   block** (`app/api/v1/messages/_handler.ts`, ~line 548). Without this guard, the
+   link would be sent as free text: the route responds `201` and the platform later refuses
+   delivery with `131047` — the silent failure of #1614. That is why the button
+   reads `estadoDaJanela(provider, last_inbound_at, agora)` from
+   `lib/channels/janela.ts`, the same composer code, and disables sending.
+   **The reason is visible** (`data-testid="video-bloqueio"`): the rule cannot be
+   be left for the operator to discover through a platform error.
+2. **Blocked/anonymized contact and closed conversation.** Messages come from the
+   SAME composer functions (`motivoDoContato` and `motivoDaJanelaFechada`, in
+`lib/inbox/motivo-do-envio-bloqueado.ts`), including networks without approved
+   templates (`zernio_social`), which tell the operator to wait for the customer. A closed conversation
+   (`encerrada`) only disables sending, without text, as composer does.
 
-Abrir a sala e copiar o link **não** dependem do canal: a janela fecha a
-mensagem, não o navegador.
+Opening the room and copying the link **doesn't** depend on the channel: the window closes the
+message, not the browser.
 
-O que **não** entra: `supportReadonly` (somente leitura do suporte). Ele mora no
-`user`, que o `ConversationHeader` não recebe — e não se afirma numa doc uma
-trava que não se aplicou.
+What is **not** included: `supportReadonly` (read-only support). It lives on
+`user`, which `ConversationHeader` does not receive — documentation must not claim a
+guard that was not implemented.
 
-### Por que a URL vem de runtime
+### Why does the URL come from runtime
 
-`JITSI_SERVER_URL` entra no payload do `<PublicEnvScript/>` e é lida por
-`window.__PUBLIC_ENV__` — **não** por `NEXT_PUBLIC_*`. É a mesma razão da marca
-e do DSN do Sentry: quem dá hospedagem roda uma imagem **pré-buildada** e o
-valor do `next build` seria o errado. O defeito que ensinou a regra está no
-cabeçalho de `app/public-env-script.tsx`.
+`JITSI_SERVER_URL` enters `<PublicEnvScript/>`'s payload and is read by
+`window.__PUBLIC_ENV__` — **not** through `NEXT_PUBLIC_*`. The reason is the same as for branding
+and the Sentry DSN: whoever provides hosting runs a **pre-built** image and the
+value of `next build` would be the wrong one. The defect that taught the rule is in the
+the header of `app/public-env-script.tsx`.
 
-A env é validada como URL `http(s)` no Zod (`lib/env.ts`) — desde o review do
-#2441, porque este valor vira `href` de um `<a>`: um `javascript:` escrito no
-`.env` seria código executando no clique. O formato é `.refine().catch()`, não
-`.url()` puro, pelo motivo que a nota de `META_GRAPH_BASE_URL` registra: validação
-que **derruba** roda no import do Next e derruba **todas** as telas com o
-contêiner `healthy`. Aqui a ação falha fechada (URL inválida vira `""`, o botão
-some, a feature desliga) e a informação sobe no log. O lado do navegador tem a
-mesma triagem em `EH_HTTP` (`lib/video/jitsi.ts`), porque o payload injetado não
-passa pelo Zod de novo.
+The env is validated as URL `http(s)` in Zod (`lib/env.ts`) — since the review of
+#2441, because this value becomes `href` of a `<a>`: a `javascript:` written in
+`.env` would execute code on click. The pattern is `.refine().catch()`, not
+`.url()` pure, for the reason that the `META_GRAPH_BASE_URL` note registers: validation
+that **throws** runs during Next imports and breaks **all** screens while the
+container stays `healthy`. Here the action fails closed (an invalid URL becomes `""`, the button
+disappears, the feature turns off) and the information goes up in the log. The browser side has the
+same screening in `EH_HTTP` (`lib/video/jitsi.ts`), because the injected payload does not
+pass through Zod again.
 
-## Onde aparece para o dono do servidor
+## Where it appears to the server owner
 
-`lib/recursos-opcionais/catalogo.ts` — linha **Videochamada (Jitsi Meet)**,
-nível `servidor`, ao lado de "Chamada de voz pelo WhatsApp". Desligado por
-padrão; `lib/recursos-opcionais/estado.ts` marca como ligado quando
-`JITSI_SERVER_URL` resolve para uma origem `http(s)`. O mesmo valor que liga o
-botão é o que a tela de Recursos opcionais mostra, então não há como as duas
-telas discordarem.
+`lib/recursos-opcionais/catalogo.ts` — line **Video Call (Jitsi Meet)**,
+level `servidor`, next to "Voice call by WhatsApp". Turned off by
+pattern; `lib/recursos-opcionais/estado.ts` marks as on when
+`JITSI_SERVER_URL` resolves to an origin `http(s)`. The same value that connects the
+button is what the Optional Features screen shows, so there is no way to both
+screens disagree.
 
-## Limitações declaradas (não são acidentes)
+## Stated limitations (not accidents)
 
-- **Sem gravação.** Nada é gravado, arquivado nem indexado. Não há `record`.
-- **Sem moderação/JWT do lado do Jitsi.** No servidor público, o moderador
-  entra com conta, mas qualquer convidado com o link entra (e o link está no histórico da conversa). Quem precisa de
-  trava aponta `JITSI_SERVER_URL` para servidor próprio com JWT — a env aceita
-  qualquer origem; o que muda é o endereço, não o desenho do produto.
-- **Não é videochamada do WhatsApp.** A Cloud API não expõe chamada de vídeo;
-  o caminho aqui é link de navegador, que é o que o canal já entrega bem.
-- **Fora de `voice_calls`.** Não há linha de chamada, status, duração nem
-  transcrição — videochamada não é chamada de voz com imagem.
-- **O botão gera uma sala por chamada.** Fechar o diálogo ou recarregar a
-  página gera outro link; o botão não volta à sala anterior. Ela não expira:
-  para reentrar, é abrir o link que já está na conversa.
-- **A aba nova sai do CRM.** Não há vídeo da sala embutido na tela de
-  atendimento: abrir é abrir o Jitsi na aba dele. É a troca que o
-  `Permissions-Policy` do iframe impunha: câmera e microfone só funcionam fora
-  da origem em que a página roda.
+- **No recording.** Nothing is recorded, archived or indexed. There is no `record`.
+- **No moderation/JWT on Jitsi's side.** On the public server, the moderator
+  enters with an account, but any guest with the link enters (and the link is in the conversation history). Who needs
+  lock points `JITSI_SERVER_URL` to own server with JWT — the env accepts
+  any origin; What changes is the address, not the product design.
+- **It is not a video call from WhatsApp.** The Cloud API does not expose a video call;
+  the path here is browser link, which is what the channel already delivers well.
+- **Outside `voice_calls`.** There is no calling line, status, duration or
+  transcription — video call is not a voice call with an image.
+- **The button generates a room per call.** Close the dialog or reload the
+page generates another link; the button does not return to the previous room. It does not expire:
+To re-enter, open the link that is already in the conversation.
+- **The new tab exits the CRM.** There is no video of the room embedded on the screen
+  atendimento: opening is opening Jitsi in its tab. It is the exchange that
+`Permissions-Policy` of the iframe imposed: camera and microphone only work outside
+from the origin where the page runs.
 
 ## Living System Checklist
 
-1. Entrada: `conversationId`, `provider`, `last_inbound_at`, `bloqueio` e `encerrada` do
+1. Input: `conversationId`, `provider`, `last_inbound_at`, `bloqueio` and `encerrada` do
    `ConversationHeader` (a conversa selecionada).
-2. Saída: link de sala em nova aba + link enviado por `useSendMessage` (mensagem
-   normal, histórico do Inbox).
-3. Registro: nenhuma migration, nenhuma tabela, nenhum campo novo.
-4. Visibilidade: só o operador da conversa — o botão mora no mesmo cabeçalho
-   que `Chamar`, com as mesmas permissões de tela.
-5. Porta: `ConversationHeader` monta `VideoCallButton`; sem env, o componente
-   devolve `null` (árvore vazia).
-6. Anti-morte: diálogo abre com `data-testid` (`btn-videochamada`,
+2. Exit: room link in new tab + link sent by `useSendMessage` (message
+normal, Inbox history).
+3. Record: no migrations, no tables, no new fields.
+4. Visibility: only the conversation operator — the button lives in the same header
+than `Chamar`, with the same screen permissions.
+5. Porta: `ConversationHeader` mounts `VideoCallButton`; without env, the component
+returns `null` (empty tree).
+6. Anti-death: dialogue opens with `data-testid` (`btn-videochamada`,
    `btn-abrir-sala`, `btn-copiar-link-video`, `btn-enviar-link-video`,
-   `video-bloqueio`), testes em `tests/unit/videochamada-jitsi.test.ts`
+`video-bloqueio`), tests on `tests/unit/videochamada-jitsi.test.ts`
    (servidor, `EH_HTTP`, prefixo `sala-`, aleatoriedade) e
-   `tests/unit/videochamada-botao.test.tsx` (nova aba, janela, bloqueio).
-7. Configuração: uma env opcional (`JITSI_SERVER_URL`), validada e lida em
-   runtime; vazio = feature off. Nenhuma credencial, nenhum token.
-8. Continuidade: o atendimento IA/humano, a busca na conversa e os demais
-   botões do cabeçalho não mudam; o link é uma mensagem como outra qualquer.
-9. Retorno: falha de envio mostra "Não consegui enviar o link. Copie e cole na
-   conversa." — o caminho de volta é copiar, não desistir.
-10. i18n: toda chave nova tem `es` no `lib/i18n/dicionario.ts` (guarda
-    `i18n-espanhol-cobre-a-tela`); `en` degrada para português (decisão 18.2).
+`tests/unit/videochamada-botao.test.tsx` (new tab, window, lock).
+7. Configuration: an optional env (`JITSI_SERVER_URL`), validated and read in
+runtime; empty = feature off. No credentials, no tokens.
+8. Continuity: AI/human service, conversational search and others
+header buttons do not change; the link is a message like any other.
+9. Return: sending failure shows "I was unable to send the link. Copy and paste into
+conversation." — the way back is to copy, not give up.
+10. i18n: every new key has `es` in `lib/i18n/dicionario.ts` (guard
+`i18n-espanhol-cobre-a-tela`); `en` degrades to Portuguese (decision 18.2).
 
 ## Mapa
 
 - `lib/video/jitsi.ts` — servidor (`EH_HTTP`), sala (`novaSala`), URL (puro).
-- `components/inbox/VideoCallButton.tsx` — botão, dialog, janela, copiar/enviar.
-- `components/inbox/ConversationHeader.tsx` — montagem, `bloqueio` e `encerrada`.
-- `lib/inbox/motivo-do-envio-bloqueado.ts` — os textos de bloqueio, os mesmos do composer.
+- `components/inbox/VideoCallButton.tsx` — button, dialog, window, copy/send.
+- `components/inbox/ConversationHeader.tsx` — assembly, `bloqueio` and `encerrada`.
+- `lib/inbox/motivo-do-envio-bloqueado.ts` — the blocking texts, the same as in the composer.
 - `lib/env.ts` — `JITSI_SERVER_URL` validada (`.refine().catch()`).
-- `lib/recursos-opcionais/{catalogo,estado}.ts` — a linha no catálogo.
-- `app/public-env-script.tsx` + `types/public-env.d.ts` — injeção em runtime.
+- `lib/recursos-opcionais/{catalogo,estado}.ts` — the line in the catalog.
+- `app/public-env-script.tsx` + `types/public-env.d.ts` — injection at runtime.
 - `.env.example` § Videochamada — como ligar.

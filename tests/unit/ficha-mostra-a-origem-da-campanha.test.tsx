@@ -19,7 +19,7 @@ vi.mock("@/hooks/contacts/useContact", () => ({
   useContact: () => ({
     isLoading: false,
     isError: false,
-    data: { data: contato },
+    data: { data: contact },
     refetch: vi.fn(),
   }),
 }));
@@ -62,29 +62,29 @@ const BASE = {
   ai_opt_out: false,
 } satisfies Contact;
 
-let contato: Contact = BASE;
+let contact: Contact = BASE;
 
-const FRASE = "The platform doesn't report the placement of each ad click.";
+const PHRASE = "The platform doesn't report the placement of each ad click.";
 
-function abrirFicha(sourceMetadata: Record<string, unknown>, source = BASE.source) {
-  contato = { ...BASE, source, source_metadata: sourceMetadata };
+function openRecord(sourceMetadata: Record<string, unknown>, source = BASE.source) {
+  contact = { ...BASE, source, source_metadata: sourceMetadata };
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const comQuery = (ui: ReactNode) => <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
-  render(comQuery(<ContactDetailClient contactId="c-1" />));
-  // Controle de vacuidade: a ficha renderizou, então um nível ausente abaixo é
-  // ausência de verdade, e não tela vazia.
+  const withQuery = (ui: ReactNode) => <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
+  render(withQuery(<ContactDetailClient contactId="c-1" />));
+
+
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Joana");
 }
 
-/** O valor ao lado do rótulo, na `<dl>` da ficha — ou `null` se o rótulo não está lá. */
-function valorDe(rotulo: string): string | null {
-  const dt = screen.queryByText(rotulo, { selector: "dt" });
+
+function functionvalueOfnativecode(label: string): string | null {
+  const dt = screen.queryByText(label, { selector: "dt" });
   return dt?.nextElementSibling?.textContent ?? null;
 }
 
-describe("a ficha do contato mostra a origem da campanha", () => {
-  it("Google Ads: mostra os IDs explícitos ao lado dos nomes e a palavra-chave do anúncio", () => {
-    abrirFicha({
+describe("the contact form shows the origin of the campaign", () => {
+  it("Google Ads: Shows explicit IDs next to names and the ad keyword", () => {
+    openRecord({
       ad_platform: "google_ads",
       utm_source: "google",
       utm_campaign: "Campanha de pesquisa",
@@ -97,16 +97,16 @@ describe("a ficha do contato mostra a origem da campanha", () => {
       utm_term: "exemplo",
       google_customer_id: "1234567890",
     }, "google_ads");
-    expect(valorDe("Source")).toBe("google_ads");
-    expect(valorDe("Campaign")).toBe("Campanha de pesquisa (301)");
-    expect(valorDe("Ad group")).toBe("502");
-    expect(valorDe("Ad")).toBe("Anúncio A (704)");
-    expect(valorDe("Keyword")).toBe("exemplo");
-    expect(valorDe("Google Ads account")).toBe("1234567890");
+    expect(functionvalueOfnativecode("Source")).toBe("google_ads");
+    expect(functionvalueOfnativecode("Campaign")).toBe("Campanha de pesquisa (301)");
+    expect(functionvalueOfnativecode("Ad group")).toBe("502");
+    expect(functionvalueOfnativecode("Ad")).toBe("Anúncio A (704)");
+    expect(functionvalueOfnativecode("Keyword")).toBe("exemplo");
+    expect(functionvalueOfnativecode("Google Ads account")).toBe("1234567890");
   });
 
-  it("link do site: a origem é a fonte da campanha, e os quatro níveis aparecem", () => {
-    abrirFicha(
+  it("website link: origin is the source of the campaign, and the four levels appear", () => {
+    openRecord(
       {
         ad_platform: "site",
         origem: "site",
@@ -119,35 +119,35 @@ describe("a ficha do contato mostra a origem da campanha", () => {
       "site",
     );
 
-    expect(valorDe("Source")).toBe("instagram");
-    expect(valorDe("Campaign")).toBe("black-friday");
-    expect(valorDe("Ad set")).toBe("publico-quente");
-    expect(valorDe("Ad")).toBe("video-01");
-    expect(valorDe("Placement")).toBe("stories");
-    expect(screen.queryByText(FRASE)).toBeNull();
+    expect(functionvalueOfnativecode("Source")).toBe("instagram");
+    expect(functionvalueOfnativecode("Campaign")).toBe("black-friday");
+    expect(functionvalueOfnativecode("Ad set")).toBe("publico-quente");
+    expect(functionvalueOfnativecode("Ad")).toBe("video-01");
+    expect(functionvalueOfnativecode("Placement")).toBe("stories");
+    expect(screen.queryByText(PHRASE)).toBeNull();
   });
 
-  it("clique em anúncio sem posicionamento: a ficha diz que a plataforma não informa", () => {
-    abrirFicha({ ad_platform: "meta_ads", ad_title: "Promoção de verão" }, "meta_ads");
+  it("click on an ad without placement: the form says that the platform does not inform", () => {
+    openRecord({ ad_platform: "meta_ads", ad_title: "Promoção de verão" }, "meta_ads");
 
-    expect(valorDe("Ad")).toBe("Promoção de verão");
-    expect(screen.getByText(FRASE)).toBeInTheDocument();
+    expect(functionvalueOfnativecode("Ad")).toBe("Promoção de verão");
+    expect(screen.getByText(PHRASE)).toBeInTheDocument();
   });
 
-  it("contato que não veio de campanha: a coluna `source`, e nenhum nível vazio", () => {
-    abrirFicha({});
+  it("contact that did not come from a campaign: the `source` column, and no empty levels", () => {
+    openRecord({});
 
-    expect(valorDe("Source")).toBe("whatsapp");
-    for (const nivel of ["Campaign", "Ad set", "Ad", "Placement"]) {
-      expect(valorDe(nivel), nivel).toBeNull();
+    expect(functionvalueOfnativecode("Source")).toBe("whatsapp");
+    for (const level of ["Campaign", "Ad set", "Ad", "Placement"]) {
+      expect(functionvalueOfnativecode(level), level).toBeNull();
     }
-    expect(screen.queryByText(FRASE)).toBeNull();
+    expect(screen.queryByText(PHRASE)).toBeNull();
   });
 
-  const AVISO = "Likely: inferred from the click time. The message arrived without the link's code.";
+  const NOTICE = "Likely: inferred from the click time. The message arrived without the link's code.";
 
-  it("origem deduzida pelo horário do clique: a ficha avisa que é dedução", () => {
-    abrirFicha(
+  it("origin deduced by the time of the click: the form warns that it is a deduction", () => {
+    openRecord(
       {
         ad_platform: "site",
         utm_source: "site",
@@ -156,13 +156,13 @@ describe("a ficha do contato mostra a origem da campanha", () => {
       },
       "site",
     );
-    expect(screen.getByText(AVISO)).toBeInTheDocument();
-    expect(valorDe("Campaign")).toBe("Landing · Verão");
+    expect(screen.getByText(NOTICE)).toBeInTheDocument();
+    expect(functionvalueOfnativecode("Campaign")).toBe("Landing · Verão");
   });
 
-  it("a mesma origem vinda do código não ganha o aviso", () => {
-    abrirFicha({ ad_platform: "site", utm_source: "site", utm_campaign: "Landing · Verão" }, "site");
-    expect(valorDe("Campaign")).toBe("Landing · Verão");
-    expect(screen.queryByText(AVISO)).toBeNull();
+  it("the same origin coming from the code does not get the warning", () => {
+    openRecord({ ad_platform: "site", utm_source: "site", utm_campaign: "Landing · Verão" }, "site");
+    expect(functionvalueOfnativecode("Campaign")).toBe("Landing · Verão");
+    expect(screen.queryByText(NOTICE)).toBeNull();
   });
 });

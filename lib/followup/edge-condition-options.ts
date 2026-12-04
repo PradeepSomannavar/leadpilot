@@ -1,10 +1,7 @@
 import type { FlowEdge } from "./graph-schema";
 
-/**
- * O par chave/rótulo de uma condição de aresta — o que o painel da aresta grava
- * e o que o fio mostra quando a origem não está no grafo.
- */
-/** Stable key for a condition value — inverse of the `key` on the option it produced. */
+
+
 export function conditionKey(condition: FlowEdge["condition"]): string {
   switch (condition.type) {
     case "always":

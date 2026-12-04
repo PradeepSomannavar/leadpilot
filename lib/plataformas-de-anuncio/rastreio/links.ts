@@ -21,7 +21,7 @@ export async function metricasLinks(admin: SupabaseClient, org: string): Promise
   if (error) throw new Error("Couldn't read the links' metrics.");
   return (data ?? []) as MetricasLink[];
 }
-/** Falha da gravação perde atribuição, mas preserva o acesso ao atendimento. */
+
 export async function destinoDoLink(
   admin: SupabaseClient,
   link: LinkRastreavel,
@@ -29,14 +29,14 @@ export async function destinoDoLink(
 ): Promise<string> {
   const ids = lerIdentificadoresGoogle(Object.fromEntries(search.entries()));
   const utm = utmsDoLink(link, search);
-  const campos = ids
+  const fields = ids
     ? {
         gclid: ids.gclid ?? null,
         gbraid: ids.gbraid ?? null,
         wbraid: ids.wbraid ?? null,
         query_raw: {
-          // O nome do link é rótulo do CRM, não nome comprovado da campanha.
-          // Para Google, só parâmetros explícitos atravessam ao contato/card.
+
+
           ...normalizarMetadadosGoogle({ ...link.utm, ...Object.fromEntries(search.entries()) }),
           ...ids,
         },
@@ -48,7 +48,7 @@ export async function destinoDoLink(
       admin,
       ids ? "google_ads_click_refs" : "meta_ads_click_refs",
       link.organization_id,
-      { ...campos, tracking_link_id: link.id },
+      { ...fields, tracking_link_id: link.id },
     );
   } catch {
     logger.error("[rastreio] captura indisponível", {

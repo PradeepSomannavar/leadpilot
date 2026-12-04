@@ -1,152 +1,152 @@
-# Prova em tela do lote 11 da triagem — 15/set/2026
+# On-screen test of batch 11 of the sorting — 15/Sep/2026
 
-PRs **#897** (@webtecnica, privacidade do título do Google — issue #892) e **#867**
-(@423313, "clientes pela agenda"), na integração `integracao/triagem-15set-l11`,
-testada no SHA **`d823662503b993519010b9967748be3febf4e565`**
-(`d82366250`, "Merge origin/main (v1.27.3) no lote 11"). Worktree próprio
-`qa/lote-11`, limpo fora desta pasta, que ainda não estava versionada.
+PRs **#897** (@webtecnica, Google title privacy — issue #892) and **#867**
+(@423313, "clients by agenda"), in the `integracao/triagem-15set-l11` integration,
+tested on SHA **`d823662503b993519010b9967748be3febf4e565`**
+(`d82366250`, "Merge origin/main (v1.27.3) in batch 11"). Own Worktree
+`qa/lote-11`, I cleaned out this folder, which was not yet versioned.
 
-**Ambiente, o mais perto possível de uma VPS recém-instalada:**
+**Environment, as close as possible to a newly installed VPS:**
 
-- Supabase local em **Postgres 17.6**, projeto próprio `qa-l11` (portas 6132x), CLI
-  2.95.4 (o CI pina 2.117.0). Banco montado **só pelo `supabase/baseline.sql`**
-  (`ON_ERROR_STOP=1`, **exit 0**, zero linha de erro no log), sem a cadeia de
-  `migrations/` — a pasta saiu do caminho antes do `supabase start`, como o CI faz,
-  e voltou ao lugar no fim. PostgREST reiniciado depois do baseline.
-- Chave de cifra semeada em `private.app_secrets` (`nuvemshop_oauth_key`, 64 chars),
-  como o `ensure_encryption_key` do kit.
-- Dona criada por `scripts/bootstrap-owner.ts` (`dona.l11@qa.local`, org
-  "Clinica Aurora"); **onboarding concluído pela tela**, pulando o opcional.
-  **Sem Google, sem chave de IA, sem Resend, sem Redis** — os envs opcionais
-  ausentes, que é o estado de um primeiro deploy.
-- `.env.e2e` escrito à mão para ESTE stack (o `scripts/gerar-env-e2e.sh` lê o stack
-  de outra sessão). `pnpm e2e:build` → **exit 0 em 399 s**, com o controle positivo
-  do próprio script: *"OK (controle): o host local (127.0.0.1:61321) ESTÁ no bundle"*.
-  `next start` na porta **3051**.
-- Chromium do Playwright com `timezoneId: America/Sao_Paulo`, `locale: pt-BR`,
-  `--lang=pt-BR`, 1440×900, tema claro (e uma passada em 400×860, tema escuro).
-  O driver **recusava rodar** se o `.env.e2e` não apontasse para `127.0.0.1:61321`.
-  Medidas por ferramenta (`aria-checked`, `isEnabled()`, `inputValue()`,
-  `getBoundingClientRect`, corpo do POST, leitura no Postgres), nunca a olho.
-- Hoje é terça, 15/set (o relógio do servidor virou para 16/set em UTC durante a
-  rodada). Dias usados: **quinta 17**, **sexta 18**, **segunda 21** e **terça 22**.
+- Supabase local on **Postgres 17.6**, own project `qa-l11` (ports 6132x), CLI
+  2.95.4 (CI pages 2.117.0). Bench assembled **only by `supabase/baseline.sql`**
+  (`ON_ERROR_STOP=1`, **exit 0**, zero error lines in the log), without the string
+  `migrations/` — the folder moved out of the way before `supabase start`, as CI does,
+  and returned to its place at the end. PostgREST restarted after baseline.
+- Cipher key seeded in `private.app_secrets` (`nuvemshop_oauth_key`, 64 chars),
+  like the `ensure_encryption_key` of the kit.
+- Owner created by `scripts/bootstrap-owner.ts` (`dona.l11@qa.local`, org
+  "Aurora Clinic"); **onboarding completed via screen**, skipping the optional.
+  **No Google, no AI key, no Resend, no Redis** — optional envs
+  missing, which is the state of a first deployment.
+- `.env.e2e` handwritten for THIS stack (the `scripts/gerar-env-e2e.sh` reads the stack
+  from another session). `pnpm e2e:build` → **exit 0 in 399 s**, with positive control
+  from the script itself: *"OK (control): localhost (127.0.0.1:61321) IS in the bundle"*.
+  `next start` on port **3051**.
+- Chromium from Playwright with `timezoneId: America/Sao_Paulo`, `locale: pt-BR`,
+  `--lang=pt-BR`, 1440×900, light theme (and one pass at 400×860, dark theme).
+  The driver **refused to run** if `.env.e2e` did not point to `127.0.0.1:61321`.
+  Measurements per tool (`aria-checked`, `isEnabled()`, `inputValue()`,
+  `getBoundingClientRect`, POST body, reading at Postgres), I never look at it.
+- Today is Tuesday, 15/Sep (the server clock turned to 16/Sep in UTC during the
+  round). Days used: **Thursday 17**, **Friday 18**, **Monday 21** and **Tuesday 22**.
 
-**Duas coisas do ambiente que valem para quem repetir (nenhuma é do lote):**
+**Two things about the environment that are worth repeating (none are from the lot):**
 
-1. `supabase start` **derruba o stack inteiro** quando um contêiner falha o
-   healthcheck — e leva junto o `psql` que estiver aplicando o baseline. Aconteceu
-   duas vezes (`storage-api`, depois `realtime`), com os contêineres saindo em
-   **exit 137**, que lê como OOM e não era: o log do CLI diz
+1. `supabase start` **drops the entire stack** when a container fails
+   healthcheck — and take the `psql` that is applying the baseline along with it. It happened
+   twice (`storage-api`, then `realtime`), with the containers exiting in
+   **exit 137**, which reads as OOM and was not: CLI log says
    `Stopping containers... / supabase_realtime_qa-l11 container is not ready: unhealthy`.
-   A saída foi `--ignore-health-check`.
-2. Com quatro stacks Supabase na mesma máquina (3,3 GiB no Docker), o Realtime
-   **unhealthy** ficou varrendo o WAL e o Postgres passou a responder
-   `57014 canceling statement due to statement timeout`, com o GoTrue em `504`.
-   Parar o contêiner de Realtime **deste** stack devolveu o login de 3,2 s para
-   0,03 s. Consequência declarada: **nada aqui exercita o Realtime**.
+   The output was `--ignore-health-check`.
+2. With four stacks Supabase on the same machine (3.3 GiB on Docker), Realtime
+   **unhealthy** was sweeping the WAL and Postgres started responding
+   `57014 canceling statement due to statement timeout`, with the GoTrue in `504`.
+   Stopping the Realtime container from **this** stack returned 3.2s login to
+   0.03 s. Declared consequence: **nothing here exercises Realtime**.
 
-## Preparo pela tela
+## Screen preparation
 
-- `00-02-onboarding-boas-vindas.png` e `00-03-onboarding-concluido.png` — o wizard
-  do primeiro acesso, do nome do negócio até o Inbox, pulando WhatsApp, IA, teste e
-  convites. O passo de convite mostra *"Esta instalação ainda não envia e-mail"* —
-  é o `RESEND_API_KEY` ausente, de propósito.
-- `01-jornada-seg-a-sex.png` — Equipe › Atendimento › Editar horário de Dono:
-  segunda a sexta, 08:00–18:00, `America/Sao_Paulo`. No banco:
+- `00-02-onboarding-boas-vindas.png` and `00-03-onboarding-concluido.png` — the wizard
+from the first access, from the name of the business to Inbox, skipping WhatsApp, AI, testing and
+  invitations. The invite step shows *"This installation does not send email yet"* —
+  it's `RESEND_API_KEY` absent, on purpose.
+- `01-jornada-seg-a-sex.png` — Team › Service › Edit Owner schedule:
+  Monday to Friday, 08:00–18:00, `America/Sao_Paulo`. At the database:
   `{"windows":[{"dow":1..5,"start":"08:00","end":"18:00"}],"timezone":"America/Sao_Paulo"}`.
-- `897-preparo-google-do-dono.sql` — o SQL que simula o Google da dona (não há
-  Google real), adaptado de `evidence/triagem-15set-l10/883-preparo-google-do-dono.sql`:
-  conexão `healthy`, uma agenda que conta para conflito com cobertura de 01/09 a
-  31/12, e um evento `confirmed`/`opaque` de **segunda 21, 10:00–11:00** com o
-  título sensível "Terapia sigilosa as quintas". É o resíduo que uma sincronização
-  anterior à v1.17.0 teria deixado — desde a 0225 o sincronizador grava `title` nulo.
+- `897-preparo-google-do-dono.sql` — the SQL that simulates the owner's Google (there is no
+  Google real), adapted from `evidence/triagem-15set-l10/883-preparo-google-do-dono.sql`:
+  connection `healthy`, a schedule that counts for conflict with coverage from 09/01 to
+  12/31, and an event `confirmed`/`opaque` on **Monday 21, 10:00–11:00** with the
+  sensitive title "Secret therapy on Thursdays". It is the residue that a synchronization
+  before v1.17.0 would have left it — since 0225 the synchronizer writes `title` null.
 
-## O que o baseline entrega (banco recém-instalado, antes de qualquer jornada)
+## What the baseline delivers (newly installed database, before any journey)
 
-Medido no Postgres do stack, sem aplicar migration nenhuma:
+Measured at Postgres of the stack, without applying any migration:
 
-| pergunta | resposta |
+| question | reply |
 |---|---|
-| `contacts` tem as três colunas da 0262 | `client_recognized_at, client_tag_by_system, first_service_at` |
-| `crm_pipelines.is_client_pipeline` | existe |
-| `fn_definir_cliente_pela_agenda` / `fn_agenda_ocupacao_google_do_dono` / `fn_agenda_conexoes_google_do_dono` | existem, `security definer` |
-| gatilhos da 0262 | `trg_agendamento_marca_cliente`, `trg_agendamento_recalcula_cliente`, `trg_agendamento_apagado_recalcula_cliente`, `trg_contato_colunas_de_cliente` |
-| a view `calendar_selected_external_events` tem `title`? | **não** |
+| `contacts` has the three columns of 0262 | `client_recognized_at, client_tag_by_system, first_service_at` |
+| `crm_pipelines.is_client_pipeline` | exists |
+| `fn_definir_cliente_pela_agenda` / `fn_agenda_ocupacao_google_do_dono` / `fn_agenda_conexoes_google_do_dono` | exist, `security definer` |
+| 0262 triggers | `trg_agendamento_marca_cliente`, `trg_agendamento_recalcula_cliente`, `trg_agendamento_apagado_recalcula_cliente`, `trg_contato_colunas_de_cliente` |
+| does the view `calendar_selected_external_events` have `title`? | **no** |
 | `has_column_privilege('authenticated','calendar_external_events','title','SELECT')` | **false** |
-| `organizations.settings` recém-criada | `{"llm":{...}}` — **sem** `crm.cliente_pela_agenda`: a regra nasce ausente |
+| `organizations.settings` newly created | `{"llm":{...}}` — **without** `crm.cliente_pela_agenda`: the rule is born absent |
 
-## #867 — o interruptor nasce desligado, e a organização liga quando quiser
+## #867 — the switch is turned off, and the organization turns it on whenever it wants
 
-### Com a regra DESLIGADA, marcar horário não muda nada
+### With the rule OFF, scheduling an appointment doesn't change anything
 
-- `867-01-marcado-com-a-regra-desligada.png` — Agenda › Novo agendamento ›
-  "Marina Torres" (criada ali mesmo, pelo botão `Criar "Marina Torres"`) › quinta 17
-  › 10:00 › Confirmar: **`201`**. Banco: `17/09 10:00 confirmed Marina Torres`.
-- `867-02-ficha-sem-etiqueta-regra-desligada.png` — a ficha dela logo depois:
-  **não há a linha "Cliente desde"** e TAGS mostra "—". Banco no mesmo instante:
+- `867-01-marcado-com-a-regra-desligada.png` — Calendar › New schedule ›
+  "Marina Torres" (created right there, by the button `Criar "Marina Torres"`) › Thursday 17
+  › 10:00 › Confirm: **`201`**. Database: `17/09 10:00 confirmed Marina Torres`.
+- `867-02-ficha-sem-etiqueta-regra-desligada.png` — her file soon after:
+  **there is no line "Customer since"** and TAGS shows "—". Database at the same time:
   `tags= | first_service_at=null | client_tag_by_system=null`.
-- Mais dois horários, pela mesma tela: **Bruno Salles** (quinta 17, 11:00) e
-  **Clara Vidal** (quinta 17, 14:00). Os três contatos seguem sem etiqueta e sem
-  `first_service_at` enquanto a regra está desligada.
-- `867-03-cancelando-o-unico-horario-do-bruno.png` — Agenda › Próximos › Cancelar no
-  horário do Bruno, motivo "Cliente desmarcou". Banco: `17/09 11:00 cancelled`. Ele
-  passa a ser o contato cujo **único** horário não conta.
+- Two more times, on the same screen: **Bruno Salles** (Thursday 17, 11:00) and
+  **Clara Vidal** (Thursday 17, 2:00 pm). The three contacts remain unlabeled and without
+  `first_service_at` while the rule is turned off.
+- `867-03-cancelando-o-unico-horario-do-bruno.png` — Calendar › Upcoming › Cancel on
+  Bruno's time, reason "Client canceled". Database: `17/09 11:00 cancelled`. He
+  becomes the contact whose **single** time doesn't count.
 
-### O caminho até o interruptor, pela navegação
+### The path to the switch, via navigation
 
-- `867-04-hub-de-configuracoes-tipos-de-agendamento.png` — barra lateral ›
-  **Configurações** (`/app/settings`) › seção **SUA EMPRESA** › **"Tipos de
-  agendamento"**, com a descrição "O que se pode marcar, quanto dura, onde acontece
-  e quem atende.". Um link, achado por papel, não pela URL.
-- `867-05-interruptor-nasce-desligado.png` — a seção "Clientes pela agenda" na tela
-  de destino: `aria-checked="false"` e a frase *"Desligado: ninguém ganha a etiqueta,
-  a ficha não mostra "Cliente desde" e todo contato novo entra pelo funil padrão."*
+- `867-04-hub-de-configuracoes-tipos-de-agendamento.png` — sidebar ›
+  **Settings** (`/app/settings`) › section **YOUR COMPANY** › **"Types of
+  scheduling"**, with the description "What can be scheduled, how long it lasts, where it takes place
+  and who answers." A link, found by paper, not by URL.
+- `867-05-interruptor-nasce-desligado.png` — the "Clients by calendar" section on the screen
+  destination: `aria-checked="false"` and the phrase *"Off: no one gets the tag,
+  the form does not show "Customer since" and all new contacts enter through the standard pipeline."*
 
-### Ligar, como admin da organização
+### Call as organization admin
 
-- `867-06-confirmacao-antes-de-ligar.png` — o clique no interruptor **pede
-  confirmação antes**, e o diálogo diz as três consequências: quem já teve horário
-  ganha agora; religar tira a etiqueta que o sistema pôs em quem ficou sem horário
-  que conte; desligar depois não tira a etiqueta de ninguém.
-- `867-07-ligado-com-o-resultado.png` — "Ligar": `aria-checked="true"`, o estado vira
-  *"Ligado: quem marcar horário ganha a etiqueta "cliente" na hora."* e o resultado,
-  na própria tela, é **"2 contatos ganharam a etiqueta "cliente"."**
-- Banco no mesmo instante — `settings.crm.cliente_pela_agenda = true`, e:
+- `867-06-confirmacao-antes-de-ligar.png` — click the switch **asks
+  confirmation before**, and the dialogue says the three consequences: whoever has already had an appointment
+  win now; reconnecting removes the label that the system placed on those who were left without a schedule
+  that counts; Turning off later doesn't take away anyone's etiquette.
+- `867-07-ligado-com-o-resultado.png` — "On": `aria-checked="true"`, the status turns
+  *"On: whoever makes an appointment gets the "customer" tag right away."* and the result,
+  on the screen itself, it is **"2 contacts gained the tag "customer"."**
+- Database at the same moment — `settings.crm.cliente_pela_agenda = true`, and:
 
-  | contato | tags | `first_service_at` | `client_tag_by_system` |
+  | contact | tags | `first_service_at` | `client_tag_by_system` |
   |---|---|---|---|
-  | Marina Torres | `cliente` | 15/09/2026 | `added` |
-  | Clara Vidal | `cliente` | 15/09/2026 | `added` |
-  | **Bruno Salles** (só cancelado) | *(vazio)* | `null` | `null` |
+  | Marina Torres | `cliente` | 09/15/2026 | `added` |
+  | Clara Vidal | `cliente` | 09/15/2026 | `added` |
+  | **Bruno Salles** (only cancelled) | *(empty)* | `null` | `null` |
 
-- `867-08-ficha-marina-cliente-desde.png` — a ficha da Marina agora tem
-  **"CLIENTE DESDE 15/09/2026"** e a etiqueta `cliente`.
-- `867-09-ficha-bruno-so-cancelado-sem-etiqueta.png` — a ficha do Bruno, no mesmo
-  estado de antes: sem "Cliente desde", TAGS "—". **Cancelado não conta.**
-- `867-10-lista-de-contatos-com-a-etiqueta.png` — a lista de Contatos: Marina e
-  Clara com a etiqueta `cliente` e o selo "Cliente"; Bruno com "—" e sem selo.
+- `867-08-ficha-marina-cliente-desde.png` — Marina's file now has
+**"CUSTOMER SINCE 09/15/2026"** and the tag `cliente`.
+- `867-09-ficha-bruno-so-cancelado-sem-etiqueta.png` — Bruno's file, in the same
+state as before: without "Customer since", TAGS "—". **Cancelled does not count.**
+- `867-10-lista-de-contatos-com-a-etiqueta.png` — the list of Contacts: Marina and
+Clara with the label `cliente` and the "Cliente" seal; Bruno with "—" and no stamp.
 
-> **A data é a do combinado.** "Cliente desde" saiu **15/09** para horários marcados
-> para **17/09**: é `min(least(created_at, starts_at))`, o dia em que se combinou,
-> nunca uma data futura. É o que o cabeçalho da 0262 descreve.
+> **The date is as agreed.** "Customer since" left **15/09** for appointments
+> for **17/09**: it is `min(least(created_at, starts_at))`, the day it was agreed,
+> never a future date. This is what the 0262 header describes.
 
-### A automação enxerga o que o sistema fez
+### Automation sees what the system did
 
-- `867-14-automacao-quando-ganhar-a-etiqueta.png` — Webhooks › Automações › Nova
-  automação: *"Boas-vindas a quem virou cliente"*, gatilho **"Quando um contato
-  ganhar uma tag"**, condição **Tag adicionada contém `cliente`**, ação **Adicionar
-  tag `recepcao-de-cliente`**. No banco:
+- `867-14-automacao-quando-ganhar-a-etiqueta.png` — Webhooks › Automations › New
+automation: *"Welcome to those who become customers"*, trigger **"When a contact
+earn a tag"**, condition **Tag added contains `cliente`**, action **Add
+tag `recepcao-de-cliente`**. At the database:
   `contact.tag_added | cond=[{"op":"contains","field":"event.added_tags","value":"cliente"}] | acoes=[{"type":"add_tag","config":{"tags":["recepcao-de-cliente"]}}]`.
-- `867-16-automacao-ligada.png` — a automação **nasce pausada** e é ligada pelo
-  interruptor da linha; a tela passa de "Pausada" para "Ativa" (`is_active=true`).
-- `867-17-primeiro-horario-do-diego.png` — **Diego Matos**, contato novo, primeiro
-  horário (sexta 18, 15:00): `201`. Na hora, sem cron nenhum, o banco já tem
-  `tags=cliente | client_tag_by_system=added | client_recognized_at` preenchido, e
-  **uma linha `contact.tag_added` `pending` em `event_log`** — emitida pelo gatilho,
-  não por HTTP dentro da transação. O payload é
-  `{tags, added_tags, service_origin}`, a mesma forma que
-  `app/api/v1/contacts/_handler.ts` emite pelo `emit_event`.
-- **Drenado como a VPS drena**, pelo endpoint de cron com o segredo do `.env.e2e`:
+- `867-16-automacao-ligada.png` — the automation **starts paused** and is turned on by the
+line switch; the screen goes from "Paused" to "Active" (`is_active=true`).
+- `867-17-primeiro-horario-do-diego.png` — **Diego Matos**, new contact, first
+time (Friday 18, 15:00): `201`. At the time, without any cron, the database already has
+`tags=cliente | client_tag_by_system=added | client_recognized_at` filled in, and
+**a line `contact.tag_added` `pending` in `event_log`** — issued by the trigger,
+not by HTTP within the transaction. The payload is
+`{tags, added_tags, service_origin}`, the same way as
+  `app/api/v1/contacts/_handler.ts` emits via `emit_event`.
+- **Drained like the VPS drains**, by the cron endpoint with `.env.e2e`'s secret:
 
   ```console
   $ curl -s -X POST -H "Authorization: Bearer <INTERNAL_CRON_SECRET>" \
@@ -155,175 +155,175 @@ Medido no Postgres do stack, sem aplicar migration nenhuma:
   ```
 
 - `867-19-historico-da-automacao.png` — Webhooks › Atividade:
-  **"Boas-vindas a quem virou cliente · Sucesso · há 1 minuto · Adicionar tag"**.
-- `867-18-diego-com-a-etiqueta-da-automacao.png` — a ficha do Diego com
-  **`cliente` e `recepcao-de-cliente`**, e "CLIENTE DESDE 15/09/2026". O efeito
-  chegou à tela.
+**"Welcome to those who became customers · Success · 1 minute ago · Add tag"**.
+- `867-18-diego-com-a-etiqueta-da-automacao.png` — Diego's file with
+**`cliente` and `recepcao-de-cliente`**, and "CUSTOMER SINCE 09/15/2026". The effect
+arrived on the screen.
 
-> **Ligar a regra NÃO dispara automação por contato** — e a tela avisa isso antes,
-> no próprio painel. Medido: Marina e Clara viraram clientes pela ligação e
-> **nenhum** `contact.tag_added` saiu por elas; os eventos existentes são do Diego
-> (gatilho), da própria ação da automação sobre o Diego, e da Helena (gatilho).
+> **Turning the rule DOES NOT trigger contact automation** — and the screen warns you of this beforehand,
+> on the panel itself. Measured: Marina and Clara became customers through the call and
+> **none** `contact.tag_added` went through them; the existing events are from Diego
+> (trigger), from the automation action itself on Diego, and Helena (trigger).
 
-### A etiqueta que a equipe tira à mão não volta
+### The tag that the team removes by hand does not return
 
-- `867-20-helena-virou-cliente.png` — **Helena Prado**, contato novo com a regra já
-  ligada, primeiro horário (sexta 18, 16:00): ficha com `cliente` e "Cliente desde".
+- `867-20-helena-virou-cliente.png` — **Helena Prado**, new contact with the rule now
+on, first time (Friday 18, 16:00): record with `cliente` and "Customer since".
 - `867-21-tirando-a-etiqueta-a-mao.png` — Editar contato, campo "Tags" esvaziado
-  (ele continha exatamente `cliente`).
-- `867-22-helena-sem-a-etiqueta.png` — a ficha depois de salvar: TAGS "—". No banco,
-  `client_tag_by_system` passou de `added` para **`null`** — o dono da etiqueta
-  agora é a equipe.
-- `867-23-a-etiqueta-nao-volta.png` — **novo horário para ela** (sexta 18, 17:00,
-  `201`, dois horários confirmados no banco): a ficha continua com TAGS "—".
-  `tags=` e `client_tag_by_system=null`. **A etiqueta não volta.**
+(it contained exactly `cliente`).
+- `867-22-helena-sem-a-etiqueta.png` — the record after saving: TAGS "—". At the database,
+`client_tag_by_system` went from `added` to **`null`** — the owner of the label
+Now it's the team.
+- `867-23-a-etiqueta-nao-volta.png` — **new time for her** (Friday 18, 5:00 p.m.,
+`201`, two times confirmed at the database): the form continues with TAGS "—".
+`tags=` and `client_tag_by_system=null`. **The tag does not come back.**
 
-### Desligar não tira etiqueta de ninguém; religar não repõe a que a equipe tirou
+### Shutting down doesn't take away anyone's etiquette; reconnecting does not replace what the team took
 
-- `867-27-desligado-ninguem-perde-a-etiqueta.png` — desligar **não pede confirmação**
-  (medido: nenhum `alertdialog` aparece) e a chave vira `false`. A tabela de
-  contatos antes e depois é **idêntica, linha a linha** — ninguém perdeu etiqueta.
+- `867-27-desligado-ninguem-perde-a-etiqueta.png` — hang up **does not ask for confirmation**
+(measured: no `alertdialog` appears) and the key turns `false`. The table of
+contacts before and after is **identical, line for line** — no one lost etiquette.
 - `867-28-religado-a-etiqueta-tirada-a-mao-nao-volta.png` — religar devolve
-  **"Nenhum contato novo ganhou a etiqueta: 6 contatos já eram clientes."** e a
-  tabela **não muda**: Clara e Helena, cujas etiquetas a equipe tirou, seguem sem
-  etiqueta (`client_tag_by_system=null`) e com `first_service_at` preservado. Os
-  seis são os que têm `first_service_at`, porque a coluna é que manda; a etiqueta é
-  de trabalho.
+**"No new contacts received the tag: 6 contacts were already customers."** and the
+table **does not change**: Clara and Helena, whose tags the team removed, remain without
+tag (`client_tag_by_system=null`) and with `first_service_at` preserved. You
+six are those with `first_service_at`, because the column is in charge; the label is
+of work.
 
-### Quem não é admin não liga
+### Whoever is not an admin doesn't care
 
-- `867-24-hub-do-atendente.png` — a Atendente (papel `agent`) **vê** "Tipos de
-  agendamento" no hub: a tela é de leitura para ela.
-- `867-25-atendente-nao-liga-o-interruptor.png` — na tela, a seção aparece, o
-  interruptor está **desabilitado** (`isEnabled() === false`) e abaixo dele a frase
-  *"Só um administrador pode mudar essa regra."*. Um clique **forçado** por
-  ferramenta não muda `aria-checked` nem a chave no banco.
+- `867-24-hub-do-atendente.png` — the Attendant (role `agent`) **sees** "Types of
+scheduling" in the hub: the screen is readable for her.
+- `867-25-atendente-nao-liga-o-interruptor.png` — on the screen, the section appears, the
+switch is **disabled** (`isEnabled() === false`) and below it the phrase
+*"Only an administrator can change this rule."*. A **forced** click by
+tool does not change `aria-checked` nor does the key on the bench.
 
 ### 400 px, tema escuro
 
 - `867-26-interruptor-400px-tema-escuro.png` — `data-theme="dark"`,
-  `documentElement.scrollWidth` **400** = `clientWidth` **400**, **0** elementos
-  fora da tela, fundo `rgb(22, 21, 16)`, a seção inteira entre 48 px e 352 px.
+`documentElement.scrollWidth` **400** = `clientWidth` **400**, **0** elements
+offscreen, background `rgb(22, 21, 16)`, entire section between 48 px and 352 px.
 
-## #897 — o título do compromisso pessoal sai do alcance do colega
+## #897 — the title of the personal appointment is out of reach of the colleague
 
-### A Atendente, criada pela tela do começo ao fim
+### A Attendant, created by the screen from beginning to end
 
-- `897-01-convite-do-atendente.png` — Equipe › Convidar membros,
-  `atendente.l11@qa.local`, papel `agent`.
-- `897-02-link-do-convite-na-tela.png` — `201` e, **sem Resend**, a tela mostra o
-  link copiável (`email_dispatched: false`).
-- `897-03-aceitando-o-convite.png` — o link aberto num navegador **sem sessão**:
-  "Você foi convidado… Fazer login / Ainda não tenho conta".
-- `897-04-criar-conta-do-atendente.png` — "Ainda não tenho conta" › `/signup?invite=…`
-  com o e-mail **já preenchido e travado** pelo convite; nome e senha digitados.
-- `897-05-conta-criada-confirme-o-email.png` — "Confirme seu e-mail".
-- `897-06-atendente-dentro-do-sistema.png` — o link de confirmação lido **na caixa
-  local** (Mailpit do stack, assunto "Confirme seu e-mail — DeskcommCRM") leva ao
-  Inbox. Banco: `atendente.l11@qa.local | agent | confirmado=true`. **Nenhum passo
-  por script ou SQL.**
+- `897-01-convite-do-atendente.png` — Team › Invite members,
+  `atendente.l11@qa.local`, role `agent`.
+- `897-02-link-do-convite-na-tela.png` — `201` and, **without Resend**, the screen shows the
+  copyable link (`email_dispatched: false`).
+- `897-03-aceitando-o-convite.png` — the link opened in a browser **without session**:
+  "You're invited… Sign in / I don't have an account yet."
+- `897-04-criar-conta-do-atendente.png` — "I don't have an account yet" › `/signup?invite=…`
+  with the email **already filled in and locked** for the invitation; name and password entered.
+- `897-05-conta-criada-confirme-o-email.png` — "Confirm your email".
+- `897-06-atendente-dentro-do-sistema.png` — the confirmation link read **in the box
+  local** (Stack mailpit, subject "Confirm your email — DeskcommCRM") leads to
+  Inbox. Database: `atendente.l11@qa.local | agent | confirmado=true`. **No steps
+  by script or SQL.**
 
-### Nenhuma tela mostra o título
+### No screen shows title
 
-Varredura por ferramenta de `document.body.innerText` **e** do
-`document.documentElement.outerHTML` inteiro (que carrega o payload do servidor),
-procurando `terapia`, `sigilos` e `quintas`:
+Scanning by `document.body.innerText` **and** tool
+`document.documentElement.outerHTML` integer (which carries the server payload),
+searching for `terapia`, `sigilos` and `quintas`:
 
-| tela (logada como Atendente) | vazamento | "Ocupado" no texto |
+| screen (logged in as Attendant) | leak | "Busy" in text |
 |---|---|---|
-| `897-07-atendente-agenda-semana.png` — Agenda, semana corrente | **nenhum** | 0 |
-| Agenda, visão Dia | **nenhum** | 0 |
-| Agenda, visão Mês | **nenhum** | 0 |
-| `897-08-atendente-semana-do-evento.png` — semana 20–26, onde o evento está | **nenhum** | 0 |
-| `897-09-atendente-segunda-21-sem-as-10h.png` — painel de marcar, segunda 21 | **nenhum** | 0 |
+| `897-07-atendente-agenda-semana.png` — Agenda, current week | **none** | 0 |
+| Agenda, Day view | **none** | 0 |
+| Agenda, Month view | **none** | 0 |
+| `897-08-atendente-semana-do-evento.png` — week 20–26, where the event is | **none** | 0 |
+| `897-09-atendente-segunda-21-sem-as-10h.png` — scoreboard, Monday 21 | **none** | 0 |
 
-### Pela REST, com o token de sessão da Atendente (diagnóstico, não prova de tela)
+### By REST, with the Attendant's session token (diagnosis, not screen testing)
 
-O token veio de `GET /api/v1/auth/realtime-token` dentro da sessão dela — os dois
-(chave anon e token) vivem no navegador de quem está logado.
+The token came from `GET /api/v1/auth/realtime-token` within her session — both of them
+(anon key and token) live in the browser of the person who is logged in.
 
-| consulta | resposta |
+| consultation | reply |
 |---|---|
-| `select=title` em `calendar_external_events` | `42501 permission denied for table calendar_external_events` |
-| `select=title` na view `calendar_selected_external_events` | `42703 column calendar_selected_external_events.title does not exist` |
-| `select=*` na tabela | `42501 permission denied` |
-| `select=*` na view | a linha **sem `title`** — intervalo, `status`, `transparency`, `external_calendar_id`, `external_event_id` |
-| **controle positivo**, com a chave de serviço | `[{"title":"Terapia sigilosa as quintas"}]` |
-| `anon` sozinha, na view | `42501 permission denied for view` |
+| `select=title` in `calendar_external_events` | `42501 permission denied for table calendar_external_events` |
+| `select=title` in view `calendar_selected_external_events` | `42703 column calendar_selected_external_events.title does not exist` |
+| `select=*` in table | `42501 permission denied` |
+| `select=*` in view | the line **without `title`** — range, `status`, `transparency`, `external_calendar_id`, `external_event_id` |
+| **positive control**, with the service key | `[{"title":"Terapia sigilosa as quintas"}]` |
+| `anon` alone, in view | `42501 permission denied for view` |
 
-O controle positivo é o que impede a leitura otimista: o título **existe** no banco
-e mesmo assim nenhum login de usuário o alcança. Logada como **dona**, as mesmas
-duas consultas dão as mesmas duas recusas (`42501` e `42703`) — a leitura é fechada
-para o dono também, como a migration 0261 declara; e a leitura que a tela dela faz
-(`starts_at, ends_at, status, transparency`) continua respondendo.
+Positive control is what prevents the optimistic reading: the security **exists** in the database
+and still no user login reaches it. Logged in as **owner**, the same
+two queries give the same two refusals (`42501` and `42703`) — the reading is closed
+for the owner too, as migration 0261 states; and the reading that her screen gives
+(`starts_at, ends_at, status, transparency`) continues to respond.
 
-### Para a dona, nada quebrou
+### To the owner, nothing broke
 
-- `897-11-dona-semana-do-evento.png` — semana 20–26 como dona: **1** bloco
-  "Ocupado" na segunda 21, e nenhum vazamento do título no texto ou no HTML. O GET
-  que a tela dela usa devolve
+- `897-11-dona-semana-do-evento.png` — week 20–26 as owner: **1** block
+  "Busy" on Monday 21st, and no leaks of the title in the text or HTML. THE GET
+  that her screen uses returns
   `{"titulo":"Ocupado","iniciaEm":"2026-09-21T13:00:00+00:00","situacao":"confirmed","origem":"google_sync"}`.
-- `897-12-dona-segunda-21-sem-as-10h.png` — o painel dela na segunda 21 oferece 18
-  horários, de 08:00 a 17:30, **sem 10:00 e sem 10:30**, com 11:00 presente.
+- `897-12-dona-segunda-21-sem-as-10h.png` — her panel on Monday 21st offers 18
+  schedules, from 08:00 to 17:30, **without 10:00 and without 10:30**, with 11:00 present.
 
-### A regressão do lote 10 continua de pé
+### Lot 10 regression still stands
 
-- `897-09-atendente-segunda-21-sem-as-10h.png` — a **Atendente** vê os mesmos 18
-  horários na segunda 21: `10:00` e `10:30` **não** são oferecidos, `11:00` é. A
-  ocupação do Google da dona não depende de quem consulta.
-- `897-10-atendente-encaixe-1015-recusado.png` — "Outro horário" › 10:15 › Usar ›
-  Confirmar, como Atendente: **`422 agenda_horario_indisponivel`**, com a frase
-  *"Este horário já está ocupado na agenda de quem atende — por outro compromisso ou
-  pelo Google Agenda."*. Não diz "Marcado.", **não cita o título** (busca por
-  `terapia`/`sigilos`/`quintas` na recusa e na página inteira: falso), e o banco
-  segue com **0** agendamentos em 21/09.
+- `897-09-atendente-segunda-21-sem-as-10h.png` — the **Attendant** sees the same 18
+  times on Monday 21st: `10:00` and `10:30` are **not** offered, `11:00` is. A
+  Occupancy of the owner's Google does not depend on who consults.
+- `897-10-atendente-encaixe-1015-recusado.png` — "Other time" › 10:15 › Use ›
+  Confirm, as Attendant: **`422 agenda_horario_indisponivel`**, with the phrase
+  *"This time is already occupied in the attendant's schedule - due to another appointment or
+  by Google Agenda."*. Does not say "Marcado.", **does not mention the title** (search for
+  `terapia`/`sigilos`/`quintas` in the refusal and on the entire page: false), and the database
+  continues with **0** appointments on 09/21.
 
-## Regressão rápida
+## Quick regression
 
-- `regr-01-encaixe-1515-marcado.png` — "Outro horário" num encaixe **livre**:
-  segunda 21, 15:15, para a Marina: **`201`**, "Marcado.", banco
-  `21/09 15:15-15:45 confirmed ui user`. O painel mede 468–876 px numa janela de
-  900 — o Confirmar continua alcançável.
-- `regr-02-admin-meta-carrega.png` — `/admin/meta` como platform admin: **`200`** em
-  4069 ms, "API Oficial da Meta desta instalação", sem 5xx.
+- `regr-01-encaixe-1515-marcado.png` — "Other time" in a **free** slot:
+  Monday 21, 15:15, to Marina: **`201`**, "Marked.", database
+  `21/09 15:15-15:45 confirmed ui user`. The panel measures 468–876 px in a window.
+  900 — Confirm remains achievable.
+- `regr-02-admin-meta-carrega.png` — `/admin/meta` as platform admin: **`200`** on
+  4069 ms, "Official Meta API for this installation", without 5xx.
 
-## Achados — nenhum no código do lote
+## Achados — none in batch code
 
-1. **O contato criado de dentro do painel de marcar demora a aparecer no seletor, e
-   o que a tela mostra enquanto isso é uma escolha ERRADA e plausível.** Ao usar
-   `Criar "<nome>"` em Novo agendamento, o contato é criado (`201`) mas o campo
-   "Quem será atendido" continua exibindo **"Compromisso pessoal, sem cliente"** até
-   a consulta de vínculos voltar — sem nenhuma indicação de carregamento. Medido
-   com o relógio, sob a máquina carregada: clique em "Criar contato" em `+18,5 s`,
-   requisição `contact_id=…` disparada só em `+21,1 s`, respondida em `+21,9 s`,
-   seletor preenchido em `+22,8 s` — **~4 s de janela**. Com o ambiente saudável
-   (Realtime parado) a janela caiu para menos de 1,5 s e **não consegui produzir um
-   agendamento sem cliente**: as duas tentativas em que confirmei logo depois
-   gravaram o contato certo (`contato=Rita Bastos`, `contato=Vera Lins`). Então o
-   que está medido é o **estado exibido**, não um desfecho errado — mas a
-   combinação "sem estado de carregamento" + "a opção de reserva é uma escolha
-   legítima do negócio" é a família do controle decorativo, e com o #867 ligado o
-   preço de errar subiu: horário sem contato não faz ninguém virar cliente, em
-   silêncio. `components/agenda/VinculoDaMarcacao.tsx`, **não tocado pelo lote**
-   (`git log` do intervalo `merge-base..HEAD` nesse arquivo: vazio).
-2. **Todo agendamento gera um `crm.activity_write_failed` em `event_log`.** Payload:
-   `{"erro":null,"origem":"agenda (sem negócio aberto para ancorar)","activity_type":"appointment_scheduled"}`.
-   Contatos criados direto na Agenda não têm negócio aberto, e a atividade de
-   timeline não encontra âncora. Anterior ao lote e independente da regra nova (as
-   linhas aparecem com a regra desligada).
+1. **The contact created from within the dial panel takes time to appear in the selector, and
+   what the screen shows in the meantime is a WRONG and plausible choice.** When using
+   `Criar "<nome>"` in New Schedule, the contact is created (`201`) but the field
+   "Who will be served" continues to display **"Personal appointment, no client"** until
+   the link query returns — without any indication of loading. Measured
+with the watch, under the loaded machine: click "Create contact" at `+18,5 s`,
+request `contact_id=…` triggered only on `+21,1 s`, answered on `+21,9 s`,
+selector filled in `+22,8 s` — **~4 s window**. With a healthy environment
+(Realtime stopped) the window dropped to less than 1.5 s and **I couldn't produce a
+scheduling without a client**: the two attempts in which I confirmed shortly after
+recorded the right contact (`contato=Rita Bastos`, `contato=Vera Lins`). So the
+What is measured is the **displayed state**, not a wrong outcome — but the
+combination "no charging state" + "reservation option is a choice
+legitimate business" is the decorative control family, and with #867 on the
+the price of making mistakes has gone up: contactless hours don't make anyone become a customer, in
+silence. `components/agenda/VinculoDaMarcacao.tsx`, **not touched by lot**
+(`git log` from range `merge-base..HEAD` in this file: empty).
+2. **Every schedule generates a `crm.activity_write_failed` in `event_log`.** Payload:
+`{"erro":null,"origem":"agenda (sem negócio aberto para ancorar)","activity_type":"appointment_scheduled"}`.
+Contacts created directly in the Address Book do not have an open deal, and the contact activity
+timeline finds no anchor. Prior to the batch and independent of the new rule (the
+   rows appear with the rule turned off).
 
-## O que estas imagens NÃO provam
+## What these images DO NOT prove
 
-- Google Agenda real (OAuth, sincronização, evento vindo do Google): a ocupação e o
-  título foram semeados por SQL, declarado em `897-preparo-google-do-dono.sql`.
-- **Realtime**: o contêiner foi parado no meio da rodada (ver o ambiente, acima).
-  Nenhuma tela aqui depende de entrega ao vivo.
-- **O funil "de clientes"** do #867 (`crm_pipelines.is_client_pipeline`): a coluna
-  existe no baseline, nenhum funil foi marcado e nenhum negócio foi criado por essa
-  via. Não exercitado.
-- `manager`, `viewer` e acompanhamento de suporte: só `admin` e `agent`.
-- O caminho do agente de IA (ferramenta MCP) sobre a regra nova.
-- A recusa do SERVIDOR ao `agent` que tentasse ligar a regra: provado só o gate da
-  tela (interruptor desabilitado) e o não-efeito no banco; `fn_definir_cliente_pela_agenda`
-  não foi chamada diretamente com o token dela.
-- WhatsApp, IA e e-mail transacional (Resend): ausentes de propósito.
+- Google Actual calendar (OAuth, synchronization, event coming from Google): occupancy and
+title were seeded by SQL, declared at `897-preparo-google-do-dono.sql`.
+- **Realtime**: the container was stopped in the middle of the round (see the environment, above).
+No screens here rely on live delivery.
+- **The "customer" pipeline** of #867 (`crm_pipelines.is_client_pipeline`): the column
+exists in the baseline, no pipeline was marked and no deals were created by this
+via. Not exercised.
+- `manager`, `viewer` and support follow-up: `admin` and `agent` only.
+- The path of the AI agent (tool MCP) over the new rule.
+- The SERVER's refusal to `agent` trying to connect the rule: only the gate of the
+screen (switch disabled) and no effect on the bench; `fn_definir_cliente_pela_agenda`
+it was not called directly with her token.
+- WhatsApp, AI and transactional email (Resend): absent on purpose.

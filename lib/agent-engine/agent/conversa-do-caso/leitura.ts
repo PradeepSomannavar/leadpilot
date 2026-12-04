@@ -1,4 +1,4 @@
-/** AS CONSULTAS DA CONVERSA DO CASO — o que a IA lê antes de responder à equipe. */
+
 import type pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -46,7 +46,7 @@ export async function lerEventosDoCaso(
   db: pg.Pool,
   organizationId: string,
   caseId: string,
-  limite = 30,
+  limit = 30,
 ): Promise<EventoDoCaso[]> {
   const { rows } = await db.query<{
     kind: string;
@@ -63,11 +63,11 @@ export async function lerEventosDoCaso(
       where organization_id = $1 and case_id = $2
       order by created_at asc
       limit $3`,
-    [organizationId, caseId, limite],
+    [organizationId, caseId, limit],
   );
   return rows.map((r) => ({
-    // Rótulo humano, nunca o enum cru: quem lê a resposta é uma pessoa, e o
-    // modelo que lê `human_replied` inventa o que aquilo significa.
+
+
     rotulo: caseEventLabel({
       kind: r.kind,
       actor_kind: r.actor_kind,
@@ -80,10 +80,7 @@ export async function lerEventosDoCaso(
   }));
 }
 
-/**
- * As mensagens pela FRONTEIRA DO CASO — a janela congelada na abertura, mais o
- * que veio depois, marcado como tal.
- */
+
 export async function lerConversaDoCaso(
   db: pg.Pool,
   organizationId: string,
@@ -92,10 +89,7 @@ export async function lerConversaDoCaso(
     serviceRevision: number | null;
     abertoEm: string;
     limite: number;
-    /**
-     * Quem responde vê as fotos (9108)? A persona do agente do caso segue a
-     * opção dele; a persona padrão da organização vê.
-     */
+
     verImagens: boolean;
   },
 ): Promise<{ origem: FalaDaConversa[]; depois: FalaDaConversa[] }> {
@@ -113,21 +107,21 @@ export async function lerConversaDoCaso(
       limit $4`,
     [organizationId, input.conversationId, input.serviceRevision, input.limite, input.abertoEm],
   );
-  const falas = rows.reverse().map((r) => ({
+  const utterances = rows.reverse().map((r) => ({
     de: (r.direction === "inbound" ? "cliente" : "nos") as FalaDaConversa["de"],
     quando: r.sent_at ? new Date(r.sent_at).toISOString() : input.abertoEm,
-    // `corpoDaMensagem` já embute transcrição e descrição de mídia. Reescrever a
-    // regra aqui daria dois donos para "o que o modelo lê de um áudio".
+
+
     texto: corpoDaMensagem(r, input.verImagens),
     depois: r.depois_da_abertura,
   }));
   return {
-    origem: falas.filter((f) => !f.depois).map(({ depois: _d, ...f }) => f),
-    depois: falas.filter((f) => f.depois).map(({ depois: _d, ...f }) => f),
+    origem: utterances.filter((f) => !f.depois).map(({ depois: _d, ...f }) => f),
+    depois: utterances.filter((f) => f.depois).map(({ depois: _d, ...f }) => f),
   };
 }
 
-/** O checkpoint DESTA conversa — `conversation_id` explícito. */
+
 export async function lerMemoriaDoAtendimento(
   db: pg.Pool,
   organizationId: string,
@@ -149,34 +143,34 @@ export async function lerMemoriaDoAtendimento(
   );
   const r = rows[0];
   if (r === undefined) return null;
-  const lista = (v: unknown): string[] =>
+  const list = (v: unknown): string[] =>
     Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x : JSON.stringify(x))) : [];
   return {
-    compromissos: lista(r.commitments),
-    objecoes: lista(r.objections),
+    compromissos: list(r.commitments),
+    objecoes: list(r.objections),
     proximaAcao: r.next_action,
     resumo: r.rolling_summary,
   };
 }
 
-/** O que a EQUIPE já decidiu, em prosa — a mesma leitura que o turno usa. */
+
 export async function lerDecisoesDaEquipe(
   admin: SupabaseClient,
   organizationId: string,
   conversationId: string,
 ): Promise<string> {
-  const continuidade = await lerContinuidadeHumana(admin, organizationId, conversationId);
-  return continuidade.resumo;
+  const continuity = await lerContinuidadeHumana(admin, organizationId, conversationId);
+  return continuity.resumo;
 }
 
-/** As 5 falas congeladas no `context_snapshot` quando o caso foi aberto. */
+
 export function falasDoSnapshot(
   snapshot: Record<string, unknown> | null,
-  abertoEm: string,
+  openIn: string,
 ): FalaDaConversa[] {
-  const bruto = snapshot?.last_messages;
-  if (!Array.isArray(bruto)) return [];
-  return bruto.flatMap((m): FalaDaConversa[] => {
+  const raw = snapshot?.last_messages;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((m): FalaDaConversa[] => {
     if (typeof m !== "object" || m === null) return [];
     const r = m as Record<string, unknown>;
     const texto = typeof r.body === "string" ? r.body : null;
@@ -184,7 +178,7 @@ export function falasDoSnapshot(
     return [
       {
         de: r.direction === "inbound" ? "cliente" : "nos",
-        quando: instanteDoBanco(r.sent_at) ?? abertoEm,
+        quando: instanteDoBanco(r.sent_at) ?? openIn,
         texto,
       },
     ];

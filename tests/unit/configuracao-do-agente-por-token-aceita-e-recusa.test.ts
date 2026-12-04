@@ -23,27 +23,27 @@ const ORG_DO_TOKEN = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const AGENT = "33333333-3333-4333-8333-333333333333";
 const VERSION = "44444444-4444-4444-8444-444444444444";
 
-/** `eq` registra os filtros: é assim que se prova que a org veio do token. */
-const filtros: [string, unknown][] = [];
 
-function supabaseVazio() {
+const filters: [string, unknown][] = [];
+
+function supabaseEmpty() {
   const n: Record<string, unknown> = {};
   n.from = () => n;
   n.select = () => n;
-  n.eq = (coluna: string, valor: unknown) => {
-    filtros.push([coluna, valor]);
+  n.eq = (column: string, value: unknown) => {
+    filters.push([column, value]);
     return n;
   };
   n.maybeSingle = async () => ({ data: null, error: null });
   return n;
 }
 
-function token(cenarios: { scopes: string[]; role: string }): void {
+function token(scenarios: { scopes: string[]; role: string }): void {
   vi.mocked(validateBearerToken).mockResolvedValue({
     organizationId: ORG_DO_TOKEN,
-    scopes: cenarios.scopes,
-    role: cenarios.role,
-    actor: { type: "api_token", id: "tok-1", role: cenarios.role },
+    scopes: scenarios.scopes,
+    role: scenarios.role,
+    actor: { type: "api_token", id: "tok-1", role: scenarios.role },
     apiTokenId: "tok-1",
   } as never);
 }
@@ -59,7 +59,7 @@ async function get(headers?: Record<string, string>): Promise<Response> {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  filtros.length = 0;
+  filters.length = 0;
   vi.mocked(requireRole).mockResolvedValue({
     ok: false,
     response: new Response(JSON.stringify({ error: { code: "unauthenticated" } }), {
@@ -74,63 +74,63 @@ beforeEach(() => {
     actor: { type: "api_token", id: "tok-1", role: "admin" },
     apiTokenId: "tok-1",
   } as never);
-  vi.mocked(createAdminClient).mockReturnValue(supabaseVazio() as never);
+  vi.mocked(createAdminClient).mockReturnValue(supabaseEmpty() as never);
 });
 
-describe("configurar o agente por token (issue #2052)", () => {
-  it("aceita Bearer com config:read e papel admin, e filtra a org pela linha do token", async () => {
+describe("configure the agent by token (issue #2052)", () => {
+  it("accepts Bearer with config:read and admin role, and filters the org by the token line", async () => {
     token({ scopes: ["config:read"], role: "admin" });
 
-    const res = await get({ authorization: "Bearer dsk_abc_def" });
+    const response = await get({ authorization: "Bearer dsk_abc_def" });
 
-    // Passou pela auth e chegou ao banco: 404 = o supabase devolveu vazio.
-    // 401/403 aqui seriam a porta fechada que a issue denuncia.
-    expect(res.status).toBe(404);
+
+
+    expect(response.status).toBe(404);
     expect(validateBearerToken).toHaveBeenCalledWith(
       expect.stringMatching(/^Bearer dsk_abc_def$/),
     );
-    // A sessão não é consultada quando há Bearer.
+
     expect(requireRole).not.toHaveBeenCalled();
-    // organization_id vem do TOKEN, nunca do path nem de query.
-    expect(filtros).toContainEqual(["organization_id", ORG_DO_TOKEN]);
+
+    expect(filters).toContainEqual(["organization_id", ORG_DO_TOKEN]);
   });
 
-  it("recusa token sem o escopo exigido (403)", async () => {
+  it("refuses token without required scope (403)", async () => {
     token({ scopes: ["mcp:write"], role: "admin" });
 
-    const res = await get({ authorization: "Bearer dsk_abc_def" });
+    const response = await get({ authorization: "Bearer dsk_abc_def" });
 
-    expect(res.status).toBe(403);
-    expect((await res.json()).error.code).toBe("forbidden_role");
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("forbidden_role");
   });
 
-  it("recusa token com o escopo mas papel abaixo do mínimo (403)", async () => {
-    // `tokenRole: "admin"`: configuração não é poder de gerente para quem
-    // entra por token, mesmo que a sessão de gerente leia a mesma rota.
+  it("refuses token with scope but role below minimum (403)", async () => {
+
+
     token({ scopes: ["config:read"], role: "manager" });
 
-    const res = await get({ authorization: "Bearer dsk_abc_def" });
+    const response = await get({ authorization: "Bearer dsk_abc_def" });
 
-    expect(res.status).toBe(403);
+    expect(response.status).toBe(403);
     expect(requireRole).not.toHaveBeenCalled();
   });
 
-  it("recusa token inválido com 401 e não cai na sessão", async () => {
+  it("refuses invalid token with 401 and does not drop the session", async () => {
     const { McpAuthError } = await import("@/lib/mcp/auth");
     vi.mocked(validateBearerToken).mockRejectedValue(
       new McpAuthError(-32001, 401, "Token inválido."),
     );
 
-    const res = await get({ authorization: "Bearer dsk_ruim_ruim" });
+    const response = await get({ authorization: "Bearer dsk_ruim_ruim" });
 
-    expect(res.status).toBe(401);
+    expect(response.status).toBe(401);
     expect(requireRole).not.toHaveBeenCalled();
   });
 
-  it("sem Authorization continua na sessão: 401 quando não há sessão", async () => {
-    const res = await get();
+  it("without Authorization continues in the session: 401 when there is no session", async () => {
+    const response = await get();
 
-    expect(res.status).toBe(401);
+    expect(response.status).toBe(401);
     expect(validateBearerToken).not.toHaveBeenCalled();
     expect(requireRole).toHaveBeenCalled();
   });
@@ -138,17 +138,17 @@ describe("configurar o agente por token (issue #2052)", () => {
 
 const BEARER = { authorization: "Bearer dsk_abc_def", "content-type": "application/json" };
 
-type Porta = { nome: string; chamar: () => Promise<Response> };
+type Port = { nome: string; chamar: () => Promise<Response> };
 
-function req(caminho: string, method: string, body?: unknown): NextRequest {
-  return new NextRequest(`http://localhost/api/v1/ai/agents/${AGENT}${caminho}`, {
+function req(path: string, method: string, body?: unknown): NextRequest {
+  return new NextRequest(`http://localhost/api/v1/ai/agents/${AGENT}${path}`, {
     method,
     headers: BEARER,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
 
-const PORTAS_DE_ESCRITA: Porta[] = [
+const PORTAS_OF_WRITE: Port[] = [
   {
     nome: "PATCH /agents/:id (pausar, alterar)",
     chamar: async () => {
@@ -194,7 +194,7 @@ const PORTAS_DE_ESCRITA: Porta[] = [
   },
 ];
 
-const PORTAS_DE_LEITURA: Porta[] = [
+const PORTAS_OF_READING: Port[] = [
   {
     nome: "GET /agents/:id",
     chamar: async () => {
@@ -205,87 +205,87 @@ const PORTAS_DE_LEITURA: Porta[] = [
   { nome: "GET /agents/:id/versions/:vid", chamar: () => get({ authorization: "Bearer dsk_abc_def" }) },
 ];
 
-describe("token que JÁ existe não ganha poder de configuração (decisão do PR #2194)", () => {
-  it.each(PORTAS_DE_ESCRITA)("$nome: mcp:write + role:admin → 403", async ({ chamar }) => {
+describe("token that ALREADY exists does not gain configuration power (PR decision #2194)", () => {
+  it.each(PORTAS_OF_WRITE)("$name: mcp:write + role:admin → 403", async ({ chamar: call }) => {
     token({ scopes: ["mcp:read", "mcp:write", "role:admin"], role: "admin" });
 
-    const res = await chamar();
+    const response = await call();
 
-    expect(res.status).toBe(403);
-    expect((await res.json()).error.code).toBe("forbidden_role");
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("forbidden_role");
     expect(validateBearerToken).toHaveBeenCalled();
     expect(requireRole).not.toHaveBeenCalled();
-    // Recusado antes do banco: nada foi lido nem gravado.
-    expect(filtros).toEqual([]);
+
+    expect(filters).toEqual([]);
   });
 
-  it.each(PORTAS_DE_LEITURA)("$nome: mcp:read + role:admin → 403", async ({ chamar }) => {
+  it.each(PORTAS_OF_READING)("$name: mcp:read + role:admin → 403", async ({ chamar: call }) => {
     token({ scopes: ["mcp:read", "mcp:write", "role:admin"], role: "admin" });
 
-    const res = await chamar();
+    const response = await call();
 
-    expect(res.status).toBe(403);
-    expect(filtros).toEqual([]);
+    expect(response.status).toBe(403);
+    expect(filters).toEqual([]);
   });
 
-  it.each(PORTAS_DE_ESCRITA)("$nome: config:write sem papel admin → 403", async ({ chamar }) => {
+  it.each(PORTAS_OF_WRITE)("$name: config:write paperless admin → 403", async ({ chamar: call }) => {
     token({ scopes: ["config:write", "role:manager"], role: "manager" });
 
-    const res = await chamar();
+    const response = await call();
 
-    expect(res.status).toBe(403);
-    expect(filtros).toEqual([]);
+    expect(response.status).toBe(403);
+    expect(filters).toEqual([]);
   });
 });
 
-describe("config:read não escreve; config:write passa da auth", () => {
-  it.each(PORTAS_DE_ESCRITA)("$nome: config:read + role:admin → 403", async ({ chamar }) => {
+describe("config:read does not write; config:write passes auth", () => {
+  it.each(PORTAS_OF_WRITE)("$name: config:read + role:admin → 403", async ({ chamar: call }) => {
     token({ scopes: ["config:read", "role:admin"], role: "admin" });
 
-    const res = await chamar();
+    const response = await call();
 
-    expect(res.status).toBe(403);
-    expect((await res.json()).error.code).toBe("forbidden_role");
-    expect(filtros).toEqual([]);
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("forbidden_role");
+    expect(filters).toEqual([]);
   });
 
-  it.each(PORTAS_DE_ESCRITA)("$nome: config:write + role:admin passa da auth", async ({ chamar }) => {
+  it.each(PORTAS_OF_WRITE)("$name: config:write + role:admin passes auth", async ({ chamar: call }) => {
     token({ scopes: ["config:write", "role:admin"], role: "admin" });
 
-    const res = await chamar();
+    const response = await call();
 
-    // Depois da auth vem o banco vazio (404) ou a validação do corpo (422):
-    // qualquer coisa, menos a porta fechada.
-    expect([401, 403]).not.toContain(res.status);
+
+
+    expect([401, 403]).not.toContain(response.status);
     expect(requireRole).not.toHaveBeenCalled();
   });
 });
 
-describe("token NOVO com config:write pausa o agente, e a auditoria nomeia o token", () => {
-  it("PATCH paused_at por token → 200, UPDATE na org do token, audit ai_agent.paused com o id do token", async () => {
+describe("NEW token with config:write pauses the agent, and audit names the token", () => {
+  it("PATCH paused_at per token → 200, UPDATE on token org, audit ai_agent.paused with token id", async () => {
     token({ scopes: ["config:write", "role:admin"], role: "admin" });
-    const gravado: Record<string, unknown>[] = [];
-    const existente = { id: AGENT, organization_id: ORG_DO_TOKEN, published_version_id: null, config: {} };
+    const recorded: Record<string, unknown>[] = [];
+    const existing = { id: AGENT, organization_id: ORG_DO_TOKEN, published_version_id: null, config: {} };
     const n: Record<string, unknown> = {};
     n.from = () => n;
     n.select = () => n;
-    n.eq = (coluna: string, valor: unknown) => {
-      filtros.push([coluna, valor]);
+    n.eq = (column: string, value: unknown) => {
+      filters.push([column, value]);
       return n;
     };
     n.update = (payload: Record<string, unknown>) => {
-      gravado.push(payload);
+      recorded.push(payload);
       return n;
     };
-    n.maybeSingle = async () => ({ data: existente, error: null });
-    n.single = async () => ({ data: { ...existente, ...gravado[0] }, error: null });
+    n.maybeSingle = async () => ({ data: existing, error: null });
+    n.single = async () => ({ data: { ...existing, ...recorded[0] }, error: null });
     vi.mocked(createAdminClient).mockReturnValue(n as never);
 
-    const res = await PORTAS_DE_ESCRITA[0]!.chamar();
+    const response = await PORTAS_OF_WRITE[0]!.chamar();
 
-    expect(res.status).toBe(200);
-    expect(gravado).toEqual([{ paused_at: "2026-10-05T12:00:00.000Z" }]);
-    expect(filtros).toContainEqual(["organization_id", ORG_DO_TOKEN]);
+    expect(response.status).toBe(200);
+    expect(recorded).toEqual([{ paused_at: "2026-10-05T12:00:00.000Z" }]);
+    expect(filters).toContainEqual(["organization_id", ORG_DO_TOKEN]);
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "ai_agent.paused",

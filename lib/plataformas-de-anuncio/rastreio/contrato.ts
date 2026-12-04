@@ -18,8 +18,8 @@ export type LinkInput = z.infer<typeof linkSchema>;
 export type LinkRastreavel = LinkInput & { id: string; organization_id: string };
 export type MetricasLink = { link_id: string; clicks: number; contacts: number; leads: number };
 
-export function mensagemComRef(texto: string): string {
-  return `${textoSemRef(texto)
+export function mensagemComRef(text: string): string {
+  return `${textoSemRef(text)
     .replace(/\[ref:[^\]]*\]/g, "")
     .trim()} [ref:{token}]`;
 }
@@ -35,7 +35,7 @@ export function utmsDoLink(
     ...utm,
   };
 }
-// Auto-tagging preserva gclid/gbraid/wbraid; não inventamos macros sem suporte do Google.
+
 export const SUFIXO_GOOGLE =
   "utm_source=google&utm_medium=cpc&utm_campaign={campaignid}&utm_content={creative}&utm_term={keyword}&google_campaign_id={campaignid}&google_adgroup_id={adgroupid}&google_ad_id={creative}";
 export const MODELO_GOOGLE = `{lpurl}?${SUFIXO_GOOGLE}`;

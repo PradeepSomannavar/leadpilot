@@ -3,7 +3,6 @@
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 
 import { useT } from "@/hooks/i18n/useT";
-/** UM MATERIAL DO ACERVO. */
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -28,7 +27,7 @@ import {
 } from "@/lib/ai/rag/tipos-de-fonte";
 import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
 
-const ICONE_POR_TIPO: Record<string, typeof HelpCircle> = {
+const ICON_BY_TYPE: Record<string, typeof HelpCircle> = {
   faq: HelpCircle,
   documento: FileText,
   conversas: MessageSquare,
@@ -37,9 +36,7 @@ const ICONE_POR_TIPO: Record<string, typeof HelpCircle> = {
 
 interface Props {
   source: SourceRow;
-  /** Nomes dos assistentes que consultam este material. */
   usadoPor: string[];
-  /** Endereço da LEITURA do material (`/app/ai/knowledge/sources/[id]`). */
   href?: string;
   onReindex: () => void;
   onArquivar: () => void;
@@ -49,8 +46,8 @@ interface Props {
 
 function formatRelative(
   iso: string | null,
-  tagDoIdioma: string,
-  t: (texto: string) => string = (texto) => texto,
+  tagOfLanguage: string,
+  t: (text: string) => string = (textLocal) => textLocal,
 ): string {
   if (!iso) return t("never");
   const then = new Date(iso).getTime();
@@ -62,32 +59,32 @@ function formatRelative(
   if (diffHr < 24) return `${diffHr} h ago`;
   const diffDay = Math.floor(diffHr / 24);
   if (diffDay < 30) return `${diffDay} d ago`;
-  return new Date(iso).toLocaleDateString(tagDoIdioma);
+  return new Date(iso).toLocaleDateString(tagOfLanguage);
 }
 
 export function KnowledgeSourceCard({
   source,
-  usadoPor,
+  usadoPor: usedBy,
   href,
   onReindex,
-  onArquivar,
-  onMudou,
+  onArquivar: onArchive,
+  onMudou: onChanged,
   isReindexing,
 }: Props) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
-  const [vendoTrechos, setVendoTrechos] = useState(false);
-  const [editando, setEditando] = useState(false);
+  const tagOfLanguageLocal = useTagDeIdioma();
+  const [viewingExcerpts, setViewingExcerpts] = useState(false);
+  const [editing, setEditing] = useState(false);
 
-  const tipo = canonizarTipoDeFonte(source.source_type) ?? "faq";
-  const meta = TIPO_DE_FONTE_POR_ID.get(tipo);
-  const Icon = ICONE_POR_TIPO[tipo] ?? BookOpen;
+  const typeLocal = canonizarTipoDeFonte(source.source_type) ?? "faq";
+  const meta = TIPO_DE_FONTE_POR_ID.get(typeLocal);
+  const Icon = ICON_BY_TYPE[typeLocal] ?? BookOpen;
 
   const derived = deriveBadgeStatus(source);
-  const arquivado = derived === "archived";
-  const mostraErro =
+  const archived = derived === "archived";
+  const showsError =
     (derived === "failed" || derived === "sem_credencial") && source.last_index_error;
-  const temTrechos = (source.chunks_count ?? 0) > 0;
+  const hasExcerpts = (source.chunks_count ?? 0) > 0;
 
   return (
     <Card className="flex h-full flex-col" data-testid={`material-${source.id}`}>
@@ -96,8 +93,6 @@ export function KnowledgeSourceCard({
           <div className="flex items-center gap-2">
             <Icon className="h-5 w-5 shrink-0 text-accent" aria-hidden />
             <CardTitle className="text-base">
-              {/* O nome é a porta mais óbvia para ler o material: quem olha a
-                  grade clica no título antes de procurar um botão. */}
               {href ? (
                 <Link
                   href={href}
@@ -121,29 +116,27 @@ export function KnowledgeSourceCard({
       <CardContent className="flex-1 space-y-2 text-sm">
         <div className="flex items-baseline justify-between">
           <span className="text-text-muted">{t("Prepared")}</span>
-          <span>{formatRelative(source.last_indexed_at, tagDoIdioma, t)}</span>
+          <span>{formatRelative(source.last_indexed_at, tagOfLanguageLocal, t)}</span>
         </div>
         <div className="flex items-baseline justify-between">
           <span className="text-text-muted">{t("Snippets the agent finds")}</span>
           <span data-testid={`material-trechos-${source.id}`}>{source.chunks_count ?? 0}</span>
         </div>
 
-        {/* Quem usa este material. Sem isto, arquivar é um tiro no escuro: não dá
-            para saber quantos assistentes param de saber daquilo. */}
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-text-muted">{t("Looked up by")}</span>
           <span className="text-right">
-            {usadoPor.length === 0 ? (
+            {usedBy.length === 0 ? (
               <span className="text-warning-fg" data-testid={`material-orfao-${source.id}`}>
                 {t("no assistant yet")}
               </span>
             ) : (
-              usadoPor.join(", ")
+              usedBy.join(", ")
             )}
           </span>
         </div>
 
-        {mostraErro ? (
+        {showsError ? (
           <details className="rounded-md border border-error-bg bg-error-bg/30 p-2 text-xs text-error-fg">
             <summary className="cursor-pointer font-medium">{t("Why it wasn't included")}</summary>
             <p className="mt-1 whitespace-pre-wrap break-words">{source.last_index_error}</p>
@@ -155,7 +148,7 @@ export function KnowledgeSourceCard({
         <Button
           variant="secondary"
           size="sm"
-          disabled={arquivado || isReindexing}
+          disabled={archived || isReindexing}
           onClick={onReindex}
           data-testid={`material-reindexar-${source.id}`}
         >
@@ -166,9 +159,6 @@ export function KnowledgeSourceCard({
           {isReindexing ? t("Preparing…") : t("Prepare again")}
         </Button>
 
-        {/* ABRIR O MATERIAL — ler o que está guardado nele. Fica ANTES de "Ver o
-            que ele aprendeu" porque a pergunta da tela é "o que tem neste
-            material?", e os trechos do índice respondem outra pergunta. */}
         {href ? (
           <Button variant="ghost" size="sm" asChild>
             <Link href={href} data-testid={`material-abrir-${source.id}`}>
@@ -178,59 +168,54 @@ export function KnowledgeSourceCard({
           </Button>
         ) : null}
 
-        {temTrechos ? (
+        {hasExcerpts ? (
           <>
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setVendoTrechos(true)}
+              onClick={() => setViewingExcerpts(true)}
               data-testid={`material-ver-${source.id}`}
             >
               {t("See what it learned")}
             </Button>
-            {/* Montado só quando aberto: o diálogo faz `useQuery`, e mantê-lo
-                no ar fechado custa um observer por cartão numa tela que lista
-                dezenas deles. */}
-            {vendoTrechos ? (
+            {viewingExcerpts ? (
               <TrechosDoMaterialDialog
                 sourceId={source.id}
                 nome={source.name}
                 aberto
-                onFechar={() => setVendoTrechos(false)}
+                onFechar={() => setViewingExcerpts(false)}
               />
             ) : null}
           </>
         ) : null}
 
-        {/* A ação nasce do TIPO: só quem guarda pergunta/resposta tem o que
-            editar no editor de FAQ. Um documento (texto corrido) não tem. */}
-        {ePerguntaEResposta(tipo) && !arquivado ? (
+        {ePerguntaEResposta(typeLocal) && !archived ? (
           <>
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setEditando(true)}
+              onClick={() => setEditing(true)}
               data-testid={`material-editar-${source.id}`}
             >
               {t("Edit content")}
             </Button>
-            {editando ? (
+            {editing ? (
               <EditarFaqDialog
                 sourceId={source.id}
                 nome={source.name}
                 aberto
-                onFechar={() => setEditando(false)}
-                onSalvo={onMudou}
+                onFechar={() => setEditing(false)}
+                onSalvo={onChanged}
               />
             ) : null}
           </>
         ) : null}
 
-        {!arquivado ? (
+        {!archived ? (
           <Button
             variant="ghost"
             size="sm"
-            onClick={onArquivar}
+            onClick={onArchive}
             data-testid={`material-arquivar-${source.id}`}
           >
             <Trash2 className="mr-2 h-3.5 w-3.5" aria-hidden />

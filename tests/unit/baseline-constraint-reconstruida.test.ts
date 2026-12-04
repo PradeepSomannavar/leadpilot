@@ -5,43 +5,43 @@ import { describe, expect, it } from "vitest";
 
 const BASELINE = join(process.cwd(), "supabase", "baseline.sql");
 
-/** Nomes de constraint em cada `add constraint <nome>`, na ordem do arquivo. */
-function constraintsAdicionadas(sql: string): string[] {
+
+function constraintsAdded(sql: string): string[] {
   return [...sql.matchAll(/add\s+constraint\s+([a-z0-9_]+)/gi)]
     .map((m) => m[1])
-    .filter((nome): nome is string => nome !== undefined)
-    .map((nome) => nome.toLowerCase());
+    .filter((name): name is string => name !== undefined)
+    .map((name) => name.toLowerCase());
 }
 
-describe("baseline.sql — uma constraint, um bloco", () => {
+describe("baseline.sql — one constraint, one block", () => {
   const sql = readFileSync(BASELINE, "utf8");
 
-  it("nenhuma constraint é adicionada mais de uma vez", () => {
-    const contagem = new Map<string, number>();
-    for (const nome of constraintsAdicionadas(sql)) {
-      contagem.set(nome, (contagem.get(nome) ?? 0) + 1);
+  it("no constraint is added more than once", () => {
+    const count = new Map<string, number>();
+    for (const name of constraintsAdded(sql)) {
+      count.set(name, (count.get(name) ?? 0) + 1);
     }
 
-    const repetidas = [...contagem.entries()]
+    const repeated = [...count.entries()]
       .filter(([, n]) => n > 1)
-      .map(([nome, n]) => `${nome} (${n}×)`);
+      .map(([name, n]) => `${name} (${n}×)`);
 
     expect(
-      repetidas,
-      `Constraint reconstruída em mais de um bloco do baseline.sql: ${repetidas.join(", ")}.\n` +
+      repeated,
+      `Constraint reconstruída em mais de um bloco do baseline.sql: ${repeated.join(", ")}.\n` +
         "Num banco com dados do vocabulário mais novo, os blocos antigos falham ao re-aplicar\n" +
         "(update.sh) e a tabela fica sem constraint entre o drop e o add que funciona.\n" +
         "Deixe UM bloco só, com o vocabulário final, e comente os demais.",
     ).toEqual([]);
   });
 
-  it("o instrumento enxerga repetição quando ela existe", () => {
-    // Controle negativo: sem isto, um regex quebrado faria o teste acima passar
-    // para sempre — verde por não medir nada.
-    const falso =
+  it("the instrument sees repetition when it exists", () => {
+
+
+    const falseValue =
       "alter table t add constraint c_check check (k in ('a'));\n" +
       "alter table t add constraint c_check check (k in ('a','b'));\n";
-    const nomes = constraintsAdicionadas(falso);
-    expect(nomes).toEqual(["c_check", "c_check"]);
+    const names = constraintsAdded(falseValue);
+    expect(names).toEqual(["c_check", "c_check"]);
   });
 });

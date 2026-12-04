@@ -11,20 +11,20 @@ import {
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-/** Client falso que conta as idas ao banco — é o que mede o cache. */
-function fakeDb(linha: Record<string, unknown> | null) {
-  let leituras = 0;
+
+function fakeDb(row: Record<string, unknown> | null) {
+  let readings = 0;
   const builder = {
     select: () => builder,
     eq: () => builder,
     maybeSingle: async () => {
-      leituras += 1;
-      return { data: linha, error: null };
+      readings += 1;
+      return { data: row, error: null };
     },
   };
   return {
     db: { from: () => builder } as unknown as SupabaseClient,
-    leituras: () => leituras,
+    leituras: () => readings,
   };
 }
 
@@ -32,35 +32,35 @@ beforeEach(() => {
   limparCacheDoNumeroInterno();
 });
 
-describe("ehOChatDoAviso — a regra pura", () => {
+describe("ehOChatDoAviso — the pure rule", () => {
   const cfg = { destino: "+5531998966398", jid: "224466@lid" };
 
-  it("casa o telefone exato", () => {
+  it("home the exact phone number", () => {
     expect(ehOChatDoAviso({ kind: "phone", phone: "+5531998966398", lid: null }, cfg)).toBe(true);
   });
 
-  it("casa a OUTRA grafia do nono dígito — a mesma pessoa, dois cadastros", () => {
+  it("matches the OTHER spelling of the ninth digit — the same person, two records", () => {
     expect(ehOChatDoAviso({ kind: "phone", phone: "+553198966398", lid: null }, cfg)).toBe(true);
   });
 
-  it("não casa outro número", () => {
+  it("does not match another number", () => {
     expect(ehOChatDoAviso({ kind: "phone", phone: "+5511988887777", lid: null }, cfg)).toBe(false);
   });
 
-  it("casa o identificador opaco pelo JID que o transporte resolveu", () => {
+  it("home the identifier opaque by the JID that the transport resolved", () => {
     expect(ehOChatDoAviso({ kind: "lid", phone: null, lid: "224466" }, cfg)).toBe(true);
     expect(ehOChatDoAviso({ kind: "lid", phone: null, lid: "999999" }, cfg)).toBe(false);
   });
 
-  it("sem JID gravado, o identificador opaco NÃO casa — e isso é o buraco declarado", () => {
+  it("without engraved JID, the opaque identifier DOES NOT match — and that is the declared hole", () => {
     expect(
       ehOChatDoAviso({ kind: "lid", phone: null, lid: "224466" }, { destino: "+5531998966398", jid: null }),
     ).toBe(false);
   });
 
-  it("@lid com o telefone alternativo do payload casa pelo telefone, mesmo sem JID", () => {
-    // O transporte resolve o destino por telefone (`<tel>@c.us`): `destino_jid`
-    // nunca vira `@lid`, e o reconhecimento vem do `remoteJidAlt`.
+  it("@lid with the alternative payload phone number via phone, even without JID", () => {
+
+
     expect(
       ehOChatDoAviso({ kind: "lid", phone: "+5531998966398", lid: "224466" }, { destino: "+5531998966398", jid: "5531998966398@c.us" }),
     ).toBe(true);
@@ -69,20 +69,20 @@ describe("ehOChatDoAviso — a regra pura", () => {
     ).toBe(false);
   });
 
-  it("sem configuração nenhuma, nada casa", () => {
+  it("no configuration, nothing home", () => {
     expect(ehOChatDoAviso({ kind: "phone", phone: "+5531998966398", lid: null }, { destino: null, jid: null })).toBe(
       false,
     );
   });
 
-  it("grupo e formato desconhecido nunca casam", () => {
+  it("group and unknown format never marry", () => {
     expect(ehOChatDoAviso({ kind: "group", phone: null, lid: null }, cfg)).toBe(false);
     expect(ehOChatDoAviso({ kind: "unknown", phone: null, lid: null }, cfg)).toBe(false);
   });
 });
 
-describe("lerNumeroInternoDeAviso — a leitura quente", () => {
-  it("A LEITURA IGNORA `ligado`: número configurado é interno mesmo com o aviso pausado", async () => {
+describe("readNumeroInternalOfAviso — the hot read", () => {
+  it("READING IGNORE `ligado`: configured number is internal even with the warning paused", async () => {
     const { db } = fakeDb({ telefone_destino: "+5531998966398", destino_jid: null, ligado: false });
     const cfg = await lerNumeroInternoDeAviso(db, ORG);
     expect(cfg.destino).toBe("+5531998966398");
@@ -91,10 +91,10 @@ describe("lerNumeroInternoDeAviso — a leitura quente", () => {
     );
   });
 
-  it("organização sem configuração devolve vazio e não casa nada", async () => {
+  it("organization without configuration returns empty and matches nothing", async () => {
     const { db } = fakeDb(null);
-    // Os dois campos do #3900 aparecem vazios: sem linha, não há modo nem
-    // equipe para comparar — e "vazio" aqui é o que mantém o corte valendo.
+
+
     expect(await lerNumeroInternoDeAviso(db, ORG)).toEqual({
       destino: null,
       jid: null,
@@ -108,38 +108,38 @@ describe("lerNumeroInternoDeAviso — a leitura quente", () => {
     );
   });
 
-  it("a segunda leitura no mesmo instante NÃO vai ao banco", async () => {
-    // Isto roda em TODO webhook de mensagem. Sem cache, o corte custa uma ida ao
-    // banco por mensagem recebida na instalação inteira.
-    const { db, leituras } = fakeDb({ telefone_destino: "+5531998966398", destino_jid: null });
+  it("the second reading at the same time DOES NOT go to the bank", async () => {
+
+
+    const { db, leituras: readings } = fakeDb({ telefone_destino: "+5531998966398", destino_jid: null });
     await lerNumeroInternoDeAviso(db, ORG);
     await lerNumeroInternoDeAviso(db, ORG);
-    expect(leituras()).toBe(1);
+    expect(readings()).toBe(1);
   });
 
-  it("o cache expira em 30 s — trocar o número não leva meia hora para valer", async () => {
-    const { db, leituras } = fakeDb({ telefone_destino: "+5531998966398", destino_jid: null });
+  it("the cache expires in 30 s — changing the number doesn't take half an hour to do it", async () => {
+    const { db, leituras: readings } = fakeDb({ telefone_destino: "+5531998966398", destino_jid: null });
     const base = Date.now();
-    const relogio = vi.spyOn(Date, "now");
-    relogio.mockReturnValue(base);
+    const clock = vi.spyOn(Date, "now");
+    clock.mockReturnValue(base);
     await lerNumeroInternoDeAviso(db, ORG);
-    relogio.mockReturnValue(base + TTL_DO_CACHE_MS - 1);
+    clock.mockReturnValue(base + TTL_DO_CACHE_MS - 1);
     await lerNumeroInternoDeAviso(db, ORG);
-    expect(leituras(), "o cache expirou cedo demais").toBe(1);
-    relogio.mockReturnValue(base + TTL_DO_CACHE_MS + 1);
+    expect(readings(), "o cache expirou cedo demais").toBe(1);
+    clock.mockReturnValue(base + TTL_DO_CACHE_MS + 1);
     await lerNumeroInternoDeAviso(db, ORG);
-    expect(leituras(), "o cache não expirou — número trocado continuaria valendo").toBe(2);
-    relogio.mockRestore();
+    expect(readings(), "o cache não expirou — número trocado continuaria valendo").toBe(2);
+    clock.mockRestore();
   });
 
-  it("o cache é POR ORGANIZAÇÃO — o número de uma não responde pela outra", async () => {
-    const { db, leituras } = fakeDb({ telefone_destino: "+5531998966398", destino_jid: null });
+  it("the cache is BY ORGANIZATION — the number of one does not account for the other", async () => {
+    const { db, leituras: readings } = fakeDb({ telefone_destino: "+5531998966398", destino_jid: null });
     await lerNumeroInternoDeAviso(db, ORG);
     await lerNumeroInternoDeAviso(db, "22222222-2222-4222-8222-222222222222");
-    expect(leituras()).toBe(2);
+    expect(readings()).toBe(2);
   });
 
-  it("falha de leitura NÃO vira `é interno` — o desfecho seguro é a mensagem passar", async () => {
+  it("read failure does NOT become `é interno` — the safe outcome is for the message to pass", async () => {
     const builder = {
       select: () => builder,
       eq: () => builder,

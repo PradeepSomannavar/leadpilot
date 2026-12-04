@@ -16,7 +16,7 @@ beforeAll(() => {
 
 afterAll(() => pool.end());
 
-/** Roda SQL com a identidade de quem chama (papel + claims do JWT). */
+
 async function actor(user: string | null, sql: string, args: unknown[] = []) {
   const client = await pool.connect();
   try {
@@ -36,21 +36,21 @@ async function actor(user: string | null, sql: string, args: unknown[] = []) {
   }
 }
 
-function operar(org: string, acao: string, tag: string, destino: string | null) {
+function operate(org: string, action: string, tag: string, destination: string | null) {
   return actor(
     GOV_MANAGER,
     "select public.fn_vocabulario_de_tags_operar($1,$2,$3,$4) as r",
-    [org, acao, tag, destino],
+    [org, action, tag, destination],
   );
 }
 
-async function tagsDe(tabela: "contacts" | "crm_leads" | "conversations", id: string) {
-  const r = await pool.query(`select tags from public.${tabela} where id = $1`, [id]);
+async function tagsOf(table: "contacts" | "crm_leads" | "conversations", id: string) {
+  const r = await pool.query(`select tags from public.${table} where id = $1`, [id]);
   return (r.rows[0]?.tags ?? []) as string[];
 }
 
-describe("fatia S4 — vocabulário de tags", () => {
-  it("renomear numa organização não toca a outra (duas orgs, mesma etiqueta)", async () => {
+describe("slice S4 — tag vocabulary", () => {
+  it("renaming in one organization does not affect the other (two orgs, same label)", async () => {
     await pool.query(
       "insert into public.organizations(id,slug,legal_name,display_name) values($1,'s4-org-b','S4 B','S4 B') on conflict do nothing",
       [ORG_B],
@@ -64,89 +64,89 @@ describe("fatia S4 — vocabulário de tags", () => {
       ["cccccccc-3333-4000-8000-0000000000c4", GOV_ORG],
     );
 
-    const r = await operar(GOV_ORG, "renomear", "reclamacao", "atendimento");
+    const r = await operate(GOV_ORG, "renomear", "reclamacao", "atendimento");
     expect(Number((r.rows[0].r as { contatos: number }).contatos)).toBeGreaterThanOrEqual(1);
 
-    expect(await tagsDe("contacts", "cccccccc-3333-4000-8000-0000000000c4")).toEqual(["atendimento"]);
-    // A org de fora continua com a etiqueta antiga: o `p_org` é filtro, não
-    // sugestão — quem chama com a organização de outro tenant não alcança nada.
-    expect(await tagsDe("contacts", "cccccccc-3333-4000-8000-0000000000b4")).toEqual(["reclamacao"]);
+    expect(await tagsOf("contacts", "cccccccc-3333-4000-8000-0000000000c4")).toEqual(["atendimento"]);
+
+
+    expect(await tagsOf("contacts", "cccccccc-3333-4000-8000-0000000000b4")).toEqual(["reclamacao"]);
   });
 
-  it("juntar 'vip' e 'VIP' deixa uma só, sem repetição no array", async () => {
+  it("joining 'vip' and 'VIP' leaves one, without repetition in the array", async () => {
     await pool.query(
       "update public.crm_leads set tags = array['vip','VIP','obra'] where organization_id = $1",
       [GOV_ORG],
     );
-    await operar(GOV_ORG, "juntar", "vip", "VIP");
+    await operate(GOV_ORG, "juntar", "vip", "VIP");
 
-    const linhas = await pool.query(
+    const rows = await pool.query(
       "select tags from public.crm_leads where organization_id = $1",
       [GOV_ORG],
     );
-    for (const linha of linhas.rows) {
-      const tags = linha.tags as string[];
-      const iguais = tags.filter((tag) => tag.toLowerCase() === "vip");
-      expect(iguais).toEqual(["VIP"]);
+    for (const row of rows.rows) {
+      const tags = row.tags as string[];
+      const equal = tags.filter((tag) => tag.toLowerCase() === "vip");
+      expect(equal).toEqual(["VIP"]);
       expect(new Set(tags.map((tag) => tag.toLowerCase())).size).toBe(tags.length);
     }
   });
 
-  it("juntar duas etiquetas de chaves DIFERENTES não deixa a etiqueta repetida", async () => {
+  it("joining two DIFFERENT key labels does not cause the label to be repeated", async () => {
     await pool.query(
       "update public.crm_leads set tags = array['VIP','obra'] where organization_id = $1",
       [GOV_ORG],
     );
-    await operar(GOV_ORG, "juntar", "obra", "VIP");
+    await operate(GOV_ORG, "juntar", "obra", "VIP");
 
-    const linhas = await pool.query(
+    const rows = await pool.query(
       "select tags from public.crm_leads where organization_id = $1",
       [GOV_ORG],
     );
-    for (const linha of linhas.rows) {
-      expect(linha.tags as string[]).toEqual(["VIP"]);
+    for (const row of rows.rows) {
+      expect(row.tags as string[]).toEqual(["VIP"]);
     }
   });
 
-  it("renomear preserva TODAS as ações da regra, não só as do tipo add_tag", async () => {
-    const regra = "cccccccc-7777-4000-8000-000000000002";
+  it("renaming preserves ALL rule actions, not just those of the add_tag type", async () => {
+    const rule = "cccccccc-7777-4000-8000-000000000002";
     await pool.query(
       `insert into public.automation_rules(id,organization_id,name,trigger_event,actions)
        values($1,$2,'Regra de dois tipos','message.received',
               '[{"type":"add_tag","config":{"tags":["promo"]}},{"type":"assign_owner","config":{"user_id":"${GOV_MANAGER}"}}]'::jsonb)
        on conflict (id) do update set actions = excluded.actions`,
-      [regra, GOV_ORG],
+      [rule, GOV_ORG],
     );
 
-    await operar(GOV_ORG, "renomear", "promo", "Promoção");
+    await operate(GOV_ORG, "renomear", "promo", "Promoção");
 
-    const depois = await pool.query("select actions from public.automation_rules where id = $1", [regra]);
-    const acoes = depois.rows[0].actions as Array<{ type: string; config?: { tags?: string[] } }>;
-    expect(acoes).toHaveLength(2);
-    expect(acoes[0]?.config?.tags).toEqual(["Promoção"]);
-    // A ação do OUTRO tipo continua inteira — é ela que a versão anterior comia.
-    expect(acoes[1]?.type).toBe("assign_owner");
+    const after = await pool.query("select actions from public.automation_rules where id = $1", [rule]);
+    const actions = after.rows[0].actions as Array<{ type: string; config?: { tags?: string[] } }>;
+    expect(actions).toHaveLength(2);
+    expect(actions[0]?.config?.tags).toEqual(["Promoção"]);
+
+    expect(actions[1]?.type).toBe("assign_owner");
   });
 
-  it("excluir tira dos arrays e NÃO apaga a regra add_tag (só informa quantas sobram)", async () => {
-    const regra = "cccccccc-7777-4000-8000-000000000001";
+  it("delete removes it from the arrays and DOES NOT delete the add_tag rule (it only tells you how many are left)", async () => {
+    const rule = "cccccccc-7777-4000-8000-000000000001";
     await pool.query(
       `insert into public.automation_rules(id,organization_id,name,trigger_event,actions)
        values($1,$2,'Regra da S4','message.received','[{"type":"add_tag","config":{"tags":["vip"]}}]'::jsonb)
        on conflict (id) do update set actions = excluded.actions`,
-      [regra, GOV_ORG],
+      [rule, GOV_ORG],
     );
 
-    const r = await operar(GOV_ORG, "excluir", "vip", null);
+    const r = await operate(GOV_ORG, "excluir", "vip", null);
     expect(Number((r.rows[0].r as { regras: number }).regras)).toBeGreaterThanOrEqual(1);
 
-    const depois = await pool.query("select actions from public.automation_rules where id = $1", [regra]);
-    const acoes = depois.rows[0].actions as Array<{ config?: { tags?: string[] } }>;
-    expect(acoes[0]?.config?.tags).toEqual(["vip"]);
+    const after = await pool.query("select actions from public.automation_rules where id = $1", [rule]);
+    const actions = after.rows[0].actions as Array<{ config?: { tags?: string[] } }>;
+    expect(actions[0]?.config?.tags).toEqual(["vip"]);
   });
 
-  describe("a regra que TIRA a etiqueta (remove_tag)", () => {
-    async function regraQueTira(id: string, etiqueta: string) {
+  describe("the rule that REMOVES the tag (remove_tag)", () => {
+    async function ruleThatRemoves(id: string, label: string) {
       await pool.query(
         `insert into public.automation_rules(id,organization_id,name,trigger_event,actions)
          values($1,$2,'Regra que tira','message.received',$3::jsonb)
@@ -154,36 +154,36 @@ describe("fatia S4 — vocabulário de tags", () => {
         [
           id,
           GOV_ORG,
-          JSON.stringify([{ type: "remove_tag", config: { tags: [etiqueta], destino: "contato" } }]),
+          JSON.stringify([{ type: "remove_tag", config: { tags: [label], destino: "contato" } }]),
         ],
       );
     }
-    const acoesDa = async (id: string) =>
+    const actionsOf = async (id: string) =>
       (await pool.query("select actions from public.automation_rules where id = $1", [id])).rows[0]
         .actions as Array<{ config: { tags: string[]; destino?: string } }>;
 
-    it("renomear reescreve a regra e mantém o destino dela", async () => {
-      const regra = "cccccccc-7777-4000-8000-000000000003";
-      await regraQueTira(regra, "tira-velha");
+    it("rename rewrites the rule and keeps its destination", async () => {
+      const rule = "cccccccc-7777-4000-8000-000000000003";
+      await ruleThatRemoves(rule, "tira-velha");
 
-      const r = await operar(GOV_ORG, "renomear", "tira-velha", "tira-nova");
-
-      expect(Number((r.rows[0].r as { regras: number }).regras)).toBe(1);
-      expect((await acoesDa(regra))[0]?.config).toEqual({ tags: ["tira-nova"], destino: "contato" });
-    });
-
-    it("excluir conta a regra e NÃO a apaga", async () => {
-      const regra = "cccccccc-7777-4000-8000-000000000004";
-      await regraQueTira(regra, "tira-excluir");
-
-      const r = await operar(GOV_ORG, "excluir", "tira-excluir", null);
+      const r = await operate(GOV_ORG, "renomear", "tira-velha", "tira-nova");
 
       expect(Number((r.rows[0].r as { regras: number }).regras)).toBe(1);
-      expect((await acoesDa(regra))[0]?.config.tags).toEqual(["tira-excluir"]);
+      expect((await actionsOf(rule))[0]?.config).toEqual({ tags: ["tira-nova"], destino: "contato" });
     });
 
-    it("a página de etiquetas conta a regra", async () => {
-      await regraQueTira("cccccccc-7777-4000-8000-000000000005", "tira-pagina");
+    it("delete account the rule and DO NOT delete it", async () => {
+      const rule = "cccccccc-7777-4000-8000-000000000004";
+      await ruleThatRemoves(rule, "tira-excluir");
+
+      const r = await operate(GOV_ORG, "excluir", "tira-excluir", null);
+
+      expect(Number((r.rows[0].r as { regras: number }).regras)).toBe(1);
+      expect((await actionsOf(rule))[0]?.config.tags).toEqual(["tira-excluir"]);
+    });
+
+    it("the tag page counts the rule", async () => {
+      await ruleThatRemoves("cccccccc-7777-4000-8000-000000000005", "tira-pagina");
 
       const r = await actor(GOV_MANAGER, "select public.fn_vocabulario_de_tags_pagina($1,$2) as r", [
         GOV_ORG,
@@ -196,7 +196,7 @@ describe("fatia S4 — vocabulário de tags", () => {
     });
   });
 
-  it("viewer é recusado antes de qualquer escrita", async () => {
+  it("viewer is refused before any writing", async () => {
     await expect(
       actor(GOV_VIEWER, "select public.fn_vocabulario_de_tags_operar($1,$2,$3,$4)", [
         GOV_ORG,
@@ -207,7 +207,7 @@ describe("fatia S4 — vocabulário de tags", () => {
     ).rejects.toThrow(/insufficient_role/);
   });
 
-  it("anon não alcança a função", async () => {
+  it("anon does not reach the function", async () => {
     await expect(
       actor(null, "select public.fn_vocabulario_de_tags_operar($1,$2,$3,$4)", [
         GOV_ORG,

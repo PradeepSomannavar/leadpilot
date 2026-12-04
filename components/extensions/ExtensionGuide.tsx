@@ -49,14 +49,13 @@ export function ExtensionGuide({
   const [guideFresh, setGuideFresh] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // O código decide o que a tela oferece: removida de todas as organizações não tem "tente de novo".
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [openingCard, setOpeningCard] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const requestSequence = useRef(0);
   const activeRequest = useRef<AbortController | null>(null);
 
-  const carregar = useCallback(
+  const load = useCallback(
     async (quiet = false) => {
       const sequence = ++requestSequence.current;
       const requestedOrganization = organizationId;
@@ -103,24 +102,24 @@ export function ExtensionGuide({
   );
 
   useEffect(() => {
-    const initialLoad = window.setTimeout(() => void carregar(), 0);
+    const initialLoad = window.setTimeout(() => void load(), 0);
     return () => {
       window.clearTimeout(initialLoad);
       activeRequest.current?.abort();
     };
-  }, [carregar]);
+  }, [load]);
 
   useEffect(() => {
-    const refresh = () => void carregar(true);
+    const refresh = () => void load(true);
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
     return () => {
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
     };
-  }, [carregar]);
+  }, [load]);
 
-  async function abrirPorta(cardId: string, capability: ExtensionCapability) {
+  async function openEntry(cardId: string, capability: ExtensionCapability) {
     if (!guide || !guideFresh) return;
     setOpeningCard(cardId);
     setActionError(null);
@@ -132,7 +131,6 @@ export function ExtensionGuide({
           "content-type": "application/json",
           [EXPECTED_ORGANIZATION_HEADER]: organizationId,
         },
-        // O card vai junto: depois de uma troca de versão, a rota confere que ele ainda existe.
         body: JSON.stringify({ capability, expected_revision: guide.revision, card_id: cardId }),
       },
     );
@@ -145,11 +143,9 @@ export function ExtensionGuide({
         router.refresh();
         return;
       }
-      await carregar(true);
+      await load(true);
       return;
     }
-    // A tela RECONFERE o destino contra a lista fechada do host. O servidor já resolve a
-    // capacidade por mapa constante;
     if (!DESTINOS_PERMITIDOS.includes(result.data.href)) {
       setActionError(t("The server returned a destination that this extension can't open."));
       return;
@@ -194,7 +190,7 @@ export function ExtensionGuide({
               </Link>
             </Button>
             {removed ? null : (
-              <Button onClick={() => void carregar()}>
+              <Button onClick={() => void load()}>
                 <ArrowsClockwise aria-hidden />
                 {t("Try again")}
               </Button>
@@ -214,7 +210,6 @@ export function ExtensionGuide({
     return 0;
   });
   const compact = guide.configuration.density === "compact";
-  // Um link para um card que a versão vigente não tem: antes o destaque só se perdia, calado.
   const missingCard =
     selectedCardId !== undefined && !cards.some((card) => card.id === selectedCardId);
 
@@ -335,7 +330,7 @@ export function ExtensionGuide({
                 <Button
                   disabled={openingCard !== null || !guideFresh}
                   data-testid={`extension-open-${card.id}`}
-                  onClick={() => void abrirPorta(card.id, card.action.capability)}
+                  onClick={() => void openEntry(card.id, card.action.capability)}
                 >
                   {openingCard === card.id ? (
                     <CircleNotch className="animate-spin" aria-hidden />

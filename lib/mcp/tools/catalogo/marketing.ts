@@ -1,4 +1,4 @@
-/** Capacidades do domínio MARKETING — o que alcança o público sem conversa. */
+
 import { declararTools } from "./tipos";
 
 export const TOOLS_MARKETING = declararTools([
@@ -11,10 +11,10 @@ export const TOOLS_MARKETING = declararTools([
     oQueToca: "WhatsApp Status",
     risco: "critico",
     modulo: "status_whatsapp",
-    // "vender", não "atender": Status é peça de divulgação, não de conversa.
+
     pacotes: ["vender"],
-    // Quem publica é uma pessoa que aprovou a arte. O agente conversacional não
-    // publica Status no meio de um turno — e `requiresRole:
+
+
     apenasHumano: true,
   },
 ]);

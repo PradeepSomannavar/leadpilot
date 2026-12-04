@@ -8,8 +8,8 @@ vi.mock("@/lib/crypto/aes_gcm", () => ({
   decryptKey: () => "chave-da-empresa",
 }));
 
-// Só o `generateText` é dublê: `tool`, `jsonSchema` e `asSchema` são os reais,
-// porque a medição serializa as ferramentas como o provedor as recebe.
+
+
 vi.mock("ai", async (importOriginal) => ({
   ...(await importOriginal<typeof ModuloAi>()),
   generateText: vi.fn(async () => ({
@@ -35,12 +35,12 @@ import { stablePrefixHash } from "@/lib/agent-engine/edge/llm/stable-prefix";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const MODELO = "claude-haiku-5-5";
+const TEMPLATE = "claude-haiku-5-5";
 const SISTEMA = "sou o sistema do teste";
-const ANTES_DO_PRAZO = new Date("2026-09-20T00:00:00.000Z");
-const RUN_DE_PREVIA = "22222222-2222-4222-8222-222222222222";
+const BEFORE_DEADLINE = new Date("2026-09-20T00:00:00.000Z");
+const RUN_OF_PREVIEW = "22222222-2222-4222-8222-222222222222";
 
-function poolFalso() {
+function poolFalse() {
   const inserts: unknown[][] = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
     if (sql.includes("insert into llm_calls")) {
@@ -51,7 +51,7 @@ function poolFalso() {
       return {
         rows: [
           {
-            llm: { provider: "custom", default_model: MODELO, params: {}, enabled_models: [], monthly_budget_cents: null },
+            llm: { provider: "custom", default_model: TEMPLATE, params: {}, enabled_models: [], monthly_budget_cents: null },
           },
         ],
       };
@@ -67,7 +67,7 @@ function poolFalso() {
 }
 
 function registry() {
-  const fabrica = (provider: string) => (_apiKey: unknown, modelId: string) =>
+  const factory = (provider: string) => (api_Key: unknown, modelId: string) =>
     ({
       specificationVersion: "v3",
       provider,
@@ -76,22 +76,22 @@ function registry() {
         throw new Error("SENTINELA: o seam usou o SDK de verdade em vez do dublê");
       },
     }) as never;
-  return { custom: fabrica("custom"), anthropic: fabrica("anthropic"), openai: fabrica("openai") };
+  return { custom: factory("custom"), anthropic: factory("anthropic"), openai: factory("openai") };
 }
 
-function logEspiao() {
+function logSpy() {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as unknown as Logger & {
     info: ReturnType<typeof vi.fn>;
     warn: ReturnType<typeof vi.fn>;
   };
 }
 
-async function rodar(tools: ToolSet, esquemaSemPadrao?: boolean, previewRunId?: string) {
-  const { pool, inserts } = poolFalso();
-  const log = logEspiao();
-  const resultado = await runModelCall(
+async function run(tools: ToolSet, schemaWithoutPattern?: boolean, previewRunId?: string) {
+  const { pool, inserts } = poolFalse();
+  const log = logSpy();
+  const result = await runModelCall(
     pool,
-    { cacheTtl: "1h", ...(esquemaSemPadrao === undefined ? {} : { esquemaSemPadrao }) },
+    { cacheTtl: "1h", ...(schemaWithoutPattern === undefined ? {} : { esquemaSemPadrao: schemaWithoutPattern }) },
     {
       tenantId: ORG,
       purpose: "checkpoint",
@@ -100,56 +100,56 @@ async function rodar(tools: ToolSet, esquemaSemPadrao?: boolean, previewRunId?: 
       tools,
       ...(previewRunId === undefined ? {} : { previewRunId }),
     },
-    { registry: registry(), log, agora: ANTES_DO_PRAZO },
+    { registry: registry(), log, agora: BEFORE_DEADLINE },
   );
-  return { resultado, params: inserts[0]!, inserts, log };
+  return { resultado: result, params: inserts[0]!, inserts, log };
 }
 
 beforeEach(() => _esquecerPrecosDoCatalogoParaTestes());
 
-describe("llm_calls grava passos e composição do pedido", () => {
-  it("os sete parâmetros novos chegam ao INSERT, e o custo continua onde estava", async () => {
-    const { params, inserts, resultado } = await rodar({
+describe("llm_calls records steps and order composition", () => {
+  it("the seven new parameters arrive at INSERT, and the cost remains where it was", async () => {
+    const { params, inserts, resultado: result } = await run({
       buscar: tool({ description: "Busca no catálogo.", inputSchema: z.object({ q: z.string() }) }),
     });
 
     expect(inserts).toHaveLength(1);
     expect(params).toHaveLength(23);
-    expect(params[15]).toBe(2); // passos
-    expect(params[16]).toBe(1000); // entrada do 1º passo, como o provedor informou
-    expect(params[17]).toBe(SISTEMA.length); // chars_sistema
-    expect(params[18] as number).toBeGreaterThan(0); // chars_ferramentas
-    expect(params[19]).toBe("oi".length); // chars_mensagens
-    expect(params[20]).toBe(0); // partes_de_midia
-    expect(params[21]).toMatch(/^[0-9a-f]{64}$/); // prefixo_hash
-    expect(params[22]).toBeNull(); // preview_run_id — execução real não tem prévia
+    expect(params[15]).toBe(2);
+    expect(params[16]).toBe(1000);
+    expect(params[17]).toBe(SISTEMA.length);
+    expect(params[18] as number).toBeGreaterThan(0);
+    expect(params[19]).toBe("oi".length);
+    expect(params[20]).toBe(0);
+    expect(params[21]).toMatch(/^[0-9a-f]{64}$/);
+    expect(params[22]).toBeNull();
 
-    // A soma dos passos segue sendo o total gravado, e o custo não mudou de posição.
+
     expect(params[7]).toBe(2100);
-    const esperado = costCents(MODELO, { inputTokens: 2100, outputTokens: 50, cacheReadTokens: 0, cacheWriteTokens: 0 });
-    expect(params[11]).toBeCloseTo(esperado!, 9);
-    expect(resultado.costCents).toBeCloseTo(esperado!, 9);
+    const expected = costCents(TEMPLATE, { inputTokens: 2100, outputTokens: 50, cacheReadTokens: 0, cacheWriteTokens: 0 });
+    expect(params[11]).toBeCloseTo(expected!, 9);
+    expect(result.costCents).toBeCloseTo(expected!, 9);
   });
 
-  it("o run de prévia viaja em $23 — é o elo até a pergunta e a resposta do teste", async () => {
-    const { params } = await rodar({}, undefined, RUN_DE_PREVIA);
+  it("the preview run costs $23 — it’s the link to the test question and answer", async () => {
+    const { params } = await run({}, undefined, RUN_OF_PREVIEW);
     expect(params).toHaveLength(23);
-    expect(params[22]).toBe(RUN_DE_PREVIA);
-    // A coluna nova entrou no FIM: nada do que já era gravado saiu do lugar.
+    expect(params[22]).toBe(RUN_OF_PREVIEW);
+
     expect(params[7]).toBe(2100);
     expect(params[15]).toBe(2);
     expect(params[21]).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("o prefixo_hash é o do esquema que foi ao fio: com o knob ligado, o do esquema enxuto", async () => {
+  it("the prefix_hash is that of the scheme that went to wire: with the knob on, that of the lean scheme", async () => {
     const tools = { ver: tool({ description: "Lê um lead.", inputSchema: z.object({ lead_id: z.string().uuid() }) }) };
-    const { params } = await rodar(tools, true);
+    const { params } = await run(tools, true);
     expect(params[21]).toBe(await stablePrefixHash({ system: SISTEMA, tools, esquemaSemPadrao: true }));
     expect(params[21]).not.toBe(await stablePrefixHash({ system: SISTEMA, tools, esquemaSemPadrao: false }));
   });
 
-  it("medição que falha vira coluna nula com aviso — a chamada fecha `ok` e o INSERT sai", async () => {
-    const { params, inserts, log } = await rodar({
+  it("measurement that fails becomes a null column with a warning — the call closes `ok` and the INSERT exits", async () => {
+    const { params, inserts, log } = await run({
       quebrada: tool({
         description: "Schema que estoura ao ser lido.",
         inputSchema: jsonSchema(() => {
@@ -168,9 +168,9 @@ describe("llm_calls grava passos e composição do pedido", () => {
     );
   });
 
-  it("o log da chamada leva passos e entrada do 1º passo — só números", async () => {
-    const { log } = await rodar({});
-    const concluida = log.info.mock.calls.find(([msg]) => msg === "llm: chamada concluída");
-    expect(concluida![1]).toMatchObject({ passos: 2, entrada_do_primeiro_passo: 1000 });
+  it("the call log takes steps and input from the 1st step — just numbers", async () => {
+    const { log } = await run({});
+    const completed = log.info.mock.calls.find(([msg]) => msg === "llm: chamada concluída");
+    expect(completed![1]).toMatchObject({ passos: 2, entrada_do_primeiro_passo: 1000 });
   });
 });

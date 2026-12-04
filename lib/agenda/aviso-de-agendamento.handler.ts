@@ -1,7 +1,3 @@
-/**
- * Adapter fino que pluga `aplicaAvisoDeAgendamento` (`./aviso-de-agendamento.ts`)
- * no dispatcher do `event_log` — o mesmo desenho do aviso de caso …
- */
 import { audit } from "@/lib/audit";
 import { criarPacingDoCanal } from "@/lib/agent-engine/pacing/ledger-supabase";
 import { createSupabaseAvisoDb } from "@/lib/escalacao/aviso-ao-suporte";
@@ -20,10 +16,6 @@ import { EVENTOS_DO_AVISO_DE_AGENDAMENTO } from "./vocabulario-do-aviso-de-agend
 
 export const AVISO_DE_AGENDAMENTO_HANDLER_KEY = "agenda-aviso-no-whatsapp.v1";
 
-/**
- * As dependências de produção — exportadas porque o cron do resumo das 7h usa
- * o MESMO caminho de envio. Duas montagens divergiriam no primeiro campo novo.
- */
 export async function criarDepsDoAvisoDeAgendamento(): Promise<Omit<AvisoDeAgendamentoDeps, "origemDoDreno">> {
   const admin = createAdminClient();
   return {
@@ -31,15 +23,14 @@ export async function criarDepsDoAvisoDeAgendamento(): Promise<Omit<AvisoDeAgend
     transporte: await criarTransporteDoAviso(admin),
     pacing: await criarPacingDoCanal(admin),
     clock: () => new Date(),
-    audita: (entrada) => {
-      // Fire-and-forget, como todo audit do produto.
+    audita: (entry) => {
       void audit({
-        action: entrada.action,
-        organizationId: entrada.organizationId,
+        action: entry.action,
+        organizationId: entry.organizationId,
         resourceType: ENTIDADE_DO_AGENDAMENTO,
-        resourceId: entrada.resourceId,
+        resourceId: entry.resourceId,
         bypassedRls: true,
-        metadata: entrada.metadata,
+        metadata: entry.metadata,
       });
     },
   };
@@ -51,15 +42,15 @@ export const avisoDeAgendamentoNoWhatsAppHandler: EventHandler = {
   events: [...EVENTOS_DO_AVISO_DE_AGENDAMENTO],
   async handle(row): Promise<HandlerResult> {
     try {
-      const desfecho = await aplicaAvisoDeAgendamento(
+      const outcome = await aplicaAvisoDeAgendamento(
         { ...(await criarDepsDoAvisoDeAgendamento()), origemDoDreno },
         row,
       );
       return {
         consumer_key: AVISO_DE_AGENDAMENTO_HANDLER_KEY,
-        status: desfecho.status,
-        ...(desfecho.retry_at ? { retry_at: desfecho.retry_at } : {}),
-        detail: desfecho.detail,
+        status: outcome.status,
+        ...(outcome.retry_at ? { retry_at: outcome.retry_at } : {}),
+        detail: outcome.detail,
       };
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);

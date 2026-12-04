@@ -1,8 +1,8 @@
-/** Busca complementar da política citada na candidata, antes da revisão. */
+
 import type { Queryable } from "../../queue/queue";
 import type { Logger } from "../../obs/logger";
 
-const PALAVRAS_VAZIAS = new Set([
+const STOP_WORDS = new Set([
   "para",
   "pela",
   "pelo",
@@ -38,9 +38,9 @@ const PALAVRAS_VAZIAS = new Set([
   "mais",
 ]);
 
-export function consultaDaCandidata(candidata: string): string {
-  const palavras =
-    candidata
+export function consultaDaCandidata(candidate: string): string {
+  const words =
+    candidate
       .toLowerCase()
       // O mesmo stemmer português trata consulta e conteúdo. Tirar acento só
       // daqui muda os radicais e deixa de encontrar matrícula/demonstração.
@@ -48,9 +48,9 @@ export function consultaDaCandidata(candidata: string): string {
       .match(/\p{L}+/gu) ?? [];
   return [
     ...new Set(
-      palavras.filter(
+      words.filter(
         (p) =>
-          p.length >= 3 && !PALAVRAS_VAZIAS.has(p.normalize("NFD").replace(/[\u0300-\u036f]/g, "")),
+          p.length >= 3 && !STOP_WORDS.has(p.normalize("NFD").replace(/[\u0300-\u036f]/g, "")),
       ),
     ),
   ]
@@ -63,19 +63,19 @@ export function criarRecuperadorDeEvidencias(
   args: {
     tenantId: string;
     fontes: readonly string[];
-    registrar: (resultado: unknown) => void;
+    registrar: (result: unknown) => void;
     log: Logger;
   },
-): (candidata: string) => Promise<void> {
-  const consultas = new Map<string, Promise<void>>();
-  return async (candidata) => {
-    const consulta = consultaDaCandidata(candidata);
-    if (!consulta || args.fontes.length === 0) return;
-    const existente = consultas.get(consulta);
-    if (existente) return existente;
-    // As reformulações não podem gerar consultas ilimitadas no mesmo turno.
-    if (consultas.size >= 4) return;
-    const pedida = (async () => {
+): (candidate: string) => Promise<void> {
+  const queries = new Map<string, Promise<void>>();
+  return async (candidate) => {
+    const query = consultaDaCandidata(candidate);
+    if (!query || args.fontes.length === 0) return;
+    const existing = queries.get(query);
+    if (existing) return existing;
+
+    if (queries.size >= 4) return;
+    const requested = (async () => {
       try {
         const { rows } = await db.query(
           `select c.id::text as chunk_id, c.knowledge_source_id::text,
@@ -90,7 +90,7 @@ export function criarRecuperadorDeEvidencias(
            order by ts_rank_cd(to_tsvector('portuguese', c.content),
                               websearch_to_tsquery('portuguese', $3)) desc, c.id
            limit 5`,
-          [args.tenantId, args.fontes, consulta],
+          [args.tenantId, args.fontes, query],
         );
         args.registrar({ ok: true, results: rows });
         args.log.info("evidências complementares consultadas para revisão de promessa", {
@@ -105,7 +105,7 @@ export function criarRecuperadorDeEvidencias(
         });
       }
     })();
-    consultas.set(consulta, pedida);
-    return pedida;
+    queries.set(query, requested);
+    return requested;
   };
 }

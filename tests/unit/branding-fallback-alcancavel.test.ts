@@ -6,76 +6,76 @@ import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
 import { camadaDoAmbiente, resolverMarca } from "@/lib/branding/resolve";
 import { platformBrandingSchema } from "@/lib/schemas/settings";
 
-function fallbackDoAmbiente(APP_ACCENT_HEX: string): string | null {
-  const marca = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX })], REGUA_DO_PRODUTO);
-  const { motivos } = cssDaMarca(marca.cor);
-  return motivoDoFallback([...marca.motivos, ...motivos]);
+function fallbackOfEnvironment(APP_ACCENT_HEX: string): string | null {
+  const brand = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX })], REGUA_DO_PRODUTO);
+  const { motivos: reasons } = cssDaMarca(brand.cor);
+  return motivoDoFallback([...brand.motivos, ...reasons]);
 }
 
-describe("`fallback_at` pelo `.env` — o caminho que existe", () => {
-  it("(a) hex torto no `.env` acende o alarme com o motivo certo", () => {
-    // As quatro formas que uma pessoa de fato digita: nome de cor, dígito fora
-    // do alfabeto hex, sintaxe de CSS, e um dígito a menos.
-    for (const valor of ["verde", "#GG0000", "rgb(0,255,0)", "#12345"]) {
-      expect(fallbackDoAmbiente(valor), `APP_ACCENT_HEX=${valor}`).toBe("semente_invalida");
+describe("`fallback_at` through `.env` — the path that exists", () => {
+  it("(a) crooked hex in `.env` turns on the alarm with the right reason", () => {
+
+
+    for (const value of ["verde", "#GG0000", "rgb(0,255,0)", "#12345"]) {
+      expect(fallbackOfEnvironment(value), `APP_ACCENT_HEX=${value}`).toBe("semente_invalida");
     }
   });
 
-  it("(b) cor boa NÃO acende — o alarme apaga, que é a outra metade do laço", () => {
-    const marca = resolverMarca(
+  it("(b) good color DOES NOT light up — alarm goes off, which is the other half of the loop", () => {
+    const brand = resolverMarca(
       [camadaDoAmbiente({ APP_ACCENT_HEX: "#0b3d2e" })],
       REGUA_DO_PRODUTO,
     );
-    expect(marca.motivos.length).toBeGreaterThan(0);
-    expect(fallbackDoAmbiente("#0b3d2e")).toBeNull();
+    expect(brand.motivos.length).toBeGreaterThan(0);
+    expect(fallbackOfEnvironment("#0b3d2e")).toBeNull();
 
-    // Chave declarada e vazia é o estado de fábrica do `install.sh`, não defeito.
-    expect(fallbackDoAmbiente("")).toBeNull();
-    expect(fallbackDoAmbiente("   ")).toBeNull();
+
+    expect(fallbackOfEnvironment("")).toBeNull();
+    expect(fallbackOfEnvironment("   ")).toBeNull();
   });
 
-  it("(c) hex sem cerquilha pinta e não acende — tolerância deliberada", () => {
-    const marca = resolverMarca(
+  it("(c) hex without hash paints and does not light — deliberate tolerance", () => {
+    const brand = resolverMarca(
       [camadaDoAmbiente({ APP_ACCENT_HEX: "0ea5e9" })],
       REGUA_DO_PRODUTO,
     );
-    expect(marca.cor?.semente).toBe("#0ea5e9");
-    expect(marca.origens.cor).toBe("env");
-    expect(fallbackDoAmbiente("0ea5e9")).toBeNull();
+    expect(brand.cor?.semente).toBe("#0ea5e9");
+    expect(brand.origens.cor).toBe("env");
+    expect(fallbackOfEnvironment("0ea5e9")).toBeNull();
   });
 });
 
-describe("a porta de entrada — `lib/env.ts` não valida a forma da cor", () => {
+describe("the input port — `lib/env.ts` does not validate the color shape", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.resetModules();
   });
 
-  it("(a2) o schema do ambiente aceita o hex torto, e é isso que torna (a) alcançável", async () => {
+  it("(a2) the environment's schema accepts crooked hex, and this is what makes (a) achievable", async () => {
     vi.resetModules();
     vi.stubEnv("APP_ACCENT_HEX", "verde");
     const { env } = await import("@/lib/env");
     expect(env.APP_ACCENT_HEX).toBe("verde");
 
-    // A ponta a ponta: o valor que o schema deixou passar é o mesmo que
-    // `app/layout.tsx:58` entrega a `camadaDoAmbiente(env)`.
-    expect(fallbackDoAmbiente(env.APP_ACCENT_HEX)).toBe("semente_invalida");
+
+
+    expect(fallbackOfEnvironment(env.APP_ACCENT_HEX)).toBe("semente_invalida");
   });
 });
 
-describe("`fallback_at` pela tela — o caminho que não existe", () => {
-  it("(d) a Server Action recusa o hex torto antes de qualquer escrita", () => {
-    for (const valor of ["verde", "#GG0000", "rgb(0,255,0)", "#12345"]) {
-      const lido = platformBrandingSchema.safeParse({
+describe("`fallback_at` across the screen — the path that doesn't exist", () => {
+  it("(d) the Server Action refuses crooked hex before any writing", () => {
+    for (const value of ["verde", "#GG0000", "rgb(0,255,0)", "#12345"]) {
+      const read = platformBrandingSchema.safeParse({
         app_name: "Revenda XPTO",
         logo_url: null,
-        accent_hex: valor,
+        accent_hex: value,
         accent_dark_hex: null,
         show_powered_by: true,
       });
-      expect(lido.success, `accent_hex=${valor} deveria ser recusado`).toBe(false);
+      expect(read.success, `accent_hex=${value} deveria ser recusado`).toBe(false);
     }
-    // Controle positivo: o schema não recusa tudo.
+
     expect(
       platformBrandingSchema.safeParse({
         app_name: "Revenda XPTO",
@@ -94,8 +94,8 @@ vi.mock("@/lib/supabase/admin", () => ({
   },
 }));
 
-describe("gravar o estado sem linha", () => {
-  it("(e) `registrarEstadoDaMarca(null, motivo)` volta sem gravar e sem lançar", async () => {
+describe("record state without line", () => {
+  it("(e) `registrarEstadoDaMarca(null, motivo)` returns without recording and without releasing", async () => {
     await expect(registrarEstadoDaMarca(null, "semente_invalida")).resolves.toBeUndefined();
     await expect(registrarEstadoDaMarca(null, null)).resolves.toBeUndefined();
   });

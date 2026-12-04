@@ -17,7 +17,7 @@ export class EgressBlockedError extends Error {
   }
 }
 
-/** Host (com porta, minúsculo) de uma URL/host cru; null se não parseável. */
+
 export function hostOf(target: string | URL): string | null {
   try {
     return new URL(target).host.toLowerCase();
@@ -26,24 +26,21 @@ export function hostOf(target: string | URL): string | null {
   }
 }
 
-/**
- * Monta a allowlist a partir de entradas de CONFIG (URLs completas ou hosts crus).
- * Entradas vazias/undefined são ignoradas.
- */
+
 export function buildAllowlist(entries: ReadonlyArray<string | undefined>): ReadonlySet<string> {
   const hosts = new Set<string>();
   for (const entry of entries) {
     if (!entry) continue;
     const trimmed = entry.trim();
     if (!trimmed) continue;
-    // aceita URL completa (extrai host) ou host cru já normalizado
+
     const host = hostOf(trimmed) ?? (/^[a-z0-9.:-]+$/i.test(trimmed) ? trimmed.toLowerCase() : null);
     if (host) hosts.add(host);
   }
   return hosts;
 }
 
-/** Parseia o knob EGRESS_EXTRA_ALLOWED_HOSTS (CSV de hosts extra por org/tenant). */
+
 export function parseExtraHosts(csv: string | undefined): string[] {
   if (!csv) return [];
   return csv
@@ -57,7 +54,7 @@ export interface AllowlistedFetchDeps {
   allowlist: ReadonlySet<string>;
   /** logger do evento de segurança (só o host, nunca token/PII). Opcional: o veto vale sem ele. */
   log?: Logger;
-  /** fetch injetável (testes); default = fetch nativo. */
+
   fetchImpl?: typeof fetch;
 }
 

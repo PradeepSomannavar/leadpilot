@@ -1,119 +1,119 @@
 # Plano — RAG completo (feat/rag-completo)
 
-Base: `origin/main` @ 8112377a. Worktree: `/Users/rafaelmelgaco/DeskcommCRM-rag`.
-Diagnóstico completo: `/private/tmp/.../scratchpad/diagnostico-rag.md` (7 mapas + consolidação).
+Base: `origin/main` @8112377a. Worktree: `/Users/rafaelmelgaco/DeskcommCRM-rag`.
+Complete diagnosis: `/private/tmp/.../scratchpad/diagnostico-rag.md` (7 maps + consolidation).
 
-## A inversão que resolve quase tudo
+## The inversion that solves almost everything
 
-Hoje a base de conhecimento **pertence a um agente** e o acervo do agente é **uma versão
-monolítica**. Daí saem os defeitos: pipelines competindo pelo mesmo ponteiro, fonte que só
-existe para o agente padrão, impossibilidade de compartilhar material, um documento por
-categoria por agente.
+Today the knowledge base **belongs to an agent** and the agent's collection is **a version
+monolithic**. This is where the defects come from: pipelines competing for the same pointer, a source that only
+exists for the standard agent, impossibility of sharing material, one document per
+category by agent.
 
-**Depois: o acervo é da ORGANIZAÇÃO; o agente ESCOLHE o que lê.**
+**After: the collection belongs to the ORGANIZATION; the agent CHOOSES what he reads.**
 
-- fonte de conhecimento → biblioteca da organização (`agent_id` vira histórico, nullable)
-- versão de índice → **por fonte** (`ai_knowledge_versions.knowledge_source_id`,
+- source of knowledge → organization library (`agent_id` becomes history, nullable)
+- index version → **by source** (`ai_knowledge_versions.knowledge_source_id`,
   `ai_knowledge_sources.active_kb_version_id`)
-- agente → `ai_agent_versions.knowledge_source_ids uuid[]`, molde exato de `pipeline_ids`
-- busca → RPC nova que recebe `uuid[]` de fontes
+- agent → `ai_agent_versions.knowledge_source_ids uuid[]`, exact template of `pipeline_ids`
+- search → new RPC that receives `uuid[]` from sources
 
-## Restrições que NÃO mudam (do diagnóstico)
+## Restrictions that DO NOT change (from diagnosis)
 
-1. Config do agente é lida em UMA query, sem cache → o vínculo é coluna na VERSÃO, não junção.
-2. Escopo de permissão mora na versão publicada e entra no trigger de imutabilidade.
-3. Nunca ativar versão vazia.
-4. Erro de tool é ensino ao modelo, nunca exceção.
-5. A busca pede sem limiar (PISO −1) e corta em JS, para preservar `top_score`.
-6. O engine roda com `bypassrls`: o isolamento é o `organization_id = $1` escrito à mão.
-7. Migration versionada + apêndice idempotente no baseline + MANIFEST.
-8. Função nova em `public` leva os DOIS revokes (`from public, anon`).
+1. Agent's Config is read in ONE query, without cache → the link is a column in the VERSION, not a join.
+2. Permission scope lives in the published version and enters the immutability trigger.
+3. Never activate empty version.
+4. Tool error is teaching the model, never an exception.
+5. The search requests no threshold (PISO −1) and cuts in JS, to preserve `top_score`.
+6. The engine runs with `bypassrls`: the isolation is `organization_id = $1` written by hand.
+7. Versioned migration + idempotent appendix in baseline + MANIFEST.
+8. New function in `public` takes BOTH revokes (`from public, anon`).
 
 ## Ondas
 
-### O1 — Schema (migration 0181 + apêndice + MANIFEST)
+### O1 — Schema (migration 0181 + appendix + MANIFEST)
 - `ai_knowledge_sources`: `agent_id` nullable; `active_kb_version_id uuid` (FK);
-  derrubar `ai_knowledge_sources_unique_per_agent`; novo único
-  `(organization_id, lower(name)) where is_active`; `is_active` sincronizado com `status`
-  (arquivar desliga); CHECK de `source_type` removido (vocabulário vai para o TS, precedente 0127)
-  com backfill `policy→documento`, `conversation(s)→conversas`,
-  `catalog|nuvemshop_catalog→catalogo`; `last_index_status` aceita `indexando` e `sem_credencial`.
+  drop `ai_knowledge_sources_unique_per_agent`; new single
+  `(organization_id, lower(name)) where is_active`; `is_active` synchronized with `status`
+  (archive turns off); CHECK of `source_type` removed (vocabulary goes to TS, precedent 0127)
+  with backfill `policy→documento`, `conversation(s)→conversas`,
+  `catalog|nuvemshop_catalog→catalogo`; `last_index_status` accepts `indexando` and `sem_credencial`.
 - `ai_knowledge_versions`: `knowledge_source_id uuid` (FK), `embedding_model text`,
-  `embedding_dims int`; trocar `ai_kbv_one_active_per_agent` por um-ativo-por-FONTE.
-- FKs que faltam: `ai_chunks.kb_version_id`, `ai_agents.active_kb_version_id`.
-- `ai_agent_versions.knowledge_source_ids uuid[] not null default '{}'` + trigger de
-  imutabilidade + backfill a partir de `ai_knowledge_sources.agent_id`.
+  `embedding_dims int`; exchange `ai_kbv_one_active_per_agent` for one-active-per-SOURCE.
+- FKs missing: `ai_chunks.kb_version_id`, `ai_agents.active_kb_version_id`.
+- `ai_agent_versions.knowledge_source_ids uuid[] not null default '{}'` + trigger
+  immutability + backfill from `ai_knowledge_sources.agent_id`.
 - RPC `retrieve_top_k_chunks_de_fontes(org, source_ids[], embedding, k, threshold, embedding_model)`.
-- `ai_models`: colunas `supports_embedding boolean`, `embedding_dims int`; seed do
+- `ai_models`: columns `supports_embedding boolean`, `embedding_dims int`; seed of
   `text-embedding-3-small`.
-- Segurança: par SELECT-tenancy + write-com-`fn_role_at_least` (formato 0150) nas 4 tabelas de
+- Security: pair SELECT-tenancy + write-com-`fn_role_at_least` (format 0150) in the 4 tables
   RAG, `revoke all from anon`, trigger `fn_audit_log_row`.
-- Backfills: ponteiro por fonte a partir das versões ativas existentes.
+- Backfills: Per-source pointer from existing active versions.
 
-### O2 — Chave de embedding por organização
+### O2 — Embedding key per organization
 - `lib/ai/embeddings/chave.ts`: `resolverChaveDeEmbedding(orgId, ponto)` —
-  binding do ponto → credencial OpenAI ativa+validada da org → `AI_GATEWAY_API_KEY` →
-  `OPENAI_API_KEY` → null. Devolve `origem` para a tela explicar.
-- `embedText` passa a usá-la; `isEmbeddingProviderConfigured(orgId)` async.
-- Pontos `embedding_*` deixam de ser `fixo` quanto à CHAVE (modelo segue travado).
-- `prova-painel-provedores.spec.ts` reescrita (não apagada).
+  point binding → credential OpenAI active+validated from org → `AI_GATEWAY_API_KEY` →
+  `OPENAI_API_KEY` → null. Returns `origem` to the screen to explain.
+- `embedText` starts using it; `isEmbeddingProviderConfigured(orgId)` async.
+- Points `embedding_*` are no longer `fixo` regarding the KEY (model remains locked).
+- `prova-painel-provedores.spec.ts` rewritten (not erased).
 
-### O3 — Indexação por fonte
-- `workers/rag-indexer.ts`: indexa a FONTE do `payload.knowledge_source_id`; versão por fonte;
-  sem chave → `retry` + `last_index_status='sem_credencial'` + aviso na Central.
-- `documento`: worker baixa o blob, extrai (pdf/md/txt), chunka, embeda, grava.
-  `ingestPolicyFile` deixa de descartar.
-- `conversas`: `onConflict` correto; `ingested` só com chunk gravado.
+### O3 — Indexing by source
+- `workers/rag-indexer.ts`: indexes the SOURCE of `payload.knowledge_source_id`; version by source;
+  without key → `retry` + `last_index_status='sem_credencial'` + warning in the Central.
+- `documento`: worker downloads the blob, extracts (pdf/md/txt), chunks, embeds, writes.
+  `ingestPolicyFile` stops discarding.
+- `conversas`: `onConflict` correct; `ingested` only with recorded chunk.
 - `catalogo`: `knowledge_source_id` real.
-- `lib/event-log/drain.ts`: preserva `detail` de `skipped` em `last_error`.
-- `agent_inbox_items`: kinds `indexacao_sem_credencial` e `indexacao_falhou`.
+- `lib/event-log/drain.ts`: preserves `detail` from `skipped` into `last_error`.
+- `agent_inbox_items`: kinds `indexacao_sem_credencial` and `indexacao_falhou`.
 
-### O4 — Recuperação multi-fonte
-- `agent-config.ts`: `knowledgeSourceIds`; `search_knowledge` usa a RPC nova;
-  fallback para `activeKbVersionId` quando a lista vem vazia.
-- `lib/ai/knowledge/busca.ts` e `lib/mcp/tools/evolucao.ts`: mesma operação, mesmos knobs.
-- Limiar: UM default (0.40, o do banco desde a 0097) nos três sítios de código.
+### O4 — Multi-source recovery
+- `agent-config.ts`: `knowledgeSourceIds`; `search_knowledge` uses the new RPC;
+  fallback to `activeKbVersionId` when the list is empty.
+- `lib/ai/knowledge/busca.ts` and `lib/mcp/tools/evolucao.ts`: same operation, same knobs.
+- Threshold: ONE default (0.40, the bank's since 0097) in the three code sites.
 
-### O5 — Tela
-- `/app/ai/knowledge` — biblioteca da organização: listar, criar (texto ou arquivo),
-  reindexar, arquivar, ver trechos indexados, ver quais agentes usam.
-- Aviso de chave ANTES do cadastro, com atalho para colar a chave ali mesmo.
-- `BasesDoAgente` no `AgentForm` (seção "O que ele sabe").
-- Fim dos botões decorativos.
-- Navegação (`lib/navigation/registry.ts`).
+### O5 — Screen
+- `/app/ai/knowledge` — organization library: list, create (text or file),
+  reindex, archive, see indexed snippets, see which agents use.
+- Key warning BEFORE registration, with shortcut to paste the key right there.
+- `BasesDoAgente` in `AgentForm` ("What he knows" section).
+- End of decorative buttons.
+- Navigation (`lib/navigation/registry.ts`).
 
-### O6 — Provas
-- unit: worker por fonte, documento grava, conversas, `resolverChaveDeEmbedding`, drain.
-- invariantes: RLS das 4 tabelas, RPC nova, imutabilidade da coluna nova, backfill.
-- e2e: jornada criar base → indexar → agente cita o trecho.
+### O6 — Evidence
+- unit: worker per source, document writes, conversations, `resolverChaveDeEmbedding`, drain.
+- invariants: RLS of the 4 tables, new RPC, new column immutability, backfill.
+- e2e: journey create base → index → agent cites the excerpt.
 - `docs/architecture/rag.architecture.json`, `docs/testing/user-journey-map.md`, CHANGELOG.
 
-## Fora de escopo (declarado)
-- Índice vetorial HNSW / tuning de recall — a busca é correta e linear; vira issue.
-- Telemetria e orçamento de embedding (`llm_calls`) — vira issue.
+## Out of scope (declared)
+- HNSW vector index / recall tuning — search is correct and linear; becomes an issue.
+- Telemetry and embedding budget (`llm_calls`) — becomes an issue.
 - `.docx`, `.csv`, `.xlsx`, URL/sitemap.
-- Rerank, busca híbrida, indexação incremental.
+- Rerank, hybrid search, incremental indexing.
 
-## Doutrina de packaging (o Rafael declarou: este é um **minor**)
+## Packaging doctrine (Rafael declared: this is a **minor**)
 
-Alvo: **o que os fragmentos de `.changes/` calcularem** — hoje `1.6.0 + minor = 1.7.0`,
-conferível com `pnpm release:conferir`. Este PR chegou a digitar `## [1.7.0]` no CHANGELOG à
-mão; enquanto ele estava aberto, a `main` mergeou o PR #357 e o número passou a ser CALCULADO
-dos fragmentos, nunca digitado — justamente para duas sessões paralelas não escolherem o mesmo
-número. A seção escrita à mão virou os 13 fragmentos em `.changes/`, e o `release:conferir`,
-que lia a minha seção como versão já lançada e ia cortar 1.8.0, voltou a calcular 1.7.0.
+Alvo: **what the fragments of `.changes/` calculate** — today `1.6.0 + minor = 1.7.0`,
+checkable with `pnpm release:conferir`. This PR even typed `## [1.7.0]` in CHANGELOG at
+hand; while it was open, `main` merged the PR #357 and the number started to be CALCULATED
+of fragments, never typed — precisely so that two parallel sessions do not choose the same
+number. The handwritten section turned the 13 fragments into `.changes/`, and the `release:conferir`,
+which read my section as a version already released and was going to cut 1.8.0, it calculated 1.7.0 again.
 
-Obrigações que entram NESTE PR (não no "polimento final"):
+Obligations included in THIS PR (not in the "final polish"):
 
-1. Migration `0181` + apêndice idempotente no `baseline.sql` + linha no MANIFEST — **feito**.
-   É o que faz a mudança alcançar quem roda `update.sh` numa VPS.
-2. Seção no `CHANGELOG.md` sob `[Não lançado]`, escrita para quem já instalou.
-3. **Nenhuma variável de ambiente nova obrigatória.** A chave de embedding passa a sair de
-   `ai_provider_credentials`/`ai_purpose_bindings` com fallback para `AI_GATEWAY_API_KEY` e
-   `OPENAI_API_KEY` — quem já tem `.env` preenchido não muda nada.
-4. Atualizar não pode exigir edição manual de arquivo. Nada aqui pede.
-5. `pnpm test:shell` verde (único gate que exercita o kit).
-6. DoD 15 respondido no PR.
+1. Migration `0181` + idempotent appendage in `baseline.sql` + line in MANIFEST — **done**.
+This is what makes the change reach those who run `update.sh` on a VPS.
+2. Section in `CHANGELOG.md` under `[Não lançado]`, written for those who have already installed.
+3. **No new environment variables required.** The embedding key now leaves
+`ai_provider_credentials`/`ai_purpose_bindings` with fallback to `AI_GATEWAY_API_KEY` and
+`OPENAI_API_KEY` — anyone who already has `.env` filled in doesn't change anything.
+4. Update cannot require manual file editing. Nothing here asks.
+5. `pnpm test:shell` green (the only gate that exercises the kit).
+6. DoD 15 answered in PR.
 
-O corte da release (tag, GHCR, `stable`, ensaio de `update.sh` numa VPS real) é ato
-posterior ao merge — checklist em `docs/doctrine/packaging.md §Checklist de release`.
+Cutting the release (tag, GHCR, `stable`, `update.sh` rehearsal on a real VPS) is an act
+after the merge — checklist in `docs/doctrine/packaging.md §Checklist de release`.

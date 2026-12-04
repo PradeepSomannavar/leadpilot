@@ -1,12 +1,12 @@
-const t = (texto: string) => texto;
+const t = (text: string) => text;
 
-const ROTULOS: Record<string, string> = { receita: "Receita do mês" };
+const LABELS: Record<string, string> = { receita: "Receita do mês" };
 
 export function PainelDoIndicador({ indicador }: { indicador: string }) {
-  const rotulo = ROTULOS[indicador] ?? indicador;
+  const label = LABELS[indicador] ?? indicador;
   return (
     <div>
-      <p>{t(rotulo)}</p>
+      <p>{t(label)}</p>
       <p>{t(`Meta de ${indicador} batida`)}</p>
     </div>
   );

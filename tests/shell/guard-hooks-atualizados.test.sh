@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Prova do `loop/hooks/guard-hooks-atualizados.sh` em repositórios git
-# DESCARTÁVEIS: cada caso monta o estado (em dia, atrasado, modificado, sem
-# remoto) e roda o guard. Nada aqui toca o clone de quem roda.
+# Test of `loop/hooks/guard-hooks-atualizados.sh` in DISPOSABLE git
+# repositories: each case mounts the state (up to date, late, modified,
+# without remote) and runs the guard. Nothing here touches the clone of the rider.
 #
 #   bash tests/shell/guard-hooks-atualizados.test.sh
 #
-# A distinção que este arquivo existe para prender é ATRASADO × MODIFICADO:
-# tratá-los igual ou bloquearia todo PR que mexe em hook (inclusive o que criou
-# este guard), ou deixaria passar o checkout velho — que é o caso real medido
-# em 19/09/2026: o checkout principal desta máquina, 3026 commits atrás, rodava
-# um freeze-invariants de 26 linhas contra 230 na `main`.
+# The distinction that this file exists to capture is DELAYED × MODIFIED:
+# treating them the same would either block every PR that touches the hook
+# (including the one that created this guard), or let the old checkout pass —
+# which is the real case measured in 19/09/2026: the main checkout of this
+# machine, 3026 commits ago, ran a freeze-invariants of 26 lines against 230 in `main`.
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -18,22 +18,22 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 casos=0
 falhas=0
 
-# ── isolamento do git: nada aqui escreve fora de "$TMP" ───────────────────────
-# Um `git -C "$dir" config user.*` grava onde o git RESOLVER o repositório, e não
-# necessariamente em "$dir": um GIT_DIR herdado (rodar de dentro de um hook, de um
-# `rebase --exec`) manda por cima do -C; "$dir" que não é repositório sobe até o pai.
-# Foi assim que "Pessoa <alguem@fork.dev>" parou no .git/config do checkout de quem
-# rodava a suíte e assinou 829 commits da main a partir de 10/09/2026. Três travas:
-#   1. zera o ambiente local do git herdado — o idioma canônico do próprio git;
-#   2. a descoberta de repositório nunca sobe para fora de "$TMP";
-#   3. identidade por ambiente, não por `git config` (NENHUM caso aqui mede o autor).
+# ── git isolation: nothing here writes outside of "$TMP" ───────────────────────
+# A `git -C "$dir" config user.*` writes where git RESOLVES the repository, not
+# necessarily in "$dir": an inherited GIT_DIR (run from within a hook, from a
+# `rebase --exec`) sends over -C; "$dir", which is not a repository, goes up to the parent.
+# This is how "Pessoa <alguem@fork.dev>" ended up in the .git/config of the checkout of
+# whoever was running the suite and signed 829 commits from main from 10/09/2026. Three locks:
+#   1. resets the legacy git local environment — the canonical language of git itself;
+#   2. repository discovery never rises outside of "$TMP";
+#   3. identity by environment, not by `git config` (NO case here measures author).
 unset $(git rev-parse --local-env-vars)
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GIT_CEILING_DIRECTORIES="$TMP"
 export GIT_AUTHOR_NAME="Teste" GIT_AUTHOR_EMAIL="teste@exemplo.invalid"
 export GIT_COMMITTER_NAME="Teste" GIT_COMMITTER_EMAIL="teste@exemplo.invalid"
 
-checa() { # nome, esperado, obtido
+checa() { # name, expected, obtained
   casos=$((casos + 1))
   if [ "$2" = "$3" ]; then
     echo "  ok   $1"
@@ -43,8 +43,8 @@ checa() { # nome, esperado, obtido
   fi
 }
 
-# Um "remoto" local faz o papel da origin; nada de rede.
-cenario() { # devolve o caminho de um clone com origin/main configurada
+# A local "remoto" plays the role of origin; no network.
+cenario() { # returns the path of a clone with origin/main set
   local remoto clone
   remoto="$(mktemp -d "$TMP/remoto.XXXXXX")"
   clone="$(mktemp -d "$TMP/clone.XXXXXX")"
@@ -67,31 +67,31 @@ cenario() { # devolve o caminho de um clone com origin/main configurada
   printf '%s' "$clone"
 }
 
-# ── 1. em dia: passa ──────────────────────────────────────────────────────────
+# ── 1. in day: pass ───────────────────────────── ─────────────────────────────
 c="$(cenario)"
 ( cd "$c" && bash loop/hooks/guard-hooks-atualizados.sh >/dev/null 2>&1 )
 checa "checkout em dia PASSA" 0 $?
 rm -rf "$c"
 
-# ── 2. ATRASADO: a main mudou o guard, esta branch não tocou → BLOQUEIA ───────
+# ── 2. LATE: main changed the guard, this branch did not touch → BLOCKS ───────
 c="$(cenario)"
 (
   cd "$c" || exit 1
-  # a `main` ganha uma versão nova do freeze…
+  # `main` gets a new version of freeze…
   git checkout -qb tmp-main
   printf '#!/usr/bin/env bash\n# versão nova, mais forte\nexit 0\n' > loop/hooks/freeze-invariants.sh
   git commit -qam "freeze mais forte"
   git push -q origin HEAD:main
   git fetch -q origin main
-  # …e a branch de trabalho continua na versão velha
+  # …and the working branch remains in the old version
   git checkout -q -
 )
 ( cd "$c" && bash loop/hooks/guard-hooks-atualizados.sh >/dev/null 2>&1 )
 checa "guard ATRASADO em relação à origin/main BLOQUEIA" 1 $?
 rm -rf "$c"
 
-# ── 3. MODIFICADO de propósito: avisa, mas PASSA ──────────────────────────────
-# Sem isto, o PR que conserta um hook seria bloqueado pelo próprio hook.
+# ── 3. MODIFIED on purpose: warns, but PASSES ──────────────────────────────
+# Without this, the PR that fixes a hook would be blocked by the hook itself.
 c="$(cenario)"
 (
   cd "$c" || exit 1
@@ -110,8 +110,8 @@ else
 fi
 rm -rf "$c"
 
-# ── 4. sem origin/main: NÃO MEDIDO, e segue ───────────────────────────────────
-# Bloquear commit por falta de rede troca um risco raro por travamento diário.
+# ── 4. without origin/main: NOT MEASURED, and follows ───────────────────────────────────
+# Blocking commits due to lack of network trades a rare risk for daily crashes.
 c="$(mktemp -d "$TMP/sem-origin.XXXXXX")"
 (
   cd "$c" || exit 1
@@ -133,7 +133,7 @@ else
 fi
 rm -rf "$c"
 
-# ── 5. a válvula existe e funciona ────────────────────────────────────────────
+# ── 5. the valve exists and works ────────────────────── ──────────────────────
 c="$(cenario)"
 (
   cd "$c" || exit 1

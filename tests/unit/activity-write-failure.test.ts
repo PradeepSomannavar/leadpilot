@@ -2,20 +2,20 @@ import { describe, expect, it, vi } from "vitest";
 
 import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
 
-function supabaseFalso(rpcErro: { message: string } | null = null) {
-  const chamadas: Array<{ nome: string; args: Record<string, unknown> }> = [];
+function supabaseFalse(rpcError: { message: string } | null = null) {
+  const calls: Array<{ nome: string; args: Record<string, unknown> }> = [];
   return {
-    chamadas,
+    chamadas: calls,
     client: {
-      rpc: async (nome: string, args: Record<string, unknown>) => {
-        chamadas.push({ nome, args });
-        return { error: rpcErro };
+      rpc: async (name: string, args: Record<string, unknown>) => {
+        calls.push({ nome: name, args });
+        return { error: rpcError };
       },
     },
   };
 }
 
-const FALHA = {
+const FAILURE = {
   organizationId: "org-1",
   leadId: "lead-1",
   tipo: "stage_changed",
@@ -24,21 +24,21 @@ const FALHA = {
   requestId: "req-1",
 };
 
-describe("o rastro perdido é contado, não engolido", () => {
-  it("a perda vira evento em event_log, com o que se perdeu e onde", () => {
+describe("the lost trace is counted, not swallowed", () => {
+  it("the loss becomes an event in event_log, with what was lost and where", () => {
     return (async () => {
-      const { client, chamadas } = supabaseFalso();
-      await registraFalhaDeAtividade(client as never, FALHA);
+      const { client, chamadas: calls } = supabaseFalse();
+      await registraFalhaDeAtividade(client as never, FAILURE);
 
-      expect(chamadas).toHaveLength(1);
-      expect(chamadas[0]!.nome).toBe("emit_event");
-      const args = chamadas[0]!.args;
+      expect(calls).toHaveLength(1);
+      expect(calls[0]!.nome).toBe("emit_event");
+      const args = calls[0]!.args;
       expect(args.p_event_type).toBe("crm.activity_write_failed");
       expect(args.p_entity_id).toBe("lead-1");
       expect(args.p_organization_id).toBe("org-1");
 
-      // O QUE se perdeu e ONDE: sem os dois, o alerta diz que houve um buraco
-      // mas não diz de que tamanho nem em qual caminho.
+
+
       const payload = args.p_payload as Record<string, unknown>;
       expect(payload.activity_type).toBe("stage_changed");
       expect(payload.origem).toBe("leads/bulk");
@@ -46,20 +46,20 @@ describe("o rastro perdido é contado, não engolido", () => {
     })();
   });
 
-  it("erro ausente vira null explícito, não some do payload", async () => {
-    // `undefined` desaparece no JSON e o alerta chegaria sem o campo, como se
-    // ninguém tivesse tentado descobrir a causa.
-    const { client, chamadas } = supabaseFalso();
-    await registraFalhaDeAtividade(client as never, { ...FALHA, erro: undefined });
-    const payload = chamadas[0]!.args.p_payload as Record<string, unknown>;
+  it("missing error becomes explicit null, does not disappear from the payload", async () => {
+
+
+    const { client, chamadas: calls } = supabaseFalse();
+    await registraFalhaDeAtividade(client as never, { ...FAILURE, erro: undefined });
+    const payload = calls[0]!.args.p_payload as Record<string, unknown>;
     expect(payload).toHaveProperty("erro");
     expect(payload.erro).toBeNull();
   });
 
-  it("se ATÉ o aviso falhar, sobra o log do processo — segunda linha, não política", async () => {
+  it("if UNTIL the warning fails, the process log remains — second line, not policy", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const { client } = supabaseFalso({ message: "event_log fora do ar" });
-    await registraFalhaDeAtividade(client as never, FALHA);
+    const { client } = supabaseFalse({ message: "event_log fora do ar" });
+    await registraFalhaDeAtividade(client as never, FAILURE);
     expect(spy).toHaveBeenCalledOnce();
     const [msg, detalhe] = spy.mock.calls[0]!;
     expect(msg).toContain("perdi o rastro E o aviso");
@@ -67,8 +67,8 @@ describe("o rastro perdido é contado, não engolido", () => {
     spy.mockRestore();
   });
 
-  it("NÃO lança: a mutação principal já ocorreu e não pode ser desfeita pelo aviso", async () => {
-    const { client } = supabaseFalso({ message: "qualquer coisa" });
-    await expect(registraFalhaDeAtividade(client as never, FALHA)).resolves.toBeUndefined();
+  it("DO NOT throw: the main mutation has already occurred and cannot be undone by warning", async () => {
+    const { client } = supabaseFalse({ message: "qualquer coisa" });
+    await expect(registraFalhaDeAtividade(client as never, FAILURE)).resolves.toBeUndefined();
   });
 });

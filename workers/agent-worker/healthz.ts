@@ -1,4 +1,4 @@
-/** `/healthz` + `/metrics` do worker do agent-engine. */
+/** `/healthz` + `/metrics` for the agent-engine worker. */
 import http from "node:http";
 
 import type pg from "pg";
@@ -9,7 +9,7 @@ import { prontidaoDoLacoDeEventLog } from "@/lib/event-log/drain-loop";
 import { metricsSnapshot, profundidadeDaFilaViva } from "@/lib/agent-engine/obs/metrics";
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
-/** Mesma disciplina da fila: 1ª linha truncada — PII fora. */
+
 function errMsg(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
   return (message.split("\n", 1)[0] ?? "").slice(0, 300);
@@ -20,37 +20,37 @@ export function createHealthzServer(
   log: Logger,
   metricsWindowMs: number,
 ): http.Server {
-  const respond = (res: http.ServerResponse, code: number, body: unknown): void => {
-    res.writeHead(code, { "content-type": "application/json" });
-    res.end(JSON.stringify(body));
+  const respond = (response: http.ServerResponse, code: number, body: unknown): void => {
+    response.writeHead(code, { "content-type": "application/json" });
+    response.end(JSON.stringify(body));
   };
-  const handle = async (req: http.IncomingMessage, res: http.ServerResponse): Promise<void> => {
+  const handle = async (req: http.IncomingMessage, response: http.ServerResponse): Promise<void> => {
     const route = (req.url ?? "").split("?", 1)[0];
     if (req.method !== "GET" || (route !== "/healthz" && route !== "/metrics")) {
-      respond(res, 404, { error: "not_found" });
+      respond(response, 404, { error: "not_found" });
       return;
     }
     if (route === "/metrics") {
       try {
-        respond(res, 200, await metricsSnapshot(pool, metricsWindowMs));
+        respond(response, 200, await metricsSnapshot(pool, metricsWindowMs));
       } catch (err) {
         log.error("metrics: snapshot indisponível", { error: errMsg(err) });
-        respond(res, 503, { status: "degraded", db: "error" });
+        respond(response, 503, { status: "degraded", db: "error" });
       }
       return;
     }
     const uptime_s = Math.round(process.uptime());
-    // Lido ANTES do banco: o carimbo do laço não depende do Postgres responder,
-    // e é justamente quando ele não responde que o carimbo envelhece.
+
+
     const ia_drain = prontidaoDoDrainDaIa();
     try {
       const queue = await profundidadeDaFilaViva(pool);
       const sessions = await sessionHealthMetrics(pool);
-      // O laço do event_log é informação de saúde de PRIMEIRA classe (#604):
+
       if (ia_drain.parado) {
-        // Carimbo vencido = o laço travou NO MEIO de um tick (#2505): as
-        // mensagens chegam e nenhum turno é enfileirado.
-        respond(res, 503, {
+
+
+        respond(response, 503, {
           status: "degraded",
           db: "ok",
           queue,
@@ -61,7 +61,7 @@ export function createHealthzServer(
         });
         return;
       }
-      respond(res, 200, {
+      respond(response, 200, {
         status: "ok",
         db: "ok",
         queue,
@@ -72,18 +72,18 @@ export function createHealthzServer(
       });
     } catch (err) {
       log.error("healthz: banco indisponível", { error: errMsg(err) });
-      respond(res, 503, {
+      respond(response, 503, {
         status: "degraded",
         db: "error",
         queue: null,
         sessions: null,
-        // Mesmo com o banco fora, os laços aparecem: o carimbo do drain já foi
-        // lido acima e a prontidão do event_log é uma cópia em memória.
+
+
         ia_drain,
         event_log_drain: prontidaoDoLacoDeEventLog(),
         uptime_s,
       });
     }
   };
-  return http.createServer((req, res) => void handle(req, res));
+  return http.createServer((req, response) => void handle(req, response));
 }

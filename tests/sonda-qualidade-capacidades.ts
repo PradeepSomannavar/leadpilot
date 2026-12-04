@@ -17,9 +17,9 @@ const CREDS = JSON.parse(
 };
 
 const achados: string[] = [];
-function achado(gravidade: "DEFEITO" | "ATENCAO" | "OK", texto: string): void {
-  achados.push(`[${gravidade}] ${texto}`);
-  console.info(`[${gravidade}] ${texto}`);
+function find(severity: "DEFEITO" | "ATENCAO" | "OK", text: string): void {
+  achados.push(`[${severity}] ${text}`);
+  console.info(`[${severity}] ${text}`);
 }
 
 async function login(page: Page): Promise<void> {
@@ -33,7 +33,7 @@ async function login(page: Page): Promise<void> {
 async function main(): Promise<void> {
   const browser = await chromium.launch();
 
-  // ---- 1. QUEM O USUÁRIO ATINGE AO CLICAR NO CARD ----
+
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   await login(page);
@@ -42,36 +42,36 @@ async function main(): Promise<void> {
 
   await page.getByTestId("pacote-atender").scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
-  const sobreposicao = await page.getByTestId("pacote-atender").evaluate((el) => {
+  const overlap = await page.getByTestId("pacote-atender").evaluate((el) => {
     const r = el.getBoundingClientRect();
-    const pontos = [
+    const points = [
       { nome: "canto superior direito", x: r.right - 30, y: r.top + 30 },
       { nome: "centro", x: r.left + r.width / 2, y: r.top + r.height / 2 },
       { nome: "contagem (rodapé do cabeçalho)", x: r.left + 120, y: r.top + 70 },
     ];
-    return pontos.map((p) => {
-      const noQuadro =
+    return points.map((p) => {
+      const inBoard =
         p.x >= 0 && p.y >= 0 && p.x <= window.innerWidth && p.y <= window.innerHeight;
-      if (!noQuadro) return { ponto: p.nome, medivel: false, dentro: false, intruso: null };
-      const alvo = document.elementFromPoint(p.x, p.y);
-      const dentro = alvo ? el.contains(alvo) : false;
+      if (!inBoard) return { ponto: p.nome, medivel: false, dentro: false, intruso: null };
+      const target = document.elementFromPoint(p.x, p.y);
+      const inside = target ? el.contains(target) : false;
       return {
         ponto: p.nome,
         medivel: true,
-        dentro,
-        intruso: dentro ? null : (alvo?.className?.toString?.() ?? alvo?.tagName ?? "null"),
+        dentro: inside,
+        intruso: inside ? null : (target?.className?.toString?.() ?? target?.tagName ?? "null"),
       };
     });
   });
-  const mediveis = sobreposicao.filter((s) => s.medivel);
+  const mediveis = overlap.filter((s) => s.medivel);
   if (mediveis.length === 0) {
-    achado("ATENCAO", "sobreposição: nenhum ponto ficou dentro da viewport — medição inválida, não conclusão");
+    find("ATENCAO", "sobreposição: nenhum ponto ficou dentro da viewport — medição inválida, não conclusão");
   } else {
     for (const s of mediveis) {
-      if (!s.dentro) achado("DEFEITO", `algo cobre o card no ponto "${s.ponto}": ${s.intruso}`);
+      if (!s.dentro) find("DEFEITO", `algo cobre o card no ponto "${s.ponto}": ${s.intruso}`);
     }
     if (mediveis.every((s) => s.dentro)) {
-      achado(
+      find(
         "OK",
         `nada cobre o card do pacote em 1280x800 (${mediveis.length} pontos medidos) — o widget do screenshot era do render do elemento, não da tela`,
       );
@@ -87,36 +87,36 @@ async function main(): Promise<void> {
       if (!t || t.length > 40 || el.children.length > 0) continue;
       const cs = getComputedStyle(el);
 
-      let fundo = "rgb(255, 255, 255)";
-      let atual: Element | null = el;
-      while (atual) {
-        const bg = getComputedStyle(atual).backgroundColor;
+      let background = "rgb(255, 255, 255)";
+      let current: Element | null = el;
+      while (current) {
+        const bg = getComputedStyle(current).backgroundColor;
         if (bg && !/rgba?\(0, 0, 0, 0\)/.test(bg)) {
-          fundo = bg;
+          background = bg;
           break;
         }
-        atual = atual.parentElement;
+        current = current.parentElement;
       }
 
       const lums: number[] = [];
-      for (const cor of [cs.color, fundo]) {
-        const m = cor.match(/\d+(\.\d+)?/g);
+      for (const color of [cs.color, background]) {
+        const m = color.match(/\d+(\.\d+)?/g);
         if (!m) {
           lums.push(0);
           continue;
         }
-        const canais: number[] = [];
+        const channels: number[] = [];
         for (const v of m.slice(0, 3)) {
           const c = Number(v) / 255;
-          canais.push(c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+          channels.push(c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
         }
-        lums.push(0.2126 * canais[0]! + 0.7152 * canais[1]! + 0.0722 * canais[2]!);
+        lums.push(0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!);
       }
 
-      const razao = (Math.max(lums[0]!, lums[1]!) + 0.05) / (Math.min(lums[0]!, lums[1]!) + 0.05);
+      const reason = (Math.max(lums[0]!, lums[1]!) + 0.05) / (Math.min(lums[0]!, lums[1]!) + 0.05);
       out.push({
         texto: t.slice(0, 34),
-        razao: Math.round(razao * 100) / 100,
+        razao: Math.round(reason * 100) / 100,
         tamanhoPx: parseFloat(cs.fontSize),
       });
     }
@@ -125,20 +125,20 @@ async function main(): Promise<void> {
 
   const ruins = contrastes.filter((c) => c.razao < 4.5);
   if (contrastes.length < 10) {
-    achado(
+    find(
       "ATENCAO",
       `contraste: só ${contrastes.length} textos casaram o seletor — amostra pequena demais para concluir "nenhum abaixo de 4.5". Não é aprovação`,
     );
   }
   if (ruins.length > 0) {
     for (const r of ruins.slice(0, 6)) {
-      achado("ATENCAO", `contraste ${r.razao}:1 (mínimo AA 4.5) em "${r.texto}" (${r.tamanhoPx}px)`);
+      find("ATENCAO", `contraste ${r.razao}:1 (mínimo AA 4.5) em "${r.texto}" (${r.tamanhoPx}px)`);
     }
   } else {
-    achado("OK", `contraste: ${contrastes.length} textos medidos, nenhum abaixo de 4.5:1`);
+    find("OK", `contraste: ${contrastes.length} textos medidos, nenhum abaixo de 4.5:1`);
   }
 
-  // ---- 3. A TELA CABE? (a doutrina do repo manda medir, não olhar) ----
+
   for (const vp of [
     { w: 1280, h: 800, nome: "notebook comum" },
     { w: 1024, h: 768, nome: "notebook antigo" },
@@ -152,49 +152,49 @@ async function main(): Promise<void> {
       alturaDaJanela: window.innerHeight,
     }));
     if (m.overflowX > 1) {
-      achado(
+      find(
         "ATENCAO",
         `${vp.nome} (${vp.w}x${vp.h}): a página rola ${m.overflowX}px na horizontal — comparar com o controle abaixo antes de atribuir a esta tela`,
       );
     } else {
-      achado("OK", `${vp.nome} (${vp.w}x${vp.h}): sem rolagem horizontal; o bloco de capacidades ocupa ${Math.round(m.alturaDoPicker / m.alturaDaJanela * 10) / 10}x a altura da tela`);
+      find("OK", `${vp.nome} (${vp.w}x${vp.h}): sem rolagem horizontal; o bloco de capacidades ocupa ${Math.round(m.alturaDoPicker / m.alturaDaJanela * 10) / 10}x a altura da tela`);
     }
   }
-  // Controle: a MESMA medida numa página que não é minha. Sem isto, "rola na
-  // horizontal no celular" não distingue defeito desta tela de layout do app.
+
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${BASE}/app/ai/agents`);
   await page.waitForTimeout(800);
-  const controle = await page.evaluate(
+  const control = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
-  achado(
-    controle > 1 ? "ATENCAO" : "OK",
-    `controle em 390x844: a LISTA de agentes (tela que não é desta wave) estoura ${controle}px — este é o piso do app; o que passar disso na tela de capacidades é desta wave`,
+  find(
+    control > 1 ? "ATENCAO" : "OK",
+    `controle em 390x844: a LISTA de agentes (tela que não é desta wave) estoura ${control}px — este é o piso do app; o que passar disso na tela de capacidades é desta wave`,
   );
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${BASE}/app/ai/agents/${CREDS.capacidades.agent_id}`);
   await page.getByTestId("tool-picker").waitFor({ state: "visible", timeout: 90_000 });
 
-  const teclado = await page.evaluate(() => {
-    const alvo = document.querySelector('[data-testid="switch-pacote-atender"]') as HTMLButtonElement | null;
-    if (!alvo) return { existe: false, habilitado: false, focavel: false };
-    if (alvo.disabled) return { existe: true, habilitado: false, focavel: false };
-    alvo.focus();
-    return { existe: true, habilitado: true, focavel: document.activeElement === alvo };
+  const keyboard = await page.evaluate(() => {
+    const target = document.querySelector('[data-testid="switch-pacote-atender"]') as HTMLButtonElement | null;
+    if (!target) return { existe: false, habilitado: false, focavel: false };
+    if (target.disabled) return { existe: true, habilitado: false, focavel: false };
+    target.focus();
+    return { existe: true, habilitado: true, focavel: document.activeElement === target };
   });
-  if (!teclado.habilitado) {
-    achado(
+  if (!keyboard.habilitado) {
+    find(
       "ATENCAO",
       "teclado (manager): não medido — o switch está desabilitado por readOnly. Medido abaixo com sessão de admin",
     );
-  } else if (!teclado.focavel) {
-    achado("DEFEITO", "o switch do pacote não recebe foco de teclado");
+  } else if (!keyboard.focavel) {
+    find("DEFEITO", "o switch do pacote não recebe foco de teclado");
   } else {
-    achado("OK", "o switch do pacote recebe foco de teclado");
+    find("OK", "o switch do pacote recebe foco de teclado");
   }
 
-  // ---- 4b. TECLADO, NO CENÁRIO EM QUE O CONTROLE EXISTE (admin) ----
+
   const ctxAdmin = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const admin = await ctxAdmin.newPage();
   await admin.goto(`${BASE}/login`);
@@ -202,7 +202,7 @@ async function main(): Promise<void> {
   await admin.locator("#password").fill(CREDS.password);
   await admin.getByRole("button", { name: "Log in", exact: true }).click();
   await admin.waitForURL(/\/login\/mfa/);
-  for (let tentativa = 0; tentativa < 2; tentativa++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     if (msUntilNextTotpWindow() < 3_000) await admin.waitForTimeout(msUntilNextTotpWindow() + 200);
     await admin.locator('input[aria-label="Dígito 1"]').click();
     await admin.keyboard.type(generateTotp(CREDS.admin_totp!.secret), { delay: 40 });
@@ -215,32 +215,32 @@ async function main(): Promise<void> {
   }
   await admin.goto(`${BASE}/app/ai/agents/${CREDS.capacidades.agent_id}`);
   await admin.getByTestId("tool-picker").waitFor({ state: "visible", timeout: 90_000 });
-  const tecladoAdmin = await admin.evaluate(() => {
-    const alvo = document.querySelector('[data-testid="switch-pacote-atender"]') as HTMLButtonElement | null;
-    if (!alvo || alvo.disabled) return { medivel: false, focavel: false, rotulo: null as string | null };
-    alvo.focus();
+  const keyboardAdmin = await admin.evaluate(() => {
+    const target = document.querySelector('[data-testid="switch-pacote-atender"]') as HTMLButtonElement | null;
+    if (!target || target.disabled) return { medivel: false, focavel: false, rotulo: null as string | null };
+    target.focus();
     return {
       medivel: true,
-      focavel: document.activeElement === alvo,
-      rotulo: alvo.getAttribute("aria-label"),
+      focavel: document.activeElement === target,
+      rotulo: target.getAttribute("aria-label"),
     };
   });
-  if (!tecladoAdmin.medivel) {
-    achado("ATENCAO", "teclado (admin): switch ainda desabilitado — cenário não alcançado");
+  if (!keyboardAdmin.medivel) {
+    find("ATENCAO", "teclado (admin): switch ainda desabilitado — cenário não alcançado");
   } else {
-    // Liga pelo TECLADO e confere que a tela reagiu: foco sem ação não é uso.
+
     await admin.keyboard.press("Space");
-    const ligou = await admin
+    const called = await admin
       .getByTestId("pacote-atender")
       .getAttribute("data-estado")
       .catch(() => null);
-    achado(
-      tecladoAdmin.focavel && ligou === "ligado" ? "OK" : "DEFEITO",
-      `teclado (admin): foco=${tecladoAdmin.focavel}, rótulo="${tecladoAdmin.rotulo}", ligar com Espaço deixou o pacote em "${ligou}"`,
+    find(
+      keyboardAdmin.focavel && called === "ligado" ? "OK" : "DEFEITO",
+      `teclado (admin): foco=${keyboardAdmin.focavel}, rótulo="${keyboardAdmin.rotulo}", ligar com Espaço deixou o pacote em "${called}"`,
     );
   }
 
-  // ---- 5. TEMA ESCURO ----
+
   const ctxDark = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     colorScheme: "dark",
@@ -249,48 +249,48 @@ async function main(): Promise<void> {
   await login(dark);
   await dark.goto(`${BASE}/app/ai/agents/${CREDS.capacidades.agent_id}`);
   await dark.getByTestId("tool-picker").waitFor({ state: "visible", timeout: 90_000 });
-  const temaEscuro = await dark.evaluate(() => {
+  const themeDark = await dark.evaluate(() => {
     const root = document.documentElement;
-    const bloco = document.querySelector('[data-testid="criticas-atender"]') as HTMLElement | null;
+    const block = document.querySelector('[data-testid="criticas-atender"]') as HTMLElement | null;
     return {
       classeDark: root.className.includes("dark"),
       fundoDaPagina: getComputedStyle(document.body).backgroundColor,
-      corDoAvisoCritico: bloco ? getComputedStyle(bloco.querySelector("p")!).color : null,
+      corDoAvisoCritico: block ? getComputedStyle(block.querySelector("p")!).color : null,
     };
   });
-  const canaisFundo = (temaEscuro.fundoDaPagina.match(/\d+/g) ?? ["255"]).map(Number);
-  const fundoEscuro = canaisFundo.slice(0, 3).reduce((a, b) => a + b, 0) / 3 < 80;
-  achado(
-    fundoEscuro ? "OK" : "DEFEITO",
-    `tema escuro ${fundoEscuro ? "em vigor" : "NÃO aplicado"}: fundo=${temaEscuro.fundoDaPagina}, aviso crítico=${temaEscuro.corDoAvisoCritico}`,
+  const channelsBackground = (themeDark.fundoDaPagina.match(/\d+/g) ?? ["255"]).map(Number);
+  const backgroundDark = channelsBackground.slice(0, 3).reduce((a, b) => a + b, 0) / 3 < 80;
+  find(
+    backgroundDark ? "OK" : "DEFEITO",
+    `tema escuro ${backgroundDark ? "em vigor" : "NÃO aplicado"}: fundo=${themeDark.fundoDaPagina}, aviso crítico=${themeDark.corDoAvisoCritico}`,
   );
   fs.mkdirSync(path.join(process.cwd(), "evidence", "ia-360-w1"), { recursive: true });
   await dark
     .getByTestId("tool-picker")
     .screenshot({ path: "evidence/ia-360-w1/w1-tema-escuro.png" });
 
-  const ctxErro = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const pErro = await ctxErro.newPage();
-  await login(pErro);
-  let requisicaoBloqueada = false;
-  await pErro.route("**/api/v1/ai/agents/*/tool-usage*", (r) => {
-    requisicaoBloqueada = true;
+  const ctxError = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const pError = await ctxError.newPage();
+  await login(pError);
+  let requestBlocked = false;
+  await pError.route("**/api/v1/ai/agents/*/tool-usage*", (r) => {
+    requestBlocked = true;
     return r.abort();
   });
-  await pErro.goto(`${BASE}/app/ai/agents/${CREDS.capacidades.agent_id}`);
-  await pErro.getByRole("tab", { name: /capacidades/i }).click();
-  const erro = await pErro
+  await pError.goto(`${BASE}/app/ai/agents/${CREDS.capacidades.agent_id}`);
+  await pError.getByRole("tab", { name: /capacidades/i }).click();
+  const error = await pError
     .getByText(/não foi possível carregar/i)
     .waitFor({ state: "visible", timeout: 20_000 })
     .then(() => true)
     .catch(() => false);
-  if (!requisicaoBloqueada) {
-    achado("ATENCAO", "estado de erro: não medido — a requisição nem chegou a ser feita (rota não interceptada)");
+  if (!requestBlocked) {
+    find("ATENCAO", "estado de erro: não medido — a requisição nem chegou a ser feita (rota não interceptada)");
   }
   else {
-    achado(
-      erro ? "OK" : "DEFEITO",
-      erro
+    find(
+      error ? "OK" : "DEFEITO",
+      error
         ? "aba Capacidades com a rota fora do ar: mostra recado, não tela em branco"
         : "aba Capacidades com a rota fora do ar: NÃO mostra recado ao usuário",
     );

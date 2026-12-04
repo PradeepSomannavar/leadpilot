@@ -1,4 +1,4 @@
-/** O texto que vai para a pessoa. */
+
 
 import { variavelDoCatalogo, variaveisDe } from "@/lib/variaveis/catalogo";
 import {
@@ -7,106 +7,103 @@ import {
   saudacaoDaHora,
 } from "@/lib/variaveis/resolvedor";
 
-/** As variáveis que existem — a lista sai do catálogo único (#3687). */
+
 export const VARIAVEIS_DA_CAMPANHA: readonly string[] = variaveisDe("campanha");
 
 export type VariavelDaCampanha = string;
 
-/** As duas raízes de campo personalizado. Fechadas de propósito: sem elas o token fica literal. */
+
 export const RAIZES_DE_CAMPO = ["lead", "contato"] as const;
 
-/** O que a tela mostra ao lado de cada variável — a descrição é a do catálogo. */
+
 export const DESCRICAO_DA_VARIAVEL: Readonly<Record<string, string>> = Object.fromEntries(
-  VARIAVEIS_DA_CAMPANHA.map((nome) => [nome, variavelDoCatalogo(nome)?.descricao ?? nome]),
+  VARIAVEIS_DA_CAMPANHA.map((name) => [name, variavelDoCatalogo(name)?.descricao ?? name]),
 );
 
-/** Os campos personalizados de um lado só — jsonb lido do banco, nunca percorrido além do próprio mapa. */
+
 export type CamposPersonalizados = Readonly<Record<string, unknown>>;
 
-/** Os valores congelados no snapshot. `saudacao` não entra: ela é da hora do envio. */
+
 export interface ValoresDoDestinatario {
   nome: string | null;
-  /** `{{lead.x}}` — campos do negócio. Sem mapa (contato sem negócio), a variável FALTA. */
+
   lead?: CamposPersonalizados | null;
-  /** `{{contato.x}}` — campos do contato. */
+
   contato?: CamposPersonalizados | null;
 }
 
-/** A mesma marcação das quatro telas — a forma mora no resolvedor único. */
-const TOKEN_DA_CAMPANHA = MARCACAO_DE_VARIAVEL;
+
+const CAMPAIGN_TOKEN = MARCACAO_DE_VARIAVEL;
 
 export interface TextoRenderizado {
   texto: string;
-  /** Variáveis usadas no texto que não tinham valor. Vazio = pode enviar. */
+
   faltando: string[];
-  /** Tokens que não são variáveis conhecidas — ficam literais, como no Inbox. */
+
   desconhecidas: string[];
 }
 
-/** O texto da campanha, resolvido pelo MESMO resolvedor das outras telas. */
+
 export function renderizar(
   template: string,
-  valores: ValoresDoDestinatario,
-  quando?: { agora: Date; fuso: string },
+  values: ValoresDoDestinatario,
+  when?: { agora: Date; fuso: string },
 ): TextoRenderizado {
-  const resolvido = resolverVariaveis(
+  const resolved = resolverVariaveis(
     template,
     {
-      nome: valores.nome,
-      camposDoNegocio: valores.lead ?? null,
-      camposDoContato: valores.contato ?? null,
+      nome: values.nome,
+      camposDoNegocio: values.lead ?? null,
+      camposDoContato: values.contato ?? null,
     },
     {
       fonte: "campanha",
       quandoVazio: "pular",
-      agora: quando ? { instante: quando.agora, fuso: quando.fuso } : undefined,
-      // O corpo é renderizado DUAS vezes (preparação e envio): o valor entra
-      // blindado para a segunda passada não reler o dado como token.
+      agora: when ? { instante: when.agora, fuso: when.fuso } : undefined,
+
+
       blindarValores: true,
-      desblindarValores: quando !== undefined,
+      desblindarValores: when !== undefined,
     },
   );
 
   return {
-    texto: resolvido.texto,
-    faltando: resolvido.vazias,
-    desconhecidas: resolvido.desconhecidas,
+    texto: resolved.texto,
+    faltando: resolved.vazias,
+    desconhecidas: resolved.desconhecidas,
   };
 }
 
-/** `lead.gancho` → `lead`; `{{lead}}` (sem campo) → `null`, que é token desconhecido. */
-function raizDeCampo(bruto: string): string | null {
-  const ponto = bruto.indexOf(".");
-  if (ponto <= 0) return null;
-  const raiz = bruto.slice(0, ponto).toLowerCase();
-  return (RAIZES_DE_CAMPO as readonly string[]).includes(raiz) ? raiz : null;
+
+function rootOfField(raw: string): string | null {
+  const point = raw.indexOf(".");
+  if (point <= 0) return null;
+  const root = raw.slice(0, point).toLowerCase();
+  return (RAIZES_DE_CAMPO as readonly string[]).includes(root) ? root : null;
 }
 
-/**
- * Quais variáveis um texto usa — para a tela avisar antes, não depois.
- * Inclui os campos personalizados no caminho que o texto escreveu (`lead.gancho`).
- */
+
 export function variaveisUsadas(template: string): string[] {
-  const achadas = new Set<string>();
-  for (const [, bruto] of template.matchAll(TOKEN_DA_CAMPANHA)) {
-    const chave = (bruto ?? "").toLowerCase();
-    if ((VARIAVEIS_DA_CAMPANHA as readonly string[]).includes(chave) || raizDeCampo(chave)) {
-      achadas.add(chave);
+  const found = new Set<string>();
+  for (const [, raw] of template.matchAll(CAMPAIGN_TOKEN)) {
+    const key = (raw ?? "").toLowerCase();
+    if ((VARIAVEIS_DA_CAMPANHA as readonly string[]).includes(key) || rootOfField(key)) {
+      found.add(key);
     }
   }
-  return [...achadas];
+  return [...found];
 }
 
-/** O corpo usa campo personalizado de cada raiz? */
+
 export function camposUsadosNoTexto(template: string): { lead: boolean; contato: boolean } {
   let lead = false;
-  let contato = false;
-  for (const [, bruto] of template.matchAll(TOKEN_DA_CAMPANHA)) {
-    const raiz = raizDeCampo(bruto ?? "");
-    if (raiz === "lead") lead = true;
-    if (raiz === "contato") contato = true;
+  let contact = false;
+  for (const [, raw] of template.matchAll(CAMPAIGN_TOKEN)) {
+    const root = rootOfField(raw ?? "");
+    if (root === "lead") lead = true;
+    if (root === "contato") contact = true;
   }
-  return { lead, contato };
+  return { lead, contato: contact };
 }
 
 export { saudacaoDaHora };

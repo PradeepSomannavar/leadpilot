@@ -6,14 +6,14 @@ import type { Contact } from "@/lib/types/contacts";
 import type { Lead } from "@/lib/types/leads";
 import type { Stage } from "@/lib/kanban/types";
 
-const criarLead = vi.hoisted(() => vi.fn());
+const createLead = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/kanban/useCreateLead", () => ({
-  useCreateLead: () => ({ mutateAsync: criarLead, isPending: false }),
+  useCreateLead: () => ({ mutateAsync: createLead, isPending: false }),
 }));
 
-const busca = vi.hoisted(() => vi.fn());
+const search = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/contacts/useContactList", () => ({
-  useContactList: (filtros: { search?: string }) => busca(filtros),
+  useContactList: (filters: { search?: string }) => search(filters),
 }));
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
@@ -25,13 +25,13 @@ vi.mock("sonner", () => ({ toast }));
 
 import { NewLeadDialog } from "@/components/kanban/NewLeadDialog";
 
-const FUNIL = "33333333-3333-4333-8333-333333333333";
-const FUNIL_OUTRO = "44444444-4444-4444-8444-444444444444";
+const PIPELINE = "33333333-3333-4333-8333-333333333333";
+const PIPELINE_OTHER = "44444444-4444-4444-8444-444444444444";
 
-const ETAPA_ID = "11111111-1111-4111-8111-111111111111";
-const ETAPAS = [
+const STAGE_ID = "11111111-1111-4111-8111-111111111111";
+const STAGES = [
   {
-    id: ETAPA_ID,
+    id: STAGE_ID,
     name: "New",
     is_won: false,
     is_lost: false,
@@ -48,41 +48,41 @@ const MICHELLE = {
   tags: [],
 } as unknown as Contact;
 
-const NEGOCIO_ABERTO = "55555555-5555-4555-8555-555555555555";
+const DEAL_OPEN = "55555555-5555-4555-8555-555555555555";
 
-/** Um lead do quadro — o diálogo só precisa de id/title/pipeline/contact/status. */
-function negocio(sobrescreve: Partial<Lead> = {}): Lead {
+
+function deal(overwrites: Partial<Lead> = {}): Lead {
   return {
-    id: NEGOCIO_ABERTO,
+    id: DEAL_OPEN,
     title: "Michelle — contrato antigo",
     organization_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-    pipeline_id: FUNIL,
-    stage_id: ETAPA_ID,
+    pipeline_id: PIPELINE,
+    stage_id: STAGE_ID,
     contact_id: MICHELLE.id,
     status: "open",
-    ...sobrescreve,
+    ...overwrites,
   } as unknown as Lead;
 }
 
-function paginaCom(contatos: Contact[]) {
-  return { data: { pages: [{ data: contatos }] }, isLoading: false };
+function pageWith(contacts: Contact[]) {
+  return { data: { pages: [{ data: contacts }] }, isLoading: false };
 }
 
-/** Escolhe o contato da base e preenche o título — o caminho até o submit. */
-async function preencherEEnviar(user: ReturnType<typeof userEvent.setup>) {
+
+async function fillAndSend(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText("Contact"), "Michelle");
   await user.click(await screen.findByRole("button", { name: /Michelle/ }));
   await user.type(screen.getByLabelText("Title"), "Segundo negócio");
   await user.click(screen.getByRole("button", { name: "Create deal" }));
 }
 
-function renderizar(leads?: Lead[], contactId?: string) {
+function renderLocal(leads?: Lead[], contactId?: string) {
   return render(
     <NewLeadDialog
       open
       onOpenChange={() => {}}
-      pipelineId={FUNIL}
-      stages={ETAPAS}
+      pipelineId={PIPELINE}
+      stages={STAGES}
       leads={leads}
       contactId={contactId}
     />,
@@ -90,10 +90,10 @@ function renderizar(leads?: Lead[], contactId?: string) {
 }
 
 beforeEach(() => {
-  criarLead.mockReset();
-  criarLead.mockResolvedValue({ data: { id: "lead-novo" } });
-  busca.mockReset();
-  busca.mockReturnValue(paginaCom([MICHELLE]));
+  createLead.mockReset();
+  createLead.mockResolvedValue({ data: { id: "lead-novo" } });
+  search.mockReset();
+  search.mockReturnValue(pageWith([MICHELLE]));
   toast.success.mockReset();
   toast.error.mockReset();
   toast.warning.mockReset();
@@ -101,78 +101,78 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-describe("Novo negócio — aviso de negócio aberto duplicado, sem bloqueio", () => {
-  it("mesmo funil: mostra o aviso com link para o existente, e cria só se confirmado", async () => {
+describe("New business — duplicate open business notice, no blocking", () => {
+  it("same funnel: shows the notice with a link to the existing one, and only creates it if confirmed", async () => {
     const user = userEvent.setup();
-    renderizar([negocio()]);
+    renderLocal([deal()]);
 
-    await preencherEEnviar(user);
+    await fillAndSend(user);
 
-    // O aviso aparece ANTES de qualquer chamada de criação.
-    expect(criarLead).not.toHaveBeenCalled();
+
+    expect(createLead).not.toHaveBeenCalled();
     expect(
       await screen.findByText("This contact already has an open deal in this pipeline."),
     ).toBeTruthy();
     expect(screen.getByText("Open one anyway?")).toBeTruthy();
 
-    // O link aponta para o negócio que já está aberto — é ele que a pessoa
-    // precisa ver antes de decidir.
+
+
     const link = screen.getByRole("link");
-    expect(link.getAttribute("href")).toBe(`/app/pipelines/${FUNIL}?lead=${NEGOCIO_ABERTO}`);
+    expect(link.getAttribute("href")).toBe(`/app/pipelines/${PIPELINE}?lead=${DEAL_OPEN}`);
     expect(link.textContent).toBe("Michelle — contrato antigo");
 
-    // Confirmar → cria (aviso, nunca bloqueio).
+
     await user.click(screen.getByRole("button", { name: "Create anyway" }));
-    await waitFor(() => expect(criarLead).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(createLead).toHaveBeenCalledTimes(1));
   });
 
-  it("quem RECUSA o aviso não cria nada — nenhuma chamada de criação", async () => {
+  it("whoever REFUSES the warning creates nothing — no creation call", async () => {
     const user = userEvent.setup();
-    renderizar([negocio()]);
+    renderLocal([deal()]);
 
-    await preencherEEnviar(user);
+    await fillAndSend(user);
     expect(await screen.findByText("Open one anyway?")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Don't create" }));
 
-    // Nem agora, nem depois: recusar não vira criação adiada.
+
     await new Promise((r) => setTimeout(r, 50));
-    expect(criarLead).not.toHaveBeenCalled();
+    expect(createLead).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("negócio aberto do contato em OUTRO funil → sem aviso, cria direto", async () => {
+  it("open deal from contact in ANOTHER funnel → without warning, creates directly", async () => {
     const user = userEvent.setup();
-    renderizar([negocio({ pipeline_id: FUNIL_OUTRO })]);
+    renderLocal([deal({ pipeline_id: PIPELINE_OTHER })]);
 
-    await preencherEEnviar(user);
+    await fillAndSend(user);
 
-    await waitFor(() => expect(criarLead).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(createLead).toHaveBeenCalledTimes(1));
     expect(screen.queryByText("Open one anyway?")).toBeNull();
   });
 
-  it("sem quadro na mão (Inbox): o aviso vem da meta.avisos da API, com o link", async () => {
-    // O diálogo aberto pelo Inbox recebe só o `contactId` — não há lista de
-    // negócios do funil para conferir antes. Quem avisa ali é a resposta.
-    criarLead.mockResolvedValue({
+  it("without a board in hand (Inbox): the warning comes from the meta.avisos API, with the link", async () => {
+
+
+    createLead.mockResolvedValue({
       data: { id: "lead-novo" },
       meta: {
         avisos: ["negocio_aberto_existente"],
-        negocio_aberto_existente: { id: NEGOCIO_ABERTO, title: "Michelle — contrato antigo" },
+        negocio_aberto_existente: { id: DEAL_OPEN, title: "Michelle — contrato antigo" },
       },
     });
     const user = userEvent.setup();
-    renderizar(undefined, MICHELLE.id);
+    renderLocal(undefined, MICHELLE.id);
 
     await user.type(screen.getByLabelText("Title"), "Segundo negócio");
     await user.click(screen.getByRole("button", { name: "Create deal" }));
 
-    await waitFor(() => expect(criarLead).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(createLead).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
 
-    const [, opcoes] = toast.warning.mock.calls[0] as [string, { description: unknown }];
-    const descricao = opcoes.description as { props: { href: string; children: string } };
-    expect(descricao.props.href).toBe(`/app/pipelines/${FUNIL}?lead=${NEGOCIO_ABERTO}`);
-    expect(descricao.props.children).toBe("Michelle — contrato antigo");
+    const [, options] = toast.warning.mock.calls[0] as [string, { description: unknown }];
+    const description = options.description as { props: { href: string; children: string } };
+    expect(description.props.href).toBe(`/app/pipelines/${PIPELINE}?lead=${DEAL_OPEN}`);
+    expect(description.props.children).toBe("Michelle — contrato antigo");
   });
 });

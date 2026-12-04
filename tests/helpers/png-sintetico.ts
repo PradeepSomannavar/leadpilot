@@ -2,78 +2,73 @@ import { deflateSync, inflateSync } from "node:zlib";
 
 import type { Caixa, MotorDeAjuste } from "@/lib/branding/ajuste-de-logo";
 
-/** `89 50 4E 47 0D 0A 1A 0A` — RFC 2083 §3.1. */
-const ASSINATURA = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const SIGNATURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-/** Tabela do CRC-32 (mesmo polinômio do PNG: 0xEDB88320). */
-const TABELA_CRC = (() => {
-  const tabela = new Uint32Array(256);
+const TABLE_CRC = (() => {
+  const table = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
     let c = n;
     for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    tabela[n] = c >>> 0;
+    table[n] = c >>> 0;
   }
-  return tabela;
+  return table;
 })();
 
 function crc32(bytes: Uint8Array): number {
   let c = 0xffffffff;
-  // O `?? 0` é de TIPO, não de cálculo: `noUncheckedIndexedAccess` vê toda
-  // leitura de tabela como possivelmente vazia, e o índice aqui já está em 0..255.
-  for (const b of bytes) c = (TABELA_CRC[(c ^ b) & 0xff] ?? 0) ^ (c >>> 8);
+  for (const b of bytes) c = (TABLE_CRC[(c ^ b) & 0xff] ?? 0) ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
 
-function concatenar(pedacos: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
-  const total = pedacos.reduce((soma, p) => soma + p.length, 0);
+function concatenar(pieces: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const total = pieces.reduce((sum, p) => sum + p.length, 0);
   const saida = new Uint8Array(total);
   let offset = 0;
-  for (const p of pedacos) {
+  for (const p of pieces) {
     saida.set(p, offset);
     offset += p.length;
   }
   return saida;
 }
 
-/** `<tamanho><tipo><dados><crc do tipo+dados>` — o envelope de todo chunk. */
-function chunk(tipo: string, dados: Uint8Array): Uint8Array {
-  const corpo = new Uint8Array(4 + dados.length);
-  for (let i = 0; i < 4; i++) corpo[i] = tipo.charCodeAt(i);
-  corpo.set(dados, 4);
-  const saida = new Uint8Array(4 + corpo.length + 4);
-  const vista = new DataView(saida.buffer);
-  vista.setUint32(0, dados.length);
-  saida.set(corpo, 4);
-  vista.setUint32(4 + corpo.length, crc32(corpo));
+function chunk(type: string, date: Uint8Array): Uint8Array {
+  const body = new Uint8Array(4 + date.length);
+  for (let i = 0; i < 4; i++) body[i] = type.charCodeAt(i);
+  body.set(date, 4);
+  const saida = new Uint8Array(4 + body.length + 4);
+  const view = new DataView(saida.buffer);
+  view.setUint32(0, date.length);
+  saida.set(body, 4);
+  view.setUint32(4 + body.length, crc32(body));
   return saida;
 }
 
 export function montarPng(
-  largura: number,
-  altura: number,
+  width: number,
+  height: number,
   rgba: Uint8Array,
 ): Uint8Array<ArrayBuffer> {
-  if (rgba.length !== largura * altura * 4) {
+  if (rgba.length !== width * height * 4) {
     throw new Error(
-      `rgba tem ${rgba.length} bytes; ${largura}×${altura}×4 pede ${largura * altura * 4}`,
+      `rgba tem ${rgba.length} bytes; ${width}×${height}×4 pede ${width * height * 4}`,
     );
   }
-  const cru = new Uint8Array(altura * (1 + largura * 4));
-  for (let y = 0; y < altura; y++) {
-    const origem = y * largura * 4;
-    const destino = y * (1 + largura * 4);
-    cru[destino] = 0;
-    cru.set(rgba.subarray(origem, origem + largura * 4), destino + 1);
+  const raw = new Uint8Array(height * (1 + width * 4));
+  for (let y = 0; y < height; y++) {
+    const origem = y * width * 4;
+    const destination = y * (1 + width * 4);
+    raw[destination] = 0;
+    raw.set(rgba.subarray(origem, origem + width * 4), destination + 1);
   }
   const ihdr = new Uint8Array(13);
-  const vista = new DataView(ihdr.buffer);
-  vista.setUint32(0, largura);
-  vista.setUint32(4, altura);
-  ihdr[8] = 8; // profundidade
-  ihdr[9] = 6; // cor: RGBA
-  const idat = new Uint8Array(deflateSync(cru, { level: 6 }));
+  const view = new DataView(ihdr.buffer);
+  view.setUint32(0, width);
+  view.setUint32(4, height);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  const idat = new Uint8Array(deflateSync(raw, { level: 6 }));
   return concatenar([
-    ASSINATURA,
+    SIGNATURE,
     chunk("IHDR", ihdr),
     chunk("IDAT", idat),
     chunk("IEND", new Uint8Array(0)),
@@ -83,7 +78,6 @@ export function montarPng(
 export interface PngLido {
   readonly largura: number;
   readonly altura: number;
-  /** `largura × altura × 4`, RGBA sem filtro — o que saiu da linha decodificada. */
   readonly rgba: Uint8Array;
 }
 
@@ -96,90 +90,88 @@ function paeth(a: number, b: number, c: number): number {
   return pb <= pc ? b : c;
 }
 
-/** Lê o que `montarPng` escreve — e qualquer PNG RGBA de 8 bits sem entrelaçamento. */
 export function lerPng(bytes: Uint8Array): PngLido {
-  if (bytes.length < ASSINATURA.length || !ASSINATURA.every((b, i) => bytes[i] === b)) {
+  if (bytes.length < SIGNATURE.length || !SIGNATURE.every((b, i) => bytes[i] === b)) {
     throw new Error("não é PNG: assinatura ausente");
   }
-  const vista = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let largura = 0;
-  let altura = 0;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let width = 0;
+  let height = 0;
   const idats: Uint8Array[] = [];
-  let pos = ASSINATURA.length;
-  while (pos + 12 <= bytes.length) {
-    const comprimento = vista.getUint32(pos);
-    const tipo = String.fromCharCode(
-      bytes[pos + 4] ?? 0,
-      bytes[pos + 5] ?? 0,
-      bytes[pos + 6] ?? 0,
-      bytes[pos + 7] ?? 0,
+  let post = SIGNATURE.length;
+  while (post + 12 <= bytes.length) {
+    const length = view.getUint32(post);
+    const type = String.fromCharCode(
+      bytes[post + 4] ?? 0,
+      bytes[post + 5] ?? 0,
+      bytes[post + 6] ?? 0,
+      bytes[post + 7] ?? 0,
     );
-    const dados = bytes.subarray(pos + 8, pos + 8 + comprimento);
-    if (tipo === "IHDR") {
-      largura = vista.getUint32(pos + 8);
-      altura = vista.getUint32(pos + 12);
-      const profundidade = bytes[pos + 16];
-      const cor = bytes[pos + 17];
-      const entrelacamento = bytes[pos + 20];
-      if (profundidade !== 8 || cor !== 6 || entrelacamento !== 0) {
+    const date = bytes.subarray(post + 8, post + 8 + length);
+    if (type === "IHDR") {
+      width = view.getUint32(post + 8);
+      height = view.getUint32(post + 12);
+      const depth = bytes[post + 16];
+      const color = bytes[post + 17];
+      const interlacing = bytes[post + 20];
+      if (depth !== 8 || color !== 6 || interlacing !== 0) {
         throw new Error(
-          `PNG não suportado aqui: profundidade=${profundidade} cor=${cor} entrelaçamento=${entrelacamento}`,
+          `PNG não suportado aqui: profundidade=${depth} cor=${color} entrelaçamento=${interlacing}`,
         );
       }
-    } else if (tipo === "IDAT") {
-      idats.push(dados);
-    } else if (tipo === "IEND") {
+    } else if (type === "IDAT") {
+      idats.push(date);
+    } else if (type === "IEND") {
       break;
     }
-    pos += 12 + comprimento;
+    post += 12 + length;
   }
-  if (largura === 0 || altura === 0 || idats.length === 0)
+  if (width === 0 || height === 0 || idats.length === 0)
     throw new Error("PNG incompleto: falta IHDR ou IDAT");
 
-  const passo = largura * 4;
-  const cru = new Uint8Array(inflateSync(concatenar(idats)));
-  if (cru.length !== altura * (1 + passo))
+  const step = width * 4;
+  const raw = new Uint8Array(inflateSync(concatenar(idats)));
+  if (raw.length !== height * (1 + step))
     throw new Error("IDAT não bate com as dimensões do IHDR");
 
-  const saida = new Uint8Array(altura * passo);
-  let anterior = new Uint8Array(passo);
-  let linha = new Uint8Array(passo);
-  for (let y = 0; y < altura; y++) {
-    const inicio = y * (1 + passo);
-    const filtro = cru[inicio];
-    linha.set(cru.subarray(inicio + 1, inicio + 1 + passo));
-    switch (filtro) {
+  const saida = new Uint8Array(height * step);
+  let previous = new Uint8Array(step);
+  let row = new Uint8Array(step);
+  for (let y = 0; y < height; y++) {
+    const start = y * (1 + step);
+    const filter = raw[start];
+    row.set(raw.subarray(start + 1, start + 1 + step));
+    switch (filter) {
       case 0:
         break;
       case 1:
-        for (let i = 4; i < passo; i++) linha[i] = ((linha[i] ?? 0) + (linha[i - 4] ?? 0)) & 0xff;
+        for (let i = 4; i < step; i++) row[i] = ((row[i] ?? 0) + (row[i - 4] ?? 0)) & 0xff;
         break;
       case 2:
-        for (let i = 0; i < passo; i++) linha[i] = ((linha[i] ?? 0) + (anterior[i] ?? 0)) & 0xff;
+        for (let i = 0; i < step; i++) row[i] = ((row[i] ?? 0) + (previous[i] ?? 0)) & 0xff;
         break;
       case 3:
-        for (let i = 0; i < passo; i++) {
-          const esquerda = i >= 4 ? (linha[i - 4] ?? 0) : 0;
-          linha[i] = ((linha[i] ?? 0) + ((esquerda + (anterior[i] ?? 0)) >> 1)) & 0xff;
+        for (let i = 0; i < step; i++) {
+          const left = i >= 4 ? (row[i - 4] ?? 0) : 0;
+          row[i] = ((row[i] ?? 0) + ((left + (previous[i] ?? 0)) >> 1)) & 0xff;
         }
         break;
       case 4:
-        for (let i = 0; i < passo; i++) {
-          const esquerda = i >= 4 ? (linha[i - 4] ?? 0) : 0;
-          const canto = i >= 4 ? (anterior[i - 4] ?? 0) : 0;
-          linha[i] = ((linha[i] ?? 0) + paeth(esquerda, anterior[i] ?? 0, canto)) & 0xff;
+        for (let i = 0; i < step; i++) {
+          const left = i >= 4 ? (row[i - 4] ?? 0) : 0;
+          const canto = i >= 4 ? (previous[i - 4] ?? 0) : 0;
+          row[i] = ((row[i] ?? 0) + paeth(left, previous[i] ?? 0, canto)) & 0xff;
         }
         break;
       default:
-        throw new Error(`filtro de linha desconhecido: ${filtro}`);
+        throw new Error(`filtro de linha desconhecido: ${filter}`);
     }
-    saida.set(linha, y * passo);
-    [anterior, linha] = [linha, anterior];
+    saida.set(row, y * step);
+    [previous, row] = [row, previous];
   }
-  return { largura, altura, rgba: saida };
+  return { largura: width, altura: height, rgba: saida };
 }
 
-/** PRNG determinístico — os bytes do teste não podem variar de um run para o outro. */
 function mulberry32(semente: number): () => number {
   let a = semente >>> 0;
   return () => {
@@ -191,28 +183,27 @@ function mulberry32(semente: number): () => number {
 }
 
 export function ruidoQuantizado(
-  largura: number,
-  altura: number,
+  width: number,
+  height: number,
   semente: number,
 ): Uint8Array<ArrayBuffer> {
   const sorteio = mulberry32(semente);
-  const rgba = new Uint8Array(largura * altura * 4);
+  const rgba = new Uint8Array(width * height * 4);
   for (let i = 0; i < rgba.length; i++) rgba[i] = Math.floor(sorteio() * 16) * 17;
   return rgba;
 }
 
 export function ruidoPuro(
-  largura: number,
-  altura: number,
+  width: number,
+  height: number,
   semente: number,
 ): Uint8Array<ArrayBuffer> {
   const sorteio = mulberry32(semente);
-  const rgba = new Uint8Array(largura * altura * 4);
+  const rgba = new Uint8Array(width * height * 4);
   for (let i = 0; i < rgba.length; i++) rgba[i] = Math.floor(sorteio() * 256);
   return rgba;
 }
 
-/** O menor retângulo com algum pixel de alfa > 0. `null` = nada a recortar. */
 export function caixaUtil(png: PngLido): Caixa | null {
   let minX = png.largura;
   let minY = png.altura;
@@ -232,36 +223,35 @@ export function caixaUtil(png: PngLido): Caixa | null {
   return { x: minX, y: minY, largura: maxX - minX + 1, altura: maxY - minY + 1 };
 }
 
-/** Recorta (vizinho mais próximo) e reduz — o mesmo contrato do motor do navegador. */
-function recortarEReduzir(png: PngLido, alvo: { caixa: Caixa | null; escala: number }): Uint8Array {
-  const origem = alvo.caixa ?? { x: 0, y: 0, largura: png.largura, altura: png.altura };
-  const largura = Math.max(1, Math.round(origem.largura * alvo.escala));
-  const altura = Math.max(1, Math.round(origem.altura * alvo.escala));
-  const saida = new Uint8Array(largura * altura * 4);
-  for (let y = 0; y < altura; y++) {
-    const sy = origem.y + Math.min(origem.altura - 1, Math.floor((y * origem.altura) / altura));
-    for (let x = 0; x < largura; x++) {
+function recortarEReduce(png: PngLido, target: { caixa: Caixa | null; escala: number }): Uint8Array {
+  const origem = target.caixa ?? { x: 0, y: 0, largura: png.largura, altura: png.altura };
+  const width = Math.max(1, Math.round(origem.largura * target.escala));
+  const height = Math.max(1, Math.round(origem.altura * target.escala));
+  const saida = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const sy = origem.y + Math.min(origem.altura - 1, Math.floor((y * origem.altura) / height));
+    for (let x = 0; x < width; x++) {
       const sx =
-        origem.x + Math.min(origem.largura - 1, Math.floor((x * origem.largura) / largura));
-      const de = (sy * png.largura + sx) * 4;
-      saida.set(png.rgba.subarray(de, de + 4), (y * largura + x) * 4);
+        origem.x + Math.min(origem.largura - 1, Math.floor((x * origem.largura) / width));
+      const of = (sy * png.largura + sx) * 4;
+      saida.set(png.rgba.subarray(of, of + 4), (y * width + x) * 4);
     }
   }
   return saida;
 }
 
 export const motorDePngSintetico: MotorDeAjuste = {
-  async inspecionar(arquivo: File) {
-    const png = lerPng(new Uint8Array(await arquivo.arrayBuffer()));
+  async inspecionar(file: File) {
+    const png = lerPng(new Uint8Array(await file.arrayBuffer()));
     return { largura: png.largura, altura: png.altura, caixa: caixaUtil(png) };
   },
-  async reencodar(arquivo: File, alvo) {
-    const png = lerPng(new Uint8Array(await arquivo.arrayBuffer()));
-    const recorte = recortarEReduzir(png, alvo);
+  async reencodar(file: File, target) {
+    const png = lerPng(new Uint8Array(await file.arrayBuffer()));
+    const crop = recortarEReduce(png, target);
     return montarPng(
-      Math.max(1, Math.round((alvo.caixa?.largura ?? png.largura) * alvo.escala)),
-      Math.max(1, Math.round((alvo.caixa?.altura ?? png.altura) * alvo.escala)),
-      recorte,
+      Math.max(1, Math.round((target.caixa?.largura ?? png.largura) * target.escala)),
+      Math.max(1, Math.round((target.caixa?.altura ?? png.altura) * target.escala)),
+      crop,
     );
   },
 };

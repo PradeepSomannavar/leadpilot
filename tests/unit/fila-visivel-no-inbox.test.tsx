@@ -6,7 +6,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = "00000000-0000-4000-8000-0000000000aa";
-const FILA = "11111111-1111-4111-8111-111111111111";
+const QUEUE = "11111111-1111-4111-8111-111111111111";
 
 const h = vi.hoisted(() => ({
   modulos: ["setores"] as string[],
@@ -21,7 +21,7 @@ vi.mock("@/lib/api/client", () => ({
     get: vi.fn(async (url: string) => {
       if (url.startsWith("/api/v1/attendants/sectors")) return { data: h.filas };
       if (url.startsWith("/api/v1/conversations/counts"))
-        return { data: { unassigned: 0, mine: 0, all: 0, por_fila: { [FILA]: 3 } } };
+        return { data: { unassigned: 0, mine: 0, all: 0, por_fila: { [QUEUE]: 3 } } };
       return { data: [] };
     }),
   },
@@ -44,8 +44,8 @@ import { InboxFilters, OpcaoDaFila, type InboxFiltersValue } from "@/components/
 import { filtrosAuxiliaresDaContagem } from "@/app/api/v1/conversations/counts/route";
 import { listConversationsQuerySchema } from "@/lib/schemas";
 
-const raiz = process.cwd();
-const fonte = (rel: string) => readFileSync(join(raiz, rel), "utf8");
+const root = process.cwd();
+const source = (rel: string) => readFileSync(join(root, rel), "utf8");
 
 beforeEach(() => {
   h.modulos = ["setores"];
@@ -53,71 +53,71 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
-describe("#3876 — a fila atravessa schema, rota e handler", () => {
-  it("o schema aceita sector_id (uuid) e recusa o que não é uuid", () => {
-    expect(listConversationsQuerySchema.safeParse({ sector_id: FILA }).success).toBe(true);
+describe("#3876 — queue traverses schema, route and handler", () => {
+  it("the schema accepts sector_id (uuid) and rejects what is not uuid", () => {
+    expect(listConversationsQuerySchema.safeParse({ sector_id: QUEUE }).success).toBe(true);
     expect(listConversationsQuerySchema.safeParse({ sector_id: "comercial" }).success).toBe(false);
-    // Ausente continua valendo: o parâmetro é auxiliar, como `tag` e `canal`.
+
     expect(listConversationsQuerySchema.safeParse({}).success).toBe(true);
   });
 
-  it("a rota LÊ sector_id da URL (o elo que o typecheck não pega)", () => {
-    const rota = fonte("app/api/v1/conversations/route.ts");
-    expect(rota).toMatch(/sector_id:\s*url\.searchParams\.get\("sector_id"\)/);
+  it("the route READS sector_id from the URL (the link that typecheck does not pick up)", () => {
+    const route = source("app/api/v1/conversations/route.ts");
+    expect(route).toMatch(/sector_id:\s*url\.searchParams\.get\("sector_id"\)/);
   });
 
-  it("o handler filtra pela coluna, no WHERE — antes do `limit`", () => {
-    const handler = fonte("app/api/v1/conversations/_handler.ts");
+  it("the handler filters by the column, at WHERE — before `limit`", () => {
+    const handler = source("app/api/v1/conversations/_handler.ts");
     expect(handler).toMatch(/if \(q\.sector_id\) query = query\.eq\("sector_id", q\.sector_id\);/);
-    // E a coluna vem na seleção: sem ela a linha não saberia — nem a tela —
-    // em que fila a conversa está.
+
+
     expect(handler).toMatch(/snooze_until, sector_id, created_at, updated_at/);
   });
 
-  it("o hook serializa sector_id no GET da lista", () => {
-    const hook = fonte("hooks/inbox/useConversationsRealtime.ts");
+  it("the hook serializes sector_id in the GET of the list", () => {
+    const hook = source("hooks/inbox/useConversationsRealtime.ts");
     expect(hook).toMatch(/if \(filters\.sector_id\) qs\.set\("sector_id", filters\.sector_id\);/);
   });
 });
 
-describe("#3876 — a contagem por fila", () => {
-  it("a contagem da aba aplica a fila escolhida (badge não conta o que a lista esconde)", () => {
-    const filtros = filtrosAuxiliaresDaContagem(new URLSearchParams({ sector_id: FILA }));
-    expect(filtros).toContainEqual(["sector_id", FILA]);
+describe("#3876 — the count per queue", () => {
+  it("tab count applies to chosen queue (badge doesn't count what the list hides)", () => {
+    const filters = filtrosAuxiliaresDaContagem(new URLSearchParams({ sector_id: QUEUE }));
+    expect(filters).toContainEqual(["sector_id", QUEUE]);
   });
 
-  it("id que não é uuid não entra: contagem ignora em vez de divergir", () => {
-    const filtros = filtrosAuxiliaresDaContagem(new URLSearchParams({ sector_id: "comercial" }));
-    expect(filtros.some(([coluna]) => coluna === "sector_id")).toBe(false);
+  it("id that is not uuid does not enter: count ignores instead of diverging", () => {
+    const filters = filtrosAuxiliaresDaContagem(new URLSearchParams({ sector_id: "comercial" }));
+    expect(filters.some(([column]) => column === "sector_id")).toBe(false);
   });
 
-  it("a rota devolve `por_fila` por setor, com o predicado da Fila", () => {
-    const rota = fonte("app/api/v1/conversations/counts/route.ts");
-    expect(rota).toMatch(/por_fila: Object\.fromEntries\(contagensPorFila\)/);
-    expect(rota).toMatch(/countExact\(\[\.\.\.semOFiltroDaTela, \["sector_id", idDaFila\] as const\]\)/);
-    expect(rota).toMatch(/comandosDaFila\(automaticoDaOrg\)/);
-    // O filtro da TELA não pode entrar na contagem POR fila: `sector_id = A AND
-    // sector_id = B` zeraria todas as filas menos uma.
-    expect(rota).toMatch(/auxiliares\.filter\(\(\[coluna\]\) => coluna !== "sector_id"\)/);
+  it("the route returns `por_fila` per sector, with the Queue predicate", () => {
+    const route = source("app/api/v1/conversations/counts/route.ts");
+    expect(route).toMatch(/por_fila: Object\.fromEntries\(contagensPorFila\)/);
+    expect(route).toMatch(/countExact\(\[\.\.\.semOFiltroDaTela, \["sector_id", idDaFila\] as const\]\)/);
+    expect(route).toMatch(/comandosDaFila\(automaticoDaOrg\)/);
+
+
+    expect(route).toMatch(/auxiliares\.filter\(\(\[coluna\]\) => coluna !== "sector_id"\)/);
   });
 });
 
-describe("#3876 — o seletor mostra a fila com a cor dela", () => {
-  it("a opção desenha cor, nome e quantas esperam", () => {
+describe("#3876 — the selector shows the queue with its color", () => {
+  it("the option draws color, name and how many wait", () => {
     render(<OpcaoDaFila fila={h.filas[0]!} esperando={3} />);
-    const ponto = document.querySelector('[data-cor-da-fila="11111111-1111-4111-8111-111111111111"]') as HTMLElement;
-    expect(ponto.style.backgroundColor).toBe("rgb(34, 119, 255)");
+    const point = document.querySelector('[data-cor-da-fila="11111111-1111-4111-8111-111111111111"]') as HTMLElement;
+    expect(point.style.backgroundColor).toBe("rgb(34, 119, 255)");
     expect(screen.getByText("Comercial")).toBeTruthy();
     expect(screen.getByText("3")).toBeTruthy();
   });
 
-  it("fila sem cor não desenha ponto, e fila vazia não desenha zero", () => {
+  it("row without color does not draw a point, and empty row does not draw zero", () => {
     render(<OpcaoDaFila fila={h.filas[1]!} esperando={0} />);
     expect(document.querySelector("[data-cor-da-fila]")).toBeNull();
     expect(screen.queryByText("0")).toBeNull();
   });
 
-  it("o seletor existe quando a organização tem filas", async () => {
+  it("the selector exists when the organization has queues", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
@@ -128,33 +128,33 @@ describe("#3876 — o seletor mostra a fila com a cor dela", () => {
         />
       </QueryClientProvider>,
     );
-    const gatilho = await screen.findByTestId("filtro-de-fila");
-    expect(gatilho.getAttribute("aria-label")).toBe("Filter by queue");
-    expect(gatilho.textContent).toContain("All queues");
+    const trigger = await screen.findByTestId("filtro-de-fila");
+    expect(trigger.getAttribute("aria-label")).toBe("Filter by queue");
+    expect(trigger.textContent).toContain("All queues");
   });
 
-  it("organização sem filas NÃO desenha o seletor (módulo Setores desligado ou sem fila)", async () => {
+  it("organization without queues DOES NOT draw the selector (Sectors module off or without queue)", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
         <InboxFilters value={{ tab: "all", search: "", onlyUnread: false }} onChange={vi.fn()} />
       </QueryClientProvider>,
     );
-    // A prova de que o componente montou: o campo de busca, que existe sempre.
+
     await screen.findByLabelText("Search conversations");
     expect(screen.queryByTestId("filtro-de-fila")).toBeNull();
   });
 
-  it("o valor escolhido vira `sector_id` no estado do filtro", () => {
-    const valor: InboxFiltersValue = {
+  it("the chosen value becomes `sector_id` in the filter state", () => {
+    const value: InboxFiltersValue = {
       tab: "all",
       search: "",
       onlyUnread: false,
-      sector_id: FILA,
+      sector_id: QUEUE,
     };
-    expect(valor.sector_id).toBe(FILA);
-    // E o layout repassa esse mesmo campo para a lista.
-    const layout = fonte("components/inbox/InboxLayout.tsx");
+    expect(value.sector_id).toBe(QUEUE);
+
+    const layout = source("components/inbox/InboxLayout.tsx");
     expect(layout).toMatch(/sector_id: filterValue\.sector_id,/);
   });
 });

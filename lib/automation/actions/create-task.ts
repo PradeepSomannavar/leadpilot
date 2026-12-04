@@ -1,19 +1,19 @@
-/** Ação `create_task` — o lembrete interno da automação (#1540). */
+
 import { registerAction } from "@/lib/automation/actions";
 import { portaDaAplicacao } from "@/lib/db";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import { criarTarefaInterna, type AtribuicaoDaTarefa } from "@/lib/tarefas/criar-tarefa";
 
 async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise<ActionResultDetail> {
-  const titulo = typeof config.titulo === "string" ? config.titulo : "";
-  const venceEmDias = typeof config.vence_em_dias === "number" ? config.vence_em_dias : null;
-  const prioridade = typeof config.prioridade === "string" ? config.prioridade : null;
-  const atribuirA = atribuicao(config.atribuir_a);
+  const title = typeof config.titulo === "string" ? config.titulo : "";
+  const expiresInDays = typeof config.vence_em_dias === "number" ? config.vence_em_dias : null;
+  const priority = typeof config.prioridade === "string" ? config.prioridade : null;
+  const assignA = assignment(config.atribuir_a);
 
   const lead = ctx.context.lead as { id: string } | undefined;
   const contact = ctx.context.contact as { id: string } | undefined;
 
-  if (!titulo || venceEmDias === null || !atribuirA || !prioridade) {
+  if (!title || expiresInDays === null || !assignA || !priority) {
     return { type: "create_task", status: "skipped", detail: { reason: "missing_input" } };
   }
   if (!lead && !contact) {
@@ -22,10 +22,10 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 
   const resultado = await criarTarefaInterna(portaDaAplicacao(), {
     organizationId: ctx.organizationId,
-    titulo,
-    venceEmDias,
-    atribuirA,
-    prioridade: prioridade as "low" | "medium" | "high" | "urgent",
+    titulo: title,
+    venceEmDias: expiresInDays,
+    atribuirA: assignA,
+    prioridade: priority as "low" | "medium" | "high" | "urgent",
     leadId: lead?.id ?? null,
     contactId: contact?.id ?? null,
     descricao: `Regra: ${ctx.ruleName}`,
@@ -34,8 +34,8 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
   });
 
   if (!resultado.ok) {
-    // `sem_dono`/`titulo_vazio` são recusa de CONFIGURAÇÃO e não falha de
-    // infra:
+
+
     if (resultado.codigo === "falha") {
       return { type: "create_task", status: "failed", error: resultado.erro ?? "falha" };
     }
@@ -53,13 +53,13 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
   };
 }
 
-/** `dono_do_lead` (nominal) ou `{ usuario_id }` — o resto é configuração torta. */
-function atribuicao(bruto: unknown): AtribuicaoDaTarefa | null {
-  if (bruto === "dono_do_lead") return "dono_do_lead";
-  if (bruto && typeof bruto === "object" && !Array.isArray(bruto)) {
-    const usuarioId = (bruto as { usuario_id?: unknown }).usuario_id;
-    if (typeof usuarioId === "string" && usuarioId.trim()) {
-      return { usuario_id: usuarioId.trim() };
+
+function assignment(raw: unknown): AtribuicaoDaTarefa | null {
+  if (raw === "dono_do_lead") return "dono_do_lead";
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const userId = (raw as { usuario_id?: unknown }).usuario_id;
+    if (typeof userId === "string" && userId.trim()) {
+      return { usuario_id: userId.trim() };
     }
   }
   return null;

@@ -1,28 +1,23 @@
-/** Nome selecionado pela tool; o servidor comprova a origem e limita a escrita. */
 import type { Queryable, JobRow } from '@/lib/agent-engine/queue/queue';
 import type { ServiceBoundary } from '@/lib/atendimento/fronteira';
 import type { McpContext } from '@/lib/mcp/types';
 
-const PARTICULAS = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);
-function normalizar(texto: string): string {
-  return texto.normalize('NFC').trim().replace(/\s+/gu, ' ');
+const PARTICLES = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);
+function normalizeLocal(text: string): string {
+  return text.normalize('NFC').trim().replace(/\s+/gu, ' ');
 }
 
-/**
- * Confere correspondência, NÃO classifica linguagem como nome. Essa seleção é
- * da chamada crm_propose_contact_field, que pode errar.
- */
-export function nomeCorrespondeAMensagem(valor: string, textoOriginal: string): string | null {
-  if (valor.length > 100 || textoOriginal.length > 160 ||
-      /[\r\n\p{Cc}\p{Cf}]/u.test(valor + textoOriginal)) return null;
-  const nome = normalizar(valor);
-  if (nome.length < 4 || !/^[\p{L}\p{M}]+(?:['’\-][\p{L}\p{M}]+)*(?: [\p{L}\p{M}]+(?:['’\-][\p{L}\p{M}]+)*)+$/u.test(nome)) return null;
-  const partes = nome.split(' ');
-  if (partes.length > 8 || partes.filter((p) => !PARTICULAS.has(p.toLocaleLowerCase('pt-BR')) && p.length > 1).length < 2) return null;
-  const original = normalizar(textoOriginal);
-  const apresentacao = /^(?:meu nome(?: completo)? [ée]|(?:eu )?me chamo|pode me chamar de)\s+(.+?)[.!]?$/iu.exec(original);
-  const informado = apresentacao?.[1]?.trim() ?? original.replace(/[.!]$/u, '');
-  return informado.toLocaleLowerCase('pt-BR') === nome.toLocaleLowerCase('pt-BR') ? nome : null;
+export function nomeCorrespondeAMensagem(value: string, textOriginal: string): string | null {
+  if (value.length > 100 || textOriginal.length > 160 ||
+      /[\r\n\p{Cc}\p{Cf}]/u.test(value + textOriginal)) return null;
+  const nameLocal = normalizeLocal(value);
+  if (nameLocal.length < 4 || !/^[\p{L}\p{M}]+(?:['’\-][\p{L}\p{M}]+)*(?: [\p{L}\p{M}]+(?:['’\-][\p{L}\p{M}]+)*)+$/u.test(nameLocal)) return null;
+  const parts = nameLocal.split(' ');
+  if (parts.length > 8 || parts.filter((p) => !PARTICLES.has(p.toLocaleLowerCase('pt-BR')) && p.length > 1).length < 2) return null;
+  const original = normalizeLocal(textOriginal);
+  const presentation = /^(?:meu nome(?: completo)? [ée]|(?:eu )?me chamo|pode me chamar de)\s+(.+?)[.!]?$/iu.exec(original);
+  const provided = presentation?.[1]?.trim() ?? original.replace(/[.!]$/u, '');
+  return provided.toLocaleLowerCase('pt-BR') === nameLocal.toLocaleLowerCase('pt-BR') ? nameLocal : null;
 }
 
 export interface NomeDoTurnoIds {
@@ -33,28 +28,27 @@ export interface NomeDoTurnoIds {
   serviceRevision: number;
 }
 
-/** Só o contexto do runtime autoriza a exceção. MCP externo e outros jobs não. */
 export function origemConfiavelDoNome(
   ctx: Pick<McpContext, 'organizationId' | 'contatoDoTurno' | 'sourceJobId'>,
-  contactIdDaTool: string,
+  contactIdOfTool: string,
   job: JobRow | null,
   boundary: ServiceBoundary | null,
 ): NomeDoTurnoIds | null {
   if (!job || job.kind !== 'inbound_turn' || job.id !== ctx.sourceJobId || !boundary ||
-      !ctx.contatoDoTurno || contactIdDaTool !== ctx.contatoDoTurno ||
+      !ctx.contatoDoTurno || contactIdOfTool !== ctx.contatoDoTurno ||
       job.organization_id !== ctx.organizationId || job.contact_id !== ctx.contatoDoTurno ||
       boundary.organization_id !== ctx.organizationId || boundary.contact_id !== ctx.contatoDoTurno ||
       !Number.isSafeInteger(boundary.service_revision) || boundary.service_revision < 1 ||
       job.payload.conversation_id !== boundary.conversation_id ||
       typeof job.payload.inbound_message_id !== 'string' || !job.payload.inbound_message_id) return null;
-  const capturada = job.payload.service_boundary as Partial<ServiceBoundary> | null | undefined;
-  if (!capturada || typeof capturada !== 'object' ||
-      capturada.organization_id !== boundary.organization_id ||
-      capturada.contact_id !== boundary.contact_id ||
-      capturada.conversation_id !== boundary.conversation_id ||
-      capturada.service_revision !== boundary.service_revision ||
-      capturada.demanda_id !== boundary.demanda_id ||
-      capturada.demanda_revision !== boundary.demanda_revision) return null;
+  const captured = job.payload.service_boundary as Partial<ServiceBoundary> | null | undefined;
+  if (!captured || typeof captured !== 'object' ||
+      captured.organization_id !== boundary.organization_id ||
+      captured.contact_id !== boundary.contact_id ||
+      captured.conversation_id !== boundary.conversation_id ||
+      captured.service_revision !== boundary.service_revision ||
+      captured.demanda_id !== boundary.demanda_id ||
+      captured.demanda_revision !== boundary.demanda_revision) return null;
   return { organizationId: ctx.organizationId, contactId: ctx.contatoDoTurno,
     conversationId: boundary.conversation_id, messageId: job.payload.inbound_message_id,
     serviceRevision: boundary.service_revision };
@@ -64,8 +58,7 @@ export type ResultadoNomeInformado =
   | { aplicado: true; nome: string }
   | { aplicado: false; textoOriginal?: string };
 
-// Não recebe trecho do modelo. Escopo e opção valem na leitura E na escrita.
-const LER = `select m.body, c.name
+const READ = `select m.body, c.name
  from messages m
  join conversations cv on cv.id=m.conversation_id and cv.organization_id=m.organization_id
  join contacts c on c.id=cv.contact_id and c.organization_id=cv.organization_id
@@ -79,9 +72,7 @@ const LER = `select m.body, c.name
    and c.is_merged_into is null
    and o.settings->'crm'->'nome_informado_no_atendimento'='true'::jsonb`;
 
-// Nome vazio + mensagem/revisão iguais protegem edição humana e replay.
-// Auditoria no mesmo statement: falha de auditoria também reverte o UPDATE.
-const GRAVAR = `with aplicado as (
+const SAVE = `with aplicado as (
  update contacts c set name=$6, updated_at=now()
  from conversations cv, messages m, organizations o
  where c.organization_id=$1 and c.id=$2 and cv.id=$3 and m.id=$4
@@ -105,17 +96,17 @@ const GRAVAR = `with aplicado as (
 export async function registrarNomeInformado(
   db: Queryable,
   ids: NomeDoTurnoIds,
-  valorSelecionadoPelaTool: string,
-  antesDeGravar: () => Promise<void>,
+  valueSelectedByTool: string,
+  beforeOfSave: () => Promise<void>,
 ): Promise<ResultadoNomeInformado> {
-  const parametros = [ids.organizationId, ids.contactId, ids.conversationId, ids.messageId, ids.serviceRevision];
-  const { rows } = await db.query<{ body: string; name: string | null }>(LER, parametros);
-  const origem = rows[0];
-  if (!origem || typeof origem.body !== 'string') return { aplicado: false };
-  const proposta = { aplicado: false as const, textoOriginal: origem.body };
-  const nome = nomeCorrespondeAMensagem(valorSelecionadoPelaTool, origem.body);
-  if (!nome || origem.name?.trim()) return proposta;
-  await antesDeGravar();
-  const gravado = await db.query<{ id: string; name: string }>(GRAVAR, [...parametros, nome, origem.body]);
-  return gravado.rows[0] ? { aplicado: true, nome: gravado.rows[0].name } : proposta;
+  const parameters = [ids.organizationId, ids.contactId, ids.conversationId, ids.messageId, ids.serviceRevision];
+  const { rows } = await db.query<{ body: string; name: string | null }>(READ, parameters);
+  const source = rows[0];
+  if (!source || typeof source.body !== 'string') return { aplicado: false };
+  const proposal = { aplicado: false as const, textoOriginal: source.body };
+  const nameLocal2 = nomeCorrespondeAMensagem(valueSelectedByTool, source.body);
+  if (!nameLocal2 || source.name?.trim()) return proposal;
+  await beforeOfSave();
+  const stored = await db.query<{ id: string; name: string }>(SAVE, [...parameters, nameLocal2, source.body]);
+  return stored.rows[0] ? { aplicado: true, nome: stored.rows[0].name } : proposal;
 }

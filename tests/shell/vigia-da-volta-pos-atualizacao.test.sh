@@ -1,40 +1,40 @@
 #!/usr/bin/env bash
-# A vigília da volta automática, medida de ponta a ponta (#2757, ajuste 2).
+# The wake of the automatic turn, measured from end to end (#2757, setting 2).
 #
 #   bash tests/shell/vigia-da-volta-pos-atualizacao.test.sh
 #
-# ## O que estava sem prova
+# ## What was unproven
 #
-# O mantenedor mediu: `git grep` por `vigia_armar`, `vigia_ler`, `vigia_falhou`,
-# `app_esta_no_ar` e `.update-vigia` nos testes de `tests/shell/` dava ZERO. Os
-# testes que já rodavam `update.sh` e `agent.sh` passavam pelo código novo sem
-# conferir o que ele faz — a vigília podia estar armando a marca errada, contando
-# duas vezes a mesma falha ou voltando de versão em laço, e a suíte ficava verde.
+# The maintainer measured: `git grep` by `vigia_armar`, `vigia_ler`, `vigia_falhou`,
+# `app_esta_no_ar` and `.update-vigia` in the `tests/shell/` tests it gave ZERO. The
+# tests that were already running `update.sh` and `agent.sh` went through the new code
+# without checking what it does — the watch could be setting the wrong mark, counting
+# the same failure twice or returning from a loop version, and the suite would turn green.
 #
-# ## Os seis pontos que este arquivo guarda
+# ## The six points that this file keeps
 #
-#   1. o `update.sh` ARMA a marca com a VERSÃO DE ORIGEM (de onde se saiu);
-#   2. uma sonda que responde ZERA a contagem;
-#   3. uma falha só REGISTRA (nada de voltar na primeira);
-#   4. a segunda falha seguida chama `update.sh --to <anterior> --force` UMA vez
-#      — e a marca já saiu ANTES da chamada (é a prova de "encerra a vigília
-#      antes de voltar": sem isso a volta poderia se repetir a cada 5 minutos);
-#   5. fora da janela de 2 h NADA acontece (marca velha é apagada, sem volta);
-#   6. uma volta (`--to` mais antigo) NÃO re-arma a marca.
-#   7. o aviso da volta leva o DESFECHO num CAMPO (`ok`): `true` quando o
-#      `update.sh --to` da volta termina com código 0, `false` quando não. É o
-#      campo — não o texto do motivo — que o painel lê para não tratar igual a
-#      volta que terminou e a que falhou (#3271).
+#   1. the `update.sh` ARMS the brand with the ORIGINAL VERSION (where it came from);
+#   2. a probe that responds to RESET the count;
+#   3. a failure just RECORDS (no going back the first time);
+#   4. the second failure in a row calls `update.sh --to <anterior> --force` ONCE
+#      — and the mark has already left BEFORE the call (this is proof of "encerra a
+#      vigília antes de voltar": without this the lap could be repeated every 5 minutes);
+#   5. outside the 2 h window NOTHING happens (old mark is erased, no return);
+#   6. one turn (older `--to`) DOES NOT re-arm the mark.
+#   7. the lap warning takes the FINISH in a FIELD (`ok`): `true` when the
+#      `update.sh --to` of the lap ends with code 0, `false` when not. It is
+#      the field — not the reason text — that the panel reads so as not to
+#      treat the lap that finished and the lap that failed (#3271) the same.
 #
-# ## Sabotagem (a prova de que cada caso guarda a linha certa)
+# ## Sabotage (proof that each case has the right line)
 #
-#   * tirar o `vigia_encerrar` de antes da chamada → o caso 4 acusa a marca
-#     ainda presente no instante da chamada;
-#   * deixar a volta re-armar a marca (remover a exceção `is_already_in_head` do
-#     update.sh) → o caso 6 acusa a marca criada por uma volta.
+#   * remove `vigia_encerrar` from before the call → the 4 case accuses the brand
+#     still present at the time of the call;
+#   * let the turn re-arm the mark (remove the `is_already_in_head` exception from the
+#     update.sh) → the 6 case accuses the brand created by a turn.
 #
-# Nada aqui toca a máquina de quem roda: `docker`, `crontab`, `flock`, `curl` e
-# `uname` são dublês; nenhum contêiner sobe e o repositório git é descartável.
+# Nothing here touches the machine of the rider: `docker`, `crontab`, `flock`, `curl`
+# and `uname` are test doubles; no containers go up and the git repository is disposable.
 set -uo pipefail
 unset $(git rev-parse --local-env-vars)
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t.t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t.t
@@ -62,10 +62,10 @@ export FAKE_CRONTAB="$WORK/crontab.txt"
 export CHAMADAS_LOG="$WORK/chamadas-update.log"
 export POSTS_LOG="$WORK/posts-agent.log"
 
-# ── Dublês ──────────────────────────────────────────────────────────────────
-# O `docker` é o teatro do update.sh: registro alcançável, pull que publica a
-# tag no "disco", `up` que só sobe imagem presente e `exec` que responde o
-# healthcheck como a rota real responde.
+# ── test doubles ───────────────────────────────── ─────────────────────────────────
+# `docker` is the update.sh theater: reachable record, pull that
+# publishes the tag in "disco", `up` that only uploads the present
+# image and `exec` that responds to healthcheck as the real route responds.
 cat > "$WORK/bin/docker" <<'DUBLE'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$DOCKER_LOG"
@@ -107,8 +107,8 @@ cat > "$WORK/bin/flock" <<'STUB'
 exit 0
 STUB
 
-# `curl` responde três coisas, por endereço: a API de tags do GitHub, a ROTA de
-# saúde (o interruptor é `$DUB/saude`) e o POST do agente (que fica registrado).
+# `curl` responds to three things, per address: the GitHub tag API, the
+# health ROUTE (the switch is `$DUB/saude`) and the agent POST (which is recorded).
 cat > "$WORK/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 url=""
@@ -150,8 +150,8 @@ preparar_vps() {
   : > "$POSTS_LOG"
 }
 
-# Uma instalação que JÁ está no ar na 0.8.0, com a 0.9.0 publicada no git.
-montar_instalacao() {  # montar_instalacao <raiz>
+# An installation that is ALREADY live on 0.8.0, with 0.9.0 published in git.
+montar_instalacao() {  # montar_instalacao <root>
   local raiz="$1" proj="$1/deskcommcrm"
   mkdir -p "$proj/supabase"
   cp -RL "$RAIZ/hostgator-setup-kit" "$proj/"
@@ -188,7 +188,7 @@ ENV
     printf 'publicada 0.9.0\n' > versao.txt
     git add -A && git commit --quiet -m "v0.9.0"
     git tag v0.9.0
-    # O que está INSTALADO é a 0.8.0: HEAD nela, como numa VPS que não atualizou.
+    # What is INSTALLED is the 0.8.0: HEAD on it, like on a VPS that has not been updated.
     git checkout --quiet v0.8.0
   ) >/dev/null 2>&1
 }
@@ -227,8 +227,8 @@ fi
 
 # ════════════════════════════════════════════════════════════════════════════
 echo "── 2. uma volta (--to mais antigo) NÃO re-arma a marca"
-# A instalação acima ficou na 0.9.0. Voltar para a 0.8.0 é "andar para trás", e
-# andar para trás não arma vigília: quem está voltando não vigia.
+# The installation above was at 0.9.0. Going back to 0.8.0 is "andar para trás",
+# and going backwards doesn't hold vigil: whoever is returning doesn't keep vigil.
 rm -f "$MARCA1" "$PROJ1/.update-vigia-falhas"
 preparar_vps
 RC=0
@@ -241,7 +241,7 @@ else
 fi
 
 # ════════════════════════════════════════════════════════════════════════════
-# O AGENTE: a vigília roda aqui, a cada 5 minutos.
+# THE AGENT: the vigil runs here, every 5 minutes.
 mkdir -p "$WORK/agente"
 AG="$WORK/agente/projeto"
 mkdir -p "$AG"
@@ -265,8 +265,8 @@ chmod 600 "$AG/.env"
   git tag v0.9.0
 ) >/dev/null 2>&1
 
-# O `update.sh` do agente vira um DUBLÊ: ele registra a chamada e, no instante
-# dela, confere se a vigília já foi encerrada (é o caso 4).
+# The agent's `update.sh` becomes a STUBMAN: he registers the call and, at the
+# same time, checks whether the vigil has already ended (this is the case 4).
 cat > "$AG/hostgator-setup-kit/update.sh" <<'STUB'
 #!/usr/bin/env bash
 printf 'chamada: %s\n' "$*" >> "${CHAMADAS_LOG:?}"
@@ -277,10 +277,10 @@ exit 0
 STUB
 chmod +x "$AG/hostgator-setup-kit/update.sh"
 
-armar_marca() {  # armar_marca <segundos atrás> <versão de origem>
+armar_marca() {  # armar_marca <seconds ago> <source version>
   printf '%s\n%s\n' "$(( $(date -u +%s) - ${1:-0} ))" "${2:-v0.8.0}" > "$AG/.update-vigia"
 }
-rodar_agente() {  # rodar_agente <modo de saúde: ok|down|proxy>
+rodar_agente() {  # rodar_agente <health mode: ok|down|proxy>
   printf '%s\n' "${1:-ok}" > "$DUB/saude"
   ( cd "$AG" && env -i PATH="$WORK/bin:$PATH" HOME="$WORK" \
       CHAMADAS_LOG="$CHAMADAS_LOG" POSTS_LOG="$POSTS_LOG" DUB="$DUB" \
@@ -360,9 +360,9 @@ if grep -q '"returned_to":"v0.8.0"' "$POSTS_LOG" 2>/dev/null \
 else
   nao "aviso com a versão de volta" 'returned_to 0.8.0' "$(tail -1 "$POSTS_LOG" 2>/dev/null | cut -c1-160)"
 fi
-# O DESFECHO desta volta (ela terminou: o dublê do update.sh sai com 0). Sem
-# este campo o painel tinha de adivinhar pelo texto do motivo, e tratava igual
-# a volta que voltou o sistema e a que o deixou fora do ar (#3271).
+# THE ENDING of this lap (it's finished: update.sh's test double exits with 0).
+# Without this field, the panel had to guess from the text of the reason, and
+# treated the same time when the system returned and when it was taken offline (#3271).
 VOLTA_BOA="$(grep -F '"kind":"rollback"' "$POSTS_LOG" 2>/dev/null | tail -1)"
 case "$VOLTA_BOA" in
   *'"ok":true'*)
@@ -391,10 +391,10 @@ else
 fi
 
 echo "── 7. o aviso da volta leva o DESFECHO — e a que não terminou não se disfarça"
-# O caso 5 mediu a volta que TERMINOU. Aqui o update.sh da volta falha (código
-# 7): o recado é o MESMO, e o que muda é o campo. É esta a diferença que o
-# painel precisa para não afirmar "é a que está no ar agora" quando ninguém
-# sabe em que versão o sistema ficou (#3271).
+# The 5 case measured the lap that ENDED. Here the return's update.sh
+# fails (code 7): the message is the SAME, and what changes is the field.
+# This is the difference that the panel needs to avoid stating "é a que
+# está no ar agora" when no one knows what version the system was in (#3271).
 cat > "$AG/hostgator-setup-kit/update.sh" <<'STUB'
 #!/usr/bin/env bash
 printf 'chamada: %s\n' "$*" >> "${CHAMADAS_LOG:?}"
@@ -416,8 +416,8 @@ case "$VOLTA_RUIM" in
 esac
 case "$VOLTA_RUIM" in
   *'"returned_to":'*)
-    # O recado continua o mesmo de antes (o formato não mudou: só ganhou o
-    # campo), e é isso que faz o desfecho viajar junto do fato.
+    # The message remains the same as before (the format hasn't changed: only
+    # the field won), and that's what makes the outcome travel along with the fact.
     ok 'e o resto do recado segue igual: para onde voltou continua no corpo' ;;
   *)
     nao "recado com a versão de volta" 'returned_to no corpo do aviso' \

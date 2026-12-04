@@ -10,28 +10,28 @@ vi.mock("@/lib/channels", () => ({
   resolveSessionRef: vi.fn(() => "conta-1"),
   CHANNEL_SESSION_REF_COLUMNS: "provider",
 }));
-const enviarModeloDireto = vi.hoisted(() => vi.fn(async () => ({ externalId: "modelo-1" })));
-vi.mock("@/lib/channels/modelo-direto", () => ({ enviarModeloDireto }));
+const sendTemplateDirect = vi.hoisted(() => vi.fn(async () => ({ externalId: "modelo-1" })));
+vi.mock("@/lib/channels/modelo-direto", () => ({ enviarModeloDireto: sendTemplateDirect }));
 
 import { criarTransporteDoAviso } from "@/lib/escalacao/aviso-ao-suporte.handler";
 import type { CanalDoAviso } from "@/lib/escalacao/aviso-ao-suporte";
 import type { ModeloDoAviso } from "@/lib/escalacao/modelo-do-aviso";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL: CanalDoAviso = {
+const CHANNEL: CanalDoAviso = {
   id: "22222222-2222-4222-8222-222222222222",
   status: "WORKING",
   archived_at: null,
   aceitaMensagemLivre: false,
 };
-const MODELO: ModeloDoAviso = {
+const TEMPLATE: ModeloDoAviso = {
   id: "33333333-3333-4333-8333-333333333333",
   name: "aviso_da_equipe",
   language: "pt_BR",
   chave: "1",
   corpo: "🔔 Aviso\n\n{{1}}\n\nAbra o CRM.",
 };
-const AVISO = "Resumo do lead para a equipe\n\nCliente: Maria\nAbrir negócio: https://crm.exemplo.com.br/app/leads/1";
+const NOTICE = "Resumo do lead para a equipe\n\nCliente: Maria\nAbrir negócio: https://crm.exemplo.com.br/app/leads/1";
 
 function admin() {
   const q = {
@@ -46,27 +46,27 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("criarTransporteDoAviso — texto livre ou modelo", () => {
-  it("sem modelo, o aviso sai como TEXTO pelo adapter — o caminho de sempre", async () => {
+describe("createTransporteDoAviso — free text or template", () => {
+  it("without a model, the warning comes out as TEXT via the adapter — the usual path", async () => {
     const t = await criarTransporteDoAviso(admin());
-    const r = await t.envia(ORG, CANAL, "5531900000000", AVISO);
+    const r = await t.envia(ORG, CHANNEL, "5531900000000", NOTICE);
     expect(r.externalId).toBe("texto-1");
     expect(adapter.send).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: ORG, sessionRef: "conta-1", kind: "text", body: AVISO }),
+      expect.objectContaining({ organizationId: ORG, sessionRef: "conta-1", kind: "text", body: NOTICE }),
     );
-    expect(enviarModeloDireto).not.toHaveBeenCalled();
+    expect(sendTemplateDirect).not.toHaveBeenCalled();
   });
 
-  it("com modelo, o MESMO texto vai na variável do modelo, numa linha só", async () => {
+  it("with a model, the SAME text goes in the model variable, on a single line", async () => {
     const t = await criarTransporteDoAviso(admin());
-    const r = await t.envia(ORG, CANAL, "5531900000000", AVISO, { modelo: MODELO });
+    const r = await t.envia(ORG, CHANNEL, "5531900000000", NOTICE, { modelo: TEMPLATE });
     expect(r.externalId).toBe("modelo-1");
     expect(adapter.send).not.toHaveBeenCalled();
-    expect(enviarModeloDireto).toHaveBeenCalledTimes(1);
-    const [, envio] = enviarModeloDireto.mock.calls[0]! as unknown as [unknown, Record<string, unknown>];
-    expect(envio).toMatchObject({
+    expect(sendTemplateDirect).toHaveBeenCalledTimes(1);
+    const [, send] = sendTemplateDirect.mock.calls[0]! as unknown as [unknown, Record<string, unknown>];
+    expect(send).toMatchObject({
       organizationId: ORG,
-      channelSessionId: CANAL.id,
+      channelSessionId: CHANNEL.id,
       provider: "provedor-do-teste",
       sessionRef: "conta-1",
       to: "5531900000000",
@@ -76,20 +76,20 @@ describe("criarTransporteDoAviso — texto livre ou modelo", () => {
         "1": "Resumo do lead para a equipe · Cliente: Maria · Abrir negócio: https://crm.exemplo.com.br/app/leads/1",
       },
     });
-    expect(String((envio.values as Record<string, string>)["1"])).not.toMatch(/\n/);
+    expect(String((send.values as Record<string, string>)["1"])).not.toMatch(/\n/);
   });
 
-  it("a chave do valor é a do modelo — no formato nomeado, o nome da variável", async () => {
+  it("the key of the value is that of the model — in named format, the name of the variable", async () => {
     const t = await criarTransporteDoAviso(admin());
-    await t.envia(ORG, CANAL, "5531900000000", "Lead novo", { modelo: { ...MODELO, chave: "texto" } });
-    const [, envio] = enviarModeloDireto.mock.calls[0]! as unknown as [unknown, Record<string, unknown>];
-    expect(envio.values).toEqual({ texto: "Lead novo" });
+    await t.envia(ORG, CHANNEL, "5531900000000", "Lead novo", { modelo: { ...TEMPLATE, chave: "texto" } });
+    const [, send] = sendTemplateDirect.mock.calls[0]! as unknown as [unknown, Record<string, unknown>];
+    expect(send.values).toEqual({ texto: "Lead novo" });
   });
 
-  it("`modelo: null` é o mesmo que não ter modelo", async () => {
+  it("`modelo: null` is the same as having no model", async () => {
     const t = await criarTransporteDoAviso(admin());
-    await t.envia(ORG, CANAL, "5531900000000", AVISO, { modelo: null });
+    await t.envia(ORG, CHANNEL, "5531900000000", NOTICE, { modelo: null });
     expect(adapter.send).toHaveBeenCalledTimes(1);
-    expect(enviarModeloDireto).not.toHaveBeenCalled();
+    expect(sendTemplateDirect).not.toHaveBeenCalled();
   });
 });

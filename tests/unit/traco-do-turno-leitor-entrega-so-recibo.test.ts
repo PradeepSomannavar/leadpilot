@@ -11,10 +11,10 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { AI_TELEMETRY_RETENTION_DAYS: undefined } }));
 
 const ID = "b3201000-0000-4000-8000-000000000001";
-const PESSOAL = "Pessoa Sintética recibo3201@example.test +5511999032010 123.456.789-09";
-const SEGREDO = "sk-synthetic-3201-never-real-never-used";
+const PERSONAL = "Pessoa Sintética recibo3201@example.test +5511999032010 123.456.789-09";
+const SECRET = "sk-synthetic-3201-never-real-never-used";
 
-function banco(data: unknown[], error: unknown = null) {
+function database(data: unknown[], error: unknown = null) {
   const query: Record<string, unknown> = {};
   for (const metodo of ["select", "eq", "gte", "lt", "order", "limit"]) query[metodo] = () => query;
   query.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data, error }).then(resolve);
@@ -30,12 +30,12 @@ beforeEach(() => {
   } as never);
 });
 
-const pedir = () => GET(new NextRequest("http://localhost/api/v1/ai/turn-traces"));
+const ask = () => GET(new NextRequest("http://localhost/api/v1/ai/turn-traces"));
 
-describe("o leitor entrega recibos e não o texto livre guardado no legado", () => {
-  it("projeta conteúdo técnico e remove PII, segredo e chaves JSON arbitrárias", async () => {
+describe("the reader delivers receipts and not the free text stored in the legacy", () => {
+  it("designs technical content and removes arbitrary PII, secret, and JSON keys", async () => {
     vi.mocked(createClient).mockResolvedValue(
-      banco([
+      database([
         {
           id: ID,
           job_id: ID,
@@ -46,9 +46,9 @@ describe("o leitor entrega recibos e não o texto livre guardado no legado", () 
           agent_version_id: ID,
           is_dry_run: false,
           status: "failed",
-          abort_reason: PESSOAL,
+          abort_reason: PERSONAL,
           error_code: "TypeError",
-          error_message: `${PESSOAL} ${SEGREDO}`,
+          error_message: `${PERSONAL} ${SECRET}`,
           provider: "anthropic",
           model: "claude-sonnet-4-6",
           messages_sent: 0,
@@ -57,38 +57,38 @@ describe("o leitor entrega recibos e não o texto livre guardado no legado", () 
           tokens_out: 5,
           cost_cents: 1,
           latency_ms: 25,
-          skills: [{ nome: PESSOAL, versao_id: ID, gatilho: SEGREDO, extra: PESSOAL }],
+          skills: [{ nome: PERSONAL, versao_id: ID, gatilho: SECRET, extra: PERSONAL }],
           ferramentas: [
             {
               nome: "crm_get_contact",
               estado: "falhou",
-              erro: `${PESSOAL} ${SEGREDO}`,
+              erro: `${PERSONAL} ${SECRET}`,
               duracao_ms: 12,
-              arguments: { body: PESSOAL },
+              arguments: { body: PERSONAL },
             },
-            { nome: PESSOAL, estado: SEGREDO, erro: { body: PESSOAL }, duracao_ms: PESSOAL },
+            { nome: PERSONAL, estado: SECRET, erro: { body: PERSONAL }, duracao_ms: PERSONAL },
           ],
           ferramentas_truncadas: false,
-          kb_sources: [{ id: ID, versao: ID, hash: "a".repeat(64), ligada: true, body: PESSOAL }],
+          kb_sources: [{ id: ID, versao: ID, hash: "a".repeat(64), ligada: true, body: PERSONAL }],
           created_at: new Date().toISOString(),
-          extra: PESSOAL,
+          extra: PERSONAL,
         },
       ]) as never,
     );
-    const resposta = await pedir();
-    expect(resposta.status).toBe(200);
-    const payload = await resposta.json();
-    const texto = JSON.stringify(payload);
-    for (const proibido of [
-      PESSOAL,
-      SEGREDO,
+    const answer = await ask();
+    expect(answer.status).toBe(200);
+    const payload = await answer.json();
+    const text = JSON.stringify(payload);
+    for (const prohibited of [
+      PERSONAL,
+      SECRET,
       "recibo3201@example.test",
       "arguments",
       "error_message",
       "extra",
       '"body"',
     ])
-      expect(texto).not.toContain(proibido);
+      expect(text).not.toContain(prohibited);
     const traco = payload.data.tracos[0];
     expect(traco).toMatchObject({
       id: ID,
@@ -108,48 +108,48 @@ describe("o leitor entrega recibos e não o texto livre guardado no legado", () 
     expect(COLUNAS_DO_TRACO).not.toContain("error_message");
   });
 
-  it("um código livre não vira recibo só por caber em uma string", async () => {
+  it("a free code does not become a receipt just because it fits in a string", async () => {
     vi.mocked(createClient).mockResolvedValue(
-      banco([
+      database([
         {
           id: ID,
           status: "failed",
-          error_code: PESSOAL,
-          abort_reason: SEGREDO,
+          error_code: PERSONAL,
+          abort_reason: SECRET,
           ferramentas: [],
           skills: [],
           kb_sources: [],
         },
       ]) as never,
     );
-    const payload = await (await pedir()).json();
+    const payload = await (await ask()).json();
     expect(payload.data.tracos[0]).toMatchObject({
       error_code: "internal_error",
       abort_reason: null,
     });
-    expect(JSON.stringify(payload)).not.toContain(PESSOAL);
-    expect(JSON.stringify(payload)).not.toContain(SEGREDO);
+    expect(JSON.stringify(payload)).not.toContain(PERSONAL);
+    expect(JSON.stringify(payload)).not.toContain(SECRET);
   });
 
-  it("um erro de consulta retorna fail genérico sem ecoar valores de banco", async () => {
+  it("a query error returns generic fail without echoing database values", async () => {
     vi.mocked(createClient).mockResolvedValue(
-      banco([], { message: `${PESSOAL} ${SEGREDO}` }) as never,
+      database([], { message: `${PERSONAL} ${SECRET}` }) as never,
     );
-    const resposta = await pedir();
-    expect(resposta.status).toBe(500);
-    const payload = await resposta.json();
+    const answer = await ask();
+    expect(answer.status).toBe(500);
+    const payload = await answer.json();
     expect(payload).toMatchObject({ error: { code: "query_failed" } });
-    expect(JSON.stringify(payload)).not.toContain(PESSOAL);
-    expect(JSON.stringify(payload)).not.toContain(SEGREDO);
+    expect(JSON.stringify(payload)).not.toContain(PERSONAL);
+    expect(JSON.stringify(payload)).not.toContain(SECRET);
   });
 
-  it("uma exceção inesperada de consulta também respeita a resposta canônica", async () => {
-    vi.mocked(createClient).mockRejectedValue(new Error(`${PESSOAL} ${SEGREDO}`));
-    const resposta = await pedir();
-    expect(resposta.status).toBe(500);
-    const payload = await resposta.json();
+  it("an unexpected query exception also respects the canonical response", async () => {
+    vi.mocked(createClient).mockRejectedValue(new Error(`${PERSONAL} ${SECRET}`));
+    const answer = await ask();
+    expect(answer.status).toBe(500);
+    const payload = await answer.json();
     expect(payload).toMatchObject({ error: { code: "query_failed" } });
-    expect(JSON.stringify(payload)).not.toContain(PESSOAL);
-    expect(JSON.stringify(payload)).not.toContain(SEGREDO);
+    expect(JSON.stringify(payload)).not.toContain(PERSONAL);
+    expect(JSON.stringify(payload)).not.toContain(SECRET);
   });
 });

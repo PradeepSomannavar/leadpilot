@@ -1,9 +1,9 @@
-/** Põe TODO material ativo da organização na fila do indexador. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-interface FonteRow {
+interface SourceRow {
   id: string;
   agent_id: string | null;
   source_type: string;
@@ -18,7 +18,7 @@ export interface ResultadoDaFila {
 }
 
 export async function enfileirarTodosOsMateriais(p: {
-  /** Cliente da sessão: a listagem passa pela RLS. */
+
   leitura: SupabaseClient;
   /** Service role: emitir evento e limpar o erro anterior. Filtro de org explícito. */
   admin: SupabaseClient;
@@ -35,32 +35,32 @@ export async function enfileirarTodosOsMateriais(p: {
     throw new Error(`listar_materiais_falhou: ${error.message}`);
   }
 
-  const fontes = (data ?? []) as FonteRow[];
-  if (fontes.length === 0) {
+  const sources = (data ?? []) as SourceRow[];
+  if (sources.length === 0) {
     return { total: 0, prioridade1: 0, prioridade2: 0, emitidos: 0 };
   }
 
-  // PRIORIDADE: primeiro o que AINDA NÃO está pronto (nunca preparado,
-  // falhou, sem credencial);
-  const prioridade1 = fontes.filter((f) => f.last_index_status !== "success");
-  const prioridade2 = fontes.filter((f) => f.last_index_status === "success");
 
-  // Limpa o erro anterior (o worker vai reescrever o estado). Não bloqueia: o
-  // reprocessamento sobrescreve o erro de qualquer jeito.
-  const { error: limparErr } = await p.admin
+
+  const priority1 = sources.filter((f) => f.last_index_status !== "success");
+  const priority2 = sources.filter((f) => f.last_index_status === "success");
+
+
+
+  const { error: clearErr } = await p.admin
     .from("ai_knowledge_sources")
     .update({ last_index_error: null })
     .eq("organization_id", p.organizationId)
     .neq("status", "archived");
-  if (limparErr) {
+  if (clearErr) {
     logger.warn("[ai-knowledge-reindex-all] não limpei o erro anterior dos materiais", {
-      error: limparErr.message,
+      error: clearErr.message,
       requestId: p.requestId,
     });
   }
 
-  let emitidos = 0;
-  for (const f of [...prioridade1, ...prioridade2]) {
+  let emitted = 0;
+  for (const f of [...priority1, ...priority2]) {
     const { error: emitErr } = await p.admin.rpc("emit_event" as never, {
       p_event_type: "knowledge_source.updated",
       p_entity_kind: "ai_knowledge_source",
@@ -74,22 +74,22 @@ export async function enfileirarTodosOsMateriais(p: {
       p_organization_id: p.organizationId,
     } as never);
     if (emitErr) {
-      // Contado na resposta (`emitidos` < `total`) e registrado aqui: a fonte
-      // que não entrou na fila é a que o dono vai achar que "não preparou".
+
+
       logger.warn("[ai-knowledge-reindex-all] evento de reindexação não emitido", {
         knowledge_source_id: f.id,
         error: emitErr.message,
         requestId: p.requestId,
       });
     } else {
-      emitidos += 1;
+      emitted += 1;
     }
   }
 
   return {
-    total: fontes.length,
-    prioridade1: prioridade1.length,
-    prioridade2: prioridade2.length,
-    emitidos,
+    total: sources.length,
+    prioridade1: priority1.length,
+    prioridade2: priority2.length,
+    emitidos: emitted,
   };
 }

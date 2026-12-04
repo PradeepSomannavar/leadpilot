@@ -50,10 +50,7 @@ export async function assertAgentOperationPg(db: Queryable, c: AgentOperationCon
   );
   assert(rows[0], c);
 }
-/**
- * As colunas que `trg_reply_agent_revision` conta para somar `operation_revision`,
- * MENOS `paused_at`. Pausar e despausar soma 2 sem mudar a operação;
- */
+
 export const COLUNAS_DA_OPERACAO_SEM_PAUSA = [
   "operation_mode",
   "published_version_id",
@@ -61,13 +58,13 @@ export const COLUNAS_DA_OPERACAO_SEM_PAUSA = [
   "config",
   "active_kb_version_id",
 ] as const;
-const IMPRESSAO_SEM_PAUSA_SQL = `md5(row(${COLUNAS_DA_OPERACAO_SEM_PAUSA.map((c) => `a.${c}`).join(",")})::text)`;
+const IMPRESSION_WITHOUT_PAUSE_SQL = `md5(row(${COLUNAS_DA_OPERACAO_SEM_PAUSA.map((c) => `a.${c}`).join(",")})::text)`;
 
-/** `assertAgentOperationPg` + a impressão da operação, na MESMA leitura. */
+
 export async function assertAgentOperationComImpressaoPg(db: Queryable, c: AgentOperationContext): Promise<string> {
   const { rows } = await db.query<NonNullable<Parameters<typeof assert>[0]> & { impressao: string }>(
     `select a.published_version_id,a.operation_revision::text,a.operation_mode,a.paused_at,a.archived_at,
-            ${IMPRESSAO_SEM_PAUSA_SQL} as impressao
+            ${IMPRESSION_WITHOUT_PAUSE_SQL} as impressao
        from ai_agents a where a.organization_id=$1 and a.id=$2`,
     [c.organizationId, c.agentId],
   );
@@ -75,23 +72,20 @@ export async function assertAgentOperationComImpressaoPg(db: Queryable, c: Agent
   return rows[0]!.impressao;
 }
 
-/**
- * Para retomar um plano congelado depois de uma pausa: devolve `c` com a revisão
- * vigente SÓ quando o agente está despausado e nada além de `paused_at` mudou …
- */
+
 export async function operacaoDepoisDaPausa(
   db: Queryable,
   c: AgentOperationContext,
-  impressao: string | undefined,
+  impression: string | undefined,
 ): Promise<AgentOperationContext> {
-  if (!impressao) return c;
+  if (!impression) return c;
   const { rows } = await db.query<{ revision: string; paused_at: string | null; impressao: string }>(
-    `select a.operation_revision::text as revision,a.paused_at,${IMPRESSAO_SEM_PAUSA_SQL} as impressao
+    `select a.operation_revision::text as revision,a.paused_at,${IMPRESSION_WITHOUT_PAUSE_SQL} as impressao
        from ai_agents a where a.organization_id=$1 and a.id=$2`,
     [c.organizationId, c.agentId],
   );
   const r = rows[0];
-  if (!r || r.revision === c.revision || r.paused_at || r.impressao !== impressao) return c;
+  if (!r || r.revision === c.revision || r.paused_at || r.impressao !== impression) return c;
   return { ...c, revision: r.revision };
 }
 export async function assertAgentOperationSupabase(db: SupabaseClient, c: AgentOperationContext) {

@@ -30,23 +30,23 @@ import { processSentiment } from "@/workers/ai-sentiment-worker";
 const ORG = "11111111-1111-4111-8111-111111111111";
 const MSG = "22222222-2222-4222-8222-222222222222";
 const CONV = "33333333-3333-4333-8333-333333333333";
-const SESSAO = "44444444-4444-4444-8444-444444444444";
-const AGENTE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const ONTEM = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+const SESSION = "44444444-4444-4444-8444-444444444444";
+const AGENT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const YESTERDAY = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function fazerAdmin(banco: Record<string, Linha[]>, rpcs: Linha[]) {
-  const from = (tabela: string) => {
-    const filtros: Array<[string, string, unknown]> = [];
-    let conta = false;
-    const resolver = () => {
-      let linhas = [...(banco[tabela] ?? [])];
-      for (const [op, col, val] of filtros) {
-        if (op === "eq") linhas = linhas.filter((l) => l[col] === val);
-        if (op === "is") linhas = linhas.filter((l) => (l[col] ?? null) === val);
+function doAdmin(database: Record<string, Row[]>, rpcs: Row[]) {
+  const from = (table: string) => {
+    const filters: Array<[string, string, unknown]> = [];
+    let account = false;
+    const resolve = () => {
+      let rows = [...(database[table] ?? [])];
+      for (const [op, col, val] of filters) {
+        if (op === "eq") rows = rows.filter((l) => l[col] === val);
+        if (op === "is") rows = rows.filter((l) => (l[col] ?? null) === val);
       }
-      return linhas;
+      return rows;
     };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chain: any = new Proxy(
@@ -54,19 +54,19 @@ function fazerAdmin(banco: Record<string, Linha[]>, rpcs: Linha[]) {
       {
         get: (_a, prop: string) => {
           if (prop === "maybeSingle" || prop === "single") {
-            return () => Promise.resolve({ data: resolver()[0] ?? null, error: null });
+            return () => Promise.resolve({ data: resolve()[0] ?? null, error: null });
           }
           if (prop === "then") {
-            return (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) =>
+            return (ok: (v: unknown) => unknown, failure?: (e: unknown) => unknown) =>
               Promise.resolve(
-                conta
-                  ? { data: null, count: resolver().length, error: null }
-                  : { data: resolver(), error: null },
-              ).then(ok, falha);
+                account
+                  ? { data: null, count: resolve().length, error: null }
+                  : { data: resolve(), error: null },
+              ).then(ok, failure);
           }
           return (...args: unknown[]) => {
-            if (prop === "eq" || prop === "is") filtros.push([prop, args[0] as string, args[1]]);
-            if (prop === "select" && (args[1] as { count?: string } | undefined)?.count) conta = true;
+            if (prop === "eq" || prop === "is") filters.push([prop, args[0] as string, args[1]]);
+            if (prop === "select" && (args[1] as { count?: string } | undefined)?.count) account = true;
             return chain;
           };
         },
@@ -76,14 +76,14 @@ function fazerAdmin(banco: Record<string, Linha[]>, rpcs: Linha[]) {
   };
   return {
     from,
-    rpc: (nome: string, args: Linha) => {
-      rpcs.push({ nome, ...args });
+    rpc: (name: string, args: Row) => {
+      rpcs.push({ nome: name, ...args });
       return Promise.resolve({ data: null, error: null });
     },
   };
 }
 
-function banco(o: { modo: string | null; avisosNoMes: number }): Record<string, Linha[]> {
+function database(o: { modo: string | null; avisosNoMes: number }): Record<string, Row[]> {
   return {
     messages: [
       {
@@ -95,20 +95,20 @@ function banco(o: { modo: string | null; avisosNoMes: number }): Record<string, 
         metadata: {},
       },
     ],
-    // `organizations` é o embed que o portão de elegibilidade lê: sem status a
-    // empresa não opera, e o worker pula antes de chegar ao teto (02a4a7832).
+
+
     conversations: [
       {
         id: CONV,
         organization_id: ORG,
-        channel_session_id: SESSAO,
+        channel_session_id: SESSION,
         active_ai_agent_id: null,
         organizations: { status: "active" },
       },
     ],
     ai_agents: [
       {
-        id: AGENTE,
+        id: AGENT,
         organization_id: ORG,
         config: { sentiment_threshold: 0.3 },
         kind: "mcp_agent",
@@ -122,7 +122,7 @@ function banco(o: { modo: string | null; avisosNoMes: number }): Record<string, 
       },
     ],
     ai_agent_versions: [
-      { id: "v1", organization_id: ORG, agent_id: AGENTE, channel_session_id: SESSAO, status: "published" },
+      { id: "v1", organization_id: ORG, agent_id: AGENT, channel_session_id: SESSION, status: "published" },
     ],
     ai_budgets: o.modo === null ? [] : [{ organization_id: ORG, enforcement_mode: o.modo }],
     agent_inbox_items: Array.from({ length: o.avisosNoMes }, (_, i) => ({
@@ -141,7 +141,7 @@ function snapshot(modo: "avisar" | "bloquear"): BudgetStatus {
     pct: 150,
     alarm_threshold_pct: 80,
     enforcement_mode: modo,
-    enforcement_effective_at: ONTEM,
+    enforcement_effective_at: YESTERDAY,
     enforcement_env: "on",
     blocked_now: false,
     gasto_incompleto: false,
@@ -151,23 +151,23 @@ function snapshot(modo: "avisar" | "bloquear"): BudgetStatus {
   };
 }
 
-const evento = {
+const event = {
   id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
   organization_id: ORG,
   entity_id: MSG,
   payload: { message_id: MSG, conversation_id: CONV },
 } as unknown as EventRow;
 
-async function rodar(o: { modo: "avisar" | "bloquear" | "off" | null; avisosNoMes: number }) {
-  const rpcs: Linha[] = [];
+async function run(o: { modo: "avisar" | "bloquear" | "off" | null; avisosNoMes: number }) {
+  const rpcs: Row[] = [];
   vi.mocked(createAdminClient).mockReturnValue(
-    fazerAdmin(banco(o), rpcs) as unknown as ReturnType<typeof createAdminClient>,
+    doAdmin(database(o), rpcs) as unknown as ReturnType<typeof createAdminClient>,
   );
   if (o.modo === "avisar" || o.modo === "bloquear") {
     vi.mocked(getBudgetStatus).mockResolvedValue(snapshot(o.modo));
   }
-  const resultado = await processSentiment(evento);
-  return { resultado, rpcs };
+  const result = await processSentiment(event);
+  return { resultado: result, rpcs };
 }
 
 beforeEach(() => {
@@ -182,45 +182,45 @@ beforeEach(() => {
   } as unknown as Awaited<ReturnType<typeof generateObject>>);
 });
 
-describe("clima da conversa × teto de gasto de IA", () => {
-  it("'parar a IA' + teto estourado + já avisado: NÃO chama o LLM e registra o motivo", async () => {
-    const { resultado, rpcs } = await rodar({ modo: "bloquear", avisosNoMes: 1 });
+describe("conversation climate × AI spending cap", () => {
+  it("'stop the AI' + roof broken + already warned: DO NOT call LLM and record the reason", async () => {
+    const { resultado: result, rpcs } = await run({ modo: "bloquear", avisosNoMes: 1 });
 
-    expect(resultado).toEqual({ skipped: true, reason: "orcamento_de_ia_estourado" });
+    expect(result).toEqual({ skipped: true, reason: "orcamento_de_ia_estourado" });
     expect(generateObject, "o classificador foi cobrado com o teto estourado").not.toHaveBeenCalled();
-    // Não houve chamada, então não há linha de custo — e nem alerta.
+
     expect(logInvocation).not.toHaveBeenCalled();
     expect(rpcs.filter((r) => r["p_event_type"] === "ai.sentiment_alert")).toHaveLength(0);
   });
 
-  it("'só avisar' com o teto estourado CONTINUA medindo", async () => {
-    const { resultado, rpcs } = await rodar({ modo: "avisar", avisosNoMes: 1 });
+  it("'just let me know' with the roof blown CONTINUES measuring", async () => {
+    const { resultado: result, rpcs } = await run({ modo: "avisar", avisosNoMes: 1 });
 
-    expect(resultado.skipped).toBe(false);
+    expect(result.skipped).toBe(false);
     expect(generateObject).toHaveBeenCalledTimes(1);
     expect(logInvocation).toHaveBeenCalled();
     expect(rpcs.filter((r) => r["p_event_type"] === "ai.sentiment_alert")).toHaveLength(1);
   });
 
-  it("'parar a IA' sem aviso no mês ainda mede — ninguém é parado sem ter sido avisado", async () => {
-    const { resultado } = await rodar({ modo: "bloquear", avisosNoMes: 0 });
+  it("'stopping AI' without warning in the month still measures — no one is stopped without being warned", async () => {
+    const { resultado: result } = await run({ modo: "bloquear", avisosNoMes: 0 });
 
-    expect(resultado.skipped).toBe(false);
+    expect(result.skipped).toBe(false);
     expect(generateObject).toHaveBeenCalledTimes(1);
   });
 
-  it("organização sem orçamento configurado mede, sem ler o snapshot completo", async () => {
-    const { resultado } = await rodar({ modo: null, avisosNoMes: 0 });
+  it("organization without configured budget measures, without reading the full snapshot", async () => {
+    const { resultado: result } = await run({ modo: null, avisosNoMes: 0 });
 
-    expect(resultado.skipped).toBe(false);
+    expect(result.skipped).toBe(false);
     expect(generateObject).toHaveBeenCalledTimes(1);
     expect(getBudgetStatus).not.toHaveBeenCalled();
   });
 
-  it("modo desligado mede, sem ler o snapshot completo", async () => {
-    const { resultado } = await rodar({ modo: "off", avisosNoMes: 5 });
+  it("off mode measures, without reading the complete snapshot", async () => {
+    const { resultado: result } = await run({ modo: "off", avisosNoMes: 5 });
 
-    expect(resultado.skipped).toBe(false);
+    expect(result.skipped).toBe(false);
     expect(getBudgetStatus).not.toHaveBeenCalled();
   });
 });

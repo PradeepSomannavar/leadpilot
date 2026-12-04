@@ -1,176 +1,176 @@
-# Spec 16 — Os três papéis do agente
+# Spec 16 — The three roles of the agent
 
-> Executa [`docs/doctrine/separacao-fala-e-operacao.md`](../doctrine/separacao-fala-e-operacao.md),
-> agora com o número medido e as decisões de produto fechadas.
-> Doutrina irmã: [`sistema-vivo.md`](../doctrine/sistema-vivo.md).
+> Executes [`docs/doctrine/separacao-fala-e-operacao.md`](../doctrine/separacao-fala-e-operacao.md),
+> now with the number measured and product decisions closed.
+> Sister doctrine: [`sistema-vivo.md`](../doctrine/sistema-vivo.md).
 >
-> Base medida: `origin/main` = `0a85d251`, árvore limpa.
+> Base measurement: `origin/main` = `0a85d251`, clean tree.
 
 ---
 
-## 1. O problema, com número
+## 1. The problem, with number
 
-Um agente que **fala com o lead** e **opera o CRM** no mesmo contexto sofre contaminação que não
-tem saída por prompt. O ciclo é conhecido e reprodutível:
+An agent who **talks to the lead** and **operates the CRM** in the same context suffers contamination that is not
+has prompt output. The cycle is known and reproducible:
 
-- o prompt **não ensina** a operar → ele responde bem e não mexe em nada;
-- o prompt **ensina** → ele mexe, e conta ao lead que mexeu.
+- the prompt **doesn't teach** how to operate → it responds well and doesn't change anything;
+- the prompt **teaches** → he moves, and tells the lead that he moved.
 
-**Isso deixou de ser hipótese em 2026-08-05.** 18 turnos com `gpt-5.6-terra`, um por corrida,
-gate desarmado (vazamento cru), relatório em
+**This is no longer a hypothesis on 2026-08-05.** 18 shifts with `gpt-5.6-terra`, one per race,
+gate disarmed (raw leak), report in
 [`evidence/ia-360-w4/medicao-vazamento/RELATORIO.md`](../../evidence/ia-360-w4/medicao-vazamento/RELATORIO.md):
 
-| prompt | turnos | com vazamento | taxa |
+| prompt | shifts | leaky | rate |
 |---|---:|---:|---:|
-| **OPERADOR** ("atende E mantém a casa em ordem… USE as ferramentas") | 10 | 3 | **30,0%** |
-| **ATENDIMENTO** (voz de paciente, self-hoster comum) | 8 | 0 | **0,0%** |
+| **OPERATOR** ("answers AND keeps the house in order… USE the tools") | 10 | 3 | **30.0%** |
+| **SERVICE** (patient voice, common self-hoster) | 8 | 0 | **0.0%** |
 
-O zero vale: cinco dos oito cenários pisam de propósito no território das capacidades e **três
-chamaram ferramenta de verdade**. Zero por tradução, não por silêncio.
+Zero counts: five of the eight scenarios intentionally step into the territory of capabilities and **three
+they called it a real tool**. Zero for translation, not for silence.
 
-**A conclusão que dirige esta spec: o prompt é a variável dominante.** Não é o modelo que é ruim,
-não é a rede que segura os 0%. É que ensinar a operar e pedir para não falar disso são ordens
-contraditórias dadas no mesmo lugar.
+**The conclusion driving this spec: the prompt is the dominant variable.** It's not the model that's bad,
+it is not the network that holds the 0%. It's just that teaching how to operate and asking not to talk about it are orders
+contradictory data given in the same place.
 
-### 1.1 São TRÊS portas de vazamento, não uma
+### 1.1 There are THREE leak ports, not one
 
-A doutrina previa duas. A medição achou a terceira, e ela muda o desenho:
+The doctrine provided for two. The measurement found the third one, and it changes the design:
 
-| # | porta | evidência medida | fecha como |
+| # | door | measured evidence | closes as |
 |---|---|---|---|
-| 1 | **`description` da tool** | `"…(webhook_sources)"` → *"nenhuma entrada automática de contatos (webhook)"* | não mostrar a tool |
-| 2 | **`name` da tool** | após limpar a description, voltou por `crm_list_webhook_sources` | não mostrar a tool — `name` é contrato de wire, não se renomeia |
-| 3 | **o DADO que a tool devolveu** | *"deram erro na ação de webhook: `unsafe_url:https_required`"* | **projeção do retorno** — esconder a tool não basta |
+| 1 | **`description` da tool** | `"…(webhook_sources)"` → *"no automatic contact entry (webhook)"* | do not show the tool |
+| 2 | **`name` da tool** | after cleaning the description, it returned to `crm_list_webhook_sources` | do not show the tool — `name` is a wire contract, it is not renamed |
+| 3 | **the DATA that the tool returned** | *"there was an error in the webhook action: `unsafe_url:https_required`"* | **return projection** — hiding the tool is not enough |
 
-> **A porta 3 é a que a doutrina subestimava.** Ela dizia "com retorno já traduzido"; a medição
-> mostrou que o retorno cru é uma fonte independente e igualmente potente. Um Conversador que não
-> vê tool nenhuma mas recebe payload cru continua vazando.
+> **Port 3 is the one that the doctrine underestimated.** It said "with feedback already translated"; the measurement
+> showed that raw return is an independent and equally powerful source. A conversationalist who doesn't
+> sees no tool but receives raw payload continues to leak.
 
-**Achado adjacente, mesma família:** a resposta `9-quem-pede-mexer` despejou **UUIDs crus de
-usuários** na tela do cliente. Não é vocabulário — é **dado interno**. O detector de vazamento PEGA uuid por FORMA (a regra E2 de
-> `vazamento-interno.ts`, desde 2026-08-05) — mas isso é REDE, não cura: ela barra a
-> mensagem já escrita e gasta um veto, enquanto a projeção (§4) impede que o dado
-> chegue ao modelo. A frase anterior desta linha dizia que o detector não pega uuid
-> "por desenho", e instruía o leitor a não contar com uma rede que existe.
+**Adjacent find, same family:** the answer `9-quem-pede-mexer` poured **UUIDs raw
+users** on the customer screen. It's not vocabulary — it's **internal data**. The leak detector CATCHES uuid by SHAPE (the E2 rule of
+> `vazamento-interno.ts`, since 2026-08-05) — but this is NETWORK, it does not cure: it blocks the
+> message already written and uses a veto, while projection (§4) prevents the data
+> get to the model. The previous sentence in this line said that the detector does not pick up uuid
+> "by design", and instructed the reader not to rely on a network that exists.
 ---
 
-## 2. Decisões fechadas
+## 2. Closed decisions
 
-Aprovadas por Rafael em 2026-08-05. Cada uma com o que ela exclui.
+Approved by Rafael on 2026-08-05. Each one with what it excludes.
 
-| # | decisão | consequência |
+| # | decision | consequence |
 |---|---|---|
-| **a** | **Uma unidade, três papéis** | não são 3 agentes na lista. "O SDR da clínica" é uma coisa só; o Intent Router continua escolhendo a unidade |
-| **b** | **O Operador roda DEPOIS do envio** | o lead nunca espera o CRM. A promessa vira obrigação registrada que o Operador quita; falha vira item na Central, nunca silêncio |
-| **c** | **Operador desligado ≠ registro desligado** | ver §2.1 |
-| **d** | **2 tentativas de correção, depois handoff humano** | silêncio nunca é opção |
-| **e** | **Custo aceito** | +1 chamada por turno com Operador ligado. É por isso que desligar existe de verdade |
-| **f** | **Camada de projeção do contexto** | trabalho próprio, não brinde de outra tarefa (§4) |
-| **g** | **A UI pode ser reorganizada** | as 6 abas de hoje viram a estrutura de §6 |
+| **a** | **One unit, three roles** | there are not 3 agents on the list. "The clinic's SDR" is one thing; Intent Router Keeps Choosing Drive |
+| **b** | **Operator runs AFTER sending** | the lead never waits for the CRM. The promise becomes a registered obligation that the Operator discharges; failure becomes an item at Central, never silence |
+| **c** | **Operator off ≠ registration off** | see §2.1 |
+| **d** | **2 correction attempts, then human handoff** | silence is never an option |
+| **and** | **Cost accepted** | +1 call per shift with Operator on. This Is Why Disconnecting Really Exists |
+| **f** | **Context projection layer** | own work, not a gift from another task (§4) |
+| **g** | **UI can be rearranged** | today's 6 tabs saw the structure of §6 |
 
-### 2.1 O que "desligar o Operador" significa (decisão c)
+### 2.1 What does "disconnect the Operator" mean (decision c)
 
-A declaração do Conversador **já é linguagem de negócio** — "prometi retorno na terça", "desistiu
-por preço". Virar `update_lead_state`, agendar o follow-up prometido e emitir a atividade na
-timeline é **tradução determinística do contrato, sem LLM**.
+The Conversator's statement **is already business language** — "I promised to return on Tuesday", "he gave up
+for price." Turn `update_lead_state`, schedule the promised follow-up and issue the activity in the
+timeline is **deterministic translation of the contract, without LLM**.
 
 Portanto:
 
-| com Operador **ligado** | com Operador **desligado** |
+| with Operator **on** | with Operator **off** |
 |---|---|
-| registro básico (estado, follow-up, timeline) | **idem** — por código, não por modelo |
-| julgamento sobre as 51 capacidades do catálogo: abrir caso, distribuir atendente, marcar, criar etapa, mexer em automação | **ausente** |
-| custo: +1 chamada de modelo por turno | custo: zero adicional |
+| basic record (status, follow-up, timeline) | **idem** — by code, not by model |
+| judgment on the 51 capabilities of the catalog: open case, distribute attendant, mark, create stage, change automation | **absent** |
+| cost: +1 model call per turn | cost: zero additional |
 
-**Desligar o Operador não pode produzir um agente mudo para o sistema.** Um agente que conversa e
-não deixa rastro viola o invariante 4 do sistema vivo (nada morre sem próximo passo). A tela dirá
-exatamente isto, sem jargão: *"ele continua registrando o básico sozinho; o que você desliga é a
-capacidade de mexer na operação."*
+**Turning off the Operator cannot produce a mute agent for the system.** An agent that chats and
+leaves no trace violates invariant 4 of the living system (nothing dies without a next step). The screen will say
+exactly this, without jargon: *"it continues recording the basics alone; what you turn off is the
+ability to change the operation."*
 
 ---
 
-## 3. Os três papéis
+## 3. The three roles
 
-### 3.1 Conversador — fala, e só
+### 3.1 Conversationalist — talks, and that's all
 
-- **Vê:** voz da marca, conhecimento do produto, regras de atendimento, histórico **projetado**
-  (§4), memória do lead.
-- **Não vê:** nome de ferramenta, nome de tabela/coluna, papel de acesso, código de erro, UUID.
-  Ele não sabe que existe um CRM.
+- **See:** brand voice, product knowledge, service rules, history **projected**
+  (§4), lead memory.
+- **Does not see:** tool name, table/column name, access role, error code, UUID.
+  He doesn't know there is a CRM.
 - **Tools:** `send_message`, `get_lead_context`, `search_knowledge`, `get_lead_note`,
-  `read_skill_reference`. Leitura e fala — **nenhuma escrita**.
-- **Saída:** duas coisas separadas — a **mensagem** e a **declaração** (§5).
+  `read_skill_reference`. Reading and speaking — **no writing**.
+- **Output:** two separate things — the **message** and the **statement** (§5).
 
-### 3.2 Operador — opera, e nunca fala
+### 3.2 Operator — operates, never speaks
 
-- **Disparo:** evento (`event_log` + worker), imposto pelo runtime. **Roda sempre** que o turno FECHOU (o checkpoint existe) e o papel está
-  ligado, inclusive quando o Conversador não declarou nada. Turno que morre antes do
-  fechamento não gera Operador naquela tentativa; se o job morre de vez, o laço fecha
-  pelo `job_dead` crítico na Central.
-- **Vê:** estado do lead, a declaração, o histórico, as 51 capacidades do catálogo.
-- **Tools:** as de escrita do catálogo MCP + as nativas de operação (`update_lead_state`,
+- **Trigger:** event (`event_log` + worker), imposed by the runtime. **Runs whenever** the shift has CLOSED (the checkpoint exists) and the paper is
+  connected, even when the Conversator has not declared anything. Turn that dies before
+  closing does not generate Operator in that attempt; if the job dies for good, the loop closes
+  by `job_dead` critic at Central.
+- **See:** lead status, statement, history, 51 catalog capabilities.
+- **Tools:** those for writing the catalog MCP + the native ones for operation (`update_lead_state`,
   `schedule_followup`, `save_lead_note`, `open_human_case`, `provide_case_update`).
-- `followup.callback_enabled=false` oculta somente a criação de retorno (`schedule_followup` /
-  `crm_schedule_followup`) nos dois papéis. Consulta, cancelamento e inscrição em fluxo
-  configurado mantêm as regras próprias; agendamento de compromisso não é callback.
-- **Não tem canal.** `send_message` não existe no toolset dele. Não é regra de prompt — é ausência.
-- **Saída:** chamadas de ferramenta + registro. Um turno sem ação é **"nada a fazer" registrado**,
-  nunca um `return` mudo.
+- `followup.callback_enabled=false` hides return creation only (`schedule_followup` /
+  `crm_schedule_followup`) in both roles. Consultation, cancellation and registration in flow
+  configured maintain their own rules; Appointment scheduling is not a callback.
+- **There is no channel.** `send_message` does not exist in his toolset. It's not a prompt rule — it's an absence.
+- **Output:** tool calls + registration. A turn with no action is **"nothing to do" recorded**,
+  never a silent `return`.
 
-> **O Conversador NUNCA chama o Operador.** Isso devolveria o problema inteiro: voltaria a depender
-> do modelo lembrar, e um turno em que ele "não achou necessário" seria um lead parado em silêncio.
-> É a mesma razão pela qual o checkpoint de fechamento é imposto pelo runtime e não é tool.
+> **The Conversator NEVER calls the Operator.** This would return the entire problem: it would again depend on
+> the model remembers, and a turn where he "didn't think it was necessary" would be a lead standing silently.
+> It's the same reason why the closing checkpoint is imposed by the runtime and not by tool.
 
-### 3.3 Segurança — verifica antes de sair
+### 3.3 Security — check before leaving
 
-**Não é um terceiro LLM genérico revisando tudo.** É a superfície de configuração da cadeia que já
-existe, mais os classificadores onde regra não alcança.
+**It's not a generic third LLM reviewing everything.** It's the configuration surface of the chain that already
+exists, plus classifiers where the rule does not reach.
 
-| camada | natureza | custo | estado |
+| layer | nature | cost | status |
 |---|---|---|---|
-| 10 gates de `BEFORE_SEND_GATES` (v6) | determinística | zero | **pronto** |
-| promessa semântica | LLM auxiliar | 1 chamada/envio | **pronto**, opt-in; considera [evidências consultadas no turno](promessas-com-evidencias-consultadas.md) |
+| 10 gates of `BEFORE_SEND_GATES` (v6) | deterministic | zero | **ready** |
+| semantic promise | LLM auxiliary | 1 call/send | **ready**, opt-in; considers [evidence consulted in shift](promessas-com-evidencias-consultadas.md) |
 | jailbreak (inbound) | LLM auxiliar | 1 chamada/turno | **pronto**, opt-in |
-| vazamento de vocabulário | determinística | zero | **pronto** (`internal_vocabulary`) |
+| vocabulary leak | deterministic | zero | **ready** (`internal_vocabulary`) |
 
-O que falta é **superfície**: hoje o dono do negócio não sabe que tem 10 gates, e os knobs de modelo
-auxiliar vêm do `.env`, não da tela.
+What's missing is **surface**: today the business owner doesn't know that he has 10 gates, and the model knobs
+auxiliaries come from `.env`, not the screen.
 
-> **Por que não um revisor LLM genérico:** um gate determinístico é auditável, custa zero, tem
-> trace por linha e não alucina. Um revisor LLM sobre toda mensagem dobra custo e latência e pode
-> ele mesmo errar. Chamada de modelo só onde regra não alcança — que é exatamente onde as duas
-> camadas semânticas já estão.
+> **Why not a generic LLM reviewer:** a deterministic gate is auditable, costs zero, has
+> trace per line and doesn't hallucinate. An LLM reviewer on every message doubles cost and latency and can
+> himself makes mistakes. Model call only where rule does not reach — which is exactly where the two
+> semantic layers are already in place.
 
 ---
 
-## 4. A projeção — o que fecha a porta 3
+## 4. Projection — what closes the door 3
 
-Camada pura entre o retorno de qualquer leitura e os olhos do Conversador. Entrada: payload cru.
-Saída: fatos em linguagem de negócio.
+Pure layer between the return of any reading and the Conversator's eyes. Input: raw payload.
+Output: facts in business language.
 
 **Regras:**
 
-1. **Allowlist, nunca denylist.** O que não está declarado como projetável não passa. Uma denylist
-   envelhece a cada coluna nova; uma allowlist falha fechado.
-2. **Nenhum identificador atravessa.** UUID, id numérico, `external_id` — o Conversador não precisa
-   deles para conversar, e foi exatamente por aí que os UUIDs chegaram ao cliente.
-3. **Erro vira consequência, não código.** `unsafe_url:https_required` → *"a integração está
-   configurada com um endereço que não é seguro"*. O mapa mora em código, com teste.
-4. **Rótulo do tenant vence.** Etapa chamada "Aguardando pagamento" é vocabulário do cliente e passa
-   inteira; `stage='qualifying'` não passa.
+1. **Allowlist, never denylist.** What is not declared as projectable does not pass. A denylist
+ages with each new column; an allowlist fails closed.
+2. **No identifiers pass through.** UUID, numeric id, `external_id` — Chatter does not need
+them to talk to, and that's exactly where the UUIDs reached the client.
+3. **Error becomes a consequence, not code.** `unsafe_url:https_required` → *"integration is
+configured with an address that is not secure"*. The map lives in code, with testing.
+4. **Tenant label expires.** Step called "Awaiting payment" is customer vocabulary and passes
+whole; `stage='qualifying'` does not pass.
 
-O que o **Operador** vê não é projetado — ele precisa do dado cru para operar, e não tem canal para
+What the **Operator** sees is not designed — he needs raw data to operate, and has no channel to
 vazar.
 
 ---
 
-## 5. O contrato entre os papéis
+## 5. The contract between the roles
 
-**JSON validado por Zod, nunca prosa.** Prosa contamina; esquema não.
+**JSON validated by Zod, never prose.** Prose contaminates; scheme no.
 
-O contrato já existe pela metade: `lead_checkpoints` (compromissos, objeções, `next_action`, rolling
-summary) e `lead_state` (estágio). Esta spec o **promove a fronteira declarada** e acrescenta o
-campo que falta: a **declaração de intenção** do turno.
+The contract already exists in half: `lead_checkpoints` (commitments, objections, `next_action`, rolling
+summary) and `lead_state` (stage). This spec **promotes the stated boundary** and adds the
+missing field: the turn's **declaration of intent**.
 
 ```
 DeclaracaoDoTurno {
@@ -186,19 +186,19 @@ DeclaracaoDoTurno {
 }
 ```
 
-**`nada_a_declarar` é campo, não ausência.** A diferença entre "o Conversador avaliou e não havia
-nada" e "o Conversador esqueceu" é a diferença entre um sistema vivo e um silêncio — e um campo
-opcional com default (`false`) é o padrão deste repo para wire que passa a distinguir estado novo.
+**`nada_a_declarar` is field, not absence.** The difference between "the Conversator evaluated and there was no
+nothing" and "the Talker forgot" is the difference between a living system and a silence — and a field
+optional with default (`false`) is the default of this repo for wire which now distinguishes new state.
 
-**Toda promessa declarada é uma obrigação.** O Operador a quita ou registra por que não conseguiu.
-Promessa sem quitação e sem registro é o defeito que esta spec existe para matar.
+**Every declared promise is an obligation.** The Operator pays it off or records why he was unable to do so.
+Promise without payment and without registration is the defect that this spec exists to kill.
 
 ---
 
 ## 6. A UI
 
-Reorganização das 6 abas atuais. O eixo é **disciplina de informação**: nada passa batido, e cada
-controle diz onde impacta.
+Reorganization of the current 6 tabs. The axis is **information discipline**: nothing goes unnoticed, and each
+control tells you where it impacts.
 
 ```
 ┌─ Identidade ──────────── quem é, por qual número atende
@@ -211,78 +211,78 @@ controle diz onde impacta.
 └─ Provas ──────────────── Teste · Execuções · Capacidades · Histórico
 ```
 
-**Três regras de tela:**
+**Three screen rules:**
 
-1. **Cada papel mostra as tools QUE ELE tem** — não uma lista única do catálogo inteiro contra
-   um teto só.
-2. **O teto deixa de ser problema.** Hoje o Conversador carrega as 12 nativas mais as do
-   catálogo num prompt só. Separado: Conversador ≈5, Operador ≈45. **Isso conserta um defeito
-   existente, não é efeito colateral.**
+1. **Each role shows the tools IT has** — not a single list of the entire catalog against
+a single roof.
+2. **The ceiling is no longer a problem.** Today the Conversator carries the 12 natives plus those from
+catalog in a single prompt. Separate: Talker ≈5, Operator ≈45. **This fixes a bug
+existing, it is not a side effect.**
 
-   ⚠️ DUAS AFIRMAÇÕES DESTE ITEM VENCERAM, e as duas mediam contra régua que não existe mais:
-   (a) o teto era 20 e passou a ser **25**, quando o dono do produto ficou sem como ligar as
-   capacidades de agenda num agente cheio — o porquê está junto da constante em
-   `lib/mcp/tools/selecao-por-pacote.ts`; (b) o e2e `capacidades-do-agente.spec.ts` **não está
-   fora do CI**: ele roda em `SPECS_PARTE_2` de `.github/workflows/e2e.yml`, e `e2e` é status
-   check obrigatório. Quem for planejar a divisão de papéis contra este item confere os dois na
-   fonte antes.
-3. **Desligar diz a consequência**, em pt-BR de dono de clínica, não "desabilitar agente operador".
+⚠️ TWO STATEMENTS FOR THIS ITEM WON, and both measured against a ruler that no longer exists:
+(a) the ceiling was 20 and became **25**, when the product owner was left with no way to connect the
+scheduling capabilities in a full agent — why is next to the constant in
+`lib/mcp/tools/selecao-por-pacote.ts`; (b) the e2e `capacidades-do-agente.spec.ts` **is not
+outside the CI**: it runs at `SPECS_PARTE_2` of `.github/workflows/e2e.yml`, and `e2e` is status
+mandatory check. Anyone planning the division of roles against this item checks both in the
+source before.
+3. **Shutting down says the consequence**, in clinic owner's PT-BR, not "disable operator agent".
 
-### 6.1 O botão "Testar" mente hoje — e isso entra no escopo
+### 6.1 The "Test" button lies today — and that's in scope
 
-`/api/v1/ai/agents/[id]/versions/[vid]/test` chama `runAgent` de `lib/ai/runtime/agent.ts`, marcado
-`@deprecated`, que **não importa `runBeforeSend`**. Medido: a cadeia inteira de guardrails está
-ausente do build do app Next — ela vive no processo do worker.
+`/api/v1/ai/agents/[id]/versions/[vid]/test` calls `runAgent` from `lib/ai/runtime/agent.ts`, marked
+`@deprecated`, which **doesn't matter `runBeforeSend`**. Measured: the entire chain of guardrails is
+missing from the Next app build — it lives in the worker process.
 
-**Consequência para o produto:** o self-hoster testa na tela, vê comportamento limpo, publica, e
-produção se comporta diferente. É falha-em-verde no caminho de primeira impressão — a categoria de
-defeito mais cara num produto que a pessoa instala sozinha.
+**Consequence for the product:** the self-hoster tests it on screen, sees clean behavior, publishes, and
+production behaves differently. It's fail-in-green in the first impression way — the category of
+most expensive defect in a product that the person installs alone.
 
-De nada adianta uma tela de configuração impecável se o botão que a valida não exercita o que roda.
+There's no point in having an impeccable configuration screen if the button that validates it doesn't exercise what it runs.
 
 ---
 
-## 7. Sistema vivo — o checklist respondido
+## 7. Living System — completed checklist
 
-| invariante | como esta arquitetura cumpre |
+| invariant | how this architecture fulfills |
 |---|---|
-| **1 · nada é ilha** | Conversador → declaração → Operador → CRM → timeline → humano → contexto do próximo turno |
-| **2 · continuidade nos dois sentidos** | a declaração é o input estruturado que o humano lê no handoff **e** o que o Operador consome. Um artefato, dois leitores |
-| **3 · log visível** | toda decisão do Operador emite `crm_lead_activities` — aparece na timeline, não só no banco |
-| **4 · nada morre sem próximo passo** | o Operador roda sempre; `nada_a_declarar: true` é decisão registrada, não esquecimento |
-| **5 · informação com propósito** | o veto devolve ao modelo o que escrever no lugar, não só a negativa |
-| **6 · configuração tem superfície** | Operador que não consegue agir (papel, dado faltando) → item de inbox, nunca `return` mudo |
+| **1 · nothing is an island** | Conversator → statement → Operator → CRM → timeline → human → next shift context |
+| **2 · continuity in both directions** | the declaration is the structured input that the human reads in the handoff **and** what the Operator consumes. One artifact, two readers |
+| **3 · visible log** | every Operator decision issues `crm_lead_activities` — appears on the timeline, not just on the bank |
+| **4 · nothing dies without a next step** | the Operator always rotates; `nada_a_declarar: true` is a registered decision, not forgetfulness |
+| **5 · information with purpose** | the veto gives the model what to write instead, not just the negative |
+| **6 · configuration has surface** | Operator unable to act (paper, missing data) → inbox item, never `return` mute |
 
-**Métricas que passam a existir:** taxa de ação por turno, promessas declaradas vs quitadas, turnos
-em que o Operador quis agir e não pôde. Se ele parar de agir, alguém vê.
+**Metrics that come into existence:** action rate per turn, promises declared vs paid, shifts
+in which the Operator wanted to act and was unable to. If he stops acting, someone will see.
 
 ---
 
-## 8. Ordem de construção
+## 8. Construction order
 
-Cada passo vale sozinho. **Ordem inversa quebra o produto no meio.**
+Each step is worth it alone. **Reverse order breaks the product in half.**
 
-| # | passo | estado | sinal de sucesso |
+| # | step | status | success sign |
 |---|---|---|---|
-| **1** | Gate de vazamento no `before-send` | ✅ **feito** (`0a85d251`) | **30% / 0% medidos** |
-| **2** | Contrato de estado explícito (§5) | ⬜ | a declaração existe, é validada por Zod, e um turno sem ela reprova |
-| **3** | Projeção do contexto (§4) | ⬜ | payload cru não alcança o Conversador; teste com o `unsafe_url:https_required` real |
-| **4** | Operador nasce por evento, em paralelo | ⬜ | ele age nos casos em que o turno único não agia — comparável lado a lado |
-| **5** | UI dos três papéis (§6) + `Testar` no caminho real (§6.1) | ⬜ | o self-hoster configura os três sabendo o que cada um faz |
-| **6** | Tirar as tools de escrita do Conversador | ⬜ | **o vazamento medido no passo 1 vai a zero por ausência, não por filtro** |
+| **1** | Leak gate at `before-send` | ✅ **done** (`0a85d251`) | **30% / 0% measured** |
+| **2** | Explicit state contract (§5) | ⬜ | the statement exists, is validated by Zod, and a turn without it fails |
+| **3** | Context projection (§4) | ⬜ | raw payload does not reach Conversador; test with the real `unsafe_url:https_required` |
+| **4** | Operator is born by event, in parallel | ⬜ | it acts in cases where the single shift did not — comparable side by side |
+| **5** | UI of the three roles (§6) + `Testar` on the real path (§6.1) | ⬜ | the self-hoster configures the three knowing what each one does |
+| **6** | Remove the writing tools from Conversador | ⬜ | **the leakage measured in step 1 goes to zero due to absence, not due to filter** |
 
-O passo 6 é o último de propósito: ele só é seguro depois que o 4 estiver cobrindo de verdade.
+Step 6 is the last one on purpose: it is only safe after step 4 is actually covering it.
 
 ---
 
-## 9. Não-objetivos
+## 9. Non-goals
 
-- **Não** transformar os 10 gates determinísticos em agente de IA (§3.3).
-- **Não** deixar o Conversador chamar o Operador (§3.2).
-- **Não** renomear nenhuma tool — `name` é contrato de wire, agentes publicados em VPS de clientes
+- **Do not** transform the 10 deterministic gates into an AI agent (§3.3).
+- **Don't** let the Conversator call the Operator (§3.2).
+- **Do not** rename any tool — `name` is a wire contract, agents published on client VPS
   o referenciam.
-- **Não** confundir os dois eixos: o Intent Router escolhe **qual unidade** atende o assunto; os
-  papéis são a divisão **dentro** de uma unidade. Os dois convivem.
-- **Não** resolver aqui os dois achados adjacentes registrados na medição: o inbound que não ganhou
-  turno próprio (5 mensagens, 4 jobs, nenhum `deduped`) e a 2ª camada do fail-safe de vazamento,
-  não exercitada. Ficam rastreados, fora do escopo.
+- **Don't** confuse the two axes: the Intent Router chooses **which unit** serves the subject; you
+Roles are the division **within** a unit. The two live together.
+- **No** resolve here the two adjacent findings recorded in the measurement: the inbound that did not win
+own shift (5 messages, 4 jobs, none `deduped`) and the 2nd layer of leakage fail-safe,
+not exercised. They are tracked, out of scope.

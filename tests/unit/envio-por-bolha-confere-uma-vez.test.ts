@@ -21,7 +21,7 @@ const SESSION = "44444444-4444-4444-8444-444444444444";
 const AGENT = "55555555-5555-4555-8555-555555555555";
 const VERSION = "66666666-6666-4666-8666-666666666666";
 
-const FRONTEIRA: ServiceBoundary = {
+const BOUNDARY: ServiceBoundary = {
   organization_id: ORG,
   contact_id: CONTACT,
   conversation_id: CONV,
@@ -29,52 +29,52 @@ const FRONTEIRA: ServiceBoundary = {
   demanda_id: null,
   demanda_revision: null,
 };
-const OPERACAO: AgentOperationContext = {
+const OPERATION: AgentOperationContext = {
   organizationId: ORG,
   agentId: AGENT,
   versionId: VERSION,
   revision: "3",
 };
 
-function mundo() {
-  const estado = { pausado: false, revisao: 1, turnoVigente: true };
-  const gatilhos: {
+function world() {
+  const state = { pausado: false, revisao: 1, turnoVigente: true };
+  const triggers: {
     pausarNaLeituraPg?: number;
     trocarFronteiraNaLeituraPg?: number;
     pausarNaLeituraRest?: number;
   } = {};
-  let leiturasPgAgente = 0;
-  let leiturasRestAgente = 0;
-  const agente = () => ({
+  let readingsPgAgent = 0;
+  let readingsRestAgent = 0;
+  const agent = () => ({
     published_version_id: VERSION,
     operation_revision: "3",
     operation_mode: "automatic",
-    paused_at: estado.pausado ? "2026-10-05T12:00:00Z" : null,
+    paused_at: state.pausado ? "2026-10-05T12:00:00Z" : null,
     archived_at: null,
   });
-  const fronteira = () => ({
-    ...FRONTEIRA,
-    service_revision: estado.revisao,
+  const boundary = () => ({
+    ...BOUNDARY,
+    service_revision: state.revisao,
     status: "open",
     demanda_fechada_em: null,
   });
 
   const db = {
     query: async (sql: string) => {
-      if (sql.includes("from job_queue")) return { rows: [{ current: estado.turnoVigente }] };
+      if (sql.includes("from job_queue")) return { rows: [{ current: state.turnoVigente }] };
       if (sql.includes("from ai_agents")) {
-        const linha = agente();
-        leiturasPgAgente += 1;
-        if (leiturasPgAgente === gatilhos.pausarNaLeituraPg) estado.pausado = true;
-        if (leiturasPgAgente === gatilhos.trocarFronteiraNaLeituraPg) estado.revisao += 1;
-        return { rows: [linha] };
+        const row = agent();
+        readingsPgAgent += 1;
+        if (readingsPgAgent === triggers.pausarNaLeituraPg) state.pausado = true;
+        if (readingsPgAgent === triggers.trocarFronteiraNaLeituraPg) state.revisao += 1;
+        return { rows: [row] };
       }
-      if (sql.includes("from conversations c")) return { rows: [fronteira()] };
+      if (sql.includes("from conversations c")) return { rows: [boundary()] };
       throw new Error(`sql inesperado no escopo: ${sql.slice(0, 60)}`);
     },
   } as unknown as Queryable;
 
-  const { supabase, capturas, mensagens } = criarDubleDoHandler({
+  const { supabase, capturas, mensagens: messages } = criarDubleDoHandler({
     conversation: {
       id: CONV,
       organization_id: ORG,
@@ -97,18 +97,18 @@ function mundo() {
       },
     },
     agente: () => {
-      const linha = agente();
-      leiturasRestAgente += 1;
-      if (leiturasRestAgente === gatilhos.pausarNaLeituraRest) estado.pausado = true;
-      return linha;
+      const row = agent();
+      readingsRestAgent += 1;
+      if (readingsRestAgent === triggers.pausarNaLeituraRest) state.pausado = true;
+      return row;
     },
-    rpcData: () => fronteira(),
+    rpcData: () => boundary(),
   });
 
-  const restDaFronteira = () =>
+  const restOfBoundary = () =>
     capturas.rpcs.filter((r) => r.nome === "fn_service_boundary").length;
-  const restDoAgente = () => capturas.selects.ai_agents!.length;
-  return { estado, gatilhos, db, supabase, mensagens, restDaFronteira, restDoAgente };
+  const restDoAgent = () => capturas.selects.ai_agents!.length;
+  return { estado: state, gatilhos: triggers, db, supabase, mensagens: messages, restDaFronteira: restOfBoundary, restDoAgente: restDoAgent };
 }
 
 const JOB = {
@@ -118,31 +118,31 @@ const JOB = {
   organization_id: ORG,
   contact_id: CONTACT,
   kind: "inbound_turn",
-  payload: { service_boundary: FRONTEIRA },
+  payload: { service_boundary: BOUNDARY },
 } as unknown as JobRow;
 
-function ctxDoAgente(serviceBoundary: ServiceBoundary | undefined, n: number): HandlerCtx {
+function ctxDoAgent(serviceBoundary: ServiceBoundary | undefined, n: number): HandlerCtx {
   return {
     organization_id: ORG,
     actor: { type: "ai_agent", id: "agent-engine", role: "manager" },
     requestId: `req-${n}`,
     serviceBoundary,
-    agentOperation: OPERACAO,
+    agentOperation: OPERATION,
   };
 }
-const bolha = (n: number) =>
+const bubble = (n: number) =>
   ({ conversation_id: CONV, type: "text", body: `bolha ${n}` }) as SendMessageInput;
 
-let postsAoCanal = 0;
-function canalNoAr() {
-  postsAoCanal = 0;
+let postsToChannel = 0;
+function channelInAr() {
+  postsToChannel = 0;
   vi.stubEnv("WAHA_API_BASE_URL", "http://localhost:3030");
   vi.stubEnv("WAHA_API_KEY", "hash123");
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string | URL) => {
-      if (String(url).includes("/api/sendText")) postsAoCanal += 1;
-      return new Response(JSON.stringify({ id: { id: `3EB0${postsAoCanal}` } }), { status: 200 });
+      if (String(url).includes("/api/sendText")) postsToChannel += 1;
+      return new Response(JSON.stringify({ id: { id: `3EB0${postsToChannel}` } }), { status: 200 });
     }),
   );
 }
@@ -152,16 +152,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("envio do agente dentro do escopo do job", () => {
-  it("lê a REST uma vez por bolha (na entrada), não três", async () => {
-    canalNoAr();
-    const m = mundo();
+describe("sending the agent within the scope of the job", () => {
+  it("reads the REST once per bubble (on input), not three", async () => {
+    channelInAr();
+    const m = world();
     await withServiceJob(m.db, JOB, async () => {
-      setExecutionAgentOperation(OPERACAO);
-      await sendMessageHandler(m.supabase, ctxDoAgente(FRONTEIRA, 1), bolha(1));
-      await sendMessageHandler(m.supabase, ctxDoAgente(FRONTEIRA, 2), bolha(2));
+      setExecutionAgentOperation(OPERATION);
+      await sendMessageHandler(m.supabase, ctxDoAgent(BOUNDARY, 1), bubble(1));
+      await sendMessageHandler(m.supabase, ctxDoAgent(BOUNDARY, 2), bubble(2));
     });
-    expect(postsAoCanal).toBe(2);
+    expect(postsToChannel).toBe(2);
     expect(
       m.restDaFronteira(),
       "fn_service_boundary relida pela REST nos cortes que o pg já conferiu",
@@ -169,93 +169,93 @@ describe("envio do agente dentro do escopo do job", () => {
     expect(m.restDoAgente(), "ai_agents relido pela REST nos cortes que o pg já conferiu").toBe(2);
   });
 
-  it("⭐ pausar o agente entre a 1ª e a 2ª bolha cala a 2ª", async () => {
-    canalNoAr();
-    const m = mundo();
+  it("⭐ pausing the agent between the 1st and 2nd bubble silences the 2nd", async () => {
+    channelInAr();
+    const m = world();
     await expect(
       withServiceJob(m.db, JOB, async () => {
-        setExecutionAgentOperation(OPERACAO);
-        await sendMessageHandler(m.supabase, ctxDoAgente(FRONTEIRA, 1), bolha(1));
+        setExecutionAgentOperation(OPERATION);
+        await sendMessageHandler(m.supabase, ctxDoAgent(BOUNDARY, 1), bubble(1));
         m.estado.pausado = true;
-        await sendMessageHandler(m.supabase, ctxDoAgente(FRONTEIRA, 2), bolha(2));
+        await sendMessageHandler(m.supabase, ctxDoAgent(BOUNDARY, 2), bubble(2));
       }),
     ).rejects.toBeInstanceOf(StaleServiceBoundaryError);
-    expect(postsAoCanal, "a 2ª bolha saiu com o agente pausado").toBe(1);
+    expect(postsToChannel, "a 2ª bolha saiu com o agente pausado").toBe(1);
     expect(m.mensagens.map((r) => r.body)).toEqual(["bolha 1"]);
   });
 
-  it("pausar entre o corte e o beforeSend ainda barra o POST", async () => {
-    canalNoAr();
-    const m = mundo();
-    // 1ª leitura pg do agente = corte antes do transporte; a 2ª é o beforeSend.
+  it("pausing between cut and beforeSend still bars POST", async () => {
+    channelInAr();
+    const m = world();
+
     m.gatilhos.pausarNaLeituraPg = 1;
     await expect(
       withServiceJob(m.db, JOB, async () => {
-        setExecutionAgentOperation(OPERACAO);
-        await sendMessageHandler(m.supabase, ctxDoAgente(FRONTEIRA, 1), bolha(1));
+        setExecutionAgentOperation(OPERATION);
+        await sendMessageHandler(m.supabase, ctxDoAgent(BOUNDARY, 1), bubble(1));
       }),
     ).rejects.toBeInstanceOf(StaleServiceBoundaryError);
-    expect(postsAoCanal).toBe(0);
+    expect(postsToChannel).toBe(0);
   });
 
-  it("fronteira trocada entre o corte e o beforeSend ainda gera StaleServiceBoundaryError", async () => {
-    canalNoAr();
-    const m = mundo();
+  it("swapped boundary between cut and beforeSend still raises StaleServiceBoundaryError", async () => {
+    channelInAr();
+    const m = world();
     m.gatilhos.trocarFronteiraNaLeituraPg = 1;
     await expect(
       withServiceJob(m.db, JOB, async () => {
-        setExecutionAgentOperation(OPERACAO);
-        // Sem fronteira no ctx: o handler herda a do escopo, como o agente faz.
-        await sendMessageHandler(m.supabase, ctxDoAgente(undefined, 1), bolha(1));
+        setExecutionAgentOperation(OPERATION);
+
+        await sendMessageHandler(m.supabase, ctxDoAgent(undefined, 1), bubble(1));
       }),
     ).rejects.toBeInstanceOf(StaleServiceBoundaryError);
-    expect(postsAoCanal).toBe(0);
+    expect(postsToChannel).toBe(0);
   });
 
-  it("Assumir → Devolver entre bolhas mantém a primeira e cala o turno antigo", async () => {
-    canalNoAr();
-    const m = mundo();
+  it("Take over → Return between bubbles keeps the first and silences the old shift", async () => {
+    channelInAr();
+    const m = world();
     await expect(
       withServiceJob(m.db, JOB, async () => {
-        setExecutionAgentOperation(OPERACAO);
-        await sendMessageHandler(m.supabase, ctxDoAgente(FRONTEIRA, 1), bolha(1));
-        m.estado.turnoVigente = false; // o job permanece terminal após devolver
-        await sendMessageHandler(m.supabase, ctxDoAgente(FRONTEIRA, 2), bolha(2));
+        setExecutionAgentOperation(OPERATION);
+        await sendMessageHandler(m.supabase, ctxDoAgent(BOUNDARY, 1), bubble(1));
+        m.estado.turnoVigente = false;
+        await sendMessageHandler(m.supabase, ctxDoAgent(BOUNDARY, 2), bubble(2));
       }),
     ).rejects.toBeInstanceOf(StaleServiceBoundaryError);
-    expect(postsAoCanal).toBe(1);
+    expect(postsToChannel).toBe(1);
     expect(m.mensagens.map((r) => r.body)).toEqual(["bolha 1"]);
   });
 
-  it("escopo sem a operação do agente: a REST do agente continua nos 3 pontos", async () => {
-    canalNoAr();
-    const m = mundo();
+  it("scope without agent operation: agent REST remains at the 3 points", async () => {
+    channelInAr();
+    const m = world();
     await withServiceJob(m.db, JOB, async () => {
-      await sendMessageHandler(m.supabase, ctxDoAgente(FRONTEIRA, 1), bolha(1));
+      await sendMessageHandler(m.supabase, ctxDoAgent(BOUNDARY, 1), bubble(1));
     });
     expect(m.restDoAgente()).toBe(3);
     expect(m.restDaFronteira()).toBe(1);
   });
 });
 
-describe("envio sem escopo de execução (UI, MCP, automação)", () => {
-  it("confere pela REST na entrada, no corte e no beforeSend", async () => {
-    canalNoAr();
-    const m = mundo();
-    await sendMessageHandler(m.supabase, ctxDoAgente(FRONTEIRA, 1), bolha(1));
-    expect(postsAoCanal).toBe(1);
+describe("shipping without execution scope (UI, MCP, automation)", () => {
+  it("checks via REST on input, cut and beforeSend", async () => {
+    channelInAr();
+    const m = world();
+    await sendMessageHandler(m.supabase, ctxDoAgent(BOUNDARY, 1), bubble(1));
+    expect(postsToChannel).toBe(1);
     expect(m.restDaFronteira()).toBe(3);
     expect(m.restDoAgente()).toBe(3);
   });
 
-  it("pausar entre o corte e o beforeSend barra o POST pela REST", async () => {
-    canalNoAr();
-    const m = mundo();
-    // REST: 1ª leitura = entrada, 2ª = corte, 3ª = beforeSend.
+  it("pausing between cut and beforeSend stops POST via REST", async () => {
+    channelInAr();
+    const m = world();
+
     m.gatilhos.pausarNaLeituraRest = 2;
     await expect(
-      sendMessageHandler(m.supabase, ctxDoAgente(FRONTEIRA, 1), bolha(1)),
+      sendMessageHandler(m.supabase, ctxDoAgent(BOUNDARY, 1), bubble(1)),
     ).rejects.toBeInstanceOf(StaleServiceBoundaryError);
-    expect(postsAoCanal).toBe(0);
+    expect(postsToChannel).toBe(0);
   });
 });

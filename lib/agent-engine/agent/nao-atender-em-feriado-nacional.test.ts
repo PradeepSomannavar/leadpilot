@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const espiaDoAviso = vi.hoisted(() => vi.fn());
+const spyOfNotice = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/agent-engine/agent/destino-da-intencao", () => ({
   aplicaDestinoDaIntencao: vi.fn().mockResolvedValue({ status: "movido" }),
@@ -9,7 +9,7 @@ vi.mock("@/lib/agent-engine/agent/destino-da-intencao", () => ({
 
 vi.mock("@/lib/agent-engine/agent/aviso-fora-do-horario", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/agent-engine/agent/aviso-fora-do-horario")>();
-  return { ...real, enviaAvisoForaDoHorario: espiaDoAviso };
+  return { ...real, enviaAvisoForaDoHorario: spyOfNotice };
 });
 
 import { ehFeriadoNacionalNoFuso } from "@/lib/agent-engine/agent/feriado-nacional";
@@ -22,118 +22,118 @@ import {
 } from "@/lib/agent-engine/agent/janela-de-atendimento";
 import { versionPatchSchema } from "@/lib/ai/agents/validation";
 
-const HORA = 60 * 60_000;
+const TIME = 60 * 60_000;
 
-/** Segunda a sexta, 8h–18h em São Paulo (BRT = UTC-3, sem horário de verão). */
-const JANELA: JanelaDeAtendimento = {
+
+const WINDOW: JanelaDeAtendimento = {
   timezone: "America/Sao_Paulo",
   start: "08:00",
   end: "18:00",
   weekdays: [1, 2, 3, 4, 5],
 };
 
-const ehFeriado = (instante: Date) => ehFeriadoNacionalNoFuso(instante, JANELA.timezone);
+const isHoliday = (instant: Date) => ehFeriadoNacionalNoFuso(instant, WINDOW.timezone);
 
-/** 02/11/2026, segunda, Finados — 10:00 BRT, DENTRO da janela semanal. */
-const FINADOS_10H = new Date("2026-11-02T13:00:00.000Z");
-/** 02/11/2026, Finados — 06:00 BRT, antes da abertura. */
-const FINADOS_06H = new Date("2026-11-02T09:00:00.000Z");
-/** 01/11/2026, domingo — 20:00 BRT; a segunda seguinte é Finados. */
-const DOMINGO_ANTES_DE_FINADOS_20H = new Date("2026-11-01T23:00:00.000Z");
-/** 03/11/2026, terça, dia útil — 10:00 BRT, dentro da janela. */
-const TERCA_10H = new Date("2026-11-03T13:00:00.000Z");
-/** 03/11/2026, terça, dia útil — 20:00 BRT, fora da janela. */
-const TERCA_20H = new Date("2026-11-03T23:00:00.000Z");
-/** 20/11/2026, sexta, Consciência Negra — 10:00 BRT. */
-const CONSCIENCIA_NEGRA_10H = new Date("2026-11-20T13:00:00.000Z");
-/** 08/02/2027, segunda de Carnaval — 10:00 BRT; a terça também é feriado. */
-const CARNAVAL_SEGUNDA_10H = new Date("2027-02-08T13:00:00.000Z");
 
-describe("msAteAJanelaAbrirPulandoFeriado — o próximo dia ÚTIL da janela", () => {
-  it("feriado dentro do horário: espera a abertura do dia seguinte (Finados 10h → terça 8h)", () => {
-    expect(msAteAJanelaAbrirPulandoFeriado(JANELA, FINADOS_10H, ehFeriado)).toBe(22 * HORA);
-    // A janela semanal pura diria "aberta" — é a diferença que a opção faz.
-    expect(msAteAJanelaAbrir(JANELA, FINADOS_10H)).toBeNull();
+const ALL_SOULS_DAY_10_H = new Date("2026-11-02T13:00:00.000Z");
+
+const ALL_SOULS_DAY_06_H = new Date("2026-11-02T09:00:00.000Z");
+
+const SUNDAY_BEFORE_OF_ALL_SOULS_DAY_20_H = new Date("2026-11-01T23:00:00.000Z");
+
+const TUESDAY_10_H = new Date("2026-11-03T13:00:00.000Z");
+
+const TUESDAY_20_H = new Date("2026-11-03T23:00:00.000Z");
+
+const AWARENESS_BLACK_10_H = new Date("2026-11-20T13:00:00.000Z");
+
+const CARNIVAL_SECOND_10_H = new Date("2027-02-08T13:00:00.000Z");
+
+describe("msAteAJanelaAbrirPulandoFeriado — next BUSINESS day in the window", () => {
+  it("holiday within hours: waits for next-day opening (All Souls' Day 10h → Tuesday 8h)", () => {
+    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, ALL_SOULS_DAY_10_H, isHoliday)).toBe(22 * TIME);
+
+    expect(msAteAJanelaAbrir(WINDOW, ALL_SOULS_DAY_10_H)).toBeNull();
   });
 
-  it("feriado antes da abertura: pula a abertura do feriado (Finados 6h → terça 8h)", () => {
-    expect(msAteAJanelaAbrirPulandoFeriado(JANELA, FINADOS_06H, ehFeriado)).toBe(26 * HORA);
+  it("holiday before opening: skips holiday opening (All Souls' Day 6h → Tuesday 8h)", () => {
+    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, ALL_SOULS_DAY_06_H, isHoliday)).toBe(26 * TIME);
   });
 
-  it("véspera de feriado: a abertura de segunda é pulada (domingo 20h → terça 8h)", () => {
-    expect(msAteAJanelaAbrirPulandoFeriado(JANELA, DOMINGO_ANTES_DE_FINADOS_20H, ehFeriado)).toBe(36 * HORA);
+  it("holiday eve: skips Monday opening (Sunday 20h → Tuesday 8h)", () => {
+    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, SUNDAY_BEFORE_OF_ALL_SOULS_DAY_20_H, isHoliday)).toBe(36 * TIME);
   });
 
-  it("feriado na sexta: o próximo dia útil é segunda (20/11 10h → 23/11 8h)", () => {
-    expect(msAteAJanelaAbrirPulandoFeriado(JANELA, CONSCIENCIA_NEGRA_10H, ehFeriado)).toBe(70 * HORA);
+  it("Friday holiday: next business day is Monday (20/11 10h → 23/11 8h)", () => {
+    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, AWARENESS_BLACK_10_H, isHoliday)).toBe(70 * TIME);
   });
 
-  it("dois feriados seguidos (Carnaval): segunda 10h → quarta 8h", () => {
-    expect(msAteAJanelaAbrirPulandoFeriado(JANELA, CARNAVAL_SEGUNDA_10H, ehFeriado)).toBe(46 * HORA);
+  it("consecutive Carnival holidays: Monday 10h → Wednesday 8h", () => {
+    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, CARNIVAL_SECOND_10_H, isHoliday)).toBe(46 * TIME);
   });
 
-  it("dia útil comum: idêntica à janela semanal", () => {
-    expect(msAteAJanelaAbrirPulandoFeriado(JANELA, TERCA_10H, ehFeriado)).toBeNull();
-    expect(msAteAJanelaAbrirPulandoFeriado(JANELA, TERCA_20H, ehFeriado)).toBe(msAteAJanelaAbrir(JANELA, TERCA_20H));
-    expect(msAteAJanelaAbrirPulandoFeriado(JANELA, TERCA_20H, ehFeriado)).toBe(12 * HORA);
+  it("ordinary business day: identical to the weekly window", () => {
+    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, TUESDAY_10_H, isHoliday)).toBeNull();
+    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, TUESDAY_20_H, isHoliday)).toBe(msAteAJanelaAbrir(WINDOW, TUESDAY_20_H));
+    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, TUESDAY_20_H, isHoliday)).toBe(12 * TIME);
   });
 
-  it("régua que nunca vê feriado: idêntica à janela semanal, inclusive no feriado", () => {
-    const nunca = () => false;
-    for (const instante of [FINADOS_10H, FINADOS_06H, DOMINGO_ANTES_DE_FINADOS_20H, TERCA_20H]) {
-      expect(msAteAJanelaAbrirPulandoFeriado(JANELA, instante, nunca)).toBe(msAteAJanelaAbrir(JANELA, instante));
+  it("a rule that never sees holidays matches the weekly window, even on holidays", () => {
+    const never = () => false;
+    for (const instantLocal of [ALL_SOULS_DAY_10_H, ALL_SOULS_DAY_06_H, SUNDAY_BEFORE_OF_ALL_SOULS_DAY_20_H, TUESDAY_20_H]) {
+      expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, instantLocal, never)).toBe(msAteAJanelaAbrir(WINDOW, instantLocal));
     }
   });
 
-  it("régua que vê feriado em todo dia: falha ABERTA para a janela semanal, nunca mordaça", () => {
-    const sempre = () => true;
-    expect(msAteAJanelaAbrirPulandoFeriado(JANELA, TERCA_10H, sempre)).toBe(msAteAJanelaAbrir(JANELA, TERCA_10H));
+  it("a rule that sees every day as a holiday fails OPEN to the weekly window, never silences", () => {
+    const always = () => true;
+    expect(msAteAJanelaAbrirPulandoFeriado(WINDOW, TUESDAY_10_H, always)).toBe(msAteAJanelaAbrir(WINDOW, TUESDAY_10_H));
   });
 });
 
-describe("a opção no trigger_config — desligada de fábrica", () => {
+describe("trigger_config option — disabled by default", () => {
   const config = (bh: Record<string, unknown> | null) => ({ filters: { business_hours: bh } });
 
-  it("só `true` liga; ausente, falso, outro tipo ou sem horário é DESLIGADA", () => {
-    expect(lerFechadoEmFeriadoNacional(config({ ...JANELA, fechado_em_feriado_nacional: true }))).toBe(true);
-    expect(lerFechadoEmFeriadoNacional(config({ ...JANELA }))).toBe(false);
-    expect(lerFechadoEmFeriadoNacional(config({ ...JANELA, fechado_em_feriado_nacional: false }))).toBe(false);
-    expect(lerFechadoEmFeriadoNacional(config({ ...JANELA, fechado_em_feriado_nacional: "true" }))).toBe(false);
+  it("only `true` enables it; absent, false, wrong type or missing hours means DISABLED", () => {
+    expect(lerFechadoEmFeriadoNacional(config({ ...WINDOW, fechado_em_feriado_nacional: true }))).toBe(true);
+    expect(lerFechadoEmFeriadoNacional(config({ ...WINDOW }))).toBe(false);
+    expect(lerFechadoEmFeriadoNacional(config({ ...WINDOW, fechado_em_feriado_nacional: false }))).toBe(false);
+    expect(lerFechadoEmFeriadoNacional(config({ ...WINDOW, fechado_em_feriado_nacional: "true" }))).toBe(false);
     expect(lerFechadoEmFeriadoNacional(config(null))).toBe(false);
     expect(lerFechadoEmFeriadoNacional(null)).toBe(false);
     expect(lerFechadoEmFeriadoNacional("lixo")).toBe(false);
   });
 
-  it("a API que salva a versão PRESERVA a opção (o Zod não a descarta)", () => {
+  it("version-saving API PRESERVES the option; Zod does not discard it", () => {
     const parsed = versionPatchSchema.safeParse({
-      trigger_config: { filters: { business_hours: { ...JANELA, fechado_em_feriado_nacional: true } } },
+      trigger_config: { filters: { business_hours: { ...WINDOW, fechado_em_feriado_nacional: true } } },
     });
 
     expect(parsed.success).toBe(true);
     expect(lerFechadoEmFeriadoNacional(parsed.data?.trigger_config)).toBe(true);
   });
 
-  it("a API recusa valor que não é booleano", () => {
+  it("API rejects non-boolean values", () => {
     const parsed = versionPatchSchema.safeParse({
-      trigger_config: { filters: { business_hours: { ...JANELA, fechado_em_feriado_nacional: "sim" } } },
+      trigger_config: { filters: { business_hours: { ...WINDOW, fechado_em_feriado_nacional: "sim" } } },
     });
 
     expect(parsed.success).toBe(false);
   });
 });
 
-// ─── O turno: aviso e adiamento juntos ──────────────────────────────────────
+
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
-const CANAL = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
+const CHANNEL = "44444444-4444-4444-8444-444444444444";
 const JOB = "55555555-5555-4555-8555-555555555555";
-const MENSAGEM = "66666666-6666-4666-8666-666666666666";
+const MESSAGE = "66666666-6666-4666-8666-666666666666";
 
 const NOTICE = "Nosso atendimento funciona de segunda a sexta, das 8h às 18h.";
 
-const AGENTE = {
+const AGENT = {
   agentId: "agente-1",
   versionId: "v1",
   operationMode: "automatic",
@@ -145,11 +145,11 @@ const AGENTE = {
   historyTokenWindow: 1000,
   handoffKeywords: [],
   filtroDePalavraChave: null,
-  janelaDeAtendimento: JANELA,
+  janelaDeAtendimento: WINDOW,
   avisoForaDoHorario: NOTICE,
 };
 
-const LINHA_DO_CONTATO = {
+const ROW_OF_CONTACT = {
   name: "Client",
   display_name: null,
   email: null,
@@ -167,11 +167,11 @@ interface Consulta {
   params: unknown[];
 }
 
-const ehReagendamento = (sql: string) => /update job_queue\s+set status = 'pending'/.test(sql);
+const isReschedule = (sql: string) => /update job_queue\s+set status = 'pending'/.test(sql);
 
-function bancoFingido(instante: Date, pais: string | null = null) {
-  const consultas: Consulta[] = [];
-  const doCliente = {
+function databaseFake(instantLocal2: Date, countryLocal: string | null = null) {
+  const queries: Consulta[] = [];
+  const ofCustomer = {
     direction: "inbound",
     type: "text",
     body: "vocês abrem hoje?",
@@ -179,32 +179,32 @@ function bancoFingido(instante: Date, pais: string | null = null) {
     media_storage_path: null,
     media_mime: null,
     media_derived_text: null,
-    sent_at: new Date(instante.getTime() - 2_000),
+    sent_at: new Date(instantLocal2.getTime() - 2_000),
   };
   const pool = {
     query: vi.fn(async (sql: string, params?: unknown[]) => {
-      consultas.push({ sql, params: params ?? [] });
-      if (/select country from organizations where id = \$1/.test(sql)) return { rows: [{ country: pais }] };
+      queries.push({ sql, params: params ?? [] });
+      if (/select country from organizations where id = \$1/.test(sql)) return { rows: [{ country: countryLocal }] };
       if (/from contacts where organization_id = \$1 and id = \$2/.test(sql)) {
-        return { rows: [LINHA_DO_CONTATO] };
+        return { rows: [ROW_OF_CONTACT] };
       }
-      if (sql.includes("from messages") && /and id = \$3/.test(sql)) return { rows: [doCliente] };
-      if (sql.includes("from messages") && sql.includes("media_mime")) return { rows: [doCliente] };
+      if (sql.includes("from messages") && /and id = \$3/.test(sql)) return { rows: [ofCustomer] };
+      if (sql.includes("from messages") && sql.includes("media_mime")) return { rows: [ofCustomer] };
       if (sql.includes("playbook_pointers")) {
         return { rows: [{ layer: "platform", version_id: "v1", content: "plataforma" }] };
       }
       return { rows: [] };
     }),
   };
-  return { pool, consultas };
+  return { pool, consultas: queries };
 }
 
-async function turno(
-  banco: ReturnType<typeof bancoFingido>,
-  instante: Date,
-  naoAtenderEmFeriadoNacional: boolean | undefined,
+async function turn(
+  database: ReturnType<typeof databaseFake>,
+  instantLocal3: Date,
+  notServeInHolidayNational: boolean | undefined,
 ): Promise<Error | null> {
-  vi.setSystemTime(instante);
+  vi.setSystemTime(instantLocal3);
   try {
     await runAgentTurn(
       {
@@ -212,32 +212,32 @@ async function turno(
         llmCfg: {},
         crmCfg: {},
         knobs: { maxSteps: 1 },
-        clock: () => instante,
+        clock: () => instantLocal3,
       } as never,
       {
         id: JOB,
         organization_id: ORG,
-        contact_id: CONTATO,
+        contact_id: CONTACT,
         kind: "inbound_turn",
-        payload: { inbound_message_id: MENSAGEM },
+        payload: { inbound_message_id: MESSAGE },
         attempts: 1,
         claimed_by: "w",
-        claimed_at: instante,
-        created_at: new Date(instante.getTime() - 60_000),
+        claimed_at: instantLocal3,
+        created_at: new Date(instantLocal3.getTime() - 60_000),
       } as never,
-      banco.pool as never,
+      database.pool as never,
       { workerId: "w" },
       {
         resolvedAgent: {
-          config: { ...AGENTE, naoAtenderEmFeriadoNacional },
+          config: { ...AGENT, naoAtenderEmFeriadoNacional: notServeInHolidayNational },
           routerId: null,
           intentName: null,
           confidence: null,
           outcome: "default",
         },
-        channelSessionId: CANAL,
-        conversationId: CONVERSA,
-        inboundMessageId: MENSAGEM,
+        channelSessionId: CHANNEL,
+        conversationId: CONVERSATION,
+        inboundMessageId: MESSAGE,
         buildOpening: () => "",
       } as never,
     );
@@ -247,69 +247,69 @@ async function turno(
   }
 }
 
-const reagendamentos = (b: ReturnType<typeof bancoFingido>) => b.consultas.filter((c) => ehReagendamento(c.sql));
+const reschedules = (b: ReturnType<typeof databaseFake>) => b.consultas.filter((c) => isReschedule(c.sql));
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers({ toFake: ["Date"] });
-  espiaDoAviso.mockResolvedValue({ enviar: true, texto: NOTICE });
+  spyOfNotice.mockResolvedValue({ enviar: true, texto: NOTICE });
 });
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("opção DESLIGADA (o padrão) — feriado é dia comum", () => {
-  it.each([undefined, false])("valor %s: Finados 10h, a IA atende, nada é adiado, nenhum aviso", async (opcao) => {
-    const banco = bancoFingido(FINADOS_10H);
+describe("option DISABLED (default) — holidays are ordinary days", () => {
+  it.each([undefined, false])("value %s: All Souls' Day 10h, AI serves, with no deferral or notice", async (option) => {
+    const databaseLocal = databaseFake(ALL_SOULS_DAY_10_H);
 
-    const erro = await turno(banco, FINADOS_10H, opcao);
+    const errorLocal = await turn(databaseLocal, ALL_SOULS_DAY_10_H, option);
 
-    expect(String(erro?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
-    expect(reagendamentos(banco)).toHaveLength(0);
-    expect(espiaDoAviso).not.toHaveBeenCalled();
+    expect(String(errorLocal?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
+    expect(reschedules(databaseLocal)).toHaveLength(0);
+    expect(spyOfNotice).not.toHaveBeenCalled();
   });
 });
 
-describe("opção LIGADA — feriado é dia fechado", () => {
-  it("Finados 10h: sai o aviso E o turno espera terça 8h", async () => {
-    const banco = bancoFingido(FINADOS_10H);
+describe("option ENABLED — holidays are closed days", () => {
+  it("All Souls' Day 10h: sends notice AND waits until Tuesday 8h", async () => {
+    const databaseLocal2 = databaseFake(ALL_SOULS_DAY_10_H);
 
-    const erro = await turno(banco, FINADOS_10H, true);
+    const errorLocal2 = await turn(databaseLocal2, ALL_SOULS_DAY_10_H, true);
 
-    expect(erro?.name).toBe("job_settled");
-    expect(String(erro?.message)).toMatch(/outside business hours — job rescheduled to the window's opening/);
-    const [r] = reagendamentos(banco);
-    expect(reagendamentos(banco)).toHaveLength(1);
+    expect(errorLocal2?.name).toBe("job_settled");
+    expect(String(errorLocal2?.message)).toMatch(/outside business hours — job rescheduled to the window's opening/);
+    const [r] = reschedules(databaseLocal2);
+    expect(reschedules(databaseLocal2)).toHaveLength(1);
     expect(r?.params[0]).toBe(JOB);
-    expect(r?.params[2], "o turno não esperou o próximo dia útil").toBe(22 * HORA);
+    expect(r?.params[2], "o turno não esperou o próximo dia útil").toBe(22 * TIME);
 
-    // O aviso recebe o MESMO fato do dia que adiou o turno.
-    expect(espiaDoAviso).toHaveBeenCalledTimes(1);
-    expect(espiaDoAviso.mock.calls[0]?.[1]).toMatchObject({
+
+    expect(spyOfNotice).toHaveBeenCalledTimes(1);
+    expect(spyOfNotice.mock.calls[0]?.[1]).toMatchObject({
       texto: NOTICE,
-      agora: FINADOS_10H,
+      agora: ALL_SOULS_DAY_10_H,
       ehFeriadoNacional: true,
     });
   });
 
-  it("dia útil comum (terça 10h): nada muda — a IA atende, sem aviso", async () => {
-    const banco = bancoFingido(TERCA_10H);
+  it("ordinary business day (Tuesday 10h): unchanged AI service without a notice", async () => {
+    const databaseLocal3 = databaseFake(TUESDAY_10_H);
 
-    const erro = await turno(banco, TERCA_10H, true);
+    const errorLocal3 = await turn(databaseLocal3, TUESDAY_10_H, true);
 
-    expect(String(erro?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
-    expect(reagendamentos(banco)).toHaveLength(0);
-    expect(espiaDoAviso).not.toHaveBeenCalled();
+    expect(String(errorLocal3?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
+    expect(reschedules(databaseLocal3)).toHaveLength(0);
+    expect(spyOfNotice).not.toHaveBeenCalled();
   });
 
-  it("organização fora do Brasil: o feriado brasileiro não fecha o agente", async () => {
-    const banco = bancoFingido(FINADOS_10H, "PT");
+  it("organization outside Brazil: Brazilian holidays do not close the agent", async () => {
+    const databaseLocal4 = databaseFake(ALL_SOULS_DAY_10_H, "PT");
 
-    const erro = await turno(banco, FINADOS_10H, true);
+    const errorLocal4 = await turn(databaseLocal4, ALL_SOULS_DAY_10_H, true);
 
-    expect(String(erro?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
-    expect(reagendamentos(banco)).toHaveLength(0);
-    expect(espiaDoAviso).not.toHaveBeenCalled();
+    expect(String(errorLocal4?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
+    expect(reschedules(databaseLocal4)).toHaveLength(0);
+    expect(spyOfNotice).not.toHaveBeenCalled();
   });
 });

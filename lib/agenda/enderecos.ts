@@ -1,40 +1,39 @@
-/** Endereços reutilizáveis na hora de marcar. */
 
 export const TETO_DE_ENDERECO = 300;
 export const TETO_DA_LISTA = 30;
 
-export function normalizarEndereco(valor: string): string {
-  return valor.trim().replace(/\s+/g, " ");
+export function normalizarEndereco(value: string): string {
+  return value.trim().replace(/\s+/g, " ");
 }
 
-export function enderecoJaConhecido(lista: readonly string[], candidato: string): boolean {
-  const n = normalizarEndereco(candidato).toLowerCase();
+export function enderecoJaConhecido(list: readonly string[], candidate: string): boolean {
+  const n = normalizarEndereco(candidate).toLowerCase();
   if (n.length === 0) return false;
-  return lista.some((item) => normalizarEndereco(item).toLowerCase() === n);
+  return list.some((item) => normalizarEndereco(item).toLowerCase() === n);
 }
 
 export function juntarEnderecos(
-  salvos: readonly string[],
-  usados: readonly string[],
+  saved: readonly string[],
+  used: readonly string[],
   q = "",
 ): string[] {
-  const termo = normalizarEndereco(q).toLowerCase();
-  const vistos = new Set<string>();
-  const saida: string[] = [];
-  for (const bruto of [...salvos, ...usados]) {
-    const n = normalizarEndereco(bruto);
+  const term = normalizarEndereco(q).toLowerCase();
+  const seen = new Set<string>();
+  const output: string[] = [];
+  for (const raw of [...saved, ...used]) {
+    const n = normalizarEndereco(raw);
     if (n.length === 0) continue;
-    const chave = n.toLowerCase();
-    if (vistos.has(chave)) continue;
-    if (termo.length > 0 && !chave.includes(termo)) continue;
-    vistos.add(chave);
-    saida.push(n);
-    if (saida.length >= TETO_DA_LISTA) break;
+    const key = n.toLowerCase();
+    if (seen.has(key)) continue;
+    if (term.length > 0 && !key.includes(term)) continue;
+    seen.add(key);
+    output.push(n);
+    if (output.length >= TETO_DA_LISTA) break;
   }
-  return saida;
+  return output;
 }
 
-export function podeSalvarEndereco(conhecidos: readonly string[], digitado: string): boolean {
-  const n = normalizarEndereco(digitado);
-  return n.length > 0 && n.length <= TETO_DE_ENDERECO && !enderecoJaConhecido(conhecidos, n);
+export function podeSalvarEndereco(known: readonly string[], entered: string): boolean {
+  const n = normalizarEndereco(entered);
+  return n.length > 0 && n.length <= TETO_DE_ENDERECO && !enderecoJaConhecido(known, n);
 }

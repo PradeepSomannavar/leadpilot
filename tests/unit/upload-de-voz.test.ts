@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 import { uploadDeVoz } from "@/lib/agent-engine/agent/inbound-turn";
 
 describe("uploadDeVoz", () => {
-  it("sobe pro bucket whatsapp-media com o path organizationId/conversationId/... — o prefixo que isMediaPathOwnedBy exige", async () => {
+  it("go up to the whatsapp-media bucket with the path organizationId/conversationId/... — the prefix that isMediaPathOwnedBy requires", async () => {
     uploadMock.mockResolvedValue({ error: null });
     createAdminClientMock.mockReturnValue({ storage: { from: () => ({ upload: uploadMock }) } });
 
@@ -33,7 +33,7 @@ describe("uploadDeVoz", () => {
     );
   });
 
-  it("a nota de voz em opus do canal oficial sobe como .ogg, com a etiqueta audio/ogg;codecs=opus", async () => {
+  it("the official channel's opus voice note goes up as .ogg, with the tag audio/ogg;codecs=opus", async () => {
     uploadMock.mockResolvedValue({ error: null });
     createAdminClientMock.mockReturnValue({ storage: { from: () => ({ upload: uploadMock }) } });
 
@@ -46,7 +46,7 @@ describe("uploadDeVoz", () => {
       mimeType: "audio/ogg;codecs=opus",
     });
 
-    // A extensão é o que diz o formato a um retry (`mimeDoCaminhoDeVoz`).
+
     expect(path).toBe("org1/conv1/voz-agente-job1-3.ogg");
     expect(uploadMock).toHaveBeenCalledWith("org1/conv1/voz-agente-job1-3.ogg", expect.any(Buffer), {
       contentType: "audio/ogg;codecs=opus",
@@ -54,7 +54,7 @@ describe("uploadDeVoz", () => {
     });
   });
 
-  it("usa upsert:true — um retry que sintetiza de novo não pode travar porque o path antigo já existe", async () => {
+  it("uses upsert:true — a retry that synthesizes again cannot crash because the old path already exists", async () => {
     uploadMock.mockResolvedValue({ error: null });
     createAdminClientMock.mockReturnValue({ storage: { from: () => ({ upload: uploadMock }) } });
 
@@ -67,11 +67,11 @@ describe("uploadDeVoz", () => {
       mimeType: "audio/mpeg",
     });
 
-    const [, , opcoes] = uploadMock.mock.calls[0]!;
-    expect((opcoes as { upsert: boolean }).upsert).toBe(true);
+    const [, , options] = uploadMock.mock.calls[0]!;
+    expect((options as { upsert: boolean }).upsert).toBe(true);
   });
 
-  it("erro do Storage lança — nunca devolve um path que não existe", async () => {
+  it("Storage error throws — never returns a path that doesn't exist", async () => {
     uploadMock.mockResolvedValue({ error: { message: "bucket indisponível" } });
     createAdminClientMock.mockReturnValue({ storage: { from: () => ({ upload: uploadMock }) } });
 

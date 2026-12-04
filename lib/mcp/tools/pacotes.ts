@@ -1,9 +1,9 @@
 /** Camada de apresentacao do catalogo de tools — pacotes de capacidade e risco. */
 
-/** Quanto estrago a capacidade pode fazer — dirige a cerimonia na tela. */
+
 export type ToolRisk = "seguro" | "atencao" | "critico";
 
-/** Jornada de trabalho a que a capacidade pertence. Uma tool pode servir a mais de uma. */
+
 export type ToolBundle =
   | "atender"
   | "vender"
@@ -15,9 +15,9 @@ export type ToolBundle =
 export interface PacoteMeta {
   id: ToolBundle;
   rotulo: string;
-  /** O que o agente passa a conseguir fazer quando este pacote e ligado. */
+
   explicacao: string;
-  /** Ordem de exibicao — do mais comum ao mais avancado. */
+
   ordem: number;
 }
 
@@ -96,8 +96,8 @@ export const RISCOS: ReadonlyArray<RiscoMeta> = [
  * Capacidade `critico` nunca entra ligada por pacote: exige marcacao explicita
  * do humano.
  */
-export function entraPorPacote(risco: ToolRisk): boolean {
-  return risco !== "critico";
+export function entraPorPacote(risk: ToolRisk): boolean {
+  return risk !== "critico";
 }
 
 export function pacoteMeta(id: ToolBundle): PacoteMeta {

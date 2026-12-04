@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createSupabaseSilenceSweepDb } from "./silence-sweep";
 
-function supabaseComConversas(data: unknown[]) {
+function supabaseWithConversations(data: unknown[]) {
   const chain: Record<string, unknown> = new Proxy(
     {},
     {
@@ -23,7 +23,7 @@ const metadata = {
   ai_test_phone_numbers: ["+5585987654321"],
 };
 
-function conversa(contactId: string, phoneNumber: string) {
+function conversation(contactId: string, phoneNumber: string) {
   const conversationId = `conversation-${contactId}`;
   return {
     id: conversationId,
@@ -33,7 +33,7 @@ function conversa(contactId: string, phoneNumber: string) {
     status: "open",
     contact_id: contactId,
     last_inbound_at: "2026-09-01T10:00:00.000Z",
-    // O candidato conserva a origem do inbound no atendimento ainda vigente.
+
     messages: [{
       organization_id: "org",
       contact_id: contactId,
@@ -46,7 +46,7 @@ function conversa(contactId: string, phoneNumber: string) {
     contacts: {
       tags: [],
       is_blocked: false,
-      // Prova que um carimbo global não fura o pré-go-live.
+
       ai_authorized_at: "2026-09-04T10:00:00.000Z",
       phone_number: phoneNumber,
     },
@@ -55,18 +55,18 @@ function conversa(contactId: string, phoneNumber: string) {
   };
 }
 
-describe("sweep de silêncio no pré-go-live", () => {
-  it("org não operante: nenhum candidato, nem o número de teste", async () => {
-    const parada = { ...conversa("tester", "+5585987654321"), organizations: { status: "suspended" } };
-    const db = createSupabaseSilenceSweepDb(supabaseComConversas([parada]));
+describe("pre-go-live silence sweep", () => {
+  it("nonoperating organizations yield no candidates, including test numbers", async () => {
+    const stop = { ...conversation("tester", "+5585987654321"), organizations: { status: "suspended" } };
+    const db = createSupabaseSilenceSweepDb(supabaseWithConversations([stop]));
     await expect(db.loadSilentContactIds("org", "2026-09-02T10:00:00.000Z", [])).resolves.toEqual([]);
   });
 
-  it("só cria candidato para o número de teste do canal", async () => {
+  it("creates candidates only for channel test numbers", async () => {
     const db = createSupabaseSilenceSweepDb(
-      supabaseComConversas([
-        conversa("tester", "+5585987654321"),
-        conversa("publico", "+5585987654000"),
+      supabaseWithConversations([
+        conversation("tester", "+5585987654321"),
+        conversation("publico", "+5585987654000"),
       ]),
     );
 

@@ -7,7 +7,7 @@ import {
   verifyTelegramSecretToken,
 } from "@/lib/channels/bot/webhook";
 
-const SEGREDO = "0123456789abcdef0123456789abcdef";
+const SECRET = "0123456789abcdef0123456789abcdef";
 const BOT = "777";
 
 function update(over: Record<string, unknown> = {}, msgOver: Record<string, unknown> = {}) {
@@ -25,47 +25,47 @@ function update(over: Record<string, unknown> = {}, msgOver: Record<string, unkn
   };
 }
 
-describe("secret_token do Telegram — a única prova de origem", () => {
-  it("aceita o segredo que nós mesmos gravamos", () => {
-    expect(verifyTelegramSecretToken(SEGREDO, SEGREDO)).toBe(true);
+describe("Telegram secret_token — the only proof of origin", () => {
+  it("accept the secret that we recorded ourselves", () => {
+    expect(verifyTelegramSecretToken(SECRET, SECRET)).toBe(true);
   });
 
-  it("recusa segredo diferente, inclusive por UM caractere", () => {
-    expect(verifyTelegramSecretToken(`${SEGREDO.slice(0, -1)}b`, SEGREDO)).toBe(false);
+  it("refuses different secret, including ONE character", () => {
+    expect(verifyTelegramSecretToken(`${SECRET.slice(0, -1)}b`, SECRET)).toBe(false);
   });
 
-  it("recusa cabeçalho ausente ou vazio — o caminho do POST sem prova", () => {
-    expect(verifyTelegramSecretToken(null, SEGREDO)).toBe(false);
-    expect(verifyTelegramSecretToken("", SEGREDO)).toBe(false);
+  it("refuse missing or empty header — the POST path without proof", () => {
+    expect(verifyTelegramSecretToken(null, SECRET)).toBe(false);
+    expect(verifyTelegramSecretToken("", SECRET)).toBe(false);
   });
 
-  it("falha fechado quando a sessão não tem segredo (decifra devolveu null)", () => {
-    expect(verifyTelegramSecretToken(SEGREDO, null)).toBe(false);
+  it("failed closed when session has no secret (decryption returned null)", () => {
+    expect(verifyTelegramSecretToken(SECRET, null)).toBe(false);
   });
 
-  it("recusa segredo curto demais — lixo de decifra não vira senha", () => {
+  it("refuses secret that is too short — deciphering rubbish does not become a password", () => {
     expect(verifyTelegramSecretToken("curto", "curto")).toBe(false);
   });
 
-  it("recusa tamanho diferente sem estourar no timingSafeEqual", () => {
-    expect(() => verifyTelegramSecretToken("a".repeat(SEGREDO.length + 1), SEGREDO)).not.toThrow();
-    expect(verifyTelegramSecretToken("a".repeat(SEGREDO.length + 1), SEGREDO)).toBe(false);
+  it("refuses different size without bursting at timingSafeEqual", () => {
+    expect(() => verifyTelegramSecretToken("a".repeat(SECRET.length + 1), SECRET)).not.toThrow();
+    expect(verifyTelegramSecretToken("a".repeat(SECRET.length + 1), SECRET)).toBe(false);
   });
 });
 
-describe("id canônico e identidade", () => {
-  it("o external_id carrega o ROBÔ: message_id só é único dentro da conversa de um bot", () => {
+describe("canonical id and identity", () => {
+  it("the external_id loads the ROBOT: message_id is only unique within a bot conversation", () => {
     expect(telegramExternalId("111", "5551", 15)).toBe("tg:111:5551:15");
     expect(telegramExternalId("222", "5551", 15)).not.toBe(telegramExternalId("111", "5551", 15));
   });
 
-  it("a identidade social é opaca e escopada pelo robô", () => {
+  it("social identity is opaque and hidden by the robot", () => {
     expect(telegramIdentity("111", "42")).toBe("telegram:111:42");
   });
 });
 
-describe("readTelegramUpdate — o que entra na v1", () => {
-  it("mensagem de texto em conversa privada", () => {
+describe("readTelegramUpdate — what's in v1", () => {
+  it("text message in private conversation", () => {
     const r = readTelegramUpdate(update(), BOT);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -79,16 +79,16 @@ describe("readTelegramUpdate — o que entra na v1", () => {
     });
   });
 
-  it("o `chat_id` é o ENDEREÇO da resposta (a conversa é endereçada por ele)", () => {
+  it("`chat_id` is the ADDRESS of the response (the conversation is addressed by it)", () => {
     const r = readTelegramUpdate(update({}, { chat: { id: -1001234, type: "private" } }), BOT);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    // Negativo é id de grupo supergrupo no vocabulário do Telegram; aqui o tipo
-    // diz `private`, e o que importa é que o id chega intacto como string.
+
+
     expect(r.update.chatId).toBe("-1001234");
   });
 
-  it("sem nome civil, cai no @username", () => {
+  it("without civil name, go to @username", () => {
     const r = readTelegramUpdate(
       update({}, { from: { id: 42, is_bot: false, username: "anasouza" } }),
       BOT,
@@ -96,7 +96,7 @@ describe("readTelegramUpdate — o que entra na v1", () => {
     expect(r.ok && r.update.displayName).toBe("anasouza");
   });
 
-  it("sem `date`, a hora é a da chegada — não uma data inventada em 1970", () => {
+  it("without `date`, the time is the arrival time — not a date invented in 1970", () => {
     const r = readTelegramUpdate(update({}, { date: undefined }), BOT);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -104,34 +104,34 @@ describe("readTelegramUpdate — o que entra na v1", () => {
   });
 });
 
-describe("readTelegramUpdate — o que a v1 RECUSA (e por que responder 200)", () => {
-  it("grupo/supergrupo: fora da v1 (`groups: none` na capability)", () => {
+describe("readTelegramUpdate — what v1 REFUSES (and why respond 200)", () => {
+  it("group/supergroup: outside of v1 (`groups: none` in capability)", () => {
     const r = readTelegramUpdate(update({}, { chat: { id: -999, type: "group" } }), BOT);
     expect(r).toEqual({ ok: false, motivo: "sem_interesse", detalhe: "chat.type=group" });
   });
 
-  it("mensagem de OUTRO robô não é atendimento", () => {
+  it("message from ANOTHER robot is not service", () => {
     const r = readTelegramUpdate(update({}, { from: { id: 1, is_bot: true } }), BOT);
     expect(r).toEqual({ ok: false, motivo: "sem_interesse", detalhe: "from.is_bot" });
   });
 
-  it("mídia sem texto: a T2 persiste o anexo; a v1 não finge que a legenda é tudo", () => {
+  it("media without text: T2 persists the attachment; v1 doesn't pretend that the subtitles are everything", () => {
     const r = readTelegramUpdate(update({}, { text: undefined, photo: [{ file_id: "x" }] }), BOT);
     expect(r).toEqual({ ok: false, motivo: "sem_interesse", detalhe: "photo" });
   });
 
-  it("edição de mensagem não é mensagem nova", () => {
+  it("Message editing is not a new message", () => {
     const r = readTelegramUpdate({ update_id: 1, edited_message: { message_id: 1 } }, BOT);
     expect(r).toMatchObject({ ok: false, motivo: "sem_interesse" });
   });
 
-  it("corpo que não é objeto: 400, não 200", () => {
-    for (const corpo of [null, "texto", 42, []]) {
-      expect(readTelegramUpdate(corpo, BOT)).toMatchObject({ ok: false, motivo: "json_invalido" });
+  it("body that is not an object: 400, not 200", () => {
+    for (const body of [null, "texto", 42, []]) {
+      expect(readTelegramUpdate(body, BOT)).toMatchObject({ ok: false, motivo: "json_invalido" });
     }
   });
 
-  it("mensagem sem `chat.id` é inválida, não um contato órfão", () => {
+  it("message without `chat.id` is invalid, not an orphan contact", () => {
     const r = readTelegramUpdate(update({}, { chat: { type: "private" } }), BOT);
     expect(r).toMatchObject({ ok: false, motivo: "json_invalido", detalhe: "message.chat.id" });
   });

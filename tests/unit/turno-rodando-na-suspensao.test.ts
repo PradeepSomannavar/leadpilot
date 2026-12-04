@@ -6,10 +6,10 @@ import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
 
 const ORG = "org-1";
 const LEAD = "lead-1";
-const CONVERSA = "conversa-1";
-const AGORA = new Date("2026-09-30T12:00:00.000Z");
+const CONVERSATION = "conversa-1";
+const NOW = new Date("2026-09-30T12:00:00.000Z");
 
-const chain = vi.fn(async (_args: Record<string, unknown>): Promise<Record<string, unknown>> => ({}));
+const chain = vi.fn(async (argsLocal: Record<string, unknown>): Promise<Record<string, unknown>> => ({}));
 vi.mock("@/lib/agent-engine/guardrails/before-send", () => ({
   runBeforeSend: (args: Record<string, unknown>) => chain(args),
 }));
@@ -25,7 +25,7 @@ vi.mock("@/lib/agent-engine/edge/crm/get-lead-context", () => ({
 const boundary = {
   organization_id: ORG,
   contact_id: LEAD,
-  conversation_id: CONVERSA,
+  conversation_id: CONVERSATION,
   service_revision: 1,
   demanda_id: null,
   demanda_revision: null,
@@ -47,21 +47,21 @@ function job(purpose: string): JobRow {
     },
     status: "running",
     priority: 0,
-    run_after: AGORA,
+    run_after: NOW,
     attempts: 1,
     max_attempts: 3,
     last_error: null,
     locked_by: "w1",
-    locked_at: AGORA,
-    created_at: AGORA,
+    locked_at: NOW,
+    created_at: NOW,
   } as JobRow;
 }
 
 function fakePool() {
-  const query = vi.fn(async (sql: string, _params?: unknown[]) => {
+  const query = vi.fn(async (sql: string, params?: unknown[]) => {
     if (sql.includes("d.fechada_em::text")) return { rows: [{ ...boundary, status: "open", demanda_fechada_em: null }] };
-    if (/from conversations/.test(sql)) return { rows: [{ id: CONVERSA, channel_session_id: "canal-1", archived_at: null }] };
-    // A inscrição viva que o handler consulta ANTES do envio (guard da #1913).
+    if (/from conversations/.test(sql)) return { rows: [{ id: CONVERSATION, channel_session_id: "canal-1", archived_at: null }] };
+
     if (sql.includes("select current_node_id, status from followup_enrollments")) {
       return { rows: [{ current_node_id: "a1", status: "active" }], rowCount: 1 };
     }
@@ -74,7 +74,7 @@ const descartes = (query: ReturnType<typeof fakePool>["query"]) =>
   query.mock.calls.filter(([sql]) => sql.includes("fn_followup_turno_descartado"));
 
 function deps() {
-  const completeFollowupTurn = vi.fn(async () => undefined);
+  const completeFollowUpTurn = vi.fn(async () => undefined);
   return {
     deps: {
       log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -82,9 +82,9 @@ function deps() {
       llmCfg: {},
       knobs: {},
       channel: () => ({ send: vi.fn(async () => ({ ok: true })) }),
-      completeFollowupTurn,
+      completeFollowupTurn: completeFollowUpTurn,
     } as never,
-    completeFollowupTurn,
+    completeFollowupTurn: completeFollowUpTurn,
   };
 }
 
@@ -92,24 +92,24 @@ beforeEach(() => {
   chain.mockReset();
 });
 
-describe("turno de envio barrado pela suspensão no meio do caminho", () => {
-  it("⭐ grava turn_discarded pela função do servidor e devolve o erro para a fila cancelar", async () => {
+describe("shipping shift blocked by midway suspension", () => {
+  it("⭐ writes turn_discarded by the server function and returns the error to the cancel queue", async () => {
     chain.mockRejectedValue(new OrgNaoOperanteError(ORG, "suspended"));
     const { pool, query } = fakePool();
-    const { deps: d, completeFollowupTurn } = deps();
+    const { deps: d, completeFollowupTurn: completeFollowUpTurn } = deps();
 
-    const erro = await criarHandler(d)(job("send_message"), pool, { workerId: "w1" }).then(
+    const error = await criarHandler(d)(job("send_message"), pool, { workerId: "w1" }).then(
       () => null,
       (e: unknown) => e,
     );
 
-    expect(erro, "o erro precisa chegar à fila, que cancela o job (terminal)").toBeInstanceOf(OrgNaoOperanteError);
+    expect(error, "o erro precisa chegar à fila, que cancela o job (terminal)").toBeInstanceOf(OrgNaoOperanteError);
     expect(descartes(query), "sem o evento a reativação mata a inscrição").toHaveLength(1);
     expect(descartes(query)[0]![1]).toEqual([ORG, "job-1"]);
-    expect(completeFollowupTurn).not.toHaveBeenCalled();
+    expect(completeFollowUpTurn).not.toHaveBeenCalled();
   });
 
-  it("controle: falha que não é suspensão NÃO grava o descarte (o dead-man segue valendo)", async () => {
+  it("control: failure that is not suspension DOES NOT record the discard (dead-man remains valid)", async () => {
     chain.mockRejectedValue(new Error("canal fora"));
     const { pool, query } = fakePool();
 

@@ -1,56 +1,53 @@
-/** Os chamados humanos — leitura compartilhada entre a tela e o agente. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const ESTADOS_ABERTOS = ["awaiting_human", "awaiting_lead"] as const;
 export const ESTADOS_FECHADOS = ["resolved", "escalated", "cancelled"] as const;
 
-/** Quais conversas quem está lendo pode ver — parâmetro OBRIGATÓRIO, sem default. */
+
 export type ConversasVisiveis = string[] | "todas";
 
-/**
- * O recorte, com falha FECHADA: `"todas"` devolve `null` (não filtra), array
- * devolve o array, e qualquer outra coisa estoura.
- */
-function recorte(visiveisPara: ConversasVisiveis): string[] | null {
-  if (visiveisPara === "todas") return null;
-  if (!Array.isArray(visiveisPara)) {
+
+function slice(visibleFor: ConversasVisiveis): string[] | null {
+  if (visibleFor === "todas") return null;
+  if (!Array.isArray(visibleFor)) {
     throw new Error(
       "tickets: `visiveisPara` is required — declare `\"todas\"` (admin client by contract, like MCP) or the set of conversations RLS returned for the session.",
     );
   }
-  return visiveisPara;
+  return visibleFor;
 }
 
-/** As conversas que ESTA sessão enxerga entre as dos casos da organização. */
+
 export async function conversasVisiveisDosCasos(
-  sessao: SupabaseClient,
+  session: SupabaseClient,
   organizationId: string,
   opts: { caseId?: string } = {},
 ): Promise<string[]> {
-  const base = sessao
+  const base = session
     .from("agent_cases")
     .select("conversation_id")
     .eq("organization_id", organizationId);
-  const { data: dosCasos, error: erroDosCasos } = await (opts.caseId
+  const { data: ofCases, error: errorOfCases } = await (opts.caseId
     ? base.eq("id", opts.caseId)
     : base);
-  if (erroDosCasos) throw new Error(erroDosCasos.message);
+  if (errorOfCases) throw new Error(errorOfCases.message);
 
-  const candidatas = [
+  const candidates = [
     ...new Set(
-      ((dosCasos ?? []) as Array<{ conversation_id: string }>).map((l) => l.conversation_id),
+      ((ofCases ?? []) as Array<{ conversation_id: string }>).map((l) => l.conversation_id),
     ),
   ];
-  if (candidatas.length === 0) return [];
+  if (candidates.length === 0) return [];
 
-  const { data: visiveis, error: erroVisiveis } = await sessao
+  const { data: visible, error: errorVisible } = await session
     .from("conversations")
     .select("id")
     .eq("organization_id", organizationId)
-    .in("id", candidatas);
-  if (erroVisiveis) throw new Error(erroVisiveis.message);
+    .in("id", candidates);
+  if (errorVisible) throw new Error(errorVisible.message);
 
-  return ((visiveis ?? []) as Array<{ id: string }>).map((c) => c.id);
+  return ((visible ?? []) as Array<{ id: string }>).map((c) => c.id);
 }
 
 export interface ChamadoDaLista {
@@ -59,13 +56,13 @@ export interface ChamadoDaLista {
   summary: string;
   blocker: string;
   status: string;
-  /** Do que o caso trata — o corte por onde a fila se tria. */
+
   kind: string;
   opened_at: string;
   conversation_id: string;
   contact_name: string | null;
   contact_phone: string | null;
-  /** Quantas perguntas a equipe já fez à IA dentro deste caso. */
+
   perguntas_no_chat?: number;
 }
 
@@ -77,7 +74,7 @@ export interface EventoDoChamado {
   human_action: string | null;
   body: string | null;
   source: string | null;
-  /** `metadata->>fora_da_fronteira`: "true" quando a resposta do cliente chegou fora do atendimento atual. */
+
   fora_da_fronteira: string | null;
   created_at: string;
 }
@@ -88,15 +85,15 @@ export interface ChamadoDetalhado extends ChamadoDaLista {
   events: EventoDoChamado[];
 }
 
-const COLUNAS_LISTA =
+const COLUMNS_LIST =
   "id, title, summary, blocker, status, kind, opened_at, conversation_id, " +
   "conversations:conversation_id(contacts:contact_id(name, phone_number))";
 
-const COLUNAS_DETALHE =
+const COLUMNS_DETAIL =
   "id, title, summary, blocker, status, kind, source, opened_at, closed_at, conversation_id, " +
   "conversations:conversation_id(contacts:contact_id(name, phone_number))";
 
-interface LinhaComContato {
+interface RowWithContact {
   id: string;
   title: string;
   summary: string;
@@ -110,15 +107,15 @@ interface LinhaComContato {
   conversations: { contacts: { name: string | null; phone_number: string | null } | null } | null;
 }
 
-function achatarContato(r: LinhaComContato): ChamadoDaLista {
+function flattenContact(r: RowWithContact): ChamadoDaLista {
   return {
     id: r.id,
     title: r.title,
     summary: r.summary,
     blocker: r.blocker,
     status: r.status,
-    // `?? "outro"` e não `r.kind` cru: a coluna é `not null default 'outro'`,
-    // mas uma linha lida por um caminho que ainda não a traga viraria …
+
+
     kind: r.kind ?? "outro",
     opened_at: r.opened_at,
     conversation_id: r.conversation_id,
@@ -130,7 +127,7 @@ function achatarContato(r: LinhaComContato): ChamadoDaLista {
 
 export interface ResultadoDaLista {
   chamados: ChamadoDaLista[];
-  /** Quantos continuam abertos — independe do filtro pedido. */
+
   abertos: number;
 }
 
@@ -139,15 +136,15 @@ export async function listarChamados(
   organizationId: string,
   opts: { estado: "abertos" | "fechados"; limite?: number; visiveisPara: ConversasVisiveis },
 ): Promise<ResultadoDaLista> {
-  const estados = opts.estado === "abertos" ? ESTADOS_ABERTOS : ESTADOS_FECHADOS;
-  const conversas = recorte(opts.visiveisPara);
+  const states = opts.estado === "abertos" ? ESTADOS_ABERTOS : ESTADOS_FECHADOS;
+  const conversationsLocal = slice(opts.visiveisPara);
 
-  const filtrada = supabase
+  const filtered = supabase
     .from("agent_cases")
-    .select(COLUNAS_LISTA)
+    .select(COLUMNS_LIST)
     .eq("organization_id", organizationId)
-    .in("status", estados as unknown as string[]);
-  const base = (conversas === null ? filtrada : filtrada.in("conversation_id", conversas)).order(
+    .in("status", states as unknown as string[]);
+  const base = (conversationsLocal === null ? filtered : filtered.in("conversation_id", conversationsLocal)).order(
     "opened_at",
     { ascending: false },
   );
@@ -155,45 +152,42 @@ export async function listarChamados(
   const { data, error } = await (opts.limite === undefined ? base : base.limit(opts.limite));
   if (error) throw new Error(error.message);
 
-  // O contador recebe o MESMO recorte: ele é o crachá da navegação, e dizer
-  // "2 em aberto" sobre uma lista de um manda a pessoa procurar um caso que ela …
-  const contagem = supabase
+
+
+  const countLocal = supabase
     .from("agent_cases")
     .select("id", { count: "exact", head: true })
     .eq("organization_id", organizationId)
     .in("status", ESTADOS_ABERTOS as unknown as string[]);
-  const { count } = await (conversas === null
-    ? contagem
-    : contagem.in("conversation_id", conversas));
+  const { count } = await (conversationsLocal === null
+    ? countLocal
+    : countLocal.in("conversation_id", conversationsLocal));
 
   return {
-    chamados: ((data ?? []) as unknown as LinhaComContato[]).map(achatarContato),
+    chamados: ((data ?? []) as unknown as RowWithContact[]).map(flattenContact),
     abertos: count ?? 0,
   };
 }
 
-/**
- * null = não existe, é de outra organização, OU a conversa dele está fora do
- * recorte de quem pediu — os três pelo MESMO caminho, de propósito:
- */
+
 export async function lerChamado(
   supabase: SupabaseClient,
   organizationId: string,
   caseId: string,
   opts: { visiveisPara: ConversasVisiveis },
 ): Promise<ChamadoDetalhado | null> {
-  // `opts?` embora o tipo o exija: quem esquecer o argumento inteiro tem de
-  // cair na mensagem de `recorte`, não num "cannot read properties of …
-  const conversas = recorte(opts?.visiveisPara);
 
-  const consulta = supabase
+
+  const conversationsLocal2 = slice(opts?.visiveisPara);
+
+  const query = supabase
     .from("agent_cases")
-    .select(COLUNAS_DETALHE)
+    .select(COLUMNS_DETAIL)
     .eq("id", caseId)
     .eq("organization_id", organizationId);
-  const { data: caseRow, error: caseErr } = await (conversas === null
-    ? consulta
-    : consulta.in("conversation_id", conversas)
+  const { data: caseRow, error: caseErr } = await (conversationsLocal2 === null
+    ? query
+    : query.in("conversation_id", conversationsLocal2)
   ).maybeSingle();
   if (caseErr) throw new Error(caseErr.message);
   if (!caseRow) return null;
@@ -206,11 +200,11 @@ export async function lerChamado(
     .order("created_at", { ascending: true });
   if (eventsErr) throw new Error(eventsErr.message);
 
-  const linha = caseRow as unknown as LinhaComContato;
+  const row = caseRow as unknown as RowWithContact;
   return {
-    ...achatarContato(linha),
-    source: linha.source ?? "agent",
-    closed_at: linha.closed_at ?? null,
+    ...flattenContact(row),
+    source: row.source ?? "agent",
+    closed_at: row.closed_at ?? null,
     events: (events ?? []) as EventoDoChamado[],
   };
 }

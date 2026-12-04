@@ -1,26 +1,23 @@
-/** Embedding de query para o RAG por tenant (F3-08; edge-contract §3 "RAG por tenant"). */
+
 
 import { allowlistedFetch, buildAllowlist } from '../egress';
 import type { Logger } from '../../obs/logger';
 
-/** Dimensão do text-embedding-3-small — pin de contrato do CRM (edge-contract §3). */
+
 export const RAG_EMBEDDING_DIMENSIONS = 1536;
 
 export interface EmbedConfig {
   apiKey: string;
-  /** id do modelo de embedding — default text-embedding-3-small (pin de contrato). */
+
   model: string;
-  /** default: API pública da OpenAI; override para gateway compatível. */
+
   baseUrl?: string;
   timeoutMs: number;
   /** logger do evento de segurança de egress bloqueado (F4-03; opcional). */
   log?: Logger;
 }
 
-/**
- * Monta a config a partir do env validado (padrão crmEdgeConfigFromEnv). A chave é
- * opcional no boot — o daemon sobe sem RAG configurado;
- */
+
 export function embedConfigFromEnv(env: {
   RAG_EMBEDDING_API_KEY?: string;
   RAG_EMBEDDING_MODEL: string;
@@ -38,7 +35,7 @@ export function embedConfigFromEnv(env: {
   };
 }
 
-/** Falha de transporte/shape do embedding — transiente; nunca carrega a query nem a chave. */
+
 export class EmbedError extends Error {
   readonly httpStatus?: number;
   constructor(message: string, httpStatus?: number) {
@@ -48,10 +45,7 @@ export class EmbedError extends Error {
   }
 }
 
-/**
- * Embeda UMA query. Devolve o vetor de 1536 dims; qualquer divergência de dimensão
- * (modelo trocado sem casar o indexador do CRM) é ERRO — recall quebrado é pior que …
- */
+
 export async function embedQuery(cfg: EmbedConfig, query: string): Promise<number[]> {
   const base = cfg.baseUrl ?? 'https://api.openai.com';
   let res: Response;

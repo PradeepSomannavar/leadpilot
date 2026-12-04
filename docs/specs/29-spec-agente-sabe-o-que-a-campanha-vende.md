@@ -1,107 +1,107 @@
-# Spec 29 — O agente sabe o que a campanha vende
+# Spec 29 — The agent knows what the campaign sells
 
-Status: **PROPOSTA**. Medido numa instalação 1.89.0 em produção, em 26/10/2026
-entre 11h30 e 11h50 (Brasília), só leitura e filtrado por `organization_id`.
-Referências conferidas na main `40db34708` (24/10/2026).
+Status: **PROPOSAL**. Measured on a 1.89.0 installation in production, on 10/26/2026
+between 11:30 am and 11:50 am (Brasília), read only and filtered by `organization_id`.
+References checked in main `40db34708` (10/24/2026).
 
-Estado de QA da adaptação: [prova preparada e limites de aceite](../testing/ofertas-da-campanha.md).
-O registro não altera o status PROPOSTA. O lado do par com modelo real está marcado
-NAO_ALCANCAVEL: nenhuma sessão lê chave de provedor, e isso não foi medido.
+QA status of the adaptation: [proof prepared and acceptance limits](../testing/ofertas-da-campanha.md).
+Registration does not change the PROPOSAL status. The side of the pair with real model is marked
+NAO_ALCANCAVEL: No session reads provider key, and this has not been measured.
 
-## O problema, em uma frase
+## The problem, in one sentence
 
-A tela da campanha de prospecção tem "O que esta campanha vende" (Site
-profissional, Automação do atendimento (CRM), Automações e integrações (N8N)),
-mas o agente que atende as respostas **nunca fica sabendo** dessas escolhas, e a
-estratégia que o sistema monta só usa a automação num caso estreito; o resultado
-é a conversa oferecer só site mesmo com as três caixinhas marcadas.
+The prospecting campaign screen has "What this campaign sells" (Website
+professional, Service automation (CRM), Automations and integrations (N8N)),
+but the agent who responds to the answers **never learns** about these choices, and the
+strategy that the system sets up only uses automation in a narrow case; the result
+It's a conversation to only offer a website even with the three boxes checked.
 
-## O que foi medido
+## What was measured
 
-- Caso real: campanha com `config.ofertas = ["site","automacao_crm","automacao_n8n"]`.
-  A empresa abordada tem como site um Linktree (`classe = agregador`, cenário
-  "Só rede social") e não tem nota nem número de avaliações no cadastro. Na
-  resposta das 11h28 o agente ofereceu só site.
-- **A estratégia ignora as ofertas fora de um caso.** `montarEstrategia`
-  (`lib/prospecting/estrategia-site.ts`): `querAutomacao` só muda o ângulo
-  dentro do ramo `classe === "site-ok"` **e** `numAvaliacoes >= 50` ("Site ok,
-  demanda alta"). Nos ramos `agregador`/`sem-site`, `fora-do-ar`, inseguro,
-  não-mobile, lento, construtor e "com problemas" o ângulo, os ganchos e as
-  objeções são só de site, com qualquer combinação de ofertas.
-- **O agente não recebe as ofertas.** A ferramenta
-  `crm_get_prospecting_site_audit` (`lib/mcp/tools/prospeccao-site.ts`) devolve
-  `estrategia_de_abordagem` (cenário, ângulo, ganchos, objeções, próximo passo)
-  calculada com `campanha.ofertas`, mas não devolve a lista de ofertas. O
-  contexto que o turno cola em toda resposta (`prospectingConversationContext`,
-  `lib/prospecting/context.ts`) traz `instruction` e `qualification` da
-  campanha e também não traz as ofertas.
-- Hoje a única forma de o agente saber é o operador repetir as ofertas no texto
-  livre da instrução — o que a tela não pede e ninguém faz por padrão.
+- Real case: campaign with `config.ofertas = ["site","automacao_crm","automacao_n8n"]`.
+  The company approached has a Linktree (`classe = agregador`, scenario
+  "Social network only") and there is no rating or number of reviews in the register. In
+  response at 11:28 am, the agent only offered a website.
+- **The strategy ignores offers outside of a case.** `montarEstrategia`
+  (`lib/prospecting/estrategia-site.ts`): `querAutomacao` only changes the angle
+  within the branch `classe === "site-ok"` **e** `numAvaliacoes >= 50` ("Site ok,
+  high demand"). On branches `agregador`/`sem-site`, `fora-do-ar`, unsafe,
+  non-mobile, slow, constructor and "with problems" the angle, the hooks and the
+  objections are website-only, with any combination of offers.
+- **Agent does not receive offers.** The tool
+  `crm_get_prospecting_site_audit` (`lib/mcp/tools/prospeccao-site.ts`) returns
+  `estrategia_de_abordagem` (scenario, angle, hooks, objections, next step)
+  calculated with `campanha.ofertas`, but does not return the list of offers. O
+  context that the turn pastes in every response (`prospectingConversationContext`,
+  `lib/prospecting/context.ts`) brings `instruction` and `qualification` from
+  campaign and also does not bring offers.
+- Today the only way for the agent to know is for the operator to repeat the offers in the text
+  free from instruction — what the screen doesn't ask for and no one does by default.
 
-## O que muda
+## What changes
 
-### 1. As ofertas chegam ao agente
+### 1. Offers reach the agent
 
-- `prospectingConversationContext` acrescenta uma linha com as ofertas marcadas,
-  nos rótulos da tela, na ordem de prioridade: "O que esta campanha vende, em
-  ordem: Site profissional; Automação do atendimento (CRM); Automações e
-  integrações (N8N)." Campanha sem a chave = `["site"]` (o padrão de hoje), e
-  só `["site"]` não ganha a linha: as caixinhas nascem com site marcado, e quem
-  vende outra coisa pelo campo livre não pode passar a ler que vende site.
-- `crm_get_prospecting_site_audit` devolve `ofertas_da_campanha` (os mesmos
-  rótulos) junto de `estrategia_de_abordagem`.
-- Os rótulos saem de uma constante única ao lado de `OFERTAS_DA_CAMPANHA`
-  (`lib/prospecting/schema.ts`), usada também pela tela, para os três lugares não
-  divergirem.
+- `prospectingConversationContext` adds a line with the marked offers,
+  on the screen labels, in priority order: "What does this campaign sell, in
+  ordem: Professional website; Service automation (CRM); Automations and
+  integrations (N8N)." Campaign without the key = `["site"]` (today's default), and
+  only `["site"]` doesn't win the line: the boxes are born with a marked website, and whoever
+  Sells something else through the free field, you can't read what the website sells.
+- `crm_get_prospecting_site_audit` returns `ofertas_da_campanha` (the same
+  labels) next to `estrategia_de_abordagem`.
+- The labels come from a single constant next to `OFERTAS_DA_CAMPANHA`
+  (`lib/prospecting/schema.ts`), also used by the screen, for the three places not
+  diverge.
 
-### 2. A estratégia usa as outras ofertas em todo cenário
+### 2. The strategy uses the other offers in every scenario
 
-- `EstrategiaDoLead` ganha `complementar: string | null` — uma frase de ângulo
-  para a oferta secundária. Preenchida quando a campanha vende automação
-  (`automacao_crm` ou `automacao_n8n`) e o ângulo principal é de site, em
-  qualquer classe: "Além do site, [o atendimento automatizado responde quem
-  chama fora de hora / as automações tiram o trabalho repetido], sem trocar
-  ninguém da equipe." O ramo "Site ok, demanda alta" continua igual (ali a
-  automação já é o ângulo principal).
-- Sem oferta de automação marcada, `complementar` é `null` e tudo fica como hoje.
-- Quando site não está entre as ofertas selecionadas, a frase complementar fala
-  só das automações marcadas, sem o prefixo "Além do site". Isso não altera o
-  ângulo principal de site que o motor já calculava antes desta fatia.
-- `complementar` sai na ferramenta (`estrategia_de_abordagem.complementar`) e na
-  prévia da tela (`estrategiaDoCandidato`), que já bebem da mesma função.
+- `EstrategiaDoLead` wins `complementar: string | null` — an angle phrase
+  for the secondary offering. Populated when the campaign sells automation
+  (`automacao_crm` or `automacao_n8n`) and the main angle is from the site, in
+  any class: "In addition to the website, [the automated service responds to anyone
+  calls out of turn / automation takes away repeated work], without changing
+  no one on the team." The "Site ok, high demand" branch remains the same (there the
+  automation is already the main angle).
+- With no automation offer marked, `complementar` is `null` and everything remains as it is today.
+- When the website is not among the selected offers, the complementary phrase speaks
+  only for marked automations, without the prefix "Beyond the website". This does not change the
+  main site angle that the engine already calculated before this slice.
+- `complementar` comes out in the tool (`estrategia_de_abordagem.complementar`) and in the
+  preview of the screen (`estrategiaDoCandidato`), which already uses the same function.
 
-## Fora desta spec
+## Outside this spec
 
-- O texto das skills e do prompt de cada organização (configuração).
-- Mudar a régua de 50 avaliações do ramo "Site ok, demanda alta".
+- The text of each organization's skills and prompt (configuration).
+- Change the ruler of 50 reviews for the "Site ok, high demand" branch.
 
-## Fatias (um PR, um commit por fatia)
+## Slices (one PR, one commit per slice)
 
-1. `feat(prospeccao): o agente recebe o que a campanha vende` — constante de
-   rótulos, contexto do turno, saída da ferramenta, tela lendo a constante.
+1. `feat(prospeccao): o agente recebe o que a campanha vende` — constant of
+   labels, shift context, tool output, screen reading constant.
 2. `feat(prospeccao): a estratégia traz o ângulo da automação junto do site` —
-   `complementar` em `montarEstrategia`, ferramenta e prévia.
+   `complementar` in `montarEstrategia`, tool and preview.
 
-## Como provar
+## How to prove it
 
-- **Unit, com sabotagem:**
-  - `prospectingConversationContext` com `ofertas` de três itens traz a linha
-    com os três rótulos em ordem; sem a chave ou só com site, não traz a linha.
-  - A ferramenta devolve `ofertas_da_campanha` igual à config.
-  - Automação isolada e as duas automações sem site não anunciam site na frase
-    complementar; todas essas combinações têm cobertura de espanhol.
-  - `montarEstrategia` com `classe = agregador` e ofertas com automação traz
-    `complementar` preenchido; só `["site"]` traz `null`; "Site ok, demanda
-    alta" continua igual.
-  - Isolamento: a ferramenta lê a campanha da conversa com `organization_id`
-    (teste com duas organizações) — como já é hoje.
-- **Pelo par agente × ferramenta:** na mesma conversa de teste, a ferramenta
-  mostra `ofertas_da_campanha` e `complementar`, e a resposta do agente cita a
-  automação em uma frase depois do site.
+- **Unit, with sabotage:**
+  - `prospectingConversationContext` with `ofertas` of three items brings the line
+    with the three labels in order; without the key or just with the website, it doesn't bring the line.
+  - The tool returns `ofertas_da_campanha` equal to the config.
+  - Isolated automation and the two automations without a website do not announce a website in the sentence
+    complementary; All of these combinations have Spanish coverage.
+  - `montarEstrategia` with `classe = agregador` and offers with automation brings
+    `complementar` filled in; only `["site"]` brings `null`; "Website ok, demand
+    high" remains the same.
+  - Isolation: the tool reads the campaign from the conversation with `organization_id`
+    (test with two organizations) — as it is today.
+- **By the agent × tool pair:** in the same test conversation, the tool
+  shows `ofertas_da_campanha` and `complementar`, and the agent's response quotes the
+  automation in a sentence after website.
 
 ## Destino
 
-**Núcleo.** Sem chave nova, sem migration, sem tela nova; campanha sem ofertas
-marcadas se comporta como hoje.
+**Core.** No new key, no migration, no new screen; campaign without offers
+marked behaves as it does today.
 
 — Paulo Lima Jr

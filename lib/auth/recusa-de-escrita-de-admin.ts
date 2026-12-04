@@ -1,20 +1,20 @@
-/** A recusa de ESCRITA de platform admin — o código e a frase que a tela mostra. */
+
 export const MENSAGEM_DA_RECUSA_DE_ESCRITA = {
   forbidden_scope: "Your access to platform administration is read-only.",
   mfa_required: "Confirm two-step verification in this session.",
 } as const;
 
-/** Código de `lib/api/errors.ts`. */
+
 export type CodigoDaRecusaDeEscrita = keyof typeof MENSAGEM_DA_RECUSA_DE_ESCRITA;
 
-/** O que uma server action devolve quando a escrita é recusada. */
+
 export type RecusaDeEscritaDeAdmin = { ok: false; error: CodigoDaRecusaDeEscrita };
 
-export function ehRecusaDeEscrita(codigo: unknown): codigo is CodigoDaRecusaDeEscrita {
-  return typeof codigo === "string" && Object.hasOwn(MENSAGEM_DA_RECUSA_DE_ESCRITA, codigo);
+export function ehRecusaDeEscrita(code: unknown): code is CodigoDaRecusaDeEscrita {
+  return typeof code === "string" && Object.hasOwn(MENSAGEM_DA_RECUSA_DE_ESCRITA, code);
 }
 
-/** Platform admin que existe mas não pode ESCREVER. */
+
 export class EscritaDePlatformAdminNegada extends Error {
   constructor(
     readonly code: CodigoDaRecusaDeEscrita,

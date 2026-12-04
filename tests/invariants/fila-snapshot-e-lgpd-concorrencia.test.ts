@@ -15,7 +15,7 @@ async function fixture() {
   await pool.query("insert into contacts(id,organization_id,name,display_name) values($1,$2,'Titular sintético','Titular sintético')",[contact,org]);
   const row=(await pool.query(`insert into job_queue(id,organization_id,contact_id,kind,status,locked_by,locked_at,payload)
     values($1,$2,$3,'inbound_turn','running','catalog-worker',clock_timestamp(),'{}') returning locked_at::text as acquired`,[job,org,contact])).rows[0];
-  // Estado sintético coerente; este teste NÃO prova autorização do runtime.
+
   const product=randomUUID();
   const state={ schema_version:1, sends_already_counted:0, ordered_product_codes:["A"],
     plan:{items:[{product_id:product,product_code:"A",product_name:"Produto A",
@@ -37,7 +37,7 @@ const update=`update public.job_queue j set catalog_presentation_snapshot=$5::js
 const args=(f:Fixture)=>[f.job,f.org,"catalog-worker",f.acquired,JSON.stringify(f.state)];
 async function freezeWithCurrentLease(client:pg.PoolClient,f:Fixture,commit=true) {
   await begin(client);
-  // ORDEM canônica já existente: contato (advisory) antes do job (row lock).
+
   await client.query("select public.fn_service_lock($1,$2)",[f.org,f.contact]);
   await client.query(`select id from public.job_queue where id=$1 and organization_id=$2 and contact_id=$3
     and status='running' and locked_by='catalog-worker' and locked_at=$4::timestamptz for update`,[f.job,f.org,f.contact,f.acquired]);
@@ -69,11 +69,11 @@ afterAll(async()=>{
   await pool.end();
 });
 
-describe("congelamento de catálogo e anonimização em duas sessões",()=>{
-  it("controle causal: UPDATE único com EXISTS pode repor coluna depois do trigger da RPC",async()=>{
+describe("catalog freezing and anonymization in two sessions",()=>{
+  it("causal control: single UPDATE with EXISTS can reset column after RPC trigger",async()=>{
     const f=await fixture(),redactor=await pool.connect(),writer=await pool.connect();
     try{
-      await anonymize(redactor,f,false); // A coluna era NULL: cleanup pode não ter row lock no job.
+      await anonymize(redactor,f,false);
       await begin(writer);
       const written=await writer.query(update,args(f));
       await writer.query("commit");
@@ -84,7 +84,7 @@ describe("congelamento de catálogo e anonimização em duas sessões",()=>{
       await redactor.query("rollback");await writer.query("rollback");redactor.release();writer.release();
     }
   });
-  it("anonimizar primeiro: produtor espera mutex e depois não grava",async()=>{
+  it("anonymize first: producer waits for mutex and then does not record",async()=>{
     const f=await fixture(),redactor=await pool.connect(),writer=await pool.connect();
     let pending:Promise<number|null>|undefined;
     try{
@@ -99,7 +99,7 @@ describe("congelamento de catálogo e anonimização em duas sessões",()=>{
       await redactor.query("rollback");await pending?.catch(()=>{});await writer.query("rollback");redactor.release();writer.release();
     }
   });
-  it("congelar primeiro: LGPD espera mutex e limpa a coluna depois do commit",async()=>{
+  it("freeze first: LGPD expects mutex and clears column after commit",async()=>{
     const f=await fixture(),redactor=await pool.connect(),writer=await pool.connect();
     let pending:Promise<void>|undefined;
     try{
@@ -117,8 +117,8 @@ describe("congelamento de catálogo e anonimização em duas sessões",()=>{
 });
 
 
-describe("UPDATE direto do servidor também obedece à barreira de anonimização",()=>{
-  it("controle real: a sessão não vira a coluna na própria org e não enxerga a vizinha; o servidor vira",async()=>{
+describe("UPDATE directly from the server also complies with the anonymization barrier",()=>{
+  it("real control: the session does not turn the column in its own org and does not see the neighboring one; the server turns",async()=>{
     const f=await fixture(),other=await fixture(),session=await pool.connect();
     try{
       expect((await pool.query("select has_table_privilege('authenticated','public.contacts','UPDATE') as allowed")).rows[0].allowed).toBe(true);
@@ -133,7 +133,7 @@ describe("UPDATE direto do servidor também obedece à barreira de anonimizaçã
       expect((await pool.query("select is_anonymized from contacts where id=$1",[other.contact])).rows[0].is_anonymized).toBe(false);
     }finally{await session.query("rollback");session.release();}
   });
-  it("controle causal: EXISTS sozinho também perde contra UPDATE direto ainda não commitado",async()=>{
+  it("causal control: EXISTS alone also loses against direct UPDATE not yet committed",async()=>{
     const f=await fixture(),redactor=await pool.connect(),writer=await pool.connect();
     try{
       expect(await anonymizeDirect(redactor,f,false)).toBe(1);
@@ -143,7 +143,7 @@ describe("UPDATE direto do servidor também obedece à barreira de anonimizaçã
       expect(await state(f)).toEqual(f.state);
     }finally{await redactor.query("rollback");await writer.query("rollback");redactor.release();writer.release();}
   });
-  it("UPDATE direto primeiro: trigger existente retém mutex e produtor espera, depois descarta",async()=>{
+  it("Direct UPDATE first: existing trigger holds mutex and producer waits, then discards",async()=>{
     const f=await fixture(),redactor=await pool.connect(),writer=await pool.connect();
     let pending:Promise<number|null>|undefined;
     try{
@@ -156,16 +156,16 @@ describe("UPDATE direto do servidor também obedece à barreira de anonimizaçã
       expect(await state(f)).toBeNull();
     }finally{await redactor.query("rollback");await pending?.catch(()=>{});await writer.query("rollback");redactor.release();writer.release();}
   });
-  it("produtor primeiro: UPDATE direto recusa 40001 sem deadlock e retry integral limpa",async()=>{
+  it("producer first: direct UPDATE refuses 40001 without deadlock and clean full retry",async()=>{
     const f=await fixture(),redactor=await pool.connect(),writer=await pool.connect();
     try{
       expect(await freezeWithCurrentLease(writer,f,false)).toBe(1);
-      // BEFORE ROW já possui a linha do contato; pg_try_advisory_xact_lock
-      // evita esperar por quem tomou mutex antes do job. Não inverter locks.
+
+
       await expect(anonymizeDirect(redactor,f,false)).rejects.toMatchObject({code:"40001",message:"contact_redaction_busy"});
       await redactor.query("rollback");
       await writer.query("commit");
-      expect(await anonymizeDirect(redactor,f)).toBe(1); // nova transação inteira
+      expect(await anonymizeDirect(redactor,f)).toBe(1);
       expect(await state(f)).toBeNull();
     }finally{await writer.query("rollback");await redactor.query("rollback");redactor.release();writer.release();}
   });

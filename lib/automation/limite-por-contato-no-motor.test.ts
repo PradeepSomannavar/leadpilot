@@ -9,186 +9,186 @@ import { runAutomationForEvent } from "@/lib/automation/engine";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO_A = "22222222-2222-4222-8222-222222222222";
-const CONTATO_B = "33333333-3333-4333-8333-333333333333";
+const CONTACT_A = "22222222-2222-4222-8222-222222222222";
+const CONTACT_B = "33333333-3333-4333-8333-333333333333";
 const LEAD_A = "44444444-4444-4444-8444-444444444444";
 const LEAD_B = "55555555-5555-4555-8555-555555555555";
-const REGRA = "77777777-7777-4777-8777-7777777777a1";
+const RULE = "77777777-7777-4777-8777-7777777777a1";
 
-const regrasQueRodaram: string[] = [];
+const rulesThatRan: string[] = [];
 registerAction({
   type: "call_webhook",
   async execute(ctx) {
-    regrasQueRodaram.push(ctx.ruleId);
+    rulesThatRan.push(ctx.ruleId);
     return { type: "call_webhook", status: "success" };
   },
 });
 
-let execucoesDaCorrida = 0;
-let barreiraDaCorrida: (() => Promise<void>) | null = null;
+let executionsOfRace = 0;
+let barrierOfRace: (() => Promise<void>) | null = null;
 registerAction({
   type: "acao_da_corrida",
   async execute() {
-    execucoesDaCorrida += 1;
-    if (barreiraDaCorrida) await barreiraDaCorrida();
+    executionsOfRace += 1;
+    if (barrierOfRace) await barrierOfRace();
     return { type: "acao_da_corrida", status: "success" };
   },
 });
 
-function barreiraDeDoisDrenos() {
-  let entradas = 0;
-  let avisarEntrada!: () => void;
-  let avisarFim!: () => void;
-  const entradaDaSegunda = new Promise<void>((resolve) => {
-    avisarEntrada = resolve;
+function barrierOfTwoDrains() {
+  let entries = 0;
+  let notifyEntry!: () => void;
+  let notifyEnd!: () => void;
+  const entryOfSecond = new Promise<void>((resolve) => {
+    notifyEntry = resolve;
   });
-  const fimDeAlgum = new Promise<void>((resolve) => {
-    avisarFim = resolve;
+  const endOfAny = new Promise<void>((resolve) => {
+    notifyEnd = resolve;
   });
   return {
     async entrarNaAcao() {
-      entradas += 1;
-      if (entradas >= 2) avisarEntrada();
-      await Promise.race([entradaDaSegunda, fimDeAlgum]);
+      entries += 1;
+      if (entries >= 2) notifyEntry();
+      await Promise.race([entryOfSecond, endOfAny]);
     },
-    avisarQueODrenoTerminou: () => avisarFim(),
+    avisarQueODrenoTerminou: () => notifyEnd(),
   };
 }
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-/** O filtro do PostgREST, aplicado como o banco aplicaria. */
-function casa(linha: Linha, filtro: Filtro): boolean {
-  const valor = linha[filtro.coluna];
-  if (filtro.op === "eq") return valor === filtro.valor;
-  if (filtro.op === "in") return (filtro.valor as unknown[]).includes(valor);
-  // `gte`: as datas do teste são ISO em UTC, então comparar texto é comparar
-  // instante.
+
+function matches(rowLocal: Row, filter: Filter): boolean {
+  const value = rowLocal[filter.coluna];
+  if (filter.op === "eq") return value === filter.valor;
+  if (filter.op === "in") return (filter.valor as unknown[]).includes(value);
+
+
   return (
-    typeof valor === "string" &&
-    typeof filtro.valor === "string" &&
-    valor >= filtro.valor
+    typeof value === "string" &&
+    typeof filter.valor === "string" &&
+    value >= filter.valor
   );
 }
 
-type Filtro = { coluna: string; op: "eq" | "gte" | "in"; valor: unknown };
+type Filter = { coluna: string; op: "eq" | "gte" | "in"; valor: unknown };
 
-function bancoFalso(tabelas: Record<string, Linha[]>) {
-  function consulta(tabela: string) {
-    const filtros: Filtro[] = [];
-    let limite: number | null = null;
-    let inserindo: Linha | null = null;
-    let atualizando: Linha | null = null;
-    let chaveUnica: string[] | null = null;
-    let ignorarDuplicada = false;
-    const guardadas = () => tabelas[tabela] ?? [];
-    const casadas = () => guardadas().filter((l) => filtros.every((f) => casa(l, f)));
-    async function executar() {
-      if (inserindo) {
-        const jaExiste =
-          chaveUnica !== null &&
-          guardadas().some((l) => chaveUnica!.every((c) => l[c] === inserindo![c]));
-        if (jaExiste && ignorarDuplicada) return { data: [], error: null };
-        const linha = {
-          id: `run-${guardadas().length + 1}`,
+function databaseFake(tables: Record<string, Row[]>) {
+  function query(table: string) {
+    const filters: Filter[] = [];
+    let limit: number | null = null;
+    let inserting: Row | null = null;
+    let updating: Row | null = null;
+    let keyUnique: string[] | null = null;
+    let ignoreDuplicate = false;
+    const saved = () => tables[table] ?? [];
+    const matched = () => saved().filter((l) => filters.every((f) => matches(l, f)));
+    async function execute() {
+      if (inserting) {
+        const alreadyExists =
+          keyUnique !== null &&
+          saved().some((l) => keyUnique!.every((c) => l[c] === inserting![c]));
+        if (alreadyExists && ignoreDuplicate) return { data: [], error: null };
+        const rowLocal = {
+          id: `run-${saved().length + 1}`,
           created_at: new Date().toISOString(),
-          ...inserindo,
+          ...inserting,
         };
-        (tabelas[tabela] ??= []).push(linha);
-        return { data: [linha], error: null };
+        (tables[table] ??= []).push(rowLocal);
+        return { data: [rowLocal], error: null };
       }
-      if (atualizando) {
-        for (const linha of casadas()) Object.assign(linha, atualizando);
-        return { data: casadas(), error: null };
+      if (updating) {
+        for (const rowLocal of matched()) Object.assign(rowLocal, updating);
+        return { data: matched(), error: null };
       }
-      const linhas = casadas();
-      return { data: limite === null ? linhas : linhas.slice(0, limite), error: null };
+      const rows = matched();
+      return { data: limit === null ? rows : rows.slice(0, limit), error: null };
     }
     const q = {
       select: () => q,
-      insert: (linha: Linha, opcoes?: { onConflict?: string; ignoreDuplicates?: boolean }) => {
-        inserindo = linha;
-        chaveUnica = opcoes?.onConflict
-          ? opcoes.onConflict.split(",").map((c) => c.trim())
+      insert: (rowLocal: Row, options?: { onConflict?: string; ignoreDuplicates?: boolean }) => {
+        inserting = rowLocal;
+        keyUnique = options?.onConflict
+          ? options.onConflict.split(",").map((c) => c.trim())
           : null;
-        ignorarDuplicada = opcoes?.ignoreDuplicates === true;
+        ignoreDuplicate = options?.ignoreDuplicates === true;
         return q;
       },
-      // O motor reserva a chave com `.upsert(…, { ignoreDuplicates: true })`: no
-      // fio é o mesmo `on conflict (…) do nothing`, então o dublê trata igual.
-      upsert: (linha: Linha, opcoes?: { onConflict?: string; ignoreDuplicates?: boolean }) =>
-        q.insert(linha, { ignoreDuplicates: true, ...opcoes }),
-      update: (linha: Linha) => {
-        atualizando = linha;
+
+
+      upsert: (rowLocal: Row, options?: { onConflict?: string; ignoreDuplicates?: boolean }) =>
+        q.insert(rowLocal, { ignoreDuplicates: true, ...options }),
+      update: (rowLocal: Row) => {
+        updating = rowLocal;
         return q;
       },
       order: () => q,
       limit: (n: number) => {
-        limite = n;
+        limit = n;
         return q;
       },
       eq: (c: string, v: unknown) => {
-        filtros.push({ coluna: c, op: "eq", valor: v });
+        filters.push({ coluna: c, op: "eq", valor: v });
         return q;
       },
       gte: (c: string, v: unknown) => {
-        filtros.push({ coluna: c, op: "gte", valor: v });
+        filters.push({ coluna: c, op: "gte", valor: v });
         return q;
       },
       in: (c: string, v: unknown[]) => {
-        filtros.push({ coluna: c, op: "in", valor: v });
+        filters.push({ coluna: c, op: "in", valor: v });
         return q;
       },
       maybeSingle: async () => {
-        const r = await executar();
-        const linhas = (r.data ?? []) as Linha[];
-        return { data: linhas[0] ?? null, error: null };
+        const r = await execute();
+        const rows = (r.data ?? []) as Row[];
+        return { data: rows[0] ?? null, error: null };
       },
-      then: (ok: (r: { data: Linha[]; error: null }) => unknown) => executar().then(ok),
+      then: (ok: (r: { data: Row[]; error: null }) => unknown) => execute().then(ok),
     };
     return q;
   }
-  return { cliente: { from: consulta } as unknown as SupabaseClient, tabelas };
+  return { cliente: { from: query } as unknown as SupabaseClient, tabelas: tables };
 }
 
-function regra(triggerConfig: Record<string, unknown>, tipoDeAcao = "call_webhook"): Linha {
+function rule(triggerConfig: Record<string, unknown>, actionType = "call_webhook"): Row {
   return {
-    id: REGRA,
+    id: RULE,
     organization_id: ORG,
     trigger_event: "lead.created",
     is_active: true,
     name: "Boas-vindas ao contato novo",
     conditions: [],
-    actions: [{ type: tipoDeAcao, config: { url: "https://exemplo.test/hook" } }],
+    actions: [{ type: actionType, config: { url: "https://exemplo.test/hook" } }],
     trigger_config: triggerConfig,
   };
 }
 
-/** O mundo com um lead POR contato (o contato chega pelo lead, não pelo payload). */
-function mundo(
+
+function world(
   triggerConfig: Record<string, unknown>,
-  comContato: boolean,
-  tipoDeAcao = "call_webhook",
+  withContact: boolean,
+  actionType = "call_webhook",
 ) {
-  return bancoFalso({
-    automation_rules: [regra(triggerConfig, tipoDeAcao)],
+  return databaseFake({
+    automation_rules: [rule(triggerConfig, actionType)],
     crm_leads: [
-      { id: LEAD_A, organization_id: ORG, contact_id: comContato ? CONTATO_A : null },
-      { id: LEAD_B, organization_id: ORG, contact_id: comContato ? CONTATO_B : null },
+      { id: LEAD_A, organization_id: ORG, contact_id: withContact ? CONTACT_A : null },
+      { id: LEAD_B, organization_id: ORG, contact_id: withContact ? CONTACT_B : null },
     ],
     contacts: [
-      { id: CONTATO_A, organization_id: ORG },
-      { id: CONTATO_B, organization_id: ORG },
+      { id: CONTACT_A, organization_id: ORG },
+      { id: CONTACT_B, organization_id: ORG },
     ],
     automation_rule_runs: [],
   });
 }
 
-let evento = 0;
+let event = 0;
 function leadCreated(leadId: string): EventRow {
-  evento += 1;
+  event += 1;
   return {
-    id: `00000000-0000-4000-8000-00000000000${evento}`,
+    id: `00000000-0000-4000-8000-00000000000${event}`,
     organization_id: ORG,
     event_type: "lead.created",
     entity_kind: "crm_lead",
@@ -200,247 +200,247 @@ function leadCreated(leadId: string): EventRow {
   };
 }
 
-function linhasDeExecucao(tabelas: Record<string, Linha[]>, contactId?: string): Linha[] {
-  return (tabelas.automation_rule_runs ?? []).filter(
+function rowsOfExecution(tables: Record<string, Row[]>, contactId?: string): Row[] {
+  return (tables.automation_rule_runs ?? []).filter(
     (l) => contactId === undefined || l.contact_id === contactId,
   );
 }
 
 beforeEach(() => {
-  regrasQueRodaram.length = 0;
-  execucoesDaCorrida = 0;
-  barreiraDaCorrida = null;
-  evento = 0;
+  rulesThatRan.length = 0;
+  executionsOfRace = 0;
+  barrierOfRace = null;
+  event = 0;
 });
 
-describe("a opção desligada mantém o comportamento de hoje", () => {
-  it("a chave ausente: o mesmo contato roda a regra em toda mensagem", async () => {
-    const { cliente, tabelas } = mundo({}, true);
+describe("disabled option preserves existing behavior", () => {
+  it("absent key: the same contact runs the rule on every message", async () => {
+    const { cliente: customer, tabelas: tables } = world({}, true);
 
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
 
-    expect(regrasQueRodaram).toEqual([REGRA, REGRA]);
-    // Duas execuções gravadas, ambas com o contato — a opção não inventa uma
-    // decisão de bloqueio onde ninguém pediu.
-    expect(linhasDeExecucao(tabelas).length).toBe(2);
+    expect(rulesThatRan).toEqual([RULE, RULE]);
+
+
+    expect(rowsOfExecution(tables).length).toBe(2);
   });
 
-  it("a chave explícita em `false`: idem", async () => {
-    const { cliente } = mundo({ uma_vez_por_contato: false }, true);
+  it("explicit `false` key behaves the same", async () => {
+    const { cliente: customer } = world({ uma_vez_por_contato: false }, true);
 
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
 
-    expect(regrasQueRodaram).toEqual([REGRA, REGRA]);
+    expect(rulesThatRan).toEqual([RULE, RULE]);
   });
 
-  it("um valor torto (`\"sim\"`) NÃO liga a opção — ela é lida com `=== true`", async () => {
-    const { cliente } = mundo({ uma_vez_por_contato: "sim" }, true);
+  it("malformed value (`\"sim\"`) does NOT enable the option: strict `=== true` read", async () => {
+    const { cliente: customer } = world({ uma_vez_por_contato: "sim" }, true);
 
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
 
-    expect(regrasQueRodaram).toEqual([REGRA, REGRA]);
+    expect(rulesThatRan).toEqual([RULE, RULE]);
   });
 });
 
-describe("com a opção ligada, o contato roda uma vez só", () => {
-  it("⭐ a primeira mensagem roda; a segunda NÃO roda e a decisão fica registrada com a razão", async () => {
-    const { cliente, tabelas } = mundo({ uma_vez_por_contato: true }, true);
+describe("with the option enabled, the contact runs only once", () => {
+  it("⭐ first message runs; second does NOT, and the decision records the reason", async () => {
+    const { cliente: customer, tabelas: tables } = world({ uma_vez_por_contato: true }, true);
 
-    const primeira = await runAutomationForEvent(cliente, leadCreated(LEAD_A));
-    expect(primeira.status).toBe("ok");
-    expect(regrasQueRodaram).toEqual([REGRA]);
+    const first = await runAutomationForEvent(customer, leadCreated(LEAD_A));
+    expect(first.status).toBe("ok");
+    expect(rulesThatRan).toEqual([RULE]);
 
-    const primeiraLinha = linhasDeExecucao(tabelas)[0]!;
-    expect(primeiraLinha.contact_id).toBe(CONTATO_A);
-    expect(primeiraLinha.status).toBe("success");
+    const firstRow = rowsOfExecution(tables)[0]!;
+    expect(firstRow.contact_id).toBe(CONTACT_A);
+    expect(firstRow.status).toBe("success");
 
-    const segunda = await runAutomationForEvent(cliente, leadCreated(LEAD_A));
+    const second = await runAutomationForEvent(customer, leadCreated(LEAD_A));
 
-    // A AÇÃO não roda de novo...
-    expect(regrasQueRodaram, "a segunda mensagem do mesmo contato rodou a ação").toEqual([REGRA]);
-    // ...e a decisão não é silêncio: sai uma linha com a razão.
-    expect(segunda).toEqual({
+
+    expect(rulesThatRan, "a segunda mensagem do mesmo contato rodou a ação").toEqual([RULE]);
+
+    expect(second).toEqual({
       consumer_key: "automation-rules",
       status: "ok",
       detail: "uma_vez_por_contato",
     });
-    const bloqueio = linhasDeExecucao(tabelas).at(-1)!;
-    expect(bloqueio.rule_id).toBe(REGRA);
-    expect(bloqueio.contact_id).toBe(CONTATO_A);
-    expect(bloqueio.status).toBe("failed");
-    expect(bloqueio.actions_result).toEqual([
+    const block = rowsOfExecution(tables).at(-1)!;
+    expect(block.rule_id).toBe(RULE);
+    expect(block.contact_id).toBe(CONTACT_A);
+    expect(block.status).toBe("failed");
+    expect(block.actions_result).toEqual([
       { type: "call_webhook", status: "skipped", error: "uma_vez_por_contato" },
     ]);
   });
 
-  it("o contador da regra não mente: a passagem bloqueada não conta como execução", async () => {
-    const { cliente, tabelas } = mundo({ uma_vez_por_contato: true }, true);
+  it("rule counter stays truthful: blocked processing is not counted as execution", async () => {
+    const { cliente: customer, tabelas: tables } = world({ uma_vez_por_contato: true }, true);
 
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
 
-    expect(tabelas.automation_rules![0]!.run_count).toBe(1);
+    expect(tables.automation_rules![0]!.run_count).toBe(1);
   });
 
-  it("⭐ um contato DIFERENTE continua rodando", async () => {
-    const { cliente } = mundo({ uma_vez_por_contato: true }, true);
+  it("⭐ a DIFFERENT contact still runs", async () => {
+    const { cliente: customer } = world({ uma_vez_por_contato: true }, true);
 
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
-    await runAutomationForEvent(cliente, leadCreated(LEAD_B));
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
+    await runAutomationForEvent(customer, leadCreated(LEAD_B));
 
-    expect(regrasQueRodaram).toEqual([REGRA, REGRA]);
+    expect(rulesThatRan).toEqual([RULE, RULE]);
   });
 
-  it("⭐ a decisão vem do ESTADO PERSISTIDO, não de memória do processo", async () => {
-    const { cliente, tabelas } = mundo({ uma_vez_por_contato: true }, true);
-    tabelas.automation_rule_runs!.push({
+  it("⭐ decision comes from PERSISTED STATE, not process memory", async () => {
+    const { cliente: customer, tabelas: tables } = world({ uma_vez_por_contato: true }, true);
+    tables.automation_rule_runs!.push({
       id: "run-de-antes",
       organization_id: ORG,
-      rule_id: REGRA,
+      rule_id: RULE,
       event_id: null,
-      contact_id: CONTATO_A,
+      contact_id: CONTACT_A,
       status: "success",
       actions_result: [],
     });
 
-    const r = await runAutomationForEvent(cliente, leadCreated(LEAD_A));
+    const r = await runAutomationForEvent(customer, leadCreated(LEAD_A));
 
-    expect(regrasQueRodaram, "a linha persistida não barrou a execução").toEqual([]);
+    expect(rulesThatRan, "a linha persistida não barrou a execução").toEqual([]);
     expect(r.detail).toBe("uma_vez_por_contato");
   });
 
-  it("uma execução de OUTRO contato não barra este — a chave é o par regra+contato", async () => {
-    const { cliente, tabelas } = mundo({ uma_vez_por_contato: true }, true);
-    tabelas.automation_rule_runs!.push({
+  it("ANOTHER contact's run cannot block this one: key is rule+contact", async () => {
+    const { cliente: customer, tabelas: tables } = world({ uma_vez_por_contato: true }, true);
+    tables.automation_rule_runs!.push({
       id: "run-do-outro",
       organization_id: ORG,
-      rule_id: REGRA,
+      rule_id: RULE,
       event_id: null,
-      contact_id: CONTATO_B,
+      contact_id: CONTACT_B,
       status: "success",
       actions_result: [],
     });
 
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
 
-    expect(regrasQueRodaram).toEqual([REGRA]);
+    expect(rulesThatRan).toEqual([RULE]);
   });
 
-  it("uma execução de OUTRA regra não barra esta", async () => {
-    const { cliente, tabelas } = mundo({ uma_vez_por_contato: true }, true);
-    tabelas.automation_rule_runs!.push({
+  it("ANOTHER rule's run cannot block this one", async () => {
+    const { cliente: customer, tabelas: tables } = world({ uma_vez_por_contato: true }, true);
+    tables.automation_rule_runs!.push({
       id: "run-de-outra-regra",
       organization_id: ORG,
       rule_id: "99999999-9999-4999-8999-999999999999",
       event_id: null,
-      contact_id: CONTATO_A,
+      contact_id: CONTACT_A,
       status: "success",
       actions_result: [],
     });
 
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
 
-    expect(regrasQueRodaram).toEqual([REGRA]);
+    expect(rulesThatRan).toEqual([RULE]);
   });
 });
 
-describe("FAIL-OPEN quando o evento não tem contato resolvível", () => {
-  it("⭐ sem contato no payload nem no lead, a regra segue como sempre — e a linha grava `contact_id` nulo", async () => {
-    const { cliente, tabelas } = mundo({ uma_vez_por_contato: true }, false);
+describe("FAIL-OPEN when the event has no resolvable contact", () => {
+  it("⭐ without contact in payload or lead, runs as before and stores null `contact_id`", async () => {
+    const { cliente: customer, tabelas: tables } = world({ uma_vez_por_contato: true }, false);
 
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
 
-    // Calar por falta de leitura esconderia automação legítima.
-    expect(regrasQueRodaram).toEqual([REGRA, REGRA]);
-    const linhas = linhasDeExecucao(tabelas);
-    expect(linhas.length).toBe(2);
-    for (const linha of linhas) expect(linha.contact_id).toBeNull();
+
+    expect(rulesThatRan).toEqual([RULE, RULE]);
+    const rows = rowsOfExecution(tables);
+    expect(rows.length).toBe(2);
+    for (const rowLocal of rows) expect(rowLocal.contact_id).toBeNull();
   });
 
-  it("o contato do PAYLOAD também conta (a conferência não depende do lead)", async () => {
-    const { cliente } = mundo({ uma_vez_por_contato: true }, false);
-    const comContatoNoPayload = (leadId: string): EventRow => {
+  it("PAYLOAD contact also counts: validation does not depend on a lead", async () => {
+    const { cliente: customer } = world({ uma_vez_por_contato: true }, false);
+    const withContactInPayload = (leadId: string): EventRow => {
       const row = leadCreated(leadId);
-      return { ...row, payload: { ...row.payload, contact_id: CONTATO_A } };
+      return { ...row, payload: { ...row.payload, contact_id: CONTACT_A } };
     };
 
-    await runAutomationForEvent(cliente, comContatoNoPayload(LEAD_A));
-    await runAutomationForEvent(cliente, comContatoNoPayload(LEAD_A));
+    await runAutomationForEvent(customer, withContactInPayload(LEAD_A));
+    await runAutomationForEvent(customer, withContactInPayload(LEAD_A));
 
-    expect(regrasQueRodaram).toEqual([REGRA]);
+    expect(rulesThatRan).toEqual([RULE]);
   });
 });
 
-describe("DOIS DRENOS concorrentes do mesmo (regra, contato)", () => {
-  it("⭐ a ação roda UMA vez — o segundo dreno perde a reserva e só registra o bloqueio", async () => {
-    const { cliente, tabelas } = mundo({ uma_vez_por_contato: true }, true, "acao_da_corrida");
-    const barreira = barreiraDeDoisDrenos();
-    barreiraDaCorrida = barreira.entrarNaAcao;
+describe("TWO concurrent drains for the same rule/contact", () => {
+  it("⭐ action runs ONCE: the second drain loses the reservation and only records the block", async () => {
+    const { cliente: customer, tabelas: tables } = world({ uma_vez_por_contato: true }, true, "acao_da_corrida");
+    const barrier = barrierOfTwoDrains();
+    barrierOfRace = barrier.entrarNaAcao;
 
-    const dreno = (leadId: string) =>
-      runAutomationForEvent(cliente, leadCreated(leadId)).then((resultado) => {
-        barreira.avisarQueODrenoTerminou();
-        return resultado;
+    const drain = (leadId: string) =>
+      runAutomationForEvent(customer, leadCreated(leadId)).then((result) => {
+        barrier.avisarQueODrenoTerminou();
+        return result;
       });
-    const [um, dois] = await Promise.all([dreno(LEAD_A), dreno(LEAD_A)]);
+    const [one, two] = await Promise.all([drain(LEAD_A), drain(LEAD_A)]);
 
-    // O CRITÉRIO: a ação executou UMA vez, ainda que os dois drenos tenham
-    // passado pela leitura antes de qualquer gravação.
-    expect(execucoesDaCorrida, "os dois drenos executaram a ação da mesma regra").toBe(1);
-    expect(regrasQueRodaram, "a ação de outra regra não devia ter rodado").toEqual([]);
 
-    // A chave ficou com UM dreno, e é a linha da reserva que diz qual.
-    const reservas = tabelas.automation_rule_contact_claims!;
-    expect(reservas.length).toBe(1);
-    expect(reservas[0]!.rule_id).toBe(REGRA);
-    expect(reservas[0]!.contact_id).toBe(CONTATO_A);
-    expect(reservas[0]!.organization_id).toBe(ORG);
 
-    // Um dreno executou, o outro foi barrado — e o barrado não é silêncio: ele
-    // devolve `uma_vez_por_contato` e deixa a linha do bloqueio na Atividade.
-    const devolveram = [um.detail, dois.detail].filter((d) => d === "uma_vez_por_contato");
-    expect(devolveram.length, "nenhum dos dois drenos se declarou barrado").toBe(1);
+    expect(executionsOfRace, "os dois drenos executaram a ação da mesma regra").toBe(1);
+    expect(rulesThatRan, "a ação de outra regra não devia ter rodado").toEqual([]);
 
-    const linhas = linhasDeExecucao(tabelas, CONTATO_A);
-    expect(linhas.length).toBe(2);
-    expect(linhas.map((l) => l.status).sort()).toEqual(["failed", "success"]);
-    const bloqueio = linhas.find((l) => l.status === "failed")!;
-    expect(bloqueio.actions_result).toEqual([
+
+    const reservations = tables.automation_rule_contact_claims!;
+    expect(reservations.length).toBe(1);
+    expect(reservations[0]!.rule_id).toBe(RULE);
+    expect(reservations[0]!.contact_id).toBe(CONTACT_A);
+    expect(reservations[0]!.organization_id).toBe(ORG);
+
+
+
+    const returned = [one.detail, two.detail].filter((d) => d === "uma_vez_por_contato");
+    expect(returned.length, "nenhum dos dois drenos se declarou barrado").toBe(1);
+
+    const rows = rowsOfExecution(tables, CONTACT_A);
+    expect(rows.length).toBe(2);
+    expect(rows.map((l) => l.status).sort()).toEqual(["failed", "success"]);
+    const block = rows.find((l) => l.status === "failed")!;
+    expect(block.actions_result).toEqual([
       { type: "acao_da_corrida", status: "skipped", error: "uma_vez_por_contato" },
     ]);
   });
 
-  it("um dreno sozinho continua executando e reservando (a guarda não trava o caso comum)", async () => {
-    const { cliente, tabelas } = mundo({ uma_vez_por_contato: true }, true, "acao_da_corrida");
+  it("a single drain still executes and reserves without blocking the common case", async () => {
+    const { cliente: customer, tabelas: tables } = world({ uma_vez_por_contato: true }, true, "acao_da_corrida");
 
-    const resultado = await runAutomationForEvent(cliente, leadCreated(LEAD_A));
+    const result = await runAutomationForEvent(customer, leadCreated(LEAD_A));
 
-    expect(resultado.status).toBe("ok");
-    expect(execucoesDaCorrida).toBe(1);
-    expect(tabelas.automation_rule_contact_claims!.length).toBe(1);
-    expect(linhasDeExecucao(tabelas, CONTATO_A).map((l) => l.status)).toEqual(["success"]);
+    expect(result.status).toBe("ok");
+    expect(executionsOfRace).toBe(1);
+    expect(tables.automation_rule_contact_claims!.length).toBe(1);
+    expect(rowsOfExecution(tables, CONTACT_A).map((l) => l.status)).toEqual(["success"]);
   });
 });
 
-describe("contraprova sintética de texto pessoal no recibo", () => {
-  it("mensagem lançada pelo provedor não deve permanecer no recibo", async () => {
+describe("synthetic counterexample of personal text in the receipt", () => {
+  it("thrown provider messages must not remain in receipts", async () => {
     registerAction({
       type: "prova_erro_pessoal",
       async execute() {
         throw new Error("Provedor recusou pessoa.sintetica@example.test; telefone +5511999990000");
       },
     });
-    const { cliente, tabelas } = mundo({ uma_vez_por_contato: true }, true, "prova_erro_pessoal");
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
-    const linha = linhasDeExecucao(tabelas).at(-1);
-    expect(linha?.status).toBe("failed");
-    expect(JSON.stringify(linha?.actions_result)).not.toContain("pessoa.sintetica@example.test");
+    const { cliente: customer, tabelas: tables } = world({ uma_vez_por_contato: true }, true, "prova_erro_pessoal");
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
+    const rowLocal = rowsOfExecution(tables).at(-1);
+    expect(rowLocal?.status).toBe("failed");
+    expect(JSON.stringify(rowLocal?.actions_result)).not.toContain("pessoa.sintetica@example.test");
   });
-  it("detail.error retornado pela ação também não deve guardar o texto do provedor", async () => {
+  it("action-returned detail.error must not retain provider text either", async () => {
     registerAction({
       type: "prova_detalhe_pessoal",
       async execute() {
@@ -454,139 +454,139 @@ describe("contraprova sintética de texto pessoal no recibo", () => {
         };
       },
     });
-    const { cliente, tabelas } = mundo(
+    const { cliente: customer, tabelas: tables } = world(
       { uma_vez_por_contato: true },
       true,
       "prova_detalhe_pessoal",
     );
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
-    const linha = linhasDeExecucao(tabelas).at(-1);
-    expect(linha?.status).toBe("failed");
-    expect(JSON.stringify(linha?.actions_result)).not.toContain("pessoa.sintetica@example.test");
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
+    const rowLocal = rowsOfExecution(tables).at(-1);
+    expect(rowLocal?.status).toBe("failed");
+    expect(JSON.stringify(rowLocal?.actions_result)).not.toContain("pessoa.sintetica@example.test");
   });
 });
 
-/** O instante fixo de todos os casos desta fatia. */
-const AGORA = new Date("2026-11-06T12:00:00.000Z");
-const HORA = 60 * 60 * 1000;
 
-function execucaoDeAntes(
-  horasAtras: number,
-  opcoes: { contactId?: string; status?: string } = {},
-): Linha {
-  const { contactId = CONTATO_A, status = "success" } = opcoes;
+const NOW = new Date("2026-11-06T12:00:00.000Z");
+const TIME = 60 * 60 * 1000;
+
+function executionOfBefore(
+  hoursAgo: number,
+  options: { contactId?: string; status?: string } = {},
+): Row {
+  const { contactId = CONTACT_A, status = "success" } = options;
   return {
-    id: `run-de-${horasAtras}h-${status}-${contactId.slice(0, 4)}`,
+    id: `run-de-${hoursAgo}h-${status}-${contactId.slice(0, 4)}`,
     organization_id: ORG,
-    rule_id: REGRA,
+    rule_id: RULE,
     event_id: null,
     contact_id: contactId,
     status,
     actions_result: [],
-    created_at: new Date(AGORA.getTime() - horasAtras * HORA).toISOString(),
+    created_at: new Date(NOW.getTime() - hoursAgo * TIME).toISOString(),
   };
 }
 
-describe("o intervalo mínimo por contato: 'não repetir por N horas' (#2974)", () => {
+describe("minimum per-contact interval: do not repeat for N hours (#2974)", () => {
   beforeEach(() => {
-    // Date falso, timers REAIS: as promessas do motor (e o dublê de banco)
-    // continuam rodando no escalonador de verdade.
+
+
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(AGORA);
+    vi.setSystemTime(NOW);
   });
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it("⭐ run do mesmo contato há 2 h com `repetir_apos_horas: 24` NÃO executa — e a decisão fica registrada", async () => {
-    const { cliente, tabelas } = mundo({ repetir_apos_horas: 24 }, true);
-    tabelas.automation_rule_runs!.push(execucaoDeAntes(2));
+  it("⭐ same-contact run 2 h ago with `repetir_apos_horas: 24` does NOT execute and records the decision", async () => {
+    const { cliente: customer, tabelas: tables } = world({ repetir_apos_horas: 24 }, true);
+    tables.automation_rule_runs!.push(executionOfBefore(2));
 
-    const resultado = await runAutomationForEvent(cliente, leadCreated(LEAD_A));
+    const result = await runAutomationForEvent(customer, leadCreated(LEAD_A));
 
-    // A ação não roda dentro da janela...
-    expect(regrasQueRodaram, "a ação rodou dentro da janela de 24 h").toEqual([]);
-    // ...e o evento consumido diz POR QUE, com o nome da régua que decidiu.
-    expect(resultado).toEqual({
+
+    expect(rulesThatRan, "a ação rodou dentro da janela de 24 h").toEqual([]);
+
+    expect(result).toEqual({
       consumer_key: "automation-rules",
       status: "ok",
       detail: "intervalo_por_contato",
     });
 
-    // A linha do bloqueio é o que a aba Atividade mostra.
-    const bloqueio = linhasDeExecucao(tabelas).at(-1)!;
-    expect(bloqueio.rule_id).toBe(REGRA);
-    expect(bloqueio.contact_id).toBe(CONTATO_A);
-    expect(bloqueio.status, "`skipped` conta junto de `failed` na doutrina do motor").toBe("failed");
-    expect(bloqueio.actions_result).toEqual([
+
+    const block = rowsOfExecution(tables).at(-1)!;
+    expect(block.rule_id).toBe(RULE);
+    expect(block.contact_id).toBe(CONTACT_A);
+    expect(block.status, "`skipped` conta junto de `failed` na doutrina do motor").toBe("failed");
+    expect(block.actions_result).toEqual([
       { type: "call_webhook", status: "skipped", error: "intervalo_por_contato" },
     ]);
 
-    // A regra NÃO rodou: o contador informativo não pode dizer que sim.
-    expect(tabelas.automation_rules![0]!.last_run_at).toBeUndefined();
+
+    expect(tables.automation_rules![0]!.last_run_at).toBeUndefined();
   });
 
-  it("⭐ run do mesmo contato há 25 h: a janela terminou e a regra roda normal", async () => {
-    const { cliente, tabelas } = mundo({ repetir_apos_horas: 24 }, true);
-    tabelas.automation_rule_runs!.push(execucaoDeAntes(25));
+  it("⭐ same-contact run 25 h ago: the window ended and the rule runs normally", async () => {
+    const { cliente: customer, tabelas: tables } = world({ repetir_apos_horas: 24 }, true);
+    tables.automation_rule_runs!.push(executionOfBefore(25));
 
-    const resultado = await runAutomationForEvent(cliente, leadCreated(LEAD_A));
+    const result = await runAutomationForEvent(customer, leadCreated(LEAD_A));
 
-    expect(regrasQueRodaram).toEqual([REGRA]);
-    expect(resultado.status).toBe("ok");
-    expect(resultado.detail).toBeUndefined();
-    expect(linhasDeExecucao(tabelas).at(-1)).toMatchObject({
-      contact_id: CONTATO_A,
+    expect(rulesThatRan).toEqual([RULE]);
+    expect(result.status).toBe("ok");
+    expect(result.detail).toBeUndefined();
+    expect(rowsOfExecution(tables).at(-1)).toMatchObject({
+      contact_id: CONTACT_A,
       status: "success",
     });
-    expect(tabelas.automation_rules![0]!.run_count).toBe(1);
+    expect(tables.automation_rules![0]!.run_count).toBe(1);
   });
 
-  it("⭐ outro contato 2 h depois executa — o contador é por CONTATO, não por regra", async () => {
-    const { cliente, tabelas } = mundo({ repetir_apos_horas: 24 }, true);
-    tabelas.automation_rule_runs!.push(execucaoDeAntes(2, { contactId: CONTATO_A }));
+  it("⭐ another contact executes after 2 h: the counter is per CONTACT, not per rule", async () => {
+    const { cliente: customer, tabelas: tables } = world({ repetir_apos_horas: 24 }, true);
+    tables.automation_rule_runs!.push(executionOfBefore(2, { contactId: CONTACT_A }));
 
-    await runAutomationForEvent(cliente, leadCreated(LEAD_B));
+    await runAutomationForEvent(customer, leadCreated(LEAD_B));
 
-    expect(regrasQueRodaram, "o contador barrou um contato que nunca passou pela regra").toEqual([REGRA]);
+    expect(rulesThatRan, "o contador barrou um contato que nunca passou pela regra").toEqual([RULE]);
   });
 
-  it("⭐ a janela é medida no BANCO e no RELÓGIO: executa, bloqueia 2 h depois, volta a executar às 25 h", async () => {
-    const { cliente, tabelas } = mundo({ repetir_apos_horas: 24 }, true);
+  it("⭐ window uses DATABASE and CLOCK: executes, blocks after 2 h, executes again after 25 h", async () => {
+    const { cliente: customer, tabelas: tables } = world({ repetir_apos_horas: 24 }, true);
 
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
-    expect(regrasQueRodaram, "a primeira passagem não executou").toEqual([REGRA]);
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
+    expect(rulesThatRan, "a primeira passagem não executou").toEqual([RULE]);
 
-    vi.setSystemTime(new Date(AGORA.getTime() + 2 * HORA));
-    const barrada = await runAutomationForEvent(cliente, leadCreated(LEAD_A));
-    expect(barrada.detail).toBe("intervalo_por_contato");
-    expect(regrasQueRodaram).toEqual([REGRA]);
+    vi.setSystemTime(new Date(NOW.getTime() + 2 * TIME));
+    const blocked = await runAutomationForEvent(customer, leadCreated(LEAD_A));
+    expect(blocked.detail).toBe("intervalo_por_contato");
+    expect(rulesThatRan).toEqual([RULE]);
 
-    vi.setSystemTime(new Date(AGORA.getTime() + 25 * HORA));
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
+    vi.setSystemTime(new Date(NOW.getTime() + 25 * TIME));
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
 
-    expect(regrasQueRodaram, "a linha do próprio bloqueio rolou a janela").toEqual([REGRA, REGRA]);
-    expect(linhasDeExecucao(tabelas).map((l) => l.status)).toEqual(["success", "failed", "success"]);
+    expect(rulesThatRan, "a linha do próprio bloqueio rolou a janela").toEqual([RULE, RULE]);
+    expect(rowsOfExecution(tables).map((l) => l.status)).toEqual(["success", "failed", "success"]);
   });
 
-  it("⭐ com as DUAS chaves o intervalo vence — e o detalhe diz qual régua barrou", async () => {
-    const { cliente, tabelas } = mundo({ repetir_apos_horas: 24, uma_vez_por_contato: true }, true);
-    tabelas.automation_rule_runs!.push(execucaoDeAntes(2));
+  it("⭐ with BOTH keys, interval takes precedence and detail names the blocking limit", async () => {
+    const { cliente: customer, tabelas: tables } = world({ repetir_apos_horas: 24, uma_vez_por_contato: true }, true);
+    tables.automation_rule_runs!.push(executionOfBefore(2));
 
-    const barrada = await runAutomationForEvent(cliente, leadCreated(LEAD_A));
+    const blocked = await runAutomationForEvent(customer, leadCreated(LEAD_A));
 
-    expect(regrasQueRodaram).toEqual([]);
-    expect(barrada.detail, "a tela precisa saber QUAL opção barrou").toBe("intervalo_por_contato");
+    expect(rulesThatRan).toEqual([]);
+    expect(blocked.detail, "a tela precisa saber QUAL opção barrou").toBe("intervalo_por_contato");
 
-    // A prova de que quem decidiu foi a JANELA: a chave permanente do "uma vez"
-    // não foi tomada. Se tivesse sido, a regra estaria morta para este contato.
-    expect(tabelas.automation_rule_contact_claims ?? []).toEqual([]);
 
-    // 25 h depois da execução registrada ela roda de novo — coisa que "uma vez
-    // por contato" nunca permitiria.
-    vi.setSystemTime(new Date(AGORA.getTime() + 23 * HORA));
-    await runAutomationForEvent(cliente, leadCreated(LEAD_A));
-    expect(regrasQueRodaram).toEqual([REGRA]);
+
+    expect(tables.automation_rule_contact_claims ?? []).toEqual([]);
+
+
+
+    vi.setSystemTime(new Date(NOW.getTime() + 23 * TIME));
+    await runAutomationForEvent(customer, leadCreated(LEAD_A));
+    expect(rulesThatRan).toEqual([RULE]);
   });
 
   it.each([
@@ -596,16 +596,16 @@ describe("o intervalo mínimo por contato: 'não repetir por N horas' (#2974)", 
     ["acima do teto de 30 dias", 721],
     ["fracionado", 1.5],
   ] as Array<[string, unknown]>)(
-    "⭐ `repetir_apos_horas` inválido (%s) NÃO cala a regra: a régua falha ABERTA",
-    async (_nome, valor) => {
-      const { cliente, tabelas } = mundo({ repetir_apos_horas: valor }, true);
-      // Com um intervalo VÁLIDO, esta execução de 2 h atrás barraria a regra.
-      tabelas.automation_rule_runs!.push(execucaoDeAntes(2));
+    "⭐ invalid `repetir_apos_horas` (%s) does NOT silence the rule: fails OPEN",
+    async (_name, value) => {
+      const { cliente: customer, tabelas: tables } = world({ repetir_apos_horas: value }, true);
 
-      const resultado = await runAutomationForEvent(cliente, leadCreated(LEAD_A));
+      tables.automation_rule_runs!.push(executionOfBefore(2));
 
-      expect(regrasQueRodaram, "configuração quebrada calou a automação").toEqual([REGRA]);
-      expect(resultado.detail).toBeUndefined();
+      const result = await runAutomationForEvent(customer, leadCreated(LEAD_A));
+
+      expect(rulesThatRan, "configuração quebrada calou a automação").toEqual([RULE]);
+      expect(result.detail).toBeUndefined();
     },
   );
 });

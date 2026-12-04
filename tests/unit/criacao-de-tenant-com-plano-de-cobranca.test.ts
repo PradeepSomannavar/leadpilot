@@ -20,7 +20,7 @@ vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
 }));
 vi.mock("@/lib/instalacao/modulos", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/instalacao/modulos")>()),
-  moduloLigado: async (_db: unknown, modulo: string) => modulo === "cobranca" && h.ligada,
+  moduloLigado: async (db: unknown, module: string) => module === "cobranca" && h.ligada,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
@@ -29,77 +29,77 @@ vi.mock("@/lib/auth/issue-invite", () => ({ issueInvite: h.invite }));
 import { POST } from "@/app/api/v1/admin/tenants/route";
 
 const ORG = "a2180000-0000-4000-8000-000000000002";
-const PLANO = "a2180000-0000-4000-8000-000000000009";
-const pedido = (extra: Record<string, unknown> = {}) =>
+const PLAN = "a2180000-0000-4000-8000-000000000009";
+const order = (extra: Record<string, unknown> = {}) =>
   new NextRequest("http://localhost/api/v1/admin/tenants", {
     method: "POST",
     headers: { "Content-Type": "application/json", "Idempotency-Key": "a2180000-0000-4000-8000-000000000003" },
     body: JSON.stringify({ display_name: "Minha organização", slug: "minha-org", owner_email: "owner@example.test", ...extra }),
   });
-let planoLido: Record<string, unknown> | null;
+let planRead: Record<string, unknown> | null;
 const pRequest = () =>
   h.banco.rpcs.find((r) => r.nome === "fn_create_tenant_with_owner")?.args.p_request as Record<string, unknown> | undefined;
 
 beforeEach(() => {
   vi.clearAllMocks();
   h.ligada = false;
-  planoLido = { id: PLANO, intervalo: "mes", trial_dias: 14, max_assentos: null, max_canais: null, arquivado_em: null };
+  planRead = { id: PLAN, intervalo: "mes", trial_dias: 14, max_assentos: null, max_canais: null, arquivado_em: null };
   h.escrita.mockResolvedValue({ user: { id: h.ator, email: "owner@example.test", user_metadata: {} }, platformAdmin: { scope: "full" } });
   h.banco = bancoFalso(
-    (c) => (c.tabela === "cobranca_planos" ? { data: planoLido } : {}),
+    (c) => (c.tabela === "cobranca_planos" ? { data: planRead } : {}),
     () => ({ data: { id: ORG, display_name: "Minha organização", slug: "minha-org", created: true, invite_id: h.ator, issued_at: 1 } }),
   );
 });
 
-describe("POST /api/v1/admin/tenants — cobrança desligada", () => {
-  it("grava o rótulo como sempre e não lê planos", async () => {
-    expect((await POST(pedido({ plan: "pro" }))).status).toBe(201);
+describe("POST /api/v1/admin/tenants — billing turned off", () => {
+  it("writes the label as always and does not read plans", async () => {
+    expect((await POST(order({ plan: "pro" }))).status).toBe(201);
     expect(pRequest()?.plan).toBe("pro");
     expect(pRequest()?.plano_id).toBeUndefined();
     expect(h.banco.cadeias.some((c) => c.tabela === "cobranca_planos")).toBe(false);
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ plan: "pro", plano_id: null }) }));
   });
-  it("plano_id com a cobrança desligada → 422 plano_invalido, nada criado", async () => {
-    const res = await POST(pedido({ plano_id: PLANO }));
-    expect(res.status).toBe(422);
-    expect((await res.json()).error.code).toBe("plano_invalido");
+  it("plan_id with billing turned off → 422 plan_invalid, nothing created", async () => {
+    const response = await POST(order({ plano_id: PLAN }));
+    expect(response.status).toBe(422);
+    expect((await response.json()).error.code).toBe("plano_invalido");
     expect(h.banco.rpcs).toEqual([]);
   });
 });
 
-describe("POST /api/v1/admin/tenants — cobrança ligada", () => {
+describe("POST /api/v1/admin/tenants — billing on", () => {
   beforeEach(() => {
     h.ligada = true;
   });
-  it("com plano: plano_id vai para a função, o rótulo antigo não", async () => {
-    expect((await POST(pedido({ plan: "standard", plano_id: PLANO }))).status).toBe(201);
-    expect(pRequest()?.plano_id).toBe(PLANO);
+  it("with plan: plan_id goes to function, old label doesn't", async () => {
+    expect((await POST(order({ plan: "standard", plano_id: PLAN }))).status).toBe(201);
+    expect(pRequest()?.plano_id).toBe(PLAN);
     expect(pRequest()?.plan).toBeUndefined();
-    expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ plan: null, plano_id: PLANO }) }));
+    expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ plan: null, plano_id: PLAN }) }));
   });
-  it("sem plano: isenta — nem rótulo nem plano", async () => {
-    expect((await POST(pedido({ plan: "standard" }))).status).toBe(201);
+  it("no plan: exempt — neither label nor plan", async () => {
+    expect((await POST(order({ plan: "standard" }))).status).toBe(201);
     expect(pRequest()?.plan).toBeUndefined();
     expect(pRequest()?.plano_id).toBeUndefined();
   });
-  it("plano arquivado ou inexistente → 422 plano_invalido", async () => {
-    planoLido = { ...planoLido, arquivado_em: "2026-09-01T00:00:00Z" };
-    expect((await POST(pedido({ plano_id: PLANO }))).status).toBe(422);
-    planoLido = null;
-    expect((await POST(pedido({ plano_id: PLANO }))).status).toBe(422);
+  it("archived or non-existent plan → 422 invalid_plan", async () => {
+    planRead = { ...planRead, arquivado_em: "2026-09-01T00:00:00Z" };
+    expect((await POST(order({ plano_id: PLAN }))).status).toBe(422);
+    planRead = null;
+    expect((await POST(order({ plano_id: PLAN }))).status).toBe(422);
     expect(h.banco.rpcs).toEqual([]);
   });
-  it("plano_id que não é uuid → 400", async () => {
-    expect((await POST(pedido({ plano_id: "basico" }))).status).toBe(400);
+  it("plano_id that is not uuid → 400", async () => {
+    expect((await POST(order({ plano_id: "basico" }))).status).toBe(400);
     expect(h.banco.rpcs).toEqual([]);
   });
-  it("⭐ corrida: a função recusa o plano (arquivado ou chave desligada depois da leitura) → 422 plano_invalido, não 'slug já existe'", async () => {
+  it("⭐ run: function rejects plan (archived or key off after reading) → 422 invalid_plan, not 'slug already exists'", async () => {
     h.banco = bancoFalso(
-      (c) => (c.tabela === "cobranca_planos" ? { data: planoLido } : {}),
+      (c) => (c.tabela === "cobranca_planos" ? { data: planRead } : {}),
       () => ({ error: { code: "22023", message: "plano_invalido" } }),
     );
-    const res = await POST(pedido({ plano_id: PLANO }));
-    expect(res.status).toBe(422);
-    expect((await res.json()).error.code).toBe("plano_invalido");
+    const response = await POST(order({ plano_id: PLAN }));
+    expect(response.status).toBe(422);
+    expect((await response.json()).error.code).toBe("plano_invalido");
   });
 });

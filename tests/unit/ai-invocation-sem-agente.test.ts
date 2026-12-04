@@ -15,7 +15,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 const { logInvocation } = await import("@/lib/ai/log-invocation");
 
-/** `logInvocation` usa `queueMicrotask`; isto dá o tick para ele rodar. */
+
 async function drenar(): Promise<void> {
   await new Promise((r) => setTimeout(r, 0));
 }
@@ -32,12 +32,12 @@ const BASE = {
   cost_cents: 1,
 };
 
-describe("auditoria de invocação de IA sem agente dono", () => {
+describe("AI invocation audit without proprietary agent", () => {
   beforeEach(() => {
     inserts.length = 0;
   });
 
-  it("agent_id null viaja como null, nunca como string vazia", async () => {
+  it("agent_id null travels as null, never as empty string", async () => {
     logInvocation({ ...BASE, agent_id: null });
     await drenar();
 
@@ -49,27 +49,27 @@ describe("auditoria de invocação de IA sem agente dono", () => {
     expect(inserts[0]!.agent_id).not.toBe("");
   });
 
-  it('string vazia é normalizada para null pela PRÓPRIA função', async () => {
+  it('empty string is normalized to null by the function ITSELF', async () => {
     logInvocation({ ...BASE, agent_id: "" as unknown as null });
     await drenar();
     expect(inserts[0]!.agent_id).toBeNull();
   });
 
-  it("só espaço em branco também vira null", async () => {
+  it("only white space also becomes null", async () => {
     logInvocation({ ...BASE, agent_id: "   " as unknown as null });
     await drenar();
     expect(inserts[0]!.agent_id).toBeNull();
   });
 
-  it("com agente, o id vai inteiro", async () => {
-    // Guarda de vacuidade: sem este caso, um `agent_id: null` fixo passaria no
-    // teste acima e apagaria a atribuição de custo de toda invocação com dono.
+  it("with agent, the id goes in its entirety", async () => {
+
+
     logInvocation({ ...BASE, agent_id: "22222222-2222-4222-8222-222222222222" });
     await drenar();
     expect(inserts[0]!.agent_id).toBe("22222222-2222-4222-8222-222222222222");
   });
 
-  it("a linha entra mesmo sem agente — é custo pago que precisa aparecer", async () => {
+  it("the line comes in even without an agent — it is a paid cost that needs to appear", async () => {
     logInvocation({ ...BASE, agent_id: null, cost_cents: 7 });
     await drenar();
     expect(inserts).toHaveLength(1);

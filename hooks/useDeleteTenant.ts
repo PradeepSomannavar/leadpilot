@@ -5,12 +5,10 @@ import { apiClient } from "@/lib/api/client";
 
 export interface DeleteTenantPayload {
   id: string;
-  /** O slug da organização, digitado como confirmação. */
   confirmacao: string;
   motivo: string;
 }
 
-/** O que a exclusão devolve — ver `ResultadoDaExclusao` em `lib/tenants/exclusao.ts`. */
 export interface ResultadoDaExclusaoNaTela {
   slug: string;
   contagens: Record<string, number>;
@@ -24,10 +22,10 @@ export interface ResultadoDaExclusaoNaTela {
 export function useDeleteTenant() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, confirmacao, motivo }: DeleteTenantPayload) =>
+    mutationFn: ({ id, confirmacao: confirmation, motivo: reason }: DeleteTenantPayload) =>
       apiClient.post<{ data: ResultadoDaExclusaoNaTela }>(`/api/v1/admin/tenants/${id}/delete`, {
-        confirmacao,
-        motivo,
+        confirmacao: confirmation,
+        motivo: reason,
       }),
     onSuccess: (_data, variables) => {
       queryClient.removeQueries({ queryKey: ["admin", "tenant", variables.id] });

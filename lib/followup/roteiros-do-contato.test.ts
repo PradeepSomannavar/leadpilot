@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { montarRoteirosDoContato } from "./roteiros-do-contato";
 
-const GRAFO = {
+const GRAPH = {
   nodes: [
     { id: "t", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
     {
@@ -28,10 +28,10 @@ const GRAFO = {
   ],
 };
 
-describe("montarRoteirosDoContato (o que a ficha mostra)", () => {
-  it("rótulo e valor na ordem das perguntas; o que falta vem nulo", () => {
+describe("montarRoteirosDoContato — contact-record display", () => {
+  it("labels and values follow question order; missing values are null", () => {
     const [r] = montarRoteirosDoContato(
-      [{ id: "e1", status: "coletando", started_at: "2026-09-24T10:00:00Z", completed_at: null, nome: "Sign-up", graph: GRAFO }],
+      [{ id: "e1", status: "coletando", started_at: "2026-09-24T10:00:00Z", completed_at: null, nome: "Sign-up", graph: GRAPH }],
       { nome_completo: "Lia Mendes", outro_campo: "x" },
     );
     expect(r).toEqual({
@@ -47,13 +47,13 @@ describe("montarRoteirosDoContato (o que a ficha mostra)", () => {
     });
   });
 
-  it("pergunta gravada no NEGÓCIO é marcada: o valor não é do contato (#3363)", () => {
-    // Sem a marca a ficha diria "não respondido" para uma pergunta que o fluxo
-    // fez e gravou — só que no card do negócio, não no cadastro do cliente.
-    const comNegocio = {
-      ...GRAFO,
+  it("DEAL-stored answers are marked as not contact values (#3363)", () => {
+
+
+    const withDeal = {
+      ...GRAPH,
       nodes: [
-        ...GRAFO.nodes,
+        ...GRAPH.nodes,
         {
           id: "c3",
           type: "collect",
@@ -70,14 +70,14 @@ describe("montarRoteirosDoContato (o que a ficha mostra)", () => {
         },
       ],
       edges: [
-        GRAFO.edges[0]!,
-        GRAFO.edges[1]!,
+        GRAPH.edges[0]!,
+        GRAPH.edges[1]!,
         { id: "c2-c3", source: "c2", target: "c3", priority: 0, condition: { type: "always" } },
         { id: "c3-e", source: "c3", target: "e", priority: 0, condition: { type: "always" } },
       ],
     };
     const [r] = montarRoteirosDoContato(
-      [{ id: "e1", status: "coletando", started_at: "2026-09-24T10:00:00Z", completed_at: null, nome: "Viagem", graph: comNegocio }],
+      [{ id: "e1", status: "coletando", started_at: "2026-09-24T10:00:00Z", completed_at: null, nome: "Viagem", graph: withDeal }],
       { nome_completo: "Lia Mendes" },
     );
     expect(r!.campos).toEqual([
@@ -87,7 +87,7 @@ describe("montarRoteirosDoContato (o que a ficha mostra)", () => {
     ]);
   });
 
-  it("grafo que não é roteiro (ou corrompido) não entra", () => {
+  it("corrupt or nonscript graphs are excluded", () => {
     expect(
       montarRoteirosDoContato(
         [{ id: "e1", status: "completed", started_at: "x", completed_at: null, nome: "X", graph: { nodes: [] } }],

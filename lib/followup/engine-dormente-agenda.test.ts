@@ -6,9 +6,9 @@ import type { FlowGraph } from "./graph-schema";
 import type { EnrollmentEventRef, EnrollmentRow } from "./node-handlers";
 
 const NOW = new Date("2026-10-10T18:01:00.000Z");
-const DISPARO = "2026-10-10T18:00:01.959Z";
+const TRIGGER = "2026-10-10T18:00:01.959Z";
 
-const GRAFO = {
+const GRAPH = {
   nodes: [
     { id: "trigger-1", type: "trigger", config: { kind: "manual" } },
     {
@@ -26,7 +26,7 @@ const GRAFO = {
   ],
 } as unknown as FlowGraph;
 
-function inscricaoDormente(): EnrollmentRow {
+function enrollmentDormant(): EnrollmentRow {
   return {
     id: "enr-dormente-1",
     organization_id: "org-1",
@@ -36,7 +36,7 @@ function inscricaoDormente(): EnrollmentRow {
     conversation_id: "conv-1",
     current_node_id: "wait-3",
     status: "dormente",
-    next_eval_at: DISPARO,
+    next_eval_at: TRIGGER,
     claimed_until: null,
     attempts: 0,
     max_attempts: 5,
@@ -50,106 +50,106 @@ function inscricaoDormente(): EnrollmentRow {
   };
 }
 
-/** A inscrição que a guarda de agenda VETA por não ser mais a vigente do nó. */
-function inscricaoAtiva(): EnrollmentRow {
-  return { ...inscricaoDormente(), id: "enr-ativa-1", status: "active" };
+
+function enrollmentActive(): EnrollmentRow {
+  return { ...enrollmentDormant(), id: "enr-ativa-1", status: "active" };
 }
 
-const EVENTOS: EnrollmentEventRef[] = [
+const EVENTS: EnrollmentEventRef[] = [
   {
     node_id: "wait-3",
     idempotency_key: "wait-3:2",
     event_type: "wait_started",
-    payload: { wake_status: "dormente", next_eval_at: DISPARO },
+    payload: { wake_status: "dormente", next_eval_at: TRIGGER },
   },
 ];
 
-function montarDb(opcoes: { fronteiraVencida: boolean; agendaVencida?: boolean }) {
+function buildDb(options: { fronteiraVencida: boolean; agendaVencida?: boolean }) {
   const patches: Array<Record<string, unknown>> = [];
-  const avisos: Array<Record<string, unknown>> = [];
-  const agendaChamada: string[] = [];
+  const notices: Array<Record<string, unknown>> = [];
+  const calendarCall: string[] = [];
 
   const db = {
     assertAgenda: vi.fn(async (enrollment: EnrollmentRow) => {
-      agendaChamada.push(enrollment.id);
-      if (opcoes.agendaVencida) throw new StaleServiceBoundaryError();
+      calendarCall.push(enrollment.id);
+      if (options.agendaVencida) throw new StaleServiceBoundaryError();
       if (enrollment.status !== "active" && enrollment.status !== "waiting_reply") {
         throw new StaleServiceBoundaryError();
       }
     }),
     assertServiceBoundary: vi.fn(async () => {
-      if (opcoes.fronteiraVencida) throw new StaleServiceBoundaryError();
+      if (options.fronteiraVencida) throw new StaleServiceBoundaryError();
     }),
-    loadFlowGraph: vi.fn(async () => GRAFO),
+    loadFlowGraph: vi.fn(async () => GRAPH),
     loadLeadFacts: vi.fn(async () => ({ lead_stage: null, tags: [] })),
-    loadEnrollmentEvents: vi.fn(async () => EVENTOS),
+    loadEnrollmentEvents: vi.fn(async () => EVENTS),
     loadFlowPointerName: vi.fn(async () => "Fluxo de retorno"),
     insertEnrollmentEvent: vi.fn(async () => ({ inserted: true })),
     updateEnrollment: vi.fn(async (_id: string, _org: string, patch: Record<string, unknown>) => {
       patches.push(patch);
     }),
     insertDeadInboxItem: vi.fn(async (item: Record<string, unknown>) => {
-      avisos.push(item);
+      notices.push(item);
     }),
   } as unknown as AdminClient;
 
-  return { db, patches, avisos, agendaChamada };
+  return { db, patches, avisos: notices, agendaChamada: calendarCall };
 }
 
-describe("dormente no disparo — a guarda de agenda não cancela", () => {
-  it("com fronteira válida, avança para o próximo nó sem cancelar e sem aviso", async () => {
-    const { db, patches, avisos, agendaChamada } = montarDb({ fronteiraVencida: false });
+describe("dormant dispatch — calendar guard does not cancel", () => {
+  it("valid boundary advances without cancellation or warning", async () => {
+    const { db, patches, avisos: noticesLocal, agendaChamada: calendarCallLocal } = buildDb({ fronteiraVencida: false });
 
     const deps: TickDeps = { db, clock: () => NOW, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, inscricaoDormente());
+    await avancarEnrollmentAtivo(deps, enrollmentDormant());
 
-    // A guarda de agenda do SQL vetaria este status — o motor não pode chamá-la.
-    expect(agendaChamada).toEqual([]);
+
+    expect(calendarCallLocal).toEqual([]);
     expect(patches.some((p) => p.status === "cancelled")).toBe(false);
-    expect(avisos).toEqual([]);
+    expect(noticesLocal).toEqual([]);
     expect(patches.some((p) => p.current_node_id === "action-4" && p.status === "active")).toBe(true);
   });
 
-  it("controle: com fronteira realmente vencida, continua cancelando com aviso", async () => {
-    const { db, patches, avisos } = montarDb({ fronteiraVencida: true });
+  it("expired boundary still cancels with warning", async () => {
+    const { db, patches, avisos: noticesLocal2 } = buildDb({ fronteiraVencida: true });
 
     const deps: TickDeps = { db, clock: () => NOW, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, inscricaoDormente());
+    await avancarEnrollmentAtivo(deps, enrollmentDormant());
 
     expect(
       patches.some(
         (p) => p.status === "cancelled" && p.cancel_reason === "Conversation closed or replaced",
       ),
     ).toBe(true);
-    expect(avisos.some((a) => a.title === "A scheduled follow-up couldn't be sent")).toBe(true);
+    expect(noticesLocal2.some((a) => a.title === "A scheduled follow-up couldn't be sent")).toBe(true);
   });
 });
 
-describe("o motivo do cancelamento nomeia a guarda que recusou", () => {
-  it("fronteira vencida: o motivo fala do atendimento, e o aviso da espera longa sai", async () => {
-    const { db, patches, avisos } = montarDb({ fronteiraVencida: true });
+describe("cancellation reason identifies rejecting guard", () => {
+  it("expired service boundary explains service and warns about long wait", async () => {
+    const { db, patches, avisos: noticesLocal3 } = buildDb({ fronteiraVencida: true });
 
     const deps: TickDeps = { db, clock: () => NOW, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, inscricaoDormente());
+    await avancarEnrollmentAtivo(deps, enrollmentDormant());
 
-    const cancelamento = patches.find((p) => p.status === "cancelled");
-    expect(cancelamento?.cancel_reason).toBe("Conversation closed or replaced");
-    expect(avisos.some((a) => a.title === "A scheduled follow-up couldn't be sent")).toBe(true);
+    const cancellation = patches.find((p) => p.status === "cancelled");
+    expect(cancellation?.cancel_reason).toBe("Conversation closed or replaced");
+    expect(noticesLocal3.some((a) => a.title === "A scheduled follow-up couldn't be sent")).toBe(true);
   });
 
-  it("⭐ agenda vencida: o motivo fala da agenda, nunca do atendimento", async () => {
-    const { db, patches, avisos } = montarDb({ fronteiraVencida: false, agendaVencida: true });
+  it("⭐ expired calendar boundary names calendar, never service", async () => {
+    const { db, patches, avisos: noticesLocal4 } = buildDb({ fronteiraVencida: false, agendaVencida: true });
 
     const deps: TickDeps = { db, clock: () => NOW, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, inscricaoAtiva());
+    await avancarEnrollmentAtivo(deps, enrollmentActive());
 
-    const cancelamento = patches.find((p) => p.status === "cancelled");
-    expect(cancelamento?.cancel_reason).toBe("Follow-up schedule expired");
-    // O defeito de volta (um motivo só para as duas causas) deixa ESTA linha
-    // vermelha — é o que prova que o texto passou a distinguir.
-    expect(cancelamento?.cancel_reason).not.toBe("Conversation closed or replaced");
-    // A inscrição estava `active`: a perda da espera longa (aviso na Central) é
-    // do `dormente`, e este caminho não é ela.
-    expect(avisos).toEqual([]);
+    const cancellationLocal = patches.find((p) => p.status === "cancelled");
+    expect(cancellationLocal?.cancel_reason).toBe("Follow-up schedule expired");
+
+
+    expect(cancellationLocal?.cancel_reason).not.toBe("Conversation closed or replaced");
+
+
+    expect(noticesLocal4).toEqual([]);
   });
 });

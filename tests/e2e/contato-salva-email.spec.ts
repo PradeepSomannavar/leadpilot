@@ -15,7 +15,7 @@ interface Creds {
   users: Record<string, { email: string }>;
 }
 
-function lerCreds(): Creds {
+function readCreds(): Creds {
   if (!fs.existsSync(CREDS_PATH)) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   }
@@ -27,12 +27,11 @@ function lerCreds(): Creds {
   return c;
 }
 
-const creds = lerCreds();
+const creds = readCreds();
 
-/** Único por execução: o banco de e2e é compartilhado, e `contacts.email` tem índice único por org. */
-const sufixo = `${process.pid}`.slice(-6);
-const NOME = `Contato Email ${sufixo}`;
-const EMAIL = `contato.email.${sufixo}@exemplo.com.br`;
+const suffix = `${process.pid}`.slice(-6);
+const NAME = `Contato Email ${suffix}`;
+const EMAIL = `contato.email.${suffix}@exemplo.com.br`;
 
 async function login(page: Page): Promise<void> {
   await page.goto("/login");
@@ -42,49 +41,44 @@ async function login(page: Page): Promise<void> {
   await page.waitForURL(/\/app/, { timeout: 30_000 });
 }
 
-test("o e-mail digitado na tela do contato fica salvo", async ({ page }) => {
+test("the email entered on the contact screen is saved", async ({ page }) => {
   await login(page);
 
-  // Cria o contato pela API autenticada (a criação não é o que está sob teste;
-  // o que está sob teste é o PATCH, e ele é exercitado pela TELA logo abaixo).
-  const criado = await page.request.post("/api/v1/contacts", {
-    data: { display_name: NOME, source: "manual" },
+  const created = await page.request.post("/api/v1/contacts", {
+    data: { display_name: NAME, source: "manual" },
   });
-  expect(criado.status(), "não deu para criar o contato de teste").toBe(201);
-  const corpo = (await criado.json()) as { data: { contact: { id: string } } };
-  const contatoId = corpo.data.contact.id;
+  expect(created.status(), "não deu para criar o contato de teste").toBe(201);
+  const body = (await created.json()) as { data: { contact: { id: string } } };
+  const contactId = body.data.contact.id;
 
-  await page.goto(`/app/contacts/${contatoId}`);
-  await expect(page.getByText(NOME).first()).toBeVisible({ timeout: 20_000 });
+  await page.goto(`/app/contacts/${contactId}`);
+  await expect(page.getByText(NAME).first()).toBeVisible({ timeout: 20_000 });
 
   await expect(page.getByText(EMAIL)).toHaveCount(0);
 
   await page.getByRole("button", { name: /editar/i }).first().click();
-  const campo = page.locator("#ec-email");
-  await campo.waitFor({ state: "visible", timeout: 10_000 });
-  await campo.fill(EMAIL);
+  const field = page.locator("#ec-email");
+  await field.waitFor({ state: "visible", timeout: 10_000 });
+  await field.fill(EMAIL);
   await page.getByRole("button", { name: /^salvar$/i }).click();
 
-  // O defeito aparecia AQUI: o PATCH voltava 500 e a tela não mudava.
   await expect(
     page.getByText(EMAIL).first(),
     "o e-mail salvo tem de aparecer na ficha do contato",
   ).toBeVisible({ timeout: 20_000 });
 
-  // E persiste — recarregando, veio do banco, não do estado do formulário.
   await page.reload();
   await expect(page.getByText(EMAIL).first()).toBeVisible({ timeout: 20_000 });
 
-  // A derivada que o código escrevia à mão: o banco a produziu sozinho.
-  const lido = await page.request.get(`/api/v1/contacts/${contatoId}`);
-  expect(lido.status()).toBe(200);
-  const cru = (await lido.json()) as {
+  const read = await page.request.get(`/api/v1/contacts/${contactId}`);
+  expect(read.status()).toBe(200);
+  const raw = (await read.json()) as {
     data: { contact?: { email: string; email_normalized: string } } & {
       email?: string;
       email_normalized?: string;
     };
   };
-  const ficha = cru.data.contact ?? (cru.data as { email: string; email_normalized: string });
+  const ficha = raw.data.contact ?? (raw.data as { email: string; email_normalized: string });
   expect(ficha.email).toBe(EMAIL);
   expect(
     ficha.email_normalized,
@@ -94,116 +88,111 @@ test("o e-mail digitado na tela do contato fica salvo", async ({ page }) => {
   await page.screenshot({ path: "evidence/spec-17/contato-com-email-salvo.png", fullPage: true });
 });
 
-test("documento inválido avisa no campo; corrigir permite criar e vazio continua opcional (#3496)", async ({
+test("invalid document notifies in the field; fix allows create and empty remains optional (#3496)", async ({
   page,
 }) => {
   await login(page);
   await page.goto("/app/contacts");
-  const criados: string[] = [];
-  const documentosEnviados: unknown[] = [];
+  const createdLocal: string[] = [];
+  const documentsSent: unknown[] = [];
   page.on("request", (req) => {
     if (req.method() === "POST" && new URL(req.url()).pathname === "/api/v1/contacts") {
-      documentosEnviados.push((req.postDataJSON() as { cpf?: string }).cpf);
+      documentsSent.push((req.postDataJSON() as { cpf?: string }).cpf);
     }
   });
   try {
     await page.getByRole("button", { name: "New contact", exact: true }).click();
-    const dialogo = page.getByRole("dialog", { name: "New contact", exact: true });
-    await dialogo.getByLabel("Name", { exact: true }).fill(`Documento corrigido ${sufixo}`);
-    await dialogo.getByLabel("Email", { exact: true }).fill(`documento.${sufixo}@example.test`);
-    const documento = dialogo.getByLabel(/CPF/);
-    await documento.fill("123.456.789-00");
-    await documento.press("Tab");
-    await expect(dialogo.getByRole("alert")).toHaveText("CPF inválido");
-    await expect(documento).toHaveAttribute("aria-invalid", "true");
-    await expect(documento).toHaveAttribute("aria-describedby", "cpf-erro");
+    const dialog = page.getByRole("dialog", { name: "New contact", exact: true });
+    await dialog.getByLabel("Name", { exact: true }).fill(`Documento corrigido ${suffix}`);
+    await dialog.getByLabel("Email", { exact: true }).fill(`documento.${suffix}@example.test`);
+    const document = dialog.getByLabel(/CPF/);
+    await document.fill("123.456.789-00");
+    await document.press("Tab");
+    await expect(dialog.getByRole("alert")).toHaveText("CPF inválido");
+    await expect(document).toHaveAttribute("aria-invalid", "true");
+    await expect(document).toHaveAttribute("aria-describedby", "cpf-erro");
     fs.mkdirSync("evidence/lote-bugfixes-01a178b3", { recursive: true });
     await page.screenshot({ path: "evidence/lote-bugfixes-01a178b3/documento-invalido-junto-do-campo.png" });
-    // Com o documento inválido o envio fica impedido (#3621): o botão nem aceita o clique.
-    await expect(dialogo.getByRole("button", { name: "Create contact", exact: true })).toBeDisabled();
-    await expect(dialogo.getByRole("alert")).toHaveText("CPF inválido");
+    await expect(dialog.getByRole("button", { name: "Create contact", exact: true })).toBeDisabled();
+    await expect(dialog.getByRole("alert")).toHaveText("CPF inválido");
 
-    await documento.fill("529.982.247-25");
-    await documento.press("Tab");
-    await expect(dialogo.getByRole("alert")).toHaveCount(0);
-    await expect(dialogo.getByRole("button", { name: "Create contact", exact: true })).toBeEnabled();
-    const salvo = page.waitForResponse(
+    await document.fill("529.982.247-25");
+    await document.press("Tab");
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Create contact", exact: true })).toBeEnabled();
+    const saved = page.waitForResponse(
       (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/contacts",
     );
-    await dialogo.getByRole("button", { name: "Create contact", exact: true }).click();
-    const resposta = await salvo;
-    expect(resposta.status()).toBe(201);
-    criados.push(
-      ((await resposta.json()) as { data: { contact: { id: string } } }).data.contact.id,
+    await dialog.getByRole("button", { name: "Create contact", exact: true }).click();
+    const response = await saved;
+    expect(response.status()).toBe(201);
+    createdLocal.push(
+      ((await response.json()) as { data: { contact: { id: string } } }).data.contact.id,
     );
-    await expect(dialogo).not.toBeVisible();
-    // A tentativa inválida não chegou à rota: só o documento corrigido saiu.
-    expect(documentosEnviados).toEqual(["529.982.247-25"]);
+    await expect(dialog).not.toBeVisible();
+    expect(documentsSent).toEqual(["529.982.247-25"]);
 
     await page.getByRole("button", { name: "New contact", exact: true }).click();
-    await dialogo.getByLabel("Name", { exact: true }).fill(`Sem documento ${sufixo}`);
-    await dialogo.getByLabel("Email", { exact: true }).fill(`sem.documento.${sufixo}@example.test`);
-    await dialogo.getByLabel(/CPF/).focus();
-    await dialogo.getByLabel(/CPF/).press("Tab");
-    await expect(dialogo.getByRole("alert")).toHaveCount(0);
-    const salvoSemDocumento = page.waitForResponse(
+    await dialog.getByLabel("Name", { exact: true }).fill(`Sem documento ${suffix}`);
+    await dialog.getByLabel("Email", { exact: true }).fill(`sem.documento.${suffix}@example.test`);
+    await dialog.getByLabel(/CPF/).focus();
+    await dialog.getByLabel(/CPF/).press("Tab");
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    const savedWithoutDocument = page.waitForResponse(
       (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/contacts",
     );
-    await dialogo.getByRole("button", { name: "Create contact", exact: true }).click();
-    const semDocumento = await salvoSemDocumento;
-    expect(semDocumento.status()).toBe(201);
-    criados.push(
-      ((await semDocumento.json()) as { data: { contact: { id: string } } }).data.contact.id,
+    await dialog.getByRole("button", { name: "Create contact", exact: true }).click();
+    const withoutDocument = await savedWithoutDocument;
+    expect(withoutDocument.status()).toBe(201);
+    createdLocal.push(
+      ((await withoutDocument.json()) as { data: { contact: { id: string } } }).data.contact.id,
     );
-    await expect(dialogo).not.toBeVisible();
-    expect(documentosEnviados).toEqual(["529.982.247-25", undefined]);
+    await expect(dialog).not.toBeVisible();
+    expect(documentsSent).toEqual(["529.982.247-25", undefined]);
     await page.screenshot({ path: "evidence/lote-bugfixes-01a178b3/contatos-criados-apos-validacao.png" });
   } finally {
-    for (const id of criados) {
-      const removido = await page.request.delete(`/api/v1/contacts/${id}`);
-      expect(removido.ok(), "limpeza do contato do próprio caso").toBe(true);
+    for (const id of createdLocal) {
+      const removed = await page.request.delete(`/api/v1/contacts/${id}`);
+      expect(removed.ok(), "limpeza do contato do próprio caso").toBe(true);
     }
   }
 });
 
-// Perfil real da organização: a tela e a rota devem concordar fora do Brasil.
-test("documento segue Portugal: CPF brasileiro não passa como NIF", async ({ page }) => {
-  // Até dois TTLs do cache curto (#3696): um para o país novo chegar, outro na limpeza.
+test("document follows Portugal: Brazilian CPF does not pass as NIF", async ({ page }) => {
   test.setTimeout(150_000);
-  const conexao = credenciaisSupabaseDeTeste();
-  const db = createClient(conexao.url, conexao.serviceRole, { auth: { persistSession: false } });
-  const anterior = await db.from("organizations").select("country").eq("id", creds.org_id).single();
-  expect(anterior.error).toBeNull();
-  const alterado = await db.from("organizations").update({ country: "PT" }).eq("id", creds.org_id);
-  expect(alterado.error).toBeNull();
-  let contatoId: string | undefined;
+  const connection = credenciaisSupabaseDeTeste();
+  const db = createClient(connection.url, connection.serviceRole, { auth: { persistSession: false } });
+  const previous = await db.from("organizations").select("country").eq("id", creds.org_id).single();
+  expect(previous.error).toBeNull();
+  const changed = await db.from("organizations").update({ country: "PT" }).eq("id", creds.org_id);
+  expect(changed.error).toBeNull();
+  let contactId: string | undefined;
   try {
     await login(page);
-    const dialogo = page.getByRole("dialog", { name: "New contact", exact: true });
-    const documento = dialogo.getByLabel(/NIF/);
+    const dialog = page.getByRole("dialog", { name: "New contact", exact: true });
+    const document = dialog.getByLabel(/NIF/);
     await esperarEscritaDeFora(async () => {
       await page.goto("/app/contacts");
       await page.getByRole("button", { name: "New contact", exact: true }).click();
-      await expect(documento).toBeVisible({ timeout: 3_000 });
+      await expect(document).toBeVisible({ timeout: 3_000 });
     });
-    await dialogo.getByLabel("Name", { exact: true }).fill(`Documento PT ${sufixo}`);
-    await documento.fill("52998224725");
-    await documento.press("Tab");
-    await expect(dialogo.getByRole("alert")).toHaveText("NIF inválido");
-    await expect(documento).toHaveAttribute("aria-invalid", "true");
-    await documento.fill("123456789");
-    await documento.press("Tab");
-    await expect(dialogo.getByRole("alert")).toHaveCount(0);
-    const salvo = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/contacts");
-    await dialogo.getByRole("button", { name: "Create contact", exact: true }).click();
-    const resposta = await salvo;
-    expect(resposta.status()).toBe(201);
-    contatoId = ((await resposta.json()) as { data: { contact: { id: string } } }).data.contact.id;
-    await expect(dialogo).not.toBeVisible();
+    await dialog.getByLabel("Name", { exact: true }).fill(`Documento PT ${suffix}`);
+    await document.fill("52998224725");
+    await document.press("Tab");
+    await expect(dialog.getByRole("alert")).toHaveText("NIF inválido");
+    await expect(document).toHaveAttribute("aria-invalid", "true");
+    await document.fill("123456789");
+    await document.press("Tab");
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    const saved = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/v1/contacts");
+    await dialog.getByRole("button", { name: "Create contact", exact: true }).click();
+    const response = await saved;
+    expect(response.status()).toBe(201);
+    contactId = ((await response.json()) as { data: { contact: { id: string } } }).data.contact.id;
+    await expect(dialog).not.toBeVisible();
   } finally {
-    if (contatoId) expect((await page.request.delete(`/api/v1/contacts/${contatoId}`)).ok()).toBe(true);
-    expect((await db.from("organizations").update({ country: anterior.data!.country }).eq("id", creds.org_id)).error).toBeNull();
-    // A próxima spec desta conta não pode herdar o "PT" que ficou no cache.
+    if (contactId) expect((await page.request.delete(`/api/v1/contacts/${contactId}`)).ok()).toBe(true);
+    expect((await db.from("organizations").update({ country: previous.data!.country }).eq("id", creds.org_id)).error).toBeNull();
     await esperarCacheCurtoVencer();
   }
 });

@@ -28,24 +28,24 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 const FN = "fn_expurgar_traco_do_turno_vencido";
-const RAIZ = join(__dirname, "..", "..");
-const BASELINE = readFileSync(join(RAIZ, "supabase", "baseline.sql"), "utf8");
+const ROOT = join(__dirname, "..", "..");
+const BASELINE = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
 const MIGRATION = readFileSync(
-  join(RAIZ, "supabase", "migrations", "20261027013000_9021_o_traco_do_turno_tem_prazo.sql"),
+  join(ROOT, "supabase", "migrations", "20261027013000_9021_o_traco_do_turno_tem_prazo.sql"),
   "utf8",
 );
-const CRON = readFileSync(join(RAIZ, "app", "api", "v1", "cron", "data-retention", "route.ts"), "utf8");
+const CRON = readFileSync(join(ROOT, "app", "api", "v1", "cron", "data-retention", "route.ts"), "utf8");
 
-function bancoGravador(devolve: Record<string, number[]> = {}): {
+function databaseGravador(returns: Record<string, number[]> = {}): {
   db: PodaDb;
   chamadas: { nome: string; dias: number; limite: number }[];
 } {
-  const chamadas: { nome: string; dias: number; limite: number }[] = [];
-  const restante = Object.fromEntries(Object.entries(devolve).map(([k, v]) => [k, [...v]]));
+  const calls: { nome: string; dias: number; limite: number }[] = [];
+  const remaining = Object.fromEntries(Object.entries(returns).map(([k, v]) => [k, [...v]]));
   const db: PodaDb = {
-    async rpc(nome, args) {
-      chamadas.push({ nome, dias: args.p_retencao_dias, limite: args.p_limite });
-      return { data: restante[nome]?.shift() ?? 0, error: null };
+    async rpc(name, args) {
+      calls.push({ nome: name, dias: args.p_retencao_dias, limite: args.p_limite });
+      return { data: remaining[name]?.shift() ?? 0, error: null };
     },
     async apagarRascunhos() {
       return { data: 0, error: null };
@@ -54,97 +54,97 @@ function bancoGravador(devolve: Record<string, number[]> = {}): {
       return { data: { vencidas: 0, orfas: 0 }, error: null };
     },
   };
-  return { db, chamadas };
+  return { db, chamadas: calls };
 }
 
-const daPodaDoTraco = (chamadas: { nome: string; dias: number; limite: number }[]) =>
-  chamadas.filter((c) => c.nome === FN);
+const ofPodaDoTraco = (calls: { nome: string; dias: number; limite: number }[]) =>
+  calls.filter((c) => c.nome === FN);
 
-describe("o cron drena o traço do turno com o prazo da telemetria da IA", () => {
-  it("sem knob, uma chamada com o padrão da telemetria e o lote do laço", async () => {
-    const { db, chamadas } = bancoGravador();
+describe("cron drains shift trace with AI telemetry deadline", () => {
+  it("without knob, a call with telemetry pattern and loop lot", async () => {
+    const { db, chamadas: calls } = databaseGravador();
     const r = await podarHistorico(db, {});
 
-    expect(daPodaDoTraco(chamadas)).toEqual([
+    expect(ofPodaDoTraco(calls)).toEqual([
       { nome: FN, dias: RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO, limite: TAMANHO_DO_LOTE },
     ]);
     expect(r.retencao_traco_dias).toBe(RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO);
   });
 
-  it("o knob da telemetria move as DUAS podas — o traço não tem janela própria", async () => {
-    const { db, chamadas } = bancoGravador();
+  it("the telemetry knob moves BOTH prunings — the trace does not have its own window", async () => {
+    const { db, chamadas: calls } = databaseGravador();
     const r = await podarHistorico(db, { AI_TELEMETRY_RETENTION_DAYS: "500" });
 
-    expect(daPodaDoTraco(chamadas)[0]?.dias).toBe(500);
-    expect(chamadas.find((c) => c.nome === "fn_expurgar_telemetria_de_ia_vencida")?.dias).toBe(500);
+    expect(ofPodaDoTraco(calls)[0]?.dias).toBe(500);
+    expect(calls.find((c) => c.nome === "fn_expurgar_telemetria_de_ia_vencida")?.dias).toBe(500);
     expect(r.retencao_traco_dias).toBe(500);
   });
 
-  it("knob abaixo do piso é elevado, com aviso nomeando a chave", async () => {
-    const { db, chamadas } = bancoGravador();
+  it("knob below the floor is raised, with notice naming the key", async () => {
+    const { db, chamadas: calls } = databaseGravador();
     const r = await podarHistorico(db, { AI_TELEMETRY_RETENTION_DAYS: "1" });
 
-    expect(daPodaDoTraco(chamadas)[0]?.dias).toBe(RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO);
+    expect(ofPodaDoTraco(calls)[0]?.dias).toBe(RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO);
     expect(r.avisos).toEqual([expect.stringContaining("AI_TELEMETRY_RETENTION_DAYS")]);
   });
 
-  it("drena em lotes: lote cheio pede outro, lote incompleto para", async () => {
-    const { db, chamadas } = bancoGravador({ [FN]: [TAMANHO_DO_LOTE, 3] });
+  it("drains in batches: full batch asks for another, incomplete batch for", async () => {
+    const { db, chamadas: calls } = databaseGravador({ [FN]: [TAMANHO_DO_LOTE, 3] });
     const r = await podarHistorico(db, {});
 
-    expect(daPodaDoTraco(chamadas)).toHaveLength(2);
+    expect(ofPodaDoTraco(calls)).toHaveLength(2);
     expect(r.tracos_apagados).toBe(TAMANHO_DO_LOTE + 3);
     expect(r.lotes_tracos).toBe(2);
     expect(r.tracos_tem_resto).toBe(false);
   });
 
-  it("a falha da poda do traço é NOMEADA e não derruba as irmãs", async () => {
-    const { db, chamadas } = bancoGravador();
+  it("dash pruning failure is NAMED and does not drop sisters", async () => {
+    const { db, chamadas: calls } = databaseGravador();
     const original = db.rpc.bind(db);
-    db.rpc = async (nome, args) => {
-      if (nome === FN) return { data: null, error: { message: "permission denied" } };
-      return original(nome, args);
+    db.rpc = async (name, args) => {
+      if (name === FN) return { data: null, error: { message: "permission denied" } };
+      return original(name, args);
     };
 
     const r = await podarHistorico(db, {});
     expect(r.falhas).toEqual([expect.stringContaining(FN)]);
-    // As outras podas seguiram: o traço não é o dia inteiro.
-    expect(chamadas.some((c) => c.nome === "fn_expurgar_telemetria_de_ia_vencida")).toBe(true);
+
+    expect(calls.some((c) => c.nome === "fn_expurgar_telemetria_de_ia_vencida")).toBe(true);
   });
 });
 
-describe("rodada que só apagou traço ainda audita", () => {
-  it("tracos_apagados > 0 → houve efeito", async () => {
-    const { db } = bancoGravador({ [FN]: [7] });
+describe("round that only erased trace still audit", () => {
+  it("traces_deleted > 0 → there was an effect", async () => {
+    const { db } = databaseGravador({ [FN]: [7] });
     const r = await podarHistorico(db, {});
     expect(r.tracos_apagados).toBe(7);
     expect(houveEfeito(r)).toBe(true);
   });
 
-  it("nada apagado → sem efeito (a outra direção)", async () => {
-    const { db } = bancoGravador();
+  it("nothing erased → no effect (the other direction)", async () => {
+    const { db } = databaseGravador();
     expect(houveEfeito(await podarHistorico(db, {}))).toBe(false);
   });
 });
 
-describe("o SQL do traço: forma da família e mesmos números do TypeScript", () => {
-  function corpo(fonte: string): string {
-    const i = fonte.lastIndexOf(`create or replace function public.${FN}(`);
+describe("dash SQL: family form and same numbers as TypeScript", () => {
+  function body(source: string): string {
+    const i = source.lastIndexOf(`create or replace function public.${FN}(`);
     expect(i, `INSTRUMENTO: ${FN} ausente`).toBeGreaterThan(-1);
-    return fonte.slice(i, fonte.indexOf("$$;", i));
+    return source.slice(i, source.indexOf("$$;", i));
   }
 
-  it("o corpo do baseline é o MESMO da migration 9021", () => {
-    // O kit aplica só o baseline; o Supabase CLI, só a migration. Corpos
-    // divergentes = clone e instalação nova podando com regras diferentes.
-    expect(corpo(BASELINE)).toBe(corpo(MIGRATION));
+  it("the baseline body is the SAME as migration 9021", () => {
+
+
+    expect(body(BASELINE)).toBe(body(MIGRATION));
   });
 
-  it("é definer, sem seletor de linha, e o piso mora no corpo", () => {
-    const c = corpo(BASELINE);
+  it("is set, without line selector, and the floor lives in the body", () => {
+    const c = body(BASELINE);
     expect(c).toContain("security definer");
     expect(c).toContain("set search_path = public, pg_temp");
-    // A assinatura: só idade e lote, nenhum parâmetro de organização/contato/id.
+
     expect(c).toMatch(
       new RegExp(
         `create or replace function public\\.${FN}\\(\\s*p_retencao_dias int default null,\\s*p_limite int default null\\s*\\)`,
@@ -155,16 +155,16 @@ describe("o SQL do traço: forma da família e mesmos números do TypeScript", (
     expect(c).toContain("limit v_limite");
   });
 
-  it("revogada das duas origens e concedida só ao servidor, nos DOIS artefatos", () => {
-    for (const fonte of [BASELINE, MIGRATION]) {
-      expect(fonte).toContain(
+  it("revoked from both origins and granted only to the server, in BOTH artifacts", () => {
+    for (const source of [BASELINE, MIGRATION]) {
+      expect(source).toContain(
         `revoke execute on function public.${FN}(int,int) from public, anon, authenticated;`,
       );
-      expect(fonte).toContain(`grant  execute on function public.${FN}(int,int) to service_role;`);
+      expect(source).toContain(`grant  execute on function public.${FN}(int,int) to service_role;`);
     }
   });
 
-  it("o cron chama pela união do laço e o nome está nela", () => {
+  it("cron calls for the union of the loop and the name is in it", () => {
     expect(CRON).toContain(`"${FN}"`);
     expect(CRON).toMatch(
       new RegExp(`executarDreno\\(falhas, "${FN}", \\(\\) => drenar\\(db, "${FN}", telemetriaDeIa\\.dias\\)`),

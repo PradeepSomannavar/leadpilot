@@ -1,64 +1,64 @@
 import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const rede = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn() }));
-vi.mock("@/lib/api/client", () => ({ apiClient: rede }));
+const network = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn() }));
+vi.mock("@/lib/api/client", () => ({ apiClient: network }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { VozDoAgente } from "@/app/app/ai/agents/[id]/_components/VozDoAgente";
 import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 
-function adiada<T>() {
-  let resolver!: (v: T) => void;
-  let rejeitar!: (e: unknown) => void;
-  const promessa = new Promise<T>((res, rej) => {
-    resolver = res;
-    rejeitar = rej;
+function postponed<T>() {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((response, rej) => {
+    resolve = response;
+    reject = rej;
   });
-  return { promessa, resolver, rejeitar };
+  return { promessa: promise, resolver: resolve, rejeitar: reject };
 }
 
-const janela = globalThis.window;
+const window = globalThis.window;
 afterEach(() => {
-  Reflect.set(globalThis, "window", janela);
+  Reflect.set(globalThis, "window", window);
 });
 
-async function respostaDepoisDeDesmontar(chegar: (g: ReturnType<typeof adiada<unknown>>) => void) {
-  const get = adiada<unknown>();
-  rede.get.mockReturnValueOnce(get.promessa);
-  const rejeicoes: unknown[] = [];
-  const coletar = (motivo: unknown) => rejeicoes.push(motivo);
+async function answerAfterOfDesmontar(arrive: (g: ReturnType<typeof postponed<unknown>>) => void) {
+  const get = postponed<unknown>();
+  network.get.mockReturnValueOnce(get.promessa);
+  const rejections: unknown[] = [];
+  const coletar = (reason: unknown) => rejections.push(reason);
   process.on("unhandledRejection", coletar);
   try {
     const { unmount } = render(<VozDoAgente agentId="44444444-4444-4444-8444-444444444444" />);
-    expect(rede.get).toHaveBeenCalledWith("/api/v1/ai/voz");
+    expect(network.get).toHaveBeenCalledWith("/api/v1/ai/voz");
     unmount();
     Reflect.deleteProperty(globalThis, "window");
-    chegar(get);
-    // Duas voltas de macrotarefa: o `finally` roda e o Node emite a rejeição.
+    arrive(get);
+
     await new Promise((r) => setTimeout(r, 0));
     await new Promise((r) => setTimeout(r, 0));
   } finally {
     process.off("unhandledRejection", coletar);
   }
-  return rejeicoes;
+  return rejections;
 }
 
-describe("VozDoAgente depois de desmontar (verify da 1.108.0)", () => {
-  it("resposta de sucesso que chega depois da desmontagem não vira rejeição não tratada", async () => {
-    const rejeicoes = await respostaDepoisDeDesmontar((g) =>
+describe("VozDoAgente after dismantling (verify 1.108.0)", () => {
+  it("successful response that arrives after disassembly does not become untreated rejection", async () => {
+    const rejections = await answerAfterOfDesmontar((g) =>
       g.resolver({ data: { voiceId: "voz-org", vozesDisponiveis: ["voz-org", "outra"] } }),
     );
-    expect(rejeicoes.map(String)).toEqual([]);
+    expect(rejections.map(String)).toEqual([]);
   });
 
-  it("falha que chega depois da desmontagem também não", async () => {
-    const rejeicoes = await respostaDepoisDeDesmontar((g) => g.rejeitar(new Error("rede caiu")));
-    expect(rejeicoes.map(String)).toEqual([]);
+  it("failure that arrives after disassembly also does not", async () => {
+    const rejections = await answerAfterOfDesmontar((g) => g.rejeitar(new Error("rede caiu")));
+    expect(rejections.map(String)).toEqual([]);
   });
 
-  it("a resposta que chega ANTES do desmonte continua preenchendo o cartão", async () => {
-    rede.get.mockReturnValueOnce(
+  it("the answer that arrives BEFORE dismantling continues to fill the card", async () => {
+    network.get.mockReturnValueOnce(
       Promise.resolve({ data: { voiceId: "voz-org", vozesDisponiveis: ["voz-a"] } }),
     );
     const { unmount } = render(

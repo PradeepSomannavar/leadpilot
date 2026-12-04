@@ -8,8 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-// Isola o handler do gate de suporte (autoridade própria testada em
-// lib/impersonate/support.test.ts) — nenhum teste aqui exercita acompanhamento.
+
+// lib/impersonate/support.test.ts) — no test here exercises tracking.
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/instalacao/modulos", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
@@ -17,23 +17,23 @@ vi.mock("@/lib/instalacao/modulos", async (orig) => ({
 }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const ORG_DE_FORA = "99999999-9999-4999-8999-999999999999";
+const ORG_OF_OUT = "99999999-9999-4999-8999-999999999999";
 const USER = "11111111-1111-4111-8111-111111111111";
 const CONTACT = "55555555-5555-4555-8555-555555555555";
 const APPOINTMENT = "44444444-4444-4444-8444-444444444444";
 const PAYMENT = "66666666-6666-4666-8666-666666666666";
-const NUMERO = 42;
+const NUMBER = 42;
 
-interface MundoOpts {
-  /** `organizations.currency` lido por `moedaDaOrganizacao`. Default: "BRL". */
+interface WorldOpts {
+
   moedaDaOrganizacao?: string;
 }
 
-let insercoes: Record<string, Array<Record<string, unknown>>> = {};
+let insertions: Record<string, Array<Record<string, unknown>>> = {};
 
-function montarMundo(opts: MundoOpts = {}) {
-  const moedaDaOrg = opts.moedaDaOrganizacao ?? "BRL";
-  insercoes = {};
+function buildWorld(opts: WorldOpts = {}) {
+  const moedaOfOrg = opts.moedaDaOrganizacao ?? "BRL";
+  insertions = {};
 
   vi.mocked(requireRole).mockImplementation(
     async () =>
@@ -44,7 +44,7 @@ function montarMundo(opts: MundoOpts = {}) {
       }) as never,
   );
 
-  const AGENDAMENTOS = [
+  const APPOINTMENTS = [
     {
       id: APPOINTMENT,
       title: "Corte",
@@ -55,106 +55,106 @@ function montarMundo(opts: MundoOpts = {}) {
     },
   ];
 
-  const from = (tabela: string) => {
-    const cadeia: Record<string, unknown> = {};
+  const from = (table: string) => {
+    const chain: Record<string, unknown> = {};
 
-    cadeia.select = () => cadeia;
-    cadeia.order = () => cadeia;
-    cadeia.limit = () => cadeia;
-    cadeia.eq = () => cadeia;
-    cadeia.in = () => cadeia;
-    cadeia.neq = () => cadeia;
+    chain.select = () => chain;
+    chain.order = () => chain;
+    chain.limit = () => chain;
+    chain.eq = () => chain;
+    chain.in = () => chain;
+    chain.neq = () => chain;
 
-    cadeia.insert = (linha: Record<string, unknown>) => {
-      (insercoes[tabela] ??= []).push(linha);
-      const inserido = { id: `venda-${insercoes[tabela]!.length}`, number: NUMERO, status: "open" };
+    chain.insert = (row: Record<string, unknown>) => {
+      (insertions[table] ??= []).push(row);
+      const inserido = { id: `venda-${insertions[table]!.length}`, number: NUMBER, status: "open" };
       const elo: Record<string, unknown> = {
         select: () => elo,
         single: async () => ({ data: inserido, error: null }),
         maybeSingle: async () => ({ data: inserido, error: null }),
       };
-      // O insert também resolve ao ser `await`ado: o faturar-lote espera
-      // `sale_items` direto, sem `.single()`.
+
+
       elo.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) =>
         Promise.resolve({ data: inserido, error: null }).then(resolve, reject);
       return elo;
     };
-    cadeia.maybeSingle = async () =>
-      tabela === "organizations"
-        ? // D11 — `moedaDaOrganizacao` lê `currency` com `maybeSingle`.
-          { data: { currency: moedaDaOrg }, error: null }
+    chain.maybeSingle = async () =>
+      table === "organizations"
+        ?
+          { data: { currency: moedaOfOrg }, error: null }
         : { data: null, error: null };
-    cadeia.single = async () => ({ data: null, error: null });
-    cadeia.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) =>
-      Promise.resolve({ data: tabela === "calendar_appointments" ? AGENDAMENTOS : [], error: null }).then(
+    chain.single = async () => ({ data: null, error: null });
+    chain.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) =>
+      Promise.resolve({ data: table === "calendar_appointments" ? APPOINTMENTS : [], error: null }).then(
         resolve,
         reject,
       );
-    return cadeia;
+    return chain;
   };
 
   const rpc = async (fn: string) =>
-    fn === "fn_finalizar_comanda" ? { data: null, error: null } : { data: NUMERO, error: null };
+    fn === "fn_finalizar_comanda" ? { data: null, error: null } : { data: NUMBER, error: null };
 
   vi.mocked(createClient).mockResolvedValue({ from, rpc } as never);
 }
 
-function pedido(url: string, corpo: Record<string, unknown>): NextRequest {
+function order(url: string, body: Record<string, unknown>): NextRequest {
   return new NextRequest(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
-const CORPO_COMANDA = "http://localhost/api/v1/financeiro/comandas";
-const CORPO_LOTE = "http://localhost/api/v1/financeiro/comandas/faturar-lote";
-const LOTE = { appointment_ids: [APPOINTMENT], payment_method_id: PAYMENT };
+const BODY_COMMANDS = "http://localhost/api/v1/financeiro/comandas";
+const BODY_BATCH = "http://localhost/api/v1/financeiro/comandas/faturar-lote";
+const BATCH = { appointment_ids: [APPOINTMENT], payment_method_id: PAYMENT };
 
-/** A última linha de `sales` que saiu da rota sob teste. */
-function comandaGravada(): Record<string, unknown> {
-  const linhas = insercoes["sales"] ?? [];
-  expect(linhas.length, "a rota não inseriu nenhuma linha em sales").toBeGreaterThan(0);
-  return linhas[linhas.length - 1]!;
+
+function commandsRecorded(): Record<string, unknown> {
+  const rows = insertions["sales"] ?? [];
+  expect(rows.length, "a rota não inseriu nenhuma linha em sales").toBeGreaterThan(0);
+  return rows[rows.length - 1]!;
 }
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("POST /api/v1/financeiro/comandas", () => {
-  it("a comanda nasce em EUR quando a organização é em euro", async () => {
-    montarMundo({ moedaDaOrganizacao: "EUR" });
+describe("POST /api/v1/financieiro/comandas", () => {
+  it("the command is born in EUR when the organization is in euro", async () => {
+    buildWorld({ moedaDaOrganizacao: "EUR" });
     const { POST } = await import("@/app/api/v1/financeiro/comandas/route");
 
-    const res = await POST(pedido(CORPO_COMANDA, { contact_id: CONTACT }));
+    const response = await POST(order(BODY_COMMANDS, { contact_id: CONTACT }));
 
-    expect(res.status).toBe(200);
-    expect(comandaGravada().currency).toBe("EUR");
+    expect(response.status).toBe(200);
+    expect(commandsRecorded().currency).toBe("EUR");
   });
 
-  it("organização em BRL continua nascendo em BRL — nada muda", async () => {
-    montarMundo({ moedaDaOrganizacao: "BRL" });
+  it("organization in BRL continues to be born in BRL — nothing changes", async () => {
+    buildWorld({ moedaDaOrganizacao: "BRL" });
     const { POST } = await import("@/app/api/v1/financeiro/comandas/route");
 
-    const res = await POST(pedido(CORPO_COMANDA, { contact_id: CONTACT }));
+    const response = await POST(order(BODY_COMMANDS, { contact_id: CONTACT }));
 
-    expect(res.status).toBe(200);
-    expect(comandaGravada().currency).toBe("BRL");
+    expect(response.status).toBe(200);
+    expect(commandsRecorded().currency).toBe("BRL");
   });
 
-  it("currency e organization_id vindos do corpo são descartados", async () => {
-    montarMundo({ moedaDaOrganizacao: "EUR" });
+  it("currency and organization_id coming from the body are discarded", async () => {
+    buildWorld({ moedaDaOrganizacao: "EUR" });
     const { POST } = await import("@/app/api/v1/financeiro/comandas/route");
 
-    const res = await POST(
-      pedido(CORPO_COMANDA, { contact_id: CONTACT, currency: "USD", organization_id: ORG_DE_FORA }),
+    const response = await POST(
+      order(BODY_COMMANDS, { contact_id: CONTACT, currency: "USD", organization_id: ORG_OF_OUT }),
     );
 
-    expect(res.status).toBe(200);
-    const linha = comandaGravada();
-    expect(linha.currency).toBe("EUR");
-    expect(linha.organization_id).toBe(ORG);
-    // O padrão das rotas vizinhas (products, proposals): o schema NEM declara o
-    // campo, então o Zod o descarta antes de qualquer escrita.
+    expect(response.status).toBe(200);
+    const row = commandsRecorded();
+    expect(row.currency).toBe("EUR");
+    expect(row.organization_id).toBe(ORG);
+
+
     const { success, data } = abrirComandaSchema.safeParse({
       contact_id: CONTACT,
       currency: "USD",
@@ -164,36 +164,36 @@ describe("POST /api/v1/financeiro/comandas", () => {
   });
 });
 
-describe("POST /api/v1/financeiro/comandas/faturar-lote", () => {
-  it("a comanda do lote nasce em EUR quando a organização é em euro", async () => {
-    montarMundo({ moedaDaOrganizacao: "EUR" });
+describe("POST /api/v1/financieiro/comandas/invoicing-lot", () => {
+  it("the lot command is born in EUR when the organization is in euro", async () => {
+    buildWorld({ moedaDaOrganizacao: "EUR" });
     const { POST } = await import("@/app/api/v1/financeiro/comandas/faturar-lote/route");
 
-    const res = await POST(pedido(CORPO_LOTE, LOTE));
+    const response = await POST(order(BODY_BATCH, BATCH));
 
-    expect(res.status).toBe(200);
-    expect(comandaGravada().currency).toBe("EUR");
+    expect(response.status).toBe(200);
+    expect(commandsRecorded().currency).toBe("EUR");
   });
 
-  it("organização em BRL continua nascendo em BRL — nada muda", async () => {
-    montarMundo({ moedaDaOrganizacao: "BRL" });
+  it("organization in BRL continues to be born in BRL — nothing changes", async () => {
+    buildWorld({ moedaDaOrganizacao: "BRL" });
     const { POST } = await import("@/app/api/v1/financeiro/comandas/faturar-lote/route");
 
-    const res = await POST(pedido(CORPO_LOTE, LOTE));
+    const response = await POST(order(BODY_BATCH, BATCH));
 
-    expect(res.status).toBe(200);
-    expect(comandaGravada().currency).toBe("BRL");
+    expect(response.status).toBe(200);
+    expect(commandsRecorded().currency).toBe("BRL");
   });
 
-  it("currency e organization_id vindos do corpo são descartados", async () => {
-    montarMundo({ moedaDaOrganizacao: "EUR" });
+  it("currency and organization_id coming from the body are discarded", async () => {
+    buildWorld({ moedaDaOrganizacao: "EUR" });
     const { POST } = await import("@/app/api/v1/financeiro/comandas/faturar-lote/route");
 
-    const res = await POST(pedido(CORPO_LOTE, { ...LOTE, currency: "USD", organization_id: ORG_DE_FORA }));
+    const response = await POST(order(BODY_BATCH, { ...BATCH, currency: "USD", organization_id: ORG_OF_OUT }));
 
-    expect(res.status).toBe(200);
-    const linha = comandaGravada();
-    expect(linha.currency).toBe("EUR");
-    expect(linha.organization_id).toBe(ORG);
+    expect(response.status).toBe(200);
+    const row = commandsRecorded();
+    expect(row.currency).toBe("EUR");
+    expect(row.organization_id).toBe(ORG);
   });
 });

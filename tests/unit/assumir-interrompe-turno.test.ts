@@ -26,41 +26,41 @@ const job = {
   claim_acquired_at: "2026-10-07T17:00:00.123456Z",
   payload: { service_boundary: boundary },
 } as unknown as JobRow;
-function mundo() {
-  let vigente = true;
+function world() {
+  let current = true;
   const db = {
     query: vi.fn(async (sql: string) => ({
-      rows: [sql.includes("from job_queue") ? { current: vigente } : boundary],
+      rows: [sql.includes("from job_queue") ? { current: current } : boundary],
     })),
   } as unknown as Queryable;
   return {
     db,
     assumir: () => {
-      vigente = false;
+      current = false;
     },
     devolver: () => {
-      /* liberar a conversa não reabre o job */
+
     },
   };
 }
-describe("o turno perde comando quando humano assume", () => {
+describe("shift loses command when human takes over", () => {
   it.each(["crm_book_appointment", "crm_update_lead", "send_message"])(
-    "assumir antes de %s impede o efeito",
+    "taking over before %s prevents the effect",
     async (name) => {
-      const m = mundo();
-      const efeito = vi.fn(async () => ({ ok: true }));
+      const m = world();
+      const effect = vi.fn(async () => ({ ok: true }));
       await withServiceJob(m.db, job, async () => {
-        const tools = guardServiceTools({ [name]: { inputSchema: {} as never, execute: efeito } });
+        const tools = guardServiceTools({ [name]: { inputSchema: {} as never, execute: effect } });
         m.assumir();
         await expect(tools![name]!.execute!({}, {} as never)).rejects.toThrow(
           "service_boundary_stale",
         );
       });
-      expect(efeito).not.toHaveBeenCalled();
+      expect(effect).not.toHaveBeenCalled();
     },
   );
-  it("assumir e devolver não ressuscita o turno antigo nem um retry", async () => {
-    const m = mundo();
+  it("assume and return does not resurrect the old shift or a retry", async () => {
+    const m = world();
     await withServiceJob(m.db, job, async () => {
       m.assumir();
       m.devolver();
@@ -70,18 +70,18 @@ describe("o turno perde comando quando humano assume", () => {
       "service_boundary_stale",
     );
   });
-  it("tomada durante espera da ferramenta veta na guarda final, sem desfazer o anterior", async () => {
-    const m = mundo();
-    let escritos = 0;
+  it("taken while waiting for the veto tool in the final guard, without undoing the previous", async () => {
+    const m = world();
+    let written = 0;
     await withServiceJob(m.db, job, async () => {
       const tools = guardServiceTools({
         reservar: {
           inputSchema: {} as never,
           execute: async () => {
-            escritos++; // efeito já concluído antes da tomada continua existindo
+            written++;
             await Promise.resolve().then(m.assumir);
-            await guardServiceEffect(); // o handler relê depois da consulta demorada
-            escritos++;
+            await guardServiceEffect();
+            written++;
           },
         },
       });
@@ -89,26 +89,26 @@ describe("o turno perde comando quando humano assume", () => {
         "service_boundary_stale",
       );
     });
-    expect(escritos).toBe(1);
+    expect(written).toBe(1);
   });
-  it("handoff do próprio turno mantém lease e seus registros podem concluir", async () => {
-    const m = mundo();
+  it("own turn's handoff maintains lease and its records can complete", async () => {
+    const m = world();
     await withServiceJob(m.db, job, async () => {
       await guardServiceEffect();
       await guardServiceEffect();
     });
   });
   it.each(["transactional_delivery", "approved_reply", "operator_turn"] as const)(
-    "não vence autoridade independente: %s",
+    "does not win independent authority: %s",
     async (kind) => {
-      const m = mundo();
+      const m = world();
       m.assumir();
       await expect(requireCurrentAutonomousTurn(m.db, { ...job, kind })).resolves.toBeUndefined();
       expect(m.db.query).not.toHaveBeenCalled();
     },
   );
-  it("não admite lease ausente nem recompõe aquisição com o estado atual", async () => {
-    const m = mundo();
+  it("does not admit missing lease nor recompose acquisition with the current state", async () => {
+    const m = world();
     await expect(
       requireCurrentAutonomousTurn(m.db, { ...job, claim_acquired_at: undefined }),
     ).rejects.toThrow("service_boundary_stale");

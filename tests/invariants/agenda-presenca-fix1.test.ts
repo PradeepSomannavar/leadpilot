@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, expect, it, vi } from "vitest";
-import { criarOrigemDeFollowup } from "./followup-service-origin";
+import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
 import { assertAgendaEffectPg } from "@/lib/agenda/efeito";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { completeTurnForEnrollment, createPgAdminClient } from "@/lib/followup/turn-bridge";
@@ -31,7 +31,7 @@ async function fixture() {
       [org],
     )
   ).rows[0].id;
-  const boundary = await criarOrigemDeFollowup(pool, org, contact);
+  const boundary = await createOrigemDeFollowup(pool, org, contact);
   const graph = {
     nodes: [
       {
@@ -92,7 +92,7 @@ async function fixture() {
   ).rows[0].id;
   return { org, contact, enr, job };
 }
-it("reaper e reclaim do mesmo worker não reautorizam transporte/callback/settle antigos", async () => {
+it("reaper and reclaim of the same worker do not reauthorize old transport/callback/settle", async () => {
   const f = await fixture();
   const claim = async (old: boolean) =>
     claimOfJob(
@@ -140,7 +140,7 @@ it("reaper e reclaim do mesmo worker não reautorizam transporte/callback/settle
       original,
     ),
   ).rejects.toBeInstanceOf(StaleServiceBoundaryError);
-  // A RPC atômica também recusa, mesmo se o caller tiver lido a revisão NOVA.
+
   const revision = (
     await pool.query("select revision from followup_enrollments where id=$1", [f.enr])
   ).rows[0].revision;
@@ -213,7 +213,7 @@ it("reaper e reclaim do mesmo worker não reautorizam transporte/callback/settle
     ).rows[0].n,
   ).toBe(1);
 });
-it("aquisição com microssegundos exige valor completo e ACL é service-only", async () => {
+it("microsecond acquisition requires full value and ACL is service-only", async () => {
   const f = await fixture();
   const row = (
     await pool.query(
@@ -252,7 +252,7 @@ it("aquisição com microssegundos exige valor completo e ACL é service-only", 
     f.job,
   ]);
 });
-it("recibo aceito sobrevive à falha do callback e nova instância não repete transporte", async () => {
+it("accepted receipt survives callback failure and new instance does not repeat transport", async () => {
   const f = await fixture();
   const input = { tenantId: f.org, leadId: f.contact, jobId: f.job, seq: 1, body: "Resume" };
   const send = vi.fn(async (key: string, id: string) => {

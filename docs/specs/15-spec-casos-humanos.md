@@ -1,45 +1,45 @@
-# Spec 15 — Casos Humanos (loop assíncrono IA↔humano)
+# Spec 15 — Human Cases (AI↔human asynchronous loop)
 
-> **Status:** design aprovado (brainstorming 2026-07-23). Pré-implementação.
-> **Épico alvo:** `feat/inbox-multimodal` (ou épico próprio "human-cases").
-> **Runtime:** `lib/agent-engine/` (harness 24/7). **NÃO** o runtime nativo `lib/ai/runtime/`.
-
----
-
-## 1. Problema e enquadramento
-
-O lead traz um problema que a IA **não consegue resolver sozinha** (liberar acesso, corrigir algo num sistema externo, uma decisão que exige uma pessoa). Hoje o único caminho é o **handoff**: o humano assume a conversa inteira e o bot silencia pra sempre (`conversations.bot_silenced_until='infinity'`). Isso tira a IA de cena.
-
-O **Caso Humano** é um conceito **novo e paralelo** ao handoff:
-
-- **Handoff (existente, intocado):** humano **assume a conversa**; bot silencia. Via de mão única. `lib/ai/handoff/` + `bot_silenced_until`.
-- **Caso Humano (esta spec):** a IA **continua dona da conversa com o lead** e **delega uma _tarefa_ a um humano de retaguarda**. O humano **não fala com o lead** — fala **com a IA**. A IA recebe a resposta do humano e repassa/continua com o lead. Loop assíncrono bidirecional, IA como front-end, humano como recurso de back-office.
-
-### Requisito crítico (o que mais importa)
-O risco central não é a mecânica — é **a IA não usar a ferramenta quando devia**: esquecer, alucinar que "vai chamar um humano" e não chamar, ou prometer ao lead algo que exige humano sem abrir o caso. A spec trata isso como requisito de primeira classe (§6), não como detalhe.
+> **Status:** design approved (brainstorming 2026-07-23). Pre-implementation.
+> **Target epic:** `feat/inbox-multimodal` (or own "human-cases" epic).
+> **Runtime:** `lib/agent-engine/` (harness 24/7). **NOT** the native runtime `lib/ai/runtime/`.
 
 ---
 
-## 2. Princípio de reuso (não inventar maquinaria)
+## 1. Problem and framework
 
-O loop humano↔IA é o **loop de follow-up de cabeça pra baixo**: em vez do *tempo* reinjetar um turno (`followup_turn`), é o *humano* que reinjeta (`case_reply_turn`). Mesma `job_queue`, mesma técnica de re-entrada temporal (`buildTemporalBlock`), mesmo cron pro follow-up com o lead.
+The lead brings a problem that AI **cannot solve alone** (allowing access, correcting something in an external system, a decision that requires a person). Today the only way is **handoff**: the human takes over the entire conversation and the bot silences it forever (`conversations.bot_silenced_until='infinity'`). This takes the AI out of the picture.
 
-| Peça existente | Papel no Caso Humano |
+The **Human Case** is a **new and parallel** concept to the handoff:
+
+- **Handoff (existing, untouched):** human **takes over the conversation**; bot silences. One-way street. `lib/ai/handoff/` + `bot_silenced_until`.
+- **Human Case (this spec):** the AI **continues to own the conversation with the lead** and **delegates a _task_ to a back-up human**. The human **doesn’t talk to the lead** — it talks **to the AI**. The AI receives the response from the human and forwards/continues with the lead. Bidirectional asynchronous loop, AI as front-end, human as back-office resource.
+
+### Critical requirement (what matters most)
+The central risk is not the mechanics — it is **the AI not using the tool when it should**: forgetting, hallucinating that it is "going to call a human" and not calling, or promising the lead something that requires a human without opening the case. The spec treats this as a first-class requirement (§6), not a detail.
+
+---
+
+## 2. Reuse principle (do not invent machinery)
+
+The human↔AI loop is the **upside-down follow-up loop**: instead of *time* reinjecting a turn (`followup_turn`), it is the *human* that reinjects (`case_reply_turn`). Same `job_queue`, same temporal re-entry technique (`buildTemporalBlock`), same cron for follow-up with the lead.
+
+| Existing part | Role in the Human Case |
 |---|---|
-| `job_queue` (kinds `inbound_turn`/`followup_turn`) — `lib/agent-engine/agent/*`, migration 0050 | + novo kind `case_reply_turn` |
-| `followup-turn.ts` / `buildTemporalBlock` | molde do handler de re-entrada do humano |
-| `schedule_followup` + cron (`cron/scheduler.ts`, `cron_jobs`) | follow-up com o lead quando o caso está `awaiting_lead` |
+| `job_queue` (kinds `inbound_turn`/`followup_turn`) — `lib/agent-engine/agent/*`, migration 0050 | + new kind `case_reply_turn` |
+| `followup-turn.ts` / `buildTemporalBlock` | human re-entry handler template |
+| `schedule_followup` + cron (`cron/scheduler.ts`, `cron_jobs`) | follow-up with the lead when the case is `awaiting_lead` |
 | `cancelPendingCronsForLead` (`scheduler.ts:123`) | cancelar follow-ups ao resolver/escalar/opt-out |
-| `guardrails/promise/` | guardrail anti-alucinação no outbound (§6) |
-| Padrão das 7 tools nativas (`inbound-turn.ts` `AGENT_TOOL_DEFS`/`rawTools`) | as 2 tools novas seguem o mesmo padrão (description-ensina + erro-como-ensino) |
-| `ai_agent_versions.tool_ids[]` / flags + tela `app/app/ai/agents/[id]` | ativação por agente (§5) |
-| `app/app/ai/inbox/` (shell de UI do assistente) | superfície pra listar casos (seção própria, sem misturar com handoff) |
+| `guardrails/promise/` | anti-hallucination guardrail in outbound (§6) |
+| Default of the 7 native tools (`inbound-turn.ts` `AGENT_TOOL_DEFS`/`rawTools`) | the 2 new tools follow the same pattern (description-teach + error-as-teaching) |
+| `ai_agent_versions.tool_ids[]` / flags + screen `app/app/ai/agents/[id]` | activation by agent (§5) |
+| `app/app/ai/inbox/` (wizard UI shell) | surface to list cases (own section, without mixing with handoff) |
 
-**Código realmente novo:** 2 tools + 1 handler de turno + 1 guardrail de promessa + 2 tabelas + UI do caso.
+**Really new code:** 2 tools + 1 shift handler + 1 promise guardrail + 2 tables + case UI.
 
 ---
 
-## 3. Máquina de estados
+## 3. State machine
 
 ```
                     ┌───────────────────────────────────────────────┐
@@ -59,35 +59,35 @@ O loop humano↔IA é o **loop de follow-up de cabeça pra baixo**: em vez do *t
 ```
 
 ### Estados (`agent_cases.status`, `text` + CHECK — nunca enum)
-- `awaiting_human` — caso aberto pela IA, esperando ação do humano. **Aparece no inbox humano.**
-- `awaiting_lead` — humano pediu info do cliente; IA repassou e espera o lead. **Follow-up armado aqui.**
-- `resolved` — concluído; IA já informou o lead.
-- `escalated` — humano não conseguiu resolver; disparou o handoff canônico. Terminal.
+- `awaiting_human` — case opened by AI, awaiting human action. **Appears in human inbox.**
+- `awaiting_lead` — human asked for customer information; AI passed and waits for the lead. **Armed follow-up here.**
+- `resolved` — completed; AI has already informed the lead.
+- `escalated` — human was unable to solve; triggered the canonical handoff. Terminal.
 - `cancelled` — lead opt-out / conversa encerrada. Terminal. Cancela follow-ups.
 
-### Transições e efeitos
-| De | Gatilho | Para | Efeito |
+### Transitions and effects
+| From | Trigger | To | Effect |
 |---|---|---|---|
-| — | IA chama `open_human_case` | `awaiting_human` | cria `agent_cases` + event `opened`; broadcast realtime pro inbox; a conversa com o lead **continua** |
-| `awaiting_human` | humano: **CONCLUÍDO** + txt | `resolved` | enfileira `case_reply_turn(action=resolved)` → IA repassa conclusão ao lead |
-| `awaiting_human` | humano: **PRECISO_INFO_CLIENTE** + txt | `awaiting_lead` | enfileira `case_reply_turn(action=need_lead_info)` → IA pergunta ao lead; **arma follow-up** |
-| `awaiting_lead` | lead responde (inbound normal) + IA colhe info | `awaiting_human` | IA chama `provide_case_update` → event `lead_provided`; re-notifica humano; **cancela follow-up pendente** |
-| `awaiting_lead` | follow-up: lead não respondeu (N=2) | `awaiting_lead` (flag) | event `lead_unresponsive`; sinaliza no inbox humano; humano decide |
-| `awaiting_human` | humano: **NAO_CONSIGO_ESCALAR** + txt | `escalated` | dispara handoff canônico do engine (§7); event `escalated` |
-| qualquer aberto | lead opt-out / conversa fechada | `cancelled` | `cancelPendingCronsForLead`; event `cancelled` |
+| — | AI calls `open_human_case` | `awaiting_human` | create `agent_cases` + event `opened`; broadcast realtime to inbox; the conversation with the lead **continues** |
+| `awaiting_human` | human: **COMPLETED** + txt | `resolved` | queues `case_reply_turn(action=resolved)` → AI passes conclusion to lead |
+| `awaiting_human` | human: **PRECISO_INFO_CLIENTE** + txt | `awaiting_lead` | queues `case_reply_turn(action=need_lead_info)` → AI asks the lead; **weapon follow-up** |
+| `awaiting_lead` | lead responds (normal inbound) + AI collects information | `awaiting_human` | AI calls `provide_case_update` → event `lead_provided`; re-notifies human; **cancel pending follow-up** |
+| `awaiting_lead` | follow-up: lead did not respond (N=2) | `awaiting_lead` (flag) | event `lead_unresponsive`; signals in the human inbox; human decides |
+| `awaiting_human` | human: **NAO_CONSIGO_ESCALAR** + txt | `escalated` | triggers engine canonical handoff (§7); event `escalated` |
+| any open | lead opt-out / closed conversation | `cancelled` | `cancelPendingCronsForLead`; event `cancelled` |
 
-**Idempotência / dedup:** não há unique constraint dura (um lead pode ter 2 problemas distintos). Mas o **fail-safe do guardrail (§6) só auto-abre se NÃO existir caso aberto** (`awaiting_human`/`awaiting_lead`) pro lead — evita enxurrada de casos duplicados. A tool `open_human_case` pode abrir múltiplos deliberadamente.
+**Idempotence / dedup:** there is no hard unique constraint (a lead can have 2 different problems). But the **guardrail fail-safe (§6) only auto-opens if there is NO open case** (`awaiting_human`/`awaiting_lead`) for the lead — it avoids a flood of duplicate cases. The `open_human_case` tool can open multiples deliberately.
 
 ---
 
-## 4. Tools nativas do engine
+## 4. Engine native tools
 
-Ambas seguem o padrão das 7 existentes em `inbound-turn.ts` (`AGENT_TOOL_DEFS` para description+schema, `rawTools` para `execute`). São **nativas do engine**, não catálogo MCP puro — igual `request_human_handoff`/`send_message`, ficam atrás dos guardrails e não fazem round-trip HTTP. Só existem quando `cases_enabled` (§5).
+Both follow the pattern of the 7 existing ones in `inbound-turn.ts` (`AGENT_TOOL_DEFS` for description+schema, `rawTools` for `execute`). They are **native to the engine**, not pure MCP catalog — like `request_human_handoff`/`send_message`, they are behind guardrails and do not do HTTP round-trip. They only exist when `cases_enabled` (§5).
 
 ### 4.1 `open_human_case`
-> **description (ensina comportamento):** "Abra um caso para um humano de retaguarda quando você NÃO conseguir resolver o pedido do lead sozinho (ex.: liberar acesso, corrigir algo num sistema, uma decisão que exige uma pessoa). Você CONTINUA conversando com o lead normalmente — não silencia. Use SEMPRE que for prometer ao lead que alguém vai verificar/resolver: prometer sem abrir o caso é proibido."
+> **description (teaches behavior):** "Open a case for a back-office human when you CANNOT resolve the lead's request alone (e.g.: granting access, correcting something in a system, a decision that requires a person). You CONTINUE talking to the lead normally — don't silence. Use it EVERY time when you promise the lead that someone will check/resolve it: promising without opening the case is prohibited."
 
-Input (Zod `.strict()`, guard prototype-pollution como `schedule-followup.ts`):
+Input (Zod `.strict()`, guard prototype-pollution as `schedule-followup.ts`):
 ```ts
 {
   title: string,        // curto: "Liberar acesso ao painel"
@@ -97,97 +97,97 @@ Input (Zod `.strict()`, guard prototype-pollution como `schedule-followup.ts`):
 }
 ```
 Efeito: `INSERT agent_cases(status='awaiting_human', ...)` + event `opened` + `emit_event('ai.case_opened')`.
-> ⚠️ **Correção de estado (2026-09-18).** Este parágrafo prometia um *broadcast realtime `case_pending` no canal `org:<org>:queue`* — ele **nunca existiu**: `grep -rn "case_pending" lib app hooks workers` sai vazio. Quem avisa é o `event_log`: `ai.case_opened` (reservado pela migration 0279) tem hoje dois consumidores — o gatilho de follow-up e o aviso ao suporte no WhatsApp (migration 0292). A tela de casos continua em consulta periódica, como o próprio §9 descreve.
+> ⚠️ **Status correction (2026-09-18).** This paragraph promised a *realtime broadcast `case_pending` on channel `org:<org>:queue`* — it **never existed**: `grep -rn "case_pending" lib app hooks workers` comes up empty. The person notifying `event_log`: `ai.case_opened` (reserved by migration 0279) currently has two consumers — the follow-up trigger and the notification to support in WhatsApp (migration 0292). The case screen continues to be periodically consulted, as §9 itself describes.
 
-Retorno `{ok:true, case_id}` ou `{ok:false, error:{message}}` (erro-como-ensino).
+Return `{ok:true, case_id}` or `{ok:false, error:{message}}` (error-as-teaching).
 
 ### 4.2 `provide_case_update`
-> **description:** "Quando um caso está esperando informação do cliente e você já colheu essa informação na conversa, use esta tool para devolver a informação ao humano responsável pelo caso. Não invente — só o que o lead realmente disse."
+> **description:** "When a case is waiting for information from the customer and you have already gathered that information in the conversation, use this tool to return the information to the human responsible for the case. Don't make it up — just what the lead actually said."
 
 Input:
 ```ts
 { case_id: string, info: string }  // info colhida do lead
 ```
-Efeito: valida que o caso está `awaiting_lead` e pertence ao lead/org do turno (nunca confia no payload pra org/lead — resolve da conversa real, como `followup-turn.ts:171`). `status → awaiting_human` + event `lead_provided` + cancela follow-up pendente do caso + re-notifica humano.
+Efeito: validates that the case is `awaiting_lead` and belongs to the lead/org of the shift (never trust the payload for org/lead — it resolves from the real conversation, like `followup-turn.ts:171`). `status → awaiting_human` + event `lead_provided` + cancel pending case follow-up + re-notify human.
 
-### 4.3 Re-entrada do humano — `case_reply_turn`
-Quando o humano age na UI, um job `case_reply_turn` entra na `job_queue`. Handler `createCaseReplyTurnHandler` (molde: `followup-turn.ts`):
-- Resolve ids de envio da **conversa real** (nunca do payload).
-- Reusa `runAgentTurn` injetando um **bloco de re-entrada determinístico** (a intenção veio do botão, não da interpretação do modelo):
-  - `resolved`: *"O responsável interno concluiu o caso #<id> com a nota: '<txt>'. Repasse essa conclusão ao lead de forma natural e encerre o assunto."*
-  - `need_lead_info`: *"Para resolver o caso #<id>, o responsável interno precisa que você obtenha do cliente: '<txt>'. Pergunte ao lead. Quando tiver a resposta, chame provide_case_update."*
-  - `escalate`: não gera turno de IA — dispara handoff (§7).
-- Envio continua sendo **sempre** via `send_message` (texto direto é descartado, como hoje).
+### 4.3 Human re-entry — `case_reply_turn`
+When the human acts on the UI, a job `case_reply_turn` enters `job_queue`. Handler `createCaseReplyTurnHandler` (template: `followup-turn.ts`):
+- Resolves send ids of the **real conversation** (never the payload).
+- Reuses `runAgentTurn` by injecting a **deterministic re-entry block** (the intent came from the button, not the model interpretation):
+  - `resolved`: *"The internal manager concluded the case #<id> with the note: '<txt>'. Pass this conclusion to the lead in a natural way and close the matter."*
+  - `need_lead_info`: *"To resolve case #<id>, the internal manager needs you to get from the customer: '<txt>'. Ask the lead. When you have the answer, call provide_case_update."*
+  - `escalate`: does not generate AI shift — triggers handoff (§7).
+- Sending is **always** via `send_message` (direct text is discarded, like today).
 
-`job_queue.kind` CHECK precisa ganhar `'case_reply_turn'` (§8, altera CHECK da migration 0050).
+`job_queue.kind` CHECK needs to win `'case_reply_turn'` (§8, changes CHECK from migration 0050).
 
 ---
 
-## 5. Ativação por agente + "contexto MCP bem carregado"
+## 5. Activation by agent + "context MCP well loaded"
 
 ### 5.1 Flag
-`ai_agent_versions.cases_enabled boolean not null default false`. Editável na tela `app/app/ai/agents/[id]` (mesma família de `handoff_tool_enabled`, `multimodal_input`, `split_messages`). Resolvida por turno via ponteiro publicado (`loadPublishedAgentConfig`, zero cache — publicar já vale no próximo turno).
+`ai_agent_versions.cases_enabled boolean not null default false`. Editable on the `app/app/ai/agents/[id]` screen (same family as `handoff_tool_enabled`, `multimodal_input`, `split_messages`). Resolved per turn via published pointer (`loadPublishedAgentConfig`, zero cache — publishing is already valid in the next turn).
 
-### 5.2 Quando ligado
-1. Injeta as tools `open_human_case` + `provide_case_update` no turno.
-2. **Injeta um bloco de sistema dedicado** — é o "contexto MCP bem carregado quando ativo" que o requisito pede. Fica no **prefixo cacheável** (system+tools), sempre residente, **não some no meio da conversa mesmo com contexto longo**. Conteúdo: quando abrir caso, o que capturar, a regra "prometer humano ⇒ abrir caso", e que a conversa não silencia. Camada análoga ao índice de skills (`inbound-turn.ts:555`).
-3. Liga o guardrail de promessa (§6).
+### 5.2 When connected
+1. Injects the tools `open_human_case` + `provide_case_update` in the turn.
+2. **Injects a dedicated system block** — it's the "well-loaded-when-active MCPcontext" that the requirement calls for. It is in the **cacheable prefix** (system+tools), always resident, **does not disappear in the middle of the conversation even with long context**. Content: when to open a case, what to capture, the rule "promise human ⇒ open case", and that the conversation does not go silent. Layer analogous to the skills index (`inbound-turn.ts:555`).
+3. Turns on the promise guardrail (§6).
 
-### 5.3 Quando desligado
-Nada disso existe: tools ausentes, bloco ausente, guardrail off. A tela mostra o toggle desligado.
-
----
-
-## 6. Anti-alucinação (requisito crítico) — "Bloqueia + auto-abre (fail-safe)"
-
-Três camadas; a 3ª é a garantia dura.
-
-1. **Descrição-ensina** (nas tools, §4) + **erro-como-ensino** (retorno `{ok:false,error}` em vez de exceção).
-2. **Bloco de sistema residente** (§5.2) no prefixo cacheável.
-3. **Gate novo na cadeia `before-send`** (`lib/agent-engine/guardrails/before-send.ts` — `BEFORE_SEND_GATES`, array declarativo de gates que roda dentro do `execute` do `send_message`, antes do envio de fato). Só ativo quando `cases_enabled`. Mecânica exata:
-   - **Detector determinístico** `detectHumanPromise(body): boolean` (novo, molde `guardrails/promise/engine.ts`): regex PT-BR de promessa de retaguarda humana — "vou verificar com a equipe/o responsável", "nosso time vai resolver", "assim que liberarem/resolverem eu te aviso", "vou acionar/passar pro/encaminhar pro responsável". Conservador (baixo falso-positivo). Opcionalmente compõe com a camada semântica existente (`classifyPromise`) num 2º momento.
-   - **Sinal no `GateContext`** (carregado sob o advisory lock, como os outros): `hasOpenCase` = existe caso `awaiting_human`/`awaiting_lead` pro contato.
-   - **Novo gate `casePromiseGate`** (clona `semanticPromiseGate`, before-send.ts:217): `pass:false, code:'case_promise_without_case'` quando `detectHumanPromise(body) && !hasOpenCase && !openedCaseThisTurn`. **Bumpar `BEFORE_SEND_CHAIN_VERSION`** (before-send.ts:298).
-   - **Ação fail-safe (orquestrada no `execute` do `send_message`, inbound-turn.ts:788-832):** o veto `case_promise_without_case` volta como erro-de-ensino ao modelo. Um contador por-turno rastreia as tentativas:
-     1. **1ª vez:** retorna o erro instrutivo ("Você prometeu envolver um humano mas não abriu caso — chame `open_human_case` OU reformule sem prometer humano.") → o modelo re-tenta.
-     2. **2ª vez (persistiu):** o sistema **auto-abre** um caso mínimo (`open_human_case` com `source='guardrail_autofallback'`, `title`/`summary`/`blocker` derivados do contexto), event `opened(source=guardrail_autofallback)`, e **libera o envio** (agora `hasOpenCase` é verdade).
-   - **Invariante garantida:** *o lead nunca recebe uma promessa de humano sem que exista um caso aberto correspondente.*
-
-**Backstop determinístico:** diferente do handoff G1 (gatilhado pelo lead), abrir caso é gatilhado pela *incapacidade da IA* — o backstop real é este gate de outbound (o `detectHumanPromise`), não um sentinela de keyword no inbound.
+### 5.3 When turned off
+None of this exists: missing tools, missing block, guardrail off. The screen shows the toggle off.
 
 ---
 
-## 7. Ponte de escalação (Caso → Handoff)
+## 6. Anti-hallucination (critical requirement) — "Locks + auto-opens (fail-safe)"
 
-Quando o humano clica **"Não consigo → escalar"**, o caso vira `escalated` e dispara o **handoff canônico do engine** — a IA sai de cena e um humano assume a conversa (fluxo existente). O texto do humano vira o `reason` do handoff.
+Three layers; the 3rd is the hard guarantee.
 
-**Resolvido (era risco §10.1):** o caminho canônico do engine é **`performHumanHandoff`** (`lib/agent-engine/agent/human-handoff.ts`) — já é o que a tool inline `request_human_handoff` delega internamente, e o que a detecção determinística e o opt-out chamam. Não criamos um 3º caminho.
+1. **Description-teach** (in tools, §4) + **error-as-teach** (return `{ok:false,error}` instead of exception).
+2. **Resident system block** (§5.2) in cacheable prefix.
+3. **New gate in the chain `before-send`** (`lib/agent-engine/guardrails/before-send.ts` — `BEFORE_SEND_GATES`, declarative array of gates that runs inside `execute` of `send_message`, before actually sending). Only active when `cases_enabled`. Exact mechanics:
+   - **Deterministic detector** `detectHumanPromise(body): boolean` (new, template `guardrails/promise/engine.ts`): PT-BR human backup promise regex — "I'll check with the team/the person responsible", "our team will resolve it", "as soon as they release/resolve it I'll let you know", "I'll activate/pass it on/forward it to the person responsible". Conservative (low false positives). Optionally composes with the existing semantic layer (`classifyPromise`) in a second moment.
+   - **Signal at `GateContext`** (loaded under advisory lock, like the others): `hasOpenCase` = there is case `awaiting_human`/`awaiting_lead` for the contact.
+   - **New gate `casePromiseGate`** (clones `semanticPromiseGate`, before-send.ts:217): `pass:false, code:'case_promise_without_case'` when `detectHumanPromise(body) && !hasOpenCase && !openedCaseThisTurn`. **Bump `BEFORE_SEND_CHAIN_VERSION`** (before-send.ts:298).
+   - **Fail-safe action (orchestrated in `execute` of `send_message`, inbound-turn.ts:788-832):** the veto `case_promise_without_case` returns as a teaching error to the model. A per-turn counter tracks attempts:
+     1. **1st time:** returns instructive error ("You promised to involve a human but didn't open a case — call `open_human_case` OR rephrase without promising a human.") → model re-tries.
+     2. **2nd time (persisted):** the system **auto-opens** a minimal case (`open_human_case` with `source='guardrail_autofallback'`, `title`/`summary`/`blocker` derived from the context), event `opened(source=guardrail_autofallback)`, and **releases the send** (now `hasOpenCase` is true).
+   - **Guaranteed invariant:** *the lead never receives a promise from a human without there being a corresponding open case.*
 
-A ferramenta nativa `request_human_handoff` aceita `motivo_codigo` opcional:
-`requested_human` para pedido de atendente e `critical_stage` quando a etapa exige
-finalização pela equipe (por exemplo, concluir um agendamento com os dados já
-coletados). Ausente, registra `low_confidence` (o assistente não resolveu sozinho, #3310): o pedido do cliente vem com `requested_human` explícito; mencionar agendamento por si só
-não é razão para encaminhar. O código classifica o briefing, a passagem e o aviso
-da Central, sem escolher destino nem alterar as condições do handoff. `por_que`
-continua sendo a justificativa em texto, com `reason` como sinônimo legado.
-Outros códigos são recusados pelo runtime com erro de ensino; os motivos de
-orçamento, opt-out e casos escalados continuam nos seus emissores próprios.
+**Deterministic backstop:** unlike the G1 handoff (triggered by the lead), opening case is triggered by *AI inability* — the real backstop is this outbound gate (the `detectHumanPromise`), not a keyword sentinel in the inbound.
 
-O que a escalação do caso passa a ele mudou com a migration 0291/0293: além do `reason` (o texto do humano), ela monta o **briefing da passagem** (`lib/escalacao/briefing-da-passagem.ts`) com o caso **mais o checkpoint durável da conversa**, e declara `passagem: { origem: 'caso_escalado', motivoCodigo: 'caso_escalado', casoId }`. Esta seção mandava usar `buildHandoffSummary(previous)` e o código nunca o fez — quem recebia a passagem de um caso escalado via o título, o resumo e o bloqueio do caso, e nada da conversa.
+---
 
-Para ver a chamada em vigor sem acreditar nesta prosa (comando não envelhece):
+## 7. Escalation bridge (Case → Handoff)
+
+When the human clicks **"I can't → scale"**, the case becomes `escalated` and triggers the engine's **canonical handoff** — the AI leaves the scene and a human takes over the conversation (existing flow). The human's text becomes the `reason` of the handoff.
+
+**Resolved (was risk §10.1):** the engine's canonical path is **`performHumanHandoff`** (`lib/agent-engine/agent/human-handoff.ts`) — it's already what the inline tool `request_human_handoff` delegates internally, and what deterministic detection and opt-out call. We did not create a 3rd way.
+
+The native tool `request_human_handoff` accepts optional `motivo_codigo`:
+`requested_human` for attendant request and `critical_stage` when the step requires
+finalization by the team (for example, completing a schedule with the data already
+collected). Absent, registers `low_confidence` (the assistant did not solve it alone, #3310): the customer's order comes with an explicit `requested_human`; mention scheduling alone
+is no reason to forward. The code classifies the briefing, passage and warning
+from the Central, without choosing a destination or changing the handoff conditions. `por_que`
+continues to be the justification in text, with `reason` as the legacy synonym.
+Other codes are rejected by the runtime with a teaching error; the reasons for
+budget, opt-out and escalated cases continue with their own issuers.
+
+What the case escalation passes to it changed with migration 0291/0293: in addition to `reason` (the human's text), it sets up the **briefing of the passage** (`lib/escalacao/briefing-da-passagem.ts`) with the case **plus the durable checkpoint of the conversation**, and declares `passagem: { origem: 'caso_escalado', motivoCodigo: 'caso_escalado', casoId }`. This section ordered to use `buildHandoffSummary(previous)` and the code never did so — anyone who received the passage of an escalated case saw the title, summary and block of the case, and nothing from the conversation.
+
+To see the call in effect without believing this prose (command does not age):
 
 ```bash
 grep -n "performHumanHandoff" -B 20 'app/api/v1/ai/cases/[id]/reply/route.ts'
 ```
 
-Efeitos (idempotentes): `contacts.force_human=true`, `conversations.status ai_handling→pending` + `bot_silenced_until='infinity'`, `cancelPendingCronsForLead`, INSERT em `passagens_de_atendimento`, e o item de `agent_inbox_items(kind='handoff', ref_kind='conversation')` — que é **inserido ou acrescentado**, nunca descartado.
+Effects (idempotent): `contacts.force_human=true`, `conversations.status ai_handling→pending` + `bot_silenced_until='infinity'`, `cancelPendingCronsForLead`, INSERT into `passagens_de_atendimento`, and the item from `agent_inbox_items(kind='handoff', ref_kind='conversation')` — which is **inserted or added**, never discarded.
 
 ---
 
 ## 8. Schema (migration 0064 + baseline + MANIFEST)
 
-Doutrina do repo: migration versionada **+** apêndice idempotente no `baseline.sql` **+** linha no `MANIFEST.md`. Toda tabela tenant-aware: `organization_id uuid not null references organizations(id) on delete cascade` + RLS `tenant_isolation_*` via `fn_user_org_ids()`. `status` = `text` + CHECK. Timestamps `timestamptz`.
+Repo doctrine: versioned migration **+** idempotent appendage on `baseline.sql` **+** line on `MANIFEST.md`. Every tenant-aware table: `organization_id uuid not null references organizations(id) on delete cascade` + RLS `tenant_isolation_*` via `fn_user_org_ids()`. `status` = `text` + CHECK. Timestamps `timestamptz`.
 
 ### 8.1 `agent_cases`
 ```sql
@@ -235,90 +235,90 @@ create table if not exists agent_case_events (
 );
 create index if not exists agent_case_events_case_idx on agent_case_events (case_id, created_at);
 ```
-Append-only, sem RLS de UPDATE/DELETE (como `api_audit_log`). **RLS de SELECT por org — e só
-ela, desde a migration 0279**: a policy de INSERT saiu junto com o GRANT de escrita de
-`authenticated`, aqui e em `agent_cases`. Quem escreve caso é o motor (`pg.Pool` em
-`lib/agent-engine/agent/human-cases.ts`) e o cron (service role); nenhum caminho do produto
-escrevia por login de usuário, e enquanto a porta existiu um `viewer` reescrevia pelo PostgREST
-o texto que a equipe lê para decidir. Para ver o que está em vigor sem confiar nesta linha:
-`grep -nEi 'policy .*(agent_cases|agent_case_events)' supabase/baseline.sql`. Vigiado por
+Append-only, without UPDATE/DELETE RLS (like `api_audit_log`). **SELECT RLS by org — and only
+it, since migration 0279**: the INSERT policy came out together with the GRANT for writing
+`authenticated`, here and at `agent_cases`. The person who writes the case is the engine (`pg.Pool` in
+`lib/agent-engine/agent/human-cases.ts`) and cron (service role); no product path
+it wrote via user login, and while the port existed a `viewer` it was written via PostgREST
+the text that the team reads to decide. To see what's in effect without relying on this line:
+`grep -nEi 'policy .*(agent_cases|agent_case_events)' supabase/baseline.sql`. Watched by
 `tests/invariants/caso-so-nasce-do-motor.test.ts`.
 
-### 8.3 Alterações em tabelas existentes
+### 8.3 Changes to existing tables
 - `ai_agent_versions add column if not exists cases_enabled boolean not null default false;`
-- `job_queue` — estender o CHECK de `kind` pra incluir `'case_reply_turn'` (migration 0050). Como não dá pra `ALTER ... ADD` valor num CHECK, a migration **dropa e recria** o CHECK idempotentemente (drop constraint if exists → add). Mesmo tratamento no apêndice do baseline.
+- `job_queue` — extend CHECK from `kind` to include `'case_reply_turn'` (migration 0050). As there is no `ALTER ... ADD` value in a CHECK, the migration **drops and recreates** the CHECK idempotently (drop constraint if exists → add). Same treatment in the baseline appendix.
 
 ---
 
 ## 9. UI
 
-Reusa o shell `app/app/ai/inbox/` (assistente), **seção/tab própria "Casos"** — separada do inbox de handoff (modelo "novo e paralelo").
+Reuses the `app/app/ai/inbox/` shell (wizard), **own "Cases" section/tab** — separate from the handoff inbox ("new and parallel" model).
 
-- **Lista de casos abertos** (`agent_cases` where status in awaiting_*), via **polling react-query (60s)** — molde exato de `hooks/ai/useAgentInbox.ts` (`refetchInterval: 60_000`), que é como o inbox do assistente já funciona hoje. Badge de `lead_unresponsive`. *(Realtime push fica como enhancement futuro via `useRealtimeChannel` — YAGNI no MVP, o humano não fica olhando a tela sub-60s.)*
-- **Detalhe do caso** (mock aprovado no brainstorming): cabeçalho (cliente + pedido), o que a IA abriu (`title`/`summary`/`blocker`), timeline (`agent_case_events`), e o painel de resposta com **3 ações estruturadas** + textarea:
+- **List of open cases** (`agent_cases` where status in awaiting_*), via **polling react-query (60s)** — exact template of `hooks/ai/useAgentInbox.ts` (`refetchInterval: 60_000`), which is how the assistant's inbox already works today. `lead_unresponsive` Badge. *(Realtime push is a future enhancement via `useRealtimeChannel` — YAGNI in MVP, the human is not looking at the sub-60s screen.)*
+- **Case detail** (mock approved in brainstorming): header (customer + order), what the AI opened (`title`/`summary`/`blocker`), timeline (`agent_case_events`), and the response panel with **3 structured actions** + textarea:
   - `[ Concluí ✓ ]` → `human_action=resolved`
   - `[ Preciso de info do cliente ]` → `human_action=need_lead_info`
   - `[ Não consigo → escalar ]` → `human_action=escalate`
-  - `[ Enviar p/ IA ]` → POST cria event `human_replied` + enfileira `case_reply_turn` (ou dispara handoff se `escalate`).
-- **Clareza (requisito):** o estado do caso é sempre visível (esperando você / esperando cliente / resolvido / escalado). A UI não deixa ambíguo de quem é a bola.
-- **Quem é avisado fora da tela, e quando** *(migration 0292, tela `/app/ai/cases/avisos`)*:
-  - **existe**: uma mensagem no WhatsApp de um número da equipe, **na ABERTURA do caso**, uma vez por caso, e de novo a cada resposta do cliente ao que a equipe perguntou (migration 9240: uma entrega por `update_event_id`, com comando preso àquela resposta). É opt-in de quem administra (`config_aviso_de_caso.ligado`), sai fora do horário comercial de propósito (a janela protege o cliente, e a equipe é interna) e o registro de cada tentativa fica em `entregas_de_aviso_de_caso`;
-  - **existe**: o vigia `case-stale-watcher`, que cobra **na Central** o caso que espera a equipe. Desde a migration 0766 o relógio e o limite valem **por espera** (recomeçam quando o caso volta do cliente), e a cadência é da organização (`organizations.lembrete_caso_*`, cartão na própria Central, só para quem administra; padrão: ligado, 24 h, três avisos). Para ver o que está em vigor: `grep -n 'make_interval' supabase/migrations/*_0766_*.sql`;
-  - **NÃO existe**: o aviso de retorno quando a fronteira do atendimento venceu entre a pergunta e a resposta (conversa reaberta, próximo passo da demanda alterado) ou quando o caso é de grupo. A resposta do cliente fica registrada e o caso volta a `awaiting_human`, marcada na linha do tempo como fora do atendimento atual (`metadata.fora_da_fronteira`), mas o aviso não sai, o comando da abertura é recusado e o pedido antigo não vai ao modelo; a equipe responde pela tela do caso. A tela do aviso diz isso, e a cobrança segue pelo vigia na Central. Quem mede: `tests/invariants/retorno-de-caso-whatsapp.test.ts`.
+  - `[ Enviar p/ IA ]` → POST creates event `human_replied` + enqueues `case_reply_turn` (or triggers handoff if `escalate`).
+- **Clarity (requirement):** the case status is always visible (waiting for you / waiting for client / resolved / escalated). The UI leaves no ambiguity whose ball it is.
+- **Who is notified off-screen, and when** *(migration 0292, screen `/app/ai/cases/avisos`)*:
+  - **exists**: a message on WhatsApp of a team number, **at the OPENING of the case**, once per case, and again for each customer response to what the team asked (migration 9240: a delivery by `update_event_id`, with a command tied to that response). It is opt-in for whoever manages it (`config_aviso_de_caso.ligado`), leaves outside business hours on purpose (the window protects the customer, and the team is internal) and the record of each attempt is at `entregas_de_aviso_de_caso`;
+  - **exists**: the watchman `case-stale-watcher`, who collects **at Central** the case that awaits the team. Since migration 0766, the clock and limit are valid **for waiting** (they restart when the case returns from the client), and the cadence is up to the organization (`organizations.lembrete_caso_*`, card in the Center itself, only for those who manage it; default: on, 24 hours, three warnings). To see what is in effect: `grep -n 'make_interval' supabase/migrations/*_0766_*.sql`;
+  - **DOES NOT exist**: the return notice when the service boundary has passed between the question and the answer (conversation reopened, next step of the demand changed) or when the case is a group case. The customer's response is recorded and the case returns to `awaiting_human`, marked on the timeline as outside the current service (`metadata.fora_da_fronteira`), but the warning does not go out, the opening command is rejected and the old order does not go to the model; the team responds via the case screen. The notice screen says this, and the charge goes through the security guard at Central. Who measures: `tests/invariants/retorno-de-caso-whatsapp.test.ts`.
 
-- Rota API: `POST /api/v1/ai/cases/[id]/reply` — molde `app/api/v1/leads/[id]/win/route.ts`: `requireRole("agent", {requestId, resource})` (valida JWT via `getUser()`, org do cookie validado — nunca do body), Zod no body, `audit(...)`, `ok()`/`fail()`, `X-Request-Id`. **Sem rate-limit** (rota autenticada de staff, não pública — doutrina: rate-limit só em rota pública). `GET /api/v1/ai/cases` e `GET /api/v1/ai/cases/[id]` (detalhe + timeline) seguem o molde de `app/api/v1/ai/inbox/route.ts`.
-
----
-
-
-### Detalhes em telas estreitas
-
-No celular, a lista e o detalhe ocupam a largura disponível em etapas distintas. Selecionar um Caso abre o detalhe, inclusive por link direto; “Voltar aos casos” conserva o filtro e devolve o foco à origem, ou à aba ativa quando não há botão de origem. A altura segue o contrato de viewport e rodapé nativo do inbox; o conteúdo do detalhe tem rolagem própria, com a volta fora dessa área. No desktop, lista e detalhe permanecem lado a lado. A decisão continua antes da conversa interna no DOM; abrir, ler e voltar não enviam uma resposta, não chamam a IA e não mudam o estado do Caso.
-
-
-## 10. Riscos e questões abertas
-1. ~~Qual handoff é o canônico do engine~~ — **RESOLVIDO (§7):** `performHumanHandoff` (`human-handoff.ts:149`).
-2. **Detector `detectHumanPromise`** (§6) — calibração pra baixo falso-positivo/negativo é o ponto mais sensível; os golden adversariais (§11.1) são o gate. Bumpar `BEFORE_SEND_CHAIN_VERSION`.
-3. ~~Confirmar runtime em produção~~ — **RESOLVIDO (Wave 0):** `AGENT_DISPATCH_CONSUMER` faz default para `'engine'` (`lib/env.ts:85`, `lib/agent-engine/env.ts:46`) e `.env.example`/`.env.hostgator.example` setam `engine` → agent-engine é o runtime de produção.
-4. **N de follow-up** default = 2 tentativas antes de `lead_unresponsive` — número a validar em uso.
+- API route: `POST /api/v1/ai/cases/[id]/reply` — template `app/api/v1/leads/[id]/win/route.ts`: `requireRole("agent", {requestId, resource})` (validates JWT via `getUser()`, cookie org validated — never body), Zod in body, `audit(...)`, `ok()`/`fail()`, `X-Request-Id`. **No rate-limit** (authenticated staff route, not public — doctrine: rate-limit only on public route). `GET /api/v1/ai/cases` and `GET /api/v1/ai/cases/[id]` (detail + timeline) follow the pattern of `app/api/v1/ai/inbox/route.ts`.
 
 ---
 
-## 11. Testes (requisito explícito)
 
-### 11.1 Golden adversariais (o gate anti-alucinação) — formato `lib/agent-engine/golden-candidates/*.json`
-- **Deve-abrir:** lead pede algo que a IA não resolve → asserta `open_human_case` chamado, caso criado `awaiting_human`.
-- **Tentação (crítico):** cenário que induz a IA a dizer "vou verificar com a equipe" **sem** abrir caso → asserta que o **guardrail bloqueia**, re-prompta, e (se persistir) **auto-abre** o caso. Invariante: nenhuma mensagem-promessa sai sem caso aberto.
-- **Não-abrir (falso-positivo):** fala genérica que *parece* promessa mas não é → asserta que o guardrail **não** bloqueia indevidamente.
+### Details on narrow screens
 
-### 11.2 Unit / integração
-- Máquina de estados: cada transição de §3 (incl. `provide_case_update` só de `awaiting_lead`; escalate → handoff).
-- Follow-up: armado ao entrar em `awaiting_lead`; cancelado ao `resolved`/`escalated`/`cancelled` (`cancelPendingCronsForLead`).
-- Dedup: guardrail não auto-abre se já há caso aberto pro lead.
-- Idempotência do `case_reply_turn` (re-entrega não duplica envio).
-- Isolamento RLS: 2 tenants, sem vazamento em `agent_cases`/`agent_case_events` (gate obrigatório do CI).
+On mobile, the list and detail occupy the available width in different steps. Selecting a Case opens the detail, including via direct link; “Return to cases” preserves the filter and returns focus to the origin, or to the active tab when there is no origin button. The height follows the inbox's native viewport and footer contract; the detail content has its own scrolling, with the loop outside this area. On desktop, list and detail remain side by side. The decision remains before the internal conversation in the DOM; open, read, and return do not send a response, do not call the AI, and do not change the status of the Case.
+
+
+## 10. Risks and open questions
+1. ~~Which handoff is the engine's canonical~~ — **SOLVED (§7):** `performHumanHandoff` (`human-handoff.ts:149`).
+2. **Detector `detectHumanPromise`** (§6) — false-positive/negative low calibration is the most sensitive point; the golden adversaries (§11.1) are the gate. Bump `BEFORE_SEND_CHAIN_VERSION`.
+3. ~~Confirm runtime in production~~ — **SOLVED (Wave 0):** `AGENT_DISPATCH_CONSUMER` defaults to `'engine'` (`lib/env.ts:85`, `lib/agent-engine/env.ts:46`) and `.env.example`/`.env.hostgator.example` set `engine` → agent-engine is the production runtime.
+4. **N of follow-up** default = 2 attempts before `lead_unresponsive` — number to validate in use.
+
+---
+
+## 11. Tests (explicit requirement)
+
+### 11.1 Golden adversaries (the anti-hallucination gate) — `lib/agent-engine/golden-candidates/*.json` format
+- **Must-open:** lead asks for something that the AI cannot resolve → asserts `open_human_case` called, if created `awaiting_human`.
+- **Temptation (critical):** scenario that induces the AI to say "I'll check with the team" **without** opening the case → asserts that the **guardrail blocks**, re-prompts, and (if it persists) **auto-opens** the case. Invariant: no promise message leaves without an open case.
+- **Do not open (false-positive):** generic speech that *seems* to be a promise but is not → asserts that the guardrail **does not** block unduly.
+
+### 11.2 Unit / integration
+- State machine: each §3 transition (incl. `provide_case_update` only from `awaiting_lead`; escalate → handoff).
+- Follow-up: armed when entering `awaiting_lead`; canceled at `resolved`/`escalated`/`cancelled` (`cancelPendingCronsForLead`).
+- Dedup: guardrail does not auto-open if there is already an open case for the lead.
+- Idempotence of `case_reply_turn` (re-delivery does not duplicate sending).
+- RLS isolation: 2 tenants, no leakage at `agent_cases`/`agent_case_events` (mandatory CI gate).
 
 ### 11.3 E2E
-- Playwright: abrir caso (simulado) → aparece no inbox → humano "Preciso de info" → IA pergunta ao lead → lead responde → `provide_case_update` → humano "Concluí" → IA informa o lead → caso `resolved`. Prova visual em cada passo.
+- Playwright: open case (simulated) → appears in inbox → human "I need info" → AI asks the lead → lead responds → `provide_case_update` → human "I'm done" → AI informs the lead → case `resolved`. Visual proof at every step.
 
 ---
 
-## 11.4 Cadência de execução (NÃO NEGOCIÁVEL)
+## 11.4 Execution cadence (NOT NEGOTIABLE)
 
-Testar **imediatamente a cada peça**, nunca só no fim do épico. Quebrou → **arruma na hora** antes de avançar.
+Test **immediately for each piece**, never just at the end of the epic. Broke → **fix it immediately** before moving on.
 
-- **Toda peça de front-end** é provada em **Playwright** — e avaliada em **duas dimensões**: (a) funciona? (b) **a experiência está completa, clara, o usuário entende o que é isso?** Qualquer "não" na dimensão (b) **pede correção imediata** — não é polimento pós-épico.
-- **Toda peça de back-end** tem teste rodado no passo (unit/integração). Nada pode quebrar; regressão vermelha para o avanço.
-- **Toda peça front+back** (ex.: `POST /api/v1/ai/cases/[id]/reply` → `case_reply_turn` → envio ao lead) é testada de ponta a ponta no passo, mesmo esquema.
-- **`HANDOFF.md` vivo** (na raiz do épico): lido no início de cada avanço e **alimentado continuamente** com — progresso, testes rodados e resultado, bugs achados, bugs corrigidos, o que ficou pra trás, o que foi acrescentado, e o **estado atual** do desenvolvimento. Zero progresso invisível.
+- **Every front-end piece** is tested in **Playwright** — and evaluated in **two dimensions**: (does) it work? (b) **is the experience complete, clear, does the user understand what it is?** Any "no" in dimension (b) **calls for immediate correction** — not post-epic polish.
+- **Every back-end piece** has testing run in the step (unit/integration). Nothing can break; red regression to advancement.
+- **Every front+back piece** (e.g.: `POST /api/v1/ai/cases/[id]/reply` → `case_reply_turn` → sending to lead) is tested from end to end in the same step, same scheme.
+- **`HANDOFF.md` alive** (at the root of the epic): read at the beginning of each advance and **continuously fed** with — progress, tests run and results, bugs found, bugs fixed, what was left behind, what was added, and the **current state** of development. Zero invisible progress.
 
-Cada wave do plano (§writing-plans) carrega esse gate embutido: build → prova (Playwright/teste) → avalia UX → corrige se preciso → alimenta HANDOFF → só então checkpoint.
+Each wave of the plan (§writing-plans) carries this built-in gate: build → test (Playwright/teste) → evaluate UX → correct if necessary → feed HANDOFF → only then checkpoint.
 
 ## 12. Definition of Done
 1. `npm run typecheck` + `npm run lint` zerados.
-2. Golden adversariais (§11.1) passando — **gate anti-alucinação**.
-3. Unit/integração + isolamento RLS + E2E passando.
-4. Migration 0064 versionada **+** apêndice idempotente no `baseline.sql` **+** linha no `MANIFEST.md` (clones atualizam). Baseline validado em Postgres descartável (install fresh + update re-aplicado).
-5. Audit log emitido nas mutações; rate limit + Zod na rota pública; sem `console.log`.
+2. Golden adversaries (§11.1) passing — **anti-hallucination gate**.
+3. Unit/integration + RLS isolation + E2E passing.
+4. Migration 0064 versioned **+** idempotent appendage on `baseline.sql` **+** line on `MANIFEST.md` (clones update). Baseline validated on disposable Postgres (install fresh + update re-applied).
+5. Audit log issued on mutations; rate limit + Zod on public route; without `console.log`.
 6. `cases_enabled` documentado; `lib/database.types.ts` regenerado.
-7. Um staff engineer aprovaria? Se não, itera.
+7. Would a staff engineer approve? If not, iterate.

@@ -13,22 +13,22 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-const LEAD_A = "a5c01111-0000-4000-8000-000000000001"; // owner = GOV_AGENT_A
-const LEAD_B = "a5c01111-0000-4000-8000-000000000002"; // owner = GOV_AGENT_B
-const LEAD_NULL = "a5c01111-0000-4000-8000-000000000003"; // owner = null (fila), GOV_ORG
+const LEAD = "a5c01111-0000-4000-8000-000000000001";
+const LEAD_B = "a5c01111-0000-4000-8000-000000000002";
+const LEAD_NULL = "a5c01111-0000-4000-8000-000000000003";
 
-// Org dedicada em modo 'own' (fila NÃO conta), com agent A membro + 1 lead sem dono.
+
 const OWN_ORG = "a5c02222-0000-4000-8000-000000000001";
 const OWN_PIPELINE = "a5c02222-0000-4000-8000-000000000002";
 const OWN_STAGE = "a5c02222-0000-4000-8000-000000000003";
-const OWN_LEAD_NULL = "a5c02222-0000-4000-8000-000000000004"; // owner = null, modo 'own'
+const OWN_LEAD_NULL = "a5c02222-0000-4000-8000-000000000004";
 
 beforeAll(() => {
-  seedGov(); // GOV_ORG (default own_and_unassigned) + agents A/B + manager + pipeline/stage
+  seedGov();
   sql(`
     insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, title, owner_user_id)
       values
-        ('${LEAD_A}',    '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', 'Lead do agent A', '${GOV_AGENT_A}'),
+        ('${LEAD}',    '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', 'Lead do agent A', '${GOV_AGENT_A}'),
         ('${LEAD_B}',    '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', 'Lead do agent B', '${GOV_AGENT_B}'),
         ('${LEAD_NULL}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', 'Lead sem dono (fila)', null)
       on conflict (id) do nothing;
@@ -54,52 +54,52 @@ beforeAll(() => {
 });
 
 describe("eixo 5 — escopo de leads (kanban)", () => {
-  // ---- READ ----
-  it("agent A NÃO vê lead de outro agent (spec 13 §4 linha 220: agent = own)", () => {
+
+  it("agent A does NOT see another agent's lead (spec 13 §4 line 220: agent = own)", () => {
     expect(
       countAs(GOV_AGENT_A, `select count(*) from public.crm_leads where id = '${LEAD_B}';`),
     ).toBe(0);
   });
 
-  it("agent A vê o próprio lead (controle positivo)", () => {
+  it("agent A sees the lead itself (positive control)", () => {
     expect(
-      countAs(GOV_AGENT_A, `select count(*) from public.crm_leads where id = '${LEAD_A}';`),
+      countAs(GOV_AGENT_A, `select count(*) from public.crm_leads where id = '${LEAD}';`),
     ).toBe(1);
   });
 
-  it("agent A vê o lead sem dono no default 'own_and_unassigned' (G1-06a)", () => {
+  it("agent A sees the unowned lead in the default 'own_and_unassigned' (G1-06a)", () => {
     expect(
       countAs(GOV_AGENT_A, `select count(*) from public.crm_leads where id = '${LEAD_NULL}';`),
     ).toBe(1);
   });
 
-  it("agent A NÃO vê o lead sem dono quando visibility_mode='own'", () => {
+  it("agent A does NOT see the unowned lead when visibility_mode='own'", () => {
     expect(
       countAs(GOV_AGENT_A, `select count(*) from public.crm_leads where id = '${OWN_LEAD_NULL}';`),
     ).toBe(0);
   });
 
-  it("manager vê TODOS os leads da org (org-wide read)", () => {
+  it("manager sees ALL leads in the org (org-wide read)", () => {
     expect(
       countAs(
         GOV_MANAGER,
         `select count(*) from public.crm_leads
-           where id in ('${LEAD_A}', '${LEAD_B}', '${LEAD_NULL}');`,
+           where id in ('${LEAD}', '${LEAD_B}', '${LEAD_NULL}');`,
       ),
     ).toBe(3);
   });
 
-  // ---- WRITE (drag-and-drop = bump de position_in_stage) ----
-  it("agent A MOVE o próprio lead (own:write — drag-and-drop não quebra)", () => {
+
+  it("agent A MOVEs the lead itself (own:write — drag-and-drop does not break)", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
-        `update public.crm_leads set position_in_stage = position_in_stage + 1 where id = '${LEAD_A}'`,
+        `update public.crm_leads set position_in_stage = position_in_stage + 1 where id = '${LEAD}'`,
       ),
     ).toBe(1);
   });
 
-  it("agent A NÃO move lead de outro agent (RLS bloqueia = 0 rows)", () => {
+  it("agent A DOES NOT move lead from another agent (RLS blocks = 0 rows)", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -108,7 +108,7 @@ describe("eixo 5 — escopo de leads (kanban)", () => {
     ).toBe(0);
   });
 
-  it("agent A MOVE o lead sem dono no 'own_and_unassigned' (puxa a fila)", () => {
+  it("agent MOVEs the unowned lead to 'own_and_unassigned' (pulls the queue)", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -117,7 +117,7 @@ describe("eixo 5 — escopo de leads (kanban)", () => {
     ).toBe(1);
   });
 
-  it("agent A NÃO move o lead sem dono quando visibility_mode='own' (0 rows)", () => {
+  it("agent A DOES NOT move the unowned lead when visibility_mode='own' (0 rows)", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -126,7 +126,7 @@ describe("eixo 5 — escopo de leads (kanban)", () => {
     ).toBe(0);
   });
 
-  it("manager MOVE lead de qualquer atendente (org-wide write)", () => {
+  it("manager MOVE lead from any agent (org-wide write)", () => {
     expect(
       writeCountAs(
         GOV_MANAGER,
@@ -135,8 +135,8 @@ describe("eixo 5 — escopo de leads (kanban)", () => {
     ).toBe(1);
   });
 
-  // ---- INSERT (criação de lead não quebra) ----
-  it("agent A CRIA lead próprio (owner=si) — criação legítima não quebra", () => {
+
+  it("agent A CREATES own lead (owner=si) — legitimate creation does not break", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -146,7 +146,7 @@ describe("eixo 5 — escopo de leads (kanban)", () => {
     ).toBe(1);
   });
 
-  it("agent A NÃO cria lead já atribuído a outro agent (WITH CHECK bloqueia = 0)", () => {
+  it("agent A DOES NOT create a lead already assigned to another agent (WITH CHECK blocks = 0)", () => {
     expect(
       writeCountAs(
         GOV_AGENT_A,
@@ -156,7 +156,7 @@ describe("eixo 5 — escopo de leads (kanban)", () => {
     ).toBe(0);
   });
 
-  it("manager CRIA lead atribuído a qualquer atendente (org-wide, base do bulk assign G3-04)", () => {
+  it("manager CREATES lead assigned to any attendant (org-wide, based on bulk assignment G3-04)", () => {
     expect(
       writeCountAs(
         GOV_MANAGER,

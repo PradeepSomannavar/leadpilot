@@ -2,23 +2,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 
-const gerarAbordagemDeFormulario = vi.fn();
+const generateApproachOfForm = vi.fn();
 const sendMessageHandler = vi.fn();
-const espacarEnvio = vi.fn();
+const spaceSending = vi.fn();
 const triggerHandoff = vi.fn();
 
 vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
-  gerarAbordagemDeFormulario: (...args: unknown[]) => gerarAbordagemDeFormulario(...args),
+  gerarAbordagemDeFormulario: (...args: unknown[]) => generateApproachOfForm(...args),
 }));
-// `SUPABASE_DB_URL` não existe na suíte unitária: sem isto a ação sai por
-// `ia_indisponivel` antes de chegar a qualquer coisa que importe.
+
+
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/automation/start-conversation", () => ({ ensureConversation: vi.fn() }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({
   sendMessageHandler: (...args: unknown[]) => sendMessageHandler(...args),
 }));
 vi.mock("@/lib/automation/throttle", () => ({
-  espacarEnvio: (...args: unknown[]) => espacarEnvio(...args),
+  espacarEnvio: (...args: unknown[]) => spaceSending(...args),
   checkDailyLimit: vi.fn(async () => ({ allowed: true })),
 }));
 vi.mock("@/lib/ai/handoff/orchestrator", () => ({
@@ -26,14 +26,14 @@ vi.mock("@/lib/ai/handoff/orchestrator", () => ({
 }));
 
 import { getAction } from "@/lib/automation/actions";
-// Importa a ação pela porta do efeito colateral, igual `register-all.ts`.
+
 import "@/lib/automation/actions/send-ai-message";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
-const NUMERO_DE_TESTE = "+5511988887777";
-const EVENTO = "33333333-3333-4333-8333-333333333333";
-const FRONTEIRA = {
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
+const TEST_NUMBER = "+5511988887777";
+const EVENT = "33333333-3333-4333-8333-333333333333";
+const BOUNDARY = {
   organization_id: ORG,
   contact_id: "contato-1",
   conversation_id: "conversa-1",
@@ -44,191 +44,191 @@ const FRONTEIRA = {
   demanda_fechada_em: null,
 };
 
-/** Texto que a IA pode escrever e que a camada barra — preço explícito. */
-const TEXTO_COMERCIAL = "Claro! A consulta fica R$ 300,00, e dá para fazer em 3x no cartão.";
-/** Texto que a IA escreve e que não tem nada de preço. */
-const TEXTO_NEUTRO = "Oi! Em que bairro você procura o atendimento?";
 
-interface LeituraNoBanco {
+const COMMERCIAL_TEXT = "Claro! A consulta fica R$ 300,00, e dá para fazer em 3x no cartão.";
+
+const NEUTRAL_TEXT = "Oi! Em que bairro você procura o atendimento?";
+
+interface DatabaseRead {
   tabela: string;
   operacao: "select" | "update";
 }
 
-function bancoFalso(
-  camadaComercial: boolean | "falha",
-  /** O que a última mensagem da conversa é: do cliente (esperando), nossa, ou a leitura estoura. */
-  ultimaMensagem: "inbound" | "outbound" | "falha" = "outbound",
+function databaseFake(
+  commercialLayer: boolean | "falha",
+
+  lastMessage: "inbound" | "outbound" | "falha" = "outbound",
 ) {
-  const idas: LeituraNoBanco[] = [];
-  const from = (tabela: string) => {
-    let operacao: "select" | "update" = "select";
-    const encadeavel: Record<string, unknown> = {};
-    for (const metodo of ["select", "eq", "is", "in", "order", "limit"]) {
-      encadeavel[metodo] = () => encadeavel;
+  const trips: DatabaseRead[] = [];
+  const from = (table: string) => {
+    let operation: "select" | "update" = "select";
+    const chainable: Record<string, unknown> = {};
+    for (const method of ["select", "eq", "is", "in", "order", "limit"]) {
+      chainable[method] = () => chainable;
     }
-    encadeavel.update = () => {
-      operacao = "update";
-      return encadeavel;
+    chainable.update = () => {
+      operation = "update";
+      return chainable;
     };
-    encadeavel.maybeSingle = async () => {
-      idas.push({ tabela, operacao });
-      if (tabela === "org_guardrail_layers") {
-        return camadaComercial === "falha"
+    chainable.maybeSingle = async () => {
+      trips.push({ tabela: table, operacao: operation });
+      if (table === "org_guardrail_layers") {
+        return commercialLayer === "falha"
           ? { data: null, error: { message: "offline" } }
-          : { data: { enabled: camadaComercial }, error: null };
+          : { data: { enabled: commercialLayer }, error: null };
       }
-      if (tabela === "messages") {
-        return ultimaMensagem === "falha"
+      if (table === "messages") {
+        return lastMessage === "falha"
           ? { data: null, error: { message: "offline" } }
-          : { data: { direction: ultimaMensagem }, error: null };
+          : { data: { direction: lastMessage }, error: null };
       }
-      if (tabela === "conversations") return { data: { channel_session_id: CANAL }, error: null };
-      if (tabela === "organizations") return { data: { settings: {} }, error: null };
-      if (tabela !== "channel_sessions") return { data: { id: "contato-1" }, error: null };
-      // Canal em modo de teste com ESTE número na lista: é o estado em que a
-      // ação passa da guarda de pré-go-live e chega ao envio.
+      if (table === "conversations") return { data: { channel_session_id: CHANNEL }, error: null };
+      if (table === "organizations") return { data: { settings: {} }, error: null };
+      if (table !== "channel_sessions") return { data: { id: "contato-1" }, error: null };
+
+
       return {
-        data: { metadata: { ai_gate: "allowlist", ai_gate_mode: "pre_go_live", ai_test_phone_numbers: [NUMERO_DE_TESTE] } },
+        data: { metadata: { ai_gate: "allowlist", ai_gate_mode: "pre_go_live", ai_test_phone_numbers: [TEST_NUMBER] } },
         error: null,
       };
     };
-    encadeavel.single = encadeavel.maybeSingle;
-    encadeavel.then = (resolve: (value: unknown) => unknown) => {
-      if (tabela !== "calendar_appointments") throw new Error(`Leitura em lista não prevista: ${tabela}`);
-      idas.push({ tabela, operacao });
+    chainable.single = chainable.maybeSingle;
+    chainable.then = (resolve: (value: unknown) => unknown) => {
+      if (table !== "calendar_appointments") throw new Error(`Leitura em lista não prevista: ${table}`);
+      trips.push({ tabela: table, operacao: operation });
       return Promise.resolve({ data: [], error: null }).then(resolve);
     };
-    return encadeavel;
+    return chainable;
   };
-  // A origem e suas guardas rodam de verdade; o dublê fornece o recibo do evento.
+
   const rpc = vi.fn(async (name: string) => {
-    if (name === "fn_service_event_origin") return { data: FRONTEIRA, error: null };
-    if (name === "fn_service_boundary") return { data: { ...FRONTEIRA }, error: null };
+    if (name === "fn_service_event_origin") return { data: BOUNDARY, error: null };
+    if (name === "fn_service_boundary") return { data: { ...BOUNDARY }, error: null };
     throw new Error(`RPC não prevista: ${name}`);
   });
-  return { cliente: { from, rpc } as unknown as ActionCtx["admin"], idas, rpc };
+  return { cliente: { from, rpc } as unknown as ActionCtx["admin"], idas: trips, rpc };
 }
 
-function executar(admin: ActionCtx["admin"]): Promise<ActionResultDetail> {
-  const acao = getAction("send_ai_message");
-  if (!acao) throw new Error("send_ai_message não está registrada");
+function execute(admin: ActionCtx["admin"]): Promise<ActionResultDetail> {
+  const action = getAction("send_ai_message");
+  if (!action) throw new Error("send_ai_message não está registrada");
   const ctx: ActionCtx = {
     admin,
     organizationId: ORG,
     ruleId: "regra-1",
     ruleName: "Primeiro contato — formulário do site",
-    event: { id: EVENTO } as ActionCtx["event"],
+    event: { id: EVENT } as ActionCtx["event"],
     requestId: "req-1",
-    // Sem `lead`: o evento de teste não traz um, e a ação tem de seguir sem ele
-    // (é o `leadId` que vai à passagem como `null`).
-    context: { contact: { id: "contato-1", phone_number: NUMERO_DE_TESTE } },
+
+
+    context: { contact: { id: "contato-1", phone_number: TEST_NUMBER } },
   };
-  return acao.execute(ctx, {
-    channel_session_id: CANAL,
+  return action.execute(ctx, {
+    channel_session_id: CHANNEL,
     agent_id: "agente-1",
     instruction: "Cumprimente e pergunte em que bairro a pessoa procura.",
   });
 }
 
-/** O corpo que a ação mandou ao handler — é ele que não pode sair. */
-function corpoEnviado(): string | undefined {
-  const chamada = sendMessageHandler.mock.calls[0];
-  return (chamada?.[2] as { body?: string } | undefined)?.body;
+
+function bodySent(): string | undefined {
+  const call = sendMessageHandler.mock.calls[0];
+  return (call?.[2] as { body?: string } | undefined)?.body;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  gerarAbordagemDeFormulario.mockResolvedValue({ ok: true, texto: TEXTO_NEUTRO });
+  generateApproachOfForm.mockResolvedValue({ ok: true, texto: NEUTRAL_TEXT });
   sendMessageHandler.mockResolvedValue({ id: "mensagem-1", status: "sent" });
-  espacarEnvio.mockResolvedValue(undefined);
+  spaceSending.mockResolvedValue(undefined);
   triggerHandoff.mockResolvedValue({ triggered: true, reason: "low_confidence", aviso: { avisado: true } });
 });
 
-/** Texto limpo que a IA escreve na segunda tentativa. */
-const TEXTO_REESCRITO = "Claro! Posso te explicar como funciona. Em que bairro você procura o atendimento?";
 
-describe("send_ai_message × camada comercial LIGADA", () => {
-  it("a primeira versão barrada é reescrita uma vez e a segunda sai — sem passar à equipe", async () => {
-    gerarAbordagemDeFormulario
-      .mockResolvedValueOnce({ ok: true, texto: TEXTO_COMERCIAL })
-      .mockResolvedValueOnce({ ok: true, texto: TEXTO_REESCRITO });
-    const { cliente } = bancoFalso(true);
+const REWRITTEN_TEXT = "Claro! Posso te explicar como funciona. Em que bairro você procura o atendimento?";
 
-    const r = await executar(cliente);
+describe("send_ai_message × commercial layer ENABLED", () => {
+  it("rewrites the first blocked version once and sends the second without handing off to the team", async () => {
+    generateApproachOfForm
+      .mockResolvedValueOnce({ ok: true, texto: COMMERCIAL_TEXT })
+      .mockResolvedValueOnce({ ok: true, texto: REWRITTEN_TEXT });
+    const { cliente: customer } = databaseFake(true);
+
+    const r = await execute(customer);
 
     expect(r.status).toBe("success");
-    expect(gerarAbordagemDeFormulario).toHaveBeenCalledTimes(2);
-    // A segunda geração sabe o que foi barrado e por quê.
-    const segunda = gerarAbordagemDeFormulario.mock.calls[1]?.[2] as {
+    expect(generateApproachOfForm).toHaveBeenCalledTimes(2);
+
+    const second = generateApproachOfForm.mock.calls[1]?.[2] as {
       tentativaBarrada?: { texto: string; trecho: string | null };
     };
-    expect(segunda.tentativaBarrada?.texto).toBe(TEXTO_COMERCIAL);
-    expect(typeof segunda.tentativaBarrada?.trecho).toBe("string");
-    expect(corpoEnviado()).toBe(TEXTO_REESCRITO);
+    expect(second.tentativaBarrada?.texto).toBe(COMMERCIAL_TEXT);
+    expect(typeof second.tentativaBarrada?.trecho).toBe("string");
+    expect(bodySent()).toBe(REWRITTEN_TEXT);
     expect(triggerHandoff).not.toHaveBeenCalled();
-    expect(r.detail?.texto_gerado).toBe(TEXTO_REESCRITO);
-    expect(r.detail?.veto_anterior).toMatchObject({ texto_barrado: TEXTO_COMERCIAL });
+    expect(r.detail?.texto_gerado).toBe(REWRITTEN_TEXT);
+    expect(r.detail?.veto_anterior).toMatchObject({ texto_barrado: COMMERCIAL_TEXT });
   });
 
-  it("as duas versões barradas: nada sai, a conversa NÃO passa à equipe e o detalhe guarda os dois textos e o trecho", async () => {
-    gerarAbordagemDeFormulario.mockResolvedValue({ ok: true, texto: TEXTO_COMERCIAL });
-    const { cliente } = bancoFalso(true);
+  it("both versions blocked: sends nothing, does NOT hand off, and records both texts and the excerpt", async () => {
+    generateApproachOfForm.mockResolvedValue({ ok: true, texto: COMMERCIAL_TEXT });
+    const { cliente: customer } = databaseFake(true);
 
-    const r = await executar(cliente);
+    const r = await execute(customer);
 
     expect(sendMessageHandler).not.toHaveBeenCalled();
-    expect(espacarEnvio).not.toHaveBeenCalled();
+    expect(spaceSending).not.toHaveBeenCalled();
     expect(triggerHandoff).not.toHaveBeenCalled();
-    expect(gerarAbordagemDeFormulario).toHaveBeenCalledTimes(2);
+    expect(generateApproachOfForm).toHaveBeenCalledTimes(2);
     expect(r.status).toBe("skipped");
     expect(r.detail).toMatchObject({
       reason: "commercial_requires_human_duas_tentativas",
       conversation_id: "conversa-1",
-      textos_barrados: [TEXTO_COMERCIAL, TEXTO_COMERCIAL],
+      textos_barrados: [COMMERCIAL_TEXT, COMMERCIAL_TEXT],
     });
     expect(typeof r.detail?.trecho).toBe("string");
   });
 
-  it("texto NEUTRO sai normalmente — e a camada nem é lida (o detector vem primeiro)", async () => {
-    const { cliente, idas } = bancoFalso(true);
+  it("NEUTRAL text sends normally without reading the layer because detection comes first", async () => {
+    const { cliente: customer, idas: trips } = databaseFake(true);
 
-    const r = await executar(cliente);
+    const r = await execute(customer);
 
     expect(r.status).toBe("success");
-    expect(gerarAbordagemDeFormulario).toHaveBeenCalledTimes(1);
+    expect(generateApproachOfForm).toHaveBeenCalledTimes(1);
     expect(sendMessageHandler).toHaveBeenCalledTimes(1);
-    expect(corpoEnviado()).toBe(TEXTO_NEUTRO);
+    expect(bodySent()).toBe(NEUTRAL_TEXT);
     expect(triggerHandoff).not.toHaveBeenCalled();
-    // O custo de duas idas ao banco por mensagem neutra não se paga: a leitura da
-    // camada só acontece quando o corpo tem cara de preço.
-    expect(idas.filter((i) => i.tabela === "org_guardrail_layers")).toEqual([]);
+
+
+    expect(trips.filter((i) => i.tabela === "org_guardrail_layers")).toEqual([]);
   });
 });
 
-describe("send_ai_message × camada comercial DESLIGADA", () => {
-  it("texto com preço continua saindo igual a hoje — byte a byte, sem segunda geração", async () => {
-    gerarAbordagemDeFormulario.mockResolvedValue({ ok: true, texto: TEXTO_COMERCIAL });
-    const { cliente, idas } = bancoFalso(false);
+describe("send_ai_message × commercial layer DISABLED", () => {
+  it("text with a price sends exactly as today, byte for byte, without a second generation", async () => {
+    generateApproachOfForm.mockResolvedValue({ ok: true, texto: COMMERCIAL_TEXT });
+    const { cliente: customer, idas: trips } = databaseFake(false);
 
-    const r = await executar(cliente);
+    const r = await execute(customer);
 
-    expect(idas.filter((i) => i.tabela === "org_guardrail_layers")).toHaveLength(1);
+    expect(trips.filter((i) => i.tabela === "org_guardrail_layers")).toHaveLength(1);
     expect(r.status).toBe("success");
-    expect(r.detail?.texto_gerado).toBe(TEXTO_COMERCIAL);
+    expect(r.detail?.texto_gerado).toBe(COMMERCIAL_TEXT);
     expect(r.detail?.veto_anterior).toBeUndefined();
-    expect(gerarAbordagemDeFormulario).toHaveBeenCalledTimes(1);
+    expect(generateApproachOfForm).toHaveBeenCalledTimes(1);
     expect(sendMessageHandler).toHaveBeenCalledTimes(1);
-    expect(corpoEnviado()).toBe(TEXTO_COMERCIAL);
+    expect(bodySent()).toBe(COMMERCIAL_TEXT);
     expect(triggerHandoff).not.toHaveBeenCalled();
   });
 });
 
-describe("send_ai_message × leitura da camada que FALHA", () => {
-  it("falha FECHADA: não envia, escreve de novo, e sem passar à equipe", async () => {
-    gerarAbordagemDeFormulario.mockResolvedValue({ ok: true, texto: TEXTO_COMERCIAL });
-    const { cliente } = bancoFalso("falha");
+describe("send_ai_message × FAILED layer read", () => {
+  it("fails CLOSED: does not send, rewrites, and does not hand off", async () => {
+    generateApproachOfForm.mockResolvedValue({ ok: true, texto: COMMERCIAL_TEXT });
+    const { cliente: customer } = databaseFake("falha");
 
-    const r = await executar(cliente);
+    const r = await execute(customer);
 
     expect(sendMessageHandler).not.toHaveBeenCalled();
     expect(r.status).toBe("skipped");
@@ -237,14 +237,14 @@ describe("send_ai_message × leitura da camada que FALHA", () => {
   });
 });
 
-describe("send_ai_message × cliente com mensagem esperando (message.received)", () => {
-  it("texto barrado: NÃO reescreve, nada sai e a conversa passa à equipe com o motivo restricao_comercial", async () => {
-    gerarAbordagemDeFormulario.mockResolvedValue({ ok: true, texto: TEXTO_COMERCIAL });
-    const { cliente } = bancoFalso(true, "inbound");
+describe("send_ai_message × customer with a waiting message (message.received)", () => {
+  it("blocked text: does NOT rewrite or send, and hands off with restricao_comercial", async () => {
+    generateApproachOfForm.mockResolvedValue({ ok: true, texto: COMMERCIAL_TEXT });
+    const { cliente: customer } = databaseFake(true, "inbound");
 
-    const r = await executar(cliente);
+    const r = await execute(customer);
 
-    expect(gerarAbordagemDeFormulario).toHaveBeenCalledTimes(1);
+    expect(generateApproachOfForm).toHaveBeenCalledTimes(1);
     expect(sendMessageHandler).not.toHaveBeenCalled();
     expect(triggerHandoff).toHaveBeenCalledTimes(1);
     expect(triggerHandoff.mock.calls[0]?.[0]).toMatchObject({
@@ -256,48 +256,48 @@ describe("send_ai_message × cliente com mensagem esperando (message.received)",
     expect(r.detail).toMatchObject({ reason: "commercial_requires_human", passagem_para_a_equipe: true });
   });
 
-  it("a passagem recusada pelo orquestrador vira o motivo _sem_passagem — a tela não afirma o que não houve", async () => {
-    gerarAbordagemDeFormulario.mockResolvedValue({ ok: true, texto: TEXTO_COMERCIAL });
+  it("rejected orchestration handoff returns the _sem_passagem reason without claiming a handoff", async () => {
+    generateApproachOfForm.mockResolvedValue({ ok: true, texto: COMMERCIAL_TEXT });
     triggerHandoff.mockResolvedValue({ triggered: false, reason: "conversation_not_found" });
-    const { cliente } = bancoFalso(true, "inbound");
+    const { cliente: customer } = databaseFake(true, "inbound");
 
-    const r = await executar(cliente);
+    const r = await execute(customer);
 
     expect(r.detail).toMatchObject({ reason: "commercial_requires_human_sem_passagem", passagem_para_a_equipe: false });
   });
 
-  it("não deu para ler a última mensagem: vale o piso de antes — passa à equipe, nunca o silêncio", async () => {
-    gerarAbordagemDeFormulario.mockResolvedValue({ ok: true, texto: TEXTO_COMERCIAL });
-    const { cliente } = bancoFalso(true, "falha");
+  it("unreadable last message uses the existing fallback: hands off rather than going silent", async () => {
+    generateApproachOfForm.mockResolvedValue({ ok: true, texto: COMMERCIAL_TEXT });
+    const { cliente: customer } = databaseFake(true, "falha");
 
-    await executar(cliente);
+    await execute(customer);
 
     expect(triggerHandoff).toHaveBeenCalledTimes(1);
     expect(sendMessageHandler).not.toHaveBeenCalled();
   });
 
-  it("texto neutro com cliente esperando sai normalmente, sem passagem", async () => {
-    const { cliente } = bancoFalso(true, "inbound");
+  it("neutral text with a waiting customer sends normally without handoff", async () => {
+    const { cliente: customer } = databaseFake(true, "inbound");
 
-    const r = await executar(cliente);
+    const r = await execute(customer);
 
     expect(r.status).toBe("success");
     expect(triggerHandoff).not.toHaveBeenCalled();
   });
 });
 
-describe("a aba Atividade ainda sabe traduzir as execuções antigas", () => {
-  it("a chave commercial_requires_human_sem_passagem continua no dicionário, e a frase atual não diz que a conversa passou à equipe", async () => {
+describe("the Activity tab still translates older runs", () => {
+  it("commercial_requires_human_sem_passagem remains in the dictionary and its message does not claim handoff", async () => {
     const { readFileSync } = await import("node:fs");
-    const fonte = readFileSync("app/app/webhooks/_components/ActivityTab.tsx", "utf8");
-    expect(fonte).toContain("commercial_requires_human_sem_passagem:");
-    const m = /commercial_requires_human:\s*"([^"]+)"/.exec(fonte);
+    const source = readFileSync("app/app/webhooks/_components/ActivityTab.tsx", "utf8");
+    expect(source).toContain("commercial_requires_human_sem_passagem:");
+    const m = /commercial_requires_human:\s*"([^"]+)"/.exec(source);
     expect(m?.[1]).toBeDefined();
-    // A frase antiga continua afirmando a passagem à equipe (é o que as execuções
-    // antigas e o cliente-esperando fazem); o desfecho de duas tentativas tem código próprio.
+
+
     expect(m![1]).toMatch(/it wasn't sent and the conversation was handed to human support\./);
-    const duas = /commercial_requires_human_duas_tentativas:\s*"([^"]+)"/.exec(fonte);
-    expect(duas?.[1]).toBeDefined();
-    expect(duas![1]).not.toMatch(/passou para o atendimento humano/);
+    const two = /commercial_requires_human_duas_tentativas:\s*"([^"]+)"/.exec(source);
+    expect(two?.[1]).toBeDefined();
+    expect(two![1]).not.toMatch(/passou para o atendimento humano/);
   });
 });

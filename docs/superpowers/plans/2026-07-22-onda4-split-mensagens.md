@@ -1,45 +1,45 @@
-# Onda 4 — Split de Mensagens Configurável Implementation Plan
+# Wave 4 — Configurable Message Split Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** O agente pode responder em várias mensagens curtas (bolhas), uma por vez, em vez de um textão — configurável por agente, com o pacing anti-ban existente espaçando cada bolha.
+**Goal:** The agent can respond in several short messages (bubbles), one at a time, instead of a text — configurable per agent, with the existing anti-ban pacing spacing each bubble.
 
-**Architecture:** Dois mecanismos. (1) **Instrução ao modelo**: quando `split_messages` está on, o opening ganha um bloco instruindo a responder em mensagens curtas (o modelo chama `send_message` várias vezes — cada chamada já é uma bolha paced). (2) **Splitter determinístico (garantia)**: no `send` callback do `send_message`, o `finalBody` (após os guardrails) é quebrado em bolhas ≤ `split_max_chars` por parágrafo→sentença→palavra; cada bolha ganha seu `seq` e um jitter humano entre elas. O gating (stop/disclosure/promise/anti-ban) roda UMA vez no corpo lógico; só o ENVIO se divide.
+**Architecture:** Two mechanisms. (1) **Instruction to the model**: when `split_messages` is on, the opening gets a block instructing it to respond in short messages (the model calls `send_message` several times — each call is already a paced bubble). (2) **Deterministic Splitter (guarantee)**: in the `send` callback of `send_message`, the `finalBody` (after the guardrails) is broken into bubbles ≤ `split_max_chars` per paragraph→sentence→word; each bubble gets its `seq` and a human jitter between them. Gating (stop/disclosure/promise/anti-ban) runs ONCE in the logical body; only SHIPPING is divided.
 
-**Tech Stack:** TypeScript puro, agent-engine, Vitest. Zero infra nova.
+**Tech Stack:** TypeScript pure, agent-engine, Vitest. Zero new infrastructure.
 
 ## Global Constraints
 
-- Spec mestre (Onda 4): `docs/superpowers/specs/2026-07-21-inbox-multimodal-design.md`. Handoff `HANDOFF-inbox-multimodal.md` (protocolo de prova visível).
-- Migration: arquivo versionado + apêndice idempotente no `baseline.sql` + linha no MANIFEST + `database.types.ts`. Próximo nº: **0059** (o pre-commit hook pode forçar renumeração se colidir com branch irmã — seguir o número que o hook aceitar, refletindo em todos os artefatos).
-- O gating dos guardrails (`runBeforeSend`) roda UMA vez por corpo lógico — NÃO rodar a cadeia por bolha (evita disclosure duplicado, spinning falso-positivo). Só o `channel.send` se divide.
-- Cada bolha incrementa `seq` (alinhamento do ledger F2-06). Jitter entre bolhas via `deps.sleep`.
-- `split_max_chars` default **600**; range aceito 200–4000. `split_messages` default **false** (opt-in).
-- Splitter é PURO e nunca devolve vazio: texto ≤ max → `[texto]`; nunca corta no meio de palavra sem necessidade.
-- Zod em input; sem `console.log`; typecheck/lint/testes verdes por task (sem pipe-tail).
-- Prova: agente com split on responde com MÚLTIPLAS mensagens outbound num turno (SQL + tela).
+- Master Spec (Wave 4): `docs/superpowers/specs/2026-07-21-inbox-multimodal-design.md`. Handoff `HANDOFF-inbox-multimodal.md` (visible proof protocol).
+- Migration: versioned file + idempotent appendix in `baseline.sql` + line in MANIFEST + `database.types.ts`. Next number: **0059** (the pre-commit hook can force renumbering if it collides with a sister branch — follow the number that the hook accepts, reflected in all artifacts).
+- Guardrail gating (`runBeforeSend`) runs ONCE per logic body — DO NOT run the chain per bubble (avoids duplicate disclosure, false-positive spinning). Only `channel.send` divides.
+- Each bubble increments `seq` (F2-06 ledger alignment). Jitter between bubbles via `deps.sleep`.
+- `split_max_chars` default **600**; accepted range 200–4000. `split_messages` default **false** (opt-in).
+- Splitter is PURE and never returns empty: text ≤ max → `[texto]`; never cuts in the middle of words unnecessarily.
+- Zod in input; without `console.log`; typecheck/lint/green tests by task (without pipe-tail).
+- Proof: agent with split on responds with MULTIPLE outbound messages in one turn (SQL + screen).
 
 ## File Structure
 
-| Arquivo | Responsabilidade |
+| Archive | Responsibility |
 |---|---|
 | `lib/agent-engine/agent/split-message.ts` (novo) | `splitIntoBubbles(text, maxChars): string[]` — puro. |
-| `lib/agent-engine/agent/agent-config.ts` (mod) | Lê `splitMessages`/`splitMaxChars`. |
-| `lib/agent-engine/agent/inbound-turn.ts` (mod) | Split no `send` callback do `send_message`; instrução no opening. |
+| `lib/agent-engine/agent/agent-config.ts` (mod) | Reads `splitMessages`/`splitMaxChars`. |
+| `lib/agent-engine/agent/inbound-turn.ts` (mod) | Split in the `send` `send_message` callback; instruction in opening. |
 | `supabase/migrations/..._0059_...` + baseline + MANIFEST | Colunas `split_messages`, `split_max_chars`. |
 
 ---
 
-### Task 1: Migration 0059 — flags de split por-agente
+### Task 1: Migration 0059 — per-agent split flags
 
 **Files:**
 - Create: `supabase/migrations/20260722130000_0059_agent_split_messages.sql`
-- Modify: `supabase/baseline.sql` (apêndice), `supabase/migrations/MANIFEST.md`, `lib/database.types.ts`
+- Modify: `supabase/baseline.sql` (appendix), `supabase/migrations/MANIFEST.md`, `lib/database.types.ts`
 
 **Interfaces:**
 - Produces: `ai_agent_versions.split_messages boolean not null default false`, `ai_agent_versions.split_max_chars integer not null default 600`.
 
-- [ ] **Step 1: Criar a migration**
+- [ ] **Step 1: Create the migration**
 
 ```sql
 -- 0059: split de mensagens por-agente (Onda 4). split_messages liga o
@@ -49,7 +49,7 @@ alter table ai_agent_versions
   add column if not exists split_max_chars integer not null default 600;
 ```
 
-- [ ] **Step 2: Apêndice idempotente no `supabase/baseline.sql`** (ao fim, padrão dos blocos existentes)
+- [ ] **Step 2: Idempotent appendix in `supabase/baseline.sql`** (at the end, pattern of existing blocks)
 
 ```sql
 -- ---- split de mensagens por-agente (migration 0059) ----
@@ -58,13 +58,13 @@ alter table ai_agent_versions
   add column if not exists split_max_chars integer not null default 600;
 ```
 
-- [ ] **Step 3: Linha no MANIFEST**
+- [ ] **Step 3: Line in MANIFEST**
 
 ```markdown
 | 0059 | 20260722130000_0059_agent_split_messages | Colunas `split_messages`/`split_max_chars` em ai_agent_versions (Onda 4 split de mensagens). |
 ```
 
-- [ ] **Step 4: Aplicar e provar** — via `supabase db query --linked` (aprendizado das ondas anteriores: MCP exige OAuth; `agent_worker` sem grants). Prova:
+- [ ] **Step 4: Apply and prove** — via `supabase db query --linked` (lessons from previous waves: MCP requires OAuth; `agent_worker` lacks grants). Proof:
 
 ```sql
 select column_name from information_schema.columns
@@ -92,9 +92,9 @@ git commit -m "feat(split): migration 0059 — flags split_messages/split_max_ch
 - Test: `tests/unit/agent-split-message.test.ts`
 
 **Interfaces:**
-- Produces: `splitIntoBubbles(text: string, maxChars: number): string[]`. Regras: `text.trim()` ≤ maxChars → `[trimmed]`; senão quebra por parágrafo (`\n\n`), depois por sentença (`. ! ?`), depois por palavra; junta pedaços adjacentes que caibam; nunca devolve `""` nem excede maxChars (exceto uma única palavra maior que maxChars, que vai sozinha). Vazio/whitespace → `[]`.
+- Produces: `splitIntoBubbles(text: string, maxChars: number): string[]`. Rules: `text.trim()` ≤ maxChars → `[trimmed]`; otherwise break by paragraph (`\n\n`), then by sentence (`. ! ?`), then by word; joins adjacent pieces that fit; never returns `""` nor exceeds maxChars (except a single word greater than maxChars, which goes alone). Empty/whitespace → `[]`.
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 ```ts
 // tests/unit/agent-split-message.test.ts
@@ -133,7 +133,7 @@ describe("splitIntoBubbles", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar** — `npx vitest run tests/unit/agent-split-message.test.ts` → FAIL.
+- [ ] **Step 2: Run and confirm failure** — `npx vitest run tests/unit/agent-split-message.test.ts` → FAIL.
 
 - [ ] **Step 3: Implementar**
 
@@ -206,7 +206,7 @@ function splitWords(text: string, maxChars: number): string[] {
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar** — PASS (6 testes).
+- [ ] **Step 4: Run and see pass** — PASS (6 tests).
 
 - [ ] **Step 5: Commit**
 
@@ -217,38 +217,38 @@ git commit -m "feat(split): splitIntoBubbles — quebra pura por parágrafo/sent
 
 ---
 
-### Task 3: agent-config lê as flags de split
+### Task 3: agent-config reads split flags
 
 **Files:**
 - Modify: `lib/agent-engine/agent/agent-config.ts`
-- Test: (coberto pela prova E2E; agent-config não tem teste unitário isolado no repo)
+- Test: (covered by E2E proof; agent-config has no isolated unit test in the repo)
 
 **Interfaces:**
-- Consumes: colunas da Task 1.
+- Consumes: columns from Task 1.
 - Produces: `PublishedAgentConfig.splitMessages: boolean` e `PublishedAgentConfig.splitMaxChars: number`.
 
-- [ ] **Step 1: Estender a interface** — em `PublishedAgentConfig` (após `handoffToolEnabled`):
+- [ ] **Step 1: Extend the interface** — at `PublishedAgentConfig` (after `handoffToolEnabled`):
 
 ```ts
   splitMessages: boolean;
   splitMaxChars: number;
 ```
 
-- [ ] **Step 2: Estender `Row`** — após `handoff_tool_enabled: boolean;`:
+- [ ] **Step 2: Extend `Row`** — after `handoff_tool_enabled: boolean;`:
 
 ```ts
   split_messages: boolean;
   split_max_chars: number;
 ```
 
-- [ ] **Step 3: SELECT** — após `v.handoff_tool_enabled,`:
+- [ ] **Step 3: SELECT** — after `v.handoff_tool_enabled,`:
 
 ```ts
             v.split_messages,
             v.split_max_chars,
 ```
 
-- [ ] **Step 4: return** — após `handoffToolEnabled: r.handoff_tool_enabled,`:
+- [ ] **Step 4: return** — after `handoffToolEnabled: r.handoff_tool_enabled,`:
 
 ```ts
     splitMessages: r.split_messages,
@@ -265,7 +265,7 @@ git commit -m "feat(split): agent-config lê split_messages/split_max_chars"
 
 ---
 
-### Task 4: Split no envio + instrução no opening
+### Task 4: Split on sending + instruction on opening
 
 **Files:**
 - Modify: `lib/agent-engine/agent/inbound-turn.ts`
@@ -273,11 +273,11 @@ git commit -m "feat(split): agent-config lê split_messages/split_max_chars"
 
 **Interfaces:**
 - Consumes: `splitIntoBubbles` (Task 2); `agentConfig.splitMessages`/`splitMaxChars` (Task 3).
-- Produces: no `send` callback do `send_message`, quando split on e `finalBody` > maxChars, envia N bolhas (cada uma `channel.send` com `seq++`), com jitter entre elas; retorna o outcome da última (ou o primeiro não-`sent`, encerrando). Instrução no opening quando split on.
+- Produces: in `send` callback of `send_message`, when split on and `finalBody` > maxChars, sends N bubbles (each one `channel.send` with `seq++`), with jitter between them; returns the outcome of the last one (or the first non-`sent`, ending). Instruction at opening when split on.
 
-- [ ] **Step 1: Escrever o teste do helper de envio-em-bolhas**
+- [ ] **Step 1: Write the bubble-sending helper test**
 
-O envio-em-bolhas é extraído como helper puro-ish `sendInBubbles` para ser testável sem o turno inteiro.
+Send-in-bubbles is extracted as pure-ish helper `sendInBubbles` to be testable without the entire shift.
 
 ```ts
 // tests/unit/agent-split-send.test.ts
@@ -319,7 +319,7 @@ describe("sendInBubbles", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar** — FAIL (`sendInBubbles` não existe).
+- [ ] **Step 2: Run and see fail** — FAIL (`sendInBubbles` does not exist).
 
 - [ ] **Step 3: Implementar `sendInBubbles`** — adicionar em `lib/agent-engine/agent/split-message.ts`:
 
@@ -360,7 +360,7 @@ export async function sendInBubbles(body: string, opts: SendInBubblesOpts): Prom
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar** — `npx vitest run tests/unit/agent-split-send.test.ts` → PASS (3 testes).
+- [ ] **Step 4: Run and confirm success** — `npx vitest run tests/unit/agent-split-send.test.ts` → PASS (3 tests).
 
 - [ ] **Step 5: Integrar no `send` callback do `send_message`** — em `lib/agent-engine/agent/inbound-turn.ts`, o `send: (finalBody) => { seq += 1; return channel.send({...}) }` (dentro de `runBeforeSend`, ~L809-819) passa a usar `sendInBubbles`:
 
@@ -385,11 +385,11 @@ export async function sendInBubbles(body: string, opts: SendInBubblesOpts): Prom
               }),
 ```
 
-Adicionar o import no topo: `import { sendInBubbles, splitIntoBubbles } from './split-message';` (o `splitIntoBubbles` pode já vir junto se usado no opening — ver Step 6).
+Add the import at the top: `import { sendInBubbles, splitIntoBubbles } from './split-message';` (the `splitIntoBubbles` may already come with it if used in the opening — see Step 6).
 
-> **Nota:** `channel.send` retorna um outcome com `kind` — confira o shape real (`sent`/`already_sent`/`queued`/`blocked`/`failed`/`unavailable`) e que `BubbleOutcome` (Task 4 Step 3) casa. Se `channel.send` devolver um tipo mais rico, `sendInBubbles` só lê `.kind` — compatível. Ajuste o tipo de retorno do `send` interno para o outcome real (não `any`).
+> **Note:** `channel.send` returns an outcome with `kind` — check the real shape (`sent`/`already_sent`/`queued`/`blocked`/`failed`/`unavailable`) and that `BubbleOutcome` (Task 4 Step 3) matches. If `channel.send` returns a richer type, `sendInBubbles` only reads `.kind` — compatible. Set the internal `send` return type to the actual outcome (not `any`).
 
-- [ ] **Step 6: Instrução no opening quando split on** — em `ritualBlocks`/`buildOpeningMessage` (ou onde os blocos do opening são montados), acrescentar, condicionado a `splitMessages`, um bloco curto. O ponto mais simples: no `inbound-turn.ts`, onde `openingSuffixes` é montado (~L1150), incluir um sufixo:
+- [ ] **Step 6: Instruction in the opening when split on** — in `ritualBlocks`/`buildOpeningMessage` (or where the opening blocks are assembled), add, conditioned to `splitMessages`, a short block. The simplest point: in `inbound-turn.ts`, where `openingSuffixes` is mounted (~L1150), include a suffix:
 
 ```ts
   const splitHint = (agentConfig?.splitMessages ?? false)
@@ -398,9 +398,9 @@ Adicionar o import no topo: `import { sendInBubbles, splitIntoBubbles } from './
   const openingSuffixes = [matchedSkillsBlock, stageHintBlock, splitHint].filter((b) => b !== '');
 ```
 
-(substitui a linha atual de `openingSuffixes`.)
+(replaces the current line of `openingSuffixes`.)
 
-- [ ] **Step 7: Rodar tudo + commit**
+- [ ] **Step 7: Run all + commit**
 
 ```bash
 npm run typecheck
@@ -411,15 +411,15 @@ git commit -m "feat(split): envia em bolhas no send_message + instrução no ope
 
 ---
 
-### Task 5: Prova E2E real + HANDOFF
+### Task 5: Real E2E Proof + HANDOFF
 
 **Files:**
 - Modify: `HANDOFF-inbox-multimodal.md`
-- Evidência: `.superpowers/evidence/inbox-multimodal-onda4-*.png`
+- Evidence: `.superpowers/evidence/inbox-multimodal-onda4-*.png`
 
-- [ ] **Step 1: Ambiente** — dev server + WAHA + worker de agente rodando; agente publicado com `split_messages=true`, `split_max_chars` pequeno (ex.: 120) para forçar split; provider com credencial válida (OpenAI).
+- [ ] **Step 1: Environment** — dev server + WAHA + agent worker running; agent published with `split_messages=true`, `split_max_chars` small (e.g.: 120) to force split; provider with valid credential (OpenAI).
 
-- [ ] **Step 2: Turno com resposta longa** — disparar um turno cujo prompt leve o agente a uma resposta longa (ex.: pedir explicação de vários passos). Verificar por SQL que UM turno gerou VÁRIAS mensagens outbound (bolhas), cada uma com `seq` crescente e `sent_at` espaçado:
+- [ ] **Step 2: Shift with long response** — trigger a shift whose prompt leads the agent to a long response (e.g. asking for an explanation of several steps). Verify by SQL that ONE turn generated SEVERAL outbound messages (bubbles), each with `seq` ascending and `sent_at` spaced:
 
 ```sql
 select seq_from_metadata, left(body,60), sent_at
@@ -427,18 +427,18 @@ from messages where conversation_id = '<conv>' and direction='outbound'
   and created_at > now() - interval '2 minutes' order by created_at;
 ```
 
-Expected: ≥2 linhas (bolhas) do mesmo turno; nenhuma > split_max_chars.
+Expected: ≥2 lines (bubbles) of the same turn; none > split_max_chars.
 
-- [ ] **Step 3: Prova na tela** — na conversa (Playwright), screenshot mostrando as várias bolhas curtas do agente (não um textão). Comparar com split off (uma bolha) num segundo turno.
+- [ ] **Step 3: On-screen proof** — in the conversation (Playwright), screenshot showing the agent's several short bubbles (not a text). Compare with split off (a bubble) in a second round.
 
-- [ ] **Step 4: UX check** — as bolhas chegam espaçadas (jitter), em ordem; nenhuma cortada no meio de palavra; console limpo.
+- [ ] **Step 4: UX check** — the bubbles arrive spaced out (jitter), in order; none cut in the middle of a word; clean console.
 
-- [ ] **Step 5: Suíte + HANDOFF + commit** — `npm run typecheck` + `npm run lint` + `npx vitest run` verdes. Atualizar `HANDOFF-inbox-multimodal.md` (Onda 4 → status + prova) e commitar.
+- [ ] **Step 5: Suite + HANDOFF + commit** — `npm run typecheck` + `npm run lint` + `npx vitest run` greens. Update `HANDOFF-inbox-multimodal.md` (Wave 4 → status + proof) and commit.
 
 ---
 
-## Self-review (feito na escrita)
+## Self-review (performed while writing)
 
-- **Cobertura do spec (Onda 4):** flag por-agente em `ai_agent_versions` (T1), instrução ao modelo (T4 Step 6), splitter determinístico com cada parte pelo before_send/pacing — nota de design: o gating roda 1x e só o SEND divide (evita disclosure duplicado), cada bolha com seq próprio e jitter; zero infra nova (T2+T4). Prova de múltiplas bolhas num turno (T5).
-- **Sem placeholders:** código/comandos/expected concretos. A nota do Step 5 aponta verificar o shape real de `channel.send` — leitura obrigatória, não lógica em aberto.
-- **Consistência de tipos:** `splitIntoBubbles`/`sendInBubbles`/`BubbleOutcome` (T2/T4) usados no inbound-turn; `splitMessages`/`splitMaxChars` (T3) lidos em T4.
+- **Spec coverage (Wave 4):** per-agent flag at `ai_agent_versions` (T1), instruction to the model (T4 Step 6), deterministic splitter with each part by before_send/pacing — design note: gating runs 1x and only SEND divides (avoids duplicate disclosure), each bubble with its own seq and jitter; zero new infra (T2+T4). Test of multiple bubbles in one shift (T5).
+- **No placeholders:** concrete code/commands/expected. The Step 5 note points out checking the real shape of `channel.send` — mandatory reading, not open-ended logic.
+- **Consistency of types:** `splitIntoBubbles`/`sendInBubbles`/`BubbleOutcome` (T2/T4) used in inbound-turn; `splitMessages`/`splitMaxChars` (T3) read on T4.

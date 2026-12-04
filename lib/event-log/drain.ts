@@ -1,4 +1,4 @@
-/** Cron driver genérico do event_log — a peça prometida em dispatcher.ts. */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   avisoDeEventoMorto,
@@ -13,16 +13,13 @@ import { ehOperante } from "@/lib/organizacao/operante";
 
 const MAX_ATTEMPTS = 5;
 
-/** Depois disto, um evento em `processing` é considerado órfão e volta à fila. */
+
 const PROCESSING_STALE_MS = 10 * 60 * 1000;
 
 export interface DrainSummary {
-  /** Os `skipped` COM motivo, para o resumo poder ser lido de fora do banco. */
+
   pulados?: string[];
-  /**
-   * Dreno escopado: eventos em que o handler do escopo concluiu e que voltaram
-   * a `pending` só porque os outros consumidores são do worker.
-   */
+
   deixados_ao_worker?: number;
   scanned: number;
   done: number;
@@ -37,14 +34,14 @@ function backoffAt(attempts: number): string {
   return new Date(Date.now() + minutes * 60_000).toISOString();
 }
 
-/** O EVENTO QUE MORREU PRECISA DIZER A ALGUÉM QUE MORREU. */
+
 export async function avisarEventoMorto(
   admin: SupabaseClient,
   row: Pick<EventRow, "id" | "organization_id" | "event_type" | "attempts">,
   motivo: string,
 ): Promise<void> {
   try {
-    const { data: jaAberto } = await admin
+    const { data: alreadyOpen } = await admin
       .from("agent_inbox_items")
       .select("id")
       .eq("organization_id", row.organization_id)
@@ -56,10 +53,10 @@ export async function avisarEventoMorto(
       .neq("title", MENSAGEM_DO_NUMERO_OFICIAL_SEM_ATENDIMENTO.titulo)
       .limit(1)
       .maybeSingle();
-    if (jaAberto) return;
+    if (alreadyOpen) return;
 
-    // `critical` e não `warn`: é a mesma classe de `job_dead` — algo que o
-    // produto prometeu fazer parou de tentar.
+
+
     const { title, body } = avisoDeEventoMorto({
       eventType: row.event_type,
       tentativas: row.attempts + 1,
@@ -89,10 +86,7 @@ export async function avisarEventoMorto(
   }
 }
 
-/**
- * Dreno de UMA organização, rodando só alguns handlers — o do webhook de
- * mensagem quando há worker drenando (`lib/dev/kick-local-pipeline.ts`).
- */
+
 export interface EscopoDoDreno {
   organizationId: string;
   handlers: readonly string[];
@@ -103,12 +97,12 @@ export async function drainEventLog(
   opts: {
     limit?: number;
     escopo?: EscopoDoDreno;
-    /** Se `false`, este tick NÃO procura evento preso em `processing`. */
+
     varrerPresos?: boolean;
   } = {},
 ): Promise<DrainSummary> {
   const limit = opts.limit ?? 50;
-  const varrerPresos = opts.varrerPresos ?? true;
+  const scanStuck = opts.varrerPresos ?? true;
   const summary: DrainSummary = {
     scanned: 0,
     done: 0,
@@ -118,11 +112,11 @@ export async function drainEventLog(
     pulados: [],
   };
 
-  const escopo = opts.escopo;
+  const scope = opts.escopo;
   const handledTypes = [
     ...new Set(
       getRegisteredHandlers()
-        .filter((h) => !escopo || escopo.handlers.includes(h.key))
+        .filter((h) => !scope || scope.handlers.includes(h.key))
         .flatMap((h) => h.events),
     ),
   ];
@@ -130,54 +124,54 @@ export async function drainEventLog(
 
   const nowIso = new Date().toISOString();
 
-  // A linha é marcada `processing` ANTES de o handler rodar, e NADA no produto
-  // a devolvia:
-  const limiteDePresos = new Date(Date.now() - PROCESSING_STALE_MS).toISOString();
-  const { data: presos } =
-    escopo || !varrerPresos
+
+
+  const limitOfStuck = new Date(Date.now() - PROCESSING_STALE_MS).toISOString();
+  const { data: stuck } =
+    scope || !scanStuck
       ? { data: [] }
       : await admin
           .from("event_log")
           .select("id, organization_id, event_type, attempts")
           .eq("status", "processing")
-          .lt("updated_at", limiteDePresos);
+          .lt("updated_at", limitOfStuck);
 
-  // Devolver o evento à fila com `attempts` intacto era o laço que derrubava o
-  // worker de produção 313 vezes em 2026-09-15:
-  let reclamados = 0;
-  for (const preso of presos ?? []) {
-    const attempts = preso.attempts + 1;
+
+
+  let claimedLocal = 0;
+  for (const stuckLocal of stuck ?? []) {
+    const attempts = stuckLocal.attempts + 1;
     const dead = attempts >= MAX_ATTEMPTS;
     // `preso.attempts === 0` é a PRIMEIRA volta deste evento — ninguém o
     // reclamou antes. Ele volta pronto para o mesmo tique (ver acima).
-    const primeiraVolta = preso.attempts === 0;
+    const firstReturn = stuckLocal.attempts === 0;
     const motivo = `attempt didn't come back within ${PROCESSING_STALE_MS / 60_000} min (process killed?)`;
-    const { data: tocado } = await admin
+    const { data: touched } = await admin
       .from("event_log")
       .update({
         status: dead ? "dead" : "pending",
         attempts,
         last_error: motivo,
-        next_attempt_at: dead || primeiraVolta ? null : backoffAt(attempts),
+        next_attempt_at: dead || firstReturn ? null : backoffAt(attempts),
         updated_at: nowIso,
       })
-      .eq("id", preso.id)
+      .eq("id", stuckLocal.id)
       .eq("status", "processing")
       .select("id");
-    if (!tocado?.length) continue;
-    reclamados += 1;
+    if (!touched?.length) continue;
+    claimedLocal += 1;
     if (dead) {
       summary.dead += 1;
-      await avisarEventoMorto(admin, preso, motivo);
+      await avisarEventoMorto(admin, stuckLocal, motivo);
     }
   }
-  if (reclamados) {
+  if (claimedLocal) {
     logger.warn("[event-log.drain] eventos presos em processing devolvidos à fila", {
-      quantidade: reclamados,
+      quantidade: claimedLocal,
     });
   }
 
-  let pendentes = admin
+  let pending = admin
     .from("event_log")
     // ─── A VARREDURA NÃO LEVA O CORPO DO EVENTO ────────────────────────────────
     //
@@ -196,11 +190,11 @@ export async function drainEventLog(
     .eq("status", "pending")
     .or(`next_attempt_at.is.null,next_attempt_at.lte.${nowIso}`)
     .in("event_type", handledTypes);
-  if (escopo) pendentes = pendentes.eq("organization_id", escopo.organizationId);
-  // O escopado lê do mais NOVO: a mensagem desta requisição acabou de entrar, e
-  // do mais antigo um acúmulo da organização (rajada de respostas a uma …
-  const { data: rows, error } = await pendentes
-    .order("created_at", { ascending: !escopo })
+  if (scope) pending = pending.eq("organization_id", scope.organizationId);
+
+
+  const { data: rows, error } = await pending
+    .order("created_at", { ascending: !scope })
     .limit(limit);
 
   if (error) {
@@ -209,10 +203,10 @@ export async function drainEventLog(
     return summary;
   }
 
-  // Uma consulta por lote, `in (...)`, ANTES de reclamar qualquer linha. Org
-  // que não volta da leitura conta como parada (falha fechada).
+
+
   const orgIds = [...new Set((rows ?? []).map((r) => (r as { organization_id: string }).organization_id))];
-  const parados = new Set<string>();
+  const stopped = new Set<string>();
   if (orgIds.length) {
     const { data: orgs, error: orgErr } = await admin
       .from("organizations")
@@ -224,32 +218,32 @@ export async function drainEventLog(
       });
       return summary;
     }
-    const operantes = new Set(
+    const operating = new Set(
       ((orgs ?? []) as Array<{ id: string; status: string | null }>)
         .filter((o) => ehOperante(o.status))
         .map((o) => o.id),
     );
-    for (const id of orgIds) if (!operantes.has(id)) parados.add(id);
+    for (const id of orgIds) if (!operating.has(id)) stopped.add(id);
   }
 
   for (const raw of rows ?? []) {
     const row = raw as unknown as EventRow;
     summary.scanned += 1;
 
-    // Linha em que o escopo já fez a sua parte e só espera o worker: reclamá-la
-    // tiraria a linha do laço do worker por um instante sem efeito nenhum.
+
+
     if (
-      escopo &&
+      scope &&
       !getRegisteredHandlers().some(
         (h) =>
-          escopo.handlers.includes(h.key) &&
+          scope.handlers.includes(h.key) &&
           h.events.includes(row.event_type) &&
           !row.consumed_by.includes(h.key),
       )
     )
       continue;
 
-    // Claim otimista — outra instância pode ter pego a mesma linha.
+
     const { data: claimed } = await admin
       .from("event_log")
       .update({ status: "processing", updated_at: new Date().toISOString() })
@@ -257,21 +251,21 @@ export async function drainEventLog(
       .eq("status", "pending")
       .or(`next_attempt_at.is.null,next_attempt_at.lte.${nowIso}`)
       .select("id, consumed_by, attempts, payload, metadata, created_at");
-    const reclamada = claimed?.[0] as Partial<
+    const claimedLocal2 = claimed?.[0] as Partial<
       Pick<EventRow, "consumed_by" | "attempts" | "payload" | "metadata" | "created_at">
     > | undefined;
-    if (!reclamada) continue;
+    if (!claimedLocal2) continue;
     // ponytail: as colunas são NOT NULL e o `select` as pede, então no banco
     // sempre voltam; o `??` só cobre dublês de teste que devolvem `{ id }`.
-    row.consumed_by = reclamada.consumed_by ?? row.consumed_by;
-    row.attempts = reclamada.attempts ?? row.attempts;
-    row.payload = (reclamada.payload ?? row.payload) as Record<string, unknown>;
-    row.metadata = (reclamada.metadata ?? row.metadata) as Record<string, unknown>;
-    if (reclamada.created_at) row.created_at = reclamada.created_at;
+    row.consumed_by = claimedLocal2.consumed_by ?? row.consumed_by;
+    row.attempts = claimedLocal2.attempts ?? row.attempts;
+    row.payload = (claimedLocal2.payload ?? row.payload) as Record<string, unknown>;
+    row.metadata = (claimedLocal2.metadata ?? row.metadata) as Record<string, unknown>;
+    if (claimedLocal2.created_at) row.created_at = claimedLocal2.created_at;
 
     const results = await dispatchEvent(row, {
-      orgParada: parados.has(row.organization_id),
-      soHandlers: escopo?.handlers,
+      orgParada: stopped.has(row.organization_id),
+      soHandlers: scope?.handlers,
     });
 
     const okKeys = results
@@ -279,36 +273,36 @@ export async function drainEventLog(
       .map((r) => r.consumer_key);
     const consumedBy = [...new Set([...row.consumed_by, ...okKeys])];
 
-    if (escopo) {
-      const falhas = results.filter((r) => r.status === "retry" || r.status === "error");
-      if (falhas.length) {
+    if (scope) {
+      const failures = results.filter((r) => r.status === "retry" || r.status === "error");
+      if (failures.length) {
         logger.warn("[event-log.drain] handler do dreno escopado não concluiu — fica para o worker", {
           event_id: row.id,
-          falhas: falhas.map((r) => `${r.consumer_key}: ${r.detail ?? r.status}`).join("; "),
+          falhas: failures.map((r) => `${r.consumer_key}: ${r.detail ?? r.status}`).join("; "),
         });
       }
-      const faltaAlguem = getRegisteredHandlers().some(
+      const missingSomeone = getRegisteredHandlers().some(
         (h) => h.events.includes(row.event_type) && !consumedBy.includes(h.key),
       );
-      // O motivo do `skipped` sobrevive aqui também (ver o ramo `done` abaixo).
-      const pulados = results.filter((r) => r.status === "skipped" && r.detail);
-      if (pulados.length)
+
+      const skipped = results.filter((r) => r.status === "skipped" && r.detail);
+      if (skipped.length)
         summary.pulados?.push(
-          ...pulados.map((r) => `${row.event_type}/${r.consumer_key}: ${r.detail}`),
+          ...skipped.map((r) => `${row.event_type}/${r.consumer_key}: ${r.detail}`),
         );
       await admin
         .from("event_log")
         .update({
-          status: faltaAlguem ? "pending" : "done",
+          status: missingSomeone ? "pending" : "done",
           consumed_by: consumedBy,
           updated_at: new Date().toISOString(),
-          ...(pulados.length
-            ? { last_error: pulados.map((r) => `${r.consumer_key}: ${r.detail}`).join("; ") }
+          ...(skipped.length
+            ? { last_error: skipped.map((r) => `${r.consumer_key}: ${r.detail}`).join("; ") }
             : {}),
         })
         .eq("id", row.id);
-      if (!faltaAlguem) summary.done += 1;
-      else if (falhas.length) summary.retried += 1;
+      if (!missingSomeone) summary.done += 1;
+      else if (failures.length) summary.retried += 1;
       else summary.deixados_ao_worker = (summary.deixados_ao_worker ?? 0) + 1;
       continue;
     }
@@ -354,12 +348,12 @@ export async function drainEventLog(
       if (dead) await avisarEventoMorto(admin, row, motivo);
       summary[dead ? "dead" : "failed"] += 1;
     } else {
-      // O MOTIVO DE UM `skipped` SOBREVIVE À LINHA.
-      const pulados = results.filter((r) => r.status === "skipped" && r.detail);
-      // E o motivo sai também no RESUMO, não só na linha.
-      if (pulados.length)
+
+      const skippedLocal = results.filter((r) => r.status === "skipped" && r.detail);
+
+      if (skippedLocal.length)
         summary.pulados?.push(
-          ...pulados.map((r) => `${row.event_type}/${r.consumer_key}: ${r.detail}`),
+          ...skippedLocal.map((r) => `${row.event_type}/${r.consumer_key}: ${r.detail}`),
         );
       await admin
         .from("event_log")
@@ -367,8 +361,8 @@ export async function drainEventLog(
           status: "done",
           consumed_by: consumedBy,
           updated_at: new Date().toISOString(),
-          ...(pulados.length
-            ? { last_error: pulados.map((r) => `${r.consumer_key}: ${r.detail}`).join("; ") }
+          ...(skippedLocal.length
+            ? { last_error: skippedLocal.map((r) => `${r.consumer_key}: ${r.detail}`).join("; ") }
             : {}),
         })
         .eq("id", row.id);

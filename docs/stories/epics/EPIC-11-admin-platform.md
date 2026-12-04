@@ -40,136 +40,136 @@ owner: Rafael Melgaço
 
 # EPIC-11 — Super-Admin Platform
 
-> **Para o epic-executor**: leia este arquivo inteiro antes de qualquer wave. As stories estão em ordem de dependência. Cada story = 1 wave. Não pular ordem mesmo que pareça independente — `Deps:` é lei. Este epic constrói a camada **cross-tenant** sob o sub-domínio `admin.deskcomm.com`. Toda query depende de `fn_is_platform_admin()` retornando `true` pra bypassar RLS, conforme Spec 01 §3.4 e §3.6 (T-04). Nada aqui pode vazar pra `/app` regular.
+> **For epic-executor**: read this entire file before any wave. The stories are in order of dependency. Each story = 1 wave. Don't skip orders even if they seem independent — `Deps:` is the law. This epic builds the **cross-tenant** layer under the `admin.deskcomm.com` subdomain. Every query depends on `fn_is_platform_admin()` returning `true` to bypass RLS, according to Spec 01 §3.4 and §3.6 (T-04). Nothing here can leak to `/app` regulars.
 
-> **Registro de 2026-04-28.** Escrito quando o alvo de deploy era a Vercel; hoje o CRM é self-host em VPS (ver [`docs/runbooks/deploy.md`](../../runbooks/deploy.md)). O corpo não foi reescrito — onde ele conta com recursos da plataforma (multi-domain, password protection), é registro daquele alvo, não caminho disponível.
+> **Record 2026-04-28.** Written when the deploy target was Vercel; Today CRM is self-hosted on VPS (see [`docs/runbooks/deploy.md`](../../runbooks/deploy.md)). The body was not rewritten — where it relies on platform resources (multi-domain, password protection), it is a record of that target, not an available path.
 
 ## 1. Objetivo
 
-Entregar o Super-Admin Platform completo: 14 rotas cross-tenant em `admin.deskcomm.com` que permitem ao operador BPO P2 (Spec 01 §3.4) triagem, observabilidade, impersonate, suspensão de tenants, audit cross-tenant, gestão de LGPD/incidents/usage cross-tenant e visibilidade read-only dos `platform_admins`. Inclui inbox unificada cross-tenant via `fn_is_platform_admin()` bypass de RLS e 3 canais realtime dedicados (`admin-inbox-{platform_admin_id}`, `tenant-health-{tenant_id}`, `alerts-platform`).
+Deliver the complete Super-Admin Platform: 14 cross-tenant routes in `admin.deskcomm.com` that allow the BPO P2 operator (Spec 01 §3.4) triage, observability, impersonate, tenant suspension, cross-tenant audit, LGPD/incidents/usage cross-tenant management and read-only visibility of `platform_admins`. Includes cross-tenant unified inbox via `fn_is_platform_admin()` RLS bypass and 3 dedicated realtime channels (`admin-inbox-{platform_admin_id}`, `tenant-health-{tenant_id}`, `alerts-platform`).
 
 ## 2. Resultado esperado (Definition of Done do Epic)
 
-- [ ] Sub-domínio `admin.deskcomm.com` resolve e middleware `requirePlatformAdmin` bloqueia non-admins com 403
-- [ ] Layout `/admin/*` distinto: sidebar admin + banner "Modo Plataforma" + tema visualmente diferenciável
+- [ ] Subdomain `admin.deskcomm.com` resolves and middleware `requirePlatformAdmin` blocks non-admins with 403
+- [ ] Distinctive `/admin/*` layout: admin sidebar + "Platform Mode" banner + visually differentiable theme
 - [ ] Dashboard cross-tenant exibe KPIs (tenants ativos, conversas pendentes >10min, alertas WAHA banimento, SLA LGPD em risco, AI budget warnings)
-- [ ] Inbox cross-tenant lista conversas de TODOS os tenants com badge `<TenantBadge>` em cada item; novas mensagens chegam via canal `admin-inbox-{platform_admin_id}`
-- [ ] Página de tenant individual mostra overview + botão Impersonate + toggle Suspend
+- [ ] Inbox cross-tenant lists conversations from ALL tenants with badge `<TenantBadge>` in each item; new messages arrive via channel `admin-inbox-{platform_admin_id}`
+- [ ] Individual tenant page shows overview + Impersonate button + Suspend toggle
 - [ ] Health page por tenant: WAHA sessions, Nuvemshop OAuth status, AI budget consumido, audit log lag, todos com indicadores realtime via `tenant-health-{id}`
-- [ ] `POST /api/v1/admin/tenants/[id]/impersonate` loga audit `platform_admin.impersonate_started`, seta cookie temporário e redireciona pra `/app` daquele tenant
-- [ ] `POST /api/v1/admin/tenants/[id]/suspend` exige `reason` no body (mín. 10 chars), seta `tenants.status='suspended'`, audita
+- [ ] `POST /api/v1/admin/tenants/[id]/impersonate` logs audit `platform_admin.impersonate_started`, sets temporary cookie and redirects to `/app` of that tenant
+- [ ] `POST /api/v1/admin/tenants/[id]/suspend` requires `reason` in the body (min. 10 chars), arrow `tenants.status='suspended'`, audit
 - [ ] Audit page cross-tenant filtra por tenant + actor + action + date range
-- [ ] LGPD page cross-tenant lista todos os requests pendentes/em-risco (D+5/D+7) com tenant badge
-- [ ] Incidents page lista incidents (banimento WAHA, falhas webhook); `useResolveIncident` move pra `resolved` + audit
-- [ ] Usage page mostra mensagens/dia, AI tokens, storage GB por tenant com gráficos
-- [ ] Users page lista TODOS users cross-tenant com filtros tenant + role
-- [ ] Platform-admins page exibe lista read-only com nota "Modificação SOMENTE via DBA — vide Spec 01 §3.4 T-04"
-- [ ] Mobile entrega read-only intencional: composer/mutations escondidos < `md`; só visualização permitida (decisão UX herdada — Anexo §9)
+- [ ] LGPD cross-tenant page lists all pending/at-risk requests (D+5/D+7) with tenant badge
+- [ ] Incidents page lists incidents (WAHA bans, webhook failures); `useResolveIncident` moves to `resolved` + audit
+- [ ] Usage page shows messages/day, AI tokens, storage GB per tenant with graphs
+- [ ] Users page lists ALL cross-tenant users with tenant + role filters
+- [ ] Platform-admins page displays read-only list with note "Modification ONLY via DBA — see Spec 01 §3.4 T-04"
+- [ ] Mobile delivery read-only intentional: hidden composer/mutations < `md`; view only allowed (legacy UX decision — Annex §9)
 
-## 3. Pré-requisitos
+## 3. Prerequisites
 
 - Epics anteriores completos: `EPIC-01` (auth+MFA), `EPIC-03` (inbox + canais realtime), `EPIC-04` (kanban — usado em tenant detail), `EPIC-05` (customer 360 — usado em links), `EPIC-08` (LGPD requests), `EPIC-10` (audit + settings)
-- Migrations 0001-0007 aplicadas (incluindo `platform_admins`, `fn_is_platform_admin()`, RLS policies cross-tabela com bypass)
-- Variáveis de env: `NEXT_PUBLIC_ADMIN_HOST=admin.deskcomm.com`, `INTERNAL_SECRET`, `IMPERSONATE_COOKIE_SECRET`
+- Migrations 0001-0007 applied (including `platform_admins`, `fn_is_platform_admin()`, RLS cross-table policies with bypass)
+- Env variables: `NEXT_PUBLIC_ADMIN_HOST=admin.deskcomm.com`, `INTERNAL_SECRET`, `IMPERSONATE_COOKIE_SECRET`
 - Pelo menos 2 tenants seedados pra testar cross-tenant
-- Pelo menos 1 user em `platform_admins` (seed manual via DBA)
-- Dev server rodando em `localhost:3001` com hosts file alias `admin.localhost`
+- At least 1 user in `platform_admins` (manual seed via DBA)
+- Dev server running on `localhost:3001` with hosts file alias `admin.localhost`
 - Playwright MCP conectado pra QA
 
 ## 4. Architecture Contracts
 
 ### 4.1 Contracts consumidos (de epics anteriores)
 
-| Contract ID | Tipo | Origem | Como usar |
+| Contract ID | Type | Origin | How to use |
 |---|---|---|---|
-| `auth.user-session` | session | EPIC-01 | `useAuth()` retorna `is_platform_admin` |
-| `hook.useAuth` | react_hook | EPIC-01 | Base do `useAdminGuard` |
+| `auth.user-session` | session | EPIC-01 | `useAuth()` returns `is_platform_admin` |
+| `hook.useAuth` | react_hook | EPIC-01 | Base of `useAdminGuard` |
 | `db.platform_admins` | db_table | migration 0001 | Spec 01 §3.4 — read-only via UI |
-| `db.fn_is_platform_admin` | db_function | migration 0002 | Bypass de RLS em todas as queries admin |
+| `db.fn_is_platform_admin` | db_function | migration 0002 | RLS bypass in all queries admin |
 | `db.tenants` | db_table | EPIC-02 | List/detail/suspend/reactivate |
-| `db.audit_log` | db_table | EPIC-10 | Cross-tenant query com bypass |
-| `db.conversations` | db_table | EPIC-03 | Inbox unificada |
+| `db.audit_log` | db_table | EPIC-10 | Cross-tenant query with bypass |
+| `db.conversations` | db_table | EPIC-03 | Unified inbox |
 | `db.lgpd_requests` | db_table | EPIC-08 | LGPD cross-tenant |
-| `db.event_log` | db_table | EPIC-03 | Source de incidents |
-| `realtime.inbox-{org_id}` | realtime_channel | EPIC-03 | Reaproveitado conceitualmente |
-| `ui.<ConversationList>` | react_component | EPIC-03 | Reuso com prop `crossTenant` |
-| `ui.<ChatThread>` | react_component | EPIC-03 | Reuso com `readOnlyHint` em mobile |
-| `lib.toast` | lib | EPIC-00 | Feedback de mutations |
-| `infra.tanstack-query` | infra | EPIC-00 | Cache layer |
+| `db.event_log` | db_table | EPIC-03 | Source of incidents |
+| `realtime.inbox-{org_id}` | realtime_channel | EPIC-03 | Conceptually repurposed |
+| `ui.<ConversationList>` | react_component | EPIC-03 | Reuse with prop `crossTenant` |
+| `ui.<ChatThread>` | react_component | EPIC-03 | Reuse with `readOnlyHint` on mobile |
+| `lib.toast` | lib | EPIC-00 | Mutation feedback |
+| `infra.tanstack-query` | below | EPIC-00 | Cache layer |
 
-### 4.2 Contracts expostos (consumíveis por epics futuros)
+### 4.2 Exposed Contracts (consumable by future epics)
 
-| Contract ID | Tipo | Wave que expõe | Descrição pra consumidores |
+| Contract ID | Type | Wave exposing | Description for consumers |
 |---|---|---|---|
-| `middleware.requirePlatformAdmin` | middleware | S-11.01 | Helper server-side que valida `fn_is_platform_admin()` + MFA; 403 se falha |
-| `hook.useAdminGuard` | react_hook | S-11.01 | Client guard que redireciona pra `/login` se não é platform_admin |
+| `middleware.requirePlatformAdmin` | middleware | S-11.01 | Server-side helper that validates `fn_is_platform_admin()` + MFA; 403 if failed |
+| `hook.useAdminGuard` | react_hook | S-11.01 | Client guard that redirects to `/login` if it is not platform_admin |
 | `route./admin/dashboard` | route | S-11.02 | KPIs cross-tenant landing |
-| `realtime.alerts-platform` | realtime_channel | S-11.02 | Subscribe pra alertas críticos cross-tenant |
-| `hook.useAdminInbox` | react_hook | S-11.03 | `() => { conversations, isLoading }` cross-tenant com tenant badge |
-| `realtime.admin-inbox-{platform_admin_id}` | realtime_channel | S-11.03 | Novas mensagens cross-tenant pro admin |
-| `route./admin/tenants` | route | S-11.04 | Lista + filtros + busca |
+| `realtime.alerts-platform` | realtime_channel | S-11.02 | Subscribe for critical cross-tenant alerts |
+| `hook.useAdminInbox` | react_hook | S-11.03 | `() => { conversations, isLoading }` cross-tenant with tenant badge |
+| `realtime.admin-inbox-{platform_admin_id}` | realtime_channel | S-11.03 | New cross-tenant pro admin messages |
+| `route./admin/tenants` | route | S-11.04 | List + filters + search |
 | `route./admin/tenants/[id]` | route | S-11.05 | Overview + actions |
-| `api.POST /api/v1/admin/tenants` | api_route | S-11.04 | Body `{ name, slug, plan }` → cria tenant manualmente |
+| `api.POST /api/v1/admin/tenants` | api_route | S-11.04 | Body `{ name, slug, plan }` → create tenant manually |
 | `route./admin/tenants/[id]/health` | route | S-11.06 | Health grid |
-| `realtime.tenant-health-{tenant_id}` | realtime_channel | S-11.06 | Status realtime de WAHA/Nuvemshop/AI budget |
+| `realtime.tenant-health-{tenant_id}` | realtime_channel | S-11.06 | Realtime status of WAHA/Nuvemshop/AI budget |
 | `hook.useTenantHealth` | react_hook | S-11.06 | `(tenantId) => { waha, nuvemshop, aiBudget, auditLag }` |
-| `api.POST /api/v1/admin/tenants/[id]/impersonate` | api_route | S-11.07 | Loga audit, seta cookie, retorna `redirect_url` |
+| `api.POST /api/v1/admin/tenants/[id]/impersonate` | api_route | S-11.07 | Loga audit, set cookie, return `redirect_url` |
 | `api.POST /api/v1/admin/tenants/[id]/suspend` | api_route | S-11.08 | Body `{ reason }` (≥10 chars) |
 | `api.POST /api/v1/admin/tenants/[id]/reactivate` | api_route | S-11.08 | Body `{ reason }` |
 | `route./admin/audit` | route | S-11.09 | Cross-tenant audit |
 | `route./admin/lgpd` | route | S-11.10 | Cross-tenant LGPD |
-| `route./admin/incidents` | route | S-11.11 | Lista de incidents |
+| `route./admin/incidents` | route | S-11.11 | List of incidents |
 | `api.POST /api/v1/admin/incidents/[id]/resolve` | api_route | S-11.11 | Body `{ resolution_note }` |
 | `hook.useResolveIncident` | react_hook | S-11.11 | Mutation TanStack |
-| `route./admin/usage` | route | S-11.12 | Uso/custo por tenant |
+| `route./admin/usage` | route | S-11.12 | Usage/cost per tenant |
 | `api.GET /api/v1/admin/usage` | api_route | S-11.12 | Query params `tenant_id?, range?` |
-| `route./admin/users` | route | S-11.13 | Users cross-tenant |
+| `route./admin/users` | route | S-11.13 | Cross-tenant users |
 | `route./admin/platform-admins` | route | S-11.14 | Read-only |
-| `event.platform_admin.impersonate_started` | domain_event | S-11.07 | Emitido em `audit_log` com `acting_as_platform_admin=true` |
-| `event.tenant.suspended` | domain_event | S-11.08 | Emitido com `reason` |
-| `event.tenant.reactivated` | domain_event | S-11.08 | idem |
-| `event.incident.resolved` | domain_event | S-11.11 | Emitido com `resolution_note` |
+| `event.platform_admin.impersonate_started` | domain_event | S-11.07 | Issued on `audit_log` with `acting_as_platform_admin=true` |
+| `event.tenant.suspended` | domain_event | S-11.08 | Issued with `reason` |
+| `event.tenant.reactivated` | domain_event | S-11.08 | ditto |
+| `event.incident.resolved` | domain_event | S-11.11 | Issued with `resolution_note` |
 
-## 5. Stories (em ordem de dependência)
+## 5. Stories (in order of dependence)
 
-> Cada story abaixo vira UMA wave do epic-executor. Wave 1 = primeira story; wave N = última. Deps internos respeitados pela ordem.
+> Each story below becomes ONE wave of the epic-executor. Wave 1 = first story; wave N = last. Internal deps respected by order.
 
 ---
 
-### S-11.01 — Layout `/admin` + guard + sidebar + banner "Modo Plataforma"
+### S-11.01 — Layout `/admin` + guard + sidebar + "Platform Mode" banner
 
-**Points**: 4 | **Priority**: P0 | **Deps**: (none, mas requer EPIC-01 completo) | **FR refs**: Spec 01 §3.4, §3.6 (T-04), Sitemap §4
+**Points**: 4 | **Priority**: P0 | **Deps**: (none, but requires full EPIC-01) | **FR refs**: Spec 01 §3.4, §3.6 (T-04), Sitemap §4
 
-#### Contexto
-Primeira story do epic — fornece a fundação visual e de segurança pra todas as outras. O sub-domínio `admin.deskcomm.com` precisa ter middleware específico que valida `fn_is_platform_admin()` server-side antes de renderizar qualquer rota `/admin/*`. Visualmente, o layout precisa ser **inequivocadamente diferente** do `/app` regular — banner persistente "Modo Plataforma" no topo, sidebar admin com ícones distintos, possivelmente acento de cor diferente (mantendo Sage palette). Isso evita confusão operacional e reforça que toda ação ali é cross-tenant.
+#### Context
+First story of the epic — provides the visual and security foundation for all others. The `admin.deskcomm.com` subdomain needs to have specific middleware that validates `fn_is_platform_admin()` server-side before rendering any `/admin/*` routes. Visually, the layout needs to be **unequivocally different** from the regular `/app` — persistent "Platform Mode" banner at the top, admin sidebar with distinct icons, possibly different color accent (maintaining Sage palette). This avoids operational confusion and reinforces that all action there is cross-tenant.
 
 #### Files to create
-- `app/admin/layout.tsx` — server component, chama `requirePlatformAdmin` + renderiza `<AdminShell>`
-- `app/admin/page.tsx` — redirect server-side pra `/admin/dashboard`
-- `lib/auth/requirePlatformAdmin.ts` — helper server-side: lê session, checa `fn_is_platform_admin()`, exige MFA recente, joga 403 ou redirect
-- `hooks/useAdminGuard.ts` — client guard, redireciona se sessão perde flag
-- `components/admin/AdminShell.tsx` — wrapper com sidebar + banner + topbar
-- `components/admin/AdminSidebar.tsx` — sidebar com 14 entradas
-- `components/admin/PlatformModeBanner.tsx` — sticky top, label "MODO PLATAFORMA", botão "Sair pra app pessoal"
-- `middleware.ts` — adicionar rama: se `host === ADMIN_HOST` então `requirePlatformAdmin`
-- `app/admin/forbidden/page.tsx` — 403 dedicada com instruções
+- `app/admin/layout.tsx` — server component, calls `requirePlatformAdmin` + renders `<AdminShell>`
+- `app/admin/page.tsx` — redirect server-side to `/admin/dashboard`
+- `lib/auth/requirePlatformAdmin.ts` — server-side helper: read session, check `fn_is_platform_admin()`, require recent MFA, throw 403 or redirect
+- `hooks/useAdminGuard.ts` — client guard, redirects if session loses flag
+- `components/admin/AdminShell.tsx` — wrapper with sidebar + banner + topbar
+- `components/admin/AdminSidebar.tsx` — sidebar with 14 entries
+- `components/admin/PlatformModeBanner.tsx` — sticky top, label "PLATFORM MODE", button "Exit to personal app"
+- `middleware.ts` — add branch: if `host === ADMIN_HOST` then `requirePlatformAdmin`
+- `app/admin/forbidden/page.tsx` — dedicated 403 with instructions
 
 #### Files to modify
-- `middleware.ts` — branch por host (`admin.*` → admin guard, senão fluxo normal)
-- `next.config.js` — confirmar que sub-domain rewrite/host matching tá habilitado
+- `middleware.ts` — branch per host (`admin.*` → admin guard, otherwise normal flow)
+- `next.config.js` — confirm that sub-domain rewrite/host matching is enabled
 
 #### Implementation steps (sequential)
-1. Criar `lib/auth/requirePlatformAdmin.ts` que: (a) pega session via supabase server client; (b) chama `select fn_is_platform_admin()`; (c) checa `aal === 'aal2'` (MFA recente); (d) retorna `{ user, platformAdminId }` ou throw `redirect('/admin/forbidden')`
-2. Atualizar `middleware.ts` pra detectar host `admin.*` e exigir auth + flag (early return 401/403)
-3. Criar `<AdminShell>` com slots `<sidebar>` + `<banner>` + `<children>`
-4. Criar `<PlatformModeBanner>` sticky com cor de destaque (não vermelho — usar `--sage-warn` da palette)
-5. Criar `<AdminSidebar>` com 14 entries (dashboard/inbox/tenants/audit/lgpd/incidents/usage/users/platform-admins) + ícones Phosphor distintos
+1. Create `lib/auth/requirePlatformAdmin.ts` to: (a) get the session via the Supabase server client; (b) call `select fn_is_platform_admin()`; (c) check `aal === 'aal2'` (recent MFA); (d) return `{ user, platformAdminId }` or throw `redirect('/admin/forbidden')`
+2. Update `middleware.ts` to detect host `admin.*` and require auth + flag (early return 401/403)
+3. Create `<AdminShell>` with slots `<sidebar>` + `<banner>` + `<children>`
+4. Create `<PlatformModeBanner>` sticky with highlight color (not red — use `--sage-warn` from the palette)
+5. Create `<AdminSidebar>` with 14 entries (dashboard/inbox/tenants/audit/lgpd/incidents/usage/users/platform-admins) + distinct Phosphor icons
 6. `app/admin/layout.tsx` invoca `requirePlatformAdmin()` no top do server component, renderiza `<AdminShell>`
 7. `useAdminGuard.ts` client-side checa `useAuth().is_platform_admin` em mount; se false → `router.replace('/login')`
-8. Criar `/admin/forbidden/page.tsx` com mensagem clara e link "Voltar"
-9. Documentar host setup no README do projeto (linha sobre `/etc/hosts` ou Vercel multi-domain)
+8. Create `/admin/forbidden/page.tsx` with clear message and "Back" link
+9. Document host setup in the project README (line about `/etc/hosts` or Vercel multi-domain)
 
-#### Acceptance Criteria (testáveis)
+#### Acceptance Criteria (testable)
 
 ```gherkin
 Given um user que NÃO está em platform_admins
@@ -201,15 +201,15 @@ Then ele é redirecionado pra /login/mfa
 
 #### QA test cases (pra QA gate subagent)
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | middleware | Host non-admin não passa pelo guard | Playwright: GET app.localhost/app/inbox como user normal funciona |
-| t2 | middleware | Host admin sem session → 401 | curl admin.localhost/admin sem cookie → 302 /login |
+| t1 | middleware | Non-admin host does not pass guard | Playwright: GET app.localhost/app/inbox as normal user works |
+| t2 | middleware | Admin host without a session → 401 | curl admin.localhost/admin without a cookie → 302 /login |
 | t3 | middleware | Host admin com session non-platform-admin → 403 | Playwright: login user comum, navega admin.localhost → /admin/forbidden |
-| t4 | rls | `fn_is_platform_admin()` retorna false pra user normal | DB query `select fn_is_platform_admin()` impersonando user normal → false |
-| t5 | ui | Banner sticky persiste em todas as rotas /admin/* | Playwright snapshot em /admin/dashboard, /admin/tenants, /admin/audit |
-| t6 | ui | Sidebar admin tem entradas distintas das de /app | Playwright: comparar `getByRole('navigation')` em /admin vs /app |
-| t7 | a11y | Banner tem `role=region` + `aria-label="Modo Plataforma"` | Playwright + axe-core |
+| t4 | rls | `fn_is_platform_admin()` returns false for a normal user | DB query `select fn_is_platform_admin()` impersonating a normal user → false |
+| t5 | ui | Sticky banner persists across all /admin/* routes | Playwright snapshot in /admin/dashboard, /admin/tenants, /admin/audit |
+| t6 | ui | Admin sidebar has different entries than /app | Playwright: compare `getByRole('navigation')` in /admin vs /app |
+| t7 | a11y | Banner has `role=region` + `aria-label="Modo Plataforma"` | Playwright + axe-core |
 
 #### Architecture contracts emitted
 
@@ -235,33 +235,33 @@ exposes:
     behavior: "redirect server-side pra /admin/dashboard"
 ```
 
-#### Decisões a registrar
-- Sub-domínio é `admin.deskcomm.com` em prod, `admin.localhost:3001` em dev (alias /etc/hosts)
-- Banner usa cor de acento `--sage-warn` (não vermelho — vermelho fica reservado pra suspended/critical)
-- Cookie de sessão é o mesmo `sb-deskcomm-auth` (compartilhado entre app e admin) — diferenciação é por flag `is_platform_admin`, não por cookie separado
+#### Decisions to record
+- Subdomain is `admin.deskcomm.com` in prod, `admin.localhost:3001` in dev (alias /etc/hosts)
+- Banner uses accent color `--sage-warn` (not red — red is reserved for suspended/critical)
+- Session cookie is the same `sb-deskcomm-auth` (shared between app and admin) — differentiation is by flag `is_platform_admin`, not by separate cookie
 
 #### Definition of Done
-- [ ] Todos os ACs passam em Playwright
-- [ ] Typecheck zero erros novos
-- [ ] Lint zero erros novos
-- [ ] Sem warnings no console em dev
+- [ ] All ACs pass Playwright
+- [ ] Typecheck zero new errors
+- [ ] Lint zero new errors
+- [ ] No warnings in the console in dev
 - [ ] Commit `feat(EPIC-11): admin layout + guard + banner [wave 1]`
 - [ ] Architecture contracts registrados no state file
-- [ ] Smoke test: user normal NÃO acessa nenhuma rota /admin
+- [ ] Smoke test: normal user DOES NOT access any /admin route
 
 ---
 
 ### S-11.02 — Page `/admin/dashboard` (KPIs cross-tenant + alerts banner)
 
-**Points**: 4 | **Priority**: P0 | **Deps**: S-11.01 | **FR refs**: Sitemap §4, Jornada 2 passo 2-3
+**Points**: 4 | **Priority**: P0 | **Deps**: S-11.01 | **FR refs**: Sitemap §4, Journey 2 steps 2-3
 
 #### Contexto
-Landing default do admin após login. Mostra 5 KPIs cross-tenant em cards e um banner de alertas críticos clicável (Jornada 2 passo 3 → "Acme Loja • 12 pendentes >10min" leva a `/admin/tenants/[id]/health`). Subscribe a canal `alerts-platform` pra receber alertas em tempo real (banimento WAHA, SLA LGPD em risco D+5, AI budget estourado).
+Default admin landing after login. Shows 5 KPIs cross-tenant cards and a clickable critical alerts banner (Journey 2 step 3 → "Acme Store • 12 pending >10min" leads to `/admin/tenants/[id]/health`). Subscribe to channel `alerts-platform` to receive real-time alerts (ban WAHA, SLA LGPD at risk D+5, AI budget exceeded).
 
 #### Files to create
 - `app/admin/dashboard/page.tsx` — server component, busca KPIs initial + hidrata
 - `components/admin/dashboard/KPICards.tsx` — 5 cards: tenants ativos, conversas pendentes >10min, alertas WAHA, SLA LGPD em risco, AI budget warnings
-- `components/admin/dashboard/AlertsBanner.tsx` — lista de alertas críticos clicáveis
+- `components/admin/dashboard/AlertsBanner.tsx` — clickable list of critical alerts
 - `components/admin/dashboard/AlertItem.tsx` — item individual com severity (critical/warning/info)
 - `hooks/useAdminDashboardKPIs.ts` — TanStack query, refetch a cada 30s
 - `hooks/useAlertsRealtime.ts` — subscribe `alerts-platform`
@@ -271,15 +271,15 @@ Landing default do admin após login. Mostra 5 KPIs cross-tenant em cards e um b
 - `lib/realtime/channels.ts` — adicionar `alertsPlatform()` builder
 
 #### Implementation steps (sequential)
-1. Criar SQL views ou queries agregadas: `count(tenants) where status='active'`, `count(conversations) where status='pending' and now()-created_at > '10min'`, etc.
-2. Criar `GET /api/v1/admin/dashboard/kpis` que invoca `requirePlatformAdmin()` server-side
-3. Criar `useAdminDashboardKPIs` (TanStack, `staleTime=15s`, `refetchInterval=30s`)
-4. Criar `<KPICards>` com 5 cards Sage-styled, cada um com label + valor + delta
-5. Criar `<AlertsBanner>` com `<AlertItem>` clicável → router.push pra rota relevante (health, lgpd request, etc.)
+1. Create SQL views or aggregate queries: `count(tenants) where status='active'`, `count(conversations) where status='pending' and now()-created_at > '10min'`, etc.
+2. Create `GET /api/v1/admin/dashboard/kpis`, which invokes `requirePlatformAdmin()` server-side
+3. Create `useAdminDashboardKPIs` (TanStack, `staleTime=15s`, `refetchInterval=30s`)
+4. Create `<KPICards>` with 5 Sage-styled cards, each with label + value + delta
+5. Create `<AlertsBanner>` with `<AlertItem>` clickable → router.push to relevant route (health, lgpd request, etc.)
 6. `useAlertsRealtime` subscribe a `alerts-platform`, on event invalida cache do dashboard + push notification toast
 7. `app/admin/dashboard/page.tsx` renderiza grid `<KPICards>` + `<AlertsBanner>` + recent activity
 
-#### Acceptance Criteria (testáveis)
+#### Acceptance Criteria (testable)
 
 ```gherkin
 Given um platform_admin logado
@@ -303,12 +303,12 @@ Then ele vai pra /admin/tenants/{acme-id}/health
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | GET /api/v1/admin/dashboard/kpis retorna 200 com 5 fields | curl com cookie admin |
-| t2 | api | Mesmo endpoint com user normal → 403 | curl com cookie user comum |
-| t3 | rls | KPIs contam ROWS de TODOS tenants (não só do user) | DB seed 2 tenants, conta esperada = soma |
-| t4 | realtime | broadcast em alerts-platform → banner atualiza | Playwright + supabase realtime simulado |
+| t1 | api | GET /api/v1/admin/dashboard/kpis returns 200 with 5 fields | curl with cookie admin |
+| t2 | api | Same endpoint with normal user → 403 | curl with common user cookie |
+| t3 | rls | KPIs count ROWS for ALL tenants (not just the user) | DB seed 2 tenants, expected bill = sum |
+| t4 | realtime | broadcast on alerts-platform → banner updates | Playwright + simulated Supabase Realtime |
 | t5 | ui | KPICards renderizam 5 cards | Playwright snapshot |
 
 #### Architecture contracts emitted
@@ -329,10 +329,10 @@ exposes:
 ```
 
 #### Definition of Done
-- [ ] ACs passam em Playwright
+- [ ] ACs pass Playwright
 - [ ] Typecheck/lint clean
 - [ ] Commit `feat(EPIC-11): admin dashboard + alerts realtime [wave 2]`
-- [ ] Regression S-11.01 ainda passa
+- [ ] Regression S-11.01 still passes
 
 ---
 
@@ -341,7 +341,7 @@ exposes:
 **Points**: 5 | **Priority**: P0 | **Deps**: S-11.01, S-11.02 | **FR refs**: Sitemap §4 (3 col cross-tenant), Jornada 1 adaptada cross-tenant, Spec 01 §3.6 (T-04 bypass RLS)
 
 #### Contexto
-Inbox unificada que mostra conversas de TODOS os tenants num só feed. Reusa `<ConversationList>` e `<ChatThread>` do EPIC-03 com prop `crossTenant={true}`, que adiciona `<TenantBadge>` em cada item. Server-side a query roda com `fn_is_platform_admin()` retornando true → bypass de RLS conforme Spec 01 §3.6 policies. Canal realtime dedicado `admin-inbox-{platform_admin_id}` consolida broadcasts de todos os `inbox-{org_id}` que o admin tem acesso.
+Unified inbox that shows conversations from ALL tenants in a single feed. Reuses `<ConversationList>` and `<ChatThread>` from EPIC-03 with prop `crossTenant={true}`, which adds `<TenantBadge>` to each item. Server-side the query runs with `fn_is_platform_admin()` returning true → RLS bypass according to Spec 01 §3.6 policies. Dedicated realtime channel `admin-inbox-{platform_admin_id}` consolidates broadcasts from all `inbox-{org_id}` that the admin has access to.
 
 #### Files to create
 - `app/admin/inbox/layout.tsx` — 3 col layout (lista + thread + side panel)
@@ -349,24 +349,24 @@ Inbox unificada que mostra conversas de TODOS os tenants num só feed. Reusa `<C
 - `app/admin/inbox/[conversationId]/page.tsx` — server component, busca conversation cross-tenant + renderiza thread
 - `hooks/useAdminInbox.ts` — TanStack query lista cross-tenant
 - `hooks/useAdminInboxRealtime.ts` — subscribe `admin-inbox-{platform_admin_id}`
-- `components/admin/inbox/TenantBadge.tsx` — chip com nome + slug do tenant
-- `lib/realtime/admin-inbox-fanout.ts` — worker/edge function que recebe events de TODOS os `inbox-{org_id}` e fan-out pro canal admin
+- `components/admin/inbox/TenantBadge.tsx` — chip with name + tenant slug
+- `lib/realtime/admin-inbox-fanout.ts` — worker/edge function that receives events from ALL `inbox-{org_id}` and fan-out to the admin channel
 
 #### Files to modify
 - `components/inbox/ConversationList.tsx` — aceitar prop `crossTenant?: boolean` que ativa render de `<TenantBadge>`
 - `components/inbox/ChatThread.tsx` — quando `crossTenant`, exibir tenant header acima da thread
-- `app/api/v1/conversations/route.ts` — quando chamado de `/admin/*`, NÃO restringir por org_id (delega à RLS bypass)
+- `app/api/v1/conversations/route.ts` — when called `/admin/*`, DO NOT restrict by org_id (delegates to RLS bypass)
 
 #### Implementation steps (sequential)
-1. Criar `useAdminInbox` que chama `GET /api/v1/conversations?cross_tenant=true` (server valida `fn_is_platform_admin()`)
+1. Create `useAdminInbox`, which calls `GET /api/v1/conversations?cross_tenant=true` (server validates `fn_is_platform_admin()`)
 2. Modificar `<ConversationList>` pra renderizar `<TenantBadge tenant={conv.tenant}>` quando `crossTenant=true`
-3. Criar canal `admin-inbox-{platform_admin_id}` no Supabase Realtime + edge function fanout que escuta inserts em `messages` cross-tenant e broadcast pro canal
-4. `useAdminInboxRealtime` invalida cache + atualiza badge count
+3. Create channel `admin-inbox-{platform_admin_id}` in Supabase Realtime + an edge function fanout that listens for cross-tenant inserts in `messages` and broadcasts to the channel
+4. `useAdminInboxRealtime` invalidates cache + updates the badge count
 5. `app/admin/inbox/[conversationId]/page.tsx` busca conversation com bypass RLS, hidrata thread
-6. CRMSidePanel reutilizado mostra contact + deal **do tenant da conversa** (não do admin)
-7. Composer **desabilitado** por padrão (admin não responde — só observa); habilitar só após impersonate (S-11.07)
+6. CRMSidePanel reused shows contact + deal **from the chat tenant** (not from the admin)
+7. Composer **disabled** by default (admin doesn't respond — just observes); enable only after impersonate (S-11.07)
 
-#### Acceptance Criteria (testáveis)
+#### Acceptance Criteria (testable)
 
 ```gherkin
 Given 2 tenants com 5 conversas cada
@@ -392,12 +392,12 @@ And o composer está desabilitado (read-only) com hint "Use Impersonate pra resp
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | rls | Query cross-tenant funciona com platform_admin | DB query como admin → rows de tenants A+B |
-| t2 | rls | Mesma query NÃO funciona pra user normal | DB query como user A → só rows de A |
-| t3 | realtime | Insert em messages do tenant B atualiza inbox admin | Playwright + INSERT direto |
-| t4 | ui | TenantBadge renderiza com nome correto | Playwright snapshot |
+| t1 | rls | Cross-tenant query works with platform_admin | DB query as admin → tenant rows A+B |
+| t2 | rls | Same query DOES NOT work for normal user | DB query as user A → only rows from A |
+| t3 | realtime | Insert into tenant B's messages updates the admin inbox | Playwright + direct INSERT |
+| t4 | ui | TenantBadge renders with correct name | Playwright snapshot |
 | t5 | ux | Composer desabilitado em /admin/inbox/[id] | Playwright: textarea tem `disabled` |
 | t6 | perf | TTI inbox cross-tenant < 1.5s p95 | Lighthouse |
 
@@ -424,16 +424,16 @@ exposes:
 
 ---
 
-### S-11.04 — Page `/admin/tenants` (lista + filtros + busca + criação manual)
+### S-11.04 — Page `/admin/tenants` (list + filters + search + manual creation)
 
 **Points**: 4 | **Priority**: P0 | **Deps**: S-11.01 | **FR refs**: Sitemap §4
 
 #### Contexto
-Catálogo cross-tenant. Filtros: status (active/suspended/onboarding), plan, has_waha_session, last_active range. Busca por nome/slug/CNPJ. Botão "Novo tenant" abre wizard manual (`/admin/tenants/new`) — usado pra onboarding manual de clientes BPO.
+Cross-tenant catalog. Filters: status (active/suspended/onboarding), plan, has_waha_session, last_active range. Search by name/slug/CNPJ. "New tenant" button opens manual wizard (`/admin/tenants/new`) — used for manual onboarding of BPO clients.
 
 #### Files to create
 - `app/admin/tenants/page.tsx` — server component com initial fetch
-- `app/admin/tenants/new/page.tsx` — formulário de criação manual
+- `app/admin/tenants/new/page.tsx` — manual creation form
 - `components/admin/tenants/TenantsTable.tsx` — DataGrid com colunas (name, slug, plan, status, created_at, last_active, actions)
 - `components/admin/tenants/TenantsFilters.tsx` — filtros + search
 - `hooks/useAdminTenants.ts` — TanStack query com filters
@@ -442,11 +442,11 @@ Catálogo cross-tenant. Filtros: status (active/suspended/onboarding), plan, has
 
 #### Implementation steps (sequential)
 1. `GET /api/v1/admin/tenants?status=&plan=&search=&page=` com bypass RLS
-2. `<TenantsTable>` renderiza com paginação cursor-based
+2. `<TenantsTable>` renders with cursor-based pagination
 3. `<TenantsFilters>` com debounced search (300ms)
 4. `POST /api/v1/admin/tenants` cria tenant com `status='onboarding'` + audita `tenant.created_by_platform_admin`
 5. Wizard manual em `/admin/tenants/new` (campos: name, slug, plan, owner_email)
-6. Após criar, redirect pra `/admin/tenants/[id]`
+6. After creating, redirect to `/admin/tenants/[id]`
 
 #### Acceptance Criteria
 
@@ -466,12 +466,12 @@ And audit log tem entrada "tenant.created_by_platform_admin"
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | GET /api/v1/admin/tenants retorna lista | curl |
+| t1 | api | GET /api/v1/admin/tenants returns list | curl |
 | t2 | api | POST cria tenant + audit | curl + check audit_log |
-| t3 | ui | Search filtra em <500ms | Playwright type "acm" → vê só Acme |
-| t4 | rls | User normal recebe 403 nos endpoints | curl |
+| t3 | ui | Search filters in <500ms | Playwright type "acm" → check out Acme |
+| t4 | rls | Normal user receives 403 on endpoints | curl |
 
 #### Architecture contracts emitted
 
@@ -498,20 +498,20 @@ exposes:
 **Points**: 3 | **Priority**: P0 | **Deps**: S-11.04 | **FR refs**: Sitemap §4
 
 #### Contexto
-Detail page de um tenant. Mostra overview (counts: users, conversations, leads, deals; plan, status, created_at, owner). Botões grandes: "Impersonate" (S-11.07) e "Suspend/Reactivate" (S-11.08). Tabs internas: Overview / Health / Team / Usage (placeholders preenchidos nas próximas stories).
+Detail page of a tenant. Shows overview (counts: users, conversations, leads, deals; plan, status, created_at, owner). Large buttons: "Impersonate" (S-11.07) and "Suspend/Reactivate" (S-11.08). Internal tabs: Overview / Health / Team / Usage (placeholders filled in the next stories).
 
 #### Files to create
 - `app/admin/tenants/[id]/layout.tsx` — tabs + tenant header
 - `app/admin/tenants/[id]/page.tsx` — overview default
 - `components/admin/tenants/TenantOverview.tsx` — cards de counts
-- `components/admin/tenants/TenantActions.tsx` — botões impersonate + suspend
+- `components/admin/tenants/TenantActions.tsx` — impersonate + suspend buttons
 - `components/admin/tenants/SuspendDialog.tsx` — modal com `reason` textarea
 - `hooks/useTenantDetail.ts` — fetch overview
 
 #### Implementation steps (sequential)
-1. `GET /api/v1/admin/tenants/[id]` retorna overview + counts
+1. `GET /api/v1/admin/tenants/[id]` returns overview + counts
 2. `<TenantOverview>` renderiza grid de counts + metadata
-3. `<TenantActions>` com 2 botões grandes; suspend abre `<SuspendDialog>` que exige reason
+3. `<TenantActions>` with 2 large buttons; suspend opens `<SuspendDialog>` which requires reason
 4. Tabs nav: Overview (default) | Health | Team | Usage — placeholders por enquanto
 5. Banner amarelo persistente se `tenant.status='suspended'`
 
@@ -533,11 +533,11 @@ And botão troca pra "Reactivate"
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | GET /api/v1/admin/tenants/[id] retorna overview | curl |
+| t1 | api | GET /api/v1/admin/tenants/[id] returns overview | curl |
 | t2 | ui | Banner suspended renderiza com cor warn | Playwright |
-| t3 | ui | SuspendDialog exige reason ≥10 chars | Playwright: type "x" → submit disabled |
+| t3 | ui | SuspendDialog requires reason ≥10 chars | Playwright: type "x" → submit disabled |
 
 #### Architecture contracts emitted
 
@@ -558,10 +558,10 @@ exposes:
 
 ### S-11.06 — Page `/admin/tenants/[id]/health` (WAHA + Nuvemshop + AI + audit lag + realtime)
 
-**Points**: 4 | **Priority**: P0 | **Deps**: S-11.05 | **FR refs**: Sitemap §4, Jornada 2 passo 4
+**Points**: 4 | **Priority**: P0 | **Deps**: S-11.05 | **FR refs**: Sitemap §4, Journey 2 step 4
 
 #### Contexto
-Health grid de um tenant: status WAHA sessions (working/banned/qr-pending), Nuvemshop OAuth (connected/expired/missing), AI budget consumido (% do mês), audit log lag (segundos atrás do último insert). Realtime via canal `tenant-health-{tenant_id}` recebendo broadcasts de workers que atualizam status.
+Health grid of a tenant: status WAHA sessions (working/banned/qr-pending), Nuvemshop OAuth (connected/expired/missing), AI budget consumed (% of the month), audit log lag (seconds behind the last insertion). Realtime via channel `tenant-health-{tenant_id}` receiving broadcasts from workers that update status.
 
 #### Files to create
 - `app/admin/tenants/[id]/health/page.tsx`
@@ -594,10 +594,10 @@ And card pulsa com transition (motion language)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | GET /health retorna 4 fields | curl |
-| t2 | realtime | broadcast atualiza card | simular event |
+| t1 | api | GET /health returns 4 fields | curl |
+| t2 | realtime | broadcast updates the card | simulate an event |
 | t3 | ui | Cores corretas por status | Playwright snapshot |
 
 #### Architecture contracts emitted
@@ -625,23 +625,23 @@ exposes:
 **Points**: 4 | **Priority**: P0 | **Deps**: S-11.05 | **FR refs**: Sitemap §4 (impersonate action), Spec 01 audit T-04
 
 #### Contexto
-Endpoint que permite ao platform_admin "entrar" em um tenant como se fosse user dele (com flag `acting_as_platform_admin=true` em todos os audit_log subsequentes). Loga `platform_admin.impersonate_started`, seta cookie temporário `impersonate-{tenant_id}` (expiry 1h, signed), retorna URL de redirect pra `/app/inbox` daquele tenant. Endpoint `/end` limpa o cookie.
+Endpoint that allows platform_admin to "enter" a tenant as if they were its user (with flag `acting_as_platform_admin=true` in all subsequent audit_log). Log in `platform_admin.impersonate_started`, set temporary cookie `impersonate-{tenant_id}` (expiry 1h, signed), return redirect URL to `/app/inbox` of that tenant. Endpoint `/end` clears the cookie.
 
 #### Files to create
 - `app/api/v1/admin/tenants/[id]/impersonate/route.ts` — POST start
 - `app/api/v1/admin/impersonate/end/route.ts` — POST end
 - `lib/impersonate/cookie.ts` — sign/verify HMAC do cookie
 - `middleware.ts` (modify) — detectar cookie impersonate, injetar `acting_as_platform_admin=true` em request context
-- `components/admin/ImpersonateButton.tsx` — botão + confirm
-- `components/admin/ImpersonateBanner.tsx` — banner persistente em `/app/*` durante impersonate, com "Sair do impersonate"
+- `components/admin/ImpersonateButton.tsx` — button + confirm
+- `components/admin/ImpersonateBanner.tsx` — persistent banner at `/app/*` during impersonate, with "Exit impersonate"
 
 #### Implementation steps (sequential)
-1. `POST /api/v1/admin/tenants/[id]/impersonate`: valida `requirePlatformAdmin()`, gera cookie HMAC com `{ tenant_id, platform_admin_id, exp: now+1h }`, escreve `audit_log` com `action='platform_admin.impersonate_started'` e `acting_as_platform_admin=true`, retorna `{ redirect_url: '/app/inbox' }`
+1. `POST /api/v1/admin/tenants/[id]/impersonate`: validate `requirePlatformAdmin()`, generate an HMAC cookie with `{ tenant_id, platform_admin_id, exp: now+1h }`, write `audit_log` with `action='platform_admin.impersonate_started'` and `acting_as_platform_admin=true`, return `{ redirect_url: '/app/inbox' }`
 2. Middleware detecta cookie em rotas `/app/*`, popula `req.context.impersonating = true` + `req.context.tenant_id_override`
-3. Toda Server Action / API que escreve audit_log usa `req.context.impersonating` pra setar `acting_as_platform_admin=true`
+3. Every Server Action / API that writes to audit_log uses `req.context.impersonating` to set `acting_as_platform_admin=true`
 4. `<ImpersonateBanner>` em `/app/(app)/layout.tsx` (modify) renderiza condicionalmente quando cookie presente
-5. Botão "Sair do impersonate" chama `POST /api/v1/admin/impersonate/end` → limpa cookie + audita `platform_admin.impersonate_ended`
-6. Cookie expira automaticamente em 1h; renew exige nova chamada
+5. Button "Exit impersonate" calls `POST /api/v1/admin/impersonate/end` → clear cookie + audit `platform_admin.impersonate_ended`
+6. Cookie automatically expires in 1h; renew requires new call
 
 #### Acceptance Criteria
 
@@ -673,14 +673,14 @@ Then cookie é rejeitado, banner some, contexto volta ao normal
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | POST impersonate retorna 200 + cookie | curl + inspect Set-Cookie |
-| t2 | audit | Entrada com acting_as_platform_admin=true criada | DB query |
-| t3 | middleware | Cookie expirado é rejeitado | Playwright + clock manipulation |
-| t4 | rls | Em modo impersonate, queries respeitam tenant_override | DB seed test |
-| t5 | ui | Banner persistente em todas /app/* | Playwright snapshot |
-| t6 | sec | Cookie é HMAC-signed, tampering rejeitado | curl com cookie alterado → 401 |
+| t1 | api | POST impersonate returns 200 + cookie | curl + inspect Set-Cookie |
+| t2 | audit | Entry with acting_as_platform_admin=true created | DB query |
+| t3 | middleware | Expired cookie is rejected | Playwright + clock manipulation |
+| t4 | rls | In impersonate mode, queries respect tenant_override | DB seed test |
+| t5 | ui | Persistent banner in all /app/* | Playwright snapshot |
+| t6 | sec | Cookie is HMAC-signed, tampering rejected | curl with cookie changed → 401 |
 
 #### Architecture contracts emitted
 
@@ -702,9 +702,9 @@ exposes:
     id: "<ImpersonateBanner>"
 ```
 
-#### Decisões a registrar
-- Cookie de impersonate é separado de `sb-deskcomm-auth`, nome `deskcomm-impersonate`, HMAC-SHA256 com `IMPERSONATE_COOKIE_SECRET`, expiry 1h, `httpOnly + secure + sameSite=lax`
-- Renovação: nova chamada explícita ao endpoint (não auto-renew, decisão de segurança)
+#### Decisions to record
+- Impersonate cookie is separated from `sb-deskcomm-auth`, name `deskcomm-impersonate`, HMAC-SHA256 with `IMPERSONATE_COOKIE_SECRET`, expiry 1h, `httpOnly + secure + sameSite=lax`
+- Renew: new explicit call to endpoint (not auto-renew, security decision)
 
 #### Definition of Done
 - [ ] ACs passam, commit `feat(EPIC-11): impersonate flow + audit [wave 7]`
@@ -716,7 +716,7 @@ exposes:
 **Points**: 3 | **Priority**: P0 | **Deps**: S-11.05 | **FR refs**: Spec 01 audit T-04
 
 #### Contexto
-Mutation de tenant status. Suspend exige `reason` (mín 10 chars) — usado em casos de fraude, inadimplência, abuse. Reactivate também exige reason (audit). Side effects: tenant suspenso bloqueia login dos seus users (middleware checa `tenant.status`).
+Tenant status mutation. Suspend requires `reason` (min 10 chars) — used in cases of fraud, default, abuse. Reactivate also requires reason (audit). Side effects: suspended tenant blocks login of its users (middleware checks `tenant.status`).
 
 #### Files to create
 - `app/api/v1/admin/tenants/[id]/suspend/route.ts`
@@ -730,7 +730,7 @@ Mutation de tenant status. Suspend exige `reason` (mín 10 chars) — usado em c
 #### Implementation steps
 1. `POST /suspend`: valida admin + reason, UPDATE tenants SET status='suspended', suspended_at=now(), suspended_reason=reason; audita `tenant.suspended`
 2. `POST /reactivate`: similar, status='active', cleared
-3. Middleware checa em login: se `tenant.status='suspended'`, redireciona pra `/account-suspended` (página informativa)
+3. Middleware checks login: if `tenant.status='suspended'`, redirects to `/account-suspended` (information page)
 4. `useSuspendTenant` invalidates `useTenantDetail` + `useAdminTenants`
 
 #### Acceptance Criteria
@@ -750,11 +750,11 @@ Then 422 com error "reason_too_short"
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | Suspend válido → 200 | curl |
+| t1 | api | Suspend valid → 200 | curl |
 | t2 | api | Reason curto → 422 | curl |
-| t3 | audit | Entry criada | DB |
+| t3 | audit | Entry created | DB |
 | t4 | middleware | User de tenant suspenso → /account-suspended | Playwright |
 
 #### Architecture contracts emitted
@@ -792,12 +792,12 @@ Cross-tenant audit viewer. Reusa componentes do EPIC-10 mas adiciona filtro por 
 - `hooks/useAdminAuditLog.ts`
 
 #### Files to modify
-- `components/audit/AuditTable.tsx` (EPIC-10) — aceitar prop `crossTenant` que adiciona coluna tenant
+- `components/audit/AuditTable.tsx` (EPIC-10) — accept prop `crossTenant` that adds tenant column
 
 #### Implementation steps
 1. `GET /api/v1/admin/audit?tenant_ids[]=&actor_id=&actions[]=&from=&to=&page=`
-2. `<AuditFiltersAdmin>` com search async pra tenants e actors
-3. Tabela cross-tenant + paginação cursor
+2. `<AuditFiltersAdmin>` with async search for tenants and actors
+3. Cross-tenant table + cursor pagination
 4. Detail page com JSON viewer do payload + actor info + tenant info
 
 #### Acceptance Criteria
@@ -811,9 +811,9 @@ And cada row mostra coluna tenant
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | GET retorna entries cross-tenant | curl |
+| t1 | api | GET returns cross-tenant entries | curl |
 | t2 | perf | Query <2s com 1M rows | DB seed + benchmark |
 | t3 | ui | Filtros funcionam | Playwright |
 
@@ -839,7 +839,7 @@ exposes:
 **Points**: 3 | **Priority**: P0 | **Deps**: S-11.01, EPIC-08 | **FR refs**: Sitemap §4, Jornada LGPD nota linha 187-189
 
 #### Contexto
-Visão cross-tenant das LGPD requests. Foco em SLA (D+5 escalation, D+7 expiration). Banner top vermelho com "X requests vencendo em <24h". Reuso de componentes do EPIC-08 com tenant badge.
+Cross-tenant view of LGPD requests. Focus on SLA (D+5 escalation, D+7 expiration). Red top banner with "X requests expiring in <24h". Reuse of EPIC-08 components with tenant badge.
 
 #### Files to create
 - `app/admin/lgpd/page.tsx`
@@ -849,9 +849,9 @@ Visão cross-tenant das LGPD requests. Foco em SLA (D+5 escalation, D+7 expirati
 
 #### Implementation steps
 1. `GET /api/v1/admin/lgpd/requests?status=&risk_level=&tenant_id=`
-2. Risk level computed: D+5 sem ação = `at_risk`, D+7 = `expired`
+2. Risk level computed: D+5 no action = `at_risk`, D+7 = `expired`
 3. Banner vermelho se algum request `at_risk` ou `expired`
-4. Tabela com tenant badge + countdown timer
+4. Table with tenant badge + countdown timer
 
 #### Acceptance Criteria
 
@@ -864,9 +864,9 @@ And tabela lista 3 requests com countdown
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | GET retorna requests cross-tenant | curl |
+| t1 | api | GET returns cross-tenant requests | curl |
 | t2 | logic | Risk level correto | DB seed + check |
 
 #### Architecture contracts emitted
@@ -891,7 +891,7 @@ exposes:
 **Points**: 4 | **Priority**: P1 | **Deps**: S-11.01, S-11.06 | **FR refs**: Sitemap §4
 
 #### Contexto
-Lista de incidents operacionais — banimento WAHA, falhas de webhook (Nuvemshop, WAHA), worker queue overflow, RLS policy violations. Source: tabela `incidents` (criada nesta story se não existir) + `event_log`. Mutation `useResolveIncident` move pra status=resolved + `resolution_note` obrigatória.
+List of operational incidents — ban WAHA, webhook failures (Nuvemshop, WAHA), worker queue overflow, RLS policy violations. Source: table `incidents` (created in this story if it doesn't exist) + `event_log`. Mutation `useResolveIncident` moves to status=resolved + `resolution_note` mandatory.
 
 #### Files to create
 - `app/admin/incidents/page.tsx`
@@ -906,12 +906,12 @@ Lista de incidents operacionais — banimento WAHA, falhas de webhook (Nuvemshop
 - `supabase/migrations/00XX_incidents.sql` (modify existing or create) — table `incidents { id, tenant_id, type, severity, payload, status, created_at, resolved_at, resolved_by, resolution_note }` + RLS
 
 #### Implementation steps
-1. Migration: tabela `incidents` com policies (platform_admin only)
-2. Workers existentes (waha-monitor, nuvemshop-webhook) inserem incidents quando detectam falha
+1. Migration: table `incidents` with policies (platform_admin only)
+2. Existing workers (waha-monitor, nuvemshop-webhook) insert incidents when they detect a failure
 3. `GET /api/v1/admin/incidents?status=&severity=&tenant_id=`
-4. `<IncidentsTable>` com colunas (type, tenant, severity, created_at, status)
+4. `<IncidentsTable>` with columns (type, tenant, severity, created_at, status)
 5. `useResolveIncident({id, resolution_note})` mutation; invalida lista
-6. Realtime: incidents também broadcastam em `alerts-platform` (S-11.02)
+6. Realtime: incidents also broadcast on `alerts-platform` (S-11.02)
 
 #### Acceptance Criteria
 
@@ -931,12 +931,12 @@ And event incident.resolved emitido
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | db | Migration aplicou | list_tables |
-| t2 | api | GET incidents retorna lista | curl |
-| t3 | api | POST resolve sem note → 422 | curl |
-| t4 | rls | platform_admin only | curl como user normal → 403 |
+| t2 | api | GET incidents returns list | curl |
+| t3 | api | POST resolve without a note → 422 | curl |
+| t4 | rls | platform_admin only | curl as normal user → 403 |
 
 #### Architecture contracts emitted
 
@@ -964,12 +964,12 @@ exposes:
 
 ---
 
-### S-11.12 — Page `/admin/usage` (uso/custo por tenant + gráficos)
+### S-11.12 — Page `/admin/usage` (usage/cost per tenant + graphs)
 
 **Points**: 3 | **Priority**: P1 | **Deps**: S-11.01 | **FR refs**: Sitemap §4
 
 #### Contexto
-Visão de uso/custo por tenant: mensagens enviadas/dia, AI tokens consumidos, storage GB. Gráficos line/bar com `recharts` ou `tremor`. Range selector (7d/30d/90d). Source: agregações de `messages`, `ai_usage`, `storage_objects`.
+Usage/cost view per tenant: messages sent/day, AI tokens consumed, storage GB. Line/bar charts with `recharts` or `tremor`. Range selector (7d/30d/90d). Source: aggregations of `messages`, `ai_usage`, `storage_objects`.
 
 #### Files to create
 - `app/admin/usage/page.tsx`
@@ -980,9 +980,9 @@ Visão de uso/custo por tenant: mensagens enviadas/dia, AI tokens consumidos, st
 
 #### Implementation steps
 1. `GET /api/v1/admin/usage?range=30d&tenant_id?` agrega por dia
-2. `<UsageChart>` com 3 séries (mensagens, AI tokens, storage)
-3. Tabela com totais por tenant ordenada por consumo desc
-4. Export CSV (botão)
+2. `<UsageChart>` with 3 series (messages, AI tokens, storage)
+3. Table with totals per tenant ordered by consumption desc
+4. Export CSV (button)
 
 #### Acceptance Criteria
 
@@ -995,10 +995,10 @@ And tabela mostra ranking por consumo
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | GET usage retorna dados agregados | curl |
-| t2 | ui | Charts renderizam sem error | Playwright |
+| t1 | api | GET usage returns aggregated data | curl |
+| t2 | ui | Charts render without errors | Playwright |
 | t3 | export | CSV download funciona | Playwright trigger + verify download |
 
 #### Architecture contracts emitted
@@ -1022,7 +1022,7 @@ exposes:
 **Points**: 2 | **Priority**: P1 | **Deps**: S-11.01 | **FR refs**: Sitemap §4
 
 #### Contexto
-Lista TODOS users de TODOS tenants. Filtros: tenant, role (viewer/agent/manager/admin), status (active/disabled), last_login range, search por email/nome. Read-only por default — actions de modificação só via tenant admin (não cross-tenant aqui).
+List ALL users from ALL tenants. Filters: tenant, role (viewer/agent/manager/admin), status (active/disabled), last_login range, search by email/name. Read-only by default — modification actions only via tenant admin (not cross-tenant here).
 
 #### Files to create
 - `app/admin/users/page.tsx`
@@ -1033,9 +1033,9 @@ Lista TODOS users de TODOS tenants. Filtros: tenant, role (viewer/agent/manager/
 
 #### Implementation steps
 1. `GET /api/v1/admin/users?tenant_id=&role=&search=&page=`
-2. Tabela com colunas (email, name, tenant, role, last_login, status)
+2. Table with columns (email, name, tenant, role, last_login, status)
 3. Detail page mostra org_memberships (multi-tenant), audit recente, conversations atendidas
-4. Sem actions de modificação — só visualização (decisão UX)
+4. No modification actions — visualization only (UX decision)
 
 #### Acceptance Criteria
 
@@ -1048,7 +1048,7 @@ And busca por email funciona em <500ms
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | api | GET users cross-tenant | curl |
 | t2 | rls | bypass funciona | DB query |
@@ -1075,7 +1075,7 @@ exposes:
 **Points**: 2 | **Priority**: P2 | **Deps**: S-11.01 | **FR refs**: Spec 01 §3.4 T-04, Sitemap §4
 
 #### Contexto
-Última story do epic. Página estritamente read-only que lista platform_admins ativos. **Modificação NÃO via UI** — apenas via DBA com double-confirmation, conforme Spec 01 §3.4 T-04. A página tem aviso destacado: "Adição/remoção de platform_admins é feita exclusivamente pelo DBA via SQL com nota explicativa em `audit_log`. Esta página é informativa."
+Last story of the epic. Strictly read-only page that lists platform_admins assets. **Modification NOT via UI** — only via DBA with double-confirmation, as per Spec 01 §3.4 T-04. The page has a prominent warning: "Addition/removal of platform_admins is done exclusively by the DBA via SQL with an explanatory note at `audit_log`. This page is informative."
 
 #### Files to create
 - `app/admin/platform-admins/page.tsx`
@@ -1085,11 +1085,11 @@ exposes:
 - `app/api/v1/admin/platform-admins/route.ts` — GET only
 
 #### Implementation steps
-1. `GET /api/v1/admin/platform-admins` retorna lista com `granted_by`, `granted_at`, `scope`, `mfa_required`, `revoked_at`
-2. `<DBAOnlyNotice>` banner azul claro no topo com texto sobre T-04
+1. `GET /api/v1/admin/platform-admins` returns a list with `granted_by`, `granted_at`, `scope`, `mfa_required`, `revoked_at`
+2. `<DBAOnlyNotice>` light blue banner on top with text about T-04
 3. `<PlatformAdminsTable>` colunas (email, granted_by, granted_at, scope, status)
-4. **NENHUM** botão de criar/revogar
-5. Documentação: link pra runbook `/runbook/platform-admin-management.md` (placeholder se não existir)
+4. **NONE** create/revoke button
+5. Documentation: link to runbook `/runbook/platform-admin-management.md` (placeholder if it does not exist)
 
 #### Acceptance Criteria
 
@@ -1109,12 +1109,12 @@ Then retorna apenas SELECT — POST/PATCH/DELETE retornam 405
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | GET retorna lista | curl |
+| t1 | api | GET returns list | curl |
 | t2 | api | POST → 405 Method Not Allowed | curl |
-| t3 | ui | Sem botões de mutation | Playwright: query buttons → 0 |
-| t4 | ui | DBAOnlyNotice visível | Playwright snapshot |
+| t3 | ui | No mutation buttons | Playwright: query buttons → 0 |
+| t4 | ui | DBAOnlyNotice visible | Playwright snapshot |
 
 #### Architecture contracts emitted
 
@@ -1127,8 +1127,8 @@ exposes:
     notes: "READ-ONLY — POST/PATCH/DELETE return 405"
 ```
 
-#### Decisões a registrar
-- T-04 enforcement: nenhuma rota API ou UI permite mutation de `platform_admins`. Confirmar policy SQL `for all using (false) with check (false)` na tabela (já existe em migration 0001) — apenas DBA com `service_role` consegue modificar.
+#### Decisions to record
+- T-04 enforcement: no API or UI route allows mutation of `platform_admins`. Confirm SQL policy `for all using (false) with check (false)` in the table (already exists in migration 0001) — only DBA with `service_role` can modify it.
 
 #### Definition of Done
 - [ ] ACs passam
@@ -1137,46 +1137,46 @@ exposes:
 
 ---
 
-## 6. Regression Suite Cumulativo (esperado ao final)
+## 6. Regression Suite Cumulative (expected at the end)
 
-Ao terminar o epic, a regression suite deve cobrir, no mínimo:
+Upon completion of the epic, the regression suite must cover, at a minimum:
 
-| Categoria | # de tests | Origem |
+| Category | # of tests | Origin |
 |---|---|---|
-| UI rendering (admin layout + 14 pages) | 18 | S-11.01 a S-11.14 |
-| API contracts (15+ endpoints) | 22 | idem |
+| UI rendering (admin layout + 14 pages) | 18 | S-11.01 to S-11.14 |
+| API contracts (15+ endpoints) | 22 | ditto |
 | RLS bypass (fn_is_platform_admin) | 10 | S-11.01, 03, 04, 09, 13, 14 |
 | Realtime channels (3) | 8 | S-11.02, 03, 06 |
 | Audit log entries (impersonate, suspend, etc) | 6 | S-11.07, 08, 11 |
-| Permission negative tests (user non-admin) | 14 | todas |
+| Permission negative tests (user non-admin) | 14 | all |
 | Mobile read-only enforcement | 5 | S-11.03, 05, 07 |
 | **Total** | **~83** | |
 
-## 7. Riscos & Mitigações específicos do epic
+## 7. Epic-Specific Risks & Mitigations
 
-| Risco | Severidade | Mitigação |
+| Risk | Severity | Mitigation |
 |---|---|---|
-| RLS bypass mal implementado vaza dados entre tenants | Crítico | Testes RLS dedicados (t3/t4 em quase todas stories); revisão SQL em PR; smoke test cross-tenant em CI |
-| Cookie de impersonate roubado/forjado | Alto | HMAC-SHA256 com secret rotacionável; expiry 1h; httpOnly+secure+sameSite; audit em cada start/end |
-| Admin esquecer modo impersonate ativo e fazer ações | Médio | Banner sticky persistente impossível de fechar; expiry 1h auto; double-confirm em ações destrutivas |
-| Inbox cross-tenant vira gargalo de perf (10k+ conversas) | Médio | Paginação cursor; índice `(last_message_at desc)` global; realtime fanout via edge function |
-| Suspend de tenant em produção por engano | Alto | Reason obrigatória ≥10 chars; double-confirm modal; audit imutável; reactivate disponível 24/7 |
-| Sub-domínio admin vaza pra crawlers | Baixo | `robots.txt` block + `noindex` meta; Vercel password protection opcional |
-| Platform_admin com sessão sem MFA | Crítico | requirePlatformAdmin exige `aal2`; redirect /login/mfa se falha |
+| Poorly implemented RLS bypass leaks data between tenants | Critical | Dedicated RLS tests (t3/t4 in almost all stories); SQL review in PR; smoke test cross-tenant in CI |
+| Stolen/forged impersonate cookie | High | HMAC-SHA256 with rotatable secret; expiration 1h; httpOnly+secure+sameSite; audit at each start/end |
+| Admin forget active impersonate mode and do actions | Medium | Persistent sticky banner impossible to close; expiry 1h auto; double-confirm on destructive actions |
+| Inbox cross-tenant becomes perf bottleneck (10k+ conversations) | Medium | Cursor pagination; index `(last_message_at desc)` global; realtime fanout via edge function |
+| Suspend tenant in production by mistake | High | Mandatory reason ≥10 chars; double-confirm modal; immutable audit; reactivate available 24/7 |
+| Admin subdomain leaks to crawlers | Bass | `robots.txt` block + `noindex` meta; Vercel password protection optional |
+| Platform_admin with session without MFA | Critical | requirePlatformAdmin requires `aal2`; redirect /login/mfa fails |
 
-## 8. Decisões arquiteturais novas que este epic introduz
+## 8. New architectural decisions this epic introduces
 
-- **ADR-EPIC-11-01**: Sub-domínio dedicado `admin.deskcomm.com` em vez de path `/admin` no host principal. Razão: isolamento de cookies, robots, possível Vercel password protection, separação clara de superfícies.
-- **ADR-EPIC-11-02**: Cookie de impersonate é separado do `sb-deskcomm-auth` (HMAC, expiry 1h, no auto-renew). Razão: auditabilidade explícita + fail-safe.
-- **ADR-EPIC-11-03**: Mobile no `/admin` é deliberadamente read-only — composer e mutations escondidos < `md`. Razão: cross-tenant action em mobile é alto-risco; obriga uso em desktop.
-- **ADR-EPIC-11-04**: 3 canais realtime dedicados (`admin-inbox-{platform_admin_id}`, `tenant-health-{tenant_id}`, `alerts-platform`) em vez de subscribe de N `inbox-{org_id}`. Razão: escala e simplicidade de hooks no front; fanout via edge function server-side.
-- **ADR-EPIC-11-05**: `platform_admins` é write-only-via-DBA (T-04 reforçado). Página `/admin/platform-admins` é UI informativa; nenhuma rota API expõe mutation.
-- **ADR-EPIC-11-06**: Tabela `incidents` é nova source-of-truth pra falhas operacionais cross-tenant; workers (WAHA monitor, Nuvemshop webhook) escrevem nela; também broadcastam em `alerts-platform`.
+- **ADR-EPIC-11-01**: Dedicated subdomain `admin.deskcomm.com` instead of path `/admin` on main host. Reason: isolation of cookies, robots, possible Vercel password protection, clear separation of surfaces.
+- **ADR-EPIC-11-02**: Impersonate cookie is separated from `sb-deskcomm-auth` (HMAC, expiry 1h, no auto-renew). Reason: explicit auditability + fail-safe.
+- **ADR-EPIC-11-03**: Mobile on `/admin` is deliberately read-only — composer and mutations hidden < `md`. Reason: cross-tenant action on mobile is high risk; Requires desktop use.
+- **ADR-EPIC-11-04**: 3 dedicated realtime channels (`admin-inbox-{platform_admin_id}`, `tenant-health-{tenant_id}`, `alerts-platform`) instead of N subscription `inbox-{org_id}`. Reason: scale and simplicity of hooks on the front; fanout via edge function server-side.
+- **ADR-EPIC-11-05**: `platform_admins` is write-only-via-DBA (T-04 hardened). Page `/admin/platform-admins` is informative UI; no API route exposes mutation.
+- **ADR-EPIC-11-06**: Table `incidents` is new source-of-truth for cross-tenant operational failures; workers (WAHA monitor, Nuvemshop webhook) write to it; they also broadcast on `alerts-platform`.
 
 ## 9. Anexos
 
 - Screen flow refs: `docs/design-system/screen-flow/01-sitemap.md` §4 (rotas /admin/*); `docs/design-system/screen-flow/02-journeys.md` Jornada 2 (super-admin BPO triagem).
 - Specs refs: `docs/specs/01-spec-platform-base.md` §3.4 platform_admins, §3.6 RLS policies com bypass `fn_is_platform_admin()`, T-04 (DBA-only mutation).
 - Business rules: T-04 (platform_admins DBA-only), AT-XX (audit cross-tenant com `acting_as_platform_admin`).
-- Reconciliation: nenhuma pendência cross-spec — epic apenas consome contracts existentes + adiciona camada cross-tenant.
-- Decisão UX herdada (mobile read-only): vide Spec 09 §responsive-strategy + design-system `07-responsive-strategy.md`.
+- Reconciliation: no cross-spec backlog — epic just consumes existing contracts + adds cross-tenant layer.
+- Legacy UX decision (mobile read-only): see Spec 09 §responsive-strategy + design-system `07-responsive-strategy.md`.

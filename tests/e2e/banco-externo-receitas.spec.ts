@@ -8,60 +8,59 @@ import { lerCreds, loginComoAdmin, type CredsE2E } from "./helpers/login-admin";
 
 import { createClient } from "@supabase/supabase-js";
 
-const credenciais = credenciaisSupabaseDeTeste();
-const db = createClient(credenciais.url, credenciais.serviceRole, { auth: { persistSession: false } });
+const credentials = credenciaisSupabaseDeTeste();
+const db = createClient(credentials.url, credentials.serviceRole, { auth: { persistSession: false } });
 
-const CHAVE_MODULO = "MODULO_BANCO_EXTERNO";
-const ESPERA = 30_000;
+const KEY_MODULE = "MODULO_BANCO_EXTERNO";
+const WAIT = 30_000;
 
-const sufixo = Date.now().toString(36).slice(-4);
-const NOME_DA_CONEXAO = `Conexão E2E receitas ${sufixo}`;
+const suffix = Date.now().toString(36).slice(-4);
+const NAME_OF_CONNECTION = `Conexão E2E receitas ${suffix}`;
 let creds: CredsE2E;
-let conexaoId: string;
-let moduloAntes: string | null = null;
+let connectionId: string;
+let moduleBefore: string | null = null;
 
 test.use({ viewport: { width: 1600, height: 900 } });
 
-async function loginComoAgent(page: Page, creds: CredsE2E): Promise<void> {
-  const usuario = creds.users.agent;
-  expect(usuario?.email, "sem `users.agent` em .e2e-creds.json — rode seed-e2e-credentials.ts").toBeTruthy();
+async function loginHowAgent(page: Page, creds: CredsE2E): Promise<void> {
+  const user = creds.users.agent;
+  expect(user?.email, "sem `users.agent` em .e2e-creds.json — rode seed-e2e-credentials.ts").toBeTruthy();
   await page.goto("/login");
-  await page.locator("#email").fill(usuario!.email);
+  await page.locator("#email").fill(user!.email);
   await page.locator("#password").fill(creds.password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//, { timeout: 30_000 });
 }
 
-async function lerConexao(): Promise<{ db_type: string; receitas: unknown[] }> {
-  const { data, error } = await db
+async function readConnection(): Promise<{ db_type: string; receitas: unknown[] }> {
+  const { data: date, error } = await db
     .from("external_db_connections")
     .select("db_type, receitas")
-    .eq("id", conexaoId)
+    .eq("id", connectionId)
     .single();
-  if (error ?? !data) throw error ?? new Error("conexão semeada sumiu do banco");
-  return data as { db_type: string; receitas: unknown[] };
+  if (error ?? !date) throw error ?? new Error("conexão semeada sumiu do banco");
+  return date as { db_type: string; receitas: unknown[] };
 }
 
 test.beforeAll(async () => {
   creds = lerCreds();
 
-  // O módulo banco_externo precisa estar ligado para as rotas /api/v1/external-db/* existirem.
-  const modulo = await db.from("platform_config").select("valor").eq("chave", CHAVE_MODULO).maybeSingle();
-  if (modulo.error) throw modulo.error;
-  moduloAntes = (modulo.data?.valor as string | null) ?? null;
-  const ligar = await db
+  const mod = await db.from("platform_config").select("valor").eq("chave", KEY_MODULE).maybeSingle();
+  if (mod.error) throw mod.error;
+  moduleBefore = (mod.data?.valor as string | null) ?? null;
+  const call = await db
     .from("platform_config")
-    .upsert({ chave: CHAVE_MODULO, valor: "ligado", eh_segredo: false, semeado_do_env: false }, { onConflict: "chave" });
-  if (ligar.error) throw ligar.error;
+    .upsert({ chave: KEY_MODULE, valor: "ligado", eh_segredo: false, semeado_do_env: false }, { onConflict: "chave" });
+  if (call.error) throw call.error;
 
   const org = await db.from("organizations").select("id").eq("slug", "e2e-test-org").single();
   if (org.error ?? !org.data) throw org.error ?? new Error('organização "e2e-test-org" não encontrada');
 
-  const criada = await db
+  const created = await db
     .from("external_db_connections")
     .insert({
       organization_id: (org.data as { id: string }).id,
-      label: NOME_DA_CONEXAO,
+      label: NAME_OF_CONNECTION,
       host: "banco.exemplo.invalid",
       port: 3306,
       database_name: "e2e",
@@ -76,32 +75,29 @@ test.beforeAll(async () => {
     })
     .select("id")
     .single();
-  if (criada.error ?? !criada.data) throw criada.error ?? new Error("não semeou a conexão");
-  conexaoId = (criada.data as { id: string }).id;
+  if (created.error ?? !created.data) throw created.error ?? new Error("não semeou a conexão");
+  connectionId = (created.data as { id: string }).id;
 });
 
 test.afterAll(async () => {
-  await db.from("external_db_connections").delete().eq("id", conexaoId);
-  if (moduloAntes === null) {
-    await db.from("platform_config").delete().eq("chave", CHAVE_MODULO);
+  await db.from("external_db_connections").delete().eq("id", connectionId);
+  if (moduleBefore === null) {
+    await db.from("platform_config").delete().eq("chave", KEY_MODULE);
   } else {
     await db.from("platform_config").upsert(
-      { chave: CHAVE_MODULO, valor: moduloAntes, eh_segredo: false, semeado_do_env: false },
+      { chave: KEY_MODULE, valor: moduleBefore, eh_segredo: false, semeado_do_env: false },
       { onConflict: "chave" },
     );
   }
 });
 
-test("admin adiciona a receita woocommerce, salva e persiste após recarregar", async ({ page }) => {
+test("admin adds woocommerce recipe, saves and persists after reload", async ({ page }) => {
   await loginComoAdmin(page, creds);
-  await page.goto(`/app/integracao-dados/${conexaoId}`);
+  await page.goto(`/app/integracao-dados/${connectionId}`);
 
-  // Seção "Receitas prontas" só aparece em conexão mysql.
-  await expect(page.getByText("Ready-made recipes")).toBeVisible({ timeout: ESPERA });
+  await expect(page.getByText("Ready-made recipes")).toBeVisible({ timeout: WAIT });
 
-  // Adiciona a receita woocommerce.
   await page.getByRole("button", { name: /adicionar receita/i }).click();
-  // Desde a R2 o botão pergunta qual receita antes de abrir o formulário.
   await page.getByRole("button", { name: /produtos da loja woocommerce/i }).click();
 
   await page.getByLabel(/nome da receita/i).fill("Produtos da loja");
@@ -109,57 +105,50 @@ test("admin adiciona a receita woocommerce, salva e persiste após recarregar", 
   await page.getByLabel(/prefixo das tabelas/i).fill("wp_");
 
   await page.getByRole("button", { name: /salvar/i }).click();
-  await expect(page.getByText("Saved.")).toBeVisible({ timeout: ESPERA });
+  await expect(page.getByText("Saved.")).toBeVisible({ timeout: WAIT });
 
-  // Recarrega e a receita continua lá.
   await page.reload();
-  await expect(page.getByText("Produtos da loja")).toBeVisible({ timeout: ESPERA });
-  await expect(page.getByText("wp_")).toBeVisible({ timeout: ESPERA });
+  await expect(page.getByText("Produtos da loja")).toBeVisible({ timeout: WAIT });
+  await expect(page.getByText("wp_")).toBeVisible({ timeout: WAIT });
 
-  // Controle: a linha foi gravada no banco com a receita woocommerce.
-  const linha = await lerConexao();
-  expect(linha.db_type).toBe("mysql");
-  expect(Array.isArray(linha.receitas)).toBe(true);
-  expect(linha.receitas).toHaveLength(1);
-  expect(((linha.receitas as { receita: string }[])[0]!).receita).toBe("woocommerce-produtos");
+  const row = await readConnection();
+  expect(row.db_type).toBe("mysql");
+  expect(Array.isArray(row.receitas)).toBe(true);
+  expect(row.receitas).toHaveLength(1);
+  expect(((row.receitas as { receita: string }[])[0]!).receita).toBe("woocommerce-produtos");
 });
 
-test("usuário agent não vê o botão de salvar", async ({ page }) => {
-  // Primeiro o admin grava a receita (setup).
+test("user agent does not see the save button", async ({ page }) => {
   await loginComoAdmin(page, creds);
-  await page.goto(`/app/integracao-dados/${conexaoId}`);
-  await expect(page.getByText("Ready-made recipes")).toBeVisible({ timeout: ESPERA });
+  await page.goto(`/app/integracao-dados/${connectionId}`);
+  await expect(page.getByText("Ready-made recipes")).toBeVisible({ timeout: WAIT });
   await page.getByRole("button", { name: /adicionar receita/i }).click();
-  // Desde a R2 o botão pergunta qual receita antes de abrir o formulário.
   await page.getByRole("button", { name: /produtos da loja woocommerce/i }).click();
   await page.getByLabel(/nome da receita/i).fill("Produtos da loja");
   await page.getByLabel(/descrição/i).fill("Produtos publicados do WooCommerce");
   await page.getByLabel(/prefixo das tabelas/i).fill("wp_");
   await page.getByRole("button", { name: /salvar/i }).click();
-  await expect(page.getByText("Saved.")).toBeVisible({ timeout: ESPERA });
+  await expect(page.getByText("Saved.")).toBeVisible({ timeout: WAIT });
 
-  // Agora entra como agent da MESMA organização: não deve ver salvar nem adicionar.
   await page.context().clearCookies();
-  await loginComoAgent(page, creds);
-  await page.goto(`/app/integracao-dados/${conexaoId}`);
+  await loginHowAgent(page, creds);
+  await page.goto(`/app/integracao-dados/${connectionId}`);
 
-  await expect(page.getByText("Ready-made recipes")).toBeVisible({ timeout: ESPERA });
-  // O agent vê a seção (somente leitura) mas não o botão de salvar nem de adicionar.
+  await expect(page.getByText("Ready-made recipes")).toBeVisible({ timeout: WAIT });
   await expect(page.getByRole("button", { name: /salvar/i, exact: false })).not.toBeVisible();
   await expect(page.getByRole("button", { name: /adicionar receita/i })).not.toBeVisible();
 });
 
-test("pré-visualização com banco inalcançável mostra mensagem legível", async ({ page }) => {
+test("preview with unreachable bank shows readable message", async ({ page }) => {
   await loginComoAdmin(page, creds);
-  await page.goto(`/app/integracao-dados/${conexaoId}`);
+  await page.goto(`/app/integracao-dados/${connectionId}`);
 
-  await expect(page.getByText("Ready-made recipes")).toBeVisible({ timeout: ESPERA });
+  await expect(page.getByText("Ready-made recipes")).toBeVisible({ timeout: WAIT });
 
   await page.getByRole("button", { name: /pré-visualizar/i }).first().click();
   await page.waitForTimeout(2_000);
 
-  // A tela não fica em branco nem exibe erro de SQL; mostra aviso legível.
   await expect(
     page.locator("body").filter({ hasText: /não foi possível consultar|banco de origem|conexão/i }),
-  ).toBeVisible({ timeout: ESPERA });
+  ).toBeVisible({ timeout: WAIT });
 });

@@ -2,14 +2,10 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 
 export const FUSO_PADRAO = "America/Sao_Paulo";
 
-/**
- * Formatador de data no fuso da EMPRESA, não no do servidor (UTC numa VPS) nem
- * no do navegador: o painel e o recado têm de dizer o mesmo dia.
- */
-export function formatadorDeData(idioma: Idioma, fuso: string | null, opcoes: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+export function formatadorDeData(language: Idioma, timezone: string | null, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   try {
-    return new Intl.DateTimeFormat(idioma, { ...opcoes, timeZone: fuso ?? FUSO_PADRAO });
+    return new Intl.DateTimeFormat(language, { ...options, timeZone: timezone ?? FUSO_PADRAO });
   } catch {
-    return new Intl.DateTimeFormat(idioma, { ...opcoes, timeZone: FUSO_PADRAO });
+    return new Intl.DateTimeFormat(language, { ...options, timeZone: FUSO_PADRAO });
   }
 }

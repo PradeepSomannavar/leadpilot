@@ -16,11 +16,11 @@ interface MfaFormProps {
 export function MfaForm({ next }: MfaFormProps) {
   const t = useT();
   const [code, setCode] = useState("");
-  const [confiar, setConfiar] = useState(false);
+  const [trust, setTrust] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
-  const { pendente: isPending, semResposta, enviar } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useEnvioComTeto();
 
   useEffect(() => {
     if (!locked || secondsLeft <= 0) return;
@@ -41,7 +41,7 @@ export function MfaForm({ next }: MfaFormProps) {
     const finalCode = codeArg ?? code;
     if (finalCode.length !== 6 || locked) return;
     setError(null);
-    void enviar(() => verifyMfa(finalCode, next, confiar), (res) => {
+    void send(() => verifyMfa(finalCode, next, trust), (res) => {
       if (!res) return; // server-side redirect on success
       if (res.error === "mfa_locked") {
         setLocked(true);
@@ -63,8 +63,6 @@ export function MfaForm({ next }: MfaFormProps) {
 
   return (
     <form
-      // Ver a nota nos outros formulários de autenticação: sem JavaScript o
-      // submit nativo é GET, e o código de verificação iria para a query …
       method="post"
       onSubmit={(e) => {
         e.preventDefault();
@@ -85,8 +83,8 @@ export function MfaForm({ next }: MfaFormProps) {
       <label className="flex cursor-pointer items-start gap-2 text-sm">
         <input
           type="checkbox"
-          checked={confiar}
-          onChange={(e) => setConfiar(e.target.checked)}
+          checked={trust}
+          onChange={(e) => setTrust(e.target.checked)}
           className="mt-0.5 h-4 w-4 rounded-md border-border"
         />
         <span>{t("Trust this device for 30 days")}</span>
@@ -102,7 +100,7 @@ export function MfaForm({ next }: MfaFormProps) {
             : error}
         </div>
       )}
-      {semResposta && <AvisoSemResposta />}
+      {withoutResponse && <AvisoSemResposta />}
 
       <Button
         type="submit"

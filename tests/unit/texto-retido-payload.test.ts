@@ -12,34 +12,34 @@ const CTX = {
   requestId: "req-1",
 } as unknown as HandlerCtx;
 
-/** Texto FICTÍCIO — nenhum conteúdo real de cliente entra em teste. */
-const TEXTO_FICTICIO = "combinado fictício de teste, 3 caixas";
 
-/** As configurações da organização com a porta LIGADA (um perfil autorizado). */
-const PORTA_LIGADA = { texto_retido: { perfis: ["manager"] } };
+const TEXT_FICTICIO = "combinado fictício de teste, 3 caixas";
 
-function cliente(linhas: Array<Partial<Message>>, settings: unknown = PORTA_LIGADA): SupabaseClient {
-  const tabela = (nome: string) => {
+
+const PORT_ENABLED = { texto_retido: { perfis: ["manager"] } };
+
+function customer(rows: Array<Partial<Message>>, settings: unknown = PORT_ENABLED): SupabaseClient {
+  const table = (name: string) => {
     const q: Record<string, unknown> = {};
-    const devolve = () =>
-      nome === "messages"
-        ? linhas
-        : nome === "conversations"
+    const returns = () =>
+      name === "messages"
+        ? rows
+        : name === "conversations"
           ? [{ contact_id: "contato-1" }]
-          : nome === "organizations"
+          : name === "organizations"
             ? [{ settings }]
             : [{ is_personal: false }];
     for (const metodo of ["select", "eq", "order", "limit", "or"]) {
       q[metodo] = () => q;
     }
-    q.then = (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) =>
-      Promise.resolve({ data: devolve(), error: null }).then(ok, falha);
+    q.then = (ok: (v: unknown) => unknown, failure?: (e: unknown) => unknown) =>
+      Promise.resolve({ data: returns(), error: null }).then(ok, failure);
     return q;
   };
-  return { from: tabela } as unknown as SupabaseClient;
+  return { from: table } as unknown as SupabaseClient;
 }
 
-function mensagem(over: Partial<Message>): Message {
+function message(over: Partial<Message>): Message {
   return {
     id: "msg-1",
     organization_id: "org-1",
@@ -53,7 +53,7 @@ function mensagem(over: Partial<Message>): Message {
     ack: 1,
     error_code: null,
     error_message: null,
-    body: TEXTO_FICTICIO,
+    body: TEXT_FICTICIO,
     media_url: null,
     media_mime: null,
     media_size_bytes: null,
@@ -72,11 +72,11 @@ function mensagem(over: Partial<Message>): Message {
   };
 }
 
-describe("apagada pelo contato não entrega o corpo", () => {
-  it("body sai nulo, o sinal de texto retido fica, e o JSON não tem uma vírgula do texto", async () => {
-    const apagada = mensagem({ revoked_at: "2026-11-10T12:05:00.000Z" });
+describe("erased by contact does not deliver the body", () => {
+  it("body comes out null, the retained text sign remains, and the JSON does not have a comma in the text", async () => {
+    const deleted = message({ revoked_at: "2026-11-10T12:05:00.000Z" });
 
-    const r = await listMessagesHandler(cliente([apagada]), CTX, CONV, { limit: 50 });
+    const r = await listMessagesHandler(customer([deleted]), CTX, CONV, { limit: 50 });
 
     expect(r.messages).toHaveLength(1);
     expect(r.messages[0]!.body).toBeNull();
@@ -84,50 +84,50 @@ describe("apagada pelo contato não entrega o corpo", () => {
     expect(JSON.stringify(r)).not.toContain("combinado fictício");
   });
 
-  it("lista de perfis VAZIA: o corpo não sai e o sinal do botão também não", async () => {
-    const apagada = mensagem({ revoked_at: "2026-11-10T12:05:00.000Z" });
+  it("profile list EMPTY: the body does not come out and neither does the button signal", async () => {
+    const deleted = message({ revoked_at: "2026-11-10T12:05:00.000Z" });
 
-    const r = await listMessagesHandler(cliente([apagada], {}), CTX, CONV, { limit: 50 });
+    const r = await listMessagesHandler(customer([deleted], {}), CTX, CONV, { limit: 50 });
 
     expect(r.messages[0]!.body).toBeNull();
     expect(r.messages[0]!.texto_retido).toBeUndefined();
     expect(JSON.stringify(r)).not.toContain("combinado fictício");
   });
 
-  it("a transcrição da mídia apagada também não sai", async () => {
-    const apagada = mensagem({
+  it("the transcription of deleted media does not come out either", async () => {
+    const deleted = message({
       type: "audio",
       body: null,
       media_derived_text: "transcrição fictícia do áudio apagado",
       revoked_at: "2026-11-10T12:05:00.000Z",
     });
 
-    const r = await listMessagesHandler(cliente([apagada]), CTX, CONV, { limit: 50 });
+    const r = await listMessagesHandler(customer([deleted]), CTX, CONV, { limit: 50 });
 
     expect(r.messages[0]!.media_derived_text).toBeNull();
     expect(JSON.stringify(r)).not.toContain("transcrição fictícia");
   });
 });
 
-describe("as outras linhas continuam como estavam", () => {
-  it("apagada pelo ATENDENTE mantém o corpo — a equipe segue vendo", async () => {
-    const apagadaPeloAtendente = mensagem({
+describe("the other lines remain as they were", () => {
+  it("erased by the ATTENDANT keeps the body — the team continues to see", async () => {
+    const deletedByAttendant = message({
       direction: "outbound",
       sent_via: "user",
       revoked_at: "2026-11-10T12:05:00.000Z",
     });
 
-    const r = await listMessagesHandler(cliente([apagadaPeloAtendente]), CTX, CONV, { limit: 50 });
+    const r = await listMessagesHandler(customer([deletedByAttendant]), CTX, CONV, { limit: 50 });
 
-    expect(r.messages[0]!.body).toBe(TEXTO_FICTICIO);
+    expect(r.messages[0]!.body).toBe(TEXT_FICTICIO);
     expect(r.messages[0]!.texto_retido).toBeUndefined();
   });
 
-  it("mensagem viva mantém o corpo", async () => {
-    const viva = mensagem({});
+  it("living message keeps the body", async () => {
+    const live = message({});
 
-    const r = await listMessagesHandler(cliente([viva]), CTX, CONV, { limit: 50 });
+    const r = await listMessagesHandler(customer([live]), CTX, CONV, { limit: 50 });
 
-    expect(r.messages[0]!.body).toBe(TEXTO_FICTICIO);
+    expect(r.messages[0]!.body).toBe(TEXT_FICTICIO);
   });
 });

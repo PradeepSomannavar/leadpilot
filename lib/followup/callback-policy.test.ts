@@ -6,7 +6,7 @@ import {
   podeExporScheduleFollowup,
 } from "./callback-policy";
 
-describe("política de criação de retornos pelo agente", () => {
+describe("agent-created return policy", () => {
   it.each([
     [undefined, true],
     [{ enabled: false, flow_pointer_ids: [] }, true],
@@ -14,11 +14,11 @@ describe("política de criação de retornos pelo agente", () => {
     [{ callback_enabled: false }, false],
     [null, true],
     ["inválido", true],
-  ])("interpreta %j como callback_enabled=%s", (followup, esperado) => {
-    expect(callbacksHabilitados(followup)).toBe(esperado);
+  ])("interprets %j as callback_enabled=%s", (followup, expected) => {
+    expect(callbacksHabilitados(followup)).toBe(expected);
   });
 
-  it("só oferece schedule_followup quando há knobs e callbacks estão habilitados", () => {
+  it("offers schedule_followup only with knobs and enabled callbacks", () => {
     const knobs = { minAheadMs: 60_000 };
     expect(podeExporScheduleFollowup(undefined, knobs)).toBe(true);
     expect(podeExporScheduleFollowup({ callback_enabled: true }, knobs)).toBe(true);
@@ -26,7 +26,7 @@ describe("política de criação de retornos pelo agente", () => {
     expect(podeExporScheduleFollowup(undefined, undefined)).toBe(false);
   });
 
-  it("remove somente a ferramenta MCP que cria retorno; mantém leitura, cancelamento, fluxos e agenda", () => {
+  it("removes only return-creation MCP tool, retaining reads/cancellation/flows/calendar", () => {
     const ids = [
       "crm_schedule_followup",
       "crm_list_followups",

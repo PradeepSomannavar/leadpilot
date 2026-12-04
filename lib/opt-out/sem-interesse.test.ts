@@ -29,12 +29,12 @@ describe("ehFraseDeSemInteresse", () => {
     "não quero, não tenho interesse",
     "Não tenho interesse, de onde vocês tiraram meu número?",
     "Não estou interessado, já tenho site",
-    // espanhol
+
     "No tengo interés",
     "no me interesa, gracias",
     "No estamos interesados",
-  ])("recusa: %s", (frase) => {
-    expect(ehFraseDeSemInteresse(frase)).toBe(true);
+  ])("recusa: %s", (sentence) => {
+    expect(ehFraseDeSemInteresse(sentence)).toBe(true);
   });
 
   it.each([
@@ -50,14 +50,14 @@ describe("ehFraseDeSemInteresse", () => {
     "Não tem interesse em conhecer nosso produto?",
     "parcelamento sem juros?",
     "",
-    // espanhol
+
     "No me interesa ese plan, pero sí el otro",
-  ])("NÃO é recusa: %s", (frase) => {
-    expect(ehFraseDeSemInteresse(frase)).toBe(false);
+  ])("NÃO é recusa: %s", (sentence) => {
+    expect(ehFraseDeSemInteresse(sentence)).toBe(false);
   });
 
-  // Achado de revisão: as frases de cliente INTERESSADO que a primeira régua gravava
-  // como recusa. Numa conversa de prospecção, cada uma fechava o negócio como Perdido.
+
+
   it.each([
     "Não tenho interesse no plano mensal, quero o anual",
     "não tenho interesse em parcelar, vou pagar à vista",
@@ -67,30 +67,30 @@ describe("ehFraseDeSemInteresse", () => {
     "Não tenho interesse? Claro que tenho! Me manda o preço",
     "Eu não disse que não tenho interesse",
     "Não tenho interesse em fidelidade, quero avulso. Quanto fica?",
-    // vizinhas das de cima
+
     "Não tenho interesse no plano mensal",
     "Se for caro, não tenho interesse",
     "Você acha que não tenho interesse?",
     "Quero o anual. Não tenho interesse no mensal",
     "Não tenho interesse. Vocês fazem entrega?",
-    // Recusa de UM item com pedido de outro, sem pergunta nem complemento escolhido:
-    // só o sinal de interesse ("quero", "me manda", "quanto") as separa da recusa.
+
+
     "Não tenho interesse nisso, quero o outro modelo",
     "Não tenho interesse agora, me manda o preço para o mês que vem",
     "Por enquanto não tenho interesse, quanto fica no ano que vem",
     "Não tenho interesse nesse serviço, quero o site completo",
-  ])("cliente escolhendo, NÃO é recusa: %s", (frase) => {
-    expect(ehFraseDeSemInteresse(frase)).toBe(false);
-    expect(ehPedidoDeOptOut(frase)).toBe(false);
+  ])("cliente escolhendo, NÃO é recusa: %s", (sentence) => {
+    expect(ehFraseDeSemInteresse(sentence)).toBe(false);
+    expect(ehPedidoDeOptOut(sentence)).toBe(false);
   });
 
-  it("nulo e vazio não casam", () => {
+  it("nulo and vazio nãthe casam", () => {
     expect(ehFraseDeSemInteresse(null)).toBe(false);
     expect(ehFraseDeSemInteresse(undefined)).toBe(false);
     expect(ehFraseDeSemInteresse("   ")).toBe(false);
   });
 
-  it("não alarga o PARAR: 'não tenho interesse' continua sem bloquear", () => {
+  it("nãthe alarga the PARAR: 'nãthe tenho interesse' continues without bloquear", () => {
     // A cerca da outra regra: esta frase grava recusa de ofertas, nunca is_blocked.
     expect(ehPedidoDeOptOut("Não tenho interesse")).toBe(false);
     expect(ehPedidoDeOptOut("Não me interessa")).toBe(false);
@@ -108,16 +108,16 @@ describe("classificarSemInteresse", () => {
     "não me interessa por enquanto, obrigado",
     "Agora não, me chama mês que vem",
     "no momento não, me procura mais pra frente",
-    // clínica
+
     "Por enquanto não tenho interesse, talvez depois das férias",
     "Não tenho interesse no momento, me chama no mês que vem que eu vejo a agenda",
-    // imobiliária
+
     "No momento não estamos interessados, me procura no ano que vem",
     "não tenho interesse agora, só quando eu vender o apartamento, mais pra frente",
-    // espanhol
+
     "No tengo interés por ahora",
-  ])("adiamento: %s", (frase) => {
-    expect(classificarSemInteresse(frase)).toBe("adiamento");
+  ])("adiamento: %s", (sentence) => {
+    expect(classificarSemInteresse(sentence)).toBe("adiamento");
   });
 
   it.each([
@@ -127,21 +127,21 @@ describe("classificarSemInteresse", () => {
     "Não estou interessado, já tenho site",
     "não tenho interesse, nem agora nem nunca",
     "Não tenho interesse, não me chama nunca mais",
-    // clínica e imobiliária
+
     "não tenho interesse, já tenho dentista",
     "Não temos interesse, já fechamos com outra imobiliária",
-  ])("recusa: %s", (frase) => {
-    expect(classificarSemInteresse(frase)).toBe("recusa");
+  ])("recusa: %s", (sentence) => {
+    expect(classificarSemInteresse(sentence)).toBe("recusa");
   });
 
   it.each([
     "não tenho interesse, agora me tira da lista",
     "Não tenho interesse agora nem depois, me tira da lista",
-    // o marcador de adiamento casa ("por enquanto"): só a guarda do PARAR a separa
+
     "Não tenho interesse por enquanto, me tira da lista",
-  ])("pedido de saída nunca é adiamento — é o PARAR: %s", (frase) => {
-    expect(ehPedidoDeOptOut(frase)).toBe(true);
-    expect(classificarSemInteresse(frase)).not.toBe("adiamento");
+  ])("pedido de saída nunca é adiamento — é o PARAR: %s", (sentence) => {
+    expect(ehPedidoDeOptOut(sentence)).toBe(true);
+    expect(classificarSemInteresse(sentence)).not.toBe("adiamento");
   });
 
   it.each([
@@ -152,7 +152,7 @@ describe("classificarSemInteresse", () => {
     "não tenho interesse em fazer o clareamento agora, só a limpeza",
     "Não tenho interesse nesse apartamento, tem outro de dois quartos?",
     "Não tenho interesse agora, me manda o preço para o mês que vem",
-  ])("nem recusa nem adiamento: %s", (frase) => {
-    expect(classificarSemInteresse(frase)).toBeNull();
+  ])("nem recusa nem adiamento: %s", (sentence) => {
+    expect(classificarSemInteresse(sentence)).toBeNull();
   });
 });

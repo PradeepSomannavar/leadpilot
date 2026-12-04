@@ -12,7 +12,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function interceptarSaida(): { urls: string[]; corpos: Array<Record<string, unknown>> } {
+function interceptarOutput(): { urls: string[]; corpos: Array<Record<string, unknown>> } {
   const urls: string[] = [];
   const corpos: Array<Record<string, unknown>> = [];
   vi.stubGlobal(
@@ -26,97 +26,97 @@ function interceptarSaida(): { urls: string[]; corpos: Array<Record<string, unkn
   return { urls, corpos };
 }
 
-async function disparar(model: LanguageModel): Promise<void> {
+async function trigger(model: LanguageModel): Promise<void> {
   await generateText({ model, prompt: "oi", maxRetries: 0 }).catch(() => {});
 }
 
-describe("knob ligado: a chamada da OpenAI leva reasoning.effort", () => {
-  it("pela opção do registry", async () => {
-    const { urls, corpos } = interceptarSaida();
-    await disparar(createDefaultRegistry({ openaiReasoningEffort: "none" })["openai"]!("sk-de-teste", "gpt-6-luna"));
+describe("knob on: OpenAI call takes reasoning.effort", () => {
+  it("via registry option", async () => {
+    const { urls, corpos } = interceptarOutput();
+    await trigger(createDefaultRegistry({ openaiReasoningEffort: "none" })["openai"]!("sk-de-teste", "gpt-6-luna"));
     expect(urls[0]).toBe("https://api.openai.com/v1/responses");
     expect(corpos[0]?.reasoning).toMatchObject({ effort: "none" });
   });
 
-  it("pelo ambiente (OPENAI_REASONING_EFFORT), que é como o operador liga", async () => {
+  it("by the environment (OPENAI_REASONING_EFFORT), which is how the operator calls", async () => {
     vi.stubEnv("OPENAI_REASONING_EFFORT", "low");
-    const { corpos } = interceptarSaida();
-    await disparar(createDefaultRegistry()["openai"]!("sk-de-teste", "gpt-6-luna"));
+    const { corpos } = interceptarOutput();
+    await trigger(createDefaultRegistry()["openai"]!("sk-de-teste", "gpt-6-luna"));
     expect(corpos[0]?.reasoning).toMatchObject({ effort: "low" });
   });
 });
 
-describe("knob em none/minimal num modelo que não aceita desligar o raciocínio", () => {
+describe("knob set to none/minimal in a model that does not accept turning off reasoning", () => {
   it.each([
     ["gpt-6.1-sol", "none"],
     ["gpt-6-astra", "none"],
     ["gpt-6.1-sol", "minimal"],
     ["gpt-6-astra", "minimal"],
-  ] as const)("%s com %s recebe low", async (modelo, esforco) => {
-    const { corpos } = interceptarSaida();
-    await disparar(createDefaultRegistry({ openaiReasoningEffort: esforco })["openai"]!("sk-de-teste", modelo));
+  ] as const)("%s with %s receives low", async (template, esforco) => {
+    const { corpos } = interceptarOutput();
+    await trigger(createDefaultRegistry({ openaiReasoningEffort: esforco })["openai"]!("sk-de-teste", template));
     expect(corpos[0]?.reasoning).toMatchObject({ effort: "low" });
   });
 
-  it("quem aceita none continua recebendo none (gpt-6-luna, gpt-6-sol, gpt-6.1-terra, linha 5.x)", async () => {
-    for (const modelo of ["gpt-6-luna", "gpt-6-sol", "gpt-6.1-terra", "gpt-5.6-terra"]) {
-      const { corpos } = interceptarSaida();
-      await disparar(createDefaultRegistry({ openaiReasoningEffort: "none" })["openai"]!("sk-de-teste", modelo));
-      expect(corpos[0]?.reasoning, modelo).toMatchObject({ effort: "none" });
+  it("whoever accepts none continues to receive none (gpt-6-luna, gpt-6-sol, gpt-6.1-terra, line 5.x)", async () => {
+    for (const template of ["gpt-6-luna", "gpt-6-sol", "gpt-6.1-terra", "gpt-5.6-terra"]) {
+      const { corpos } = interceptarOutput();
+      await trigger(createDefaultRegistry({ openaiReasoningEffort: "none" })["openai"]!("sk-de-teste", template));
+      expect(corpos[0]?.reasoning, template).toMatchObject({ effort: "none" });
     }
   });
 
-  // Quem pediu minimal pediu velocidade: no Luna `low` é mais lento que o padrão
-  // (medição na docstring do knob), então o que respeita o pedido é `none`.
-  it.each(["gpt-6-luna", "gpt-6-sol", "gpt-6.1-terra"])("%s com minimal recebe none", async (modelo) => {
-    const { corpos } = interceptarSaida();
-    await disparar(createDefaultRegistry({ openaiReasoningEffort: "minimal" })["openai"]!("sk-de-teste", modelo));
+
+
+  it.each(["gpt-6-luna", "gpt-6-sol", "gpt-6.1-terra"])("%s with minimal receives none", async (template) => {
+    const { corpos } = interceptarOutput();
+    await trigger(createDefaultRegistry({ openaiReasoningEffort: "minimal" })["openai"]!("sk-de-teste", template));
     expect(corpos[0]?.reasoning).toMatchObject({ effort: "none" });
   });
 
-  it("esforço que o modelo aceita passa intacto", async () => {
-    const { corpos } = interceptarSaida();
-    await disparar(createDefaultRegistry({ openaiReasoningEffort: "high" })["openai"]!("sk-de-teste", "gpt-6-astra"));
+  it("effort that the model accepts remains intact", async () => {
+    const { corpos } = interceptarOutput();
+    await trigger(createDefaultRegistry({ openaiReasoningEffort: "high" })["openai"]!("sk-de-teste", "gpt-6-astra"));
     expect(corpos[0]?.reasoning).toMatchObject({ effort: "high" });
   });
 });
 
-describe("knob desligado ou fora do escopo: nada é injetado", () => {
-  it("sem a variável, o corpo da OpenAI não ganha reasoning", async () => {
+describe("knob off or out of scope: nothing is injected", () => {
+  it("without the variable, the OpenAI body does not gain reasoning", async () => {
     vi.stubEnv("OPENAI_REASONING_EFFORT", "");
-    const { corpos } = interceptarSaida();
-    await disparar(createDefaultRegistry()["openai"]!("sk-de-teste", "gpt-6-luna"));
+    const { corpos } = interceptarOutput();
+    await trigger(createDefaultRegistry()["openai"]!("sk-de-teste", "gpt-6-luna"));
     expect(corpos[0]?.reasoning).toBeUndefined();
   });
 
-  it("modelo da OpenAI SEM raciocínio não recebe o campo (a API recusaria com 400)", async () => {
-    const { corpos } = interceptarSaida();
-    await disparar(createDefaultRegistry({ openaiReasoningEffort: "none" })["openai"]!("sk-de-teste", "gpt-4.1-nano"));
+  it("OpenAI model WITHOUT reasoning does not receive the field (API would refuse with 400)", async () => {
+    const { corpos } = interceptarOutput();
+    await trigger(createDefaultRegistry({ openaiReasoningEffort: "none" })["openai"]!("sk-de-teste", "gpt-4.1-nano"));
     expect(corpos[0]?.reasoning).toBeUndefined();
   });
 
-  it("a DeepSeek não herda o knob da OpenAI", async () => {
-    const { corpos } = interceptarSaida();
-    await disparar(createDefaultRegistry({ openaiReasoningEffort: "none" })["deepseek"]!("sk-de-teste", "deepseek-flash"));
+  it("DeepSeek does not inherit the OpenAI knob", async () => {
+    const { corpos } = interceptarOutput();
+    await trigger(createDefaultRegistry({ openaiReasoningEffort: "none" })["deepseek"]!("sk-de-teste", "deepseek-flash"));
     expect(corpos[0]?.reasoning).toBeUndefined();
   });
 });
 
-describe("quais modelos raciocinam", () => {
-  it("famílias o*, gpt-5* e gpt-6* sim; -chat e gpt-4.x não", () => {
+describe("what models reason", () => {
+  it("o*, gpt-5* and gpt-6* families yes; -chat and gpt-4.x do not", () => {
     for (const m of ["gpt-6-luna", "gpt-5.4-mini", "o3", "o4-mini"]) expect(modeloOpenAIRaciocina(m)).toBe(true);
     for (const m of ["gpt-4.1-nano", "gpt-4o-mini", "gpt-5-chat-latest", "gpt-5.2-chat-latest"]) expect(modeloOpenAIRaciocina(m)).toBe(false);
   });
 });
 
-describe("validação na leitura do knob", () => {
-  it("aceita os valores da API, sem diferenciar maiúscula", () => {
+describe("validation when reading the knob", () => {
+  it("accepts API values, case-insensitive", () => {
     expect(esforcoDeRaciocinioOpenAI(" None ")).toBe("none");
     expect(esforcoDeRaciocinioOpenAI("xhigh")).toBe("xhigh");
     expect(esforcoDeRaciocinioOpenAI(undefined)).toBeNull();
   });
 
-  it("grafia errada falha na hora, com a lista do que vale", () => {
+  it("wrong spelling fails immediately, with the list of what is worth", () => {
     expect(() => esforcoDeRaciocinioOpenAI("nenhum")).toThrow(/invalid OPENAI_REASONING_EFFORT/);
   });
 });

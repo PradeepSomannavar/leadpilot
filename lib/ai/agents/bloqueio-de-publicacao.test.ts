@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { bloqueioDePublicacao, type EntradaDoBloqueio } from "./bloqueio-de-publicacao";
 
-/** Um agente pronto para publicar: chave da instalação presente, número no ar. */
-function pronto(over: Partial<EntradaDoBloqueio> = {}): EntradaDoBloqueio {
+
+function ready(over: Partial<EntradaDoBloqueio> = {}): EntradaDoBloqueio {
   return {
     temRascunhoVigente: true,
     formularioValido: true,
@@ -20,28 +20,28 @@ function pronto(over: Partial<EntradaDoBloqueio> = {}): EntradaDoBloqueio {
 }
 
 describe("bloqueioDePublicacao", () => {
-  it("não bloqueia quando tudo está no lugar", () => {
-    expect(bloqueioDePublicacao(pronto())).toBeNull();
+  it("does not block when everything is in place", () => {
+    expect(bloqueioDePublicacao(ready())).toBeNull();
   });
 
-  it("PUBLICA com a chave da instalação, sem nenhuma linha de credencial da org", () => {
-    const motivo = bloqueioDePublicacao(
-      pronto({
+  it("PUBLISHES with the installation key without an org credential row", () => {
+    const reason = bloqueioDePublicacao(
+      ready({
         chave: {
           daInstalacao: true,
           instalacaoTemChaveDoProvedor: true,
-          // Nenhuma credencial cadastrada na organização — o estado de uma
-          // instalação fresca, e o que fazia `findCredential` devolver null.
+
+
           estadoDaCredencialDaOrg: null,
         },
       }),
     );
-    expect(motivo).toBeNull();
+    expect(reason).toBeNull();
   });
 
-  it("recusa a chave da instalação quando o ambiente não tem chave do provedor", () => {
-    const motivo = bloqueioDePublicacao(
-      pronto({
+  it("rejects the installation key when the provider key is absent from the environment", () => {
+    const reason = bloqueioDePublicacao(
+      ready({
         provedor: "openai",
         chave: {
           daInstalacao: true,
@@ -50,35 +50,35 @@ describe("bloqueioDePublicacao", () => {
         },
       }),
     );
-    expect(motivo).toEqual({
+    expect(reason).toEqual({
       codigo: "instalacao_sem_chave_do_provedor",
       provedor: "openai",
     });
   });
 
-  // ─── O defeito 2: número é requisito de ATENDER, não de rascunhar ────────
-  it("bloqueia a publicação — e só ela — quando nenhum número foi escolhido", () => {
-    expect(bloqueioDePublicacao(pronto({ numero: { estado: null } }))).toEqual({
+
+  it("blocks publication, and only publication, when no number is selected", () => {
+    expect(bloqueioDePublicacao(ready({ numero: { estado: null } }))).toEqual({
       codigo: "sem_numero",
     });
   });
 
-  it("bloqueia número que não está conectado, dizendo o estado", () => {
-    expect(bloqueioDePublicacao(pronto({ numero: { estado: "SCAN_QR_CODE" } }))).toEqual({
+  it("blocks a disconnected number and states its status", () => {
+    expect(bloqueioDePublicacao(ready({ numero: { estado: "SCAN_QR_CODE" } }))).toEqual({
       codigo: "numero_desconectado",
       estado: "SCAN_QR_CODE",
     });
   });
 
-  it("aceita o estado do canal em minúsculas — é o mesmo estado", () => {
-    expect(bloqueioDePublicacao(pronto({ numero: { estado: "working" } }))).toBeNull();
+  it("accepts lowercase channel status as the same status", () => {
+    expect(bloqueioDePublicacao(ready({ numero: { estado: "working" } }))).toBeNull();
   });
 
-  // ─── Credencial da organização ───────────────────────────────────────────
-  it("exige escolha quando não é a chave da instalação e nenhuma linha casou", () => {
+
+  it("requires a choice when not using the installation key and no row matches", () => {
     expect(
       bloqueioDePublicacao(
-        pronto({
+        ready({
           chave: {
             daInstalacao: false,
             instalacaoTemChaveDoProvedor: true,
@@ -90,26 +90,26 @@ describe("bloqueioDePublicacao", () => {
   });
 
   it.each(["validating", "unvalidated", "invalid", "inactive"] as const)(
-    "recusa credencial da org no estado %s",
-    (estado) => {
+    "rejects org credentials in status %s",
+    (state) => {
       expect(
         bloqueioDePublicacao(
-          pronto({
+          ready({
             chave: {
               daInstalacao: false,
               instalacaoTemChaveDoProvedor: true,
-              estadoDaCredencialDaOrg: estado,
+              estadoDaCredencialDaOrg: state,
             },
           }),
         ),
-      ).toEqual({ codigo: "chave_nao_utilizavel", provedor: "anthropic", estado });
+      ).toEqual({ codigo: "chave_nao_utilizavel", provedor: "anthropic", estado: state });
     },
   );
 
-  it("aceita credencial da org validada", () => {
+  it("accepts validated org credentials", () => {
     expect(
       bloqueioDePublicacao(
-        pronto({
+        ready({
           chave: {
             daInstalacao: false,
             instalacaoTemChaveDoProvedor: false,
@@ -120,9 +120,9 @@ describe("bloqueioDePublicacao", () => {
     ).toBeNull();
   });
 
-  // ─── Ordem: a dica do botão é UMA frase ─────────────────────────────────
-  it("reporta o motivo de fora para dentro — rascunho antes de chave e número", () => {
-    const tudoErrado = pronto({
+
+  it("reports reasons from outside inward: draft before key and number", () => {
+    const everythingWrong = ready({
       temRascunhoVigente: false,
       formularioValido: false,
       alteracoesNaoSalvas: true,
@@ -133,39 +133,39 @@ describe("bloqueioDePublicacao", () => {
       },
       numero: { estado: null },
     });
-    expect(bloqueioDePublicacao(tudoErrado)).toEqual({ codigo: "sem_rascunho" });
-    expect(bloqueioDePublicacao({ ...tudoErrado, temRascunhoVigente: true })).toEqual({
+    expect(bloqueioDePublicacao(everythingWrong)).toEqual({ codigo: "sem_rascunho" });
+    expect(bloqueioDePublicacao({ ...everythingWrong, temRascunhoVigente: true })).toEqual({
       codigo: "formulario_invalido",
     });
     expect(
       bloqueioDePublicacao({
-        ...tudoErrado,
+        ...everythingWrong,
         temRascunhoVigente: true,
         formularioValido: true,
       }),
     ).toEqual({ codigo: "alteracoes_nao_salvas" });
   });
-  it("permite publicar um membro do roteador sem número próprio quando o canal do roteador está WORKING", () => {
-    expect(bloqueioDePublicacao(pronto({
+  it("allows publishing a router member without its own number when the router channel is WORKING", () => {
+    expect(bloqueioDePublicacao(ready({
       numero: { estado: null },
       roteador: { estadoDoCanal: "WORKING" },
     }))).toBeNull();
   });
 
-  it("não libera agente comum sem número nem roteador", () => {
-    expect(bloqueioDePublicacao(pronto({ numero: { estado: null }, roteador: null })))
+  it("does not release an ordinary agent without a number or router", () => {
+    expect(bloqueioDePublicacao(ready({ numero: { estado: null }, roteador: null })))
       .toEqual({ codigo: "sem_numero" });
   });
 
-  it("bloqueia membro de roteador com canal desconectado", () => {
-    expect(bloqueioDePublicacao(pronto({
+  it("blocks a router member with a disconnected channel", () => {
+    expect(bloqueioDePublicacao(ready({
       numero: { estado: null },
       roteador: { estadoDoCanal: "STOPPED" },
     }))).toEqual({ codigo: "numero_desconectado", estado: "STOPPED" });
   });
 
-  it("não ignora edições pendentes mesmo com roteador conectado", () => {
-    expect(bloqueioDePublicacao(pronto({
+  it("does not ignore pending edits even with a connected router", () => {
+    expect(bloqueioDePublicacao(ready({
       numero: { estado: null },
       roteador: { estadoDoCanal: "WORKING" },
       alteracoesNaoSalvas: true,

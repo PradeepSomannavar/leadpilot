@@ -7,19 +7,18 @@ import { LeadDossier } from "./LeadDossier";
 import { CHAVE_DAS_SECOES_RECOLHIDAS } from "./SecaoDoDossie";
 import type { Lead } from "@/lib/types/leads";
 
-const linhaDoTempo = vi.hoisted(() => ({ itens: [] as Array<{ id: string; type: string }> }));
+const rowOfTime = vi.hoisted(() => ({ itens: [] as Array<{ id: string; type: string }> }));
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (keyLocal: string) => keyLocal }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useUser: () => ({ id: "u1", is_platform_admin: false, support: false }),
   useActiveOrg: () => ({ role: "agent" }),
-  // O seletor de etapa do cabeçalho (#3272) lê a régua de mover card.
   usePermission: () => false,
 }));
 vi.mock("@/hooks/leads/useLeadTimeline", () => ({
   useLeadTimeline: () => ({
-    itens: linhaDoTempo.itens,
+    itens: rowOfTime.itens,
     chegouAoVivo: new Set<string>(),
     isLoading: false,
     isError: false,
@@ -41,16 +40,15 @@ vi.mock("./ConversaNoDossie", () => ({ ConversaNoDossie: () => null }));
 vi.mock("./ScoreSlot", () => ({ ScoreSlot: () => null }));
 vi.mock("./OwnerBadge", () => ({ OwnerBadge: () => null }));
 vi.mock("./LeadTimeline", () => ({
-  LeadTimeline: ({ itens }: { itens: Array<{ id: string; type: string }> }) => (
+  LeadTimeline: ({ itens: items }: { itens: Array<{ id: string; type: string }> }) => (
     <ul data-peca="linha-do-tempo">
-      {itens.map((i) => (
+      {items.map((i) => (
         <li key={i.id} data-entrada={i.id} />
       ))}
     </ul>
   ),
 }));
 
-// jsdom não implementa `scrollIntoView`, e o atalho "Editar campos" o chama.
 window.HTMLElement.prototype.scrollIntoView ??= () => undefined;
 
 const LEAD = {
@@ -68,7 +66,7 @@ const LEAD = {
   owner_agent: null,
 } as unknown as Lead;
 
-function montarDossie(lead = LEAD) {
+function mountDossier(lead = LEAD) {
   return render(
     <LeadDossier
       open
@@ -81,29 +79,26 @@ function montarDossie(lead = LEAD) {
   );
 }
 
-/** Os identificadores das seções, NA ORDEM DO DOM. */
-function ordemDasSecoes(): string[] {
+function orderOfSections(): string[] {
   return [...document.querySelectorAll("[data-secao]")].map((n) => n.getAttribute("data-secao")!);
 }
 
-function secao(id: string): HTMLElement {
-  const no = document.querySelector(`[data-secao="${id}"]`);
-  expect(no, `a seção ${id} não está no DOM`).not.toBeNull();
-  return no as HTMLElement;
+function section(id: string): HTMLElement {
+  const inLocal = document.querySelector(`[data-secao="${id}"]`);
+  expect(inLocal, `a seção ${id} não está no DOM`).not.toBeNull();
+  return inLocal as HTMLElement;
 }
 
-function entradasVisiveis(): string[] {
+function entriesVisibleItems(): string[] {
   return [...document.querySelectorAll("[data-entrada]")].map((n) => n.getAttribute("data-entrada")!);
 }
 
-function seisAtividades() {
-  // A rota devolve `performed_at` decrescente: o primeiro item da lista é o mais
-  // recente, e é por isso que "as últimas três" é um corte no INÍCIO.
+function sixActivities() {
   return ["a6", "a5", "a4", "a3", "a2", "a1"].map((id) => ({ id, type: "stage_changed" }));
 }
 
-it("mostra a campanha do próprio negócio e omite conta e palavra-chave ausentes", () => {
-  montarDossie({
+it("Shows the deal's own campaign and omits absent account and keyword", () => {
+  mountDossier({
     ...LEAD,
     source: "google_ads",
     source_metadata: { ad_platform: "google_ads", utm_campaign: "Pesquisa de verão" },
@@ -113,191 +108,180 @@ it("mostra a campanha do próprio negócio e omite conta e palavra-chave ausente
   expect(screen.queryByText("Keyword")).toBeNull();
 });
 
-describe("a ordem das seções do dossiê (#3181)", () => {
+describe("Dossier section order (#3181)", () => {
   beforeEach(() => {
     window.localStorage.clear();
-    linhaDoTempo.itens = seisAtividades();
+    rowOfTime.itens = sixActivities();
   });
 
-  it("⭐ a ordem padrão é Contato, Dados do negócio, Linha do tempo", () => {
-    montarDossie();
+  it("⭐ Default order is contact, deal data, timeline", () => {
+    mountDossier();
 
-    expect(ordemDasSecoes()).toEqual(["contato", "dados-do-negocio", "linha-do-tempo"]);
+    expect(orderOfSections()).toEqual(["contato", "dados-do-negocio", "linha-do-tempo"]);
 
-    const titulos = ordemDasSecoes().map((id) => secao(id).querySelector("h3 button span")?.textContent);
-    expect(titulos).toEqual(["Contact", "Deal details", "Timeline"]);
+    const titles = orderOfSections().map((id) => section(id).querySelector("h3 button span")?.textContent);
+    expect(titles).toEqual(["Contact", "Deal details", "Timeline"]);
 
-    // E os campos do negócio vêm ANTES de a linha do tempo começar: era
-    // exatamente isso que a ordem antiga não entregava.
-    const campos = document.querySelector('[data-peca="campos"]');
+    const fields = document.querySelector('[data-peca="campos"]');
     const timeline = document.querySelector('[data-peca="linha-do-tempo"]');
-    expect(campos).not.toBeNull();
+    expect(fields).not.toBeNull();
     expect(timeline).not.toBeNull();
-    expect(campos!.compareDocumentPosition(timeline!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(fields!.compareDocumentPosition(timeline!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("as três seções nascem ABERTAS — sem preferência salva, ninguém esconde conteúdo", () => {
-    montarDossie();
+  it("All three sections start OPEN — without saved preferences, nobody hides content", () => {
+    mountDossier();
 
     for (const id of ["contato", "dados-do-negocio", "linha-do-tempo"]) {
-      expect(secao(id).getAttribute("data-recolhida")).toBe("nao");
-      const cabecalho = within(secao(id)).getByRole("button");
-      expect(cabecalho, `a seção ${id} não se anuncia aberta`).toHaveAttribute("aria-expanded", "true");
+      expect(section(id).getAttribute("data-recolhida")).toBe("nao");
+      const header = within(section(id)).getByRole("button");
+      expect(header, `a seção ${id} não se anuncia aberta`).toHaveAttribute("aria-expanded", "true");
     }
-    // O painel inteiro: contato, campos, tarefas e timeline montados.
-    for (const peca of ["contato", "campos", "tarefas", "linha-do-tempo"]) {
-      expect(document.querySelector(`[data-peca="${peca}"]`), `falta a peça ${peca}`).not.toBeNull();
+    for (const component of ["contato", "campos", "tarefas", "linha-do-tempo"]) {
+      expect(document.querySelector(`[data-peca="${component}"]`), `falta a peça ${component}`).not.toBeNull();
     }
   });
 });
 
-describe("a linha do tempo recolhida (#3181)", () => {
+describe("Collapsed timeline (#3181)", () => {
   beforeEach(() => {
     window.localStorage.clear();
-    linhaDoTempo.itens = seisAtividades();
+    rowOfTime.itens = sixActivities();
   });
 
-  it("⭐ recolhida: no máximo 3 entradas (as mais recentes) e o 'ver tudo'", async () => {
+  it("⭐ Collapsed: at most 3 entries, the most recent, and view-all", async () => {
     window.localStorage.setItem(CHAVE_DAS_SECOES_RECOLHIDAS, JSON.stringify(["linha-do-tempo"]));
 
-    montarDossie();
+    mountDossier();
 
-    await waitFor(() => expect(secao("linha-do-tempo").getAttribute("data-recolhida")).toBe("sim"));
+    await waitFor(() => expect(section("linha-do-tempo").getAttribute("data-recolhida")).toBe("sim"));
 
-    expect(entradasVisiveis()).toEqual(["a6", "a5", "a4"]);
-    expect(entradasVisiveis().length).toBeLessThanOrEqual(3);
-    expect(within(secao("linha-do-tempo")).getByRole("button", { name: "View all" })).toBeInTheDocument();
-    expect(within(secao("linha-do-tempo")).getByRole("button", { name: "Timeline" })).toHaveAttribute(
+    expect(entriesVisibleItems()).toEqual(["a6", "a5", "a4"]);
+    expect(entriesVisibleItems().length).toBeLessThanOrEqual(3);
+    expect(within(section("linha-do-tempo")).getByRole("button", { name: "View all" })).toBeInTheDocument();
+    expect(within(section("linha-do-tempo")).getByRole("button", { name: "Timeline" })).toHaveAttribute(
       "aria-expanded",
       "false",
     );
   });
 
-  it("⭐ aberta: TODAS as entradas continuam lá", async () => {
-    montarDossie();
+  it("⭐ Open: ALL entries remain present", async () => {
+    mountDossier();
 
-    await waitFor(() => expect(entradasVisiveis().length).toBe(6));
-    // Nada de "ver tudo" com a lista inteira na tela: o botão não teria destino.
+    await waitFor(() => expect(entriesVisibleItems().length).toBe(6));
     expect(screen.queryByRole("button", { name: "View all" })).not.toBeInTheDocument();
   });
 
-  it("o 'ver tudo' abre a seção com a lista completa", async () => {
+  it("View-all opens the section with the complete list", async () => {
     const user = userEvent.setup();
     window.localStorage.setItem(CHAVE_DAS_SECOES_RECOLHIDAS, JSON.stringify(["linha-do-tempo"]));
-    montarDossie();
+    mountDossier();
 
-    const verTudo = await within(secao("linha-do-tempo")).findByRole("button", { name: "View all" });
-    await user.click(verTudo);
+    const seeAll = await within(section("linha-do-tempo")).findByRole("button", { name: "View all" });
+    await user.click(seeAll);
 
-    expect(secao("linha-do-tempo").getAttribute("data-recolhida")).toBe("nao");
-    expect(entradasVisiveis()).toHaveLength(6);
+    expect(section("linha-do-tempo").getAttribute("data-recolhida")).toBe("nao");
+    expect(entriesVisibleItems()).toHaveLength(6);
   });
 
-  it("linha do tempo curta não inventa um 'ver tudo' vazio", async () => {
-    linhaDoTempo.itens = [{ id: "a1", type: "lead_created" }];
+  it("A short timeline does not invent an empty view-all", async () => {
+    rowOfTime.itens = [{ id: "a1", type: "lead_created" }];
     window.localStorage.setItem(CHAVE_DAS_SECOES_RECOLHIDAS, JSON.stringify(["linha-do-tempo"]));
-    montarDossie();
+    mountDossier();
 
-    await waitFor(() => expect(entradasVisiveis()).toEqual(["a1"]));
+    await waitFor(() => expect(entriesVisibleItems()).toEqual(["a1"]));
     expect(screen.queryByRole("button", { name: "View all" })).not.toBeInTheDocument();
   });
 });
 
-describe("o estado recolhido é LEMBRADO entre renderizações (#3181)", () => {
+describe("Collapsed state is REMEMBERED between renders (#3181)", () => {
   beforeEach(() => {
     window.localStorage.clear();
-    linhaDoTempo.itens = seisAtividades();
+    rowOfTime.itens = sixActivities();
   });
 
-  it("⭐ recolher a linha do tempo sobrevive a um segundo dossiê", async () => {
+  it("⭐ Collapsing the timeline survives a second dossier", async () => {
     const user = userEvent.setup();
-    const primeiro = montarDossie();
+    const first = mountDossier();
 
-    await user.click(within(secao("linha-do-tempo")).getByRole("button", { name: "Timeline" }));
-    expect(secao("linha-do-tempo").getAttribute("data-recolhida")).toBe("sim");
+    await user.click(within(section("linha-do-tempo")).getByRole("button", { name: "Timeline" }));
+    expect(section("linha-do-tempo").getAttribute("data-recolhida")).toBe("sim");
     expect(JSON.parse(window.localStorage.getItem(CHAVE_DAS_SECOES_RECOLHIDAS) ?? "[]")).toContain(
       "linha-do-tempo",
     );
-    primeiro.unmount();
+    first.unmount();
 
-    // Segundo render, o mesmo navegador: fica como a pessoa deixou.
-    montarDossie();
-    await waitFor(() => expect(secao("linha-do-tempo").getAttribute("data-recolhida")).toBe("sim"));
-    expect(entradasVisiveis()).toEqual(["a6", "a5", "a4"]);
+    mountDossier();
+    await waitFor(() => expect(section("linha-do-tempo").getAttribute("data-recolhida")).toBe("sim"));
+    expect(entriesVisibleItems()).toEqual(["a6", "a5", "a4"]);
   });
 
-  it("recolher 'Contato' não recolhe as outras seções", async () => {
+  it("Collapsing contact does not collapse other sections", async () => {
     const user = userEvent.setup();
-    montarDossie();
+    mountDossier();
 
-    await user.click(within(secao("contato")).getByRole("button", { name: "Contact" }));
+    await user.click(within(section("contato")).getByRole("button", { name: "Contact" }));
 
-    expect(secao("contato").getAttribute("data-recolhida")).toBe("sim");
-    expect(secao("dados-do-negocio").getAttribute("data-recolhida")).toBe("nao");
-    expect(secao("linha-do-tempo").getAttribute("data-recolhida")).toBe("nao");
+    expect(section("contato").getAttribute("data-recolhida")).toBe("sim");
+    expect(section("dados-do-negocio").getAttribute("data-recolhida")).toBe("nao");
+    expect(section("linha-do-tempo").getAttribute("data-recolhida")).toBe("nao");
     expect(JSON.parse(window.localStorage.getItem(CHAVE_DAS_SECOES_RECOLHIDAS) ?? "[]")).toEqual(["contato"]);
   });
 
-  it("reabrir a seção também é lembrado", async () => {
+  it("Reopening a section is also remembered", async () => {
     const user = userEvent.setup();
     window.localStorage.setItem(CHAVE_DAS_SECOES_RECOLHIDAS, JSON.stringify(["contato", "linha-do-tempo"]));
-    montarDossie();
+    mountDossier();
 
-    await waitFor(() => expect(secao("contato").getAttribute("data-recolhida")).toBe("sim"));
-    await user.click(within(secao("contato")).getByRole("button", { name: "Contact" }));
+    await waitFor(() => expect(section("contato").getAttribute("data-recolhida")).toBe("sim"));
+    await user.click(within(section("contato")).getByRole("button", { name: "Contact" }));
 
-    expect(secao("contato").getAttribute("data-recolhida")).toBe("nao");
+    expect(section("contato").getAttribute("data-recolhida")).toBe("nao");
     expect(JSON.parse(window.localStorage.getItem(CHAVE_DAS_SECOES_RECOLHIDAS) ?? "[]")).toEqual([
       "linha-do-tempo",
     ]);
-    // A outra continua fechada: alternar uma seção não mexe no resto.
-    expect(secao("linha-do-tempo").getAttribute("data-recolhida")).toBe("sim");
+    expect(section("linha-do-tempo").getAttribute("data-recolhida")).toBe("sim");
   });
 
-  it("storage bloqueado (aba privada) não derruba o dossiê nem o clique", async () => {
+  it("Blocked storage in a private tab crashes neither the dossier nor the click", async () => {
     const user = userEvent.setup();
-    const estoura = () => {
+    const exceeds = () => {
       throw new Error("SecurityError");
     };
-    // `Object.defineProperty` na INSTÂNCIA, e não `spyOn`: o `Storage` do jsdom
-    // traz os dois métodos no protótipo, e é a instância que o React usa.
-    for (const metodo of ["getItem", "setItem"] as const) {
-      Object.defineProperty(window.localStorage, metodo, { value: estoura, configurable: true });
+    for (const method of ["getItem", "setItem"] as const) {
+      Object.defineProperty(window.localStorage, method, { value: exceeds, configurable: true });
     }
 
     try {
-      montarDossie();
-      await user.click(within(secao("linha-do-tempo")).getByRole("button", { name: "Timeline" }));
+      mountDossier();
+      await user.click(within(section("linha-do-tempo")).getByRole("button", { name: "Timeline" }));
 
-      // O clique vale nesta sessão; só não sobrevive a um F5.
-      expect(secao("linha-do-tempo").getAttribute("data-recolhida")).toBe("sim");
+      expect(section("linha-do-tempo").getAttribute("data-recolhida")).toBe("sim");
     } finally {
-      for (const metodo of ["getItem", "setItem"] as const) {
-        delete (window.localStorage as unknown as Record<string, unknown>)[metodo];
+      for (const methodLocal of ["getItem", "setItem"] as const) {
+        delete (window.localStorage as unknown as Record<string, unknown>)[methodLocal];
       }
     }
   });
 });
 
-describe("os campos do negócio continuam alcançáveis (#3181)", () => {
+describe("Deal fields remain reachable (#3181)", () => {
   beforeEach(() => {
     window.localStorage.clear();
-    linhaDoTempo.itens = seisAtividades();
+    rowOfTime.itens = sixActivities();
   });
 
-  it("o atalho 'Editar campos' ABRE a seção recolhida e monta o formulário", async () => {
+  it("The edit-fields shortcut OPENS the collapsed section and mounts the form", async () => {
     const user = userEvent.setup();
     window.localStorage.setItem(CHAVE_DAS_SECOES_RECOLHIDAS, JSON.stringify(["dados-do-negocio"]));
-    montarDossie();
+    mountDossier();
 
-    await waitFor(() => expect(secao("dados-do-negocio").getAttribute("data-recolhida")).toBe("sim"));
-    // Recolhida, o formulário fica MONTADO e escondido — fechar no meio de uma
-    // edição não pode descartar o que já foi digitado.
+    await waitFor(() => expect(section("dados-do-negocio").getAttribute("data-recolhida")).toBe("sim"));
     expect(document.querySelector('[data-peca="campos"]')).not.toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Edit fields" }));
 
-    expect(secao("dados-do-negocio").getAttribute("data-recolhida")).toBe("nao");
-    expect(within(secao("dados-do-negocio")).getByRole("button", { expanded: true })).toBeInTheDocument();
+    expect(section("dados-do-negocio").getAttribute("data-recolhida")).toBe("nao");
+    expect(within(section("dados-do-negocio")).getByRole("button", { expanded: true })).toBeInTheDocument();
   });
 });

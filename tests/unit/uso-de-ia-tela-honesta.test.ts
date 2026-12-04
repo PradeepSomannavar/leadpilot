@@ -4,71 +4,71 @@ import { describe, expect, it } from "vitest";
 
 import { montarPayloadDeUso, usoDeIaSchema, type UsoDeIaDoBanco } from "@/lib/ai/usage/aggregate";
 
-const ROTA = readFileSync("app/api/v1/ai/usage/route.ts", "utf8");
-// A migration que define a função VIVA: a 0586 criou, a 9097 (#3897) redefiniu
-// contando o follow-up, e a 9366 (#4362) acrescentou o recorte cacheável.
-const MIGRATION = readFileSync("supabase/migrations/20261113183000_9366_uso_de_ia_cache_so_cacheaveis.sql", "utf8");
-// A régua do que é cacheável, para a migration e o TypeScript não divergirem.
-const REGUA = readFileSync("lib/ai/cache-de-prompt.ts", "utf8");
-const BASELINE = readFileSync("supabase/baseline.sql", "utf8");
-const ASSINATURA = "public.fn_uso_de_ia(uuid, timestamptz, timestamptz, uuid, text)";
+const ROUTE = readFileSync("app/api/v1/ai/usage/route.ts", "utf8");
 
-function definicao(sql: string): string | null {
-  // A ÚLTIMA definição: no baseline, a primeira é a da 0586, já redefinida pela 9097.
-  const inicio = sql.lastIndexOf("create or replace function public.fn_uso_de_ia(");
-  if (inicio === -1) return null;
-  return sql.slice(inicio, sql.indexOf("$$;", inicio) + 3);
+
+const MIGRATION = readFileSync("supabase/migrations/20261113183000_9366_uso_de_ia_cache_so_cacheaveis.sql", "utf8");
+
+const RULE = readFileSync("lib/ai/cache-de-prompt.ts", "utf8");
+const BASELINE = readFileSync("supabase/baseline.sql", "utf8");
+const SIGNATURE = "public.fn_uso_de_ia(uuid, timestamptz, timestamptz, uuid, text)";
+
+function definition(sql: string): string | null {
+
+  const start = sql.lastIndexOf("create or replace function public.fn_uso_de_ia(");
+  if (start === -1) return null;
+  return sql.slice(start, sql.indexOf("$$;", start) + 3);
 }
 
-describe("a rota soma no banco, não sobre o que o PostgREST deixou passar", () => {
-  it("chama a função e não busca linhas de telemetria, mensagem ou evento", () => {
-    expect(ROTA).toContain('.rpc("fn_uso_de_ia"');
-    for (const tabela of ["llm_calls", "messages", "event_log"]) {
-      expect(ROTA, `a rota voltou a buscar linhas de ${tabela} para somar em JS`).not.toContain(
-        `.from("${tabela}")`,
+describe("the route adds up to the bank, not what PostgREST missed", () => {
+  it("calls the function and does not look for telemetry, message or event lines", () => {
+    expect(ROUTE).toContain('.rpc("fn_uso_de_ia"');
+    for (const table of ["llm_calls", "messages", "event_log"]) {
+      expect(ROUTE, `a rota voltou a buscar linhas de ${table} para somar em JS`).not.toContain(
+        `.from("${table}")`,
       );
     }
   });
 
-  it("a função é a mesma na migration e no baseline, invoker, e fechada para anon", () => {
-    const naMigration = definicao(MIGRATION);
-    expect(naMigration).not.toBeNull();
-    expect(definicao(BASELINE)).toBe(naMigration);
-    expect(naMigration).toMatch(/security invoker/);
-    for (const texto of [MIGRATION, BASELINE]) {
-      expect(texto).toContain(`revoke execute on function ${ASSINATURA}\n  from public, anon;`);
+  it("the function is the same in migration and in baseline, invoker, and closed to anon", () => {
+    const inMigration = definition(MIGRATION);
+    expect(inMigration).not.toBeNull();
+    expect(definition(BASELINE)).toBe(inMigration);
+    expect(inMigration).toMatch(/security invoker/);
+    for (const text of [MIGRATION, BASELINE]) {
+      expect(text).toContain(`revoke execute on function ${SIGNATURE}\n  from public, anon;`);
     }
   });
 
-  it("o apêndice entra antes da varredura de anon", () => {
-    const bloco = BASELINE.indexOf("(migration 0586) ----");
-    expect(bloco).toBeGreaterThan(-1);
-    expect(bloco).toBeLessThan(BASELINE.search(/^-- ---- VARREDURA anon:/m));
+  it("appendix enters before anon scan", () => {
+    const block = BASELINE.indexOf("(migration 0586) ----");
+    expect(block).toBeGreaterThan(-1);
+    expect(block).toBeLessThan(BASELINE.search(/^-- ---- VARREDURA anon:/m));
   });
 
-  // O comportamento é provado no invariante (Postgres real); aqui fica a forma,
-  // que se mede sem banco e reprova o retorno dos dois defeitos de régua.
-  it("turno conta só agent_turn que deu certo, e não herda o filtro de purpose", () => {
-    const corpo = definicao(MIGRATION) ?? "";
-    const cte = (nome: string) => {
-      const inicio = corpo.indexOf(`  ${nome} as (`);
-      return inicio === -1 ? "" : corpo.slice(inicio, corpo.indexOf("\n  ),", inicio));
+
+
+  it("turn only counts agent_turn that worked, and does not inherit the purpose filter", () => {
+    const body = definition(MIGRATION) ?? "";
+    const cte = (name: string) => {
+      const start = body.indexOf(`  ${name} as (`);
+      return start === -1 ? "" : body.slice(start, body.indexOf("\n  ),", start));
     };
     const jobs = cte("jobs_de_turno");
-    const turnos = cte("turnos");
+    const shifts = cte("turnos");
     expect(jobs, "a chamada agent_turn que falhou (status 'erro') virava turno").toMatch(
       /c\.status = 'ok'/,
     );
     expect(jobs, "o follow-up (followup_turn, #3897) deixou de contar como turno").toMatch(
       /c\.purpose in \('agent_turn', 'followup_turn'\)/,
     );
-    for (const [nome, trecho] of [["jobs_de_turno", jobs], ["turnos", turnos]] as const) {
-      expect(trecho, `${nome} sumiu da função`).toMatch(/from public\.llm_calls c/);
-      expect(trecho, `${nome} filtra por purpose: o custo do turno deixa de ser o do job`).not.toMatch(
+    for (const [name, excerpt] of [["jobs_de_turno", jobs], ["turnos", shifts]] as const) {
+      expect(excerpt, `${name} sumiu da função`).toMatch(/from public\.llm_calls c/);
+      expect(excerpt, `${name} filtra por purpose: o custo do turno deixa de ser o do job`).not.toMatch(
         /p_purpose/,
       );
     }
-    expect(turnos, "o custo do turno só pode filtrar o agente pelo job").not.toMatch(/p_agent_id/);
+    expect(shifts, "o custo do turno só pode filtrar o agente pelo job").not.toMatch(/p_agent_id/);
   });
 });
 
@@ -89,7 +89,7 @@ const zero = {
 const range = { from: new Date("2026-09-01T00:00:00Z"), to: new Date("2026-09-03T00:00:00Z") };
 
 describe("montarPayloadDeUso", () => {
-  const uso: UsoDeIaDoBanco = {
+  const use: UsoDeIaDoBanco = {
     totais: {
       ...zero,
       chamadas: 1500,
@@ -116,8 +116,8 @@ describe("montarPayloadDeUso", () => {
     handoffs: { "2026-09-03": 3 },
   };
 
-  it("o dia mais recente do período aparece com o total do banco", () => {
-    const p = montarPayloadDeUso(uso, range);
+  it("the most recent day of the period appears with the bank total", () => {
+    const p = montarPayloadDeUso(use, range);
     expect(p.series.cost_cents).toEqual([
       { day: "2026-09-01", value: 0 },
       { day: "2026-09-02", value: 0 },
@@ -127,18 +127,18 @@ describe("montarPayloadDeUso", () => {
     expect(p.totals.total_tokens).toBe(12_000);
   });
 
-  it("separa chamadas de turnos e calcula custo por turno e taxa de cache", () => {
-    const p = montarPayloadDeUso(uso, range);
+  it("separates shift calls and calculates cost per shift and cache rate", () => {
+    const p = montarPayloadDeUso(use, range);
     expect(p.totals.agent_turns).toBe(40);
     expect(p.totals.avg_cost_per_turn_cents).toBe(5);
     expect(p.totals.cache_hit_rate).toBe(0.6);
     expect(p.by_kind).toEqual({ agent_turn: 1200, intent_router: 300 });
   });
 
-  it("a taxa de cache NÃO conta chamada que o provedor nunca guarda (#4362)", () => {
+  it("cache rate DOES NOT count calls that the provider never stores (#4362)", () => {
     const p = montarPayloadDeUso(
       {
-        ...uso,
+        ...use,
         totais: {
           ...zero,
           chamadas: 328,
@@ -156,16 +156,16 @@ describe("montarPayloadDeUso", () => {
     );
     expect(p.totals.cache_hit_rate).toBe(0.5);
     expect(p.totals.cache_hit_rate).not.toBe(0.0821);
-    // O bruto continua exposto: custo e volume não mudaram de definição.
+
     expect(p.totals.input_tokens).toBe(304_400);
     expect(p.totals.cache_read_tokens).toBe(25_000);
     expect(p.totals.cacheable_invocations).toBe(10);
   });
 
-  it("sem chamada cacheável no período a taxa é 0, não uma divisão por zero", () => {
+  it("without cacheable call in the period the rate is 0, not a division by zero", () => {
     const p = montarPayloadDeUso(
       {
-        ...uso,
+        ...use,
         totais: {
           ...zero,
           chamadas: 300,
@@ -181,28 +181,28 @@ describe("montarPayloadDeUso", () => {
     expect(p.totals.cacheable_invocations).toBe(0);
   });
 
-  it("a migration e a régua em TypeScript cortam no MESMO número", () => {
-    const naRegua = /MIN_TOKENS_DE_ENTRADA_PARA_CACHE = (\d+)/.exec(REGUA)?.[1];
-    expect(naRegua).toBe("1024");
-    expect(MIGRATION).toContain(`input_tokens >= ${naRegua}`);
+  it("migration and ruler in TypeScript cut by the SAME number", () => {
+    const inRule = /MIN_TOKENS_DE_ENTRADA_PARA_CACHE = (\d+)/.exec(RULE)?.[1];
+    expect(inRule).toBe("1024");
+    expect(MIGRATION).toContain(`input_tokens >= ${inRule}`);
     expect(MIGRATION, "os três campos do recorte saíram do agregado").toContain("input_tokens_cacheaveis");
     expect(MIGRATION).toContain("cache_read_tokens_cacheaveis");
     expect(MIGRATION).toContain("chamadas_cacheaveis");
   });
 
-  it("a taxa de passagem usa todos os inbounds do período", () => {
-    const p = montarPayloadDeUso(uso, range);
+  it("the pass rate uses all inbounds for the period", () => {
+    const p = montarPayloadDeUso(use, range);
     expect(p.totals.handoff_rate).toBe(0.075);
     expect(p.series.handoff_rate.map((d) => d.value)).toEqual([0, 0, 0.1]);
   });
 
-  it("sem turno, o custo por turno é null — nunca um zero inventado", () => {
-    const p = montarPayloadDeUso({ ...uso, totais: { ...uso.totais, turnos: 0 } }, range);
+  it("without a shift, the cost per shift is zero — never an invented zero", () => {
+    const p = montarPayloadDeUso({ ...use, totais: { ...use.totais, turnos: 0 } }, range);
     expect(p.totals.avg_cost_per_turn_cents).toBeNull();
   });
 
-  it("um número que chegue como texto é convertido, não recusado", () => {
-    const cru = { ...uso, totais: { ...uso.totais, custo_cents: "300.5" } };
-    expect(usoDeIaSchema.parse(cru).totais.custo_cents).toBe(300.5);
+  it("a number arriving as text is converted, not rejected", () => {
+    const raw = { ...use, totais: { ...use.totais, custo_cents: "300.5" } };
+    expect(usoDeIaSchema.parse(raw).totais.custo_cents).toBe(300.5);
   });
 });

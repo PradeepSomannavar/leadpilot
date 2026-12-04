@@ -9,8 +9,6 @@ export interface DefaultPipelineData {
   stages: Stage[];
 }
 
-/** Pipeline padrão da org ativa + estágios — usado por fluxos "crie um lead
- * daqui" que não têm um pipeline no contexto (ex.: painel do Inbox). */
 export function useDefaultPipeline(enabled: boolean) {
   return useQuery({
     queryKey: ["default-pipeline"],

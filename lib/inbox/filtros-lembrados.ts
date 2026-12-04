@@ -1,48 +1,48 @@
-/** OS FILTROS QUE O INBOX LEMBRA — número e "Não lidos", por organização. */
+
 
 export interface FiltrosLembrados {
   channel_session_id?: string;
   onlyUnread?: boolean;
 }
 
-type Armazenamento = Pick<Storage, "getItem" | "setItem">;
+type StorageAccess = Pick<Storage, "getItem" | "setItem">;
 
 export const CHAVE_DOS_FILTROS = "inbox:filtros-lembrados:v1";
 
-function lerTudo(storage: Armazenamento): Record<string, FiltrosLembrados> {
+function readAll(storage: StorageAccess): Record<string, FiltrosLembrados> {
   try {
-    const cru = JSON.parse(storage.getItem(CHAVE_DOS_FILTROS) ?? "{}");
-    return cru && typeof cru === "object" && !Array.isArray(cru) ? cru : {};
+    const raw = JSON.parse(storage.getItem(CHAVE_DOS_FILTROS) ?? "{}");
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   } catch {
     return {};
   }
 }
 
-/** O que foi lembrado para esta organização; `{}` quando nada (ou lixo). */
-export function lerFiltrosLembrados(storage: Armazenamento | null, orgId: string): FiltrosLembrados {
+
+export function lerFiltrosLembrados(storage: StorageAccess | null, orgId: string): FiltrosLembrados {
   if (!storage) return {};
-  const f = lerTudo(storage)[orgId];
+  const f = readAll(storage)[orgId];
   if (!f || typeof f !== "object") return {};
-  const saida: FiltrosLembrados = {};
-  if (typeof f.channel_session_id === "string" && f.channel_session_id) saida.channel_session_id = f.channel_session_id;
-  if (f.onlyUnread === true) saida.onlyUnread = true;
-  return saida;
+  const output: FiltrosLembrados = {};
+  if (typeof f.channel_session_id === "string" && f.channel_session_id) output.channel_session_id = f.channel_session_id;
+  if (f.onlyUnread === true) output.onlyUnread = true;
+  return output;
 }
 
-/** Grava os dois filtros desta organização sem tocar nos das outras. */
+
 export function gravarFiltrosLembrados(
-  storage: Armazenamento | null,
+  storage: StorageAccess | null,
   orgId: string,
-  filtros: FiltrosLembrados,
+  filters: FiltrosLembrados,
 ): void {
   if (!storage) return;
-  const tudo = lerTudo(storage);
-  tudo[orgId] = {
-    ...(filtros.channel_session_id ? { channel_session_id: filtros.channel_session_id } : {}),
-    ...(filtros.onlyUnread ? { onlyUnread: true } : {}),
+  const all = readAll(storage);
+  all[orgId] = {
+    ...(filters.channel_session_id ? { channel_session_id: filters.channel_session_id } : {}),
+    ...(filters.onlyUnread ? { onlyUnread: true } : {}),
   };
   try {
-    storage.setItem(CHAVE_DOS_FILTROS, JSON.stringify(tudo));
+    storage.setItem(CHAVE_DOS_FILTROS, JSON.stringify(all));
   } catch {
     // Quota cheia ou armazenamento bloqueado: o filtro só não fica lembrado.
   }

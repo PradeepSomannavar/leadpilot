@@ -1,82 +1,82 @@
-# evidence/canais/ — as provas do seam de canais (WhatsApp API Oficial)
+# evidence/canais/ — channel seam evidence (WhatsApp Official API)
 
-Índice dos artefatos da branch `feat/canais-oficial`. Plano:
-`docs/superpowers/plans/2026-07-27-canais-seam-fases-0-2.md` · Registro:
+Index of artifacts from branch `feat/canais-oficial`. Plan:
+`docs/superpowers/plans/2026-07-27-canais-seam-fases-0-2.md` · Registration:
 `HANDOFF-canais-oficial.md`.
 
-**Esta pasta é versionada de propósito.** A Task 0 gravou tudo em
-`.superpowers/evidence/`, que o `.gitignore` ignora (linhas 84 e 92) — a prova existia
-no disco de uma máquina só, e nenhum clone a recebia. `evidence/` na raiz é a convenção
-versionada do repo (é onde as waves do CRM Vivo gravam), e o guarda
-`tests/unit/evidencia-citada.test.ts` só sabe cobrar citação de arquivo que o `git`
-entrega. Prova fora do `git` é afirmação, não lastro.
+**This folder is versioned on purpose.** Task 0 saved everything to
+`.superpowers/evidence/`, which `.gitignore` ignores (lines 84 and 92) — the proof existed
+on the disk of a single machine, and no clone received it. `evidence/` in the root is the convention
+version of the repo (this is where the CRM Vivo waves record), and it keeps
+`tests/unit/evidencia-citada.test.ts` only knows how to charge file citations that `git`
+delivery. Proof outside `git` is an affirmation, not support.
 
 ---
 
-## `baseline/` — a foto do "antes" (Task 0, SHA `4536ab1`)
+## `baseline/` — the "before" photo (Task 0, SHA `4536ab1`)
 
-A referência contra a qual **toda** task posterior se compara. Nada aqui é regenerável
-com fidelidade: os screenshots dependem de dados, build e servidor vivos naquele
-momento. Tratar como **evidência histórica** (ver `evidence/README.md`) — sobrescrever
-destrói a única cópia.
+The benchmark against which **every** subsequent task compares. Nothing here is regenerable
+with fidelity: screenshots depend on live data, build and server in that
+moment. Treat as **historical evidence** (see `evidence/README.md`) — overwrite
+destroys the only copy.
 
-### Screenshots — a jornada WAHA vivida pela tela
+### Screenshots — the journey WAHA experienced through the screen
 
-| Arquivo | O que prova |
+| Archive | What proves |
 |---|---|
-| `evidence/canais/baseline/01-login.png` | login com conta real (`.e2e-creds.json`), MFA TOTP incluso |
-| `evidence/canais/baseline/02-qr.png` | tela de conectar WhatsApp com o QR do WAHA renderizado |
-| `evidence/canais/baseline/03-inbox.png` | inbox carregado com conversa real |
-| `evidence/canais/baseline/04-texto-enviado.png` | mensagem de texto enviada **pelo inbox** (não por API) |
-| `evidence/canais/baseline/05-audio-enviado.png` | áudio enviado pelo inbox — o caminho multimodal antes do seam |
-| `evidence/canais/baseline/06-followup.png` | follow-up agendado pela tela |
-| `evidence/canais/baseline/07-radar.png` | Radar de Risco carregado com a demanda esfriada |
+| `evidence/canais/baseline/01-login.png` | login with real account (`.e2e-creds.json`), MFA TOTP included |
+| `evidence/canais/baseline/02-qr.png` | connect WhatsApp screen with WAHA QR rendered |
+| `evidence/canais/baseline/03-inbox.png` | inbox loaded with real conversation |
+| `evidence/canais/baseline/04-texto-enviado.png` | text message sent **via inbox** (not via API) |
+| `evidence/canais/baseline/05-audio-enviado.png` | audio sent by inbox — the multimodal path before the seam |
+| `evidence/canais/baseline/06-followup.png` | follow-up scheduled via screen |
+| `evidence/canais/baseline/07-radar.png` | Risk Radar loaded with the cooled request |
 
-Re-gerar (aponta para OUTRA pasta — nunca para `baseline/`):
+Re-generate (points to ANOTHER folder — never to `baseline/`):
 
 ```bash
 CANAIS_EVIDENCE_DIR=evidence/canais/task4 \
   pnpm exec playwright test --config tests/journeys/playwright.config.ts
 ```
 
-Pré-requisitos: Supabase local com `supabase/baseline.sql` aplicado, WAHA na 3030,
-`next build` + `next start` no ar, `.e2e-creds.json` semeado. Receita completa na seção
-"Receita do ambiente" do `HANDOFF-canais-oficial.md`.
+Prerequisites: Supabase location with `supabase/baseline.sql` applied, WAHA on 3030,
+`next build` + `next start` in the air, `.e2e-creds.json` seeded. Full recipe in the section
+"Recipe from the environment" by `HANDOFF-canais-oficial.md`.
 
-### `gates.csv` — a cadeia `before_send` de um turno REAL de IA
+### `gates.csv` — the `before_send` chain of a REAL AI turn
 
-8 gates + header, todos `pass`, na ordem `stop → lgpd → pacing → spinning → promise →
-semantic_promise → case_promise → disclosure`. **Esta sequência não pode mudar** nas
-Fases 0–2 — é a prova mais dura do plano.
+8 gates + header, all `pass`, in the order `stop → lgpd → pacing → spinning → promise →
+semantic_promise → case_promise → disclosure`. **This sequence cannot change** in
+Phases 0–2 — this is the toughest test of the plan.
 
-Sai de `before_send_traces.trace` (array `jsonb`), que só é escrito em turno de agente
-(exige `job_id` de `job_queue`) — envio manual pelo inbox não grava nada. Provocar um
+Leaves `before_send_traces.trace` (array `jsonb`), which is only written in agent shift
+(requires `job_id` of `job_queue`) — manual sending via inbox does not record anything. Provoke a
 turno: `npx tsx scripts/provoke-agent-turn.ts`. Re-gerar o CSV:
 
 ```bash
 psql "$DATABASE_URL" -c "\copy (select e->>'gate' as gate, e->>'verdict' as verdict, coalesce(e->>'code','') as code from before_send_traces t, jsonb_array_elements(t.trace) e order by t.created_at, (e->>'gate')) to 'evidence/canais/<task>/gates.csv' csv header"
 ```
 
-### `unit.txt` — a suíte unitária
+### `unit.txt` — the unitary suite
 
-`pnpm run test:unit` → **1038 passaram / 136 arquivos · exit 0**. É verde, e essa é a
-régua: qualquer vermelho a partir daqui é regressão das Tasks 1–7, sem constante conhecida
-para descontar.
+`pnpm run test:unit` → **1038 passed / 136 files · exit 0**. It's green, and that's the
+ruler: any red from here is regression of Tasks 1–7, with no known constant
+to discount.
 
-A gravação da Task 0 tinha 1035✓/1✗ — o vermelho era o próprio plano citando prova por
-nome puro (Ressalva 1 do handoff). Consertada a citação, este arquivo foi regravado: uma
-régua que embute um defeito já corrigido mede errado.
+The Task 0 recording was 1035✓/1✗ — the red was the plan itself citing proof by
+pure name (Handoff caveat 1). Once the quote was fixed, this file was rewritten: a
+A ruler that incorporates a defect that has already been corrected measures incorrectly.
 
-### `e2e.txt` / `e2e-paralelo.txt` — a suíte e2e, duas réguas diferentes
+### `e2e.txt` / `e2e-paralelo.txt` — the e2e suite, two different rulers
 
-- `e2e.txt` — execução **em série** (`--workers=1`). É a régua de regressão: sem
-  concorrência sobre fixtures compartilhadas, uma falha aqui é candidata a defeito real.
-- `e2e-paralelo.txt` — a execução original com **5 workers**, mantida só para a
-  comparação série × paralelo. Teste que só falha aqui é candidato a flake de
-  concorrência, não a defeito.
+- `e2e.txt` — execution **in series** (`--workers=1`). It's the regression ruler: without
+competition over shared fixtures, a failure here is a candidate for a real defect.
+- `e2e-paralelo.txt` — the original execution with **5 workers**, maintained only for the
+series × parallel comparison. Test that only fails here is a candidate for flake
+competition, not defect.
 
-Comparar as duas listas é o que separa flake de defeito. Nenhuma das duas é verde — a
-classificação está no `HANDOFF-canais-oficial.md`, Ressalva 3.
+Comparing the two lists is what separates flake from defect. Neither is green — the
+classification is at `HANDOFF-canais-oficial.md`, Caveat 3.
 
 ```bash
 set -o pipefail
@@ -84,233 +84,233 @@ E2E_PORT=3007 pnpm exec playwright test --workers=1 2>&1 | tee evidence/canais/b
 echo "exit=$?" >> evidence/canais/baseline/e2e.txt
 ```
 
-`$?` só vale com `pipefail` ligado (senão é o exit do `tee`). E **não** troque por
-`${PIPESTATUS[0]}`: é variável do bash, e no zsh expande para vazio — o registro sai
-`exit=` e ninguém percebe.
+`$?` is only valid with `pipefail` on (otherwise it is the exit of `tee`). And **don't** exchange for
+`${PIPESTATUS[0]}`: it is a bash variable, and in zsh it expands to empty — the record exits
+`exit=` and no one notices.
 
-`E2E_PORT` é obrigatório se a 3001 estiver ocupada por outro worktree: o config usa
-`reuseExistingServer: false` de propósito (reusar servidor alheio testa o build errado) e
-aborta a suíte inteira em vez de rodar contra o processo de outra sessão.
+`E2E_PORT` is mandatory if 3001 is occupied by another worktree: the config uses
+`reuseExistingServer: false` on purpose (reusing someone else's server tests the wrong build) and
+aborts the entire suite instead of running against another session's process.
 
 ---
 
-## `task1/` — a jornada re-vivida depois do `banRisk` (Task 1)
+## `task1/` — the journey re-lived after `banRisk` (Task 1)
 
-Mesmas 7 paradas, mesmo instrumento, build novo servido na 3007. Existe para uma pergunta
-só: **a cadeia mudou?** Resposta medida — `diff evidence/canais/baseline/gates.csv
+Same 7 stops, same instrument, new build served on the 3007. Exists for a question
+just: **did the string change?** Measured response — `diff evidence/canais/baseline/gates.csv
 evidence/canais/task1/gates.csv` sai **vazio** (exit 0).
 
-| Arquivo | O que prova, agora com `banRisk` no motor |
+| Archive | Which proves, now with `banRisk` in the engine |
 |---|---|
-| `evidence/canais/task1/01-login.png` | login + MFA continuam entrando na conta real |
+| `evidence/canais/task1/01-login.png` | login + MFA keep logging into real account |
 | `evidence/canais/task1/02-qr.png` | conectar WhatsApp segue renderizando o QR do WAHA |
 | `evidence/canais/task1/03-inbox.png` | inbox carrega as conversas do tenant |
-| `evidence/canais/task1/04-texto-enviado.png` | texto enviado pelo inbox — o caminho de envio não regrediu |
-| `evidence/canais/task1/05-audio-enviado.png` | áudio enviado pelo inbox — multimodal intacto |
-| `evidence/canais/task1/06-followup.png` | follow-up agendado pela tela |
+| `evidence/canais/task1/04-texto-enviado.png` | text sent via inbox — the sending path did not regress |
+| `evidence/canais/task1/05-audio-enviado.png` | audio sent by inbox — multimodal intact |
+| `evidence/canais/task1/06-followup.png` | follow-up scheduled via screen |
 | `evidence/canais/task1/07-radar.png` | Radar de Risco carregado (**byte-a-byte igual** ao da baseline) |
 
-Os screenshots **não** são byte-a-byte iguais aos da baseline e não deveriam ser: a jornada
-roda sobre o mesmo banco e acrescenta dados (a conversa tem o texto e o áudio da execução
-anterior, e o botão "Lembrar" virou "Lembrete ativo" porque o follow-up da baseline
-continua vivo). Só `evidence/canais/task1/07-radar.png` saiu idêntico em bytes. O que se
-compara aqui é layout e estado da interface, não hash.
+The screenshots are **not** byte-for-byte the same as the baseline and they shouldn't be: the journey
+runs on the same database and adds data (the conversation has the text and audio of the execution
+previous, and the "Remind" button became "Active reminder" because the baseline follow-up
+still alive). Only `evidence/canais/task1/07-radar.png` came out identical in bytes. What if
+Compare here is interface layout and state, not hash.
 
-**A query do `gates.csv` ganhou escopo** — `before_send_traces` é cumulativo, e a versão
-sem filtro somaria os turnos de todas as tasks num diff só:
+**`gates.csv`'s query gained scope** — `before_send_traces` is cumulative, and the version
+without filter it would add the shifts of all tasks into a single diff:
 
 ```bash
 psql "$DATABASE_URL" -c "\copy (select e->>'gate' as gate, e->>'verdict' as verdict, coalesce(e->>'code','') as code from before_send_traces t, jsonb_array_elements(t.trace) e where t.created_at = (select max(created_at) from before_send_traces) order by t.created_at, (e->>'gate')) to 'evidence/canais/<task>/gates.csv' csv header"
 ```
 
-Um turno contra um turno — que é o escopo em que a baseline foi gravada.
+One shift versus one shift — which is the scope in which the baseline was recorded.
 
 ---
 
-## `task4/` — a jornada com o handler falando com o `ChannelAdapter` (Task 4e)
+## `task4/` — the journey with the handler talking to `ChannelAdapter` (Task 4e)
 
-As Tasks 4b/4c/4d trocaram as chamadas diretas ao WAHA em `app/api/v1/messages/_handler.ts`
-por `adapter.*`. Até aqui nada disso tinha saído do `vitest`. Esta pasta é a prova pela
-tela, servida por um build **feito depois** dos três commits do refactor (`BUILD_ID`
-`4W3v83yHSysyCUIj3YQLD`, gerado 15:20; o último commit do refactor é de 15:12 — o
-processo que estava na 3007 servia um build de 13:16, anterior a tudo, e foi derrubado).
+Tasks 4b/4c/4d switched direct calls to WAHA to `app/api/v1/messages/_handler.ts`
+by `adapter.*`. Until now, none of this had come out of `vitest`. This folder is proof
+screen, served by a build **made after** the three refactor commits (`BUILD_ID`
+`4W3v83yHSysyCUIj3YQLD`, generated 15:20; the last refactor commit is 15:12 — the
+process that was in 3007 served a build of 13:16, before everything, and was taken down).
 
-| Arquivo | O que prova, agora com o handler atrás do seam |
+| Archive | Which proves, now with the handler behind the seam |
 |---|---|
 | `evidence/canais/task4/01-login.png` | login + MFA entram na conta real |
-| `evidence/canais/task4/02-qr.png` | Conexões segue mostrando o estado real da sessão WAHA |
+| `evidence/canais/task4/02-qr.png` | Connections continues to show the real state of the session WAHA |
 | `evidence/canais/task4/03-inbox.png` | inbox carrega as conversas do tenant |
-| `evidence/canais/task4/04-texto-enviado.png` | texto enviado pelo inbox — mesmo desfecho da baseline (`Falhou`, contato do seed sem telefone) |
-| `evidence/canais/task4/05-audio-enviado.png` | áudio enviado pelo inbox — o ramo de mídia do `adapter.send` |
-| `evidence/canais/task4/06-followup.png` | follow-up agendado pela tela |
+| `evidence/canais/task4/04-texto-enviado.png` | text sent via inbox — same outcome as baseline (`Falhou`, seed contact without phone) |
+| `evidence/canais/task4/05-audio-enviado.png` | audio sent via inbox — the media branch of `adapter.send` |
+| `evidence/canais/task4/06-followup.png` | follow-up scheduled via screen |
 | `evidence/canais/task4/07-radar.png` | Radar de Risco carregado |
-| `evidence/canais/task4/08-envio-real.png` | **o que faltava:** envio manual pelo inbox que atravessa `adapter.send` inteiro e chega ao WAHA — bolha com ✓, não `Falhou` |
-| `evidence/canais/task4/gates.csv` | a cadeia `before_send` de um turno REAL de IA, **idêntica** à da baseline (`diff` vazio, exit 0) |
+| `evidence/canais/task4/08-envio-real.png` | **what was missing:** manual sending via inbox that goes through the entire `adapter.send` and reaches WAHA — bubble with ✓, not `Falhou` |
+| `evidence/canais/task4/gates.csv` | the chain `before_send` of a REAL AI turn, **identical** to that of the baseline (`diff` empty, exit 0) |
 
-### Por que o `08` existe — o `gates.csv` não cobre o que a 4d refatorou
+### Why `08` exists — `gates.csv` doesn't cover what 4d refactored
 
-O `gates.csv` prova a cadeia do turno de IA. O caminho **manual** do inbox (o que a Task 4d
-mexeu) nunca chegou a `adapter.send` neste banco: o contato do seed do radar não tem
-telefone, então `resolveRecipient` devolve `null` e a mensagem morre em
-`missing_phone_number` — foi assim na baseline, na task1 e na task4. Nenhuma mensagem
-jamais saiu com `status='sent'` aqui.
+The `gates.csv` proves the AI turn chain. The **manual** inbox path (what Task 4d
+moved) never reached `adapter.send` in this database: the radar seed contact does not have
+phone, then `resolveRecipient` returns `null` and the message dies in
+`missing_phone_number` — it was like this in the baseline, in task1 and in task4. No message
+never went out with `status='sent'` here.
 
-Para exercitar o ramo de verdade, a Task 4e apontou **temporariamente** a sessão do seed
-para a sessão WAHA que está `WORKING` e deu ao contato o número da própria conta do WAHA
-(envio para si mesmo — real, sem terceiro no meio), enviou **pela tela**, mediu, e
-**reverteu os dois campos** aos valores originais. Medido em `messages`:
+To truly exercise the branch, Task 4e **temporarily** pointed to the seed session
+for session WAHA who is `WORKING` and gave the contact WAHA's own account number
+(sending to himself — real, without a third party in between), sent **through the screen**, measured, and
+**reverted both fields** to their original values. Measured in `messages`:
 
 ```
 status = sent · external_id = 3EB0644366757BD8B9CA71 · error_code = null
 ```
 
-`external_id` não-nulo é o ID que o WhatsApp devolveu: a mensagem saiu de verdade, pelo
-`adapter.send`, com o `parseWahaMessageId` do outro lado do seam.
+`external_id` non-null is the ID that WhatsApp returned: the message actually went out, at least
+`adapter.send`, with `parseWahaMessageId` on the other side of the sea.
 
-### O Postgres local segfaultou no meio (e isso não é regressão do refactor) — task4
+### The Postgres location segfaulted in the middle (and this is not refactor regression) — task4
 
-A primeira e a segunda execuções da jornada saíram sujas — toast `No active organization` e
-`/app/radar` redirecionando para `/app`. Ambos os sintomas são o mesmo defeito:
-`loadAuthUser` (`lib/auth/server.ts`) **descarta o erro** do `select` em
-`user_organizations`, então uma falha de query vira "usuário sem organização".
+The first and second executions of the journey were dirty — toast `No active organization` and
+`/app/radar` redirecting to `/app`. Both symptoms are the same defect:
+`loadAuthUser` (`lib/auth/server.ts`) **discards the error** from `select` in
+`user_organizations`, then a query failure becomes "user without organization".
 
-A falha de query foi medida na fonte: `docker logs supabase_db_deskcomm-crm` mostra
-`server process ... was terminated by signal 11: Segmentation fault` às 18:22:51 e
+Query failure was measured at source: `docker logs supabase_db_deskcomm-crm` shows
+`server process ... was terminated by signal 11: Segmentation fault` at 18:22:51 and
 18:28:41 UTC — exatamente as duas janelas —, o PostgREST respondendo `503 PGRST002` e o
-GoTrue `FATAL: the database system is in recovery mode`. O mesmo container já tinha
-segfaultado 2× às 15:28/15:29, **antes** da execução da baseline. É defeito do stack local
-(pgvector/pg17 + walsender do Realtime), pré-existente, e o diff de produção das Tasks
+GoTrue `FATAL: the database system is in recovery mode`. The same container already had
+segfaulted 2× at 15:28/15:29, **before** baseline execution. It's a local stack defect
+(pgvector/pg17 + Realtime walsender), pre-existing, and the Tasks production diff
 4b/4c/4d toca 3 arquivos — `app/api/v1/messages/_handler.ts`, `lib/channels/types.ts` e
-`lib/channels/adapters/waha.ts` — nenhum deles no caminho de auth ou do radar. A terceira
-execução, com o banco de pé, passou 3/3 e é a que está gravada aqui.
+`lib/channels/adapters/waha.ts` — none of them in the auth or radar path. The third
+execution, with the bench standing, passed 3/3 and is the one recorded here.
 
 ---
 
-## `task5/` — a jornada com o pacing consultando a capability do canal (Task 5)
+## `task5/` — the journey with pacing consulting channel capability (Task 5)
 
 A Task 5 ligou a capability (Task 2) no motor de pacing (Task 1): o gate pergunta
-`capabilitiesOf(ctx.provider).banRisk` e, quando o canal não tem risco de ban, o veredito
-carrega `skipped: 'not_applicable'` até o `before_send_traces`. **Em produção nada disso
-acontece ainda** — o ctx fixa `provider: 'waha'` (a coluna nasce na Task 6), `banRisk`
-continua `true` e o gate avalia como sempre. Esta pasta é a prova disso: o CSV tem que
-sair idêntico à baseline, e sai.
+`capabilitiesOf(ctx.provider).banRisk` and, when the channel is not at risk of being banned, the verdict
+loads `skipped: 'not_applicable'` to `before_send_traces`. **In production none of this
+still happens** — ctx sets `provider: 'waha'` (the column is born in Task 6), `banRisk`
+continues `true` and the gate evaluates as always. This folder is proof of that: CSV has to
+exit identical to the baseline, and exit.
 
-| Arquivo | O que prova |
+| Archive | What proves |
 |---|---|
-| `evidence/canais/task5/01-login.png` | login + MFA na conta real, com o build de HEAD |
-| `evidence/canais/task5/02-qr.png` | Conexões mostrando o estado real da sessão WAHA |
-| `evidence/canais/task5/03-inbox.png` | inbox carrega as 3 conversas do tenant |
-| `evidence/canais/task5/04-texto-enviado.png` | texto enviado pelo inbox |
-| `evidence/canais/task5/05-audio-enviado.png` | áudio enviado pelo inbox |
-| `evidence/canais/task5/06-followup.png` | follow-up agendado pela tela |
-| `evidence/canais/task5/07-radar.png` | Radar de Risco carregado |
-| `evidence/canais/task5/gates.csv` | a cadeia de um turno REAL de IA, **idêntica** à baseline (`diff` vazio, exit 0) — `pacing,pass`, sem `skipped`, porque o canal é WAHA |
+| `evidence/canais/task5/01-login.png` | login + MFA on the real account, with the HEAD build |
+| `evidence/canais/task5/02-qr.png` | Connections showing actual session state WAHA |
+| `evidence/canais/task5/03-inbox.png` | inbox loads the 3 tenant conversations |
+| `evidence/canais/task5/04-texto-enviado.png` | text sent by inbox |
+| `evidence/canais/task5/05-audio-enviado.png` | audio sent by inbox |
+| `evidence/canais/task5/06-followup.png` | follow-up scheduled via screen |
+| `evidence/canais/task5/07-radar.png` | Risk Radar loaded |
+| `evidence/canais/task5/gates.csv` | the chain of a REAL AI turn, **identical** to the baseline (`diff` empty, exit 0) — `pacing,pass`, without `skipped`, because the channel is WAHA |
 
-Build servido: `BUILD_ID etodPjlZdqc6OfLt3T50q` (feito **depois** do merge da `main`, que o
-build anterior — `4W3v83yHSysyCUIj3YQLD` — não continha). Worker reiniciado antes do turno:
-o gate alterado roda no worker (`inbound-turn`/`followup-turn`), não no Next, e o processo
-que estava de pé carregava `before-send.ts` do disco anterior à mudança.
+Build served: `BUILD_ID etodPjlZdqc6OfLt3T50q` (made **after** the `main` merge, which
+previous build — `4W3v83yHSysyCUIj3YQLD` — did not contain it). Worker restarted before shift:
+the changed gate runs on the worker (`inbound-turn`/`followup-turn`), not on Next, and the process
+who was standing was carrying `before-send.ts` from the disk before the change.
 
-**O que este CSV NÃO prova (declarado):** o ramo `banRisk: false`. Nenhuma sessão é
-`meta_cloud` — não há como ser, o provider é literal. Quem prova esse ramo, incluindo a
-chegada do `skipped` na linha do banco, é `tests/unit/gate-pacing-capability.test.ts`.
+**What this CSV does NOT prove (declared):** the `banRisk: false` branch. No session is
+`meta_cloud` — there is no way to be, the provider is literal. Who proves this branch, including the
+arrival of `skipped` on the bench line, it's `tests/unit/gate-pacing-capability.test.ts`.
 
 ---
 
-## `task6/` — a jornada com o `provider` vindo do BANCO (Task 6)
+## `task6/` — the journey with `provider` coming from DATABASE (Task 6)
 
-A Task 6 tirou os dois últimos literais `'waha'` do caminho de produção: o handler de
-envio resolve o adapter por `channel_sessions.provider` (`app/api/v1/messages/_handler.ts`)
-e o ctx do `before_send` lê a mesma coluna (`lib/agent-engine/guardrails/before-send.ts`).
-Como toda sessão existente nasce `provider='waha'` pelo `default` da migration 0087, **nada
-pode mudar** — e é isso que esta pasta mede.
+Task 6 removed the last two `'waha'` literals from the production path: the
+sending resolves the adapter by `channel_sessions.provider` (`app/api/v1/messages/_handler.ts`)
+and `before_send`'s ctx reads the same column (`lib/agent-engine/guardrails/before-send.ts`).
+As every existing session is born `provider='waha'` by `default` of migration 0087, **nothing
+can change** — and that's what this folder measures.
 
-| Arquivo | O que prova |
+| Archive | What proves |
 |---|---|
-| `evidence/canais/task6/01-login.png` | login + MFA na conta real, com o build de HEAD |
-| `evidence/canais/task6/02-qr.png` | Conexões mostrando o estado real da sessão WAHA |
-| `evidence/canais/task6/03-inbox.png` | inbox carrega as conversas do tenant |
-| `evidence/canais/task6/04-texto-enviado.png` | texto enviado pelo inbox — agora com o adapter resolvido pela coluna |
-| `evidence/canais/task6/05-audio-enviado.png` | áudio enviado pelo inbox — ramo de mídia do `adapter.send` |
-| `evidence/canais/task6/06-followup.png` | follow-up agendado pela tela |
-| `evidence/canais/task6/07-radar.png` | Radar de Risco carregado |
-| `evidence/canais/task6/gates.csv` | a cadeia de um turno REAL de IA, **idêntica** à baseline (`diff` vazio, exit 0) |
+| `evidence/canais/task6/01-login.png` | login + MFA on the real account, with the HEAD build |
+| `evidence/canais/task6/02-qr.png` | Connections showing actual session state WAHA |
+| `evidence/canais/task6/03-inbox.png` | inbox loads tenant conversations |
+| `evidence/canais/task6/04-texto-enviado.png` | text sent via inbox — now with the adapter resolved by the column |
+| `evidence/canais/task6/05-audio-enviado.png` | audio sent via inbox — `adapter.send` media branch |
+| `evidence/canais/task6/06-followup.png` | follow-up scheduled via screen |
+| `evidence/canais/task6/07-radar.png` | Risk Radar loaded |
+| `evidence/canais/task6/gates.csv` | the chain of a REAL AI turn, **identical** to the baseline (`diff` empty, exit 0) |
 
-Build servido: `BUILD_ID 2M1TD9Dp7TONA5qDJ-_Ps`, feito depois da migration e das duas
-trocas de literal. Worker reiniciado no `HEALTH_PORT=8797` antes do turno — `before-send.ts`
-roda no worker, e o processo de pé carregava o arquivo anterior à mudança.
+Build served: `BUILD_ID 2M1TD9Dp7TONA5qDJ-_Ps`, done after the migration and the two
+literal changes. Worker reset to `HEALTH_PORT=8797` before shift — `before-send.ts`
+runs on the worker, and the standing process loaded the file before the change.
 
-### Três medições intermediárias descartadas, e por quê (declarado, não escondido)
+### Three intermediate measurements discarded, and why (stated, not hidden)
 
-O primeiro turno saiu `stop,veto,contato_bloqueado`; o segundo foi **pulado** ("lead em
-handoff humano"); o terceiro saiu `pacing,veto,outside_window`. Nenhum dos três é
-comparável com a baseline, e nenhum tem a ver com o diff desta task:
+The first shift came out `stop,veto,contato_bloqueado`; the second was **skipped** ("lead in
+human handoff"); the third came out `pacing,veto,outside_window`. None of the three are
+comparable with the baseline, and has nothing to do with the diff of this task:
 
-1. **`force_human`** — o `provoke-agent-turn.ts` manda **o mesmo texto** toda vez, e este
-   era o 7º envio idêntico: o agente concluiu, com razão, que o padrão inviabiliza
-   atendimento por bot e aplicou handoff humano *dentro do próprio turno* (worker log
-   01:08:03), três segundos antes de a cadeia rodar. Deriva de dado causada por medir
-   repetidas vezes com o mesmo estímulo — não por código.
-2. **`bot_silenced_until`** — resquício do handoff acima, que faz `isLeadInHandoff`
-   abortar o turno **antes** do `before_send` (nem trace nasce).
-3. **`outside_window`** — eram 22h10 BRT, e a janela de cortesia padrão termina às 22h. É
-   diferença de RELÓGIO, não de código: a baseline foi gravada de dia.
+1. **`force_human`** — `provoke-agent-turn.ts` sends **the same text** every time, and this
+   it was the 7th identical submission: the agent rightly concluded that the standard makes it unfeasible
+   service by bot and applied human handoff *within the shift itself* (worker log
+   01:08:03), three seconds before the chain runs. Data drift caused by measuring
+   repeatedly with the same stimulus — not by code.
+2. **`bot_silenced_until`** — remnant of the handoff above, which makes `isLeadInHandoff`
+   abort the turn **before** `before_send` (no trace is born).
+3. **`outside_window`** — it was 10:10 p.m. EDT, and the standard courtesy window ends at 10 p.m. It is
+   difference in CLOCK, not code: the baseline was recorded during the day.
 
-Comparar a baseline com qualquer um deles seria teste confundido — duas variáveis mudando
-(o diff **e** o estado/hora) com uma resposta só. As três variáveis foram controladas antes
-da medição válida: `force_human` e `bot_silenced_until` voltaram a `false`/`null` (o valor
-que tinham quando a baseline foi gravada), e uma linha **temporária** em `channel_knobs`
-(`window_end_hour = 23`, `number_activated_at = now() - 60 dias`, para não cair no cap de
-warm-up) reproduziu a condição "dentro da janela". **A linha foi apagada em seguida** —
-`channel_knobs` voltou a zero linhas, que é como estava. O que ficou no banco é o estado
-anterior às medições.
+Comparing the baseline to any of them would be a confounding test — two variables changing
+(the diff **and** the state/time) with just one answer. The three variables were controlled before
+of valid measurement: `force_human` and `bot_silenced_until` returned to `false`/`null` (the value
+they had when the baseline was recorded), and a **temporary** line at `channel_knobs`
+(`window_end_hour = 23`, `number_activated_at = now() - 60 dias`, so as not to fall into the
+warm-up) reproduced the "inside the window" condition. **The line was subsequently deleted** —
+`channel_knobs` returned to zero lines, which is as it was. What remains in the database is the state
+prior to measurements.
 
 ---
 
-## `fase2/` — a prova de FECHAMENTO das Fases 0–2 (Task 7)
+## `fase2/` — the CLOSING test for Phases 0–2 (Task 7)
 
-Mesma jornada, mesmo instrumento, contra o `BUILD_ID TQnQ6CYeKMo7ioGwH2uBC` (28/07 08:46),
-feito **depois** das trocas desta task. Worker reiniciado no `HEALTH_PORT=8797` antes do
-turno: `before-send.ts` e `lib/ai/runtime/agent.ts` rodam lá.
+Same journey, same instrument, against `BUILD_ID TQnQ6CYeKMo7ioGwH2uBC` (28/07 08:46),
+done **after** the exchanges of this task. Worker restarted at `HEALTH_PORT=8797` before
+turno: `before-send.ts` and `lib/ai/runtime/agent.ts` run there.
 
-| Arquivo | O que prova |
+| Archive | What proves |
 |---|---|
-| `evidence/canais/fase2/01-login.png` | login + MFA na conta real, com o build de HEAD |
-| `evidence/canais/fase2/02-qr.png` | Conexões mostrando o estado real da sessão |
-| `evidence/canais/fase2/03-inbox.png` | inbox carrega as conversas do tenant |
-| `evidence/canais/fase2/04-texto-enviado.png` | texto enviado pelo inbox |
-| `evidence/canais/fase2/05-audio-enviado.png` | áudio enviado pelo inbox — ramo de mídia |
-| `evidence/canais/fase2/06-followup.png` | follow-up agendado pela tela |
-| `evidence/canais/fase2/07-radar.png` | Radar de Risco carregado |
-| `evidence/canais/fase2/08-envio-real.png` | envio manual que **chegou ao canal** (`status='sent'`, `external_id='3EB0C84FF2954F12B3D118'`) — a prova de que `resolveSessionRef` entrega o identificador certo ao fio, e não só compila |
-| `evidence/canais/fase2/gates.csv` | a cadeia de um turno REAL de IA, **idêntica** à baseline (`diff` vazio, exit 0) |
-| `evidence/canais/fase2/unit.txt` | suíte unitária: 1080✓/1✗ (o ✗ é herdado da `main`) |
+| `evidence/canais/fase2/01-login.png` | login + MFA on the real account, with the HEAD build |
+| `evidence/canais/fase2/02-qr.png` | Connections showing actual session state |
+| `evidence/canais/fase2/03-inbox.png` | inbox loads tenant conversations |
+| `evidence/canais/fase2/04-texto-enviado.png` | text sent by inbox |
+| `evidence/canais/fase2/05-audio-enviado.png` | audio sent by inbox — media branch |
+| `evidence/canais/fase2/06-followup.png` | follow-up scheduled via screen |
+| `evidence/canais/fase2/07-radar.png` | Risk Radar loaded |
+| `evidence/canais/fase2/08-envio-real.png` | manual send that **arrived at the channel** (`status='sent'`, `external_id='3EB0C84FF2954F12B3D118'`) — proof that `resolveSessionRef` delivers the right identifier to the thread, and doesn't just compile |
+| `evidence/canais/fase2/gates.csv` | the chain of a REAL AI turn, **identical** to the baseline (`diff` empty, exit 0) |
+| `evidence/canais/fase2/unit.txt` | unitary suite: 1080✓/1✗ (the ✗ is inherited from `main`) |
 | `evidence/canais/fase2/typecheck.txt` | `tsc --noEmit` exit 0 |
-| `evidence/canais/fase2/lint.txt` | eslint exit 0 — 156 warnings, 0 erros (igual à baseline) |
-| `evidence/canais/fase2/lint-channels.txt` | o lint novo verde: 53 arquivos de dívida conhecida, nenhum novo |
+| `evidence/canais/fase2/lint.txt` | eslint exit 0 — 156 warnings, 0 errors (same as baseline) |
+| `evidence/canais/fase2/lint-channels.txt` | new green lint: 53 known debt files, none new |
 | `evidence/canais/fase2/test-db.txt` | `pnpm test:db` exit 0 — install ✓, update ✓, 373✓/1 skipped |
 
-### Estado temporário do envio real — aplicado e revertido (declarado)
+### Temporary state of the actual send — applied and rolled back (declared)
 
-O ramo de envio não é alcançável com o seed: os contatos do seed não têm telefone, e a
-sessão está `STOPPED`. Para exercitá-lo, a sessão do radar foi apontada **temporariamente**
-para a sessão real que está `WORKING` no container, e o contato recebeu o número da própria
-conta do canal (envio para si mesmo). Medido, e os dois campos **revertidos** aos valores
-originais (`e2e-radar-session` / `STOPPED` / telefone nulo), conferidos depois da reversão.
+The sending branch is not reachable from the seed: the seed's contacts do not have a phone, and the
+session is `STOPPED`. To exercise it, the radar session was aimed **temporarily**
+for the real session that is `WORKING` in the container, and the contact received its own number
+channel account (sending to yourself). Measured, and both fields **revert** to the values
+original (`e2e-radar-session` / `STOPPED` / null phone number), checked after the reversal.
 
-### O que essa medição NÃO provou
+### What this measurement did NOT prove
 
-O **áudio** do envio real falhou com `waha_error` / `waha_500: ECONNREFUSED 127.0.0.1:54321`:
-o container não alcança a URL assinada do Storage do host. É limitação do ambiente local (o
-mesmo ramo de mídia já estava provado em unidade e na jornada), não regressão — e o erro
-prova que o ramo de mídia chegou até o canal com a sessão certa, senão teria falhado antes.
+Actual send **audio** failed with `waha_error` / `waha_500: ECONNREFUSED 127.0.0.1:54321`:
+the container does not reach the signed Storage URL of the host. It is a limitation of the local environment (the
+same branch of media was already proven in unity and in the journey), not regression — and the error
+It proves that the media branch arrived at the channel with the right session, otherwise it would have failed sooner.
 
-## `fase3a/` — contrato de templates da Meta
+## `fase3a/` — Meta template contract
 
-| Artefato | O que prova |
+| Artifact | What proves |
 |---|---|
-| `evidence/canais/fase3a/prova-erros-meta.md` | os 3 experimentos que separam 132000 (contagem) de 132012 (formato), medidos contra a Graph API real |
-| `evidence/canais/fase3a/envio-real-buildcomponents.txt` | o `components[]` que `buildComponents` monta é **aceito** pela Meta (`wamid`, `accepted`), e o mesmo payload com 1 parâmetro removido à mão volta **132000** |
+| `evidence/canais/fase3a/prova-erros-meta.md` | the 3 experiments that separate 132000 (count) from 132012 (format), measured against the real Graph API |
+| `evidence/canais/fase3a/envio-real-buildcomponents.txt` | the `components[]` that `buildComponents` assembles is **accepted** by Meta (`wamid`, `accepted`), and the same payload with 1 parameter removed by hand returns **132000** |
 
 Re-gerar o segundo: `pnpm exec tsx --env-file=.env.local scripts/spike-send-template.ts`.
-São **dois** envios reais no celular de uma pessoa — não rode em laço.
+There are **two** real messages on a person's cell phone — don't do it in a loop.

@@ -8,40 +8,37 @@ import {
   type OrigemParaClonar,
 } from "@/lib/leads/clonar-para-funil";
 
-/**
- * Abre um SEGUNDO negócio do mesmo cliente em outro funil, sem tocar no de
- * origem — o contrário de `transfereParaOFunil`, que clona e ENCERRA a origem.
- */
+
 export async function abreCardAdicionalNoFunil(
   admin: SupabaseClient,
   organizationId: string,
   handlerCtx: HandlerCtx,
-  origem: OrigemParaClonar,
+  source: OrigemParaClonar,
   pipelineId: string,
   stageId: string | null,
 ): Promise<{ ok: true; card: Record<string, unknown> } | { ok: false; error: string }> {
-  const { data: etapas, error: etapasErr } = await admin
+  const { data: stages, error: stagesErr } = await admin
     .from("crm_stages")
     .select("id, pipeline_id, position, is_won, is_lost, is_archived")
     .eq("organization_id", organizationId)
     .eq("pipeline_id", pipelineId)
     .eq("is_archived", false)
     .order("position", { ascending: true });
-  if (etapasErr) return { ok: false, error: etapasErr.message };
+  if (stagesErr) return { ok: false, error: stagesErr.message };
 
-  const destino = escolheEtapaDeDestino((etapas ?? []) as EtapaDoFunil[], stageId);
-  if (!destino.ok) return { ok: false, error: destino.code };
+  const destination = escolheEtapaDeDestino((stages ?? []) as EtapaDoFunil[], stageId);
+  if (!destination.ok) return { ok: false, error: destination.code };
 
   const card = await createLeadHandler(admin, handlerCtx, {
-    pipeline_id: destino.etapa.pipeline_id,
-    stage_id: destino.etapa.id,
-    title: origem.title,
-    contact_id: origem.contact_id ?? null,
-    source: origem.source ?? "manual",
-    // Vazio de propósito: as etiquetas da origem descrevem o OUTRO produto.
+    pipeline_id: destination.etapa.pipeline_id,
+    stage_id: destination.etapa.id,
+    title: source.title,
+    contact_id: source.contact_id ?? null,
+    source: source.source ?? "manual",
+
     tags: [],
     source_metadata: {
-      aberto_ao_lado_de: { lead_id: origem.id, pipeline_id: origem.pipeline_id },
+      aberto_ao_lado_de: { lead_id: source.id, pipeline_id: source.pipeline_id },
     },
   });
 

@@ -17,13 +17,13 @@ const fakes = vi.hoisted(() => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (_tabela: string) => ({
-      insert: (linha: Record<string, unknown>) => {
-        fakes.inseridas.push(linha);
-        const resultado = { data: { id: "chamada-do-fio" }, error: null };
+    from: (table: string) => ({
+      insert: (row: Record<string, unknown>) => {
+        fakes.inseridas.push(row);
+        const result = { data: { id: "chamada-do-fio" }, error: null };
         return {
-          select: () => ({ single: async () => resultado }),
-          then: (ok: (r: unknown) => unknown) => Promise.resolve(resultado).then(ok),
+          select: () => ({ single: async () => result }),
+          then: (ok: (r: unknown) => unknown) => Promise.resolve(result).then(ok),
         };
       },
     }),
@@ -58,10 +58,10 @@ vi.mock("@/lib/organizacao/operante", () => ({ ehOperante: () => true }));
 
 import { handleStasisStart } from "./index";
 
-function eventoDeEntrada(numero: string) {
+function eventOfEntry(number: string) {
   return {
     type: "StasisStart",
-    channel: { id: "canal-do-fio", dialplan: { exten: "5511999999999" }, caller: { number: numero } },
+    channel: { id: "canal-do-fio", dialplan: { exten: "5511999999999" }, caller: { number: number } },
   };
 }
 
@@ -72,35 +72,35 @@ beforeEach(() => {
   fakes.garantir.mockResolvedValue({ criado: false, motivo: "ja_existe" });
 });
 
-describe("fio da recusa de pessoal", () => {
-  it("pessoal desliga UMA vez, sem negócio, sem IA, e grava escondida com motivo próprio", async () => {
+describe("thread of staff refusal", () => {
+  it("people hang up ONCE, without business, without AI, and record secretly for their own reason", async () => {
     fakes.contato = { id: "contato-pessoal", is_blocked: false, is_personal: true };
-    await handleStasisStart(eventoDeEntrada("+5532984793302"));
+    await handleStasisStart(eventOfEntry("+5532984793302"));
     expect(fakes.hangup).toHaveBeenCalledTimes(1);
     expect(fakes.continuar).not.toHaveBeenCalled();
     expect(fakes.garantir).not.toHaveBeenCalled();
     expect(fakes.inseridas).toHaveLength(1);
-    const linha = fakes.inseridas[0]!;
-    expect(linha).toMatchObject({
+    const row = fakes.inseridas[0]!;
+    expect(row).toMatchObject({
       status: "ended",
       end_reason: "contato_pessoal",
       answered_at: null,
       contact_id: "contato-pessoal",
     });
-    expect(typeof linha.ended_at).toBe("string");
+    expect(typeof row.ended_at).toBe("string");
   });
 
-  it("pessoal e bloqueado juntos valem o bloqueio (checado primeiro)", async () => {
+  it("personal and blocked together are worth blocking (checked first)", async () => {
     fakes.contato = { id: "contato-os-dois", is_blocked: true, is_personal: true };
-    await handleStasisStart(eventoDeEntrada("+5532984793302"));
+    await handleStasisStart(eventOfEntry("+5532984793302"));
     expect(fakes.hangup).toHaveBeenCalledTimes(1);
     expect(fakes.inseridas).toHaveLength(1);
     expect(fakes.inseridas[0]).toMatchObject({ end_reason: "contact_blocked" });
   });
 
-  it("não pessoal segue exatamente igual a hoje", async () => {
+  it("no guys, it remains exactly the same as today", async () => {
     fakes.contato = { id: "contato-ok", is_blocked: false, is_personal: false };
-    await handleStasisStart(eventoDeEntrada("+5532984793302"));
+    await handleStasisStart(eventOfEntry("+5532984793302"));
     expect(fakes.hangup).not.toHaveBeenCalled();
     expect(fakes.continuar).toHaveBeenCalledTimes(1);
     expect(fakes.garantir).toHaveBeenCalledTimes(1);

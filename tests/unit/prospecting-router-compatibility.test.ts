@@ -82,8 +82,8 @@ it("uses the transactional shared lock when a DB URL is configured", async () =>
   mocks.pool.mockReturnValue({ connect: async () => db });
   const response = await PUT(request(), { params: Promise.resolve({ id }) });
   expect(response.status).toBe(200);
-  // O schema completa `flow_pointer_id` (null) — o vínculo com o roteiro (#1573, B2) —
-  // e o destino da intenção (#2155): sem destino, só roteia o agente.
+
+
   expect(mocks.write).toHaveBeenCalledWith(
     db,
     id,
@@ -121,7 +121,7 @@ it("answers 422, not 500, when the destination pipeline is not of this organizat
   vi.stubEnv("SUPABASE_DB_URL", "postgresql://local-test");
   const db = { query: vi.fn().mockResolvedValue({ rows: [] }), release: vi.fn() };
   mocks.pool.mockReturnValue({ connect: async () => db });
-  // A FK composta da 0542 recusa funil de outra empresa com 23503.
+
   mocks.write.mockRejectedValueOnce(Object.assign(new Error("fk"), { code: "23503" }));
   const response = await PUT(request([{ ...member, pipeline_id: id }]), {
     params: Promise.resolve({ id }),

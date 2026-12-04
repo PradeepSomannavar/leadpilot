@@ -1,4 +1,4 @@
--- Executar somente em clone descartável sem rede. Tudo reverte ao final.
+-- Run only in a disposable clone without network access. Everything rolls back at the end.
 BEGIN;
 SELECT set_config('request.jwt.claims','{}',true);
 SELECT set_config('request.jwt.claim.sub','',true);

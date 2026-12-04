@@ -37,7 +37,7 @@ export interface ModuloInstalarResultado {
   appliedNow: boolean;
 }
 
-/** Mesmo mapeamento de código de erro do banco → mensagem pública que as extensões usam: */
+
 function dbFailure(error: { code?: string; message?: string } | null): void {
   if (!error) return;
   const known = error.code === "P0001" && error.message ? SQL_ERRORS[error.message] : undefined;
@@ -55,7 +55,7 @@ function dbFailure(error: { code?: string; message?: string } | null): void {
   );
 }
 
-/** O catálogo (vitrine) cruzado com o que já está instalado nesta instância. */
+
 export async function listarModulos(): Promise<{
   disponiveis: typeof CATALOGO_DE_MODULOS;
   instalados: ModuloInstaladoView[];
@@ -76,9 +76,9 @@ export async function listarModulos(): Promise<{
 export async function instalarModulo(
   actorId: string,
   operationId: string,
-  modulo: string,
+  module: string,
 ): Promise<ModuloInstalarResultado> {
-  if (!moduloDoCatalogo(modulo)) {
+  if (!moduloDoCatalogo(module)) {
     throw new ExtensionServiceError(
       "extension_module_unknown",
       SQL_ERRORS.extension_module_unknown!.message,
@@ -87,15 +87,15 @@ export async function instalarModulo(
   }
 
   const admin = createAdminClient();
-  const resultado = await admin.rpc("fn_modulo_instalar", {
+  const result = await admin.rpc("fn_modulo_instalar", {
     p_actor: actorId,
     p_operation: operationId,
-    p_modulo: modulo,
+    p_modulo: module,
   });
-  dbFailure(resultado.error);
+  dbFailure(result.error);
 
-  const receipt = operationRowSchema.parse(resultado.data);
-  const applied = appliedSchema.parse(resultado.data).applied_now;
+  const receipt = operationRowSchema.parse(result.data);
+  const applied = appliedSchema.parse(result.data).applied_now;
 
   if (applied) {
     await audit({
@@ -104,7 +104,7 @@ export async function instalarModulo(
       actingAsPlatformAdmin: true,
       resourceType: "modulos_instalados",
       resourceId: receipt.id,
-      metadata: { modulo, operation_id: receipt.id },
+      metadata: { modulo: module, operation_id: receipt.id },
     });
   }
 

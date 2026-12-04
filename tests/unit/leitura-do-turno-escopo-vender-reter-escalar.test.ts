@@ -22,126 +22,126 @@ vi.mock("@/lib/escalacao/continuidade", () => ({
   }),
 }));
 
-const { listaAgendamentos } = await import("@/lib/agenda/consulta");
-const { listaRetornosNoCrm } = await import("@/lib/followup/retorno-crm");
+const { listaAgendamentos: listAppointments } = await import("@/lib/agenda/consulta");
+const { listaRetornosNoCrm: listReturnsInCrm } = await import("@/lib/followup/retorno-crm");
 const { pickToolsFromMcp } = await import("@/lib/ai/runtime/tools");
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const DA_CONVERSA = "22222222-2222-4222-8222-222222222222";
-const DE_OUTRO_CLIENTE = "66666666-6666-4666-8666-666666666666";
-const INEXISTENTE = "99999999-9999-4999-8999-999999999999";
-const NEGOCIO_DO_TURNO = "33333333-3333-4333-8333-333333333333";
-const NEGOCIO_DE_B = "44444444-4444-4444-8444-444444444444";
-const NEGOCIO_DE_B_2 = "45444444-4444-4444-8444-444444444444";
-const FUNIL = "77777777-7777-4777-8777-777777777777";
-const CONVERSA_DO_TURNO = "aaaaaaaa-1111-4111-8111-111111111111";
-const CONVERSA_DE_B = "aaaaaaaa-2222-4222-8222-222222222222";
-const CASO_DO_TURNO = "bbbbbbbb-1111-4111-8111-111111111111";
-const CASO_DE_B = "bbbbbbbb-2222-4222-8222-222222222222";
+const OF_CONVERSATION = "22222222-2222-4222-8222-222222222222";
+const OF_OTHER_CUSTOMER = "66666666-6666-4666-8666-666666666666";
+const NONEXISTENT = "99999999-9999-4999-8999-999999999999";
+const DEAL_SHIFT = "33333333-3333-4333-8333-333333333333";
+const DEAL_OF_B = "44444444-4444-4444-8444-444444444444";
+const DEAL_OF_B_2 = "45444444-4444-4444-8444-444444444444";
+const PIPELINE = "77777777-7777-4777-8777-777777777777";
+const CONVERSATION_SHIFT = "aaaaaaaa-1111-4111-8111-111111111111";
+const CONVERSATION_OF_B = "aaaaaaaa-2222-4222-8222-222222222222";
+const CASE_SHIFT = "bbbbbbbb-1111-4111-8111-111111111111";
+const CASE_OF_B = "bbbbbbbb-2222-4222-8222-222222222222";
 
-type Linha = Record<string, unknown>;
-interface Consulta {
+type Row = Record<string, unknown>;
+interface Query {
   tabela: string;
   filtros: Record<string, unknown>;
 }
 
-function bancoFalso(tabelas: Record<string, Linha[]>) {
-  const consultas: Consulta[] = [];
-  const from = (tabela: string) => {
-    const registro: Consulta = { tabela, filtros: {} };
-    consultas.push(registro);
-    let linhas = [...(tabelas[tabela] ?? [])];
-    let limite: number | undefined;
-    let soContagem = false;
-    const resposta = () => ({
-      data: soContagem ? null : linhas.slice(0, limite),
-      count: linhas.length,
+function databaseFalse(tables: Record<string, Row[]>) {
+  const queries: Query[] = [];
+  const from = (table: string) => {
+    const record: Query = { tabela: table, filtros: {} };
+    queries.push(record);
+    let rows = [...(tables[table] ?? [])];
+    let limit: number | undefined;
+    let onlyCount = false;
+    const answer = () => ({
+      data: onlyCount ? null : rows.slice(0, limit),
+      count: rows.length,
       error: null,
     });
-    const alvo: Record<string, unknown> = {
-      select: (_c?: string, o?: { head?: boolean }) => {
-        if (o?.head) soContagem = true;
-        return cadeia;
+    const target: Record<string, unknown> = {
+      select: (cLocal?: string, o?: { head?: boolean }) => {
+        if (o?.head) onlyCount = true;
+        return chain;
       },
-      eq: (coluna: string, valor: unknown) => {
-        registro.filtros[coluna] = valor;
-        linhas = linhas.filter((l) => l[coluna] === valor);
-        return cadeia;
+      eq: (column: string, value: unknown) => {
+        record.filtros[column] = value;
+        rows = rows.filter((l) => l[column] === value);
+        return chain;
       },
-      in: (coluna: string, valores: unknown[]) => {
-        linhas = linhas.filter((l) => valores.includes(l[coluna]));
-        return cadeia;
+      in: (column: string, values: unknown[]) => {
+        rows = rows.filter((l) => values.includes(l[column]));
+        return chain;
       },
-      is: (coluna: string, valor: unknown) => {
-        linhas = linhas.filter((l) => (l[coluna] ?? null) === valor);
-        return cadeia;
+      is: (column: string, value: unknown) => {
+        rows = rows.filter((l) => (l[column] ?? null) === value);
+        return chain;
       },
       limit: (n: number) => {
-        limite = n;
-        return cadeia;
+        limit = n;
+        return chain;
       },
-      maybeSingle: () => Promise.resolve({ data: linhas[0] ?? null, error: null }),
-      single: () => Promise.resolve({ data: linhas[0] ?? null, error: null }),
-      then: (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) =>
-        Promise.resolve(resposta()).then(ok, falha),
+      maybeSingle: () => Promise.resolve({ data: rows[0] ?? null, error: null }),
+      single: () => Promise.resolve({ data: rows[0] ?? null, error: null }),
+      then: (ok: (v: unknown) => unknown, failure?: (e: unknown) => unknown) =>
+        Promise.resolve(answer()).then(ok, failure),
     };
-    const cadeia: unknown = new Proxy(alvo, {
-      get: (t, p: string) => (p in t ? t[p] : () => cadeia),
+    const chain: unknown = new Proxy(target, {
+      get: (t, p: string) => (p in t ? t[p] : () => chain),
     });
-    return cadeia;
+    return chain;
   };
   return {
     from,
-    consultas,
+    consultas: queries,
     auth: { admin: { getUserById: () => Promise.resolve({ data: { user: null }, error: null }) } },
   };
 }
 
-let supabase = bancoFalso({});
+let supabase = databaseFalse({});
 
-async function executar(nome: string, args: Record<string, unknown>, contatoDoTurno?: string) {
-  const ator = { type: "ai_agent", id: "ag-1", role: "ai_operator" };
-  const ferramentas = pickToolsFromMcp({
-    toolIds: [nome],
+async function run(name: string, args: Record<string, unknown>, contactShift?: string) {
+  const actor = { type: "ai_agent", id: "ag-1", role: "ai_operator" };
+  const tools = pickToolsFromMcp({
+    toolIds: [name],
     auth: {
       organizationId: ORG,
       role: "ai_operator",
       scopes: ["mcp:read", "mcp:write"],
-      actor: ator,
+      actor: actor,
       apiTokenId: "tok-1",
     },
     ctx: {
       organizationId: ORG,
       role: "ai_operator",
-      actor: ator,
+      actor: actor,
       apiTokenId: "tok-1",
       requestId: "req-1",
       supabase,
     },
     supabase,
-    pipelineIds: [FUNIL],
+    pipelineIds: [PIPELINE],
     handoffToolEnabled: false,
     handoffSignal: { triggered: false },
-    ...(contatoDoTurno ? { contatoDoTurno } : {}),
+    ...(contactShift ? { contatoDoTurno: contactShift } : {}),
   } as never);
-  return (await ferramentas[nome]!.execute!(args, { toolCallId: "c1", messages: [] } as never)) as Record<
+  return (await tools[name]!.execute!(args, { toolCallId: "c1", messages: [] } as never)) as Record<
     string,
     unknown
   >;
 }
 
-const recusa = (r: unknown) => ({
+const refusal = (r: unknown) => ({
   permitido: (r as { permitido?: unknown }).permitido,
   motivo: (r as { motivo?: unknown }).motivo,
 });
 
-const negocio = (id: string, contato: string | null, over: Linha = {}): Linha => ({
+const deal = (id: string, contact: string | null, over: Row = {}): Row => ({
   id,
   organization_id: ORG,
-  contact_id: contato,
+  contact_id: contact,
   title: `negócio ${id.slice(0, 4)}`,
   status: "open",
-  pipeline_id: FUNIL,
+  pipeline_id: PIPELINE,
   stage_id: null,
   owner_user_id: null,
   owner_agent_id: null,
@@ -151,197 +151,197 @@ const negocio = (id: string, contato: string | null, over: Linha = {}): Linha =>
 });
 
 beforeEach(() => {
-  vi.mocked(listaAgendamentos)
+  vi.mocked(listAppointments)
     .mockReset()
     .mockResolvedValue({ ok: true, agendamentos: [], proximo: null } as never);
-  vi.mocked(listaRetornosNoCrm)
+  vi.mocked(listReturnsInCrm)
     .mockReset()
-    .mockResolvedValue({ ok: true, alvo: { contactId: DA_CONVERSA, leadId: null }, retornos: [] } as never);
+    .mockResolvedValue({ ok: true, alvo: { contactId: OF_CONVERSATION, leadId: null }, retornos: [] } as never);
 });
 
-describe("crm_list_leads: só os negócios do contato do turno, filtrados antes do limite", () => {
-  // Os negócios de B vêm PRIMEIRO: um filtro depois do limite devolveria a
-  // página de B e esconderia o do turno.
-  const tabelas = () => ({
-    crm_leads: [negocio(NEGOCIO_DE_B, DE_OUTRO_CLIENTE), negocio(NEGOCIO_DE_B_2, DE_OUTRO_CLIENTE), negocio(NEGOCIO_DO_TURNO, DA_CONVERSA)],
+describe("crm_list_leads: only deals from the shift contact, filtered before the limit", () => {
+
+
+  const tables = () => ({
+    crm_leads: [deal(DEAL_OF_B, OF_OTHER_CUSTOMER), deal(DEAL_OF_B_2, OF_OTHER_CUSTOMER), deal(DEAL_SHIFT, OF_CONVERSATION)],
   });
 
-  it("⭐ com turno, nenhum negócio de outro cliente sai, e o do turno sai mesmo com limite 1", async () => {
-    supabase = bancoFalso(tabelas());
-    const r = await executar("crm_list_leads", { limit: 1 }, DA_CONVERSA);
-    const leads = r.leads as Linha[];
-    expect(leads.map((l) => l.id)).toEqual([NEGOCIO_DO_TURNO]);
+  it("⭐ with a shift, no business from another client leaves, and the one on the shift leaves even with a limit of 1", async () => {
+    supabase = databaseFalse(tables());
+    const r = await run("crm_list_leads", { limit: 1 }, OF_CONVERSATION);
+    const leads = r.leads as Row[];
+    expect(leads.map((l) => l.id)).toEqual([DEAL_SHIFT]);
   });
 
-  it("CONTROLE: sem turno, a listagem da organização segue como antes", async () => {
-    supabase = bancoFalso(tabelas());
-    const r = await executar("crm_list_leads", { limit: 5 });
-    expect((r.leads as Linha[]).map((l) => l.id)).toContain(NEGOCIO_DE_B);
-  });
-});
-
-describe("crm_get_lead: uma recusa só para outro cliente e para inexistente", () => {
-  const tabelas = () => ({
-    crm_leads: [negocio(NEGOCIO_DE_B, DE_OUTRO_CLIENTE), negocio(NEGOCIO_DO_TURNO, DA_CONVERSA)],
-  });
-
-  it("⭐ negócio de outro cliente é recusado, e nada dele sai", async () => {
-    supabase = bancoFalso(tabelas());
-    const r = await executar("crm_get_lead", { lead_id: NEGOCIO_DE_B }, DA_CONVERSA);
-    expect(recusa(r)).toEqual({ permitido: false, motivo: "fora_da_conversa" });
-    expect(JSON.stringify(r)).not.toContain(DE_OUTRO_CLIENTE);
-  });
-
-  it("⭐ inexistente e de outro cliente dão a MESMA resposta, byte a byte", async () => {
-    supabase = bancoFalso(tabelas());
-    const deOutro = await executar("crm_get_lead", { lead_id: NEGOCIO_DE_B }, DA_CONVERSA);
-    const inexistente = await executar("crm_get_lead", { lead_id: INEXISTENTE }, DA_CONVERSA);
-    expect(JSON.stringify(inexistente)).toBe(JSON.stringify(deOutro));
-  });
-
-  it("o negócio do contato do turno abre", async () => {
-    supabase = bancoFalso(tabelas());
-    const r = await executar("crm_get_lead", { lead_id: NEGOCIO_DO_TURNO }, DA_CONVERSA);
-    expect((r.lead as Linha).id).toBe(NEGOCIO_DO_TURNO);
-  });
-
-  it("CONTROLE: sem turno, qualquer negócio da organização abre", async () => {
-    supabase = bancoFalso(tabelas());
-    const r = await executar("crm_get_lead", { lead_id: NEGOCIO_DE_B });
-    expect((r.lead as Linha).id).toBe(NEGOCIO_DE_B);
+  it("CONTROL: without shift, the organization's listing continues as before", async () => {
+    supabase = databaseFalse(tables());
+    const r = await run("crm_list_leads", { limit: 5 });
+    expect((r.leads as Row[]).map((l) => l.id)).toContain(DEAL_OF_B);
   });
 });
 
-describe("crm_list_appointments: a agenda, no turno, é a do contato da conversa", () => {
-  const tabelas = () => ({
-    crm_leads: [negocio(NEGOCIO_DE_B, DE_OUTRO_CLIENTE), negocio(NEGOCIO_DO_TURNO, DA_CONVERSA)],
-  });
-  const PERIODO = { de: "2026-10-01T00:00:00-03:00", ate: "2026-10-08T00:00:00-03:00" };
-
-  it("⭐ o período da organização inteira vira o período do contato do turno", async () => {
-    supabase = bancoFalso(tabelas());
-    await executar("crm_list_appointments", PERIODO, DA_CONVERSA);
-    expect(vi.mocked(listaAgendamentos).mock.calls[0]![2]).toMatchObject({ contactId: DA_CONVERSA });
+describe("crm_get_lead: a refusal only for another customer and for non-existent", () => {
+  const tables = () => ({
+    crm_leads: [deal(DEAL_OF_B, OF_OTHER_CUSTOMER), deal(DEAL_SHIFT, OF_CONVERSATION)],
   });
 
-  it("⭐ contact_id de outro cliente é recusado e a agenda não é lida", async () => {
-    supabase = bancoFalso(tabelas());
-    const r = await executar("crm_list_appointments", { contact_id: DE_OUTRO_CLIENTE }, DA_CONVERSA);
-    expect(recusa(r)).toEqual({ permitido: false, motivo: "fora_da_conversa" });
-    expect(listaAgendamentos).not.toHaveBeenCalled();
+  it("⭐ another client's business is declined, and nothing comes of it", async () => {
+    supabase = databaseFalse(tables());
+    const r = await run("crm_get_lead", { lead_id: DEAL_OF_B }, OF_CONVERSATION);
+    expect(refusal(r)).toEqual({ permitido: false, motivo: "fora_da_conversa" });
+    expect(JSON.stringify(r)).not.toContain(OF_OTHER_CUSTOMER);
   });
 
-  it("⭐ lead_id de outro cliente e lead_id inexistente: a MESMA recusa", async () => {
-    supabase = bancoFalso(tabelas());
-    const deOutro = await executar("crm_list_appointments", { lead_id: NEGOCIO_DE_B }, DA_CONVERSA);
-    const inexistente = await executar("crm_list_appointments", { lead_id: INEXISTENTE }, DA_CONVERSA);
-    expect(recusa(deOutro)).toEqual({ permitido: false, motivo: "fora_da_conversa" });
-    expect(JSON.stringify(inexistente)).toBe(JSON.stringify(deOutro));
-    expect(listaAgendamentos).not.toHaveBeenCalled();
+  it("⭐ non-existent and from another client give the SAME response, byte for byte", async () => {
+    supabase = databaseFalse(tables());
+    const ofOther = await run("crm_get_lead", { lead_id: DEAL_OF_B }, OF_CONVERSATION);
+    const nonexistent = await run("crm_get_lead", { lead_id: NONEXISTENT }, OF_CONVERSATION);
+    expect(JSON.stringify(nonexistent)).toBe(JSON.stringify(ofOther));
   });
 
-  it("o negócio do contato do turno lista, dentro do contato", async () => {
-    supabase = bancoFalso(tabelas());
-    await executar("crm_list_appointments", { lead_id: NEGOCIO_DO_TURNO }, DA_CONVERSA);
-    expect(vi.mocked(listaAgendamentos).mock.calls[0]![2]).toMatchObject({
-      contactId: DA_CONVERSA,
-      leadId: NEGOCIO_DO_TURNO,
+  it("shift contact business opens", async () => {
+    supabase = databaseFalse(tables());
+    const r = await run("crm_get_lead", { lead_id: DEAL_SHIFT }, OF_CONVERSATION);
+    expect((r.lead as Row).id).toBe(DEAL_SHIFT);
+  });
+
+  it("CONTROL: without a shift, any business in the organization opens", async () => {
+    supabase = databaseFalse(tables());
+    const r = await run("crm_get_lead", { lead_id: DEAL_OF_B });
+    expect((r.lead as Row).id).toBe(DEAL_OF_B);
+  });
+});
+
+describe("crm_list_appointments: the agenda, in turn, is that of the conversation contact", () => {
+  const tables = () => ({
+    crm_leads: [deal(DEAL_OF_B, OF_OTHER_CUSTOMER), deal(DEAL_SHIFT, OF_CONVERSATION)],
+  });
+  const PERIOD = { de: "2026-10-01T00:00:00-03:00", ate: "2026-10-08T00:00:00-03:00" };
+
+  it("⭐ the entire organization period becomes the shift contact period", async () => {
+    supabase = databaseFalse(tables());
+    await run("crm_list_appointments", PERIOD, OF_CONVERSATION);
+    expect(vi.mocked(listAppointments).mock.calls[0]![2]).toMatchObject({ contactId: OF_CONVERSATION });
+  });
+
+  it("⭐ contact_id of another customer is declined and the agenda is not read", async () => {
+    supabase = databaseFalse(tables());
+    const r = await run("crm_list_appointments", { contact_id: OF_OTHER_CUSTOMER }, OF_CONVERSATION);
+    expect(refusal(r)).toEqual({ permitido: false, motivo: "fora_da_conversa" });
+    expect(listAppointments).not.toHaveBeenCalled();
+  });
+
+  it("⭐ lead_id from another customer and non-existent lead_id: the SAME refusal", async () => {
+    supabase = databaseFalse(tables());
+    const ofOther = await run("crm_list_appointments", { lead_id: DEAL_OF_B }, OF_CONVERSATION);
+    const nonexistent = await run("crm_list_appointments", { lead_id: NONEXISTENT }, OF_CONVERSATION);
+    expect(refusal(ofOther)).toEqual({ permitido: false, motivo: "fora_da_conversa" });
+    expect(JSON.stringify(nonexistent)).toBe(JSON.stringify(ofOther));
+    expect(listAppointments).not.toHaveBeenCalled();
+  });
+
+  it("the business of the shift contact list, within the contact", async () => {
+    supabase = databaseFalse(tables());
+    await run("crm_list_appointments", { lead_id: DEAL_SHIFT }, OF_CONVERSATION);
+    expect(vi.mocked(listAppointments).mock.calls[0]![2]).toMatchObject({
+      contactId: OF_CONVERSATION,
+      leadId: DEAL_SHIFT,
     });
   });
 
-  it("CONTROLE: sem turno, o período cobre a organização", async () => {
-    supabase = bancoFalso(tabelas());
-    await executar("crm_list_appointments", PERIODO);
-    expect(vi.mocked(listaAgendamentos).mock.calls[0]![2]).toMatchObject({ contactId: null });
+  it("CONTROL: without shift, the period covers the organization", async () => {
+    supabase = databaseFalse(tables());
+    await run("crm_list_appointments", PERIOD);
+    expect(vi.mocked(listAppointments).mock.calls[0]![2]).toMatchObject({ contactId: null });
   });
 });
 
-describe("crm_search_contacts: o contato do turno é filtrado ANTES da página", () => {
-  const contato = (id: string, nome: string): Linha => ({
+describe("crm_search_contacts: shift contact is filtered BEFORE the page", () => {
+  const contact = (id: string, name: string): Row => ({
     id,
     organization_id: ORG,
     kind: "person",
     is_merged_into: null,
     is_personal: false,
-    name: nome,
+    name: name,
     phone_number: null,
     email: null,
     tags: [],
   });
-  // Outro cliente que casa com o termo vem primeiro: com a página cortada
-  // antes do filtro, a resposta voltava vazia.
-  const tabelas = () => ({
-    contacts: [contato(DE_OUTRO_CLIENTE, "Maria B"), contato(DA_CONVERSA, "Maria A")],
+
+
+  const tables = () => ({
+    contacts: [contact(OF_OTHER_CUSTOMER, "Maria B"), contact(OF_CONVERSATION, "Maria A")],
   });
 
-  it("⭐ com limite 1, o contato do turno vem mesmo quando outro casa antes", async () => {
-    supabase = bancoFalso(tabelas());
-    const r = await executar("crm_search_contacts", { query: "Maria", limit: 1 }, DA_CONVERSA);
-    expect((r.contacts as Linha[]).map((c) => c.id)).toEqual([DA_CONVERSA]);
+  it("⭐ with limit 1, the shift contact comes even when another matches before", async () => {
+    supabase = databaseFalse(tables());
+    const r = await run("crm_search_contacts", { query: "Maria", limit: 1 }, OF_CONVERSATION);
+    expect((r.contacts as Row[]).map((c) => c.id)).toEqual([OF_CONVERSATION]);
   });
 
-  it("CONTROLE: sem turno, a busca alcança a organização", async () => {
-    supabase = bancoFalso(tabelas());
-    const r = await executar("crm_search_contacts", { query: "Maria", limit: 5 });
-    expect((r.contacts as Linha[]).map((c) => c.id)).toEqual([DE_OUTRO_CLIENTE, DA_CONVERSA]);
-  });
-});
-
-describe("crm_list_followups: os retornos, no turno, são os do contato da conversa", () => {
-  const tabelas = () => ({
-    crm_leads: [negocio(NEGOCIO_DE_B, DE_OUTRO_CLIENTE), negocio(NEGOCIO_DO_TURNO, DA_CONVERSA)],
-  });
-
-  it("⭐ sem alvo, usa o contato do turno", async () => {
-    supabase = bancoFalso(tabelas());
-    await executar("crm_list_followups", {}, DA_CONVERSA);
-    expect(vi.mocked(listaRetornosNoCrm).mock.calls[0]![1]).toEqual({
-      leadId: null,
-      contactId: DA_CONVERSA,
-    });
-  });
-
-  it("⭐ contact_id de outro cliente é recusado e nada é lido", async () => {
-    supabase = bancoFalso(tabelas());
-    const r = await executar("crm_list_followups", { contact_id: DE_OUTRO_CLIENTE }, DA_CONVERSA);
-    expect(recusa(r)).toEqual({ permitido: false, motivo: "fora_da_conversa" });
-    expect(listaRetornosNoCrm).not.toHaveBeenCalled();
-  });
-
-  it("⭐ lead_id de outro cliente e lead_id inexistente: a MESMA recusa", async () => {
-    supabase = bancoFalso(tabelas());
-    const deOutro = await executar("crm_list_followups", { lead_id: NEGOCIO_DE_B }, DA_CONVERSA);
-    const inexistente = await executar("crm_list_followups", { lead_id: INEXISTENTE }, DA_CONVERSA);
-    expect(recusa(deOutro)).toEqual({ permitido: false, motivo: "fora_da_conversa" });
-    expect(JSON.stringify(inexistente)).toBe(JSON.stringify(deOutro));
-    expect(listaRetornosNoCrm).not.toHaveBeenCalled();
-  });
-
-  it("CONTROLE: sem turno, o alvo pedido segue como veio", async () => {
-    supabase = bancoFalso(tabelas());
-    await executar("crm_list_followups", { contact_id: DE_OUTRO_CLIENTE });
-    expect(vi.mocked(listaRetornosNoCrm).mock.calls[0]![1]).toEqual({
-      leadId: null,
-      contactId: DE_OUTRO_CLIENTE,
-    });
+  it("CONTROL: without shift, the search reaches the organization", async () => {
+    supabase = databaseFalse(tables());
+    const r = await run("crm_search_contacts", { query: "Maria", limit: 5 });
+    expect((r.contacts as Row[]).map((c) => c.id)).toEqual([OF_OTHER_CUSTOMER, OF_CONVERSATION]);
   });
 });
 
-describe("crm_list_at_risk_leads: o radar, no turno, cobre só o contato da conversa", () => {
-  const PROPOSTA_DE_B = "dddddddd-2222-4222-8222-222222222222";
-  const tabelas = () => ({
-    crm_leads: [negocio(NEGOCIO_DE_B, DE_OUTRO_CLIENTE), negocio(NEGOCIO_DO_TURNO, DA_CONVERSA)],
+describe("crm_list_followups: the returns, in turn, are those of the conversation contact", () => {
+  const tables = () => ({
+    crm_leads: [deal(DEAL_OF_B, OF_OTHER_CUSTOMER), deal(DEAL_SHIFT, OF_CONVERSATION)],
+  });
+
+  it("⭐ no target, uses turn contact", async () => {
+    supabase = databaseFalse(tables());
+    await run("crm_list_followups", {}, OF_CONVERSATION);
+    expect(vi.mocked(listReturnsInCrm).mock.calls[0]![1]).toEqual({
+      leadId: null,
+      contactId: OF_CONVERSATION,
+    });
+  });
+
+  it("⭐ contact_id of another customer is declined and nothing is read", async () => {
+    supabase = databaseFalse(tables());
+    const r = await run("crm_list_followups", { contact_id: OF_OTHER_CUSTOMER }, OF_CONVERSATION);
+    expect(refusal(r)).toEqual({ permitido: false, motivo: "fora_da_conversa" });
+    expect(listReturnsInCrm).not.toHaveBeenCalled();
+  });
+
+  it("⭐ lead_id from another customer and non-existent lead_id: the SAME refusal", async () => {
+    supabase = databaseFalse(tables());
+    const ofOther = await run("crm_list_followups", { lead_id: DEAL_OF_B }, OF_CONVERSATION);
+    const nonexistent = await run("crm_list_followups", { lead_id: NONEXISTENT }, OF_CONVERSATION);
+    expect(refusal(ofOther)).toEqual({ permitido: false, motivo: "fora_da_conversa" });
+    expect(JSON.stringify(nonexistent)).toBe(JSON.stringify(ofOther));
+    expect(listReturnsInCrm).not.toHaveBeenCalled();
+  });
+
+  it("CONTROL: without a turn, the requested target continues as it came", async () => {
+    supabase = databaseFalse(tables());
+    await run("crm_list_followups", { contact_id: OF_OTHER_CUSTOMER });
+    expect(vi.mocked(listReturnsInCrm).mock.calls[0]![1]).toEqual({
+      leadId: null,
+      contactId: OF_OTHER_CUSTOMER,
+    });
+  });
+});
+
+describe("crm_list_at_risk_leads: the radar, in turn, only covers the contact in the conversation", () => {
+  const PROPOSAL_OF_B = "dddddddd-2222-4222-8222-222222222222";
+  const tables = () => ({
+    crm_leads: [deal(DEAL_OF_B, OF_OTHER_CUSTOMER), deal(DEAL_SHIFT, OF_CONVERSATION)],
     organizations: [{ id: ORG, settings: {} }],
     contacts: [
-      { id: DE_OUTRO_CLIENTE, organization_id: ORG, name: "Bruno" },
-      { id: DA_CONVERSA, organization_id: ORG, name: "Ana" },
+      { id: OF_OTHER_CUSTOMER, organization_id: ORG, name: "Bruno" },
+      { id: OF_CONVERSATION, organization_id: ORG, name: "Ana" },
     ],
     demandas: [
       {
         id: "dem-b",
         organization_id: ORG,
         lead_id: null,
-        contact_id: DE_OUTRO_CLIENTE,
+        contact_id: OF_OTHER_CUSTOMER,
         aberta_em: "2020-01-01T00:00:00Z",
         origem: "whatsapp",
         fechada_em: null,
@@ -351,48 +351,48 @@ describe("crm_list_at_risk_leads: o radar, no turno, cobre só o contato da conv
     ],
     crm_proposals: [
       {
-        id: PROPOSTA_DE_B,
+        id: PROPOSAL_OF_B,
         organization_id: ORG,
-        lead_id: NEGOCIO_DE_B,
-        contact_id: DE_OUTRO_CLIENTE,
+        lead_id: DEAL_OF_B,
+        contact_id: OF_OTHER_CUSTOMER,
         titulo: "Proposta do Bruno",
         status: "rascunho",
         created_at: "2020-01-01T00:00:00Z",
       },
     ],
     agent_inbox_items: [
-      { organization_id: ORG, kind: "proposta_pronta_para_revisao", status: "open", ref_id: PROPOSTA_DE_B },
+      { organization_id: ORG, kind: "proposta_pronta_para_revisao", status: "open", ref_id: PROPOSAL_OF_B },
     ],
   });
 
-  it("⭐ com turno, nada de outro cliente sai — negócio, demanda ou proposta", async () => {
-    supabase = bancoFalso(tabelas());
-    const r = await executar("crm_list_at_risk_leads", { limit: 50 }, DA_CONVERSA);
-    const texto = JSON.stringify(r);
-    expect(texto).not.toContain(DE_OUTRO_CLIENTE);
-    expect(texto).not.toContain("Bruno");
-    expect((r.items as Linha[]).map((i) => i.lead_id ?? i.id)).toContain(NEGOCIO_DO_TURNO);
+  it("⭐ with shift, nothing from another client leaves — business, demand or proposal", async () => {
+    supabase = databaseFalse(tables());
+    const r = await run("crm_list_at_risk_leads", { limit: 50 }, OF_CONVERSATION);
+    const text = JSON.stringify(r);
+    expect(text).not.toContain(OF_OTHER_CUSTOMER);
+    expect(text).not.toContain("Bruno");
+    expect((r.items as Row[]).map((i) => i.lead_id ?? i.id)).toContain(DEAL_SHIFT);
   });
 
-  it("⭐ o contato vai NA CONSULTA das três fontes, e não depois", async () => {
-    supabase = bancoFalso(tabelas());
-    await executar("crm_list_at_risk_leads", { limit: 50 }, DA_CONVERSA);
-    for (const tabela of ["crm_leads", "demandas", "crm_proposals"]) {
-      const consulta = supabase.consultas.find(
-        (c) => c.tabela === tabela && c.filtros["contact_id"] !== undefined,
+  it("⭐ the contact goes IN CONSULTATION of the three sources, and not afterwards", async () => {
+    supabase = databaseFalse(tables());
+    await run("crm_list_at_risk_leads", { limit: 50 }, OF_CONVERSATION);
+    for (const table of ["crm_leads", "demandas", "crm_proposals"]) {
+      const query = supabase.consultas.find(
+        (c) => c.tabela === table && c.filtros["contact_id"] !== undefined,
       );
-      expect(consulta?.filtros["contact_id"], tabela).toBe(DA_CONVERSA);
+      expect(query?.filtros["contact_id"], table).toBe(OF_CONVERSATION);
     }
   });
 
-  it("⭐ proposta do contato do turno num negócio que passou a outro cliente não sai em revisão", async () => {
-    const PROPOSTA_ANTIGA = "dddddddd-3333-4333-8333-333333333333";
-    const t = tabelas();
+  it("⭐ proposal from the shift contact in a business that was passed on to another client is not subject to review", async () => {
+    const PROPOSAL_OLD = "dddddddd-3333-4333-8333-333333333333";
+    const t = tables();
     t.crm_proposals.push({
-      id: PROPOSTA_ANTIGA,
+      id: PROPOSAL_OLD,
       organization_id: ORG,
-      lead_id: NEGOCIO_DE_B,
-      contact_id: DA_CONVERSA,
+      lead_id: DEAL_OF_B,
+      contact_id: OF_CONVERSATION,
       titulo: "Proposta antiga da Ana",
       status: "rascunho",
       created_at: "2020-01-02T00:00:00Z",
@@ -401,26 +401,26 @@ describe("crm_list_at_risk_leads: o radar, no turno, cobre só o contato da conv
       organization_id: ORG,
       kind: "proposta_pronta_para_revisao",
       status: "open",
-      ref_id: PROPOSTA_ANTIGA,
+      ref_id: PROPOSAL_OLD,
     });
-    supabase = bancoFalso(t);
-    const r = await executar("crm_list_at_risk_leads", { limit: 50 }, DA_CONVERSA);
+    supabase = databaseFalse(t);
+    const r = await run("crm_list_at_risk_leads", { limit: 50 }, OF_CONVERSATION);
     expect(r.propostas_esperando_revisao).toEqual([]);
-    expect(JSON.stringify(r)).not.toContain(NEGOCIO_DE_B);
+    expect(JSON.stringify(r)).not.toContain(DEAL_OF_B);
   });
 
-  it("CONTROLE: sem turno, o radar cobre a organização", async () => {
-    supabase = bancoFalso(tabelas());
-    const r = await executar("crm_list_at_risk_leads", { limit: 50 });
-    expect(JSON.stringify(r)).toContain(DE_OUTRO_CLIENTE);
+  it("CONTROL: without shifts, the radar covers the organization", async () => {
+    supabase = databaseFalse(tables());
+    const r = await run("crm_list_at_risk_leads", { limit: 50 });
+    expect(JSON.stringify(r)).toContain(OF_OTHER_CUSTOMER);
   });
 });
 
-describe("crm_list_human_cases / crm_get_human_case: só os casos do contato do turno", () => {
-  const caso = (id: string, conversa: string, titulo: string): Linha => ({
+describe("crm_list_human_cases / crm_get_human_case: only cases from the shift contact", () => {
+  const caseValue = (id: string, conversation: string, titulo: string): Row => ({
     id,
     organization_id: ORG,
-    conversation_id: conversa,
+    conversation_id: conversation,
     title: titulo,
     summary: titulo,
     blocker: "x",
@@ -428,42 +428,42 @@ describe("crm_list_human_cases / crm_get_human_case: só os casos do contato do 
     kind: "outro",
     opened_at: "2026-10-01T00:00:00Z",
   });
-  const tabelas = () => ({
+  const tables = () => ({
     conversations: [
-      { id: CONVERSA_DE_B, organization_id: ORG, contact_id: DE_OUTRO_CLIENTE },
-      { id: CONVERSA_DO_TURNO, organization_id: ORG, contact_id: DA_CONVERSA },
+      { id: CONVERSATION_OF_B, organization_id: ORG, contact_id: OF_OTHER_CUSTOMER },
+      { id: CONVERSATION_SHIFT, organization_id: ORG, contact_id: OF_CONVERSATION },
     ],
-    agent_cases: [caso(CASO_DE_B, CONVERSA_DE_B, "caso do Bruno"), caso(CASO_DO_TURNO, CONVERSA_DO_TURNO, "caso da Ana")],
+    agent_cases: [caseValue(CASE_OF_B, CONVERSATION_OF_B, "caso do Bruno"), caseValue(CASE_SHIFT, CONVERSATION_SHIFT, "caso da Ana")],
     agent_case_events: [],
   });
 
-  it("⭐ a lista e o open_count são do contato do turno", async () => {
-    supabase = bancoFalso(tabelas());
-    const r = await executar("crm_list_human_cases", { state: "abertos", limit: 20 }, DA_CONVERSA);
-    expect((r.cases as Linha[]).map((c) => c.id)).toEqual([CASO_DO_TURNO]);
+  it("⭐ the list and open_count are from the shift contact", async () => {
+    supabase = databaseFalse(tables());
+    const r = await run("crm_list_human_cases", { state: "abertos", limit: 20 }, OF_CONVERSATION);
+    expect((r.cases as Row[]).map((c) => c.id)).toEqual([CASE_SHIFT]);
     expect(r.open_count).toBe(1);
   });
 
-  it("⭐ caso de outro cliente e caso inexistente: a MESMA recusa", async () => {
-    supabase = bancoFalso(tabelas());
-    const deOutro = await executar("crm_get_human_case", { case_id: CASO_DE_B }, DA_CONVERSA);
-    const inexistente = await executar("crm_get_human_case", { case_id: INEXISTENTE }, DA_CONVERSA);
-    expect(recusa(deOutro)).toEqual({ permitido: false, motivo: "fora_da_conversa" });
-    expect(JSON.stringify(inexistente)).toBe(JSON.stringify(deOutro));
-    expect(JSON.stringify(deOutro)).not.toContain("Bruno");
+  it("⭐ case of another client and non-existent case: the SAME refusal", async () => {
+    supabase = databaseFalse(tables());
+    const ofOther = await run("crm_get_human_case", { case_id: CASE_OF_B }, OF_CONVERSATION);
+    const nonexistent = await run("crm_get_human_case", { case_id: NONEXISTENT }, OF_CONVERSATION);
+    expect(refusal(ofOther)).toEqual({ permitido: false, motivo: "fora_da_conversa" });
+    expect(JSON.stringify(nonexistent)).toBe(JSON.stringify(ofOther));
+    expect(JSON.stringify(ofOther)).not.toContain("Bruno");
   });
 
-  it("o caso do contato do turno abre", async () => {
-    supabase = bancoFalso(tabelas());
-    const r = await executar("crm_get_human_case", { case_id: CASO_DO_TURNO }, DA_CONVERSA);
-    expect(r.id).toBe(CASO_DO_TURNO);
+  it("shift contact case opens", async () => {
+    supabase = databaseFalse(tables());
+    const r = await run("crm_get_human_case", { case_id: CASE_SHIFT }, OF_CONVERSATION);
+    expect(r.id).toBe(CASE_SHIFT);
   });
 
-  it("CONTROLE: sem turno, a fila inteira e qualquer caso seguem visíveis", async () => {
-    supabase = bancoFalso(tabelas());
-    const lista = await executar("crm_list_human_cases", { state: "abertos", limit: 20 });
-    expect(lista.open_count).toBe(2);
-    const umCaso = await executar("crm_get_human_case", { case_id: CASO_DE_B });
-    expect(umCaso.id).toBe(CASO_DE_B);
+  it("CONTROL: without shift, the entire queue and any case remain visible", async () => {
+    supabase = databaseFalse(tables());
+    const list = await run("crm_list_human_cases", { state: "abertos", limit: 20 });
+    expect(list.open_count).toBe(2);
+    const oneCase = await run("crm_get_human_case", { case_id: CASE_OF_B });
+    expect(oneCase.id).toBe(CASE_OF_B);
   });
 });

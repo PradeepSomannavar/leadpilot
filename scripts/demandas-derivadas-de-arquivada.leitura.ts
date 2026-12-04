@@ -1,19 +1,19 @@
-/**
- * A LEITURA do diagnóstico de demandas derivadas de conversa arquivada (#2992)
- * — módulo PURO: sem I/O de banco, sem `process.exit`, sem import de terceiro.
- */
+
+
+
+
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-/** As três categorias, na ordem em que o relatório as mostra. */
+
 export const CATEGORIAS = ["derivada_limpa", "ambigua", "legitima"] as const;
 
 export type Categoria = (typeof CATEGORIAS)[number];
 
-/**
- * Colunas que o resultado PRECISA ter. A ordem não importa: sem `categoria`
- * não há o que contar, e sem `organization_id` a contagem por instalação vira …
- */
+
+
+
+
 export const COLUNAS_EXIGIDAS = [
   "categoria",
   "motivo",
@@ -28,13 +28,13 @@ export const COLUNAS_EXIGIDAS = [
   "tarefas",
 ] as const;
 
-/** Uma linha do diagnóstico, já validada. */
+
 export interface LinhaClassificada {
   readonly categoria: Categoria;
   readonly motivo: string;
   readonly organization_id: string;
   readonly demanda_id: string;
-  /** Quando o backfill a abriu. `Date`, ISO ou null quando o banco não devolveu. */
+
   readonly aberta_em: Date | null;
   readonly conversas: number;
   readonly canais: number;
@@ -44,7 +44,7 @@ export interface LinhaClassificada {
   readonly tarefas: number;
 }
 
-/** Contagem por categoria dentro de uma organização. */
+
 export interface ContagemPorOrganizacao {
   readonly organization_id: string;
   readonly demandas: number;
@@ -55,235 +55,234 @@ export interface Resumo {
   readonly total: number;
   readonly porCategoria: Readonly<Record<Categoria, number>>;
   readonly porOrganizacao: readonly ContagemPorOrganizacao[];
-  /** Menor `aberta_em` entre as candidatas; null quando não há nenhuma. */
+
   readonly mais_antiga: Date | null;
   readonly mais_recente: Date | null;
 }
 
-/** O arquivo de consulta, com o hash que identifica a versão que rodou. */
+
 export interface Consulta {
   readonly sql: string;
   readonly sha256: string;
 }
 
-/**
- * O que só aparece em comentário é conversa, não comando. Tira `--` até o fim
- * da linha e `/* … *\/` inteiro antes de procurar verbo de escrita — as …
- */
-function semComentarios(sql: string): string {
+
+
+
+
+function withoutComments(sql: string): string {
   return sql
     .replace(/\/\*[\s\S]*?\*\//g, " ")
     .replace(/--[^\n]*/g, " ")
     .toLowerCase();
 }
 
-/**
- * Verbos que mudam estado. `select`/`with`/`explain` passam; qualquer um destes
- * faz o script recusar o arquivo — inclusive `copy`, que escreve em arquivo, e …
- */
-const VERBOS_DE_ESCRITA =
+
+
+
+
+const VERBS_OF_WRITE =
   /\b(insert|update|delete|truncate|alter|drop|create|grant|revoke|copy|merge|call|do|vacuum|analyze|refresh|reindex|cluster|comment\s+on)\b/;
 
-/** O que o detector achou, se achou — null quando o termo é somente-leitura. */
 export function verboDeEscrita(sql: string): string | null {
-  const achado = VERBOS_DE_ESCRITA.exec(semComentarios(sql));
-  return achado === null ? null : achado[0];
+  const found = VERBS_OF_WRITE.exec(withoutComments(sql));
+  return found === null ? null : found[0];
 }
 
-/**
- * Lança quando o termo tem escrita. A mensagem nomeia o verbo: "recusado" sem
- * o porquê manda a pessoa procurar no arquivo inteiro.
- */
+
+
+
+
 export function conferirSomenteLeitura(sql: string): void {
-  const verbo = verboDeEscrita(sql);
-  if (verbo !== null) {
+  const verb = verboDeEscrita(sql);
+  if (verb !== null) {
     throw new Error(
-      `a consulta de diagnóstico contém '${verbo}' fora de comentário — ` +
+      `a consulta de diagnóstico contém '${verb}' fora de comentário — ` +
         "este artefato é SOMENTE-LEITURA (#2992: preservar as linhas, sem encerrar nem apagar)",
     );
   }
 }
 
-/** Lê o .sql do disco e devolve o texto com o hash da versão. */
-export function lerConsultaDeArquivo(caminho: string): Consulta {
-  const sql = readFileSync(caminho, "utf8");
+
+export function lerConsultaDeArquivo(path: string): Consulta {
+  const sql = readFileSync(path, "utf8");
   if (sql.trim() === "") {
-    throw new Error(`consulta vazia em ${caminho} — arquivo truncado não mede nada`);
+    throw new Error(`consulta vazia em ${path} — arquivo truncado não mede nada`);
   }
   return { sql, sha256: createHash("sha256").update(sql).digest("hex") };
 }
 
-/**
- * Confere que o conjunto de resultado tem as colunas exigidas. É o controle de
- * vacuidade deste instrumento:
- */
-export function conferirColunas(nomes: readonly string[]): void {
-  const presentes = new Set(nomes);
-  const faltando = COLUNAS_EXIGIDAS.filter((coluna) => !presentes.has(coluna));
-  if (faltando.length > 0) {
+
+
+
+
+export function conferirColunas(names: readonly string[]): void {
+  const present = new Set(names);
+  const missing = COLUNAS_EXIGIDAS.filter((column) => !present.has(column));
+  if (missing.length > 0) {
     throw new Error(
-      `o resultado não tem as colunas ${faltando.join(", ")} — ` +
+      `o resultado não tem as colunas ${missing.join(", ")} — ` +
         "a contagem sairia de um conjunto que não foi o diagnóstico",
     );
   }
 }
 
-function lerNumero(valor: unknown, campo: string, demanda: string): number {
-  const n = typeof valor === "number" ? valor : Number(valor);
+function readNumber(value: unknown, field: string, demanda: string): number {
+  const n = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(n)) {
-    throw new Error(`coluna ${campo} não numérica (${String(valor)}) na demanda ${demanda}`);
+    throw new Error(`coluna ${field} não numérica (${String(value)}) na demanda ${demanda}`);
   }
   return n;
 }
 
-function lerData(valor: unknown): Date | null {
-  if (valor === null || valor === undefined) return null;
-  if (valor instanceof Date) return Number.isNaN(valor.getTime()) ? null : valor;
-  const data = new Date(String(valor));
+function readData(valueLocal: unknown): Date | null {
+  if (valueLocal === null || valueLocal === undefined) return null;
+  if (valueLocal instanceof Date) return Number.isNaN(valueLocal.getTime()) ? null : valueLocal;
+  const data = new Date(String(valueLocal));
   return Number.isNaN(data.getTime()) ? null : data;
 }
 
-function lerBooleano(valor: unknown): boolean {
-  return valor === true || valor === "t" || valor === "true";
+function readBoolean(valueLocal2: unknown): boolean {
+  return valueLocal2 === true || valueLocal2 === "t" || valueLocal2 === "true";
 }
 
-/** Valida e tipa as linhas cruas do banco. Categoria fora das três LANÇA: */
-export function lerLinhas(cruas: readonly Readonly<Record<string, unknown>>[]): LinhaClassificada[] {
-  return cruas.map((crua) => {
-    const categoria = String(crua.categoria);
+
+export function lerLinhas(raw: readonly Readonly<Record<string, unknown>>[]): LinhaClassificada[] {
+  return raw.map((rawLocal) => {
+    const categoria = String(rawLocal.categoria);
     if (!(CATEGORIAS as readonly string[]).includes(categoria)) {
       throw new Error(
         `categoria desconhecida '${categoria}' — o diagnóstico só conhece ${CATEGORIAS.join(", ")}`,
       );
     }
-    const demanda_id = crua.demanda_id === null || crua.demanda_id === undefined ? "" : String(crua.demanda_id);
+    const demanda_id = rawLocal.demanda_id === null || rawLocal.demanda_id === undefined ? "" : String(rawLocal.demanda_id);
     const organization_id =
-      crua.organization_id === null || crua.organization_id === undefined ? "" : String(crua.organization_id);
+      rawLocal.organization_id === null || rawLocal.organization_id === undefined ? "" : String(rawLocal.organization_id);
     if (demanda_id === "" || organization_id === "") {
       throw new Error("linha sem demanda_id ou sem organization_id — contagem por instalação ficaria cega");
     }
     return {
       categoria: categoria as Categoria,
-      motivo: String(crua.motivo ?? "sem_motivo"),
+      motivo: String(rawLocal.motivo ?? "sem_motivo"),
       organization_id,
       demanda_id,
-      aberta_em: lerData(crua.aberta_em),
-      conversas: lerNumero(crua.conversas, "conversas", demanda_id),
-      canais: lerNumero(crua.canais, "canais", demanda_id),
-      no_card: lerBooleano(crua.no_card),
-      mensagens: lerNumero(crua.mensagens, "mensagens", demanda_id),
-      checkpoints: lerNumero(crua.checkpoints, "checkpoints", demanda_id),
-      tarefas: lerNumero(crua.tarefas, "tarefas", demanda_id),
+      aberta_em: readData(rawLocal.aberta_em),
+      conversas: readNumber(rawLocal.conversas, "conversas", demanda_id),
+      canais: readNumber(rawLocal.canais, "canais", demanda_id),
+      no_card: readBoolean(rawLocal.no_card),
+      mensagens: readNumber(rawLocal.mensagens, "mensagens", demanda_id),
+      checkpoints: readNumber(rawLocal.checkpoints, "checkpoints", demanda_id),
+      tarefas: readNumber(rawLocal.tarefas, "tarefas", demanda_id),
     };
   });
 }
 
-function zeroPorCategoria(): Record<Categoria, number> {
+function zeroByCategory(): Record<Categoria, number> {
   return { derivada_limpa: 0, ambigua: 0, legitima: 0 };
 }
 
-/**
- * Agrega por categoria e por organização. Organização com ZERO em todas as
- * categorias não aparece — ela não tem candidata, e uma linha de zeros faria …
- */
-export function resumir(linhas: readonly LinhaClassificada[]): Resumo {
-  const porCategoria = zeroPorCategoria();
-  const porOrganizacao = new Map<string, { demandas: number; porCategoria: Record<Categoria, number> }>();
-  let maisAntiga: Date | null = null;
-  let maisRecente: Date | null = null;
 
-  for (const linha of linhas) {
-    porCategoria[linha.categoria] += 1;
 
-    const atual = porOrganizacao.get(linha.organization_id) ?? {
+
+
+export function resumir(rows: readonly LinhaClassificada[]): Resumo {
+  const byCategory = zeroByCategory();
+  const byOrganization = new Map<string, { demandas: number; porCategoria: Record<Categoria, number> }>();
+  let moreOldest: Date | null = null;
+  let moreRecent: Date | null = null;
+
+  for (const row of rows) {
+    byCategory[row.categoria] += 1;
+
+    const current = byOrganization.get(row.organization_id) ?? {
       demandas: 0,
-      porCategoria: zeroPorCategoria(),
+      porCategoria: zeroByCategory(),
     };
-    atual.demandas += 1;
-    atual.porCategoria[linha.categoria] += 1;
-    porOrganizacao.set(linha.organization_id, atual);
+    current.demandas += 1;
+    current.porCategoria[row.categoria] += 1;
+    byOrganization.set(row.organization_id, current);
 
-    if (linha.aberta_em !== null) {
-      if (maisAntiga === null || linha.aberta_em < maisAntiga) maisAntiga = linha.aberta_em;
-      if (maisRecente === null || linha.aberta_em > maisRecente) maisRecente = linha.aberta_em;
+    if (row.aberta_em !== null) {
+      if (moreOldest === null || row.aberta_em < moreOldest) moreOldest = row.aberta_em;
+      if (moreRecent === null || row.aberta_em > moreRecent) moreRecent = row.aberta_em;
     }
   }
 
   return {
-    total: linhas.length,
-    porCategoria,
-    porOrganizacao: [...porOrganizacao.entries()]
-      .map(([organization_id, valor]) => ({
+    total: rows.length,
+    porCategoria: byCategory,
+    porOrganizacao: [...byOrganization.entries()]
+      .map(([organization_id, valueLocal3]) => ({
         organization_id,
-        demandas: valor.demandas,
-        porCategoria: valor.porCategoria,
+        demandas: valueLocal3.demandas,
+        porCategoria: valueLocal3.porCategoria,
       }))
       .sort((a, b) => b.demandas - a.demandas || a.organization_id.localeCompare(b.organization_id)),
-    mais_antiga: maisAntiga,
-    mais_recente: maisRecente,
+    mais_antiga: moreOldest,
+    mais_recente: moreRecent,
   };
 }
 
-/**
- * Saída de stdout: uma linha por (categoria, organização), tabulada, mais a
- * linha TOTAL.
- */
-export function formatarTsv(resumo: Resumo): string {
-  const linhas = ["categoria\torganizacao\tdemandas"];
-  for (const organizacao of resumo.porOrganizacao) {
+
+
+
+
+export function formatarTsv(summary: Resumo): string {
+  const rowsLocal = ["categoria\torganizacao\tdemandas"];
+  for (const organization of summary.porOrganizacao) {
     for (const categoria of CATEGORIAS) {
-      const quantidade = organizacao.porCategoria[categoria];
-      if (quantidade > 0) {
-        linhas.push(`${categoria}\t${organizacao.organization_id}\t${quantidade}`);
+      const quantity = organization.porCategoria[categoria];
+      if (quantity > 0) {
+        rowsLocal.push(`${categoria}\t${organization.organization_id}\t${quantity}`);
       }
     }
   }
   for (const categoria of CATEGORIAS) {
-    linhas.push(`${categoria}\tTOTAL\t${resumo.porCategoria[categoria]}`);
+    rowsLocal.push(`${categoria}\tTOTAL\t${summary.porCategoria[categoria]}`);
   }
-  linhas.push(`total\tTOTAL\t${resumo.total}`);
-  return linhas.join("\n");
+  rowsLocal.push(`total\tTOTAL\t${summary.total}`);
+  return rowsLocal.join("\n");
 }
 
-const ROTULO: Readonly<Record<Categoria, string>> = {
+const LABEL: Readonly<Record<Categoria, string>> = {
   derivada_limpa: "derivada limpa (resíduo do backfill)",
   ambigua: "ambígua (precisa de decisão)",
   legitima: "legítima (não é resíduo)",
 };
 
-function dataCurta(data: Date | null): string {
+function dataShort(data: Date | null): string {
   return data === null ? "—" : data.toISOString().slice(0, 10);
 }
 
-/**
- * O relatório para olho humano (stderr). Diz o que cada número É e o que ele
- * NÃO autoriza — porque um relatório que só conta convida a agir sobre ele.
- */
-export function formatarRelatorio(resumo: Resumo, consulta: Consulta): string {
-  const linhas: string[] = [];
-  linhas.push("Diagnóstico #2992 — demandas abertas derivadas de conversa arquivada");
-  linhas.push(`consulta sha256 ${consulta.sha256.slice(0, 16)}… · somente-leitura (transação read only)`);
-  linhas.push("");
-  linhas.push(`candidatas: ${resumo.total} · organizações: ${resumo.porOrganizacao.length}`);
-  if (resumo.total > 0) {
-    linhas.push(`abertas entre ${dataCurta(resumo.mais_antiga)} e ${dataCurta(resumo.mais_recente)}`);
+
+
+
+
+export function formatarRelatorio(summaryLocal: Resumo, query: Consulta): string {
+  const rowsLocal2: string[] = [];
+  rowsLocal2.push("Diagnóstico #2992 — demandas abertas derivadas de conversa arquivada");
+  rowsLocal2.push(`consulta sha256 ${query.sha256.slice(0, 16)}… · somente-leitura (transação read only)`);
+  rowsLocal2.push("");
+  rowsLocal2.push(`candidatas: ${summaryLocal.total} · organizações: ${summaryLocal.porOrganizacao.length}`);
+  if (summaryLocal.total > 0) {
+    rowsLocal2.push(`abertas entre ${dataShort(summaryLocal.mais_antiga)} e ${dataShort(summaryLocal.mais_recente)}`);
   }
-  linhas.push("");
+  rowsLocal2.push("");
   for (const categoria of CATEGORIAS) {
-    linhas.push(`  ${String(resumo.porCategoria[categoria]).padStart(6)}  ${ROTULO[categoria]}`);
+    rowsLocal2.push(`  ${String(summaryLocal.porCategoria[categoria]).padStart(6)}  ${LABEL[categoria]}`);
   }
-  if (resumo.porOrganizacao.length > 0) {
-    linhas.push("");
-    linhas.push("por organização:");
-    for (const organizacao of resumo.porOrganizacao) {
-      const partes = CATEGORIAS.filter((categoria) => organizacao.porCategoria[categoria] > 0).map(
-        (categoria) => `${categoria}=${organizacao.porCategoria[categoria]}`,
+  if (summaryLocal.porOrganizacao.length > 0) {
+    rowsLocal2.push("");
+    rowsLocal2.push("por organização:");
+    for (const organizationLocal of summaryLocal.porOrganizacao) {
+      const parts = CATEGORIAS.filter((categoria) => organizationLocal.porCategoria[categoria] > 0).map(
+        (categoria) => `${categoria}=${organizationLocal.porCategoria[categoria]}`,
       );
-      linhas.push(`  ${organizacao.organization_id}  ${partes.join(" ")}`);
+      rowsLocal2.push(`  ${organizationLocal.organization_id}  ${parts.join(" ")}`);
     }
   }
-  linhas.push("");
-  linhas.push("Nada foi escrito: o diagnóstico é read-only e este script não encerra, não apaga");
-  linhas.push("e não inventa desfecho. O destino das linhas é decisão de produto (#2992).");
-  return linhas.join("\n");
+  rowsLocal2.push("");
+  rowsLocal2.push("Nada foi escrito: o diagnóstico é read-only e este script não encerra, não apaga");
+  rowsLocal2.push("e não inventa desfecho. O destino das linhas é decisão de produto (#2992).");
+  return rowsLocal2.join("\n");
 }

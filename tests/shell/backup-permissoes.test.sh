@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
-# Prova de que o backup.sh guarda o que salva só para o dono: todo arquivo de
-# backup 600 e a pasta backups/ 700, QUALQUER que seja o umask de quem chama.
+# Proof that backup.sh keeps what it saves only for the owner: every 600
+# backup file and the backups/ 700 folder, WHATEVER the umask of the caller.
 #
 #   bash tests/shell/backup-permissoes.test.sh
 #
-# O defeito, medido numa VPS (PR 4, #2524): com umask 022 o dump do banco saía
-# 644 e a pasta 755; e a sessão do WhatsApp (waha-*.tgz) e os anexos dos
-# clientes (storage-*.tgz) saíam 644 MESMO com umask 077 — o `tar` deles roda
-# dentro de um contêiner alpine, que nasce com o umask PRÓPRIO (022) e não herda
-# o do host. A sessão do WhatsApp é o pareamento do número inteiro: quem a lê
-# fala em nome da empresa.
+# The defect, measured on a VPS (PR 4, #2524): with umask 022 the database
+# dump came out 644 and the folder 755; and the WhatsApp session (waha-*.tgz)
+# and client attachments (storage-*.tgz) output 644 EVEN with umask 077 —
+# their `tar` runs inside an alpine container, which is born with its OWN
+# umask (022) and does not inherit that of the host. The WhatsApp session is the
+# pairing of the whole number: whoever reads it speaks on behalf of the company.
 #
-# O dublê de docker reproduz a semântica que importa: EXECUTA o comando do
-# contêiner com umask 022 (o padrão de uma imagem alpine), com /data trocado
-# pela pasta montada. E RECUSA montagem gravável: o contêiner roda como root, e
-# o que ele grava numa pasta do host nasce root:root — quem roda o backup pelo
-# grupo docker, sem ser root, não lê o próprio snapshot (o `tar_tem_sessao` o
-# daria por vazio e o apagaria). O snapshot tem de sair pela saída padrão e
-# nascer no host, do umask e do dono de quem chamou. Nada aqui toca o docker de
-# verdade nem o stack do CRM.
+# docker's double reproduces the semantics that matter: EXECUTES the container
+# command with umask 022 (the default for an alpine image), with /data swapped
+# for the mounted folder. AND REFUSES writable mounting: the container runs as
+# root, and what it writes to a folder on the host is born root:root — whoever
+# runs the backup through the docker group, without being root, does not read the
+# snapshot itself (`tar_tem_sessao` would consider it empty and delete it). The
+# snapshot must go through standard output and be created on the host, from the
+# umask and owner of the caller. Nothing here really touches docker nor the CRM stack.
 set -uo pipefail
 unset COMPOSE_PROJECT_NAME
 
@@ -29,18 +29,18 @@ trap 'rm -rf "$WORK"' EXIT
 case "$WORK" in *"/data"*) echo "WORK ($WORK) colide com a troca de caminho do dublê" >&2; exit 2 ;; esac
 
 FAILS=0
-check() {  # check <descrição> <comando...>
+check() {  # check <description> <command...>
   if "${@:2}"; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; FAILS=$((FAILS + 1)); fi
 }
 modo() { stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1"; }
-modo_e() {  # modo_e <arquivo> <modo esperado>
+modo_e() {  # modo_e <file> <expected mode>
   local m; m="$(modo "$1")"
   [ "$m" = "$2" ] || { printf '    %s: esperado %s, veio %s\n' "${1##*/}" "$2" "$m"; return 1; }
 }
 tar_legivel() { tar -tzf "$1" >/dev/null; }
 nao_contem() { ! grep -qF -- "$2" "$1"; }
 
-# ── Dublê de docker ──────────────────────────────────────────────────────────
+# ── docker's test double ───────────────────────────── ─────────────────────────────
 export SESSOES="$WORK/volume-waha"
 mkdir -p "$WORK/bin" "$SESSOES/noweb"
 head -c 4096 /dev/urandom > "$SESSOES/noweb/waha.sqlite3"
@@ -88,7 +88,7 @@ STUB
 chmod +x "$WORK/bin/docker"
 PATH="$WORK/bin:$PATH"
 
-# Uma instalação single-server falsa: os três tipos de arquivo saem num backup só.
+# A false single-server installation: the three file types are output in a single backup.
 PROJ="$WORK/root/Deskcomm CRM, cliente"
 export STORAGE_DIR="$PROJ/.runtime/supabase/volumes/storage"
 mkdir -p "$STORAGE_DIR/stub"
@@ -99,7 +99,7 @@ printf '%s\n' 'SINGLE_SERVER="1"' 'SUPABASE_DB_URL="postgresql://postgres:x@supa
 for mascara in 022 077; do
   echo "backup.sh chamado com umask $mascara:"
   rm -rf "$PROJ/backups"
-  mkdir -p "$PROJ/backups"; chmod 755 "$PROJ/backups"   # a pasta que um backup antigo deixou
+  mkdir -p "$PROJ/backups"; chmod 755 "$PROJ/backups"   # the folder that an old backup left behind
   ( umask "$mascara"; cd "$PROJ" && bash "$KIT_DIR/backup.sh" ) > "$WORK/saida-$mascara.txt" 2>&1; rc=$?
   check "o backup termina bem" test "$rc" -eq 0
   [ "$rc" -eq 0 ] || sed 's/^/    | /' "$WORK/saida-$mascara.txt"
@@ -111,10 +111,10 @@ for mascara in 022 077; do
   done
 done
 
-# Pasta onde o `chmod` não pega (CIFS/NFS, BACKUP_DIR customizado): o backup é
-# o passo que o update.sh exige antes de mexer em produção, e abortar aqui
-# derrubaria a atualização inteira por causa do modo de uma PASTA — os arquivos
-# já nascem 600. O backup segue e avisa.
+# Folder where `chmod` does not handle (CIFS/NFS, BACKUP_DIR customized):
+# the backup is the step that update.sh requires before moving into
+# production, and aborting here would take down the entire update because of
+# the FOLDER mode — the files are already born 600. The backup follows and warns.
 echo "backup.sh numa pasta que não aceita chmod:"
 CHMOD_REAL="$(command -v chmod)"
 mkdir -p "$WORK/bin-chmod"
@@ -146,9 +146,9 @@ check 'Storage ausente: o backup não publica snapshot dos anexos' test -z "$(fi
 check 'Storage ausente: explica que o backup está incompleto' grep -qF 'this backup is NOT complete' "$WORK/saida-sem-storage.txt"
 check 'Storage ausente: não anuncia conclusão' nao_contem "$WORK/saida-sem-storage.txt" '✓ backup completed'
 
-# O outro backup do repositório: scripts/backup-db.sh (o "Backup diário" do
-# docs/deploy-selfhost) chama o pg_dump do host, e o dump seguia o umask de
-# quem chama — no cron, 022 → 644, pasta nova 755.
+# The other repository backup: scripts/backup-db.sh ("Backup diário"
+# from docs/deploy-selfhost) calls the host's pg_dump, and the dump
+# followed the caller's umask — in cron, 022 → 644, new folder 755.
 echo "scripts/backup-db.sh chamado com umask 022:"
 mkdir -p "$WORK/bin-pg"
 cat > "$WORK/bin-pg/pg_dump" <<'STUB'

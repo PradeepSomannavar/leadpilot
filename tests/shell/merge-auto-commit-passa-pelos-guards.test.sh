@@ -1,48 +1,48 @@
 #!/usr/bin/env bash
-# merge-auto-commit-passa-pelos-guards — prova do #1225.
+# merge-auto-commit-passes-guards — proof of #1225.
 #
-# merge-auto-commit-passa-pelos-guards — prova do #1225, depois da aposentadoria do
-# congelamento de `tests/invariants/**`.
+# merge-auto-commit-passes-guards — proof of #1225,
+# after the retirement of `tests/invariants/**`'s freeze.
 #
-# O QUE ESTE ARQUIVO MEDE
-# `loop/hooks/pre-commit` só roda quando existe um `git commit`. Um merge que resolve
-# SOZINHO não passa por `git commit`: o git cria o commit de merge e pronto. Sem a rota
-# `pre-merge-commit` o dispatcher dos guards (validate-features, check-migration-triple,
-# guard-invariants) nunca era consultado — e o defeito medido no #1225 era um
-# `git merge -X theirs origin/main` que descartava, em SILÊNCIO, o fortalecimento que a
-# branch tinha feito num invariante.
+# WHAT THIS FILE MEASURE `loop/hooks/pre-commit` only runs when there is
+# a `git commit`. A merge that resolves ALONE does not go through `git
+# commit`: git creates the merge commit and that's it. Without the
+# `pre-merge-commit` route, the guards dispatcher (validate-features,
+# check-migration-triple, guard-invariants) was never consulted — and the
+# defect measured in #1225 was a `git merge -X theirs origin/main` that
+# SILENTLY discarded the strengthening that the branch had made to an invariant.
 #
-# O que mudou, e por que este arquivo não sumiu junto: com o fim do épico o congelamento
-# foi aposentado (`M` é manutenção de teste — ver `loop/hooks/guard-invariants.sh`), então
-# aquele descarte deixou de ser dano. O que continua sendo dano é a DELEÇÃO: apagar o
-# invariante que a `main` tem tira o teste do gate sem ninguém decidir nada. A rota do
-# #1225 e a regra que sobrou são medidas aqui, pelo CAMINHO DE PRODUÇÃO (`git merge` de
-# verdade, com o hook que o git consulta e `core.hooksPath` armado), nunca chamando um
-# `.sh` na mão: chamar o arquivo mede a FUNÇÃO; o que decide é o SISTEMA.
+# What changed, and why this file didn't disappear with it: with the end of the epic,
+# the freeze was removed (`M` is test maintenance — see
+# `loop/hooks/guard-invariants.sh`), so that discard is no longer damage. What remains damage
+# is DELETION: deleting the invariant that `main` has takes the test out of the gate without
+# anyone deciding anything. The #1225 route and the remaining rule are measured here, by the
+# PRODUCTION PATH (real `git merge`, with the hook that git consults and `core.hooksPath` armed),
+# never calling a `.sh` by hand: calling the file measures the FUNCTION; What decides is the SYSTEM.
 #
-# CASOS
-#   ROTA-PREMISSA  sonda de causa: no `pre-merge-commit` o git NÃO escreveu MERGE_HEAD e o
-#       commit de merge foi feito por ela — é o hook que o git chama, não um `.sh` na mão.
-#   M1   o merge que só traz a REESCRITA da main PASSA (era o dano do #1225; hoje `M` é
-#       livre, e o caso garante que ninguém "conserta" o hook religando a barreira).
-#   M2   CONTROLE NEGATIVO: um merge que não encosta em nada guardado segue passando. É o
-#       que separa "barramento" de "bloqueio de todo merge".
-#   M-DEL  a DELEÇÃO introduzida na RESOLUÇÃO do merge (o invariante que a main mantém
-#       apagado de carona no commit da resolução) é RECUSADA, e o HEAD fica parado — o
-#       caminho realista de um invariante incômodo sair do gate.
-#   M-VÁLVULA  a mesma deleção, com `DESKCOMM_GOV_INVARIANTS_EDIT=1`: passa.
-#   M4   o sinal do outro lado é FORJÁVEL (`GITHEAD_*` é variável de ambiente e MERGE_HEAD
-#       se escreve à mão): um commit COMUM que apaga o invariante com o sinal apontado para
-#       a main continua RECUSADO — sinal nenhum lava uma deleção.
+# ROUTE-PRESSION CASES cause probe: in `pre-merge-commit` git did NOT write
+#   MERGE_HEAD and the merge commit was made by it — it is the hook that git
+#       calls, not a `.sh` in hand. M1 the merge that only brings the REWRITING of
+#   the main PASSES (it was the damage of #1225; today `M` is free, and the
+#       case guarantees that no one "conserta" will hook it by reconnecting the
+#   barrier). M2 NEGATIVE CONTROL: a merge that does not touch anything guarded
+#       continues to pass. It's what separates "barramento" from "bloqueio de todo
+#   merge". M-DEL the DELETION introduced in the merge RESOLUTION (the invariant
+#       that main keeps hitchhiking in the resolution commit) is REFUSED, and the
+#       HEAD is stopped — the realistic way for a nuisance invariant to leave the
+#   gate. M-VALVE the same deletion, with `DESKCOMM_GOV_INVARIANTS_EDIT=1`:
+#   passes. M4 the sign on the other side is FORJABLE (`GITHEAD_*` is an environment
+#       variable and MERGE_HEAD is written by hand): a COMMON commit that deletes the
+#       invariant with the sign pointed to main remains REFUSED — no sign washes a deletion.
 #
-# Controle de vivacidade: M-DEL e M4 ficam VERDES (a recusa some) com `main_tem` desligado
-# no hook; M-DEL também fica verde com o `loop/hooks/pre-merge-commit` fora do caminho.
-# M2 continua verde sempre: mede o outro lado, que o hook não barra.
+# Liveness control: M-DEL and M4 turn GREEN (the refusal disappears) with `main_tem`
+# turned off on the hook; M-DEL also turns green with `loop/hooks/pre-merge-commit` out of
+# the way. M2 always remains green: it measures the other side, which the hook does not cover.
 #
-# ⚠️ Nenhum número de casos escrito aqui, de propósito: contagem em prosa envelhece a cada
-# caso novo e ninguém a revisa. Quem precisa do número RODA o arquivo — o rodapé o imprime.
+# ⚠️ No case numbers written here, on purpose: prose counting gets old with each new
+# case and no one reviews it. Whoever needs the number RUNS the file — the footer prints it.
 #
-# Nada aqui escreve no seu clone: todo repositório nasce em "$TMP" (mktemp) e some no trap.
+# Nothing here writes to your clone: every repository is born in "$TMP" (mktemp) and disappears in the trap.
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -52,25 +52,25 @@ falhas=0; casos=0
 ok()   { casos=$((casos+1)); printf '  ✓ %s\n' "$1"; }
 falha(){ casos=$((casos+1)); falhas=$((falhas+1)); printf '  ✗ %s\n     %s\n' "$1" "${2:-}"; }
 assert_exit() { if [ "$1" = "$2" ]; then ok "$3"; else falha "$3" "exit esperado $2, veio $1"; fi; }
-# a asserção do DEFEITO: a rota tem de ser RECUSADA. Vem com a razão junto justamente para
-# não virar um "!= 0" silencioso no dia em que a recusa passar a vir de outro lugar.
+# the DEFECT assertion: the route must be REFUSED. It comes with reason precisely so it
+# doesn't turn into a silent "!= 0" the day the refusal starts to come from somewhere else.
 assert_recusa() { if [ "$1" != "0" ]; then ok "$2"; else falha "$2" "exit veio 0: a rota auto-commita e ninguém a barrou"; fi; }
 assert_contains() { if grep -qF -- "$2" <<<"$1"; then ok "$3"; else falha "$3" "esperava conter '$2'; saída: $(head -c 400 <<<"$1")"; fi; }
 assert_igual() { if [ "$1" = "$2" ]; then ok "$3"; else falha "$3" "$1 != $2"; fi; }
 pais_de()  { git -C "$1" show -s --format=%P HEAD | wc -w | tr -d ' '; }
 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-# Isolamento de config: arquivo VAZIO de verdade, e não /dev/null — há runner em que o git
-# tenta LER /dev/null como arquivo de config e morre com "bad config line 1 in file /dev/null"
-# (medido: o mesmo arquivo passa no meu shell e falhava no runner do job). Arquivo vazio é
-# determinístico em qualquer ambiente e é o que o CI também aceita.
+# Config isolation: real EMPTY file, not /dev/null — there is a runner where git
+# tries to READ /dev/null as a config file and dies with "bad config line 1 in file
+# /dev/null" (measured: the same file passes in my shell and failed in the job
+# runner). Empty file is deterministic in any environment and is what CI also accepts.
 CONF_VAZIO="$TMP/gitconfig-vazio"; : > "$CONF_VAZIO"
 export GIT_CONFIG_GLOBAL="$CONF_VAZIO" GIT_CONFIG_SYSTEM="$CONF_VAZIO"
 export HOME="$TMP/home"; mkdir -p "$HOME"
-# ── isolamento do git: nada aqui escreve fora de "$TMP" ─────────────────────────────
-# Mesmo tripé do irmão hooks-nao-acusam-a-main.test.sh (o .git/config do checkout de quem
-# roda a suíte já foi assinado por um `git -C` que vazou): ambiente local do git zerado,
-# descoberta de repositório presa em "$TMP", identidade por AMBIENTE (nenhum caso mede autor).
+# ── git isolation: nothing here writes outside of "$TMP" ─────────────────────────────
+# Same tripod as brother hooks-nao-acusam-a-main.test.sh (the .git/config in the checkout of
+# those who run the suite was already signed by a leaked `git -C`): local git environment zeroed,
+# repository discovery stuck at "$TMP", identity by ENVIRONMENT (no case measures author).
 unset $(git rev-parse --local-env-vars)
 export GIT_CEILING_DIRECTORIES="$TMP"
 export GIT_AUTHOR_NAME="Teste" GIT_AUTHOR_EMAIL="teste@exemplo.invalid"
@@ -80,25 +80,25 @@ unset DESKCOMM_GOV_INVARIANTS_EDIT DESKCOMM_GOV_PLAN_EDIT DESKCOMM_GOV_MIGRATION
 INV=tests/invariants/exemplo-congelado.test.ts
 commitar() { git -C "$1" add -A >/dev/null && git -C "$1" commit -q --no-verify -m "$2"; }
 
-# O invariante tem TRÊS slots separados por linhas de contexto — premissa de MEDIÇÃO, não
-# estética: é o que deixa o 3-way do git resolver o arquivo SOZINHO quando os dois lados mexem
-# em slots DIFERENTES, e CONFLITAR quando mexem no MESMO slot (M1, onde o `-X theirs` descarta
-# o lado da branch em silêncio). Os três parâmetros são OBRIGATÓRIOS (comparência de default
-# por parâmetro vazio já confundiu esta medição uma vez: a main "mexeu" sem mexer).
+# The invariant has THREE slots separated by context lines — premise of MEASUREMENT, not
+# aesthetics: this is what lets git's 3-way resolve the file ALONE when both sides move in
+# DIFFERENT slots, and CONFLICT when they move in the SAME slot (M1, where `-X theirs` discards
+# the side of the branch silently). The three parameters are MANDATORY (default appearance due to
+# an empty parameter has already confused this measurement once: the main "mexeu" without changing).
 SLOT_BRANCH='  // slot-branch'
 SLOT_MAIN='  // slot-main'
 SLOT_LIVRE='  // slot-livre'
 inv() { printf 'import { it } from "vitest";\nit("MARCADOR-BASE-A", () => {});\n%s\nit("MARCADOR-BASE-B", () => {});\n%s\nit("MARCADOR-BASE-C", () => {});\n%s\n' "$1" "$2" "$3"; }
 MARCA_BRANCH='it("MARCADOR-BRANCH", () => {});'
 MARCA_MAIN='it("MARCADOR-MAIN", () => {});'
-# sonda de CONSEQUÊNCIA: o marcador DAQUELE lado no HEAD. Nunca contagem — a versão da main
-# também tem asserções, então contar prova que nada sumiu do total, não que não sumiu a DELE.
+# CONSEQUENCE probe: the THAT side marker on the HEAD. Never count — the main version also has
+# assertions, so counting proves that nothing disappeared from the total, not that HIS did not disappear.
 tem_marcador() { git -C "$1" show "HEAD:$2" 2>/dev/null | grep -qF "MARCADOR-$3"; }
 
-# ── as DUAS "mains" do cenário ──────────────────────────────────────────────────────
-# principal: a main REESCREVE o slot do invariante que a branch vai editar (M1) e que a
-# branch nem toca (M1). principal_limpo: a main só mexe em README/src — é o que permite ao
-# CONTROLE NEGATIVO (M2) medir um merge que não encosta em invariante nenhum.
+# ── the TWO "mains" of the scenario ─────────────────────────── ───────────────────────────
+# main: main REWRITES the invariant slot that the branch will edit (M1) and that the
+# branch does not even touch (M1). principal_limpo: main only changes README/src — this is
+# what allows the NEGATIVE CONTROL (M2) to measure a merge that does not touch any invariant.
 principal="$TMP/principal"; mkdir -p "$principal/tests/invariants" "$principal/src"
 git -C "$principal" init -q -b main
 inv "$SLOT_BRANCH" "$SLOT_MAIN" "$SLOT_LIVRE" > "$principal/$INV"
@@ -121,9 +121,9 @@ printf 'export const daMain = 1;\n' > "$principal_limpo/src/da-main.ts"
 commitar "$principal_limpo" "a main mexe no README e em src (nada congelado)"
 PONTA_LIMPA=$(git -C "$principal_limpo" rev-parse HEAD)
 
-# ── armar um clone com os hooks de PRODUÇÃO do diretório de origem ───────────────────
-# $1 destino, $2 repo principal, $3 commit-base. Copia TUDO que existe em loop/hooks (não
-# uma lista fixa): um arquivo novo que entre na rota passa a ser exercido aqui sozinho.
+# ── arm a clone with the PRODUCTION hooks from the source directory ───────────────────
+# $1 destination, $2 upstream repo, $3 base commit. Copies EVERYTHING in loop/hooks (not
+# a fixed list): a new file that enters the route starts to be exercised here alone.
 armar() {
   rm -rf "$1"; git clone -q "$2" "$1" >/dev/null 2>&1
   mkdir -p "$1/loop/hooks"
@@ -132,9 +132,9 @@ armar() {
   git -C "$1" config core.hooksPath loop/hooks
   git -C "$1" checkout -q -B trabalho "$3"
 }
-# o CAMINHO DE PRODUÇÃO do merge: `git merge` de verdade, sem pipe (exit code depois de pipe
-# é o do último comando do pipe, e um `| tail` imprime sucesso sobre uma recusa) e sem
-# --no-verify. $1 dir, $2 env da válvula ("" = nenhuma), $3.. = argumentos do merge.
+# the merge PRODUCTION PATH: real `git merge`, without pipe (exit code after pipe
+# is that of the last pipe command, and a `| tail` prints success over a refusal)
+# and without --no-verify. $1 dir, $2 valve env ("" = none), $3.. = merge arguments.
 merge_auto() {
   local d=$1 val=${2:-} saida rc; shift 2
   saida=$( cd "$d" && env ${val:+$val} git merge "$@" 2>&1 ); rc=$?
@@ -145,10 +145,10 @@ saida_de() { sed '/^__EXIT__/d' <<<"$1"; }
 
 printf '\nmerge-auto-commit-passa-pelos-guards — #1225 (congelamento aposentado)\n'
 
-# ── ROTA-PREMISSA · o git NÃO escreve MERGE_HEAD quando chama pre-merge-commit ───────
-# Sonda de causa, e não prosa: o hook que o git chama no auto-commit é este, e ele enxerga
-# o estado SEM o MERGE_HEAD — o que importa para qualquer guard que um dia volte a julgar
-# procedência. Se um dia o git passar a escrevê-lo, esta premissa cai e quem a ler sabe.
+# ── PREMISE-ROUTE · git DOES NOT write MERGE_HEAD when calling pre-merge-commit ───────
+# Cause probe, not prose: the hook that git calls in auto-commit is this, and it sees the state
+# WITHOUT the MERGE_HEAD — which is important for any guard who one day returns to judge the
+# origin. If one day git starts writing it, this premise falls apart and whoever reads it will know.
 m3p="$TMP/m3p"; armar "$m3p" "$principal_limpo" "$BASE_LIMPO"
 cat > "$m3p/loop/hooks/pre-merge-commit" <<'SONDA'
 #!/usr/bin/env bash
@@ -168,11 +168,11 @@ assert_contains "$(cat "$SONDA_SAIDA" 2>/dev/null)" "MERGE_HEAD=AUSENTE" "ROTA-P
 assert_contains "$(cat "$SONDA_SAIDA" 2>/dev/null)" "ORIG_HEAD=" "ROTA-PREMISSA: a sonda rodou mesmo (ORIG_HEAD presente)"
 assert_igual "$(pais_de "$m3p")" "2" "ROTA-PREMISSA: e o commit de merge foi feito por ela"
 
-# ── M1 · o merge que só traz a REESCRITA da main PASSA ───────────────────────────────
-# Era o dano do #1225 (o `-X theirs` descartava o fortalecimento da branch). Com o
-# congelamento aposentado isso não é dano: `M` saiu do hook. O caso existe para que a
-# aposentadoria não seja desfeita por engano — e mede pelo caminho de produção, com a rota
-# armada, o merge feito de fato e a versão da main no HEAD.
+# ── M1 · the merge that only brings the REWRITING of the main PASSES ───────────────────────────────
+# It was the damage from #1225 (`-X theirs` ruled out strengthening the branch).
+# With the freeze removed this is no damage: `M` is off the hook. The case exists
+# so that the retirement is not undone by mistake — and measures the production
+# path, with the route armed, the merge actually done and the version of main in HEAD.
 m="$TMP/m"; armar "$m" "$principal" "$BASE"
 printf 'só trabalho meu\n' > "$m/meu-trabalho.txt"
 commitar "$m" "commit próprio, sem encostar no invariante"
@@ -181,11 +181,11 @@ assert_exit "$(exit_de "$r")" 0 "M1: merge que só traz a reescrita do invariant
 assert_igual "$(pais_de "$m")" "2" "M1: e o commit resultante é um MERGE de verdade (2 pais)"
 assert_contains "$(git -C "$m" show "HEAD:$INV")" "MARCADOR-MAIN" "M1: e a versão da main está no HEAD"
 
-# ── M-DEL · a DELEÇÃO introduzida na RESOLUÇÃO do merge: RECUSADA, HEAD parado ───────
-# A montagem é a forma realista: a branch conflita no README, a main reescreveu o invariante
-# e NÃO o apagou, e quem resolve apaga o invariante de carona no commit da resolução. É o
-# caminho em que um invariante incômodo sai do gate sem ninguém decidir nada — e o único
-# tipo de dano que sobrou nesta família de guardas.
+# ── M-DEL · the DELETION introduced in the merge RESOLUTION: REFUSED, HEAD stopped ───────
+# Assembly is the realistic way: the branch conflicts in the README, main rewrote the
+# invariant and did NOT delete it, and whoever resolves it deletes the piggyback invariant in
+# the resolution commit. It's the path in which an uncomfortable invariant leaves the gate
+# without anyone deciding anything — and the only kind of damage left in this family of guards.
 md="$TMP/md"; armar "$md" "$principal" "$BASE"
 printf 'ponta da BRANCH\n' > "$md/README.md"; commitar "$md" "a branch reescreve o README"
 git -C "$md" merge --no-edit origin/main >/dev/null 2>&1 || true
@@ -193,7 +193,7 @@ if [ -n "$(git -C "$md" rev-parse -q --verify MERGE_HEAD)" ]; then ok "M-DEL: o 
 else falha "M-DEL: o merge conflitou de verdade" "sem MERGE_HEAD: o caso não mede resolução"; fi
 SHA_MD=$(git -C "$md" rev-parse HEAD)
 printf 'resolvido\n' > "$md/README.md"; git -C "$md" add README.md
-# `-f` porque o lado da main deixou o arquivo MODIFICADO no índice do merge.
+# `-f` because the main side left the MODIFIED file in the merge index.
 git -C "$md" rm -qf "$INV"
 if git -C "$md" diff --cached --name-status | grep -q "^D	$INV$"; then ok "M-DEL: a resolução deixa um D no índice (a premissa do caso)"
 else falha "M-DEL: a resolução deixa um D no índice" "name-status: $(git -C "$md" diff --cached --name-status | tr '\n' ' ')"; fi
@@ -204,7 +204,7 @@ assert_igual "$(git -C "$md" rev-parse HEAD)" "$SHA_MD" "M-DEL: e o HEAD ficou P
 if [ -n "$(git -C "$md" rev-parse -q --verify "HEAD:$INV")" ]; then ok "M-DEL: e o invariante continua no HEAD (a consequência, não só o exit)"
 else falha "M-DEL: o invariante continua no HEAD" "sumiu do HEAD"; fi
 
-# ── M-VÁLVULA · a mesma deleção, com a saída declarada ───────────────────────────────
+# ── M-VALVE · the same deletion, with the declared output ───────────────────────────────
 mv="$TMP/mv"; armar "$mv" "$principal" "$BASE"
 printf 'ponta da BRANCH\n' > "$mv/README.md"; commitar "$mv" "a branch reescreve o README"
 git -C "$mv" merge --no-edit origin/main >/dev/null 2>&1 || true
@@ -216,10 +216,10 @@ assert_igual "$(pais_de "$mv")" "2" "M-VÁLVULA: e o merge foi concluído (2 pai
 if [ -z "$(git -C "$mv" rev-parse -q --verify "HEAD:$INV")" ]; then ok "M-VÁLVULA: e o invariante saiu do HEAD, como pedido"
 else falha "M-VÁLVULA: o invariante saiu do HEAD" "segue lá"; fi
 
-# ── M4 · o sinal do outro lado não LAVA uma deleção ─────────────────────────────────
-# `GITHEAD_<sha>` é variável de ambiente: quem commita a escreve. Um `git commit` COMUM
-# (sem merge) que apaga o invariante com o sinal apontando para a main tem de ser recusado
-# como qualquer deleção — a régua é o que a main TEM, não o sinal que a sessão apresenta.
+# ── M4 · the signal on the other side does not WASH a deletion ─────────────────────────────────
+# `GITHEAD_<sha>` is an environment variable: the committer writes it. A COMMON `git commit`
+# (without merge) that deletes the invariant with the signal pointing to main must be rejected like
+# any deletion — the measurement criterion is what main HAS, not the signal that the session presents.
 m4="$TMP/m4"; armar "$m4" "$principal" "$BASE"
 git -C "$m4" rm -q "$INV"
 SHA_M4=$(git -C "$m4" rev-parse HEAD)

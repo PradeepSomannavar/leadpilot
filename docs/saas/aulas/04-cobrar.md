@@ -1,38 +1,38 @@
-# Aula 4 · Cobrar: planos, Stripe ou Asaas, régua
+# Class 4 · Charge: plans, Stripe or Asaas, ruler
 
-**Entrega:** a cobrança ligada, um provedor conectado em modo de teste, um plano criado e uma
-compra de teste concluída.
-**Guia de referência:** [`../cobranca.md`](../cobranca.md).
+**Delivery:** billing connected, a provider connected in test mode, a plan created and a
+Trial purchase completed.
+**Reference guide:** [`../cobranca.md`](../cobranca.md).
 
-## Preparar antes de gravar
+## Prepare before recording
 
-- A Aula 3 concluída, com o envio de e-mail configurado.
-- Conta na Stripe **ou** conta de sandbox no Asaas. Grave os dois caminhos em partes separadas
-  se o seu público usa os dois.
-- Uma empresa de teste, com outro e-mail seu.
+- Class 3 completed, with email sending configured.
+- Account at Stripe **or** sandbox account at Asaas. Record the two paths in separate parts
+if your audience uses both.
+- A testing company, with another email from you.
 
 ## Cenas
 
-1. **Stripe ou Asaas:** a tabela do guia. Pix e boleto → Asaas; cartão no automático → Stripe.
-2. **Ligar** em Recursos opcionais › Cobrança dos seus clientes. As empresas antigas ficam
+1. **Stripe or Asaas:** the guide table. Pix and bank slip → Asaas; card in automatic → Stripe.
+2. **Turn on** in Optional features › Billing your customers. Old companies remain
    isentas.
-3. **Conectar** com a chave de **teste** (borrada na tela) e ler o selo MODO DE TESTE.
-4. **Criar o plano** e marcar **Usar no cadastro**.
-5. **A régua:** a tolerância e a linha do tempo da tela.
-6. **A compra de teste** como o cliente: Stripe com o cartão `4242 4242 4242 4242`; Asaas com
-   CPF ou CNPJ, **Abrir a fatura** e **Já paguei**.
-7. **Publicar**: trocar pela chave de produção (não grave a chave), o aviso de quem assinou em
-   teste e o **Publicar mesmo assim**.
-8. **Dar prazo e isentar** no card Cobrança da empresa.
+3. **Connect** with the **test** key (blurred on the screen) and read the TEST MODE seal.
+4. **Create the plan** and mark **Use when registering**.
+5. **The ruler:** the screen tolerance and timeline.
+6. **Test purchase** as the customer: Stripe with card `4242 4242 4242 4242`; Asaas with
+CPF or CNPJ, **Open the invoice** and **I have already paid**.
+7. **Publish**: exchange for the production key (do not save the key), the notice of who signed in
+test and **Publish anyway**.
+8. **Give deadline and exempt** on the company's Billing card.
 
-## O erro que vale mostrar
+## The error worth showing
 
-Esquecer o **Usar no cadastro**: quem se cadastra sozinho não ganha teste grátis nem tem o que
+Forget about **Use when registering**: those who register alone do not get a free trial or have anything to do with it.
 assinar.
 
-## Tarefa do aluno
+## Student task
 
-A compra de teste concluída **antes de publicar**: com a Stripe e teste grátis, a empresa fica em
-"Teste grátis" com a primeira cobrança agendada ("Tudo certo: a primeira cobrança sai no fim do
-teste grátis."); com o Asaas, "Em dia" depois do pagamento de teste. Publicar devolve as
-assinaturas de teste ao teste grátis, então o print vem antes da cena 7.
+Trial purchase completed **before publishing**: with Stripe and free trial, the company is in
+"Free trial" with the first scheduled charge ("Everything's fine: the first charge comes out at the end of the
+free trial."); with Asaas, "Up to date" after trial payment. Publish returns the
+trial subscriptions to the free trial, so the screenshot comes before scene 7.

@@ -1,7 +1,4 @@
-/**
- * Adapter fino que pluga `aplicaGatilhoDeEtapa` (lib/followup/gatilho-etapa.ts)
- * no dispatcher genérico do `event_log` — mesmo padrão de …
- */
+
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { avisarSequenciaParada } from "@/lib/automation/parada-no-assistido";
@@ -38,11 +35,11 @@ export const followupGatilhoEtapaHandler: EventHandler = {
       }
       return {
         consumer_key: FOLLOWUP_GATILHO_ETAPA_HANDLER_KEY,
-        // `ok` DESCARTA o `detail` (lib/event-log/drain.ts): só o de `skipped`
-        // sobrevive na linha do event_log.
+
+
         status: summary.matched && summary.enrolled > 0 ? "ok" : "skipped",
-        // `sem_contato` vai no detail de propósito: é o desfecho em que o
-        // gatilho estava armado e mesmo assim ninguém foi enrollado.
+
+
         detail:
           `armados=${summary.pointers_armados} enrolled=${summary.enrolled} ` +
           `origem_obsoleta=${summary.skipped_stale_origin ?? 0} ja_vivo=${summary.skipped_existing} gate=${summary.pointers_barrados_pelo_gate} ` +

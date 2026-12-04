@@ -8,44 +8,44 @@ import { describe, expect, it } from "vitest";
 import { EXTENSION_CAPABILITIES, EXTENSION_PERMISSIONS } from "@/lib/extensions/capacidades";
 
 const CATALOG_PY = join(__dirname, "..", "..", "experiments", "extensoes", "catalog", "catalog.py");
-const fonte = readFileSync(CATALOG_PY, "utf8");
+const source = readFileSync(CATALOG_PY, "utf8");
 
-/** Lê uma lista literal de strings do Python — `NOME = [ "a", "b" ]`. */
-function listaPython(nome: string): string[] {
-  const bloco = new RegExp(`^${nome}\\s*=\\s*\\[([\\s\\S]*?)\\]`, "m").exec(fonte);
-  if (!bloco) throw new Error(`${nome} não encontrada em catalog.py`);
-  return [...bloco[1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1] as string);
+
+function listPython(name: string): string[] {
+  const block = new RegExp(`^${name}\\s*=\\s*\\[([\\s\\S]*?)\\]`, "m").exec(source);
+  if (!block) throw new Error(`${name} não encontrada em catalog.py`);
+  return [...block[1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1] as string);
 }
 
-describe("o catálogo de ensaio espelha o vocabulário do host", () => {
-  it("as permissões são as mesmas, na mesma ordem", () => {
-    expect(listaPython("PERMISSOES")).toEqual([...EXTENSION_PERMISSIONS]);
+describe("the essay catalog mirrors the host's vocabulary", () => {
+  it("the permissions are the same, in the same order", () => {
+    expect(listPython("PERMISSOES")).toEqual([...EXTENSION_PERMISSIONS]);
   });
 
-  it("as capacidades são as mesmas, na mesma ordem", () => {
-    expect(listaPython("CAPACIDADES")).toEqual([...EXTENSION_CAPABILITIES]);
+  it("the capabilities are the same, in the same order", () => {
+    expect(listPython("CAPACIDADES")).toEqual([...EXTENSION_CAPABILITIES]);
   });
 
-  it("a versão do host da bancada é a que o manifesto aceita", () => {
-    const declarada = /^HOST_API_ATUAL\s*=\s*(\d+)/m.exec(fonte)?.[1];
+  it("the version of the bench host is what the manifest accepts", () => {
+    const declarada = /^HOST_API_ATUAL\s*=\s*(\d+)/m.exec(source)?.[1];
     expect(declarada, "HOST_API_ATUAL ausente em catalog.py").toBeDefined();
-    // A fonte é o manifesto: um pacote com {min:1,max:N} tem de ser compatível com este host.
-    const manifesto = readFileSync(
+
+    const manifest = readFileSync(
       join(__dirname, "..", "..", "lib", "extensions", "manifest.ts"),
       "utf8",
     );
-    const host = /HOST_API_VERSION\s*=\s*(\d+)/.exec(manifesto)?.[1];
+    const host = /HOST_API_VERSION\s*=\s*(\d+)/.exec(manifest)?.[1];
     expect(declarada).toBe(host);
   });
 
-  it("a bancada não guarda mais o valor fixo do contrato v1", () => {
-    // A forma exata que travou o E2E: comparação com a lista literal de um elemento.
-    expect(fonte).not.toContain('!= ["navigation.tasks"]');
-    expect(fonte).not.toContain('!= "tasks.open"');
+  it("the bench no longer keeps the fixed value of the contract v1", () => {
+
+    expect(source).not.toContain('!= ["navigation.tasks"]');
+    expect(source).not.toContain('!= "tasks.open"');
   });
 
-  it("aceita, de fato, um pacote que usa porta nova — prova de efeito, não de forma", () => {
-    const pacote = {
+  it("actually accepts a packet that uses the new port — proof of effect, not proof of", () => {
+    const packageValue = {
       format_version: 1,
       profile: "declarative",
       publisher: "laboratorio-local",
@@ -76,27 +76,27 @@ describe("o catálogo de ensaio espelha o vocabulário do host", () => {
         ],
       },
     };
-    const arquivo = join(tmpdir(), `pacote-porta-nova-${process.pid}.json`);
-    writeFileSync(arquivo, JSON.stringify(pacote));
+    const file = join(tmpdir(), `pacote-porta-nova-${process.pid}.json`);
+    writeFileSync(file, JSON.stringify(packageValue));
     try {
-      // `catalog.py` não tem subcomando de validação isolada (quem valida é o `publish`, que
-      // exige banco). Chamamos a função real do módulo — é o mesmo código que o `publish` usa.
+
+
       const script = [
         "import importlib.util, json, sys, pathlib",
         `spec = importlib.util.spec_from_file_location("catalogo", ${JSON.stringify(CATALOG_PY)})`,
         "mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)",
-        `mod.validate_manifest(json.loads(pathlib.Path(${JSON.stringify(arquivo)}).read_text()))`,
+        `mod.validate_manifest(json.loads(pathlib.Path(${JSON.stringify(file)}).read_text()))`,
       ].join("\n");
-      const saida = spawnSync("python3", ["-c", script], { encoding: "utf8" });
-      // Controle positivo: se o comando nem existir, `status` é diferente de 0 por outro
-      // motivo, e um teste que só olhasse "status !== 0" leria isso como recusa legítima.
-      expect(saida.error, "python3 indisponível: o caso não mediu nada").toBeUndefined();
+      const output = spawnSync("python3", ["-c", script], { encoding: "utf8" });
+
+
+      expect(output.error, "python3 indisponível: o caso não mediu nada").toBeUndefined();
       expect(
-        saida.status,
-        `bancada recusou porta nova:\n${saida.stdout}\n${saida.stderr}`,
+        output.status,
+        `bancada recusou porta nova:\n${output.stdout}\n${output.stderr}`,
       ).toBe(0);
     } finally {
-      rmSync(arquivo, { force: true });
+      rmSync(file, { force: true });
     }
   });
 });

@@ -17,29 +17,29 @@ const pool = new pg.Pool({
 const ORG = "cca10426-0000-4000-8000-000000000001";
 
 let seq = 0;
-function proximoId(): string {
+function nextId(): string {
   seq += 1;
   return `cca10426-0000-4000-8000-${String(seq).padStart(12, "0")}`;
 }
 
-async function criarSessao(nome: string): Promise<string> {
-  const session = proximoId();
+async function createSession(name: string): Promise<string> {
+  const session = nextId();
   await pool.query(
     `insert into channel_sessions (id, organization_id, waha_session_name, status, webhook_secret_encrypted)
      values ($1, $2, $3, 'WORKING', '\\x00'::bytea)`,
-    [session, ORG, `jev-pausa-${nome}`],
+    [session, ORG, `jev-pausa-${name}`],
   );
   return session;
 }
 
-/** Um agente publicado no número `sessionId` — e, se `pausado`, pausado como a tela pausa. */
-async function criarAgente(sessionId: string, nome: string, pausado: boolean): Promise<string> {
-  const agent = proximoId();
-  const version = proximoId();
+
+async function createAgent(sessionId: string, name: string, paused: boolean): Promise<string> {
+  const agent = nextId();
+  const version = nextId();
   await pool.query(
     `insert into ai_agents (id, organization_id, name, system_prompt, kind)
      values ($1, $2, $3, 'você é um atendente', 'mcp_agent')`,
-    [agent, ORG, `Agente Pausa ${nome}`],
+    [agent, ORG, `Agente Pausa ${name}`],
   );
   await pool.query(
     `insert into ai_agent_versions (id, organization_id, agent_id, version_number, system_prompt,
@@ -48,8 +48,8 @@ async function criarAgente(sessionId: string, nome: string, pausado: boolean): P
     [version, ORG, agent, sessionId],
   );
   await pool.query(`update ai_agents set published_version_id = $1 where id = $2`, [version, agent]);
-  if (pausado) {
-    // O que a tela grava ao pausar — e só isso.
+  if (paused) {
+
     await pool.query(`update ai_agents set paused_at = now(), updated_at = now() where id = $1 and organization_id = $2`, [
       agent,
       ORG,
@@ -58,24 +58,24 @@ async function criarAgente(sessionId: string, nome: string, pausado: boolean): P
   return agent;
 }
 
-async function criarRouter(sessionId: string, opts: { fallback?: string; membros?: string[] }): Promise<void> {
-  const router = proximoId();
+async function createRouter(sessionId: string, opts: { fallback?: string; membros?: string[] }): Promise<void> {
+  const router = nextId();
   await pool.query(
     `insert into ai_routers (id, organization_id, name, channel_session_id, is_active, fallback_agent_id)
      values ($1, $2, 'Roteador Pausa', $3, true, $4)`,
     [router, ORG, sessionId, opts.fallback ?? null],
   );
-  for (const [i, membro] of (opts.membros ?? []).entries()) {
+  for (const [i, member] of (opts.membros ?? []).entries()) {
     await pool.query(
       `insert into ai_router_members (organization_id, router_id, agent_id, intent_name, intent_description)
        values ($1, $2, $3, $4, 'dúvidas')`,
-      [ORG, router, membro, `intencao-${i}`],
+      [ORG, router, member, `intencao-${i}`],
     );
   }
 }
 
-/** O que o worker do Jev pergunta, e o que o dreno pergunta, sobre o número. */
-async function responder(sessionId: string): Promise<{ doJev: boolean | null; doDreno: boolean | null }> {
+
+async function respond(sessionId: string): Promise<{ doJev: boolean | null; doDreno: boolean | null }> {
   return {
     doJev: await haQuemAtendaASessao(pool, ORG, sessionId, { ignorarPausados: true }),
     doDreno: await haQuemAtendaASessao(pool, ORG, sessionId),
@@ -95,48 +95,48 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("há quem atenda NÃO PAUSADO? — o portão que o worker do Jev pede", () => {
-  it("o agente do número pausado pela tela: a versão segue publicada, e o Jev não é perguntado", async () => {
-    const s = await criarSessao("agente");
-    const agente = await criarAgente(s, "agente", true);
+describe("Is there anyone who answers UNPAUSED? — the gate that Jev's worker asks for", () => {
+  it("the agent in the number paused on the screen: the version remains published, and Jev is not asked", async () => {
+    const s = await createSession("agente");
+    const agentLocal = await createAgent(s, "agente", true);
     const { rows } = await pool.query<{ publicado: boolean; pausado: boolean }>(
       `select v.status = 'published' as publicado, a.paused_at is not null as pausado
          from ai_agents a join ai_agent_versions v on v.id = a.published_version_id where a.id = $1`,
-      [agente],
+      [agentLocal],
     );
     expect(rows[0], "a pausa da tela mantém a publicação (a premissa deste arquivo)").toEqual({ publicado: true, pausado: true });
-    // O dreno, sem a opção, segue abrindo (o comportamento de hoje, que este PR não muda).
-    expect(await responder(s)).toEqual({ doJev: false, doDreno: true });
+
+    expect(await respond(s)).toEqual({ doJev: false, doDreno: true });
   });
 
-  it("controle: o mesmo agente, sem pausa — o Jev é perguntado", async () => {
-    const s = await criarSessao("controle");
-    await criarAgente(s, "controle", false);
-    expect(await responder(s)).toEqual({ doJev: true, doDreno: true });
+  it("control: same agent, no pause — Jev is asked", async () => {
+    const s = await createSession("controle");
+    await createAgent(s, "controle", false);
+    expect(await respond(s)).toEqual({ doJev: true, doDreno: true });
   });
 
-  it("o único membro do roteador do número, pausado pela tela: o Jev não é perguntado", async () => {
-    const longe = await criarSessao("membro-longe");
-    const membro = await criarAgente(longe, "membro", true);
-    const s = await criarSessao("membro");
-    await criarRouter(s, { membros: [membro] });
-    expect(await responder(s)).toEqual({ doJev: false, doDreno: true });
+  it("the only member of the number router, paused by the screen: Jev is not asked", async () => {
+    const longe = await createSession("membro-longe");
+    const member = await createAgent(longe, "membro", true);
+    const s = await createSession("membro");
+    await createRouter(s, { membros: [member] });
+    expect(await respond(s)).toEqual({ doJev: false, doDreno: true });
   });
 
-  it("o fallback do roteador do número, pausado pela tela e sem membros: o Jev não é perguntado", async () => {
-    const longe = await criarSessao("fallback-longe");
-    const fallback = await criarAgente(longe, "fallback", true);
-    const s = await criarSessao("fallback");
-    await criarRouter(s, { fallback });
-    expect(await responder(s)).toEqual({ doJev: false, doDreno: true });
+  it("number router fallback, screen paused and no members: Jev is not asked", async () => {
+    const longe = await createSession("fallback-longe");
+    const fallback = await createAgent(longe, "fallback", true);
+    const s = await createSession("fallback");
+    await createRouter(s, { fallback });
+    expect(await respond(s)).toEqual({ doJev: false, doDreno: true });
   });
 
-  it("um membro pausado e outro no ar: há quem atenda — o Jev é perguntado", async () => {
-    const longe = await criarSessao("misto-longe");
-    const pausado = await criarAgente(longe, "misto-pausado", true);
-    const noAr = await criarAgente(longe, "misto-no-ar", false);
-    const s = await criarSessao("misto");
-    await criarRouter(s, { membros: [pausado, noAr] });
-    expect(await responder(s)).toEqual({ doJev: true, doDreno: true });
+  it("one member paused and another in the air: are there people who answer — Jev is asked", async () => {
+    const longe = await createSession("misto-longe");
+    const paused = await createAgent(longe, "misto-pausado", true);
+    const inOnline = await createAgent(longe, "misto-no-ar", false);
+    const s = await createSession("misto");
+    await createRouter(s, { membros: [paused, inOnline] });
+    expect(await respond(s)).toEqual({ doJev: true, doDreno: true });
   });
 });

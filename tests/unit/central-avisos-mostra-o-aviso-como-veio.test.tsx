@@ -15,20 +15,20 @@ vi.mock("@/hooks/ai/useAgentInbox", () => ({
   useResolveAllInboxItems: vi.fn(),
   useDispararAcoesParadas: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
 }));
-/** Todo texto que passar pelo tradutor sai marcado. O que não passar, sai cru. */
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
 
-/** Título e corpo como o runtime os grava: frase inteira, com dado de gente dentro. */
-const TITULO = "Fulano de Tal pediu para falar com uma pessoa";
-const CORPO = "Motivo: pergunta sobre contrato. Cliente: Fulano de Tal (+55 11 99999-0000).";
 
-const aviso: AgentInboxItem = {
+const TITULO = "Fulano de Tal pediu para falar com uma pessoa";
+const BODY = "Motivo: pergunta sobre contrato. Cliente: Fulano de Tal (+55 11 99999-0000).";
+
+const notice: AgentInboxItem = {
   id: "aviso-1",
   kind: "handoff",
   severity: "warn",
   title: TITULO,
-  body: CORPO,
+  body: BODY,
   ref_kind: "conversation",
   ref_id: "conversa-1",
   status: "open",
@@ -36,14 +36,14 @@ const aviso: AgentInboxItem = {
   destination: { estado: "disponivel", href: "/app/inbox/conversa-1", rotulo: "Open conversation" },
 };
 
-const resolverTodos = vi.fn();
+const resolveAll = vi.fn();
 
-function lista(itens: AgentInboxItem[] = [aviso], extra: Record<string, unknown> = {}) {
+function list(items: AgentInboxItem[] = [notice], extra: Record<string, unknown> = {}) {
   vi.mocked(useAgentInbox).mockReturnValue({
-    data: { items: itens, open_count: itens.length },
+    data: { items: items, open_count: items.length },
     isLoading: false,
-    // Estes casos renderizam como quem ALCANÇA a Central (é o `podeConsultar`
-    // que habilita a lista e o estado vazio legítimo, #3147).
+
+
     podeConsultar: true,
     ...extra,
   } as unknown as ReturnType<typeof useAgentInbox>);
@@ -51,33 +51,33 @@ function lista(itens: AgentInboxItem[] = [aviso], extra: Record<string, unknown>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  lista();
+  list();
   vi.mocked(useUpdateInboxItem).mockReturnValue({
     mutate: vi.fn(),
     isPending: false,
   } as unknown as ReturnType<typeof useUpdateInboxItem>);
   vi.mocked(useResolveAllInboxItems).mockReturnValue({
-    mutate: resolverTodos,
+    mutate: resolveAll,
     isPending: false,
   } as unknown as ReturnType<typeof useResolveAllInboxItems>);
 });
 
-describe("Central de avisos: o dado sai como veio", () => {
-  it("título e corpo do aviso chegam ao olho SEM passar pelo tradutor", () => {
+describe("Notice center: the data comes out as it came", () => {
+  it("title and body of the notice reach the eye WITHOUT going through the translator", () => {
     render(<AgentInboxList canResolve />);
 
     expect(screen.getByText(TITULO)).toBeVisible();
-    expect(screen.getByText(CORPO)).toBeVisible();
+    expect(screen.getByText(BODY)).toBeVisible();
     expect(
       screen.queryByText(`ES:${TITULO}`),
       "o título do aviso foi pelo dicionário: quem lê em espanhol deixa de ver o que foi gravado",
     ).toBeNull();
-    expect(screen.queryByText(`ES:${CORPO}`)).toBeNull();
+    expect(screen.queryByText(`ES:${BODY}`)).toBeNull();
   });
 
-  it("o que é NOSSO continua traduzido — o par do «não faça X»", () => {
-    // Sem este caso, arrancar t() da tela inteira deixaria o de cima verde e
-    // devolveria a Central em português para quem escolheu espanhol.
+  it("what is OURS continues to be translated — the “don’t do X” pair", () => {
+
+
     render(<AgentInboxList canResolve />);
 
     expect(screen.getByText("attention"), "severity").toBeVisible();
@@ -90,38 +90,38 @@ describe("Central de avisos: o dado sai como veio", () => {
   });
 });
 
-describe("Central de avisos: resolver todos de uma vez", () => {
-  it("o botão aparece na aba Abertos para quem pode resolver e dispara uma chamada só", () => {
+describe("Notice Center: resolve them all at once", () => {
+  it("the button appears in the Open tab for those who can resolve it and triggers a single call", () => {
     render(<AgentInboxList canResolve />);
 
     fireEvent.click(screen.getByRole("button", { name: "Mark all resolved" }));
-    expect(resolverTodos).toHaveBeenCalledOnce();
+    expect(resolveAll).toHaveBeenCalledOnce();
   });
 
-  it("quem não pode resolver não recebe o botão do lote", () => {
+  it("those who cannot solve it do not receive the batch button", () => {
     render(<AgentInboxList canResolve={false} />);
     expect(screen.queryByRole("button", { name: "Mark all resolved" })).toBeNull();
   });
 
-  it("sem aviso aberto não há lote a resolver", () => {
-    lista([]);
+  it("without open notice there is no batch to resolve", () => {
+    list([]);
     render(<AgentInboxList canResolve />);
     expect(screen.queryByRole("button", { name: "Mark all resolved" })).toBeNull();
   });
 
-  it("na aba Resolvidos o botão some — ele fecha abertos, não reabre nada", () => {
+  it("in the Solved tab, the button disappears — it closes open items, does not reopen anything", () => {
     render(<AgentInboxList canResolve />);
-    // Radix ativa a aba no mouseDown/focus, não no `click` sintético.
-    const aba = screen.getByRole("tab", { name: "Resolved" });
-    fireEvent.mouseDown(aba);
-    fireEvent.focus(aba);
-    expect(aba).toHaveAttribute("aria-selected", "true");
+
+    const tab = screen.getByRole("tab", { name: "Resolved" });
+    fireEvent.mouseDown(tab);
+    fireEvent.focus(tab);
+    expect(tab).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("button", { name: "Mark all resolved" })).toBeNull();
   });
 
-  it("lote que falha deixa rastro na tela e não afirma que fechou nada", () => {
+  it("batch that fails leaves a trace on the screen and does not state that anything has closed", () => {
     vi.mocked(useResolveAllInboxItems).mockReturnValue({
-      mutate: resolverTodos,
+      mutate: resolveAll,
       isPending: false,
       isError: true,
     } as unknown as ReturnType<typeof useResolveAllInboxItems>);

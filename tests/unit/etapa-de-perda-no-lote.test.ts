@@ -24,37 +24,37 @@ import { POST } from "@/app/api/v1/leads/bulk/route";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const PIPELINE_ID = "55555555-5555-4555-8555-555555555555";
-const PERDIDO_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const CARD_A = "44444444-4444-4444-8444-444444444444";
+const LOST_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const CARD = "44444444-4444-4444-8444-444444444444";
 const CARD_B = "55555555-5555-4555-8555-555555555555";
 
-const RECUSA_DO_BANCO = {
+const REFUSAL_DATABASE = {
   code: "23514",
   message:
     'new row for relation "crm_leads" violates check constraint "crm_leads_lost_reason_required"',
 };
 
-interface Estado {
-  /** `lost_reason` que os cards JÁ têm (troca entre etapas de perda). */
+interface State {
+
   motivoAtual: string | null;
   rpcChamado: boolean;
   rpcArgs: Record<string, unknown> | null;
   isLostDaEtapa: boolean;
 }
 
-function clienteStub(estado: Estado) {
-  const leads = [CARD_A, CARD_B].map((id) => ({
+function customerStub(state: State) {
+  const leads = [CARD, CARD_B].map((id) => ({
     id,
     organization_id: ORG_ID,
     tags: [],
     stage_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     pipeline_id: PIPELINE_ID,
     contact_id: "66666666-6666-4666-8666-666666666666",
-    lost_reason: estado.motivoAtual,
+    lost_reason: state.motivoAtual,
   }));
 
   return {
-    from: (tabela: string) => {
+    from: (table: string) => {
       const b = {
         _op: "select" as "select" | "update",
         select() {
@@ -74,32 +74,32 @@ function clienteStub(estado: Estado) {
           return b;
         },
         maybeSingle() {
-          // A etapa de destino do lote.
+
           return Promise.resolve({
-            data: { id: PERDIDO_ID, name: "Lost", is_lost: estado.isLostDaEtapa },
+            data: { id: LOST_ID, name: "Lost", is_lost: state.isLostDaEtapa },
             error: null,
           });
         },
         then(onF: (v: unknown) => unknown, onR?: (e: unknown) => unknown) {
-          void tabela;
+          void table;
           return Promise.resolve({ data: leads, error: null }).then(onF, onR);
         },
       };
       return b;
     },
-    rpc(nome: string, args: Record<string, unknown>) {
-      if (nome !== "fn_mover_leads_em_lote") {
+    rpc(name: string, args: Record<string, unknown>) {
+      if (name !== "fn_mover_leads_em_lote") {
         return Promise.resolve({ data: null, error: null });
       }
-      estado.rpcChamado = true;
-      estado.rpcArgs = { nome, ...args };
+      state.rpcChamado = true;
+      state.rpcArgs = { nome: name, ...args };
       const error =
-        !estado.isLostDaEtapa || estado.motivoAtual || args?.p_lost_reason ? null : RECUSA_DO_BANCO;
+        !state.isLostDaEtapa || state.motivoAtual || args?.p_lost_reason ? null : REFUSAL_DATABASE;
       return Promise.resolve(
         error
           ? { data: null, error }
           : {
-              data: [CARD_A, CARD_B].map((id) => ({
+              data: [CARD, CARD_B].map((id) => ({
                 lead_id: id,
                 from_stage_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
                 pipeline_id: PIPELINE_ID,
@@ -122,7 +122,7 @@ function adminStub() {
   return { from: () => chain, rpc: () => Promise.resolve({ data: null, error: null }) };
 }
 
-function sessao(estado: Estado) {
+function session(state: State) {
   const user: AuthUser = {
     id: USER_ID,
     email: "m@example.com",
@@ -136,69 +136,69 @@ function sessao(estado: Estado) {
     void min;
     return { ok: true, user, org: { orgId: ORG_ID, name: "Org", role: "manager" as Role } };
   });
-  vi.mocked(createClient).mockResolvedValue(clienteStub(estado) as never);
+  vi.mocked(createClient).mockResolvedValue(customerStub(state) as never);
   vi.mocked(createAdminClient).mockReturnValue(adminStub() as never);
 }
 
-function pedido(params: Record<string, unknown>) {
+function order(params: Record<string, unknown>) {
   return new NextRequest("http://local/api/v1/leads/bulk", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action: "move", lead_ids: [CARD_A, CARD_B], params }),
+    body: JSON.stringify({ action: "move", lead_ids: [CARD, CARD_B], params }),
   });
 }
 
-describe("mover o lote para uma etapa de perda (#917)", () => {
-  let estado: Estado;
+describe("move the batch to a loss step (#917)", () => {
+  let state: State;
   beforeEach(() => {
-    estado = { motivoAtual: null, rpcChamado: false, rpcArgs: null, isLostDaEtapa: true };
+    state = { motivoAtual: null, rpcChamado: false, rpcArgs: null, isLostDaEtapa: true };
     void ROLE_RANK;
   });
 
-  it("sem motivo: 422 nomeando os cards, e a função do banco NÃO é chamada", async () => {
-    sessao(estado);
-    const res = await POST(pedido({ stage_id: PERDIDO_ID }));
+  it("for no reason: 422 naming the cards, and the bank function is NOT called", async () => {
+    session(state);
+    const response = await POST(order({ stage_id: LOST_ID }));
 
-    expect(res.status).toBe(422);
-    const corpo = (await res.json()) as {
+    expect(response.status).toBe(422);
+    const body = (await response.json()) as {
       error?: { code?: string; message?: string; details?: unknown };
     };
-    expect(corpo.error?.code).toBe("lost_reason_required");
-    const detalhe = corpo.error?.details as { lead_ids?: string[] } | undefined;
-    expect(detalhe?.lead_ids).toEqual([CARD_A, CARD_B]);
-    // O ponto do fix: a transação única nunca começa, então nenhum card do lote
-    // é movido "pela metade" nem o lote inteiro cai por causa de um.
-    expect(estado.rpcChamado).toBe(false);
+    expect(body.error?.code).toBe("lost_reason_required");
+    const detail = body.error?.details as { lead_ids?: string[] } | undefined;
+    expect(detail?.lead_ids).toEqual([CARD, CARD_B]);
+
+
+    expect(state.rpcChamado).toBe(false);
   });
 
-  it("card que JÁ tem motivo passa (trocar de etapa de perda não é perda nova)", async () => {
-    estado.motivoAtual = "price";
-    sessao(estado);
-    const res = await POST(pedido({ stage_id: PERDIDO_ID }));
+  it("card that ALREADY has a reason passes (changing the loss stage is not a new loss)", async () => {
+    state.motivoAtual = "price";
+    session(state);
+    const response = await POST(order({ stage_id: LOST_ID }));
 
-    expect(estado.rpcChamado).toBe(true);
-    expect(res.status).toBe(200);
-    expect(estado.rpcArgs?.p_lost_reason).toBeNull();
+    expect(state.rpcChamado).toBe(true);
+    expect(response.status).toBe(200);
+    expect(state.rpcArgs?.p_lost_reason).toBeNull();
   });
 
-  it("com motivo no lote: o motivo vai para a função do banco, na MESMA escrita", async () => {
-    sessao(estado);
-    const res = await POST(pedido({ stage_id: PERDIDO_ID, lost_reason: "price" }));
+  it("with reason in the lot: the reason goes to the bank function, in the SAME writing", async () => {
+    session(state);
+    const response = await POST(order({ stage_id: LOST_ID, lost_reason: "price" }));
 
-    expect(res.status).toBe(200);
-    expect(estado.rpcArgs).toMatchObject({
+    expect(response.status).toBe(200);
+    expect(state.rpcArgs).toMatchObject({
       nome: "fn_mover_leads_em_lote",
-      p_stage_id: PERDIDO_ID,
+      p_stage_id: LOST_ID,
       p_lost_reason: "price",
     });
   });
 
-  it("a etapa comum (is_lost falso) não pede motivo nenhum", async () => {
-    estado.isLostDaEtapa = false;
-    sessao(estado);
-    const res = await POST(pedido({ stage_id: PERDIDO_ID }));
+  it("the common step (false is_lost) does not ask for any reason", async () => {
+    state.isLostDaEtapa = false;
+    session(state);
+    const response = await POST(order({ stage_id: LOST_ID }));
 
-    expect(estado.rpcChamado).toBe(true);
-    expect(res.status).toBe(200);
+    expect(state.rpcChamado).toBe(true);
+    expect(response.status).toBe(200);
   });
 });

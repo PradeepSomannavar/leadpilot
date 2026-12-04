@@ -9,7 +9,7 @@ export const ESCOPO_OBRIGATORIO = "https://www.googleapis.com/auth/adwords";
 export const ENDERECO_DE_CONSENTIMENTO = "https://accounts.google.com/o/oauth2/v2/auth";
 export const ENDERECO_DE_TOKEN = "https://oauth2.googleapis.com/token";
 
-/** Renovar com folga, não no vencimento — mesmo valor do irmão da Agenda. */
+
 export const FOLGA_DE_RENOVACAO_MS = 60_000;
 
 export interface AppDoGoogleAds {
@@ -20,10 +20,10 @@ export interface AppDoGoogleAds {
 /** A URL para onde mandamos o admin da organização autorizar a conta de Ads. */
 export function montarUrlDeConsentimento(
   app: AppDoGoogleAds,
-  opcoes: {
+  options: {
     state: string;
     api?: ApiDeConversaoGoogle;
-    /** Pede TAMBÉM o escopo do Google Ads na autorização do Data Manager (0436). */
+
     incluirGoogleAds?: boolean;
   },
 ): string {
@@ -35,27 +35,27 @@ export function montarUrlDeConsentimento(
     );
   if (!redirectUri)
     throw new Error("redirect_uri missing: Google requires the registered return address");
-  if (!opcoes.state?.trim())
+  if (!options.state?.trim())
     throw new Error("state missing: without it the return from Google can't be verified");
 
-  const parametros = new URLSearchParams({
+  const parameters = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
     response_type: "code",
     scope:
-      opcoes.api === "data_manager"
-        ? opcoes.incluirGoogleAds
+      options.api === "data_manager"
+        ? options.incluirGoogleAds
           ? `${ESCOPO_DATA_MANAGER} ${ESCOPO_OBRIGATORIO}`
           : ESCOPO_DATA_MANAGER
         : ESCOPO_OBRIGATORIO,
     // Sem `offline` não vem refresh_token nenhum; sem `consent` ele some na
-    // segunda vez — mesma armadilha 1 do irmão da Agenda.
+
     access_type: "offline",
     prompt: "consent",
-    state: opcoes.state,
+    state: options.state,
   });
 
-  return `${ENDERECO_DE_CONSENTIMENTO}?${parametros.toString()}`;
+  return `${ENDERECO_DE_CONSENTIMENTO}?${parameters.toString()}`;
 }
 
 export interface TokenDoGoogleAds {
@@ -73,52 +73,52 @@ export type LeituraDeToken =
   | { ok: true; token: TokenDoGoogleAds }
   | { ok: false; motivo: MotivoDeTokenIlegivel; detalhe: string };
 
-function texto(v: unknown): string | null {
+function text(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
 /** Lê a resposta do endpoint de token — mesma disciplina do irmão: nunca lança. */
-export function lerRespostaDeToken(bruto: unknown, opcoes: { agora: Date }): LeituraDeToken {
-  if (typeof bruto !== "object" || bruto === null) {
+export function lerRespostaDeToken(raw: unknown, options: { agora: Date }): LeituraDeToken {
+  if (typeof raw !== "object" || raw === null) {
     return {
       ok: false,
       motivo: "resposta_invalida",
-      detalhe: `response isn't an object: ${typeof bruto}`,
+      detalhe: `response isn't an object: ${typeof raw}`,
     };
   }
-  const r = bruto as Record<string, unknown>;
+  const r = raw as Record<string, unknown>;
 
-  const erro = texto(r.error);
-  if (erro) {
-    const descricao = texto(r.error_description);
+  const error = text(r.error);
+  if (error) {
+    const description = text(r.error_description);
     return {
       ok: false,
       motivo: "erro_do_google",
-      detalhe: descricao ? `${erro}: ${descricao}` : erro,
+      detalhe: description ? `${error}: ${description}` : error,
     };
   }
 
-  const accessToken = texto(r.access_token);
+  const accessToken = text(r.access_token);
   if (!accessToken) {
     return { ok: false, motivo: "sem_access_token", detalhe: "response without `access_token`" };
   }
 
-  const expiresInBruto =
+  const expiresInRaw =
     typeof r.expires_in === "string" ? Number(r.expires_in.trim()) : r.expires_in;
   const expiresIn =
-    typeof expiresInBruto === "number" && Number.isFinite(expiresInBruto) ? expiresInBruto : null;
-  const expiraEm =
+    typeof expiresInRaw === "number" && Number.isFinite(expiresInRaw) ? expiresInRaw : null;
+  const expiresAt =
     expiresIn === null
-      ? new Date(opcoes.agora.getTime())
-      : new Date(opcoes.agora.getTime() + expiresIn * 1000);
+      ? new Date(options.agora.getTime())
+      : new Date(options.agora.getTime() + expiresIn * 1000);
 
   return {
     ok: true,
     token: {
       access_token: accessToken,
-      refresh_token: texto(r.refresh_token),
-      token_type: texto(r.token_type) ?? "Bearer",
-      expira_em: expiraEm.toISOString(),
+      refresh_token: text(r.refresh_token),
+      token_type: text(r.token_type) ?? "Bearer",
+      expira_em: expiresAt.toISOString(),
     },
   };
 }
@@ -128,13 +128,13 @@ export function lerRespostaDeToken(bruto: unknown, opcoes: { agora: Date }): Lei
  * armadilha 2 do irmão da Agenda.
  */
 export function fundirTokens(
-  atual: TokenDoGoogleAds | null | undefined,
-  novo: TokenDoGoogleAds,
+  current: TokenDoGoogleAds | null | undefined,
+  newValue: TokenDoGoogleAds,
 ): TokenDoGoogleAds {
   return {
-    access_token: novo.access_token,
-    refresh_token: novo.refresh_token ?? atual?.refresh_token ?? null,
-    token_type: novo.token_type || atual?.token_type || "Bearer",
-    expira_em: novo.expira_em,
+    access_token: newValue.access_token,
+    refresh_token: newValue.refresh_token ?? current?.refresh_token ?? null,
+    token_type: newValue.token_type || current?.token_type || "Bearer",
+    expira_em: newValue.expira_em,
   };
 }

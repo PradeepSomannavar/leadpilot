@@ -13,20 +13,20 @@ const pool = new pg.Pool({
 afterAll(() => pool.end());
 const q = (text: string, args: unknown[] = []) => pool.query(text, args);
 
-// Ponte de leitura para o coletor: filtros viram SQL real. Aceita caminho JSON
-// aninhado (`metadata->group_sender->>phone`), que é o filtro deste recurso.
+
+
 const ident = (s: string) => {
   if (!/^[a-z_][a-z0-9_]*$/.test(s)) throw Error(`identificador inválido: ${s}`);
   return `"${s}"`;
 };
 const field = (s: string): string => {
-  const partes = s.split(/->>?/);
-  if (partes.length === 1) return ident(s);
+  const parts = s.split(/->>?/);
+  if (parts.length === 1) return ident(s);
   const ops = s.match(/->>?/g)!;
-  return partes.slice(1).reduce((acc, p, i) => {
+  return parts.slice(1).reduce((acc, p, i) => {
     if (!/^[a-z_]+$/.test(p)) throw Error(`chave inválida: ${p}`);
     return `${acc}${ops[i]}'${p}'`;
-  }, ident(partes[0]!));
+  }, ident(parts[0]!));
 };
 class ReadQuery {
   columns = "";
@@ -85,8 +85,8 @@ class ReadQuery {
     this.one = true;
     return this.execute();
   }
-  then(yes: (value: unknown) => unknown, no?: (error: unknown) => unknown) {
-    return this.execute().then(yes, no);
+  then(yes: (value: unknown) => unknown, inValue?: (error: unknown) => unknown) {
+    return this.execute().then(yes, inValue);
   }
   async execute() {
     const where = this.filters.length ? ` where ${this.filters.join(" and ")}` : "";
@@ -105,8 +105,8 @@ class ReadQuery {
     const sql = `select ${projection} from ${ident(this.table)}${where}${order}${this.size === undefined ? "" : ` limit ${this.size}`} offset ${this.offset}`;
     try {
       const r = await pool.query(`with r as (${sql}) select to_jsonb(r) j from r`, this.values);
-      const data = r.rows.map((row) => row.j);
-      return { data: this.one ? (data[0] ?? null) : data, error: null };
+      const date = r.rows.map((row) => row.j);
+      return { data: this.one ? (date[0] ?? null) : date, error: null };
     } catch (e) {
       return { data: null, error: { code: (e as { code?: string }).code, message: (e as Error).message } };
     }
@@ -114,26 +114,26 @@ class ReadQuery {
 }
 
 const ORG = randomUUID();
-const SESSAO = randomUUID();
-const GRUPO = randomUUID(); // contato placeholder do grupo
-const CONVERSA_GRUPO = randomUUID();
-const TITULAR = randomUUID(); // anonimizado pelo pedido formal
-const PELA_TELA = randomUUID(); // anonimizado pelo UPDATE do botão
-const LID_DO_TITULAR = "111222333444";
+const SESSION = randomUUID();
+const GROUP = randomUUID();
+const CONVERSATIONGROUP = randomUUID();
+const TITULAR = randomUUID();
+const BY_SCREEN = randomUUID();
+const LID_OF_TITULAR = "111222333444";
 
-// Mensagens de grupo
-const DO_TITULAR_POR_TELEFONE = randomUUID(); // grafia SEM o nono dígito
-const DO_TITULAR_POR_LID = randomUUID(); // sem telefone no rótulo, com mídia
-const DE_OUTRO_PARTICIPANTE = randomUUID();
-const DE_QUEM_FOI_PELA_TELA = randomUUID();
-const MIDIA = `${ORG}/grupo-titular.jpg`;
-const MIDIA_FORA = `${randomUUID()}/grupo-titular.jpg`;
 
-async function mensagemDeGrupo(id: string, body: string, sender: object, mediaPath: string | null = null) {
+const OF_TITULAR_BY_PHONE = randomUUID();
+const OF_TITULAR_BY_LID = randomUUID();
+const DEOTHERPARTICIPANTE = randomUUID();
+const OF_WHO_WAS_BY_SCREEN = randomUUID();
+const AVERAGE = `${ORG}/grupo-titular.jpg`;
+const AVERAGE_OUT = `${randomUUID()}/grupo-titular.jpg`;
+
+async function messageOfGroup(id: string, body: string, sender: object, averagePath: string | null = null) {
   await q(
     `insert into messages(id,organization_id,conversation_id,channel_session_id,contact_id,type,direction,status,sent_via,body,media_storage_path,sent_at,metadata)
      values($1,$2,$3,$4,$5,'text','inbound','delivered','external_device',$6,$7,'2026-09-20T12:00:00Z',jsonb_build_object('raw_type','chat','group_sender',$8::jsonb))`,
-    [id, ORG, CONVERSA_GRUPO, SESSAO, GRUPO, body, mediaPath, JSON.stringify(sender)],
+    [id, ORG, CONVERSATIONGROUP, SESSION, GROUP, body, averagePath, JSON.stringify(sender)],
   );
 }
 
@@ -142,95 +142,95 @@ beforeAll(async () => {
   await q("insert into organizations(id,slug,legal_name,display_name) values($1::uuid,$1::text,'Grupos LGPD','Grupos LGPD')", [ORG]);
   await q(
     "insert into channel_sessions(id,organization_id,waha_session_name,webhook_secret_encrypted) values($1::uuid,$2,$1::text,'\\x00'::bytea)",
-    [SESSAO, ORG],
+    [SESSION, ORG],
   );
   await q(
     "insert into contacts(id,organization_id,name,display_name,phone_number,source_metadata) values($1,$2,'Titular','Titular','+5511987654321',jsonb_build_object('waha_lid',$3::text))",
-    [TITULAR, ORG, `${LID_DO_TITULAR}@lid`],
+    [TITULAR, ORG, `${LID_OF_TITULAR}@lid`],
   );
   await q(
     "insert into contacts(id,organization_id,name,display_name,phone_number) values($1,$2,'Pela Tela','Pela Tela','+5521988887777')",
-    [PELA_TELA, ORG],
+    [BY_SCREEN, ORG],
   );
   await q(
     "insert into contacts(id,organization_id,name,display_name,kind,source,source_metadata) values($1,$2,'Grupo','Grupo','whatsapp_group','whatsapp_group',jsonb_build_object('group_chat_id','120363000000000777@g.us'))",
-    [GRUPO, ORG],
+    [GROUP, ORG],
   );
   await q(
     "insert into conversations(id,organization_id,contact_id,channel_session_id,status,is_group,last_message_preview) values($1,$2,$3,$4,'open',true,'meu cpf é 52998224725')",
-    [CONVERSA_GRUPO, ORG, GRUPO, SESSAO],
+    [CONVERSATIONGROUP, ORG, GROUP, SESSION],
   );
-  await mensagemDeGrupo(DO_TITULAR_POR_TELEFONE, "sou o Titular, cpf 52998224725", {
+  await messageOfGroup(OF_TITULAR_BY_PHONE, "sou o Titular, cpf 52998224725", {
     name: "Data subject",
     phone: "+551187654321",
     lid: null,
-  }, MIDIA_FORA);
-  await mensagemDeGrupo(DO_TITULAR_POR_LID, "foto do meu documento", { name: "Data subject", phone: null, lid: LID_DO_TITULAR }, MIDIA);
-  await mensagemDeGrupo(DE_OUTRO_PARTICIPANTE, "oi, sou a Outra", {
+  }, AVERAGE_OUT);
+  await messageOfGroup(OF_TITULAR_BY_LID, "foto do meu documento", { name: "Data subject", phone: null, lid: LID_OF_TITULAR }, AVERAGE);
+  await messageOfGroup(DEOTHERPARTICIPANTE, "oi, sou a Outra", {
     name: "Other",
     phone: "+5511911112222",
     lid: "999888777666",
   });
-  await mensagemDeGrupo(DE_QUEM_FOI_PELA_TELA, "aqui é o Pela Tela", { name: "Pela Tela", phone: "+5521988887777", lid: null });
+  await messageOfGroup(OF_WHO_WAS_BY_SCREEN, "aqui é o Pela Tela", { name: "Pela Tela", phone: "+5521988887777", lid: null });
 });
 
-async function mensagem(id: string) {
+async function message(id: string) {
   return (
     await q("select body, metadata, media_storage_path, sent_at, created_at from messages where id=$1", [id])
   ).rows[0];
 }
 
-describe("mensagens de grupo de quem já é contato", () => {
-  it("o export entrega as mensagens de grupo do titular (telefone E lid) e não a de outro participante", async () => {
-    const data = await collectExportData({ organizationId: ORG, requestId: randomUUID(), contactId: TITULAR, externalCustomerId: null });
-    expect(data.group_messages_authored.map((m) => m.id).sort()).toEqual([DO_TITULAR_POR_TELEFONE, DO_TITULAR_POR_LID].sort());
-    const serializado = JSON.stringify(data.group_messages_authored);
+describe("group messages from those who are already in contact", () => {
+  it("export delivers the group messages of the holder (E lid phone) and not that of another participant", async () => {
+    const date = await collectExportData({ organizationId: ORG, requestId: randomUUID(), contactId: TITULAR, externalCustomerId: null });
+    expect(date.group_messages_authored.map((m) => m.id).sort()).toEqual([OF_TITULAR_BY_PHONE, OF_TITULAR_BY_LID].sort());
+    const serializado = JSON.stringify(date.group_messages_authored);
     expect(serializado).toContain("sou o Titular");
     expect(serializado).not.toContain("sou a Outra");
     expect(serializado).not.toContain("Pela Tela");
   });
 
-  it("pedido formal: anonimizar redige as mensagens de grupo do titular, enfileira a mídia e poupa o outro participante", async () => {
-    const antes = await mensagem(DO_TITULAR_POR_TELEFONE);
+  it("formal request: anonymize redacts the holder's group messages, queues the media and spares the other participant", async () => {
+    const before = await message(OF_TITULAR_BY_PHONE);
     await q("select public.fn_lgpd_cascade_redact_contact($1,$2,null)", [ORG, TITULAR]);
 
-    for (const id of [DO_TITULAR_POR_TELEFONE, DO_TITULAR_POR_LID]) {
-      const m = await mensagem(id);
+    for (const id of [OF_TITULAR_BY_PHONE, OF_TITULAR_BY_LID]) {
+      const m = await message(id);
       expect(m.body).toBe("[mensagem anonimizada]");
       expect(m.metadata).toEqual({});
       expect(m.media_storage_path).toBeNull();
     }
-    // Timestamps preservados.
-    const depois = await mensagem(DO_TITULAR_POR_TELEFONE);
-    expect(depois.sent_at).toEqual(antes.sent_at);
-    expect(depois.created_at).toEqual(antes.created_at);
 
-    const fila = await q("select count(*)::int n from storage_redaction_queue where bucket='whatsapp-media' and object_path=$1", [MIDIA]);
-    expect(fila.rows[0].n).toBe(1);
-    const foraDaOrganizacao = await q("select count(*)::int n from storage_redaction_queue where object_path=$1", [MIDIA_FORA]);
-    expect(foraDaOrganizacao.rows[0].n).toBe(0);
+    const after = await message(OF_TITULAR_BY_PHONE);
+    expect(after.sent_at).toEqual(before.sent_at);
+    expect(after.created_at).toEqual(before.created_at);
 
-    const outro = await mensagem(DE_OUTRO_PARTICIPANTE);
-    expect(outro.body).toBe("oi, sou a Outra");
-    expect(outro.metadata.group_sender.phone).toBe("+5511911112222");
-    const pelaTela = await mensagem(DE_QUEM_FOI_PELA_TELA);
-    expect(pelaTela.body).toBe("aqui é o Pela Tela");
+    const queue = await q("select count(*)::int n from storage_redaction_queue where bucket='whatsapp-media' and object_path=$1", [AVERAGE]);
+    expect(queue.rows[0].n).toBe(1);
+    const outOfOrganization = await q("select count(*)::int n from storage_redaction_queue where object_path=$1", [AVERAGE_OUT]);
+    expect(outOfOrganization.rows[0].n).toBe(0);
 
-    const conversa = await q("select last_message_preview from conversations where id=$1", [CONVERSA_GRUPO]);
-    expect(conversa.rows[0].last_message_preview).toBeNull();
+    const other = await message(DEOTHERPARTICIPANTE);
+    expect(other.body).toBe("oi, sou a Outra");
+    expect(other.metadata.group_sender.phone).toBe("+5511911112222");
+    const byScreen = await message(OF_WHO_WAS_BY_SCREEN);
+    expect(byScreen.body).toBe("aqui é o Pela Tela");
+
+    const conversation = await q("select last_message_preview from conversations where id=$1", [CONVERSATIONGROUP]);
+    expect(conversation.rows[0].last_message_preview).toBeNull();
   });
 
-  it("pelo botão da ficha: o mesmo UPDATE de fn_lgpd_anonymize_contact redige a mensagem de grupo dele", async () => {
+  it("by the card button: the same UPDATE from fn_lgpd_anonymize_contact composes his group message", async () => {
     await q(
       `update contacts set name=null, display_name='Contato Anonimizado', email=null, phone_number=null,
          is_anonymized=true, anonymized_at=now(), updated_at=now()
        where organization_id=$1 and id=$2`,
-      [ORG, PELA_TELA],
+      [ORG, BY_SCREEN],
     );
-    const m = await mensagem(DE_QUEM_FOI_PELA_TELA);
+    const m = await message(OF_WHO_WAS_BY_SCREEN);
     expect(m.body).toBe("[mensagem anonimizada]");
     expect(m.metadata).toEqual({});
-    const outro = await mensagem(DE_OUTRO_PARTICIPANTE);
-    expect(outro.body).toBe("oi, sou a Outra");
+    const other = await message(DEOTHERPARTICIPANTE);
+    expect(other.body).toBe("oi, sou a Outra");
   });
 });

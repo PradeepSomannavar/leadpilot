@@ -1,53 +1,53 @@
 ---
-title: Sub-PRD 06 — Integração Nuvemshop + Webhooks LGPD
+title: Sub-PRD 06 — Integration Nuvemshop + Webhooks LGPD
 parent: 00-prd-master.md
 depends_on: 01-prd-platform-base.md, 02-prd-customer-360.md
 version: 0.1
-status: em revisão
+status: under review
 date: 2026-04-28
 owner: Rafael Melgaço
 referencia_arquitetural: docs/research/reference-synthesis.md
 ---
 
-# Sub-PRD 06 — Integração Nuvemshop + Webhooks LGPD
+# Sub-PRD 06 — Integration Nuvemshop + Webhooks LGPD
 
-> Camada que conecta o DeskcommCRM ao backend de e-commerce do tenant. No MVP, o único provedor é a Nuvemshop. Toda a integração foi pensada por trás de um adapter abstrato (`EcommercePlatformAdapter`) pra que VTEX e Shopify entrem em fases posteriores sem alterar a camada de domínio (`crm_leads`, `contacts`, `orders`). Aqui também moram os 3 webhooks LGPD obrigatórios (`customer/redact`, `customer/data_request`, `store/redact`) — contrato regulatório de primeira classe, não afterthought.
-
----
-
-## 1. Contexto & Posicionamento
-
-A Nuvemshop é a fonte canônica de pedidos, clientes e catálogo do tenant. Sem essa integração, o DeskcommCRM vira inbox WhatsApp sem contexto de pedido — o que os concorrentes B2B genéricos já entregam. **A integração é o que transforma "atendimento" em "atendimento e-commerce-native"**: cada conversa carrega visibilidade do último pedido, status de pagamento, rastreio e carrinho abandonado.
-
-Três responsabilidades acopladas justificam viver no mesmo sub-PRD: (a) **sincronização operacional** (pedidos viram leads no pipeline "Pedidos"; transições de status movem o card); (b) **hidratação de identity resolution** (Sub-PRD 02 §3.3): clientes Nuvemshop alimentam `contacts`; conflitos com contacts vindos do WhatsApp caem em `merge_queue`; (c) **conformidade LGPD reativa**: quando a Nuvemshop emite `customer/redact`, `customer/data_request` ou `store/redact`, o DeskcommCRM **deve** responder dentro de SLA (D+7 / D+15) com audit denso e cascade correto.
-
-A camada precisa ser **plugável** (Nuvemshop é a primeira impl) e **resiliente** (webhook que não chega = perda silenciosa de pedido). É uma das três superfícies do produto onde defeito vira incidente regulatório direto (junto com Plataforma Base e WhatsApp WAHA).
+> Layer that connects DeskcommCRM to the tenant's e-commerce backend. In MVP, the only provider is Nuvemshop. The entire integration was designed behind an abstract adapter (`EcommercePlatformAdapter`) so that VTEX and Shopify can enter later phases without changing the domain layer (`crm_leads`, `contacts`, `orders`). Here also live the 3 mandatory LGPD webhooks (`customer/redact`, `customer/data_request`, `store/redact`) — first-class regulatory contract, not afterthought.
 
 ---
 
-## 2. Escopo
+## 1. Context & Positioning
 
-### Dentro do escopo deste sub-PRD
+Nuvemshop is the canonical source of tenant orders, customers, and catalog. Without this integration, DeskcommCRM becomes an inbox WhatsApp without order context — which generic B2B competitors already deliver. **Integration is what transforms "service" into "e-commerce-native service"**: each conversation carries visibility of the last order, payment status, tracking and abandoned cart.
 
-1. Interface abstrata `EcommercePlatformAdapter` e a primeira implementação `NuvemshopAdapter`
-2. Fluxo OAuth de conexão de tenant à Nuvemshop (com tokens encrypted-at-rest)
-3. Receiver de 8 webhooks Nuvemshop obrigatórios no MVP (5 de pedido/carrinho + 3 de LGPD)
-4. Validação HMAC, idempotência e logging de webhook
-5. Pipeline canônico de processamento (validar → log → resolver tenant → idempotência → resolver/criar contact → aplicar mudança no domínio → emitir evento canônico → 200 imediato)
-6. Sync inicial pós-conexão (produtos, clientes, pedidos dos últimos 90 dias) e re-sync manual
-7. Modelo lógico da tabela `orders` linkada a `crm_leads` via `crm_lead_links` polimórfico
-8. Endpoints LGPD-específicos da Nuvemshop e SLAs regulatórios
-9. UI de configuração Nuvemshop no admin do tenant (status, re-sync, logs, mapeamento de stage)
-10. Tratamento de quota/rate limit da Nuvemshop API
-11. Resilência: retry, dead-letter, re-processamento manual
+Three coupled responsibilities justify living in the same sub-PRD: (a) **operational synchronization** (orders become leads in the "Orders" pipeline; status transitions move the card); (b) **hydration of identity resolution** (Sub-PRD 02 §3.3): clients Nuvemshop feed `contacts`; conflicts with contacts coming from WhatsApp fall into `merge_queue`; (c) **reactive LGPD compliance**: when Nuvemshop issues `customer/redact`, `customer/data_request` or `store/redact`, DeskcommCRM **must** respond within SLA (D+7 / D+15) with dense audit and correct cascade.
 
-### Fora do escopo deste sub-PRD
+The layer needs to be **pluggable** (Nuvemshop is the first impl) and **resilient** (webhook not arriving = silent request loss). It is one of the three surfaces of the product where a defect becomes a direct regulatory incident (along with Base Platform and WhatsApp WAHA).
 
-- Modelagem genérica de `contacts` e `crm_leads` → Sub-PRD 02
-- Framework LGPD genérico (consentimento, endpoints `/api/v1/lgpd/*`) → Sub-PRD 01 §3.6
-- Catálogo Nuvemshop como fonte de RAG do chatbot → Sub-PRD 05 (este sub-PRD apenas entrega o feed de produtos)
-- Integração com VTEX e Shopify (Fase 5 do roadmap)
-- UI Kanban onde o lead movido pelo webhook aparece → Sub-PRD 04
+---
+
+## 2. Scope
+
+### Within the scope of this sub-PRD
+
+1. Abstract interface `EcommercePlatformAdapter` and the first implementation `NuvemshopAdapter`
+2. Flow OAuth of tenant connection to Nuvemshop (with encrypted-at-rest tokens)
+3. Receiver of 8 webhooks Nuvemshop mandatory in MVP (5 from order/cart + 3 from LGPD)
+4. HMAC validation, idempotency and webhook logging
+5. Canonical processing pipeline (validate → log → resolve tenant → idempotency → resolve/create contact → apply domain change → emit canonical event → 200 immediate)
+6. Initial post-connection sync (products, customers, orders from last 90 days) and manual re-sync
+7. Logical model of table `orders` linked to `crm_leads` via polymorphic `crm_lead_links`
+8. LGPD-specific regulatory Nuvemshop and SLAs endpoints
+9. Configuration UI Nuvemshop in tenant admin (status, re-sync, logs, stage mapping)
+10. Quota/rate limit handling of the Nuvemshop API
+11. Resilience: retry, dead-letter, manual re-processing
+
+### Outside the scope of this sub-PRD
+
+- Generic modeling of `contacts` and `crm_leads` → Sub-PRD 02
+- Generic LGPD framework (consent, endpoints `/api/v1/lgpd/*`) ? Sub-PRD 01 ?3.6
+- Catalog Nuvemshop as chatbot RAG source → Sub-PRD 05 (this sub-PRD only delivers the product feed)
+- Integration with VTEX and Shopify (Phase 5 of the roadmap)
+- Kanban UI where the lead moved by the webhook appears → Sub-PRD 04
 
 ---
 
@@ -55,352 +55,352 @@ A camada precisa ser **plugável** (Nuvemshop é a primeira impl) e **resiliente
 
 ### 3.1 Adapter pattern `EcommercePlatformAdapter`
 
-**O que provê.** Interface abstrata que isola a camada de domínio (`crm_leads`, `orders`, `contacts`) de qualquer provedor de e-commerce. Nuvemshop é a primeira impl no MVP; VTEX e Shopify entram em Fases 5+ implementando a mesma interface sem reescrita do CRM.
+**What it provides.** Abstract interface that isolates the domain layer (`crm_leads`, `orders`, `contacts`) of any e-commerce provider. Nuvemshop is the first impl in MVP; VTEX and Shopify enter Phases 5+ implementing the same interface without CRM rewrites.
 
-**Métodos canônicos.** `fetchOrders(since)`, `fetchCustomers(since)`, `fetchProducts()`, `subscribeWebhooks(events[], url, secret)`, `redactCustomer(customer_id)`, `exportCustomerData(customer_id)`.
+**Canonical methods.** `fetchOrders(since)`, `fetchCustomers(since)`, `fetchProducts()`, `subscribeWebhooks(events[], url, secret)`, `redactCustomer(customer_id)`, `exportCustomerData(customer_id)`.
 
-**Princípios.**
-- Adapter é **stateless** (estado mora em `nuvemshop_connections`, `webhook_events_log`, `event_log`)
-- Toda chamada saínte respeita rate limit do provedor (vide §3.11)
-- Erros do provedor normalizados pra catálogo interno (`platform_token_expired`, `platform_rate_limited`, `platform_not_found`); quem chama não precisa saber se veio da Nuvemshop ou VTEX
-- **YAGNI**: nenhuma capacidade que VTEX/Shopify precisariam mas Nuvemshop não — entra quando o segundo adapter for implementado (vide Master §6.6)
+**Principles.**
+- Adapter is **stateless** (state lives in `nuvemshop_connections`, `webhook_events_log`, `event_log`)
+- Every outgoing call respects the provider's rate limit (see §3.11)
+- Provider errors normalized for internal catalog (`platform_token_expired`, `platform_rate_limited`, `platform_not_found`); the caller does not need to know whether they came from Nuvemshop or VTEX
+- **YAGNI**: no capabilities that VTEX/Shopify would need but Nuvemshop would not — comes in when the second adapter is implemented (see Master §6.6)
 
 **ACs principais.**
-- `NuvemshopAdapter implements EcommercePlatformAdapter` cobre 100% dos métodos
-- Camada de domínio **não importa** `NuvemshopAdapter` diretamente; só recebe dados via eventos canônicos em `event_log`
-- Adicionar um segundo adapter (mock pra testes) não exige tocar em código de domínio
+- `NuvemshopAdapter implements EcommercePlatformAdapter` covers 100% of methods
+- Domain layer **doesn't matter** `NuvemshopAdapter` directly; only receives data via canonical events in `event_log`
+- Adding a second adapter (mock for testing) does not require touching domain code
 
 ### 3.2 OAuth Nuvemshop
 
-**O que provê.** Fluxo OAuth 2.0 padrão da Nuvemshop pra autorizar o DeskcommCRM a operar a loja. App embedded vs External **deferido pra Spec**.
+**What it provides.** Standard OAuth 2.0 flow from Nuvemshop to authorize DeskcommCRM to operate the store. App embedded vs External **deferred to Spec**.
 
-**Princípios.**
-- Tokens encrypted-at-rest via `pgcrypto`, chave **separada** (`NUVEMSHOP_OAUTH_ENCRYPTION_KEY`) pra reduzir blast radius
-- Refresh token rotation (cada refresh invalida o anterior)
-- Estado da conexão (`saudável | token_expirado | sem_permissão | desconectado`) visível no admin
-- Token expirado dispara refresh transparente; se falhar, conexão vira `token_expirado` e admin é notificado
-- Plaintext de tokens nunca em log nem em response de API
-- Scopes mínimos exibidos ao admin antes do consent
-
-**ACs principais.**
-- Token é ilegível por SQL puro (bytea criptografado)
-- Desconexão pelo lojista no painel Nuvemshop detectada em <1h via healthcheck
-- Re-conexão preserva `connection_id` (não cria duplicado)
-
-### 3.3 Conexão de tenant à Nuvemshop
-
-**O que provê.** Fluxo de UI no admin pro lojista (ou super-admin em nome dele) plugar a Nuvemshop.
-
-**Sequência canônica.** Admin clica "Conectar Nuvemshop" → redirect pro consent screen Nuvemshop com scopes mínimos → callback OAuth recebe `code` → adapter troca por tokens → persiste encrypted (§3.2) → healthcheck (`/store/info`) confirma conexão viva → registra webhooks da §3.4 + dispara sync inicial (§3.7). Falha mostra erro acionável ("token inválido", "scopes insuficientes") + log.
-
-**Princípios.**
-- Reconexão é caso de primeira classe (não erro), com fluxo idêntico
-- Avisos visuais quando scopes mínimos faltam
-- 1 tenant = 1 conexão Nuvemshop ativa no MVP (multi-loja deferido)
+**Principles.**
+- Tokens encrypted at rest via `pgcrypto`, **separate** key (`NUVEMSHOP_OAUTH_ENCRYPTION_KEY`) to reduce blast radius
+- Refresh token rotation (each refresh invalidates the previous one)
+- Connection status (`saudável | token_expirado | sem_permissão | desconectado`) visible in admin
+- Token expired triggers transparent refresh; if it fails, connection becomes `token_expirado` and admin is notified
+- Plaintext of tokens never in log or API response
+- Minimum scopes displayed to admin before consent
 
 **ACs principais.**
-- Lojista conecta em ≤4 cliques
-- Healthcheck periódico detecta token expirado em <1h e atualiza status
-- Conexão exibe `last_synced_at`, `webhook_count_received_24h`, `last_webhook_at`
+- Token is unreadable by plain SQL (encrypted bytea)
+- Disconnection by retailer on panel Nuvemshop detected in <1h via healthcheck
+- Reconnection preserves `connection_id` (does not create duplicate)
 
-### 3.4 Webhooks Nuvemshop (8 obrigatórios no MVP)
+### 3.3 Tenant connection to Nuvemshop
 
-**O que provê.** Receiver HTTP em `/api/v1/webhooks/nuvemshop/...` que recebe eventos do provedor e os converte em mudanças no domínio.
+**What it provides.** UI flow in the admin for the retailer (or super-admin on his behalf) to plug into Nuvemshop.
 
-**Eventos cobertos no MVP.**
+**Canonical sequence.** Admin clicks "Connect Nuvemshop" → redirect pro consent screen Nuvemshop with minimal scopes → callback OAuth receives `code` → adapter exchanges for tokens → persists encrypted (§3.2) → healthcheck (`/store/info`) confirms live connection → registers webhooks from §3.4 + triggers initial sync (§3.7). Failure shows actionable error ("invalid token", "insufficient scopes") + log.
 
-| Evento Nuvemshop | Ação no DeskcommCRM |
+**Principles.**
+- Reconnection is first class case (not error), with identical flow
+- Visual warnings when minimum scopes are missing
+- 1 tenant = 1 connection Nuvemshop active in MVP (multi-store deferred)
+
+**ACs principais.**
+- Retailer connects in ≤4 clicks
+- Healthcheck periodic detects token expired in <1h and updates status
+- Connection displays `last_synced_at`, `webhook_count_received_24h`, `last_webhook_at`
+
+### 3.4 Webhooks Nuvemshop (8 required in MVP)
+
+**What it provides.** HTTP Receiver at `/api/v1/webhooks/nuvemshop/...` that receives events from the provider and converts them into changes in the domain.
+
+**Events covered in MVP.**
+
+| Event Nuvemshop | Action at DeskcommCRM |
 |---|---|
-| `order/created` | Cria lead em pipeline "Pedidos", stage "Aguardando pagamento"; cria/resolve contact via §3.6; activity `nuvemshop_order_created` |
-| `order/paid` | Move lead pra stage "Pago" (default; configurável §3.10); activity `nuvemshop_order_paid`; transição automática de `status` segue Sub-PRD 02 §3.8 |
-| `order/cancelled` | Move lead pra stage "Cancelado"; status `lost`; `lost_reason='cancelled_by_customer'` ou `'cancelled_by_store'` (mapeamento Nuvemshop → CRM deferido pra Spec) |
-| `order/fulfilled` | Move lead pra stage "Enviado" ou "Entregue" conforme payload; activity `nuvemshop_order_fulfilled` |
-| `cart/abandoned` | Cria lead em pipeline "Pedidos", stage "Carrinho abandonado" (target de recovery do chatbot e do operador) |
-| `customer/redact` | LGPD: anonimiza contact + cascade (vide §3.9) |
-| `customer/data_request` | LGPD: gera export estruturado (delegado pro fluxo do Sub-PRD 01 §3.6) |
-| `store/redact` | LGPD: lojista cancelou conta Nuvemshop; redact em massa do tenant inteiro com flag `emergency=true` (vide §3.9) |
+| `order/created` | Creates lead in pipeline "Orders", stage "Awaiting payment"; create/resolve contact via §3.6; activity `nuvemshop_order_created` |
+| `order/paid` | Move lead to "Paid" stage (default; configurable §3.10); activity `nuvemshop_order_paid`; automatic transition from `status` follows Sub-PRD 02 §3.8 |
+| `order/cancelled` | Move lead to "Canceled" stage; status `lost`; `lost_reason='cancelled_by_customer'` or `'cancelled_by_store'` (mapping Nuvemshop → CRM deferred to Spec) |
+| `order/fulfilled` | Move lead to "Sent" or "Delivered" stage depending on payload; activity `nuvemshop_order_fulfilled` |
+| `cart/abandoned` | Creates lead in "Orders" pipeline, "Abandoned cart" stage (chatbot and operator recovery target) |
+| `customer/redact` | LGPD: anonymizes contact + cascade (see §3.9) |
+| `customer/data_request` | LGPD: generates structured export (delegated to the Sub-PRD 01 §3.6 flow) |
+| `store/redact` | LGPD: retailer canceled account Nuvemshop; mass redact of entire tenant with flag `emergency=true` (see §3.9) |
 
-**Princípios.**
-- Nuvemshop assina cada webhook; nós verificamos HMAC com secret próprio do tenant (gerado no onboarding, vide Sub-PRD 01 §3.7)
-- 200 retornado **imediato** após validação + log (processamento downstream é assíncrono via `event_log`)
-- Mapeamento "Nuvemshop status → stage CRM" tem default canônico mas é **customizável** por tenant (§3.10)
+**Principles.**
+- Nuvemshop subscribes to each webhook; we check HMAC with the tenant's own secret (generated during onboarding, see Sub-PRD 01 §3.7)
+- 200 returned **immediate** after validation + logging (downstream processing is asynchronous via `event_log`)
+- Mapping "Nuvemshop status → stage CRM" has canonical default but is **customizable** per tenant (§3.10)
+
+**ACs main.**
+- 8 listed events are processed without loss in 24h window under normal load (5k requests/month = ~7 webhooks/h peak)
+- Webhook with invalid HMAC returns 401 but is logged into `webhook_events_log` with `valid_signature=false`
+- Duplicate Webhook (same `external_event_id`) returns 200 without processing 2x (see §3.5)
+
+### 3.5 Webhooks validation
+
+**What it provides.** Guarantee that every request is authentic, unique, and auditable — regardless of whether processing is successful.
+
+**Principles.**
+- HMAC validation with own secret per tenant; rotatable secret via UI
+- **Audit log of each receipt** (even invalid) with flag `valid_signature=false` — vital to detect spoof
+- Idempotency via `unique (provider='nuvemshop', external_event_id)` in `webhook_events_log`
+- Log sanitization: never HMAC signature, tokens OAuth, CPF, payment data
+- Replay protection: timestamp >5min skew rejected (`error.code='webhook_timestamp_skew'`)
+
+**ACs main.**
+- Webhook replay 1h later returns 200 (idempotence) without reprocessing
+- Webhook with wrong signature is logged but not processed; operational alert if rate >1%/h
+- Logs in `webhook_events_log` contain neither tokens nor CPF
+
+### 3.6 Canonical processing pipeline
+
+**What it provides.** Fixed sequence that **every** webhook Nuvemshop goes through, guaranteeing audit invariants and idempotence before any change in the domain.
+
+**Sequence.** (1) validate HMAC — 401 if invalid but logs; (2) raw log at `webhook_events_log` (payload + sanitized headers + timestamp); (3) resolve tenant via `webhook_path_token` or subdomain (Spec decision); (4) idempotence check (if `(provider, external_event_id)` already processed, returns 200); (5) resolve/create contact via deterministic identity resolution (Sub-PRD 02 §3.3); conflict → `merge_queue` (Sub-PRD 02 §3.4); (6) apply changes to the domain (create lead, move stage, update `orders`); (7) issue canonical event at `event_log` (`nuvemshop.order_paid`, etc.) to downstream workers; (8) return 200 immediate.
+
+**Principles.**
+- No trigger Postgres does HTTP (legacy rule — `event_log` is the fan-out point)
+- Failure **after** raw log goes to internal retry (§3.12), does not return error to Nuvemshop (avoids duplicate retry)
+- Error **before** raw log (invalid HMAC, corrupt payload) yes returns error
+
+**ACs main.**
+- p95 of the receiver (validation + log + 200) <300ms
+- 200 returned before workers finish; admin sees "pending" in logs (§3.10)
+- Failure to create lead after raw log DOES NOT return error to Nuvemshop
+
+### 3.7 Initial sync after connection
+
+**What it provides.** When the tenant connects (or requests re-sync), DeskcommCRM pulls relevant state from Nuvemshop to hydrate the CRM.
+
+**Synced domains.**
+- **Products** — feed for RAG (Sub-PRD 05); cursor pagination; throttle to rate limit
+- **Customers** — feeds identity resolution; conflicts with WhatsApp contacts generate `merge_queue`
+- **Historical orders (last 90 days)** — creates leads + retroactive activities; **idempotent**
+
+**Principles.**
+- Sync can take hours in large stores (50k orders); runs in worker background
+- UI shows progress: % complete, ETA, partial counters per domain
+- Idempotence via `unique (provider, external_id)` in `orders` and `(organization_id, email)` in `contacts`
+- Manual re-sync with 4 modes: **all / only customers / only products / only orders from the last 7 days** (last one is the case "webhook crashed over the weekend, I want to recover")
 
 **ACs principais.**
-- 8 eventos listados são processados sem perda em janela de 24h sob carga normal (5k pedidos/mês = ~7 webhooks/h pico)
-- Webhook com HMAC inválido retorna 401 mas é logado em `webhook_events_log` com `valid_signature=false`
-- Webhook duplicado (mesmo `external_event_id`) retorna 200 sem processar 2x (vide §3.5)
+- 5k requests: sync ≤30min; 50k orders: ≤6h without blocking admin
+- Re-sync "last 7 days" in active store does not duplicate leads
+- Sync interrupted (deploy, network) resumes from where it left off
 
-### 3.5 Validação de webhooks
+### 3.8 Table `orders` (logical model)
 
-**O que provê.** Garantia de que toda requisição é autêntica, única, e auditável — independente de processamento ter sucesso.
+**What it provides.** Structured snapshot of the request as it came from Nuvemshop. It does not replace the corresponding lead — it coexists with it.
 
-**Princípios.**
-- HMAC validation com secret próprio por tenant; secret rotacionável via UI
-- **Audit log de cada receipt** (mesmo inválido) com flag `valid_signature=false` — vital pra detectar spoof
-- Idempotência via `unique (provider='nuvemshop', external_event_id)` em `webhook_events_log`
-- Sanitização de logs: nunca HMAC signature, tokens OAuth, CPF, dados de pagamento
-- Replay protection: timestamp >5min de skew rejeitado (`error.code='webhook_timestamp_skew'`)
+**DIRC principles applied.**
+- Linked to `crm_leads` via `crm_lead_links` polymorphic (`target_kind='order'`, `target_id=<order.id>`) — path **R**reference
+- Keeps `external_id`, `external_provider='nuvemshop'`, `payload jsonb` with full snapshot of Nuvemshop
+- **DOES NOT duplicate** `value_cents`, `currency`, `status` that already live natively in `crm_leads` — these are accessed via FK when needed (DIRC: use Reference when Calculate is not enough)
+- `orders`'s own fields: items (product line), shipping_address, payment_method, tracking_code, fulfillment_status — things that **don't** make sense in `crm_leads` (lead is generic cross-pipeline; orders is specific to e-commerce)
 
-**ACs principais.**
-- Replay de webhook 1h depois retorna 200 (idempotência) sem reprocessar
-- Webhook com signature errada é logado mas não processado; alerta operacional se taxa >1%/h
-- Logs em `webhook_events_log` não contêm tokens nem CPF
-
-### 3.6 Pipeline canônico de processamento
-
-**O que provê.** Sequência fixa que **todo** webhook Nuvemshop atravessa, garantindo invariantes de auditoria e idempotência antes de qualquer mudança no domínio.
-
-**Sequência.** (1) validar HMAC — 401 se inválido mas loga; (2) log raw em `webhook_events_log` (payload + headers sanitizados + timestamp); (3) resolver tenant via `webhook_path_token` ou subdomain (decisão Spec); (4) idempotência check (se `(provider, external_event_id)` já processado, retorna 200); (5) resolver/criar contact via identity resolution determinística (Sub-PRD 02 §3.3); conflito → `merge_queue` (Sub-PRD 02 §3.4); (6) aplicar mudança no domínio (criar lead, mover stage, atualizar `orders`); (7) emitir evento canônico em `event_log` (`nuvemshop.order_paid`, etc.) pra workers downstream; (8) retornar 200 imediato.
-
-**Princípios.**
-- Nenhum trigger Postgres faz HTTP (regra herdada — `event_log` é o ponto de fan-out)
-- Falha **após** log raw vai pra retry interno (§3.12), não devolve erro pra Nuvemshop (evita retry duplicado)
-- Erro **antes** do log raw (HMAC inválido, payload corrompido) sim retorna erro
-
-**ACs principais.**
-- p95 do receiver (validação + log + 200) <300ms
-- 200 retornado antes de workers terminarem; admin vê "pendente" nos logs (§3.10)
-- Falha em criar lead após log raw NÃO devolve erro pra Nuvemshop
-
-### 3.7 Sync inicial após conexão
-
-**O que provê.** Quando o tenant conecta (ou solicita re-sync), o DeskcommCRM puxa estado relevante da Nuvemshop pra hidratar o CRM.
-
-**Domínios sincronizados.**
-- **Produtos** — feed pro RAG (Sub-PRD 05); paginação cursor; throttle pra rate limit
-- **Customers** — alimenta identity resolution; conflito com contacts WhatsApp gera `merge_queue`
-- **Pedidos históricos (últimos 90 dias)** — cria leads + activities retroativas; **idempotente**
-
-**Princípios.**
-- Sync pode demorar horas em loja grande (50k pedidos); roda em worker background
-- UI mostra progresso: % concluído, ETA, contadores parciais por domínio
-- Idempotência via `unique (provider, external_id)` em `orders` e `(organization_id, email)` em `contacts`
-- Re-sync manual com 4 modos: **tudo / só clientes / só produtos / só pedidos dos últimos 7 dias** (último é o caso "webhook caiu no fim de semana, quero recuperar")
-
-**ACs principais.**
-- 5k pedidos: sync ≤30min; 50k pedidos: ≤6h sem bloquear admin
-- Re-sync "últimos 7 dias" em loja ativa não duplica leads
-- Sync interrompido (deploy, rede) retoma do cursor onde parou
-
-### 3.8 Tabela `orders` (modelo lógico)
-
-**O que provê.** Snapshot estruturado do pedido como ele veio da Nuvemshop. Não substitui o lead correspondente — coexiste com ele.
-
-**Princípios DIRC aplicados.**
-- Linkado a `crm_leads` via `crm_lead_links` polimórfico (`target_kind='order'`, `target_id=<order.id>`) — caminho **R**eferenciar
-- Mantém `external_id`, `external_provider='nuvemshop'`, `payload jsonb` com snapshot completo da Nuvemshop
-- **NÃO duplica** `value_cents`, `currency`, `status` que já vivem nativamente em `crm_leads` — esses são acessados via FK quando precisos (DIRC: usar Referenciar quando Calcular não basta)
-- Campos próprios da `orders`: items (linha de produtos), shipping_address, payment_method, tracking_code, fulfillment_status — coisas que **não** fazem sentido em `crm_leads` (lead é genérico cross-pipeline; orders é específico de e-commerce)
-
-**Princípios operacionais.**
+**Operating principles.**
 - 1 pedido Nuvemshop = 1 row em `orders` + 1 lead em `crm_leads` linkados via `crm_lead_links`
-- Update de pedido (ex: `order/fulfilled`) atualiza `orders.payload` (snapshot novo) **e** dispara mudança no `crm_leads.stage_id` correspondente
-- Estrutura completa do schema fica deferida pra Spec
+- Order update (ex: `order/fulfilled`) updates `orders.payload` (new snapshot) **and** triggers change in the corresponding `crm_leads.stage_id`
+- Complete schema structure is deferred to Spec
 
 **ACs principais.**
-- Lead criado por `order/created` está linkado a uma row em `orders` via `crm_lead_links`
-- Atualização do pedido (paid → fulfilled) atualiza `orders.payload` e move o lead, **sem criar lead duplicado**
-- Query "todos os pedidos do contact X com seu status de pipeline" usa join via `crm_lead_links` + `crm_leads` + `orders` (decisão final na Spec)
+- Lead created by `order/created` is linked to a row in `orders` via `crm_lead_links`
+- Order update (paid → fulfilled) updates `orders.payload` and moves the lead, **without creating duplicate lead**
+- Query "all requests from contact X with their pipeline status" uses join via `crm_lead_links` + `crm_leads` + `orders` (final decision in Spec)
 
 ### 3.9 LGPD-specific deste sub-PRD
 
-**O que provê.** Os 3 webhooks LGPD da Nuvemshop são contrato regulatório de primeira classe. O framework genérico (consentimento, audit, endpoints `/api/v1/lgpd/*`) está no Sub-PRD 01 §3.6 — aqui descrevemos só o específico do receiver Nuvemshop.
+**What it provides.** Nuvemshop's 3 webhooks LGPD are first class regulatory contract. The generic framework (consent, audit, endpoints `/api/v1/lgpd/*`) is in Sub-PRD 01 §3.6 — here we only describe the specific one for the receiver Nuvemshop.
 
 **Endpoints.** `POST /api/v1/webhooks/nuvemshop/customer-redact`, `.../customer-data-request`, `.../store-redact`.
 
-**Pipeline LGPD.** Validar HMAC → log raw com flag `is_lgpd=true` → resolver tenant → executar redact/export (cascade conforme tipo) → confirmar com Nuvemshop via callback → audit denso.
+**LGPD pipeline.** Validate HMAC → raw log with flag `is_lgpd=true` → resolve tenant → execute redact/export (cascade by type) → confirm with Nuvemshop via callback → detailed audit.
 
-**SLAs e alarmes.**
-- `customer/data_request` entregue em **D+7 dias úteis**, alarme em **D+5**
-- `customer/redact` aplicado em **D+15 dias úteis**, alarme em **D+10**
-- `store/redact` é operação grande (todo o tenant); SLA D+15 com flag `emergency=true` no audit e notificação imediata ao super-admin
+**SLAs and alarms.**
+- `customer/data_request` delivered in **D+7 working days**, alarm in **D+5**
+- `customer/redact` applied in **D+15 working days**, alarm in **D+10**
+- `store/redact` is large operation (all tenant); SLA D+15 with flag `emergency=true` in the audit and immediate notification to the super-admin
 
-**Audit denso obrigatório.** `who_initiated`, `which_customer`, `mode` (anonymize/delete/export), `cascaded_to` (`[contacts:1, conversations:N, messages:M, activities:K, orders:O]`), `confirmed_at`.
+**Dense audit required.** `who_initiated`, `which_customer`, `mode` (anonymize/delete/export), `cascaded_to` (`[contacts:1, conversations:N, messages:M, activities:K, orders:O]`), `confirmed_at`.
 
-**Cascade de anonimização (`customer/redact`).** `contact` → `is_anonymized=true`, PII vira "Cliente Anonimizado #N"; `conversations` → preserva timestamps; nome anonimizado; metadata limpa; `messages` → conteúdo de texto preservado se tenant configurou retenção; **mídia removida do storage sempre**; `activities` → tipos preservados, payload sensível redacted.
+**Anonymization cascade (`customer/redact`).** `contact` → `is_anonymized=true`, PII becomes "Anonymized Client #N"; `conversations` → preserve timestamps; anonymized name; clean metadata; `messages` → text content preserved if tenant configured retention; **media removed from storage always**; `activities` → types preserved, payload sensitive redacted.
 
-**Imutabilidade.** Dados anonimizados **não podem ser revertidos** (decisão definitiva, Sub-PRD 01 §3.6). Tentativa retorna 405.
+**Immutability.** Anonymized data **cannot be reversed** (final decision, Sub-PRD 01 §3.6). Attempt returns 405.
 
-**ACs principais.**
-- `customer/redact` → audit registra início; cascade aplicado em ≤D+15; confirmação à Nuvemshop com timestamp
-- `customer/data_request` → export gerado via fluxo do Sub-PRD 01; SLA D+7 cumprido em ≥99% dos casos
-- `store/redact` → super-admin notificado; redact massivo agendado; `emergency=true` no audit
-- Alarme em D+5/D+10 dispara notificação operacional se job ainda não executou
+**ACs main.**
+- `customer/redact` → audit records start; cascade applied at ≤D+15; confirmation at Nuvemshop with timestamp
+- `customer/data_request` → export generated via Sub-PRD 01 flow; SLA D+7 met in ≥99% of cases
+- `store/redact` → super-admin notified; scheduled massive redact; `emergency=true` no audit
+- Alarm on D+5/D+10 triggers operational notification if job has not yet been executed
 
-### 3.10 Configuração Nuvemshop no admin do tenant
+### 3.10 Nuvemshop configuration in tenant admin
 
-**Capacidades.**
-- **Status da conexão** (saudável / token_expirado / sem_permissão / desconectado)
-- **Re-sync manual** com 4 opções (tudo / clientes / produtos / pedidos últimos 7 dias)
-- **Logs de webhooks recentes** (últimos 50, status processado/pendente/falhou, link pra detalhe sanitizado)
-- **Mapeamento de stages** customizável (default: `order/paid` → "Pago"; `order/cancelled` → "Cancelado")
-- **Mapping de `payment_method`** Nuvemshop → tag/custom_field do lead
+**Capabilities.**
+- **Connection status** (healthy / token_expirado / no_permission / disconnected)
+- **Manual re-sync** with 4 options (all / customers / products / orders last 7 days)
+- **Recent webhooks logs** (last 50, processed/pending/failed status, link to sanitized detail)
+- **Customizable stage mapping** (default: `order/paid` → "Paid"; `order/cancelled` → "Cancelled")
+- **Mapping from `payment_method`** Nuvemshop → lead tag/custom_field
 
-**Princípios.**
-- Mudança de mapeamento é auditada e aplica-se **a partir da mudança** (eventos passados não são reprocessados retroativamente)
-- Re-sync manual é idempotente (§3.7)
+**Principles.**
+- Mapping change is audited and applies **as of the change** (past events are not retroactively reprocessed)
+- Manual re-sync is idempotent (§3.7)
 
-**ACs principais.**
-- Re-mapear `order/paid` pra stage "Faturado" → próximo evento vai pra "Faturado"
-- Admin pode reprocessar manualmente webhook em estado `failed`
-- Status da conexão atualiza em ≤1min após mudança real
+**ACs main.**
+- Re-map `order/paid` to stage "Invoiced" → next event goes to "Invoiced"
+- Admin can manually reprocess webhook in state `failed`
+- Connection status updates in ≤1min after actual change
 
 ### 3.11 Quota / rate limit Nuvemshop
 
-**Princípios.**
-- Backoff exponencial em chamadas saintes (parâmetros exatos deferidos pra Spec)
-- Worker respeita headers `X-RateLimit-Remaining` e `Retry-After`
-- Alarme operacional se rate limit estourado >3x em 1h
-- Healthcheck em frequência baixa (cada 30min) pra não consumir quota
+**Principles.**
+- Exponential backoff on outgoing calls (exact parameters deferred to Spec)
+- Worker respects headers `X-RateLimit-Remaining` and `Retry-After`
+- Operational alarm if rate limit exceeded >3x in 1h
+- Healthcheck at low frequency (every 30min) to avoid consuming quota
 
-**ACs principais.**
-- Sync de 50k pedidos não estoura rate limit (workers respeitam `Retry-After`)
-- Alarme dispara se 3+ chamadas em 1h retornarem 429
+**ACs main.**
+- Sync of 50k requests does not exceed rate limit (workers respect `Retry-After`)
+- Alarm goes off if 3+ calls in 1h return 429
 
-### 3.12 Resilência
+### 3.12 Resilience
 
-**Princípios.**
-- Worker de re-tentativa pra webhooks que falharam no processamento (separado do retry da Nuvemshop)
-- **Dead-letter queue após 8 tentativas** com backoff exponencial; evento fica `dead_letter` em `webhook_events_log`
-- Re-processamento manual via UI admin (§3.10): admin opta por "tentar de novo" → roda pipeline §3.6 do step 5 em diante (log raw já existe, idempotência protege)
-- Política exata de backoff deferida pra Spec
+**Principles.**
+- Retry worker for webhooks that failed to process (separate from Nuvemshop retry)
+- **Dead-letter queue after 8 attempts** with exponential backoff; event is `dead_letter` at `webhook_events_log`
+- Manual re-processing via admin UI (§3.10): admin chooses to "try again" → runs pipeline §3.6 from step 5 onwards (raw log already exists, idempotence protects)
+- Exact backoff policy deferred for Spec
 
-**ACs principais.**
-- Falha temporária (DB indisponível 30s) absorvida sem perda
-- Falha persistente (bug de mapeamento) deixa webhook em DLQ após 8 tentativas; admin notificado
-- Webhook em DLQ reprocessado após fix aplica mudança normalmente
+**ACs main.**
+- Temporary failure (DB unavailable 30s) absorbed without loss
+- Persistent failure (mapping bug) leaves webhook in DLQ after 8 attempts; admin notified
+- Webhook in DLQ reprocessed after fix applies change normally
 
 ---
 
-## 4. Requisitos Não-Funcionais
+## 4. Non-Functional Requirements
 
 ### 4.1 Performance
-- p95 do receiver de webhook (validação + log raw + 200): <300ms
-- p95 do pipeline downstream (resolver contact + criar lead + emitir evento): <2s
-- Sync inicial: 5k pedidos em ≤30min; 50k pedidos em ≤6h
-- Healthcheck Nuvemshop a cada 30min por tenant conectado
+- p95 of webhook receiver (validation + raw log + 200): <300ms
+- p95 of the downstream pipeline (resolve contact + create lead + emit event): <2s
+- Initial sync: 5k requests in ≤30min; 50k orders in ≤6h
+- Healthcheck Nuvemshop every 30min per connected tenant
 
-### 4.2 Segurança
-- Tokens OAuth encrypted-at-rest com chave separada (`NUVEMSHOP_OAUTH_ENCRYPTION_KEY`)
-- HMAC obrigatório em **todo** webhook (nunca aceitar inseguro mesmo em dev de tenant)
-- Sanitização de logs: nunca CPF, nunca token, nunca dados de pagamento em log
-- Webhook secret rotacionável por UI sem perder histórico
-- DNS rebinding protection no receiver
+### 4.2 Security
+- Tokens OAuth encrypted-at-rest with separate key (`NUVEMSHOP_OAUTH_ENCRYPTION_KEY`)
+- HMAC mandatory on **every** webhook (never accept insecure even on tenant dev)
+- Log sanitization: never CPF, never token, never log payment data
+- Webhook secret rotatable by UI without losing history
+- DNS rebinding protection on the receiver
 
 ### 4.3 Compliance
-- SLA `data_request` D+7; `redact` D+15; `store/redact` D+15 com `emergency=true`
-- Alarme operacional em D+5 e D+10 respectivamente
-- Audit denso de cada execução LGPD com `who/which/mode/cascaded_to/confirmed_at`
-- Anonimização imutável (irreversível por design)
+- SLA `data_request` D+7; `redact`D+15; `store/redact` D+15 with `emergency=true`
+- Operational alarm on D+5 and D+10 respectively
+- Dense audit of each run LGPD with `who/which/mode/cascaded_to/confirmed_at`
+- Immutable anonymization (irreversible by design)
 
-### 4.4 Observabilidade
-- Métricas: webhook_count_received_24h, webhook_count_failed_24h, webhook_processing_lag_p95, sync_progress_pct, oauth_health_status, lgpd_pending_jobs
-- Sentry pra erros do adapter e do receiver
-- Audit log de cada webhook receipt (mesmo inválidos)
+### 4.4 Observability
+- Metrics: webhook_count_received_24h, webhook_count_failed_24h, webhook_processing_lag_p95, sync_progress_pct, oauth_health_status, lgpd_pending_jobs
+- Sentry for adapter and receiver errors
+- Audit log of each webhook receipt (even invalid ones)
 
-### 4.5 Resilência
-- Retry exponencial (8 tentativas) antes de DLQ
-- Idempotência forte via `unique (provider, external_event_id)`
-- Re-sync manual idempotente
-- Dead-letter visível e re-processável via UI
-
----
-
-## 5. Acceptance Criteria do sub-PRD
-
-A integração Nuvemshop + LGPD é considerada **MVP-completa** quando:
-
-1. ✅ Tenant conecta Nuvemshop em ≤4 cliques; status fica "saudável"; webhooks são auto-registrados; sync inicial dispara
-2. ✅ Sync inicial de loja com 5k pedidos completa em ≤30min, populando `contacts`, `orders`, `crm_leads` e feed do RAG sem duplicação
-3. ✅ Os 8 webhooks (5 operacionais + 3 LGPD) são recebidos, validados, idempotentes e processados sem perda em janela de 24h sob carga normal
-4. ✅ `order/paid` recebido move o lead correspondente pra stage "Pago" (ou customizada) e gera activity `nuvemshop_order_paid` em <2s p95
-5. ✅ `cart/abandoned` cria lead em "Carrinho abandonado" pronto pra recovery do chatbot/operador
-6. ✅ Conflito de identity resolution (customer Nuvemshop vs contact WhatsApp) gera entrada em `merge_queue` em vez de duplicar ou mesclar errado
-7. ✅ Webhook com HMAC inválido retorna 401 e é logado com `valid_signature=false`
-8. ✅ `customer/redact` aplica cascade (contact + conversations + messages mídia + activities) com audit denso e confirmação à Nuvemshop em ≤D+15
-9. ✅ `customer/data_request` dispara fluxo do Sub-PRD 01 §3.6 e entrega export em ≤D+7
-10. ✅ `store/redact` notifica super-admin imediato e roda redact massivo do tenant com flag `emergency=true`
-11. ✅ Re-sync manual ("últimos 7 dias") em loja ativa não duplica leads
-12. ✅ Webhook que falhou 8x cai em DLQ visível na UI e pode ser re-processado manualmente
-13. ✅ Token OAuth expirado é detectado em <1h, status do tenant atualiza, admin notificado
-14. ✅ Alarmes em D+5 (data_request) e D+10 (redact) disparam se SLA não foi cumprido
+### 4.5 Resilience
+- Exponential Retry (8 attempts) before DLQ
+- Strong idempotence via `unique (provider, external_event_id)`
+- Idempotent manual re-sync
+- Dead-letter visible and re-processable via UI
 
 ---
 
-## 6. Dependências
+## 5. Sub-PRD Acceptance Criteria
 
-### Internas
-- **Sub-PRD 01 (Plataforma Base)** — auth, RLS, audit log, event_log, framework LGPD genérico, convenções de API, onboarding (gera webhook_secret). Bloqueante.
-- **Sub-PRD 02 (Customer 360)** — `contacts`, `crm_leads`, identity resolution, `merge_queue`, `crm_lead_activities`, `crm_lead_links`. Bloqueante.
+The Nuvemshop + LGPD integration is considered **MVP-complete** when:
 
-### Externas
-- **Conta Nuvemshop developer** + app registrado (production) com scopes mínimos definidos
-- **Acesso aos endpoints OAuth da Nuvemshop** (production e sandbox)
-- **`pgcrypto` ativo** no Postgres (Supabase) — vide Sub-PRD 01 §4.1
-- **Worker runtime** pra background jobs — decidido depois deste PRD; ver o item 13 de §9
-
-### Decisões deferidas pra Spec
-- App embedded vs External da Nuvemshop
-- Schema de `orders` e `webhook_events_log` (incluindo particionamento)
-- Lib oficial Nuvemshop (Node SDK) vs wrapper próprio
-- Formato exato do export LGPD (estrutura JSON, layout PDF)
-- Política exata de retry de webhooks (intervalos de backoff, jitter, número final de tentativas)
-- Particionamento de `webhook_events_log` (por mês? por tenant?)
-- Mapeamento canônico de status Nuvemshop → stage CRM (especialmente nuance de `order/paid` chegar antes de `order/created` em casos raros)
-- Suporte a `cancellation_reason` Nuvemshop → `lost_reason` CRM (mapping table)
-- Roteamento do receiver (`webhook_path_token` vs subdomain) — herdada da Spec do Sub-PRD 01
+1. ✅ Tenant connects Nuvemshop in ≤4 clicks; status becomes "healthy"; webhooks are self-registered; initial sync fires
+2. ✅ Initial store sync with 5k orders completed in ≤30min, populating `contacts`, `orders`, `crm_leads` and RAG feed without duplication
+3. ✅ The 8 webhooks (5 operational + 3 LGPD) are received, validated, idempotent and processed without loss in a 24-hour window under normal load
+4. ✅ `order/paid` received moves the corresponding lead to the "Paid" (or customized) stage and generates activity `nuvemshop_order_paid` in <2s p95
+5. ✅ `cart/abandoned` creates lead in "Abandoned cart" ready for chatbot/operator recovery
+6. ✅ Identity resolution conflict (customer Nuvemshop vs contact WhatsApp) generates entry at `merge_queue` instead of duplicating or wrongly merging
+7. ✅ Webhook with invalid HMAC returns 401 and is logged in with `valid_signature=false`
+8. ✅ `customer/redact` applies cascade (contact + conversations + messages media + activities) with dense audit and confirmation to Nuvemshop in ≤D+15
+9. ✅ `customer/data_request` triggers flow from Sub-PRD 01 §3.6 and delivers export in ≤D+7
+10. ✅ `store/redact` notifies immediate super-admin and runs massive tenant redact with flag `emergency=true`
+11. ✅ Manual re-sync ("last 7 days") in active store does not duplicate leads
+12. ✅ Webhook that failed 8x falls into DLQ visible in the UI and can be re-processed manually
+13. ✅ Expired OAuth token detected in <1h, tenant status updates, admin notified
+14. ✅ Alarms on D+5 (data_request) and D+10 (redact) trigger if SLA was not met
 
 ---
 
-## 7. Riscos Específicos do sub-PRD
+## 6. Dependencies
 
-| # | Risco | Mitigação |
+### Internal
+- **Sub-PRD 01 (Base Platform)** — auth, RLS, audit log, event_log, generic LGPD framework, API conventions, onboarding (generates webhook_secret). Blocking.
+- **Sub-PRD 02 (Customer 360)** — `contacts`, `crm_leads`, identity resolution, `merge_queue`, `crm_lead_activities`, `crm_lead_links`. Blocking.
+
+### External
+- **Account Nuvemshop developer** + registered app (production) with defined minimum scopes
+- **Access to OAuth endpoints from Nuvemshop** (production and sandbox)
+- **`pgcrypto` active** on Postgres (Supabase) — see Sub-PRD 01 §4.1
+- **Worker runtime** for background jobs — decided after this PRD; see item 13 of §9
+
+### Decisions granted to Spec
+- App embedded vs External from Nuvemshop
+- Schema of `orders` and `webhook_events_log` (including partitioning)
+- Official lib Nuvemshop (Node SDK) vs own wrapper
+- Exact export format LGPD (JSON structure, PDF layout)
+- Exact webhook retry policy (backoff intervals, jitter, final number of retries)
+- Partitioning of `webhook_events_log` (per month? per tenant?)
+- Canonical mapping of status Nuvemshop → stage CRM (especially nuance of `order/paid` arriving before `order/created` in rare cases)
+- Support for `cancellation_reason` Nuvemshop → `lost_reason` CRM (mapping table)
+- Receiver routing (`webhook_path_token` vs subdomain) — inherited from Sub-PRD 01 Spec
+
+---
+
+## 7. Sub-PRD Specific Risks
+
+| # | Risk | Mitigation |
 |---|---|---|
-| N1 | **Token OAuth expirado e tenant não reconecta** (perde sync silenciosamente) | Healthcheck a cada 30min; status visível no admin; notificação ao admin via email/in-app; alarme operacional após 24h sem reconexão |
-| N2 | **Mudança contratual da Nuvemshop** (deprecação de webhook, mudança de auth, novo formato de payload) | Adapter pattern isola; assinar feed de release notes da Nuvemshop; testes de contrato no CI; versão do payload registrada em `webhook_events_log` pra ajudar em migrations |
-| N3 | **Webhook Nuvemshop não chega** (rede, configuração, deploy) — perda silenciosa | Re-sync manual "últimos 7 dias" cobre lacunas; alarme se taxa de webhooks cair >50% versus média móvel; healthcheck periódico |
-| N4 | **LGPD redact aplicado errado** (cliente errado anonimizado por bug em identity resolution) | Identity resolution conservadora (preferir `merge_queue` que merge automático errado); audit denso permite forense; processo de revisão pós-redact na primeira semana de cada tenant em produção |
-| N5 | **LGPD data_request não entregue em D+7** → multa ANPD | Job assíncrono com fila própria + alarme em D+5; runbook de escalação pra super-admin; SLA monitorado no dashboard de plataforma |
-| N6 | **Sync inicial demora dias e bloqueia admin** | Worker em background; UI mostra progresso e ETA; chunking + cursor para resume após interrupção; throttle pra respeitar rate limit Nuvemshop |
-| N7 | **Conflito identity resolution gera `merge_queue` enorme** (loja com 50k clientes histórico vs WhatsApp existente) | UI de merge em batch; opção de "auto-aceitar" merges com confiança alta após review humano dos primeiros 100; documentação clara pro lojista no onboarding |
-| N8 | **Re-sync corrompe estado** (idempotência falha por bug) | Idempotência testada com fixture de produção (re-rodar sync 3x deve resultar em zero linhas novas); rollback procedure documentado |
-| N9 | **`pgcrypto` encryption key vazada** → todos os tokens OAuth expostos | Chave separada (`NUVEMSHOP_OAUTH_ENCRYPTION_KEY`) das demais; rotação trimestral planejada; processo de re-encrypt em background; chave no `.env` da instalação (permissão 600) — **sem auditoria de leitura** |
-| N10 | **Rate limit Nuvemshop estourado** durante incident bloqueia outros tenants | Worker pool por tenant (não global); circuit breaker se 429 persistente; alarme em 3+ tentativas em 1h |
+| N1 | **Token OAuth expired and tenant does not reconnect** (silently loses sync) | Healthcheck every 30 minutes; status visible in admin; notification to admin via email/in-app; operational alarm after 24 hours without reconnection |
+| N2 | **Contractual change from Nuvemshop** (webhook deprecation, auth change, new payload format) | Adapter pattern isolates; subscribe to Nuvemshop release notes feed; contract testing at CI; payload version registered at `webhook_events_log` to help with migrations |
+| N3 | **Webhook Nuvemshop does not arrive** (network, configuration, deploy) — silent loss | Manual re-sync "last 7 days" covers gaps; alarm if webhooks rate drops >50% versus moving average; periodic healthcheck |
+| N4 | **LGPD redact applied wrong** (wrong client anonymized due to bug in identity resolution) | Conservative identity resolution (prefer `merge_queue` which is the wrong automatic merge); dense audit enables forensics; post-redact review process in the first week of each tenant in production |
+| N5 | **LGPD data_request not delivered on D+7** → ANPD fine | Asynchronous job with its own queue + alarm on D+5; escalation runbook for super-admin; SLA monitored on the platform dashboard |
+| N6 | **Initial sync takes days and blocks admin** | Worker in background; UI shows progress and ETA; chunking + cursor to resume after interruption; throttle to respect rate limit Nuvemshop |
+| N7 | **Conflict identity resolution generates huge `merge_queue`** (store with 50k historical customers vs existing WhatsApp) | batch merge UI; option to "auto-accept" merges with high confidence after human review of the first 100; clear documentation for retailers in onboarding |
+| N8 | **Re-sync corrupts state** (idempotence fails due to bug) | Idempotence tested with production fixture (re-running sync 3x should result in zero new lines); rollback procedure documented |
+| N9 | **`pgcrypto` encryption key leaked** → all OAuth tokens exposed | Separate key (`NUVEMSHOP_OAUTH_ENCRYPTION_KEY`) from the others; planned quarterly rotation; background re-encryption process; key in installation `.env` (permission 600) — **no read audit** |
+| N10 | **Rate limit Nuvemshop exceeded** during incident blocks other tenants | Worker pool per tenant (not global); circuit breaker if 429 persistent; alarm in 3+ attempts in 1h |
 
 ---
 
-## 8. Fora de Escopo (deste sub-PRD)
+## 8. Out of Scope (of this sub-PRD)
 
-- Integração com VTEX, Shopify, ou outras plataformas — Fase 5 do roadmap
-- Multi-loja por tenant (1 tenant conectando a N lojas Nuvemshop) — pós-MVP
-- Webhooks Nuvemshop além dos 8 listados (ex: `category/created`, `coupon/used`) — adicionar quando demanda real surgir
-- Dashboard analítico de pedidos (top produtos, conversion rate, etc.) — pós-MVP, possivelmente Sub-PRD futuro
-- Sincronização bidirecional (DeskcommCRM atualizando pedidos na Nuvemshop) — pós-MVP
-- Suporte a sandbox Nuvemshop em produção (cada tenant prod usa só prod) — sandbox restrito a CI/dev
-- Autoria de campanhas de recovery a partir de `cart/abandoned` — Sub-PRD 05 cobre handoff IA; campanha estruturada é pós-MVP
-- Métricas avançadas LGPD (dashboard de jobs pendentes por tenant, SLA tracking detalhado) — pós-MVP
-- BYO Nuvemshop credentials (lojista traz tokens próprios sem OAuth) — pós-MVP
+- Integration with VTEX, Shopify, or other platforms — Phase 5 of the roadmap
+- Multi-store per tenant (1 tenant connecting to N stores Nuvemshop) — post-MVP
+- Webhooks Nuvemshop in addition to the 8 listed (e.g. `category/created`, `coupon/used`) — add when real demand arises
+- Order analytical dashboard (top products, conversion rate, etc.) — post-MVP, possibly future Sub-PRD
+- Two-way sync (DeskcommCRM updating orders on Nuvemshop) — post-MVP
+- Sandbox support Nuvemshop in production (each tenant prod uses only prod) — sandbox restricted to CI/dev
+- Authorship of recovery campaigns from `cart/abandoned` — Sub-PRD 05 covers IA handoff; structured campaign is post-MVP
+- Advanced metrics LGPD (dashboard of pending jobs per tenant, detailed SLA tracking) — post-MVP
+- BYO Nuvemshop credentials (retailer brings own tokens without OAuth) — post-MVP
 
 ---
 
-## 9. Decisões deferidas pra Spec
+## 9. Decisions granted to Spec
 
 A serem decididas no spec correspondente (`docs/specs/06-spec-nuvemshop-lgpd.md`):
 
-1. **App embedded vs External** da Nuvemshop (impacto em UX de onboarding e em scopes disponíveis)
-2. **Schema SQL completo** de `nuvemshop_connections`, `orders`, `webhook_events_log` (incluindo particionamento)
-3. **Lib Nuvemshop**: SDK oficial vs wrapper próprio (avaliar maturidade do SDK em PT-BR)
-4. **Formato exato do export LGPD**: estrutura JSON e layout do PDF assinado
-5. **Política de retry**: intervalos exatos de backoff, jitter, número final de tentativas antes de DLQ
-6. **Particionamento de `webhook_events_log`**: por mês, por tenant, ou ambos
-7. **Roteamento do receiver**: `webhook_path_token` vs subdomain (decisão alinhada com Sub-PRD 01)
-8. **Mapeamento status Nuvemshop → stage CRM**: tabela canônica + nuance de `order/paid` chegar antes de `order/created` (race condition rara)
-9. **`cancellation_reason` Nuvemshop → `lost_reason` CRM**: tabela de mapping (extensível por tenant?)
-10. **Backoff específico do rate limit Nuvemshop**: parâmetros exatos baseados em testes
-11. **Política de retenção de `webhook_events_log`**: hot 90 dias, cold após (S3?)
-12. **Estrutura de notificação ao admin** sobre token expirado, store/redact, DLQ (in-app, email, ambos)
-13. ~~**Worker runtime**: Vercel Functions, serviço externo (Render, Railway), ou fila gerenciada (Inngest, Trigger.dev)~~ — **decidido, e fora desta lista desde então**: runtime próprio, no serviço `worker` do `docker-compose.prod.yml`, na infraestrutura de quem instala. Os dois caminhos de execução (o entrypoint do `worker` e os handlers de `event_log`) estão em [`docs/specs/07-spec-events-workers.md`](../specs/07-spec-events-workers.md) §6
-14. **Estratégia de teste de contrato** com sandbox Nuvemshop no CI
+1. **App embedded vs External** from Nuvemshop (impact on onboarding UX and available scopes)
+2. **Complete SQL schema** for `nuvemshop_connections`, `orders`, `webhook_events_log` (including partitioning)
+3. **Lib Nuvemshop**: official SDK vs own wrapper (evaluate SDK maturity in PT-BR)
+4. **Exact export format LGPD**: JSON structure and signed PDF layout
+5. **Retry policy**: exact backoff intervals, jitter, final number of retries before DLQ
+6. **Partitioning of `webhook_events_log`**: per month, per tenant, or both
+7. **Receiver routing**: `webhook_path_token` vs subdomain (decision aligned with Sub-PRD 01)
+8. **Mapping status Nuvemshop → stage CRM**: canonical table + nuance of `order/paid` arriving before `order/created` (rare race condition)
+9. **`cancellation_reason` Nuvemshop → `lost_reason` CRM**: mapping table (extensible by tenant?)
+10. **Specific rate limit backoff Nuvemshop**: exact parameters based on testing
+11. **`webhook_events_log`** retention policy: hot 90 days, cold after (S3?)
+12. **Admin notification structure** about expired token, store/redact, DLQ (in-app, email, both)
+13. ~~**Worker runtime**: Vercel Functions, external service (Render, Railway), or managed queue (Inngest, Trigger.dev)~~ — **decided, and out of this list since then**: own runtime, in the service `worker` of `docker-compose.prod.yml`, in the installer's infrastructure. The two execution paths (the entrypoint of `worker` and the handlers of `event_log`) are in [`docs/specs/07-spec-events-workers.md`](../specs/07-spec-events-workers.md) §6
+14. **Contract testing strategy** with sandbox Nuvemshop in CI
 
 ---
 

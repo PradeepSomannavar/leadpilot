@@ -21,36 +21,32 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_R
 });
 
 let creds: Creds;
-const SUFIXO = `${Date.now()}`.slice(-7);
+const SUFFIX = `${Date.now()}`.slice(-7);
 
-// ─── Funil principal: 8 etapas, a primeira comprida ───────────────────────
-const NOME_PRINCIPAL = `Colunas E2E ${SUFIXO}`;
-/** 14 na etapa comprida — o suficiente para o quadro rolar bastante além da tela. */
-const QUANTOS = 14;
-/** Quantos cards em cada etapa (a 1ª é a comprida; há etapas de 1 e de 4 cards). */
-const CARDS_POR_ETAPA = [QUANTOS, 0, 1, 0, 4, 0, 0, 0];
-const TITULO = (etapa: number, i: number) => `Col ${SUFIXO} e${etapa} c${String(i).padStart(2, "0")}`;
-let etapas: { id: string; nome: string; cards: number }[] = [];
+const NAME_MAIN = `Colunas E2E ${SUFFIX}`;
+const HOWMANY = 14;
+const CARDS_BY_STAGE = [HOWMANY, 0, 1, 0, 4, 0, 0, 0];
+const TITULO = (stage: number, i: number) => `Col ${SUFFIX} e${stage} c${String(i).padStart(2, "0")}`;
+let stages: { id: string; nome: string; cards: number }[] = [];
 
-// ─── Funil de UMA etapa só ────────────────────────────────────────────────
-const NOME_UNICA = `Colunas E2E ${SUFIXO} unica`;
-let etapaUnicaId = "";
+const NAME_SINGLE = `Colunas E2E ${SUFFIX} unica`;
+let stageSingleId = "";
 
-async function login(page: Page, email: string, senha: string): Promise<void> {
+async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(senha);
+  await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 60_000 });
 }
 
-async function limparFixtures(): Promise<void> {
-  const { data } = await admin
+async function cleanFixtures(): Promise<void> {
+  const { data: date } = await admin
     .from("crm_pipelines")
     .select("id")
     .eq("organization_id", creds.org_id)
-    .like("name", `Colunas E2E ${SUFIXO}%`);
-  const ids = ((data ?? []) as { id: string }[]).map((p) => p.id);
+    .like("name", `Colunas E2E ${SUFFIX}%`);
+  const ids = ((date ?? []) as { id: string }[]).map((p) => p.id);
   if (ids.length === 0) return;
   await admin.from("crm_lead_activities").delete().in("pipeline_id", ids);
   await admin.from("crm_leads").delete().in("pipeline_id", ids);
@@ -58,34 +54,34 @@ async function limparFixtures(): Promise<void> {
   await admin.from("crm_pipelines").delete().in("id", ids);
 }
 
-async function semearFunil(nome: string, cardsPorEtapa: number[]): Promise<{ pipelineId: string; ids: string[] }> {
-  const { data: funil, error } = await admin
+async function seedPipeline(name: string, cardsByStage: number[]): Promise<{ pipelineId: string; ids: string[] }> {
+  const { data: pipeline, error } = await admin
     .from("crm_pipelines")
-    .insert({ organization_id: creds.org_id, name: nome, slug: nome.toLowerCase().replace(/[^a-z0-9]+/g, "-") })
+    .insert({ organization_id: creds.org_id, name: name, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-") })
     .select("id")
     .single();
-  if (error) throw new Error(`funil ${nome}: ${error.message}`);
-  const pipelineId = (funil as { id: string }).id;
+  if (error) throw new Error(`funil ${name}: ${error.message}`);
+  const pipelineId = (pipeline as { id: string }).id;
 
   const ids: string[] = [];
-  const linhas: Record<string, unknown>[] = [];
-  for (let e = 0; e < cardsPorEtapa.length; e++) {
-    const { data: etapa, error: erroEtapa } = await admin
+  const rows: Record<string, unknown>[] = [];
+  for (let e = 0; e < cardsByStage.length; e++) {
+    const { data: stage, error: errorStage } = await admin
       .from("crm_stages")
       .insert({
         organization_id: creds.org_id,
         pipeline_id: pipelineId,
         name: e === 0 ? "Comprida" : `Etapa ${e + 1}`,
-        slug: `etapa-${e + 1}-${SUFIXO}`,
+        slug: `etapa-${e + 1}-${SUFFIX}`,
         position: (e + 1) * 1000,
       })
       .select("id")
       .single();
-    if (erroEtapa) throw new Error(`etapa ${e + 1}: ${erroEtapa.message}`);
-    const stageId = (etapa as { id: string }).id;
+    if (errorStage) throw new Error(`etapa ${e + 1}: ${errorStage.message}`);
+    const stageId = (stage as { id: string }).id;
     ids.push(stageId);
-    for (let i = 0; i < cardsPorEtapa[e]!; i++) {
-      linhas.push({
+    for (let i = 0; i < cardsByStage[e]!; i++) {
+      rows.push({
         organization_id: creds.org_id,
         pipeline_id: pipelineId,
         stage_id: stageId,
@@ -95,34 +91,31 @@ async function semearFunil(nome: string, cardsPorEtapa: number[]): Promise<{ pip
       });
     }
   }
-  if (linhas.length > 0) {
-    const { error: erroLeads } = await admin.from("crm_leads").insert(linhas);
-    if (erroLeads) throw new Error(`leads de ${nome}: ${erroLeads.message}`);
+  if (rows.length > 0) {
+    const { error: errorLeads } = await admin.from("crm_leads").insert(rows);
+    if (errorLeads) throw new Error(`leads de ${name}: ${errorLeads.message}`);
   }
   return { pipelineId, ids };
 }
 
-/** O contêiner que ROLA nos dois eixos — a referência da altura visível. */
-function quadro(page: Page): Locator {
+function board(page: Page): Locator {
   return page.locator("[data-quadro-do-funil]");
 }
 
-/** Rola o quadro até o fim (para baixo) e espera o `sticky` assentar. */
-async function rolarAteOFim(page: Page): Promise<void> {
-  await quadro(page).evaluate((el) => {
+async function rolarUntilEnd(page: Page): Promise<void> {
+  await board(page).evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });
   await page.waitForTimeout(400);
 }
 
-interface MedidaDaColuna {
+interface MeasurementOfColumn {
   id: string;
   altura: number;
   topo: number;
 }
 
-/** A altura DESENHADA de cada coluna, e onde o topo dela está na tela. */
-function medirColunas(page: Page): Promise<MedidaDaColuna[]> {
+function measureColumns(page: Page): Promise<MeasurementOfColumn[]> {
   return page.$$eval("[data-etapa-do-quadro]", (els) =>
     els.map((el) => {
       const r = el.getBoundingClientRect();
@@ -135,227 +128,209 @@ function medirColunas(page: Page): Promise<MedidaDaColuna[]> {
   );
 }
 
-/** A altura da lista de cards (a área que o dnd registra como destino de soltar). */
-function alturaDaLista(page: Page, stageId: string): Promise<number> {
+function heightOfList(page: Page, stageId: string): Promise<number> {
   return page
     .locator(`[data-rfd-droppable-id="${stageId}"]`)
     .evaluate((el) => el.getBoundingClientRect().height);
 }
 
-async function abrirQuadro(page: Page, pipelineId: string, primeiroTitulo: string): Promise<void> {
+async function openBoard(page: Page, pipelineId: string, firstTitulo: string): Promise<void> {
   await login(page, creds.users.manager!.email, creds.password);
   await page.goto(`/app/pipelines/${pipelineId}`);
-  await expect(page.getByText(primeiroTitulo, { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(firstTitulo, { exact: true })).toBeVisible({ timeout: 30_000 });
 }
 
-test.describe("Quadro do funil — coluna vazia acompanha a rolagem e cabeçalho preso com topo", () => {
+test.describe("Funnel frame — empty column scrolls and header stuck with top", () => {
   test.describe.configure({ timeout: 240_000 });
 
-  let pipelinePrincipal = "";
-  let pipelineUnica = "";
+  let pipelineMain = "";
+  let pipelineSingle = "";
 
   test.beforeAll(async () => {
     if (!fs.existsSync(CREDS_PATH)) {
       execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
     }
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-    await limparFixtures();
+    await cleanFixtures();
 
-    const principal = await semearFunil(NOME_PRINCIPAL, CARDS_POR_ETAPA);
-    pipelinePrincipal = principal.pipelineId;
-    etapas = principal.ids.map((id, i) => ({
+    const main = await seedPipeline(NAME_MAIN, CARDS_BY_STAGE);
+    pipelineMain = main.pipelineId;
+    stages = main.ids.map((id, i) => ({
       id,
       nome: i === 0 ? "Comprida" : `Etapa ${i + 1}`,
-      cards: CARDS_POR_ETAPA[i]!,
+      cards: CARDS_BY_STAGE[i]!,
     }));
 
-    const unica = await semearFunil(NOME_UNICA, [QUANTOS]);
-    pipelineUnica = unica.pipelineId;
-    etapaUnicaId = unica.ids[0]!;
+    const single = await seedPipeline(NAME_SINGLE, [HOWMANY]);
+    pipelineSingle = single.pipelineId;
+    stageSingleId = single.ids[0]!;
   });
 
   test.afterAll(async () => {
-    await limparFixtures();
+    await cleanFixtures();
   });
 
-  test("depois de rolar até o fim, TODAS as colunas têm a altura da mais comprida", async ({
+  test("After scrolling to the end, ALL columns are the height of the longest one", async ({
     page,
   }) => {
-    await abrirQuadro(page, pipelinePrincipal, TITULO(0, 1));
+    await openBoard(page, pipelineMain, TITULO(0, 1));
 
-    const visivel = await quadro(page).evaluate((el) => el.clientHeight);
-    const rolagemTotal = await quadro(page).evaluate((el) => el.scrollHeight);
+    const visible = await board(page).evaluate((el) => el.clientHeight);
+    const scrollTotal = await board(page).evaluate((el) => el.scrollHeight);
 
-    const antes = await medirColunas(page);
-    expect(antes.length, "as 8 etapas do funil principal").toBe(8);
+    const before = await measureColumns(page);
+    expect(before.length, "as 8 etapas do funil principal").toBe(8);
 
-    await rolarAteOFim(page);
-    const scrollTop = await quadro(page).evaluate((el) => el.scrollTop);
+    await rolarUntilEnd(page);
+    const scrollTop = await board(page).evaluate((el) => el.scrollTop);
     expect(scrollTop, "o quadro realmente rolou (há conteúdo abaixo da dobra)").toBeGreaterThan(0);
 
-    const depois = await medirColunas(page);
-    const comprida = depois.find((c) => c.id === etapas[0]!.id)!;
-    const cardsPorId = new Map(etapas.map((e) => [e.id, e.cards]));
-    const vazias = depois.filter((c) => cardsPorId.get(c.id) === 0);
-    expect(vazias.length, "há colunas VAZIAS no funil de prova").toBeGreaterThan(0);
+    const after = await measureColumns(page);
+    const long = after.find((c) => c.id === stages[0]!.id)!;
+    const cardsById = new Map(stages.map((e) => [e.id, e.cards]));
+    const empty = after.filter((c) => cardsById.get(c.id) === 0);
+    expect(empty.length, "há colunas VAZIAS no funil de prova").toBeGreaterThan(0);
 
-    // A coluna comprida tem de passar da altura visível — senão não havia o que rolar.
-    expect(comprida.altura, "a etapa comprida cresce além da tela").toBeGreaterThan(visivel + 100);
+    expect(long.altura, "a etapa comprida cresce além da tela").toBeGreaterThan(visible + 100);
 
-    // O ponto do conserto: as vazias NÃO param na altura visível.
-    for (const v of vazias) {
+    for (const v of empty) {
       expect(
         v.altura,
         `coluna vazia (${v.id}) parou na altura visível em vez de acompanhar a comprida`,
-      ).toBeGreaterThan(visivel + 100);
+      ).toBeGreaterThan(visible + 100);
     }
 
-    // E o número é o MESMO da mais comprida, etapa por etapa (tolerância de 1 px
-    // para arredondamento de sub-pixel do Chromium).
-    const alturas = depois.map((c) => c.altura);
+    const alturas = after.map((c) => c.altura);
     const maior = Math.max(...alturas);
-    const menor = Math.min(...alturas);
+    const smaller = Math.min(...alturas);
     expect(
-      maior - menor,
-      `alturas das colunas divergem: ${JSON.stringify(depois.map((c) => [c.id, Math.round(c.altura)]))}`,
+      maior - smaller,
+      `alturas das colunas divergem: ${JSON.stringify(after.map((c) => [c.id, Math.round(c.altura)]))}`,
     ).toBeLessThanOrEqual(1);
 
-    // A ÁREA DE SOLTAR CARD inteira: a lista de uma vazia tem a mesma altura da lista
-    // da comprida — o vazio até o fim da coluna continua sendo destino do arraste.
-    const listaVazia = await alturaDaLista(page, vazias[0]!.id);
-    const listaComprida = await alturaDaLista(page, etapas[0]!.id);
+    const listEmpty = await heightOfList(page, empty[0]!.id);
+    const listLong = await heightOfList(page, stages[0]!.id);
     expect(
-      Math.abs(listaVazia - listaComprida),
-      `área de soltar da vazia (${Math.round(listaVazia)}px) difere da comprida (${Math.round(listaComprida)}px)`,
+      Math.abs(listEmpty - listLong),
+      `área de soltar da vazia (${Math.round(listEmpty)}px) difere da comprida (${Math.round(listLong)}px)`,
     ).toBeLessThanOrEqual(1);
 
-    expect(rolagemTotal).toBeGreaterThan(visivel);
+    expect(scrollTotal).toBeGreaterThan(visible);
   });
 
-  test("o cabeçalho preso da etapa fica no alto COM o contorno de cima depois da rolagem", async ({
+  test("the stuck header of the step stays at the top WITH the top outline after scrolling", async ({
     page,
   }) => {
-    await abrirQuadro(page, pipelinePrincipal, TITULO(0, 1));
-    await rolarAteOFim(page);
+    await openBoard(page, pipelineMain, TITULO(0, 1));
+    await rolarUntilEnd(page);
 
-    const caixaDoQuadro = await quadro(page).boundingBox();
-    expect(caixaDoQuadro).not.toBeNull();
+    const boxOfBoard = await board(page).boundingBox();
+    expect(boxOfBoard).not.toBeNull();
 
-    for (const etapa of etapas) {
-      const cabecalho = page.locator(
-        `[data-etapa-do-quadro="${etapa.id}"] [data-cabecalho-da-etapa]`,
+    for (const stage of stages) {
+      const header = page.locator(
+        `[data-etapa-do-quadro="${stage.id}"] [data-cabecalho-da-etapa]`,
       );
-      const caixa = await cabecalho.boundingBox();
-      expect(caixa, `cabeçalho da etapa ${etapa.nome} visível`).not.toBeNull();
+      const box = await header.boundingBox();
+      expect(box, `cabeçalho da etapa ${stage.nome} visível`).not.toBeNull();
 
-      // Preso no alto: o topo do cabeçalho está na borda de cima do quadro (sticky
-      // `top-0`), não fora da tela. Tolerância de 2 px para o arredondamento.
       expect(
-        caixa!.y,
-        `cabeçalho da etapa ${etapa.nome} solto no meio da rolagem (y=${caixa!.y}, quadro=${caixaDoQuadro!.y})`,
-      ).toBeGreaterThanOrEqual(caixaDoQuadro!.y - 2);
-      expect(caixa!.y).toBeLessThanOrEqual(caixaDoQuadro!.y + 4);
+        box!.y,
+        `cabeçalho da etapa ${stage.nome} solto no meio da rolagem (y=${box!.y}, quadro=${boxOfBoard!.y})`,
+      ).toBeGreaterThanOrEqual(boxOfBoard!.y - 2);
+      expect(box!.y).toBeLessThanOrEqual(boxOfBoard!.y + 4);
 
-      // O CONTORNO DE CIMA é do próprio cabeçalho (o defeito era a borda ser da
-      // coluna e sair da tela). Lido do `getComputedStyle`, não da classe escrita.
-      const borda = await cabecalho.evaluate((el) => {
+      const border = await header.evaluate((el) => {
         const s = getComputedStyle(el);
         return { largura: s.borderTopWidth, estilo: s.borderTopStyle, cor: s.borderTopColor };
       });
       expect(
-        parseFloat(borda.largura),
-        `cabeçalho de ${etapa.nome} sem espessura de borda em cima (${borda.largura})`,
+        parseFloat(border.largura),
+        `cabeçalho de ${stage.nome} sem espessura de borda em cima (${border.largura})`,
       ).toBeGreaterThanOrEqual(1);
-      expect(borda.estilo, `borda de cima de ${etapa.nome} não é sólida`).toBe("solid");
+      expect(border.estilo, `borda de cima de ${stage.nome} não é sólida`).toBe("solid");
       expect(
-        borda.cor,
-        `borda de cima de ${etapa.nome} transparente (${borda.cor})`,
+        border.cor,
+        `borda de cima de ${stage.nome} transparente (${border.cor})`,
       ).not.toMatch(/rgba?\([^)]*,\s*0\s*\)$/);
 
-      // E o topo do cabeçalho está DENTRO da faixa visível do quadro.
-      expect(caixa!.y + caixa!.height).toBeLessThanOrEqual(caixaDoQuadro!.y + caixaDoQuadro!.height + 2);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(boxOfBoard!.y + boxOfBoard!.height + 2);
     }
   });
 
-  test("CONTROLE: quadro com UMA etapa só segue correto (a coluna ocupa a altura visível)", async ({
+  test("CONTROL: table with ONE step only remains correct (the column occupies the visible height)", async ({
     page,
   }) => {
-    await abrirQuadro(page, pipelineUnica, TITULO(0, 1));
+    await openBoard(page, pipelineSingle, TITULO(0, 1));
 
-    const colunas = await medirColunas(page);
-    expect(colunas.length, "o funil de uma etapa desenha uma coluna").toBe(1);
+    const columns = await measureColumns(page);
+    expect(columns.length, "o funil de uma etapa desenha uma coluna").toBe(1);
 
-    const visivel = await quadro(page).evaluate((el) => el.clientHeight);
-    expect(colunas[0]!.altura).toBeGreaterThan(visivel);
+    const visible = await board(page).evaluate((el) => el.clientHeight);
+    expect(columns[0]!.altura).toBeGreaterThan(visible);
 
-    await rolarAteOFim(page);
-    const cabecalho = page.locator(
-      `[data-etapa-do-quadro="${etapaUnicaId}"] [data-cabecalho-da-etapa]`,
+    await rolarUntilEnd(page);
+    const header = page.locator(
+      `[data-etapa-do-quadro="${stageSingleId}"] [data-cabecalho-da-etapa]`,
     );
-    const borda = await cabecalho.evaluate((el) => getComputedStyle(el).borderTopWidth);
-    expect(parseFloat(borda)).toBeGreaterThanOrEqual(1);
+    const border = await header.evaluate((el) => getComputedStyle(el).borderTopWidth);
+    expect(parseFloat(border)).toBeGreaterThanOrEqual(1);
   });
 
-  test("CONTROLE: colunas de alturas DIFERENTES (0, 1 e 4 cards) seguem todas iguais à mais comprida", async ({
+  test("CONTROL: columns of DIFFERENT heights (0, 1 and 4 cards) are all the same as the longest", async ({
     page,
   }) => {
-    await abrirQuadro(page, pipelinePrincipal, TITULO(0, 1));
-    await rolarAteOFim(page);
+    await openBoard(page, pipelineMain, TITULO(0, 1));
+    await rolarUntilEnd(page);
 
-    const depois = await medirColunas(page);
-    const porId = new Map(depois.map((c) => [c.id, c.altura]));
+    const after = await measureColumns(page);
+    const byId = new Map(after.map((c) => [c.id, c.altura]));
 
-    // As três etapas curtas/intermediárias: 0, 1 e 4 cards.
-    const curtas = etapas.filter((e) => e.cards < QUANTOS);
-    expect(curtas.length).toBe(7);
-    const comprida = porId.get(etapas[0]!.id)!;
-    for (const e of curtas) {
+    const short = stages.filter((e) => e.cards < HOWMANY);
+    expect(short.length).toBe(7);
+    const long = byId.get(stages[0]!.id)!;
+    for (const e of short) {
       expect(
-        Math.abs(porId.get(e.id)! - comprida),
-        `etapa ${e.nome} (${e.cards} cards) com ${Math.round(porId.get(e.id)!)}px, comprida com ${Math.round(comprida)}px`,
+        Math.abs(byId.get(e.id)! - long),
+        `etapa ${e.nome} (${e.cards} cards) com ${Math.round(byId.get(e.id)!)}px, comprida com ${Math.round(long)}px`,
       ).toBeLessThanOrEqual(1);
     }
   });
 
-  test("CONTROLE: o arraste continua inteiro — a rolagem automática do @hello-pangea/dnd segue viva", async ({
+  test("CONTROL: dragging remains intact — @hello-pangea/dnd auto-scrolling remains alive", async ({
     page,
   }) => {
-    await abrirQuadro(page, pipelinePrincipal, TITULO(0, 1));
+    await openBoard(page, pipelineMain, TITULO(0, 1));
 
-    const cartao = page
+    const card = page
       .locator("[data-rfd-draggable-id]")
       .filter({ has: page.getByText(TITULO(0, 1), { exact: true }) });
-    const caixaCartao = await cartao.boundingBox();
-    const caixaQuadro = await quadro(page).boundingBox();
-    expect(caixaCartao).not.toBeNull();
-    expect(caixaQuadro).not.toBeNull();
+    const boxCard = await card.boundingBox();
+    const boxBoard = await board(page).boundingBox();
+    expect(boxCard).not.toBeNull();
+    expect(boxBoard).not.toBeNull();
 
-    const x = caixaCartao!.x + 6;
-    const y = caixaCartao!.y + 4;
+    const x = boxCard!.x + 6;
+    const y = boxCard!.y + 4;
 
     await page.mouse.move(x, y);
     await page.mouse.down();
-    // Pequeno passo para disparar o início do arraste (o dnd exige um movimento).
     await page.mouse.move(x, y + 12, { steps: 5 });
     await page.waitForTimeout(150);
-    // Leva o ponteiro para a borda de BAIXO do quadro e segura: é isso que aciona
-    // a rolagem automática.
-    const alvoY = caixaQuadro!.y + caixaQuadro!.height - 6;
-    await page.mouse.move(x, alvoY, { steps: 25 });
+    const targetY = boxBoard!.y + boxBoard!.height - 6;
+    await page.mouse.move(x, targetY, { steps: 25 });
     await page.waitForTimeout(1200);
 
-    // Sem esta guarda, "o arraste nem começou" e "a rolagem automática morreu" davam o
-    // MESMO zero abaixo. O dnd tira o card arrastado do fluxo com `position: fixed`.
     const arrastando = await page.$$eval("[data-rfd-draggable-id]", (els) =>
       els.filter((el) => getComputedStyle(el).position === "fixed").length,
     );
     expect(arrastando, "o arraste nem começou — o gesto não pegou o card").toBe(1);
-    const rolouSozinho = await quadro(page).evaluate((el) => el.scrollTop);
+    const rolouAlone = await board(page).evaluate((el) => el.scrollTop);
     await page.mouse.up();
     await page.waitForTimeout(300);
 
     expect(
-      rolouSozinho,
+      rolouAlone,
       "o quadro não rolou sozinho durante o arraste — a rolagem automática do dnd morreu",
     ).toBeGreaterThan(0);
   });

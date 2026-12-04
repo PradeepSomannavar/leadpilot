@@ -7,12 +7,12 @@ import {
   TTL_DO_MEMO_CHECK_EXISTS_MS,
 } from '@/lib/waha/resolve-contact-whatsapp-id';
 
-/** A organização atravessa o seam desde a issue #236. */
+
 const ORG = "00000000-0000-4000-8000-000000000236";
 
 const WAHA_BASE = 'http://localhost:3030';
 
-/** Sobe o WAHA "configurado" e devolve o fetch espionado. */
+
 function stubWaha(
   response: unknown,
   checkExists?: (phone: string) => { numberExists: boolean; pn?: string; chatId?: string },
@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 describe('adapter WAHA', () => {
-  it('resolve destinatário 1:1 por telefone', () => {
+  it('resolves recipient 1:1 by phone', () => {
     const a = getAdapter('waha');
     expect(
       a.resolveRecipient({
@@ -58,7 +58,7 @@ describe('adapter WAHA', () => {
     ).toBe('5531999998888@c.us');
   });
 
-  it('resolve destinatário por lid quando não há telefone', () => {
+  it('resolves recipient by lid when there is no phone', () => {
     const a = getAdapter('waha');
     expect(
       a.resolveRecipient({
@@ -70,34 +70,34 @@ describe('adapter WAHA', () => {
     ).toBe('12345@lid');
   });
 
-  it('resolução de adapter é fail-closed', () => {
-    // @ts-expect-error provider inexistente é erro de tipo E de runtime
+  it('adapter resolution is fail-closed', () => {
+    // @ts-expect-error unknown provider is both a type and a runtime error
     expect(() => getAdapter('desconhecido')).toThrow(/unknown_channel_provider/);
   });
 
-  it('isConfigured é false sem env do canal', () => {
+  it('isConfigured is false without channel env', () => {
     vi.stubEnv('WAHA_API_BASE_URL', '');
     vi.stubEnv('WAHA_API_KEY', '');
     expect(getAdapter('waha').isConfigured()).toBe(false);
   });
 
-  it('isConfigured é true com env do canal', () => {
+  it('isConfigured is true with channel env', () => {
     vi.stubEnv('WAHA_API_BASE_URL', WAHA_BASE);
     vi.stubEnv('WAHA_API_KEY', 'hash123');
     expect(getAdapter('waha').isConfigured()).toBe(true);
   });
 
-  it('codes carrega os literais que o handler grava', () => {
+  it('codes loads the literals that the handler writes', () => {
     expect(getAdapter('waha').codes).toEqual({
       notConfigured: 'waha_not_configured',
       sendFailed: 'waha_error',
-      // Task 7: era literal no handler; o VALOR não muda (é gravado em
-      // `messages.error_message`), só a casa.
+
+
       unknownError: 'waha_unknown',
     });
   });
 
-  it('canal não configurado é NOOP, não erro — e nada sai pela rede', async () => {
+  it('unconfigured channel is NOOP, not error — and nothing goes out over the network', async () => {
     vi.stubEnv('WAHA_API_BASE_URL', '');
     vi.stubEnv('WAHA_API_KEY', '');
     const fetchMock = vi.fn();
@@ -115,10 +115,10 @@ describe('adapter WAHA', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('texto vai por sendText e o id externo sai parseado', async () => {
+  it('text goes through sendText and the external id is parsed', async () => {
     const fetchMock = stubWaha({ id: { _serialized: 'ABC123' } });
 
-    const res = await getAdapter('waha').send({
+    const responseLocal = await getAdapter('waha').send({
       organizationId: ORG,
       sessionRef: 'default',
       to: '5531999998888@c.us',
@@ -126,7 +126,7 @@ describe('adapter WAHA', () => {
       body: 'oi',
     });
 
-    expect(res).toEqual({ externalId: 'ABC123' });
+    expect(responseLocal).toEqual({ externalId: 'ABC123' });
     expect(sendTextBody(fetchMock)).toEqual({
       session: 'default',
       chatId: '5531999998888@c.us',
@@ -134,7 +134,7 @@ describe('adapter WAHA', () => {
     });
   });
 
-  it('envia pelo chatId sem o nono quando o WhatsApp não reconhece o 13 dígitos', async () => {
+  it('sends via chatId without the ninth when WhatsApp does not recognize the 13 digits', async () => {
     const fetchMock = stubWaha({ id: { _serialized: 'ABC123' } }, (phone) =>
       phone === '553198966398'
         ? { numberExists: true, pn: '553198966398@c.us' }
@@ -152,7 +152,7 @@ describe('adapter WAHA', () => {
     expect(sendTextBody(fetchMock).chatId).toBe('553198966398@c.us');
   });
 
-  it('lead só com telefone: envia ao @lid que o check-exists devolveu', async () => {
+  it('lead with telephone only: send it to @lid and the check-exists returned it', async () => {
     const fetchMock = stubWaha({ id: { _serialized: 'ABC123' } }, () => ({
       numberExists: true,
       chatId: '23423462304912@lid',
@@ -171,92 +171,92 @@ describe('adapter WAHA', () => {
   });
 
   describe('memo do check-exists', () => {
-    const enviar = (to: string, sessionRef = 'default') =>
+    const send = (to: string, sessionRef = 'default') =>
       getAdapter('waha').send({ organizationId: ORG, sessionRef, to, kind: 'text', body: 'oi' });
     const checks = (fetchMock: ReturnType<typeof vi.fn>) =>
       fetchMock.mock.calls.filter(([url]) => String(url).includes('/api/contacts/check-exists'))
         .length;
 
-    it('2 envios ao mesmo número fazem 1 check-exists, e o 2º sai ao mesmo destino', async () => {
+    it('2 shipments to the same number make 1 check-exist, and the 2nd one leaves for the same destination', async () => {
       const fetchMock = stubWaha({ id: { _serialized: 'ABC123' } }, () => ({
         numberExists: true,
         chatId: '23423462304912@lid',
       }));
 
-      await enviar('5532984793302@c.us');
-      await enviar('5532984793302@c.us');
+      await send('5532984793302@c.us');
+      await send('5532984793302@c.us');
 
       expect(checks(fetchMock)).toBe(1);
-      const destinos = fetchMock.mock.calls
+      const destinations = fetchMock.mock.calls
         .filter(([url]) => String(url).includes('/api/sendText'))
         .map(([, init]) => JSON.parse(String((init as RequestInit).body)).chatId);
-      expect(destinos).toEqual(['23423462304912@lid', '23423462304912@lid']);
+      expect(destinations).toEqual(['23423462304912@lid', '23423462304912@lid']);
     });
 
-    it('a sessão faz parte da chave: outra sessão consulta de novo', async () => {
+    it('the session is part of the key: another session queries again', async () => {
       const fetchMock = stubWaha({ id: { _serialized: 'ABC123' } });
 
-      await enviar('5532984793302@c.us', 'org-a');
-      await enviar('5532984793302@c.us', 'org-b');
+      await send('5532984793302@c.us', 'org-a');
+      await send('5532984793302@c.us', 'org-b');
 
       expect(checks(fetchMock)).toBe(2);
     });
 
-    it('consulta que falhou não entra no memo', async () => {
+    it('query that failed does not enter the memo', async () => {
       vi.stubEnv('WAHA_API_BASE_URL', WAHA_BASE);
       vi.stubEnv('WAHA_API_KEY', 'hash123');
-      let falhar = true;
+      let fail = true;
       const fetchMock = vi.fn().mockImplementation((url: string) => {
         if (String(url).includes('/api/contacts/check-exists')) {
           return Promise.resolve(
-            falhar ? new Response('{}', { status: 503 }) : Response.json({ numberExists: true, chatId: '23423462304912@lid' }),
+            fail ? new Response('{}', { status: 503 }) : Response.json({ numberExists: true, chatId: '23423462304912@lid' }),
           );
         }
         return Promise.resolve(Response.json({ id: { _serialized: 'ABC123' } }));
       });
       vi.stubGlobal('fetch', fetchMock);
 
-      await enviar('5532984793302@c.us');
-      const depoisDaFalha = checks(fetchMock);
-      falhar = false;
-      await enviar('5532984793302@c.us');
+      await send('5532984793302@c.us');
+      const afterOfFailure = checks(fetchMock);
+      fail = false;
+      await send('5532984793302@c.us');
 
-      expect(checks(fetchMock)).toBeGreaterThan(depoisDaFalha);
+      expect(checks(fetchMock)).toBeGreaterThan(afterOfFailure);
       expect(sendTextBody(fetchMock).chatId).toBe('5532984793302@c.us');
-      const ultimo = fetchMock.mock.calls.filter(([url]) => String(url).includes('/api/sendText')).at(-1)!;
-      expect(JSON.parse(String((ultimo[1] as RequestInit).body)).chatId).toBe('23423462304912@lid');
+      const last = fetchMock.mock.calls.filter(([url]) => String(url).includes('/api/sendText')).at(-1)!;
+      expect(JSON.parse(String((last[1] as RequestInit).body)).chatId).toBe('23423462304912@lid');
     });
 
-    it('negativo não entra no memo', async () => {
+    it('negative does not enter the memo', async () => {
       const fetchMock = stubWaha({ id: { _serialized: 'ABC123' } }, () => ({ numberExists: false }));
 
-      await enviar('5532984793302@c.us');
-      const depoisDoPrimeiro = checks(fetchMock);
-      await enviar('5532984793302@c.us');
+      await send('5532984793302@c.us');
+      const afterDoFirst = checks(fetchMock);
+      await send('5532984793302@c.us');
 
-      expect(checks(fetchMock)).toBe(depoisDoPrimeiro * 2);
+      expect(checks(fetchMock)).toBe(afterDoFirst * 2);
     });
 
-    it('o memo expira no TTL', async () => {
+    it('memo expires at TTL', async () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date('2026-10-02T12:00:00Z'));
       const fetchMock = stubWaha({ id: { _serialized: 'ABC123' } });
 
-      await enviar('5532984793302@c.us');
+      await send('5532984793302@c.us');
       vi.setSystemTime(Date.now() + TTL_DO_MEMO_CHECK_EXISTS_MS - 1);
-      await enviar('5532984793302@c.us');
+      await send('5532984793302@c.us');
       expect(checks(fetchMock)).toBe(1);
 
       vi.setSystemTime(Date.now() + 1);
-      await enviar('5532984793302@c.us');
+      await send('5532984793302@c.us');
       expect(checks(fetchMock)).toBe(2);
     });
   });
 
-  it('áudio vai pelo plano de mídia do WAHA (sendVoice), não por sendText', async () => {
+  it('audio goes through the WAHA media plan (sendVoice), not through sendText', async () => {
     const fetchMock = stubWaha({ key: { id: 'VOICE1' } });
 
-    const res = await getAdapter('waha').send({
+    const responseLocal = await getAdapter('waha').send({
       organizationId: ORG,
       sessionRef: 'default',
       to: '5531999998888@c.us',
@@ -264,7 +264,7 @@ describe('adapter WAHA', () => {
       media: { url: 'https://x/a.ogg', mime: 'audio/ogg' },
     });
 
-    expect(res).toEqual({ externalId: 'VOICE1' });
+    expect(responseLocal).toEqual({ externalId: 'VOICE1' });
     const call = fetchMock.mock.calls.find(([url]) => String(url).includes('/api/sendVoice'));
     expect(call).toBeTruthy();
     expect(JSON.parse(String((call![1] as RequestInit).body))).toEqual({
@@ -275,36 +275,36 @@ describe('adapter WAHA', () => {
     });
   });
 
-  describe('checkHealth traduz o erro do transporte', () => {
-    /** Sobe o WAHA e faz `fetch` responder um HTTP cru (o client lança daí). */
+  describe('checkHealth translates transport error', () => {
+
     function stubWahaHttp(status: number, body = '{}') {
       vi.stubEnv('WAHA_API_BASE_URL', WAHA_BASE);
       vi.stubEnv('WAHA_API_KEY', 'hash123');
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status })));
     }
 
-    it('401 é credencial recusada, não "não deu para perguntar"', async () => {
+    it('401 is credential refused, not "couldn\'t ask"', async () => {
       stubWahaHttp(401, '{"message":"Unauthorized","statusCode":401}');
       const h = await getAdapter('waha').checkHealth!({ organizationId: ORG, sessionRef: 'org_x' });
       expect(h.detail).toBe(DETALHE_CREDENCIAL_RECUSADA);
-      // Segue sem afirmar o estado da SESSÃO: o que se sabe é que o acesso ao
-      // transporte foi negado, não que este número caiu.
+
+
       expect(h.status).toBeNull();
     });
 
-    it('403 idem — chave existe e não vale', async () => {
+    it('403 ditto — key exists and is not valid', async () => {
       stubWahaHttp(403);
       const h = await getAdapter('waha').checkHealth!({ organizationId: ORG, sessionRef: 'org_x' });
       expect(h.detail).toBe(DETALHE_CREDENCIAL_RECUSADA);
     });
 
-    it('404 é sessão parada — o único estado que dá para afirmar por erro', async () => {
+    it('404 is session stopped — the only state that can be confirmed by error', async () => {
       stubWahaHttp(404);
       const h = await getAdapter('waha').checkHealth!({ organizationId: ORG, sessionRef: 'org_x' });
       expect(h).toEqual({ reachable: true, status: 'STOPPED', detail: null });
     });
 
-    it('500 fica em "não sei" — inventar estado é o que ensina a ignorar o aviso', async () => {
+    it('500 stays at "I don\'t know" — inventing a state is what teaches you to ignore the warning', async () => {
       stubWahaHttp(500);
       const h = await getAdapter('waha').checkHealth!({ organizationId: ORG, sessionRef: 'org_x' });
       expect(h.reachable).toBe(false);
@@ -312,23 +312,23 @@ describe('adapter WAHA', () => {
       expect(h.detail).not.toBe(DETALHE_CREDENCIAL_RECUSADA);
     });
 
-    it('lê o status do PREFIXO, nas duas formas que o client lança', () => {
+    it('reads the status of the PREFIX, in the two ways that the client launches', () => {
       expect(statusHttpDoErroWaha('waha_401')).toBe(401);
       expect(statusHttpDoErroWaha('waha_create_401: {"message":"Unauthorized"}')).toBe(401);
       expect(statusHttpDoErroWaha('waha_404')).toBe(404);
 
       expect(statusHttpDoErroWaha('waha_stop_500: {"detail":"upstream 404 not found"}')).toBe(500);
 
-      // Nada que não venha do client vira status — inclusive texto que CONTÉM
-      // um número de três dígitos.
+
+
       expect(statusHttpDoErroWaha('fetch failed 401')).toBeNull();
       expect(statusHttpDoErroWaha('erro_desconhecido')).toBeNull();
     });
   });
 });
 
-describe('adapter WAHA — alterar mensagem enviada', () => {
-  it('edita pelo id completo reconstruído a partir da cauda gravada no envio', async () => {
+describe('adapter WAHA — change sent message', () => {
+  it('edit by full id reconstructed from the tail recorded on submission', async () => {
     const fetchMock = stubWaha({});
     await getAdapter('waha').editMessage!({
       organizationId: ORG, sessionRef: 'numero-1', recipient: '5511999999999@c.us',
@@ -339,7 +339,7 @@ describe('adapter WAHA — alterar mensagem enviada', () => {
     expect(init.method).toBe('PUT');
   });
 
-  it('id completo gravado pelo webhook vence o endereço do contato', async () => {
+  it('full id recorded by the webhook beats the contact address', async () => {
     const fetchMock = stubWaha({});
     await getAdapter('waha').revokeMessage!({
       organizationId: ORG, sessionRef: 's', recipient: '5511999999999@c.us',
@@ -350,7 +350,7 @@ describe('adapter WAHA — alterar mensagem enviada', () => {
     expect(init.method).toBe('DELETE');
   });
 
-  it('sem endereço possível, recusa antes de ir à rede', async () => {
+  it('no address possible, refuses before going online', async () => {
     const fetchMock = stubWaha({});
     await expect(getAdapter('waha').revokeMessage!({
       organizationId: ORG, sessionRef: 's', recipient: null, externalId: 'ABC',

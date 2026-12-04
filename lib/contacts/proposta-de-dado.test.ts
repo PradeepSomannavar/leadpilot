@@ -13,90 +13,89 @@ vi.mock("@/lib/supabase/admin", () => ({
 const DIR_MIGRATIONS = join(process.cwd(), "supabase", "migrations");
 const BASELINE = join(process.cwd(), "supabase", "baseline.sql");
 
-function vocabularioFinal(texto: string, constraint: string): string[] {
-  const blocos = [
-    ...texto.matchAll(
+function vocabularyFinal(text: string, constraint: string): string[] {
+  const blocks = [
+    ...text.matchAll(
       new RegExp(`${constraint}\\s+check\\s*\\(([\\s\\S]{0,400}?)\\)\\s*;`, "gi"),
     ),
   ];
-  const ultimo = blocos.at(-1)?.[1] ?? "";
-  const literais = [...ultimo.matchAll(/'([a-z_0-9]+)'/g)].map((m) => m[1]!);
-  return [...new Set(literais)];
+  const last = blocks.at(-1)?.[1] ?? "";
+  const literals = [...last.matchAll(/'([a-z_0-9]+)'/g)].map((m) => m[1]!);
+  return [...new Set(literals)];
 }
 
 const CONSTR = "contact_field_proposals_campo_check";
 
-function textoDaCadeia(): string {
-  const arquivos = readdirSync(DIR_MIGRATIONS)
+function textOfChain(): string {
+  const files = readdirSync(DIR_MIGRATIONS)
     .filter((a) => a.endsWith(".sql"))
-    .sort(); // prefixo é timestamp de largura fixa: ordem lexicográfica = ordem de aplicação
-  return arquivos.map((a) => readFileSync(join(DIR_MIGRATIONS, a), "utf8")).join("\n");
+    .sort();
+  return files.map((a) => readFileSync(join(DIR_MIGRATIONS, a), "utf8")).join("\n");
 }
 
-describe("a lista do código e a do banco são a MESMA fronteira", () => {
-  it("a cadeia de migrations aceita tudo que o código deixa propor", () => {
-    const banco = vocabularioFinal(textoDaCadeia(), CONSTR);
-    expect(banco, "o CHECK da cadeia não aceita o que o código propõe — a proposta morreria em 23514").toEqual(
+describe("Code and database lists define the SAME boundary", () => {
+  it("The migration chain accepts every code-proposable field", () => {
+    const database = vocabularyFinal(textOfChain(), CONSTR);
+    expect(database, "o CHECK da cadeia não aceita o que o código propõe — a proposta morreria em 23514").toEqual(
       [...CAMPOS_PROPONIVEIS],
     );
   });
 
-  it("o baseline (o que o kit self-host aplica) aceita tudo que o código deixa propor", () => {
-    const banco = vocabularioFinal(readFileSync(BASELINE, "utf8"), CONSTR);
-    expect(banco, "o baseline ficou para trás da cadeia: a VPS de quem instala recusaria o nascimento").toEqual(
+  it("The self-host baseline accepts every code-proposable field", () => {
+    const databaseLocal = vocabularyFinal(readFileSync(BASELINE, "utf8"), CONSTR);
+    expect(databaseLocal, "o baseline ficou para trás da cadeia: a VPS de quem instala recusaria o nascimento").toEqual(
       [...CAMPOS_PROPONIVEIS],
     );
   });
 });
 
-describe("o nascimento é um dado proponível, e tem forma", () => {
-  it("entra na lista fechada de campos", () => {
+describe("Birthdate is proposable data with a required format", () => {
+  it("Enters the closed field list", () => {
     expect(CAMPOS_PROPONIVEIS).toContain("birthdate");
   });
 
-  it("aceita a MESMA forma que a coluna e o PATCH aceitam: AAAA-MM-DD", () => {
+  it("Accepts the SAME format as column and PATCH: AAAA-MM-DD", () => {
     expect(valorAceitavel("birthdate", "1990-09-14")).toBe(true);
-    // Bissexto de verdade: 2024 teve 29 de fevereiro.
     expect(valorAceitavel("birthdate", "2024-02-29")).toBe(true);
   });
 
-  it("recusa o que tem forma de data mas não É data — o cron não acionaria", () => {
+  it("Rejects date-shaped non-dates that cron could not trigger", () => {
     expect(valorAceitavel("birthdate", "1990-02-30")).toBe(false);
     expect(valorAceitavel("birthdate", "2023-02-29")).toBe(false);
     expect(valorAceitavel("birthdate", "1990-13-01")).toBe(false);
   });
 
-  it("recusa a data no formato que a tela NÃO grava e o brasilinho comum", () => {
+  it("Rejects formats not saved by the screen and colloquial Brazilian shorthand", () => {
     expect(valorAceitavel("birthdate", "14/09/1990")).toBe(false);
     expect(valorAceitavel("birthdate", "14-09-1990")).toBe(false);
     expect(valorAceitavel("birthdate", "14 de setembro de 1990")).toBe(false);
   });
 
-  it("recusa o nascimento que ainda vai acontecer", () => {
+  it("Rejects future birthdates", () => {
     expect(valorAceitavel("birthdate", "2999-01-01")).toBe(false);
   });
 });
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function dbFalso(contato: Linha | null) {
-  const inseridas: Linha[] = [];
+function dbFake(contact: Row | null) {
+  const insertedItems: Row[] = [];
   const db = {
-    from(tabela: string) {
-      if (tabela === "contacts") {
+    from(table: string) {
+      if (table === "contacts") {
         return {
           select: () => ({
             eq: () => ({
               eq: () => ({
-                maybeSingle: async () => ({ data: contato, error: null }),
+                maybeSingle: async () => ({ data: contact, error: null }),
               }),
             }),
           }),
         };
       }
       return {
-        insert: (linha: Linha) => {
-          inseridas.push(linha);
+        insert: (row: Row) => {
+          insertedItems.push(row);
           return {
             select: () => ({ single: async () => ({ data: { id: "proposta-1" }, error: null }) }),
           };
@@ -104,19 +103,18 @@ function dbFalso(contato: Linha | null) {
       };
     },
   };
-  return { db: db as unknown as SupabaseClient, inseridas };
+  return { db: db as unknown as SupabaseClient, inseridas: insertedItems };
 }
 
 const ORG = "9a0b7e00-0000-4000-8000-000000000001";
-const CONTATO = "b1a0b7e0-0000-4000-8000-000000000002";
-/** O negócio ABERTO da pessoa — onde a atividade do telefone é pendurada. */
+const CONTACT = "b1a0b7e0-0000-4000-8000-000000000002";
 const LEAD = "c2b0b7e0-0000-4000-8000-000000000003";
 const PIPELINE = "d3b0b7e0-0000-4000-8000-000000000004";
 
-describe("propor nascimento", () => {
-  it("cria a linha na fila sem tocar no cadastro", async () => {
-    const { db, inseridas } = dbFalso({
-      id: CONTATO,
+describe("Propose birthdate", () => {
+  it("Creates a queue row without touching registration", async () => {
+    const { db, inseridas: insertedItemsLocal } = dbFake({
+      id: CONTACT,
       is_anonymized: false,
       email: null,
       name: null,
@@ -126,26 +124,26 @@ describe("propor nascimento", () => {
 
     const r = await proporDadoDoContato(db, {
       organizationId: ORG,
-      contactId: CONTATO,
+      contactId: CONTACT,
       campo: "birthdate",
       valor: "1990-09-14",
       trecho: "nasci em 14 de setembro de 1990",
     });
 
     expect(r.criada, JSON.stringify(r)).toBe(true);
-    expect(inseridas).toHaveLength(1);
-    expect(inseridas[0]).toMatchObject({
+    expect(insertedItemsLocal).toHaveLength(1);
+    expect(insertedItemsLocal[0]).toMatchObject({
       campo: "birthdate",
       valor_proposto: "1990-09-14",
       valor_anterior: null,
       organization_id: ORG,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
     });
   });
 
-  it("o valor IGUAL ao que já está gravado não vira proposta — nada a decidir", async () => {
-    const { db, inseridas } = dbFalso({
-      id: CONTATO,
+  it("A value EQUAL to the stored one produces no proposal because no decision is needed", async () => {
+    const { db, inseridas: insertedItemsLocal2 } = dbFake({
+      id: CONTACT,
       is_anonymized: false,
       email: null,
       name: null,
@@ -155,96 +153,93 @@ describe("propor nascimento", () => {
 
     const r = await proporDadoDoContato(db, {
       organizationId: ORG,
-      contactId: CONTATO,
+      contactId: CONTACT,
       campo: "birthdate",
       valor: " 1990-09-14 ",
     });
 
     expect(r).toEqual({ criada: false, motivo: "valor_igual_ao_atual" });
-    expect(inseridas).toHaveLength(0);
+    expect(insertedItemsLocal2).toHaveLength(0);
   });
 
-  it("a forma errada é recusada ANTES de a linha existir", async () => {
-    const { db, inseridas } = dbFalso({ id: CONTATO, is_anonymized: false, birthdate: null });
+  it("Invalid format rejects BEFORE the row exists", async () => {
+    const { db, inseridas: insertedItemsLocal3 } = dbFake({ id: CONTACT, is_anonymized: false, birthdate: null });
 
     const r = await proporDadoDoContato(db, {
       organizationId: ORG,
-      contactId: CONTATO,
+      contactId: CONTACT,
       campo: "birthdate",
       valor: "14/09/1990",
     });
 
     expect(r).toEqual({ criada: false, motivo: "valor_invalido" });
-    expect(inseridas).toHaveLength(0);
+    expect(insertedItemsLocal3).toHaveLength(0);
   });
 });
 
-function dbDeTelefone(
-  contato: Linha,
-  opcao: {
+function dbOfPhone(
+  contactLocal: Row,
+  option: {
     linhasAtualizadas?: number;
     erroNoUpdate?: { code?: string; message: string };
     settings?: unknown;
-    leads?: Linha[];
+    leads?: Row[];
   } = {},
 ) {
-  const inseridas: Linha[] = [];
-  const atualizacoes: Array<{ patch: Linha; filtros: Record<string, unknown> }> = [];
-  const atividades: Linha[] = [];
+  const insertedItemsLocal4: Row[] = [];
+  const updates: Array<{ patch: Row; filtros: Record<string, unknown> }> = [];
+  const activities: Row[] = [];
 
   const db = {
-    from(tabela: string) {
-      if (tabela === "contacts") {
+    from(tableLocal: string) {
+      if (tableLocal === "contacts") {
         return {
           select: () => ({
             eq: () => ({
               eq: () => ({
-                maybeSingle: async () => ({ data: contato, error: null }),
+                maybeSingle: async () => ({ data: contactLocal, error: null }),
               }),
             }),
           }),
-          update: (patch: Linha) => {
-            const filtros: Record<string, unknown> = {};
-            const cadeia = {
-              eq: (coluna: string, valor: unknown) => {
-                filtros[coluna] = valor;
-                return cadeia;
+          update: (patch: Row) => {
+            const filters: Record<string, unknown> = {};
+            const chain = {
+              eq: (column: string, value: unknown) => {
+                filters[column] = value;
+                return chain;
               },
-              is: (coluna: string, valor: unknown) => {
-                filtros[`${coluna} IS`] = valor;
-                return cadeia;
+              is: (columnLocal: string, valueLocal: unknown) => {
+                filters[`${columnLocal} IS`] = valueLocal;
+                return chain;
               },
               select: async () => {
-                atualizacoes.push({ patch, filtros });
-                if (opcao.erroNoUpdate) return { data: null, error: opcao.erroNoUpdate };
-                const travou = filtros["phone_number IS"] === null;
-                const linhas = travou ? (opcao.linhasAtualizadas ?? 1) : 0;
-                return { data: linhas > 0 ? [{ id: contato.id }] : [], error: null };
+                updates.push({ patch, filtros: filters });
+                if (option.erroNoUpdate) return { data: null, error: option.erroNoUpdate };
+                const locked = filters["phone_number IS"] === null;
+                const rows = locked ? (option.linhasAtualizadas ?? 1) : 0;
+                return { data: rows > 0 ? [{ id: contactLocal.id }] : [], error: null };
               },
             };
-            return cadeia;
+            return chain;
           },
         };
       }
-      // O INTERRUPTOR (#2593): `lerTelefoneDeFichaVazia` lê a organização.
-      if (tabela === "organizations") {
+      if (tableLocal === "organizations") {
         return {
           select: () => ({
             eq: () => ({
-              maybeSingle: async () => ({ data: { settings: opcao.settings ?? null }, error: null }),
+              maybeSingle: async () => ({ data: { settings: option.settings ?? null }, error: null }),
             }),
           }),
         };
       }
-      // O ROTEAMENTO contato→negócio do rastro: um negócio ABERTO da pessoa e
-      // o funil padrão da organização.
-      if (tabela === "crm_leads") {
+      if (tableLocal === "crm_leads") {
         return {
           select: () => ({
             eq: () => ({
               eq: async () => ({
                 data:
-                  opcao.leads ??
+                  option.leads ??
                   [
                     {
                       id: LEAD,
@@ -261,7 +256,7 @@ function dbDeTelefone(
           }),
         };
       }
-      if (tabela === "crm_pipelines") {
+      if (tableLocal === "crm_pipelines") {
         return {
           select: () => ({
             eq: () => ({
@@ -276,17 +271,17 @@ function dbDeTelefone(
           }),
         };
       }
-      if (tabela === "crm_lead_activities") {
+      if (tableLocal === "crm_lead_activities") {
         return {
-          insert: (linha: Linha) => {
-            atividades.push(linha);
+          insert: (rowLocal: Row) => {
+            activities.push(rowLocal);
             return { error: null };
           },
         };
       }
       return {
-        insert: (linha: Linha) => {
-          inseridas.push(linha);
+        insert: (rowLocal2: Row) => {
+          insertedItemsLocal4.push(rowLocal2);
           return {
             select: () => ({ single: async () => ({ data: { id: "proposta-1" }, error: null }) }),
           };
@@ -294,11 +289,11 @@ function dbDeTelefone(
       };
     },
   };
-  return { db: db as unknown as SupabaseClient, inseridas, atualizacoes, atividades };
+  return { db: db as unknown as SupabaseClient, inseridas: insertedItemsLocal4, atualizacoes: updates, atividades: activities };
 }
 
-const FICHA_VAZIA: Linha = {
-  id: CONTATO,
+const RECORD_EMPTY: Row = {
+  id: CONTACT,
   is_anonymized: false,
   email: null,
   name: null,
@@ -307,36 +302,31 @@ const FICHA_VAZIA: Linha = {
   consent: { marketing: { granted: true, granted_at: "2026-01-01T00:00:00.000Z" } },
 };
 
-const OPCAO_LIGADA = { crm: { cliente_pela_agenda: false, telefone_de_ficha_vazia: true } };
-/** O jsonb de quem DESLIGOU depois de ter ligado. */
-const OPCAO_DESLIGADA = { crm: { telefone_de_ficha_vazia: false } };
+const OPTION_ENABLED = { crm: { cliente_pela_agenda: false, telefone_de_ficha_vazia: true } };
+const OPTION_DISABLED = { crm: { telefone_de_ficha_vazia: false } };
 
-describe("#2593: o telefone informado pelo cliente", () => {
-  it("caso 1 — ficha SEM telefone com a opção LIGADA: grava sozinho em E.164, sem nascer proposta", async () => {
-    const { db, inseridas, atualizacoes, atividades } = dbDeTelefone(
-      { ...FICHA_VAZIA },
-      { settings: OPCAO_LIGADA },
+describe("#2593: customer-provided phone", () => {
+  it("Case 1 — record WITHOUT phone and option ENABLED: automatically saves E.164 without a proposal", async () => {
+    const { db, inseridas: insertedItemsLocal5, atualizacoes: updatesLocal, atividades: activitiesLocal } = dbOfPhone(
+      { ...RECORD_EMPTY },
+      { settings: OPTION_ENABLED },
     );
 
     const r = await proporDadoDoContato(db, {
       organizationId: ORG,
-      contactId: CONTATO,
+      contactId: CONTACT,
       campo: "phone_number",
       valor: "(11) 99999-8888",
       trecho: "meu número é (11) 99999-8888",
     });
 
-    // O desfecho é ESCRITA, não fila — é o que a issue pede.
     expect(r).toEqual({ criada: false, motivo: "aplicado_automaticamente", telefone: "+5511999998888" });
-    expect(inseridas, "nada entra na fila de propostas quando o telefone já foi gravado").toHaveLength(0);
+    expect(insertedItemsLocal5, "nada entra na fila de propostas quando o telefone já foi gravado").toHaveLength(0);
 
-    expect(atualizacoes).toHaveLength(1);
-    const { patch, filtros } = atualizacoes[0]!;
+    expect(updatesLocal).toHaveLength(1);
+    const { patch, filtros: filtersLocal } = updatesLocal[0]!;
     expect(patch.phone_number).toBe("+5511999998888");
-    // A TRAVA: sem `phone_number IS null` no UPDATE, este código seria capaz de
-    // sobrescrever um número que entrou entre a leitura e a escrita.
-    expect(filtros).toMatchObject({ organization_id: ORG, id: CONTATO, "phone_number IS": null });
-    // A base legal gravada no mesmo ato, em merge — `marketing` sobrevive.
+    expect(filtersLocal).toMatchObject({ organization_id: ORG, id: CONTACT, "phone_number IS": null });
     expect(patch.consent).toMatchObject({
       marketing: { granted: true, granted_at: "2026-01-01T00:00:00.000Z" },
       transactional: {
@@ -347,53 +337,53 @@ describe("#2593: o telefone informado pelo cliente", () => {
     });
   });
 
-  it("caso 1b — opção DESLIGADA (instalação nova, sem a chave): o telefone vira PROPOSTA, como hoje", async () => {
-    const { db, inseridas, atualizacoes, atividades } = dbDeTelefone({ ...FICHA_VAZIA }, { settings: {} });
+  it("Case 1b — option DISABLED on a new installation without the key: phone becomes a PROPOSAL as before", async () => {
+    const { db, inseridas: insertedItemsLocal6, atualizacoes: updatesLocal2, atividades: activitiesLocal2 } = dbOfPhone({ ...RECORD_EMPTY }, { settings: {} });
 
     const r = await proporDadoDoContato(db, {
       organizationId: ORG,
-      contactId: CONTATO,
+      contactId: CONTACT,
       campo: "phone_number",
       valor: "(11) 99999-8888",
       trecho: "meu número é (11) 99999-8888",
     });
 
     expect(r.criada, JSON.stringify(r)).toBe(true);
-    expect(atualizacoes, "desligada, o cadastro NÃO pode ser tocado").toHaveLength(0);
-    expect(inseridas, "o dado ouvido segue PROPOSTO — é a regra da spec 17 §4b").toHaveLength(1);
-    expect(inseridas[0]).toMatchObject({
+    expect(updatesLocal2, "desligada, o cadastro NÃO pode ser tocado").toHaveLength(0);
+    expect(insertedItemsLocal6, "o dado ouvido segue PROPOSTO — é a regra da spec 17 §4b").toHaveLength(1);
+    expect(insertedItemsLocal6[0]).toMatchObject({
       campo: "phone_number",
       valor_proposto: "+11999998888",
       organization_id: ORG,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
     });
-    expect(atividades, "proposta não gera rastro de gravação automática").toHaveLength(0);
+    expect(activitiesLocal2, "proposta não gera rastro de gravação automática").toHaveLength(0);
   });
 
-  it("caso 1c — opção DESLIGADA de forma explícita: continua propondo", async () => {
-    const { db, inseridas, atualizacoes } = dbDeTelefone(
-      { ...FICHA_VAZIA },
-      { settings: OPCAO_DESLIGADA },
+  it("Case 1c — explicitly DISABLED option still proposes", async () => {
+    const { db, inseridas: insertedItemsLocal7, atualizacoes: updatesLocal3 } = dbOfPhone(
+      { ...RECORD_EMPTY },
+      { settings: OPTION_DISABLED },
     );
 
     const r = await proporDadoDoContato(db, {
       organizationId: ORG,
-      contactId: CONTATO,
+      contactId: CONTACT,
       campo: "phone_number",
       valor: "(11) 99999-8888",
     });
 
     expect(r.criada, JSON.stringify(r)).toBe(true);
-    expect(atualizacoes).toHaveLength(0);
-    expect(inseridas).toHaveLength(1);
+    expect(updatesLocal3).toHaveLength(0);
+    expect(insertedItemsLocal7).toHaveLength(1);
   });
 
-  it("o RASTRO na linha do tempo: com a opção ligada, a atividade do número aplicado nasce", async () => {
-    const { db, atividades } = dbDeTelefone({ ...FICHA_VAZIA }, { settings: OPCAO_LIGADA });
+  it("Timeline TRACE: enabling the option creates an applied-number activity", async () => {
+    const { db, atividades: activitiesLocal3 } = dbOfPhone({ ...RECORD_EMPTY }, { settings: OPTION_ENABLED });
 
     const r = await proporDadoDoContato(db, {
       organizationId: ORG,
-      contactId: CONTATO,
+      contactId: CONTACT,
       campo: "phone_number",
       valor: "(11) 99999-8888",
       trecho: "meu número é (11) 99999-8888",
@@ -404,122 +394,112 @@ describe("#2593: o telefone informado pelo cliente", () => {
       motivo: "aplicado_automaticamente",
       telefone: "+5511999998888",
     });
-    expect(atividades, "a gravação automática precisa deixar rastro na timeline").toHaveLength(1);
-    const a = atividades[0]!;
-    // O tipo é o rótulo que a tela renderiza (`ACTIVITY_LABELS`), e o contato é
-    // o do turno — é por `contact_id` que a timeline do contato encontra a linha.
+    expect(activitiesLocal3, "a gravação automática precisa deixar rastro na timeline").toHaveLength(1);
+    const a = activitiesLocal3[0]!;
     expect(a.type).toBe("contact_field_auto_applied");
-    expect(a.contact_id).toBe(CONTATO);
+    expect(a.contact_id).toBe(CONTACT);
     expect(a.lead_id).toBe(LEAD);
     expect(a.organization_id).toBe(ORG);
-    // O NÚMERO legível para quem opera: é o que a issue pede que apareça.
     expect(String(a.reason)).toContain("+5511999998888");
     expect(a.payload).toMatchObject({ campo: "phone_number", telefone: "+5511999998888" });
-    // O TRECHO que o cliente escreveu mora AQUI, e não na auditoria: esta
-    // linha a anonimização limpa; a auditoria ela não alcança.
     expect(a.payload).toMatchObject({ trecho: "meu número é (11) 99999-8888" });
   });
 
-  it("sem negócio aberto não há linha possível — e a ausência não derruba a gravação", async () => {
-    const { db, atualizacoes, atividades } = dbDeTelefone(
-      { ...FICHA_VAZIA },
-      { settings: OPCAO_LIGADA, leads: [] },
+  it("Without an open deal, no timeline row is possible; its absence does not break saving", async () => {
+    const { db, atualizacoes: updatesLocal4, atividades: activitiesLocal4 } = dbOfPhone(
+      { ...RECORD_EMPTY },
+      { settings: OPTION_ENABLED, leads: [] },
     );
 
     const r = await proporDadoDoContato(db, {
       organizationId: ORG,
-      contactId: CONTATO,
+      contactId: CONTACT,
       campo: "phone_number",
       valor: "(11) 99999-8888",
     });
 
     expect(r).toEqual({ criada: false, motivo: "aplicado_automaticamente", telefone: "+5511999998888" });
-    expect(atualizacoes, "a ficha foi gravada mesmo sem negócio para pendurar o rastro").toHaveLength(1);
-    expect(atividades).toHaveLength(0);
+    expect(updatesLocal4, "a ficha foi gravada mesmo sem negócio para pendurar o rastro").toHaveLength(1);
+    expect(activitiesLocal4).toHaveLength(0);
   });
 
-  it("caso 2 — valor que não vira E.164: nada é gravado no cadastro", async () => {
-    // Curto demais: recusado pela régua da própria proposta, nem chega à escrita.
-    const curto = dbDeTelefone({ ...FICHA_VAZIA }, { settings: OPCAO_LIGADA });
-    const r1 = await proporDadoDoContato(curto.db, {
+  it("Case 2 — a value not convertible to E.164 writes nothing to registration", async () => {
+    const short = dbOfPhone({ ...RECORD_EMPTY }, { settings: OPTION_ENABLED });
+    const r1 = await proporDadoDoContato(short.db, {
       organizationId: ORG,
-      contactId: CONTATO,
+      contactId: CONTACT,
       campo: "phone_number",
       valor: "123",
     });
     expect(r1).toEqual({ criada: false, motivo: "valor_invalido" });
-    expect(curto.atualizacoes, "valor inválido não pode encostar em contacts").toHaveLength(0);
-    expect(curto.inseridas).toHaveLength(0);
+    expect(short.atualizacoes, "valor inválido não pode encostar em contacts").toHaveLength(0);
+    expect(short.inseridas).toHaveLength(0);
 
-    const semDdi = dbDeTelefone({ ...FICHA_VAZIA }, { settings: OPCAO_LIGADA });
-    const r2 = await proporDadoDoContato(semDdi.db, {
+    const withoutDdi = dbOfPhone({ ...RECORD_EMPTY }, { settings: OPTION_ENABLED });
+    const r2 = await proporDadoDoContato(withoutDdi.db, {
       organizationId: ORG,
-      contactId: CONTATO,
+      contactId: CONTACT,
       campo: "phone_number",
       valor: "12345678",
     });
     expect(r2.criada, JSON.stringify(r2)).toBe(true);
-    expect(semDdi.atualizacoes, "sem DDI não há gravação automática").toHaveLength(0);
-    expect(semDdi.inseridas).toHaveLength(1);
+    expect(withoutDdi.atualizacoes, "sem DDI não há gravação automática").toHaveLength(0);
+    expect(withoutDdi.inseridas).toHaveLength(1);
   });
 
-  it("caso 3 — ficha JÁ COM telefone: o número existente não é sobrescrito", async () => {
-    const { db, inseridas, atualizacoes } = dbDeTelefone(
+  it("Case 3 — a record ALREADY holding a phone is not overwritten", async () => {
+    const { db, inseridas: insertedItemsLocal8, atualizacoes: updatesLocal5 } = dbOfPhone(
       {
-        ...FICHA_VAZIA,
+        ...RECORD_EMPTY,
         phone_number: "+551133334444",
       },
-      { settings: OPCAO_LIGADA },
+      { settings: OPTION_ENABLED },
     );
 
     const r = await proporDadoDoContato(db, {
       organizationId: ORG,
-      contactId: CONTATO,
+      contactId: CONTACT,
       campo: "phone_number",
       valor: "(11) 99999-8888",
       trecho: "agora é outro número",
     });
 
-    // Trocar telefone continua sendo decisão humana: nasce proposta, com o
-    // `valor_anterior` de quem decidiu ver os dois lados.
     expect(r.criada, JSON.stringify(r)).toBe(true);
-    expect(atualizacoes, "nenhum UPDATE sai daqui — sobrescrever é o defeito").toHaveLength(0);
-    expect(inseridas).toHaveLength(1);
-    expect(inseridas[0]).toMatchObject({
+    expect(updatesLocal5, "nenhum UPDATE sai daqui — sobrescrever é o defeito").toHaveLength(0);
+    expect(insertedItemsLocal8).toHaveLength(1);
+    expect(insertedItemsLocal8[0]).toMatchObject({
       campo: "phone_number",
       valor_anterior: "+551133334444",
       organization_id: ORG,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
     });
   });
 
-  it("o UPDATE que não casa linha vira PROPOSTA — a informação não se perde e nada é sobrescrito", async () => {
-    // Corrida: alguém preencheu o número entre a leitura e a escrita (0 linhas
-    // casadas). A trava do `is("phone_number", null)` fez o banco recusar…
-    const corrida = dbDeTelefone({ ...FICHA_VAZIA }, { settings: OPCAO_LIGADA, linhasAtualizadas: 0 });
-    const r1 = await proporDadoDoContato(corrida.db, {
+  it("An UPDATE matching no row becomes a PROPOSAL without losing information or overwriting", async () => {
+    const race = dbOfPhone({ ...RECORD_EMPTY }, { settings: OPTION_ENABLED, linhasAtualizadas: 0 });
+    const r1 = await proporDadoDoContato(race.db, {
       organizationId: ORG,
-      contactId: CONTATO,
+      contactId: CONTACT,
       campo: "phone_number",
       valor: "(11) 99999-8888",
     });
     expect(r1.criada, JSON.stringify(r1)).toBe(true);
-    expect(corrida.inseridas, "sem linha gravada, o número continua como proposta").toHaveLength(1);
+    expect(race.inseridas, "sem linha gravada, o número continua como proposta").toHaveLength(1);
 
-    const duplicado = dbDeTelefone(
-      { ...FICHA_VAZIA },
+    const duplicate = dbOfPhone(
+      { ...RECORD_EMPTY },
       {
-        settings: OPCAO_LIGADA,
+        settings: OPTION_ENABLED,
         erroNoUpdate: { code: "23505", message: "duplicate key value violates unique constraint" },
       },
     );
-    const r2 = await proporDadoDoContato(duplicado.db, {
+    const r2 = await proporDadoDoContato(duplicate.db, {
       organizationId: ORG,
-      contactId: CONTATO,
+      contactId: CONTACT,
       campo: "phone_number",
       valor: "(11) 99999-8888",
     });
     expect(r2.criada, JSON.stringify(r2)).toBe(true);
-    expect(duplicado.inseridas).toHaveLength(1);
+    expect(duplicate.inseridas).toHaveLength(1);
   });
 });

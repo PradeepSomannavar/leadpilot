@@ -4,55 +4,39 @@ import { mesmoTelefoneNaLista } from "@/lib/channels/phone-variants";
 import { logger } from "@/lib/logger";
 import { chatIdFromWaMessageId } from "@/lib/waha/message-id";
 
-/**
- * Os endereços de conversa individual que a resposta pode usar. Grupo (`@g.us`)
- * e qualquer outra coisa ficam de fora: quem chama cai na regra de sempre.
- */
-const SUFIXOS_INDIVIDUAIS = ["@c.us", "@s.whatsapp.net", "@lid"] as const;
+const SUFFIXES_INDIVIDUAL = ["@c.us", "@s.whatsapp.net", "@lid"] as const;
 
-/**
- * Só endereço de conversa individual: `<digitos>@c.us`, `<digitos>@s.whatsapp.net`
- * ou `<digitos>@lid`. Devolve null para grupo, para vazio e para lixo.
- */
 export function chatIndividualDaMensagem(chat: string | null): string | null {
   if (!chat) return null;
-  const sufixo = SUFIXOS_INDIVIDUAIS.find((s) => chat.endsWith(s));
-  if (!sufixo) return null;
-  const miolo = chat.slice(0, chat.length - sufixo.length);
-  return /^[0-9]+$/.test(miolo) ? chat : null;
+  const suffix = SUFFIXES_INDIVIDUAL.find((s) => chat.endsWith(s));
+  if (!suffix) return null;
+  const core = chat.slice(0, chat.length - suffix.length);
+  return /^[0-9]+$/.test(core) ? chat : null;
 }
 
-/**
- * O chat (já validado por `chatIndividualDaMensagem`) é de um número da ficha? Se não
- * for, o envio segue a regra de sempre, a mesma que `reply-address` mostra na tela.
- */
 export function chatSegueNaFicha(
   chat: string,
-  numerosDaFicha: ReadonlyArray<string | null | undefined>,
+  numbersOfRecord: ReadonlyArray<string | null | undefined>,
 ): boolean {
   if (chat.endsWith("@lid")) return true;
-  return mesmoTelefoneNaLista(numerosDaFicha, `+${chat.slice(0, chat.indexOf("@"))}`) !== undefined;
+  return mesmoTelefoneNaLista(numbersOfRecord, `+${chat.slice(0, chat.indexOf("@"))}`) !== undefined;
 }
 
-/**
- * O chat da última mensagem recebida na conversa — só quando a ficha tem telefone
- * extra. Ficha sem extra devolve null SEM olhar as mensagens:
- */
 export async function chatIdDaUltimaRecebida(
   admin: SupabaseClient,
   args: { organizationId: string; conversationId: string; contactId: string | null },
 ): Promise<string | null> {
   if (!args.contactId) return null;
   try {
-    const { data: extras, error: erroExtras } = await admin
+    const { data: extras, error: errorExtras } = await admin
       .from("contact_phones")
       .select("phone_number")
       .eq("organization_id", args.organizationId)
       .eq("contact_id", args.contactId);
-    if (erroExtras) throw erroExtras;
+    if (errorExtras) throw errorExtras;
     if (!extras || extras.length === 0) return null;
 
-    const { data: recebidas, error: erroMensagens } = await admin
+    const { data: receivedItems, error: errorMessages } = await admin
       .from("messages")
       .select("external_id")
       .eq("organization_id", args.organizationId)
@@ -61,28 +45,27 @@ export async function chatIdDaUltimaRecebida(
       .not("external_id", "is", null)
       .order("created_at", { ascending: false })
       .limit(1);
-    if (erroMensagens) throw erroMensagens;
+    if (errorMessages) throw errorMessages;
 
-    const externalId = (recebidas?.[0] as { external_id?: unknown } | undefined)?.external_id;
+    const externalId = (receivedItems?.[0] as { external_id?: unknown } | undefined)?.external_id;
     if (typeof externalId !== "string") return null;
     const chat = chatIndividualDaMensagem(chatIdFromWaMessageId(externalId));
     if (!chat) return null;
     if (chatSegueNaFicha(chat, extras.map((e) => e.phone_number))) return chat;
 
-    // Só quem não bateu com um extra paga a leitura do principal.
-    const { data: ficha, error: erroFicha } = await admin
+    const { data: record, error: errorRecord } = await admin
       .from("contacts")
       .select("phone_number")
       .eq("organization_id", args.organizationId)
       .eq("id", args.contactId)
       .maybeSingle();
-    if (erroFicha) throw erroFicha;
-    return chatSegueNaFicha(chat, [ficha?.phone_number]) ? chat : null;
-  } catch (erro) {
+    if (errorRecord) throw errorRecord;
+    return chatSegueNaFicha(chat, [record?.phone_number]) ? chat : null;
+  } catch (errorLocal) {
     // Só a organização no log: o chat e o contato carregam telefone.
     logger.warn("waha: endereço da última mensagem recebida indisponível; segue pela regra de hoje", {
       organization_id: args.organizationId,
-      detail: erro instanceof Error ? erro.message : "erro_desconhecido",
+      detail: errorLocal instanceof Error ? errorLocal.message : "erro_desconhecido",
     });
     return null;
   }

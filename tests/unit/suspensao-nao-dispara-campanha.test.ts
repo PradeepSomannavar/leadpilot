@@ -1,96 +1,96 @@
 import { describe, expect, it, vi } from "vitest";
 
-const avisos = vi.hoisted(() => [] as Array<[string, Record<string, unknown>]>);
+const notices = vi.hoisted(() => [] as Array<[string, Record<string, unknown>]>);
 vi.mock("@/lib/logger", () => ({
   logger: {
     info: () => undefined,
     error: () => undefined,
-    warn: (msg: string, meta: Record<string, unknown>) => avisos.push([msg, meta]),
+    warn: (msg: string, meta: Record<string, unknown>) => notices.push([msg, meta]),
   },
 }));
 
 import { registrarExcecaoDoEnvio, rodarUmaRodadaDeCampanha } from "@/lib/campanhas/rodada";
 import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-interface Chamada {
+interface Call {
   tabela: string;
   operacao: "select" | "update";
-  /** A consulta embutiu `organizations…!inner(status)` (o que faz `organizations.status` cortar)? */
+  /** Did the query embed `organizations…!inner(status)` (which makes `organizations.status` cut)? */
   embuteOrgInner: boolean;
-  /** A consulta filtrou `organizations.status`? */
+  /** Did the query filter `organizations.status`? */
   filtraStatusDaOrg: boolean;
-  /** A URL antiga `not(organization_id, in, ...)` com a lista de paradas? */
+
   notIn: boolean;
 }
 
-function fakeAdmin(opts: { campanhas: Linha[]; erroNaBusca?: string }) {
-  const chamadas: Chamada[] = [];
-  const tabelas: Record<string, Linha[]> = { campaigns: opts.campanhas };
-  const builder = (tabela: string) => {
-    const c: Chamada = { tabela, operacao: "select", embuteOrgInner: false, filtraStatusDaOrg: false, notIn: false };
-    const filtros: Array<(l: Linha) => boolean> = [];
-    let limite = Infinity;
-    let patch: Linha | null = null;
-    const resolver = () => {
-      chamadas.push(c);
-      if (opts.erroNaBusca && tabela === "campaigns" && c.operacao === "select") {
+function fakeAdmin(opts: { campanhas: Row[]; erroNaBusca?: string }) {
+  const calls: Call[] = [];
+  const tables: Record<string, Row[]> = { campaigns: opts.campanhas };
+  const builder = (table: string) => {
+    const c: Call = { tabela: table, operacao: "select", embuteOrgInner: false, filtraStatusDaOrg: false, notIn: false };
+    const filters: Array<(l: Row) => boolean> = [];
+    let limit = Infinity;
+    let patch: Row | null = null;
+    const resolveLocal = () => {
+      calls.push(c);
+      if (opts.erroNaBusca && table === "campaigns" && c.operacao === "select") {
         return { data: null, error: { message: opts.erroNaBusca } };
       }
-      const linhas = (tabelas[tabela] ?? []).filter((l) => filtros.every((f) => f(l))).slice(0, limite);
-      if (patch) for (const l of linhas) Object.assign(l, patch);
-      return { data: linhas, error: null };
+      const rows = (tables[table] ?? []).filter((l) => filters.every((f) => f(l))).slice(0, limit);
+      if (patch) for (const l of rows) Object.assign(l, patch);
+      return { data: rows, error: null };
     };
     const b: Record<string, unknown> = new Proxy(
       {},
       {
-        get(_alvo, metodo) {
+        get(target, metodo) {
           switch (metodo) {
             case "then":
-              return (ok: (v: unknown) => unknown) => Promise.resolve(resolver()).then(ok);
+              return (ok: (v: unknown) => unknown) => Promise.resolve(resolveLocal()).then(ok);
             case "maybeSingle":
             case "single":
-              return async () => ({ data: resolver().data?.[0] ?? null, error: null });
+              return async () => ({ data: resolveLocal().data?.[0] ?? null, error: null });
             case "select":
               return (cols?: unknown) => {
                 if (typeof cols === "string" && /organizations[^,(]*!inner\(/.test(cols)) c.embuteOrgInner = true;
                 return b;
               };
             case "update":
-              return (p: Linha) => {
+              return (p: Row) => {
                 c.operacao = "update";
                 patch = p;
                 return b;
               };
             case "eq":
-              return (coluna: string, valor: unknown) => {
-                if (coluna === "organizations.status") {
+              return (column: string, value: unknown) => {
+                if (column === "organizations.status") {
                   c.filtraStatusDaOrg = true;
-                  if (c.embuteOrgInner) filtros.push((l) => (l.organizations as { status?: string } | null)?.status === valor);
+                  if (c.embuteOrgInner) filters.push((l) => (l.organizations as { status?: string } | null)?.status === value);
                 } else {
-                  filtros.push((l) => !(coluna in l) || l[coluna] === valor);
+                  filters.push((l) => !(column in l) || l[column] === value);
                 }
                 return b;
               };
             case "in":
-              return (coluna: string, valores: unknown[]) => {
-                filtros.push((l) => !(coluna in l) || valores.includes(l[coluna]));
+              return (column: string, values: unknown[]) => {
+                filters.push((l) => !(column in l) || values.includes(l[column]));
                 return b;
               };
             case "lte":
-              return (coluna: string, valor: string) => {
-                filtros.push((l) => !(coluna in l) || String(l[coluna]) <= valor);
+              return (column: string, value: string) => {
+                filters.push((l) => !(column in l) || String(l[column]) <= value);
                 return b;
               };
             case "limit":
               return (n: number) => {
-                limite = n;
+                limit = n;
                 return b;
               };
             case "not":
-              return (coluna: string, op: string) => {
-                if (coluna === "organization_id" && op === "in") c.notIn = true;
+              return (column: string, op: string) => {
+                if (column === "organization_id" && op === "in") c.notIn = true;
                 return b;
               };
             default:
@@ -101,95 +101,95 @@ function fakeAdmin(opts: { campanhas: Linha[]; erroNaBusca?: string }) {
     );
     return b;
   };
-  return { admin: { from: (t: string) => builder(t) }, chamadas };
+  return { admin: { from: (t: string) => builder(t) }, chamadas: calls };
 }
 
-const ORG_PARADA = "11111111-1111-4111-8111-111111111111";
-const ORG_ATIVA = "22222222-2222-4222-8222-222222222222";
-const ONTEM = new Date(Date.now() - 86_400_000).toISOString();
+const ORG_STOPPED = "11111111-1111-4111-8111-111111111111";
+const ORG_ACTIVE = "22222222-2222-4222-8222-222222222222";
+const YESTERDAY = new Date(Date.now() - 86_400_000).toISOString();
 
-function campanha(id: string, org: string, status: "running" | "scheduled", orgStatus: string, canal = `canal-${id}`): Linha {
+function campaign(id: string, org: string, status: "running" | "scheduled", orgStatus: string, channel = `canal-${id}`): Row {
   return {
     id,
     organization_id: org,
-    channel_session_id: canal,
+    channel_session_id: channel,
     status,
-    scheduled_at: ONTEM,
-    started_at: status === "running" ? ONTEM : null,
+    scheduled_at: YESTERDAY,
+    started_at: status === "running" ? YESTERDAY : null,
     organizations: { status: orgStatus },
   };
 }
 
-describe("suspensão × campanha", () => {
-  it("a rodada não lê a lista de orgs paradas — o corte vem embutido na consulta", async () => {
-    const { admin, chamadas } = fakeAdmin({ campanhas: [] });
+describe("suspension × campaign", () => {
+  it("the round does not read the list of stopped orgs — the cut is embedded in the query", async () => {
+    const { admin, chamadas: calls } = fakeAdmin({ campanhas: [] });
     await rodarUmaRodadaDeCampanha(admin as never);
-    expect(chamadas.some((c) => c.tabela === "organizations")).toBe(false);
-    const escolha = chamadas.find((c) => c.tabela === "campaigns" && c.operacao === "select");
-    expect(escolha).toMatchObject({ embuteOrgInner: true, filtraStatusDaOrg: true, notIn: false });
-    for (const c of chamadas) expect(c.notIn, JSON.stringify(c)).toBe(false);
+    expect(calls.some((c) => c.tabela === "organizations")).toBe(false);
+    const choice = calls.find((c) => c.tabela === "campaigns" && c.operacao === "select");
+    expect(choice).toMatchObject({ embuteOrgInner: true, filtraStatusDaOrg: true, notIn: false });
+    for (const c of calls) expect(c.notIn, JSON.stringify(c)).toBe(false);
   });
 
-  it("⭐ 30 campanhas de org parada à frente não tiram a vez da org operante (o corte é ANTES do limit)", async () => {
-    const paradas = Array.from({ length: 30 }, (_, i) => campanha(`parada${String(i).padStart(2, "0")}`, ORG_PARADA, "running", "suspended"));
-    const { admin } = fakeAdmin({ campanhas: [...paradas, campanha("ativa-01", ORG_ATIVA, "running", "active")] });
+  it("⭐ 30 stopped org campaigns ahead do not take away the operating org's turn (the cutoff is BEFORE the limit)", async () => {
+    const stops = Array.from({ length: 30 }, (_, i) => campaign(`parada${String(i).padStart(2, "0")}`, ORG_STOPPED, "running", "suspended"));
+    const { admin } = fakeAdmin({ campanhas: [...stops, campaign("ativa-01", ORG_ACTIVE, "running", "active")] });
     const r = await rodarUmaRodadaDeCampanha(admin as never);
     expect(r.detalhe).toContain("ativa-01:");
     expect(r.detalhe).not.toContain("parada");
   });
 
-  it("⭐ a PROMOÇÃO de agendadas não promove a da org parada e não deixa a operante sem vez", async () => {
-    const paradas = Array.from({ length: 150 }, (_, i) => campanha(`agendada-parada-${i}`, ORG_PARADA, "scheduled", "suspended"));
-    const ativa = campanha("agendada-ativa", ORG_ATIVA, "scheduled", "active");
-    const { admin, chamadas } = fakeAdmin({ campanhas: [...paradas, ativa] });
+  it("⭐ the PROMOTION of scheduled ones does not promote that of the org at a standstill and does not leave the operator without a turn", async () => {
+    const stops = Array.from({ length: 150 }, (_, i) => campaign(`agendada-parada-${i}`, ORG_STOPPED, "scheduled", "suspended"));
+    const active = campaign("agendada-ativa", ORG_ACTIVE, "scheduled", "active");
+    const { admin, chamadas: calls } = fakeAdmin({ campanhas: [...stops, active] });
     const r = await rodarUmaRodadaDeCampanha(admin as never);
-    // Promovida (e, sem destinatário no fake, já concluída na mesma rodada).
-    expect(ativa.status).not.toBe("scheduled");
-    expect(paradas.filter((c) => c.status !== "scheduled")).toHaveLength(0);
+
+    expect(active.status).not.toBe("scheduled");
+    expect(stops.filter((c) => c.status !== "scheduled")).toHaveLength(0);
     expect(r.promovidas).toBe(1);
-    // O update não filtra pelo embutido (que ali não corta): promove por id.
-    const promocao = chamadas.find((c) => c.tabela === "campaigns" && c.operacao === "update");
-    expect(promocao?.filtraStatusDaOrg).toBe(false);
+
+    const promotion = calls.find((c) => c.tabela === "campaigns" && c.operacao === "update");
+    expect(promotion?.filtraStatusDaOrg).toBe(false);
   });
 });
 
-describe("a busca das campanhas em andamento falhou", () => {
-  it("⭐ registra o erro e não responde 'nada a fazer' — a falha não se disfarça de rodada vazia", async () => {
-    avisos.length = 0;
+describe("search for ongoing campaigns failed", () => {
+  it("⭐ logs the error and does not respond 'nothing to do' — the failure is not disguised as an empty round", async () => {
+    notices.length = 0;
     const { admin } = fakeAdmin({ campanhas: [], erroNaBusca: "timeout do PostgREST" });
     const r = await rodarUmaRodadaDeCampanha(admin as never);
 
     expect(r.detalhe).toBe("busca_falhou");
     expect(r.enviadas).toBe(0);
-    expect(avisos).toContainEqual(["[campanha] busca das campanhas em andamento falhou", { motivo: "timeout do PostgREST" }]);
+    expect(notices).toContainEqual(["[campanha] busca das campanhas em andamento falhou", { motivo: "timeout do PostgREST" }]);
   });
 });
 
-describe("exceção do envio × organização parada", () => {
-  /** Supabase falso que só registra o que o `update` gravaria. */
-  function adminQueGrava() {
-    const gravados: Array<Record<string, unknown>> = [];
+describe("shipping exception × organization stopped", () => {
+
+  function adminThatWrites() {
+    const recorded: Array<Record<string, unknown>> = [];
     const b: Record<string, unknown> = {
       update: (payload: Record<string, unknown>) => {
-        gravados.push(payload);
+        recorded.push(payload);
         return b;
       },
       eq: () => b,
       then: (resolve: (v: unknown) => unknown) => Promise.resolve({ data: null, error: null }).then(resolve),
     };
-    return { admin: { from: () => b } as never, gravados };
+    return { admin: { from: () => b } as never, gravados: recorded };
   }
 
-  it("org parada no meio do envio devolve o destinatário à fila, sem send_exception", async () => {
-    const { admin, gravados } = adminQueGrava();
+  it("org stopped in the middle of sending returns the recipient to the queue, without send_exception", async () => {
+    const { admin, gravados: recorded } = adminThatWrites();
     await expect(registrarExcecaoDoEnvio(admin, "dest-1", new OrgNaoOperanteError("org"))).resolves.toBe("org_nao_operante");
-    expect(gravados).toEqual([{ status: "pending", sending_at: null }]);
+    expect(recorded).toEqual([{ status: "pending", sending_at: null }]);
   });
 
-  it("controle: outro erro segue marcando failed/send_exception com o motivo", async () => {
-    const { admin, gravados } = adminQueGrava();
+  it("control: another error continues marking failed/send_exception with the reason", async () => {
+    const { admin, gravados: recorded } = adminThatWrites();
     await expect(registrarExcecaoDoEnvio(admin, "dest-1", new Error("rede"))).resolves.toBe("falhou");
-    expect(gravados).toEqual([{ status: "failed", last_error_code: "send_exception", last_error_detail: "rede" }]);
+    expect(recorded).toEqual([{ status: "failed", last_error_code: "send_exception", last_error_detail: "rede" }]);
   });
 });
 

@@ -5,29 +5,29 @@ import path from "node:path";
 import { socialMessageId } from "@/lib/channels/social/catalog";
 import { parseSocialMessage } from "@/lib/channels/social/parser";
 
-const RAIZ = path.resolve(__dirname, "../..");
-const CONTA = "652f1a2b3c4d5e6f70819293";
+const ROOT = path.resolve(__dirname, "../..");
+const ACCOUNT = "652f1a2b3c4d5e6f70819293";
 
-/** O que o adapter grava em `messages.external_id` depois de enviar. */
-function idDoEnvio(messageIdDoProvedor: string): string {
-  return socialMessageId(CONTA, messageIdDoProvedor);
+
+function idDoSend(messageIdDoProvider: string): string {
+  return socialMessageId(ACCOUNT, messageIdDoProvider);
 }
 
-/** O que a ingestão vai procurar quando o eco chegar. */
-function idDoEco(payload: unknown): string | null {
-  // A assinatura real leva a conta e a plataforma: o parser RECUSA payload de
-  // outra conta, que é uma proteção a mais e não um detalhe do teste.
-  const parsed = parseSocialMessage(payload, CONTA, "instagram");
+
+function idEcho(payload: unknown): string | null {
+
+
+  const parsed = parseSocialMessage(payload, ACCOUNT, "instagram");
   return parsed?.externalId ?? null;
 }
 
-function ecoDe(campos: { id?: string; platformMessageId?: string | null }) {
+function echoOf(fields: { id?: string; platformMessageId?: string | null }) {
   return {
     event: "message.sent",
-    account: { id: CONTA, platform: "instagram" },
+    account: { id: ACCOUNT, platform: "instagram" },
     message: {
-      id: campos.id ?? "MSG-123",
-      platformMessageId: campos.platformMessageId ?? null,
+      id: fields.id ?? "MSG-123",
+      platformMessageId: fields.platformMessageId ?? null,
       conversationId: "conversa-1",
       platform: "instagram",
       direction: "outgoing",
@@ -38,60 +38,60 @@ function ecoDe(campos: { id?: string; platformMessageId?: string | null }) {
   };
 }
 
-describe("ida e volta: o que o envio grava é o que o eco procura", () => {
-  it("CONTROLE: o parser aceita o payload — sem isto, tudo abaixo mede `null`", () => {
-    // Um payload que o schema recusa devolve `null`, e `null` nunca é igual a
-    // coisa nenhuma: o caso da divergência passaria pelo motivo errado.
-    expect(idDoEco(ecoDe({ id: "MSG-123" }))).not.toBeNull();
+describe("round trip: what the send writes is what the echo looks for", () => {
+  it("CONTROL: the parser accepts the payload — without this, everything below measures `null`", () => {
+
+
+    expect(idEcho(echoOf({ id: "MSG-123" }))).not.toBeNull();
   });
 
-  it("o provedor devolvendo o mesmo id nos dois lados: CASAM", () => {
-    // O caminho feliz, e o que sustenta a proteção inteira hoje.
-    const enviado = idDoEnvio("MSG-123");
-    const ecoado = idDoEco(ecoDe({ id: "MSG-123" }));
-    expect(ecoado).toBe(enviado);
+  it("the provider returning the same id on both sides: CASAM", () => {
+
+    const sent = idDoSend("MSG-123");
+    const ecoado = idEcho(echoOf({ id: "MSG-123" }));
+    expect(ecoado).toBe(sent);
   });
 
-  it("o webhook PREFERE `platformMessageId` — e é aí que a divergência entra", () => {
-    // Este caso não é uma falha: é a CONDIÇÃO desenhada. Ele existe para que
-    // quem ler saiba exatamente qual é o risco, com o valor na frente.
-    const enviado = idDoEnvio("MSG-123");
-    const ecoado = idDoEco(ecoDe({ id: "MSG-123", platformMessageId: "PLAT-999" }));
-    expect(ecoado).not.toBe(enviado);
-    expect(ecoado).toBe(socialMessageId(CONTA, "PLAT-999"));
+  it("the webhook PREFERS `platformMessageId` — and that's where the divergence comes in", () => {
+
+
+    const sent = idDoSend("MSG-123");
+    const ecoado = idEcho(echoOf({ id: "MSG-123", platformMessageId: "PLAT-999" }));
+    expect(ecoado).not.toBe(sent);
+    expect(ecoado).toBe(socialMessageId(ACCOUNT, "PLAT-999"));
   });
 
-  it("os dois lados usam a MESMA função de formato", () => {
-    // Se um lado passasse a montar a string à mão, o casamento morreria sem
-    // ninguém mexer em id nenhum — e o sintoma seria a IA sumindo de conversas.
-    const adapter = fs.readFileSync(path.join(RAIZ, "lib/channels/social/adapter.ts"), "utf8");
-    const parser = fs.readFileSync(path.join(RAIZ, "lib/channels/social/parser.ts"), "utf8");
+  it("both sides use the SAME format function", () => {
+
+
+    const adapter = fs.readFileSync(path.join(ROOT, "lib/channels/social/adapter.ts"), "utf8");
+    const parser = fs.readFileSync(path.join(ROOT, "lib/channels/social/parser.ts"), "utf8");
     expect(adapter).toMatch(/socialMessageId\(/);
     expect(parser).toMatch(/socialMessageId\(/);
-    // E nenhum dos dois monta o prefixo na mão.
+
     expect(adapter).not.toMatch(/`social:\$\{/);
     expect(parser).not.toMatch(/`social:\$\{/);
   });
 });
 
-describe("a pausa da IA é a consequência, e está aninhada na proteção", () => {
-  const ingest = fs.readFileSync(path.join(RAIZ, "lib/channels/zernio/ingest.ts"), "utf8");
+describe("AI pause is the consequence, and it's nested in protection", () => {
+  const ingest = fs.readFileSync(path.join(ROOT, "lib/channels/zernio/ingest.ts"), "utf8");
 
-  it("pausar só acontece DENTRO do ramo de não-duplicada", () => {
-    const chamada = ingest.indexOf("await pausarIaPorAtendimentoManual(");
-    expect(chamada).toBeGreaterThan(-1);
-    const guarda = ingest.lastIndexOf('if (inseridaNaExistente !== "duplicate") {', chamada);
+  it("pausing only happens INSIDE the non-duplicate branch", () => {
+    const call = ingest.indexOf("await pausarIaPorAtendimentoManual(");
+    expect(call).toBeGreaterThan(-1);
+    const stores = ingest.lastIndexOf('if (inseridaNaExistente !== "duplicate") {', call);
     expect(
-      guarda,
+      stores,
       "a pausa da IA saiu de dentro do ramo que exclui mensagem duplicada",
     ).toBeGreaterThan(-1);
   });
 
-  it("e só para mensagem de SAÍDA de canal social", () => {
-    const trecho = ingest.slice(
+  it("and only for social channel EXIT message", () => {
+    const excerpt = ingest.slice(
       ingest.lastIndexOf("if (input.socialMessage", ingest.indexOf("await pausarIaPorAtendimentoManual(")),
       ingest.indexOf("await pausarIaPorAtendimentoManual("),
     );
-    expect(trecho).toMatch(/msg\.direction === "outbound"/);
+    expect(excerpt).toMatch(/msg\.direction === "outbound"/);
   });
 });

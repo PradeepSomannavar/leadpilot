@@ -6,11 +6,11 @@ import { describe, expect, it } from "vitest";
 
 const SCRIPT = "scripts/pr-mexe-na-imagem.sh";
 
-function responde(caminhos: string[]): string {
-  return execFileSync("bash", [SCRIPT], { input: caminhos.join("\n") + "\n", encoding: "utf-8" }).trim();
+function responde(paths: string[]): string {
+  return execFileSync("bash", [SCRIPT], { input: paths.join("\n") + "\n", encoding: "utf-8" }).trim();
 }
 
-describe("pr-mexe-na-imagem", () => {
+describe("pr-move-the-image", () => {
   it.each([
     ["Dockerfile"],
     ["Dockerfile.worker"],
@@ -29,15 +29,15 @@ describe("pr-mexe-na-imagem", () => {
     ["supabase/baseline.sql"],
     [".github/workflows/publish-image.yml"],
     [".github/algum/script.ts"],
-  ])("%s → constrói", (caminho) => {
-    expect(responde(["docs/leia.md", caminho])).toBe("sim");
+  ])("%s → builds", (path) => {
+    expect(responde(["docs/leia.md", path])).toBe("sim");
   });
 
-  it("entrada vazia constrói — não saber o que mudou nunca vira 'pula'", () => {
+  it("empty input builds — not knowing what changed never becomes 'jump'", () => {
     expect(responde([])).toBe("sim");
   });
 
-  it("PR só de documentação, teste, fragmento e workflow alheio pula", () => {
+  it("PR only for documentation, testing, fragments and other workflow skips", () => {
     expect(
       responde([
         "docs/runbooks/deploy.md",
@@ -51,76 +51,76 @@ describe("pr-mexe-na-imagem", () => {
     ).toBe("nao");
   });
 
-  const ignorados = readFileSync(".dockerignore", "utf-8")
+  const ignored = readFileSync(".dockerignore", "utf-8")
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith("#"));
 
-  it("toda entrada do .dockerignore pula", { timeout: 60_000 }, () => {
-    const amostras = ignorados.map((e) => e.replace(/\*/g, "amostra"));
-    const programa = `for a in "$@"; do
+  it("every .dockerignore entry skips", { timeout: 60_000 }, () => {
+    const amostras = ignored.map((e) => e.replace(/\*/g, "amostra"));
+    const program = `for a in "$@"; do
       r1=$(printf '%s\\n' "$a" | bash ${SCRIPT})
       r2=$(printf '%s\\n' "$a/amostra.txt" | bash ${SCRIPT})
       [ "$r1" = sim ] && [ "$r2" = sim ] && echo "$a"
     done; true`;
-    const naoPulam = execFileSync("bash", ["-c", programa, "_", ...amostras], { encoding: "utf-8" })
+    const notPulam = execFileSync("bash", ["-c", program, "_", ...amostras], { encoding: "utf-8" })
       .split("\n")
       .filter(Boolean);
     expect(amostras.length).toBeGreaterThan(15);
-    expect(naoPulam).toEqual([]);
+    expect(notPulam).toEqual([]);
   });
 
-  it("o espelho do .dockerignore no script não tem entrada que o .dockerignore não tenha", () => {
-    const fonte = readFileSync(SCRIPT, "utf-8");
-    const bloco = [...fonte.matchAll(/^\s*(?:\|\s*)?((?:[.\w*-]+(?:\/\*)?\s*\|\s*)*[.\w*-]+(?:\/\*)?)\s*(?:\\|\) ;;)$/gm)]
+  it("the mirror of .dockerignore in the script has no entry that .dockerignore does not have", () => {
+    const source = readFileSync(SCRIPT, "utf-8");
+    const block = [...source.matchAll(/^\s*(?:\|\s*)?((?:[.\w*-]+(?:\/\*)?\s*\|\s*)*[.\w*-]+(?:\/\*)?)\s*(?:\\|\) ;;)$/gm)]
       .flatMap((m) => (m[1] ?? "").split("|").map((s) => s.trim()))
       .filter(Boolean);
-    const doEspelho = bloco
+    const doMirror = block
       .map((p) => p.replace(/\/\*$/, ""))
       .filter((p) => !p.startsWith(".github") && p !== "*.md");
-    expect(doEspelho.length).toBeGreaterThan(15);
-    expect(doEspelho.filter((p) => !ignorados.includes(p))).toEqual([]);
+    expect(doMirror.length).toBeGreaterThan(15);
+    expect(doMirror.filter((p) => !ignored.includes(p))).toEqual([]);
   });
 
-  const SO_FORA_DA_IMAGEM = new Set([
-    // seed das credenciais do E2E: roda no job de e2e, contra o Supabase local.
+  const ONLY_OUT_OF_IMAGE = new Set([
+
     "scripts/seed-e2e-credentials.ts",
     "scripts/smoke-asaas.ts",
   ]);
 
-  // O backup.sh grava em $PROJECT_DIR/backups por padrão (dump do banco, sessão
-  // do WhatsApp, anexos), ao lado do código que o `COPY . .` leva para a imagem.
-  it("a pasta de backups da instalação fica fora do contexto de build", () => {
+
+
+  it("the installation backup folder is outside the build context", () => {
     expect(readFileSync("hostgator-setup-kit/backup.sh", "utf-8")).toContain("$PROJECT_DIR/backups");
-    expect(ignorados).toContain("backups");
+    expect(ignored).toContain("backups");
   });
 
-  it("nenhum arquivo que entra na imagem importa de pasta que o .dockerignore exclui", () => {
-    const pastasFora = new Set(ignorados.filter((e) => !e.includes("*") && !e.includes(".")));
-    for (const p of ["docs", "tests", "tasks"]) expect(pastasFora.has(p)).toBe(true);
-    const foraDoContexto = (caminho: string) => pastasFora.has(caminho.split("/")[0] ?? "");
+  it("no file included in the image imports from the folder that .dockerignore excludes", () => {
+    const foldersOut = new Set(ignored.filter((e) => !e.includes("*") && !e.includes(".")));
+    for (const p of ["docs", "tests", "tasks"]) expect(foldersOut.has(p)).toBe(true);
+    const outDoContext = (path: string) => foldersOut.has(path.split("/")[0] ?? "");
 
-    const arquivos = execFileSync("git", ["ls-files", "*.ts", "*.tsx", "*.mts", "*.js", "*.mjs"], {
+    const files = execFileSync("git", ["ls-files", "*.ts", "*.tsx", "*.mts", "*.js", "*.mjs"], {
       encoding: "utf-8",
     })
       .split("\n")
-      .filter((f) => f && !f.startsWith(".") && !foraDoContexto(f) && !f.includes("node_modules/"))
-      // Arquivo de teste co-localizado: o tsconfig.json o exclui (`**/*.test.ts`),
-      // o `next build` não o typecheca, e nada da imagem o executa.
+      .filter((f) => f && !f.startsWith(".") && !outDoContext(f) && !f.includes("node_modules/"))
+
+
       .filter((f) => !/\.test\.[cm]?[jt]sx?$/.test(f))
-      .filter((f) => !SO_FORA_DA_IMAGEM.has(f));
-    expect(arquivos.length).toBeGreaterThan(500);
+      .filter((f) => !ONLY_OUT_OF_IMAGE.has(f));
+    expect(files.length).toBeGreaterThan(500);
 
     const IMPORT = /(?:from\s+|import\s*\(\s*|import\s+|require\(\s*)['"]((?:\.{1,2}\/|@\/)[^'"]+)['"]/g;
-    const violacoes: string[] = [];
-    for (const f of arquivos) {
-      const fonte = readFileSync(f, "utf-8");
-      for (const m of fonte.matchAll(IMPORT)) {
+    const violations: string[] = [];
+    for (const f of files) {
+      const source = readFileSync(f, "utf-8");
+      for (const m of source.matchAll(IMPORT)) {
         const esp = m[1] ?? "";
-        const alvo = esp.startsWith("@/") ? esp.slice(2) : normalize(join(dirname(f), esp));
-        if (foraDoContexto(alvo)) violacoes.push(`${f} → ${esp}`);
+        const target = esp.startsWith("@/") ? esp.slice(2) : normalize(join(dirname(f), esp));
+        if (outDoContext(target)) violations.push(`${f} → ${esp}`);
       }
     }
-    expect(violacoes).toEqual([]);
+    expect(violations).toEqual([]);
   });
 });

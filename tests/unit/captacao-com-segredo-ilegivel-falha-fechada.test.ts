@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   criarLead: vi.fn(),
 }));
 
-const FONTE = {
+const SOURCE = {
   id: "fonte-1",
   name: "Formulário do site",
   organization_id: "org-1",
@@ -24,15 +24,15 @@ const FONTE = {
   is_active: true,
 };
 
-/** Cadeia do PostgREST que aceita qualquer método e resolve vazio — só a fonte é lida de verdade. */
-function cadeia(tabela: string): unknown {
-  const resultado = { data: tabela === "webhook_sources" ? FONTE : null, error: null };
+
+function chain(table: string): unknown {
+  const result = { data: table === "webhook_sources" ? SOURCE : null, error: null };
   const proxy: unknown = new Proxy(() => undefined, {
-    get(_alvo, prop) {
-      if (prop === "then") return (ok: (v: unknown) => unknown) => ok(resultado);
+    get(target, prop) {
+      if (prop === "then") return (ok: (v: unknown) => unknown) => ok(result);
       if (prop === "insert") {
         return () => {
-          h.inseridos.push(tabela);
+          h.inseridos.push(table);
           return proxy;
         };
       }
@@ -43,7 +43,7 @@ function cadeia(tabela: string): unknown {
 }
 
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => ({ from: (t: string) => cadeia(t), rpc: async () => ({ data: null, error: null }) }),
+  createAdminClient: () => ({ from: (t: string) => chain(t), rpc: async () => ({ data: null, error: null }) }),
 }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: true }) }));
 vi.mock("@/lib/webhooks/secrets", () => ({ decryptWebhookSecret: h.decrypt }));
@@ -59,17 +59,17 @@ import { logger } from "@/lib/logger";
 import { POST } from "@/app/api/v1/webhooks/in/[token]/route";
 
 const TOKEN = "token-da-fonte-0001";
-const SEGREDO = "segredo-da-fonte-com-tamanho-real";
-const CORPO = JSON.stringify({ nome: "Dora", email: "dora@example.com" });
+const SECRET = "segredo-da-fonte-com-tamanho-real";
+const BODY = JSON.stringify({ nome: "Dora", email: "dora@example.com" });
 
-async function enviar(assinatura?: string): Promise<Response | Error> {
+async function send(signature?: string): Promise<Response | Error> {
   const headers: Record<string, string> = { "content-type": "application/json" };
-  if (assinatura) headers["x-deskcomm-signature"] = assinatura;
-  const req = new NextRequest(`http://localhost/api/v1/webhooks/in/${TOKEN}`, { method: "POST", body: CORPO, headers });
+  if (signature) headers["x-deskcomm-signature"] = signature;
+  const req = new NextRequest(`http://localhost/api/v1/webhooks/in/${TOKEN}`, { method: "POST", body: BODY, headers });
   return POST(req, { params: Promise.resolve({ token: TOKEN }) }).catch((e: Error) => e);
 }
 
-const assinar = (segredo: string) => createHmac("sha256", segredo).update(CORPO).digest("hex");
+const sign = (secret: string) => createHmac("sha256", secret).update(BODY).digest("hex");
 
 beforeEach(() => {
   h.inseridos.length = 0;
@@ -80,19 +80,19 @@ beforeEach(() => {
   vi.spyOn(logger, "error").mockImplementation(() => undefined);
 });
 
-describe("segredo da fonte que esta instalação não consegue ler", () => {
-  for (const [caso, assinatura] of [
+describe("font secret that this installation cannot read", () => {
+  for (const [caseValue, signature] of [
     ["sem assinatura", undefined],
-    ["com uma assinatura qualquer", assinar(SEGREDO)],
+    ["com uma assinatura qualquer", sign(SECRET)],
   ] as const) {
-    it(`recusa ${caso}: 401, nenhum lead, motivo na tela e aviso no log`, async () => {
+    it(`refusal ${caseValue}: 401, no lead, reason on screen and warning in the log`, async () => {
       h.segredo = null;
-      const res = await enviar(assinatura);
+      const response = await send(signature);
 
       expect(h.criarLead, "lead criado sem assinatura conferida").not.toHaveBeenCalled();
       expect(h.inseridos, "a requisição passou do portão de assinatura").not.toContain("webhook_events_log");
-      expect(res).toBeInstanceOf(Response);
-      expect((res as Response).status).toBe(401);
+      expect(response).toBeInstanceOf(Response);
+      expect((response as Response).status).toBe(401);
       expect(h.registrar).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ outcome: "recusado", rejectReason: "assinatura_indecifravel" }),
@@ -105,20 +105,20 @@ describe("segredo da fonte que esta instalação não consegue ler", () => {
   }
 });
 
-describe("controles: com o segredo legível o portão separa certo de errado", () => {
-  it("assinatura errada continua `assinatura_invalida`", async () => {
-    h.segredo = SEGREDO;
-    const res = await enviar(assinar("outro-segredo-qualquer-de-mesmo-porte"));
-    expect((res as Response).status).toBe(401);
+describe("controls: with the readable secret the gate separates right from wrong", () => {
+  it("wrong signature continues `assinatura_invalida`", async () => {
+    h.segredo = SECRET;
+    const response = await send(sign("outro-segredo-qualquer-de-mesmo-porte"));
+    expect((response as Response).status).toBe(401);
     expect(h.registrar).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ rejectReason: "assinatura_invalida" }),
     );
   });
 
-  it("assinatura certa passa do portão", async () => {
-    h.segredo = SEGREDO;
-    await enviar(assinar(SEGREDO));
+  it("right signature passes the gate", async () => {
+    h.segredo = SECRET;
+    await send(sign(SECRET));
     expect(h.inseridos).toContain("webhook_events_log");
     expect(h.registrar).not.toHaveBeenCalledWith(
       expect.anything(),

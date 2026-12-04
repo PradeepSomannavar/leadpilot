@@ -16,8 +16,8 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
 }));
 
 const ORG = "org-1";
-type Linha = Record<string, unknown>;
-const CAMPANHA = {
+type Row = Record<string, unknown>;
+const CAMPAIGN = {
   utm_source: "google",
   utm_campaign: "Pesquisa Rio",
   utm_adset: "Grupo Barra",
@@ -29,63 +29,63 @@ const CAMPANHA = {
   google_ad_id: "789",
   google_customer_id: "1234567890",
 };
-let contatos: Linha[];
-let cliques: Linha[];
-let leads: Linha[];
-let nascimentos: Linha[];
+let contacts: Row[];
+let clicks: Row[];
+let leads: Row[];
+let nascimentos: Row[];
 
 const admin = {
-  from(tabela: string) {
-    const filtros: Array<(l: Linha) => boolean> = [];
-    let patch: Linha | null = null;
+  from(table: string) {
+    const filters: Array<(l: Row) => boolean> = [];
+    let patch: Row | null = null;
     const q = {
       select: () => q,
-      eq: (k: string, v: unknown) => (filtros.push((l) => l[k] === v), q),
-      is: (k: string, v: unknown) => (filtros.push((l) => (l[k] ?? null) === v), q),
+      eq: (k: string, v: unknown) => (filters.push((l) => l[k] === v), q),
+      is: (k: string, v: unknown) => (filters.push((l) => (l[k] ?? null) === v), q),
       order: () => q,
       limit: () => q,
-      update: (v: Linha) => ((patch = v), q),
-      insert: async (v: Linha) => {
-        if (tabela !== "google_ads_click_refs") throw new Error(tabela);
-        cliques.push({ ...structuredClone(v), matched_at: null, contact_id: null });
+      update: (v: Row) => ((patch = v), q),
+      insert: async (v: Row) => {
+        if (table !== "google_ads_click_refs") throw new Error(table);
+        clicks.push({ ...structuredClone(v), matched_at: null, contact_id: null });
         return { error: null };
       },
       maybeSingle: async () => {
         const rows =
-          tabela === "contacts"
-            ? contatos
-            : tabela === "google_ads_click_refs"
-              ? cliques
-              : tabela === "crm_leads"
+          table === "contacts"
+            ? contacts
+            : table === "google_ads_click_refs"
+              ? clicks
+              : table === "crm_leads"
                 ? leads
-                : tabela === "organizations"
+                : table === "organizations"
                   ? [{ id: ORG, settings: {} }]
-                  : tabela === "crm_pipelines"
+                  : table === "crm_pipelines"
                     ? [{ id: "funil", settings: {} }]
-                    : tabela === "crm_stages"
+                    : table === "crm_stages"
                       ? [{ id: "etapa" }]
                       : [];
-        // Fixtures das tabelas de destino só fornecem o resultado validado;
-        // filtros tenant/contato/clique são efetivos nas tabelas sob teste.
-        const linha = ["contacts", "google_ads_click_refs", "crm_leads"].includes(tabela)
-          ? rows.find((l) => filtros.every((f) => f(l)))
+
+
+        const row = ["contacts", "google_ads_click_refs", "crm_leads"].includes(table)
+          ? rows.find((l) => filters.every((f) => f(l)))
           : rows[0];
-        if (linha && patch) Object.assign(linha, structuredClone(patch));
-        return { data: linha ? structuredClone(linha) : null, error: null };
+        if (row && patch) Object.assign(row, structuredClone(patch));
+        return { data: row ? structuredClone(row) : null, error: null };
       },
     };
     return q;
   },
-  async rpc(nome: string, args: Linha) {
-    if (nome === "fn_estampar_atribuicao_de_anuncio") {
-      const c = contatos.find((l) => l.organization_id === args.p_org && l.id === args.p_contact);
-      if (c && !(c.source_metadata as Linha).ad_platform) {
+  async rpc(name: string, args: Row) {
+    if (name === "fn_estampar_atribuicao_de_anuncio") {
+      const c = contacts.find((l) => l.organization_id === args.p_org && l.id === args.p_contact);
+      if (c && !(c.source_metadata as Row).ad_platform) {
         c.source = args.p_platform;
-        c.source_metadata = { ...(c.source_metadata as Linha), ...(args.p_metadata as Linha) };
+        c.source_metadata = { ...(c.source_metadata as Row), ...(args.p_metadata as Row) };
       }
       return { error: null };
     }
-    if (nome === "fn_nascer_lead_da_mensagem") {
+    if (name === "fn_nascer_lead_da_mensagem") {
       nascimentos.push(args);
       return { data: "lead-novo", error: null };
     }
@@ -94,7 +94,7 @@ const admin = {
 } as never;
 
 beforeEach(() => {
-  contatos = ["a", "b"].map((id) => ({
+  contacts = ["a", "b"].map((id) => ({
     id,
     organization_id: ORG,
     source: "whatsapp",
@@ -104,12 +104,12 @@ beforeEach(() => {
     display_name: "Pessoa fictícia",
     tags: [],
   }));
-  cliques = [];
+  clicks = [];
   leads = [];
   nascimentos = [];
 });
 
-const nascer = (contactId = "a") =>
+const be = (contactId = "a") =>
   garantirLeadDaConversa(admin, {
     organizationId: ORG,
     contactId,
@@ -118,8 +118,8 @@ const nascer = (contactId = "a") =>
     nomeDoContato: null,
   });
 
-describe("metadados de campanha do Google", () => {
-  it("preserva rótulos e IDs separadamente, inclusive IDs além da precisão de number", () => {
+describe("Google campaign metadata", () => {
+  it("preserves labels and IDs separately, including IDs beyond the precision of number", () => {
     expect(
       normalizarMetadadosGoogle({
         " UTM_CAMPAIGN ": " Pesquisa Rio ",
@@ -133,10 +133,10 @@ describe("metadados de campanha do Google", () => {
         ad_id: "789",
         customerid: "1234567890",
       }),
-    ).toEqual(CAMPANHA);
+    ).toEqual(CAMPAIGN);
   });
 
-  it("uma UTM numérica, o clique e a conexão não inventam IDs ou conta", () => {
+  it("a numeric UTM, click and connect does not invent IDs or account", () => {
     expect(
       normalizarMetadadosGoogle({
         utm_campaign: "123",
@@ -147,7 +147,7 @@ describe("metadados de campanha do Google", () => {
     ).toEqual({ utm_campaign: "123", utm_content: "456" });
   });
 
-  it("aceita só campos string permitidos; macros, URLs e valores malformados são descartados", () => {
+  it("accepts only permitted string fields; macros, URLs and malformed values ​​are discarded", () => {
     expect(
       normalizarMetadadosGoogle({
         utm_campaign: "{campaignid}",
@@ -169,7 +169,7 @@ describe("metadados de campanha do Google", () => {
     expect(normalizarMetadadosGoogle([])).toEqual({});
   });
 
-  it("ID canônico válido ganha de alias e rótulos não entram em campos de ID", () => {
+  it("Valid canonical ID wins over alias and labels do not go into ID fields", () => {
     expect(
       normalizarMetadadosGoogle({
         google_campaign_id: "00123",
@@ -182,37 +182,37 @@ describe("metadados de campanha do Google", () => {
     })).toEqual({});
   });
 
-  it("conta tem dez dígitos e aceita somente a formatação conhecida", () => {
+  it("account has ten digits and only accepts known formatting", () => {
     expect(normalizarMetadadosGoogle({ google_customer_id: "123-456-7890" })).toEqual({
       google_customer_id: "1234567890",
     });
-    for (const valor of ["123", "12345678901", "+1234567890", "123 456 7890"])
-      expect(normalizarMetadadosGoogle({ google_customer_id: valor })).toEqual({});
+    for (const value of ["123", "12345678901", "+1234567890", "123 456 7890"])
+      expect(normalizarMetadadosGoogle({ google_customer_id: value })).toEqual({});
   });
 });
 
-describe("recibo Google → contato → nascimento nativo", () => {
-  it("leva a projeção da URL ao contato e ao card, sem depender do payload de um canal", async () => {
-    const criado = await criarClickRef(
+describe("Google receipt → contact → native birth", () => {
+  it("takes the projection of the URL to the contact and the card, without depending on the payload of a channel", async () => {
+    const created = await criarClickRef(
       admin,
       ORG,
       { gclid: "clique-real" },
       {
-        ...CAMPANHA,
+        ...CAMPAIGN,
         email: "nao-persistir",
         ad_raw: "nao-persistir",
       },
     );
-    expect(cliques[0]!.query_raw).toEqual({ ...CAMPANHA, gclid: "clique-real" });
-    const atribuicao = await extrairEEstamparAtribuicaoGoogle(
+    expect(clicks[0]!.query_raw).toEqual({ ...CAMPAIGN, gclid: "clique-real" });
+    const assignment = await extrairEEstamparAtribuicaoGoogle(
       admin,
       ORG,
       "a",
-      `Olá [ref:${criado!.token}]`,
+      `Olá [ref:${created!.token}]`,
     );
-    expect(atribuicao).not.toBeNull();
-    expect(contatos[0]!.source_metadata).toMatchObject({
-      ...CAMPANHA,
+    expect(assignment).not.toBeNull();
+    expect(contacts[0]!.source_metadata).toMatchObject({
+      ...CAMPAIGN,
       ad_platform: "google_ads",
       ad_source_id: "clique-real",
       ad_id: null,
@@ -224,33 +224,33 @@ describe("recibo Google → contato → nascimento nativo", () => {
         conversationId: "conversa",
         messageId: "mensagem",
         nomeDoContato: null,
-        atribuicaoDaMensagem: atribuicao!,
+        atribuicaoDaMensagem: assignment!,
       }),
     ).toMatchObject({ criado: true });
     expect(nascimentos[0]!.p_source).toBe("google_ads");
-    expect(nascimentos[0]!.p_source_metadata).toMatchObject(CAMPANHA);
+    expect(nascimentos[0]!.p_source_metadata).toMatchObject(CAMPAIGN);
     expect(nascimentos[0]!.p_tags).toEqual(["Google_ads"]);
     expect(JSON.stringify(nascimentos)).not.toContain("nao-persistir");
   });
 
-  it("ref de outra organização e replay por outro contato não compartilham o clique", async () => {
-    const criado = await criarClickRef(admin, ORG, "clique", CAMPANHA);
-    const texto = `[ref:${criado!.token}]`;
-    expect(await extrairEEstamparAtribuicaoGoogle(admin, "outra-org", "a", texto)).toBeNull();
-    expect(cliques[0]!.matched_at).toBeNull();
-    expect(await extrairEEstamparAtribuicaoGoogle(admin, ORG, "a", texto)).not.toBeNull();
-    expect(await extrairEEstamparAtribuicaoGoogle(admin, ORG, "b", texto)).toBeNull();
-    expect(contatos[1]!.source_metadata).toEqual({ importado: true });
-    expect(cliques[0]!.contact_id).toBe("a");
+  it("ref from another organization and replay by another contact do not share the click", async () => {
+    const created = await criarClickRef(admin, ORG, "clique", CAMPAIGN);
+    const text = `[ref:${created!.token}]`;
+    expect(await extrairEEstamparAtribuicaoGoogle(admin, "outra-org", "a", text)).toBeNull();
+    expect(clicks[0]!.matched_at).toBeNull();
+    expect(await extrairEEstamparAtribuicaoGoogle(admin, ORG, "a", text)).not.toBeNull();
+    expect(await extrairEEstamparAtribuicaoGoogle(admin, ORG, "b", text)).toBeNull();
+    expect(contacts[1]!.source_metadata).toEqual({ importado: true });
+    expect(clicks[0]!.contact_id).toBe("a");
   });
 
-  it("não reescreve o primeiro toque, mesmo que o contato envie outro ref", async () => {
-    contatos[0]!.source = "site";
-    contatos[0]!.source_metadata = { ad_platform: "site", utm_campaign: "Primeira" };
-    const criado = await criarClickRef(admin, ORG, "clique-novo", CAMPANHA);
-    await extrairEEstamparAtribuicaoGoogle(admin, ORG, "a", `[ref:${criado!.token}]`);
-    expect(contatos[0]!.source_metadata).toEqual({ ad_platform: "site", utm_campaign: "Primeira" });
-    await nascer();
+  it("does not rewrite the first touch, even if the contact sends another ref", async () => {
+    contacts[0]!.source = "site";
+    contacts[0]!.source_metadata = { ad_platform: "site", utm_campaign: "Primeira" };
+    const created = await criarClickRef(admin, ORG, "clique-novo", CAMPAIGN);
+    await extrairEEstamparAtribuicaoGoogle(admin, ORG, "a", `[ref:${created!.token}]`);
+    expect(contacts[0]!.source_metadata).toEqual({ ad_platform: "site", utm_campaign: "Primeira" });
+    await be();
     expect(nascimentos[0]!.p_source).toBe("site");
     expect(nascimentos[0]!.p_source_metadata).toEqual({
       ad_platform: "site",
@@ -258,19 +258,19 @@ describe("recibo Google → contato → nascimento nativo", () => {
     });
   });
 
-  it("novo negócio usa o clique novo e o contato conserva a campanha original", async () => {
-    contatos[0]!.source = "google_ads";
-    contatos[0]!.source_metadata = {
+  it("new business uses the new click and the contact keeps the original campaign", async () => {
+    contacts[0]!.source = "google_ads";
+    contacts[0]!.source_metadata = {
       ad_platform: "google_ads",
       utm_campaign: "Primeira",
       ad_source_id: "antigo",
     };
-    const criado = await criarClickRef(admin, ORG, "clique-novo", CAMPANHA);
-    const atribuicao = await extrairEEstamparAtribuicaoGoogle(
+    const created = await criarClickRef(admin, ORG, "clique-novo", CAMPAIGN);
+    const assignment = await extrairEEstamparAtribuicaoGoogle(
       admin,
       ORG,
       "a",
-      `[ref:${criado!.token}]`,
+      `[ref:${created!.token}]`,
     );
     await garantirLeadDaConversa(admin, {
       organizationId: ORG,
@@ -278,20 +278,20 @@ describe("recibo Google → contato → nascimento nativo", () => {
       conversationId: "conversa",
       messageId: "mensagem",
       nomeDoContato: null,
-      atribuicaoDaMensagem: atribuicao!,
+      atribuicaoDaMensagem: assignment!,
     });
-    expect(contatos[0]!.source_metadata).toMatchObject({
+    expect(contacts[0]!.source_metadata).toMatchObject({
       utm_campaign: "Primeira",
       ad_source_id: "antigo",
     });
     expect(nascimentos[0]!.p_source_metadata).toMatchObject({
-      ...CAMPANHA,
+      ...CAMPAIGN,
       ad_source_id: "clique-novo",
     });
   });
 
-  it("recibo antigo é reprojetado e sem campanha continua atribuindo só o clique", async () => {
-    cliques.push({
+  it("old receipt is redesigned and without a campaign it continues to attribute only the click", async () => {
+    clicks.push({
       organization_id: ORG,
       token: "K7M2P9",
       matched_at: null,
@@ -304,22 +304,22 @@ describe("recibo Google → contato → nascimento nativo", () => {
       },
     });
     await extrairEEstamparAtribuicaoGoogle(admin, ORG, "a", "[ref:K7M2P9]");
-    expect(contatos[0]!.source_metadata).toMatchObject({
+    expect(contacts[0]!.source_metadata).toMatchObject({
       utm_campaign: "Real",
       google_campaign_id: "123",
     });
-    expect(JSON.stringify(contatos[0]!.source_metadata)).not.toContain("nao-atravessa");
-    const criado = await criarClickRef(admin, ORG, "so-clique", {});
-    await extrairEEstamparAtribuicaoGoogle(admin, ORG, "b", `[ref:${criado!.token}]`);
-    expect(contatos[1]!.source_metadata).toMatchObject({
+    expect(JSON.stringify(contacts[0]!.source_metadata)).not.toContain("nao-atravessa");
+    const created = await criarClickRef(admin, ORG, "so-clique", {});
+    await extrairEEstamparAtribuicaoGoogle(admin, ORG, "b", `[ref:${created!.token}]`);
+    expect(contacts[1]!.source_metadata).toMatchObject({
       ad_platform: "google_ads",
       ad_source_id: "so-clique",
     });
-    expect(contatos[1]!.source_metadata).toHaveProperty("google_customer_id", null);
+    expect(contacts[1]!.source_metadata).toHaveProperty("google_customer_id", null);
   });
 
-  it("primeiro Google parcial limpa campos antigos e não envia a conversão como Meta", async () => {
-    contatos[0]!.source_metadata = {
+  it("first partial Google cleans old fields and does not send the conversion as Meta", async () => {
+    contacts[0]!.source_metadata = {
       importado: true,
       campo_do_integrador: "preservar",
       utm_source: "facebook",
@@ -333,17 +333,17 @@ describe("recibo Google → contato → nascimento nativo", () => {
       fbc: "fb.1.antigo",
       fbp: "fb.1.antigo",
     };
-    const criado = await criarClickRef(admin, ORG, "clique-atual", {
+    const created = await criarClickRef(admin, ORG, "clique-atual", {
       utm_term: "consulta atual",
       google_adgroup_id: "456",
     });
-    const atribuicao = await extrairEEstamparAtribuicaoGoogle(
+    const assignment = await extrairEEstamparAtribuicaoGoogle(
       admin,
       ORG,
       "a",
-      `[ref:${criado!.token}]`,
+      `[ref:${created!.token}]`,
     );
-    expect(contatos[0]!.source_metadata).toMatchObject({
+    expect(contacts[0]!.source_metadata).toMatchObject({
       importado: true,
       campo_do_integrador: "preservar",
       utm_source: null,
@@ -374,7 +374,7 @@ describe("recibo Google → contato → nascimento nativo", () => {
       conversationId: "conversa",
       messageId: "mensagem",
       nomeDoContato: null,
-      atribuicaoDaMensagem: atribuicao!,
+      atribuicaoDaMensagem: assignment!,
     });
     expect(nascimentos[0]!.p_source_metadata).toMatchObject({
       utm_campaign: null,
@@ -385,7 +385,7 @@ describe("recibo Google → contato → nascimento nativo", () => {
     });
   });
 
-  it("contato importado ganha origem; negócio já aberto mantém o retrato histórico", async () => {
+  it("imported contact gains origin; business already open maintains historical portrait", async () => {
     leads.push({
       id: "lead-anterior",
       organization_id: ORG,
@@ -393,10 +393,10 @@ describe("recibo Google → contato → nascimento nativo", () => {
       status: "open",
       source_metadata: {},
     });
-    const criado = await criarClickRef(admin, ORG, "clique", CAMPANHA);
-    await extrairEEstamparAtribuicaoGoogle(admin, ORG, "a", `[ref:${criado!.token}]`);
-    expect(await nascer()).toMatchObject({ criado: false, motivo: "ja_existe" });
-    expect(contatos[0]!.source_metadata).toMatchObject(CAMPANHA);
+    const created = await criarClickRef(admin, ORG, "clique", CAMPAIGN);
+    await extrairEEstamparAtribuicaoGoogle(admin, ORG, "a", `[ref:${created!.token}]`);
+    expect(await be()).toMatchObject({ criado: false, motivo: "ja_existe" });
+    expect(contacts[0]!.source_metadata).toMatchObject(CAMPAIGN);
     expect(nascimentos).toEqual([]);
     expect(leads[0]!.source_metadata).toEqual({});
   });

@@ -21,73 +21,73 @@ import {
   normalizarCorDeEtiqueta,
 } from "@/lib/tags/cor-da-etiqueta";
 
-const raiz = process.cwd();
-/** O piso a olho nu, o dobro do de dicromacia — a mesma proporção do design system. */
-const PISO_A_OLHO_NU = 0.1;
+const root = process.cwd();
 
-describe("a paleta de etiquetas", () => {
-  it("tem oito tons, todos na forma que o banco aceita e sem repetição", () => {
+const NAKED_EYE_FLOOR = 0.1;
+
+describe("the label palette", () => {
+  it("has eight tones, all in the form that the bank accepts and without repetition", () => {
     expect(PALETA_DE_ETIQUETAS).toHaveLength(8);
     expect(new Set(PALETA_DE_ETIQUETAS).size).toBe(8);
-    for (const tom of PALETA_DE_ETIQUETAS) {
-      // Minúsculo e com seis dígitos: é a forma que o `check` da função grava, e
-      // comparar cor por igualdade exige uma forma só.
-      expect(tom, tom).toMatch(/^#[0-9a-f]{6}$/);
+    for (const tone of PALETA_DE_ETIQUETAS) {
+
+
+      expect(tone, tone).toMatch(/^#[0-9a-f]{6}$/);
     }
   });
 
-  it("⭐ o pior par continua separável — a olho nu E sob dicromacia", () => {
-    let piorDicromacia = Infinity;
-    let piorNormal = Infinity;
+  it("⭐ the worst pair remains separable — to the naked eye AND under dichromacy", () => {
+    let worseDichromacy = Infinity;
+    let worseNormal = Infinity;
     for (let i = 0; i < PALETA_DE_ETIQUETAS.length; i++) {
       for (let j = i + 1; j < PALETA_DE_ETIQUETAS.length; j++) {
         const a = PALETA_DE_ETIQUETAS[i]!;
         const b = PALETA_DE_ETIQUETAS[j]!;
-        piorNormal = Math.min(piorNormal, deltaEOklab(a, b));
-        piorDicromacia = Math.min(
-          piorDicromacia,
+        worseNormal = Math.min(worseNormal, deltaEOklab(a, b));
+        worseDichromacy = Math.min(
+          worseDichromacy,
           ...DICROMACIAS.map((d) => deltaESimulado(a, b)),
         );
       }
     }
-    expect(piorNormal).toBeGreaterThanOrEqual(PISO_A_OLHO_NU);
-    expect(piorDicromacia).toBeGreaterThanOrEqual(PISO_DE_SEPARACAO_SIMULADA);
+    expect(worseNormal).toBeGreaterThanOrEqual(NAKED_EYE_FLOOR);
+    expect(worseDichromacy).toBeGreaterThanOrEqual(PISO_DE_SEPARACAO_SIMULADA);
   });
 
-  it("todo tom aceita o texto que `melhorFrenteSobre` escolhe (WCAG AA)", () => {
-    for (const tom of PALETA_DE_ETIQUETAS) {
-      expect(razaoDeContraste(melhorFrenteSobre(tom), tom), tom).toBeGreaterThanOrEqual(4.5);
+  it("every tone accepts the text that `melhorFrenteSobre` chooses (WCAG AA)", () => {
+    for (const tone of PALETA_DE_ETIQUETAS) {
+      expect(razaoDeContraste(melhorFrenteSobre(tone), tone), tone).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it("⭐ a tela não pode ganhar um tom sem nome (nem perder um)", () => {
-    // O mapa mora junto da paleta (lib) desde a #2718: um tom novo sem entrada
-    // em NOME_DO_TOM deixa um botão sem rótulo acessível na fileira.
-    const lib = readFileSync(join(raiz, "lib/tags/cor-da-etiqueta.ts"), "utf8");
-    const bloco = lib.slice(lib.indexOf("export const NOME_DO_TOM"));
-    const mapa = bloco.slice(0, bloco.indexOf("};"));
-    const tonsNoMapa = [...mapa.matchAll(/"?(#[0-9a-f]{6})"?:/g)].map((m) => m[1]!);
-    expect(tonsNoMapa.sort()).toEqual([...PALETA_DE_ETIQUETAS].sort());
+  it("⭐ the screen cannot gain an unnamed tone (nor lose one)", () => {
+
+
+    const lib = readFileSync(join(root, "lib/tags/cor-da-etiqueta.ts"), "utf8");
+    const block = lib.slice(lib.indexOf("export const NOME_DO_TOM"));
+    const map = block.slice(0, block.indexOf("};"));
+    const tonesInMap = [...map.matchAll(/"?(#[0-9a-f]{6})"?:/g)].map((m) => m[1]!);
+    expect(tonesInMap.sort()).toEqual([...PALETA_DE_ETIQUETAS].sort());
   });
 
-  it("a fileira da tela usa a paleta da lib, não uma cópia própria", () => {
-    const painel = readFileSync(join(raiz, "app/app/settings/tags/_painel.tsx"), "utf8");
-    expect(painel).toContain("PALETA_DE_ETIQUETAS.map");
-    expect(painel).toContain('from "@/lib/tags/cor-da-etiqueta"');
+  it("the screen row uses the lib palette, not its own copy", () => {
+    const panel = readFileSync(join(root, "app/app/settings/tags/_painel.tsx"), "utf8");
+    expect(panel).toContain("PALETA_DE_ETIQUETAS.map");
+    expect(panel).toContain('from "@/lib/tags/cor-da-etiqueta"');
   });
 });
 
 describe("normalizarCorDeEtiqueta / corDeEtiquetaValida", () => {
-  it("normaliza para `#rrggbb` minúsculo e aceita a forma curta", () => {
+  it("normalizes to lowercase `#rrggbb` and accepts the short form", () => {
     expect(normalizarCorDeEtiqueta("#AABBCC")).toBe("#aabbcc");
     expect(normalizarCorDeEtiqueta("aabbcc")).toBe("#aabbcc");
     expect(normalizarCorDeEtiqueta(" #f0a ")).toBe("#ff00aa");
   });
 
-  it("devolve null — nunca lança — para o que não é cor", () => {
-    for (const ruim of ["", "   ", "verde", "#12345", "#zzzzzz", "rgb(0,0,0)", null, 42, {}, []]) {
-      expect(normalizarCorDeEtiqueta(ruim), JSON.stringify(ruim)).toBeNull();
-      expect(corDeEtiquetaValida(ruim)).toBe(false);
+  it("returns null — never throws — for what is not color", () => {
+    for (const bad of ["", "   ", "verde", "#12345", "#zzzzzz", "rgb(0,0,0)", null, 42, {}, []]) {
+      expect(normalizarCorDeEtiqueta(bad), JSON.stringify(bad)).toBeNull();
+      expect(corDeEtiquetaValida(bad)).toBe(false);
     }
   });
 });
@@ -95,55 +95,55 @@ describe("normalizarCorDeEtiqueta / corDeEtiquetaValida", () => {
 describe("etiquetasComCor / coresDoVocabulario", () => {
   const SETTINGS = {
     tags: [
-      "semente-antiga", // string: a forma da lista antes da 0264
+      "semente-antiga",
       { tag: "vip", cor: "#0091ff" },
-      { tag: "  Obra  ", cor: "#E35537" }, // nome com espaço + caixa alta
+      { tag: "  Obra  ", cor: "#E35537" },
       { tag: "sem-cor" },
       { tag: "cor-torta", cor: "verde" },
-      { cor: "#12a594" }, // sem nome
+      { cor: "#12a594" },
       null,
       42,
     ],
   };
 
-  it("devolve só o que TEM cor válida, com o nome aparado e a cor normalizada", () => {
+  it("returns only what HAS a valid color, with the name trimmed and the color normalized", () => {
     expect(etiquetasComCor(SETTINGS)).toEqual([
       { tag: "vip", cor: "#0091ff" },
       { tag: "Obra", cor: "#e35537" },
     ]);
   });
 
-  it("o mapa usa a MESMA chave canônica do filtro (minúscula, sem espaço)", () => {
-    // "Obra" na conversa e "obra" no vocabulário são a mesma etiqueta: sem a
-    // chave canônica uma delas sairia cinza.
+  it("the map uses the SAME canonical key as the filter (lower case, no space)", () => {
+
+
     expect(coresDoVocabulario(SETTINGS)).toEqual({ vip: "#0091ff", obra: "#e35537" });
     expect(chaveDaEtiqueta("  VIP  ")).toBe("vip");
   });
 
-  it("settings ausente, torto ou sem a lista não derruba a tela", () => {
-    for (const entrada of [null, undefined, {}, { tags: "vip" }, { tags: {} }, 42]) {
-      expect(etiquetasComCor(entrada)).toEqual([]);
-      expect(coresDoVocabulario(entrada)).toEqual({});
+  it("missing, crooked or missing settings list does not bring down the screen", () => {
+    for (const entry of [null, undefined, {}, { tags: "vip" }, { tags: {} }, 42]) {
+      expect(etiquetasComCor(entry)).toEqual([]);
+      expect(coresDoVocabulario(entry)).toEqual({});
     }
   });
 });
 
 describe("estiloDoChip", () => {
-  it("pinta fundo e borda na cor, e o texto pelo contraste", () => {
+  it("paint the background and border in color, and the text in contrast", () => {
     expect(estiloDoChip("#ffe629")).toEqual({
       backgroundColor: "#ffe629",
       borderColor: "#ffe629",
       color: melhorFrenteSobre("#ffe629"),
     });
-    // Âmbar claro pede texto preto; índigo, branco — o par vem da régua, não do
-    // gosto de quem escolheu a etiqueta.
+
+
     expect(estiloDoChip("#ffb224")?.color).toBe("#000000");
     expect(estiloDoChip("#3e63dd")?.color).toBe("#ffffff");
   });
 
-  it("sem cor (ou cor torta) não pinta nada — o chip sai como sempre foi", () => {
-    for (const nada of [null, undefined, "", "verde"]) {
-      expect(estiloDoChip(nada)).toBeUndefined();
+  it("without color (or crooked color) doesn't paint anything — the chip comes out as it always was", () => {
+    for (const nothing of [null, undefined, "", "verde"]) {
+      expect(estiloDoChip(nothing)).toBeUndefined();
     }
   });
 });

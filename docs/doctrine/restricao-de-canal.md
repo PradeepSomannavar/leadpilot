@@ -1,39 +1,39 @@
-# Doutrina de Restrição de Canal
+# Channel Restriction Doctrine
 
-> Lei de arquitetura para tudo que envia mensagem por um canal externo (WhatsApp WAHA,
-> WhatsApp Cloud API oficial, e qualquer canal futuro). Complementa
-> [`sistema-vivo.md`](./sistema-vivo.md) — não é aspiração, é critério de aceite.
+> Architecture law for everything that sends a message via an external channel (WhatsApp WAHA,
+> WhatsApp Official Cloud API, and any future channels). Complements
+> [`sistema-vivo.md`](./sistema-vivo.md) — it's not an aspiration, it's an acceptance criterion.
 
 ---
 
-## O princípio-raiz
+## The root principle
 
-**Todo canal restringe o que você pode enviar. A pergunta que decide a arquitetura não é
-*"qual é a restrição?"* — é *"quem a impõe e o que acontece se eu violar?"***
+**Every channel restricts what you can upload. The question that decides architecture is not
+*"what is the restriction?"* — it is *"who imposes it and what happens if I violate it?"***
 
-Duas famílias de restrição, com física invertida:
+Two restriction families, with inverted physics:
 
-| | **Auto-restrição** | **Hetero-restrição** |
+| | **Self-restriction** | **Hetero-restriction** |
 |---|---|---|
-| Quem impõe | **você a si mesmo** | **a plataforma a você** |
-| Por quê | a plataforma te **bane** se abusar | a plataforma te **proíbe** e te **cobra** |
-| Se violar | conta morre, silenciosamente, depois | request falha na hora, com código de erro |
-| Exemplo | WAHA: throttle, jitter, warm-up, cap diário | Meta Cloud: janela de 24h, template aprovado, 1 msg/6s por destinatário |
-| Natureza | **preventiva e probabilística** | **determinística e verificável** |
-| Quem detecta a violação | ninguém — você descobre pelo prejuízo | a API, no retorno |
+| Who imposes | **you yourself** | **the platform for you** |
+| Why | the platform **bans** you if you abuse it | the platform **bans** you and **charges you** |
+| If you violate | account dies, silently, after | request fails immediately, with error code |
+| Example | WAHA: throttle, jitter, warm-up, daily cap | Meta Cloud: 24h window, approved template, 1 msg/6s per recipient |
+| Nature | **preventive and probabilistic** | **deterministic and verifiable** |
+| Who detects the breach | nobody — you find out from the loss | the API, in return |
 
-**Nenhuma é subconjunto da outra.** Generalizar anti-ban em "rate limit" apaga a lógica de
-template. Generalizar janela em "posso enviar?" apaga o warm-up. Elas convivem como **regras
-irmãs**, nunca fundidas.
+**Neither is a subset of the other.** Generalizing anti-ban in "rate limit" erases the logic of
+template. Generalize window into "Can I send?" turn off the warm-up. They live together like **rules
+sisters**, never fused.
 
 ---
 
-## Os 4 invariantes (verificáveis)
+## The 4 invariants (verifiable)
 
-### 1. Nenhuma feature nomeia um provider
+### 1. No feature names a provider
 
-Nenhum código fora de `lib/channels/` pode conter a string `waha`, `graph.facebook.com`,
-`meta_cloud` ou equivalente. Features perguntam **capacidades**, nunca identidade.
+No code outside `lib/channels/` can contain the string `waha`, `graph.facebook.com`,
+`meta_cloud` or equivalent. Features ask about **capabilities**, never identity.
 
 ```ts
 // ERRADO — o if novo é a porta de entrada de toda regressão futura
@@ -43,190 +43,190 @@ if (session.provider === 'meta_cloud') { /* ... */ }
 if (!caps.freeformOutsideWindow) { /* ... */ }
 ```
 
-- **Por quê:** cada `if (provider === ...)` é uma chance de alguém escrever o ramo novo e
-  esquecer o antigo. É assim que uma implementação regride a outra.
-- **Verificação:** `scripts/lint-channels.ts` reprova o vazamento no `gov:verify`. Provider
-  novo não exige tocar em feature nenhuma. O reconhecimento do nome mora em
-  `scripts/lint-channels.pattern.ts` — separado justamente para poder ser testado, porque o
-  lint em si varre disco e chama `process.exit` ao ser importado. São **duas** fronteiras,
-  uma por grafia (`waha_session_name` / `WAHA_API_KEY` vs. `WahaClient`); a #118 mostrou que
-  uma catraca que enxerga só uma delas dá verde afirmando o que não verificou.
+- **Why:** each `if (provider === ...)` is a chance for someone to write the new branch and
+forget the old one. This is how one implementation regresses another.
+- **Verification:** `scripts/lint-channels.ts` fails the leak in `gov:verify`. Provider
+new does not require touching any feature. Name recognition lives on
+`scripts/lint-channels.pattern.ts` — separated precisely to be able to be tested, because the
+lint itself scans disk and calls `process.exit` when imported. There are **two** borders,
+one per spelling (`waha_session_name` / `WAHA_API_KEY` vs. `WahaClient`); #118 showed that
+a turnstile that sees only one of them turns green stating what it has not verified.
 
-### 2. Toda restrição declara ORIGEM e FÍSICA
+### 2. Every restriction declares ORIGIN and PHYSICS
 
-Uma capability nunca é um booleano solto. Ela diz de que família é, porque isso decide
-**o que fazer quando ela barra**:
+A capability is never a loose boolean. She says what family she's from, because that decides
+**what to do when it stops**:
 
-- **auto-restrição barrou** → adiar e tentar depois (a janela reabre, o cap zera à meia-noite).
-  Vetar para sempre seria perder a mensagem por prudência.
-- **hetero-restrição barrou** → mudar a forma da mensagem (usar template) ou escalar ao humano.
-  Adiar não resolve: amanhã a janela de 24h estará ainda mais fechada.
+- **self-restriction barred** → postpone and try later (window reopens, cap resets at midnight).
+To veto it forever would be to lose the message out of prudence.
+- **hetero-restriction barred** → change the form of the message (use template) or scale it to human.
+Postponing doesn't solve it: tomorrow the 24-hour window will be even tighter.
 
-- **Verificação:** a matriz de capabilities é exaustiva — capability sem linha para algum
-  provider reprova o CI. Capability que nenhum provider declara é código morto e sai.
+- **Check:** the capabilities matrix is exhaustive — capability with no line for some
+provider fails the CI. Capability that no provider declares is dead code and leaves.
 
-### 3. Cortesia não é anti-ban
+### 3. Courtesy is not anti-ban
 
-Restrição que existe **para não incomodar o cliente** (horário comercial, evitar domingo,
-fuso do tenant) vale em **todos** os canais e nunca é desarmada junto com o anti-ban.
-Restrição que existe **para não ser banido** (throttle, jitter, warm-up, cap diário) só
-arma onde há risco de ban.
+Restriction that exists **so as not to disturb the customer** (business hours, avoid Sundays,
+tenant zone) is valid on **all** channels and is never disarmed together with anti-ban.
+Restriction that exists **so as not to be banned** (throttle, jitter, warm-up, daily cap) only
+weapon where there is a risk of ban.
 
-- **Anti-exemplo real:** `PACING_DEFAULTS` fundia as duas. Ligar a API oficial desarmando o
-  "pacing" levaria o horário comercial junto — e a IA passaria a acordar cliente às 3h da manhã.
-- **Verificação:** um teste prova que, com `banRisk: false`, throttle/warm-up/cap **desarmam**
-  e horário/domingo/fuso **continuam armados**. Como separar (tipos distintos, flag na decisão)
-  é escolha de implementação; o invariante é o teste.
+- **Real counterexample:** `PACING_DEFAULTS` conflated the two. Enabling the official API while disabling the
+"pacing" would take business hours with it — and the AI would start waking up customers at 3 am.
+- **Verification:** a test proves that, with `banRisk: false`, throttle/warm-up/cap **disarms**
+and time/Sunday/time zone **remain armed**. How to separate (distinct types, flag in the decision)
+is implementation choice; the invariant is the test.
 
-### 4. Restrição não aplicável é registrada, não omitida
+### 4. Non-applicable restriction is recorded, not omitted
 
-Quando um gate não se aplica ao provider da vez, ele devolve `skipped: 'not_applicable'` —
-**nunca** um `pass` silencioso, e nunca é removido da cadeia.
+When a gate does not apply to the current provider, it returns `skipped: 'not_applicable'` —
+**never** a silent `pass`, and is never removed from the chain.
 
-- **Por quê:** a diferença entre "não regrediu" e "**consigo provar** que não regrediu" é
-  exatamente essa linha no `before_send_traces`.
-- **Verificação:** todo gate da cadeia aparece no trace de todo envio, com veredito
-  `pass` / `veto` / `skipped` + razão.
-
----
-
-## Contrato de parâmetros — a regra que mata o mismatch
-
-Aplicável a qualquer canal cuja plataforma hospede a definição da mensagem (templates Meta,
-e-mail transacional de terceiro, etc.).
-
-**A definição hospedada na plataforma É o schema. O contrato de parâmetros nunca é
-redigitado — é derivado dela por função pura.**
-
-Regras duras:
-
-1. **Ninguém digita quantidade de parâmetro.** Não existe campo "número de variáveis" em
-   tela, em jsonb, em nenhum lugar. Se existe, o mismatch é questão de tempo.
-2. **Uma derivação, dois consumidores.** A mesma função pura alimenta (a) o formulário da
-   tela e (b) o montador do payload de envio. Divergir vira impossível por construção, não
-   por disciplina.
-3. **Header e botões contam.** O contrato cobre todos os componentes com variável, não só o
-   corpo. Contar só o body é a causa nº 1 do erro em produção.
-4. **A chave é `(nome, idioma)`.** Nunca só o nome — variantes de idioma têm corpos diferentes.
-5. **Bind por hash, não por nome.** Toda config que aponta para uma definição guarda o hash
-   do contrato vigente quando foi salva. Hash divergente = config **obsoleta**: não envia,
-   não adivinha, vira trabalho visível com o diff do que mudou.
-6. **Erro de contagem da plataforma é bug NOSSO.** Se a API remota devolver "parâmetros não
-   batem", isso não é erro do usuário: é falha da derivação. Vai para o Sentry como defeito,
-   não para a tela como aviso.
+- **Why:** the difference between "it didn't regress" and "**I can prove** that it didn't regress" is
+exactly this line in `before_send_traces`.
+- **Verification:** every gate in the chain appears in the trace of every submission, with a verdict
+`pass` / `veto` / `skipped` + reason.
 
 ---
 
-## A segunda fronteira: plataformas de anúncio
+## Parameter contract — the rule that kills mismatch
 
-Registrado em 2026-08-30, ao nascer o envio de conversões offline (migration 0213).
+Applicable to any channel whose platform hosts the message definition (templates Meta,
+third-party transactional email, etc.).
 
-O invariante 1 diz "nenhum código fora de `lib/channels/` nomeia um provider". A frase
-tratava `lib/channels/` como *a* fronteira porque, até aqui, só existia um tipo de
-transporte externo. Reportar venda para a plataforma que trouxe o lead é o segundo — e
-**não é canal**.
+**The definition hosted on the platform IS the schema. The parameter contract is never
+retyped — is derived from it by pure function.**
 
-| | **Canal** (`lib/channels/`) | **Plataforma de anúncio** (`lib/plataformas-de-anuncio/`) |
+Hard rules:
+
+1. **No one enters the number of parameters.** There is no "number of variables" field in
+   screen, in jsonb, nowhere. If it exists, the mismatch is a matter of time.
+2. **One derivation, two consumers.** The same pure function feeds the form of
+   screen and (b) the send payload assembler. Diverging becomes impossible by construction, no
+   for discipline.
+3. **Header and buttons count.** The contract covers all components with a variable, not just the
+   body. Counting only the body is the number 1 cause of errors in production.
+4. **The key is `(nome, idioma)`.** Never just the name — language variants have different bodies.
+5. **Bind by hash, not by name.** Every config that points to a definition stores the hash
+   of the contract in force when it was saved. Divergent hash = config **obsolete**: does not send,
+   don't guess, it becomes visible work with the difference of what has changed.
+6. **Platform count error is OUR bug.** If the remote API returns "parameters not
+   beat", this is not user error: it is a derivation failure. Goes to Sentry as default,
+   do not stop the screen as a warning.
+
+---
+
+## The second frontier: ad platforms
+
+Registered on 2026-08-30, when sending offline conversions (migration 0213) was born.
+
+Invariant 1 says "no code outside `lib/channels/` names a provider". The phrase
+treated `lib/channels/` as *the* border because, until now, there was only one type of border
+external transport. Reporting sales to the platform that brought the lead is the second — and
+**not a channel**.
+
+| | **Channel** (`lib/channels/`) | **Advertising platform** (`lib/plataformas-de-anuncio/`) |
 |---|---|---|
-| O que faz | entrega MENSAGEM a um contato | devolve um FATO sobre um contato |
-| Tem destinatário | sim | não |
-| Física que o governa | janela de 24h, template, ban, intervalo | idade do evento, dedup, formato de identidade |
-| Capabilities | as sete de `capabilities.ts` | nenhuma delas se aplica |
+| What does it do | deliver MESSAGE to a contact | returns a FACT about a contact |
+| Has a recipient | yes | no |
+| Physics that governs it | 24h window, template, ban, interval | event age, dedup, identity format |
+| Capabilities | the seven of `capabilities.ts` | none of them apply |
 
-Uma linha em `CHANNEL_CAPABILITIES` respondendo "não se aplica" às sete colunas afirmaria
-que isto é canal quando não é, e transformaria o invariante 2 em formulário preenchido com
-nada. Pior: **os dois eixos são independentes**. Dá para receber lead de anúncio
-clique-para-WhatsApp num número servido por qualquer transporte, então pendurar a credencial
-de conversões em `channel_sessions` amarraria "reportar venda" a "ter canal oficial
-conectado" — e quebraria justamente quem mais usa esse tipo de anúncio.
+A line in `CHANNEL_CAPABILITIES` answering "does not apply" to all seven columns would state
+that this is a channel when it is not, and would transform invariant 2 into a form filled with
+nothing. Worse: **the two axes are independent**. You can receive ad leads
+click-to-WhatsApp on a number served by any transport, then hang the credential
+of conversions in `channel_sessions` would tie "reporting sale" to "having an official channel
+connected" — and would break precisely those who most use this type of advertisement.
 
-**O que NÃO afrouxa.** A entrada nova em `ALLOWED` (`scripts/lint-channels.ts`) é uma
-fronteira da mesma natureza, não uma exceção de feature. Continua valendo que só a fronteira
-nomeia o transporte: `lib/conversoes/` — a feature — pede ao registro pelo **slug da
-plataforma** (`meta_ads`, o vocabulário que a 0164 já criou para a atribuição) e nunca
-importa o transporte. Provado por construção: plantar `graph.facebook.com` em
-`lib/conversoes/` reprova o `pnpm lint:channels`.
+**What does NOT loosen.** The new entry at `ALLOWED` (`scripts/lint-channels.ts`) is a
+border of the same nature, not a feature exception. It remains valid that only the border
+names the transport: `lib/conversoes/` — the feature — asks the registry for the **slug of the
+platform** (`meta_ads`, the vocabulary that 0164 has already created for the assignment) and never
+transport matters. Proven by construction: plant `graph.facebook.com` in
+`lib/conversoes/` disapproves `pnpm lint:channels`.
 
-E o invariante 4 vale igual neste eixo. Uma plataforma do vocabulário que ainda não tem
-transporte fica **declarada no registro com `null`** — não ausente. Declarada, ela vira
-`skipped: 'plataforma_sem_transporte'` no livro-razão, que a tela mostra; omitida, viraria
-`undefined` e o chamador a trataria como bug. Hoje nenhuma está nesse estado — `meta_ads` e
-`google_ads` têm transporte (o do Google desde as migrations 0306/0307); para conferir sem
-confiar nesta linha: `grep -n "TRANSPORTES" -A4 lib/plataformas-de-anuncio/registry.ts`.
+And invariant 4 is valid on this axis. A vocabulary platform that doesn't yet have
+transport is **declared in the registry with `null`** — not absent. Declared, she turns
+`skipped: 'plataforma_sem_transporte'` in the ledger, which the screen shows; omitted, would turn
+`undefined` and the caller would treat it as a bug. Today none are in that state — `meta_ads` and
+`google_ads` have transport (that of Google since migrations 0306/0307); to check without
+trust this line: `grep -n "TRANSPORTES" -A4 lib/plataformas-de-anuncio/registry.ts`.
 
 ---
 
-## Toda configuração tem superfície
+## Every configuration has a surface
 
-Estende o invariante 3 do sistema vivo (*log universal e visível*) para o eixo da
-**configuração**: log é sobre o que aconteceu; isto é sobre o que está **valendo**.
+Extends invariant 3 of the living system (*universal and visible log*) to the axis of
+**configuration**: log is about what happened; this is about what is **worth**.
 
-**Nenhum mecanismo de backend pode depender de estado configurável que não tenha tela para
-ver, tela para mudar, e caminho visível de falha.**
+**No backend engine can depend on configurable state that does not have a screen to
+view, screen to change, and visible failure path.**
 
-- **Anti-exemplo real:** existir disparo de template por follow-up sem nenhuma área para
-  ver ou configurar templates. O mecanismo funciona, mas é operável só por quem lê o banco —
-  ou seja, não é operável.
-- **Segundo anti-exemplo, e mais caro (issue #144):** o rodízio de atendimento
-  (`settings.routing.mode`) e a restrição de visibilidade por atendente
-  (`settings.visibility_mode`) existiam INTEIROS — worker, RLS, invariantes, tudo — e não
-  tinham nenhuma tela. `visibility_mode` era lido em `app/app/layout.tsx` e escrito por
-  ninguém. Um contribuidor abriu issue pedindo a feature que já estava construída, porque do
-  lado de fora ela não existia.
-- **A armadilha que o mesmo caso revelou:** a rota de escrita EXISTIA e era um no-op
-  silencioso. A única policy de escrita de `organizations` é `fn_is_platform_admin()`; pelo
-  client de sessão o UPDATE de um manager casa zero linhas, e o PostgREST devolve sucesso.
-  A tela dizia "salvo" e nada era gravado. **Rota que grava e nunca foi exercitada por uma
-  tela não conta como superfície** — conte só o que uma spec de frontend prova.
-- **Verificação:** para todo estado configurável existe (a) rota de leitura na UI,
-  (b) rota de escrita na UI, e (c) o que acontece quando falta configuração é **visível**
-  (item de inbox / banner), nunca um `return` mudo no worker.
+- **Real anti-example:** there is a follow-up template trigger without any area to
+  view or configure templates. The mechanism works, but only someone who reads the database can operate it —
+  that is, it is not operable.
+- **Second anti-example, and more expensive (issue #144):** the service rotation
+  (`settings.routing.mode`) and visibility restriction per attendant
+  (`settings.visibility_mode`) there were INTEGRATES — worker, RLS, invariants, everything — and no
+  They had no screen. `visibility_mode` was read in `app/app/layout.tsx` and written by
+  nobody. A contributor opened an issue asking for the feature that was already built, because
+  outside it did not exist.
+- **The trap that the same case revealed:** the write route EXISTED and it was a no-op
+  silent. The only writing policy for `organizations` is `fn_is_platform_admin()`; fur
+  session client the UPDATE of a manager matches zero lines, and PostgREST returns success.
+  The screen said "saved" and nothing was recorded. **Route that records and has never been exercised by a
+  screen does not count as surface** — only count what a frontend spec proves.
+- **Check:** for every configurable state there is (a) read route in the UI,
+  (b) writing route in the UI, and (c) what happens when configuration is missing is **visible**
+  (inbox item / banner), never a `return` mute on the worker.
 
 ---
 
 ## Enforcement
 
-| Camada | Mecanismo | Efeito |
+| Layer | Mechanism | Effect |
 |---|---|---|
-| Lint | `scripts/lint-channels.ts` | nome de provider fora de `lib/channels/` reprova |
-| Invariante | matriz capability × provider em `tests/unit/` | capability sem cobertura reprova |
-| Invariante | suíte de canal congelada rodando com o provider legado | regressão silenciosa reprova |
-| Trace | `before_send_traces` com `skipped` explícito | não-aplicação é auditável, não invisível |
-| Invariante | varredura de `lib/channels/` em `tests/unit/canal-consulta-por-organizacao.test.ts` | consulta a `channel_sessions` por identificador de provider sem `organization_id` reprova |
-| Trava no banco | índices únicos parciais da migration 0165 | dois canais ativos com o mesmo identificador de provider são recusados pelo Postgres |
-| Gate de sessão | item no Living System Checklist (`sistema-vivo.md`) | nenhuma task de canal fecha sem responder |
+| Lint | `scripts/lint-channels.ts` | provider name outside `lib/channels/` fails |
+| Invariant | capability × provider matrix in `tests/unit/` | capability without coverage fails |
+| Invariant | frozen channel suite running with legacy provider | silent regression fails |
+| Trace | `before_send_traces` with explicit `skipped` | non-enforcement is auditable, not invisible |
+| Invariant | scan from `lib/channels/` to `tests/unit/canal-consulta-por-organizacao.test.ts` | query `channel_sessions` by provider identifier without `organization_id` fails |
+| Database constraint | partial unique indexes in migration 0165 | two active channels with the same provider identifier are rejected by Postgres |
+| Session Gate | item in the Living System Checklist (`sistema-vivo.md`) | no channel task closes without responding |
 
 ---
 
-## Embedded Signup não cabe em self-host
+## Embedded Signup does not fit on self-host
 
-Registrado em 2026-07-30, depois de o dono do repo questionar uma premissa que eu tinha
-copiado sem verificar.
+Registered on 2026-07-30, after the repo owner questioned an assumption I had
+copied without checking.
 
-**Embedded Signup é a ferramenta de quem onboarda OUTRAS empresas** — Tech Providers e
-Solution Partners. A documentação da Meta exige, antes de qualquer cliente entrar:
+**Embedded Signup is the tool for those who onboard OTHER companies** — Tech Providers and
+Solution Partners. Meta documentation requires, before any customer enters:
 
-- **App Review com Advanced Access** para cada permissão (`whatsapp_business_management`,
+- **App Review with Advanced Access** for each permission (`whatsapp_business_management`,
   `whatsapp_business_messaging`);
-- **Business Verification** + **Access Verification** — sem as três, o teto é 10 clientes
-  por janela de 7 dias.
+- **Business Verification** + **Access Verification** — without all three, the ceiling is 10 customers
+  per 7-day window.
 
-Num produto **self-host** isso não fecha, e os dois caminhos possíveis são ruins:
+In a **self-host** product this does not work, and both possible paths are bad:
 
-| Caminho | Por que não |
+| Path | Why not |
 |---|---|
-| Cada self-hoster vira Tech Provider | App Review e verificação de negócio **por instalação**. Semanas de processo antes do primeiro envio — ninguém instala. |
-| O projeto vira o Tech Provider central | Deixa de ser self-host: o projeto passa a rodar infraestrutura, a estar no caminho dos dados de onboarding e a ter teto de clientes. |
+| Each self-hoster becomes a Tech Provider | App Review and business verification **per installation**. Weeks of process before first shipment — no one installs. |
+| The project becomes the central Tech Provider | It stops being a self-host: the project starts running infrastructure, being in the path of onboarding data and having a ceiling of customers. |
 
-**A arquitetura certa para self-host é BYO**, e não é uma limitação: o self-hoster já vai,
-necessariamente, criar o próprio app na Meta e a própria WABA — sem isso não existe número
-oficial. Colar as credenciais é o passo seguinte natural, não um remendo.
+**The right architecture for self-host is BYO**, and it is not a limitation: the self-hoster already goes,
+necessarily, create your own app at Meta and WABA itself — without that there is no number
+official. Pasting the credentials is the natural next step, not a patch.
 
-**O que melhora de verdade** não é substituir BYO por Embedded Signup; é dar superfície ao
-BYO (invariante 6): tela de conexão que valida a credencial na hora (`GET /{phone_number_id}`),
-mostra a URL de webhook e o verify token prontos, e guarda a credencial **por sessão de
-canal, cifrada** — em vez de env global, que hoje limita a instalação a uma WABA só.
+**What really improves** is not replacing BYO with Embedded Signup; is to surface the
+BYO (invariant 6): connection screen that validates the credential instantly (`GET /{phone_number_id}`),
+shows the ready webhook URL and verify token, and stores the credential **per session
+channel, encrypted** — instead of global env, which currently limits installation to just one WABA.
 
-**Lição de método:** eu escrevi "Fase 5 = Embedded Signup" em três planos sem perguntar se
-ela cabia no modelo do produto. Vinha do TomikCRM, que é SaaS — lá faz sentido. Premissa
-copiada de outro contexto não vira verdade por estar escrita em três lugares.
+**Method Lesson:** I wrote "Phase 5 = Embedded Signup" in three plans without asking if
+it fit the product model. It came from TomikCRM, which is SaaS — it makes sense there. Premise
+copied from another context does not become true because it is written in three places.

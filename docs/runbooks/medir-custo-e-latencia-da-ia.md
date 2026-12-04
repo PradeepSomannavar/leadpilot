@@ -1,14 +1,14 @@
-# Runbook — quanto a IA custa e quanto ela demora
+# Runbook — how much AI costs and how long it takes
 
-Para quem opera uma VPS e quer **número**, não impressão: quanto cada parte da IA
-gasta, quantos atendimentos ela fez, e quanto o cliente espera entre mandar a
-mensagem e receber a primeira resposta — com as esperas deliberadas separadas da
-lentidão de verdade.
+For those who operate a VPS and want **numbers**, not impressions: how much each part of the AI
+spent, how many services she provided, and how long the customer waits between sending the
+message and receive the first response — with deliberate waiting separated from
+real slowness.
 
-Tudo aqui é **só leitura**. Rode **na VPS, de dentro da pasta da instalação**, e
-o `psql` é o do contêiner: a VPS instalada pelo kit não traz cliente de Postgres
-no host, e a connection string mora no `.env`, não no seu shell. O porquê de cada
-linha está em [`rodar-sql-na-vps.md`](./rodar-sql-na-vps.md).
+Everything here is **read only**. Run **on the VPS, from within the installation folder**, and
+the `psql` is that of the container: the VPS installed by the kit does not bring a client from Postgres
+on the host, and the connection string lives in `.env`, not in your shell. Why each
+line is at [`rodar-sql-na-vps.md`](./rodar-sql-na-vps.md).
 
 ```bash
 P="$(find /root /opt /home /var/www -maxdepth 4 -name docker-compose.prod.yml 2>/dev/null | head -1)"
@@ -16,25 +16,25 @@ if [ -n "$P" ]; then cd "$(dirname "$P")" && pwd; else echo "instalação não e
 bash -c 'source hostgator-setup-kit/_common.sh && load_env .env && pg_container -it postgres:17-alpine psql "$(url_do_schema)"'   # sessão interativa
 ```
 
-e, dentro dele, escolha a organização uma vez (o id está em
+and, within it, choose the organization once (the id is in
 `select id, name from organizations;`):
 
 ```sql
 \set org '00000000-0000-0000-0000-000000000000'
 ```
 
-Todas as consultas abaixo filtram por `:'org'`. Valores em dinheiro saem de
-`llm_calls.cost_cents`, que é **centavo de dólar** calculado pela tabela de
-preços do código (`lib/agent-engine/edge/llm/pricing.ts`). `cost_cents` vazio
-quer dizer **preço desconhecido** — não "grátis". Por isso as consultas contam
-as linhas sem preço à parte, em vez de somá-las como zero.
+All queries below filter by `:'org'`. Cash amounts come out of
+`llm_calls.cost_cents`, which is **cent of a dollar** calculated by the
+code prices (`lib/agent-engine/edge/llm/pricing.ts`). `cost_cents` empty
+means **price unknown** — not "free". That's why consultations count
+the unpriced lines separately, instead of adding them as zero.
 
 ---
 
-## 1. Custo e tokens por ponto da IA (últimos 7 dias)
+## 1. Cost and tokens per AI point (last 7 days)
 
-Cada linha de `llm_calls` é uma chamada a um modelo, e `purpose` diz qual ponto
-fez a chamada (o mesmo nome da tela **Agente de IA → Execuções**).
+Each line of `llm_calls` is a call to a model, and `purpose` tells which point
+made the call (same name as the **AI Agent → Executions** screen).
 
 ```sql
 select purpose,
@@ -56,35 +56,35 @@ select purpose,
  order by sum(cost_cents) desc nulls last;
 ```
 
-Como ler:
+How to read:
 
-- **`taxa_de_cache_pct`** é a fração da entrada que veio do cache do provedor
-  (`input_tokens` já inclui os tokens lidos do cache). Cache lido custa uma
-  fração da entrada normal; um ponto com muita entrada e taxa perto de zero é
-  candidato a investigação.
-- **`chamadas_sem_preco`** maior que zero quer dizer que `custo_usd` está
-  **abaixo** do real. Acontece com modelo que a tabela de preços não conhece, e
-  sempre com a transcrição de áudio feita pelo serviço de transcrição (abaixo). A linha de erro fica de fora: ela
-  também tem custo vazio, mas o provedor recusou e não cobrou token.
-- **`visao_de_imagem`** e **`transcricao_de_audio`** são as chamadas do worker
-  de mídia (descrição de foto, áudio e os quadros de vídeo). Elas só aparecem
-  a partir da versão que trouxe este runbook — antes, esse gasto não deixava
-  linha nenhuma. A transcrição depende de quem ouviu o áudio, gravado em
-  `origem_da_escolha`: com `modelo_da_organizacao` foi o modelo de conversa,
-  cobrado por token — a linha tem tokens e custo e **conta para o teto**, como a
-  visão. Com `servico_da_instalacao` ou `padrao_openai_compativel` foi o serviço
-  de transcrição, que tem preço próprio, desconhecido do sistema, e não devolve
-  tokens: a linha tem a contagem e a latência, com o custo vazio — e por isso
-  **não conta para o teto de orçamento**.
-  Chamada de mídia que falhou no provedor também grava linha, com
-  `status = 'erro'`.
+- **`taxa_de_cache_pct`** is the fraction of the entry that came from the provider cache
+(`input_tokens` already includes the tokens read from the cache). Cache read costs one
+fraction of normal input; a point with a lot of entry and a rate close to zero is
+research candidate.
+- **`chamadas_sem_preco`** greater than zero means that `custo_usd` is
+**below** the real. It happens with a model that the price list does not recognize, and
+always with the audio transcription made by the transcription service (below). The error line is left out: it
+It also has an empty cost, but the provider refused and did not charge a token.
+- **`visao_de_imagem`** and **`transcricao_de_audio`** are the worker calls
+media (description of photo, audio and video frames). They only appear
+from the version that brought this runbook — before, this expense did not allow
+no line. The transcription depends on who heard the audio, recorded in
+`origem_da_escolha`: with `modelo_da_organizacao` was the conversation model,
+charged per token — the line has tokens and cost and **counts towards the cap**, like the
+vision. With `servico_da_instalacao` or `padrao_openai_compativel` was the service
+transcription, which has its own price, unknown to the system, and does not return
+  tokens: the line has the count and latency, with the empty cost — and therefore
+**does not count towards the budget ceiling**.
+Provider failed media call also writes line, with
+`status = 'erro'`.
 
-## 2. Atendimentos por dia e custo médio de cada um
+## 2. Services per day and average cost of each
 
-Um **turno** é um job do agente: o cliente escreveu, o agente leu e respondeu
-(ou decidiu não responder). Todo turno tem uma chamada `agent_turn`, e as
-chamadas auxiliares do mesmo turno (classificadores, checkpoint) carregam o
-mesmo `job_id`.
+A **shift** is an agent job: the customer wrote, the agent read and responded
+(or decided not to respond). Every shift has an `agent_turn` call, and the
+auxiliary calls from the same turn (classifiers, checkpoint) carry the
+even `job_id`.
 
 ```sql
 with turnos as (
@@ -112,7 +112,7 @@ select date_trunc('day', c.created_at)::date                     as dia,
  order by 1;
 ```
 
-E qual ponto pesa dentro do turno:
+And which point weighs within the turn:
 
 ```sql
 with turnos as (
@@ -131,16 +131,16 @@ select c.purpose,
  order by 3 desc nulls last;
 ```
 
-A mídia (`visao_de_imagem`, `transcricao_de_audio`) não tem `job_id` — roda
-antes do turno, num worker próprio — e por isso fica fora destas duas consultas.
-O custo dela está na consulta da seção 1.
+The media (`visao_de_imagem`, `transcricao_de_audio`) does not have `job_id` — wheel
+before the shift, in its own worker — and therefore stays out of these two queries.
+Its cost is in the consultation in section 1.
 
-## 3. Quanto o cliente espera pela primeira resposta da IA
+## 3. How long does the customer wait for the first response from AI
 
-A régua: da **primeira** mensagem do cliente que ficou sem resposta até a
-**primeira** mensagem que a IA registrou para envio (`sent_via = 'ai'`) na
-mesma conversa. Rajada de mensagens conta a partir da primeira. Ficam de fora
-as conversas em que uma pessoa respondeu antes da IA.
+The rule: from the **first** message from the customer that remained unanswered until the
+**first** message that the AI registered for sending (`sent_via = 'ai'`) on
+same conversation. Burst of messages counts from the first. They stay out
+conversations where a person responded before the AI.
 
 ```sql
 with m as (
@@ -180,24 +180,24 @@ select count(*)                                                     as respostas
  where sent_via = 'ai';
 ```
 
-**Este número NÃO é "lentidão".** Ele soma, de propósito, duas esperas que o
-produto faz para proteger o seu número e para não responder pela metade:
+**This number is NOT "slowness".** It purposely adds two waits that the
+product does to protect your number and not respond halfway:
 
-- a **janela de coalescência** (debounce): o agente espera o cliente terminar
-  de escrever antes de responder (`INBOUND_DEBOUNCE_MS`, com teto);
-- o **atraso humano** antes da primeira bolha, que imita o tempo de digitação.
+- a **coalescing window** (debounce): the agent waits for the client to finish
+to write before responding (`INBOUND_DEBOUNCE_MS`, with a ceiling);
+- the **human delay** before the first bubble, which mimics typing time.
 
-Ele também carrega o adiamento: mensagem que chegou fora da janela de envio
-ou do horário do agente só é respondida quando a janela abre, e essas horas
-entram aqui. A seção 4 as deixa de fora.
+It also carries the deferral: message that arrived outside the sending window
+or the agent's time is only answered when the window opens, and these times
+come in here. Section 4 leaves them out.
 
-Reduzir qualquer uma das duas esperas é decisão de anti-banimento, não conserto de
-desempenho. Para saber quanto de cada parcela é espera deliberada e quanto é
-trabalho, use a seção 4.
+Reducing either cooldown is an anti-ban decision, not a bug fix.
+performance. To know how much of each installment is deliberate waiting and how much is
+work, use section 4.
 
-## 4. As etapas, separadas
+## 4. The stages, separated
 
-Cada etapa abaixo tem a sua régua escrita. Leia-as lado a lado, nunca somadas.
+Each step below has its own written rule. Read them side by side, never added together.
 
 ```sql
 with despacho as (
@@ -254,47 +254,47 @@ select 'turno (worker pegou → terminou)',    count(turno_ms),
        round(percentile_cont(0.95) within group (order by turno_ms)::numeric) from etapas;
 ```
 
-O que cada etapa mede, e o que ela não mede:
+What each stage measures, and what it does not measure:
 
-| etapa | régua | observação |
+| stage | ruler | observation |
 |---|---|---|
-| webhook | `event_log.created_at` do despacho − `messages.created_at` da mensagem | trabalho síncrono do recebimento |
-| espera do dreno | `job_queue.created_at` − despacho | quanto o despacho esperou o worker o ler. **Em mensagem de áudio, foto ou vídeo inclui a espera pela transcrição ou descrição** (teto de cerca de 120 s): o job só nasce quando a mídia mais recente terminou de ser lida |
-| **debounce** | `job_queue.run_after` − `job_queue.created_at` | **espera deliberada**: o cliente pode estar digitando |
-| fila | `run_queue_wait_ms` − debounce | o job já podia rodar e não havia vaga, ou outro turno do mesmo contato estava rodando — **ou a sessão do WhatsApp estava fora** (ver abaixo) |
-| turno | `run_wall_ms` | do worker pegar o job até fechá-lo: leituras, chamadas de modelo, envio das bolhas **e o atraso humano** |
+| webhook | `event_log.created_at` of dispatch − `messages.created_at` of message | synchronous receipt work |
+| drain wait | `job_queue.created_at` − dispatch | how long the dispatch waited for the worker to read it. **In audio, photo or video messages, the wait for transcription or description is included** (ceiling of around 120 s): the job is only created when the most recent media has finished being read |
+| **debounce** | `job_queue.run_after` − `job_queue.created_at` | **deliberate wait**: the customer may still be typing |
+| queue | `run_queue_wait_ms` − debounce | the job could already run and there was no vacancy, or another shift from the same contact was running — **or WhatsApp's session was out** (see below) |
+| shift | `run_wall_ms` | from the worker to take the job until it closes: readings, model calls, sending bubbles **and human delay** |
 
-Limites honestos desta medição:
+Honest limits of this measurement:
 
-- Só a **primeira mensagem de cada rajada** cria job. As seguintes entram de
-  carona no job já agendado e não aparecem nesta consulta.
-- O **atraso humano** não fica gravado no banco; ele está dentro de
-  `turno`. O valor de cada turno sai no log do worker:
+- Only the **first message of each burst** creates a job. The following come from
+ride on the job already scheduled and do not appear in this appointment.
+- The **human delay** is not recorded in the database; he is inside
+`turno`. The value of each shift appears in the worker log:
 
   ```bash
   docker compose -f docker-compose.prod.yml logs worker \
     | grep 'atraso humano antes da 1ª bolha' | tail -20
   ```
 
-  (`atraso_ms` é o que o agente esperou de propósito naquele turno; quando o
-  modelo já demorou mais que o alvo, ele é zero.)
-- O tempo em que o job ficou **segurado porque a sessão do WhatsApp estava
-  fora** aparece dentro de `fila`. Ao liberar o job, o watchdog de sessão
-  devolve o horário original e apaga a marca de que segurou, então depois não
-  há como separar as duas esperas. Uma `fila` de minutos ou horas num dia em
-  que o WhatsApp caiu é a sessão, não falta de vaga no worker.
-- Turno adiado (fora da janela de envio, fora do horário do agente, teto de
-  envio, espera de saldo) fica **fora** da consulta: o tempo dele é agenda, não
+(`atraso_ms` is what the agent waited on purpose that turn; when the
+model has already taken longer than the target, it is zero.)
+- The time the job was **held because the WhatsApp session was
+outside** appears inside `fila`. When releasing the job, the session watchdog
+returns the original time and erases the mark you held, then no
+There is a way to separate the two waits. A `fila` of minutes or hours in a day
+that WhatsApp fell is the session, not a lack of vacancy in the worker.
+- Shift postponed (outside the submission window, outside agent hours, ceiling
+shipping, waiting for balance) is **outside** of the consultation: his time is an agenda, not
   demora.
-- `job_queue.locked_at` não serve de marca de tempo: ele volta a vazio quando
-  o job termina. É por isso que `run_queue_wait_ms` e `run_wall_ms` existem.
+- `job_queue.locked_at` does not serve as a time stamp: it returns to empty when
+the job ends. That's why `run_queue_wait_ms` and `run_wall_ms` exist.
 
-## 5. As métricas de tempo do job, direto
+## 5. Job time metrics, direct
 
-`run_queue_wait_ms` e `run_wall_ms` são gravadas na tabela `metrics` ao fim de
-todo job do agente que termina com sucesso — inclusive o que não chamou modelo
-nenhum. Ficam de fora o job que falhou e as entregas transacionais (lembrete e
-resposta aprovada), que fecham por outro caminho. Os rótulos levam só ids (`job_id`, `contact_id`, `kind`).
+`run_queue_wait_ms` and `run_wall_ms` are written to table `metrics` at the end of
+every agent job that ends successfully — including the one that did not call a model
+none. The job that failed and the transactional deliveries (reminder and
+approved answer), which close in another way. Labels only take ids (`job_id`, `contact_id`, `kind`).
 
 ```sql
 select name,
@@ -311,12 +311,12 @@ select name,
  order by 1, 2;
 ```
 
-- `run_queue_wait_ms` = do job criado até o worker pegá-lo. **Inclui o
-  debounce** e qualquer adiamento (espera de saldo, nova tentativa depois de
-  erro, job criado com hora marcada para depois). Um valor de horas aqui pode
-  ser a agenda, não atraso. Para isolar a fila, use a seção 4.
-- `run_wall_ms` = do worker pegar o job até fechá-lo, contado no relógio do
-  banco nas duas pontas.
+- `run_queue_wait_ms` = from the job created until the worker picks it up. **Includes
+debounce** and any postponement (waiting for balance, retrying after
+error, job created with a time scheduled for later). An hourly rate here can
+be the agenda, not delay. To isolate the queue, use section 4.
+- `run_wall_ms` = the worker picks up the job until it closes, counted on the worker's clock
+bench at both ends.
 
-As duas só existem para jobs que rodaram depois da versão que trouxe este
+Both only exist for jobs that ran after the version that brought this
 runbook.

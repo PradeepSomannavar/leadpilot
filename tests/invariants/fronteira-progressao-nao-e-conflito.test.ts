@@ -12,8 +12,8 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("fronteira: progressão de evento não é conflito", () => {
-  it("dois eventos do mesmo contato, ambos observados sem atendimento, resolvem para a MESMA conversa", async () => {
+describe("border: event progression is not conflict", () => {
+  it("two events from the same contact, both observed without service, resolve to the SAME conversation", async () => {
     const contact = randomUUID(),
       lead = randomUUID();
     await pool.query("insert into contacts(id,organization_id,name) values($1,$2,'Progressão')", [
@@ -25,24 +25,24 @@ describe("fronteira: progressão de evento não é conflito", () => {
       [lead, GOV_ORG, contact, GOV_PIPELINE, GOV_STAGE],
     );
 
-    // Os DOIS retratos são tirados ANTES de existir conversa — é assim que a
-    // vida real acontece: os dois eventos nascem antes de alguém atender.
+
+
     const snapshot = async () =>
       (await pool.query("select fn_service_observe_command($1,$2) s", [GOV_ORG, contact])).rows[0]
         .s;
-    const emitir = async (tipo: string, observed: unknown) =>
+    const emit = async (type: string, observed: unknown) =>
       (
         await pool.query("select emit_event($1,'crm_lead',$2,$3::jsonb,'{}',$4) id", [
-          tipo,
+          type,
           lead,
           JSON.stringify({ service_origin: { kind: "command", observed } }),
           GOV_ORG,
         ])
       ).rows[0].id;
-    const primeiro = await emitir("lead.created", await snapshot());
-    const segundo = await emitir("lead.stage_changed", await snapshot());
+    const first = await emit("lead.created", await snapshot());
+    const second = await emit("lead.stage_changed", await snapshot());
 
-    const resolver = async (event: string) =>
+    const resolves = async (event: string) =>
       (
         await pool.query("select fn_service_event_origin($1,$2,$3,$4) b", [
           GOV_ORG,
@@ -52,16 +52,16 @@ describe("fronteira: progressão de evento não é conflito", () => {
         ])
       ).rows[0].b;
 
-    const a = await resolver(primeiro);
+    const a = await resolves(first);
     expect(a?.conversation_id, "a primeira origem abre o atendimento").toBeTruthy();
-    const b = await resolver(segundo);
+    const b = await resolves(second);
     expect(
       b?.conversation_id,
       "o segundo evento tem de pegar o MESMO atendimento, não morrer em service_stale",
     ).toBe(a.conversation_id);
   });
 
-  it("evento emitido SEM origem (a rota do quadro) ganha o carimbo do servidor e resolve", async () => {
+  it("event emitted WITHOUT origin (the frame route) gets the server stamp and resolves", async () => {
     const contact = randomUUID(),
       lead = randomUUID();
     await pool.query("insert into contacts(id,organization_id,name) values($1,$2,'Sem origem')", [
@@ -72,27 +72,27 @@ describe("fronteira: progressão de evento não é conflito", () => {
       "insert into crm_leads(id,organization_id,contact_id,pipeline_id,stage_id,title) values($1,$2,$3,$4,$5,'Sem origem')",
       [lead, GOV_ORG, contact, GOV_PIPELINE, GOV_STAGE],
     );
-    // Exatamente o que a rota manda: payload de negócio, zero origem.
-    const evento = (
+
+    const eventLocal = (
       await pool.query(
         "select emit_event('lead.stage_changed','crm_lead',$1,$2::jsonb,'{}',$3) id",
         [lead, JSON.stringify({ from_stage_id: null, to_stage_id: GOV_STAGE }), GOV_ORG],
       )
     ).rows[0].id;
-    const linha = (await pool.query("select payload from event_log where id=$1", [evento])).rows[0]
+    const row = (await pool.query("select payload from event_log where id=$1", [eventLocal])).rows[0]
       .payload;
     expect(
-      linha.service_origin?.kind,
+      row.service_origin?.kind,
       "o servidor tem de carimbar a origem que ele proíbe o chamador de mandar",
     ).toBe("command");
     expect(
-      (await pool.query("select fn_service_event_origin($1,$2,$3) b", [GOV_ORG, evento, contact]))
+      (await pool.query("select fn_service_event_origin($1,$2,$3) b", [GOV_ORG, eventLocal, contact]))
         .rows[0].b?.conversation_id,
       "e com o carimbo o evento resolve, em vez de morrer em stale_origin",
     ).toBeTruthy();
   });
 
-  it("origem já presente não é sobrescrita pelo carimbo automático", async () => {
+  it("origin already present is not overwritten by the automatic stamp", async () => {
     const contact = randomUUID(),
       lead = randomUUID();
     await pool.query("insert into contacts(id,organization_id,name) values($1,$2,'Com origem')", [
@@ -103,22 +103,22 @@ describe("fronteira: progressão de evento não é conflito", () => {
       "insert into crm_leads(id,organization_id,contact_id,pipeline_id,stage_id,title) values($1,$2,$3,$4,$5,'Com origem')",
       [lead, GOV_ORG, contact, GOV_PIPELINE, GOV_STAGE],
     );
-    const proprio = { kind: "command", observed: { marca: "veio-de-quem-emitiu" } };
-    const evento = (
+    const own = { kind: "command", observed: { marca: "veio-de-quem-emitiu" } };
+    const eventLocal = (
       await pool.query(
         "select emit_event('lead.stage_changed','crm_lead',$1,$2::jsonb,'{}',$3) id",
-        [lead, JSON.stringify({ service_origin: proprio }), GOV_ORG],
+        [lead, JSON.stringify({ service_origin: own }), GOV_ORG],
       )
     ).rows[0].id;
     expect(
-      (await pool.query("select payload from event_log where id=$1", [evento])).rows[0].payload
+      (await pool.query("select payload from event_log where id=$1", [eventLocal])).rows[0].payload
         .service_origin.observed.marca,
     ).toBe("veio-de-quem-emitiu");
   });
 
-  it("o CAS do chamador direto continua recusando observação que o mundo superou", async () => {
-    // A metade que NÃO pode afrouxar junto: quem chama `fn_service_begin` com
-    // um retrato `absent` já superado é um ator em corrida, e perde.
+  it("direct caller CAS keeps refusing notice the world is over", async () => {
+
+
     const contact = randomUUID();
     await pool.query("insert into contacts(id,organization_id,name) values($1,$2,'Corrida')", [
       contact,

@@ -14,7 +14,7 @@ const pool = new pg.Pool({
   max: 2,
 });
 
-const ORG_A = "ed0c0000-0000-4000-8000-00000000004a";
+const ORG = "ed0c0000-0000-4000-8000-00000000004a";
 const ORG_B = "ed0c0000-0000-4000-8000-00000000004b";
 const LEAD_1 = "ed0c0000-0000-4000-8000-0000000000d1";
 const LEAD_2 = "ed0c0000-0000-4000-8000-0000000000d2";
@@ -23,16 +23,16 @@ const CASE_2 = "ed0c0000-0000-4000-8000-0000000000d4";
 const CRED_1 = "ed0c0000-0000-4000-8000-0000000000e1";
 const CRED_2 = "ed0c0000-0000-4000-8000-0000000000e2";
 
-/** O título REAL do aviso do Jev (a chave do dedupe dele). */
-const JEV = AVISO_DO_JEV.titulo;
-/** O título REAL do aviso de saldo (`espera-de-saldo.ts`). */
-const SALDO = "The AI is out of balance with the provider";
-/** Título de grão próprio: o espelho de stage abre um por negócio. */
-const TITULO_DO_LEAD = "Espelho de stage no CRM falhou — funil possivelmente inconsistente";
 
-async function abrir(
+const JEV = AVISO_DO_JEV.titulo;
+
+const BALANCE = "The AI is out of balance with the provider";
+
+const TITULO_OF_LEAD = "Espelho de stage no CRM falhou — funil possivelmente inconsistente";
+
+async function open(
   org: string,
-  titulo: string,
+  title: string,
   refKind: string | null = null,
   refId: string | null = null,
 ): Promise<string | null> {
@@ -40,29 +40,29 @@ async function abrir(
     `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
      values ($1, 'other', 'warn', $2, 'Motivo: teste', $3, $4)
      returning id`,
-    [org, titulo, refKind, refId],
+    [org, title, refKind, refId],
   );
   return rows[0]?.id ?? null;
 }
 
-async function tentar(
+async function attemptOperation(
   org: string,
-  titulo: string,
+  title: string,
   refKind: string | null = null,
   refId: string | null = null,
 ): Promise<{ id: string | null; code: string | null }> {
   try {
-    return { id: await abrir(org, titulo, refKind, refId), code: null };
+    return { id: await open(org, title, refKind, refId), code: null };
   } catch (err) {
     return { id: null, code: (err as { code?: string }).code ?? "sem-code" };
   }
 }
 
-const abertos = async (org: string, titulo: string): Promise<number> => {
+const countOpen = async (org: string, title: string): Promise<number> => {
   const { rows } = await pool.query<{ n: number }>(
     `select count(*)::int as n from agent_inbox_items
       where organization_id = $1 and kind = 'other' and title = $2 and status = 'open'`,
-    [org, titulo],
+    [org, title],
   );
   return rows[0]!.n;
 };
@@ -70,7 +70,7 @@ const abertos = async (org: string, titulo: string): Promise<number> => {
 beforeAll(async () => {
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name) values ($1, $2::text, $2::text, $2::text)`,
-    [ORG_A, "other-titulo-a"],
+    [ORG, "other-titulo-a"],
   );
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name) values ($1, $2::text, $2::text, $2::text)`,
@@ -80,83 +80,83 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await pool.query(`delete from agent_inbox_items where organization_id in ($1, $2)`, [
-    ORG_A,
+    ORG,
     ORG_B,
   ]);
-  await pool.query(`delete from organizations where id in ($1, $2)`, [ORG_A, ORG_B]);
+  await pool.query(`delete from organizations where id in ($1, $2)`, [ORG, ORG_B]);
   await pool.end();
 });
 
-describe("os avisos `other` de grão título não abrem em dobro", () => {
-  it("o aviso do Jev (sem ref própria): o segundo é recusado com 23505 e sobra UMA linha aberta", async () => {
-    const primeiro = await tentar(ORG_A, JEV);
-    const segundo = await tentar(ORG_A, JEV);
+describe("title grain `other` warnings do not open double", () => {
+  it("Jev's warning (without own ref): the second is rejected with 23505 and there is ONE open line left", async () => {
+    const first = await attemptOperation(ORG, JEV);
+    const second = await attemptOperation(ORG, JEV);
 
     expect(
-      primeiro.code,
+      first.code,
       "o primeiro aviso foi recusado — o índice está barrando o caso legítimo",
     ).toBeNull();
-    expect(segundo.code, "o segundo aviso passou: a corrida do Jev continua aberta").toBe("23505");
-    expect(await abertos(ORG_A, JEV)).toBe(1);
+    expect(second.code, "o segundo aviso passou: a corrida do Jev continua aberta").toBe("23505");
+    expect(await countOpen(ORG, JEV)).toBe(1);
   });
 
-  it("o aviso de saldo: a chave é o TÍTULO — duas credenciais diferentes não abrem dois", async () => {
-    const primeiro = await tentar(ORG_A, SALDO, "ai_provider_credential", CRED_1);
-    const segundo = await tentar(ORG_A, SALDO, "ai_provider_credential", CRED_2);
+  it("the balance notice: the key is the TITLE — two different credentials do not open two", async () => {
+    const first = await attemptOperation(ORG, BALANCE, "ai_provider_credential", CRED_1);
+    const second = await attemptOperation(ORG, BALANCE, "ai_provider_credential", CRED_2);
 
-    expect(primeiro.code, "o primeiro aviso de saldo foi recusado").toBeNull();
+    expect(first.code, "o primeiro aviso de saldo foi recusado").toBeNull();
     expect(
-      segundo.code,
+      second.code,
       "a segunda credencial abriu um segundo aviso: o índice está por ref em vez de por título",
     ).toBe("23505");
-    expect(await abertos(ORG_A, SALDO)).toBe(1);
+    expect(await countOpen(ORG, BALANCE)).toBe(1);
   });
 
-  it("controle: os avisos de grão PRÓPRIO (ref `lead`) convivem com o MESMO título", async () => {
-    const doPrimeiro = await tentar(ORG_A, TITULO_DO_LEAD, "lead", LEAD_1);
-    const doSegundo = await tentar(ORG_A, TITULO_DO_LEAD, "lead", LEAD_2);
+  it("control: OWN grain warnings (ref `lead`) coexist with the SAME title", async () => {
+    const ofFirst = await attemptOperation(ORG, TITULO_OF_LEAD, "lead", LEAD_1);
+    const ofSecond = await attemptOperation(ORG, TITULO_OF_LEAD, "lead", LEAD_2);
 
     expect(
-      doPrimeiro.code,
+      ofFirst.code,
       "o primeiro aviso de lead foi recusado — o índice invadiu o grão de ref própria",
     ).toBeNull();
     expect(
-      doSegundo.code,
+      ofSecond.code,
       "o aviso do segundo lead foi recusado: um índice por (organização, título) apagaria sinal legítimo",
     ).toBeNull();
-    expect(await abertos(ORG_A, TITULO_DO_LEAD)).toBe(2);
+    expect(await countOpen(ORG, TITULO_OF_LEAD)).toBe(2);
   });
 
-  it("controle: ref `agent_case` também fica fora do grão título", async () => {
-    const primeiro = await tentar(ORG_A, "The AI asked the team for help", "agent_case", CASE_1);
-    const segundo = await tentar(ORG_A, "The AI asked the team for help", "agent_case", CASE_2);
-    // Um por caso, com o MESMO título: quem separa é o ref do escritor.
-    expect(primeiro.code).toBeNull();
-    expect(segundo.code).toBeNull();
-    expect(await abertos(ORG_A, "The AI asked the team for help")).toBe(2);
+  it("control: ref `agent_case` is also outside the title grain", async () => {
+    const first = await attemptOperation(ORG, "The AI asked the team for help", "agent_case", CASE_1);
+    const second = await attemptOperation(ORG, "The AI asked the team for help", "agent_case", CASE_2);
+
+    expect(first.code).toBeNull();
+    expect(second.code).toBeNull();
+    expect(await countOpen(ORG, "The AI asked the team for help")).toBe(2);
   });
 
-  it("a trava é por ORGANIZAÇÃO — o aviso do Jev de uma não cala a vizinha", async () => {
-    const daVizinha = await tentar(ORG_B, JEV);
-    expect(daVizinha.code, "o índice está global em vez de por organização").toBeNull();
-    expect(await abertos(ORG_B, JEV)).toBe(1);
+  it("the lock is due to ORGANIZATION — Jev's warning of one doesn't shut up the neighbor", async () => {
+    const ofNeighbor = await attemptOperation(ORG_B, JEV);
+    expect(ofNeighbor.code, "o índice está global em vez de por organização").toBeNull();
+    expect(await countOpen(ORG_B, JEV)).toBe(1);
   });
 
-  it("resolvido o aviso, o próximo abre outro — dedupe não é 'nunca mais'", async () => {
+  it("the warning resolved, the next one opens another — dedupe is not 'never again'", async () => {
     await pool.query(
       `update agent_inbox_items set status = 'resolved', resolved_at = now()
         where organization_id = $1 and kind = 'other' and title = $2 and status = 'open'`,
-      [ORG_A, JEV],
+      [ORG, JEV],
     );
-    const depois = await tentar(ORG_A, JEV);
+    const after = await attemptOperation(ORG, JEV);
     expect(
-      depois.code,
+      after.code,
       "o aviso do Jev não reabre depois de resolvido — o dedupe virou mordaça",
     ).toBeNull();
-    expect(await abertos(ORG_A, JEV)).toBe(1);
+    expect(await countOpen(ORG, JEV)).toBe(1);
   });
 
-  it("o índice é o mesmo dos dois artefatos: o nome que a migration cria está no banco aplicado", async () => {
+  it("the index is the same as both artifacts: the name that the migration creates is in the applied database", async () => {
     const { rows } = await pool.query<{ indexdef: string }>(
       `select indexdef from pg_indexes
         where schemaname = 'public' and tablename = 'agent_inbox_items'

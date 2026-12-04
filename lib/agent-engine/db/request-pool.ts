@@ -1,7 +1,4 @@
-/**
- * Pool do Postgres do agent-engine, sob demanda no processo Next.js (rotas
- * `/api/v1`).
- */
+
 import type pg from 'pg';
 
 import { createPool } from './pool';

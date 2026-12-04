@@ -2,46 +2,46 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { END_REASON_RECUSADA, recusarChamadaSip } from "./recusar-chamada-sip";
 
-type Linha = Record<string, unknown>;
-let tabela: Linha[] = [];
+type Row = Record<string, unknown>;
+let table: Row[] = [];
 
-function supabaseDeBrinquedo() {
+function supabaseOfToy() {
   return {
     from: () => {
-      const filtros: Array<(l: Linha) => boolean> = [];
-      let mudanca: Linha | null = null;
-      const consulta = {
-        update(m: Linha) {
-          mudanca = m;
-          return consulta;
+      const filters: Array<(l: Row) => boolean> = [];
+      let change: Row | null = null;
+      const query = {
+        update(m: Row) {
+          change = m;
+          return query;
         },
-        select: () => consulta,
+        select: () => query,
         eq(col: string, v: unknown) {
-          filtros.push((l) => l[col] === v);
-          return consulta;
+          filters.push((l) => l[col] === v);
+          return query;
         },
         in(col: string, vs: unknown[]) {
-          filtros.push((l) => vs.includes(l[col]));
-          return consulta;
+          filters.push((l) => vs.includes(l[col]));
+          return query;
         },
         async maybeSingle() {
-          const alvo = tabela.find((l) => filtros.every((f) => f(l)));
-          return { data: alvo ? { status: alvo.status } : null, error: null };
+          const target = table.find((l) => filters.every((f) => f(l)));
+          return { data: target ? { status: target.status } : null, error: null };
         },
         then(ok: (r: unknown) => unknown) {
-          const alvo = tabela.filter((l) => filtros.every((f) => f(l)));
-          if (mudanca) for (const l of alvo) Object.assign(l, mudanca);
-          return Promise.resolve({ data: alvo.map((l) => ({ id: l.id })), error: null }).then(ok);
+          const targetLocal = table.filter((l) => filters.every((f) => f(l)));
+          if (change) for (const l of targetLocal) Object.assign(l, change);
+          return Promise.resolve({ data: targetLocal.map((l) => ({ id: l.id })), error: null }).then(ok);
         },
       };
-      return consulta;
+      return query;
     },
   } as never;
 }
 
 const ORG = "org-a";
-const AGORA = new Date("2026-11-04T15:00:00.000Z");
-const linha = (id: string, extra: Linha = {}): Linha => ({
+const NOW = new Date("2026-11-04T15:00:00.000Z");
+const row = (id: string, extra: Row = {}): Row => ({
   id,
   organization_id: ORG,
   provider: "sip",
@@ -53,48 +53,48 @@ const linha = (id: string, extra: Linha = {}): Linha => ({
 });
 
 beforeEach(() => {
-  tabela = [];
+  table = [];
 });
 
-describe("recusar ligação SIP pela tela", () => {
-  it("tocando: encerra como recusada", async () => {
-    tabela = [linha("c1")];
-    expect(await recusarChamadaSip(supabaseDeBrinquedo(), ORG, "c1", AGORA)).toBe("recusada");
-    expect(tabela[0]).toMatchObject({ status: "ended", end_reason: END_REASON_RECUSADA, ended_at: AGORA.toISOString() });
+describe("Reject SIP calls from the screen", () => {
+  it("Ringing calls end as rejected", async () => {
+    table = [row("c1")];
+    expect(await recusarChamadaSip(supabaseOfToy(), ORG, "c1", NOW)).toBe("recusada");
+    expect(table[0]).toMatchObject({ status: "ended", end_reason: END_REASON_RECUSADA, ended_at: NOW.toISOString() });
   });
 
-  it("starting também é toque", async () => {
-    tabela = [linha("c1", { status: "starting" })];
-    expect(await recusarChamadaSip(supabaseDeBrinquedo(), ORG, "c1", AGORA)).toBe("recusada");
+  it("starting also counts as ringing", async () => {
+    table = [row("c1", { status: "starting" })];
+    expect(await recusarChamadaSip(supabaseOfToy(), ORG, "c1", NOW)).toBe("recusada");
   });
 
-  it("ligação já atendida não é encerrada por baixo da conversa", async () => {
-    tabela = [linha("c1", { status: "connected" })];
-    expect(await recusarChamadaSip(supabaseDeBrinquedo(), ORG, "c1", AGORA)).toBe("ja_atendida");
-    expect(tabela[0]).toMatchObject({ status: "connected", end_reason: null });
+  it("Already answered calls are not terminated under the conversation", async () => {
+    table = [row("c1", { status: "connected" })];
+    expect(await recusarChamadaSip(supabaseOfToy(), ORG, "c1", NOW)).toBe("ja_atendida");
+    expect(table[0]).toMatchObject({ status: "connected", end_reason: null });
   });
 
-  it("já encerrada (outra aba, o cron, o próprio canal): não mexe e responde como encerrada", async () => {
-    tabela = [linha("c1", { status: "ended", end_reason: "timeout" })];
-    expect(await recusarChamadaSip(supabaseDeBrinquedo(), ORG, "c1", AGORA)).toBe("ja_encerrada");
-    expect(tabela[0]).toMatchObject({ end_reason: "timeout" });
+  it("Calls already ended by another tab, cron or channel remain untouched and report ended", async () => {
+    table = [row("c1", { status: "ended", end_reason: "timeout" })];
+    expect(await recusarChamadaSip(supabaseOfToy(), ORG, "c1", NOW)).toBe("ja_encerrada");
+    expect(table[0]).toMatchObject({ end_reason: "timeout" });
   });
 
-  it("linha de outra organização não é tocada", async () => {
-    tabela = [linha("c1", { organization_id: "org-b" })];
-    expect(await recusarChamadaSip(supabaseDeBrinquedo(), ORG, "c1", AGORA)).toBe("nao_encontrada");
-    expect(tabela[0]).toMatchObject({ status: "ringing" });
+  it("Other-organization rows remain untouched", async () => {
+    table = [row("c1", { organization_id: "org-b" })];
+    expect(await recusarChamadaSip(supabaseOfToy(), ORG, "c1", NOW)).toBe("nao_encontrada");
+    expect(table[0]).toMatchObject({ status: "ringing" });
   });
 
-  it("ligação FEITA (outbound) não é recusável por este caminho", async () => {
-    tabela = [linha("c1", { direction: "outbound", status: "starting" })];
-    expect(await recusarChamadaSip(supabaseDeBrinquedo(), ORG, "c1", AGORA)).toBe("nao_encontrada");
-    expect(tabela[0]).toMatchObject({ status: "starting" });
+  it("OUTBOUND calls cannot be rejected through this path", async () => {
+    table = [row("c1", { direction: "outbound", status: "starting" })];
+    expect(await recusarChamadaSip(supabaseOfToy(), ORG, "c1", NOW)).toBe("nao_encontrada");
+    expect(table[0]).toMatchObject({ status: "starting" });
   });
 
-  it("linha do WaCalls não é encerrada por este caminho", async () => {
-    tabela = [linha("c1", { provider: "wacalls" })];
-    expect(await recusarChamadaSip(supabaseDeBrinquedo(), ORG, "c1", AGORA)).toBe("nao_encontrada");
-    expect(tabela[0]).toMatchObject({ status: "ringing" });
+  it("WaCalls rows are not ended through this path", async () => {
+    table = [row("c1", { provider: "wacalls" })];
+    expect(await recusarChamadaSip(supabaseOfToy(), ORG, "c1", NOW)).toBe("nao_encontrada");
+    expect(table[0]).toMatchObject({ status: "ringing" });
   });
 });

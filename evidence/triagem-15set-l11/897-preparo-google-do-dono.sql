@@ -1,22 +1,22 @@
--- Preparo da jornada #897 — o Google Agenda da DONA, sem Google real.
--- Adaptado de evidence/triagem-15set-l10/883-preparo-google-do-dono.sql (mesmo
--- desenho; muda o e-mail da dona, o id do evento e o título).
--- Aplicado com psql no Postgres do stack local qa-l11 (127.0.0.1:61322), como
--- superusuário, depois do baseline.sql.
+-- Setup for journey #897 — the OWNER'S Google Calendar, without real Google.
+-- Adapted from evidence/triagem-15set-l10/883-preparo-google-do-dono.sql (same
+-- design; changes the owner's email, event id and title).
+-- Applied with psql to Postgres in the local qa-l11 stack (127.0.0.1:61322), as
+-- superuser, after baseline.sql.
 --
--- As três tabelas são as que a coleta de horários lê:
+-- These three tables are read by time-slot collection:
 --   fn_agenda_ocupacao_google_do_dono → calendar_selected_external_events
---     (view sobre calendar_external_events, filtrada por
---      fn_google_counts_for_conflicts, que consulta calendar_connection_calendars)
---     junta calendar_connections (user_id = dona, status);
+--     (view over calendar_external_events, filtered by
+--      fn_google_counts_for_conflicts, which queries calendar_connection_calendars)
+--     joins calendar_connections (user_id = dona, status);
 --   fn_agenda_conexoes_google_do_dono → calendar_connections (status, last_sync_at);
 --   fn_google_coverage → calendar_connection_calendars (sync_coverage, last_sync_at,
---     access_role, available) — preenchido para a cobertura ficar COMPLETA.
+--     access_role, available) — populated so coverage is COMPLETE.
 --
--- O TÍTULO É SENSÍVEL DE PROPÓSITO: é ele que a issue #892 mostrava a qualquer
--- membro da organização, e que o #897 tira do alcance. A linha é escrita como
--- superusuário porque é o que uma sincronização ANTERIOR à v1.17.0 teria
--- deixado no espelho — desde a 0225 o sincronizador grava `title` nulo.
+-- THE TITLE IS SENSITIVE ON PURPOSE: issue #892 exposed it to any
+-- organization member, and #897 puts it out of reach. The row is written as
+-- superuser because this is what a sync BEFORE v1.17.0 would have
+-- left in the mirror — since 0225 the synchronizer writes a null `title`.
 with dona as (
   select u.id as user_id, uo.organization_id
     from auth.users u join public.user_organizations uo on uo.user_id = u.id

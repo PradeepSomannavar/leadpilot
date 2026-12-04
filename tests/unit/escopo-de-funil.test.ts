@@ -9,46 +9,46 @@ import {
   recusaParaOModelo,
 } from "@/lib/leads/escopo-de-funil";
 
-const FUNIL_A = "aaaaaaaa-0000-4000-8000-000000000001";
-const FUNIL_B = "bbbbbbbb-0000-4000-8000-000000000002";
+const PIPELINE = "aaaaaaaa-0000-4000-8000-000000000001";
+const PIPELINE_B = "bbbbbbbb-0000-4000-8000-000000000002";
 
-/** Resolve o funil sem tocar banco — a decisão é pura, o transporte é do chamador. */
-const resolveFixo = (p: string | null) => async () => p;
 
-describe("a decisão", () => {
-  it("escopo VAZIO recusa — e o motivo é 'ninguém configurou', não 'não é seu'", () => {
-    const v = podeOperarNoFunil([], FUNIL_A);
+const resolveFixed = (p: string | null) => async () => p;
+
+describe("the decision", () => {
+  it("EMPTY scope refuses — and the reason is 'no one configured it', not 'it's not yours'", () => {
+    const v = podeOperarNoFunil([], PIPELINE);
     expect(v.permitido).toBe(false);
     if (v.permitido) return;
     expect(v.motivo).toBe("escopo_vazio");
   });
 
-  it("nulo e indefinido também são vazio — o clone sem a coluna nasce fechado", () => {
-    // `pipelineIds: r.pipeline_ids ?? []` no runtime cobre o clone que ainda não
-    // aplicou a migration. A direção segura é agir de menos.
-    expect(podeOperarNoFunil(null, FUNIL_A).permitido).toBe(false);
-    expect(podeOperarNoFunil(undefined, FUNIL_A).permitido).toBe(false);
+  it("null and undefined are also empty — the clone without the column is born closed", () => {
+
+
+    expect(podeOperarNoFunil(null, PIPELINE).permitido).toBe(false);
+    expect(podeOperarNoFunil(undefined, PIPELINE).permitido).toBe(false);
   });
 
-  it("funil marcado passa; funil de fora é recusado COM o id", () => {
-    expect(podeOperarNoFunil([FUNIL_A], FUNIL_A).permitido).toBe(true);
-    const v = podeOperarNoFunil([FUNIL_A], FUNIL_B);
+  it("marked funnel passes; outside funnel is refused WITH the id", () => {
+    expect(podeOperarNoFunil([PIPELINE], PIPELINE).permitido).toBe(true);
+    const v = podeOperarNoFunil([PIPELINE], PIPELINE_B);
     expect(v.permitido).toBe(false);
     if (v.permitido) return;
     expect(v.motivo).toBe("funil_fora_do_escopo");
-    // O id vai junto para o aviso na Central poder dizer QUAL funil.
-    expect(v).toHaveProperty("pipelineId", FUNIL_B);
+
+    expect(v).toHaveProperty("pipelineId", PIPELINE_B);
   });
 
-  it("marcar VÁRIOS funis funciona — a org tem mais de um time", () => {
-    expect(podeOperarNoFunil([FUNIL_A, FUNIL_B], FUNIL_B).permitido).toBe(true);
+  it("tagging MULTIPLE funnels works — the org has more than one team", () => {
+    expect(podeOperarNoFunil([PIPELINE, PIPELINE_B], PIPELINE_B).permitido).toBe(true);
   });
 });
 
-describe("a chamada de ferramenta", () => {
-  const base = { escopo: [FUNIL_A], ehEscrita: true, resolvePipelineDoLead: resolveFixo(FUNIL_B) };
+describe("the tool call", () => {
+  const base = { escopo: [PIPELINE], ehEscrita: true, resolvePipelineDoLead: resolveFixed(PIPELINE_B) };
 
-  it("LEITURA não é escopada — e a consequência está declarada", async () => {
+  it("READING is not scoped — and the consequence is declared", async () => {
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_list_leads",
@@ -58,64 +58,64 @@ describe("a chamada de ferramenta", () => {
     expect(v.permitido).toBe(true);
   });
 
-  it("`crm_create_lead` usa o funil que veio NO ARGUMENTO", async () => {
-    const dentro = await podeChamarFerramenta({
+  it("`crm_create_lead` uses the funnel that came IN THE ARGUMENT", async () => {
+    const inside = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_create_lead",
-      argumentos: { pipeline_id: FUNIL_A },
+      argumentos: { pipeline_id: PIPELINE },
     });
-    expect(dentro.permitido).toBe(true);
+    expect(inside.permitido).toBe(true);
 
-    const fora = await podeChamarFerramenta({
+    const out = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_create_lead",
-      argumentos: { pipeline_id: FUNIL_B },
+      argumentos: { pipeline_id: PIPELINE_B },
     });
-    expect(fora.permitido, "criar card no funil de outro time").toBe(false);
+    expect(out.permitido, "criar card no funil de outro time").toBe(false);
   });
 
-  it("`crm_move_lead_stage` resolve o funil PELO LEAD", async () => {
+  it("`crm_move_lead_stage` solves the funnel BY LEAD", async () => {
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_move_lead_stage",
       argumentos: { lead_id: "1eadaaaa-0000-4000-8000-000000000001" },
-      resolvePipelineDoLead: resolveFixo(FUNIL_B),
+      resolvePipelineDoLead: resolveFixed(PIPELINE_B),
     });
     expect(v.permitido).toBe(false);
     if (v.permitido) return;
     expect(v.motivo).toBe("funil_fora_do_escopo");
   });
 
-  it("`crm_close_demand` é escopado — encerrar é a escrita de MAIOR dano", async () => {
-    // Não aparece na frase "mover card", e é a que tira o negócio do radar e
-    // das cobranças. Um escopo que a esquecesse protegeria o menos importante.
+  it("`crm_close_demand` is scoped — terminating is the MOST damaging write", async () => {
+
+
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_close_demand",
       argumentos: { lead_id: "1eadaaaa-0000-4000-8000-000000000002" },
-      resolvePipelineDoLead: resolveFixo(FUNIL_B),
+      resolvePipelineDoLead: resolveFixed(PIPELINE_B),
     });
     expect(v.permitido).toBe(false);
   });
 
-  it("`crm_manage_tags` só é escopado quando o alvo É um lead", async () => {
-    const conversa = await podeChamarFerramenta({
+  it("`crm_manage_tags` is only scoped when the target is a lead", async () => {
+    const conversation = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_manage_tags",
       argumentos: { target_kind: "conversation", target_id: "x" },
     });
-    expect(conversa.permitido, "taguear conversa não tem funil").toBe(true);
+    expect(conversation.permitido, "taguear conversa não tem funil").toBe(true);
 
     const lead = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_manage_tags",
       argumentos: { target_kind: "lead", target_id: "1eadaaaa-0000-4000-8000-000000000003" },
-      resolvePipelineDoLead: resolveFixo(FUNIL_B),
+      resolvePipelineDoLead: resolveFixed(PIPELINE_B),
     });
     expect(lead.permitido, "marcar o card do outro time é escrita no funil dele").toBe(false);
   });
 
-  it("enviar mensagem NÃO é escopado por funil — conversar não é mexer em card", async () => {
+  it("sending a message is NOT scoped by funnel — chatting is not touching a card", async () => {
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_send_whatsapp_message",
@@ -124,7 +124,7 @@ describe("a chamada de ferramenta", () => {
     expect(v.permitido).toBe(true);
   });
 
-  it("ERRO ao resolver o funil vira `indisponivel`, NUNCA 'fora do escopo'", async () => {
+  it("ERROR when resolving the funnel becomes `indisponivel`, NEVER 'out of scope'", async () => {
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_move_lead_stage",
@@ -138,21 +138,21 @@ describe("a chamada de ferramenta", () => {
     expect(v.motivo).toBe("indisponivel");
   });
 
-  it("lead que não existe também é `indisponivel` — quem responde 404 é o handler", async () => {
+  it("lead that does not exist is also `indisponivel` — the person who responds 404 is the handler", async () => {
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_move_lead_stage",
       argumentos: { lead_id: "1eadaaaa-0000-4000-8000-000000000005" },
-      resolvePipelineDoLead: resolveFixo(null),
+      resolvePipelineDoLead: resolveFixed(null),
     });
     expect(v.permitido).toBe(false);
     if (v.permitido) return;
     expect(v.motivo).toBe("indisponivel");
   });
 
-  it("escrita NÃO CLASSIFICADA é recusada — vacuidade", async () => {
-    // O contrário (liberar o desconhecido) faria toda ferramenta nova nascer
-    // fora do gate, que é exatamente como um escopo morre em silêncio.
+  it("UNCLASSIFIED writing is refused — emptiness", async () => {
+
+
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_ferramenta_que_alguem_criou_ontem",
@@ -163,7 +163,7 @@ describe("a chamada de ferramenta", () => {
     expect(v.motivo).toBe("ferramenta_nao_classificada");
   });
 
-  it("`funil_vem_do_lead` SEM `lead_id` PASSA — decisão, não esquecimento", async () => {
+  it("`funil_vem_do_lead` WITHOUT `lead_id` PASSES — decision, not forgetfulness", async () => {
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_schedule_followup",
@@ -172,20 +172,20 @@ describe("a chamada de ferramenta", () => {
     expect(v.permitido).toBe(true);
   });
 
-  it("`funil_vem_do_contato` COM negócio aberto escopa de verdade", async () => {
+  it("`funil_vem_do_contato` WITH an open business there is no real scope", async () => {
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_book_appointment",
       argumentos: { contact_id: "c0a7aaaa-0000-4000-8000-000000000001" },
       resolveLeadDoContato: async () => ({ tipo: "lead", leadId: "1ead-x" }),
-      resolvePipelineDoLead: resolveFixo(FUNIL_B),
+      resolvePipelineDoLead: resolveFixed(PIPELINE_B),
     });
     expect(v.permitido).toBe(false);
     if (v.permitido) return;
     expect(v.motivo).toBe("funil_fora_do_escopo");
   });
 
-  it("contato SEM negócio aberto LIBERA — e é decisão, não fall-through", async () => {
+  it("contact WITHOUT an open business RELEASES — and it is a decision, not a fall-through", async () => {
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_book_appointment",
@@ -195,7 +195,7 @@ describe("a chamada de ferramenta", () => {
     expect(v.permitido).toBe(true);
   });
 
-  it("contato com VÁRIOS negócios abertos recusa — e o motivo diz quantos", async () => {
+  it("contact with SEVERAL open businesses refuses — and the reason says how many", async () => {
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_book_appointment",
@@ -209,7 +209,7 @@ describe("a chamada de ferramenta", () => {
     expect(v.detalhe).toMatch(/contact with 2 open deals:/);
   });
 
-  it("⚠️ SEM o resolvedor, RECUSA — dependência que falta não vira liberação", async () => {
+  it("⚠️ WITHOUT the resolver, REFUSE — missing dependency does not become release", async () => {
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_book_appointment",
@@ -222,12 +222,12 @@ describe("a chamada de ferramenta", () => {
     expect(v.detalhe).toMatch(/resolvedor de contato ausente/);
   });
 
-  it("...e COM `lead_id` fora do escopo ela recusa — o gate não passa tudo", async () => {
+  it("...and WITH `lead_id` out of scope it refuses — the gate does not pass everything", async () => {
     const v = await podeChamarFerramenta({
       ...base,
       ferramenta: "crm_schedule_followup",
       argumentos: { lead_id: "1eadaaaa-0000-4000-8000-000000000003" },
-      resolvePipelineDoLead: resolveFixo(FUNIL_B),
+      resolvePipelineDoLead: resolveFixed(PIPELINE_B),
     });
     expect(v.permitido).toBe(false);
     if (v.permitido) return;
@@ -235,23 +235,23 @@ describe("a chamada de ferramenta", () => {
   });
 });
 
-describe("o que o modelo lê", () => {
-  it("as duas recusas dizem coisas DIFERENTES", () => {
-    const vazio = recusaParaOModelo(podeOperarNoFunil([], FUNIL_A));
-    const fora = recusaParaOModelo(podeOperarNoFunil([FUNIL_A], FUNIL_B));
-    expect(vazio).not.toBe(fora);
-    // Acidente de configuração: aponta para quem resolve.
-    expect(vazio).toMatch(/Don't try another way — whoever looks after the system needs to enable it in the settings\./i);
-    // Restrição deliberada: a configuração está certa e funcionou.
-    expect(fora).toMatch(/this deal is in a pipeline outside your remit\./i);
+describe("what the model reads", () => {
+  it("the two refusals say DIFFERENT things", () => {
+    const empty = recusaParaOModelo(podeOperarNoFunil([], PIPELINE));
+    const out = recusaParaOModelo(podeOperarNoFunil([PIPELINE], PIPELINE_B));
+    expect(empty).not.toBe(out);
+
+    expect(empty).toMatch(/Don't try another way — whoever looks after the system needs to enable it in the settings\./i);
+
+    expect(out).toMatch(/this deal is in a pipeline outside your remit\./i);
   });
 
-  it("nenhuma recusa vaza nome de coluna ou de tabela", () => {
-    // O texto vai para o modelo, e o modelo às vezes o repete ao cliente — a
-    // doença que a spec 16 mediu em 30% dos turnos.
+  it("no refusal leaks column or table name", () => {
+
+
     for (const v of [
-      podeOperarNoFunil([], FUNIL_A),
-      podeOperarNoFunil([FUNIL_A], FUNIL_B),
+      podeOperarNoFunil([], PIPELINE),
+      podeOperarNoFunil([PIPELINE], PIPELINE_B),
       { permitido: false as const, motivo: "indisponivel" as const },
     ]) {
       const txt = recusaParaOModelo(v) ?? "";
@@ -259,32 +259,32 @@ describe("o que o modelo lê", () => {
     }
   });
 
-  it("permitido não gera texto nenhum", () => {
+  it("allowed does not generate any text", () => {
     expect(recusaParaOModelo({ permitido: true })).toBeNull();
   });
 });
 
-describe("VACUIDADE — nenhuma escrita escapa da tabela", () => {
-  it("toda ferramenta de escrita do catálogo está classificada", () => {
-    const escritas = TOOL_CATALOG.filter((t) => t.category === "write").map((t) => t.name);
-    const semClassificacao = escritas.filter((n) => ALVO_DE_FUNIL[n] === undefined).sort();
+describe("VACUITY — no writing escapes the table", () => {
+  it("every writing tool in the catalog is classified", () => {
+    const writes = TOOL_CATALOG.filter((t) => t.category === "write").map((t) => t.name);
+    const withoutClassification = writes.filter((n) => ALVO_DE_FUNIL[n] === undefined).sort();
 
     expect(
-      semClassificacao,
-      `\nEstas escritas não dizem onde está o funil delas — classifique em ALVO_DE_FUNIL:\n${semClassificacao.join("\n")}\n`,
+      withoutClassification,
+      `\nEstas escritas não dizem onde está o funil delas — classifique em ALVO_DE_FUNIL:\n${withoutClassification.join("\n")}\n`,
     ).toEqual([]);
   });
 
-  it("o catálogo TEM escritas — controle positivo do caso acima", () => {
-    const escritas = TOOL_CATALOG.filter((t) => t.category === "write");
-    expect(escritas.length, "esperava ferramentas de escrita no catálogo").toBeGreaterThan(10);
+  it("the catalog HAS writings — positive control of the above case", () => {
+    const writes = TOOL_CATALOG.filter((t) => t.category === "write");
+    expect(writes.length, "esperava ferramentas de escrita no catálogo").toBeGreaterThan(10);
   });
 
-  it("a tabela não classifica ferramenta que não existe mais", () => {
-    // O outro lado do envelhecimento: entrada órfã dá a impressão de cobertura
-    // que não existe.
-    const nomes = new Set(allTools.map((t) => t.name));
-    const orfas = Object.keys(ALVO_DE_FUNIL).filter((n) => !nomes.has(n));
+  it("the table does not classify tools that no longer exist", () => {
+
+
+    const names = new Set(allTools.map((t) => t.name));
+    const orfas = Object.keys(ALVO_DE_FUNIL).filter((n) => !names.has(n));
     expect(orfas, `entradas de ALVO_DE_FUNIL sem ferramenta correspondente: ${orfas.join(", ")}`).toEqual(
       [],
     );

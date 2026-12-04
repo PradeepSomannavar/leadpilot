@@ -32,11 +32,11 @@ async function fixture(customFields: Record<string, unknown> = {}) {
   return { org, lead };
 }
 
-const anotar = "select public.fn_lead_anotar_campos($1,$2,$3::jsonb) as campos";
-const ler = async (lead: string) =>
+const write = "select public.fn_lead_anotar_campos($1,$2,$3::jsonb) as campos";
+const read = async (lead: string) =>
   (await pool.query("select custom_fields from crm_leads where id=$1", [lead])).rows[0].custom_fields;
 
-async function esperandoTrava(observer: pg.PoolClient, pid: number) {
+async function waitingLock(observer: pg.PoolClient, pid: number) {
   await expect
     .poll(
       async () => {
@@ -50,7 +50,7 @@ async function esperandoTrava(observer: pg.PoolClient, pid: number) {
     .toBe(true);
 }
 
-it("a segunda anotação ESPERA a primeira confirmar e soma em cima dela", async () => {
+it("the second annotation WAITS for the first to confirm and adds on top of it", async () => {
   const f = await fixture();
   const a = await pool.connect();
   const b = await pool.connect();
@@ -60,20 +60,20 @@ it("a segunda anotação ESPERA a primeira confirmar e soma em cima dela", async
     await a.query("begin; set local statement_timeout='10s'");
     await b.query("begin; set local statement_timeout='10s'");
 
-    // A anota e SEGURA a trava (não confirma ainda).
-    await a.query(anotar, [f.org, f.lead, JSON.stringify({ orcamento: "5000" })]);
 
-    // B chega no meio: tem de ficar esperando, não passar por cima.
-    const pendente = b.query(anotar, [f.org, f.lead, JSON.stringify({ prazo: "30 days" })]);
-    await esperandoTrava(observer, bpid);
+    await a.query(write, [f.org, f.lead, JSON.stringify({ orcamento: "5000" })]);
+
+
+    const pending = b.query(write, [f.org, f.lead, JSON.stringify({ prazo: "30 days" })]);
+    await waitingLock(observer, bpid);
 
     await a.query("commit");
-    const resposta = await pendente;
+    const response = await pending;
     await b.query("commit");
 
-    // A resposta de B já traz a chave de A: ele releu depois de esperar.
-    expect(resposta.rows[0].campos).toEqual({ orcamento: "5000", prazo: "30 days" });
-    expect(await ler(f.lead)).toEqual({ orcamento: "5000", prazo: "30 days" });
+
+    expect(response.rows[0].campos).toEqual({ orcamento: "5000", prazo: "30 days" });
+    expect(await read(f.lead)).toEqual({ orcamento: "5000", prazo: "30 days" });
   } finally {
     await a.query("rollback").catch(() => undefined);
     await b.query("rollback").catch(() => undefined);
@@ -83,42 +83,42 @@ it("a segunda anotação ESPERA a primeira confirmar e soma em cima dela", async
   }
 });
 
-it("preserva o que já existia e sobrescreve só a chave repetida", async () => {
+it("preserves what already existed and overwrites only the repeated key", async () => {
   const f = await fixture({ antigo: "fica", trocado: "velho" });
 
-  await pool.query(anotar, [f.org, f.lead, JSON.stringify({ trocado: "novo", extra: "1" })]);
+  await pool.query(write, [f.org, f.lead, JSON.stringify({ trocado: "novo", extra: "1" })]);
 
-  expect(await ler(f.lead)).toEqual({ antigo: "fica", trocado: "novo", extra: "1" });
+  expect(await read(f.lead)).toEqual({ antigo: "fica", trocado: "novo", extra: "1" });
 });
 
-it("lead de OUTRA organização devolve null e não grava nada", async () => {
-  const dono = await fixture({ intacto: "sim" });
-  const outra = await fixture();
+it("lead from ANOTHER organization returns null and does not record anything", async () => {
+  const owner = await fixture({ intacto: "sim" });
+  const other = await fixture();
 
-  const r = await pool.query(anotar, [outra.org, dono.lead, JSON.stringify({ invasor: "x" })]);
+  const r = await pool.query(write, [other.org, owner.lead, JSON.stringify({ invasor: "x" })]);
 
   expect(r.rows[0].campos).toBeNull();
-  expect(await ler(dono.lead)).toEqual({ intacto: "sim" });
+  expect(await read(owner.lead)).toEqual({ intacto: "sim" });
 });
 
-it("recusa quem não manda um objeto", async () => {
+it("refuses anyone who doesn't send an object", async () => {
   const f = await fixture();
 
   for (const invalido of ["[1,2]", '"texto"', "null"]) {
-    await expect(pool.query(anotar, [f.org, f.lead, invalido])).rejects.toMatchObject({ code: "22023" });
+    await expect(pool.query(write, [f.org, f.lead, invalido])).rejects.toMatchObject({ code: "22023" });
   }
-  expect(await ler(f.lead)).toEqual({});
+  expect(await read(f.lead)).toEqual({});
 });
 
-it("nem anon nem authenticated executam a função — só service_role", async () => {
+it("neither anon nor authenticated execute the role — only service_role", async () => {
   const f = await fixture();
 
-  for (const papel of ["anon", "authenticated"]) {
+  for (const role of ["anon", "authenticated"]) {
     const c = await pool.connect();
     try {
       await c.query("begin");
-      await c.query(`set local role ${papel}`);
-      await expect(c.query(anotar, [f.org, f.lead, "{}"])).rejects.toMatchObject({ code: "42501" });
+      await c.query(`set local role ${role}`);
+      await expect(c.query(write, [f.org, f.lead, "{}"])).rejects.toMatchObject({ code: "42501" });
     } finally {
       await c.query("rollback");
       c.release();

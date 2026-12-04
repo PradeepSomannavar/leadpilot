@@ -14,7 +14,7 @@ const pool = new pg.Pool({
 beforeAll(() => seedGov());
 afterAll(() => pool.end());
 
-/** Compromisso com Meet pronto e uma conversa de destino válida. */
+
 async function fixture() {
   const org = randomUUID();
   const id = randomUUID();
@@ -69,8 +69,8 @@ async function fixture() {
   return { org, id, contact, boundary, revisao: a.revision, pedido: a.meeting_request_id };
 }
 
-/** Executa como um usuário de verdade: papel `authenticated` e claims no JWT. */
-async function comoUsuario(
+
+async function howUser(
   user: string | null,
   args: unknown[],
   aal: "aal1" | "aal2" = "aal2",
@@ -93,84 +93,84 @@ async function comoUsuario(
   }
 }
 
-async function entrega(id: string) {
+async function delivery(id: string) {
   return (await pool.query("select meeting_delivery d from calendar_appointments where id=$1", [id]))
     .rows[0].d as Record<string, unknown>;
 }
 
-it("⛔ `deliver` continua devolvendo false em estado `sent` — a proteção contra clique duplo", async () => {
+it("⛔ `deliver` keeps returning false in `sent` state — double-click protection", async () => {
   const f = await fixture();
-  const alvo = [f.org, f.id, f.revisao, f.pedido, "deliver", f.boundary.conversation_id];
-  expect(await comoUsuario(GOV_AGENT_A, alvo)).toBe(true);
-  // O worker teria marcado `sent`; aqui o estado é posto direto porque o que
-  // está sob teste é a DECISÃO da função, não o caminho do envio.
+  const target = [f.org, f.id, f.revisao, f.pedido, "deliver", f.boundary.conversation_id];
+  expect(await howUser(GOV_AGENT_A, target)).toBe(true);
+
+
   await pool.query(
     "update calendar_appointments set meeting_delivery=meeting_delivery||'{\"state\":\"sent\"}' where id=$1",
     [f.id],
   );
-  expect(await comoUsuario(GOV_AGENT_A, alvo)).toBe(false);
+  expect(await howUser(GOV_AGENT_A, target)).toBe(false);
 });
 
-it("⛔ `resend` no mesmo estado PASSA, e SUPERSEDE em vez de somar uma segunda entrega", async () => {
+it("⛔ `resend` in the same state PASS, and SUPERSEDE instead of adding a second delivery", async () => {
   const f = await fixture();
-  const conversa = f.boundary.conversation_id;
+  const conversation = f.boundary.conversation_id;
   expect(
-    await comoUsuario(GOV_AGENT_A, [f.org, f.id, f.revisao, f.pedido, "deliver", conversa]),
+    await howUser(GOV_AGENT_A, [f.org, f.id, f.revisao, f.pedido, "deliver", conversation]),
   ).toBe(true);
-  const antes = await entrega(f.id);
-  expect(antes.state).toBe("queued");
-  const jobAntes = (
+  const before = await delivery(f.id);
+  expect(before.state).toBe("queued");
+  const jobBefore = (
     await pool.query("select meeting_delivery_job_id j from calendar_appointments where id=$1", [
       f.id,
     ])
   ).rows[0].j as string;
-  expect(jobAntes).toBeTruthy();
+  expect(jobBefore).toBeTruthy();
 
   await pool.query(
     "update calendar_appointments set meeting_delivery=meeting_delivery||'{\"state\":\"sent\"}' where id=$1",
     [f.id],
   );
   expect(
-    await comoUsuario(GOV_AGENT_A, [f.org, f.id, f.revisao, f.pedido, "resend", conversa]),
+    await howUser(GOV_AGENT_A, [f.org, f.id, f.revisao, f.pedido, "resend", conversation]),
   ).toBe(true);
 
-  const depois = await entrega(f.id);
-  const jobDepois = (
+  const after = await delivery(f.id);
+  const jobAfter = (
     await pool.query("select meeting_delivery_job_id j from calendar_appointments where id=$1", [
       f.id,
     ])
   ).rows[0].j as string;
-  // Geração NOVA: é ela que faz a entrega anterior ser SUPERADA, em vez de a
-  // segunda sair como uma cópia autorizada pela mesma decisão.
-  expect(depois.generation).not.toBe(antes.generation);
-  expect(jobDepois).toBeTruthy();
-  expect(jobDepois).not.toBe(jobAntes);
-  const anterior = (
-    await pool.query("select status,last_error from job_queue where id=$1", [jobAntes])
+
+
+  expect(after.generation).not.toBe(before.generation);
+  expect(jobAfter).toBeTruthy();
+  expect(jobAfter).not.toBe(jobBefore);
+  const previous = (
+    await pool.query("select status,last_error from job_queue where id=$1", [jobBefore])
   ).rows[0];
-  expect(anterior.status).toBe("failed");
-  expect(anterior.last_error).toBe("meet_delivery_superseded");
+  expect(previous.status).toBe("failed");
+  expect(previous.last_error).toBe("meet_delivery_superseded");
 });
 
-it("⛔ `resend` NÃO é porta lateral: papel e MFA valem como no `deliver`", async () => {
+it("⛔ `resend` is NOT a side door: paper and MFA are valid as in `deliver`", async () => {
   const f = await fixture();
-  const alvo = [f.org, f.id, f.revisao, f.pedido, "resend", f.boundary.conversation_id];
-  // `viewer` não manda nada ao cliente, nem pelo caminho novo.
-  await expect(comoUsuario(GOV_VIEWER, alvo)).rejects.toThrow("meet_forbidden");
+  const target = [f.org, f.id, f.revisao, f.pedido, "resend", f.boundary.conversation_id];
 
-  // MFA: `fn_session_mfa_proven` só COBRA de quem tem fator verificado — então
-  // sem plantar o fator este caso ficaria verde por ausência, não por guarda.
-  const fator = randomUUID();
+  await expect(howUser(GOV_VIEWER, target)).rejects.toThrow("meet_forbidden");
+
+
+
+  const factor = randomUUID();
   await pool.query(
     "insert into auth.mfa_factors(id,user_id,status,factor_type) values($1,$2,'verified','totp')",
-    [fator, GOV_AGENT_A],
+    [factor, GOV_AGENT_A],
   );
   try {
-    await expect(comoUsuario(GOV_AGENT_A, alvo, "aal1")).rejects.toThrow("meet_mfa_required");
-    // CONTROLE POSITIVO, com o MESMO fator de pé: provada a verificação, passa.
-    // Sem ele, o caso acima poderia estar vermelho por fixture errada.
-    expect(await comoUsuario(GOV_AGENT_A, alvo, "aal2")).toBe(true);
+    await expect(howUser(GOV_AGENT_A, target, "aal1")).rejects.toThrow("meet_mfa_required");
+
+
+    expect(await howUser(GOV_AGENT_A, target, "aal2")).toBe(true);
   } finally {
-    await pool.query("delete from auth.mfa_factors where id=$1", [fator]);
+    await pool.query("delete from auth.mfa_factors where id=$1", [factor]);
   }
 });

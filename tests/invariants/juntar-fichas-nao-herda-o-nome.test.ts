@@ -20,7 +20,7 @@ function uid(): string {
   return `9046c000-0000-4000-8000-${String(seq).padStart(12, "0")}`;
 }
 
-interface Ficha {
+interface RecordLocal {
   name: string | null;
   display_name: string | null;
   email: string | null;
@@ -31,7 +31,7 @@ interface Ficha {
   is_merged_into: string | null;
 }
 
-async function contato(args: {
+async function contact(args: {
   nome?: string | null;
   apelido?: string | null;
   telefone?: string | null;
@@ -60,8 +60,8 @@ async function contato(args: {
   return id;
 }
 
-async function ficha(id: string): Promise<Ficha> {
-  const { rows } = await pool.query<Ficha>(
+async function record(id: string): Promise<RecordLocal> {
+  const { rows } = await pool.query<RecordLocal>(
     `select name, display_name, email, birthdate::text as birthdate, social_identity, tags,
             source_metadata, is_merged_into
        from contacts where id = $1`,
@@ -70,20 +70,20 @@ async function ficha(id: string): Promise<Ficha> {
   return rows[0]!;
 }
 
-async function mesclar(principal: string, secundarios: string[]): Promise<Record<string, unknown>> {
+async function merge(primary: string, secundarios: string[]): Promise<Record<string, unknown>> {
   const { rows } = await pool.query<{ r: Record<string, unknown> }>(
     "select public.fn_mesclar_contatos($1, $2, $3) as r",
-    [ORG, principal, secundarios],
+    [ORG, primary, secundarios],
   );
   return rows[0]!.r;
 }
 
-function titulo(f: { name: string | null; display_name: string | null }): string | null {
-  const achado = [f.name, f.display_name].map((v) => (v ?? "").trim()).find((v) => v !== "");
-  return achado ?? null;
+function title(f: { name: string | null; display_name: string | null }): string | null {
+  const found = [f.name, f.display_name].map((v) => (v ?? "").trim()).find((v) => v !== "");
+  return found ?? null;
 }
 
-function nomesAbsorvidos(f: Ficha): unknown {
+function namesAbsorbed(f: RecordLocal): unknown {
   return (f.source_metadata ?? {})["nomes_absorvidos"];
 }
 
@@ -106,88 +106,88 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("#3721 — o título da ficha é de quem fica", () => {
-  it("o caso da issue: ficha do WhatsApp sem `name` fica e NÃO vira 'Bruno'", async () => {
-    const ana = await contato({
+describe("#3721 — the title of the form belongs to the person who remains", () => {
+  it("the case of the issue: WhatsApp record without `name` remains and does NOT become 'Bruno'", async () => {
+    const ana = await contact({
       apelido: "Ana Cliente WhatsApp",
       telefone: "+5511970000001",
     });
-    const bruno = await contato({
+    const bruno = await contact({
       nome: "Bruno Escritório Fixo",
       telefone: "+5511970000002",
     });
 
-    const resultado = await mesclar(ana, [bruno]);
+    const result = await merge(ana, [bruno]);
 
-    const ficou = await ficha(ana);
-    expect(ficou.name, "o vencedor herdou o `name` do perdedor").toBeNull();
-    expect(ficou.display_name).toBe("Ana Cliente WhatsApp");
-    expect(titulo(ficou), "o título é de quem o operador escolheu para ficar").toBe(
+    const stayed = await record(ana);
+    expect(stayed.name, "o vencedor herdou o `name` do perdedor").toBeNull();
+    expect(stayed.display_name).toBe("Ana Cliente WhatsApp");
+    expect(title(stayed), "o título é de quem o operador escolheu para ficar").toBe(
       "Ana Cliente WhatsApp",
     );
 
-    // O perdedor não perdeu o nome: a lápide continua com ele...
-    const lapide = await ficha(bruno);
+
+    const lapide = await record(bruno);
     expect(lapide.is_merged_into).toBe(ana);
     expect(lapide.name).toBe("Bruno Escritório Fixo");
-    // ...e a ficha que ficou guarda o rastro, em vez de usar o nome como título.
-    expect(nomesAbsorvidos(ficou)).toEqual([{ contato_id: bruno, name: "Bruno Escritório Fixo" }]);
-    expect(resultado.nomes_absorvidos).toEqual([
+
+    expect(namesAbsorbed(stayed)).toEqual([{ contato_id: bruno, name: "Bruno Escritório Fixo" }]);
+    expect(result.nomes_absorvidos).toEqual([
       { contato_id: bruno, name: "Bruno Escritório Fixo" },
     ]);
   });
 
-  it("controle: o vencedor que já tinha nome continua com o dele", async () => {
-    const ana = await contato({ nome: "Ana Silva", telefone: "+5511970000011" });
-    const bruno = await contato({ nome: "Bruno Fixo", telefone: "+5511970000012" });
+  it("control: the winner who already had a name keeps his", async () => {
+    const ana = await contact({ nome: "Ana Silva", telefone: "+5511970000011" });
+    const bruno = await contact({ nome: "Bruno Fixo", telefone: "+5511970000012" });
 
-    await mesclar(ana, [bruno]);
+    await merge(ana, [bruno]);
 
-    const ficou = await ficha(ana);
-    expect(ficou.name).toBe("Ana Silva");
-    expect(titulo(ficou)).toBe("Ana Silva");
-    expect(nomesAbsorvidos(ficou)).toEqual([{ contato_id: bruno, name: "Bruno Fixo" }]);
+    const stayed = await record(ana);
+    expect(stayed.name).toBe("Ana Silva");
+    expect(title(stayed)).toBe("Ana Silva");
+    expect(namesAbsorbed(stayed)).toEqual([{ contato_id: bruno, name: "Bruno Fixo" }]);
   });
 
-  it("nem quando a ficha que fica não tem nome NEM rótulo o nome do outro vira título", async () => {
-    // O caminho do `display_name`: título é `name ?? display_name`, então herdar
-    // o rótulo do perdedor trocaria o título exatamente igual ao `name`.
-    const soNumero = await contato({ telefone: "+5511970000021" });
-    const bruno = await contato({
+  it("not even when the record that remains has no name NOR label, the other's name becomes a title", async () => {
+
+
+    const onlyNumber = await contact({ telefone: "+5511970000021" });
+    const bruno = await contact({
       nome: "Bruno Fixo",
       apelido: "Bruno Zap",
       telefone: "+5511970000022",
     });
 
-    await mesclar(soNumero, [bruno]);
+    await merge(onlyNumber, [bruno]);
 
-    const ficou = await ficha(soNumero);
-    expect(ficou.name).toBeNull();
-    expect(ficou.display_name, "o rótulo do perdedor virou o título").toBeNull();
-    expect(titulo(ficou), "sem nome e sem rótulo, quem rotula é o número").toBeNull();
-    expect(nomesAbsorvidos(ficou)).toEqual([{ contato_id: bruno, name: "Bruno Fixo" }]);
+    const stayed = await record(onlyNumber);
+    expect(stayed.name).toBeNull();
+    expect(stayed.display_name, "o rótulo do perdedor virou o título").toBeNull();
+    expect(title(stayed), "sem nome e sem rótulo, quem rotula é o número").toBeNull();
+    expect(namesAbsorbed(stayed)).toEqual([{ contato_id: bruno, name: "Bruno Fixo" }]);
   });
 
-  it("o rótulo do canal continua sendo herdado quando a ficha que fica já tem nome", async () => {
-    // Herança invisível: com `name` no lugar, o `display_name` herdado não vira
-    // título. É a regra do arquivo — "o que ele não tem, vem dos perdedores".
-    const ana = await contato({ nome: "Ana Silva", telefone: "+5511970000031" });
-    const bruno = await contato({
+  it("the channel label continues to be inherited when the remaining record already has a name", async () => {
+
+
+    const ana = await contact({ nome: "Ana Silva", telefone: "+5511970000031" });
+    const bruno = await contact({
       apelido: "Bruno Zap",
       telefone: "+5511970000032",
     });
 
-    await mesclar(ana, [bruno]);
+    await merge(ana, [bruno]);
 
-    const ficou = await ficha(ana);
-    expect(ficou.name).toBe("Ana Silva");
-    expect(ficou.display_name).toBe("Bruno Zap");
-    expect(titulo(ficou)).toBe("Ana Silva");
+    const stayed = await record(ana);
+    expect(stayed.name).toBe("Ana Silva");
+    expect(stayed.display_name).toBe("Bruno Zap");
+    expect(title(stayed)).toBe("Ana Silva");
   });
 
-  it("o resto da herança segue igual, e a fusão sem nome não cria a chave de histórico", async () => {
-    const ana = await contato({ nome: "Ana Silva", telefone: "+5511970000041" });
-    const bruno = await contato({
+  it("the rest of the inheritance remains the same, and the unnamed fusion does not create the history key", async () => {
+    const ana = await contact({ nome: "Ana Silva", telefone: "+5511970000041" });
+    const bruno = await contact({
       telefone: "+5511970000042",
       email: "bruno.9046@exemplo.test",
       nascimento: "1990-05-06",
@@ -195,18 +195,18 @@ describe("#3721 — o título da ficha é de quem fica", () => {
       tags: ["vip"],
     });
 
-    await mesclar(ana, [bruno]);
+    await merge(ana, [bruno]);
 
-    const ficou = await ficha(ana);
-    expect(ficou.email).toBe("bruno.9046@exemplo.test");
-    expect(ficou.birthdate).toBe("1990-05-06");
-    expect(ficou.social_identity).toBe("instagram:account:9046004");
-    expect(ficou.tags).toEqual(["vip"]);
-    expect(ficou.name).toBe("Ana Silva");
-    // Nenhum perdedor tinha nome: nada a historiar, e nenhuma chave inventada.
-    expect(nomesAbsorvidos(ficou)).toBeUndefined();
+    const stayed = await record(ana);
+    expect(stayed.email).toBe("bruno.9046@exemplo.test");
+    expect(stayed.birthdate).toBe("1990-05-06");
+    expect(stayed.social_identity).toBe("instagram:account:9046004");
+    expect(stayed.tags).toEqual(["vip"]);
+    expect(stayed.name).toBe("Ana Silva");
 
-    // O telefone do perdedor vira extra da ficha que fica (9043, intocado).
+    expect(namesAbsorbed(stayed)).toBeUndefined();
+
+
     const { rows } = await pool.query<{ phone_number: string }>(
       "select phone_number from contact_phones where contact_id = $1 order by phone_number",
       [ana],
@@ -214,19 +214,19 @@ describe("#3721 — o título da ficha é de quem fica", () => {
     expect(rows.map((r) => r.phone_number)).toEqual(["+5511970000042"]);
   });
 
-  it("a fusão seguinte ACRESCENTA ao histórico em vez de apagar o anterior", async () => {
-    const ana = await contato({ telefone: "+5511970000051" });
-    const bruno = await contato({ nome: "Bruno Fixo", telefone: "+5511970000052" });
-    const carla = await contato({ nome: "Carla Loja", telefone: "+5511970000053" });
+  it("the next merge ADDS to the history instead of deleting the previous one", async () => {
+    const ana = await contact({ telefone: "+5511970000051" });
+    const bruno = await contact({ nome: "Bruno Fixo", telefone: "+5511970000052" });
+    const carla = await contact({ nome: "Carla Loja", telefone: "+5511970000053" });
 
-    await mesclar(ana, [bruno]);
-    await mesclar(ana, [carla]);
+    await merge(ana, [bruno]);
+    await merge(ana, [carla]);
 
-    const ficou = await ficha(ana);
-    expect(nomesAbsorvidos(ficou)).toEqual([
+    const stayed = await record(ana);
+    expect(namesAbsorbed(stayed)).toEqual([
       { contato_id: bruno, name: "Bruno Fixo" },
       { contato_id: carla, name: "Carla Loja" },
     ]);
-    expect(titulo(ficou), "duas absorvidas com nome e o título continua vazio").toBeNull();
+    expect(title(stayed), "duas absorvidas com nome e o título continua vazio").toBeNull();
   });
 });

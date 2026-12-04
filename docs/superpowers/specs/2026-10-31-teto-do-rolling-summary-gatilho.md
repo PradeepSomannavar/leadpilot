@@ -1,23 +1,23 @@
-# Teto do `rolling_summary`: adiado, com gatilho
+# `rolling_summary` Ceiling: postponed, with trigger
 
-**Estado:** sem código. Nenhum knob existe. Este arquivo registra o gatilho e o desenho para a
-decisão não virar carta morta. Frente F do estudo de tokens de 31/10/2026.
+**Status:** no code. No knobs exist. This file records the trigger and drawing for the
+decision not to become a dead letter. Front F of the token study of 10/31/2026.
 
-## Por que não agora
+## Why not now
 
 O resumo acumulado (`lead_checkpoints.rolling_summary`) se estabiliza sozinho: o maior medido
-tinha 1.831 caracteres, e o p95 do último checkpoint por contato era 1.179. Um teto hoje não
-corta nada e custaria uma chamada de modelo a mais por turno para nada. O knob
-`ROLLING_SUMMARY_MAX_TOKENS` só nasce no mesmo PR da implementação, porque knob sem consumidor é
-evento sem consumer (anti-pattern 3).
+it was 1,831 characters long, and the p95 of the last contact checkpoint was 1,179. Not a roof today
+cuts nothing and would cost an extra model call per shift for nothing. The knob
+`ROLLING_SUMMARY_MAX_TOKENS` is only born in the same PR as the implementation, because a knob without a consumer is
+event without a consumer (anti-pattern 3).
 
 ## Gatilho
 
-Implementar quando o p95 do último checkpoint por contato passar de **2.500 caracteres**. A
-medição, só leitura, roda na instalação e não depende de quem lê este arquivo lembrar o número:
+Implement when the p95 of the last checkpoint per contact exceeds **2,500 characters**. THE
+measurement, read-only, runs on installation and it does not depend on whoever reads this file to remember the number:
 
-Por `seq`, não por `created_at`: `created_at` pode empatar, e `seq` é a ordem que o agente usa
-para ler o último checkpoint (`latestCheckpoint`, `lib/agent-engine/agent/inbound-turn.ts`).
+By `seq`, not by `created_at`: `created_at` can draw, and `seq` is the order the agent uses
+to read the last checkpoint (`latestCheckpoint`, `lib/agent-engine/agent/inbound-turn.ts`).
 
 ```sql
 with u as (
@@ -28,15 +28,15 @@ with u as (
 select percentile_cont(0.95) within group (order by l) from u;
 ```
 
-## Desenho (quando o gatilho disparar)
+## Design (when the trigger fires)
 
-- Um pedido extra ao modelo barato, **só** quando o resumo passa do teto, no fechamento do
+- An extra order for the cheap model, **only** when the summary goes beyond the ceiling, at the close of the
   turno (`fecharOTurno`, `lib/agent-engine/agent/abertura/checkpoint.ts`).
-- A versão condensada só é aceita se parsear, ficar menor e **preservar todo token com dígito**
-  (data, valor, telefone, número de pedido). Falhou qualquer um, fica o original.
-- `commitments`, `objections`, `next_action` e `declaracao` nunca são trocados: só o
+- The condensed version is only accepted if parsed, made smaller and **preserves all tokens with digits**
+(date, value, telephone, order number). Either one fails, the original remains.
+- `commitments`, `objections`, `next_action` and `declaracao` are never exchanged: only the
   `rolling_summary`.
-- Teste de fechamento do turno: resumo acima do teto sai menor com os dígitos intactos; resumo
-  condensado que perde um dígito é recusado e o original fica.
-- O knob `ROLLING_SUMMARY_MAX_TOKENS` nasce DESLIGADO, e desligado o fechamento é byte a byte o
-  de hoje.
+- Turn closing test: summary above the ceiling comes out smaller with the digits intact; summary
+condensate that misses a digit is rejected and the original remains.
+- The `ROLLING_SUMMARY_MAX_TOKENS` knob is turned OFF, and when closed, closing is byte by byte.
+today.

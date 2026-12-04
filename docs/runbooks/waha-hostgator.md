@@ -1,44 +1,44 @@
 ---
-title: Runbook — WAHA em produção (VPS Hostgator)
-status: canônico
+title: Runbook — WAHA in production (VPS Hostgator)
+status: canonical
 last_review: 2026-09-17
 owner: Rafael Melgaço
 ---
 
-# Runbook — WAHA em produção (VPS Hostgator)
+# Runbook — WAHA in production (VPS Hostgator)
 
-> Guia passo-a-passo pra subir, operar e recuperar a instância WAHA Plus em produção sobre VPS Hostgator. Hostgator é parceiro comercial; este runbook substitui qualquer doc histórico que mencionasse Hetzner.
+> Step-by-step guide to upload, operate and recover the WAHA Plus instance in production on VPS Hostgator. Hostgator is a business partner; this runbook supersedes any historical docs that mentioned Hetzner.
 
 ---
 
-## 1. Especificações alvo
+## 1. Target specifications
 
-| Item | Valor recomendado | Notas |
+| Item | Recommended value | Notes |
 |---|---|---|
-| Plano Hostgator | **VPS Turing** (ou superior) | Cartesius (1 vCPU/2GB) é insuficiente — puppeteer/baileys + 5+ sessões saturam. |
-| OS | Ubuntu 22.04 LTS ou 24.04 LTS | NOWEB engine testado em ambos. CentOS funciona mas docs do compose pressupõem Debian-family. |
-| CPU/RAM | mín. 2 vCPU / 4 GB RAM | NOWEB usa ~150 MB por sessão; +overhead Node ~300 MB. |
-| Disco | mín. 80 GB SSD | Mídia inline mínima (vai pro Supabase Storage), mas `.sessions` cresce com histórico WhatsApp Web. |
-| Datacenter | São Paulo (default Hostgator BR) | Latência <30ms pro Meta SP — relevante pra anti-banimento e UX de QR. |
-| IP público | Estático (incluso no plano) | Necessário pra DNS A record + egress allowlist. |
+| Plan Hostgator | **VPS Turing** (or higher) | Cartesius (1 vCPU/2GB) is insufficient — puppeteer/baileys + 5+ sessions saturate. |
+| OS | Ubuntu 22.04 LTS or 24.04 LTS | NOWEB engine tested on both. CentOS works but compose docs assume Debian-family. |
+| CPU/RAM | min. 2 vCPU / 4 GB RAM | NOWEB uses ~150 MB per session; +Node overhead ~300 MB. |
+| Disc | min. 80GB SSD | Minimal inline media (goes to Supabase Storage), but `.sessions` grows with WhatsApp Web history. |
+| Datacenter | São Paulo (default Hostgator BR) | Latency <30ms for Meta SP — relevant for anti-ban and QR UX. |
+| Public IP | Static (included in the plan) | Required for DNS A record + egress allowlist. |
 
-> **Sem parceria com Hostgator?** Substitua por Hetzner CX22 (~$5/mês, datacenter EU) ou DigitalOcean Droplet 4GB (~$24/mês). Tudo neste runbook funciona idêntico — só não terá a vantagem de latência BR.
+> **No partnership with Hostgator?** Replace with Hetzner CX22 (~$5/month, EU datacenter) or DigitalOcean Droplet 4GB (~$24/month). Everything in this runbook works identically — you just won't have the BR latency advantage.
 
 ---
 
-## 2. Pré-requisitos
+## 2. Prerequisites
 
 1. Acesso SSH ao VPS (Hostgator entrega via cPanel ou root SSH; preferir SSH-only).
-2. Domínio com DNS gerenciado em Cloudflare (ou outro provider) — ex.: `waha.deskcomm.com.br`.
-3. Conta Backblaze B2 com bucket `deskcomm-waha-backup` (R$0,06/GB/mês ≈ $0.005/GB).
-4. Licença ativa **WAHA Plus** (`https://waha.devlike.pro` — ~$30/mês).
-5. Uma instalação do CRM já de pé, com `WAHA_API_BASE_URL`, `WAHA_API_KEY`, `WAHA_WEBHOOK_BASE_URL` e `WAHA_HMAC_SECRET` no `.env` dela (ainda apontando pra dev — atualizamos no fim).
+2. Domain with DNS managed at Cloudflare (or another provider) — e.g.: `waha.deskcomm.com.br`.
+3. Backblaze B2 account with bucket `deskcomm-waha-backup` (R$0.06/GB/month ≈ $0.005/GB).
+4. Active license **WAHA Plus** (`https://waha.devlike.pro` — ~$30/month).
+5. A CRM installation already standing, with `WAHA_API_BASE_URL`, `WAHA_API_KEY`, `WAHA_WEBHOOK_BASE_URL` and `WAHA_HMAC_SECRET` in its `.env` (still pointing to dev — we update at the end).
 
 ---
 
-## 3. Bootstrap inicial do VPS
+## 3. VPS Starter Bootstrap
 
-### 3.1 Acessar e endurecer SSH
+### 3.1 Access and harden SSH
 
 ```bash
 ssh -p 22022 root@<IP_DO_VPS>
@@ -57,9 +57,9 @@ sed -i 's/#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
 systemctl reload sshd
 ```
 
-A partir daqui: `ssh -p 22022 deskcomm@<IP>` + `sudo` para tudo.
+From here on: `ssh -p 22022 deskcomm@<IP>` + `sudo` for everything.
 
-### 3.2 Instalar dependências
+### 3.2 Install dependencies
 
 ```bash
 sudo apt-get update && sudo apt-get upgrade -y
@@ -104,23 +104,23 @@ sudo systemctl restart fail2ban
 
 ## 4. DNS + TLS
 
-No Cloudflare (ou seu DNS provider):
+On Cloudflare (or your DNS provider):
 
-- `waha.deskcomm.com.br` → A record → IP do VPS Hostgator
-- Proxy = **DNS only** (cinza). Cloudflare Proxy (laranja) interfere em SSE/WebSocket que o WAHA usa.
+- `waha.deskcomm.com.br` → A record → VPS IP Hostgator
+- Proxy = **DNS only** (gray). Cloudflare Proxy (orange) interferes with the SSE/WebSocket connections WAHA uses.
 
 ```bash
 sudo certbot --nginx -d waha.deskcomm.com.br \
   --non-interactive --agree-tos -m ops@deskcomm.com.br
 ```
 
-Certbot já injeta SSL no `/etc/nginx/sites-available/default`.
+Certbot already injects SSL into `/etc/nginx/sites-available/default`.
 
 ---
 
-## 5. Deploy do WAHA
+## 5. WAHA Deploy
 
-### 5.1 Estrutura
+### 5.1 Structure
 
 ```bash
 sudo mkdir -p /opt/deskcomm-waha
@@ -128,7 +128,7 @@ sudo chown deskcomm:deskcomm /opt/deskcomm-waha
 cd /opt/deskcomm-waha
 ```
 
-Copiar (via `scp` ou `git clone`) o `docker-compose.yml` do repo (raiz do DeskcommCRM). Ajustes obrigatórios pra prod:
+Copy (via `scp` or `git clone`) the `docker-compose.yml` of the repo (root of DeskcommCRM). Mandatory adjustments for the product:
 
 ```yaml
 services:
@@ -144,9 +144,9 @@ services:
       WAHA_DASHBOARD_ENABLED: "false"                     # sem dashboard em prod
 ```
 
-> **Pin de digest**: rode `docker pull devlikeapro/waha-plus:latest && docker inspect ... | jq -r '.[0].RepoDigests[0]'` e cole. Cada upgrade vira PR explícito (a gente já comeu uma migração silenciosa de env var nesse repo).
+> **Digest Pin**: run `docker pull devlikeapro/waha-plus:latest && docker inspect ... | jq -r '.[0].RepoDigests[0]'` and paste. Each upgrade becomes an explicit PR (we have already done a silent env var migration in this repo).
 
-### 5.2 .env de produção
+### 5.2 production .env
 
 `/opt/deskcomm-waha/.env` (chmod 600):
 
@@ -156,11 +156,11 @@ WAHA_WEBHOOK_URL=https://<dominio-da-sua-instalacao-do-crm>/api/v1/webhooks/waha
 WAHA_HMAC_SECRET=<32 bytes random distinto da api key>
 ```
 
-> **Rota com token, não a global.** A rota global (`/api/v1/webhooks/waha`, sem token)
-> só atende a rede interna da stack do CRM e responde 404 a quem chega pelo domínio.
-> WAHA em outro servidor entrega pela rota do canal: o `<token-do-canal>` é a coluna
-> `webhook_path_token` da linha do canal em `channel_sessions`. É uma URL por canal —
-> com mais de um número no mesmo WAHA, cada sessão precisa do seu webhook.
+> **Tokened route, not the global one.** The global route (`/api/v1/webhooks/waha`, no token)
+> only serves the CRM stack's internal network and responds 404 to anyone arriving via the domain.
+> WAHA on another server delivers via the channel route: the `<token-do-canal>` is the column
+> `webhook_path_token` of the channel line at `channel_sessions`. It's one URL per channel —
+> with more than one number in the same WAHA, each session needs its own webhook.
 
 ```bash
 chmod 600 /opt/deskcomm-waha/.env
@@ -221,14 +221,14 @@ server {
 }
 ```
 
-`/etc/nginx/conf.d/crm-egress-allowlist.conf` — o IP público do servidor onde o CRM roda:
+`/etc/nginx/conf.d/crm-egress-allowlist.conf` — the public IP of the server where the CRM runs:
 
 ```bash
 echo "allow <IP_DO_SERVIDOR_DO_CRM>;" | sudo tee /etc/nginx/conf.d/crm-egress-allowlist.conf
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-> É um endereço só, escrito à mão: não há lista para sincronizar nem cron para manter. Quem o muda é você, ao mover o CRM de servidor — quando isso acontecer, reescreva este arquivo e recarregue o Nginx. Para descobrir o IP de saída, rode de dentro do próprio servidor do CRM: `curl -s https://ifconfig.me`.
+> It's a single address, written by hand: there is no list to synchronize or cron to maintain. You are the one who changes it, when moving the CRM server — when this happens, rewrite this file and reload Nginx. To find out the outgoing IP, run it from within the CRM server itself: `curl -s https://ifconfig.me`.
 
 ```bash
 sudo ln -s /etc/nginx/sites-available/waha /etc/nginx/sites-enabled/waha
@@ -238,7 +238,7 @@ curl -I https://waha.deskcomm.com.br/api/health    # 401 esperado sem header
 
 ---
 
-## 7. Backup com restic + Backblaze B2
+## 7. Backup with restic + Backblaze B2
 
 ### 7.1 Setup
 
@@ -255,7 +255,7 @@ source /opt/deskcomm-waha/backup.env
 restic init    # uma vez só
 ```
 
-### 7.2 Cron diário (3am)
+### 7.2 Daily Cron (3am)
 
 `/etc/cron.d/waha-backup`:
 
@@ -263,7 +263,7 @@ restic init    # uma vez só
 0 3 * * * deskcomm . /opt/deskcomm-waha/backup.env && restic backup /var/lib/docker/volumes/deskcomm-waha_waha-data --tag daily && restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
 ```
 
-### 7.3 Restore drill (rodar mensal)
+### 7.3 Restore drill (run monthly)
 
 ```bash
 # em VPS de teste:
@@ -275,7 +275,7 @@ docker compose up -d
 # verificar que sessões voltaram sem precisar re-parear
 ```
 
-Nunca confie em backup que você não testou restaurando.
+Never trust a backup that you haven't tested restoring.
 
 ---
 
@@ -283,7 +283,7 @@ Nunca confie em backup que você não testou restaurando.
 
 ### 8.1 Healthcheck externo
 
-UptimeRobot (free tier, 5min) apontando pra `https://waha.deskcomm.com.br/ping` (rota pública sem auth). Alerta → email + WhatsApp via webhook do próprio app.
+UptimeRobot (free tier, 5min) pointing to `https://waha.deskcomm.com.br/ping` (public route without auth). Alert → email + WhatsApp via the app's own webhook.
 
 ### 8.2 Watchdog local
 
@@ -307,15 +307,15 @@ sudo chmod +x /usr/local/bin/waha-watchdog.sh
 echo "*/1 * * * * deskcomm /usr/local/bin/waha-watchdog.sh" | sudo tee /etc/cron.d/waha-watchdog
 ```
 
-### 8.3 Log shipping (opcional Fase 2)
+### 8.3 Log shipping (optional Phase 2)
 
-Better Stack ou Datadog Agent → `docker logs deskcomm-waha`. Sem isso, logs ficam só locais e somem em rotação.
+Better Stack or Datadog Agent → `docker logs deskcomm-waha`. Without this, logs remain local and disappear in rotation.
 
 ---
 
-## 9. Apontar o CRM para este WAHA
+## 9. Point the CRM to this WAHA
 
-As variáveis do CRM vivem no `.env` da instalação dele — não num painel. Edite lá:
+CRM variables live in the `.env` of your CRM installation — not in a dashboard. Edit there:
 
 ```
 WAHA_API_BASE_URL=https://waha.deskcomm.com.br
@@ -324,68 +324,68 @@ WAHA_WEBHOOK_BASE_URL=http://app:3000
 WAHA_HMAC_SECRET=<mesmo do VPS>
 ```
 
-Env var é lida no boot: editar o `.env` não muda nada até os contêineres serem recriados.
+Env var is read at boot: editing `.env` doesn't change anything until the containers are recreated.
 
-Não tente descobrir quais são eles com um `grep env_file`: esse grep não enxerga o
-serviço `waha` do compose, que recebe `WAHA_HMAC_SECRET` por
-interpolação (`${...}` dentro do bloco `environment:`), sem `env_file` nenhum — a
-resposta sai incompleta com cara de completa.
+Don't try to find out what they are with `grep env_file`: this grep doesn't see the
+compose service `waha`, which receives `WAHA_HMAC_SECRET` for
+interpolation (`${...}` within the block `environment:`), without `env_file` none — the
+The answer appears incomplete and appears complete.
 
-Numa instalação real, quem recria tudo é `bash hostgator-setup-kit/update.sh`: ele roda
-o `up -d` sem nomear serviço. Subindo à mão, o comando está em [`deploy.md`](deploy.md) —
-numa VPS com proxy reverso próprio o `up -d` precisa dos **dois** arquivos de compose,
-senão o domínio passa a responder 404.
+In a real installation, the one who recreates everything is `bash hostgator-setup-kit/update.sh`: it runs
+o `up -d` without naming service. Going up by hand, the command is in [`deploy.md`](deploy.md) —
+on a VPS with its own reverse proxy, `up -d` needs **two** compose files,
+otherwise the domain will respond 404.
 
 ---
 
-## 10. Checklist final pré-go-live
+## 10. Final pre-go-live checklist
 
 - [ ] Digest pinado em `docker-compose.yml` (zero `:latest`)
 - [ ] `WAHA_DASHBOARD_ENABLED=false`
-- [ ] UFW ativo, só 22/80/443
+- [ ] UFW active, only 22/80/443
 - [ ] SSH password disabled, root login disabled
-- [ ] fail2ban com jails de SSH + nginx-http-auth
-- [ ] Egress allowlist Nginx com o IP do servidor do CRM
-- [ ] TLS válido (testar `https://www.ssllabs.com/ssltest/` ≥ A)
-- [ ] Backup `restic` rodando + restore drill executado uma vez
+- [ ] fail2ban with SSH jails + nginx-http-auth
+- [ ] Egress allowlist Nginx with CRM server IP
+- [ ] Valid TLS (test `https://www.ssllabs.com/ssltest/` ≥ A)
+- [ ] Backup `restic` running + restore drill run once
 - [ ] UptimeRobot configurado
-- [ ] Watchdog cron de 1min ativo
+- [ ] 1min watchdog cron active
 - [ ] Sentry release tagging do app capturando erros do `lib/waha/client`
-- [ ] `.env` do CRM apontando pro domínio público do WAHA
-- [ ] Webhook entrante funcionando (mensagem de teste WhatsApp → aparece na Inbox)
-- [ ] API key WAHA documentada em 1Password com data de rotação +90d
+- [ ] `.env` from the CRM pointing to the public domain from WAHA
+- [ ] Incoming Webhook working (test message WhatsApp → appears in Inbox)
+- [ ] API key WAHA documented in 1Password with rotation date +90d
 
 ---
 
-## 11. Diferenças operacionais Hostgator vs cloud-native (Hetzner/DO)
+## 11. Operational differences Hostgator vs cloud-native (Hetzner/DO)
 
-| Aspecto | Hostgator | Hetzner / DO |
+| Appearance | Hostgator | Hetzner / DO |
 |---|---|---|
-| Volume snapshots nativos | ❌ não tem | ✅ tem |
-| Latência pro Meta BR | ✅ <30ms (SP) | ⚠️ 150-200ms (EU) ou 80ms (NYC) |
-| Custo (mín. 2 vCPU/4GB) | R$140/mês (~$28) | $5-10/mês |
-| Painel | cPanel/WHM (web GUI) | Console + API |
-| Provisionamento via API | ❌ limitado | ✅ Terraform-friendly |
-| Suporte 24x7 PT-BR | ✅ incluso | ⚠️ EN-only, ticket lento |
+| Native volume snapshots | ❌ doesn't have | ✅ has |
+| Latency for Meta BR | ✅ <30ms (SP) | ⚠️ 150-200ms (EU) or 80ms (NYC) |
+| Cost (min. 2 vCPU/4GB) | R$140/month (~$28) | $5-10/month |
+| Panel | cPanel/WHM (web GUI) | Console + API |
+| Provisioning via API | ❌ limited | ✅ Terraform-friendly |
+| 24x7 PT-BR Support | ✅ included | ⚠️ EN-only, slow ticket |
 
-**Conclusão**: Hostgator paga prêmio pela parceria + suporte BR + datacenter SP. Pra MVP/scale-out até ~50 tenants é OK; acima disso, considerar diversificação (instância secundária Hetzner como DR cross-region).
+**Conclusion**: Hostgator pays premium for partnership + BR support + SP datacenter. For MVP/scale-out up to ~50 tenants is OK; Above that, consider diversification (Hetzner secondary instance as cross-region DR).
 
 ---
 
-## 12. Troubleshooting rápido
+## 12. Quick troubleshooting
 
-| Sintoma | Diagnóstico | Fix |
+| Symptom | Diagnosis | Fix |
 |---|---|---|
-| App recebe 401 do WAHA | Env var `WAHA_API_KEY` desalinhada (`.env` do CRM vs `.env` do WAHA) | Confirmar plaintext idêntico nos dois lados |
-| WAHA cria session mas não inicia | `start: true` ignorado em algumas versões | Chamar `POST /api/sessions/:name/start` explicitamente |
-| Webhook não chega | Nginx allowlist bloqueando, ou Cloudflare Proxy ON | `tail -f /var/log/nginx/access.log` + desligar proxy CF |
-| QR expira sempre | RTT alto, ou clock drift no VPS | `timedatectl set-ntp true`, conferir RTT pro `web.whatsapp.com` |
-| Container OOMKilled | Sessões demais pro plano | Upgrade Hostgator pra plano superior, ou particionar tenants em VPS secundário |
-| Session WORKING mas mensagens não saem | Daily limit atingido, ou janela horária | Conferir `channel_sessions.daily_message_limit` + `lib/waha/throttle` |
+| App receives 401 from WAHA | Env var `WAHA_API_KEY` misaligned (`.env` from CRM vs `.env` from WAHA) | Confirm identical plaintext on both sides |
+| WAHA creates session but does not start | `start: true` ignored in some versions | Call `POST /api/sessions/:name/start` explicitly |
+| Webhook not enough | Nginx allowlist blocking, or Cloudflare Proxy ON | `tail -f /var/log/nginx/access.log` + turn off CF proxy |
+| QR always expires | High RTT, or clock drift on the VPS | `timedatectl set-ntp true`, check RTT to `web.whatsapp.com` |
+| Container OOMKilled | Too many sessions for the plan | Upgrade Hostgator to a higher plan, or partition tenants on secondary VPS |
+| Session WORKING but messages don't go out | Daily limit reached, or hourly window | Check `channel_sessions.daily_message_limit` + `lib/waha/throttle` |
 
 ---
 
-## 13. Histórico de decisão
+## 13. Decision history
 
-- **2026-09-17** — O passo 9 deixou de mandar editar env var em painel de hospedagem: o CRM é self-host, e as variáveis dele vivem no `.env` da instalação. A allowlist de egress do Nginx passou a liberar o IP do servidor onde o CRM roda, no lugar dos ranges da plataforma — que eram atualizados por cron diário e sobrescreveriam qualquer ajuste manual.
-- **2026-05-04** — Trocamos referências Hetzner→Hostgator nos docs por parceria comercial existente. Custo subiu (~$5 → ~$28) mas latência BR melhora pareamento e suporte ticketing fica em PT-BR. Hetzner mantido como plano B documentado em §1.
+- **2026-09-17** — Step 9 no longer requires editing env var in the hosting panel: the CRM is self-hosted, and its variables live in `.env` of the installation. The Nginx egress allowlist started to release the IP of the server where the CRM runs, instead of the platform's ranges — which were updated by daily cron and would override any manual adjustments.
+- **2026-05-04** — We exchanged Hetzner→Hostgator references in the docs for existing business partnership. Cost went up (~$5 → ~$28) but BR latency improves pairing and ticketing support stays in PT-BR. Hetzner maintained as plan B documented in §1.

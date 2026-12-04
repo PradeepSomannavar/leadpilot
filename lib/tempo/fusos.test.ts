@@ -2,31 +2,26 @@ import { describe, expect, it } from "vitest";
 
 import { FUSO_PADRAO, fusoUtilizavel, fusoValido } from "./fusos";
 
-describe("o fuso utilizável", () => {
-  it("a escolha da PESSOA vence a da organização", () => {
+describe("Usable timezone", () => {
+  it("PERSON preference overrides organization preference", () => {
     expect(fusoUtilizavel("America/Manaus", "America/Sao_Paulo")).toBe("America/Manaus");
   });
 
-  it("sem escolha da pessoa, vale a da organização — e não o padrão", () => {
-    // O caso que motivou a escada: `user_metadata.timezone` é nulo em quem
-    // nunca abriu Configurações › Perfil, que é quase todo mundo.
+  it("Without person preference, uses organization rather than default", () => {
     expect(fusoUtilizavel(null, "America/Manaus")).toBe("America/Manaus");
     expect(fusoUtilizavel(undefined, "Europe/Lisbon")).toBe("Europe/Lisbon");
   });
 
-  it("pula o que o Intl recusa em vez de lançar — o campo não é validado por ninguém", () => {
-    // `organizations.timezone` é `z.string().max(64)` sem `refine`: "São Paulo"
-    // com acento e espaço é um valor que alguém realmente digita.
+  it("Skips Intl-rejected timezones without throwing because input is unvalidated", () => {
     expect(fusoValido("São Paulo")).toBe(false);
     expect(fusoUtilizavel("São Paulo", "America/Manaus")).toBe("America/Manaus");
   });
 
-  it("vazio e espaço em branco não contam como escolha", () => {
+  it("Empty and whitespace-only values are not selections", () => {
     expect(fusoUtilizavel("", "   ", "America/Manaus")).toBe("America/Manaus");
   });
 
-  it("sem nenhum candidato utilizável, cai no padrão do produto — nunca em UTC", () => {
-    // UTC daria três horas de erro numa instalação brasileira, calado.
+  it("Without usable candidates, falls back to product default, never UTC", () => {
     expect(fusoUtilizavel(null, "São Paulo", "")).toBe(FUSO_PADRAO);
     expect(fusoUtilizavel()).toBe(FUSO_PADRAO);
   });

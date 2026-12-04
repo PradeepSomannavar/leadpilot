@@ -1,7 +1,4 @@
-/**
- * Derivação de VÍDEO (Onda 3.1). ffmpeg extrai a faixa de áudio (→ transcrição)
- * e N frames (→ descrição por visão);
- */
+
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,15 +6,12 @@ import { join } from "node:path";
 
 import type { TranscriptionProvider } from "@/lib/messaging/media/transcription";
 
-/** Nº de frames amostrados do vídeo (distribuídos ao longo da duração). */
+
 const FRAME_COUNT = 4;
-/** Teto de segurança p/ o vídeo processado (evita ffmpeg travar em arquivo gigante). */
+
 const FRAME_SCALE = "512:-1";
 
-/**
- * Só os contêineres de vídeo que chegam pelos canais, lidos só do arquivo local:
- * o ffmpeg não adivinha o formato de entrada.
- */
+
 export const ENTRADA_DE_VIDEO = [
   "-protocol_whitelist", "file",
   "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm",
@@ -26,7 +20,7 @@ export const ENTRADA_DE_VIDEO = [
 export interface VideoDeriveDeps {
   transcriber: TranscriptionProvider;
   describeImage(buffer: Buffer, mime: string): Promise<string>;
-  /** Executa ffmpeg com os args dados no cwd; rejeita em exit != 0. Injetável p/ teste. */
+
   runFfmpeg?: (args: string[], cwd: string) => Promise<void>;
 }
 
@@ -45,17 +39,14 @@ function defaultRunFfmpeg(args: string[], cwd: string): Promise<void> {
   });
 }
 
-/**
- * Deriva texto de um vídeo: transcrição do áudio + descrições de frames.
- * Best-effort por trilha:
- */
+
 export async function deriveVideoText(buffer: Buffer, deps: VideoDeriveDeps): Promise<string> {
   const run = deps.runFfmpeg ?? defaultRunFfmpeg;
   const dir = await mkdtemp(join(tmpdir(), "vid-derive-"));
   try {
     await writeFile(join(dir, "in.mp4"), buffer);
 
-    // 1) faixa de áudio → ogg/opus mono 16k (ideal p/ Whisper). Pode falhar se sem áudio.
+
     let transcript = "";
     try {
       await run([...ENTRADA_DE_VIDEO, "-i", "in.mp4", "-vn", "-ac", "1", "-ar", "16000", "-c:a", "libopus", "audio.ogg"], dir);
@@ -65,7 +56,7 @@ export async function deriveVideoText(buffer: Buffer, deps: VideoDeriveDeps): Pr
       transcript = "";
     }
 
-    // 2) N frames distribuídos ao longo do vídeo → jpg.
+
     let frameDescriptions: string[] = [];
     try {
       await run(

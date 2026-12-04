@@ -6,8 +6,7 @@ import { renderTemplateBody } from "@/lib/channels/meta/render-template";
 
 const mutate = vi.fn();
 
-/** Cabeçalho `{{1}}` e corpo `{{1}}`: mesma `key`, endereço diferente. */
-const COMPONENTES_PROMO = [
+const COMPONENTS_PROMO = [
   { type: "HEADER", format: "TEXT", text: "Olá {{1}}" },
   { type: "BODY", text: "Seu cupom {{1}} vale até {{2}}." },
   { type: "FOOTER", text: "Mensagem automática." },
@@ -20,7 +19,6 @@ const COMPONENTES_PROMO = [
   },
 ];
 
-/** Um slot por endereço — a MESMA lista que a rota entrega à tela. */
 const SLOTS_PROMO = [
   { key: "1", expects: "text", onde: "header", valueKey: "header:1" },
   { key: "1", expects: "text", onde: "corpo", valueKey: "1" },
@@ -28,21 +26,21 @@ const SLOTS_PROMO = [
   { key: "1", expects: "url_suffix", onde: "botão 2 (url)", valueKey: "button1:1" },
 ];
 
-const COMPONENTES_AVISO = [
+const COMPONENTS_NOTICE = [
   { type: "HEADER", format: "IMAGE" },
   { type: "BODY", text: "Aviso automático." },
   { type: "FOOTER", text: "Equipe comercial" },
   { type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: "Got it" }] },
 ];
 
-const MODELOS = [
+const TEMPLATES = [
   {
     name: "promo_oferta",
     language: "pt_BR",
     status: "APPROVED",
     slots: SLOTS_PROMO,
     savedValues: {},
-    components: COMPONENTES_PROMO,
+    components: COMPONENTS_PROMO,
   },
   {
     name: "aviso_debriefing_adv",
@@ -50,13 +48,13 @@ const MODELOS = [
     status: "APPROVED",
     slots: [{ key: "1", expects: "image", onde: "header", valueKey: "header:1" }],
     savedValues: {},
-    components: COMPONENTES_AVISO,
+    components: COMPONENTS_NOTICE,
   },
 ];
 
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
-  useQuery: () => ({ data: { data: { templates: MODELOS } } }),
+  useQuery: () => ({ data: { data: { templates: TEMPLATES } } }),
 }));
 
 vi.mock("@/hooks/inbox/useSendMessage", () => ({
@@ -65,8 +63,6 @@ vi.mock("@/hooks/inbox/useSendMessage", () => ({
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-// A fonte é rótulo neutro (`templates-fonte`): a cerca `lint:channels` proíbe
-// nomear canal fora de `lib/channels/`, então o teste mocka a resolução.
 vi.mock("@/lib/channels/templates-fonte", () => ({
   fonteDeTemplates: () => "oficial",
   rotaDeTemplates: () => "/api/v1/channels/templates",
@@ -74,7 +70,7 @@ vi.mock("@/lib/channels/templates-fonte", () => ({
 
 import { JanelaFechadaAviso } from "./JanelaFechadaAviso";
 
-function montar() {
+function mount() {
   return render(
     <JanelaFechadaAviso
       conversationId="c1"
@@ -85,36 +81,33 @@ function montar() {
 }
 
 const PROMO = "promo_oferta|pt_BR";
-const AVISO = "aviso_debriefing_adv|pt_BR";
+const NOTICE = "aviso_debriefing_adv|pt_BR";
 
-async function escolher(user: ReturnType<typeof userEvent.setup>, valor: string) {
-  await user.selectOptions(screen.getByRole("combobox"), valor);
+async function choose(user: ReturnType<typeof userEvent.setup>, value: string) {
+  await user.selectOptions(screen.getByRole("combobox"), value);
 }
 
-/** O texto da prévia, no que ela declara ser a mensagem. */
-function caixaDaPrevia(): HTMLElement {
+function boxOfPreview(): HTMLElement {
   return screen.getByTestId("previa-modelo");
 }
 
-describe("prévia em tempo real do modelo na janela fechada", () => {
+describe("Real-time template preview in a closed window", () => {
   beforeEach(() => {
     mutate.mockClear();
   });
 
-  it("sem modelo escolhido não há prévia — nada a mostrar ainda", async () => {
-    montar();
+  it("Without a selected template, no preview appears — nothing to show yet", async () => {
+    mount();
     expect(screen.queryByTestId("previa-modelo")).toBeNull();
   });
 
-  it("ao selecionar, a prévia mostra a mensagem COMPLETA: cabeçalho, corpo, rodapé e botões", async () => {
+  it("Selecting shows the COMPLETE message preview: header, body, footer and buttons", async () => {
     const user = userEvent.setup();
-    montar();
-    await escolher(user, PROMO);
+    mount();
+    await choose(user, PROMO);
 
-    const previa = caixaDaPrevia();
-    expect(previa).toBeInTheDocument();
-    // Cada pedaço na sua place — um só bloco de texto não prova que os quatro
-    // componentes foram lidos.
+    const preview = boxOfPreview();
+    expect(preview).toBeInTheDocument();
     expect(screen.getByTestId("previa-cabecalho")).toHaveTextContent("Olá");
     expect(screen.getByTestId("previa-corpo")).toHaveTextContent(
       "Seu cupom {{1}} vale até {{2}}.",
@@ -124,35 +117,29 @@ describe("prévia em tempo real do modelo na janela fechada", () => {
     expect(screen.getByTestId("previa-botoes")).toHaveTextContent("Ver oferta");
   });
 
-  it("conforme digita, cada {{n}} vira o valor na hora e o que falta continua destacado", async () => {
+  it("While typing, every {{n}} immediately becomes its value and missing values remain highlighted", async () => {
     const user = userEvent.setup();
-    montar();
-    await escolher(user, PROMO);
+    mount();
+    await choose(user, PROMO);
 
-    // Antes de digitar, TODO placeholder está lá — e destacado, não sumido.
     expect(screen.getByTestId("previa-corpo")).toHaveTextContent("{{1}}");
     expect(screen.getAllByTestId("parametro-em-falta").length).toBeGreaterThan(0);
 
     await user.type(screen.getByLabelText("corpo — {{1}}"), "R$20");
 
     expect(screen.getByTestId("previa-corpo")).toHaveTextContent("Seu cupom R$20 vale até {{2}}.");
-    // O que ainda falta continua visível como `{{2}}`, e continua marcado.
-    const falta = screen.getAllByTestId("parametro-em-falta").map((n) => n.textContent);
-    expect(falta).toContain("{{2}}");
-    // Os OUTROS `{{1}}` — do cabeçalho e do sufixo do botão — continuam
-    // faltando: mesma `key`, endereço diferente, e cada um avisa por si.
+    const missing = screen.getAllByTestId("parametro-em-falta").map((n) => n.textContent);
+    expect(missing).toContain("{{2}}");
     expect(screen.getByTestId("previa-corpo").textContent).not.toContain("{{1}}");
     expect(screen.getByTestId("previa-cabecalho").textContent).toContain("{{1}}");
     expect(screen.getByTestId("previa-botoes").textContent).toContain("{{1}}");
   });
 
-  it("cabeçalho de mídia desenha a imagem do link informado", async () => {
+  it("A media header renders the image from the provided link", async () => {
     const user = userEvent.setup();
-    montar();
-    await escolher(user, AVISO);
+    mount();
+    await choose(user, NOTICE);
 
-    // Sem link não há o que desenhar — e dizer isso é melhor que um retângulo
-    // de imagem quebrada.
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.getByTestId("previa-midia")).toHaveTextContent(/link/i);
 
@@ -162,55 +149,52 @@ describe("prévia em tempo real do modelo na janela fechada", () => {
     expect(img).toHaveAttribute("src", "https://exemplo.com/capa.jpg");
   });
 
-  it("envio desabilitado enquanto houver campo obrigatório vazio", async () => {
+  it("Sending is disabled while any required field is empty", async () => {
     const user = userEvent.setup();
-    montar();
-    await escolher(user, PROMO);
+    mount();
+    await choose(user, PROMO);
 
     expect(screen.getByRole("button", { name: /Send template/ })).toBeDisabled();
     expect(mutate).not.toHaveBeenCalled();
   });
 
-  it("⭐ a prévia sai da MESMA função que monta o texto do envio — nunca divergem", async () => {
+  it("⭐ The preview uses the SAME function as send text — they never diverge", async () => {
     const user = userEvent.setup();
-    montar();
-    await escolher(user, PROMO);
+    mount();
+    await choose(user, PROMO);
 
     await user.type(screen.getByLabelText("header — {{1}}"), "Ana");
     await user.type(screen.getByLabelText("corpo — {{1}}"), "R$20");
     await user.type(screen.getByLabelText("corpo — {{2}}"), "30/11");
     await user.type(screen.getByLabelText(/URL suffix/), "black-friday");
 
-    const botao = screen.getByRole("button", { name: /Send template/ });
-    expect(botao).toBeEnabled();
-    await user.click(botao);
+    const button = screen.getByRole("button", { name: /Send template/ });
+    expect(button).toBeEnabled();
+    await user.click(button);
 
     expect(mutate).toHaveBeenCalledTimes(1);
-    const enviado = mutate.mock.calls[0]![0] as {
+    const sent = mutate.mock.calls[0]![0] as {
       template_values: Record<string, string>;
     };
-    // Endereços diferentes, mesmo `key`: cabeçalho e corpo não podem trocar de valor.
-    expect(enviado.template_values).toEqual({
+    expect(sent.template_values).toEqual({
       "header:1": "Ana",
       "1": "R$20",
       "2": "30/11",
       "button1:1": "black-friday",
     });
 
-    const textoDoEnvio = renderTemplateBody(
-      COMPONENTES_PROMO,
-      enviado.template_values,
+    const textOfSending = renderTemplateBody(
+      COMPONENTS_PROMO,
+      sent.template_values,
       { name: "promo_oferta", language: "pt_BR" },
     );
-    expect(textoDoEnvio).toBe("Olá Ana\n\nSeu cupom R$20 vale até 30/11.");
+    expect(textOfSending).toBe("Olá Ana\n\nSeu cupom R$20 vale até 30/11.");
 
-    const previa = caixaDaPrevia().textContent ?? "";
-    for (const parte of textoDoEnvio.split("\n\n")) {
-      expect(previa).toContain(parte);
+    const previewLocal = boxOfPreview().textContent ?? "";
+    for (const part of textOfSending.split("\n\n")) {
+      expect(previewLocal).toContain(part);
     }
-    // E a parte que o envio NÃO leva (rodapé e botões) está na prévia, porque a
-    // prévia promete a mensagem inteira — só a substituição é que é compartilhada.
-    expect(previa).toContain("Mensagem automática.");
-    expect(previa).toContain("https://loja.exemplo/oferta-black-friday");
+    expect(previewLocal).toContain("Mensagem automática.");
+    expect(previewLocal).toContain("https://loja.exemplo/oferta-black-friday");
   });
 });

@@ -1,7 +1,3 @@
-/**
- * Desliga do transporte TODOS os canais de uma organização que vai deixar de
- * existir — o par da conexão, visto pela exclusão de tenant …
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { CHANNEL_PROVIDER_WAHA } from "@/lib/channels/capabilities";
@@ -18,7 +14,6 @@ export interface CanalDesligado {
   motivo?: string;
 }
 
-/** O que a lápide guarda de cada canal — sem credencial nenhuma. */
 export interface CanalNaLapide {
   id: string;
   provider: string;
@@ -28,37 +23,32 @@ export interface CanalNaLapide {
   archived_at: string | null;
 }
 
-interface LinhaDoCanal extends CanalNaLapide {
+interface RowOfChannel extends CanalNaLapide {
   meta_token_encrypted: string | null;
 }
 
-/** A sessão de voz (WaCalls) é a da linha `provider='wacalls'` não arquivada. */
-function sessaoDeVozDa(linha: CanalNaLapide): string | null {
-  return linha.provider === "wacalls" && !linha.archived_at && linha.wacalls_session_id
-    ? linha.wacalls_session_id
+function sessionOfVoiceOf(row: CanalNaLapide): string | null {
+  return row.provider === "wacalls" && !row.archived_at && row.wacalls_session_id
+    ? row.wacalls_session_id
     : null;
 }
 
-/** O que o desligamento precisa saber de um canal, lido antes da transação. */
 export interface CanalInventariado {
   id: string;
   provider: string;
   wahaSessionName: string | null;
-  /** Número oficial: o token já decifrado (em memória), ou o motivo de não ter. */
   meta: { phoneNumberId: string; token: string | null; motivo?: string } | null;
 }
 
 export interface InventarioDeCanais {
   canais: CanalInventariado[];
-  /** A sessão de voz (WaCalls) da linha `provider='wacalls'` não arquivada. */
   sessaoDeVoz: string | null;
 }
 
-function mensagemDe(err: unknown): string {
+function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** Metade 1 — só leitura, sem efeito externo. Roda ANTES da transação. */
 export async function inventariarCanaisDaOrganizacao(
   admin: SupabaseClient,
   orgId: string,
@@ -71,93 +61,91 @@ export async function inventariarCanaisDaOrganizacao(
     .eq("organization_id", orgId);
   if (error) throw new Error(`inventariar_canais: ${error.message}`);
 
-  const canais: CanalInventariado[] = [];
-  let sessaoDeVoz: string | null = null;
-  for (const linha of (data ?? []) as LinhaDoCanal[]) {
-    sessaoDeVoz = sessaoDeVozDa(linha) ?? sessaoDeVoz;
+  const channels: CanalInventariado[] = [];
+  let sessionOfVoice: string | null = null;
+  for (const rowLocal of (data ?? []) as RowOfChannel[]) {
+    sessionOfVoice = sessionOfVoiceOf(rowLocal) ?? sessionOfVoice;
     let meta: CanalInventariado["meta"] = null;
-    if (linha.provider !== CHANNEL_PROVIDER_WAHA && linha.meta_token_encrypted && linha.meta_phone_number_id) {
+    if (rowLocal.provider !== CHANNEL_PROVIDER_WAHA && rowLocal.meta_token_encrypted && rowLocal.meta_phone_number_id) {
       try {
-        const token = await decryptWebhookSecret(admin, linha.meta_token_encrypted);
+        const token = await decryptWebhookSecret(admin, rowLocal.meta_token_encrypted);
         meta = token
-          ? { phoneNumberId: linha.meta_phone_number_id, token }
-          : { phoneNumberId: linha.meta_phone_number_id, token: null, motivo: "credencial_ilegivel" };
+          ? { phoneNumberId: rowLocal.meta_phone_number_id, token }
+          : { phoneNumberId: rowLocal.meta_phone_number_id, token: null, motivo: "credencial_ilegivel" };
       } catch (err) {
-        meta = { phoneNumberId: linha.meta_phone_number_id, token: null, motivo: mensagemDe(err) };
+        meta = { phoneNumberId: rowLocal.meta_phone_number_id, token: null, motivo: messageOf(err) };
       }
     }
-    canais.push({ id: linha.id, provider: linha.provider, wahaSessionName: linha.waha_session_name, meta });
+    channels.push({ id: rowLocal.id, provider: rowLocal.provider, wahaSessionName: rowLocal.waha_session_name, meta });
   }
-  return { canais, sessaoDeVoz };
+  return { canais: channels, sessaoDeVoz: sessionOfVoice };
 }
 
-/** Metade 1 da RETOMADA — o inventário a partir da lápide, sem banco nem credencial. */
-export function inventarioDaLapide(linhas: CanalNaLapide[]): InventarioDeCanais {
-  let sessaoDeVoz: string | null = null;
-  const canais = linhas.map((linha): CanalInventariado => {
-    sessaoDeVoz = sessaoDeVozDa(linha) ?? sessaoDeVoz;
+export function inventarioDaLapide(rows: CanalNaLapide[]): InventarioDeCanais {
+  let sessionOfVoiceLocal: string | null = null;
+  const channelsLocal = rows.map((rowLocal2): CanalInventariado => {
+    sessionOfVoiceLocal = sessionOfVoiceOf(rowLocal2) ?? sessionOfVoiceLocal;
     return {
-      id: linha.id,
-      provider: linha.provider,
-      wahaSessionName: linha.waha_session_name,
+      id: rowLocal2.id,
+      provider: rowLocal2.provider,
+      wahaSessionName: rowLocal2.waha_session_name,
       meta:
-        linha.provider !== CHANNEL_PROVIDER_WAHA && linha.meta_phone_number_id
-          ? { phoneNumberId: linha.meta_phone_number_id, token: null, motivo: "credencial_perdida_na_interrupcao" }
+        rowLocal2.provider !== CHANNEL_PROVIDER_WAHA && rowLocal2.meta_phone_number_id
+          ? { phoneNumberId: rowLocal2.meta_phone_number_id, token: null, motivo: "credencial_perdida_na_interrupcao" }
           : null,
     };
   });
-  return { canais, sessaoDeVoz };
+  return { canais: channelsLocal, sessaoDeVoz: sessionOfVoiceLocal };
 }
 
-/** Metade 2 — só transporte, sem banco. Roda DEPOIS do commit. */
 export async function desligarCanaisInventariados(
-  inventario: InventarioDeCanais,
+  inventory: InventarioDeCanais,
 ): Promise<CanalDesligado[]> {
   const waha = getWahaClient();
-  const saida: CanalDesligado[] = [];
-  for (const canal of inventario.canais) {
+  const output: CanalDesligado[] = [];
+  for (const channel of inventory.canais) {
     try {
-      if (canal.provider === CHANNEL_PROVIDER_WAHA) {
-        if (!waha || !canal.wahaSessionName) {
-          saida.push({ id: canal.id, provedor: canal.provider, desfecho: "nao_se_aplica" });
+      if (channel.provider === CHANNEL_PROVIDER_WAHA) {
+        if (!waha || !channel.wahaSessionName) {
+          output.push({ id: channel.id, provedor: channel.provider, desfecho: "nao_se_aplica" });
           continue;
         }
-        await waha.logoutSession(canal.wahaSessionName);
-        await waha.deleteSession(canal.wahaSessionName);
-        saida.push({ id: canal.id, provedor: canal.provider, desfecho: "ok" });
-      } else if (canal.meta) {
-        if (!canal.meta.token) {
-          saida.push({
-            id: canal.id,
-            provedor: canal.provider,
+        await waha.logoutSession(channel.wahaSessionName);
+        await waha.deleteSession(channel.wahaSessionName);
+        output.push({ id: channel.id, provedor: channel.provider, desfecho: "ok" });
+      } else if (channel.meta) {
+        if (!channel.meta.token) {
+          output.push({
+            id: channel.id,
+            provedor: channel.provider,
             desfecho: "falhou",
-            motivo: canal.meta.motivo ?? "credencial_ilegivel",
+            motivo: channel.meta.motivo ?? "credencial_ilegivel",
           });
           continue;
         }
-        const desfecho = await desfazerWebhookDoNumero({
-          phoneNumberId: canal.meta.phoneNumberId,
-          token: canal.meta.token,
+        const outcome = await desfazerWebhookDoNumero({
+          phoneNumberId: channel.meta.phoneNumberId,
+          token: channel.meta.token,
         });
-        saida.push({
-          id: canal.id,
-          provedor: canal.provider,
-          desfecho: desfecho.ok ? "ok" : "falhou",
-          ...(desfecho.ok
+        output.push({
+          id: channel.id,
+          provedor: channel.provider,
+          desfecho: outcome.ok ? "ok" : "falhou",
+          ...(outcome.ok
             ? {}
-            : { motivo: String(desfecho.motivo ?? desfecho.etapa ?? "recusado") }),
+            : { motivo: String(outcome.motivo ?? outcome.etapa ?? "recusado") }),
         });
       } else {
-        saida.push({ id: canal.id, provedor: canal.provider, desfecho: "nao_se_aplica" });
+        output.push({ id: channel.id, provedor: channel.provider, desfecho: "nao_se_aplica" });
       }
     } catch (err) {
-      saida.push({
-        id: canal.id,
-        provedor: canal.provider,
+      output.push({
+        id: channel.id,
+        provedor: channel.provider,
         desfecho: "falhou",
-        motivo: mensagemDe(err),
+        motivo: messageOf(err),
       });
     }
   }
-  return saida;
+  return output;
 }

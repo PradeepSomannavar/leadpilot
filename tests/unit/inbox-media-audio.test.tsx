@@ -3,11 +3,11 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { AudioPlayer } from "@/components/inbox/media/AudioPlayer";
 
-const aviso = vi.hoisted(() => vi.fn());
-vi.mock("sonner", () => ({ toast: { warning: aviso, error: vi.fn(), success: vi.fn() } }));
+const notice = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: { warning: notice, error: vi.fn(), success: vi.fn() } }));
 
 beforeAll(() => {
-  // jsdom não implementa playback — mocka o mínimo do HTMLMediaElement.
+
   Object.defineProperty(window.HTMLMediaElement.prototype, "play", {
     configurable: true,
     value: vi.fn().mockResolvedValue(undefined),
@@ -19,22 +19,22 @@ beforeAll(() => {
 });
 
 describe("AudioPlayer", () => {
-  it("renderiza com src do endpoint e controles", () => {
+  it("renders with endpoint src and controls", () => {
     render(<AudioPlayer messageId="m3" isOutbound={false} />);
     expect(screen.getByRole("button", { name: /Play audio/i })).toBeInTheDocument();
     expect(screen.getByRole("slider", { name: /Progress/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Playback speed/i })).toHaveTextContent("1x");
   });
 
-  it("alterna play/pause", async () => {
+  it("toggle play/pause", async () => {
     render(<AudioPlayer messageId="m3" isOutbound={false} />);
     const btn = screen.getByRole("button", { name: /Play audio/i });
     fireEvent.click(btn);
-    // O rótulo só vira "Pausar" quando o play() RESOLVE — antes ele mentia.
+
     expect(await screen.findByRole("button", { name: /Pause/i })).toBeInTheDocument();
   });
 
-  it("cicla a velocidade 1x → 1.5x → 2x → 1x", () => {
+  it("Cycles speed 1x → 1.5x → 2x → 1x", () => {
     render(<AudioPlayer messageId="m3" isOutbound={false} />);
     const rate = screen.getByRole("button", { name: /Playback speed/i });
     fireEvent.click(rate);
@@ -49,7 +49,7 @@ describe("AudioPlayer", () => {
     const { container } = render(<AudioPlayer messageId="m3" isOutbound={false} />);
     const input = screen.getByRole("slider");
 
-    // Simula OGG report Infinity
+
     const audio = container.querySelector("audio") as HTMLAudioElement;
     Object.defineProperty(audio, "duration", {
       configurable: true,
@@ -59,20 +59,20 @@ describe("AudioPlayer", () => {
       audio.dispatchEvent(new Event("loadedmetadata"));
     });
 
-    // max deve ser fallback "1"
+
     await waitFor(() => expect(input).toHaveAttribute("max", "1"));
 
-    // Refina para 42
+
     Object.defineProperty(audio, "duration", { value: 42 });
     act(() => {
       audio.dispatchEvent(new Event("durationchange"));
     });
 
-    // max heals para "42"
+
     await waitFor(() => expect(input).toHaveAttribute("max", "42"));
   });
 
-  it("erro ao carregar exibe MediaUnavailable", async () => {
+  it("error loading displays MediaUnavailable", async () => {
     const { container } = render(<AudioPlayer messageId="m3" isOutbound={false} />);
     const audio = container.querySelector("audio") as HTMLAudioElement;
     act(() => {
@@ -83,51 +83,51 @@ describe("AudioPlayer", () => {
   });
 });
 
-describe("áudio que o aparelho não toca", () => {
+describe("audio that the device does not play", () => {
   const playMock = () => window.HTMLMediaElement.prototype.play as unknown as ReturnType<typeof vi.fn>;
 
-  function aparelhoToca(resposta: CanPlayTypeResult) {
-    vi.spyOn(window.HTMLMediaElement.prototype, "canPlayType").mockReturnValue(resposta);
+  function deviceTouches(answer: CanPlayTypeResult) {
+    vi.spyOn(window.HTMLMediaElement.prototype, "canPlayType").mockReturnValue(answer);
   }
 
-  function fetchDoAac() {
-    // Não é `new Response(blob)`: o Blob do jsdom não é o do undici.
+  function fetchAac() {
+
     const fetchMock = vi.fn(
-      async (_url: string, _init?: RequestInit) =>
+      async (url: string, init?: RequestInit) =>
         ({ ok: true, status: 200, blob: async () => new Blob(["mp4"], { type: "audio/mp4" }) }) as Response,
     );
     vi.stubGlobal("fetch", fetchMock);
     return fetchMock;
   }
 
-  let criar: ReturnType<typeof vi.fn>;
-  let revogar: ReturnType<typeof vi.fn>;
+  let create: ReturnType<typeof vi.fn>;
+  let revoke: ReturnType<typeof vi.fn>;
 
   beforeAll(() => {
-    criar = vi.fn(() => "blob:http://localhost/aac-1");
-    revogar = vi.fn();
-    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: criar });
-    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: revogar });
+    create = vi.fn(() => "blob:http://localhost/aac-1");
+    revoke = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: create });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: revoke });
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-    criar.mockClear();
-    revogar.mockClear();
-    aviso.mockClear();
+    create.mockClear();
+    revoke.mockClear();
+    notice.mockClear();
     playMock().mockReset();
     playMock().mockResolvedValue(undefined);
   });
 
-  it("ogg num aparelho que não toca: o 1º toque busca ?formato=aac e toca por blob:, revogado ao desmontar", async () => {
-    aparelhoToca("");
-    const fetchMock = fetchDoAac();
+  it("ogg on a device that doesn't touch: the 1st touch searches for ?format=aac and plays for blob:, revoked when unmounting", async () => {
+    deviceTouches("");
+    const fetchMock = fetchAac();
     const { container, unmount } = render(
       <AudioPlayer messageId="m3" isOutbound={false} mime="audio/ogg; codecs=opus" />,
     );
     const audio = container.querySelector("audio") as HTMLAudioElement;
-    // Sem src até o toque: nada de baixar um ogg que o aparelho não toca.
+
     await waitFor(() => expect(audio.getAttribute("src")).toBeNull());
 
     fireEvent.click(screen.getByRole("button", { name: /Play audio/i }));
@@ -138,31 +138,31 @@ describe("áudio que o aparelho não toca", () => {
     expect(await screen.findByRole("button", { name: /Pause/i })).toBeInTheDocument();
 
     unmount();
-    expect(revogar).toHaveBeenCalledWith("blob:http://localhost/aac-1");
+    expect(revoke).toHaveBeenCalledWith("blob:http://localhost/aac-1");
   });
 
-  it("o ogg nunca chega ao <audio>, nem no primeiro commit (antes do efeito decidir)", async () => {
-    aparelhoToca("");
-    const gravados: string[] = [];
+  it("ogg never reaches <audio>, not even in the first commit (before the effect decides)", async () => {
+    deviceTouches("");
+    const recorded: string[] = [];
     const original = Element.prototype.setAttribute;
     vi.spyOn(Element.prototype, "setAttribute").mockImplementation(function (
       this: Element,
-      nome: string,
-      valor: string,
+      name: string,
+      value: string,
     ) {
-      if (this.tagName === "AUDIO" && nome === "src") gravados.push(valor);
-      return original.call(this, nome, valor);
+      if (this.tagName === "AUDIO" && name === "src") recorded.push(value);
+      return original.call(this, name, value);
     });
     const { container } = render(
       <AudioPlayer messageId="m3" isOutbound={false} mime="audio/ogg; codecs=opus" />,
     );
     await waitFor(() => expect(container.querySelector("audio")).not.toBeNull());
-    expect(gravados).toEqual([]);
+    expect(recorded).toEqual([]);
   });
 
-  it("aparelho que toca: nunca chama fetch e usa a rota de sempre", async () => {
-    aparelhoToca("probably");
-    const fetchMock = fetchDoAac();
+  it("device that rings: never calls fetch and uses the usual route", async () => {
+    deviceTouches("probably");
+    const fetchMock = fetchAac();
     const { container } = render(<AudioPlayer messageId="m3" isOutbound={false} mime="audio/ogg" />);
     fireEvent.click(screen.getByRole("button", { name: /Play audio/i }));
     await screen.findByRole("button", { name: /Pause/i });
@@ -172,9 +172,9 @@ describe("áudio que o aparelho não toca", () => {
     );
   });
 
-  it("canPlayType mentiu: o erro do <audio> liga a conversão UMA vez, em vez de 'indisponível'", async () => {
-    aparelhoToca("maybe");
-    const fetchMock = fetchDoAac();
+  it("canPlayType lied: <audio> error turns on conversion ONCE instead of 'unavailable'", async () => {
+    deviceTouches("maybe");
+    const fetchMock = fetchAac();
     const { container } = render(<AudioPlayer messageId="m3" isOutbound={false} mime="audio/ogg" />);
     const audio = container.querySelector("audio") as HTMLAudioElement;
     act(() => {
@@ -183,36 +183,36 @@ describe("áudio que o aparelho não toca", () => {
     expect(screen.queryByText(/Media unavailable/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Play audio/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    // Se o arquivo convertido também falhar, aí sim: indisponível.
+
     act(() => {
       audio.dispatchEvent(new Event("error"));
     });
     await waitFor(() => expect(screen.getByText(/Media unavailable/i)).toBeInTheDocument());
   });
 
-  it("conversão em curso: o botão diz que espera e o 2º toque não pede outra", async () => {
-    aparelhoToca("");
-    let entregar!: (r: Response) => void;
-    const fetchMock = vi.fn(() => new Promise<Response>((r) => (entregar = r)));
+  it("conversion in progress: the button says to wait and the 2nd press does not ask for another", async () => {
+    deviceTouches("");
+    let deliver!: (r: Response) => void;
+    const fetchMock = vi.fn(() => new Promise<Response>((r) => (deliver = r)));
     vi.stubGlobal("fetch", fetchMock);
     render(<AudioPlayer messageId="m3" isOutbound={false} mime="audio/ogg" />);
-    const botao = screen.getByRole("button", { name: /Play audio/i });
+    const button = screen.getByRole("button", { name: /Play audio/i });
 
-    fireEvent.click(botao);
-    await waitFor(() => expect(botao).toHaveAttribute("aria-busy", "true"));
-    fireEvent.click(botao);
-    fireEvent.click(botao);
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute("aria-busy", "true"));
+    fireEvent.click(button);
+    fireEvent.click(button);
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      entregar({ ok: true, status: 200, blob: async () => new Blob(["mp4"]) } as Response);
+      deliver({ ok: true, status: 200, blob: async () => new Blob(["mp4"]) } as Response);
     });
     expect(await screen.findByRole("button", { name: /Pause/i })).not.toHaveAttribute("aria-busy", "true");
-    expect(criar).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
-  it("muitas conversões (429): avisa e deixa tentar de novo, sem 'indisponível'", async () => {
-    aparelhoToca("");
+  it("many conversions (429): warns and lets you try again, without 'unavailable'", async () => {
+    deviceTouches("");
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(new Response("{}", { status: 429 }))
@@ -221,32 +221,32 @@ describe("áudio que o aparelho não toca", () => {
     render(<AudioPlayer messageId="m3" isOutbound={false} mime="audio/ogg" />);
 
     fireEvent.click(screen.getByRole("button", { name: /Play audio/i }));
-    await waitFor(() => expect(aviso).toHaveBeenCalledWith("Too many audio conversions in a row. Try again in a minute."));
+    await waitFor(() => expect(notice).toHaveBeenCalledWith("Too many audio conversions in a row. Try again in a minute."));
     expect(screen.queryByText(/Media unavailable/i)).not.toBeInTheDocument();
 
-    const botao = await screen.findByRole("button", { name: /Play audio/i });
-    await waitFor(() => expect(botao).not.toHaveAttribute("aria-busy", "true"));
-    fireEvent.click(botao);
+    const button = await screen.findByRole("button", { name: /Play audio/i });
+    await waitFor(() => expect(button).not.toHaveAttribute("aria-busy", "true"));
+    fireEvent.click(button);
     expect(await screen.findByRole("button", { name: /Pause/i })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("conversor ocupado (503): mesmo aviso de esperar, sem 'indisponível'", async () => {
-    aparelhoToca("");
+  it("converter busy (503): same wait warning, without 'unavailable'", async () => {
+    deviceTouches("");
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
     render(<AudioPlayer messageId="m3" isOutbound={false} mime="audio/ogg" />);
     fireEvent.click(screen.getByRole("button", { name: /Play audio/i }));
-    await waitFor(() => expect(aviso).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(notice).toHaveBeenCalledTimes(1));
     expect(screen.queryByText(/Media unavailable/i)).not.toBeInTheDocument();
   });
 
-  it("navegador que toca ogg com certeza: mídia quebrada é 'indisponível' na hora, sem conversão", async () => {
-    // O Chrome responde "maybe" para `audio/ogg` puro e "probably" com o codec:
-    // a pergunta leva `codecs=opus` quando o mime veio sem.
-    vi.spyOn(window.HTMLMediaElement.prototype, "canPlayType").mockImplementation((tipo: string) =>
-      /codecs="?opus/.test(tipo) ? "probably" : "maybe",
+  it("browser that plays ogg for sure: broken media is 'unavailable' right away, no conversion", async () => {
+
+
+    vi.spyOn(window.HTMLMediaElement.prototype, "canPlayType").mockImplementation((type: string) =>
+      /codecs="?opus/.test(type) ? "probably" : "maybe",
     );
-    const fetchMock = fetchDoAac();
+    const fetchMock = fetchAac();
     const { container } = render(<AudioPlayer messageId="m3" isOutbound={false} mime="audio/ogg" />);
     const audio = container.querySelector("audio") as HTMLAudioElement;
     act(() => {
@@ -256,18 +256,18 @@ describe("áudio que o aparelho não toca", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("a conversão falhou no servidor: indisponível, sem tentar tocar", async () => {
-    aparelhoToca("");
+  it("conversion failed on server: unavailable, not trying to play", async () => {
+    deviceTouches("");
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 502 })));
     render(<AudioPlayer messageId="m3" isOutbound={false} mime="audio/ogg" />);
     fireEvent.click(screen.getByRole("button", { name: /Play audio/i }));
     await waitFor(() => expect(screen.getByText(/Media unavailable/i)).toBeInTheDocument());
-    expect(criar).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 
-  it("áudio de nota interna (src próprio) não entra na conversão", async () => {
-    aparelhoToca("");
-    const fetchMock = fetchDoAac();
+  it("internal note audio (own src) does not enter the conversion", async () => {
+    deviceTouches("");
+    const fetchMock = fetchAac();
     const { container } = render(
       <AudioPlayer messageId="n1" isOutbound={false} mime="audio/ogg" src="/api/v1/notes/x/media" />,
     );
@@ -279,7 +279,7 @@ describe("áudio que o aparelho não toca", () => {
     );
   });
 
-  it("play() recusado (Safari fora do gesto): o botão volta a 'Reproduzir' para o 2º toque", async () => {
+  it("play() refused (Safari outside gesture): button returns to 'Play' for 2nd press", async () => {
     playMock().mockRejectedValue(new DOMException("not allowed", "NotAllowedError"));
     render(<AudioPlayer messageId="m3" isOutbound={false} />);
     fireEvent.click(screen.getByRole("button", { name: /Play audio/i }));

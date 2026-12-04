@@ -7,32 +7,32 @@ import { comoServidor, criarUsuarios, numero, tornarPlatformAdmin, uuid, valor }
 import { sql } from "./gov-helpers";
 
 const P = "a0de9096-0000-4000-8000";
-const MOLDE = uuid(P, 1);
-const OUTRA = uuid(P, 2);
+const MOLD = uuid(P, 1);
+const OTHER = uuid(P, 2);
 const CRED = uuid(P, 3);
-const DONO = uuid(P, 4);
-const AGENTE = uuid(P, 5);
-const MOLDE_VAZIO = uuid(P, 6);
-let sequencia = 100;
+const OWNER = uuid(P, 4);
+const AGENT = uuid(P, 5);
+const MOLD_EMPTY = uuid(P, 6);
+let sequence = 100;
 
-/** A empresa nova, criada COMO O SERVIDOR CRIA (service_role), sem nada além do que o cadastro manda. */
-function nascer(extraSettings?: Record<string, unknown>): string {
-  const id = uuid(P, ++sequencia);
+
+function be(extraSettings?: Record<string, unknown>): string {
+  const id = uuid(P, ++sequence);
   const settings = extraSettings ? `'${JSON.stringify(extraSettings)}'::jsonb` : "'{}'::jsonb";
   sql(
     comoServidor(`insert into public.organizations (id, slug, legal_name, display_name, status, settings)
-       values ('${id}', 'molde-nova-${sequencia}', 'Nova ${sequencia}', 'Nova ${sequencia}', 'active', ${settings})`),
+       values ('${id}', 'molde-nova-${sequence}', 'Nova ${sequence}', 'Nova ${sequence}', 'active', ${settings})`),
   );
   return id;
 }
 
-function escolherMolde(org: string | null): void {
+function chooseMold(org: string | null): void {
   sql(`insert into public.platform_settings (id, molde_de_ia_org_id) values (1, ${org ? `'${org}'` : "null"})
        on conflict (id) do update set molde_de_ia_org_id = excluded.molde_de_ia_org_id;`);
 }
 
-/** As funções de uma organização, uma por linha: purpose|provider|model_id|is_enabled|credencial nula|endereço nulo. */
-function funcoes(org: string): string[] {
+
+function functions(org: string): string[] {
   const out = sql(`select purpose || '|' || provider || '|' || model_id || '|' || is_enabled
                           || '|' || (credential_id is null) || '|' || (base_url is null)
                      from public.ai_purpose_bindings where organization_id = '${org}' order by purpose;`);
@@ -44,28 +44,28 @@ function llm(org: string): string {
                   from public.organizations where id = '${org}';`);
 }
 
-function padraoDoProduto(): string {
+function padraoOfProduct(): string {
   return valor(`select 'anthropic|' || coalesce((select model_id from public.ai_models
                    where provider = 'anthropic' and is_default_for_provider and deprecated_at is null limit 1),
                    'claude-sonnet-4-6');`);
 }
 
-function auditoriasDoMolde(org: string): number {
+function auditoriasOfMold(org: string): number {
   return numero(`select count(*) from public.api_audit_log
                   where organization_id = '${org}' and action = 'ai.molde_de_ia_aplicado';`);
 }
 
-/** O retrato das funções de toda organização (menos `exceto`), para provar que a cópia não as toca. */
-function retrato(exceto?: string): string {
+
+function snapshot(except?: string): string {
   return valor(`select coalesce(md5(string_agg(organization_id || purpose || provider || model_id
                     || coalesce(credential_id::text, '') || coalesce(base_url, '') || is_enabled || updated_at,
                     ',' order by organization_id, purpose)), 'vazio')
                   from public.ai_purpose_bindings
-                 where organization_id is distinct from ${exceto ? `'${exceto}'::uuid` : "null"};`);
+                 where organization_id is distinct from ${except ? `'${except}'::uuid` : "null"};`);
 }
 
-/** O que a empresa nova deve receber do molde montado em `beforeEach` — e nada mais. */
-const ESPERADO = [
+
+const EXPECTED = [
   "compaction|openai|gpt-5.6-luna|true|true|true",
   "flush|openrouter|openai/gpt-5-mini|true|true|true",
   "sentiment_classify|anthropic|claude-haiku-5-5|false|true|true",
@@ -73,195 +73,195 @@ const ESPERADO = [
 ];
 
 beforeAll(() => {
-  criarUsuarios([[DONO, "dono-molde-9096@invariant.test"]]);
-  tornarPlatformAdmin(DONO, "full", DONO);
+  criarUsuarios([[OWNER, "dono-molde-9096@invariant.test"]]);
+  tornarPlatformAdmin(OWNER, "full", OWNER);
 });
 
 beforeEach(() => {
   sql(`
     update public.platform_settings set molde_de_ia_org_id = null where id = 1;
-    delete from public.ai_agents where id = '${AGENTE}';
-    delete from public.ai_purpose_bindings where organization_id in ('${MOLDE}', '${OUTRA}', '${MOLDE_VAZIO}');
+    delete from public.ai_agents where id = '${AGENT}';
+    delete from public.ai_purpose_bindings where organization_id in ('${MOLD}', '${OTHER}', '${MOLD_EMPTY}');
     delete from public.ai_provider_credentials where id = '${CRED}';
     insert into public.organizations (id, slug, legal_name, display_name, status, settings) values
-      ('${MOLDE}', 'molde-9096', 'Molde LTDA', 'Molde', 'active',
+      ('${MOLD}', 'molde-9096', 'Molde LTDA', 'Molde', 'active',
         '{"llm": {"provider": "openai", "default_model": "gpt-5.6-luna", "enabled_models": ["gpt-5.6-luna"]},
           "jev": {"ligado": true, "aceite": true}}'::jsonb),
-      ('${OUTRA}', 'outra-9096', 'Outra LTDA', 'Outra', 'active', '{}'::jsonb),
-      ('${MOLDE_VAZIO}', 'molde-vazio-9096', 'Molde Vazio LTDA', 'Molde Vazio', 'active',
+      ('${OTHER}', 'outra-9096', 'Outra LTDA', 'Outra', 'active', '{}'::jsonb),
+      ('${MOLD_EMPTY}', 'molde-vazio-9096', 'Molde Vazio LTDA', 'Molde Vazio', 'active',
         '{"llm": {"provider": "google", "default_model": "gemini-2.5-flash"}}'::jsonb)
     on conflict (id) do update set settings = excluded.settings;
     insert into public.ai_provider_credentials
       (id, organization_id, provider, label, api_key_encrypted, api_key_iv, api_key_tag, api_key_last4, is_active, validated_at)
-      values ('${CRED}', '${MOLDE}', 'openai', 'chave do molde', '\\x00', '\\x00', '\\x00', '1234', true, now());
+      values ('${CRED}', '${MOLD}', 'openai', 'chave do molde', '\\x00', '\\x00', '\\x00', '1234', true, now());
     insert into public.ai_agents (id, organization_id, name, system_prompt) values
-      ('${AGENTE}', '${MOLDE}', 'Agente do molde', 'prompt do molde');
+      ('${AGENT}', '${MOLD}', 'Agente do molde', 'prompt do molde');
     insert into public.ai_purpose_bindings (organization_id, purpose, provider, credential_id, model_id, base_url, is_enabled) values
       -- vão para a empresa nova
-      ('${MOLDE}', 'stage_classifier',  'anthropic',  null,      'claude-haiku-4-5',   null, true),
-      ('${MOLDE}', 'sentiment_classify','anthropic',  null,      'claude-haiku-5-5',   null, false),
-      ('${MOLDE}', 'compaction',        'openai',     '${CRED}', 'gpt-5.6-luna',       null, true),
-      ('${MOLDE}', 'flush',             'openrouter', null,      'openai/gpt-5-mini',  '  ', true),
+      ('${MOLD}', 'stage_classifier',  'anthropic',  null,      'claude-haiku-4-5',   null, true),
+      ('${MOLD}', 'sentiment_classify','anthropic',  null,      'claude-haiku-5-5',   null, false),
+      ('${MOLD}', 'compaction',        'openai',     '${CRED}', 'gpt-5.6-luna',       null, true),
+      ('${MOLD}', 'flush',             'openrouter', null,      'openai/gpt-5-mini',  '  ', true),
       -- ficam de fora
-      ('${MOLDE}', 'checkpoint',        'openai',     null,      'gpt-x',  'https://gw.exemplo.test/v1', true),
-      ('${MOLDE}', 'visao_de_imagem',   'google',     null,      'gemini-2.5-flash',   null, true),
-      ('${MOLDE}', 'followup_classify', '${PROVEDOR_POR_ASSINATURA}', null, 'gpt-5-codex', null, true),
-      ('${MOLDE}', 'jailbreak_detect',  'typesafe',   null,      'jev-1',              null, true),
-      ('${MOLDE}', 'embedding_indexar', 'deepseek',   null,      'deepseek-chat',      null, true),
+      ('${MOLD}', 'checkpoint',        'openai',     null,      'gpt-x',  'https://gw.exemplo.test/v1', true),
+      ('${MOLD}', 'visao_de_imagem',   'google',     null,      'gemini-2.5-flash',   null, true),
+      ('${MOLD}', 'followup_classify', '${PROVEDOR_POR_ASSINATURA}', null, 'gpt-5-codex', null, true),
+      ('${MOLD}', 'jailbreak_detect',  'typesafe',   null,      'jev-1',              null, true),
+      ('${MOLD}', 'embedding_indexar', 'deepseek',   null,      'deepseek-chat',      null, true),
       -- a OUTRA tem as suas, que a cópia não pode tocar
-      ('${OUTRA}', 'stage_classifier',  'openai',     null,      'gpt-outra',          null, true),
-      ('${MOLDE_VAZIO}', 'visao_de_imagem', 'google', null,      'gemini-2.5-flash',   null, true);
+      ('${OTHER}', 'stage_classifier',  'openai',     null,      'gpt-outra',          null, true),
+      ('${MOLD_EMPTY}', 'visao_de_imagem', 'google', null,      'gemini-2.5-flash',   null, true);
   `);
 });
 
-describe("molde de IA das empresas novas (9096)", () => {
-  it("controle: o molde montado existe — sem ele, 'nada copiado' seria verdade vazia", () => {
-    expect(numero(`select count(*) from public.ai_purpose_bindings where organization_id = '${MOLDE}';`)).toBe(9);
-    expect(llm(MOLDE)).toBe("openai|gpt-5.6-luna");
+describe("AI template of new companies (9096)", () => {
+  it("control: the assembled template exists — without it, 'nothing copied' would be empty truth", () => {
+    expect(numero(`select count(*) from public.ai_purpose_bindings where organization_id = '${MOLD}';`)).toBe(9);
+    expect(llm(MOLD)).toBe("openai|gpt-5.6-luna");
   });
 
-  it("⭐ sem molde (o default): a empresa nova nasce como antes — sem funções e com o padrão do produto", () => {
-    const nova = nascer();
-    expect(funcoes(nova)).toEqual([]);
-    expect(llm(nova)).toBe(padraoDoProduto());
-    expect(auditoriasDoMolde(nova)).toBe(0);
+  it("⭐ without mold (the default): the new company is born as before — without functions and with the product standard", () => {
+    const newValue = be();
+    expect(functions(newValue)).toEqual([]);
+    expect(llm(newValue)).toBe(padraoOfProduct());
+    expect(auditoriasOfMold(newValue)).toBe(0);
   });
 
-  it("sem linha em platform_settings (instalação que nunca abriu a tela): também como antes", () => {
+  it("no line in platform_settings (installation that never opened the screen): also as before", () => {
     sql(`delete from public.platform_settings where id = 1;`);
-    const nova = nascer();
-    expect(funcoes(nova)).toEqual([]);
-    expect(llm(nova)).toBe(padraoDoProduto());
+    const newValue = be();
+    expect(functions(newValue)).toEqual([]);
+    expect(llm(newValue)).toBe(padraoOfProduct());
   });
 
-  it("⭐ com molde: copia as funções copiáveis, todas com credential_id NULO e sem endereço", () => {
-    escolherMolde(MOLDE);
-    const nova = nascer();
-    expect(funcoes(nova)).toEqual(ESPERADO);
+  it("⭐ with template: copies copiable functions, all with NULL credential_id and no address", () => {
+    chooseMold(MOLD);
+    const newValue = be();
+    expect(functions(newValue)).toEqual(EXPECTED);
   });
 
-  it("⭐ com molde: o padrão da empresa nova (settings.llm) é o do molde — só provider e default_model", () => {
-    escolherMolde(MOLDE);
-    const nova = nascer();
-    expect(llm(nova)).toBe("openai|gpt-5.6-luna");
-    // `enabled_models` do molde é escolha dele, não vai junto.
-    expect(valor(`select (settings->'llm' ? 'enabled_models')::text from public.organizations where id = '${nova}';`)).toBe(
+  it("⭐ with template: the default for the new company (settings.llm) is that of the template — just provider and default_model", () => {
+    chooseMold(MOLD);
+    const newValue = be();
+    expect(llm(newValue)).toBe("openai|gpt-5.6-luna");
+
+    expect(valor(`select (settings->'llm' ? 'enabled_models')::text from public.organizations where id = '${newValue}';`)).toBe(
       "false",
     );
   });
 
-  it("endereço próprio, assinatura, Jev, Google e DeepSeek ficam de fora — nenhuma dessas funções existe na nova", () => {
-    escolherMolde(MOLDE);
-    const nova = nascer();
+  it("own address, signature, Jev, Google and DeepSeek are left out — none of these functions exist in the new", () => {
+    chooseMold(MOLD);
+    const newValue = be();
     expect(
-      numero(`select count(*) from public.ai_purpose_bindings where organization_id = '${nova}'
+      numero(`select count(*) from public.ai_purpose_bindings where organization_id = '${newValue}'
                 and purpose in ('checkpoint','visao_de_imagem','followup_classify','jailbreak_detect','embedding_indexar');`),
     ).toBe(0);
   });
 
-  it("⭐ a lista de provedores copiados é EXATAMENTE PROVEDORES_DO_MOLDE (a mesma da tela)", () => {
-    // Uma função-sonda por provedor que o sistema conhece, mais um inventado.
-    const todos = [...new Set([...IDS_COM_CHAVE, PROVEDOR_POR_ASSINATURA, "inventado"])];
+  it("⭐ the list of copied providers is EXACTLY MOLDE_PROVEDORS (the same as on the screen)", () => {
+
+    const all = [...new Set([...IDS_COM_CHAVE, PROVEDOR_POR_ASSINATURA, "inventado"])];
     sql(`insert into public.ai_purpose_bindings (organization_id, purpose, provider, model_id) values
-         ${todos.map((p) => `('${MOLDE}', 'sonda_${p}', '${p}', 'modelo-${p}')`).join(",\n         ")};`);
-    escolherMolde(MOLDE);
-    const nova = nascer();
-    const copiados = sql(`select provider from public.ai_purpose_bindings
-                           where organization_id = '${nova}' and purpose like 'sonda\\_%' order by provider;`)
+         ${all.map((p) => `('${MOLD}', 'sonda_${p}', '${p}', 'modelo-${p}')`).join(",\n         ")};`);
+    chooseMold(MOLD);
+    const newValue = be();
+    const copied = sql(`select provider from public.ai_purpose_bindings
+                           where organization_id = '${newValue}' and purpose like 'sonda\\_%' order by provider;`)
       .split("\n")
       .filter(Boolean);
-    expect(copiados).toEqual([...PROVEDORES_DO_MOLDE].sort());
+    expect(copied).toEqual([...PROVEDORES_DO_MOLDE].sort());
   });
 
-  it("quem cria com um padrão explícito fica com o seu; as funções vêm do molde mesmo assim", () => {
-    escolherMolde(MOLDE);
-    const nova = nascer({ llm: { provider: "anthropic", default_model: "claude-escolhido" } });
-    expect(llm(nova)).toBe("anthropic|claude-escolhido");
-    expect(funcoes(nova)).toEqual(ESPERADO);
+  it("whoever creates with an explicit standard keeps theirs; the functions come from the mold anyway", () => {
+    chooseMold(MOLD);
+    const newValue = be({ llm: { provider: "anthropic", default_model: "claude-escolhido" } });
+    expect(llm(newValue)).toBe("anthropic|claude-escolhido");
+    expect(functions(newValue)).toEqual(EXPECTED);
     expect(valor(`select (metadata->>'padrao_copiado') from public.api_audit_log
-                   where organization_id = '${nova}' and action = 'ai.molde_de_ia_aplicado';`)).toBe("false");
+                   where organization_id = '${newValue}' and action = 'ai.molde_de_ia_aplicado';`)).toBe("false");
   });
 
-  it("⭐ nunca copia credencial, Jev, agente nem base de conhecimento", () => {
-    escolherMolde(MOLDE);
-    const nova = nascer();
-    expect(numero(`select count(*) from public.ai_provider_credentials where organization_id = '${nova}';`)).toBe(0);
-    expect(valor(`select (settings ? 'jev')::text from public.organizations where id = '${nova}';`)).toBe("false");
-    expect(numero(`select count(*) from public.ai_agents where organization_id = '${nova}';`)).toBe(0);
-    expect(numero(`select count(*) from public.ai_knowledge_sources where organization_id = '${nova}';`)).toBe(0);
+  it("⭐ never copies credentials, Jev, agent or knowledge base", () => {
+    chooseMold(MOLD);
+    const newValue = be();
+    expect(numero(`select count(*) from public.ai_provider_credentials where organization_id = '${newValue}';`)).toBe(0);
+    expect(valor(`select (settings ? 'jev')::text from public.organizations where id = '${newValue}';`)).toBe("false");
+    expect(numero(`select count(*) from public.ai_agents where organization_id = '${newValue}';`)).toBe(0);
+    expect(numero(`select count(*) from public.ai_knowledge_sources where organization_id = '${newValue}';`)).toBe(0);
   });
 
-  it("⭐ o efeito fica na auditoria DA EMPRESA NOVA, com o molde e as contagens", () => {
-    escolherMolde(MOLDE);
-    const nova = nascer();
-    expect(auditoriasDoMolde(nova)).toBe(1);
-    const meta = JSON.parse(
+  it("⭐ the effect is in the NEW COMPANY audit, with the mold and counts", () => {
+    chooseMold(MOLD);
+    const newValue = be();
+    expect(auditoriasOfMold(newValue)).toBe(1);
+    const goal = JSON.parse(
       valor(`select metadata::text from public.api_audit_log
-              where organization_id = '${nova}' and action = 'ai.molde_de_ia_aplicado';`),
+              where organization_id = '${newValue}' and action = 'ai.molde_de_ia_aplicado';`),
     ) as Record<string, unknown>;
-    expect(meta).toEqual({
-      molde_org_id: MOLDE,
+    expect(goal).toEqual({
+      molde_org_id: MOLD,
       funcoes_copiadas: 4,
       funcoes_deixadas: 5,
       padrao_copiado: true,
       padrao: { provider: "openai", default_model: "gpt-5.6-luna" },
     });
-    // A linha é da empresa nova: o molde não ganha auditoria nenhuma por ter sido copiado.
-    expect(auditoriasDoMolde(MOLDE)).toBe(0);
+
+    expect(auditoriasOfMold(MOLD)).toBe(0);
   });
 
-  it("molde sem nada copiável: a empresa nasce como antes e NADA é auditado (rodada sem efeito)", () => {
-    escolherMolde(MOLDE_VAZIO);
-    const nova = nascer();
-    expect(funcoes(nova)).toEqual([]);
-    expect(llm(nova)).toBe(padraoDoProduto());
-    expect(auditoriasDoMolde(nova)).toBe(0);
+  it("template with nothing copyable: the company is born as before and NOTHING is audited (round without effect)", () => {
+    chooseMold(MOLD_EMPTY);
+    const newValue = be();
+    expect(functions(newValue)).toEqual([]);
+    expect(llm(newValue)).toBe(padraoOfProduct());
+    expect(auditoriasOfMold(newValue)).toBe(0);
   });
 
-  it("⭐ a cópia não toca nenhuma outra organização — nem o molde", () => {
-    escolherMolde(MOLDE);
-    const antes = retrato();
-    const nova = nascer();
-    expect(retrato(nova)).toBe(antes);
-    expect(funcoes(OUTRA)).toEqual(["stage_classifier|openai|gpt-outra|true|true|true"]);
+  it("⭐ the copy does not touch any other organization — not even the template", () => {
+    chooseMold(MOLD);
+    const before = snapshot();
+    const newValue = be();
+    expect(snapshot(newValue)).toBe(before);
+    expect(functions(OTHER)).toEqual(["stage_classifier|openai|gpt-outra|true|true|true"]);
   });
 
-  it("⭐ molde excluído: a coluna volta a nulo e criar empresa não falha", () => {
+  it("⭐ template deleted: the column returns to null and create company does not fail", () => {
     const efemero = uuid(P, 7);
     sql(`insert into public.organizations (id, slug, legal_name, display_name, status, settings)
            values ('${efemero}', 'molde-efemero-9096', 'Efêmero', 'Efêmero', 'active',
                    '{"llm": {"provider": "openai", "default_model": "gpt-5.6-luna"}}'::jsonb);
          insert into public.ai_purpose_bindings (organization_id, purpose, provider, model_id)
            values ('${efemero}', 'compaction', 'openai', 'gpt-5.6-luna');`);
-    escolherMolde(efemero);
+    chooseMold(efemero);
     sql(`delete from public.organizations where id = '${efemero}';`);
     expect(valor(`select coalesce(molde_de_ia_org_id::text, 'nulo') from public.platform_settings where id = 1;`)).toBe(
       "nulo",
     );
-    const nova = nascer();
-    expect(funcoes(nova)).toEqual([]);
-    expect(llm(nova)).toBe(padraoDoProduto());
+    const newValue = be();
+    expect(functions(newValue)).toEqual([]);
+    expect(llm(newValue)).toBe(padraoOfProduct());
   });
 
-  it("⭐ o caminho de Painel › Empresas › Nova (fn_create_tenant_with_owner) também nasce do molde", () => {
-    escolherMolde(MOLDE);
-    const corpo = JSON.stringify({
+  it("⭐ the path of Panel › Companies › Nova (fn_create_tenant_with_owner) is also born from the mold", () => {
+    chooseMold(MOLD);
+    const body = JSON.stringify({
       display_name: "Nova pela RPC",
       slug: "nova-pela-rpc-9096",
       owner_email: "dono-molde-9096@invariant.test",
     });
     const id = valor(
       comoServidor(
-        `select public.fn_create_tenant_with_owner('${DONO}', '${uuid(P, 900)}', '${corpo}'::jsonb, 'abcd')->>'id'`,
+        `select public.fn_create_tenant_with_owner('${OWNER}', '${uuid(P, 900)}', '${body}'::jsonb, 'abcd')->>'id'`,
       ),
     );
-    expect(funcoes(id)).toEqual(ESPERADO);
+    expect(functions(id)).toEqual(EXPECTED);
     expect(llm(id)).toBe("openai|gpt-5.6-luna");
-    expect(auditoriasDoMolde(id)).toBe(1);
+    expect(auditoriasOfMold(id)).toBe(1);
   });
 
   it.each(["fn_llm_do_molde_de_ia", "fn_seed_org_llm_defaults", "fn_molde_de_ia_na_org_nova"])(
-    "%s não é executável por anon nem authenticated (doutrina, item 9)",
+    "%s is neither anon executable nor authenticated (doctrine, item 9)",
     (fn) => {
       expect(
         valor(`select has_function_privilege('anon', 'public.${fn}()', 'EXECUTE')::text
@@ -270,7 +270,7 @@ describe("molde de IA das empresas novas (9096)", () => {
     },
   );
 
-  it("a coluna do molde é FK para organizations com on delete set null (a garantia do caso do molde excluído)", () => {
+  it("the template column is FK for organizations with on delete set null (the deleted template case guarantee)", () => {
     expect(
       valor(`select confdeltype::text from pg_constraint
               where conrelid = 'public.platform_settings'::regclass and contype = 'f'

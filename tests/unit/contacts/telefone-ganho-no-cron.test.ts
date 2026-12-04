@@ -2,35 +2,35 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ops: { tabela: string; op: string; payload?: unknown }[] = [];
 let emitidos: Array<Record<string, unknown>>;
-let contatos: Record<string, unknown>[];
-/** A ficha como ela está no banco — é o ESTADO que faz `.is(…, null)` morder. */
-let ficha: { phone_number: string | null };
-let sessao: Record<string, unknown> | null;
+let contacts: Record<string, unknown>[];
+
+let record: { phone_number: string | null };
+let session: Record<string, unknown> | null;
 let phoneResolvido: string | null;
 
-/** Número SINTÉTICO do teste — nunca copiado de log (a saída das ferramentas redige). */
-const TELEFONE = "+5541991234567";
 
-function chain(tabela: string, op: string, payload?: unknown): Record<string, unknown> {
-  const filtros: [string, unknown][] = [];
+const PHONE = "+5541991234567";
+
+function chain(table: string, op: string, payload?: unknown): Record<string, unknown> {
+  const filters: [string, unknown][] = [];
   const proxy: Record<string, unknown> = new Proxy(
     {},
     {
-      get(_t, prop) {
+      get(t, prop) {
         if (prop === "then") {
           return (ok: (v: unknown) => unknown) => {
-            if (tabela === "contacts" && op === "select") return ok({ data: contatos, error: null });
-            if (tabela === "contacts" && op === "update") {
-              const casou = filtros.every(([chave, valor]) => {
-                const [tipo, coluna] = chave.split(":");
-                if (coluna === "phone_number") {
-                  return tipo === "is" ? ficha.phone_number === null : ficha.phone_number === valor;
+            if (table === "contacts" && op === "select") return ok({ data: contacts, error: null });
+            if (table === "contacts" && op === "update") {
+              const married = filters.every(([key, value]) => {
+                const [type, column] = key.split(":");
+                if (column === "phone_number") {
+                  return type === "is" ? record.phone_number === null : record.phone_number === value;
                 }
                 return true;
               });
-              if (!casou) return ok({ data: [], error: null });
+              if (!married) return ok({ data: [], error: null });
               if (payload && "phone_number" in (payload as Record<string, unknown>)) {
-                ficha.phone_number = (payload as { phone_number: string }).phone_number;
+                record.phone_number = (payload as { phone_number: string }).phone_number;
               }
               return ok({ data: [{ id: "c1" }], error: null });
             }
@@ -38,32 +38,32 @@ function chain(tabela: string, op: string, payload?: unknown): Record<string, un
           };
         }
         if (prop === "maybeSingle") {
-          return async () => ({ data: sessao ? { channel_sessions: sessao } : null, error: null });
+          return async () => ({ data: session ? { channel_sessions: session } : null, error: null });
         }
         return (...args: unknown[]) => {
           if (["eq", "is", "not", "or"].includes(String(prop))) {
-            filtros.push([`${String(prop)}:${String(args[0])}`, args[1]]);
+            filters.push([`${String(prop)}:${String(args[0])}`, args[1]]);
           }
           if (["update", "eq", "is", "not", "or", "select"].includes(String(prop))) {
-            ops.push({ tabela, op: `${op}.${String(prop)}`, payload: args[0] });
+            ops.push({ tabela: table, op: `${op}.${String(prop)}`, payload: args[0] });
           }
           return proxy;
         };
       },
     },
   ) as Record<string, unknown>;
-  ops.push({ tabela, op, payload });
+  ops.push({ tabela: table, op, payload });
   return proxy;
 }
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => ({
-      select: () => chain(tabela, "select"),
-      update: (payload: unknown) => chain(tabela, "update", payload),
+    from: (table: string) => ({
+      select: () => chain(table, "select"),
+      update: (payload: unknown) => chain(table, "update", payload),
     }),
-    rpc: async (nome: string, args: Record<string, unknown>) => {
-      if (nome === "emit_event") emitidos.push(args);
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      if (name === "emit_event") emitidos.push(args);
       return { data: "evt-1", error: null };
     },
   }),
@@ -85,64 +85,64 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 
 const { GET } = await import("@/app/api/v1/cron/contact-phones/route");
 
-const chamar = (secret = "s3cr3t") =>
+const call = (secret = "s3cr3t") =>
   GET(
     new Request("http://localhost/api/v1/cron/contact-phones", {
       headers: secret ? { authorization: `Bearer ${secret}` } : {},
     }) as never,
   );
 
-const ganhos = () => emitidos.filter((e) => e.p_event_type === "contact.phone_added");
+const gains = () => emitidos.filter((e) => e.p_event_type === "contact.phone_added");
 
 beforeEach(() => {
   ops.length = 0;
   emitidos = [];
-  contatos = [{ id: "c1", organization_id: "org", wa_identity: "lid:123" }];
-  ficha = { phone_number: null };
-  sessao = { provider: "waha", waha_session_name: "sess", status: "WORKING", archived_at: null };
-  phoneResolvido = TELEFONE;
+  contacts = [{ id: "c1", organization_id: "org", wa_identity: "lid:123" }];
+  record = { phone_number: null };
+  session = { provider: "waha", waha_session_name: "sess", status: "WORKING", archived_at: null };
+  phoneResolvido = PHONE;
 });
 
-describe("#3315 — o cron emite o telefone ganho", () => {
-  it("descobriu o número e gravou: emite UMA vez, com o contato e a org dele", async () => {
-    await chamar();
-    expect(ganhos()).toHaveLength(1);
-    expect(ganhos()[0]).toMatchObject({
+describe("#3315 — cron issues won phone", () => {
+  it("discovered the number and recorded it: issue it ONCE, with his contact and org", async () => {
+    await call();
+    expect(gains()).toHaveLength(1);
+    expect(gains()[0]).toMatchObject({
       p_event_type: "contact.phone_added",
       p_entity_kind: "contact",
       p_entity_id: "c1",
       p_organization_id: "org",
       p_payload: { phone_number: phoneResolvido },
     });
-    // O payload carrega o MESMO valor que a linha recebeu.
-    expect(ganhos()[0]!.p_payload).toMatchObject({ phone_number: ficha.phone_number });
+
+    expect(gains()[0]!.p_payload).toMatchObject({ phone_number: record.phone_number });
   });
 
-  it("a resposta do cron continua contando o resolvido", async () => {
-    const r = await chamar();
+  it("the cron response continues to tell the resolved", async () => {
+    const r = await call();
     expect(await r.json()).toMatchObject({ data: { varridos: 1, resolvidos: 1 } });
   });
 
-  it("o UPDATE não casou linha (a ficha ganhou número por outra via): NÃO emite", async () => {
-    // É a corrida que o próprio carimbar descreve: entre selecionar o lote e
-    // gravar há I/O de rede por contato, e sobrescrever apagaria o dado fresco.
-    ficha = { phone_number: "+5541999990000" };
-    const r = await chamar();
-    expect(ganhos()).toHaveLength(0);
+  it("the UPDATE did not match the line (the record received a number in another way): DOES NOT issue", async () => {
+
+
+    record = { phone_number: "+5541999990000" };
+    const r = await call();
+    expect(gains()).toHaveLength(0);
     expect(await r.json()).toMatchObject({ data: { resolvidos: 0, sem_resposta: 1 } });
   });
 
-  it("o canal não respondeu: carimba e NÃO emite — sem telefone não há ganho", async () => {
+  it("the channel did not respond: it stamps and DOES NOT broadcast — without a telephone there is no gain", async () => {
     phoneResolvido = null;
-    const r = await chamar();
-    expect(ganhos()).toHaveLength(0);
+    const r = await call();
+    expect(gains()).toHaveLength(0);
     expect(await r.json()).toMatchObject({ data: { resolvidos: 0, sem_resposta: 1 } });
   });
 
-  it("sem canal utilizável: carimba e NÃO emite", async () => {
-    sessao = null;
-    const r = await chamar();
-    expect(ganhos()).toHaveLength(0);
+  it("no usable channel: stamps and DOES NOT emit", async () => {
+    session = null;
+    const r = await call();
+    expect(gains()).toHaveLength(0);
     expect(await r.json()).toMatchObject({ data: { sem_canal: 1 } });
   });
 });

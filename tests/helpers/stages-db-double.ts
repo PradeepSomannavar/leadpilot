@@ -26,16 +26,16 @@ export interface StageRow {
   avisar_na_central?: boolean;
 }
 
-export function grafoDeFluxo({ gatilho = true, pedeIA = false }: { gatilho?: boolean; pedeIA?: boolean } = {}) {
-  const pos = { x: 0, y: 0 };
+export function grafoDeFluxo({ gatilho: trigger = true, pedeIA: askIA = false }: { gatilho?: boolean; pedeIA?: boolean } = {}) {
+  const post = { x: 0, y: 0 };
   const nodes: Array<Record<string, unknown>> = [];
-  if (gatilho) nodes.push({ id: "inicio", type: "trigger", label: "Start", position: pos, config: {} });
+  if (trigger) nodes.push({ id: "inicio", type: "trigger", label: "Start", position: post, config: {} });
   nodes.push(
-    pedeIA
-      ? { id: "toque", type: "action", label: "Toque", position: pos, config: { mode: "ai_message", prompt_hint: "Retome a proposta" } }
-      : { id: "toque", type: "action", label: "Toque", position: pos, config: { mode: "text", body: "Hi!" } },
+    askIA
+      ? { id: "toque", type: "action", label: "Toque", position: post, config: { mode: "ai_message", prompt_hint: "Retome a proposta" } }
+      : { id: "toque", type: "action", label: "Toque", position: post, config: { mode: "text", body: "Hi!" } },
   );
-  nodes.push({ id: "fim", type: "end", label: "End", position: pos, config: { outcome: "converted" } });
+  nodes.push({ id: "fim", type: "end", label: "End", position: post, config: { outcome: "converted" } });
   return { nodes, edges: [] };
 }
 
@@ -93,7 +93,6 @@ export function negocio(id: string, stageId: string, over: Partial<LeadRow> = {}
 export interface PipelineRow {
   id: string;
   name: string;
-  /** settings do funil — é dele que `settingsDoFunil` lê (issue #1536). */
   settings?: Record<string, unknown> | null;
   slug: string;
   description: string | null;
@@ -119,107 +118,94 @@ export function funilRow(over: Partial<PipelineRow> & { id: string; name: string
 export interface Escrita {
   tipo: "update" | "insert" | "delete";
   table: string;
-  /** O corpo como a rota o mandou: linha no update/insert simples, ARRAY no insert multi-linha. */
   patch: Record<string, unknown> | Record<string, unknown>[];
   filtros: Array<[string, unknown]>;
-  /** Cabeçalhos da requisição (`setHeader`) — o gatilho do banco os lê em `request.headers`. */
   cabecalhos?: Record<string, string>;
 }
 
 export interface DbOpts {
-  /** Org dona do pipeline — troque para simular funil de outro tenant. */
   pipelineOrg?: string;
   stages?: StageRow[];
   leads?: LeadRow[];
-  /** Os funis da org. Sem isto, uma linha só (`PIPE`), que é o que as rotas de etapa precisam. */
   pipelines?: PipelineRow[];
-  /** Fontes de webhook — o `default_pipeline_id` delas é FK CASCADE para o funil. */
   webhookSources?: Array<Record<string, unknown>>;
-  /** Automações — `actions` é jsonb cru, sem FK para o funil. */
   automationRules?: Array<Record<string, unknown>>;
   contacts?: Array<Record<string, unknown>>;
   conversations?: Array<Record<string, unknown>>;
-  /** Erro do banco na n-ésima escrita (1-based), como o PostgREST devolveria. */
   writeError?: (n: number, table: string) => { code: string; message: string } | null;
-  /** Erro do banco numa LEITURA, decidido pela tabela e pelos filtros `eq` dela. */
-  readError?: (table: string, filtros: Array<[string, unknown]>) => { code: string; message: string } | null;
+  readError?: (table: string, filters: Array<[string, unknown]>) => { code: string; message: string } | null;
   pointers?: Array<Record<string, unknown>>;
-  /** `followup_flow_versions` — o grafo da versão ativa decide se há nó de gatilho e se o fluxo pede IA. */
   flowVersions?: Array<Record<string, unknown>>;
-  /** `ai_agent_versions` — o `followup` da versão publicada diz quais fluxos o agente arma. */
   agentVersions?: Array<Record<string, unknown>>;
   maxRows?: number;
   user?: { id: string } | null;
-  manifestacoes?: Linha[];
+  manifestacoes?: Row[];
   organizationSettings?: Record<string, unknown> | null;
-  conversas?: Linha[];
-  tasks?: Linha[];
-  attachments?: Linha[];
+  conversas?: Row[];
+  tasks?: Row[];
+  attachments?: Row[];
 }
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
 export interface Registro {
   client: {
     from: (table: string) => unknown;
-    rpc: (nome: string, args: unknown) => Promise<unknown>;
+    rpc: (name: string, args: unknown) => Promise<unknown>;
     auth: { getUser: () => Promise<{ data: { user: { id: string } | null }; error: null }> };
   };
   escritas: Escrita[];
   eventos: string[];
   rpcs: Array<{ nome: string; args: unknown }>;
   leituras: string[];
-  /** As tabelas DEPOIS das escritas — é aqui que se confere que os negócios andaram. */
   tabelas: {
-    crm_pipelines: Linha[];
-    crm_tasks: Linha[];
-    crm_lead_attachments: Linha[];
-    crm_stages: Linha[];
-    crm_leads: Linha[];
-    crm_lead_activities: Linha[];
-    webhook_sources: Linha[];
-    automation_rules: Linha[];
-    contacts: Linha[];
-    conversations: Linha[];
-    followup_flow_pointers: Linha[];
-    followup_flow_versions: Linha[];
-    ai_agent_versions: Linha[];
-    organizations: Linha[];
-    ouvidoria_manifestacoes: Linha[];
+    crm_pipelines: Row[];
+    crm_tasks: Row[];
+    crm_lead_attachments: Row[];
+    crm_stages: Row[];
+    crm_leads: Row[];
+    crm_lead_activities: Row[];
+    webhook_sources: Row[];
+    automation_rules: Row[];
+    contacts: Row[];
+    conversations: Row[];
+    followup_flow_pointers: Row[];
+    followup_flow_versions: Row[];
+    ai_agent_versions: Row[];
+    organizations: Row[];
+    ouvidoria_manifestacoes: Row[];
   };
 }
 
-interface Clausula {
+interface Clause {
   coluna: string;
   op: "is" | "eq" | "neq";
   valor: unknown;
 }
 
-function clausulasDoOu(expressao: string): Clausula[] {
-  return expressao.split(",").map((bruta) => {
-    const [coluna, op, ...resto] = bruta.trim().split(".");
-    if (!coluna || !op || resto.length !== 1 || (op !== "is" && op !== "eq" && op !== "neq")) {
+function clausulasOfOu(expression: string): Clause[] {
+  return expression.split(",").map((bruta) => {
+    const [column, op, ...rest] = bruta.trim().split(".");
+    if (!column || !op || rest.length !== 1 || (op !== "is" && op !== "eq" && op !== "neq")) {
       throw new Error(`dublê: cláusula de .or() não suportada: "${bruta}"`);
     }
-    const cru = resto[0]!;
-    if (op === "is" && cru !== "null") {
-      throw new Error(`dublê: .is("${coluna}", ...) só é suportado com null (veio "${cru}")`);
+    const raw = rest[0]!;
+    if (op === "is" && raw !== "null") {
+      throw new Error(`dublê: .is("${column}", ...) só é suportado com null (veio "${raw}")`);
     }
-    return { coluna, op, valor: op === "is" ? null : cru };
+    return { coluna: column, op, valor: op === "is" ? null : raw };
   });
 }
 
-/** A cláusula casa a linha? `is null` inclui o `undefined` (coluna ausente é nula). */
-function casa(linha: Linha, clausula: Clausula): boolean {
-  const valor = linha[clausula.coluna];
-  if (clausula.op === "is") return valor === null || valor === undefined;
-  if (clausula.op === "eq") return valor === clausula.valor;
-  return valor !== null && valor !== undefined && valor !== clausula.valor;
+function home(row: Row, clause: Clause): boolean {
+  const value = row[clause.coluna];
+  if (clause.op === "is") return value === null || value === undefined;
+  if (clause.op === "eq") return value === clause.valor;
+  return value !== null && value !== undefined && value !== clause.valor;
 }
 
 export function makeDb(opts: DbOpts = {}): Registro {
-  const registro: Registro = {
-    // preenchido no fim, quando `builder` e `rpc` já existem
+  const record: Registro = {
     client: null as unknown as Registro["client"],
     escritas: [],
     eventos: [],
@@ -228,178 +214,173 @@ export function makeDb(opts: DbOpts = {}): Registro {
     tabelas: {
       crm_pipelines: (opts.pipelines ?? [
         { id: PIPE, name: "Orders", organization_id: opts.pipelineOrg ?? ORG_ID },
-      ]) as unknown as Linha[],
-      crm_stages: (opts.stages ?? []) as unknown as Linha[],
-      crm_tasks: (opts.tasks ?? []) as unknown as Linha[],
-      crm_lead_attachments: (opts.attachments ?? []) as unknown as Linha[],
-      crm_leads: (opts.leads ?? []) as unknown as Linha[],
+      ]) as unknown as Row[],
+      crm_stages: (opts.stages ?? []) as unknown as Row[],
+      crm_tasks: (opts.tasks ?? []) as unknown as Row[],
+      crm_lead_attachments: (opts.attachments ?? []) as unknown as Row[],
+      crm_leads: (opts.leads ?? []) as unknown as Row[],
       crm_lead_activities: [],
-      webhook_sources: (opts.webhookSources ?? []) as Linha[],
-      automation_rules: (opts.automationRules ?? []) as Linha[],
-      contacts: (opts.contacts ?? []) as Linha[],
-      conversations: [...(opts.conversations ?? []), ...(opts.conversas ?? [])] as Linha[],
-      followup_flow_pointers: (opts.pointers ?? []) as Linha[],
-      followup_flow_versions: (opts.flowVersions ?? []) as Linha[],
-      ai_agent_versions: (opts.agentVersions ?? []) as Linha[],
-      // O `settings` jsonb por organização (#3611): a leitura da ativação da
-      // ouvidoria é `.from("organizations").select("settings").eq("id", org)`.
+      webhook_sources: (opts.webhookSources ?? []) as Row[],
+      automation_rules: (opts.automationRules ?? []) as Row[],
+      contacts: (opts.contacts ?? []) as Row[],
+      conversations: [...(opts.conversations ?? []), ...(opts.conversas ?? [])] as Row[],
+      followup_flow_pointers: (opts.pointers ?? []) as Row[],
+      followup_flow_versions: (opts.flowVersions ?? []) as Row[],
+      ai_agent_versions: (opts.agentVersions ?? []) as Row[],
       organizations: [
         { id: ORG_ID, settings: opts.organizationSettings ?? null },
         { id: OUTRA_ORG, settings: opts.organizationSettings ?? null },
       ],
-      ouvidoria_manifestacoes: (opts.manifestacoes ?? []) as Linha[],
+      ouvidoria_manifestacoes: (opts.manifestacoes ?? []) as Row[],
     },
   };
-  const tables = registro.tabelas as unknown as Record<string, Linha[] | undefined>;
-  let nEscrita = 0;
+  const tables = record.tabelas as unknown as Record<string, Row[] | undefined>;
+  let nWrite = 0;
 
   function builder(table: string) {
-    const filtros: Array<[string, unknown]> = [];
+    const filters: Array<[string, unknown]> = [];
     const intervalos: Array<{ coluna: string; op: "gte" | "lte"; valor: string }> = [];
-    const exclusoes: Array<{ coluna: string; op: "is" | "eq"; valor: unknown }> = [];
+    const exclusions: Array<{ coluna: string; op: "is" | "eq"; valor: unknown }> = [];
     const pertinencias: Array<[string, unknown[]]> = [];
-    const negacoes: Array<[string, unknown]> = [];
-    const disjuncoes: Clausula[][] = [];
+    const negations: Array<[string, unknown]> = [];
+    const disjunctions: Clause[][] = [];
     let patch: Record<string, unknown> | null = null;
-    let nova: Record<string, unknown> | Record<string, unknown>[] | null = null;
-    let colunas: string[] | null = null;
-    const ordens: Array<{ coluna: string; desc: boolean }> = [];
-    let contar = false;
+    let newValue: Record<string, unknown> | Record<string, unknown>[] | null = null;
+    let columns: string[] | null = null;
+    const orders: Array<{ coluna: string; desc: boolean }> = [];
+    let count = false;
     let head = false;
-    let apagar = false;
-    const cabecalhos: Record<string, string> = {};
-    let teto: number | null = null;
-    let desde = 0;
+    let clear = false;
+    const headers: Record<string, string> = {};
+    let ceiling: number | null = null;
+    let since = 0;
 
-    // `a->b->>c` é caminho jsonb do PostgREST: desce o objeto como o banco desceria.
-    const valorDaColuna = (r: Linha, c: string): unknown =>
-      c.split(/->>?/).reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Linha)[k] : undefined), r);
-    const casam = () =>
+    const valueOfColumn = (r: Row, c: string): unknown =>
+      c.split(/->>?/).reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Row)[k] : undefined), r);
+    const match = () =>
       (tables[table] ?? [])
-        .filter((r) => filtros.every(([c, v]) => valorDaColuna(r, c) === v))
+        .filter((r) => filters.every(([c, v]) => valueOfColumn(r, c) === v))
         .filter((r) => pertinencias.every(([c, vs]) => vs.includes(r[c])))
-        // `neq` em SQL exclui NULL (`NULL <> v` nao e verdadeiro) — o duble
-        // segue o banco, nao o JavaScript.
-        .filter((r) => negacoes.every(([c, v]) => r[c] !== null && r[c] !== undefined && r[c] !== v))
-        // `.or()` é OU entre as cláusulas da MESMA chamada e E com os outros
-        // filtros — a mesma combinação do PostgREST.
+
+
+        .filter((r) => negations.every(([c, v]) => r[c] !== null && r[c] !== undefined && r[c] !== v))
+
+
         .filter((r) =>
-          disjuncoes.every((clausulas) => clausulas.some((clausula) => casa(r, clausula))),
+          disjunctions.every((clausulas) => clausulas.some((clause) => home(r, clause))),
         )
-        // `NOT (col IS NULL)` mantém só quem tem valor; `NOT (col = v)` segue o
-        // SQL e NÃO inclui o NULL (comparação com NULL não é verdadeira).
+
+
         .filter((r) =>
-          exclusoes.every(({ coluna, op, valor }) => {
-            const v = valorDaColuna(r, coluna);
+          exclusions.every(({ coluna: column, op, valor: value }) => {
+            const v = valueOfColumn(r, column);
             if (op === "is") {
-              return valor === null ? v !== null && v !== undefined : v !== valor;
+              return value === null ? v !== null && v !== undefined : v !== value;
             }
-            return v !== null && v !== undefined && v !== valor;
+            return v !== null && v !== undefined && v !== value;
           }),
         )
         .filter((r) =>
-          intervalos.every(({ coluna, op, valor }) => {
-            const texto = typeof r[coluna] === "string" ? r[coluna] : String(r[coluna]);
-            return op === "gte" ? texto >= valor : texto <= valor;
+          intervalos.every(({ coluna: column, op, valor: value }) => {
+            const text = typeof r[column] === "string" ? r[column] : String(r[column]);
+            return op === "gte" ? text >= value : text <= value;
           }),
         );
 
-    const compararColuna = (a: Linha, b: Linha, coluna: string): number => {
-      const va = a[coluna];
-      const vb = b[coluna];
+    const compareColumn = (a: Row, b: Row, column: string): number => {
+      const va = a[column];
+      const vb = b[column];
       if (typeof va === "number" && typeof vb === "number") return va - vb;
       const sa = va === null || va === undefined ? "" : String(va);
       const sb = vb === null || vb === undefined ? "" : String(vb);
       return sa < sb ? -1 : sa > sb ? 1 : 0;
     };
 
-    const lidos = () => {
-      let rows = [...casam()];
-      if (ordens.length > 0) {
+    const read = () => {
+      let rows = [...match()];
+      if (orders.length > 0) {
         rows.sort((a, b) => {
-          for (const { coluna, desc } of ordens) {
-            const d = compararColuna(a, b, coluna);
+          for (const { coluna: column, desc } of orders) {
+            const d = compareColumn(a, b, column);
             if (d !== 0) return desc ? -d : d;
           }
           return 0;
         });
       }
-      if (teto !== null) rows = rows.slice(desde, desde + teto);
+      if (ceiling !== null) rows = rows.slice(since, since + ceiling);
       if (opts.maxRows !== undefined) rows = rows.slice(0, opts.maxRows);
-      if (!colunas || colunas.length === 1 && colunas[0] === "*") return rows;
-      const chaves = colunas.map((c) => /^(\w+)\(/.exec(c)?.[1] ?? c);
-      return rows.map((r) => Object.fromEntries(chaves.map((c) => [c, r[c]])));
+      if (!columns || columns.length === 1 && columns[0] === "*") return rows;
+      const keys = columns.map((c) => /^(\w+)\(/.exec(c)?.[1] ?? c);
+      return rows.map((r) => Object.fromEntries(keys.map((c) => [c, r[c]])));
     };
 
-    async function escreve(
-      tipo: Escrita["tipo"],
-      corpo: Record<string, unknown> | Record<string, unknown>[],
-      aplica: () => void,
+    async function writes(
+      type: Escrita["tipo"],
+      body: Record<string, unknown> | Record<string, unknown>[],
+      applies: () => void,
     ): Promise<{ data: unknown; error: unknown; count: number | null }> {
-      const i = nEscrita++;
-      registro.escritas.push({
-        tipo,
+      const i = nWrite++;
+      record.escritas.push({
+        tipo: type,
         table,
-        patch: corpo,
-        filtros: [...filtros],
-        ...(Object.keys(cabecalhos).length ? { cabecalhos: { ...cabecalhos } } : {}),
+        patch: body,
+        filtros: [...filters],
+        ...(Object.keys(headers).length ? { cabecalhos: { ...headers } } : {}),
       });
-      registro.eventos.push(`start:${table}:${i}`);
-      // Folga real: sem ela, escritas disparadas em paralelo teriam o mesmo
-      // intercalamento de um laço sequencial e o teste de ordem não mediria nada.
+      record.eventos.push(`start:${table}:${i}`);
       await new Promise((r) => setTimeout(r, 0));
-      registro.eventos.push(`end:${table}:${i}`);
+      record.eventos.push(`end:${table}:${i}`);
       const err = opts.writeError?.(i + 1, table) ?? null;
       if (err) return { data: null, error: err, count: null };
-      aplica();
+      applies();
       return { data: null, error: null, count: null };
     }
 
     async function run(): Promise<{ data: unknown; error: unknown; count: number | null }> {
-      if (apagar) {
-        const alvos = casam();
-        const r = await escreve("delete", {}, () => {
+      if (clear) {
+        const alvos = match();
+        const r = await writes("delete", {}, () => {
           const restantes = (tables[table] ?? []).filter((l) => !alvos.includes(l));
           tables[table] = restantes;
-          registro.tabelas[table as keyof Registro["tabelas"]] = restantes;
+          record.tabelas[table as keyof Registro["tabelas"]] = restantes;
         });
         return r.error ? r : { ...r, data: alvos.map((l) => ({ ...l })) };
       }
       if (patch) {
-        const alvos = casam();
-        const r = await escreve("update", patch, () => {
-          for (const linha of alvos) Object.assign(linha, patch);
+        const alvos = match();
+        const r = await writes("update", patch, () => {
+          for (const row of alvos) Object.assign(row, patch);
         });
         return r.error ? r : { ...r, data: alvos.map((l) => ({ ...l })) };
       }
-      if (nova) {
-        const linhas = (Array.isArray(nova) ? nova : [nova]).map((l, k) => ({
-          id: `novo-${nEscrita + 1}-${k}`,
+      if (newValue) {
+        const rowsLocal = (Array.isArray(newValue) ? newValue : [newValue]).map((l, k) => ({
+          id: `novo-${nWrite + 1}-${k}`,
           ...l,
           created_at: l.created_at ?? new Date().toISOString(),
         }));
-        const r = await escreve("insert", nova, () => {
-          (tables[table] ??= []).push(...linhas);
+        const r = await writes("insert", newValue, () => {
+          (tables[table] ??= []).push(...rowsLocal);
         });
-        return r.error ? r : { ...r, data: linhas };
+        return r.error ? r : { ...r, data: rowsLocal };
       }
-      const erroDeLeitura = opts.readError?.(table, filtros) ?? null;
-      if (erroDeLeitura) return { data: null, error: erroDeLeitura, count: null };
-      registro.leituras.push(table);
-      if (head) return { data: null, error: null, count: casam().length };
-      if (contar) return { data: lidos(), error: null, count: casam().length };
-      return { data: lidos(), error: null, count: null };
+      const errorOfReading = opts.readError?.(table, filters) ?? null;
+      if (errorOfReading) return { data: null, error: errorOfReading, count: null };
+      record.leituras.push(table);
+      if (head) return { data: null, error: null, count: match().length };
+      if (count) return { data: read(), error: null, count: match().length };
+      return { data: read(), error: null, count: null };
     }
 
     const b = {
       select: (cols?: string, o?: { count?: string; head?: boolean }) => {
-        colunas = cols ? cols.split(",").map((c) => c.trim()) : null;
-        if (o?.count) contar = true;
+        columns = cols ? cols.split(",").map((c) => c.trim()) : null;
+        if (o?.count) count = true;
         if (o?.head) head = true;
         return b;
       },
       insert: (r: Record<string, unknown> | Record<string, unknown>[]) => {
-        nova = r;
+        newValue = r;
         return b;
       },
       update: (p: Record<string, unknown>) => {
@@ -407,45 +388,42 @@ export function makeDb(opts: DbOpts = {}): Registro {
         return b;
       },
       delete: () => {
-        apagar = true;
+        clear = true;
         return b;
       },
-      setHeader: (nome: string, valor: string) => {
-        cabecalhos[nome] = valor;
+      setHeader: (name: string, value: string) => {
+        headers[name] = value;
         return b;
       },
       eq: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return b;
       },
-      /** `.is(col, null)` — o único uso real no repo é "convite não revogado". */
       is: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return b;
       },
-      /** `.in(col, [...])` vira um filtro de pertinência, não de igualdade. */
       in: (c: string, vs: unknown[]) => {
         pertinencias.push([c, vs]);
         return b;
       },
-      or: (expressao: string) => {
-        disjuncoes.push(clausulasDoOu(expressao));
+      or: (expression: string) => {
+        disjunctions.push(clausulasOfOu(expression));
         return b;
       },
       neq: (c: string, v: unknown) => {
-        negacoes.push([c, v]);
+        negations.push([c, v]);
         return b;
       },
-      /** `.not(col, "is"|"eq", v)` — a negação do `.is`/`.eq`, como no PostgREST. */
       not: (c: string, op: string, v: unknown) => {
         if (op !== "is" && op !== "eq") {
           throw new Error(`dublê: .not(${c}, "${op}", ...) não suportado`);
         }
-        exclusoes.push({ coluna: c, op, valor: v });
+        exclusions.push({ coluna: c, op, valor: v });
         return b;
       },
       limit: (n: number) => {
-        teto = n;
+        ceiling = n;
         return b;
       },
       gte: (c: string, v: string) => {
@@ -456,14 +434,13 @@ export function makeDb(opts: DbOpts = {}): Registro {
         intervalos.push({ coluna: c, op: "lte", valor: v });
         return b;
       },
-      /** `.range(de, ate)` — inclusivo nas duas pontas, como o PostgREST. */
-      range: (de: number, ate: number) => {
-        desde = de;
-        teto = ate - de + 1;
+      range: (ofValue: number, until: number) => {
+        since = ofValue;
+        ceiling = until - ofValue + 1;
         return b;
       },
       order: (col: string, o?: { ascending?: boolean }) => {
-        ordens.push({ coluna: col, desc: o?.ascending === false });
+        orders.push({ coluna: col, desc: o?.ascending === false });
         return b;
       },
       maybeSingle: async () => {
@@ -472,39 +449,37 @@ export function makeDb(opts: DbOpts = {}): Registro {
       },
       single: async () => {
         const r = await run();
-        const linha = (r.data as unknown[] | null)?.[0] ?? null;
-        if (!r.error && !linha) {
+        const row = (r.data as unknown[] | null)?.[0] ?? null;
+        if (!r.error && !row) {
           return { data: null, error: { code: "PGRST116", message: "no rows" } };
         }
-        return { data: linha, error: r.error };
+        return { data: row, error: r.error };
       },
       then: (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) => run().then(res, rej),
     };
     return b;
   }
 
-  const rpc = async (nome: string, args: unknown) => {
-    registro.rpcs.push({ nome, args });
+  const rpc = async (name: string, args: unknown) => {
+    record.rpcs.push({ nome: name, args });
     return { data: null, error: null };
   };
 
-  // A sessão do cookie (#2995): `getUser()` é a primeira coisa que a rota do
-  // quadro faz, e o dublê responde a sessão declarada — ou nenhuma.
-  const sessao = opts.user === undefined ? { id: USER_ID } : opts.user;
+  const session = opts.user === undefined ? { id: USER_ID } : opts.user;
   const auth = {
-    getUser: async () => ({ data: { user: sessao }, error: null }),
+    getUser: async () => ({ data: { user: session }, error: null }),
   };
 
-  registro.client = { from: builder, rpc, auth } as unknown as Registro["client"];
-  vi.mocked(createClient).mockResolvedValue(registro.client as never);
-  return registro;
+  record.client = { from: builder, rpc, auth } as unknown as Registro["client"];
+  vi.mocked(createClient).mockResolvedValue(record.client as never);
+  return record;
 }
 
 export function comAutoria(
   patch: Record<string, unknown>,
-  quem: EspecieDeAutor = "user",
+  who: EspecieDeAutor = "user",
 ): Record<string, unknown> {
-  return { ...patch, last_change_actor_kind: quem, last_change_at: expect.any(String) };
+  return { ...patch, last_change_actor_kind: who, last_change_at: expect.any(String) };
 }
 
 export function authOk(role: "manager" | "admin" = "manager"): void {

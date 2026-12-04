@@ -4,7 +4,7 @@ import { ProspectingError } from "@/lib/prospecting/provider";
 import { validateConfig } from "@/lib/prospecting/store";
 
 const ORG = "0b110000-0000-4000-8000-000000000001";
-const OUTRA_ORG = "0b110000-0000-4000-8000-000000000009";
+const OTHER_ORG = "0b110000-0000-4000-8000-000000000009";
 
 const CONFIG = {
   agent_id: "0b110000-1111-4000-8000-000000000001",
@@ -20,39 +20,39 @@ const CONFIG = {
   legal_basis_ref: "Avaliação de legítimo interesse nº 03/2026",
 };
 
-const comMidia = (storage_path: string) => ({
+const withMedia = (storage_path: string) => ({
   ...CONFIG,
   midia_da_abordagem: { storage_path, media_mime: "image/jpeg", media_size_bytes: 320_000 },
 });
 
-const MENSAGEM_DE_POSSE = "The outreach media must be a file from this organization";
+const MESSAGE_OF_OWNERSHIP = "The outreach media must be a file from this organization";
 
-/** Banco vazio: depois da conferência de posse, a próxima recusa é a do agente. */
-async function recusa(config: unknown): Promise<ProspectingError> {
+
+async function refusal(config: unknown): Promise<ProspectingError> {
   const db = { query: vi.fn(async () => ({ rows: [] })) };
   try {
     await validateConfig(db as never, ORG, config as never);
-  } catch (erro) {
-    if (erro instanceof ProspectingError) return erro;
-    throw erro;
+  } catch (error) {
+    if (error instanceof ProspectingError) return error;
+    throw error;
   }
   throw new Error("validateConfig não recusou");
 }
 
-describe("mídia da abordagem × posse do arquivo", () => {
-  it("arquivo de OUTRA organização é recusado com 422, antes de qualquer consulta", async () => {
-    const erro = await recusa(comMidia(`${OUTRA_ORG}/templates/t1/foto.jpg`));
-    expect(erro.message).toContain(MENSAGEM_DE_POSSE);
-    expect(erro.status).toBe(422);
+describe("approach media × file ownership", () => {
+  it("ANOTHER organization's file is refused with 422, before any consultation", async () => {
+    const error = await refusal(withMedia(`${OTHER_ORG}/templates/t1/foto.jpg`));
+    expect(error.message).toContain(MESSAGE_OF_OWNERSHIP);
+    expect(error.status).toBe(422);
   });
 
-  it("subir de pasta a partir do prefixo da organização também é recusado", async () => {
-    const erro = await recusa(comMidia(`${ORG}/../${OUTRA_ORG}/templates/t1/foto.jpg`));
-    expect(erro.message).toContain(MENSAGEM_DE_POSSE);
+  it("moving up from the organization prefix is also refused", async () => {
+    const error = await refusal(withMedia(`${ORG}/../${OTHER_ORG}/templates/t1/foto.jpg`));
+    expect(error.message).toContain(MESSAGE_OF_OWNERSHIP);
   });
 
-  it("controle: o arquivo DESTA organização passa da posse e cai na conferência seguinte", async () => {
-    const erro = await recusa(comMidia(`${ORG}/templates/t1/foto.jpg`));
-    expect(erro.message).not.toContain(MENSAGEM_DE_POSSE);
+  it("control: THIS organization's file passes out of ownership and falls at the next conference", async () => {
+    const error = await refusal(withMedia(`${ORG}/templates/t1/foto.jpg`));
+    expect(error.message).not.toContain(MESSAGE_OF_OWNERSHIP);
   });
 });

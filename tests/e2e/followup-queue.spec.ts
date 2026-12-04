@@ -5,8 +5,6 @@ import * as path from "node:path";
 import { test, expect, type Page } from "./helpers/test";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-// test-results/ é limpo pelo outputDir do Playwright a cada run — preserva as
-// screenshots de prova aqui (gitignored, mas sobrevive entre runs locais).
 const ARTIFACTS_DIR = path.join(process.cwd(), "e2e-artifacts");
 fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
 
@@ -38,7 +36,6 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app\//);
 }
 
-/** Troca de sessão dentro do MESMO teste: limpa cookies antes de logar como outro user. */
 async function switchUser(page: Page, email: string): Promise<void> {
   await page.context().clearCookies();
   await login(page, email);
@@ -61,7 +58,6 @@ interface LiveEnrollment {
   enrollmentId: string;
 }
 
-/** Publica um fluxo mínimo trigger→end e cria 1 enrollment manual vivo — via API, como manager. */
 async function createLiveEnrollment(page: Page, tag: string): Promise<LiveEnrollment> {
   const stamp = Date.now();
   const flowName = `E2E Fila ${tag} ${stamp}`;
@@ -99,25 +95,23 @@ async function createLiveEnrollment(page: Page, tag: string): Promise<LiveEnroll
   return { flowId: flow.id, flowName, contactName, enrollmentId: enrollment.id };
 }
 
-/** Cancela o enrollment (se ainda vivo) e desativa o fluxo — best-effort, reduz acúmulo na fila real. */
 async function cleanupLiveEnrollment(page: Page, live: LiveEnrollment): Promise<void> {
   await page.request.post(`/api/v1/ai/followups/enrollments/${live.enrollmentId}/cancel`, { data: {} });
   await page.request.post(`/api/v1/ai/followup-flows/${live.flowId}/disable`, { data: {} });
 }
 
-test.describe("followup queue — fila unificada (Task 7.1)", () => {
+test.describe("followup queue — unified queue (Task 7.1)", () => {
   test.beforeAll(() => {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-followup-promise.ts"], { stdio: "inherit" });
     creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
   });
 
-  test("manager vê enrollment na fila, filtra por status/fluxo, cancela, e a promessa seedada aparece", async ({
+  test("manager sees enrollment in the queue, filters by status/flow, cancels, and the seeded promise appears", async ({
     page,
   }) => {
     await login(page, creds.users.manager!.email);
     const live = await createLiveEnrollment(page, "mgr");
 
-    // --- 1. a aba Fila lista o enrollment real ---
     await page.goto("/app/ai/followups");
     await expect(page.getByRole("heading", { name: "Follow-ups" })).toBeVisible();
     await page.getByRole("tab", { name: "Queue" }).click();
@@ -127,11 +121,9 @@ test.describe("followup queue — fila unificada (Task 7.1)", () => {
     await expect(row).toContainText(live.flowName);
     await expect(row).toContainText("trigger-1");
     await expect(row.getByText("Active", { exact: true })).toBeVisible();
-    // next-fire: relativo visível + absoluto (dd/mm/yyyy) como texto secundário.
     await expect(row.locator("td").nth(3)).toContainText(/\d{2}\/\d{2}\/\d{4}/);
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "followup-7.1-01-queue-populated.png"), fullPage: true });
 
-    // --- 2. filtro por status e por fluxo estreitam a lista ---
     await selectFilterOption(page, "Filter by status", "Active");
     await expect(row).toBeVisible();
 
@@ -147,8 +139,6 @@ test.describe("followup queue — fila unificada (Task 7.1)", () => {
 
     await selectFilterOption(page, "Filter by flow", live.flowName);
     await expect(row).toBeVisible();
-    // filtro por ESTE fluxo recém-criado — só esta 1 linha pode bater (nenhum
-    // outro teste usou este nome com timestamp único).
     await expect(page.locator('[data-testid="queue-row"]')).toHaveCount(1);
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "followup-7.1-03-filtered-by-flow.png"), fullPage: true });
 
@@ -164,7 +154,6 @@ test.describe("followup queue — fila unificada (Task 7.1)", () => {
     await dialog.getByRole("button", { name: "Cancel follow-up" }).click();
     await expect(page.getByText("Follow-up canceled.")).toBeVisible();
 
-    // sai do filtro "ativos" (aqui, o fluxo específico + status Ativo).
     await selectFilterOption(page, "Filter by status", "Active");
     await expect(row).toHaveCount(0);
     await page.screenshot({
@@ -172,8 +161,6 @@ test.describe("followup queue — fila unificada (Task 7.1)", () => {
       fullPage: true,
     });
 
-    // Prova via API (não só UI): GET queue com status=cancelled mostra o
-    // enrollment cancelado para este pointer.
     const cancelledQueueRes = await page.request.get(
       `/api/v1/ai/followups/queue?status=cancelled&pointer_id=${live.flowId}`,
     );
@@ -183,7 +170,6 @@ test.describe("followup queue — fila unificada (Task 7.1)", () => {
     >;
     expect(cancelledRows.some((r) => r.id === live.enrollmentId && r.status === "cancelled")).toBe(true);
 
-    // --- 4. a promessa seedada (cron_jobs) aparece como linha "Promessa" ---
     const promiseInfo = creds.followup_promise;
     if (!promiseInfo) throw new Error("followup_promise ausente em .e2e-creds.json — seed falhou");
 
@@ -199,17 +185,13 @@ test.describe("followup queue — fila unificada (Task 7.1)", () => {
     await expect(promiseRow).toContainText(promiseInfo.reason);
     await expect(promiseRow.getByText("Scheduled", { exact: true })).toBeVisible();
     await expect(promiseRow.locator("td").nth(3)).toContainText(/\d{2}\/\d{2}\/\d{4}/);
-    // Promessa não tem botão Cancelar (fora de escopo desta task).
     await expect(promiseRow.getByRole("button", { name: "Cancel follow-up" })).toHaveCount(0);
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "followup-7.1-06-promise-row.png"), fullPage: true });
 
-    // Cleanup: cancela + desativa o que este teste criou (a promessa já é
-    // idempotente/upsert-like no seed — não precisa de teardown aqui).
     await cleanupLiveEnrollment(page, live);
   });
 
-  test("viewer vê a fila (leitura) mas não consegue cancelar — 403 client E server-side", async ({ page }) => {
-    // Setup como manager: precisa de 1 enrollment VIVO real pra tentar cancelar como viewer.
+  test("viewer sees the queue (reading) but cannot cancel — 403 client AND server-side", async ({ page }) => {
     await login(page, creds.users.manager!.email);
     const live = await createLiveEnrollment(page, "viewer-rbac");
 
@@ -225,10 +207,8 @@ test.describe("followup queue — fila unificada (Task 7.1)", () => {
     await page.goto("/app/ai/followups");
     await expect(page.getByRole("heading", { name: "Follow-ups" })).toBeVisible();
     await page.getByRole("tab", { name: "Queue" }).click();
-    // any member consegue ver a fila (GET queue é viewer+) — só não há coluna de ação.
     await expect(page.getByRole("button", { name: "Cancel follow-up" })).toHaveCount(0);
 
-    // Cleanup como manager (viewer não pode, confirmado acima) — fecha o que este teste criou.
     await switchUser(page, creds.users.manager!.email);
     await cleanupLiveEnrollment(page, live);
   });

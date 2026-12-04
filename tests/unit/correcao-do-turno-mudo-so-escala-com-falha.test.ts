@@ -5,214 +5,214 @@ import { describe, expect, it } from "vitest";
 
 import { PASSOS_DA_CORRECAO } from "@/lib/agent-engine/agent/turno-mudo";
 
-const ler = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
-const turno = ler("lib/agent-engine/agent/inbound-turn.ts");
+const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+const shift = read("lib/agent-engine/agent/inbound-turn.ts");
 
-// Posições de âncora (fonte única de verdade para as ordens abaixo).
-const idxCorrecaoConst = turno.indexOf("const correcaoDoTurnoMudoPedida =");
-const idxCorrecaoTruncou = turno.indexOf(
+
+const idxCorrectionConst = shift.indexOf("const correcaoDoTurnoMudoPedida =");
+const idxCorrectionTruncou = shift.indexOf(
   "correcaoTruncou = correcao.result.finishReason === 'length';",
 );
-const idxCorrecaoIf = turno.indexOf("if (correcaoDoTurnoMudoPedida) {");
-const idxCorrecaoExec = turno.indexOf(
+const idxCorrectionIf = shift.indexOf("if (correcaoDoTurnoMudoPedida) {");
+const idxCorrectionExec = shift.indexOf(
   "mensagensDoTurno = [...mensagensDoTurno, pedidoDeCorrecao, ...correcao.result.responseMessages];",
 );
-const idxSilencio = turno.indexOf("const silencioSemRazaoLegitima =");
-const idxRoteiro = turno.indexOf("ROTEIRO: a pergunta pendente");
+const idxSilence = shift.indexOf("const silencioSemRazaoLegitima =");
+const idxScript = shift.indexOf("ROTEIRO: a pergunta pendente");
 
-// O bloco que decide o desfecho terminal, do começo da decisão ao fim do bloco.
-const blocoTerminal = () => {
-  expect(idxSilencio).toBeGreaterThan(-1);
-  expect(idxRoteiro).toBeGreaterThan(idxSilencio);
-  return turno.slice(idxSilencio, idxRoteiro);
+
+const blockTerminal = () => {
+  expect(idxSilence).toBeGreaterThan(-1);
+  expect(idxScript).toBeGreaterThan(idxSilence);
+  return shift.slice(idxSilence, idxScript);
 };
-const blocoDeChaves = (texto: string, idx: number): string => {
-  const abre = texto.indexOf("{", idx);
-  expect(abre).toBeGreaterThan(idx);
-  let fundo = 0;
-  for (let i = abre; i < texto.length; i += 1) {
-    const c = texto[i];
+const blockOfKeys = (text: string, idx: number): string => {
+  const opens = text.indexOf("{", idx);
+  expect(opens).toBeGreaterThan(idx);
+  let background = 0;
+  for (let i = opens; i < text.length; i += 1) {
+    const c = text[i];
     if (c === "'" || c === '"' || c === "`") {
-      for (i += 1; i < texto.length && texto[i] !== c; i += 1) {
-        if (texto[i] === "\\") i += 1;
+      for (i += 1; i < text.length && text[i] !== c; i += 1) {
+        if (text[i] === "\\") i += 1;
       }
       continue;
     }
-    if (c === "/" && texto[i + 1] === "/") {
-      const fim = texto.indexOf("\n", i);
-      if (fim < 0) break;
-      i = fim;
+    if (c === "/" && text[i + 1] === "/") {
+      const end = text.indexOf("\n", i);
+      if (end < 0) break;
+      i = end;
       continue;
     }
-    if (c === "{") fundo += 1;
+    if (c === "{") background += 1;
     else if (c === "}") {
-      fundo -= 1;
-      if (fundo === 0) return texto.slice(idx, i + 1);
+      background -= 1;
+      if (background === 0) return text.slice(idx, i + 1);
     }
   }
   throw new Error(`bloco aberto em ${idx} sem chave de fechamento`);
 };
 
-// O bloco da correção limitada, do `if` à chave que o fecha.
-const blocoCorrecao = () => {
-  expect(idxCorrecaoIf).toBeGreaterThan(-1);
-  expect(idxSilencio).toBeGreaterThan(idxCorrecaoIf);
-  const bloco = blocoDeChaves(turno, idxCorrecaoIf);
-  // A correção continua sendo um passo DENTRO da decisão terminal: o bloco não
-  // pode engolir o que vem depois dela.
-  expect(idxCorrecaoIf + bloco.length).toBeLessThanOrEqual(idxSilencio);
-  return bloco;
+
+const blockCorrection = () => {
+  expect(idxCorrectionIf).toBeGreaterThan(-1);
+  expect(idxSilence).toBeGreaterThan(idxCorrectionIf);
+  const block = blockOfKeys(shift, idxCorrectionIf);
+
+
+  expect(idxCorrectionIf + block.length).toBeLessThanOrEqual(idxSilence);
+  return block;
 };
 
-describe("recuperação limitada do turno mudo (preservada)", () => {
-  it("a correção é pedida sob as condições do pedido e o valor é capturado ANTES de rodar", () => {
-    expect(idxCorrecaoConst).toBeGreaterThan(-1);
-    expect(idxCorrecaoConst).toBeLessThan(idxCorrecaoIf);
-    // Reusa a régua do próprio pedido — razões legítimas de silêncio nem
-    // chegam a corrigir (turno-mudo.ts é a definição única).
-    const cabeca = turno.slice(idxCorrecaoConst, idxCorrecaoIf);
-    expect(cabeca).toContain("turnoMudoPedeCorrecao({");
-    expect(cabeca).toContain("enviadas: outcomes.length,");
-    expect(cabeca).toContain("liveJob().kind === 'inbound_turn'");
-    // O sinal de falha da correção é declarado junto com o pedido, falso por
-    // padrão (logo acima da const) — silêncio deliberado não nasce escalado.
-    const idxCorrecaoTruncouDecl = turno.indexOf("let correcaoTruncou = false;");
-    expect(idxCorrecaoTruncouDecl).toBeGreaterThan(-1);
-    expect(idxCorrecaoTruncouDecl).toBeLessThan(idxCorrecaoConst);
+describe("limited recovery from mute shift (preserved)", () => {
+  it("the correction is requested under the request conditions and the value is captured BEFORE running", () => {
+    expect(idxCorrectionConst).toBeGreaterThan(-1);
+    expect(idxCorrectionConst).toBeLessThan(idxCorrectionIf);
+
+
+    const head = shift.slice(idxCorrectionConst, idxCorrectionIf);
+    expect(head).toContain("turnoMudoPedeCorrecao({");
+    expect(head).toContain("enviadas: outcomes.length,");
+    expect(head).toContain("liveJob().kind === 'inbound_turn'");
+
+
+    const idxCorrectionTruncouDecl = shift.indexOf("let correcaoTruncou = false;");
+    expect(idxCorrectionTruncouDecl).toBeGreaterThan(-1);
+    expect(idxCorrectionTruncouDecl).toBeLessThan(idxCorrectionConst);
   });
 
-  it("a correção continua UMA só — um único runModelCall, steps limitados", () => {
-    const bloco = blocoCorrecao();
-    expect(bloco.split("await runModelCall(").length - 1).toBe(1);
+  it("the fix remains ONE — a single runModelCall, limited steps", () => {
+    const block = blockCorrection();
+    expect(block.split("await runModelCall(").length - 1).toBe(1);
     expect(PASSOS_DA_CORRECAO).toBe(6);
-    // O MESMO teto roda a correção E mede se ela bateu nele (`tetoNaCorrecao`):
-    // com dois literais, a régua ficou em 3 enquanto a correção rodava com 6.
-    expect(bloco.split("Math.min(maxSteps, PASSOS_DA_CORRECAO)").length - 1).toBe(2);
-    expect(bloco).not.toMatch(/Math\.min\(maxSteps, \d+\)/);
-    // O pedido de correção é a instrução canônica do motor.
-    expect(bloco).toContain("CORRECAO_DO_TURNO_MUDO");
-    // Nenhum desfecho terminal dentro da correção — decisão é separada.
-    expect(bloco).not.toContain("output_truncated_recovered_failed");
-    expect(bloco).not.toContain("openCase(");
+
+
+    expect(block.split("Math.min(maxSteps, PASSOS_DA_CORRECAO)").length - 1).toBe(2);
+    expect(block).not.toMatch(/Math\.min\(maxSteps, \d+\)/);
+
+    expect(block).toContain("CORRECAO_DO_TURNO_MUDO");
+
+    expect(block).not.toContain("output_truncated_recovered_failed");
+    expect(block).not.toContain("openCase(");
   });
 });
 
-describe("o pedido humano (#3281) ocupa a vaga da correção — não é um passo a mais", () => {
-  it("teto da região correção→decisão: UMA chamada de modelo, nunca duas", () => {
-    const regiao = turno.slice(idxCorrecaoIf, idxSilencio);
-    expect(regiao.split("await runModelCall(").length - 1).toBe(1);
-    expect(blocoCorrecao()).toContain("INSTRUCAO_DO_PEDIDO_HUMANO");
+describe("the human request (#3281) takes the place of correction — it is not an additional step", () => {
+  it("correction→decision region ceiling: ONE model call, never two", () => {
+    const region = shift.slice(idxCorrectionIf, idxSilence);
+    expect(region.split("await runModelCall(").length - 1).toBe(1);
+    expect(blockCorrection()).toContain("INSTRUCAO_DO_PEDIDO_HUMANO");
   });
 });
 
-describe("decisão terminal: DEPOIS da correção, com os flags re-avaliados", () => {
-  it("a ordem é: pedir correção → executar → medir a falha → decidir o desfecho", () => {
-    expect(idxCorrecaoConst).toBeLessThan(idxCorrecaoIf);
-    expect(idxCorrecaoIf).toBeLessThan(idxCorrecaoTruncou);
-    expect(idxCorrecaoTruncou).toBeLessThan(idxCorrecaoExec);
-    // A decisão lê `outcomes`/flags DEPOIS da correção rodar: recuperação
-    // bem-sucedida (mensagens saíram) é vista como `outcomes.length > 0`.
-    expect(idxCorrecaoExec).toBeLessThan(idxSilencio);
+describe("terminal decision: AFTER the correction, with the flags re-evaluated", () => {
+  it("the order is: ask for correction → execute → measure the failure → decide the outcome", () => {
+    expect(idxCorrectionConst).toBeLessThan(idxCorrectionIf);
+    expect(idxCorrectionIf).toBeLessThan(idxCorrectionTruncou);
+    expect(idxCorrectionTruncou).toBeLessThan(idxCorrectionExec);
+
+
+    expect(idxCorrectionExec).toBeLessThan(idxSilence);
   });
 
-  it("os sinais de falha da correção: truncada (length), tentou enviar, teto de passos", () => {
-    const bloco = blocoCorrecao();
-    expect(bloco).toContain("correcaoTruncou = correcao.result.finishReason === 'length';");
-    // "Tentou" é medido SÓ dentro da correção: as tentativas da primeira chamada
-    // já pediram a correção, e contá-las de novo escalaria o silêncio escolhido.
-    const antes = bloco.indexOf("const tentativasAntesDaCorrecao = tentativasDeEnvio;");
-    const chamada = bloco.indexOf("await runModelCall(");
-    const depois = bloco.indexOf("correcaoTentouEnviar = tentativasDeEnvio > tentativasAntesDaCorrecao;");
-    expect(antes).toBeGreaterThan(-1);
-    expect(antes).toBeLessThan(chamada);
-    expect(depois).toBeGreaterThan(chamada);
-    expect(bloco).toContain("tetoNaCorrecao = tetoDePassosAtingido({");
+  it("correction failure signs: truncated (length), tried to send, steps ceiling", () => {
+    const block = blockCorrection();
+    expect(block).toContain("correcaoTruncou = correcao.result.finishReason === 'length';");
+
+
+    const before = block.indexOf("const tentativasAntesDaCorrecao = tentativasDeEnvio;");
+    const call = block.indexOf("await runModelCall(");
+    const after = block.indexOf("correcaoTentouEnviar = tentativasDeEnvio > tentativasAntesDaCorrecao;");
+    expect(before).toBeGreaterThan(-1);
+    expect(before).toBeLessThan(call);
+    expect(after).toBeGreaterThan(call);
+    expect(block).toContain("tetoNaCorrecao = tetoDePassosAtingido({");
   });
 
-  it("silêncio sem razão legítima: nada despachado, primeira passada, sem veto irrevogável", () => {
-    const bloco = blocoTerminal();
-    expect(bloco).toContain("outcomes.length === 0");
-    expect(bloco).toContain("seq === 0");
-    expect(bloco).toContain("!preview");
-    expect(bloco).toContain("!vetoIrrevogavel");
-    expect(bloco).not.toContain("tentativasDeEnvio === 0");
+  it("silence without legitimate reason: nothing dispatched, first pass, no irrevocable veto", () => {
+    const block = blockTerminal();
+    expect(block).toContain("outcomes.length === 0");
+    expect(block).toContain("seq === 0");
+    expect(block).toContain("!preview");
+    expect(block).toContain("!vetoIrrevogavel");
+    expect(block).not.toContain("tentativasDeEnvio === 0");
   });
 
-  it("isenta silêncio legítimo: descartado, handoff da equipe e teto de pacing", () => {
-    const bloco = blocoTerminal();
-    expect(bloco).toContain("!turnoDescartado");
-    expect(bloco).toContain("!passouParaAEquipe");
-    expect(bloco).toContain("!capDeEnvioAtingido()");
+  it("exempts legitimate silence: discarded, team handoff and pacing cap", () => {
+    const block = blockTerminal();
+    expect(block).toContain("!turnoDescartado");
+    expect(block).toContain("!passouParaAEquipe");
+    expect(block).toContain("!capDeEnvioAtingido()");
   });
 
-  it("só escala com sinal de FALHA — nunca por ter corrigido", () => {
-    const bloco = blocoTerminal();
-    expect(bloco).toContain(
+  it("only scales with a FAIL signal — never because it has been corrected", () => {
+    const block = blockTerminal();
+    expect(block).toContain(
       "if (silencioSemRazaoLegitima && (saidaTruncada || correcaoTruncou || correcaoTentouEnviar || tetoNaCorrecao)) {",
     );
-    // O gatilho antigo — correção apenas PEDIDA — é exatamente o regresso que
-    // fazia silêncio deliberado abrir caso à toa.
-    expect(bloco).not.toMatch(
+
+
+    expect(block).not.toMatch(
       /silencioSemRazaoLegitima && \(saidaTruncada \|\| correcaoDoTurnoMudoPedida\)/,
     );
   });
 });
 
-describe("desfecho distinto, caso humano único, nunca duplica", () => {
-  it("causa vira código próprio: truncada ≠ correção truncada (truncamento preservado)", () => {
-    const bloco = blocoTerminal();
-    expect(bloco).toContain("const desfechoTerminal = saidaTruncada");
-    expect(bloco).toContain("? 'output_truncated_recovered_failed'");
-    expect(bloco).toContain("? 'correction_truncated_failed'");
-    expect(bloco).toContain("? 'correction_send_blocked_failed'");
-    expect(bloco).toContain(": 'correction_step_cap_failed';");
-    // Cada causa tem o seu "Por que a IA travou" na tela do time.
+describe("distinct outcome, unique human case, never duplicates", () => {
+  it("cause becomes its own code: truncated ≠ truncated correction (truncation preserved)", () => {
+    const block = blockTerminal();
+    expect(block).toContain("const desfechoTerminal = saidaTruncada");
+    expect(block).toContain("? 'output_truncated_recovered_failed'");
+    expect(block).toContain("? 'correction_truncated_failed'");
+    expect(block).toContain("? 'correction_send_blocked_failed'");
+    expect(block).toContain(": 'correction_step_cap_failed';");
+
     for (const c of ["output_truncated_recovered_failed", "correction_truncated_failed", "correction_send_blocked_failed", "correction_step_cap_failed"]) {
-      expect(bloco).toContain(`${c}:\n`);
+      expect(block).toContain(`${c}:\n`);
     }
-    // O mesmo mecanismo suportado de caso humano, com a causa no snapshot.
-    expect(bloco).toContain("openCase(");
-    expect(bloco).toContain("source: 'guardrail_autofallback'");
-    expect(bloco).toContain("correcao_limitada_rodou: correcaoDoTurnoMudoPedida");
-    expect(bloco).toContain("correcao_truncou: correcaoTruncou");
-    expect(bloco).toContain("correcao_tentou_enviar: correcaoTentouEnviar");
+
+    expect(block).toContain("openCase(");
+    expect(block).toContain("source: 'guardrail_autofallback'");
+    expect(block).toContain("correcao_limitada_rodou: correcaoDoTurnoMudoPedida");
+    expect(block).toContain("correcao_truncou: correcaoTruncou");
+    expect(block).toContain("correcao_tentou_enviar: correcaoTentouEnviar");
   });
 
-  it("caso com `kind` de TIPOS_DE_CASO e copy em português simples (sem código de máquina)", () => {
-    const bloco = blocoTerminal();
-    // `kind: 'problema'` vem do vocabulário do product (case-copy.ts) — um kind
-    // inventado faz a tela do time mostrar "Outro".
-    expect(bloco).toContain("kind: 'problema'");
-    // blocker/summary são exibidos ao time ("Por que a IA travou"/"O que o
-    // cliente precisa") — nenhum rótulo de máquina neles.
-    expect(bloco).not.toContain("saida_truncada");
-    expect(bloco).not.toContain("finish_reason=length");
+  it("case with `kind` of TIPOS_DE_CASO and copy in plain Portuguese (without machine code)", () => {
+    const block = blockTerminal();
+
+
+    expect(block).toContain("kind: 'problema'");
+
+
+    expect(block).not.toContain("saida_truncada");
+    expect(block).not.toContain("finish_reason=length");
   });
 
-  it("casesEnabled gateia o caso — mesma régua dos fail-safes clínico e de promessa", () => {
-    const bloco = blocoTerminal();
-    expect(bloco).toContain("agentConfig?.casesEnabled === true");
-    expect(bloco).toContain("!openedCaseThisTurn");
-    expect(bloco).toContain("hasOpenCaseForContact(pool, tenantId, input.conversationId)");
-    // A FALHA continua visível pelo log mesmo com cases desligados.
-    expect(bloco).toContain("runLog.error(`${desfechoTerminal} — with no message delivered`");
+  it("casesEnabled gates the case — same rule as clinical and promise fail-safes", () => {
+    const block = blockTerminal();
+    expect(block).toContain("agentConfig?.casesEnabled === true");
+    expect(block).toContain("!openedCaseThisTurn");
+    expect(block).toContain("hasOpenCaseForContact(pool, tenantId, input.conversationId)");
+
+    expect(block).toContain("runLog.error(`${desfechoTerminal} — with no message delivered`");
   });
 
-  it("um caso por turno: `caso.ok` gateia o move do funil e a falha fica visível", () => {
-    const bloco = blocoTerminal();
-    expect(bloco).toContain("if (caso.ok) {");
-    expect(bloco).toContain("openedCaseThisTurn = true;");
-    expect(bloco).toContain("moverParaHandoffBestEffort(desfechoTerminal);");
-    // Caso já aberto → log distinto, sem segundo move; openCase que lançou
-    // também fica visível (não engole a causa original).
-    expect(bloco).toContain("— human case didn't open (one already exists)");
-    expect(bloco).toContain("— openCase threw");
+  it("one case per turn: `caso.ok` gates the funnel move and the failure becomes visible", () => {
+    const block = blockTerminal();
+    expect(block).toContain("if (caso.ok) {");
+    expect(block).toContain("openedCaseThisTurn = true;");
+    expect(block).toContain("moverParaHandoffBestEffort(desfechoTerminal);");
+
+
+    expect(block).toContain("— human case didn't open (one already exists)");
+    expect(block).toContain("— openCase threw");
   });
 
-  it("o bloco terminal não despacha nada — nunca duplica mensagem nem re-tenta envio", () => {
-    const bloco = blocoTerminal();
-    expect(bloco).not.toContain("await runModelCall(");
-    expect(bloco).not.toContain("runBeforeSend");
-    expect(bloco).not.toContain("sendTurnMessage");
+  it("the terminal block does not dispatch anything — it never duplicates the message or re-attempts sending", () => {
+    const block = blockTerminal();
+    expect(block).not.toContain("await runModelCall(");
+    expect(block).not.toContain("runBeforeSend");
+    expect(block).not.toContain("sendTurnMessage");
   });
 });

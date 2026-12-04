@@ -18,92 +18,89 @@ import { criarCloneNoFunil } from "@/lib/leads/clone-com-anexos";
 import { encerraDemanda } from "@/lib/leads/encerramento";
 import { motivoDaPerdaDaOrigem } from "@/lib/leads/motivo-da-perda";
 
-/** As colunas que o clone precisa copiar da origem. */
+
 export const COLUNAS_DA_ORIGEM =
   "id, pipeline_id, status, title, description, contact_id, value_cents, currency, " +
   "owner_user_id, owner_agent_id, expected_close_date, tags, source, custom_fields, source_metadata";
 
-/** A linha COMPLETA do negócio de origem, como a automação a lê. */
+
 export type OrigemDaTransferencia = OrigemParaClonar;
 
-/**
- * Clona o negócio no funil de destino e encerra a origem — a ÚNICA forma de
- * trocar de funil do sistema (automação e roteador de intenção, #2155).
- */
+
 export async function transfereParaOFunil(
   admin: SupabaseClient,
   organizationId: string,
   handlerCtx: HandlerCtx,
-  origem: OrigemParaClonar,
+  source: OrigemParaClonar,
   pipelineId: string,
   stageId: string | null,
-  razaoNaTimeline: string,
+  reasonInTimeline: string,
 ): Promise<
   | { ok: true; clone: Record<string, unknown>; anexos: { copiados: number; falhas: number } }
   | { ok: false; error: string }
 > {
-  const recusa = recusaTrocaDeFunil(origem, pipelineId);
-  if (recusa) return { ok: false, error: recusa.code };
+  const rejection = recusaTrocaDeFunil(source, pipelineId);
+  if (rejection) return { ok: false, error: rejection.code };
 
-  const { data: etapas, error: etapasErr } = await admin
+  const { data: stages, error: stagesErr } = await admin
     .from("crm_stages")
     .select("id, pipeline_id, position, is_won, is_lost, is_archived")
     .eq("organization_id", organizationId)
     .eq("pipeline_id", pipelineId)
     .eq("is_archived", false)
     .order("position", { ascending: true });
-  if (etapasErr) return { ok: false, error: etapasErr.message };
+  if (stagesErr) return { ok: false, error: stagesErr.message };
 
-  const destino = escolheEtapaDeDestino((etapas ?? []) as EtapaDoFunil[], stageId);
-  if (!destino.ok) return { ok: false, error: destino.code };
+  const destination = escolheEtapaDeDestino((stages ?? []) as EtapaDoFunil[], stageId);
+  if (!destination.ok) return { ok: false, error: destination.code };
 
-  const { data: etapaDePerda, error: perdaErr } = await admin
+  const { data: stageOfLoss, error: lossErr } = await admin
     .from("crm_stages")
     .select("id")
     .eq("organization_id", organizationId)
-    .eq("pipeline_id", origem.pipeline_id)
+    .eq("pipeline_id", source.pipeline_id)
     .eq("is_lost", true)
     .eq("is_archived", false)
     .limit(1)
     .maybeSingle();
-  if (perdaErr) return { ok: false, error: perdaErr.message };
-  if (!etapaDePerda) return { ok: false, error: "origem_sem_etapa_de_perda" };
+  if (lossErr) return { ok: false, error: lossErr.message };
+  if (!stageOfLoss) return { ok: false, error: "origem_sem_etapa_de_perda" };
 
-  // `encerraDemanda` faz esta mesma pergunta — com a MESMA função
-  // (`validaCamposExigidos`) —, mas lá dentro ela só roda DEPOIS do clone já …
-  const settingsDaOrigem = await settingsDoFunil(admin, origem.pipeline_id);
-  const vereditoDaOrigem = validaCamposExigidos({
-    lead: origem as unknown as Record<string, unknown>,
-    settingsDoFunil: settingsDaOrigem,
-    camposComAnexo: await camposComAnexo(admin, settingsDaOrigem, organizationId, origem.id),
-    destino: { stageId: etapaDePerda.id, desfecho: "lost" },
+
+
+  const settingsOfSource = await settingsDoFunil(admin, source.pipeline_id);
+  const verdictOfSource = validaCamposExigidos({
+    lead: source as unknown as Record<string, unknown>,
+    settingsDoFunil: settingsOfSource,
+    camposComAnexo: await camposComAnexo(admin, settingsOfSource, organizationId, source.id),
+    destino: { stageId: stageOfLoss.id, desfecho: "lost" },
     motivoDeGanho: null,
   });
-  if (vereditoDaOrigem.faltando.length > 0) {
-    const recusaDaOrigem = recusaDeCamposObrigatorios(
-      vereditoDaOrigem.faltando,
+  if (verdictOfSource.faltando.length > 0) {
+    const rejectionOfSource = recusaDeCamposObrigatorios(
+      verdictOfSource.faltando,
       handlerCtx.idioma,
     );
     throw new ApiError(
       422,
-      recusaDaOrigem.codigo,
-      { faltando: vereditoDaOrigem.faltando },
+      rejectionOfSource.codigo,
+      { faltando: verdictOfSource.faltando },
       handlerCtx.requestId,
-      recusaDaOrigem.mensagem,
+      rejectionOfSource.mensagem,
     );
   }
 
-  // O card novo nasce COM os anexos da origem (#4544): `criarCloneNoFunil` é o
-  // passo único dos três caminhos de troca de funil — criar o clone e copiar o …
-  const { clone, anexos } = await criarCloneNoFunil(admin, handlerCtx, origem, destino.etapa);
+
+
+  const { clone, anexos: attachments } = await criarCloneNoFunil(admin, handlerCtx, source, destination.etapa);
 
   await encerraDemanda(admin, handlerCtx, {
-    leadId: origem.id,
+    leadId: source.id,
     desfecho: "lost",
     motivo: motivoDaPerdaDaOrigem(null),
-    razaoNaTimeline,
+    razaoNaTimeline: reasonInTimeline,
     payloadNaTimeline: { to_pipeline_id: pipelineId, to_lead_id: clone.id },
   });
 
-  return { ok: true, clone: clone as unknown as Record<string, unknown>, anexos };
+  return { ok: true, clone: clone as unknown as Record<string, unknown>, anexos: attachments };
 }

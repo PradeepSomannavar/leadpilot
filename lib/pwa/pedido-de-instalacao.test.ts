@@ -3,22 +3,22 @@ import { describe, expect, it, vi } from "vitest";
 
 import { pedirInstalacao, usePedidoDeInstalacao } from "./pedido-de-instalacao";
 
-function pedidoFalso() {
-  const evento = new Event("beforeinstallprompt", { cancelable: true });
+function requestFake() {
+  const event = new Event("beforeinstallprompt", { cancelable: true });
   const prompt = vi.fn().mockResolvedValue(undefined);
-  Object.assign(evento, { prompt });
-  return { evento, prompt };
+  Object.assign(event, { prompt });
+  return { evento: event, prompt };
 }
 
-describe("pedido de instalação do navegador", () => {
-  it("guarda o pedido sem esconder a sugestão do próprio navegador, e o usa uma vez", async () => {
+describe("Browser installation prompt", () => {
+  it("Stores the prompt without hiding the browser suggestion and uses it once", async () => {
     const { result } = renderHook(() => usePedidoDeInstalacao());
     expect(result.current).toBe(false);
-    const { evento, prompt } = pedidoFalso();
+    const { evento: eventLocal, prompt } = requestFake();
     act(() => {
-      window.dispatchEvent(evento);
+      window.dispatchEvent(eventLocal);
     });
-    expect(evento.defaultPrevented).toBe(false);
+    expect(eventLocal.defaultPrevented).toBe(false);
     expect(result.current).toBe(true);
     await act(async () => {
       await pedirInstalacao();
@@ -27,10 +27,10 @@ describe("pedido de instalação do navegador", () => {
     expect(result.current).toBe(false);
   });
 
-  it("depois de instalado, some", () => {
+  it("Disappears after installation", () => {
     const { result } = renderHook(() => usePedidoDeInstalacao());
     act(() => {
-      window.dispatchEvent(pedidoFalso().evento);
+      window.dispatchEvent(requestFake().evento);
     });
     expect(result.current).toBe(true);
     act(() => {

@@ -6,20 +6,20 @@ import {
   modeloDeTranscricaoEmVigor,
 } from "@/lib/messaging/media/transcription";
 
-function respostaOk() {
+function answerOk() {
   return vi.fn().mockResolvedValue(
     new Response(JSON.stringify({ text: "ok" }), { status: 200, headers: { "content-type": "application/json" } }),
   );
 }
 
-async function corpoEnviado(creds: Parameters<typeof apiTranscriptionProvider>[0]): Promise<FormData> {
-  const fetchMock = respostaOk();
+async function bodySent(creds: Parameters<typeof apiTranscriptionProvider>[0]): Promise<FormData> {
+  const fetchMock = answerOk();
   await apiTranscriptionProvider(creds, fetchMock).transcribe(Buffer.from([1]), "audio/ogg");
   return fetchMock.mock.calls[0]![1].body as FormData;
 }
 
 describe("apiTranscriptionProvider", () => {
-  it("POSTa multipart pro endpoint de transcrição e devolve o texto", async () => {
+  it("POST multipart to the transcription endpoint and returns the text", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ text: "olá, quero comprar" }), {
         status: 200,
@@ -35,14 +35,14 @@ describe("apiTranscriptionProvider", () => {
     expect(init.body).toBeInstanceOf(FormData);
   });
 
-  it("propaga erro HTTP do provider", async () => {
+  it("propagates HTTP error from provider", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response("nope", { status: 401 }));
     const provider = apiTranscriptionProvider({ apiKey: "bad" }, fetchMock);
     await expect(provider.transcribe(Buffer.from([1]), "audio/ogg")).rejects.toThrow(/transcription_401/);
   });
 
-  it("normaliza baseUrl em todos os formatos sem duplicar /v1 nem manter barra final", async () => {
-    const cenarios = [
+  it("normalizes baseUrl in all formats without duplicating /v1 or maintaining trailing slash", async () => {
+    const scenarios = [
       { input: undefined, esperado: "https://api.openai.com/v1/audio/transcriptions" },
       { input: "https://api.openai.com", esperado: "https://api.openai.com/v1/audio/transcriptions" },
       { input: "https://api.openai.com/", esperado: "https://api.openai.com/v1/audio/transcriptions" },
@@ -52,7 +52,7 @@ describe("apiTranscriptionProvider", () => {
       { input: "http://10.0.0.1:8000", esperado: "http://10.0.0.1:8000/v1/audio/transcriptions" },
     ];
 
-    for (const c of cenarios) {
+    for (const c of scenarios) {
       const fetchMock = vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ text: "ok" }), { status: 200, headers: { "content-type": "application/json" } }),
       );
@@ -63,48 +63,48 @@ describe("apiTranscriptionProvider", () => {
   });
 });
 
-describe("idioma da transcrição", () => {
-  it("sem idioma configurado, o corpo não leva campo de idioma (comportamento de sempre)", async () => {
-    const corpo = await corpoEnviado({ apiKey: "sk-test" });
-    expect(corpo.get("model")).toBe("whisper-1");
-    expect(corpo.has("language")).toBe(false);
-    expect(corpo.has("languages[]")).toBe(false);
+describe("transcription language", () => {
+  it("With no language configured, the body does not take the language field (usual behavior)", async () => {
+    const body = await bodySent({ apiKey: "sk-test" });
+    expect(body.get("model")).toBe("whisper-1");
+    expect(body.has("language")).toBe(false);
+    expect(body.has("languages[]")).toBe(false);
   });
 
-  it("whisper-1 e os modelos anteriores recebem UM `language`", async () => {
+  it("whisper-1 and earlier models receive ONE `language`", async () => {
     for (const model of ["whisper-1", "gpt-4o-transcribe", "whisper-large-v3"]) {
-      const corpo = await corpoEnviado({ apiKey: "sk-test", model, languages: ["es", "gn"] });
-      expect(corpo.getAll("language")).toEqual(["es"]);
-      expect(corpo.has("languages[]")).toBe(false);
+      const body = await bodySent({ apiKey: "sk-test", model, languages: ["es", "gn"] });
+      expect(body.getAll("language")).toEqual(["es"]);
+      expect(body.has("languages[]")).toBe(false);
     }
   });
 
-  it("gpt-transcribe e gpt-live-transcribe recebem a LISTA `languages[]`, nunca os dois campos", async () => {
+  it("gpt-transcribe and gpt-live-transcribe receive LIST `languages[]`, never both fields", async () => {
     for (const model of ["gpt-transcribe", "gpt-live-transcribe"]) {
-      const corpo = await corpoEnviado({ apiKey: "sk-test", model, languages: ["es", "gn"] });
-      expect(corpo.get("model")).toBe(model);
-      expect(corpo.getAll("languages[]")).toEqual(["es", "gn"]);
-      expect(corpo.has("language")).toBe(false);
+      const body = await bodySent({ apiKey: "sk-test", model, languages: ["es", "gn"] });
+      expect(body.get("model")).toBe(model);
+      expect(body.getAll("languages[]")).toEqual(["es", "gn"]);
+      expect(body.has("language")).toBe(false);
     }
   });
 
-  it("TRANSCRIPTION_LANGUAGES é lido com tolerância: grafia errada fica de fora sem derrubar nada", () => {
+  it("TRANSCRIPTION_LANGUAGES is read with tolerance: wrong spelling is left out without destroying anything", () => {
     expect(idiomasDaTranscricao(" ES, pt ,x1,, gn")).toEqual(["es", "pt", "gn"]);
     expect(idiomasDaTranscricao("")).toEqual([]);
     expect(idiomasDaTranscricao(undefined)).toEqual([]);
   });
 
-  it("o modelo em vigor é o do ambiente quando definido, senão whisper-1 — o mesmo para worker e tela", () => {
-    const semServico = { apiKey: undefined, baseUrl: undefined };
-    expect(modeloDeTranscricaoEmVigor({ ...semServico, model: undefined })).toBe("whisper-1");
-    expect(modeloDeTranscricaoEmVigor({ ...semServico, model: "  " })).toBe("whisper-1");
-    expect(modeloDeTranscricaoEmVigor({ ...semServico, model: "gpt-transcribe" })).toBe("gpt-transcribe");
+  it("the model in effect is that of the environment when defined, otherwise whisper-1 — the same for worker and screen", () => {
+    const withoutService = { apiKey: undefined, baseUrl: undefined };
+    expect(modeloDeTranscricaoEmVigor({ ...withoutService, model: undefined })).toBe("whisper-1");
+    expect(modeloDeTranscricaoEmVigor({ ...withoutService, model: "  " })).toBe("whisper-1");
+    expect(modeloDeTranscricaoEmVigor({ ...withoutService, model: "gpt-transcribe" })).toBe("gpt-transcribe");
   });
 
-  it("modelo escrito para outro serviço (BASE_URL sem API_KEY) não vai para a OpenAI: vale whisper-1", () => {
+  it("model written for another service (BASE_URL without API_KEY) does not go to OpenAI: worth whisper-1", () => {
     const groq = "https://api.groq.com/openai/v1";
     expect(modeloDeTranscricaoEmVigor({ model: "whisper-large-v3", apiKey: "", baseUrl: groq })).toBe("whisper-1");
-    // Com a chave própria, o modelo vai ao serviço dele — e vale.
+
     expect(modeloDeTranscricaoEmVigor({ model: "whisper-large-v3", apiKey: "k", baseUrl: groq })).toBe(
       "whisper-large-v3",
     );

@@ -16,25 +16,25 @@ export interface Localizacao {
   aproximado?: EnderecoAproximado | null;
 }
 
-const CAMPOS_DO_APROXIMADO = ["rua", "cidade", "regiao"] as const;
+const FIELDS_OF_APPROXIMATE = ["rua", "cidade", "regiao"] as const;
 
-function lerAproximado(bruto: unknown): EnderecoAproximado | null {
-  if (!bruto || typeof bruto !== "object") return null;
-  const o = bruto as Record<string, unknown>;
-  const lido: EnderecoAproximado = {};
-  for (const campo of CAMPOS_DO_APROXIMADO) {
-    const v = texto(o[campo]);
-    if (v) lido[campo] = v;
+function readApproximate(raw: unknown): EnderecoAproximado | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const read: EnderecoAproximado = {};
+  for (const field of FIELDS_OF_APPROXIMATE) {
+    const v = text(o[field]);
+    if (v) read[field] = v;
   }
-  return Object.keys(lido).length > 0 ? lido : null;
+  return Object.keys(read).length > 0 ? read : null;
 }
 
-function numero(v: unknown): number | null {
+function number(v: unknown): number | null {
   const n = typeof v === "string" ? Number(v) : v;
   return typeof n === "number" && Number.isFinite(n) ? n : null;
 }
 
-function texto(v: unknown): string | null {
+function text(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
@@ -42,24 +42,24 @@ function texto(v: unknown): string | null {
  * Lê coordenadas de um objeto cru (payload do canal ou `metadata.location`).
  * Fora da faixa da Terra é `null`:
  */
-export function lerLocalizacao(bruto: unknown): Localizacao | null {
-  if (!bruto || typeof bruto !== "object") return null;
-  const o = bruto as Record<string, unknown>;
-  const latitude = numero(o.latitude ?? o.lat);
-  const longitude = numero(o.longitude ?? o.lng ?? o.lon);
+export function lerLocalizacao(raw: unknown): Localizacao | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const latitude = number(o.latitude ?? o.lat);
+  const longitude = number(o.longitude ?? o.lng ?? o.lon);
   if (latitude === null || longitude === null) return null;
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
   // (0, 0) é o valor que um cliente de mapa manda quando não sabe onde está.
   if (latitude === 0 && longitude === 0) return null;
-  const nome = texto(o.name ?? o.nome);
-  const endereco = texto(o.address ?? o.endereco);
-  const aproximado = lerAproximado(o.aproximado);
+  const name = text(o.name ?? o.nome);
+  const address = text(o.address ?? o.endereco);
+  const approximate = readApproximate(o.aproximado);
   return {
     latitude,
     longitude,
-    ...(nome ? { nome } : {}),
-    ...(endereco ? { endereco } : {}),
-    ...(aproximado ? { aproximado } : {}),
+    ...(name ? { nome: name } : {}),
+    ...(address ? { endereco: address } : {}),
+    ...(approximate ? { aproximado: approximate } : {}),
   };
 }
 
@@ -73,11 +73,11 @@ export function linkDoMapa(loc: Localizacao): string {
  * prévia da lista de conversas — então leva o link, que é a parte útil, e o …
  */
 export function corpoDaLocalizacao(loc: Localizacao): string {
-  const aproximado = loc.aproximado ? textoDoEnderecoAproximado(loc.aproximado) : "";
-  const partes = [loc.nome, loc.endereco, aproximado ? `${aproximado} (aprox.)` : null].filter(
+  const approximate = loc.aproximado ? textoDoEnderecoAproximado(loc.aproximado) : "";
+  const parts = [loc.nome, loc.endereco, approximate ? `${approximate} (aprox.)` : null].filter(
     (p): p is string => Boolean(p),
   );
-  return `📍 ${[...partes, linkDoMapa(loc)].join(" — ")}`;
+  return `📍 ${[...parts, linkDoMapa(loc)].join(" — ")}`;
 }
 
 /** A localização de uma mensagem já gravada, quando ela tem uma. */

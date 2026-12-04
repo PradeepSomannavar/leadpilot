@@ -12,14 +12,14 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 
-// A 1ª conferência (entrada, antes do INSERT) passa; a 2ª (corte) pula — é o
-// compromisso nascendo entre a entrada e o envio.
-let conferencias = 0;
+
+
+let checks = 0;
 vi.mock("@/lib/agenda/efeito", async (original) => ({
   ...(await original<object>()),
   assertAgendaEffectSupabase: vi.fn(async () => {
-    conferencias += 1;
-    if (conferencias >= 2) {
+    checks += 1;
+    if (checks >= 2) {
       throw new AgendaPuladoError({ adiar: true, motivo: "agendado", appointment_id: "ap-1", reavaliar_em: null });
     }
   }),
@@ -30,27 +30,27 @@ const CONV = "22222222-2222-4222-8222-222222222222";
 const CONTACT = "33333333-3333-4333-8333-333333333333";
 const SESSION = "44444444-4444-4444-8444-444444444444";
 
-let postsAoCanal = 0;
+let postsToChannel = 0;
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
-describe("pulo por compromisso no recheck do corte", () => {
-  async function disparar(agenda: Array<Record<string, unknown>> = []) {
-    conferencias = 0;
-    postsAoCanal = 0;
+describe("jump for commitment in the cut recheck", () => {
+  async function trigger(calendar: Array<Record<string, unknown>> = []) {
+    checks = 0;
+    postsToChannel = 0;
     vi.stubEnv("WAHA_API_BASE_URL", "http://localhost:3030");
     vi.stubEnv("WAHA_API_KEY", "hash123");
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string | URL) => {
-        if (String(url).includes("/api/sendText")) postsAoCanal += 1;
+        if (String(url).includes("/api/sendText")) postsToChannel += 1;
         return new Response(JSON.stringify({ id: { id: "3EB0X" } }), { status: 200 });
       }),
     );
-    const { supabase, mensagens } = criarDubleDoHandler({
-      agenda,
+    const { supabase, mensagens: messages } = criarDubleDoHandler({
+      agenda: calendar,
       conversation: {
         id: CONV,
         organization_id: ORG,
@@ -79,23 +79,23 @@ describe("pulo por compromisso no recheck do corte", () => {
       sendMessageHandler(supabase, ctx, { conversation_id: CONV, type: "text", body: "oi" } as SendMessageInput),
     ).rejects.toBeInstanceOf(AgendaPuladoError);
 
-    expect(conferencias, "o recheck do corte não rodou — o caso não mede o que diz").toBeGreaterThanOrEqual(2);
-    expect(postsAoCanal).toBe(0);
-    expect(mensagens).toHaveLength(1);
-    return mensagens[0]!;
+    expect(checks, "o recheck do corte não rodou — o caso não mede o que diz").toBeGreaterThanOrEqual(2);
+    expect(postsToChannel).toBe(0);
+    expect(messages).toHaveLength(1);
+    return messages[0]!;
   }
 
-  it("a linha sai de `queued` (o redrive não a reenvia) e nada vai ao canal", async () => {
-    const linha = await disparar();
-    expect(linha.status, "linha em `queued` é pedido de reenvio ao watchdog").toBe("failed");
-    expect(linha.error_code).toBe(MOTIVO_DO_PULO);
+  it("the line leaves `queued` (the redrive does not resend it) and nothing goes to the channel", async () => {
+    const row = await trigger();
+    expect(row.status, "linha em `queued` é pedido de reenvio ao watchdog").toBe("failed");
+    expect(row.error_code).toBe(MOTIVO_DO_PULO);
   });
 
-  it("o pulo leva o retrato do compromisso que barrou no mesmo UPDATE", async () => {
-    const linha = await disparar([
+  it("the jump takes the portrait of the commitment that blocked the same UPDATE", async () => {
+    const row = await trigger([
       { id: "ap-1", organization_id: ORG, contact_id: CONTACT, title: "Avaliação inicial" },
     ]);
-    expect(linha.metadata).toMatchObject({
+    expect(row.metadata).toMatchObject({
       [CHAVE_DO_PULO]: {
         appointment_id: "ap-1",
         motivo: "agendado",

@@ -1,73 +1,73 @@
-# Plano da Landing Page — deskcomm.com.br
+# Landing Page Plan — deskcomm.com.br
 
-> Plano de conteúdo, layout, narrativa e direção de arte. **Não é código.**
-> Decisões travadas: hero **A Mesa Viva** · eixo **dono do negócio** com trilhas paralelas para dev · banner HostGator **reconstruído responsivo** com a marca deles preservada.
+> Content plan, layout, narrative and art direction. **Not code.**
+> Stuck decisions: hero **A Mesa Viva** · axis **business owner** with parallel tracks for dev · banner HostGator **rebuilt responsive** with their brand preserved.
 
 ---
 
-## 0. A tensão que precisa da sua decisão antes de tudo
+## 0. The tension that needs your decision first and foremost
 
-O `docs/design-system/07-motion-language.md` proíbe, com essas palavras:
+`docs/design-system/07-motion-language.md` prohibits, with these words:
 
-> ❌ **Parallax decorativo.** Hero scroll com 3 layers se movendo em velocidades diferentes. Não combina com soft-tech.
+> ❌ **Decorative parallax.** Hero scroll with 3 layers moving at different speeds. It doesn't fit with soft-tech.
 
-E você pediu exatamente camadas com motion no scroll. Não é contradição sua — é escopo: **aquele documento governa a aplicação**, onde o operador passa 8 horas e movimento gratuito vira cansaço. Uma página de venda é outro artefato, com outro trabalho.
+And you asked exactly for layers with motion on the scroll. It's not your contradiction — it's scope: **that document governs the application**, where the operator spends 8 hours and free movement becomes fatigue. A sales page is another artifact, with another job.
 
-**A reconciliação que proponho** mantém o espírito do documento, que é o que importa. Ele define quatro testes, e o primeiro é: *"Posso explicar o que essa animação comunica em uma frase? Se a resposta é 'fica bonito', remove."*
+**The reconciliation I propose** maintains the spirit of the document, which is what matters. He defines four tests, and the first is: *"Can I explain what this animation communicates in one sentence? If the answer is 'it looks beautiful', remove it."*
 
-Então a regra da LP fica: **camada que se move precisa estar explicando o produto.** O lead atravessando a mesa se move porque **é isso que o lead faz**. A peça do agente acende quando o turno dele começa porque **é quando ele age**. Profundidade por profundidade — três planos deslizando em velocidades diferentes só para dar sensação de 3D — continua proibida, aqui também.
+So the LP rule is: **the layer that moves needs to be explaining the product.** The lead crossing the table moves because **that's what the lead does**. The agent's piece lights up when his turn starts because **that's when he acts**. Depth for depth — three planes sliding at different speeds just to give a 3D sensation — remains prohibited here too.
 
-Na prática isso separa duas coisas que parecem a mesma:
+In practice this separates two things that look the same:
 
-| Permitido na LP | Continua proibido |
+| Allowed on LP | Still banned |
 |---|---|
-| Camada se move porque representa uma etapa real do sistema | Camada se move para dar sensação de profundidade |
-| Estado muda quando o scroll chega no ponto que o explica | Elemento entra com fade só porque entrou no viewport |
-| Movimento tem começo e fim ligados a um fato do produto | Movimento contínuo de fundo, decorativo |
+| Layer moves because it represents a real step in the system | Layer moves to give a sense of depth |
+| State changes when the scroll reaches the point that explains it | Element fades just because it entered the viewport |
+| Movement has a beginning and end linked to a product fact | Continuous motion background, decorative |
 
-**✅ APROVADO por Rafael em 27/07/2026.** Vira um documento novo — `docs/design-system/10-landing-motion.md` — declarando o escopo. Assim não é violação silenciosa da doutrina; é extensão registrada dela. O próprio `09-anti-patterns.md` diz que anti-patterns são o memory bank do design system e devem ser atualizados por PR.
+**✅ APPROVED by Rafael on 07/27/2026.** It becomes a new document — `docs/design-system/10-landing-motion.md` — declaring the scope. So it is not a silent violation of doctrine; it is a registered extension of it. `09-anti-patterns.md` himself says that anti-patterns are the memory database of the design system and must be updated by PR.
 
 ---
 
-## 1. Estratégia da página
+## 1. Page strategy
 
-### O funil, e por que ele não é linear
+### The pipeline, and why it is not linear
 
-Os três objetivos não são um funil sequencial — são **três saídas** que a mesma página serve para pessoas diferentes:
+The three objectives are not a sequential pipeline — they are **three outputs** that the same page serves for different people:
 
-| Objetivo | Quem faz | Onde a página oferece |
+| Objective | Who does it | Where the page offers |
 |---|---|---|
-| ⭐ Star no repo | dev / técnico avaliando | header, bloco de prova, footer |
-| 📦 Instalação na VPS | técnico ou revendedor | seções 9 e 10, CTA persistente |
-| 💳 Assinatura da VPS | dono do negócio | banner final + CTA do hero |
+| ⭐ Star in repo | dev/technical evaluating | header, proof block, footer |
+| 📦 Installation on VPS | technician or reseller | sections 9 and 10, persistent CTA |
+| 💳 VPS Subscription | business owner | final banner + hero CTA |
 
-A narrativa principal fala com **o dono do negócio**. Ele é quem paga a VPS, e a página é em pt-BR. O dev não é ignorado — ele tem um bloco inteiro feito para o ceticismo dele (§7), mas esse bloco não sequestra a história.
+The main narrative speaks to **the business owner**. He is the one who pays for the VPS, and the page is in PT-BR. The dev isn't ignored — he has an entire block made for his skepticism (§7), but that block doesn't hijack the story.
 
-### Regra de ouro do conteúdo
+### Golden rule of content
 
-Cada seção responde **uma** pergunta que o visitante realmente tem, nessa ordem: *o que é isso? · por que eu deveria me importar? · isso funciona mesmo? · serve pro meu caso? · como eu começo? · quanto custa?*
+Each section answers **one** question that the visitor actually has, in this order: *what is this? · why should I care? Does this really work? Does it work for my case? · how do I start? · how much does it cost?*
 
-Seção que não responde nenhuma delas sai do plano.
+Section that does not respond to any of them leaves the plan.
 
 ---
 
-## 2. Restrições não-negociáveis
+## 2. Non-negotiable restrictions
 
 **Do design system** (`09-anti-patterns.md`):
-Atkinson Hyperlegible + IBM Plex Mono · sem Inter/Geist · **sem gradiente roxo/azul/rosa** · botão primário sólido Sage `#67885d` · sem glassmorphism · Phosphor duotone (nunca Lucide, nunca ícone Sparkles para IA — usar `Brain`) · fundo `#faf9f6`, nunca branco puro · sombras `rgba(20,18,14,X)`, nunca preto puro · sem `transition: all`.
+Atkinson Hyperlegible + IBM Plex Mono · no Inter/Geist · **no purple/blue/pink gradient** · Sage solid primary button `#67885d` · no glassmorphism · Phosphor duotone (never Lucide, never Sparkles icon for AI — use `Brain`) · background `#faf9f6`, never pure white · shadows `rgba(20,18,14,X)`, never pure black · no `transition: all`.
 
-**Do GEO** (pesquisa de 27/07):
-Renderização no servidor obrigatória — **nenhum crawler de IA executa JavaScript**. Todo o conteúdo textual existe no HTML servido; o scrollytelling é camada por cima. `<html lang="pt-BR">`, `og:locale=pt_BR`, hreflang no `<head>`. Data de atualização visível na página.
+**From GEO** (27/07 survey):
+Server-side rendering required — **no AI crawlers run JavaScript**. All textual content exists in the served HTML; scrollytelling is layered on top. `<html lang="pt-BR">`, `og:locale=pt_BR`, hreflang at `<head>`. Update date visible on the page.
 
-**De performance:**
-As camadas animam só `transform` e `opacity` (GPU). Imagens em AVIF com fallback WebP. Só o hero tem prioridade de carregamento; o resto é lazy. Orçamento: LCP < 2,5s no 4G.
+**Performance:**
+Layers only animate `transform` and `opacity` (GPU). AVIF images with WebP fallback. Only the hero has loading priority; the rest is lazy. Budget: LCP < 2.5s on 4G.
 
-**De acessibilidade:**
-`prefers-reduced-motion` cai para o estado final estático de cada cena — a página continua contando a história inteira sem nenhum movimento. Toda imagem tem `alt` que descreve o **fato**, não a estética.
+**Accessibility:**
+`prefers-reduced-motion` drops to the final static state of each scene — the page continues telling the entire story without any movement. Every image has `alt` which describes the **fact**, not the aesthetics.
 
 ---
 
-## 3. Estrutura da página
+## 3. Page structure
 
 ```
 HEADER (sticky, fino)
@@ -91,15 +91,15 @@ FOOTER
 
 ## HEADER
 
-Fino, sticky, fundo `#faf9f6` com `border-bottom` de 1px que só aparece após 40px de scroll.
+Thin, sticky, background `#faf9f6` with `border-bottom` of 1px that only appears after 40px of scrolling.
 
 ```
 [■ DeskcommCRM]     Como funciona · Prova · Instalar · Preço      [GitHub ⭐] [Instalar na VPS]
 ```
 
-- `[GitHub ⭐ 116]` — secundário, ghost, **com contador ao vivo**. Decisão do Rafael, contra minha recomendação inicial e com argumento melhor que o meu: 116 para um CRM brasileiro com 3 meses de vida lê como tração real, não como hobby — a régua de ~1k que a pesquisa usa é de projeto anglófono de infraestrutura, outro mercado. O número é buscado da API do GitHub e cacheado; nunca hardcoded (prova social escrita à mão apodrece e fica menor que a realidade).
-- `[Instalar na VPS]` — primário sólido Sage.
-- Mobile: logo + botão primário; o resto vira menu.
+- `[GitHub ⭐ 116]` — secondary, ghost, **with live counter**. Rafael's decision, against my initial recommendation and with a better argument than mine: 116 for a Brazilian CRM with 3 months of life reads as real traction, not as a hobby — the ~1k rule that the research uses is for an English-speaking infrastructure project, another market. The number is fetched from the GitHub API and cached; never hardcoded (handwritten social proof rots and becomes smaller than reality).
+- `[Instalar na VPS]` — Sage solid primer.
+- Mobile: logo + primary button; the rest becomes a menu.
 
 ---
 
@@ -107,15 +107,15 @@ Fino, sticky, fundo `#faf9f6` com `border-bottom` de 1px que só aparece após 4
 
 ### O conceito
 
-O nome do produto virando imagem. **Deskcomm = Desk + comm — o comercial de mesa.** O hero é uma mesa isométrica vista de cima, onde a operação comercial inteira é **uma superfície só**: a conversa, o funil, o agente, o follow-up — peças distintas ligadas por trilhas visíveis.
+The name of the product becoming an image. **Deskcomm = Desk + comm — the commercial table.** The hero is an isometric table seen from above, where the entire commercial operation is **a single surface**: the conversation, the pipeline, the agent, the follow-up — distinct pieces linked by visible tracks.
 
-Por que isso é a escolha certa e não outra: é a única imagem desta página que **nenhum concorrente pode usar**, porque ela nasce da etimologia do seu nome. Um CRM genérico pode mostrar um kanban. Nenhum pode mostrar "a mesa".
+Why this is the right choice and not another: it is the only image on this page that **no competitor can use**, because it comes from the etymology of its name. A generic CRM might show a kanban. None can show "the table".
 
-E ela carrega a tese sem precisar dizê-la: se tudo está na mesma mesa e as peças estão ligadas, **nada cai no chão**. É o "sistema vivo" como fato visual, não como adjetivo.
+And it conveys the thesis without needing to say it: if everything is on the same table and the pieces are connected, **nothing falls to the floor**. It is the "living system" as a visual fact, not as an adjective.
 
 ### Layout
 
-Assimétrico, não centralizado. Copy à esquerda ocupando ~42%, mesa à direita sangrando para fora da margem — sugere que a mesa continua além da tela.
+Asymmetrical, not centered. Copy on the left taking up ~42%, table on the right bleeding out of the margin — suggests that the table continues beyond the screen.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -139,112 +139,112 @@ Assimétrico, não centralizado. Copy à esquerda ocupando ~42%, mesa à direita
 
 > **Eyebrow:** `Desk + comm — o comercial de mesa`
 >
-> **H1:** Sua operação comercial numa mesa só.
-> **E nada morre em cima dela.**
+> **H1:** Your commercial operation in one table.
+> **And nothing dies on top of it.**
 >
-> **Sub:** Agentes de IA atendem no WhatsApp, qualificam o lead e movem o funil — com tudo registrado e auditável. No seu servidor, sem mensalidade por usuário.
+> **Sub:** AI agents respond to WhatsApp, qualify the lead and move the pipeline — with everything recorded and auditable. On your server, without monthly fees per user.
 >
-> **CTA primário:** Instalar na minha VPS
-> **CTA secundário:** Ver o código no GitHub
-> **Microcopy:** Licença MIT · sem versão paga · roda numa VPS de 2 GB
+> **Primary CTA:** Install on my VPS
+> **Secondary CTA:** See code at GitHub
+> **Microcopy:** MIT license · no paid version · runs on a 2 GB VPS
 
-A segunda linha do H1 é a frase que ancora a categoria. Ela vem da doutrina (`sistema-vivo.md`) e é a única promessa desta página que os concorrentes **não conseguem repetir sem mentir**.
+The second line of the H1 is the phrase that anchors the category. It comes from the doctrine (`sistema-vivo.md`) and is the only promise on this page that competitors **cannot repeat without lying**.
 
-### Camadas e motion
+### Layers and motion
 
-Cinco PNGs empilhados, ordem de baixo para cima:
+Five PNGs stacked, order from bottom to top:
 
 | # | Camada | Comportamento |
 |---|---|---|
-| 1 | Tampo da mesa (sombra + superfície) | estático |
-| 2 | Trilhas de conexão entre as peças | acendem em sequência ao entrar (uma vez) |
-| 3 | Peças: conversa, funil, agente, follow-up, log | estáticas |
-| 4 | Rótulos flutuantes das peças | fade + 8px rise, stagger 50ms |
-| 5 | O lead (um ponto sage) | percorre a trilha da conversa até o funil |
+| 1 | Table top (shadow + surface) | static |
+| 2 | Connection tracks between parts | light up in sequence when entering (once) |
+| 3 | Pieces: conversation, pipeline, agent, follow-up, log | static |
+| 4 | Floating part labels | fade + 8px rise, stagger 50ms |
+| 5 | The lead (a sage point) | travels the conversation path to the pipeline |
 
-**Movimento no scroll:** a câmera **não** faz parallax de profundidade. Ela faz uma coisa só e explicável: conforme o scroll desce, a mesa **inclina levemente** (de ~18° para ~12° de isometria), como quem se aproxima para olhar de perto. Uma frase: *"você está chegando mais perto da mesa"*. É a transição para a §4, que acontece **em cima da mesma mesa**.
+**Scroll movement:** the camera **doesn't** do depth parallax. It does just one, explainable thing: as the scroll descends, the table **tilts slightly** (from ~18° to ~12° of isometry), like someone approaching to take a closer look. One sentence: *"you're getting closer to the table"*. It is the transition to §4, which takes place **on the same table**.
 
-`prefers-reduced-motion`: mesa no ângulo final, trilhas acesas, lead posicionado no meio do caminho. História inteira, zero movimento.
-
----
-
-## 2. O PROBLEMA — dois vilões nomeados
-
-Não comparamos com produto nenhum. Nomeamos **duas situações** que o visitante reconhece na própria operação. Isso reposiciona o concorrente de "outro CRM" para "o jeito que você trabalha hoje" — e ninguém defende o jeito que trabalha hoje.
-
-> **Título:** Você não perde venda por falta de lead.
->
-> **Vilão 1 — O CRM que é planilha bonita.**
-> O lead entra, alguém cadastra, e nada acontece. Quando você percebe, ele sumiu — e ninguém sabe dizer em que momento, nem por quê. O sistema guardou o nome dele e perdeu a história.
->
-> **Vilão 2 — O robô que responde e some.**
-> Atende rápido, responde qualquer coisa, e some. Se prometeu prazo que não existe, você descobre pelo cliente. Não dá para auditar o que ele disse, e muito menos por que ele disse.
->
-> **A virada:** Os dois têm a mesma raiz: o sistema não é responsável pelo que acontece depois.
-
-Layout: duas colunas, cada vilão com uma ilustração 3D pequena (ver §Imagens: `viloes-01`, `viloes-02`). Sem ícones genéricos.
+`prefers-reduced-motion`: table at final angle, tracks lit, lead positioned midway. Entire story, zero movement.
 
 ---
 
-## 3. A VIRADA — Sistema Operacional Comercial Vivo
+## 2. THE PROBLEM — two named villains
 
-Aqui a categoria é nomeada e — crucialmente — **definida por critérios que dá para verificar**. Categoria sem critério é adjetivo; com critério, é padrão.
+We do not compare with any product. We name **two situations** that the visitor recognizes in the operation itself. This repositions the competitor from “another CRM” to “the way you work today” — and no one defends the way you work today.
 
-> **Título:** Um sistema operacional comercial **vivo**.
+> **Title:** You don't lose sales due to lack of leads.
 >
-> **Sub:** Vivo tem definição, e a definição está escrita no repositório antes de estar nesta página. São cinco regras que toda parte do sistema precisa cumprir:
+> **Villain 1 — The CRM that is a beautiful spreadsheet.**
+> The lead comes in, someone registers, and nothing happens. Next thing you know, he's gone — and no one can say when or why. The system saved his name and lost the story.
+>
+> **Villain 2 — The robot that responds and disappears.**
+> Answers quickly, responds to anything, and disappears. If you promised a deadline that doesn't exist, you find out from the customer. It is not possible to audit what he said, much less why he said it.
+>
+> **The twist:** Both have the same root: the system is not responsible for what happens next.
 
-Cinco itens, cada um com um mini-diagrama e a formulação verificável:
+Layout: two columns, each villain with a small 3D illustration (see §Images: `viloes-01`, `viloes-02`). No generic icons.
 
-| # | Regra | Como se verifica |
+---
+
+## 3. THE TURN — Vivo Commercial Operating System
+
+Here the category is named and — crucially — **defined by verifiable criteria**. Category without criteria is an adjective; with discretion, it is standard.
+
+> **Title:** A **live** commercial operating system.
+>
+> **Sub:** Vivo has a definition, and the definition is written in the repository before being on this page. There are five rules that every part of the system must comply with:
+
+Five items, each with a mini-diagram and verifiable wording:
+
+| # | Rule | How does it happen |
 |---|---|---|
-| 1 | **Nada é ilha** | toda peça tem entrada e saída — o mapa de arquitetura é público |
-| 2 | **Nenhum lead morre sem diagnóstico** | demanda parada aparece no Radar classificada por risco |
-| 3 | **Toda ação da IA é auditável** | 7 verificações por envio, cada uma vira registro — inclusive as que barram |
-| 4 | **Log invisível é log morto** | toda mutação relevante vira atividade na linha do tempo, na tela |
-| 5 | **Follow-up é o anti-morte** | demanda aberta sem próximo passo é tratada como vazamento |
+| 1 | **Nothing is an island** | every piece has an entrance and exit — the architecture map is public |
+| 2 | **No lead dies without diagnosis** | stopped demand appears on the Radar classified by risk |
+| 3 | **Every AI action is auditable** | 7 checks per submission, each one becomes a record — including those that block |
+| 4 | **Invisible log is dead log** | every relevant mutation becomes an activity on the timeline, on the screen |
+| 5 | **Follow-up is the anti-death** | open demand with no next step is treated as a leak |
 
-> **Fecho:** Isso não é o que a gente promete. É o critério que uma mudança precisa passar para entrar no sistema — está em `docs/doctrine/sistema-vivo.md`, e o checklist de sete perguntas é respondido antes de cada merge.
+> **Closing:** This is not what we promised. It is the criteria that a change must pass to enter the system — it is at `docs/doctrine/sistema-vivo.md`, and the checklist of seven questions is answered before each merge.
 
 ---
 
-## 4. SCROLLYTELLING — A vida de um lead ◄ peça central
+## 4. SCROLLYTELLING — The life of a lead ◄ centerpiece
 
-**A seção mais importante da página.** É onde as promessas viram algo que o visitante *vê acontecer*.
+**The most important section of the page.** This is where the promises become something that the visitor *sees happen*.
 
-Formato: **imagem fixa (sticky) à direita, texto rolando à esquerda.** O visitante desce, e a mesma cena da mesa muda de estado a cada bloco de texto. Uma cena, sete estados.
+Formato: **sticky image on the right, scrolling text on the left.** The visitor descends, and the same table scene changes state with each block of text. One scene, seven states.
 
-Por que sticky em vez de sequência de imagens soltas: mantém a continuidade espacial que o design system valoriza — a mesa não some e volta, ela **evolui**. É a mesma mesa do hero, agora vista de perto.
+Why sticky instead of a sequence of loose images: it maintains the spatial continuity that the design system values — the table doesn’t disappear and return, it **evolves**. It's the same table as the hero, now seen up close.
 
-### Os sete beats
+### The seven beats
 
-| # | Texto (esquerda) | O que muda na cena (direita) |
+| # | Text (left) | What changes in the scene (right) |
 |---|---|---|
-| 1 | **09:41 — chega uma mensagem.** "Vocês entregam em Salvador?" Antes de qualquer resposta, o sistema já sabe quem é: histórico, pedidos, o que ficou combinado da última vez. | Peça da conversa acende. Um cartão de contexto sobe ao lado com os dados do contato. |
-| 2 | **O agente lê antes de falar.** Ele busca na base de conhecimento **da sua empresa** — seu prazo, sua política, seu catálogo. Não inventa. | Linha ligando o agente à peça da base de conhecimento; documentos acendem em sequência. |
-| 3 | **Sete verificações antes de enviar.** Descadastro, LGPD, anti-banimento, variação de texto, promessa determinística, promessa semântica, aviso de automação. Nessa ordem, sempre. | Sete pequenos gates aparecem em fila. Seis passam em verde; **um barra em âmbar** e a mensagem volta. |
-| 4 | **Inclusive o que ele decidiu NÃO enviar.** O agente ia prometer entrega em 24h. A verificação de promessa barrou: esse prazo não existe no seu catálogo. Fica registrado o que ele ia dizer e por que não disse. | Zoom no gate âmbar; um registro se materializa com a razão da recusa. |
-| 5 | **O lead se move sozinho.** Qualificado, ele muda de etapa no funil. A etiqueta entra, o responsável é definido — e cada movimento tem motivo registrado. | O ponto do lead percorre a trilha até a peça do funil e assenta numa coluna nova. |
-| 6 | **Quando é hora do humano, ele recebe contexto — não a conversa crua.** Resumo do que aconteceu, o que foi combinado, quais objeções apareceram e qual é o próximo passo. | A peça do agente passa o bastão para a peça do atendente; um cartão de resumo transita entre elas. |
-| 7 | **E se ninguém responder, o sistema não deixa morrer.** Follow-up agendado. Se esfriar, o lead aparece no Radar classificado por risco — antes de virar prejuízo. | Peça do follow-up acende; um contador de tempo começa; o lead ganha um anel âmbar de "em risco". |
+| 1 | **09:41 — a message arrives.** "Do you deliver to Salvador?" Before any response, the system already knows who it is: history, requests, what was agreed last time. | Conversation piece lights up. A context card appears next to it with the contact details. |
+| 2 | **The agent reads before speaking.** He searches **your company's** knowledge base — your deadline, your policy, your catalog. Don't invent it. | Line connecting the agent to the knowledge base piece; documents light up in sequence. |
+| 3 | **Seven checks before sending.** Unsubscribe, LGPD, anti-ban, text variation, deterministic promise, semantic promise, automation warning. In that order, always. | Seven small gates appear in a row. Six pass green; **an amber slash** and the message returns. |
+| 4 | **Including what he decided NOT to send.** The agent was going to promise delivery within 24 hours. Promise verification failed: this deadline does not exist in your catalogue. It is recorded what he was going to say and why he didn't say it. | Zoom into the amber gate; a record materializes with the reason for the refusal. |
+| 5 | **The lead moves alone.** Once qualified, it changes stage in the pipeline. The etiquette comes in, the person responsible is defined — and each movement has a reason recorded. | The lead point travels along the track to the pipeline piece and sits on a new column. |
+| 6 | **When it's human time, they get context — not raw talk.** Summary of what happened, what was agreed upon, what objections came up, and what the next step is. | The agent's piece passes the baton to the attendant's piece; a summary card moves between them. |
+| 7 | **And if no one responds, the system won't let it die.** Scheduled follow-up. If it cools, the lead appears on the Radar classified by risk — before turning into a loss. | Follow-up part lights up; a time counter starts; the lead gets an amber "at risk" ring. |
 
-**Motion:** cada mudança de estado é `opacity` + `transform` de uma camada, disparada quando o bloco de texto correspondente entra na área central da viewport. Nada se move continuamente. Nada se move sem que o texto ao lado explique o que aquilo é.
+**Motion:** each state change is `opacity` + `transform` of a layer, triggered when the corresponding text block enters the central area of the viewport. Nothing moves continuously. Nothing moves without the text next to it explaining what it is.
 
-`prefers-reduced-motion`: vira uma pilha vertical — cada beat com sua imagem de estado final, sem sticky, sem transição.
+`prefers-reduced-motion`: becomes a vertical stack — each beat with its final state image, no sticky, no transition.
 
-**Mobile:** sticky não funciona bem em telas pequenas. Vira sequência: texto, imagem, texto, imagem. A história é a mesma.
+**Mobile:** sticky does not work well on small screens. It becomes a sequence: text, image, text, image. The story is the same.
 
 ---
 
-## 5. COMO O SISTEMA PENSA — o turno do agente
+## 5. HOW THE SYSTEM THINKS — the agent’s shift
 
-Aqui entra a **vista explodida 3D** — a peça que satisfaz o "ver como o sistema pensa".
+Here comes the **3D exploded view** — the piece that satisfies “see how the system thinks”.
 
-> **Título:** O que acontece entre a pergunta e a resposta.
+> **Title:** What happens between the question and the answer.
 >
-> **Sub:** Não é uma chamada para um modelo de IA. É um turno com etapas, e cada uma deixa rastro.
+> **Sub:** Not a call for an AI model. It's a shift with stages, and each one leaves a trace.
 
-Uma peça 3D explodida em camadas horizontais empilhadas, cada uma rotulada, com as conexões visíveis entre elas:
+A 3D part exploded into stacked horizontal layers, each labeled, with the connections visible between them:
 
 ```
         ╔═══════════════════════╗
@@ -267,76 +267,76 @@ Uma peça 3D explodida em camadas horizontais empilhadas, cada uma rotulada, com
         ╚═══════════════════════╝
 ```
 
-**Motion:** ao entrar na viewport, as camadas se separam verticalmente (a "explosão") **uma vez**, em 320ms com a curva `ease-out-slow` do design system. Depois ficam paradas. Um pulso desce pelas conexões, uma vez, mostrando o percurso.
+**Motion:** when entering the viewport, the layers separate vertically (the "explosion") **once**, in 320ms with the `ease-out-slow` curve of the design system. Then they stop. A pulse travels down the connections once, showing the path.
 
-Detalhe que vale a pena: a seta da camada de verificações **volta** para a decisão. É o veto instrutivo — o gate não só barra, ele devolve a razão ao modelo. É um fato do código (`lib/agent-engine/guardrails/before-send.ts`) e quase nenhum produto pode desenhar isso.
-
----
-
-## 6. NADA MORRE — o Radar
-
-Seção curta e de alto impacto, ancorando o invariante mais vendável.
-
-> **Título:** A pergunta que nenhum CRM responde: **quantos leads estão morrendo agora?**
->
-> **Corpo:** O Radar responde. Toda demanda aberta é classificada — **crítico**, **em risco**, **em voo** — pelo tempo sem interação e pelo que ficou pendente. Não é relatório do mês passado; é o estado agora.
->
-> **Fecho:** Um número na tela que não muda uma decisão é ruído. Esse muda.
-
-Imagem: composição 3D do Radar com três anéis concêntricos, leads distribuídos por faixa de risco.
+Worthwhile detail: the checks layer arrow **returns** to the decision. It's the instructive veto — the gate doesn't just stop it, it returns reason to the model. It's a fact of code (`lib/agent-engine/guardrails/before-send.ts`) and almost no product can draw this.
 
 ---
 
-## 7. PROVA — o bloco do dev ◄ trilha paralela
+## 6. NOTHING DIES — Radar
 
-Deliberadamente técnico e denso. O dono do negócio pula; o dev cético para aqui. É também o bloco mais citável por LLM, porque é onde moram os números verificáveis.
+Short, high-impact section, anchoring the most salable invariant.
 
-> **Título:** Não acredite. Confira.
+> **Title:** The question no CRM answers: **How many leads are dying right now?**
 >
-> Quatro cartões, cada um com o caminho no repositório:
+> **Body:** Radar responds. All open demand is classified — **critical**, **at risk**, **in flight** — by the time without interaction and by what was pending. It's not last month's report; is the state now.
+>
+> **Closing:** A number on the screen that doesn't change a decision is noise. This changes.
 
-| Afirmação | Onde conferir |
+Imagem: 3D composition of the Radar with three concentric rings, leads distributed by risk range.
+
+---
+
+## 7. PROOF — the dev block ◄ parallel track
+
+Deliberately technical and dense. The business owner jumps; the skeptical dev stops here. It's also the most citable block by LLM, because it's where the verifiable numbers live.
+
+> **Title:** Don't believe it. Check it out.
+>
+> Four cards, each with the path in the repository:
+
+| Affirmation | Where to check it out |
 |---|---|
-| **Isolamento entre clientes é testado a cada alteração.** O CI sobe um Postgres limpo e roda 364 testes de invariante. Um deles cria duas organizações e prova que uma não vê nenhuma linha da outra — e um caso de controle prova antes que as linhas existem, senão o teste passaria com a tabela vazia. | `tests/invariants/rls-isolation.test.ts` |
-| **Sete verificações antes de cada envio, em ordem fixa e versionada.** Cada avaliação vira registro durável, exportável — inclusive as que barraram. | `lib/agent-engine/guardrails/before-send.ts` |
-| **Atualizar não quebra.** O caminho de atualização é testado: o schema é aplicado em banco novo e reaplicado em banco existente, provando idempotência. | `scripts/test-db.sh` |
-| **MIT, sem versão paga, sem funcionalidade travada.** O que você instala é o produto completo. | `LICENSE` |
+| **Isolation between clients is tested with each change.** The CI goes up a clean Postgres and runs 364 invariant tests. One of them creates two organizations and proves that one does not see any rows from the other — and a control case first proves that the rows exist, otherwise the test would pass with the table empty. | `tests/invariants/rls-isolation.test.ts` |
+| **Seven checks before each submission, in a fixed and versioned order.** Each evaluation becomes a durable, exportable record — including those that have been blocked. | `lib/agent-engine/guardrails/before-send.ts` |
+| **Updating does not break.** The update path is tested: the schema is applied to a new database and reapplied to an existing database, proving idempotence. | `scripts/test-db.sh` |
+| **MIT, no paid version, no locked functionality.** What you install is the complete product. | `LICENSE` |
 
-> **CTA do bloco:** ⭐ Dar uma estrela no GitHub — *é o que ajuda outras pessoas a encontrarem o projeto.* `[116 estrelas]`
+> **Block CTA:** ⭐ Star GitHub — *this is what helps other people find the project.* `[116 estrelas]`
 
-Pedido de star limpo, sem recompensa. Incentivar star com brinde viola a política do GitHub — e **90,42% dos repositórios com campanha de estrela falsa foram deletados**.
-
----
-
-## 8. UM NÚCLEO, N NICHOS
-
-> **Título:** O mesmo sistema atende quem vende consulta e quem vende tênis.
->
-> **Corpo:** O vocabulário do funil é configurável: *lead* vira **Cliente**, **Paciente** ou **Comprador**; *ganho* vira **Pago**, **Agendado** ou **Fechado**. Não é tema, não é fork, não é "versão para clínicas" — é o mesmo núcleo, configurado.
-
-Interativo leve: quatro abas (E-commerce · Clínica · Imobiliária · Serviços). Trocar a aba troca os rótulos no mesmo diagrama de funil. Uma imagem, quatro estados — **não** quatro imagens.
+Clean star request, no reward. Encouraging stars with freebies violates GitHub policy — and **90.42% of repositories with fake star campaigns were deleted**.
 
 ---
 
-## 9. PARA QUEM INSTALA PARA CLIENTES
+## 8. ONE CORE, N NICHES
 
-> **Título:** Instale para os seus clientes. Com a sua marca.
+> **Title:** The same system serves those who sell consultations and those who sell sneakers.
 >
-> **Corpo:** Duas variáveis no `.env` trocam nome e logo em toda a interface — sem tocar em código, porque código editado se perde na próxima atualização. Licença MIT: pode modificar, hospedar para terceiros e cobrar. Sem royalty.
->
-> **Honestidade que vende:** cores e fontes ainda exigem alterar o design system, e a marca é por instalação, não por organização. Está tudo escrito no guia.
->
-> **CTA:** Ler o guia para agências →
+> **Body:** The pipeline vocabulary is configurable: *lead* becomes **Customer**, **Patient** or **Buyer**; *won* becomes **Paid**, **Scheduled** or **Closed**. It's not a theme, it's not a fork, it's not a "clinic version" — it's the same core, configured.
 
-Imagem: a mesma tela em duas marcas diferentes, lado a lado.
+Light interactive: four tabs (E-commerce · Clinic · Real estate · Services). Changing the tab swaps the labels in the same pipeline diagram. One image, four states — **not** four images.
 
 ---
 
-## 10. INSTALAÇÃO
+## 9. FOR THOSE WHO INSTALL FOR CUSTOMERS
 
-> **Título:** Um comando. Duas horas de configuração. Sem mensalidade nunca mais.
+> **Title:** Install for your customers. With your brand.
+>
+> **Body:** Two variables in `.env` exchange names and logos throughout the interface — without touching code, because edited code is lost in the next update. MIT License: can modify, host for third parties and charge. No royalty.
+>
+> **Honesty that sells:** colors and fonts still require changing the design system, and branding is by installation, not by organization. It's all written in the guide.
+>
+> **CTA:** Read the agency guide →
 
-Bloco de código real, copiável:
+Imagem: the same screen on two different brands, side by side.
+
+---
+
+## 10. INSTALLATION
+
+> **Title:** A command. Two hours of setup. No monthly fees ever again.
+
+Real, copiable code block:
 
 ```bash
 git clone https://github.com/melgarafael/DeskcommCRM.git
@@ -344,108 +344,108 @@ cd DeskcommCRM/hostgator-setup-kit
 bash install.sh
 ```
 
-Três colunas de apoio:
+Three support columns:
 
-- **2 GB de RAM bastam** — o servidor não compila nada, baixa uma imagem pronta.
-- **HTTPS automático** — certificado emitido no primeiro acesso.
-- **Travou? Tem assistente** — abra o Claude Code dentro da VPS e ele conduz por conversa, com nove armadilhas de ambiente já mapeadas.
+- **2 GB of RAM is enough** — the server doesn't compile anything, it downloads a ready-made image.
+- **Automatic HTTPS** — certificate issued on first access.
+- **Changed? There is an assistant** — open Claude Code inside the VPS and he will guide you through conversation, with nine environmental traps already mapped.
 
-> ⚠️ **Não prometemos tempo de instalação em lugar nenhum desta página.** O kit não declara isso e não medimos. O gargalo real é criar a conta do banco e o DNS propagar, não o script. Prometer "30 segundos" é a primeira promessa quebrada.
+> ⚠️ **We do not promise installation time anywhere on this page.** The kit does not state this and we do not measure it. The real bottleneck is creating the bank account and DNS propagation, not the script. Promising "30 seconds" is the first broken promise.
 
 ---
 
 ## 11. QUANTO CUSTA
 
-> **Título:** O software é grátis. Você paga o servidor.
+> **Title:** The software is free. You pay the server.
 >
-> **Corpo:** Não existe versão paga, não existe funcionalidade travada, não existe cobrança por usuário. Seu time cresce, sua conta não. O que você paga é a VPS onde ele roda e as chaves de IA que consumir.
+> **Body:** There is no paid version, there is no locked functionality, there is no charge per user. Your team grows, your account doesn't. What you pay for is the VPS it runs on and the AI keys it consumes.
 >
-> **Contraste, sem citar ninguém:** Plataforma fechada cobra por atendente. Cinco pessoas no comercial custam cinco vezes. Aqui, cinco ou cinquenta custam a mesma VPS.
+> **Contrast, without mentioning anyone:** Closed platform charges per attendant. Five people in the commercial cost five times. Here, five or fifty cost the same VPS.
 
-Sem tabela de planos — não temos planos. Um bloco só, honesto.
+No plan table — we have no plans. Just one, honest block.
 
-> ⚠️ **De quem é esta promessa.** "Não existe cobrança por usuário" e "não temos planos" são
-> promessas **do projeto** sobre o software: nem o mantenedor nem uma versão paga cobram por
-> pessoa. Quem instala e revende pode cobrar os próprios clientes com planos que limitam pessoas —
-> é a instalação dele, não a nossa ([ADR-0004](../adr/0004-cobranca-do-revendedor.md)). Esta seção
-> fala com quem instala para si; não estenda a promessa ao cliente final de um revendedor.
+> ⚠️ **Whose promise is this.** "There is no charge per user" and "we have no plans" are
+> Promises **from the project** about the software: neither the maintainer nor a paid version charge for
+> person. Those who install and resell can charge their own customers with plans that limit people —
+> is his installation, not ours ([ADR-0004](../adr/0004-cobranca-do-revendedor.md)). This section
+> talk to someone who installs it for you; do not extend the promise to a reseller's end customer.
 
 ---
 
-## 12. FAQ CITÁVEL
+## 12. QUOTABLE FAQ
 
-Formato deliberado (é o que a pesquisa de GEO mediu como eficaz): **pergunta literal como H2 visível**, resposta direta nas duas primeiras frases, número verificável quando houver. Como HTML visível — não como JSON-LD escondido, que o Google descontinuou para FAQ.
+Deliberate format (this is what GEO research measured as effective): **literal question as visible H2**, direct answer in first two sentences, verifiable number when available. As visible HTML — not as hidden JSON-LD, which Google deprecated for the FAQ.
 
 1. Quanto custa o DeskcommCRM?
-2. Preciso saber programar para instalar?
-3. Qual VPS eu preciso?
-4. Funciona com WhatsApp comum?
-5. Serve para qual tipo de negócio?
-6. Posso instalar para meus clientes e cobrar?
-7. Como atualizo depois?
-8. Meus dados ficam no Brasil?
-9. O que acontece se a IA errar?
-10. Preciso de cartão de crédito para testar?
+2. Do I need programming skills to install it?
+3. Which VPS do I need?
+4. Does it work with common WhatsApp?
+5. For what type of business?
+6. Can I install it for my customers and charge them?
+7. How do I update later?
+8. Does my data stay in Brazil?
+9. What happens if the AI makes a mistake?
+10. Do I need a credit card to test?
 
-A 9 é a mais importante e quase ninguém responde: *"Cada mensagem passa por sete verificações antes de sair, e todas ficam registradas — inclusive as que barraram um envio. Quando o agente não deve seguir sozinho, ele passa para um humano com resumo do que aconteceu."*
+Number 9 is the most important and almost no one responds: *"Each message goes through seven checks before leaving, and all of them are recorded — including those that blocked sending. When the agent should not continue alone, he passes it on to a human with a summary of what happened."*
 
 ---
 
-## 13. BANNER HOSTGATOR — reconstruído
+## 13. BANNER HOSTGATOR — rebuilt
 
-Reconstruído em HTML fluido (o original é 1680×600 fixo e quebra no celular), **mantendo os sinais visuais da HostGator** — laranja `#F67922`, navy `#073f60` — como um bloco de **parceiro claramente delimitado**. A ruptura de paleta vira intencional em vez de acidental: uma faixa de largura total, com respiro antes e depois, lida como "aqui começa outra coisa".
+Rebuilt in fluid HTML (the original is a fixed 1680×600 and breaks on mobile), **maintaining the HostGator** visual cues — orange `#F67922`, navy `#073f60` — as a clearly delimited **partner block**. The palette break becomes intentional rather than accidental: a full-width strip, with a breather before and after, reads as "here something else begins."
 
-Removidos: **OpenClaw** e **Hermes** — não têm relação com o Deskcomm e diluem a conversão.
+Removidos: **OpenClaw** and **Hermes** — are unrelated to Deskcomm and dilute the conversion.
 
-> **Eyebrow:** Parceiro oficial
-> **Título:** Soberania com IA é na HostGator
-> **Corpo:** Datacenter no Brasil: o CRM guarda os seus dados sem tirá-los do país. É onde o DeskcommCRM foi feito para rodar.
-> **CTA:** Assinar a VPS com desconto da parceria →
-> **Microcopy:** link de parceria — assinar por ele apoia o projeto
+> **Eyebrow:** Official partner
+> **Title:** Sovereignty with AI is at HostGator
+> **Body:** Datacenter in Brazil: CRM stores your data without taking it out of the country. That's where DeskcommCRM was made to run.
+> **CTA:** Subscribe to VPS with partnership discount →
+> **Microcopy:** partnership link — subscribing to it supports the project
 
-⚠️ O corpo dizia "sem transferência internacional de dados", e isso só é inteiro enquanto nenhum provedor de IA estrangeiro estiver ligado: a IA de atendimento manda a conversa ao provedor conectado, e o Jev, quando ligado, manda cada mensagem dos clientes à TypeSafe AI, nos EUA, uma de cada vez e sem o resto da conversa. A ressalva completa está em [`docs/white-label.md`](../white-label.md), "O argumento jurídico que fecha venda no Brasil".
+⚠️ The body said "no international data transfer", and this is only complete as long as no foreign AI provider is connected: the customer service AI sends the conversation to the connected provider, and the Jev, when connected, sends each customer message to the TypeSafe AI, in the USA, one at a time and without the rest of the conversation. The full caveat is in [`docs/white-label.md`](../white-label.md), "The legal argument that closes the sale in Brazil".
 
 ---
 
 ## FOOTER
 
-Quatro colunas + barra inferior.
+Four columns + bottom bar.
 
-| Produto | Documentação | Comunidade | Projeto |
+| Product | Documentation | Community | Project |
 |---|---|---|---|
-| Como funciona | Guia de instalação | GitHub Discussions | Licença MIT |
-| Para agências | Guia para agências | Issues | Changelog |
-| Preço | Arquitetura | YouTube | Segurança |
-| FAQ | Doutrina do sistema vivo | Instagram | Contribuir |
+| How it works | Installation Guide | GitHub Discussions | MIT License |
+| For agencies | Guide for agencies | Issues | Changelog |
+| Price | Architecture | YouTube | Security |
+| FAQ | Living System Doctrine | Instagram | Contribute |
 
-Barra inferior: `DeskcommCRM · MIT · Feito no Brasil` · **`Página atualizada em [data]`** — visível, não só no schema: a pesquisa mediu que **75% das páginas citadas por IA foram atualizadas nos últimos 12 meses**, e a data de atualização discrimina melhor que a de publicação.
+Bottom bar: `DeskcommCRM · MIT · Feito no Brasil` · **`Página atualizada em [data]`** — visible, not just in the schema: research measured that **75% of pages cited by AI were updated in the last 12 months**, and the update date discriminates better than the publication date.
 
 ---
 
-## Inventário de imagens
+## Image inventory
 
-**11 imagens.** Todas 3D, geradas depois no ChatGPT a partir dos prompts da próxima seção.
+**11 images.** All 3D, generated later in ChatGPT based on the prompts in the next section.
 
-| ID | Onde | O que mostra | Camadas |
+| ID | Where | What it shows | Layers |
 |---|---|---|---|
-| `mesa-01` | Hero | A mesa isométrica completa | 5 (tampo · trilhas · peças · rótulos · lead) |
-| `viloes-01` | §2 | Mesa com peças desconectadas, um lead caindo pelo vão | 1 |
-| `viloes-02` | §2 | Peça de robô falando sozinha, sem trilha de saída | 1 |
-| `cena-01..07` | §4 | Sete estados da mesma cena em close | 4 cada, compartilhadas |
-| `turno-01` | §5 | Vista explodida do turno do agente, 6 camadas | 7 (6 camadas + pulso) |
-| `radar-01` | §6 | Radar com três anéis de risco | 3 |
-| `nichos-01` | §8 | Funil neutro, rótulos como camada separada | 2 (base + 4 variantes de rótulo) |
-| `marca-01` | §9 | Mesma tela em duas marcas | 1 |
+| `mesa-01` | Hero | The complete isometric table | 5 (top · tracks · parts · labels · lead) |
+| `viloes-01` | §2 | Table with disconnected parts, a lead falling through the gap | 1 |
+| `viloes-02` | §2 | Robot part talking to itself, no exit track | 1 |
+| `cena-01..07` | §4 | Seven states of the same scene in close-up | 4 each, shared |
+| `turno-01` | §5 | Exploded view of agent shift, 6 layers | 7 (6 layers + pulse) |
+| `radar-01` | §6 | Radar with three risk rings | 3 |
+| `nichos-01` | §8 | Neutral pipeline, labels as separate layer | 2 (base + 4 label variants) |
+| `marca-01` | §9 | Same screen on two brands | 1 |
 
-**Total de arquivos:** ~28 PNGs (contando camadas). Em AVIF isso fica sob 1,2 MB no total, com só o hero em carregamento prioritário.
+**Total files:** ~28 PNGs (counting layers). In AVIF this is under 1.2 MB in total, with only hero in priority loading.
 
 ---
 
-## Direção de arte para as imagens 3D
+## Art direction for 3D images
 
-⚠️ **Este é o maior risco de qualidade da página inteira.** Onze imagens geradas em sessões diferentes viram onze estilos diferentes, e a página passa a parecer colagem. A defesa é um bloco de estilo fixo, colado **igual** em todo prompt, e gerar tudo na mesma sessão.
+⚠️ **This is the biggest quality risk for the entire page.** Eleven images generated in different sessions become eleven different styles, and the page starts to look like a collage. The defense is a fixed style block, pasted **the same** into every prompt, and generates everything in the same session.
 
-### Bloco de estilo (colar em todos os prompts)
+### Style block (paste at all prompts)
 
 ```
 Isometric 3D render, 30-degree camera angle, orthographic projection.
@@ -460,13 +460,13 @@ Transparent background (PNG with alpha).
 Style reference: architectural maquette, not videogame asset.
 ```
 
-### Regras de camada
+### Layer rules
 
-Cada camada é gerada como PNG separado **com alfa**, no mesmo enquadramento e escala. O jeito de conseguir isso: gerar a cena completa primeiro, depois pedir cada elemento isolado *"same scene, same camera, same lighting, only the [X], everything else fully transparent"*.
+Each layer is generated as a separate PNG **with alpha**, in the same frame and scale. The way to achieve this: generate the complete scene first, then ask for each isolated element *"same scene, same camera, same lighting, only the [X], everything else fully transparent"*.
 
-Rótulos **nunca** entram na imagem — são HTML por cima. Três motivos: texto em imagem não é lido por buscador nem por crawler de IA, não dá para traduzir, e fica serrilhado no retina.
+Labels **never** go into the image — they are HTML on top. Three reasons: text in images is not read by search engines or AI crawlers, cannot be translated, and is jagged on the retina.
 
-### Prompt do hero (`mesa-01`)
+### Hero prompt (`mesa-01`)
 
 ```
 [BLOCO DE ESTILO]
@@ -484,48 +484,48 @@ A single small sage sphere sits at the entrance of the conversation module.
 Nothing is detached; every module touches at least two channels.
 ```
 
-Depois, uma passada por camada: `tampo`, `trilhas`, `peças`, `lead`.
+Then, one pass per layer: `tampo`, `trilhas`, `peças`, `lead`.
 
 ---
 
-## O que eu preciso de você para executar
+## What do I need you to perform
 
-| # | Item | Por quê |
+| # | Item | Why |
 |---|---|---|
-| 1 | **Aprovar a extensão de motion** (§0) | senão a LP viola a doutrina que o repo declara |
-| 2 | **`deskcomm.com.br` apontado** | eu aviso quando a LP estiver pronta para deploy |
-| 3 | **Gerar as 11 imagens** com os prompts | você faz no ChatGPT; eu entrego os prompts prontos, um por arquivo |
-| 4 | **Confirmar o repo do site** | `deskcomm-site` público, separado do CRM (para clone não receber a LP) |
+| 1 | **Approve motion extension** (§0) | otherwise the LP violates the doctrine that the repo declares |
+| 2 | **`deskcomm.com.br` pointed** | I'll let you know when the LP is ready to deploy |
+| 3 | **Generate the 11 images** with the prompts | you do it on ChatGPT; I deliver the ready-made prompts, one per file |
+| 4 | **Confirm site repo** | `deskcomm-site` public, separate from CRM (so clone does not receive LP) |
 
 ---
 
-*Plano escrito em 27 de julho de 2026.*
+*Plan written on July 27, 2026.*
 
 ---
 
-## Apêndice — padrões de referência aprovados
+## Appendix — approved reference standards
 
-Referências enviadas pelo Rafael em 27/07: **Google CodeWiki** e **Twenty CRM**. Aproveitamos o *mecanismo*; a paleta continua sendo a nossa.
+References sent by Rafael on 07/27: **Google CodeWiki** and **Twenty CRM**. We take advantage of the *mechanism*; the palette remains ours.
 
-### Do CodeWiki — o sólido que se abre nas próprias faces
+### Do CodeWiki — the solid that opens into its own faces
 
-Um cubo wireframe que, ao rolar, se desdobra nas faces que o compõem, cada uma carregando um ícone. É a melhor referência de motion que existe para a **§5 (turno do agente)**: um bloco fechado virando suas camadas.
+A wireframe cube that, when rolled, unfolds into the faces that compose it, each carrying an icon. It's the best motion reference there is for **§5 (agent's turn)**: a closed block turning its layers.
 
-**Adotamos:** a mecânica fechado → aberto, disparada uma vez, com as peças mantendo alinhamento no mesmo eixo.
-**Rejeitamos:** fundo preto e o *glow* azul radial. Violam o anti-pattern nº 3 (`gradiente roxo/azul/rosa`) e nº 4 (`bg cool-gray`). Nosso equivalente de destaque é **ausência de sombra**, não luz emitida — coerente com material clay fosco.
+**We adopt:** the closed → open mechanics, fired once, with the parts maintaining alignment on the same axis.
+**We reject:** black background and blue radial *glow*. They violate anti-pattern #3 (`gradiente roxo/azul/rosa`) and #4 (`bg cool-gray`). Our highlight equivalent is **absence of shadow**, not emitted light — consistent with matte clay material.
 
 ### Do Twenty — trilho numerado + visual sticky
 
-Título grande à esquerda, parágrafo curto embaixo, **trilho vertical numerado** (`01`, `02`, `03`) na margem esquerda marcando o passo atual, e o visual à direita evoluindo conforme o scroll.
+Large title on the left, short paragraph at the bottom, **numbered vertical rail** (`01`, `02`, `03`) on the left margin marking the current step, and the visual on the right evolving according to the scroll.
 
-**Adotamos integralmente na §4.** O trilho numerado resolve um problema real do scrollytelling: o visitante sempre sabe em que passo está e quantos faltam. Sem ele, sticky longo vira desorientação.
+**We fully adopt it in §4.** The numbered trail solves a real problem in scrollytelling: the visitor always knows which step they are on and how many are left. Without it, long sticky becomes disorientation.
 
-**Especificação do trilho:** linha vertical de 1px em `border`, com o segmento ativo em `accent` e o número em IBM Plex Mono. O número do passo atual fica em `text`, os demais em `text-muted`. Transição de 200ms só em `color` e `background`.
+**Rail specification:** 1px vertical line at `border`, with the active segment at `accent` and the number at IBM Plex Mono. The current step number is `text`, the others are `text-muted`. 200ms transition only in `color` and `background`.
 
-### Do Twenty — a textura de substrato
+### Do Twenty — the substrate texture
 
-Paisagem isométrica de milhares de micro-retângulos, contraste baixíssimo, que lê como "a massa de dados por baixo". Dá densidade sem competir com o conteúdo.
+Isometric landscape of thousands of micro-rectangles, very low contrast, which reads like "the mass of data underneath". It gives density without competing with the content.
 
-**Adotamos** como fundo das seções técnicas (§5 e §7), em `#e7e3da` sobre `#faf9f6`, com opacidade ≤ 8% e `pointer-events: none`. Ver `textura-01-substrato` nos prompts.
+**We adopted** as the background of the technical sections (§5 and §7), at `#e7e3da` over `#faf9f6`, with opacity ≤ 8% and `pointer-events: none`. See `textura-01-substrato` in the prompts.
 
-**Cuidado:** essa textura é decoração pura — não explica nada. Por isso ela é **estática**. Movimentá-la seria exatamente o parallax decorativo que a §0 mantém proibido.
+**Caution:** this texture is pure decoration — it doesn't explain anything. That's why it is **static**. Moving it would be exactly the decorative parallax that §0 keeps prohibited.

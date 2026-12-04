@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prova que o desinstalador limita toda descoberta e remocao ao projeto atual.
+# It proves that the uninstaller limits all discovery and removal to the current project.
 
 set -uo pipefail
 

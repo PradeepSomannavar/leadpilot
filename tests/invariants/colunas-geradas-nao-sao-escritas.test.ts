@@ -19,18 +19,18 @@ afterAll(async () => {
   await pool.end();
 });
 
-/** Onde código de produção pode escrever no banco. `tests/` fica de fora de propósito. */
+
 const RAIZES = ["app", "lib", "scripts"];
 
-const DIVIDA_ACEITA: ReadonlyArray<{ arquivo: string; coluna: string; porque: string }> = [];
+const DEBT_ACCEPT: ReadonlyArray<{ arquivo: string; coluna: string; porque: string }> = [];
 
-interface ColunaGerada {
+interface ColumnGenerated {
   tabela: string;
   coluna: string;
   expressao: string;
 }
 
-async function colunasGeradas(): Promise<ColunaGerada[]> {
+async function columnsGenerated(): Promise<ColumnGenerated[]> {
   const { rows } = await pool.query<{ table_name: string; column_name: string; generation_expression: string }>(
     `select table_name, column_name, generation_expression
        from information_schema.columns
@@ -44,80 +44,80 @@ async function colunasGeradas(): Promise<ColunaGerada[]> {
   }));
 }
 
-/** Arquivos de código de produção, via git (respeita .gitignore sozinho). */
-function arquivosDeProducao(): string[] {
-  const saida = execFileSync("git", ["ls-files", ...RAIZES], { encoding: "utf8" });
-  return saida
+
+function filesOfProduction(): string[] {
+  const output = execFileSync("git", ["ls-files", ...RAIZES], { encoding: "utf8" });
+  return output
     .split("\n")
     .filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f))
-    .filter((f) => !f.endsWith("lib/database.types.ts")); // tipos gerados: declara, não escreve
+    .filter((f) => !f.endsWith("lib/database.types.ts"));
 }
 
-function trechoBalanceado(texto: string, inicioParen: number): string {
-  let nivel = 0;
-  for (let i = inicioParen; i < texto.length; i++) {
-    if (texto[i] === "(") nivel++;
-    else if (texto[i] === ")") {
-      nivel--;
-      if (nivel === 0) return texto.slice(inicioParen, i + 1);
+function excerptBalanceado(text: string, startParen: number): string {
+  let level = 0;
+  for (let i = startParen; i < text.length; i++) {
+    if (text[i] === "(") level++;
+    else if (text[i] === ")") {
+      level--;
+      if (level === 0) return text.slice(startParen, i + 1);
     }
   }
-  return texto.slice(inicioParen);
+  return text.slice(startParen);
 }
 
-function linhaDe(texto: string, indice: number): number {
-  return texto.slice(0, indice).split("\n").length;
+function rowOf(text: string, index: number): number {
+  return text.slice(0, index).split("\n").length;
 }
 
-function escritasNoArquivo(conteudo: string, coluna: string): number[] {
-  const achados = new Set<number>();
-  const literal = new RegExp(`(^|[\\s{,])${coluna}\\s*:`, "m");
+function writesInFile(content: string, column: string): number[] {
+  const found = new Set<number>();
+  const literal = new RegExp(`(^|[\\s{,])${column}\\s*:`, "m");
 
-  // 1 · literal dentro de insert/update/upsert
-  const chamada = /\.(insert|update|upsert)\s*\(/g;
+
+  const call = /\.(insert|update|upsert)\s*\(/g;
   let m: RegExpExecArray | null;
-  while ((m = chamada.exec(conteudo)) !== null) {
-    const abre = conteudo.indexOf("(", m.index);
-    const bloco = trechoBalanceado(conteudo, abre);
-    const dentro = bloco.match(literal);
-    if (dentro && dentro.index !== undefined) achados.add(linhaDe(conteudo, abre + dentro.index));
+  while ((m = call.exec(content)) !== null) {
+    const opens = content.indexOf("(", m.index);
+    const block = excerptBalanceado(content, opens);
+    const inside = block.match(literal);
+    if (inside && inside.index !== undefined) found.add(rowOf(content, opens + inside.index));
   }
 
-  // 2 · objeto montado campo a campo e depois entregue a insert/update/upsert
-  const atrib = new RegExp(`\\b(\\w+)\\.${coluna}\\s*=[^=]`, "g");
-  while ((m = atrib.exec(conteudo)) !== null) {
-    const variavel = m[1]!;
-    const entregue = new RegExp(`\\.(insert|update|upsert)\\s*\\(\\s*${variavel}\\b`);
-    if (entregue.test(conteudo)) achados.add(linhaDe(conteudo, m.index));
+
+  const atrib = new RegExp(`\\b(\\w+)\\.${column}\\s*=[^=]`, "g");
+  while ((m = atrib.exec(content)) !== null) {
+    const variable = m[1]!;
+    const delivered = new RegExp(`\\.(insert|update|upsert)\\s*\\(\\s*${variable}\\b`);
+    if (delivered.test(content)) found.add(rowOf(content, m.index));
   }
 
-  return [...achados].sort((a, b) => a - b);
+  return [...found].sort((a, b) => a - b);
 }
 
-describe("colunas geradas", () => {
-  it("o schema TEM colunas geradas — sem isto a varredura abaixo passa medindo nada", async () => {
-    const cols = await colunasGeradas();
+describe("generated columns", () => {
+  it("the schema HAS generated columns — without this the scan below measures nothing", async () => {
+    const cols = await columnsGenerated();
     expect(cols.length, "esperava colunas GENERATED no schema").toBeGreaterThan(0);
   });
 
-  it("a varredura ENXERGA arquivos — controle positivo do outro lado", () => {
-    const arquivos = arquivosDeProducao();
-    expect(arquivos.length, "git ls-files não devolveu código de produção").toBeGreaterThan(100);
+  it("the scan SEES files — positive control on the other side", () => {
+    const files = filesOfProduction();
+    expect(files.length, "git ls-files não devolveu código de produção").toBeGreaterThan(100);
   });
 
-  it("nenhum caminho de produção escreve numa coluna gerada", async () => {
-    const cols = await colunasGeradas();
-    const arquivos = arquivosDeProducao();
-    const violacoes: string[] = [];
+  it("no production path writes to a generated column", async () => {
+    const cols = await columnsGenerated();
+    const files = filesOfProduction();
+    const violations: string[] = [];
 
     for (const c of cols) {
-      for (const arquivo of arquivos) {
-        const conteudo = fs.readFileSync(path.join(process.cwd(), arquivo), "utf8");
-        for (const linha of escritasNoArquivo(conteudo, c.coluna)) {
-          const aceita = DIVIDA_ACEITA.some((d) => d.arquivo === arquivo && d.coluna === c.coluna);
-          if (!aceita) {
-            violacoes.push(
-              `${arquivo}:${linha} escreve em ${c.tabela}.${c.coluna} — ` +
+      for (const file of files) {
+        const content = fs.readFileSync(path.join(process.cwd(), file), "utf8");
+        for (const row of writesInFile(content, c.coluna)) {
+          const accept = DEBT_ACCEPT.some((d) => d.arquivo === file && d.coluna === c.coluna);
+          if (!accept) {
+            violations.push(
+              `${file}:${row} escreve em ${c.tabela}.${c.coluna} — ` +
                 `coluna GERADA (${c.expressao}). O Postgres aborta a instrução INTEIRA (428C9).`,
             );
           }
@@ -125,12 +125,12 @@ describe("colunas geradas", () => {
       }
     }
 
-    expect(violacoes, `\n${violacoes.join("\n")}\n`).toEqual([]);
+    expect(violations, `\n${violations.join("\n")}\n`).toEqual([]);
   });
 
-  it("o Postgres REALMENTE recusa — a premissa deste gate, medida e não presumida", async () => {
-    const cols = await colunasGeradas();
-    const alvo = cols.find((c) => c.tabela === "contacts" && c.coluna === "email_normalized") ?? cols[0]!;
+  it("Postgres REALLY refuses — the premise of this gate, measured and not assumed", async () => {
+    const cols = await columnsGenerated();
+    const target = cols.find((c) => c.tabela === "contacts" && c.coluna === "email_normalized") ?? cols[0]!;
 
     await pool.query(
       `insert into organizations (id, slug, legal_name, display_name)
@@ -144,21 +144,21 @@ describe("colunas geradas", () => {
     );
     const id = rows[0]!.id;
 
-    // O que o código fazia: escrever na derivada junto com a origem.
+
     await expect(
-      pool.query(`update contacts set email = $2, ${alvo.coluna} = $2 where id = $1`, [id, "depois@exemplo.com"]),
+      pool.query(`update contacts set email = $2, ${target.coluna} = $2 where id = $1`, [id, "depois@exemplo.com"]),
       "atribuir a coluna gerada tem de ser recusado",
     ).rejects.toThrow(/can only be updated to DEFAULT|generated column/i);
 
-    // O que ele faz agora: escrever só a origem — e a derivada acompanha.
+
     await pool.query("update contacts set email = $2 where id = $1", [id, "DEPOIS@Exemplo.com"]);
-    const { rows: depois } = await pool.query<{ email: string; email_normalized: string }>(
+    const { rows: after } = await pool.query<{ email: string; email_normalized: string }>(
       "select email, email_normalized from contacts where id = $1",
       [id],
     );
-    expect(depois[0]!.email).toBe("DEPOIS@Exemplo.com");
-    // A prova de que não se perde nada ao parar de escrever: o banco deriva.
-    expect(depois[0]!.email_normalized).toBe("depois@exemplo.com");
+    expect(after[0]!.email).toBe("DEPOIS@Exemplo.com");
+
+    expect(after[0]!.email_normalized).toBe("depois@exemplo.com");
 
     await pool.query("delete from organizations where id = '9e2e7a00-0000-4000-8000-000000000001'");
   });

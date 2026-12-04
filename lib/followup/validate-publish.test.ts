@@ -202,29 +202,29 @@ describe('validateFlowForPublish', () => {
       [edge('t1', 'w1', always()), edge('w1', 'a1', always()), edge('a1', 'e1', always())]
     );
     expect(validateFlowForPublish(g, { exigeModeloForaDaJanela: false }).ok).toBe(true);
-    const comJanela = validateFlowForPublish(g, { exigeModeloForaDaJanela: true });
-    expect(comJanela.ok).toBe(false);
-    if (!comJanela.ok) expect(comJanela.errors.map((e) => e.code)).toEqual(['long_wait_needs_template']);
+    const withWindow = validateFlowForPublish(g, { exigeModeloForaDaJanela: true });
+    expect(withWindow.ok).toBe(false);
+    if (!withWindow.ok) expect(withWindow.errors.map((e) => e.code)).toEqual(['long_wait_needs_template']);
   });
 
-  it('algumCanalExigeModeloForaDaJanela: só conta canal que EXIGE modelo e tem catálogo aprovado', () => {
-    // Pela matriz de capabilities, sem nomear provider (invariante 1 da restrição de canal).
-    const semJanela = PROVIDERS_DE_MENSAGEM.filter((p) => CHANNEL_CAPABILITIES[p].freeformOutsideWindow);
-    const exigeModelo = PROVIDERS_DE_MENSAGEM.filter(
+  it('algumCanalExigeModeloForaDaJanela requires template enforcement AND approved catalog', () => {
+
+    const withoutWindow = PROVIDERS_DE_MENSAGEM.filter((p) => CHANNEL_CAPABILITIES[p].freeformOutsideWindow);
+    const requiresModel = PROVIDERS_DE_MENSAGEM.filter(
       (p) => !CHANNEL_CAPABILITIES[p].freeformOutsideWindow && CHANNEL_CAPABILITIES[p].requiresTemplates,
     );
-    const fechaSemCatalogo = PROVIDERS_DE_MENSAGEM.filter(
+    const closesWithoutCatalog = PROVIDERS_DE_MENSAGEM.filter(
       (p) => !CHANNEL_CAPABILITIES[p].freeformOutsideWindow && !CHANNEL_CAPABILITIES[p].requiresTemplates,
     );
-    expect(semJanela.length).toBeGreaterThan(0);
-    expect(exigeModelo.length).toBeGreaterThan(0);
-    // A matriz tem de continuar tendo o caso que a issue mediu; sem ele este
-    // teste deixaria de cobrir a existência do canal que fecha a janela sem modelo.
-    expect(fechaSemCatalogo.length).toBeGreaterThan(0);
+    expect(withoutWindow.length).toBeGreaterThan(0);
+    expect(requiresModel.length).toBeGreaterThan(0);
+
+
+    expect(closesWithoutCatalog.length).toBeGreaterThan(0);
     expect(algumCanalExigeModeloForaDaJanela([])).toBe(false);
-    expect(algumCanalExigeModeloForaDaJanela(semJanela)).toBe(false);
-    expect(algumCanalExigeModeloForaDaJanela(fechaSemCatalogo)).toBe(false);
-    for (const p of exigeModelo) expect(algumCanalExigeModeloForaDaJanela([...semJanela, p])).toBe(true);
+    expect(algumCanalExigeModeloForaDaJanela(withoutWindow)).toBe(false);
+    expect(algumCanalExigeModeloForaDaJanela(closesWithoutCatalog)).toBe(false);
+    for (const p of requiresModel) expect(algumCanalExigeModeloForaDaJanela([...withoutWindow, p])).toBe(true);
     expect(algumCanalExigeModeloForaDaJanela([...PROVIDERS_SEM_MENSAGEM, 'provider_do_futuro', null])).toBe(false);
   });
 
@@ -308,9 +308,9 @@ describe('validateFlowForPublish', () => {
     expect(validateFlowForPublish(g).ok).toBe(true);
   });
 
-  describe('o teto conta o que o cliente sente (#2896)', () => {
-    const codigos = (r: ReturnType<typeof validateFlowForPublish>) => (r.ok ? [] : r.errors.map((e) => e.code));
-    const marcar = (id: string, tags: string[]): FlowNode => ({
+  describe('cap counts customer-perceived steps (#2896)', () => {
+    const codes = (r: ReturnType<typeof validateFlowForPublish>) => (r.ok ? [] : r.errors.map((e) => e.code));
+    const mark = (id: string, tags: string[]): FlowNode => ({
       id,
       type: 'edit_lead_tag',
       label: id,
@@ -318,63 +318,63 @@ describe('validateFlowForPublish', () => {
       config: { tags },
     });
 
-    /** `n` mensagens em linha: o caminho mais longo conta exatamente `n` passos. */
-    function mensagens(n: number): FlowGraph {
+
+    function messages(n: number): FlowGraph {
       const nodes: FlowNode[] = [trigger('t1')];
       const edges: FlowEdge[] = [];
-      let anterior = 't1';
+      let previous = 't1';
       for (let i = 1; i <= n; i++) {
         const id = `a${i}`;
         nodes.push(actionTemplate(id));
-        edges.push(edge(anterior, id, always()));
-        anterior = id;
+        edges.push(edge(previous, id, always()));
+        previous = id;
       }
       nodes.push(end('fim'));
-      edges.push(edge(anterior, 'fim', always()));
+      edges.push(edge(previous, 'fim', always()));
       return graph(nodes, edges);
     }
 
-    it('publica com 30 passos contados, e reprova no 31º — o teto continua sendo 30', () => {
-      expect(validateFlowForPublish(mensagens(30))).toEqual({ ok: true });
+    it('publishes 30 steps and rejects step 31', () => {
+      expect(validateFlowForPublish(messages(30))).toEqual({ ok: true });
 
-      const r = validateFlowForPublish(mensagens(31));
-      expect(codigos(r)).toEqual(['max_steps_exceeded']);
+      const r = validateFlowForPublish(messages(31));
+      expect(codes(r)).toEqual(['max_steps_exceeded']);
       if (r.ok) return;
       expect(r.errors[0]!.message).toMatch(/The longest path from the trigger goes over 30 steps the customer feels \(message, question, skill and wait\) — remove one touch from the cadence\./);
     });
 
-    it('a espera pesa igual à mensagem: 16 toques com espera (32 passos) reprovam', () => {
+    it('waits weigh like messages; 16 touches plus waits exceed 30 steps', () => {
       const nodes: FlowNode[] = [trigger('t1')];
       const edges: FlowEdge[] = [];
-      let anterior = 't1';
-      for (let toque = 1; toque <= 16; toque++) {
-        nodes.push(actionTemplate(`a${toque}`), wait(`w${toque}`, { mode: 'fixed', duration_ms: 300_000 }));
-        edges.push(edge(anterior, `a${toque}`, always()), edge(`a${toque}`, `w${toque}`, always()));
-        anterior = `w${toque}`;
+      let previousLocal = 't1';
+      for (let touch = 1; touch <= 16; touch++) {
+        nodes.push(actionTemplate(`a${touch}`), wait(`w${touch}`, { mode: 'fixed', duration_ms: 300_000 }));
+        edges.push(edge(previousLocal, `a${touch}`, always()), edge(`a${touch}`, `w${touch}`, always()));
+        previousLocal = `w${touch}`;
       }
       nodes.push(end('fim'));
-      edges.push(edge(anterior, 'fim', always()));
+      edges.push(edge(previousLocal, 'fim', always()));
 
-      expect(codigos(validateFlowForPublish(graph(nodes, edges)))).toEqual(['max_steps_exceeded']);
+      expect(codes(validateFlowForPublish(graph(nodes, edges)))).toEqual(['max_steps_exceeded']);
     });
 
-    it('publica a retomada de 7 toques com registro por toque (32 caixas, 14 passos)', () => {
-      const QUALIFICADO = 'bbbbbbbb-2222-4222-8222-222222222222';
-      const NEGOCIACAO = 'cccccccc-3333-4333-8333-333333333333';
-      const PERDIDO = 'aaaaaaaa-1111-4111-8111-111111111111';
-      const etapa = (nome: string, isPerda = false) => ({
-        nome,
+    it('publishes 7-touch resumption with per-touch recording: 32 boxes, 14 steps', () => {
+      const QUALIFIED = 'bbbbbbbb-2222-4222-8222-222222222222';
+      const NEGOTIATION = 'cccccccc-3333-4333-8333-333333333333';
+      const LOST = 'aaaaaaaa-1111-4111-8111-111111111111';
+      const stage = (name: string, isLoss = false) => ({
+        nome: name,
         arquivada: false,
-        isPerda,
-        settingsDoFunil: isPerda ? { lost_reasons: ['No budget'] } : null,
+        isPerda: isLoss,
+        settingsDoFunil: isLoss ? { lost_reasons: ['No budget'] } : null,
       });
-      const etapas = new Map([
-        [QUALIFICADO, etapa('Qualificado · Vendas')],
-        [NEGOCIACAO, etapa('Negociação · Vendas')],
-        [PERDIDO, etapa('Perdido · Vendas', true)],
+      const stages = new Map([
+        [QUALIFIED, stage('Qualificado · Vendas')],
+        [NEGOTIATION, stage('Negociação · Vendas')],
+        [LOST, stage('Perdido · Vendas', true)],
       ]);
-      /** A condição de cada toque: uma saída por regra, como o reporter montou. */
-      const confereEtapa = (id: string): FlowNode => ({
+
+      const checksStage = (id: string): FlowNode => ({
         id,
         type: 'condition',
         label: id,
@@ -383,8 +383,8 @@ describe('validateFlowForPublish', () => {
           combinator: 'and',
           branching: 'per_check',
           checks: [
-            { id: 'qualificado', label: 'Qualified', field: 'lead_stage', op: 'eq', value: QUALIFICADO },
-            { id: 'negociacao', label: 'Negociação', field: 'lead_stage', op: 'eq', value: NEGOCIACAO },
+            { id: 'qualificado', label: 'Qualified', field: 'lead_stage', op: 'eq', value: QUALIFIED },
+            { id: 'negociacao', label: 'Negociação', field: 'lead_stage', op: 'eq', value: NEGOTIATION },
           ],
         },
       });
@@ -392,37 +392,37 @@ describe('validateFlowForPublish', () => {
 
       const nodes: FlowNode[] = [trigger('t1'), condition('filtro')];
       const edges: FlowEdge[] = [edge('t1', 'filtro', always())];
-      let anterior = 'filtro';
-      for (let toque = 1; toque <= 7; toque++) {
+      let previousLocal2 = 'filtro';
+      for (let touchLocal = 1; touchLocal <= 7; touchLocal++) {
         nodes.push(
-          actionTemplate(`msg${toque}`),
-          wait(`espera${toque}`, { mode: 'fixed', duration_ms: 300_000 }),
-          confereEtapa(`confere${toque}`),
-          marcar(`marca${toque}`, [`toque-${toque}`]),
+          actionTemplate(`msg${touchLocal}`),
+          wait(`espera${touchLocal}`, { mode: 'fixed', duration_ms: 300_000 }),
+          checksStage(`confere${touchLocal}`),
+          mark(`marca${touchLocal}`, [`toque-${touchLocal}`]),
         );
         edges.push(
-          edge(anterior, `msg${toque}`, always()),
-          edge(`msg${toque}`, `espera${toque}`, always()),
-          edge(`espera${toque}`, `confere${toque}`, always()),
-          edge(`confere${toque}`, `marca${toque}`, branch('qualificado')),
-          edge(`confere${toque}`, `marca${toque}`, branch('negociacao')),
-          edge(`confere${toque}`, `marca${toque}`, always()),
+          edge(previousLocal2, `msg${touchLocal}`, always()),
+          edge(`msg${touchLocal}`, `espera${touchLocal}`, always()),
+          edge(`espera${touchLocal}`, `confere${touchLocal}`, always()),
+          edge(`confere${touchLocal}`, `marca${touchLocal}`, branch('qualificado')),
+          edge(`confere${touchLocal}`, `marca${touchLocal}`, branch('negociacao')),
+          edge(`confere${touchLocal}`, `marca${touchLocal}`, always()),
         );
-        anterior = `marca${toque}`;
+        previousLocal2 = `marca${touchLocal}`;
       }
       nodes.push(
-        { id: 'mover', type: 'move_lead', label: 'Move', position: pos, config: { stage_id: PERDIDO, lost_reason: 'no_response' } },
+        { id: 'mover', type: 'move_lead', label: 'Move', position: pos, config: { stage_id: LOST, lost_reason: 'no_response' } },
         end('fim'),
       );
-      edges.push(edge(anterior, 'mover', always()), edge('mover', 'fim', always()));
+      edges.push(edge(previousLocal2, 'mover', always()), edge('mover', 'fim', always()));
 
       expect(nodes.length).toBe(32);
-      expect(validateFlowForPublish(graph(nodes, edges), { etapas })).toEqual({ ok: true });
+      expect(validateFlowForPublish(graph(nodes, edges), { etapas: stages })).toEqual({ ok: true });
     });
 
-    it('classifica todo tipo de nó: contam mensagem, pergunta, skill e o que faz esperar', () => {
+    it('classifies every node\'s perceived cost, including waits and skills', () => {
       expect(Object.keys(CONTA_NO_TETO).sort()).toEqual([...NODE_TYPES].sort());
-      expect(NODE_TYPES.filter((tipo) => CONTA_NO_TETO[tipo])).toEqual([
+      expect(NODE_TYPES.filter((typeLocal) => CONTA_NO_TETO[typeLocal])).toEqual([
         'wait',
         'ai_classify',
         'match_reply',
@@ -433,81 +433,81 @@ describe('validateFlowForPublish', () => {
     });
   });
 
-  describe('o motor também tem teto (#2965)', () => {
-    const codigos = (r: ReturnType<typeof validateFlowForPublish>) => (r.ok ? [] : r.errors.map((e) => e.code));
-    const ramo = (branchId: string): FlowEdge['condition'] => ({ type: 'branch', branch_id: branchId });
-    const marcar = (id: string, valor: string): FlowNode => ({
+  describe('engine also has a cap (#2965)', () => {
+    const codesLocal = (r: ReturnType<typeof validateFlowForPublish>) => (r.ok ? [] : r.errors.map((e) => e.code));
+    const branchLocal = (branchId: string): FlowEdge['condition'] => ({ type: 'branch', branch_id: branchId });
+    const markLocal = (id: string, valueLocal: string): FlowNode => ({
       id,
       type: 'edit_lead_tag',
       label: id,
       position: pos,
-      config: { tags: [valor] },
+      config: { tags: [valueLocal] },
     });
 
-    function toques(n: number): FlowGraph {
+    function touches(n: number): FlowGraph {
       const nodes: FlowNode[] = [trigger('t1')];
       const edges: FlowEdge[] = [];
-      let anterior = 't1';
+      let previousLocal3 = 't1';
       for (let i = 1; i <= n; i++) {
         nodes.push(
           actionTemplate(`msg${i}`),
-          marcar(`tag${i}a`, `a${i}`),
-          marcar(`tag${i}b`, `b${i}`),
+          markLocal(`tag${i}a`, `a${i}`),
+          markLocal(`tag${i}b`, `b${i}`),
           wait(`espera${i}`, { mode: 'fixed', duration_ms: 300_000 })
         );
         edges.push(
-          edge(anterior, `msg${i}`, always()),
+          edge(previousLocal3, `msg${i}`, always()),
           edge(`msg${i}`, `tag${i}a`, always()),
           edge(`tag${i}a`, `tag${i}b`, always()),
           edge(`tag${i}b`, `espera${i}`, always())
         );
-        anterior = `espera${i}`;
+        previousLocal3 = `espera${i}`;
       }
       nodes.push(end('fim'));
-      edges.push(edge(anterior, 'fim', always()));
+      edges.push(edge(previousLocal3, 'fim', always()));
       return graph(nodes, edges);
     }
 
-    it('diz quanto cada tipo de nó custa em ticks — a régua é completa', () => {
+    it('every node type has explicit tick cost', () => {
       expect(Object.keys(CUSTO_NO_MOTOR).sort()).toEqual([...NODE_TYPES].sort());
-      // Fatos das invariantes que o CI já roda (tests/invariants/followup-engine.test.ts):
-      expect(CUSTO_NO_MOTOR.trigger).toBe(1); // :344 — gatilho → fim leva 2 ticks
-      expect(CUSTO_NO_MOTOR.wait).toBe(2); // :376 — arma num tick, vence e avança no outro
+
+      expect(CUSTO_NO_MOTOR.trigger).toBe(1);
+      expect(CUSTO_NO_MOTOR.wait).toBe(2);
       expect(CUSTO_NO_MOTOR.end).toBe(1);
-      // A mensagem custa 2: o motor ENFILEIRA (engine.ts) e a ponte CONCLUI (turn-bridge.ts).
+
       expect(CUSTO_NO_MOTOR.action).toBe(2);
-      // Caixa interna é passagem: um tick cada (node-handlers.ts).
+
       expect(CUSTO_NO_MOTOR.condition).toBe(1);
       expect(CUSTO_NO_MOTOR.edit_lead_tag).toBe(1);
       expect(CUSTO_NO_MOTOR.move_lead).toBe(1);
     });
 
-    it('recusa a retomada de 14 toques: 86 ticks no motor, com só 28 passos sentidos', () => {
-      const g = toques(14);
-      // 1 gatilho + 14 × (mensagem 2 + tag 1 + tag 1 + espera 2) + 1 fim = 86.
+    it('rejects 14-touch resumption: 86 engine ticks despite 28 perceived steps', () => {
+      const g = touches(14);
+
       expect(custoNoMotorDoFluxo(g).total).toBe(86);
       expect(custoNoMotorDoFluxo(g).total).toBeGreaterThan(TETO_DE_PASSOS_DO_MOTOR);
 
-      // O teto dos passos SENTIDOS (30) sozinho NÃO pega este fluxo — 28 é o que
-      // o cliente sente —, e era por isso que ele publicava e morria no motor.
-      expect(codigos(validateFlowForPublish(g))).toEqual(['max_engine_steps_exceeded']);
+
+
+      expect(codesLocal(validateFlowForPublish(g))).toEqual(['max_engine_steps_exceeded']);
     });
 
-    it('publica 13 toques, que cabem no orçamento do motor (80 ticks)', () => {
-      const g = toques(13);
-      // 1 + 13 × 6 + 1 = 80 — exatamente o teto do motor.
+    it('publishes 13 touches within 80-tick engine budget', () => {
+      const g = touches(13);
+
       expect(custoNoMotorDoFluxo(g).total).toBe(80);
       expect(custoNoMotorDoFluxo(g).total).toBeLessThanOrEqual(TETO_DE_PASSOS_DO_MOTOR);
       expect(validateFlowForPublish(g)).toEqual({ ok: true });
     });
 
-    it('não julga o roteiro de atendimento — quem o conduz é o motor do turno', () => {
+    it('service scripts use turn engine and are not judged here', () => {
       const g = graph([trigger('t1'), end('fim')], [edge('t1', 'fim', always())]);
       expect(validateFlowForPublish(g, { surface: 'atendimento' })).toEqual({ ok: true });
     });
 
-    describe('o ciclo do repeat entra no teto do motor (#2977)', () => {
-      function repeatComVoltas(maxCount: number): FlowGraph {
+    describe('repeat cycles count toward engine cap (#2977)', () => {
+      function repeatWithReturns(maxCount: number): FlowGraph {
         return graph(
           [
             trigger('t1'),
@@ -518,16 +518,16 @@ describe('validateFlowForPublish', () => {
           ],
           [
             edge('t1', 'r1', always()),
-            edge('r1', 'msg1', ramo('body')),
+            edge('r1', 'msg1', branchLocal('body')),
             edge('msg1', 'w1', always()),
             edge('w1', 'r1', always()),
-            edge('r1', 'fim', ramo('done')),
+            edge('r1', 'fim', branchLocal('done')),
             edge('r1', 'fim', always()),
           ]
         );
       }
 
-      function repeatComCauda(n: number): FlowGraph {
+      function repeatWithTail(n: number): FlowGraph {
         const nodes: FlowNode[] = [
           trigger('t1'),
           { id: 'r1', type: 'repeat', label: 'r1', position: pos, config: { max_count: 1 } },
@@ -536,72 +536,72 @@ describe('validateFlowForPublish', () => {
         ];
         const edges: FlowEdge[] = [
           edge('t1', 'r1', always()),
-          edge('r1', 'msg1', ramo('body')),
+          edge('r1', 'msg1', branchLocal('body')),
           edge('msg1', 'w1', always()),
           edge('w1', 'r1', always()),
         ];
-        let anterior = 'r1'; // o `done` do repeat é a porta da cauda
+        let previousLocal4 = 'r1';
         for (let i = 1; i <= n; i++) {
           nodes.push(
             actionTemplate(`cauda${i}`),
-            marcar(`tag${i}a`, `a${i}`),
-            marcar(`tag${i}b`, `b${i}`),
+            markLocal(`tag${i}a`, `a${i}`),
+            markLocal(`tag${i}b`, `b${i}`),
             wait(`espera${i}`, { mode: 'fixed', duration_ms: 300_000 })
           );
           edges.push(
-            edge(anterior, `cauda${i}`, i === 1 ? ramo('done') : always()),
+            edge(previousLocal4, `cauda${i}`, i === 1 ? branchLocal('done') : always()),
             edge(`cauda${i}`, `tag${i}a`, always()),
             edge(`tag${i}a`, `tag${i}b`, always()),
             edge(`tag${i}b`, `espera${i}`, always())
           );
-          anterior = `espera${i}`;
+          previousLocal4 = `espera${i}`;
         }
         nodes.push(end('fim'));
-        edges.push(edge(anterior, 'fim', always()), edge('r1', 'fim', always()));
+        edges.push(edge(previousLocal4, 'fim', always()), edge('r1', 'fim', always()));
         return graph(nodes, edges);
       }
 
-      it('recusa o repeat de 20 voltas: 103 ticks no motor, e publicava antes', () => {
-        const g = repeatComVoltas(20);
+      it('rejects formerly publishable 20-repeat graph costing 103 ticks', () => {
+        const g = repeatWithReturns(20);
         expect(flowGraphSchema.safeParse(g).success).toBe(true);
 
-        // 1 gatilho + 21 passadas pelo repeat (20 voltas + a que pega `done`)
-        // + 20 × (mensagem 2 + espera 2) + 1 fim = 103 ticks, contra o teto de 80.
-        const custo = custoNoMotorDoFluxo(g);
-        expect(custo.total).toBe(103);
-        expect(custo.cicloDeRepeat).toEqual({ node_id: 'r1', voltas: 20, peso: 5 });
-        expect(codigos(validateFlowForPublish(g))).toEqual(['max_engine_steps_exceeded']);
+
+
+        const cost = custoNoMotorDoFluxo(g);
+        expect(cost.total).toBe(103);
+        expect(cost.cicloDeRepeat).toEqual({ node_id: 'r1', voltas: 20, peso: 5 });
+        expect(codesLocal(validateFlowForPublish(g))).toEqual(['max_engine_steps_exceeded']);
       });
 
-      it('a recusa nomeia as voltas, para a pessoa saber o que encurtar', () => {
-        const r = validateFlowForPublish(repeatComVoltas(20));
+      it('rejection names iterations so operators know what to shorten', () => {
+        const r = validateFlowForPublish(repeatWithReturns(20));
         expect(r.ok).toBe(false);
         if (r.ok) return;
         expect(r.errors[0]!.message).toContain('The stretch the box "r1" repeats costs 5 steps per round and it allows up to 20 rounds — reduce the rounds or remove a touch from inside the repeat.');
         expect(r.errors[0]!.message).toContain('The stretch the box "r1" repeats costs 5 steps per round and it allows up to 20 rounds — reduce the rounds or remove a touch from inside the repeat.');
       });
 
-      it('a recusa nomeia a caixa pelo rótulo que a pessoa vê, não pelo id interno', () => {
-        const g = repeatComVoltas(20);
-        const comRotulo = graph(
+      it('rejection uses visible box label, not internal id', () => {
+        const g = repeatWithReturns(20);
+        const withLabel = graph(
           g.nodes.map((n) => (n.id === 'r1' ? { ...n, label: 'Lembretes semanais' } : n)),
           g.edges
         );
-        const r = validateFlowForPublish(comRotulo);
+        const r = validateFlowForPublish(withLabel);
         expect(r.ok).toBe(false);
         if (r.ok) return;
         expect(r.errors[0]!.message).toContain('The stretch the box "Lembretes semanais" repeats');
       });
 
-      it('com uma volta só, a culpa é da cadência: a recusa não manda reduzir voltas', () => {
-        const r = validateFlowForPublish(repeatComCauda(13));
+      it('one-iteration failures blame cadence, not iteration count', () => {
+        const r = validateFlowForPublish(repeatWithTail(13));
         expect(r.ok).toBe(false);
         if (r.ok) return;
         expect(r.errors[0]!.message).not.toContain('reduza as voltas');
         expect(r.errors[0]!.message).toContain('Shorten the cadence.');
       });
 
-      it('o repeat de um ramo paralelo não leva a culpa: a recusa cita o caminho que estoura', () => {
+      it('parallel repeat branches are not blamed for another overflowing path', () => {
         const nodes: FlowNode[] = [
           trigger('t1'),
           condition('c1'),
@@ -612,75 +612,75 @@ describe('validateFlowForPublish', () => {
         const edges: FlowEdge[] = [
           edge('t1', 'c1', always()),
           edge('c1', 'r1', condResult(true)),
-          edge('r1', 'msg1', ramo('body')),
+          edge('r1', 'msg1', branchLocal('body')),
           edge('msg1', 'w1', always()),
           edge('w1', 'r1', always()),
-          edge('r1', 'fim', ramo('done')),
+          edge('r1', 'fim', branchLocal('done')),
           edge('r1', 'fim', always()),
         ];
-        let anterior = 'c1';
+        let previousLocal5 = 'c1';
         for (let i = 1; i <= 13; i++) {
           nodes.push(
             actionTemplate(`cauda${i}`),
-            marcar(`tag${i}a`, `a${i}`),
-            marcar(`tag${i}b`, `b${i}`),
+            markLocal(`tag${i}a`, `a${i}`),
+            markLocal(`tag${i}b`, `b${i}`),
             wait(`espera${i}`, { mode: 'fixed', duration_ms: 300_000 })
           );
           edges.push(
-            edge(anterior, `cauda${i}`, i === 1 ? condResult(false) : always()),
+            edge(previousLocal5, `cauda${i}`, i === 1 ? condResult(false) : always()),
             edge(`cauda${i}`, `tag${i}a`, always()),
             edge(`tag${i}a`, `tag${i}b`, always()),
             edge(`tag${i}b`, `espera${i}`, always())
           );
-          anterior = `espera${i}`;
+          previousLocal5 = `espera${i}`;
         }
         nodes.push(end('fim'));
-        edges.push(edge(anterior, 'fim', always()));
+        edges.push(edge(previousLocal5, 'fim', always()));
         const g = graph(nodes, edges);
 
-        const custo = custoNoMotorDoFluxo(g);
-        expect(custo.total).toBe(81);
-        expect(custo.cicloDeRepeat).toBeNull();
+        const costLocal = custoNoMotorDoFluxo(g);
+        expect(costLocal.total).toBe(81);
+        expect(costLocal.cicloDeRepeat).toBeNull();
         const r = validateFlowForPublish(g);
         expect(r.ok).toBe(false);
         if (r.ok) return;
         expect(r.errors.map((e) => e.code)).toContain('max_engine_steps_exceeded');
-        const recusa = r.errors.find((e) => e.code === 'max_engine_steps_exceeded')!;
-        expect(recusa.message).not.toContain('reduza as voltas');
-        expect(recusa.message).toContain('Shorten the cadence.');
+        const rejection = r.errors.find((e) => e.code === 'max_engine_steps_exceeded')!;
+        expect(rejection.message).not.toContain('reduza as voltas');
+        expect(rejection.message).toContain('Shorten the cadence.');
       });
 
-      it('publica o mesmo desenho com 15 voltas: 78 ticks, dentro do orçamento', () => {
-        // 1 gatilho + 15 × 5 do corpo + 1 da passada do `done` + 1 fim = 78 ≤ 80.
-        expect(custoNoMotorDoFluxo(repeatComVoltas(15)).total).toBe(78);
-        expect(validateFlowForPublish(repeatComVoltas(15))).toEqual({ ok: true });
+      it('identical graph with 15 iterations publishes at 78 ticks', () => {
+
+        expect(custoNoMotorDoFluxo(repeatWithReturns(15)).total).toBe(78);
+        expect(validateFlowForPublish(repeatWithReturns(15))).toEqual({ ok: true });
       });
 
-      it('recusa na primeira volta que passa do teto: 83 ticks com 16', () => {
-        // 1 + 16 × 5 + 1 + 1 = 83. A fronteira é a volta, não o desenho.
-        expect(custoNoMotorDoFluxo(repeatComVoltas(16)).total).toBe(83);
-        expect(codigos(validateFlowForPublish(repeatComVoltas(16)))).toEqual(['max_engine_steps_exceeded']);
+      it('first overbudget iteration rejects: 16 iterations cost 83 ticks', () => {
+
+        expect(custoNoMotorDoFluxo(repeatWithReturns(16)).total).toBe(83);
+        expect(codesLocal(validateFlowForPublish(repeatWithReturns(16)))).toEqual(['max_engine_steps_exceeded']);
       });
 
-      it('e a cauda depois do ciclo volta a contar (o caso do mantenedor)', () => {
-        const g = repeatComCauda(13);
+      it('postcycle tails also count', () => {
+        const g = repeatWithTail(13);
         expect(g.nodes.length).toBeLessThanOrEqual(60);
-        // 1 (gatilho) + 5 (a volta) + 1 (o `done`) + 13 × 6 (a cauda) + 1 (fim) = 86.
+
         expect(custoNoMotorDoFluxo(g).total).toBe(86);
-        expect(codigos(validateFlowForPublish(g))).toEqual(['max_engine_steps_exceeded']);
+        expect(codesLocal(validateFlowForPublish(g))).toEqual(['max_engine_steps_exceeded']);
       });
 
-      it('controle negativo: sem a saída `done` o validador continua recusando', () => {
-        const umaVolta = repeatComVoltas(1);
-        // O controle vivo: este mesmo desenho, com a saída `done` no lugar,
-        // publica — a régua não passou a recusar todo `repeat`.
-        expect(validateFlowForPublish(umaVolta)).toEqual({ ok: true });
+      it('negative control: absent done output remains rejected', () => {
+        const oneReturn = repeatWithReturns(1);
 
-        const semDone = graph(
-          umaVolta.nodes,
-          umaVolta.edges.filter((e) => e.condition.type !== 'branch' || e.condition.branch_id !== 'done')
+
+        expect(validateFlowForPublish(oneReturn)).toEqual({ ok: true });
+
+        const withoutDone = graph(
+          oneReturn.nodes,
+          oneReturn.edges.filter((e) => e.condition.type !== 'branch' || e.condition.branch_id !== 'done')
         );
-        const r = validateFlowForPublish(semDone);
+        const r = validateFlowForPublish(withoutDone);
         expect(r.ok).toBe(false);
         if (r.ok) return;
         expect(r.errors.map((e) => [e.code, e.branch_id])).toEqual([['missing_branch_edge', 'done']]);
@@ -762,9 +762,9 @@ describe('validateFlowForPublish', () => {
   });
 });
 
-describe('validateFlowForPublish — cobertura por ramo (per_check)', () => {
+describe('validateFlowForPublish — per_check branch coverage', () => {
   const VIP = { id: 'chk_vip', label: 'Cliente VIP', field: 'tag' as const, op: 'contains' as const, value: 'vip' };
-  const FRIO = { id: 'chk_frio', field: 'steps_taken' as const, op: 'gte' as const, value: 3 };
+  const COLD = { id: 'chk_frio', field: 'steps_taken' as const, op: 'gte' as const, value: 3 };
   const branch = (branchId: string): FlowEdge['condition'] => ({ type: 'branch', branch_id: branchId });
 
   function perCheck(id: string): FlowNode {
@@ -773,21 +773,21 @@ describe('validateFlowForPublish — cobertura por ramo (per_check)', () => {
       type: 'condition',
       label: id,
       position: pos,
-      config: { combinator: 'and', branching: 'per_check', checks: [VIP, FRIO] },
+      config: { combinator: 'and', branching: 'per_check', checks: [VIP, COLD] },
     };
   }
 
-  /** trigger -> c1 -> (ramos) -> end. `extra` são as arestas de saída do nó de condição. */
-  function comRamos(extra: FlowEdge[]): FlowGraph {
+
+  function withBranches(extra: FlowEdge[]): FlowGraph {
     return graph(
       [trigger('t1'), perCheck('c1'), end('fim')],
       [edge('t1', 'c1', always()), ...extra]
     );
   }
 
-  it('publica quando toda saída, inclusive a de "nenhuma delas", tem destino', () => {
+  it('publishes when EVERY output, including none-match, has destination', () => {
     const result = validateFlowForPublish(
-      comRamos([
+      withBranches([
         edge('c1', 'fim', branch('chk_vip')),
         edge('c1', 'fim', branch('chk_frio')),
         edge('c1', 'fim', always()),
@@ -796,30 +796,30 @@ describe('validateFlowForPublish — cobertura por ramo (per_check)', () => {
     expect(result).toEqual({ ok: true });
   });
 
-  it('reprova nomeando a REGRA que ficou sem saída, não "o nó está incompleto"', () => {
+  it('identifies RULE missing output rather than generic incomplete node', () => {
     const result = validateFlowForPublish(
-      comRamos([edge('c1', 'fim', branch('chk_vip')), edge('c1', 'fim', always())])
+      withBranches([edge('c1', 'fim', branch('chk_vip')), edge('c1', 'fim', always())])
     );
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    const semSaida = result.errors.filter((e) => e.code === 'missing_branch_edge');
-    expect(semSaida).toHaveLength(1);
-    expect(semSaida[0]!.branch_id).toBe('chk_frio');
-    expect(semSaida[0]!.node_id).toBe('c1');
+    const withoutOutput = result.errors.filter((e) => e.code === 'missing_branch_edge');
+    expect(withoutOutput).toHaveLength(1);
+    expect(withoutOutput[0]!.branch_id).toBe('chk_frio');
+    expect(withoutOutput[0]!.node_id).toBe('c1');
   });
 
-  it('usa o rótulo que o usuário escreveu na mensagem', () => {
+  it('messages use user-written labels', () => {
     const result = validateFlowForPublish(
-      comRamos([edge('c1', 'fim', branch('chk_frio')), edge('c1', 'fim', always())])
+      withBranches([edge('c1', 'fim', branch('chk_frio')), edge('c1', 'fim', always())])
     );
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.errors.find((e) => e.branch_id === 'chk_vip')!.message).toContain('Cliente VIP');
   });
 
-  it('sem rótulo, quem descreve a regra é o vocabulário — nunca o id cru', () => {
+  it('unlabeled rules use vocabulary descriptions, never raw ids', () => {
     const result = validateFlowForPublish(
-      comRamos([edge('c1', 'fim', branch('chk_vip')), edge('c1', 'fim', always())])
+      withBranches([edge('c1', 'fim', branch('chk_vip')), edge('c1', 'fim', always())])
     );
     expect(result.ok).toBe(false);
     if (result.ok) return;
@@ -829,37 +829,37 @@ describe('validateFlowForPublish — cobertura por ramo (per_check)', () => {
     expect(msg).toMatch(/steps/i);
   });
 
-  it('reprova quando falta a saída "nenhuma delas" — é ela que impede lead parado', () => {
+  it('missing none-match output rejects to prevent stuck leads', () => {
     const result = validateFlowForPublish(
-      comRamos([edge('c1', 'fim', branch('chk_vip')), edge('c1', 'fim', branch('chk_frio'))])
+      withBranches([edge('c1', 'fim', branch('chk_vip')), edge('c1', 'fim', branch('chk_frio'))])
     );
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    const semEscape = result.errors.filter((e) => e.code === 'missing_always_fallback');
-    expect(semEscape).toHaveLength(1);
-    expect(semEscape[0]!.branch_id).toBe('else');
+    const withoutEscape = result.errors.filter((e) => e.code === 'missing_always_fallback');
+    expect(withoutEscape).toHaveLength(1);
+    expect(withoutEscape[0]!.branch_id).toBe('else');
   });
 
-  it('NÃO aplica a regra nova a um nó combinado — fluxo v1 publica como sempre publicou', () => {
-    // Mesmas duas regras, modo de hoje, e só a saída do "sim" ligada: sob a regra
-    // do per_check isto teria 2 erros. Em combinado tem que continuar passando.
-    const combinado: FlowNode = {
+  it('combined v1 nodes remain exempt from new per-rule requirement', () => {
+
+
+    const agreement: FlowNode = {
       id: 'c1',
       type: 'condition',
       label: 'c1',
       position: pos,
-      config: { combinator: 'and', checks: [VIP, FRIO] },
+      config: { combinator: 'and', checks: [VIP, COLD] },
     };
     const g = graph(
-      [trigger('t1'), combinado, end('fim')],
+      [trigger('t1'), agreement, end('fim')],
       [edge('t1', 'c1', always()), edge('c1', 'fim', condResult(true))]
     );
     expect(validateFlowForPublish(g)).toEqual({ ok: true });
   });
 });
 
-describe('validateFlowForPublish — cobertura por ramo num ai_classify migrado', () => {
-  const RAMOS = [
+describe('validateFlowForPublish — migrated ai_classify branch coverage', () => {
+  const BRANCHES = [
     { id: 'br_quente', label: 'quente' },
     { id: 'br_frio', label: 'frio' },
   ];
@@ -871,20 +871,20 @@ describe('validateFlowForPublish — cobertura por ramo num ai_classify migrado'
       type: 'ai_classify',
       label: id,
       position: pos,
-      config: { classes: ['quente', 'frio'], branches: RAMOS, grace_timeout_ms: 900_000, target: 'last_reply' },
+      config: { classes: ['quente', 'frio'], branches: BRANCHES, grace_timeout_ms: 900_000, target: 'last_reply' },
     };
   }
 
-  function grafo(saidas: FlowEdge[]): FlowGraph {
+  function graphLocal(outputs: FlowEdge[]): FlowGraph {
     return graph(
       [trigger('t1'), classifyV2('ac1'), end('fim')],
-      [edge('t1', 'ac1', always()), ...saidas]
+      [edge('t1', 'ac1', always()), ...outputs]
     );
   }
 
-  it('publica um grafo v2 com uma aresta por ramo — sem exigir class_match nenhum', () => {
+  it('v2 graphs publish with one edge per branch without class_match', () => {
     const result = validateFlowForPublish(
-      grafo([
+      graphLocal([
         edge('ac1', 'fim', branch('br_quente')),
         edge('ac1', 'fim', branch('br_frio')),
         edge('ac1', 'fim', branch('no_reply')),
@@ -894,9 +894,9 @@ describe('validateFlowForPublish — cobertura por ramo num ai_classify migrado'
     expect(result).toEqual({ ok: true });
   });
 
-  it('reprova nomeando a CLASSE que ficou sem saída', () => {
+  it('rejection names CLASS missing output', () => {
     const result = validateFlowForPublish(
-      grafo([
+      graphLocal([
         edge('ac1', 'fim', branch('br_quente')),
         edge('ac1', 'fim', branch('no_reply')),
         edge('ac1', 'fim', always()),
@@ -904,15 +904,15 @@ describe('validateFlowForPublish — cobertura por ramo num ai_classify migrado'
     );
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    const semSaida = result.errors.filter((e) => e.code === 'missing_branch_edge');
-    expect(semSaida).toHaveLength(1);
-    expect(semSaida[0]!.branch_id).toBe('br_frio');
-    expect(semSaida[0]!.message).toContain('frio');
+    const withoutOutputLocal = result.errors.filter((e) => e.code === 'missing_branch_edge');
+    expect(withoutOutputLocal).toHaveLength(1);
+    expect(withoutOutputLocal[0]!.branch_id).toBe('br_frio');
+    expect(withoutOutputLocal[0]!.message).toContain('frio');
   });
 
-  it('reprova quando falta a saída de quem não respondeu', () => {
+  it('missing no-reply output rejects', () => {
     const result = validateFlowForPublish(
-      grafo([
+      graphLocal([
         edge('ac1', 'fim', branch('br_quente')),
         edge('ac1', 'fim', branch('br_frio')),
         edge('ac1', 'fim', always()),
@@ -924,8 +924,8 @@ describe('validateFlowForPublish — cobertura por ramo num ai_classify migrado'
   });
 });
 
-describe('validateFlowForPublish — cobertura por ramo num match_reply', () => {
-  const RAMOS = [
+describe('validateFlowForPublish — match_reply branch coverage', () => {
+  const BRANCHESLocal = [
     { id: 'br_sim', label: 'Yes', op: 'eq' as const, pattern: 'sim' },
     { id: 'br_nao', label: 'No', op: 'contains' as const, pattern: 'nao' },
   ];
@@ -937,20 +937,20 @@ describe('validateFlowForPublish — cobertura por ramo num match_reply', () => 
       type: 'match_reply',
       label: id,
       position: pos,
-      config: { branches: RAMOS, grace_timeout_ms: 900_000 },
+      config: { branches: BRANCHESLocal, grace_timeout_ms: 900_000 },
     };
   }
 
-  function grafo(saidas: FlowEdge[]): FlowGraph {
+  function graphLocal2(outputsLocal: FlowEdge[]): FlowGraph {
     return graph(
       [trigger('t1'), matchV2('mr1'), end('fim')],
-      [edge('t1', 'mr1', always()), ...saidas]
+      [edge('t1', 'mr1', always()), ...outputsLocal]
     );
   }
 
-  it('publica com uma aresta por ramo + no_reply + always', () => {
+  it('publishes branch edges plus no_reply and always', () => {
     const result = validateFlowForPublish(
-      grafo([
+      graphLocal2([
         edge('mr1', 'fim', branch('br_sim')),
         edge('mr1', 'fim', branch('br_nao')),
         edge('mr1', 'fim', branch('no_reply')),
@@ -960,9 +960,9 @@ describe('validateFlowForPublish — cobertura por ramo num match_reply', () => 
     expect(result).toEqual({ ok: true });
   });
 
-  it('reprova ramo declarado sem saída', () => {
+  it('rejects declared branches without outputs', () => {
     const result = validateFlowForPublish(
-      grafo([
+      graphLocal2([
         edge('mr1', 'fim', branch('br_sim')),
         edge('mr1', 'fim', branch('no_reply')),
         edge('mr1', 'fim', always()),
@@ -970,20 +970,20 @@ describe('validateFlowForPublish — cobertura por ramo num match_reply', () => 
     );
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    const semSaida = result.errors.filter((e) => e.code === 'missing_branch_edge');
-    expect(semSaida).toHaveLength(1);
-    expect(semSaida[0]!.branch_id).toBe('br_nao');
+    const withoutOutputLocal2 = result.errors.filter((e) => e.code === 'missing_branch_edge');
+    expect(withoutOutputLocal2).toHaveLength(1);
+    expect(withoutOutputLocal2[0]!.branch_id).toBe('br_nao');
   });
 });
 
-describe('validateFlowForPublish — cobertura por ramo num repeat', () => {
+describe('validateFlowForPublish — repeat branch coverage', () => {
   const branch = (branchId: string): FlowEdge['condition'] => ({ type: 'branch', branch_id: branchId });
 
   function repeatNode(id: string): FlowNode {
     return { id, type: 'repeat', label: id, position: pos, config: { max_count: 12 } };
   }
 
-  it('publica com body + done + always e um wait no ciclo', () => {
+  it('publishes body + done + always with a wait in the cycle', () => {
     const result = validateFlowForPublish(
       graph(
         [
@@ -1004,7 +1004,7 @@ describe('validateFlowForPublish — cobertura por ramo num repeat', () => {
     expect(result).toEqual({ ok: true });
   });
 
-  it('reprova sem a saída de próxima volta', () => {
+  it('rejects missing next-iteration output', () => {
     const result = validateFlowForPublish(
       graph(
         [trigger('t1'), repeatNode('rp1'), end('fim')],
@@ -1021,19 +1021,19 @@ describe('validateFlowForPublish — cobertura por ramo num repeat', () => {
   });
 });
 
-describe('validateFlowForPublish — a regra precisa poder decidir', () => {
-  const ETAPA_PAGO = '6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b';
-  const ETAPA_ARQUIVADA = '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
-  const ETAPA_APAGADA = '1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d';
-  const etapas = new Map([
-    [ETAPA_PAGO, { nome: 'Pago · Vendas', arquivada: false, isPerda: false, settingsDoFunil: null }],
-    [ETAPA_ARQUIVADA, { nome: 'Antiga · Vendas', arquivada: true, isPerda: false, settingsDoFunil: null }],
+describe('validateFlowForPublish — rules must be decidable', () => {
+  const PAID_STAGE = '6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b';
+  const STAGE_ARCHIVED = '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
+  const STAGE_DELETED = '1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d';
+  const stagesLocal = new Map([
+    [PAID_STAGE, { nome: 'Pago · Vendas', arquivada: false, isPerda: false, settingsDoFunil: null }],
+    [STAGE_ARCHIVED, { nome: 'Antiga · Vendas', arquivada: true, isPerda: false, settingsDoFunil: null }],
   ]);
   type Check = Extract<FlowNode, { type: 'condition' }>['config']['checks'][number];
 
-  /** trigger -> c1 -> fim, com TODA saída ligada: o único erro possível é o da regra. */
-  function comRegras(checks: Check[], modo: 'combined' | 'per_check' = 'combined'): FlowGraph {
-    const porRegra = modo === 'per_check';
+
+  function withRules(checks: Check[], modeLocal: 'combined' | 'per_check' = 'combined'): FlowGraph {
+    const byRule = modeLocal === 'per_check';
     const c1: FlowNode = {
       id: 'c1',
       type: 'condition',
@@ -1041,23 +1041,23 @@ describe('validateFlowForPublish — a regra precisa poder decidir', () => {
       position: pos,
       config: {
         combinator: 'and',
-        ...(porRegra ? { branching: 'per_check' as const } : {}),
-        checks: porRegra ? checks.map((c, i) => ({ ...c, id: `regra-${i + 1}` })) : checks,
+        ...(byRule ? { branching: 'per_check' as const } : {}),
+        checks: byRule ? checks.map((c, i) => ({ ...c, id: `regra-${i + 1}` })) : checks,
       },
     };
-    const saidas = porRegra
+    const outputsLocal2 = byRule
       ? [...checks.map((_, i) => edge('c1', 'fim', { type: 'branch', branch_id: `regra-${i + 1}` })), edge('c1', 'fim', always())]
       : [edge('c1', 'fim', condResult(true)), edge('c1', 'fim', condResult(false))];
-    return graph([trigger('t1'), c1, end('fim')], [edge('t1', 'c1', always()), ...saidas]);
+    return graph([trigger('t1'), c1, end('fim')], [edge('t1', 'c1', always()), ...outputsLocal2]);
   }
 
-  const codigos = (r: ReturnType<typeof validateFlowForPublish>) => (r.ok ? [] : r.errors.map((e) => e.code));
+  const codesLocal2 = (r: ReturnType<typeof validateFlowForPublish>) => (r.ok ? [] : r.errors.map((e) => e.code));
 
-  it('regra sem valor reprova nos dois modos, e no modo por regra aponta a saída', () => {
-    const vazia: Check = { field: 'tag', op: 'eq', value: '  ' };
-    expect(codigos(validateFlowForPublish(comRegras([vazia]), { etapas }))).toEqual(['empty_check_value']);
+  it('valueless rules fail both modes and identify per-rule output', () => {
+    const empty: Check = { field: 'tag', op: 'eq', value: '  ' };
+    expect(codesLocal2(validateFlowForPublish(withRules([empty]), { etapas: stagesLocal }))).toEqual(['empty_check_value']);
 
-    const r = validateFlowForPublish(comRegras([{ field: 'tag', op: 'eq', value: 'vip' }, vazia], 'per_check'), { etapas });
+    const r = validateFlowForPublish(withRules([{ field: 'tag', op: 'eq', value: 'vip' }, empty], 'per_check'), { etapas: stagesLocal });
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.errors).toHaveLength(1);
@@ -1065,56 +1065,56 @@ describe('validateFlowForPublish — a regra precisa poder decidir', () => {
     expect(r.errors[0]!.message).toMatch(/rule 2/i);
   });
 
-  it('passos com texto que não é número reprova; o número digitado como texto passa', () => {
-    expect(codigos(validateFlowForPublish(comRegras([{ field: 'steps_taken', op: 'gte', value: 'três' }]), { etapas }))).toEqual([
+  it('nonnumeric textual steps reject; numeric strings pass', () => {
+    expect(codesLocal2(validateFlowForPublish(withRules([{ field: 'steps_taken', op: 'gte', value: 'três' }]), { etapas: stagesLocal }))).toEqual([
       'check_value_not_number',
     ]);
-    expect(validateFlowForPublish(comRegras([{ field: 'steps_taken', op: 'gte', value: '3' }]), { etapas })).toEqual({ ok: true });
-    // O motor compara 2.5 sem problema: recusar seria recusar o que funciona.
-    expect(validateFlowForPublish(comRegras([{ field: 'steps_taken', op: 'lte', value: 2.5 }]), { etapas })).toEqual({ ok: true });
+    expect(validateFlowForPublish(withRules([{ field: 'steps_taken', op: 'gte', value: '3' }]), { etapas: stagesLocal })).toEqual({ ok: true });
+
+    expect(validateFlowForPublish(withRules([{ field: 'steps_taken', op: 'lte', value: 2.5 }]), { etapas: stagesLocal })).toEqual({ ok: true });
   });
 
-  it('etapa digitada pelo nome (fluxo antigo) reprova pedindo para escolher na lista', () => {
-    const r = validateFlowForPublish(comRegras([{ field: 'lead_stage', op: 'eq', value: 'PAGO' }]), { etapas });
-    expect(codigos(r)).toEqual(['check_stage_not_found']);
+  it('legacy stage names reject with list-selection guidance', () => {
+    const r = validateFlowForPublish(withRules([{ field: 'lead_stage', op: 'eq', value: 'PAGO' }]), { etapas: stagesLocal });
+    expect(codesLocal2(r)).toEqual(['check_stage_not_found']);
     if (r.ok) return;
     expect(r.errors[0]!.message).toContain('PAGO');
     expect(r.errors[0]!.message).toMatch(/Choose the stage/i);
   });
 
-  it('etapa apagada reprova sem ecoar o identificador', () => {
-    const r = validateFlowForPublish(comRegras([{ field: 'lead_stage', op: 'neq', value: ETAPA_APAGADA }]), { etapas });
-    expect(codigos(r)).toEqual(['check_stage_not_found']);
+  it('deleted stages reject without echoing ids', () => {
+    const r = validateFlowForPublish(withRules([{ field: 'lead_stage', op: 'neq', value: STAGE_DELETED }]), { etapas: stagesLocal });
+    expect(codesLocal2(r)).toEqual(['check_stage_not_found']);
     if (r.ok) return;
-    expect(r.errors[0]!.message).not.toContain(ETAPA_APAGADA);
+    expect(r.errors[0]!.message).not.toContain(STAGE_DELETED);
   });
 
-  it('etapa arquivada reprova — nenhum negócio fica nela, a regra nunca decide', () => {
-    const r = validateFlowForPublish(comRegras([{ field: 'lead_stage', op: 'eq', value: ETAPA_ARQUIVADA }]), { etapas });
-    expect(codigos(r)).toEqual(['check_stage_archived']);
+  it('archived stages reject because no deal can occupy them', () => {
+    const r = validateFlowForPublish(withRules([{ field: 'lead_stage', op: 'eq', value: STAGE_ARCHIVED }]), { etapas: stagesLocal });
+    expect(codesLocal2(r)).toEqual(['check_stage_archived']);
     if (r.ok) return;
     expect(r.errors[0]!.message).toContain('Antiga · Vendas');
   });
 
-  it('etapa ativa publica, e outra falha no mesmo nó fala o NOME da etapa, nunca o id', () => {
-    expect(validateFlowForPublish(comRegras([{ field: 'lead_stage', op: 'eq', value: ETAPA_PAGO }]), { etapas })).toEqual({ ok: true });
+  it('active stages publish; other same-node failures display stage NAME', () => {
+    expect(validateFlowForPublish(withRules([{ field: 'lead_stage', op: 'eq', value: PAID_STAGE }]), { etapas: stagesLocal })).toEqual({ ok: true });
 
-    const semSaida = comRegras([{ field: 'lead_stage', op: 'eq', value: ETAPA_PAGO }], 'per_check');
-    semSaida.edges = semSaida.edges.filter((e) => e.condition.type !== 'branch');
-    const r = validateFlowForPublish(semSaida, { etapas });
-    expect(codigos(r)).toEqual(['missing_branch_edge']);
+    const withoutOutputLocal3 = withRules([{ field: 'lead_stage', op: 'eq', value: PAID_STAGE }], 'per_check');
+    withoutOutputLocal3.edges = withoutOutputLocal3.edges.filter((e) => e.condition.type !== 'branch');
+    const r = validateFlowForPublish(withoutOutputLocal3, { etapas: stagesLocal });
+    expect(codesLocal2(r)).toEqual(['missing_branch_edge']);
     if (r.ok) return;
     expect(r.errors[0]!.message).toContain('Pago · Vendas');
-    expect(r.errors[0]!.message).not.toContain(ETAPA_PAGO);
+    expect(r.errors[0]!.message).not.toContain(PAID_STAGE);
   });
 
-  it('sem a lista de etapas a etapa não é conferida — só quem lê o banco pode dizer se ela existe', () => {
-    expect(validateFlowForPublish(comRegras([{ field: 'lead_stage', op: 'eq', value: 'PAGO' }]))).toEqual({ ok: true });
+  it('absent stage lists skip existence checks rather than guessing', () => {
+    expect(validateFlowForPublish(withRules([{ field: 'lead_stage', op: 'eq', value: 'PAGO' }]))).toEqual({ ok: true });
   });
 });
 
-describe('publish por superfície (roteiro de atendimento, #1130)', () => {
-  function pergunta(id: string, key = id): FlowNode {
+describe('publishing by surface — service scripts (#1130)', () => {
+  function question(id: string, key = id): FlowNode {
     return {
       id,
       type: 'collect',
@@ -1123,137 +1123,137 @@ describe('publish por superfície (roteiro de atendimento, #1130)', () => {
       config: { key, label: id, type: 'text', required: true, permite_correcao: true },
     };
   }
-  const codigos = (g: FlowGraph, surface?: 'followup' | 'atendimento') => {
+  const codesLocal3 = (g: FlowGraph, surface?: 'followup' | 'atendimento') => {
     const r = validateFlowForPublish(g, surface ? { surface } : {});
     return r.ok ? [] : r.errors.map((e) => e.code);
   };
 
-  it('roteiro linear início → pergunta → fim publica', () => {
+  it('linear start → question → end scripts publish', () => {
     const g = graph(
-      [trigger('t'), pergunta('nome'), end('f', 'converted')],
+      [trigger('t'), question('nome'), end('f', 'converted')],
       [edge('t', 'nome', always()), edge('nome', 'f', always())],
     );
     expect(validateFlowForPublish(g, { surface: 'atendimento' })).toEqual({ ok: true });
   });
 
-  it('roteiro com espera é recusado com a caixa nomeada', () => {
+  it('scripts containing waits reject with box name', () => {
     const g = graph(
       [trigger('t'), wait('w', { mode: 'fixed', duration_ms: 3_600_000 }), end('f')],
       [edge('t', 'w', always()), edge('w', 'f', always())],
     );
-    expect(codigos(g, 'atendimento')).toContain('no_fora_da_superficie');
+    expect(codesLocal3(g, 'atendimento')).toContain('no_fora_da_superficie');
   });
 
-  it('follow-up com pergunta é recusado (o relógio não pergunta)', () => {
+  it('follow-ups containing questions reject; clock does not ask', () => {
     const g = graph(
-      [trigger('t'), pergunta('nome'), end('f')],
+      [trigger('t'), question('nome'), end('f')],
       [edge('t', 'nome', always()), edge('nome', 'f', always())],
     );
-    expect(codigos(g)).toContain('no_fora_da_superficie');
-    expect(codigos(g, 'followup')).toContain('no_fora_da_superficie');
+    expect(codesLocal3(g)).toContain('no_fora_da_superficie');
+    expect(codesLocal3(g, 'followup')).toContain('no_fora_da_superficie');
   });
 
-  it('roteiro que ramifica é recusado', () => {
+  it('branching service scripts reject', () => {
     const g = graph(
-      [trigger('t'), pergunta('a'), pergunta('b'), end('f')],
+      [trigger('t'), question('a'), question('b'), end('f')],
       [edge('t', 'a', always()), edge('t', 'b', always()), edge('a', 'f', always()), edge('b', 'f', always())],
     );
-    expect(codigos(g, 'atendimento')).toContain('roteiro_ramificado');
+    expect(codesLocal3(g, 'atendimento')).toContain('roteiro_ramificado');
   });
 
-  it('duas perguntas no mesmo campo são recusadas', () => {
+  it('repeated questions for one field reject', () => {
     const g = graph(
-      [trigger('t'), pergunta('a', 'cidade'), pergunta('b', 'cidade'), end('f')],
+      [trigger('t'), question('a', 'cidade'), question('b', 'cidade'), end('f')],
       [edge('t', 'a', always()), edge('a', 'b', always()), edge('b', 'f', always())],
     );
-    expect(codigos(g, 'atendimento')).toContain('campo_repetido');
+    expect(codesLocal3(g, 'atendimento')).toContain('campo_repetido');
   });
 
-  describe('encadeamento em ciclo (revisão do #1573)', () => {
-    const encadeiaPara = (fluxo: string): FlowNode => ({
+  describe('cyclic chaining — review of #1573', () => {
+    const chainsFor = (flow: string): FlowNode => ({
       id: 'f',
       type: 'end',
       label: 'f',
       position: pos,
-      config: { outcome: 'converted', ao_finalizar: { tipo: 'proximo_fluxo', fluxo } },
+      config: { outcome: 'converted', ao_finalizar: { tipo: 'proximo_fluxo', fluxo: flow } },
     });
-    const roteiroQueVaiPara = (fluxo: string) =>
-      graph([trigger('t'), pergunta('a'), encadeiaPara(fluxo)], [edge('t', 'a', always()), edge('a', 'f', always())]);
-    const ctx = (encadeamentos: Array<[string, string[]]>) => ({
+    const scriptThatWillFor = (flowLocal: string) =>
+      graph([trigger('t'), question('a'), chainsFor(flowLocal)], [edge('t', 'a', always()), edge('a', 'f', always())]);
+    const ctx = (chains: Array<[string, string[]]>) => ({
       surface: 'atendimento' as const,
       roteiro: {
         pointerId: 'A',
-        encadeamentos: new Map(encadeamentos.map(([id, proximos]) => [id, { nome: `Roteiro ${id}`, proximos }])),
+        encadeamentos: new Map(chains.map(([id, next]) => [id, { nome: `Roteiro ${id}`, proximos: next }])),
       },
     });
-    const erros = (g: FlowGraph, c: ReturnType<typeof ctx>) => {
+    const errorsLocal = (g: FlowGraph, c: ReturnType<typeof ctx>) => {
       const r = validateFlowForPublish(g, c);
       return r.ok ? [] : r.errors;
     };
 
-    it('⭐ A → B → A é recusado no Fim, com a cadeia na mensagem', () => {
-      const e = erros(roteiroQueVaiPara('B'), ctx([['B', ['A']]]));
+    it('⭐ A → B → A rejects at End with chain details', () => {
+      const e = errorsLocal(scriptThatWillFor('B'), ctx([['B', ['A']]]));
       expect(e.map((x) => x.code)).toEqual(['roteiro_em_ciclo']);
       expect(e[0]!.node_id).toBe('f');
       expect(e[0]!.message).toContain('Roteiro B');
     });
 
-    it('A → B → C → A também (ciclo longo)', () => {
-      expect(erros(roteiroQueVaiPara('B'), ctx([['B', ['C']], ['C', ['A']]])).map((x) => x.code)).toEqual([
+    it('longer A → B → C → A cycles also reject', () => {
+      expect(errorsLocal(scriptThatWillFor('B'), ctx([['B', ['C']], ['C', ['A']]])).map((x) => x.code)).toEqual([
         'roteiro_em_ciclo',
       ]);
     });
 
-    it('A → A é recusado', () => {
-      expect(erros(roteiroQueVaiPara('A'), ctx([])).map((x) => x.code)).toEqual(['roteiro_em_ciclo']);
+    it('A → A rejects', () => {
+      expect(errorsLocal(scriptThatWillFor('A'), ctx([])).map((x) => x.code)).toEqual(['roteiro_em_ciclo']);
     });
 
-    it('A → B → C (sem volta) passa, e ciclo entre OUTROS (B ↔ C) não trava a busca', () => {
-      expect(erros(roteiroQueVaiPara('B'), ctx([['B', ['C']], ['C', []]]))).toEqual([]);
-      expect(erros(roteiroQueVaiPara('B'), ctx([['B', ['C']], ['C', ['B']]]))).toEqual([]);
+    it('acyclic A → B → C passes; unrelated B ↔ C cycles do not trap search', () => {
+      expect(errorsLocal(scriptThatWillFor('B'), ctx([['B', ['C']], ['C', []]]))).toEqual([]);
+      expect(errorsLocal(scriptThatWillFor('B'), ctx([['B', ['C']], ['C', ['B']]]))).toEqual([]);
     });
   });
 });
 
-describe('validateFlowForPublish — nós de ação (#2065)', () => {
-  const ATIVA = '6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b';
-  const ARQUIVADA = '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
-  const banco = new Map([
-    [ATIVA, { nome: 'Proposta · Vendas', arquivada: false, isPerda: false, settingsDoFunil: null }],
-    [ARQUIVADA, { nome: 'Antiga · Vendas', arquivada: true, isPerda: false, settingsDoFunil: null }],
+describe('validateFlowForPublish — action nodes (#2065)', () => {
+  const ACTIVE = '6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b';
+  const ARCHIVED = '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
+  const database = new Map([
+    [ACTIVE, { nome: 'Proposta · Vendas', arquivada: false, isPerda: false, settingsDoFunil: null }],
+    [ARCHIVED, { nome: 'Antiga · Vendas', arquivada: true, isPerda: false, settingsDoFunil: null }],
   ]);
-  const codigos = (r: ReturnType<typeof validateFlowForPublish>) => (r.ok ? [] : r.errors.map((e) => e.code));
+  const codesLocal4 = (r: ReturnType<typeof validateFlowForPublish>) => (r.ok ? [] : r.errors.map((e) => e.code));
 
-  function comAcao(acao: FlowNode): FlowGraph {
-    return graph([trigger('t1'), acao, end('fim')], [edge('t1', acao.id, always()), edge(acao.id, 'fim', always())]);
+  function withAction(actionLocal: FlowNode): FlowGraph {
+    return graph([trigger('t1'), actionLocal, end('fim')], [edge('t1', actionLocal.id, always()), edge(actionLocal.id, 'fim', always())]);
   }
-  const mover = (stage_id: string): FlowNode => ({ id: 'm1', type: 'move_lead', label: 'Move', position: pos, config: { stage_id } });
-  const marcar = (tags: string[]): FlowNode => ({ id: 'g1', type: 'edit_lead_tag', label: 'Tag', position: pos, config: { tags } });
+  const move = (stage_id: string): FlowNode => ({ id: 'm1', type: 'move_lead', label: 'Move', position: pos, config: { stage_id } });
+  const markLocal2 = (tags: string[]): FlowNode => ({ id: 'g1', type: 'edit_lead_tag', label: 'Tag', position: pos, config: { tags } });
 
-  /** O que `carregaEtapasCitadas` faz, sem Postgres: consulta só os ids citados. */
-  function publicar(g: FlowGraph) {
-    const etapas = new Map(idsDeEtapaCitados(g.nodes).flatMap((id) => (banco.has(id) ? [[id, banco.get(id)!] as const] : [])));
-    return validateFlowForPublish(g, { etapas });
+
+  function publish(g: FlowGraph) {
+    const stagesLocal2 = new Map(idsDeEtapaCitados(g.nodes).flatMap((id) => (database.has(id) ? [[id, database.get(id)!] as const] : [])));
+    return validateFlowForPublish(g, { etapas: stagesLocal2 });
   }
 
-  it('mover para etapa ativa publica', () => {
-    expect(publicar(comAcao(mover(ATIVA)))).toEqual({ ok: true });
+  it('moves to active stages publish', () => {
+    expect(publish(withAction(move(ACTIVE)))).toEqual({ ok: true });
   });
 
-  it('mover sem etapa escolhida recusa, mesmo sem nada lido do banco', () => {
-    expect(codigos(validateFlowForPublish(comAcao(mover('  '))))).toEqual(['etapa_destino_ausente']);
+  it('moves without selected stages reject even without database data', () => {
+    expect(codesLocal4(validateFlowForPublish(withAction(move('  '))))).toEqual(['etapa_destino_ausente']);
   });
 
-  it('mover para etapa arquivada recusa com o nome da etapa', () => {
-    const r = publicar(comAcao(mover(ARQUIVADA)));
-    expect(codigos(r)).toEqual(['etapa_destino_arquivada']);
+  it('moves to archived stages reject with stage name', () => {
+    const r = publish(withAction(move(ARCHIVED)));
+    expect(codesLocal4(r)).toEqual(['etapa_destino_arquivada']);
     if (r.ok) return;
     expect(r.errors[0]!.message).toContain('Antiga · Vendas');
   });
 
-  it('tag vazia ou em branco recusa; tag escrita publica', () => {
-    expect(codigos(publicar(comAcao(marcar([]))))).toEqual(['tag_ausente']);
-    expect(codigos(publicar(comAcao(marcar(['vip', '  ']))))).toEqual(['tag_ausente']);
-    expect(publicar(comAcao(marcar(['vip'])))).toEqual({ ok: true });
+  it('empty/blank tags reject; nonempty tags publish', () => {
+    expect(codesLocal4(publish(withAction(markLocal2([]))))).toEqual(['tag_ausente']);
+    expect(codesLocal4(publish(withAction(markLocal2(['vip', '  ']))))).toEqual(['tag_ausente']);
+    expect(publish(withAction(markLocal2(['vip'])))).toEqual({ ok: true });
   });
 });

@@ -6,10 +6,8 @@ import { isStatusSendable } from "@/lib/channels/meta/template-binding";
 import { deriveTemplateContract } from "@/lib/channels/meta/template-contract";
 import { valorParaParametro } from "@/lib/channels/meta/variaveis-do-fluxo";
 
-/** O LEMBRETE POR MODELO APROVADO — quando a janela de 24 h do cliente fechou. */
 export const ORDEM_DAS_VARIAVEIS_DO_LEMBRETE = ["primeiro_nome", "quando", "titulo", "endereco"] as const;
 
-/** A linha de `meta_templates` que o lembrete lê. */
 export interface ModeloDoLembrete {
   id: string;
   name: string;
@@ -20,7 +18,7 @@ export interface ModeloDoLembrete {
   components: unknown;
 }
 
-function temCorpo(components: unknown): boolean {
+function hasBody(components: unknown): boolean {
   return (
     Array.isArray(components) &&
     components.some(
@@ -34,102 +32,82 @@ function temCorpo(components: unknown): boolean {
   );
 }
 
-/**
- * Quantas variáveis o lembrete preenche neste modelo — ou `null` quando ele não
- * consegue preencher alguma (ou quando não há corpo de texto).
- */
 export function variaveisQueOLembretePreenche(
-  modelo: Pick<ModeloDoLembrete, "name" | "language" | "parameter_format" | "components">,
+  template: Pick<ModeloDoLembrete, "name" | "language" | "parameter_format" | "components">,
 ): number | null {
-  // Sem corpo de texto não há lembrete a mandar — e o texto que fica na conversa
-  // sairia vazio.
-  if (!temCorpo(modelo.components)) return null;
-  const contrato = deriveTemplateContract({
-    name: modelo.name,
-    language: modelo.language,
-    ...(modelo.parameter_format ? { parameter_format: modelo.parameter_format } : {}),
-    components: modelo.components as never,
+  if (!hasBody(template.components)) return null;
+  const contract = deriveTemplateContract({
+    name: template.name,
+    language: template.language,
+    ...(template.parameter_format ? { parameter_format: template.parameter_format } : {}),
+    components: template.components as never,
   });
-  if (contrato.slots.length === 0) return 0;
-  // Nomeada (`{{nome_do_cliente}}`) exige o nome do parâmetro no envio, e o
-  // lembrete só sabe a ORDEM das peças.
-  if (contrato.parameterFormat !== "POSITIONAL") return null;
-  const numeros = new Set<number>();
-  for (const slot of contrato.slots) {
+  if (contract.slots.length === 0) return 0;
+  if (contract.parameterFormat !== "POSITIONAL") return null;
+  const numbers = new Set<number>();
+  for (const slot of contract.slots) {
     if (slot.address.kind !== "body" || slot.expects !== "text") return null;
     const n = Number(slot.key);
     if (!Number.isInteger(n) || n < 1) return null;
-    numeros.add(n);
+    numbers.add(n);
   }
-  const ordenados = [...numeros].sort((a, b) => a - b);
-  if (ordenados.length > ORDEM_DAS_VARIAVEIS_DO_LEMBRETE.length) return null;
-  if (ordenados.some((n, i) => n !== i + 1)) return null;
-  return ordenados.length;
+  const sorted = [...numbers].sort((a, b) => a - b);
+  if (sorted.length > ORDEM_DAS_VARIAVEIS_DO_LEMBRETE.length) return null;
+  if (sorted.some((n, i) => n !== i + 1)) return null;
+  return sorted.length;
 }
 
-/** O modelo pode ser escolhido para o lembrete: aprovado e preenchível. */
-export function modeloServeAoLembrete(modelo: ModeloDoLembrete): boolean {
-  return isStatusSendable(modelo.status) && variaveisQueOLembretePreenche(modelo) !== null;
+export function modeloServeAoLembrete(template: ModeloDoLembrete): boolean {
+  return isStatusSendable(template.status) && variaveisQueOLembretePreenche(template) !== null;
 }
 
-/**
- * Os valores do modelo e o texto como ele chega ao cliente (é o que fica na
- * conversa para quem atende e para o agente).
- */
 export function valoresDoModeloDoLembrete(
-  modelo: Pick<ModeloDoLembrete, "name" | "language" | "parameter_format" | "components">,
-  pecas: Record<string, string>,
+  template: Pick<ModeloDoLembrete, "name" | "language" | "parameter_format" | "components">,
+  pieces: Record<string, string>,
 ): { valores: Record<string, string>; texto: string } | null {
-  const quantas = variaveisQueOLembretePreenche(modelo);
-  if (quantas === null) return null;
-  const valores: Record<string, string> = {};
-  for (let n = 1; n <= quantas; n += 1) {
-    // A mesma limpeza das campanhas e dos fluxos: o título e o endereço vêm de
-    // formulário e podem ter quebra de linha, que a plataforma recusa.
-    const valor = valorParaParametro(pecas[ORDEM_DAS_VARIAVEIS_DO_LEMBRETE[n - 1]!] ?? "");
-    if (!valor) return null;
-    valores[slotKey({ kind: "body" }, String(n))] = valor;
+  const howMany = variaveisQueOLembretePreenche(template);
+  if (howMany === null) return null;
+  const values: Record<string, string> = {};
+  for (let n = 1; n <= howMany; n += 1) {
+    const value = valorParaParametro(pieces[ORDEM_DAS_VARIAVEIS_DO_LEMBRETE[n - 1]!] ?? "");
+    if (!value) return null;
+    values[slotKey({ kind: "body" }, String(n))] = value;
   }
-  const texto = renderTemplateBody(modelo.components, valores, {
-    name: modelo.name,
-    language: modelo.language,
-    ...(modelo.parameter_format ? { parameterFormat: modelo.parameter_format } : {}),
+  const text = renderTemplateBody(template.components, values, {
+    name: template.name,
+    language: template.language,
+    ...(template.parameter_format ? { parameterFormat: template.parameter_format } : {}),
   });
-  return { valores, texto };
+  return { valores: values, texto: text };
 }
 
-const COLUNAS = "id, name, language, status, channel_session_id, parameter_format, components";
+const COLUMNS = "id, name, language, status, channel_session_id, parameter_format, components";
 
-/**
- * O modelo configurado no tipo, só se for DESTA organização, DESTE número,
- * aprovado e preenchível. Qualquer outra coisa é `null`:
- */
 export async function lerModeloDoLembrete(
   admin: SupabaseClient,
   org: string,
-  modeloId: string,
-  canalId: string,
+  templateId: string,
+  channelId: string,
 ): Promise<ModeloDoLembrete | null> {
   const { data, error } = await admin
     .from("meta_templates")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", org)
-    .eq("id", modeloId)
+    .eq("id", templateId)
     .maybeSingle();
   if (error || !data) return null;
-  const modelo = data as ModeloDoLembrete;
-  if (modelo.channel_session_id !== canalId) return null;
-  return modeloServeAoLembrete(modelo) ? modelo : null;
+  const template = data as ModeloDoLembrete;
+  if (template.channel_session_id !== channelId) return null;
+  return modeloServeAoLembrete(template) ? template : null;
 }
 
-/** Os modelos que a tela oferece ao lembrete, com o número dono de cada um. */
 export async function modelosQueOLembreteEnvia(
   db: SupabaseClient,
   org: string,
 ): Promise<ModeloDoLembrete[]> {
   const { data, error } = await db
     .from("meta_templates")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", org)
     .order("name");
   if (error) throw new Error(error.message);

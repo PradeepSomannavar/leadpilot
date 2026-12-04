@@ -1,8 +1,4 @@
 "use client";
-/**
- * JuntarComOutraFicha — juntar uma ficha com outra a partir da própria ficha
- * (spec 31, PR A).
- */
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/hooks/i18n/useT";
@@ -28,51 +24,44 @@ import {
   avisarResultadoDaJuncao,
 } from "@/components/contacts/ConfirmarJuncao";
 
-type FichaAtual = Pick<Contact, "id" | "name" | "display_name" | "phone_number">;
+type RecordCurrent = Pick<Contact, "id" | "name" | "display_name" | "phone_number">;
 
 interface Props {
-  contatoAtual: FichaAtual;
+  contatoAtual: RecordCurrent;
   open: boolean;
-  onOpenChange: (aberto: boolean) => void;
+  onOpenChange: (openLocal: boolean) => void;
 }
 
-/** O intervalo entre a última tecla e a busca: menos que isso é ruído na rede. */
-const ESPERA_DA_BUSCA_MS = 300;
+const WAIT_OF_SEARCH_MS = 300;
 
-/**
- * A lista só existe quando há um termo: montá-la antes faria a tela carregar a
- * primeira página de contatos sem nenhum pedido de quem opera.
- */
-function ResultadosDaBusca({
-  busca,
-  contatoAtualId,
-  onComparar,
+function ResultsOfSearch({
+  busca: searchLocal,
+  contatoAtualId: contactCurrentId,
+  onComparar: onCompare,
 }: {
   busca: string;
   contatoAtualId: string;
   onComparar: (c: Contact) => void;
 }) {
   const t = useT();
-  const q = useContactList({ search: busca, limit: 10 });
+  const q = useContactList({ search: searchLocal, limit: 10 });
 
   if (q.isLoading) return <Skeleton className="h-16 w-full" />;
   if (q.isError) {
     return <p className="text-sm text-error-fg">{t("We couldn't search right now.")}</p>;
   }
 
-  // Anonimizada ou já absorvida não é ficha que se junta: a lista já esconde as
-  // absorvidas, e a anonimizada sai aqui.
-  const candidatos = (q.data?.pages.flatMap((p) => p.data) ?? []).filter(
-    (c) => c.id !== contatoAtualId && !c.is_anonymized && !c.is_merged_into,
+  const candidates = (q.data?.pages.flatMap((p) => p.data) ?? []).filter(
+    (c) => c.id !== contactCurrentId && !c.is_anonymized && !c.is_merged_into,
   );
 
-  if (candidatos.length === 0) {
+  if (candidates.length === 0) {
     return <p className="py-4 text-center text-sm text-muted-foreground">{t("No record found.")}</p>;
   }
 
   return (
     <ul className="divide-y divide-border">
-      {candidatos.map((c) => (
+      {candidates.map((c) => (
         <li key={c.id} className="flex items-center justify-between gap-3 py-2">
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">{rotuloDoContato(c, t)}</span>
@@ -80,7 +69,7 @@ function ResultadosDaBusca({
               {c.phone_number ? phoneForDisplay(c.phone_number) : (c.email ?? "—")}
             </span>
           </span>
-          <Button size="sm" variant="outline" onClick={() => onComparar(c)}>
+          <Button size="sm" variant="outline" onClick={() => onCompare(c)}>
             {t("Compare")}
           </Button>
         </li>
@@ -89,61 +78,57 @@ function ResultadosDaBusca({
   );
 }
 
-export function JuntarComOutraFicha({ contatoAtual, open, onOpenChange }: Props) {
+export function JuntarComOutraFicha({ contatoAtual: contactCurrent, open, onOpenChange }: Props) {
   const t = useT();
   const router = useRouter();
   const merge = useMergeContacts();
-  const [termo, setTermo] = useState("");
-  const [busca, setBusca] = useState("");
-  const [escolhida, setEscolhida] = useState<Contact | null>(null);
-  const [principal, setPrincipal] = useState(contatoAtual.id);
-  const [confirmando, setConfirmando] = useState(false);
+  const [term, setTerm] = useState("");
+  const [searchLocal2, setSearch] = useState("");
+  const [chosen, setChosen] = useState<Contact | null>(null);
+  const [primary, setPrimary] = useState(contactCurrent.id);
+  const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
-    const h = setTimeout(() => setBusca(termo.trim()), ESPERA_DA_BUSCA_MS);
+    const h = setTimeout(() => setSearch(term.trim()), WAIT_OF_SEARCH_MS);
     return () => clearTimeout(h);
-  }, [termo]);
+  }, [term]);
 
-  function fechar(aberto: boolean) {
-    if (!aberto) {
-      setTermo("");
-      setBusca("");
-      setEscolhida(null);
-      setPrincipal(contatoAtual.id);
-      setConfirmando(false);
+  function close(openLocal2: boolean) {
+    if (!openLocal2) {
+      setTerm("");
+      setSearch("");
+      setChosen(null);
+      setPrimary(contactCurrent.id);
+      setConfirming(false);
     }
-    onOpenChange(aberto);
+    onOpenChange(openLocal2);
   }
 
-  function comparar(c: Contact) {
-    setEscolhida(c);
-    // O principal começa na ficha que o operador já está vendo: é o caminho que
-    // não muda de tela. Trocar o rádio é a escolha explícita.
-    setPrincipal(contatoAtual.id);
+  function compare(c: Contact) {
+    setChosen(c);
+    setPrimary(contactCurrent.id);
   }
 
-  const absorvida = principal === contatoAtual.id ? escolhida : contatoAtual;
-  const nomeDeQuemFica = rotuloDoContato(
-    principal === contatoAtual.id ? contatoAtual : escolhida,
+  const absorbed = primary === contactCurrent.id ? chosen : contactCurrent;
+  const nameOfWhoStays = rotuloDoContato(
+    primary === contactCurrent.id ? contactCurrent : chosen,
     t,
   );
-  const nomeDaAbsorvida = absorvida ? rotuloDoContato(absorvida, t) : "";
+  const nameOfAbsorbed = absorbed ? rotuloDoContato(absorbed, t) : "";
 
-  async function juntar() {
-    if (!escolhida) return;
-    setConfirmando(false);
-    const secundario = principal === contatoAtual.id ? escolhida.id : contatoAtual.id;
+  async function mergeLocal() {
+    if (!chosen) return;
+    setConfirming(false);
+    const secondary = primary === contactCurrent.id ? chosen.id : contactCurrent.id;
     try {
       const res = await merge.mutateAsync({
-        primary_contact_id: principal,
-        secondary_contact_ids: [secundario],
+        primary_contact_id: primary,
+        secondary_contact_ids: [secondary],
       });
       avisarResultadoDaJuncao(res.data, t);
-      fechar(false);
-      // A ficha atual foi absorvida: ela deixou de existir como cadastro, então
-      // o operador vai para a ficha que ficou.
-      if (secundario === contatoAtual.id) {
-        router.push(`/app/contacts/${principal}`);
+      close(false);
+      if (secondary === contactCurrent.id) {
+        router.push(`/app/contacts/${primary}`);
       }
     } catch {
       /* showApiError já falou no toast */
@@ -151,7 +136,7 @@ export function JuntarComOutraFicha({ contatoAtual, open, onOpenChange }: Props)
   }
 
   return (
-    <Dialog open={open} onOpenChange={fechar}>
+    <Dialog open={open} onOpenChange={close}>
       <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("Merge with another record")}</DialogTitle>
@@ -160,56 +145,56 @@ export function JuntarComOutraFicha({ contatoAtual, open, onOpenChange }: Props)
           </DialogDescription>
         </DialogHeader>
 
-        {escolhida === null ? (
+        {chosen === null ? (
           <div className="space-y-3">
             <Input
               type="search"
-              value={termo}
-              onChange={(e) => setTermo(e.target.value)}
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
               placeholder={t("Search by name or phone…")}
               aria-label={t("Search by name or phone…")}
               autoFocus
             />
-            {busca.length < 2 ? (
+            {searchLocal2.length < 2 ? (
               <p className="text-sm text-muted-foreground">
                 {t("Type a name or phone to find the other record.")}
               </p>
             ) : (
-              <ResultadosDaBusca
-                busca={busca}
-                contatoAtualId={contatoAtual.id}
-                onComparar={comparar}
+              <ResultsOfSearch
+                busca={searchLocal2}
+                contatoAtualId={contactCurrent.id}
+                onComparar={compare}
               />
             )}
           </div>
         ) : (
           <div className="space-y-3">
             <ComparacaoDeFichas
-              ids={[contatoAtual.id, escolhida.id]}
-              principalId={principal}
-              onEscolherPrincipal={setPrincipal}
+              ids={[contactCurrent.id, chosen.id]}
+              principalId={primary}
+              onEscolherPrincipal={setPrimary}
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setEscolhida(null)}>
+              <Button variant="ghost" size="sm" onClick={() => setChosen(null)}>
                 {t("Back to search")}
               </Button>
-              <Button size="sm" onClick={() => setConfirmando(true)} disabled={merge.isPending}>
+              <Button size="sm" onClick={() => setConfirming(true)} disabled={merge.isPending}>
                 {merge.isPending ? t("Merging…") : t("Merge")}
               </Button>
             </div>
             <ConfirmarJuncao
-              aberto={confirmando}
-              onAbertoChange={setConfirmando}
-              nomeDeQuemFica={nomeDeQuemFica}
-              nomesAbsorvidos={nomeDaAbsorvida}
+              aberto={confirming}
+              onAbertoChange={setConfirming}
+              nomeDeQuemFica={nameOfWhoStays}
+              nomesAbsorvidos={nameOfAbsorbed}
               pendente={merge.isPending}
-              onConfirmar={() => void juntar()}
+              onConfirmar={() => void mergeLocal()}
             />
           </div>
         )}
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => fechar(false)}>
+          <Button variant="ghost" onClick={() => close(false)}>
             {t("Close")}
           </Button>
         </DialogFooter>

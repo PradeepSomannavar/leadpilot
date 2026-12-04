@@ -8,7 +8,6 @@ import type { Queryable } from "@/lib/agent-engine/queue/queue";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 
-/** Contexto interno, nunca campo aceito pelo schema público de mensagem. */
 export interface MeetingDeliveryContext {
   organizationId: string;
   jobId: string;
@@ -20,14 +19,8 @@ export class MeetingDeliveryBlockedError extends Error {
 const policySchema = z.discriminatedUnion("current", [
   z.object({ current: z.literal(false), reason: z.string() }),
   z.object({ current: z.literal(true), human_command: z.boolean(), contact_id: z.uuid(), channel_session_id: z.uuid(),
-    // Obrigatório: payload sem a marca (banco sem a 0676) reprova o parse e o envio
-    // é recusado — nunca lido como "marca desligada".
     force_human: z.boolean().nullable(), ai_opt_out: z.boolean(), ai_gate: z.string().nullable(),
     ai_authorized_at: z.string().nullable(), assignee_kind: z.string().nullable(), bot_silenced_until: z.string().nullable(),
-    /**
-     * O modo "IA com o dono" (#3967). OPCIONAL porque a política de hoje
-     * (`fn_meet_delivery_current`) ainda não o devolve:
-     */
     ai_com_dono: z.boolean().optional(),
   }),
 ]);
@@ -43,12 +36,8 @@ function requirePolicy(raw: unknown): { humanCommand: boolean; contactId: string
   const p = requireCurrentPolicy(raw);
   if (p.human_command === true) return { humanCommand: true, contactId: p.contact_id, channelSessionId: p.channel_session_id };
   const result = decidirElegibilidade(montarEstadoDeElegibilidade({
-    // `current: true` só sai de `fn_meet_delivery_current`, que já exige a
-    // organização operante (join organizations status='active'):
     orgStatus: STATUS_OPERANTE,
     aiGate: p.ai_gate, forceHuman: p.force_human,
-    // `ai_opt_out` lido do contato pela própria política (migration 0676), e não
-    // deduzido de `force_human`:
     aiOptOut: p.ai_opt_out, assigneeKind: p.assignee_kind ?? null,
     metadataDaConversa: { [CHAVE_DA_IA_COM_DONO]: p.ai_com_dono === true },
     botSilencedUntil: p.bot_silenced_until, aiAuthorizedAt: p.ai_authorized_at,
@@ -57,8 +46,6 @@ function requirePolicy(raw: unknown): { humanCommand: boolean; contactId: string
   if (!result.permite) throw new MeetingDeliveryBlockedError(result.motivo);
   return { humanCommand: false, contactId: p.contact_id, channelSessionId: p.channel_session_id };
 }
-/** Só reconhecimento de recibo: não autoriza transporte, mas conserva dados,
- * intenção, atendimento e aquisição originais pelo mesmo predicado do settle. */
 export async function assertMeetingDeliveryReceiptPg(db: Queryable, c: MeetingDeliveryContext): Promise<void> {
   requireCurrentPolicy(await readMeetingPolicyPg(db, c));
 }

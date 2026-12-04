@@ -20,7 +20,7 @@ const VIP: LinhaDeVocabulario = {
   no_vocabulario: true,
 };
 
-function montar() {
+function build() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -29,22 +29,22 @@ function montar() {
   );
 }
 
-describe("painel de etiquetas no celular", () => {
-  it("a tabela rola dentro de um invólucro em vez de ser cortada pelo Card", () => {
-    montar();
-    const tabela = screen.getByRole("table");
-    expect(tabela.parentElement).toHaveClass("overflow-x-auto");
-    // O invólucro fica DENTRO do Card que corta, não fora dele.
-    expect(tabela.parentElement?.parentElement).toHaveClass("overflow-hidden");
+describe("tag panel on cell phone", () => {
+  it("the table rolls inside a wrapper instead of being cut by the Card", () => {
+    build();
+    const table = screen.getByRole("table");
+    expect(table.parentElement).toHaveClass("overflow-x-auto");
+
+    expect(table.parentElement?.parentElement).toHaveClass("overflow-hidden");
   });
 
-  it("Leads, Conversas e Regras saem abaixo de md, cabeçalho e célula", () => {
-    montar();
-    for (const nome of ["Leads", "Conversations", "Agent rules"]) {
-      expect(screen.getByRole("columnheader", { name: nome })).toHaveClass("max-md:hidden");
+  it("Leads, Conversations and Rules come out below md, header and cell", () => {
+    build();
+    for (const name of ["Leads", "Conversations", "Agent rules"]) {
+      expect(screen.getByRole("columnheader", { name: name })).toHaveClass("max-md:hidden");
     }
     const celulas = screen.getAllByRole("cell");
-    // Etiqueta, Contatos e Ações ficam; as três do meio somem no celular.
+
     expect(celulas.map((c) => c.classList.contains("max-md:hidden"))).toEqual([
       false,
       false,

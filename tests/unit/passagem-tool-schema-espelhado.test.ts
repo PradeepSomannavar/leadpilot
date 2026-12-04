@@ -4,46 +4,46 @@ import { z } from "zod";
 import { AGENT_TOOL_DEFS } from "@/lib/agent-engine/agent/inbound-turn";
 import { requestHumanHandoffInputSchema } from "@/lib/agent-engine/agent/human-handoff";
 
-/** As chaves de um `ZodObject`, seja ele `.strictObject` ou `.passthrough()`. */
-function chaves(schema: z.ZodType): string[] {
-  const forma = (schema as unknown as { def?: { shape?: Record<string, unknown> } }).def?.shape;
-  expect(forma, "o schema deixou de ser um objeto — a sonda ficaria cega").toBeDefined();
-  return Object.keys(forma ?? {}).sort();
+
+function keys(schema: z.ZodType): string[] {
+  const shape = (schema as unknown as { def?: { shape?: Record<string, unknown> } }).def?.shape;
+  expect(shape, "o schema deixou de ser um objeto — a sonda ficaria cega").toBeDefined();
+  return Object.keys(shape ?? {}).sort();
 }
 
 const LARGO = AGENT_TOOL_DEFS.request_human_handoff.inputSchema as unknown as z.ZodType;
 
-describe("os dois lados do schema da tool de passagem", () => {
-  it("as chaves são o MESMO conjunto", () => {
-    expect(chaves(LARGO)).toEqual(chaves(requestHumanHandoffInputSchema as unknown as z.ZodType));
+describe("both sides of the traversal tool schema", () => {
+  it("the keys are the SAME set", () => {
+    expect(keys(LARGO)).toEqual(keys(requestHumanHandoffInputSchema as unknown as z.ZodType));
   });
 
-  it("a sonda não é vazia: o conjunto tem o motivo e os campos que a pessoa vai ler", () => {
-    // GUARDA DE VACUIDADE. Sem ela, dois schemas VAZIOS passariam no caso acima.
-    expect(chaves(LARGO)).toEqual(["cliente_quer", "motivo_codigo", "o_que_tentei", "por_que", "reason"]);
+  it("the probe is not empty: the set has the reason and the fields that the person will read", () => {
+
+    expect(keys(LARGO)).toEqual(["cliente_quer", "motivo_codigo", "o_que_tentei", "por_que", "reason"]);
   });
 
-  it("todo campo do lado que o modelo lê tem `.describe()`", () => {
-    const forma = (LARGO as unknown as { def: { shape: Record<string, z.ZodType> } }).def.shape;
-    for (const [nome, campo] of Object.entries(forma)) {
-      const descricao = (campo as unknown as { description?: string }).description;
-      expect(descricao ?? "", `o campo ${nome} não ensina nada ao modelo`).not.toBe("");
+  it("every field on the side that the model reads has `.describe()`", () => {
+    const shape = (LARGO as unknown as { def: { shape: Record<string, z.ZodType> } }).def.shape;
+    for (const [name, field] of Object.entries(shape)) {
+      const description = (field as unknown as { description?: string }).description;
+      expect(description ?? "", `o campo ${name} não ensina nada ao modelo`).not.toBe("");
     }
   });
 
-  it("a descrição da tool manda preencher os campos — é a única instrução que o modelo recebe", () => {
+  it("the tool description tells you to fill in the fields — this is the only instruction that the model receives", () => {
     const d = AGENT_TOOL_DEFS.request_human_handoff.description;
     expect(d).toContain("por_que");
     expect(d).toContain("o_que_tentei");
     expect(d).toContain("cliente_quer");
   });
 
-  it("a whitelist continua ESTRITA: campo forjado é recusado, não removido em silêncio", () => {
+  it("whitelist remains STRICT: forged field is rejected, not removed silently", () => {
     const r = requestHumanHandoffInputSchema.safeParse({ por_que: "não consigo", inventado: 1 });
     expect(r.success, "strip silencioso esconde do modelo que ele escreveu errado").toBe(false);
   });
 
-  it("o payload que o modelo mais escreve passa inteiro", () => {
+  it("the payload that the model writes most passes in full", () => {
     const r = requestHumanHandoffInputSchema.safeParse({
       por_que: "o desconto que ele pede está fora da minha alçada",
       o_que_tentei: [{ o_que: "busquei a política na base", desfecho: "o teto é 10%" }],
@@ -52,29 +52,29 @@ describe("os dois lados do schema da tool de passagem", () => {
     expect(r.success).toBe(true);
   });
 
-  it("`reason` sobrevive como sinônimo — chamador antigo não quebra", () => {
+  it("`reason` survives as synonym — old caller doesn't break", () => {
     expect(requestHumanHandoffInputSchema.safeParse({ reason: "cliente irritado" }).success).toBe(
       true,
     );
   });
 
-  it.each(["requested_human", "critical_stage"])("os dois lados aceitam %s", (motivo_codigo) => {
-    const payload = { motivo_codigo, por_que: "a equipe precisa concluir esta etapa" };
+  it.each(["requested_human", "critical_stage"])("both sides accept %s", (reason_code) => {
+    const payload = { motivo_codigo: reason_code, por_que: "a equipe precisa concluir esta etapa" };
     expect(LARGO.parse(payload)).toEqual(payload);
     expect(requestHumanHandoffInputSchema.parse(payload)).toEqual(payload);
   });
 
-  it("o lado largo deixa o runtime ensinar sobre código inválido", () => {
+  it("the wide side lets the runtime teach about invalid code", () => {
     const payload = { motivo_codigo: "inventado" };
     expect(LARGO.safeParse(payload).success).toBe(true);
     expect(requestHumanHandoffInputSchema.safeParse(payload).success).toBe(false);
   });
 
-  it("o modelo aprende as duas opções e quando NÃO usar etapa crítica", () => {
-    const forma = (LARGO as unknown as { def: { shape: Record<string, z.ZodType> } }).def.shape;
-    const descricao = forma.motivo_codigo?.description;
-    expect(descricao).toContain("requested_human");
-    expect(descricao).toContain("critical_stage");
-    expect(descricao).toContain("Don't use critical_stage just because the customer mentioned booking.");
+  it("the model learns both options and when NOT to use critical step", () => {
+    const shape = (LARGO as unknown as { def: { shape: Record<string, z.ZodType> } }).def.shape;
+    const description = shape.motivo_codigo?.description;
+    expect(description).toContain("requested_human");
+    expect(description).toContain("critical_stage");
+    expect(description).toContain("Don't use critical_stage just because the customer mentioned booking.");
   });
 });

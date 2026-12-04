@@ -16,10 +16,10 @@ import type {
 
 const ENDERECO_BASE = "https://googleads.googleapis.com";
 
-const TEMPO_LIMITE_MS = 10_000;
+const TIME_LIMIT_MS = 10_000;
 
 /** Só dígitos — a tela pode receber com hífen (é como o Google Ads exibe), a API não aceita. */
-function soDigitos(v: string): string {
+function onlyDigits(v: string): string {
   return v.replace(/\D/g, "");
 }
 
@@ -27,26 +27,26 @@ function soDigitos(v: string): string {
  * `yyyy-MM-dd HH:mm:ss+00:00` — o formato exato que a API exige, em UTC.
  * `Date` já guarda o instante absoluto; só falta escrever no formato certo.
  */
-function formatarDataDeConversao(quando: Date): string {
-  const p = (n: number, tam = 2) => String(n).padStart(tam, "0");
+function formatDateOfConversion(when: Date): string {
+  const p = (n: number, size = 2) => String(n).padStart(size, "0");
   return (
-    `${quando.getUTCFullYear()}-${p(quando.getUTCMonth() + 1)}-${p(quando.getUTCDate())} ` +
-    `${p(quando.getUTCHours())}:${p(quando.getUTCMinutes())}:${p(quando.getUTCSeconds())}+00:00`
+    `${when.getUTCFullYear()}-${p(when.getUTCMonth() + 1)}-${p(when.getUTCDate())} ` +
+    `${p(when.getUTCHours())}:${p(when.getUTCMinutes())}:${p(when.getUTCSeconds())}+00:00`
   );
 }
 
-interface ErroDoGoogle {
+interface GoogleError {
   code?: number;
   status?: string;
   message?: string;
 }
 
-function lerErro(bruto: unknown): ErroDoGoogle {
-  if (typeof bruto !== "object" || bruto === null) return {};
-  const r = bruto as Record<string, unknown>;
-  const erro = r.error;
-  if (typeof erro !== "object" || erro === null) return {};
-  const e = erro as Record<string, unknown>;
+function readError(raw: unknown): GoogleError {
+  if (typeof raw !== "object" || raw === null) return {};
+  const r = raw as Record<string, unknown>;
+  const error = r.error;
+  if (typeof error !== "object" || error === null) return {};
+  const e = error as Record<string, unknown>;
   return {
     code: typeof e.code === "number" ? e.code : undefined,
     status: typeof e.status === "string" ? e.status : undefined,
@@ -58,15 +58,15 @@ function lerErro(bruto: unknown): ErroDoGoogle {
  * O corpo do erro, lido como o Google o manda — ou um motivo que alguém
  * consegue ler quando ele NÃO vem em JSON.
  */
-function lerCorpoDeErro(status: number, texto: string): ErroDoGoogle {
+function readBodyOfError(status: number, text: string): GoogleError {
   try {
-    return lerErro(JSON.parse(texto));
+    return readError(JSON.parse(text));
   } catch {
-    const pista =
+    const hint =
       status === 404
         ? ` — address not found; API version ${VERSAO_DA_API_DO_GOOGLE_ADS} may have been deactivated by Google`
         : "";
-    return { message: `Google responded HTTP ${status} without the expected error format${pista}` };
+    return { message: `Google responded HTTP ${status} without the expected error format${hint}` };
   }
 }
 
@@ -74,17 +74,17 @@ function lerCorpoDeErro(status: number, texto: string): ErroDoGoogle {
  * `RESOURCE_EXHAUSTED` (cota) e `UNAVAILABLE` (instabilidade do lado do
  * Google) se resolvem sozinhos — o mesmo raciocínio do 613 da Meta.
  */
-function classificaErro(status: number, corpo: ErroDoGoogle): ResultadoDeEnvio {
+function classifyError(status: number, body: GoogleError): ResultadoDeEnvio {
   if (status >= 500) {
-    return { tipo: "transitorio", detalhe: `${status}: ${corpo.message ?? "server error"}` };
+    return { tipo: "transitorio", detalhe: `${status}: ${body.message ?? "server error"}` };
   }
-  if (corpo.status === "RESOURCE_EXHAUSTED" || corpo.status === "UNAVAILABLE" || status === 429) {
-    return { tipo: "transitorio", detalhe: `${corpo.status ?? status}: ${corpo.message ?? ""}` };
+  if (body.status === "RESOURCE_EXHAUSTED" || body.status === "UNAVAILABLE" || status === 429) {
+    return { tipo: "transitorio", detalhe: `${body.status ?? status}: ${body.message ?? ""}` };
   }
-  return { tipo: "permanente", detalhe: corpo.message ?? `HTTP ${status} without a readable body` };
+  return { tipo: "permanente", detalhe: body.message ?? `HTTP ${status} without a readable body` };
 }
 
-const respostaUpload = z.object({
+const responseUpload = z.object({
   partialFailureError: z
     .object({
       code: z.number().optional(),
@@ -102,18 +102,18 @@ const respostaUpload = z.object({
   results: z.array(z.object({ conversionAction: z.string().min(1).optional() })).optional(),
 });
 
-export function lerResultadoDoUpload(bruto: unknown): ResultadoDeEnvio {
-  const lida = respostaUpload.safeParse(bruto);
-  if (!lida.success)
+export function lerResultadoDoUpload(raw: unknown): ResultadoDeEnvio {
+  const read = responseUpload.safeParse(raw);
+  if (!read.success)
     return {
       tipo: "transitorio",
       detalhe: "Google returned an invalid response; sending not confirmed.",
     };
-  const erro = lida.data.partialFailureError;
-  if (erro && (erro.code || erro.details?.length)) {
-    const codigos =
-      erro.details?.flatMap((d) => d.errors ?? []).flatMap((e) => Object.values(e.errorCode)) ?? [];
-    const transitorio = codigos.some((c) =>
+  const error = read.data.partialFailureError;
+  if (error && (error.code || error.details?.length)) {
+    const codes =
+      error.details?.flatMap((d) => d.errors ?? []).flatMap((e) => Object.values(e.errorCode)) ?? [];
+    const transient = codes.some((c) =>
       [
         "INTERNAL_ERROR",
         "RESOURCE_EXHAUSTED",
@@ -121,26 +121,26 @@ export function lerResultadoDoUpload(bruto: unknown): ResultadoDeEnvio {
         "UNAVAILABLE",
       ].includes(c),
     );
-    const motivo = codigos
+    const reason = codes
       .filter((c) => /^[A-Z_]+$/.test(c))
       .join(", ")
       .slice(0, 300);
     return {
-      tipo: transitorio ? "transitorio" : "permanente",
-      detalhe: `Google rejected the conversion: ${motivo || "see the account's diagnostics"}.`,
+      tipo: transient ? "transitorio" : "permanente",
+      detalhe: `Google rejected the conversion: ${reason || "see the account's diagnostics"}.`,
     };
   }
-  if (lida.data.results?.length !== 1 || !lida.data.results[0]?.conversionAction)
+  if (read.data.results?.length !== 1 || !read.data.results[0]?.conversionAction)
     return { tipo: "transitorio", detalhe: "Google didn't confirm the conversion's result." };
   return { tipo: "ok" };
 }
 
-async function enviar(
-  credencial: CredencialDeConversao,
-  conversao: ConversaoOffline,
+async function send(
+  credential: CredencialDeConversao,
+  conversion: ConversaoOffline,
 ): Promise<ResultadoDeEnvio> {
-  if (credencial.google?.api === "data_manager") return enviarDataManager(credencial, conversao);
-  const google = credencial.google;
+  if (credential.google?.api === "data_manager") return enviarDataManager(credential, conversion);
+  const google = credential.google;
   if (!google) {
     // Inalcançável em uso normal: `credenciais.ts` só monta este campo para
     // `google_ads`, e o registry só chama este transporte para essa …
@@ -155,35 +155,35 @@ async function enviar(
     };
   }
 
-  const renovacao = await renovarToken(app, google.refreshToken, { agora: new Date() });
-  if (!renovacao.ok) {
+  const renewal = await renovarToken(app, google.refreshToken, { agora: new Date() });
+  if (!renewal.ok) {
     // `invalid_grant` é o refresh token revogado — a organização precisa
     // reconectar pela tela.
-    return { tipo: "permanente", detalhe: `token renewal failed: ${renovacao.detalhe}` };
+    return { tipo: "permanente", detalhe: `token renewal failed: ${renewal.detalhe}` };
   }
 
-  const customerId = soDigitos(google.customerId);
+  const customerId = onlyDigits(google.customerId);
   // Opt-in da organização (0436): o telefone vai criptografado, nunca em claro.
-  const telefone = google.enviarTelefone ? telefoneCriptografado(conversao.telefone) : null;
-  const corpo = {
+  const phone = google.enviarTelefone ? telefoneCriptografado(conversion.telefone) : null;
+  const body = {
     conversions: [
       {
-        ...(conversao.identificadoresGoogle || conversao.cliqueDeOrigem
+        ...(conversion.identificadoresGoogle || conversion.cliqueDeOrigem
           ? identificadorParaUpload(
-              conversao.identificadoresGoogle ?? { gclid: conversao.cliqueDeOrigem },
+              conversion.identificadoresGoogle ?? { gclid: conversion.cliqueDeOrigem },
             )
           : {}),
-        ...(telefone ? { userIdentifiers: [{ hashedPhoneNumber: telefone }] } : {}),
+        ...(phone ? { userIdentifiers: [{ hashedPhoneNumber: phone }] } : {}),
         conversionAction: `customers/${customerId}/conversionActions/${google.conversionActionId}`,
-        conversionDateTime: formatarDataDeConversao(conversao.ocorridoEm),
-        ...(conversao.valorCentavos !== null
+        conversionDateTime: formatDateOfConversion(conversion.ocorridoEm),
+        ...(conversion.valorCentavos !== null
           ? {
-              conversionValue: conversao.valorCentavos / 100,
-              currencyCode: conversao.moeda.toUpperCase(),
+              conversionValue: conversion.valorCentavos / 100,
+              currencyCode: conversion.moeda.toUpperCase(),
             }
           : {}),
         // Dedup do lado do Google — mesmo papel do `event_id` da Meta.
-        orderId: conversao.eventoId,
+        orderId: conversion.eventoId,
       },
     ],
     partialFailure: true,
@@ -193,52 +193,52 @@ async function enviar(
 
   const headers: Record<string, string> = {
     "content-type": "application/json",
-    authorization: `Bearer ${renovacao.token.access_token}`,
+    authorization: `Bearer ${renewal.token.access_token}`,
     "developer-token": app.developerToken,
   };
-  if (google.loginCustomerId) headers["login-customer-id"] = soDigitos(google.loginCustomerId);
+  if (google.loginCustomerId) headers["login-customer-id"] = onlyDigits(google.loginCustomerId);
 
-  let resposta: Response;
+  let response: Response;
   try {
-    resposta = await fetch(url, {
+    response = await fetch(url, {
       method: "POST",
       headers,
-      body: JSON.stringify(corpo),
-      signal: AbortSignal.timeout(TEMPO_LIMITE_MS),
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(TIME_LIMIT_MS),
     });
-  } catch (erro) {
+  } catch (error) {
     return {
       tipo: "transitorio",
-      detalhe: erro instanceof Error ? erro.message : "network failure",
+      detalhe: error instanceof Error ? error.message : "network failure",
     };
   }
 
-  if (resposta.ok) {
-    return lerResultadoDoUpload(await resposta.json().catch(() => null));
+  if (response.ok) {
+    return lerResultadoDoUpload(await response.json().catch(() => null));
   }
 
-  const texto = await resposta.text().catch(() => "");
-  const corpoErro = lerCorpoDeErro(resposta.status, texto);
+  const text = await response.text().catch(() => "");
+  const bodyError = readBodyOfError(response.status, text);
 
   logger.warn("[conversoes.google] envio recusado", {
-    status: resposta.status,
-    googleStatus: corpoErro.status,
-    leadId: conversao.leadId,
+    status: response.status,
+    googleStatus: bodyError.status,
+    leadId: conversion.leadId,
   });
 
-  return classificaErro(resposta.status, corpoErro);
+  return classifyError(response.status, bodyError);
 }
 
 export const transporteGoogle: TransporteDeConversao = {
   plataforma: "google_ads",
-  enviar,
+  enviar: send,
   consultar: consultarDataManager,
 };
 
 /** Exportados para o teste vigiar as regras sem falar com a rede. */
 export const INTERNOS = {
-  formatarDataDeConversao,
-  classificaErro,
-  lerCorpoDeErro,
-  soDigitos,
+  formatarDataDeConversao: formatDateOfConversion,
+  classificaErro: classifyError,
+  lerCorpoDeErro: readBodyOfError,
+  soDigitos: onlyDigits,
 } as const;

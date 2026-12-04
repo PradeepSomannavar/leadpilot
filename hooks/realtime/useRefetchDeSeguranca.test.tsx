@@ -4,14 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useRefetchDeSeguranca } from "./useRefetchDeSeguranca";
 
-let visibilidade: DocumentVisibilityState = "visible";
+let visibility: DocumentVisibilityState = "visible";
 
-function definirVisibilidade(valor: DocumentVisibilityState) {
-  visibilidade = valor;
+function setVisibility(value: DocumentVisibilityState) {
+  visibility = value;
   document.dispatchEvent(new Event("visibilitychange"));
 }
 
-function montar(intervaloMs = 1_000) {
+function build(intervalMs = 1_000) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const refetch = vi.spyOn(qc, "refetchQueries");
   const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -23,21 +23,21 @@ function montar(intervaloMs = 1_000) {
         queryKey: ["conversas"],
         assinatura: () => "x",
         ultimaEntrega: { current: null },
-        intervaloMs,
+        intervaloMs: intervalMs,
       }),
     { wrapper },
   );
   return { hook, refetch };
 }
 
-const avancar = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
   vi.useFakeTimers();
-  visibilidade = "visible";
+  visibility = "visible";
   Object.defineProperty(document, "visibilityState", {
     configurable: true,
-    get: () => visibilidade,
+    get: () => visibility,
   });
 });
 
@@ -45,42 +45,42 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("o refetch de segurança respeita a aba oculta (issue #2235)", () => {
-  it("com a aba visível, confere a cada intervalo", async () => {
-    const { refetch } = montar();
-    await avancar(3_000);
+describe("the safety refetch respects hidden tabs (issue #2235)", () => {
+  it("checks on every interval while the tab is visible", async () => {
+    const { refetch } = build();
+    await advance(3_000);
     expect(refetch).toHaveBeenCalledTimes(3);
   });
 
-  it("⭐ com a aba OCULTA, não confere — e nada é refeito às escondidas", async () => {
-    const { refetch } = montar();
-    definirVisibilidade("hidden");
-    await avancar(10_000);
+  it("⭐ does not check a HIDDEN tab — nothing is rebuilt in hiding", async () => {
+    const { refetch } = build();
+    setVisibility("hidden");
+    await advance(10_000);
     expect(refetch, "a aba oculta voltou a refazer a página").not.toHaveBeenCalled();
   });
 
-  it("⭐ ao VOLTAR para a aba, confere imediatamente — a pausa não deixa a tela velha", async () => {
-    const { refetch } = montar();
-    definirVisibilidade("hidden");
-    await avancar(5_000);
+  it("⭐ checks immediately on RETURN to the tab — the pause does not leave a stale screen", async () => {
+    const { refetch } = build();
+    setVisibility("hidden");
+    await advance(5_000);
     expect(refetch).not.toHaveBeenCalled();
 
-    await act(async () => definirVisibilidade("visible"));
+    await act(async () => setVisibility("visible"));
     expect(refetch, "a volta à aba não disparou a conferência imediata").toHaveBeenCalledTimes(1);
 
-    await avancar(1_000);
+    await advance(1_000);
     expect(refetch).toHaveBeenCalledTimes(2);
   });
 
-  it("desmontado, nem o intervalo nem a volta conferem mais", async () => {
-    const { hook, refetch } = montar();
-    await avancar(1_000);
+  it("after unmounting neither the interval nor tab return checks again", async () => {
+    const { hook, refetch } = build();
+    await advance(1_000);
     expect(refetch).toHaveBeenCalledTimes(1);
 
     hook.unmount();
-    await avancar(5_000);
-    await act(async () => definirVisibilidade("hidden"));
-    await act(async () => definirVisibilidade("visible"));
+    await advance(5_000);
+    await act(async () => setVisibility("hidden"));
+    await act(async () => setVisibility("visible"));
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -15,19 +15,18 @@ interface Props {
   onAbrirConversa: (id: string) => void;
 }
 
-/** O telefone desta conversa caiu — e aqui está a saída. */
 export function NumeroForaDoAr({
   conversationId,
   channelSessionId,
   contactId,
   contactPhone,
-  onAbrirConversa,
+  onAbrirConversa: onOpenConversation,
 }: Props) {
   const t = useT();
-  const { data: sessoes } = useChannelSessions({ refetchInterval: 30_000 });
-  const [aberto, setAberto] = useState(false);
+  const { data: sessions } = useChannelSessions({ refetchInterval: 30_000 });
+  const [openLocal, setOpen] = useState(false);
 
-  if (!numeroForaDoArComSaida(sessoes, channelSessionId)) return null;
+  if (!numeroForaDoArComSaida(sessions, channelSessionId)) return null;
 
   return (
     <div
@@ -36,15 +35,15 @@ export function NumeroForaDoAr({
       className="flex flex-wrap items-center justify-between gap-2 border-t bg-destructive/5 px-4 py-2 text-sm"
     >
       <span className="text-destructive">{t("This conversation's number isn't connected.")}</span>
-      <Button size="sm" variant="outline" onClick={() => setAberto(true)}>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
         {t("Reply on another number")}
       </Button>
       <ReassignDialog
         conversationId={conversationId}
-        open={aberto}
-        onOpenChange={setAberto}
+        open={openLocal}
+        onOpenChange={setOpen}
         abaInicial="numero"
-        numero={{ contactId, contactPhone, channelSessionId, onAbrirConversa }}
+        numero={{ contactId, contactPhone, channelSessionId, onAbrirConversa: onOpenConversation }}
       />
     </div>
   );

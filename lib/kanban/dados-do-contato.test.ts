@@ -6,24 +6,24 @@ import { anexarDadosDoContato, type LinhaDoContatoNoQuadro } from "./dados-do-co
 
 const lead = (id: string, contact_id: string | null): Lead => ({ id, contact_id }) as Lead;
 
-const contato = (
+const contact = (
   id: string,
-  resto: Partial<LinhaDoContatoNoQuadro> = {},
+  rest: Partial<LinhaDoContatoNoQuadro> = {},
 ): LinhaDoContatoNoQuadro => ({
   id,
   phone_number: null,
   email: null,
   custom_fields: null,
   is_anonymized: false,
-  ...resto,
+  ...rest,
 });
 
-describe("anexarDadosDoContato — o que o card do funil recebe do contato", () => {
-  it("⭐ anexa telefone, e-mail e só os links válidos", () => {
+describe("anexarDadosDoContato — contact data received by pipeline cards", () => {
+  it("⭐ attaches phone, email and only valid links", () => {
     const leads = anexarDadosDoContato(
       [lead("l1", "c1")],
       [
-        contato("c1", {
+        contact("c1", {
           phone_number: "+5511999998888",
           email: "ana@exemplo.com",
           custom_fields: {
@@ -51,10 +51,10 @@ describe("anexarDadosDoContato — o que o card do funil recebe do contato", () 
     expect(json).not.toContain("cor_favorita");
   });
 
-  it("⭐ contato anonimizado (LGPD) não devolve nada, mesmo com a linha ainda preenchida", () => {
+  it("⭐ anonymized contact (LGPD) returns nothing even with populated row", () => {
     const leads = anexarDadosDoContato(
       [lead("l1", "c1")],
-      [contato("c1", { phone_number: "+5511999998888", email: "ana@exemplo.com", is_anonymized: true })],
+      [contact("c1", { phone_number: "+5511999998888", email: "ana@exemplo.com", is_anonymized: true })],
     );
 
     expect(leads[0]).not.toHaveProperty("contact_phone");
@@ -62,37 +62,37 @@ describe("anexarDadosDoContato — o que o card do funil recebe do contato", () 
     expect(leads[0]).not.toHaveProperty("contact_links");
   });
 
-  it("vazio não vira campo — o payload do quadro não engorda", () => {
-    const leads = anexarDadosDoContato([lead("l1", "c1")], [contato("c1", { email: "ana@exemplo.com" })]);
+  it("empty values do not become fields: board payload stays lean", () => {
+    const leads = anexarDadosDoContato([lead("l1", "c1")], [contact("c1", { email: "ana@exemplo.com" })]);
 
     expect(Object.keys(leads[0]!).sort()).toEqual(["contact_email", "contact_id", "id"]);
   });
 
-  it("negócio sem contato passa intacto (o mesmo objeto), ao lado de um que recebe dados", () => {
-    const semContato = lead("l1", null);
-    const comContato = lead("l2", "c1");
+  it("deal without contact remains the same object alongside an enriched one", () => {
+    const withoutContact = lead("l1", null);
+    const withContact = lead("l2", "c1");
 
     const leads = anexarDadosDoContato(
-      [semContato, comContato],
-      [contato("c1", { email: "ana@exemplo.com" })],
+      [withoutContact, withContact],
+      [contact("c1", { email: "ana@exemplo.com" })],
     );
 
-    expect(leads[0]).toBe(semContato);
+    expect(leads[0]).toBe(withoutContact);
     expect(leads[1]).toMatchObject({ id: "l2", contact_email: "ana@exemplo.com" });
   });
 
-  it("contato que ninguém tem dado a mostrar não altera a lista", () => {
+  it("contact without displayable data does not change the list", () => {
     const original = [lead("l1", "c1")];
 
-    expect(anexarDadosDoContato(original, [contato("c1")])).toBe(original);
+    expect(anexarDadosDoContato(original, [contact("c1")])).toBe(original);
   });
 
-  it("cada negócio recebe o dado do SEU contato, e dois negócios do mesmo contato recebem o mesmo", () => {
+  it("each deal gets ITS contact data; two deals with same contact get the same data", () => {
     const leads = anexarDadosDoContato(
       [lead("l1", "c1"), lead("l2", "c2"), lead("l3", "c1")],
       [
-        contato("c1", { email: "um@exemplo.com" }),
-        contato("c2", { email: "dois@exemplo.com" }),
+        contact("c1", { email: "um@exemplo.com" }),
+        contact("c2", { email: "dois@exemplo.com" }),
       ],
     );
 

@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
-# Prova da guarda de `scripts/e2e-build.sh` que recusa quando o `next` não está
-# instalado em `node_modules/.bin`.
+# Proof of custody of `scripts/e2e-build.sh` refusing
+# when `next` is not installed in `node_modules/.bin`.
 #
 #   bash tests/shell/e2e-build-recusa-sem-next.test.sh
 #
-# ## O defeito que ela mata
+# ## The defect that kills
 #
-# `bash scripts/e2e-build.sh` chamava `pnpm exec next build` direto. Sem o binário
-# instalado, a linha só esbarrava no instante da chamada — DEPOIS de o script já
-# ter anunciado `==> Buildando contra ...` —, e o que aparecia era o erro genérico
-# do `pnpm`, não uma frase dizendo qual binário falta. É a mesma classe de
-# `scripts/test-db.sh`: o instrumento ausente não se anuncia, e o que ficou na
-# tela antes dele parece ter dado certo.
+# `bash scripts/e2e-build.sh` called `pnpm exec next build` straight up.
+# Without the binary installed, the line only crashed at the time of the call —
+# AFTER the script had already announced `==> Buildando contra ...` —, and what
+# appeared was the generic `pnpm` error, not a sentence saying which binary was
+# missing. It's the same class as `scripts/test-db.sh`: the missing instrument
+# doesn't announce itself, and the one on the screen before it seems to have worked.
 #
-# ## O que está sob prova
+# ## What is under test
 #
-#   1. sem `node_modules/.bin/next`, o script RECUSA (exit 1) e recusa ANTES de
+#   1. without `node_modules/.bin/next`, the script REFUSES (exit 1) and refuses BEFORE
 #      anunciar o preparo (`==>`);
-#   2. a mensagem nomeia o binário ausente e diz o que fazer (`pnpm install`);
-#   3. CONTROLE POSITIVO: com um `next` no lugar, a guarda NÃO dispara — sem este
-#      caso, uma guarda que recusasse sempre passaria no caso 1 e quebraria o CI.
+#   2. the message names the missing binary and tells it what to do (`pnpm install`);
+#   3. POSITIVE CONTROL: With a `next` in place, the guard will NOT fire — without this
+#      case, a guard who refused would always pass the 1 case and break the CI.
 #
-# A cópia roda num diretório de mentira: é o jeito de medir "sem o binário" sem
-# mexer no `node_modules` de quem executa o teste.
+# The copy runs in a fake directory: it's the way to measure "sem o
+# binário" without touching the `node_modules` of the person running the test.
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -42,16 +42,16 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/scripts"
 cp "$RAIZ/scripts/e2e-build.sh" "$tmp/scripts/"
-# O `.env.e2e` existe para o caso 1 não poder ser confundido: o que falta ali é
-# só o binário.
+# `.env.e2e` exists so that 1 cannot be
+# confused: what is missing there is just the binary.
 printf 'NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321\nNEXT_PUBLIC_SUPABASE_ANON_KEY=probe\n' > "$tmp/.env.e2e"
 
 echo "== 1/3 · sem next instalado, recusa antes de anunciar o build"
 saida="$(env -i PATH="/usr/bin:/bin" HOME="$tmp" bash "$tmp/scripts/e2e-build.sh" 2>&1 || true)"
 codigo="$(env -i PATH="/usr/bin:/bin" HOME="$tmp" bash "$tmp/scripts/e2e-build.sh" >/dev/null 2>&1; echo $?)"
 checar "recusa com exit 1" "1" "$codigo"
-# A FRASE da guarda, não a palavra "next" solta: o erro do `pnpm` sem o binário
-# também cita "next", então procurar só o nome não distingue os dois mundos.
+# The guard phrase, not the loose word "next": the `pnpm` error without the binary
+# also mentions "next", so looking just for the name does not distinguish the two worlds.
 case "$saida" in
   *"node_modules/.bin/next"*) echo "  ok: a mensagem nomeia o binário ausente";;
   *) echo "  FALHOU: a mensagem não nomeia o binário — saída: $saida" >&2; falhas=$((falhas + 1));;
@@ -78,9 +78,9 @@ case "$saida_ok" in
     falhas=$((falhas + 1));;
   *) echo "  ok: passou da guarda";;
 esac
-# "Passou da guarda" só vale se o script ALCANÇOU o passo seguinte: o anúncio do
-# build vem antes da chamada do binário, então ele aparece em qualquer mundo em
-# que a guarda deixou passar.
+# "Passou da guarda" is only valid if the script REACHED the
+# next step: the build announcement comes before the binary
+# call, so it appears in any world where the guard missed it.
 case "$saida_ok" in
   *"==> Buildando contra"*) echo "  ok: chegou ao passo do build (o que vem depois é outro assunto)";;
   *) echo "  FALHOU: não chegou ao passo do build — saída: $saida_ok" >&2; falhas=$((falhas + 1));;

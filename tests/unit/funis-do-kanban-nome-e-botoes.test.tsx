@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FunisClient, type FunilDaLista } from "@/app/app/kanban/_client";
 
-/** A regra "Clientes pela agenda" LIGADA: sem ela o selo/botão de clientes some. */
+
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useActiveOrg: () => ({
     orgId: "org-1",
@@ -23,7 +23,7 @@ vi.mock("@/hooks/pipelines/usePipelines", () => ({
 }));
 vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({ ImportarLeads: () => null }));
 
-const PADRAO: FunilDaLista = {
+const PATTERN: FunilDaLista = {
   id: "f-padrao",
   name: "Orders",
   slug: "pedidos",
@@ -32,7 +32,7 @@ const PADRAO: FunilDaLista = {
   is_default: true,
   is_client_pipeline: true,
 };
-const SIMPLES: FunilDaLista = {
+const SIMPLE: FunilDaLista = {
   id: "f-simples",
   name: "Comercial",
   slug: "comercial",
@@ -42,132 +42,132 @@ const SIMPLES: FunilDaLista = {
   is_client_pipeline: false,
 };
 
-function comQuery(ui: ReactNode) {
+function withQuery(ui: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
 }
 
 afterEach(cleanup);
 
-function abrir(podeGerenciar = true) {
+function open(canManage = true) {
   return render(
-    comQuery(
+    withQuery(
       <FunisClient
-        funis={[PADRAO, SIMPLES]}
+        funis={[PATTERN, SIMPLE]}
         arquivados={[]}
-        podeGerenciar={podeGerenciar}
+        podeGerenciar={canManage}
         podeImportar
       />,
     ),
   );
 }
 
-/** As classes como TOKENS — "shrink-0" não pode casar por substring de engano. */
+
 const classes = (el: Element) => el.className.split(/\s+/).filter(Boolean);
 
-/** O `<li>` — o CARTÃO do funil. */
-const cartao = (id: string) => screen.getByTestId(`funil-${id}`);
 
-const linha = (id: string) =>
+const card = (id: string) => screen.getByTestId(`funil-${id}`);
+
+const row = (id: string) =>
   screen.getByTestId(`abrir-${id}`).parentElement!.parentElement!;
 
-/** A COLUNA do nome: o pai do `Link` do nome. */
-const colunaDoNome = (id: string) => screen.getByTestId(`abrir-${id}`).parentElement!;
 
-/** O GRUPO de ações: o pai do botão "Renomear" do funil. */
-const grupoDeAcoes = (id: string) => screen.getByTestId(`renomear-${id}`).parentElement!;
+const columnName = (id: string) => screen.getByTestId(`abrir-${id}`).parentElement!;
 
-const BOTOES_DE_ACAO = ["renomear", "padrao", "clientes", "arquivar"] as const;
 
-describe("linha do funil — o nome não some e os botões não vazam (#3127)", () => {
-  it("com ~900px (a classe está lá), a linha do funil PODE quebrar", () => {
-    abrir();
-    for (const id of [PADRAO.id, SIMPLES.id]) {
-      expect(classes(linha(id))).toContain("sm:flex-wrap");
-      // O empilhado do celular continua: `flex-col` na base, `sm:flex-row` acima.
-      expect(classes(linha(id))).toContain("sm:flex-row");
+const groupOfActions = (id: string) => screen.getByTestId(`renomear-${id}`).parentElement!;
+
+const BUTTONS_OF_ACTION = ["renomear", "padrao", "clientes", "arquivar"] as const;
+
+describe("funnel line — name doesn't disappear and buttons don't leak (#3127)", () => {
+  it("with ~900px (the class is there), the funnel line MAY break", () => {
+    open();
+    for (const id of [PATTERN.id, SIMPLE.id]) {
+      expect(classes(row(id))).toContain("sm:flex-wrap");
+
+      expect(classes(row(id))).toContain("sm:flex-row");
     }
   });
 
-  it("o piso da coluna do nome é o CONTEÚDO — nenhum `min-w-*` o substitui", () => {
-    abrir();
-    for (const id of [PADRAO.id, SIMPLES.id]) {
-      const coluna = classes(colunaDoNome(id));
-      expect(coluna.filter((c) => /(^|:)min-w-/.test(c)), `coluna do nome do ${id}`).toEqual([]);
-      // A coluna ainda cresce para ocupar o que sobra.
-      expect(coluna).toContain("flex-1");
+  it("the floor of the name column is the CONTENT — no `min-w-*` replaces it", () => {
+    open();
+    for (const id of [PATTERN.id, SIMPLE.id]) {
+      const column = classes(columnName(id));
+      expect(column.filter((c) => /(^|:)min-w-/.test(c)), `coluna do nome do ${id}`).toEqual([]);
+
+      expect(column).toContain("flex-1");
     }
   });
 
-  it("⭐ o grupo de ações NÃO tem `shrink-0` (a causa) e pode encolher/quebrar", () => {
-    abrir();
-    for (const id of [PADRAO.id, SIMPLES.id]) {
-      const grupo = classes(grupoDeAcoes(id));
-      expect(grupo, `grupo de ações do ${id}`).not.toContain("shrink-0");
-      // Segue podendo quebrar por dentro (vários botões → várias linhas).
-      expect(grupo).toContain("flex-wrap");
-      // E pode encolher abaixo do conteúdo (`min-w-0`), que o `shrink-0` proibia.
-      expect(grupo).toContain("min-w-0");
+  it("⭐ the stock group does NOT have `shrink-0` (the cause) and may shrink/break", () => {
+    open();
+    for (const id of [PATTERN.id, SIMPLE.id]) {
+      const group = classes(groupOfActions(id));
+      expect(group, `grupo de ações do ${id}`).not.toContain("shrink-0");
+
+      expect(group).toContain("flex-wrap");
+
+      expect(group).toContain("min-w-0");
     }
   });
 
-  it("nome e selos aparecem INTEIROS, dentro da coluna do nome", () => {
-    abrir();
+  it("name and seals appear IN ENTIRETY, within the name column", () => {
+    open();
 
-    // (a) o nome está no documento...
+
     expect(screen.getByText("Orders")).toBeTruthy();
     expect(screen.getByText("Comercial")).toBeTruthy();
-    // ...dentro da COLUNA do nome (o `Link`), que é quem ganhou o piso.
-    expect(colunaDoNome(PADRAO.id)).toContainElement(screen.getByText("Orders"));
 
-    // Os dois selos, no funil que é padrão E de clientes — inteiros no documento
-    // (o jsdom não mede se estão sobrepostos; mede-se no navegador).
-    const linhaPadrao = colunaDoNome(PADRAO.id);
-    expect(linhaPadrao).toHaveTextContent("Default");
-    expect(linhaPadrao).toHaveTextContent("Clients");
+    expect(columnName(PATTERN.id)).toContainElement(screen.getByText("Orders"));
+
+
+
+    const rowPattern = columnName(PATTERN.id);
+    expect(rowPattern).toHaveTextContent("Default");
+    expect(rowPattern).toHaveTextContent("Clients");
   });
 
-  it("os QUATRO botões de ação existem e estão DENTRO do cartão, no mesmo grupo", () => {
-    abrir();
+  it("the FOUR action buttons exist and are INSIDE the card, in the same group", () => {
+    open();
 
-    // O funil não-padrão oferece os quatro (o outro, por ser padrão, três).
-    for (const acao of BOTOES_DE_ACAO) {
-      const botao = screen.getByTestId(`${acao}-${SIMPLES.id}`);
-      // Dentro do CARTÃO (o `<li>`): nada vaza para fora dele.
-      expect(cartao(SIMPLES.id)).toContainElement(botao);
-      // E dentro do MESMO grupo de ações — o que quebra junto quando não cabe.
-      expect(grupoDeAcoes(SIMPLES.id)).toContainElement(botao);
+
+    for (const action of BUTTONS_OF_ACTION) {
+      const button = screen.getByTestId(`${action}-${SIMPLE.id}`);
+
+      expect(card(SIMPLE.id)).toContainElement(button);
+
+      expect(groupOfActions(SIMPLE.id)).toContainElement(button);
     }
-    // O padrão não oferece "Tornar padrão" — as quatro ações do outro continuam.
-    expect(screen.queryByTestId(`padrao-${PADRAO.id}`)).toBeNull();
-    for (const acao of ["renomear", "clientes", "arquivar"] as const) {
-      expect(grupoDeAcoes(PADRAO.id)).toContainElement(screen.getByTestId(`${acao}-${PADRAO.id}`));
+
+    expect(screen.queryByTestId(`padrao-${PATTERN.id}`)).toBeNull();
+    for (const action of ["renomear", "clientes", "arquivar"] as const) {
+      expect(groupOfActions(PATTERN.id)).toContainElement(screen.getByTestId(`${action}-${PATTERN.id}`));
     }
   });
 
-  it("a ordem é nome → slug → ações: o grupo fica à direita, quebra para baixo", () => {
-    abrir();
-    const filhos = Array.from(linha(SIMPLES.id).children);
-    const nome = colunaDoNome(SIMPLES.id);
-    const grupo = grupoDeAcoes(SIMPLES.id);
-    // A coluna do nome vem ANTES do grupo de ações no DOM — é o que faz o grupo
-    // ser o ÚLTIMO item da linha e, ao quebrar, descer em vez de cobrir o nome.
-    expect(filhos.indexOf(nome)).toBeLessThan(filhos.indexOf(grupo));
-    // O slug fica entre os dois.
-    const slug = filhos.find((f) => f.textContent?.startsWith("/comercial"));
+  it("the order is name → slug → actions: group is on the right, breaks down", () => {
+    open();
+    const children = Array.from(row(SIMPLE.id).children);
+    const name = columnName(SIMPLE.id);
+    const group = groupOfActions(SIMPLE.id);
+
+
+    expect(children.indexOf(name)).toBeLessThan(children.indexOf(group));
+
+    const slug = children.find((f) => f.textContent?.startsWith("/comercial"));
     expect(slug).toBeTruthy();
-    expect(filhos.indexOf(nome)).toBeLessThan(filhos.indexOf(slug!));
-    expect(filhos.indexOf(slug!)).toBeLessThan(filhos.indexOf(grupo));
+    expect(children.indexOf(name)).toBeLessThan(children.indexOf(slug!));
+    expect(children.indexOf(slug!)).toBeLessThan(children.indexOf(group));
   });
 
-  it("CONTROLE: sem permissão de gerenciar não há botão nenhum para vazar", () => {
-    // Sem este controle, "os botões estão dentro do cartão" passaria também com
-    // uma tela que não desenha botão algum — o teste estaria medindo o nada.
-    abrir(false);
-    for (const acao of BOTOES_DE_ACAO) {
-      expect(screen.queryByTestId(`${acao}-${SIMPLES.id}`)).toBeNull();
+  it("CONTROL: without permission to manage there is no button to leak", () => {
+
+
+    open(false);
+    for (const action of BUTTONS_OF_ACTION) {
+      expect(screen.queryByTestId(`${action}-${SIMPLE.id}`)).toBeNull();
     }
-    // O nome continua lá: a lista é leitura aberta, a escrita é manager+.
+
     expect(screen.getByText("Comercial")).toBeTruthy();
   });
 });

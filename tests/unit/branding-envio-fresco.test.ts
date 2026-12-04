@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const banco = vi.hoisted(() => ({ nome: "Marca antes", leituras: 0 }));
+const database = vi.hoisted(() => ({ nome: "Marca antes", leituras: 0 }));
 vi.mock("@/lib/env", () => ({ env: { APP_NAME: "Marca de piso" } }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => {
-    const consulta = {
-      abortSignal: (_sinal: AbortSignal) => consulta,
+    const query = {
+      abortSignal: (sign: AbortSignal) => query,
       maybeSingle: async () => {
-        banco.leituras += 1;
+        database.leituras += 1;
         return {
           data: {
-            app_name: banco.nome,
+            app_name: database.nome,
             logo_url: null,
             logo_path: null,
             accent_hex: null,
@@ -23,24 +23,24 @@ vi.mock("@/lib/supabase/admin", () => ({
         };
       },
     };
-    return { from: () => ({ select: () => ({ eq: () => consulta }) }) };
+    return { from: () => ({ select: () => ({ eq: () => query }) }) };
   },
 }));
 
 beforeEach(async () => {
-  banco.nome = "Marca antes";
-  banco.leituras = 0;
+  database.nome = "Marca antes";
+  database.leituras = 0;
   vi.resetModules();
   (await import("@/lib/branding/instalacao")).invalidarMarcaDaInstalacao();
 });
 
-describe("a marca do envio é lida na hora", () => {
-  it("envio vê escrita de outro processo e não lê nem substitui o memo da fachada", async () => {
-    const { marcaDaSaida } = await import("@/lib/branding/saida");
-    expect((await marcaDaSaida(null)).nome).toBe("Marca antes");
-    banco.nome = "Marca depois";
-    expect((await marcaDaSaida(null, { semMemo: true })).nome).toBe("Marca depois");
-    expect((await marcaDaSaida(null)).nome).toBe("Marca antes");
-    expect(banco.leituras).toBe(2);
+describe("the shipping mark is read immediately", () => {
+  it("sending sees writing from another process and does not read or replace the facade memo", async () => {
+    const { marcaDaSaida: brandOfOutput } = await import("@/lib/branding/saida");
+    expect((await brandOfOutput(null)).nome).toBe("Marca antes");
+    database.nome = "Marca depois";
+    expect((await brandOfOutput(null, { semMemo: true })).nome).toBe("Marca depois");
+    expect((await brandOfOutput(null)).nome).toBe("Marca antes");
+    expect(database.leituras).toBe(2);
   });
 });

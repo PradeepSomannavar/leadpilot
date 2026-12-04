@@ -1,4 +1,3 @@
-/** A IMAGEM DO CABEÇALHO de uma definição aprovada — a lógica, uma vez só. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -9,21 +8,18 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/** A revisão leva até 24h; a margem tem de caber num feriado. */
 const VALIDADE_SEGUNDOS = 7 * 24 * 60 * 60;
 
-/** Só imagem, e só os formatos que a plataforma aceita no cabeçalho. */
 const TIPOS = new Set(["image/jpeg", "image/png"]);
 const TAMANHO_MAX = 5 * 1024 * 1024;
 
-/** O handler das rotas de mídia do cabeçalho (parceiro e canal oficial). */
 export async function subirImagemDoCabecalho(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
   const authz = await requireRole("agent", { requestId, resource: "channel_templates" });
   if (!authz.ok) return authz.response;
   const { user, org } = authz;
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (text: string) => traduzir(text, user.idioma);
 
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
@@ -41,8 +37,8 @@ export async function subirImagemDoCabecalho(req: NextRequest): Promise<Response
   }
 
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const tipoReal = farejarTipo(bytes);
-  if (!tipoReal || !TIPOS.has(tipoReal)) {
+  const typeReal = farejarTipo(bytes);
+  if (!typeReal || !TIPOS.has(typeReal)) {
     if (pareceSvg(bytes)) {
       return fail(
         "unsupported_media_type",
@@ -59,28 +55,28 @@ export async function subirImagemDoCabecalho(req: NextRequest): Promise<Response
     );
   }
 
-  const ext = extensaoDe(tipoReal);
+  const ext = extensaoDe(typeReal);
   const caminho = `${org.orgId}/templates/${randomUUID()}.${ext}`;
   const admin = createAdminClient();
 
-  const { error: erroUp } = await admin.storage
+  const { error: errorUp } = await admin.storage
     .from("whatsapp-media")
-    .upload(caminho, Buffer.from(bytes), { contentType: tipoReal, upsert: false });
-  if (erroUp) {
-    logger.error("[templates/media] upload falhou", { detail: erroUp.message, requestId });
+    .upload(caminho, Buffer.from(bytes), { contentType: typeReal, upsert: false });
+  if (errorUp) {
+    logger.error("[templates/media] upload falhou", { detail: errorUp.message, requestId });
     return fail("internal_error", "Error uploading the image.", 500, { requestId });
   }
 
-  const { data: assinada, error: erroUrl } = await admin.storage
+  const { data: signed, error: errorUrl } = await admin.storage
     .from("whatsapp-media")
     .createSignedUrl(caminho, VALIDADE_SEGUNDOS);
-  if (erroUrl || !assinada?.signedUrl) {
+  if (errorUrl || !signed?.signedUrl) {
     logger.error("[templates/media] assinatura falhou", {
-      detail: erroUrl?.message ?? "sem url",
+      detail: errorUrl?.message ?? "sem url",
       requestId,
     });
     return fail("internal_error", "Error preparing the image link.", 500, { requestId });
   }
 
-  return ok({ url: assinada.signedUrl, path: caminho }, { requestId });
+  return ok({ url: signed.signedUrl, path: caminho }, { requestId });
 }

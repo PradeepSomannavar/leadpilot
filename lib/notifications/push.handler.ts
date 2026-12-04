@@ -30,10 +30,10 @@ import { rotuloDoContato, SEM_NOME } from "@/lib/contacts/rotulo-do-contato";
 export const WEB_PUSH_INBOUND_KEY = "web-push-inbound.v1";
 
 /** Corpo do aviso de mensagem a partir do evento (`body_preview` + `type`). */
-function corpoDoEvento(row: EventRow): { body: string; corpoSemPrevia: string } {
-  const previa = typeof row.payload.body_preview === "string" ? row.payload.body_preview : null;
-  const tipo = typeof row.payload.type === "string" ? row.payload.type : "text";
-  return corpoDoAvisoDeMensagem(tipo, previa);
+function bodyOfEvent(row: EventRow): { body: string; corpoSemPrevia: string } {
+  const previewLocal = typeof row.payload.body_preview === "string" ? row.payload.body_preview : null;
+  const type = typeof row.payload.type === "string" ? row.payload.type : "text";
+  return corpoDoAvisoDeMensagem(type, previewLocal);
 }
 
 async function handleInbound(row: EventRow): Promise<HandlerResult> {
@@ -51,13 +51,13 @@ async function handleInbound(row: EventRow): Promise<HandlerResult> {
   const contactId = typeof row.payload.contact_id === "string" ? row.payload.contact_id : null;
   // Decidido antes de montar o payload: conversa que a IA conduz não avisa a
   // ninguém, e então nem nome nem foto do contato precisam ser lidos.
-  const destino = await destinatariosDoInbound(row.organization_id, conversationId, contactId);
-  if (destino.tipo === "ninguem") {
+  const destination = await recipientsOfInbound(row.organization_id, conversationId, contactId);
+  if (destination.tipo === "ninguem") {
     return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "ia_conduz" };
   }
-  const { body, corpoSemPrevia } = corpoDoEvento(row);
+  const { body, corpoSemPrevia: bodyWithoutPreview } = bodyOfEvent(row);
 
-  const marca = await marcaDaSaida(row.organization_id, { semMemo: true });
+  const brand = await marcaDaSaida(row.organization_id, { semMemo: true });
   let contactName: string | null = null;
   let icon: string | null = null;
   if (contactId) {
@@ -82,8 +82,8 @@ async function handleInbound(row: EventRow): Promise<HandlerResult> {
     }
     // A cadeia CANÔNICA, e não a de dois campos remontada aqui: aquela deixava
     // passar o identificador técnico do WhatsApp — a notificação chegaria à tela …
-    const rotulo = rotuloDoContato(c);
-    contactName = rotulo === SEM_NOME ? null : rotulo;
+    const label = rotuloDoContato(c);
+    contactName = label === SEM_NOME ? null : label;
     if (c?.avatar_storage_path && !c.is_anonymized) {
       const { data: signed } = await admin.storage
         .from("whatsapp-media")
@@ -92,18 +92,18 @@ async function handleInbound(row: EventRow): Promise<HandlerResult> {
     }
   }
   const payload = montarPayloadDeInbound({
-    brand: marca.nome,
+    brand: brand.nome,
     conversationId,
     preview: body,
     contactName,
     icon,
-    corpoSemPrevia,
+    corpoSemPrevia: bodyWithoutPreview,
   });
   // Quem DEVE ser avisado (`destino`) nunca alarga quem PODE ver: nome e prévia
   // só saem para quem a RLS de `conversations` deixaria abrir a conversa.
-  const soUsuarios = destino.tipo === "restrito" ? destino.userIds : undefined;
-  const { sent } = await enviarPushAQuemVeAConversa(row.organization_id, conversationId, payload, soUsuarios);
-  const detail = soUsuarios ? `sent:${sent};restrito:${soUsuarios.length}` : `sent:${sent}`;
+  const onlyUsers = destination.tipo === "restrito" ? destination.userIds : undefined;
+  const { sent } = await enviarPushAQuemVeAConversa(row.organization_id, conversationId, payload, onlyUsers);
+  const detail = onlyUsers ? `sent:${sent};restrito:${onlyUsers.length}` : `sent:${sent}`;
   return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "ok", detail };
 }
 
@@ -111,19 +111,19 @@ async function handleInbound(row: EventRow): Promise<HandlerResult> {
  * Para quem vai o push da mensagem recebida — regra em
  * `./destinatarios-da-mensagem.ts` (responsável + admins, ninguém quando a IA …
  */
-async function destinatariosDoInbound(
+async function recipientsOfInbound(
   organizationId: string,
   conversationId: string,
   contactId: string | null,
 ): Promise<DestinatariosDaMensagem> {
   try {
-    const destino = await carregarDestinatariosDaMensagem(
+    const destination = await carregarDestinatariosDaMensagem(
       createAdminClient(),
       organizationId,
       conversationId,
       contactId,
     );
-    return destino ?? { tipo: "todos" };
+    return destination ?? { tipo: "todos" };
   } catch (err) {
     logger.warn("push_inbound_destinatarios_falhou", {
       organization_id: organizationId,
@@ -148,13 +148,13 @@ async function handleGroupInbound(row: EventRow): Promise<HandlerResult> {
   if (!conversationId) {
     return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "sem_conversa" };
   }
-  const { body, corpoSemPrevia } = corpoDoEvento(row);
-  const { idioma } = await organizacaoDoPush(createAdminClient(), row.organization_id);
+  const { body, corpoSemPrevia: bodyWithoutPreview } = bodyOfEvent(row);
+  const { idioma: language } = await organizacaoDoPush(createAdminClient(), row.organization_id);
 
   const payload: PushPayload = {
-    title: traduzir("New message in the group", idioma),
+    title: traduzir("New message in the group", language),
     body,
-    corpoSemPrevia,
+    corpoSemPrevia: bodyWithoutPreview,
     tag: `${NOTIFY_KINDS.message_inbound.tagPrefix}:${conversationId}`,
     href: `/app/inbox?id=${conversationId}`,
     tipo: "message",
@@ -164,30 +164,30 @@ async function handleGroupInbound(row: EventRow): Promise<HandlerResult> {
 }
 
 /** Os avisos da Central que pedem gente — ver `./push-dos-avisos.ts`. */
-async function handleAvisoQuePedeGente(row: EventRow): Promise<HandlerResult> {
+async function handleNoticeThatRequestsPeople(row: EventRow): Promise<HandlerResult> {
   const id = typeof row.payload.item_id === "string" ? row.payload.item_id : row.entity_id;
   if (!id) return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "sem_alvo" };
-  const aviso = await pushDoAvisoDaCentral(createAdminClient(), row.organization_id, id);
-  if (aviso === null) {
+  const notice = await pushDoAvisoDaCentral(createAdminClient(), row.organization_id, id);
+  if (notice === null) {
     return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "aviso_fora_do_celular" };
   }
   // A etapa que avisa não tem um texto só: o valor e a soma do dia vão a quem
   // VÊ o negócio, e a frase fixa a quem não vê (`./web_push.ts`, #3981).
-  if (aviso.etapa) {
+  if (notice.etapa) {
     const { sent } = await enviarPushDaEtapaAQuemVeONegocio(
       row.organization_id,
-      aviso.etapa.leadId,
-      { ampla: aviso.payload, daCarteira: aviso.etapa.daCarteira, semValor: aviso.etapa.semValor },
-      aviso.para.papelMinimo ?? PAPEL_MINIMO_DA_CENTRAL,
+      notice.etapa.leadId,
+      { ampla: notice.payload, daCarteira: notice.etapa.daCarteira, semValor: notice.etapa.semValor },
+      notice.para.papelMinimo ?? PAPEL_MINIMO_DA_CENTRAL,
     );
     return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "ok", detail: `sent:${sent}` };
   }
-  const { sent } = await enviarPushDaOrg(row.organization_id, aviso.payload, aviso.para);
+  const { sent } = await enviarPushDaOrg(row.organization_id, notice.payload, notice.para);
   // O responsável da passagem sem celular inscrito: o aviso volta ao time, porque
   // uma passagem que não chega a ninguém deixa o cliente esperando sem ninguém saber.
-  if (sent === 0 && aviso.seNinguemRecebeu) {
-    const doTime = await enviarPushDaOrg(row.organization_id, aviso.payload, aviso.seNinguemRecebeu);
-    return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "ok", detail: `sent:${doTime.sent}` };
+  if (sent === 0 && notice.seNinguemRecebeu) {
+    const ofTime = await enviarPushDaOrg(row.organization_id, notice.payload, notice.seNinguemRecebeu);
+    return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "ok", detail: `sent:${ofTime.sent}` };
   }
   return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "ok", detail: `sent:${sent}` };
 }
@@ -220,11 +220,11 @@ async function leadBits(organizationId: string, leadId: string): Promise<{
   };
 }
 
-function hrefDoLead(pipelineId: string | null): string {
+function hrefOfLead(pipelineId: string | null): string {
   return pipelineId ? `/app/pipelines/${pipelineId}` : "/app/kanban";
 }
 
-async function enviarParaUsuario(
+async function sendToUser(
   organizationId: string,
   userId: string | null,
   payload: PushPayload,
@@ -255,11 +255,11 @@ export const webPushInboundHandler: EventHandler = {
     }
     if (row.event_type === "message.received") return handleInbound(row);
     if (row.event_type === "message.group_received") return handleGroupInbound(row);
-    if (row.event_type === "central.aviso_criado") return handleAvisoQuePedeGente(row);
+    if (row.event_type === "central.aviso_criado") return handleNoticeThatRequestsPeople(row);
 
     // Os títulos saem no idioma da ORGANIZAÇÃO: ninguém está logado quando o
     // push sai. O fuso diz onde começa o "hoje" da soma dos ganhos.
-    const { idioma, fuso, visibilidade } = await organizacaoDoPush(createAdminClient(), row.organization_id);
+    const { idioma: language, fuso: timezone, visibilidade: visibility } = await organizacaoDoPush(createAdminClient(), row.organization_id);
 
     if (row.event_type === "user.mentioned") {
       const toUserId = typeof row.payload.to_user_id === "string" ? row.payload.to_user_id : null;
@@ -272,8 +272,8 @@ export const webPushInboundHandler: EventHandler = {
       if (!conversationId) {
         return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "sem_conversa" };
       }
-      const titulo = traduzir("You were mentioned", idioma);
-      const preview = typeof row.payload.body_preview === "string" ? row.payload.body_preview : titulo;
+      const title = traduzir("You were mentioned", language);
+      const preview = typeof row.payload.body_preview === "string" ? row.payload.body_preview : title;
       // Mencionado que não pode ver a conversa não recebe aviso nenhum — nem sem
       // prévia: tag e link já apontam a conversa.
       const { sent } = await enviarPushAQuemVeAConversa(
@@ -281,7 +281,7 @@ export const webPushInboundHandler: EventHandler = {
         conversationId,
         // Sem corpo sem prévia: o texto da nota é conteúdo.
         {
-          title: titulo,
+          title: title,
           body: truncar(preview),
           tag: `${NOTIFY_KINDS.mention.tagPrefix}:${conversationId}`,
           href: `/app/inbox/${conversationId}`,
@@ -299,12 +299,12 @@ export const webPushInboundHandler: EventHandler = {
       return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "sem_lead" };
     }
     const lead = await leadBits(row.organization_id, leadId);
-    const href = hrefDoLead(lead.pipelineId);
+    const href = hrefOfLead(lead.pipelineId);
 
     if (row.event_type === "lead.assigned") {
       const toUserId = typeof row.payload.to_user_id === "string" ? row.payload.to_user_id : lead.ownerUserId;
-      return enviarParaUsuario(row.organization_id, toUserId, {
-        title: traduzir("Lead assigned to you", idioma),
+      return sendToUser(row.organization_id, toUserId, {
+        title: traduzir("Lead assigned to you", language),
         body: truncar(lead.title),
         corpoSemPrevia: truncar(lead.title),
         tag: `${NOTIFY_KINDS.lead_assigned.tagPrefix}:${leadId}`,
@@ -315,45 +315,45 @@ export const webPushInboundHandler: EventHandler = {
     if (row.event_type === "lead.won") {
       // O valor do negócio no título e, no corpo, ao lado de quem ganhou,
       // quantos ganhos o dia já tem e a soma deles na mesma moeda …
-      const moeda = lead.valor?.moeda ?? null;
+      const currency = lead.valor?.moeda ?? null;
       const admin = createAdminClient();
-      const desde = inicioDoDia(new Date(), fuso);
-      const titulo = truncar(tituloComValor(traduzir("Lead won", idioma), lead.valor));
-      const corpo = (dia: string | null) => truncar(dia ? `${lead.title} · ${dia}` : lead.title);
-      const corpoSemPrevia = truncar(lead.title);
+      const since = inicioDoDia(new Date(), timezone);
+      const title = truncar(tituloComValor(traduzir("Lead won", language), lead.valor));
+      const bodyLocal = (day: string | null) => truncar(day ? `${lead.title} · ${day}` : lead.title);
+      const bodyWithoutPreview = truncar(lead.title);
       const tag = `${NOTIFY_KINDS.lead_won.tagPrefix}:${leadId}`;
 
-      const diaDaGestao = linhaDoDia(
-        traduzir("Won today: {quantidade}", idioma),
-        await ganhosDeHoje(admin, row.organization_id, moeda, desde, null),
-        moeda,
+      const dayOfManagement = linhaDoDia(
+        traduzir("Won today: {quantidade}", language),
+        await ganhosDeHoje(admin, row.organization_id, currency, since, null),
+        currency,
       );
-      const daGestao = await enviarPushDaOrg(
+      const ofManagement = await enviarPushDaOrg(
         row.organization_id,
-        { title: titulo, body: corpo(diaDaGestao), corpoSemPrevia, tag, href, tipo: "lead_won" },
+        { title: title, body: bodyLocal(dayOfManagement), corpoSemPrevia: bodyWithoutPreview, tag, href, tipo: "lead_won" },
         { papelMinimo: "manager", excetoUsuario: lead.ownerUserId ?? undefined },
       );
 
       // Negócio sem dono: não há a quem mandar o texto do dono — a gestão já
       // recebeu, e é ela quem enxerga (e atende) o negócio sem responsável.
       if (!lead.ownerUserId) {
-        return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "ok", detail: `sent:${daGestao.sent}` };
+        return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "ok", detail: `sent:${ofManagement.sent}` };
       }
-      const diaDoDono = linhaDoDia(
-        traduzir("Won today: {quantidade}", idioma),
+      const dayOfOwner = linhaDoDia(
+        traduzir("Won today: {quantidade}", language),
         await ganhosDeHoje(
           admin,
           row.organization_id,
-          moeda,
-          desde,
-          await escopoDeQuemRecebe(admin, row.organization_id, lead.ownerUserId, visibilidade),
+          currency,
+          since,
+          await escopoDeQuemRecebe(admin, row.organization_id, lead.ownerUserId, visibility),
         ),
-        moeda,
+        currency,
       );
-      const doDono = await enviarPushAoUsuario(row.organization_id, lead.ownerUserId, {
-        title: titulo,
-        body: corpo(diaDoDono),
-        corpoSemPrevia,
+      const ofOwner = await enviarPushAoUsuario(row.organization_id, lead.ownerUserId, {
+        title: title,
+        body: bodyLocal(dayOfOwner),
+        corpoSemPrevia: bodyWithoutPreview,
         tag,
         href,
         tipo: "lead_won",
@@ -361,11 +361,11 @@ export const webPushInboundHandler: EventHandler = {
       return {
         consumer_key: WEB_PUSH_INBOUND_KEY,
         status: "ok",
-        detail: `sent:${daGestao.sent + doDono.sent};gestao:${daGestao.sent}`,
+        detail: `sent:${ofManagement.sent + ofOwner.sent};gestao:${ofManagement.sent}`,
       };
     }
-    return enviarParaUsuario(row.organization_id, lead.ownerUserId, {
-      title: traduzir("Lead lost", idioma),
+    return sendToUser(row.organization_id, lead.ownerUserId, {
+      title: traduzir("Lead lost", language),
       body: truncar(lead.title),
       corpoSemPrevia: truncar(lead.title),
       tag: `${NOTIFY_KINDS.lead_lost.tagPrefix}:${leadId}`,

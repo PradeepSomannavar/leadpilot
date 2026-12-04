@@ -3,80 +3,77 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FlowNode } from "./graph-schema";
 import type { NomesDeValor } from "./vocabulario";
 
-/** As etapas que um grafo cita — regras de condição e destino de `move_lead` —, lidas do banco. */
+
 export interface EtapaCitada {
-  /** «Etapa · Funil»: todo funil nasce com «Novo / Em andamento / Ganho / Perdido», e o nome sozinho não identifica a etapa. */
+
   nome: string;
   arquivada: boolean;
-  /** `crm_stages.is_lost` — a etapa fecha o negócio como perda e exige motivo. */
+
   isPerda: boolean;
-  /** `crm_pipelines.settings` cru do funil da etapa — o vocabulário de motivos extras. */
+
   settingsDoFunil: unknown;
 }
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Os `stage_id` citados, sem repetição. Nome digitado à mão (fluxo antigo) não é consultável e fica de fora. */
+
 export function idsDeEtapaCitados(nodes: readonly FlowNode[]): string[] {
   const ids = new Set<string>();
   for (const node of nodes) {
-    // #2065: o publish confere o destino do `move_lead` (`conferirEtapaDestino`)
-    // contra estas mesmas etapas; fora daqui, o destino lê como etapa apagada.
+
+
     if (node.type === "move_lead") {
       if (UUID_RX.test(node.config.stage_id.trim())) ids.add(node.config.stage_id.trim());
       continue;
     }
     if (node.type !== "condition") continue;
     for (const check of node.config.checks) {
-      const valor = String(check.value).trim();
-      if (check.field === "lead_stage" && UUID_RX.test(valor)) ids.add(valor);
+      const valueLocal = String(check.value).trim();
+      if (check.field === "lead_stage" && UUID_RX.test(valueLocal)) ids.add(valueLocal);
     }
   }
   return [...ids];
 }
 
-type Linha = { id: string; name: string; is_archived: boolean; is_lost: boolean | null; crm_pipelines: { name: string; settings: unknown } | { name: string; settings?: unknown }[] | null };
+type Row = { id: string; name: string; is_archived: boolean; is_lost: boolean | null; crm_pipelines: { name: string; settings: unknown } | { name: string; settings?: unknown }[] | null };
 
 export async function carregaEtapasCitadas(
   client: SupabaseClient,
   orgId: string,
   nodes: readonly FlowNode[],
 ): Promise<{ ok: true; etapas: Map<string, EtapaCitada> } | { ok: false; mensagem: string }> {
-  const etapas = new Map<string, EtapaCitada>();
+  const stages = new Map<string, EtapaCitada>();
   const ids = idsDeEtapaCitados(nodes);
-  if (ids.length === 0) return { ok: true, etapas };
+  if (ids.length === 0) return { ok: true, etapas: stages };
 
   const { data, error } = await client
     .from("crm_stages")
     .select("id, name, is_archived, is_lost, crm_pipelines(name, settings)")
     .eq("organization_id", orgId)
     .in("id", ids);
-  // Erro NÃO vira mapa vazio: vazio leria como "nenhuma dessas etapas existe" e
-  // o publish recusaria um fluxo certo dizendo que a etapa foi apagada.
+
+
   if (error) return { ok: false, mensagem: error.message };
 
-  for (const linha of (data ?? []) as Linha[]) {
-    const funil = Array.isArray(linha.crm_pipelines) ? linha.crm_pipelines[0] : linha.crm_pipelines;
-    etapas.set(linha.id, {
-      nome: funil?.name ? `${linha.name} · ${funil.name}` : linha.name,
-      arquivada: linha.is_archived,
-      isPerda: linha.is_lost === true,
-      settingsDoFunil: (funil as { settings?: unknown } | undefined)?.settings ?? null,
+  for (const row of (data ?? []) as Row[]) {
+    const pipeline = Array.isArray(row.crm_pipelines) ? row.crm_pipelines[0] : row.crm_pipelines;
+    stages.set(row.id, {
+      nome: pipeline?.name ? `${row.name} · ${pipeline.name}` : row.name,
+      arquivada: row.is_archived,
+      isPerda: row.is_lost === true,
+      settingsDoFunil: (pipeline as { settings?: unknown } | undefined)?.settings ?? null,
     });
   }
-  return { ok: true, etapas };
+  return { ok: true, etapas: stages };
 }
 
-/**
- * O funil que as etapas citadas pelo grafo compartilham — `null` quando o grafo
- * não cita etapa nenhuma, ou cita etapas de funis DIFERENTES.
- */
-export function funilUnicoDasEtapas(funis: unknown): string | null {
-  if (!Array.isArray(funis)) return null;
-  const distintos = new Set(funis.filter((f): f is string => typeof f === "string" && f !== ""));
-  return distintos.size === 1 ? [...distintos][0]! : null;
+
+export function funilUnicoDasEtapas(pipelines: unknown): string | null {
+  if (!Array.isArray(pipelines)) return null;
+  const distinct = new Set(pipelines.filter((f): f is string => typeof f === "string" && f !== ""));
+  return distinct.size === 1 ? [...distinct][0]! : null;
 }
 
-export function nomesDasEtapas(etapas: ReadonlyMap<string, EtapaCitada>): NomesDeValor {
-  return { etapa: (id) => etapas.get(id)?.nome ?? null };
+export function nomesDasEtapas(stagesLocal: ReadonlyMap<string, EtapaCitada>): NomesDeValor {
+  return { etapa: (id) => stagesLocal.get(id)?.nome ?? null };
 }

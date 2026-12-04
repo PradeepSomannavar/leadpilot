@@ -5,43 +5,43 @@ import type { DbErrorLike } from "@/lib/channels/archived";
 import { PROVIDERS_DE_MENSAGEM, capabilitiesOf } from "@/lib/channels/capabilities";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 
-type Resposta = { data: Record<string, unknown>[] | null; error: DbErrorLike | null };
+type Answer = { data: Record<string, unknown>[] | null; error: DbErrorLike | null };
 
 interface Builder {
-  select(colunas: string): Builder;
-  eq(coluna: string, valor: string): Builder;
-  is(coluna: string, valor: null): Builder;
-  in(coluna: string, valores: readonly string[]): Builder;
-  order(coluna: string, opts: { ascending: boolean }): Builder;
-  then(resolve: (v: Resposta) => unknown): Promise<unknown>;
+  select(columns: string): Builder;
+  eq(column: string, value: string): Builder;
+  is(column: string, value: null): Builder;
+  in(column: string, values: readonly string[]): Builder;
+  order(column: string, opts: { ascending: boolean }): Builder;
+  then(resolves: (v: Answer) => unknown): Promise<unknown>;
 }
 
-function fakeDb(resposta: Resposta) {
-  const colunasPedidas: string[] = [];
+function fakeDb(answer: Answer) {
+  const columnsRequests: string[] = [];
   const build = (): Builder => {
     const b: Builder = {
-      select(colunas) {
-        colunasPedidas.push(colunas);
+      select(columns) {
+        columnsRequests.push(columns);
         return b;
       },
       eq: () => b,
       is: () => b,
       in: () => b,
       order: () => b,
-      then(resolve) {
-        return Promise.resolve(resposta).then(resolve);
+      then(resolves) {
+        return Promise.resolve(answer).then(resolves);
       },
     };
     return b;
   };
   return {
     db: { from: () => build() } as unknown as SupabaseClient,
-    colunasPedidas,
+    colunasPedidas: columnsRequests,
   };
 }
 
-/** Uma linha por provedor de mensagem — a lista vem do módulo, não daqui. */
-const LINHAS = PROVIDERS_DE_MENSAGEM.map((provider, i) => ({
+
+const ROWS = PROVIDERS_DE_MENSAGEM.map((provider, i) => ({
   id: `00000000-0000-4000-8000-00000000000${i}`,
   display_name: `Canal ${i}`,
   status: "WORKING",
@@ -50,42 +50,42 @@ const LINHAS = PROVIDERS_DE_MENSAGEM.map((provider, i) => ({
   provider,
 }));
 
-describe("listSelectableChannels — a capacidade de mandar texto livre", () => {
-  it("responde por CAPACIDADE, para todo provedor de mensagem, sem exceção escrita à mão", async () => {
-    const { db } = fakeDb({ data: LINHAS, error: null });
-    const canais = await listSelectableChannels(db, "org-1");
+describe("listSelectableChannels — the ability to send free text", () => {
+  it("responds by CAPACITY, for every message provider, without exception handwritten", async () => {
+    const { db } = fakeDb({ data: ROWS, error: null });
+    const channels = await listSelectableChannels(db, "org-1");
 
-    expect(canais).toHaveLength(LINHAS.length);
+    expect(channels).toHaveLength(ROWS.length);
     for (const [i, provider] of PROVIDERS_DE_MENSAGEM.entries()) {
-      expect(canais[i]?.aceitaMensagemLivre).toBe(capabilitiesOf(provider).freeformOutsideWindow);
+      expect(channels[i]?.aceitaMensagemLivre).toBe(capabilitiesOf(provider).freeformOutsideWindow);
     }
-    // A matriz precisa DISTINGUIR: se todos respondessem igual, o teste acima
-    // ficaria verde com a projeção cravando uma constante.
-    const respostas = new Set(canais.map((c) => c.aceitaMensagemLivre));
-    expect(respostas.size).toBe(2);
+
+
+    const responses = new Set(channels.map((c) => c.aceitaMensagemLivre));
+    expect(responses.size).toBe(2);
   });
 
-  it("a consulta pede a coluna do provedor — sem ela a projeção seria um chute", async () => {
-    const { db, colunasPedidas } = fakeDb({ data: LINHAS, error: null });
+  it("the query asks for the provider's column — without it the projection would be a guess", async () => {
+    const { db, colunasPedidas: columnsRequests } = fakeDb({ data: ROWS, error: null });
     await listSelectableChannels(db, "org-1");
-    expect(colunasPedidas[0]).toContain("provider");
+    expect(columnsRequests[0]).toContain("provider");
   });
 
-  it("o DTO NÃO expõe o provedor — a tela recebe a capacidade, nunca o nome", async () => {
-    const { db } = fakeDb({ data: LINHAS, error: null });
-    const canais = await listSelectableChannels(db, "org-1");
-    for (const canal of canais) {
-      expect(Object.hasOwn(canal, "provider")).toBe(false);
+  it("DTO does NOT expose the provider — the screen receives the capability, never the name", async () => {
+    const { db } = fakeDb({ data: ROWS, error: null });
+    const channels = await listSelectableChannels(db, "org-1");
+    for (const channel of channels) {
+      expect(Object.hasOwn(channel, "provider")).toBe(false);
     }
   });
 
-  it("provedor que esta imagem não conhece responde `false` em vez de derrubar o seletor", async () => {
+  it("provider this image doesn't know responds `false` instead of dropping the selector", async () => {
     const { db } = fakeDb({
-      data: [{ ...LINHAS[0], provider: "provedor_do_futuro" }],
+      data: [{ ...ROWS[0], provider: "provedor_do_futuro" }],
       error: null,
     });
-    const canais = await listSelectableChannels(db, "org-1");
-    expect(canais).toHaveLength(1);
-    expect(canais[0]?.aceitaMensagemLivre).toBe(false);
+    const channels = await listSelectableChannels(db, "org-1");
+    expect(channels).toHaveLength(1);
+    expect(channels[0]?.aceitaMensagemLivre).toBe(false);
   });
 });

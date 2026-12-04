@@ -5,12 +5,12 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
 const TOKEN = "123456789:AAH-token-de-prova-local";
 
 const h = vi.hoisted(() => ({
   escritas: [] as string[],
-  audit: vi.fn(async (_e: unknown) => undefined),
+  audit: vi.fn(async (e: unknown) => undefined),
 }));
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
@@ -27,11 +27,11 @@ vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/channels/health", () => ({ resolverSaudeDaConexaoRemovida: vi.fn(async () => "sem_mudanca") }));
 vi.mock("@/lib/channels/central-de-pausa", () => ({ sincronizarAvisoDePausa: vi.fn(async () => undefined) }));
 vi.mock("@/lib/webhooks/secrets", () => ({
-  encryptWebhookSecret: async (_a: unknown, texto: string) => `enc:${texto}`,
-  decryptWebhookSecret: async (_a: unknown, cifrado: string) => cifrado.replace(/^enc:/, ""),
+  encryptWebhookSecret: async (_a: unknown, text: string) => `enc:${text}`,
+  decryptWebhookSecret: async (_a: unknown, encrypted: string) => encrypted.replace(/^enc:/, ""),
 }));
-// Admin: as contagens do impacto voltam zero (canal virgem → hard delete) e a
-// leitura da credencial devolve o token cifrado do robô.
+
+
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from() {
@@ -62,7 +62,7 @@ vi.mock("@/lib/supabase/server", () => ({
         delete: () => ((op = "delete"), q),
         maybeSingle: async () => ({
           data: {
-            id: CANAL,
+            id: CHANNEL,
             provider: "telegram",
             waha_session_name: null,
             display_name: "Acme",
@@ -83,75 +83,75 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-const recebidos: { caminho: string; corpo: Record<string, unknown> }[] = [];
-let fornecedorFalha = false;
-let servidor: Server;
+const received: { caminho: string; corpo: Record<string, unknown> }[] = [];
+let providerFailure = false;
+let server: Server;
 
-async function lerCorpo(req: IncomingMessage): Promise<Record<string, unknown>> {
+async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   let bruto = "";
-  for await (const parte of req) bruto += String(parte);
+  for await (const part of req) bruto += String(part);
   return bruto ? (JSON.parse(bruto) as Record<string, unknown>) : {};
 }
 
 beforeAll(async () => {
-  servidor = createServer(async (req, res) => {
-    const caminho = req.url ?? "";
-    recebidos.push({ caminho, corpo: await lerCorpo(req) });
-    const ok = caminho.endsWith("/deleteWebhook") && !fornecedorFalha;
+  server = createServer(async (req, res) => {
+    const path = req.url ?? "";
+    received.push({ caminho: path, corpo: await readBody(req) });
+    const ok = path.endsWith("/deleteWebhook") && !providerFailure;
     res.writeHead(ok ? 200 : 500, { "content-type": "application/json" });
     res.end(JSON.stringify(ok ? { ok: true, result: true } : { ok: false, error_code: 500, description: "Internal" }));
   });
-  await new Promise<void>((pronto) => servidor.listen(0, "127.0.0.1", pronto));
-  const { port } = servidor.address() as AddressInfo;
+  await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+  const { port } = server.address() as AddressInfo;
   process.env.TELEGRAM_API_BASE_URL = `http://127.0.0.1:${port}`;
 });
 
 afterAll(async () => {
   delete process.env.TELEGRAM_API_BASE_URL;
-  await new Promise<void>((fim) => servidor.close(() => fim()));
+  await new Promise<void>((end) => server.close(() => end()));
 });
 
 beforeEach(() => {
-  recebidos.length = 0;
+  received.length = 0;
   h.escritas = [];
   h.audit.mockClear();
-  fornecedorFalha = false;
+  providerFailure = false;
 });
 
 const { DELETE } = await import("@/app/api/v1/channel-sessions/[id]/route");
 const { BOT_CHANNEL_PROVIDER } = await import("@/lib/channels/bot/connect");
 
-async function excluir(): Promise<Response> {
-  return DELETE(new NextRequest(`https://crm.test/api/v1/channel-sessions/${CANAL}`, { method: "DELETE" }), {
-    params: Promise.resolve({ id: CANAL }),
+async function deleteValue(): Promise<Response> {
+  return DELETE(new NextRequest(`https://crm.test/api/v1/channel-sessions/${CHANNEL}`, { method: "DELETE" }), {
+    params: Promise.resolve({ id: CHANNEL }),
   });
 }
 
-function metadataDaAuditoria(): Record<string, unknown> {
+function metadataOfAudit(): Record<string, unknown> {
   expect(h.audit).toHaveBeenCalledTimes(1);
   return (h.audit.mock.calls[0]![0] as { metadata: Record<string, unknown> }).metadata;
 }
 
-describe("excluir a conexão do robô", () => {
-  it("o provider do dublê é o do robô (senão o teste exercitaria outro ramo)", () => {
+describe("delete robot connection", () => {
+  it("the stunt provider is the robot's provider (otherwise the test would exercise another branch)", () => {
     expect(BOT_CHANNEL_PROVIDER).toBe("telegram");
   });
 
-  it("chama deleteWebhook no fornecedor, com o token no caminho, e a exclusão acontece", async () => {
-    const r = await excluir();
+  it("calls deleteWebhook on the provider, with the token in the path, and the deletion happens", async () => {
+    const r = await deleteValue();
     expect(r.status).toBe(200);
-    expect(recebidos.map((x) => x.caminho)).toEqual([`/bot${TOKEN}/deleteWebhook`]);
-    expect(recebidos[0]!.corpo).toEqual({ drop_pending_updates: false });
+    expect(received.map((x) => x.caminho)).toEqual([`/bot${TOKEN}/deleteWebhook`]);
+    expect(received[0]!.corpo).toEqual({ drop_pending_updates: false });
     expect(h.escritas).toEqual(["delete"]);
-    expect(metadataDaAuditoria()).toMatchObject({ provider: "telegram", robo: "desfeito" });
+    expect(metadataOfAudit()).toMatchObject({ provider: "telegram", robo: "desfeito" });
   });
 
-  it("fornecedor falha: a exclusão segue e a auditoria registra robo: 'falhou'", async () => {
-    fornecedorFalha = true;
-    const r = await excluir();
+  it("supplier fails: deletion follows and audit records robo: 'failed'", async () => {
+    providerFailure = true;
+    const r = await deleteValue();
     expect(r.status).toBe(200);
-    expect(recebidos.map((x) => x.caminho)).toEqual([`/bot${TOKEN}/deleteWebhook`]);
+    expect(received.map((x) => x.caminho)).toEqual([`/bot${TOKEN}/deleteWebhook`]);
     expect(h.escritas).toEqual(["delete"]);
-    expect(metadataDaAuditoria()).toMatchObject({ robo: "falhou" });
+    expect(metadataOfAudit()).toMatchObject({ robo: "falhou" });
   });
 });

@@ -5,28 +5,28 @@ import type { Logger } from "@/lib/agent-engine/obs/logger";
 
 import { sincronizarAvisoDoDrain, TITULO_DRAIN_PARADO } from "./vigilancia-do-drain";
 
-function fakePool(erro?: Error) {
-  const consultas: Array<{ sql: string; params: unknown[] }> = [];
+function fakePool(error?: Error) {
+  const queries: Array<{ sql: string; params: unknown[] }> = [];
   const pool = {
     async query(sql: string, params?: unknown[]) {
-      if (erro) throw erro;
-      consultas.push({ sql, params: params ?? [] });
+      if (error) throw error;
+      queries.push({ sql, params: params ?? [] });
       return { rows: [] };
     },
   } as unknown as pg.Pool;
-  return { pool, consultas };
+  return { pool, consultas: queries };
 }
 
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as unknown as Logger;
 
-describe("aviso do laço do drain — feedback visível (#2505)", () => {
-  it("parado: abre por organização faltante numa instrução só, com dedupe por título", async () => {
-    const { pool, consultas } = fakePool();
+describe("drain-loop notification: visible feedback (#2505)", () => {
+  it("stopped: opens for each missing organization in one statement, deduplicating by title", async () => {
+    const { pool, consultas: queries } = fakePool();
 
     await sincronizarAvisoDoDrain(pool, "parado", log);
 
-    expect(consultas).toHaveLength(1);
-    const { sql, params } = consultas[0]!;
+    expect(queries).toHaveLength(1);
+    const { sql, params } = queries[0]!;
     expect(sql).toContain("insert into agent_inbox_items");
     expect(sql, "sem o `not exists` o reaper abriria um aviso por tique").toContain("not exists");
     expect(sql).toContain("'other'");
@@ -38,18 +38,18 @@ describe("aviso do laço do drain — feedback visível (#2505)", () => {
     ]);
   });
 
-  it("saudável: resolve o episódio (status resolved + resolved_at)", async () => {
-    const { pool, consultas } = fakePool();
+  it("healthy: resolves the episode (status resolved + resolved_at)", async () => {
+    const { pool, consultas: queries } = fakePool();
 
     await sincronizarAvisoDoDrain(pool, "saudavel", log);
 
-    expect(consultas).toHaveLength(1);
-    expect(consultas[0]!.sql).toContain("set status = 'resolved', resolved_at = now()");
-    expect(consultas[0]!.sql).toContain("kind = 'other' and title = $1 and status = 'open'");
-    expect(consultas[0]!.params).toEqual([TITULO_DRAIN_PARADO]);
+    expect(queries).toHaveLength(1);
+    expect(queries[0]!.sql).toContain("set status = 'resolved', resolved_at = now()");
+    expect(queries[0]!.sql).toContain("kind = 'other' and title = $1 and status = 'open'");
+    expect(queries[0]!.params).toEqual([TITULO_DRAIN_PARADO]);
   });
 
-  it("Central fora do ar vira `warn`, nunca `error`, e nunca lança", async () => {
+  it("Central downtime becomes `warn`, never `error`, and never throws", async () => {
     const { pool } = fakePool(new Error("fetch failed"));
     const l = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
@@ -64,7 +64,7 @@ describe("aviso do laço do drain — feedback visível (#2505)", () => {
     );
   });
 
-  it("a resolução falha como `warn` — o worker não cai por causa do aviso", async () => {
+  it("resolution failure is a `warn`: the notification cannot crash the worker", async () => {
     const { pool } = fakePool(new Error("fetch failed"));
     const l = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 

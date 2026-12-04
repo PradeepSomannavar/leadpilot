@@ -14,17 +14,17 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-const banco = vi.hoisted(() => ({
+const database = vi.hoisted(() => ({
   lista: {} as Record<string, unknown[]>,
   unica: {} as Record<string, unknown>,
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    from: (tabela: string) => {
+    from: (table: string) => {
       const chain: Record<string, unknown> = {
-        maybeSingle: async () => ({ data: banco.unica[tabela] ?? null, error: null }),
-        then: (ok: (v: unknown) => unknown, erro: (e: unknown) => unknown) =>
-          Promise.resolve({ data: banco.lista[tabela] ?? [], error: null }).then(ok, erro),
+        maybeSingle: async () => ({ data: database.unica[table] ?? null, error: null }),
+        then: (ok: (v: unknown) => unknown, error: (e: unknown) => unknown) =>
+          Promise.resolve({ data: database.lista[table] ?? [], error: null }).then(ok, error),
       };
       for (const m of ["select", "eq", "is", "not", "order", "limit"]) chain[m] = () => chain;
       return chain;
@@ -45,87 +45,87 @@ const m = (model_id: string, input: number, output: number): ModeloDoCatalogoEco
   supports_embedding: false,
 });
 
-// Preços do catálogo curado do baseline (centavos por milhão).
-const CATALOGO = [
+
+const CATALOG = [
   m("gpt-5.6-terra", 200, 1200),
   m("gpt-5-mini", 150, 600),
   m("gpt-5.6-luna", 20, 120),
   m("gpt-5.4-nano", 20, 125),
 ];
 
-const SO_O_MINI = ["gpt-5.6-terra", "gpt-5-mini"];
+const ONLY_MINI = ["gpt-5.6-terra", "gpt-5-mini"];
 
-// O cenário só existe enquanto o mini estiver fora da tabela do motor. Se um
-// dia ele ganhar preço, este caso tem de mudar de modelo — e o diz aqui.
-it("premissa: o motor cobra o terra e não cobra o gpt-5-mini", () => {
+
+
+it("premise: the engine charges the ground and does not charge the gpt-5-mini", () => {
   expect(precoDoModelo("gpt-5.6-terra")).toBeDefined();
   expect(precoDoModelo("gpt-5-mini")).toBeUndefined();
 });
 
-describe("escolherModeloEconomico com temPrecoNoMotor", () => {
-  it("não escolhe candidato sem preço no motor quando o atual tem — fica no de antes", () => {
-    expect(escolherModeloEconomico(CATALOGO, "openai", "gpt-5.6-terra", SO_O_MINI, temPrecoNoMotor)).toBeNull();
+describe("chooseModeloEconomico with temPrecoNoEngine", () => {
+  it("Don’t choose a candidate without a price on the engine when the current one has one — stay with the one from before", () => {
+    expect(escolherModeloEconomico(CATALOG, "openai", "gpt-5.6-terra", ONLY_MINI, temPrecoNoMotor)).toBeNull();
   });
 
-  it("escolhe o mais barato ENTRE os que o motor cobra, mesmo havendo um mais barato sem preço", () => {
-    // Um id fictício, mais barato que o nano no catálogo e fora da tabela do motor.
-    const comFantasma = [...CATALOGO, m("gpt-fantasma", 10, 40)];
+  it("choose the cheapest AMONG those charged by the engine, even if there is a cheaper one with no price", () => {
+
+    const withFantasma = [...CATALOG, m("gpt-fantasma", 10, 40)];
     expect(
       escolherModeloEconomico(
-        comFantasma,
+        withFantasma,
         "openai",
         "gpt-5.6-terra",
-        [...SO_O_MINI, "gpt-5.4-nano", "gpt-fantasma"],
+        [...ONLY_MINI, "gpt-5.4-nano", "gpt-fantasma"],
         temPrecoNoMotor,
       ),
     ).toBe("gpt-5.4-nano");
   });
 
-  it("atual sem preço no motor: a restrição não se aplica (o custo já era null)", () => {
-    const comAtualSemPreco = [...CATALOGO, m("gpt-5-sem-tabela", 300, 1500)];
+  it("current no price on the engine: the restriction does not apply (the cost was already null)", () => {
+    const withCurrentWithoutPrice = [...CATALOG, m("gpt-5-sem-tabela", 300, 1500)];
     expect(
-      escolherModeloEconomico(comAtualSemPreco, "openai", "gpt-5-sem-tabela", ["gpt-5-sem-tabela", "gpt-5-mini"], temPrecoNoMotor),
+      escolherModeloEconomico(withCurrentWithoutPrice, "openai", "gpt-5-sem-tabela", ["gpt-5-sem-tabela", "gpt-5-mini"], temPrecoNoMotor),
     ).toBe("gpt-5-mini");
   });
 });
 
-async function modeloDoSeam(habilitados: readonly string[]): Promise<string | null> {
-  const query = vi.fn(async (sql: string) => (sql.includes("from ai_models") ? { rows: CATALOGO } : { rows: [] }));
+async function templateSeam(enabled: readonly string[]): Promise<string | null> {
+  const query = vi.fn(async (sql: string) => (sql.includes("from ai_models") ? { rows: CATALOG } : { rows: [] }));
   const d = await decidirParaOSeam({ query } as never, {
     organizationId: ORG,
     purpose: "stage_classifier",
     modeloDoCallSite: undefined,
     overrideDoAgente: null,
     padraoDaOrganizacao: { provider: "openai", defaultModel: "gpt-5.6-terra" },
-    modelosHabilitados: habilitados,
+    modelosHabilitados: enabled,
   });
   return d.modelId;
 }
 
-async function modeloDaTela(habilitados: readonly string[]): Promise<string | null> {
-  banco.lista.ai_models = CATALOGO.map((c) => ({
+async function templateOfScreen(enabled: readonly string[]): Promise<string | null> {
+  database.lista.ai_models = CATALOG.map((c) => ({
     ...c,
     display_name: c.model_id,
     supports_vision: false,
     context_window: null,
   }));
-  banco.unica.organizations = {
-    settings: { llm: { provider: "openai", default_model: "gpt-5.6-terra", enabled_models: habilitados } },
+  database.unica.organizations = {
+    settings: { llm: { provider: "openai", default_model: "gpt-5.6-terra", enabled_models: enabled } },
   };
-  const res = await GET();
-  expect(res.status).toBe(200);
-  const { data } = (await res.json()) as { data: { pontos: { id: string; efetivo: { modelId: string | null } }[] } };
-  const ponto = data.pontos.find((p) => p.id === "stage_classifier");
-  expect(ponto, "stage_classifier sumiu do painel").toBeDefined();
-  return ponto!.efetivo.modelId;
+  const response = await GET();
+  expect(response.status).toBe(200);
+  const { data } = (await response.json()) as { data: { pontos: { id: string; efetivo: { modelId: string | null } }[] } };
+  const point = data.pontos.find((p) => p.id === "stage_classifier");
+  expect(point, "stage_classifier sumiu do painel").toBeDefined();
+  return point!.efetivo.modelId;
 }
 
-describe("a tela e o seam concordam", () => {
+describe("screen and seam agree", () => {
   beforeEach(() => {
     esquecerCatalogoEconomico();
-    banco.lista = {};
-    banco.unica = {};
-    // O knob do ponto vence o econômico; um `.env.local` com ele mediria a máquina.
+    database.lista = {};
+    database.unica = {};
+
     vi.stubEnv("STAGE_CLASSIFIER_MODEL", "");
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
@@ -134,26 +134,26 @@ describe("a tela e o seam concordam", () => {
     } as unknown as Awaited<ReturnType<typeof requireRole>>);
   });
 
-  it("só o gpt-5-mini habilitado além do terra: os dois ficam no terra", async () => {
-    expect(await modeloDoSeam(SO_O_MINI)).toBe("gpt-5.6-terra");
-    expect(await modeloDaTela(SO_O_MINI)).toBe("gpt-5.6-terra");
+  it("only gpt-5-mini enabled in addition to ground: both are on ground", async () => {
+    expect(await templateSeam(ONLY_MINI)).toBe("gpt-5.6-terra");
+    expect(await templateOfScreen(ONLY_MINI)).toBe("gpt-5.6-terra");
   });
 
-  it("controle: com o nano habilitado, os dois descem para o nano", async () => {
-    const comNano = [...SO_O_MINI, "gpt-5.4-nano"];
-    expect(await modeloDoSeam(comNano)).toBe("gpt-5.4-nano");
-    expect(await modeloDaTela(comNano)).toBe("gpt-5.4-nano");
+  it("control: with the nano enabled, the two descend to the nano", async () => {
+    const withNano = [...ONLY_MINI, "gpt-5.4-nano"];
+    expect(await templateSeam(withNano)).toBe("gpt-5.4-nano");
+    expect(await templateOfScreen(withNano)).toBe("gpt-5.4-nano");
   });
 });
 
-describe("a linha de erro do econômico só afirma o que já é verdade ao ser gravada", () => {
-  // Ela é carimbada ANTES de a reserva rodar: se a reserva também cair, "nada
-  // se perdeu" seria falso numa linha que ninguém reescreve.
-  const texto = EXPLICACAO_DA_ORIGEM.economico_coberto_pela_reserva;
+describe("the economic error line only states what is already true when recorded", () => {
 
-  it("não promete o desfecho da reserva", () => {
-    expect(texto).not.toMatch(/nada se perdeu/i);
-    expect(texto).toMatch(/The cheaper model didn't respond; the call was repeated with the previous model, and the result of that retry appears on its own line\./);
+
+  const text = EXPLICACAO_DA_ORIGEM.economico_coberto_pela_reserva;
+
+  it("does not promise the outcome of the reservation", () => {
+    expect(text).not.toMatch(/nada se perdeu/i);
+    expect(text).toMatch(/The cheaper model didn't respond; the call was repeated with the previous model, and the result of that retry appears on its own line\./);
   });
 
 });

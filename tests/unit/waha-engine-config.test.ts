@@ -8,23 +8,23 @@ describe("WAHA engine config (self-host)", () => {
   for (const file of COMPOSE_FILES) {
     const content = readFileSync(path.resolve(__dirname, "../../", file), "utf8");
 
-    it(`${file}: usa WHATSAPP_DEFAULT_ENGINE (nome que o WAHA lê)`, () => {
+    it(`${file}: uses WHATSAPP_DEFAULT_ENGINE (name that WAHA reads)`, () => {
       expect(content).toMatch(/WHATSAPP_DEFAULT_ENGINE:/);
     });
 
-    it(`${file}: NÃO usa WAHA_DEFAULT_ENGINE (nome errado → cai no WEBJS)`, () => {
-      // ignora comentários que mencionam o nome errado ao explicá-lo
+    it(`${file}: DOES NOT use WAHA_DEFAULT_ENGINE (wrong name → appears on WEBJS)`, () => {
+
       const activeLines = content
         .split("\n")
         .filter((l) => !l.trim().startsWith("#"));
       expect(activeLines.join("\n")).not.toMatch(/WAHA_DEFAULT_ENGINE:/);
     });
 
-    it(`${file}: default da engine é NOWEB (estável, sem browser)`, () => {
+    it(`${file}: engine default is NOWEB (stable, without browser)`, () => {
       expect(content).toMatch(/WHATSAPP_DEFAULT_ENGINE:\s*(\$\{WHATSAPP_DEFAULT_ENGINE:-NOWEB\}|NOWEB)/);
     });
 
-    it(`${file}: retoma sessões STOPPED depois de restart do container`, () => {
+    it(`${file}: resumes STOPPED sessions after container restart`, () => {
       expect(content).toMatch(
         /WHATSAPP_RESTART_ALL_SESSIONS:\s*"(\$\{WHATSAPP_RESTART_ALL_SESSIONS:-True\}|True)"/,
       );

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const SEGREDO = "segredo-de-cron-do-teste-1765";
+const SECRET = "segredo-de-cron-do-teste-1765";
 
 vi.mock("@/lib/env", () => ({
   env: {
-    INTERNAL_CRON_SECRET: SEGREDO,
+    INTERNAL_CRON_SECRET: SECRET,
     INTERNAL_SECRET: "",
     JOB_QUEUE_RETENTION_DAYS: "",
     AUDIT_LOG_RETENTION_DAYS: "",
@@ -14,111 +14,111 @@ vi.mock("@/lib/env", () => ({
 const auditou = vi.fn();
 vi.mock("@/lib/audit", () => ({ audit: (...args: unknown[]) => auditou(...args) }));
 
-/** O que cada chamada do `rpc` devolve nesta rodada. */
-let respostasRpc: Array<{ vencidas?: number; orfas?: number; expurgadas?: number }> = [];
-let chamadasRpc = 0;
+
+let responsesRpc: Array<{ vencidas?: number; orfas?: number; expurgadas?: number }> = [];
+let callsRpc = 0;
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     rpc: async () => {
-      const r = respostasRpc[Math.min(chamadasRpc, respostasRpc.length - 1)] ?? {};
-      chamadasRpc += 1;
+      const r = responsesRpc[Math.min(callsRpc, responsesRpc.length - 1)] ?? {};
+      callsRpc += 1;
       return { data: r, error: null };
     },
   }),
 }));
 
-function requisicaoAutorizada(): Parameters<
+function requestAuthorized(): Parameters<
   typeof import("@/app/api/v1/cron/media-retention/route").GET
 >[0] {
-  // As rotas só leem `headers.get("authorization")`; montar um `NextRequest` de
-  // verdade traria o runtime do Next para dentro de um teste que não o exercita.
-  return { headers: new Headers({ authorization: `Bearer ${SEGREDO}` }) } as never;
+
+
+  return { headers: new Headers({ authorization: `Bearer ${SECRET}` }) } as never;
 }
 
-async function chamarRota() {
+async function callRoute() {
   const { GET } = await import("@/app/api/v1/cron/media-retention/route");
-  const resposta = await GET(requisicaoAutorizada());
-  return resposta.json() as Promise<{ data: Record<string, number> }>;
+  const answer = await GET(requestAuthorized());
+  return answer.json() as Promise<{ data: Record<string, number> }>;
 }
 
-/** A linha de `retention.sweep_run` da rodada, se houver. */
-function linhaDaTrilha(): Record<string, number> | undefined {
-  const chamada = auditou.mock.calls.at(-1)?.[0] as
+
+function rowOfTrail(): Record<string, number> | undefined {
+  const call = auditou.mock.calls.at(-1)?.[0] as
     | { action?: string; metadata?: Record<string, number> }
     | undefined;
-  if (chamada?.action !== "retention.sweep_run") return undefined;
-  return chamada.metadata;
+  if (call?.action !== "retention.sweep_run") return undefined;
+  return call.metadata;
 }
 
 beforeEach(() => {
   auditou.mockClear();
-  chamadasRpc = 0;
-  respostasRpc = [{ vencidas: 0, orfas: 0, expurgadas: 0 }];
+  callsRpc = 0;
+  responsesRpc = [{ vencidas: 0, orfas: 0, expurgadas: 0 }];
 });
 
-describe("media-retention — a contagem do expurgo chega à trilha (0435)", () => {
-  it("a rodada que SÓ expurgou AUDITA e diz quantas linhas saíram da fila", () => {
-    respostasRpc = [{ vencidas: 0, orfas: 0, expurgadas: 2 }];
+describe("media-retention — purge count reaches track (0435)", () => {
+  it("the round that ONLY purged AUDITA and says how many lines left the queue", () => {
+    responsesRpc = [{ vencidas: 0, orfas: 0, expurgadas: 2 }];
 
-    return chamarRota().then((corpo) => {
+    return callRoute().then((body) => {
       expect(auditou).toHaveBeenCalledTimes(1);
-      expect(corpo.data).toMatchObject({ vencidas: 0, orfas: 0, expurgadas: 2 });
-      // E a metadata diz o essencial: quantas linhas SAÍRAM DA FILA.
-      expect(linhaDaTrilha()).toMatchObject({ origem: "media-retention", expurgadas: 2 });
+      expect(body.data).toMatchObject({ vencidas: 0, orfas: 0, expurgadas: 2 });
+
+      expect(rowOfTrail()).toMatchObject({ origem: "media-retention", expurgadas: 2 });
     });
   });
 
-  it("rodada sem nada a fazer continua calada (a direção que não pode se perder)", () => {
-    // Se a contagem do expurgo tivesse virado «audita sempre», este seria o
-    // caso que regride: batida diária numa tabela append-only.
-    respostasRpc = [{ vencidas: 0, orfas: 0, expurgadas: 0 }];
+  it("round with nothing to do remains silent (the direction that cannot be lost)", () => {
 
-    return chamarRota().then((corpo) => {
+
+    responsesRpc = [{ vencidas: 0, orfas: 0, expurgadas: 0 }];
+
+    return callRoute().then((body) => {
       expect(auditou).not.toHaveBeenCalled();
-      expect(corpo.data).toMatchObject({ vencidas: 0, orfas: 0, expurgadas: 0 });
+      expect(body.data).toMatchObject({ vencidas: 0, orfas: 0, expurgadas: 0 });
     });
   });
 
-  it("a rodada que enfileira continua auditando, e agora também diz o que expurgou", () => {
-    respostasRpc = [{ vencidas: 3, orfas: 1, expurgadas: 5 }];
+  it("the round that queues continues auditing, and now it also says what it purged", () => {
+    responsesRpc = [{ vencidas: 3, orfas: 1, expurgadas: 5 }];
 
-    return chamarRota().then((corpo) => {
+    return callRoute().then((body) => {
       expect(auditou).toHaveBeenCalledTimes(1);
-      expect(corpo.data).toMatchObject({ vencidas: 3, orfas: 1, expurgadas: 5 });
-      expect(linhaDaTrilha()).toMatchObject({ vencidas: 3, orfas: 1, expurgadas: 5 });
+      expect(body.data).toMatchObject({ vencidas: 3, orfas: 1, expurgadas: 5 });
+      expect(rowOfTrail()).toMatchObject({ vencidas: 3, orfas: 1, expurgadas: 5 });
     });
   });
 
-  it("a contagem é SOMADA entre as tandas, e a última tanda que enfileirou decide a rodada", () => {
-    respostasRpc = [
+  it("the count is ADDED between the tandas, and the last tanda that lined up decides the round", () => {
+    responsesRpc = [
       { vencidas: 500, orfas: 0, expurgadas: 0 },
       { vencidas: 500, orfas: 0, expurgadas: 3 },
       { vencidas: 4, orfas: 0, expurgadas: 7 },
     ];
 
-    return chamarRota().then((corpo) => {
-      expect(corpo.data).toMatchObject({ vencidas: 1004, orfas: 0, expurgadas: 10, tandas: 3 });
-      expect(linhaDaTrilha()).toMatchObject({ vencidas: 1004, expurgadas: 10, tandas: 3 });
+    return callRoute().then((body) => {
+      expect(body.data).toMatchObject({ vencidas: 1004, orfas: 0, expurgadas: 10, tandas: 3 });
+      expect(rowOfTrail()).toMatchObject({ vencidas: 1004, expurgadas: 10, tandas: 3 });
     });
   });
 
-  it("o expurgo NÃO interrompe o laço: a tanda que enfileira continua enfileirando", () => {
-    respostasRpc = [
+  it("the purge does NOT interrupt the loop: the tanda that queues continues to queue", () => {
+    responsesRpc = [
       { vencidas: 500, orfas: 0, expurgadas: 4 },
       { vencidas: 12, orfas: 0, expurgadas: 0 },
     ];
 
-    return chamarRota().then((corpo) => {
-      expect(chamadasRpc).toBe(2);
-      expect(corpo.data).toMatchObject({ vencidas: 512, expurgadas: 4, tandas: 2 });
+    return callRoute().then((body) => {
+      expect(callsRpc).toBe(2);
+      expect(body.data).toMatchObject({ vencidas: 512, expurgadas: 4, tandas: 2 });
     });
   });
 
-  it("uma função antiga (sem a chave `expurgadas`) não quebra a rodada", () => {
-    respostasRpc = [{ vencidas: 1, orfas: 0 }];
+  it("an old function (without the `expurgadas` key) does not break the round", () => {
+    responsesRpc = [{ vencidas: 1, orfas: 0 }];
 
-    return chamarRota().then((corpo) => {
-      expect(corpo.data).toMatchObject({ vencidas: 1, orfas: 0, expurgadas: 0 });
+    return callRoute().then((body) => {
+      expect(body.data).toMatchObject({ vencidas: 1, orfas: 0, expurgadas: 0 });
       expect(auditou).toHaveBeenCalledTimes(1);
     });
   });

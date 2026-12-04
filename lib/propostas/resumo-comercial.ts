@@ -7,35 +7,32 @@ export interface ResumoComercialEntrada {
   moeda: string;
   prazoDiasUteis: number | null;
   pagamento: string | null;
-  /** ISO 8601 (YYYY-MM-DD) ou null. */
+
   validUntil: string | null;
   pricingStatus: "missing" | "catalog" | "manual" | "custom" | "approved";
 }
 
-function formatarData(iso: string): string {
-  const [ano, mes, dia] = iso.split("-");
-  return `${dia}/${mes}/${ano}`;
+function formatDate(iso: string): string {
+  const [year, month, day] = iso.split("-");
+  return `${day}/${month}/${year}`;
 }
 
-/**
- * O bloco que o cliente lê primeiro (spec de 21/09 §5.2/§6.1). Pura: quem
- * monta a entrada resolve preço/prazo/pagamento/validade antes de chamar.
- */
-export function gerarResumoComercial(entrada: ResumoComercialEntrada): string {
-  const investimento =
-    entrada.pricingStatus === "missing" ? "To be defined" : formatarMoeda(entrada.totalCents, entrada.moeda);
-  const prazo =
-    entrada.prazoDiasUteis !== null && entrada.prazoDiasUteis > 0
-      ? `${entrada.prazoDiasUteis} business days`
+
+export function gerarResumoComercial(entry: ResumoComercialEntrada): string {
+  const investment =
+    entry.pricingStatus === "missing" ? "To be defined" : formatarMoeda(entry.totalCents, entry.moeda);
+  const deadline =
+    entry.prazoDiasUteis !== null && entry.prazoDiasUteis > 0
+      ? `${entry.prazoDiasUteis} business days`
       : "a combinar";
-  const pagamento = entrada.pagamento ?? "a combinar";
-  const validade = entrada.validUntil ? formatarData(entrada.validUntil) : "a combinar";
+  const payment = entry.pagamento ?? "a combinar";
+  const validity = entry.validUntil ? formatDate(entry.validUntil) : "a combinar";
 
   return [
-    `Projeto: ${entrada.tituloProjeto}`,
-    `Investimento: ${investimento}`,
-    `Prazo: ${prazo}`,
-    `Pagamento: ${pagamento}`,
-    `Validade: ${validade}`,
+    `Projeto: ${entry.tituloProjeto}`,
+    `Investimento: ${investment}`,
+    `Prazo: ${deadline}`,
+    `Pagamento: ${payment}`,
+    `Validade: ${validity}`,
   ].join("\n");
 }

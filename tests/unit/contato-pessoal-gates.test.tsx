@@ -5,14 +5,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConversationHeader } from "@/components/inbox/ConversationHeader";
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
-const papel = vi.hoisted(() => ({ atual: "agent" }));
-const marcarMutate = vi.hoisted(() => vi.fn());
-const desmarcarMutate = vi.hoisted(() => vi.fn());
+const role = vi.hoisted(() => ({ atual: "agent" }));
+const markMutate = vi.hoisted(() => vi.fn());
+const uncheckMutate = vi.hoisted(() => vi.fn());
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
     user: { id: "u1", support: null, is_platform_admin: false },
-    activeOrg: { orgId: "org-1", role: papel.atual },
+    activeOrg: { orgId: "org-1", role: role.atual },
   }),
 }));
 vi.mock("@/hooks/inbox/useClaimConversation", () => ({
@@ -32,7 +32,7 @@ vi.mock("@/hooks/inbox/useResumeAiAttendance", () => ({
 vi.mock("@/hooks/inbox/usePauseAiAttendance", () => ({
   usePauseAiAttendance: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-// "IA com o dono" (#3967) usa `useMutation`: sem o mock, exigiria QueryClientProvider.
+
 vi.mock("@/hooks/inbox/useIaComDono", () => ({
   useIaComDono: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -40,8 +40,8 @@ vi.mock("@/hooks/ai/useAutomaticoAtivo", () => ({
   useAutomaticoAtivo: () => ({ data: false }),
 }));
 vi.mock("@/hooks/contacts/usePersonalContact", () => ({
-  useMarkPersonalContact: () => ({ mutate: marcarMutate, isPending: false }),
-  useUnmarkPersonalContact: () => ({ mutate: desmarcarMutate, isPending: false }),
+  useMarkPersonalContact: () => ({ mutate: markMutate, isPending: false }),
+  useUnmarkPersonalContact: () => ({ mutate: uncheckMutate, isPending: false }),
 }));
 vi.mock("@/hooks/contacts/useCarteiraDoContato", () => ({
   useCarteiraDoContato: () => ({ data: { dono_user_id: null }, isLoading: false }),
@@ -54,7 +54,7 @@ vi.mock("@/components/kanban/OwnerBadge", () => ({ OwnerBadge: () => null }));
 vi.mock("@/components/inbox/ReassignDialog", () => ({ ReassignDialog: () => null }));
 vi.mock("@/components/inbox/SnoozeButton", () => ({ SnoozeButton: () => null }));
 vi.mock("@/components/inbox/JanelaSelo", () => ({ JanelaSelo: () => null }));
-// O endereço da resposta busca com useQuery; sem telefone extra, nada aparece.
+
 vi.mock("@/hooks/inbox/useEnderecoDaResposta", () => ({
   useEnderecoDaResposta: () => ({ data: undefined }),
 }));
@@ -62,7 +62,7 @@ vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
   ParticipantesDaConversa: () => null,
   DialogoDeConvite: () => null,
 }));
-// A reserva tem sua própria prova autenticada; este gate isola o botão pessoal.
+
 vi.mock("@/components/agenda/ReservarServicoNaConversa", () => ({ ItemReservarServico: () => null, ReservarServicoNaConversa: () => null }));
 vi.mock("@/components/inbox/ParticipantesDaConversa", () => ({
   ParticipantesDaConversa: () => null,
@@ -76,7 +76,7 @@ vi.mock("@/components/voice/VoiceCallContext", () => ({
   useVoiceCall: () => ({ call: null, startCall: vi.fn() }),
 }));
 
-function conversa(pessoal: boolean | null): ConversationWithContact {
+function conversation(personal: boolean | null): ConversationWithContact {
   return {
     id: "conv-1",
     organization_id: "org-1",
@@ -101,7 +101,7 @@ function conversa(pessoal: boolean | null): ConversationWithContact {
     metadata: {},
     snooze_until: null,
     contacts:
-      pessoal === null
+      personal === null
         ? null
         : {
             id: "contato-1",
@@ -110,7 +110,7 @@ function conversa(pessoal: boolean | null): ConversationWithContact {
             phone_number: "+5511999999999",
             tags: [],
             is_blocked: false,
-            is_personal: pessoal,
+            is_personal: personal,
             is_anonymized: false,
           },
     channel_sessions: null,
@@ -118,12 +118,12 @@ function conversa(pessoal: boolean | null): ConversationWithContact {
 }
 
 beforeEach(() => {
-  papel.atual = "agent";
-  marcarMutate.mockReset();
-  desmarcarMutate.mockReset();
+  role.atual = "agent";
+  markMutate.mockReset();
+  uncheckMutate.mockReset();
 });
 
-async function abrirOMenu(): Promise<HTMLElement> {
+async function openMenu(): Promise<HTMLElement> {
   fireEvent.pointerDown(screen.getByTestId("menu-de-acoes"), {
     button: 0,
     ctrlKey: false,
@@ -132,61 +132,61 @@ async function abrirOMenu(): Promise<HTMLElement> {
   return await screen.findByTestId("menu-de-acoes-conteudo");
 }
 
-describe("gate do botão pessoal no cabeçalho", () => {
-  it("atendente não vê nem marcar nem desmarcar", async () => {
-    papel.atual = "agent";
-    const { unmount } = render(<ConversationHeader conversation={conversa(false)} />);
-    const menu = await abrirOMenu();
+describe("personal button gate in header", () => {
+  it("attendant does not see either marking or unmarking", async () => {
+    role.atual = "agent";
+    const { unmount } = render(<ConversationHeader conversation={conversation(false)} />);
+    const menu = await openMenu();
     expect(within(menu).queryByTestId("marcar-pessoal")).toBeNull();
     expect(within(menu).queryByTestId("desmarcar-pessoal")).toBeNull();
     unmount();
   });
 
-  it("gerente vê marcar no contato normal", async () => {
-    papel.atual = "manager";
-    const { unmount } = render(<ConversationHeader conversation={conversa(false)} />);
-    const menu = await abrirOMenu();
+  it("manager sees appointment in normal contact", async () => {
+    role.atual = "manager";
+    const { unmount } = render(<ConversationHeader conversation={conversation(false)} />);
+    const menu = await openMenu();
     expect(within(menu).getByTestId("marcar-pessoal")).toBeTruthy();
     expect(within(menu).queryByTestId("desmarcar-pessoal")).toBeNull();
     unmount();
   });
 
-  it("gerente vê desmarcar (e não marcar) no contato pessoal", async () => {
-    papel.atual = "manager";
-    const { unmount } = render(<ConversationHeader conversation={conversa(true)} />);
-    const menu = await abrirOMenu();
+  it("manager sees uncheck (and not check) in personal contact", async () => {
+    role.atual = "manager";
+    const { unmount } = render(<ConversationHeader conversation={conversation(true)} />);
+    const menu = await openMenu();
     expect(within(menu).getByTestId("desmarcar-pessoal")).toBeTruthy();
     expect(within(menu).queryByTestId("marcar-pessoal")).toBeNull();
     unmount();
   });
 
-  it("sem contato, sem botão para ninguém", async () => {
-    papel.atual = "manager";
-    const { unmount } = render(<ConversationHeader conversation={conversa(null)} />);
-    const menu = await abrirOMenu();
+  it("no contact, no button for anyone", async () => {
+    role.atual = "manager";
+    const { unmount } = render(<ConversationHeader conversation={conversation(null)} />);
+    const menu = await openMenu();
     expect(within(menu).queryByTestId("marcar-pessoal")).toBeNull();
     expect(within(menu).queryByTestId("desmarcar-pessoal")).toBeNull();
     unmount();
   });
 
-  it("marcar pede confirmação antes de mutar", async () => {
-    papel.atual = "manager";
+  it("marking asks for confirmation before changing", async () => {
+    role.atual = "manager";
     const user = userEvent.setup();
-    const { unmount } = render(<ConversationHeader conversation={conversa(false)} />);
-    const menu = await abrirOMenu();
+    const { unmount } = render(<ConversationHeader conversation={conversation(false)} />);
+    const menu = await openMenu();
     await user.click(within(menu).getByTestId("marcar-pessoal"));
-    expect(marcarMutate).not.toHaveBeenCalled();
+    expect(markMutate).not.toHaveBeenCalled();
     expect(await screen.findByText("Mark this contact as personal?")).toBeTruthy();
     unmount();
   });
 
-  it("desmarcar é direto no botão", async () => {
-    papel.atual = "manager";
+  it("deselecting is directly on the button", async () => {
+    role.atual = "manager";
     const user = userEvent.setup();
-    const { unmount } = render(<ConversationHeader conversation={conversa(true)} />);
-    const menu = await abrirOMenu();
+    const { unmount } = render(<ConversationHeader conversation={conversation(true)} />);
+    const menu = await openMenu();
     await user.click(within(menu).getByTestId("desmarcar-pessoal"));
-    expect(desmarcarMutate).toHaveBeenCalledTimes(1);
+    expect(uncheckMutate).toHaveBeenCalledTimes(1);
     unmount();
   });
 });

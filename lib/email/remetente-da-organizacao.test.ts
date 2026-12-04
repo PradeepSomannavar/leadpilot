@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { remetenteDaOrganizacaoDeSettings } from "@/lib/email/remetente-da-organizacao";
 
-const VAZIO = { fromName: null, replyTo: null };
+const EMPTY = { fromName: null, replyTo: null };
 
-describe("remetenteDaOrganizacaoDeSettings", () => {
-  it("lê o nome e o responder-para gravados na marca da organização", () => {
+describe("Organization sender from settings", () => {
+  it("Reads saved name and reply-to from organization branding", () => {
     expect(
       remetenteDaOrganizacaoDeSettings({
         branding: { email_from_name: "Loja da Ana", email_reply_to: "contato@lojadaana.com" },
@@ -13,7 +13,7 @@ describe("remetenteDaOrganizacaoDeSettings", () => {
     ).toEqual({ fromName: "Loja da Ana", replyTo: "contato@lojadaana.com" });
   });
 
-  it("apara espaço em branco nas pontas dos dois campos", () => {
+  it("Trims surrounding whitespace from both fields", () => {
     expect(
       remetenteDaOrganizacaoDeSettings({
         branding: { email_from_name: "  Loja da Ana  ", email_reply_to: "  contato@lojadaana.com " },
@@ -21,27 +21,27 @@ describe("remetenteDaOrganizacaoDeSettings", () => {
     ).toEqual({ fromName: "Loja da Ana", replyTo: "contato@lojadaana.com" });
   });
 
-  it("campo vazio é ausência de configuração, não valor", () => {
+  it("An empty field means no configuration, not a value", () => {
     expect(
       remetenteDaOrganizacaoDeSettings({
         branding: { email_from_name: "   ", email_reply_to: "" },
       }),
-    ).toEqual(VAZIO);
+    ).toEqual(EMPTY);
   });
 
-  it("responder-para torto é recusado, e o nome continua valendo", () => {
-    for (const torto of ["não é endereço", "sem-arroba.com", "@semlocal.com", "a@b", "x y@z.com"]) {
+  it("Malformed reply-to rejects while the name remains valid", () => {
+    for (const invalid of ["não é endereço", "sem-arroba.com", "@semlocal.com", "a@b", "x y@z.com"]) {
       expect(
         remetenteDaOrganizacaoDeSettings({
-          branding: { email_from_name: "Loja da Ana", email_reply_to: torto },
+          branding: { email_from_name: "Loja da Ana", email_reply_to: invalid },
         }),
-        torto,
+        invalid,
       ).toEqual({ fromName: "Loja da Ana", replyTo: null });
     }
   });
 
-  it("jsonb de forma inesperada cai no vazio de hoje, sem lançar", () => {
-    const lixo = [
+  it("Unexpected jsonb shape falls back to existing empty behavior without throwing", () => {
+    const garbage = [
       null,
       undefined,
       42,
@@ -51,18 +51,17 @@ describe("remetenteDaOrganizacaoDeSettings", () => {
       { branding: null },
       { branding: "azul" },
       { branding: [1] },
-      // Campo de tipo errado: um nome numérico NÃO vira o texto "7" no cabeçalho.
       { branding: { email_from_name: 7, email_reply_to: { a: 1 } } },
     ];
-    for (const entrada of lixo) {
-      expect(() => remetenteDaOrganizacaoDeSettings(entrada)).not.toThrow();
-      expect(remetenteDaOrganizacaoDeSettings(entrada), JSON.stringify(entrada) ?? "undefined").toEqual(
-        VAZIO,
+    for (const entry of garbage) {
+      expect(() => remetenteDaOrganizacaoDeSettings(entry)).not.toThrow();
+      expect(remetenteDaOrganizacaoDeSettings(entry), JSON.stringify(entry) ?? "undefined").toEqual(
+        EMPTY,
       );
     }
   });
 
-  it("só o nome, ou só o responder-para, cada um resolve sozinho", () => {
+  it("Name-only and reply-to-only configurations each resolve independently", () => {
     expect(remetenteDaOrganizacaoDeSettings({ branding: { email_from_name: "Ana" } })).toEqual({
       fromName: "Ana",
       replyTo: null,
@@ -73,11 +72,11 @@ describe("remetenteDaOrganizacaoDeSettings", () => {
     });
   });
 
-  it("os campos da MARCA não viram remetente por acidente", () => {
+  it("BRANDING fields do not accidentally become a sender", () => {
     expect(
       remetenteDaOrganizacaoDeSettings({
         branding: { app_name: "Loja da Ana", accent_hex: "#b3261e", logo_path: "x/y.png" },
       }),
-    ).toEqual(VAZIO);
+    ).toEqual(EMPTY);
   });
 });

@@ -10,8 +10,8 @@ vi.mock("@/lib/users/nome-do-atendente", () => ({
 }));
 import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
 
-// #3310: o nome do agente vem de `ai_agents` — dublado pelo mesmo motivo; o que
-// se mede é o interruptor `por_agente` decidindo se ele é lido e usado.
+
+
 vi.mock("@/lib/messaging/nome-do-agente-de-ia", () => ({
   nomeDoAgenteDeIA: vi.fn(async () => "Bia da Locação"),
 }));
@@ -22,7 +22,7 @@ const CONV = "22222222-2222-4222-8222-222222222222";
 const CONTACT = "33333333-3333-4333-8333-333333333333";
 const SESSION = "44444444-4444-4444-8444-444444444444";
 const USER = "55555555-5555-4555-8555-555555555555";
-const CONTA = "6a3572a15f7d1751ab117832";
+const ACCOUNT = "6a3572a15f7d1751ab117832";
 const THREAD = "6a76a2dc4b8fe115e5f6c300";
 
 vi.mock("@/lib/supabase/admin", () => ({
@@ -45,19 +45,19 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => {}) }));
 
-const mockedNomes = vi.mocked(nomesDosAtendentes);
-const mockedNomeDoAgente = vi.mocked(nomeDoAgenteDeIA);
-const AGENTE = "77777777-7777-4777-8777-777777777777";
+const mockedNames = vi.mocked(nomesDosAtendentes);
+const mockedNameOfAgent = vi.mocked(nomeDoAgenteDeIA);
+const AGENT = "77777777-7777-4777-8777-777777777777";
 
 type Row = Record<string, unknown>;
 
-interface Forma {
+interface Shape {
   providerConversationId?: string | null;
   provider?: string;
 }
 
-function conversaCompleta(forma: Forma = {}): Row {
-  const provider = forma.provider ?? "zernio";
+function conversationComplete(shape: Shape = {}): Row {
+  const provider = shape.provider ?? "zernio";
   return {
     id: CONV,
     organization_id: ORG,
@@ -65,28 +65,28 @@ function conversaCompleta(forma: Forma = {}): Row {
     channel_session_id: SESSION,
     is_group: false,
     group_chat_id: null,
-    provider_conversation_id: forma.providerConversationId ?? null,
+    provider_conversation_id: shape.providerConversationId ?? null,
     contacts: { phone_number: "+595991733685", wa_identity: null, wa_lid: null, is_blocked: false },
     channel_sessions: {
       provider,
       waha_session_name: provider === "waha" ? "default" : null,
       meta_phone_number_id: provider === "meta_cloud" ? "1103328999528818" : null,
-      zernio_account_id: provider === "zernio" ? CONTA : null,
+      zernio_account_id: provider === "zernio" ? ACCOUNT : null,
       status: "WORKING",
       archived_at: null,
     },
   };
 }
 
-function dubleDe(linha: Row, settings: unknown) {
+function doubleOf(row: Row, settings: unknown) {
   return criarDubleDoHandler({
-    conversation: linha,
+    conversation: row,
     organizacao: { settings, status: "active" },
   });
 }
 
-/** A mensagem que o zernio postou na rede (o canal é o mediador real do envio). */
-function mensagemEnviadoNaRede(fetchMock: ReturnType<typeof vi.fn>): unknown {
+
+function messageSentInNetwork(fetchMock: ReturnType<typeof vi.fn>): unknown {
   const init = fetchMock.mock.calls[0]?.[1] as { body?: string } | undefined;
   return JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
 }
@@ -96,10 +96,10 @@ const ctx: HandlerCtx = {
   actor: { type: "user", id: USER },
   requestId: "req-1",
 };
-const texto = (over: Partial<SendMessageInput> = {}): SendMessageInput =>
+const text = (over: Partial<SendMessageInput> = {}): SendMessageInput =>
   ({ conversation_id: CONV, type: "text", body: "oi", ...over }) as SendMessageInput;
 
-function respostaOk() {
+function answerOk() {
   return vi.fn(async () => ({
     ok: true,
     status: 200,
@@ -110,78 +110,78 @@ function respostaOk() {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
-  mockedNomes.mockReset();
-  mockedNomes.mockResolvedValue(new Map());
-  mockedNomeDoAgente.mockClear();
+  mockedNames.mockReset();
+  mockedNames.mockResolvedValue(new Map());
+  mockedNameOfAgent.mockClear();
 });
 
-describe("a assinatura sai pela cadeia de envio, sem poluir messages.body", () => {
-  it("humano com config ligada: o canal recebe `*Nome*\\noi`, o banco guarda `oi`", async () => {
-    mockedNomes.mockResolvedValue(new Map([[USER, "carlos gaban"]]));
-    vi.stubEnv("ZERNIO_ACCOUNT_ID", CONTA);
+describe("the signature goes out through the sending chain, without polluting messages.body", () => {
+  it("human with config on: the channel receives `*Nome*\noi`, the bank keeps `oi`", async () => {
+    mockedNames.mockResolvedValue(new Map([[USER, "carlos gaban"]]));
+    vi.stubEnv("ZERNIO_ACCOUNT_ID", ACCOUNT);
     vi.stubEnv("ZERNIO_API_KEY", "sk_env");
-    const fetchMock = respostaOk();
+    const fetchMock = answerOk();
     vi.stubGlobal("fetch", fetchMock);
 
-    const { supabase, capturas } = dubleDe(
-      conversaCompleta({ providerConversationId: THREAD }),
+    const { supabase, capturas } = doubleOf(
+      conversationComplete({ providerConversationId: THREAD }),
       { assinatura_mensagens: { humanos: true, ia: false, nome_ia: "Assistente Virtual" } },
     );
-    const msg = await sendMessageHandler(supabase, ctx, texto());
+    const msg = await sendMessageHandler(supabase, ctx, text());
 
     expect(msg.status).toBe("sent");
-    expect(mensagemEnviadoNaRede(fetchMock)).toEqual(
+    expect(messageSentInNetwork(fetchMock)).toEqual(
       expect.objectContaining({ message: "*Carlos Gaban*\noi" }),
     );
     expect(capturas.inserts.messages!.at(-1)?.["body"]).toBe("oi");
   });
 
-  it("config desligada: o canal recebe o texto como veio (opt-in de verdade)", async () => {
-    mockedNomes.mockResolvedValue(new Map([[USER, "carlos gaban"]]));
-    vi.stubEnv("ZERNIO_ACCOUNT_ID", CONTA);
+  it("config off: the channel receives the text as it came (true opt-in)", async () => {
+    mockedNames.mockResolvedValue(new Map([[USER, "carlos gaban"]]));
+    vi.stubEnv("ZERNIO_ACCOUNT_ID", ACCOUNT);
     vi.stubEnv("ZERNIO_API_KEY", "sk_env");
-    const fetchMock = respostaOk();
+    const fetchMock = answerOk();
     vi.stubGlobal("fetch", fetchMock);
 
-    const { supabase } = dubleDe(
-      conversaCompleta({ providerConversationId: THREAD }),
+    const { supabase } = doubleOf(
+      conversationComplete({ providerConversationId: THREAD }),
       { assinatura_mensagens: { humanos: false, ia: false, nome_ia: "Assistente Virtual" } },
     );
-    await sendMessageHandler(supabase, ctx, texto());
+    await sendMessageHandler(supabase, ctx, text());
 
-    expect(mensagemEnviadoNaRede(fetchMock)).toEqual(expect.objectContaining({ message: "oi" }));
-    expect(mockedNomes).not.toHaveBeenCalled();
+    expect(messageSentInNetwork(fetchMock)).toEqual(expect.objectContaining({ message: "oi" }));
+    expect(mockedNames).not.toHaveBeenCalled();
   });
 
-  it("automação não é assinada, mesmo com a config ligada", async () => {
-    vi.stubEnv("ZERNIO_ACCOUNT_ID", CONTA);
+  it("automation is not signed, even with the config turned on", async () => {
+    vi.stubEnv("ZERNIO_ACCOUNT_ID", ACCOUNT);
     vi.stubEnv("ZERNIO_API_KEY", "sk_env");
-    const fetchMock = respostaOk();
+    const fetchMock = answerOk();
     vi.stubGlobal("fetch", fetchMock);
 
-    const automacaoCtx: HandlerCtx = {
+    const automationCtx: HandlerCtx = {
       organization_id: ORG,
       actor: { type: "webhook_source", id: "regra-1" },
       requestId: "req-2",
     };
-    const { supabase } = dubleDe(
-      conversaCompleta({ providerConversationId: THREAD }),
+    const { supabase } = doubleOf(
+      conversationComplete({ providerConversationId: THREAD }),
       { assinatura_mensagens: { humanos: true, ia: true, nome_ia: "Assistente Virtual" } },
     );
-    await sendMessageHandler(supabase, automacaoCtx, texto());
+    await sendMessageHandler(supabase, automationCtx, text());
 
-    expect(mensagemEnviadoNaRede(fetchMock)).toEqual(expect.objectContaining({ message: "oi" }));
+    expect(messageSentInNetwork(fetchMock)).toEqual(expect.objectContaining({ message: "oi" }));
   });
 
-  // WAHA, não zernio: o zernio passa pela janela de 24 h, que recusa texto livre
-  // da IA sem inbound recente — e o que se mede aqui é só a assinatura.
+
+
   it.each([
     ["DESLIGADO (padrão): a IA assina com o Nome da IA, mesmo com o nome do agente lido", false, "*Assistente Virtual*\noi"],
     ["LIGADO: a IA assina com o nome do agente que enviou", true, "*Bia da Locação*\noi"],
-  ])("#3310 · interruptor por_agente %s", async (_rotulo, porAgente, esperado) => {
+  ])("#3310 · switch by_agent %s", async (label, byAgent, expected) => {
     vi.stubEnv("WAHA_API_BASE_URL", "http://waha.teste");
     vi.stubEnv("WAHA_API_KEY", "chave-de-teste");
-    const fetchMock = vi.fn(async (_url: string, _init?: { body?: string }) => ({
+    const fetchMock = vi.fn(async (urlLocal: string, initLocal?: { body?: string }) => ({
       ok: true,
       status: 200,
       json: async () => ({ id: "true_595991733685@c.us_3EB0AAAA" }),
@@ -190,21 +190,21 @@ describe("a assinatura sai pela cadeia de envio, sem poluir messages.body", () =
 
     const iaCtx: HandlerCtx = {
       organization_id: ORG,
-      actor: { type: "ai_agent", id: AGENTE, role: "manager" },
+      actor: { type: "ai_agent", id: AGENT, role: "manager" },
       requestId: "req-3",
     };
-    const { supabase, capturas } = dubleDe(conversaCompleta({ provider: "waha" }), {
-      assinatura_mensagens: { humanos: false, ia: true, nome_ia: "Assistente Virtual", por_agente: porAgente },
+    const { supabase, capturas } = doubleOf(conversationComplete({ provider: "waha" }), {
+      assinatura_mensagens: { humanos: false, ia: true, nome_ia: "Assistente Virtual", por_agente: byAgent },
     });
-    // O cliente tenta forjar o nome do balão: o servidor sobrescreve.
-    await sendMessageHandler(supabase, iaCtx, texto({ metadata: { ai_actor_name: "Forjado" } }));
+
+    await sendMessageHandler(supabase, iaCtx, text({ metadata: { ai_actor_name: "Forjado" } }));
 
     const sendText = fetchMock.mock.calls.find(([url]) => url.endsWith("/api/sendText"));
-    expect(JSON.parse(sendText?.[1]?.body ?? "{}")).toEqual(expect.objectContaining({ text: esperado }));
+    expect(JSON.parse(sendText?.[1]?.body ?? "{}")).toEqual(expect.objectContaining({ text: expected }));
     expect(capturas.inserts.messages!.at(-1)?.["body"]).toBe("oi");
-    // #3649: o nome é lido UMA vez, ligado ou não — ele serve também ao balão
-    // ("IA · <nome>"), que o lê de `metadata.ai_actor_name`.
-    expect(mockedNomeDoAgente).toHaveBeenCalledTimes(1);
+
+
+    expect(mockedNameOfAgent).toHaveBeenCalledTimes(1);
     expect(
       (capturas.inserts.messages!.at(-1)?.["metadata"] as Record<string, unknown>)["ai_actor_name"],
     ).toBe("Bia da Locação");

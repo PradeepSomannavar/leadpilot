@@ -1,16 +1,16 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { definir, toastFalso } = vi.hoisted(() => ({
+const { definir: setValue, toastFalso: toastFalse } = vi.hoisted(() => ({
   definir: vi.fn(),
   toastFalso: { success: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock("@/app/actions/settings/definirConteudoNaTelaBloqueada", () => ({
-  definirConteudoNaTelaBloqueada: definir,
+  definirConteudoNaTelaBloqueada: setValue,
 }));
-vi.mock("sonner", () => ({ toast: toastFalso }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
+vi.mock("sonner", () => ({ toast: toastFalse }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 
 import { EscolhaDaTelaBloqueada } from "@/app/app/settings/notifications/_tela-bloqueada-escolha";
 
@@ -19,34 +19,34 @@ const radio = (v: string) => screen.getByTestId(`tela-bloqueada-${v}`) as HTMLIn
 beforeEach(() => vi.clearAllMocks());
 
 describe("EscolhaDaTelaBloqueada", () => {
-  it("quem não é admin vê o valor em vigor, sem poder mudar", () => {
+  it("Those who are not admins see the value in effect, without being able to change it", () => {
     render(<EscolhaDaTelaBloqueada valorInicial="nome" podeEditar={false} />);
     expect(radio("nome").checked).toBe(true);
     expect(screen.getByRole("group")).toBeDisabled();
     expect(screen.getByText("An administrator decides.")).toBeTruthy();
   });
 
-  it("o admin troca e a tela confirma", async () => {
-    definir.mockResolvedValue({ ok: true, valor: "oculto", mudou: true });
+  it("the admin changes and the screen confirms", async () => {
+    setValue.mockResolvedValue({ ok: true, valor: "oculto", mudou: true });
     render(<EscolhaDaTelaBloqueada valorInicial="nome" podeEditar />);
     fireEvent.click(radio("oculto"));
-    await waitFor(() => expect(toastFalso.success).toHaveBeenCalledWith("Saved"));
-    expect(definir).toHaveBeenCalledWith("oculto");
+    await waitFor(() => expect(toastFalse.success).toHaveBeenCalledWith("Saved"));
+    expect(setValue).toHaveBeenCalledWith("oculto");
     expect(radio("oculto").checked).toBe(true);
   });
 
-  it("erro na gravação volta ao valor anterior e diz o motivo", async () => {
-    definir.mockResolvedValue({ ok: false, erro: "mfa" });
+  it("recording error returns to the previous value and tells the reason", async () => {
+    setValue.mockResolvedValue({ ok: false, erro: "mfa" });
     render(<EscolhaDaTelaBloqueada valorInicial="nome" podeEditar />);
     fireEvent.click(radio("nome_e_previa"));
     await waitFor(() =>
-      expect(toastFalso.error).toHaveBeenCalledWith("Confirm two-step verification in this session."),
+      expect(toastFalse.error).toHaveBeenCalledWith("Confirm two-step verification in this session."),
     );
     expect(radio("nome").checked).toBe(true);
   });
 
-  // A opção vale para toda notificação fora do app, não só para o celular.
-  it("diz que vale para o celular e para o computador", () => {
+
+  it("says it applies to cell phones and computers", () => {
     render(<EscolhaDaTelaBloqueada valorInicial="nome" podeEditar={false} />);
     expect(screen.getByRole("heading", { name: "What alerts show outside the app" })).toBeTruthy();
     expect(

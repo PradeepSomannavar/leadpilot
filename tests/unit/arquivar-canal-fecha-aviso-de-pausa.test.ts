@@ -2,21 +2,21 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const ARQUIVA = /archived_at:\s*(now|agora|new Date)/;
-const DA_TABELA = /from\("channel_sessions"\)/;
-const FECHA = /\b(sincronizarAvisoDePausa|fecharAvisoDePausaDoCanalArquivado)\(/;
+const ARCHIVES = /archived_at:\s*(now|agora|new Date)/;
+const OF_TABLE = /from\("channel_sessions"\)/;
+const CLOSES = /\b(sincronizarAvisoDePausa|fecharAvisoDePausaDoCanalArquivado)\(/;
 
-const fontes = execFileSync("git", ["ls-files", "app", "lib", "workers"], { encoding: "utf8" })
+const sources = execFileSync("git", ["ls-files", "app", "lib", "workers"], { encoding: "utf8" })
   .split("\n")
   .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));
 
-const arquivam = fontes.filter((f) => {
+const arquivam = sources.filter((f) => {
   const s = readFileSync(f, "utf8");
-  return ARQUIVA.test(s) && DA_TABELA.test(s);
+  return ARCHIVES.test(s) && OF_TABLE.test(s);
 });
 
-describe("arquivar canal fecha o aviso de pausa", () => {
-  it("a sonda enxerga os arquivamentos conhecidos (controle positivo)", () => {
+describe("archive channel closes pause notice", () => {
+  it("the probe sees known filings (positive control)", () => {
     expect(arquivam).toEqual(
       expect.arrayContaining([
         "app/api/v1/channel-sessions/[id]/route.ts",
@@ -25,7 +25,7 @@ describe("arquivar canal fecha o aviso de pausa", () => {
     );
   });
 
-  it("todo arquivo que arquiva channel_sessions chama o fechador da pausa", () => {
-    expect(arquivam.filter((f) => !FECHA.test(readFileSync(f, "utf8")))).toEqual([]);
+  it("every file that archives channel_sessions calls the pause closer", () => {
+    expect(arquivam.filter((f) => !CLOSES.test(readFileSync(f, "utf8")))).toEqual([]);
   });
 });

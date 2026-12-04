@@ -3,16 +3,12 @@
 import { FormularioDeTarefa } from "@/app/app/tasks/_components/FormularioDeTarefa";
 import { useTasks } from "@/hooks/tasks/useTasks";
 
-/**
- * O formulário de tarefa aberto a partir da conversa (#4630) — pelo item
- * "Criar tarefa" do ⋯ do cabeçalho e pelo botão "Nova tarefa" do painel.
- */
 export function NovaTarefaDaConversa({
   contactId,
   leadId,
-  demandaId,
-  responsavelPadrao,
-  aoFechar,
+  demandaId: requestId,
+  responsavelPadrao: ownerDefault,
+  aoFechar: onClose,
 }: {
   contactId: string;
   leadId?: string | null;
@@ -20,20 +16,20 @@ export function NovaTarefaDaConversa({
   responsavelPadrao?: string | null;
   aoFechar: () => void;
 }) {
-  const { criarTarefa } = useTasks({ contact_id: contactId, aberto: true });
+  const { criarTarefa: createTask } = useTasks({ contact_id: contactId, aberto: true });
   return (
     <FormularioDeTarefa
       aberto
-      aoMudarAbertura={(aberto) => {
-        if (!aberto) aoFechar();
+      aoMudarAbertura={(open) => {
+        if (!open) onClose();
       }}
-      aoSalvar={async (entrada) => {
-        await criarTarefa(entrada);
+      aoSalvar={async (entry) => {
+        await createTask(entry);
       }}
       contactId={contactId}
       leadId={leadId ?? null}
-      demandaId={demandaId ?? null}
-      responsavelPadrao={responsavelPadrao ?? null}
+      demandaId={requestId ?? null}
+      responsavelPadrao={ownerDefault ?? null}
     />
   );
 }

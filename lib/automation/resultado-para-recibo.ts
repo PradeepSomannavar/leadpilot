@@ -2,11 +2,8 @@ import { ApiErrorCodes } from "@/lib/api/errors";
 import { FRASES_DE_FALHA } from "@/lib/channels/frases-de-falha";
 import type { ActionResultDetail } from "./types";
 
-/**
- * Vocabulário que os executores produzem, não texto devolvido pelo provedor.
- * Código novo entra explicitamente:
- */
-const CODIGOS_DAS_ACOES = new Set([
+
+const CODES_OF_ACTIONS = new Set([
   "acao_alvo_desconhecida",
   "acao_fecharia_laco",
   "aguardando_o_canal",
@@ -72,7 +69,7 @@ const CODIGOS_DAS_ACOES = new Set([
   "no_target",
   "numero_de_teste",
   "origin_capture_failed",
-  /* Doc 301 = B — a IA mexeu no modo assistido; nasce em parada-no-assistido.ts. */
+
   "parada_no_assistido",
   "plano_nao_encontrado",
   "remetente_recusado",
@@ -83,7 +80,7 @@ const CODIGOS_DAS_ACOES = new Set([
   "sem_alvo",
   "sem_compromisso",
   "sem_contato",
-  /* #3881 — a ação `define_sector`: a régua da fila recusa com código próprio. */
+
   "conversa_encerrada",
   "conversa_nao_encontrada",
   "falha_ao_gravar",
@@ -105,17 +102,14 @@ const CODIGOS_DAS_ACOES = new Set([
   "texto_vazio",
   "titulo_vazio",
   "uma_vez_por_contato",
-  /*
-   * #2974, fatia 2 — o motor barra pela JANELA por contato. Sem o código aqui o
-   * recibo trocaria a razão por uma frase genérica, e a aba Atividade não …
-   */
+
   "intervalo_por_contato",
   "unknown_action",
   "user_not_in_org",
   "whatsapp_enviado",
   "whatsapp_falhou",
 ]);
-const CODIGOS_DE_INFRA = new Set([
+const CODES_OF_INFRA = new Set([
   "23502",
   "23503",
   "23505",
@@ -133,8 +127,8 @@ const CODIGOS_DE_INFRA = new Set([
   "ETIMEDOUT",
   "EAI_AGAIN",
 ]);
-const FRASES_CONHECIDAS = new Set(Object.values(FRASES_DE_FALHA));
-const TIPOS_DE_ERRO = new Set([
+const KNOWN_SENTENCES = new Set(Object.values(FRASES_DE_FALHA));
+const ERROR_TYPES = new Set([
   "Error",
   "TypeError",
   "RangeError",
@@ -142,77 +136,77 @@ const TIPOS_DE_ERRO = new Set([
   "TimeoutError",
   "AbortError",
 ]);
-export const tipoDeErroConhecido = (valor: unknown): valor is string =>
-  typeof valor === "string" && TIPOS_DE_ERRO.has(valor);
+export const tipoDeErroConhecido = (value: unknown): value is string =>
+  typeof value === "string" && ERROR_TYPES.has(value);
 
-/** Apenas códigos fechados e frases constantes do próprio produto. */
-export function erroTecnicoConhecido(valor: unknown): valor is string {
+
+export function erroTecnicoConhecido(value: unknown): value is string {
   return (
-    typeof valor === "string" &&
-    (CODIGOS_DAS_ACOES.has(valor) ||
-      CODIGOS_DE_INFRA.has(valor) ||
-      Object.hasOwn(ApiErrorCodes, valor) ||
-      Object.hasOwn(FRASES_DE_FALHA, valor) ||
-      FRASES_CONHECIDAS.has(valor) ||
-      /^http_[1-5][0-9]{2}$/.test(valor) ||
-      /^PGRST[0-9]{3}$/.test(valor))
+    typeof value === "string" &&
+    (CODES_OF_ACTIONS.has(value) ||
+      CODES_OF_INFRA.has(value) ||
+      Object.hasOwn(ApiErrorCodes, value) ||
+      Object.hasOwn(FRASES_DE_FALHA, value) ||
+      KNOWN_SENTENCES.has(value) ||
+      /^http_[1-5][0-9]{2}$/.test(value) ||
+      /^PGRST[0-9]{3}$/.test(value))
   );
 }
 
-/** Captura a causa técnica ANTES de o executor perder o objeto do erro. */
-export function falhaDeExecucaoParaRecibo(tipo: string, erro: unknown): ActionResultDetail {
-  let codigo: string = ApiErrorCodes.internal_error;
-  let classe = "Error";
+
+export function falhaDeExecucaoParaRecibo(type: string, error: unknown): ActionResultDetail {
+  let code: string = ApiErrorCodes.internal_error;
+  let className = "Error";
   try {
-    if (erro !== null && typeof erro === "object") {
-      if ("code" in erro && erroTecnicoConhecido(erro.code)) codigo = erro.code;
-      if (erro instanceof Error && tipoDeErroConhecido(erro.name)) classe = erro.name;
+    if (error !== null && typeof error === "object") {
+      if ("code" in error && erroTecnicoConhecido(error.code)) code = error.code;
+      if (error instanceof Error && tipoDeErroConhecido(error.name)) className = error.name;
     }
   } catch {
     /* Getter do erro também é entrada não confiável. O piso é código fixo. */
   }
   return {
-    type: tipo,
+    type: type,
     status: "failed",
-    error: codigo,
-    detail: { error_code: codigo, error_type: classe },
+    error: code,
+    detail: { error_code: code, error_type: className },
   };
 }
 
-/** O recibo sobrevive ao contato; mensagem livre de provedor não pode ir junto. */
-export function resultadoParaRecibo(resultado: ActionResultDetail): ActionResultDetail {
-  const copia = { ...resultado };
-  const detalhe = resultado.detail ? { ...resultado.detail } : undefined;
-  const codigo =
-    [detalhe?.error_code, resultado.error, detalhe?.reason, detalhe?.code].find(
-      (valor): valor is string => erroTecnicoConhecido(valor) && !FRASES_CONHECIDAS.has(valor),
+
+export function resultadoParaRecibo(result: ActionResultDetail): ActionResultDetail {
+  const copy = { ...result };
+  const detail = result.detail ? { ...result.detail } : undefined;
+  const code =
+    [detail?.error_code, result.error, detail?.reason, detail?.code].find(
+      (value): value is string => erroTecnicoConhecido(value) && !KNOWN_SENTENCES.has(value),
     ) ?? ApiErrorCodes.internal_error;
-  let textoLivre = false;
-  if (resultado.error && !erroTecnicoConhecido(resultado.error)) {
-    copia.error = codigo;
-    textoLivre = true;
+  let freeText = false;
+  if (result.error && !erroTecnicoConhecido(result.error)) {
+    copy.error = code;
+    freeText = true;
   }
-  if (detalhe) {
-    for (const chave of ["error", "erro", "reason", "error_code", "code"]) {
-      const valor = detalhe[chave];
-      if (valor === undefined || valor === null || valor === "") continue;
-      if (!erroTecnicoConhecido(valor)) {
-        detalhe[chave] = codigo;
-        textoLivre = true;
+  if (detail) {
+    for (const key of ["error", "erro", "reason", "error_code", "code"]) {
+      const value = detail[key];
+      if (value === undefined || value === null || value === "") continue;
+      if (!erroTecnicoConhecido(value)) {
+        detail[key] = code;
+        freeText = true;
       }
     }
   }
-  if (detalhe?.error_type !== undefined && !tipoDeErroConhecido(detalhe.error_type)) {
-    detalhe.error_type = "Error";
-    textoLivre = true;
+  if (detail?.error_type !== undefined && !tipoDeErroConhecido(detail.error_type)) {
+    detail.error_type = "Error";
+    freeText = true;
   }
-  if (textoLivre) {
-    if (!copia.error && resultado.status === "failed") copia.error = codigo;
-    copia.detail = { ...detalhe, error_code: codigo };
-  } else if (detalhe) copia.detail = detalhe;
-  return copia;
+  if (freeText) {
+    if (!copy.error && result.status === "failed") copy.error = code;
+    copy.detail = { ...detail, error_code: code };
+  } else if (detail) copy.detail = detail;
+  return copy;
 }
 
 export const resultadosParaRecibo = (
-  resultados: readonly ActionResultDetail[],
-): ActionResultDetail[] => resultados.map(resultadoParaRecibo);
+  results: readonly ActionResultDetail[],
+): ActionResultDetail[] => results.map(resultadoParaRecibo);

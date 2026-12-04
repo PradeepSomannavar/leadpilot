@@ -18,9 +18,9 @@ vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
 }));
 
 const ORG = "11111111-1111-1111-1111-111111111111";
-const CRIADO = Date.parse("2026-09-29T13:03:01Z");
+const CREATED = Date.parse("2026-09-29T13:03:01Z");
 
-const evento = (payload: Record<string, unknown> = {}): EventRow => ({
+const event = (payload: Record<string, unknown> = {}): EventRow => ({
   id: "evt",
   organization_id: ORG,
   event_type: "message.location_retry_requested",
@@ -30,16 +30,16 @@ const evento = (payload: Record<string, unknown> = {}): EventRow => ({
   metadata: {},
   consumed_by: [],
   attempts: 0,
-  created_at: new Date(CRIADO).toISOString(),
+  created_at: new Date(CREATED).toISOString(),
 });
 
-function adminFalso(opcoes: { tipo?: string; chaveDeMapas?: boolean } = {}) {
+function adminFalse(options: { tipo?: string; chaveDeMapas?: boolean } = {}) {
   const updates: { payload: Record<string, unknown>; filtros: [string, string, unknown][] }[] = [];
   const admin = {
     updates,
-    rpc: vi.fn(async (nome: string) => ({ data: nome === "fn_decrypt_oauth" ? "CHAVE" : null, error: null })),
-    from(tabela: string) {
-      const filtros: [string, string, unknown][] = [];
+    rpc: vi.fn(async (name: string) => ({ data: name === "fn_decrypt_oauth" ? "CHAVE" : null, error: null })),
+    from(table: string) {
+      const filters: [string, string, unknown][] = [];
       let payload: Record<string, unknown> | null = null;
       const q: Record<string, unknown> = {
         select: () => q,
@@ -47,17 +47,17 @@ function adminFalso(opcoes: { tipo?: string; chaveDeMapas?: boolean } = {}) {
           payload = p;
           return q;
         },
-        eq: (c: string, v: unknown) => (filtros.push(["eq", c, v]), q),
-        neq: (c: string, v: unknown) => (filtros.push(["neq", c, v]), q),
+        eq: (c: string, v: unknown) => (filters.push(["eq", c, v]), q),
+        neq: (c: string, v: unknown) => (filters.push(["neq", c, v]), q),
         maybeSingle: async () => {
-          if (tabela === "messages")
-            return { data: { id: "msg-1", type: opcoes.tipo ?? "text", metadata: { sentiment_score: 0.5 } }, error: null };
-          if (tabela === "map_provider_credentials") return { data: opcoes.chaveDeMapas ? { api_key_encrypted: "\\xabc" } : null, error: null };
-          if (tabela === "organizations") return { data: { locale: "es" }, error: null };
+          if (table === "messages")
+            return { data: { id: "msg-1", type: options.tipo ?? "text", metadata: { sentiment_score: 0.5 } }, error: null };
+          if (table === "map_provider_credentials") return { data: options.chaveDeMapas ? { api_key_encrypted: "\\xabc" } : null, error: null };
+          if (table === "organizations") return { data: { locale: "es" }, error: null };
           return { data: null, error: null };
         },
         then: (ok: (r: unknown) => unknown) => {
-          if (payload) updates.push({ payload, filtros });
+          if (payload) updates.push({ payload, filtros: filters });
           return ok({ data: null, error: null });
         },
       };
@@ -67,7 +67,7 @@ function adminFalso(opcoes: { tipo?: string; chaveDeMapas?: boolean } = {}) {
   return admin;
 }
 
-const listagemComPino = () =>
+const listingWithPin = () =>
   new Response(
     JSON.stringify({ status: "success", messages: [{ id: "wamid.PINO", metadata: { location: { latitude: -23.5613991, longitude: -46.6565323 } } }] }),
     { status: 200 },
@@ -78,41 +78,41 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("a nova busca do pino", () => {
-  it("consome o evento que a ingestão emite", () => {
+describe("the new pin search", () => {
+  it("consumes the event that ingestion emits", () => {
     expect(pinoReintentoHandler.events).toEqual(["message.location_retry_requested"]);
   });
 
-  // A cerca `dispatcher-org-parada` confere quem está na lista PULA, não o valor
-  // do campo: é aqui que "roda" no lugar de "pula" fica vermelho.
-  it("numa empresa suspensa, pula — pode chamar o Google", () => {
+
+
+  it("in a suspended company, jump — you can call Google", () => {
     expect(pinoReintentoHandler.naOrgParada).toBe("pula");
   });
 
-  it("o barramento registra o consumidor do pedido", () => {
+  it("the bus records the consumer of the order", () => {
     ensureHandlersRegistered();
     const consumidores = getRegisteredHandlers().filter((h) => h.events.includes(EVENTO_NOVA_BUSCA_DO_PINO));
     expect(consumidores.map((h) => h.key)).toEqual([pinoReintentoHandler.key]);
   });
 
-  it("espera um instante antes da primeira tentativa — sem tocar o banco nem a API", async () => {
-    const admin = adminFalso();
+  it("wait a moment before the first attempt — without touching the bank or the API", async () => {
+    const admin = adminFalse();
     const f = vi.spyOn(globalThis, "fetch");
-    const r = await tratarNovaBuscaDoPino(evento(), { admin: admin as never, agora: () => CRIADO + 1_000 });
-    expect(r).toMatchObject({ status: "retry", retry_at: new Date(CRIADO + ESPERA_INICIAL_MS).toISOString() });
+    const r = await tratarNovaBuscaDoPino(event(), { admin: admin as never, agora: () => CREATED + 1_000 });
+    expect(r).toMatchObject({ status: "retry", retry_at: new Date(CREATED + ESPERA_INICIAL_MS).toISOString() });
     expect(f).not.toHaveBeenCalled();
     expect(admin.updates).toHaveLength(0);
   });
 
-  it("⭐ a primeira tentativa chega antes do turno do agente (debounce padrão de 8 s)", () => {
+  it("⭐ first attempt arrives before agent's turn (default 8s debounce)", () => {
     expect(ESPERA_INICIAL_MS).toBeGreaterThan(0);
     expect(ESPERA_INICIAL_MS).toBeLessThan(8_000);
   });
 
-  it("⭐ recupera o pino: tipo location, corpo com o link, metadata antiga preservada — e só se ainda não for location", async () => {
-    const admin = adminFalso();
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(listagemComPino());
-    const r = await tratarNovaBuscaDoPino(evento(), { admin: admin as never, agora: () => CRIADO + ESPERA_INICIAL_MS });
+  it("⭐ retrieves the pin: location type, body with the link, old metadata preserved — and only if it is not already location", async () => {
+    const admin = adminFalse();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(listingWithPin());
+    const r = await tratarNovaBuscaDoPino(event(), { admin: admin as never, agora: () => CREATED + ESPERA_INICIAL_MS });
     expect(r.status).toBe("ok");
     expect(admin.updates).toHaveLength(1);
     const [u] = admin.updates;
@@ -125,8 +125,8 @@ describe("a nova busca do pino", () => {
     expect(u!.filtros).toContainEqual(["neq", "type", "location"]);
   });
 
-  it("com a chave de Mapas, o pino recuperado também ganha o endereço aproximado", async () => {
-    const admin = adminFalso({ chaveDeMapas: true });
+  it("with the Maps key, the recovered pin also gains the approximate address", async () => {
+    const admin = adminFalse({ chaveDeMapas: true });
     vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
       String(url).includes("maps.googleapis.com")
         ? new Response(
@@ -144,44 +144,44 @@ describe("a nova busca do pino", () => {
             }),
             { status: 200 },
           )
-        : listagemComPino(),
+        : listingWithPin(),
     );
-    await tratarNovaBuscaDoPino(evento(), { admin: admin as never, agora: () => CRIADO + ESPERA_INICIAL_MS });
+    await tratarNovaBuscaDoPino(event(), { admin: admin as never, agora: () => CREATED + ESPERA_INICIAL_MS });
     expect(admin.updates[0]!.payload.body).toBe(
       "📍 Avenida Paulista, São Paulo (aprox.) — https://maps.google.com/?q=-23.5613991,-46.6565323",
     );
   });
 
-  it("pino que já tem coordenadas não é regravado", async () => {
-    const admin = adminFalso({ tipo: "location" });
+  it("pin that already has coordinates is not rewritten", async () => {
+    const admin = adminFalse({ tipo: "location" });
     const f = vi.spyOn(globalThis, "fetch");
-    const r = await tratarNovaBuscaDoPino(evento(), { admin: admin as never, agora: () => CRIADO + ESPERA_INICIAL_MS });
+    const r = await tratarNovaBuscaDoPino(event(), { admin: admin as never, agora: () => CREATED + ESPERA_INICIAL_MS });
     expect(r).toMatchObject({ status: "skipped", detail: "ja_tem_coordenadas" });
     expect(f).not.toHaveBeenCalled();
     expect(admin.updates).toHaveLength(0);
   });
 
-  it("API fora do ar: tenta de novo em 2 minutos; aos 15, desiste sem virar incidente", async () => {
+  it("API down: try again in 2 minutes; at 15, he gave up without becoming an incident", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new DOMException("The operation was aborted due to timeout", "TimeoutError"));
-    const agora = CRIADO + 3 * 60_000;
-    const r = await tratarNovaBuscaDoPino(evento(), { admin: adminFalso() as never, agora: () => agora });
-    expect(r).toMatchObject({ status: "retry", retry_at: new Date(agora + INTERVALO_MS).toISOString() });
+    const now = CREATED + 3 * 60_000;
+    const r = await tratarNovaBuscaDoPino(event(), { admin: adminFalse() as never, agora: () => now });
+    expect(r).toMatchObject({ status: "retry", retry_at: new Date(now + INTERVALO_MS).toISOString() });
 
-    const tarde = await tratarNovaBuscaDoPino(evento(), { admin: adminFalso() as never, agora: () => CRIADO + DESISTE_APOS_MS });
-    expect(tarde).toMatchObject({ status: "skipped", detail: "desistiu_api_fora" });
+    const afternoon = await tratarNovaBuscaDoPino(event(), { admin: adminFalse() as never, agora: () => CREATED + DESISTE_APOS_MS });
+    expect(afternoon).toMatchObject({ status: "skipped", detail: "desistiu_api_fora" });
   });
 
-  it("a API ainda sem coordenadas (ou não era pino): tenta de novo, e desiste aos 15 minutos", async () => {
+  it("the API still has no coordinates (or it wasn't a pin): try again, and give up after 15 minutes", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ status: "success", messages: [] }), { status: 200 }));
-    const r = await tratarNovaBuscaDoPino(evento(), { admin: adminFalso() as never, agora: () => CRIADO + ESPERA_INICIAL_MS });
+    const r = await tratarNovaBuscaDoPino(event(), { admin: adminFalse() as never, agora: () => CREATED + ESPERA_INICIAL_MS });
     expect(r.status).toBe("retry");
-    const tarde = await tratarNovaBuscaDoPino(evento(), { admin: adminFalso() as never, agora: () => CRIADO + DESISTE_APOS_MS });
-    expect(tarde).toMatchObject({ status: "skipped", detail: "sem_coordenadas" });
+    const afternoon = await tratarNovaBuscaDoPino(event(), { admin: adminFalse() as never, agora: () => CREATED + DESISTE_APOS_MS });
+    expect(afternoon).toMatchObject({ status: "skipped", detail: "sem_coordenadas" });
   });
 
-  it("payload incompleto não tenta nada", async () => {
+  it("incomplete payload doesn't try anything", async () => {
     const f = vi.spyOn(globalThis, "fetch");
-    const r = await tratarNovaBuscaDoPino(evento({ external_id: null }), { admin: adminFalso() as never, agora: () => CRIADO + ESPERA_INICIAL_MS });
+    const r = await tratarNovaBuscaDoPino(event({ external_id: null }), { admin: adminFalse() as never, agora: () => CREATED + ESPERA_INICIAL_MS });
     expect(r).toMatchObject({ status: "skipped", detail: "payload_incompleto" });
     expect(f).not.toHaveBeenCalled();
   });

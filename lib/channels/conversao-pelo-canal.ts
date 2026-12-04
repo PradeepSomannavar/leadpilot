@@ -1,4 +1,3 @@
-/** O canal da conversa do contato sabe reportar a venda por conta própria? */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "./archived";
@@ -6,18 +5,16 @@ import { getAdapter } from "./index";
 import { CHANNEL_SESSION_REF_COLUMNS, resolveSessionRef, type ChannelSessionRef } from "./session-ref";
 import type { ChannelConversionInput, ChannelConversionResult } from "./types";
 
-/** O que a feature entrega; escopo e endereço são resolvidos aqui. */
 export type VendaParaOCanal = Omit<
   ChannelConversionInput,
   "organizationId" | "sessionRef" | "providerConversationId"
 >;
 
 export interface CanalQueReporta {
-  reportar(venda: VendaParaOCanal): Promise<ChannelConversionResult>;
+  reportar(sale: VendaParaOCanal): Promise<ChannelConversionResult>;
 }
 
-/** Quantas conversas do contato olhar, da mais recente para trás. */
-const CONVERSAS_CONSIDERADAS = 5;
+const CONVERSATIONS_CONSIDERED = 5;
 
 export async function canalQueReportaConversao(
   admin: SupabaseClient,
@@ -26,16 +23,16 @@ export async function canalQueReportaConversao(
 ): Promise<CanalQueReporta | null> {
   if (!contactId) return null;
 
-  const { data: conversas, error } = await admin
+  const { data: conversations, error } = await admin
     .from("conversations")
     .select("channel_session_id, provider_conversation_id")
     .eq("organization_id", organizationId)
     .eq("contact_id", contactId)
     .order("last_message_at", { ascending: false, nullsFirst: false })
-    .limit(CONVERSAS_CONSIDERADAS);
+    .limit(CONVERSATIONS_CONSIDERED);
   if (error) throw new Error(`conversas_ilegiveis: ${error.message}`);
 
-  for (const c of (conversas ?? []) as {
+  for (const c of (conversations ?? []) as {
     channel_session_id: string | null;
     provider_conversation_id: string | null;
   }[]) {
@@ -47,14 +44,14 @@ export async function canalQueReportaConversao(
         .select(CHANNEL_SESSION_REF_COLUMNS)
         .eq("organization_id", organizationId)
         .eq("id", c.channel_session_id as string);
-    const { data: sessao, error: erroDaSessao } = await queryTolerantToMissingArchived(
+    const { data: session, error: errorOfSession } = await queryTolerantToMissingArchived(
       () => base().is(ARCHIVED_AT, null).maybeSingle(),
       () => base().maybeSingle(),
     );
-    if (erroDaSessao) throw new Error(`sessao_ilegivel: ${erroDaSessao.message}`);
-    if (!sessao) continue;
+    if (errorOfSession) throw new Error(`sessao_ilegivel: ${errorOfSession.message}`);
+    if (!session) continue;
 
-    const ref = sessao as unknown as ChannelSessionRef;
+    const ref = session as unknown as ChannelSessionRef;
     let adapter;
     try {
       adapter = getAdapter(ref.provider);
@@ -66,9 +63,9 @@ export async function canalQueReportaConversao(
     if (!reportConversion || !sessionRef) continue;
 
     return {
-      reportar: (venda) =>
+      reportar: (saleLocal) =>
         reportConversion({
-          ...venda,
+          ...saleLocal,
           organizationId,
           sessionRef,
           providerConversationId: c.provider_conversation_id,

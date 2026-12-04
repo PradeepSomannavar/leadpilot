@@ -36,7 +36,6 @@ export function dominioOficial(
   };
 }
 
-/** Respostas explicitamente semeadas; não derivadas da função sob teste. */
 export function respostasBoas(overrides: Partial<RespostasDns> = {}): RespostasDns {
   return {
     consultas: [

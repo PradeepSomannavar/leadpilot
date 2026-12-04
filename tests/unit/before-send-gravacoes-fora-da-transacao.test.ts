@@ -7,48 +7,48 @@ import {
   type RunBeforeSendArgs,
 } from '@/lib/agent-engine/guardrails/before-send';
 
-/** Estado compartilhado entre o cliente (que abre/fecha a tx) e o pool (que audita). */
-interface EstadoTransacao {
+
+interface StateTransaction {
   aberta: boolean;
 }
 
-function clienteComTransacao(): { cliente: pg.PoolClient; estado: EstadoTransacao } {
-  const estado: EstadoTransacao = { aberta: false };
-  const cliente = {
+function customerWithTransaction(): { cliente: pg.PoolClient; estado: StateTransaction } {
+  const state: StateTransaction = { aberta: false };
+  const customer = {
     query: vi.fn(async (sql: string) => {
       const s = String(sql).toLowerCase().trim();
-      if (s === 'begin') estado.aberta = true;
-      if (s === 'commit' || s === 'rollback') estado.aberta = false;
+      if (s === 'begin') state.aberta = true;
+      if (s === 'commit' || s === 'rollback') state.aberta = false;
       return { rows: [], rowCount: 1 };
     }),
     release: vi.fn(),
   };
-  return { cliente: cliente as unknown as pg.PoolClient, estado };
+  return { cliente: customer as unknown as pg.PoolClient, estado: state };
 }
 
 function poolAuditoriado(
-  cliente: pg.PoolClient,
-  estado: EstadoTransacao,
+  customer: pg.PoolClient,
+  state: StateTransaction,
 ): { pool: pg.Pool; violacoes: string[]; escritas: string[] } {
-  const violacoes: string[] = [];
-  const escritas: string[] = [];
+  const violations: string[] = [];
+  const writes: string[] = [];
   const pool = {
-    connect: vi.fn(async () => cliente),
+    connect: vi.fn(async () => customer),
     query: vi.fn(async (sql: string) => {
       const s = String(sql).toLowerCase().trim();
       if (/^(insert|update|delete)\b/.test(s)) {
-        escritas.push(s);
-        if (estado.aberta) violacoes.push(s);
+        writes.push(s);
+        if (state.aberta) violations.push(s);
       }
       if (s.includes('insert into before_send_traces'))
         return { rows: [{ id: 'trace-1' }], rowCount: 1 };
       return { rows: [], rowCount: 0 };
     }),
   };
-  return { pool: pool as unknown as pg.Pool, violacoes, escritas };
+  return { pool: pool as unknown as pg.Pool, violacoes: violations, escritas: writes };
 }
 
-function argsDoTurno(pool: pg.Pool, extras: Partial<RunBeforeSendArgs> = {}): RunBeforeSendArgs {
+function argsOfShift(pool: pg.Pool, extras: Partial<RunBeforeSendArgs> = {}): RunBeforeSendArgs {
   return {
     pool,
     log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -68,8 +68,8 @@ function argsDoTurno(pool: pg.Pool, extras: Partial<RunBeforeSendArgs> = {}): Ru
   };
 }
 
-/** Gate que veta sempre — para exercitar o caminho do veto (trace + timeline + escalação). */
-function gateQueVeta(code: string): Gate {
+
+function gateThatVeta(code: string): Gate {
   return { name: 'gate_de_teste', evaluate: () => ({ pass: false, code, reason: 'veto de teste' }) };
 }
 
@@ -77,42 +77,42 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe('#2426 · runBeforeSend não grava pelo pool enquanto a transação está aberta', () => {
-  it('caminho enviado: o trace sai DEPOIS do commit, nunca durante a transação', async () => {
-    const { cliente, estado } = clienteComTransacao();
-    const { pool, violacoes, escritas } = poolAuditoriado(cliente, estado);
+describe('#2426 · runBeforeSend does not write to the pool while the transaction is open', () => {
+  it('sent path: the trace exits AFTER the commit, never during the transaction', async () => {
+    const { cliente: customer, estado: state } = customerWithTransaction();
+    const { pool, violacoes: violations, escritas: writes } = poolAuditoriado(customer, state);
 
-    const r = await runBeforeSend(argsDoTurno(pool));
+    const r = await runBeforeSend(argsOfShift(pool));
 
     expect(r.status).toBe('sent');
-    // A régua: nenhuma escrita pelo pool com a tx aberta.
-    expect(violacoes, 'escrita pelo pool durante a transação aberta (#2426)').toEqual([]);
-    // A auditoria continua existindo — só mudou o momento: depois do commit.
-    expect(escritas.some((s) => s.includes('insert into before_send_traces'))).toBe(true);
+
+    expect(violations, 'escrita pelo pool durante a transação aberta (#2426)').toEqual([]);
+
+    expect(writes.some((s) => s.includes('insert into before_send_traces'))).toBe(true);
   });
 
-  it('veto (LGPD): trace + timeline + escalação saem DEPOIS do rollback, nunca durante a transação', async () => {
-    const { cliente, estado } = clienteComTransacao();
-    const { pool, violacoes, escritas } = poolAuditoriado(cliente, estado);
+  it('veto (LGPD): trace + timeline + escalation exit AFTER the rollback, never during the transaction', async () => {
+    const { cliente: customer, estado: state } = customerWithTransaction();
+    const { pool, violacoes: violations, escritas: writes } = poolAuditoriado(customer, state);
 
     const r = await runBeforeSend(
-      argsDoTurno(pool, { gates: [gateQueVeta('lgpd_anonymized')] }),
+      argsOfShift(pool, { gates: [gateThatVeta('lgpd_anonymized')] }),
     );
 
     expect(r.status).toBe('vetoed');
-    expect(violacoes, 'escrita pelo pool durante a transação aberta (#2426)').toEqual([]);
-    // O trace do veto é gravado (sobrevive ao rollback) — e o código lgpd_ dispara a escalação.
-    expect(escritas.some((s) => s.includes('insert into before_send_traces'))).toBe(true);
-    expect(escritas.some((s) => s.includes('insert into agent_inbox_items'))).toBe(true);
+    expect(violations, 'escrita pelo pool durante a transação aberta (#2426)').toEqual([]);
+
+    expect(writes.some((s) => s.includes('insert into before_send_traces'))).toBe(true);
+    expect(writes.some((s) => s.includes('insert into agent_inbox_items'))).toBe(true);
   });
 
-  it('envio que ERRA: a auditoria é gravada depois do rollback, sem escrita pela transação aberta', async () => {
-    const { cliente, estado } = clienteComTransacao();
-    const { pool, violacoes, escritas } = poolAuditoriado(cliente, estado);
+  it('sending that ERROR: the audit is recorded after the rollback, without writing by the open transaction', async () => {
+    const { cliente: customer, estado: state } = customerWithTransaction();
+    const { pool, violacoes: violations, escritas: writes } = poolAuditoriado(customer, state);
 
     await expect(
       runBeforeSend(
-        argsDoTurno(pool, {
+        argsOfShift(pool, {
           send: async () => {
             throw new Error('transporte fora');
           },
@@ -120,8 +120,8 @@ describe('#2426 · runBeforeSend não grava pelo pool enquanto a transação est
       ),
     ).rejects.toThrow('transporte fora');
 
-    expect(violacoes, 'escrita pelo pool durante a transação aberta (#2426)').toEqual([]);
-    // A tentativa que errou ainda tem linha de auditoria (autônoma, pós-rollback).
-    expect(escritas.some((s) => s.includes('insert into before_send_traces'))).toBe(true);
+    expect(violations, 'escrita pelo pool durante a transação aberta (#2426)').toEqual([]);
+
+    expect(writes.some((s) => s.includes('insert into before_send_traces'))).toBe(true);
   });
 });

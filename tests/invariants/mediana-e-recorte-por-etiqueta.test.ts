@@ -6,7 +6,7 @@ import { sql } from "./gov-helpers";
 
 const ORG = "c3212000-0000-4000-8000-000000000001";
 const AGENT = "c3212111-0000-4000-8000-000000000001";
-const OUTRO = "c3212111-0000-4000-8000-000000000002";
+const OTHER = "c3212111-0000-4000-8000-000000000002";
 const MANAGER = "c3212111-0000-4000-8000-000000000003";
 const SESSION = "c3212222-0000-4000-8000-000000000001";
 
@@ -18,20 +18,20 @@ const CT_600 = "c3212444-0000-4000-8000-000000000005";
 const CT_900 = "c3212444-0000-4000-8000-000000000006";
 const CT_BOT = "c3212444-0000-4000-8000-000000000007";
 
-/** Conversas do AGENT: 6 pares válidos, um por linha de amostra. */
+
 const CV_60 = "c3212555-0000-4000-8000-000000000001";
 const CV_120 = "c3212555-0000-4000-8000-000000000002";
 const CV_180 = "c3212555-0000-4000-8000-000000000003";
 const CV_300 = "c3212555-0000-4000-8000-000000000004";
 const CV_600 = "c3212555-0000-4000-8000-000000000005";
 const CV_900 = "c3212555-0000-4000-8000-000000000006";
-/** CONVERSAS DO OUTRO: uma contada, sem par válido (só a IA respondeu). */
-const CV_OUTRO_BOT = "c3212555-0000-4000-8000-000000000007";
 
-const DE = "2026-07-15T00:00:00+00";
-const ATE = "2026-07-16T00:00:00+00";
+const CVOTHERBOT = "c3212555-0000-4000-8000-000000000007";
 
-const REF_ATENDENTES = `
+const OF = "2026-07-15T00:00:00+00";
+const UNTIL = "2026-07-16T00:00:00+00";
+
+const REF_ATTENDANTS = `
 create or replace function public.ref_fn_attendant_metrics(
   p_org uuid, p_from timestamptz, p_to timestamptz, p_owner uuid default null
 ) returns jsonb
@@ -131,14 +131,14 @@ as $ref$
 $ref$;
 `;
 
-/** A amostra do AGENT, em segundos — a MESMA que as seeds abaixo produzem. */
-const AMOSTRA = [60, 120, 180, 300, 600, 900];
+
+const SAMPLE = [60, 120, 180, 300, 600, 900];
 
 beforeAll(() => {
   sql(`
     insert into auth.users (id, email) values
       ('${AGENT}',   'm3212-agent@invariant.test'),
-      ('${OUTRO}',   'm3212-outro@invariant.test'),
+      ('${OTHER}',   'm3212-outro@invariant.test'),
       ('${MANAGER}', 'm3212-manager@invariant.test')
     on conflict do nothing;
 
@@ -148,7 +148,7 @@ beforeAll(() => {
 
     insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
       ('${AGENT}',   '${ORG}', 'agent',   now()),
-      ('${OUTRO}',   '${ORG}', 'agent',   now()),
+      ('${OTHER}',   '${ORG}', 'agent',   now()),
       ('${MANAGER}', '${ORG}', 'manager', now())
     on conflict do nothing;
 
@@ -169,15 +169,15 @@ beforeAll(() => {
     insert into public.conversations
       (id, organization_id, contact_id, channel_session_id, status, assigned_to_user_id, assigned_at, assignee_kind)
     values
-      ('${CV_60}',        '${ORG}', '${CT_60}',       '${SESSION}', 'claimed', '${AGENT}', '${DE}', 'user'),
-      ('${CV_120}',       '${ORG}', '${CT_120}',          '${SESSION}', 'claimed', '${AGENT}', '${DE}', 'user'),
-      ('${CV_180}',       '${ORG}', '${CT_180}', '${SESSION}', 'claimed', '${AGENT}', '${DE}', 'user'),
-      ('${CV_300}',       '${ORG}', '${CT_300}',     '${SESSION}', 'claimed', '${AGENT}', '${DE}', 'user'),
-      ('${CV_600}',       '${ORG}', '${CT_600}',       '${SESSION}', 'claimed', '${AGENT}', '${DE}', 'user'),
-      ('${CV_900}',       '${ORG}', '${CT_900}',     '${SESSION}', 'claimed', '${AGENT}', '${DE}', 'user'),
+      ('${CV_60}',        '${ORG}', '${CT_60}',       '${SESSION}', 'claimed', '${AGENT}', '${OF}', 'user'),
+      ('${CV_120}',       '${ORG}', '${CT_120}',          '${SESSION}', 'claimed', '${AGENT}', '${OF}', 'user'),
+      ('${CV_180}',       '${ORG}', '${CT_180}', '${SESSION}', 'claimed', '${AGENT}', '${OF}', 'user'),
+      ('${CV_300}',       '${ORG}', '${CT_300}',     '${SESSION}', 'claimed', '${AGENT}', '${OF}', 'user'),
+      ('${CV_600}',       '${ORG}', '${CT_600}',       '${SESSION}', 'claimed', '${AGENT}', '${OF}', 'user'),
+      ('${CV_900}',       '${ORG}', '${CT_900}',     '${SESSION}', 'claimed', '${AGENT}', '${OF}', 'user'),
       -- Contada, mas SEM par válido: só a IA respondeu (bot fica de fora da
       -- régua) — é a linha que prova mediana nula, nunca zero.
-      ('${CV_OUTRO_BOT}', '${ORG}', '${CT_BOT}',       '${SESSION}', 'claimed', '${OUTRO}', '${DE}', 'user');
+      ('${CVOTHERBOT}', '${ORG}', '${CT_BOT}',       '${SESSION}', 'claimed', '${OTHER}', '${OF}', 'user');
 
     insert into public.messages
       (organization_id, conversation_id, channel_session_id, contact_id, type, direction, sent_via, sent_by_user_id, sent_at)
@@ -194,135 +194,135 @@ beforeAll(() => {
       ('${ORG}', '${CV_600}', '${SESSION}', '${CT_600}',       'text', 'outbound', 'user', '${AGENT}', '2026-07-15T14:10:00+00'),
       ('${ORG}', '${CV_900}', '${SESSION}', '${CT_900}',     'text', 'inbound',  'crm',  null,       '2026-07-15T15:00:00+00'),
       ('${ORG}', '${CV_900}', '${SESSION}', '${CT_900}',     'text', 'outbound', 'user', '${AGENT}', '2026-07-15T15:15:00+00'),
-      ('${ORG}', '${CV_OUTRO_BOT}', '${SESSION}', '${CT_BOT}', 'text', 'inbound',  'crm',  null,       '2026-07-15T16:00:00+00'),
-      ('${ORG}', '${CV_OUTRO_BOT}', '${SESSION}', '${CT_BOT}', 'text', 'outbound', 'ai',   null,       '2026-07-15T16:00:30+00');
+      ('${ORG}', '${CVOTHERBOT}', '${SESSION}', '${CT_BOT}', 'text', 'inbound',  'crm',  null,       '2026-07-15T16:00:00+00'),
+      ('${ORG}', '${CVOTHERBOT}', '${SESSION}', '${CT_BOT}', 'text', 'outbound', 'ai',   null,       '2026-07-15T16:00:30+00');
 
-    ${REF_ATENDENTES}
+    ${REF_ATTENDANTS}
   `);
 });
 
-function como(actor: string): string {
+function as(actor: string): string {
   return `set role authenticated;
     do $c$ begin perform set_config('request.jwt.claims', '{"sub":"${actor}"}', false); end $c$;`;
 }
 
-function linhaDe(
+function rowOf(
   func: string,
   owner: string | null,
-  etiqueta: string | null,
-  alvo: string = owner ?? AGENT,
+  tagLocal: string | null,
+  target: string = owner ?? AGENT,
 ): Record<string, unknown> | null {
   const args = owner === null ? "null" : `'${owner}'`;
-  // A régua de REFERÊNCIA tem QUATRO argumentos (é o corpo de `origin/main`): a
-  // etiqueta só existe na função nova.
+
+
   const quinto =
-    func === "fn_attendant_metrics" ? `, ${etiqueta === null ? "null::text" : `'${etiqueta}'`}` : "";
+    func === "fn_attendant_metrics" ? `, ${tagLocal === null ? "null::text" : `'${tagLocal}'`}` : "";
   const out = sql(`
-    ${como(MANAGER)}
+    ${as(MANAGER)}
     with r as (
-      select public.${func}('${ORG}', '${DE}', '${ATE}', ${args}${quinto}) as j
+      select public.${func}('${ORG}', '${OF}', '${UNTIL}', ${args}${quinto}) as j
     )
     select coalesce(
       (select x::text from r, jsonb_array_elements(r.j -> 'attendants') x
-        where x ->> 'user_id' = '${alvo}'),
+        where x ->> 'user_id' = '${target}'),
       'NULO');
   `);
-  const linhas = out
+  const rows = out
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l.length > 0);
-  const linha = linhas[linhas.length - 1] ?? "NULO";
-  return linha === "NULO" ? null : (JSON.parse(linha) as Record<string, unknown>);
+  const row = rows[rows.length - 1] ?? "NULO";
+  return row === "NULO" ? null : (JSON.parse(row) as Record<string, unknown>);
 }
 
-function campo(linha: Record<string, unknown> | null, chave: string): unknown {
-  return linha === null ? "SEM_LINHA" : linha[chave];
+function field(row: Record<string, unknown> | null, key: string): unknown {
+  return row === null ? "SEM_LINHA" : row[key];
 }
 
-function totalExcluido(etiqueta: string | null): number {
-  const tag = etiqueta === null ? "null::text" : `'${etiqueta}'`;
+function totalExcluded(tagLocal: string | null): number {
+  const tag = tagLocal === null ? "null::text" : `'${tagLocal}'`;
   const out = sql(`
-    ${como(MANAGER)}
-    select public.fn_attendant_metrics('${ORG}', '${DE}', '${ATE}', null, ${tag})
+    ${as(MANAGER)}
+    select public.fn_attendant_metrics('${ORG}', '${OF}', '${UNTIL}', null, ${tag})
              ->> 'excluded_conversations';
   `);
   return Number(out.trim().split("\n").filter(Boolean).pop());
 }
 
-function etiquetaDeclarada(etiqueta: string | null): string | null {
-  const tag = etiqueta === null ? "null::text" : `'${etiqueta}'`;
+function labelDeclarada(tagLocal: string | null): string | null {
+  const tag = tagLocal === null ? "null::text" : `'${tagLocal}'`;
   const out = sql(`
-    ${como(MANAGER)}
-    select coalesce(public.fn_attendant_metrics('${ORG}', '${DE}', '${ATE}', null, ${tag})
+    ${as(MANAGER)}
+    select coalesce(public.fn_attendant_metrics('${ORG}', '${OF}', '${UNTIL}', null, ${tag})
              ->> 'excluded_tag', 'NULO');
   `);
   const v = out.trim().split("\n").filter(Boolean).pop() ?? "NULO";
   return v === "NULO" ? null : v;
 }
 
-describe("#3212 — mediana da 1ª resposta e recorte por etiqueta", () => {
-  it("a MEDIANA do banco é a do módulo puro, e a MÉDIA não mudou um byte", () => {
-    const novo = linhaDe("fn_attendant_metrics", AGENT, null);
-    // A média: o MESMO número da régua de `origin/main`.
-    expect(campo(novo, "avg_first_response_seconds")).toBe(360);
-    expect(campo(linhaDe("ref_fn_attendant_metrics", AGENT, null), "avg_first_response_seconds")).toBe(
+describe("#3212 — median of the 1st answer and cut by label", () => {
+  it("the bank's MEDIAN is that of the pure module, and the AVERAGE has not changed a byte", () => {
+    const newValue = rowOf("fn_attendant_metrics", AGENT, null);
+
+    expect(field(newValue, "avg_first_response_seconds")).toBe(360);
+    expect(field(rowOf("ref_fn_attendant_metrics", AGENT, null), "avg_first_response_seconds")).toBe(
       360,
     );
-    // A mediana: o campo NOVO, e igual à definição do módulo puro.
-    expect(campo(novo, "median_first_response_seconds")).toBe(mediana(AMOSTRA));
-    expect(campo(novo, "median_first_response_seconds")).toBe(240);
-    // ...e NÃO é a média, que é o defeito que esta fatia fecha.
-    expect(campo(novo, "median_first_response_seconds")).not.toBe(
-      campo(novo, "avg_first_response_seconds"),
+
+    expect(field(newValue, "median_first_response_seconds")).toBe(mediana(SAMPLE));
+    expect(field(newValue, "median_first_response_seconds")).toBe(240);
+
+    expect(field(newValue, "median_first_response_seconds")).not.toBe(
+      field(newValue, "avg_first_response_seconds"),
     );
   });
 
-  it("o campo da mediana NÃO existia em origin/main — nasceu nesta migration", () => {
-    const ref = linhaDe("ref_fn_attendant_metrics", AGENT, null);
+  it("the median field did NOT exist in origin/main — it was born in this migration", () => {
+    const ref = rowOf("ref_fn_attendant_metrics", AGENT, null);
     expect(ref).not.toBeNull();
     expect(Object.prototype.hasOwnProperty.call(ref, "median_first_response_seconds")).toBe(false);
     expect(Object.prototype.hasOwnProperty.call(ref, "excluded_conversations")).toBe(false);
   });
 
-  it("sem etiqueta não há recorte: total 0, etiqueta nula e as 6 conversas contadas", () => {
-    const linha = linhaDe("fn_attendant_metrics", AGENT, null);
-    expect(campo(linha, "conversations_handled")).toBe(6);
-    expect(totalExcluido(null)).toBe(0);
-    expect(etiquetaDeclarada(null)).toBeNull();
+  it("without tag there is no clipping: total 0, null tag and the 6 conversations counted", () => {
+    const row = rowOf("fn_attendant_metrics", AGENT, null);
+    expect(field(row, "conversations_handled")).toBe(6);
+    expect(totalExcluded(null)).toBe(0);
+    expect(labelDeclarada(null)).toBeNull();
   });
 
-  it("a etiqueta tira da conta as DUAS conversas de fornecedor — inclusive a digitada ' Fornecedor '", () => {
-    // A amostra que sobra: 60, 300, 600, 900 s.
-    const restante = [60, 300, 600, 900];
-    const linha = linhaDe("fn_attendant_metrics", AGENT, "fornecedor");
-    expect(campo(linha, "conversations_handled")).toBe(4);
-    expect(campo(linha, "avg_first_response_seconds")).toBe(465);
-    expect(campo(linha, "median_first_response_seconds")).toBe(mediana(restante));
-    expect(campo(linha, "median_first_response_seconds")).toBe(450);
-    // O total excluído é DECLARADO, e a etiqueta usada também.
-    expect(totalExcluido("fornecedor")).toBe(2);
-    expect(etiquetaDeclarada("fornecedor")).toBe("fornecedor");
+  it("the label removes TWO supplier conversations from the account — including the one typed 'Supplier'", () => {
 
-    // A normalização é dos DOIS lados: com espaço e caixa do operador, o corte é
-    // o MESMO — `lower(btrim(...))` no SQL, `trim().toLowerCase()` no módulo TS.
-    const sujo = linhaDe("fn_attendant_metrics", AGENT, " Fornecedor ");
-    expect(campo(sujo, "conversations_handled")).toBe(4);
-    expect(totalExcluido(" Fornecedor ")).toBe(2);
+    const remaining = [60, 300, 600, 900];
+    const row = rowOf("fn_attendant_metrics", AGENT, "fornecedor");
+    expect(field(row, "conversations_handled")).toBe(4);
+    expect(field(row, "avg_first_response_seconds")).toBe(465);
+    expect(field(row, "median_first_response_seconds")).toBe(mediana(remaining));
+    expect(field(row, "median_first_response_seconds")).toBe(450);
+
+    expect(totalExcluded("fornecedor")).toBe(2);
+    expect(labelDeclarada("fornecedor")).toBe("fornecedor");
+
+
+
+    const sujo = rowOf("fn_attendant_metrics", AGENT, " Fornecedor ");
+    expect(field(sujo, "conversations_handled")).toBe(4);
+    expect(totalExcluded(" Fornecedor ")).toBe(2);
   });
 
-  it("amostra sem par válido devolve mediana NULA, nunca zero", () => {
-    // O OUTRO tem uma conversa contada (a da IA) e nenhum par válido: a média e a
-    // mediana dele são nulas — "não medido", nunca "respondeu na hora zero".
-    const linha = linhaDe("fn_attendant_metrics", OUTRO, null);
-    expect(campo(linha, "conversations_handled")).toBe(1);
-    expect(campo(linha, "avg_first_response_seconds")).toBeNull();
-    expect(campo(linha, "median_first_response_seconds")).toBeNull();
-    expect(campo(linha, "median_first_response_seconds")).not.toBe(0);
+  it("sample without valid pair returns NULL median, never zero", () => {
 
-    // E o recorte não inventa linha: a conversa do OUTRO não carrega a etiqueta,
-    // então ele continua na conta com os mesmos números.
-    const comRecorte = linhaDe("fn_attendant_metrics", OUTRO, "fornecedor");
-    expect(campo(comRecorte, "conversations_handled")).toBe(1);
-    expect(campo(comRecorte, "median_first_response_seconds")).toBeNull();
+
+    const row = rowOf("fn_attendant_metrics", OTHER, null);
+    expect(field(row, "conversations_handled")).toBe(1);
+    expect(field(row, "avg_first_response_seconds")).toBeNull();
+    expect(field(row, "median_first_response_seconds")).toBeNull();
+    expect(field(row, "median_first_response_seconds")).not.toBe(0);
+
+
+
+    const withCrop = rowOf("fn_attendant_metrics", OTHER, "fornecedor");
+    expect(field(withCrop, "conversations_handled")).toBe(1);
+    expect(field(withCrop, "median_first_response_seconds")).toBeNull();
   });
 });

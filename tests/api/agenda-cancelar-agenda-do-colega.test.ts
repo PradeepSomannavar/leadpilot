@@ -11,26 +11,26 @@ import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const ORG = "00000000-0000-4000-8000-000000000001";
-const DONO = "00000000-0000-4000-8000-0000000000aa";
-const OUTRO = "00000000-0000-4000-8000-0000000000bb";
-const COMPROMISSO = "00000000-0000-4000-8000-0000000000cc";
+const OWNER = "00000000-0000-4000-8000-0000000000aa";
+const OTHER = "00000000-0000-4000-8000-0000000000bb";
+const APPOINTMENT = "00000000-0000-4000-8000-0000000000cc";
 
-const linhaDoCompromisso = (owner: string | null) => ({
-  id: COMPROMISSO,
+const rowOfAppointment = (owner: string | null) => ({
+  id: APPOINTMENT,
   revision: 3,
   owner_user_id: owner,
-  // Sem contato de propósito: o caminho do LACOTE (timeline do lead, automação
-  // por negócio) fica de fora, e o que o teste mede é a decisão e a escrita.
+
+
   contact_id: null,
   event_type_id: null,
   status: "confirmed",
   time_zone: "America/Sao_Paulo",
 });
 
-function sbDeTeste(linha: Record<string, unknown>, opcaoLigada: boolean | null, chamadas: string[]) {
+function sbOfTest(row: Record<string, unknown>, optionEnabled: boolean | null, calls: string[]) {
   const api = {
-    from(tabela: string) {
-      chamadas.push(`from:${tabela}`);
+    from(table: string) {
+      calls.push(`from:${table}`);
       const q = {
         select: () => q,
         eq: () => q,
@@ -38,21 +38,21 @@ function sbDeTeste(linha: Record<string, unknown>, opcaoLigada: boolean | null, 
         order: () => q,
         limit: () => q,
         maybeSingle: async () => ({
-          data: tabela === "calendar_appointments" ? linha : { name: "Consultation" },
+          data: table === "calendar_appointments" ? row : { name: "Consultation" },
           error: null,
         }),
-        single: async () => ({ data: linha, error: null }),
+        single: async () => ({ data: row, error: null }),
         insert: () => q,
         update: () => q,
         delete: () => q,
       };
       return q;
     },
-    async rpc(nome: string, args: { p_patch?: { status?: string } }) {
-      chamadas.push(`rpc:${nome}`);
-      if (nome === "fn_colegas_podem_mexer_na_agenda") return { data: opcaoLigada, error: null };
-      if (nome === "fn_appointment_change") {
-        return { data: { ...linha, status: args?.p_patch?.status ?? linha.status }, error: null };
+    async rpc(nameLocal: string, args: { p_patch?: { status?: string } }) {
+      calls.push(`rpc:${nameLocal}`);
+      if (nameLocal === "fn_colegas_podem_mexer_na_agenda") return { data: optionEnabled, error: null };
+      if (nameLocal === "fn_appointment_change") {
+        return { data: { ...row, status: args?.p_patch?.status ?? row.status }, error: null };
       }
       return { data: null, error: null };
     },
@@ -60,155 +60,155 @@ function sbDeTeste(linha: Record<string, unknown>, opcaoLigada: boolean | null, 
   return api as unknown as SupabaseClient;
 }
 
-const ctxDe = (papel: string, quem = DONO): HandlerCtx =>
+const ctxOf = (roleLocal: string, who = OWNER): HandlerCtx =>
   ({
     organization_id: ORG,
     requestId: "req-978",
-    actor: { type: "user", id: quem, role: papel },
+    actor: { type: "user", id: who, role: roleLocal },
   }) as unknown as HandlerCtx;
 
-const ctxDaIA = (): HandlerCtx =>
+const ctxFromAi = (): HandlerCtx =>
   ({
     organization_id: ORG,
     requestId: "req-978",
     actor: { type: "ai_agent", id: "run-1", role: "agent" },
   }) as unknown as HandlerCtx;
 
-const cancelamento = { id: COMPROMISSO, revision: 3, reason: "cliente desmarcou" };
+const cancellation = { id: APPOINTMENT, revision: 3, reason: "cliente desmarcou" };
 
 beforeEach(() => {
   vi.resetAllMocks();
 });
 
-it("Atendente no compromisso de um colega, opção desligada: recusa SEM escrita", async () => {
-  const chamadas: string[] = [];
-  const sb = sbDeTeste(linhaDoCompromisso(DONO), false, chamadas);
+it("attendant on a colleague's appointment with option disabled: rejects WITHOUT writes", async () => {
+  const callsLocal: string[] = [];
+  const sb = sbOfTest(rowOfAppointment(OWNER), false, callsLocal);
 
-  await expect(cancelarAgendamentoHandler(sb, ctxDe("agent", OUTRO), cancelamento)).rejects.toMatchObject(
+  await expect(cancelarAgendamentoHandler(sb, ctxOf("agent", OTHER), cancellation)).rejects.toMatchObject(
     { status: 403, code: "appointment_do_colega" },
   );
 
-  // A prova que importa: nada foi escrito e nada foi auditado.
-  expect(chamadas).not.toContain("rpc:fn_appointment_change");
+
+  expect(callsLocal).not.toContain("rpc:fn_appointment_change");
   expect(deps.audit).not.toHaveBeenCalled();
 });
 
-it("Atendente no PRÓPRIO compromisso, opção desligada: cancela", async () => {
-  const chamadas: string[] = [];
-  const sb = sbDeTeste(linhaDoCompromisso(DONO), false, chamadas);
+it("attendant on OWN appointment with option disabled: cancels", async () => {
+  const callsLocal2: string[] = [];
+  const sb = sbOfTest(rowOfAppointment(OWNER), false, callsLocal2);
 
-  const salvo = await cancelarAgendamentoHandler(sb, ctxDe("agent", DONO), cancelamento);
+  const saved = await cancelarAgendamentoHandler(sb, ctxOf("agent", OWNER), cancellation);
 
-  expect(salvo).toMatchObject({ id: COMPROMISSO, status: "cancelled" });
-  expect(chamadas).toContain("rpc:fn_appointment_change");
-  // O PRÓPRIO compromisso não consulta a opção: o dono é quem pede, e a opção só
-  // é lida onde ela pode recortar — no compromisso de TERCEIRO (o caso anterior).
-  expect(chamadas).not.toContain("rpc:fn_colegas_podem_mexer_na_agenda");
+  expect(saved).toMatchObject({ id: APPOINTMENT, status: "cancelled" });
+  expect(callsLocal2).toContain("rpc:fn_appointment_change");
+
+
+  expect(callsLocal2).not.toContain("rpc:fn_colegas_podem_mexer_na_agenda");
 });
 
-it("Gerente no compromisso de um colega, opção desligada: cancela", async () => {
-  const chamadas: string[] = [];
-  const sb = sbDeTeste(linhaDoCompromisso(DONO), false, chamadas);
+it("manager on a colleague's appointment with option disabled: cancels", async () => {
+  const callsLocal3: string[] = [];
+  const sb = sbOfTest(rowOfAppointment(OWNER), false, callsLocal3);
 
-  const salvo = await cancelarAgendamentoHandler(sb, ctxDe("manager", OUTRO), cancelamento);
+  const savedLocal = await cancelarAgendamentoHandler(sb, ctxOf("manager", OTHER), cancellation);
 
-  expect(salvo).toMatchObject({ status: "cancelled" });
-  expect(chamadas).toContain("rpc:fn_appointment_change");
+  expect(savedLocal).toMatchObject({ status: "cancelled" });
+  expect(callsLocal3).toContain("rpc:fn_appointment_change");
 });
 
-it("Administrador no compromisso de um colega, opção desligada: cancela", async () => {
-  const chamadas: string[] = [];
-  const sb = sbDeTeste(linhaDoCompromisso(DONO), false, chamadas);
+it("administrator on a colleague's appointment with option disabled: cancels", async () => {
+  const callsLocal4: string[] = [];
+  const sb = sbOfTest(rowOfAppointment(OWNER), false, callsLocal4);
 
-  const salvo = await cancelarAgendamentoHandler(sb, ctxDe("admin", OUTRO), cancelamento);
+  const savedLocal2 = await cancelarAgendamentoHandler(sb, ctxOf("admin", OTHER), cancellation);
 
-  expect(salvo).toMatchObject({ status: "cancelled" });
-  expect(chamadas).toContain("rpc:fn_appointment_change");
+  expect(savedLocal2).toMatchObject({ status: "cancelled" });
+  expect(callsLocal4).toContain("rpc:fn_appointment_change");
 });
 
-it("Atendente no compromisso de um colega, opção LIGADA: cancela como sempre", async () => {
-  const chamadas: string[] = [];
-  const sb = sbDeTeste(linhaDoCompromisso(DONO), true, chamadas);
+it("attendant on a colleague's appointment with option ENABLED: cancels as before", async () => {
+  const callsLocal5: string[] = [];
+  const sb = sbOfTest(rowOfAppointment(OWNER), true, callsLocal5);
 
-  const salvo = await cancelarAgendamentoHandler(sb, ctxDe("agent", OUTRO), cancelamento);
+  const savedLocal3 = await cancelarAgendamentoHandler(sb, ctxOf("agent", OTHER), cancellation);
 
-  expect(salvo).toMatchObject({ status: "cancelled" });
-  expect(chamadas).toContain("rpc:fn_appointment_change");
+  expect(savedLocal3).toMatchObject({ status: "cancelled" });
+  expect(callsLocal5).toContain("rpc:fn_appointment_change");
 });
 
-it("Compromisso SEM dono, opção desligada: o Atendente não mexe, o Gerente sim", async () => {
-  const chamadasDoAgente: string[] = [];
+it("UNASSIGNED appointment with option disabled: attendant cannot change it, manager can", async () => {
+  const callsOfAgent: string[] = [];
   await expect(
     cancelarAgendamentoHandler(
-      sbDeTeste(linhaDoCompromisso(null), false, chamadasDoAgente),
-      ctxDe("agent", OUTRO),
-      cancelamento,
+      sbOfTest(rowOfAppointment(null), false, callsOfAgent),
+      ctxOf("agent", OTHER),
+      cancellation,
     ),
   ).rejects.toMatchObject({ status: 403, code: "appointment_do_colega" });
-  expect(chamadasDoAgente).not.toContain("rpc:fn_appointment_change");
+  expect(callsOfAgent).not.toContain("rpc:fn_appointment_change");
 
-  const chamadasDoGerente: string[] = [];
+  const callsOfManager: string[] = [];
   await expect(
     cancelarAgendamentoHandler(
-      sbDeTeste(linhaDoCompromisso(null), false, chamadasDoGerente),
-      ctxDe("manager", OUTRO),
-      cancelamento,
+      sbOfTest(rowOfAppointment(null), false, callsOfManager),
+      ctxOf("manager", OTHER),
+      cancellation,
     ),
   ).resolves.toMatchObject({ status: "cancelled" });
 });
 
-it("IA no compromisso de um colega, opção desligada: passa (não é um atendente)", async () => {
-  const chamadas: string[] = [];
-  const sb = sbDeTeste(linhaDoCompromisso(DONO), false, chamadas);
+it("AI on a colleague's appointment with option disabled: passes (not an attendant)", async () => {
+  const callsLocal6: string[] = [];
+  const sb = sbOfTest(rowOfAppointment(OWNER), false, callsLocal6);
 
-  const salvo = await cancelarAgendamentoHandler(sb, ctxDaIA(), cancelamento);
+  const savedLocal4 = await cancelarAgendamentoHandler(sb, ctxFromAi(), cancellation);
 
-  expect(salvo).toMatchObject({ status: "cancelled" });
-  expect(chamadas).toContain("rpc:fn_appointment_change");
+  expect(savedLocal4).toMatchObject({ status: "cancelled" });
+  expect(callsLocal6).toContain("rpc:fn_appointment_change");
 });
 
-const NOVO_INICIO = "2026-09-21T13:00:00.000Z";
+const NEW_START = "2026-09-21T13:00:00.000Z";
 
-it("Atendente REMARCANDO o compromisso de um colega, opção desligada: recusa SEM escrita", async () => {
-  const chamadas: string[] = [];
-  const sb = sbDeTeste(linhaDoCompromisso(OUTRO), false, chamadas);
+it("attendant RESCHEDULING a colleague's appointment with option disabled: rejects WITHOUT writes", async () => {
+  const callsLocal7: string[] = [];
+  const sb = sbOfTest(rowOfAppointment(OTHER), false, callsLocal7);
 
   await expect(
-    alterarAgendamentoHandler(sb, ctxDe("agent", DONO), {
-      id: COMPROMISSO,
+    alterarAgendamentoHandler(sb, ctxOf("agent", OWNER), {
+      id: APPOINTMENT,
       revision: 3,
-      starts_at: NOVO_INICIO,
+      starts_at: NEW_START,
     }),
   ).rejects.toMatchObject({ status: 403, code: "appointment_do_colega" });
 
-  expect(chamadas).not.toContain("rpc:fn_appointment_change");
+  expect(callsLocal7).not.toContain("rpc:fn_appointment_change");
   expect(deps.audit).not.toHaveBeenCalled();
 });
 
-it("Atendente no compromisso de um colega, opção LIGADA: altera como sempre", async () => {
-  const chamadas: string[] = [];
-  const sb = sbDeTeste(linhaDoCompromisso(OUTRO), true, chamadas);
+it("attendant on a colleague's appointment with option ENABLED: updates as before", async () => {
+  const callsLocal8: string[] = [];
+  const sb = sbOfTest(rowOfAppointment(OTHER), true, callsLocal8);
 
-  const salvo = await alterarAgendamentoHandler(sb, ctxDe("agent", DONO), {
-    id: COMPROMISSO,
+  const savedLocal5 = await alterarAgendamentoHandler(sb, ctxOf("agent", OWNER), {
+    id: APPOINTMENT,
     revision: 3,
     notes: "anotar o portão de entrada",
   });
 
-  expect(salvo).toBeTruthy();
-  expect(chamadas).toContain("rpc:fn_appointment_change");
+  expect(savedLocal5).toBeTruthy();
+  expect(callsLocal8).toContain("rpc:fn_appointment_change");
 });
 
-it("Gerente alterando o compromisso de um colega, opção desligada: passa", async () => {
-  const chamadas: string[] = [];
-  const sb = sbDeTeste(linhaDoCompromisso(OUTRO), false, chamadas);
+it("manager updating a colleague's appointment with option disabled: passes", async () => {
+  const callsLocal9: string[] = [];
+  const sb = sbOfTest(rowOfAppointment(OTHER), false, callsLocal9);
 
-  const salvo = await alterarAgendamentoHandler(sb, ctxDe("manager", DONO), {
-    id: COMPROMISSO,
+  const savedLocal6 = await alterarAgendamentoHandler(sb, ctxOf("manager", OWNER), {
+    id: APPOINTMENT,
     revision: 3,
     notes: "encaixe combinado por telefone",
   });
 
-  expect(salvo).toBeTruthy();
-  expect(chamadas).toContain("rpc:fn_appointment_change");
+  expect(savedLocal6).toBeTruthy();
+  expect(callsLocal9).toContain("rpc:fn_appointment_change");
 });

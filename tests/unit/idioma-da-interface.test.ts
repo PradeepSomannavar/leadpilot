@@ -8,30 +8,30 @@ import { NAV_DESTINATIONS, NAV_GROUPS } from "@/lib/navigation/registry";
 
 describe("traduzir", () => {
 
-  it("em português devolve a própria chave — ela É o texto", () => {
+  it("in Portuguese returns the key itself — it IS the text", () => {
     expect(traduzir("Take over", "en")).toBe("Take over");
   });
 
 
-  it("nunca devolve vazio", () => {
-    // Uma tradução parcial não pode deixar a tela PIOR do que estava.
-    for (const texto of ["Take over", "qualquer coisa", "…"]) {
+  it("never returns empty", () => {
+
+    for (const text of ["Take over", "qualquer coisa", "…"]) {
       for (const idioma of IDIOMAS) {
-        expect(traduzir(texto, idioma).length).toBeGreaterThan(0);
+        expect(traduzir(text, idioma).length).toBeGreaterThan(0);
       }
     }
   });
 });
 
-describe("normalizar o idioma que veio do perfil", () => {
-  it("aceita os que sabemos servir", () => {
+describe("normalize the language that came from the profile", () => {
+  it("accept those we know how to serve", () => {
     expect(normalizarIdioma("en")).toBe("en");
     expect(normalizarIdioma("pt-BR")).toBe("en");
   });
 
-  it("fecha no padrão para o que não conhece", () => {
-    // `en-US` esteve no seletor por muito tempo e nunca teve tradução. Um
-    // perfil antigo ainda o traz, e deixá-lo passar mostraria a CHAVE na tela.
+  it("closes in the default for those who don't know", () => {
+
+
     expect(normalizarIdioma("en-US")).toBe(IDIOMA_PADRAO);
     expect(normalizarIdioma("klingon")).toBe(IDIOMA_PADRAO);
     expect(normalizarIdioma(null)).toBe(IDIOMA_PADRAO);
@@ -39,48 +39,48 @@ describe("normalizar o idioma que veio do perfil", () => {
   });
 });
 
-describe("Accept-Language de quem ainda não tem sessão", () => {
-  it("acha o primeiro idioma suportado na ORDEM de preferência, não no maior q", () => {
+describe("Accept-Language from someone who is not yet logged in", () => {
+  it("finds the first supported language in the ORDER of preference, not the highest q", () => {
     expect(parseAcceptLanguage("fr;q=0.9,es;q=0.8")).toBeNull();
     expect(parseAcceptLanguage("en;q=0.9,es;q=0.8")).toBe("en");
   });
 
-  it("reconhece a família do idioma, não só a tag exata", () => {
+  it("recognizes the language family, not just the exact tag", () => {
     expect(parseAcceptLanguage("es-MX,es;q=0.9,en;q=0.8")).toBe("en");
     expect(parseAcceptLanguage("pt-PT,pt;q=0.9")).toBeNull();
   });
 
-  it("sem nenhum idioma suportado na lista, devolve null (cai no padrão depois)", () => {
+  it("without any supported language in the list, returns null (falls back to default later)", () => {
     expect(parseAcceptLanguage("fr-FR,fr;q=0.9,de;q=0.8")).toBeNull();
   });
 
-  it("cabeçalho ausente ou vazio devolve null", () => {
+  it("missing or empty header returns null", () => {
     expect(parseAcceptLanguage(null)).toBeNull();
     expect(parseAcceptLanguage(undefined)).toBeNull();
     expect(parseAcceptLanguage("")).toBeNull();
   });
 });
 
-describe("os elos que somem sem barulho", () => {
-  it("o idioma CHEGA ao cliente, e por contexto PRÓPRIO", () => {
-    // Buscá-lo numa consulta própria faria a tela aparecer em português e
-    // trocar meio segundo depois, em toda navegação — pior que não traduzir.
+describe("the links that disappear without noise", () => {
+  it("the language REACHES the client, and through its OWN context", () => {
+
+
     expect(readFileSync("lib/auth/types.ts", "utf8")).toMatch(/locale\?: string \| null/);
     expect(readFileSync("lib/auth/server.ts", "utf8")).toMatch(
       /user\.user_metadata\?\.locale as string \| undefined/,
     );
-    const servidor = readFileSync("lib/auth/server.ts", "utf8");
-    expect(servidor, "a membership deixou de trazer o idioma da organização").toMatch(
+    const server = readFileSync("lib/auth/server.ts", "utf8");
+    expect(server, "a membership deixou de trazer o idioma da organização").toMatch(
       /organizations\((?=[^)]*\blocale\b)[^)]*\)/,
     );
-    expect(servidor, "o idioma da sessão parou de cair na organização").toMatch(
+    expect(server, "o idioma da sessão parou de cair na organização").toMatch(
       /locale \?\? \(await localeDaOrgAtiva\(memberships\)\)/,
     );
     expect(readFileSync("lib/auth/types.ts", "utf8")).toMatch(/idioma: Idioma/);
     const layout = readFileSync("app/app/layout.tsx", "utf8");
     expect(layout).toMatch(/<IdiomaProvider locale=\{user\.idioma\}>/);
-    for (const tela of ["app/onboarding/layout.tsx", "app/get-started/page.tsx"]) {
-      expect(readFileSync(tela, "utf8"), `${tela} passa a preferência crua ao provider`).not.toMatch(
+    for (const screen of ["app/onboarding/layout.tsx", "app/get-started/page.tsx"]) {
+      expect(readFileSync(screen, "utf8"), `${screen} passa a preferência crua ao provider`).not.toMatch(
         /<IdiomaProvider locale=\{user\.locale\}>/,
       );
     }
@@ -90,35 +90,35 @@ describe("os elos que somem sem barulho", () => {
     ).not.toMatch(/^import .*auth/m);
   });
 
-  it("a validação do perfil usa a MESMA lista do dicionário", () => {
+  it("profile validation uses the SAME dictionary list", () => {
     expect(readFileSync("lib/schemas/settings.ts", "utf8")).toMatch(/const LOCALES = IDIOMAS;/);
   });
 
-  it("o seletor oferece só o que MUDA a tela", () => {
-    for (const arquivo of ["app/app/settings/profile/_form.tsx", "app/app/settings/tenant/_form.tsx"]) {
-      const fonte = readFileSync(arquivo, "utf8");
-      expect(fonte, `${arquivo} voltou a listar idioma à mão`).not.toMatch(
+  it("the selector only offers what CHANGES the screen", () => {
+    for (const file of ["app/app/settings/profile/_form.tsx", "app/app/settings/tenant/_form.tsx"]) {
+      const source = readFileSync(file, "utf8");
+      expect(source, `${file} voltou a listar idioma à mão`).not.toMatch(
         /<SelectItem\s+value="(pt-BR|es|en-US|zh-CN)"/,
       );
-      expect(fonte, `${arquivo} deixou de ler a lista do registro`).toMatch(/IDIOMAS_VISIVEIS\.map/);
+      expect(source, `${file} deixou de ler a lista do registro`).toMatch(/IDIOMAS_VISIVEIS\.map/);
     }
   });
 
-  it("a barra lateral traduz — ela aparece em TODA tela", () => {
-    // Sem ela, escolher espanhol não mudaria nada visível no primeiro clique, e
-    // o operador concluiria que a opção segue sendo decorativa.
-    const fonte = readFileSync("components/shell/Sidebar.tsx", "utf8");
-    expect(fonte).toMatch(/const t = useT\(\);/);
-    expect(fonte).toMatch(/\{t\(item\.label\)\}/);
+  it("the sidebar translates — it appears on the ENTIRE screen", () => {
+
+
+    const source = readFileSync("components/shell/Sidebar.tsx", "utf8");
+    expect(source).toMatch(/const t = useT\(\);/);
+    expect(source).toMatch(/\{t\(item\.label\)\}/);
   });
 
-  it("o inbox traduz o que se usa o dia inteiro", () => {
-    for (const arquivo of [
+  it("inbox translates what you use all day long", () => {
+    for (const file of [
       "components/inbox/ConversationHeader.tsx",
       "components/inbox/Composer.tsx",
       "components/inbox/InboxFilters.tsx",
     ]) {
-      expect(readFileSync(arquivo, "utf8"), arquivo).toMatch(/const t = useT\(\);/);
+      expect(readFileSync(file, "utf8"), file).toMatch(/const t = useT\(\);/);
     }
   });
 });

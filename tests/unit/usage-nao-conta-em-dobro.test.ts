@@ -2,97 +2,97 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-const ROTA = "app/api/v1/ai/usage/route.ts";
+const ROUTE = "app/api/v1/ai/usage/route.ts";
 const LOG = "lib/ai/log-invocation.ts";
 
-describe("a rota de uso lê UMA tabela de telemetria", () => {
-  const corpoDaFuncao = (() => {
+describe("the usage route reads a telemetry table", () => {
+  const bodyOfFunction = (() => {
     const baseline = readFileSync("supabase/baseline.sql", "utf8");
-    // A ÚLTIMA definição é a que o banco instala (0586 e depois 9097, no apêndice).
-    const inicio = baseline.lastIndexOf("create or replace function public.fn_uso_de_ia(");
-    return inicio === -1 ? "" : baseline.slice(inicio, baseline.indexOf("$$;", inicio));
+
+    const start = baseline.lastIndexOf("create or replace function public.fn_uso_de_ia(");
+    return start === -1 ? "" : baseline.slice(start, baseline.indexOf("$$;", start));
   })();
 
-  it("a rota pergunta a fn_uso_de_ia", () => {
-    // Controle positivo: sem esta asserção, apagar a consulta inteira faria os
-    // testes abaixo passarem por vacuidade.
-    const fonte = readFileSync(ROTA, "utf8");
-    expect(fonte).toContain('.rpc("fn_uso_de_ia"');
+  it("the route asks fn_uso_de_ia", () => {
+
+
+    const source = readFileSync(ROUTE, "utf8");
+    expect(source).toContain('.rpc("fn_uso_de_ia"');
   });
 
-  it("a função consulta llm_calls", () => {
-    expect(corpoDaFuncao.length, "fn_uso_de_ia não encontrada no baseline").toBeGreaterThan(500);
-    expect(corpoDaFuncao).toMatch(/from public\.llm_calls/);
+  it("the llm_calls query function", () => {
+    expect(bodyOfFunction.length, "fn_uso_de_ia não encontrada no baseline").toBeGreaterThan(500);
+    expect(bodyOfFunction).toMatch(/from public\.llm_calls/);
   });
 
-  it("NÃO consulta ai_invocations — nem a rota, nem a função", () => {
-    // A tabela vira histórico na 0130. Uma leitura nova dela é o caminho de
-    // volta para a dupla contagem.
-    const fonte = readFileSync(ROTA, "utf8");
+  it("DO NOT query ai_invocations — neither the route nor the role", () => {
+
+
+    const source = readFileSync(ROUTE, "utf8");
     expect(
-      fonte.includes('.from("ai_invocations")'),
+      source.includes('.from("ai_invocations")'),
       "a rota voltou a ler ai_invocations — com llm_calls já sendo a leitura primária, isso conta a mesma linha duas vezes",
     ).toBe(false);
-    expect(corpoDaFuncao).not.toMatch(/ai_invocations/);
+    expect(bodyOfFunction).not.toMatch(/ai_invocations/);
   });
 });
 
-describe("quem escreve telemetria escreve num lugar só", () => {
-  it("logInvocation grava em llm_calls", () => {
-    const fonte = readFileSync(LOG, "utf8");
-    expect(fonte).toContain('.from("llm_calls")');
+describe("whoever writes telemetry writes in one place", () => {
+  it("logInvocation writes to llm_calls", () => {
+    const source = readFileSync(LOG, "utf8");
+    expect(source).toContain('.from("llm_calls")');
   });
 
-  it("logInvocation NÃO grava mais em ai_invocations", () => {
-    // Escrever nas duas faria a dupla contagem nascer no INSERT, e aí nem
-    // remover a leitura resolveria.
-    const fonte = readFileSync(LOG, "utf8");
-    expect(fonte.includes('.from("ai_invocations")')).toBe(false);
+  it("logInvocation NO LONGER writes to ai_invocations", () => {
+
+
+    const source = readFileSync(LOG, "utf8");
+    expect(source.includes('.from("ai_invocations")')).toBe(false);
   });
 });
 
-describe("o provedor derivado do modelo", () => {
-  it("reconhece os quatro provedores suportados", async () => {
-    const { providerDoModelo } = await import("@/lib/ai/log-invocation");
-    expect(providerDoModelo("anthropic/claude-sonnet-5")).toBe("anthropic");
-    expect(providerDoModelo("claude-haiku-4-5")).toBe("anthropic");
-    expect(providerDoModelo("openai/text-embedding-3-small")).toBe("openai");
-    expect(providerDoModelo("gpt-5-mini")).toBe("openai");
-    expect(providerDoModelo("gemini-2.5-pro")).toBe("google");
+describe("the model-derived provider", () => {
+  it("recognizes the four supported providers", async () => {
+    const { providerDoModelo: providerTemplate } = await import("@/lib/ai/log-invocation");
+    expect(providerTemplate("anthropic/claude-sonnet-5")).toBe("anthropic");
+    expect(providerTemplate("claude-haiku-4-5")).toBe("anthropic");
+    expect(providerTemplate("openai/text-embedding-3-small")).toBe("openai");
+    expect(providerTemplate("gpt-5-mini")).toBe("openai");
+    expect(providerTemplate("gemini-2.5-pro")).toBe("google");
   });
 
-  it("id com barra desconhecida vira openrouter, não um chute de fabricante", () => {
-    // Ids `familia/modelo` de fabricante que não conhecemos vêm da OpenRouter,
-    // que é o único caminho pelo qual eles chegam aqui.
-    return import("@/lib/ai/log-invocation").then(({ providerDoModelo }) => {
-      expect(providerDoModelo("meta-llama/llama-3.3-70b-instruct")).toBe("openrouter");
-      expect(providerDoModelo("qwen/qwen3-max")).toBe("openrouter");
+  it("id with unknown bar becomes openrouter, not a manufacturer's guess", () => {
+
+
+    return import("@/lib/ai/log-invocation").then(({ providerDoModelo: providerTemplate }) => {
+      expect(providerTemplate("meta-llama/llama-3.3-70b-instruct")).toBe("openrouter");
+      expect(providerTemplate("qwen/qwen3-max")).toBe("openrouter");
     });
   });
 
-  it("o Jev é typesafe, não OpenRouter — mesmo com a barra no id", async () => {
-    // `typesafe/jev-1.13.0` tem barra, e o ramo da barra atribuiria o custo do
-    // Jev à OpenRouter na divisão por provedor da tela de Uso.
-    const { providerDoModelo } = await import("@/lib/ai/log-invocation");
-    expect(providerDoModelo("typesafe/jev-1.13.0")).toBe("typesafe");
-    expect(providerDoModelo("jev-1.13.0")).toBe("typesafe");
+  it("Jev is typesafe, not OpenRouter — even with the slash in the id", async () => {
+
+
+    const { providerDoModelo: providerTemplate } = await import("@/lib/ai/log-invocation");
+    expect(providerTemplate("typesafe/jev-1.13.0")).toBe("typesafe");
+    expect(providerTemplate("jev-1.13.0")).toBe("typesafe");
   });
 
-  it("o que não dá para saber vira 'desconhecido', nunca um palpite", async () => {
-    // A coluna alimenta a divisão de custo por provedor. Um chute vira
-    // estatística, e alguém decide onde cortar gasto olhando para ela.
-    const { providerDoModelo } = await import("@/lib/ai/log-invocation");
-    expect(providerDoModelo("modelo-sem-fabricante")).toBe("desconhecido");
-    expect(providerDoModelo("")).toBe("desconhecido");
+  it("what cannot be known becomes 'unknown', never a guess", async () => {
+
+
+    const { providerDoModelo: providerTemplate } = await import("@/lib/ai/log-invocation");
+    expect(providerTemplate("modelo-sem-fabricante")).toBe("desconhecido");
+    expect(providerTemplate("")).toBe("desconhecido");
   });
 });
 
-describe("o backfill é idempotente", () => {
-  it("o baseline marca a linha de origem e ignora conflito", () => {
+describe("backfill is idempotent", () => {
+  it("the baseline marks the origin line and ignores conflict", () => {
     const baseline = readFileSync("supabase/baseline.sql", "utf8");
-    const bloco = baseline.slice(baseline.indexOf("insert into public.llm_calls ("));
-    expect(bloco).toContain("legacy_invocation_id");
-    expect(bloco.slice(0, 3000)).toContain("on conflict do nothing");
+    const block = baseline.slice(baseline.indexOf("insert into public.llm_calls ("));
+    expect(block).toContain("legacy_invocation_id");
+    expect(block.slice(0, 3000)).toContain("on conflict do nothing");
     expect(baseline).toContain("llm_calls_legacy_invocation_unique");
   });
 });

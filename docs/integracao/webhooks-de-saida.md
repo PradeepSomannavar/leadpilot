@@ -1,22 +1,22 @@
-# Webhooks de saída — guia de quem recebe
+# Outbound Webhooks — Receiver's Guide
 
-> **Para quem é:** quem mantém o sistema que RECEBE o aviso da ação
-> **"Avisar outro sistema (webhook)"** das automações do CRM.
-> **O que responde:** o que chega em cada requisição, como conferir que veio do
-> CRM, como recusar uma requisição capturada e repetida, e como reconhecer uma
-> retentativa (ou um Reenviar) como a mesma entrega.
-> **Fonte da verdade no código:** `lib/automation/actions/call-webhook.ts`.
-> A tabela do vetor de referência do fim deste guia é lida por
-> `tests/unit/webhooks-de-saida-documento.test.ts`, que confere cada valor
-> contra o emissor e executa de verdade o exemplo em Node abaixo contra ela;
-> `lib/automation/actions/call-webhook.test.ts` confere o mesmo vetor numa
-> entrega real.
+> **Who is it for:** whoever maintains the system that RECEIVES the notice of the action
+> **"Notify another system (webhook)"** of CRM automations.
+> **What responds:** what arrives in each request, how to check that it came from
+> CRM, how to refuse a captured and repeated request, and how to recognize a
+> Retry (or a Resend) as the same delivery.
+> **Source of truth in the code:** `lib/automation/actions/call-webhook.ts`.
+> The reference vector table at the end of this guide is read by
+> `tests/unit/webhooks-de-saida-documento.test.ts`, which checks each value
+> against the sender and actually runs the Node example below against it;
+> `lib/automation/actions/call-webhook.test.ts` checks the same vector in an
+> actual delivery.
 
 ---
 
-## 1. O que chega
+## 1. What arrives
 
-Um `POST` com `Content-Type: application/json` e este corpo:
+A `POST` with `Content-Type: application/json` and this body:
 
 ```json
 {
@@ -28,108 +28,108 @@ Um `POST` com `Content-Type: application/json` e este corpo:
 }
 ```
 
-| Campo | O que é |
+| Field | What is |
 |---|---|
-| `event` | O tipo do evento que disparou a automação (o mesmo do cabeçalho `X-Deskcomm-Event`). |
-| `occurred_at` | A hora em que o CRM montou esta entrega (o disparo da automação ou o clique em Reenviar), em ISO-8601 UTC com milissegundos. É o que o campo sempre foi. As retentativas automáticas de um mesmo disparo, segundos depois, repetem o corpo e portanto este valor. Para medir a idade da requisição, prefira o `t` de dentro do `X-Webhook-Signature` (seção 3): ele é a hora do envio de **cada tentativa** e também é coberto pela assinatura. |
-| `happened_at` | A hora em que o **fato** aconteceu (o lead foi criado, a etapa mudou…), em ISO-8601 UTC com milissegundos. É a mesma em todas as tentativas e no Reenviar, e pode ter horas ou dias de idade (uma automação adiada pela janela de envio do WhatsApp, um Reenviar clicado dias depois). Use-o para ordenar os fatos no seu sistema; nunca para recusar requisição velha. |
-| `delivery_id` | O id da entrega — o mesmo valor do cabeçalho `X-Webhook-Delivery`. |
-| `data` | Os dados do evento, com a projeção pública do lead, do contato e do compromisso quando existem. |
+| `event` | The type of event that triggered the automation (the same as the `X-Deskcomm-Event` header). |
+| `occurred_at` | The time at which the CRM assembled this delivery (the automation trigger or the Resend click), in ISO-8601 UTC with milliseconds. It's what the field has always been. Automatic retries of the same shot, seconds later, repeat the body and therefore this value. To measure the age of the request, prefer the `t` inside the `X-Webhook-Signature` (section 3): it is the sending time of **each attempt** and is also covered by the signature. |
+| `happened_at` | The time at which the **fact** happened (the lead was created, the step changed...), in ISO-8601 UTC with milliseconds. It's the same across attempts and Resend, and can be hours or days old (an automation delayed by the WhatsApp submit window, a Resend clicked days later). Use it to order the facts in your system; never to refuse old request. |
+| `delivery_id` | The delivery id — the same value as the `X-Webhook-Delivery` header. |
+| `data` | Event data, with public projection of the lead, contact and appointment when they exist. |
 
-## 2. Os cabeçalhos
+## 2. The headers
 
-| Cabeçalho | Quando sai | O que significa |
+| Header | When it comes out | What does it mean |
 |---|---|---|
-| `X-Deskcomm-Event` | sempre | O tipo do evento. |
-| `X-Webhook-Delivery` | sempre | Id da **entrega** (um uuid). É o mesmo em todas as tentativas da mesma entrega **e** no botão Reenviar da tela de atividade. É a chave para deduplicar. |
-| `X-Webhook-Attempt` | sempre | Número da tentativa: `1`, `2`, `3`… O Reenviar continua a contagem (se a entrega já teve 3 tentativas, o Reenviar chega com `4`). É informativo — a chave de deduplicação é o Delivery. |
-| `X-Webhook-Timestamp` | sempre | Hora do **envio desta tentativa**, em segundos unix. Muda a cada tentativa. **Informativo:** nenhuma assinatura o cobre. Para a janela de tempo, use o `t` do `X-Webhook-Signature`. |
-| `X-Webhook-Signature` | com segredo | `t=<timestamp>,v1=<hex>`, em que `v1 = HMAC-SHA256(segredo, "<t>.<delivery>.<corpo cru>")`. Cobre a hora e o id além do corpo. |
-| `X-Deskcomm-Signature` | com segredo | **Legado.** `HMAC-SHA256(segredo, corpo cru)` em hex, sem hora nem id. Continua saindo exatamente igual durante a convivência; a saída dele será anunciada nas notas da versão como mudança que exige ação. |
+| `X-Deskcomm-Event` | always | The type of event. |
+| `X-Webhook-Delivery` | always | **delivery ID** (a uuid). It is the same for all attempts at the same delivery **and** on the Resend button on the activity screen. It's the key to deduplication. |
+| `X-Webhook-Attempt` | always | Attempt number: `1`, `2`, `3`… Resend continues counting (if the delivery has already had 3 attempts, Resend arrives with `4`). It's informative — the deduplication key is Delivery. |
+| `X-Webhook-Timestamp` | always | **Sending this attempt** time, in unix seconds. It changes with each attempt. **Informational:** no subscription covers it. For the time window, use `t` of `X-Webhook-Signature`. |
+| `X-Webhook-Signature` | with secret | `t=<timestamp>,v1=<hex>`, where `v1 = HMAC-SHA256(segredo, "<t>.<delivery>.<corpo cru>")`. Covers the time and id in addition to the body. |
+| `X-Deskcomm-Signature` | with secret | **Legacy.** `HMAC-SHA256(segredo, corpo cru)` in hex, without time or id. It continues to come out exactly the same during coexistence; his departure will be announced in the release notes as a change that requires action. |
 
-**O que a assinatura cobre.** O `v1` do `X-Webhook-Signature` autentica o
-`t` que vai dentro dele, o `X-Webhook-Delivery` e o corpo — e só isso. Os
-cabeçalhos `X-Deskcomm-Event`, `X-Webhook-Attempt` e `X-Webhook-Timestamp`
-**não são autenticados**: quem captura uma requisição pode trocá-los sem que a
-assinatura deixe de conferir. Em especial, a única cópia assinada da hora do
-envio é o `t` dentro do `X-Webhook-Signature`. Um receptor que mede a idade
-pelo `X-Webhook-Timestamp` e confere o HMAC com o `t` aceita uma requisição
-velha repetida com o `X-Webhook-Timestamp` trocado pela hora atual. Use o
-`X-Deskcomm-Event` e o `X-Webhook-Attempt` só para log e roteamento; o tipo do
-evento que vale é o `event` do corpo, que é assinado.
+**What the subscription covers.** The `v1` of `X-Webhook-Signature` authenticates the
+`t` that goes inside him, the `X-Webhook-Delivery` and the body — and that's it. The
+headers `X-Deskcomm-Event`, `X-Webhook-Attempt` and `X-Webhook-Timestamp`
+**are not authenticated**: whoever captures a request can exchange them without the
+signature, stop checking. In particular, the only signed copy of the time of
+sending is `t` inside `X-Webhook-Signature`. A receiver that measures age
+by `X-Webhook-Timestamp` and checks the HMAC with `t` accepts a request
+old time repeated with `X-Webhook-Timestamp` replaced by the current time. Use the
+`X-Deskcomm-Event` and `X-Webhook-Attempt` only for logging and routing; the type of
+The event that counts is the `event` of the body, which is signed.
 
-Sem segredo configurado na ação, as duas assinaturas não saem — não há o que
-assinar. Os nomes dos cabeçalhos são contrato: não mudam numa instalação de
-marca própria.
+Without a secret configured in the action, the two signatures do not come out — there is nothing
+sign. Header names are contractual: they do not change in a software installation.
+own brand.
 
-## 3. Como conferir, passo a passo
+## 3. How to check, step by step
 
-1. **Leia o corpo CRU**, os bytes exatamente como chegaram, antes de qualquer
-   `JSON.parse`. Reserializar o JSON muda espaços e a ordem das chaves, e a
-   assinatura deixa de bater.
-2. **Exija o `X-Webhook-Signature`.** Se ele não veio, recuse — **não**
-   caia para o `X-Deskcomm-Signature` legado como alternativa: quem captura uma
-   entrega apaga o `X-Webhook-Signature`, mantém o legado (que só cobre o
-   corpo e vale para sempre) e repete a requisição quando quiser, sem que a
-   janela do passo 3 seja consultada. Aceitar o legado só faz sentido enquanto o
-   CRM que envia ainda não foi atualizado (seção 8).
-   **Separe `t` e `v1`** do `X-Webhook-Signature`: pares `chave=valor`
-   separados por vírgula. Ignore chaves que você não conhece — versões futuras
-   podem acrescentar outras (`v2=`…) sem quebrar quem já confere `v1`.
-3. **Recuse se `|agora − t| > 300` segundos**, com o `t` de dentro do
-   `X-Webhook-Signature` — nunca com o `X-Webhook-Timestamp`, que não é
-   assinado (seção 2). Essa janela é o que torna inútil
-   uma requisição capturada e repetida depois. Os 300 s são a recomendação; a
-   janela é sua.
-4. **Calcule** `HMAC-SHA256(segredo, "<t>.<delivery>.<corpo cru>")` em hex, com
-   o `t` como veio no cabeçalho e o `delivery` do `X-Webhook-Delivery`.
-5. **Compare em tempo constante** (`crypto.timingSafeEqual` no Node,
-   `hmac.compare_digest` no Python). Uma comparação comum (`===`, `==`) devolve
-   mais cedo no primeiro caractere diferente, e o tempo de resposta vaza a
-   assinatura aos poucos.
-6. **Deduplique pelo `X-Webhook-Delivery`**: guarde os ids já processados. Se
-   chegar um que você já processou, responda `2xx` sem processar de novo —
-   senão o CRM entende como falha e tenta outra vez. **24 horas** de memória
-   cobrem as retentativas automáticas, que acabam em segundos. O Reenviar
-   **não tem prazo** (seção 4): ele pode chegar dias depois com o mesmo id. Se
-   processar duas vezes a mesma entrega custa caro para você (lead ou cobrança
-   duplicada), guarde os ids num armazenamento persistente — por exemplo, uma
-   chave única no seu banco sobre o `delivery_id` — em vez de um cache que
+1. **Read the RAW body**, the bytes exactly as they arrived, before any
+   `JSON.parse`. Reserialize JSON changes spaces and key order, and the
+   signature stops beating.
+2. **Demand `X-Webhook-Signature`.** If he didn't come, refuse — **no**
+   fall to `X-Deskcomm-Signature` legacy as an alternative: whoever captures one
+   delivery erases the `X-Webhook-Signature`, maintains the legacy (which only covers the
+   body and is valid forever) and repeats the request whenever you want, without the
+   window from step 3 be consulted. Accepting the legacy only makes sense as long as the
+   CRM that sends has not yet been updated (section 8).
+   **Separate `t` and `v1`** from `X-Webhook-Signature`: pairs `chave=valor`
+   separated by a comma. Ignore keys you don't know — future versions
+   you can add others (`v2=`…) without breaking those who already check `v1`.
+3. **Refuse if `|agora − t| > 300` seconds**, with `t` inside the
+   `X-Webhook-Signature` — never with `X-Webhook-Timestamp`, which is not
+   signed (section 2). That window is what makes it useless
+   a request captured and repeated later. The 300s is the recommendation; to
+   window is yours.
+4. **Calculate** `HMAC-SHA256(segredo, "<t>.<delivery>.<corpo cru>")` in hex, with
+   the `t` as it came in the header and the `delivery` from `X-Webhook-Delivery`.
+5. **Compare in constant time** (`crypto.timingSafeEqual` in Node,
+   `hmac.compare_digest` in Python). A common comparison (`===`, `==`) returns
+   earlier on the first different character, and the response time leaks the
+   signature gradually.
+6. **Deduplicate by `X-Webhook-Delivery`**: save the ids already processed. Se
+   When one arrives that you have already processed, reply `2xx` without processing it again —
+   Otherwise, CRM understands how it failed and tries again. **24 hours** of memory
+cover automatic retries, which end in seconds. The Resend
+**no deadline** (section 4): it can arrive days later with the same ID. Se
+Processing the same delivery twice is expensive for you (lead or billing
+duplicate), store the ids in persistent storage — for example, a
+a unique key on `delivery_id` in your database — instead of a cache that
    expira.
-7. **Responda rápido** com `2xx` e deixe o trabalho pesado para depois. O CRM
-   espera no máximo **10 segundos** por tentativa, faz até **3 tentativas** por
-   entrega (esperando 1 s e depois 5 s entre elas) e trata qualquer status fora
-   de `2xx` como falha. Redirecionamento (`3xx`) **não é seguido**: conta como
-   falha.
+7. **Reply quickly** with `2xx` and leave the hard work for later. The CRM
+wait a maximum of **10 seconds** per attempt, make up to **3 attempts** per
+delivery (waiting 1 s and then 5 s in between) and treats any status outside
+`2xx` as failure. Redirect (`3xx`) **not followed**: counts as
+failure.
 
-**Relógio.** A janela compara a hora do seu servidor com a do CRM. Mantenha o
-relógio sincronizado por NTP; um relógio vários minutos fora faz toda entrega
-ser recusada.
+**Clock.** The window compares your server time with that of the CRM. Keep the
+clock synchronized by NTP; a clock several minutes away makes every delivery
+be refused.
 
-## 4. Retentativa e Reenviar
+## 4. Retry and Resend
 
-- **Retentativa automática:** mesmo corpo, mesmo `X-Webhook-Delivery`,
+- **Automatic retry:** same body, same `X-Webhook-Delivery`,
   `X-Webhook-Attempt` subindo, `X-Webhook-Timestamp` e
-  `X-Webhook-Signature` novos a cada tentativa.
-- **Reenviar** (botão na tela de atividade da automação): mesmo
+  `X-Webhook-Signature` values for each attempt.
+- **Resend** (button on automation activity screen): same
   `X-Webhook-Delivery` da entrega original, `X-Webhook-Attempt` continuando a
-  contagem. O corpo é **remontado com os dados atuais** do lead e do contato.
-  Como o id é o mesmo, um receptor que **ainda guarda** aquele id descarta o
-  Reenviar pela deduplicação. Isso é de propósito: o Reenviar existe para a
-  entrega que **não chegou**, não para mandar de novo uma que já chegou. O
-  botão não tem prazo — o Reenviar pode chegar muito depois das 24 horas do
-  passo 6 da seção 3, e só é descartado se você ainda tiver o id guardado.
-- **Quando o id muda:** o id da entrega é derivado do evento, da automação, da
-  **posição da ação** na automação **e da lista de ações** da automação (tipo e
-  configuração de cada uma, sem o segredo). Se alguém mudar as ações — editar,
-  reordenar, acrescentar ou remover qualquer uma — entre o disparo e o
-  Reenviar, o Reenviar sai com um id **novo**, e você o processa como entrega
-  nova. Ele **nunca** sai com o id de outra ação da mesma automação: a lista
-  entra no id justamente para que uma ação que herdou a posição de outra não
-  herde também o id dela, e seja descartada como duplicata sem ter sido
-  processada. Trocar só o segredo não muda o id.
+count. The body is **reassembled with the current data** of the lead and contact.
+As the id is the same, a receiver that **still keeps** that id discards the
+Resend by deduplication. This is on purpose: Resend exists for
+delivery that **did not arrive**, not to send again one that has already arrived. THE
+button has no deadline — the Resend may arrive much later than 24 hours after
+step 6 of section 3, and is only discarded if you still have the id saved.
+- **When the id changes:** the delivery id is derived from the event, automation,
+**position of the action** in the automation **and the list of actions** of the automation (type and
+configuration of each one, without the secret). If someone changes actions — edit,
+reorder, add or remove any — between the shot and the
+Resend, the Resend comes out with a **new** id, and you process it as delivery
+new. It **never** comes out with the id of another action from the same automation: the list
+enters the id precisely so that an action that inherited the position of another does not
+also inherit its id, and be discarded as a duplicate without having been
+processed. Changing just the secret does not change the id.
 
-## 5. Exemplo em Node (18 ou mais novo)
+## 5. Example in Node (18 or newer)
 
 ```js
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -159,12 +159,12 @@ export function verificarWebhook({ segredo, cabecalhos, corpoCru, agoraEmSegundo
 }
 ```
 
-No Express, leia o corpo cru com `express.raw({ type: "application/json" })`
-(e não `express.json()`) e passe `req.body` como `corpoCru`. Depois de
+In Express, read the raw body with `express.raw({ type: "application/json" })`
+(not `express.json()`) and pass `req.body` as `corpoCru`. After
 `verificarWebhook` devolver `true`, confira o `X-Webhook-Delivery` contra os
-ids já processados.
+ids already processed.
 
-## 6. Exemplo em Python (3.9 ou mais novo)
+## 6. Example in Python (3.9 or newer)
 
 ```python
 import hashlib
@@ -199,48 +199,48 @@ def verificar_webhook(segredo, cabecalhos, corpo_cru, agora_em_segundos=None):
     return hmac.compare_digest(esperado, v1)
 ```
 
-## 7. Vetor de referência
+## 7. Reference vector
 
-Para conferir a sua implementação sem depender do CRM. Os valores foram
-calculados de forma independente, e esta tabela é lida pelo teste do projeto:
-se um valor daqui deixar de bater com o que o CRM assina, o teste reprova.
+To check its implementation without depending on CRM. The values were
+calculated independently, and this table is read by the project test:
+If a value here fails to match what the CRM signs, the test fails.
 
 | | |
 |---|---|
-| Segredo | `segredo-de-exemplo-nao-use-em-producao` |
-| `t` do `X-Webhook-Signature` (o mesmo valor sai no `X-Webhook-Timestamp`) | `1767225600` |
+| Secret | `segredo-de-exemplo-nao-use-em-producao` |
+| `t` from `X-Webhook-Signature` (the same value comes out at `X-Webhook-Timestamp`) | `1767225600` |
 | `X-Webhook-Delivery` | `209f529f-3a34-5ccb-9486-5e20cd48fb45` |
-| Corpo cru (uma linha, sem espaços) | `{"event":"lead.created","occurred_at":"2026-01-01T00:00:00.000Z","happened_at":"2025-12-31T21:00:00.000Z","delivery_id":"209f529f-3a34-5ccb-9486-5e20cd48fb45","data":{"lead":{"id":"lead-1"}}}` |
+| Raw body (one line, no spaces) | `{"event":"lead.created","occurred_at":"2026-01-01T00:00:00.000Z","happened_at":"2025-12-31T21:00:00.000Z","delivery_id":"209f529f-3a34-5ccb-9486-5e20cd48fb45","data":{"lead":{"id":"lead-1"}}}` |
 | `X-Webhook-Signature` esperado | `t=1767225600,v1=bccb00c040649c7e2618d9cd4a3bc79ade96d5dd939c0fb11f26064c538e57a5` |
 | `X-Deskcomm-Signature` (legado) esperado | `6aa08c69080a291fadcdd6913d78e79dbd2705a95b3cf87c8a0018491a1a8dab` |
 
-Com `agora = 1767225610` a verificação passa; com `agora = 1767225901`
-(301 s depois) ela recusa.
+With `agora = 1767225610` the check passes; with `agora = 1767225901`
+(301 s later) she refuses.
 
-## 8. Migrando do cabeçalho legado
+## 8. Migrating from legacy header
 
-Quem hoje confere o `X-Deskcomm-Signature` não precisa mudar a conferência
-agora: ele continua saindo igual. O corpo ganhou dois campos, `delivery_id` e
-`happened_at` (a hora do fato), e nenhum campo que já existia mudou de
-significado: o `occurred_at` segue sendo a hora em que o CRM montou a entrega.
-Se o seu sistema mede a idade da requisição pelo `occurred_at`, ele continua
-funcionando como antes, mas a medida certa é o `t` de dentro do
-`X-Webhook-Signature`, que é a hora do envio de cada tentativa **e** é coberto
-pela assinatura. O `X-Webhook-Timestamp` leva o mesmo número, mas não é
-assinado: medir a idade por ele deixa passar uma requisição velha repetida com
-esse cabeçalho trocado (seção 2).
+Anyone who checks `X-Deskcomm-Signature` today does not need to change the conference
+agora: it still comes out the same. The body gained two fields, `delivery_id` and
+`happened_at` (the time of fact), and no field that already existed changed its
+significado: or `occurred_at` remains the time at which the CRM set up the delivery.
+If your system measures the age of the request by `occurred_at`, it continues
+working as before, but the right measure is the `t` inside the
+`X-Webhook-Signature`, which is the submission time for each attempt **and** is covered
+by signature. The `X-Webhook-Timestamp` takes the same number, but it is not
+assinado: measuring the age for it allows an old request repeated with
+this header changed (section 2).
 
-Para migrar:
+To migrate:
 
-1. Se você mede a idade da requisição pelo `occurred_at`, prefira medir pelo
-   `t` do `X-Webhook-Signature` (parágrafo acima).
-2. Passe a conferir o `X-Webhook-Signature` (seções 3, 5 e 6) e, **a partir
-   desse momento, recuse a requisição que chega sem ele**. Não use o
-   `X-Deskcomm-Signature` como alternativa quando a v2 falta: toda entrega sai
-   com as duas assinaturas, e quem captura uma entrega remove a v2 e repete a
-   requisição sem limite de tempo, porque o legado só cobre o corpo. Se você
-   recebe de várias instalações do CRM, aceite o legado sozinho só das que
-   ainda não foram atualizadas — nunca como regra geral.
+1. If you measure the age of the request by `occurred_at`, prefer to measure it by
+`t` from `X-Webhook-Signature` (paragraph above).
+2. Check out `X-Webhook-Signature` (sections 3, 5 and 6) and, **from
+from that moment, refuse the request that arrives without it**. Do not use the
+`X-Deskcomm-Signature` as an alternative when v2 is missing: every delivery leaves
+with both signatures, and whoever captures a delivery removes v2 and repeats the
+request without time limit, because the legacy only covers the body. If you
+receives from several CRM installations, accept the legacy alone only from those that
+have not yet been updated — never as a general rule.
 3. Passe a deduplicar pelo `X-Webhook-Delivery`.
-4. Pare de ler o `X-Deskcomm-Signature`. Quando ele for removido, as notas da
-   versão avisam com antecedência.
+4. Stop reading `X-Deskcomm-Signature`. When it is removed, the notes on the
+version let us know in advance.

@@ -10,9 +10,8 @@ import {
   TABELA_MAX_LINHAS,
 } from "@/lib/tabela-de-valores/tipos";
 
-/** A PLANILHA DA TABELA DE VALORES — leitura e recusa, sem gravar nada. */
 
-type Campo =
+type Field =
   | "codigo"
   | "descricao"
   | "unidade"
@@ -22,11 +21,10 @@ type Campo =
   | "brl_partida"
   | "brl_limite";
 
-/** Teto do valor aceito: um trilhão de reais em centavos é absurdo que só vem de planilha errada. */
 const MAX_CENTS = 100_000_000_000_000;
 
-function normalizar(texto: string): string {
-  return texto
+function normalizeLocal(text: string): string {
+  return text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -34,212 +32,195 @@ function normalizar(texto: string): string {
     .trim();
 }
 
-const PALAVRAS_US = new Set(["us", "usd", "dolar", "dolares", "dollar", "dollars"]);
-const PALAVRAS_BRL = new Set(["brl", "r", "real", "reais"]);
+const WORDS_US = new Set(["us", "usd", "dolar", "dolares", "dollar", "dollars"]);
+const WORDS_BRL = new Set(["brl", "r", "real", "reais"]);
 
-/** O cabeçalho vira campo (ou nada). */
-export function campoDoCabecalho(titulo: string): Campo | null {
-  const palavras = normalizar(titulo).split(" ").filter(Boolean);
-  if (palavras.length === 0) return null;
-  const junto = palavras.join(" ");
+export function campoDoCabecalho(title: string): Field | null {
+  const words = normalizeLocal(title).split(" ").filter(Boolean);
+  if (words.length === 0) return null;
+  const together = words.join(" ");
 
-  if (/\b(codigo|cod|code)\b/.test(junto)) return "codigo";
-  if (/\b(descricao|descripcion|description|procedimento|procedimiento|item)\b/.test(junto))
+  if (/\b(codigo|cod|code)\b/.test(together)) return "codigo";
+  if (/\b(descricao|descripcion|description|procedimento|procedimiento|item)\b/.test(together))
     return "descricao";
-  if (/\b(unidade|unit)\b/.test(junto)) return "unidade";
-  if (/\b(observacao|observacoes|observacion|observaciones|obs|nota|notas|note|notes)\b/.test(junto))
+  if (/\b(unidade|unit)\b/.test(together)) return "unidade";
+  if (/\b(observacao|observacoes|observacion|observaciones|obs|nota|notas|note|notes)\b/.test(together))
     return "observacao";
 
-  const moeda = palavras.some((p) => PALAVRAS_US.has(p))
+  const currency = words.some((p) => WORDS_US.has(p))
     ? "us"
-    : palavras.some((p) => PALAVRAS_BRL.has(p))
+    : words.some((p) => WORDS_BRL.has(p))
       ? "brl"
       : null;
-  const ponta = /\b(limite|maximo|max|teto|final)\b/.test(junto)
+  const endpoint = /\b(limite|maximo|max|teto|final)\b/.test(together)
     ? "limite"
-    : /\b(partida|inicial|minimo|min|piso|padrao)\b/.test(junto)
+    : /\b(partida|inicial|minimo|min|piso|padrao)\b/.test(together)
       ? "partida"
       : null;
 
-  if (!ponta) return null;
-  return `${moeda ?? "brl"}_${ponta}` as Campo;
+  if (!endpoint) return null;
+  return `${currency ?? "brl"}_${endpoint}` as Field;
 }
 
-/** "R$ 1.234,56", "1234.56", "1,234.56", "1.234" e "450" viram CENTAVOS inteiros. */
-export function centavosDe(bruto: string): number | null {
-  let t = bruto.replace(/\u00a0/g, " ").trim();
+export function centavosDe(raw: string): number | null {
+  let t = raw.replace(/\u00a0/g, " ").trim();
   if (!t) return null;
-  // Símbolo de moeda antes ou depois do número ("R$ 10", "10 US$", "USD 10").
   t = t
     .replace(/^(us\$|u\$s|r\$|usd|brl)\s*/i, "")
     .replace(/\s*(us\$|u\$s|r\$|usd|brl)$/i, "")
     .replace(/\s+/g, "");
   if (!/^[\d.,]+$/.test(t)) return null;
 
-  const temPonto = t.includes(".");
-  const temVirgula = t.includes(",");
+  const hasPoint = t.includes(".");
+  const hasComma = t.includes(",");
   let decimal: "." | "," | null = null;
-  if (temPonto && temVirgula) {
+  if (hasPoint && hasComma) {
     decimal = t.lastIndexOf(",") > t.lastIndexOf(".") ? "," : ".";
-  } else if (temVirgula) {
+  } else if (hasComma) {
     decimal = ",";
-  } else if (temPonto) {
-    const partes = t.split(".");
-    decimal = partes.length === 2 && partes[1]!.length === 3 ? null : ".";
+  } else if (hasPoint) {
+    const parts = t.split(".");
+    decimal = parts.length === 2 && parts[1]!.length === 3 ? null : ".";
   }
 
-  let limpo: string;
-  if (decimal === ",") limpo = t.replace(/\./g, "").replace(",", ".");
-  else if (decimal === ".") limpo = t.replace(/,/g, "");
-  else limpo = t.replace(/[.,]/g, "");
+  let clean: string;
+  if (decimal === ",") clean = t.replace(/\./g, "").replace(",", ".");
+  else if (decimal === ".") clean = t.replace(/,/g, "");
+  else clean = t.replace(/[.,]/g, "");
 
-  const m = /^(\d+)(?:\.(\d{1,4}))?$/.exec(limpo);
+  const m = /^(\d+)(?:\.(\d{1,4}))?$/.exec(clean);
   if (!m) return null;
-  const inteiro = Number(m[1]);
-  if (!Number.isSafeInteger(inteiro) || inteiro > MAX_CENTS) return null;
-  const fracao = (m[2] ?? "").padEnd(4, "0").slice(0, 4);
-  // Arredonda para centavos (meio para cima) sem ponto flutuante.
+  const whole = Number(m[1]);
+  if (!Number.isSafeInteger(whole) || whole > MAX_CENTS) return null;
+  const fraction = (m[2] ?? "").padEnd(4, "0").slice(0, 4);
   const cents =
-    inteiro * 100 +
-    Number(fracao.slice(0, 2)) +
-    (Number(fracao.slice(2)) >= 50 ? 1 : 0);
+    whole * 100 +
+    Number(fraction.slice(0, 2)) +
+    (Number(fraction.slice(2)) >= 50 ? 1 : 0);
   return cents > MAX_CENTS ? null : cents;
 }
 
-type LeituraOk = LeituraDaTabelaDeValores;
-type LeituraComErro = { erro: string };
+type ReadOk = LeituraDaTabelaDeValores;
+type ReadWithError = { erro: string };
 
-/**
- * Lê a matriz da planilha. Erro ESTRUTURAL (sem a coluna de código, arquivo
- * acima do teto) volta como `{ erro }` — não é linha recusada, é o arquivo …
- */
-export function lerPlanilhaDaTabelaDeValores(sheet: SheetMatrix): LeituraOk | LeituraComErro {
+export function lerPlanilhaDaTabelaDeValores(sheet: SheetMatrix): ReadOk | ReadWithError {
   if (sheet.rows.length > TABELA_MAX_LINHAS) {
-    // Importar "as primeiras 2.000" em silêncio faria o operador achar que a
-    // tabela inteira entrou.
     return { erro: `At most ${TABELA_MAX_LINHAS} data rows per spreadsheet.` };
   }
 
-  const colunas = new Map<Campo, number>();
-  const colunasIgnoradas: string[] = [];
-  sheet.headers.forEach((titulo, i) => {
-    const campo = campoDoCabecalho(titulo);
-    // A primeira coluna de um campo ganha; a segunda repetição é ignorada e
-    // volta na lista (o operador vê que mandou duas e só uma foi usada).
-    if (campo && !colunas.has(campo)) colunas.set(campo, i);
-    else if (titulo.trim() !== "") colunasIgnoradas.push(titulo.trim());
+  const columns = new Map<Field, number>();
+  const columnsIgnored: string[] = [];
+  sheet.headers.forEach((titleLocal, i) => {
+    const field = campoDoCabecalho(titleLocal);
+    if (field && !columns.has(field)) columns.set(field, i);
+    else if (titleLocal.trim() !== "") columnsIgnored.push(titleLocal.trim());
   });
 
-  if (!colunas.has("codigo") || !colunas.has("descricao")) {
-    const encontradas = sheet.headers.map((h) => h.trim()).filter(Boolean);
+  if (!columns.has("codigo") || !columns.has("descricao")) {
+    const found = sheet.headers.map((h) => h.trim()).filter(Boolean);
     return {
       erro:
-        `The spreadsheet needs one column with the procedure's CODE and another with the DESCRIPTION. I found: ${encontradas.join(", ") || "no column"}. Accepted headers: codigo/código/code and descricao/descripción/description/procedimento.`,
+        `The spreadsheet needs one column with the procedure's CODE and another with the DESCRIPTION. I found: ${found.join(", ") || "no column"}. Accepted headers: codigo/código/code and descricao/descripción/description/procedimento.`,
     };
   }
-  const temValor = (["us_partida", "us_limite", "brl_partida", "brl_limite"] as Campo[]).some((c) =>
-    colunas.has(c),
+  const hasValue = (["us_partida", "us_limite", "brl_partida", "brl_limite"] as Field[]).some((c) =>
+    columns.has(c),
   );
-  if (!temValor) {
+  if (!hasValue) {
     return {
       erro:
         "The spreadsheet has no value column. Use 'starting value' and 'limit value', in reais or in US (for example: 'starting value (R$)' and 'limit value (R$)').",
     };
   }
 
-  const celula = (linha: string[], campo: Campo): string =>
-    colunas.has(campo) ? (linha[colunas.get(campo)!] ?? "").trim() : "";
+  const cell = (row: string[], fieldLocal: Field): string =>
+    columns.has(fieldLocal) ? (row[columns.get(fieldLocal)!] ?? "").trim() : "";
 
-  const itens: LinhaDaTabela[] = [];
-  const fora: LinhaRecusada[] = [];
-  const codigosVistos = new Map<string, number>();
+  const items: LinhaDaTabela[] = [];
+  const outside: LinhaRecusada[] = [];
+  const codesSeenItems = new Map<string, number>();
 
-  sheet.rows.forEach((bruto, i) => {
-    const linha = sheet.rowNumbers?.[i] ?? i + 2;
-    if (bruto.every((c) => c.trim() === "")) return;
+  sheet.rows.forEach((rawLocal, i) => {
+    const rowLocal = sheet.rowNumbers?.[i] ?? i + 2;
+    if (rawLocal.every((c) => c.trim() === "")) return;
 
-    const codigo = celula(bruto, "codigo").slice(0, 60);
-    const descricao = celula(bruto, "descricao").replace(/\s+/g, " ").slice(0, 300);
-    const recusar = (codigoDoMotivo: MotivoDeRecusa, detalhe?: string) => {
-      fora.push({
-        linha,
-        codigo: codigoDoMotivo,
-        motivo: TEXTO_DO_MOTIVO[codigoDoMotivo],
-        ...(codigo ? { codigo_do_procedimento: codigo } : {}),
-        ...(detalhe ? { detalhe } : {}),
+    const code = cell(rawLocal, "codigo").slice(0, 60);
+    const description = cell(rawLocal, "descricao").replace(/\s+/g, " ").slice(0, 300);
+    const reject = (codeOfReason: MotivoDeRecusa, detail?: string) => {
+      outside.push({
+        linha: rowLocal,
+        codigo: codeOfReason,
+        motivo: TEXTO_DO_MOTIVO[codeOfReason],
+        ...(code ? { codigo_do_procedimento: code } : {}),
+        ...(detail ? { detalhe: detail } : {}),
       });
     };
 
-    if (codigo.length < 2) return recusar("sem_codigo");
-    if (descricao.length < 2) return recusar("sem_descricao");
+    if (code.length < 2) return reject("sem_codigo");
+    if (description.length < 2) return reject("sem_descricao");
 
-    // Os quatro campos de dinheiro: string vazia é "não cotado nesta moeda",
-    // texto que não vira número é ERRO (e não zero, e não nulo).
-    const lidos: Partial<Record<Campo, number | null>> = {};
-    for (const campo of ["us_partida", "us_limite", "brl_partida", "brl_limite"] as const) {
-      const cru = celula(bruto, campo);
-      if (!cru) {
-        lidos[campo] = null;
+    const readItems: Partial<Record<Field, number | null>> = {};
+    for (const fieldLocal2 of ["us_partida", "us_limite", "brl_partida", "brl_limite"] as const) {
+      const rawLocal2 = cell(rawLocal, fieldLocal2);
+      if (!rawLocal2) {
+        readItems[fieldLocal2] = null;
         continue;
       }
-      const cents = centavosDe(cru);
+      const cents = centavosDe(rawLocal2);
       if (cents === null) {
-        return recusar("valor_invalido", `${campo.startsWith("us") ? "US" : "R$"}: "${cru}"`);
+        return reject("valor_invalido", `${fieldLocal2.startsWith("us") ? "US" : "R$"}: "${rawLocal2}"`);
       }
-      lidos[campo] = cents;
+      readItems[fieldLocal2] = cents;
     }
-    const valor_us_partida_cents = lidos.us_partida ?? null;
-    const valor_us_limite_cents = lidos.us_limite ?? null;
-    const valor_brl_partida_cents = lidos.brl_partida ?? null;
-    const valor_brl_limite_cents = lidos.brl_limite ?? null;
+    const valueUsStartCents = readItems.us_partida ?? null;
+    const valueUsLimitCents = readItems.us_limite ?? null;
+    const valueBrlStartCents = readItems.brl_partida ?? null;
+    const valueBrlLimitCents = readItems.brl_limite ?? null;
 
-    if (valor_us_partida_cents === null && valor_brl_partida_cents === null) {
-      return recusar("sem_valor");
+    if (valueUsStartCents === null && valueBrlStartCents === null) {
+      return reject("sem_valor");
     }
 
-    // Faixa pela metade: uma ponta sem a outra não se negocia (até onde subir?).
-    const moedaIncompleta =
-      (valor_us_partida_cents === null) !== (valor_us_limite_cents === null)
+    const currencyIncomplete =
+      (valueUsStartCents === null) !== (valueUsLimitCents === null)
         ? "US"
-        : (valor_brl_partida_cents === null) !== (valor_brl_limite_cents === null)
+        : (valueBrlStartCents === null) !== (valueBrlLimitCents === null)
           ? "R$"
           : null;
-    if (moedaIncompleta) return recusar("faixa_incompleta", moedaIncompleta);
+    if (currencyIncomplete) return reject("faixa_incompleta", currencyIncomplete);
 
-    // A CERCA PRINCIPAL. É a mesma do banco (`faixa_us`/`faixa_brl`), e ela
-    // existe nos dois lugares de propósito:
     if (
-      valor_us_partida_cents !== null &&
-      valor_us_limite_cents !== null &&
-      valor_us_limite_cents < valor_us_partida_cents
+      valueUsStartCents !== null &&
+      valueUsLimitCents !== null &&
+      valueUsLimitCents < valueUsStartCents
     )
-      return recusar("limite_menor_que_partida", "US");
+      return reject("limite_menor_que_partida", "US");
     if (
-      valor_brl_partida_cents !== null &&
-      valor_brl_limite_cents !== null &&
-      valor_brl_limite_cents < valor_brl_partida_cents
+      valueBrlStartCents !== null &&
+      valueBrlLimitCents !== null &&
+      valueBrlLimitCents < valueBrlStartCents
     )
-      return recusar("limite_menor_que_partida", "R$");
+      return reject("limite_menor_que_partida", "R$");
 
-    const jaVisto = codigosVistos.get(codigo);
-    if (jaVisto !== undefined)
-      return recusar("repetido_na_planilha", `already on row ${jaVisto}`);
-    codigosVistos.set(codigo, linha);
+    const alreadySeen = codesSeenItems.get(code);
+    if (alreadySeen !== undefined)
+      return reject("repetido_na_planilha", `already on row ${alreadySeen}`);
+    codesSeenItems.set(code, rowLocal);
 
-    itens.push({
-      linha,
+    items.push({
+      linha: rowLocal,
       item: {
-        codigo,
-        descricao,
-        valor_us_partida_cents,
-        valor_us_limite_cents,
-        valor_brl_partida_cents,
-        valor_brl_limite_cents,
-        unidade: celula(bruto, "unidade").slice(0, 40) || null,
-        observacao: celula(bruto, "observacao").slice(0, 500) || null,
+        codigo: code,
+        descricao: description,
+        valor_us_partida_cents: valueUsStartCents,
+        valor_us_limite_cents: valueUsLimitCents,
+        valor_brl_partida_cents: valueBrlStartCents,
+        valor_brl_limite_cents: valueBrlLimitCents,
+        unidade: cell(rawLocal, "unidade").slice(0, 40) || null,
+        observacao: cell(rawLocal, "observacao").slice(0, 500) || null,
       },
     });
   });
 
-  return { itens, fora, colunasIgnoradas };
+  return { itens: items, fora: outside, colunasIgnoradas: columnsIgnored };
 }

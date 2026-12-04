@@ -1,4 +1,4 @@
-/** Catalogo estatico de tools MCP — apenas metadados (id, label, categoria). */
+
 export type { McpToolCatalogEntry } from "./catalogo";
 export {
   TOOL_CATALOG,

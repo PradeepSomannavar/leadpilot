@@ -20,10 +20,10 @@ vi.mock("@/lib/plataformas-de-anuncio/registry", () => ({
   transporteDe: () => ({ enviar: mocks.enviar }),
 }));
 
-const { conversaoDeVendaHandler } = await import("@/lib/conversoes/envio.handler");
+const { conversaoDeVendaHandler: conversionOfSaleHandler } = await import("@/lib/conversoes/envio.handler");
 
 let lead: Record<string, unknown>;
-let registros: Record<string, Record<string, unknown>>;
+let records: Record<string, Record<string, unknown>>;
 const row: EventRow = {
   id: "e",
   entity_id: "lead",
@@ -37,7 +37,7 @@ const row: EventRow = {
   created_at: "2026-09-27T10:00:00.000Z",
 };
 
-function credencialGoogle(modo: "obrigatorio" | "quando_houver" | "nunca") {
+function credentialGoogle(modo: "obrigatorio" | "quando_houver" | "nunca") {
   return {
     ok: true,
     credencial: {
@@ -58,7 +58,7 @@ function credencialGoogle(modo: "obrigatorio" | "quando_houver" | "nunca") {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  registros = {};
+  records = {};
   lead = {
     id: "lead",
     status: "won",
@@ -77,27 +77,27 @@ beforeEach(() => {
       identificadoresGoogle: { gclid: "G1" },
     },
   });
-  mocks.credencial.mockResolvedValue(credencialGoogle("obrigatorio"));
+  mocks.credencial.mockResolvedValue(credentialGoogle("obrigatorio"));
   mocks.admin.mockReturnValue({
-    from: (tabela: string) => {
-      const filtros: Record<string, unknown> = {};
+    from: (table: string) => {
+      const filters: Record<string, unknown> = {};
       const q = {
         select: () => q,
         eq: (k: string, v: unknown) => {
-          filtros[k] = v;
+          filters[k] = v;
           return q;
         },
         maybeSingle: async () => ({
           data:
-            tabela === "crm_leads"
+            table === "crm_leads"
               ? lead
-              : tabela === "ad_conversion_dispatches"
-                ? (registros[String(filtros.event_name)] ?? null)
+              : table === "ad_conversion_dispatches"
+                ? (records[String(filters.event_name)] ?? null)
                 : null,
           error: null,
         }),
         upsert: async (d: Record<string, unknown>) => {
-          registros[String(d.event_name)] = { ...registros[String(d.event_name)], ...d };
+          records[String(d.event_name)] = { ...records[String(d.event_name)], ...d };
           return { error: null };
         },
       };
@@ -106,68 +106,68 @@ beforeEach(() => {
   });
 });
 
-describe("venda sem valor no Google", () => {
-  it("modo obrigatório (padrão histórico) não envia e registra sem_valor", async () => {
-    expect(await conversaoDeVendaHandler.handle(row)).toMatchObject({ detail: "sem_valor" });
+describe("selling worthless on Google", () => {
+  it("mandatory mode (historical default) does not send and register no_value", async () => {
+    expect(await conversionOfSaleHandler.handle(row)).toMatchObject({ detail: "sem_valor" });
     expect(mocks.enviar).not.toHaveBeenCalled();
-    expect(registros.Purchase).toMatchObject({ status: "skipped", reason: "sem_valor" });
+    expect(records.Purchase).toMatchObject({ status: "skipped", reason: "sem_valor" });
   });
-  it("modo quando_houver envia a compra SEM valor — nunca como zero", async () => {
-    mocks.credencial.mockResolvedValue(credencialGoogle("quando_houver"));
-    expect(await conversaoDeVendaHandler.handle(row)).toMatchObject({ status: "ok" });
+  it("when_there mode sends the purchase WITHOUT value — never as zero", async () => {
+    mocks.credencial.mockResolvedValue(credentialGoogle("quando_houver"));
+    expect(await conversionOfSaleHandler.handle(row)).toMatchObject({ status: "ok" });
     expect(mocks.enviar).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ evento: "Purchase", valorCentavos: null }),
     );
-    expect(registros.Purchase).toMatchObject({ status: "sent", value_cents: null });
+    expect(records.Purchase).toMatchObject({ status: "sent", value_cents: null });
   });
-  it("modo quando_houver leva o valor quando existe", async () => {
-    mocks.credencial.mockResolvedValue(credencialGoogle("quando_houver"));
+  it("when_there mode takes the value when it exists", async () => {
+    mocks.credencial.mockResolvedValue(credentialGoogle("quando_houver"));
     lead.value_cents = 150_00;
-    await conversaoDeVendaHandler.handle(row);
+    await conversionOfSaleHandler.handle(row);
     expect(mocks.enviar).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ valorCentavos: 150_00 }),
     );
   });
-  it("modo nunca envia sem valor mesmo quando o negócio tem valor", async () => {
-    mocks.credencial.mockResolvedValue(credencialGoogle("nunca"));
+  it("mode never sends worthless even when the business has value", async () => {
+    mocks.credencial.mockResolvedValue(credentialGoogle("nunca"));
     lead.value_cents = 150_00;
-    await conversaoDeVendaHandler.handle(row);
+    await conversionOfSaleHandler.handle(row);
     expect(mocks.enviar).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ valorCentavos: null }),
     );
-    expect(registros.Purchase).toMatchObject({ status: "sent", value_cents: null });
+    expect(records.Purchase).toMatchObject({ status: "sent", value_cents: null });
   });
-  it("sem conexão, a venda sem valor continua registrada como sem_valor", async () => {
+  it("without connection, the worthless sale continues to be registered as valueless", async () => {
     mocks.credencial.mockResolvedValue({ ok: false, motivo: "sem_conexao" });
-    expect(await conversaoDeVendaHandler.handle(row)).toMatchObject({ detail: "sem_valor" });
+    expect(await conversionOfSaleHandler.handle(row)).toMatchObject({ detail: "sem_valor" });
   });
-  it("a Meta segue exigindo valor, mesmo com um modo de valor do Google na credencial", async () => {
+  it("the Meta continues to demand value, even with a Google value mode in the credential", async () => {
     mocks.atribuicao.mockResolvedValue({
       temAtribuicao: true,
       atribuicao: { plataforma: "meta_ads", cliqueDeOrigem: "ctwa", telefone: null },
     });
-    mocks.credencial.mockResolvedValue(credencialGoogle("quando_houver"));
-    expect(await conversaoDeVendaHandler.handle(row)).toMatchObject({ detail: "sem_valor" });
+    mocks.credencial.mockResolvedValue(credentialGoogle("quando_houver"));
+    expect(await conversionOfSaleHandler.handle(row)).toMatchObject({ detail: "sem_valor" });
     expect(mocks.enviar).not.toHaveBeenCalled();
   });
 });
 
-describe("telefone criptografado", () => {
+describe("encrypted phone", () => {
   const hash = (v: string) => createHash("sha256").update(v).digest("hex");
-  it("normaliza para E.164 com + antes de criptografar", () => {
+  it("normalizes to E.164 with + before encrypting", () => {
     expect(telefoneE164("+55 (31) 99999-8888")).toBe("+5531999998888");
     expect(telefoneCriptografado("5531999998888")).toBe(hash("+5531999998888"));
   });
-  it("número impossível não vira identificador", () => {
+  it("impossible number does not become an identifier", () => {
     expect(telefoneCriptografado("123")).toBeNull();
     expect(telefoneCriptografado(null)).toBeNull();
     expect(telefoneCriptografado("1".repeat(16))).toBeNull();
   });
 
-  const credencial = (enviarTelefone: boolean): CredencialDeConversao => ({
+  const credential = (sendPhone: boolean): CredencialDeConversao => ({
     datasetId: "1234567890",
     accessToken: "",
     testEventCode: null,
@@ -177,10 +177,10 @@ describe("telefone criptografado", () => {
       customerId: "123-456-7890",
       loginCustomerId: null,
       conversionActionId: "99",
-      enviarTelefone,
+      enviarTelefone: sendPhone,
     },
   });
-  const conversao: ConversaoOffline = {
+  const conversion: ConversaoOffline = {
     organizationId: "org",
     leadId: "lead",
     evento: "Purchase",
@@ -193,31 +193,31 @@ describe("telefone criptografado", () => {
     moeda: "BRL",
   };
 
-  it("o Data Manager só leva o telefone quando a organização ligou, sempre em hash HEX", () => {
-    const desligado = montarEvento(credencial(false), conversao) as Record<string, unknown>;
-    expect(desligado).not.toHaveProperty("encoding");
-    expect(JSON.stringify(desligado)).not.toContain("5531999998888");
-    expect(JSON.stringify(desligado)).not.toContain("userData");
+  it("the Data Manager only takes the phone when the organization calls, always in HEX hash", () => {
+    const disabled = montarEvento(credential(false), conversion) as Record<string, unknown>;
+    expect(disabled).not.toHaveProperty("encoding");
+    expect(JSON.stringify(disabled)).not.toContain("5531999998888");
+    expect(JSON.stringify(disabled)).not.toContain("userData");
 
-    const ligado = montarEvento(credencial(true), conversao) as {
+    const enabled = montarEvento(credential(true), conversion) as {
       encoding: string;
       events: Array<Record<string, unknown>>;
     };
-    expect(ligado.encoding).toBe("HEX");
-    expect(ligado.events[0]).toMatchObject({
+    expect(enabled.encoding).toBe("HEX");
+    expect(enabled.events[0]).toMatchObject({
       adIdentifiers: { gclid: "G1" },
       userData: { userIdentifiers: [{ phoneNumber: hash("+5531999998888") }] },
     });
-    expect(JSON.stringify(ligado)).not.toContain("5531999998888");
-    expect(ligado.events[0]).not.toHaveProperty("conversionValue");
+    expect(JSON.stringify(enabled)).not.toContain("5531999998888");
+    expect(enabled.events[0]).not.toHaveProperty("conversionValue");
   });
-  it("sem clique, o evento não inventa adIdentifiers", () => {
-    const semClique = montarEvento(credencial(true), {
-      ...conversao,
+  it("no click event does not invent adIdentifiers", () => {
+    const withoutClick = montarEvento(credential(true), {
+      ...conversion,
       identificadoresGoogle: undefined,
       cliqueDeOrigem: "",
     }) as { events: Array<Record<string, unknown>> };
-    expect(semClique.events[0]).not.toHaveProperty("adIdentifiers");
-    expect(semClique.events[0]).toHaveProperty("userData");
+    expect(withoutClick.events[0]).not.toHaveProperty("adIdentifiers");
+    expect(withoutClick.events[0]).toHaveProperty("userData");
   });
 });

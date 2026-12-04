@@ -2,39 +2,39 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { motivoDoErro, sql } from "./psql-transporte";
 
-const TABELA = "platform_smtp_settings";
+const TABLE = "platform_smtp_settings";
 
-/** Roda um comando sob outro papel e devolve o erro do Postgres, ou `null`. */
-function erroSob(papel: string, comando: string): string | null {
+
+function errorUnder(role: string, command: string): string | null {
   try {
-    sql(`set role ${papel};\n${comando};\nreset role;`);
+    sql(`set role ${role};\n${command};\nreset role;`);
     return null;
   } catch (err) {
     return motivoDoErro(err);
   }
 }
 
-function esperaBarrado(papel: string, comando: string): void {
-  const erro = erroSob(papel, comando);
-  expect(erro, `\`${papel}\` executou "${comando}" SEM erro — a tabela está exposta`).not.toBeNull();
-  expect(erro).toContain("permission denied");
+function waitBlocked(role: string, command: string): void {
+  const error = errorUnder(role, command);
+  expect(error, `\`${role}\` executou "${command}" SEM erro — a tabela está exposta`).not.toBeNull();
+  expect(error).toContain("permission denied");
 }
 
-function privilegiosDe(papel: string): string {
+function privilegesOf(role: string): string {
   return sql(`
     select coalesce(string_agg(distinct privilege_type, ',' order by privilege_type), 'NENHUM')
       from information_schema.role_table_grants
      where table_schema = 'public'
-       and table_name = '${TABELA}'
-       and grantee = '${papel}';
+       and table_name = '${TABLE}'
+       and grantee = '${role}';
   `).trim();
 }
 
 beforeAll(() => {
-  sql(`delete from public.${TABELA};`);
+  sql(`delete from public.${TABLE};`);
 
-  // A CHAVE MESTRA DE CIFRA, sem a qual `fn_encrypt_oauth` levanta. O banco
-  // efêmero do harness nasce sem ela.
+
+
   sql(`
     insert into private.app_secrets (name, value)
     values ('nuvemshop_oauth_key', 'chave-de-teste-do-harness-0255-nao-e-segredo')
@@ -43,102 +43,102 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  sql(`delete from public.${TABELA};`);
+  sql(`delete from public.${TABLE};`);
 });
 
-describe("o PostgREST não serve a configuração de SMTP da instalação", () => {
-  it("`anon` não tem privilégio NENHUM", () => {
-    expect(privilegiosDe("anon")).toBe("NENHUM");
+describe("PostgREST does not match the installation's SMTP configuration", () => {
+  it("`anon` has NO privileges", () => {
+    expect(privilegesOf("anon")).toBe("NENHUM");
   });
 
-  it("`authenticated` também não tem — nenhuma tela lê isto pelo client de sessão", () => {
-    // Quem lê é `lib/email/config.ts`, no servidor, com o admin client.
-    expect(privilegiosDe("authenticated")).toBe("NENHUM");
+  it("`authenticated` doesn't have it either — no screen reads this from the session client", () => {
+
+    expect(privilegesOf("authenticated")).toBe("NENHUM");
   });
 
-  it("`service_role` CONTINUA com privilégio — controle positivo da sonda", () => {
-    const privilegios = privilegiosDe("service_role");
-    expect(privilegios).toContain("SELECT");
-    expect(privilegios).toContain("INSERT");
-    expect(privilegios).toContain("UPDATE");
+  it("`service_role` CONTINUES with privilege — positive probe control", () => {
+    const privileges = privilegesOf("service_role");
+    expect(privileges).toContain("SELECT");
+    expect(privileges).toContain("INSERT");
+    expect(privileges).toContain("UPDATE");
   });
 
-  it("`anon` é BARRADO ao ler — permission denied, não zero linhas", () => {
-    esperaBarrado("anon", `select id from public.${TABELA}`);
+  it("`anon` is BARRED from reading — permission denied, not zero lines", () => {
+    waitBlocked("anon", `select id from public.${TABLE}`);
   });
 
-  it("`authenticated` é BARRADO ao ler", () => {
-    esperaBarrado("authenticated", `select id from public.${TABELA}`);
+  it("`authenticated` is BARRED when reading", () => {
+    waitBlocked("authenticated", `select id from public.${TABLE}`);
   });
 
-  it("`authenticated` é BARRADO ao escrever", () => {
-    esperaBarrado(
+  it("`authenticated` is BARRED when writing", () => {
+    waitBlocked(
       "authenticated",
-      `insert into public.${TABELA} (id) values (1)`,
+      `insert into public.${TABLE} (id) values (1)`,
     );
   });
 
-  it("a RLS está LIGADA — o segundo degrau, para o dia em que o grant voltar", () => {
-    const ligada = sql(`
+  it("RLS is ON — the second step, for the day the grant returns", () => {
+    const enabled = sql(`
       select relrowsecurity from pg_class
-       where oid = 'public.${TABELA}'::regclass;
+       where oid = 'public.${TABLE}'::regclass;
     `).trim();
-    expect(ligada, "RLS desligada: o revoke vira a única defesa").toBe("t");
+    expect(enabled, "RLS desligada: o revoke vira a única defesa").toBe("t");
   });
 
-  it("não há policy nenhuma — servir esta tabela nunca foi a intenção", () => {
-    const quantas = sql(`
+  it("there is no policy — serving this table was never the intention", () => {
+    const howmany = sql(`
       select count(*) from pg_policies
-       where schemaname = 'public' and tablename = '${TABELA}';
+       where schemaname = 'public' and tablename = '${TABLE}';
     `).trim();
     expect(
-      quantas,
+      howmany,
       "alguém criou policy: a tabela passa a ser SERVIDA, e a senha do SMTP " +
         "fica atrás de uma regra em vez de atrás da ausência de privilégio",
     ).toBe("0");
   });
 });
 
-describe("a senha do SMTP é gravada cifrada, e volta pela decifra", () => {
-  it("a coluna é bytea e o que se grava NÃO se lê em claro", () => {
-    const senha = "senha-smtp-secreta-de-teste-0333";
+describe("the SMTP password is recorded encrypted, and returned by decryption", () => {
+  it("the column is bytea and what is written is NOT read in clear", () => {
+    const password = "senha-smtp-secreta-de-teste-0333";
     sql(`
-      insert into public.${TABELA} (id, smtp_host, smtp_port, smtp_security, smtp_password_encrypted)
+      insert into public.${TABLE} (id, smtp_host, smtp_port, smtp_security, smtp_password_encrypted)
       values (
         1,
         'smtp.example.com',
         587,
         'starttls',
-        public.fn_encrypt_oauth('${senha}')
+        public.fn_encrypt_oauth('${password}')
       )
       on conflict (id) do update set
         smtp_password_encrypted = excluded.smtp_password_encrypted;
     `);
 
-    const cru = sql(
+    const raw = sql(
       `select encode(smtp_password_encrypted, 'escape')
-         from public.${TABELA} where id = 1;`,
+         from public.${TABLE} where id = 1;`,
     );
-    expect(cru.includes(senha), "a senha SMTP está legível na coluna — fn_encrypt_oauth não foi aplicada").toBe(
+    expect(raw.includes(password), "a senha SMTP está legível na coluna — fn_encrypt_oauth não foi aplicada").toBe(
       false,
     );
 
     const decifrado = sql(
       `select public.fn_decrypt_oauth(smtp_password_encrypted)
-         from public.${TABELA} where id = 1;`,
+         from public.${TABLE} where id = 1;`,
     ).trim();
-    expect(decifrado, "a decifra não devolveu o que foi gravado").toBe(senha);
+    expect(decifrado, "a decifra não devolveu o que foi gravado").toBe(password);
   });
 
-  it("o singleton é singleton — não dá para ter duas configurações de SMTP na mesma instalação", () => {
-    const erro = (() => {
+  it("the singleton is a singleton — you cannot have two SMTP configurations in the same installation", () => {
+    const error = (() => {
       try {
-        sql(`insert into public.${TABELA} (id) values (2);`);
+        sql(`insert into public.${TABLE} (id) values (2);`);
         return null;
       } catch (err) {
         return motivoDoErro(err);
       }
     })();
-    expect(erro, "aceitou uma segunda linha: o CHECK do singleton não está no baseline").not.toBeNull();
+    expect(error, "aceitou uma segunda linha: o CHECK do singleton não está no baseline").not.toBeNull();
   });
 });

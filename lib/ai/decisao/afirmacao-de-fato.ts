@@ -1,4 +1,4 @@
-/** A CONFERÊNCIA DE FATO NO TURNO (#2231) — quem conversa com o Jev e quem grava. */
+
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import {
   decidirAfirmacoes,
@@ -20,48 +20,39 @@ import { AFIRMACAO_DE_FATO, estadoEfetivoDaTarefa, TAREFA_DA_AFIRMACAO_DE_FATO }
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-/** O que o chamador fecha dentro da closure (inbound-turn), uma vez por turno. */
+
 export interface EntradaBaseDaConferencia {
   organizationId: string;
   conversationId: string | null;
   contactId: string | null;
-  /** A linha de custo vai para a conta dele em Uso de IA. */
+
   agentId: string | null;
-  /** Lido NA HORA: as evidências nascem no meio do turno, quando as ferramentas rodam. */
+
   lerEvidencias: () => readonly EvidenciaComercial[];
-  /**
-   * O RUN que mediu (#2923): `job_queue.id` no turno automático, o id do
-   * RASCUNHO na prévia do modo assistido.
-   */
+
   runId?: string | null;
-  /**
-   * O que o mecanismo de hoje fez com a candidata. `"enviado"` no turno
-   * automático, onde o texto sai no mesmo instante da conferência.
-   */
+
   rotuloAtual?: string | null;
 }
 
 export interface EntradaDaConferenciaDeFato extends EntradaBaseDaConferencia {
   estado: EstadoDaTarefa;
-  /** O corpo do MODELO, antes da post-produção — ainda não scrubbed. */
+
   candidata: string;
 }
 
-function naoConferida(motivo: MotivoDeNaoConferir, quantidadeDeFrases = 0): ConferenciaDeFato {
+function unchecked(reason: MotivoDeNaoConferir, phraseCount = 0): ConferenciaDeFato {
   return {
     estado: "nao_conferida",
     veredito: "nao_conferido",
-    motivo,
+    motivo: reason,
     frase: null,
-    quantidadeDeFrases,
+    quantidadeDeFrases: phraseCount,
     pediu: false,
   };
 }
 
-/**
- * O estado EFETIVO da tarefa para a organização: interruptor, aceite e o que a
- * empresa escolheu.
- */
+
 export async function estadoDaAfirmacao(admin: Admin, organizationId: string): Promise<EstadoDaTarefa> {
   try {
     const { data, error } = await admin
@@ -71,65 +62,59 @@ export async function estadoDaAfirmacao(admin: Admin, organizationId: string): P
       .maybeSingle();
     if (error) throw new Error(error.message);
     return estadoEfetivoDaTarefa(lerConfigDoJev(data?.settings ?? null), TAREFA_DA_AFIRMACAO_DE_FATO);
-  } catch (erro) {
+  } catch (error) {
     logger.warn("a conferência de fato não leu a configuração do Jev; a tarefa fica de fora", {
       organization_id: organizationId,
-      erro: (erro instanceof Error ? erro.message : String(erro)).slice(0, 160),
+      erro: (error instanceof Error ? error.message : String(error)).slice(0, 160),
     });
     return "desligada";
   }
 }
 
-// ── Degrau 2: as perguntas ─────────────────────────────────────────────────
 
-/**
- * Três perguntas por frase, na ordem das frases. Os nomes `claim_i`,
- * `supported_i` e `contradicts_i` são da issue;
- */
-export function perguntasDaAfirmacao(frases: readonly string[]): Record<string, Pergunta> {
-  const perguntas: Record<string, Pergunta> = {};
-  frases.forEach((frase, i) => {
-    perguntas[`claim_${i}`] = {
+
+
+export function perguntasDaAfirmacao(phrases: readonly string[]): Record<string, Pergunta> {
+  const questions: Record<string, Pergunta> = {};
+  phrases.forEach((phrase, i) => {
+    questions[`claim_${i}`] = {
       tipo: "noul",
       instrucao:
-        `Does "${frase}" state a fact about this business (opening hours, address, prices, ` +
+        `Does "${phrase}" state a fact about this business (opening hours, address, prices, ` +
         "product or service features, availability, policies)? Greetings, questions and generic " +
         "marketing slogans are not facts.",
     };
-    perguntas[`supported_${i}`] = {
+    questions[`supported_${i}`] = {
       tipo: "noul",
-      instrucao: `Is the fact in "${frase}" stated in evidencias, in any wording or format?`,
+      instrucao: `Is the fact in "${phrase}" stated in evidencias, in any wording or format?`,
     };
-    perguntas[`contradicts_${i}`] = {
+    questions[`contradicts_${i}`] = {
       tipo: "noul",
-      instrucao: `Does evidencias state something that contradicts "${frase}"?`,
+      instrucao: `Does evidencias state something that contradicts "${phrase}"?`,
     };
   });
-  return perguntas;
+  return questions;
 }
 
-/**
- * Uma conferência, sem cache e sem conta de requisição — quem chama duas vezes
- * no mesmo turno é `criarConferidorDeAfirmacoes`. Nunca lança.
- */
+
 export async function conferirAfirmacoes(
   admin: Admin,
   e: EntradaDaConferenciaDeFato,
   deps: DependenciasDoPonto = {},
 ): Promise<ConferenciaDeFato> {
-  // 1. Desligada: zero requisição, zero linha, envio idêntico ao de hoje.
-  if (e.estado === "desligada") return naoConferida("desligada");
-  // 2. Sem evidência consultada no turno o agente respondeu de memória: a
-  //    camada não roda e grava "não conferido" — a postura do #2010.
-  const evidencias = e.lerEvidencias();
-  if (evidencias.length === 0) return naoConferida("sem_evidencia");
-  // 3. Degrau 1 (sem rede): pergunta, saudação e link saem por regra simples.
-  const frases = frasesParaConferir(scrubMessage(e.candidata));
-  if (frases.length === 0) return naoConferida("sem_frases");
 
-  const alvo = { organizationId: e.organizationId, tarefa: AFIRMACAO_DE_FATO.purpose };
-  if (!podeTentar(alvo)) {
-    await gravarFalha(admin, e, {
+  if (e.estado === "desligada") return unchecked("desligada");
+
+
+  const evidenceItems = e.lerEvidencias();
+  if (evidenceItems.length === 0) return unchecked("sem_evidencia");
+
+  const phrases = frasesParaConferir(scrubMessage(e.candidata));
+  if (phrases.length === 0) return unchecked("sem_frases");
+
+  const target = { organizationId: e.organizationId, tarefa: AFIRMACAO_DE_FATO.purpose };
+  if (!podeTentar(target)) {
+    await saveFailure(admin, e, {
       ok: false,
       motivo: "disjuntor_aberto",
       exigeAcao: false,
@@ -137,48 +122,48 @@ export async function conferirAfirmacoes(
       status: null,
       latenciaMs: undefined,
     });
-    return naoConferida("falha", frases.length);
+    return unchecked("falha", phrases.length);
   }
 
-  // 4. O estado que sai é EXATAMENTE { frases, evidencias } — nem a conversa,
-  //    nem a pessoa, nem a organização viajam junto.
+
+
   const r = await decidirNoPonto(
     {
       organizationId: e.organizationId,
       ponto: "afirmacao_de_fato",
-      estado: { frases, evidencias },
-      perguntas: perguntasDaAfirmacao(frases),
+      estado: { frases: phrases, evidencias: evidenceItems },
+      perguntas: perguntasDaAfirmacao(phrases),
     },
     deps,
   );
   if (!r.ok) {
-    registrarFalha(alvo, r.motivo, Date.now(), r.retryAfterMs);
-    // `sem_credencial` é configuração, não falha: nada saiu e nada se conta —
-    // a catraca do aceite exige ZERO linha em `llm_calls`.
+    registrarFalha(target, r.motivo, Date.now(), r.retryAfterMs);
+
+
     if (r.motivo !== "sem_credencial") {
       logger.warn("a conferência de fato não respondeu; a mensagem segue como hoje", {
         organization_id: e.organizationId,
         motivo: r.motivo,
       });
-      await gravarFalha(admin, e, r);
+      await saveFailure(admin, e, r);
     }
     return {
-      ...naoConferida(r.motivo === "sem_credencial" ? "sem_credencial" : "falha", frases.length),
+      ...unchecked(r.motivo === "sem_credencial" ? "sem_credencial" : "falha", phrases.length),
       pediu: r.motivo !== "sem_credencial" && r.motivo !== "disjuntor_aberto",
     };
   }
-  registrarSucesso(alvo);
-  await gravarCusto(admin, e, r);
+  registrarSucesso(target);
+  await saveCost(admin, e, r);
 
-  // 5. Degrau 3: a decisão é em CÓDIGO, pelo máximo das frases.
-  const evidenciaEmTexto = evidencias.map((ev) => `${ev.titulo}\n${ev.conteudo}`).join("\n");
-  const calculo = decidirAfirmacoes(frases, r.respostas, evidenciaEmTexto);
-  if (calculo.ilegivel) {
-    registrarFalha(alvo, "resposta_ilegivel", Date.now());
+
+  const textEvidence = evidenceItems.map((ev) => `${ev.titulo}\n${ev.conteudo}`).join("\n");
+  const calculation = decidirAfirmacoes(phrases, r.respostas, textEvidence);
+  if (calculation.ilegivel) {
+    registrarFalha(target, "resposta_ilegivel", Date.now());
     logger.warn("a conferência de fato respondeu fora de uma probabilidade", {
       organization_id: e.organizationId,
     });
-    await gravarFalha(admin, e, {
+    await saveFailure(admin, e, {
       ok: false,
       motivo: "resposta_ilegivel",
       exigeAcao: false,
@@ -186,59 +171,56 @@ export async function conferirAfirmacoes(
       status: 200,
       latenciaMs: r.latenciaMs,
     });
-    return { ...naoConferida("falha", frases.length), pediu: true };
+    return { ...unchecked("falha", phrases.length), pediu: true };
   }
 
-  await gravarObservacao(
+  await saveObservation(
     admin,
     e,
     e.estado,
-    { veredito: calculo.veredito ?? "passa", frase: calculo.frase },
+    { veredito: calculation.veredito ?? "passa", frase: calculation.frase },
     r.respostas,
-    frases,
+    phrases,
     r,
   );
   return {
     estado: e.estado,
-    veredito: calculo.veredito ?? "passa",
-    frase: calculo.frase,
-    quantidadeDeFrases: frases.length,
+    veredito: calculation.veredito ?? "passa",
+    frase: calculation.frase,
+    quantidadeDeFrases: phrases.length,
     pediu: true,
   };
 }
 
-/**
- * UMA requisição por turno, com a evidência lida na hora. `inbound-turn` fecha
- * esta closure antes do modelo rodar e a repassa ao `runBeforeSend` — que pode …
- */
+
 export function criarConferidorDeAfirmacoes(
   admin: Admin,
   base: EntradaBaseDaConferencia,
   deps: DependenciasDoPonto = {},
-): (candidata: string) => Promise<ConferenciaDeFato> {
-  let estado: EstadoDaTarefa | null = null;
-  let pediuEsteTurno = false;
+): (candidate: string) => Promise<ConferenciaDeFato> {
+  let state: EstadoDaTarefa | null = null;
+  let requestedThisTurn = false;
   const cache = new Map<string, ConferenciaDeFato>();
-  return async (candidata: string): Promise<ConferenciaDeFato> => {
-    const emCache = cache.get(candidata);
-    if (emCache !== undefined) return emCache;
-    // A catraca vale por CANDIDATA: a reescrita do modelo paga no máximo uma
-    // nova conferência, e as seguintes do mesmo turno são "não conferido".
-    if (pediuEsteTurno) return naoConferida("outra_por_turno");
+  return async (candidate: string): Promise<ConferenciaDeFato> => {
+    const inCache = cache.get(candidate);
+    if (inCache !== undefined) return inCache;
+
+
+    if (requestedThisTurn) return unchecked("outra_por_turno");
     if (base.lerEvidencias().length === 0) {
-      const semEvidencia = naoConferida("sem_evidencia");
-      cache.set(candidata, semEvidencia);
-      return semEvidencia;
+      const withoutEvidence = unchecked("sem_evidencia");
+      cache.set(candidate, withoutEvidence);
+      return withoutEvidence;
     }
-    if (estado === null) estado = await estadoDaAfirmacao(admin, base.organizationId);
-    const r = await conferirAfirmacoes(admin, { ...base, estado, candidata }, deps);
-    if (r.pediu) pediuEsteTurno = true;
-    cache.set(candidata, r);
+    if (state === null) state = await estadoDaAfirmacao(admin, base.organizationId);
+    const r = await conferirAfirmacoes(admin, { ...base, estado: state, candidata: candidate }, deps);
+    if (r.pediu) requestedThisTurn = true;
+    cache.set(candidate, r);
     return r;
   };
 }
 
-/** A RESPOSTA APROVADA FECHA O PAR QUE A PRÉVIA DEIXOU (#2923). */
+
 export async function registrarEnvioDaRespostaAprovada(
   admin: Admin,
   e: { organizationId: string; runId: string },
@@ -258,46 +240,46 @@ export async function registrarEnvioDaRespostaAprovada(
   }
 }
 
-/** A maior `claim_i` da candidata — o que a observação guarda de probabilidade. */
-function maiorClaim(respostas: Readonly<Record<string, Resposta>>, quantidadeDeFrases: number): number {
-  let maior = 0;
-  for (let i = 0; i < quantidadeDeFrases; i += 1) {
-    const resposta = respostas[`claim_${i}`];
-    if (resposta?.tipo === "noul" && Number.isFinite(resposta.noul) && resposta.noul > maior) {
-      maior = resposta.noul;
+
+function largestClaim(responses: Readonly<Record<string, Resposta>>, phraseCount: number): number {
+  let largest = 0;
+  for (let i = 0; i < phraseCount; i += 1) {
+    const response = responses[`claim_${i}`];
+    if (response?.tipo === "noul" && Number.isFinite(response.noul) && response.noul > largest) {
+      largest = response.noul;
     }
   }
-  return maior;
+  return largest;
 }
 
-/** Uma observação por conferência: SÓ rótulos e ponteiros (0421 — sem texto). */
-async function gravarObservacao(
+
+async function saveObservation(
   admin: Admin,
   e: EntradaDaConferenciaDeFato,
-  estado: EstadoDaTarefa,
-  calculo: { veredito: string; frase: string | null },
-  respostas: Readonly<Record<string, Resposta>>,
-  frases: readonly string[],
+  state: EstadoDaTarefa,
+  calculation: { veredito: string; frase: string | null },
+  responses: Readonly<Record<string, Resposta>>,
+  phrases: readonly string[],
   r: { modelo: string; latenciaMs: number },
 ): Promise<void> {
-  if (estado === "desligada") return;
-  const rotulo =
-    calculo.veredito === "contradiz"
+  if (state === "desligada") return;
+  const label =
+    calculation.veredito === "contradiz"
       ? "vetado_contradicao"
-      : calculo.veredito === "nao_esta_na_base"
+      : calculation.veredito === "nao_esta_na_base"
         ? "vetado_sem_base"
         : "enviado";
   const { error } = await admin.from("jev_observacoes").insert({
     organization_id: e.organizationId,
     tarefa: TAREFA_DA_AFIRMACAO_DE_FATO.id,
-    estado,
+    estado: state,
     conversation_id: e.conversationId,
-    // Sem `message_id` (idem campo-do-negocio): a camada não conhece a mensagem.
-    // O par que o cartão lê:
+
+
     job_id: e.runId ?? null,
-    rotulo_jev: rotulo,
-    probabilidade_jev: maiorClaim(respostas, frases.length),
-    // `undefined` (quem não conhece o campo) = o envio de hoje: o par fecha.
+    rotulo_jev: label,
+    probabilidade_jev: largestClaim(responses, phrases.length),
+
     rotulo_atual: e.rotuloAtual === undefined ? "enviado" : e.rotuloAtual,
     modelo: r.modelo,
     latencia_ms: r.latenciaMs,
@@ -310,8 +292,8 @@ async function gravarObservacao(
   }
 }
 
-/** A chamada que deu certo vira linha de custo em Uso de IA (molde de `./campo-do-negocio`). */
-async function gravarCusto(
+
+async function saveCost(
   admin: Admin,
   e: EntradaDaConferenciaDeFato,
   r: { modelo: string; latenciaMs: number; uso: { tokensDeEntrada: number; tokensDeSaida: number } },
@@ -343,8 +325,8 @@ async function gravarCusto(
   }
 }
 
-/** A falha vira linha em Execuções com `error_code` (`jev_*`). */
-async function gravarFalha(admin: Admin, e: EntradaDaConferenciaDeFato, falha: FalhaDaDecisao): Promise<void> {
+
+async function saveFailure(admin: Admin, e: EntradaDaConferenciaDeFato, failure: FalhaDaDecisao): Promise<void> {
   const { error } = await admin.from("llm_calls").insert({
     organization_id: e.organizationId,
     contact_id: e.contactId,
@@ -355,10 +337,10 @@ async function gravarFalha(admin: Admin, e: EntradaDaConferenciaDeFato, falha: F
     input_tokens: 0,
     output_tokens: 0,
     cost_cents: 0,
-    latency_ms: falha.latenciaMs ?? null,
+    latency_ms: failure.latenciaMs ?? null,
     status: "erro",
-    error_code: codigoDoErroDoJev(falha.motivo),
-    http_status: falha.status,
+    error_code: codigoDoErroDoJev(failure.motivo),
+    http_status: failure.status,
     origem_da_escolha: e.estado === "decidindo" ? "jev" : "jev_observacao",
   });
   if (error) {

@@ -18,7 +18,7 @@ export const supportSchema = z.object({
 });
 export type SupportContext = z.infer<typeof supportSchema>;
 
-/** Chamar depois de getUser. A RPC resolve auth.uid + auth.session_id, nunca cookie. */
+
 export async function readSupportContext(
   db: Awaited<ReturnType<typeof createClient>>,
 ): Promise<SupportContext | null> {
@@ -38,10 +38,7 @@ export function supportWriteError(
   return null;
 }
 
-/**
- * Recusa única para criar o que SOBREVIVE ao fim do acompanhamento: convite,
- * token de API, vínculo ou papel.
- */
+
 export const PERMANENT_ACCESS_MESSAGE =
   "Managing permanent access requires a direct administrator of the organization.";
 export function permanentAccessError(support: SupportContext | null | undefined): string | null {

@@ -1,7 +1,4 @@
-/**
- * Rótulo amigável de cada modelo do catálogo — para a IA descrever a escolha
- * e para a tela mostrar num seletor.
- */
+
 export const ROTULO_DO_MODELO: Record<string, string> = {
   site_institucional: "Site institucional",
   landing_page: "Landing page",

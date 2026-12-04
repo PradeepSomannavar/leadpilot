@@ -9,29 +9,29 @@ import { bancoFalso, filtros } from "@/tests/helpers/banco-falso-da-cobranca";
 
 import { excedenteDoPlano, lerUsoDaOrganizacao } from "./uso";
 
-describe("excedenteDoPlano — quanto remover para caber (D-4)", () => {
+describe("excedenteDoPlano — required removals to fit (D-4)", () => {
   it.each([
     [{ assentos: 5, canais: 2 }, { max_assentos: 3, max_canais: 1 }, { assentos: 2, canais: 1 }],
     [{ assentos: 3, canais: 2 }, { max_assentos: 3, max_canais: 1 }, { canais: 1 }],
     [{ assentos: 9, canais: 9 }, { max_assentos: null, max_canais: null }, {}],
     [{ assentos: 0, canais: 0 }, { max_assentos: 1, max_canais: 1 }, {}],
-  ])("uso %o no plano %o → %o", (uso, plano, esperado) => {
-    expect(excedenteDoPlano(uso, plano)).toEqual(esperado);
+  ])("Usage %o on plan %o → %o", (usage, plan, expected) => {
+    expect(excedenteDoPlano(usage, plan)).toEqual(expected);
   });
 });
 
-describe("lerUsoDaOrganizacao — a mesma contagem dos gatilhos de limite (spec §5)", () => {
-  it("conta membro ativo não provisório e canal não arquivado que não é wacalls, só desta org", async () => {
+describe("lerUsoDaOrganizacao — same counts as limit triggers (spec §5)", () => {
+  it("Counts only this organization's active nontemporary members and unarchived non-wacalls channels", async () => {
     const b = bancoFalso((c) => ({ count: c.tabela === "user_organizations" ? 4 : 2 }));
     expect(await lerUsoDaOrganizacao(b.cliente as unknown as SupabaseClient, "org-1")).toEqual({ assentos: 4, canais: 2 });
-    const membros = b.cadeias.find((c) => c.tabela === "user_organizations")!;
-    expect(filtros(membros)).toEqual([
+    const members = b.cadeias.find((c) => c.tabela === "user_organizations")!;
+    expect(filtros(members)).toEqual([
       ["eq", "organization_id", "org-1"],
       ["is", "revoked_at", null],
       ["eq", "provisional_until_handover", false],
     ]);
-    const canais = b.cadeias.find((c) => c.tabela === "channel_sessions")!;
-    expect(filtros(canais)).toEqual([
+    const channels = b.cadeias.find((c) => c.tabela === "channel_sessions")!;
+    expect(filtros(channels)).toEqual([
       ["eq", "organization_id", "org-1"],
       ["is", "archived_at", null],
       ["neq", "provider", "wacalls"],
@@ -39,41 +39,38 @@ describe("lerUsoDaOrganizacao — a mesma contagem dos gatilhos de limite (spec 
     ]);
   });
 
-  it("leitura que falha devolve null: quem chama responde 500, nunca 'cabe'", async () => {
+  it("Failed reading returns null so the caller returns 500, never claims the plan fits", async () => {
     const b = bancoFalso((c) => (c.tabela === "channel_sessions" ? { error: { message: "boom" } } : { count: 1 }));
     expect(await lerUsoDaOrganizacao(b.cliente as unknown as SupabaseClient, "org-1")).toBeNull();
   });
 });
 
-describe("a contagem do app é a dos gatilhos", () => {
+describe("Application counts match trigger counts", () => {
   const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
-  const corpo = (fn: string) => {
-    const inicio = baseline.lastIndexOf(`create or replace function public.${fn}()`);
-    expect(inicio, `${fn} sumiu do baseline`).toBeGreaterThan(-1);
-    return baseline.slice(inicio, baseline.indexOf("$$;", inicio));
+  const body = (fn: string) => {
+    const start = baseline.lastIndexOf(`create or replace function public.${fn}()`);
+    expect(start, `${fn} sumiu do baseline`).toBeGreaterThan(-1);
+    return baseline.slice(start, baseline.indexOf("$$;", start));
   };
 
-  it("assentos: revoked_at nulo e não provisório", () => {
-    const c = corpo("fn_trava_assentos_do_plano");
+  it("Seats require null revoked_at and nontemporary membership", () => {
+    const c = body("fn_trava_assentos_do_plano");
     expect(c).toContain("uo.revoked_at is null");
     expect(c).toContain("not uo.provisional_until_handover");
   });
 
-  it("canais: não arquivado, não wacalls, e a linha morta sem número fora da conta (#3416)", () => {
-    const c = corpo("fn_trava_canais_do_plano");
+  it("Channels exclude archived, wacalls and dead numberless rows (#3416)", () => {
+    const c = body("fn_trava_canais_do_plano");
     expect(c).toContain("cs.archived_at is null");
     expect(c).toContain("cs.provider <> 'wacalls'");
-    // A vaga é do NÚMERO: número pareado ocupa (FAILED inclusive — a queda não
-    // devolve o slot), e a conexão em curso/WORKING sem número ainda conta.
     expect(c).toContain(`cs.provider <> '${QR}' or cs.phone_number is not null or cs.status not in ('FAILED', 'STOPPED')`);
-    // E a linha nova que nasce morta e sem número não é recusada pelo teto.
     expect(c).toContain(`new.provider = '${QR}' and new.phone_number is null and new.status in ('FAILED', 'STOPPED')`);
   });
 
-  it("reviver: a mesma régua, e só a linha morta sem número do canal pareado por QR passa pela conferência", () => {
-    const inicio = baseline.lastIndexOf("create or replace function public.fn_vaga_ao_reviver_canal(");
-    expect(inicio, "fn_vaga_ao_reviver_canal sumiu do baseline").toBeGreaterThan(-1);
-    const c = baseline.slice(inicio, baseline.indexOf("$$;", inicio));
+  it("Revival uses the same rules and checks only dead numberless QR-paired channels", () => {
+    const startLocal = baseline.lastIndexOf("create or replace function public.fn_vaga_ao_reviver_canal(");
+    expect(startLocal, "fn_vaga_ao_reviver_canal sumiu do baseline").toBeGreaterThan(-1);
+    const c = baseline.slice(startLocal, baseline.indexOf("$$;", startLocal));
     expect(c).toContain(`cs.provider <> '${QR}' or cs.phone_number is not null or cs.status not in ('FAILED', 'STOPPED')`);
     expect(c).toContain(`or v_canal.provider <> '${QR}'`);
   });

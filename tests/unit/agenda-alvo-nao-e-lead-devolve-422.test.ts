@@ -10,10 +10,10 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const ANA = "11111111-1111-4111-8111-111111111111";
-/** O id do CONTATO — que é o que o contexto do turno chama de `lead_id` (#509). */
-const CONTATO = "33333333-3333-4333-8333-333333333333";
 
-const usuario: AuthUser = {
+const CONTACT = "33333333-3333-4333-8333-333333333333";
+
+const user: AuthUser = {
   id: ANA,
   email: "ana@clinica.com.br",
   full_name: "Ana",
@@ -22,21 +22,21 @@ const usuario: AuthUser = {
   idioma: "en" as const,
   organizations: [{ organization_id: ORG, organization_name: "Clínica", role: "agent" }],
 };
-const orgAtiva: ActiveOrg = { orgId: ORG, name: "Clínica", role: "agent" };
+const orgActive: ActiveOrg = { orgId: ORG, name: "Clínica", role: "agent" };
 
 function db(opts: { ehLead: boolean; vinculos?: string[]; falhaAoConsultarVinculo?: string }) {
-  const q = (tabela: string) => {
+  const q = (table: string) => {
     const enc: Record<string, unknown> = {};
-    const passa = () => enc;
+    const passes = () => enc;
     for (const m of ["select", "eq", "in", "order", "limit", "gte", "lt", "lte", "is", "not", "neq"]) {
-      enc[m] = passa;
+      enc[m] = passes;
     }
     enc.maybeSingle = async () => ({
-      data: tabela === "crm_leads" && opts.ehLead ? { id: CONTATO } : null,
+      data: table === "crm_leads" && opts.ehLead ? { id: CONTACT } : null,
       error: null,
     });
     enc.then = (ok: (v: unknown) => unknown) => {
-      if (tabela === "crm_lead_links") {
+      if (table === "crm_lead_links") {
         return Promise.resolve(
           ok({
             data: (opts.vinculos ?? []).map((t) => ({ target_id: t })),
@@ -44,8 +44,8 @@ function db(opts: { ehLead: boolean; vinculos?: string[]; falhaAoConsultarVincul
           }),
         );
       }
-      if (tabela === "crm_leads") {
-        return Promise.resolve(ok({ data: opts.ehLead ? [{ id: CONTATO }] : [], error: null }));
+      if (table === "crm_leads") {
+        return Promise.resolve(ok({ data: opts.ehLead ? [{ id: CONTACT }] : [], error: null }));
       }
       return Promise.resolve(ok({ data: [], error: null }));
     };
@@ -54,81 +54,81 @@ function db(opts: { ehLead: boolean; vinculos?: string[]; falhaAoConsultarVincul
   return { from: (t: string) => q(t) } as never;
 }
 
-function pedido(query = ""): NextRequest {
+function order(query = ""): NextRequest {
   return new NextRequest(`https://crm.exemplo/api/v1/agenda/agendamentos${query}`, {
     headers: { "x-request-id": "req-540" },
   });
 }
 
-/** Importa a ROTA (e não a biblioteca) para exercitar o mapa de recusas dela. */
-async function rota() {
+
+async function route() {
   return (await import("@/app/api/v1/agenda/agendamentos/route")).GET;
 }
 
-function comBanco(opts: Parameters<typeof db>[0]) {
+function withDatabase(opts: Parameters<typeof db>[0]) {
   vi.mocked(createClient).mockResolvedValue(db(opts) as never);
 }
 
 beforeEach(() => {
-  vi.mocked(requireRole).mockResolvedValue({ ok: true, user: usuario, org: orgAtiva });
+  vi.mocked(requireRole).mockResolvedValue({ ok: true, user: user, org: orgActive });
 });
 
-describe("GET /api/v1/agenda/agendamentos — erro de quem chama não vira 500", () => {
-  it("⭐ lead_id que não é lead responde 422 (e não 500) com código próprio", async () => {
-    comBanco({ ehLead: false });
-    const GET = await rota();
+describe("GET /api/v1/agenda/agendamentos — caller error does not turn into 500", () => {
+  it("⭐ lead_id that is not a lead responds 422 (not 500) with its own code", async () => {
+    withDatabase({ ehLead: false });
+    const GET = await route();
 
-    const res = await GET(pedido(`?lead_id=${CONTATO}`));
-    const corpo = (await res.json()) as { error?: { code?: string; message?: string } };
+    const res = await GET(order(`?lead_id=${CONTACT}`));
+    const body = (await res.json()) as { error?: { code?: string; message?: string } };
 
     expect(res.status, "o id que não é lead é erro de QUEM CHAMA: 500 manda o cliente server-to-server abrir chamado de indisponibilidade").toBe(422);
-    expect(corpo.error?.code).toBe("agenda_listagem_alvo_nao_e_lead");
-    // A recusa ensina: o motivo que a biblioteca escreveu chega ao operador.
-    expect(corpo.error?.message ?? "").toContain("contact_id");
+    expect(body.error?.code).toBe("agenda_listagem_alvo_nao_e_lead");
+
+    expect(body.error?.message ?? "").toContain("contact_id");
   });
 
-  it("⭐ sabotagem da rota não escapa: um `else` que devolvesse 500 aqui deixaria este caso vermelho", async () => {
-    comBanco({ ehLead: false });
-    const GET = await rota();
+  it("⭐ sabotage of the route cannot be avoided: a `else` that returned 500 here would make this case red", async () => {
+    withDatabase({ ehLead: false });
+    const GET = await route();
 
-    const res = await GET(pedido(`?lead_id=${CONTATO}`));
+    const res = await GET(order(`?lead_id=${CONTACT}`));
 
     expect(res.status).not.toBe(500);
     expect(res.status).toBeGreaterThanOrEqual(400);
     expect(res.status).toBeLessThan(500);
   });
 
-  it("continua 422 quando falta recorte — o desfecho que já estava certo não regrediu", async () => {
-    comBanco({ ehLead: true });
-    const GET = await rota();
+  it("continues 422 when there is no clipping — the outcome that was already certain has not regressed", async () => {
+    withDatabase({ ehLead: true });
+    const GET = await route();
 
-    const res = await GET(pedido());
-    const corpo = (await res.json()) as { error?: { code?: string } };
+    const res = await GET(order());
+    const body = (await res.json()) as { error?: { code?: string } };
 
     expect(res.status).toBe(422);
-    expect(corpo.error?.code).toBe("agenda_listagem_sem_recorte");
+    expect(body.error?.code).toBe("agenda_listagem_sem_recorte");
   });
 
-  it("lead de VERDADE sem vínculo segue 200 com lista vazia — a recusa não é apressada", async () => {
-    comBanco({ ehLead: true });
-    const GET = await rota();
+  it("REAL lead without link follows 200 with empty list — rejection is not rushed", async () => {
+    withDatabase({ ehLead: true });
+    const GET = await route();
 
-    const res = await GET(pedido(`?lead_id=${CONTATO}`));
-    const corpo = (await res.json()) as { data?: unknown; error?: unknown };
+    const res = await GET(order(`?lead_id=${CONTACT}`));
+    const body = (await res.json()) as { data?: unknown; error?: unknown };
 
     expect(res.status).toBe(200);
-    expect(corpo.error).toBeUndefined();
-    expect(corpo.data).toEqual([]);
+    expect(body.error).toBeUndefined();
+    expect(body.data).toEqual([]);
   });
 
-  it("aí sim é nosso: falha real de consulta continua 500 internal_error", async () => {
-    comBanco({ ehLead: true, falhaAoConsultarVinculo: "connection reset" });
-    const GET = await rota();
+  it("then yes it's ours: real query failure continues 500 internal_error", async () => {
+    withDatabase({ ehLead: true, falhaAoConsultarVinculo: "connection reset" });
+    const GET = await route();
 
-    const res = await GET(pedido(`?lead_id=${CONTATO}`));
-    const corpo = (await res.json()) as { error?: { code?: string } };
+    const res = await GET(order(`?lead_id=${CONTACT}`));
+    const body = (await res.json()) as { error?: { code?: string } };
 
     expect(res.status).toBe(500);
-    expect(corpo.error?.code).toBe("internal_error");
+    expect(body.error?.code).toBe("internal_error");
   });
 });

@@ -55,7 +55,7 @@ const catalogPresentationPlanSchema = z.object({
   physical_message_count: z.number().int().nonnegative(),
 });
 
-// Só a identidade canônica do turno original. Nunca contexto, prompts ou chaves.
+
 const snapshotOperationSchema = z.object({
   organizationId: z.string().uuid(),
   agentId: z.string().uuid(),
@@ -70,7 +70,7 @@ export const catalogPresentationSnapshotSchema = z
     ordered_product_codes: z.array(z.string().min(1)).min(1),
     plan: catalogPresentationPlanSchema,
     agent_operation: snapshotOperationSchema,
-    // Impressão da operação sem paused_at: deixa a retomada aceitar o despausar.
+
     agent_operation_fingerprint: z.string().regex(/^[0-9a-f]{32}$/).optional(),
   })
   .strict();
@@ -201,7 +201,7 @@ function snapshotIsCoherent(
   );
 }
 
-/** A coluna interna também é validada na leitura; o payload legado não participa. */
+
 export function readCatalogPresentationSnapshot(raw: unknown, organizationId: string): CatalogPresentationSnapshot | null {
   const parsed = catalogPresentationSnapshotSchema.safeParse(raw);
   return parsed.success && snapshotIsCoherent(parsed.data, organizationId) ? parsed.data : null;
@@ -300,10 +300,7 @@ async function rollback(client: PoolClient, cause: unknown): Promise<void> {
   }
 }
 
-/**
- * Resolve a seleção dentro do tenant e congela o plano no job que detém o
- * lease.
- */
+
 export async function resolveAndSnapshotCatalogPresentation(
   pool: Pool,
   input: {
@@ -319,7 +316,7 @@ export async function resolveAndSnapshotCatalogPresentation(
 ): Promise<CatalogPresentationSnapshotResult> {
   const selection = normalizeSelection(input.orderedProductCodes);
   if (!selection.ok) return selection;
-  // Allowlist por atribuição, mesmo se o chamador interno carregar mais campos.
+
   const serializedOperation = snapshotOperationSchema.safeParse({
     organizationId: input.agentOperation?.organizationId,
     agentId: input.agentOperation?.agentId,

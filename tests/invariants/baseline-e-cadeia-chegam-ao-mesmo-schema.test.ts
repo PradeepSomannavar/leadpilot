@@ -4,12 +4,12 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
-const CAMINHO_BASELINE = join(RAIZ, "supabase", "baseline.sql");
-const DIR_MIGRATIONS = join(RAIZ, "supabase", "migrations");
-const BASELINE = readFileSync(CAMINHO_BASELINE, "utf8");
+const ROOT = process.cwd();
+const PATH_BASELINE = join(ROOT, "supabase", "baseline.sql");
+const DIR_MIGRATIONS = join(ROOT, "supabase", "migrations");
+const BASELINE = readFileSync(PATH_BASELINE, "utf8");
 const MIGRATIONS = readdirSync(DIR_MIGRATIONS)
-  .filter((nome) => nome.endsWith(".sql"))
+  .filter((name) => name.endsWith(".sql"))
   .sort();
 
 const CONTAINER = process.env.TEST_DB_CONTAINER;
@@ -20,7 +20,7 @@ if (!CONTAINER) {
   );
 }
 
-const MIGRATIONS_QUE_NAO_RODAM: Record<string, string> = {
+const MIGRATIONSQUENOTRODAM: Record<string, string> = {
   "20260429080000_0014_storage_policies_ai_policy.sql":
     'policy "tenant_read_ai_policy" for table "objects" already exists',
   "20260429100000_0017_storage_policies_lgpd_exports.sql":
@@ -39,7 +39,7 @@ const MIGRATIONS_QUE_NAO_RODAM: Record<string, string> = {
     'role "authenticator" does not exist',
 };
 
-const TABELAS_PROVISIONADAS: Record<string, string> = {
+const TABLES_PROVISIONADAS: Record<string, string> = {
   "public.sales": "fn_financeiro_provisionar",
   "public.sale_items": "fn_financeiro_provisionar",
   "public.commissions": "fn_financeiro_provisionar",
@@ -47,10 +47,10 @@ const TABELAS_PROVISIONADAS: Record<string, string> = {
   "public.loyalty_ledger": "fn_financeiro_provisionar",
 };
 
-const BANCO_ESPELHO = "cerca_espelho";
-const BANCO_CADEIA = "cerca_cadeia";
+const DATABASEESPELHO = "cerca_espelho";
+const DATABASECADEIA = "cerca_cadeia";
 
-const ROTULO: Record<string, string> = {
+const LABEL: Record<string, string> = {
   rel: "relação",
   col: "coluna",
   con: "constraint",
@@ -65,7 +65,7 @@ const ROTULO: Record<string, string> = {
   ext: "extensão",
 };
 
-const RETRATO = String.raw`
+const SNAPSHOT = String.raw`
 select 'rel|' || n.nspname || '.' || c.relname || '|' || c.relkind::text
        || '|rls=' || c.relrowsecurity || '|force=' || c.relforcerowsecurity
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -159,8 +159,8 @@ select 'defacl|' || coalesce(n.nspname, '-') || '|' || d.defaclobjtype::text || 
  order by 1;
 `;
 
-/** psql no container do harness; devolve o stdout em `-tA`. */
-function psql(banco: string, script: string): string {
+
+function psql(database: string, script: string): string {
   return execFileSync(
     "docker",
     [
@@ -171,7 +171,7 @@ function psql(banco: string, script: string): string {
       "-U",
       "postgres",
       "-d",
-      banco,
+      database,
       "-v",
       "ON_ERROR_STOP=1",
       "-tA",
@@ -182,89 +182,89 @@ function psql(banco: string, script: string): string {
   ).trim();
 }
 
-function motivoDoErro(err: unknown): string {
+function reasonOfError(err: unknown): string {
   const base = err instanceof Error ? err.message : String(err);
   const stderr = (err as { stderr?: unknown }).stderr;
   return `${base}${typeof stderr === "string" ? stderr : ""}`;
 }
 
-function preludeDoHarness(): string {
-  const linhas = readFileSync(join(RAIZ, "scripts", "test-db.sh"), "utf8").split("\n");
-  const marca = linhas.findIndex((linha) =>
-    linha.includes("prelude: stubs mínimos do Supabase"),
+function preludeOfHarness(): string {
+  const rows = readFileSync(join(ROOT, "scripts", "test-db.sh"), "utf8").split("\n");
+  const brand = rows.findIndex((row) =>
+    row.includes("prelude: stubs mínimos do Supabase"),
   );
-  if (marca < 0) {
+  if (brand < 0) {
     throw new Error(
       "não achei o bloco do prelude em scripts/test-db.sh (a linha '==> prelude: stubs mínimos do Supabase') — " +
         "esta cerca aplica os dois caminhos no MESMO prelude do harness e não sabe construí-lo sozinha",
     );
   }
-  const inicio = linhas.findIndex(
-    (linha, i) => i > marca && linha.trim() === "psql_install <<'SQL'",
+  const start = rows.findIndex(
+    (row, i) => i > brand && row.trim() === "psql_install <<'SQL'",
   );
-  const fim = inicio < 0 ? -1 : linhas.indexOf("SQL", inicio + 1);
-  if (inicio < 0 || fim < 0) {
+  const end = start < 0 ? -1 : rows.indexOf("SQL", start + 1);
+  if (start < 0 || end < 0) {
     throw new Error(
       "o prelude de scripts/test-db.sh não está no heredoc `psql_install <<'SQL' … SQL` esperado — " +
         "atualize esta extração (e rode de novo) em vez de duplicar o prelude aqui",
     );
   }
-  return `${linhas.slice(inicio + 1, fim).join("\n")}\n`;
+  return `${rows.slice(start + 1, end).join("\n")}\n`;
 }
 
-function criarBanco(banco: string): void {
-  psql("template1", `drop database if exists ${banco} with (force);\ncreate database ${banco};\n`);
+function createDatabase(database: string): void {
+  psql("template1", `drop database if exists ${database} with (force);\ncreate database ${database};\n`);
 }
 
-interface Resultado {
+interface Result {
   espelho: string[];
   cadeia: string[];
   falhas: { arquivo: string; motivo: string }[];
 }
 
-let resultado: Resultado;
+let result: Result;
 
 beforeAll(() => {
-  const prelude = preludeDoHarness();
+  const prelude = preludeOfHarness();
 
-  criarBanco(BANCO_ESPELHO);
-  psql(BANCO_ESPELHO, prelude);
-  psql(BANCO_ESPELHO, BASELINE);
+  createDatabase(DATABASEESPELHO);
+  psql(DATABASEESPELHO, prelude);
+  psql(DATABASEESPELHO, BASELINE);
 
-  criarBanco(BANCO_CADEIA);
-  psql(BANCO_CADEIA, prelude);
-  psql(BANCO_CADEIA, BASELINE);
+  createDatabase(DATABASECADEIA);
+  psql(DATABASECADEIA, prelude);
+  psql(DATABASECADEIA, BASELINE);
 
-  const falhas: { arquivo: string; motivo: string }[] = [];
-  for (const arquivo of MIGRATIONS) {
-    const corpo = readFileSync(join(DIR_MIGRATIONS, arquivo), "utf8");
+  const failures: { arquivo: string; motivo: string }[] = [];
+  for (const file of MIGRATIONS) {
+    const body = readFileSync(join(DIR_MIGRATIONS, file), "utf8");
     try {
-      // Uma transação por arquivo, como o Supabase CLI faz: migration que
-      // estoura não deixa metade do efeito no banco e virar divergência falsa.
-      psql(BANCO_CADEIA, `begin;\n${corpo}\ncommit;\n`);
+
+
+      psql(DATABASECADEIA, `begin;\n${body}\ncommit;\n`);
     } catch (err) {
-      const motivo = motivoDoErro(err)
+      const reason = reasonOfError(err)
         .split("\n")
-        .map((linha) => linha.trim())
-        .find((linha) => linha.includes("ERROR:"));
-      falhas.push({
-        arquivo,
-        motivo: (motivo ?? motivoDoErro(err)).replace(/^.*?ERROR:\s*/, "").trim(),
+        .map((row) => row.trim())
+        .find((row) => row.includes("ERROR:"));
+      failures.push({
+        arquivo: file,
+        motivo: (reason ?? reasonOfError(err)).replace(/^.*?ERROR:\s*/, "").trim(),
       });
     }
   }
 
-  resultado = {
-    espelho: psql(BANCO_ESPELHO, RETRATO).split("\n").map(normaliza),
-    cadeia: psql(BANCO_CADEIA, RETRATO).split("\n").map(normaliza),
-    falhas,
+  result = {
+    espelho: psql(DATABASEESPELHO, SNAPSHOT).split("\n").map(normalizes),
+    cadeia: psql(DATABASECADEIA, SNAPSHOT).split("\n").map(normalizes),
+    falhas: failures,
   };
 }, 600_000);
 
 afterAll(() => {
-  for (const banco of [BANCO_ESPELHO, BANCO_CADEIA]) {
+  for (const database of [DATABASEESPELHO, DATABASECADEIA]) {
     try {
-      psql("template1", `drop database if exists ${banco} with (force);\n`);
+      psql("template1", `drop database if exists ${database} with (force);\n`);
     } catch {
       // O container inteiro cai no EXIT do harness; falhar aqui esconderia o
       // veredito do teste.
@@ -272,65 +272,65 @@ afterAll(() => {
   }
 });
 
-/** Nome legível do objeto que a linha do retrato descreve. */
-function descreve(linha: string): string {
-  const p = linha.split("|");
-  const familia = p[0] ?? "";
-  const rotulo = ROTULO[familia] ?? familia;
-  if (familia === "acl_rel") return `${rotulo} ${p[1]} → ${p[2]}:${p[3]}`;
-  if (familia === "acl_fn") return `${rotulo} ${p[1]} → ${p[2]}:${p[3]}`;
-  if (familia === "col") return `${rotulo} ${p[1]} (tipo ${p[2]})`;
-  if (familia === "fn") return `${rotulo} ${p[1]}`;
-  if (familia === "ext" || familia === "defacl") return `${rotulo} ${p.slice(1).join(":")}`;
-  return `${rotulo} ${p[1]}${p[2] ? ` (${p[2]})` : ""}`;
+
+function describes(row: string): string {
+  const p = row.split("|");
+  const family = p[0] ?? "";
+  const label = LABEL[family] ?? family;
+  if (family === "acl_rel") return `${label} ${p[1]} → ${p[2]}:${p[3]}`;
+  if (family === "acl_fn") return `${label} ${p[1]} → ${p[2]}:${p[3]}`;
+  if (family === "col") return `${label} ${p[1]} (tipo ${p[2]})`;
+  if (family === "fn") return `${label} ${p[1]}`;
+  if (family === "ext" || family === "defacl") return `${label} ${p.slice(1).join(":")}`;
+  return `${label} ${p[1]}${p[2] ? ` (${p[2]})` : ""}`;
 }
 
-function normaliza(linha: string): string {
-  const semEspaco = linha
+function normalizes(row: string): string {
+  const withoutSpace = row
     .replace(/\s+/g, " ")
     .replace(/\s*([(),])\s*/g, "$1");
-  return semEspaco.replace(/=\s*ANY\s*\(ARRAY\[([^\]]*)\]\)/g, (todo, dentro: string) => {
-    const itens = dentro.split(",");
-    // Só ordena quando todo item é um literal simples: um item com vírgula
-    // dentro da string quebraria a ordenação e inventaria divergência.
-    if (!itens.every((item) => /^'[^']*'(?:::"?text"?)?$/.test(item))) return todo;
-    return `=ANY(ARRAY[${[...itens].sort().join(",")}])`;
+  return withoutSpace.replace(/=\s*ANY\s*\(ARRAY\[([^\]]*)\]\)/g, (all, inside: string) => {
+    const items = inside.split(",");
+
+
+    if (!items.every((item) => /^'[^']*'(?:::"?text"?)?$/.test(item))) return all;
+    return `=ANY(ARRAY[${[...items].sort().join(",")}])`;
   });
 }
 
-function ehDoModuloProvisionado(linha: string): boolean {
-  const tabela = tabelaDaLinha(linha);
-  if (tabela !== null && tabela in TABELAS_PROVISIONADAS) return true;
-  if (!linha.startsWith("con|")) return false;
-  const definicao = linha.split("|")[4] ?? "";
-  return Object.keys(TABELAS_PROVISIONADAS).some((nome) =>
-    definicao.includes(`REFERENCES ${nome.split(".")[1]}(`),
+function isOfModuleProvisionado(row: string): boolean {
+  const table = tableOfRow(row);
+  if (table !== null && table in TABLES_PROVISIONADAS) return true;
+  if (!row.startsWith("con|")) return false;
+  const definition = row.split("|")[4] ?? "";
+  return Object.keys(TABLES_PROVISIONADAS).some((name) =>
+    definition.includes(`REFERENCES ${name.split(".")[1]}(`),
   );
 }
 
-/** A tabela dona da linha, quando ela tem uma (`public.sales`). */
-function tabelaDaLinha(linha: string): string | null {
-  const p = linha.split("|");
+
+function tableOfRow(row: string): string | null {
+  const p = row.split("|");
   if (!["rel", "col", "con", "idx", "pol", "trg", "acl_rel"].includes(p[0] ?? "")) return null;
   return (p[1] ?? "").split(".").slice(0, 2).join(".");
 }
 
-let textosDasMigrations: Map<string, string> | null = null;
-function textos(): Map<string, string> {
-  textosDasMigrations ??= new Map(
-    MIGRATIONS.map((arquivo) => [arquivo, readFileSync(join(DIR_MIGRATIONS, arquivo), "utf8")]),
+let textsOfMigrations: Map<string, string> | null = null;
+function texts(): Map<string, string> {
+  textsOfMigrations ??= new Map(
+    MIGRATIONS.map((file) => [file, readFileSync(join(DIR_MIGRATIONS, file), "utf8")]),
   );
-  return textosDasMigrations;
+  return textsOfMigrations;
 }
 
-/** O DDL que DECLARA o objeto que a linha do retrato descreve. */
-function padraoDeDeclaracao(linha: string): RegExp | null {
-  const p = linha.split("|");
-  const tabela = (p[1] ?? "").split(".")[1] ?? "";
-  const nomeDoCampo = (p[1] ?? "").split(".")[2] ?? "";
+
+function padraoOfDeclaration(row: string): RegExp | null {
+  const p = row.split("|");
+  const table = (p[1] ?? "").split(".")[1] ?? "";
+  const nameOfField = (p[1] ?? "").split(".")[2] ?? "";
   switch (p[0]) {
     case "col":
-      return new RegExp(`add column (if not exists )?${nomeDoCampo}\\b`);
+      return new RegExp(`add column (if not exists )?${nameOfField}\\b`);
     case "idx":
       return new RegExp(`create (unique )?index (concurrently )?(if not exists )?${p[2]}\\b`);
     case "pol":
@@ -342,170 +342,170 @@ function padraoDeDeclaracao(linha: string): RegExp | null {
     case "trg":
       return new RegExp(`create trigger ${p[2]}\\b`, "i");
     case "rel":
-      return new RegExp(`create (table|view|materialized view) (if not exists )?${tabela}\\b`, "i");
+      return new RegExp(`create (table|view|materialized view) (if not exists )?${table}\\b`, "i");
     case "acl_rel":
-      return new RegExp(`(grant|revoke)[^;]{0,120}\\b${tabela}\\b`, "i");
+      return new RegExp(`(grant|revoke)[^;]{0,120}\\b${table}\\b`, "i");
     case "acl_fn": {
-      const funcao = (p[1] ?? "").split("(")[0];
-      return new RegExp(`(grant|revoke)[^;]{0,120}\\b${funcao}\\b`, "i");
+      const functionValue = (p[1] ?? "").split("(")[0];
+      return new RegExp(`(grant|revoke)[^;]{0,120}\\b${functionValue}\\b`, "i");
     }
     default:
       return null;
   }
 }
 
-function migrationQueDeclara(linha: string): string {
-  const padrao = padraoDeDeclaracao(linha);
-  const arquivos = [...textos().entries()];
-  if (padrao !== null) {
-    const declarantes = arquivos
-      .filter(([, texto]) => padrao.test(texto))
-      .map(([arquivo]) => arquivo);
+function migrationThatDeclares(row: string): string {
+  const defaultValue = padraoOfDeclaration(row);
+  const files = [...texts().entries()];
+  if (defaultValue !== null) {
+    const declarantes = files
+      .filter(([, text]) => defaultValue.test(text))
+      .map(([file]) => file);
     if (declarantes.length > 0) {
       return `declarado em supabase/migrations/${declarantes[declarantes.length - 1]}`;
     }
   }
-  const p = linha.split("|");
-  const nome = ((p[2] ?? p[1] ?? "").split(".").pop() ?? "").split("(")[0] ?? "";
-  const citantes = arquivos
-    .filter(([, texto]) =>
-      texto
+  const p = row.split("|");
+  const name = ((p[2] ?? p[1] ?? "").split(".").pop() ?? "").split("(")[0] ?? "";
+  const citantes = files
+    .filter(([, text]) =>
+      text
         .split("\n")
-        .some((l) => l.includes(nome) && !l.trim().startsWith("--") && !l.trim().startsWith("*")),
+        .some((l) => l.includes(name) && !l.trim().startsWith("--") && !l.trim().startsWith("*")),
     )
-    .map(([arquivo]) => arquivo);
+    .map(([file]) => file);
   return citantes.length > 0
     ? `citado em supabase/migrations/${citantes[citantes.length - 1]}`
     : "nenhuma migration declara esse nome em SQL (veio do próprio baseline)";
 }
 
-function formata(lista: { linha: string; lado: "cadeia" | "espelho" }[]): string {
-  if (lista.length === 0) return "";
-  const limite = 40;
-  const linhas = lista.slice(0, limite).map(({ linha, lado }) => {
-    const onde =
-      lado === "cadeia"
+function formats(list: { linha: string; lado: "cadeia" | "espelho" }[]): string {
+  if (list.length === 0) return "";
+  const limit = 40;
+  const rows = list.slice(0, limit).map(({ linha: row, lado: side }) => {
+    const where =
+      side === "cadeia"
         ? "está no caminho (baseline + cadeia) e NÃO na instalação"
         : "está na instalação e a cadeia derruba/redefine";
-    return `  · ${descreve(linha)} — ${onde}; ${migrationQueDeclara(linha)}`;
+    return `  · ${describes(row)} — ${where}; ${migrationThatDeclares(row)}`;
   });
-  const resto = lista.length > limite ? `\n  … e mais ${lista.length - limite} objeto(s)` : "";
+  const rest = list.length > limit ? `\n  … e mais ${list.length - limit} objeto(s)` : "";
   return (
-    `${lista.length} objeto(s) divergem entre os dois caminhos de schema ` +
+    `${list.length} objeto(s) divergem entre os dois caminhos de schema ` +
     `(baseline aplicado num banco vazio × baseline + cadeia inteira em ordem):\n` +
-    `${linhas.join("\n")}${resto}`
+    `${rows.join("\n")}${rest}`
   );
 }
 
-describe("baseline e cadeia de migrations chegam ao mesmo schema", () => {
-  it("a cadeia inteira aplica sobre o estado de instalação, menos as 8 declaradas", () => {
-    const medidas = resultado.falhas.map((f) => f.arquivo).sort();
-    const declaradas = Object.keys(MIGRATIONS_QUE_NAO_RODAM).sort();
+describe("baseline and migration chain reach the same schema", () => {
+  it("the entire chain applies to the installation status, minus the 8 declared", () => {
+    const measurements = result.falhas.map((f) => f.arquivo).sort();
+    const declared = Object.keys(MIGRATIONSQUENOTRODAM).sort();
 
     expect(
-      medidas.filter((arquivo) => !declaradas.includes(arquivo)),
+      measurements.filter((file) => !declared.includes(file)),
       "migration que NÃO aplica e não está declarada em MIGRATIONS_QUE_NAO_RODAM: " +
         "o efeito dela não está sendo medido por esta cerca",
     ).toEqual([]);
     expect(
-      declaradas.filter((arquivo) => !medidas.includes(arquivo)),
+      declared.filter((file) => !measurements.includes(file)),
       "migration declarada como não-aplicável PASSOU a aplicar: tire-a da lista, senão o efeito dela " +
         "nunca é comparado com o baseline",
     ).toEqual([]);
 
-    for (const { arquivo, motivo } of resultado.falhas) {
-      expect(motivo, `a migration ${arquivo} falhou por motivo novo`).toContain(
-        MIGRATIONS_QUE_NAO_RODAM[arquivo] as string,
+    for (const { arquivo: file, motivo: reason } of result.falhas) {
+      expect(reason, `a migration ${file} falhou por motivo novo`).toContain(
+        MIGRATIONSQUENOTRODAM[file] as string,
       );
     }
   });
 
-  it("toda tabela que a cadeia cria fora do baseline é de módulo provisionado", () => {
-    const nomesDoEspelho = new Set(
-      resultado.espelho
-        .filter((linha) => linha.startsWith("rel|"))
-        .map((linha) => linha.split("|")[1] as string),
+  it("every table that the chain creates outside of the baseline is a provisioned module", () => {
+    const namesOfMirror = new Set(
+      result.espelho
+        .filter((row) => row.startsWith("rel|"))
+        .map((row) => row.split("|")[1] as string),
     );
-    const soNaNcadeia = resultado.cadeia
-      .filter((linha) => linha.startsWith("rel|"))
-      .map((linha) => linha.split("|")[1] as string)
-      .filter((nome) => !nomesDoEspelho.has(nome));
+    const onlyInNcadeia = result.cadeia
+      .filter((row) => row.startsWith("rel|"))
+      .map((row) => row.split("|")[1] as string)
+      .filter((name) => !namesOfMirror.has(name));
 
     expect(
-      [...new Set(soNaNcadeia)].sort(),
+      [...new Set(onlyInNcadeia)].sort(),
       "tabela que só existe no caminho da cadeia e não é módulo provisionado declarado — " +
         "o self-host que aplica só o baseline fica sem ela",
-    ).toEqual(Object.keys(TABELAS_PROVISIONADAS).sort());
+    ).toEqual(Object.keys(TABLES_PROVISIONADAS).sort());
   });
 
-  it("constraint que aponta para tabela provisionada só existe com o módulo instalado", () => {
-    const porReferencia = resultado.cadeia.filter(
-      (linha) => linha.startsWith("con|") && ehDoModuloProvisionado(linha) &&
-        tabelaDaLinha(linha) !== null && !(tabelaDaLinha(linha) as string in TABELAS_PROVISIONADAS),
+  it("constraint that points to provisioned table only exists with the module installed", () => {
+    const byReferencia = result.cadeia.filter(
+      (row) => row.startsWith("con|") && isOfModuleProvisionado(row) &&
+        tableOfRow(row) !== null && !(tableOfRow(row) as string in TABLES_PROVISIONADAS),
     );
     expect(
-      porReferencia.length,
+      byReferencia.length,
       "nenhuma constraint de módulo foi medida — se a 0619 mudou de forma, esta guarda está cega",
     ).toBeGreaterThan(0);
 
-    for (const linha of porReferencia) {
-      const nome = linha.split("|")[2] as string;
+    for (const row of byReferencia) {
+      const name = row.split("|")[2] as string;
       expect(
-        BASELINE.includes(nome),
-        `${nome} é criada pela cadeia e não é citada em nenhum ponto do baseline`,
+        BASELINE.includes(name),
+        `${name} é criada pela cadeia e não é citada em nenhum ponto do baseline`,
       ).toBe(true);
       expect(
-        resultado.espelho.some((outra) => outra.startsWith("con|") && outra.split("|")[2] === nome),
-        `${nome} passou a existir na INSTALAÇÃO — a provisionadora virou DDL direto e a exclusão apodreceu`,
+        result.espelho.some((other) => other.startsWith("con|") && other.split("|")[2] === name),
+        `${name} passou a existir na INSTALAÇÃO — a provisionadora virou DDL direto e a exclusão apodreceu`,
       ).toBe(false);
     }
   });
 
-  it("cada tabela declarada como provisionada continua nascendo só dentro da provisionadora", () => {
-    const inicio = BASELINE.indexOf("create or replace function public.fn_financeiro_provisionar(");
-    const proximaFuncao = BASELINE.indexOf("create or replace function public.", inicio + 10);
-    expect(inicio, "fn_financeiro_provisionar não existe mais no baseline").toBeGreaterThan(0);
-    expect(proximaFuncao, "não consegui delimitar o corpo da provisionadora").toBeGreaterThan(inicio);
+  it("each table declared as provisioned continues to be created only within the provisioner", () => {
+    const start = BASELINE.indexOf("create or replace function public.fn_financeiro_provisionar(");
+    const nextFunction = BASELINE.indexOf("create or replace function public.", start + 10);
+    expect(start, "fn_financeiro_provisionar não existe mais no baseline").toBeGreaterThan(0);
+    expect(nextFunction, "não consegui delimitar o corpo da provisionadora").toBeGreaterThan(start);
 
-    for (const [tabela, provisionadora] of Object.entries(TABELAS_PROVISIONADAS)) {
-      const posicao = BASELINE.indexOf(`create table if not exists ${tabela}`);
+    for (const [table, provisionadora] of Object.entries(TABLES_PROVISIONADAS)) {
+      const position = BASELINE.indexOf(`create table if not exists ${table}`);
       expect(
-        posicao,
-        `${tabela} deixou de existir no baseline — a lista TABELAS_PROVISIONADAS apodreceu`,
+        position,
+        `${table} deixou de existir no baseline — a lista TABELAS_PROVISIONADAS apodreceu`,
       ).toBeGreaterThan(0);
       if (provisionadora !== "fn_financeiro_provisionar") {
         throw new Error(`provisionadora ${provisionadora} não é a medida nesta cerca`);
       }
       expect(
-        posicao > inicio && posicao < proximaFuncao,
-        `${tabela} saiu do corpo de ${provisionadora} e passou a ser criada no corpo do baseline — ` +
+        position > start && position < nextFunction,
+        `${table} saiu do corpo de ${provisionadora} e passou a ser criada no corpo do baseline — ` +
           "tire-a da lista de exclusão",
       ).toBe(true);
     }
   });
 
-  it("nenhum objeto fora das tabelas provisionadas diverge", () => {
-    // Controle: dois retratos vazios também "não divergem". Se o instrumento
-    // falhar (psql mudo, banco não criado), esta é a asserção que acusa.
-    expect(resultado.espelho.length).toBeGreaterThan(5000);
-    expect(resultado.cadeia.length).toBeGreaterThan(5000);
-    expect(resultado.espelho.some((linha) => linha.startsWith("col|public.organizations.id|"))).toBe(
+  it("no objects outside of provisioned tables diverge", () => {
+
+
+    expect(result.espelho.length).toBeGreaterThan(5000);
+    expect(result.cadeia.length).toBeGreaterThan(5000);
+    expect(result.espelho.some((row) => row.startsWith("col|public.organizations.id|"))).toBe(
       true,
     );
 
-    const espelho = resultado.espelho.filter((linha) => !ehDoModuloProvisionado(linha));
-    const cadeia = resultado.cadeia.filter((linha) => !ehDoModuloProvisionado(linha));
+    const mirror = result.espelho.filter((row) => !isOfModuleProvisionado(row));
+    const chain = result.cadeia.filter((row) => !isOfModuleProvisionado(row));
 
-    const conjuntoEspelho = new Set(espelho);
-    const conjuntoCadeia = new Set(cadeia);
+    const setMirror = new Set(mirror);
+    const setChain = new Set(chain);
 
-    const soNaCadeia = cadeia
-      .filter((linha) => !conjuntoEspelho.has(linha))
-      .map((linha) => ({ linha, lado: "cadeia" as const }));
-    const soNoEspelho = espelho
-      .filter((linha) => !conjuntoCadeia.has(linha))
-      .map((linha) => ({ linha, lado: "espelho" as const }));
+    const onlyInChain = chain
+      .filter((row) => !setMirror.has(row))
+      .map((row) => ({ linha: row, lado: "cadeia" as const }));
+    const onlyInMirror = mirror
+      .filter((row) => !setChain.has(row))
+      .map((row) => ({ linha: row, lado: "espelho" as const }));
 
-    expect(formata([...soNaCadeia, ...soNoEspelho])).toBe("");
+    expect(formats([...onlyInChain, ...onlyInMirror])).toBe("");
   }, 600_000);
 });

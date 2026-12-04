@@ -4,9 +4,9 @@ import userEvent from "@testing-library/user-event";
 
 import { composerBloqueadoAteAssumir } from "@/lib/inbox/bloqueio-ate-assumir";
 
-type Tradutor = (texto: string) => string;
+type Translator = (text: string) => string;
 
-const DICIONARIO: Record<string, { es: string }> = {
+const DICTIONARY: Record<string, { es: string }> = {
   Responder: { es: "Reply" },
   "Nota interna": { es: "Internal note" },
   Enviar: { es: "Send" },
@@ -14,11 +14,11 @@ const DICIONARIO: Record<string, { es: string }> = {
   "Assuma esta conversa para responder.": { es: "Asume esta conversación para responder." },
 };
 
-let idioma: "pt_BR" | "es" = "pt_BR";
+let language: "pt_BR" | "es" = "pt_BR";
 
 vi.mock("@/hooks/i18n/useT", () => ({
-  useT: () => ((texto: string) =>
-    idioma === "pt_BR" ? texto : (DICIONARIO[texto]?.es ?? texto)) as Tradutor,
+  useT: () => ((textLocal: string) =>
+    language === "pt_BR" ? textLocal : (DICTIONARY[textLocal]?.es ?? textLocal)) as Translator,
 }));
 
 const { sendMutate, noteMutate } = vi.hoisted(() => ({
@@ -46,21 +46,17 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
   useMessageTemplates: () => ({ data: [], isLoading: false }),
-  // Sem grupo (#3245): a barra e o slash-menu são os de antes dos grupos, que é
-  // o caminho que estes casos medem.
   useGruposDeRespostas: () => ({ data: [] }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/lib/inbox/clipboard-image", () => ({ imagemDoClipboard: vi.fn(() => null) }));
 vi.mock("@/lib/notifications/mentions", () => ({
   embutirMencoes: vi.fn((body: string) => body),
-  podarMencoesDaEdicao: vi.fn((_antes: string, _depois: string, m: unknown) => m),
-  podarMencoes: vi.fn((_texto: string, m: unknown) => m),
+  podarMencoesDaEdicao: vi.fn((_before: string, _after: string, m: unknown) => m),
+  podarMencoes: vi.fn((_text: string, m: unknown) => m),
   resolverMencao: vi.fn(() => null),
 }));
 vi.mock("@/lib/messaging/contact-card", () => ({ resolveSharedContact: vi.fn() }));
-// O painel de revisão é o controle que MEDE o caminho único: ele recebe o
-// `isDisabled` de dentro do compositor, como o campo, o anexo e o emoji.
 vi.mock("@/components/inbox/composer/ReplyReviewPanel", () => ({
   ReplyReviewPanel: ({ disabled }: { disabled?: boolean }) => (
     <div data-testid="reply-review-panel" data-disabled={String(!!disabled)} />
@@ -87,125 +83,118 @@ vi.mock("@/components/inbox/composer/EmojiButton", () => ({ EmojiButton: () => n
 
 import { Composer } from "./Composer";
 
-const ATENDENTE = "u1";
-const OUTRO = "u2";
+const ATTENDANT = "u1";
+const OTHER = "u2";
 
-/** O compositor com a decisão REAL do InboxLayout: a regra pura alimenta a prop. */
-function renderComposer(entrada: {
+function renderComposer(entry: {
   ligada: boolean | undefined;
   donoDaConversa: string | null;
 }) {
-  const aguardandoAssumir = composerBloqueadoAteAssumir({
-    ligada: entrada.ligada,
-    donoDaConversa: entrada.donoDaConversa,
-    atendenteId: ATENDENTE,
+  const waitingClaim = composerBloqueadoAteAssumir({
+    ligada: entry.ligada,
+    donoDaConversa: entry.donoDaConversa,
+    atendenteId: ATTENDANT,
   });
-  const vista = render(
+  const view = render(
     <Composer
       conversationId="conv-1"
       contactName="Rafael Melgaço"
-      aguardandoAssumir={aguardandoAssumir}
+      aguardandoAssumir={waitingClaim}
     />,
   );
-  return { ...vista, aguardandoAssumir };
+  return { ...view, aguardandoAssumir: waitingClaim };
 }
 
 beforeEach(() => {
-  idioma = "pt_BR";
+  language = "pt_BR";
   sendMutate.mockReset();
   noteMutate.mockReset();
 });
 
-describe("a regra, isolada (opção da ORGANIZAÇÃO × dono da conversa)", () => {
-  it("ligada + conversa sem dono: bloqueia", () => {
+describe("The isolated rule: ORGANIZATION option × conversation owner", () => {
+  it("Enabled + unowned conversation: blocks", () => {
     expect(
-      composerBloqueadoAteAssumir({ ligada: true, donoDaConversa: null, atendenteId: ATENDENTE }),
+      composerBloqueadoAteAssumir({ ligada: true, donoDaConversa: null, atendenteId: ATTENDANT }),
     ).toBe(true);
   });
 
-  it("ligada + dono é OUTRO atendente: bloqueia", () => {
+  it("Enabled + owned by ANOTHER attendant: blocks", () => {
     expect(
-      composerBloqueadoAteAssumir({ ligada: true, donoDaConversa: OUTRO, atendenteId: ATENDENTE }),
+      composerBloqueadoAteAssumir({ ligada: true, donoDaConversa: OTHER, atendenteId: ATTENDANT }),
     ).toBe(true);
   });
 
-  it("ligada + dono é o próprio atendente: libera (é o que 'Assumir' produz)", () => {
+  it("Enabled + owned by the current attendant: allows, as produced by takeover", () => {
     expect(
-      composerBloqueadoAteAssumir({ ligada: true, donoDaConversa: ATENDENTE, atendenteId: ATENDENTE }),
+      composerBloqueadoAteAssumir({ ligada: true, donoDaConversa: ATTENDANT, atendenteId: ATTENDANT }),
     ).toBe(false);
   });
 
-  it("DESLIGADA (o padrão): libera nos dois estados", () => {
-    for (const dono of [null, OUTRO, ATENDENTE]) {
+  it("DISABLED by default: allows in both states", () => {
+    for (const owner of [null, OTHER, ATTENDANT]) {
       expect(
-        composerBloqueadoAteAssumir({ ligada: false, donoDaConversa: dono, atendenteId: ATENDENTE }),
+        composerBloqueadoAteAssumir({ ligada: false, donoDaConversa: owner, atendenteId: ATTENDANT }),
       ).toBe(false);
     }
     expect(
-      composerBloqueadoAteAssumir({ ligada: undefined, donoDaConversa: null, atendenteId: ATENDENTE }),
+      composerBloqueadoAteAssumir({ ligada: undefined, donoDaConversa: null, atendenteId: ATTENDANT }),
     ).toBe(false);
   });
 
-  it("sem atendente identificado libera — falha para o lado de sempre", () => {
+  it("Without an identified attendant, allows — falls back to existing behavior", () => {
     expect(
       composerBloqueadoAteAssumir({ ligada: true, donoDaConversa: null, atendenteId: null }),
     ).toBe(false);
   });
 });
 
-describe("opção LIGADA, conversa SEM dono: a caixa não aceita texto nem envio", () => {
-  it("o campo fica desabilitado, a faixa explica e o Enter não envia", async () => {
+describe("Option ENABLED, conversation UNOWNED: the box accepts neither text nor sending", () => {
+  it("The field is disabled, the banner explains and Enter does not send", async () => {
     renderComposer({ ligada: true, donoDaConversa: null });
 
-    const campo = screen.getByLabelText("Message") as HTMLTextAreaElement;
-    // Prova no DOM: o caminho pedido pela issue — "não pode digitar".
-    expect(campo).toBeDisabled();
+    const field = screen.getByLabelText("Message") as HTMLTextAreaElement;
+    expect(field).toBeDisabled();
     expect(screen.getByTestId("aviso-assumir")).toBeInTheDocument();
 
-    // Digitação realista: o `userEvent` respeita o disabled e o campo segue vazio.
-    await userEvent.type(campo, "posso responder sem assumir?");
-    expect(campo.value).toBe("");
+    await userEvent.type(field, "posso responder sem assumir?");
+    expect(field.value).toBe("");
 
-    // A AÇÃO de envio barrada, mesmo com o texto forçado no campo (a forma de
-    // burlar a interface): o `handleSubmit` recusa entrar.
-    fireEvent.change(campo, { target: { value: "texto forçado" } });
-    fireEvent.keyDown(campo, { key: "Enter" });
+    fireEvent.change(field, { target: { value: "texto forçado" } });
+    fireEvent.keyDown(field, { key: "Enter" });
     await userEvent.click(screen.getByTestId("aviso-assumir"));
 
     expect(sendMutate).not.toHaveBeenCalled();
     expect(noteMutate).not.toHaveBeenCalled();
   });
 
-  it("nenhum Enviar habilitado aparece", async () => {
+  it("No enabled send button appears", async () => {
     renderComposer({ ligada: true, donoDaConversa: null });
 
-    const enviar = screen.queryByLabelText("Send") as HTMLButtonElement | null;
-    // Ou o botão não existe (campo vazio, sem texto digitável), ou existe
-    // desabilitado — nunca clicável.
-    expect(enviar === null || enviar.disabled).toBe(true);
+    const send = screen.queryByLabelText("Send") as HTMLButtonElement | null;
+    expect(send === null || send.disabled).toBe(true);
   });
 
-  it("é o MESMO caminho de disable do resto do compositor (não um segundo)", () => {
+  it("Uses the SAME disable path as the rest of the composer, not a second one", () => {
     renderComposer({ ligada: true, donoDaConversa: null });
     expect(screen.getByTestId("reply-review-panel")).toHaveAttribute("data-disabled", "true");
   });
 
-  it("a conversa JÁ assumida por outro também trava (mesma regra)", () => {
-    renderComposer({ ligada: true, donoDaConversa: OUTRO });
+  it("A conversation ALREADY claimed by another attendant also locks under the same rule", () => {
+    renderComposer({ ligada: true, donoDaConversa: OTHER });
     expect(screen.getByLabelText("Message")).toBeDisabled();
   });
 });
 
-describe("opção LIGADA, depois de ASSUMIR: a caixa libera e o envio funciona", () => {
-  it("com o dono no próprio atendente o texto entra e a mensagem sai", async () => {
-    renderComposer({ ligada: true, donoDaConversa: ATENDENTE });
+describe("Option ENABLED after TAKEOVER: the box unlocks and sending works", () => {
+  it("With the current attendant as owner, text can be entered and the message sends", async () => {
+    renderComposer({ ligada: true, donoDaConversa: ATTENDANT });
 
-    const campo = screen.getByLabelText("Message") as HTMLTextAreaElement;
-    expect(campo).not.toBeDisabled();
+    const fieldLocal = screen.getByLabelText("Message") as HTMLTextAreaElement;
+    expect(fieldLocal).not.toBeDisabled();
     expect(screen.queryByTestId("aviso-assumir")).toBeNull();
     expect(screen.getByTestId("reply-review-panel")).toHaveAttribute("data-disabled", "false");
 
-    await userEvent.type(campo, "Oi, tudo bem?");
+    await userEvent.type(fieldLocal, "Oi, tudo bem?");
     await userEvent.click(screen.getByLabelText("Send"));
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
@@ -216,8 +205,8 @@ describe("opção LIGADA, depois de ASSUMIR: a caixa libera e o envio funciona",
     });
   });
 
-  it("nota interna também passa quando a conversa é sua", async () => {
-    renderComposer({ ligada: true, donoDaConversa: ATENDENTE });
+  it("An internal note also passes when the conversation is yours", async () => {
+    renderComposer({ ligada: true, donoDaConversa: ATTENDANT });
 
     await userEvent.click(screen.getByText("Internal note"));
     await userEvent.type(screen.getByLabelText("Message"), "combinado com o time");
@@ -228,61 +217,60 @@ describe("opção LIGADA, depois de ASSUMIR: a caixa libera e o envio funciona",
   });
 });
 
-describe("CONTROLE: opção DESLIGADA — hoje, nos dois estados", () => {
-  it("conversa sem dono segue aceitando e enviando como antes", async () => {
+describe("CONTROL: option DISABLED — today's behavior in both states", () => {
+  it("An unowned conversation still accepts and sends as before", async () => {
     renderComposer({ ligada: false, donoDaConversa: null });
 
-    const campo = screen.getByLabelText("Message");
-    expect(campo).not.toBeDisabled();
+    const fieldLocal2 = screen.getByLabelText("Message");
+    expect(fieldLocal2).not.toBeDisabled();
     expect(screen.queryByTestId("aviso-assumir")).toBeNull();
 
-    await userEvent.type(campo, "resposta de quem não assumiu");
+    await userEvent.type(fieldLocal2, "resposta de quem não assumiu");
     await userEvent.click(screen.getByLabelText("Send"));
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
   });
 
-  it("conversa com dono de OUTRA pessoa segue aceitando, como hoje", async () => {
-    renderComposer({ ligada: false, donoDaConversa: OUTRO });
+  it("A conversation owned by ANOTHER person still accepts input as today", async () => {
+    renderComposer({ ligada: false, donoDaConversa: OTHER });
 
-    const campo = screen.getByLabelText("Message");
-    expect(campo).not.toBeDisabled();
+    const fieldLocal3 = screen.getByLabelText("Message");
+    expect(fieldLocal3).not.toBeDisabled();
 
-    await userEvent.type(campo, "ajudando um colega");
+    await userEvent.type(fieldLocal3, "ajudando um colega");
     await userEvent.click(screen.getByLabelText("Send"));
 
     expect(sendMutate).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("a conversa da fila, depois do primeiro envio (#4148)", () => {
-  it("o campo volta a ter o foco: a segunda mensagem sai sem clicar nele", async () => {
-    const vista = renderComposer({ ligada: false, donoDaConversa: null });
+describe("The queued conversation after the first send (#4148)", () => {
+  it("The field regains focus: a second message sends without clicking it", async () => {
+    const viewLocal = renderComposer({ ligada: false, donoDaConversa: null });
 
-    const campo = screen.getByLabelText("Message") as HTMLTextAreaElement;
-    await userEvent.type(campo, "primeira mensagem");
-    expect(campo).toHaveFocus();
+    const fieldLocal4 = screen.getByLabelText("Message") as HTMLTextAreaElement;
+    await userEvent.type(fieldLocal4, "primeira mensagem");
+    expect(fieldLocal4).toHaveFocus();
 
     await userEvent.click(screen.getByLabelText("Send"));
     expect(sendMutate).toHaveBeenCalledTimes(1);
-    expect(campo.value).toBe("");
+    expect(fieldLocal4.value).toBe("");
 
-    vista.rerender(
+    viewLocal.rerender(
       <Composer
         conversationId="conv-1"
         contactName="Rafael Melgaço"
         aguardandoAssumir={composerBloqueadoAteAssumir({
           ligada: false,
-          donoDaConversa: ATENDENTE,
-          atendenteId: ATENDENTE,
+          donoDaConversa: ATTENDANT,
+          atendenteId: ATTENDANT,
         })}
       />,
     );
-    expect(screen.getByLabelText("Message")).toBe(campo);
-    await waitFor(() => expect(campo).toHaveFocus());
+    expect(screen.getByLabelText("Message")).toBe(fieldLocal4);
+    await waitFor(() => expect(fieldLocal4).toHaveFocus());
 
-    // E a segunda sai pelo teclado, sem passar pelo mouse.
-    await userEvent.type(campo, "segunda mensagem{Enter}");
+    await userEvent.type(fieldLocal4, "segunda mensagem{Enter}");
     expect(sendMutate).toHaveBeenCalledTimes(2);
     expect(sendMutate.mock.calls[1]![0]).toMatchObject({
       body: "segunda mensagem",

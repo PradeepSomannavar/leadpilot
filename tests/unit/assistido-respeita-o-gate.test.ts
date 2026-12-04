@@ -11,8 +11,8 @@ vi.mock('@/lib/agent-engine/agent/agent-config', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
   loadPublishedAgentConfigById: mocks.byId, loadPublishedAgentConfig: mocks.bySession,
   loadConversationAgentConfig: mocks.conversationAgent,
-  // #3722: a escolha do agente do número passa por aqui; o dublê deriva do
-  // `bySession` acima, sem público.
+
+
   escolherAgenteDoNumero: async (...a: unknown[]) => ({ config: await (mocks.bySession as (...x: unknown[]) => unknown)(...a), motivo: 'primeiro_da_fila' }),
 }));
 vi.mock('@/lib/agent-engine/agent/reply-drafts', () => ({ generateReplyDraft: mocks.draft }));
@@ -23,7 +23,7 @@ vi.mock('@/lib/atendimento/fronteira-server', () => ({
 vi.mock('@/lib/agent-engine/agent/human-handoff', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(), isLeadInHandoff: mocks.handoff,
 }));
-// A restrição comercial (#2877) fica fora do que este arquivo mede: desligada.
+
 vi.mock('@/lib/escalacao/assunto-comercial', async importOriginal => ({
   ...await importOriginal<Record<string, unknown>>(), comercialExigeHumano: vi.fn(async () => false),
 }));
@@ -54,18 +54,18 @@ const deps = {
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
   llmCfg: {}, crmCfg: {}, knobs: {},
 } as unknown as InboundTurnDeps;
-const assistido = {
+const assisted = {
   agentId: 'A', versionId: 'version-A', operationRevision: '7', operationMode: 'assisted', pausedAt: null,
-  // Presente em toda config publicada de verdade (`mapAgentConfigRow`); o ramo
-  // assistido passou a ler isto para a detecção de handoff por keyword (#1648).
+
+
   handoffKeywords: [] as string[],
 } as PublishedAgentConfig;
 
 function pool() {
   mocks.router.mockResolvedValue(null);
-  mocks.byId.mockResolvedValue(assistido);
-  mocks.bySession.mockResolvedValue(assistido);
-  mocks.conversationAgent.mockResolvedValue(assistido);
+  mocks.byId.mockResolvedValue(assisted);
+  mocks.bySession.mockResolvedValue(assisted);
+  mocks.conversationAgent.mockResolvedValue(assisted);
   return { query: vi.fn(async () => ({ rows: [{ active_ai_agent_id: null, active_intent: null, body: 'oi' }] })) };
 }
 
@@ -75,11 +75,11 @@ beforeEach(() => {
   mocks.elegibilidade.mockResolvedValue(null);
 });
 
-describe('o assistido não rascunha em conversa que já tem dono', () => {
+describe('the person being watched does not draft in a conversation that already has an owner', () => {
   it.each(['dono_humano', 'force_human', 'bot_silenciado'] as const)(
-    'gate diz não (%s) → nenhum rascunho é gerado',
-    async motivo => {
-      mocks.elegibilidade.mockResolvedValue({ permite: false, motivo });
+    'gate says no (%s) → no draft is generated',
+    async reason => {
+      mocks.elegibilidade.mockResolvedValue({ permite: false, motivo: reason });
       const p = pool();
       await createInboundTurnHandler(deps)(job as never, p as never, { workerId: 'worker' });
       expect(mocks.draft, 'gate fechado tem de calar o rascunho').not.toHaveBeenCalled();
@@ -87,7 +87,7 @@ describe('o assistido não rascunha em conversa que já tem dono', () => {
     },
   );
 
-  it('lead em handoff humano → nenhum rascunho, e o gate nem chega a ser consultado', async () => {
+  it('lead in human handoff → no draft, and the gate is not even consulted', async () => {
     mocks.handoff.mockResolvedValue(true);
     const p = pool();
     await createInboundTurnHandler(deps)(job as never, p as never, { workerId: 'worker' });
@@ -95,19 +95,19 @@ describe('o assistido não rascunha em conversa que já tem dono', () => {
     expect(mocks.elegibilidade, 'handoff barra antes, sem gastar a consulta').not.toHaveBeenCalled();
   });
 
-  // Controle positivo: sem este caso, um `return` cedo demais deixaria os três
-  // acima verdes por AUSÊNCIA — o modo assistido inteiro morto e o teste feliz.
-  it('gate aberto → o rascunho SAI (controle positivo)', async () => {
+
+
+  it('gate open → draft LEAVES (positive control)', async () => {
     mocks.elegibilidade.mockResolvedValue({ permite: true, motivo: 'gate_aberto' });
     const p = pool();
     await createInboundTurnHandler(deps)(job as never, p as never, { workerId: 'worker' });
     expect(mocks.draft).toHaveBeenCalledOnce();
     expect(mocks.draft).toHaveBeenCalledWith(p, deps, expect.objectContaining({
-      agent: assistido, organizationId: ids.org, conversationId: ids.conversation, contactId: ids.contact,
+      agent: assisted, organizationId: ids.org, conversationId: ids.conversation, contactId: ids.contact,
     }));
   });
 
-  it('consulta de elegibilidade quebrada degrada ABERTO — o assistido não emudece por erro de infra', async () => {
+  it('broken eligibility query degrades OPEN — the person being watched does not mute due to an infra error', async () => {
     mocks.elegibilidade.mockRejectedValue(new Error('connection terminated'));
     const p = pool();
     await createInboundTurnHandler(deps)(job as never, p as never, { workerId: 'worker' });

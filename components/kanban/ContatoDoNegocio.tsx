@@ -45,65 +45,56 @@ import type { Contact } from "@/lib/types/contacts";
 interface Props {
   contactId: string | null;
   pipelineId: string;
-  /** A âncora das pessoas relacionadas (#1506 F1). Opcional de propósito: */
   leadId?: string | null;
   lead?: Lead;
-  /**
-   * Vem do pai (`LeadDossier`, que já lê `usePermission`) em vez de ser lida
-   * aqui:
-   */
   podeCriarContato?: boolean;
 }
 
-/**
- * Os dados do CLIENTE dentro do dossiê do negócio: telefone e e-mail numa aba,
- * links (Instagram, site, Google Meu Negócio…) na outra, e ABAIXO do principal …
- */
 export function ContatoDoNegocio({
   contactId,
   pipelineId,
   leadId,
   lead,
-  podeCriarContato = false,
+  podeCriarContato: canCreateContact = false,
 }: Props) {
   const t = useT();
   const qc = useQueryClient();
-  const [criando, setCriando] = useState(false);
-  const [vinculo, setVinculo] = useState<string | null | undefined>(undefined);
-  const efetivo = vinculo !== undefined ? vinculo : contactId;
+  const [creating, setCreating] = useState(false);
+  const [link, setLink] = useState<string | null | undefined>(undefined);
+  const effective = link !== undefined ? link : contactId;
   return (
     <>
-      {efetivo ? (
-        <ContatoVinculado
-          contactId={efetivo}
+      {effective ? (
+        <ContactLinked
+          contactId={effective}
           pipelineId={pipelineId}
           leadId={leadId ?? null}
-          onDesvinculado={() => setVinculo(null)}
+          onDesvinculado={() => setLink(null)}
         />
       ) : (
-        <SemContato
+        <WithoutContact
           leadId={leadId ?? null}
           pipelineId={pipelineId}
-          onVinculado={(id) => setVinculo(id)}
+          onVinculado={(id) => setLink(id)}
         />
       )}
-      {!efetivo && lead && leadId === lead.id && podeCriarContato && (
+      {!effective && lead && leadId === lead.id && canCreateContact && (
         <>
-          <Button type="button" size="sm" variant="outline" onClick={() => setCriando(true)}>
+          <Button type="button" size="sm" variant="outline" onClick={() => setCreating(true)}>
             {t("Create contact")}
           </Button>
-          {criando && (
+          {creating && (
             <NewContactDialog
               key={lead.id}
               open
-              onOpenChange={setCriando}
+              onOpenChange={setCreating}
               leadId={lead.id}
               nomeInicial={lead.title}
               dadosIniciais={dadosDoCardParaContato(lead)}
               referenciaDoCard={lead.description}
               permitirIniciarConversa={false}
               onCriado={(c) => {
-                setVinculo(c.id);
+                setLink(c.id);
                 void qc.invalidateQueries({ queryKey: chaveDoQuadro(pipelineId) });
                 void qc.invalidateQueries({ queryKey: chaveDosContatosRelacionados(lead.id) });
               }}
@@ -111,33 +102,32 @@ export function ContatoDoNegocio({
           )}
         </>
       )}
-      <PessoasRelacionadas leadId={leadId ?? null} />
+      <PeopleRelated leadId={leadId ?? null} />
     </>
   );
 }
 
-/** O estado VAZIO do vínculo — com a saída que faltava (#852). */
-function SemContato({
+function WithoutContact({
   leadId,
   pipelineId,
-  onVinculado,
+  onVinculado: onLinked,
 }: {
   leadId: string | null;
   pipelineId: string;
   onVinculado: (contactId: string) => void;
 }) {
   const t = useT();
-  const [aberto, setAberto] = useState(false);
+  const [openLocal, setOpen] = useState(false);
   return (
     <div className="space-y-2" data-testid="negocio-sem-contato">
       <p className="text-xs text-text-muted">{t("This deal has no linked contact.")}</p>
-      {!leadId ? null : aberto ? (
-        <SeletorDeVinculo
+      {!leadId ? null : openLocal ? (
+        <SelectorOfLink
           leadId={leadId}
           pipelineId={pipelineId}
           onVinculado={(id) => {
-            setAberto(false);
-            onVinculado(id);
+            setOpen(false);
+            onLinked(id);
           }}
         />
       ) : (
@@ -147,7 +137,7 @@ function SemContato({
           variant="outline"
           className="px-2 text-xs lg:h-7"
           data-testid="vincular-contato"
-          onClick={() => setAberto(true)}
+          onClick={() => setOpen(true)}
         >
           {t("Link contact")}
         </Button>
@@ -156,11 +146,10 @@ function SemContato({
   );
 }
 
-/** A busca, e o PATCH que grava o vínculo. */
-function SeletorDeVinculo({
+function SelectorOfLink({
   leadId,
   pipelineId,
-  onVinculado,
+  onVinculado: onLinkedLocal,
 }: {
   leadId: string;
   pipelineId: string;
@@ -168,24 +157,22 @@ function SeletorDeVinculo({
 }) {
   const t = useT();
   const qc = useQueryClient();
-  const [busca, setBusca] = useState("");
-  const [erro, setErro] = useState<string | null>(null);
-  const editar = useEditLead(pipelineId);
-  const termo = busca.trim();
-  const { data, isLoading } = useContactList({ search: termo || undefined, limit: 5 });
-  // Anonimizado é dado pessoal redigido: não se oferece para vínculo novo.
-  const contatos = (data?.pages[0]?.data ?? []).filter((c) => !c.is_anonymized);
+  const [searchLocal, setSearch] = useState("");
+  const [errorLocal, setError] = useState<string | null>(null);
+  const edit = useEditLead(pipelineId);
+  const term = searchLocal.trim();
+  const { data, isLoading } = useContactList({ search: term || undefined, limit: 5 });
+  const contacts = (data?.pages[0]?.data ?? []).filter((c) => !c.is_anonymized);
 
-  async function vincular(contato: Contact) {
-    setErro(null);
+  async function linkLocal(contact: Contact) {
+    setError(null);
     try {
-      await editar.mutateAsync({ leadId, patch: { contact_id: contato.id } });
-      // O vínculo é do NEGÓCIO: o bloco de pessoas relacionadas relê junto.
+      await edit.mutateAsync({ leadId, patch: { contact_id: contact.id } });
       await qc.invalidateQueries({ queryKey: chaveDosContatosRelacionados(leadId) });
       toast.success(t("Contact linked to the deal."));
-      onVinculado(contato.id);
+      onLinkedLocal(contact.id);
     } catch (err) {
-      setErro(err instanceof ApiError ? t(err.message) : t("We couldn't link the contact."));
+      setError(err instanceof ApiError ? t(err.message) : t("We couldn't link the contact."));
     }
   }
 
@@ -197,30 +184,29 @@ function SeletorDeVinculo({
         </Label>
         <Input
           id="busca-do-contato-a-vincular"
-          value={busca}
+          value={searchLocal}
           placeholder={t("Search by name or phone")}
-          onChange={(e) => setBusca(e.target.value)}
+          onChange={(e) => setSearch(e.target.value)}
         />
       </div>
       {isLoading && <p className="text-[11px] text-text-muted">{t("Loading…")}</p>}
-      {!isLoading && contatos.length === 0 && (
+      {!isLoading && contacts.length === 0 && (
         <p className="text-[11px] text-text-muted">{t("No contact found.")}</p>
       )}
       <ul className="space-y-1">
-        {contatos.map((contato) => {
-          const nome = nomeDoContato(contato) ?? "";
+        {contacts.map((contactLocal) => {
+          const name = nomeDoContato(contactLocal) ?? "";
           return (
-            <li key={contato.id} className="flex items-center gap-2 text-xs">
-              <span className="min-w-0 truncate">{nome || "—"}</span>
+            <li key={contactLocal.id} className="flex items-center gap-2 text-xs">
+              <span className="min-w-0 truncate">{name || "—"}</span>
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
                 className="ml-auto px-2 text-[11px] lg:h-6"
-                disabled={editar.isPending}
-                // Numa lista de pessoas, "Vincular" sozinho não diz a quem.
-                aria-label={`${t("Link")} ${nome}`.trim()}
-                onClick={() => vincular(contato)}
+                disabled={edit.isPending}
+                aria-label={`${t("Link")} ${name}`.trim()}
+                onClick={() => linkLocal(contactLocal)}
               >
                 {t("Link")}
               </Button>
@@ -228,25 +214,24 @@ function SeletorDeVinculo({
           );
         })}
       </ul>
-      {erro && <MensagemDeErro texto={erro} />}
+      {errorLocal && <MessageOfError texto={errorLocal} />}
     </div>
   );
 }
 
-/** O motivo da falha, no próprio bloco. `role="alert"` para quem não vê o toast. */
-function MensagemDeErro({ texto }: { texto: string }) {
+function MessageOfError({ texto: text }: { texto: string }) {
   return (
     <p role="alert" data-testid="erro-ao-vincular" className="text-[11px] text-destructive">
-      {texto}
+      {text}
     </p>
   );
 }
 
-function ContatoVinculado({
+function ContactLinked({
   contactId,
   pipelineId,
   leadId,
-  onDesvinculado,
+  onDesvinculado: onUnlinked,
 }: {
   contactId: string;
   pipelineId: string;
@@ -255,13 +240,13 @@ function ContatoVinculado({
 }) {
   const t = useT();
   const { data, isLoading, isError } = useContact(contactId);
-  const contato = data?.data;
+  const contactLocal2 = data?.data;
 
   return (
     <>
       {isLoading ? (
         <p className="text-xs text-text-muted">{t("Loading…")}</p>
-      ) : isError || !contato ? (
+      ) : isError || !contactLocal2 ? (
         <p className="text-xs text-text-muted">{t("Couldn't load the contact.")}</p>
       ) : (
         <Tabs defaultValue="dados" data-testid="contato-do-negocio">
@@ -270,46 +255,41 @@ function ContatoVinculado({
             <TabsTrigger value="links">{t("Links")}</TabsTrigger>
           </TabsList>
           <TabsContent value="dados">
-            <DadosDoContato contato={contato} />
+            <DataOfContact contato={contactLocal2} />
           </TabsContent>
           <TabsContent value="links">
-            {/* `key` = updated_at: quando o contato é relido depois de salvar
-                (ou editado em outra tela), o formulário reinicia com o valor do
-                servidor, sem um efeito de sincronização que pisaria no que a
-                pessoa está digitando. */}
-            <FormularioDeLinks key={contato.updated_at} contato={contato} pipelineId={pipelineId} />
+            <FormOfLinks key={contactLocal2.updated_at} contato={contactLocal2} pipelineId={pipelineId} />
           </TabsContent>
         </Tabs>
       )}
-      <RodapeDoVinculo pipelineId={pipelineId} leadId={leadId} onDesvinculado={onDesvinculado} />
+      <FooterOfLink pipelineId={pipelineId} leadId={leadId} onDesvinculado={onUnlinked} />
     </>
   );
 }
 
-/** O "Desvincular contato" — FORA das abas e FORA do caminho de erro. */
-function RodapeDoVinculo({
+function FooterOfLink({
   pipelineId,
   leadId,
-  onDesvinculado,
+  onDesvinculado: onUnlinkedLocal,
 }: {
   pipelineId: string;
   leadId: string | null;
   onDesvinculado: () => void;
 }) {
   const t = useT();
-  const [erro, setErro] = useState<string | null>(null);
-  const editar = useEditLead(pipelineId);
+  const [errorLocal2, setErrorLocal] = useState<string | null>(null);
+  const editLocal = useEditLead(pipelineId);
   if (!leadId) return null;
 
-  async function desvincular() {
+  async function unlink() {
     if (!leadId) return;
-    setErro(null);
+    setErrorLocal(null);
     try {
-      await editar.mutateAsync({ leadId, patch: { contact_id: null } });
+      await editLocal.mutateAsync({ leadId, patch: { contact_id: null } });
       toast.success(t("Contact unlinked from the deal."));
-      onDesvinculado();
+      onUnlinkedLocal();
     } catch (err) {
-      setErro(
+      setErrorLocal(
         err instanceof ApiError ? t(err.message) : t("We couldn't unlink the contact."),
       );
     }
@@ -322,21 +302,17 @@ function RodapeDoVinculo({
         size="sm"
         variant="ghost"
         className="px-2 text-[11px] text-text-muted hover:text-destructive lg:h-6"
-        disabled={editar.isPending}
-        onClick={desvincular}
+        disabled={editLocal.isPending}
+        onClick={unlink}
       >
         {t("Unlink contact")}
       </Button>
-      {erro && <MensagemDeErro texto={erro} />}
+      {errorLocal2 && <MessageOfError texto={errorLocal2} />}
     </div>
   );
 }
 
-/**
- * As outras pessoas do negócio: a lista que faltava embaixo do contato
- * principal (#1506 F1), e o ESCRITOR que faltava desde então (#3083 F1).
- */
-function PessoasRelacionadas({ leadId }: { leadId: string | null }) {
+function PeopleRelated({ leadId }: { leadId: string | null }) {
   const t = useT();
   const { data, isLoading, isError } = useContatosRelacionados(leadId);
   if (!leadId) return null;
@@ -348,53 +324,49 @@ function PessoasRelacionadas({ leadId }: { leadId: string | null }) {
     );
   }
   if (isLoading) return null;
-  const pessoas = data?.data ?? [];
+  const people = data?.data ?? [];
   return (
     <div className="mt-3 space-y-1" data-testid="pessoas-relacionadas">
       <p className="text-[11px] font-medium tracking-wide text-text-muted uppercase">
         {t("Related people")}
       </p>
-      {pessoas.length === 0 ? (
+      {people.length === 0 ? (
         <p className="text-xs text-text-muted">{t("No related people yet.")}</p>
       ) : (
         <ul className="space-y-1">
-          {pessoas.map((pessoa) => (
-            <li key={pessoa.contact_id} className="flex flex-wrap items-baseline gap-x-2 text-xs">
-              <span className="min-w-0 truncate">{pessoa.nome ?? "—"}</span>
-              {pessoa.papel && <span className="text-text-muted">({pessoa.papel})</span>}
-              {pessoa.anonimizado && <span className="text-text-muted">{t("Anonymized")}</span>}
-              {pessoa.telefone && (
-                <span className="text-text-muted tabular-nums">{pessoa.telefone}</span>
+          {people.map((person) => (
+            <li key={person.contact_id} className="flex flex-wrap items-baseline gap-x-2 text-xs">
+              <span className="min-w-0 truncate">{person.nome ?? "—"}</span>
+              {person.papel && <span className="text-text-muted">({person.papel})</span>}
+              {person.anonimizado && <span className="text-text-muted">{t("Anonymized")}</span>}
+              {person.telefone && (
+                <span className="text-text-muted tabular-nums">{person.telefone}</span>
               )}
-              {pessoa.conversa_id && (
+              {person.conversa_id && (
                 <Link
-                  href={`/app/inbox?id=${pessoa.conversa_id}`}
-                  aria-label={`${t("Open conversation with")} ${pessoa.nome ?? pessoa.telefone ?? ""}`.trim()}
+                  href={`/app/inbox?id=${person.conversa_id}`}
+                  aria-label={`${t("Open conversation with")} ${person.nome ?? person.telefone ?? ""}`.trim()}
                   className="text-accent underline-offset-2 hover:underline"
                 >
                   {t("Conversation")}
                 </Link>
               )}
-              <RemoverParticipante leadId={leadId} pessoa={pessoa} />
+              <RemoveParticipant leadId={leadId} pessoa={person} />
             </li>
           ))}
         </ul>
       )}
-      <AdicionarParticipante leadId={leadId} />
-      <AdicionarPeloTelefone leadId={leadId} />
+      <AddParticipant leadId={leadId} />
+      <AddByPhone leadId={leadId} />
     </div>
   );
 }
 
-/**
- * "+ telefone" (#3669, fatia 1): o cliente B2B fala por vários números — o
- * dono, o comprador, o fixo da loja — e cada número é um contato com a própria …
- */
-function AdicionarPeloTelefone({ leadId }: { leadId: string }) {
+function AddByPhone({ leadId }: { leadId: string }) {
   const t = useT();
-  const [aberto, setAberto] = useState(false);
-  if (aberto) {
-    return <FormularioDoTelefone leadId={leadId} onFechar={() => setAberto(false)} />;
+  const [openLocal2, setOpenLocal] = useState(false);
+  if (openLocal2) {
+    return <FormOfPhone leadId={leadId} onFechar={() => setOpenLocal(false)} />;
   }
   return (
     <Button
@@ -403,38 +375,38 @@ function AdicionarPeloTelefone({ leadId }: { leadId: string }) {
       variant="ghost"
       className="h-7 px-2 text-xs text-text-muted hover:text-text"
       data-testid="adicionar-pelo-telefone"
-      onClick={() => setAberto(true)}
+      onClick={() => setOpenLocal(true)}
     >
       {t("+ phone")}
     </Button>
   );
 }
 
-function FormularioDoTelefone({ leadId, onFechar }: { leadId: string; onFechar: () => void }) {
+function FormOfPhone({ leadId, onFechar: onClose }: { leadId: string; onFechar: () => void }) {
   const t = useT();
-  const [telefone, setTelefone] = useState("");
-  const [nome, setNome] = useState("");
-  const [papel, setPapel] = useState("");
-  const ligar = useAdicionarPeloTelefone(leadId);
+  const [phone, setPhone] = useState("");
+  const [nameLocal, setName] = useState("");
+  const [roleLocal, setRole] = useState("");
+  const enable = useAdicionarPeloTelefone(leadId);
 
-  async function salvar(e: FormEvent) {
+  async function save(e: FormEvent) {
     e.preventDefault();
-    if (!telefone.trim()) {
+    if (!phone.trim()) {
       toast.error(t("Enter the phone."));
       return;
     }
     try {
-      const r = await ligar.mutateAsync({
-        telefone: telefone.trim(),
-        nome: nome.trim() || null,
-        papel: papel.trim() || null,
+      const r = await enable.mutateAsync({
+        telefone: phone.trim(),
+        nome: nameLocal.trim() || null,
+        papel: roleLocal.trim() || null,
       });
       toast.success(
         r.jaExistia
           ? t("The contact that already had this number was linked to the deal.")
           : t("Phone linked to the deal."),
       );
-      onFechar();
+      onClose();
     } catch {
       // `useAdicionarPeloTelefone` já mostra o erro da API (telefone inválido,
       // contato principal, sem permissão); aqui só não deixar a rejeição
@@ -444,7 +416,7 @@ function FormularioDoTelefone({ leadId, onFechar }: { leadId: string; onFechar: 
 
   return (
     <form
-      onSubmit={salvar}
+      onSubmit={save}
       className="space-y-2 rounded-md border border-border p-2"
       data-testid="formulario-do-telefone"
     >
@@ -456,15 +428,15 @@ function FormularioDoTelefone({ leadId, onFechar }: { leadId: string; onFechar: 
           id="telefone-da-pessoa"
           type="tel"
           inputMode="tel"
-          value={telefone}
-          onChange={(e) => setTelefone(e.target.value)}
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
         />
       </div>
       <div className="space-y-1">
         <Label htmlFor="nome-da-pessoa" className="text-xs">
           {t("Name (optional)")}
         </Label>
-        <Input id="nome-da-pessoa" value={nome} onChange={(e) => setNome(e.target.value)} />
+        <Input id="nome-da-pessoa" value={nameLocal} onChange={(e) => setName(e.target.value)} />
       </div>
       <div className="space-y-1">
         <Label htmlFor="papel-do-telefone" className="text-xs">
@@ -472,22 +444,22 @@ function FormularioDoTelefone({ leadId, onFechar }: { leadId: string; onFechar: 
         </Label>
         <Input
           id="papel-do-telefone"
-          value={papel}
+          value={roleLocal}
           maxLength={40}
           placeholder={t("Buyer, store…")}
-          onChange={(e) => setPapel(e.target.value)}
+          onChange={(e) => setRole(e.target.value)}
         />
       </div>
       <div className="flex gap-1">
-        <Button type="submit" size="sm" className="h-7 px-2 text-xs" disabled={ligar.isPending}>
-          {ligar.isPending ? t("Turning on…") : t("Link to the deal")}
+        <Button type="submit" size="sm" className="h-7 px-2 text-xs" disabled={enable.isPending}>
+          {enable.isPending ? t("Turning on…") : t("Link to the deal")}
         </Button>
         <Button
           type="button"
           size="sm"
           variant="ghost"
           className="h-7 px-2 text-[11px] text-text-muted"
-          onClick={onFechar}
+          onClick={onClose}
         >
           {t("Cancel")}
         </Button>
@@ -496,23 +468,20 @@ function FormularioDoTelefone({ leadId, onFechar }: { leadId: string; onFechar: 
   );
 }
 
-/** O "remover" de UMA pessoa. */
-function RemoverParticipante({ leadId, pessoa }: { leadId: string; pessoa: ContatoRelacionado }) {
+function RemoveParticipant({ leadId, pessoa: personLocal }: { leadId: string; pessoa: ContatoRelacionado }) {
   const t = useT();
-  const remover = useRemoverParticipante(leadId);
-  // O nome no rótulo acessível: numa lista de pessoas, "Remover" sozinho não diz
-  // a quem o botão pertence.
-  const alvo = pessoa.nome ?? "";
+  const remove = useRemoverParticipante(leadId);
+  const targetLocal = personLocal.nome ?? "";
   return (
     <Button
       type="button"
       size="sm"
       variant="ghost"
       className="ml-auto h-6 px-2 text-[11px] text-text-muted hover:text-destructive"
-      disabled={remover.isPending}
-      aria-label={`${t("Remove")} ${alvo}`.trim()}
+      disabled={remove.isPending}
+      aria-label={`${t("Remove")} ${targetLocal}`.trim()}
       onClick={() =>
-        remover.mutate(pessoa.contact_id, {
+        remove.mutate(personLocal.contact_id, {
           onSuccess: () => toast.success(t("Participant removed.")),
         })
       }
@@ -522,12 +491,11 @@ function RemoverParticipante({ leadId, pessoa }: { leadId: string; pessoa: Conta
   );
 }
 
-/** O controle que ADICIONA a primeira pessoa — e todas as outras. */
-function AdicionarParticipante({ leadId }: { leadId: string }) {
+function AddParticipant({ leadId }: { leadId: string }) {
   const t = useT();
-  const [aberto, setAberto] = useState(false);
-  if (aberto) {
-    return <FormularioDeParticipante leadId={leadId} onFechar={() => setAberto(false)} />;
+  const [openLocal3, setOpenLocal2] = useState(false);
+  if (openLocal3) {
+    return <FormOfParticipant leadId={leadId} onFechar={() => setOpenLocal2(false)} />;
   }
   return (
     <Button
@@ -536,28 +504,27 @@ function AdicionarParticipante({ leadId }: { leadId: string }) {
       variant="ghost"
       className="h-7 px-2 text-xs text-text-muted hover:text-text"
       data-testid="adicionar-participante"
-      onClick={() => setAberto(true)}
+      onClick={() => setOpenLocal2(true)}
     >
       {t("Add participant")}
     </Button>
   );
 }
 
-/** A busca e o papel, e o POST. */
-function FormularioDeParticipante({ leadId, onFechar }: { leadId: string; onFechar: () => void }) {
+function FormOfParticipant({ leadId, onFechar: onCloseLocal }: { leadId: string; onFechar: () => void }) {
   const t = useT();
-  const [busca, setBusca] = useState("");
-  const [papel, setPapel] = useState("");
-  const adicionar = useAdicionarParticipante(leadId);
-  const termo = busca.trim();
-  const { data, isLoading } = useContactList({ search: termo || undefined, limit: 5 });
-  const contatos = data?.pages[0]?.data ?? [];
+  const [searchLocal2, setSearchLocal] = useState("");
+  const [roleLocal2, setRoleLocal] = useState("");
+  const add = useAdicionarParticipante(leadId);
+  const termLocal = searchLocal2.trim();
+  const { data, isLoading } = useContactList({ search: termLocal || undefined, limit: 5 });
+  const contactsLocal = data?.pages[0]?.data ?? [];
 
-  async function incluir(contactId: string) {
+  async function include(contactId: string) {
     try {
-      await adicionar.mutateAsync({ contact_id: contactId, papel: papel.trim() || null });
+      await add.mutateAsync({ contact_id: contactId, papel: roleLocal2.trim() || null });
       toast.success(t("Participant added."));
-      onFechar();
+      onCloseLocal();
     } catch {
       // `useAdicionarParticipante` já mostra o erro da API; aqui só não deixar a
       // rejeição escapar como erro não tratado.
@@ -575,10 +542,10 @@ function FormularioDeParticipante({ leadId, onFechar }: { leadId: string; onFech
         </Label>
         <Input
           id="papel-do-participante"
-          value={papel}
+          value={roleLocal2}
           maxLength={40}
           placeholder={t("Payer, passenger…")}
-          onChange={(e) => setPapel(e.target.value)}
+          onChange={(e) => setRoleLocal(e.target.value)}
         />
       </div>
       <div className="space-y-1">
@@ -587,25 +554,25 @@ function FormularioDeParticipante({ leadId, onFechar }: { leadId: string; onFech
         </Label>
         <Input
           id="busca-de-participante"
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
+          value={searchLocal2}
+          onChange={(e) => setSearchLocal(e.target.value)}
         />
       </div>
       {isLoading && <p className="text-[11px] text-text-muted">{t("Loading…")}</p>}
-      {!isLoading && contatos.length === 0 && (
+      {!isLoading && contactsLocal.length === 0 && (
         <p className="text-[11px] text-text-muted">{t("No contact found.")}</p>
       )}
       <ul className="space-y-1">
-        {contatos.map((contato) => (
-          <li key={contato.id} className="flex items-center gap-2 text-xs">
-            <span className="min-w-0 truncate">{nomeDoContato(contato) ?? "—"}</span>
+        {contactsLocal.map((contactLocal3) => (
+          <li key={contactLocal3.id} className="flex items-center gap-2 text-xs">
+            <span className="min-w-0 truncate">{nomeDoContato(contactLocal3) ?? "—"}</span>
             <Button
               type="button"
               size="sm"
               variant="ghost"
               className="ml-auto h-6 px-2 text-[11px]"
-              disabled={adicionar.isPending}
-              onClick={() => incluir(contato.id)}
+              disabled={add.isPending}
+              onClick={() => include(contactLocal3.id)}
             >
               {t("Add")}
             </Button>
@@ -617,7 +584,7 @@ function FormularioDeParticipante({ leadId, onFechar }: { leadId: string; onFech
         size="sm"
         variant="ghost"
         className="h-6 px-2 text-[11px] text-text-muted"
-        onClick={onFechar}
+        onClick={onCloseLocal}
       >
         {t("Cancel")}
       </Button>
@@ -625,25 +592,25 @@ function FormularioDeParticipante({ leadId, onFechar }: { leadId: string; onFech
   );
 }
 
-function DadosDoContato({ contato }: { contato: Contact }) {
+function DataOfContact({ contato: contactLocal4 }: { contato: Contact }) {
   const t = useT();
-  const nome = nomeDoContato(contato);
-  const digitos = (contato.phone_number ?? "").replace(/\D/g, "");
+  const nameLocal2 = nomeDoContato(contactLocal4);
+  const digits = (contactLocal4.phone_number ?? "").replace(/\D/g, "");
 
   return (
     <div className="space-y-2 text-sm">
       <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-1.5">
         <dt className="text-xs text-text-muted">{t("Name")}</dt>
-        <dd className="min-w-0 truncate">{nome ?? "—"}</dd>
+        <dd className="min-w-0 truncate">{nameLocal2 ?? "—"}</dd>
 
         <dt className="text-xs text-text-muted">{t("Phone")}</dt>
         <dd className="min-w-0 tabular-nums">
-          {contato.phone_number ? (
+          {contactLocal4.phone_number ? (
             <span className="inline-flex flex-wrap items-center gap-x-2">
-              {contato.phone_number}
-              {digitos && (
+              {contactLocal4.phone_number}
+              {digits && (
                 <a
-                  href={`https://wa.me/${digitos}`}
+                  href={`https://wa.me/${digits}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-xs text-accent underline-offset-2 hover:underline"
@@ -659,9 +626,9 @@ function DadosDoContato({ contato }: { contato: Contact }) {
 
         <dt className="text-xs text-text-muted">{t("Email")}</dt>
         <dd className="min-w-0 truncate">
-          {contato.email ? (
-            <a href={`mailto:${contato.email}`} className="underline-offset-2 hover:underline">
-              {contato.email}
+          {contactLocal4.email ? (
+            <a href={`mailto:${contactLocal4.email}`} className="underline-offset-2 hover:underline">
+              {contactLocal4.email}
             </a>
           ) : (
             "—"
@@ -669,7 +636,7 @@ function DadosDoContato({ contato }: { contato: Contact }) {
         </dd>
       </dl>
       <Link
-        href={`/app/contacts/${contato.id}`}
+        href={`/app/contacts/${contactLocal4.id}`}
         className="inline-block text-xs text-text-muted underline-offset-2 hover:text-text hover:underline"
       >
         {t("View full contact record")}
@@ -678,35 +645,29 @@ function DadosDoContato({ contato }: { contato: Contact }) {
   );
 }
 
-function FormularioDeLinks({ contato, pipelineId }: { contato: Contact; pipelineId: string }) {
+function FormOfLinks({ contato: contactLocal5, pipelineId }: { contato: Contact; pipelineId: string }) {
   const t = useT();
   const qc = useQueryClient();
-  const atualizar = useUpdateContact(contato.id);
-  const [valores, setValores] = useState<LinksDoContato>(() => lerLinks(contato.custom_fields));
-  // O erro só aparece DEPOIS da primeira tentativa de salvar: "exemplo" ainda
-  // sem ".com" não é um erro de quem está no meio da digitação.
-  const [tentouSalvar, setTentouSalvar] = useState(false);
-  const invalidos = new Set<TipoDeLink>(tiposInvalidos(valores));
+  const update = useUpdateContact(contactLocal5.id);
+  const [values, setValues] = useState<LinksDoContato>(() => lerLinks(contactLocal5.custom_fields));
+  const [attemptedSave, setAttemptedSave] = useState(false);
+  const invalidItems = new Set<TipoDeLink>(tiposInvalidos(values));
 
-  function definir(tipo: TipoDeLink, valor: string) {
-    setValores((atual) => ({ ...atual, [tipo]: valor }));
+  function set(typeLocal: TipoDeLink, valueLocal: string) {
+    setValues((current) => ({ ...current, [typeLocal]: valueLocal }));
   }
 
-  async function salvar(e: FormEvent) {
+  async function saveLocal(e: FormEvent) {
     e.preventDefault();
-    setTentouSalvar(true);
-    if (invalidos.size > 0) {
+    setAttemptedSave(true);
+    if (invalidItems.size > 0) {
       toast.error(t("Check the highlighted links: only http(s) addresses are valid."));
       return;
     }
     try {
-      // O PATCH troca o `custom_fields` INTEIRO — `aplicarLinks` devolve o
-      // objeto completo, com os campos que não são link preservados.
-      await atualizar.mutateAsync({
-        custom_fields: aplicarLinks(contato.custom_fields, valores),
+      await update.mutateAsync({
+        custom_fields: aplicarLinks(contactLocal5.custom_fields, values),
       });
-      // O card do funil lê estes links do quadro, não do contato: sem reler o
-      // quadro, salvar aqui pareceria "não fez nada" no card.
       await qc.invalidateQueries({ queryKey: chaveDoQuadro(pipelineId) });
       toast.success(t("Links saved."));
     } catch {
@@ -716,45 +677,45 @@ function FormularioDeLinks({ contato, pipelineId }: { contato: Contact; pipeline
   }
 
   return (
-    <form onSubmit={salvar} className="space-y-3" data-testid="formulario-de-links">
+    <form onSubmit={saveLocal} className="space-y-3" data-testid="formulario-de-links">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {TIPOS_DE_LINK.map(({ id, rotulo }) => {
-          const href = normalizarLink(valores[id]);
-          const erro = tentouSalvar && invalidos.has(id);
+        {TIPOS_DE_LINK.map(({ id, rotulo: label }) => {
+          const href = normalizarLink(values[id]);
+          const errorLocal3 = attemptedSave && invalidItems.has(id);
           return (
             <div key={id} className="space-y-1">
               <Label htmlFor={`link-${id}`} className="text-xs">
-                {t(rotulo)}
+                {t(label)}
               </Label>
               <div className="flex gap-1">
                 <Input
                   id={`link-${id}`}
-                  value={valores[id] ?? ""}
-                  onChange={(e) => definir(id, e.target.value)}
+                  value={values[id] ?? ""}
+                  onChange={(e) => set(id, e.target.value)}
                   maxLength={1000}
                   placeholder={EXEMPLO_DE_LINK}
-                  aria-invalid={erro || undefined}
-                  className={erro ? "border-destructive" : undefined}
+                  aria-invalid={errorLocal3 || undefined}
+                  className={errorLocal3 ? "border-destructive" : undefined}
                 />
                 {href && (
                   <a
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={`${t("Open")} ${t(rotulo)}`}
+                    aria-label={`${t("Open")} ${t(label)}`}
                     className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border text-text-muted hover:text-text"
                   >
                     ↗
                   </a>
                 )}
               </div>
-              {erro && <p className="text-[11px] text-destructive">{t("Invalid address.")}</p>}
+              {errorLocal3 && <p className="text-[11px] text-destructive">{t("Invalid address.")}</p>}
             </div>
           );
         })}
       </div>
-      <Button type="submit" size="sm" disabled={atualizar.isPending}>
-        {atualizar.isPending ? t("Saving…") : t("Save links")}
+      <Button type="submit" size="sm" disabled={update.isPending}>
+        {update.isPending ? t("Saving…") : t("Save links")}
       </Button>
     </form>
   );

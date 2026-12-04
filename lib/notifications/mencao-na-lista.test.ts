@@ -21,9 +21,9 @@ describe("marca de menção na lista de conversas", () => {
 
   it("marcar duas vezes não duplica nem troca o snapshot", () => {
     marcarConversaMencionada("conv-1");
-    const antes = conversasComMencao();
+    const before = conversasComMencao();
     marcarConversaMencionada("conv-1");
-    expect(conversasComMencao()).toBe(antes);
+    expect(conversasComMencao()).toBe(before);
     expect([...conversasComMencao()]).toEqual(["conv-1"]);
   });
 
@@ -36,21 +36,21 @@ describe("marca de menção na lista de conversas", () => {
   });
 
   it("desmarcar o que não estava marcado não avisa ninguém", () => {
-    const ouvinte = vi.fn();
-    inscreverNaListaDeMencoes(ouvinte);
+    const listener = vi.fn();
+    inscreverNaListaDeMencoes(listener);
     desmarcarConversaMencionada("conv-1");
-    expect(ouvinte).not.toHaveBeenCalled();
+    expect(listener).not.toHaveBeenCalled();
   });
 
   it("quem está na tela é avisado a cada mudança, e o cancelamento corta o aviso", () => {
-    const ouvinte = vi.fn();
-    const cancelar = inscreverNaListaDeMencoes(ouvinte);
+    const listener = vi.fn();
+    const cancel = inscreverNaListaDeMencoes(listener);
     marcarConversaMencionada("conv-1");
     desmarcarConversaMencionada("conv-1");
-    expect(ouvinte).toHaveBeenCalledTimes(2);
-    cancelar();
+    expect(listener).toHaveBeenCalledTimes(2);
+    cancel();
     marcarConversaMencionada("conv-2");
-    expect(ouvinte).toHaveBeenCalledTimes(2);
+    expect(listener).toHaveBeenCalledTimes(2);
   });
 
   it("limpar devolve a lista vazia (troca de organização/pessoa)", () => {

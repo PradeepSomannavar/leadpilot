@@ -8,16 +8,16 @@ import { renderizar } from "@/lib/campanhas/renderizador";
 import { interpolateTemplate } from "@/lib/inbox/template-vars";
 import { MARCACAO_DE_VARIAVEL, marcacoesNoTexto } from "@/lib/variaveis/resolvedor";
 
-const RAIZ = join(__dirname, "..", "..");
-const fonte = (arquivo: string): string => readFileSync(join(RAIZ, arquivo), "utf8");
+const ROOT = join(__dirname, "..", "..");
+const source = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 
-const RESOLVEDOR = "lib/variaveis/resolvedor.ts";
-const CATALOGO = "lib/variaveis/catalogo.ts";
-const SELETOR = "components/variaveis/SeletorDeVariavel.tsx";
-const CAMPO = "components/variaveis/CampoComVariaveis.tsx";
+const RESOLVE = "lib/variaveis/resolvedor.ts";
+const CATALOG = "lib/variaveis/catalogo.ts";
+const SELECTOR = "components/variaveis/SeletorDeVariavel.tsx";
+const FIELD = "components/variaveis/CampoComVariaveis.tsx";
 
-/** As quatro telas e o caminho de ENTRADA de cada uma (o que o teste de saída chama). */
-const TELAS: {
+
+const SCREENS: {
   nome: string;
   arquivo: string;
   entrada: string;
@@ -49,8 +49,8 @@ const TELAS: {
   },
 ];
 
-describe("a marcação `{{...}}` tem um dono", () => {
-  it("só o resolvedor declara a regex da marcação", () => {
+describe("the `{{...}}` marking has an owner", () => {
+  it("only the resolver declares the markup regex", () => {
     const suspeitos = [
       "lib/inbox/template-vars.ts",
       "lib/automation/template.ts",
@@ -58,92 +58,92 @@ describe("a marcação `{{...}}` tem um dono", () => {
       "lib/campanhas/renderizador.ts",
       "lib/channels/meta/variaveis-do-fluxo.ts",
     ];
-    for (const arquivo of suspeitos) {
-      const texto = fonte(arquivo);
+    for (const file of suspeitos) {
+      const text = source(file);
       expect(
-        texto,
-        `${arquivo} voltou a montar a própria regex de marcação — use MARCACAO_DE_VARIAVEL`,
+        text,
+        `${file} voltou a montar a própria regex de marcação — use MARCACAO_DE_VARIAVEL`,
       ).not.toMatch(/new RegExp\(\s*["'`][\s\S]{0,40}\\\{\\\\/);
     }
   });
 
-  it("o resolvedor exporta a marcação E o leitor de marcação, um só cada", () => {
-    const texto = fonte(RESOLVEDOR);
-    expect(texto.match(/export const MARCACAO_DE_VARIAVEL/g)).toHaveLength(1);
-    expect(texto.match(/export function marcacoesNoTexto/g)).toHaveLength(1);
-    // `global`: sem `g`, `matchAll` estoura e a segunda marcação do texto some.
+  it("the resolver exports the markup AND the markup reader, one each", () => {
+    const text = source(RESOLVE);
+    expect(text.match(/export const MARCACAO_DE_VARIAVEL/g)).toHaveLength(1);
+    expect(text.match(/export function marcacoesNoTexto/g)).toHaveLength(1);
+
     expect(MARCACAO_DE_VARIAVEL.global).toBe(true);
   });
 
-  it("as quatro telas importam o resolvedor único e delegam a ele", () => {
-    for (const tela of TELAS) {
-      const texto = fonte(tela.arquivo);
-      expect(texto, `${tela.arquivo} não usa o resolvedor único`).toContain(
+  it("the four screens import the single resolver and delegate to it", () => {
+    for (const screen of SCREENS) {
+      const text = source(screen.arquivo);
+      expect(text, `${screen.arquivo} não usa o resolvedor único`).toContain(
         "@/lib/variaveis/resolvedor",
       );
-      expect(texto, `${tela.arquivo} usa o resolvedor único`).toContain("resolverVariaveis");
-      // E não sobrou nenhum `replace(...{{...)` local.
+      expect(text, `${screen.arquivo} usa o resolvedor único`).toContain("resolverVariaveis");
+
       expect(
-        texto,
-        `${tela.arquivo} ainda substitui ` +
+        text,
+        `${screen.arquivo} ainda substitui ` +
           "`{{...}}` por conta própria — a substituição é do resolvedor",
       ).not.toMatch(/\.replace\(\s*\/[^/]*\\\{\\\{/);
     }
   });
 
-  it("a frase da issue resolve pelas quatro portas e por UMA regra", () => {
-    // Prova curta de fumaça: se alguém trocar a ligação de uma tela, aqui cai.
-    const frase = "{{saudacao}}, {{primeiro_nome}}!";
-    const agora = { instante: new Date("2026-11-05T15:00:00.000Z"), fuso: "America/Sao_Paulo" };
-    const contato = { id: "c1", name: "Ana Souza", display_name: null, custom_fields: {} };
-    expect(interpolateTemplate(frase, { name: "Ana Souza" }, agora)).toBe("Good afternoon, Ana!");
+  it("the issue sentence resolves through four doors and ONE rule", () => {
+
+    const phrase = "{{saudacao}}, {{primeiro_nome}}!";
+    const now = { instante: new Date("2026-11-05T15:00:00.000Z"), fuso: "America/Sao_Paulo" };
+    const contact = { id: "c1", name: "Ana Souza", display_name: null, custom_fields: {} };
+    expect(interpolateTemplate(phrase, { name: "Ana Souza" }, now)).toBe("Good afternoon, Ana!");
     expect(
-      renderTemplate(frase, { contact: contato, lead: { custom_fields: {} } }, undefined, agora),
+      renderTemplate(phrase, { contact: contact, lead: { custom_fields: {} } }, undefined, now),
     ).toBe("Good afternoon, Ana!");
     expect(
-      renderizar(frase, { nome: "Ana Souza" }, { agora: agora.instante, fuso: agora.fuso }).texto,
+      renderizar(phrase, { nome: "Ana Souza" }, { agora: now.instante, fuso: now.fuso }).texto,
     ).toBe("Good afternoon, Ana!");
   });
 });
 
-describe("a lista de variáveis tem um dono", () => {
-  it("o catálogo é a única lista; nenhuma tela exporta a sua", () => {
-    for (const tela of TELAS) {
-      const texto = fonte(tela.arquivo);
+describe("the list of variables has an owner", () => {
+  it("the catalog is the only list; no screen exports yours", () => {
+    for (const screen of SCREENS) {
+      const text = source(screen.arquivo);
       expect(
-        texto,
-        `${tela.arquivo} exporta uma lista de variáveis própria — isso é o defeito do #3687`,
+        text,
+        `${screen.arquivo} exporta uma lista de variáveis própria — isso é o defeito do #3687`,
       ).not.toMatch(/export const VARIAVEIS_DE_[A-Z_]*\s*=\s*\[/);
     }
-    // A única lista literal é a do catálogo — e é o catálogo que diz quem serve
-    // em cada tela (`disponivelEm`).
-    expect(fonte(CATALOGO)).toMatch(/export const VARIAVEIS_DO_CATALOGO/);
+
+
+    expect(source(CATALOG)).toMatch(/export const VARIAVEIS_DO_CATALOGO/);
   });
 
-  it("cada tela declara a SUA fonte do catálogo, e não a de outra", () => {
-    for (const tela of TELAS) {
-      const texto = fonte(tela.arquivo);
+  it("each screen declares YOUR catalog source, not another's", () => {
+    for (const screen of SCREENS) {
+      const text = source(screen.arquivo);
       expect(
-        texto,
-        `${tela.arquivo} não diz de qual fonte do catálogo ele fala (${tela.fonteDoCatalogo})`,
-      ).toContain(`"${tela.fonteDoCatalogo}"`);
+        text,
+        `${screen.arquivo} não diz de qual fonte do catálogo ele fala (${screen.fonteDoCatalogo})`,
+      ).toContain(`"${screen.fonteDoCatalogo}"`);
     }
   });
 
-  it("o seletor não tem lista: ele lê `entradasDe(fonte)`", () => {
-    const texto = fonte(SELETOR);
-    expect(texto).toContain("entradasDe(fonte)");
-    expect(texto, "o seletor voltou a ter lista fixa de variáveis").not.toMatch(
+  it("the selector has no list: it reads `entradasDe(fonte)`", () => {
+    const text = source(SELECTOR);
+    expect(text).toContain("entradasDe(fonte)");
+    expect(text, "o seletor voltou a ter lista fixa de variáveis").not.toMatch(
       /\[[\s\S]{0,80}"\{\{/,
     );
-    // E a prévia usa o mesmo resolvedor, com o contato de exemplo.
-    expect(fonte("lib/variaveis/previa.ts")).toContain("resolverVariaveis");
-    expect(fonte(CAMPO)).toContain("SeletorDeVariavel");
+
+    expect(source("lib/variaveis/previa.ts")).toContain("resolverVariaveis");
+    expect(source(FIELD)).toContain("SeletorDeVariavel");
   });
 });
 
-describe("a leitura da marcação não muda de significado por tela", () => {
-  it("`marcacoesNoTexto` lê caminho com ponto, número e reserva", () => {
+describe("reading the marking does not change its meaning per screen", () => {
+  it("`marcacoesNoTexto` reads path with period, number and reservation", () => {
     expect(marcacoesNoTexto('a {{nome}} b {{lead.campo_1}} c {{email|"x@y"}}')).toEqual([
       "nome",
       "lead.campo_1",
@@ -151,7 +151,7 @@ describe("a leitura da marcação não muda de significado por tela", () => {
     ]);
   });
 
-  it("texto sem marcação não tem marcação (e nada é inventado)", () => {
+  it("unmarked text has no markup (and nothing is made up)", () => {
     expect(marcacoesNoTexto("Oi! Tudo bem? { } { { } }")).toEqual([]);
   });
 });

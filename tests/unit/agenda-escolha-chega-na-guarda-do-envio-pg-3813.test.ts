@@ -4,40 +4,40 @@ import type { Queryable } from "@/lib/agent-engine/queue/queue";
 
 const ORG = "org-1";
 const LEAD = "lead-1";
-const CONVERSA = "conversa-1";
-const INSCRICAO = "11111111-1111-4111-8111-111111111111";
-const FRONTEIRA = {
+const CONVERSATION = "conversa-1";
+const REGISTRATION = "11111111-1111-4111-8111-111111111111";
+const BOUNDARY = {
   organization_id: ORG,
   contact_id: LEAD,
-  conversation_id: CONVERSA,
+  conversation_id: CONVERSATION,
   service_revision: 1,
   demanda_id: null,
   demanda_revision: null,
 };
 
-const handlerDoEnvio = vi.hoisted(() => ({ sendMessageHandler: vi.fn() }));
+const handlerOfSend = vi.hoisted(() => ({ sendMessageHandler: vi.fn() }));
 
 vi.mock("@/app/api/v1/messages/_handler", () => ({
-  sendMessageHandler: handlerDoEnvio.sendMessageHandler,
+  sendMessageHandler: handlerOfSend.sendMessageHandler,
 }));
 
-const guarda = vi.hoisted(() => ({
+const stores = vi.hoisted(() => ({
   chamadas: [] as Array<Record<string, unknown>>,
   erro: null as unknown,
 }));
 
 vi.mock("@/lib/agenda/efeito", async () => ({
   ...(await vi.importActual<Record<string, unknown>>("@/lib/agenda/efeito")),
-  assertAgendaEffectPg: vi.fn(async (_db: unknown, ctx: Record<string, unknown>) => {
-    guarda.chamadas.push(ctx);
-    if (guarda.erro) throw guarda.erro;
+  assertAgendaEffectPg: vi.fn(async (dbLocal: unknown, ctx: Record<string, unknown>) => {
+    stores.chamadas.push(ctx);
+    if (stores.erro) throw stores.erro;
   }),
 }));
 
-function poolDoJob(escolha: string | null) {
+function poolOfJob(choice: string | null) {
   const sqls: string[] = [];
   const db = {
-    async query(sql: string, _params?: unknown[]) {
+    async query(sql: string, params?: unknown[]) {
       sqls.push(sql);
       if (/select payload,kind from job_queue/.test(sql)) {
         return {
@@ -45,20 +45,20 @@ function poolDoJob(escolha: string | null) {
             {
               kind: "followup_turn",
               payload: {
-                followup_enrollment_id: INSCRICAO,
+                followup_enrollment_id: REGISTRATION,
                 node_id: "passo",
-                service_boundary: FRONTEIRA,
+                service_boundary: BOUNDARY,
               },
             },
           ],
         };
       }
       if (/d.fechada_em::text/.test(sql)) {
-        return { rows: [{ ...FRONTEIRA, status: "open", demanda_fechada_em: null }] };
+        return { rows: [{ ...BOUNDARY, status: "open", demanda_fechada_em: null }] };
       }
-      // A configuração publicada do follow-up (a escolha do FLUXO).
+
       if (/left join ai_agents/.test(sql)) {
-        return { rows: [{ followup: escolha === null ? {} : { quando_ha_compromisso: escolha } }] };
+        return { rows: [{ followup: choice === null ? {} : { quando_ha_compromisso: choice } }] };
       }
       if (/fn_autonomous_turn_revoked/.test(sql)) return { rows: [{ current: true }] };
       if (/insert into send_ledger/.test(sql)) return { rows: [{ id: "chave-1" }] };
@@ -68,71 +68,71 @@ function poolDoJob(escolha: string | null) {
   return { db, sqls };
 }
 
-async function enviar(escolha: string | null) {
+async function send(choice: string | null) {
   const { sendTurnMessage } = await import("@/lib/agent-engine/edge/crm/send-message");
-  const { db } = poolDoJob(escolha);
+  const { db } = poolOfJob(choice);
   return sendTurnMessage(db, { agentActorId: "agente-1" } as never, {
     tenantId: ORG,
     leadId: LEAD,
     jobId: "job-1",
     jobClaim: { worker_id: "w1", acquired_at: new Date("2026-10-20T13:00:00.000Z") } as never,
     seq: 1,
-    conversationId: CONVERSA,
+    conversationId: CONVERSATION,
     body: "Oi! Passando para retomar.",
   });
 }
 
-describe("a escolha do fluxo no envio do worker (#3813)", () => {
-  it("`nao_enviar` publicado no follow-up chega à guarda de agenda", async () => {
-    guarda.chamadas.length = 0;
-    guarda.erro = null;
-    await enviar("nao_enviar").catch(() => undefined);
+describe("choosing the flow when sending the worker (#3813)", () => {
+  it("`nao_enviar` published in the follow-up reaches the agenda storage", async () => {
+    stores.chamadas.length = 0;
+    stores.erro = null;
+    await send("nao_enviar").catch(() => undefined);
 
-    expect(guarda.chamadas[0]?.escolhaNoEnvio, "a guarda recebeu o padrão em vez da escolha do fluxo").toBe(
+    expect(stores.chamadas[0]?.escolhaNoEnvio, "a guarda recebeu o padrão em vez da escolha do fluxo").toBe(
       "nao_enviar",
     );
   });
 
-  it("`enviar` publicado no follow-up chega à guarda (a autorização não é desfeita no segundo portão)", async () => {
-    guarda.chamadas.length = 0;
-    guarda.erro = null;
-    await enviar("enviar").catch(() => undefined);
+  it("`enviar` published in the follow-up arrives at the guard (the authorization is not canceled at the second gate)", async () => {
+    stores.chamadas.length = 0;
+    stores.erro = null;
+    await send("enviar").catch(() => undefined);
 
-    expect(guarda.chamadas[0]?.escolhaNoEnvio).toBe("enviar");
+    expect(stores.chamadas[0]?.escolhaNoEnvio).toBe("enviar");
   });
 
-  it("o pulo que nasce DENTRO do handler de envio sobe como pulo — nunca como falha de transporte", async () => {
-    const { AgendaPuladoError } = await import("@/lib/agenda/escolha-no-envio");
-    const erroDoPulo = new AgendaPuladoError({
+  it("the jump created INSIDE the shipping handler goes up as a jump — never as a transport failure", async () => {
+    const { AgendaPuladoError: CalendarSkippedError } = await import("@/lib/agenda/escolha-no-envio");
+    const errorOfSkip = new CalendarSkippedError({
       adiar: true,
       motivo: "agendado",
       appointment_id: "compromisso-1",
       reavaliar_em: null,
     });
-    guarda.chamadas.length = 0;
-    guarda.erro = null;
-    handlerDoEnvio.sendMessageHandler.mockRejectedValue(erroDoPulo);
+    stores.chamadas.length = 0;
+    stores.erro = null;
+    handlerOfSend.sendMessageHandler.mockRejectedValue(errorOfSkip);
 
-    const erro = await enviar("nao_enviar").catch((e: unknown) => e);
+    const error = await send("nao_enviar").catch((e: unknown) => e);
 
-    expect(erro).toBeInstanceOf(AgendaPuladoError);
-    expect(erro).toBe(erroDoPulo);
+    expect(error).toBeInstanceOf(CalendarSkippedError);
+    expect(error).toBe(errorOfSkip);
   });
 
-  it("o pulo da guarda sobe como pulo — nunca como falha de transporte", async () => {
-    const { AgendaPuladoError } = await import("@/lib/agenda/escolha-no-envio");
-    guarda.chamadas.length = 0;
-    guarda.erro = new AgendaPuladoError({
+  it("the guard's jump goes up like a jump — never like a transport failure", async () => {
+    const { AgendaPuladoError: CalendarSkippedError } = await import("@/lib/agenda/escolha-no-envio");
+    stores.chamadas.length = 0;
+    stores.erro = new CalendarSkippedError({
       adiar: true,
       motivo: "agendado",
       appointment_id: "compromisso-1",
       reavaliar_em: null,
     });
 
-    const erro = await enviar("nao_enviar").catch((e: unknown) => e);
+    const error = await send("nao_enviar").catch((e: unknown) => e);
 
-    expect(erro).toBeInstanceOf(AgendaPuladoError);
-    expect((erro as Error).name, "o pulo foi traduzido em falha de transporte").toBe("AgendaPuladoError");
-    guarda.erro = null;
+    expect(error).toBeInstanceOf(CalendarSkippedError);
+    expect((error as Error).name, "o pulo foi traduzido em falha de transporte").toBe("AgendaPuladoError");
+    stores.erro = null;
   });
 });

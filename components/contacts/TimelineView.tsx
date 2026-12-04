@@ -29,36 +29,28 @@ const ICON_MAP: Record<string, PhosphorIcon> = {
   system: Gear,
 };
 
-function dayHeader(d: Date, t: (texto: string) => string = (texto) => texto, locale: Locale): string {
+function dayHeader(d: Date, t: (text: string) => string = (textLocal) => textLocal, locale: Locale): string {
   if (isToday(d)) return t("Today");
   if (isYesterday(d)) return t("Yesterday");
   return format(d, "dd/MM/yyyy", { locale: locale });
 }
 
-/**
- * A data do cabeçalho a partir da chave do grupo, que JÁ é o dia local do item
- * (`format(…, "yyyy-MM-dd")` no agrupamento acima).
- */
-function diaLocalDaChave(chave: string): Date {
-  const [ano = 0, mes = 1, dia = 1] = chave.split("-").map(Number);
-  return new Date(ano, mes - 1, dia);
+function dayLocalOfKey(keyLocal: string): Date {
+  const [year = 0, month = 1, day = 1] = keyLocal.split("-").map(Number);
+  return new Date(year, month - 1, day);
 }
 
-/**
- * Fallback de corpo quando a linha não tem `reason` (histórico anterior ao
- * barramento).
- */
 function summarizePayload(p: Record<string, unknown>): string {
   if (!p) return "";
-  for (const campo of ["body", "text", "summary", "reason", "note"]) {
-    const v = p[campo];
+  for (const field of ["body", "text", "summary", "reason", "note"]) {
+    const v = p[field];
     if (typeof v === "string" && v.trim() !== "") return v.slice(0, 200);
   }
   return "";
 }
 
 export function TimelineView({ contactId, types }: Props) {
-  const localeDaData = useLocaleDeData();
+  const localeOfData = useLocaleDeData();
   const t = useT();
   const q = useTimeline(contactId, types);
 
@@ -107,20 +99,20 @@ export function TimelineView({ contactId, types }: Props) {
   return (
     <div className="space-y-6">
       {grouped.map(([key, items]) => {
-        const date = diaLocalDaChave(key);
+        const date = dayLocalOfKey(key);
         return (
           <section key={key} className="space-y-2">
             <h3 className="sticky top-0 z-10 bg-background py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {dayHeader(date, t, localeDaData)}
+              {dayHeader(date, t, localeOfData)}
             </h3>
             <ul className="space-y-2">
               {items.map((it) => {
                 const Icon = ICON_MAP[it.source_module] ?? Gear;
                 const label = t(activityLabel(it.type));
                 const reasonTrim = (it.reason ?? "").trim();
-                const corpo = reasonTrim ? t(reasonTrim) : summarizePayload(it.payload);
-                const forma = actorShape(it.actor_kind ?? null);
-                const quem = actorName(
+                const body = reasonTrim ? t(reasonTrim) : summarizePayload(it.payload);
+                const shape = actorShape(it.actor_kind ?? null);
+                const who = actorName(
                   it.actor_kind ?? null,
                   {
                     agente: it.actor_agent_name,
@@ -128,23 +120,18 @@ export function TimelineView({ contactId, types }: Props) {
                   },
                   t,
                 );
-                const time = format(new Date(it.performed_at), "HH:mm", { locale: localeDaData });
+                const time = format(new Date(it.performed_at), "HH:mm", { locale: localeOfData });
                 return (
                   <li
                     key={it.id}
                     className="flex items-start gap-3 rounded-md border border-border bg-card p-3"
                   >
-                    {/* Marcador por ator (BRIEFING §5): preenchido = humano,
-                        anel = agente, quadrado = sistema. Mesma geometria do
-                        OwnerBadge no card — forma, nunca cor. */}
                     <div
                       className={cn(
                         "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center text-accent",
-                        forma === "filled" && "rounded-full bg-accent-soft",
-                        forma === "ring" && "rounded-full border border-accent bg-surface ring-1 ring-inset ring-accent/40",
-                        // Sistema, automação ou autor não registrado: o mesmo
-                        // tracejado do "Sem responsável" no card.
-                        forma === "dashed" && "rounded-full border border-dashed border-border-strong",
+                        shape === "filled" && "rounded-full bg-accent-soft",
+                        shape === "ring" && "rounded-full border border-accent bg-surface ring-1 ring-inset ring-accent/40",
+                        shape === "dashed" && "rounded-full border border-dashed border-border-strong",
                       )}
                       aria-hidden
                     >
@@ -154,19 +141,17 @@ export function TimelineView({ contactId, types }: Props) {
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-medium">
                           {label}
-                          {quem && (
+                          {who && (
                             <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                              · {quem}
+                              · {who}
                             </span>
                           )}
                         </span>
                         <span className="text-xs text-muted-foreground">{time}</span>
                       </div>
-                      {corpo && (
-                        // `title` dá o texto completo em hover/foco — sem ele o
-                        // truncamento de uma linha só cortava nota sem nenhum …
-                        <p className="mt-1 truncate text-sm text-muted-foreground" title={corpo}>
-                          {corpo}
+                      {body && (
+                        <p className="mt-1 truncate text-sm text-muted-foreground" title={body}>
+                          {body}
                         </p>
                       )}
                     </div>

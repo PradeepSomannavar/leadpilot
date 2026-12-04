@@ -12,16 +12,16 @@ const pool = new pg.Pool({
 beforeAll(() => seedGov());
 afterAll(() => pool.end());
 
-const MODELO_DO_ENDPOINT = "qwen3:14b";
+const TEMPLATE_OF_ENDPOINT = "qwen3:14b";
 
-async function rascunhoCustom(modelo: string, comCredencial = true) {
+async function draftCustom(template: string, withCredential = true) {
   const f = await replyFixture(pool);
   await pool.query("update ai_agents set published_version_id=null where id=$1", [f.agent]);
   await pool.query("delete from ai_agent_versions where agent_id=$1", [f.agent]);
   await pool.query("update channel_sessions set status='WORKING' where id=$1", [f.channel]);
 
   let credential: string | null = null;
-  if (comCredencial) {
+  if (withCredential) {
     credential = randomUUID();
     await pool.query(
       `insert into ai_provider_credentials
@@ -29,7 +29,7 @@ async function rascunhoCustom(modelo: string, comCredencial = true) {
           api_key_last4, validated_at, models_available, base_url)
        values ($1,$2,'custom','Ollama','\\x01'::bytea,'\\x02'::bytea,'\\x03'::bytea,
                '4242', now(), $3, 'https://ollama.example/v1')`,
-      [credential, f.org, [MODELO_DO_ENDPOINT, "llama3.1:8b"]],
+      [credential, f.org, [TEMPLATE_OF_ENDPOINT, "llama3.1:8b"]],
     );
   }
 
@@ -38,12 +38,12 @@ async function rascunhoCustom(modelo: string, comCredencial = true) {
     `insert into ai_agent_versions
        (id,organization_id,agent_id,version_number,system_prompt,provider,model,credential_id,channel_session_id,status)
      values ($1,$2,$3,1,'Atenda quem chegar.','custom',$4,$5,$6,'draft')`,
-    [version, f.org, f.agent, modelo, credential, f.channel],
+    [version, f.org, f.agent, template, credential, f.channel],
   );
   return { ...f, version };
 }
 
-async function estado(agent: string, version: string) {
+async function state(agent: string, version: string) {
   return (
     await pool.query(
       `select a.published_version_id, v.status
@@ -54,24 +54,24 @@ async function estado(agent: string, version: string) {
   ).rows[0] as { published_version_id: string | null; status: string };
 }
 
-it("o modelo que o endpoint devolveu em /models PUBLICA — era o que respondia model_not_found", async () => {
-  const f = await rascunhoCustom(MODELO_DO_ENDPOINT);
-  const publicada = (
+it("the model that the endpoint returned in /models PUBLICA — was the one that responded model_not_found", async () => {
+  const f = await draftCustom(TEMPLATE_OF_ENDPOINT);
+  const published = (
     await pool.query("select * from fn_publish_ai_agent_version($1,$2,$3,false)", [
       f.org,
       f.agent,
       f.version,
     ])
   ).rows[0];
-  expect(publicada.version_id).toBe(f.version);
+  expect(published.version_id).toBe(f.version);
 
-  const depois = await estado(f.agent, f.version);
-  expect(depois.published_version_id).toBe(f.version);
-  expect(depois.status).toBe("published");
+  const after = await state(f.agent, f.version);
+  expect(after.published_version_id).toBe(f.version);
+  expect(after.status).toBe("published");
 });
 
-it("o modelo que o endpoint NÃO devolveu continua recusado, e nada é publicado", async () => {
-  const f = await rascunhoCustom("modelo-que-o-endpoint-nao-tem");
+it("the model that the endpoint did NOT return remains rejected, and nothing is published", async () => {
+  const f = await draftCustom("modelo-que-o-endpoint-nao-tem");
   await expect(
     pool.query("select * from fn_publish_ai_agent_version($1,$2,$3,false)", [
       f.org,
@@ -80,13 +80,13 @@ it("o modelo que o endpoint NÃO devolveu continua recusado, e nada é publicado
     ]),
   ).rejects.toThrow("model_not_found");
 
-  const depois = await estado(f.agent, f.version);
-  expect(depois.published_version_id).toBeNull();
-  expect(depois.status).toBe("draft");
+  const after = await state(f.agent, f.version);
+  expect(after.published_version_id).toBeNull();
+  expect(after.status).toBe("draft");
 });
 
-it("`custom` sem credencial própria é recusado mesmo com a chave de plataforma declarada", async () => {
-  const f = await rascunhoCustom(MODELO_DO_ENDPOINT, false);
+it("`custom` without own credential is refused even with the declared platform key", async () => {
+  const f = await draftCustom(TEMPLATE_OF_ENDPOINT, false);
   await expect(
     pool.query("select * from fn_publish_ai_agent_version($1,$2,$3,true)", [
       f.org,
@@ -94,11 +94,11 @@ it("`custom` sem credencial própria é recusado mesmo com a chave de plataforma
       f.version,
     ]),
   ).rejects.toThrow("model_not_found");
-  expect((await estado(f.agent, f.version)).published_version_id).toBeNull();
+  expect((await state(f.agent, f.version)).published_version_id).toBeNull();
 });
 
-it("o catálogo `ai_models` não ganha linha `custom` — a lista é da empresa, não da instalação", async () => {
-  await rascunhoCustom(MODELO_DO_ENDPOINT);
+it("the `ai_models` catalog does not include a `custom` line — the list belongs to the company, not the installation", async () => {
+  await draftCustom(TEMPLATE_OF_ENDPOINT);
   const n = (
     await pool.query("select count(*)::int as n from ai_models where provider='custom'")
   ).rows[0].n;

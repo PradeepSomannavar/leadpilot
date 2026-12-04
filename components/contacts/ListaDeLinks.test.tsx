@@ -5,10 +5,10 @@ import { linksParaExibir } from "@/lib/leads/links-de-contato";
 
 import { ListaDeLinks } from "./ListaDeLinks";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (texto: string) => texto }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (text: string) => text }));
 
-describe("ListaDeLinks", () => {
-  it("renderiza um link por rede, com href, aba nova e rel seguro", () => {
+describe("Link list", () => {
+  it("Renders one link per network with href, a new tab and safe rel", () => {
     render(
       <ListaDeLinks
         links={[
@@ -29,12 +29,12 @@ describe("ListaDeLinks", () => {
     );
   });
 
-  it("lista vazia não renderiza nada", () => {
+  it("An empty list renders nothing", () => {
     const { container } = render(<ListaDeLinks links={[]} />);
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("⭐ javascript: gravado no custom_fields não vira href (a leitura descarta antes da tela)", () => {
+  it("⭐ javascript: stored in custom_fields never becomes href — reading discards it before rendering", () => {
     const { container } = render(
       <ListaDeLinks links={linksParaExibir({ link_site: "javascript:alert(1)" })} />,
     );
@@ -43,7 +43,7 @@ describe("ListaDeLinks", () => {
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
 
-  it("⭐ defesa própria: mesmo sem a leitura, javascript: não vira link clicável", () => {
+  it("⭐ Self-defense: even without the reader, javascript: never becomes a clickable link", () => {
     render(
       <ListaDeLinks
         links={[
@@ -58,17 +58,17 @@ describe("ListaDeLinks", () => {
     expect(links[0]).toHaveAttribute("href", "https://www.instagram.com/loja");
   });
 
-  it("aoClicarNoLink recebe o clique (é o gancho do card para o stopPropagation)", () => {
-    const aoClicar = vi.fn();
+  it("aoClicarNoLink receives the click — the card hook for stopPropagation", () => {
+    const onClick = vi.fn();
     render(
       <ListaDeLinks
         links={[{ tipo: "site", href: "https://exemplo.com.br/" }]}
-        aoClicarNoLink={aoClicar}
+        aoClicarNoLink={onClick}
       />,
     );
 
     fireEvent.click(screen.getByRole("link", { name: "Open Website" }));
 
-    expect(aoClicar).toHaveBeenCalledTimes(1);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });

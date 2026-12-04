@@ -5,9 +5,9 @@ import * as path from "node:path";
 
 import { EVIDENCE } from "./qa-helpers";
 
-const ANTES = path.join(EVIDENCE, "wave-0-board-antes.png");
-const DEPOIS = path.join(EVIDENCE, "wave-2-board-depois.png");
-const SAIDA = path.join(EVIDENCE, "wave-2-antes-depois.png");
+const BEFORE = path.join(EVIDENCE, "wave-0-board-antes.png");
+const AFTER = path.join(EVIDENCE, "wave-2-board-depois.png");
+const OUTPUT = path.join(EVIDENCE, "wave-2-antes-depois.png");
 
 function dataUri(file: string): string {
   if (!fs.existsSync(file)) throw new Error(`[cenário 8] falta a captura: ${file}`);
@@ -28,11 +28,11 @@ async function main(): Promise<void> {
 <div class="par">
   <figure>
     <figcaption>ANTES — Wave 0 <span>· 5 alturas distintas, 116→154px (38px de variação) · tags no card</span></figcaption>
-    <img src="${dataUri(ANTES)}">
+    <img src="${dataUri(BEFORE)}">
   </figure>
   <figure>
     <figcaption>DEPOIS — Wave 2 <span>· altura constante 144px em 12 cards · tags fora · quem esfriou aparece</span></figcaption>
-    <img src="${dataUri(DEPOIS)}">
+    <img src="${dataUri(AFTER)}">
   </figure>
 </div>`;
 
@@ -42,9 +42,9 @@ async function main(): Promise<void> {
   ).newPage();
   await page.setContent(html);
   await page.waitForLoadState("networkidle").catch(() => null);
-  await page.screenshot({ path: SAIDA, fullPage: true });
+  await page.screenshot({ path: OUTPUT, fullPage: true });
   await browser.close();
-  console.info(`[evidencia] evidence/${path.basename(SAIDA)} — antes/depois lado a lado`);
+  console.info(`[evidencia] evidence/${path.basename(OUTPUT)} — antes/depois lado a lado`);
 }
 
 main().catch((err) => {

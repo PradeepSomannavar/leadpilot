@@ -8,71 +8,71 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { desligarNoPrazo } from "./desligamento-no-prazo";
 
-const RAIZ = path.resolve(__dirname, "../..");
-const MODULO = path.join(__dirname, "desligamento-no-prazo.ts");
-const COMPOSE = path.join(RAIZ, "docker-compose.prod.yml");
-const EXEMPLO_HOSTGATOR = path.join(RAIZ, ".env.hostgator.example");
-const INSTALL_KIT = path.join(RAIZ, "hostgator-setup-kit/install.sh");
-const ENV_DO_WORKER = path.join(RAIZ, "lib/agent-engine/env.ts");
+const ROOT = path.resolve(__dirname, "../..");
+const MODULE = path.join(__dirname, "desligamento-no-prazo.ts");
+const COMPOSE = path.join(ROOT, "docker-compose.prod.yml");
+const EXEMPLO_HOSTGATOR = path.join(ROOT, ".env.hostgator.example");
+const INSTALL_KIT = path.join(ROOT, "hostgator-setup-kit/install.sh");
+const ENV_DO_WORKER = path.join(ROOT, "lib/agent-engine/env.ts");
 const MAIN = path.join(__dirname, "main.ts");
 
 const logMudo = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
-let pasta: string | null = null;
+let folder: string | null = null;
 afterEach(() => {
-  if (pasta) rmSync(pasta, { recursive: true, force: true });
-  pasta = null;
+  if (folder) rmSync(folder, { recursive: true, force: true });
+  folder = null;
 });
 
-const ETAPAS = [
+const STAGES = [
   { nome: "laço preso (o `event_log` numa chamada de rede)", pendurar: "lacos" },
   { nome: "workerLoop (claim iniciado que precisa terminar)", pendurar: "workerLoop" },
   { nome: "pool.end()", pendurar: "pool" },
 ] as const;
 
-describe.each(ETAPAS)("o prazo cobre $nome", ({ pendurar }) => {
-  it("o prazo VENCE e o desligamento fecha dentro dele — a etapa não fica por fora", async () => {
+describe.each(STAGES)("the deadline covers $name", ({ pendurar: hang }) => {
+  it("the deadline expires and the shutdown closes within it — the stage is not left out", async () => {
     const pendurado = new Promise<void>(() => undefined);
-    const prazoMs = 300;
+    const deadlineMs = 300;
     const t0 = Date.now();
-    const fim = await desligarNoPrazo({
-      prazoMs,
+    const end = await desligarNoPrazo({
+      prazoMs: deadlineMs,
       sinal: "SIGTERM",
       emVoo: () => 2,
       aoSinal: () => undefined,
       encerrar: async () => {
-        await Promise.resolve(); // laços fecharam
-        if (pendurar === "lacos") await pendurado;
-        await Promise.resolve(); // workerLoop fechou
-        if (pendurar === "workerLoop") await pendurado;
-        await Promise.resolve(); // drain em voo fechou
-        if (pendurar === "pool") await pendurado;
+        await Promise.resolve();
+        if (hang === "lacos") await pendurado;
+        await Promise.resolve();
+        if (hang === "workerLoop") await pendurado;
+        await Promise.resolve();
+        if (hang === "pool") await pendurado;
       },
       log: logMudo as never,
     });
     const decorrido = Date.now() - t0;
 
     expect(
-      fim,
+      end,
       "o desligamento não fechou no prazo: a etapa pendurada ficou FORA da contagem",
     ).toBe("prazo-estourado");
     expect(
       decorrido,
-      `saiu em ${decorrido} ms com prazo de ${prazoMs} ms — o prazo não governou a etapa`,
-    ).toBeGreaterThanOrEqual(prazoMs - 50);
+      `saiu em ${decorrido} ms com prazo de ${deadlineMs} ms — o prazo não governou a etapa`,
+    ).toBeGreaterThanOrEqual(deadlineMs - 50);
     expect(
       decorrido,
-      `levou ${decorrido} ms para um prazo de ${prazoMs} ms — quem cortou foi outra coisa`,
-    ).toBeLessThan(prazoMs + 1_500);
+      `levou ${decorrido} ms para um prazo de ${deadlineMs} ms — quem cortou foi outra coisa`,
+    ).toBeLessThan(deadlineMs + 1_500);
   }, 15_000);
 });
 
-describe("o prazo é TETO, não piso (#2823)", () => {
-  it("sem etapa pendurada, sai assim que o trabalho termina — não espera o prazo inteiro", async () => {
-    const prazoMs = 5_000;
+describe("the deadline is the CEILING, not the floor (#2823)", () => {
+  it("no hanging stage, leaves as soon as the work is finished — no waiting for the entire deadline", async () => {
+    const deadlineMs = 5_000;
     const t0 = Date.now();
-    const fim = await desligarNoPrazo({
-      prazoMs,
+    const end = await desligarNoPrazo({
+      prazoMs: deadlineMs,
       sinal: "SIGTERM",
       emVoo: () => 1,
       aoSinal: () => undefined,
@@ -83,7 +83,7 @@ describe("o prazo é TETO, não piso (#2823)", () => {
     });
     const decorrido = Date.now() - t0;
 
-    expect(fim).toBe("encerrado");
+    expect(end).toBe("encerrado");
     expect(
       decorrido,
       `levou ${decorrido} ms: o prazo virou piso, e o docker stop paga a espera inteira`,
@@ -91,18 +91,18 @@ describe("o prazo é TETO, não piso (#2823)", () => {
   }, 15_000);
 });
 
-describe("o relógio arma no sinal, não depois (#2823)", () => {
-  it("o efeito síncrono do sinal já roda com o prazo correndo — `aoSinal` pode bloquear sem esticar o total", async () => {
-    const prazoMs = 250;
+describe("the clock starts at the signal, not after (#2823)", () => {
+  it("the synchronous effect of the signal already runs with the deadline running — `aoSinal` can block without stretching the total", async () => {
+    const deadlineMs = 250;
     const t0 = Date.now();
-    const fim = await desligarNoPrazo({
-      prazoMs,
+    const end = await desligarNoPrazo({
+      prazoMs: deadlineMs,
       sinal: "SIGTERM",
       emVoo: () => 0,
       aoSinal: () => {
-        const fimDoBloqueio = Date.now() + 400;
-        while (Date.now() < fimDoBloqueio) {
-          // bloqueio deliberado
+        const endLock = Date.now() + 400;
+        while (Date.now() < endLock) {
+
         }
       },
       encerrar: async () => {
@@ -112,36 +112,36 @@ describe("o relógio arma no sinal, não depois (#2823)", () => {
     });
     const decorrido = Date.now() - t0;
 
-    expect(fim).toBe("prazo-estourado");
+    expect(end).toBe("prazo-estourado");
     expect(
       decorrido,
-      `levou ${decorrido} ms: o relógio armou DEPOIS do efeito do sinal (prazo de ${prazoMs} ms)`,
-    ).toBeLessThan(prazoMs + 400);
+      `levou ${decorrido} ms: o relógio armou DEPOIS do efeito do sinal (prazo de ${deadlineMs} ms)`,
+    ).toBeLessThan(deadlineMs + 400);
   }, 15_000);
 });
 
-interface Ensaio {
+interface DryRun {
   code: number | null;
   signal: NodeJS.Signals | null;
-  /** ms entre o SIGTERM e o exit — o número que a evidência da issue registra. */
+
   ms: number;
   saida: string;
 }
 
-async function ensaioDeSigterm(prazoMs: number, ordemAtual: boolean): Promise<Ensaio> {
-  const cmd = readFileSync(path.join(RAIZ, "Dockerfile.worker"), "utf8")
+async function dryRunOfSigterm(deadlineMs: number, orderCurrent: boolean): Promise<DryRun> {
+  const cmd = readFileSync(path.join(ROOT, "Dockerfile.worker"), "utf8")
     .split("\n")
     .map((l) => l.trim())
     .find((l) => l.startsWith("CMD "));
   if (!cmd) throw new Error("Dockerfile.worker sem linha CMD");
   const launcher = (JSON.parse(cmd.slice("CMD ".length)) as string[]).slice(0, -1);
 
-  pasta = mkdtempSync(path.join(os.tmpdir(), "probe-prazo-2823-"));
-  const probe = path.join(pasta, "probe.ts");
+  folder = mkdtempSync(path.join(os.tmpdir(), "probe-prazo-2823-"));
+  const probe = path.join(folder, "probe.ts");
   writeFileSync(
     probe,
     `
-import { desligarNoPrazo } from ${JSON.stringify(MODULO)};
+import { desligarNoPrazo } from ${JSON.stringify(MODULE)};
 const prazoMs = Number(process.argv[2]);
 const ordemAtual = process.argv[3] === "hoje";
 const log = {
@@ -153,8 +153,8 @@ const log = {
 const lacoPreso = new Promise(() => {});
 process.on("SIGTERM", () => {
   ${
-    ordemAtual
-      ? // O comportamento de HOJE: os laços são aguardados e NENHUM prazo corre.
+    orderCurrent
+      ?
         `void (async () => { await lacoPreso; process.exit(0); })();`
       : `void desligarNoPrazo({
     prazoMs,
@@ -171,93 +171,93 @@ setInterval(() => undefined, 1000);
 `,
   );
 
-  const filho = spawn(
+  const child = spawn(
     launcher[0]!,
-    [...launcher.slice(1), probe, String(prazoMs), ordemAtual ? "hoje" : "atual"],
-    { cwd: RAIZ, stdio: ["ignore", "pipe", "pipe"] as const },
+    [...launcher.slice(1), probe, String(deadlineMs), orderCurrent ? "hoje" : "atual"],
+    { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] as const },
   );
-  let saida = "";
-  filho.stdout.on("data", (d: Buffer) => {
-    saida += d.toString();
+  let output = "";
+  child.stdout.on("data", (d: Buffer) => {
+    output += d.toString();
   });
-  filho.stderr.on("data", (d: Buffer) => {
-    saida += d.toString();
+  child.stderr.on("data", (d: Buffer) => {
+    output += d.toString();
   });
 
   await new Promise<void>((resolve, reject) => {
-    const ver = (): void => {
-      if (saida.includes("pronto")) resolve();
+    const see = (): void => {
+      if (output.includes("pronto")) resolve();
     };
-    filho.stdout.on("data", ver);
-    filho.once("error", reject);
-    filho.once("exit", () => reject(new Error(`o probe morreu antes do handshake: ${saida}`)));
+    child.stdout.on("data", see);
+    child.once("error", reject);
+    child.once("exit", () => reject(new Error(`o probe morreu antes do handshake: ${output}`)));
   });
 
-  return new Promise<Ensaio>((resolve) => {
+  return new Promise<DryRun>((resolve) => {
     const t0 = Date.now();
-    // Quem observa é o "Docker": passado o limite, SIGKILL. Sem isto, o ensaio
-    // do caso de HOJE nunca resolveria — que é exatamente o defeito.
-    const assassino = setTimeout(() => filho.kill("SIGKILL"), prazoMs + 3_000);
-    filho.once("exit", (code, signal) => {
+
+
+    const assassino = setTimeout(() => child.kill("SIGKILL"), deadlineMs + 3_000);
+    child.once("exit", (code, signal) => {
       clearTimeout(assassino);
-      resolve({ code, signal, ms: Date.now() - t0, saida });
+      resolve({ code, signal, ms: Date.now() - t0, saida: output });
     });
-    filho.kill("SIGTERM");
+    child.kill("SIGTERM");
   });
 }
 
-describe("ensaio: SIGTERM com laço preso (#2823)", () => {
-  it("o conserto fecha o desligamento no prazo, com o tempo MEDIDO de SIGTERM ao exit", async () => {
-    const prazoMs = 1_500;
-    const ensaio = await ensaioDeSigterm(prazoMs, false);
-    const medido = /"decorrido_ms":(\d+)/.exec(ensaio.saida)?.[1];
+describe("test: SIGTERM with attached loop (#2823)", () => {
+  it("the repair closes the shutdown on time, with the MEASURED time from SIGTERM to exit", async () => {
+    const deadlineMs = 1_500;
+    const dryRun = await dryRunOfSigterm(deadlineMs, false);
+    const measured = /"decorrido_ms":(\d+)/.exec(dryRun.saida)?.[1];
 
-    // Evidência crua no log da lane — o número vai para evidencias-dk/2823.md.
+
     console.info(
-      `[2823] SIGTERM→exit COM o conserto: ${ensaio.ms} ms ` +
-        `(code=${ensaio.code}, decorrido_ms=${medido}, prazo=${prazoMs})`,
+      `[2823] SIGTERM→exit COM o conserto: ${dryRun.ms} ms ` +
+        `(code=${dryRun.code}, decorrido_ms=${measured}, prazo=${deadlineMs})`,
     );
 
-    expect(ensaio.code, `saiu como ${ensaio.signal ?? ensaio.code}`).toBe(1);
+    expect(dryRun.code, `saiu como ${dryRun.signal ?? dryRun.code}`).toBe(1);
     expect(
-      ensaio.ms,
-      `levou ${ensaio.ms} ms para um prazo de ${prazoMs} ms — o laço preso ficou FORA da contagem`,
-    ).toBeLessThan(prazoMs + 2_500);
+      dryRun.ms,
+      `levou ${dryRun.ms} ms para um prazo de ${deadlineMs} ms — o laço preso ficou FORA da contagem`,
+    ).toBeLessThan(deadlineMs + 2_500);
   }, 30_000);
 
-  it("CONTROLE: com o prazo voltando a começar depois dos laços (hoje), o SIGTERM NÃO fecha no prazo", async () => {
-    const prazoMs = 1_500;
-    const ensaio = await ensaioDeSigterm(prazoMs, true);
+  it("CONTROL: with the deadline starting again after the ties (today), SIGTERM DOES NOT close on time", async () => {
+    const deadlineMs = 1_500;
+    const dryRun = await dryRunOfSigterm(deadlineMs, true);
 
     console.info(
-      `[2823] SIGTERM→exit SEM o conserto (hoje): ${ensaio.ms} ms ` +
-        `(code=${ensaio.code}, signal=${ensaio.signal}) — quem mata é o SIGKILL`,
+      `[2823] SIGTERM→exit SEM o conserto (hoje): ${dryRun.ms} ms ` +
+        `(code=${dryRun.code}, signal=${dryRun.signal}) — quem mata é o SIGKILL`,
     );
 
     expect(
-      ensaio.ms,
-      `o desligamento de HOJE fechou em ${ensaio.ms} ms — se isso aconteceu, o defeito não está reproduzido`,
-    ).toBeGreaterThan(prazoMs + 2_000);
-    expect(ensaio.code, "o processo não pôde escolher o próprio exit: foi morto").toBeNull();
+      dryRun.ms,
+      `o desligamento de HOJE fechou em ${dryRun.ms} ms — se isso aconteceu, o defeito não está reproduzido`,
+    ).toBeGreaterThan(deadlineMs + 2_000);
+    expect(dryRun.code, "o processo não pôde escolher o próprio exit: foi morto").toBeNull();
   }, 30_000);
 });
 
-/** Segundos de `stop_grace_period` do serviço `worker` do compose de produção. */
-function prazoDoKit(): { valor: string; segundos: number } {
-  const linhas = readFileSync(COMPOSE, "utf8").split("\n");
-  const inicio = linhas.findIndex((l) => /^ {2}worker:/.test(l));
-  if (inicio < 0) throw new Error("docker-compose.prod.yml sem serviço `worker`");
-  for (let i = inicio + 1; i < linhas.length; i++) {
-    const linha = linhas[i]!;
-    if (/^ {2}\S/.test(linha) && !/^ {4}/.test(linha)) break; // começou o próximo serviço
-    const m = /^ {4}stop_grace_period:\s*(\S+)/.exec(linha);
+
+function deadlineKit(): { valor: string; segundos: number } {
+  const rows = readFileSync(COMPOSE, "utf8").split("\n");
+  const start = rows.findIndex((l) => /^ {2}worker:/.test(l));
+  if (start < 0) throw new Error("docker-compose.prod.yml sem serviço `worker`");
+  for (let i = start + 1; i < rows.length; i++) {
+    const row = rows[i]!;
+    if (/^ {2}\S/.test(row) && !/^ {4}/.test(row)) break;
+    const m = /^ {4}stop_grace_period:\s*(\S+)/.exec(row);
     if (m) {
-      // `${WORKER_STOP_GRACE_PERIOD:-40s}` → o default interessa: é o valor que
-      // uma instalação sem o .env ajustado recebe.
-      const comDefault = /\$\{[A-Z_0-9]+:-([^}]+)\}/.exec(m[1]!)?.[1] ?? m[1]!;
-      const segundos = /^(\d+)s$/.exec(comDefault)?.[1];
-      if (!segundos) throw new Error(`stop_grace_period ilegível: ${m[1]}`);
-      return { valor: m[1]!, segundos: Number(segundos) };
+
+
+      const withDefault = /\$\{[A-Z_0-9]+:-([^}]+)\}/.exec(m[1]!)?.[1] ?? m[1]!;
+      const seconds = /^(\d+)s$/.exec(withDefault)?.[1];
+      if (!seconds) throw new Error(`stop_grace_period ilegível: ${m[1]}`);
+      return { valor: m[1]!, segundos: Number(seconds) };
     }
   }
   throw new Error(
@@ -266,77 +266,77 @@ function prazoDoKit(): { valor: string; segundos: number } {
   );
 }
 
-function valorDoEnv(caminho: string, chave: string): string {
-  const m = new RegExp(`^${chave}=(.*)$`, "m").exec(readFileSync(caminho, "utf8"));
-  if (!m) throw new Error(`${chave} ausente em ${caminho}`);
+function valueDoEnv(pathLocal: string, key: string): string {
+  const m = new RegExp(`^${key}=(.*)$`, "m").exec(readFileSync(pathLocal, "utf8"));
+  if (!m) throw new Error(`${key} ausente em ${pathLocal}`);
   return m[1]!.trim();
 }
 
-describe("o kit declara `stop_grace_period` coerente com o prazo interno (#2823)", () => {
-  it("o compose define o prazo, e ele é MAIOR que o `SHUTDOWN_GRACE_MS` do worker", () => {
-    const kit = prazoDoKit();
-    const internoDoKit = Number(valorDoEnv(EXEMPLO_HOSTGATOR, "SHUTDOWN_GRACE_MS"));
+describe("the kit declares `stop_grace_period` consistent with the internal deadline (#2823)", () => {
+  it("compose defines the deadline, and it is GREATER than the worker's `SHUTDOWN_GRACE_MS`", () => {
+    const kit = deadlineKit();
+    const internalDoKit = Number(valueDoEnv(EXEMPLO_HOSTGATOR, "SHUTDOWN_GRACE_MS"));
     const bruto = /SHUTDOWN_GRACE_MS:[^,]*default\(([\d_]+)\)/.exec(readFileSync(ENV_DO_WORKER, "utf8"))?.[1];
-    const defaultDoCodigo = Number(bruto?.replace(/_/g, ""));
+    const defaultDoCode = Number(bruto?.replace(/_/g, ""));
 
     console.info(
       `[2823] stop_grace_period=${kit.valor} (${kit.segundos} s) · ` +
-        `SHUTDOWN_GRACE_MS do kit=${internoDoKit} ms · default do worker=${defaultDoCodigo} ms`,
+        `SHUTDOWN_GRACE_MS do kit=${internalDoKit} ms · default do worker=${defaultDoCode} ms`,
     );
 
     expect(
       kit.segundos,
-      `o kit dá ${kit.segundos} s ao docker stop e o worker se dá ${internoDoKit} ms — o SIGKILL chega antes do drain`,
-    ).toBeGreaterThan(internoDoKit / 1_000);
-    // O número do kit e o default do CÓDIGO têm de fechar: um .env que só repete
-    // o default do binário não pode divergir dele.
+      `o kit dá ${kit.segundos} s ao docker stop e o worker se dá ${internalDoKit} ms — o SIGKILL chega antes do drain`,
+    ).toBeGreaterThan(internalDoKit / 1_000);
+
+
     expect(
-      internoDoKit,
+      internalDoKit,
       "o `SHUTDOWN_GRACE_MS` que o kit grava divergiu do default do worker",
-    ).toBe(defaultDoCodigo);
+    ).toBe(defaultDoCode);
     expect(
-      Number(valorDoEnv(EXEMPLO_HOSTGATOR, "WORKER_STOP_GRACE_PERIOD").replace(/s$/, "")),
+      Number(valueDoEnv(EXEMPLO_HOSTGATOR, "WORKER_STOP_GRACE_PERIOD").replace(/s$/, "")),
       "o par do .env do kit não fecha",
     ).toBe(kit.segundos);
   });
 
-  it("o install.sh GRAVA os dois números — chave que ele não escreve se perde no próximo install", () => {
+  it("install.sh RECORDS the two numbers — the key that it does not write is lost in the next install", () => {
     const install = readFileSync(INSTALL_KIT, "utf8");
     expect(install).toMatch(/envq WORKER_STOP_GRACE_PERIOD /);
     expect(install).toMatch(/envq SHUTDOWN_GRACE_MS /);
   });
 });
 
-describe("main.ts liga o prazo no sinal (#2823)", () => {
-  /** O corpo do `shutdown`, do `const shutdown = async` até o `};` que o fecha. */
-  function corpoDoShutdown(): string {
-    const linhas = readFileSync(MAIN, "utf8").split("\n");
-    const inicio = linhas.findIndex((l) => /const shutdown = async/.test(l));
-    if (inicio < 0) throw new Error("main.ts sem `const shutdown = async`");
-    const fim = linhas.findIndex((l, i) => i > inicio && /^ {2}\};$/.test(l));
-    return linhas.slice(inicio, fim + 1).join("\n");
+describe("main.ts turns on the deadline in the signal (#2823)", () => {
+
+  function bodyShutdown(): string {
+    const rows = readFileSync(MAIN, "utf8").split("\n");
+    const start = rows.findIndex((l) => /const shutdown = async/.test(l));
+    if (start < 0) throw new Error("main.ts sem `const shutdown = async`");
+    const end = rows.findIndex((l, i) => i > start && /^ {2}\};$/.test(l));
+    return rows.slice(start, end + 1).join("\n");
   }
 
-  it("não há `await` entre o sinal e a chamada que arma o prazo", () => {
-    const corpo = corpoDoShutdown();
-    const chamada = corpo.indexOf("desligarNoPrazo(");
-    expect(chamada, "o shutdown não usa o módulo do prazo").toBeGreaterThan(-1);
-    const antes = corpo
-      .slice(0, corpo.lastIndexOf("\n", chamada))
+  it("there is no `await` between the signal and the call that sets the deadline", () => {
+    const body = bodyShutdown();
+    const call = body.indexOf("desligarNoPrazo(");
+    expect(call, "o shutdown não usa o módulo do prazo").toBeGreaterThan(-1);
+    const before = body
+      .slice(0, body.lastIndexOf("\n", call))
       .split("\n")
       .filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l))
       .join("\n");
     expect(
-      /\bawait\b/.test(antes),
-      `o shutdown aguarda algo ANTES de o prazo existir — é exatamente o defeito da issue:\n${antes}`,
+      /\bawait\b/.test(before),
+      `o shutdown aguarda algo ANTES de o prazo existir — é exatamente o defeito da issue:\n${before}`,
     ).toBe(false);
   });
 
-  it("os laços, o `workerLoop`, o drain e o `pool.end()` estão DENTRO do prazo", () => {
-    const corpo = corpoDoShutdown();
-    const encerrar = corpo.slice(corpo.indexOf("encerrar:"));
-    for (const etapa of ["Promise.all([", "await workerLoop", "[...inFlight]", "pool.end()"]) {
-      expect(encerrar, `${etapa} fora do que o prazo cobre`).toContain(etapa);
+  it("the loops, the `workerLoop`, the drain and the `pool.end()` are WITHIN the deadline", () => {
+    const body = bodyShutdown();
+    const close = body.slice(body.indexOf("encerrar:"));
+    for (const stage of ["Promise.all([", "await workerLoop", "[...inFlight]", "pool.end()"]) {
+      expect(close, `${stage} fora do que o prazo cobre`).toContain(stage);
     }
   });
 });

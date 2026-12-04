@@ -8,14 +8,8 @@ export interface ChannelRoutingSettings {
   channels: Array<{
     id: string; display_name: string | null; phone_number: string | null; user_ids: string[];
     mode: "legacy_unconfigured" | "restricted" | "restricted_empty";
-    /** Modo próprio do NÚMERO (#2331). null = sem regra própria, herda a organização. */
     distribution_mode: RoutingMode | null;
-    /** Atendente de destino padrão do NÚMERO (#2331). null = sem destino padrão. */
     default_assignee_user_id: string | null;
-    /**
-     * "Esperar a IA qualificar antes de distribuir" (#3966): o prazo máximo, em
-     * minutos. null/ausente = opção desligada, que é o padrão de fábrica.
-     */
     ai_wait_minutes?: number | null;
   }>;
   members: Array<{ id: string; name: string }>;

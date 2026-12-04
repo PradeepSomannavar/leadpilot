@@ -9,8 +9,8 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: 
 import { copiaDoTitular, O_QUE_FICA, SECOES_DA_EQUIPE } from "@/lib/lgpd/copia-do-titular";
 import { collectExportData, type ExportPayload } from "@/lib/lgpd/export-collector";
 
-/** Seções inteiras que não podem sair. */
-const SECOES_PROIBIDAS = ["conversation_notes", "case_chat_messages", "appointment_notices"];
+
+const SECTIONS_PROIBIDAS = ["conversation_notes", "case_chat_messages", "appointment_notices"];
 
 const NOTAS: Array<[string, string]> = [
   ["sales", "notes"],
@@ -20,8 +20,8 @@ const NOTAS: Array<[string, string]> = [
   ["b2b.vinculos", "notes"],
 ];
 
-/** [seção, campo] que não pode sair de nenhuma linha, em país nenhum. */
-const CAMPOS_PROIBIDOS: Array<[string, string]> = [
+
+const FIELDS_PROIBIDOS: Array<[string, string]> = [
   ["activities", "source_module"],
   ["appointments", "google_base_projection"],
   ["appointments", "google_conflict"],
@@ -45,15 +45,15 @@ const CAMPOS_PROIBIDOS: Array<[string, string]> = [
 ];
 
 type Obj = Record<string, unknown>;
-const linhas = (v: unknown): Obj[] =>
+const rows = (v: unknown): Obj[] =>
   Array.isArray(v) ? (v as Obj[]) : v && typeof v === "object" ? [v as Obj] : [];
-const noCaminho = (raiz: Obj, caminho: string): Obj[] => {
-  const [a, b] = caminho.split(".") as [string, string | undefined];
-  return linhas(b === undefined ? raiz[a] : (raiz[a] as Obj | undefined)?.[b]);
+const inPath = (root: Obj, path: string): Obj[] => {
+  const [a, b] = path.split(".") as [string, string | undefined];
+  return rows(b === undefined ? root[a] : (root[a] as Obj | undefined)?.[b]);
 };
 
-/** Um payload com uma linha em cada seção que importa à lista. */
-function payloadCheio(): ExportPayload {
+
+function payloadFull(): ExportPayload {
   return {
     request_id: "FICA-protocolo",
     organization_id: "FICA-org",
@@ -84,7 +84,7 @@ function payloadCheio(): ExportPayload {
       },
     ],
     sales: [{ id: "SEGREDO-v", number: 7, notes: "NOTA-comanda", cancel_reason: "FICA-cancelou" }],
-    // O que a IA digitou ao abrir o caso (`openCase`), para a fila da equipe.
+
     cases: [
       {
         id: "SEGREDO-caso",
@@ -97,7 +97,7 @@ function payloadCheio(): ExportPayload {
         opened_at: "FICA-abriu",
       },
     ],
-    // `assunto` só existe nas demandas da fila antiga, copiado do `title` do caso.
+
     demandas: [
       { id: "SEGREDO-dm", agent_case_id: "SEGREDO-dmc", assunto: "IA-DIGITOU-titulo-do-caso", estado: "FICA-resolvida" },
     ],
@@ -109,12 +109,12 @@ function payloadCheio(): ExportPayload {
         actor_kind: "agent",
         metadata: { destino_mascarado: "SEGREDO-plantao", entrega_id: "SEGREDO-ent" },
       },
-      // `crm_add_case_note` / `crm_close_human_case` (escalacao.ts): ator `agent`,
-      // chamado com token — IA, integração ou pessoa —, texto para o próximo atendente.
+
+
       { kind: "agent_noted", actor_kind: "agent", body: "IA-DIGITOU-nota-do-caso", created_at: "FICA-quando-anotou" },
-      // `provideCaseUpdate`: o que ELE informou.
+
       { kind: "lead_provided", actor_kind: "lead", body: "FICA-o-que-ele-informou" },
-      // `human_replied`: a nota de quem resolveu (human-cases.ts) é texto da equipe.
+
       { id: "SEGREDO-ch", actor_kind: "human", human_action: "FICA-resolved", body: "NOTA-de-quem-resolveu" },
     ],
     honorarios_contratos: [
@@ -127,8 +127,8 @@ function payloadCheio(): ExportPayload {
       { id: "SEGREDO-cfp", campo: "FICA-campo", trecho: "FICA-trecho", motivo_recusa: "NOTA-recusa" },
     ],
     appointment_notices: [{ id: "SEGREDO-an", title: "SEGREDO-aviso-da-central" }],
-    // A narrativa (`body`) repete entre aspas o `content` de quem passou
-    // (`montarBriefingDaPassagem`): se ela ficasse, o texto voltaria por ela.
+
+
     passagens: [
       {
         id: "SEGREDO-pa",
@@ -149,16 +149,16 @@ function payloadCheio(): ExportPayload {
         origem: "ferramenta_do_modelo",
         motivo_codigo: "FICA-motivo-da-ia",
         body: 'SEGREDO-narrativa: Quem passou escreveu: "IA-DIGITOU-por-que"',
-        // O que a IA digitou em `request_human_handoff` (`human-handoff.ts` →
-        // `montarBriefingDaPassagem`): `cliente_quer` → title, `o_que_tentei` → tentativas.
+
+
         title: "IA-DIGITOU-cliente-quer",
         content: "IA-DIGITOU-por-que",
         tentativas: [{ o_que: "IA-DIGITOU-o-que-tentei", desfecho: "IA-DIGITOU-desfecho" }],
         notes: "FICA-palavras-dele-na-passagem-da-ia",
       },
       {
-        // `crm_request_human_handoff` por token: a linha não diz se quem chamou é
-        // IA, integração ou pessoa — então sai como da IA, também em Portugal.
+
+
         origem: "mcp_externo",
         motivo_codigo: "FICA-motivo-do-mcp",
         body: "SEGREDO-narrativa-do-mcp",
@@ -231,67 +231,67 @@ function payloadCheio(): ExportPayload {
   } as unknown as ExportPayload;
 }
 
-const PAISES = ["BR", "PT"] as const;
+const COUNTRIES = ["BR", "PT"] as const;
 
-describe("o arquivo do titular (data.json)", () => {
-  it.each(PAISES)("%s: não leva nenhuma seção nem campo da lista proibida", (pais) => {
-    const copia = copiaDoTitular(payloadCheio(), pais);
-    for (const secao of SECOES_PROIBIDAS.filter((s) => pais === "BR" || s !== "conversation_notes"))
-      expect(copia, secao).not.toHaveProperty(secao);
-    for (const [secao, campo] of CAMPOS_PROIBIDOS) {
-      const ls = noCaminho(copia, secao);
-      expect(ls.length, `${secao}: a seção sumiu do teste`).toBeGreaterThan(0);
-      for (const l of ls) expect(l, `${secao}.${campo}`).not.toHaveProperty(campo);
+describe("the holder file (data.json)", () => {
+  it.each(COUNTRIES)("%s: does not include any section or field from the prohibited list", (country) => {
+    const copy = copiaDoTitular(payloadFull(), country);
+    for (const section of SECTIONS_PROIBIDAS.filter((s) => country === "BR" || s !== "conversation_notes"))
+      expect(copy, section).not.toHaveProperty(section);
+    for (const [section, field] of FIELDS_PROIBIDOS) {
+      const ls = inPath(copy, section);
+      expect(ls.length, `${section}: a seção sumiu do teste`).toBeGreaterThan(0);
+      for (const l of ls) expect(l, `${section}.${field}`).not.toHaveProperty(field);
     }
   });
 
-  it.each(PAISES)("%s: não leva chave de banco de linha nenhuma — e nada marcado SEGREDO, em lugar nenhum", (pais) => {
-    const copia = copiaDoTitular(payloadCheio(), pais);
-    const secoes = Object.entries(copia).flatMap(([k, v]) =>
-      k === "b2b" ? Object.values(v as Obj).flatMap(linhas) : linhas(v),
+  it.each(COUNTRIES)("%s: does not have any bank key — and nothing marked SECRET, anywhere", (country) => {
+    const copy = copiaDoTitular(payloadFull(), country);
+    const sections = Object.entries(copy).flatMap(([k, v]) =>
+      k === "b2b" ? Object.values(v as Obj).flatMap(rows) : rows(v),
     );
-    for (const l of secoes)
-      for (const campo of Object.keys(l))
-        expect(campo === "id" || (campo.endsWith("_id") && campo !== "external_id"), campo).toBe(false);
-    expect(JSON.stringify(copia).match(/SEGREDO[^"]*/g) ?? []).toEqual([]);
+    for (const l of sections)
+      for (const field of Object.keys(l))
+        expect(field === "id" || (field.endsWith("_id") && field !== "external_id"), field).toBe(false);
+    expect(JSON.stringify(copy).match(/SEGREDO[^"]*/g) ?? []).toEqual([]);
   });
 
-  it.each(PAISES)("%s: leva o que é do titular, inclusive chave dentro de um jsonb dele", (pais) => {
-    const tudo = JSON.stringify(payloadCheio());
-    const copia = JSON.stringify(copiaDoTitular(payloadCheio(), pais));
-    const fica = tudo.match(/FICA-[a-z_-]+/g)!;
-    expect(fica.length).toBeGreaterThan(20);
-    for (const marca of fica) expect(copia, marca).toContain(marca);
+  it.each(COUNTRIES)("%s: takes what belongs to the holder, including the key within his jsonb", (country) => {
+    const everything = JSON.stringify(payloadFull());
+    const copy = JSON.stringify(copiaDoTitular(payloadFull(), country));
+    const stays = everything.match(/FICA-[a-z_-]+/g)!;
+    expect(stays.length).toBeGreaterThan(20);
+    for (const brand of stays) expect(copy, brand).toContain(brand);
   });
 
-  it.each(PAISES)("%s: não altera o payload de onde o PDF é desenhado", (pais) => {
-    const data = payloadCheio();
-    const antes = structuredClone(data);
-    copiaDoTitular(data, pais);
-    expect(data).toEqual(antes);
+  it.each(COUNTRIES)("%s: does not change the payload from which the PDF is drawn", (country) => {
+    const data = payloadFull();
+    const before = structuredClone(data);
+    copiaDoTitular(data, country);
+    expect(data).toEqual(before);
   });
 
-  it("o worker sobe a cópia do país da organização, desenha o PDF do payload e assina o link para todo país", () => {
-    const fonte = readFileSync(join(__dirname, "..", "..", "workers", "lgpd-export-worker.ts"), "utf8");
-    // `perfil.codigo`: o MESMO perfil lido uma vez e passado ao coletor e ao e-mail.
-    expect(fonte).toContain("partesDoArquivoDoTitular(data, perfil.codigo)");
-    expect(fonte).toContain("renderLgpdPdf(data,");
-    expect(fonte).toContain(".createSignedUrl(jsonPath, expiresInSec)");
-    // O link do arquivo era pedido só fora do Brasil; o país não pode voltar a decidir isso.
-    expect(fonte).not.toContain("PAIS_PADRAO");
-    // #2576: o arquivo sai em STREAM. A cópia serializada inteira e o Buffer do
-    // arquivo inteiro são o defeito — não podem voltar a aparecer aqui.
-    expect(fonte).not.toContain("JSON.stringify(copiaDoTitular(");
-    expect(fonte).not.toContain("Buffer.from(JSON.stringify(");
+  it("the worker uploads a copy of the organization's country, draws the PDF of the payload and signs the link for the entire country", () => {
+    const source = readFileSync(join(__dirname, "..", "..", "workers", "lgpd-export-worker.ts"), "utf8");
+
+    expect(source).toContain("partesDoArquivoDoTitular(data, perfil.codigo)");
+    expect(source).toContain("renderLgpdPdf(data,");
+    expect(source).toContain(".createSignedUrl(jsonPath, expiresInSec)");
+
+    expect(source).not.toContain("PAIS_PADRAO");
+
+
+    expect(source).not.toContain("JSON.stringify(copiaDoTitular(");
+    expect(source).not.toContain("Buffer.from(JSON.stringify(");
   });
 });
 
-describe("doc 110 — as três respostas do dono", () => {
-  it.each(PAISES)(
-    "1A (%s): das ações da IA ficam o nome e quando rodou; nada do que ela digitou",
-    (pais) => {
-      const copia = copiaDoTitular(payloadCheio(), pais);
-      const [run] = linhas(copia.ai_agent_runs);
+describe("doc 110 — the owner's three responses", () => {
+  it.each(COUNTRIES)(
+    "1A (%s): the name of the AI actions and when it ran; nothing she typed",
+    (country) => {
+      const copy = copiaDoTitular(payloadFull(), country);
+      const [run] = rows(copy.ai_agent_runs);
       expect(run).toEqual({
         created_at: "FICA-quando-a-ia-rodou",
         tool_calls: [
@@ -308,90 +308,90 @@ describe("doc 110 — as três respostas do dono", () => {
     },
   );
 
-  it("3A: no Brasil nenhuma das seis notas da equipe sobre ele sai (doc 103)", () => {
-    const copia = copiaDoTitular(payloadCheio(), "BR");
-    expect(copia).not.toHaveProperty("conversation_notes");
-    for (const [secao, campo] of NOTAS)
-      for (const l of noCaminho(copia, secao)) expect(l, `${secao}.${campo}`).not.toHaveProperty(campo);
-    expect(JSON.stringify(copia).match(/NOTA-[a-z-]+/g) ?? []).toEqual([]);
+  it("3A: in Brazil none of the team's six notes about him come out (doc 103)", () => {
+    const copy = copiaDoTitular(payloadFull(), "BR");
+    expect(copy).not.toHaveProperty("conversation_notes");
+    for (const [section, field] of NOTAS)
+      for (const l of inPath(copy, section)) expect(l, `${section}.${field}`).not.toHaveProperty(field);
+    expect(JSON.stringify(copy).match(/NOTA-[a-z-]+/g) ?? []).toEqual([]);
   });
 
-  it("3A: em Portugal as seis notas saem com o texto e a data, sem o nome de quem escreveu nem o anexo", () => {
-    const copia = copiaDoTitular(payloadCheio(), "PT");
-    const texto = JSON.stringify(copia);
-    for (const nota of JSON.stringify(payloadCheio()).match(/NOTA-[a-z-]+/g)!) expect(texto, nota).toContain(nota);
-    expect(copia.conversation_notes).toEqual([{ body: "NOTA-nota-interna", created_at: "NOTA-data-da-nota" }]);
-    for (const [secao, campo] of NOTAS)
-      expect(noCaminho(copia, secao).some((l) => campo in l), `${secao}.${campo}`).toBe(true);
-    // O nome do funcionário e o caminho do anexo: o art. 15.º, n.º 4 protege OUTRAS pessoas.
-    expect(texto).not.toContain("SEGREDO-funcionario");
-    expect(texto).not.toContain("SEGREDO-caminho-do-anexo");
+  it("3A: in Portugal, the six notes come out with the text and date, without the name of the person who wrote it or the attachment", () => {
+    const copy = copiaDoTitular(payloadFull(), "PT");
+    const text = JSON.stringify(copy);
+    for (const note of JSON.stringify(payloadFull()).match(/NOTA-[a-z-]+/g)!) expect(text, note).toContain(note);
+    expect(copy.conversation_notes).toEqual([{ body: "NOTA-nota-interna", created_at: "NOTA-data-da-nota" }]);
+    for (const [section, field] of NOTAS)
+      expect(inPath(copy, section).some((l) => field in l), `${section}.${field}`).toBe(true);
+
+    expect(text).not.toContain("SEGREDO-funcionario");
+    expect(text).not.toContain("SEGREDO-caminho-do-anexo");
   });
 
-  it.each(PAISES)(
-    "1A (%s): o `por_que` que a IA escreveu ao chamar um atendente não volta pela passagem, nem pela narrativa",
-    (pais) => {
-      const copia = copiaDoTitular(payloadCheio(), pais);
-      const passagens = linhas(copia.passagens);
-      expect(passagens[1]).toEqual({
+  it.each(COUNTRIES)(
+    "1A (%s): the `por_que` that the AI wrote when calling an attendant does not return through the passage, nor through the narrative",
+    (country) => {
+      const copy = copiaDoTitular(payloadFull(), country);
+      const passages = rows(copy.passagens);
+      expect(passages[1]).toEqual({
         motivo_codigo: "FICA-motivo-da-ia",
         notes: "FICA-palavras-dele-na-passagem-da-ia",
       });
-      expect(passagens[2]).toEqual({ motivo_codigo: "FICA-motivo-do-mcp" });
-      for (const p of passagens) expect(p).not.toHaveProperty("body");
-      expect(JSON.stringify(copia).match(/IA-DIGITOU[^"]*/g) ?? []).toEqual([]);
+      expect(passages[2]).toEqual({ motivo_codigo: "FICA-motivo-do-mcp" });
+      for (const p of passages) expect(p).not.toHaveProperty("body");
+      expect(JSON.stringify(copy).match(/IA-DIGITOU[^"]*/g) ?? []).toEqual([]);
     },
   );
 
-  it.each(PAISES)(
-    "1A (%s): na passagem que a IA não digitou, o pedido em uma linha fica",
-    (pais) => {
-      const [escalado] = linhas(copiaDoTitular(payloadCheio(), pais).passagens);
+  it.each(COUNTRIES)(
+    "1A (%s): in the passage that the AI did not type, the order in one line is",
+    (country) => {
+      const [escalado] = rows(copiaDoTitular(payloadFull(), country).passagens);
       expect(escalado).toMatchObject({ title: "FICA-o-que-ele-quer", tentativas: ["FICA-tentativa"] });
     },
   );
 
-  it.each(PAISES)(
-    "1A (%s): o que a IA digitou no caso — ao abrir, na nota, no encerramento — não volta; o que ele informou fica",
-    (pais) => {
-      const copia = copiaDoTitular(payloadCheio(), pais);
-      expect(linhas(copia.cases)).toEqual([{ status: "FICA-resolved", source: "FICA-agent", opened_at: "FICA-abriu" }]);
-      expect(linhas(copia.demandas)).toEqual([{ estado: "FICA-resolvida" }]);
-      const eventos = linhas(copia.case_events);
-      expect(eventos[1]).toEqual({ kind: "agent_noted", actor_kind: "agent", created_at: "FICA-quando-anotou" });
-      expect(eventos[2]).toEqual({ kind: "lead_provided", actor_kind: "lead", body: "FICA-o-que-ele-informou" });
-      expect(JSON.stringify(copia).match(/IA-DIGITOU[^"]*/g) ?? []).toEqual([]);
+  it.each(COUNTRIES)(
+    "1A (%s): what the AI typed in the case — when opening, in the note, at closing — does not come back; what he reported remains",
+    (country) => {
+      const copy = copiaDoTitular(payloadFull(), country);
+      expect(rows(copy.cases)).toEqual([{ status: "FICA-resolved", source: "FICA-agent", opened_at: "FICA-abriu" }]);
+      expect(rows(copy.demandas)).toEqual([{ estado: "FICA-resolvida" }]);
+      const events = rows(copy.case_events);
+      expect(events[1]).toEqual({ kind: "agent_noted", actor_kind: "agent", created_at: "FICA-quando-anotou" });
+      expect(events[2]).toEqual({ kind: "lead_provided", actor_kind: "lead", body: "FICA-o-que-ele-informou" });
+      expect(JSON.stringify(copy).match(/IA-DIGITOU[^"]*/g) ?? []).toEqual([]);
     },
   );
 
-  it("3A: um país sem decisão segue o Brasil, não Portugal", () => {
-    expect(copiaDoTitular(payloadCheio(), "XI")).toEqual(copiaDoTitular(payloadCheio(), "BR"));
+  it("3A: a country without a decision follows Brazil, not Portugal", () => {
+    expect(copiaDoTitular(payloadFull(), "XI")).toEqual(copiaDoTitular(payloadFull(), "BR"));
   });
 });
 
 const ORG = "org-a";
-const OUTRA_ORG = "org-b";
-const CONTATO = "contato-a";
-const OUTRO_CONTATO = "contato-b";
+const OTHER_ORG = "org-b";
+const CONTACT = "contato-a";
+const OTHER_CONTACT = "contato-b";
 
 type Row = Record<string, unknown>;
-let banco: Record<string, Row[]>;
+let database: Record<string, Row[]>;
 
-/** Banco falso que aplica `eq`/`in` como o Postgres; método que não conhece não filtra. */
-function consulta(tabela: string): unknown {
+
+function query(table: string): unknown {
   const eqs: [string, unknown][] = [];
   const ins: [string, unknown[]][] = [];
-  let colunas = "";
-  let faixa: [number, number] = [0, Number.MAX_SAFE_INTEGER];
-  const executar = async () => {
-    const data = (banco[tabela] ?? [])
+  let columns = "";
+  let range: [number, number] = [0, Number.MAX_SAFE_INTEGER];
+  const runLocal = async () => {
+    const data = (database[table] ?? [])
       .filter((r) => eqs.every(([k, v]) => r[k] === v))
       .filter((r) => ins.every(([k, vs]) => vs.includes(r[k])))
-      .slice(faixa[0], faixa[1] + 1)
+      .slice(range[0], range[1] + 1)
       .map((r) =>
-        colunas.includes("*") || colunas === ""
+        columns.includes("*") || columns === ""
           ? r
-          : Object.fromEntries(colunas.split(",").map((c) => c.trim()).map((c) => [c, r[c]])),
+          : Object.fromEntries(columns.split(",").map((c) => c.trim()).map((c) => [c, r[c]])),
       );
     return { data, error: null, count: data.length };
   };
@@ -400,15 +400,15 @@ function consulta(tabela: string): unknown {
     {
       get(_, prop) {
         if (prop === "then")
-          return (ok: (v: unknown) => unknown, erro: (e: unknown) => unknown) => executar().then(ok, erro);
+          return (ok: (v: unknown) => unknown, error: (e: unknown) => unknown) => runLocal().then(ok, error);
         if (prop === "maybeSingle" || prop === "single")
           return async () => {
-            const r = await executar();
+            const r = await runLocal();
             return { ...r, data: r.data[0] ?? null };
           };
         if (prop === "select")
           return (c: string) => {
-            colunas = c;
+            columns = c;
             return q;
           };
         if (prop === "eq")
@@ -423,12 +423,12 @@ function consulta(tabela: string): unknown {
           };
         if (prop === "limit")
           return (n: number) => {
-            faixa = [faixa[0], faixa[0] + n - 1];
+            range = [range[0], range[0] + n - 1];
             return q;
           };
         if (prop === "range")
-          return (de: number, ate: number) => {
-            faixa = [de, ate];
+          return (ofValue: number, until: number) => {
+            range = [ofValue, until];
             return q;
           };
         return () => q;
@@ -438,98 +438,98 @@ function consulta(tabela: string): unknown {
   return q;
 }
 
-const linha = (dono: { org: string; contato: string }, extra: Row): Row => ({
-  organization_id: dono.org,
-  contact_id: dono.contato,
+const row = (owner: { org: string; contato: string }, extra: Row): Row => ({
+  organization_id: owner.org,
+  contact_id: owner.contato,
   created_at: "2026-10-01T00:00:00Z",
   ...extra,
 });
 
 beforeEach(() => {
-  const meu = { org: ORG, contato: CONTATO };
-  const doVizinho = { org: ORG, contato: OUTRO_CONTATO };
-  const daOutraOrg = { org: OUTRA_ORG, contato: CONTATO };
-  banco = {
+  const my = { org: ORG, contato: CONTACT };
+  const doNeighbor = { org: ORG, contato: OTHER_CONTACT };
+  const ofOtherOrg = { org: OTHER_ORG, contato: CONTACT };
+  database = {
     organizations: [{ id: ORG, legal_name: "Empresa A", display_name: "A", dpo_email: null }],
     contacts: [
-      { id: CONTATO, organization_id: ORG, name: "MEU-nome", created_at: "2026-01-01T00:00:00Z" },
-      { id: CONTATO, organization_id: OUTRA_ORG, name: "OUTRA-ORG-nome", created_at: "2026-01-01T00:00:00Z" },
+      { id: CONTACT, organization_id: ORG, name: "MEU-nome", created_at: "2026-01-01T00:00:00Z" },
+      { id: CONTACT, organization_id: OTHER_ORG, name: "OUTRA-ORG-nome", created_at: "2026-01-01T00:00:00Z" },
     ],
     conversations: [
-      linha(meu, { id: "conv-meu", status: "open", channel: "whatsapp" }),
-      linha(doVizinho, { id: "conv-vizinho", status: "open", channel: "whatsapp" }),
-      linha(daOutraOrg, { id: "conv-outra-org", status: "open", channel: "whatsapp" }),
+      row(my, { id: "conv-meu", status: "open", channel: "whatsapp" }),
+      row(doNeighbor, { id: "conv-vizinho", status: "open", channel: "whatsapp" }),
+      row(ofOtherOrg, { id: "conv-outra-org", status: "open", channel: "whatsapp" }),
     ],
     messages: [
-      linha(meu, { id: "m1", conversation_id: "conv-meu", body: "MEU-mensagem", direction: "in" }),
-      linha(doVizinho, { id: "m2", conversation_id: "conv-vizinho", body: "VIZINHO-mensagem", direction: "in" }),
-      linha(daOutraOrg, { id: "m3", conversation_id: "conv-outra-org", body: "OUTRA-ORG-mensagem", direction: "in" }),
+      row(my, { id: "m1", conversation_id: "conv-meu", body: "MEU-mensagem", direction: "in" }),
+      row(doNeighbor, { id: "m2", conversation_id: "conv-vizinho", body: "VIZINHO-mensagem", direction: "in" }),
+      row(ofOtherOrg, { id: "m3", conversation_id: "conv-outra-org", body: "OUTRA-ORG-mensagem", direction: "in" }),
     ],
     crm_leads: [
-      linha(meu, { id: "l1", title: "MEU-lead" }),
-      linha(doVizinho, { id: "l2", title: "VIZINHO-lead" }),
-      linha(daOutraOrg, { id: "l3", title: "OUTRA-ORG-lead" }),
+      row(my, { id: "l1", title: "MEU-lead" }),
+      row(doNeighbor, { id: "l2", title: "VIZINHO-lead" }),
+      row(ofOtherOrg, { id: "l3", title: "OUTRA-ORG-lead" }),
     ],
     lead_notes: [
-      linha(meu, { id: "n1", headline: "MEU-memoria", body: "MEU-memoria-corpo" }),
-      linha(doVizinho, { id: "n2", headline: "VIZINHO-memoria", body: "x" }),
-      linha(daOutraOrg, { id: "n3", headline: "OUTRA-ORG-memoria", body: "x" }),
+      row(my, { id: "n1", headline: "MEU-memoria", body: "MEU-memoria-corpo" }),
+      row(doNeighbor, { id: "n2", headline: "VIZINHO-memoria", body: "x" }),
+      row(ofOtherOrg, { id: "n3", headline: "OUTRA-ORG-memoria", body: "x" }),
     ],
   };
-  mock.admin.mockReturnValue({ from: consulta, rpc: async () => ({ data: null, error: null }) });
+  mock.admin.mockReturnValue({ from: query, rpc: async () => ({ data: null, error: null }) });
 });
 
-describe("isolamento do arquivo do titular", () => {
-  it("leva o que é dele e nada de outro contato nem de outra organização", async () => {
+describe("isolation of the holder's file", () => {
+  it("takes what is his and nothing from any other contact or organization", async () => {
     const data = await collectExportData({
       organizationId: ORG,
       requestId: "pedido-1",
-      contactId: CONTATO,
+      contactId: CONTACT,
       externalCustomerId: null,
       pais: "BR",
     });
-    const arquivo = JSON.stringify(copiaDoTitular(data, "BR"));
-    for (const meu of ["MEU-nome", "MEU-mensagem", "MEU-lead", "MEU-memoria"]) expect(arquivo, meu).toContain(meu);
-    expect(arquivo.match(/(VIZINHO|OUTRA-ORG)-[a-z-]+/g) ?? []).toEqual([]);
+    const file = JSON.stringify(copiaDoTitular(data, "BR"));
+    for (const my of ["MEU-nome", "MEU-mensagem", "MEU-lead", "MEU-memoria"]) expect(file, my).toContain(my);
+    expect(file.match(/(VIZINHO|OUTRA-ORG)-[a-z-]+/g) ?? []).toEqual([]);
   });
 
-  it("2A: no Brasil o arquivo leva TODAS as mensagens dele e a lista das seções no limite", async () => {
-    // 1.234 mensagens: passa do recorte de 100 e de duas páginas de 500.
-    const minhas = Array.from({ length: 1234 }, (_, i) =>
-      linha({ org: ORG, contato: CONTATO }, { id: `mm${i}`, conversation_id: "conv-meu", body: `MEU-${i}` }),
+  it("2A: in Brazil the file contains ALL its messages and the list of sections at the limit", async () => {
+
+    const myLocal = Array.from({ length: 1234 }, (_, i) =>
+      row({ org: ORG, contato: CONTACT }, { id: `mm${i}`, conversation_id: "conv-meu", body: `MEU-${i}` }),
     );
-    banco.messages = [...(banco.messages ?? []), ...minhas];
+    database.messages = [...(database.messages ?? []), ...myLocal];
     const data = await collectExportData({
       organizationId: ORG,
       requestId: "pedido-1",
-      contactId: CONTATO,
+      contactId: CONTACT,
       externalCustomerId: null,
       pais: "BR",
     });
-    const copia = copiaDoTitular(data, "BR");
-    expect(copia.messages_recent, "a amostra do PDF não muda").toHaveLength(100);
-    const corpos = linhas(copia.messages_completas).map((m) => m.body);
+    const copy = copiaDoTitular(data, "BR");
+    expect(copy.messages_recent, "a amostra do PDF não muda").toHaveLength(100);
+    const corpos = rows(copy.messages_completas).map((m) => m.body);
     expect(corpos, "o recorte de 100 voltou").toHaveLength(1235);
     expect(corpos).toContain("MEU-mensagem");
     expect(corpos).toContain("MEU-1233");
     expect(corpos.filter((b) => /VIZINHO|OUTRA-ORG/.test(String(b)))).toEqual([]);
-    expect(copia.secoes_no_limite, "o aviso das seções no limite").toEqual([]);
+    expect(copy.secoes_no_limite, "o aviso das seções no limite").toEqual([]);
   });
 
-  it("toda seção que o coletor devolve foi decidida: vai ao titular ou sai, com o motivo", async () => {
+  it("every section that the collector returns has been decided: it goes to the holder or leaves, with the reason", async () => {
     const data = await collectExportData({
       organizationId: ORG,
       requestId: "pedido-1",
-      contactId: CONTATO,
+      contactId: CONTACT,
       externalCustomerId: null,
       pais: "PT",
     });
-    const decididas = new Set([...Object.keys(O_QUE_FICA), ...Object.keys(SECOES_DA_EQUIPE)]);
-    const cheio = JSON.parse(
+    const decided = new Set([...Object.keys(O_QUE_FICA), ...Object.keys(SECOES_DA_EQUIPE)]);
+    const full = JSON.parse(
       readFileSync(join(__dirname, "..", "fixtures", "lgpd-brasil-antes-do-doc88", "data-cheio.json"), "utf8"),
     ) as Obj;
-    const secoes = new Set([...Object.keys(data), ...Object.keys(cheio), ...Object.keys(payloadCheio())]);
-    expect(secoes.size).toBeGreaterThan(40);
-    expect([...secoes].filter((s) => !decididas.has(s))).toEqual([]);
+    const sections = new Set([...Object.keys(data), ...Object.keys(full), ...Object.keys(payloadFull())]);
+    expect(sections.size).toBeGreaterThan(40);
+    expect([...sections].filter((s) => !decided.has(s))).toEqual([]);
   });
 });

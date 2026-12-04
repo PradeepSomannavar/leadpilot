@@ -1,51 +1,42 @@
-/**
- * Feriados nacionais de Portugal — CALCULADOS, não listados à mão.
- * Usados pelo cálculo do prazo do RGPD para saltar dias não úteis.
- */
+
 
 import { diaEmTornoDaPascoa } from "./pascoa";
 
-/** Primeiro ano coberto pelo calendário gerado. */
+
 export const PRIMEIRO_ANO_COBERTO = 2000;
 
-/**
- * Último ano coberto. O teste `perfil-portugal` exige que ele alcance o ano
- * atual + 2; quando a data chegar perto, o vermelho é o pedido de estender.
- */
+
 export const ULTIMO_ANO_COBERTO = 2100;
 
-/** Feriados fixos — mesma data em todo ano (`MM-DD`). */
+
 const FIXED_DATES = [
-  "01-01", // Ano Novo
-  "04-25", // Dia da Liberdade (25 de Abril)
-  "05-01", // Dia do Trabalhador
-  "06-10", // Dia de Portugal, de Camões e das Comunidades Portuguesas
-  "08-15", // Assunção de Nossa Senhora
-  "10-05", // Implantação da República
-  "11-01", // Dia de Todos os Santos
-  "12-01", // Restauração da Independência
-  "12-08", // Imaculada Conceição
-  "12-25", // Natal
+  "01-01",
+  "04-25",
+  "05-01",
+  "06-10",
+  "08-15",
+  "10-05",
+  "11-01",
+  "12-01",
+  "12-08",
+  "12-25",
 ];
 
-/**
- * Os doze feriados obrigatórios de um ano: os dez fixos, a Sexta-feira Santa
- * (Páscoa − 2) e o Corpo de Deus (Páscoa + 60).
- */
-export function feriadosDePortugalDoAno(ano: number): string[] {
+
+export function feriadosDePortugalDoAno(year: number): string[] {
   return [
-    ...FIXED_DATES.map((md) => `${ano}-${md}`),
-    diaEmTornoDaPascoa(ano, -2), // Sexta-feira Santa
-    diaEmTornoDaPascoa(ano, 60), // Corpo de Deus
+    ...FIXED_DATES.map((md) => `${year}-${md}`),
+    diaEmTornoDaPascoa(year, -2),
+    diaEmTornoDaPascoa(year, 60),
   ];
 }
 
 export const HOLIDAYS_PT_ISO: string[] = (() => {
-  const lista: string[] = [];
-  for (let ano = PRIMEIRO_ANO_COBERTO; ano <= ULTIMO_ANO_COBERTO; ano++) {
-    lista.push(...feriadosDePortugalDoAno(ano));
+  const list: string[] = [];
+  for (let year = PRIMEIRO_ANO_COBERTO; year <= ULTIMO_ANO_COBERTO; year++) {
+    list.push(...feriadosDePortugalDoAno(year));
   }
-  return lista;
+  return list;
 })();
 
 const _holidaySet = new Set(HOLIDAYS_PT_ISO);

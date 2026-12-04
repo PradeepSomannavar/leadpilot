@@ -24,22 +24,22 @@ const pool = new pg.Pool({
 });
 const db = pgComoSupabase(pool);
 
-const ORG_A = "c11e0000-0000-4000-8000-000000000001";
+const ORG = "c11e0000-0000-4000-8000-000000000001";
 const ORG_B = "c11e0000-0000-4000-8000-000000000002";
 const ORG_C = "c11e0000-0000-4000-8000-000000000003";
 const ORG_D = "c11e0000-0000-4000-8000-000000000004";
 const ORG_E = "c11e0000-0000-4000-8000-000000000005";
-/** Só para a corrida entre ligar a regra e marcar um horário (I28). */
+
 const ORG_F = "c11e0000-0000-4000-8000-000000000006";
-/** Só para a corrida entre ligar a regra e juntar contatos (I32). */
+
 const ORG_G = "c11e0000-0000-4000-8000-000000000007";
-/** Só para a corrida entre ligar a regra e um INSERT que já travou o contato pela FK (I33). */
+
 const ORG_H = "c11e0000-0000-4000-8000-000000000008";
-/** Só para a agenda em que NADA conta — o quarto número do corpo (I38). */
+
 const ORG_I = "c11e0000-0000-4000-8000-000000000009";
 
-const ADMIN_A = "c11e1111-0000-4000-8000-000000000001";
-const AGENT_A = "c11e1111-0000-4000-8000-000000000002";
+const ADMIN = "c11e1111-0000-4000-8000-000000000001";
+const AGENT = "c11e1111-0000-4000-8000-000000000002";
 const ADMIN_B = "c11e1111-0000-4000-8000-000000000003";
 const ADMIN_C = "c11e1111-0000-4000-8000-000000000004";
 const ADMIN_D = "c11e1111-0000-4000-8000-000000000005";
@@ -47,58 +47,58 @@ const MANAGER_D = "c11e1111-0000-4000-8000-000000000006";
 const AGENT_D = "c11e1111-0000-4000-8000-000000000007";
 const VIEWER_D = "c11e1111-0000-4000-8000-000000000008";
 const ADMIN_E = "c11e1111-0000-4000-8000-000000000009";
-/** Operador de plataforma que é TAMBÉM admin da D: isola a guarda de suporte da de papel. */
-const SUPORTE_D = "c11e1111-0000-4000-8000-00000000000a";
+
+const SUPPORT_D = "c11e1111-0000-4000-8000-00000000000a";
 const ADMIN_F = "c11e1111-0000-4000-8000-00000000000b";
-const MANAGER_A = "c11e1111-0000-4000-8000-00000000000c";
+const MANAGER = "c11e1111-0000-4000-8000-00000000000c";
 const ADMIN_G = "c11e1111-0000-4000-8000-00000000000d";
 const MANAGER_G = "c11e1111-0000-4000-8000-00000000000e";
 const ADMIN_H = "c11e1111-0000-4000-8000-00000000000f";
-/** O papel mais fraco DENTRO da A, para a guarda das três colunas (I36). */
-const VIEWER_A = "c11e1111-0000-4000-8000-000000000010";
+
+const VIEWER = "c11e1111-0000-4000-8000-000000000010";
 const ADMIN_I = "c11e1111-0000-4000-8000-000000000011";
 
-const CONVERSA = "c11e0000-0000-4000-8000-00000000c001";
+const CONVERSATION = "c11e0000-0000-4000-8000-00000000c001";
 
 const RPC = "select fn_definir_cliente_pela_agenda($1, $2) as r";
 
-interface Resultado {
+interface Result {
   ligado: boolean;
   mudou: boolean;
   ganharam_etiqueta: number;
   perderam_etiqueta: number;
   clientes: number;
-  /** Contatos que TÊM horário e nenhum que conte. Ver I38. */
+
   com_agendamento_que_nao_conta: number;
 }
 
-interface Opcoes {
+interface Options {
   aal?: "aal1" | "aal2";
   sessao?: string;
-  /** Sem `sub` no JWT (authenticated anônimo) ou como service_role. */
+
   papel?: "authenticated" | "service_role";
   semClaims?: boolean;
 }
 
-async function comoUsuario<T extends pg.QueryResultRow>(
+async function user<T extends pg.QueryResultRow>(
   uid: string | null,
   sql: string,
   params: unknown[],
-  opcoes: Opcoes = {},
+  options: Options = {},
 ): Promise<pg.QueryResult<T>> {
   const c = await pool.connect();
   try {
     await c.query("begin");
-    await c.query(`set local role ${opcoes.papel ?? "authenticated"}`);
-    if (!opcoes.semClaims) {
+    await c.query(`set local role ${options.papel ?? "authenticated"}`);
+    if (!options.semClaims) {
       const claims =
-        opcoes.papel === "service_role"
+        options.papel === "service_role"
           ? { role: "service_role" }
           : {
               ...(uid ? { sub: uid } : {}),
               role: "authenticated",
-              aal: opcoes.aal ?? "aal1",
-              ...(opcoes.sessao ? { session_id: opcoes.sessao } : {}),
+              aal: options.aal ?? "aal1",
+              ...(options.sessao ? { session_id: options.sessao } : {}),
             };
       await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
     }
@@ -113,23 +113,23 @@ async function comoUsuario<T extends pg.QueryResultRow>(
   }
 }
 
-async function ligar(uid: string, org: string, ligado: boolean, opcoes?: Opcoes): Promise<Resultado> {
-  const r = await comoUsuario<{ r: Resultado }>(uid, RPC, [org, ligado], opcoes);
+async function call(uid: string, org: string, enabled: boolean, options?: Options): Promise<Result> {
+  const r = await user<{ r: Result }>(uid, RPC, [org, enabled], options);
   return r.rows[0]!.r;
 }
 
-async function criarContato(org: string, nome: string): Promise<string> {
+async function createContact(org: string, name: string): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into contacts (organization_id, display_name, source) values ($1, $2, 'whatsapp') returning id`,
-    [org, nome],
+    [org, name],
   );
   return rows[0]!.id;
 }
 
-async function marcar(
+async function mark(
   org: string,
-  contato: string | null,
-  inicio: string,
+  contact: string | null,
+  start: string,
   status: "pending" | "confirmed" | "cancelled" = "confirmed",
 ): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
@@ -138,73 +138,73 @@ async function marcar(
      values ($1, 'Atendimento', $2::timestamptz, $2::timestamptz + interval '1 hour', $3, $4,
              case when $4 = 'cancelled' then now() end)
      returning id`,
-    [org, inicio, contato, status],
+    [org, start, contact, status],
   );
   return rows[0]!.id;
 }
 
-async function cancelar(agendamento: string): Promise<void> {
+async function cancel(appointment: string): Promise<void> {
   await pool.query(
     "update calendar_appointments set status = 'cancelled', cancelled_at = now() where id = $1",
-    [agendamento],
+    [appointment],
   );
 }
 
-async function tirarEtiquetaAMao(contato: string): Promise<void> {
-  await pool.query("update contacts set tags = array_remove(tags, $2) where id = $1", [contato, TAG_DE_CLIENTE]);
+async function removesLabelHand(contact: string): Promise<void> {
+  await pool.query("update contacts set tags = array_remove(tags, $2) where id = $1", [contact, TAG_DE_CLIENTE]);
 }
 
-async function porEtiquetaAMao(contato: string): Promise<void> {
-  await pool.query("update contacts set tags = array_append(tags, $2) where id = $1", [contato, TAG_DE_CLIENTE]);
+async function byLabelHand(contact: string): Promise<void> {
+  await pool.query("update contacts set tags = array_append(tags, $2) where id = $1", [contact, TAG_DE_CLIENTE]);
 }
 
-/** De quem é a etiqueta agora: 'added', 'removed' ou null (a equipe). */
-async function donoDaEtiqueta(contato: string): Promise<string | null> {
+
+async function ownerOfLabel(contact: string): Promise<string | null> {
   const { rows } = await pool.query<{ d: string | null }>(
     "select client_tag_by_system as d from contacts where id = $1",
-    [contato],
+    [contact],
   );
   return rows[0]!.d;
 }
 
-/** Liga um horário que nasceu SEM contato a um contato (I35). */
-async function vincular(agendamento: string, contato: string): Promise<void> {
-  await pool.query("update calendar_appointments set contact_id = $2 where id = $1", [agendamento, contato]);
+
+async function link(appointment: string, contact: string): Promise<void> {
+  await pool.query("update calendar_appointments set contact_id = $2 where id = $1", [appointment, contact]);
 }
 
-/** O que a sessão recebeu: `<código>:<mensagem>`, ou 'passou' se o banco deixou. */
-async function tentarComoUsuario(uid: string, sql: string, params: unknown[]): Promise<string> {
+
+async function tryUser(uid: string, sql: string, params: unknown[]): Promise<string> {
   try {
-    await comoUsuario(uid, sql, params);
+    await user(uid, sql, params);
     return "passou";
   } catch (e) {
-    const erro = e as { code?: string; message?: string };
-    return `${erro.code}:${erro.message}`;
+    const error = e as { code?: string; message?: string };
+    return `${error.code}:${error.message}`;
   }
 }
 
-const JUNTAR = "select fn_mesclar_contatos($1, $2, $3::uuid[]) as r";
+const JOIN = "select fn_mesclar_contatos($1, $2, $3::uuid[]) as r";
 
-interface Juncao {
+interface Join {
   repontado: Record<string, number>;
 }
 
-interface Linha {
+interface Row {
   first_service_at: Date | null;
   tags: string[];
   updated_at: Date;
 }
 
-async function lerContato(id: string): Promise<Linha> {
-  const { rows } = await pool.query<Linha>(
+async function readContact(id: string): Promise<Row> {
+  const { rows } = await pool.query<Row>(
     "select first_service_at, tags, updated_at from contacts where id = $1",
     [id],
   );
   return rows[0]!;
 }
 
-/** O retrato comparável de todos os contatos de uma organização. */
-async function retrato(org: string): Promise<unknown[]> {
+
+async function snapshot(org: string): Promise<unknown[]> {
   const { rows } = await pool.query(
     `select id, first_service_at, tags, updated_at from contacts
       where organization_id = $1 order by id`,
@@ -213,18 +213,18 @@ async function retrato(org: string): Promise<unknown[]> {
   return rows;
 }
 
-async function eventosDeEtiqueta(filtro: { contato?: string; org?: string }): Promise<number> {
+async function eventsOfLabel(filter: { contato?: string; org?: string }): Promise<number> {
   const { rows } = await pool.query<{ n: number }>(
     `select count(*)::int as n from event_log
       where event_type = 'contact.tag_added'
         and ($1::uuid is null or entity_id = $1::uuid)
         and ($2::uuid is null or organization_id = $2::uuid)`,
-    [filtro.contato ?? null, filtro.org ?? null],
+    [filter.contato ?? null, filter.org ?? null],
   );
   return rows[0]!.n;
 }
 
-async function crmDe(org: string): Promise<unknown> {
+async function crmOf(org: string): Promise<unknown> {
   const { rows } = await pool.query<{ crm: unknown }>(
     "select settings -> 'crm' as crm from organizations where id = $1",
     [org],
@@ -233,18 +233,18 @@ async function crmDe(org: string): Promise<unknown> {
 }
 
 beforeAll(async () => {
-  const usuarios = [
-    ADMIN_A, AGENT_A, ADMIN_B, ADMIN_C, ADMIN_D, MANAGER_D, AGENT_D, VIEWER_D, ADMIN_E, SUPORTE_D, ADMIN_F,
-    MANAGER_A, ADMIN_G, MANAGER_G, ADMIN_H, VIEWER_A, ADMIN_I,
+  const users = [
+    ADMIN, AGENT, ADMIN_B, ADMIN_C, ADMIN_D, MANAGER_D, AGENT_D, VIEWER_D, ADMIN_E, SUPPORT_D, ADMIN_F,
+    MANAGER, ADMIN_G, MANAGER_G, ADMIN_H, VIEWER, ADMIN_I,
   ];
-  for (const u of usuarios) {
+  for (const u of users) {
     await pool.query("insert into auth.users (id, email) values ($1, $2) on conflict (id) do nothing", [
       u,
       `${u}@cliente-pela-agenda.test`,
     ]);
   }
   for (const [org, slug] of [
-    [ORG_A, "cliente-agenda-a"],
+    [ORG, "cliente-agenda-a"],
     [ORG_B, "cliente-agenda-b"],
     [ORG_C, "cliente-agenda-c"],
     [ORG_D, "cliente-agenda-d"],
@@ -260,9 +260,9 @@ beforeAll(async () => {
       [org, slug],
     );
   }
-  for (const [u, org, papel] of [
-    [ADMIN_A, ORG_A, "admin"],
-    [AGENT_A, ORG_A, "agent"],
+  for (const [u, org, role] of [
+    [ADMIN, ORG, "admin"],
+    [AGENT, ORG, "agent"],
     [ADMIN_B, ORG_B, "admin"],
     [ADMIN_C, ORG_C, "admin"],
     [ADMIN_D, ORG_D, "admin"],
@@ -270,29 +270,29 @@ beforeAll(async () => {
     [AGENT_D, ORG_D, "agent"],
     [VIEWER_D, ORG_D, "viewer"],
     [ADMIN_E, ORG_E, "admin"],
-    [SUPORTE_D, ORG_D, "admin"],
+    [SUPPORT_D, ORG_D, "admin"],
     [ADMIN_F, ORG_F, "admin"],
-    [MANAGER_A, ORG_A, "manager"],
+    [MANAGER, ORG, "manager"],
     [ADMIN_G, ORG_G, "admin"],
     [MANAGER_G, ORG_G, "manager"],
     [ADMIN_H, ORG_H, "admin"],
-    [VIEWER_A, ORG_A, "viewer"],
+    [VIEWER, ORG, "viewer"],
     [ADMIN_I, ORG_I, "admin"],
   ] as const) {
     await pool.query(
       `insert into user_organizations (user_id, organization_id, role, accepted_at)
        values ($1, $2, $3, now()) on conflict do nothing`,
-      [u, org, papel],
+      [u, org, role],
     );
   }
 
-  // Histórico da B e da D, gravado com as duas DESLIGADAS: é o que I14 confere
-  // que ninguém tocou quando a C liga.
-  await marcar(ORG_B, await criarContato(ORG_B, "Histórico da B"), "2024-01-10T10:00:00Z");
-  await marcar(ORG_D, await criarContato(ORG_D, "Histórico da D 1"), "2024-02-10T10:00:00Z");
-  await marcar(ORG_D, await criarContato(ORG_D, "Histórico da D 2"), "2024-03-10T10:00:00Z", "pending");
 
-  const a = await ligar(ADMIN_A, ORG_A, true);
+
+  await mark(ORG_B, await createContact(ORG_B, "Histórico da B"), "2024-01-10T10:00:00Z");
+  await mark(ORG_D, await createContact(ORG_D, "Histórico da D 1"), "2024-02-10T10:00:00Z");
+  await mark(ORG_D, await createContact(ORG_D, "Histórico da D 2"), "2024-03-10T10:00:00Z", "pending");
+
+  const a = await call(ADMIN, ORG, true);
   expect(a.ligado, "a fixture da A precisa estar ligada").toBe(true);
 });
 
@@ -300,47 +300,47 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("desligada — o padrão de toda organização", () => {
-  it("I1 · organização sem a chave: a marcação não muda data, etiqueta nem emite", async () => {
-    expect(await crmDe(ORG_B), "a B nasce sem settings.crm").toBeNull();
-    const contato = await criarContato(ORG_B, "Sem regra");
-    const antes = await lerContato(contato);
+describe("off — the default for every organization", () => {
+  it("I1 · organization without the key: the marking does not change the date, label or issue", async () => {
+    expect(await crmOf(ORG_B), "a B nasce sem settings.crm").toBeNull();
+    const contact = await createContact(ORG_B, "Sem regra");
+    const before = await readContact(contact);
 
-    await marcar(ORG_B, contato, "2026-03-12T14:00:00Z");
+    await mark(ORG_B, contact, "2026-03-12T14:00:00Z");
 
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at).toBeNull();
-    expect(depois.tags).not.toContain(TAG_DE_CLIENTE);
-    expect(depois.updated_at.toISOString()).toBe(antes.updated_at.toISOString());
-    expect(await eventosDeEtiqueta({ contato })).toBe(0);
+    const after = await readContact(contact);
+    expect(after.first_service_at).toBeNull();
+    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(after.updated_at.toISOString()).toBe(before.updated_at.toISOString());
+    expect(await eventsOfLabel({ contato: contact })).toBe(0);
   });
 
-  it("I13 · marcação na B desligada enquanto a A está ligada: a B fica intocada", async () => {
-    // A regra é por ORGANIZAÇÃO. Uma leitura da chave que olhasse "alguma
-    // organização ligada" passaria no I1 (quando nenhuma estivesse) e cairia aqui.
-    expect(await crmDe(ORG_A)).toEqual({ cliente_pela_agenda: true });
-    const contato = await criarContato(ORG_B, "Vizinha da A");
-    await marcar(ORG_B, contato, "2026-04-01T10:00:00Z");
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at).toBeNull();
-    expect(depois.tags).not.toContain(TAG_DE_CLIENTE);
+  it("I13 · marking on B off while A is on: B remains untouched", async () => {
+
+
+    expect(await crmOf(ORG)).toEqual({ cliente_pela_agenda: true });
+    const contact = await createContact(ORG_B, "Vizinha da A");
+    await mark(ORG_B, contact, "2026-04-01T10:00:00Z");
+    const after = await readContact(contact);
+    expect(after.first_service_at).toBeNull();
+    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
   });
 });
 
-describe("ligada — a transição", () => {
-  it("I2 · marcação pela sessão de um agent: data, etiqueta e UM contact.tag_added que a automação vê", async () => {
-    const contato = await criarContato(ORG_A, "Joana");
+describe("on — the transition", () => {
+  it("I2 · marking by an agent session: date, tag and ONE contact.tag_added that the automation sees", async () => {
+    const contact = await createContact(ORG, "Joana");
 
-    await comoUsuario(
-      AGENT_A,
+    await user(
+      AGENT,
       `insert into calendar_appointments (organization_id, title, starts_at, ends_at, contact_id)
        values ($1, 'Pela sessão', '2026-03-12T14:00:00Z', '2026-03-12T15:00:00Z', $2)`,
-      [ORG_A, contato],
+      [ORG, contact],
     );
 
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at?.toISOString()).toBe("2026-03-12T14:00:00.000Z");
-    expect(depois.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
+    const after = await readContact(contact);
+    expect(after.first_service_at?.toISOString()).toBe("2026-03-12T14:00:00.000Z");
+    expect(after.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
 
     const { rows } = await pool.query<{
       entity_kind: string;
@@ -349,72 +349,72 @@ describe("ligada — a transição", () => {
     }>(
       `select entity_kind, payload, metadata from event_log
         where event_type = 'contact.tag_added' and entity_id = $1`,
-      [contato],
+      [contact],
     );
     expect(rows, "exatamente um evento por virada").toHaveLength(1);
-    const evento = rows[0]!;
-    expect(evento.entity_kind).toBe(ENTIDADE_ESPERADA_POR_GATILHO["contact.tag_added"]);
-    expect(evento.payload.added_tags).toEqual([TAG_DE_CLIENTE]);
-    expect(evento.payload.tags).toContain(TAG_DE_CLIENTE);
-    // Carimbada por emit_event — sem ela, a ação de enviar mensagem da regra
-    // cai em `stale_origin` e nunca sai.
-    expect(evento.payload.service_origin?.kind).toBe("command");
-    expect(evento.metadata.caused_by_rule, "o motor pula evento causado por regra").toBeUndefined();
+    const event = rows[0]!;
+    expect(event.entity_kind).toBe(ENTIDADE_ESPERADA_POR_GATILHO["contact.tag_added"]);
+    expect(event.payload.added_tags).toEqual([TAG_DE_CLIENTE]);
+    expect(event.payload.tags).toContain(TAG_DE_CLIENTE);
+
+
+    expect(event.payload.service_origin?.kind).toBe("command");
+    expect(event.metadata.caused_by_rule, "o motor pula evento causado por regra").toBeUndefined();
     expect(
       evaluateConditions([{ field: "event.added_tags", op: "contains", value: TAG_DE_CLIENTE }], {
-        event: evento.payload,
+        event: event.payload,
       }),
       "a condição que o editor de regras monta para 'ganhou a tag cliente'",
     ).toBe(true);
   });
 
-  it("I3 · marcação posterior não move nada nem emite; anterior move a data para trás sem emitir", async () => {
-    // Datas PASSADAS de propósito: com horário passado, `least(created_at,
-    // starts_at)` é o início do horário, e é ele que este caso mede.
-    const contato = await criarContato(ORG_A, "Marta");
-    await marcar(ORG_A, contato, "2025-03-12T14:00:00Z");
-    const primeiro = await lerContato(contato);
-    const eventos = await eventosDeEtiqueta({ contato });
+  it("I3 · later marking does not move or emit anything; previous moves the date backward without issuing", async () => {
 
-    await marcar(ORG_A, contato, "2025-09-01T10:00:00Z");
-    const segundo = await lerContato(contato);
-    expect(segundo.first_service_at?.toISOString()).toBe("2025-03-12T14:00:00.000Z");
-    expect(segundo.updated_at.toISOString()).toBe(primeiro.updated_at.toISOString());
-    expect(segundo.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
 
-    await marcar(ORG_A, contato, "2021-01-05T09:00:00Z");
-    const terceiro = await lerContato(contato);
-    expect(terceiro.first_service_at?.toISOString()).toBe("2021-01-05T09:00:00.000Z");
-    expect(terceiro.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
-    expect(await eventosDeEtiqueta({ contato })).toBe(eventos);
+    const contact = await createContact(ORG, "Marta");
+    await mark(ORG, contact, "2025-03-12T14:00:00Z");
+    const first = await readContact(contact);
+    const events = await eventsOfLabel({ contato: contact });
+
+    await mark(ORG, contact, "2025-09-01T10:00:00Z");
+    const second = await readContact(contact);
+    expect(second.first_service_at?.toISOString()).toBe("2025-03-12T14:00:00.000Z");
+    expect(second.updated_at.toISOString()).toBe(first.updated_at.toISOString());
+    expect(second.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
+
+    await mark(ORG, contact, "2021-01-05T09:00:00Z");
+    const third = await readContact(contact);
+    expect(third.first_service_at?.toISOString()).toBe("2021-01-05T09:00:00.000Z");
+    expect(third.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
+    expect(await eventsOfLabel({ contato: contact })).toBe(events);
   });
 
-  it("I3b · horário marcado para o mês que vem: 'Cliente desde' é o dia em que se combinou, não o do horário", async () => {
-    const contato = await criarContato(ORG_A, "Marcou para o futuro");
+  it("I3b · appointment for next month: 'Client since' is the day on which it was arranged, not the time", async () => {
+    const contact = await createContact(ORG, "Marcou para o futuro");
     const { rows } = await pool.query<{ criado: Date; inicio: Date }>(
       `insert into calendar_appointments (organization_id, title, starts_at, ends_at, contact_id)
        values ($1, 'Futuro', now() + interval '30 days', now() + interval '30 days 1 hour', $2)
        returning created_at as criado, starts_at as inicio`,
-      [ORG_A, contato],
+      [ORG, contact],
     );
-    const { criado, inicio } = rows[0]!;
-    expect(inicio.getTime(), "controle: o horário é mesmo futuro").toBeGreaterThan(Date.now());
+    const { criado: created, inicio: start } = rows[0]!;
+    expect(start.getTime(), "controle: o horário é mesmo futuro").toBeGreaterThan(Date.now());
 
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at?.toISOString()).toBe(criado.toISOString());
-    expect(depois.first_service_at!.getTime()).toBeLessThanOrEqual(Date.now());
-    expect(depois.tags).toContain(TAG_DE_CLIENTE);
+    const after = await readContact(contact);
+    expect(after.first_service_at?.toISOString()).toBe(created.toISOString());
+    expect(after.first_service_at!.getTime()).toBeLessThanOrEqual(Date.now());
+    expect(after.tags).toContain(TAG_DE_CLIENTE);
   });
 
-  it("I4 · agendamento sem contato não toca contato nenhum", async () => {
-    const contato = await criarContato(ORG_A, "No one");
-    await marcar(ORG_A, null, "2026-05-01T12:00:00Z");
-    expect((await lerContato(contato)).first_service_at).toBeNull();
+  it("I4 · contactless scheduling does not touch any contact", async () => {
+    const contact = await createContact(ORG, "No one");
+    await mark(ORG, null, "2026-05-01T12:00:00Z");
+    expect((await readContact(contact)).first_service_at).toBeNull();
   });
 });
 
-describe("cancelado e falta não contam", () => {
-  it("I5 · a régua SQL é o espelho de LIBERAM_O_HORARIO para todo status do vocabulário", async () => {
+describe("canceled and missing do not count", () => {
+  it("I5 · the SQL ruler is the mirror of LIBERAM_O_HORARIO for all vocabulary status", async () => {
     for (const s of SITUACOES_DO_AGENDAMENTO) {
       const { rows } = await pool.query<{ conta: boolean }>(
         "select fn_situacao_conta_como_atendimento($1) as conta",
@@ -424,300 +424,300 @@ describe("cancelado e falta não contam", () => {
     }
   });
 
-  it("I6 · agendamento que já nasce cancelado não faz cliente", async () => {
-    const contato = await criarContato(ORG_A, "Desistiu antes");
-    await marcar(ORG_A, contato, "2026-06-01T10:00:00Z", "cancelled");
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at).toBeNull();
-    expect(depois.tags).not.toContain(TAG_DE_CLIENTE);
+  it("I6 · appointments that are already canceled do not make customers", async () => {
+    const contact = await createContact(ORG, "Desistiu antes");
+    await mark(ORG, contact, "2026-06-01T10:00:00Z", "cancelled");
+    const after = await readContact(contact);
+    expect(after.first_service_at).toBeNull();
+    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
   });
 
-  it("I7 · cancelar o único horário devolve a data a null e tira a etiqueta, sem evento novo", async () => {
-    const contato = await criarContato(ORG_A, "Cancelou");
-    const ag = await marcar(ORG_A, contato, "2026-06-02T10:00:00Z");
-    expect((await lerContato(contato)).tags).toContain(TAG_DE_CLIENTE);
-    const eventos = await eventosDeEtiqueta({ contato });
+  it("I7 · canceling the only time returns the date to null and removes the label, with no new event", async () => {
+    const contact = await createContact(ORG, "Cancelou");
+    const ag = await mark(ORG, contact, "2026-06-02T10:00:00Z");
+    expect((await readContact(contact)).tags).toContain(TAG_DE_CLIENTE);
+    const events = await eventsOfLabel({ contato: contact });
 
-    await cancelar(ag);
+    await cancel(ag);
 
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at).toBeNull();
-    expect(depois.tags).not.toContain(TAG_DE_CLIENTE);
-    expect(await eventosDeEtiqueta({ contato })).toBe(eventos);
+    const after = await readContact(contact);
+    expect(after.first_service_at).toBeNull();
+    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(await eventsOfLabel({ contato: contact })).toBe(events);
   });
 
-  it("I8 · marcar FALTA no único horário (passado, por quem atende) tem o mesmo efeito", async () => {
-    const contato = await criarContato(ORG_A, "No-show");
-    const ag = await marcar(ORG_A, contato, "2025-01-10T10:00:00Z");
-    expect((await lerContato(contato)).first_service_at).not.toBeNull();
+  it("I8 · marking ABSENCE at the only time (past, by the person answering) has the same effect", async () => {
+    const contact = await createContact(ORG, "No-show");
+    const ag = await mark(ORG, contact, "2025-01-10T10:00:00Z");
+    expect((await readContact(contact)).first_service_at).not.toBeNull();
 
-    // `no_show` só se registra por um humano com papel (fn_appointment_stamp).
-    await comoUsuario(AGENT_A, "update calendar_appointments set status = 'no_show' where id = $1", [ag]);
 
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at).toBeNull();
-    expect(depois.tags).not.toContain(TAG_DE_CLIENTE);
+    await user(AGENT, "update calendar_appointments set status = 'no_show' where id = $1", [ag]);
+
+    const after = await readContact(contact);
+    expect(after.first_service_at).toBeNull();
+    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
   });
 
-  it("I9 · dois horários: cancelar o primeiro move a data para o segundo e mantém a etiqueta", async () => {
-    const contato = await criarContato(ORG_A, "Remarcou");
-    const primeiro = await marcar(ORG_A, contato, "2026-07-01T10:00:00Z");
-    await marcar(ORG_A, contato, "2026-08-01T10:00:00Z");
+  it("I9 · two times: canceling the first moves the date to the second and keeps the label", async () => {
+    const contact = await createContact(ORG, "Remarcou");
+    const first = await mark(ORG, contact, "2026-07-01T10:00:00Z");
+    await mark(ORG, contact, "2026-08-01T10:00:00Z");
 
-    await cancelar(primeiro);
+    await cancel(first);
 
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at?.toISOString()).toBe("2026-08-01T10:00:00.000Z");
-    expect(depois.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
+    const after = await readContact(contact);
+    expect(after.first_service_at?.toISOString()).toBe("2026-08-01T10:00:00.000Z");
+    expect(after.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
   });
 
-  it("I7b · apagar horário pela sessão de um agent: o anterior move a data, o último tira a etiqueta, sem evento", async () => {
-    // A policy `calendar_appointments_write` deixa um agent apagar. Sem o
-    // trigger de DELETE o contato ficava cliente de um horário que não existe.
-    const contato = await criarContato(ORG_A, "Apagaram os horários");
-    const primeiro = await marcar(ORG_A, contato, "2025-04-01T10:00:00Z");
-    const segundo = await marcar(ORG_A, contato, "2025-05-01T10:00:00Z");
-    const eventos = await eventosDeEtiqueta({ contato });
-    expect(eventos, "controle: a primeira marcação emitiu").toBe(1);
+  it("I7b · delete time via an agent session: the previous one moves the date, the last one removes the label, no event", async () => {
 
-    const apagar = (id: string) =>
-      comoUsuario(AGENT_A, "delete from calendar_appointments where id = $1 and organization_id = $2", [id, ORG_A]);
 
-    expect((await apagar(primeiro)).rowCount, "a policy deixa o agent apagar").toBe(1);
-    const meio = await lerContato(contato);
-    expect(meio.first_service_at?.toISOString()).toBe("2025-05-01T10:00:00.000Z");
-    expect(meio.tags).toContain(TAG_DE_CLIENTE);
+    const contact = await createContact(ORG, "Apagaram os horários");
+    const first = await mark(ORG, contact, "2025-04-01T10:00:00Z");
+    const second = await mark(ORG, contact, "2025-05-01T10:00:00Z");
+    const events = await eventsOfLabel({ contato: contact });
+    expect(events, "controle: a primeira marcação emitiu").toBe(1);
 
-    expect((await apagar(segundo)).rowCount).toBe(1);
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at).toBeNull();
-    expect(depois.tags).not.toContain(TAG_DE_CLIENTE);
-    expect(await eventosDeEtiqueta({ contato })).toBe(eventos);
+    const clear = (id: string) =>
+      user(AGENT, "delete from calendar_appointments where id = $1 and organization_id = $2", [id, ORG]);
+
+    expect((await clear(first)).rowCount, "a policy deixa o agent apagar").toBe(1);
+    const mid = await readContact(contact);
+    expect(mid.first_service_at?.toISOString()).toBe("2025-05-01T10:00:00.000Z");
+    expect(mid.tags).toContain(TAG_DE_CLIENTE);
+
+    expect((await clear(second)).rowCount).toBe(1);
+    const after = await readContact(contact);
+    expect(after.first_service_at).toBeNull();
+    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(await eventsOfLabel({ contato: contact })).toBe(events);
   });
 });
 
-describe("a etiqueta tirada à mão é respeitada", () => {
-  it("I10 · marcação nova (inclusive ANTERIOR, que muda a data) não devolve a etiqueta nem emite", async () => {
-    const contato = await criarContato(ORG_A, "Não quer etiqueta");
-    await marcar(ORG_A, contato, "2026-03-12T14:00:00Z");
+describe("hand drawn etiquette is respected", () => {
+  it("I10 · new marking (including PREVIOUS, which changes the date) does not return the label or issue", async () => {
+    const contact = await createContact(ORG, "Não quer etiqueta");
+    await mark(ORG, contact, "2026-03-12T14:00:00Z");
     await pool.query("update contacts set tags = array_remove(tags, $2) where id = $1", [
-      contato,
+      contact,
       TAG_DE_CLIENTE,
     ]);
-    const eventos = await eventosDeEtiqueta({ contato });
+    const events = await eventsOfLabel({ contato: contact });
 
-    await marcar(ORG_A, contato, "2026-05-12T14:00:00Z");
-    await marcar(ORG_A, contato, "2025-12-01T14:00:00Z");
+    await mark(ORG, contact, "2026-05-12T14:00:00Z");
+    await mark(ORG, contact, "2025-12-01T14:00:00Z");
 
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at?.toISOString()).toBe("2025-12-01T14:00:00.000Z");
-    expect(depois.tags).not.toContain(TAG_DE_CLIENTE);
-    expect(await eventosDeEtiqueta({ contato })).toBe(eventos);
+    const after = await readContact(contact);
+    expect(after.first_service_at?.toISOString()).toBe("2025-12-01T14:00:00.000Z");
+    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(await eventsOfLabel({ contato: contact })).toBe(events);
   });
 
-  it("I10c · etiqueta posta à mão ANTES de marcar: sobrevive ao cancelamento, e não emite", async () => {
-    // Medido na versão anterior: {cliente,vip} postos pela equipe viravam {vip}
-    // quando o único horário era cancelado. O sistema apagava o que nunca pôs.
-    const contato = await criarContato(ORG_A, "Cliente de antes da regra");
-    await pool.query("update contacts set tags = array['cliente','vip'] where id = $1", [contato]);
+  it("I10c · label placed by hand BEFORE marking: survives cancellation, and does not issue", async () => {
 
-    const ag = await marcar(ORG_A, contato, "2025-10-01T10:00:00Z");
-    const marcado = await lerContato(contato);
-    expect(marcado.first_service_at?.toISOString()).toBe("2025-10-01T10:00:00.000Z");
-    expect(marcado.tags).toEqual(["cliente", "vip"]);
 
-    await cancelar(ag);
+    const contact = await createContact(ORG, "Cliente de antes da regra");
+    await pool.query("update contacts set tags = array['cliente','vip'] where id = $1", [contact]);
 
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at).toBeNull();
-    expect(depois.tags).toEqual(["cliente", "vip"]);
-    expect(await eventosDeEtiqueta({ contato })).toBe(0);
+    const ag = await mark(ORG, contact, "2025-10-01T10:00:00Z");
+    const booked = await readContact(contact);
+    expect(booked.first_service_at?.toISOString()).toBe("2025-10-01T10:00:00.000Z");
+    expect(booked.tags).toEqual(["cliente", "vip"]);
+
+    await cancel(ag);
+
+    const after = await readContact(contact);
+    expect(after.first_service_at).toBeNull();
+    expect(after.tags).toEqual(["cliente", "vip"]);
+    expect(await eventsOfLabel({ contato: contact })).toBe(0);
   });
-  it("I34 · a etiqueta que a equipe REPÔS à mão: o sistema não a tira no cancelamento seguinte", async () => {
-    const contato = await criarContato(ORG_A, "Repôs à mão");
-    const horario = await marcar(ORG_A, contato, "2026-06-01T10:00:00Z");
-    expect((await lerContato(contato)).tags).toContain(TAG_DE_CLIENTE);
-    expect(await donoDaEtiqueta(contato)).toBe("added");
+  it("I34 · the label that the team REPLACES on hand: the system does not remove it on the next cancellation", async () => {
+    const contact = await createContact(ORG, "Repôs à mão");
+    const time = await mark(ORG, contact, "2026-06-01T10:00:00Z");
+    expect((await readContact(contact)).tags).toContain(TAG_DE_CLIENTE);
+    expect(await ownerOfLabel(contact)).toBe("added");
 
-    await tirarEtiquetaAMao(contato);
-    expect(await donoDaEtiqueta(contato), "tirar à mão passa a etiqueta para a equipe NA HORA").toBeNull();
-    await porEtiquetaAMao(contato);
-    expect(await donoDaEtiqueta(contato), "repor à mão também é da equipe").toBeNull();
+    await removesLabelHand(contact);
+    expect(await ownerOfLabel(contact), "tirar à mão passa a etiqueta para a equipe NA HORA").toBeNull();
+    await byLabelHand(contact);
+    expect(await ownerOfLabel(contact), "repor à mão também é da equipe").toBeNull();
 
-    await cancelar(horario);
+    await cancel(time);
 
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at, "a data é do sistema, e ela volta a null").toBeNull();
-    expect(depois.tags, "a etiqueta é da equipe: o sistema não a tira").toContain(TAG_DE_CLIENTE);
+    const after = await readContact(contact);
+    expect(after.first_service_at, "a data é do sistema, e ela volta a null").toBeNull();
+    expect(after.tags, "a etiqueta é da equipe: o sistema não a tira").toContain(TAG_DE_CLIENTE);
   });
 
-  it("I34b · controle: sem a equipe no meio, o sistema TIRA a etiqueta que é dele", async () => {
-    // O par do I34. Sem ele, um dono que virasse null em toda escrita deixaria
-    // o I34 verde e quebraria a feature: ninguém perderia a etiqueta nunca.
-    const contato = await criarContato(ORG_A, "Só o sistema");
-    const horario = await marcar(ORG_A, contato, "2026-06-02T10:00:00Z");
-    expect(await donoDaEtiqueta(contato)).toBe("added");
-    await cancelar(horario);
-    const depois = await lerContato(contato);
-    expect(depois.tags).not.toContain(TAG_DE_CLIENTE);
-    expect(await donoDaEtiqueta(contato)).toBe("removed");
+  it("I34b · control: without the team in the middle, the system TAKES away the tag that belongs to them", async () => {
+
+
+    const contact = await createContact(ORG, "Só o sistema");
+    const time = await mark(ORG, contact, "2026-06-02T10:00:00Z");
+    expect(await ownerOfLabel(contact)).toBe("added");
+    await cancel(time);
+    const after = await readContact(contact);
+    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(await ownerOfLabel(contact)).toBe("removed");
   });
 });
 
-describe("o evento sai UMA vez por contato", () => {
-  it("I29 · pedido pendente que expira e é refeito: a etiqueta volta, e o evento continua sendo um", async () => {
-    const contato = await criarContato(ORG_A, "Pediu duas vezes");
-    const pedido = await marcar(ORG_A, contato, "2025-06-10T10:00:00Z", "pending");
-    expect((await lerContato(contato)).tags).toContain(TAG_DE_CLIENTE);
-    expect(await eventosDeEtiqueta({ contato }), "controle: a primeira virada emite").toBe(1);
+describe("the event comes out ONCE per contact", () => {
+  it("I29 · pending order that expires and is redone: the tag returns, and the event continues to be a", async () => {
+    const contact = await createContact(ORG, "Pediu duas vezes");
+    const request = await mark(ORG, contact, "2025-06-10T10:00:00Z", "pending");
+    expect((await readContact(contact)).tags).toContain(TAG_DE_CLIENTE);
+    expect(await eventsOfLabel({ contato: contact }), "controle: a primeira virada emite").toBe(1);
 
     await pool.query(
       `update calendar_appointments
           set status = 'cancelled', cancelled_at = now(), cancellation_reason = 'Pedido expirado'
         where id = $1`,
-      [pedido],
+      [request],
     );
-    const expirado = await lerContato(contato);
-    expect(expirado.first_service_at).toBeNull();
-    expect(expirado.tags, "a etiqueta que o sistema pôs sai").not.toContain(TAG_DE_CLIENTE);
+    const expired = await readContact(contact);
+    expect(expired.first_service_at).toBeNull();
+    expect(expired.tags, "a etiqueta que o sistema pôs sai").not.toContain(TAG_DE_CLIENTE);
 
-    await marcar(ORG_A, contato, "2025-06-20T10:00:00Z", "pending");
+    await mark(ORG, contact, "2025-06-20T10:00:00Z", "pending");
 
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at?.toISOString()).toBe("2025-06-20T10:00:00.000Z");
-    expect(depois.tags, "voltou a ser cliente: a etiqueta volta").toContain(TAG_DE_CLIENTE);
-    expect(await eventosDeEtiqueta({ contato }), "cancelar e marcar de novo = 1 evento no total").toBe(1);
+    const after = await readContact(contact);
+    expect(after.first_service_at?.toISOString()).toBe("2025-06-20T10:00:00.000Z");
+    expect(after.tags, "voltou a ser cliente: a etiqueta volta").toContain(TAG_DE_CLIENTE);
+    expect(await eventsOfLabel({ contato: contact }), "cancelar e marcar de novo = 1 evento no total").toBe(1);
   });
 
-  it("I30 · a equipe tirou a etiqueta; o horário foi cancelado e refeito: a etiqueta não volta, e nada emite", async () => {
-    const contato = await criarContato(ORG_A, "Não quer etiqueta nunca");
-    const pedido = await marcar(ORG_A, contato, "2025-07-10T10:00:00Z", "pending");
-    expect(await eventosDeEtiqueta({ contato })).toBe(1);
-    await tirarEtiquetaAMao(contato);
+  it("I30 · the team removed the tag; the schedule was canceled and redone: the label does not return, and nothing is output", async () => {
+    const contact = await createContact(ORG, "Não quer etiqueta nunca");
+    const request = await mark(ORG, contact, "2025-07-10T10:00:00Z", "pending");
+    expect(await eventsOfLabel({ contato: contact })).toBe(1);
+    await removesLabelHand(contact);
 
-    await cancelar(pedido);
-    await marcar(ORG_A, contato, "2025-07-20T10:00:00Z");
+    await cancel(request);
+    await mark(ORG, contact, "2025-07-20T10:00:00Z");
 
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at?.toISOString()).toBe("2025-07-20T10:00:00.000Z");
-    expect(depois.tags).not.toContain(TAG_DE_CLIENTE);
-    expect(await eventosDeEtiqueta({ contato })).toBe(1);
+    const after = await readContact(contact);
+    expect(after.first_service_at?.toISOString()).toBe("2025-07-20T10:00:00.000Z");
+    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(await eventsOfLabel({ contato: contact })).toBe(1);
   });
 
-  it("I31 · juntar a duplicata nova com a cliente de 2023: a vencedora vira cliente, e ninguém ganha evento", async () => {
-    const antiga = await criarContato(ORG_A, "Lúcia de 2023");
-    await marcar(ORG_A, antiga, "2023-05-01T10:00:00Z");
-    expect((await lerContato(antiga)).tags).toContain(TAG_DE_CLIENTE);
-    const nova = await criarContato(ORG_A, "Lúcia duplicada");
-    const eventosDaOrg = await eventosDeEtiqueta({ org: ORG_A });
+  it("I31 · join the new duplicate with the 2023 client: the winner becomes a client, and no one wins the event", async () => {
+    const old = await createContact(ORG, "Lúcia de 2023");
+    await mark(ORG, old, "2023-05-01T10:00:00Z");
+    expect((await readContact(old)).tags).toContain(TAG_DE_CLIENTE);
+    const newValue = await createContact(ORG, "Lúcia duplicada");
+    const eventsOfOrg = await eventsOfLabel({ org: ORG });
 
-    const { rows } = await comoUsuario<{ r: Juncao }>(MANAGER_A, JUNTAR, [ORG_A, nova, [antiga]]);
+    const { rows } = await user<{ r: Join }>(MANAGER, JOIN, [ORG, newValue, [old]]);
 
     expect(rows[0]!.r.repontado["calendar_appointments.contact_id"], "controle: o horário foi repontado").toBe(1);
-    const vencedora = await lerContato(nova);
+    const vencedora = await readContact(newValue);
     expect(vencedora.first_service_at?.toISOString()).toBe("2023-05-01T10:00:00.000Z");
     expect(vencedora.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
-    expect(await eventosDeEtiqueta({ contato: nova })).toBe(0);
-    expect(await eventosDeEtiqueta({ org: ORG_A })).toBe(eventosDaOrg);
+    expect(await eventsOfLabel({ contato: newValue })).toBe(0);
+    expect(await eventsOfLabel({ org: ORG })).toBe(eventsOfOrg);
   });
-  it("I35 · horário que nasce SEM contato e é vinculado depois: o primeiro vínculo emite", async () => {
-    const contato = await criarContato(ORG_A, "Vinculado depois");
-    const horario = await marcar(ORG_A, null, "2026-06-05T10:00:00Z");
-    expect(await eventosDeEtiqueta({ contato })).toBe(0);
-    expect((await lerContato(contato)).first_service_at, "sem contato, nada acontece").toBeNull();
+  it("I35 · time that is born WITHOUT contact and is linked later: the first link issues", async () => {
+    const contact = await createContact(ORG, "Vinculado depois");
+    const time = await mark(ORG, null, "2026-06-05T10:00:00Z");
+    expect(await eventsOfLabel({ contato: contact })).toBe(0);
+    expect((await readContact(contact)).first_service_at, "sem contato, nada acontece").toBeNull();
 
-    await vincular(horario, contato);
+    await link(time, contact);
 
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at).not.toBeNull();
-    expect(depois.tags).toContain(TAG_DE_CLIENTE);
-    expect(await eventosDeEtiqueta({ contato }), "o primeiro vínculo emite").toBe(1);
+    const after = await readContact(contact);
+    expect(after.first_service_at).not.toBeNull();
+    expect(after.tags).toContain(TAG_DE_CLIENTE);
+    expect(await eventsOfLabel({ contato: contact }), "o primeiro vínculo emite").toBe(1);
 
-    // E continua sendo UM: o carimbo já está lá.
-    await cancelar(horario);
-    await marcar(ORG_A, contato, "2026-06-06T10:00:00Z");
-    expect(await eventosDeEtiqueta({ contato })).toBe(1);
+
+    await cancel(time);
+    await mark(ORG, contact, "2026-06-06T10:00:00Z");
+    expect(await eventsOfLabel({ contato: contact })).toBe(1);
   });
 });
 
 describe("LGPD e tenancy", () => {
-  it("I11 · contato anonimizado não é re-etiquetado nem emite, e a data sobrevive", async () => {
-    const contato = await criarContato(ORG_A, "Apagada");
-    await marcar(ORG_A, contato, "2026-03-12T14:00:00Z");
+  it("I11 · anonymized contact is not re-tagged or issued, and the date survives", async () => {
+    const contact = await createContact(ORG, "Apagada");
+    await mark(ORG, contact, "2026-03-12T14:00:00Z");
     await pool.query(
       "update contacts set is_anonymized = true, anonymized_at = now(), tags = '{}'::text[] where id = $1",
-      [contato],
+      [contact],
     );
-    const eventos = await eventosDeEtiqueta({ contato });
+    const events = await eventsOfLabel({ contato: contact });
 
-    await marcar(ORG_A, contato, "2020-07-01T09:00:00Z");
+    await mark(ORG, contact, "2020-07-01T09:00:00Z");
 
-    const depois = await lerContato(contato);
-    expect(depois.tags).not.toContain(TAG_DE_CLIENTE);
-    expect(depois.first_service_at?.toISOString()).toBe("2026-03-12T14:00:00.000Z");
-    expect(await eventosDeEtiqueta({ contato })).toBe(eventos);
+    const after = await readContact(contact);
+    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
+    expect(after.first_service_at?.toISOString()).toBe("2026-03-12T14:00:00.000Z");
+    expect(await eventsOfLabel({ contato: contact })).toBe(events);
   });
 
-  it("I12 · agendamento da A com contato da B não toca o contato da B", async () => {
-    const naOutra = await criarContato(ORG_B, "Alheia");
-    // O banco já recusa (`appointment_contact_scope`); o teste aceita as duas
-    // formas de estar protegido e reprova só se o contato for marcado.
-    await marcar(ORG_A, naOutra, "2026-06-01T12:00:00Z").catch(() => undefined);
-    const depois = await lerContato(naOutra);
-    expect(depois.first_service_at).toBeNull();
-    expect(depois.tags).not.toContain(TAG_DE_CLIENTE);
+  it("I12 · A's scheduling with B's contact does not touch B's contact", async () => {
+    const inOther = await createContact(ORG_B, "Alheia");
+
+
+    await mark(ORG, inOther, "2026-06-01T12:00:00Z").catch(() => undefined);
+    const after = await readContact(inOther);
+    expect(after.first_service_at).toBeNull();
+    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
   });
 
-  it("I39 · o RECÁLCULO recusa contato de outra organização — e não é a constraint que o faz", async () => {
-    const daB = await criarContato(ORG_B, "Contato da B, alvo da A");
-    const antes = await lerContato(daB);
+  it("I39 · RECALCULO refuses contact from another organization — and it is not the constraint that does so", async () => {
+    const ofB = await createContact(ORG_B, "Contato da B, alvo da A");
+    const before = await readContact(ofB);
 
     const { rows } = await pool.query<{ r: string }>(
       "select fn_recalcular_cliente_do_contato($1, $2, true) as r",
-      [ORG_A, daB],
+      [ORG, ofB],
     );
 
     expect(rows[0]!.r, "a A pedindo o recálculo de um contato da B").toBe("ignorado");
-    const depois = await lerContato(daB);
-    expect(depois.first_service_at).toBeNull();
-    expect(depois.updated_at.toISOString(), "nem `updated_at` se move").toBe(
-      antes.updated_at.toISOString(),
+    const after = await readContact(ofB);
+    expect(after.first_service_at).toBeNull();
+    expect(after.updated_at.toISOString(), "nem `updated_at` se move").toBe(
+      before.updated_at.toISOString(),
     );
 
-    // CONTROLE POSITIVO: com a organização CERTA, a MESMA chamada trabalha. Sem
-    // ele, uma função que devolvesse 'ignorado' sempre passaria aqui.
-    await marcar(ORG_B, daB, "2026-09-01T10:00:00Z");
-    expect((await lerContato(daB)).first_service_at, "a B está desligada: o trigger não faz nada").toBeNull();
-    const certo = await pool.query<{ r: string }>(
+
+
+    await mark(ORG_B, ofB, "2026-09-01T10:00:00Z");
+    expect((await readContact(ofB)).first_service_at, "a B está desligada: o trigger não faz nada").toBeNull();
+    const right = await pool.query<{ r: string }>(
       "select fn_recalcular_cliente_do_contato($1, $2, false) as r",
-      [ORG_B, daB],
+      [ORG_B, ofB],
     );
-    expect(certo.rows[0]!.r).toBe("etiquetado");
-    expect((await lerContato(daB)).tags).toContain(TAG_DE_CLIENTE);
+    expect(right.rows[0]!.r).toBe("etiquetado");
+    expect((await readContact(ofB)).tags).toContain(TAG_DE_CLIENTE);
   });
 });
 
-describe("ligar classifica o histórico SÓ da organização que liga", () => {
-  /** Os contatos da C, criados no I14 e reusados no I15/I16. */
+describe("calling sorts the history of ONLY the calling organization", () => {
+
   const c: Record<string, string> = {};
 
-  it("I14 · a C liga: 3 com horário que conta ganham; cancelado e sem horário ficam; B e D intocadas; zero evento", async () => {
-    c.confirmado = await criarContato(ORG_C, "C confirmado");
-    c.pendente = await criarContato(ORG_C, "C pendente");
-    c.dois = await criarContato(ORG_C, "C dois horários");
-    c.soCancelado = await criarContato(ORG_C, "C só cancelado");
-    c.semHorario = await criarContato(ORG_C, "C sem horário");
-    await marcar(ORG_C, c.confirmado, "2023-05-01T10:00:00Z");
-    await marcar(ORG_C, c.pendente, "2023-06-01T10:00:00Z", "pending");
-    await marcar(ORG_C, c.dois, "2023-07-01T10:00:00Z", "cancelled");
-    await marcar(ORG_C, c.dois, "2023-08-01T10:00:00Z");
-    await marcar(ORG_C, c.soCancelado, "2023-09-01T10:00:00Z", "cancelled");
+  it("I14 · to C league: 3 with time that counts wins; canceled and left without a schedule; B and D untouched; zero event", async () => {
+    c.confirmado = await createContact(ORG_C, "C confirmado");
+    c.pendente = await createContact(ORG_C, "C pendente");
+    c.dois = await createContact(ORG_C, "C dois horários");
+    c.soCancelado = await createContact(ORG_C, "C só cancelado");
+    c.semHorario = await createContact(ORG_C, "C sem horário");
+    await mark(ORG_C, c.confirmado, "2023-05-01T10:00:00Z");
+    await mark(ORG_C, c.pendente, "2023-06-01T10:00:00Z", "pending");
+    await mark(ORG_C, c.dois, "2023-07-01T10:00:00Z", "cancelled");
+    await mark(ORG_C, c.dois, "2023-08-01T10:00:00Z");
+    await mark(ORG_C, c.soCancelado, "2023-09-01T10:00:00Z", "cancelled");
 
-    const bAntes = await retrato(ORG_B);
-    const dAntes = await retrato(ORG_D);
-    const eventosC = await eventosDeEtiqueta({ org: ORG_C });
+    const bBefore = await snapshot(ORG_B);
+    const dBefore = await snapshot(ORG_D);
+    const eventsC = await eventsOfLabel({ org: ORG_C });
 
-    const r = await ligar(ADMIN_C, ORG_C, true);
+    const r = await call(ADMIN_C, ORG_C, true);
 
     expect(r).toEqual({
       ligado: true,
@@ -727,74 +727,74 @@ describe("ligar classifica o histórico SÓ da organização que liga", () => {
       clientes: 3,
       com_agendamento_que_nao_conta: 1,
     });
-    expect(await crmDe(ORG_C)).toEqual({ cliente_pela_agenda: true });
-    for (const [id, data] of [
+    expect(await crmOf(ORG_C)).toEqual({ cliente_pela_agenda: true });
+    for (const [id, date] of [
       [c.confirmado, "2023-05-01T10:00:00.000Z"],
       [c.pendente, "2023-06-01T10:00:00.000Z"],
       [c.dois, "2023-08-01T10:00:00.000Z"],
     ] as const) {
-      const linha = await lerContato(id);
-      expect(linha.first_service_at?.toISOString()).toBe(data);
-      expect(linha.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
+      const row = await readContact(id);
+      expect(row.first_service_at?.toISOString()).toBe(date);
+      expect(row.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
     }
     for (const id of [c.soCancelado, c.semHorario]) {
-      const linha = await lerContato(id);
-      expect(linha.first_service_at).toBeNull();
-      expect(linha.tags).not.toContain(TAG_DE_CLIENTE);
+      const row = await readContact(id);
+      expect(row.first_service_at).toBeNull();
+      expect(row.tags).not.toContain(TAG_DE_CLIENTE);
     }
-    expect(await retrato(ORG_B), "a B não liga nada").toEqual(bAntes);
-    expect(await retrato(ORG_D), "a D não liga nada").toEqual(dAntes);
-    // ZERO evento do histórico: 3 aqui seriam 630 no estúdio do autor, e uma
-    // regra "ganhou tag → enviar WhatsApp" dispararia para todos.
-    expect(await eventosDeEtiqueta({ org: ORG_C })).toBe(eventosC);
+    expect(await snapshot(ORG_B), "a B não liga nada").toEqual(bBefore);
+    expect(await snapshot(ORG_D), "a D não liga nada").toEqual(dBefore);
+
+
+    expect(await eventsOfLabel({ org: ORG_C })).toBe(eventsC);
   });
 
-  it("I15 · ligar de novo: mudou=false, ninguém ganha, nenhum updated_at se move", async () => {
-    const antes = await retrato(ORG_C);
-    const r = await ligar(ADMIN_C, ORG_C, true);
+  it("I15 · call again: changed=false, no one wins, no updated_at moves", async () => {
+    const before = await snapshot(ORG_C);
+    const r = await call(ADMIN_C, ORG_C, true);
     expect(r).toMatchObject({ ligado: true, mudou: false, ganharam_etiqueta: 0, perderam_etiqueta: 0 });
-    expect(await retrato(ORG_C)).toEqual(antes);
+    expect(await snapshot(ORG_C)).toEqual(before);
   });
 
-  it("I16 · desligar não muda contato; o que acontece desligada não aplica; religar recalcula", async () => {
-    const antes = await retrato(ORG_C);
-    const desligou = await ligar(ADMIN_C, ORG_C, false);
-    expect(desligou).toMatchObject({ ligado: false, mudou: true, ganharam_etiqueta: 0, perderam_etiqueta: 0 });
-    expect(await crmDe(ORG_C)).toEqual({ cliente_pela_agenda: false });
-    expect(await retrato(ORG_C), "desligar não toca contato").toEqual(antes);
+  it("I16 · switching off does not change contact; what happens offline does not apply; reconnect recalculates", async () => {
+    const before = await snapshot(ORG_C);
+    const turnedoff = await call(ADMIN_C, ORG_C, false);
+    expect(turnedoff).toMatchObject({ ligado: false, mudou: true, ganharam_etiqueta: 0, perderam_etiqueta: 0 });
+    expect(await crmOf(ORG_C)).toEqual({ cliente_pela_agenda: false });
+    expect(await snapshot(ORG_C), "desligar não toca contato").toEqual(before);
 
-    // Desligada: o único horário do c.confirmado é cancelado, e alguém novo marca.
+
     const { rows } = await pool.query<{ id: string }>(
       "select id from calendar_appointments where contact_id = $1",
       [c.confirmado],
     );
-    for (const { id } of rows) await cancelar(id);
-    const novo = await criarContato(ORG_C, "C marcou desligada");
-    await marcar(ORG_C, novo, "2026-01-15T10:00:00Z");
+    for (const { id } of rows) await cancel(id);
+    const newValueLocal = await createContact(ORG_C, "C marcou desligada");
+    await mark(ORG_C, newValueLocal, "2026-01-15T10:00:00Z");
 
-    const confirmadoDesligada = await lerContato(c.confirmado!);
-    expect(confirmadoDesligada.first_service_at?.toISOString(), "desligada, a data fica congelada").toBe(
+    const confirmedDisabled = await readContact(c.confirmado!);
+    expect(confirmedDisabled.first_service_at?.toISOString(), "desligada, a data fica congelada").toBe(
       "2023-05-01T10:00:00.000Z",
     );
-    expect(confirmadoDesligada.tags).toContain(TAG_DE_CLIENTE);
-    expect((await lerContato(novo)).first_service_at).toBeNull();
+    expect(confirmedDisabled.tags).toContain(TAG_DE_CLIENTE);
+    expect((await readContact(newValueLocal)).first_service_at).toBeNull();
 
-    const religou = await ligar(ADMIN_C, ORG_C, true);
-    expect(religou).toMatchObject({ ligado: true, mudou: true, ganharam_etiqueta: 1, perderam_etiqueta: 1 });
+    const reconnected = await call(ADMIN_C, ORG_C, true);
+    expect(reconnected).toMatchObject({ ligado: true, mudou: true, ganharam_etiqueta: 1, perderam_etiqueta: 1 });
 
-    const perdeu = await lerContato(c.confirmado!);
-    expect(perdeu.first_service_at).toBeNull();
-    expect(perdeu.tags).not.toContain(TAG_DE_CLIENTE);
-    const ganhou = await lerContato(novo);
-    expect(ganhou.first_service_at?.toISOString()).toBe("2026-01-15T10:00:00.000Z");
-    expect(ganhou.tags).toContain(TAG_DE_CLIENTE);
+    const lost = await readContact(c.confirmado!);
+    expect(lost.first_service_at).toBeNull();
+    expect(lost.tags).not.toContain(TAG_DE_CLIENTE);
+    const won = await readContact(newValueLocal);
+    expect(won.first_service_at?.toISOString()).toBe("2026-01-15T10:00:00.000Z");
+    expect(won.tags).toContain(TAG_DE_CLIENTE);
   });
 
-  it("I38 · agenda que só tem cancelamento: os três números zerados, e o QUARTO em 1", async () => {
-    const contato = await criarContato(ORG_I, "Só cancelou");
-    await marcar(ORG_I, contato, "2026-08-01T10:00:00Z", "cancelled");
+  it("I38 · schedule that only has cancellation: the three numbers are reset, and the FOURTH is 1", async () => {
+    const contact = await createContact(ORG_I, "Só cancelou");
+    await mark(ORG_I, contact, "2026-08-01T10:00:00Z", "cancelled");
 
-    const r = await ligar(ADMIN_I, ORG_I, true);
+    const r = await call(ADMIN_I, ORG_I, true);
 
     expect(r).toEqual({
       ligado: true,
@@ -804,340 +804,340 @@ describe("ligar classifica o histórico SÓ da organização que liga", () => {
       clientes: 0,
       com_agendamento_que_nao_conta: 1,
     });
-    // E o contato continua intocado: o quarto número CONTA, não classifica.
-    const linha = await lerContato(contato);
-    expect(linha.first_service_at).toBeNull();
-    expect(linha.tags).not.toContain(TAG_DE_CLIENTE);
 
-    // CONTROLE: marcar um horário que CONTA tira este contato da conta e o põe
-    // na de clientes. Sem o par, um número fixo em 1 passaria.
-    await marcar(ORG_I, contato, "2026-08-02T10:00:00Z");
-    const religou = await ligar(ADMIN_I, ORG_I, false);
-    expect(religou.com_agendamento_que_nao_conta, "desligar não recalcula, mas conta o AGORA").toBe(0);
+    const row = await readContact(contact);
+    expect(row.first_service_at).toBeNull();
+    expect(row.tags).not.toContain(TAG_DE_CLIENTE);
+
+
+
+    await mark(ORG_I, contact, "2026-08-02T10:00:00Z");
+    const reconnected = await call(ADMIN_I, ORG_I, false);
+    expect(reconnected.com_agendamento_que_nao_conta, "desligar não recalcula, mas conta o AGORA").toBe(0);
   });
 
-  it("I10b · na C: etiquetada, tirada à mão, desligada e religada — a etiqueta não volta", async () => {
-    const contato = await criarContato(ORG_C, "C tirou a etiqueta");
-    await marcar(ORG_C, contato, "2026-02-01T10:00:00Z");
-    expect((await lerContato(contato)).tags).toContain(TAG_DE_CLIENTE);
+  it("I10b · on C: labeled, removed by hand, disconnected and reconnected — label does not return", async () => {
+    const contact = await createContact(ORG_C, "C tirou a etiqueta");
+    await mark(ORG_C, contact, "2026-02-01T10:00:00Z");
+    expect((await readContact(contact)).tags).toContain(TAG_DE_CLIENTE);
     await pool.query("update contacts set tags = array_remove(tags, $2) where id = $1", [
-      contato,
+      contact,
       TAG_DE_CLIENTE,
     ]);
 
-    await ligar(ADMIN_C, ORG_C, false);
-    await ligar(ADMIN_C, ORG_C, true);
+    await call(ADMIN_C, ORG_C, false);
+    await call(ADMIN_C, ORG_C, true);
 
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at?.toISOString()).toBe("2026-02-01T10:00:00.000Z");
-    expect(depois.tags).not.toContain(TAG_DE_CLIENTE);
+    const after = await readContact(contact);
+    expect(after.first_service_at?.toISOString()).toBe("2026-02-01T10:00:00.000Z");
+    expect(after.tags).not.toContain(TAG_DE_CLIENTE);
   });
 });
 
-describe("quem pode ligar", () => {
-  it("I17 · manager, agent e viewer da D: 42501, settings.crm ausente e contatos iguais", async () => {
-    const antes = await retrato(ORG_D);
-    for (const quem of [MANAGER_D, AGENT_D, VIEWER_D]) {
-      await expect(ligar(quem, ORG_D, true), `papel ${quem}`).rejects.toMatchObject({ code: "42501" });
+describe("who can call", () => {
+  it("I17 · manager, agent and viewer of D: 42501, settings.crm missing and contacts the same", async () => {
+    const before = await snapshot(ORG_D);
+    for (const who of [MANAGER_D, AGENT_D, VIEWER_D]) {
+      await expect(call(who, ORG_D, true), `papel ${who}`).rejects.toMatchObject({ code: "42501" });
     }
-    expect(await crmDe(ORG_D)).toBeNull();
-    expect(await retrato(ORG_D)).toEqual(antes);
+    expect(await crmOf(ORG_D)).toBeNull();
+    expect(await snapshot(ORG_D)).toEqual(before);
   });
 
-  it("I18 · admin de OUTRA organização (B) chamando para a D: 42501 e nada muda", async () => {
-    const antes = { crm: await crmDe(ORG_D), contatos: await retrato(ORG_D) };
-    await expect(ligar(ADMIN_B, ORG_D, true)).rejects.toMatchObject({ code: "42501" });
-    expect({ crm: await crmDe(ORG_D), contatos: await retrato(ORG_D) }).toEqual(antes);
+  it("I18 · admin from ANOTHER organization (B) calling D: 42501 and nothing changes", async () => {
+    const before = { crm: await crmOf(ORG_D), contatos: await snapshot(ORG_D) };
+    await expect(call(ADMIN_B, ORG_D, true)).rejects.toMatchObject({ code: "42501" });
+    expect({ crm: await crmOf(ORG_D), contatos: await snapshot(ORG_D) }).toEqual(before);
   });
 
-  it("I19 · sem sessão: authenticated sem sub e service_role — 42501", async () => {
-    const antes = await crmDe(ORG_D);
+  it("I19 · no session: authenticated without sub and service_role — 42501", async () => {
+    const before = await crmOf(ORG_D);
     await expect(
-      comoUsuario(null, RPC, [ORG_D, true], { semClaims: true }),
+      user(null, RPC, [ORG_D, true], { semClaims: true }),
     ).rejects.toMatchObject({ code: "42501" });
-    await expect(comoUsuario(null, RPC, [ORG_D, true])).rejects.toMatchObject({ code: "42501" });
+    await expect(user(null, RPC, [ORG_D, true])).rejects.toMatchObject({ code: "42501" });
     await expect(
-      comoUsuario(null, RPC, [ORG_D, true], { papel: "service_role" }),
+      user(null, RPC, [ORG_D, true], { papel: "service_role" }),
     ).rejects.toMatchObject({ code: "42501" });
-    expect(await crmDe(ORG_D)).toEqual(antes);
+    expect(await crmOf(ORG_D)).toEqual(before);
   });
 
-  it("I20 · admin com fator TOTP verificado: aal1 recusa pela MFA, aal2 liga", async () => {
-    const fator = randomUUID();
+  it("I20 · admin with verified TOTP factor: aal1 declines for MFA, aal2 calls", async () => {
+    const factor = randomUUID();
     await pool.query(
       "insert into auth.mfa_factors (id, user_id, status, factor_type) values ($1, $2, 'verified', 'totp')",
-      [fator, ADMIN_E],
+      [factor, ADMIN_E],
     );
     try {
-      await expect(ligar(ADMIN_E, ORG_E, true, { aal: "aal1" })).rejects.toMatchObject({
+      await expect(call(ADMIN_E, ORG_E, true, { aal: "aal1" })).rejects.toMatchObject({
         code: "42501",
         message: "cliente_pela_agenda_mfa_required",
       });
-      expect(await crmDe(ORG_E)).toBeNull();
-      const r = await ligar(ADMIN_E, ORG_E, true, { aal: "aal2" });
+      expect(await crmOf(ORG_E)).toBeNull();
+      const r = await call(ADMIN_E, ORG_E, true, { aal: "aal2" });
       expect(r).toMatchObject({ ligado: true, mudou: true });
     } finally {
-      await pool.query("delete from auth.mfa_factors where id = $1", [fator]);
+      await pool.query("delete from auth.mfa_factors where id = $1", [factor]);
     }
   });
 
-  it("I21 · suporte na D: somente leitura recusa, e sessão vencida recusa mesmo sendo admin da D", async () => {
-    const sessao = randomUUID();
-    const suporte = randomUUID();
+  it("I21 · support at D: read-only refuses, and session expired refuses even though you are an admin at D", async () => {
+    const session = randomUUID();
+    const support = randomUUID();
     await pool.query("insert into auth.sessions (id, user_id, aal) values ($1, $2, 'aal1')", [
-      sessao,
-      SUPORTE_D,
+      session,
+      SUPPORT_D,
     ]);
     await pool.query(
       `insert into platform_admins (user_id, granted_by, scope, mfa_required, reason)
        values ($1, $1, 'full', false, 'Invariante cliente pela agenda')`,
-      [SUPORTE_D],
+      [SUPPORT_D],
     );
     await pool.query(
       `insert into platform_support_sessions
          (id, organization_id, actor_user_id, auth_session_id, access_mode, expires_at)
        values ($1, $2, $3, $4, 'support_readonly', now() + interval '30 minutes')`,
-      [suporte, ORG_D, SUPORTE_D, sessao],
+      [support, ORG_D, SUPPORT_D, session],
     );
-    const antes = { crm: await crmDe(ORG_D), contatos: await retrato(ORG_D) };
+    const before = { crm: await crmOf(ORG_D), contatos: await snapshot(ORG_D) };
     try {
-      await expect(ligar(SUPORTE_D, ORG_D, true, { sessao })).rejects.toMatchObject({ code: "42501" });
+      await expect(call(SUPPORT_D, ORG_D, true, { sessao: session })).rejects.toMatchObject({ code: "42501" });
 
-      // Vencida: `fn_user_role_in_org` volta a ler a filiação (admin da D), e
-      // quem barra é `fn_support_write_allowed` — a guarda que só este caso isola.
+
+
       await pool.query(
         "update platform_support_sessions set access_mode = 'full', expires_at = now() - interval '1 second' where id = $1",
-        [suporte],
+        [support],
       );
-      await expect(ligar(SUPORTE_D, ORG_D, true, { sessao })).rejects.toMatchObject({ code: "42501" });
+      await expect(call(SUPPORT_D, ORG_D, true, { sessao: session })).rejects.toMatchObject({ code: "42501" });
 
-      expect({ crm: await crmDe(ORG_D), contatos: await retrato(ORG_D) }).toEqual(antes);
+      expect({ crm: await crmOf(ORG_D), contatos: await snapshot(ORG_D) }).toEqual(before);
     } finally {
-      await pool.query("delete from platform_support_sessions where id = $1", [suporte]);
-      await pool.query("delete from platform_admins where user_id = $1", [SUPORTE_D]);
-      await pool.query("delete from auth.sessions where id = $1", [sessao]);
+      await pool.query("delete from platform_support_sessions where id = $1", [support]);
+      await pool.query("delete from platform_admins where user_id = $1", [SUPPORT_D]);
+      await pool.query("delete from auth.sessions where id = $1", [session]);
     }
   });
 
-  it("I21b · controle do par: o admin da D, sem suporte, liga", async () => {
-    const r = await ligar(ADMIN_D, ORG_D, true);
+  it("I21b · peer control: D admin, unsupported, calls", async () => {
+    const r = await call(ADMIN_D, ORG_D, true);
     expect(r).toMatchObject({ ligado: true, mudou: true, ganharam_etiqueta: 2 });
   });
 });
 
-describe("as três colunas são do sistema", () => {
-  const TRES = [
+describe("the three columns are from the system", () => {
+  const THREE = [
     ["first_service_at", "update contacts set first_service_at = $2::timestamptz where id = $1", "2019-01-01T00:00:00Z"],
     ["client_recognized_at", "update contacts set client_recognized_at = $2::timestamptz where id = $1", "2019-01-01T00:00:00Z"],
     ["client_tag_by_system", "update contacts set client_tag_by_system = $2 where id = $1", "removed"],
   ] as const;
 
-  it("I36 · viewer, agent e admin da PRÓPRIA organização: 42501 nas três, e o valor não muda", async () => {
-    const contato = await criarContato(ORG_A, "Não me forje a data");
-    await marcar(ORG_A, contato, "2026-07-01T10:00:00Z");
-    const antes = await lerContato(contato);
-    const dono = await donoDaEtiqueta(contato);
-    expect(dono, "a fixture precisa ter a etiqueta do SISTEMA").toBe("added");
+  it("I36 · viewer, agent and admin of OWN organization: 42501 in all three, and the value does not change", async () => {
+    const contact = await createContact(ORG, "Não me forje a data");
+    await mark(ORG, contact, "2026-07-01T10:00:00Z");
+    const before = await readContact(contact);
+    const owner = await ownerOfLabel(contact);
+    expect(owner, "a fixture precisa ter a etiqueta do SISTEMA").toBe("added");
 
-    for (const [coluna, sql, forjado] of TRES) {
-      for (const [quem, uid] of [
-        ["viewer", VIEWER_A],
-        ["agent", AGENT_A],
-        ["admin", ADMIN_A],
+    for (const [column, sql, forged] of THREE) {
+      for (const [who, uid] of [
+        ["viewer", VIEWER],
+        ["agent", AGENT],
+        ["admin", ADMIN],
       ] as const) {
-        const r = await tentarComoUsuario(uid, sql, [contato, forjado]);
-        expect(r, `${quem} gravou ${coluna}`).toBe("42501:colunas_de_cliente_sao_do_sistema");
+        const r = await tryUser(uid, sql, [contact, forged]);
+        expect(r, `${who} gravou ${column}`).toBe("42501:colunas_de_cliente_sao_do_sistema");
       }
     }
 
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at?.toISOString()).toBe(antes.first_service_at?.toISOString());
-    expect(await donoDaEtiqueta(contato)).toBe(dono);
+    const after = await readContact(contact);
+    expect(after.first_service_at?.toISOString()).toBe(before.first_service_at?.toISOString());
+    expect(await ownerOfLabel(contact)).toBe(owner);
 
     expect(
-      await tentarComoUsuario(VIEWER_A, "update contacts set display_name = $2 where id = $1", [
-        contato,
+      await tryUser(VIEWER, "update contacts set display_name = $2 where id = $1", [
+        contact,
         "renomeado pelo viewer",
       ]),
     ).toBe("passou");
-    expect((await lerContato(contato)).tags, "e a etiqueta segue lá").toContain(TAG_DE_CLIENTE);
+    expect((await readContact(contact)).tags, "e a etiqueta segue lá").toContain(TAG_DE_CLIENTE);
   });
 
-  it("I37 · o trigger e o service role continuam gravando as três", async () => {
-    const contato = await criarContato(ORG_A, "O sistema grava");
-    const r = await tentarComoUsuario(
-      AGENT_A,
+  it("I37 · the trigger and the service role continue recording the three", async () => {
+    const contact = await createContact(ORG, "O sistema grava");
+    const r = await tryUser(
+      AGENT,
       `insert into calendar_appointments (organization_id, title, starts_at, ends_at, contact_id, status)
        values ($1, 'Pela sessão', $2::timestamptz, $2::timestamptz + interval '1 hour', $3, 'confirmed')`,
-      [ORG_A, "2026-07-05T10:00:00Z", contato],
+      [ORG, "2026-07-05T10:00:00Z", contact],
     );
     expect(r, "marcar horário pela SESSÃO não pode esbarrar na guarda").toBe("passou");
-    const linha = await lerContato(contato);
-    expect(linha.first_service_at, "e o trigger gravou a coluna").not.toBeNull();
-    expect(await donoDaEtiqueta(contato)).toBe("added");
+    const row = await readContact(contact);
+    expect(row.first_service_at, "e o trigger gravou a coluna").not.toBeNull();
+    expect(await ownerOfLabel(contact)).toBe("added");
 
-    // E o admin client (service role, auth.uid() nulo) — o caminho da
-    // anonimização de LGPD e dos importadores — passa.
-    await pool.query("update contacts set client_recognized_at = now() where id = $1", [contato]);
+
+
+    await pool.query("update contacts set client_recognized_at = now() where id = $1", [contact]);
   });
 });
 
-describe("o funil de clientes", () => {
-  it("I22 · a marca é exclusiva por organização, e independente entre organizações", async () => {
-    const marcarFunil = (org: string, slug: string) =>
+describe("the customer funnel", () => {
+  it("I22 · the brand is exclusive per organization, and independent between organizations", async () => {
+    const markPipeline = (org: string, slug: string) =>
       pool.query(
         `insert into crm_pipelines (organization_id, name, slug, position, is_client_pipeline)
          values ($1, 'Clientes', $2, 9000, true)`,
         [org, slug],
       );
 
-    await marcarFunil(ORG_A, "clientes-a");
-    await expect(marcarFunil(ORG_A, "clientes-a2")).rejects.toMatchObject({ code: "23505" });
-    await expect(marcarFunil(ORG_B, "clientes-b")).resolves.toBeDefined();
+    await markPipeline(ORG, "clientes-a");
+    await expect(markPipeline(ORG, "clientes-a2")).rejects.toMatchObject({ code: "23505" });
+    await expect(markPipeline(ORG_B, "clientes-b")).resolves.toBeDefined();
   });
 
-  it("I23 · A ligada: o lead de quem já é cliente nasce no funil de clientes", async () => {
+  it("I23 · The connection: the lead from someone who is already a customer is born in the customer funnel", async () => {
     const { rows } = await pool.query<{ id: string }>(
       "select id from crm_pipelines where organization_id = $1 and is_client_pipeline",
-      [ORG_A],
+      [ORG],
     );
-    const funilDeClientes = rows[0]!.id;
+    const pipelineOfCustomers = rows[0]!.id;
     await pool.query(
       `insert into crm_stages (organization_id, pipeline_id, name, slug, position)
        values ($1, $2, 'Voltou a falar', 'voltou-a-falar', 1000)`,
-      [ORG_A, funilDeClientes],
+      [ORG, pipelineOfCustomers],
     );
 
-    const contato = await criarContato(ORG_A, "Antiga");
-    await marcar(ORG_A, contato, "2024-02-02T10:00:00Z");
+    const contact = await createContact(ORG, "Antiga");
+    await mark(ORG, contact, "2024-02-02T10:00:00Z");
 
     const r = await garantirLeadDaConversa(db, {
-      organizationId: ORG_A,
-      contactId: contato,
-      conversationId: CONVERSA,
+      organizationId: ORG,
+      contactId: contact,
+      conversationId: CONVERSATION,
       nomeDoContato: "Antiga",
     });
 
     expect(r.criado, `esperava criar, veio ${JSON.stringify(r)}`).toBe(true);
     if (!r.criado) return;
-    expect(r.pipelineId).toBe(funilDeClientes);
+    expect(r.pipelineId).toBe(pipelineOfCustomers);
   });
 
-  it("I24 · B desligada: contato COM data congelada e funil de clientes marcado nasce no padrão", async () => {
-    // O funil de clientes da B existe (I22) e ganha etapa utilizável aqui, para
-    // que a ÚNICA razão de não usá-lo seja a regra desligada.
+  it("I24 · B off: contact WITH frozen date and marked customer funnel is born in the default", async () => {
+
+
     const { rows } = await pool.query<{ id: string }>(
       "select id from crm_pipelines where organization_id = $1 and is_client_pipeline",
       [ORG_B],
     );
-    const funilDeClientes = rows[0]!.id;
+    const pipelineOfCustomers = rows[0]!.id;
     await pool.query(
       `insert into crm_stages (organization_id, pipeline_id, name, slug, position)
        values ($1, $2, 'Voltou', 'voltou-b', 1000)`,
-      [ORG_B, funilDeClientes],
+      [ORG_B, pipelineOfCustomers],
     );
-    const contato = await criarContato(ORG_B, "Congelada");
-    await pool.query("update contacts set first_service_at = '2022-01-01T10:00:00Z' where id = $1", [contato]);
+    const contact = await createContact(ORG_B, "Congelada");
+    await pool.query("update contacts set first_service_at = '2022-01-01T10:00:00Z' where id = $1", [contact]);
 
     const r = await garantirLeadDaConversa(db, {
       organizationId: ORG_B,
-      contactId: contato,
-      conversationId: CONVERSA,
+      contactId: contact,
+      conversationId: CONVERSATION,
       nomeDoContato: "Congelada",
     });
 
     expect(r.criado, `esperava criar, veio ${JSON.stringify(r)}`).toBe(true);
     if (!r.criado) return;
-    const padrao = await funilDeEntrada(db, ORG_B);
-    if ("erro" in padrao) throw new Error(`a B precisa de funil padrão: ${padrao.erro}`);
-    expect(r.pipelineId).toBe(padrao.pipelineId);
-    expect(r.pipelineId).not.toBe(funilDeClientes);
+    const defaultValue = await funilDeEntrada(db, ORG_B);
+    if ("erro" in defaultValue) throw new Error(`a B precisa de funil padrão: ${defaultValue.erro}`);
+    expect(r.pipelineId).toBe(defaultValue.pipelineId);
+    expect(r.pipelineId).not.toBe(pipelineOfCustomers);
   });
 
-  it("I25 · quem NÃO é cliente continua no funil de entrada, mesmo havendo funil de clientes", async () => {
-    const contato = await criarContato(ORG_A, "New");
+  it("I25 · anyone who is NOT a customer remains in the entry funnel, even though there is a customer funnel", async () => {
+    const contact = await createContact(ORG, "New");
     const r = await garantirLeadDaConversa(db, {
-      organizationId: ORG_A,
-      contactId: contato,
-      conversationId: CONVERSA,
+      organizationId: ORG,
+      contactId: contact,
+      conversationId: CONVERSATION,
       nomeDoContato: "New",
     });
 
     expect(r.criado).toBe(true);
     if (!r.criado) return;
-    const padrao = await funilDeEntrada(db, ORG_A);
-    expect("erro" in padrao).toBe(false);
-    if ("erro" in padrao) return;
-    expect(r.pipelineId).toBe(padrao.pipelineId);
+    const defaultValue = await funilDeEntrada(db, ORG);
+    expect("erro" in defaultValue).toBe(false);
+    if ("erro" in defaultValue) return;
+    expect(r.pipelineId).toBe(defaultValue.pipelineId);
   });
 
-  it("I26 · funil de clientes SEM etapa utilizável cai no padrão — o lead nasce de qualquer jeito", async () => {
-    const semEtapaAberta = randomUUID();
-    await pool.query("update crm_pipelines set is_client_pipeline = false where organization_id = $1", [ORG_A]);
+  it("I26 · customer funnel WITHOUT a usable step falls into the standard — the lead is born anyway", async () => {
+    const withoutStageOpen = randomUUID();
+    await pool.query("update crm_pipelines set is_client_pipeline = false where organization_id = $1", [ORG]);
     await pool.query(
       `insert into crm_pipelines (id, organization_id, name, slug, position, is_client_pipeline)
        values ($1, $2, 'Clientes sem etapa', 'clientes-sem-etapa', 9100, true)`,
-      [semEtapaAberta, ORG_A],
+      [withoutStageOpen, ORG],
     );
     await pool.query(
       `insert into crm_stages (organization_id, pipeline_id, name, slug, position, is_won)
        values ($1, $2, 'Ganho', 'ganho-clientes-a', 1000, true)`,
-      [ORG_A, semEtapaAberta],
+      [ORG, withoutStageOpen],
     );
 
-    const destino = await funilDeEntrada(db, ORG_A, true);
-    expect("erro" in destino, `esperava destino, veio ${JSON.stringify(destino)}`).toBe(false);
-    if ("erro" in destino) return;
-    expect(destino.pipelineId).not.toBe(semEtapaAberta);
+    const destination = await funilDeEntrada(db, ORG, true);
+    expect("erro" in destination, `esperava destino, veio ${JSON.stringify(destination)}`).toBe(false);
+    if ("erro" in destination) return;
+    expect(destination.pipelineId).not.toBe(withoutStageOpen);
   });
 });
 
 describe("as corridas", () => {
-  /** Espera a conexão `pid` ficar bloqueada por `dono`, ou a promessa terminar. */
-  async function esperarBloqueio(pid: number, dono: number, terminou: () => boolean): Promise<void> {
-    for (let i = 0; i < 100 && !terminou(); i++) {
+
+  async function waitLock(pid: number, owner: number, finished: () => boolean): Promise<void> {
+    for (let i = 0; i < 100 && !finished(); i++) {
       const { rows } = await pool.query<{ bloqueada: boolean }>(
         "select $2::int = any(pg_blocking_pids($1::int)) as bloqueada",
-        [pid, dono],
+        [pid, owner],
       );
       if (rows[0]!.bloqueada) return;
       await new Promise((r) => setTimeout(r, 30));
     }
   }
 
-  it("I27 · dois horários do mesmo contato mudando ao mesmo tempo: fica a data MAIS CEDO, não a do último a gravar", async () => {
-    const contato = await criarContato(ORG_A, "Corrida de remarcação");
-    const cedo = await marcar(ORG_A, contato, "2025-01-01T15:00:00Z");
-    const tarde = await marcar(ORG_A, contato, "2025-01-01T16:00:00Z");
-    expect((await lerContato(contato)).first_service_at?.toISOString()).toBe("2025-01-01T15:00:00.000Z");
+  it("I27 · two times of the same contact changing at the same time: the EARLIEST date remains, not the last one to record", async () => {
+    const contact = await createContact(ORG, "Corrida de remarcação");
+    const early = await mark(ORG, contact, "2025-01-01T15:00:00Z");
+    const tarde = await mark(ORG, contact, "2025-01-01T16:00:00Z");
+    expect((await readContact(contact)).first_service_at?.toISOString()).toBe("2025-01-01T15:00:00.000Z");
 
     const a = await pool.connect();
     const b = await pool.connect();
     try {
       await a.query("begin");
-      // A primeira ADIANTA o horário das 16h para as 9h (e passa a travar o contato).
+
       await a.query(
         "update calendar_appointments set starts_at = '2025-01-01T09:00:00Z', ends_at = '2025-01-01T10:00:00Z' where id = $1",
         [tarde],
       );
-      const pidA = (await a.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
+      const pidLocal = (await a.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
       const pidB = (await b.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
 
       await b.query("begin");
-      let terminou = false;
-      // A segunda ATRASA o das 15h para as 17h.
-      const segunda = b
+      let finished = false;
+
+      const secondLocal = b
         .query(
           "update calendar_appointments set starts_at = '2025-01-01T17:00:00Z', ends_at = '2025-01-01T18:00:00Z' where id = $1",
-          [cedo],
+          [early],
         )
         .finally(() => {
-          terminou = true;
+          finished = true;
         });
-      await esperarBloqueio(pidB, pidA, () => terminou);
+      await waitLock(pidB, pidLocal, () => finished);
 
       await a.query("commit");
-      await segunda;
+      await secondLocal;
       await b.query("commit");
     } finally {
       await a.query("rollback").catch(() => undefined);
@@ -1146,24 +1146,24 @@ describe("as corridas", () => {
       b.release();
     }
 
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at?.toISOString()).toBe("2025-01-01T09:00:00.000Z");
-    expect(depois.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
+    const after = await readContact(contact);
+    expect(after.first_service_at?.toISOString()).toBe("2025-01-01T09:00:00.000Z");
+    expect(after.tags.filter((t) => t === TAG_DE_CLIENTE)).toHaveLength(1);
   });
 
-  it("I28 · ligar a regra enquanto um horário está sendo marcado: o contato não fica de fora", async () => {
-    const contato = await criarContato(ORG_F, "Marcou enquanto ligavam");
+  it("I28 · turn on the rule while an appointment is being scheduled: the contact is not left out", async () => {
+    const contact = await createContact(ORG_F, "Marcou enquanto ligavam");
     const a = await pool.connect();
     const b = await pool.connect();
-    let resultado: Resultado | null = null;
+    let result: Result | null = null;
     try {
       await a.query("begin");
       await a.query(
         `insert into calendar_appointments (organization_id, title, starts_at, ends_at, contact_id)
          values ($1, 'Em voo', '2025-11-01T09:00:00Z', '2025-11-01T10:00:00Z', $2)`,
-        [ORG_F, contato],
+        [ORG_F, contact],
       );
-      const pidA = (await a.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
+      const pidLocal = (await a.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
       const pidB = (await b.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
 
       await b.query("begin");
@@ -1171,14 +1171,14 @@ describe("as corridas", () => {
       await b.query("select set_config('request.jwt.claims', $1, true)", [
         JSON.stringify({ sub: ADMIN_F, role: "authenticated", aal: "aal1" }),
       ]);
-      let terminou = false;
-      const ligacao = b.query<{ r: Resultado }>(RPC, [ORG_F, true]).finally(() => {
-        terminou = true;
+      let finished = false;
+      const callLocal = b.query<{ r: Result }>(RPC, [ORG_F, true]).finally(() => {
+        finished = true;
       });
-      await esperarBloqueio(pidB, pidA, () => terminou);
+      await waitLock(pidB, pidLocal, () => finished);
 
       await a.query("commit");
-      resultado = (await ligacao).rows[0]!.r;
+      result = (await callLocal).rows[0]!.r;
       await b.query("commit");
     } finally {
       await a.query("rollback").catch(() => undefined);
@@ -1187,64 +1187,64 @@ describe("as corridas", () => {
       b.release();
     }
 
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at?.toISOString()).toBe("2025-11-01T09:00:00.000Z");
-    expect(depois.tags).toContain(TAG_DE_CLIENTE);
-    expect(resultado).toMatchObject({ ligado: true, mudou: true, ganharam_etiqueta: 1 });
+    const after = await readContact(contact);
+    expect(after.first_service_at?.toISOString()).toBe("2025-11-01T09:00:00.000Z");
+    expect(after.tags).toContain(TAG_DE_CLIENTE);
+    expect(result).toMatchObject({ ligado: true, mudou: true, ganharam_etiqueta: 1 });
   });
 
-  /** Uma conexão como o usuário, com a transação ABERTA — quem chama commita. */
-  async function sessaoAberta(uid: string): Promise<{ conexao: pg.PoolClient; pid: number }> {
-    const conexao = await pool.connect();
-    await conexao.query("begin");
-    await conexao.query("set local role authenticated");
-    await conexao.query("select set_config('request.jwt.claims', $1, true)", [
+
+  async function sessionOpen(uid: string): Promise<{ conexao: pg.PoolClient; pid: number }> {
+    const connection = await pool.connect();
+    await connection.query("begin");
+    await connection.query("set local role authenticated");
+    await connection.query("select set_config('request.jwt.claims', $1, true)", [
       JSON.stringify({ sub: uid, role: "authenticated", aal: "aal1" }),
     ]);
-    const pid = (await conexao.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
-    return { conexao, pid };
+    const pid = (await connection.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
+    return { conexao: connection, pid };
   }
 
-  const TRAVA_DA_ORGANIZACAO = "select pg_advisory_xact_lock(hashtextextended($1::text, 262))";
+  const LOCK_OF_ORGANIZATION = "select pg_advisory_xact_lock(hashtextextended($1::text, 262))";
 
-  function emVoo<T>(consulta: Promise<T>): { desfecho: () => Promise<T>; terminou: () => boolean } {
-    let fim = false;
-    const capturado = consulta.then(
-      (valor) => ({ ok: true as const, valor }),
-      (erro: unknown) => ({ ok: false as const, erro }),
+  function inVoo<T>(query: Promise<T>): { desfecho: () => Promise<T>; terminou: () => boolean } {
+    let end = false;
+    const capturado = query.then(
+      (value) => ({ ok: true as const, valor: value }),
+      (error: unknown) => ({ ok: false as const, erro: error }),
     );
     capturado.finally(() => {
-      fim = true;
+      end = true;
     });
     return {
-      // Função, e não promessa pronta: o erro só é relançado quando o caso o
-      // aguarda — uma promessa rejeitada à espera também seria "unhandled".
+
+
       desfecho: async () => {
         const d = await capturado;
         if (!d.ok) throw d.erro;
         return d.valor;
       },
-      terminou: () => fim,
+      terminou: () => end,
     };
   }
 
-  it("I32 · ligar a regra enquanto uma junção de contatos está em voo: as duas terminam, e a vencedora vira cliente", async () => {
-    const antiga = await criarContato(ORG_G, "G antiga");
-    await marcar(ORG_G, antiga, "2023-03-01T10:00:00Z");
-    const nova = await criarContato(ORG_G, "G duplicada");
+  it("I32 · turn on the rule while a contact junction is in flight: both end, and the winner becomes a customer", async () => {
+    const old = await createContact(ORG_G, "G antiga");
+    await mark(ORG_G, old, "2023-03-01T10:00:00Z");
+    const newValue = await createContact(ORG_G, "G duplicada");
 
-    const r = await sessaoAberta(ADMIN_G);
-    const m = await sessaoAberta(MANAGER_G);
-    let resultado: Resultado | null = null;
-    let juncao: Juncao | null = null;
+    const r = await sessionOpen(ADMIN_G);
+    const m = await sessionOpen(MANAGER_G);
+    let result: Result | null = null;
+    let join: Join | null = null;
     try {
-      await r.conexao.query(TRAVA_DA_ORGANIZACAO, [ORG_G]);
-      const juntando = emVoo(m.conexao.query<{ r: Juncao }>(JUNTAR, [ORG_G, nova, [antiga]]));
-      await esperarBloqueio(m.pid, r.pid, juntando.terminou);
+      await r.conexao.query(LOCK_OF_ORGANIZATION, [ORG_G]);
+      const joining = inVoo(m.conexao.query<{ r: Join }>(JOIN, [ORG_G, newValue, [old]]));
+      await waitLock(m.pid, r.pid, joining.terminou);
 
-      resultado = (await r.conexao.query<{ r: Resultado }>(RPC, [ORG_G, true])).rows[0]!.r;
+      result = (await r.conexao.query<{ r: Result }>(RPC, [ORG_G, true])).rows[0]!.r;
       await r.conexao.query("commit");
-      juncao = (await juntando.desfecho()).rows[0]!.r;
+      join = (await joining.desfecho()).rows[0]!.r;
       await m.conexao.query("commit");
     } finally {
       for (const s of [r, m]) {
@@ -1253,35 +1253,35 @@ describe("as corridas", () => {
       }
     }
 
-    expect(resultado).toMatchObject({ ligado: true, mudou: true, ganharam_etiqueta: 1 });
-    expect(juncao?.repontado["calendar_appointments.contact_id"]).toBe(1);
-    const vencedora = await lerContato(nova);
+    expect(result).toMatchObject({ ligado: true, mudou: true, ganharam_etiqueta: 1 });
+    expect(join?.repontado["calendar_appointments.contact_id"]).toBe(1);
+    const vencedora = await readContact(newValue);
     expect(vencedora.first_service_at?.toISOString()).toBe("2023-03-01T10:00:00.000Z");
     expect(vencedora.tags).toContain(TAG_DE_CLIENTE);
-    expect(await eventosDeEtiqueta({ org: ORG_G })).toBe(0);
+    expect(await eventsOfLabel({ org: ORG_G })).toBe(0);
   });
 
-  it("I33 · ligar a regra enquanto um horário novo espera por ela: a ligação alcança o contato que a FK já travou", async () => {
-    const contato = await criarContato(ORG_H, "H já tinha horário");
-    await marcar(ORG_H, contato, "2024-01-10T10:00:00Z");
+  it("I33 · turn on the rule while a new time is waiting for it: the call reaches the contact that the FK has already blocked", async () => {
+    const contact = await createContact(ORG_H, "H já tinha horário");
+    await mark(ORG_H, contact, "2024-01-10T10:00:00Z");
 
-    const r = await sessaoAberta(ADMIN_H);
+    const r = await sessionOpen(ADMIN_H);
     const i = await pool.connect();
-    let resultado: Resultado | null = null;
+    let result: Result | null = null;
     try {
-      await r.conexao.query(TRAVA_DA_ORGANIZACAO, [ORG_H]);
+      await r.conexao.query(LOCK_OF_ORGANIZATION, [ORG_H]);
       await i.query("begin");
       const pidI = (await i.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
-      const inserindo = emVoo(
+      const inserindo = inVoo(
         i.query(
           `insert into calendar_appointments (organization_id, title, starts_at, ends_at, contact_id)
            values ($1, 'Segundo horário', '2024-06-10T10:00:00Z', '2024-06-10T11:00:00Z', $2)`,
-          [ORG_H, contato],
+          [ORG_H, contact],
         ),
       );
-      await esperarBloqueio(pidI, r.pid, inserindo.terminou);
+      await waitLock(pidI, r.pid, inserindo.terminou);
 
-      resultado = (await r.conexao.query<{ r: Resultado }>(RPC, [ORG_H, true])).rows[0]!.r;
+      result = (await r.conexao.query<{ r: Result }>(RPC, [ORG_H, true])).rows[0]!.r;
       await r.conexao.query("commit");
       await inserindo.desfecho();
       await i.query("commit");
@@ -1292,11 +1292,11 @@ describe("as corridas", () => {
       i.release();
     }
 
-    expect(resultado).toMatchObject({ ligado: true, mudou: true, ganharam_etiqueta: 1 });
-    const depois = await lerContato(contato);
-    expect(depois.first_service_at?.toISOString()).toBe("2024-01-10T10:00:00.000Z");
-    expect(depois.tags).toContain(TAG_DE_CLIENTE);
-    // Já era cliente quando a regra ligou: o horário em voo não é virada.
-    expect(await eventosDeEtiqueta({ contato })).toBe(0);
+    expect(result).toMatchObject({ ligado: true, mudou: true, ganharam_etiqueta: 1 });
+    const after = await readContact(contact);
+    expect(after.first_service_at?.toISOString()).toBe("2024-01-10T10:00:00.000Z");
+    expect(after.tags).toContain(TAG_DE_CLIENTE);
+
+    expect(await eventsOfLabel({ contato: contact })).toBe(0);
   });
 });

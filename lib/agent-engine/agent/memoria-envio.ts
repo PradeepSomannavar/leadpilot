@@ -1,29 +1,26 @@
-/** Memória de envio para a régua `near-dup.ts` — I/O de banco, irmão da régua pura. */
+
 import type pg from 'pg';
 
 type Queryable = Pick<pg.Pool, 'query'>;
 
-/** Quantas outbound recentes entram na memória (mais recentes primeiro). */
+
 const LIMITE_PADRAO = 15;
-/** Janela de tempo: 7 dias — cobre follow-up de promessa sem apelar a resto antigo. */
-const JANELA_PADRAO_MS = 7 * 24 * 60 * 60 * 1000;
+
+const WINDOW_DEFAULT_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface MemoriaEnvioAlvo {
   organizationId: string;
   conversationId: string;
 }
 
-/**
- * Corpos das outbound enviadas a ESTA conversa DESDE a última inbound do cliente
- * (e dentro da janela de tempo), mais recentes primeiro.
- */
+
 export async function corposEnviadosDesdeUltimaInbound(
   db: Queryable,
-  alvo: MemoriaEnvioAlvo,
+  target: MemoriaEnvioAlvo,
   opts: { limite?: number; janelaMs?: number } = {},
 ): Promise<string[]> {
-  const limite = opts.limite ?? LIMITE_PADRAO;
-  const janelaMs = opts.janelaMs ?? JANELA_PADRAO_MS;
+  const limit = opts.limite ?? LIMITE_PADRAO;
+  const windowMs = opts.janelaMs ?? WINDOW_DEFAULT_MS;
   const { rows } = await db.query<{ body: string | null }>(
     `with ultima_inbound as (
        select max(created_at) as em from messages
@@ -40,8 +37,8 @@ export async function corposEnviadosDesdeUltimaInbound(
         and coalesce(m.status, '') <> 'failed'
       order by m.created_at desc
       limit $4`,
-    [alvo.organizationId, alvo.conversationId, janelaMs, limite],
+    [target.organizationId, target.conversationId, windowMs, limit],
   );
-  const corpos = rows.map((r) => r.body ?? '').filter((b) => b.trim() !== '');
-  return corpos;
+  const bodies = rows.map((r) => r.body ?? '').filter((b) => b.trim() !== '');
+  return bodies;
 }

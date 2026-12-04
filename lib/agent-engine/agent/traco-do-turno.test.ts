@@ -9,8 +9,8 @@ import {
 } from "./traco-do-turno";
 import type { ToolSet } from "../edge/llm/run-model-call";
 
-/** Relógio de mentira: cada leitura avança 5ms — a duração é previsível. */
-function relogioDeMentira(): () => number {
+
+function clockOfFake(): () => number {
   let t = 0;
   return () => {
     t += 5;
@@ -18,139 +18,139 @@ function relogioDeMentira(): () => number {
   };
 }
 
-function ferramenta(execute: (input: unknown, options: unknown) => unknown) {
+function tool(execute: (input: unknown, options: unknown) => unknown) {
   return { description: "teste", parameters: {}, execute };
 }
 
 describe("criarColetorDeFerramentas", () => {
-  it("guarda a chamada com estado, erro e duração arredondada", () => {
-    const coletor = criarColetorDeFerramentas();
-    coletor.registrar({ nome: "search_knowledge", estado: "ok", erro: null, duracao_ms: 12.4 });
+  it("stores call state, error and rounded duration", () => {
+    const collector = criarColetorDeFerramentas();
+    collector.registrar({ nome: "search_knowledge", estado: "ok", erro: null, duracao_ms: 12.4 });
 
-    expect(coletor.listar()).toEqual([
+    expect(collector.listar()).toEqual([
       { nome: "search_knowledge", estado: "ok", erro: null, duracao_ms: 12 },
     ]);
-    expect(coletor.truncado()).toBe(false);
+    expect(collector.truncado()).toBe(false);
   });
 
-  it("trunca o texto do erro no teto, em vez de guardar o stack inteiro", () => {
-    const coletor = criarColetorDeFerramentas({ limiteDoErro: 10 });
-    coletor.registrar({ nome: "x", estado: "falhou", erro: "a".repeat(50), duracao_ms: 1 });
+  it("truncates error text at the cap instead of storing the entire stack", () => {
+    const collectorLocal = criarColetorDeFerramentas({ limiteDoErro: 10 });
+    collectorLocal.registrar({ nome: "x", estado: "falhou", erro: "a".repeat(50), duracao_ms: 1 });
 
-    expect(coletor.listar()[0]?.erro).toBe("a".repeat(10));
+    expect(collectorLocal.listar()[0]?.erro).toBe("a".repeat(10));
   });
 
-  it("avisa o corte quando o turno estoura o teto de chamadas", () => {
-    const coletor = criarColetorDeFerramentas({ limite: 2 });
+  it("reports truncation when the turn exceeds the call cap", () => {
+    const collectorLocal2 = criarColetorDeFerramentas({ limite: 2 });
     for (let i = 0; i < 5; i++) {
-      coletor.registrar({ nome: `t${i}`, estado: "ok", erro: null, duracao_ms: 1 });
+      collectorLocal2.registrar({ nome: `t${i}`, estado: "ok", erro: null, duracao_ms: 1 });
     }
 
-    expect(coletor.listar()).toHaveLength(2);
-    expect(coletor.truncado()).toBe(true);
+    expect(collectorLocal2.listar()).toHaveLength(2);
+    expect(collectorLocal2.truncado()).toBe(true);
   });
 
-  it("devolve cópia — quem lê o traço não mexe no que o turno coletou", () => {
-    const coletor = criarColetorDeFerramentas();
-    coletor.registrar({ nome: "x", estado: "ok", erro: null, duracao_ms: 1 });
-    coletor.listar().push({ nome: "injetada", estado: "ok", erro: null, duracao_ms: 1 });
+  it("returns a copy; trace readers cannot modify collected turn data", () => {
+    const collectorLocal3 = criarColetorDeFerramentas();
+    collectorLocal3.registrar({ nome: "x", estado: "ok", erro: null, duracao_ms: 1 });
+    collectorLocal3.listar().push({ nome: "injetada", estado: "ok", erro: null, duracao_ms: 1 });
 
-    expect(coletor.listar()).toHaveLength(1);
+    expect(collectorLocal3.listar()).toHaveLength(1);
   });
 });
 
 describe("envolverFerramentasComTraco", () => {
-  it("sem coletor devolve o MESMO objeto — turno sem traço não paga nada", () => {
-    const tools = { get_lead_context: ferramenta(() => ({ ok: true })) } as unknown as ToolSet;
+  it("no collector returns the SAME object; traceless turns incur no cost", () => {
+    const tools = { get_lead_context: tool(() => ({ ok: true })) } as unknown as ToolSet;
 
     expect(envolverFerramentasComTraco(tools, undefined)).toBe(tools);
   });
 
-  it("registra a chamada bem-sucedida e devolve o MESMO resultado", async () => {
-    const resultado = { ok: true, dados: 42 };
-    const tools = { get_lead_context: ferramenta(() => resultado) } as unknown as ToolSet;
-    const coletor = criarColetorDeFerramentas();
-    const envolvidas = envolverFerramentasComTraco(tools, coletor, relogioDeMentira());
+  it("records successful calls and returns the SAME result", async () => {
+    const result = { ok: true, dados: 42 };
+    const tools = { get_lead_context: tool(() => result) } as unknown as ToolSet;
+    const collectorLocal4 = criarColetorDeFerramentas();
+    const involved = envolverFerramentasComTraco(tools, collectorLocal4, clockOfFake());
 
-    const devolvido = await (envolvidas.get_lead_context as { execute: (input: unknown, options: unknown) => unknown }).execute({}, {});
+    const returned = await (involved.get_lead_context as { execute: (input: unknown, options: unknown) => unknown }).execute({}, {});
 
-    expect(devolvido).toBe(resultado);
-    expect(coletor.listar()).toEqual([
+    expect(returned).toBe(result);
+    expect(collectorLocal4.listar()).toEqual([
       { nome: "get_lead_context", estado: "ok", erro: null, duracao_ms: 5 },
     ]);
   });
 
-  it("classifica `{ ok: false }` como falha e guarda a mensagem do erro", async () => {
+  it("classifies `{ ok: false }` as failure and stores the error message", async () => {
     const tools = {
-      send_message: ferramenta(() => ({ ok: false, error: { code: "x", message: "sem canal" } })),
+      send_message: tool(() => ({ ok: false, error: { code: "x", message: "sem canal" } })),
     } as unknown as ToolSet;
-    const coletor = criarColetorDeFerramentas();
-    const envolvidas = envolverFerramentasComTraco(tools, coletor, relogioDeMentira());
+    const collectorLocal5 = criarColetorDeFerramentas();
+    const involvedLocal = envolverFerramentasComTraco(tools, collectorLocal5, clockOfFake());
 
-    await (envolvidas.send_message as { execute: (input: unknown, options: unknown) => unknown }).execute({}, {});
+    await (involvedLocal.send_message as { execute: (input: unknown, options: unknown) => unknown }).execute({}, {});
 
-    expect(coletor.listar()[0]).toMatchObject({
+    expect(collectorLocal5.listar()[0]).toMatchObject({
       nome: "send_message",
       estado: "falhou",
       erro: "sem canal",
     });
   });
 
-  it("classifica o bloqueio do breaker como `bloqueada` — não é a ferramenta que quebrou", async () => {
+  it("classifies breaker blocks as `bloqueada`; the tool itself did not fail", async () => {
     const tools = {
-      search_knowledge: ferramenta(() => ({
+      search_knowledge: tool(() => ({
         ok: false,
         error: { code: "circuit_breaker_same_tool", message: "desativada neste turno" },
       })),
     } as unknown as ToolSet;
-    const coletor = criarColetorDeFerramentas();
-    const envolvidas = envolverFerramentasComTraco(tools, coletor, relogioDeMentira());
+    const collectorLocal6 = criarColetorDeFerramentas();
+    const involvedLocal2 = envolverFerramentasComTraco(tools, collectorLocal6, clockOfFake());
 
-    await (envolvidas.search_knowledge as { execute: (input: unknown, options: unknown) => unknown }).execute({}, {});
+    await (involvedLocal2.search_knowledge as { execute: (input: unknown, options: unknown) => unknown }).execute({}, {});
 
-    expect(coletor.listar()[0]?.estado).toBe("bloqueada");
+    expect(collectorLocal6.listar()[0]?.estado).toBe("bloqueada");
   });
 
-  it("registra a exceção e RELANÇA o mesmo erro — observar não engole a falha", async () => {
-    const erro = new Error("banco fora");
+  it("records exceptions and RETHROWS the same error; observation does not swallow failure", async () => {
+    const errorLocal = new Error("banco fora");
     const tools = {
-      get_lead_context: ferramenta(() => {
-        throw erro;
+      get_lead_context: tool(() => {
+        throw errorLocal;
       }),
     } as unknown as ToolSet;
-    const coletor = criarColetorDeFerramentas();
-    const envolvidas = envolverFerramentasComTraco(tools, coletor, relogioDeMentira());
+    const collectorLocal7 = criarColetorDeFerramentas();
+    const involvedLocal3 = envolverFerramentasComTraco(tools, collectorLocal7, clockOfFake());
 
     await expect(
-      (envolvidas.get_lead_context as { execute: (input: unknown, options: unknown) => unknown }).execute({}, {}),
-    ).rejects.toBe(erro);
-    expect(coletor.listar()[0]).toMatchObject({
+      (involvedLocal3.get_lead_context as { execute: (input: unknown, options: unknown) => unknown }).execute({}, {}),
+    ).rejects.toBe(errorLocal);
+    expect(collectorLocal7.listar()[0]).toMatchObject({
       nome: "get_lead_context",
       estado: "falhou",
       erro: "banco fora",
     });
   });
 
-  it("passa intocada a ferramenta sem execute (nada a observar)", () => {
+  it("passes tools without execute unchanged; nothing to observe", () => {
     const def = { description: "sem execute", parameters: {} };
     const tools = { estatica: def } as unknown as ToolSet;
-    const coletor = criarColetorDeFerramentas();
-    const envolvidas = envolverFerramentasComTraco(tools, coletor, relogioDeMentira());
+    const collectorLocal8 = criarColetorDeFerramentas();
+    const involvedLocal4 = envolverFerramentasComTraco(tools, collectorLocal8, clockOfFake());
 
-    expect(envolvidas.estatica).toBe(def);
+    expect(involvedLocal4.estatica).toBe(def);
   });
 
-  it("não conta chamada de tool que nem existe no run (estado é por turno)", async () => {
+  it("does not count calls to tools absent from the run; state is per turn", async () => {
     const tools = {
-      a: ferramenta(() => ({ ok: true })),
-      b: ferramenta(() => ({ ok: true })),
+      a: tool(() => ({ ok: true })),
+      b: tool(() => ({ ok: true })),
     } as unknown as ToolSet;
-    const coletor = criarColetorDeFerramentas();
-    const envolvidas = envolverFerramentasComTraco(tools, coletor, relogioDeMentira());
+    const collectorLocal9 = criarColetorDeFerramentas();
+    const involvedLocal5 = envolverFerramentasComTraco(tools, collectorLocal9, clockOfFake());
 
-    await (envolvidas.a as { execute: (input: unknown, options: unknown) => unknown }).execute({}, {});
+    await (involvedLocal5.a as { execute: (input: unknown, options: unknown) => unknown }).execute({}, {});
 
-    expect(coletor.listar().map((c) => c.nome)).toEqual(["a"]);
+    expect(collectorLocal9.listar().map((c) => c.nome)).toEqual(["a"]);
   });
 });
 
@@ -176,10 +176,10 @@ describe("montarTracoDoTurno", () => {
     ferramentas: [],
   };
 
-  it("copia a entrada para a linha do banco, com o nome das colunas", () => {
-    const linha = montarTracoDoTurno(base);
+  it("copies input to the database row using column names", () => {
+    const row = montarTracoDoTurno(base);
 
-    expect(linha).toMatchObject({
+    expect(row).toMatchObject({
       organization_id: "org-1",
       job_id: "job-1",
       is_dry_run: false,
@@ -191,116 +191,116 @@ describe("montarTracoDoTurno", () => {
     });
   });
 
-  it("trunca o erro do turno no teto (um stack inteiro não ajuda quem lê)", () => {
-    const linha = montarTracoDoTurno({ ...base, errorMessage: "e".repeat(LIMITE_DO_ERRO + 50) });
+  it("truncates turn error at the cap; entire stacks do not help readers", () => {
+    const rowLocal = montarTracoDoTurno({ ...base, errorMessage: "e".repeat(LIMITE_DO_ERRO + 50) });
 
-    expect(linha.error_message).toHaveLength(LIMITE_DO_ERRO);
+    expect(rowLocal.error_message).toHaveLength(LIMITE_DO_ERRO);
   });
 
-  it("nunca grava mensagens_sent nem duração negativas", () => {
-    const linha = montarTracoDoTurno({
+  it("never records negative messages_sent or duration", () => {
+    const rowLocal2 = montarTracoDoTurno({
       ...base,
       messagesSent: -3,
       ferramentas: [{ nome: "x", estado: "ok", erro: null, duracao_ms: -8 }],
     });
 
-    expect(linha.messages_sent).toBe(0);
-    expect(linha.ferramentas[0]?.duracao_ms).toBe(0);
+    expect(rowLocal2.messages_sent).toBe(0);
+    expect(rowLocal2.ferramentas[0]?.duracao_ms).toBe(0);
   });
 
-  it("corta a lista de ferramentas no teto e levanta a bandeira do corte", () => {
-    const ferramentas = Array.from({ length: LIMITE_DE_FERRAMENTAS + 3 }, (_, i) => ({
+  it("caps the tool list and raises the truncation flag", () => {
+    const toolsLocal = Array.from({ length: LIMITE_DE_FERRAMENTAS + 3 }, (_, i) => ({
       nome: `t${i}`,
       estado: "ok" as const,
       erro: null,
       duracao_ms: 1,
     }));
 
-    const linha = montarTracoDoTurno({ ...base, ferramentas });
+    const rowLocal3 = montarTracoDoTurno({ ...base, ferramentas: toolsLocal });
 
-    expect(linha.ferramentas).toHaveLength(LIMITE_DE_FERRAMENTAS);
-    expect(linha.ferramentas_truncadas).toBe(true);
+    expect(rowLocal3.ferramentas).toHaveLength(LIMITE_DE_FERRAMENTAS);
+    expect(rowLocal3.ferramentas_truncadas).toBe(true);
   });
 
-  it("o corte feito pelo COLETOR chega à linha: a lista já vem cortada, a bandeira não", () => {
-    const linha = montarTracoDoTurno({
+  it("COLLECTOR truncation reaches the row: list is already cut, flag is not", () => {
+    const rowLocal4 = montarTracoDoTurno({
       ...base,
       ferramentas: [{ nome: "x", estado: "ok", erro: null, duracao_ms: 1 }],
       ferramentasTruncadas: true,
     });
 
-    expect(linha.ferramentas_truncadas).toBe(true);
+    expect(rowLocal4.ferramentas_truncadas).toBe(true);
   });
 
-  it("a prévia tem chave própria: sem job, o run id é quem identifica a linha", () => {
-    const linha = montarTracoDoTurno({
+  it("preview has its own key: without a job, run id identifies the row", () => {
+    const rowLocal5 = montarTracoDoTurno({
       ...base,
       jobId: null,
       previewRunId: "run-9",
       isDryRun: true,
     });
 
-    expect(linha.job_id).toBeNull();
-    expect(linha.preview_run_id).toBe("run-9");
-    expect(linha.is_dry_run).toBe(true);
+    expect(rowLocal5.job_id).toBeNull();
+    expect(rowLocal5.preview_run_id).toBe("run-9");
+    expect(rowLocal5.is_dry_run).toBe(true);
   });
 
-  it("id vazio vira NULL — a prévia de cenário não carrega uuid nenhum", () => {
-    const linha = montarTracoDoTurno({ ...base, conversationId: "", contactId: "", agentId: "" });
+  it("empty id becomes NULL; scenario preview has no UUID", () => {
+    const rowLocal6 = montarTracoDoTurno({ ...base, conversationId: "", contactId: "", agentId: "" });
 
-    expect(linha.conversation_id).toBeNull();
-    expect(linha.contact_id).toBeNull();
-    expect(linha.agent_id).toBeNull();
+    expect(rowLocal6.conversation_id).toBeNull();
+    expect(rowLocal6.contact_id).toBeNull();
+    expect(rowLocal6.agent_id).toBeNull();
   });
 });
 
-describe("marca encerra_turno no traço", () => {
+describe("records encerra_turno in the trace", () => {
   type Executavel = { execute: (input: unknown, options: unknown) => unknown };
 
-  it("o envio marcado registra `encerra_turno: true`", async () => {
+  it("marked sends record `encerra_turno: true`", async () => {
     const tools = {
-      send_message: ferramenta(() => ({ ok: true, status: "enviada" })),
+      send_message: tool(() => ({ ok: true, status: "enviada" })),
     } as unknown as ToolSet;
-    const coletor = criarColetorDeFerramentas();
-    const envolvidas = envolverFerramentasComTraco(tools, coletor, relogioDeMentira());
+    const collectorLocal10 = criarColetorDeFerramentas();
+    const involvedLocal6 = envolverFerramentasComTraco(tools, collectorLocal10, clockOfFake());
 
-    await (envolvidas.send_message as Executavel).execute({ body: "oi", encerra_turno: true }, {});
+    await (involvedLocal6.send_message as Executavel).execute({ body: "oi", encerra_turno: true }, {});
 
-    expect(coletor.listar()).toEqual([
+    expect(collectorLocal10.listar()).toEqual([
       { nome: "send_message", estado: "ok", erro: null, duracao_ms: 5, encerra_turno: true },
     ]);
   });
 
-  it("sem a marca (ou com false) a entrada não ganha a chave", async () => {
+  it("absent or false marker adds no key to the entry", async () => {
     const tools = {
-      send_message: ferramenta(() => ({ ok: true, status: "enviada" })),
+      send_message: tool(() => ({ ok: true, status: "enviada" })),
     } as unknown as ToolSet;
-    const coletor = criarColetorDeFerramentas();
-    const envolvidas = envolverFerramentasComTraco(tools, coletor, relogioDeMentira());
+    const collectorLocal11 = criarColetorDeFerramentas();
+    const involvedLocal7 = envolverFerramentasComTraco(tools, collectorLocal11, clockOfFake());
 
-    await (envolvidas.send_message as Executavel).execute({ body: "oi" }, {});
-    await (envolvidas.send_message as Executavel).execute({ body: "oi", encerra_turno: false }, {});
+    await (involvedLocal7.send_message as Executavel).execute({ body: "oi" }, {});
+    await (involvedLocal7.send_message as Executavel).execute({ body: "oi", encerra_turno: false }, {});
 
-    for (const entrada of coletor.listar()) expect(entrada).not.toHaveProperty("encerra_turno");
+    for (const inputLocal of collectorLocal11.listar()) expect(inputLocal).not.toHaveProperty("encerra_turno");
   });
 
-  it("a exceção de um envio marcado também leva a marca", async () => {
+  it("marked-send exceptions also retain the marker", async () => {
     const tools = {
-      send_message: ferramenta(() => {
+      send_message: tool(() => {
         throw new Error("canal caiu");
       }),
     } as unknown as ToolSet;
-    const coletor = criarColetorDeFerramentas();
-    const envolvidas = envolverFerramentasComTraco(tools, coletor, relogioDeMentira());
+    const collectorLocal12 = criarColetorDeFerramentas();
+    const involvedLocal8 = envolverFerramentasComTraco(tools, collectorLocal12, clockOfFake());
 
     await expect(
-      (envolvidas.send_message as Executavel).execute({ body: "oi", encerra_turno: true }, {}),
+      (involvedLocal8.send_message as Executavel).execute({ body: "oi", encerra_turno: true }, {}),
     ).rejects.toThrow("canal caiu");
-    expect(coletor.listar()[0]).toMatchObject({ estado: "falhou", encerra_turno: true });
+    expect(collectorLocal12.listar()[0]).toMatchObject({ estado: "falhou", encerra_turno: true });
   });
 
-  it("montarTracoDoTurno preserva a chave e não a inventa", () => {
-    const linha = montarTracoDoTurno({
+  it("montarTracoDoTurno preserves the key without inventing it", () => {
+    const rowLocal7 = montarTracoDoTurno({
       organizationId: "org-1",
       jobId: "job-1",
       previewRunId: null,
@@ -324,7 +324,7 @@ describe("marca encerra_turno no traço", () => {
       ],
     });
 
-    expect(linha.ferramentas).toEqual([
+    expect(rowLocal7.ferramentas).toEqual([
       { nome: "send_message", estado: "ok", erro: null, duracao_ms: 3, encerra_turno: true },
       { nome: "update_lead_state", estado: "ok", erro: null, duracao_ms: 4 },
     ]);

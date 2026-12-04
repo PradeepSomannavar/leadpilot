@@ -7,20 +7,20 @@ import { motivoDoErro, sql } from "./psql-transporte";
 
 const BASELINE = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
 
-const ROTULO_0261 =
+const LABEL_0261 =
   "-- ---- PRIVACIDADE: o título do evento pessoal do Google sai do alcance do membro (migration 0261) ----";
 
-/** O bloco rotulado da 0261, do rótulo até o próximo rótulo de apêndice. */
-function blocoDa0261(): string {
-  const inicio = BASELINE.indexOf(ROTULO_0261);
-  if (inicio === -1) throw new Error("rótulo da 0261 não encontrado no baseline");
-  if (BASELINE.indexOf(ROTULO_0261, inicio + 1) !== -1) throw new Error("rótulo da 0261 repetido no baseline");
-  const fim = BASELINE.indexOf("\n-- ---- ", inicio + ROTULO_0261.length);
-  if (fim === -1) throw new Error("fim do bloco da 0261 não encontrado");
-  return BASELINE.slice(inicio, fim);
+
+function blockOf0261(): string {
+  const start = BASELINE.indexOf(LABEL_0261);
+  if (start === -1) throw new Error("rótulo da 0261 não encontrado no baseline");
+  if (BASELINE.indexOf(LABEL_0261, start + 1) !== -1) throw new Error("rótulo da 0261 repetido no baseline");
+  const end = BASELINE.indexOf("\n-- ---- ", start + LABEL_0261.length);
+  if (end === -1) throw new Error("fim do bloco da 0261 não encontrado");
+  return BASELINE.slice(start, end);
 }
 
-const DEFEITO_DA_V1260 = `
+const DEFECT_OF_V_1260 = `
   grant select on public.calendar_external_events to authenticated;
   drop view if exists public.calendar_selected_external_events;
   create view public.calendar_selected_external_events
@@ -31,78 +31,78 @@ const DEFEITO_DA_V1260 = `
   grant select on public.calendar_selected_external_events to authenticated, service_role;
 `;
 
-const DEFAULT_ACL_DO_SUPABASE = `
+const DEFAULT_ACL_OF_SUPABASE = `
   alter default privileges for role postgres in schema public grant all on tables to anon, authenticated, service_role;
   grant all on table public.calendar_external_events to anon, authenticated, service_role;
 `;
 
-const SEM_DEFAULT_ACL_DE_TABELAS = `
+const WITHOUT_DEFAULT_ACL_OF_TABLES = `
   alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated, service_role;
 `;
 
-/** Recria a view como o bloco recria (só a forma importa aqui: nasce do default ACL). */
-const RECRIA_A_VIEW = `
+
+const RECREATES_VIEW = `
   drop view if exists public.calendar_selected_external_events;
   create view public.calendar_selected_external_events with (security_invoker = true) as
     select e.id from public.calendar_external_events e;
 `;
 
 const ORG = "02610000-0000-4000-8000-0000000000a1";
-const DONO = "02610000-0000-4000-8000-000000000001";
-const COLEGA = "02610000-0000-4000-8000-000000000002";
-const CONEXAO = "02610000-0000-4000-8000-0000000000c1";
-const EVENTO = "02610000-0000-4000-8000-0000000000e1";
-/** A conta Google do `DONO` — e o id da agenda principal dele no Google. */
-const EMAIL_DO_DONO = "dono-0261@invariant.test";
+const OWNER = "02610000-0000-4000-8000-000000000001";
+const COLLEAGUE = "02610000-0000-4000-8000-000000000002";
+const CONNECTION = "02610000-0000-4000-8000-0000000000c1";
+const EVENT = "02610000-0000-4000-8000-0000000000e1";
 
-/** O compromisso pessoal que ninguém na recepção deveria ler. */
+const EMAIL_OF_OWNER = "dono-0261@invariant.test";
+
+
 const TITULO = "Terapia sigilosa";
 
 const ICAL_UID_RESIDUAL = "convite-0261@sistema-de-quem-convidou.test";
 
 const FIXTURE = `
   insert into auth.users (id, email) values
-    ('${DONO}', '${EMAIL_DO_DONO}'),
-    ('${COLEGA}', 'colega-0261@invariant.test');
+    ('${OWNER}', '${EMAIL_OF_OWNER}'),
+    ('${COLLEAGUE}', 'colega-0261@invariant.test');
   insert into public.organizations (id, slug, legal_name, display_name)
     values ('${ORG}', 'inv-0261', 'Inv 0261', 'Inv 0261');
   insert into public.user_organizations (organization_id, user_id, role, accepted_at) values
-    ('${ORG}', '${DONO}', 'agent', now()),
-    ('${ORG}', '${COLEGA}', 'viewer', now());
+    ('${ORG}', '${OWNER}', 'agent', now()),
+    ('${ORG}', '${COLLEAGUE}', 'viewer', now());
   insert into public.calendar_connections (id, organization_id, user_id, provider, account_email, status)
-    values ('${CONEXAO}', '${ORG}', '${DONO}', 'google_calendar', '${EMAIL_DO_DONO}', 'healthy');
+    values ('${CONNECTION}', '${ORG}', '${OWNER}', 'google_calendar', '${EMAIL_OF_OWNER}', 'healthy');
   insert into public.calendar_external_events
     (id, organization_id, connection_id, external_calendar_id, external_event_id,
      title, ical_uid, starts_at, ends_at, transparency)
-    values ('${EVENTO}', '${ORG}', '${CONEXAO}', 'pessoal', 'ev-0261', '${TITULO}', '${ICAL_UID_RESIDUAL}',
+    values ('${EVENT}', '${ORG}', '${CONNECTION}', 'pessoal', 'ev-0261', '${TITULO}', '${ICAL_UID_RESIDUAL}',
             now() + interval '1 day', now() + interval '1 day 1 hour', 'opaque');
 `;
 
-/** Fala como `usuario`, com o JWT que o PostgREST poria na sessão. */
-function como(usuario: string): string {
+
+function how(user: string): string {
   return `
   reset role;
-  select set_config('request.jwt.claims', '{"sub":"${usuario}","role":"authenticated"}', true);
+  select set_config('request.jwt.claims', '{"sub":"${user}","role":"authenticated"}', true);
   set local role authenticated;
 `;
 }
 
-/** Fala como o `COLEGA` — o membro que NÃO é dono da conexão. */
-const COMO_COLEGA = como(COLEGA);
-/** Fala como o `DONO` da conexão. */
-const COMO_DONO = como(DONO);
 
-/** Um gestor da organização — o papel a quem a RLS de `calendar_connections` mostra a conexão alheia. */
-const GESTOR = "02610000-0000-4000-8000-000000000003";
-const GESTOR_NA_ORG = `
-  insert into auth.users (id, email) values ('${GESTOR}', 'gestor-0261@invariant.test');
+const HOW_COLLEAGUE = how(COLLEAGUE);
+
+const HOW_OWNER = how(OWNER);
+
+
+const MANAGER = "02610000-0000-4000-8000-000000000003";
+const MANAGER_IN_ORG = `
+  insert into auth.users (id, email) values ('${MANAGER}', 'gestor-0261@invariant.test');
   insert into public.user_organizations (organization_id, user_id, role, accepted_at)
-    values ('${ORG}', '${GESTOR}', 'manager', now());
+    values ('${ORG}', '${MANAGER}', 'manager', now());
 `;
-/** Fala como o `GESTOR`. */
-const COMO_GESTOR = como(GESTOR);
 
-const LEITURA_DA_TELA = `
+const HOW_MANAGER = how(MANAGER);
+
+const READING_OF_SCREEN = `
   select e.id, e.starts_at, e.ends_at, e.status, e.transparency, c.user_id
     from public.calendar_selected_external_events e
     join public.calendar_connections c on c.id = e.connection_id
@@ -110,56 +110,56 @@ const LEITURA_DA_TELA = `
      and e.transparency <> 'transparent'
      and e.status <> 'cancelled'`;
 
-/** Marcador das linhas de resultado: a saída do psql traz também BEGIN, SET, GRANT… */
-const MARCA = "SONDA|";
 
-/** A agenda `pessoal` do `DONO` no catálogo — o que o sincronizador reserva para ler. */
-const CALENDARIO = "02610000-0000-4000-8000-0000000000d1";
-const CATALOGO_DO_DONO = `
+const BRAND = "SONDA|";
+
+
+const CALENDAR = "02610000-0000-4000-8000-0000000000d1";
+const CATALOG_OF_OWNER = `
   insert into public.calendar_connection_calendars
     (id, organization_id, connection_id, external_calendar_id, name, counts_for_conflicts, access_role)
-    values ('${CALENDARIO}', '${ORG}', '${CONEXAO}', 'pessoal', 'Pessoal', true, 'owner');
+    values ('${CALENDAR}', '${ORG}', '${CONNECTION}', 'pessoal', 'Pessoal', true, 'owner');
 `;
 
-const SINCRONIZA_COMO_SERVICE_ROLE = `
+const SYNCS_HOW_SERVICE_ROLE = `
   reset role;
   set local role service_role;
-  select '${MARCA}' || 'papel=' || current_user;
-  select '${MARCA}' || 'executa=' ||
+  select '${BRAND}' || 'papel=' || current_user;
+  select '${BRAND}' || 'executa=' ||
     has_function_privilege('service_role', 'public.fn_google_calendar(uuid, uuid, text, jsonb)', 'EXECUTE')::text;
-  select public.fn_google_calendar('${ORG}', '${CALENDARIO}', 'claim') -> 'claim' as reserva \\gset
-  select public.fn_google_calendar('${ORG}', '${CALENDARIO}', 'item', jsonb_build_object(
+  select public.fn_google_calendar('${ORG}', '${CALENDAR}', 'claim') -> 'claim' as reserva \\gset
+  select public.fn_google_calendar('${ORG}', '${CALENDAR}', 'item', jsonb_build_object(
     'claim', :'reserva'::jsonb,
     'item', jsonb_build_object('external_event_id', 'ev-0261', 'title', '${TITULO} (do Google)',
       'ical_uid', 'uid-que-o-google-manda-hoje@google.com',
       'starts_at', now() + interval '1 day', 'ends_at', now() + interval '1 day 1 hour', 'status', 'confirmed')));
-  select public.fn_google_calendar('${ORG}', '${CALENDARIO}', 'item', jsonb_build_object(
+  select public.fn_google_calendar('${ORG}', '${CALENDAR}', 'item', jsonb_build_object(
     'claim', :'reserva'::jsonb,
     'item', jsonb_build_object('external_event_id', 'ev-0261-novo', 'title', 'Entrevista de emprego',
       'ical_uid', 'uid-do-evento-novo@google.com',
       'starts_at', now() + interval '2 days', 'ends_at', now() + interval '2 days 1 hour', 'status', 'confirmed')));
   reset role;
-  select '${MARCA}' || 'espelho=' ||
+  select '${BRAND}' || 'espelho=' ||
     string_agg(external_event_id || ':' || coalesce(title, '(nulo)') || ':' || coalesce(ical_uid, '(nulo)'),
                ',' order by external_event_id)
-    from public.calendar_external_events where connection_id = '${CONEXAO}';
+    from public.calendar_external_events where connection_id = '${CONNECTION}';
 `;
 
-const DESCONECTA_COMO_SERVICE_ROLE = `
+const DISCONNECTS_HOW_SERVICE_ROLE = `
   reset role;
   set local role service_role;
-  select '${MARCA}' || 'desconexao=' ||
+  select '${BRAND}' || 'desconexao=' ||
     has_table_privilege('service_role', 'public.calendar_external_events', 'DELETE')::text || ',' ||
     has_column_privilege('service_role', 'public.calendar_external_events', 'organization_id', 'SELECT')::text || ',' ||
     has_column_privilege('service_role', 'public.calendar_external_events', 'connection_id', 'SELECT')::text;
   delete from public.calendar_external_events
-   where organization_id = '${ORG}' and connection_id in ('${CONEXAO}');
+   where organization_id = '${ORG}' and connection_id in ('${CONNECTION}');
   reset role;
-  select '${MARCA}' || 'depois_de_desconectar=' || count(*)::text
-    from public.calendar_external_events where connection_id = '${CONEXAO}';
+  select '${BRAND}' || 'depois_de_desconectar=' || count(*)::text
+    from public.calendar_external_events where connection_id = '${CONNECTION}';
 `;
 
-const VARREDURA_DE_LEITORES_DO_TITULO = `
+const SCAN_OF_LEITORES_OF_TITULO = `
   with objetos as (
     select 'função ' || p.oid::regprocedure::text as objeto,
            pg_get_functiondef(p.oid) as corpo,
@@ -184,25 +184,25 @@ const VARREDURA_DE_LEITORES_DO_TITULO = `
        and corpo ~* '(\\mtitle\\M|\\m[a-z_][a-z0-9_]*\\.\\*|select\\s+\\*|to_jsonb?\\s*\\(|jsonb?_agg\\s*\\(\\s*[a-z_][a-z0-9_]*\\s*\\))'
   )
   select linha from (
-    select 1 as ordem, '${MARCA}' || 'citam=' || coalesce(string_agg(objeto, ',' order by objeto collate "C"), '(nenhum)') as linha
+    select 1 as ordem, '${BRAND}' || 'citam=' || coalesce(string_agg(objeto, ',' order by objeto collate "C"), '(nenhum)') as linha
       from leitores
     union all
-    select 2, '${MARCA}' || 'alcancaveis=' ||
+    select 2, '${BRAND}' || 'alcancaveis=' ||
               coalesce(string_agg(objeto, ',' order by objeto collate "C") filter (where alcancavel), '(nenhum)')
       from leitores
   ) as sondas
   order by ordem;
 `;
 
-function sondasDesfeitas(corpo: string): string[] {
-  return sql(`begin;\n${corpo}\nrollback;`)
+function sondasDesfeitas(body: string): string[] {
+  return sql(`begin;\n${body}\nrollback;`)
     .split("\n")
-    .filter((linha) => linha.startsWith(MARCA))
-    .map((linha) => linha.slice(MARCA.length));
+    .filter((row) => row.startsWith(BRAND))
+    .map((row) => row.slice(BRAND.length));
 }
 
-/** Roda o script e devolve o erro do Postgres, ou `null` se ele passou. */
-function erroDo(script: string): string | null {
+
+function errorOf(script: string): string | null {
   try {
     sql(script);
     return null;
@@ -211,136 +211,136 @@ function erroDo(script: string): string | null {
   }
 }
 
-describe("migration 0261 — o título do evento pessoal fora do alcance do membro", () => {
-  it("controle: o estado da v1.26.0 deixa o colega ler o título, na tabela e na view", () => {
-    // Sem este caso, todo o resto ficaria verde se o instrumento não medisse
-    // nada — e ele afirmaria privacidade sem ter olhado.
-    const [privilegio, direto, pelaView] = sondasDesfeitas(`
+describe("migration 0261 — the title of the personal event outside the member's reach", () => {
+  it("control: the state of v1.26.0 lets the colleague read the title, in the table and in the view", () => {
+
+
+    const [privilege, direct, byView] = sondasDesfeitas(`
       ${FIXTURE}
-      ${DEFEITO_DA_V1260}
-      select '${MARCA}' || has_column_privilege(
+      ${DEFECT_OF_V_1260}
+      select '${BRAND}' || has_column_privilege(
         'authenticated', 'public.calendar_external_events', 'title', 'SELECT')::text;
-      ${COMO_COLEGA}
-      select '${MARCA}' || 'tabela=' || coalesce(title, '(nulo)')
-        from public.calendar_external_events where id = '${EVENTO}';
-      select '${MARCA}' || 'view=' || coalesce(title, '(nulo)')
-        from public.calendar_selected_external_events where id = '${EVENTO}';
+      ${HOW_COLLEAGUE}
+      select '${BRAND}' || 'tabela=' || coalesce(title, '(nulo)')
+        from public.calendar_external_events where id = '${EVENT}';
+      select '${BRAND}' || 'view=' || coalesce(title, '(nulo)')
+        from public.calendar_selected_external_events where id = '${EVENT}';
     `);
 
-    expect(privilegio, "a simulação não reproduz o privilégio da v1.26.0").toBe("true");
-    expect(direto, "o colega não leu o título direto na tabela — a simulação não reproduz o defeito").toBe(
+    expect(privilege, "a simulação não reproduz o privilégio da v1.26.0").toBe("true");
+    expect(direct, "o colega não leu o título direto na tabela — a simulação não reproduz o defeito").toBe(
       `tabela=${TITULO}`,
     );
-    expect(pelaView, "o colega não leu o título pela view — a simulação não reproduz o defeito").toBe(
+    expect(byView, "o colega não leu o título pela view — a simulação não reproduz o defeito").toBe(
       `view=${TITULO}`,
     );
   });
 
-  it("sobre a v1.26.0, o bloco da 0261 dá permission denied no título ao colega — o erro, não zero linhas", () => {
-    // "Zero linhas" seria indistinguível de "não há evento", e o alvo aqui é a
-    // COLUNA: o Postgres tem de recusar a leitura, não devolver vazio.
-    const erro = erroDo(`
+  it("on v1.26.0, the 0261 block gives permission denied in the title to the colleague — the error, not zero lines", () => {
+
+
+    const error = errorOf(`
       begin;
       ${FIXTURE}
-      ${DEFEITO_DA_V1260}
-      ${blocoDa0261()}
-      ${COMO_COLEGA}
-      select title from public.calendar_external_events where id = '${EVENTO}';
+      ${DEFECT_OF_V_1260}
+      ${blockOf0261()}
+      ${HOW_COLLEAGUE}
+      select title from public.calendar_external_events where id = '${EVENT}';
       rollback;
     `);
-    expect(erro, "o colega leu o título do evento pessoal do dono SEM erro").not.toBeNull();
-    expect(erro).toContain("permission denied for table calendar_external_events");
+    expect(error, "o colega leu o título do evento pessoal do dono SEM erro").not.toBeNull();
+    expect(error).toContain("permission denied for table calendar_external_events");
   });
 
-  it("sobre a v1.26.0, o bloco da 0261 tira o SELECT de tabela e mantém a ocupação concedida", () => {
-    const [tabela, titulo, ocupacao] = sondasDesfeitas(`
-      ${DEFEITO_DA_V1260}
-      ${blocoDa0261()}
-      select '${MARCA}' || has_table_privilege(
+  it("on v1.26.0, the 0261 block removes the SELECT from the table and maintains the granted occupancy", () => {
+    const [table, titulo, occupancy] = sondasDesfeitas(`
+      ${DEFECT_OF_V_1260}
+      ${blockOf0261()}
+      select '${BRAND}' || has_table_privilege(
         'authenticated', 'public.calendar_external_events', 'SELECT')::text;
-      select '${MARCA}' || has_column_privilege(
+      select '${BRAND}' || has_column_privilege(
         'authenticated', 'public.calendar_external_events', 'title', 'SELECT')::text;
-      select '${MARCA}' || has_column_privilege(
+      select '${BRAND}' || has_column_privilege(
         'authenticated', 'public.calendar_external_events', 'starts_at', 'SELECT')::text;
     `);
-    expect(tabela, "o SELECT de tabela sobreviveu — privilégio de tabela cobre todas as colunas").toBe("false");
+    expect(table, "o SELECT de tabela sobreviveu — privilégio de tabela cobre todas as colunas").toBe("false");
     expect(titulo, "o título continua legível por coluna").toBe("false");
-    expect(ocupacao, "a ocupação perdeu a leitura — o conserto é largo demais").toBe("true");
+    expect(occupancy, "a ocupação perdeu a leitura — o conserto é largo demais").toBe("true");
   });
 
-  it("sobre a v1.26.0, o bloco da 0261 deixa de pé quem mostra a ocupação: a leitura da tela para o dono e o gestor, e a função da 0260 para o colega — cuja tela já não trazia a ocupação do dono", () => {
-    const [colegaAntes, colegaDepois, dono, gestor, funcao] = sondasDesfeitas(`
+  it("on v1.26.0, the 0261 block leaves the one that shows the occupation standing: the screen reading for the owner and the manager, and the 0260 function for the colleague — whose screen no longer showed the owner's occupation", () => {
+    const [colleagueBefore, colleagueAfter, owner, manager, functionValue] = sondasDesfeitas(`
       ${FIXTURE}
-      ${GESTOR_NA_ORG}
-      ${DEFEITO_DA_V1260}
-      ${COMO_COLEGA}
-      select '${MARCA}' || 'tela=' || count(*)::text from (${LEITURA_DA_TELA}) t;
+      ${MANAGER_IN_ORG}
+      ${DEFECT_OF_V_1260}
+      ${HOW_COLLEAGUE}
+      select '${BRAND}' || 'tela=' || count(*)::text from (${READING_OF_SCREEN}) t;
       reset role;
-      ${blocoDa0261()}
-      ${COMO_COLEGA}
-      select '${MARCA}' || 'tela=' || count(*)::text from (${LEITURA_DA_TELA}) t;
-      ${COMO_DONO}
-      select '${MARCA}' || 'tela=' || count(*)::text || ',' || coalesce(min(t.user_id::text), '(ninguém)')
-        from (${LEITURA_DA_TELA}) t;
-      ${COMO_GESTOR}
-      select '${MARCA}' || 'tela=' || count(*)::text || ',' || coalesce(min(t.user_id::text), '(ninguém)')
-        from (${LEITURA_DA_TELA}) t;
-      ${COMO_COLEGA}
-      select '${MARCA}' || 'funcao=' || count(*)::text || ',' || coalesce(min(o.transparency), '(nulo)') || ',' ||
+      ${blockOf0261()}
+      ${HOW_COLLEAGUE}
+      select '${BRAND}' || 'tela=' || count(*)::text from (${READING_OF_SCREEN}) t;
+      ${HOW_OWNER}
+      select '${BRAND}' || 'tela=' || count(*)::text || ',' || coalesce(min(t.user_id::text), '(ninguém)')
+        from (${READING_OF_SCREEN}) t;
+      ${HOW_MANAGER}
+      select '${BRAND}' || 'tela=' || count(*)::text || ',' || coalesce(min(t.user_id::text), '(ninguém)')
+        from (${READING_OF_SCREEN}) t;
+      ${HOW_COLLEAGUE}
+      select '${BRAND}' || 'funcao=' || count(*)::text || ',' || coalesce(min(o.transparency), '(nulo)') || ',' ||
              coalesce(min(o.status), '(nulo)') || ',' || coalesce(min(o.connection_status), '(nulo)')
-        from public.fn_agenda_ocupacao_google_do_dono('${ORG}', '${DONO}', now(), now() + interval '2 days') o;
+        from public.fn_agenda_ocupacao_google_do_dono('${ORG}', '${OWNER}', now(), now() + interval '2 days') o;
     `);
     expect(
-      colegaAntes,
+      colleagueBefore,
       "na v1.26.0 a leitura da tela entregou ao colega que não é gestor a ocupação do dono — a premissa com que a 0261 descreve a grade mudou",
     ).toBe("tela=0");
     expect(
-      colegaDepois,
+      colleagueAfter,
       "depois do bloco a leitura da tela entregou ao colega que não é gestor a ocupação do dono — a premissa com que a 0261 descreve a grade mudou",
     ).toBe("tela=0");
-    expect(dono, "o dono perdeu a própria ocupação na leitura da tela da Agenda").toBe(`tela=1,${DONO}`);
-    expect(gestor, "o gestor perdeu a ocupação do dono na leitura da tela da Agenda").toBe(`tela=1,${DONO}`);
-    expect(funcao, "o colega deixou de receber a ocupação do dono pela função da 0260").toBe(
+    expect(owner, "o dono perdeu a própria ocupação na leitura da tela da Agenda").toBe(`tela=1,${OWNER}`);
+    expect(manager, "o gestor perdeu a ocupação do dono na leitura da tela da Agenda").toBe(`tela=1,${OWNER}`);
+    expect(functionValue, "o colega deixou de receber a ocupação do dono pela função da 0260").toBe(
       "funcao=1,opaque,confirmed,healthy",
     );
   });
 
-  it("sobre a v1.26.0, a view recriada não tem `title` na definição — e pedi-lo é erro, não silêncio", () => {
-    // A view era `select e.*`: era por ali que a próxima coluna nasceria
-    // exposta, e o `e.*` já expandido não é conferível pela lista de colunas.
-    const [colunas] = sondasDesfeitas(`
-      ${DEFEITO_DA_V1260}
-      ${blocoDa0261()}
-      select '${MARCA}' || coalesce(string_agg(column_name, ',' order by column_name), '(sem colunas)')
+  it("Regarding v1.26.0, the recreated view does not have `title` in the definition — and asking for it is an error, not silence", () => {
+
+
+    const [columns] = sondasDesfeitas(`
+      ${DEFECT_OF_V_1260}
+      ${blockOf0261()}
+      select '${BRAND}' || coalesce(string_agg(column_name, ',' order by column_name), '(sem colunas)')
         from information_schema.columns
        where table_schema = 'public' and table_name = 'calendar_selected_external_events'
          and column_name in ('title', 'description', 'location', 'attendees');
     `);
-    expect(colunas, "a view da ocupação voltou a carregar coluna de conteúdo").toBe("(sem colunas)");
+    expect(columns, "a view da ocupação voltou a carregar coluna de conteúdo").toBe("(sem colunas)");
 
-    const erro = erroDo(`
+    const error = errorOf(`
       begin;
       ${FIXTURE}
-      ${DEFEITO_DA_V1260}
-      ${blocoDa0261()}
-      ${COMO_COLEGA}
-      select title from public.calendar_selected_external_events where id = '${EVENTO}';
+      ${DEFECT_OF_V_1260}
+      ${blockOf0261()}
+      ${HOW_COLLEAGUE}
+      select title from public.calendar_selected_external_events where id = '${EVENT}';
       rollback;
     `);
-    expect(erro, "a view ainda entrega o título").not.toBeNull();
-    expect(erro).toContain('column "title" does not exist');
+    expect(error, "a view ainda entrega o título").not.toBeNull();
+    expect(error).toContain('column "title" does not exist');
   });
 
-  it("o bloco não fecha o espelho para quem o mantém: o sincronizador, que o service_role chama, grava a ocupação com o título NULO — zerando o que encontra — e a desconexão, como service_role, apaga", () => {
-    const linhas = sondasDesfeitas(`
+  it("the block does not close the mirror for whoever maintains it: the synchronizer, which service_role calls, writes the occupation with the title NULL — resetting what it finds — and the disconnection, like service_role, erases it", () => {
+    const rows = sondasDesfeitas(`
       ${FIXTURE}
-      ${CATALOGO_DO_DONO}
-      ${blocoDa0261()}
-      ${SINCRONIZA_COMO_SERVICE_ROLE}
-      ${DESCONECTA_COMO_SERVICE_ROLE}
+      ${CATALOG_OF_OWNER}
+      ${blockOf0261()}
+      ${SYNCS_HOW_SERVICE_ROLE}
+      ${DISCONNECTS_HOW_SERVICE_ROLE}
     `);
     expect(
-      linhas,
+      rows,
       "o service_role perdeu o que os caminhos do produto usam (EXECUTE do sincronizador, DELETE/SELECT da desconexão), ou o sincronizador mudou o que grava — voltou a gravar o nome, ou passou a gravar/limpar o ical_uid (a prosa da 0261 descreve o resíduo)",
     ).toEqual([
       "papel=service_role",
@@ -351,219 +351,219 @@ describe("migration 0261 — o título do evento pessoal fora do alcance do memb
     ]);
   });
 
-  it("controle do caso acima: quem grava é a função, e não o service_role — sem privilégio nenhum de tabela o sincronizador grava igual, e só a desconexão é recusada", () => {
-    const [papel, executa, espelho] = sondasDesfeitas(`
+  it("control of the case above: the role writes, not the service_role — without any table privileges, the synchronizer writes the same, and only the disconnection is refused", () => {
+    const [role, executes, mirror] = sondasDesfeitas(`
       ${FIXTURE}
-      ${CATALOGO_DO_DONO}
-      ${blocoDa0261()}
+      ${CATALOG_OF_OWNER}
+      ${blockOf0261()}
       revoke all on public.calendar_external_events from service_role;
-      ${SINCRONIZA_COMO_SERVICE_ROLE}
+      ${SYNCS_HOW_SERVICE_ROLE}
     `);
-    expect(papel).toBe("papel=service_role");
-    expect(executa).toBe("executa=true");
-    expect(espelho, "sem privilégio de tabela o espelho saiu diferente — ou o sincronizador não grava pela definer, ou mudou o que faz com title/ical_uid").toBe(
+    expect(role).toBe("papel=service_role");
+    expect(executes).toBe("executa=true");
+    expect(mirror, "sem privilégio de tabela o espelho saiu diferente — ou o sincronizador não grava pela definer, ou mudou o que faz com title/ical_uid").toBe(
       `espelho=ev-0261:(nulo):${ICAL_UID_RESIDUAL},ev-0261-novo:(nulo):(nulo)`,
     );
 
-    const desconexao = erroDo(`
+    const desconexao = errorOf(`
       begin;
       ${FIXTURE}
-      ${CATALOGO_DO_DONO}
-      ${blocoDa0261()}
+      ${CATALOG_OF_OWNER}
+      ${blockOf0261()}
       revoke all on public.calendar_external_events from service_role;
-      ${SINCRONIZA_COMO_SERVICE_ROLE}
-      ${DESCONECTA_COMO_SERVICE_ROLE}
+      ${SYNCS_HOW_SERVICE_ROLE}
+      ${DISCONNECTS_HOW_SERVICE_ROLE}
       rollback;
     `);
     expect(desconexao, "sem privilégio de tabela a desconexão apagou mesmo assim — a sessão não é do service_role").not.toBeNull();
     expect(desconexao).toContain("permission denied for table calendar_external_events");
   });
 
-  it("controle dos casos acima: sem o privilégio do service_role, a mesma sequência é recusada — o papel medido é o real", () => {
-    const semChamada = erroDo(`
+  it("control of the above cases: without the service_role privilege, the same sequence is refused — the measured role is the real one", () => {
+    const withoutCall = errorOf(`
       begin;
       ${FIXTURE}
-      ${CATALOGO_DO_DONO}
-      ${blocoDa0261()}
+      ${CATALOG_OF_OWNER}
+      ${blockOf0261()}
       revoke execute on function public.fn_google_calendar(uuid, uuid, text, jsonb) from service_role;
-      ${SINCRONIZA_COMO_SERVICE_ROLE}
-      ${DESCONECTA_COMO_SERVICE_ROLE}
+      ${SYNCS_HOW_SERVICE_ROLE}
+      ${DISCONNECTS_HOW_SERVICE_ROLE}
       rollback;
     `);
-    expect(semChamada, "sem EXECUTE o sincronizador rodou mesmo assim — a sessão não é do service_role").not.toBeNull();
-    expect(semChamada).toContain("permission denied for function fn_google_calendar");
+    expect(withoutCall, "sem EXECUTE o sincronizador rodou mesmo assim — a sessão não é do service_role").not.toBeNull();
+    expect(withoutCall).toContain("permission denied for function fn_google_calendar");
 
-    const semApagar = erroDo(`
+    const withoutClear = errorOf(`
       begin;
       ${FIXTURE}
-      ${CATALOGO_DO_DONO}
-      ${blocoDa0261()}
+      ${CATALOG_OF_OWNER}
+      ${blockOf0261()}
       revoke delete on public.calendar_external_events from service_role;
-      ${SINCRONIZA_COMO_SERVICE_ROLE}
-      ${DESCONECTA_COMO_SERVICE_ROLE}
+      ${SYNCS_HOW_SERVICE_ROLE}
+      ${DISCONNECTS_HOW_SERVICE_ROLE}
       rollback;
     `);
-    expect(semApagar, "sem DELETE a desconexão apagou mesmo assim — a sessão não é do service_role").not.toBeNull();
-    expect(semApagar).toContain("permission denied for table calendar_external_events");
+    expect(withoutClear, "sem DELETE a desconexão apagou mesmo assim — a sessão não é do service_role").not.toBeNull();
+    expect(withoutClear).toContain("permission denied for table calendar_external_events");
   });
 
-  it("`anon` continua sem SELECT — o bloco não abre porta nova", () => {
-    const [tabela, view] = sondasDesfeitas(`
-      ${blocoDa0261()}
-      select '${MARCA}' || has_table_privilege('anon', 'public.calendar_external_events', 'SELECT')::text;
-      select '${MARCA}' || has_table_privilege('anon', 'public.calendar_selected_external_events', 'SELECT')::text;
+  it("`anon` continues without SELECT — the block does not open a new port", () => {
+    const [table, view] = sondasDesfeitas(`
+      ${blockOf0261()}
+      select '${BRAND}' || has_table_privilege('anon', 'public.calendar_external_events', 'SELECT')::text;
+      select '${BRAND}' || has_table_privilege('anon', 'public.calendar_selected_external_events', 'SELECT')::text;
     `);
-    expect(tabela, "`anon` ganhou leitura da tabela do espelho").toBe("false");
+    expect(table, "`anon` ganhou leitura da tabela do espelho").toBe("false");
     expect(view, "`anon` ganhou leitura da view da ocupação").toBe("false");
   });
 
-  it("o que a 0261 NÃO fecha, e declara: o colega segue lendo o id do calendário — na agenda principal, o e-mail da conta que a RLS da conexão esconde dele", () => {
-    const [conexao, tabela, view] = sondasDesfeitas(`
+  it("what 0261 DOES NOT close, and declares: the colleague continues reading the calendar ID — in the main calendar, the account email that the connection's RLS hides from him", () => {
+    const [connection, table, view] = sondasDesfeitas(`
       ${FIXTURE}
       insert into public.calendar_external_events
         (organization_id, connection_id, external_calendar_id, external_event_id, starts_at, ends_at)
-        values ('${ORG}', '${CONEXAO}', '${EMAIL_DO_DONO}', 'ev-0261-principal',
+        values ('${ORG}', '${CONNECTION}', '${EMAIL_OF_OWNER}', 'ev-0261-principal',
                 now() + interval '3 days', now() + interval '3 days 1 hour');
-      ${DEFEITO_DA_V1260}
-      ${blocoDa0261()}
-      ${COMO_COLEGA}
-      select '${MARCA}' || 'conexao=' || count(*)::text
-        from public.calendar_connections where id = '${CONEXAO}';
-      select '${MARCA}' || 'tabela=' || external_calendar_id
+      ${DEFECT_OF_V_1260}
+      ${blockOf0261()}
+      ${HOW_COLLEAGUE}
+      select '${BRAND}' || 'conexao=' || count(*)::text
+        from public.calendar_connections where id = '${CONNECTION}';
+      select '${BRAND}' || 'tabela=' || external_calendar_id
         from public.calendar_external_events where external_event_id = 'ev-0261-principal';
-      select '${MARCA}' || 'view=' || external_calendar_id
+      select '${BRAND}' || 'view=' || external_calendar_id
         from public.calendar_selected_external_events where external_event_id = 'ev-0261-principal';
     `);
-    expect(conexao, "a RLS da conexão passou a mostrar a conta ao colega — a premissa da declaração mudou").toBe(
+    expect(connection, "a RLS da conexão passou a mostrar a conta ao colega — a premissa da declaração mudou").toBe(
       "conexao=0",
     );
     expect(
-      tabela,
+      table,
       "o colega deixou de ler o id do calendário na tabela — a exposição declarada na 0261 foi fechada: atualize a prosa",
-    ).toBe(`tabela=${EMAIL_DO_DONO}`);
+    ).toBe(`tabela=${EMAIL_OF_OWNER}`);
     expect(
       view,
       "o colega deixou de ler o id do calendário pela view — a exposição declarada na 0261 foi fechada: atualize a prosa",
-    ).toBe(`view=${EMAIL_DO_DONO}`);
+    ).toBe(`view=${EMAIL_OF_OWNER}`);
   });
 });
 
-describe("o alcance do resíduo que a 0261 descreve — o que a ressincronização não regrava", () => {
-  it("o rebuild completo de 24h não regrava nem apaga o evento CANCELADO: futuro e dentro da janela, ele mantém o nome — e o evento confirmado que sumiu do Google é apagado", () => {
-    const [modo, espelho] = sondasDesfeitas(`
+describe("the scope of the residue that 0261 describes — what resynchronization does not rewrite", () => {
+  it("the full 24-hour rebuild does not rewrite or delete the CANCELED event: future and within the window, it keeps the name — and the confirmed event that disappeared from Google is deleted", () => {
+    const [modo, mirror] = sondasDesfeitas(`
       ${FIXTURE}
-      ${CATALOGO_DO_DONO}
+      ${CATALOG_OF_OWNER}
       insert into public.calendar_external_events
         (organization_id, connection_id, external_calendar_id, external_event_id, title, status, starts_at, ends_at)
         values
-        ('${ORG}', '${CONEXAO}', 'pessoal', 'ev-0261-cancelado', 'Consulta cancelada', 'cancelled',
+        ('${ORG}', '${CONNECTION}', 'pessoal', 'ev-0261-cancelado', 'Consulta cancelada', 'cancelled',
          now() + interval '3 days', now() + interval '3 days 1 hour'),
-        ('${ORG}', '${CONEXAO}', 'pessoal', 'ev-0261-sumiu', 'Entrevista que sumiu', 'confirmed',
+        ('${ORG}', '${CONNECTION}', 'pessoal', 'ev-0261-sumiu', 'Entrevista que sumiu', 'confirmed',
          now() + interval '4 days', now() + interval '4 days 1 hour');
       set local role service_role;
-      select public.fn_google_calendar('${ORG}', '${CALENDARIO}', 'claim') -> 'claim' as reserva \\gset
+      select public.fn_google_calendar('${ORG}', '${CALENDAR}', 'claim') -> 'claim' as reserva \\gset
       reset role;
-      select '${MARCA}' || 'modo=' || (sync_cursor ->> 'mode')
-        from public.calendar_connection_calendars where id = '${CALENDARIO}';
+      select '${BRAND}' || 'modo=' || (sync_cursor ->> 'mode')
+        from public.calendar_connection_calendars where id = '${CALENDAR}';
       set local role service_role;
-      select public.fn_google_calendar('${ORG}', '${CALENDARIO}', 'item', jsonb_build_object(
+      select public.fn_google_calendar('${ORG}', '${CALENDAR}', 'item', jsonb_build_object(
         'claim', :'reserva'::jsonb,
         'item', jsonb_build_object('external_event_id', 'ev-0261', 'title', '${TITULO} (do Google)',
           'starts_at', now() + interval '1 day', 'ends_at', now() + interval '1 day 1 hour', 'status', 'confirmed')));
-      select public.fn_google_calendar('${ORG}', '${CALENDARIO}', 'page', jsonb_build_object(
+      select public.fn_google_calendar('${ORG}', '${CALENDAR}', 'page', jsonb_build_object(
         'claim', :'reserva'::jsonb, 'next_page_token', null, 'next_sync_token', 'sync-0261'));
       reset role;
-      select '${MARCA}' || 'espelho=' ||
+      select '${BRAND}' || 'espelho=' ||
         string_agg(external_event_id || ':' || status || ':' || coalesce(title, '(nulo)'), ',' order by external_event_id)
-        from public.calendar_external_events where connection_id = '${CONEXAO}';
+        from public.calendar_external_events where connection_id = '${CONNECTION}';
     `);
     expect(modo, "a primeira reserva da agenda não foi um rebuild completo — o caso não mede o rebuild").toBe("modo=full");
     expect(
-      espelho,
+      mirror,
       "o rebuild passou a regravar/apagar o evento cancelado, ou deixou de apagar o confirmado que sumiu — a prosa do resíduo na 0261 muda junto",
     ).toBe("espelho=ev-0261:confirmed:(nulo),ev-0261-cancelado:cancelled:Consulta cancelada");
   });
 
-  it("a agenda que o sincronizador não lê não é regravada, futuro inclusive: fora do catálogo a reserva não sai, e de membro revogado ou de conexão com o token vencido ela é recusada", () => {
-    const RESERVA = `
+  it("the calendar that the synchronizer does not read is not rewritten, including the future: outside the catalog the reservation does not leave, and from a revoked member or connection with an expired token it is rejected", () => {
+    const RESERVE = `
       set local role service_role;
-      select '${MARCA}' || 'reserva=' ||
-        coalesce(public.fn_google_calendar('${ORG}', '${CALENDARIO}', 'claim') -> 'sync_cursor' ->> 'mode', '(nenhuma)');
+      select '${BRAND}' || 'reserva=' ||
+        coalesce(public.fn_google_calendar('${ORG}', '${CALENDAR}', 'claim') -> 'sync_cursor' ->> 'mode', '(nenhuma)');
     `;
-    const [comTudoEmOrdem, foraDoCatalogo] = sondasDesfeitas(`
+    const [withEverythingInOrder, outOfCatalog] = sondasDesfeitas(`
       ${FIXTURE}
-      ${CATALOGO_DO_DONO}
+      ${CATALOG_OF_OWNER}
       savepoint controle;
-      ${RESERVA}
+      ${RESERVE}
       reset role;
       rollback to savepoint controle;
-      update public.calendar_connection_calendars set available = false where id = '${CALENDARIO}';
-      ${RESERVA}
+      update public.calendar_connection_calendars set available = false where id = '${CALENDAR}';
+      ${RESERVE}
     `);
-    expect(comTudoEmOrdem, "o controle falhou: com a agenda disponível, o membro ativo e a conexão saudável a reserva não saiu").toBe(
+    expect(withEverythingInOrder, "o controle falhou: com a agenda disponível, o membro ativo e a conexão saudável a reserva não saiu").toBe(
       "reserva=full",
     );
-    expect(foraDoCatalogo, "o sincronizador passou a reservar agenda fora do catálogo — a prosa do resíduo na 0261 muda junto").toBe(
+    expect(outOfCatalog, "o sincronizador passou a reservar agenda fora do catálogo — a prosa do resíduo na 0261 muda junto").toBe(
       "reserva=(nenhuma)",
     );
 
-    const membroRevogado = erroDo(`
+    const memberRepealed = errorOf(`
       begin;
       ${FIXTURE}
-      ${CATALOGO_DO_DONO}
-      update public.user_organizations set revoked_at = now() where organization_id = '${ORG}' and user_id = '${DONO}';
-      ${RESERVA}
+      ${CATALOG_OF_OWNER}
+      update public.user_organizations set revoked_at = now() where organization_id = '${ORG}' and user_id = '${OWNER}';
+      ${RESERVE}
       rollback;
     `);
-    expect(membroRevogado, "o sincronizador passou a reservar a agenda de membro revogado — a prosa do resíduo na 0261 muda junto").not.toBeNull();
-    expect(membroRevogado).toContain("google_connection_unavailable");
+    expect(memberRepealed, "o sincronizador passou a reservar a agenda de membro revogado — a prosa do resíduo na 0261 muda junto").not.toBeNull();
+    expect(memberRepealed).toContain("google_connection_unavailable");
 
-    const tokenVencido = erroDo(`
+    const tokenWon = errorOf(`
       begin;
       ${FIXTURE}
-      ${CATALOGO_DO_DONO}
-      update public.calendar_connections set status = 'token_expired' where id = '${CONEXAO}';
-      ${RESERVA}
+      ${CATALOG_OF_OWNER}
+      update public.calendar_connections set status = 'token_expired' where id = '${CONNECTION}';
+      ${RESERVE}
       rollback;
     `);
-    expect(tokenVencido, "o sincronizador passou a reservar agenda de conexão fora do ar — a prosa do resíduo na 0261 muda junto").not.toBeNull();
-    expect(tokenVencido).toContain("google_connection_unavailable");
+    expect(tokenWon, "o sincronizador passou a reservar agenda de conexão fora do ar — a prosa do resíduo na 0261 muda junto").not.toBeNull();
+    expect(tokenWon).toContain("google_connection_unavailable");
   });
 });
 
-describe("o banco instalado pelo baseline inteiro — sem reaplicar o bloco da 0261", () => {
-  it("não entrega o título ao colega: sem SELECT de tabela, sem SELECT no `title`, e a view sem a coluna", () => {
-    const [tabela, titulo] = sondasDesfeitas(`
-      select '${MARCA}' || has_table_privilege('authenticated', 'public.calendar_external_events', 'SELECT')::text;
-      select '${MARCA}' || has_column_privilege(
+describe("the bank installed for the entire baseline — without reapplying the 0261 block", () => {
+  it("does not deliver the title to the colleague: without SELECT from table, without SELECT on `title`, and the view without the column", () => {
+    const [table, titulo] = sondasDesfeitas(`
+      select '${BRAND}' || has_table_privilege('authenticated', 'public.calendar_external_events', 'SELECT')::text;
+      select '${BRAND}' || has_column_privilege(
         'authenticated', 'public.calendar_external_events', 'title', 'SELECT')::text;
     `);
-    expect(tabela, "o banco instalado devolve o SELECT de TABELA a `authenticated`").toBe("false");
+    expect(table, "o banco instalado devolve o SELECT de TABELA a `authenticated`").toBe("false");
     expect(titulo, "o banco instalado deixa `authenticated` ler o `title`").toBe("false");
 
-    const pelaTabela = erroDo(`
+    const byTable = errorOf(`
       begin;
       ${FIXTURE}
-      ${COMO_COLEGA}
-      select title from public.calendar_external_events where id = '${EVENTO}';
+      ${HOW_COLLEAGUE}
+      select title from public.calendar_external_events where id = '${EVENT}';
       rollback;
     `);
-    expect(pelaTabela, "no banco instalado o colega leu o título SEM erro").not.toBeNull();
-    expect(pelaTabela).toContain("permission denied for table calendar_external_events");
+    expect(byTable, "no banco instalado o colega leu o título SEM erro").not.toBeNull();
+    expect(byTable).toContain("permission denied for table calendar_external_events");
 
-    const pelaView = erroDo(`
+    const byView = errorOf(`
       begin;
       ${FIXTURE}
-      ${COMO_COLEGA}
-      select title from public.calendar_selected_external_events where id = '${EVENTO}';
+      ${HOW_COLLEAGUE}
+      select title from public.calendar_selected_external_events where id = '${EVENT}';
       rollback;
     `);
-    expect(pelaView, "no banco instalado a view entrega o título").not.toBeNull();
-    expect(pelaView).toContain('column "title" does not exist');
+    expect(byView, "no banco instalado a view entrega o título").not.toBeNull();
+    expect(byView).toContain('column "title" does not exist');
   });
 
-  it("nenhuma função nem view que `authenticated` ou `anon` alcance lê o título do espelho — quem lê com o privilégio do dono passa por cima do grant de coluna", () => {
-    const [citam, alcancaveis] = sondasDesfeitas(VARREDURA_DE_LEITORES_DO_TITULO);
+  it("no function or view that `authenticated` or `anon` reaches reads the mirror title — whoever reads it with the owner's privilege bypasses the column grant", () => {
+    const [citam, alcancaveis] = sondasDesfeitas(SCAN_OF_LEITORES_OF_TITULO);
     expect(alcancaveis, "uma função ou view que o login alcança lê o título (ou a linha inteira) do espelho").toBe(
       "alcancaveis=(nenhum)",
     );
@@ -574,7 +574,7 @@ describe("o banco instalado pelo baseline inteiro — sem reaplicar o bloco da 0
       "citam=função fn_google_calendar(uuid,uuid,text,jsonb),função fn_google_calendar_page_batch(uuid,uuid,jsonb)",
     );
 
-    const [tituloPeloColega, citamComSondas, alcancaveisComSondas] = sondasDesfeitas(`
+    const [tituloByColleague, citamWithSondas, alcancaveisWithSondas] = sondasDesfeitas(`
       ${FIXTURE}
       create function public.fn_sonda_0261_titulo_do_titular(p_conexao uuid) returns setof text
         language sql stable security definer set search_path = public
@@ -599,160 +599,160 @@ describe("o banco instalado pelo baseline inteiro — sem reaplicar o bloco da 0
       grant  execute on function public.fn_sonda_0261_so_ocupacao(uuid) to authenticated;
       revoke execute on function public.fn_sonda_0261_titulo_do_servico(uuid) from public, anon, authenticated;
       grant  execute on function public.fn_sonda_0261_titulo_do_servico(uuid) to service_role;
-      ${COMO_COLEGA}
-      select '${MARCA}' || 'colega=' || string_agg(t, ',') from public.fn_sonda_0261_titulo_do_titular('${CONEXAO}') t;
+      ${HOW_COLLEAGUE}
+      select '${BRAND}' || 'colega=' || string_agg(t, ',') from public.fn_sonda_0261_titulo_do_titular('${CONNECTION}') t;
       reset role;
-      ${VARREDURA_DE_LEITORES_DO_TITULO}
+      ${SCAN_OF_LEITORES_OF_TITULO}
     `);
-    expect(tituloPeloColega, "a sonda não reproduz o furo — a definer não entregou o título ao colega").toBe(
+    expect(tituloByColleague, "a sonda não reproduz o furo — a definer não entregou o título ao colega").toBe(
       `colega=${TITULO}`,
     );
-    expect(citamComSondas).toBe(
+    expect(citamWithSondas).toBe(
       "citam=função fn_google_calendar(uuid,uuid,text,jsonb),função fn_google_calendar_page_batch(uuid,uuid,jsonb)," +
         "função fn_sonda_0261_linha_inteira(uuid)," +
         "função fn_sonda_0261_titulo_do_servico(uuid),função fn_sonda_0261_titulo_do_titular(uuid),view v_sonda_0261_espelho",
     );
-    expect(alcancaveisComSondas, "a varredura não pega um leitor alcançável do título, ou pega quem só lê ocupação").toBe(
+    expect(alcancaveisWithSondas, "a varredura não pega um leitor alcançável do título, ou pega quem só lê ocupação").toBe(
       "alcancaveis=função fn_sonda_0261_linha_inteira(uuid),função fn_sonda_0261_titulo_do_titular(uuid),view v_sonda_0261_espelho",
     );
   });
 
-  it("coluna do espelho legível por membro é decisão explícita: só o `title` fica de fora, e a view cabe no que foi concedido", () => {
-    const NAO_CONCEDIDAS = "title";
-    const [foraDoGrant, viewForaDoGrant, ocupacaoNaView] = sondasDesfeitas(`
-      select '${MARCA}' || coalesce(string_agg(a.attname, ',' order by a.attname), '(nenhuma)')
+  it("member-readable mirror column is an explicit decision: only `title` is left out, and the view fits what was granted", () => {
+    const NOT_CONCEDIDAS = "title";
+    const [outOfGrant, viewOutOfGrant, occupancyInView] = sondasDesfeitas(`
+      select '${BRAND}' || coalesce(string_agg(a.attname, ',' order by a.attname), '(nenhuma)')
         from pg_attribute a
        where a.attrelid = 'public.calendar_external_events'::regclass
          and a.attnum > 0 and not a.attisdropped
          and not has_column_privilege('authenticated', a.attrelid, a.attnum, 'SELECT');
-      select '${MARCA}' || coalesce(string_agg(v.attname, ',' order by v.attname), '(nenhuma)')
+      select '${BRAND}' || coalesce(string_agg(v.attname, ',' order by v.attname), '(nenhuma)')
         from pg_attribute v
        where v.attrelid = 'public.calendar_selected_external_events'::regclass
          and v.attnum > 0 and not v.attisdropped
          and not has_column_privilege('authenticated', 'public.calendar_external_events', v.attname::text, 'SELECT');
-      select '${MARCA}' || string_agg(v.attname, ',' order by v.attname)
+      select '${BRAND}' || string_agg(v.attname, ',' order by v.attname)
         from pg_attribute v
        where v.attrelid = 'public.calendar_selected_external_events'::regclass
          and v.attname in ('connection_id', 'ends_at', 'organization_id', 'starts_at', 'status', 'transparency');
     `);
     expect(
-      foraDoGrant,
+      outOfGrant,
       "o conjunto de colunas que `authenticated` NÃO lê mudou — coluna nova no espelho, ou o `title` voltou ao alcance",
-    ).toBe(NAO_CONCEDIDAS);
+    ).toBe(NOT_CONCEDIDAS);
     expect(
-      viewForaDoGrant,
+      viewOutOfGrant,
       "a view traz coluna que `authenticated` não lê na tabela: com `security_invoker`, toda leitura da view vira 42501",
     ).toBe("(nenhuma)");
-    expect(ocupacaoNaView, "a view perdeu coluna de que a grade precisa — a sonda acima mediria o vazio").toBe(
+    expect(occupancyInView, "a view perdeu coluna de que a grade precisa — a sonda acima mediria o vazio").toBe(
       "connection_id,ends_at,organization_id,starts_at,status,transparency",
     );
   });
 });
 
-describe("sob o default ACL do Supabase, simulado na transação antes do bloco da 0261", () => {
-  it("controle: é a simulação, e não o dump, que dá à view recriada o grant a `anon` — sem ela a view nasce fechada, com ela nasce aberta", () => {
-    const [semSimulacao, comSimulacao] = sondasDesfeitas(`
-      ${SEM_DEFAULT_ACL_DE_TABELAS}
-      ${RECRIA_A_VIEW}
-      select '${MARCA}' || has_table_privilege('anon', 'public.calendar_selected_external_events', 'SELECT')::text;
-      ${DEFAULT_ACL_DO_SUPABASE}
-      ${RECRIA_A_VIEW}
-      select '${MARCA}' || has_table_privilege('anon', 'public.calendar_selected_external_events', 'SELECT')::text;
+describe("under Supabase's default ACL, simulated in the transaction before block 0261", () => {
+  it("control: it is the simulation, and not the dump, that gives the recreated view the grant to `anon` — without it the view is born closed, with it it is born open", () => {
+    const [withoutSimulation, withSimulation] = sondasDesfeitas(`
+      ${WITHOUT_DEFAULT_ACL_OF_TABLES}
+      ${RECREATES_VIEW}
+      select '${BRAND}' || has_table_privilege('anon', 'public.calendar_selected_external_events', 'SELECT')::text;
+      ${DEFAULT_ACL_OF_SUPABASE}
+      ${RECREATES_VIEW}
+      select '${BRAND}' || has_table_privilege('anon', 'public.calendar_selected_external_events', 'SELECT')::text;
     `);
-    expect(semSimulacao, "sem default ACL de tabelas a view recriada já nasce legível por `anon` — o controle não isola nada").toBe(
+    expect(withoutSimulation, "sem default ACL de tabelas a view recriada já nasce legível por `anon` — o controle não isola nada").toBe(
       "false",
     );
     expect(
-      comSimulacao,
+      withSimulation,
       "a simulação não alcança a view que o bloco recria — os casos deste describe mediriam o dump, não o Supabase",
     ).toBe("true");
   });
 
-  it("a view recriada pelo bloco não fica legível por `anon`, embora o default ACL do Supabase dê tudo a `anon` em relação nova", () => {
+  it("the view recreated by the block is not readable by `anon`, although Supabase's default ACL gives everything to `anon` in a new relation", () => {
     const [view] = sondasDesfeitas(`
-      ${DEFEITO_DA_V1260}
-      ${SEM_DEFAULT_ACL_DE_TABELAS}
-      ${DEFAULT_ACL_DO_SUPABASE}
-      ${blocoDa0261()}
-      select '${MARCA}' || has_table_privilege('anon', 'public.calendar_selected_external_events', 'SELECT')::text;
+      ${DEFECT_OF_V_1260}
+      ${WITHOUT_DEFAULT_ACL_OF_TABLES}
+      ${DEFAULT_ACL_OF_SUPABASE}
+      ${blockOf0261()}
+      select '${BRAND}' || has_table_privilege('anon', 'public.calendar_selected_external_events', 'SELECT')::text;
     `);
     expect(view, "com o default ACL do Supabase, `anon` lê a view da ocupação recriada pela 0261").toBe("false");
   });
 
-  it("o colega que não é dono da conexão não lê o título, nem pela tabela nem pela view", () => {
-    const pelaTabela = erroDo(`
+  it("the colleague who does not own the connection does not read the title, neither from the table nor from the view", () => {
+    const byTable = errorOf(`
       begin;
       ${FIXTURE}
-      ${DEFEITO_DA_V1260}
-      ${DEFAULT_ACL_DO_SUPABASE}
-      ${blocoDa0261()}
-      ${COMO_COLEGA}
-      select title from public.calendar_external_events where id = '${EVENTO}';
+      ${DEFECT_OF_V_1260}
+      ${DEFAULT_ACL_OF_SUPABASE}
+      ${blockOf0261()}
+      ${HOW_COLLEAGUE}
+      select title from public.calendar_external_events where id = '${EVENT}';
       rollback;
     `);
-    expect(pelaTabela, "com o default ACL do Supabase o colega leu o título SEM erro").not.toBeNull();
-    expect(pelaTabela).toContain("permission denied for table calendar_external_events");
+    expect(byTable, "com o default ACL do Supabase o colega leu o título SEM erro").not.toBeNull();
+    expect(byTable).toContain("permission denied for table calendar_external_events");
 
-    const pelaView = erroDo(`
+    const byView = errorOf(`
       begin;
       ${FIXTURE}
-      ${DEFEITO_DA_V1260}
-      ${DEFAULT_ACL_DO_SUPABASE}
-      ${blocoDa0261()}
-      ${COMO_COLEGA}
-      select title from public.calendar_selected_external_events where id = '${EVENTO}';
+      ${DEFECT_OF_V_1260}
+      ${DEFAULT_ACL_OF_SUPABASE}
+      ${blockOf0261()}
+      ${HOW_COLLEAGUE}
+      select title from public.calendar_selected_external_events where id = '${EVENT}';
       rollback;
     `);
-    expect(pelaView, "com o default ACL do Supabase a view entrega o título").not.toBeNull();
-    expect(pelaView).toContain('column "title" does not exist');
+    expect(byView, "com o default ACL do Supabase a view entrega o título").not.toBeNull();
+    expect(byView).toContain('column "title" does not exist');
   });
 
-  it("o dono lê a ocupação que a tela dele lê — e também não lê o título, porque nenhuma tela o mostra", () => {
-    const [tela] = sondasDesfeitas(`
+  it("the owner reads the occupation that his screen reads — and also doesn't read the title, because no screen shows it", () => {
+    const [screen] = sondasDesfeitas(`
       ${FIXTURE}
-      ${DEFEITO_DA_V1260}
-      ${DEFAULT_ACL_DO_SUPABASE}
-      ${blocoDa0261()}
-      ${COMO_DONO}
-      select '${MARCA}' || count(*)::text || ',' || coalesce(min(t.user_id::text), '(ninguém)') || ',' ||
+      ${DEFECT_OF_V_1260}
+      ${DEFAULT_ACL_OF_SUPABASE}
+      ${blockOf0261()}
+      ${HOW_OWNER}
+      select '${BRAND}' || count(*)::text || ',' || coalesce(min(t.user_id::text), '(ninguém)') || ',' ||
              coalesce(min(t.transparency), '(nulo)') || ',' || coalesce(min(t.status), '(nulo)')
-        from (${LEITURA_DA_TELA}) t;
+        from (${READING_OF_SCREEN}) t;
     `);
-    expect(tela, "o dono perdeu a própria ocupação na leitura da tela da Agenda").toBe(`1,${DONO},opaque,confirmed`);
+    expect(screen, "o dono perdeu a própria ocupação na leitura da tela da Agenda").toBe(`1,${OWNER},opaque,confirmed`);
 
-    const titulo = erroDo(`
+    const titulo = errorOf(`
       begin;
       ${FIXTURE}
-      ${DEFEITO_DA_V1260}
-      ${DEFAULT_ACL_DO_SUPABASE}
-      ${blocoDa0261()}
-      ${COMO_DONO}
-      select title from public.calendar_external_events where id = '${EVENTO}';
+      ${DEFECT_OF_V_1260}
+      ${DEFAULT_ACL_OF_SUPABASE}
+      ${blockOf0261()}
+      ${HOW_OWNER}
+      select title from public.calendar_external_events where id = '${EVENT}';
       rollback;
     `);
     expect(titulo, "o dono lê o título pela sessão — o grant não é o da 0261").not.toBeNull();
     expect(titulo).toContain("permission denied for table calendar_external_events");
   });
 
-  it("fn_agenda_ocupacao_google_do_dono (migration 0260) segue devolvendo a ocupação por cima da view recriada", () => {
-    // A função do lote 10 lê `calendar_selected_external_events` de dentro de
-    // uma `security definer`. O `drop view` da 0261 não pode deixá-la sem chão.
-    const [colega, dono] = sondasDesfeitas(`
+  it("fn_agenda_ocupacao_google_do_dono (migration 0260) continues to return the occupation over the recreated view", () => {
+
+
+    const [colleague, owner] = sondasDesfeitas(`
       ${FIXTURE}
-      ${DEFEITO_DA_V1260}
-      ${DEFAULT_ACL_DO_SUPABASE}
-      ${blocoDa0261()}
-      ${COMO_COLEGA}
-      select '${MARCA}' || count(*)::text || ',' || coalesce(min(o.transparency), '(nulo)') || ',' ||
+      ${DEFECT_OF_V_1260}
+      ${DEFAULT_ACL_OF_SUPABASE}
+      ${blockOf0261()}
+      ${HOW_COLLEAGUE}
+      select '${BRAND}' || count(*)::text || ',' || coalesce(min(o.transparency), '(nulo)') || ',' ||
              coalesce(min(o.status), '(nulo)') || ',' || coalesce(min(o.connection_status), '(nulo)')
-        from public.fn_agenda_ocupacao_google_do_dono('${ORG}', '${DONO}', now(), now() + interval '2 days') o;
-      ${COMO_DONO}
-      select '${MARCA}' || count(*)::text
-        from public.fn_agenda_ocupacao_google_do_dono('${ORG}', '${DONO}', now(), now() + interval '2 days') o;
+        from public.fn_agenda_ocupacao_google_do_dono('${ORG}', '${OWNER}', now(), now() + interval '2 days') o;
+      ${HOW_OWNER}
+      select '${BRAND}' || count(*)::text
+        from public.fn_agenda_ocupacao_google_do_dono('${ORG}', '${OWNER}', now(), now() + interval '2 days') o;
     `);
-    expect(colega, "o colega deixou de receber a ocupação do Google do dono pela função").toBe(
+    expect(colleague, "o colega deixou de receber a ocupação do Google do dono pela função").toBe(
       "1,opaque,confirmed,healthy",
     );
-    expect(dono, "o dono deixou de receber a própria ocupação pela função").toBe("1");
+    expect(owner, "o dono deixou de receber a própria ocupação pela função").toBe("1");
   });
 });

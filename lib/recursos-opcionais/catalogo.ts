@@ -1,4 +1,3 @@
-/** OS RECURSOS OPCIONAIS — a lista única de tudo que se liga e desliga. */
 import { type Role, visibilidadeRestritaAoAtendente } from "@/lib/auth/types";
 import { MODULOS_AINDA_NAO_LIGAVEIS, MODULOS_OPCIONAIS, MODULOS_OPCIONAIS_POR_FLAG, MODULOS_SO_DA_INSTALACAO, type ModuloOpcional } from "@/lib/instalacao/modulos";
 import { moduloDoCatalogo } from "@/lib/modulos/catalogo";
@@ -9,28 +8,16 @@ import { capacidadesLigadas, type CapacidadeDaOrganizacao } from "@/lib/organiza
 import { conversaFicaComQuemAtendeu } from "@/lib/schemas/routing";
 import { configAssinatura } from "@/lib/messaging/assinatura";
 
-/** Quem decide: o servidor inteiro, a empresa, cada agente, ou o arquivo do servidor. */
 export type NivelDoRecurso = "instalacao" | "organizacao" | "agente" | "servidor";
 
-/**
- * `varia`: vale por número, etapa ou agente — não há um "ligado" da empresa.
- * `nao_verificado`:
- */
 export type EstadoDoRecurso = "ligado" | "desligado" | "varia" | "nao_verificado" | "nao_lido";
 
 export type QuemDecide = "dono_do_servidor" | "admin" | "manager";
 
-/** O que as leituras precisam. `null` = aquela fonte não respondeu. */
 export interface FontesDeEstado {
   modulos: readonly ModuloOpcional[] | null;
-  /** `organizations.settings` da empresa ativa. */
   settings: Record<string, unknown> | null;
-  /** Detecção dos recursos do servidor, por `id`. Ausente/`null` = não detectado. */
   servidor: Readonly<Record<string, boolean | null>>;
-  /**
-   * A telefonia está em uso NESTA organização (#1290) — o mesmo sinal que decide
-   * o item Chamadas no menu (`lib/telefonia/em-uso.ts`):
-   */
   telefonia: boolean | null;
 }
 
@@ -41,37 +28,32 @@ export interface RecursoOpcional {
   nivel: NivelDoRecurso;
   padrao: "ligado" | "desligado" | "varia";
   quemDecide: QuemDecide;
-  /** Onde se liga. `null` = não há tela (só o arquivo do servidor). */
   href: string | null;
-  /** O módulo da instalação — o próprio (nível instalação) ou o que o recurso exige. */
   modulo?: ModuloOpcional;
   capacidade?: CapacidadeDaOrganizacao;
-  /** Só `servidor`: o que fazer, em uma linha. */
   comoLigar?: string;
   ler?: (f: FontesDeEstado) => EstadoDoRecurso;
 }
 
-function objeto(v: unknown): Record<string, unknown> | null {
+function object(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
-const varia = (): EstadoDoRecurso => "varia";
+const varies = (): EstadoDoRecurso => "varia";
 
-/** Leitura de uma chave de `organizations.settings`. Nunca lança (quem chama embrulha). */
-function peloSettings(ligado: (s: Record<string, unknown>) => boolean) {
+function bySettings(enabled: (s: Record<string, unknown>) => boolean) {
   return (f: FontesDeEstado): EstadoDoRecurso =>
-    f.settings === null ? "nao_lido" : ligado(f.settings) ? "ligado" : "desligado";
+    f.settings === null ? "nao_lido" : enabled(f.settings) ? "ligado" : "desligado";
 }
 
-function peloServidor(id: string) {
+function byServer(id: string) {
   return (f: FontesDeEstado): EstadoDoRecurso => {
     const v = f.servidor[id];
     return v === true ? "ligado" : v === false ? "desligado" : "nao_lido";
   };
 }
 
-/** Nome e linha de cada módulo. `Record` exaustivo: módulo novo sem texto não compila. */
-const TEXTO_DO_MODULO: Record<ModuloOpcional, { nome: string; oQueFaz: string }> = {
+const TEXT_OF_MODULE: Record<ModuloOpcional, { nome: string; oQueFaz: string }> = {
   banco_externo: {
     nome: "External database",
     oQueFaz: "The agent queries the database of another system the company uses, like an ERP or another CRM.",
@@ -93,8 +75,6 @@ const TEXTO_DO_MODULO: Record<ModuloOpcional, { nome: string; oQueFaz: string }>
     nome: "Fees",
     oQueFaz: "Fee contracts with installments and tracking of what's already been paid.",
   },
-  // #1907 item 4 — a linha do catálogo de recursos opcionais (#1876): a
-  // comanda, o caixa e as comissões.
   financeiro: {
     nome: "Service orders",
     oQueFaz: "The service tab: items, payment method, commissions and loyalty.",
@@ -176,39 +156,30 @@ const TEXTO_DO_MODULO: Record<ModuloOpcional, { nome: string; oQueFaz: string }>
   },
 };
 
-/**
- * Onde a EMPRESA usa o módulo: a primeira porta do menu que o declara. Lido do
- * menu, e não escrito aqui, para não haver segunda lista de endereços.
- */
-export function portaDoModuloNaEmpresa(modulo: ModuloOpcional): { href: string; minRole?: Role } | null {
-  const porta = (NAV_CATALOG as readonly NavMetadata[]).find((d) => d.modulo === modulo);
-  return porta ? { href: porta.href, minRole: porta.minRole } : null;
+export function portaDoModuloNaEmpresa(module: ModuloOpcional): { href: string; minRole?: Role } | null {
+  const entry = (NAV_CATALOG as readonly NavMetadata[]).find((d) => d.modulo === module);
+  return entry ? { href: entry.href, minRole: entry.minRole } : null;
 }
 
-const porFlag = (modulo: ModuloOpcional) => (MODULOS_OPCIONAIS_POR_FLAG as readonly ModuloOpcional[]).includes(modulo);
+const byFlag = (moduleLocal: ModuloOpcional) => (MODULOS_OPCIONAIS_POR_FLAG as readonly ModuloOpcional[]).includes(moduleLocal);
 
-/**
- * Módulo de tabela (ADR-0002) fora de `CATALOGO_DE_MODULOS` não se instala ainda
- * (`instalarModulo` o recusa):
- */
-function moduloTemLinha(modulo: ModuloOpcional): boolean {
-  return porFlag(modulo) || moduloDoCatalogo(modulo) !== undefined;
+function moduleHasRow(moduleLocal2: ModuloOpcional): boolean {
+  return byFlag(moduleLocal2) || moduloDoCatalogo(moduleLocal2) !== undefined;
 }
 
-const MODULOS: RecursoOpcional[] = MODULOS_OPCIONAIS.filter(moduloTemLinha).map((modulo) => ({
-  id: `modulo:${modulo}`,
-  ...TEXTO_DO_MODULO[modulo],
+const MODULES: RecursoOpcional[] = MODULOS_OPCIONAIS.filter(moduleHasRow).map((moduleLocal3) => ({
+  id: `modulo:${moduleLocal3}`,
+  ...TEXT_OF_MODULE[moduleLocal3],
   nivel: "instalacao" as const,
   padrao: "desligado" as const,
   quemDecide: "dono_do_servidor" as const,
-  // Módulo por chave liga em /admin/sistema; módulo de tabela (ADR-0002) se instala em /admin/modulos.
-  href: porFlag(modulo) ? "/admin/sistema" : "/admin/modulos",
-  modulo,
+  href: byFlag(moduleLocal3) ? "/admin/sistema" : "/admin/modulos",
+  modulo: moduleLocal3,
   ler: (f: FontesDeEstado): EstadoDoRecurso =>
-    f.modulos === null ? "nao_lido" : f.modulos.includes(modulo) ? "ligado" : "desligado",
+    f.modulos === null ? "nao_lido" : f.modulos.includes(moduleLocal3) ? "ligado" : "desligado",
 }));
 
-const DA_INSTALACAO: RecursoOpcional[] = [
+const OF_INSTALLATION: RecursoOpcional[] = [
   {
     id: "orcamento_de_ia",
     nome: "AI spend protection",
@@ -265,7 +236,7 @@ const DA_INSTALACAO: RecursoOpcional[] = [
   },
 ];
 
-const DO_SERVIDOR: RecursoOpcional[] = [
+const OF_SERVER: RecursoOpcional[] = [
   {
     id: "email",
     nome: "Email",
@@ -275,7 +246,7 @@ const DO_SERVIDOR: RecursoOpcional[] = [
     quemDecide: "dono_do_servidor",
     href: "/admin/email",
     comoLigar: "Register the mail server or the external service on the Email screen.",
-    ler: peloServidor("email"),
+    ler: byServer("email"),
   },
   {
     id: "google_agenda",
@@ -286,7 +257,7 @@ const DO_SERVIDOR: RecursoOpcional[] = [
     quemDecide: "dono_do_servidor",
     href: "/admin/google",
     comoLigar: "Register the Google app on the Google Calendar screen.",
-    ler: peloServidor("google_agenda"),
+    ler: byServer("google_agenda"),
   },
   {
     id: "meta",
@@ -297,7 +268,7 @@ const DO_SERVIDOR: RecursoOpcional[] = [
     quemDecide: "dono_do_servidor",
     href: "/admin/meta",
     comoLigar: "Register the Meta app on the Official API (Meta) screen.",
-    ler: peloServidor("meta"),
+    ler: byServer("meta"),
   },
   {
     id: "graph_parceiro",
@@ -308,7 +279,7 @@ const DO_SERVIDOR: RecursoOpcional[] = [
     quemDecide: "dono_do_servidor",
     href: null,
     comoLigar: "In the server's environment file, turn on the partner's channel (the partner's block in .env.example) and restart the app.",
-    ler: peloServidor("graph_parceiro"),
+    ler: byServer("graph_parceiro"),
   },
   {
     id: "voz_whatsapp",
@@ -319,11 +290,9 @@ const DO_SERVIDOR: RecursoOpcional[] = [
     quemDecide: "dono_do_servidor",
     href: null,
     comoLigar: "In the environment file, WACALLS_API_BASE_URL and WACALLS_API_TOKEN, and voice in COMPOSE_PROFILES.",
-    ler: peloServidor("voz_whatsapp"),
+    ler: byServer("voz_whatsapp"),
   },
   {
-    // Entra aqui pelo review do #2441: a feature passa a ser visível ao dono
-    // do servidor do mesmo jeito que a voz — `JITSI_SERVER_URL` no `.env` …
     id: "videochamada_jitsi",
     nome: "Video call (Jitsi Meet)",
     oQueFaz:
@@ -334,7 +303,7 @@ const DO_SERVIDOR: RecursoOpcional[] = [
     href: null,
     comoLigar:
       "In the environment file, JITSI_SERVER_URL pointing to the room's origin (e.g.: https://meet.jit.si). Empty = the Video button doesn't appear.",
-    ler: peloServidor("videochamada_jitsi"),
+    ler: byServer("videochamada_jitsi"),
   },
   {
     id: "telefonia_sip",
@@ -356,7 +325,7 @@ const DO_SERVIDOR: RecursoOpcional[] = [
     quemDecide: "dono_do_servidor",
     href: null,
     comoLigar: "In the environment file, NUVEMSHOP_APP_ID, NUVEMSHOP_CLIENT_ID and NUVEMSHOP_CLIENT_SECRET.",
-    ler: peloServidor("nuvemshop"),
+    ler: byServer("nuvemshop"),
   },
   {
     id: "google_ads",
@@ -367,7 +336,7 @@ const DO_SERVIDOR: RecursoOpcional[] = [
     quemDecide: "dono_do_servidor",
     href: null,
     comoLigar: "In the environment file, the three GOOGLE_ADS_* variables.",
-    ler: peloServidor("google_ads"),
+    ler: byServer("google_ads"),
   },
   {
     id: "web_push",
@@ -378,7 +347,7 @@ const DO_SERVIDOR: RecursoOpcional[] = [
     quemDecide: "dono_do_servidor",
     href: null,
     comoLigar: "Comes ready with the installation kit, but only works on an https address (on http://IP no browser delivers the notification with the system closed). If it shows as off, run on the server: bash hostgator-setup-kit/update.sh",
-    ler: peloServidor("web_push"),
+    ler: byServer("web_push"),
   },
   {
     id: "transcricao",
@@ -389,11 +358,11 @@ const DO_SERVIDOR: RecursoOpcional[] = [
     quemDecide: "dono_do_servidor",
     href: null,
     comoLigar: "In the environment file, TRANSCRIPTION_BASE_URL.",
-    ler: peloServidor("transcricao"),
+    ler: byServer("transcricao"),
   },
 ];
 
-const DA_EMPRESA: RecursoOpcional[] = [
+const OF_COMPANY: RecursoOpcional[] = [
   { id: "cadencias_da_empresa", nome: "Company email sequences", oQueFaz: "Optional sequences with manual enrollment and unsubscribe, using the installation's email.", nivel: "organizacao", padrao: "desligado", quemDecide: "admin", href: "/app/settings/cadencias", modulo: "cadencias", capacidade: "cadencias", ler: (f) => f.settings === null || f.modulos === null ? "nao_lido" : capacidadesLigadas(f.settings, f.modulos).includes("cadencias") ? "ligado" : "desligado" },
   {
     id: "conversa_fica_com_quem_atendeu",
@@ -403,7 +372,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     padrao: "desligado",
     quemDecide: "manager",
     href: "/app/settings/atendimento",
-    ler: peloSettings((s) => conversaFicaComQuemAtendeu(s)),
+    ler: bySettings((s) => conversaFicaComQuemAtendeu(s)),
   },
   {
     id: "ia_volta_sozinha",
@@ -413,7 +382,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     padrao: "desligado",
     quemDecide: "manager",
     href: "/app/settings/atendimento",
-    ler: peloSettings((s) => typeof objeto(s.routing)?.handoff_return_after_minutes === "number"),
+    ler: bySettings((s) => typeof object(s.routing)?.handoff_return_after_minutes === "number"),
   },
   {
     id: "atendente_so_ve_os_seus",
@@ -423,7 +392,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     padrao: "desligado",
     quemDecide: "manager",
     href: "/app/settings/atendimento",
-    ler: peloSettings((s) => visibilidadeRestritaAoAtendente(s.visibility_mode)),
+    ler: bySettings((s) => visibilidadeRestritaAoAtendente(s.visibility_mode)),
   },
   {
     id: "assinatura_do_emissor",
@@ -433,7 +402,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     padrao: "desligado",
     quemDecide: "manager",
     href: "/app/settings/atendimento",
-    ler: peloSettings((s) => {
+    ler: bySettings((s) => {
       const c = configAssinatura(s);
       return c.humanos || c.ia;
     }),
@@ -446,7 +415,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     padrao: "desligado",
     quemDecide: "manager",
     href: "/app/settings/tenant/pipelines",
-    ler: varia,
+    ler: varies,
   },
   {
     id: "etapa_avisa_na_central",
@@ -456,7 +425,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     padrao: "desligado",
     quemDecide: "manager",
     href: "/app/settings/tenant/pipelines",
-    ler: varia,
+    ler: varies,
   },
   {
     id: "conversoes_meta",
@@ -475,7 +444,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     padrao: "desligado",
     quemDecide: "admin",
     href: "/app/settings/conversoes",
-    ler: peloSettings((s) => vendaPeloCanalLigada(s)),
+    ler: bySettings((s) => vendaPeloCanalLigada(s)),
   },
   {
     id: "conversoes_google",
@@ -503,7 +472,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     padrao: "desligado",
     quemDecide: "admin",
     href: "/app/settings/tenant/agenda",
-    ler: peloSettings((s) => objeto(s.crm)?.cliente_pela_agenda === true),
+    ler: bySettings((s) => object(s.crm)?.cliente_pela_agenda === true),
   },
   {
     id: "cliente_pela_venda",
@@ -514,7 +483,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     padrao: "desligado",
     quemDecide: "admin",
     href: "/app/settings/atendimento",
-    ler: peloSettings((s) => objeto(s.crm)?.cliente_pela_venda === true),
+    ler: bySettings((s) => object(s.crm)?.cliente_pela_venda === true),
   },
   {
     id: "colegas_mexem_na_agenda",
@@ -524,8 +493,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     padrao: "ligado",
     quemDecide: "manager",
     href: "/app/settings/tenant/agenda",
-    // Mesma régua do banco (`fn_colegas_podem_mexer_na_agenda`): só o `false` explícito desliga.
-    ler: peloSettings((s) => s.colegas_podem_mexer_na_agenda !== false),
+    ler: bySettings((s) => s.colegas_podem_mexer_na_agenda !== false),
   },
   {
     id: "conta_de_email_da_empresa",
@@ -554,7 +522,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     padrao: "varia",
     quemDecide: "admin",
     href: "/app/connections",
-    ler: varia,
+    ler: varies,
   },
   {
     id: "protecao_de_envio",
@@ -564,7 +532,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     padrao: "varia",
     quemDecide: "admin",
     href: "/app/connections",
-    ler: varia,
+    ler: varies,
   },
   {
     id: "grupos_na_inbox",
@@ -574,7 +542,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     padrao: "desligado",
     quemDecide: "admin",
     href: "/app/connections",
-    ler: varia,
+    ler: varies,
   },
   {
     id: "mfa_obrigatorio",
@@ -584,7 +552,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     padrao: "desligado",
     quemDecide: "admin",
     href: "/app/settings/security",
-    ler: peloSettings((s) => objeto(s.security)?.mfa_required === true),
+    ler: bySettings((s) => object(s.security)?.mfa_required === true),
   },
   {
     id: "voz_da_empresa",
@@ -612,7 +580,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     padrao: "desligado",
     quemDecide: "manager",
     href: "/app/ai/providers",
-    ler: peloSettings((s) => lerConfigDoJev(s).ligado),
+    ler: bySettings((s) => lerConfigDoJev(s).ligado),
   },
   {
     id: "base_com_google",
@@ -622,11 +590,10 @@ const DA_EMPRESA: RecursoOpcional[] = [
     padrao: "desligado",
     quemDecide: "manager",
     href: "/app/ai/knowledge/sources",
-    // Sem escolha gravada, a família vem da chave cadastrada — e esta lista não lê chave.
     ler: (f) => {
       if (f.settings === null) return "nao_lido";
-      const familia = objeto(f.settings.base_de_conhecimento)?.familia;
-      return familia === "google" ? "ligado" : familia === "openai" ? "desligado" : "nao_verificado";
+      const family = object(f.settings.base_de_conhecimento)?.familia;
+      return family === "google" ? "ligado" : family === "openai" ? "desligado" : "nao_verificado";
     },
   },
   {
@@ -636,7 +603,6 @@ const DA_EMPRESA: RecursoOpcional[] = [
     nivel: "organizacao",
     padrao: "desligado",
     quemDecide: "admin",
-    // A chave mora em `map_provider_credentials`, e esta lista não lê chave: o estado fica na tela.
     href: "/app/ai/providers",
   },
   {
@@ -667,10 +633,6 @@ const DA_EMPRESA: RecursoOpcional[] = [
     href: "/app/extensions",
   },
   {
-    /**
-     * O par da empresa para a telefonia (#1290), no molde de
-     * `propostas_da_empresa`:
-     */
     id: "telefonia_da_empresa",
     nome: "Company telephony",
     oQueFaz:
@@ -692,7 +654,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     quemDecide: "admin",
     href: "/app/settings/tenant",
     capacidade: "apresentacao_do_catalogo",
-    ler: peloSettings((s) => capacidadesLigadas(s, []).includes("apresentacao_do_catalogo")),
+    ler: bySettings((s) => capacidadesLigadas(s, []).includes("apresentacao_do_catalogo")),
   },
   {
     id: "capacidade_do_produto",
@@ -704,7 +666,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
     quemDecide: "admin",
     href: "/app/settings/tenant",
     capacidade: "capacidade_do_produto",
-    ler: peloSettings((s) => capacidadesLigadas(s, []).includes("capacidade_do_produto")),
+    ler: bySettings((s) => capacidadesLigadas(s, []).includes("capacidade_do_produto")),
   },
   {
     id: "propostas_da_empresa",
@@ -725,7 +687,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
   },
 ];
 
-const DE_CADA_AGENTE: RecursoOpcional[] = [
+const OF_EACH_AGENT: RecursoOpcional[] = [
   {
     id: "passagem_por_assunto_juridico",
     nome: "Handoff on legal matters",
@@ -735,7 +697,7 @@ const DE_CADA_AGENTE: RecursoOpcional[] = [
     padrao: "ligado",
     quemDecide: "admin",
     href: "/app/ai/agents",
-    ler: varia,
+    ler: varies,
   },
   {
     id: "ajustes_do_agente",
@@ -746,7 +708,7 @@ const DE_CADA_AGENTE: RecursoOpcional[] = [
     padrao: "varia",
     quemDecide: "manager",
     href: "/app/ai/agents",
-    ler: varia,
+    ler: varies,
   },
   {
     id: "roteiro_nao_recomeca",
@@ -757,19 +719,18 @@ const DE_CADA_AGENTE: RecursoOpcional[] = [
     quemDecide: "manager",
     href: "/app/ai/atendimento",
     modulo: "fluxos_atendimento",
-    ler: varia,
+    ler: varies,
   },
 ];
 
 export const RECURSOS_OPCIONAIS: readonly RecursoOpcional[] = [
-  ...MODULOS,
-  ...DA_INSTALACAO,
-  ...DO_SERVIDOR,
-  ...DA_EMPRESA,
-  ...DE_CADA_AGENTE,
+  ...MODULES,
+  ...OF_INSTALLATION,
+  ...OF_SERVER,
+  ...OF_COMPANY,
+  ...OF_EACH_AGENT,
 ];
 
-/** Os módulos que a EMPRESA vê em Configurações › Recursos opcionais: */
 export const MODULOS_DA_EMPRESA: readonly RecursoOpcional[] = RECURSOS_OPCIONAIS.filter(
   (r) =>
     r.nivel === "instalacao" &&
@@ -778,23 +739,18 @@ export const MODULOS_DA_EMPRESA: readonly RecursoOpcional[] = RECURSOS_OPCIONAIS
     !MODULOS_AINDA_NAO_LIGAVEIS.includes(r.modulo),
 );
 
-/**
- * O estado de um recurso. NUNCA lança: leitura que explode vira `nao_lido`,
- * nunca "desligado" (falha aberta na informação).
- */
-export function estadoDoRecurso(recurso: RecursoOpcional, fontes: FontesDeEstado): EstadoDoRecurso {
+export function estadoDoRecurso(feature: RecursoOpcional, sources: FontesDeEstado): EstadoDoRecurso {
   try {
-    if (recurso.modulo && recurso.nivel !== "instalacao") {
-      if (fontes.modulos === null) return "nao_lido";
-      if (!fontes.modulos.includes(recurso.modulo)) return "desligado";
+    if (feature.modulo && feature.nivel !== "instalacao") {
+      if (sources.modulos === null) return "nao_lido";
+      if (!sources.modulos.includes(feature.modulo)) return "desligado";
     }
-    return recurso.ler ? recurso.ler(fontes) : "nao_verificado";
+    return feature.ler ? feature.ler(sources) : "nao_verificado";
   } catch {
     return "nao_lido";
   }
 }
 
-/** O rótulo de cada estado, na voz da tela. Chave do dicionário. */
 export const ROTULO_DO_ESTADO: Record<EstadoDoRecurso, string> = {
   ligado: "On",
   desligado: "Off",

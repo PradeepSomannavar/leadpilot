@@ -7,8 +7,8 @@ import {
 } from "@/lib/leads/agent-stage-sync";
 import { mirrorLeadStageToCrm, MIRROR_WARN_ONLY } from "@/lib/agent-engine/edge/crm/move-lead-stage";
 
-/** Um pipeline de clínica: avaliação, procedimento e a etapa de PERDA. */
-function funilDaClinica(over: Partial<EstagioCandidato> = {}): EstagioCandidato[] {
+
+function pipelineOfClinic(over: Partial<EstagioCandidato> = {}): EstagioCandidato[] {
   return [
     { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Avaliação", agent_stage_hint: "qualifying", is_archived: false, is_lost: false },
     { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name: "Procedure", agent_stage_hint: "negotiating", is_archived: false, is_lost: false },
@@ -17,14 +17,14 @@ function funilDaClinica(over: Partial<EstagioCandidato> = {}): EstagioCandidato[
   ];
 }
 
-describe("o resolvedor do agente e a etapa de perda (#917)", () => {
-  it("etapa de perda: NÃO move — o card fica onde está e o motivo é do humano", () => {
-    const destino = resolveDestinoDoAgente(
-      funilDaClinica(),
+describe("the agent resolver and the loss step (#917)", () => {
+  it("loss step: DO NOT move — the card stays where it is and the reason is the human", () => {
+    const destination = resolveDestinoDoAgente(
+      pipelineOfClinic(),
       "lost",
       "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     );
-    expect(destino).toEqual({
+    expect(destination).toEqual({
       move: false,
       motivo: "perda_sem_motivo",
       passo: "lost",
@@ -32,23 +32,23 @@ describe("o resolvedor do agente e a etapa de perda (#917)", () => {
     });
   });
 
-  it("etapa COMUM continua movendo (a recusa não virou bloqueio geral)", () => {
-    const destino = resolveDestinoDoAgente(
-      funilDaClinica(),
+  it("COMMON stage continues moving (refusal did not become general blockage)", () => {
+    const destination = resolveDestinoDoAgente(
+      pipelineOfClinic(),
       "negotiating",
       "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     );
-    expect(destino).toEqual({
+    expect(destination).toEqual({
       move: true,
       stageId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       stageName: "Procedure",
     });
   });
 
-  it("é a COLUNA do banco que decide, nunca o nome da etapa", () => {
-    // Mesmo nome "Perdido", `is_lost` falso: etapa comum do tenant que se chama
-    // assim por razões dele. Recusar pelo nome pararia um movimento legítimo.
-    const destino = resolveDestinoDoAgente(
+  it("it is the bank's COLUMN that decides, never the name of the stage", () => {
+
+
+    const destination = resolveDestinoDoAgente(
       [
         {
           id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
@@ -61,14 +61,14 @@ describe("o resolvedor do agente e a etapa de perda (#917)", () => {
       "lost",
       "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     );
-    expect(destino.move).toBe(true);
+    expect(destination.move).toBe(true);
   });
 });
 
-describe("o espelho do funil traduz o não-movimento em AÇÃO para o humano (#917)", () => {
+describe("the funnel mirror translates non-movement into ACTION for the human (#917)", () => {
   const cfg = { supabase: {} as never } as never;
 
-  it("`perda_sem_motivo` NÃO é warn-only — é o que faz o caller abrir o item de inbox", async () => {
+  it("`perda_sem_motivo` is NOT warn-only — it is what makes the caller open the inbox item", async () => {
     expect(MIRROR_WARN_ONLY.has("perda_sem_motivo" as never)).toBe(false);
 
     const sync = vi.fn(async () => ({ moveu: false as const, motivo: "perda_sem_motivo" as const }));
@@ -81,13 +81,13 @@ describe("o espelho do funil traduz o não-movimento em AÇÃO para o humano (#9
 
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    // O rótulo é ELE MESMO (traduzido da tabela do espelho, não o
-    // `crm_error` de "motivo não traduzido: ..."), e o detalhe diz o que falta.
+
+
     expect(r.reason).toBe("perda_sem_motivo");
     expect(r.detail).toContain("the destination stage closes the deal as lost, and losing requires a reason the assistant can't choose");
   });
 
-  it("a recusa de negócio NÃO é incidente: não vira `crm_error`", async () => {
+  it("business refusal is NOT an incident: it does not become `crm_error`", async () => {
     const sync = vi.fn(async () => ({ moveu: false as const, motivo: "perda_sem_motivo" as const }));
     const r = await mirrorLeadStageToCrm(
       {} as never,
@@ -100,8 +100,8 @@ describe("o espelho do funil traduz o não-movimento em AÇÃO para o humano (#9
   });
 });
 
-describe("o negócio reaberto que conserva o motivo antigo (#917)", () => {
-  const LEAD_REABERTO = {
+describe("the reopened business that retains the old motif (#917)", () => {
+  const LEAD_REOPENED = {
     id: "lead-reaberto",
     organization_id: "org-1",
     pipeline_id: "pipe-1",
@@ -112,11 +112,11 @@ describe("o negócio reaberto que conserva o motivo antigo (#917)", () => {
     last_activity_at: null,
   };
 
-  function adminFalso() {
-    const escritas: string[] = [];
+  function adminFalse() {
+    const writes: string[] = [];
     const admin = {
       rpc: async () => ({ data: null, error: null }),
-      from(tabela: string) {
+      from(table: string) {
         const b: Record<string, unknown> = {};
         b.select = () => b;
         b.eq = () => b;
@@ -124,27 +124,27 @@ describe("o negócio reaberto que conserva o motivo antigo (#917)", () => {
         b.limit = () => b;
         b.maybeSingle = async () => ({ data: { name: "Avaliação" }, error: null });
         b.update = () => {
-          escritas.push(`update ${tabela}`);
+          writes.push(`update ${table}`);
           return b;
         };
         b.insert = () => {
-          escritas.push(`insert ${tabela}`);
+          writes.push(`insert ${table}`);
           return b;
         };
-        b.then = (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) =>
+        b.then = (ok: (v: unknown) => unknown, error?: (e: unknown) => unknown) =>
           Promise.resolve(
-            tabela === "crm_leads"
-              ? { data: [LEAD_REABERTO], error: null }
-              : { data: funilDaClinica(), error: null },
-          ).then(ok, erro);
+            table === "crm_leads"
+              ? { data: [LEAD_REOPENED], error: null }
+              : { data: pipelineOfClinic(), error: null },
+          ).then(ok, error);
         return b;
       },
     };
-    return { admin: admin as never, escritas };
+    return { admin: admin as never, escritas: writes };
   }
 
-  it("a IA NÃO move — o motivo gravado é da perda ANTERIOR, e ninguém afirmou o desta", async () => {
-    const { admin, escritas } = adminFalso();
+  it("the AI DOES NOT move — the recorded reason is for the PREVIOUS loss, and no one stated this", async () => {
+    const { admin, escritas: writes } = adminFalse();
 
     const r = await sincronizaEstagioDoAgente(admin, {
       organizationId: "org-1",
@@ -153,6 +153,6 @@ describe("o negócio reaberto que conserva o motivo antigo (#917)", () => {
     });
 
     expect(r).toMatchObject({ moveu: false, motivo: "perda_sem_motivo" });
-    expect(escritas).toEqual([]);
+    expect(writes).toEqual([]);
   });
 });

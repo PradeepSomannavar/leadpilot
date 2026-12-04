@@ -3,56 +3,56 @@ import { describe, expect, it, vi } from "vitest";
 import { agenteJaRespondeuNoAtendimento } from "./agente-ja-respondeu";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
-const AGENTE = "agente-1";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
+const AGENT = "agente-1";
 
-function dbCom(rows: Array<{ respondeu: boolean }>) {
-  // Assinatura declarada (e não `vi.fn(async () => …)`): é o que permite
-  // inspecionar `mock.calls[0][1]` sem `never[]`.
+function dbWith(rows: Array<{ respondeu: boolean }>) {
+
+
   return { query: vi.fn(async (_sql: string, _params?: unknown[]) => ({ rows })) };
 }
 
 describe("agenteJaRespondeuNoAtendimento", () => {
-  it("pergunta pelo agente QUE VAI RESPONDER (ponto 2 do CR), não pela conversa", async () => {
-    const db = dbCom([{ respondeu: true }]);
+  it("queries the agent WHO WILL REPLY (CR point 2), not the conversation", async () => {
+    const db = dbWith([{ respondeu: true }]);
     await expect(
       agenteJaRespondeuNoAtendimento(db as never, {
         organizationId: ORG,
-        conversationId: CONVERSA,
-        agentId: AGENTE,
+        conversationId: CONVERSATION,
+        agentId: AGENT,
       }),
     ).resolves.toBe(true);
-    expect(db.query.mock.calls[0]?.[1]).toEqual([ORG, CONVERSA, AGENTE]);
+    expect(db.query.mock.calls[0]?.[1]).toEqual([ORG, CONVERSATION, AGENT]);
   });
 
-  it("sem resposta do agente nesta conversa, a âncora é falsa (o filtro vale)", async () => {
-    const db = dbCom([{ respondeu: false }]);
+  it("no agent reply in this conversation means a false anchor and an active filter", async () => {
+    const db = dbWith([{ respondeu: false }]);
     await expect(
       agenteJaRespondeuNoAtendimento(db as never, {
         organizationId: ORG,
-        conversationId: CONVERSA,
-        agentId: AGENTE,
+        conversationId: CONVERSATION,
+        agentId: AGENT,
       }),
     ).resolves.toBe(false);
   });
 
-  it("linha ausente (org/conversa inexistente) ⇒ false: falha aberta, nunca engajamento inventado", async () => {
-    const db = dbCom([]);
+  it("missing row (organization/conversation absent) ⇒ false: fails open, never invents engagement", async () => {
+    const db = dbWith([]);
     await expect(
       agenteJaRespondeuNoAtendimento(db as never, {
         organizationId: ORG,
-        conversationId: CONVERSA,
-        agentId: AGENTE,
+        conversationId: CONVERSATION,
+        agentId: AGENT,
       }),
     ).resolves.toBe(false);
   });
 
-  it("a consulta é a outbound de IA dentro do atendimento corrente, e não o sticky", async () => {
-    const db = dbCom([{ respondeu: false }]);
+  it("queries the AI outbound in the current service episode, not the sticky agent", async () => {
+    const db = dbWith([{ respondeu: false }]);
     await agenteJaRespondeuNoAtendimento(db as never, {
       organizationId: ORG,
-      conversationId: CONVERSA,
-      agentId: AGENTE,
+      conversationId: CONVERSATION,
+      agentId: AGENT,
     });
     const sql = String(db.query.mock.calls[0]?.[0] ?? "");
     expect(sql).toMatch(/m\.direction = 'outbound'/);

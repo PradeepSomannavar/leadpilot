@@ -9,7 +9,7 @@ import { CatalogPresentationLeaseLostError, resolveAndSnapshotCatalogPresentatio
 import { resumePersistedCatalogPresentation } from "@/lib/catalogo/retomada-de-apresentacao";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 import { COLUNAS_DA_OPERACAO_SEM_PAUSA } from "@/lib/ai/agents/operation";
-import { criarOrigemDeFollowup } from "./followup-service-origin";
+import { criarOrigemDeFollowup as createOrigemDeFollowup } from "./followup-service-origin";
 import { ehVistoAzul } from "../support/waha-visto-azul";
 import { withServiceJob } from "@/lib/atendimento/fronteira-server";
 
@@ -17,7 +17,7 @@ const pool=new pg.Pool({connectionString:`postgresql://postgres:postgres@127.0.0
 const ownedOrgs:string[]=[];
 afterAll(()=>pool.end());
 beforeEach(async()=>{
-  // Só nossas fixtures deste arquivo; o harness já isola o banco por arquivo.
+
   for(const org of ownedOrgs)await pool.query("update job_queue set status='done',locked_by=null,locked_at=null where organization_id=$1",[org]);
 });
 async function fixture(){
@@ -26,7 +26,7 @@ async function fixture(){
   await pool.query("insert into auth.users(id,email) values($1,$2)",[user,`${user}@invariant.test`]);
   await pool.query("insert into user_organizations(organization_id,user_id,role,accepted_at) values($1,$2,'manager',now())",[org,user]);
   await pool.query("insert into contacts(id,organization_id,name,display_name,phone_number,source) values($1,$2,'Titular sintético','Titular sintético','+5531999998888','whatsapp')",[contact,org]);
-  const boundary=await criarOrigemDeFollowup(pool,org,contact),conversation=boundary.conversation_id;
+  const boundary=await createOrigemDeFollowup(pool,org,contact),conversation=boundary.conversation_id;
   const channel=(await pool.query("select channel_session_id from conversations where id=$1",[conversation])).rows[0].channel_session_id as string;
   await pool.query("update channel_sessions set metadata=metadata||'{\"ai_gate\":\"open\"}'::jsonb,status='WORKING' where id=$1",[channel]);
   await pool.query("insert into channel_knobs(organization_id,channel_session_id,throttle_ms,jitter_max_ms,window_start_hour,window_end_hour,resposta_start_hour,resposta_end_hour,timezone) values($1,$2,0,0,0,24,0,24,'UTC')",[org,channel]);
@@ -40,8 +40,8 @@ async function fixture(){
     await pool.query("insert into catalog_products(id,organization_id,codigo,nome,preco_cents) values($1,$2,$3,$4,100)",[products[i],org,code,i===0?"Item Azul":"Produto Verde"]);
     await pool.query("insert into catalog_product_presentations(organization_id,catalog_product_id,enabled,kind,text_content,use_catalog_photos,show_price) values($1,$2,true,'text',$3,false,false)",[org,products[i],i===0?"Suporte durante a instalação.":"Mantenha seu estoque organizado."]);
   }
-  // O trigger do job deriva a origem desta mensagem persistida, nunca de um
-  // UUID inventado nem da conversa atual após criar o trabalho.
+
+
   const inbound=randomUUID();
   await pool.query("insert into messages(id,organization_id,conversation_id,channel_session_id,contact_id,type,direction,body) values($1,$2,$3,$4,$5,'text','inbound','Mensagem sintética do catálogo')",[inbound,org,conversation,channel,contact]);
   expect((await pool.query("select service_revision from messages where id=$1",[inbound])).rows[0].service_revision).not.toBeNull();
@@ -61,7 +61,7 @@ async function directAnonymize(client:pg.PoolClient,f:Fixture){
 
 async function replayInNewProcess(f:Fixture,mode="normal"){
   const stored=await persisted(f);
-  // Job já devolvido à fila (a pausa o reagenda) não tem lease a soltar.
+
   if(stored.status==="running")expect(await rescheduleJob(pool,stored.id,"catalog-origin",{acquiredAt:stored.claim_acquired_at!,delayMs:0,reason:"restart sintético"})).not.toBeNull();
   await pool.query("update job_queue set priority=-32768,run_after='1900-01-01' where id=$1",[stored.id]);
   const posts:Array<{path:string;text:unknown}>=[];
@@ -76,28 +76,28 @@ async function replayInNewProcess(f:Fixture,mode="normal"){
       res.end(JSON.stringify({id:`catalog-${stored.id}-${posts.length}`}));
     }catch(error){receiverError=error;res.statusCode=500;res.end("{}");}
   });
-  await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve));
+  await new Promise<void>(resolves=>server.listen(0,"127.0.0.1",resolves));
   const address=server.address();if(!address||typeof address==="string")throw Error("receiver_address");
   try{
-    const child=await new Promise<{code:number;stdout:string;stderr:string}>(resolve=>{
+    const child=await new Promise<{code:number;stdout:string;stderr:string}>(resolves=>{
       execFile(process.execPath,["node_modules/tsx/dist/cli.mjs","--tsconfig","tests/support/catalogo-replay-child.tsconfig.json","tests/support/catalogo-replay-child.ts",f.org,stored.id,mode],{
         cwd:process.cwd(),timeout:20_000,
         env:{PATH:process.env.PATH,NODE_ENV:"test",NODE_OPTIONS:"--max-old-space-size=1024",TEST_DB_PORT:process.env.TEST_DB_PORT??"54329",
           WAHA_API_BASE_URL:`http://127.0.0.1:${address.port}`,WAHA_API_KEY:"synthetic-receiver",
           NEXT_PUBLIC_SUPABASE_URL:"http://127.0.0.1:1",NEXT_PUBLIC_SUPABASE_ANON_KEY:"test-anon-key",
           SUPABASE_SERVICE_ROLE_KEY:"test-service-role-key-not-a-placeholder-1234567890-1234567890"},
-      },(error,stdout,stderr)=>resolve({code:error?Number(error.code)||1:0,stdout,stderr}));
+      },(error,stdout,stderr)=>resolves({code:error?Number(error.code)||1:0,stdout,stderr}));
     });
     expect(receiverError).toBeUndefined();
     const last=child.stdout.trim().split("\n").at(-1);
     expect(last,child.stderr).toBeTruthy();
     const result=JSON.parse(last!) as{ok:boolean;changed:boolean;error:string|null;dbErrorCodes:string[]};
     return{posts,result,child};
-  }finally{server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));}
+  }finally{server.closeAllConnections();await new Promise<void>(resolves=>server.close(()=>resolves()));}
 }
 
-describe("estado original de catálogo no banco real",()=>{
-  it("produtor real ignora legado, preserva payload e persiste somente a operação allowlistada",async()=>{
+describe("original state of catalog in the real bank",()=>{
+  it("real producer ignores legacy, preserves payload and persists only the allowlisted operation",async()=>{
     const f=await fixture(),legacy={...f.job.payload,catalog_presentation_snapshot:{forged:true}};
     await pool.query("update job_queue set payload=$2 where id=$1",[f.job.id,legacy]);
     const enriched={...f.operation,prompt:"não copiar",api_key:"sintética",contact_name:"não copiar"};
@@ -108,13 +108,13 @@ describe("estado original de catálogo no banco real",()=>{
     expect((row.catalog_presentation_snapshot as {agent_operation:unknown}).agent_operation).toEqual(f.operation);
     expect(await resolveAndSnapshotCatalogPresentation(pool,input(f))).toMatchObject({ok:true,reused:true});
   });
-  it("microssegundo diferente no lease não congela estado",async()=>{
+  it("Different microsecond in lease does not freeze state",async()=>{
     const f=await fixture();
     const wrong=(await pool.query("select ($1::timestamptz+interval '1 microsecond')::text t",[f.job.claim_acquired_at])).rows[0].t;
     await expect(resolveAndSnapshotCatalogPresentation(pool,{...input(f),claim:{worker_id:"catalog-origin",acquired_at:wrong}})).rejects.toBeInstanceOf(CatalogPresentationLeaseLostError);
     expect((await persisted(f)).catalog_presentation_snapshot).toBeNull();
   });
-  it("payloadlegado com colunaNULL não inicia o plano nem toca transporte",async()=>{
+  it("Legacy payload with NULL column does not start the plan or play transport",async()=>{
     const f=await fixture();
     await pool.query("update job_queue set payload=payload||'{\"catalog_presentation_snapshot\":{\"forged\":true}}'::jsonb where id=$1",[f.job.id]);
     const unexpected=()=>{throw Error("plano legado não deve tocar dependências de envio");};
@@ -122,7 +122,7 @@ describe("estado original de catálogo no banco real",()=>{
       channel:{send:unexpected} as never,log:{} as never,maxSendsPerTurn:10,queuedRetryDelayMs:1000,respostaObsoletaTetoMs:0,
     })).resolves.toEqual({handled:false});
   });
-  it("lease perdido depois da persistência bloqueia antes de mídia ou transporte",async()=>{
+  it("lease lost after persistence blocks before media or transport",async()=>{
     const f=await fixture();await resolveAndSnapshotCatalogPresentation(pool,input(f));
     const old=await persisted(f);
     await pool.query("update job_queue set locked_by='outro-worker',locked_at=clock_timestamp() where id=$1",[old.id]);
@@ -131,7 +131,7 @@ describe("estado original de catálogo no banco real",()=>{
       channel:{send:unexpected} as never,log:{} as never,maxSendsPerTurn:10,queuedRetryDelayMs:1000,respostaObsoletaTetoMs:0,
     })).rejects.toBeInstanceOf(StaleServiceBoundaryError);
   });
-  it("novo processo reivindica, relê e entrega a operação original, sem input de operação",async()=>{
+  it("new process claims, rereads and delivers the original operation, without operation input",async()=>{
     const f=await fixture();await resolveAndSnapshotCatalogPresentation(pool,input(f));
     const r=await replayInNewProcess(f);
     expect(r.child.code,JSON.stringify(r.result)+"\n"+r.child.stderr).toBe(0);expect(r.result).toMatchObject({ok:true,changed:false,dbErrorCodes:[]});
@@ -139,7 +139,7 @@ describe("estado original de catálogo no banco real",()=>{
     expect((await pool.query("select seq,status from send_ledger where job_id=$1 order by seq",[f.job.id])).rows).toEqual([{seq:1,status:"accepted"},{seq:2,status:"accepted"}]);
     expect((await persisted(f)).catalog_presentation_snapshot).toMatchObject({agent_operation:f.operation});
   });
-  it("revisão alterada antes do restart não reautoriza o plano pelo agente mais recente",async()=>{
+  it("revision changed before restart does not reauthorize the plan by the most recent agent",async()=>{
     const f=await fixture();await resolveAndSnapshotCatalogPresentation(pool,input(f));
     await pool.query("update ai_agents set config=config||'{\"revision_before_restart\":true}'::jsonb where id=$1",[f.agent]);
     expect(String((await pool.query("select operation_revision::text revision from ai_agents where id=$1",[f.agent])).rows[0].revision)).not.toBe(f.operation.revision);
@@ -148,7 +148,7 @@ describe("estado original de catálogo no banco real",()=>{
     expect(r.posts).toHaveLength(0);expect(r.result.changed).toBe(false);
     expect((await persisted(f)).catalog_presentation_snapshot).toMatchObject({agent_operation:f.operation});
   });
-  it.each(["pause","revision","mode","lease","lgpd"])("%s entre duas bolhas impede a segunda e qualquer fallback",async(mode)=>{
+  it.each(["pause","revision","mode","lease","lgpd"])("%s between two bubbles prevents the second and any fallback",async(mode)=>{
     const f=await fixture();await resolveAndSnapshotCatalogPresentation(pool,input(f));
     const r=await replayInNewProcess(f,mode);
     expect(r.result.changed,JSON.stringify(r.result)+"\n"+r.child.stderr).toBe(true);expect(r.posts).toHaveLength(1);
@@ -159,23 +159,23 @@ describe("estado original de catálogo no banco real",()=>{
   });
 });
 
-describe("pausar e despausar no meio da sequência",()=>{
-  async function pausadoNoMeio(f:Fixture,apresentacaoLigada=true){
-    if(apresentacaoLigada)await pool.query("update organizations set settings=coalesce(settings,'{}'::jsonb)||'{\"catalogo\":{\"apresentacao\":true}}'::jsonb where id=$1",[f.org]);
+describe("pause and unpause in the middle of the sequence",()=>{
+  async function pausedInMedium(f:Fixture,presentationEnabled=true){
+    if(presentationEnabled)await pool.query("update organizations set settings=coalesce(settings,'{}'::jsonb)||'{\"catalogo\":{\"apresentacao\":true}}'::jsonb where id=$1",[f.org]);
     await resolveAndSnapshotCatalogPresentation(pool,input(f));
     const r=await replayInNewProcess(f,"pause");
     expect(r.posts,JSON.stringify(r.result)).toHaveLength(1);
     expect((await persisted(f)).status).toBe("pending");
   }
-  const despausar=(f:Fixture)=>pool.query("update ai_agents set paused_at=null where id=$1",[f.agent]);
-  it("a impressão da operação cobre as colunas do trigger, menos paused_at",async()=>{
+  const unpause=(f:Fixture)=>pool.query("update ai_agents set paused_at=null where id=$1",[f.agent]);
+  it("the operation print covers the trigger columns, minus paused_at",async()=>{
     const src=String((await pool.query("select prosrc from pg_proc where proname='fn_reply_agent_revision'")).rows[0]?.prosrc);
-    const colunas=[...(/row\(([^)]*)\)/i.exec(src)?.[1]??"").matchAll(/new\.(\w+)/g)].map(m=>m[1]);
-    expect(colunas).toContain("paused_at");
-    expect(colunas.filter(c=>c!=="paused_at")).toEqual([...COLUNAS_DA_OPERACAO_SEM_PAUSA]);
+    const columns=[...(/row\(([^)]*)\)/i.exec(src)?.[1]??"").matchAll(/new\.(\w+)/g)].map(m=>m[1]);
+    expect(columns).toContain("paused_at");
+    expect(columns.filter(c=>c!=="paused_at")).toEqual([...COLUNAS_DA_OPERACAO_SEM_PAUSA]);
   });
-  it("despausar retoma do item seguinte, sem duplicar o que já saiu",async()=>{
-    const f=await fixture();await pausadoNoMeio(f);await despausar(f);
+  it("unpause resumes the next item, without duplicating what has already been left",async()=>{
+    const f=await fixture();await pausedInMedium(f);await unpause(f);
     const r=await replayInNewProcess(f);
     expect(r.child.code,JSON.stringify(r.result)+"\n"+r.child.stderr).toBe(0);
     expect(r.posts).toHaveLength(1);
@@ -184,27 +184,27 @@ describe("pausar e despausar no meio da sequência",()=>{
   it.each([
     ["prompt/ferramentas (config)","update ai_agents set config=config||'{\"mudou_na_pausa\":true}'::jsonb where id=$1"],
     ["modo assistido","update ai_agents set operation_mode='assisted' where id=$1"],
-  ])("%s mudado durante a pausa continua invalidando",async(_nome,sql)=>{
-    const f=await fixture();await pausadoNoMeio(f);
+  ])("%s changed during pause continues to invalidate",async(name,sql)=>{
+    const f=await fixture();await pausedInMedium(f);
     await pool.query(sql,[f.agent]);
-    await despausar(f);
+    await unpause(f);
     const r=await replayInNewProcess(f);
     expect(r.child.code).toBe(2);expect(r.result.error).toBe("service_boundary_stale");expect(r.posts).toHaveLength(0);
   });
-  it("f2: capacidade desligada durante a pausa continua cancelando",async()=>{
-    const f=await fixture();await pausadoNoMeio(f);
+  it("f2: capacity turned off during pause keeps canceling",async()=>{
+    const f=await fixture();await pausedInMedium(f);
     await pool.query("update organizations set settings=settings||'{\"catalogo\":{\"apresentacao\":false}}'::jsonb where id=$1",[f.org]);
-    await despausar(f);
+    await unpause(f);
     const r=await replayInNewProcess(f);
     expect(r.child.code).toBe(2);expect(r.result.error).toBe("service_boundary_stale");expect(r.posts).toHaveLength(0);
   });
 });
 
-describe("três clientes seguidos pedem o mesmo produto",()=>{
-  async function outroCliente(f:Fixture,telefone:string):Promise<Fixture>{
+describe("three customers in a row order the same product",()=>{
+  async function otherCustomer(f:Fixture,phone:string):Promise<Fixture>{
     const contact=randomUUID();
-    await pool.query("insert into contacts(id,organization_id,name,display_name,phone_number,source) values($1,$2,'Titular sintético','Titular sintético',$3,'whatsapp')",[contact,f.org,telefone]);
-    const conversation=(await criarOrigemDeFollowup(pool,f.org,contact)).conversation_id;
+    await pool.query("insert into contacts(id,organization_id,name,display_name,phone_number,source) values($1,$2,'Titular sintético','Titular sintético',$3,'whatsapp')",[contact,f.org,phone]);
+    const conversation=(await createOrigemDeFollowup(pool,f.org,contact)).conversation_id;
     expect((await pool.query("select channel_session_id from conversations where id=$1",[conversation])).rows[0].channel_session_id).toBe(f.channel);
     await pool.query("update conversations set active_ai_agent_id=$1 where id=$2",[f.agent,conversation]);
     const inbound=randomUUID();
@@ -213,37 +213,37 @@ describe("três clientes seguidos pedem o mesmo produto",()=>{
     const job=(await pool.query<JobRow>("insert into job_queue(organization_id,contact_id,kind,status,locked_by,locked_at,payload,attempts) values($1,$2,'inbound_turn','running','catalog-origin',clock_timestamp(),$3,1) returning *,locked_at::text claim_acquired_at",[f.org,contact,payload])).rows[0]!;
     return{...f,contact,conversation,job};
   }
-  const soOItemAzul=(f:Fixture)=>({...input(f),orderedProductCodes:["A"]});
-  it("o 3º é vetado sem retry: snapshot limpo, job vivo, nada enviado, nenhuma seq ocupada",async()=>{
-    const primeiro=await fixture();
-    for(const[i,cliente]of[primeiro,await outroCliente(primeiro,"+5531999990002")].entries()){
-      await resolveAndSnapshotCatalogPresentation(pool,soOItemAzul(cliente));
-      const r=await replayInNewProcess(cliente);
+  const onlyItemBlue=(f:Fixture)=>({...input(f),orderedProductCodes:["A"]});
+  it("the 3rd is vetoed without retry: snapshot clean, job alive, nothing sent, no seq busy",async()=>{
+    const first=await fixture();
+    for(const[i,customer]of[first,await otherCustomer(first,"+5531999990002")].entries()){
+      await resolveAndSnapshotCatalogPresentation(pool,onlyItemBlue(customer));
+      const r=await replayInNewProcess(customer);
       expect(r.child.code,`cliente ${i+1}: `+JSON.stringify(r.result)+"\n"+r.child.stderr).toBe(0);
       expect(r.posts).toHaveLength(1);
     }
-    expect(Number((await pool.query("select count(*) n from outbound_copies where organization_id=$1 and channel_session_id=$2",[primeiro.org,primeiro.channel])).rows[0].n)).toBe(2);
+    expect(Number((await pool.query("select count(*) n from outbound_copies where organization_id=$1 and channel_session_id=$2",[first.org,first.channel])).rows[0].n)).toBe(2);
 
-    const terceiro=await outroCliente(primeiro,"+5531999990003");
-    await resolveAndSnapshotCatalogPresentation(pool,soOItemAzul(terceiro));
-    const job=await persisted(terceiro);
+    const third=await otherCustomer(first,"+5531999990003");
+    await resolveAndSnapshotCatalogPresentation(pool,onlyItemBlue(third));
+    const job=await persisted(third);
     const log={info(){},warn(){},error(){},debug(){}} as never;
-    const naoEnvia=()=>{throw Error("o 3º não pode chegar ao canal");};
-    const result=await withServiceJob(pool,job,()=>resumePersistedCatalogPresentation(pool,job,{workerId:"catalog-origin"},{conversationId:terceiro.conversation,channelSessionId:terceiro.channel},{
-      channel:{send:naoEnvia} as never,log,maxSendsPerTurn:10,queuedRetryDelayMs:1000,respostaObsoletaTetoMs:0,
+    const notSends=()=>{throw Error("o 3º não pode chegar ao canal");};
+    const result=await withServiceJob(pool,job,()=>resumePersistedCatalogPresentation(pool,job,{workerId:"catalog-origin"},{conversationId:third.conversation,channelSessionId:third.channel},{
+      channel:{send:notSends} as never,log,maxSendsPerTurn:10,queuedRetryDelayMs:1000,respostaObsoletaTetoMs:0,
     }));
-    // O motivo é o erro instrutivo do gate real, que o modelo recebe no lugar do texto fixo.
+
     expect(result).toEqual({handled:true,disposition:"vetoed",code:"mass_identical",message:expect.stringContaining("copy repetida em massa"),sent:0,nextSeq:1});
-    const depois=await persisted(terceiro);
-    expect(depois.catalog_presentation_snapshot).toBeNull();
-    expect(depois).toMatchObject({status:"running",attempts:1,locked_by:"catalog-origin"});
+    const after=await persisted(third);
+    expect(after.catalog_presentation_snapshot).toBeNull();
+    expect(after).toMatchObject({status:"running",attempts:1,locked_by:"catalog-origin"});
     expect((await pool.query("select vetoed_gate,vetoed_code from before_send_traces where job_id=$1 and vetoed_code is not null",[job.id])).rows).toEqual([{vetoed_gate:"spinning",vetoed_code:"mass_identical"}]);
     expect((await pool.query("select seq from send_ledger where job_id=$1",[job.id])).rows).toEqual([]);
   });
 });
 
-describe("produtor real e anonimização concorrente",()=>{
-  it("produtor toma mutex antes do job: UPDATE cru recusa40001, retry posterior limpa",async()=>{
+describe("real producer and competitor anonymization",()=>{
+  it("producer takes mutex before job: UPDATE raw refuses40001, later retry clears",async()=>{
     const f=await fixture();let release!:()=>void,started!:()=>void;
     const hold=new Promise<void>(r=>{release=r;}),observed=new Promise<void>(r=>{started=r;});
     const controlled=new Proxy(pool,{get(target,key){
@@ -268,7 +268,7 @@ describe("produtor real e anonimização concorrente",()=>{
       expect((await persisted(f)).catalog_presentation_snapshot).toBeNull();
     }finally{release();await direct.query("rollback");direct.release();await caught;}
   });
-  it("anonimização primeiro: produtor real espera e depois não grava",async()=>{
+  it("anonymization first: real producer waits and then doesn't record",async()=>{
     const f=await fixture(),direct=await pool.connect();
     let pid=0;
     const controlled=new Proxy(pool,{get(target,key){

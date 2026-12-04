@@ -1,112 +1,112 @@
 #!/usr/bin/env bash
-# checar-colisao-de-migration.sh — o número que o PR acrescenta não pode já estar tomado.
+# checar-colisao-de-migration.sh — the number that the PR adds cannot already be taken.
 #
 # ## A classe de defeito (issue #285)
 #
-# Dois PRs com migrations de NOMES DIFERENTES não conflitam textualmente: o merge sai
-# limpo, o commit nasce sem `pre-commit`, e o número duplicado entra calado. Medido em
-# 14/09: o #804 entrou assim com o `0241` que o #770 já ocupava desde o lote 2, e nenhuma
-# guarda viu (TRIAGEM.md:913-924). O `0161` foi disputado por cinco PRs. A régua por
-# número existia só em hook local — `core.hooksPath` é configuração local, NÃO versionada:
-# um fork nunca a executa, e nenhum job do `ci.yml` a invocava
-# (`triagem/references/complemento-do-ci.md`, §1).
+# Two PRs with migrations with DIFFERENT NAMES do not conflict textually: the merge
+# comes out clean, the commit comes out without `pre-commit`, and the duplicate
+# number comes out silent. Measured in 14/09: #804 entered with `0241` that #770
+# already occupied from lot 2, and no guard saw (TRIAGEM.md:913-924). `0161` was
+# contested by five PRs. The measurement criterion by number only existed in the local
+# hook — `core.hooksPath` is a local configuration, NOT versioned: a fork never
+# executes it, and no `ci.yml` job invoked it (`triagem/references/complemento-do-ci.md`, §1).
 #
-# ## A régua é a que o repo já pratica — a mesma, contra o REMOTO
+# ## The rule is the one that repo already practices — the same, against REMOTO
 #
-# Espelha a parte de NNNN/timestamp de
-# `.agents/skills/deskcomm-contribuir/scripts/hooks/check-migration-triple.sh`, trocando o
-# index pelo diff do PR (o CI não tem nada staged). O que a régua decide:
+# Mirrors the NNNN/timestamp part of
+# `.agents/skills/deskcomm-contribuir/scripts/hooks/check-migration-triple.sh`, replacing the
+# index with the PR diff (the CI has nothing staged). What the measurement criterion decides:
 #
-#   * só o arquivo que o PR ACRESCENTA entra na conta (`--diff-filter=A`): editar ou
-#     reordenar migration existente não acrescenta arquivo nenhum, e passa;
-#   * com `-M`, renome entra como `R` e passa. LIMITE DECLARADO, igual ao do hook: ele
-#     "não é rede para renumeração" (TRIAGEM.md:906) — fechar isso é a sonda de árvore do
-#     mantenedor, não este passo;
-#   * dois arquivos DESTE PR com o mesmo NNNN (ou o mesmo timestamp) reprovam: é a sonda
-#     de árvore da TRIAGEM.md:926 (`uniq -d`) restrita às adições do PR;
-#   * duplicata que JÁ existe na base não é do PR (TRIAGEM.md:934: com linha de base, "se
-#     ela também devolver a duplicata, o número é antigo e não do lote");
-#   * o merge da própria main não acrescenta nada: no `pull_request` o HEAD é o merge ref,
-#     que já contém a base.
+#   * only the file that the PR ADDS enters the account (`--diff-filter=A`): edit or
+#     reordering existing migration does not add any file, and passes;
+#   * with `-M`, a rename appears as `R` and passes. DECLARED LIMIT, as in the hook: it
+#     "não é rede para renumeração" (TRIAGEM.md:906) —
+#     close this is the maintainer tree probe, not this step;
+#   * two files FROM THIS PR with the same NNNN (or the same timestamp) fail: it is the probe
+#     TRIAGEM.md:926 (`uniq -d`) tree restricted to PR additions;
+#   * duplicate that ALREADY exists in the base is not from PR (TRIAGEM.md:934: with baseline, "if
+#     she also returns the duplicate, the number is old and not from the batch");
+#   * the merge of main itself does not add anything: in `pull_request` the HEAD is the merge ref,
+#     which already contains the base.
 #
-# ## Por que o fetch da base mora aqui
+# ## Why does the base fetch live here
 #
-# Medido no run 35091061120: o checkout do job `verify` é `--depth=1` do merge ref e NÃO
-# tem ref `origin/main` algum. O diff de duas ÁRVORES precisa das duas árvores, não de
-# merge-base — que é justamente o que um clone raso não tem, e o que torna
-# `origin/main...HEAD` impossível ali. Então a base é resolvida aqui, com fetch raso
-# quando o clone é raso.
+# Measured in run 35091061120: the checkout of job `verify` is `--depth=1`
+# of the merge ref and does NOT have any ref `origin/main`. The two-TREES
+# diff needs both trees, not merge-base — which is precisely what a shallow
+# clone doesn't have, and what makes `origin/main...HEAD` impossible there.
+# So the base is resolved here, with shallow fetch when the clone is shallow.
 #
-# `origin/<branch>` é ATUALIZADO antes de medir, sempre: ref remoto velho dá falso verde
-# exatamente no caso desta issue — outro PR mergeou o número primeiro e a branch ainda
-# aponta para o fork point. Se o fetch falhar e houver cópia local, mede-se contra ela
-# **declarando** num `::warning` — reprovar por rede é a classe de vermelho que treina a
-# ignorar vermelho (razão no cabeçalho de tests/unit/preambulo-do-ci-nao-come-o-relogio.test.ts).
+# `origin/<branch>` is UPDATED before measuring, always: old remote ref gives false green
+# exactly in the case of this issue — another PR merged the number first and the branch
+# still points to the fork point. If the fetch fails and there is a local copy, measure
+# against it by **declaring** a `::warning` — fail by network is the red class that trains
+# to ignore red (reason in the tests/unit/preambulo-do-ci-nao-come-o-relogio.test.ts header).
 #
-# ## O limite medido: branch atrás da base
+# ## The measured limit: branch behind the base
 #
-# O diff de duas árvores só tem o sentido do merge quando o HEAD CONTÉM a base — que é o
-# caso do `pull_request`, onde o HEAD é o merge ref (base + PR; medido no run
-# 35091061120). Numa branch que ficou atrás, a migration que só existe na base entra como
-# REMOÇÃO e o `-M` a pareia com a migration nova do PR: medido, `git diff --name-status -M
-# origin/main HEAD -- supabase/migrations/` devolveu
-# `R100 ..._0268_rascunho.sql -> ..._0268_lembrete.sql` — e a adição desaparece do
-# `--diff-filter=A`. Verde silencioso é o que este passo não pode dar, então a divergência
-# é DECLARADA num `::warning`; no CI ela não aparece (a base é pai do merge ref, e o clone
-# raso nem history tem para julgar).
+# The diff of two trees only has the meaning of the merge when the HEAD CONTAINS the
+# base — which is the case of `pull_request`, where the HEAD is the merge ref (base +
+# PR; measured in the 35091061120 run). In a branch that was left behind, the
+# migration that only exists in the base enters as DELETION and `-M` pairs it with the
+# new migration from PR: measured, `git diff --name-status -M origin/main HEAD --
+# supabase/migrations/` returned `R100 ..._0268_rascunho.sql -> ..._0268_lembrete.sql` —
+# and the addition disappears from `--diff-filter=A`. Silent green is what this step
+# cannot do, so the divergence is DECLARED in a `::warning`; in CI it doesn't appear (the
+# base is the parent of the merge ref, and the shallow clone doesn't even have history to judge).
 #
 # ## O universo medido (issue #1155)
 #
-# "Próximo livre" medido só em BASE ∪ HEAD engana: branch local de outra sessão e head de
-# outro PR aberto ocupam número e ficavam invisíveis — num único dia, a 0275 nasceu em
-# dois PRs e numa branch local, e cada um perguntou a uma ferramenta que só via as duas
-# árvores (três renumerações: 0265 → 0275 → 0283). Agora mede-se também refs/heads e
-# refs/remotes do clone. Duas exclusões para o alvo não medir a si mesmo: refs que
-# resolvem para o MESMO commit da base (já medida) ou do HEAD (este PR) saem da conta —
-# a armadilha registrada na issue é a varredura apontar "tomada" para a própria branch.
-# Quando outra ref levanta o teto, a saída NOMEIA quem tem o número; renumerar a própria
-# branch é decisão do dono dela, não conselho cego daqui.
+# "Próximo livre" measured only in BASE ∪ HEAD is misleading: local branch of another
+# session and head of another open PR occupy number and were invisible — in a single day,
+# 0275 was born in two PRs and in a local branch, and each one asked a tool that only saw
+# the two trees (three renumberings: 0265 → 0275 → 0283). Now we also measure clone
+# refs/heads and refs/remotes. Two exclusions for the target not to measure itself: refs
+# that resolve to the SAME commit as the base (already measured) or the HEAD (this PR)
+# leave the account — the trap registered in the issue is the scan pointing "tomada" to the
+# branch itself. When another ref raises the ceiling, the output NAMES who has the number;
+# Renumbering the branch itself is the decision of the branch owner, not blind advice from here.
 #
-# Onde não há outras refs para medir (o clone raso do CI, por exemplo), o comportamento
-# degrada para o de antes E a saída DECLARA o limite: "branches locais e outros PRs
-# abertos NÃO foram medidos". Número sem régua declarada é o defeito que este repo já
-# paga em outros lugares.
+# Where there are no other refs to measure (the shallow CI clone, for example),
+# the behavior degrades to that of before AND the output DECLARES the threshold:
+# "branches locais e outros PRs abertos NÃO foram medidos". Number without
+# declared measurement criterion is the defect that this repo already pays elsewhere.
 #
-# ## Os PRs ABERTOS, inclusive de fork (19/09/2026)
+# ## The PRs OPEN, including fork (19/09/2026)
 #
-# refs/remotes só tem branch que mora NESTE repositório. A cabeça de um PR de fork vive em
-# refs/pull/N/head, que `git clone` não traz, e o universo acima não a via. Medido: o #677
-# (fork) tinha o 0333, e este gate diria "livre" ao dono do #1176 — dois colegas erraram a
-# redistribuição da madrugada por herdar a população desta ferramenta. Agora a cabeça de
-# cada PR ABERTO entra, com três regras que custaram caro a alguém:
+# refs/remotes only has a branch that lives in THIS repository. The head of a fork PR lives
+# in refs/pull/N/head, which `git clone` does not bring, and the universe above did not
+# see it. Measured: #677 (fork) had 0333, and this gate would say "livre" to the owner of
+# #1176 — two colleagues messed up the dawn redistribution by inheriting the population of
+# this tool. Now the head of each OPEN PR comes in, with three rules that cost someone dearly:
 #
-#   * a população é a LISTA DE ABERTOS (`gh pr list`), nunca o curinga refs/pull/*: a
-#     cabeça persiste depois que o PR fecha — 965 cabeças contra 43 PRs abertos, medido —,
-#     e um fork abandonado com número alto empurraria o "próximo livre" de todo mundo;
-#   * PR listado cuja cabeça não veio é "NÃO MEDIDO: #N", e a saída declara a SOMA
-#     (listados contra medidos) — o lote de fetch com `2>/dev/null` que trouxe ZERO cabeças
-#     calado foi o erro de um colega na mesma noite;
-#   * colisão com outro PR AVISA (::warning no arquivo), não reprova: quem entrar primeiro
-#     fica e o outro renumera — o outro PR pode nunca entrar, e vermelho por coisa fora do
-#     controle do autor treina a ignorar vermelho;
-#   * as cabeças buscadas moram num namespace DA RODADA (refs/colisao-pr/<PID>), e a
-#     rodada só apaga o que é dela: todo worktree de um repositório vê as mesmas refs, e
-#     duas sessões rodando isto juntas se atropelariam no meio da medição.
+#   * population is the OPEN LIST (`gh pr list`), never the wildcard refs/pull/*: a
+#     head persists after PR closes — 965 heads vs. 43 PRs open, measured — and
+#     an abandoned fork with a high number would push everyone's "próximo livre";
+#   * PR listed whose head did not come is "NÃO MEDIDO: #N", and the output declares the SUM
+#     (listed versus measured) — the fetch batch with `2>/dev/null` that brought in ZERO heads
+#     silent was the mistake of a colleague on the same night;
+#   * collision with another PR WARNS (::warning in the file), does not fail: whoever enters first
+#     stays and the other renumbers — the other PR may never enter, and red
+#     due to something beyond the author's control trains people to ignore red;
+#   * the searched heads live in a RODADA namespace (refs/colisao-pr/<PID>), and the
+#     round only deletes what is its own: every worktree in a repository sees the same refs, and
+#     two sessions running this together would run over each other in the middle of the measurement.
 #
-# A cabeça do PR de quem roda sai da conta por SHA (é o HEAD ou ancestral dele), nunca por
-# nome de branch: `headRefName` de fork colide com o seu (o fork que abre PR da `main` dele).
-# O CI não exporta GH_TOKEN para este passo: lá o bloco declara NÃO MEDIDO e o resto segue
-# igual. O ganho é local, no minuto do push.
+# The head of the PR of whoever runs it leaves the account via SHA (it's his HEAD or
+# ancestor), never via branch name: `headRefName` of the fork collides with yours (the fork that
+# opens the PR of his `main`). The CI does not export GH_TOKEN for this step: there the block
+# declares NOT MEASURED and the rest remains the same. The gain is local, at the minute of the push.
 #
-# ## Não medir não é passar
+# ## Not measuring is not passing
 #
-# Sem base resolvida, este passo REPROVA (exit 2) declarando o NÃO MEDIDO e o comando do
-# conserto. Gate que volta verde sem ter comparado nada é a falha-em-verde que a própria
-# triagem chama de mais cara num produto self-host (complemento-do-ci.md, §7).
+# Without a resolved basis, this step FAILS (exit 2) declaring NOT MEASURED and the repair
+# command. Gate that comes back green without having compared anything is the failure-in-green
+# that the triage itself calls the most expensive in a self-host product (complemento-do-ci.md, §7).
 #
-# Exit: 0 medido e livre · 1 colisão · 2 não medido.
+# Exit: 0 measured and free · 1 collision · 2 not measured.
 #
-# Uso: bash scripts/checar-colisao-de-migration.sh [base]      (padrão: origin/main)
+# Usage: bash scripts/checar-colisao-de-migration.sh [base] (default: origin/main)
 set -uo pipefail
 
 BASE="${1:-origin/main}"
@@ -122,7 +122,7 @@ nao_medido() {
   exit 2
 }
 
-# ── a base é o REMOTO (complemento-do-ci.md §1), nunca uma cópia velha ─────────────
+# ── the base is the REMOTE (complemento-do-ci.md §1), never an old copy ─────────────
 if [ "${BASE#origin/}" != "$BASE" ]; then
   remoto="${BASE#origin/}"
   opcoes=()
@@ -137,11 +137,11 @@ elif ! git rev-parse --verify -q "${BASE}^{commit}" >/dev/null 2>&1; then
   nao_medido "'$BASE' não resolve para commit nenhum neste clone."
 fi
 
-# ── o que este PR acrescenta ──────────────────────────────────────────────────────
-# Antes de medir: se a branch está atrás da base, o diff de árvores muda de sentido (a
-# migration que só existe na base vira remoção e o `-M` a pareia com a adição do PR). Não
-# há history para julgar no clone raso do CI, e lá a base é pai do merge ref — o aviso é
-# para quem roda isto fora do CI.
+# ── what this PR adds ─────────────────────────── ───────────────────────────
+# Before measuring: if the branch is behind the base, the tree diff changes meaning (the
+# migration that only exists in the base becomes removal and `-M` pairs it with the
+# addition of the PR). There is no history to judge in the shallow CI clone, and there the
+# base is the parent of the merge ref — the warning is for those who run this outside the CI.
 if [ ! -f "$(git rev-parse --git-dir)/shallow" ] \
    && ! git merge-base --is-ancestor "$BASE" HEAD 2>/dev/null; then
   echo "::warning::a base '$BASE' andou depois do fork — esta é a medição da BRANCH, não a do merge. Rode 'git merge $BASE' e meça de novo: migration nova pareada como renome pelo -M não aparece aqui."
@@ -158,21 +158,21 @@ adicionadas_nomes="$(xargs -n1 basename <<<"$adicionadas" | sed '/^$/d')"
 base_arvore="$(git ls-tree -r --name-only "$BASE" -- supabase/migrations 2>/dev/null | sed 's#^supabase/migrations/##' || true)"
 head_arvore="$(git ls-tree -r --name-only HEAD -- supabase/migrations 2>/dev/null | sed 's#^supabase/migrations/##' || true)"
 
-# ── as outras refs da máquina (issue #1155) ────────────────────────────────────────────
+# ── the other refs of the machine (issue #1155) ────────────────────── ──────────────────────
 base_commit="$(git rev-parse "$BASE^{commit}" 2>/dev/null || true)"
 head_commit="$(git rev-parse HEAD^{commit} 2>/dev/null || true)"
-# Só entra na conta a ref que é DE OUTREM: nem a base (já medida), nem o HEAD (este PR), nem
-# ancestral do HEAD — a cabeça do próprio PR publicada antes de um commit local, a main de
-# antes de um merge, as branches já mescladas. O filtro de ancestral é UMA passada pelo grafo
-# (`--no-merged HEAD`), não um `merge-base --is-ancestor` por ref. No clone raso não há
-# history para julgar ancestralidade — lá a lista vai inteira, como antes.
-# Cópias de cabeça de PR em refs/remotes/*/pr/N (é onde o fetch de triagem as guarda) ficam
-# de FORA: os PRs entram pela lista de ABERTOS, e essas cópias persistem depois que o PR
-# fecha — no clone do mantenedor, 919 delas, 891 de PR não aberto (medido em 19/09/2026).
-# Seria o curinga refs/pull/* entrando pela porta dos fundos.
+# Only the ref that belongs to someone else enters the account: neither the base (already
+# measured), nor the HEAD (this PR), nor the ancestor of the HEAD — the head of the PR itself
+# published before a local commit, the main before a merge, the branches already merged. The
+# ancestor filter is ONE pass through the graph (`--no-merged HEAD`), not a `merge-base
+# --is-ancestor` per ref. In the shallow clone there is no history to judge ancestry — there
+# the list goes in its entirety, as before. PR head copies in refs/remotes/*/pr/N (that's where
+# the triage fetch keeps them) are left OUT: the PRs enter through the OPEN list, and these
+# copies persist after the PR closes — in the maintainer's clone, 919 of them, 891 of unopened PR
+# (measured in 19/09/2026). It would be the refs/pull/* wildcard coming in through the back door.
 raso=0; [ -f "$(git rev-parse --git-dir)/shallow" ] && raso=1
 filtro_ancestral=(); [ "$raso" = 0 ] && filtro_ancestral=(--no-merged HEAD)
-refs_de_outrem() { # $@ = padrões de ref
+refs_de_outrem() { # $@ = ref patterns
   git for-each-ref ${filtro_ancestral[@]+"${filtro_ancestral[@]}"} \
       --format='%(objectname) %(refname)' "$@" 2>/dev/null \
     | awk -v b="$base_commit" -v h="$head_commit" '
@@ -181,29 +181,29 @@ refs_de_outrem() { # $@ = padrões de ref
 }
 todos_refs="$(refs_de_outrem refs/heads refs/remotes)"
 
-# Só o NNNN do nome canônico <14 dígitos>_<NNNN>_<slug>.sql. `grep -oE '_[0-9]{4}_'`
-# pegava também número do SLUG — `_0277_relatorio_2024_` virava teto 2024 e conselho 2025.
+# Only the NNNN of the canonical name <14 digits>_<NNNN>_<slug>.sql. `grep -oE '_[0-9]{4}_'`
+# also got the SLUG number — `_0277_relatorio_2024_` became the roof 2024 and the board 2025.
 nnnn_das() { sed -nE 's/^[0-9]{14}_([0-9]{4})_.*$/\1/p'; }
-# O nome de exibição de uma ref: a cabeça buscada de um PR vira "PR aberto #N".
+# The display name of a ref: the fetched head of a PR becomes "PR aberto #N".
 rotulo() { sed -E 's#^refs/colisao-pr/[0-9]+/([0-9]+)$#PR aberto \#\1#'; }
 
-# ── os PRs ABERTOS, inclusive de fork (ver o cabeçalho) ─────────────────────────────────
-# Namespace POR RODADA: todo worktree de um repositório vê as mesmas refs, e com duas
-# sessões rodando isto ao mesmo tempo, limpar refs/colisao-pr inteiro apagaria as cabeças
-# da outra no meio da medição. Cada rodada só lê e só apaga o que é dela.
+# ── OPEN PRs, including forks (see header) ─────────────────────────────────
+# Namespace PER ROUND: every worktree in a repository sees the same refs, and with two
+# sessions running this at the same time, clearing the entire refs/colisao-pr would delete
+# the other's heads mid-measurement. Each round only reads and only deletes what is its own.
 ns="refs/colisao-pr/$$"
 tmpd="$(mktemp -d)"; erro_gh="$tmpd/erro-gh"
-apagar_refs() { # stdin: nomes de ref. UMA transação, não um processo por ref.
+apagar_refs() { # stdin: ref names. ONE transaction, not a process per ref.
   sed '/^$/d; s/^/delete /' | git update-ref --stdin 2>/dev/null
 }
 limpar_cabecas() {
   git for-each-ref --format='%(refname)' "$ns" 2>/dev/null | apagar_refs \
     || echo "::notice::não apaguei as refs temporárias de $ns (outro git segurava o lock?) — a próxima rodada as varre."
 }
-# Sobra de rodada MORTA (SIGKILL, máquina que caiu) não entra na população de ninguém — cada
-# rodada só lê o próprio namespace —, mas prende objetos de fork e aparece em todo `--all`.
-# Varre os namespaces cujo PID não existe mais. `ps -p`, não `kill -0`: kill -0 em processo
-# de OUTRO usuário falha como se ele estivesse morto, e apagaria uma rodada viva.
+# Abandoned DEAD runs (SIGKILL, crashed machines) do not enter any other run's population
+# — each run reads only its own namespace — but retain fork objects and appear in every
+# `--all`. Remove namespaces whose PID no longer exists. Use `ps -p`, not `kill -0`: kill -0
+# fails for ANOTHER user's process as though it were dead, incorrectly deleting a live run.
 varrer_mortas() {
   git for-each-ref --format='%(refname)' refs/colisao-pr 2>/dev/null \
     | awk -F/ '{ print $3 }' | sort -u | while IFS= read -r pid; do
@@ -214,13 +214,13 @@ varrer_mortas() {
       done
 }
 varrer_mortas
-limpar_cabecas   # PID reaproveitado de uma rodada morta: a sobra dela não vira população
+limpar_cabecas   # PID reused from a dead round: the remainder does not become a population
 trap 'limpar_cabecas; rm -rf "$tmpd"' EXIT
 
-# O REPOSITÓRIO DOS PRs. A URL vem crua da configuração: `git remote get-url` já aplica o
-# insteadOf. Com a origin num FORK — o clone de contribuidor —, os PRs moram no repositório
-# PAI: listar o fork devolve zero, e esse zero sairia como medição (revisão de 19/09/2026).
-# As cabeças vêm do pai também: o fork não tem refs/pull dos PRs do projeto.
+# THE PRs REPOSITORY. The URL comes raw from the configuration: `git remote get-url` already
+# applies insteadOf. With the origin in a FORK — the contributor clone —, the PRs live in the PAI
+# repository: listing the fork returns zero, and this zero would come out as a measurement (review of
+# 19/09/2026). The heads come from the parent too: the fork has no refs/pull from the PRs of the project.
 export GH_PROMPT_DISABLED=1
 url_origin="$(git config --get remote.origin.url 2>/dev/null || true)"
 repo_origin=""
@@ -249,13 +249,13 @@ if [ -z "$prs_motivo" ]; then
                    --jq '.[] | "\(.number) \(.isCrossRepository) \(.headRefName)"' 2>"$erro_gh")"; then
     validas="$(grep -E '^[0-9]+ (true|false) [^[:space:]]+$' <<<"$lista_gh" || true)"
     if [ -n "$(tr -d '[:space:]' <<<"$lista_gh")" ] && [ -z "$validas" ]; then
-      # Saiu 0 mas não disse número nenhum: não é "zero PRs abertos", é resposta que não entendo.
+      # It said 0 but it didn't say any number: it's not "zero PRs abertos", it's an answer that I don't understand.
       prs_motivo="o gh respondeu sem número de PR nenhum ($(head -1 <<<"$lista_gh"))"
     else
-      # O PRÓPRIO PR sai pelo NÚMERO — ancestralidade um amend ou rebase desfaz. No CI o número
-      # está no GITHUB_REF (refs/pull/N/merge); fora dele, é o PR DESTE repositório cuja branch
-      # é a de agora. Nome de branch SOZINHO não serve: um fork que abre PR da `main` dele colide
-      # com a sua (headRefName não é qualificado) — por isso só conta PR que não é de fork.
+      # PR ITSELF comes out by NUMBER — ancestry an amendment or rebase undoes it. In CI the number
+      # is GITHUB_REF (refs/pull/N/merge); outside of it, it is the PR OF THIS repository whose
+      # branch is the one now. Branch name ALONE is not suitable: a fork that opens PR from its `main`
+      # collides with yours (headRefName is not qualified) — so only PR that is not from a fork counts.
       ramo_atual="$(git symbolic-ref --short -q HEAD || true)"
       n_ci="$(sed -nE 's#^refs/pull/([0-9]+)/merge$#\1#p' <<<"${GITHUB_REF:-}")"
       proprios="$(awk -v r="$ramo_atual" -v c="$n_ci" \
@@ -271,15 +271,15 @@ if [ -n "$prs_listados" ]; then
   opcoes_pr=(); [ "$raso" = 1 ] && opcoes_pr+=(--depth=1)
   specs=()
   while IFS= read -r n; do specs+=("+refs/pull/$n/head:$ns/$n"); done <<<"$prs_listados"
-  # Um lote é uma ida à rede; mas UMA cabeça ausente aborta o lote inteiro. Então, se o lote
-  # falhar, repete um a um — só para NOMEAR quem falhou, nunca para pular calado.
+  # A batch is a trip to the network; but ONE missing head aborts the entire lot. Then, if
+  # the batch fails, repeat one by one — only to NAME who failed, never to skip silently.
   if ! git fetch --no-tags -q ${opcoes_pr[@]+"${opcoes_pr[@]}"} "$fonte_cabecas" "${specs[@]}" >/dev/null 2>&1; then
     while IFS= read -r n; do
       git fetch --no-tags -q ${opcoes_pr[@]+"${opcoes_pr[@]}"} "$fonte_cabecas" \
         "+refs/pull/$n/head:$ns/$n" >/dev/null 2>&1 || true
     done <<<"$prs_listados"
   fi
-  # Controle de SOMA: todo PR listado virou ref, ou é NÃO MEDIDO nomeado.
+  # SUM control: every PR listed becomes a ref, or is UNMEASURED named.
   obtidas="$(git for-each-ref --format='%(refname)' "$ns" 2>/dev/null | sed "s#^$ns/##")"
   prs_medidos="$(awk 'NR == FNR { ok[$1] = 1; next } ($1 in ok) { n++ } END { print n + 0 }' \
                    <(printf '%s\n' "$obtidas") <(printf '%s\n' "$prs_listados"))"
@@ -288,11 +288,11 @@ if [ -n "$prs_listados" ]; then
 fi
 cabecas="$(refs_de_outrem "$ns")"
 
-# ── a listagem, EM LOTE: nenhum processo por ref ────────────────────────────────────────
-# Medido em 19/09/2026 num clone com 2601 refs: a main levava ~21 min (ls-tree por ref,
-# concatenado numa variável que o bash recopia a cada volta); `cat-file --batch-check` dá a
-# árvore de supabase/migrations de cada ref num processo só, e centenas de refs dividem a
-# MESMA árvore — `diff-tree --stdin` lista só as árvores únicas, noutro processo.
+# ── the listing, BATCH: no process per ref ──────────────────── ────────────────────
+# Measured in 19/09/2026 in a clone with 2601 refs: main took ~21 min (ls-tree per ref,
+# concatenated into a variable that bash recopies every time); `cat-file --batch-check`
+# gives the tree of supabase/migrations for each ref in a single process, and hundreds of
+# refs share the SAME tree — `diff-tree --stdin` lists only the unique trees, in another process.
 outras_medidas="$(grep -c . <<<"$todos_refs" || true)"
 todas="$(printf '%s\n%s\n' "$todos_refs" "$cabecas" | sed '/^$/d')"
 arvore_por_ref=""; nomes_por_arvore=""
@@ -302,21 +302,21 @@ if [ -n "$todas" ]; then
     | git cat-file --batch-check='%(objectname) %(objecttype)' 2>/dev/null \
     | paste -d' ' <(printf '%s\n' "$todas") - | awk '$3 == "tree" { print $1, $2 }')"
   vazia="$(git hash-object -t tree /dev/null)"
-  # "<árvore> <nome>": `diff-tree --stdin` contra a árvore vazia lista cada árvore inteira.
+  # "<árvore> <nome>": `diff-tree --stdin` against the empty tree lists each entire tree.
   nomes_por_arvore="$(cut -d' ' -f2 <<<"$arvore_por_ref" | sed '/^$/d' | sort -u | sed "s#^#$vazia #" \
     | git diff-tree -r --name-only --stdin 2>/dev/null \
     | awk -v v="$vazia" '$1 == v && NF == 2 { a = $2; next } { print a, $0 }')"
 fi
-# DOIS CONJUNTOS PARA DUAS FUNÇÕES. A POPULAÇÃO (o próximo livre) é tudo: a main e as árvores
-# INTEIRAS das outras refs — se ela fosse montada a partir do que cada PR acrescenta à main, o
-# número de um PR recém-mesclado sumiria das duas metades (saiu da lista de abertos e foi
-# subtraído junto com a main: foi o 0324 do #1249, em 19/09/2026). Já a ATRIBUIÇÃO ("também
-# está no PR aberto #N") é só o que a cabeça ACRESCENTA à main: toda cabeça carrega as
-# migrations que herdou, e atribuir pelo conjunto inteiro nomearia, numa colisão com a main,
-# todo PR aberto que já trouxe a main — como se o número fosse dele.
+# TWO SETS FOR TWO FUNCTIONS. The POPULATION (the next free one) is everything: the main and
+# the ENTIRE trees of the other refs — if it were assembled from what each PR adds to the
+# main, the number of a newly merged PR would disappear from both halves (it left the open
+# list and was subtracted along with the main: it was the 0324 of the #1249, in 19/09/2026).
+# ASSIGNMENT ("também está no PR aberto #N") is just what the head ADDS to main: every head
+# carries the migrations it inherited, and assigning for the entire set would name, in a
+# collision with main, every open PR that has already brought to main — as if the number were its own.
 outras_arvores="$(cut -d' ' -f2- <<<"$nomes_por_arvore" | sed '/^$/d' | sort -u)"
-# "N<espaço>nome" do que cada cabeça de PR acrescenta — sem array associativo: o bash do
-# macOS é o 3.2
+# "N<espaço>nome" than each PR head adds —
+# no associative array: macOS bash is 3.2
 arvores_prs="$(awk -v ns="$ns/" '
   FILENAME == ARGV[1] { na_base[$0] = 1; next }
   FILENAME == ARGV[2] { nomes[$1] = nomes[$1] "\n" substr($0, length($1) + 2); next }
@@ -325,16 +325,16 @@ arvores_prs="$(awk -v ns="$ns/" '
     for (i = 1; i <= m; i++) if (!(l[i] in na_base)) print p, l[i]
   }' <(printf '%s\n' "$base_arvore") <(printf '%s\n' "$nomes_por_arvore") <(printf '%s\n' "$arvore_por_ref"))"
 
-# Próximo livre medido no UNIVERSO: as duas árvores, as outras refs do clone e as cabeças
-# dos PRs abertos. Olhar só a listagem local é o erro que a complemento-do-ci.md §1 aponta
-# no hook — "compare contra o remoto"; olhar só base+HEAD é o cego da #1155; olhar só
-# refs/remotes é o cego dos forks.
+# Next free measured in the UNIVERSE: the two trees, the other clone refs and the
+# heads of the open PRs. Just looking at the local listing is the error that
+# complemento-do-ci.md §1 points out in the hook — "compare contra o remoto"; just look at
+# base+HEAD is the blind man of #1155; looking only at refs/remotes is the blind side of forks.
 ultimo_base_head="$(printf '%s\n%s\n' "$base_arvore" "$head_arvore" | nnnn_das | sort -n | tail -1)"
 ultimo="$(printf '%s\n%s\n%s\n' "$base_arvore" "$head_arvore" "$outras_arvores" | nnnn_das | sort -n | tail -1)"
 proximo_livre=""
 [ -n "$ultimo" ] && proximo_livre="$(printf '%04d' $((10#$ultimo + 1)))"
 
-# Declara SEMPRE a régua do conselho — número sem escopo declarado é o defeito da #1155.
+# ALWAYS declare the board's rule - number without declared scope is the defect of #1155.
 escopo_do_proximo_livre() {
   local regua="'$BASE' ∪ HEAD"
   [ "$outras_medidas" -gt 0 ] && regua="$regua ∪ $outras_medidas outra(s) ref(s) deste clone"
@@ -352,9 +352,9 @@ escopo_do_proximo_livre() {
   return 0
 }
 
-# Se outra ref levantou o teto, NOMEAR quem tem o número: "declarar tomado" sem o dono é
-# a armadilha que a #1155 registra ("a resposta vem 'tomada' apontando para você mesmo").
-# O dono da branch decide renumerá-la ou ceder; aqui só se mede quem é.
+# If another ref raised the ceiling, NAME who has the number: "declarar tomado" without the
+# owner is the trap that #1155 registers ("a resposta vem 'tomada' apontando para você
+# mesmo"). The branch owner decides to renumber it or give it up; here we only measure who we are.
 if [ $((outras_medidas + prs_medidos)) -gt 0 ] && [ -n "$ultimo" ] && [ -n "$ultimo_base_head" ] \
    && [ "$ultimo" -gt "$ultimo_base_head" ]; then
   arvores_do_teto="$(grep -E "^[0-9a-f]+ [0-9]{14}_${ultimo}_" <<<"$nomes_por_arvore" | cut -d' ' -f1 | sort -u || true)"
@@ -396,12 +396,12 @@ while IFS= read -r nome; do
     falhou=1
   fi
 
-  # Outro PR ABERTO (inclusive de fork) com o mesmo NNNN ou timestamp: AVISA no arquivo,
-  # não reprova — quem entrar primeiro fica; o outro PR pode nunca entrar.
+  # Another OPEN PR (including fork) with the same NNNN or timestamp: NOTICE in
+  # the file, do not fail — whoever enters first stays; the other PR may never enter.
   if [ -n "$arvores_prs" ]; then
-    # Quem tem o MESMO arquivo (mesmo nome inteiro) não é outro dono: é a cabeça publicada
-    # deste PR antes de um amend/rebase, ou um PR empilhado sobre ele. Sem isso, o amend
-    # manda o autor renumerar contra ele mesmo (revisão de 19/09/2026).
+    # Whoever has the SAME file (same full name) is not another owner: it is the published
+    # head of this PR before an amend/rebase, or a PR stacked on top of it. Without this,
+    # the amendment orders the author to renumber against himself (review by 19/09/2026).
     iguais="$(awk -v f="$nome" '$2 == f { print $1 }' <<<"$arvores_prs" | sort -u)"
     donos_n="$(grep -E "^[0-9]+ [0-9]{14}_${nnnn}_.+\.sql$" <<<"$arvores_prs" | cut -d' ' -f1 | sort -un \
                  | { if [ -n "$iguais" ]; then grep -vxF "$iguais"; else cat; fi; } \
@@ -417,8 +417,8 @@ while IFS= read -r nome; do
     fi
   fi
 
-  # A sonda de árvore (TRIAGEM.md:926) restrita às adições: NNNN/timestamp repetidos
-  # entre os arquivos DESTE PR — o hook do pre-commit não vê isso, o merge cego também não.
+  # Tree probe (TRIAGEM.md:926) restricted to additions: NNNN/timestamp repeated between
+  # files FROM THIS PR — the pre-commit hook doesn't see this, neither does the blind merge.
   gemeas_n="$(grep -cE "^[0-9]{14}_${nnnn}_.+\.sql$" <<<"$adicionadas_nomes" || true)"
   if [ "${gemeas_n:-0}" -gt 1 ]; then
     lista="$(grep -E "^[0-9]{14}_${nnnn}_.+\.sql$" <<<"$adicionadas_nomes" | tr '\n' ' ' | sed 's/ *$//')"

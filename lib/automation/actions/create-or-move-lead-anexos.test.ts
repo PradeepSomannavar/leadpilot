@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-/** O que o bucket recebeu — e o botão para fazê-lo falhar. */
+
 const storage = vi.hoisted(() => ({
   copias: [] as Array<[string, string]>,
   falhar: false,
@@ -11,11 +11,11 @@ vi.mock("@/lib/supabase/admin", () => ({
     rpc: async () => ({ data: null, error: null }),
     storage: {
       from: () => ({
-        copy: async (de: string, para: string) => {
-          storage.copias.push([de, para]);
+        copy: async (from: string, to: string) => {
+          storage.copias.push([from, to]);
           return storage.falhar
             ? { data: null, error: { message: "storage: objeto não encontrado" } }
-            : { data: { path: para }, error: null };
+            : { data: { path: to }, error: null };
         },
       }),
     },
@@ -30,9 +30,9 @@ import "@/lib/automation/actions/create-or-move-lead";
 import type { ActionCtx } from "@/lib/automation/types";
 import { ORG_ID, PIPE, etapa, funilRow, makeDb, type StageRow } from "@/tests/helpers/stages-db-double";
 
-const FUNIL_DE_POS_VENDA = "66666666-4444-4444-8866-666666666666";
+const AFTER_SALES_PIPELINE = "66666666-4444-4444-8866-666666666666";
 
-const ETAPA_DE_GANHO = etapa({
+const WON_STAGE = etapa({
   id: "pago",
   slug: "pago",
   name: "Pago",
@@ -40,15 +40,15 @@ const ETAPA_DE_GANHO = etapa({
   position: 3000,
   is_won: true,
 });
-const ETAPA_DE_POS_VENDA = etapa({
+const AFTER_SALES_STAGE = etapa({
   id: "pos_venda",
   slug: "pos_venda",
   name: "Pós-venda",
-  pipeline_id: FUNIL_DE_POS_VENDA,
+  pipeline_id: AFTER_SALES_PIPELINE,
   position: 7000,
 });
 
-const NEGOCIO_GANHO = {
+const WON_DEAL = {
   id: "lead-ganho-1",
   pipeline_id: PIPE,
   stage_id: "pago",
@@ -71,37 +71,37 @@ const NEGOCIO_GANHO = {
   source_metadata: {},
 };
 
-const APOLICE = {
+const POLICY = {
   id: "anexo-apolice",
   organization_id: ORG_ID,
-  lead_id: NEGOCIO_GANHO.id,
+  lead_id: WON_DEAL.id,
   field_key: "voucher",
   file_name: "apolice.pdf",
   file_size: 184320,
   mime_type: "application/pdf",
-  storage_path: `${ORG_ID}/leads/${NEGOCIO_GANHO.id}/voucher/anexo-apolice.pdf`,
+  storage_path: `${ORG_ID}/leads/${WON_DEAL.id}/voucher/anexo-apolice.pdf`,
   created_by: null,
 };
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function dbDoGanho(anexos: Linha[] = [APOLICE], extrasDeEtapa: StageRow[] = []) {
+function dbOfWon(attachments: Row[] = [POLICY], extrasOfStage: StageRow[] = []) {
   const db = makeDb({
     contacts: [{ id: "contato-1", organization_id: ORG_ID }],
     pipelines: [
       funilRow({ id: PIPE, name: "Sales" }),
-      funilRow({ id: FUNIL_DE_POS_VENDA, name: "Experiência do Cliente" }),
+      funilRow({ id: AFTER_SALES_PIPELINE, name: "Experiência do Cliente" }),
     ],
-    stages: [ETAPA_DE_GANHO, ETAPA_DE_POS_VENDA, ...extrasDeEtapa],
-    leads: [{ ...NEGOCIO_GANHO }] as never,
+    stages: [WON_STAGE, AFTER_SALES_STAGE, ...extrasOfStage],
+    leads: [{ ...WON_DEAL }] as never,
   });
-  (db.tabelas as unknown as Record<string, Linha[]>).crm_lead_attachments = anexos.map((a) => ({
+  (db.tabelas as unknown as Record<string, Row[]>).crm_lead_attachments = attachments.map((a) => ({
     ...a,
   }));
   return db;
 }
 
-function ctxDoGanho(db: ReturnType<typeof makeDb>): ActionCtx {
+function ctxOfWon(db: ReturnType<typeof makeDb>): ActionCtx {
   return {
     admin: db.client as unknown as ActionCtx["admin"],
     organizationId: ORG_ID,
@@ -112,91 +112,91 @@ function ctxDoGanho(db: ReturnType<typeof makeDb>): ActionCtx {
       organization_id: ORG_ID,
       event_type: "lead.won",
       entity_kind: "crm_lead",
-      entity_id: NEGOCIO_GANHO.id,
-      payload: { lead_id: NEGOCIO_GANHO.id },
+      entity_id: WON_DEAL.id,
+      payload: { lead_id: WON_DEAL.id },
       metadata: {},
     } as unknown as ActionCtx["event"],
     context: {
-      lead: { ...NEGOCIO_GANHO },
+      lead: { ...WON_DEAL },
       contact: { id: "contato-1", name: "Fulano", phone_number: "+5511999990001" },
     },
     requestId: "req-1",
   };
 }
 
-const CONFIG_POS_VENDA = { pipeline_id: FUNIL_DE_POS_VENDA, stage_id: "pos_venda" };
+const CONFIG_POST_SALE = { pipeline_id: AFTER_SALES_PIPELINE, stage_id: "pos_venda" };
 
-function anexosDoDb(db: ReturnType<typeof makeDb>): Linha[] {
-  return ((db.tabelas as unknown as Record<string, Linha[]>).crm_lead_attachments ??= []) as Linha[];
+function attachmentsOfDb(db: ReturnType<typeof makeDb>): Row[] {
+  return ((db.tabelas as unknown as Record<string, Row[]>).crm_lead_attachments ??= []) as Row[];
 }
 
-describe("create_or_move_lead — lead.won leva os anexos do card de Vendas (#4544)", () => {
-  it("o card do pós-venda nasce COM o anexo: linha nova, caminho novo no Storage, mesmo arquivo", async () => {
+describe("create_or_move_lead — lead.won carries Sales card attachments (#4544)", () => {
+  it("the after-sales card is created WITH the attachment: new row, new Storage path, same file", async () => {
     storage.copias = [];
     storage.falhar = false;
-    const db = dbDoGanho();
+    const db = dbOfWon();
 
-    const resultado = await getAction("create_or_move_lead")!.execute(ctxDoGanho(db), CONFIG_POS_VENDA);
+    const result = await getAction("create_or_move_lead")!.execute(ctxOfWon(db), CONFIG_POST_SALE);
 
-    expect(resultado).toMatchObject({ type: "create_or_move_lead", status: "success" });
-    const criado = db.tabelas.crm_leads.find((l) => l.id !== NEGOCIO_GANHO.id);
-    expect(criado, "o card novo no funil de pós-venda").toBeDefined();
-    expect((resultado.detail as Record<string, unknown>).anexos).toBe(1);
+    expect(result).toMatchObject({ type: "create_or_move_lead", status: "success" });
+    const created = db.tabelas.crm_leads.find((l) => l.id !== WON_DEAL.id);
+    expect(created, "o card novo no funil de pós-venda").toBeDefined();
+    expect((result.detail as Record<string, unknown>).anexos).toBe(1);
 
-    const linhas = anexosDoDb(db);
-    expect(linhas, "a linha da origem + a linha do destino").toHaveLength(2);
+    const rows = attachmentsOfDb(db);
+    expect(rows, "a linha da origem + a linha do destino").toHaveLength(2);
 
-    const doDestino = linhas.find((linha) => linha.lead_id === criado?.id);
-    expect(doDestino, "o anexo aponta para o card NOVO").toBeDefined();
-    expect(doDestino).toMatchObject({
+    const ofDestination = rows.find((row) => row.lead_id === created?.id);
+    expect(ofDestination, "o anexo aponta para o card NOVO").toBeDefined();
+    expect(ofDestination).toMatchObject({
       organization_id: ORG_ID,
       field_key: "voucher",
       file_name: "apolice.pdf",
       file_size: 184320,
       mime_type: "application/pdf",
     });
-    // O `storage_path` é preso ao negócio pelo check do banco: o caminho do
-    // destino tem de carregar o id do card novo, não o da origem.
-    expect(String(doDestino?.storage_path)).toMatch(
-      new RegExp(`^${ORG_ID}/leads/${criado?.id}/voucher/[0-9a-f-]+\\.pdf$`),
+
+
+    expect(String(ofDestination?.storage_path)).toMatch(
+      new RegExp(`^${ORG_ID}/leads/${created?.id}/voucher/[0-9a-f-]+\\.pdf$`),
     );
-    expect(doDestino?.storage_path).not.toBe(APOLICE.storage_path);
+    expect(ofDestination?.storage_path).not.toBe(POLICY.storage_path);
 
-    // O arquivo foi COPIADO no bucket (origem → caminho novo), não apontado.
-    expect(storage.copias).toEqual([[APOLICE.storage_path, String(doDestino?.storage_path)]]);
 
-    // A origem continua com o anexo dela, intocada.
-    const daOrigem = linhas.find((linha) => linha.lead_id === NEGOCIO_GANHO.id);
-    expect(daOrigem).toMatchObject({ id: APOLICE.id, storage_path: APOLICE.storage_path });
+    expect(storage.copias).toEqual([[POLICY.storage_path, String(ofDestination?.storage_path)]]);
+
+
+    const ofOrigin = rows.find((row) => row.lead_id === WON_DEAL.id);
+    expect(ofOrigin).toMatchObject({ id: POLICY.id, storage_path: POLICY.storage_path });
   });
 
-  it("CONTROLE: card de origem sem anexo continua nascendo, sem cópia nenhuma", async () => {
+  it("CONTROL: a source card without attachments still creates the destination without copying", async () => {
     storage.copias = [];
     storage.falhar = false;
-    const db = dbDoGanho([]);
+    const db = dbOfWon([]);
 
-    const resultado = await getAction("create_or_move_lead")!.execute(ctxDoGanho(db), CONFIG_POS_VENDA);
+    const result = await getAction("create_or_move_lead")!.execute(ctxOfWon(db), CONFIG_POST_SALE);
 
-    expect(resultado).toMatchObject({ status: "success", detail: { anexos: 0 } });
+    expect(result).toMatchObject({ status: "success", detail: { anexos: 0 } });
     expect(storage.copias).toEqual([]);
-    expect(anexosDoDb(db)).toEqual([]);
-    expect(db.tabelas.crm_leads.filter((l) => l.pipeline_id === FUNIL_DE_POS_VENDA)).toHaveLength(1);
+    expect(attachmentsOfDb(db)).toEqual([]);
+    expect(db.tabelas.crm_leads.filter((l) => l.pipeline_id === AFTER_SALES_PIPELINE)).toHaveLength(1);
   });
 
-  it("falha ao copiar o arquivo NÃO derruba a troca de funil — e o recibo conta a falha", async () => {
+  it("copy failure does NOT prevent the pipeline transfer, and the receipt records the failure", async () => {
     storage.copias = [];
     storage.falhar = true;
-    const db = dbDoGanho();
+    const db = dbOfWon();
 
-    const resultado = await getAction("create_or_move_lead")!.execute(ctxDoGanho(db), CONFIG_POS_VENDA);
+    const result = await getAction("create_or_move_lead")!.execute(ctxOfWon(db), CONFIG_POST_SALE);
 
-    expect(resultado).toMatchObject({
+    expect(result).toMatchObject({
       status: "success",
       detail: { anexos: 0, anexos_com_falha: 1 },
     });
-    // Nenhuma linha órfã: sem o arquivo copiado, o INSERT não sai.
-    expect(anexosDoDb(db)).toHaveLength(1);
-    expect(anexosDoDb(db)[0]).toMatchObject({ lead_id: NEGOCIO_GANHO.id });
+
+    expect(attachmentsOfDb(db)).toHaveLength(1);
+    expect(attachmentsOfDb(db)[0]).toMatchObject({ lead_id: WON_DEAL.id });
     storage.falhar = false;
   });
 });

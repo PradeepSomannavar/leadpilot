@@ -3,23 +3,23 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { lastLine, sql } from "./gov-helpers";
 
 const ORG = "05870587-0000-4000-8000-000000000001";
-const CONTATO = "05870587-0000-4000-8000-000000000002";
-const CONTATO_2 = "05870587-0000-4000-8000-000000000003";
-const CONTATO_3 = "05870587-0000-4000-8000-000000000004";
-const SESSAO = "05870587-0000-4000-8000-000000000005";
-const SESSAO_2 = "05870587-0000-4000-8000-000000000006";
-const CONVERSA = "05870587-0000-4000-8000-000000000007";
+const CONTACT = "05870587-0000-4000-8000-000000000002";
+const CONTACT_2 = "05870587-0000-4000-8000-000000000003";
+const CONTACT_3 = "05870587-0000-4000-8000-000000000004";
+const SESSION = "05870587-0000-4000-8000-000000000005";
+const SESSION_2 = "05870587-0000-4000-8000-000000000006";
+const CONVERSATION = "05870587-0000-4000-8000-000000000007";
 
-const FUNCOES = [
+const FUNCTIONS = [
   "fn_expurgar_telemetria_de_ia_vencida",
   "fn_expurgar_ritmo_de_envio_vencido",
   "fn_expurgar_copias_enviadas_vencidas",
   "fn_expurgar_checkpoints_superados",
 ] as const;
 
-const conta = (q: string): number => Number(lastLine(sql(q)));
+const account = (q: string): number => Number(lastLine(sql(q)));
 
-/** Insere um checkpoint e devolve o id. `fronteira` = [conversa, revisão, demanda, revisão da demanda]. */
+
 function checkpoint(opts: {
   contato?: string;
   fronteira?: [string | null, number | null, string | null, number | null];
@@ -29,13 +29,13 @@ function checkpoint(opts: {
   const [conv, rev, dem, demRev] = opts.fronteira ?? [null, null, null, null];
   const lit = (v: string | number | null) => (v === null ? "null" : typeof v === "number" ? String(v) : `'${v}'`);
   return lastLine(
-    // Por CTE e não `insert ... returning` solto: o psql imprime a etiqueta
-    // `INSERT 0 1` depois da linha, e a última linha deixaria de ser o id.
+
+
     sql(`
       with novo as (
         insert into lead_checkpoints
           (organization_id, contact_id, job_id, conversation_id, service_revision, demanda_id, demanda_revision, created_at)
-        values ('${ORG}', '${opts.contato ?? CONTATO}', ${lit(opts.jobId ?? null)}, ${lit(conv)}, ${lit(rev)},
+        values ('${ORG}', '${opts.contato ?? CONTACT}', ${lit(opts.jobId ?? null)}, ${lit(conv)}, ${lit(rev)},
                 ${lit(dem)}, ${lit(demRev)}, now() - interval '${opts.idadeDias} days')
         returning id
       )
@@ -44,7 +44,7 @@ function checkpoint(opts: {
   );
 }
 
-const existe = (id: string): boolean => conta(`select count(*) from lead_checkpoints where id = '${id}'`) === 1;
+const there = (id: string): boolean => account(`select count(*) from lead_checkpoints where id = '${id}'`) === 1;
 
 beforeAll(() => {
   sql(`
@@ -52,16 +52,16 @@ beforeAll(() => {
       values ('${ORG}', 'org-retencao-0587', 'Org Retencao 0587 LTDA', 'Org 0587')
       on conflict (id) do nothing;
     insert into contacts (id, organization_id, name, phone_number) values
-      ('${CONTATO}', '${ORG}', 'Lead 0587 A', '+5511900587001'),
-      ('${CONTATO_2}', '${ORG}', 'Lead 0587 B', '+5511900587002'),
-      ('${CONTATO_3}', '${ORG}', 'Lead 0587 C', '+5511900587003')
+      ('${CONTACT}', '${ORG}', 'Lead 0587 A', '+5511900587001'),
+      ('${CONTACT_2}', '${ORG}', 'Lead 0587 B', '+5511900587002'),
+      ('${CONTACT_3}', '${ORG}', 'Lead 0587 C', '+5511900587003')
       on conflict (id) do nothing;
     insert into channel_sessions (id, organization_id, webhook_secret_encrypted, waha_session_name) values
-      ('${SESSAO}', '${ORG}', '\\x00', 'retencao-0587-a'),
-      ('${SESSAO_2}', '${ORG}', '\\x00', 'retencao-0587-b')
+      ('${SESSION}', '${ORG}', '\\x00', 'retencao-0587-a'),
+      ('${SESSION_2}', '${ORG}', '\\x00', 'retencao-0587-b')
       on conflict (id) do nothing;
     insert into conversations (id, organization_id, contact_id, channel_session_id, status)
-      values ('${CONVERSA}', '${ORG}', '${CONTATO}', '${SESSAO}', 'ai_handling')
+      values ('${CONVERSATION}', '${ORG}', '${CONTACT}', '${SESSION}', 'ai_handling')
       on conflict (id) do nothing;
   `);
 });
@@ -80,133 +80,133 @@ beforeEach(() => {
   `);
 });
 
-describe("lead_checkpoints — o último de cada fronteira sobrevive", () => {
-  it("apaga só o SUPERADO dentro da mesma fronteira, nunca o último dela", () => {
-    // F1 e F2 diferem SÓ na revisão do atendimento: se a regra fosse "o último
-    // do contato", o único de F2 (k4) sairia junto com k1/k2.
-    const k1 = checkpoint({ fronteira: [CONVERSA, 1, null, null], idadeDias: 400 });
-    const k2 = checkpoint({ fronteira: [CONVERSA, 1, null, null], idadeDias: 300 });
-    const k3 = checkpoint({ fronteira: [CONVERSA, 1, null, null], idadeDias: 200 });
-    const k4 = checkpoint({ fronteira: [CONVERSA, 2, null, null], idadeDias: 400 });
-    // F3 é a fronteira toda nula (o checkpoint da retomada, `job_id` nulo):
-    // `is not distinct from` precisa agrupar nulo com nulo.
+describe("lead_checkpoints — the last one of each frontier survives", () => {
+  it("only erases the OVERCOME within the same border, never the last of it", () => {
+
+
+    const k1 = checkpoint({ fronteira: [CONVERSATION, 1, null, null], idadeDias: 400 });
+    const k2 = checkpoint({ fronteira: [CONVERSATION, 1, null, null], idadeDias: 300 });
+    const k3 = checkpoint({ fronteira: [CONVERSATION, 1, null, null], idadeDias: 200 });
+    const k4 = checkpoint({ fronteira: [CONVERSATION, 2, null, null], idadeDias: 400 });
+
+
     const k5 = checkpoint({ idadeDias: 400 });
     const k6 = checkpoint({ idadeDias: 350 });
-    // Outro contato, um só checkpoint, velho: é o último dele.
-    const k7 = checkpoint({ contato: CONTATO_2, idadeDias: 400 });
 
-    expect(conta(`select public.fn_expurgar_checkpoints_superados(0, 10000)`)).toBe(3);
-    expect([k1, k2, k5].map(existe)).toEqual([false, false, false]);
-    expect([k3, k4, k6, k7].map(existe)).toEqual([true, true, true, true]);
+    const k7 = checkpoint({ contato: CONTACT_2, idadeDias: 400 });
+
+    expect(account(`select public.fn_expurgar_checkpoints_superados(0, 10000)`)).toBe(3);
+    expect([k1, k2, k5].map(there)).toEqual([false, false, false]);
+    expect([k3, k4, k6, k7].map(there)).toEqual([true, true, true, true]);
   });
 
-  it("o mais recente de cada contato e de cada conversa continua sendo o mesmo depois da poda", () => {
-    // É a pergunta de todos os outros leitores (resposta do caso, handoff,
-    // retomada, score, flywheel): o último por contato e por conversa.
-    checkpoint({ fronteira: [CONVERSA, 1, null, null], idadeDias: 300 });
-    checkpoint({ fronteira: [CONVERSA, 1, null, null], idadeDias: 200 });
+  it("the most recent of each contact and each conversation remains the same after pruning", () => {
+
+
+    checkpoint({ fronteira: [CONVERSATION, 1, null, null], idadeDias: 300 });
+    checkpoint({ fronteira: [CONVERSATION, 1, null, null], idadeDias: 200 });
     checkpoint({ idadeDias: 100 });
-    const ultimo = (filtro: string) =>
-      lastLine(sql(`select id from lead_checkpoints where organization_id = '${ORG}' ${filtro} order by seq desc limit 1`));
-    const antes = [ultimo(`and contact_id = '${CONTATO}'`), ultimo(`and conversation_id = '${CONVERSA}'`)];
-    expect(conta(`select public.fn_expurgar_checkpoints_superados(0, 10000)`)).toBe(1);
-    expect([ultimo(`and contact_id = '${CONTATO}'`), ultimo(`and conversation_id = '${CONVERSA}'`)]).toEqual(antes);
+    const last = (filter: string) =>
+      lastLine(sql(`select id from lead_checkpoints where organization_id = '${ORG}' ${filter} order by seq desc limit 1`));
+    const before = [last(`and contact_id = '${CONTACT}'`), last(`and conversation_id = '${CONVERSATION}'`)];
+    expect(account(`select public.fn_expurgar_checkpoints_superados(0, 10000)`)).toBe(1);
+    expect([last(`and contact_id = '${CONTACT}'`), last(`and conversation_id = '${CONVERSATION}'`)]).toEqual(before);
   });
 
-  it("não apaga o checkpoint que um job pending/running vai ler", () => {
+  it("does not delete the checkpoint that a pending/running job will read", () => {
     sql(`
       insert into job_queue (id, organization_id, contact_id, kind, payload, status, created_at) values
-        ('05870587-1111-4000-8000-000000000001', '${ORG}', '${CONTATO}', 'inbound_turn', '{}'::jsonb, 'done', now() - interval '400 days'),
-        ('05870587-1111-4000-8000-000000000002', '${ORG}', '${CONTATO}', 'operator_turn',
+        ('05870587-1111-4000-8000-000000000001', '${ORG}', '${CONTACT}', 'inbound_turn', '{}'::jsonb, 'done', now() - interval '400 days'),
+        ('05870587-1111-4000-8000-000000000002', '${ORG}', '${CONTACT}', 'operator_turn',
          '{"origin_job_id":"05870587-1111-4000-8000-000000000001"}'::jsonb, 'pending', now()),
-        ('05870587-1111-4000-8000-000000000003', '${ORG}', '${CONTATO_3}', 'inbound_turn', '{}'::jsonb, 'running', now() - interval '400 days');
+        ('05870587-1111-4000-8000-000000000003', '${ORG}', '${CONTACT_3}', 'inbound_turn', '{}'::jsonb, 'running', now() - interval '400 days');
     `);
-    // O do Operador: superado no contato, mas o Operador pendente o lê por
-    // `origin_job_id` (checkpointDoJob).
-    const doOperador = checkpoint({ idadeDias: 400, jobId: "05870587-1111-4000-8000-000000000001" });
+
+
+    const ofOperador = checkpoint({ idadeDias: 400, jobId: "05870587-1111-4000-8000-000000000001" });
     checkpoint({ idadeDias: 300 });
-    // O do job que ainda está rodando: superado, mas o job pode relê-lo.
-    const doRodando = checkpoint({ contato: CONTATO_3, idadeDias: 400, jobId: "05870587-1111-4000-8000-000000000003" });
-    checkpoint({ contato: CONTATO_3, idadeDias: 300 });
 
-    expect(conta(`select public.fn_expurgar_checkpoints_superados(0, 10000)`)).toBe(0);
-    expect([doOperador, doRodando].map(existe)).toEqual([true, true]);
+    const ofRunning = checkpoint({ contato: CONTACT_3, idadeDias: 400, jobId: "05870587-1111-4000-8000-000000000003" });
+    checkpoint({ contato: CONTACT_3, idadeDias: 300 });
 
-    // Controle: os jobs terminam e a proteção acaba — não é a idade que salvou.
+    expect(account(`select public.fn_expurgar_checkpoints_superados(0, 10000)`)).toBe(0);
+    expect([ofOperador, ofRunning].map(there)).toEqual([true, true]);
+
+
     sql(`update job_queue set status = 'done' where organization_id = '${ORG}'`);
-    expect(conta(`select public.fn_expurgar_checkpoints_superados(0, 10000)`)).toBe(2);
-    expect([doOperador, doRodando].map(existe)).toEqual([false, false]);
+    expect(account(`select public.fn_expurgar_checkpoints_superados(0, 10000)`)).toBe(2);
+    expect([ofOperador, ofRunning].map(there)).toEqual([false, false]);
   });
 
-  it("o piso não é furado: knob 1 não apaga superado de 20 dias", () => {
-    const novo = checkpoint({ idadeDias: 20 });
+  it("the floor is not drilled: knob 1 does not turn off after 20 days", () => {
+    const newValue = checkpoint({ idadeDias: 20 });
     checkpoint({ idadeDias: 10 });
-    expect(conta(`select public.fn_expurgar_checkpoints_superados(1, 10000)`)).toBe(0);
-    expect(existe(novo)).toBe(true);
+    expect(account(`select public.fn_expurgar_checkpoints_superados(1, 10000)`)).toBe(0);
+    expect(there(newValue)).toBe(true);
   });
 
-  it("o protegido mais velho não trava o lote (filtro antes do limit)", () => {
-    checkpoint({ contato: CONTATO_2, idadeDias: 900 }); // o mais velho: último do contato 2
-    const velho = checkpoint({ idadeDias: 400 });
+  it("the oldest protected does not lock the batch (filter before limit)", () => {
+    checkpoint({ contato: CONTACT_2, idadeDias: 900 });
+    const old = checkpoint({ idadeDias: 400 });
     checkpoint({ idadeDias: 300 });
-    expect(conta(`select public.fn_expurgar_checkpoints_superados(0, 1)`)).toBe(1);
-    expect(existe(velho)).toBe(false);
+    expect(account(`select public.fn_expurgar_checkpoints_superados(0, 1)`)).toBe(1);
+    expect(there(old)).toBe(false);
   });
 });
 
-describe("pacing_ledger — o último envio de cada número fica", () => {
-  it("apaga o velho com envio mais novo, guarda o último mesmo velho, e respeita o piso de 2 dias", () => {
+describe("pacing_ledger — the last submission of each number is", () => {
+  it("erase the old one with the newest shipment, keep the last one even if it is old, and respect the 2-day limit", () => {
     sql(`
       insert into pacing_ledger (organization_id, channel_session_id, sent_at) values
-        ('${ORG}', '${SESSAO}', now() - interval '10 days'),
-        ('${ORG}', '${SESSAO}', now() - interval '3 days'),
-        ('${ORG}', '${SESSAO}', now() - interval '1 day'),
-        ('${ORG}', '${SESSAO}', now() - interval '1 hour'),
-        ('${ORG}', '${SESSAO_2}', now() - interval '20 days'),
-        ('${ORG}', '${SESSAO_2}', now() - interval '15 days');
+        ('${ORG}', '${SESSION}', now() - interval '10 days'),
+        ('${ORG}', '${SESSION}', now() - interval '3 days'),
+        ('${ORG}', '${SESSION}', now() - interval '1 day'),
+        ('${ORG}', '${SESSION}', now() - interval '1 hour'),
+        ('${ORG}', '${SESSION_2}', now() - interval '20 days'),
+        ('${ORG}', '${SESSION_2}', now() - interval '15 days');
     `);
-    // knob 0 → piso 2: saem os de 10 e 3 dias de S1 e o de 20 de S2; o de 1 dia
-    // fica pelo piso, e o de 15 dias de S2 fica por ser o último do número.
-    expect(conta(`select public.fn_expurgar_ritmo_de_envio_vencido(0, 10000)`)).toBe(3);
-    expect(conta(`select count(*) from pacing_ledger where channel_session_id = '${SESSAO}'`)).toBe(2);
+
+
+    expect(account(`select public.fn_expurgar_ritmo_de_envio_vencido(0, 10000)`)).toBe(3);
+    expect(account(`select count(*) from pacing_ledger where channel_session_id = '${SESSION}'`)).toBe(2);
     expect(
-      conta(`select count(*) from pacing_ledger where channel_session_id = '${SESSAO_2}' and sent_at < now() - interval '14 days'`),
+      account(`select count(*) from pacing_ledger where channel_session_id = '${SESSION_2}' and sent_at < now() - interval '14 days'`),
     ).toBe(1);
   });
 });
 
-describe("outbound_copies — a janela do anti-repetição fica", () => {
-  function copias(sessao: string, n: number, idadeDias: number): void {
+describe("outbound_copies — the anti-replay window is", () => {
+  function copias(session: string, n: number, ageDays: number): void {
     sql(`
       insert into outbound_copies (organization_id, channel_session_id, normalized_text, normalized_hash, sent_at)
-      select '${ORG}', '${sessao}', 'copia ' || g, md5('copia ' || g), now() - make_interval(days => ${idadeDias}, secs => g)
+      select '${ORG}', '${session}', 'copia ' || g, md5('copia ' || g), now() - make_interval(days => ${ageDays}, secs => g)
         from generate_series(1, ${n}) g;
     `);
   }
 
-  it("guarda as últimas 20 do número mesmo velhas e apaga o resto passado do prazo", () => {
-    copias(SESSAO, 25, 60);
-    expect(conta(`select public.fn_expurgar_copias_enviadas_vencidas(0, 10000)`)).toBe(5);
-    expect(conta(`select count(*) from outbound_copies where channel_session_id = '${SESSAO}'`)).toBe(20);
+  it("saves the last 20 of the number even when old and deletes the rest after the deadline", () => {
+    copias(SESSION, 25, 60);
+    expect(account(`select public.fn_expurgar_copias_enviadas_vencidas(0, 10000)`)).toBe(5);
+    expect(account(`select count(*) from outbound_copies where channel_session_id = '${SESSION}'`)).toBe(20);
   });
 
-  it("knob windowSize maior que 20 alarga o que fica", () => {
+  it("windowSize knob greater than 20 enlarges what is left", () => {
     sql(`
       insert into channel_knobs (organization_id, channel_session_id, spinning_knobs)
-      values ('${ORG}', '${SESSAO_2}', '{"windowSize": 30}'::jsonb);
+      values ('${ORG}', '${SESSION_2}', '{"windowSize": 30}'::jsonb);
     `);
-    copias(SESSAO_2, 25, 60);
-    expect(conta(`select public.fn_expurgar_copias_enviadas_vencidas(0, 10000)`)).toBe(0);
+    copias(SESSION_2, 25, 60);
+    expect(account(`select public.fn_expurgar_copias_enviadas_vencidas(0, 10000)`)).toBe(0);
   });
 
-  it("o piso de 7 dias não é furado, mesmo fora da janela", () => {
-    copias(SESSAO, 25, 3);
-    expect(conta(`select public.fn_expurgar_copias_enviadas_vencidas(1, 10000)`)).toBe(0);
+  it("the 7-day floor is not drilled, even outside the window", () => {
+    copias(SESSION, 25, 3);
+    expect(account(`select public.fn_expurgar_copias_enviadas_vencidas(1, 10000)`)).toBe(0);
   });
 });
 
-describe("telemetria da IA — prazo único, piso 100, cópia legada preservada", () => {
-  it("apaga o velho das quatro tabelas, guarda o que está acima do piso", () => {
+describe("AI telemetry — single deadline, floor 100, legacy copy preserved", () => {
+  it("erase the old one from the four tables, keep the one above the floor", () => {
     sql(`
       insert into llm_calls (organization_id, provider, model, created_at) values
         ('${ORG}', 'anthropic', 'claude', now() - interval '150 days'),
@@ -221,29 +221,29 @@ describe("telemetria da IA — prazo único, piso 100, cópia legada preservada"
         ('${ORG}', 'fallback', now() - interval '150 days'),
         ('${ORG}', 'fallback', now() - interval '50 days');
     `);
-    // knob 1 → piso 100: sai o de 150 dias de cada tabela, fica o de 50.
-    expect(conta(`select public.fn_expurgar_telemetria_de_ia_vencida(1, 10000)`)).toBe(4);
+
+    expect(account(`select public.fn_expurgar_telemetria_de_ia_vencida(1, 10000)`)).toBe(4);
     for (const t of ["llm_calls", "metrics", "skill_activations", "ai_router_decisions"]) {
-      expect(conta(`select count(*) from ${t} where organization_id = '${ORG}'`), t).toBe(1);
+      expect(account(`select count(*) from ${t} where organization_id = '${ORG}'`), t).toBe(1);
     }
   });
 
-  it("a cópia legada da 0130 nunca sai (o update.sh a recopiaria)", () => {
+  it("the legacy copy of 0130 never comes out (update.sh would recopy it)", () => {
     sql(`
       insert into llm_calls (organization_id, provider, model, created_at, legacy_invocation_id)
       values ('${ORG}', 'desconhecido', 'gpt', now() - interval '900 days', gen_random_uuid());
     `);
-    expect(conta(`select public.fn_expurgar_telemetria_de_ia_vencida(0, 10000)`)).toBe(0);
+    expect(account(`select public.fn_expurgar_telemetria_de_ia_vencida(0, 10000)`)).toBe(0);
   });
 });
 
-describe("as quatro funções não são executáveis por anon nem authenticated", () => {
-  it.each(FUNCOES)("%s", (fn) => {
-    for (const papel of ["anon", "authenticated"]) {
-      expect(sql(`select has_function_privilege('${papel}', 'public.${fn}(int,int)', 'EXECUTE')`), papel).toBe("f");
+describe("the four functions are neither executable by anon nor authenticated", () => {
+  it.each(FUNCTIONS)("%s", (fn) => {
+    for (const role of ["anon", "authenticated"]) {
+      expect(sql(`select has_function_privilege('${role}', 'public.${fn}(int,int)', 'EXECUTE')`), role).toBe("f");
     }
-    // Probe positivo: revogar de todo mundo deixaria os dois acima verdes e
-    // o cron morto.
+
+
     expect(sql(`select has_function_privilege('service_role', 'public.${fn}(int,int)', 'EXECUTE')`)).toBe("t");
   });
 });

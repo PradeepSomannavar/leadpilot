@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 import { generateTotp, msUntilNextTotpWindow } from "../e2e/utils/totp";
 
 export interface E2eCreds {
-  /** A org semeada por `scripts/seed-e2e-credentials.ts` — as jornadas filtram por ela. */
+
   org_id: string;
   password: string;
   users: Record<string, { email: string } | undefined>;
@@ -19,9 +19,9 @@ export function lerCreds(): E2eCreds {
   ) as E2eCreds;
 }
 
-const JA_LOGADO = /\/(app|onboarding)\//;
+const ALREADY_LOGGED = /\/(app|onboarding)\//;
 
-let ultimoCodigo: string | null = null;
+let lastCode: string | null = null;
 
 export async function loginAdmin(page: Page): Promise<void> {
   const creds = lerCreds();
@@ -36,28 +36,28 @@ export async function loginAdmin(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/login\/mfa/, { timeout: 30_000 });
 
-  for (let tentativa = 0; tentativa < 3; tentativa++) {
-    // Defeito 1: a tentativa anterior pode ter passado enquanto esperávamos.
-    if (JA_LOGADO.test(page.url())) return;
+  for (let attempt = 0; attempt < 3; attempt++) {
+
+    if (ALREADY_LOGGED.test(page.url())) return;
 
     if (msUntilNextTotpWindow() < 3_000) await page.waitForTimeout(msUntilNextTotpWindow() + 200);
 
-    // Espera a próxima janela em vez de reenviar um código já queimado.
-    let codigo = generateTotp(secret);
-    if (codigo === ultimoCodigo) {
+
+    let code = generateTotp(secret);
+    if (code === lastCode) {
       await page.waitForTimeout(msUntilNextTotpWindow() + 500);
-      codigo = generateTotp(secret);
+      code = generateTotp(secret);
     }
-    ultimoCodigo = codigo;
+    lastCode = code;
 
     await page.locator('input[aria-label="Dígito 1"]').click({ timeout: 15_000 });
-    await page.keyboard.type(codigo, { delay: 40 });
+    await page.keyboard.type(code, { delay: 40 });
     try {
-      // Defeito 2: 30s, não 10s.
-      await page.waitForURL(JA_LOGADO, { timeout: 30_000 });
+
+      await page.waitForURL(ALREADY_LOGGED, { timeout: 30_000 });
       return;
     } catch {
-      if (JA_LOGADO.test(page.url())) return;
+      if (ALREADY_LOGGED.test(page.url())) return;
       await page.waitForTimeout(msUntilNextTotpWindow() + 200);
     }
   }

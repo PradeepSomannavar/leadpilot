@@ -1,7 +1,7 @@
-/**
- * Invariante do `lib/auth/require-role.ts`: "nenhuma rota deve reimplementar a
- * checagem [de papel] na mão" (comparação com `ROLE_RANK` direto numa rota é o …
- */
+
+
+
+
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -15,11 +15,11 @@ function walk(dir: string): string[] {
   });
 }
 
-const arquivos = walk(ROOT)
+const files = walk(ROOT)
   .map((f) => f.replace(/\\/g, "/"))
   .filter((f) => !/\.test\.tsx?$/.test(f));
 
-const offenders = arquivos
+const offenders = files
   .filter((f) => readFileSync(f, "utf8").includes("ROLE_RANK["))
   .sort();
 

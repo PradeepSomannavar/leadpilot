@@ -8,12 +8,12 @@ import {
   lerPlanilhaDaTabelaDeValores,
 } from "@/lib/tabela-de-valores/planilha";
 
-function planilha(headers: string[], rows: string[][], rowNumbers?: number[]): SheetMatrix {
+function spreadsheet(headers: string[], rows: string[][], rowNumbers?: number[]): SheetMatrix {
   return { headers, rows, rowNumbers };
 }
 
-describe("centavosDe — o preço que a empresa digita", () => {
-  it("aceita as duas convenções do Excel e o símbolo de moeda", () => {
+describe("Parse cents — the price entered by the company", () => {
+  it("Accepts both Excel conventions and currency symbols", () => {
     expect(centavosDe("R$ 120,00")).toBe(12_000);
     expect(centavosDe("1.234,56")).toBe(123_456);
     expect(centavosDe("1,234.56")).toBe(123_456);
@@ -24,17 +24,17 @@ describe("centavosDe — o preço que a empresa digita", () => {
     expect(centavosDe("\u00a0R$ 8,90\u00a0")).toBe(890);
   });
 
-  it("ponto com exatamente três casas é milhar, não decimal", () => {
+  it("A dot followed by exactly three digits is thousands, not decimal", () => {
     expect(centavosDe("1.234")).toBe(123_400);
     expect(centavosDe("1.23")).toBe(123);
   });
 
-  it("arredonda a quarta casa para o centavo mais próximo", () => {
+  it("Rounds the fourth decimal place to the nearest cent", () => {
     expect(centavosDe("30,0049")).toBe(3_000);
     expect(centavosDe("30,0050")).toBe(3_001);
   });
 
-  it("recusa o que não é número — preço chutado é pior que linha faltando", () => {
+  it("Rejects nonnumbers rather than inventing prices", () => {
     expect(centavosDe("a combinar")).toBeNull();
     expect(centavosDe("")).toBeNull();
     expect(centavosDe("-10,00")).toBeNull();
@@ -43,8 +43,8 @@ describe("centavosDe — o preço que a empresa digita", () => {
   });
 });
 
-describe("campoDoCabecalho — a planilha é da empresa, não nossa", () => {
-  it("reconhece código, descrição e observação com acento e caixa diferentes", () => {
+describe("Header field — the spreadsheet belongs to the company", () => {
+  it("Recognizes code, description and observation regardless of accents/case", () => {
     expect(campoDoCabecalho("Code")).toBe("codigo");
     expect(campoDoCabecalho("COD")).toBe("codigo");
     expect(campoDoCabecalho("Description")).toBe("descricao");
@@ -53,7 +53,7 @@ describe("campoDoCabecalho — a planilha é da empresa, não nossa", () => {
     expect(campoDoCabecalho("Unit")).toBe("unidade");
   });
 
-  it("combina moeda e ponta; sem moeda, o valor é em reais", () => {
+  it("Combines currency and endpoint; absent currency means reais", () => {
     expect(campoDoCabecalho("Valor de partida (R$)")).toBe("brl_partida");
     expect(campoDoCabecalho("Valor limite (R$)")).toBe("brl_limite");
     expect(campoDoCabecalho("Valor de partida (US$)")).toBe("us_partida");
@@ -62,29 +62,29 @@ describe("campoDoCabecalho — a planilha é da empresa, não nossa", () => {
     expect(campoDoCabecalho("Preço máximo")).toBe("brl_limite");
   });
 
-  it("cabeçalho que não é campo nenhum volta nulo (vai para colunas ignoradas)", () => {
+  it("Unknown headers return null and become ignored columns", () => {
     expect(campoDoCabecalho("Size")).toBeNull();
     expect(campoDoCabecalho("Value")).toBeNull();
     expect(campoDoCabecalho("")).toBeNull();
   });
 });
 
-describe("lerPlanilhaDaTabelaDeValores", () => {
-  it("erro estrutural: sem coluna de código, o arquivo inteiro não serve", () => {
+describe("Read price-table spreadsheet", () => {
+  it("Structural error: missing code column invalidates the whole file", () => {
     const r = lerPlanilhaDaTabelaDeValores(
-      planilha(["Description", "Valor de partida"], [["Consultation", "120,00"]]),
+      spreadsheet(["Description", "Valor de partida"], [["Consultation", "120,00"]]),
     );
     expect("erro" in r && r.erro).toMatch(/procedure's CODE/);
   });
 
-  it("erro estrutural: sem coluna de valor, idem", () => {
-    const r = lerPlanilhaDaTabelaDeValores(planilha(["Code", "Description"], [["1010", "Consultation"]]));
+  it("Structural error: missing value column also invalidates the file", () => {
+    const r = lerPlanilhaDaTabelaDeValores(spreadsheet(["Code", "Description"], [["1010", "Consultation"]]));
     expect("erro" in r && r.erro).toMatch(/The spreadsheet has no value column\./);
   });
 
-  it("recusa com motivo e número de linha, sem parar a leitura", () => {
+  it("Rejects individual rows with reasons and row numbers without stopping reading", () => {
     const r = lerPlanilhaDaTabelaDeValores(
-      planilha(
+      spreadsheet(
         ["codigo", "descricao", "valor de partida", "valor limite"],
         [
           ["1010", "Consultation", "120,00", "180,00"],
@@ -111,13 +111,12 @@ describe("lerPlanilhaDaTabelaDeValores", () => {
       [8, "limite_menor_que_partida"],
       [9, "repetido_na_planilha"],
     ]);
-    // A recusa por repetição aponta onde o código apareceu primeiro.
     expect(r.fora.at(-1)!.detalhe).toBe("already on row 2");
   });
 
-  it("as duas moedas na mesma linha, e o que não veio fica nulo (não zero)", () => {
+  it("Both currencies can coexist; missing values are null, not zero", () => {
     const r = lerPlanilhaDaTabelaDeValores(
-      planilha(
+      spreadsheet(
         ["codigo", "descricao", "valor de partida (R$)", "valor limite (R$)", "valor de partida (US$)", "valor limite (US$)"],
         [["1010", "Consultation", "R$ 120,00", "R$ 180,00", "30,00", "36,00"]],
       ),
@@ -135,9 +134,9 @@ describe("lerPlanilhaDaTabelaDeValores", () => {
     });
   });
 
-  it("coluna desconhecida não derruba a leitura: volta em colunasIgnoradas", () => {
+  it("Unknown columns return in colunasIgnoradas without crashing reading", () => {
     const r = lerPlanilhaDaTabelaDeValores(
-      planilha(
+      spreadsheet(
         ["codigo", "descricao", "valor de partida", "valor limite", "Porte da empresa"],
         [["1010", "Consultation", "120,00", "180,00", "grande"]],
       ),
@@ -148,9 +147,9 @@ describe("lerPlanilhaDaTabelaDeValores", () => {
   });
 });
 
-describe("as recusas da planilha que a rota passa por t() têm espanhol", () => {
+describe("Spreadsheet rejection messages translated by the route have Spanish translations", () => {
   it("keeps the English validation message when passed through the dictionary", () => {
-    const r = lerPlanilhaDaTabelaDeValores(planilha(["Code", "Description"], [["1010", "Consultation"]]));
+    const r = lerPlanilhaDaTabelaDeValores(spreadsheet(["Code", "Description"], [["1010", "Consultation"]]));
     if (!("erro" in r)) throw new Error("Expected the missing value column to be rejected");
     expect(traduzir(r.erro, "en")).toContain("The spreadsheet has no value column.");
   });

@@ -10,21 +10,21 @@ import { PACING_DEFAULTS } from "@/lib/agent-engine/pacing/defaults";
 import { SPINNING_DEFAULTS } from "@/lib/agent-engine/spinning/defaults";
 import { hashNormalized, normalizeCopy } from "@/lib/agent-engine/spinning/engine";
 
-/** O texto de HOJE — o que continua valendo para toda causa que não é a trava. */
-const GENERICO =
+
+const GENERIC =
   "The assistant finished this step without sending a message. Review the next step.";
 
-/** Corpo do passo de IA — longo o bastante para não cair na isenção de copy curta. */
-const CORPO =
+/** AI step body — long enough not to fall under the short-copy exemption. */
+const BODY =
   "Oi, Maria! Passando para confirmar se você consegue vir na consulta de amanhã às 15h.";
 
-type LinhaDoTraco = {
+type RowTraco = {
   vetoed_gate: string | null;
   vetoed_code: string | null;
   trace: unknown;
 };
 
-function pool(traco: LinhaDoTraco | null, statusDoLedger: string[] = []) {
+function pool(traco: RowTraco | null, statusDoLedger: string[] = []) {
   return {
     query: vi.fn(async (sql: string) => {
       if (/from send_ledger/.test(sql))
@@ -35,8 +35,8 @@ function pool(traco: LinhaDoTraco | null, statusDoLedger: string[] = []) {
   };
 }
 
-/** O trace como `persistTrace` grava: um registro por gate, `detail` só no veto que o traz. */
-function traceDoVeto(contagem: number | undefined) {
+
+function traceVeto(count: number | undefined) {
   return [
     { gate: "stop", verdict: "pass" },
     { gate: "pacing", verdict: "pass" },
@@ -44,38 +44,38 @@ function traceDoVeto(contagem: number | undefined) {
       gate: "spinning",
       verdict: "veto",
       code: "mass_identical",
-      ...(contagem === undefined ? {} : { detail: { matchCount: contagem } }),
+      ...(count === undefined ? {} : { detail: { matchCount: count } }),
     },
     { gate: "promise", verdict: "skipped" },
   ];
 }
 
-describe("o motivo do cancelamento nomeia a trava de repetição (#4428)", () => {
-  it("o veto da trava chega ao motivo com a contagem que ele carrega", async () => {
+describe("cancellation reason names retry lock (#4428)", () => {
+  it("the lock veto arrives at the reason with the count it carries", async () => {
     const r = await resultadoDoEnvioDoFollowup(
       pool({
         vetoed_gate: "spinning",
         vetoed_code: "mass_identical",
-        trace: traceDoVeto(3),
+        trace: traceVeto(3),
       }) as never,
       "org",
       "job",
     );
 
     expect(r.kind).toBe("skipped");
-    const motivo = (r as { kind: "skipped"; reason: string }).reason;
-    expect(motivo).toMatch(/The repetition safeguard \(anti-ban\) held this send:/);
-    expect(motivo).toMatch(/3 time\(s\)/);
-    expect(motivo).not.toContain("{n}");
-    expect(motivo).not.toBe(GENERICO);
+    const reason = (r as { kind: "skipped"; reason: string }).reason;
+    expect(reason).toMatch(/The repetition safeguard \(anti-ban\) held this send:/);
+    expect(reason).toMatch(/3 time\(s\)/);
+    expect(reason).not.toContain("{n}");
+    expect(reason).not.toBe(GENERIC);
   });
 });
 
-describe("o veto da trava carrega a contagem no trace (#4428)", () => {
-  /** O contexto mínimo da cadeia real: cópia dos dublês de `preview.test.ts`. */
-  const contexto = (): GateContext => ({
+describe("the lock veto loads the count in the trace (#4428)", () => {
+
+  const context = (): GateContext => ({
     now: new Date("2026-09-07T15:00:00Z"),
-    body: CORPO,
+    body: BODY,
     optedOut: false,
     provider: DEFAULT_CHANNEL_PROVIDER,
     messagingWindow: { lastInboundAt: new Date("2026-09-07T14:00:00Z") },
@@ -86,10 +86,10 @@ describe("o veto da trava carrega a contagem no trace (#4428)", () => {
     },
     spinning: {
       knobs: SPINNING_DEFAULTS,
-      // A 3ª cópia do mesmo texto na janela do número — o caso da issue.
-      window: [CORPO, CORPO, CORPO].map((texto) => ({
-        normalizedText: normalizeCopy(texto),
-        normalizedHash: hashNormalized(normalizeCopy(texto)),
+
+      window: [BODY, BODY, BODY].map((text) => ({
+        normalizedText: normalizeCopy(text),
+        normalizedHash: hashNormalized(normalizeCopy(text)),
       })),
     },
     promise: { table: null },
@@ -101,24 +101,24 @@ describe("o veto da trava carrega a contagem no trace (#4428)", () => {
     openedCaseThisTurn: false,
   });
 
-  it("o gate spinning veta com matchCount no detail — sem ele o motivo não teria o número", () => {
-    const { veto, trace } = evaluateBeforeSend(contexto());
+  it("gate spinning vetoes matchCount in the detail — without it the reason would not have the number", () => {
+    const { veto, trace } = evaluateBeforeSend(context());
 
     expect(veto?.code).toBe("mass_identical");
-    const linha = trace.find((entrada) => entrada.gate === "spinning");
-    expect(linha?.verdict).toBe("veto");
-    expect(linha?.detail?.matchCount).toBe(3);
+    const row = trace.find((entry) => entry.gate === "spinning");
+    expect(row?.verdict).toBe("veto");
+    expect(row?.detail?.matchCount).toBe(3);
   });
 });
 
-describe("as outras causas de cancelamento continuam com o texto de hoje (#4428)", () => {
-  it("sem veto registrado, o motivo é o genérico de sempre", async () => {
+describe("the other reasons for cancellation continue with today's text (#4428)", () => {
+  it("without a registered veto, the reason is the usual generic one", async () => {
     const r = await resultadoDoEnvioDoFollowup(pool(null) as never, "org", "job");
 
-    expect(r).toEqual({ kind: "skipped", reason: GENERICO });
+    expect(r).toEqual({ kind: "skipped", reason: GENERIC });
   });
 
-  it("veto de outra trava não vira motivo de repetição", async () => {
+  it("veto of another lock does not become a reason for repetition", async () => {
     const r = await resultadoDoEnvioDoFollowup(
       pool({
         vetoed_gate: "pacing",
@@ -129,10 +129,10 @@ describe("as outras causas de cancelamento continuam com o texto de hoje (#4428)
       "job",
     );
 
-    expect(r).toEqual({ kind: "skipped", reason: GENERICO });
+    expect(r).toEqual({ kind: "skipped", reason: GENERIC });
   });
 
-  it("linha de ledger vetada mantém o texto do ramo de hoje", async () => {
+  it("vetoed ledger line keeps today's branch text", async () => {
     const r = await resultadoDoEnvioDoFollowup(pool(null, ["vetoed"]) as never, "org", "job");
 
     expect(r).toEqual({
@@ -141,17 +141,17 @@ describe("as outras causas de cancelamento continuam com o texto de hoje (#4428)
     });
   });
 
-  it("veto da trava sem contagem no trace não inventa número", async () => {
+  it("lock veto without counting in trace does not invent number", async () => {
     const r = await resultadoDoEnvioDoFollowup(
       pool({
         vetoed_gate: "spinning",
         vetoed_code: "mass_identical",
-        trace: traceDoVeto(undefined),
+        trace: traceVeto(undefined),
       }) as never,
       "org",
       "job",
     );
 
-    expect(r).toEqual({ kind: "skipped", reason: GENERICO });
+    expect(r).toEqual({ kind: "skipped", reason: GENERIC });
   });
 });

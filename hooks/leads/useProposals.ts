@@ -42,10 +42,6 @@ export function useProposals() {
   });
 }
 
-/**
- * Decide pela MESMA rota que o card do kanban usa
- * (`POST /api/v1/leads/{id}/next-action`), incluindo o `approved_seq`.
- */
 export function useDecidirProposta() {
   const qc = useQueryClient();
 
@@ -66,8 +62,6 @@ export function useDecidirProposta() {
       showApiError(err);
     },
     onSettled: () => {
-      // Invalida a lista E o board: a decisão tira a proposta dos dois lugares,
-      // e deixar um deles velho faria o card mostrar um botão que não existe …
       qc.invalidateQueries({ queryKey: QUERY_KEY });
       qc.invalidateQueries({ queryKey: ["board"] });
     },

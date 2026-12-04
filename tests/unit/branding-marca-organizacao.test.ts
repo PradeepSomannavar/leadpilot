@@ -8,80 +8,80 @@ import {
 import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
 import { camadaDaOrganizacao, resolverMarca } from "@/lib/branding/resolve";
 
-/** A instalação (o revendedor) com marca completa — o andar de baixo dos testes. */
-const INSTALACAO = {
+
+const INSTALLATION = {
   app_name: "Revenda XPTO",
   logo_url: "https://cdn.exemplo.com/revenda.svg",
   accent_hex: "#2563eb",
 };
 
-const AMBIENTE = { APP_NAME: "Do env", APP_ACCENT_HEX: "#123456" };
+const ENVIRONMENT = { APP_NAME: "Do env", APP_ACCENT_HEX: "#123456" };
 
-describe("camadaDaOrganizacao — o que a fábrica declara e o que ela cala", () => {
-  it("sem marca nenhuma, a camada não fala de nada", () => {
+describe("layerOfOrganization — what the factory declares and what it remains silent", () => {
+  it("without any marks, the layer says nothing", () => {
     expect(camadaDaOrganizacao(null)).toEqual({ origem: "organizacao" });
     expect("cor" in camadaDaOrganizacao(null)).toBe(false);
   });
 
-  it("hex vazio devolve camada SEM a chave `cor`", () => {
-    for (const vazio of ["", "   ", null, undefined]) {
-      const camada = camadaDaOrganizacao({ app_name: "Loja da Ana", accent_hex: vazio });
-      expect("cor" in camada, `hex ${JSON.stringify(vazio)} declarou cor`).toBe(false);
-      expect(camada.nome).toBe("Loja da Ana");
+  it("empty hex returns layer WITHOUT the key `cor`", () => {
+    for (const empty of ["", "   ", null, undefined]) {
+      const layer = camadaDaOrganizacao({ app_name: "Loja da Ana", accent_hex: empty });
+      expect("cor" in layer, `hex ${JSON.stringify(empty)} declarou cor`).toBe(false);
+      expect(layer.nome).toBe("Loja da Ana");
     }
   });
 
-  it("declara logo, e `null` continua sendo NEUTRO (não apaga a camada de baixo)", () => {
+  it("declares logo, and `null` continues to be NEUTRAL (does not erase the bottom layer)", () => {
     expect("logoUrl" in camadaDaOrganizacao({ app_name: "Loja da Ana" })).toBe(true);
     expect(camadaDaOrganizacao({ app_name: "Loja da Ana" }).logoUrl).toBeNull();
     expect(camadaDaOrganizacao({ accent_hex: "#b3261e" }).logoUrl).toBeNull();
 
-    // Sem `logo_path`, a instalação continua sendo quem pinta o logo — a
-    // asserção de que `null` desce em vez de apagar.
-    const marca = resolverMarcaDaOrganizacao(
+
+
+    const brand = resolverMarcaDaOrganizacao(
       { branding: { app_name: "Loja da Ana" } },
-      INSTALACAO,
-      AMBIENTE,
+      INSTALLATION,
+      ENVIRONMENT,
     );
-    expect(marca.origens.logoUrl).not.toBe("organizacao");
+    expect(brand.origens.logoUrl).not.toBe("organizacao");
   });
 
-  it("um hex vira envelope da versão de hoje, não a rampa derivada", () => {
-    // O que se grava é ENTRADA. Se algum dia a camada montar a saída, uma
-    // correção no gerador de contraste deixa de alcançar quem já configurou.
-    const camada = camadaDaOrganizacao({ accent_hex: "#B3261E" });
-    expect(camada.cor).toMatchObject({ semente_hex: "#b3261e", papel_da_semente: "accent" });
+  it("a hex becomes an envelope in today's version, not the derived ramp", () => {
+
+
+    const layer = camadaDaOrganizacao({ accent_hex: "#B3261E" });
+    expect(layer.cor).toMatchObject({ semente_hex: "#b3261e", papel_da_semente: "accent" });
   });
 });
 
-describe("precedência entre os três andares", () => {
-  it("a cor da ORGANIZAÇÃO vence a da instalação", () => {
-    const marca = resolverMarcaDaOrganizacao(
+describe("precedence between the three floors", () => {
+  it("the color of the ORGANIZATION wins over that of the installation", () => {
+    const brand = resolverMarcaDaOrganizacao(
       { branding: { accent_hex: "#b3261e" } },
-      INSTALACAO,
-      AMBIENTE,
+      INSTALLATION,
+      ENVIRONMENT,
     );
-    expect(marca.origens.cor).toBe("organizacao");
-    expect(marca.cor?.semente).toBe("#b3261e");
-    // E o resto continua vindo de baixo — precedência é POR CAMPO.
-    expect(marca.name).toBe("Revenda XPTO");
-    expect(marca.logoUrl).toBe("https://cdn.exemplo.com/revenda.svg");
-    expect(marca.origens.logoUrl).toBe("banco");
+    expect(brand.origens.cor).toBe("organizacao");
+    expect(brand.cor?.semente).toBe("#b3261e");
+
+    expect(brand.name).toBe("Revenda XPTO");
+    expect(brand.logoUrl).toBe("https://cdn.exemplo.com/revenda.svg");
+    expect(brand.origens.logoUrl).toBe("banco");
   });
 
-  it("o nome da ORGANIZAÇÃO vence sem arrastar a cor junto", () => {
-    const marca = resolverMarcaDaOrganizacao(
+  it("the name of the ORGANIZATION wins without dragging the color along", () => {
+    const brand = resolverMarcaDaOrganizacao(
       { branding: { app_name: "Loja da Ana" } },
-      INSTALACAO,
-      AMBIENTE,
+      INSTALLATION,
+      ENVIRONMENT,
     );
-    expect(marca.name).toBe("Loja da Ana");
-    expect(marca.origens.nome).toBe("organizacao");
-    expect(marca.origens.cor).toBe("banco");
-    expect(marca.cor?.semente).toBe("#2563eb");
+    expect(brand.name).toBe("Loja da Ana");
+    expect(brand.origens.nome).toBe("organizacao");
+    expect(brand.origens.cor).toBe("banco");
+    expect(brand.cor?.semente).toBe("#2563eb");
   });
 
-  it("organização SEM cor cai na instalação e NÃO emite motivo", () => {
+  it("organization WITHOUT color falls on installation and DOES NOT issue reason", () => {
     for (const settings of [
       {},
       { branding: {} },
@@ -89,63 +89,63 @@ describe("precedência entre os três andares", () => {
       { branding: { app_name: "Loja da Ana", accent_hex: null } },
       { branding: { app_name: "Loja da Ana", accent_hex: "  " } },
     ]) {
-      const marca = resolverMarcaDaOrganizacao(settings, INSTALACAO, AMBIENTE);
-      expect(marca.origens.cor, JSON.stringify(settings)).toBe("banco");
+      const brand = resolverMarcaDaOrganizacao(settings, INSTALLATION, ENVIRONMENT);
+      expect(brand.origens.cor, JSON.stringify(settings)).toBe("banco");
       expect(
-        marca.motivos.filter((m) => m.origem === "organizacao"),
+        brand.motivos.filter((m) => m.origem === "organizacao"),
         `motivo emitido para ${JSON.stringify(settings)}`,
       ).toEqual([]);
     }
   });
 
-  it("organização com hex INVÁLIDO cai na instalação e EMITE motivo", () => {
-    const marca = resolverMarcaDaOrganizacao(
+  it("organization with INVALID hex crashes on installation and ISSUES reason", () => {
+    const brand = resolverMarcaDaOrganizacao(
       { branding: { accent_hex: "vermelho" } },
-      INSTALACAO,
-      AMBIENTE,
+      INSTALLATION,
+      ENVIRONMENT,
     );
-    expect(marca.origens.cor).toBe("banco");
-    expect(marca.cor?.semente).toBe("#2563eb");
-    const daOrg = marca.motivos.filter((m) => m.origem === "organizacao");
-    expect(daOrg.map((m) => m.codigo)).toEqual(["semente_invalida"]);
-    // E o diagnóstico não carrega identidade: nenhum hex de ninguém no texto.
-    for (const m of daOrg) expect(m.detalhe).not.toContain("#2563eb");
+    expect(brand.origens.cor).toBe("banco");
+    expect(brand.cor?.semente).toBe("#2563eb");
+    const ofOrg = brand.motivos.filter((m) => m.origem === "organizacao");
+    expect(ofOrg.map((m) => m.codigo)).toEqual(["semente_invalida"]);
+
+    for (const m of ofOrg) expect(m.detalhe).not.toContain("#2563eb");
   });
 
-  it("sem organização e sem instalação, sobra o `.env` — a pilha inteira desce", () => {
-    const marca = resolverMarcaDaOrganizacao(null, null, AMBIENTE);
-    expect(marca.origens).toEqual({ nome: "env", logoUrl: "padrao", cor: "env" });
-    expect(marca.cor?.semente).toBe("#123456");
+  it("without organization and without installation, you are left with `.env` — the entire stack goes down", () => {
+    const brand = resolverMarcaDaOrganizacao(null, null, ENVIRONMENT);
+    expect(brand.origens).toEqual({ nome: "env", logoUrl: "padrao", cor: "env" });
+    expect(brand.cor?.semente).toBe("#123456");
   });
 
-  it("com os TRÊS andares falando ao mesmo tempo, a ordem é org > instalação > env", () => {
-    const tudo = resolverMarcaDaOrganizacao(
+  it("with the THREE floors speaking at the same time, the order is org > installation > env", () => {
+    const everything = resolverMarcaDaOrganizacao(
       { branding: { app_name: "Loja da Ana", accent_hex: "#b3261e" } },
-      INSTALACAO,
-      AMBIENTE,
+      INSTALLATION,
+      ENVIRONMENT,
     );
-    expect(tudo.origens).toEqual({ nome: "organizacao", logoUrl: "banco", cor: "organizacao" });
-    expect(tudo.name).toBe("Loja da Ana");
-    expect(tudo.cor?.semente).toBe("#b3261e");
+    expect(everything.origens).toEqual({ nome: "organizacao", logoUrl: "banco", cor: "organizacao" });
+    expect(everything.name).toBe("Loja da Ana");
+    expect(everything.cor?.semente).toBe("#b3261e");
 
-    // Tirando o andar de cima, quem assume é o do meio — e não o de baixo.
-    const semOrg = resolverMarcaDaOrganizacao(null, INSTALACAO, AMBIENTE);
-    expect(semOrg.origens).toEqual({ nome: "banco", logoUrl: "banco", cor: "banco" });
-    expect(semOrg.cor?.semente).toBe("#2563eb");
+
+    const withoutOrg = resolverMarcaDaOrganizacao(null, INSTALLATION, ENVIRONMENT);
+    expect(withoutOrg.origens).toEqual({ nome: "banco", logoUrl: "banco", cor: "banco" });
+    expect(withoutOrg.cor?.semente).toBe("#2563eb");
   });
 });
 
-describe("ler `settings.branding` sem confiar em nada", () => {
-  it("jsonb que não é objeto vira `null`, sem lançar", () => {
+describe("read `settings.branding` without trusting anything", () => {
+  it("jsonb that is not an object becomes `null`, without launching", () => {
     for (const lixo of [null, undefined, 42, "texto", [1, 2], { branding: 42 }, { branding: "azul" }, { branding: [1] }]) {
       expect(() => marcaDaOrganizacaoDeSettings(lixo)).not.toThrow();
       expect(marcaDaOrganizacaoDeSettings(lixo), JSON.stringify(lixo) ?? "undefined").toBeNull();
     }
   });
 
-  it("campo de tipo errado vira `null`, não desce para a derivação", () => {
-    // Um `accent_hex` numérico produziria um `envelope_malformado` apontando para
-    // o campo errado no diagnóstico — o admin procuraria o defeito no lugar errado.
+  it("wrong type field becomes `null`, does not go down to the derivation", () => {
+
+
     expect(
       marcaDaOrganizacaoDeSettings({
         branding: { app_name: 7, accent_hex: { a: 1 }, logo_path: ["x"] },
@@ -153,9 +153,9 @@ describe("ler `settings.branding` sem confiar em nada", () => {
     ).toEqual({ app_name: null, accent_hex: null, logo_path: null });
   });
 
-  it("lê os dois campos e ignora o que não conhece", () => {
-    // Chave desconhecida é código velho lendo dado novo — o estado NORMAL de um
-    // rollback do kit, não a exceção.
+  it("reads both fields and ignores what you don't know", () => {
+
+
     expect(
       marcaDaOrganizacaoDeSettings({
         visibility_mode: "own",
@@ -175,48 +175,48 @@ describe("ler `settings.branding` sem confiar em nada", () => {
   });
 });
 
-describe("o teto do cache de derivação", () => {
-  /** Régua PRÓPRIA: o `WeakMap` é chaveado por identidade, então nada vaza para o produto. */
-  const reguaIsolada = () => ({ ...REGUA_DO_PRODUTO });
+describe("the bypass cache ceiling", () => {
 
-  const hexDe = (i: number) => `#${(0x110000 + i * 7).toString(16).padStart(6, "0").slice(-6)}`;
+  const ruleIsolated = () => ({ ...REGUA_DO_PRODUTO });
 
-  const derivadaDe = (hex: string, regua: typeof REGUA_DO_PRODUTO) =>
-    resolverMarca([camadaDaOrganizacao({ accent_hex: hex })], regua).cor?.derivada;
+  const hexOf = (i: number) => `#${(0x110000 + i * 7).toString(16).padStart(6, "0").slice(-6)}`;
 
-  it("a mesma semente reusa o objeto derivado — guarda de vacuidade do teto", () => {
-    // Sem esta, o caso abaixo passaria com o cache DESLIGADO: dois objetos
-    // diferentes é exatamente o que "não tem cache" também produz.
-    const regua = reguaIsolada();
-    expect(derivadaDe("#14b8a6", regua)).toBe(derivadaDe("#14b8a6", regua));
+  const derivadaOf = (hex: string, rule: typeof REGUA_DO_PRODUTO) =>
+    resolverMarca([camadaDaOrganizacao({ accent_hex: hex })], rule).cor?.derivada;
+
+  it("the same seed reuses the derived object — ceiling void guard", () => {
+
+
+    const rule = ruleIsolated();
+    expect(derivadaOf("#14b8a6", rule)).toBe(derivadaOf("#14b8a6", rule));
   });
 
-  it("a semente mais ANTIGA cai fora quando o teto estoura", () => {
-    const regua = reguaIsolada();
-    const primeira = derivadaDe("#010101", regua);
-    expect(primeira).toBeDefined();
+  it("the OLDEST seed falls out when the ceiling bursts", () => {
+    const rule = ruleIsolated();
+    const first = derivadaOf("#010101", rule);
+    expect(first).toBeDefined();
 
-    // 64 sementes distintas DEPOIS da primeira: a inserção de número 65 é a que
-    // ultrapassa o teto e despeja a mais antiga, que é a primeira.
+
+
     const sementes = new Set<string>();
     for (let i = 0; sementes.size < 64; i++) {
-      const hex = hexDe(i);
+      const hex = hexOf(i);
       if (hex === "#010101") continue;
       sementes.add(hex);
-      derivadaDe(hex, regua);
+      derivadaOf(hex, rule);
     }
 
-    const depois = derivadaDe("#010101", regua);
-    expect(depois, "a primeira semente sobreviveu ao teto — o `Map` não poda").not.toBe(primeira);
-    // E o que volta é a derivação certa, não uma cópia velha ou um objeto vazio:
-    // um teto que corrompesse o valor seria pior que teto nenhum.
-    expect(depois).toEqual(derivarMarca("#010101", regua));
+    const after = derivadaOf("#010101", rule);
+    expect(after, "a primeira semente sobreviveu ao teto — o `Map` não poda").not.toBe(first);
+
+
+    expect(after).toEqual(derivarMarca("#010101", rule));
   });
 
-  it("a semente mais RECENTE continua no cache depois do despejo", () => {
-    const regua = reguaIsolada();
-    for (let i = 0; i < 64; i++) derivadaDe(hexDe(i), regua);
-    const recente = derivadaDe("#fedcba", regua);
-    expect(derivadaDe("#fedcba", regua)).toBe(recente);
+  it("the most RECENT seed remains in the cache after eviction", () => {
+    const rule = ruleIsolated();
+    for (let i = 0; i < 64; i++) derivadaOf(hexOf(i), rule);
+    const recent = derivadaOf("#fedcba", rule);
+    expect(derivadaOf("#fedcba", rule)).toBe(recent);
   });
 });

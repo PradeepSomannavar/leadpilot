@@ -1,6 +1,6 @@
-/** OS PONTOS DO SISTEMA QUE USAM IA — a lista única. */
 
-/** O papel que o ponto cumpre — é como a tela agrupa, para quem não é engenheiro. */
+
+
 export type PapelDeIa =
   | "atender"
   | "entender"
@@ -36,45 +36,39 @@ export const PAPEIS: Record<PapelDeIa, { rotulo: string; explicacao: string }> =
   },
 };
 
-/** O que o modelo escolhido precisa saber fazer. Campo ausente = não exige. */
+
 export interface CapacidadeExigida {
-  /** Chamar ferramentas. Sem isso o ponto não cria lead nem move o funil. */
+
   tools?: boolean;
-  /** Ler imagem. */
+
   imagem?: boolean;
-  /** Transcrever áudio. */
+
   audio?: boolean;
-  /** É embedding, e o vetor precisa ter exatamente esta dimensão. */
+
   embeddingDims?: number;
 }
 
-/** Onde o ponto grava telemetria hoje. `nenhum` é dívida — ver Frente 2. */
+
 export type DestinoDeTelemetria =
   | "llm_calls"
   | "ai_agent_runs"
   | "nenhum";
 
 export interface PontoDeIa {
-  /** Casa com o `purpose` passado ao seam, ou com o id do ponto fora dele. */
+
   id: string;
-  /** Nome curto na tela. */
+
   rotulo: string;
-  /** O que faz, para quem não é engenheiro. */
+
   oQueFaz: string;
   papel: PapelDeIa;
   exige: CapacidadeExigida;
-  /** Arquivo que emite a chamada — auditável pelo teste de completude. */
+
   emissor: string;
-  /**
-   * O que o USUÁRIO vê quando este ponto falha. É a coluna que faz a tela de
-   * execuções responder "por que falhou" a quem não lê mensagem de erro …
-   */
+
   sintomaDeFalha: string;
-  /**
-   * Ponto que NÃO aceita troca de modelo, com a razão por escrito. A tela
-   * mostra o cadeado junto da razão:
-   */
-  /** Ponto que o produto resolve sozinho — a escolha do painel não se aplica. */
+
+
   fixo?: {
     razao: string;
     usa?: { provider: string; modelId: string };
@@ -82,21 +76,15 @@ export interface PontoDeIa {
     opcoes?: readonly { provider: string; modelId: string; rotulo: string }[];
   };
   registraEm: DestinoDeTelemetria;
-  /**
-   * O ponto sabe ser decidido pelo Jev (`lib/ai/decisao/`), que devolve decisão
-   * tipada em vez de texto.
-   */
+
   decisaoRapida?: {
     primitiva: "score" | "choice" | "noul";
-    /** O que o Jev faz neste ponto, para quem não é engenheiro. Vai à tela. */
+
     oQueOJevFaz: string;
   };
 }
 
-/**
- * Ids dos dois pontos que gravam em `llm_calls` FORA do seam, por insert direto
- * do worker de mídia — constante, para o `purpose` gravado e o id daqui não …
- */
+
 export const PONTO_TRANSCRICAO_DE_AUDIO = "transcricao_de_audio";
 export const PONTO_VISAO_DE_IMAGEM = "visao_de_imagem";
 
@@ -111,7 +99,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     sintomaDeFalha: "The test or suggestion can't prepare the response for review.",
     registraEm: "llm_calls",
   },
-  // ─────────────────────────── Atender o cliente ───────────────────────────
+
   {
     id: "agent_turn",
     rotulo: "Respond to the client",
@@ -125,7 +113,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     registraEm: "llm_calls",
   },
   {
-    // ═══ POR QUE O FOLLOW-UP TEM PONTO PRÓPRIO, separado de `agent_turn` ═══
+
     id: "followup_turn",
     rotulo: "Write the follow-up",
     oQueFaz:
@@ -155,8 +143,8 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     oQueFaz:
       "Writes the first message to whoever just filled out a form, using the fields the person answered and the guidance you gave in the automation.",
     papel: "atender",
-    // Sem tools: o texto vem e quem envia é a automação, com janela de horário
-    // e opt-out. Dar `send_message` ao modelo faria dele o remetente.
+
+
     exige: {},
     emissor: "lib/agent-engine/agent/abordagem-de-formulario.ts",
     sintomaDeFalha:
@@ -234,7 +222,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     registraEm: "llm_calls",
   },
 
-  // ────────────────────────── Entender a conversa ──────────────────────────
+
   {
     id: "intent_router",
     rotulo: "Choose which agent handles it",
@@ -270,8 +258,8 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     oQueFaz:
       "Answers the questions of whoever will decide a case: reads the case, what the team has already decided, and the conversation with the client, and explains in English. It never talks to the client or touches the case.",
     papel: "entender",
-    // `exige: {}` porque o ponto roda SEM FERRAMENTA NENHUMA: o servidor monta o
-    // contexto inteiro antes de chamar o modelo.
+
+
     exige: {},
     emissor: "lib/agent-engine/agent/conversa-do-caso.ts",
     sintomaDeFalha:
@@ -298,8 +286,8 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
   {
     id: "followup_classify",
     rotulo: "Read the follow-up reply",
-    // As saídas são as que a empresa criou no passo "Classificar (IA)", não uma
-    // lista fixa:
+
+
     oQueFaz:
       "Reads the client's reply to the follow-up message and says which of the outputs you created in the flow it fits — the flow continues through that output.",
     papel: "entender",
@@ -351,7 +339,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     registraEm: "llm_calls",
   },
 
-  // ────────────────────────── Proteger a operação ──────────────────────────
+
   {
     id: "jailbreak_detect",
     rotulo: "Block manipulation attempts",
@@ -383,8 +371,8 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
   },
 
   {
-    // A conferência de fato (#2231): o ponto é dela (o Jev responde por aqui, e
-    // a credencial é a que resolve), não uma IA de sempre reservada — quem …
+
+
     id: "afirmacao_de_fato",
     rotulo: "Check factual claims in the reply",
     oQueFaz:
@@ -402,7 +390,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     },
   },
 
-  // ─────────────────────────── Lembrar e buscar ────────────────────────────
+
   {
     id: "compaction",
     rotulo: "Summarize the long conversation",
@@ -453,8 +441,8 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     },
     sintomaDeFalha:
       "You upload a document and it never becomes ready to use; the agent responds without knowing your material.",
-    // `nenhum`, e não `llm_calls`: `lib/ai/embed.ts` não chama `logInvocation`
-    // nem passa pelo seam — não há uma linha de telemetria para este ponto em …
+
+
     registraEm: "nenhum",
   },
   {
@@ -474,7 +462,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     registraEm: "nenhum",
   },
 
-  // ───────────────────────────── Ver e ouvir ───────────────────────────────
+
   {
     id: "transcricao_de_audio",
     rotulo: "Listen to the client's audio",
@@ -485,11 +473,11 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     fixo: {
       razao:
         "This point has no model chosen in the panel: whoever listens to the audio is the transcription ladder, and it decides on each voice note. First this installation's service (TRANSCRIPTION_API_KEY); without it, the OpenAI key with the usual transcription model (whisper-1, or whatever TRANSCRIPTION_MODEL sets); if the organization's conversation provider is OpenRouter, OpenRouter itself transcribes with the same key; and when there's no OpenAI key at all, the organization's conversation model — as long as it declares audio capability, which is how an organization with only Gemini transcribes. Without any of the four, the audio doesn't become text, and the reason appears here. That's why pinning a provider here would erase the next steps. The only choice is to use ElevenLabs (Scribe) before all of them, with the organization's ElevenLabs key; without that key, the order above applies.",
-      // ⚠️ POR QUE NÃO HÁ MAIS um par fixo (provider "openai" + "whisper-1")
-      // neste ponto (#2190):
+
+
       escada: "transcricao",
-      // O menu é a única escolha que a escada aceita de fora: o ElevenLabs
-      // (Scribe) é o degrau 0 dela, e só vale quando escolhido aqui — ter a …
+
+
       opcoes: [
         { provider: "openai", modelId: "whisper-1", rotulo: "Automatic" },
         { provider: "elevenlabs", modelId: "scribe_v1", rotulo: "ElevenLabs (Scribe)" },
@@ -529,7 +517,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     registraEm: "llm_calls",
   },
 
-  // ────────────────────────── Melhorar e testar ────────────────────────────
+
   {
     id: "flywheel_judge",
     rotulo: "Evaluate its own conversations",
@@ -600,25 +588,22 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
   },
 ] as const;
 
-/** Índice por id, para quem resolve um binding. */
+
 export const PONTO_POR_ID: ReadonlyMap<string, PontoDeIa> = new Map(
   PONTOS_DE_IA.map((p) => [p.id, p]),
 );
 
-/**
- * Os pontos agrupados como a tela mostra. A ordem dentro de cada papel é a de
- * declaração, que já está escrita na ordem em que o operador pensa (o que o …
- */
+
 export function pontosPorPapel(): Record<PapelDeIa, PontoDeIa[]> {
-  const vazio = Object.fromEntries(
+  const empty = Object.fromEntries(
     Object.keys(PAPEIS).map((k) => [k, [] as PontoDeIa[]]),
   ) as Record<PapelDeIa, PontoDeIa[]>;
 
-  for (const ponto of PONTOS_DE_IA) vazio[ponto.papel].push(ponto);
-  return vazio;
+  for (const point of PONTOS_DE_IA) empty[point.papel].push(point);
+  return empty;
 }
 
-/** Os pontos que aceitam troca de modelo — os únicos que a tela deixa editar. */
+
 export function pontosConfiguraveis(): PontoDeIa[] {
   return PONTOS_DE_IA.filter((p) => p.fixo === undefined);
 }

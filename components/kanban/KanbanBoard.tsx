@@ -33,27 +33,12 @@ interface KanbanBoardProps {
   leads?: Lead[];
   pipeline?: Pipeline;
   selectedIds?: string[];
-  /** Ids que chegaram por evento remoto, quando o board recebe os dados de fora. */
   pulses?: Map<string, number>;
   onSelectionChange?: (ids: string[]) => void;
-  /** Lead a abrir já na montagem (deep link `?lead=` — ver o dossiê abaixo). */
   leadInicial?: string | null;
-  /**
-   * O ENDEREÇO DA PÁGINA INTEIRA (#4151) — montado pela página do funil, que é
-   * quem tem `pathname`/`searchParams` na mão e sabe qual filtro está na URL. …
-   */
   hrefDoNegocio?: (leadId: string) => string;
-  /**
-   * `manager`+ pode renomear a etapa direto no cabeçalho da coluna — mesmo
-   * corte de papel da rota (`PATCH .../stages/:stageId`, `requireRole("manager")`). …
-   */
   podeRenomearEtapa?: boolean;
-  /** Densidade compacta dos cards (issue #3461, item 2), escolhida na página. */
   denso?: boolean;
-  /**
-   * Quadro de funil ARQUIVADO (#1298): abre para OLHAR, e nada aqui grava —
-   * sem arrastar card, sem menu de ações, sem seleção em lote e sem dossiê. …
-   */
   somenteLeitura?: boolean;
 }
 
@@ -64,8 +49,6 @@ function groupLeadsByStage(stages: Stage[], leads: Lead[]): Map<string, Lead[]> 
     const bucket = map.get(lead.stage_id);
     if (bucket) bucket.push(lead);
   }
-  // A rota já devolve `position_in_stage, id` — este sort repete a MESMA régua
-  // (com o desempate por `id`) para a tela não depender da ordem de chegada …
   for (const list of map.values()) {
     list.sort(compararNaEtapa);
   }
@@ -98,46 +81,38 @@ export function KanbanBoard({
   selectedIds,
   pulses: pulsesProp,
   onSelectionChange,
-  leadInicial,
-  hrefDoNegocio,
-  podeRenomearEtapa = false,
-  denso = false,
-  somenteLeitura = false,
+  leadInicial: leadInitial,
+  hrefDoNegocio: hrefOfDeal,
+  podeRenomearEtapa: canRenameStage = false,
+  denso: dense = false,
+  somenteLeitura: onlyRead = false,
 }: KanbanBoardProps) {
   const t = useT();
   const useExternal = stagesProp !== undefined && leadsProp !== undefined;
   const queryResult = useBoard(useExternal ? null : pipelineId);
-  // O funil INTEIRO, sem o filtro da página: com `leads` vindo de fora esse
-  // `data.leads` é a lista já filtrada, e é do cache `chaveDoQuadro(pipelineId)` …
   const qc = useQueryClient();
   const renameStage = useRenameStage(pipelineId);
-  // A RECUSA DE CAMPOS ABRE DIÁLOGO, não toast (issue #1536): o 422 traz em
-  // `details.faltando` o que falta, o diálogo coleta, e o reenvio leva os …
-  const [recusaDeCampos, setRecusaDeCampos] = useState<RecusaDeCampos | null>(null);
-  const [retomada, setRetomada] = useState<RetomadaPendente | null>(null);
-  const [perdaPendente, setPerdaPendente] = useState<MoveArgs | null>(null);
+  const [rejectionOfFields, setRejectionOfFields] = useState<RecusaDeCampos | null>(null);
+  const [resumption, setResumption] = useState<RetomadaPendente | null>(null);
+  const [lossPending, setLossPending] = useState<MoveArgs | null>(null);
   const moveCard = useMoveCard(pipelineId, {
-    onCamposFaltando: setRecusaDeCampos,
-    onRetomada: setRetomada,
+    onCamposFaltando: setRejectionOfFields,
+    onRetomada: setResumption,
   });
   const { data: members } = useAssignableMembers(true);
   const ownerNames = useMemo(
     () => new Map((members ?? []).map((m) => [m.user_id, m.full_name])),
     [members],
   );
-  // Esfriando vem do MESMO radar que alimenta /app/radar — o board não
-  // reclassifica nada (contrato §3.3). `em_voo` fica de fora:
   const { data: atRisk } = useAtRiskLeads();
-  // As propostas vivas vêm da MESMA forma que o risco: uma lista por org, que o
-  // card consome sem saber de onde veio. Ver o cabeçalho da rota.
-  const { data: propostasVivas } = useReactivations();
+  const { data: proposalsLiveItems } = useReactivations();
   const reactivations = useMemo(() => {
     const m = new Map<string, { proposalId: string; expiresAt: string }>();
-    for (const p of propostasVivas ?? []) {
+    for (const p of proposalsLiveItems ?? []) {
       m.set(p.lead_id, { proposalId: p.proposal_id, expiresAt: p.expires_at });
     }
     return m;
-  }, [propostasVivas]);
+  }, [proposalsLiveItems]);
   const coolingIds = useMemo(() => {
     const ids = new Set<string>();
     for (const item of atRisk?.items ?? []) {
@@ -146,16 +121,12 @@ export function KanbanBoard({
     }
     return ids;
   }, [atRisk, pipelineId]);
-  // A tag canônica do pipeline é a ÚNICA que fica no card (como ponto de 6px);
-  // as outras saem para o hover. Já existe em settings — não inventa campo.
   const canonicalTags = useMemo(() => {
     const raw = (pipelineProp ?? queryResult.data?.pipeline)?.settings?.canonical_tags;
     return Array.isArray(raw) ? raw.filter((t): t is string => typeof t === "string") : [];
   }, [pipelineProp, queryResult.data?.pipeline]);
 
-  // O dossiê é do BOARD e não da página: ele precisa do lead inteiro e do nome
-  // do estágio, que só existem aqui depois do agrupamento.
-  const [dossieId, setDossieId] = useState<string | null>(leadInicial ?? null);
+  const [dossierId, setDossierId] = useState<string | null>(leadInitial ?? null);
   const [internalSelected, setInternalSelected] = useState<Set<string>>(new Set());
   const selectedLeadIds = useMemo(
     () => (selectedIds ? new Set(selectedIds) : internalSelected),
@@ -170,8 +141,7 @@ export function KanbanBoard({
       }
     : queryResult.data;
 
-  /** As colunas do quadro, na ordem do funil (#3874). */
-  const etapasDoQuadro = useMemo(
+  const stagesOfBoard = useMemo(
     () => ordenarEtapasDoFunil(data?.stages ?? []).filter((e) => !e.is_archived),
     [data?.stages],
   );
@@ -179,26 +149,22 @@ export function KanbanBoard({
   const isError = useExternal ? false : queryResult.isError;
   const error = useExternal ? null : queryResult.error;
 
-  // Funil arquivado (#1298): o deep link `?lead=` também não abre o dossiê —
-  // ele tem ações de escrita, e o quadro em leitura não as oferece.
-  const leadDoDossie =
-    dossieId && !somenteLeitura
-      ? (data?.leads.find((l) => l.id === dossieId) ?? null)
+  const leadOfDossier =
+    dossierId && !onlyRead
+      ? (data?.leads.find((l) => l.id === dossierId) ?? null)
       : null;
 
   const grouped = useMemo(() => {
     if (!data) return null;
-    return groupLeadsByStage(etapasDoQuadro, data.leads);
-  }, [data, etapasDoQuadro]);
+    return groupLeadsByStage(stagesOfBoard, data.leads);
+  }, [data, stagesOfBoard]);
 
-  // Um conjunto por vez, e não um card por vez: o board recebe o resultado do
-  // gesto já resolvido pela coluna (um card, um intervalo, a etapa inteira).
   const handleSelectMany = useCallback(
-    (leadIds: string[], marcar: boolean) => {
+    (leadIds: string[], mark: boolean) => {
       const apply = (prev: Set<string>): Set<string> => {
         const next = new Set(prev);
         for (const id of leadIds) {
-          if (marcar) next.add(id);
+          if (mark) next.add(id);
           else next.delete(id);
         }
         return next;
@@ -212,18 +178,14 @@ export function KanbanBoard({
     [onSelectionChange, selectedLeadIds],
   );
 
-  // Arrastar e "Mover para…" passam por aqui. A etapa de perda sem motivo abre a
-  // janela do motivo ANTES do move, com a mesma regra que a rota aplica:
-  const moverPara = useCallback(
+  const moveTo = useCallback(
     (args: MoveArgs) => {
-      const etapa = data?.stages.find((s) => s.id === args.stageId);
+      const stageLocal = data?.stages.find((s) => s.id === args.stageId);
       const lead = data?.leads.find((l) => l.id === args.leadId);
-      // O motivo na linha só vale para o card que JÁ está perdido (reordenar na
-      // coluna de perda).
-      const motivoAtual =
+      const reasonCurrent =
         lead && (lead.status === "lost" || lead.stage_id === args.stageId) ? lead.lost_reason : null;
-      if (!decideMotivoDaPerda({ etapaDeDestino: etapa, motivoAtual }).ok) {
-        setPerdaPendente(args);
+      if (!decideMotivoDaPerda({ etapaDeDestino: stageLocal, motivoAtual: reasonCurrent }).ok) {
+        setLossPending(args);
         return;
       }
       moveCard.mutate(args);
@@ -231,27 +193,24 @@ export function KanbanBoard({
     [data, moveCard],
   );
 
-  // O menu não tem ponto de soltura. Quem CHEGA a outra etapa entra no TOPO,
-  // a mesma regra do `moveLeadHandler` sem posição (#3461);
-  const aoMoverPelaLista = useCallback(
+  const onMoveByList = useCallback(
     (lead: Lead, stageId: string) => {
-      const funil = qc.getQueryData<BoardData>(chaveDoQuadro(pipelineId))?.leads ?? data?.leads ?? [];
-      const etapa = funil.filter((l) => l.stage_id === stageId);
-      moverPara({
+      const pipelineLocal = qc.getQueryData<BoardData>(chaveDoQuadro(pipelineId))?.leads ?? data?.leads ?? [];
+      const stageLocal2 = pipelineLocal.filter((l) => l.stage_id === stageId);
+      moveTo({
         leadId: lead.id,
         stageId,
         positionInStage:
-          stageId === lead.stage_id ? posicaoNoFimDaEtapa(etapa, lead.id) : posicaoNoTopoDaEtapa(etapa, lead.id),
+          stageId === lead.stage_id ? posicaoNoFimDaEtapa(stageLocal2, lead.id) : posicaoNoTopoDaEtapa(stageLocal2, lead.id),
         expectedUpdatedAt: lead.updated_at,
       });
     },
-    [qc, pipelineId, data, moverPara],
+    [qc, pipelineId, data, moveTo],
   );
 
   const handleDragEnd = useCallback(
     (result: DropResult) => {
-      // Funil arquivado é leitura: soltar um card não move nada (#1298).
-      if (somenteLeitura) return;
+      if (onlyRead) return;
       if (!data || !grouped) return;
       const { source, destination, draggableId } = result;
       if (!destination) return;
@@ -271,16 +230,14 @@ export function KanbanBoard({
       );
 
       const before = destination.index > 0 ? destList[destination.index - 1] : null;
-      // `destList` sai do `grouped`, que a página já FILTROU. O de cima fica
-      // sendo o vizinho visível — foi o que o operador escolheu ao soltar;
-      const etapaInteira =
+      const stageWhole =
         qc
           .getQueryData<BoardData>(chaveDoQuadro(pipelineId))
           ?.leads.filter((l) => l.stage_id === destStageId) ?? null;
       const after = proximoNaEtapaInteira(
         before ?? null,
         destList[destination.index] ?? null,
-        etapaInteira,
+        stageWhole,
         draggableId,
       );
 
@@ -294,14 +251,14 @@ export function KanbanBoard({
         return;
       }
 
-      moverPara({
+      moveTo({
         leadId: lead.id,
         stageId: destStageId,
         positionInStage: newPosition,
         expectedUpdatedAt: lead.updated_at,
       });
     },
-    [data, grouped, moverPara, qc, pipelineId, somenteLeitura],
+    [data, grouped, moveTo, qc, pipelineId, onlyRead],
   );
 
   if (isLoading) {
@@ -321,7 +278,7 @@ export function KanbanBoard({
     return null;
   }
 
-  if (etapasDoQuadro.length === 0) {
+  if (stagesOfBoard.length === 0) {
     return (
       <Card className="m-4 p-6 text-sm text-text-muted">
         {t("No deals in this pipeline yet.")}
@@ -331,40 +288,15 @@ export function KanbanBoard({
 
   return (
     <DragDropContext onDragEnd={handleDragEnd}>
-      {/* UM contêiner de rolagem só, nos dois eixos. Rolar cada coluna por
-          conta própria seria o desenho "Trello", mas o @hello-pangea/dnd não
-          suporta Droppable rolável dentro de outro contêiner rolável ("nested
-          scroll containers are currently not supported") — o arraste perderia
-          a rolagem automática. Com o quadro como único pai rolável, o arraste
-          continua inteiro, e o cabeçalho de cada etapa fica preso em cima
-          (`sticky` em StageColumn). `items-start` no quadro + a faixa de dentro
-          com `min-h-full`/`items-stretch`: a coluna curta ocupa a altura toda
-          — inclusive depois de rolar além da tela (#3030) — e a comprida
-          cresce com os cards, com o fundo acompanhando.
-          Sem padding no ALTO, e é de propósito: o `sticky` prende o cabeçalho
-          na borda do conteúdo do contêiner, então um `pt-4` deixava uma faixa
-          de 16px acima dele por onde os cards apareciam rolando (medido no e2e
-          "o quadro cabe na tela"). O respiro até os filtros vem do `gap-4` da
-          página. */}
       <div
         className="flex min-h-0 flex-1 items-start gap-3 overflow-auto px-4 pb-4"
         data-quadro-do-funil
       >
-        {/* A FAIXA entre o rolo e as colunas (#3030). O contêiner de fora é o
-            único que rola; esta faixa é quem dá altura às colunas. Com o
-            `min-h-full` da coluna medido contra a ALTURA VISÍVEL do quadro, a
-            coluna vazia parava onde a tela terminava — e a área de soltar card
-            com ela. Aqui a faixa tem `min-h-full` (nunca menos que a tela) e
-            `items-stretch` (a mais comprida manda): todas as colunas ficam com
-            a altura da mais comprida, e `w-max` mantém a largura do quadro.
-            Não é um contêiner rolável novo — o de fora continua sendo o único —
-            então o `@hello-pangea/dnd` segue com a rolagem automática do
-            arraste (Droppable dentro de outro rolável ele não suporta). */}
         <div
           className="flex min-h-full w-max items-stretch gap-3"
           data-faixa-das-etapas
         >
-          {etapasDoQuadro.map((stage) => (
+          {stagesOfBoard.map((stage) => (
             <StageColumn
               key={stage.id}
               stage={stage}
@@ -377,48 +309,46 @@ export function KanbanBoard({
               canonicalTags={canonicalTags}
               selectedLeadIds={selectedLeadIds}
               onSelectMany={handleSelectMany}
-              onOpen={setDossieId}
-              etapas={etapasDoQuadro}
-              onMoverPara={aoMoverPelaLista}
-              podeRenomear={podeRenomearEtapa}
-              onRenomear={(nome) => renameStage.mutate({ stageId: stage.id, name: nome })}
-              denso={denso}
-              somenteLeitura={somenteLeitura}
+              onOpen={setDossierId}
+              etapas={stagesOfBoard}
+              onMoverPara={onMoveByList}
+              podeRenomear={canRenameStage}
+              onRenomear={(nameLocal) => renameStage.mutate({ stageId: stage.id, name: nameLocal })}
+              denso={dense}
+              somenteLeitura={onlyRead}
             />
           ))}
         </div>
       </div>
-      {leadDoDossie && (
+      {leadOfDossier && (
         <LeadDossier
           open
-          onOpenChange={(v: boolean) => !v && setDossieId(null)}
-          lead={leadDoDossie}
+          onOpenChange={(v: boolean) => !v && setDossierId(null)}
+          lead={leadOfDossier}
           pipelineId={pipelineId}
-          expandirHref={hrefDoNegocio?.(leadDoDossie.id)}
+          expandirHref={hrefOfDeal?.(leadOfDossier.id)}
           fieldDefs={camposPorEscopo(camposDoFunil(data.pipeline.settings ?? null), "negocio")}
           stageName={
-            etapasDoQuadro.find((s) => s.id === leadDoDossie.stage_id)?.name ?? "—"
+            stagesOfBoard.find((s) => s.id === leadOfDossier.stage_id)?.name ?? "—"
           }
           ownerNames={ownerNames}
-          etapas={etapasDoQuadro}
-          onMudarEtapa={(stageId) => aoMoverPelaLista(leadDoDossie, stageId)}
-          // Os atalhos do card (#3487) saem do `settings` do funil que este
-          // quadro já carregou — nenhuma chamada nova.
+          etapas={stagesOfBoard}
+          onMudarEtapa={(stageId) => onMoveByList(leadOfDossier, stageId)}
           atalhos={atalhosDoFunil(data.pipeline.settings ?? null)}
         />
       )}
 
       <CamposObrigatoriosDialog
-        open={recusaDeCampos !== null}
-        onOpenChange={(aberto) => {
-          if (!aberto) setRecusaDeCampos(null);
+        open={rejectionOfFields !== null}
+        onOpenChange={(openLocal) => {
+          if (!openLocal) setRejectionOfFields(null);
         }}
-        recusa={recusaDeCampos}
+        recusa={rejectionOfFields}
         isPending={moveCard.isPending}
         onConfirmar={({ customFields, wonReason }) => {
-          if (!recusaDeCampos) return;
-          const { args } = recusaDeCampos;
-          setRecusaDeCampos(null);
+          if (!rejectionOfFields) return;
+          const { args } = rejectionOfFields;
+          setRejectionOfFields(null);
           moveCard.mutate({
             ...args,
             customFields,
@@ -426,28 +356,26 @@ export function KanbanBoard({
           });
         }}
       />
-      {/* Uma instância para o quadro todo: a `key` a remonta a cada pendência,
-          senão o motivo escolhido e cancelado num negócio voltava marcado no próximo. */}
       <LoseLeadDialog
-        key={perdaPendente?.leadId ?? "fechado"}
-        open={perdaPendente !== null}
-        onOpenChange={(aberto) => {
-          if (!aberto) setPerdaPendente(null);
+        key={lossPending?.leadId ?? "fechado"}
+        open={lossPending !== null}
+        onOpenChange={(openLocal2) => {
+          if (!openLocal2) setLossPending(null);
         }}
         pipelineId={pipelineId}
         submitting={moveCard.isPending}
         onConfirm={(lostReason) => {
-          if (!perdaPendente) return;
-          setPerdaPendente(null);
-          moveCard.mutate({ ...perdaPendente, lostReason });
+          if (!lossPending) return;
+          setLossPending(null);
+          moveCard.mutate({ ...lossPending, lostReason });
         }}
       />
-      {retomada && (
+      {resumption && (
         <RetomarComoNovoNegocioDialog
           open
-          onOpenChange={(v: boolean) => !v && setRetomada(null)}
-          leadId={retomada.leadId}
-          stageId={retomada.stageId}
+          onOpenChange={(v: boolean) => !v && setResumption(null)}
+          leadId={resumption.leadId}
+          stageId={resumption.stageId}
           pipelineId={pipelineId}
         />
       )}

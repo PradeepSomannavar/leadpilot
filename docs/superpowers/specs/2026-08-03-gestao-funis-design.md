@@ -1,110 +1,110 @@
-# Gestão de funis pela tela — design
+# Screen pipeline management — design
 
-**Data:** 2026-08-03 · **Branch:** `feat/gestao-funis` · **Base:** `origin/main@5a8f4a7`
+**Date:** 2026-08-03 · **Branch:** `feat/gestao-funis` · **Base:** `origin/main@5a8f4a7`
 
-## O problema
+## The problem
 
-O produto tem multi-funil no banco desde o dia 1 (`crm_pipelines` com `position`,
-`is_archived`, `is_default`, `vocabulary`), mas **nenhuma tela, rota ou action
-cria, renomeia, reordena ou remove um funil**. O único criador é o gatilho
-`trg_seed_default_pipeline_for_org` (`baseline.sql:2766`), que semeia um funil de
-e-commerce ("Pedidos", 8 etapas) em toda organização nova.
+The product has multi-pipeline in the database since day 1 (`crm_pipelines` with `position`,
+`is_archived`, `is_default`, `vocabulary`), but **no screen, route or action
+create, rename, reorder, or remove a pipeline**. The only creator is the trigger
+`trg_seed_default_pipeline_for_org` (`baseline.sql:2766`), which seeds a pipeline of
+e-commerce ("Orders", 8 steps) in every new organization.
 
-Duas consequências, e a segunda é pior que a primeira:
+Two consequences, and the second is worse than the first:
 
-1. Quem quer um segundo funil não tem caminho nenhum. `/app/kanban` é um seletor
-   read-only de 63 linhas.
-2. **Toda instalação nova nasce com o funil errado** para quem não é e-commerce.
-   Uma clínica abre o CRM e lê "Carrinho abandonado". A gestão de *etapas* já
-   resolveu isso um nível abaixo; a de *funis* ficou para trás.
+1. Anyone who wants a second pipeline has no way. `/app/kanban` is a selector
+   63-line read-only.
+2. **Every new installation is born with the wrong pipeline** for those who are not e-commerce.
+   A clinic opens the CRM and reads "Cart abandoned." *Stages* management now
+   solved this one level down; the one with *funnels* was left behind.
 
-O código já sabia: `settings/tenant/pipelines/_client.tsx:50` ("⚠️ NÃO PROMETA UM
-CAMINHO QUE NÃO EXISTE") e `lib/leads/stage-editing.ts:6` documentam o buraco.
+The code already knew: `settings/tenant/pipelines/_client.tsx:50` ("⚠️ DON'T PROMISE A
+PATH THAT DOESN'T EXIST") and `lib/leads/stage-editing.ts:6` document the hole.
 
-### O bug que o print expõe
+### The bug that print exposes
 
-O relato veio com cinco linhas "Pedidos · /pedidos" na tela. Não são duplicatas:
-`uniq_crm_pipelines_org_slug` é `UNIQUE (organization_id, slug)`, logo cinco linhas
-com o mesmo slug são **cinco organizações diferentes**.
+The report came with five lines "Orders · /orders" on the screen. These are not duplicates:
+`uniq_crm_pipelines_org_slug` is `UNIQUE (organization_id, slug)`, so five lines
+with the same slug there are **five different organizations**.
 
-A causa é `app/app/kanban/page.tsx:11-15` — a query não filtra `organization_id`
-e confia só na RLS, mas `crm_pipelines_select` libera todas as orgs do usuário
-(`organization_id in fn_user_org_ids()`) e libera *tudo* para
-`fn_is_platform_admin()`. A tela irmã (`settings/tenant/pipelines/page.tsx:37`)
-filtra por `activeOrg.orgId` e não sofre disso.
+The cause is `app/app/kanban/page.tsx:11-15` — the query does not filter `organization_id`
+and trusts only RLS, but `crm_pipelines_select` releases all user orgs
+(`organization_id in fn_user_org_ids()`) and releases *everything* to
+`fn_is_platform_admin()`. The sister screen (`settings/tenant/pipelines/page.tsx:37`)
+filters by `activeOrg.orgId` and does not suffer from this.
 
-**RLS responde "pode ver?"; a tela precisa responder "quer ver agora?".** São
-perguntas diferentes, e é por isso que o CLAUDE.md exige filtro explícito de
-`organization_id` mesmo com RLS ligada.
+**RLS responds "can you see?"; the screen needs to respond "do you want to see it now?".** They are
+different questions, which is why CLAUDE.md requires an explicit filter
+`organization_id` even with RLS on.
 
-### O que "deletar um funil" realmente encosta
+### What does "delete a pipeline" really mean?
 
-Três dependências, duas delas invisíveis a quem só olha a tabela:
+Three dependencies, two of them invisible to anyone who just looks at the table:
 
-| Dependente | Vínculo | Efeito de um `DELETE` |
+| Dependent | Bond | Effect of a `DELETE` |
 |---|---|---|
-| `crm_leads.pipeline_id` | FK `ON DELETE RESTRICT` | o banco recusa — funil com negócio não sai |
-| `crm_stages.pipeline_id` | FK `ON DELETE CASCADE` | etapas somem junto (correto) |
-| `webhook_sources.default_pipeline_id` | FK `ON DELETE CASCADE` | **a fonte de webhook é apagada em silêncio** — o formulário público do cliente para de receber lead |
-| `automation_rules.actions[].config.pipeline_id` | **jsonb, sem FK** | a regra continua existindo apontando para o nada e falha em runtime |
+| `crm_leads.pipeline_id` | FK `ON DELETE RESTRICT` | the database refuses — pipeline with deal doesn’t go through |
+| `crm_stages.pipeline_id` | FK `ON DELETE CASCADE` | steps disappear together (correct) |
+| `webhook_sources.default_pipeline_id` | FK `ON DELETE CASCADE` | **webhook source is silently deleted** — public customer form stops receiving leads |
+| `automation_rules.actions[].config.pipeline_id` | **jsonb, without FK** | the rule continues to exist pointing to nothing and fails at runtime |
 
-Por isso a operação padrão é **arquivar**, não apagar.
+That's why the default operation is **archive**, not delete.
 
-## Decisões
+## Decisions
 
-| Decisão | Escolha | Por quê |
+| Decision | Choose | Why |
 |---|---|---|
-| Onde mora a gestão | Na própria tela `/app/kanban` | é onde a falta é sentida; Configurações › Funis segue como config profunda (etapas, vocabulário, mapeamento do agente), sem duplicar |
-| Remoção | Arquivar sempre; excluir de vez só se nunca foi usado | arquivar preserva histórico e é reversível; excluir só quando 0 negócios, não é padrão, 0 webhooks e 0 regras — o caso "criei sem querer" |
-| Reordenação | Setas ↑↓ | mesma interação das etapas (`vizinhoAoMover` + `midpoint`), acessível por teclado, testável sem simular drag, zero dependência nova |
-| Funil novo nasce com | 4 etapas neutras: Novo · Em andamento · Ganho (`is_won`) · Perdido (`is_lost`) | funil sem etapa é quadro morto (Sistema Vivo), e sem etapa de ganho `/leads/[id]/win` responde 422 `pipeline_no_won_stage`. Nomes neutros, renomeáveis na tela que já existe |
+| Where management lives | On the screen itself `/app/kanban` | it is where the lack is felt; Settings › Funnels follows as deep config (steps, vocabulary, agent mapping), without duplication |
+| Removal | Always archive; delete once and for all if it has never been used | archiving preserves history and is reversible; delete only when 0 businesses, non-standard, 0 webhooks and 0 rules — the "I created it by accident" case |
+| Reordering | Arrows ↑↓ | same interaction as steps (`vizinhoAoMover` + `midpoint`), accessible via keyboard, testable without simulating drag, zero new dependencies |
+| New pipeline is born with | 4 neutral stages: New · In Progress · Gained (`is_won`) · Lost (`is_lost`) | pipeline without step is dead frame (Live System), and without gain step `/leads/[id]/win` responds 422 `pipeline_no_won_stage`. Neutral, renameable names on the existing screen |
 
-## Arquitetura: simetria com o andar de baixo
+## Architecture: symmetry with the floor below
 
-A gestão de etapas já estabeleceu o padrão desta casa. Reproduzo um nível acima,
-reusando o que já é genérico em vez de inventar arquitetura nova.
+Stage management has already set the standard for this house. I reproduce one level higher,
+reusing what is already generic instead of inventing new architecture.
 
-| Camada | Etapas (existe) | Funis (novo) |
+| Layer | Steps (exists) | Funnels (new) |
 |---|---|---|
-| Núcleo puro testado | `lib/leads/stage-editing.ts` | `lib/pipelines/pipeline-editing.ts` |
+| Pure Core Tested | `lib/leads/stage-editing.ts` | `lib/pipelines/pipeline-editing.ts` |
 | Leitura compartilhada | `app/api/v1/pipelines/[id]/stages/_funil.ts` | `app/api/v1/pipelines/_funis.ts` |
 | Rotas REST manager+ | `.../stages` + `.../stages/[stageId]` | `POST /api/v1/pipelines` · `PATCH`/`DELETE` em `/[id]` |
 | Hooks react-query | `hooks/pipelines/useStages.ts` | `hooks/pipelines/usePipelines.ts` |
 | UI | `_stages.tsx` | `app/app/kanban/_client.tsx` |
 | Audit | `pipeline.stage_*` | `pipeline.created` · `pipeline.updated` · `pipeline.archived` · `pipeline.deleted` |
 
-Reuso direto, sem reescrever: `slugDeNome()` e a normalização de nome que dobra
-acento (`chaveDeNome` — "Pos venda" ≡ "Pós-venda"), e `midpoint()` de
-`lib/kanban/fractional-indexing`, que já é o motor de posição do board.
+Direct reuse, without rewriting: `slugDeNome()` and name normalization that doubles
+accent (`chaveDeNome` — "Pos-sales" ≡ "After-sales"), and `midpoint()` of
+`lib/kanban/fractional-indexing`, which is already the board position engine.
 
-**Sem migration.** Todas as colunas necessárias existem e
-`crm_pipelines_manager_write` já autoriza manager+. O trabalho é inteiro de
-aplicação.
+**No migration.** All required columns exist and
+`crm_pipelines_manager_write` already authorizes manager+. The work is entirely
+application.
 
-### `lib/pipelines/pipeline-editing.ts` — as regras, sem banco
+### `lib/pipelines/pipeline-editing.ts` — the rules, no database
 
-Funções puras, testadas, que devolvem `{ok:true}` ou `{ok:false, erro}` com texto
-em português citando o **nome** do funil (nunca o código do Postgres):
+Pure, tested functions that return `{ok:true}` or `{ok:false, erro}` with text
+in Portuguese citing the **name** of the pipeline (never the Postgres code):
 
-- `validarNomeDeFunil(nome, funis, funilId)` — recusa duplicata pela chave que
-  dobra acento; `funilId` evita colisão consigo mesmo ao renomear.
-- `validarArquivamento(funil, deps)` — recusa quando:
-  - é o **último funil ativo** da org (o Kanban ficaria sem quadro);
-  - é o **padrão** (`uniq_crm_pipelines_org_default` é índice parcial: eleja outro antes);
-  - é destino de **fonte de webhook** ativa — nomeia a fonte;
-  - é alvo de **regra de automação** ativa — nomeia a regra.
-  Funil com negócios **arquiva** (some do quadro, histórico intacto), avisando quantos.
-- `podeExcluirDeVez(funil, deps)` — só com 0 negócios, 0 webhooks, 0 regras e não
-  sendo o padrão.
-- `updatesDePadrao(funis, novoId)` — libera o `is_default` do anterior **antes** de
-  marcar o novo. O índice único é imediato, não deferível; a ordem inversa é um
-  `23505` cru na cara do usuário. Mesmo formato de `updatesDeMarcacao` para etapas.
+- `validarNomeDeFunil(nome, funis, funilId)` — duplicate refusal for the key that
+doubles accent; `funilId` avoids collision with itself when renaming.
+- `validarArquivamento(funil, deps)` — refuses when:
+  - is the **last active pipeline** of the org (Kanban would be left without a board);
+  - is the **default** (`uniq_crm_pipelines_org_default` is a partial index: choose another one first);
+  - is target of active **webhook source** — names the source;
+  - is target of active **automation rule** — name the rule.
+pipeline with business **archives** (disappears from the board, history intact), notifying how many.
+- `podeExcluirDeVez(funil, deps)` — just with 0 deals, 0 webhooks, 0 rules and no
+being the default.
+- `updatesDePadrao(funis, novoId)` — releases the `is_default` of the previous one **before**
+mark the new one. The single index is immediate, not deferrable; the reverse order is a
+`23505` raw in the user's face. Same format as `updatesDeMarcacao` for steps.
 
-### Contrato das rotas
+### Route contract
 
-Todas: sessão por cookie, `requireRole("manager")`, `organization_id` do JWT
-(**nunca** do body), Zod no corpo, `audit()` fire-and-forget, e releitura do banco
-na resposta (a tela mostra o que o banco tem, não o que foi pedido).
+Todas: session per cookie, `requireRole("manager")`, `organization_id` from JWT
+(**never** from the body), Zod in the body, `audit()` fire-and-forget, and reinterpretation of the database
+in the response (the screen shows what the database has, not what was requested).
 
 ```
 POST   /api/v1/pipelines            { name, description? }        → 201 { pipelines: [...] }
@@ -113,35 +113,35 @@ PATCH  /api/v1/pipelines/[id]       { name?, description?,
 DELETE /api/v1/pipelines/[id]       ?definitivo=1 (opcional)      → 200 { pipelines: [...] }
 ```
 
-**Nenhuma rota de leitura nova, e isso não é economia — é correção.** O
-`GET /api/v1/pipelines` que existe exige `manager` (`route.ts:17`), mas
-`/app/kanban` é aberta a qualquer papel autenticado: um `agent` que relesse a
-lista por ali levaria 403 e ficaria sem quadro. A lista continua vindo do Server
-Component (RLS-scoped, papel nenhum barrado) e, depois de cada mutação, a tela
-chama `router.refresh()`. Uma fonte de verdade só, e o papel que pode ler
-continua diferente do papel que pode escrever. As rotas devolvem a lista relida
-mesmo assim — é a convenção das rotas de etapa e o que os testes conferem.
+**No new reading routes, and that's not savings — that's correction.**
+The existing `GET /api/v1/pipelines` requires `manager` (`route.ts:17`), but
+`/app/kanban` is open to any authenticated role: a `agent` that rereads the
+list there would take 403 and be left without a table. The list continues to come from the Server
+Component (RLS-scoped, paper not crossed out) and, after each mutation, the screen
+calls `router.refresh()`. A single source of truth, and the paper that can read
+remains different from the paper you can write on. Routes return the reread list
+Even so — it's the convention of step routes and what the tests check.
 
-`depois_de` é o vizinho **de cima** (`null` = primeiro da lista) — mesmo contrato
-do PATCH de etapa, para a tela não precisar saber o que é fração de `position`.
+`depois_de` is the neighbor **from above** (`null` = first on the list) — same contract
+of the step PATCH, so the screen does not need to know what a fraction of `position` is.
 
-O `DELETE` sem `definitivo` arquiva. Com `definitivo=1`, exclui — e só passa se
-`podeExcluirDeVez` deixar; caso contrário responde 422 explicando qual dependência
+`DELETE` without `definitivo` files. With `definitivo=1`, exclude — and only pass if
+`podeExcluirDeVez` leave; otherwise it responds 422 explaining which dependency
 barrou.
 
-**Criação é duas escritas, e a segunda não pode falhar em silêncio.** O `POST`
-insere o funil e depois as 4 etapas; se as etapas falharem, ele **apaga o funil
-recém-criado** (que ainda não tem negócio, então o `RESTRICT` não atrapalha) e
-responde erro. Sem essa compensação, um erro de rede deixaria um funil vazio —
-quadro sem coluna, o estado morto que a doutrina do Sistema Vivo proíbe. A
-alternativa correta-por-construção seria um RPC transacional, que custaria
-migration + apêndice no baseline + MANIFEST para cobrir um caso que a compensação
-resolve em três linhas.
+**Creation is two writings, and the second cannot fail in silence.** The `POST`
+insert the pipeline and then the 4 steps; if the steps fail, it **deletes the pipeline
+newly created** (which doesn't have a business yet, so `RESTRICT` doesn't get in the way) and
+responds error. Without this compensation, a network error would leave an empty pipeline —
+picture without a column, the dead state that the doctrine of the Living System prohibits. THE
+correct-by-construction alternative would be a transactional RPC, which would cost
+migration + appendix in the baseline + MANIFEST to cover a case that compensation
+resolves in three lines.
 
 ### UI: `/app/kanban` vira gerenciadora
 
-A page continua Server Component (busca inicial com filtro de org), e a lista vira
-client component para as mutações:
+The page remains Server Component (initial search with org filter), and the list becomes
+client component for mutations:
 
 ```
 ┌ Pipelines ─────────────────────────────── [+ Novo funil] ┐
@@ -151,49 +151,49 @@ client component para as mutações:
 └──────────────────────────────────────────────────────────┘
 ```
 
-- Clique no corpo da linha continua abrindo o board — o caminho que já existe não muda.
-- **Os controles de escrita só são renderizados para manager+.** A page resolve o
-  papel e passa `podeGerenciar`, como `podeEditarConfig` faz em Configurações ›
-  Funis: esconder o que a rota recusaria é honestidade, não permissão nova. Quem é
-  `viewer` ou `agent` vê a lista da sua org e abre o board, como hoje.
-- Renomear é inline (mesmo padrão das etapas), não modal.
-- Arquivar pede confirmação e mostra a recusa **explicada** quando há dependência.
-- Estado vazio: em vez do texto atual que manda "Ir para Configurações" (pingue-pongue
-  fechado, denunciado em `_client.tsx:50`), o botão **cria o primeiro funil ali mesmo**.
+- Clicking on the body of the line continues to open the board — the path that already exists does not change.
+- **Writing controls are only rendered for manager+.** The page resolves the
+paper and pass `podeGerenciar`, like `podeEditarConfig` does in Settings ›
+  Funis: hiding what the route would refuse is honesty, not new permission. Who is it
+`viewer` or `agent` sees your org's list and opens the board, like today.
+- Rename is inline (same pattern as steps), not modal.
+- Arquivar asks for confirmation and shows the refusal **explained** when there is a dependency.
+- Empty state: instead of the current text that says "Go to Settings" (ping pong
+closed, reported at `_client.tsx:50`), the button **creates the first pipeline right there**.
 
-### Correção do escopo por organização
+### Scope correction by organization
 
 `app/app/kanban/page.tsx` passa a resolver a org ativa (`requireAuth` +
-`resolveActiveOrg`, como a tela de settings) e filtrar `.eq("organization_id",
-activeOrg.orgId)`. É o mesmo filtro que as rotas novas aplicam, então lista e
-escrita passam a concordar sobre o que é "meu funil".
+`resolveActiveOrg`, like the settings screen) and filter `.eq("organization_id",
+activeOrg.orgId)`. It's the same filter that new routes apply, so list and
+writing come to agree on what "my pipeline" is.
 
 ## Living System Checklist
 
-- **Entrada e saída:** funil nasce da tela e do onboarding; sai no board, no seletor
-  de webhooks, nas regras de automação e no mapeamento do agente.
-- **Log:** quatro ações de audit novas em `lib/audit/actions.ts`.
-- **Aparece na tela:** é a própria feature.
-- **Anti-morte:** funil novo nasce com etapas (nunca quadro vazio); nunca é possível
-  ficar sem funil ativo nem sem etapa de ganho.
-- **Mapa vivo:** `docs/architecture/` ganha a aresta tela → rotas → `crm_pipelines`.
+- **Input and output:** pipeline is born from the screen and onboarding; comes out on the board, in the selector
+of webhooks, automation rules and agent mapping.
+- **Log:** four new audit actions at `lib/audit/actions.ts`.
+- **Appears on the screen:** is the feature itself.
+- **Anti-death:** new pipeline is born with stages (never empty frame); it's never possible
+running out of an active pipeline or earning stage.
+- **Living map:** `docs/architecture/` gains the screen → routes → `crm_pipelines` edge.
 
-## Plano de prova (DoD 3, 4, 5, 12)
+## Proof plan (DoD 3, 4, 5, 12)
 
-1. **Unit do núcleo puro** — `lib/pipelines/pipeline-editing.test.ts`: duplicata com
-   acento, último funil, funil padrão, dependência de webhook, dependência de regra,
-   ordem dos updates de padrão.
-2. **Unit das rotas** — no padrão `route.test.ts` já usado pelas rotas de etapa:
-   403 sem manager, 422 nas recusas, audit emitido, compensação do POST.
-3. **E2E Playwright pela tela** (`tests/e2e/pipelines-gestao.spec.ts`): criar → abrir
-   o board novo → renomear → reordenar → tornar padrão → arquivar → conferir a recusa
-   do último funil. Screenshot em `evidence/`.
-4. **Escopo por org** — teste que prova que a lista mostra só a org ativa (o bug do print).
+1. **Pure core unit** — `lib/pipelines/pipeline-editing.test.ts`: duplicate with
+accent, last pipeline, default pipeline, webhook dependency, rule dependency,
+order of pattern updates.
+2. **Routes unit** — in the `route.test.ts` pattern already used by stage routes:
+403 without manager, 422 in refusals, audit issued, POST compensation.
+3. **E2E Playwright via screen** (`tests/e2e/pipelines-gestao.spec.ts`): create → open
+new board → rename → reorder → make default → archive → check refusal
+of the last pipeline. Screenshot at `evidence/`.
+4. **Scope by org** — test that proves that the list only shows the active org (the print bug).
 
-## Fora de escopo
+## Out of scope
 
-- Duplicar funil / templates por nicho (clínica, imobiliária). O funil novo nasce
-  neutro; escolher modelo é feature própria.
-- Editar `vocabulary`/`custom fields` daqui — continua em Configurações › Funis, admin-only.
-- Desarquivar pela tela: `is_archived` volta a `false` por SQL. Entra se pedirem.
+- Duplicate pipeline / templates by niche (clinic, real estate). The new pipeline is born
+neutral; Choosing a model is its own feature.
+- Edit `vocabulary`/`custom fields` from here — continued in Settings › Funnels, admin-only.
+- Unarchive via screen: `is_archived` returns to `false` via SQL. Come in if asked.
 - Reordenar arrastando.

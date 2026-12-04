@@ -6,9 +6,9 @@ import { nomeDaTabela } from "./nome";
 
 export { nomeDaTabela };
 
-/** De qual TABELA sai a ficha de um módulo de dados. */
 
-/** Tipos de campo que o host conhece. Espelha o vocabulário do compilador no banco. */
+
+
 export type TipoDeCampo =
   | "texto"
   | "texto_longo"
@@ -25,70 +25,67 @@ export interface CampoDeclarado {
 }
 
 export interface ObjetoInstalado {
-  /** Nome real da tabela em `public`. */
+
   tabela: string;
-  /** Rótulo do objeto, para a tela mostrar o que o autor escreveu. */
+
   rotulo: Record<string, string>;
   campos: CampoDeclarado[];
-  /** Coluna que referencia o contato, quando o objeto declara essa referência. */
+
   refDoContato: string | null;
 }
 
 
-interface LinhaDeInstalacao {
+interface RowOfInstallation {
   publisher: string;
   name: string;
   extension_artifacts: { manifest: unknown } | { manifest: unknown }[] | null;
 }
 
-function manifestoDa(linha: LinhaDeInstalacao): Record<string, unknown> | null {
-  const bruto = Array.isArray(linha.extension_artifacts)
-    ? linha.extension_artifacts[0]
-    : linha.extension_artifacts;
-  const manifesto = bruto?.manifest;
-  return manifesto && typeof manifesto === "object" ? (manifesto as Record<string, unknown>) : null;
+function manifestOf(row: RowOfInstallation): Record<string, unknown> | null {
+  const raw = Array.isArray(row.extension_artifacts)
+    ? row.extension_artifacts[0]
+    : row.extension_artifacts;
+  const manifest = raw?.manifest;
+  return manifest && typeof manifest === "object" ? (manifest as Record<string, unknown>) : null;
 }
 
 export async function tabelaDoObjeto(
-  modulo: string,
-  objeto: string,
+  module: string,
+  object: string,
 ): Promise<ObjetoInstalado | null> {
   const admin = createAdminClient();
-  /**
-   * ⚠️ `!artifact_id` desambigua: há DUAS FKs para `extension_artifacts`
-   * (`artifact_id` e `previous_artifact_id`) e o PostgREST recusa o embed sem a dica …
-   */
+
   const { data, error } = await admin
     .from("extension_installations")
     .select("publisher, name, extension_artifacts!artifact_id!inner(manifest)")
-    .eq("name", modulo)
+    .eq("name", module)
     .is("removed_at", null)
     .limit(1);
   if (error || !data?.length) return null;
 
-  const linha = data[0] as unknown as LinhaDeInstalacao;
-  const manifesto = manifestoDa(linha);
-  if (!manifesto || manifesto.profile !== "data") return null;
+  const row = data[0] as unknown as RowOfInstallation;
+  const manifest = manifestOf(row);
+  if (!manifest || manifest.profile !== "data") return null;
 
-  const dados = manifesto.data as { mode?: string; objetos?: unknown[] } | undefined;
-  if (dados?.mode !== "declarado" || !Array.isArray(dados.objetos)) return null;
+  const dataLocal = manifest.data as { mode?: string; objetos?: unknown[] } | undefined;
+  if (dataLocal?.mode !== "declarado" || !Array.isArray(dataLocal.objetos)) return null;
 
-  const declarado = dados.objetos.find(
+  const declared = dataLocal.objetos.find(
     (o): o is Record<string, unknown> =>
-      typeof o === "object" && o !== null && (o as { slug?: unknown }).slug === objeto,
+      typeof o === "object" && o !== null && (o as { slug?: unknown }).slug === object,
   );
-  if (!declarado) return null;
+  if (!declared) return null;
 
-  const refs = Array.isArray(declarado.refs) ? declarado.refs : [];
-  const doContato = refs.find(
+  const refs = Array.isArray(declared.refs) ? declared.refs : [];
+  const ofContact = refs.find(
     (r): r is Record<string, unknown> =>
       typeof r === "object" && r !== null && (r as { entidade?: unknown }).entidade === "contato",
   );
 
   return {
-    tabela: nomeDaTabela(linha.publisher, linha.name, objeto),
-    rotulo: (declarado.rotulo as Record<string, string>) ?? {},
-    campos: (declarado.campos as CampoDeclarado[]) ?? [],
-    refDoContato: doContato ? `${String(doContato.slug)}_id` : null,
+    tabela: nomeDaTabela(row.publisher, row.name, object),
+    rotulo: (declared.rotulo as Record<string, string>) ?? {},
+    campos: (declared.campos as CampoDeclarado[]) ?? [],
+    refDoContato: ofContact ? `${String(ofContact.slug)}_id` : null,
   };
 }

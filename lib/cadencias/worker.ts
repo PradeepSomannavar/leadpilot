@@ -1,7 +1,4 @@
-/**
- * O motor que anda a cadência — chamado pelo cron `cadencia-worker`, minuto a
- * minuto (mesma cadência do `campaign-worker`).
- */
+
 import { contatoRestringido } from "./guarda-do-contato";
 import { audit } from "@/lib/audit";
 import { dentroDaJanela } from "./janela";
@@ -22,18 +19,15 @@ import { z } from "zod";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-/** O que `fn_cadencia_reservar_destinatario` devolve: o id que vai no link e o endereço conferido sob a trava. */
-const destinatarioReservadoSchema = z.object({ destinatario_id: z.string().uuid(), email: z.string().min(1) });
+
+const recipientReservedSchema = z.object({ destinatario_id: z.string().uuid(), email: z.string().min(1) });
 
 
-/**
- * Bucket ÚNICO (sem sufixo de organização) — de propósito: é a MESMA caixa de
- * e-mail que leva o volume de toda a instalação, então o teto tem que ser …
- */
-const BUCKET_TETO_DIARIO_DE_EMAIL = "cadencia-email-diario";
-const JANELA_DO_TETO_DIARIO_SEG = 24 * 60 * 60;
-/** Quantos minutos até reconferir depois que o teto bateu — não martela a cada minuto, nem faz o lead esperar até amanhã sem checar de novo. */
-const MINUTOS_DE_ESPERA_POR_TETO = 60;
+
+const DAILY_EMAIL_LIMIT_BUCKET = "cadencia-email-diario";
+const DAILY_LIMIT_WINDOW_SECONDS = 24 * 60 * 60;
+
+const LIMIT_WAIT_MINUTES = 60;
 
 export interface InscricaoRow {
   id: string;
@@ -62,7 +56,7 @@ export interface ResultadoDoTick {
   falhas: number;
 }
 
-async function carregarCadencia(admin: Admin, cadenceId: string, orgId: string) {
+async function loadCadence(admin: Admin, cadenceId: string, orgId: string) {
   const { data } = await admin
     .from("email_cadences")
     .select("id, status, passos, configuracao")
@@ -72,380 +66,380 @@ async function carregarCadencia(admin: Admin, cadenceId: string, orgId: string) 
   return data as { id: string; status: string; passos: Passo[]; configuracao: Cadencia["configuracao"] } | null;
 }
 
-/** `Re: <assunto>` — anda pra trás na árvore só até achar um assunto não vazio. Não é threading de verdade (sem In-Reply-To); é o prefixo visível. */
-export function assuntoDaResposta(passos: Passo[], ultimoPassoId: string | null): string {
-  if (!ultimoPassoId) return "Re:";
-  const alvo = passoParaExecutar(passos, ultimoPassoId);
-  const assunto = alvo && alvo.tipo === "email" ? alvo.assunto.trim() : "";
-  return assunto ? `Re: ${assunto}` : "Re:";
+
+export function assuntoDaResposta(steps: Passo[], lastStepId: string | null): string {
+  if (!lastStepId) return "Re:";
+  const target = passoParaExecutar(steps, lastStepId);
+  const subject = target && target.tipo === "email" ? target.assunto.trim() : "";
+  return subject ? `Re: ${subject}` : "Re:";
 }
 
-function corpoEmHtml(texto: string): string {
-  const escapado = texto
+function bodyAtHtml(text: string): string {
+  const escaped = text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
-  return escapado.replace(/\n/g, "<br>\n");
+  return escaped.replace(/\n/g, "<br>\n");
 }
 
-async function executarPassoEmail(
+async function executeStepEmail(
   admin: Admin,
-  passo: Extract<Passo, { tipo: "email" }>,
+  step: Extract<Passo, { tipo: "email" }>,
   ctx: {
     inscricao: InscricaoRow;
-    cadencia: NonNullable<Awaited<ReturnType<typeof carregarCadencia>>>;
+    cadencia: NonNullable<Awaited<ReturnType<typeof loadCadence>>>;
     contato: { name: string | null };
     nomeDoVendedor: string | null;
     emailDoVendedor: string | null;
     requestId: string;
   },
 ): Promise<{ ok: boolean; erro?: string }> {
-  const { inscricao, cadencia, contato, nomeDoVendedor, emailDoVendedor } = ctx;
+  const { inscricao: enrollment, cadencia: cadence, contato: contact, nomeDoVendedor: nameOfSalesperson, emailDoVendedor: emailOfSalesperson } = ctx;
 
-  const assunto = passo.mesmaConversa
-    ? renderizarComLead(assuntoDaResposta(cadencia.passos, inscricao.ultimo_email_passo_id), { nomeDoContato: contato.name, nomeDoVendedor, segmento: cadencia.configuracao.tagDoSegmento })
-    : renderizarComLead(passo.assunto, {
-        nomeDoContato: contato.name,
-        nomeDoVendedor,
-        segmento: cadencia.configuracao.tagDoSegmento,
+  const subject = step.mesmaConversa
+    ? renderizarComLead(assuntoDaResposta(cadence.passos, enrollment.ultimo_email_passo_id), { nomeDoContato: contact.name, nomeDoVendedor: nameOfSalesperson, segmento: cadence.configuracao.tagDoSegmento })
+    : renderizarComLead(step.assunto, {
+        nomeDoContato: contact.name,
+        nomeDoVendedor: nameOfSalesperson,
+        segmento: cadence.configuracao.tagDoSegmento,
       });
-  const corpoRenderizado = renderizarComLead(passo.corpo, {
-    nomeDoContato: contato.name,
-    nomeDoVendedor,
-    segmento: cadencia.configuracao.tagDoSegmento,
+  const bodyRendered = renderizarComLead(step.corpo, {
+    nomeDoContato: contact.name,
+    nomeDoVendedor: nameOfSalesperson,
+    segmento: cadence.configuracao.tagDoSegmento,
   });
 
-  if (/\{\{\s*[a-z_]+\s*\}\}/.test(`${assunto}\n${corpoRenderizado}`)) return { ok: false, erro: "cadencia_variable_missing" };
+  if (/\{\{\s*[a-z_]+\s*\}\}/.test(`${subject}\n${bodyRendered}`)) return { ok: false, erro: "cadencia_variable_missing" };
 
   const linkPixel = signCadenciaLink({
-    enrollment_id: inscricao.id,
-    organization_id: inscricao.organization_id,
-    cadence_id: inscricao.cadence_id,
-    lead_id: inscricao.lead_id,
-    passo_id: passo.id,
+    enrollment_id: enrollment.id,
+    organization_id: enrollment.organization_id,
+    cadence_id: enrollment.cadence_id,
+    lead_id: enrollment.lead_id,
+    passo_id: step.id,
   }, "abertura");
 
-  if (!(await cadenciasLigadas(admin, inscricao.organization_id))) return { ok: false, erro: "cadencia_desligada" };
-  // Persistir ANTES do efeito: um timeout pode significar que o provedor aceitou.
-  const { data: reserva, error: erroReserva } = await admin.rpc("fn_cadencia_reservar_destinatario", {
-    p_organization_id: inscricao.organization_id, p_enrollment_id: inscricao.id,
-    p_processamento_id: inscricao.processamento_id, p_passo_id: passo.id,
-  });
-  if (erroReserva?.message === "cadencia_claim_lost") throw new Error("cadencia_claim_lost");
-  if (erroReserva?.message === "cadencia_modulo_indisponivel") return { ok: false, erro: "cadencia_desligada" };
-  if (erroReserva?.message === "cadencia_descadastrado" || erroReserva?.message === "cadencia_contato_restrito") return { ok: false, erro: "cadencia_contact_restricted" };
-  const destinatario = destinatarioReservadoSchema.safeParse(reserva);
-  if (erroReserva || !destinatario.success) return { ok: false, erro: "cadencia_send_not_reserved" };
+  if (!(await cadenciasLigadas(admin, enrollment.organization_id))) return { ok: false, erro: "cadencia_desligada" };
 
-  const linkDescadastro = signCadenciaLink({ destinatario_id: destinatario.data.destinatario_id }, "descadastro");
+  const { data: reservation, error: errorReservation } = await admin.rpc("fn_cadencia_reservar_destinatario", {
+    p_organization_id: enrollment.organization_id, p_enrollment_id: enrollment.id,
+    p_processamento_id: enrollment.processamento_id, p_passo_id: step.id,
+  });
+  if (errorReservation?.message === "cadencia_claim_lost") throw new Error("cadencia_claim_lost");
+  if (errorReservation?.message === "cadencia_modulo_indisponivel") return { ok: false, erro: "cadencia_desligada" };
+  if (errorReservation?.message === "cadencia_descadastrado" || errorReservation?.message === "cadencia_contato_restrito") return { ok: false, erro: "cadencia_contact_restricted" };
+  const recipient = recipientReservedSchema.safeParse(reservation);
+  if (errorReservation || !recipient.success) return { ok: false, erro: "cadencia_send_not_reserved" };
+
+  const linkUnsubscribe = signCadenciaLink({ destinatario_id: recipient.data.destinatario_id }, "descadastro");
   const base = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
   const urlPixel = `${base}/api/v1/webhooks/cadencia-pixel/${linkPixel}`;
-  const urlDescadastro = `${base}/api/v1/webhooks/cadencia-descadastro/${linkDescadastro}`;
+  const urlUnsubscribe = `${base}/api/v1/webhooks/cadencia-descadastro/${linkUnsubscribe}`;
 
   const html =
-    `${corpoEmHtml(corpoRenderizado)}<p style="margin-top:24px;font-size:11px;color:#888">Don't want to receive these emails anymore? <a href="${urlDescadastro}">Unsubscribe</a></p>${(inscricao.rastreio_consentido === true
+    `${bodyAtHtml(bodyRendered)}<p style="margin-top:24px;font-size:11px;color:#888">Don't want to receive these emails anymore? <a href="${urlUnsubscribe}">Unsubscribe</a></p>${(enrollment.rastreio_consentido === true
       ? `<p>You authorized open tracking for this email. It can be revoked by unsubscribing.</p><img src="${urlPixel}" width="1" height="1" alt="" style="display:none" />`
       : "")}`;
 
-  const resultado = await sendEmail({
-    to: destinatario.data.email,
-    subject: assunto || "(no subject)",
+  const result = await sendEmail({
+    to: recipient.data.email,
+    subject: subject || "(no subject)",
     html,
-    text: `${corpoRenderizado}
+    text: `${bodyRendered}
 
 ---
-Don't want to receive these emails anymore? ${urlDescadastro}`,
-    fromName: nomeDoVendedor ?? undefined,
-    replyTo: emailDoVendedor ?? undefined,
-    // RFC 8058: o provedor de e-mail faz POST nesta URL, sem cookie; o GET só mostra a confirmação.
-    headers: { "List-Unsubscribe": `<${urlDescadastro}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+Don't want to receive these emails anymore? ${urlUnsubscribe}`,
+    fromName: nameOfSalesperson ?? undefined,
+    replyTo: emailOfSalesperson ?? undefined,
+
+    headers: { "List-Unsubscribe": `<${urlUnsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
     tags: [
-      { name: "cadencia_id", value: inscricao.cadence_id },
-      { name: "enrollment_id", value: inscricao.id },
+      { name: "cadencia_id", value: enrollment.cadence_id },
+      { name: "enrollment_id", value: enrollment.id },
     ],
   });
 
-  if (!resultado.ok) {
+  if (!result.ok) {
     logger.error("[cadencia-worker] envio de e-mail falhou", {
-      enrollment_id: inscricao.id,
-      codigo: resultado.error,
-      via: resultado.via,
+      enrollment_id: enrollment.id,
+      codigo: result.error,
+      via: result.via,
     });
-    return { ok: false, erro: resultado.error ?? "send_failed" };
+    return { ok: false, erro: result.error ?? "send_failed" };
   }
 
   await admin.from("email_cadence_events").insert({
-    organization_id: inscricao.organization_id,
-    cadence_id: inscricao.cadence_id,
-    enrollment_id: inscricao.id,
-    lead_id: inscricao.lead_id,
+    organization_id: enrollment.organization_id,
+    cadence_id: enrollment.cadence_id,
+    enrollment_id: enrollment.id,
+    lead_id: enrollment.lead_id,
     tipo: "email_enviado",
-    passo_id: passo.id,
-    metadata: { via: resultado.via },
+    passo_id: step.id,
+    metadata: { via: result.via },
   });
 
   return { ok: true };
 }
 
-/** true = leva pro "sim"; false = leva pro "não"; null = ainda não dá pra decidir (aguarda). */
-export function avaliarRamo(
-  passo: Extract<Passo, { tipo: "ramo" }>,
-  inscricao: InscricaoRow,
-  agora: Date,
-  aberturasNoPrazo?: number,
-): boolean | null {
-  const desde = inscricao.ultimo_email_em ? new Date(inscricao.ultimo_email_em) : null;
-  const prazoVenceu = desde
-    ? agora.getTime() - desde.getTime() >= passo.condicao.dentroDeDias * 24 * 60 * 60 * 1000
-    : true; // nunca houve e-mail: nada a esperar, decide já
 
-  if (passo.condicao.tipo === "abriu") {
-    if ((aberturasNoPrazo ?? inscricao.aberturas_ultimo_email ?? inscricao.aberturas) >= passo.condicao.vezes) return true;
-    return prazoVenceu ? false : null;
+export function avaliarRamo(
+  step: Extract<Passo, { tipo: "ramo" }>,
+  enrollment: InscricaoRow,
+  now: Date,
+  openingsInDeadline?: number,
+): boolean | null {
+  const since = enrollment.ultimo_email_em ? new Date(enrollment.ultimo_email_em) : null;
+  const deadlineExpired = since
+    ? now.getTime() - since.getTime() >= step.condicao.dentroDeDias * 24 * 60 * 60 * 1000
+    : true;
+
+  if (step.condicao.tipo === "abriu") {
+    if ((openingsInDeadline ?? enrollment.aberturas_ultimo_email ?? enrollment.aberturas) >= step.condicao.vezes) return true;
+    return deadlineExpired ? false : null;
   }
-  // `clicou`/`respondeu`: sem fonte de dado ainda — nunca resolve pra "sim",
-  // só aguarda o prazo e cai em "não" (ver o cabeçalho do arquivo).
-  return prazoVenceu ? false : null;
+
+
+  return deadlineExpired ? false : null;
 }
 
-/** Uma linha da fila, do claim até o desfecho. Nunca lança — falha vira `ultimo_erro` na própria linha. */
-async function processarInscricao(admin: Admin, inscricao: InscricaoRow, agora: Date, requestId: string) {
-  if (!(await cadenciasLigadas(admin, inscricao.organization_id))) {
-    await liberarSemAvancar(admin, inscricao, agora, 60);
+
+async function processEnrollment(admin: Admin, enrollment: InscricaoRow, now: Date, requestId: string) {
+  if (!(await cadenciasLigadas(admin, enrollment.organization_id))) {
+    await releaseWithoutAdvance(admin, enrollment, now, 60);
     return { desfecho: "adiada" as const };
   }
-  if (inscricao.envio_pendente_passo_id) {
-    await pararInscricao(admin, inscricao, "falha", "cadencia_delivery_unconfirmed");
+  if (enrollment.envio_pendente_passo_id) {
+    await stopEnrollment(admin, enrollment, "falha", "cadencia_delivery_unconfirmed");
     return { desfecho: "falha" as const };
   }
-  const cadencia = await carregarCadencia(admin, inscricao.cadence_id, inscricao.organization_id);
-  if (!cadencia) {
-    await liberarSemAvancar(admin, inscricao, agora, 60);
+  const cadence = await loadCadence(admin, enrollment.cadence_id, enrollment.organization_id);
+  if (!cadence) {
+    await releaseWithoutAdvance(admin, enrollment, now, 60);
     return { desfecho: "adiada" as const };
   }
-  if (cadencia.status !== "ativa") {
-    // Pausada/rascunho: a inscrição continua ativa, só espera — o operador
-    // decide quando reativar. Reconferir daqui a 1h evita martelar a cada minuto.
-    await liberarSemAvancar(admin, inscricao, agora, 60);
+  if (cadence.status !== "ativa") {
+
+
+    await releaseWithoutAdvance(admin, enrollment, now, 60);
     return { desfecho: "adiada" as const };
   }
 
-  if (cadencia.configuracao.paradas.ganhoOuPerdido) {
+  if (cadence.configuracao.paradas.ganhoOuPerdido) {
     const { data: lead } = await admin
       .from("crm_leads")
       .select("status")
-      .eq("id", inscricao.lead_id)
-      .eq("organization_id", inscricao.organization_id)
+      .eq("id", enrollment.lead_id)
+      .eq("organization_id", enrollment.organization_id)
       .maybeSingle();
     if (lead && (lead as { status: string }).status !== "open") {
-      await pararInscricao(admin, inscricao, "ganho_ou_perdido");
+      await stopEnrollment(admin, enrollment, "ganho_ou_perdido");
       return { desfecho: "parada" as const };
     }
   }
 
-  const passo = passoParaExecutar(cadencia.passos, inscricao.passo_atual_id);
-  if (!passo) {
-    await concluirInscricao(admin, inscricao);
+  const step = passoParaExecutar(cadence.passos, enrollment.passo_atual_id);
+  if (!step) {
+    await completeEnrollment(admin, enrollment);
     return { desfecho: "concluida" as const };
   }
 
-  if (passo.tipo === "email") {
-    if (!dentroDaJanela(cadencia.configuracao, agora)) {
-      await liberarSemAvancar(admin, inscricao, agora, 1);
+  if (step.tipo === "email") {
+    if (!dentroDaJanela(cadence.configuracao, now)) {
+      await releaseWithoutAdvance(admin, enrollment, now, 1);
       return { desfecho: "adiada" as const };
     }
-    const tetoDaCadencia = await checkRateLimit(
-      `cadencia-email:${inscricao.organization_id}:${inscricao.cadence_id}`,
-      cadencia.configuracao.limiteDiarioPorCaixa,
-      JANELA_DO_TETO_DIARIO_SEG,
+    const limitOfCadence = await checkRateLimit(
+      `cadencia-email:${enrollment.organization_id}:${enrollment.cadence_id}`,
+      cadence.configuracao.limiteDiarioPorCaixa,
+      DAILY_LIMIT_WINDOW_SECONDS,
     );
-    const teto = await checkRateLimit(
-      BUCKET_TETO_DIARIO_DE_EMAIL,
+    const limit = await checkRateLimit(
+      DAILY_EMAIL_LIMIT_BUCKET,
       env.CADENCIA_LIMITE_EMAILS_POR_DIA,
-      JANELA_DO_TETO_DIARIO_SEG,
+      DAILY_LIMIT_WINDOW_SECONDS,
     );
-    if (!teto.allowed || !tetoDaCadencia.allowed) {
+    if (!limit.allowed || !limitOfCadence.allowed) {
       await admin.from("email_cadence_events").insert({
-        organization_id: inscricao.organization_id,
-        cadence_id: inscricao.cadence_id,
-        enrollment_id: inscricao.id,
-        lead_id: inscricao.lead_id,
+        organization_id: enrollment.organization_id,
+        cadence_id: enrollment.cadence_id,
+        enrollment_id: enrollment.id,
+        lead_id: enrollment.lead_id,
         tipo: "limite_diario_atingido",
-        passo_id: passo.id,
-        metadata: { escopo: !tetoDaCadencia.allowed ? "cadencia" : "instalacao", limite: !tetoDaCadencia.allowed ? cadencia.configuracao.limiteDiarioPorCaixa : env.CADENCIA_LIMITE_EMAILS_POR_DIA, contagem: !tetoDaCadencia.allowed ? tetoDaCadencia.count : teto.count },
+        passo_id: step.id,
+        metadata: { escopo: !limitOfCadence.allowed ? "cadencia" : "instalacao", limite: !limitOfCadence.allowed ? cadence.configuracao.limiteDiarioPorCaixa : env.CADENCIA_LIMITE_EMAILS_POR_DIA, contagem: !limitOfCadence.allowed ? limitOfCadence.count : limit.count },
       });
-      await liberarSemAvancar(admin, inscricao, agora, MINUTOS_DE_ESPERA_POR_TETO);
+      await releaseWithoutAdvance(admin, enrollment, now, LIMIT_WAIT_MINUTES);
       return { desfecho: "adiada" as const };
     }
 
-    const { data: contatoRow } = await admin
+    const { data: contactRow } = await admin
       .from("contacts")
       .select("email, name, display_name, is_anonymized, is_blocked, is_personal, consent")
-      .eq("id", inscricao.contact_id)
-      .eq("organization_id", inscricao.organization_id)
+      .eq("id", enrollment.contact_id)
+      .eq("organization_id", enrollment.organization_id)
       .maybeSingle();
-    const contato = contatoRow as
+    const contact = contactRow as
       | { email: string | null; name: string | null; display_name: string | null; is_anonymized: boolean; is_blocked: boolean; is_personal: boolean; consent: unknown }
       | null;
-    if (!contato || !contato.email || contato.is_anonymized) {
-      await pararInscricao(admin, inscricao, "sem_email");
+    if (!contact || !contact.email || contact.is_anonymized) {
+      await stopEnrollment(admin, enrollment, "sem_email");
       return { desfecho: "parada" as const };
     }
 
-    if (contatoRestringido(contato)) {
-      await pararInscricao(admin, inscricao, "falha", "cadencia_contact_restricted");
+    if (contatoRestringido(contact)) {
+      await stopEnrollment(admin, enrollment, "falha", "cadencia_contact_restricted");
       return { desfecho: "parada" as const };
     }
 
-    let nomeDoVendedor: string | null = null;
-    let emailDoVendedor: string | null = null;
+    let nameOfSalesperson: string | null = null;
+    let emailOfSalesperson: string | null = null;
     const { data: leadRow } = await admin
       .from("crm_leads")
       .select("owner_user_id")
-      .eq("id", inscricao.lead_id)
-      .eq("organization_id", inscricao.organization_id)
+      .eq("id", enrollment.lead_id)
+      .eq("organization_id", enrollment.organization_id)
       .maybeSingle();
     const ownerId = (leadRow as { owner_user_id: string | null } | null)?.owner_user_id;
     if (ownerId) {
       try {
         const { data } = await admin.auth.admin.getUserById(ownerId);
-        nomeDoVendedor = (data?.user?.user_metadata?.full_name as string | undefined) ?? null;
-        emailDoVendedor = data?.user?.email ?? null;
+        nameOfSalesperson = (data?.user?.user_metadata?.full_name as string | undefined) ?? null;
+        emailOfSalesperson = data?.user?.email ?? null;
       } catch {
         // Sem nome/e-mail do dono: o envio segue com o remetente padrão da instalação.
       }
     }
 
-    const envio = await executarPassoEmail(admin, passo, {
-      inscricao,
-      cadencia,
-      contato: { name: nomeDoContato(contato) },
-      nomeDoVendedor,
-      emailDoVendedor,
+    const sending = await executeStepEmail(admin, step, {
+      inscricao: enrollment,
+      cadencia: cadence,
+      contato: { name: nomeDoContato(contact) },
+      nomeDoVendedor: nameOfSalesperson,
+      emailDoVendedor: emailOfSalesperson,
       requestId,
     });
 
-    if (!envio.ok && envio.erro === "cadencia_desligada") {
-      await liberarSemAvancar(admin, inscricao, agora, 60);
+    if (!sending.ok && sending.erro === "cadencia_desligada") {
+      await releaseWithoutAdvance(admin, enrollment, now, 60);
       return { desfecho: "adiada" as const };
     }
-    if (!envio.ok) {
-      await pararInscricao(admin, inscricao, "falha", envio.erro ?? "send_failed");
+    if (!sending.ok) {
+      await stopEnrollment(admin, enrollment, "falha", sending.erro ?? "send_failed");
       return { desfecho: "falha" as const };
     }
 
-    const proximo = proximoIrmao(cadencia.passos, passo.id);
-    await avancar(admin, inscricao, {
-      passoAtualId: proximo?.id ?? null,
-      proximoEm: agora,
+    const next = proximoIrmao(cadence.passos, step.id);
+    await advance(admin, enrollment, {
+      passoAtualId: next?.id ?? null,
+      proximoEm: now,
       extras: {
         envio_pendente_passo_id: null,
         aberturas_ultimo_email: 0,
-        ultimo_email_em: agora.toISOString(),
-        ultimo_email_passo_id: passo.id,
-        emails_enviados: inscricao.emails_enviados + 1,
+        ultimo_email_em: now.toISOString(),
+        ultimo_email_passo_id: step.id,
+        emails_enviados: enrollment.emails_enviados + 1,
         tentativas: 0,
       },
-      concluirSeSemProximo: proximo === null,
+      concluirSeSemProximo: next === null,
     });
     return { desfecho: "email_enviado" as const };
   }
 
-  if (passo.tipo === "espera") {
-    const proximo = proximoIrmao(cadencia.passos, passo.id);
-    await avancar(admin, inscricao, {
-      passoAtualId: proximo?.id ?? null,
-      proximoEm: avancarDiasUteis(agora, passo.diasUteis, cadencia.configuracao.fuso),
-      concluirSeSemProximo: proximo === null,
+  if (step.tipo === "espera") {
+    const next = proximoIrmao(cadence.passos, step.id);
+    await advance(admin, enrollment, {
+      passoAtualId: next?.id ?? null,
+      proximoEm: avancarDiasUteis(now, step.diasUteis, cadence.configuracao.fuso),
+      concluirSeSemProximo: next === null,
     });
     return { desfecho: "avancou" as const };
   }
 
-  if (passo.tipo === "tarefa") {
-    await criarTarefaDoPasso(admin, passo, inscricao, cadencia.configuracao, agora, requestId);
-    const proximo = proximoIrmao(cadencia.passos, passo.id);
-    await avancar(admin, inscricao, {
-      passoAtualId: proximo?.id ?? null,
-      proximoEm: agora,
-      concluirSeSemProximo: proximo === null,
+  if (step.tipo === "tarefa") {
+    await createStepTask(admin, step, enrollment, cadence.configuracao, now, requestId);
+    const next = proximoIrmao(cadence.passos, step.id);
+    await advance(admin, enrollment, {
+      passoAtualId: next?.id ?? null,
+      proximoEm: now,
+      concluirSeSemProximo: next === null,
     });
     return { desfecho: "avancou" as const };
   }
 
-  if (passo.tipo === "ramo") {
-    // O contador total não diz QUANDO o sinal chegou. Mesmo com cron atrasado,
-    // só eventos do e-mail anterior dentro do prazo podem decidir o lado Sim.
-    let noPrazo = 0;
-    if (passo.condicao.tipo === "abriu" && inscricao.ultimo_email_em && inscricao.ultimo_email_passo_id) {
-      const limite = new Date(new Date(inscricao.ultimo_email_em).getTime() + passo.condicao.dentroDeDias * 86_400_000).toISOString();
+  if (step.tipo === "ramo") {
+
+
+    let inDeadline = 0;
+    if (step.condicao.tipo === "abriu" && enrollment.ultimo_email_em && enrollment.ultimo_email_passo_id) {
+      const limitLocal = new Date(new Date(enrollment.ultimo_email_em).getTime() + step.condicao.dentroDeDias * 86_400_000).toISOString();
       const { count, error } = await admin.from("email_cadence_events").select("id", { count: "exact", head: true })
-        .eq("organization_id", inscricao.organization_id).eq("enrollment_id", inscricao.id)
-        .eq("tipo", "aberto").eq("passo_id", inscricao.ultimo_email_passo_id)
-        .gte("created_at", inscricao.ultimo_email_em).lte("created_at", limite);
+        .eq("organization_id", enrollment.organization_id).eq("enrollment_id", enrollment.id)
+        .eq("tipo", "aberto").eq("passo_id", enrollment.ultimo_email_passo_id)
+        .gte("created_at", enrollment.ultimo_email_em).lte("created_at", limitLocal);
       if (error || typeof count !== "number") throw new Error("cadencia_open_count_failed");
-      noPrazo = count;
+      inDeadline = count;
     }
-    const decisao = avaliarRamo(passo, inscricao, agora, noPrazo);
-    if (decisao === null) {
-      // Ainda dentro do prazo, sem sinal: reconfere em 15 min — nem martela a
-      // cada minuto, nem deixa o lead esperando demais depois que o prazo vencer.
-      await liberarSemAvancar(admin, inscricao, agora, 15);
+    const decision = avaliarRamo(step, enrollment, now, inDeadline);
+    if (decision === null) {
+
+
+      await releaseWithoutAdvance(admin, enrollment, now, 15);
       return { desfecho: "adiada" as const };
     }
-    const lado = decisao ? "sim" : "nao";
-    const proximo = primeiroDoLado(passo, lado);
+    const side = decision ? "sim" : "nao";
+    const next = primeiroDoLado(step, side);
     await admin.from("email_cadence_events").insert({
-      organization_id: inscricao.organization_id,
-      cadence_id: inscricao.cadence_id,
-      enrollment_id: inscricao.id,
-      lead_id: inscricao.lead_id,
-      tipo: decisao ? "ramo_sim" : "ramo_nao",
-      passo_id: passo.id,
+      organization_id: enrollment.organization_id,
+      cadence_id: enrollment.cadence_id,
+      enrollment_id: enrollment.id,
+      lead_id: enrollment.lead_id,
+      tipo: decision ? "ramo_sim" : "ramo_nao",
+      passo_id: step.id,
     });
-    await avancar(admin, inscricao, {
-      passoAtualId: proximo?.id ?? null,
-      proximoEm: agora,
-      concluirSeSemProximo: proximo === null,
+    await advance(admin, enrollment, {
+      passoAtualId: next?.id ?? null,
+      proximoEm: now,
+      concluirSeSemProximo: next === null,
     });
     return { desfecho: "avancou" as const };
   }
 
-  // passo.tipo === "whatsapp": ver o cabeçalho do arquivo.
-  await pararInscricao(admin, inscricao, "falha", "WhatsApp steps aren't sent by the worker yet.");
+
+  await stopEnrollment(admin, enrollment, "falha", "WhatsApp steps aren't sent by the worker yet.");
   return { desfecho: "falha" as const };
 }
 
-async function criarTarefaDoPasso(
-  admin: Admin, passo: Extract<Passo, { tipo: "tarefa" }>, inscricao: InscricaoRow,
-  configuracao: Cadencia["configuracao"], agora: Date, requestId: string,
+async function createStepTask(
+  admin: Admin, step: Extract<Passo, { tipo: "tarefa" }>, enrollment: InscricaoRow,
+  configuration: Cadencia["configuracao"], now: Date, requestId: string,
 ) {
   const { data: leadRow } = await admin.from("crm_leads").select("owner_user_id")
-    .eq("id", inscricao.lead_id).eq("organization_id", inscricao.organization_id).maybeSingle();
-  const ownerId = (leadRow as { owner_user_id: string | null } | null)?.owner_user_id ?? inscricao.inscrito_por;
-  const { data: contato } = await admin.from("contacts").select("name, display_name")
-    .eq("id", inscricao.contact_id).eq("organization_id", inscricao.organization_id).maybeSingle();
-  let nomeDoVendedor: string | null = null;
-  if (ownerId && passo.titulo.includes("{{vendedor}}")) {
+    .eq("id", enrollment.lead_id).eq("organization_id", enrollment.organization_id).maybeSingle();
+  const ownerId = (leadRow as { owner_user_id: string | null } | null)?.owner_user_id ?? enrollment.inscrito_por;
+  const { data: contact } = await admin.from("contacts").select("name, display_name")
+    .eq("id", enrollment.contact_id).eq("organization_id", enrollment.organization_id).maybeSingle();
+  let nameOfSalesperson: string | null = null;
+  if (ownerId && step.titulo.includes("{{vendedor}}")) {
     const { data } = await admin.auth.admin.getUserById(ownerId);
-    nomeDoVendedor = (data?.user?.user_metadata?.full_name as string | undefined) ?? null;
+    nameOfSalesperson = (data?.user?.user_metadata?.full_name as string | undefined) ?? null;
   }
-  const titulo = renderizarComLead(passo.titulo, { nomeDoContato: nomeDoContato(contato), nomeDoVendedor, segmento: configuracao.tagDoSegmento });
-  if (/\{\{\s*[a-z_]+\s*\}\}/.test(titulo)) throw new Error("cadencia_variable_missing");
+  const title = renderizarComLead(step.titulo, { nomeDoContato: nomeDoContato(contact), nomeDoVendedor: nameOfSalesperson, segmento: configuration.tagDoSegmento });
+  if (/\{\{\s*[a-z_]+\s*\}\}/.test(title)) throw new Error("cadencia_variable_missing");
   const { data, error } = await admin.rpc("fn_cadencia_criar_tarefa", {
-    p_organization_id: inscricao.organization_id, p_enrollment_id: inscricao.id,
-    p_processamento_id: inscricao.processamento_id, p_passo_id: passo.id, p_titulo: titulo,
-    p_due_date: avancarDiasUteis(agora, passo.prazoDias, configuracao.fuso).toISOString(), p_assigned_to: ownerId,
+    p_organization_id: enrollment.organization_id, p_enrollment_id: enrollment.id,
+    p_processamento_id: enrollment.processamento_id, p_passo_id: step.id, p_titulo: title,
+    p_due_date: avancarDiasUteis(now, step.prazoDias, configuration.fuso).toISOString(), p_assigned_to: ownerId,
   });
   if (error || !data) throw new Error(error?.message === "cadencia_claim_lost" ? "cadencia_claim_lost" : "cadencia_task_create_failed");
   if (!data.criada_agora || !data.tarefa) return;
-  void audit({ action: "crm_task.created", organizationId: inscricao.organization_id, resourceType: "crm_task", resourceId: data.tarefa.id, bypassedRls: true, requestId, metadata: { origem: "cadencias", cadence_id: inscricao.cadence_id, enrollment_id: inscricao.id, passo_id: passo.id } });
-  const [{ portaDaAplicacao }, { registraAtividadeDaTarefa }] = await Promise.all([import("@/lib/db"), import("@/lib/tarefas/atividade")]);
-  await registraAtividadeDaTarefa(portaDaAplicacao(), { organizationId: inscricao.organization_id, tarefa: data.tarefa, tipo: "task_created", actor: { type: "webhook_source", id: "cadencias" } });
+  void audit({ action: "crm_task.created", organizationId: enrollment.organization_id, resourceType: "crm_task", resourceId: data.tarefa.id, bypassedRls: true, requestId, metadata: { origem: "cadencias", cadence_id: enrollment.cadence_id, enrollment_id: enrollment.id, passo_id: step.id } });
+  const [{ portaDaAplicacao: applicationPort }, { registraAtividadeDaTarefa: recordActivityOfTask }] = await Promise.all([import("@/lib/db"), import("@/lib/tarefas/atividade")]);
+  await recordActivityOfTask(applicationPort(), { organizationId: enrollment.organization_id, tarefa: data.tarefa, tipo: "task_created", actor: { type: "webhook_source", id: "cadencias" } });
 }
 
-async function avancar(
+async function advance(
   admin: Admin,
-  inscricao: InscricaoRow,
+  enrollment: InscricaoRow,
   args: {
     passoAtualId: string | null;
     proximoEm: Date;
@@ -453,7 +447,7 @@ async function avancar(
     concluirSeSemProximo: boolean;
   },
 ) {
-  const terminou = args.concluirSeSemProximo && args.passoAtualId === null;
+  const finished = args.concluirSeSemProximo && args.passoAtualId === null;
   const { data, error } = await admin
     .from("email_cadence_enrollments")
     .update({
@@ -463,137 +457,137 @@ async function avancar(
       processamento_id: null,
       updated_at: new Date().toISOString(),
       ...args.extras,
-      ...(terminou ? { status: "concluida", concluida_em: new Date().toISOString() } : {}),
+      ...(finished ? { status: "concluida", concluida_em: new Date().toISOString() } : {}),
     })
-    .eq("id", inscricao.id)
-    .eq("organization_id", inscricao.organization_id).eq("status", "ativa").eq("processamento_id", inscricao.processamento_id ?? "00000000-0000-0000-0000-000000000000").select("id").maybeSingle();
+    .eq("id", enrollment.id)
+    .eq("organization_id", enrollment.organization_id).eq("status", "ativa").eq("processamento_id", enrollment.processamento_id ?? "00000000-0000-0000-0000-000000000000").select("id").maybeSingle();
   if (error) throw new Error("cadencia_progress_write_failed");
   if (!data) throw new Error("cadencia_claim_lost");
-  if (terminou) await admin.from("email_cadence_events").insert({ organization_id: inscricao.organization_id, cadence_id: inscricao.cadence_id, enrollment_id: inscricao.id, lead_id: inscricao.lead_id, tipo: "concluida" });
+  if (finished) await admin.from("email_cadence_events").insert({ organization_id: enrollment.organization_id, cadence_id: enrollment.cadence_id, enrollment_id: enrollment.id, lead_id: enrollment.lead_id, tipo: "concluida" });
 }
 
-async function concluirInscricao(admin: Admin, inscricao: InscricaoRow) {
-  const agora = new Date().toISOString();
-  const { data: mudou, error: erroGravacao } = await admin
+async function completeEnrollment(admin: Admin, enrollment: InscricaoRow) {
+  const now = new Date().toISOString();
+  const { data: changed, error: errorWrite } = await admin
     .from("email_cadence_enrollments")
-    .update({ status: "concluida", concluida_em: agora, processando_ate: null, processamento_id: null, updated_at: agora })
-    .eq("id", inscricao.id)
-    .eq("organization_id", inscricao.organization_id).eq("status", "ativa").eq("processamento_id", inscricao.processamento_id ?? "00000000-0000-0000-0000-000000000000").select("id").maybeSingle();
-  if (erroGravacao) throw new Error("cadencia_progress_write_failed");
-  if (!mudou) return;
+    .update({ status: "concluida", concluida_em: now, processando_ate: null, processamento_id: null, updated_at: now })
+    .eq("id", enrollment.id)
+    .eq("organization_id", enrollment.organization_id).eq("status", "ativa").eq("processamento_id", enrollment.processamento_id ?? "00000000-0000-0000-0000-000000000000").select("id").maybeSingle();
+  if (errorWrite) throw new Error("cadencia_progress_write_failed");
+  if (!changed) return;
   await admin.from("email_cadence_events").insert({
-    organization_id: inscricao.organization_id,
-    cadence_id: inscricao.cadence_id,
-    enrollment_id: inscricao.id,
-    lead_id: inscricao.lead_id,
+    organization_id: enrollment.organization_id,
+    cadence_id: enrollment.cadence_id,
+    enrollment_id: enrollment.id,
+    lead_id: enrollment.lead_id,
     tipo: "concluida",
   });
 }
 
-async function pararInscricao(
+async function stopEnrollment(
   admin: Admin,
-  inscricao: InscricaoRow,
-  motivo: "sem_email" | "ganho_ou_perdido" | "falha",
-  erro?: string,
+  enrollment: InscricaoRow,
+  reason: "sem_email" | "ganho_ou_perdido" | "falha",
+  errorLocal?: string,
 ) {
-  const agora = new Date().toISOString();
-  const { data: mudou, error: erroGravacao } = await admin
+  const now = new Date().toISOString();
+  const { data: changed, error: errorWrite } = await admin
     .from("email_cadence_enrollments")
     .update({
       status: "parada",
-      motivo_parada: motivo,
-      parada_em: agora,
+      motivo_parada: reason,
+      parada_em: now,
       processando_ate: null,
       processamento_id: null,
-      updated_at: agora,
-      ...(erro ? { ultimo_erro: erro } : {}),
+      updated_at: now,
+      ...(errorLocal ? { ultimo_erro: errorLocal } : {}),
     })
-    .eq("id", inscricao.id)
-    .eq("organization_id", inscricao.organization_id).eq("status", "ativa").eq("processamento_id", inscricao.processamento_id ?? "00000000-0000-0000-0000-000000000000").select("id").maybeSingle();
-  if (erroGravacao) throw new Error("cadencia_progress_write_failed");
-  if (!mudou) return;
+    .eq("id", enrollment.id)
+    .eq("organization_id", enrollment.organization_id).eq("status", "ativa").eq("processamento_id", enrollment.processamento_id ?? "00000000-0000-0000-0000-000000000000").select("id").maybeSingle();
+  if (errorWrite) throw new Error("cadencia_progress_write_failed");
+  if (!changed) return;
   await admin.from("email_cadence_events").insert({
-    organization_id: inscricao.organization_id,
-    cadence_id: inscricao.cadence_id,
-    enrollment_id: inscricao.id,
-    lead_id: inscricao.lead_id,
+    organization_id: enrollment.organization_id,
+    cadence_id: enrollment.cadence_id,
+    enrollment_id: enrollment.id,
+    lead_id: enrollment.lead_id,
     tipo: "parada",
-    metadata: erro ? { motivo, erro } : { motivo },
+    metadata: errorLocal ? { motivo: reason, erro: errorLocal } : { motivo: reason },
   });
 }
 
-async function registrarTentativaFalha(admin: Admin, inscricao: InscricaoRow, erro: string, agora: Date) {
-  const tentativas = inscricao.tentativas + 1;
-  // Backoff da fonte: 5 min, 10 min; a terceira falha para de
-  // vez — envio em dobro (reenviar cego pra sempre) é pior que registrar a falha …
-  if (tentativas >= 3) {
-    await pararInscricao(admin, inscricao, "falha", erro);
+async function registerAttemptFailure(admin: Admin, enrollment: InscricaoRow, errorLocal: string, now: Date) {
+  const attempts = enrollment.tentativas + 1;
+
+
+  if (attempts >= 3) {
+    await stopEnrollment(admin, enrollment, "falha", errorLocal);
     return;
   }
-  const { data: mudou, error: erroGravacao } = await admin
+  const { data: changed, error: errorWrite } = await admin
     .from("email_cadence_enrollments")
     .update({
-      tentativas,
-      ultimo_erro: erro,
-      proximo_em: new Date(agora.getTime() + tentativas * 5 * 60 * 1000).toISOString(),
+      tentativas: attempts,
+      ultimo_erro: errorLocal,
+      proximo_em: new Date(now.getTime() + attempts * 5 * 60 * 1000).toISOString(),
       processando_ate: null,
       processamento_id: null,
-      updated_at: agora.toISOString(),
+      updated_at: now.toISOString(),
     })
-    .eq("id", inscricao.id)
-    .eq("organization_id", inscricao.organization_id).eq("status", "ativa").eq("processamento_id", inscricao.processamento_id ?? "00000000-0000-0000-0000-000000000000").select("id").maybeSingle();
-  if (erroGravacao) throw new Error("cadencia_progress_write_failed");
-  if (!mudou) return;
+    .eq("id", enrollment.id)
+    .eq("organization_id", enrollment.organization_id).eq("status", "ativa").eq("processamento_id", enrollment.processamento_id ?? "00000000-0000-0000-0000-000000000000").select("id").maybeSingle();
+  if (errorWrite) throw new Error("cadencia_progress_write_failed");
+  if (!changed) return;
   await admin.from("email_cadence_events").insert({
-    organization_id: inscricao.organization_id,
-    cadence_id: inscricao.cadence_id,
-    enrollment_id: inscricao.id,
-    lead_id: inscricao.lead_id,
+    organization_id: enrollment.organization_id,
+    cadence_id: enrollment.cadence_id,
+    enrollment_id: enrollment.id,
+    lead_id: enrollment.lead_id,
     tipo: "email_falhou",
-    metadata: { erro, tentativa: tentativas },
+    metadata: { erro: errorLocal, tentativa: attempts },
   });
 }
 
-async function liberarSemAvancar(admin: Admin, inscricao: InscricaoRow, agora: Date, minutos: number) {
+async function releaseWithoutAdvance(admin: Admin, enrollment: InscricaoRow, now: Date, minutes: number) {
   await admin
     .from("email_cadence_enrollments")
     .update({
-      proximo_em: new Date(agora.getTime() + minutos * 60 * 1000).toISOString(),
+      proximo_em: new Date(now.getTime() + minutes * 60 * 1000).toISOString(),
       processando_ate: null,
       processamento_id: null,
     })
-    .eq("id", inscricao.id)
-    .eq("organization_id", inscricao.organization_id).eq("status", "ativa").eq("processamento_id", inscricao.processamento_id ?? "00000000-0000-0000-0000-000000000000");
+    .eq("id", enrollment.id)
+    .eq("organization_id", enrollment.organization_id).eq("status", "ativa").eq("processamento_id", enrollment.processamento_id ?? "00000000-0000-0000-0000-000000000000");
 }
 
-export async function processarCadencias(admin: Admin, agora: Date, requestId: string): Promise<ResultadoDoTick> {
-  const vazio: ResultadoDoTick = { processadas: 0, emailsEnviados: 0, concluidas: 0, paradas: 0, falhas: 0 };
-  if (!(await moduloLigado(admin, "cadencias"))) return vazio;
-  const { data: candidatas, error: erroLeitura } = await admin.rpc("fn_cadencias_reivindicar", { p_agora: agora.toISOString() });
-  if (erroLeitura || !Array.isArray(candidatas)) throw new Error("cadencia_queue_claim_failed");
-  const resultado: ResultadoDoTick = vazio;
-  for (const linha of candidatas as InscricaoRow[]) {
-    if (!linha.processamento_id) throw new Error("cadencia_invalid_claim");
-    // A linha é o estado ATUAL devolvido pelo claim atômico, nunca um snapshot
-    // lido antes de outro worker avançar o passo e liberar a inscrição.
-    resultado.processadas++;
+export async function processarCadencias(admin: Admin, now: Date, requestId: string): Promise<ResultadoDoTick> {
+  const empty: ResultadoDoTick = { processadas: 0, emailsEnviados: 0, concluidas: 0, paradas: 0, falhas: 0 };
+  if (!(await moduloLigado(admin, "cadencias"))) return empty;
+  const { data: candidates, error: readError } = await admin.rpc("fn_cadencias_reivindicar", { p_agora: now.toISOString() });
+  if (readError || !Array.isArray(candidates)) throw new Error("cadencia_queue_claim_failed");
+  const result: ResultadoDoTick = empty;
+  for (const row of candidates as InscricaoRow[]) {
+    if (!row.processamento_id) throw new Error("cadencia_invalid_claim");
+
+
+    result.processadas++;
     try {
-      const desfecho = await processarInscricao(admin, linha, agora, requestId);
-      if (desfecho.desfecho === "email_enviado") resultado.emailsEnviados++;
-      if (desfecho.desfecho === "concluida") resultado.concluidas++;
-      if (desfecho.desfecho === "parada") resultado.paradas++;
-      if (desfecho.desfecho === "falha") resultado.falhas++;
-    } catch (erro) {
-      if (erro instanceof Error && erro.message === "cadencia_claim_lost") continue;
+      const outcome = await processEnrollment(admin, row, now, requestId);
+      if (outcome.desfecho === "email_enviado") result.emailsEnviados++;
+      if (outcome.desfecho === "concluida") result.concluidas++;
+      if (outcome.desfecho === "parada") result.paradas++;
+      if (outcome.desfecho === "falha") result.falhas++;
+    } catch (errorLocal) {
+      if (errorLocal instanceof Error && errorLocal.message === "cadencia_claim_lost") continue;
       logger.error("[cadencia-worker] inscrição falhou", {
-        enrollment_id: linha.id,
+        enrollment_id: row.id,
         erro: "cadencia_processing_failed",
       });
-      const codigo = erro instanceof Error && ["cadencia_variable_missing", "cadencia_task_create_failed", "cadencia_open_count_failed"].includes(erro.message) ? erro.message : "cadencia_processing_failed";
-      if (codigo === "cadencia_variable_missing") await pararInscricao(admin, linha, "falha", codigo);
-      else await registrarTentativaFalha(admin, linha, codigo, agora);
-      resultado.falhas++;
+      const code = errorLocal instanceof Error && ["cadencia_variable_missing", "cadencia_task_create_failed", "cadencia_open_count_failed"].includes(errorLocal.message) ? errorLocal.message : "cadencia_processing_failed";
+      if (code === "cadencia_variable_missing") await stopEnrollment(admin, row, "falha", code);
+      else await registerAttemptFailure(admin, row, code, now);
+      result.falhas++;
     }
   }
-  return resultado;
+  return result;
 }

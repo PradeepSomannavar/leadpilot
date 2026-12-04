@@ -40,7 +40,7 @@ vi.mock("@/hooks/inbox/useCloseConversation", () => ({
 
 import { InboxLayout } from "@/components/inbox/InboxLayout";
 
-function montar() {
+function build() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -49,32 +49,32 @@ function montar() {
   );
 }
 
-async function clicarEmGrupos() {
-  const botao = await screen.findByRole("button", { name: "Groups" });
-  fireEvent.click(botao);
+async function clickInGroups() {
+  const button = await screen.findByRole("button", { name: "Groups" });
+  fireEvent.click(button);
 }
 
-function urlsPedidas(): string[] {
+function urlsRequests(): string[] {
   return get.mock.calls.map((c) => String(c[0]));
 }
 
-describe("inbox: o filtro Grupos (#2103)", () => {
+describe("inbox: the Groups filter (#2103)", () => {
   beforeEach(() => {
     get.mockClear();
     window.history.replaceState(null, "", "/app/inbox");
   });
 
-  it("clicar em Grupos manda is_group=true na listagem", async () => {
-    montar();
-    await clicarEmGrupos();
-    await waitFor(() => expect(urlsPedidas().some((u) => u.includes("is_group=true"))).toBe(true));
+  it("clicking on Groups sends is_group=true to the list", async () => {
+    build();
+    await clickInGroups();
+    await waitFor(() => expect(urlsRequests().some((u) => u.includes("is_group=true"))).toBe(true));
   });
 
-  it("lista vazia com o filtro Grupos aponta para Conexões › Grupos", async () => {
-    montar();
-    await clicarEmGrupos();
-    // O vazio tem de EXPLICAR por que não há conversa de grupo nenhuma:
-    // nenhuma existe até o operador ligar um grupo do número em Conexões › Grupos.
+  it("empty list with the Groups filter points to Connections › Groups", async () => {
+    build();
+    await clickInGroups();
+
+
     await screen.findByText(/No conversations with these filters/);
     await screen.findByText(/Connections › Groups/);
   });

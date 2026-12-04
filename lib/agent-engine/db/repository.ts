@@ -1,13 +1,10 @@
-/** Acesso tipado às tabelas núcleo do harness. SQL cru, sem ORM. */
+
 import type pg from 'pg';
 
-// Vocabulário compartilhado de referências navegáveis; linhas legadas seguem defensivas.
+
 export type { InboxRefKind } from '@/lib/ai/inbox-destino';
 
-/**
- * O vocabulário dos avisos do runtime. Espelha o CHECK de
- * `agent_inbox_items.kind` — e o espelho é MECÂNICO:
- */
+
 export type InboxKind =
   | 'case_stale'
   | 'canal_mudo_sem_numero'
@@ -153,17 +150,17 @@ function one<T>(rows: T[], what: string): T {
   return row;
 }
 
-/** Como não abrir um segundo aviso para o mesmo problema ainda aberto. */
+
 export type InboxDedupe = 'kind' | 'kind_e_ref' | 'kind_e_titulo' | 'kind_ref_e_titulo';
 
-/** Abre um aviso na Central. */
+
 export async function insertInboxItem(
   db: Pick<pg.Pool, "query">,
-  tenantId: string | null, // null = plataforma (ex.: infra)
+  tenantId: string | null,
   input: { kind: InboxKind; title: string; severity?: InboxItemRow['severity']; body?: string; refKind?: string; refId?: string },
   dedupe?: InboxDedupe,
 ): Promise<InboxItemRow | null> {
-  const valores = [
+  const values = [
     tenantId,
     input.kind,
     input.severity ?? 'warn',
@@ -178,13 +175,13 @@ export async function insertInboxItem(
       `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
        values ($1, $2, $3, $4, $5, $6, $7)
        returning *`,
-      valores,
+      values,
     );
     return one(rows, 'agent_inbox_items');
   }
 
-  // `is not distinct from` e não `=`: organização nula (avisos de plataforma) e
-  // ref nula precisam casar com nula, e `null = null` é null, não true.
+
+
   try {
     const { rows } = await db.query<InboxItemRow>(
       `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
@@ -199,25 +196,22 @@ export async function insertInboxItem(
         )
        returning *`,
       [
-        ...valores,
+        ...values,
         dedupe === 'kind_e_ref' || dedupe === 'kind_ref_e_titulo',
         dedupe === 'kind_e_titulo' || dedupe === 'kind_ref_e_titulo',
       ],
     );
     return rows[0] ?? null;
   } catch (err) {
-    // `23505` — o BANCO recusou a segunda linha, e é ele quem fecha a corrida
-    // (migrations 0491, 0538, 0539 e 0540).
-    if (ehColisaoDeChaveUnica(err)) return null;
+
+
+    if (isCollisionOfKeyUnique(err)) return null;
     throw err;
   }
 }
 
-/**
- * `unique_violation` do Postgres. É o código, e não a mensagem: o texto muda
- * com o locale e com o nome do índice, o código não.
- */
-function ehColisaoDeChaveUnica(err: unknown): boolean {
+
+function isCollisionOfKeyUnique(err: unknown): boolean {
   return (
     typeof err === 'object' &&
     err !== null &&

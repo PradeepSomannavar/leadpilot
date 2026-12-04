@@ -1,34 +1,34 @@
 export type Linha = Record<string, unknown>;
 
-type Filtro = { col: string; op: "eq" | "lt"; v: unknown };
+type Filter = { col: string; op: "eq" | "lt"; v: unknown };
 
 export class FakeSupabase {
   linha: Linha | null = null;
-  /** Cada operação registrada, para os testes lerem o que foi gravado. */
-  operacoes: Array<{ tipo: string; tabela: string; dados?: Record<string, unknown>; filtros: Filtro[] }> = [];
 
-  from(tabela: string) {
-    return new Query(this, tabela, undefined);
+  operacoes: Array<{ tipo: string; tabela: string; dados?: Record<string, unknown>; filtros: Filter[] }> = [];
+
+  from(table: string) {
+    return new Query(this, table, undefined);
   }
-  fromComLinha(tabela: string, linha: Linha) {
-    this.linha = linha;
-    return new Query(this, tabela, undefined);
+  fromComLinha(table: string, row: Linha) {
+    this.linha = row;
+    return new Query(this, table, undefined);
   }
 }
 
 class Query {
-  private filtros: Filtro[] = [];
+  private filtros: Filter[] = [];
   dados?: Record<string, unknown>;
   tipo = "select";
   constructor(
     private db: FakeSupabase,
     private tabela: string,
-    dados?: Record<string, unknown>,
+    date?: Record<string, unknown>,
   ) {
-    this.dados = dados;
+    this.dados = date;
   }
 
-  select(_cols?: string) {
+  select(cols?: string) {
     return this;
   }
   eq(col: string, v: unknown) {
@@ -49,13 +49,13 @@ class Query {
   limit() {
     return this;
   }
-  update(dados: Record<string, unknown>) {
-    this.dados = dados;
+  update(date: Record<string, unknown>) {
+    this.dados = date;
     this.tipo = "update";
     return this;
   }
-  insert(dados: Record<string, unknown>) {
-    this.dados = dados;
+  insert(date: Record<string, unknown>) {
+    this.dados = date;
     this.tipo = "insert";
     return this;
   }
@@ -64,20 +64,20 @@ class Query {
     return this;
   }
 
-  private casa(linha: Linha): boolean {
+  private casa(row: Linha): boolean {
     return this.filtros.every((f) => {
-      const valor = linha[f.col];
+      const value = row[f.col];
       if (f.op === "eq") {
-        if (Array.isArray(f.v)) return f.v.includes(valor);
-        return valor === f.v;
+        if (Array.isArray(f.v)) return f.v.includes(value);
+        return value === f.v;
       }
-      // `lt` sobre timestamp em ISO: a comparação lexicográfica de ISO-8601
-      // com o mesmo formato é a mesma ordem do Postgres.
-      return String(valor ?? "") < String(f.v);
+
+
+      return String(value ?? "") < String(f.v);
     });
   }
 
-  private async resolver(unico: boolean) {
+  private async resolver(unique: boolean) {
     await Promise.resolve();
     const db = this.db;
     db.operacoes.push({ tipo: this.tipo, tabela: this.tabela, dados: this.dados, filtros: this.filtros });
@@ -85,9 +85,9 @@ class Query {
       db.linha = { id: "cred-1", ...this.dados };
       return { data: { id: db.linha.id }, error: null };
     }
-    const atual = db.linha;
-    if (!atual || !this.casa(atual)) {
-      // update que não casa = 0 linhas, igual ao Postgres; select sem match = null.
+    const current = db.linha;
+    if (!current || !this.casa(current)) {
+
       return { data: null, error: null };
     }
     if (this.tipo === "delete") {
@@ -95,10 +95,10 @@ class Query {
       return { data: null, error: null };
     }
     if (this.tipo === "update") {
-      db.linha = { ...atual, ...this.dados };
-      return { data: unico ? { ...db.linha } : { ...db.linha }, error: null };
+      db.linha = { ...current, ...this.dados };
+      return { data: unique ? { ...db.linha } : { ...db.linha }, error: null };
     }
-    return { data: { ...atual }, error: null };
+    return { data: { ...current }, error: null };
   }
 
   single() {

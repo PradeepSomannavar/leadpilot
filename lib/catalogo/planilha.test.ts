@@ -2,91 +2,91 @@ import { describe, expect, it } from "vitest";
 
 import { lerPlanilha } from "./planilha";
 
-const DICIONARIO_FAKE: Record<string, string> = {};
-const gritar = (texto: string): string => DICIONARIO_FAKE[texto] ?? texto;
+const FAKE_DICTIONARY: Record<string, string> = {};
+const complain = (text: string): string => FAKE_DICTIONARY[text] ?? text;
 
-describe("lerPlanilha — mensagens de erro passam por t()", () => {
+describe("lerPlanilha — error messages pass through t()", () => {
   it("returns the English price error, including the text after the raw value", () => {
     const csv = "codigo,nome,preco\nX1,Produto,abc\n";
-    const resultado = lerPlanilha(csv, gritar);
-    if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
-    expect(resultado.erros).toHaveLength(1);
-    const motivo = resultado.erros[0]!.motivo;
-    expect(motivo).toBe('price not recognized ("abc") — write it like this: 5,499.00');
+    const result = lerPlanilha(csv, complain);
+    if ("erro" in result) throw new Error("não deveria ser erro de planilha inteira");
+    expect(result.erros).toHaveLength(1);
+    const reason = result.erros[0]!.motivo;
+    expect(reason).toBe('price not recognized ("abc") — write it like this: 5,499.00');
   });
 
   it("returns the English cost error", () => {
     const csv = "codigo,nome,preco,custo\nX1,Produto,10.00,xyz\n";
-    const resultado = lerPlanilha(csv, gritar);
-    if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
-    expect(resultado.erros[0]!.motivo).toBe('cost not recognized ("xyz")');
+    const result = lerPlanilha(csv, complain);
+    if ("erro" in result) throw new Error("não deveria ser erro de planilha inteira");
+    expect(result.erros[0]!.motivo).toBe('cost not recognized ("xyz")');
   });
 
   it("returns the English duplicate-code error", () => {
     const csv = "codigo,nome,preco\nDUP,Um,10.00\nDUP,Dois,20.00\n";
-    const resultado = lerPlanilha(csv, gritar);
-    if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
-    expect(resultado.erros[0]!.motivo).toBe('duplicate code in the spreadsheet ("DUP") — already on row 2');
+    const result = lerPlanilha(csv, complain);
+    if ("erro" in result) throw new Error("não deveria ser erro de planilha inteira");
+    expect(result.erros[0]!.motivo).toBe('duplicate code in the spreadsheet ("DUP") — already on row 2');
   });
 
   it("duplicate-code error is English even without a translator", () => {
     const csv = "codigo,nome,preco\nDUP,Um,10.00\nDUP,Dois,20.00\n";
-    const resultado = lerPlanilha(csv);
-    if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
-    expect(resultado.erros[0]!.motivo).toBe('duplicate code in the spreadsheet ("DUP") — already on row 2');
+    const result = lerPlanilha(csv);
+    if ("erro" in result) throw new Error("não deveria ser erro de planilha inteira");
+    expect(result.erros[0]!.motivo).toBe('duplicate code in the spreadsheet ("DUP") — already on row 2');
   });
 
   it("without a translator, the default error remains English", () => {
     const csv = "codigo,nome,preco\nX1,Produto,abc\n";
-    const resultado = lerPlanilha(csv);
-    if ("erro" in resultado) throw new Error("não deveria ser erro de planilha inteira");
-    expect(resultado.erros[0]!.motivo).toBe('price not recognized ("abc") — write it like this: 5,499.00');
+    const result = lerPlanilha(csv);
+    if ("erro" in result) throw new Error("não deveria ser erro de planilha inteira");
+    expect(result.erros[0]!.motivo).toBe('price not recognized ("abc") — write it like this: 5,499.00');
   });
 });
 
 const ES: Record<string, string> = {};
-const espanhol = (texto: string): string => ES[texto] ?? texto;
+const spanish = (text: string): string => ES[text] ?? text;
 
-function recusa(csv: string, t?: (s: string) => string): string {
+function refusal(csv: string, t?: (s: string) => string): string {
   const r = lerPlanilha(csv, t);
   if (!("erro" in r)) throw new Error("a planilha deveria ter sido recusada inteira");
   return r.erro;
 }
 
-describe("lerPlanilha — a recusa nomeia a coluna que falta", () => {
+describe("lerPlanilha — rejection names the missing column", () => {
   it("has a name, lacks price: asks for price without mentioning the existing column", () => {
-    const erro = recusa("nome,marca\nCafé,Melitta\n");
-    expect(erro).toBe("The spreadsheet needs a price column. Found: nome, marca.");
-    expect(erro).not.toContain("name column");
+    const error = refusal("nome,marca\nCafé,Melitta\n");
+    expect(error).toBe("The spreadsheet needs a price column. Found: nome, marca.");
+    expect(error).not.toContain("name column");
   });
 
   it("has a price, lacks name: asks for name", () => {
-    const erro = recusa("preco,marca\n9.90,Melitta\n");
-    expect(erro).toBe("The spreadsheet needs a name column. Found: preco, marca.");
-    expect(erro).not.toContain("price column");
+    const error = refusal("preco,marca\n9.90,Melitta\n");
+    expect(error).toBe("The spreadsheet needs a name column. Found: preco, marca.");
+    expect(error).not.toContain("price column");
   });
 
-  it("faltam as duas: pede as duas", () => {
-    const erro = recusa("marca,categoria\nMelitta,Café\n");
-    expect(erro).toBe(
+  it("both missing: asks for both", () => {
+    const error = refusal("marca,categoria\nMelitta,Café\n");
+    expect(error).toBe(
       "The spreadsheet needs a name column and a price column. Found: marca, categoria.",
     );
   });
 
   it("the named missing column remains the same when a translator is supplied", () => {
-    // A intenção do PR #600 — quem usa espanhol lê espanhol — sobrevive ao
-    // conserto: o que não podia sobreviver era perder QUAL coluna falta.
-    const erro = recusa("nome,marca\nCafé,Melitta\n", espanhol);
-    expect(erro).toBe("The spreadsheet needs a price column. Found: nome, marca.");
-    expect(erro).not.toContain("name column");
+
+
+    const error = refusal("nome,marca\nCafé,Melitta\n", spanish);
+    expect(error).toBe("The spreadsheet needs a price column. Found: nome, marca.");
+    expect(error).not.toContain("name column");
   });
 });
 
-describe("lerPlanilha — todo apelido de coluna cai no seu campo", () => {
-  type Produto = Extract<ReturnType<typeof lerPlanilha>, { produtos: unknown }>["produtos"][number];
+describe("lerPlanilha — every column alias maps to its field", () => {
+  type Product = Extract<ReturnType<typeof lerPlanilha>, { produtos: unknown }>["produtos"][number];
 
-  // Separador `;` sempre: os valores levam vírgula ("1.200,00") e não precisam de aspas.
-  const CAMPOS: Record<string, { ancora: string; celula: string; le: (p: Produto) => unknown; esperado: unknown }> = {
+
+  const FIELDS: Record<string, { ancora: string; celula: string; le: (p: Product) => unknown; esperado: unknown }> = {
     codigo: { ancora: "nome;preco", celula: "ABC-1", le: (p) => p.codigo, esperado: "ABC-1" },
     nome: { ancora: "preco", celula: "Café", le: (p) => p.nome, esperado: "Café" },
     preco: { ancora: "nome", celula: "1.200,00", le: (p) => p.preco_cents, esperado: 120000 },
@@ -100,11 +100,11 @@ describe("lerPlanilha — todo apelido de coluna cai no seu campo", () => {
       esperado: [7, true],
     },
   };
-  // Célula das colunas âncora, na ordem em que aparecem em `ancora`.
-  const CELULA_ANCORA: Record<string, string> = { nome: "Café", preco: "10" };
 
-  const APELIDOS: ReadonlyArray<readonly [campo: string, apelido: string]> = [
-    // pt-BR / en (o que já existia)
+  const ANCHOR_CELL: Record<string, string> = { nome: "Café", preco: "10" };
+
+  const ALIASES: ReadonlyArray<readonly [campo: string, apelido: string]> = [
+
     ...["codigo", "código", "code", "sku", "ref", "referencia", "referência", "reference", "cod"].map((a) => ["codigo", a] as const),
     ...["nome", "produto", "descricao", "descrição", "description", "titulo", "título", "title", "item"].map((a) => ["nome", a] as const),
     ...["preco", "price", "valor", "preco de venda", "sale price", "venda"].map((a) => ["preco", a] as const),
@@ -112,41 +112,41 @@ describe("lerPlanilha — todo apelido de coluna cai no seu campo", () => {
     ...["marca", "fabricante"].map((a) => ["marca", a] as const),
     ...["categoria", "tipo", "departamento"].map((a) => ["categoria", a] as const),
     ...["quantidade", "estoque", "qtd", "qtde", "qty"].map((a) => ["quantidade", a] as const),
-    // es — como o Excel escreve, com acento e caixa. Os quatro primeiros grupos
-    // já valiam por coincidirem com o português (Código, Categoría, Marca, Compra…).
+
+
     ...["Code", "Referencia"].map((a) => ["codigo", a] as const),
     ...["Categoría", "Departamento"].map((a) => ["categoria", a] as const),
     ...["Branding", "Fabricante"].map((a) => ["marca", a] as const),
     ...["Purchase"].map((a) => ["custo", a] as const),
-    // …e os que só o espanhol escreve:
+
     ...["Nombre", "Producto", "Descripción", "Artículo"].map((a) => ["nome", a] as const),
     ...["Precio", "Precio de venta", "Venta"].map((a) => ["preco", a] as const),
     ...["Costo", "Coste", "Precio de costo", "Precio de coste"].map((a) => ["custo", a] as const),
     ...["Cantidad", "Existencias", "Stock"].map((a) => ["quantidade", a] as const),
   ];
 
-  it.each(APELIDOS)("%s ← %s", (campo, apelido) => {
-    const { ancora, celula, le, esperado } = CAMPOS[campo]!;
-    const cabecalho = `${apelido};${ancora}`;
-    const linha = `${celula};${ancora.split(";").map((c) => CELULA_ANCORA[c]).join(";")}`;
-    const resultado = lerPlanilha(`${cabecalho}\n${linha}\n`);
-    if ("erro" in resultado) throw new Error(`planilha recusada: ${resultado.erro}`);
-    expect(resultado.colunasIgnoradas).toEqual([]);
-    expect(le(resultado.produtos[0]!)).toEqual(esperado);
+  it.each(ALIASES)("%s ← %s", (field, alias) => {
+    const { ancora: anchor, celula: cell, le: read, esperado: expected } = FIELDS[field]!;
+    const header = `${alias};${anchor}`;
+    const row = `${cell};${anchor.split(";").map((c) => ANCHOR_CELL[c]).join(";")}`;
+    const result = lerPlanilha(`${header}\n${row}\n`);
+    if ("erro" in result) throw new Error(`planilha recusada: ${result.erro}`);
+    expect(result.colunasIgnoradas).toEqual([]);
+    expect(read(result.produtos[0]!)).toEqual(expected);
   });
 });
 
-describe("lerPlanilha — planilha em espanhol", () => {
-  it("cabeçalho completo como o Excel escreve", () => {
+describe("lerPlanilha — Spanish spreadsheet", () => {
+  it("complete header as written by Excel", () => {
     const csv = [
       "Código;Producto;Precio;Costo;Marca;Categoría;Cantidad",
       "CAF-1;Café molido;1.200,50;800,00;Melitta;Bebidas;12",
     ].join("\n");
-    const resultado = lerPlanilha(csv);
-    if ("erro" in resultado) throw new Error(`planilha recusada: ${resultado.erro}`);
-    expect(resultado.erros).toEqual([]);
-    expect(resultado.colunasIgnoradas).toEqual([]);
-    expect(resultado.produtos).toEqual([
+    const result = lerPlanilha(csv);
+    if ("erro" in result) throw new Error(`planilha recusada: ${result.erro}`);
+    expect(result.erros).toEqual([]);
+    expect(result.colunasIgnoradas).toEqual([]);
+    expect(result.produtos).toEqual([
       {
         linha: 2,
         codigo: "CAF-1",
@@ -161,11 +161,11 @@ describe("lerPlanilha — planilha em espanhol", () => {
     ]);
   });
 
-  it("Descripción nomeia o produto (como `descrição` em português) e Precio de venda é o preço", () => {
-    const resultado = lerPlanilha("Descripción;Precio de venta;Existencias\nTaza de barro;15,00;3\n");
-    if ("erro" in resultado) throw new Error(`planilha recusada: ${resultado.erro}`);
-    expect(resultado.colunasIgnoradas).toEqual([]);
-    expect(resultado.produtos[0]).toMatchObject({
+  it("Descripción names the product (like Portuguese `descrição`) and Precio de venda is the price", () => {
+    const result = lerPlanilha("Descripción;Precio de venta;Existencias\nTaza de barro;15,00;3\n");
+    if ("erro" in result) throw new Error(`planilha recusada: ${result.erro}`);
+    expect(result.colunasIgnoradas).toEqual([]);
+    expect(result.produtos[0]).toMatchObject({
       nome: "Taza de barro",
       preco_cents: 1500,
       quantidade: 3,
@@ -173,27 +173,27 @@ describe("lerPlanilha — planilha em espanhol", () => {
     });
   });
 
-  it("cabeçalho misto pt + es", () => {
-    const resultado = lerPlanilha("Nome;Precio;Estoque\nLivro;30,00;4\n");
-    if ("erro" in resultado) throw new Error(`planilha recusada: ${resultado.erro}`);
-    expect(resultado.colunasIgnoradas).toEqual([]);
-    expect(resultado.produtos[0]).toMatchObject({ nome: "Livro", preco_cents: 3000, quantidade: 4 });
+  it("mixed Portuguese and Spanish headers", () => {
+    const result = lerPlanilha("Nome;Precio;Estoque\nLivro;30,00;4\n");
+    if ("erro" in result) throw new Error(`planilha recusada: ${result.erro}`);
+    expect(result.colunasIgnoradas).toEqual([]);
+    expect(result.produtos[0]).toMatchObject({ nome: "Livro", preco_cents: 3000, quantidade: 4 });
   });
 
   it("when neither name nor price is present, the error names both and lists found headers", () => {
-    expect(recusa("Marca;Categoría\nMelitta;Café\n")).toBe(
+    expect(refusal("Marca;Categoría\nMelitta;Café\n")).toBe(
       "The spreadsheet needs a name column and a price column. Found: Marca, Categoría.",
     );
   });
 });
 
-describe("lerPlanilha — a coluna de descrição ao lado da de nome", () => {
+describe("lerPlanilha — description column beside the name column", () => {
   it.each([
     ["nome;descricao;preco", "Massageador;Com calor e 3 velocidades;350,00"],
     ["descricao;nome;preco", "Com calor e 3 velocidades;Massageador;350,00"],
     ["Descrição;Produto;Preço", "Com calor e 3 velocidades;Massageador;350,00"],
-  ])("%s: o nome é o nome, a descrição é a descrição", (cabecalho, linha) => {
-    const r = lerPlanilha(`${cabecalho}\n${linha}\n`);
+  ])("%s: name stays name, description stays description", (header, row) => {
+    const r = lerPlanilha(`${header}\n${row}\n`);
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos[0]).toMatchObject({ nome: "Massageador", descricao: "Com calor e 3 velocidades" });
     expect(r.colunasIgnoradas).toEqual([]);
@@ -202,32 +202,32 @@ describe("lerPlanilha — a coluna de descrição ao lado da de nome", () => {
   it.each([
     ["nombre;descripcion;precio", "Masajeador;Con calor y 3 velocidades;350,00"],
     ["descripcion;nombre;precio", "Con calor y 3 velocidades;Masajeador;350,00"],
-  ])("em espanhol, %s: o mesmo, em qualquer ordem", (cabecalho, linha) => {
-    const r = lerPlanilha(`${cabecalho}\n${linha}\n`);
+  ])("in Spanish, %s: same behavior in either order", (header, row) => {
+    const r = lerPlanilha(`${header}\n${row}\n`);
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos[0]).toMatchObject({ nome: "Masajeador", descricao: "Con calor y 3 velocidades" });
   });
 
-  it("célula de descrição vazia não carrega `descricao` — a gravada na tela fica", () => {
+  it("empty description cells omit `descricao`, preserving the screen-stored value", () => {
     const r = lerPlanilha("nome;descricao;preco\nMassageador;;350,00\n");
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos[0]).not.toHaveProperty("descricao");
   });
 
-  it("planilha sem coluna de descrição não fala de descrição", () => {
+  it("spreadsheets without a description column do not declare a description", () => {
     const r = lerPlanilha("nome;preco\nMassageador;350,00\n");
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos[0]).not.toHaveProperty("descricao");
   });
 
-  it("duas colunas que nomeiam: não há regra a aplicar, a primeira segue valendo", () => {
+  it("two naming columns: no special rule, first still wins", () => {
     const r = lerPlanilha("nome;produto;preco\nMassageador;Outro;350,00\n");
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos[0]).toMatchObject({ nome: "Massageador" });
     expect(r.produtos[0]).not.toHaveProperty("descricao");
   });
 
-  it("a descrição cabe no teto do schema do produto (2000)", () => {
+  it("description fits the product schema limit (2000)", () => {
     const r = lerPlanilha(`nome;descricao;preco\nMassageador;${"a".repeat(2500)};350,00\n`);
     if ("erro" in r) throw new Error(r.erro);
     expect(r.produtos[0]!.descricao).toHaveLength(2000);

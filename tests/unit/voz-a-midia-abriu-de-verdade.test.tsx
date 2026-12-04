@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const espiao = vi.hoisted(() => ({
+const spy = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   del: vi.fn(),
@@ -10,11 +10,11 @@ const espiao = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api/client", () => ({
-  apiClient: { get: espiao.get, post: espiao.post, delete: espiao.del },
+  apiClient: { get: spy.get, post: spy.post, delete: spy.del },
 }));
 vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
-  useRealtimeChannel: (opcoes: { onChange?: (p: unknown) => void }) => {
-    espiao.onChange = opcoes.onChange ?? null;
+  useRealtimeChannel: (options: { onChange?: (p: unknown) => void }) => {
+    spy.onChange = options.onChange ?? null;
     return { status: "SUBSCRIBED" };
   },
 }));
@@ -33,10 +33,10 @@ import { useVoiceCallSession } from "@/hooks/voice/useVoiceCallSession";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const EU = "22222222-2222-4222-8222-222222222222";
-const CHAMADA = "33333333-3333-4333-8333-333333333333";
+const CALL = "33333333-3333-4333-8333-333333333333";
 
-/** O canal `pcm` que o WaCalls exige — os handlers que o hook pendura nele. */
-interface CanalFalso {
+
+interface ChannelFalse {
   label: string;
   readyState: RTCDataChannelState;
   binaryType: string;
@@ -46,21 +46,21 @@ interface CanalFalso {
   close: ReturnType<typeof vi.fn>;
 }
 
-interface ConexaoFalsa {
+interface ConnectionFalse {
   connectionState: RTCPeerConnectionState;
   iceGatheringState: RTCIceGatheringState;
   localDescription: { sdp: string };
   onconnectionstatechange: (() => void) | null;
-  canal: CanalFalso;
+  canal: ChannelFalse;
 }
 
-/** A última conexão que o hook abriu — é nela que o teste bate. */
-let conexao: ConexaoFalsa | null = null;
-/** Os `AudioWorkletNode` criados, por nome — o de playback é quem toca o som. */
+
+let connection: ConnectionFalse | null = null;
+
 let worklets: Record<string, { port: { postMessage: ReturnType<typeof vi.fn> } }> = {};
 
-function instalarDublesDoNavegador() {
-  conexao = null;
+function installDublesDoBrowser() {
+  connection = null;
   worklets = {};
 
   Object.defineProperty(globalThis.navigator, "mediaDevices", {
@@ -70,16 +70,16 @@ function instalarDublesDoNavegador() {
     },
   });
 
-  class RTCPeerConnectionFalsa {
+  class RTCPeerConnectionFalse {
     connectionState: RTCPeerConnectionState = "new";
     iceGatheringState: RTCIceGatheringState = "complete";
     localDescription = { sdp: "v=0 oferta" };
     onconnectionstatechange: (() => void) | null = null;
-    canal!: CanalFalso;
+    canal!: ChannelFalse;
     constructor() {
-      conexao = this as unknown as ConexaoFalsa;
+      connection = this as unknown as ConnectionFalse;
     }
-    createDataChannel(label: string): CanalFalso {
+    createDataChannel(label: string): ChannelFalse {
       this.canal = {
         label,
         readyState: "connecting",
@@ -101,16 +101,16 @@ function instalarDublesDoNavegador() {
     close() {}
   }
 
-  class AudioWorkletNodeFalso {
+  class AudioWorkletNodeFalse {
     port = { onmessage: null, postMessage: vi.fn() };
-    constructor(_ctx: unknown, nome: string) {
-      worklets[nome] = this;
+    constructor(ctx: unknown, name: string) {
+      worklets[name] = this;
     }
     connect() {}
     disconnect() {}
   }
 
-  class AudioContextFalso {
+  class AudioContextFalse {
     destination = {};
     audioWorklet = { addModule: vi.fn(async () => {}) };
     async resume() {}
@@ -123,14 +123,14 @@ function instalarDublesDoNavegador() {
     }
   }
 
-  vi.stubGlobal("RTCPeerConnection", RTCPeerConnectionFalsa);
-  vi.stubGlobal("AudioWorkletNode", AudioWorkletNodeFalso);
-  vi.stubGlobal("AudioContext", AudioContextFalso);
+  vi.stubGlobal("RTCPeerConnection", RTCPeerConnectionFalse);
+  vi.stubGlobal("AudioWorkletNode", AudioWorkletNodeFalse);
+  vi.stubGlobal("AudioContext", AudioContextFalse);
   (globalThis as unknown as { window: Record<string, unknown> }).window.AudioContext =
-    AudioContextFalso as unknown as typeof AudioContext;
+    AudioContextFalse as unknown as typeof AudioContext;
 }
 
-function usuario(): AuthUser {
+function user(): AuthUser {
   return {
     id: EU,
     email: "quem@exemplo.com",
@@ -144,9 +144,9 @@ function usuario(): AuthUser {
 
 const org: ActiveOrg = { orgId: ORG, name: "Org de teste", role: "agent" };
 
-function linhaConectada() {
+function rowConnected() {
   return {
-    id: CHAMADA,
+    id: CALL,
     contact_id: null,
     direction: "outbound",
     peer_phone: "+5511999998888",
@@ -167,31 +167,31 @@ async function assentar(voltas = 10) {
   }
 }
 
-async function emLigacao() {
-  window.sessionStorage.setItem("voz:midia", CHAMADA);
+async function inCall() {
+  window.sessionStorage.setItem("voz:midia", CALL);
   const ref = { current: null };
-  const vista = renderHook(() => useVoiceCallSession(ref), {
+  const view = renderHook(() => useVoiceCallSession(ref), {
     wrapper: ({ children }: { children: ReactNode }) => (
-      <AuthProvider user={usuario()} activeOrg={org}>
+      <AuthProvider user={user()} activeOrg={org}>
         {children}
       </AuthProvider>
     ),
   });
   await assentar();
   await act(async () => {
-    espiao.onChange?.({ new: linhaConectada() });
+    spy.onChange?.({ new: rowConnected() });
   });
   await assentar();
-  return vista;
+  return view;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   window.sessionStorage.clear();
   vi.useFakeTimers();
-  instalarDublesDoNavegador();
-  espiao.get.mockResolvedValue({ data: [] });
-  espiao.post.mockResolvedValue({ data: { sdpAnswer: "v=0 resposta" } });
+  installDublesDoBrowser();
+  spy.get.mockResolvedValue({ data: [] });
+  spy.post.mockResolvedValue({ data: { sdpAnswer: "v=0 resposta" } });
 });
 
 afterEach(() => {
@@ -199,53 +199,53 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("o painel só diz que há áudio quando a mídia abriu de verdade", () => {
-  it("a chamada conectada no banco, sozinha, não é prova de áudio", async () => {
-    const { result } = await emLigacao();
+describe("the panel only says there is audio when the media has actually opened", () => {
+  it("the call connected to the bank, alone, is not audio proof", async () => {
+    const { result } = await inCall();
 
-    // A linha existe, o cronômetro do painel já correria — e o transporte
-    // ainda não abriu nada. É exatamente o silêncio que passava por sucesso.
+
+
     expect(result.current.call?.status).toBe("connected");
-    expect(conexao).not.toBeNull();
-    expect(conexao?.canal.label).toBe("pcm");
+    expect(connection).not.toBeNull();
+    expect(connection?.canal.label).toBe("pcm");
     expect(result.current.estadoDaMidia).toBe("negociando");
   });
 
-  it("o canal `pcm` abrindo prova a rota — ICE, DTLS e SCTP tiveram de fechar", async () => {
-    const { result } = await emLigacao();
+  it("channel `pcm` opening proves the route — ICE, DTLS and SCTP had to close", async () => {
+    const { result } = await inCall();
     await act(async () => {
-      conexao!.canal.readyState = "open";
-      conexao!.canal.onopen?.();
+      connection!.canal.readyState = "open";
+      connection!.canal.onopen?.();
     });
     expect(result.current.estadoDaMidia).toBe("aberta");
   });
 
-  it("o primeiro quadro de PCM é a prova de que há SOM, não só rota", async () => {
-    const { result } = await emLigacao();
+  it("the first PCM frame is proof that there is SOUND, not just route", async () => {
+    const { result } = await inCall();
     await act(async () => {
-      conexao!.canal.readyState = "open";
-      conexao!.canal.onopen?.();
+      connection!.canal.readyState = "open";
+      connection!.canal.onopen?.();
     });
     await act(async () => {
-      conexao!.canal.onmessage?.({ data: new ArrayBuffer(256) });
+      connection!.canal.onmessage?.({ data: new ArrayBuffer(256) });
     });
     expect(result.current.estadoDaMidia).toBe("com_audio");
   });
 
-  it("ICE falhando vira `sem_rota` na hora, sem esperar prazo nenhum", async () => {
-    const { result } = await emLigacao();
+  it("ICE failing becomes `sem_rota` immediately, without waiting for any deadline", async () => {
+    const { result } = await inCall();
     await act(async () => {
-      conexao!.connectionState = "failed";
-      conexao!.onconnectionstatechange?.();
+      connection!.connectionState = "failed";
+      connection!.onconnectionstatechange?.();
     });
     expect(result.current.estadoDaMidia).toBe("sem_rota");
   });
 
-  it("canal que nunca abre deixa de ficar eternamente em `negociando`", async () => {
-    const { result } = await emLigacao();
+  it("channel that never opens stops staying forever on `negociando`", async () => {
+    const { result } = await inCall();
     expect(result.current.estadoDaMidia).toBe("negociando");
 
-    // 11s: ainda dentro do prazo. O painel não pode gritar cedo demais.
+
     await act(async () => {
       await vi.advanceTimersByTimeAsync(11_000);
     });
@@ -257,12 +257,12 @@ describe("o painel só diz que há áudio quando a mídia abriu de verdade", () 
     expect(result.current.estadoDaMidia).toBe("sem_rota");
   });
 
-  it("o prazo não atropela um canal que abriu antes dele", async () => {
-    const { result } = await emLigacao();
+  it("the deadline does not run over a channel that opened before it", async () => {
+    const { result } = await inCall();
     await act(async () => {
-      conexao!.canal.readyState = "open";
-      conexao!.canal.onopen?.();
-      conexao!.canal.onmessage?.({ data: new ArrayBuffer(256) });
+      connection!.canal.readyState = "open";
+      connection!.canal.onopen?.();
+      connection!.canal.onmessage?.({ data: new ArrayBuffer(256) });
     });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);
@@ -270,50 +270,50 @@ describe("o painel só diz que há áudio quando a mídia abriu de verdade", () 
     expect(result.current.estadoDaMidia).toBe("com_audio");
   });
 
-  it("reconexão devolve o estado: um soluço de rede não prende o painel em `caiu`", async () => {
-    const { result } = await emLigacao();
+  it("reconnection returns state: a network hiccup does not hold the panel at `caiu`", async () => {
+    const { result } = await inCall();
     await act(async () => {
-      conexao!.canal.readyState = "open";
-      conexao!.canal.onopen?.();
-      conexao!.canal.onmessage?.({ data: new ArrayBuffer(256) });
+      connection!.canal.readyState = "open";
+      connection!.canal.onopen?.();
+      connection!.canal.onmessage?.({ data: new ArrayBuffer(256) });
     });
     await act(async () => {
-      conexao!.connectionState = "disconnected";
-      conexao!.onconnectionstatechange?.();
+      connection!.connectionState = "disconnected";
+      connection!.onconnectionstatechange?.();
     });
-    // O canal JÁ tinha aberto: isto é queda, não "não abriu" — o texto do painel
-    // é o que alguém lê para diagnosticar, e ele enganou o de 2026-09-15.
+
+
     expect(result.current.estadoDaMidia).toBe("caiu");
 
-    // `dc.onopen` NÃO dispara de novo num canal que já abriu — quem devolve o
-    // estado é a volta por `connectionState`.
+
+
     await act(async () => {
-      conexao!.connectionState = "connected";
-      conexao!.onconnectionstatechange?.();
+      connection!.connectionState = "connected";
+      connection!.onconnectionstatechange?.();
     });
     expect(result.current.estadoDaMidia).toBe("com_audio");
   });
 
-  it("a contabilidade do estado não engole áudio: todo quadro chega ao playback", async () => {
-    await emLigacao();
+  it("state accounting does not swallow audio: every frame reaches playback", async () => {
+    await inCall();
     await act(async () => {
-      conexao!.canal.readyState = "open";
-      conexao!.canal.onopen?.();
+      connection!.canal.readyState = "open";
+      connection!.canal.onopen?.();
     });
     await act(async () => {
-      for (let i = 0; i < 500; i++) conexao!.canal.onmessage?.({ data: new ArrayBuffer(256) });
+      for (let i = 0; i < 500; i++) connection!.canal.onmessage?.({ data: new ArrayBuffer(256) });
     });
     expect(worklets["playback-processor"]?.port.postMessage).toHaveBeenCalledTimes(500);
   });
 
-  it("encerrar a chamada devolve a mídia a `ociosa`", async () => {
-    const { result } = await emLigacao();
+  it("ending the call returns the media to `ociosa`", async () => {
+    const { result } = await inCall();
     await act(async () => {
-      conexao!.canal.readyState = "open";
-      conexao!.canal.onopen?.();
+      connection!.canal.readyState = "open";
+      connection!.canal.onopen?.();
     });
     await act(async () => {
-      espiao.onChange?.({ new: { ...linhaConectada(), status: "ended" } });
+      spy.onChange?.({ new: { ...rowConnected(), status: "ended" } });
     });
     await assentar();
     expect(result.current.estadoDaMidia).toBe("ociosa");

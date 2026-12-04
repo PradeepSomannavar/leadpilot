@@ -16,8 +16,7 @@ import { lerConteudo, paraFormulario } from "@/lib/channels/template-conteudo";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 
-/** As definições aprovadas do canal intermediado. */
-interface TemplateParceiro {
+interface TemplatePartner {
   name: string;
   language: string;
   status: string;
@@ -27,7 +26,7 @@ interface TemplateParceiro {
   components: unknown[];
 }
 
-const COR_DO_ESTADO: Record<string, string> = {
+const COLOR_OF_STATE: Record<string, string> = {
   APPROVED: "text-emerald-700 dark:text-emerald-400",
   PENDING: "text-amber-700 dark:text-amber-400",
   REJECTED: "text-destructive",
@@ -35,78 +34,65 @@ const COR_DO_ESTADO: Record<string, string> = {
   DISABLED: "text-muted-foreground",
 };
 
-/**
- * Modelos do parceiro. `rota` permite reusar o MESMO componente para um segundo
- * parceiro Graph-compatível sem duplicar a tela — o default é a rota do parceiro …
- */
 export function TemplatesParceiroClient({
-  rota = "/api/v1/channels/partner/templates",
-  gerenciar = true,
+  rota: route = "/api/v1/channels/partner/templates",
+  gerenciar: manage = true,
 }: {
   rota?: string;
-  /** Mostra Editar/Apagar no modelo aberto. A prévia aparece sempre. */
   gerenciar?: boolean;
 } = {}) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagOfLanguage = useTagDeIdioma();
   const t = useT();
   const qc = useQueryClient();
-  const [criando, setCriando] = useState(false);
-  const [aberto, setAberto] = useState<string | null>(null);
-  // EDITAR reusa o formulário de criar, já preenchido com o texto aprovado.
-  const [editando, setEditando] = useState<ModeloEmEdicao | null>(null);
-  // APAGAR em dois passos: confirmar, e — se o modelo está em uso num follow-up
-  // ou no prompt do agente — ver ONDE antes de confirmar de novo.
-  const [apagando, setApagando] = useState<AlvoDoApagamento | null>(null);
-  const formulario = useRef<HTMLDivElement>(null);
+  const [creating, setCreating] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [editing, setEditing] = useState<ModeloEmEdicao | null>(null);
+  const [deleting, setDeleting] = useState<AlvoDoApagamento | null>(null);
+  const form = useRef<HTMLDivElement>(null);
 
-  const limparFormulario = () => {
-    setCriando(false);
-    setEditando(null);
+  const clearForm = () => {
+    setCreating(false);
+    setEditing(null);
   };
 
-  const abrirEdicao = (tpl: TemplateParceiro) => {
-    setEditando({
+  const openEditing = (tpl: TemplatePartner) => {
+    setEditing({
       name: tpl.name,
       language: tpl.language,
       category: tpl.category,
       components: tpl.components,
     });
-    setCriando(true);
-    requestAnimationFrame(() => formulario.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    setCreating(true);
+    requestAnimationFrame(() => form.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
-  const lista = useQuery({
-    queryKey: ["partner-templates", rota],
+  const list = useQuery({
+    queryKey: ["partner-templates", route],
     queryFn: async () =>
-      apiClient.get<{ data: { templates: TemplateParceiro[] } }>(rota),
+      apiClient.get<{ data: { templates: TemplatePartner[] } }>(route),
   });
 
-  const acao = useMutation({
-    // A MESMA rota responde a sincronizar e à gestão: o corpo é a união das duas
-    // formas, e é a rota que valida.
-    mutationFn: async (corpoReq: CorpoDoModelo | { acao: "sincronizar" }) =>
-      apiClient.post<{ data: { sincronizadas: number; total: number } }>(rota, corpoReq),
-    onSuccess: (r, corpoReq) => {
+  const action = useMutation({
+    mutationFn: async (bodyReq: CorpoDoModelo | { acao: "sincronizar" }) =>
+      apiClient.post<{ data: { sincronizadas: number; total: number } }>(route, bodyReq),
+    onSuccess: (r, bodyReqLocal) => {
       qc.invalidateQueries({ queryKey: ["partner-templates"] });
-      // Invalida também o seletor do inbox: sem isto o operador sincroniza aqui,
-      // volta à conversa e o seletor segue dizendo que não há nenhuma.
       qc.invalidateQueries({ queryKey: ["channel-templates"] });
-      // E a lista do construtor de follow-up, que oferece os aprovados.
       qc.invalidateQueries({ queryKey: ["followup-modelos-aprovados"] });
       toast.success(
-        corpoReq.acao === "editar"
+        bodyReqLocal.acao === "editar"
           ? t("Template updated and submitted for review.")
           : `${r.data.sincronizadas} ${t("of")} ${r.data.total} ${t("synced.")}`,
       );
-      limparFormulario();
+      clearForm();
     },
     onError: (e: unknown) =>
       toast.error(e instanceof Error ? t(e.message) : t("Couldn't reach the platform.")),
   });
 
-  const apagar = useMutation({
+  const deleteLocal = useMutation({
     mutationFn: async (v: { alvo: AlvoDoApagamento; confirmado: boolean }) =>
-      apiClient.post<{ data: { sincronizadas: number; total: number } }>(rota, {
+      apiClient.post<{ data: { sincronizadas: number; total: number } }>(route, {
         acao: "apagar",
         name: v.alvo.name,
         language: v.alvo.language,
@@ -117,24 +103,23 @@ export function TemplatesParceiroClient({
       qc.invalidateQueries({ queryKey: ["channel-templates"] });
       qc.invalidateQueries({ queryKey: ["followup-modelos-aprovados"] });
       toast.success(t("Template deleted."));
-      setApagando(null);
-      setAberto(null);
+      setDeleting(null);
+      setOpen(null);
     },
     onError: (e: unknown, v) => {
       if (e instanceof ApiError && e.code === "template_in_use") {
-        const usos = Array.isArray(e.details?.usos) ? (e.details.usos as string[]) : [];
-        setApagando({ ...v.alvo, usos });
+        const usages = Array.isArray(e.details?.usos) ? (e.details.usos as string[]) : [];
+        setDeleting({ ...v.alvo, usos: usages });
         return;
       }
       toast.error(e instanceof Error ? t(e.message) : t("Couldn't reach the platform."));
     },
   });
 
-  /** DE QUAL NÚMERO SÃO ESTES MODELOS. */
-  const doParceiro = rota === "/api/v1/channels/partner/templates";
-  const conexao = useQuery({
+  const ofPartner = route === "/api/v1/channels/partner/templates";
+  const connection = useQuery({
     queryKey: ["canal-parceiro-cabecalho"],
-    enabled: doParceiro,
+    enabled: ofPartner,
     queryFn: async () => {
       const r = await apiClient.get<{ data: { phone_number: string | null; account_id: string | null } }>(
         "/api/v1/channels/partner",
@@ -142,9 +127,9 @@ export function TemplatesParceiroClient({
       return r.data;
     },
   });
-  const numero = doParceiro ? (conexao.data?.phone_number ?? null) : null;
+  const number = ofPartner ? (connection.data?.phone_number ?? null) : null;
 
-  const templates = lista.data?.data.templates ?? [];
+  const templates = list.data?.data.templates ?? [];
 
   return (
     <div className="flex flex-col gap-4">
@@ -153,11 +138,11 @@ export function TemplatesParceiroClient({
           {t(
             "What the platform approved for this number. This is where the message comes from when the 24h window closes.",
           )}
-          {numero !== null && (
+          {number !== null && (
             <>
               {" "}
               <strong className="text-foreground" data-testid="numero-dos-modelos">
-                {numero}
+                {number}
               </strong>
             </>
           )}
@@ -167,35 +152,33 @@ export function TemplatesParceiroClient({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => acao.mutate({ acao: "sincronizar" })}
-            disabled={acao.isPending}
+            onClick={() => action.mutate({ acao: "sincronizar" })}
+            disabled={action.isPending}
           >
-            {acao.isPending ? t("Syncing…") : t("Sync")}
+            {action.isPending ? t("Syncing…") : t("Sync")}
           </Button>
           <Button
             type="button"
             size="sm"
-            onClick={() => (criando ? limparFormulario() : setCriando(true))}
+            onClick={() => (creating ? clearForm() : setCreating(true))}
           >
-            {criando ? t("Cancel") : t("Create template")}
+            {creating ? t("Cancel") : t("Create template")}
           </Button>
         </div>
       </div>
 
-      {criando && (
-        <div ref={formulario}>
+      {creating && (
+        <div ref={form}>
           <FormularioDaDefinicao
-            // A `key` remonta o formulário ao trocar de alvo: nascer do modelo
-            // escolhido, e não carregar o texto do anterior.
-            key={editando ? `${editando.name}:${editando.language}` : "novo"}
-            editando={editando}
-            salvando={acao.isPending}
-            onEnviar={(corpo) => acao.mutate(corpo)}
+            key={editing ? `${editing.name}:${editing.language}` : "novo"}
+            editando={editing}
+            salvando={action.isPending}
+            onEnviar={(bodyLocal) => action.mutate(bodyLocal)}
           />
         </div>
       )}
 
-      {lista.isLoading ? (
+      {list.isLoading ? (
         <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
       ) : templates.length === 0 ? (
         <p className="text-sm text-muted-foreground">
@@ -205,20 +188,17 @@ export function TemplatesParceiroClient({
       ) : (
         <ul className="divide-y divide-border rounded-md border border-border">
           {templates.map((tpl) => {
-            const chave = `${tpl.name}|${tpl.language}`;
+            const keyLocal = `${tpl.name}|${tpl.language}`;
             const c = lerConteudo(tpl.components);
             const f = paraFormulario(c);
-            const expandido = aberto === chave;
+            const expanded = open === keyLocal;
             return (
-              <li key={chave} className="px-3 py-2">
-                {/* A linha inteira ABRE o conteúdo. Ver "APPROVED" sem ver o
-                    texto obriga a abrir a plataforma para saber o que a
-                    definição diz — e é o texto que decide qual mandar. */}
+              <li key={keyLocal} className="px-3 py-2">
                 <button
                   type="button"
-                  onClick={() => setAberto(expandido ? null : chave)}
+                  onClick={() => setOpen(expanded ? null : keyLocal)}
                   className="flex w-full flex-wrap items-center gap-2 text-left"
-                  aria-expanded={expandido}
+                  aria-expanded={expanded}
                 >
                   <span className="break-all font-mono text-sm">{tpl.name}</span>
                   <span className="text-xs text-muted-foreground">{tpl.language}</span>
@@ -235,21 +215,18 @@ export function TemplatesParceiroClient({
                   <span
                     className={cn(
                       "ml-auto text-xs font-medium",
-                      COR_DO_ESTADO[tpl.status?.toUpperCase()] ?? "text-muted-foreground",
+                      COLOR_OF_STATE[tpl.status?.toUpperCase()] ?? "text-muted-foreground",
                     )}
                   >
                     {tpl.status}
                   </span>
                 </button>
 
-                {/* O motivo da recusa é o que diz o que corrigir, e fica SEMPRE
-                    à vista — não escondido atrás do clique: quem precisa dele
-                    não sabe que precisa procurar. */}
                 {tpl.rejectedReason && (
                   <p className="mt-1 text-[11px] text-destructive">{tpl.rejectedReason}</p>
                 )}
 
-                {expandido && (
+                {expanded && (
                   <div className="mt-2 flex flex-col gap-2" data-modelo-aberto={tpl.name}>
                     {c.body ? (
                       <PreviaDaDefinicao
@@ -265,9 +242,9 @@ export function TemplatesParceiroClient({
                       </p>
                     )}
                     <div className="flex flex-wrap items-center gap-2">
-                      {gerenciar && (
+                      {manage && (
                         <>
-                          <Button type="button" variant="outline" size="sm" onClick={() => abrirEdicao(tpl)}>
+                          <Button type="button" variant="outline" size="sm" onClick={() => openEditing(tpl)}>
                             <PencilSimple size={14} className="mr-1.5" aria-hidden />
                             {t("Edit")}
                           </Button>
@@ -276,7 +253,7 @@ export function TemplatesParceiroClient({
                             variant="outline"
                             size="sm"
                             className="text-destructive hover:text-destructive"
-                            onClick={() => setApagando({ name: tpl.name, language: tpl.language, usos: null })}
+                            onClick={() => setDeleting({ name: tpl.name, language: tpl.language, usos: null })}
                           >
                             <Trash size={14} className="mr-1.5" aria-hidden />
                             {t("Delete")}
@@ -284,7 +261,7 @@ export function TemplatesParceiroClient({
                         </>
                       )}
                       <span className="ml-auto text-[10px] text-muted-foreground">
-                        {t("Synced on")} {new Date(tpl.syncedAt).toLocaleString(tagDoIdioma)}
+                        {t("Synced on")} {new Date(tpl.syncedAt).toLocaleString(tagOfLanguage)}
                       </span>
                     </div>
                   </div>
@@ -296,10 +273,10 @@ export function TemplatesParceiroClient({
       )}
 
       <DialogoDeApagarModelo
-        alvo={apagando}
-        apagando={apagar.isPending}
-        onCancelar={() => setApagando(null)}
-        onConfirmar={(confirmado) => apagando && apagar.mutate({ alvo: apagando, confirmado })}
+        alvo={deleting}
+        apagando={deleteLocal.isPending}
+        onCancelar={() => setDeleting(null)}
+        onConfirmar={(confirmed) => deleting && deleteLocal.mutate({ alvo: deleting, confirmado: confirmed })}
       />
     </div>
   );

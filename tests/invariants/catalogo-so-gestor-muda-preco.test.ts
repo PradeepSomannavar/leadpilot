@@ -20,8 +20,8 @@ function sql(script: string): string {
   ).trim();
 }
 
-/** Roda como a sessão de um usuário e devolve a última linha (a contagem). */
-function comoUsuario(userId: string, script: string): string {
+
+function user(userId: string, script: string): string {
   const out = sql(`
     set role authenticated;
     select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);
@@ -30,42 +30,42 @@ function comoUsuario(userId: string, script: string): string {
   return out.split("\n").pop() ?? "";
 }
 
-/** Como superusuário: o que ESTÁ na tabela, independente de quem consegue ler. */
-function noBanco(script: string): string {
+
+function inDatabase(script: string): string {
   return sql(`reset role;\n${script}`).split("\n").pop() ?? "";
 }
 
-// UUIDs próprios: os arquivos de invariante compartilham a mesma base.
-const ORG_A = "dddddddd-0000-4000-8000-00000000000a";
+
+const ORG = "dddddddd-0000-4000-8000-00000000000a";
 const ORG_B = "dddddddd-0000-4000-8000-00000000000b";
-const MANAGER_A = "dddddddd-1111-4000-8000-00000000000a";
-const AGENT_A = "dddddddd-1111-4000-8000-00000000000c";
+const MANAGER = "dddddddd-1111-4000-8000-00000000000a";
+const AGENT = "dddddddd-1111-4000-8000-00000000000c";
 const MANAGER_B = "dddddddd-1111-4000-8000-00000000000b";
 
-const PRECO_ORIGINAL = 549900;
+const PRICE_ORIGINAL = 549900;
 
 beforeAll(() => {
   sql(`
     insert into auth.users (id, email) values
-      ('${MANAGER_A}', 'catalogo-mgr-a@invariant.test'),
-      ('${AGENT_A}',   'catalogo-agent-a@invariant.test'),
+      ('${MANAGER}', 'catalogo-mgr-a@invariant.test'),
+      ('${AGENT}',   'catalogo-agent-a@invariant.test'),
       ('${MANAGER_B}', 'catalogo-mgr-b@invariant.test')
       on conflict (id) do nothing;
 
     insert into public.organizations (id, slug, legal_name, display_name) values
-      ('${ORG_A}', 'catalogo-inv-a', 'Catalogo Invariant A', 'Catalogo A'),
+      ('${ORG}', 'catalogo-inv-a', 'Catalogo Invariant A', 'Catalogo A'),
       ('${ORG_B}', 'catalogo-inv-b', 'Catalogo Invariant B', 'Catalogo B')
       on conflict (id) do nothing;
 
     insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
-      ('${MANAGER_A}', '${ORG_A}', 'manager', now()),
-      ('${AGENT_A}',   '${ORG_A}', 'agent',   now()),
+      ('${MANAGER}', '${ORG}', 'manager', now()),
+      ('${AGENT}',   '${ORG}', 'agent',   now()),
       ('${MANAGER_B}', '${ORG_B}', 'manager', now())
       on conflict do nothing;
 
     insert into public.catalog_products (organization_id, codigo, nome, preco_cents)
-    select v.org, 'INV-IP15', 'iPhone 15 128GB (invariante)', ${PRECO_ORIGINAL}
-      from (values ('${ORG_A}'::uuid), ('${ORG_B}'::uuid)) as v(org)
+    select v.org, 'INV-IP15', 'iPhone 15 128GB (invariante)', ${PRICE_ORIGINAL}
+      from (values ('${ORG}'::uuid), ('${ORG_B}'::uuid)) as v(org)
      where not exists (
        select 1 from public.catalog_products p
         where p.organization_id = v.org and p.codigo = 'INV-IP15'
@@ -73,78 +73,78 @@ beforeAll(() => {
   `);
 });
 
-describe("catalog_products — quem lê e quem muda preço", () => {
-  it("o agent da org A LÊ o catálogo da própria org (é o papel de quem atende)", () => {
-    const lidas = comoUsuario(
-      AGENT_A,
-      `select count(*) from public.catalog_products where organization_id = '${ORG_A}';`,
+describe("catalog_products — who reads and who changes price", () => {
+  it("the org's agent READS the org's own catalog (it is the role of the person who serves)", () => {
+    const read = user(
+      AGENT,
+      `select count(*) from public.catalog_products where organization_id = '${ORG}';`,
     );
-    expect(Number(lidas)).toBeGreaterThan(0);
+    expect(Number(read)).toBeGreaterThan(0);
   });
 
-  it("o agent da org A lê ZERO produtos da org B", () => {
-    const vizinha = comoUsuario(
-      AGENT_A,
+  it("the agent from org A reads ZERO products from org B", () => {
+    const neighbor = user(
+      AGENT,
       `select count(*) from public.catalog_products where organization_id = '${ORG_B}';`,
     );
-    expect(vizinha).toBe("0");
+    expect(neighbor).toBe("0");
   });
 
-  it("o agent NÃO muda o preço — o caso que separa esta tabela da da Nuvemshop", () => {
-    comoUsuario(
-      AGENT_A,
+  it("the agent DOES NOT change the price — the case that separates this table from that of Nuvemshop", () => {
+    user(
+      AGENT,
       `do $$ begin
          update public.catalog_products set preco_cents = 1
-          where organization_id = '${ORG_A}' and codigo = 'INV-IP15';
+          where organization_id = '${ORG}' and codigo = 'INV-IP15';
        exception when others then null; end $$;
        select 1;`,
     );
 
-    const preco = noBanco(
+    const price = inDatabase(
       `select preco_cents from public.catalog_products
-        where organization_id = '${ORG_A}' and codigo = 'INV-IP15';`,
+        where organization_id = '${ORG}' and codigo = 'INV-IP15';`,
     );
-    expect(preco).toBe(String(PRECO_ORIGINAL));
+    expect(price).toBe(String(PRICE_ORIGINAL));
   });
 
-  it("o agent também não CADASTRA produto", () => {
-    comoUsuario(
-      AGENT_A,
+  it("the agent also does not REGISTER the product", () => {
+    user(
+      AGENT,
       `do $$ begin
          insert into public.catalog_products (organization_id, codigo, nome, preco_cents)
-           values ('${ORG_A}', 'INV-FORJADO', 'Forjado pelo agent', 100);
+           values ('${ORG}', 'INV-FORJADO', 'Forjado pelo agent', 100);
        exception when others then null; end $$;
        select 1;`,
     );
 
-    const forjados = noBanco(
+    const forjados = inDatabase(
       `select count(*) from public.catalog_products where codigo = 'INV-FORJADO';`,
     );
     expect(forjados).toBe("0");
   });
 
-  it("o manager da org A MUDA o preço (controle positivo — a policy não é um muro)", () => {
-    // Sem este caso, uma policy que negasse escrita a TODO MUNDO passaria nos
-    // dois casos acima e a tabela seria inútil pela tela.
-    comoUsuario(
-      MANAGER_A,
-      `update public.catalog_products set preco_cents = ${PRECO_ORIGINAL + 100}
-        where organization_id = '${ORG_A}' and codigo = 'INV-IP15';
+  it("the manager of org A CHANGES the price (positive control — the policy is not a wall)", () => {
+
+
+    user(
+      MANAGER,
+      `update public.catalog_products set preco_cents = ${PRICE_ORIGINAL + 100}
+        where organization_id = '${ORG}' and codigo = 'INV-IP15';
        select 1;`,
     );
 
-    const preco = noBanco(
+    const price = inDatabase(
       `select preco_cents from public.catalog_products
-        where organization_id = '${ORG_A}' and codigo = 'INV-IP15';`,
+        where organization_id = '${ORG}' and codigo = 'INV-IP15';`,
     );
-    expect(preco).toBe(String(PRECO_ORIGINAL + 100));
+    expect(price).toBe(String(PRICE_ORIGINAL + 100));
   });
 
-  it("o manager da org A não muda o preço da org B", () => {
-    // Ser `manager` em algum lugar não é ser manager em todo lugar — e o preço
-    // do vizinho é o dado mais sensível deste catálogo.
-    comoUsuario(
-      MANAGER_A,
+  it("the manager of org A does not change the price of org B", () => {
+
+
+    user(
+      MANAGER,
       `do $$ begin
          update public.catalog_products set preco_cents = 1
           where organization_id = '${ORG_B}' and codigo = 'INV-IP15';
@@ -152,33 +152,33 @@ describe("catalog_products — quem lê e quem muda preço", () => {
        select 1;`,
     );
 
-    const preco = noBanco(
+    const price = inDatabase(
       `select preco_cents from public.catalog_products
         where organization_id = '${ORG_B}' and codigo = 'INV-IP15';`,
     );
-    expect(preco).toBe(String(PRECO_ORIGINAL));
+    expect(price).toBe(String(PRICE_ORIGINAL));
   });
 
-  it("o manager da org B muda o dele (controle positivo do outro lado)", () => {
-    comoUsuario(
+  it("the manager of org B changes his (positive control on the other side)", () => {
+    user(
       MANAGER_B,
-      `update public.catalog_products set preco_cents = ${PRECO_ORIGINAL + 7}
+      `update public.catalog_products set preco_cents = ${PRICE_ORIGINAL + 7}
         where organization_id = '${ORG_B}' and codigo = 'INV-IP15';
        select 1;`,
     );
 
-    const preco = noBanco(
+    const price = inDatabase(
       `select preco_cents from public.catalog_products
         where organization_id = '${ORG_B}' and codigo = 'INV-IP15';`,
     );
-    expect(preco).toBe(String(PRECO_ORIGINAL + 7));
+    expect(price).toBe(String(PRICE_ORIGINAL + 7));
   });
 
-  it("a anon key não alcança o catálogo — o revoke, não só a policy", () => {
-    const podeLer = noBanco(`
+  it("the anon key does not reach the catalog — revoke, not just the policy", () => {
+    const canRead = inDatabase(`
       select count(*) from information_schema.role_table_grants
        where table_schema = 'public' and table_name = 'catalog_products' and grantee = 'anon';
     `);
-    expect(podeLer).toBe("0");
+    expect(canRead).toBe("0");
   });
 });

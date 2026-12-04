@@ -2,102 +2,102 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { sql } from "./gov-helpers";
 
-const USUARIO = "dddddddd-0707-4000-8000-000000000001";
-const OUTRO = "dddddddd-0707-4000-8000-000000000002";
-const FATOR = "dddddddd-0707-4000-8000-0000000000f1";
-const SESSAO = "dddddddd-0707-4000-8000-0000000000a1";
-const OUTRA_SESSAO = "dddddddd-0707-4000-8000-0000000000a2";
+const USER = "dddddddd-0707-4000-8000-000000000001";
+const OTHER = "dddddddd-0707-4000-8000-000000000002";
+const FACTOR = "dddddddd-0707-4000-8000-0000000000f1";
+const SESSION = "dddddddd-0707-4000-8000-0000000000a1";
+const OTHERSESSION = "dddddddd-0707-4000-8000-0000000000a2";
 
-function comoUsuario(corpo: string, sessao = SESSAO, aal = "aal1", papel = "authenticated"): string {
-  const claims = JSON.stringify({ sub: USUARIO, session_id: sessao, aal });
+function user(body: string, session = SESSION, aal = "aal1", role = "authenticated"): string {
+  const claims = JSON.stringify({ sub: USER, session_id: session, aal });
   return sql(`
     begin;
-    set local role ${papel};
+    set local role ${role};
     select set_config('request.jwt.claims', '${claims}', true);
-    ${corpo}
+    ${body}
     rollback;
   `);
 }
 
-const provada = (sessao = SESSAO, aal = "aal1") =>
-  comoUsuario("select public.fn_session_mfa_proven();", sessao, aal)
+const provada = (session = SESSION, aal = "aal1") =>
+  user("select public.fn_session_mfa_proven();", session, aal)
     .split("\n")
     .filter((l) => l === "t" || l === "f")
     .pop();
 
-function confiar(userId: string, sessao: string, expira: string) {
+function trust(userId: string, session: string, expires: string) {
   sql(`
-    delete from public.mfa_trusted_devices where user_id in ('${USUARIO}','${OUTRO}');
+    delete from public.mfa_trusted_devices where user_id in ('${USER}','${OTHER}');
     insert into public.mfa_trusted_devices (user_id, factor_id, token_hash, session_id, expires_at)
-    values ('${userId}', '${FATOR}', md5(random()::text), '${sessao}', ${expira});
+    values ('${userId}', '${FACTOR}', md5(random()::text), '${session}', ${expires});
   `);
 }
 
 beforeAll(() => {
   sql(`
     insert into auth.users (id, email) values
-      ('${USUARIO}', 'confiavel-0707@example.test'), ('${OUTRO}', 'outro-0707@example.test')
+      ('${USER}', 'confiavel-0707@example.test'), ('${OTHER}', 'outro-0707@example.test')
     on conflict (id) do nothing;
     insert into auth.mfa_factors (id, user_id, status, factor_type)
-    values ('${FATOR}', '${USUARIO}', 'verified', 'totp') on conflict (id) do nothing;
-    delete from public.mfa_trusted_devices where user_id in ('${USUARIO}','${OUTRO}');
+    values ('${FACTOR}', '${USER}', 'verified', 'totp') on conflict (id) do nothing;
+    delete from public.mfa_trusted_devices where user_id in ('${USER}','${OTHER}');
   `);
 });
 
-describe("0747 — dispositivo confiável da MFA", () => {
-  it("authenticated NÃO lê nem grava a tabela (senão se dispensaria do código sozinho)", () => {
-    const tentativa = (stmt: string) =>
-      comoUsuario(`
+describe("0747 — MFA trusted device", () => {
+  it("authenticated DOES NOT read or write the table (otherwise it would do without the code alone)", () => {
+    const attempt = (stmt: string) =>
+      user(`
         do $$ begin ${stmt}; raise notice 'passou';
         exception when insufficient_privilege then raise exception 'negado'; end $$;
       `);
     for (const stmt of [
       `perform 1 from public.mfa_trusted_devices`,
       `insert into public.mfa_trusted_devices (user_id, factor_id, token_hash, session_id, expires_at)
-         values ('${USUARIO}', '${FATOR}', 'x', '${SESSAO}', now() + interval '1 day')`,
+         values ('${USER}', '${FACTOR}', 'x', '${SESSION}', now() + interval '1 day')`,
     ]) {
-      expect(() => tentativa(stmt)).toThrow(/negado/);
+      expect(() => attempt(stmt)).toThrow(/negado/);
     }
   });
 
-  it("CONTROLE: sessão aal1 com fator, sem confiança, não está provada; aal2 está", () => {
-    sql(`delete from public.mfa_trusted_devices where user_id = '${USUARIO}';`);
+  it("CONTROL: aal1 session with factor, no confidence, not proven; aal2 is", () => {
+    sql(`delete from public.mfa_trusted_devices where user_id = '${USER}';`);
     expect(provada()).toBe("f");
-    expect(provada(SESSAO, "aal2")).toBe("t");
+    expect(provada(SESSION, "aal2")).toBe("t");
   });
 
-  it("confiança válida prova a sessão AMARRADA a ela — e só ela", () => {
-    confiar(USUARIO, SESSAO, "now() + interval '30 days'");
+  it("valid trust proves the session TIED to it — and only it", () => {
+    trust(USER, SESSION, "now() + interval '30 days'");
     expect(provada()).toBe("t");
-    expect(provada(OUTRA_SESSAO)).toBe("f");
+    expect(provada(OTHERSESSION)).toBe("f");
   });
 
-  it("fator removido (por QUALQUER caminho) mata a confiança — mesmo com a linha de pé", () => {
-    confiar(USUARIO, SESSAO, "now() + interval '30 days'");
-    sql(`update auth.mfa_factors set status = 'unverified' where id = '${FATOR}';`);
+  it("factor removed (by ANY route) kills confidence — even with the line standing", () => {
+    trust(USER, SESSION, "now() + interval '30 days'");
+    sql(`update auth.mfa_factors set status = 'unverified' where id = '${FACTOR}';`);
     try {
-      // Sem fator verificado a pessoa nem deve MFA; o que importa é que a
-      // confiança não sobreviva a um fator NOVO:
+
+
       sql(`insert into auth.mfa_factors (id, user_id, status, factor_type)
-           values ('dddddddd-0707-4000-8000-0000000000f2', '${USUARIO}', 'verified', 'totp');`);
+           values ('dddddddd-0707-4000-8000-0000000000f2', '${USER}', 'verified', 'totp');`);
       expect(provada()).toBe("f");
     } finally {
       sql(`delete from auth.mfa_factors where id = 'dddddddd-0707-4000-8000-0000000000f2';
-           update auth.mfa_factors set status = 'verified' where id = '${FATOR}';`);
+           update auth.mfa_factors set status = 'verified' where id = '${FACTOR}';`);
     }
   });
 
-  it("confiança vencida não prova nada", () => {
-    confiar(USUARIO, SESSAO, "now() - interval '1 second'");
+  it("expired trust proves nothing", () => {
+    trust(USER, SESSION, "now() - interval '1 second'");
     expect(provada()).toBe("f");
   });
 
-  it("a confiança de OUTRA pessoa na mesma sessão não prova a minha", () => {
-    confiar(OUTRO, SESSAO, "now() + interval '30 days'");
+  it("ANOTHER person's confidence in the same session does not prove mine", () => {
+    trust(OTHER, SESSION, "now() + interval '30 days'");
     expect(provada()).toBe("f");
   });
 
-  it("o app pode perguntar (authenticated executa); a anon key não", () => {
+  it("the app may ask (authenticated executes); the anon key does not", () => {
     expect(
       sql(`select has_function_privilege('authenticated', 'public.fn_session_mfa_proven()', 'EXECUTE'),
                   has_function_privilege('anon', 'public.fn_session_mfa_proven()', 'EXECUTE');`),

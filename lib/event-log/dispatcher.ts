@@ -12,7 +12,7 @@ export interface EventRow {
   metadata: Record<string, unknown>;
   consumed_by: string[];
   attempts: number;
-  /** Quando o evento foi EMITIDO — não quando foi lido. */
+
   created_at?: string;
 }
 
@@ -20,12 +20,12 @@ export interface HandlerResult {
   /** Stable key to push into `event_log.consumed_by`. */
   consumer_key: string;
   status: "ok" | "skipped" | "error" | "retry";
-  /** ISO timestamp — obrigatório quando status="retry"; drain reagenda sem contar attempt. */
+
   retry_at?: string;
   detail?: string;
 }
 
-/** `detail` do `skipped` de um handler "pula" numa organização parada. */
+
 export const DETALHE_DA_ORG_PARADA = "org_nao_operante";
 
 export interface EventHandler {
@@ -33,10 +33,7 @@ export interface EventHandler {
   key: string;
   /** Event types this handler consumes (`["message.received", "message.sent"]`). */
   events: string[];
-  /**
-   * O que fazer quando a organização do evento NÃO está operante
-   * (`lib/organizacao/operante.ts`). Obrigatório:
-   */
+
   naOrgParada: "roda" | "pula";
   handle(row: EventRow): Promise<HandlerResult>;
 }

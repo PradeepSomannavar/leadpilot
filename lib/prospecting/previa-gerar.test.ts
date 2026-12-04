@@ -10,9 +10,9 @@ vi.mock("@/lib/env", () => ({ env: {} }));
 import { gerarPreviaDoCandidato } from "./previa-gerar";
 import type { Prospect } from "./schema";
 
-const AGENTE = "55555555-5555-4555-8555-555555555555";
+const AGENT = "55555555-5555-4555-8555-555555555555";
 const CONFIG = {
-  agent_id: AGENTE,
+  agent_id: AGENT,
   channel_session_id: "66666666-6666-4666-8666-666666666666",
   pipeline_id: "77777777-7777-4777-8777-777777777777",
   stage_id: "88888888-8888-4888-8888-888888888888",
@@ -37,7 +37,7 @@ const SITE_OK = {
   provisorio: false,
   tentativas: 0,
 };
-const DADOS = {
+const DATA = {
   key: "k",
   name: "Clínica Vitta",
   category: "Estética",
@@ -52,10 +52,10 @@ const DADOS = {
   site: SITE_OK,
 } as unknown as Prospect;
 
-function linha(over: Record<string, unknown> = {}) {
+function row(over: Record<string, unknown> = {}) {
   return {
     id: "33333333-3333-4333-8333-333333333333",
-    data: DADOS,
+    data: DATA,
     status: "queued",
     contact_id: null as string | null,
     config: CONFIG as unknown,
@@ -64,7 +64,6 @@ function linha(over: Record<string, unknown> = {}) {
   };
 }
 const ORG = "99999999-9999-4999-8999-999999999999";
-// Pool que só responde a leitura de `settings` (voz/vocabulário da organização).
 const pool = { query: vi.fn(async () => ({ rows: [] })) } as never;
 
 beforeEach(() => {
@@ -72,91 +71,88 @@ beforeEach(() => {
   mocks.generate.mockResolvedValue({ ok: true, texto: "Olá! Vi o site de vocês." });
 });
 
-describe("gerarPreviaDoCandidato", () => {
-  it("gera do zero: nunca manda 'Rascunho de abordagem', mesmo com prévia válida guardada", async () => {
-    const comPrevia = {
-      ...DADOS,
+describe("Generate candidate preview", () => {
+  it("Generates from scratch without sending an outreach draft, even with a valid stored preview", async () => {
+    const withPreview = {
+      ...DATA,
       previa: {
         texto: "RASCUNHO-ANTIGO",
         baseada_em: `${SITE_OK.classe}@${SITE_OK.verificado_em}`,
         gerada_em: "2026-10-10T00:00:00.000Z",
-        agente_id: AGENTE,
+        agente_id: AGENT,
       },
     } as unknown as Prospect;
-    const r = await gerarPreviaDoCandidato(pool, ORG, linha({ data: comPrevia }));
+    const r = await gerarPreviaDoCandidato(pool, ORG, row({ data: withPreview }));
     expect(r.ok).toBe(true);
-    const dados = (mocks.generate.mock.calls[0]![2] as { dados: Record<string, string> }).dados;
-    expect(dados["Rascunho de abordagem"]).toBeUndefined();
-    expect(JSON.stringify(dados)).not.toContain("RASCUNHO-ANTIGO");
+    const dataLocal = (mocks.generate.mock.calls[0]![2] as { dados: Record<string, string> }).dados;
+    expect(dataLocal["Rascunho de abordagem"]).toBeUndefined();
+    expect(JSON.stringify(dataLocal)).not.toContain("RASCUNHO-ANTIGO");
   });
 
-  it("devolve a prévia ancorada na chave da auditoria, com o agente e a estratégia", async () => {
-    const r = await gerarPreviaDoCandidato(pool, ORG, linha());
+  it("Returns the preview anchored to audit key with agent and strategy", async () => {
+    const r = await gerarPreviaDoCandidato(pool, ORG, row());
     if (!r.ok) throw new Error("esperava ok");
     expect(r.texto).toBe("Olá! Vi o site de vocês.");
     expect(r.previa.texto).toBe(r.texto);
     expect(r.previa.baseada_em).toBe(`site-ok@${SITE_OK.verificado_em}`);
-    expect(r.previa.agente_id).toBe(AGENTE);
+    expect(r.previa.agente_id).toBe(AGENT);
     expect(r.estrategia.cenario).toBeTruthy();
     expect(r.score.valor).toBeGreaterThan(0);
-    const chamada = mocks.generate.mock.calls[0]![2] as { tenantId: string; agentId: string };
-    expect(chamada.tenantId).toBe(ORG);
-    expect(chamada.agentId).toBe(AGENTE);
+    const call = mocks.generate.mock.calls[0]![2] as { tenantId: string; agentId: string };
+    expect(call.tenantId).toBe(ORG);
+    expect(call.agentId).toBe(AGENT);
   });
 
-  it("sem contato o leadId é null; com contato é o contact_id", async () => {
-    await gerarPreviaDoCandidato(pool, ORG, linha({ contact_id: null }));
-    await gerarPreviaDoCandidato(pool, ORG, linha({ contact_id: "44444444-4444-4444-8444-444444444444" }));
+  it("Without contact, leadId is null; otherwise it is contact_id", async () => {
+    await gerarPreviaDoCandidato(pool, ORG, row({ contact_id: null }));
+    await gerarPreviaDoCandidato(pool, ORG, row({ contact_id: "44444444-4444-4444-8444-444444444444" }));
     expect((mocks.generate.mock.calls[0]![2] as { leadId: unknown }).leadId).toBeNull();
     expect((mocks.generate.mock.calls[1]![2] as { leadId: unknown }).leadId).toBe(
       "44444444-4444-4444-8444-444444444444",
     );
   });
 
-  it("a personalização que o chamador já leu evita uma consulta por candidato", async () => {
-    const consulta = vi.fn(async () => ({ rows: [] }));
-    await gerarPreviaDoCandidato({ query: consulta } as never, ORG, linha(), {
+  it("Caller-supplied personalization avoids one query per candidate", async () => {
+    const queryLocal = vi.fn(async () => ({ rows: [] }));
+    await gerarPreviaDoCandidato({ query: queryLocal } as never, ORG, row(), {
       personalizacao: { vendedor_nome: "Paulo" },
     });
-    expect(consulta).not.toHaveBeenCalled();
-    const instrucao = (mocks.generate.mock.calls[0]![2] as { instrucao: string }).instrucao;
-    expect(instrucao).toContain("Paulo");
+    expect(queryLocal).not.toHaveBeenCalled();
+    const instructionLocal = (mocks.generate.mock.calls[0]![2] as { instrucao: string }).instrucao;
+    expect(instructionLocal).toContain("Paulo");
   });
 
-  it("site na web sem veredito: auditoria_pendente, sem chamar o modelo", async () => {
+  it("A web site without a verdict returns auditoria_pendente without model calls", async () => {
     const r = await gerarPreviaDoCandidato(
       pool,
       ORG,
-      linha({ data: { ...DADOS, site: null } as unknown as Prospect }),
+      row({ data: { ...DATA, site: null } as unknown as Prospect }),
     );
     expect(r).toEqual({ ok: false, motivo: "auditoria_pendente" });
     expect(mocks.generate).not.toHaveBeenCalled();
   });
 
-  it("sem website e sem veredito: deriva sem-site e gera", async () => {
+  it("Without website or verdict, derives sem-site and generates", async () => {
     const r = await gerarPreviaDoCandidato(
       pool,
       ORG,
-      linha({ data: { ...DADOS, website: null, site: null } as unknown as Prospect }),
+      row({ data: { ...DATA, website: null, site: null } as unknown as Prospect }),
     );
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.previa.baseada_em).toBe("sem-site@derivado");
   });
 
-  it("config sem agente (ou parcial): sem_agente, sem chamar o modelo", async () => {
+  it("Missing or partial agent configuration returns sem_agente without model calls", async () => {
     for (const config of [null, { instruction: "Oferecer uma avaliação comercial." }]) {
-      const r = await gerarPreviaDoCandidato(pool, ORG, linha({ config }));
+      const r = await gerarPreviaDoCandidato(pool, ORG, row({ config }));
       expect(r).toEqual({ ok: false, motivo: "sem_agente" });
     }
     expect(mocks.generate).not.toHaveBeenCalled();
   });
 
-  it("saída na 2ª mensagem: sem Auditoria nem Detalhe nos dados, e sem a estratégia na instrução", async () => {
-    // Igual ao envio (worker.ts): nesse modo a 1ª mensagem só cumprimenta.
-    const fora = {
-      ...DADOS,
-      // Domínio morto é veredito PROVADO (citável); 503 seria medição barrada,
-      // que a leitura normaliza para `nao-medido` e não cita (#3723).
+  it("Exit on message 2 omits audit/detail data and strategy instructions", async () => {
+    const outside = {
+      ...DATA,
       site: {
         ...SITE_OK,
         classe: "fora-do-ar",
@@ -166,25 +162,25 @@ describe("gerarPreviaDoCandidato", () => {
         conteudo_resumo: "Página de erro",
       },
     } as unknown as Prospect;
-    const chamada = async (exit_offer: "first_message" | "second_message") => {
+    const callLocal = async (exit_offer: "first_message" | "second_message") => {
       mocks.generate.mockClear();
-      const r = await gerarPreviaDoCandidato(pool, ORG, linha({ data: fora, config: { ...CONFIG, exit_offer } }));
+      const r = await gerarPreviaDoCandidato(pool, ORG, row({ data: outside, config: { ...CONFIG, exit_offer } }));
       expect(r.ok).toBe(true);
       return mocks.generate.mock.calls[0]![2] as { dados: Record<string, string>; instrucao: string };
     };
-    const primeira = await chamada("first_message");
-    expect(primeira.dados["Audit"]).toBeTruthy();
-    expect(primeira.dados["Detalhe"]).toBe("Página de erro");
-    expect(primeira.instrucao).toContain("Outreach strategy");
-    const segunda = await chamada("second_message");
-    expect(segunda.dados).not.toHaveProperty("Audit");
-    expect(segunda.dados).not.toHaveProperty("Detalhe");
-    expect(segunda.instrucao).not.toContain("Outreach strategy");
+    const first = await callLocal("first_message");
+    expect(first.dados["Audit"]).toBeTruthy();
+    expect(first.dados["Detalhe"]).toBe("Página de erro");
+    expect(first.instrucao).toContain("Outreach strategy");
+    const second = await callLocal("second_message");
+    expect(second.dados).not.toHaveProperty("Audit");
+    expect(second.dados).not.toHaveProperty("Detalhe");
+    expect(second.instrucao).not.toContain("Outreach strategy");
   });
 
-  it("o modelo não produziu texto: ia_falhou com o motivo, sem texto", async () => {
+  it("A model producing no text returns ia_falhou with a reason and no text", async () => {
     mocks.generate.mockResolvedValue({ ok: false, reason: "sem_agente_publicado" });
-    const r = await gerarPreviaDoCandidato(pool, ORG, linha());
+    const r = await gerarPreviaDoCandidato(pool, ORG, row());
     expect(r).toEqual({ ok: false, motivo: "ia_falhou", detalhe: "sem_agente_publicado" });
   });
 });

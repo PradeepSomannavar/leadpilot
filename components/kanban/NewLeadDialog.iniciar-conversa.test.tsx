@@ -29,14 +29,14 @@ vi.mock("sonner", () => ({ toast: toastMock }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: showApiErrorMock }));
 
-const FUNIL = "11111111-1111-4111-8111-111111111111";
-const ETAPA = "22222222-2222-4222-8222-222222222222";
-const CONTATO = "33333333-3333-4333-8333-333333333333";
+const PIPELINE = "11111111-1111-4111-8111-111111111111";
+const STAGELocal = "22222222-2222-4222-8222-222222222222";
+const CONTACT = "33333333-3333-4333-8333-333333333333";
 
 const STAGE: Stage = {
-  id: ETAPA,
+  id: STAGELocal,
   organization_id: "org-1",
-  pipeline_id: FUNIL,
+  pipeline_id: PIPELINE,
   name: "New",
   slug: "novo",
   position: 0,
@@ -50,9 +50,9 @@ const STAGE: Stage = {
 const LEAD = {
   id: "44444444-4444-4444-8444-444444444444",
   organization_id: "org-1",
-  pipeline_id: FUNIL,
-  stage_id: ETAPA,
-  contact_id: CONTATO,
+  pipeline_id: PIPELINE,
+  stage_id: STAGELocal,
+  contact_id: CONTACT,
   title: "Joana Prado",
   description: null,
   value_cents: null,
@@ -65,34 +65,34 @@ const LEAD = {
   updated_at: "2026-09-14T10:00:00.000Z",
 } as unknown as Lead;
 
-function resposta(corpo: unknown, status = 200) {
-  return new Response(JSON.stringify(corpo), {
+function response(bodyLocal: unknown, status = 200) {
+  return new Response(JSON.stringify(bodyLocal), {
     status,
     headers: { "content-type": "application/json" },
   });
 }
 
-function rotear(opts: { abertura?: () => Response; erroContato?: boolean; canais?: number } = {}) {
+function route(opts: { abertura?: () => Response; erroContato?: boolean; canais?: number } = {}) {
   const fetchMock = vi.fn(async (url: unknown, init?: RequestInit) => {
-    const caminho = String(url);
-    if (caminho.includes("/api/v1/contacts") && init?.method === "POST") {
+    const path = String(url);
+    if (path.includes("/api/v1/contacts") && init?.method === "POST") {
       if (opts.erroContato)
-        return resposta(
+        return response(
           { error: { code: "validation_failed", message: "Não foi possível criar o contato." } },
           422,
         );
-      return resposta(
+      return response(
         {
           data: {
-            contact: { id: CONTATO, name: "Joana Prado", phone_number: "+5511987654321" },
+            contact: { id: CONTACT, name: "Joana Prado", phone_number: "+5511987654321" },
             action: "created",
           },
         },
         201,
       );
     }
-    if (caminho.includes("/api/v1/channel-sessions"))
-      return resposta({
+    if (path.includes("/api/v1/channel-sessions"))
+      return response({
         data: Array.from({ length: opts.canais ?? 0 }, (_, i) => ({
           id: `canal-${i + 1}`,
           display_name: `Channel ${i + 1}`,
@@ -102,18 +102,18 @@ function rotear(opts: { abertura?: () => Response; erroContato?: boolean; canais
           metadata: {},
         })),
       });
-    if (caminho.includes("/api/v1/leads")) return resposta({ data: LEAD }, 201);
-    if (caminho.includes("/open-with-contact")) {
-      return opts.abertura ? opts.abertura() : resposta({ data: { conversation_id: "conv-7" } });
+    if (path.includes("/api/v1/leads")) return response({ data: LEAD }, 201);
+    if (path.includes("/open-with-contact")) {
+      return opts.abertura ? opts.abertura() : response({ data: { conversation_id: "conv-7" } });
     }
-    if (caminho.endsWith("/claim")) return resposta({ data: {} });
-    return resposta({ data: [] });
+    if (path.endsWith("/claim")) return response({ data: {} });
+    return response({ data: [] });
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
 
-function caminhos(fetchMock: ReturnType<typeof rotear>): string[] {
+function paths(fetchMock: ReturnType<typeof route>): string[] {
   return fetchMock.mock.calls
     .map(([url]) => String(url))
     .filter(
@@ -122,31 +122,30 @@ function caminhos(fetchMock: ReturnType<typeof rotear>): string[] {
     );
 }
 
-/** O corpo JSON do pedido cujo caminho casa com `trecho`. */
-function corpoDo(fetchMock: ReturnType<typeof rotear>, trecho: string): Record<string, unknown> {
-  const chamada = fetchMock.mock.calls.find(([url]) => String(url).includes(trecho)) as
+function bodyOf(fetchMock: ReturnType<typeof route>, excerpt: string): Record<string, unknown> {
+  const call = fetchMock.mock.calls.find(([url]) => String(url).includes(excerpt)) as
     [unknown, RequestInit?] | undefined;
-  return JSON.parse(String(chamada?.[1]?.body ?? "{}")) as Record<string, unknown>;
+  return JSON.parse(String(call?.[1]?.body ?? "{}")) as Record<string, unknown>;
 }
 
-function montar(props: { contactId?: string | null } = {}) {
+function mount(props: { contactId?: string | null } = {}) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  function Pai() {
-    const [aberto, setAberto] = useState(true);
+  function Parent() {
+    const [openLocal, setOpen] = useState(true);
     return (
       <NewLeadDialog
-        open={aberto}
-        onOpenChange={setAberto}
-        pipelineId={FUNIL}
+        open={openLocal}
+        onOpenChange={setOpen}
+        pipelineId={PIPELINE}
         stages={[STAGE]}
         leads={[]}
         {...props}
       />
     );
   }
-  const ui: ReactNode = <Pai />;
+  const ui: ReactNode = <Parent />;
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 
@@ -161,24 +160,24 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
+describe("NewLeadDialog · save and start conversation (#3483)", () => {
   it.each([1, 2])(
-    "o subcadastro devolve o contato sem perder o negócio; só o pai salvo abre a conversa (%i canal/is)",
-    async (canais) => {
-      const fetchMock = rotear({ canais });
+    "Nested registration returns the contact without losing the deal; only the saved parent opens the conversation (%i channel(s))",
+    async (channels) => {
+      const fetchMock = route({ canais: channels });
       const user = userEvent.setup();
-      montar();
+      mount();
       await user.type(screen.getByLabelText("Title"), "Negócio ainda em edição");
       await user.type(screen.getByLabelText("Description"), "Condição combinada com o cliente");
       await user.type(screen.getByLabelText(/^Value \(/), "123,45");
       await user.click(screen.getByRole("button", { name: "Create contact" }));
-      const cadastro = screen.getByRole("dialog", { name: "New contact" });
+      const registration = screen.getByRole("dialog", { name: "New contact" });
       expect(
-        within(cadastro).queryByRole("button", { name: "Save and start conversation" }),
+        within(registration).queryByRole("button", { name: "Save and start conversation" }),
       ).not.toBeInTheDocument();
-      await user.type(within(cadastro).getByLabelText(/Phone/i), "+5511987654321");
+      await user.type(within(registration).getByLabelText(/Phone/i), "+5511987654321");
       await user.click(
-        within(cadastro).getByRole("button", { name: "Create contact" }),
+        within(registration).getByRole("button", { name: "Create contact" }),
       );
       await waitFor(() =>
         expect(
@@ -201,18 +200,18 @@ describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
         false,
       );
       expect(pushMock).not.toHaveBeenCalled();
-      expect(caminhos(fetchMock)).toEqual([]);
+      expect(paths(fetchMock)).toEqual([]);
       await user.click(screen.getByRole("button", { name: "Save and start conversation" }));
-      if (canais === 2) {
-        const seletor = await screen.findByRole("dialog", {
+      if (channels === 2) {
+        const selector = await screen.findByRole("dialog", {
           name: "Choose the channel to start the conversation",
         });
         expect(
           fetchMock.mock.calls.some(([url]) => String(url).includes("/open-with-contact")),
         ).toBe(false);
-        await user.click(within(seletor).getByRole("radio", { name: /Channel 2/ }));
+        await user.click(within(selector).getByRole("radio", { name: /Channel 2/ }));
         await user.click(
-          within(seletor).getByRole("button", { name: "Start conversation" }),
+          within(selector).getByRole("button", { name: "Start conversation" }),
         );
       }
       await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/app/inbox?id=conv-7"));
@@ -226,28 +225,28 @@ describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
         "/api/v1/conversations/open-with-contact",
         "/api/v1/conversations/conv-7/claim",
       ]);
-      expect(corpoDo(fetchMock, "/api/v1/leads")).toMatchObject({
+      expect(bodyOf(fetchMock, "/api/v1/leads")).toMatchObject({
         title: "Negócio ainda em edição",
         description: "Condição combinada com o cliente",
         value_cents: 12345,
-        contact_id: CONTATO,
+        contact_id: CONTACT,
       });
-      expect(corpoDo(fetchMock, "/open-with-contact")).toMatchObject({
-        contact_id: CONTATO,
-        channel_session_id: `canal-${canais}`,
+      expect(bodyOf(fetchMock, "/open-with-contact")).toMatchObject({
+        contact_id: CONTACT,
+        channel_session_id: `canal-${channels}`,
       });
     },
   );
 
-  it("a recusa do contato mantém os dois formulários e não grava nem abre o negócio", async () => {
-    const fetchMock = rotear({ erroContato: true });
+  it("Contact rejection preserves both forms without saving or opening the deal", async () => {
+    const fetchMock = route({ erroContato: true });
     const user = userEvent.setup();
-    montar();
+    mount();
     await user.type(screen.getByLabelText("Title"), "Negócio ainda em edição");
     await user.click(screen.getByRole("button", { name: "Create contact" }));
-    const cadastro = screen.getByRole("dialog", { name: "New contact" });
-    await user.type(within(cadastro).getByLabelText(/Phone/i), "+5511987654321");
-    await user.click(within(cadastro).getByRole("button", { name: "Create contact" }));
+    const registrationLocal = screen.getByRole("dialog", { name: "New contact" });
+    await user.type(within(registrationLocal).getByLabelText(/Phone/i), "+5511987654321");
+    await user.click(within(registrationLocal).getByRole("button", { name: "Create contact" }));
     await waitFor(() => expect(showApiErrorMock).toHaveBeenCalled());
     expect(
       fetchMock.mock.calls
@@ -255,67 +254,63 @@ describe("NewLeadDialog · salvar e iniciar conversa (#3483)", () => {
         .map(([url]) => String(url)),
     ).toEqual(["/api/v1/contacts"]);
     expect(screen.getByRole("dialog", { name: "New contact" })).toBeVisible();
-    expect(within(cadastro).getByLabelText(/Phone/i)).toHaveValue("+5511987654321");
-    expect(caminhos(fetchMock)).toEqual([]);
+    expect(within(registrationLocal).getByLabelText(/Phone/i)).toHaveValue("+5511987654321");
+    expect(paths(fetchMock)).toEqual([]);
     expect(pushMock).not.toHaveBeenCalled();
   });
 
-  it("⭐ cria o negócio, abre a conversa do contato, assume e vai para o Inbox", async () => {
-    const fetchMock = rotear();
+  it("⭐ Creates the deal, opens the contact conversation, takes over and navigates to Inbox", async () => {
+    const fetchMock = route();
     const user = userEvent.setup();
-    montar({ contactId: CONTATO });
+    mount({ contactId: CONTACT });
 
     await user.type(screen.getByLabelText("Title"), "Joana Prado");
     await user.click(screen.getByRole("button", { name: "Save and start conversation" }));
 
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/app/inbox?id=conv-7"));
 
-    // Criar → abrir → assumir. A conversa é a do CONTATO do negócio: é o vínculo
-    // que a tela já tem na mão, e inventar outro alvo abriria a thread errada.
-    expect(caminhos(fetchMock)).toEqual([
+    expect(paths(fetchMock)).toEqual([
       "/api/v1/leads",
       "/api/v1/conversations/open-with-contact",
       "/api/v1/conversations/conv-7/claim",
     ]);
-    expect(corpoDo(fetchMock, "/open-with-contact")).toMatchObject({ contact_id: CONTATO });
-    expect(corpoDo(fetchMock, "/claim")).toEqual({ expected_assignee: null });
+    expect(bodyOf(fetchMock, "/open-with-contact")).toMatchObject({ contact_id: CONTACT });
+    expect(bodyOf(fetchMock, "/claim")).toEqual({ expected_assignee: null });
   });
 
-  it("'Criar negócio' continua sem abrir conversa nenhuma", async () => {
-    const fetchMock = rotear();
+  it("Ordinary create-deal still opens no conversation", async () => {
+    const fetchMock = route();
     const user = userEvent.setup();
-    montar({ contactId: CONTATO });
+    mount({ contactId: CONTACT });
 
     await user.type(screen.getByLabelText("Title"), "Joana Prado");
     await user.click(screen.getByRole("button", { name: "Create deal" }));
 
     await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("Deal created"));
-    expect(caminhos(fetchMock)).toEqual(["/api/v1/leads"]);
+    expect(paths(fetchMock)).toEqual(["/api/v1/leads"]);
     expect(pushMock).not.toHaveBeenCalled();
   });
 
-  it("negócio sem contato: o caminho não é oferecido, e o motivo aparece", () => {
-    rotear();
-    montar();
+  it("A deal without a contact does not offer the action and explains why", () => {
+    route();
+    mount();
 
-    const botao = screen.getByRole("button", { name: "Save and start conversation" });
-    expect(botao).toBeDisabled();
-    expect(botao).toHaveAttribute("title", "Choose a contact to open the conversation.");
+    const button = screen.getByRole("button", { name: "Save and start conversation" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("title", "Choose a contact to open the conversation.");
   });
 
-  it("recusa do servidor (sem papel) aparece e NÃO navega", async () => {
-    rotear({
-      abertura: () => resposta({ error: { code: "forbidden", message: "Sem permissão." } }, 403),
+  it("Server rejection for a missing role appears and does NOT navigate", async () => {
+    route({
+      abertura: () => response({ error: { code: "forbidden", message: "Sem permissão." } }, 403),
     });
     const user = userEvent.setup();
-    montar({ contactId: CONTATO });
+    mount({ contactId: CONTACT });
 
     await user.type(screen.getByLabelText("Title"), "Joana Prado");
     await user.click(screen.getByRole("button", { name: "Save and start conversation" }));
 
     await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("Sem permissão."));
-    // O negócio JÁ foi criado (a recusa é do passo seguinte) e nada é assumido:
-    // o caminho novo herda a recusa do Inbox em vez de contorná-la.
     expect(toastMock.success).toHaveBeenCalledWith("Deal created");
     expect(pushMock).not.toHaveBeenCalled();
   });

@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { horaLocal, podeMandarAgora, proximaTentativa, type RitmoDaCampanha } from "./ritmo";
 
-const FUSO = "America/Sao_Paulo";
-/** 10h em São Paulo (UTC-3). */
-const DEZ_DA_MANHA = new Date("2026-09-18T13:00:00.000Z");
-/** 23h em São Paulo. */
-const ONZE_DA_NOITE = new Date("2026-09-19T02:00:00.000Z");
+const TIMEZONE = "America/Sao_Paulo";
 
-const SEM_RITMO: RitmoDaCampanha = {
+const TEN_AM = new Date("2026-09-18T13:00:00.000Z");
+
+const ELEVEN_PM = new Date("2026-09-19T02:00:00.000Z");
+
+const WITHOUT_PACING: RitmoDaCampanha = {
   intervaloSegundos: null,
   janelaInicioHora: null,
   janelaFimHora: null,
@@ -16,94 +16,94 @@ const SEM_RITMO: RitmoDaCampanha = {
   tetoHorario: null,
 };
 
-const PARADO = { ultimoEnvio: null, enviadasHoje: 0, enviadasNaUltimaHora: 0 };
+const STOPPED = { ultimoEnvio: null, enviadasHoje: 0, enviadasNaUltimaHora: 0 };
 
-describe("ritmo próprio da campanha", () => {
-  it("sem configuração nenhuma, não veta: quem não configurou herda o canal", () => {
-    expect(podeMandarAgora(SEM_RITMO, PARADO, DEZ_DA_MANHA, FUSO)).toEqual({ pode: true });
+describe("campaign-specific pacing", () => {
+  it("no configuration means no veto: unconfigured campaigns inherit the channel", () => {
+    expect(podeMandarAgora(WITHOUT_PACING, STOPPED, TEN_AM, TIMEZONE)).toEqual({ pode: true });
   });
 
-  it("teto diário fecha o dia", () => {
+  it("daily limit closes the day", () => {
     const r = podeMandarAgora(
-      { ...SEM_RITMO, tetoDiario: 30 },
-      { ...PARADO, enviadasHoje: 30 },
-      DEZ_DA_MANHA,
-      FUSO,
+      { ...WITHOUT_PACING, tetoDiario: 30 },
+      { ...STOPPED, enviadasHoje: 30 },
+      TEN_AM,
+      TIMEZONE,
     );
     expect(r.pode).toBe(false);
     if (!r.pode) expect(r.motivo).toBe("teto_diario");
   });
 
-  it("teto horário segura sem fechar o dia", () => {
+  it("hourly limit holds sends without closing the day", () => {
     const r = podeMandarAgora(
-      { ...SEM_RITMO, tetoHorario: 10 },
-      { ...PARADO, enviadasNaUltimaHora: 10 },
-      DEZ_DA_MANHA,
-      FUSO,
+      { ...WITHOUT_PACING, tetoHorario: 10 },
+      { ...STOPPED, enviadasNaUltimaHora: 10 },
+      TEN_AM,
+      TIMEZONE,
     );
     expect(r.pode).toBe(false);
     if (!r.pode) expect(r.motivo).toBe("teto_horario");
   });
 
-  it("a janela é avaliada no FUSO do canal, não no do servidor", () => {
-    const ritmo = { ...SEM_RITMO, janelaInicioHora: 8, janelaFimHora: 20 };
-    expect(podeMandarAgora(ritmo, PARADO, DEZ_DA_MANHA, FUSO)).toEqual({ pode: true });
-    const fora = podeMandarAgora(ritmo, PARADO, ONZE_DA_NOITE, FUSO);
-    expect(fora.pode).toBe(false);
-    if (!fora.pode) expect(fora.motivo).toBe("fora_da_janela");
-    // Mesmo instante, outro fuso: 02h em UTC também está fora, mas 23h em SP
-    // seria DENTRO de uma janela até 24 — a régua tem de ser o fuso pedido.
-    expect(horaLocal(ONZE_DA_NOITE, FUSO)).toBe(23);
-    expect(horaLocal(ONZE_DA_NOITE, "UTC")).toBe(2);
+  it("window uses the CHANNEL timezone, not the server timezone", () => {
+    const pacing = { ...WITHOUT_PACING, janelaInicioHora: 8, janelaFimHora: 20 };
+    expect(podeMandarAgora(pacing, STOPPED, TEN_AM, TIMEZONE)).toEqual({ pode: true });
+    const outside = podeMandarAgora(pacing, STOPPED, ELEVEN_PM, TIMEZONE);
+    expect(outside.pode).toBe(false);
+    if (!outside.pode) expect(outside.motivo).toBe("fora_da_janela");
+
+
+    expect(horaLocal(ELEVEN_PM, TIMEZONE)).toBe(23);
+    expect(horaLocal(ELEVEN_PM, "UTC")).toBe(2);
   });
 
-  it("a hora de FIM é exclusiva: às 20h em punto já está fora de 8h-20h", () => {
-    const vinteEmPunto = new Date("2026-09-18T23:00:00.000Z");
+  it("END time is exclusive: exactly 20:00 is outside 08:00–20:00", () => {
+    const twentySharp = new Date("2026-09-18T23:00:00.000Z");
     const r = podeMandarAgora(
-      { ...SEM_RITMO, janelaInicioHora: 8, janelaFimHora: 20 },
-      PARADO,
-      vinteEmPunto,
-      FUSO,
+      { ...WITHOUT_PACING, janelaInicioHora: 8, janelaFimHora: 20 },
+      STOPPED,
+      twentySharp,
+      TIMEZONE,
     );
     expect(r.pode).toBe(false);
   });
 
-  it("intervalo mínimo conta do último envio", () => {
-    const ritmo = { ...SEM_RITMO, intervaloSegundos: 300 };
-    const ha100s = new Date(DEZ_DA_MANHA.getTime() - 100_000);
-    const r = podeMandarAgora(ritmo, { ...PARADO, ultimoEnvio: ha100s }, DEZ_DA_MANHA, FUSO);
+  it("minimum interval counts from the last send", () => {
+    const pacing = { ...WITHOUT_PACING, intervaloSegundos: 300 };
+    const oneHundredSecondsAgo = new Date(TEN_AM.getTime() - 100_000);
+    const r = podeMandarAgora(pacing, { ...STOPPED, ultimoEnvio: oneHundredSecondsAgo }, TEN_AM, TIMEZONE);
     expect(r.pode).toBe(false);
     if (!r.pode) {
       expect(r.motivo).toBe("intervalo");
       expect(r.detalhe).toContain("200s");
     }
-    const ha400s = new Date(DEZ_DA_MANHA.getTime() - 400_000);
-    expect(podeMandarAgora(ritmo, { ...PARADO, ultimoEnvio: ha400s }, DEZ_DA_MANHA, FUSO).pode).toBe(true);
+    const fourHundredSecondsAgo = new Date(TEN_AM.getTime() - 400_000);
+    expect(podeMandarAgora(pacing, { ...STOPPED, ultimoEnvio: fourHundredSecondsAgo }, TEN_AM, TIMEZONE).pode).toBe(true);
   });
 
-  it("primeiro envio do dia não espera intervalo nenhum", () => {
-    const ritmo = { ...SEM_RITMO, intervaloSegundos: 3600 };
-    expect(podeMandarAgora(ritmo, PARADO, DEZ_DA_MANHA, FUSO).pode).toBe(true);
+  it("first send of the day waits for no interval", () => {
+    const pacing = { ...WITHOUT_PACING, intervaloSegundos: 3600 };
+    expect(podeMandarAgora(pacing, STOPPED, TEN_AM, TIMEZONE).pode).toBe(true);
   });
 
-  it("o teto diário é verificado ANTES da janela — 'hoje acabou' é mais útil que 'fora do horário'", () => {
+  it("daily limit precedes the window: today's quota exhausted is more useful than outside hours", () => {
     const r = podeMandarAgora(
-      { ...SEM_RITMO, tetoDiario: 5, janelaInicioHora: 8, janelaFimHora: 20 },
-      { ...PARADO, enviadasHoje: 5 },
-      ONZE_DA_NOITE,
-      FUSO,
+      { ...WITHOUT_PACING, tetoDiario: 5, janelaInicioHora: 8, janelaFimHora: 20 },
+      { ...STOPPED, enviadasHoje: 5 },
+      ELEVEN_PM,
+      TIMEZONE,
     );
     expect(r.pode).toBe(false);
     if (!r.pode) expect(r.motivo).toBe("teto_diario");
   });
 
-  it("espera não é falha: cada motivo devolve um horário para tentar de novo", () => {
-    const agora = DEZ_DA_MANHA;
-    expect(proximaTentativa({ pode: true }, agora)).toBeNull();
-    const intervalo = proximaTentativa({ pode: false, motivo: "intervalo", detalhe: "" }, agora)!;
-    const janela = proximaTentativa({ pode: false, motivo: "fora_da_janela", detalhe: "" }, agora)!;
-    expect(intervalo.getTime()).toBeGreaterThan(agora.getTime());
-    // Quem espera a janela não precisa ser reconsultado de minuto em minuto.
-    expect(janela.getTime()).toBeGreaterThan(intervalo.getTime());
+  it("waiting is not failure: every reason returns a retry time", () => {
+    const now = TEN_AM;
+    expect(proximaTentativa({ pode: true }, now)).toBeNull();
+    const interval = proximaTentativa({ pode: false, motivo: "intervalo", detalhe: "" }, now)!;
+    const window = proximaTentativa({ pode: false, motivo: "fora_da_janela", detalhe: "" }, now)!;
+    expect(interval.getTime()).toBeGreaterThan(now.getTime());
+
+    expect(window.getTime()).toBeGreaterThan(interval.getTime());
   });
 });

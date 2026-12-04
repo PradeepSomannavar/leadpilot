@@ -5,10 +5,10 @@ import { describe, expect, it, vi } from "vitest";
 import { useConversationsRealtime } from "@/hooks/inbox/useConversationsRealtime";
 import { useMessagesRealtime } from "@/hooks/inbox/useMessagesRealtime";
 
-const chaves: (readonly unknown[])[] = [];
+const keys: (readonly unknown[])[] = [];
 vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({
   useRefetchDeSeguranca: ({ queryKey }: { queryKey: readonly unknown[] }) => {
-    chaves.push(queryKey);
+    keys.push(queryKey);
     return { divergencias: 0, ultimaDivergencia: null, ultimaVerificacao: null };
   },
 }));
@@ -24,21 +24,21 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
 }
 
-describe("refetch de segurança do inbox recebe chave estável entre renders", () => {
+describe("inbox security refetch receives stable key between renders", () => {
   it("mensagens", () => {
-    chaves.length = 0;
+    keys.length = 0;
     const { rerender } = renderHook(() => useMessagesRealtime("c-1"), { wrapper });
     rerender();
-    expect(chaves.length).toBeGreaterThanOrEqual(2);
-    expect(chaves.at(-1)).toBe(chaves[0]);
+    expect(keys.length).toBeGreaterThanOrEqual(2);
+    expect(keys.at(-1)).toBe(keys[0]);
   });
 
   it("conversas", () => {
-    chaves.length = 0;
-    const filtros = { status: "open" as const };
-    const { rerender } = renderHook(() => useConversationsRealtime(filtros, "org-1"), { wrapper });
+    keys.length = 0;
+    const filters = { status: "open" as const };
+    const { rerender } = renderHook(() => useConversationsRealtime(filters, "org-1"), { wrapper });
     rerender();
-    expect(chaves.length).toBeGreaterThanOrEqual(2);
-    expect(chaves.at(-1)).toBe(chaves[0]);
+    expect(keys.length).toBeGreaterThanOrEqual(2);
+    expect(keys.at(-1)).toBe(keys[0]);
   });
 });

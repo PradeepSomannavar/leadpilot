@@ -9,16 +9,16 @@ function poolSeq(responses: Array<{ rows: unknown[] }>): pg.Pool {
   return { query } as unknown as pg.Pool;
 }
 
-const linha = (id: string, valid_until: string | null, fuso: string | null = 'America/Sao_Paulo') => ({
+const row = (id: string, valid_until: string | null, timeZone: string | null = 'America/Sao_Paulo') => ({
   id,
   title: `título ${id}`,
   body: `corpo ${id}`,
   valid_until,
-  fuso,
+  fuso: timeZone,
 });
 
 describe('loadOrgMemory', () => {
-  it('resolve doc pelo ponteiro e entries active em ordem estável', async () => {
+  it('resolves doc by pointer and active entries in stable order', async () => {
     const pool = poolSeq([
       { rows: [{ content: 'Regras da org.' }] },
       { rows: [{ id: 'e1', title: 'Hours', body: 'Atendemos 8h-18h.', valid_until: null, fuso: null }] },
@@ -30,91 +30,91 @@ describe('loadOrgMemory', () => {
     });
   });
 
-  it('org sem memória: content null e entries vazias', async () => {
+  it('organization without memory: null content and empty entries', async () => {
     const mem = await loadOrgMemory(poolSeq([{ rows: [] }, { rows: [] }]), 'org1');
     expect(mem).toEqual({ content: null, entries: [] });
   });
 
-  it('deixa de fora a entrada vencida: a programação da semana passada não entra no prompt', async () => {
+  it('excludes expired entries: last week\'s schedule does not enter the prompt', async () => {
     const pool = poolSeq([
       { rows: [] },
-      { rows: [linha('programacao-vencida', '2026-10-19'), linha('programacao-da-semana', '2026-10-26')] },
+      { rows: [row('programacao-vencida', '2026-10-19'), row('programacao-da-semana', '2026-10-26')] },
     ]);
 
-    const memoria = await loadOrgMemory(pool, 'org1', { agora: new Date('2026-10-27T02:00:00.000Z') });
+    const memory = await loadOrgMemory(pool, 'org1', { agora: new Date('2026-10-27T02:00:00.000Z') });
 
-    expect(memoria.entries.map((e) => e.id)).toEqual(['programacao-da-semana']);
-    const bloco = renderOrgMemory(memoria);
-    expect(bloco).toContain('programacao-da-semana');
-    expect(bloco).not.toContain('programacao-vencida');
+    expect(memory.entries.map((e) => e.id)).toEqual(['programacao-da-semana']);
+    const block = renderOrgMemory(memory);
+    expect(block).toContain('programacao-da-semana');
+    expect(block).not.toContain('programacao-vencida');
   });
 
-  it('decide o prazo no fuso da organização, não em UTC', async () => {
-    const pool = poolSeq([{ rows: [] }, { rows: [linha('vale-hoje', '2026-10-26', 'America/Sao_Paulo')] }]);
+  it('evaluates deadlines in organization time, not UTC', async () => {
+    const pool = poolSeq([{ rows: [] }, { rows: [row('vale-hoje', '2026-10-26', 'America/Sao_Paulo')] }]);
 
-    const memoria = await loadOrgMemory(pool, 'org1', { agora: new Date('2026-10-27T02:00:00.000Z') });
+    const memoryLocal = await loadOrgMemory(pool, 'org1', { agora: new Date('2026-10-27T02:00:00.000Z') });
 
-    expect(memoria.entries.map((e) => e.id)).toEqual(['vale-hoje']);
+    expect(memoryLocal.entries.map((e) => e.id)).toEqual(['vale-hoje']);
   });
 
-  it('organização sem fuso configurado cai no padrão do produto, sem estourar', async () => {
-    const pool = poolSeq([{ rows: [] }, { rows: [linha('sem-fuso', '2026-10-31', null)] }]);
+  it('missing organization time zone uses the product default without crashing', async () => {
+    const pool = poolSeq([{ rows: [] }, { rows: [row('sem-fuso', '2026-10-31', null)] }]);
 
-    const memoria = await loadOrgMemory(pool, 'org1', { agora: new Date('2026-10-27T02:00:00.000Z') });
+    const memoryLocal2 = await loadOrgMemory(pool, 'org1', { agora: new Date('2026-10-27T02:00:00.000Z') });
 
-    expect(memoria.entries.map((e) => e.id)).toEqual(['sem-fuso']);
+    expect(memoryLocal2.entries.map((e) => e.id)).toEqual(['sem-fuso']);
   });
 
-  it('entrada sem prazo (toda a memória de antes) continua entrando', async () => {
+  it('entries without deadlines, including all previous memory, still enter', async () => {
     const pool = poolSeq([
       { rows: [{ content: 'Política da casa.' }] },
-      { rows: [linha('antiga-1', null), linha('antiga-2', null)] },
+      { rows: [row('antiga-1', null), row('antiga-2', null)] },
     ]);
 
-    const memoria = await loadOrgMemory(pool, 'org1', { agora: new Date('2026-10-27T02:00:00.000Z') });
+    const memoryLocal3 = await loadOrgMemory(pool, 'org1', { agora: new Date('2026-10-27T02:00:00.000Z') });
 
-    expect(memoria.entries.map((e) => e.id)).toEqual(['antiga-1', 'antiga-2']);
-    expect(memoria.content).toBe('Política da casa.');
+    expect(memoryLocal3.entries.map((e) => e.id)).toEqual(['antiga-1', 'antiga-2']);
+    expect(memoryLocal3.content).toBe('Política da casa.');
   });
 
-  it('pede a data em texto no SQL: DATE do driver viraria Date e a comparação de calendário mentiria', async () => {
+  it('requests SQL dates as text: driver Date objects would distort calendar comparison', async () => {
     const query = vi.fn();
     query.mockResolvedValueOnce({ rows: [] });
     query.mockResolvedValueOnce({ rows: [] });
     await loadOrgMemory({ query } as unknown as pg.Pool, 'org1', { agora: new Date('2026-10-27T02:00:00.000Z') });
 
-    const daMemoria = query.mock.calls.map((c) => String(c[0])).find((sql) => sql.includes('org_memory_entries'));
-    expect(daMemoria).toBeDefined();
-    expect(daMemoria).toContain("to_char(e.valid_until, 'YYYY-MM-DD')");
+    const fromMemory = query.mock.calls.map((c) => String(c[0])).find((sql) => sql.includes('org_memory_entries'));
+    expect(fromMemory).toBeDefined();
+    expect(fromMemory).toContain("to_char(e.valid_until, 'YYYY-MM-DD')");
   });
 });
 
-describe('prazo do aprendizado (unidade)', () => {
-  const entrada = (id: string, valid_until: string | null) => ({ id, valid_until });
+describe('learning deadline (unit)', () => {
+  const input = (id: string, valid_until: string | null) => ({ id, valid_until });
 
-  it('sem data vale para sempre — o comportamento de toda entrada de antes', () => {
-    expect(entradaVigente(entrada('a', null), '2026-10-26')).toBe(true);
+  it('no date means valid forever, matching all previous entries', () => {
+    expect(entradaVigente(input('a', null), '2026-10-26')).toBe(true);
   });
 
-  it('vale no próprio dia do prazo', () => {
-    expect(entradaVigente(entrada('a', '2026-10-26'), '2026-10-26')).toBe(true);
+  it('valid on the deadline itself', () => {
+    expect(entradaVigente(input('a', '2026-10-26'), '2026-10-26')).toBe(true);
   });
 
-  it('não vale no dia seguinte ao prazo', () => {
-    expect(entradaVigente(entrada('a', '2026-10-25'), '2026-10-26')).toBe(false);
+  it('invalid the day after the deadline', () => {
+    expect(entradaVigente(input('a', '2026-10-25'), '2026-10-26')).toBe(false);
   });
 
-  it('filtra preservando ordem e o resto dos campos', () => {
-    const lista = [entrada('a', null), entrada('b', '2026-10-19'), entrada('c', '2026-11-01')];
-    expect(entradasVigentes(lista, '2026-10-26').map((e) => e.id)).toEqual(['a', 'c']);
+  it('filtering preserves order and all other fields', () => {
+    const list = [input('a', null), input('b', '2026-10-19'), input('c', '2026-11-01')];
+    expect(entradasVigentes(list, '2026-10-26').map((e) => e.id)).toEqual(['a', 'c']);
   });
 });
 
 describe('renderOrgMemory', () => {
-  it('vazio quando não há doc nem entries', () => {
+  it('empty without doc or entries', () => {
     expect(renderOrgMemory({ content: null, entries: [] })).toBe('');
   });
-  it('doc + entries viram bloco determinístico', () => {
+  it('doc + entries produce a deterministic block', () => {
     const out = renderOrgMemory({
       content: 'Doc.',
       entries: [{ id: 'e1', title: 'T', body: 'B', valid_until: null }],
@@ -123,7 +123,7 @@ describe('renderOrgMemory', () => {
     expect(out).toContain('Doc.');
     expect(out).toContain('- T: B');
   });
-  it('o prazo NÃO aparece no texto que o modelo lê — a validade é do motor, não da fala', () => {
+  it('deadline does NOT appear in model text; validity belongs to the engine, not speech', () => {
     const out = renderOrgMemory({
       content: null,
       entries: [{ id: 'e1', title: 'Schedule', body: 'Sexta: Fulano.', valid_until: '2026-10-30' }],
@@ -139,7 +139,7 @@ describe('renderOrgMemory', () => {
 });
 
 describe('composeSystemPrompt', () => {
-  it('ordem: playbook → memória → índice de skills; blocos vazios somem sem separadores órfãos', () => {
+  it('order: playbook → memory → skill index; empty blocks leave no orphan separators', () => {
     expect(composeSystemPrompt({ playbookPrompt: 'P', orgMemoryBlock: '', skillIndex: '' })).toBe('P');
     const full = composeSystemPrompt({ playbookPrompt: 'P', orgMemoryBlock: 'M', skillIndex: 'S' });
     expect(full.indexOf('P')).toBeLessThan(full.indexOf('M'));

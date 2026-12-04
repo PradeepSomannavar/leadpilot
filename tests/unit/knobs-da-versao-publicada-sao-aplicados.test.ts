@@ -4,53 +4,53 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 const CONFIG = path.join("lib", "agent-engine", "agent", "agent-config.ts");
 
-const SEM_CONSUMIDOR_ACEITO: Readonly<Record<string, string>> = {
-  // Nome só para o log do turno: não muda o que o agente faz nem o que o
-  // cliente recebe. Sai daqui no dia em que virar comportamento.
+const WITHOUT_CONSUMER_ACCEPTED: Readonly<Record<string, string>> = {
+
+
   agentName: "usado apenas no log do run, nunca em decisão",
 };
 
-function camposDaConfig(): string[] {
-  const src = readFileSync(path.join(RAIZ, CONFIG), "utf8");
+function fieldsOfConfig(): string[] {
+  const src = readFileSync(path.join(ROOT, CONFIG), "utf8");
   const ini = src.indexOf("export interface PublishedAgentConfig");
-  const fim = src.indexOf("interface Row", ini);
+  const end = src.indexOf("interface Row", ini);
   expect(ini, "não achei a interface da config publicada").toBeGreaterThan(-1);
-  expect(fim, "não achei o fim da interface da config publicada").toBeGreaterThan(ini);
-  return [...src.slice(ini, fim).matchAll(/^ {2}(\w+)\??:/gm)].map((m) => m[1]!);
+  expect(end, "não achei o fim da interface da config publicada").toBeGreaterThan(ini);
+  return [...src.slice(ini, end).matchAll(/^ {2}(\w+)\??:/gm)].map((m) => m[1]!);
 }
 
-/** Arquivos que leem o campo, fora do próprio módulo que o carrega. */
-function consumidoresDe(campo: string): string[] {
+
+function consumidoresOf(field: string): string[] {
   try {
-    const saida = execFileSync(
+    const output = execFileSync(
       "git",
-      ["grep", "-l", "-e", `agentConfig.${campo}`, "-e", `agentConfig?.${campo}`, "--", "lib", "workers", "app"],
-      { cwd: RAIZ, encoding: "utf8" },
+      ["grep", "-l", "-e", `agentConfig.${field}`, "-e", `agentConfig?.${field}`, "--", "lib", "workers", "app"],
+      { cwd: ROOT, encoding: "utf8" },
     );
-    return saida.split("\n").filter((f) => f !== "" && !f.includes("agent-config"));
+    return output.split("\n").filter((f) => f !== "" && !f.includes("agent-config"));
   } catch {
-    // `git grep` sai com 1 quando não encontra nada — ausência, não falha.
+
     return [];
   }
 }
 
-describe("knobs da versão publicada", () => {
-  it("o instrumento enxerga (controle positivo)", () => {
-    const campos = camposDaConfig();
-    expect(campos.length, "a interface da config veio vazia — o parser quebrou").toBeGreaterThan(15);
-    expect(campos).toContain("systemPrompt");
+describe("published version knobs", () => {
+  it("the instrument sees (positive control)", () => {
+    const fields = fieldsOfConfig();
+    expect(fields.length, "a interface da config veio vazia — o parser quebrou").toBeGreaterThan(15);
+    expect(fields).toContain("systemPrompt");
     expect(
-      consumidoresDe("systemPrompt").length,
+      consumidoresOf("systemPrompt").length,
       "nem o system_prompt foi encontrado: o grep não está enxergando o repo",
     ).toBeGreaterThan(0);
   });
 
-  it("todo campo carregado tem quem o aplique", () => {
-    const orfaos = camposDaConfig().filter(
-      (c) => !(c in SEM_CONSUMIDOR_ACEITO) && consumidoresDe(c).length === 0,
+  it("every loaded field has someone to apply it", () => {
+    const orfaos = fieldsOfConfig().filter(
+      (c) => !(c in WITHOUT_CONSUMER_ACCEPTED) && consumidoresOf(c).length === 0,
     );
     expect(
       orfaos,
@@ -60,16 +60,16 @@ describe("knobs da versão publicada", () => {
     ).toEqual([]);
   });
 
-  it("a janela de tokens do histórico vem da versão, não da instalação", () => {
-    const turno = readFileSync(
-      path.join(RAIZ, "lib", "agent-engine", "agent", "inbound-turn.ts"),
+  it("history tokens window comes from version, not installation", () => {
+    const shift = readFileSync(
+      path.join(ROOT, "lib", "agent-engine", "agent", "inbound-turn.ts"),
       "utf8",
     );
-    const ramo = /const turnContextKnobs =[\s\S]{0,300}?: contextKnobs;/.exec(turno)?.[0] ?? "";
-    expect(ramo, "não achei a montagem dos knobs do turno").not.toBe("");
-    expect(ramo).toContain("agentConfig.historyTokenWindow");
+    const branch = /const turnContextKnobs =[\s\S]{0,300}?: contextKnobs;/.exec(shift)?.[0] ?? "";
+    expect(branch, "não achei a montagem dos knobs do turno").not.toBe("");
+    expect(branch).toContain("agentConfig.historyTokenWindow");
     expect(
-      ramo,
+      branch,
       "o turno voltou a preferir a env ao valor que a tela grava por agente",
     ).not.toContain("deps.knobs.maxContextTokens");
   });

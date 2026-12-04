@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const id = "10000000-0000-4000-8000-000000000001";
-const ESTAGIO = "10000000-0000-4000-8000-000000000002";
-const CONVERSA = id;
-const AGENTE = id;
+const STAGE = "10000000-0000-4000-8000-000000000002";
+const CONVERSATION = id;
+const AGENT = id;
 
-/** O estado que a guarda lê — e que o envio da bolha anterior altera. */
-const estado = {
+
+const state = {
   conversation: {
     status: "open",
     last_inbound_at: null as string | null,
@@ -16,14 +16,14 @@ const estado = {
   },
 };
 
-/** O que de fato saiu pelo canal, na ordem. */
-const envios: string[] = [];
-/** Todo SQL que o caminho pediu — é onde se vê a campanha sendo pausada. */
+
+const sends: string[] = [];
+
 const sqls: string[] = [];
-/** O status que `channel_sessions` devolve nesta rodada (`null` = linha ausente). */
-let statusDoCanal: string | null = "WORKING";
-/** O provider da linha do canal (a matriz de capabilities é real e decide). */
-let providerDoCanal: string = CHANNEL_PROVIDER_WAHA;
+
+let statusChannel: string | null = "WORKING";
+
+let providerChannel: string = CHANNEL_PROVIDER_WAHA;
 
 const mocks = vi.hoisted(() => ({
   generate: vi.fn(),
@@ -40,22 +40,22 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/app/api/v1/messages/_handler", async () => {
-  // A guarda REAL, importada de propósito: o dublê do handler a chama como o
-  // handler de verdade chama, e é ela que carimba a conversa depois do envio.
+
+
   const { assertProspectingDelivery } = await vi.importActual<
     typeof import("@/lib/prospecting/guard")
   >("@/lib/prospecting/guard");
   return {
     sendMessageHandler: async (
-      _supabase: unknown,
+      supabase: unknown,
       ctx: { prospectingDelivery?: unknown },
       input: { body: string },
     ) => {
       if (ctx.prospectingDelivery)
-        await assertProspectingDelivery(clienteDoSupa() as never, ctx.prospectingDelivery as never);
-      envios.push(input.body);
-      estado.conversation.last_outbound_at = new Date().toISOString();
-      return { status: "sent", id: `balao-${envios.length}` };
+        await assertProspectingDelivery(customerSupa() as never, ctx.prospectingDelivery as never);
+      sends.push(input.body);
+      state.conversation.last_outbound_at = new Date().toISOString();
+      return { status: "sent", id: `balao-${sends.length}` };
     },
   };
 });
@@ -85,11 +85,11 @@ vi.mock("@/lib/agent-engine/pacing/engine", () => ({
   decidePacing: () => ({ allow: true, waitMs: 0 }),
   proximaAberturaDaJanela: () => new Date(Date.now() + 3600000),
   warmupCapFor: (
-    _idade: number,
-    degraus: Array<{ minAgeDays: number; cap: number | null }>,
+    age: number,
+    steps: Array<{ minAgeDays: number; cap: number | null }>,
   ) => {
-    let cap: number | null = degraus[0]?.cap ?? null;
-    for (const d of degraus) if (_idade >= d.minAgeDays) cap = d.cap;
+    let cap: number | null = steps[0]?.cap ?? null;
+    for (const d of steps) if (age >= d.minAgeDays) cap = d.cap;
     return cap;
   },
 }));
@@ -98,14 +98,14 @@ vi.mock("@/lib/organizacao/operante", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/organizacao/operante")>()),
   idsDeOrgsParadas: mocks.paradas,
 }));
-// O ROTEADOR e o AGENTE PUBLICADO são vizinhos do canal na mesma validação: o
-// que este arquivo mede é a checagem DO CANAL, então só eles são substituídos.
+
+
 vi.mock("@/lib/agent-engine/agent/router-config", () => ({ loadActiveRouter: mocks.router }));
 vi.mock("@/lib/agent-engine/agent/agent-config", () => ({
   loadPublishedAgentConfig: mocks.agentePublicado,
 }));
-// `validateConfig` fica REAL (é ele que decide a pausa); só o lock da sessão e
-// a preparação do candidato são substituídos, como no teste vizinho.
+
+
 vi.mock("@/lib/prospecting/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/prospecting/store")>()),
   withProspectingLock: vi.fn(),
@@ -123,14 +123,14 @@ import {
 import type { Campaign } from "@/lib/prospecting/store";
 import { TETO_DO_ADIAMENTO_MS, tickProspecting } from "@/lib/prospecting/worker";
 
-/** O cliente Supabase que a guarda REAL enxerga (cadeia tolerante). */
-function clienteDoSupa() {
-  const linhas: Record<string, unknown> = {
+
+function customerSupa() {
+  const rows: Record<string, unknown> = {
     prospecting_candidates: {
       campaign_id: id,
       contact_id: id,
       status: "sending",
-      conversation_id: CONVERSA,
+      conversation_id: CONVERSATION,
     },
     prospecting_campaigns: { status: "running" },
     contacts: {
@@ -143,15 +143,15 @@ function clienteDoSupa() {
   };
   return {
     from(table: string) {
-      const consulta = {
-        select: () => consulta,
-        eq: () => consulta,
+      const query = {
+        select: () => query,
+        eq: () => query,
         maybeSingle: async () => ({
-          data: table === "conversations" ? estado.conversation : (linhas[table] ?? null),
+          data: table === "conversations" ? state.conversation : (rows[table] ?? null),
           error: null,
         }),
       };
-      return consulta;
+      return query;
     },
   };
 }
@@ -162,11 +162,11 @@ const campaign = {
   next_send_at: new Date(0),
   channel_down_since: null as Date | null,
   config: {
-    agent_id: AGENTE,
+    agent_id: AGENT,
     channel_session_id: id,
     pipeline_id: id,
     stage_id: id,
-    qualified_stage_id: ESTAGIO,
+    qualified_stage_id: STAGE,
     instruction: "Oferta definida pelo operador",
     qualification: "Necessidade confirmada pela pessoa",
     daily_limit: 10,
@@ -178,21 +178,21 @@ const campaign = {
 const candidate = {
   id: "candidate",
   contact_id: id,
-  conversation_id: CONVERSA,
+  conversation_id: CONVERSATION,
   message_id: "stable-message",
   phone: "+551****0000",
-  service_boundary: { conversation_id: CONVERSA },
+  service_boundary: { conversation_id: CONVERSATION },
   data: { name: "Example", socials: [] },
 };
 
-const textoDoModelo =
+const textTemplate =
   "Olá! Somos a Acme e ajudamos lojas como a de vocês a vender mais.\n\n" +
   "Queria entender como vocês atendem hoje.";
 
-/** O banco do tick e do envio. Toda query entra em `sqls`, com os params. */
-function banco() {
+
+function database() {
   return {
-    query: vi.fn(async (sql: string, _params?: unknown[]) => {
+    query: vi.fn(async (sql: string, params?: unknown[]) => {
       sqls.push(sql);
       if (
         sql.startsWith(
@@ -216,38 +216,38 @@ function banco() {
             },
           ],
         };
-      // ── A VALIDAÇÃO DE VERDADE, que este arquivo exercita ponta a ponta ──
+
       if (sql.startsWith("select v.tool_ids,v.pipeline_ids from ai_agents a"))
         return { rows: [{ tool_ids: ["crm_move_lead_stage"], pipeline_ids: [id] }] };
       if (sql.startsWith("select provider,status from channel_sessions"))
         return {
-          rows: statusDoCanal === null ? [] : [{ provider: providerDoCanal, status: statusDoCanal }],
+          rows: statusChannel === null ? [] : [{ provider: providerChannel, status: statusChannel }],
         };
-      if (sql.includes("from crm_stages")) return { rows: [{ id }, { id: ESTAGIO }] };
+      if (sql.includes("from crm_stages")) return { rows: [{ id }, { id: STAGE }] };
       return { rows: [] };
     }),
   };
 }
 
-/** Roda o TICK inteiro: é nele que "pausar a campanha" deixa rastro no SQL. */
-async function rodarOTick() {
-  const db = banco();
+
+async function runTick() {
+  const db = database();
   (withProspectingLock as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-    async (_pool: unknown, _org: unknown, fn: (d: unknown) => Promise<unknown>) => fn(db),
+    async (poolLocal: unknown, org: unknown, fn: (d: unknown) => Promise<unknown>) => fn(db),
   );
   const pool = { query: vi.fn(async () => ({ rows: [{ organization_id: id }] })) };
-  await tickProspecting(pool as never, clienteDoSupa() as never);
+  await tickProspecting(pool as never, customerSupa() as never);
   return db;
 }
 
-type Banco = ReturnType<typeof banco>;
-/** Os params da primeira SQL do caminho que casa o trecho, ou `null`. */
-function paramsDa(db: Banco, trecho: string): unknown[] | null {
-  const chamada = db.query.mock.calls.find(([q]) => String(q).includes(trecho));
-  return chamada?.[1] ?? null;
+type Database = ReturnType<typeof database>;
+
+function paramsOf(db: Database, excerpt: string): unknown[] | null {
+  const call = db.query.mock.calls.find(([q]) => String(q).includes(excerpt));
+  return call?.[1] ?? null;
 }
 
-function aplicarAsEscritasNaCampanha(db: Banco) {
+function applyWritesInCampaign(db: Database) {
   for (const [q] of db.query.mock.calls) {
     const sql = String(q);
     if (!sql.startsWith("update prospecting_campaigns set") || !sql.includes("channel_down_since="))
@@ -260,26 +260,26 @@ function aplicarAsEscritasNaCampanha(db: Banco) {
   }
 }
 
-/** A mensagem gravada quando a campanha é PAUSADA, ou `null` se ela seguiu. */
-function motivoDaPausa(db: Banco): unknown {
-  return paramsDa(db, "update prospecting_campaigns set status='paused'")?.[2] ?? null;
+
+function reasonOfPause(db: Database): unknown {
+  return paramsOf(db, "update prospecting_campaigns set status='paused'")?.[2] ?? null;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  statusDoCanal = "WORKING";
-  providerDoCanal = CHANNEL_PROVIDER_WAHA;
-  estado.conversation = {
+  statusChannel = "WORKING";
+  providerChannel = CHANNEL_PROVIDER_WAHA;
+  state.conversation = {
     status: "open",
     last_inbound_at: null,
     last_outbound_at: null,
     assigned_to_user_id: null,
     bot_silenced_until: null,
   };
-  envios.length = 0;
+  sends.length = 0;
   sqls.length = 0;
-  // A espera pela reconexão começa zerada em todo caso: quem mede o TETO é o
-  // `channel_down_since`, e um resíduo do caso anterior mudaria a régua.
+
+
   campaign.channel_down_since = null;
   campaign.next_send_at = new Date(0);
   mocks.knobs.mockResolvedValue({ knobs: {} });
@@ -289,228 +289,228 @@ beforeEach(() => {
   mocks.authorize.mockResolvedValue({ ok: true });
   mocks.paradas.mockResolvedValue([]);
   mocks.router.mockResolvedValue(null);
-  mocks.agentePublicado.mockResolvedValue({ agentId: AGENTE });
-  mocks.generate.mockResolvedValue({ ok: true, texto: textoDoModelo });
+  mocks.agentePublicado.mockResolvedValue({ agentId: AGENT });
+  mocks.generate.mockResolvedValue({ ok: true, texto: textTemplate });
 });
 
-describe("a reconexão de segundos não pausa a campanha (issue #3073)", () => {
-  it("canal reconectando (`STARTING`): a campanha NÃO é pausada e o envio é ADIADO", async () => {
-    statusDoCanal = "STARTING";
-    const db = await rodarOTick();
+describe("seconds reconnection does not pause the campaign (issue #3073)", () => {
+  it("channel reconnecting (`STARTING`): the campaign is NOT paused and sending is POSTPONED", async () => {
+    statusChannel = "STARTING";
+    const db = await runTick();
 
-    // O DEFEITO, no SQL: com o canal fora de `WORKING`, o tick pausava a fila
-    // inteira com a mensagem de configuração. Aqui não pode haver pausa nenhuma.
+
+
     expect(
-      motivoDaPausa(db),
+      reasonOfPause(db),
       "a campanha foi PAUSADA porque a conexão reconectou por instantes",
     ).toBeNull();
 
-    // O envio é ADIADO pelo mecanismo que o tick já usa (`next_send_at`), com a
-    // retomada curta: a sessão volta em segundos.
-    const adiado = paramsDa(db, "channel_down_since=coalesce(channel_down_since,now())");
-    expect(adiado, "o envio não foi adiado — a rodada tentaria de novo a cada tick").not.toBeNull();
-    const retomarEm = adiado?.[2];
-    expect(retomarEm, "o adiamento não gravou um instante de retomada").toBeInstanceOf(Date);
-    expect((retomarEm as Date).getTime()).toBeGreaterThan(Date.now());
 
-    const adiamento = db.query.mock.calls.find(([q]) =>
+
+    const postponed = paramsOf(db, "channel_down_since=coalesce(channel_down_since,now())");
+    expect(postponed, "o envio não foi adiado — a rodada tentaria de novo a cada tick").not.toBeNull();
+    const resumeIn = postponed?.[2];
+    expect(resumeIn, "o adiamento não gravou um instante de retomada").toBeInstanceOf(Date);
+    expect((resumeIn as Date).getTime()).toBeGreaterThan(Date.now());
+
+    const postponement = db.query.mock.calls.find(([q]) =>
       String(q).includes("channel_down_since=coalesce(channel_down_since,now())"),
     )?.[0];
-    expect(String(adiamento), "o adiamento reinicia o relógio do TETO a cada tick").toContain(
+    expect(String(postponement), "o adiamento reinicia o relógio do TETO a cada tick").toContain(
       "channel_down_since=coalesce(channel_down_since,now())",
     );
 
-    // Nada saiu, nenhum candidato foi tentado e nenhum foi queimado: a checagem
-    // do canal vem ANTES de `attempted_at`, então a lista não perdeu nada.
-    expect(envios, "nenhuma bolha deveria sair com a conexão fora do ar").toHaveLength(0);
+
+
+    expect(sends, "nenhuma bolha deveria sair com a conexão fora do ar").toHaveLength(0);
     expect(
-      paramsDa(db, "campaign_id=$2 and status='sending'"),
+      paramsOf(db, "campaign_id=$2 and status='sending'"),
       "a rodada marcou o candidato desta campanha como falho por causa do canal",
     ).toBeNull();
     expect(mocks.audit, "a rodada auditou um envio que não houve").not.toHaveBeenCalled();
   });
 
-  it("controle: canal ARQUIVADO (linha ausente) continua pausando com o motivo próprio", async () => {
-    statusDoCanal = null;
-    const db = await rodarOTick();
+  it("control: ARCHIVED channel (missing line) continues to pause with its own reason", async () => {
+    statusChannel = null;
+    const db = await runTick();
 
-    expect(motivoDaPausa(db), "o canal arquivado deixou de pausar a campanha").toBe(
+    expect(reasonOfPause(db), "o canal arquivado deixou de pausar a campanha").toBe(
       "The chosen connection doesn't exist in this organization or was archived. Choose an active connection for this campaign.",
     );
-    expect(envios).toHaveLength(0);
+    expect(sends).toHaveLength(0);
   });
 
-  it("controle: canal que exige modelo aprovado continua pausando com o motivo próprio", async () => {
-    statusDoCanal = "WORKING";
-    providerDoCanal = CHANNEL_PROVIDER_META;
-    const db = await rodarOTick();
+  it("control: channel that requires an approved model continues to pause for its own reason", async () => {
+    statusChannel = "WORKING";
+    providerChannel = CHANNEL_PROVIDER_META;
+    const db = await runTick();
 
-    expect(motivoDaPausa(db), "o canal sem a capability deixou de pausar a campanha").toBe(
+    expect(reasonOfPause(db), "o canal sem a capability deixou de pausar a campanha").toBe(
       "This connection requires an approved template and isn't part of this campaign yet. Choose a connection that allows starting text conversations.",
     );
-    expect(envios).toHaveLength(0);
+    expect(sends).toHaveLength(0);
   });
 
-  it("controle: canal desconectado que NÃO volta sozinho (`FAILED`) pausa com o motivo de conexão", async () => {
-    statusDoCanal = "FAILED";
-    const db = await rodarOTick();
+  it("control: disconnected channel that does NOT return alone (`FAILED`) pauses with connection reason", async () => {
+    statusChannel = "FAILED";
+    const db = await runTick();
 
-    expect(motivoDaPausa(db), "o canal caído de vez deixou de pausar a campanha").toBe(
+    expect(reasonOfPause(db), "o canal caído de vez deixou de pausar a campanha").toBe(
       "The outgoing connection is disconnected and needs to be reconnected before the campaign continues.",
     );
-    expect(envios).toHaveLength(0);
+    expect(sends).toHaveLength(0);
   });
 
-  it("controle: canal em `WORKING` envia normalmente (o caminho feliz não regrediu)", async () => {
-    const db = await rodarOTick();
+  it("control: channel on `WORKING` sends normally (happy path did not regress)", async () => {
+    const db = await runTick();
 
-    expect(motivoDaPausa(db), "a campanha foi pausada com o canal em WORKING").toBeNull();
-    expect(paramsDa(db, "channel_down_since=coalesce(channel_down_since,now())"), "o envio foi adiado sem motivo").toBeNull();
-    expect(envios.length, "nenhuma bolha saiu com o canal em WORKING").toBeGreaterThan(0);
+    expect(reasonOfPause(db), "a campanha foi pausada com o canal em WORKING").toBeNull();
+    expect(paramsOf(db, "channel_down_since=coalesce(channel_down_since,now())"), "o envio foi adiado sem motivo").toBeNull();
+    expect(sends.length, "nenhuma bolha saiu com o canal em WORKING").toBeGreaterThan(0);
     expect(mocks.audit.mock.calls[0]?.[0]).toMatchObject({ action: "prospecting.approach_sent" });
   });
 
-  it("abaixo do teto: a espera segue e NÃO pausa (o teto não regride para o defeito)", async () => {
-    statusDoCanal = "STARTING";
-    // 5 minutos de espera — bem dentro dos 30 de `TETO_DO_ADIAMENTO_MS`.
-    campaign.channel_down_since = new Date(Date.now() - 5 * 60_000);
-    const db = await rodarOTick();
+  it("below the ceiling: the wait continues and DOES NOT pause (the ceiling does not regress to the defect)", async () => {
+    statusChannel = "STARTING";
 
-    expect(motivoDaPausa(db), "pausou ANTES do teto — é o defeito de novo").toBeNull();
-    expect(paramsDa(db, "channel_down_since=coalesce(channel_down_since,now())"), "não adiou com o canal fora do ar").not.toBeNull();
+    campaign.channel_down_since = new Date(Date.now() - 5 * 60_000);
+    const db = await runTick();
+
+    expect(reasonOfPause(db), "pausou ANTES do teto — é o defeito de novo").toBeNull();
+    expect(paramsOf(db, "channel_down_since=coalesce(channel_down_since,now())"), "não adiou com o canal fora do ar").not.toBeNull();
   });
 
-  it("⭐ `STARTING` fora do `WORKING` há 2h: a campanha PAUSA (teto vencido)", async () => {
-    statusDoCanal = "STARTING";
+  it("⭐ `STARTING` outside `WORKING` 2h ago: the PAUSE campaign (ceiling expired)", async () => {
+    statusChannel = "STARTING";
     campaign.channel_down_since = new Date(Date.now() - 2 * 3_600_000);
-    const db = await rodarOTick();
+    const db = await runTick();
 
     expect(
-      motivoDaPausa(db),
+      reasonOfPause(db),
       "a espera passou do teto e a campanha continuou ativa sem enviar",
     ).toBe(MSG_CANAL_DESCONECTADO);
-    // Não adianta mais: a rodada terminou em PAUSA, e a marca do adiamento sai
-    // junto para a próxima espera começar do zero.
-    expect(paramsDa(db, "channel_down_since=coalesce(channel_down_since,now())"), "pausou pelo teto mas ainda adiou").toBeNull();
-    expect(envios).toHaveLength(0);
+
+
+    expect(paramsOf(db, "channel_down_since=coalesce(channel_down_since,now())"), "pausou pelo teto mas ainda adiou").toBeNull();
+    expect(sends).toHaveLength(0);
   });
 
-  it("⭐ o ciclo `STARTING`→`STOPPED`→`STARTING` ao longo de 2h: a espera ACUMULA e pausa só no teto", async () => {
+  it("⭐ the cycle `STARTING`→`STOPPED`→`STARTING` over 2 hours: the wait ACCUMULATES and only pauses at the ceiling", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      const inicio = new Date("2026-10-22T12:00:00Z").getTime();
-      let pausouNoMinuto: number | null = null;
-      let motivo: unknown = null;
-      for (let minuto = 0; minuto <= 120; minuto += 10) {
-        vi.setSystemTime(inicio + minuto * 60_000);
-        statusDoCanal = (minuto / 10) % 2 === 0 ? "STARTING" : "STOPPED";
-        const db = await rodarOTick();
-        aplicarAsEscritasNaCampanha(db);
-        motivo = motivoDaPausa(db);
-        if (motivo !== null) {
-          pausouNoMinuto = minuto;
+      const start = new Date("2026-10-22T12:00:00Z").getTime();
+      let pausedInMinute: number | null = null;
+      let reason: unknown = null;
+      for (let minute = 0; minute <= 120; minute += 10) {
+        vi.setSystemTime(start + minute * 60_000);
+        statusChannel = (minute / 10) % 2 === 0 ? "STARTING" : "STOPPED";
+        const db = await runTick();
+        applyWritesInCampaign(db);
+        reason = reasonOfPause(db);
+        if (reason !== null) {
+          pausedInMinute = minute;
           break;
         }
       }
 
       expect(
-        pausouNoMinuto,
+        pausedInMinute,
         "a espera nunca chegou ao teto em 2h — o adiamento está reiniciando o relógio",
       ).not.toBeNull();
       expect(
-        pausouNoMinuto,
+        pausedInMinute,
         "a campanha pausou ANTES do teto (ou depois dele) com o canal só reconectando",
       ).toBe(TETO_DO_ADIAMENTO_MS / 60_000);
-      expect(motivo).toBe(MSG_CANAL_DESCONECTADO);
-      // A pausa zera a marca: a próxima espera, depois de "Retomar fila", conta do zero.
+      expect(reason).toBe(MSG_CANAL_DESCONECTADO);
+
       expect(campaign.channel_down_since).toBeNull();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("o canal volta a `WORKING`: a espera ZERA (senão envelheceria e pausaria depois)", async () => {
-    statusDoCanal = "WORKING";
+  it("the channel returns to `WORKING`: the wait is ZERA (otherwise it would get old and pause later)", async () => {
+    statusChannel = "WORKING";
     campaign.channel_down_since = new Date(Date.now() - 5 * 60_000);
-    const db = await rodarOTick();
+    const db = await runTick();
 
-    expect(motivoDaPausa(db), "pausou com o canal de volta no ar").toBeNull();
+    expect(reasonOfPause(db), "pausou com o canal de volta no ar").toBeNull();
     expect(
-      paramsDa(db, "set channel_down_since=null"),
+      paramsOf(db, "set channel_down_since=null"),
       "o canal voltou a WORKING e a marca da espera não foi limpa",
     ).not.toBeNull();
   });
 });
 
-describe("a frase da ativação e da retomada é uma só (issue #3073)", () => {
-  it("`validateConfig` recusa a reconexão com a frase que vale na ativação E na retomada", async () => {
-    statusDoCanal = "STARTING";
-    providerDoCanal = CHANNEL_PROVIDER_WAHA;
-    const erro = await validateConfig(banco() as never, id, campaign.config!).then(
+describe("the activation and resumption phrase is the same (issue #3073)", () => {
+  it("`validateConfig` refuses reconnection with the phrase that applies on activation AND on resumption", async () => {
+    statusChannel = "STARTING";
+    providerChannel = CHANNEL_PROVIDER_WAHA;
+    const error = await validateConfig(database() as never, id, campaign.config!).then(
       () => null,
       (e: unknown) => e,
     );
 
-    expect(erro).toBeInstanceOf(CanalReconectandoError);
-    expect((erro as ProspectingError).message).toBe(MSG_CANAL_RECONECTANDO);
-    expect((erro as ProspectingError).message).toContain("Try again in a moment.");
-    // A promessa falsa saiu: quem foi recusado não vê "o envio sai quando ela voltar".
-    expect((erro as ProspectingError).message).not.toContain("o envio sai quando ela voltar");
+    expect(error).toBeInstanceOf(CanalReconectandoError);
+    expect((error as ProspectingError).message).toBe(MSG_CANAL_RECONECTANDO);
+    expect((error as ProspectingError).message).toContain("Try again in a moment.");
+
+    expect((error as ProspectingError).message).not.toContain("o envio sai quando ela voltar");
   });
 
-  it("o teto é 30 minutos e o adiamento curto (1 min) segue curto", async () => {
+  it("the ceiling is 30 minutes and the short delay (1 min) remains short", async () => {
     expect(TETO_DO_ADIAMENTO_MS).toBe(30 * 60_000);
     expect(new CanalReconectandoError(MSG_CANAL_RECONECTANDO).retomarEmMs).toBe(60_000);
   });
 });
 
-describe("a checagem do canal separa os três motivos (store.validateConfig)", () => {
-  /** A recusa (ou o sucesso) da validação de verdade, com o canal do cenário. */
-  async function validar(status: string | null, provider: string = CHANNEL_PROVIDER_WAHA) {
-    statusDoCanal = status;
-    providerDoCanal = provider;
-    return validateConfig(banco() as never, id, campaign.config!).then(
+describe("the channel check separates the three reasons (store.validateConfig)", () => {
+
+  async function validate(status: string | null, provider: string = CHANNEL_PROVIDER_WAHA) {
+    statusChannel = status;
+    providerChannel = provider;
+    return validateConfig(database() as never, id, campaign.config!).then(
       () => null,
       (e: unknown) => e,
     );
   }
 
-  it("`STARTING` e `STOPPED` são TRANSITÓRIOS: erro próprio, e não o de configuração", async () => {
+  it("`STARTING` and `STOPPED` are TRANSIENT: their own error, not the configuration error", async () => {
     for (const status of ["STARTING", "STOPPED"]) {
-      const erro = await validar(status);
-      expect(erro, `${status} deixou de ser reconhecido como reconexão`).toBeInstanceOf(
+      const error = await validate(status);
+      expect(error, `${status} deixou de ser reconhecido como reconexão`).toBeInstanceOf(
         CanalReconectandoError,
       );
-      expect((erro as CanalReconectandoError).retomarEmMs).toBeGreaterThan(0);
-      // O que o tick lê para pausar: o escopo NÃO pode ser o de campanha.
-      expect((erro as ProspectingError).message).not.toContain("Choose an active connection");
+      expect((error as CanalReconectandoError).retomarEmMs).toBeGreaterThan(0);
+
+      expect((error as ProspectingError).message).not.toContain("Choose an active connection");
     }
   });
 
-  it("as ESCALADAS (`SCAN_QR_CODE`, `FAILED`) não viram adiamento: seguem pausando", async () => {
+  it("CLIMBS (`SCAN_QR_CODE`, `FAILED`) have not been postponed: they continue to pause", async () => {
     for (const status of ["SCAN_QR_CODE", "FAILED"]) {
-      const erro = await validar(status);
-      expect(erro, `${status} passou a adiar em vez de recusar`).not.toBeInstanceOf(
+      const error = await validate(status);
+      expect(error, `${status} passou a adiar em vez de recusar`).not.toBeInstanceOf(
         CanalReconectandoError,
       );
-      expect(erro).toBeInstanceOf(ProspectingError);
-      expect((erro as ProspectingError).message).toBe(
+      expect(error).toBeInstanceOf(ProspectingError);
+      expect((error as ProspectingError).message).toBe(
         "The outgoing connection is disconnected and needs to be reconnected before the campaign continues.",
       );
     }
   });
 
-  it("canal ausente/arquivado e canal sem capability têm mensagens DIFERENTES entre si", async () => {
-    const arquivado = await validar(null);
-    const semCapability = await validar("WORKING", CHANNEL_PROVIDER_META);
-    expect((arquivado as ProspectingError).message).toContain("The chosen connection doesn't exist in this organization or was archived.");
-    expect((semCapability as ProspectingError).message).toContain("This connection requires an approved template and isn't part of this campaign yet.");
-    expect((arquivado as ProspectingError).message).not.toBe(
-      (semCapability as ProspectingError).message,
+  it("missing/archived channel and channel without capability have DIFFERENT messages from each other", async () => {
+    const archived = await validate(null);
+    const withoutCapability = await validate("WORKING", CHANNEL_PROVIDER_META);
+    expect((archived as ProspectingError).message).toContain("The chosen connection doesn't exist in this organization or was archived.");
+    expect((withoutCapability as ProspectingError).message).toContain("This connection requires an approved template and isn't part of this campaign yet.");
+    expect((archived as ProspectingError).message).not.toBe(
+      (withoutCapability as ProspectingError).message,
     );
   });
 
-  it("canal em `WORKING` com a capability passa a validação", async () => {
-    expect(await validar("WORKING")).toBeNull();
+  it("channel in `WORKING` with capability passes validation", async () => {
+    expect(await validate("WORKING")).toBeNull();
   });
 });

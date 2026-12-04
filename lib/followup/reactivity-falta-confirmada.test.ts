@@ -10,47 +10,47 @@ import type { EnrollmentPatch } from "./engine";
 import type { EventRow } from "@/lib/event-log/dispatcher";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const AGORA = "2026-09-18T12:00:00.000Z";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const NOW = "2026-09-18T12:00:00.000Z";
 
-interface Espiao {
+interface Spy {
   eventos: Array<{ event_type: string; enrollment_id: string }>;
   patches: Array<{ id: string; patch: EnrollmentPatch }>;
 }
 
-function montarDb(inscricoes: LiveEnrollmentRef[]): {
+function buildDb(enrollments: LiveEnrollmentRef[]): {
   db: ReactivityAdminClient;
-  espiao: Espiao;
+  espiao: Spy;
 } {
-  const espiao: Espiao = { eventos: [], patches: [] };
+  const spy: Spy = { eventos: [], patches: [] };
 
   const db: ReactivityAdminClient = {
     async loadConversationContactId() {
-      return CONTATO;
+      return CONTACT;
     },
     async loadContactBlocked() {
       return false;
     },
-    async loadLiveEnrollmentsForContact(_org, _contato, statuses) {
-      const permitidos = statuses ?? ["active", "waiting_reply", "paused_handoff"];
-      return inscricoes.filter((e) => permitidos.includes(e.status));
+    async loadLiveEnrollmentsForContact(_org, _contact, statuses) {
+      const allowed = statuses ?? ["active", "waiting_reply", "paused_handoff"];
+      return enrollments.filter((e) => allowed.includes(e.status));
     },
     async insertEnrollmentEvent(event) {
-      espiao.eventos.push({ event_type: event.event_type, enrollment_id: event.enrollment_id });
+      spy.eventos.push({ event_type: event.event_type, enrollment_id: event.enrollment_id });
       return { inserted: true };
     },
     async updateEnrollment(id, _org, patch) {
-      espiao.patches.push({ id, patch });
+      spy.patches.push({ id, patch });
     },
     async agoraNoBanco() {
-      return AGORA;
+      return NOW;
     },
   };
 
-  return { db, espiao };
+  return { db, espiao: spy };
 }
 
-function inscricao(over: Partial<LiveEnrollmentRef> = {}): LiveEnrollmentRef {
+function enrollment(over: Partial<LiveEnrollmentRef> = {}): LiveEnrollmentRef {
   return {
     id: "enr-falta",
     status: "waiting_reply",
@@ -63,73 +63,73 @@ function inscricao(over: Partial<LiveEnrollmentRef> = {}): LiveEnrollmentRef {
   };
 }
 
-function eventoDeInbound(): EventRow {
+function eventOfInbound(): EventRow {
   return {
     id: "33333333-3333-4333-8333-333333333333",
     organization_id: ORG,
     event_type: "message.received",
     entity_kind: "message",
     entity_id: null,
-    payload: { contact_id: CONTATO, direction: "inbound" },
+    payload: { contact_id: CONTACT, direction: "inbound" },
     metadata: {},
     consumed_by: [],
     attempts: 0,
   };
 }
 
-/** O gatilho como a tela antiga gravava: sem o campo. */
-const FALTA_SEM_O_CAMPO = { kind: "appointment_no_show", params: {} };
 
-describe("reatividade — falta confirmada cancela ao responder", () => {
-  it("config SEM o campo (tela antiga) cancela a espera", async () => {
-    const { db, espiao } = montarDb([
-      inscricao({ status: "waiting_reply", trigger_config: FALTA_SEM_O_CAMPO }),
+const MISSING_WITHOUT_O_FIELD = { kind: "appointment_no_show", params: {} };
+
+describe("reactivity — confirmed no-shows cancel on reply", () => {
+  it("legacy configs without field cancel waits", async () => {
+    const { db, espiao: spyLocal } = buildDb([
+      enrollment({ status: "waiting_reply", trigger_config: MISSING_WITHOUT_O_FIELD }),
     ]);
 
-    const s = await applyReactivityEvent(db, () => new Date(AGORA), eventoDeInbound());
+    const s = await applyReactivityEvent(db, () => new Date(NOW), eventOfInbound());
 
     expect(s.reacted).toBe(1);
-    expect(espiao.eventos.map((e) => e.event_type)).toContain("reactivity_replied");
-    expect(espiao.patches[0]?.patch.status).toBe("cancelled");
-    expect(espiao.patches[0]?.patch.outcome).toBe("replied");
-    expect(espiao.patches[0]?.patch.cancel_reason).toBe("cancel_on_reply");
+    expect(spyLocal.eventos.map((e) => e.event_type)).toContain("reactivity_replied");
+    expect(spyLocal.patches[0]?.patch.status).toBe("cancelled");
+    expect(spyLocal.patches[0]?.patch.outcome).toBe("replied");
+    expect(spyLocal.patches[0]?.patch.cancel_reason).toBe("cancel_on_reply");
   });
 
-  it("o mesmo vale para o toque com timer (`active`), não só para `waiting_reply`", async () => {
-    const { db, espiao } = montarDb([
-      inscricao({ status: "active", trigger_config: FALTA_SEM_O_CAMPO }),
+  it("applies to active timer touches, not only waiting_reply", async () => {
+    const { db, espiao: spyLocal2 } = buildDb([
+      enrollment({ status: "active", trigger_config: MISSING_WITHOUT_O_FIELD }),
     ]);
 
-    const s = await applyReactivityEvent(db, () => new Date(AGORA), eventoDeInbound());
+    const s = await applyReactivityEvent(db, () => new Date(NOW), eventOfInbound());
 
     expect(s.reacted).toBe(1);
-    expect(espiao.patches[0]?.patch.outcome).toBe("replied");
+    expect(spyLocal2.patches[0]?.patch.outcome).toBe("replied");
   });
 
-  it("`cancel_on_reply: false` DECLARADO continua respeitado — o default não sequestra configuração", async () => {
-    const { db, espiao } = montarDb([
-      inscricao({
+  it("explicit cancel_on_reply:false overrides defaults", async () => {
+    const { db, espiao: spyLocal3 } = buildDb([
+      enrollment({
         status: "waiting_reply",
         trigger_config: { kind: "appointment_no_show", params: {}, cancel_on_reply: false },
       }),
     ]);
 
-    const s = await applyReactivityEvent(db, () => new Date(AGORA), eventoDeInbound());
+    const s = await applyReactivityEvent(db, () => new Date(NOW), eventOfInbound());
 
     expect(s.reacted).toBe(1);
-    expect(espiao.patches[0]?.patch.outcome).not.toBe("replied");
-    expect(espiao.eventos.map((e) => e.event_type)).toContain("inbound_woke");
+    expect(spyLocal3.patches[0]?.patch.outcome).not.toBe("replied");
+    expect(spyLocal3.eventos.map((e) => e.event_type)).toContain("inbound_woke");
   });
 
-  it("não-regressão: outro kind sem o campo segue acordando o classify", async () => {
-    const { db, espiao } = montarDb([
-      inscricao({ status: "waiting_reply", trigger_config: { kind: "manual" } }),
+  it("regression: other kinds without field still wake classification", async () => {
+    const { db, espiao: spyLocal4 } = buildDb([
+      enrollment({ status: "waiting_reply", trigger_config: { kind: "manual" } }),
     ]);
 
-    const s = await applyReactivityEvent(db, () => new Date(AGORA), eventoDeInbound());
+    const s = await applyReactivityEvent(db, () => new Date(NOW), eventOfInbound());
 
     expect(s.reacted).toBe(1);
-    expect(espiao.eventos.map((e) => e.event_type)).toContain("inbound_woke");
-    expect(espiao.eventos.map((e) => e.event_type)).not.toContain("reactivity_replied");
+    expect(spyLocal4.eventos.map((e) => e.event_type)).toContain("inbound_woke");
+    expect(spyLocal4.eventos.map((e) => e.event_type)).not.toContain("reactivity_replied");
   });
 });

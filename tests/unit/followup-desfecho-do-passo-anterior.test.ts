@@ -43,12 +43,12 @@ function lead(overrides: Partial<LeadFacts> = {}): LeadFacts {
 }
 
 let seq = 0;
-function evento(event_type: string, payload: Record<string, unknown> = {}): EnrollmentEventRef {
+function event(event_type: string, payload: Record<string, unknown> = {}): EnrollmentEventRef {
   seq += 1;
   return { node_id: "class-1", idempotency_key: `idem-${seq}`, event_type, payload };
 }
 
-function condicao(
+function condition(
   checks: Array<{ id?: string; field: string; op: string; value: string | number }>,
   combinator: "and" | "or" = "and",
 ): FlowNode {
@@ -68,8 +68,8 @@ const EDGES: FlowEdge[] = [
   edge({ source: "cond-1", target: "nao", condition: { type: "cond_result", value: false } }),
 ];
 
-/** Roda a condição e devolve o nó escolhido — é a decisão que o motor toma num tick. */
-function rotaDoNo(node: FlowNode, facts: LeadFacts, edges: FlowEdge[] = EDGES): string | null {
+
+function routeIn(node: FlowNode, facts: LeadFacts, edges: FlowEdge[] = EDGES): string | null {
   const result = processNode({
     node,
     edges,
@@ -93,82 +93,82 @@ function rotaDoNo(node: FlowNode, facts: LeadFacts, edges: FlowEdge[] = EDGES): 
   return decision.kind === "advance" ? (decision.next_node_id ?? null) : null;
 }
 
-const NAO_FOI_QUENTE = condicao([{ field: "last_outcome", op: "neq", value: "quente" }]);
+const NOT_WAS_HOT = condition([{ field: "last_outcome", op: "neq", value: "quente" }]);
 
-describe("ultimoDesfechoDe — o desfecho do passo anterior é lido dos eventos", () => {
-  it("sem nenhuma classificação o desfecho é null, não 'não é X'", () => {
+describe("lastOutcomeOf — the outcome of the previous step is read from the events", () => {
+  it("without any classification the outcome is null, not 'not X'", () => {
     expect(ultimoDesfechoDe([])).toBeNull();
-    expect(ultimoDesfechoDe([evento("wait_elapsed"), evento("turn_enqueued", { job_id: "j1" })])).toBeNull();
+    expect(ultimoDesfechoDe([event("wait_elapsed"), event("turn_enqueued", { job_id: "j1" })])).toBeNull();
   });
 
-  it("vale a classe do ai_classified MAIS RECENTE, não a primeira da inscrição", () => {
-    const eventos = [
-      evento("ai_classified", { class: "frio" }),
-      evento("turn_enqueued", { job_id: "j2" }),
-      evento("ai_classified", { class: "quente" }),
+  it("The MOST RECENT ai_classified class is valid, not the first one in the registration", () => {
+    const events = [
+      event("ai_classified", { class: "frio" }),
+      event("turn_enqueued", { job_id: "j2" }),
+      event("ai_classified", { class: "quente" }),
     ];
-    expect(ultimoDesfechoDe(eventos)).toBe("quente");
+    expect(ultimoDesfechoDe(events)).toBe("quente");
   });
 
-  it("classificação sem classe no payload não apaga o desfecho anterior", () => {
-    const eventos = [evento("ai_classified", { class: "quente" }), evento("ai_classified", {})];
-    expect(ultimoDesfechoDe(eventos)).toBe("quente");
+  it("classless classification on payload does not erase the previous outcome", () => {
+    const events = [event("ai_classified", { class: "quente" }), event("ai_classified", {})];
+    expect(ultimoDesfechoDe(events)).toBe("quente");
   });
 
-  it("sair por 'sem resposta' com a carência vencida TAMBÉM é desfecho — o motor grava a classe no avanço", () => {
-    const eventos = [
-      evento("ai_classified", { class: "frio" }),
-      evento("classify_enqueued", { purpose: "classify" }),
-      evento("node_advanced", { next_node_id: "k1", class: "no_reply" }),
+  it("leaving for 'no response' with the grace period expired is ALSO an outcome — the engine records the class in advance", () => {
+    const events = [
+      event("ai_classified", { class: "frio" }),
+      event("classify_enqueued", { purpose: "classify" }),
+      event("node_advanced", { next_node_id: "k1", class: "no_reply" }),
     ];
-    expect(ultimoDesfechoDe(eventos)).toBe("no_reply");
+    expect(ultimoDesfechoDe(events)).toBe("no_reply");
   });
 
-  it("avanço comum (sem classe) não apaga o desfecho", () => {
-    const eventos = [evento("ai_classified", { class: "quente" }), evento("node_advanced", { next_node_id: "w1" })];
-    expect(ultimoDesfechoDe(eventos)).toBe("quente");
+  it("common advance (no class) does not erase the outcome", () => {
+    const events = [event("ai_classified", { class: "quente" }), event("node_advanced", { next_node_id: "w1" })];
+    expect(ultimoDesfechoDe(events)).toBe("quente");
   });
 });
 
-describe("condição por desfecho do passo anterior — negativa não é decorativa (#527)", () => {
-  it("desfecho diferente do valor: segue pelo ramo da negativa (verdadeiro)", () => {
-    expect(rotaDoNo(NAO_FOI_QUENTE, lead({ last_outcome: "frio" }))).toBe("sim");
+describe("condition by outcome of the previous step — negative is not decorative (#527)", () => {
+  it("outcome different from the value: follows the negative side (true)", () => {
+    expect(routeIn(NOT_WAS_HOT, lead({ last_outcome: "frio" }))).toBe("sim");
   });
 
-  it("desfecho igual ao valor: nega a negação e cai no ramo falso", () => {
-    expect(rotaDoNo(NAO_FOI_QUENTE, lead({ last_outcome: "quente" }))).toBe("nao");
+  it("outcome equal to the value: negates the negation and falls into the false branch", () => {
+    expect(routeIn(NOT_WAS_HOT, lead({ last_outcome: "quente" }))).toBe("nao");
   });
 
-  it("lead SEM classificação não satisfaz 'não foi X' — antes satisfazia e TODO lead passava", () => {
-    expect(rotaDoNo(NAO_FOI_QUENTE, lead({ last_outcome: null }))).toBe("nao");
+  it("lead WITHOUT classification does not satisfy 'it wasn't X' — before it satisfied and EVERY lead passed", () => {
+    expect(routeIn(NOT_WAS_HOT, lead({ last_outcome: null }))).toBe("nao");
   });
 
-  it("o mesmo vale para o campo nulo lead_stage, que é condição legítima de fluxo", () => {
-    const semEstagio = condicao([{ field: "lead_stage", op: "neq", value: "cliente" }]);
-    expect(rotaDoNo(semEstagio, lead({ lead_stage: null }))).toBe("nao");
-    expect(rotaDoNo(semEstagio, lead({ lead_stage: "lead" }))).toBe("sim");
-    expect(rotaDoNo(semEstagio, lead({ lead_stage: "cliente" }))).toBe("nao");
+  it("the same goes for the null lead_stage field, which is a legitimate flow condition", () => {
+    const withoutStage = condition([{ field: "lead_stage", op: "neq", value: "cliente" }]);
+    expect(routeIn(withoutStage, lead({ lead_stage: null }))).toBe("nao");
+    expect(routeIn(withoutStage, lead({ lead_stage: "lead" }))).toBe("sim");
+    expect(routeIn(withoutStage, lead({ lead_stage: "cliente" }))).toBe("nao");
   });
 
-  it("combinador `and` com dois checks: só passa quem foi classificado fora do valor", () => {
-    const no = condicao([
+  it("combiner `and` with two checks: only those who were classified outside the value pass", () => {
+    const inValue = condition([
       { field: "last_outcome", op: "neq", value: "quente" },
       { field: "tag", op: "contains", value: "interessado" },
     ]);
-    expect(rotaDoNo(no, lead({ last_outcome: null, tags: ["interessado"] }))).toBe("nao");
-    expect(rotaDoNo(no, lead({ last_outcome: "frio", tags: [] }))).toBe("nao");
-    expect(rotaDoNo(no, lead({ last_outcome: "frio", tags: ["interessado"] }))).toBe("sim");
+    expect(routeIn(inValue, lead({ last_outcome: null, tags: ["interessado"] }))).toBe("nao");
+    expect(routeIn(inValue, lead({ last_outcome: "frio", tags: [] }))).toBe("nao");
+    expect(routeIn(inValue, lead({ last_outcome: "frio", tags: ["interessado"] }))).toBe("sim");
   });
 
-  it("a afirmativa segue negando ausência de dado (nada mudou aqui)", () => {
-    const foiQuente = condicao([{ field: "last_outcome", op: "eq", value: "quente" }]);
-    expect(rotaDoNo(foiQuente, lead({ last_outcome: null }))).toBe("nao");
-    expect(rotaDoNo(foiQuente, lead({ last_outcome: "quente" }))).toBe("sim");
+  it("the statement continues to deny the absence of data (nothing has changed here)", () => {
+    const wasHot = condition([{ field: "last_outcome", op: "eq", value: "quente" }]);
+    expect(routeIn(wasHot, lead({ last_outcome: null }))).toBe("nao");
+    expect(routeIn(wasHot, lead({ last_outcome: "quente" }))).toBe("sim");
   });
 });
 
-describe("motor: o passo anterior alimenta o desfecho lido no tick seguinte (#527)", () => {
-  const GRAFO = {
+describe("engine: the previous step feeds the outcome read in the next tick (#527)", () => {
+  const GRAPH = {
     nodes: [
       { id: "cond-1", type: "condition", config: { checks: [{ field: "last_outcome", op: "neq", value: "quente" }], combinator: "and" } },
       { id: "sim", type: "end", config: { outcome: "converted" } },
@@ -177,49 +177,49 @@ describe("motor: o passo anterior alimenta o desfecho lido no tick seguinte (#52
     edges: EDGES,
   } as unknown as FlowGraph;
 
-  /** Banco falso: só o que o tick do nó de condição precisa, com tudo espiável. */
-  function bancoFalso(eventos: EnrollmentEventRef[]) {
-    const passos: Array<Record<string, unknown>> = [];
-    const registrar = (patch: Record<string, unknown>) => passos.push(patch);
+
+  function databaseFalse(events: EnrollmentEventRef[]) {
+    const steps: Array<Record<string, unknown>> = [];
+    const record = (patch: Record<string, unknown>) => steps.push(patch);
     const base = {
-      loadFlowGraph: vi.fn(async () => GRAFO),
+      loadFlowGraph: vi.fn(async () => GRAPH),
       loadLeadFacts: vi.fn(async () => ({ lead_stage: null, tags: [] })),
-      loadEnrollmentEvents: vi.fn(async () => eventos),
+      loadEnrollmentEvents: vi.fn(async () => events),
       loadLastInboundBody: vi.fn(async () => null),
       loadFlowPointerName: vi.fn(async () => null),
       insertEnrollmentEvent: vi.fn(async () => ({ inserted: true })),
-      updateEnrollment: vi.fn(async (_id: string, _org: string, patch: Record<string, unknown>) => registrar(patch)),
-      applyEnrollmentStep: vi.fn(async (_id: string, _org: string, patch: Record<string, unknown>) => registrar(patch)),
+      updateEnrollment: vi.fn(async (id: string, org: string, patch: Record<string, unknown>) => record(patch)),
+      applyEnrollmentStep: vi.fn(async (id: string, org: string, patch: Record<string, unknown>) => record(patch)),
     } as Record<string, unknown>;
     const db = new Proxy(base, {
-      get: (alvo, chave) => alvo[chave as string] ?? (async () => null),
+      get: (target, key) => target[key as string] ?? (async () => null),
     }) as unknown as AdminClient;
-    return { db, passos };
+    return { db, passos: steps };
   }
 
-  async function rodarTick(eventos: EnrollmentEventRef[]) {
-    const { db, passos } = bancoFalso(eventos);
+  async function runTick(events: EnrollmentEventRef[]) {
+    const { db, passos: steps } = databaseFalse(events);
     const deps: TickDeps = { db, clock, enqueueJob: async () => {} };
     await avancarEnrollmentAtivo(deps, enrollment());
-    const destino = passos.map((p) => p.current_node_id).filter((n): n is string => typeof n === "string");
-    return { destino, eventosLidos: (db.loadEnrollmentEvents as unknown as { mock: { calls: unknown[] } }).mock.calls.length };
+    const destination = steps.map((p) => p.current_node_id).filter((n): n is string => typeof n === "string");
+    return { destino: destination, eventosLidos: (db.loadEnrollmentEvents as unknown as { mock: { calls: unknown[] } }).mock.calls.length };
   }
 
-  it("com o passo anterior classificado 'quente', 'não foi quente' leva ao ramo falso", async () => {
-    const { destino } = await rodarTick([evento("ai_classified", { class: "quente", node_id: "class-1" })]);
-    expect(destino).toContain("nao");
-    expect(destino).not.toContain("sim");
+  it("with previous step classified 'hot', 'wasn't hot' leads to false branch", async () => {
+    const { destino: destination } = await runTick([event("ai_classified", { class: "quente", node_id: "class-1" })]);
+    expect(destination).toContain("nao");
+    expect(destination).not.toContain("sim");
   });
 
-  it("com o passo anterior classificado 'frio', 'não foi quente' leva ao ramo verdadeiro", async () => {
-    const { destino } = await rodarTick([evento("ai_classified", { class: "frio", node_id: "class-1" })]);
-    expect(destino).toContain("sim");
-    expect(destino).not.toContain("nao");
+  it("with the previous step classified 'cold', 'not hot' leads to the true branch", async () => {
+    const { destino: destination } = await runTick([event("ai_classified", { class: "frio", node_id: "class-1" })]);
+    expect(destination).toContain("sim");
+    expect(destination).not.toContain("nao");
   });
 
-  it("lead sem nenhum ai_classified não passa pela negativa (ausência não é prova)", async () => {
-    const { destino, eventosLidos } = await rodarTick([evento("wait_elapsed")]);
-    expect(eventosLidos).toBeGreaterThan(0);
-    expect(destino).toContain("nao");
+  it("lead without any ai_classified does not pass negative (absence is not proof)", async () => {
+    const { destino: destination, eventosLidos: eventsRead } = await runTick([event("wait_elapsed")]);
+    expect(eventsRead).toBeGreaterThan(0);
+    expect(destination).toContain("nao");
   });
 });

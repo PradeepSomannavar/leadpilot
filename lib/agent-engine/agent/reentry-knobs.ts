@@ -1,17 +1,14 @@
-/**
- * Knobs de re-entrada versionados por PONTEIRO (F5-10; blueprint 4.7) — o primeiro
- * alvo concreto do flywheel:
- */
+
 import type pg from 'pg';
 import { z } from 'zod';
 
-// Schema dos knobs INLINE (o otimizador do Vendaval — scripts/flywheel/ — entra na
-// Fase 3; até lá este é o dono do shape). Revalidado no insert E na leitura.
+
+
 export const reentryKnobsSchema = z
   .object({
-    /** janela de follow-up em horas (>0) — o timing otimizável do flywheel. */
+
     follow_up_window_hours: z.number().positive(),
-    /** segmentos habilitados para re-entrada (vazio = nenhum). */
+
     enabled_segments: z.array(z.string()),
   })
   .strict();
@@ -24,7 +21,7 @@ export interface ReentryKnobVersionRow {
   created_at: Date;
 }
 
-/** Publica uma versão nova (imutável desde o INSERT — o trigger do banco veta UPDATE). */
+
 export async function insertReentryKnobVersion(
   db: pg.Pool,
   input: { tenantId: string; knobs: ReentryKnobs },
@@ -42,6 +39,7 @@ export async function insertReentryKnobVersion(
   }
   return row;
 }
+
 
 /**
  * Move o ponteiro do tenant para uma versão — é O deploy e O rollback (segundos, sem
@@ -65,10 +63,7 @@ export async function setReentryKnobPointer(
   }
 }
 
-/**
- * Resolve o ponteiro do tenant → knobs efetivos. Sem cache de processo, de propósito:
- * ponteiro movido = próxima leitura já vê a versão nova (acc 2).
- */
+
 export async function loadReentryKnobs(
   db: pg.Pool,
   tenantId: string,

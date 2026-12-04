@@ -26,9 +26,9 @@ const CONTACT = "eeee0000-0000-4000-8000-000000000002";
 const SESSION = "eeee0000-0000-4000-8000-000000000003";
 const CONV = "eeee0000-0000-4000-8000-000000000004";
 
-interface EnvioCapturado {
+interface SendCapturado {
   body: string;
-  /** `contacts.force_human` NO INSTANTE do envio — a prova da ordem. */
+
   forceHumanNoEnvio: boolean;
 }
 
@@ -40,17 +40,17 @@ type Modules = {
 };
 let m: Modules;
 
-let enviados: EnvioCapturado[] = [];
-let modeloChamado = 0;
+let sent: SendCapturado[] = [];
+let templateCalled = 0;
 
-const USO = {
+const USE = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 
-function modeloDeControle() {
+function templateOfControl() {
   return async () => {
-    modeloChamado += 1;
+    templateCalled += 1;
     return {
       content: [
         {
@@ -64,13 +64,13 @@ function modeloDeControle() {
         },
       ],
       finishReason: { unified: "stop" as const, raw: undefined },
-      usage: USO,
+      usage: USE,
       warnings: [],
     };
   };
 }
 
-function montaHandler() {
+function buildsHandler() {
   return m.createInboundTurnHandler({
     crmCfg: { supabase: {} as never },
     llmCfg: { anthropicApiKey: "fake" } as never,
@@ -90,22 +90,22 @@ function montaHandler() {
       },
     },
     log: m.createLogger(),
-    registry: m.createFakeRegistry(modeloDeControle() as never),
+    registry: m.createFakeRegistry(templateOfControl() as never),
     channel: () =>
       ({
         channel: "captura",
         send: async (i: { body: string }) => {
-          // A leitura acontece DENTRO do envio, contra o banco: é o instante
-          // exato em que a pergunta "a trava já está armada?" tem resposta.
+
+
           const { rows } = await pool.query<{ force_human: boolean }>(
             "select force_human from contacts where id = $1",
             [CONTACT],
           );
-          enviados.push({ body: i.body, forceHumanNoEnvio: rows[0]?.force_human === true });
+          sent.push({ body: i.body, forceHumanNoEnvio: rows[0]?.force_human === true });
           return {
             kind: "sent" as const,
-            idempotencyKey: `k${enviados.length}`,
-            messageId: `m${enviados.length}`,
+            idempotencyKey: `k${sent.length}`,
+            messageId: `m${sent.length}`,
           };
         },
         sessionHealth: async () => ({ healthy: true, status: "WORKING" }),
@@ -117,14 +117,14 @@ function montaHandler() {
   });
 }
 
-/** Grava um inbound e roda UM turno completo por cima dele. */
-async function rodaTurnoCom(texto: string): Promise<void> {
+
+async function wheelShiftWith(text: string): Promise<void> {
   const msgId = crypto.randomUUID();
   await pool.query(
     `insert into messages (id, organization_id, conversation_id, channel_session_id, contact_id,
        type, direction, status, body, sent_via, sent_at)
      values ($1,$2,$3,$4,$5,'text','inbound','delivered',$6,'external_device', now())`,
-    [msgId, ORG, CONV, SESSION, CONTACT, texto],
+    [msgId, ORG, CONV, SESSION, CONTACT, text],
   );
   await pool.query("update job_queue set status = 'done' where status = 'pending'");
   const { job } = await m.queue.enqueueJob(pool, ORG, {
@@ -142,7 +142,7 @@ async function rodaTurnoCom(texto: string): Promise<void> {
   const [claimed] = await m.queue.claimJobs(pool, { workerId: "aviso", maxConcurrency: 1 });
   expect(claimed?.id).toBe(job.id);
   try {
-    await montaHandler()(claimed!, pool, { workerId: "aviso" });
+    await buildsHandler()(claimed!, pool, { workerId: "aviso" });
     await m.queue.completeJob(pool, claimed!.id, "aviso");
   } catch (err) {
     await m.queue.failJob(pool, claimed!.id, "aviso", err);
@@ -181,10 +181,10 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  enviados = [];
-  modeloChamado = 0;
-  // Estado limpo a cada caso: `force_human` é IRREVOGÁVEL em produção, então um
-  // caso herdando a trava do anterior mediria o turno pulado, não o desvio.
+  sent = [];
+  templateCalled = 0;
+
+
   await pool.query("delete from messages where organization_id = $1", [ORG]);
   await pool.query("delete from send_ledger where organization_id = $1", [ORG]);
   await pool.query("delete from outbound_copies where organization_id = $1", [ORG]);
@@ -203,21 +203,21 @@ beforeEach(async () => {
   );
 });
 
-describe("pedido explícito de atendente", () => {
-  it("o lead RECEBE uma resposta — e ela não é vazia", async () => {
-    await rodaTurnoCom("preciso de falar com atendente");
+describe("explicit request from attendant", () => {
+  it("the lead RECEIVES a response — and it is not empty", async () => {
+    await wheelShiftWith("preciso de falar com atendente");
     expect(
-      enviados.map((e) => e.body),
+      sent.map((e) => e.body),
       "o defeito original: pedido explícito de humano e ZERO mensagens ao lead",
     ).toHaveLength(1);
-    expect(enviados[0]!.body.length).toBeGreaterThan(20);
+    expect(sent[0]!.body.length).toBeGreaterThan(20);
   });
 
-  it("o aviso saiu ANTES de a trava ser armada", async () => {
-    // A asserção que impede o conserto de ser invertido. Com `force_human` já
-    // gravado, o `stopGate` vetaria este mesmo envio — e o veto é mudo.
-    await rodaTurnoCom("preciso de falar com atendente");
-    expect(enviados[0]!.forceHumanNoEnvio, "avisou depois de armar a trava que veta o aviso").toBe(
+  it("the warning went out BEFORE the lock was armed", async () => {
+
+
+    await wheelShiftWith("preciso de falar com atendente");
+    expect(sent[0]!.forceHumanNoEnvio, "avisou depois de armar a trava que veta o aviso").toBe(
       false,
     );
     const { rows } = await pool.query<{ force_human: boolean }>(
@@ -227,13 +227,13 @@ describe("pedido explícito de atendente", () => {
     expect(rows[0]!.force_human, "a passagem não aconteceu — o teste mediu outra coisa").toBe(true);
   });
 
-  it("nenhum token gasto: o desvio segue determinístico", async () => {
-    await rodaTurnoCom("preciso de falar com atendente");
-    expect(modeloChamado, "o desvio passou a chamar o modelo — custo por pedido de humano").toBe(0);
+  it("no tokens spent: deviation remains deterministic", async () => {
+    await wheelShiftWith("preciso de falar com atendente");
+    expect(templateCalled, "o desvio passou a chamar o modelo — custo por pedido de humano").toBe(0);
   });
 
-  it("a conversa é devolvida à fila humana e silenciada", async () => {
-    await rodaTurnoCom("preciso de falar com atendente");
+  it("the conversation is returned to the human queue and silenced", async () => {
+    await wheelShiftWith("preciso de falar com atendente");
     const { rows } = await pool.query<{ status: string; silencio: string | null; motivo: string | null }>(
       `select status, bot_silenced_until::text as silencio, last_handoff_reason as motivo
          from conversations where id = $1`,
@@ -244,9 +244,9 @@ describe("pedido explícito de atendente", () => {
     expect(rows[0]!.motivo).toBe("requested_human");
   });
 
-  it("a Central registra que o cliente FOI avisado", async () => {
-    // O que muda a primeira frase que o atendente digita ao abrir a conversa.
-    await rodaTurnoCom("preciso de falar com atendente");
+  it("the Center records that the customer HAS been notified", async () => {
+
+    await wheelShiftWith("preciso de falar com atendente");
     const { rows } = await pool.query<{ body: string }>(
       "select body from agent_inbox_items where organization_id = $1 and kind = 'handoff'",
       [ORG],
@@ -255,32 +255,32 @@ describe("pedido explícito de atendente", () => {
     expect(rows[0]!.body).toMatch(/JÁ FOI avisado/u);
   });
 
-  it("controle: inbound NEUTRO não dispara passagem nenhuma", async () => {
-    await rodaTurnoCom("bom dia, qual o horário de vocês?");
+  it("control: NEUTRAL inbound does not trigger any passage", async () => {
+    await wheelShiftWith("bom dia, qual o horário de vocês?");
     const { rows } = await pool.query<{ force_human: boolean }>(
       "select force_human from contacts where id = $1",
       [CONTACT],
     );
     expect(rows[0]!.force_human, "mensagem comum virou passagem para humano").toBe(false);
-    expect(modeloChamado, "turno normal não chamou o modelo — o harness não rodou").toBeGreaterThan(0);
+    expect(templateCalled, "turno normal não chamou o modelo — o harness não rodou").toBeGreaterThan(0);
   });
 
-  it("lead já em handoff não recebe aviso de novo", async () => {
-    await rodaTurnoCom("preciso de falar com atendente");
-    expect(enviados).toHaveLength(1);
-    enviados = [];
-    await rodaTurnoCom("e aí, alguém aí?");
-    expect(enviados, "o aviso repetiu a cada mensagem do lead já escalado").toHaveLength(0);
+  it("lead already in handoff does not receive notification again", async () => {
+    await wheelShiftWith("preciso de falar com atendente");
+    expect(sent).toHaveLength(1);
+    sent = [];
+    await wheelShiftWith("e aí, alguém aí?");
+    expect(sent, "o aviso repetiu a cada mensagem do lead já escalado").toHaveLength(0);
   });
 });
 
 describe("suspeita de opt-out", () => {
-  it("recebe confirmação da parada, e ela não oferece atendente", async () => {
-    await rodaTurnoCom("não quero mais receber mensagens de vocês");
-    expect(enviados).toHaveLength(1);
-    expect(enviados[0]!.body).toMatch(/parar|encerro|não mando/iu);
-    expect(enviados[0]!.body).not.toMatch(/atendente/iu);
-    expect(enviados[0]!.forceHumanNoEnvio, "confirmou depois de armar a trava").toBe(false);
+  it("receives confirmation of the stop, and it does not offer an attendant", async () => {
+    await wheelShiftWith("não quero mais receber mensagens de vocês");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body).toMatch(/parar|encerro|não mando/iu);
+    expect(sent[0]!.body).not.toMatch(/atendente/iu);
+    expect(sent[0]!.forceHumanNoEnvio, "confirmou depois de armar a trava").toBe(false);
     const { rows } = await pool.query<{ motivo: string | null }>(
       "select last_handoff_reason as motivo from conversations where id = $1",
       [CONV],

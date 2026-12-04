@@ -5,8 +5,8 @@ import { join } from "node:path";
 
 import { motivoDoErro, sql } from "./psql-transporte";
 
-/** Captura (0306/0381), regras por etapa (0436) e links nomeados (0437). */
-const TABELAS = [
+
+const TABLES = [
   "google_ads_landing_pages",
   "google_ads_click_refs",
   "meta_ads_landing_pages",
@@ -16,109 +16,109 @@ const TABELAS = [
   "ad_tracking_links",
 ] as const;
 
-function erroSob(papel: string, comando: string): string | null {
+function errorUnder(role: string, command: string): string | null {
   try {
-    sql(`set role ${papel};\n${comando};\nreset role;`);
+    sql(`set role ${role};\n${command};\nreset role;`);
     return null;
   } catch (err) {
     return motivoDoErro(err);
   }
 }
 
-function esperaBarrado(papel: string, comando: string): void {
-  const erro = erroSob(papel, comando);
-  expect(erro, `\`${papel}\` executou "${comando}" SEM erro — a tabela está exposta`).not.toBeNull();
-  expect(erro).toContain("permission denied");
+function waitBlocked(role: string, command: string): void {
+  const error = errorUnder(role, command);
+  expect(error, `\`${role}\` executou "${command}" SEM erro — a tabela está exposta`).not.toBeNull();
+  expect(error).toContain("permission denied");
 }
 
-function privilegiosDe(papel: string, tabela: string): string {
+function privilegesOf(role: string, table: string): string {
   return sql(`
     select coalesce(string_agg(distinct privilege_type, ',' order by privilege_type), 'NENHUM')
       from information_schema.role_table_grants
      where table_schema = 'public'
-       and table_name = '${tabela}'
-       and grantee = '${papel}';
+       and table_name = '${table}'
+       and grantee = '${role}';
   `).trim();
 }
 
-describe("a lista do `rls-isolation` e esta não se sobrepõem", () => {
-  it.each(TABELAS)("`%s` NÃO está em `TABLES` do rls-isolation — e não pode entrar", (tabela) => {
-    const fonte = readFileSync(join(__dirname, "rls-isolation.test.ts"), "utf8");
-    const lista = /export const TABLES = \[([\s\S]*?)\] as const;/.exec(fonte);
-    expect(lista, "não achei `export const TABLES` no rls-isolation — a sonda cegou").not.toBeNull();
+describe("the `rls-isolation` list and this one do not overlap", () => {
+  it.each(TABLES)("`%s` is NOT in `TABLES` of rls-isolation — and cannot enter", (table) => {
+    const source = readFileSync(join(__dirname, "rls-isolation.test.ts"), "utf8");
+    const list = /export const TABLES = \[([\s\S]*?)\] as const;/.exec(source);
+    expect(list, "não achei `export const TABLES` no rls-isolation — a sonda cegou").not.toBeNull();
 
-    const naLista = (lista?.[1] ?? "")
+    const inList = (list?.[1] ?? "")
       .split("\n")
       .map((l) => /^\s*"([a-z_]+)",/.exec(l)?.[1])
       .filter((v): v is string => Boolean(v));
-    expect(naLista.length, "extraí zero nomes da lista — a sonda cegou").toBeGreaterThan(5);
+    expect(inList.length, "extraí zero nomes da lista — a sonda cegou").toBeGreaterThan(5);
 
     expect(
-      naLista.includes(tabela),
-      `\`${tabela}\` entrou em TABLES do rls-isolation. Ela é deny-all (RLS ligada, ` +
+      inList.includes(table),
+      `\`${table}\` entrou em TABLES do rls-isolation. Ela é deny-all (RLS ligada, ` +
         "zero policies, grants revogados): lá o caso vai falhar com `permission denied`, " +
         "e criar policy para consertá-lo expõe a tabela pelo PostgREST. A prova dela é ESTE arquivo.",
     ).toBe(false);
   });
 });
 
-describe.each(TABELAS)("o PostgREST não serve `%s`", (tabela) => {
-  it("a tabela EXISTE no baseline — controle positivo da sonda", () => {
-    const existe = sql(`
+describe.each(TABLES)("PostgREST does not work `%s`", (table) => {
+  it("the table EXISTS in the baseline — probe positive control", () => {
+    const exists = sql(`
       select count(*) from information_schema.tables
-       where table_schema = 'public' and table_name = '${tabela}';
+       where table_schema = 'public' and table_name = '${table}';
     `).trim();
-    expect(existe, `\`${tabela}\` não está no baseline — o kit self-host não a cria`).toBe("1");
+    expect(exists, `\`${table}\` não está no baseline — o kit self-host não a cria`).toBe("1");
   });
 
-  it("`anon` não tem privilégio NENHUM", () => {
-    expect(privilegiosDe("anon", tabela)).toBe("NENHUM");
+  it("`anon` has NO privileges", () => {
+    expect(privilegesOf("anon", table)).toBe("NENHUM");
   });
 
-  it("`authenticated` também não tem — nenhuma tela lê isto pelo client de sessão", () => {
-    expect(privilegiosDe("authenticated", tabela)).toBe("NENHUM");
+  it("`authenticated` doesn't have it either — no screen reads this from the session client", () => {
+    expect(privilegesOf("authenticated", table)).toBe("NENHUM");
   });
 
-  it("`service_role` CONTINUA com privilégio — controle positivo do papel que usa", () => {
-    const privilegios = privilegiosDe("service_role", tabela);
-    expect(privilegios).toContain("SELECT");
-    expect(privilegios).toContain("INSERT");
-    expect(privilegios).toContain("UPDATE");
+  it("`service_role` CONTINUES with privilege — positive control over the role they use", () => {
+    const privileges = privilegesOf("service_role", table);
+    expect(privileges).toContain("SELECT");
+    expect(privileges).toContain("INSERT");
+    expect(privileges).toContain("UPDATE");
   });
 
-  it("`anon` é BARRADO ao ler — permission denied, não zero linhas", () => {
-    esperaBarrado("anon", `select organization_id from public.${tabela}`);
+  it("`anon` is BARRED from reading — permission denied, not zero lines", () => {
+    waitBlocked("anon", `select organization_id from public.${table}`);
   });
 
-  it("`authenticated` é BARRADO ao ler", () => {
-    esperaBarrado("authenticated", `select organization_id from public.${tabela}`);
+  it("`authenticated` is BARRED when reading", () => {
+    waitBlocked("authenticated", `select organization_id from public.${table}`);
   });
 
-  it("a RLS está LIGADA — o segundo degrau, para o dia em que o grant voltar", () => {
-    const ligada = sql(`
-      select relrowsecurity from pg_class where oid = 'public.${tabela}'::regclass;
+  it("RLS is ON — the second step, for the day the grant returns", () => {
+    const enabled = sql(`
+      select relrowsecurity from pg_class where oid = 'public.${table}'::regclass;
     `).trim();
-    expect(ligada, "RLS desligada: o revoke vira a única defesa").toBe("t");
+    expect(enabled, "RLS desligada: o revoke vira a única defesa").toBe("t");
   });
 
-  it("não há policy nenhuma — servir esta tabela nunca foi a intenção", () => {
-    const quantas = sql(`
+  it("there is no policy — serving this table was never the intention", () => {
+    const howmany = sql(`
       select count(*) from pg_policies
-       where schemaname = 'public' and tablename = '${tabela}';
+       where schemaname = 'public' and tablename = '${table}';
     `).trim();
     expect(
-      quantas,
+      howmany,
       "alguém criou policy: a tabela passa a ser SERVIDA pelo PostgREST",
     ).toBe("0");
   });
 
-  it("é tenant-aware de verdade — `organization_id` NOT NULL com FK em cascata", () => {
-    const coluna = sql(`
+  it("is truly tenant-aware — `organization_id` NOT NULL with cascading FK", () => {
+    const column = sql(`
       select is_nullable from information_schema.columns
-       where table_schema = 'public' and table_name = '${tabela}'
+       where table_schema = 'public' and table_name = '${table}'
          and column_name = 'organization_id';
     `).trim();
-    expect(coluna, `\`${tabela}\` não tem organization_id`).toBe("NO");
+    expect(column, `\`${table}\` não tem organization_id`).toBe("NO");
 
     const cascata = sql(`
       select count(*) from information_schema.table_constraints tc
@@ -126,7 +126,7 @@ describe.each(TABELAS)("o PostgREST não serve `%s`", (tabela) => {
          on rc.constraint_name = tc.constraint_name
        join information_schema.key_column_usage kcu
          on kcu.constraint_name = tc.constraint_name
-       where tc.table_schema = 'public' and tc.table_name = '${tabela}'
+       where tc.table_schema = 'public' and tc.table_name = '${table}'
          and tc.constraint_type = 'FOREIGN KEY'
          and kcu.column_name = 'organization_id'
          and rc.delete_rule = 'CASCADE';

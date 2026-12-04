@@ -11,61 +11,37 @@ import type { BoardData } from "@/lib/kanban/types";
 export interface MoveArgs {
   leadId: string;
   stageId: string;
-  /**
-   * A POSIÇÃO NA ETAPA DE DESTINO — opcional desde a página inteira do negócio
-   * (#4151).
-   */
   positionInStage?: number;
   expectedUpdatedAt: string;
-  /**
-   * Os campos que o diálogo de campos obrigatórios coletou (issue #1536) —
-   * viajam NA MESMA escrita que muda a etapa, nunca num PATCH anterior.
-   */
   customFields?: Record<string, unknown>;
-  /** O motivo do ganho coletado pelo mesmo diálogo, quando o destino fecha. */
   wonReason?: string;
-  /** O motivo da perda, quando o destino é a etapa de perda — na MESMA escrita (#917). */
   lostReason?: string;
 }
 
-/**
- * O arrasto que o servidor RECUSOU por `reabertura_cria_novo` (issue #1538) e
- * que tem porta:
- */
 export interface RetomadaPendente {
   leadId: string;
   stageId: string;
 }
 
-/** O que a recusa `required_fields_missing` devolve para a tela abrir o diálogo. */
 export interface RecusaDeCampos {
-  /** Os argumentos originais do move — o diálogo só acrescenta o que coletou. */
   args: MoveArgs;
   faltando: { chave: string; rotulo: string; tipo?: string; opcoes?: { value: string; label: string }[] }[];
 }
 
-interface OpcoesDeMove {
-  /**
-   * A recusa de campos obrigatórios vira DIÁLOGO, não toast (issue #1536):
-   * toast diz "deu errado" sem o que fazer;
-   */
-  onCamposFaltando?: (recusa: RecusaDeCampos) => void;
-  /** A recusa `reabertura_cria_novo` (issue #1538) também vira diálogo: */
-  onRetomada?: (retomada: RetomadaPendente) => void;
+interface MoveOptions {
+  onCamposFaltando?: (refusal: RecusaDeCampos) => void;
+  onRetomada?: (resumption: RetomadaPendente) => void;
 }
 
-export function useMoveCard(pipelineId: string, opcoes: OpcoesDeMove = {}) {
+export function useMoveCard(pipelineId: string, options: MoveOptions = {}) {
   const qc = useQueryClient();
   const queryKey = ["board", pipelineId] as const;
 
   return useMutation({
     mutationFn: async (args: MoveArgs) => {
-      // Minha própria ação não pulsa: o card já se moveu sob o cursor.
       marcarEcoLocal(args.leadId);
       return apiClient.post<{ data: Lead }>(`/api/v1/leads/${args.leadId}/move`, {
         stage_id: args.stageId,
-        // Omitida de propósito quando ausente: o servidor lê a etapa de destino
-        // e posiciona (#4151). Mandar `undefined` não é o mesmo que mandar 0.
         ...(args.positionInStage !== undefined
           ? { position_in_stage: args.positionInStage }
           : {}),
@@ -97,16 +73,15 @@ export function useMoveCard(pipelineId: string, opcoes: OpcoesDeMove = {}) {
       return { snapshot };
     },
     onSuccess: (res, args) => {
-      // A resposta é o lead como o servidor o deixou, com o `updated_at` final.
-      qc.setQueryData<BoardData>(queryKey, (atual) =>
-        atual
+      qc.setQueryData<BoardData>(queryKey, (current) =>
+        current
           ? {
-              ...atual,
-              leads: atual.leads.map((l) =>
+              ...current,
+              leads: current.leads.map((l) =>
                 l.id === args.leadId ? fundeRespostaNoCard(l, res.data) : l,
               ),
             }
-          : atual,
+          : current,
       );
     },
     onError: (err, args, ctx) => {
@@ -115,28 +90,22 @@ export function useMoveCard(pipelineId: string, opcoes: OpcoesDeMove = {}) {
         // Reconcile authoritative state — server already gave new updated_at.
         qc.invalidateQueries({ queryKey });
       }
-      if (err instanceof ApiError && err.code === "reabertura_cria_novo" && opcoes.onRetomada) {
-        // NÃO toast: um "erro" genérico mentiria sobre uma recusa que tem
-        // porta.
-        opcoes.onRetomada({ leadId: args.leadId, stageId: args.stageId });
+      if (err instanceof ApiError && err.code === "reabertura_cria_novo" && options.onRetomada) {
+        options.onRetomada({ leadId: args.leadId, stageId: args.stageId });
         return;
       }
-      // O DIAGNÓGOSTO em vez do toast (issue #1536): a recusa traz em
-      // `details.faltando` chave e rótulo de cada campo — é a tela que sabe …
-      const faltando = (err instanceof ApiError ? err.details?.faltando : undefined) as
+      const missing = (err instanceof ApiError ? err.details?.faltando : undefined) as
         | RecusaDeCampos["faltando"]
         | undefined;
-      if (err instanceof ApiError && err.status === 422 && Array.isArray(faltando) && faltando.length > 0) {
-        if (opcoes.onCamposFaltando) {
-          opcoes.onCamposFaltando({ args, faltando });
+      if (err instanceof ApiError && err.status === 422 && Array.isArray(missing) && missing.length > 0) {
+        if (options.onCamposFaltando) {
+          options.onCamposFaltando({ args, faltando: missing });
           return;
         }
       }
       showApiError(err);
     },
     onSettled: (_data, _err, args) => {
-      // A marca fecha com a AÇÃO, não com o relógio: daqui em diante só a folga
-      // curta do último evento da cascata (ver lib/kanban/local-echo.ts).
       liberarEcoLocal(args.leadId);
       qc.invalidateQueries({ queryKey });
     },

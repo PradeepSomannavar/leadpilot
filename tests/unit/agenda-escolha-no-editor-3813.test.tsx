@@ -25,8 +25,8 @@ vi.mock("@/hooks/webhooks/useWebhookSources", () => ({
   usePipelines: () => ({ data: { data: [{ id: "funil-1", name: "Sales pipeline", is_default: true, settings: null }] } }),
   usePipelineStages: () => ({ data: undefined }),
 }));
-// O número do WhatsApp: um só, conectado — a lista é dado de tela, não o
-// assunto deste teste.
+
+
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   channelLabel: (c: { display_name?: string | null; waha_session_name?: string | null }) =>
     c.display_name || c.waha_session_name || "Unnamed number",
@@ -55,13 +55,13 @@ vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
 import { RuleEditor } from "@/app/app/webhooks/_components/RuleEditor";
 import type { AutomationRuleRow } from "@/hooks/webhooks/useAutomationRules";
 
-/** O rótulo do grupo, como a tela o escreve. É por ele que o operador acha a escolha. */
-const ROTULO_DO_GRUPO = "When the contact has an appointment booked";
-const AVISO = "Delay and send after the appointment";
-const ENVIAR = "Send anyway";
-const NAO_ENVIAR = "Don't send";
 
-const REGRA_DO_POS: AutomationRuleRow = {
+const LABEL_OF_GROUP = "When the contact has an appointment booked";
+const NOTICE = "Delay and send after the appointment";
+const SEND = "Send anyway";
+const NOT_SEND = "Don't send";
+
+const RULE_OF_POST: AutomationRuleRow = {
   id: "regra-1",
   organization_id: "org-1",
   name: "Cuidados depois do atendimento",
@@ -83,10 +83,10 @@ const REGRA_DO_POS: AutomationRuleRow = {
   last_change_at: null,
 };
 
-function montar(rule: AutomationRuleRow) {
-  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function build(rule: AutomationRuleRow) {
+  const customer = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={cliente}>
+    <QueryClientProvider client={customer}>
       <RuleEditor open onOpenChange={vi.fn()} rule={rule} />
     </QueryClientProvider>,
   );
@@ -97,14 +97,14 @@ type Payload = {
   actions: Array<{ type: string; config: Record<string, unknown> }>;
 };
 
-async function salvar(): Promise<Payload> {
+async function save(): Promise<Payload> {
   fireEvent.click(await screen.findByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(h.atualizar).toHaveBeenCalledTimes(1));
   return h.atualizar.mock.calls[0]![0] as Payload;
 }
 
-function escolher(opcao: string) {
-  fireEvent.click(screen.getByRole("radio", { name: new RegExp(opcao) }));
+function choose(option: string) {
+  fireEvent.click(screen.getByRole("radio", { name: new RegExp(option) }));
 }
 
 beforeEach(() => {
@@ -112,24 +112,24 @@ beforeEach(() => {
   h.atualizar.mockReset();
 });
 
-describe("o passo de envio oferece a escolha da agenda", () => {
-  it("⭐ o formulário tem um grupo com as TRÊS opções", () => {
-    montar(REGRA_DO_POS);
+describe("the sending step offers the choice of the agenda", () => {
+  it("⭐ the form has a group with THREE options", () => {
+    build(RULE_OF_POST);
 
     expect(
-      screen.getByRole("radiogroup", { name: ROTULO_DO_GRUPO }),
+      screen.getByRole("radiogroup", { name: LABEL_OF_GROUP }),
       "o passo de WhatsApp não oferece a escolha da agenda: o operador continua sem poder dizer o que fazer com quem tem horário marcado",
     ).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: new RegExp(AVISO) })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: new RegExp(ENVIAR) })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: new RegExp(NAO_ENVIAR) })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: new RegExp(NOTICE) })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: new RegExp(SEND) })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: new RegExp(NOT_SEND) })).toBeInTheDocument();
   });
 
-  it("⭐ escolher `nao_enviar` grava exatamente esse valor e mantém o resto do config", async () => {
-    montar(REGRA_DO_POS);
+  it("⭐ choosing `nao_enviar` saves exactly that value and keeps the rest of the config", async () => {
+    build(RULE_OF_POST);
 
-    escolher(NAO_ENVIAR);
-    const payload = await salvar();
+    choose(NOT_SEND);
+    const payload = await save();
 
     expect(
       payload.actions[0]!.config,
@@ -141,11 +141,11 @@ describe("o passo de envio oferece a escolha da agenda", () => {
     });
   });
 
-  it("⭐ escolher `enviar` grava exatamente esse valor, mantendo o resto do config", async () => {
-    montar(REGRA_DO_POS);
+  it("⭐ choosing `enviar` writes exactly that value, keeping the rest of the config", async () => {
+    build(RULE_OF_POST);
 
-    escolher(ENVIAR);
-    const payload = await salvar();
+    choose(SEND);
+    const payload = await save();
 
     expect(payload.actions[0]!.config).toEqual({
       channel_session_id: "3f1c9d2e-1111-4a11-8b11-111111111111",
@@ -154,12 +154,12 @@ describe("o passo de envio oferece a escolha da agenda", () => {
     });
   });
 
-  it("⭐ voltar para `adiar` não deixa a chave no config (o padrão é a ausência dela)", async () => {
-    montar(REGRA_DO_POS);
+  it("⭐ returning to `adiar` does not leave the key in the config (the default is its absence)", async () => {
+    build(RULE_OF_POST);
 
-    escolher(NAO_ENVIAR);
-    escolher(AVISO);
-    const payload = await salvar();
+    choose(NOT_SEND);
+    choose(NOTICE);
+    const payload = await save();
 
     const config = payload.actions[0]!.config;
     expect(
@@ -173,22 +173,22 @@ describe("o passo de envio oferece a escolha da agenda", () => {
   });
 });
 
-describe("a regra que nunca configurou abre como `adiar`", () => {
-  it("⭐ regra sem a chave mostra `adiar` selecionado", () => {
-    montar(REGRA_DO_POS);
+describe("the rule that you never configured opens as `adiar`", () => {
+  it("⭐ rule without key shows `adiar` selected", () => {
+    build(RULE_OF_POST);
 
     expect(
-      screen.getByRole("radio", { name: new RegExp(AVISO) }),
+      screen.getByRole("radio", { name: new RegExp(NOTICE) }),
       "a regra legada abriu com outra opção marcada — quem nunca configurou tem que ver o comportamento que já tem",
     ).toBeChecked();
-    expect(screen.getByRole("radio", { name: new RegExp(ENVIAR) })).not.toBeChecked();
-    expect(screen.getByRole("radio", { name: new RegExp(NAO_ENVIAR) })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: new RegExp(SEND) })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: new RegExp(NOT_SEND) })).not.toBeChecked();
   });
 
-  it("⭐ abrir e salvar sem mexer na escolha NÃO inventa a chave", async () => {
-    montar(REGRA_DO_POS);
+  it("⭐ open and save without changing the choice DO NOT invent the key", async () => {
+    build(RULE_OF_POST);
 
-    const payload = await salvar();
+    const payload = await save();
 
     expect(
       "quando_ha_compromisso" in payload.actions[0]!.config,
@@ -200,9 +200,9 @@ describe("a regra que nunca configurou abre como `adiar`", () => {
     });
   });
 
-  it("regra que JÁ tem a escolha abre com ela marcada (não volta para o padrão)", () => {
-    montar({
-      ...REGRA_DO_POS,
+  it("rule that ALREADY has the choice opens with it marked (does not return to default)", () => {
+    build({
+      ...RULE_OF_POST,
       actions: [
         {
           type: "send_whatsapp_message",
@@ -215,14 +215,14 @@ describe("a regra que nunca configurou abre como `adiar`", () => {
       ],
     });
 
-    expect(screen.getByRole("radio", { name: new RegExp(NAO_ENVIAR) })).toBeChecked();
-    expect(screen.getByRole("radio", { name: new RegExp(AVISO) })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: new RegExp(NOT_SEND) })).toBeChecked();
+    expect(screen.getByRole("radio", { name: new RegExp(NOTICE) })).not.toBeChecked();
   });
 });
 
-describe("a escolha também vale na mensagem escrita pela IA", () => {
-  const REGRA_DA_IA: AutomationRuleRow = {
-    ...REGRA_DO_POS,
+describe("the choice also applies to the message written by the AI", () => {
+  const RULE_OF_IA: AutomationRuleRow = {
+    ...RULE_OF_POST,
     name: "Boas-vindas escritas pela IA",
     trigger_event: "lead.created",
     actions: [
@@ -234,12 +234,12 @@ describe("a escolha também vale na mensagem escrita pela IA", () => {
     trigger_config: { webhook_source_id: null, uma_vez_por_contato: false },
   };
 
-  it("⭐ o passo da IA tem o mesmo grupo e grava no config dele", async () => {
-    montar(REGRA_DA_IA);
+  it("⭐ the AI step has the same group and saves it in its config", async () => {
+    build(RULE_OF_IA);
 
-    expect(screen.getByRole("radiogroup", { name: ROTULO_DO_GRUPO })).toBeInTheDocument();
-    escolher(ENVIAR);
-    const payload = await salvar();
+    expect(screen.getByRole("radiogroup", { name: LABEL_OF_GROUP })).toBeInTheDocument();
+    choose(SEND);
+    const payload = await save();
 
     expect(payload.actions[0]!.config).toEqual({
       agent_id: "4a2d8e3f-2222-4b22-9c22-222222222222",

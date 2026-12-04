@@ -25,7 +25,7 @@ vi.mock("@/hooks/inbox/useConversationCounts", () => ({
 }));
 
 const { InboxFilters } = await import("@/components/inbox/InboxFilters");
-type Valor = import("@/components/inbox/InboxFilters").InboxFiltersValue;
+type Value = import("@/components/inbox/InboxFilters").InboxFiltersValue;
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -33,57 +33,57 @@ afterEach(() => {
   cleanup();
 });
 
-describe("o debounce da busca não desfaz a troca de aba", () => {
-  it("⭐ digitar e trocar de aba em <250 ms preserva a ABA NOVA", () => {
-    let atual: Valor = { tab: "unassigned", search: "", onlyUnread: false };
-    const onChange = vi.fn((next: Valor) => {
-      atual = next;
+describe("search debounce does not undo the tab switch", () => {
+  it("⭐ typing and switching tabs in <250 ms preserves the NEW TAB", () => {
+    let current: Value = { tab: "unassigned", search: "", onlyUnread: false };
+    const onChange = vi.fn((next: Value) => {
+      current = next;
     });
 
-    const { rerender } = render(<InboxFilters value={atual} onChange={onChange} />);
+    const { rerender } = render(<InboxFilters value={current} onChange={onChange} />);
     fireEvent.change(screen.getByLabelText(/Search conversations/i), {
       target: { value: "ana" },
     });
 
-    // o operador troca de aba ANTES de o debounce fechar
+
     act(() => {
-      onChange({ ...atual, tab: "all" });
+      onChange({ ...current, tab: "all" });
     });
-    rerender(<InboxFilters value={atual} onChange={onChange} />);
+    rerender(<InboxFilters value={current} onChange={onChange} />);
 
     act(() => {
       vi.advanceTimersByTime(300);
     });
 
-    expect(atual.tab, "a aba nova foi desfeita pelo timer do debounce").toBe("all");
+    expect(current.tab, "a aba nova foi desfeita pelo timer do debounce").toBe("all");
   });
 
-  it("CONTROLE: a busca digitada CHEGA — o conserto não pode calar o debounce", () => {
-    // Sem este caso, "nunca propagar nada" passaria no de cima.
-    let atual: Valor = { tab: "unassigned", search: "", onlyUnread: false };
-    const onChange = vi.fn((next: Valor) => {
-      atual = next;
+  it("CONTROL: the typed search ARRIVES — the fix cannot silence the debounce", () => {
+
+    let current: Value = { tab: "unassigned", search: "", onlyUnread: false };
+    const onChange = vi.fn((next: Value) => {
+      current = next;
     });
 
-    const { rerender } = render(<InboxFilters value={atual} onChange={onChange} />);
+    const { rerender } = render(<InboxFilters value={current} onChange={onChange} />);
     fireEvent.change(screen.getByLabelText(/Search conversations/i), {
       target: { value: "ana" },
     });
-    rerender(<InboxFilters value={atual} onChange={onChange} />);
+    rerender(<InboxFilters value={current} onChange={onChange} />);
 
     act(() => {
       vi.advanceTimersByTime(300);
     });
 
-    expect(atual.search).toBe("ana");
+    expect(current.search).toBe("ana");
   });
 
-  it("CONTROLE: sem digitar nada, o debounce não dispara mudança nenhuma", () => {
-    // Guarda de vacuidade: um efeito que propagasse a cada render manteria os dois
-    // casos de cima verdes e encheria a lista de requisições iguais.
+  it("CONTROL: without typing anything, debounce does not trigger any changes", () => {
+
+
     const onChange = vi.fn();
-    const valor: Valor = { tab: "unassigned", search: "", onlyUnread: false };
-    render(<InboxFilters value={valor} onChange={onChange} />);
+    const value: Value = { tab: "unassigned", search: "", onlyUnread: false };
+    render(<InboxFilters value={value} onChange={onChange} />);
     act(() => {
       vi.advanceTimersByTime(300);
     });

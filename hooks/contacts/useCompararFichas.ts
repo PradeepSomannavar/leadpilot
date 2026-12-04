@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { LinkExibivel } from "@/lib/leads/links-de-contato";
 
-/** Uma ficha lado a lado com a outra, para decidir antes de juntar. */
 export interface FichaParaComparar {
   id: string;
   nome: string | null;
@@ -30,21 +29,17 @@ export interface FichaParaComparar {
   };
 }
 
-interface CompararResponse {
+interface CompareResponse {
   data: { contatos: FichaParaComparar[] };
 }
 
-/**
- * Só roda com um par de ids (`enabled` quando há par). O erro NÃO vira toast
- * aqui:
- */
 export function useCompararFichas(ids: [string, string] | null) {
   return useQuery({
     queryKey: ["contacts", "compare", ids?.[0] ?? null, ids?.[1] ?? null],
     enabled: ids !== null,
     refetchOnWindowFocus: false,
     queryFn: () =>
-      apiClient.get<CompararResponse>(
+      apiClient.get<CompareResponse>(
         `/api/v1/contacts/compare?ids=${encodeURIComponent(ids!.join(","))}`,
       ),
   });

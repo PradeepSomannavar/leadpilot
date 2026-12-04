@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
 
-function semSearchPath(): string[] {
+function withoutSearchPath(): string[] {
   const out = sql(`
     select p.oid::regprocedure::text
       from pg_proc p
@@ -18,10 +18,10 @@ function semSearchPath(): string[] {
   return out.split("\n").filter((l) => l.trim() !== "");
 }
 
-/** Chama a função com o papel dado e devolve 'ok' ou 'negado' — comportamento, não catálogo. */
-function chamaComo(papel: string): string {
+
+function calls(role: string): string {
   return lastLine(sql(`
-    set role ${papel};
+    set role ${role};
     do $$
     begin
       perform * from public.fn_resolve_inbound_number('+550000000000');
@@ -33,8 +33,8 @@ function chamaComo(papel: string): string {
   `));
 }
 
-describe("avisos do Security Advisor (migration 0521)", () => {
-  it("o inventário de funções de public não vem vazio (guarda de vacuidade)", () => {
+describe("Security Advisor warnings (migration 0521)", () => {
+  it("public functions inventory is not empty (empty guard)", () => {
     const total = Number(
       sql(`select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public';`),
@@ -42,9 +42,9 @@ describe("avisos do Security Advisor (migration 0521)", () => {
     expect(total).toBeGreaterThan(100);
   });
 
-  it("nenhuma função de public fica sem search_path fixo", () => {
+  it("no public function is without a fixed search_path", () => {
     expect(
-      semSearchPath(),
+      withoutSearchPath(),
       "Função sem `set search_path` — `create or replace function` sem a cláusula " +
         "apaga o `alter function ... set search_path` anterior. Ponha " +
         "`set search_path = ''` (ou `= public`) na própria definição, na migration " +
@@ -52,13 +52,13 @@ describe("avisos do Security Advisor (migration 0521)", () => {
     ).toEqual([]);
   });
 
-  it("fn_resolve_inbound_number: authenticated e anon não executam; service_role sim", () => {
-    expect(chamaComo("authenticated")).toBe("negado");
-    expect(chamaComo("anon")).toBe("negado");
-    expect(chamaComo("service_role")).toBe("ok");
+  it("fn_resolve_inbound_number: authenticated and anon do not execute; service_role yes", () => {
+    expect(calls("authenticated")).toBe("negado");
+    expect(calls("anon")).toBe("negado");
+    expect(calls("service_role")).toBe("ok");
   });
 
-  it("os validadores de CHECK seguem respondendo com search_path vazio", () => {
+  it("CHECK validators continue to respond with empty search_path", () => {
     expect(
       sql(`select public.fn_degraus_de_lembrete_validos(array[15, 60])::text
                || ',' || public.fn_degraus_de_lembrete_validos(array[5])::text

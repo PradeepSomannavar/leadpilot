@@ -1,137 +1,131 @@
-/**
- * O gatilho "N dias até uma data do funil" (issue #989) — a parte que NÃO fala
- * com o banco.
- */
-/** O nome do gatilho no `event_log`, na regra e no rótulo da tela. */
+
+
 export const GATILHO_DE_DATA_DO_FUNIL = "lead.date_field_due";
 
-/** Dez anos para cada lado da data. Fora disso é dedo no teclado, não regra. */
+
 export const DIAS_MIN = -3650;
 export const DIAS_MAX = 3650;
 
-/** O que a regra guarda em `automation_rules.trigger_config`. */
+
 export interface ConfigDoGatilhoDeData {
-  /** O funil dono do campo — `pipelines.id`. */
+
   pipeline_id: string;
-  /** A CHAVE do campo de data em `pipelines.settings.fields`, não o rótulo. */
+
   campo: string;
-  /** Dias ATÉ a data. Negativo = depois dela. */
+
   dias: number;
 }
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})/;
-const BRASILEIRA = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+const BRAZILIAN = /^(\d{2})\/(\d{2})\/(\d{4})$/;
 
-/** A data do lead em `YYYY-MM-DD`, ou `null` se ali não há data. */
-function dataDoValor(valor: unknown): string | null {
-  if (typeof valor !== "string") return null;
-  const texto = valor.trim();
 
-  const iso = ISO.exec(texto);
+function dateOfValue(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+
+  const iso = ISO.exec(text);
   if (iso) {
-    const [, ano, mes, dia] = iso;
-    if (ano && mes && dia) return dataValida(ano, mes, dia);
+    const [, year, month, day] = iso;
+    if (year && month && day) return validDate(year, month, day);
   }
 
-  const brasileira = BRASILEIRA.exec(texto);
-  if (brasileira) {
-    const [, dia, mes, ano] = brasileira;
-    if (ano && mes && dia) return dataValida(ano, mes, dia);
+  const brazilian = BRAZILIAN.exec(text);
+  if (brazilian) {
+    const [, day, month, year] = brazilian;
+    if (year && month && day) return validDate(year, month, day);
   }
 
   return null;
 }
 
-function dataValida(ano: string, mes: string, dia: string): string | null {
-  const a = Number(ano);
-  const m = Number(mes);
-  const d = Number(dia);
+function validDate(year: string, month: string, day: string): string | null {
+  const a = Number(year);
+  const m = Number(month);
+  const d = Number(day);
   if (m < 1 || m > 12 || d < 1 || d > 31) return null;
 
   const data = new Date(Date.UTC(a, m - 1, d));
-  const coerente =
+  const coherent =
     data.getUTCFullYear() === a && data.getUTCMonth() === m - 1 && data.getUTCDate() === d;
-  return coerente ? `${ano}-${mes}-${dia}` : null;
+  return coherent ? `${year}-${month}-${day}` : null;
 }
 
-/** Soma (ou subtrai) dias a uma data, no calendário. */
-export function somarDias(dia: string, dias: number): string {
-  const alvo = dataDoValor(dia);
-  if (!alvo || !Number.isInteger(dias)) return "";
 
-  const [ano, mes, d] = alvo.split("-").map(Number);
-  if (ano === undefined || mes === undefined || d === undefined) return "";
-  const base = Date.UTC(ano, mes - 1, d) + dias * 86_400_000;
+export function somarDias(day: string, days: number): string {
+  const target = dateOfValue(day);
+  if (!target || !Number.isInteger(days)) return "";
+
+  const [year, month, d] = target.split("-").map(Number);
+  if (year === undefined || month === undefined || d === undefined) return "";
+  const base = Date.UTC(year, month - 1, d) + days * 86_400_000;
   return new Date(base).toISOString().slice(0, 10);
 }
 
-/** O dia que a varredura de hoje persegue: o hoje local mais (ou menos) N dias. */
-export function diaAlvo(hojeLocal: string, dias: number): string {
-  return somarDias(hojeLocal, dias);
+
+export function diaAlvo(todayLocal: string, days: number): string {
+  return somarDias(todayLocal, days);
 }
 
-/** A mesma data escrita à brasileira (`dd/mm/aaaa`) — a forma da importação/CSV. */
-export function diaBrasileiro(dia: string): string {
-  const alvo = dataDoValor(dia);
-  if (!alvo) return "";
-  const [ano, mes, d] = alvo.split("-");
-  return `${d}/${mes}/${ano}`;
+
+export function diaBrasileiro(day: string): string {
+  const target = dateOfValue(day);
+  if (!target) return "";
+  const [year, month, d] = target.split("-");
+  return `${d}/${month}/${year}`;
 }
 
-/** A data do lead cai hoje, para este N? */
-export function casaNaData(valor: unknown, hojeLocal: string, dias: number): boolean {
-  const hoje = dataDoValor(hojeLocal);
-  const data = dataDoValor(valor);
-  if (!hoje || !data || !Number.isInteger(dias)) return false;
 
-  return diaAlvo(hoje, dias) === data;
+export function casaNaData(value: unknown, todayLocal: string, days: number): boolean {
+  const today = dateOfValue(todayLocal);
+  const data = dateOfValue(value);
+  if (!today || !data || !Number.isInteger(days)) return false;
+
+  return diaAlvo(today, days) === data;
 }
 
-/**
- * O `rule_id` que a varredura carimba no payload — o evento é DIRIGIDO a UMA
- * regra, e não a toda regra do gatilho.
- */
+
 export function regraDoEvento(payload: unknown): string | null {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
   const id = (payload as Record<string, unknown>).rule_id;
   return typeof id === "string" && id.trim() ? id.trim() : null;
 }
 
-/** A chave do "já disparei": um par regra+lead, sem janela de tempo. */
-export function chaveDeDisparo(regraId: string, leadId: string): string {
-  return `${regraId}:${leadId}`;
+
+export function chaveDeDisparo(ruleId: string, leadId: string): string {
+  return `${ruleId}:${leadId}`;
 }
 
-/** A MESMA chave com o VALOR da data no meio (#1540) — o rearme. */
-export function chaveDeDisparoComValor(regraId: string, leadId: string, valor: unknown): string {
-  return `${regraId}:${leadId}:${valorNormalizado(valor)}`;
+
+export function chaveDeDisparoComValor(ruleId: string, leadId: string, value: unknown): string {
+  return `${ruleId}:${leadId}:${valorNormalizado(value)}`;
 }
 
-/** A data em `YYYY-MM-DD`, ou `""` para o que não é data (nunca casa). */
-export function valorNormalizado(valor: unknown): string {
-  return typeof valor === "string" ? somarDias(valor, 0) : "";
+
+export function valorNormalizado(value: unknown): string {
+  return typeof value === "string" ? somarDias(value, 0) : "";
 }
 
-/** Tira do lote quem já disparou ESTA regra. */
+
 export function naoDisparados(
   leads: readonly string[],
-  jaEmitidos: ReadonlySet<string>,
-  regraId: string,
+  alreadyIssued: ReadonlySet<string>,
+  ruleId: string,
 ): string[] {
-  return leads.filter((lead) => !jaEmitidos.has(chaveDeDisparo(regraId, lead)));
+  return leads.filter((lead) => !alreadyIssued.has(chaveDeDisparo(ruleId, lead)));
 }
 
-/** Lê a configuração do gatilho como ela veio do banco (jsonb) ou da tela. */
-export function configDoGatilhoDeData(bruto: unknown): ConfigDoGatilhoDeData | null {
-  if (!bruto || typeof bruto !== "object" || Array.isArray(bruto)) return null;
 
-  const { pipeline_id: pipelineId, campo, dias } = bruto as Record<string, unknown>;
+export function configDoGatilhoDeData(raw: unknown): ConfigDoGatilhoDeData | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+
+  const { pipeline_id: pipelineId, campo: field, dias: days } = raw as Record<string, unknown>;
   if (typeof pipelineId !== "string" || !pipelineId.trim()) return null;
-  if (typeof campo !== "string" || !campo.trim()) return null;
-  if (!Number.isInteger(dias)) return null;
+  if (typeof field !== "string" || !field.trim()) return null;
+  if (!Number.isInteger(days)) return null;
 
-  const n = dias as number;
+  const n = days as number;
   if (n < DIAS_MIN || n > DIAS_MAX) return null;
 
-  return { pipeline_id: pipelineId.trim(), campo: campo.trim(), dias: n };
+  return { pipeline_id: pipelineId.trim(), campo: field.trim(), dias: n };
 }

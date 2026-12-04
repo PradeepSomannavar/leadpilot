@@ -8,83 +8,83 @@ import { telefoneOuEmail } from "@/components/crm-b2b/telefone-ou-email";
 
 afterEach(cleanup);
 
-let linhas: Array<Record<string, unknown>> = [];
+let rows: Array<Record<string, unknown>> = [];
 beforeEach(() => {
-  linhas = [];
+  rows = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response(JSON.stringify({ data: linhas }), { status: 200 })),
+    vi.fn(async () => new Response(JSON.stringify({ data: rows }), { status: 200 })),
   );
 });
 
-const mapear = (l: Record<string, unknown>): Opcao => ({
+const map = (l: Record<string, unknown>): Opcao => ({
   id: l.id as string,
   titulo: l.full_name as string,
 });
 
-function montar(extra: Partial<Parameters<typeof BuscarEEscolher>[0]> = {}) {
-  const onConfirmar = vi.fn(async () => null);
-  const acao = vi.fn(async () => null);
-  const onAbertoChange = vi.fn();
+function build(extra: Partial<Parameters<typeof BuscarEEscolher>[0]> = {}) {
+  const onConfirm = vi.fn(async () => null);
+  const action = vi.fn(async () => null);
+  const onOpenChange = vi.fn();
   render(
     <BuscarEEscolher
       aberto
-      onAbertoChange={onAbertoChange}
+      onAbertoChange={onOpenChange}
       titulo="Add person"
       endpoint="/api/v1/people"
-      mapear={mapear}
+      mapear={map}
       placeholder="Buscar pessoa"
       rotuloConfirmar="Add"
-      onConfirmar={onConfirmar}
-      criarNovo={{ rotulo: "Create new person", acao }}
+      onConfirmar={onConfirm}
+      criarNovo={{ rotulo: "Create new person", acao: action }}
       {...extra}
     />,
   );
-  return { onConfirmar, acao, onAbertoChange };
+  return { onConfirmar: onConfirm, acao: action, onAbertoChange: onOpenChange };
 }
 
-describe("BuscarEEscolher — o botão principal cria quem não existe", () => {
-  it("⭐ nome novo: o rodapé vira 'Criar nova pessoa: <nome>', ligado, e cria", async () => {
-    const { acao, onConfirmar, onAbertoChange } = montar();
+describe("SearchAndChoose — the main button creates someone who doesn’t exist", () => {
+  it("⭐ new name: the footer turns 'Create new person: <name>', on, and creates", async () => {
+    const { acao: action, onConfirmar: onConfirm, onAbertoChange: onOpenChange } = build();
     fireEvent.change(screen.getByPlaceholderText("Buscar pessoa"), {
       target: { value: "William" },
     });
 
-    const botao = await screen.findByRole("button", { name: "Create new person: William" });
-    await waitFor(() => expect(botao).toBeEnabled());
-    // Só um botão de criar: o do meio do formulário não existe mais.
+    const button = await screen.findByRole("button", { name: "Create new person: William" });
+    await waitFor(() => expect(button).toBeEnabled());
+
     expect(screen.getAllByRole("button", { name: /Create new person/ })).toHaveLength(1);
 
-    fireEvent.click(botao);
-    await waitFor(() => expect(acao).toHaveBeenCalledWith("William"));
-    expect(onConfirmar).not.toHaveBeenCalled();
-    await waitFor(() => expect(onAbertoChange).toHaveBeenCalledWith(false));
+    fireEvent.click(button);
+    await waitFor(() => expect(action).toHaveBeenCalledWith("William"));
+    expect(onConfirm).not.toHaveBeenCalled();
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
 
-  it("escolhendo alguém da lista, o rodapé volta a ser 'Adicionar' e liga — não cria", async () => {
-    linhas = [{ id: "p-1", full_name: "William Souza" }];
-    const { acao, onConfirmar } = montar();
+  it("choosing someone from the list, the footer returns to 'Add' and turns on — it doesn't create", async () => {
+    rows = [{ id: "p-1", full_name: "William Souza" }];
+    const { acao: action, onConfirmar: onConfirm } = build();
     fireEvent.change(screen.getByPlaceholderText("Buscar pessoa"), {
       target: { value: "William" },
     });
     fireEvent.click(await screen.findByRole("button", { name: "William Souza" }));
 
-    const adicionar = screen.getByRole("button", { name: "Add" });
-    expect(adicionar).toBeEnabled();
-    fireEvent.click(adicionar);
+    const add = screen.getByRole("button", { name: "Add" });
+    expect(add).toBeEnabled();
+    fireEvent.click(add);
     await waitFor(() =>
-      expect(onConfirmar).toHaveBeenCalledWith({ id: "p-1", titulo: "William Souza" }),
+      expect(onConfirm).toHaveBeenCalledWith({ id: "p-1", titulo: "William Souza" }),
     );
-    expect(acao).not.toHaveBeenCalled();
+    expect(action).not.toHaveBeenCalled();
   });
 
-  it("busca vazia: nada a criar, 'Adicionar' desligado", async () => {
-    montar();
+  it("empty search: nothing to create, 'Add' off", async () => {
+    build();
     await waitFor(() => expect(screen.getByRole("button", { name: "Add" })).toBeDisabled());
   });
 
-  it("sem `criarNovo` (só ligar), digitar não liga o botão", async () => {
-    montar({ criarNovo: undefined });
+  it("without `criarNovo` (only on), typing does not turn on the button", async () => {
+    build({ criarNovo: undefined });
     fireEvent.change(screen.getByPlaceholderText("Buscar pessoa"), {
       target: { value: "No one" },
     });
@@ -92,70 +92,70 @@ describe("BuscarEEscolher — o botão principal cria quem não existe", () => {
     expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
   });
 
-  it("`aceita` recusa o texto: não oferece criar (nome solto não vira contato)", async () => {
-    const acao = vi.fn(async () => null);
-    montar({
+  it("`aceita` refuses the text: does not offer to create (name released does not become contact)", async () => {
+    const action = vi.fn(async () => null);
+    build({
       rotuloConfirmar: "Link",
       criarNovo: {
         rotulo: "Create contact",
-        acao,
-        aceita: (texto) => telefoneOuEmail(texto) !== null,
+        acao: action,
+        aceita: (text) => telefoneOuEmail(text) !== null,
       },
     });
-    const campo = screen.getByPlaceholderText("Buscar pessoa");
+    const field = screen.getByPlaceholderText("Buscar pessoa");
 
-    fireEvent.change(campo, { target: { value: "William" } });
+    fireEvent.change(field, { target: { value: "William" } });
     await screen.findByText("Nothing found.");
     expect(screen.getByRole("button", { name: "Link" })).toBeDisabled();
 
-    fireEvent.change(campo, { target: { value: "(16) 99999-0001" } });
-    const criar = await screen.findByRole("button", { name: "Create contact: (16) 99999-0001" });
-    await waitFor(() => expect(criar).toBeEnabled());
+    fireEvent.change(field, { target: { value: "(16) 99999-0001" } });
+    const create = await screen.findByRole("button", { name: "Create contact: (16) 99999-0001" });
+    await waitFor(() => expect(create).toBeEnabled());
   });
 
-  it("`buscaInicial` já vem no campo ao abrir (o nome do contato do WhatsApp)", async () => {
-    montar({ buscaInicial: "Ana" });
+  it("`buscaInicial` already appears in the field when opening (the name of the WhatsApp contact)", async () => {
+    build({ buscaInicial: "Ana" });
     expect(screen.getByPlaceholderText("Buscar pessoa")).toHaveValue("Ana");
     expect(await screen.findByRole("button", { name: "Create new person: Ana" })).toBeEnabled();
   });
 });
 
-describe("telefoneOuEmail — o que vira contato novo", () => {
-  it("telefone brasileiro com DDD vira E.164", () => {
+describe("phoneOrEmail — which becomes a new contact", () => {
+  it("Brazilian telephone with area code becomes E.164", () => {
     expect(telefoneOuEmail("(16) 99999-0001")).toEqual({ phone_number: "+5516999990001" });
     expect(telefoneOuEmail("+55 16 99999-0001")).toEqual({ phone_number: "+5516999990001" });
   });
-  it("e-mail vira e-mail, em caixa baixa", () => {
+  it("email becomes email, in lower case", () => {
     expect(telefoneOuEmail(" Ana@Empresa.com.br ")).toEqual({ email: "ana@empresa.com.br" });
   });
-  it("nome, número curto ou vazio: null", () => {
+  it("name, short or empty number: null", () => {
     expect(telefoneOuEmail("William")).toBeNull();
     expect(telefoneOuEmail("1234")).toBeNull();
     expect(telefoneOuEmail("  ")).toBeNull();
   });
 });
 
-describe("NovoContato — telefone e e-mail no MESMO contato", () => {
-  it("⭐ grava um contato só, com os dois, e liga à pessoa", async () => {
-    const { NovoContato } = await import("@/components/crm-b2b/NovoContato");
-    const chamadas: Array<{ url: string; corpo: unknown }> = [];
+describe("NovoContato — phone and email in the SAME contact", () => {
+  it("⭐ records just one contact, with both of you, and calls the person", async () => {
+    const { NovoContato: NewContact } = await import("@/components/crm-b2b/NovoContato");
+    const calls: Array<{ url: string; corpo: unknown }> = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
-        chamadas.push({ url, corpo: init?.body ? JSON.parse(init.body as string) : null });
+        calls.push({ url, corpo: init?.body ? JSON.parse(init.body as string) : null });
         if (url === "/api/v1/contacts") {
           return new Response(JSON.stringify({ data: { contact: { id: "c-9" } } }), { status: 201 });
         }
         return new Response(JSON.stringify({ data: {} }), { status: 200 });
       }),
     );
-    const onFechar = vi.fn();
+    const onClose = vi.fn();
     render(
-      <NovoContato
+      <NewContact
         inicial={{ telefone: "(16) 99999-0001", email: "" }}
         personId="p-1"
         nome="William"
-        onFechar={onFechar}
+        onFechar={onClose}
         onCriado={vi.fn()}
       />,
     );
@@ -163,8 +163,8 @@ describe("NovoContato — telefone e e-mail no MESMO contato", () => {
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "William@Empresa.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Create contact" }));
 
-    await waitFor(() => expect(onFechar).toHaveBeenCalled());
-    expect(chamadas).toEqual([
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls).toEqual([
       {
         url: "/api/v1/contacts",
         corpo: {
@@ -178,12 +178,12 @@ describe("NovoContato — telefone e e-mail no MESMO contato", () => {
     ]);
   });
 
-  it("telefone inválido não grava nada e diz por quê", async () => {
-    const { NovoContato } = await import("@/components/crm-b2b/NovoContato");
+  it("invalid phone doesn't record anything and says why", async () => {
+    const { NovoContato: NewContact } = await import("@/components/crm-b2b/NovoContato");
     const f = vi.fn();
     vi.stubGlobal("fetch", f);
     render(
-      <NovoContato
+      <NewContact
         inicial={{ telefone: "1234", email: "" }}
         personId="p-1"
         nome="William"
@@ -197,37 +197,37 @@ describe("NovoContato — telefone e e-mail no MESMO contato", () => {
   });
 });
 
-describe("JuntarEmailAoContato — o e-mail da ficha vai para o contato do telefone", () => {
-  async function montarJuntar(candidatos: Array<{ id: string; rotulo: string }>) {
-    const { JuntarEmailAoContato } = await import("@/components/crm-b2b/JuntarEmailAoContato");
+describe("AddEmailToContato — the email from the form goes to the contact on the phone", () => {
+  async function buildJoin(candidates: Array<{ id: string; rotulo: string }>) {
+    const { JuntarEmailAoContato: JoinEmailToContact } = await import("@/components/crm-b2b/JuntarEmailAoContato");
     const f = vi.fn(async () => new Response(JSON.stringify({ data: {} }), { status: 200 }));
     vi.stubGlobal("fetch", f);
-    const onFeito = vi.fn();
-    const onCriarContato = vi.fn();
+    const onDone = vi.fn();
+    const onCreateContact = vi.fn();
     render(
-      <JuntarEmailAoContato
+      <JoinEmailToContact
         email="wilson@empresa.com"
-        candidatos={candidatos}
-        onFeito={onFeito}
-        onCriarContato={onCriarContato}
+        candidatos={candidates}
+        onFeito={onDone}
+        onCriarContato={onCreateContact}
         onErro={vi.fn()}
       />,
     );
-    return { f, onFeito, onCriarContato };
+    return { f, onFeito: onDone, onCriarContato: onCreateContact };
   }
 
-  it("⭐ um telefone sem e-mail: junta direto nele (PATCH com o e-mail)", async () => {
-    const { f, onFeito } = await montarJuntar([{ id: "c-1", rotulo: "(11) 99877-6543" }]);
+  it("⭐ a phone without email: add it directly (PATCH with the email)", async () => {
+    const { f, onFeito: onDone } = await buildJoin([{ id: "c-1", rotulo: "(11) 99877-6543" }]);
     fireEvent.click(screen.getByRole("button", { name: "Merge into contact" }));
-    await waitFor(() => expect(onFeito).toHaveBeenCalled());
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(f).toHaveBeenCalledWith(
       "/api/v1/contacts/c-1",
       expect.objectContaining({ method: "PATCH", body: JSON.stringify({ email: "wilson@empresa.com" }) }),
     );
   });
 
-  it("mais de um: pergunta em qual, e só grava no escolhido", async () => {
-    const { f } = await montarJuntar([
+  it("more than one: asks which one, and only records the chosen one", async () => {
+    const { f } = await buildJoin([
       { id: "c-1", rotulo: "(11) 1111-1111" },
       { id: "c-2", rotulo: "(11) 2222-2222" },
     ]);
@@ -238,10 +238,10 @@ describe("JuntarEmailAoContato — o e-mail da ficha vai para o contato do telef
     expect(f).toHaveBeenCalledWith("/api/v1/contacts/c-2", expect.anything());
   });
 
-  it("nenhum telefone sem e-mail: oferece criar o contato, sem gravar nada", async () => {
-    const { f, onCriarContato } = await montarJuntar([]);
+  it("no phone without email: offers to create the contact, without recording anything", async () => {
+    const { f, onCriarContato: onCreateContact } = await buildJoin([]);
     fireEvent.click(screen.getByRole("button", { name: "Create contact" }));
-    expect(onCriarContato).toHaveBeenCalled();
+    expect(onCreateContact).toHaveBeenCalled();
     expect(f).not.toHaveBeenCalled();
   });
 });

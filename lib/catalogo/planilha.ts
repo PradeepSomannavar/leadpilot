@@ -2,10 +2,10 @@ import { MAXIMO_DE_FOTOS } from "@/lib/catalogo/fotos";
 import { parseCsv } from "@/lib/contacts/csv";
 import { precoParaCentavos } from "@/lib/schemas/produtos";
 
-/** A PLANILHA DA LOJA — do arquivo que ela já tem para o catálogo. */
 
-/** Como cada coluna pode vir escrita. A primeira forma é a que a gente sugere. */
-const COLUNAS: Record<string, readonly string[]> = {
+
+
+const COLUMNS: Record<string, readonly string[]> = {
   codigo: ["codigo", "código", "code", "sku", "ref", "referencia", "referência", "reference", "cod"],
   nome: ["nome", "produto", "descricao", "descrição", "description", "titulo", "título", "title", "item", "nombre", "producto", "descripcion", "descripción", "articulo", "artículo"],
   preco: ["preco", "preço", "price", "valor", "preco de venda", "preço de venda", "sale price", "venda", "precio", "precio de venta", "venta"],
@@ -14,10 +14,7 @@ const COLUNAS: Record<string, readonly string[]> = {
   categoria: ["categoria", "tipo", "departamento"],
   capacidade: ["capacidade", "armazenamento", "capacidad", "almacenamiento"],
   quantidade: ["quantidade", "estoque", "qtd", "qtde", "qty", "cantidad", "existencias", "stock"],
-  /**
-   * A FOTO POR URL (#3587). Uma coluna só, com um link — ou até 5 separados por
-   * `|`, na ordem em que o agente deve mandá-los (o primeiro é a capa).
-   */
+
   fotos: [
     "foto",
     "fotos",
@@ -35,8 +32,8 @@ const COLUNAS: Record<string, readonly string[]> = {
   ],
 };
 
-function normalizarCabecalho(texto: string): string {
-  return texto
+function normalizeHeader(textLocal: string): string {
+  return textLocal
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
@@ -44,85 +41,82 @@ function normalizarCabecalho(texto: string): string {
     .trim();
 }
 
-/** Os cabeçalhos que DESCREVEM o produto — e que só nomeiam quando estão sozinhos. */
-const DESCREVEM = new Set(["descricao", "descrição", "descripcion", "descripción"].map(normalizarCabecalho));
 
-/** Qual campo do produto esta coluna da planilha representa? */
-function campoDaColuna(cabecalho: string): string | null {
-  const alvo = normalizarCabecalho(cabecalho);
-  for (const [campo, formas] of Object.entries(COLUNAS)) {
-    if (formas.some((f) => normalizarCabecalho(f) === alvo)) return campo;
+const DESCRIBE = new Set(["descricao", "descrição", "descripcion", "descripción"].map(normalizeHeader));
+
+
+function fieldOfColumn(header: string): string | null {
+  const target = normalizeHeader(header);
+  for (const [field, shapes] of Object.entries(COLUMNS)) {
+    if (shapes.some((f) => normalizeHeader(f) === target)) return field;
   }
   return null;
 }
 
-/** IDENTIDADE DO PRODUTO — é ela que faz reimportar ATUALIZAR em vez de duplicar. */
-const LIMITE_DO_CODIGO = 60;
 
-/** O mesmo teto da coluna e do schema (`lib/schemas/produtos.ts`). */
-const LIMITE_DA_CAPACIDADE = 60;
+const CODE_LIMIT = 60;
 
-/** 32 bits em hex, zero à esquerda: o tamanho não varia com o valor. */
-const TAMANHO_DA_ASSINATURA = 8;
 
-/** Espaço colapsado e sem sobra nas pontas: "IP15  128 " e "IP15 128" são a MESMA linha. */
-function normalizarIdentidade(texto: string): string {
-  return texto.replace(/\s+/g, " ").trim();
+const CAPACITY_LIMIT = 60;
+
+
+const SIGNATURE_SIZE = 8;
+
+
+function normalizeIdentity(textLocal: string): string {
+  return textLocal.replace(/\s+/g, " ").trim();
 }
 
-function codigoDoProduto(texto: string): string {
-  const base = normalizarIdentidade(texto);
-  if (base.length <= LIMITE_DO_CODIGO) return base;
-  // trimEnd: o corte pode cair no meio de um espaço e deixar "… -a1b2c3d4".
-  const corte = base.slice(0, LIMITE_DO_CODIGO - 1 - TAMANHO_DA_ASSINATURA).trimEnd();
-  return `${corte}-${assinaturaDoTexto(base)}`;
+function codeOfProduct(textLocal: string): string {
+  const base = normalizeIdentity(textLocal);
+  if (base.length <= CODE_LIMIT) return base;
+
+  const cutoff = base.slice(0, CODE_LIMIT - 1 - SIGNATURE_SIZE).trimEnd();
+  return `${cutoff}-${signatureOfText(base)}`;
 }
 
-/** FNV-1a de 32 bits: distinguir dois textos de prefixo igual, não resistir a ataque. */
-function assinaturaDoTexto(texto: string): string {
+
+function signatureOfText(textLocal: string): string {
   let h = 0x811c9dc5;
-  for (let i = 0; i < texto.length; i += 1) {
-    h ^= texto.charCodeAt(i);
+  for (let i = 0; i < textLocal.length; i += 1) {
+    h ^= textLocal.charCodeAt(i);
     h = Math.imul(h, 0x01000193) >>> 0;
   }
-  return h.toString(16).padStart(TAMANHO_DA_ASSINATURA, "0");
+  return h.toString(16).padStart(SIGNATURE_SIZE, "0");
 }
 
-/** O código NÃO diferencia maiúsculas: "IP15" e "ip15" são o MESMO produto. */
-export function chaveDoCodigo(codigo: string): string {
-  return codigo.toLowerCase();
+
+export function chaveDoCodigo(code: string): string {
+  return code.toLowerCase();
 }
 
-/** Inteiro não negativo, no alcance de `catalog_products.quantidade` (Postgres integer). */
-function quantidadeDaPlanilha(texto: string): number | null {
-  if (texto === "") return 0;
-  // Preserva milhares bem formados, mas não apaga sinal, fração ou texto:
-  // `-5` e `2,5` não podem virar 5 e 25 unidades disponíveis para o agente.
-  if (!/^(?:\d+|\d{1,3}([., \u00a0])\d{3}(?:\1\d{3})*)$/.test(texto)) return null;
-  const quantidade = Number(texto.replace(/[., \u00a0]/g, ""));
-  return Number.isInteger(quantidade) && quantidade <= 2_147_483_647 ? quantidade : null;
+
+function quantityOfSpreadsheet(textLocal: string): number | null {
+  if (textLocal === "") return 0;
+
+
+  if (!/^(?:\d+|\d{1,3}([., \u00a0])\d{3}(?:\1\d{3})*)$/.test(textLocal)) return null;
+  const quantity = Number(textLocal.replace(/[., \u00a0]/g, ""));
+  return Number.isInteger(quantity) && quantity <= 2_147_483_647 ? quantity : null;
 }
 
-/** Os esquemas que apontam para um arquivo que o servidor pode buscar. */
-const ESQUEMAS_DE_FOTO = new Set(["http:", "https:"]);
 
-/**
- * A célula de foto: vazia (não fala nada sobre as fotos do produto) ou uma
- * lista de links separada por `|`, na ordem da capa.
- */
-function fotosDaLinha(
-  texto: string,
-  t: (texto: string) => string,
+const PHOTO_SCHEMAS = new Set(["http:", "https:"]);
+
+
+function photosOfRow(
+  textLocal: string,
+  t: (textLocal: string) => string,
 ): { fotos: string[] | null } | { motivo: string } {
-  if (texto === "") return { fotos: null };
+  if (textLocal === "") return { fotos: null };
 
-  const invalida = (url: string): { motivo: string } => ({
+  const invalid = (url: string): { motivo: string } => ({
     motivo: t(
       'photo not recognized ("{url}") — use the full address, starting with http:// or https://',
     ).replace("{url}", () => url),
   });
 
-  const urls = texto
+  const urls = textLocal
     .split("|")
     .map((u) => u.trim())
     .filter((u) => u !== "");
@@ -138,22 +132,22 @@ function fotosDaLinha(
   }
 
   for (const url of urls) {
-    // `new URL` é a régua do que o `fetch` do servidor consegue abrir;
+
     let parsed: URL | null = null;
     try {
       parsed = new URL(url);
     } catch {
       parsed = null;
     }
-    if (!parsed || !ESQUEMAS_DE_FOTO.has(parsed.protocol) || parsed.hostname === "") {
-      return invalida(url);
+    if (!parsed || !PHOTO_SCHEMAS.has(parsed.protocol) || parsed.hostname === "") {
+      return invalid(url);
     }
   }
   return { fotos: urls };
 }
 
 export interface LinhaImportada {
-  /** A linha como a pessoa a vê na planilha: 1 é o cabeçalho. */
+
   linha: number;
   codigo: string;
   nome: string;
@@ -161,27 +155,18 @@ export interface LinhaImportada {
   custo_cents: number | null;
   marca?: string;
   categoria?: string;
-  /**
-   * Só existe quando a planilha TEM a coluna e a empresa ligou o campo (célula
-   * vazia vira null).
-   */
+
   capacidade?: string | null;
   quantidade: number;
   controla_estoque: boolean;
-  /**
-   * O texto da coluna de descrição, quando a planilha traz uma AO LADO da de
-   * nome (ver "quem nomeia ganha de quem descreve" em `lerPlanilha`).
-   */
+
   descricao?: string;
-  /**
-   * As URLs das fotos, na ordem da planilha — o que a rota BAIXA e guarda em
-   * `catalog-photos`. Ausente quando a planilha não fala de foto:
-   */
+
   fotos?: string[];
 }
 
 export interface ErroDaLinha {
-  /** A linha como a pessoa a vê na planilha: 1 é o cabeçalho. */
+
   linha: number;
   motivo: string;
 }
@@ -189,171 +174,171 @@ export interface ErroDaLinha {
 export interface ResultadoDaLeitura {
   produtos: LinhaImportada[];
   erros: ErroDaLinha[];
-  /** Colunas que a planilha trouxe e este importador não conhece. */
+
   colunasIgnoradas: string[];
 }
 
 export function lerPlanilha(
-  conteudo: string,
+  content: string,
   t?: (text: string) => string,
-  opcoes: { capacidade?: boolean } = {},
+  options: { capacidade?: boolean } = {},
 ): ResultadoDaLeitura | { erro: string } {
   const _t = t || ((x) => x);
-  const linhas = parseCsv(conteudo).filter((l) => l.some((c) => c.trim() !== ""));
-  if (linhas.length === 0) return { erro: _t("The spreadsheet is empty.") };
+  const rows = parseCsv(content).filter((l) => l.some((c) => c.trim() !== ""));
+  if (rows.length === 0) return { erro: _t("The spreadsheet is empty.") };
 
-  const cabecalho = linhas[0]!;
-  const mapa = new Map<number, string>();
-  const colunasIgnoradas: string[] = [];
-  cabecalho.forEach((titulo, i) => {
-    const coluna = campoDaColuna(titulo);
-    // Campo desligado na empresa: a coluna cai no aviso de colunas não usadas.
-    const campo = coluna === "capacidade" && !opcoes.capacidade ? null : coluna;
-    if (campo) mapa.set(i, campo);
-    else if (titulo.trim() !== "") colunasIgnoradas.push(titulo.trim());
+  const header = rows[0]!;
+  const map = new Map<number, string>();
+  const columnsIgnored: string[] = [];
+  header.forEach((title, i) => {
+    const column = fieldOfColumn(title);
+
+    const field = column === "capacidade" && !options.capacidade ? null : column;
+    if (field) map.set(i, field);
+    else if (title.trim() !== "") columnsIgnored.push(title.trim());
   });
 
-  // `descricao`/`descripcion` caem em `nome` de propósito: a planilha que traz
-  // só essa coluna tem de entrar, e recusá-la seria pior.
-  const indicesDeNome = [...mapa.entries()].filter(([, campo]) => campo === "nome").map(([i]) => i);
-  if (indicesDeNome.length > 1) {
-    const descreve = (i: number) => DESCREVEM.has(normalizarCabecalho(cabecalho[i] ?? ""));
-    if (indicesDeNome.some((i) => !descreve(i))) {
-      for (const i of indicesDeNome) if (descreve(i)) mapa.set(i, "descricao");
+
+
+  const indexesOfName = [...map.entries()].filter(([, field]) => field === "nome").map(([i]) => i);
+  if (indexesOfName.length > 1) {
+    const describe = (i: number) => DESCRIBE.has(normalizeHeader(header[i] ?? ""));
+    if (indexesOfName.some((i) => !describe(i))) {
+      for (const i of indexesOfName) if (describe(i)) map.set(i, "descricao");
     }
   }
 
-  const campos = new Set(mapa.values());
-  // Sem nome ou sem preço não há catálogo — e dizer isso ANTES de processar 300
-  // linhas é o que evita um relatório com 300 erros iguais.
-  const faltando = ["nome", "preco"].filter((c) => !campos.has(c));
-  if (faltando.length > 0) {
-    // A recusa NOMEIA a coluna que falta, uma frase por combinação.
-    const pedido =
-      faltando.length === 2
+  const fields = new Set(map.values());
+
+
+  const missing = ["nome", "preco"].filter((c) => !fields.has(c));
+  if (missing.length > 0) {
+
+    const request =
+      missing.length === 2
         ? _t("The spreadsheet needs a name column and a price column. Found: ")
-        : faltando[0] === "nome"
+        : missing[0] === "nome"
           ? _t("The spreadsheet needs a name column. Found: ")
           : _t("The spreadsheet needs a price column. Found: ");
     return {
       erro:
-        pedido + (cabecalho.filter((c) => c.trim()).join(", ") || _t("no column")) + ".",
+        request + (header.filter((c) => c.trim()).join(", ") || _t("no column")) + ".",
     };
   }
 
-  const produtos: LinhaImportada[] = [];
-  const erros: ErroDaLinha[] = [];
-  /** Chave sem caixa → a primeira linha que trouxe o código, como foi escrito ali. */
-  const codigosVistos = new Map<string, { linha: number; codigo: string }>();
+  const products: LinhaImportada[] = [];
+  const errors: ErroDaLinha[] = [];
 
-  for (let i = 1; i < linhas.length; i += 1) {
-    const bruto = linhas[i]!;
-    const numeroNaPlanilha = i + 1;
-    const valor = (campo: string): string => {
-      for (const [idx, c] of mapa) if (c === campo) return (bruto[idx] ?? "").trim();
+  const codesSeen = new Map<string, { linha: number; codigo: string }>();
+
+  for (let i = 1; i < rows.length; i += 1) {
+    const raw = rows[i]!;
+    const numberInSpreadsheet = i + 1;
+    const value = (field: string): string => {
+      for (const [idx, c] of map) if (c === field) return (raw[idx] ?? "").trim();
       return "";
     };
 
-    const nome = valor("nome").replace(/\s+/g, " ");
-    if (nome === "") {
-      erros.push({ linha: numeroNaPlanilha, motivo: _t("no product name") });
+    const name = value("nome").replace(/\s+/g, " ");
+    if (name === "") {
+      errors.push({ linha: numberInSpreadsheet, motivo: _t("no product name") });
       continue;
     }
 
-    const preco_cents = precoParaCentavos(valor("preco"));
-    if (preco_cents === null) {
-      // O valor cru entra na mensagem: quem vai corrigir precisa achar a célula.
-      erros.push({
-        linha: numeroNaPlanilha,
+    const price_cents = precoParaCentavos(value("preco"));
+    if (price_cents === null) {
+
+      errors.push({
+        linha: numberInSpreadsheet,
         motivo:
-          _t("price not recognized (") + `"${valor("preco")}"` + ")" + _t(" — write it like this: 5,499.00"),
+          _t("price not recognized (") + `"${value("preco")}"` + ")" + _t(" — write it like this: 5,499.00"),
       });
       continue;
     }
 
-    const custoTexto = valor("custo");
-    const custo_cents = custoTexto === "" ? null : precoParaCentavos(custoTexto);
-    if (custoTexto !== "" && custo_cents === null) {
-      erros.push({
-        linha: numeroNaPlanilha,
-        motivo: _t("cost not recognized (") + `"${custoTexto}"` + ")",
+    const costText = value("custo");
+    const cost_cents = costText === "" ? null : precoParaCentavos(costText);
+    if (costText !== "" && cost_cents === null) {
+      errors.push({
+        linha: numberInSpreadsheet,
+        motivo: _t("cost not recognized (") + `"${costText}"` + ")",
       });
       continue;
     }
 
-    // Sem coluna, a loja não controla estoque; célula vazia continua sendo zero.
-    const temColunaEstoque = campos.has("quantidade");
-    const qtdTexto = valor("quantidade");
-    const quantidade = quantidadeDaPlanilha(qtdTexto);
-    if (quantidade === null) {
-      erros.push({
-        linha: numeroNaPlanilha,
+
+    const hasStockColumn = fields.has("quantidade");
+    const quantityText = value("quantidade");
+    const quantity = quantityOfSpreadsheet(quantityText);
+    if (quantity === null) {
+      errors.push({
+        linha: numberInSpreadsheet,
         motivo: _t('invalid quantity ("{valor}") — use a whole number from 0 to 2147483647')
-          .replace("{valor}", () => qtdTexto),
+          .replace("{valor}", () => quantityText),
       });
       continue;
     }
 
-    // Recusa com motivo, como o preço: cortar em silêncio gravaria uma capacidade
-    // que a planilha não disse, e o agente a repetiria ao cliente.
-    const capacidade = valor("capacidade");
-    if (capacidade.length > LIMITE_DA_CAPACIDADE) {
-      erros.push({ linha: numeroNaPlanilha, motivo: _t("capacity longer than 60 characters") });
+
+
+    const capacity = value("capacidade");
+    if (capacity.length > CAPACITY_LIMIT) {
+      errors.push({ linha: numberInSpreadsheet, motivo: _t("capacity longer than 60 characters") });
       continue;
     }
 
-    // Célula vazia não declara nada sobre a foto: reimportar a lista de preços
-    // não pode apagar a foto que a pessoa subiu pela tela (mesmo cuidado que …
-    const fotos = fotosDaLinha(valor("fotos"), _t);
-    if ("motivo" in fotos) {
-      erros.push({ linha: numeroNaPlanilha, motivo: fotos.motivo });
+
+
+    const photos = photosOfRow(value("fotos"), _t);
+    if ("motivo" in photos) {
+      errors.push({ linha: numberInSpreadsheet, motivo: photos.motivo });
       continue;
     }
 
-    // Sem código na planilha, o nome vira a identidade. É o que permite reimportar
-    // a mesma planilha atualizando em vez de duplicar — que é o gesto real da …
-    const descricao = valor("descricao").slice(0, 2000).trim();
-    const codigo = codigoDoProduto(valor("codigo") || nome);
-    const anterior = codigosVistos.get(chaveDoCodigo(codigo));
-    if (anterior) {
-      // As DUAS linhas na mensagem: quem corrige precisa achar o par, e quando
-      // a diferença é só a caixa ("IP15" e "ip15") o motivo não salta aos olhos. …
-      const frase =
-        anterior.codigo === codigo
+
+
+    const description = value("descricao").slice(0, 2000).trim();
+    const code = codeOfProduct(value("codigo") || name);
+    const previous = codesSeen.get(chaveDoCodigo(code));
+    if (previous) {
+
+
+      const sentence =
+        previous.codigo === code
           ? _t('duplicate code in the spreadsheet ("{codigo}") — already on row {linha}')
           : _t(
               'duplicate code in the spreadsheet ("{codigo}") — already on row {linha}, written "{anterior}". Upper and lower case don\'t change the code.',
             );
-      const valores: Record<string, string> = {
-        codigo,
-        linha: String(anterior.linha),
-        anterior: anterior.codigo,
+      const values: Record<string, string> = {
+        codigo: code,
+        linha: String(previous.linha),
+        anterior: previous.codigo,
       };
-      // Uma passada só, com função: o código vem da planilha e um "$&" ou um
-      // "{linha}" dentro dele não pode virar outra coisa.
-      erros.push({
-        linha: numeroNaPlanilha,
-        motivo: frase.replace(/\{(codigo|linha|anterior)\}/g, (_, nome: string) => valores[nome]!),
+
+
+      errors.push({
+        linha: numberInSpreadsheet,
+        motivo: sentence.replace(/\{(codigo|linha|anterior)\}/g, (_, name: string) => values[name]!),
       });
       continue;
     }
-    codigosVistos.set(chaveDoCodigo(codigo), { linha: numeroNaPlanilha, codigo });
+    codesSeen.set(chaveDoCodigo(code), { linha: numberInSpreadsheet, codigo: code });
 
-    produtos.push({
-      linha: numeroNaPlanilha,
-      codigo,
-      nome,
-      preco_cents,
-      custo_cents,
-      ...(valor("marca") ? { marca: valor("marca") } : {}),
-      ...(valor("categoria") ? { categoria: valor("categoria") } : {}),
-      ...(campos.has("capacidade") ? { capacidade: capacidade || null } : {}),
-      quantidade,
-      controla_estoque: temColunaEstoque,
-      ...(descricao ? { descricao } : {}),
-      ...(fotos.fotos ? { fotos: fotos.fotos } : {}),
+    products.push({
+      linha: numberInSpreadsheet,
+      codigo: code,
+      nome: name,
+      preco_cents: price_cents,
+      custo_cents: cost_cents,
+      ...(value("marca") ? { marca: value("marca") } : {}),
+      ...(value("categoria") ? { categoria: value("categoria") } : {}),
+      ...(fields.has("capacidade") ? { capacidade: capacity || null } : {}),
+      quantidade: quantity,
+      controla_estoque: hasStockColumn,
+      ...(description ? { descricao: description } : {}),
+      ...(photos.fotos ? { fotos: photos.fotos } : {}),
     });
   }
 
-  return { produtos, erros, colunasIgnoradas };
+  return { produtos: products, erros: errors, colunasIgnoradas: columnsIgnored };
 }

@@ -88,11 +88,11 @@ generate() {
     fi
   fi
 
-  # A chave do WAHA nasce ALEATÓRIA e é derivada UMA vez: o heredoc abaixo é
-  # sem aspas, então dois `$(openssl rand)` produziriam valores diferentes na
-  # chave e no hash, e o app tomaria 401. Sem knob: nenhum terceiro precisa
-  # conhecê-la, e um `${WAHA_API_KEY:-...}` herdaria a chave da nuvem de quem
-  # tiver a variável exportada no shell.
+  # The WAHA key is born RANDOMLY and is derived ONCE: the heredoc below is
+  # unquoted, so two `$(openssl rand)` would produce different values in the
+  # key and hash, and the app would take 401. No knob: no third party needed
+  # know her, and a `${WAHA_API_KEY:-...}` would inherit the cloud key from whoever
+  # have the variable exported in the shell.
   local waha_key
   waha_key="$(openssl rand -hex 24)"
 

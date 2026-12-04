@@ -1,4 +1,3 @@
-/** A conexão do número oficial por UM CLIQUE — o fluxo inteiro, do lado de dentro do seam. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 
@@ -28,7 +27,6 @@ import {
 } from "./zernio/conexao-pela-instalacao";
 import { chaveDaInstalacao } from "./zernio/credentials";
 
-/** Recusa com o que a tela mostra. `code` segue o vocabulário de `lib/api/errors`. */
 export class ErroDaConexaoUmClique extends Error {
   constructor(
     message: string,
@@ -40,7 +38,6 @@ export class ErroDaConexaoUmClique extends Error {
   }
 }
 
-/** A instalação tem conta no provedor? É o que liga o botão na tela. */
 export async function umCliqueDisponivel(): Promise<boolean> {
   return (await chaveDaInstalacao()) !== null;
 }
@@ -50,10 +47,8 @@ export interface ContextoDaConexao {
   organizationNome: string;
   userId: string;
   idioma: Idioma;
-  /** `env.INTERNAL_SECRET`: assina o estado que vai e volta pela URL. */
   segredo: string;
   agora: Date;
-  /** Origem pública da instalação, sem barra no fim. */
   publicBase: string;
 }
 
@@ -61,43 +56,34 @@ export interface ConexaoConcluida {
   channelSessionId: string;
   phoneNumber: string | null;
   displayName: string;
-  /** `false` quando o provedor recusou o webhook: o número envia, mas não recebe. */
   webhookRegistrado: boolean;
 }
 
-/**
- * A marca da INSTALAÇÃO para o nome do perfil e do webhook, ou `null` quando é a
- * do produto (sem marca própria, o perfil fica sem prefixo). Nunca lança.
- */
-async function marcaDaInstalacaoParaOProvedor(): Promise<string | null> {
-  const marca = await marcaDaSaida(null);
-  return marca.origens.nome === "padrao" ? null : marca.nome;
+async function installationBrandForProvider(): Promise<string | null> {
+  const brand = await marcaDaSaida(null);
+  return brand.origens.nome === "padrao" ? null : brand.nome;
 }
 
-async function chaveOuRecusa(): Promise<string> {
-  const chave = await chaveDaInstalacao();
-  if (!chave) {
+async function keyOrRejection(): Promise<string> {
+  const key = await chaveDaInstalacao();
+  if (!key) {
     throw new ErroDaConexaoUmClique(
       "This installation doesn't have a provider account for one-click connection. Use your own key.",
       404,
       "not_found",
     );
   }
-  return chave;
+  return key;
 }
 
-/**
- * Cabe mais um número no plano? A mesma conta do gatilho
- * `fn_trava_canais_do_plano`: sessões não arquivadas, menos as
- */
-async function conferirVagaDoPlano(
+async function checkSlotOfPlan(
   admin: SupabaseClient,
   ctx: ContextoDaConexao,
-  existente: PartnerSession | null,
+  existing: PartnerSession | null,
 ): Promise<void> {
-  if (existente && !existente.archivedAt) return;
-  const limite = await lerLimiteDoPlano(admin, ctx.organizationId, "canais");
-  if (limite === null) return;
+  if (existing && !existing.archivedAt) return;
+  const limit = await lerLimiteDoPlano(admin, ctx.organizationId, "canais");
+  if (limit === null) return;
   const { count, error } = await admin
     .from("channel_sessions")
     .select("id", { count: "exact", head: true })
@@ -105,22 +91,21 @@ async function conferirVagaDoPlano(
     .is("archived_at", null)
     .neq("provider", CHANNEL_PROVIDER_WACALLS);
   if (error) throw new Error(`plan slot not checked: ${error.message}`);
-  if ((count ?? 0) >= limite) {
+  if ((count ?? 0) >= limit) {
     throw new ErroDaConexaoUmClique(
-      mensagemDoLimite("canais", limite, ctx.idioma),
+      mensagemDoLimite("canais", limit, ctx.idioma),
       409,
       "plan_limit_reached",
       {
         recurso: "canais",
-        limite,
+        limite: limit,
       },
     );
   }
 }
 
-/** A conexão por chave própria ativa não é sobrescrita por baixo: excluir é decisão da pessoa. */
-function recusarSeHaChavePropria(existente: PartnerSession | null): void {
-  if (existente && !existente.archivedAt && !existente.pelaInstalacao) {
+function rejectIfHasKeyOwn(existingLocal: PartnerSession | null): void {
+  if (existingLocal && !existingLocal.archivedAt && !existingLocal.pelaInstalacao) {
     throw new ErroDaConexaoUmClique(
       "This number was connected with the organization's own key. To connect through the installation, delete the current connection in Connections first.",
       409,
@@ -129,52 +114,49 @@ function recusarSeHaChavePropria(existente: PartnerSession | null): void {
   }
 }
 
-async function gravarConexao(
+async function saveConnection(
   admin: SupabaseClient,
   ctx: ContextoDaConexao,
-  chave: string,
+  keyLocal: string,
   profileId: string,
-  conta: ContaConectada,
-  existente: PartnerSession | null,
+  account: ContaConectada,
+  existingLocal2: PartnerSession | null,
 ): Promise<ConexaoConcluida> {
-  // Token e segredo próprios continuam na linha, como em toda sessão do canal,
-  // mas o provedor entrega pelo webhook da instalação:
-  const token = existente?.webhookPathToken ?? randomBytes(16).toString("hex");
-  const segredoAtual = existente
-    ? await segredoAtualDoWebhook(admin, ctx.organizationId, existente.id)
+  const token = existingLocal2?.webhookPathToken ?? randomBytes(16).toString("hex");
+  const secretCurrent = existingLocal2
+    ? await segredoAtualDoWebhook(admin, ctx.organizationId, existingLocal2.id)
     : null;
-  const segredo = segredoAtual ?? randomBytes(32).toString("hex");
-  const segredoCifrado = await encryptWebhookSecret(admin, segredo);
-  if (!segredoCifrado) {
+  const secret = secretCurrent ?? randomBytes(32).toString("hex");
+  const secretEncrypted = await encryptWebhookSecret(admin, secret);
+  if (!secretEncrypted) {
     throw new ErroDaConexaoUmClique(
       "encryption unavailable in this installation — the connection wasn't saved",
     );
   }
-  const displayName = existente?.displayName || conta.nome || PARTNER_CHANNEL_LABEL;
+  const displayName = existingLocal2?.displayName || account.nome || PARTNER_CHANNEL_LABEL;
   const { error, id } = await savePartnerSession(admin, {
     organizationId: ctx.organizationId,
-    existingId: existente?.id ?? null,
-    accountId: conta.accountId,
+    existingId: existingLocal2?.id ?? null,
+    accountId: account.accountId,
     credencial: { tipo: "instalacao", profileId },
     webhookPathToken: token,
-    webhookSecretEncrypted: segredoCifrado,
-    phoneNumber: conta.telefone,
+    webhookSecretEncrypted: secretEncrypted,
+    phoneNumber: account.telefone,
     displayName,
   });
-  // A mensagem crua sobe: é ela que carrega o limite do plano para a rota traduzir.
   if (error || !id) throw new Error(error ?? "the session wasn't saved");
-  const marca = await marcaDaInstalacaoParaOProvedor();
+  const brandLocal = await installationBrandForProvider();
   const webhookId = await registrarNoWebhookDaInstalacao(admin, {
     organizationId: ctx.organizationId,
     sessionId: id,
-    apiKey: chave,
+    apiKey: keyLocal,
     publicBase: ctx.publicBase,
-    nome: `${marca ?? "CRM"} · one click`,
-    legado: existente?.pelaInstalacao ? existente.webhookId : null,
+    nome: `${brandLocal ?? "CRM"} · one click`,
+    legado: existingLocal2?.pelaInstalacao ? existingLocal2.webhookId : null,
   });
   return {
     channelSessionId: id,
-    phoneNumber: conta.telefone,
+    phoneNumber: account.telefone,
     displayName,
     webhookRegistrado: webhookId !== null,
   };
@@ -183,42 +165,38 @@ async function gravarConexao(
 export type InicioDaConexao =
   { tipo: "pagina"; url: string } | ({ tipo: "concluida" } & ConexaoConcluida);
 
-/**
- * Começa a conexão: devolve a página de cadastro do provedor — ou, quando o
- * perfil já tem o número, conclui na hora.
- */
 export async function iniciarConexaoUmClique(
   admin: SupabaseClient,
   ctx: ContextoDaConexao,
-  opcoes: { coexistencia: boolean; marca: string; cor: string | null },
+  options: { coexistencia: boolean; marca: string; cor: string | null },
 ): Promise<InicioDaConexao> {
-  const chave = await chaveOuRecusa();
-  const existente = await findPartnerSession(admin, ctx.organizationId);
-  recusarSeHaChavePropria(existente);
-  await conferirVagaDoPlano(admin, ctx, existente);
-  const profileId = await garantirPerfil(chave, {
+  const keyLocal2 = await keyOrRejection();
+  const existingLocal3 = await findPartnerSession(admin, ctx.organizationId);
+  rejectIfHasKeyOwn(existingLocal3);
+  await checkSlotOfPlan(admin, ctx, existingLocal3);
+  const profileId = await garantirPerfil(keyLocal2, {
     id: ctx.organizationId,
     nome: ctx.organizationNome,
-    marca: await marcaDaInstalacaoParaOProvedor(),
-    perfilGravado: existente?.profileId ?? null,
+    marca: await installationBrandForProvider(),
+    perfilGravado: existingLocal3?.profileId ?? null,
   });
-  const jaNoPerfil = await whatsappDoPerfil(chave, profileId);
-  if (jaNoPerfil) {
+  const alreadyInProfile = await whatsappDoPerfil(keyLocal2, profileId);
+  if (alreadyInProfile) {
     return {
       tipo: "concluida",
-      ...(await gravarConexao(admin, ctx, chave, profileId, jaNoPerfil, existente)),
+      ...(await saveConnection(admin, ctx, keyLocal2, profileId, alreadyInProfile, existingLocal3)),
     };
   }
-  const estado = emitirEstadoDaVolta(
+  const state = emitirEstadoDaVolta(
     { organizationId: ctx.organizationId, userId: ctx.userId, profileId },
     { segredo: ctx.segredo, agora: ctx.agora },
   );
-  const url = await urlDaPaginaDeConexao(chave, {
+  const url = await urlDaPaginaDeConexao(keyLocal2, {
     profileId,
-    redirectUrl: `${ctx.publicBase}/auth/partner-return/${estado}`,
-    coexistencia: opcoes.coexistencia,
-    marca: opcoes.marca,
-    cor: opcoes.cor,
+    redirectUrl: `${ctx.publicBase}/auth/partner-return/${state}`,
+    coexistencia: options.coexistencia,
+    marca: options.marca,
+    cor: options.cor,
     idioma: ctx.idioma,
   });
   return { tipo: "pagina", url };
@@ -228,45 +206,40 @@ export interface VoltaDaConexao {
   estado: string;
   accountId?: string;
   profileId?: string;
-  /** O código que o provedor acrescentou quando o cadastro não terminou. */
   erro?: string;
 }
 
-/**
- * Conclui a volta. O estado prova que o perfil é DESTA organização; o provedor
- * prova que a conta está naquele perfil. Os dois, ou nada é gravado.
- */
 export async function concluirConexaoUmClique(
   admin: SupabaseClient,
   ctx: ContextoDaConexao,
-  volta: VoltaDaConexao,
+  returnLocal: VoltaDaConexao,
 ): Promise<ConexaoConcluida> {
-  const estado = verificarEstadoDaVolta(volta.estado, { segredo: ctx.segredo, agora: ctx.agora });
-  if (!estado || estado.organizationId !== ctx.organizationId) {
+  const stateLocal = verificarEstadoDaVolta(returnLocal.estado, { segredo: ctx.segredo, agora: ctx.agora });
+  if (!stateLocal || stateLocal.organizationId !== ctx.organizationId) {
     throw new ErroDaConexaoUmClique(
       "This connection callback isn't valid or has expired. Connect again.",
       400,
     );
   }
-  if (volta.erro) throw new ErroDaConexaoUmClique(motivoDaVolta(volta.erro), 422);
+  if (returnLocal.erro) throw new ErroDaConexaoUmClique(motivoDaVolta(returnLocal.erro), 422);
   if (
-    !volta.accountId ||
-    !ID_DO_PROVEDOR.test(volta.accountId) ||
-    volta.profileId !== estado.profileId
+    !returnLocal.accountId ||
+    !ID_DO_PROVEDOR.test(returnLocal.accountId) ||
+    returnLocal.profileId !== stateLocal.profileId
   ) {
     throw new ErroDaConexaoUmClique(
       "This connection callback isn't valid or has expired. Connect again.",
       400,
     );
   }
-  const chave = await chaveOuRecusa();
-  const conta = await contaConectadaNoPerfil(chave, estado.profileId, volta.accountId);
-  if (!conta) {
+  const keyLocal3 = await keyOrRejection();
+  const accountLocal = await contaConectadaNoPerfil(keyLocal3, stateLocal.profileId, returnLocal.accountId);
+  if (!accountLocal) {
     throw new ErroDaConexaoUmClique(
       "The provider didn't confirm this number on the organization's profile. Connect again.",
     );
   }
-  const existente = await findPartnerSession(admin, ctx.organizationId);
-  recusarSeHaChavePropria(existente);
-  return gravarConexao(admin, ctx, chave, estado.profileId, conta, existente);
+  const existingLocal4 = await findPartnerSession(admin, ctx.organizationId);
+  rejectIfHasKeyOwn(existingLocal4);
+  return saveConnection(admin, ctx, keyLocal3, stateLocal.profileId, accountLocal, existingLocal4);
 }

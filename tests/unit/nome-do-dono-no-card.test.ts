@@ -5,7 +5,7 @@ import { nomeLegivel } from "@/lib/kanban/nome-do-dono";
 import { fundeRespostaNoCard, resolveLeadOwner } from "@/lib/kanban/owner";
 import type { Lead } from "@/lib/types/leads";
 
-const AGORA = new Date("2026-11-07T12:00:00.000Z");
+const NOW = new Date("2026-11-07T12:00:00.000Z");
 
 const lead = (over: Record<string, unknown> = {}) =>
   ({
@@ -25,16 +25,16 @@ const lead = (over: Record<string, unknown> = {}) =>
     ...over,
   }) as unknown as Parameters<typeof buildCardInput>[0];
 
-const opts = { stageName: "Negociação", ownerNames: undefined, now: AGORA };
+const opts = { stageName: "Negociação", ownerNames: undefined, now: NOW };
 
-describe("nome do responsável no card — payload vence, ausência cai no anterior", () => {
-  it("⭐ com `owner_user_name` no lead, o card mostra o nome sem o mapa do time", () => {
+describe("name of the person responsible on the card — payload expires, absence falls on the previous one", () => {
+  it("⭐ with `owner_user_name` in the lead, the card shows the name without the team map", () => {
     const card = buildCardInput(lead({ owner_user_name: "Ana Souza" }), opts);
 
     expect(card.owner).toEqual({ kind: "user", name: "Ana Souza", agentVersion: null });
   });
 
-  it("⭐ `owner_user_name` vence o mapa do time (o nome do servidor é o do quadro)", () => {
+  it("⭐ `owner_user_name` wins the team map (the server name is the name of the board)", () => {
     const card = buildCardInput(lead({ owner_user_name: "Ana Souza" }), {
       ...opts,
       ownerNames: new Map([["u-1", "Ana (nome antigo da lista)"]]),
@@ -43,7 +43,7 @@ describe("nome do responsável no card — payload vence, ausência cai no anter
     expect(card.owner.name).toBe("Ana Souza");
   });
 
-  it("⭐ `null` no payload cai no mapa do time — comportamento anterior intacto", () => {
+  it("⭐ `null` in payload falls on team map — previous behavior intact", () => {
     const card = buildCardInput(lead({ owner_user_name: null }), {
       ...opts,
       ownerNames: new Map([["u-1", "Ana Souza"]]),
@@ -52,7 +52,7 @@ describe("nome do responsável no card — payload vence, ausência cai no anter
     expect(card.owner.name).toBe("Ana Souza");
   });
 
-  it("payload antigo (campo ausente) também cai no mapa — nada regride", () => {
+  it("old payload (missing field) also falls on the map — nothing regresses", () => {
     const card = buildCardInput(lead(), {
       ...opts,
       ownerNames: new Map([["u-1", "Ana Souza"]]),
@@ -61,7 +61,7 @@ describe("nome do responsável no card — payload vence, ausência cai no anter
     expect(card.owner.name).toBe("Ana Souza");
   });
 
-  it("sem nome em lugar nenhum: `null` — o badge diz 'Responsável', nunca 'undefined'", () => {
+  it("no name anywhere: `null` — badge says 'Responsible', never 'undefined'", () => {
     const card = buildCardInput(lead({ owner_user_name: null }), opts);
 
     expect(card.owner).toEqual({ kind: "user", name: null, agentVersion: null });
@@ -69,56 +69,56 @@ describe("nome do responsável no card — payload vence, ausência cai no anter
   });
 });
 
-describe("responsável que saiu da equipe e troca de dono no cache", () => {
-  it("⭐ `owner_user_removed` vira `foraDaEquipe` no card, com o nome mantido", () => {
+describe("responsible person who left the team and changes ownership of the cache", () => {
+  it("⭐ `owner_user_removed` becomes `foraDaEquipe` on the card, with the name kept", () => {
     const card = buildCardInput(lead({ owner_user_name: "Bia", owner_user_removed: true }), opts);
 
     expect(card.owner).toEqual({ kind: "user", name: "Bia", agentVersion: null, foraDaEquipe: true });
   });
 
-  it("dono na equipe não ganha a chave `foraDaEquipe`", () => {
+  it("owner on the team does not get the key `foraDaEquipe`", () => {
     const card = buildCardInput(lead({ owner_user_name: "Ana Souza" }), opts);
 
     expect("foraDaEquipe" in card.owner).toBe(false);
   });
 
-  it("⭐ a resposta da mutação troca o dono: o nome do dono ANTERIOR sai do card", () => {
-    const noCache = lead({ owner_user_name: "Ana Souza", owner_user_removed: true }) as unknown as Lead;
-    const fundido = fundeRespostaNoCard(noCache, { owner_user_id: "u-2", updated_at: "x" } as Partial<Lead>);
+  it("⭐ the mutation response changes the owner: the name of the PREVIOUS owner leaves the card", () => {
+    const inCache = lead({ owner_user_name: "Ana Souza", owner_user_removed: true }) as unknown as Lead;
+    const merged = fundeRespostaNoCard(inCache, { owner_user_id: "u-2", updated_at: "x" } as Partial<Lead>);
 
-    expect(fundido.owner_user_id).toBe("u-2");
-    expect(fundido.owner_user_name).toBeUndefined();
-    expect(fundido.owner_user_removed).toBeUndefined();
-    // O card cai no mapa do time, que conhece o dono novo.
-    expect(resolveLeadOwner(fundido, new Map([["u-2", "Beto Lima"]])).name).toBe("Beto Lima");
+    expect(merged.owner_user_id).toBe("u-2");
+    expect(merged.owner_user_name).toBeUndefined();
+    expect(merged.owner_user_removed).toBeUndefined();
+
+    expect(resolveLeadOwner(merged, new Map([["u-2", "Beto Lima"]])).name).toBe("Beto Lima");
   });
 
-  it("a resposta sem troca de dono mantém o nome resolvido pelo quadro", () => {
-    const noCache = lead({ owner_user_name: "Ana Souza" }) as unknown as Lead;
-    const fundido = fundeRespostaNoCard(noCache, { owner_user_id: "u-1", stage_id: "e2" } as Partial<Lead>);
+  it("the answer without changing ownership keeps the name resolved by the frame", () => {
+    const inCache = lead({ owner_user_name: "Ana Souza" }) as unknown as Lead;
+    const merged = fundeRespostaNoCard(inCache, { owner_user_id: "u-1", stage_id: "e2" } as Partial<Lead>);
 
-    expect(fundido.owner_user_name).toBe("Ana Souza");
+    expect(merged.owner_user_name).toBe("Ana Souza");
   });
 });
 
-describe("nomeLegivel — o que pode virar rótulo", () => {
-  it("colapsa espaço interno e apara as pontas", () => {
+describe("legible name — what can become a label", () => {
+  it("collapses internal space and trims the ends", () => {
     expect(nomeLegivel("  Ana   Souza ")).toBe("Ana Souza");
   });
 
-  it("vazio, espaço e ausência não são nome", () => {
+  it("emptiness, space and absence are not names", () => {
     expect(nomeLegivel("")).toBeNull();
     expect(nomeLegivel("   ")).toBeNull();
     expect(nomeLegivel(null)).toBeNull();
     expect(nomeLegivel(undefined)).toBeNull();
   });
 
-  it("e-mail cru não é nome — `full_name` é campo livre e recebe e-mail no cadastro", () => {
+  it("raw email is not a name — `full_name` is a free field and receives email upon registration", () => {
     expect(nomeLegivel("ana@exemplo.com")).toBeNull();
     expect(nomeLegivel("  Ana <ana@exemplo.com>  ")).toBeNull();
   });
 
-  it("nome com acento e sobrenome composto passa inteiro", () => {
+  it("name with accent and compound surname passes in full", () => {
     expect(nomeLegivel("João da Silva")).toBe("João da Silva");
   });
 });

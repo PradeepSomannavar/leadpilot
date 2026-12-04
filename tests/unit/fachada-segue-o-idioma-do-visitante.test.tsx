@@ -25,22 +25,22 @@ vi.mock("@/lib/branding/saida", () => ({
 import { traduzir } from "@/lib/i18n/dicionario";
 
 async function fachada(): Promise<string> {
-  // O useT vem DEPOIS do resetModules, do mesmo grafo da casca: importado no topo, ele leria o contexto de OUTRA
-  // instância do IdiomaProvider e devolveria sempre o padrão — um vermelho que é do teste, não da casca.
+
+
   const { useT } = await import("@/hooks/i18n/useT");
-  /** O que um formulário do cliente faz: traduz pelo provider da casca. */
-  function Sonda() {
+
+  function Probe() {
     const t = useT();
     return <span data-sonda="1">{t("Create account")}</span>;
   }
   const { default: PublicLayout } = await import("@/app/(public)/layout");
-  const html = renderToStaticMarkup(await PublicLayout({ children: <Sonda /> }));
-  const achado = html.match(/<span data-sonda="1">([^<]*)<\/span>/);
-  if (!achado) throw new Error("a sonda não renderizou dentro da casca");
-  return achado[1] ?? "";
+  const html = renderToStaticMarkup(await PublicLayout({ children: <Probe /> }));
+  const find = html.match(/<span data-sonda="1">([^<]*)<\/span>/);
+  if (!find) throw new Error("a sonda não renderizou dentro da casca");
+  return find[1] ?? "";
 }
 
-describe("a casca das telas de acesso segue o idioma do visitante", () => {
+describe("the shell of the access screens follows the visitor's language", () => {
   beforeEach(() => {
     vi.resetModules();
     h.aceita = null;
@@ -48,19 +48,19 @@ describe("a casca das telas de acesso segue o idioma do visitante", () => {
   });
 
 
-  it("sem sessão e sem cabeçalho: o padrão, português", async () => {
+  it("no session and no header: the default, Portuguese", async () => {
     expect(await fachada()).toBe("Create account");
   });
 
-  it("com sessão, o perfil vence o navegador", async () => {
+  it("with session, the profile beats the browser", async () => {
     h.perfil = "pt-BR";
     h.aceita = "es-ES";
     expect(await fachada()).toBe("Create account");
   });
 
-  it("a casca e as páginas resolvem o idioma pela mesma função", () => {
-    for (const arquivo of ["app/(public)/layout.tsx", "app/(public)/signup/page.tsx", "app/(public)/login/page.tsx"]) {
-      expect(readFileSync(arquivo, "utf8"), arquivo).toMatch(/await idiomaDoVisitante\(/);
+  it("shell and pages resolve language by the same function", () => {
+    for (const file of ["app/(public)/layout.tsx", "app/(public)/signup/page.tsx", "app/(public)/login/page.tsx"]) {
+      expect(readFileSync(file, "utf8"), file).toMatch(/await idiomaDoVisitante\(/);
     }
   });
 });

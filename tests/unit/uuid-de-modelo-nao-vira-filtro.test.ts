@@ -4,65 +4,65 @@ import { z } from "zod";
 import { allTools } from "@/lib/mcp/tools";
 import { ehUuidDeAterro, higienizarUuidsDeAterro } from "@/lib/mcp/uuid-de-aterro";
 
-/** As sentinelas — o que um modelo escreve quando quer dizer "não sei". */
+
 const NIL = "00000000-0000-0000-0000-000000000000";
 const MAX = "ffffffff-ffff-ffff-ffff-ffffffffffff";
-/** A nil vestida de v4, que um modelo "caprichoso" produz. */
-const NIL_MASCARADA = "00000000-0000-4000-8000-000000000000";
-/** Um uuid legítimo — o controle que separa "sentinela" de "uuid qualquer". */
-const BOM = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+
+const NIL_MASKED = "00000000-0000-4000-8000-000000000000";
+
+const GOOD = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 
 type Shape = Record<string, z.ZodTypeAny>;
 
-/** O campo é um uuid? Perguntado ao schema, com controle negativo. */
-function ehCampoUuid(s: z.ZodTypeAny): boolean {
+
+function isFieldUuid(s: z.ZodTypeAny): boolean {
   return (
-    s.safeParse(BOM).success &&
+    s.safeParse(GOOD).success &&
     !s.safeParse("nao-e-uuid").success &&
     !s.safeParse("zzzzzzzz-zzzz-4zzz-8zzz-zzzzzzzzzzzz").success
   );
 }
 
-/** O campo aceita ausência? É isto que separa opcional de obrigatório. */
-function aceitaAusencia(s: z.ZodTypeAny): { sim: boolean; valor: unknown } {
+
+function acceptAbsence(s: z.ZodTypeAny): { sim: boolean; valor: unknown } {
   const r = s.safeParse(undefined);
   return { sim: r.success, valor: r.success ? r.data : undefined };
 }
 
-interface CampoUuid {
+interface FieldUuid {
   tool: string;
   campo: string;
   schema: z.ZodTypeAny;
 }
 
-function camposDeUuid(): { opcionais: CampoUuid[]; obrigatorios: CampoUuid[] } {
-  const opcionais: CampoUuid[] = [];
-  const obrigatorios: CampoUuid[] = [];
+function fieldsOfUuid(): { opcionais: FieldUuid[]; obrigatorios: FieldUuid[] } {
+  const optional: FieldUuid[] = [];
+  const mandatory: FieldUuid[] = [];
   for (const t of allTools) {
-    for (const [campo, schema] of Object.entries((t.inputSchema ?? {}) as Shape)) {
+    for (const [field, schema] of Object.entries((t.inputSchema ?? {}) as Shape)) {
       if (typeof schema?.safeParse !== "function") continue;
-      if (!ehCampoUuid(schema)) continue;
-      (aceitaAusencia(schema).sim ? opcionais : obrigatorios).push({ tool: t.name, campo, schema });
+      if (!isFieldUuid(schema)) continue;
+      (acceptAbsence(schema).sim ? optional : mandatory).push({ tool: t.name, campo: field, schema });
     }
   }
-  return { opcionais, obrigatorios };
+  return { opcionais: optional, obrigatorios: mandatory };
 }
 
-describe("o uuid que o modelo inventa não vira filtro", () => {
-  it("a varredura ENCONTRA campos — uma lista vazia passaria por vacuidade", () => {
-    const { opcionais, obrigatorios } = camposDeUuid();
-    expect(opcionais.length).toBeGreaterThanOrEqual(20);
-    expect(obrigatorios.length).toBeGreaterThanOrEqual(10);
+describe("the uuid that the model invents does not become a filter", () => {
+  it("the scan FINDS fields — an empty list would pass for emptiness", () => {
+    const { opcionais: optional, obrigatorios: mandatory } = fieldsOfUuid();
+    expect(optional.length).toBeGreaterThanOrEqual(20);
+    expect(mandatory.length).toBeGreaterThanOrEqual(10);
   });
 
-  it("TODO campo de uuid opcional colapsa a sentinela para a ausência", () => {
+  it("ALL optional uuid field collapses sentinel to absence", () => {
     const vazam: string[] = [];
-    for (const { tool, campo, schema } of camposDeUuid().opcionais) {
-      const ausente = aceitaAusencia(schema).valor;
-      for (const sentinela of [NIL, MAX, NIL_MASCARADA]) {
-        const { limpos } = higienizarUuidsDeAterro({ [campo]: schema }, { [campo]: sentinela });
-        const depois = schema.safeParse(limpos[campo]);
-        if (depois.success && depois.data !== ausente) vazam.push(`${tool}.${campo}`);
+    for (const { tool, campo: field, schema } of fieldsOfUuid().opcionais) {
+      const ausente = acceptAbsence(schema).valor;
+      for (const sentinela of [NIL, MAX, NIL_MASKED]) {
+        const { limpos: clean } = higienizarUuidsDeAterro({ [field]: schema }, { [field]: sentinela });
+        const after = schema.safeParse(clean[field]);
+        if (after.success && after.data !== ausente) vazam.push(`${tool}.${field}`);
       }
     }
 
@@ -74,45 +74,45 @@ describe("o uuid que o modelo inventa não vira filtro", () => {
     ).toEqual([]);
   });
 
-  it("campo OBRIGATÓRIO não é tocado — a recusa que ensina vale mais que o silêncio", () => {
-    const { obrigatorios } = camposDeUuid();
-    for (const { campo, schema } of obrigatorios) {
-      const { limpos, descartados } = higienizarUuidsDeAterro({ [campo]: schema }, { [campo]: NIL });
-      expect(descartados).toEqual([]);
-      expect(limpos[campo]).toBe(NIL);
+  it("MANDATORY field is not touched — the refusal that teaches is worth more than silence", () => {
+    const { obrigatorios: mandatory } = fieldsOfUuid();
+    for (const { campo: field, schema } of mandatory) {
+      const { limpos: clean, descartados: discarded } = higienizarUuidsDeAterro({ [field]: schema }, { [field]: NIL });
+      expect(discarded).toEqual([]);
+      expect(clean[field]).toBe(NIL);
     }
   });
 
-  it("uuid LEGÍTIMO atravessa intacto — a guarda não pode comer dado bom", () => {
-    // O controle positivo do predicado. Sem ele, um `ehUuidDeAterro` que
-    // devolvesse `true` para tudo faria os dois casos acima passarem.
-    for (const { campo, schema } of camposDeUuid().opcionais) {
-      const { limpos, descartados } = higienizarUuidsDeAterro({ [campo]: schema }, { [campo]: BOM });
-      expect(descartados).toEqual([]);
-      expect(limpos[campo]).toBe(BOM);
+  it("uuid LEGITIMATE crosses intact — the guard cannot eat good data", () => {
+
+
+    for (const { campo: field, schema } of fieldsOfUuid().opcionais) {
+      const { limpos: clean, descartados: discarded } = higienizarUuidsDeAterro({ [field]: schema }, { [field]: GOOD });
+      expect(discarded).toEqual([]);
+      expect(clean[field]).toBe(GOOD);
     }
   });
 });
 
 describe("ehUuidDeAterro — o predicado", () => {
-  it("reconhece as formas que o Zod deixa passar", () => {
+  it("Recognize the shapes that Zod misses", () => {
     expect(ehUuidDeAterro(NIL)).toBe(true);
     expect(ehUuidDeAterro(MAX)).toBe(true);
-    expect(ehUuidDeAterro(NIL_MASCARADA)).toBe(true);
+    expect(ehUuidDeAterro(NIL_MASKED)).toBe(true);
     expect(ehUuidDeAterro(MAX.toUpperCase())).toBe(true);
   });
 
-  it("NÃO reconhece uuid legítimo, nem id inexistente bem formado", () => {
-    // A fronteira do predicado, e ela é deliberada: "não resolve" é pergunta de
-    // negócio, respondida lá embaixo com um desfecho que ensina o modelo.
-    expect(ehUuidDeAterro(BOM)).toBe(false);
+  it("Does NOT recognize legitimate uuid, nor well-formed non-existent id", () => {
+
+
+    expect(ehUuidDeAterro(GOOD)).toBe(false);
     expect(ehUuidDeAterro("11111111-1111-4111-8111-111111111111")).toBe(false);
     expect(ehUuidDeAterro("")).toBe(false);
     expect(ehUuidDeAterro(undefined)).toBe(false);
     expect(ehUuidDeAterro(42)).toBe(false);
   });
 
-  it("o Zod REALMENTE aceita as sentinelas — é por isso que esta guarda existe", () => {
+  it("Zod REALLY accepts sentries — that's why this guard exists", () => {
     const uuid = z.string().uuid();
     expect(uuid.safeParse(NIL).success).toBe(true);
     expect(uuid.safeParse(MAX).success).toBe(true);

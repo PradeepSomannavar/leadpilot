@@ -1,6 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { nomeCurtoDaSessao } from "@/lib/channels/nome-da-sessao";
-/** Nome legado só localiza linha da própria org; nunca autoriza acesso remoto. */
 export async function loadOnboardingChannel(db: SupabaseClient, organizationId: string) {
   const { data, error } = await db.from("channel_sessions")
     .select("id, organization_id, waha_session_name, status, archived_at")

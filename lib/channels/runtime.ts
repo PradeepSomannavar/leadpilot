@@ -5,10 +5,6 @@ import { WahaChannelAdapter } from "../agent-engine/edge/channel/waha-adapter";
 
 export type RuntimeSendChannel = Pick<ChannelAdapter, "send">;
 
-/**
- * Ponte de envio pelo ledger e handler existentes. O handler resolve o provider
- * da conversa; capacidades e saúde do adapter legado não fazem parte desta porta.
- */
 export function createRuntimeSendChannel(
   pool: pg.Pool,
   config: CrmEdgeConfig,

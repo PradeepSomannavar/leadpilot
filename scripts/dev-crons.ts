@@ -1,7 +1,7 @@
-/**
- * Relógio local dos crons HTTP. Em prod o crontab da VPS chama as mesmas
- * rotas; o Next em `pnpm dev` não chama sozinho.
- */
+
+
+
+
 const INTERVAL_MS = Number(process.env.DEV_CRON_INTERVAL_MS ?? "15000");
 
 const PATHS = [

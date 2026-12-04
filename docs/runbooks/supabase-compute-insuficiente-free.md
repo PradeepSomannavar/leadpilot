@@ -1,29 +1,29 @@
-# Compute insuficiente no plano free do Supabase — projeto cai com PGRST002/522
+# Insufficient compute on Supabase's free plan — project crashes with PGRST002/522
 
-> Este runbook cobre **outra causa** da mesma aparência. Se você chegou aqui
-> procurando o caso do gateway do Supabase **reexecutando** requisições antigas
-> (rollbacks por segundo, `fn_followup_patch` em loop, `sb-request-id` repetido),
-> **este NÃO é o seu caso** — use
+> This runbook covers **another cause** of the same appearance. If you arrived here
+> looking for Supabase gateway case **reexecuting** old requests
+> (rollbacks per second, `fn_followup_patch` looped, `sb-request-id` repeated),
+> **this is NOT your case** — use
 > [`docs/runbooks/postgrest-replay-do-gateway.md`](./postgrest-replay-do-gateway.md).
-> Aquele tem o banco saudável (responde em ms a um `select 1`) e a VPS não é a
-> origem. Aqui o banco/projeto **está** indisponível por falta de compute.
+> That one has a healthy bank (responds in ms to a `select 1`) and VPS is not the
+> origin. Here the bank/project **is** unavailable due to lack of computing.
 
-## Quando usar
+## When to use
 
-- Instalação no plano **free** (compute Nano, 0,5 GB) do Supabase.
-- `/api/v1/health` reporta `supabase: down` com `reason: projeto_indisponivel`
-  (ou, antes deste conserto, `tempo_esgotado` genérico).
-- Chamadas a `/rest/v1/*` retornam **522** (Cloudflare não alcança a origem) ou
+- Installation on the **free** plan (compute Nano, 0.5 GB) from Supabase.
+- `/api/v1/health` reports `supabase: down` with `reason: projeto_indisponivel`
+(or, before this fix, generic `tempo_esgotado`).
+- Calls to `/rest/v1/*` return **522** (Cloudflare does not reach origin) or
   **503 `PGRST002`** ("Could not query the database for the schema cache.
   Retrying.").
-- Sem ninguém usando o sistema, por horas.
+- With no one using the system, for hours.
 
-## Antes de rodar — a pasta e o `psql`
+## Before running — the folder and `psql`
 
-Tudo abaixo roda **na VPS, por SSH**, de dentro da pasta da instalação, e o
-`psql` é o do contêiner: a VPS instalada pelo kit não traz cliente de Postgres
-no host. Rode este bloco uma vez na sessão e os comandos seguintes funcionam
-copiando e colando. O porquê de cada linha está em
+Everything below runs **on the VPS, via SSH**, from within the installation folder, and the
+`psql` is the one in the container: the VPS installed by the kit does not bring a client from Postgres
+on the host. Run this block once in the session and the following commands work
+copying and pasting. Why each line is in
 [`rodar-sql-na-vps.md`](./rodar-sql-na-vps.md).
 
 ```bash
@@ -35,27 +35,27 @@ psql_vps -c 'select 1'   # tem de responder 1
 
 ## Sintoma
 
-- 100% das chamadas `/rest/v1` retornam 522 por longos períodos (medido: ~6 h).
-- O app responde "Algo deu errado" em todas as telas.
-- Só volta com **Restart project** manual no painel do Supabase.
-- `psql` pelo pooler pode estar lento ou não responder — diferente do caso de
-  replay, em que o banco responde em ms (o teste é o `select 1` do bloco
-  [*Antes de rodar*](#antes-de-rodar--a-pasta-e-o-psql)).
+- 100% of `/rest/v1` calls return 522 for long periods (measured: ~6 h).
+- The app responds "Something went wrong" on all screens.
+- It only comes back with **Restart project** manual on the Supabase panel.
+- `psql` by the pooler may be slow or unresponsive — unlike the case of
+replay, in which the bank responds in ms (the test is the `select 1` of the block
+[*Before running*](#antes-de-rodar--a-pasta-e-o-psql)).
 
-## Como confirmar
+## How to confirm
 
-### 1. Painel — Infrastructure
+### 1. Dashboard — Infrastructure
 
-No painel do projeto: **Project Settings → Infrastructure** (ou
+In the project dashboard: **Project Settings → Infrastructure** (or
 **Reports → Database**). Verifique:
 
 - Compute size atual (Nano / 0,5 GB no free).
-- CPU e memória no teto por longos períodos.
-- Conexões ativas perto do limite.
+- CPU and memory through the roof for long periods.
+- Active connections close to limit.
 
-Se CPU/memória ficam saturados sem carga de usuário, é compute insuficiente.
+If CPU/memory becomes saturated without user load, it is insufficient compute.
 
-### 2. `pg_stat_activity` — quem está consumindo
+### 2. `pg_stat_activity` — who is consuming
 
 ```bash
 psql_vps -c \
@@ -66,7 +66,7 @@ psql_vps -c \
     where datname = current_database();"
 ```
 
-E quem são:
+And who are they:
 
 ```bash
 psql_vps -c \
@@ -77,10 +77,10 @@ psql_vps -c \
     order by n desc limit 20;"
 ```
 
-No caso de compute insuficiente, o número de conexões ativas é baixo e não há
-replay/loop — o problema é a capacidade, não a tempestade.
+In case of insufficient compute, the number of active connections is low and there is no
+replay/loop — the problem is the capacity, not the storm.
 
-### 3. `pg_settings` — limites do plano
+### 3. `pg_settings` — plan limits
 
 ```bash
 psql_vps -c \
@@ -90,66 +90,66 @@ psql_vps -c \
                    'effective_cache_size', 'maintenance_work_mem');"
 ```
 
-Confirme que os valores correspondem ao compute do plano free (Nano). Se o
-projeto já cresceu além disso, o compute mínimo suportado não é o do free.
+Confirm that the values correspond to the compute on the free plan (Nano). If the
+The project has already grown, and the minimum supported compute is not the free one.
 
-Os valores de referência por compute são os da doc do Supabase
+The reference values per compute are those from the Supabase doc
 ([*Compute and Disk*](https://supabase.com/docs/guides/platform/compute-and-disk),
-tabela **Database Max Connections**): é lá que se confere o número, porque ele
-muda com o plano — este runbook não os repete de memória.
+**Database Max Connections** table): this is where the number is checked, because it
+changes with the plan — this runbook does not repeat them from memory.
 
-### 4. Diferença para o replay do gateway
+### 4. Difference for gateway replay
 
-| Sinal | Compute insuficiente (este runbook) | Replay do gateway |
+| Signal | Compute insufficient (this runbook) | Gateway Replay |
 |---|---|---|
-| `psql` responde? | lento ou não | sim, em ms |
-| Rollbacks/s | normal | milhares |
-| Origem do tráfego | o próprio projeto | gateway reexecutando |
-| `sb-request-id` repetido? | não | sim |
-| Conserto estrutural | aumentar compute / Restart | hook `fn_pgrst_recusar_replay_do_gateway` |
+| `psql` respond? | slow or not | yes, in ms |
+| Rollbacks/s | normal | thousands |
+| Traffic origin | the project itself | gateway rerunning |
+| `sb-request-id` repeated? | no | yes |
+| Structural repair | increase compute / Restart | hook `fn_pgrst_recusar_replay_do_gateway` |
 
-## Recuperação
+## Recovery
 
-1. **Restart project** no painel do Supabase (Project Settings → General →
-   Restart project). É o destravamento imediato medido em produção.
-2. Depois de voltar, monitore CPU/memória. Se saturar de novo sem carga, o
-   compute do plano free (Nano, 0,5 GB) é insuficiente para o volume.
-3. **Se voltar a cair parado**, subir o compute para **Micro (1 GB)** no painel
-   de compute do Supabase é o próximo passo a testar: dá o dobro de memória à
-   introspecção do schema cache. **Não está medido que resolva:** na única
-   instalação medida (29/10), quem devolveu o serviço foi o *Restart project*.
-   Também não está medido que a Nano falhe assim em toda instalação; o plano
-   grátis continua sendo o caminho documentado de instalação.
+1. **Restart project** in the Supabase panel (Project Settings → General →
+   Restart project). It is the immediate unlocking measured in production.
+2. After returning, monitor CPU/memory. If it saturates again without load, the
+   compute on the free plan (Nano, 0.5 GB) is insufficient for the volume.
+3. **If it stops again**, increase the compute to **Micro (1 GB)** on the panel
+   Supabase's compute system is the next step to test: it gives twice as much memory to the
+   schema cache introspection. **It is not measured that it resolves:** in the only
+   measured installation (29/10), the person who returned the service was *Restart project*.
+   It is also not expected that the Nano will fail like this in every installation; the plan
+   free remains the documented installation path.
 
-   **Micro só existe em plano pago, e assinar não troca o compute.** O plano
-   grátis roda o Nano e o Micro é dos planos pagos, então este passo são dois
-   atos: assinar um plano pago e depois trocar o compute do projeto. O projeto
-   que veio do grátis pode continuar no Nano (0,5 GB) dentro do plano pago,
-   cobrado pelo preço do Micro, até você trocar. O Supabase não troca sozinho
-   porque a troca causa uma queda, em geral de menos de 2 minutos segundo a doc
+   **Micro only exists in a paid plan, and subscribing does not change the compute.** The plan
+   free runs the Nano and the Micro is from the paid plans, so this step is two
+   atos: sign up for a paid plan and then change the project's compute. The project
+   that came from free can continue on Nano (0.5 GB) within the paid plan,
+   charged at the Micro price, until you switch. Supabase does not change on its own
+   because the change causes a drop, generally less than 2 minutes according to the doc
    ([*Compute and Disk*](https://supabase.com/docs/guides/platform/compute-and-disk)).
 
-   O plano e os US$ 10/mês em créditos de compute são da organização, não de
-   cada projeto: o crédito cobre um projeto no Micro, e cada projeto a mais soma
-   o compute dele. **Exemplo lido na doc oficial em 05/11/2026**, não orçamento:
-   Pro US$ 25/mês + Micro ~US$ 10/mês − US$ 10 de crédito ≈ **US$ 25/mês** com
-   um projeto; com dois projetos no Micro, ≈ **US$ 35/mês**. Preço e crédito
-   mudam; confira os valores e o que o crédito cobre em
-   <https://supabase.com/docs/guides/platform/manage-your-usage/compute> antes de
-   trocar o compute.
-4. Se o projeto estava pausado por inatividade (free pausa após 1 semana), use
-   **Restore project** em vez de Restart.
+   The plan and $10/month in compute credits belong to the organization, not
+   each project: the credit covers one project in Micro, and each additional project adds up
+   his compute. **Example read in the official doc on 11/05/2026**, not budget:
+   Pro $25/month + Micro ~$10/month − $10 credit ≈ **$25/month** with
+   a project; with two projects on Micro, ≈ **US$35/month**. Price and credit
+   change; check the values and what the credit covers in
+   <https://supabase.com/docs/guides/platform/manage-your-usage/compute> before
+   change the compute.
+4. If the project was paused due to inactivity (free pause after 1 week), use
+   **Restore project** instead of Restart.
 
-## O que NÃO fazer
+## What NOT to do
 
-- Não confunda com o replay do gateway: instalar o hook de replay não resolve
-  falta de compute.
-- Não rode `VACUUM FULL` nem migrações pesadas durante a saturação — piora.
-- Não aumente o pool de conexões do app: não cria CPU que não existe.
+- Don't confuse it with the gateway replay: installing the replay hook doesn't solve it
+  lack of computing.
+- Don't run `VACUUM FULL` or heavy migrations during saturation — it gets worse.
+- Do not increase the app's connection pool: do not create a CPU that does not exist.
 
-## Referências
+## References
 
 - [`docs/runbooks/postgrest-replay-do-gateway.md`](./postgrest-replay-do-gateway.md) —
-  o outro caso, com mecanismo diferente.
+  the other case, with a different mechanism.
 - [`docs/runbooks/custo-e-cota-do-supabase.md`](./custo-e-cota-do-supabase.md) —
-  cotas de egress/espaço no free.
+egress/space quotas in free.

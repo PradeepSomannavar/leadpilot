@@ -1,170 +1,170 @@
-# Prova em tela do lote 10 da triagem — 15/set/2026
+# On-screen test of batch 10 of the sorting — 15/Sep/2026
 
-PRs #882 e #883 de @webtecnica (issues #878 e #879), na integração
-`integracao/triagem-15set-l10`, testada no SHA **`ca13073ea`** (worktree limpo; esta
-pasta é a única coisa nova). Controle na `origin/main` **`a0c88136a`**, num worktree
-detached próprio, removido ao fim.
+PRs #882 and #883 from @webtecnica (issues #878 and #879), in the integration
+`integracao/triagem-15set-l10`, tested on SHA **`ca13073ea`** (clean worktree; this
+folder is the only new thing). Control at `origin/main` **`a0c88136a`**, in a worktree
+detached itself, removed at the end.
 
-**Ambiente, o mais perto possível de uma VPS recém-instalada:**
+**Environment, as close as possible to a newly installed VPS:**
 
-- Supabase local em **Postgres 17.6**, projeto próprio `qa-l10` (portas 6032x), CLI
-  2.95.4 (o CI pina 2.117.0). Banco montado **só pelo `supabase/baseline.sql`**
-  (`ON_ERROR_STOP=1`, exit 0), sem as migrations. PostgREST e Realtime reiniciados
-  depois do baseline. As duas funções da migration 0260 existem, `security definer`,
-  com EXECUTE só para `authenticated`, `service_role` e `postgres`.
-- Chave de cifra semeada em `private.app_secrets`, como `ensure_encryption_key` do kit.
-- Dona criada por `scripts/bootstrap-owner.ts`; onboarding concluído **pela tela**,
-  pulando o opcional. **Sem Google, sem IA, sem Resend.**
-- `next build` com um `.env.e2e` escrito à mão para este stack (**exit 0**, 112 s) +
-  `next start` na 3041. A `main` foi buildada do mesmo jeito (**exit 0**, 132 s) e
-  servida na 3042 contra o MESMO banco — ela não chama as funções novas, então o banco
-  com o apêndice da 0260 não muda o caminho dela.
-- Chromium do Playwright com `timezoneId: America/Sao_Paulo`, `locale: pt-BR`,
-  `--lang=pt-BR`, 1440×900, tema claro. Os scripts recusavam rodar se o `.env.e2e`
-  não apontasse para `127.0.0.1:60321`. Medidas por ferramenta (contagem de
-  `data-testid`, `aria-label`, corpo do GET, `getBoundingClientRect`), nunca a olho.
-- Hoje é terça, 15/set. Dias usados: **quinta 17** (folga), **sexta 18** (controle),
-  **segunda 21** (evento do Google).
+- Supabase local on **Postgres 17.6**, own project `qa-l10` (ports 6032x), CLI
+  2.95.4 (CI pages 2.117.0). Bench assembled **only by `supabase/baseline.sql`**
+  (`ON_ERROR_STOP=1`, exit 0), without migrations. PostgREST and Realtime restarted
+  after baseline. The two functions of migration 0260 exist, `security definer`,
+  with EXECUTE only for `authenticated`, `service_role` and `postgres`.
+- Cipher key seeded to `private.app_secrets`, like `ensure_encryption_key` from the kit.
+- Owner created by `scripts/bootstrap-owner.ts`; onboarding completed **on screen**,
+  skipping the optional. **No Google, no AI, no Resend.**
+- `next build` with a handwritten `.env.e2e` for this stack (**exit 0**, 112 s) +
+  `next start` on 3041. `main` was built the same way (**exit 0**, 132 s) and
+  served in 3042 against the SAME bank — it doesn't call new functions, so the bank
+  with the 0260 appendix it doesn't change its path.
+- Chromium from Playwright with `timezoneId: America/Sao_Paulo`, `locale: pt-BR`,
+  `--lang=pt-BR`, 1440×900, clear theme. The scripts refused to run if `.env.e2e`
+  do not point to `127.0.0.1:60321`. Measurements per tool (count of
+  `data-testid`, `aria-label`, GET body, `getBoundingClientRect`), I never look at it.
+- Today is Tuesday, September 15th. Days used: **Thursday 17** (off), **Friday 18** (control),
+  **Monday 21** (Google event).
 
-## Preparo pela tela
+## Screen preparation
 
-- `00-jornada-ate-23h.png` — Equipe › Atendimento › Editar horário de Dono: segunda a
-  sexta, 08:00–23:00, `America/Sao_Paulo`. **Declarado:** o script de preparo rodou
-  duas vezes por engano e a segunda passada acrescentou cinco janelas "Seg 08:00–18:00"
-  (é o que a tabela ao fundo ainda mostra). Elas foram removidas pela lixeira do
-  próprio diálogo antes desta captura; o `PATCH` devolveu `200` e o banco ficou com as
-  cinco janelas de 08:00–23:00 e nada mais.
-- Configurações › Agenda › Novo tipo: "Sessão de 30 minutos", 30 min, quem atende Dono
-  (`201`). Com 30 minutos, a noite tem 21:00, 21:30, 22:00 e 22:30.
-- `882-01-folga-quinta-17-o-dia-todo.png` — Dias sem atendimento › 17/09 › "folga" ›
-  Fechar este dia: `201`, banco `2026-09-17`, `0..1440`, `is_unavailable = true`, na
-  agenda da dona.
-- `883-01-convite-atendente-link-na-tela.png` — Equipe › Convidar membros, papel
-  `agent`: `201`, e sem Resend a tela mostra o link copiável. O link foi aberto num
-  navegador sem sessão › "Ainda não tenho conta" › Criar conta › e-mail de confirmação
-  lido na caixa local do Supabase › link › a Atendente cai no Inbox. Banco:
-  `atendente.l10@qa.local` com `role = agent` na mesma organização. **Nenhum passo por
-  script ou SQL.**
-- `883-preparo-google-do-dono.sql` — o SQL que simula o Google da dona (não há Google
-  real): uma `calendar_connections` `healthy` com `last_sync_at = now()`, uma
-  `calendar_connection_calendars` que conta para conflito com cobertura de 01/09 a
-  31/12, e um `calendar_external_events` `confirmed`/`opaque` de **segunda 21, 10:00–11:00**
-  com o título sensível "Cardiologista particular - exame de esforco". Antes de cada
-  rodada, `last_sync_at` das duas tabelas foi renovado para `now()`, porque
-  `fn_google_coverage` marca cobertura parcial depois de 30 minutos. Nas rodadas o GET
-  devolveu `google_cobertura_parcial: false`, `fontes_defasadas: []`,
+- `00-jornada-ate-23h.png` — Team › Service › Edit Owner hours: Monday to
+  Friday, 08:00–23:00, `America/Sao_Paulo`. **Declared:** the staging script ran
+  twice by mistake and the second pass added five "Mon 08:00–18:00" windows
+  (this is what the table at the bottom still shows). They were removed by the trash can.
+  own dialogue before this capture; `PATCH` returned `200` and the bank kept the
+  five windows from 08:00–23:00 and nothing else.
+- Settings › Agenda › New type: "30 minute session", 30 min, who answers Owner
+  (`201`). With 30 minutes, the night has 9:00 pm, 9:30 pm, 10:00 pm and 10:30 pm.
+- `882-01-folga-quinta-17-o-dia-todo.png` — Days without service › 17/09 › "off" ›
+  Close this day: `201`, bank `2026-09-17`, `0..1440`, `is_unavailable = true`, on
+  owner's schedule.
+- `883-01-convite-atendente-link-na-tela.png` — Team › Invite members, role
+  `agent`: `201`, and without Resend the screen shows the copyable link. The link was opened in a
+  browser without session › "I don't have an account yet" › Create account › confirmation email
+  read in Supabase's local box › link › the Attendant goes to Inbox. Bank:
+  `atendente.l10@qa.local` with `role = agent` in the same organization. **No steps
+  script or SQL.**
+- `883-preparo-google-do-dono.sql` — the SQL that simulates the owner's Google (there is no Google
+  real): one `calendar_connections` `healthy` with `last_sync_at = now()`, one
+  `calendar_connection_calendars` which counts for conflict with coverage from 09/01 to
+12/31, and a `calendar_external_events` `confirmed`/`opaque` on **Monday 21, 10:00–11:00**
+  with the sensitive title "Private cardiologist - exercise test". Before each
+  round, `last_sync_at` of the two tables was renewed to `now()`, because
+  `fn_google_coverage` marks partial coverage after 30 minutes. In rounds the GET
+  returned `google_cobertura_parcial: false`, `fontes_defasadas: []`,
   `agenda_externa_nunca_lida: false`.
 
-## #882 — dia de folga não oferece horário à noite
+## #882 — day off does not offer evening hours
 
-- `882-02-quinta-17-folga-sem-horario.png` — Agenda › Novo agendamento › Sessão de 30
-  minutos › quinta 17: `data-disponivel="false"`, lista de horários com **0** botões,
-  "Nenhum horário publicado neste dia." e o campo "Outro horário" já aberto (o encaixe
-  da equipe continua existindo, por desenho). No GET do mês, **0** horários caem no dia
-  17 local.
-- `882-03-sexta-18-controle-oferece-21h.png` — sexta 18, no mesmo painel: 30 horários,
-  de 08:00 a 22:30, e o botão 21:00 existe (GET: `21:00` = `2026-09-19T00:00Z`, já no
-  dia UTC seguinte).
-- **O painel de dia não discrimina o conserto.** A mesma jornada na `main` dá a mesma
-  tela: `main-882-02-quinta-17-folga-sem-horario.png` (0 horários na quinta) e
-  `main-882-03-sexta-18-controle-oferece-21h.png` (30 na sexta). A causa é medida no
-  GET: o painel pede o mês a partir de AGORA (`de=2026-09-15T11:04Z`), e a busca pela
-  data UTC de `de` já alcança a exceção do dia 17. O defeito só aparece quando a janela
-  começa **depois** de 00:00Z do dia seguinte ao bloqueado.
-- **O caso que discrimina, pela tela:** a dona abre o painel **às 21:05 do próprio dia
-  de folga** (relógio do navegador em 17/09 21:05 −03:00; o do servidor segue o real,
-  e os horários da noite do dia 17 estão no futuro para os dois). O GET sai com
+- `882-02-quinta-17-folga-sem-horario.png` — Agenda › New schedule › Session of 30
+  minutes › Thursday 17: `data-disponivel="false"`, list of times with **0** buttons,
+  "No schedule published for this day." and the "Other time" field already open (the
+  of the team continues to exist, by design). In the GET of the month, **0** times fall in the day
+  17 location.
+- `882-03-sexta-18-controle-oferece-21h.png` — Friday 18th, on the same panel: 30 times,
+  from 08:00 to 22:30, and the 21:00 button exists (GET: `21:00` = `2026-09-19T00:00Z`, already in
+  next UTC day).
+- **The day panel does not specify the repair.** The same journey on `main` gives the same
+  screen: `main-882-02-quinta-17-folga-sem-horario.png` (0 times on Thursday) and
+  `main-882-03-sexta-18-controle-oferece-21h.png` (30 on Friday). The cause is measured in the
+  GET: the panel asks for the month from NOW (`de=2026-09-15T11:04Z`), and the search for
+  UTC date of `de` already reaches the exception of the 17th. The defect only appears when the window
+  starts **after** 00:00Z the day after the block.
+- **The case that discriminates, on the screen:** the owner opens the panel **at 9:05 pm on the same day
+  off** (browser clock on 17/09 21:05 −03:00; the server's clock follows the real one,
+  and the evening times of the 17th are in the future for both of them). GET comes out with
   `de=2026-09-18T00:05Z`.
-  - `main-882-04-quinta-17-folga-aberto-as-2105.png` — na `main`, a quinta 17 aparece
-    como dia com vaga: **21:30, 22:00 e 22:30** oferecidos, num dia inteiro fechado.
-    É o defeito do #878.
-  - `882-04-lote-quinta-17-folga-aberto-as-2105.png` — no lote, a mesma quinta: **0**
-    horários, "Nenhum horário publicado neste dia.". Sexta 18 continua com 30 e com
-    21:00, nas duas árvores.
+  - `main-882-04-quinta-17-folga-aberto-as-2105.png` — in `main`, the fifth 17 appears
+    as a day with vacancy: **21:30, 22:00 and 22:30** offered, on a full closed day.
+    It is the defect of #878.
+  - `882-04-lote-quinta-17-folga-aberto-as-2105.png` — in the lot, the same farm: **0**
+    schedules, "No schedules published this day.". Friday the 18th continues with 30 and with
+    21:00, in both trees.
 
-## #883 — a Atendente enxerga a ocupação do Google da dona
+## #883 — the Attendant sees the owner's occupation of Google
 
-- `883-02-atendente-segunda-21-sem-10h.png` — logada como Atendente, Novo agendamento ›
-  Sessão de 30 minutos (tipo cuja responsável é a dona) › segunda 21: 28 horários;
-  entre 09:00 e 11:30 aparecem 09:00, 09:30, 11:00 e 11:30 — **10:00 e 10:30 não**
-  (contagem 0 dos dois `data-testid`). O GET do mês confirma: nada entre 10:00 e 11:00.
-- `883-02-atendente-encaixe-1015-recusado.png` — "Outro horário" › 10:15 › Usar ›
-  Confirmar: `POST` com `starts_at 2026-09-21T13:15:00.000Z` → **`422
-  agenda_horario_indisponivel`**. Acima do Confirmar: "Este horário já está ocupado na
-  agenda de quem atende — por outro compromisso ou pelo Google Agenda." A recusa ocupa
-  777–831 px e o Confirmar 843–875, dentro do painel (876). "Marcado." não aparece. A
-  frase **não** cita o título (busca por "cardiolog"/"esfor" na recusa e na página
-  inteira: falso).
-- `883-03-dona-segunda-21-sem-10h.png` e `883-03-dona-encaixe-1015-recusado.png` —
-  logada como dona, a mesma resposta: 10:00 e 10:30 fora da lista, encaixe 10:15 com o
-  mesmo `422` e a mesma frase.
-- **Controle na `main`**, logada como Atendente:
-  - `main-883-atendente-segunda-21-oferece-10h.png` — segunda 21 oferece **10:00 e
-    10:30** (GET: `10:00` = `13:00Z`, `10:30` = `13:30Z`), por cima do evento da dona.
-  - `main-883-atendente-encaixe-1015-marcado.png` — o encaixe 10:15 é **aceito**:
-    `201`, "Marcado.", e o banco ganha `21/09 10:15–10:45`, criado pela Atendente, na
-    agenda da dona, em cima do compromisso pessoal dela. É o defeito do #879.
+- `883-02-atendente-segunda-21-sem-10h.png` — logged in as Attendant, New appointment ›
+  30-minute session (type where the owner is responsible) › Monday 21: 28 times;
+  between 09:00 and 11:30 09:00, 09:30, 11:00 and 11:30 appear — **10:00 and 10:30 do not appear**
+  (count 0 of the two `data-testid`). The GET of the month confirms: nothing between 10:00 and 11:00.
+- `883-02-atendente-encaixe-1015-recusado.png` — "Other time" › 10:15 › Use ›
+  Confirmar: `POST` with `starts_at 2026-09-21T13:15:00.000Z` → **`422
+  agenda_horario_indisponivel`**. Above Confirm: "This time slot is already occupied at
+  attendant's diary — through another appointment or through Google Agenda." Refusal occupies
+  777–831 px and Confirm 843–875, inside the panel (876). "Marked." does not appear. A
+  phrase **does not** cite the title (search for "cardiolog"/"esfor" in the refusal and on the page
+  entire suite: false).
+- `883-03-dona-segunda-21-sem-10h.png` and `883-03-dona-encaixe-1015-recusado.png` —
+  logged in as owner, the same response: 10:00 and 10:30 off the list, fit 10:15 with the
+  same `422` and the same sentence.
+- **Control at `main`**, logged in as Attendant:
+  - `main-883-atendente-segunda-21-oferece-10h.png` — Monday 21st offers **10:00 and
+    10:30** (GET: `10:00` = `13:00Z`, `10:30` = `13:30Z`), above the owner's event.
+  - `main-883-atendente-encaixe-1015-marcado.png` — the 10:15 slot is **accepted**:
+    `201`, "Marked.", and the bank wins `21/09 10:15–10:45`, created by the Attendant, in the
+    owner's schedule, on top of her personal commitment. It is the defect of #879.
 
-## Privacidade (issue #892) — só medido, nada consertado
+## Privacy (issue #892) — only measured, nothing fixed
 
-- `892-01-atendente-semana-20-26.png` — Agenda como Atendente, semana 20–26: **0**
-  ocorrências de "Ocupado", e o título do evento não está nem no texto nem no HTML da
-  página (incluindo atributos e payload do servidor). O mesmo nas visões Dia e Mês. O
-  `GET /api/v1/agenda/agendamentos` da semana devolve **0** itens para ela.
-- `892-02-dona-semana-20-26.png` — como dona: **1** bloco "Ocupado 10:00" na segunda
-  21, sem título no texto nem no HTML; o GET devolve 1 item com `titulo: "Ocupado"`.
-- `892-03-atendente-grade-segunda-21-10h.png` e `892-04-dona-grade-segunda-21-10h.png`
-  — a grade "Horários livres de" na segunda 21: os blocos 10:00 e 10:30 estão travados
-  para as duas, mas o motivo difere. Dona: "já há um compromisso neste horário".
-  Atendente: **"fora dos horários que você publicou"** — frase errada duas vezes: a
-  jornada não é dela, e 10:00 está dentro da jornada publicada.
-- **Diagnóstico por API, não prova de tela:** com a chave anon e o token de sessão da
-  Atendente (os dois vivem no navegador dela), `GET /rest/v1/calendar_external_events`
-  e `GET /rest/v1/calendar_selected_external_events` devolvem o **título**
-  "Cardiologista particular - exame de esforco". `calendar_connections` devolve `[]`.
-  A RPC nova `fn_agenda_ocupacao_google_do_dono` devolve só início, fim,
-  `transparency`, `status` e `connection_status`; chamada só com a chave anon, `42501
-  permission denied`. Ou seja: a tela não vaza o título, a REST vaza — para qualquer
-  membro da organização.
+- `892-01-atendente-semana-20-26.png` — Schedule as Attendant, week 20–26: **0**
+  occurrences of "Busy", and the event title is neither in the text nor in the HTML of the
+  page (including attributes and server payload). The same in Day and Month views. O
+  `GET /api/v1/agenda/agendamentos` of the week returns **0** items to her.
+- `892-02-dona-semana-20-26.png` — as owner: **1** "Busy 10:00" block on Monday
+  21, without title in the text or HTML; GET returns 1 item with `titulo: "Ocupado"`.
+- `892-03-atendente-grade-segunda-21-10h.png` and `892-04-dona-grade-segunda-21-10h.png`
+  — the "Times free from" grid on Monday 21st: the 10:00 and 10:30 blocks are locked
+  for both, but the reason differs. Owner: "there is already an appointment at this time".
+  Atendente: **"outside the times you published"** — wrong sentence twice: a
+  journey is not hers, and 10:00 is within the published journey.
+- **Diagnosis via API, not screen proof:** with anon key and session token
+  Attendant (they both live in her browser), `GET /rest/v1/calendar_external_events`
+  and `GET /rest/v1/calendar_selected_external_events` return the **title**
+  "Private cardiologist - exercise test". `calendar_connections` returns `[]`.
+  The new RPC `fn_agenda_ocupacao_google_do_dono` returns only start, end,
+  `transparency`, `status` and `connection_status`; call only with the anon key, `42501
+  permission denied`. In other words: the screen does not leak the title, the REST leaks it — for any
+  member of the organization.
 
-## Regressão rápida
+## Quick regression
 
-- `regr-01-dona-encaixe-1115-marcado.png` — como dona, "Outro horário" › 11:15 na
-  segunda 21 (livre): `201`, "Marcado.", "com Dono"; banco `21/09 11:15–11:45`,
-  `confirmed`, `created_by_kind = user`, `source = ui`, na agenda da dona.
-- `regr-02-admin-meta-carrega.png` — `/admin/meta` como platform admin: `200` em
-  1649 ms, "API Oficial da Meta desta instalação", "Nunca configurado por aqui.",
-  nenhuma resposta 5xx. **Aberta digitando a URL** (a porta pelo menu foi provada no
-  lote 8).
+- `regr-01-dona-encaixe-1115-marcado.png` — as owner, "Another time" › 11:15 on
+  Monday 21st (free): `201`, "Marked.", "with Owner"; bank `21/09 11:15–11:45`,
+  `confirmed`, `created_by_kind = user`, `source = ui`, in the owner's diary.
+- `regr-02-admin-meta-carrega.png` — `/admin/meta` as platform admin: `200` in
+  1649 ms, "Official Meta API for this installation", "Never configured here.",
+  no response 5xx. **Open by typing the URL** (the port via the menu was tested on the
+  lot 8).
 
-## Defeitos achados — nenhum no código do lote
+## Defects found — none in batch code
 
-1. **A Atendente abre "Novo agendamento" e a tela diz que ela não tem permissão, e que
-   o compromisso é com "Você".** `GET /api/v1/team` responde `403` para o papel
-   `agent`; a lista de pessoas da Agenda fica vazia e o painel cai no reserva
-   `{ nome: "Você" }` (`app/app/agenda/_client.tsx:670-671`). O toast "Você não tem
-   permissão para esta ação." aparece ao abrir a Agenda. A marcação vai para a agenda
-   da dona (a rota resolve o dono pelo tipo) — só a tela mente sobre com quem. Igual
-   na `main`. Visível em `883-02-atendente-segunda-21-sem-10h.png` e
+1. **The Attendant opens "New appointment" and the screen says that she does not have permission, and that
+   the commitment is to "You".** `GET /api/v1/team` responds `403` to the role
+   `agent`; the list of people in the Agenda is empty and the panel drops to the reserve
+   `{ nome: "Você" }` (`app/app/agenda/_client.tsx:670-671`). The toast "You don't have
+   permission for this action." appears when opening the Calendar. The appointment goes to the calendar
+   of the owner (the route resolves the owner by type) — only the screen lies about who with. Equal
+   at `main`. Visible in `883-02-atendente-segunda-21-sem-10h.png` and
    `main-883-atendente-segunda-21-oferece-10h.png`.
-2. **A grade da Atendente não desenha a ocupação do Google da dona, e explica o bloco
+2. **The Attendant's grid does not show the occupation of the owner's Google, and explains the block
    travado com a frase errada** (item acima, `892-03-atendente-grade-segunda-21-10h.png`).
-   É a mesma causa do #879 em dois leitores que o lote não tocou: a semente de
+It is the same cause of #879 in two readers that the batch did not touch: the seed of
    `app/app/agenda/page.tsx` e `GET /api/v1/agenda/agendamentos`
-   (`app/api/v1/agenda/agendamentos/route.ts`) ainda chegam aos eventos pelo embed
-   `calendar_connections!inner`, que a RLS esconde de `agent`. Consertar é decidir o
-   que a Atendente pode ver da agenda pessoal da dona — a pergunta do #892 —, então
-   fica reportado, não consertado. A frase na `main` **não foi medida** (lá o 10:00
-   estava livre para ela).
-3. **Copy imprecisa num dia fechado:** a quinta de folga diz "Nenhum horário publicado
-   neste dia." — a dona publicou; ela fechou o dia. Anterior ao lote.
+(`app/api/v1/agenda/agendamentos/route.ts`) still reach events via embed
+`calendar_connections!inner`, which RLS hides from `agent`. Fixing is deciding what
+that the Attendant can see from the owner's personal agenda — #892's question —, then
+It gets reported, not fixed. The sentence in `main` **was not measured** (there at 10:00
+was free for her).
+3. **Inaccurate copy on a closed day:** Thursday off says "No schedule published
+on this day." — the owner published; she closed the day. Previous to the lot.
 
-## O que estas imagens NÃO provam
+## What these images DO NOT prove
 
-- Google Agenda real (OAuth, sincronização, evento vindo do Google): a ocupação foi
-  semeada por SQL.
-- O caminho do agente de IA (ferramenta MCP) e a validação de escrita para quem não é
-  pessoa, onde o #878 também morava: só a tela da equipe foi exercitada.
+- Google Real schedule (OAuth, synchronization, event coming from Google): occupancy was
+seeded by SQL.
+- The AI agent path (MCP tool) and write validation for those who are not
+person, where #878 also lived: only the team screen was exercised.
 - Gerente (`manager`), `viewer`, 400 px e tema escuro.
-- A caixa de e-mail local renderiza `__APP_NAME__` no corpo da confirmação — é
-  o template cru do Supabase local; o kit da VPS não foi exercitado aqui.
+- The local mailbox renders `__APP_NAME__` in the confirmation body — this is
+the raw Supabase local template; the VPS kit was not used here.

@@ -9,15 +9,15 @@ import {
 } from "./maquina-de-estados";
 import { STATUS_DA_CAMPANHA, type StatusDaCampanha } from "./tipos";
 
-describe("máquina de estados da campanha", () => {
-  it("cobre TODOS os estados do vocabulário — estado sem linha na tabela explodiria em produção", () => {
+describe("campaign state machine", () => {
+  it("covers ALL vocabulary states: a missing transition-table row would crash production", () => {
     for (const status of STATUS_DA_CAMPANHA) {
       expect(() => destinosDe(status)).not.toThrow();
     }
   });
 
-  it("aceita as transições da Spec 12 §7.3", () => {
-    const validas: Array<[StatusDaCampanha, StatusDaCampanha]> = [
+  it("accepts Spec 12 §7.3 transitions", () => {
+    const valid: Array<[StatusDaCampanha, StatusDaCampanha]> = [
       ["draft", "preparing"],
       ["preparing", "ready"],
       ["preparing", "failed"],
@@ -36,49 +36,49 @@ describe("máquina de estados da campanha", () => {
       ["paused", "cancelled"],
       ["failed", "draft"],
     ];
-    for (const [de, para] of validas) {
-      expect(podeTransitar(de, para), `${de} -> ${para}`).toEqual({ pode: true });
+    for (const [from, to] of valid) {
+      expect(podeTransitar(from, to), `${from} -> ${to}`).toEqual({ pode: true });
     }
   });
 
-  it("recusa o que a spec não lista — e a recusa diz os dois estados", () => {
-    const proibidas: Array<[StatusDaCampanha, StatusDaCampanha]> = [
-      ["draft", "running"], // pular a preparação é enviar sem snapshot
+  it("rejects unlisted transitions and names both states", () => {
+    const forbidden: Array<[StatusDaCampanha, StatusDaCampanha]> = [
+      ["draft", "running"],
       ["draft", "completed"],
       ["ready", "completed"],
-      ["completed", "running"], // ressuscitar campanha concluída
-      ["cancelled", "running"], // cancelamento é irreversível
+      ["completed", "running"],
+      ["cancelled", "running"],
       ["cancelled", "draft"],
       ["paused", "completed"],
       ["running", "ready"],
-      ["failed", "running"], // não retoma execução parcial em silêncio
+      ["failed", "running"],
     ];
-    for (const [de, para] of proibidas) {
-      const r = podeTransitar(de, para);
-      expect(r.pode, `${de} -> ${para}`).toBe(false);
-      if (!r.pode) expect(r.motivo).toContain(para);
+    for (const [from, to] of forbidden) {
+      const r = podeTransitar(from, to);
+      expect(r.pode, `${from} -> ${to}`).toBe(false);
+      if (!r.pode) expect(r.motivo).toContain(to);
     }
   });
 
-  it("transição para o MESMO estado não é avanço (clique duplo não vira progresso)", () => {
+  it("SAME-state transitions are not progress: double clicks do not advance", () => {
     const r = podeTransitar("running", "running");
     expect(r.pode).toBe(false);
     if (!r.pode) expect(r.motivo).toContain("The campaign is already in \"");
   });
 
-  it("os terminais são exatamente completed e cancelled", () => {
-    const terminais = STATUS_DA_CAMPANHA.filter((s) => ehTerminal(s));
-    expect(terminais).toEqual(["completed", "cancelled"]);
+  it("terminal states are exactly completed and cancelled", () => {
+    const terminal = STATUS_DA_CAMPANHA.filter((s) => ehTerminal(s));
+    expect(terminal).toEqual(["completed", "cancelled"]);
   });
 
-  it("só o rascunho é editável — editar depois do snapshot mudaria mensagem já preparada", () => {
+  it("only drafts are editable: post-snapshot edits would change prepared messages", () => {
     expect(ehEditavel("draft")).toBe(true);
     for (const status of STATUS_DA_CAMPANHA.filter((s) => s !== "draft")) {
       expect(ehEditavel(status), status).toBe(false);
     }
   });
 
-  it("reconhece valor legado do banco como desconhecido em vez de tratá-lo como válido", () => {
+  it("treats legacy database values as unknown, not valid", () => {
     expect(ehStatusDaCampanha("running")).toBe(true);
     expect(ehStatusDaCampanha("done")).toBe(false);
     expect(ehStatusDaCampanha("")).toBe(false);

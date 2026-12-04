@@ -26,7 +26,7 @@ vi.mock("@/lib/ai/rag/version", () => ({
 }));
 vi.mock("@/lib/legal/perfil-do-pais", () => ({ perfilDaOrganizacao: deps.perfil }));
 vi.mock("@/lib/ai/anonymize", () => ({
-  anonymize: (texto: string) => ({ anonymized: texto, hits: [] }),
+  anonymize: (text: string) => ({ anonymized: text, hits: [] }),
   detectResidualPii: () => null,
   padroesDaIngestao: () => ({}),
 }));
@@ -34,38 +34,38 @@ vi.mock("@/lib/ai/anonymize", () => ({
 import { ingestConversationsBatch } from "@/lib/ai/rag/ingest/conversations";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const AGENTE = "22222222-2222-4222-8222-222222222222";
+const AGENT = "22222222-2222-4222-8222-222222222222";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-const horasAtras = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000).toISOString();
+const hoursBehind = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000).toISOString();
 
-function criarBancoFalso(conversas: Linha[], mensagens: Linha[]) {
-  const estado = {
-    conversas: conversas.map((c) => ({ ...c })),
-    chunks: [] as Linha[],
+function createDatabaseFalse(conversations: Row[], messages: Row[]) {
+  const state = {
+    conversas: conversations.map((c) => ({ ...c })),
+    chunks: [] as Row[],
   };
 
-  const avaliarTermo = (linha: Linha, termo: string): boolean => {
-    const m = /^([a-z_]+)\.([a-z]+)\.(.+)$/.exec(termo.trim());
-    if (!m) throw new Error(`termo nao suportado no banco falso: ${termo}`);
-    const [, col = "", op = "", valor = ""] = m;
-    const v = linha[col];
-    if (op === "gt") return v != null && String(v) > valor;
-    if (op === "lt") return v != null && String(v) < valor;
+  const evaluateTerm = (row: Row, term: string): boolean => {
+    const m = /^([a-z_]+)\.([a-z]+)\.(.+)$/.exec(term.trim());
+    if (!m) throw new Error(`termo nao suportado no banco falso: ${term}`);
+    const [, col = "", op = "", value = ""] = m;
+    const v = row[col];
+    if (op === "gt") return v != null && String(v) > value;
+    if (op === "lt") return v != null && String(v) < value;
     throw new Error(`op nao suportada no banco falso: ${op}`);
   };
 
-  type Pred = (l: Linha) => boolean;
+  type Pred = (l: Row) => boolean;
 
-  class Cadeia {
+  class Chain {
     ops: Pred[] = [];
-    payload: Linha | null = null;
+    payload: Row | null = null;
     limite: number | null = null;
     private tabela: string;
 
-    constructor(tabela: string) {
-      this.tabela = tabela;
+    constructor(table: string) {
+      this.tabela = table;
     }
 
     eq(col: string, val: unknown) {
@@ -87,7 +87,7 @@ function criarBancoFalso(conversas: Linha[], mensagens: Linha[]) {
     }
     or(expr: string) {
       const termos = expr.split(",");
-      this.ops.push((l) => termos.some((t) => avaliarTermo(l, t)));
+      this.ops.push((l) => termos.some((t) => evaluateTerm(l, t)));
       return this;
     }
     order() {
@@ -100,26 +100,26 @@ function criarBancoFalso(conversas: Linha[], mensagens: Linha[]) {
     select() {
       return this;
     }
-    update(payload: Linha) {
+    update(payload: Row) {
       this.payload = payload;
       return this;
     }
-    private linhas(): Linha[] {
+    private linhas(): Row[] {
       const base =
         this.tabela === "conversations"
-          ? estado.conversas
+          ? state.conversas
           : this.tabela === "messages"
-            ? mensagens
+            ? messages
             : this.tabela === "ai_knowledge_sources"
               ? [{ id: "fonte-1", organization_id: ORG, source_type: "conversas", is_active: true }]
               : [];
       const filtradas = base.filter((l) => this.ops.every((f) => f(l)));
       return this.limite == null ? filtradas : filtradas.slice(0, this.limite);
     }
-    private executar(): { data: Linha[]; error: null } {
-      const casadas = this.linhas();
-      if (this.payload) for (const l of casadas) Object.assign(l, this.payload);
-      return { data: casadas, error: null };
+    private executar(): { data: Row[]; error: null } {
+      const matched = this.linhas();
+      if (this.payload) for (const l of matched) Object.assign(l, this.payload);
+      return { data: matched, error: null };
     }
     maybeSingle() {
       return { data: this.linhas()[0] ?? null, error: null };
@@ -133,23 +133,23 @@ function criarBancoFalso(conversas: Linha[], mensagens: Linha[]) {
   }
 
   const admin = {
-    from(tabela: string) {
-      if (tabela === "ai_chunks") {
+    from(table: string) {
+      if (table === "ai_chunks") {
         return {
-          upsert: async (payload: Linha) => {
-            estado.chunks.push(payload);
+          upsert: async (payload: Row) => {
+            state.chunks.push(payload);
             return { error: null };
           },
         };
       }
-      return new Cadeia(tabela);
+      return new Chain(table);
     },
   };
 
-  return { admin, estado };
+  return { admin, estado: state };
 }
 
-const conversa = (id: string, extra: Linha = {}): Linha => ({
+const conversation = (id: string, extra: Row = {}): Row => ({
   id,
   organization_id: ORG,
   contact_id: `contato-${id}`,
@@ -159,9 +159,9 @@ const conversa = (id: string, extra: Linha = {}): Linha => ({
   ...extra,
 });
 
-const mensagensDe = (conversationId: string): Linha[] => [
-  { conversation_id: conversationId, organization_id: ORG, body: "Oi, tudo bem?", direction: "inbound", sent_at: horasAtras(27) },
-  { conversation_id: conversationId, organization_id: ORG, body: "Tudo e voce?", direction: "outbound", sent_at: horasAtras(26) },
+const messagesOf = (conversationId: string): Row[] => [
+  { conversation_id: conversationId, organization_id: ORG, body: "Oi, tudo bem?", direction: "inbound", sent_at: hoursBehind(27) },
+  { conversation_id: conversationId, organization_id: ORG, body: "Tudo e voce?", direction: "outbound", sent_at: hoursBehind(26) },
 ];
 
 beforeEach(() => {
@@ -175,55 +175,55 @@ beforeEach(() => {
   deps.perfil.mockImplementation(async () => ({ codigo: "BR" }));
 });
 
-const rodarLote = () =>
-  ingestConversationsBatch({ organizationId: ORG, agentId: AGENTE, sinceTs: new Date(Date.now() - 24 * 60 * 60 * 1000) });
+const runBatch = () =>
+  ingestConversationsBatch({ organizationId: ORG, agentId: AGENT, sinceTs: new Date(Date.now() - 24 * 60 * 60 * 1000) });
 
-describe("a janela do lote é o momento da elegibilidade (#3044)", () => {
-  it("⭐ marcada há 25 h e resolvida AGORA entra no lote", async () => {
-    const { admin, estado } = criarBancoFalso(
-      [conversa("cA", { usable_for_rag_marked_at: horasAtras(25), status_changed_at: horasAtras(1) })],
-      mensagensDe("cA"),
+describe("the batch window is the moment of eligibility (#3044)", () => {
+  it("⭐ booked 25 hours ago and resolved NOW enter the lot", async () => {
+    const { admin, estado: state } = createDatabaseFalse(
+      [conversation("cA", { usable_for_rag_marked_at: hoursBehind(25), status_changed_at: hoursBehind(1) })],
+      messagesOf("cA"),
     );
     deps.banco.atual = admin;
 
-    const r = await rodarLote();
+    const r = await runBatch();
 
     expect(r.processed).toBe(1);
-    expect(estado.conversas[0]!.rag_review_status).toBe("ingested");
-    expect(estado.chunks.map((c) => (c.metadata as Linha).conversation_id)).toEqual(["cA"]);
+    expect(state.conversas[0]!.rag_review_status).toBe("ingested");
+    expect(state.chunks.map((c) => (c.metadata as Row).conversation_id)).toEqual(["cA"]);
   });
 
-  it("⭐ marcada AGORA e resolvida há 25 h continua entrando (o caminho que já funcionava)", async () => {
-    const { admin, estado } = criarBancoFalso(
-      [conversa("cC", { usable_for_rag_marked_at: horasAtras(0.1), status_changed_at: horasAtras(25) })],
-      mensagensDe("cC"),
+  it("⭐ marked NOW and resolved 25 hours ago continues to enter (the path that already worked)", async () => {
+    const { admin, estado: state } = createDatabaseFalse(
+      [conversation("cC", { usable_for_rag_marked_at: hoursBehind(0.1), status_changed_at: hoursBehind(25) })],
+      messagesOf("cC"),
     );
     deps.banco.atual = admin;
 
-    const r = await rodarLote();
+    const r = await runBatch();
 
     expect(r.processed).toBe(1);
-    expect(estado.chunks.map((c) => (c.metadata as Linha).conversation_id)).toEqual(["cC"]);
+    expect(state.chunks.map((c) => (c.metadata as Row).conversation_id)).toEqual(["cC"]);
   });
 
-  it("marcada E resolvida há mais de 24 h fica de fora; já `ingested` e `open` também", async () => {
-    const { admin, estado } = criarBancoFalso(
+  it("marked AND resolved more than 24 hours ago is left out; already `ingested` and `open` as well", async () => {
+    const { admin, estado: state } = createDatabaseFalse(
       [
-        conversa("cFora", { usable_for_rag_marked_at: horasAtras(25), status_changed_at: horasAtras(25) }),
-        conversa("cIngerida", { usable_for_rag_marked_at: horasAtras(2), status_changed_at: horasAtras(2), rag_review_status: "ingested" }),
-        conversa("cAberta", { usable_for_rag_marked_at: horasAtras(2), status_changed_at: horasAtras(2), status: "open" }),
-        conversa("cD", { usable_for_rag_marked_at: horasAtras(2), status_changed_at: horasAtras(2) }),
+        conversation("cFora", { usable_for_rag_marked_at: hoursBehind(25), status_changed_at: hoursBehind(25) }),
+        conversation("cIngerida", { usable_for_rag_marked_at: hoursBehind(2), status_changed_at: hoursBehind(2), rag_review_status: "ingested" }),
+        conversation("cAberta", { usable_for_rag_marked_at: hoursBehind(2), status_changed_at: hoursBehind(2), status: "open" }),
+        conversation("cD", { usable_for_rag_marked_at: hoursBehind(2), status_changed_at: hoursBehind(2) }),
       ],
-      [...mensagensDe("cFora"), ...mensagensDe("cIngerida"), ...mensagensDe("cAberta"), ...mensagensDe("cD")],
+      [...messagesOf("cFora"), ...messagesOf("cIngerida"), ...messagesOf("cAberta"), ...messagesOf("cD")],
     );
     deps.banco.atual = admin;
 
-    const r = await rodarLote();
+    const r = await runBatch();
 
     expect(r.processed).toBe(1);
-    const ingeridas = estado.chunks.map((c) => (c.metadata as Linha).conversation_id);
+    const ingeridas = state.chunks.map((c) => (c.metadata as Row).conversation_id);
     expect(ingeridas).toEqual(["cD"]);
-    expect(estado.conversas.find((c) => c.id === "cFora")!.rag_review_status).toBeNull();
-    expect(estado.conversas.find((c) => c.id === "cAberta")!.rag_review_status).toBeNull();
+    expect(state.conversas.find((c) => c.id === "cFora")!.rag_review_status).toBeNull();
+    expect(state.conversas.find((c) => c.id === "cAberta")!.rag_review_status).toBeNull();
   });
 });

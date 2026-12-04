@@ -13,49 +13,46 @@ import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { X } from "@/lib/ui/icons";
 import type { Contact } from "@/lib/types/contacts";
 
-/** Escolher a PESSOA antes de abrir o negócio. */
 
-/** Quantos resultados cabem sem a lista virar rolagem dentro do diálogo. */
-const RESULTADOS_NA_TELA = 8;
+const RESULTS_IN_SCREEN = 8;
 
 interface Props {
   escolhido: Contact | null;
-  onEscolher: (contato: Contact | null) => void;
+  onEscolher: (contact: Contact | null) => void;
 }
 
-export function SeletorDeContato({ escolhido, onEscolher }: Props) {
+export function SeletorDeContato({ escolhido: chosen, onEscolher: onChoose }: Props) {
   const t = useT();
-  const [termo, setTermo] = useState("");
-  const [busca, setBusca] = useState("");
-  const [criando, setCriando] = useState(false);
+  const [term, setTerm] = useState("");
+  const [searchLocal, setSearch] = useState("");
+  const [creating, setCreating] = useState(false);
 
-  // Sem a espera, cada tecla vira uma consulta à API.
   useEffect(() => {
-    const id = setTimeout(() => setBusca(termo.trim()), 250);
+    const id = setTimeout(() => setSearch(term.trim()), 250);
     return () => clearTimeout(id);
-  }, [termo]);
+  }, [term]);
 
-  const lista = useContactList(busca ? { search: busca } : { limit: RESULTADOS_NA_TELA });
-  const achados = (lista.data?.pages.flatMap((p) => p.data) ?? [])
+  const list = useContactList(searchLocal ? { search: searchLocal } : { limit: RESULTS_IN_SCREEN });
+  const matches = (list.data?.pages.flatMap((p) => p.data) ?? [])
     .filter((c) => !c.is_anonymized)
-    .slice(0, RESULTADOS_NA_TELA);
+    .slice(0, RESULTS_IN_SCREEN);
 
-  function escolher(contato: Contact) {
-    onEscolher(contato);
-    setTermo("");
-    setCriando(false);
+  function choose(contactLocal: Contact) {
+    onChoose(contactLocal);
+    setTerm("");
+    setCreating(false);
   }
 
-  if (escolhido) {
+  if (chosen) {
     return (
       <div className="space-y-2">
         <Label>{t("Contact")}</Label>
         <div className="flex items-center justify-between rounded-md border px-3 py-2">
           <div className="min-w-0">
-            <p className="truncate text-sm">{rotuloDoContato(escolhido, t)}</p>
-            {escolhido.phone_number && (
+            <p className="truncate text-sm">{rotuloDoContato(chosen, t)}</p>
+            {chosen.phone_number && (
               <p className="truncate text-xs text-muted-foreground">
-                {phoneForDisplay(escolhido.phone_number)}
+                {phoneForDisplay(chosen.phone_number)}
               </p>
             )}
           </div>
@@ -64,7 +61,7 @@ export function SeletorDeContato({ escolhido, onEscolher }: Props) {
             variant="ghost"
             size="sm"
             aria-label={t("Change contact")}
-            onClick={() => onEscolher(null)}
+            onClick={() => onChoose(null)}
           >
             <X size={16} />
           </Button>
@@ -79,17 +76,17 @@ export function SeletorDeContato({ escolhido, onEscolher }: Props) {
       <Input
         id="contato-do-lead"
         placeholder={t("Search by name or phone")}
-        value={termo}
-        onChange={(e) => setTermo(e.target.value)}
+        value={term}
+        onChange={(e) => setTerm(e.target.value)}
       />
-      {achados.length > 0 && (
+      {matches.length > 0 && (
         <ul className="max-h-48 divide-y overflow-y-auto rounded-md border">
-          {achados.map((c) => (
+          {matches.map((c) => (
             <li key={c.id}>
               <button
                 type="button"
                 className="flex w-full flex-col items-start px-3 py-2 text-left hover:bg-muted"
-                onClick={() => escolher(c)}
+                onClick={() => choose(c)}
               >
                 <span className="text-sm">{rotuloDoContato(c, t)}</span>
                 {c.phone_number && (
@@ -102,21 +99,19 @@ export function SeletorDeContato({ escolhido, onEscolher }: Props) {
           ))}
         </ul>
       )}
-      {busca !== "" && achados.length === 0 && !lista.isLoading && (
+      {searchLocal !== "" && matches.length === 0 && !list.isLoading && (
         <p className="text-xs text-muted-foreground">{t("No contacts with that name or phone.")}</p>
       )}
-      <Button type="button" variant="outline" size="sm" onClick={() => setCriando(true)}>
+      <Button type="button" variant="outline" size="sm" onClick={() => setCreating(true)}>
         {t("Create contact")}
       </Button>
-      {criando && (
+      {creating && (
         <NewContactDialog
-          // `nomeInicial` é defaultValue, então só vale na montagem: a chave
-          // remonta o diálogo quando o termo muda.
-          key={termo}
+          key={term}
           open
-          onOpenChange={setCriando}
-          nomeInicial={termo}
-          onCriado={escolher}
+          onOpenChange={setCreating}
+          nomeInicial={term}
+          onCriado={choose}
           permitirIniciarConversa={false}
         />
       )}

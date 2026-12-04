@@ -1,28 +1,28 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// O fetch de destino da organização consulta rede/DNS; aqui só interessa o que o SDK envia.
+
 vi.mock('@/lib/automation/destinos-internos-autorizados', () => ({
-  fetchParaDestinoDaOrganizacao: (interno: typeof fetch) => interno,
+  fetchParaDestinoDaOrganizacao: (internal: typeof fetch) => internal,
 }));
 
 import { buildModel } from '@/lib/ai/runtime/agent';
 
 import { createDefaultRegistry } from './providers';
 
-const ENDERECO = 'https://gateway.exemplo.test/v1';
+const ADDRESS = 'https://gateway.exemplo.test/v1';
 
-describe('provedor personalizado', () => {
+describe("custom provider", () => {
   it.each([
     [
       'turno do agente',
-      () => createDefaultRegistry({ allowedHosts: ['gateway.exemplo.test'] }).custom!('chave', 'qualquer-modelo', ENDERECO),
+      () => createDefaultRegistry({ allowedHosts: ['gateway.exemplo.test'] }).custom!('chave', 'qualquer-modelo', ADDRESS),
     ],
-    ['ensaio da aba Teste', () => buildModel('custom', 'chave', 'qualquer-modelo', ENDERECO)],
-  ])('pede JSON (Accept: application/json) na chamada sem streaming (%s)', async (_rotulo, montar) => {
-    const visto: Record<string, string> = {};
-    const fetchFalso = vi.fn(async (_url: unknown, init?: RequestInit) => {
+    ['ensaio da aba Teste', () => buildModel('custom', 'chave', 'qualquer-modelo', ADDRESS)],
+  ])("requests JSON (Accept: application/json) on a nonstreaming call (%s)", async (_label, build) => {
+    const seen: Record<string, string> = {};
+    const fakeFetch = vi.fn(async (_url: unknown, init?: RequestInit) => {
       new Headers(init?.headers).forEach((v, k) => {
-        visto[k] = v;
+        seen[k] = v;
       });
       return new Response(
         JSON.stringify({
@@ -36,11 +36,11 @@ describe('provedor personalizado', () => {
         { status: 200, headers: { 'content-type': 'application/json' } },
       );
     });
-    vi.stubGlobal('fetch', fetchFalso);
+    vi.stubGlobal('fetch', fakeFetch);
     try {
       const { generateText } = await import('ai');
-      await generateText({ model: montar(), prompt: 'oi' });
-      expect(visto.accept).toBe('application/json');
+      await generateText({ model: build(), prompt: 'oi' });
+      expect(seen.accept).toBe('application/json');
     } finally {
       vi.unstubAllGlobals();
     }

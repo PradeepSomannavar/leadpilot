@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
   validade: vi.fn(),
 }));
 
-const APRENDIZADOS = [
+const LEARNINGS = [
   {
     id: "a1",
     title: "Não prometer frete grátis",
@@ -40,7 +40,7 @@ const APRENDIZADOS = [
 ];
 
 vi.mock("@/hooks/ai/useOrgMemory", () => ({
-  useOrgMemory: () => ({ data: { document: null, versions: [], entries: APRENDIZADOS } }),
+  useOrgMemory: () => ({ data: { document: null, versions: [], entries: LEARNINGS } }),
   usePublishOrgMemory: () => ({ mutate: vi.fn(), isPending: false }),
   useCreateOrgMemoryEntry: () => ({ mutate: h.criar, isPending: false }),
   useSetOrgMemoryEntryStatus: () => ({
@@ -61,10 +61,10 @@ vi.mock("sonner", () => ({ toast: { success: h.toast, error: vi.fn(), info: vi.f
 
 import { OrgMemoryClient } from "@/app/app/ai/memory/_client";
 
-function montar() {
+function build() {
   render(
     <OrgMemoryClient
-      initialState={{ document: null, versions: [], entries: APRENDIZADOS }}
+      initialState={{ document: null, versions: [], entries: LEARNINGS }}
       hoje="2026-11-06"
       limiteDoAviso={4000}
       podeEditarOLimite={false}
@@ -72,8 +72,8 @@ function montar() {
   );
 }
 
-/** O cabeçalho de um aprendizado é o botão que abre e fecha a linha. */
-function cabecalho(titulo: RegExp) {
+
+function header(titulo: RegExp) {
   return screen.getByRole("button", { name: titulo });
 }
 
@@ -82,61 +82,61 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("Aprendizados recolhidos", () => {
-  it("com 3 aprendizados, os três começam fechados e nenhum corpo aparece", () => {
-    montar();
-    const cabecalhos = [
-      cabecalho(/Não prometer frete grátis/),
-      cabecalho(/Cardápio muda às sextas/),
-      cabecalho(/Nunca citar concorrente/),
+describe("Learnings collected", () => {
+  it("with 3 learnings, the three start closed and no body appears", () => {
+    build();
+    const headers = [
+      header(/Não prometer frete grátis/),
+      header(/Cardápio muda às sextas/),
+      header(/Nunca citar concorrente/),
     ];
-    for (const c of cabecalhos) expect(c.getAttribute("aria-expanded")).toBe("false");
+    for (const c of headers) expect(c.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByText("Frete grátis só com aprovação do humano.")).toBeNull();
     expect(screen.queryByText("Às sextas o cardápio é o executivo.")).toBeNull();
     expect(screen.queryByText("Não citar concorrente pelo nome.")).toBeNull();
   });
 
-  it("abrir o segundo fecha o primeiro — um aberto por vez", async () => {
+  it("opening the second closes the first — one open at a time", async () => {
     const user = userEvent.setup();
-    montar();
-    await user.click(cabecalho(/Não prometer frete grátis/));
-    expect(cabecalho(/Não prometer frete grátis/).getAttribute("aria-expanded")).toBe("true");
+    build();
+    await user.click(header(/Não prometer frete grátis/));
+    expect(header(/Não prometer frete grátis/).getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByText("Frete grátis só com aprovação do humano.")).toBeTruthy();
 
-    await user.click(cabecalho(/Cardápio muda às sextas/));
-    expect(cabecalho(/Cardápio muda às sextas/).getAttribute("aria-expanded")).toBe("true");
-    expect(cabecalho(/Não prometer frete grátis/).getAttribute("aria-expanded")).toBe("false");
+    await user.click(header(/Cardápio muda às sextas/));
+    expect(header(/Cardápio muda às sextas/).getAttribute("aria-expanded")).toBe("true");
+    expect(header(/Não prometer frete grátis/).getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByText("Frete grátis só com aprovação do humano.")).toBeNull();
     expect(screen.getByText("Às sextas o cardápio é o executivo.")).toBeTruthy();
   });
 
-  it("clicar de novo no mesmo fecha (toggle), e o painel sai do DOM", async () => {
+  it("clicking on it again closes it (toggle), and the panel leaves the DOM", async () => {
     const user = userEvent.setup();
-    montar();
-    const segundo = cabecalho(/Cardápio muda às sextas/);
-    await user.click(segundo);
-    const painel = screen.getByText("Às sextas o cardápio é o executivo.").closest("[role='region']");
-    expect(painel).not.toBeNull();
-    // `aria-controls` aponta para o painel que está na tela — o par do acessível.
-    expect(segundo.getAttribute("aria-controls")).toBe(painel?.getAttribute("id"));
+    build();
+    const second = header(/Cardápio muda às sextas/);
+    await user.click(second);
+    const panel = screen.getByText("Às sextas o cardápio é o executivo.").closest("[role='region']");
+    expect(panel).not.toBeNull();
 
-    await user.click(cabecalho(/Cardápio muda às sextas/));
-    expect(cabecalho(/Cardápio muda às sextas/).getAttribute("aria-expanded")).toBe("false");
+    expect(second.getAttribute("aria-controls")).toBe(panel?.getAttribute("id"));
+
+    await user.click(header(/Cardápio muda às sextas/));
+    expect(header(/Cardápio muda às sextas/).getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByText("Às sextas o cardápio é o executivo.")).toBeNull();
   });
 
-  it("com a linha aberta, arquivar continua chamando a rota e avisando", async () => {
+  it("with the line open, file continues calling the route and warning", async () => {
     const user = userEvent.setup();
-    montar();
-    await user.click(cabecalho(/Cardápio muda às sextas/));
+    build();
+    await user.click(header(/Cardápio muda às sextas/));
     await user.click(screen.getByRole("button", { name: /Archive/ }));
     expect(h.arquivar).toHaveBeenCalledWith({ id: "a2", status: "archived" });
     expect(h.toast).toHaveBeenCalledWith("Learning archived.");
   });
 
-  it("abrir o formulário de novo aprendizado não abre nenhuma linha", async () => {
+  it("opening the new learning form does not open any lines", async () => {
     const user = userEvent.setup();
-    montar();
+    build();
     await user.click(screen.getByRole("button", { name: /New learning/ }));
     expect(screen.getByLabelText("Title")).toBeTruthy();
     for (const titulo of [
@@ -144,7 +144,7 @@ describe("Aprendizados recolhidos", () => {
       /Cardápio muda às sextas/,
       /Nunca citar concorrente/,
     ]) {
-      expect(cabecalho(titulo).getAttribute("aria-expanded")).toBe("false");
+      expect(header(titulo).getAttribute("aria-expanded")).toBe("false");
     }
   });
 });

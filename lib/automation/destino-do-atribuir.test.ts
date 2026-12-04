@@ -5,68 +5,68 @@ import {
   type DestinoResolvido,
 } from "@/lib/automation/destino-do-atribuir";
 
-/** Ids de gente de verdade — a forma que o banco grava. */
+
 const X = "11111111-1111-4111-8111-111111111111";
 const Y = "22222222-2222-4222-8222-222222222222";
-const FIXO = "33333333-3333-4333-8333-333333333333";
+const FIXED = "33333333-3333-4333-8333-333333333333";
 
-const COM_RESPONSAVEL = { id: "lead-1", owner_user_id: X, owner_kind: "user" };
-const SEM_RESPONSAVEL = { id: "lead-1", owner_user_id: null, owner_kind: null };
-const CONTATO_COM_CARTEIRA = { id: "contato-1", carteira_user_id: Y };
-const CONTATO_SEM_CARTEIRA = { id: "contato-1", carteira_user_id: null };
+const WITH_ASSIGNEE = { id: "lead-1", owner_user_id: X, owner_kind: "user" };
+const WITHOUT_ASSIGNEE = { id: "lead-1", owner_user_id: null, owner_kind: null };
+const CONTACT_WITH_PORTFOLIO = { id: "contato-1", carteira_user_id: Y };
+const CONTACT_WITHOUT_PORTFOLIO = { id: "contato-1", carteira_user_id: null };
 
-/** Os dois destinos, nesta ordem: o responsável do negócio e depois a carteira. */
-const DESTINOS: Array<"responsavel_do_negocio" | "dono_da_carteira"> = [
+
+const DESTINATIONS: Array<"responsavel_do_negocio" | "dono_da_carteira"> = [
   "responsavel_do_negocio",
   "dono_da_carteira",
 ];
 
-const destinoCom = (fallback: unknown) => ({ modo: "destino", destinos: DESTINOS, fallback });
-const FALLBACK_FIXO = { modo: "fixo", user_id: FIXO };
-const FALLBACK_RODIZIO = { modo: "rodizio", fila: [{ user_id: X, pausado: false }] };
+const destinationWith = (fallback: unknown) => ({ modo: "destino", destinos: DESTINATIONS, fallback });
+const FALLBACK_FIXED = { modo: "fixo", user_id: FIXED };
+const FALLBACK_ROTATION = { modo: "rodizio", fila: [{ user_id: X, pausado: false }] };
 
-const elosDescartados = (resolvido: DestinoResolvido) =>
-  resolvido.descartes.map((d) => `${d.elo}:${d.motivo}`);
+const linksDiscarded = (resolved: DestinoResolvido) =>
+  resolved.descartes.map((d) => `${d.elo}:${d.motivo}`);
 
-describe("resolverDestinoDoAtribuir — a cadeia de destinos (#3804)", () => {
-  it("o responsável do negócio é o destino quando o card tem dono", () => {
-    const r = resolverDestinoDoAtribuir(COM_RESPONSAVEL, CONTATO_COM_CARTEIRA, destinoCom(FALLBACK_FIXO));
+describe("resolverDestinoDoAtribuir — destination chain (#3804)", () => {
+  it("the deal assignee is the destination when the card has an owner", () => {
+    const r = resolverDestinoDoAtribuir(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, destinationWith(FALLBACK_FIXED));
 
     expect(r).toEqual({ user_id: X, motivo: "responsavel_do_negocio", descartes: [] });
   });
 
-  it("sem responsável no negócio, o dono da carteira do contato recebe — e o motivo diz por quê", () => {
-    const r = resolverDestinoDoAtribuir(SEM_RESPONSAVEL, CONTATO_COM_CARTEIRA, destinoCom(FALLBACK_FIXO));
+  it("without a deal assignee, the contact portfolio owner receives with an explanation", () => {
+    const r = resolverDestinoDoAtribuir(WITHOUT_ASSIGNEE, CONTACT_WITH_PORTFOLIO, destinationWith(FALLBACK_FIXED));
 
     expect(r.user_id).toBe(Y);
     expect(r.motivo).toBe("dono_da_carteira");
-    // A Atividade mostra a cadeia: o primeiro elo foi tentado e não serviu.
-    expect(elosDescartados(r)).toEqual(["responsavel_do_negocio:ausente"]);
+
+    expect(linksDiscarded(r)).toEqual(["responsavel_do_negocio:ausente"]);
   });
 
-  it("sem nenhum dos dois, cai na PESSOA FIXA do fallback", () => {
+  it("without either owner, uses the FIXED PERSON fallback", () => {
     const r = resolverDestinoDoAtribuir(
-      SEM_RESPONSAVEL,
-      CONTATO_SEM_CARTEIRA,
-      destinoCom(FALLBACK_FIXO),
+      WITHOUT_ASSIGNEE,
+      CONTACT_WITHOUT_PORTFOLIO,
+      destinationWith(FALLBACK_FIXED),
     );
 
-    expect(r.user_id).toBe(FIXO);
+    expect(r.user_id).toBe(FIXED);
     expect(r.motivo).toBe("fallback_fixo");
-    expect(elosDescartados(r)).toEqual([
+    expect(linksDiscarded(r)).toEqual([
       "responsavel_do_negocio:ausente",
       "dono_da_carteira:ausente",
     ]);
   });
 
-  it("sem nenhum dos dois, cai no RODÍZIO do fallback — quem escolhe a pessoa é o banco", () => {
+  it("without either owner, uses the ROUND-ROBIN fallback and lets the database choose", () => {
     const r = resolverDestinoDoAtribuir(
-      SEM_RESPONSAVEL,
-      CONTATO_SEM_CARTEIRA,
-      destinoCom(FALLBACK_RODIZIO),
+      WITHOUT_ASSIGNEE,
+      CONTACT_WITHOUT_PORTFOLIO,
+      destinationWith(FALLBACK_ROTATION),
     );
 
-    // `user_id` nulo aqui não é "ninguém": é "o banco decide na hora da atribuição".
+
     expect(r).toEqual({
       user_id: null,
       motivo: "fallback_rodizio",
@@ -77,62 +77,62 @@ describe("resolverDestinoDoAtribuir — a cadeia de destinos (#3804)", () => {
     });
   });
 
-  it("destino com número (não é id de usuário) não explode: descarta e cai no fallback, com motivo", () => {
-    const negocio = { id: "lead-1", owner_user_id: 4321, owner_kind: "user" };
-    const contato = { id: "contato-1", carteira_user_id: "sem-dono" };
+  it("numeric destination that is not a user ID does not crash: discarded with a reason and fallback", () => {
+    const deal = { id: "lead-1", owner_user_id: 4321, owner_kind: "user" };
+    const contact = { id: "contato-1", carteira_user_id: "sem-dono" };
 
-    const r = resolverDestinoDoAtribuir(negocio, contato, destinoCom(FALLBACK_FIXO));
+    const r = resolverDestinoDoAtribuir(deal, contact, destinationWith(FALLBACK_FIXED));
 
-    expect(r.user_id).toBe(FIXO);
+    expect(r.user_id).toBe(FIXED);
     expect(r.motivo).toBe("fallback_fixo");
-    expect(elosDescartados(r)).toEqual([
+    expect(linksDiscarded(r)).toEqual([
       "responsavel_do_negocio:id_invalido",
       "dono_da_carteira:id_invalido",
     ]);
   });
 
-  it("destino apontando para usuário inexistente (recusado por quem chama) também cai no fallback", () => {
-    // Quem chama confere se a pessoa é membro ativo da organização e passa aqui
-    // o que recusou — a função continua pura, sem tocar no banco.
-    const r = resolverDestinoDoAtribuir(COM_RESPONSAVEL, CONTATO_SEM_CARTEIRA, destinoCom(FALLBACK_FIXO), [
+  it("a destination pointing to a nonexistent user rejected by the caller also uses fallback", () => {
+
+
+    const r = resolverDestinoDoAtribuir(WITH_ASSIGNEE, CONTACT_WITHOUT_PORTFOLIO, destinationWith(FALLBACK_FIXED), [
       X,
     ]);
 
-    expect(r.user_id).toBe(FIXO);
+    expect(r.user_id).toBe(FIXED);
     expect(r.motivo).toBe("fallback_fixo");
-    expect(elosDescartados(r)).toEqual([
+    expect(linksDiscarded(r)).toEqual([
       "responsavel_do_negocio:recusado",
       "dono_da_carteira:ausente",
     ]);
   });
 
-  it("o dono do card que é a IA (owner_kind 'agent') não é destino humano: a cadeia segue", () => {
-    const negocio = { id: "lead-1", owner_user_id: X, owner_kind: "agent" };
+  it("AI card owner (owner_kind 'agent') is not a human destination: the chain continues", () => {
+    const deal = { id: "lead-1", owner_user_id: X, owner_kind: "agent" };
 
-    const r = resolverDestinoDoAtribuir(negocio, CONTATO_COM_CARTEIRA, destinoCom(FALLBACK_FIXO));
+    const r = resolverDestinoDoAtribuir(deal, CONTACT_WITH_PORTFOLIO, destinationWith(FALLBACK_FIXED));
 
     expect(r.user_id).toBe(Y);
     expect(r.motivo).toBe("dono_da_carteira");
-    expect(elosDescartados(r)).toEqual(["responsavel_do_negocio:ausente"]);
+    expect(linksDiscarded(r)).toEqual(["responsavel_do_negocio:ausente"]);
   });
 
-  it("a ORDEM da configuração é a ordem da cadeia", () => {
-    const invertido = {
+  it("configuration ORDER determines chain order", () => {
+    const inverted = {
       modo: "destino",
       destinos: ["dono_da_carteira", "responsavel_do_negocio"],
-      fallback: FALLBACK_FIXO,
+      fallback: FALLBACK_FIXED,
     };
 
-    const r = resolverDestinoDoAtribuir(COM_RESPONSAVEL, CONTATO_COM_CARTEIRA, invertido);
+    const r = resolverDestinoDoAtribuir(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, inverted);
 
     expect(r.user_id).toBe(Y);
     expect(r.motivo).toBe("dono_da_carteira");
   });
 
-  it("configuração incompleta não atribui a ninguém — e diz que foi por isso", () => {
-    const semFallback = { modo: "destino", destinos: DESTINOS };
+  it("incomplete configuration assigns nobody and explains why", () => {
+    const withoutFallback = { modo: "destino", destinos: DESTINATIONS };
 
-    const r = resolverDestinoDoAtribuir(SEM_RESPONSAVEL, CONTATO_SEM_CARTEIRA, semFallback);
+    const r = resolverDestinoDoAtribuir(WITHOUT_ASSIGNEE, CONTACT_WITHOUT_PORTFOLIO, withoutFallback);
 
     expect(r).toEqual({
       user_id: null,
@@ -144,8 +144,8 @@ describe("resolverDestinoDoAtribuir — a cadeia de destinos (#3804)", () => {
     });
   });
 
-  it("entrada torta (negócio/contato nulos, modo desconhecido) devolve sem_destino em vez de estourar", () => {
-    expect(resolverDestinoDoAtribuir(null, null, { modo: "destino", destinos: DESTINOS })).toEqual({
+  it("malformed input (null deal/contact, unknown mode) returns sem_destino instead of crashing", () => {
+    expect(resolverDestinoDoAtribuir(null, null, { modo: "destino", destinos: DESTINATIONS })).toEqual({
       user_id: null,
       motivo: "sem_destino",
       descartes: [
@@ -158,7 +158,7 @@ describe("resolverDestinoDoAtribuir — a cadeia de destinos (#3804)", () => {
       motivo: "sem_destino",
       descartes: [],
     });
-    expect(resolverDestinoDoAtribuir(COM_RESPONSAVEL, null, null)).toEqual({
+    expect(resolverDestinoDoAtribuir(WITH_ASSIGNEE, null, null)).toEqual({
       user_id: null,
       motivo: "sem_destino",
       descartes: [{ elo: "pessoa_fixa", motivo: "ausente" }],
@@ -166,73 +166,73 @@ describe("resolverDestinoDoAtribuir — a cadeia de destinos (#3804)", () => {
   });
 });
 
-describe("resolverDestinoDoAtribuir — o elo da conversa que o aviso do #3803 pede", () => {
-  const DESTINOS_DO_AVISO: Array<"responsavel_da_conversa" | "responsavel_do_negocio" | "dono_da_carteira"> = [
+describe("resolverDestinoDoAtribuir — conversation link required by notice #3803", () => {
+  const NOTICE_DESTINATIONS: Array<"responsavel_da_conversa" | "responsavel_do_negocio" | "dono_da_carteira"> = [
     "responsavel_da_conversa",
     "responsavel_do_negocio",
     "dono_da_carteira",
   ];
-  const doAviso = { modo: "destino", destinos: DESTINOS_DO_AVISO };
-  const CONVERSA_COM_DONO = { assigned_to_user_id: FIXO, assignee_kind: "human" };
+  const ofNotice = { modo: "destino", destinos: NOTICE_DESTINATIONS };
+  const CONVERSATION_WITH_OWNER = { assigned_to_user_id: FIXED, assignee_kind: "human" };
 
-  it("o responsável da conversa vem ANTES do negócio e da carteira", () => {
+  it("conversation assignee precedes deal and portfolio", () => {
     const r = resolverDestinoDoAtribuir(
-      COM_RESPONSAVEL,
-      CONTATO_COM_CARTEIRA,
-      doAviso,
+      WITH_ASSIGNEE,
+      CONTACT_WITH_PORTFOLIO,
+      ofNotice,
       [],
-      CONVERSA_COM_DONO,
+      CONVERSATION_WITH_OWNER,
     );
 
-    expect(r.user_id).toBe(FIXO);
+    expect(r.user_id).toBe(FIXED);
     expect(r.motivo).toBe("responsavel_da_conversa");
     expect(r.descartes).toEqual([]);
   });
 
-  it("conversa sem dono: a cadeia segue, e o motivo do descarte diz `ausente`", () => {
+  it("conversation without an owner: chain continues with discard reason `ausente`", () => {
     const r = resolverDestinoDoAtribuir(
-      COM_RESPONSAVEL,
-      CONTATO_COM_CARTEIRA,
-      doAviso,
+      WITH_ASSIGNEE,
+      CONTACT_WITH_PORTFOLIO,
+      ofNotice,
       [],
       { assigned_to_user_id: null, assignee_kind: "human" },
     );
 
     expect(r.user_id).toBe(X);
     expect(r.motivo).toBe("responsavel_do_negocio");
-    expect(elosDescartados(r)).toEqual(["responsavel_da_conversa:ausente"]);
+    expect(linksDiscarded(r)).toEqual(["responsavel_da_conversa:ausente"]);
   });
 
-  it("conversa com a IA (`assignee_kind = 'agent'`) não é gente: o elo é descartado como ausente", () => {
-    const r = resolverDestinoDoAtribuir(COM_RESPONSAVEL, CONTATO_COM_CARTEIRA, doAviso, [], {
-      assigned_to_user_id: FIXO,
+  it("AI-assigned conversation (`assignee_kind = 'agent'`) is not human: discarded as absent", () => {
+    const r = resolverDestinoDoAtribuir(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, ofNotice, [], {
+      assigned_to_user_id: FIXED,
       assignee_kind: "agent",
     });
 
     expect(r.motivo).toBe("responsavel_do_negocio");
-    expect(elosDescartados(r)).toEqual(["responsavel_da_conversa:ausente"]);
+    expect(linksDiscarded(r)).toEqual(["responsavel_da_conversa:ausente"]);
   });
 
-  it("o vigésimo elo continua valendo quando a conversa nem é passada (chamador do #3804)", () => {
-    // Sem o 5º argumento a cadeia tem só dois elos: o comportamento do #3804 não muda.
-    const semConversa = resolverDestinoDoAtribuir(COM_RESPONSAVEL, CONTATO_COM_CARTEIRA, doAviso);
-    expect(semConversa.motivo).toBe("responsavel_do_negocio");
-    expect(elosDescartados(semConversa)).toEqual(["responsavel_da_conversa:ausente"]);
+  it("the twentieth link still works when no conversation is passed by the #3804 caller", () => {
+
+    const withoutConversation = resolverDestinoDoAtribuir(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, ofNotice);
+    expect(withoutConversation.motivo).toBe("responsavel_do_negocio");
+    expect(linksDiscarded(withoutConversation)).toEqual(["responsavel_da_conversa:ausente"]);
   });
 });
 
-describe("resolverDestinoDoAtribuir — os modos de sempre continuam iguais", () => {
-  it("pessoa fixa: o id escolhido na regra, motivo 'fixo'", () => {
-    const r = resolverDestinoDoAtribuir(COM_RESPONSAVEL, CONTATO_COM_CARTEIRA, {
-      user_id: FIXO,
+describe("resolverDestinoDoAtribuir — existing modes remain unchanged", () => {
+  it("fixed person: the ID chosen in the rule, reason 'fixo'", () => {
+    const r = resolverDestinoDoAtribuir(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, {
+      user_id: FIXED,
       contato: true,
     });
 
-    expect(r).toEqual({ user_id: FIXO, motivo: "fixo", descartes: [] });
+    expect(r).toEqual({ user_id: FIXED, motivo: "fixo", descartes: [] });
   });
 
-  it("rodízio: a pessoa é do banco, então a resolução não escolhe ninguém", () => {
-    const r = resolverDestinoDoAtribuir(COM_RESPONSAVEL, CONTATO_COM_CARTEIRA, {
+  it("rotation: the database chooses, so resolution selects nobody", () => {
+    const r = resolverDestinoDoAtribuir(WITH_ASSIGNEE, CONTACT_WITH_PORTFOLIO, {
       modo: "rodizio",
       fila: [{ user_id: X, pausado: false }],
     });

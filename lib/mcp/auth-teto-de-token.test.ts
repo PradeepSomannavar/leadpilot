@@ -11,34 +11,34 @@ import type * as AuthModulo from "./auth";
 let auth: typeof AuthModulo;
 
 beforeEach(async () => {
-  // Contadores vivem no módulo: cada caso começa do zero.
+
   vi.resetModules();
   vi.clearAllMocks();
   auth = await import("./auth");
 });
 
-/** Diz de onde a requisição vem. `clientIp` lê qualquer um dos headers do proxy. */
-function chamandoDe(ip: string): void {
+
+function callingOf(ip: string): void {
   vi.mocked(headers).mockResolvedValue({ get: () => ip } as never);
 }
 
-function bancoFalso(resultado: { data: unknown; error: { message: string } | null }): void {
-  const cadeia = new Proxy(
+function databaseFake(result: { data: unknown; error: { message: string } | null }): void {
+  const chain = new Proxy(
     {},
     {
-      get(_alvo, prop) {
+      get(_target, prop) {
         if (prop === "then") {
-          return (resolve: (v: unknown) => unknown) => resolve(resultado);
+          return (resolve: (v: unknown) => unknown) => resolve(result);
         }
-        return () => cadeia;
+        return () => chain;
       },
     },
   ) as never;
-  vi.mocked(createAdminClient).mockReturnValue({ from: () => cadeia } as never);
+  vi.mocked(createAdminClient).mockReturnValue({ from: () => chain } as never);
 }
 
 /** Linha de `api_tokens` como o lookup devolve (schema real, token morto ou vivo). */
-function linhaDeToken(extra: { revoked_at?: string | null; expires_at?: string | null; organizations?: { status: string } } = {}) {
+function rowOfToken(extra: { revoked_at?: string | null; expires_at?: string | null; organizations?: { status: string } } = {}) {
   return {
     id: "11111111-1111-4111-8111-111111111111",
     organization_id: "22222222-2222-4222-8222-222222222222",
@@ -51,15 +51,15 @@ function linhaDeToken(extra: { revoked_at?: string | null; expires_at?: string |
   };
 }
 
-const SEM_TOKEN = { data: null, error: null };
+const WITHOUT_TOKEN = { data: null, error: null };
 
-/** Uma tentativa de autenticação, como dado: `tipo: "ok"` ou o erro do MCP. */
-type Tentativa =
+
+type Attempt =
   | { tipo: "ok" }
   | { tipo: "falha"; mcpCode: number; httpStatus: number; message: string };
 
-async function tentar(token: string | null, ip = "10.0.0.1"): Promise<Tentativa> {
-  chamandoDe(ip);
+async function attemptOperation(token: string | null, ip = "10.0.0.1"): Promise<Attempt> {
+  callingOf(ip);
   try {
     await auth.validateBearerToken(token === null ? null : `Bearer ${token}`);
     return { tipo: "ok" };
@@ -74,61 +74,61 @@ async function tentar(token: string | null, ip = "10.0.0.1"): Promise<Tentativa>
   }
 }
 
-describe("validateBearerToken: teto de falhas (issue #1447)", () => {
-  it("chute repetido: 5 recusas de 401 e a 6ª já é 429/-32004", async () => {
-    bancoFalso(SEM_TOKEN);
+describe("validateBearerToken: teto of falhas (issue #1447)", () => {
+  it("chute repetido: 5 recusas of 401 and the 6ª já é 429/-32004", async () => {
+    databaseFake(WITHOUT_TOKEN);
 
-    const tentativas: Tentativa[] = [];
+    const attempts: Attempt[] = [];
     for (let i = 0; i < 7; i++) {
-      tentativas.push(await tentar("dsk_chute_de_valor_fixo"));
+      attempts.push(await attemptOperation("dsk_chute_de_valor_fixo"));
     }
 
-    for (const recusa of tentativas.slice(0, 5)) {
-      expect(recusa).toMatchObject({ tipo: "falha", mcpCode: -32001, httpStatus: 401 });
+    for (const refusal of attempts.slice(0, 5)) {
+      expect(refusal).toMatchObject({ tipo: "falha", mcpCode: -32001, httpStatus: 401 });
     }
-    expect(tentativas[5]).toMatchObject({ tipo: "falha", mcpCode: -32004, httpStatus: 429 });
-    // E continua barrado enquanto a janela não passa.
-    expect(tentativas[6]).toMatchObject({ tipo: "falha", mcpCode: -32004, httpStatus: 429 });
+    expect(attempts[5]).toMatchObject({ tipo: "falha", mcpCode: -32004, httpStatus: 429 });
+
+    expect(attempts[6]).toMatchObject({ tipo: "falha", mcpCode: -32004, httpStatus: 429 });
   });
 
-  it("30 chutes DIFERENTES do mesmo IP caem pelo balde por origem", async () => {
-    bancoFalso(SEM_TOKEN);
+  it("30 chutes DIFERENTES of the same IP caem by the balde by origem", async () => {
+    databaseFake(WITHOUT_TOKEN);
 
-    const tentativas: Tentativa[] = [];
+    const attempts: Attempt[] = [];
     for (let i = 0; i < 32; i++) {
-      tentativas.push(await tentar(`dsk_chute_${i}`));
+      attempts.push(await attemptOperation(`dsk_chute_${i}`));
     }
 
-    expect(tentativas[28]).toMatchObject({ tipo: "falha", mcpCode: -32001, httpStatus: 401 });
-    expect(tentativas[30]).toMatchObject({ tipo: "falha", mcpCode: -32004, httpStatus: 429 });
+    expect(attempts[28]).toMatchObject({ tipo: "falha", mcpCode: -32001, httpStatus: 401 });
+    expect(attempts[30]).toMatchObject({ tipo: "falha", mcpCode: -32004, httpStatus: 429 });
   });
 
-  it("trocar de IP a cada palpite não salva quem repete o MESMO valor", async () => {
-    bancoFalso(SEM_TOKEN);
+  it("trocar of IP the each palpite nãthe salva quem repete the same valor", async () => {
+    databaseFake(WITHOUT_TOKEN);
 
-    const tentativas: Tentativa[] = [];
+    const attempts: Attempt[] = [];
     for (let i = 0; i < 6; i++) {
-      // IP novo a cada tentativa: cada origem fica com 1 falha, longe do teto.
-      tentativas.push(await tentar("dsk_mesmo_valor_em_ips_diferentes", `10.7.7.${i}`));
+
+      attempts.push(await attemptOperation("dsk_mesmo_valor_em_ips_diferentes", `10.7.7.${i}`));
     }
 
-    expect(tentativas[4]).toMatchObject({ tipo: "falha", mcpCode: -32001, httpStatus: 401 });
-    expect(tentativas[5]).toMatchObject({ tipo: "falha", mcpCode: -32004, httpStatus: 429 });
+    expect(attempts[4]).toMatchObject({ tipo: "falha", mcpCode: -32001, httpStatus: 401 });
+    expect(attempts[5]).toMatchObject({ tipo: "falha", mcpCode: -32004, httpStatus: 429 });
   });
 
-  it("token válido em uso não paga imposto: 40 chamadas seguidas, nenhuma barrada", async () => {
-    bancoFalso({ data: linhaDeToken(), error: null });
+  it("token válido in uso nãthe paga imposto: 40 chamadas seguidas, none barrada", async () => {
+    databaseFake({ data: rowOfToken(), error: null });
 
     for (let i = 0; i < 40; i++) {
-      expect(await tentar("dsk_token_valido", "10.5.5.5")).toEqual({ tipo: "ok" });
+      expect(await attemptOperation("dsk_token_valido", "10.5.5.5")).toEqual({ tipo: "ok" });
     }
   });
 
-  it("buraco de banco (lookup_failed) não tranca cliente: 40 falhas de 500 e zero 429", async () => {
-    bancoFalso({ data: null, error: { message: "conexão recusada pelo pool" } });
+  it("buraco of database (lookup_failed) nãthe tranca cliente: 40 falhas of 500 and zero 429", async () => {
+    databaseFake({ data: null, error: { message: "conexão recusada pelo pool" } });
 
     for (let i = 0; i < 40; i++) {
-      expect(await tentar("dsk_token_valido", "10.6.6.6")).toMatchObject({
+      expect(await attemptOperation("dsk_token_valido", "10.6.6.6")).toMatchObject({
         tipo: "falha",
         mcpCode: -32603,
         httpStatus: 500,
@@ -136,23 +136,23 @@ describe("validateBearerToken: teto de falhas (issue #1447)", () => {
     }
   });
 
-  it("token expirado debita só o balde do valor: a 6ª repetição é 429, mesmo trocando de IP", async () => {
-    bancoFalso({ data: linhaDeToken({ expires_at: "2020-01-01T00:00:00.000Z" }), error: null });
+  it("token expirado debita só the balde of the valor: the 6ª repetiçãthe é 429, same trocando of IP", async () => {
+    databaseFake({ data: rowOfToken({ expires_at: "2020-01-01T00:00:00.000Z" }), error: null });
 
-    const tentativas: Tentativa[] = [];
+    const attempts: Attempt[] = [];
     for (let i = 0; i < 6; i++) {
-      tentativas.push(await tentar("dsk_token_expirado", `10.8.8.${i}`));
+      attempts.push(await attemptOperation("dsk_token_expirado", `10.8.8.${i}`));
     }
 
-    expect(tentativas[0]).toMatchObject({ tipo: "falha", mcpCode: -32001, httpStatus: 401 });
-    expect(tentativas[4]).toMatchObject({ tipo: "falha", mcpCode: -32001, httpStatus: 401 });
-    expect(tentativas[5]).toMatchObject({ tipo: "falha", mcpCode: -32004, httpStatus: 429 });
+    expect(attempts[0]).toMatchObject({ tipo: "falha", mcpCode: -32001, httpStatus: 401 });
+    expect(attempts[4]).toMatchObject({ tipo: "falha", mcpCode: -32001, httpStatus: 401 });
+    expect(attempts[5]).toMatchObject({ tipo: "falha", mcpCode: -32004, httpStatus: 429 });
   });
 
-  it("token válido de org suspensa não paga imposto: 40 chamadas, todas 403, nenhuma 429", async () => {
-    bancoFalso({ data: linhaDeToken({ organizations: { status: "suspended" } }), error: null });
+  it("token válido of org suspended nãthe paga imposto: 40 chamadas, all 403, none 429", async () => {
+    databaseFake({ data: rowOfToken({ organizations: { status: "suspended" } }), error: null });
     for (let i = 0; i < 40; i++) {
-      expect(await tentar("dsk_token_de_org_suspensa", "10.9.9.9")).toMatchObject({ tipo: "falha", mcpCode: -32002, httpStatus: 403 });
+      expect(await attemptOperation("dsk_token_de_org_suspensa", "10.9.9.9")).toMatchObject({ tipo: "falha", mcpCode: -32002, httpStatus: 403 });
     }
   });
 });

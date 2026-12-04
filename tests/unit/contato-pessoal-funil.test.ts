@@ -3,28 +3,28 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
-const fonte = (...partes: string[]) => fs.readFileSync(path.join(RAIZ, ...partes), "utf8");
-const semComentarios = (src: string) =>
+const ROOT = process.cwd();
+const source = (...parts: string[]) => fs.readFileSync(path.join(ROOT, ...parts), "utf8");
+const withoutComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-const QUADRO = semComentarios(
-  fonte("app", "api", "v1", "pipelines", "[id]", "board", "route.ts"),
+const BOARD = withoutComments(
+  source("app", "api", "v1", "pipelines", "[id]", "board", "route.ts"),
 );
 
-describe("board do funil esconde pessoal sem apagar (critério 4)", () => {
-  it("filtra os leads de contatos pessoais pela mesma primitiva da lista", () => {
-    expect(QUADRO).toMatch(/idsDeContatosPessoais/);
-    expect(QUADRO).toMatch(/leadsVisiveis/);
+describe("funnel board hides people without deleting (criterion 4)", () => {
+  it("filters leads from personal contacts by the same list primitive", () => {
+    expect(BOARD).toMatch(/idsDeContatosPessoais/);
+    expect(BOARD).toMatch(/leadsVisiveis/);
   });
 
-  it("o filtro acontece na leitura, depois de ler e sem paginar para trás", () => {
-    // O board não pagina: filtrar em memória sobre a lista lida não perde nada.
-    expect(QUADRO).toMatch(/\.filter\(/);
+  it("the filter happens on reading, after reading and without paging backwards", () => {
+
+    expect(BOARD).toMatch(/\.filter\(/);
   });
 
-  it("nenhum delete/remove no caminho dos leads (esconder não é apagar)", () => {
-    expect(QUADRO).not.toMatch(/\.delete\(\)/);
-    expect(QUADRO).not.toMatch(/\.remove\(/);
+  it("no delete/remove in the leads path (hiding is not deleting)", () => {
+    expect(BOARD).not.toMatch(/\.delete\(\)/);
+    expect(BOARD).not.toMatch(/\.remove\(/);
   });
 });

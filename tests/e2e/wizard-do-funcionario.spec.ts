@@ -9,20 +9,20 @@ const svc = createClient(
   { auth: { persistSession: false } },
 );
 
-const SENHA = "WizardQa!2026#Deskcomm";
+const PASSWORD = "WizardQa!2026#Deskcomm";
 const email = `wizard-${randomUUID().slice(0, 8)}@qa.local`;
 
 let userId = "";
 let orgId = "";
 
 test.beforeAll(async () => {
-  const { data: criado, error: errUser } = await svc.auth.admin.createUser({
+  const { data: created, error: errUser } = await svc.auth.admin.createUser({
     email,
-    password: SENHA,
+    password: PASSWORD,
     email_confirm: true,
   });
-  if (errUser || !criado.user) throw errUser ?? new Error("sem usuário");
-  userId = criado.user.id;
+  if (errUser || !created.user) throw errUser ?? new Error("sem usuário");
+  userId = created.user.id;
 
   const { data: org, error: errOrg } = await svc
     .from("organizations")
@@ -64,34 +64,32 @@ test.afterAll(async () => {
 async function login(page: Page): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
-  await page.locator("#password").fill(SENHA);
+  await page.locator("#password").fill(PASSWORD);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
 }
 
 test.describe.configure({ mode: "serial", timeout: 120_000 });
 
-test.describe("o wizard monta um funcionário", () => {
-  test("abre mostrando o que a instalação já trouxe, e não pede o nome de novo", async ({
+test.describe("the wizard assembles an employee", () => {
+  test("opens showing what the installation has already brought, and does not ask for the name again", async ({
     page,
   }) => {
     await login(page);
     await page.waitForURL(/\/onboarding\/welcome/, { timeout: 30_000 });
 
-    // O passo 1 começa pelo que já existe — em vez de um formulário em branco.
     await expect(page.getByText(/já está de pé/i)).toBeVisible();
 
     await expect(page.locator("#display_name")).toHaveValue("");
   });
 
-  test("o aceite de termos leva a documentos que EXISTEM", async ({ page }) => {
-    // O checkbox é obrigatório e linkava duas páginas que respondiam 404.
+  test("acceptance of terms leads to documents that EXIST", async ({ page }) => {
     for (const href of ["/legal/terms", "/legal/privacy"]) {
       const res = await page.request.get(href);
       expect(res.status(), href).toBe(200);
     }
   });
 
-  test("o nome do negócio chega ao cabeçalho do passo seguinte", async ({ page }) => {
+  test("the name of the business appears in the header of the next step", async ({ page }) => {
     await login(page);
     await page.waitForURL(/\/onboarding\/welcome/, { timeout: 30_000 });
 
@@ -100,12 +98,12 @@ test.describe("o wizard monta um funcionário", () => {
     await page.getByRole("button", { name: /^continuar$/i }).click();
     await page.waitForURL(/\/onboarding\/connect-whatsapp/, { timeout: 30_000 });
 
-    const cabecalho = page.locator("header").first();
-    await expect(cabecalho).toContainText("Clínica Bem Viver");
-    await expect(cabecalho).not.toContainText("Minha Empresa");
+    const header = page.locator("header").first();
+    await expect(header).toContainText("Clínica Bem Viver");
+    await expect(header).not.toContainText("Minha Empresa");
   });
 
-  test("o passo do telefone pergunta COMO se conecta antes de assumir o código", async ({
+  test("the phone step asks HOW to connect before assuming the code", async ({
     page,
   }) => {
     await login(page);
@@ -115,68 +113,60 @@ test.describe("o wizard monta um funcionário", () => {
     await expect(page.getByTestId("forma-oficial")).toBeVisible();
     await expect(page.getByTestId("forma-parceiro")).toBeVisible();
 
-    // Nenhuma escolha feita: o código não pode estar na tela ainda.
     await expect(page.locator('img[src*="/whatsapp/qr"]')).toHaveCount(0);
 
-    // A cópia visível fala a língua de quem vende, nunca a do transporte.
-    const corpo = page.locator("body");
-    await expect(corpo).not.toContainText(/provider/i);
-    await expect(corpo).not.toContainText(/channel_session/i);
+    const body = page.locator("body");
+    await expect(body).not.toContainText(/provider/i);
+    await expect(body).not.toContainText(/channel_session/i);
 
-    // Escolher a conta oficial leva ao formulário dela, e dá para voltar —
-    // escolher errado não pode ser uma porta que tranca.
     await page.getByTestId("forma-oficial").locator("input").click();
     await expect(page.getByTestId("canal-oficial-root")).toBeVisible({ timeout: 15_000 });
     await page.getByTestId("voltar-para-escolha").click();
     await expect(page.getByTestId("forma-qr")).toBeVisible();
 
-    // NÃO avança: a spec é serial e o caso seguinte começa neste mesmo passo.
-    // A escolha vive em memória e não é gravada, então voltar aqui não deixa
-    // rastro — se deixasse, o passo já contaria como cumprido.
+
+
+
   });
 
-  test("o passo do telefone não expõe identificador interno nem enum", async ({ page }) => {
+  test("phone pass exposes no internal identifier nor enum", async ({ page }) => {
     await login(page);
     await page.waitForURL(/\/onboarding\/connect-whatsapp/, { timeout: 30_000 });
 
-    const corpo = page.locator("body");
-    // Mostrava "Sessão: org_f3d61bc0" e "Status: INIT".
-    await expect(corpo).not.toContainText(/Sessão:/i);
-    await expect(corpo).not.toContainText(/Status:\s*(INIT|STARTING|SCAN_QR_CODE|WORKING)/);
-    // E nunca mais manda rodar Docker nem aponta para um menu que não existe.
-    await expect(corpo).not.toContainText(/docker compose/i);
-    await expect(corpo).not.toContainText(/Configurações → Canais/i);
+    const body = page.locator("body");
+    await expect(body).not.toContainText(/Sessão:/i);
+    await expect(body).not.toContainText(/Status:\s*(INIT|STARTING|SCAN_QR_CODE|WORKING)/);
+    await expect(body).not.toContainText(/docker compose/i);
+    await expect(body).not.toContainText(/Configurações → Canais/i);
 
     await page.getByRole("button", { name: /pular por enquanto/i }).click();
     await page.waitForURL(/\/onboarding\/setup-ai/, { timeout: 30_000 });
   });
 
-  test("treinar mostra o cérebro dele — e sem chave não é um beco", async ({ page }) => {
+  test("training shows his brain — and without a key it's not an alley", async ({ page }) => {
     await login(page);
     await page.waitForURL(/\/onboarding\/setup-ai/, { timeout: 30_000 });
 
-    const corpo = page.locator("body");
-    await expect(corpo).toContainText(/cérebro/i);
+    const body = page.locator("body");
+    await expect(body).toContainText(/cérebro/i);
 
-    const semChave = await page.locator("#api_key_da_ia").count();
-    if (semChave > 0) {
-      // O beco vira saída: o campo está aqui, no passo em que a chave importa.
+    const withoutKey = await page.locator("#api_key_da_ia").count();
+    if (withoutKey > 0) {
       await expect(page.locator("#provedor_da_ia")).toBeVisible();
       await expect(page.getByRole("button", { name: /guardar a chave/i })).toBeDisabled();
-      await expect(corpo).toContainText(/guardada cifrada/i);
+      await expect(body).toContainText(/guardada cifrada/i);
     } else {
-      await expect(corpo).toContainText(
+      await expect(body).toContainText(
         /Conferindo se a chave tem crédito|Testei agora|não passou|Não consegui testar/i,
       );
     }
   });
 
-  test("treinar: pede as regras da casa e mostra o que ele já sabe fazer", async ({ page }) => {
+  test("train: asks for the house rules and shows what he already knows how to do", async ({ page }) => {
     await login(page);
     await page.waitForURL(/\/onboarding\/setup-ai/, { timeout: 30_000 });
 
     await expect(page.getByRole("heading", { name: /treine seu funcionário/i })).toBeVisible();
-    // As duas listas que não pedem configuração nenhuma.
     await expect(page.getByText(/ele já vem sabendo/i)).toBeVisible();
     await expect(page.getByText(/e nunca vai fazer/i)).toBeVisible();
 
@@ -184,42 +174,39 @@ test.describe("o wizard monta um funcionário", () => {
     await page.locator("#regras_da_casa").fill("Horário: 8h às 18h. Nunca prometa desconto.");
     await page.getByRole("button", { name: /criar e continuar/i }).click();
 
-    const avancou = await page
+    const advanced = await page
       .waitForURL(/\/onboarding\/funil/, { timeout: 30_000 })
       .then(() => true)
       .catch(() => false);
 
-    if (!avancou) {
+    if (!advanced) {
       await expect(page.getByRole("alert").first()).toContainText(/rascunho/i);
       await page.getByRole("button", { name: /continuar sem publicar/i }).click();
       await page.waitForURL(/\/onboarding\/funil/, { timeout: 30_000 });
     }
   });
 
-  test("o quadro chega montado, venha da IA ou de um modelo pronto", async ({ page }) => {
+  test("the painting arrives assembled, whether from AI or a ready-made model", async ({ page }) => {
     await login(page);
     await page.waitForURL(/\/onboarding\/funil/, { timeout: 30_000 });
 
-    const corpo = page.locator("body");
+    const body = page.locator("body");
     await expect(
-      corpo,
+      body,
       "a tela precisa dizer se a sugestão veio da IA ou de um modelo pronto",
     ).toContainText(/montou este quadro|não consegui pedir uma sugestão/i);
 
-    const colunas = page.locator('input[aria-label^="Nome da coluna"]');
-    expect(await colunas.count()).toBeGreaterThanOrEqual(4);
-    await expect(corpo).toContainText(/Ele move o cliente para cá quando fechou negócio/i);
-    await expect(corpo).toContainText(/Ele move o cliente para cá quando não fechou/i);
+    const columns = page.locator('input[aria-label^="Nome da coluna"]');
+    expect(await columns.count()).toBeGreaterThanOrEqual(4);
+    await expect(body).toContainText(/Ele move o cliente para cá quando fechou negócio/i);
+    await expect(body).toContainText(/Ele move o cliente para cá quando não fechou/i);
 
-    // As colunas de desfecho não podem ser removidas: sem elas o banco recusa o
-    // quadro inteiro, e descobrir isso no clique de salvar seria pior.
     await expect(page.getByText("obrigatória").first()).toBeVisible();
 
-    // E o que a instalação trouxe fica à vista, para a troca não parecer mágica.
-    await expect(corpo).toContainText(/Carrinho abandonado/);
+    await expect(body).toContainText(/Carrinho abandonado/);
   });
 
-  test("dá para trocar por um modelo pronto sem depender de IA nenhuma", async ({ page }) => {
+  test("you can exchange it for a ready-made model without depending on any AI", async ({ page }) => {
     await login(page);
     await page.waitForURL(/\/onboarding\/funil/, { timeout: 30_000 });
 
@@ -230,7 +217,7 @@ test.describe("o wizard monta um funcionário", () => {
     await expect(page.locator('input[aria-label="Nome da coluna 1"]')).toHaveValue("New contact");
   });
 
-  test("coluna sem nome barra o salvar, em vez de sumir calada", async ({ page }) => {
+  test("unnamed column bar save, instead of disappearing silently", async ({ page }) => {
     await login(page);
     await page.waitForURL(/\/onboarding\/funil/, { timeout: 30_000 });
 
@@ -239,51 +226,44 @@ test.describe("o wizard monta um funcionário", () => {
     await expect(page.getByText(/dê um nome à coluna em branco/i)).toBeVisible();
     await expect(page.getByRole("button", { name: /usar este quadro/i })).toBeDisabled();
 
-    // Nomeada, o caminho destrava.
     await page.locator('input[aria-label^="Nome da coluna"]').last().fill("Confirmação da véspera");
   });
 
-  test("salvar troca o funil de e-commerce e ENSINA o destino de cada coluna", async ({ page }) => {
+  test("save changes the e-commerce funnel and TEACHES the destination of each column", async ({ page }) => {
     await login(page);
     await page.waitForURL(/\/onboarding\/funil/, { timeout: 30_000 });
     await page.getByRole("button", { name: /usar este quadro/i }).click();
     await page.waitForURL(/\/onboarding\/testar/, { timeout: 30_000 });
 
-    const { data: funil } = await svc
+    const { data: pipeline } = await svc
       .from("crm_pipelines")
       .select("id, name")
       .eq("organization_id", orgId)
       .eq("is_default", true)
       .maybeSingle();
 
-    const { data: etapas } = await svc
+    const { data: stages } = await svc
       .from("crm_stages")
       .select("name, agent_stage_hint, is_won, is_lost")
-      .eq("pipeline_id", funil!.id)
+      .eq("pipeline_id", pipeline!.id)
       .order("position");
 
-    const nomes = (etapas ?? []).map((e) => String(e.name));
-    // O quadro que o gatilho semeia em TODA organização, num produto que se
-    // vende como multi-nicho: a clínica abria o quadro dela e lia isto.
-    expect(nomes).not.toContain("Carrinho abandonado");
-    expect(nomes).not.toContain("Em separação");
-    expect(String(funil!.name)).not.toBe("Orders");
+    const names = (stages ?? []).map((e) => String(e.name));
+    expect(names).not.toContain("Carrinho abandonado");
+    expect(names).not.toContain("Em separação");
+    expect(String(pipeline!.name)).not.toBe("Orders");
 
-    // A metade invisível: sem destino, o funcionário tem o funil no escopo e
-    // não sabe o que significa nenhuma coluna.
-    const comDestino = (etapas ?? []).filter((e) => e.agent_stage_hint !== null);
-    expect(comDestino.length).toBeGreaterThanOrEqual(5);
-    // Uma de ganho e uma de perda, e o destino delas COERENTE com a marcação —
-    // é o que o CHECK `crm_stages_hint_coerente_com_won_lost` cobra.
-    expect((etapas ?? []).filter((e) => e.is_won)).toHaveLength(1);
-    expect((etapas ?? []).filter((e) => e.is_lost)).toHaveLength(1);
-    for (const e of etapas ?? []) {
+    const withDestination = (stages ?? []).filter((e) => e.agent_stage_hint !== null);
+    expect(withDestination.length).toBeGreaterThanOrEqual(5);
+    expect((stages ?? []).filter((e) => e.is_won)).toHaveLength(1);
+    expect((stages ?? []).filter((e) => e.is_lost)).toHaveLength(1);
+    for (const e of stages ?? []) {
       expect(e.is_won, String(e.name)).toBe(e.agent_stage_hint === "won");
       expect(e.is_lost, String(e.name)).toBe(e.agent_stage_hint === "lost");
     }
   });
 
-  test("as regras da casa viraram memória da organização, não prompt do agente", async () => {
+  test("the house rules became the organization's memory, not the agent's prompt", async () => {
     const { data: mem } = await svc
       .from("org_memory_versions")
       .select("content")
@@ -292,35 +272,32 @@ test.describe("o wizard monta um funcionário", () => {
       .maybeSingle();
     expect(mem?.content).toContain("Nunca prometa desconto");
 
-    // O agente EXISTE sempre; o que depende da chave é a VERSÃO publicada.
-    const { data: agente } = await svc
+    const { data: agent } = await svc
       .from("ai_agents")
       .select("kind, system_prompt")
       .eq("organization_id", orgId)
       .limit(1)
       .maybeSingle();
-    expect(agente?.kind, "nasce no formato atual, não no rag_bot legado").toBe("mcp_agent");
-    // As regras não entram no prompt DELE: a segunda contratação nasceria sem elas.
-    expect(agente?.system_prompt).not.toContain("Nunca prometa desconto");
+    expect(agent?.kind, "nasce no formato atual, não no rag_bot legado").toBe("mcp_agent");
+    expect(agent?.system_prompt).not.toContain("Nunca prometa desconto");
 
-    const { data: versao } = await svc
+    const { data: version } = await svc
       .from("ai_agent_versions")
       .select("system_prompt, provider, tool_ids, pipeline_ids")
       .eq("organization_id", orgId)
       .limit(1)
       .maybeSingle();
 
-    if (!versao) {
+    if (!version) {
       return;
     }
 
-    expect(versao.system_prompt).not.toContain("Nunca prometa desconto");
-    // Publicou: então nasceu podendo mexer no CRM, com o provedor da instalação.
-    expect(versao.provider).toBe("anthropic");
-    expect((versao.tool_ids as string[])?.length ?? 0).toBeGreaterThan(0);
+    expect(version.system_prompt).not.toContain("Nunca prometa desconto");
+    expect(version.provider).toBe("anthropic");
+    expect((version.tool_ids as string[])?.length ?? 0).toBeGreaterThan(0);
   });
 
-  test("o wizard termina apresentando o sistema, e o resumo não acusa passo inexistente", async ({
+  test("the wizard ends by presenting the system, and the summary does not indicate non-existent steps", async ({
     page,
   }) => {
     await login(page);
@@ -331,7 +308,6 @@ test.describe("o wizard monta um funcionário", () => {
     await page.getByRole("button", { name: /pular por enquanto/i }).click();
     await page.waitForURL(/\/onboarding\/done/, { timeout: 30_000 });
 
-    // O tour: as peças apresentadas pelo que fazem.
     await expect(page.getByText(/o que mais tem aqui/i)).toBeVisible();
     await expect(page.getByText(/voltar a falar com quem sumiu/i)).toBeVisible();
 

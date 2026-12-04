@@ -7,13 +7,13 @@ import { expect, test, type Page } from "./helpers/test";
 import { credenciaisSupabaseDeTeste } from "../../scripts/lib/env-de-teste";
 import { seedPlatformPlaybook } from "../../lib/agent-engine/agent/playbook-seed";
 
-const credenciais = credenciaisSupabaseDeTeste();
-const db = createClient(credenciais.url, credenciais.serviceRole, {
+const credentials = credenciaisSupabaseDeTeste();
+const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
-const senha = `Local-${randomUUID()}!`;
+const password = `Local-${randomUUID()}!`;
 const orgs: string[] = [];
-const usuarios: string[] = [];
+const users: string[] = [];
 
 test.skip(
   process.env.INTERNAL_AGENT_RUN_STUB !== "true",
@@ -21,35 +21,35 @@ test.skip(
 );
 test.describe.configure({ timeout: 240_000 });
 
-async function inserir(tabela: string, valor: Record<string, unknown>): Promise<string> {
-  const { data, error } = await db.from(tabela).insert(valor).select("id").single();
+async function insert(table: string, value: Record<string, unknown>): Promise<string> {
+  const { data: date, error } = await db.from(table).insert(value).select("id").single();
   if (error) throw error;
-  return data.id as string;
+  return date.id as string;
 }
 
 async function fixture(pool: pg.Pool) {
-  expect(["127.0.0.1", "localhost"]).toContain(new URL(credenciais.dbUrl).hostname);
+  expect(["127.0.0.1", "localhost"]).toContain(new URL(credentials.dbUrl).hostname);
   await seedPlatformPlaybook(pool);
   const email = `sugestao-ui-${randomUUID()}@invariant.test`;
-  const criado = await db.auth.admin.createUser({ email, password: senha, email_confirm: true });
-  if (criado.error || !criado.data.user) throw criado.error;
-  const user = criado.data.user.id;
-  usuarios.push(user);
-  const org = await inserir("organizations", {
+  const created = await db.auth.admin.createUser({ email, password: password, email_confirm: true });
+  if (created.error || !created.data.user) throw created.error;
+  const user = created.data.user.id;
+  users.push(user);
+  const org = await insert("organizations", {
     slug: `sugestao-ui-${randomUUID()}`,
     display_name: "Sugestão local",
     legal_name: "Sugestão local",
     onboarded_at: new Date().toISOString(),
   });
   orgs.push(org);
-  await inserir("user_organizations", {
+  await insert("user_organizations", {
     organization_id: org,
     user_id: user,
     role: "admin",
     accepted_at: new Date().toISOString(),
   });
   const sessionName = randomUUID();
-  const channel = await inserir("channel_sessions", {
+  const channel = await insert("channel_sessions", {
     organization_id: org,
     waha_session_name: sessionName,
     display_name: "Revisão local",
@@ -66,14 +66,14 @@ async function fixture(pool: pg.Pool) {
     window_end_hour: 24,
   });
   if (knobs.error) throw knobs.error;
-  const contact = await inserir("contacts", {
+  const contact = await insert("contacts", {
     organization_id: org,
     name: "Joana Revisão",
     display_name: "Joana Revisão",
     phone_number: "+15557654321",
     force_human: true,
   });
-  const conversation = await inserir("conversations", {
+  const conversation = await insert("conversations", {
     organization_id: org,
     contact_id: contact,
     channel_session_id: channel,
@@ -82,13 +82,13 @@ async function fixture(pool: pg.Pool) {
     assigned_to_user_id: user,
     bot_silenced_until: "infinity",
   });
-  const agent = await inserir("ai_agents", {
+  const agent = await insert("ai_agents", {
     organization_id: org,
     name: "Assistente para revisão",
     system_prompt: "Ajude com informações confirmadas.",
     operation_mode: "assisted",
   });
-  const version = await inserir("ai_agent_versions", {
+  const version = await insert("ai_agent_versions", {
     organization_id: org,
     agent_id: agent,
     version_number: 1,
@@ -98,14 +98,14 @@ async function fixture(pool: pg.Pool) {
     channel_session_id: channel,
     status: "published",
   });
-  const source = await inserir("ai_knowledge_sources", {
+  const source = await insert("ai_knowledge_sources", {
     organization_id: org,
     agent_id: agent,
     source_type: "faq",
     name: "Support",
     status: "ready",
   });
-  const knowledge = await inserir("ai_knowledge_versions", {
+  const knowledge = await insert("ai_knowledge_versions", {
     organization_id: org,
     agent_id: agent,
     version_number: 1,
@@ -132,10 +132,10 @@ type Fixture = Awaited<ReturnType<typeof fixture>>;
 
 async function entrada(
   f: Pick<Fixture, "org" | "contact" | "conversation" | "channel">,
-  texto: string,
+  text: string,
 ) {
   const at = new Date().toISOString();
-  await inserir("messages", {
+  await insert("messages", {
     organization_id: f.org,
     contact_id: f.contact,
     conversation_id: f.conversation,
@@ -144,28 +144,28 @@ async function entrada(
     type: "text",
     status: "received",
     external_id: randomUUID(),
-    body: texto,
+    body: text,
     sent_at: at,
   });
   const r = await db.rpc("fn_mark_conversation_message", {
     p_conv: f.conversation,
     p_direction: "inbound",
-    p_preview: texto,
+    p_preview: text,
     p_at: at,
   });
   if (r.error) throw r.error;
 }
 
-async function entrar(page: Page, f: Fixture) {
+async function signIn(page: Page, f: Fixture) {
   await page.goto("/login");
   await page.getByLabel(/e-?mail/i).fill(f.email);
-  await page.getByLabel(/senha/i).fill(senha);
+  await page.getByLabel(/senha/i).fill(password);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app(?:\/|$)/, { timeout: 60_000 });
 }
 
-const painel = (page: Page) => page.locator('section[aria-label="Assistência do agente"]');
-const botaoSugerir = (page: Page) =>
+const panel = (page: Page) => page.locator('section[aria-label="Assistência do agente"]');
+const buttonSugerir = (page: Page) =>
   page.getByRole("button", { name: "Suggest reply", exact: true });
 
 test.afterAll(async () => {
@@ -173,41 +173,40 @@ test.afterAll(async () => {
     const r = await db.from("organizations").delete().eq("id", org);
     if (r.error) throw r.error;
   }
-  for (const user of usuarios) {
+  for (const user of users) {
     const r = await db.auth.admin.deleteUser(user);
     if (r.error) throw r.error;
   }
 });
 
-test("rejeitar tira a sugestão da tela e diz que rejeitou; sem agente publicado, a falha nomeia o motivo", async ({
+test("reject takes the suggestion off the screen and says it rejected; without published agent, failure names reason", async ({
   page,
 }) => {
-  const pool = new pg.Pool({ connectionString: credenciais.dbUrl, max: 5 });
+  const pool = new pg.Pool({ connectionString: credentials.dbUrl, max: 5 });
   try {
     const f = await fixture(pool);
-    await entrar(page, f);
+    await signIn(page, f);
     await page.goto(`/app/inbox/${f.conversation}`);
 
-    // ── 1) Gera pelo caminho real da rota ──────────────────────────────────
-    const gerada = page.waitForResponse(
+    const generated = page.waitForResponse(
       (r) => r.url().endsWith("/draft-reply") && r.request().method() === "POST",
     );
-    await botaoSugerir(page).click();
-    const resposta = await gerada;
-    expect(resposta.status(), await resposta.text()).toBe(200);
-    await expect(painel(page).getByText("Suggestion to review", { exact: true })).toBeVisible({
+    await buttonSugerir(page).click();
+    const response = await generated;
+    expect(response.status(), await response.text()).toBe(200);
+    await expect(panel(page).getByText("Suggestion to review", { exact: true })).toBeVisible({
       timeout: 20_000,
     });
-    await expect(painel(page).getByLabel("Suggested reply")).toBeVisible({ timeout: 20_000 });
+    await expect(panel(page).getByLabel("Suggested reply")).toBeVisible({ timeout: 20_000 });
     await page.screenshot({
       path: "evidence/triagem-14set/740-a-sugestao-na-tela.png",
       fullPage: false,
     });
 
-    await painel(page)
+    await panel(page)
       .getByLabel("Feedback for the next suggestion")
       .fill("Muito formal para esta cliente.");
-    await painel(page).getByRole("button", { name: "Reject", exact: true }).click();
+    await panel(page).getByRole("button", { name: "Reject", exact: true }).click();
 
     await expect(
       page.getByText("Suggestion rejected. Your feedback will be used for the next suggestion.", {
@@ -225,11 +224,11 @@ test("rejeitar tira a sugestão da tela e diz que rejeitou; sem agente publicado
       "a sugestão rejeitada continua oferecendo os botões de decisão",
     ).toHaveCount(0);
     await expect(
-      painel(page),
+      panel(page),
       "o bloco 'Assistência do agente' continuou ocupando a faixa sem rascunho",
     ).toHaveCount(0, { timeout: 20_000 });
     await expect(
-      botaoSugerir(page),
+      buttonSugerir(page),
       "sem rascunho tem de sobrar o botão de ícone do compositor",
     ).toBeVisible();
     expect(
@@ -249,13 +248,13 @@ test("rejeitar tira a sugestão da tela e diz que rejeitou; sem agente publicado
       f.org,
       f.agent,
     ]);
-    const falhou = page.waitForResponse(
+    const failed = page.waitForResponse(
       (r) => r.url().endsWith("/draft-reply") && r.request().method() === "POST",
     );
-    await botaoSugerir(page).click();
-    const recusa = await falhou;
-    expect(recusa.status()).toBe(422);
-    expect((await recusa.json()).error.code).toBe("reply_no_agent");
+    await buttonSugerir(page).click();
+    const refusal = await failed;
+    expect(refusal.status()).toBe(422);
+    expect((await refusal.json()).error.code).toBe("reply_no_agent");
     await expect(
       page.getByText(
         "No published agent handles this channel. Publish a version of the agent in AI › Agents.",

@@ -22,12 +22,12 @@ export function chunkText(text: string, opts?: ChunkOptions): string[] {
 
   // Step 2: sub-split oversized paragraphs
   const segments: string[] = [];
-  for (const para of paragraphs) {
-    if (para.length <= maxChars) {
-      segments.push(para);
+  for (const toValue of paragraphs) {
+    if (toValue.length <= maxChars) {
+      segments.push(toValue);
     } else {
       // Split by sentence boundaries (". " or ".\n")
-      const sentences = para.split(/\.(?:\s|\n)/).filter((s) => s.trim().length > 0);
+      const sentences = toValue.split(/\.(?:\s|\n)/).filter((s) => s.trim().length > 0);
       let current = "";
       for (const sentence of sentences) {
         const candidate = current ? `${current}. ${sentence.trim()}` : sentence.trim();
@@ -53,15 +53,15 @@ export function chunkText(text: string, opts?: ChunkOptions): string[] {
   // Step 3: apply overlap
   const chunks: string[] = [];
   for (let i = 0; i < segments.length; i++) {
-    const seg = segments[i];
-    if (!seg) continue;
+    const seconds = segments[i];
+    if (!seconds) continue;
     if (i === 0) {
-      chunks.push(seg);
+      chunks.push(seconds);
       continue;
     }
     const prev = chunks[chunks.length - 1] ?? "";
     const tail = prev.length > overlapChars ? prev.slice(-overlapChars) : prev;
-    const chunk = `${tail}\n${seg}`.trim();
+    const chunk = `${tail}\n${seconds}`.trim();
     chunks.push(chunk);
   }
 

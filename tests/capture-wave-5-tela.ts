@@ -17,35 +17,35 @@ const pool = new pg.Pool({ connectionString: envVars.SUPABASE_DB_URL });
 const ORG = CREDS.org_id as string;
 const PIPELINE = (CREDS.crm_vivo as { pipeline_id: string }).pipeline_id;
 const STAGE = Object.values((CREDS.crm_vivo as { stage_ids: Record<string, string> }).stage_ids)[0]!;
-const DONO = (CREDS.users as Record<string, { id: string }>).manager!.id;
+const OWNER = (CREDS.users as Record<string, { id: string }>).manager!.id;
 
-const PREFIXO = "QA-W5T";
+const PREFIX = "QA-W5T";
 const RUN = randomUUID().slice(0, 8);
 
-type Estado = "PASS" | "FALHA" | "BLOQUEADO";
-const resultados: { n: string; nome: string; estado: Estado; detalhe: string }[] = [];
-function record(n: string, nome: string, ok: boolean, detalhe: string, estado?: Estado): void {
-  const e: Estado = estado ?? (ok ? "PASS" : "FALHA");
-  resultados.push({ n, nome, estado: e, detalhe });
-  console.info(`${e.padEnd(9)} [${n}] ${nome} — ${detalhe}`);
+type State = "PASS" | "FALHA" | "BLOQUEADO";
+const results: { n: string; nome: string; estado: State; detalhe: string }[] = [];
+function record(n: string, name: string, ok: boolean, detail: string, state?: State): void {
+  const e: State = state ?? (ok ? "PASS" : "FALHA");
+  results.push({ n, nome: name, estado: e, detalhe: detail });
+  console.info(`${e.padEnd(9)} [${n}] ${name} — ${detail}`);
 }
 
-interface Alvo {
+interface Target {
   chave: string;
   leadId: string;
   titulo: string;
 }
 
-async function montarAlvos(): Promise<Record<string, Alvo>> {
+async function buildAlvos(): Promise<Record<string, Target>> {
   const spec = [
     { chave: "COM", rotulo: "com score 72 e faixa morno persistida" },
     { chave: "ZERO", rotulo: "com score ZERO — sinal legítimo, não ausência" },
     { chave: "SEM", rotulo: "sem linha de score — o agente não sabe" },
     { chave: "AMBOS", rotulo: "score com os DOIS vocabulários de evidência" },
   ];
-  const alvos: Record<string, Alvo> = {};
+  const alvos: Record<string, Target> = {};
   for (const s of spec) {
-    const titulo = `${PREFIXO} ${RUN} ${s.chave} — ${s.rotulo}`;
+    const titulo = `${PREFIX} ${RUN} ${s.chave} — ${s.rotulo}`;
     const { data, error } = await admin
       .from("crm_leads")
       .insert({
@@ -58,11 +58,11 @@ async function montarAlvos(): Promise<Record<string, Alvo>> {
         value_cents: 500_000,
         currency: "BRL",
         owner_kind: "user",
-        owner_user_id: DONO,
+        owner_user_id: OWNER,
         owner_agent_id: null,
         position_in_stage: 7000,
-        // Atividade FRESCA: esfriando tem precedência sobre o medidor, e um alvo
-        // esfriado mostraria a linha do estado errado. Armadilha (a).
+
+
         last_activity_at: new Date().toISOString(),
       } as never)
       .select("id")
@@ -72,7 +72,7 @@ async function montarAlvos(): Promise<Record<string, Alvo>> {
   }
 
   const evidencias: string[] = [];
-  for (const texto of [
+  for (const text of [
     "Cliente confirmou o orçamento por telefone",
     "Objeção de preço resolvida com desconto de 8%",
   ]) {
@@ -83,9 +83,9 @@ async function montarAlvos(): Promise<Record<string, Alvo>> {
         lead_id: alvos.COM!.leadId,
         type: "note",
         actor_kind: "user",
-        performed_by_user_id: DONO,
+        performed_by_user_id: OWNER,
         source_module: "qa",
-        reason: texto,
+        reason: text,
       } as never)
       .select("id")
       .single();
@@ -137,14 +137,14 @@ async function montarAlvos(): Promise<Record<string, Alvo>> {
     ],
   );
 
-  // SEM não recebe linha nenhuma — é o "não sei", e é o par do cenário 17.
+
   return alvos;
 }
 
-async function limpar(): Promise<number> {
+async function clean(): Promise<number> {
   const { rows } = await pool.query<{ id: string }>(
     `select id from crm_leads where organization_id = $1 and title like $2`,
-    [ORG, `${PREFIXO} %`],
+    [ORG, `${PREFIX} %`],
   );
   const ids = rows.map((r) => r.id);
   if (ids.length === 0) return 0;
@@ -154,29 +154,29 @@ async function limpar(): Promise<number> {
   return ids.length;
 }
 
-/** A faixa ③ do card, com a geometria confirmando que peguei a div certa. */
-async function faixaDoAgente(card: Locator): Promise<{ el: Locator; texto: string }> {
+
+async function rangeDoAgent(card: Locator): Promise<{ el: Locator; texto: string }> {
   const el = card.locator(":scope > div").nth(1);
   const box = await el.boundingBox();
-  const altura = box?.height ?? -1;
-  if (altura < 12 || altura > 44) {
-    const todas = await card.locator(":scope > div").allTextContents();
+  const height = box?.height ?? -1;
+  if (height < 12 || height > 44) {
+    const all = await card.locator(":scope > div").allTextContents();
     throw new Error(
-      `[faixa] a 2ª div tem ${Math.round(altura)}px — não é a faixa do agente.\n` +
-        `Divs: ${todas.map((t) => `"${t.replace(/\s+/g, " ").slice(0, 40)}"`).join(" | ")}`,
+      `[faixa] a 2ª div tem ${Math.round(height)}px — não é a faixa do agente.\n` +
+        `Divs: ${all.map((t) => `"${t.replace(/\s+/g, " ").slice(0, 40)}"`).join(" | ")}`,
     );
   }
   return { el, texto: ((await el.innerText()) ?? "").replace(/\s+/g, " ").trim() };
 }
 
-/** Texto revelado por um gatilho (hover ou clique), fora do card. */
-async function reveladoPor(
+
+async function reveladoBy(
   page: Page,
   card: Locator,
-  gatilho: "hover" | "clique",
+  trigger: "hover" | "clique",
 ): Promise<string> {
   const medidor = card.locator("[class*='rounded-full'], [role='meter']").first();
-  const alvo = (await medidor.count()) > 0 ? medidor : card;
+  const target = (await medidor.count()) > 0 ? medidor : card;
   await page.mouse.move(0, 0);
   await page
     .waitForFunction(
@@ -184,12 +184,12 @@ async function reveladoPor(
       { timeout: 5_000 },
     )
     .catch(() => null);
-  await alvo.scrollIntoViewIfNeeded();
-  if (gatilho === "hover") await alvo.hover();
-  else await alvo.click();
+  await target.scrollIntoViewIfNeeded();
+  if (trigger === "hover") await target.hover();
+  else await target.click();
   await page.waitForTimeout(1200);
-  // Dedupe: o wrapper do popper e o próprio tooltip casam os dois, e o texto
-  // saía DUPLICADO — contar marcadores nele daria o dobro das evidências.
+
+
   const camadas = await page
     .locator('[role="tooltip"], [data-radix-popper-content-wrapper], [role="dialog"]')
     .allInnerTexts();
@@ -198,7 +198,7 @@ async function reveladoPor(
 
 async function main(): Promise<void> {
   fs.mkdirSync(EVIDENCE, { recursive: true });
-  const sufixo = carimbar([
+  const suffix = carimbar([
     "tests/capture-wave-5-tela.ts",
     "components/kanban/KanbanCard.tsx",
     "lib/kanban/card-state.ts",
@@ -210,9 +210,9 @@ async function main(): Promise<void> {
     "três leads irmãos criados aqui, com score gravado à mão — o dado real não tem o par zero/ausente",
   );
 
-  const sobras = await limpar();
+  const sobras = await clean();
   if (sobras > 0) console.info(`[limpeza inicial] ${sobras} lead(s) de rodada anterior removidos`);
-  const alvos = await montarAlvos();
+  const alvos = await buildAlvos();
   const browser = await chromium.launch();
 
   try {
@@ -223,123 +223,123 @@ async function main(): Promise<void> {
     await login(page, "manager");
     await gotoBoard(page);
 
-    // ---- PRÉ-CONDIÇÃO (a): nenhum alvo pode estar em estado de precedência ----
+
     const contaminados: string[] = [];
     for (const a of Object.values(alvos)) {
       const { card } = await cardLocator(page, a.titulo);
-      const faixa = await faixaDoAgente(card);
-      if (/Propõe:/i.test(faixa.texto) || /Sem resposta/i.test(faixa.texto)) {
-        contaminados.push(`${a.chave}: "${faixa.texto}"`);
+      const range = await rangeDoAgent(card);
+      if (/Propõe:/i.test(range.texto) || /Sem resposta/i.test(range.texto)) {
+        contaminados.push(`${a.chave}: "${range.texto}"`);
       }
     }
-    const alvosLimpos = contaminados.length === 0;
+    const alvosClean = contaminados.length === 0;
     record(
       "T15.pre",
       "PRECEDÊNCIA: nenhum alvo está aguardando decisão nem esfriando",
-      alvosLimpos,
-      alvosLimpos
+      alvosClean,
+      alvosClean
         ? "os três alvos estão no estado normal — o slot está livre para o medidor"
         : `alvo(s) em estado de precedência maior: ${contaminados.join(" · ")} — ` +
           `medir o medidor aqui reprovaria o produto por um ACERTO dele`,
     );
 
-    const { card: cardCom } = await cardLocator(page, alvos.COM!.titulo);
-    const faixaCom = await faixaDoAgente(cardCom);
-    const mostraNumero = /\b72\s*%/.test(faixaCom.texto);
-    const temMedidor = (await cardCom.locator("[style*='width']").count()) > 0;
+    const { card: cardWith } = await cardLocator(page, alvos.COM!.titulo);
+    const rangeWith = await rangeDoAgent(cardWith);
+    const showsNumber = /\b72\s*%/.test(rangeWith.texto);
+    const hasMedidor = (await cardWith.locator("[style*='width']").count()) > 0;
 
     record(
       "T15.a",
       "CENÁRIO 15: o card mostra medidor + número",
-      alvosLimpos && mostraNumero && temMedidor,
-      `faixa do card com score 72: "${faixaCom.texto || "(vazia)"}" ` +
-        `(número=${mostraNumero} medidor=${temMedidor})`,
-      alvosLimpos ? undefined : "BLOQUEADO",
+      alvosClean && showsNumber && hasMedidor,
+      `faixa do card com score 72: "${rangeWith.texto || "(vazia)"}" ` +
+        `(número=${showsNumber} medidor=${hasMedidor})`,
+      alvosClean ? undefined : "BLOQUEADO",
     );
 
-    // A partir daqui tudo depende de a exibição existir. Sem ela, cada critério
-    // abaixo seria satisfeito por uma tela que não mostra nada.
-    const exibe = mostraNumero && temMedidor;
 
-    // ---- (c) a faixa é LIDA, não derivada ------------------------------------
-    const textoCom = ((await cardCom.innerText()) ?? "").replace(/\s+/g, " ");
-    const mostraPersistida = /morno/i.test(textoCom);
-    const mostraDerivada = /quente/i.test(textoCom);
+
+    const displays = showsNumber && hasMedidor;
+
+
+    const textWith = ((await cardWith.innerText()) ?? "").replace(/\s+/g, " ");
+    const showsPersistida = /morno/i.test(textWith);
+    const showsDerivada = /quente/i.test(textWith);
     record(
       "T15.b",
       "a faixa exibida é a PERSISTIDA, não recalculada do número",
-      exibe && mostraPersistida && !mostraDerivada,
-      exibe
+      displays && showsPersistida && !showsDerivada,
+      displays
         ? `score 72 com faixa "morno" gravada (a régua crua diria "quente"): ` +
-          `tela mostra morno=${mostraPersistida} quente=${mostraDerivada}` +
-          (mostraDerivada ? " — a UI está derivando, e a histerese morre na exibição" : "")
+          `tela mostra morno=${showsPersistida} quente=${showsDerivada}` +
+          (showsDerivada ? " — a UI está derivando, e a histerese morre na exibição" : "")
         : "sem exibição de score não há faixa para comparar",
-      exibe ? undefined : "BLOQUEADO",
+      displays ? undefined : "BLOQUEADO",
     );
 
-    // ---- (b) zero é sinal, não ausência --------------------------------------
+
     const { card: cardZero } = await cardLocator(page, alvos.ZERO!.titulo);
-    const { card: cardSem } = await cardLocator(page, alvos.SEM!.titulo);
-    const faixaZero = await faixaDoAgente(cardZero);
-    const faixaSem = await faixaDoAgente(cardSem);
-    const zeroMostra = /\b0\s*%/.test(faixaZero.texto);
-    const diferentes = faixaZero.texto !== faixaSem.texto;
+    const { card: cardWithout } = await cardLocator(page, alvos.SEM!.titulo);
+    const rangeZero = await rangeDoAgent(cardZero);
+    const rangeWithout = await rangeDoAgent(cardWithout);
+    const zeroShows = /\b0\s*%/.test(rangeZero.texto);
+    const different = rangeZero.texto !== rangeWithout.texto;
     record(
       "T15.c",
       "ZERO e AUSENTE são visualmente diferentes",
-      exibe && zeroMostra && diferentes,
-      `score 0: "${faixaZero.texto || "(vazia)"}" · sem score: "${faixaSem.texto || "(vazia)"}" ` +
-        `→ zero visível=${zeroMostra} distintos=${diferentes}` +
-        (!diferentes && exibe ? " — `score || traço` mata o zero legítimo" : ""),
-      exibe ? undefined : "BLOQUEADO",
+      displays && zeroShows && different,
+      `score 0: "${rangeZero.texto || "(vazia)"}" · sem score: "${rangeWithout.texto || "(vazia)"}" ` +
+        `→ zero visível=${zeroShows} distintos=${different}` +
+        (!different && displays ? " — `score || traço` mata o zero legítimo" : ""),
+      displays ? undefined : "BLOQUEADO",
     );
 
-    // ---- (e) evidência é ATÉ três ---------------------------------------------
-    const porHover = exibe ? await reveladoPor(page, cardCom, "hover") : "";
-    const revelaRazao = /objeção de preço resolvida/i.test(porHover);
+
+    const byHover = displays ? await reveladoBy(page, cardWith, "hover") : "";
+    const revealsReason = /objeção de preço resolvida/i.test(byHover);
     record(
       "T15.d",
       "o porquê está a UM gesto",
-      exibe && revelaRazao,
-      exibe ? `revelado no hover: "${porHover.slice(0, 130) || "(nada)"}"` : "sem medidor não há o que revelar",
-      exibe ? undefined : "BLOQUEADO",
+      displays && revealsReason,
+      displays ? `revelado no hover: "${byHover.slice(0, 130) || "(nada)"}"` : "sem medidor não há o que revelar",
+      displays ? undefined : "BLOQUEADO",
     );
 
-    const semLastro = /Sem evidências registradas/i.test(porHover);
+    const withoutLastro = /Sem evidências registradas/i.test(byHover);
     const { card: cardAmbos } = await cardLocator(page, alvos.AMBOS!.titulo);
-    const faixaAmbos = await faixaDoAgente(cardAmbos);
-    const ambosRenderizou = /\b72\s*%/.test(faixaAmbos.texto);
-    const porHoverAmbos = exibe && ambosRenderizou ? await reveladoPor(page, cardAmbos, "hover") : "";
-    const ambosMostra = /desconto de 8%/i.test(porHoverAmbos);
+    const rangeAmbos = await rangeDoAgent(cardAmbos);
+    const ambosRenderizou = /\b72\s*%/.test(rangeAmbos.texto);
+    const byHoverAmbos = displays && ambosRenderizou ? await reveladoBy(page, cardAmbos, "hover") : "";
+    const ambosShows = /desconto de 8%/i.test(byHoverAmbos);
     record(
       "T15.d2",
       "as evidências GRAVADAS aparecem — as duas, sem cota e sem invenção",
-      exibe && !semLastro,
-      exibe
-        ? `lead com o lastro canônico: ${semLastro ? '"Sem evidências registradas"' : "evidências na tela"} · ` +
-          `lead de controle (faixa="${faixaAmbos.texto}"): ` +
-          `${!ambosRenderizou ? "INCONCLUSIVO — o card do controle nem mostrou score" : ambosMostra ? "evidências na tela" : "nada"}` +
-          (semLastro && ambosMostra
+      displays && !withoutLastro,
+      displays
+        ? `lead com o lastro canônico: ${withoutLastro ? '"Sem evidências registradas"' : "evidências na tela"} · ` +
+          `lead de controle (faixa="${rangeAmbos.texto}"): ` +
+          `${!ambosRenderizou ? "INCONCLUSIVO — o card do controle nem mostrou score" : ambosShows ? "evidências na tela" : "nada"}` +
+          (withoutLastro && ambosShows
             ? " — DIVERGÊNCIA DE VOCABULÁRIO DE VOLTA: há lastro que o banco aceita e a tela não lê"
             : "")
         : "sem medidor não há o que revelar",
-      exibe ? undefined : "BLOQUEADO",
+      displays ? undefined : "BLOQUEADO",
     );
 
-    // ---- (f) hover tem equivalente por clique ---------------------------------
+
     await page.reload();
     await page.locator("[data-rfd-draggable-id]").first().waitFor({ state: "visible" });
-    const { card: cardCom2 } = await cardLocator(page, alvos.COM!.titulo);
-    const porClique = exibe ? await reveladoPor(page, cardCom2, "clique") : "";
-    // Antes de acusar, tento o OUTRO caminho sem mouse: foco por teclado. Radix
-    // abre tooltip no foco, e reprovar sem tentar seria acusar por um gesto só.
-    let porFoco = "";
-    if (exibe && porClique.length === 0) {
-      const foco = cardCom2.locator("[tabindex], button, [role='meter']").first();
-      if ((await foco.count()) > 0) {
-        await foco.focus().catch(() => null);
+    const { card: cardWith2 } = await cardLocator(page, alvos.COM!.titulo);
+    const byClick = displays ? await reveladoBy(page, cardWith2, "clique") : "";
+
+
+    let byFocus = "";
+    if (displays && byClick.length === 0) {
+      const focus = cardWith2.locator("[tabindex], button, [role='meter']").first();
+      if ((await focus.count()) > 0) {
+        await focus.focus().catch(() => null);
         await page.waitForTimeout(900);
-        porFoco = (
+        byFocus = (
           await page
             .locator('[role="tooltip"], [data-radix-popper-content-wrapper], [role="dialog"]')
             .allInnerTexts()
@@ -352,49 +352,49 @@ async function main(): Promise<void> {
     record(
       "T15.e",
       "quem usa TOQUE também alcança o porquê (clique revela o mesmo)",
-      exibe && (/objeção de preço resolvida/i.test(porClique) || /objeção de preço resolvida/i.test(porFoco)),
-      exibe
-        ? `clique: "${porClique.slice(0, 90) || "(nada)"}" · foco por teclado: "${porFoco.slice(0, 90) || "(nada)"}"` +
-          (porClique.length === 0 && porFoco.length === 0
+      displays && (/objeção de preço resolvida/i.test(byClick) || /objeção de preço resolvida/i.test(byFocus)),
+      displays
+        ? `clique: "${byClick.slice(0, 90) || "(nada)"}" · foco por teclado: "${byFocus.slice(0, 90) || "(nada)"}"` +
+          (byClick.length === 0 && byFocus.length === 0
             ? " — quem não tem mouse não alcança o porquê"
             : "")
         : "sem medidor não há o que revelar",
-      exibe ? undefined : "BLOQUEADO",
+      displays ? undefined : "BLOQUEADO",
     );
 
-    // ---- (d) o cenário 17 com o PAR na mesma captura --------------------------
+
     record(
       "T17",
       "CENÁRIO 17: lead sem sinal NÃO inventa score — com o par ao lado",
-      exibe && !/\d+\s*%/.test(faixaSem.texto),
-      exibe
-        ? `ao lado de um card que mostra 72%, o card sem score diz "${faixaSem.texto || "(vazio)"}"`
+      displays && !/\d+\s*%/.test(rangeWithout.texto),
+      displays
+        ? `ao lado de um card que mostra 72%, o card sem score diz "${rangeWithout.texto || "(vazio)"}"`
         : "VERDE VAZIO se medido agora: nenhum card mostra score, então 'não inventa' é verdade por ausência",
-      exibe ? undefined : "BLOQUEADO",
+      displays ? undefined : "BLOQUEADO",
     );
 
-    await shotCard(page, alvos.COM!.titulo, `wave-5-tela-com-score${sufixo}.png`);
-    await shotPage(page, `wave-5-tela-par-com-e-sem-score${sufixo}.png`, false);
+    await shotCard(page, alvos.COM!.titulo, `wave-5-tela-com-score${suffix}.png`);
+    await shotPage(page, `wave-5-tela-par-com-e-sem-score${suffix}.png`, false);
   } finally {
     await browser.close();
-    const n = await limpar();
+    const n = await clean();
     console.info(`[limpeza] ${n} lead(s) de teste removidos`);
     await pool.end().catch(() => null);
   }
 
-  const pass = resultados.filter((r) => r.estado === "PASS").length;
-  const falha = resultados.filter((r) => r.estado === "FALHA").length;
-  const bloq = resultados.filter((r) => r.estado === "BLOQUEADO").length;
-  console.info(`\n=== WAVE 5 / TELA: ${pass} verdes · ${falha} vermelhos · ${bloq} bloqueados ===`);
-  for (const r of resultados.filter((x) => x.estado !== "PASS")) {
+  const pass = results.filter((r) => r.estado === "PASS").length;
+  const failure = results.filter((r) => r.estado === "FALHA").length;
+  const bloq = results.filter((r) => r.estado === "BLOQUEADO").length;
+  console.info(`\n=== WAVE 5 / TELA: ${pass} verdes · ${failure} vermelhos · ${bloq} bloqueados ===`);
+  for (const r of results.filter((x) => x.estado !== "PASS")) {
     console.info(`  ${r.estado} [${r.n}] ${r.nome}: ${r.detalhe}`);
   }
-  if (falha > 0) process.exit(1);
+  if (failure > 0) process.exit(1);
 }
 
 main().catch(async (err) => {
   console.error("❌ Wave 5 / tela falhou:", err);
-  await limpar().catch(() => null);
+  await clean().catch(() => null);
   await pool.end().catch(() => null);
   process.exit(1);
 });

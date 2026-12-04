@@ -14,18 +14,18 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-const AGENTE_A = "dddddddd-1111-4000-8000-000000000001";
-const AGENTE_B = "dddddddd-1111-4000-8000-000000000002";
-const VERSAO_A = "dddddddd-2222-4000-8000-000000000001";
-const VERSAO_B = "dddddddd-2222-4000-8000-000000000002";
-const FONTE_A = "dddddddd-3333-4000-8000-000000000001";
-const FONTE_B = "dddddddd-3333-4000-8000-000000000002";
+const AGENT = "dddddddd-1111-4000-8000-000000000001";
+const AGENT_B = "dddddddd-1111-4000-8000-000000000002";
+const VERSION = "dddddddd-2222-4000-8000-000000000001";
+const VERSION_B = "dddddddd-2222-4000-8000-000000000002";
+const SOURCE = "dddddddd-3333-4000-8000-000000000001";
+const SOURCE_B = "dddddddd-3333-4000-8000-000000000002";
 const KBV_LEGADA = "dddddddd-4444-4000-8000-000000000001";
 const CRED = "dddddddd-5555-4000-8000-000000000001";
 
-/** Vetor determinístico de 1536 dims — o mesmo para tudo, porque o que se mede
- *  aqui é o RECORTE (quais linhas voltam), não o ranking. */
-const VETOR = `(select array_fill(0.1::real, array[1536])::vector)`;
+
+
+const VECTOR = `(select array_fill(0.1::real, array[1536])::vector)`;
 
 function seedAcervo(): void {
   sql(`
@@ -36,51 +36,51 @@ function seedAcervo(): void {
       on conflict do nothing;
 
     insert into public.ai_agents (id, organization_id, name, system_prompt, kind, is_default)
-      values ('${AGENTE_A}', '${GOV_ORG}', 'Acervo A', 'p', 'mcp_agent', false),
-             ('${AGENTE_B}', '${GOV_ORG}', 'Acervo B', 'p', 'mcp_agent', false)
+      values ('${AGENT}', '${GOV_ORG}', 'Acervo A', 'p', 'mcp_agent', false),
+             ('${AGENT_B}', '${GOV_ORG}', 'Acervo B', 'p', 'mcp_agent', false)
       on conflict do nothing;
 
     -- DUAS fontes do MESMO tipo, ativas, na mesma organização. Era exatamente o
     -- que o índice único derrubado impedia.
     insert into public.ai_knowledge_sources
       (id, organization_id, agent_id, source_type, name, status, is_active)
-      values ('${FONTE_A}', '${GOV_ORG}', null, 'documento', 'Manual do suporte', 'ready', true),
-             ('${FONTE_B}', '${GOV_ORG}', null, 'documento', 'Tabela de comissões', 'ready', true)
+      values ('${SOURCE}', '${GOV_ORG}', null, 'documento', 'Manual do suporte', 'ready', true),
+             ('${SOURCE_B}', '${GOV_ORG}', null, 'documento', 'Tabela de comissões', 'ready', true)
       on conflict do nothing;
 
     -- UMA versão de índice compartilhada pelas duas fontes: é a forma das
     -- versões anteriores à 0181, e ela precisa continuar funcionando.
     insert into public.ai_knowledge_versions
       (id, organization_id, agent_id, knowledge_source_id, version_number, status, is_active)
-      values ('${KBV_LEGADA}', '${GOV_ORG}', '${AGENTE_A}', null, 1, 'ready', true)
+      values ('${KBV_LEGADA}', '${GOV_ORG}', '${AGENT}', null, 1, 'ready', true)
       on conflict do nothing;
 
     update public.ai_knowledge_sources
        set active_kb_version_id = '${KBV_LEGADA}'
-     where id in ('${FONTE_A}', '${FONTE_B}');
+     where id in ('${SOURCE}', '${SOURCE_B}');
 
     insert into public.ai_chunks
       (organization_id, knowledge_source_id, kb_version_id, position, content, content_hash, token_count, embedding)
-      values ('${GOV_ORG}', '${FONTE_A}', '${KBV_LEGADA}', 0, 'trecho do manual do suporte', 'h1', 6, ${VETOR}),
-             ('${GOV_ORG}', '${FONTE_B}', '${KBV_LEGADA}', 0, 'trecho da tabela de comissoes', 'h2', 6, ${VETOR})
+      values ('${GOV_ORG}', '${SOURCE}', '${KBV_LEGADA}', 0, 'trecho do manual do suporte', 'h1', 6, ${VECTOR}),
+             ('${GOV_ORG}', '${SOURCE_B}', '${KBV_LEGADA}', 0, 'trecho da tabela de comissoes', 'h2', 6, ${VECTOR})
       on conflict do nothing;
 
     insert into public.ai_agent_versions
       (id, organization_id, agent_id, version_number, system_prompt, provider, model,
        credential_id, channel_session_id, status, knowledge_source_ids)
-      values ('${VERSAO_A}', '${GOV_ORG}', '${AGENTE_A}', 1, 'p', 'openai', 'gpt-5-mini',
-              '${CRED}', '${GOV_SESSION}', 'draft', array['${FONTE_A}']::uuid[]),
-             ('${VERSAO_B}', '${GOV_ORG}', '${AGENTE_B}', 1, 'p', 'openai', 'gpt-5-mini',
-              '${CRED}', '${GOV_SESSION}', 'draft', array['${FONTE_B}']::uuid[])
+      values ('${VERSION}', '${GOV_ORG}', '${AGENT}', 1, 'p', 'openai', 'gpt-5-mini',
+              '${CRED}', '${GOV_SESSION}', 'draft', array['${SOURCE}']::uuid[]),
+             ('${VERSION_B}', '${GOV_ORG}', '${AGENT_B}', 1, 'p', 'openai', 'gpt-5-mini',
+              '${CRED}', '${GOV_SESSION}', 'draft', array['${SOURCE_B}']::uuid[])
       on conflict do nothing;
   `);
 }
 
-function trechosDe(fontes: string[]): string[] {
-  const lista = fontes.map((f) => `'${f}'`).join(",");
+function excerptsOf(sources: string[]): string[] {
+  const list = sources.map((f) => `'${f}'`).join(",");
   const out = sql(`
     select content from public.fn_buscar_trechos_das_fontes(
-      '${GOV_ORG}', array[${lista}]::uuid[], ${VETOR}, 10, -1
+      '${GOV_ORG}', array[${list}]::uuid[], ${VECTOR}, 10, -1
     ) order by content;
   `);
   return out.split("\n").filter((l) => l.trim().length > 0);
@@ -91,8 +91,8 @@ beforeAll(() => {
   seedAcervo();
 });
 
-describe("0181 — o acervo deixa de pertencer a um agente", () => {
-  it("a fonte pode não ter agente: `agent_id` é nullable", () => {
+describe("0181 — the collection no longer belongs to an agent", () => {
+  it("the source may not have an agent: `agent_id` is nullable", () => {
     expect(
       sql(`
         select is_nullable from information_schema.columns
@@ -101,13 +101,13 @@ describe("0181 — o acervo deixa de pertencer a um agente", () => {
     ).toBe("YES");
   });
 
-  it("o índice que dava UM material por categoria por agente não existe mais", () => {
+  it("the index that gave ONE material per category per agent no longer exists", () => {
     expect(indexExists("ai_knowledge_sources_unique_per_agent")).toBe(false);
   });
 
-  it("duas fontes ATIVAS do mesmo tipo convivem na organização", () => {
-    // O par positivo do caso acima: sem ele, "o índice sumiu" passaria com a
-    // tabela vazia ou com as duas fontes rejeitadas por outro motivo.
+  it("two ACTIVE sources of the same type coexist in the organization", () => {
+
+
     expect(
       Number(
         sql(`
@@ -118,8 +118,8 @@ describe("0181 — o acervo deixa de pertencer a um agente", () => {
     ).toBeGreaterThanOrEqual(2);
   });
 
-  it("nome duplicado na MESMA organização é recusado — é por ele que a pessoa distingue", () => {
-    let recusou = false;
+  it("duplicate name in the SAME organization is rejected — this is how the person distinguishes", () => {
+    let refused = false;
     try {
       sql(`
         insert into public.ai_knowledge_sources
@@ -127,84 +127,84 @@ describe("0181 — o acervo deixa de pertencer a um agente", () => {
           values ('${GOV_ORG}', 'faq', 'Manual do suporte', 'ready', true);
       `);
     } catch (err) {
-      recusou = /duplicate key|unique/i.test(String((err as { stderr?: string }).stderr ?? err));
+      refused = /duplicate key|unique/i.test(String((err as { stderr?: string }).stderr ?? err));
     }
-    expect(recusou, "dois materiais ativos com o mesmo nome passaram").toBe(true);
+    expect(refused, "dois materiais ativos com o mesmo nome passaram").toBe(true);
   });
 
-  it("arquivar pela metade é recusado pelo banco", () => {
-    // `status='archived'` com `is_active=true` era o estado real do produto —
-    // nenhuma linha do repo jamais escreveu `is_active = false`.
-    let recusou = false;
+  it("filing halfway is refused by the bank", () => {
+
+
+    let refused = false;
     try {
       sql(`
         update public.ai_knowledge_sources
            set status='archived'
-         where id='${FONTE_B}';
+         where id='${SOURCE_B}';
       `);
     } catch (err) {
-      recusou = /arquivada_nao_e_ativa|check constraint/i.test(
+      refused = /arquivada_nao_e_ativa|check constraint/i.test(
         String((err as { stderr?: string }).stderr ?? err),
       );
     }
-    expect(recusou, "arquivou e deixou a fonte ativa").toBe(true);
+    expect(refused, "arquivou e deixou a fonte ativa").toBe(true);
   });
 });
 
-describe("0181 — a busca devolve só o material que o agente pode ler", () => {
-  it("cada assistente recebe o acervo DELE", () => {
-    expect(trechosDe([FONTE_A])).toEqual(["trecho do manual do suporte"]);
-    expect(trechosDe([FONTE_B])).toEqual(["trecho da tabela de comissoes"]);
+describe("0181 — the search returns only material that the agent can read", () => {
+  it("each assistant receives HIS collection", () => {
+    expect(excerptsOf([SOURCE])).toEqual(["trecho do manual do suporte"]);
+    expect(excerptsOf([SOURCE_B])).toEqual(["trecho da tabela de comissoes"]);
   });
 
-  it("uma versão LEGADA (multi-fonte) continua respondendo por fonte", () => {
-    const juntos = trechosDe([FONTE_A, FONTE_B]);
-    expect(juntos).toHaveLength(2);
+  it("a LEGACY version (multi-source) continues to respond by source", () => {
+    const together = excerptsOf([SOURCE, SOURCE_B]);
+    expect(together).toHaveLength(2);
   });
 
-  it("lista vazia devolve vazio — falha FECHADA, e não 'tudo'", () => {
-    expect(trechosDe([])).toEqual([]);
+  it("empty list returns empty — failure CLOSED, not 'all'", () => {
+    expect(excerptsOf([])).toEqual([]);
   });
 
-  it("fonte ARQUIVADA sai da busca sem precisar apagar chunk nenhum", () => {
+  it("ARCHIVED source leaves the search without having to delete any chunk", () => {
     sql(`
       update public.ai_knowledge_sources
          set status='archived', is_active=false
-       where id='${FONTE_B}';
+       where id='${SOURCE_B}';
     `);
-    expect(trechosDe([FONTE_B])).toEqual([]);
-    // E volta: sem devolver o estado, o arquivo seguinte mede o resto deste.
+    expect(excerptsOf([SOURCE_B])).toEqual([]);
+
     sql(`
       update public.ai_knowledge_sources
          set status='ready', is_active=true
-       where id='${FONTE_B}';
+       where id='${SOURCE_B}';
     `);
-    expect(trechosDe([FONTE_B])).toHaveLength(1);
+    expect(excerptsOf([SOURCE_B])).toHaveLength(1);
   });
 
-  it("material indexado com OUTRO modelo fica de fora — vetor incomparável responde errado", () => {
+  it("material indexed with ANOTHER model is left out — unmatched vector answers wrong", () => {
     sql(`update public.ai_knowledge_versions set embedding_model='outro-modelo' where id='${KBV_LEGADA}';`);
     const out = sql(`
       select count(*) from public.fn_buscar_trechos_das_fontes(
-        '${GOV_ORG}', array['${FONTE_A}']::uuid[], ${VETOR}, 10, -1, 'openai/text-embedding-3-small'
+        '${GOV_ORG}', array['${SOURCE}']::uuid[], ${VECTOR}, 10, -1, 'openai/text-embedding-3-small'
       );
     `);
     expect(Number(out), "trecho de outro modelo entrou na busca").toBe(0);
 
-    // Par positivo: com o modelo casando, o mesmo trecho volta. Sem esta
-    // metade, "0 linhas" passaria com a função quebrada.
+
+
     sql(`update public.ai_knowledge_versions set embedding_model='openai/text-embedding-3-small' where id='${KBV_LEGADA}';`);
     const ok = sql(`
       select count(*) from public.fn_buscar_trechos_das_fontes(
-        '${GOV_ORG}', array['${FONTE_A}']::uuid[], ${VETOR}, 10, -1, 'openai/text-embedding-3-small'
+        '${GOV_ORG}', array['${SOURCE}']::uuid[], ${VECTOR}, 10, -1, 'openai/text-embedding-3-small'
       );
     `);
     expect(Number(ok)).toBe(1);
   });
 
-  it("a função não é alcançável pela chave anônima", () => {
-    // Ela vai no bundle do browser. Função nova em `public` nasce exposta por
-    // DUAS origens, e tratar só uma deixa o buraco com o gate verde.
+  it("function is not reachable by anonymous key", () => {
+
+
     const grants = sql(`
       select coalesce(string_agg(distinct grantee, ','), '') from information_schema.role_routine_grants
        where routine_schema='public' and routine_name='fn_buscar_trechos_das_fontes'
@@ -214,74 +214,74 @@ describe("0181 — a busca devolve só o material que o agente pode ler", () => 
   });
 });
 
-describe("0181 — o escopo mora na versão publicada", () => {
-  it("`knowledge_source_ids` existe em ai_agent_versions", () => {
+describe("0181 — scope lives in published version", () => {
+  it("`knowledge_source_ids` exists in ai_agent_versions", () => {
     expect(columnExists("ai_agent_versions", "knowledge_source_ids")).toBe(true);
   });
 
-  it("versão PUBLICADA não muda de acervo sem virar versão nova", () => {
-    sql(`update public.ai_agent_versions set status='published' where id='${VERSAO_A}';`);
-    let recusou = false;
+  it("PUBLISHED version does not change collection without becoming a new version", () => {
+    sql(`update public.ai_agent_versions set status='published' where id='${VERSION}';`);
+    let refused = false;
     try {
       sql(`
         update public.ai_agent_versions
-           set knowledge_source_ids = array['${FONTE_B}']::uuid[]
-         where id='${VERSAO_A}';
+           set knowledge_source_ids = array['${SOURCE_B}']::uuid[]
+         where id='${VERSION}';
       `);
     } catch (err) {
-      recusou = /imutável|immutable/i.test(String((err as { stderr?: string }).stderr ?? err));
+      refused = /imutável|immutable/i.test(String((err as { stderr?: string }).stderr ?? err));
     }
-    sql(`update public.ai_agent_versions set status='draft' where id='${VERSAO_A}';`);
+    sql(`update public.ai_agent_versions set status='draft' where id='${VERSION}';`);
     expect(
-      recusou,
+      refused,
       "escopo de leitura editável em versão publicada é a própria ausência de escopo",
     ).toBe(true);
   });
 
-  it("versão RASCUNHO muda normalmente (par positivo)", () => {
-    // Sem esta metade, o caso acima passaria com o trigger recusando TUDO.
+  it("DRAFT version changes normally (positive pair)", () => {
+
     sql(`
       update public.ai_agent_versions
-         set knowledge_source_ids = array['${FONTE_A}']::uuid[]
-       where id='${VERSAO_A}';
+         set knowledge_source_ids = array['${SOURCE}']::uuid[]
+       where id='${VERSION}';
     `);
     expect(
-      sql(`select array_length(knowledge_source_ids, 1) from public.ai_agent_versions where id='${VERSAO_A}';`),
+      sql(`select array_length(knowledge_source_ids, 1) from public.ai_agent_versions where id='${VERSION}';`),
     ).toBe("1");
   });
 });
 
-describe("0181 — o papel mais fraco não apaga a base de conhecimento", () => {
-  it("viewer LÊ o acervo (a tela precisa)", () => {
+describe("0181 — weakest paper does not delete knowledge base", () => {
+  it("viewer READS the collection (the screen is accurate)", () => {
     expect(
       countAs(GOV_VIEWER, `select count(*) from public.ai_knowledge_sources where organization_id='${GOV_ORG}';`),
     ).toBeGreaterThan(0);
   });
 
-  it("viewer NÃO apaga fonte de conhecimento", () => {
+  it("viewer DOES NOT delete knowledge source", () => {
     expect(
-      writeCountAs(GOV_VIEWER, `delete from public.ai_knowledge_sources where id='${FONTE_A}'`),
+      writeCountAs(GOV_VIEWER, `delete from public.ai_knowledge_sources where id='${SOURCE}'`),
     ).toBe(0);
   });
 
-  it("viewer NÃO apaga trecho indexado", () => {
+  it("viewer DOES NOT delete indexed section", () => {
     expect(
       writeCountAs(GOV_VIEWER, `delete from public.ai_chunks where organization_id='${GOV_ORG}'`),
     ).toBe(0);
   });
 
-  it("manager EDITA o acervo — o par positivo do gate", () => {
-    // Sem ele, os dois casos acima ficariam verdes com a policy negando todo
-    // mundo, e a tela de conhecimento estaria quebrada para o dono do negócio.
+  it("manager EDIT the collection — the positive pair of the gate", () => {
+
+
     expect(
       writeCountAs(
         GOV_MANAGER,
-        `update public.ai_knowledge_sources set name='Manual do suporte' where id='${FONTE_A}'`,
+        `update public.ai_knowledge_sources set name='Manual do suporte' where id='${SOURCE}'`,
       ),
     ).toBe(1);
   });
 
-  it("admin apaga trecho indexado — o par positivo do gate de escrita do motor", () => {
+  it("admin deletes indexed section — the positive pair of the engine's write gate", () => {
     expect(
       writeCountAs(
         GOV_ADMIN,
@@ -290,7 +290,7 @@ describe("0181 — o papel mais fraco não apaga a base de conhecimento", () => 
     ).toBeGreaterThan(0);
   });
 
-  it("`anon` não tem GRANT nenhum nas quatro tabelas do acervo", () => {
+  it("`anon` does not have any GRANT in the four tables in the collection", () => {
     const grants = sql(`
       select coalesce(string_agg(distinct table_name, ','), '') from information_schema.role_table_grants
        where grantee='anon'

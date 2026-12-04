@@ -43,7 +43,7 @@ vi.mock("@/lib/channels/graph-parceiro/credentials", () => ({
 vi.mock("@/lib/channels/graph-parceiro/validate-credentials", () => ({
   validateGraphPartnerCredentials: h.validarEspelho,
 }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => dubleDoBanco() }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => doubleDatabase() }));
 
 import { PATCH as renomear } from "@/app/api/v1/channel-sessions/[id]/name/route";
 import { POST as salvarEspelho } from "@/app/api/v1/channels/graph-partner/route";
@@ -53,67 +53,67 @@ import { CHANNEL_PROVIDER_DATAFY, CHANNEL_PROVIDER_META } from "@/lib/channels/c
 import { PARTNER_CHANNEL_PROVIDER } from "@/lib/channels/connect";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
 
-/** Só o que estas rotas pedem ao banco: filtro por igualdade, update, insert. */
-function dubleDoBanco() {
+
+function doubleDatabase() {
   return {
     from() {
-      const filtros: Array<[string, unknown]> = [];
+      const filters: Array<[string, unknown]> = [];
       let op: "select" | "update" | "insert" | "delete" = "select";
-      let corpo: Record<string, unknown> = {};
-      let unica = false;
-      let comRetorno = false;
-      const casam = () =>
-        h.linhas.filter((l) => filtros.every(([c, v]) => (l[c] ?? null) === v));
-      const executar = () => {
-        // A limpeza dos modelos de outra conta: este arquivo não semeia modelo.
+      let bodyLocal: Record<string, unknown> = {};
+      let single = false;
+      let withReturn = false;
+      const match = () =>
+        h.linhas.filter((l) => filters.every(([c, v]) => (l[c] ?? null) === v));
+      const run = () => {
+
         if (op === "delete") return { error: null, count: 0 };
         if (op === "insert") {
-          const nova = { id: CANAL, archived_at: null, ...corpo };
-          h.linhas.push(nova);
-          return { data: nova, error: null };
+          const newValue = { id: CHANNEL, archived_at: null, ...bodyLocal };
+          h.linhas.push(newValue);
+          return { data: newValue, error: null };
         }
-        const achadas = casam();
+        const achadas = match();
         if (op === "update") {
-          for (const l of achadas) Object.assign(l, corpo);
-          if (!comRetorno) return { data: null, error: null };
+          for (const l of achadas) Object.assign(l, bodyLocal);
+          if (!withReturn) return { data: null, error: null };
         }
-        return { data: unica ? (achadas[0] ?? null) : achadas, error: null };
+        return { data: single ? (achadas[0] ?? null) : achadas, error: null };
       };
       const q = {
-        select: () => ((comRetorno = true), q),
-        eq: (c: string, v: unknown) => (filtros.push([c, v]), q),
-        is: (c: string, v: unknown) => (filtros.push([c, v]), q),
+        select: () => ((withReturn = true), q),
+        eq: (c: string, v: unknown) => (filters.push([c, v]), q),
+        is: (c: string, v: unknown) => (filters.push([c, v]), q),
         neq: () => q,
         order: () => q,
         limit: () => q,
-        maybeSingle: () => ((unica = true), q),
-        single: () => ((unica = true), q),
-        update: (p: Record<string, unknown>) => ((op = "update"), (corpo = p), (comRetorno = false), q),
-        insert: (p: Record<string, unknown>) => ((op = "insert"), (corpo = p), q),
+        maybeSingle: () => ((single = true), q),
+        single: () => ((single = true), q),
+        update: (p: Record<string, unknown>) => ((op = "update"), (bodyLocal = p), (withReturn = false), q),
+        insert: (p: Record<string, unknown>) => ((op = "insert"), (bodyLocal = p), q),
         delete: () => ((op = "delete"), q),
-        then: (ok: (r: unknown) => unknown, erro?: (e: unknown) => unknown) =>
-          Promise.resolve(executar()).then(ok, erro),
+        then: (ok: (r: unknown) => unknown, error?: (e: unknown) => unknown) =>
+          Promise.resolve(run()).then(ok, error),
       };
       return q;
     },
   };
 }
 
-const pedido = (url: string, method: string, body: unknown) =>
+const order = (url: string, method: string, body: unknown) =>
   new NextRequest(`https://crm.test${url}`, { method, body: JSON.stringify(body) });
 
-async function renomearPara(nome: string) {
-  const r = await renomear(pedido(`/api/v1/channel-sessions/${CANAL}/name`, "PATCH", { display_name: nome }), {
-    params: Promise.resolve({ id: CANAL }),
+async function renameTo(name: string) {
+  const r = await renomear(order(`/api/v1/channel-sessions/${CHANNEL}/name`, "PATCH", { display_name: name }), {
+    params: Promise.resolve({ id: CHANNEL }),
   });
   expect(r.status).toBe(200);
 }
 
-function canal(provider: string): Record<string, unknown> {
+function channel(provider: string): Record<string, unknown> {
   return {
-    id: CANAL,
+    id: CHANNEL,
     organization_id: ORG,
     provider,
     display_name: "Nome do provedor",
@@ -124,13 +124,13 @@ function canal(provider: string): Record<string, unknown> {
   };
 }
 
-const CAMINHOS = [
+const PATHS = [
   {
     nome: "canal oficial",
     provider: CHANNEL_PROVIDER_META,
     salvar: () =>
       salvarOficial(
-        pedido("/api/v1/channels/official", "POST", {
+        order("/api/v1/channels/official", "POST", {
           phone_number_id: "1234567",
           waba_id: "7654321",
           token: "t".repeat(30),
@@ -141,12 +141,12 @@ const CAMINHOS = [
     nome: "partner provider",
     provider: PARTNER_CHANNEL_PROVIDER,
     salvar: () =>
-      salvarParceiro(pedido("/api/v1/channels/partner", "POST", { account_id: "conta-1", api_key: "k".repeat(20) })),
+      salvarParceiro(order("/api/v1/channels/partner", "POST", { account_id: "conta-1", api_key: "k".repeat(20) })),
   },
   {
     nome: "parceiro que espelha a Cloud API",
     provider: CHANNEL_PROVIDER_DATAFY,
-    salvar: () => salvarEspelho(pedido("/api/v1/channels/graph-partner", "POST", { token: "x".repeat(30) })),
+    salvar: () => salvarEspelho(order("/api/v1/channels/graph-partner", "POST", { token: "x".repeat(30) })),
   },
 ];
 
@@ -163,20 +163,20 @@ beforeEach(() => {
   });
 });
 
-describe.each(CAMINHOS)("$nome", ({ provider, salvar }) => {
-  it("renomear → salvar a credencial de novo → o nome dado à mão continua", async () => {
-    h.linhas.push(canal(provider));
-    await renomearPara("WA | Fixo 7906");
+describe.each(PATHS)("$nome", ({ provider, salvar: save }) => {
+  it("rename → save credential again → name given to hand continues", async () => {
+    h.linhas.push(channel(provider));
+    await renameTo("WA | Fixo 7906");
 
-    const r = await salvar();
+    const r = await save();
 
     expect(r.status).toBe(200);
     expect(h.linhas).toHaveLength(1);
     expect(h.linhas[0]!.display_name).toBe("WA | Fixo 7906");
   });
 
-  it("a primeira conexão continua recebendo o nome do provedor", async () => {
-    const r = await salvar();
+  it("the first connection continues to receive the name of the provider", async () => {
+    const r = await save();
 
     expect(r.status).toBe(200);
     expect(h.linhas).toHaveLength(1);

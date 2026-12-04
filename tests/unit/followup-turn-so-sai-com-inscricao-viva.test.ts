@@ -31,15 +31,15 @@ vi.mock("@/lib/agent-engine/edge/crm/send-ledger", () => ({
 
 const ORG = "org-1";
 const LEAD = "lead-1";
-const CONVERSA = "conversa-1";
-const CANAL = "canal-1";
-const INSCRICAO = "11111111-1111-4111-8111-111111111111";
-const NO = "passo";
+const CONVERSATION = "conversa-1";
+const CHANNEL = "canal-1";
+const REGISTRATION = "11111111-1111-4111-8111-111111111111";
+const IN = "passo";
 
 const boundary = {
   organization_id: ORG,
   contact_id: LEAD,
-  conversation_id: CONVERSA,
+  conversation_id: CONVERSATION,
   service_revision: 1,
   demanda_id: null,
   demanda_revision: null,
@@ -53,9 +53,9 @@ function job(): JobRow {
     kind: "followup_turn",
     source_event_id: null,
     payload: {
-      followup_enrollment_id: INSCRICAO,
-      node_id: NO,
-      source_step_key: `${NO}:1`,
+      followup_enrollment_id: REGISTRATION,
+      node_id: IN,
+      source_step_key: `${IN}:1`,
       purpose: "send_message",
       fixed_body: "Oi! Passando para retomar.",
       service_boundary: boundary,
@@ -72,14 +72,14 @@ function job(): JobRow {
   } as JobRow;
 }
 
-/** `null` = a inscrição não existe mais (fluxo apagado / cascata). */
-interface Cenario {
+
+interface Scenario {
   inscricao: { current_node_id: string; status: string } | null;
 }
 
 let inserts: Array<{ sql: string; params: unknown[] }> = [];
 
-function fakePool(c: Cenario) {
+function fakePool(c: Scenario) {
   const query = vi.fn(async (sql: string, params?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }> => {
     if (/insert into followup_enrollment_events/.test(sql)) {
       inserts.push({ sql, params: params ?? [] });
@@ -88,8 +88,8 @@ function fakePool(c: Cenario) {
     if (sql.includes("d.fechada_em::text"))
       return { rows: [{ ...boundary, status: "open", demanda_fechada_em: null }] };
     if (/from conversations/.test(sql))
-      return { rows: [{ id: CONVERSA, channel_session_id: CANAL, archived_at: null }] };
-    // A checagem da inscrição: distinta da janela do agente (`from followup_enrollments e`).
+      return { rows: [{ id: CONVERSATION, channel_session_id: CHANNEL, archived_at: null }] };
+
     if (/from followup_enrollments/.test(sql) && !/left join ai_agents/.test(sql)) {
       return { rows: c.inscricao ? [{ ...c.inscricao }] : [] };
     }
@@ -99,23 +99,23 @@ function fakePool(c: Cenario) {
 }
 
 function deps() {
-  const send = vi.fn(async (_input: Record<string, unknown>) => ({ ok: true }));
-  const completeFollowupTurn = vi.fn(async () => undefined);
+  const send = vi.fn(async (input: Record<string, unknown>) => ({ ok: true }));
+  const completeFollowUpTurn = vi.fn(async () => undefined);
   const d = {
     log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
     crmCfg: {},
     llmCfg: {},
     knobs: {},
     channel: () => ({ send }),
-    completeFollowupTurn,
+    completeFollowupTurn: completeFollowUpTurn,
   } as never;
-  return { d, send, completeFollowupTurn };
+  return { d, send, completeFollowupTurn: completeFollowUpTurn };
 }
 
-let criarHandler: typeof import("@/lib/agent-engine/agent/followup-turn").createFollowupTurnHandler;
+let createHandler: typeof import("@/lib/agent-engine/agent/followup-turn").createFollowupTurnHandler;
 
 beforeAll(async () => {
-  ({ createFollowupTurnHandler: criarHandler } =
+  ({ createFollowupTurnHandler: createHandler } =
     await import("@/lib/agent-engine/agent/followup-turn"));
 }, 60_000);
 
@@ -125,10 +125,10 @@ beforeEach(() => {
   inserts = [];
 });
 
-describe("o turno de fluxo diante da inscrição que não está mais viva", () => {
-  it("inscrição apagada (fluxo apagado pela rota): não envia nada", async () => {
-    const { d, send, completeFollowupTurn } = deps();
-    await criarHandler(d)(job(), fakePool({ inscricao: null }), { workerId: "w1" });
+describe("the flow shift in front of the inscription that is no longer alive", () => {
+  it("subscription deleted (flow deleted by route): sends nothing", async () => {
+    const { d, send, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(job(), fakePool({ inscricao: null }), { workerId: "w1" });
 
     expect(
       runBeforeSend,
@@ -136,16 +136,16 @@ describe("o turno de fluxo diante da inscrição que não está mais viva", () =
     ).not.toHaveBeenCalled();
     expect(send, "a mensagem do fluxo apagado saiu para o lead").not.toHaveBeenCalled();
     expect(
-      completeFollowupTurn,
+      completeFollowUpTurn,
       "o turno completou contra uma inscrição que não existe",
     ).not.toHaveBeenCalled();
   });
 
-  it("inscrição cancelada pela fila: não envia nada", async () => {
+  it("registration canceled by queue: sends nothing", async () => {
     const { d, send } = deps();
-    await criarHandler(d)(
+    await createHandler(d)(
       job(),
-      fakePool({ inscricao: { current_node_id: NO, status: "cancelled" } }),
+      fakePool({ inscricao: { current_node_id: IN, status: "cancelled" } }),
       { workerId: "w1" },
     );
 
@@ -153,11 +153,11 @@ describe("o turno de fluxo diante da inscrição que não está mais viva", () =
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("inscrição pausada: não envia nada", async () => {
+  it("subscription paused: sends nothing", async () => {
     const { d, send } = deps();
-    await criarHandler(d)(
+    await createHandler(d)(
       job(),
-      fakePool({ inscricao: { current_node_id: NO, status: "paused_manual" } }),
+      fakePool({ inscricao: { current_node_id: IN, status: "paused_manual" } }),
       { workerId: "w1" },
     );
 
@@ -165,9 +165,9 @@ describe("o turno de fluxo diante da inscrição que não está mais viva", () =
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("inscrição andou para outro nó: não envia nada", async () => {
+  it("registration moved to another node: does not send anything", async () => {
     const { d, send } = deps();
-    await criarHandler(d)(
+    await createHandler(d)(
       job(),
       fakePool({ inscricao: { current_node_id: "outro-no", status: "active" } }),
       { workerId: "w1" },
@@ -177,68 +177,68 @@ describe("o turno de fluxo diante da inscrição que não está mais viva", () =
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("controle: inscrição viva no MESMO nó envia e completa", async () => {
-    const { d, send, completeFollowupTurn } = deps();
-    await criarHandler(d)(
+  it("control: live registration on the SAME node sends and completes", async () => {
+    const { d, send, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(
       job(),
-      fakePool({ inscricao: { current_node_id: NO, status: "active" } }),
+      fakePool({ inscricao: { current_node_id: IN, status: "active" } }),
       { workerId: "w1" },
     );
 
     expect(runBeforeSend).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(completeFollowupTurn).toHaveBeenCalledTimes(1);
+    expect(completeFollowUpTurn).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("#2262 — descarte durante a PAUSA grava turn_discarded; os demais desfechos continuam em silêncio", () => {
-  const PARAMS_ESPERADOS = [
+describe("#2262 — discard during PAUSE writes turn_discarded; the other outcomes remain silent", () => {
+  const PARAMS_EXPECTED = [
     ORG,
-    INSCRICAO,
-    NO,
+    REGISTRATION,
+    IN,
     { job_id: "job-1", motivo: "inscricao_pausada" },
-    `${NO}:1:descartado`,
+    `${IN}:1:descartado`,
   ];
 
-  it("⭐ paused_handoff: não envia nada e grava turn_discarded com a chave …:descartado", async () => {
-    const { d, send, completeFollowupTurn } = deps();
-    await criarHandler(d)(
+  it("⭐ paused_handoff: sends nothing and writes turn_discarded with the key …:discarded", async () => {
+    const { d, send, completeFollowupTurn: completeFollowUpTurn } = deps();
+    await createHandler(d)(
       job(),
-      fakePool({ inscricao: { current_node_id: NO, status: "paused_handoff" } }),
+      fakePool({ inscricao: { current_node_id: IN, status: "paused_handoff" } }),
       { workerId: "w1" },
     );
 
     expect(send).not.toHaveBeenCalled();
-    expect(completeFollowupTurn).not.toHaveBeenCalled();
+    expect(completeFollowUpTurn).not.toHaveBeenCalled();
     expect(inserts, "a pausa descartou o turno sem deixar rastro").toHaveLength(1);
     expect(inserts[0]!.sql).toMatch(/'turn_discarded'/);
-    // `on conflict … do nothing`: idempotente pelo mesmo par (enrollment, chave).
+
     expect(inserts[0]!.sql).toContain("on conflict (enrollment_id, idempotency_key)");
-    expect(inserts[0]!.params).toEqual(PARAMS_ESPERADOS);
-    // A chave NÃO termina em `:<n>` — senão `fn_followup_job_current` passaria
-    // a contá-la como passo da estadia.
-    expect(String(PARAMS_ESPERADOS[4])).not.toMatch(/:[0-9]+$/);
+    expect(inserts[0]!.params).toEqual(PARAMS_EXPECTED);
+
+
+    expect(String(PARAMS_EXPECTED[4])).not.toMatch(/:[0-9]+$/);
   });
 
-  it("paused_manual (intervenção humana, que também tem retomada): grava o mesmo rastro", async () => {
+  it("paused_manual (human intervention, which also has resumption): records the same trace", async () => {
     const { d, send } = deps();
-    await criarHandler(d)(
+    await createHandler(d)(
       job(),
-      fakePool({ inscricao: { current_node_id: NO, status: "paused_manual" } }),
+      fakePool({ inscricao: { current_node_id: IN, status: "paused_manual" } }),
       { workerId: "w1" },
     );
 
     expect(send).not.toHaveBeenCalled();
     expect(inserts).toHaveLength(1);
-    expect(inserts[0]!.params).toEqual(PARAMS_ESPERADOS);
+    expect(inserts[0]!.params).toEqual(PARAMS_EXPECTED);
   });
 
-  it("pausada, mas o turno não é de ENVIO (classify): sem rastro — quem decide do classify é a carência", async () => {
+  it("paused, but the shift is not SHIPPING (classify): no trace — whoever decides what to classify is the grace period", async () => {
     const { d, send } = deps();
-    const classificar = { ...job(), payload: { ...job().payload, purpose: "classify" } };
-    await criarHandler(d)(
-      classificar,
-      fakePool({ inscricao: { current_node_id: NO, status: "paused_handoff" } }),
+    const sort = { ...job(), payload: { ...job().payload, purpose: "classify" } };
+    await createHandler(d)(
+      sort,
+      fakePool({ inscricao: { current_node_id: IN, status: "paused_handoff" } }),
       { workerId: "w1" },
     );
 
@@ -246,19 +246,19 @@ describe("#2262 — descarte durante a PAUSA grava turn_discarded; os demais des
     expect(inserts).toHaveLength(0);
   });
 
-  it("encerrada (cancelled): sem rastro — não há retomada que reenfileire", async () => {
+  it("canceled: no trace — there is no resumption that requeues", async () => {
     const { d } = deps();
-    await criarHandler(d)(
+    await createHandler(d)(
       job(),
-      fakePool({ inscricao: { current_node_id: NO, status: "cancelled" } }),
+      fakePool({ inscricao: { current_node_id: IN, status: "cancelled" } }),
       { workerId: "w1" },
     );
     expect(inserts).toHaveLength(0);
   });
 
-  it("pausada mas fora do nó (o passo andou antes da pausa): sem rastro", async () => {
+  it("paused but outside the node (the step walked before the pause): no trace", async () => {
     const { d } = deps();
-    await criarHandler(d)(
+    await createHandler(d)(
       job(),
       fakePool({ inscricao: { current_node_id: "outro-no", status: "paused_handoff" } }),
       { workerId: "w1" },
@@ -266,17 +266,17 @@ describe("#2262 — descarte durante a PAUSA grava turn_discarded; os demais des
     expect(inserts).toHaveLength(0);
   });
 
-  it("inscrição apagada: sem rastro — não há linha para gravar", async () => {
+  it("inscription erased: no trace — no line to record", async () => {
     const { d } = deps();
-    await criarHandler(d)(job(), fakePool({ inscricao: null }), { workerId: "w1" });
+    await createHandler(d)(job(), fakePool({ inscricao: null }), { workerId: "w1" });
     expect(inserts).toHaveLength(0);
   });
 
-  it("controle: inscrição VIVA no mesmo nó não grava nada (o envio é o rastro)", async () => {
+  it("control: VIVA registration on the same node does not record anything (the sending is the trail)", async () => {
     const { d, send } = deps();
-    await criarHandler(d)(
+    await createHandler(d)(
       job(),
-      fakePool({ inscricao: { current_node_id: NO, status: "active" } }),
+      fakePool({ inscricao: { current_node_id: IN, status: "active" } }),
       { workerId: "w1" },
     );
     expect(send).toHaveBeenCalledTimes(1);

@@ -11,32 +11,32 @@ if (!container) {
 }
 
 const PORT = Number(process.env.TEST_DB_PORT ?? 54329);
-const CONEXOES = 3;
+const CONNECTIONS = 3;
 const pool = new pg.Pool({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${PORT}/postgres`,
-  max: CONEXOES,
+  max: CONNECTIONS,
 });
 const db = pgComoSupabase(pool);
 
 const ORG = "851a0000-0000-4000-8000-000000000851";
-const CONVERSA = "851a0000-0000-4000-8000-00000000c851";
+const CONVERSATION = "851a0000-0000-4000-8000-00000000c851";
 const RODADAS = 5;
 
-/** Deixa `CONEXOES` conexões físicas abertas e ociosas no pool. */
-async function aquecerOPool(): Promise<void> {
-  await Promise.all(Array.from({ length: CONEXOES }, () => pool.query("select pg_sleep(0.05)")));
+
+async function aquecerPool(): Promise<void> {
+  await Promise.all(Array.from({ length: CONNECTIONS }, () => pool.query("select pg_sleep(0.05)")));
 }
 
-async function criarContato(nome: string): Promise<string> {
+async function createContact(name: string): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `insert into contacts (organization_id, display_name, source) values ($1, $2, 'whatsapp') returning id`,
-    [ORG, nome],
+    [ORG, name],
   );
   return rows[0]!.id;
 }
 
 beforeAll(async () => {
-  // O funil de entrada nasce pelo trigger `fn_seed_default_pipeline_for_org`.
+
   await pool.query(
     `insert into organizations (id, slug, legal_name, display_name)
      values ($1, 'org-851-tres-mensagens', 'Tres Mensagens LTDA', 'Tres Mensagens')
@@ -50,42 +50,42 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("três mensagens seguidas do mesmo contato", () => {
+describe("three messages in a row from the same contact", () => {
   it(
-    `criam UM negócio — ${RODADAS} rodadas de três entradas simultâneas, com o pool aquecido`,
+    `create ONE deal — ${RODADAS} rounds of three simultaneous entries, with the pool heated`,
     async () => {
-      const cardsPorRodada: number[] = [];
-      const criadosPorRodada: number[] = [];
+      const cardsByRound: number[] = [];
+      const createdByRound: number[] = [];
 
-      for (let rodada = 1; rodada <= RODADAS; rodada++) {
-        const nome = `Simultâneo ${rodada}`;
-        const contato = await criarContato(nome);
-        await aquecerOPool();
+      for (let round = 1; round <= RODADAS; round++) {
+        const name = `Simultâneo ${round}`;
+        const contact = await createContact(name);
+        await aquecerPool();
 
-        const resultados = await Promise.all(
-          Array.from({ length: CONEXOES }, () =>
+        const results = await Promise.all(
+          Array.from({ length: CONNECTIONS }, () =>
             garantirLeadDaConversa(db, {
               organizationId: ORG,
-              contactId: contato,
-              conversationId: CONVERSA,
-              nomeDoContato: nome,
+              contactId: contact,
+              conversationId: CONVERSATION,
+              nomeDoContato: name,
             }),
           ),
         );
-        criadosPorRodada.push(resultados.filter((r) => r.criado).length);
+        createdByRound.push(results.filter((r) => r.criado).length);
 
         const { rows } = await pool.query<{ n: string }>(
           "select count(*) as n from crm_leads where organization_id = $1 and contact_id = $2",
-          [ORG, contato],
+          [ORG, contact],
         );
-        cardsPorRodada.push(Number(rows[0]!.n));
+        cardsByRound.push(Number(rows[0]!.n));
       }
 
       expect(
-        cardsPorRodada,
+        cardsByRound,
         `cards no banco por contato, rodada a rodada — mais de 1 é o cliente aparecendo repetido no funil`,
       ).toEqual(Array(RODADAS).fill(1));
-      expect(criadosPorRodada, "a função disse ter criado mais de um card").toEqual(Array(RODADAS).fill(1));
+      expect(createdByRound, "a função disse ter criado mais de um card").toEqual(Array(RODADAS).fill(1));
     },
     120_000,
   );

@@ -3,35 +3,35 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const FONTE = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
-const corpoDoSend = (() => {
-  const i = FONTE.indexOf("send_message: tool({");
-  const j = FONTE.indexOf("update_lead_state: tool({", i);
+const SOURCE = readFileSync(join(process.cwd(), "lib/agent-engine/agent/inbound-turn.ts"), "utf8");
+const bodySend = (() => {
+  const i = SOURCE.indexOf("send_message: tool({");
+  const j = SOURCE.indexOf("update_lead_state: tool({", i);
   expect(i).toBeGreaterThan(-1);
   expect(j).toBeGreaterThan(i);
-  return FONTE.slice(i, j);
+  return SOURCE.slice(i, j);
 })();
 
-describe("send_message nunca manda bolha em branco", () => {
-  it("o execute recusa corpo vazio, com erro que ensina o modelo", () => {
-    expect(corpoDoSend).toMatch(/if \(semConteudoVisivel\(body\)\) \{\s*return \{\s*ok: false,/);
-    expect(corpoDoSend).toContain("code: 'corpo_vazio'");
+describe("send_message never sends a blank bubble", () => {
+  it("execute refuses empty body, with error that teaches the model", () => {
+    expect(bodySend).toMatch(/if \(semConteudoVisivel\(body\)\) \{\s*return \{\s*ok: false,/);
+    expect(bodySend).toContain("code: 'corpo_vazio'");
   });
 
-  it("a trava usa a função de conteúdo visível, não só trim(): U+200E não sai como bolha", () => {
-    // spec 28: "‎".trim() continua "‎" (comprimento 1). Sem a função, a trava deixava passar.
-    expect(corpoDoSend).not.toMatch(/body\.trim\(\) === ''/);
-    expect(FONTE).toContain("import { semConteudoVisivel } from './conteudo-visivel';");
+  it("the lock uses the visible content function, not just trim(): U+200E does not exit as a bubble", () => {
+
+    expect(bodySend).not.toMatch(/body\.trim\(\) === ''/);
+    expect(SOURCE).toContain("import { semConteudoVisivel } from './conteudo-visivel';");
     expect("‎".trim()).toBe("‎");
   });
 
-  it("a recusa vem antes do teto de envios — corpo vazio não gasta a cota do turno", () => {
-    // Presença antes de posição: `indexOf` de algo ausente é −1, e −1 é menor
-    // que qualquer posição (o modo de falha já pago no teste irmão).
-    const recusa = corpoDoSend.indexOf("'corpo_vazio'");
-    const teto = corpoDoSend.indexOf("'max_sends_per_turn'");
-    expect(recusa).toBeGreaterThan(-1);
-    expect(teto).toBeGreaterThan(-1);
-    expect(recusa).toBeLessThan(teto);
+  it("the refusal comes before the sending limit — empty body does not use up the shift quota", () => {
+
+
+    const refusal = bodySend.indexOf("'corpo_vazio'");
+    const ceiling = bodySend.indexOf("'max_sends_per_turn'");
+    expect(refusal).toBeGreaterThan(-1);
+    expect(ceiling).toBeGreaterThan(-1);
+    expect(refusal).toBeLessThan(ceiling);
   });
 });

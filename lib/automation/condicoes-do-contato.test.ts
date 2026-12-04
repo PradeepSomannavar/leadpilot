@@ -2,125 +2,125 @@ import { describe, expect, it } from "vitest";
 
 import { evaluateConditions } from "./conditions";
 
-type Horario = { starts_at: string; tipo: string | null };
-type Fatos = {
+type Time = { starts_at: string; tipo: string | null };
+type Facts = {
   agora: string;
   inscricao_viva: boolean | null;
-  horarios: Horario[] | null;
+  horarios: Time[] | null;
 };
 
-/** 02/11/2026 12:00 UTC — o "agora" de todas as janelas. */
-const AGORA = "2026-11-02T12:00:00.000Z";
 
-const fatos = (parcial: Partial<Fatos> = {}): Fatos => ({
-  agora: AGORA,
+const NOW = "2026-11-02T12:00:00.000Z";
+
+const facts = (partial: Partial<Facts> = {}): Facts => ({
+  agora: NOW,
   inscricao_viva: false,
   horarios: [],
-  ...parcial,
+  ...partial,
 });
 
-/** Só as condições importam; o contexto do evento, quando há, entra vazio. */
-const avalia = (conditions: unknown, f: Fatos, contexto: Record<string, unknown> = {}) =>
-  evaluateConditions(conditions as never, contexto, f as never);
+
+const evaluate = (conditions: unknown, f: Facts, context: Record<string, unknown> = {}) =>
+  evaluateConditions(conditions as never, context, f as never);
 
 const FOLLOW_UP = "contato.followup_vivo";
-const HORARIO = "contato.horario_marcado";
+const TIME = "contato.horario_marcado";
 
-describe("condição 'Contato tem follow-up vivo'", () => {
-  it("responde sim para quem tem inscrição viva e não para quem não tem", () => {
-    const sim = [{ field: FOLLOW_UP, op: "eq", value: "sim" }];
+describe("'Contact has live follow-up' condition", () => {
+  it("answers yes for live enrollment and no otherwise", () => {
+    const yes = [{ field: FOLLOW_UP, op: "eq", value: "sim" }];
 
-    // O controle positivo vem primeiro: é ele que deixa o vermelho honesto na
-    // main, onde toda condição desconhecida responde "não".
-    expect(avalia(sim, fatos({ inscricao_viva: true }))).toBe(true);
-    expect(avalia(sim, fatos({ inscricao_viva: false }))).toBe(false);
+
+
+    expect(evaluate(yes, facts({ inscricao_viva: true }))).toBe(true);
+    expect(evaluate(yes, facts({ inscricao_viva: false }))).toBe(false);
   });
 
-  it("o espelho 'não' responde o contrário — é a regra de reserva", () => {
-    const nao = [{ field: FOLLOW_UP, op: "eq", value: "nao" }];
+  it("mirrored 'no' returns the opposite result — the fallback rule", () => {
+    const not = [{ field: FOLLOW_UP, op: "eq", value: "nao" }];
 
-    expect(avalia(nao, fatos({ inscricao_viva: false }))).toBe(true);
-    expect(avalia(nao, fatos({ inscricao_viva: true }))).toBe(false);
+    expect(evaluate(not, facts({ inscricao_viva: false }))).toBe(true);
+    expect(evaluate(not, facts({ inscricao_viva: true }))).toBe(false);
   });
 
-  it("fato não medido (leitura falhou) não decide nos dois sentidos", () => {
-    const sim = [{ field: FOLLOW_UP, op: "eq", value: "sim" }];
-    const nao = [{ field: FOLLOW_UP, op: "eq", value: "nao" }];
-    const naoMedido = fatos({ inscricao_viva: null });
+  it("an unmeasured fact after a failed read decides neither way", () => {
+    const yes = [{ field: FOLLOW_UP, op: "eq", value: "sim" }];
+    const not = [{ field: FOLLOW_UP, op: "eq", value: "nao" }];
+    const notMeasured = facts({ inscricao_viva: null });
 
-    // Controle: com o fato medido, a resposta existe...
-    expect(avalia(sim, fatos({ inscricao_viva: true }))).toBe(true);
-    expect(avalia(nao, fatos({ inscricao_viva: false }))).toBe(true);
-    // ...e sem ele, nem a regra que inicia o fluxo nem a de reserva disparam:
-    // adivinhar "não tem" mandaria a ação bater no 23505 que a condição evita.
-    expect(avalia(sim, naoMedido)).toBe(false);
-    expect(avalia(nao, naoMedido)).toBe(false);
+
+    expect(evaluate(yes, facts({ inscricao_viva: true }))).toBe(true);
+    expect(evaluate(not, facts({ inscricao_viva: false }))).toBe(true);
+
+
+    expect(evaluate(yes, notMeasured)).toBe(false);
+    expect(evaluate(not, notMeasured)).toBe(false);
   });
 
-  it("combina por E com as condições de campo do evento", () => {
-    const regra = [
+  it("combines with event-field conditions using AND", () => {
+    const rule = [
       { field: FOLLOW_UP, op: "eq", value: "nao" },
       { field: "lead.title", op: "eq", value: "Bia" },
     ];
-    const contexto = { lead: { title: "Bia" } };
+    const context = { lead: { title: "Bia" } };
 
-    expect(avalia(regra, fatos({ inscricao_viva: false }), contexto)).toBe(true);
-    expect(avalia(regra, fatos({ inscricao_viva: true }), contexto)).toBe(false);
+    expect(evaluate(rule, facts({ inscricao_viva: false }), context)).toBe(true);
+    expect(evaluate(rule, facts({ inscricao_viva: true }), context)).toBe(false);
   });
 });
 
-describe("condição 'Contato tem horário marcado'", () => {
-  const horario = (iso: string, tipo: string | null = "Consultation"): Horario => ({
+describe("'Contact has an appointment' condition", () => {
+  const time = (iso: string, type: string | null = "Consultation"): Time => ({
     starts_at: iso,
-    tipo,
+    tipo: type,
   });
 
-  it("horário dentro dos próximos N dias responde sim; fora da janela, não", () => {
-    const cond = [{ field: HORARIO, op: "eq", value: "sim|7" }];
-    const dentro = fatos({ horarios: [horario("2026-11-05T09:00:00.000Z")] });
-    // 20/12 está a 48 dias: fora da janela de 7.
-    const fora = fatos({ horarios: [horario("2026-12-20T09:00:00.000Z")] });
+  it("appointment within the next N days answers yes; outside the window, no", () => {
+    const cond = [{ field: TIME, op: "eq", value: "sim|7" }];
+    const inside = facts({ horarios: [time("2026-11-05T09:00:00.000Z")] });
 
-    expect(avalia(cond, dentro)).toBe(true);
-    expect(avalia(cond, fora)).toBe(false);
+    const outside = facts({ horarios: [time("2026-12-20T09:00:00.000Z")] });
+
+    expect(evaluate(cond, inside)).toBe(true);
+    expect(evaluate(cond, outside)).toBe(false);
   });
 
-  it("sem janela, qualquer horário futuro responde sim", () => {
-    const cond = [{ field: HORARIO, op: "eq", value: "sim" }];
+  it("without a window, any future appointment answers yes", () => {
+    const cond = [{ field: TIME, op: "eq", value: "sim" }];
 
-    expect(avalia(cond, fatos({ horarios: [horario("2027-03-01T09:00:00.000Z")] }))).toBe(true);
-    expect(avalia(cond, fatos({ horarios: [] }))).toBe(false);
+    expect(evaluate(cond, facts({ horarios: [time("2027-03-01T09:00:00.000Z")] }))).toBe(true);
+    expect(evaluate(cond, facts({ horarios: [] }))).toBe(false);
   });
 
-  it("tipo diferente do pedido responde não — e o mesmo tipo, escrito de outro jeito, responde sim", () => {
-    const cond = [{ field: HORARIO, op: "eq", value: "sim||Manutenção" }];
+  it("a different requested type answers no; the same type spelled differently answers yes", () => {
+    const cond = [{ field: TIME, op: "eq", value: "sim||Manutenção" }];
 
-    // O controle positivo usa minúscula sem acento: a comparação é a MESMA
-    // normalização de `contains` (#2973), não igualdade de texto.
+
+
     expect(
-      avalia(cond, fatos({ horarios: [horario("2026-11-06T09:00:00.000Z", "manutencao")] })),
+      evaluate(cond, facts({ horarios: [time("2026-11-06T09:00:00.000Z", "manutencao")] })),
     ).toBe(true);
     expect(
-      avalia(cond, fatos({ horarios: [horario("2026-11-06T09:00:00.000Z", "Consultation")] })),
+      evaluate(cond, facts({ horarios: [time("2026-11-06T09:00:00.000Z", "Consultation")] })),
     ).toBe(false);
   });
 
-  it("'não tem horário nos próximos N dias' é a regra de reserva: responde sim só quando não há", () => {
-    const cond = [{ field: HORARIO, op: "eq", value: "nao|7" }];
+  it("'no appointment in the next N days' is the fallback: yes only when none exists", () => {
+    const cond = [{ field: TIME, op: "eq", value: "nao|7" }];
 
-    expect(avalia(cond, fatos({ horarios: [] }))).toBe(true);
-    expect(avalia(cond, fatos({ horarios: [horario("2026-11-05T09:00:00.000Z")] }))).toBe(false);
-    // O que está longe não conta para a janela curta: continua "não tem".
-    expect(avalia(cond, fatos({ horarios: [horario("2026-12-20T09:00:00.000Z")] }))).toBe(true);
+    expect(evaluate(cond, facts({ horarios: [] }))).toBe(true);
+    expect(evaluate(cond, facts({ horarios: [time("2026-11-05T09:00:00.000Z")] }))).toBe(false);
+
+    expect(evaluate(cond, facts({ horarios: [time("2026-12-20T09:00:00.000Z")] }))).toBe(true);
   });
 
-  it("agenda não medida (leitura falhou) não decide", () => {
-    const sim = [{ field: HORARIO, op: "eq", value: "sim" }];
-    const nao = [{ field: HORARIO, op: "eq", value: "nao" }];
-    const naoMedido = fatos({ horarios: null });
+  it("an unmeasured calendar after a failed read does not decide", () => {
+    const yes = [{ field: TIME, op: "eq", value: "sim" }];
+    const not = [{ field: TIME, op: "eq", value: "nao" }];
+    const notMeasured = facts({ horarios: null });
 
-    expect(avalia(sim, fatos({ horarios: [horario("2026-11-05T09:00:00.000Z")] }))).toBe(true);
-    expect(avalia(sim, naoMedido)).toBe(false);
-    expect(avalia(nao, naoMedido)).toBe(false);
+    expect(evaluate(yes, facts({ horarios: [time("2026-11-05T09:00:00.000Z")] }))).toBe(true);
+    expect(evaluate(yes, notMeasured)).toBe(false);
+    expect(evaluate(not, notMeasured)).toBe(false);
   });
 });

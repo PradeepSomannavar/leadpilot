@@ -2,90 +2,90 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const REPETIR_PASSA = new Map<string, string>([
+const REPEAT_PASSES = new Map<string, string>([
   ["service_contact_changed", "o contato mudou entre a leitura e o lock; a nova tentativa relê e passa"],
   ["appointment_notice_busy", "trava do aviso do Meet ocupada por outra escrita"],
   ["contact_redaction_busy", "trava da anonimização ocupada por outra escrita"],
 ]);
 
-const RAIZ = join(__dirname, "..", "..", "supabase");
-const BASELINE = readFileSync(join(RAIZ, "baseline.sql"), "utf8");
-const CADEIA = readdirSync(join(RAIZ, "migrations"))
+const ROOT = join(__dirname, "..", "..", "supabase");
+const BASELINE = readFileSync(join(ROOT, "baseline.sql"), "utf8");
+const CHAIN = readdirSync(join(ROOT, "migrations"))
   .filter((f) => f.endsWith(".sql"))
   .sort()
-  .map((f) => readFileSync(join(RAIZ, "migrations", f), "utf8"))
+  .map((f) => readFileSync(join(ROOT, "migrations", f), "utf8"))
   .join("\n");
 
-type Recusa = { funcao: string; mensagem: string; errcode: string };
+type Refusal = { funcao: string; mensagem: string; errcode: string };
 
-/** ÚLTIMA definição de cada função (chave: nome + aridade). */
-function ultimasDefinicoes(sql: string): Map<string, { funcao: string; corpo: string }> {
-  const ultima = new Map<string, { funcao: string; corpo: string }>();
-  const cabecalho = /create\s+(?:or\s+replace\s+)?function\s+(?:"?public"?\.)?"?(\w+)"?\s*\(/gi;
-  for (const m of sql.matchAll(cabecalho)) {
+
+function latestDefinitions(sql: string): Map<string, { funcao: string; corpo: string }> {
+  const last = new Map<string, { funcao: string; corpo: string }>();
+  const header = /create\s+(?:or\s+replace\s+)?function\s+(?:"?public"?\.)?"?(\w+)"?\s*\(/gi;
+  for (const m of sql.matchAll(header)) {
     let i = m.index + m[0].length;
-    let profundidade = 1;
-    let virgulas = 0;
-    const inicioArgs = i;
-    while (profundidade > 0 && i < sql.length) {
+    let depth = 1;
+    let commas = 0;
+    const startArgs = i;
+    while (depth > 0 && i < sql.length) {
       const c = sql[i++];
-      if (c === "(") profundidade++;
-      else if (c === ")") profundidade--;
-      else if (c === "," && profundidade === 1) virgulas++;
+      if (c === "(") depth++;
+      else if (c === ")") depth--;
+      else if (c === "," && depth === 1) commas++;
     }
-    const aridade = sql.slice(inicioArgs, i - 1).trim() === "" ? 0 : virgulas + 1;
-    // O delimitador é lido do texto (`$$`, `$fn$`…), nunca `end $$;` fixo: o pg_dump escreve em maiúsculas.
-    const abertura = /\$(\w*)\$/.exec(sql.slice(i));
-    if (!abertura) continue;
-    const inicioCorpo = i + abertura.index + abertura[0].length;
-    const fim = sql.indexOf(abertura[0], inicioCorpo);
-    if (fim < 0) continue;
-    const funcao = (m[1] ?? "").toLowerCase();
-    ultima.set(`${funcao}/${aridade}`, { funcao, corpo: sql.slice(inicioCorpo, fim) });
+    const arity = sql.slice(startArgs, i - 1).trim() === "" ? 0 : commas + 1;
+
+    const opening = /\$(\w*)\$/.exec(sql.slice(i));
+    if (!opening) continue;
+    const startBody = i + opening.index + opening[0].length;
+    const end = sql.indexOf(opening[0], startBody);
+    if (end < 0) continue;
+    const functionValue = (m[1] ?? "").toLowerCase();
+    last.set(`${functionValue}/${arity}`, { funcao: functionValue, corpo: sql.slice(startBody, end) });
   }
-  return ultima;
+  return last;
 }
 
-function recusasVigentes(sql: string): Recusa[] {
-  const recusas: Recusa[] = [];
-  for (const { funcao, corpo } of ultimasDefinicoes(sql).values()) {
-    for (const [, mensagem = "", errcode = ""] of corpo.matchAll(/raise\s+exception\s+'([^']+)'[^;]*?errcode\s*=\s*'(\w+)'/gi)) {
-      recusas.push({ funcao, mensagem, errcode: errcode.toUpperCase() });
+function refusalsVigentes(sql: string): Refusal[] {
+  const refusals: Refusal[] = [];
+  for (const { funcao: functionValue, corpo: body } of latestDefinitions(sql).values()) {
+    for (const [, message = "", errcode = ""] of body.matchAll(/raise\s+exception\s+'([^']+)'[^;]*?errcode\s*=\s*'(\w+)'/gi)) {
+      refusals.push({ funcao: functionValue, mensagem: message, errcode: errcode.toUpperCase() });
     }
   }
-  return recusas;
+  return refusals;
 }
 
 type Handler = { funcao: string; condicao: string; capturaPT409: boolean };
 
-function handlersDoCodigoAntigo(sql: string): Handler[] {
-  const defs = [...ultimasDefinicoes(sql).values()];
-  const nomes = new Set(defs.map((d) => d.funcao));
-  const chama = new Map<string, Set<string>>();
-  for (const { funcao, corpo } of defs) {
-    const alvos = chama.get(funcao) ?? new Set<string>();
-    for (const [, nome = ""] of corpo.matchAll(/\b(\w+)\s*\(/g)) {
-      const n = nome.toLowerCase();
-      if (n !== funcao && nomes.has(n)) alvos.add(n);
+function handlersDoCodeOld(sql: string): Handler[] {
+  const defs = [...latestDefinitions(sql).values()];
+  const names = new Set(defs.map((d) => d.funcao));
+  const calls = new Map<string, Set<string>>();
+  for (const { funcao: functionValue, corpo: body } of defs) {
+    const alvos = calls.get(functionValue) ?? new Set<string>();
+    for (const [, name = ""] of body.matchAll(/\b(\w+)\s*\(/g)) {
+      const n = name.toLowerCase();
+      if (n !== functionValue && names.has(n)) alvos.add(n);
     }
-    chama.set(funcao, alvos);
+    calls.set(functionValue, alvos);
   }
-  const levantaPT409 = new Set(defs.filter((d) => /errcode\s*=\s*'PT409'/i.test(d.corpo)).map((d) => d.funcao));
-  for (let mudou = true; mudou; ) {
-    mudou = false;
-    for (const [funcao, alvos] of chama) {
-      if (!levantaPT409.has(funcao) && [...alvos].some((a) => levantaPT409.has(a))) {
-        levantaPT409.add(funcao);
-        mudou = true;
+  const raisesPT409 = new Set(defs.filter((d) => /errcode\s*=\s*'PT409'/i.test(d.corpo)).map((d) => d.funcao));
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const [functionValue, alvos] of calls) {
+      if (!raisesPT409.has(functionValue) && [...alvos].some((a) => raisesPT409.has(a))) {
+        raisesPT409.add(functionValue);
+        changed = true;
       }
     }
   }
   const handlers: Handler[] = [];
-  for (const { funcao, corpo } of defs) {
-    if (!levantaPT409.has(funcao)) continue;
-    for (const [, condicao = ""] of corpo.matchAll(/\bwhen\s+([\s\S]*?)\s+then\b/gi)) {
-      if (!/serialization_failure|sqlstate\s+'40001'/i.test(condicao)) continue;
-      handlers.push({ funcao, condicao, capturaPT409: /sqlstate\s+'PT409'/i.test(condicao) });
+  for (const { funcao: functionValue, corpo: body } of defs) {
+    if (!raisesPT409.has(functionValue)) continue;
+    for (const [, condition = ""] of body.matchAll(/\bwhen\s+([\s\S]*?)\s+then\b/gi)) {
+      if (!/serialization_failure|sqlstate\s+'40001'/i.test(condition)) continue;
+      handlers.push({ funcao: functionValue, condicao: condition, capturaPT409: /sqlstate\s+'PT409'/i.test(condition) });
     }
   }
   return handlers;
@@ -93,29 +93,29 @@ function handlersDoCodigoAntigo(sql: string): Handler[] {
 
 describe.each([
   ["baseline.sql", BASELINE],
-  ["cadeia de migrations", CADEIA],
-])("recusa permanente não pede repetição — %s", (_nome, sql) => {
-  const recusas = recusasVigentes(sql);
+  ["cadeia de migrations", CHAIN],
+])("permanent refusal does not ask for repetition — %s", (nameLocal, sql) => {
+  const refusals = refusalsVigentes(sql);
 
-  it("nenhuma recusa permanente sai com 40001", () => {
-    const pedemRepeticao = recusas
-      .filter((r) => r.errcode === "40001" && !REPETIR_PASSA.has(r.mensagem))
+  it("no permanent refusal exits with 40001", () => {
+    const askRepetition = refusals
+      .filter((r) => r.errcode === "40001" && !REPEAT_PASSES.has(r.mensagem))
       .map((r) => `${r.funcao}: ${r.mensagem}`);
-    expect(pedemRepeticao).toEqual([]);
+    expect(askRepetition).toEqual([]);
   });
 
-  it("handler que capturava 40001 em volta de quem agora levanta PT409 captura os dois", () => {
-    const escapam = handlersDoCodigoAntigo(sql)
+  it("handler that captured 40001 around who now raises PT409 captures both", () => {
+    const escapam = handlersDoCodeOld(sql)
       .filter((h) => !h.capturaPT409)
       .map((h) => `${h.funcao}: when ${h.condicao}`);
     expect(escapam).toEqual([]);
   });
 
-  it("a sonda enxerga os dois lados (não está cega)", () => {
-    // Sem isto, a cerca dos handlers fica verde por não achar nenhum.
-    expect(handlersDoCodigoAntigo(sql).some((h) => h.funcao === "fn_appointment_recover")).toBe(true);
-    // Se o parser parar de achar corpos, o teste acima fica verde por vazio.
-    expect(recusas.some((r) => r.funcao === "fn_service_status" && r.mensagem === "service_contact_changed" && r.errcode === "40001")).toBe(true);
-    expect(recusas.some((r) => r.funcao === "fn_service_event_origin" && r.mensagem === "service_stale" && r.errcode === "PT409")).toBe(true);
+  it("the probe sees both sides (it is not blind)", () => {
+
+    expect(handlersDoCodeOld(sql).some((h) => h.funcao === "fn_appointment_recover")).toBe(true);
+
+    expect(refusals.some((r) => r.funcao === "fn_service_status" && r.mensagem === "service_contact_changed" && r.errcode === "40001")).toBe(true);
+    expect(refusals.some((r) => r.funcao === "fn_service_event_origin" && r.mensagem === "service_stale" && r.errcode === "PT409")).toBe(true);
   });
 });

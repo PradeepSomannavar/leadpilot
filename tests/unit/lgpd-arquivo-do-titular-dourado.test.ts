@@ -5,15 +5,15 @@ import { describe, expect, it } from "vitest";
 import { partesDoArquivoDoTitular } from "@/lib/lgpd/copia-do-titular";
 import type { ExportPayload } from "@/lib/lgpd/export-collector";
 
-async function arquivoComoOWorkerSobe(data: ExportPayload, pais: string): Promise<Buffer> {
-  const pedacos: Buffer[] = [];
-  for await (const pedaco of partesDoArquivoDoTitular(data, pais)) pedacos.push(Buffer.from(pedaco, "utf-8"));
-  return Buffer.concat(pedacos);
+async function fileHowWorkerRise(data: ExportPayload, country: string): Promise<Buffer> {
+  const pieces: Buffer[] = [];
+  for await (const piece of partesDoArquivoDoTitular(data, country)) pieces.push(Buffer.from(piece, "utf-8"));
+  return Buffer.concat(pieces);
 }
 
 const sha256 = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 
-const MENSAGENS = [
+const MESSAGES = [
   { id: "m1", conversation_id: "cv1", external_id: "wamid.1", body: "oi 😀", direction: "in", created_at: "2026-01-02T03:04:05.000Z" },
   undefined,
   null,
@@ -22,8 +22,8 @@ const MENSAGENS = [
   { id: "m2", body: "\u0000\u0001\u001f\u007f linha\nnova\ttab\r", media: { storage_path: "org/x.jpg", mime_id: "image/jpeg" } },
 ];
 
-/** Payload rico: toda regra da projeção e toda borda do serializador numa só ficha. */
-function payloadRico(comMensagens: boolean): ExportPayload {
+
+function payloadRico(withMessages: boolean): ExportPayload {
   const p: Record<string, unknown> = {
     request_id: "req-0001",
     organization_id: "org-0001",
@@ -55,7 +55,7 @@ function payloadRico(comMensagens: boolean): ExportPayload {
     consents: [],
     conversations: [{ id: "cv1", channel: "whatsapp", status: "open", created_at: new Date(Date.UTC(2026, 0, 2, 3, 4, 5)) }],
     messages_count_total: 2 ** 53 + 2,
-    messages_recent: MENSAGENS,
+    messages_recent: MESSAGES,
     leads: [
       {
         id: "l1",
@@ -130,12 +130,12 @@ function payloadRico(comMensagens: boolean): ExportPayload {
     art15: { finalidades: ["atendimento", "billing"], prazo: "5 anos", destinatario_id: "x" },
     lead_notes: [],
   };
-  if (comMensagens) p.messages_completas = MENSAGENS;
+  if (withMessages) p.messages_completas = MESSAGES;
   return p as unknown as ExportPayload;
 }
 
-/** Pequeno o bastante para o esperado ser lido de olho. */
-function payloadPequeno(): ExportPayload {
+
+function payloadSmall(): ExportPayload {
   return {
     request_id: "req-9",
     contact: { id: "c9", name: "Zé", custom_fields: { pedido_id: "P-1" } },
@@ -145,9 +145,9 @@ function payloadPequeno(): ExportPayload {
   } as unknown as ExportPayload;
 }
 
-const vazio = () => ({ request_id: "r", secoes_no_limite: [] }) as unknown as ExportPayload;
+const empty = () => ({ request_id: "r", secoes_no_limite: [] }) as unknown as ExportPayload;
 
-const DOURADO_PEQUENO_BR = [
+const GOLDEN_SMALL_BR = [
   '{',
   '  "request_id": "req-9",',
   '  "contact": {',
@@ -165,7 +165,7 @@ const DOURADO_PEQUENO_BR = [
   '}',
 ].join("\n");
 
-const DOURADO_PEQUENO_PT = [
+const GOLDEN_SMALL_PT = [
   '{',
   '  "request_id": "req-9",',
   '  "contact": {',
@@ -189,42 +189,42 @@ const DOURADO_PEQUENO_PT = [
   '}',
 ].join("\n");
 
-// BR e US saem iguais: só Portugal recebe as notas (doc 110, 3A).
-const DOURADO_RICO: Record<string, { bytes: number; sha256: string }> = {
+
+const GOLDEN_RICO: Record<string, { bytes: number; sha256: string }> = {
   "BR com mensagens": { bytes: 4441, sha256: "f868716b7a4f17f1a65c351ee0d8e69254f7770549d81842ac35a5ef6f4c1e5c" },
   "BR sem mensagens": { bytes: 4060, sha256: "84841fbafa97a4d660291e23ae1c5cd75ac3060dd42ddaf70f6391647cabe192" },
   "PT com mensagens": { bytes: 4761, sha256: "94a69579571871f7b71cabed733b6a8e069afcd70497d24e7e772ac08972b396" },
   "US com mensagens": { bytes: 4441, sha256: "f868716b7a4f17f1a65c351ee0d8e69254f7770549d81842ac35a5ef6f4c1e5c" },
 };
 
-describe("data.json do titular: preso, byte a byte, à saída anterior ao #2651", () => {
-  it("vazio, BR e PT", async () => {
-    const esperado = '{\n  "request_id": "r",\n  "secoes_no_limite": []\n}';
-    expect((await arquivoComoOWorkerSobe(vazio(), "BR")).toString("utf-8")).toBe(esperado);
-    expect((await arquivoComoOWorkerSobe(vazio(), "PT")).toString("utf-8")).toBe(esperado);
+describe("holder's data.json: stuck, byte by byte, to output before #2651", () => {
+  it("empty, BR and PT", async () => {
+    const expected = '{\n  "request_id": "r",\n  "secoes_no_limite": []\n}';
+    expect((await fileHowWorkerRise(empty(), "BR")).toString("utf-8")).toBe(expected);
+    expect((await fileHowWorkerRise(empty(), "PT")).toString("utf-8")).toBe(expected);
   });
 
-  it("pequeno, BR: chave de banco e nota da equipe saem; texto da IA sai da passagem", async () => {
-    expect((await arquivoComoOWorkerSobe(payloadPequeno(), "BR")).toString("utf-8")).toBe(DOURADO_PEQUENO_BR);
+  it("small, BR: bank key and staff note come out; AI text leaves the passage", async () => {
+    expect((await fileHowWorkerRise(payloadSmall(), "BR")).toString("utf-8")).toBe(GOLDEN_SMALL_BR);
   });
 
-  it("pequeno, PT: a nota da equipe volta com texto e data, no fim", async () => {
-    expect((await arquivoComoOWorkerSobe(payloadPequeno(), "PT")).toString("utf-8")).toBe(DOURADO_PEQUENO_PT);
+  it("small, PT: the team note returns with text and date at the end", async () => {
+    expect((await fileHowWorkerRise(payloadSmall(), "PT")).toString("utf-8")).toBe(GOLDEN_SMALL_PT);
   });
 
-  for (const [nome, pais, comMensagens] of [
+  for (const [name, country, withMessages] of [
     ["BR com mensagens", "BR", true],
     ["BR sem mensagens", "BR", false],
     ["PT com mensagens", "PT", true],
     ["US com mensagens", "US", true],
   ] as const) {
-    it(`rico, ${nome}: bytes and sha256 stay on the reviewed export`, async () => {
-      const arquivo = await arquivoComoOWorkerSobe(payloadRico(comMensagens), pais);
-      expect({ bytes: arquivo.length, sha256: sha256(arquivo) }).toEqual(DOURADO_RICO[nome]);
+    it(`rico, ${name}: bytes and sha256 stay on the reviewed export`, async () => {
+      const file = await fileHowWorkerRise(payloadRico(withMessages), country);
+      expect({ bytes: file.length, sha256: sha256(file) }).toEqual(GOLDEN_RICO[name]);
     });
   }
 
-  it("o espelho acima ainda é o embrulho do worker (conferência de fonte)", () => {
+  it("the mirror above is still the worker wrapper (source conference)", () => {
     const worker = readFileSync(join(__dirname, "..", "..", "workers/lgpd-export-worker.ts"), "utf8");
     expect(worker).toMatch(
       /for await \(const pedaco of partesDoArquivoDoTitular\(data, perfil\.codigo\)\) \{\s*yield Buffer\.from\(pedaco, "utf-8"\);\s*\}/,

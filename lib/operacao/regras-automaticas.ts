@@ -1,7 +1,4 @@
-/**
- * As REGRAS AUTOMÁTICAS — o que o sistema faz sozinho quando algo acontece
- * (`automation_rules` + `automation_rule_runs`).
- */
+
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
 import { contarCondicoes, type Conditions } from "@/lib/automation/conditions";
@@ -16,7 +13,7 @@ export interface RegraVisivel {
   id: string;
   name: string;
   is_active: boolean;
-  /** O evento que a dispara, no vocabulário do sistema (`lead.created`, …). */
+
   trigger_event: string;
   /** Só os TIPOS das ações — nunca a configuração. Ver o aviso no topo. */
   acoes: string[];
@@ -27,27 +24,27 @@ export interface RegraVisivel {
   last_change_at: string | null;
 }
 
-const COLUNAS =
+const COLUMNS =
   "id, name, is_active, trigger_event, conditions, actions, last_run_at, run_count, " +
   "last_change_actor_kind, last_change_at";
 
-function semConfig(linha: Record<string, unknown>): RegraVisivel {
-  const acoes = Array.isArray(linha.actions)
-    ? (linha.actions as Array<{ type?: unknown }>).map((a) => String(a?.type ?? "desconhecida"))
+function withoutConfig(row: Record<string, unknown>): RegraVisivel {
+  const actions = Array.isArray(row.actions)
+    ? (row.actions as Array<{ type?: unknown }>).map((a) => String(a?.type ?? "desconhecida"))
     : [];
-  // `conditions` é a lista antiga OU um grupo `{all|any}` (#2727).
-  const condicoes = contarCondicoes((linha.conditions ?? []) as Conditions);
+
+  const conditions = contarCondicoes((row.conditions ?? []) as Conditions);
   return {
-    id: linha.id as string,
-    name: linha.name as string,
-    is_active: Boolean(linha.is_active),
-    trigger_event: linha.trigger_event as string,
-    acoes,
-    quantidade_de_condicoes: condicoes,
-    last_run_at: (linha.last_run_at as string | null) ?? null,
-    run_count: Number(linha.run_count ?? 0),
-    last_change_actor_kind: (linha.last_change_actor_kind as string | null) ?? null,
-    last_change_at: (linha.last_change_at as string | null) ?? null,
+    id: row.id as string,
+    name: row.name as string,
+    is_active: Boolean(row.is_active),
+    trigger_event: row.trigger_event as string,
+    acoes: actions,
+    quantidade_de_condicoes: conditions,
+    last_run_at: (row.last_run_at as string | null) ?? null,
+    run_count: Number(row.run_count ?? 0),
+    last_change_actor_kind: (row.last_change_actor_kind as string | null) ?? null,
+    last_change_at: (row.last_change_at as string | null) ?? null,
   };
 }
 
@@ -57,17 +54,17 @@ export async function listarRegrasAutomaticas(
 ): Promise<RegraVisivel[]> {
   let q = deps.supabase
     .from("automation_rules")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", deps.organizationId)
     .order("created_at", { ascending: false });
   if (opts.apenasAtivas) q = q.eq("is_active", true);
 
   const { data, error } = await q;
   if (error) throw new ApiError(500, "internal_error", undefined, deps.requestId, error.message);
-  return ((data ?? []) as unknown as Array<Record<string, unknown>>).map(semConfig);
+  return ((data ?? []) as unknown as Array<Record<string, unknown>>).map(withoutConfig);
 }
 
-async function regraDaOrg(
+async function ruleOfOrg(
   deps: DepsDaOperacao,
   id: string,
 ): Promise<{ id: string; name: string; is_active: boolean; trigger_event: string; trigger_config: unknown }> {
@@ -95,21 +92,21 @@ export async function definirRegraAtiva(
   deps: DepsDaOperacao,
   input: { id: string; ativa: boolean },
 ): Promise<RegraVisivel> {
-  const antes = await regraDaOrg(deps, input.id);
+  const before = await ruleOfOrg(deps, input.id);
 
-  // A mesma recusa do PATCH da rota: religar por aqui não passa por ela, e uma
-  // regra antiga com gatilho por data num campo do contato voltaria muda.
+
+
   if (input.ativa) {
-    const campoDeData = await campoDoGatilhoDeDataEhDoContato(
+    const fieldOfDate = await campoDoGatilhoDeDataEhDoContato(
       deps.supabase,
       deps.organizationId,
-      antes.trigger_event,
-      antes.trigger_config,
+      before.trigger_event,
+      before.trigger_config,
     );
-    if ("erro" in campoDeData) {
-      throw new ApiError(500, "internal_error", undefined, deps.requestId, campoDeData.erro);
+    if ("erro" in fieldOfDate) {
+      throw new ApiError(500, "internal_error", undefined, deps.requestId, fieldOfDate.erro);
     }
-    if (campoDeData.doContato) {
+    if (fieldOfDate.doContato) {
       throw new ApiError(422, "invalid_request", undefined, deps.requestId, MENSAGEM_CAMPO_DE_DATA_DO_CONTATO);
     }
   }
@@ -123,7 +120,7 @@ export async function definirRegraAtiva(
     })
     .eq("id", input.id)
     .eq("organization_id", deps.organizationId)
-    .select(COLUNAS)
+    .select(COLUMNS)
     .single();
   if (error || !updated) {
     throw new ApiError(
@@ -144,13 +141,13 @@ export async function definirRegraAtiva(
     requestId: deps.requestId,
     metadata: {
       is_active: input.ativa,
-      de: antes.is_active,
-      name: antes.name,
+      de: before.is_active,
+      name: before.name,
       actor_type: deps.actor.type,
     },
   });
 
-  return semConfig(updated as unknown as Record<string, unknown>);
+  return withoutConfig(updated as unknown as Record<string, unknown>);
 }
 
 export interface ExecucaoVisivel {
@@ -158,16 +155,16 @@ export interface ExecucaoVisivel {
   regra: string | null;
   status: string;
   quando: string;
-  /** Só as que NÃO deram certo — o resto é ruído para quem investiga. */
+
   falhas: Array<{ acao: string; erro: string }>;
 }
 
-/** O que as regras dispararam, e o que falhou. */
+
 export async function execucoesDasRegras(
   deps: DepsDaOperacao,
   input: { ruleId?: string; limite: number; apenasFalhas?: boolean },
 ): Promise<ExecucaoVisivel[]> {
-  if (input.ruleId) await regraDaOrg(deps, input.ruleId);
+  if (input.ruleId) await ruleOfOrg(deps, input.ruleId);
 
   let q = deps.supabase
     .from("automation_rule_runs")
@@ -182,15 +179,15 @@ export async function execucoesDasRegras(
   if (error) throw new ApiError(500, "internal_error", undefined, deps.requestId, error.message);
 
   return ((data ?? []) as unknown as Array<Record<string, unknown>>).map((r) => {
-    const resultados = Array.isArray(r.actions_result)
+    const results = Array.isArray(r.actions_result)
       ? (r.actions_result as Array<{ type?: unknown; status?: unknown; error?: unknown }>)
       : [];
     return {
       id: r.id as string,
-      regra: nomeDaRegra(r.automation_rules),
+      regra: nameOfRule(r.automation_rules),
       status: r.status as string,
       quando: r.created_at as string,
-      falhas: resultados
+      falhas: results
         .filter((a) => a?.status === "failed")
         .map((a) => ({
           acao: String(a?.type ?? "desconhecida"),
@@ -200,11 +197,8 @@ export async function execucoesDasRegras(
   });
 }
 
-/**
- * O nome vindo do join — que o PostgREST devolve como objeto OU array conforme a
- * cardinalidade que ele infere.
- */
-function nomeDaRegra(join: unknown): string | null {
+
+function nameOfRule(join: unknown): string | null {
   if (Array.isArray(join)) return (join[0] as { name?: string } | undefined)?.name ?? null;
   if (join && typeof join === "object") return (join as { name?: string }).name ?? null;
   return null;

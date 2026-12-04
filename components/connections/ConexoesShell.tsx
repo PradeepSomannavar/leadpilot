@@ -16,82 +16,57 @@ import { TelefoniaClient } from "./TelefoniaClient";
 import { useT } from "@/hooks/i18n/useT";
 import { rotaDeTemplates } from "@/lib/channels/templates-fonte";
 
-/** Conexões — TODOS os canais em um lugar só. */
 export function ConexoesShell({
   wahaConfigured,
   wacallsConfigured,
-  graphParceiro = null,
+  graphParceiro: graphPartner = null,
   bot = null,
 }: {
   wahaConfigured: boolean;
   wacallsConfigured: boolean;
-  /**
-   * O canal parceiro que espelha a Cloud API (recorte do #1130) é OPCIONAL DA
-   * INSTALAÇÃO e nasce desligado (decisão do dono, doc 54).
-   */
   graphParceiro?: { label: string } | null;
-  /**
-   * O robô de mensagens (#3486) é MÓDULO OPCIONAL da instalação (`canal_bot`,
-   * doc 216): desligado = `null`, e a aba nem é montada, nem por `?aba=`.
-   */
   bot?: { label: string } | null;
 }) {
   const t = useT();
   const router = useRouter();
   const params = useSearchParams();
-  const abaParam = params.get("aba");
-  const aba =
-    abaParam === "sociais"
+  const tabParam = params.get("aba");
+  const tab =
+    tabParam === "sociais"
       ? "sociais"
-      : abaParam === "oficial"
+      : tabParam === "oficial"
       ? "oficial"
-      : abaParam === "parceiro"
+      : tabParam === "parceiro"
         ? "parceiro"
-        : abaParam === "telefonia"
+        : tabParam === "telefonia"
           ? "telefonia"
-          : abaParam === "voz"
+          : tabParam === "voz"
             ? "voz"
-            : abaParam === "graph" && graphParceiro
+            : tabParam === "graph" && graphPartner
               ? "graph"
-              : abaParam === "bot" && bot
+              : tabParam === "bot" && bot
                 ? "bot"
                 : "numeros";
   const sub = params.get("sub") === "templates" ? "templates" : "conexao";
 
-  const irPara = (proximaAba: string, proximaSub?: string): void => {
+  const goTo = (nextTab: string, nextSub?: string): void => {
     const q = new URLSearchParams();
-    if (proximaAba !== "numeros") q.set("aba", proximaAba);
-    if (proximaSub && proximaSub !== "conexao") q.set("sub", proximaSub);
+    if (nextTab !== "numeros") q.set("aba", nextTab);
+    if (nextSub && nextSub !== "conexao") q.set("sub", nextSub);
     const qs = q.toString();
-    // `scroll: false`: trocar de aba não é navegar para outra página; jogar o
-    // usuário para o topo a cada clique faz a tela parecer que recarregou.
     router.replace(qs ? `/app/connections?${qs}` : "/app/connections", { scroll: false });
   };
 
   return (
-    <Tabs value={aba} onValueChange={(v) => irPara(v, sub)} className="flex flex-col gap-4">
+    <Tabs value={tab} onValueChange={(v) => goTo(v, sub)} className="flex flex-col gap-4">
       <TabsList className="h-auto max-w-full flex-wrap justify-start">
-        {/* Rótulos pelo que o usuário RECONHECE, não pelo nome técnico do motor por
-            trás: ele sabe se leu um QR ou se tem conta na Meta; a sigla do provedor
-            não diz nada a quem instalou o sistema para vender.
-
-            Este comentário já citou a sigla como exemplo — e o `lint:channels`
-            reprovou, porque o regex da doutrina não distingue prosa de código
-            (limitação registrada no próprio `scripts/lint-channels.ts`). Reescrever
-            a frase custou menos que abrir exceção no gate, e o gate continua
-            estrito: o dia em que alguém escrever o nome do provider aqui DE VERDADE,
-            ele reprova igual. */}
         <TabsTrigger value="numeros">{t("Numbers via QR")}</TabsTrigger>
         <TabsTrigger value="oficial">{t("Official API (Meta)")}</TabsTrigger>
-        {/* "Provedor parceiro" e não a marca: o rótulo da marca vem do servidor
-            (`lib/channels/connect`), porque a tela não pode nomear provider — e
-            porque no dia em que houver um segundo parceiro esta aba não muda.
-            Aqui fica o CONCEITO; lá dentro o cartão diz de quem se trata. */}
         <TabsTrigger value="parceiro">{t("Partner provider")}</TabsTrigger>
         <TabsTrigger value="telefonia">{t("Phone")}</TabsTrigger>
         <TabsTrigger value="sociais">{t("Social media")}</TabsTrigger>
         <TabsTrigger value="voz">{t("Voice call")}</TabsTrigger>
-        {graphParceiro && <TabsTrigger value="graph">{graphParceiro.label}</TabsTrigger>}
+        {graphPartner && <TabsTrigger value="graph">{graphPartner.label}</TabsTrigger>}
         {bot && <TabsTrigger value="bot">{bot.label}</TabsTrigger>}
       </TabsList>
 
@@ -114,12 +89,9 @@ export function ConexoesShell({
         <CanalVozClient wacallsConfigured={wacallsConfigured} />
       </TabsContent>
 
-      {graphParceiro && (
+      {graphPartner && (
         <TabsContent value="graph" className="mt-0">
-          {/* Sub-abas como nas demais: conectar e gerenciar modelos são tarefas
-              diferentes. O componente de modelos é o MESMO do outro parceiro,
-              apontado para a rota desta fonte. */}
-          <Tabs value={sub} onValueChange={(v) => irPara("graph", v)} className="flex flex-col gap-4">
+          <Tabs value={sub} onValueChange={(v) => goTo("graph", v)} className="flex flex-col gap-4">
             <TabsList>
               <TabsTrigger value="conexao">{t("Connection")}</TabsTrigger>
               <TabsTrigger value="templates">{t("Models")}</TabsTrigger>
@@ -128,10 +100,6 @@ export function ConexoesShell({
               <CanalGraphParceiroClient />
             </TabsContent>
             <TabsContent value="templates" className="mt-0">
-              {/* Editar e apagar valem aqui como no outro parceiro: desde a
-                  #1734 o alvo resolve o id da variante (nome + idioma) antes de
-                  falar com a plataforma, então a tela apaga UMA tradução, não
-                  todas (#1728 era este o motivo de ficar desligado). */}
               <TemplatesParceiroClient rota={rotaDeTemplates("graph")} />
             </TabsContent>
           </Tabs>
@@ -139,12 +107,7 @@ export function ConexoesShell({
       )}
 
       <TabsContent value="parceiro" className="mt-0">
-        {/* Sub-abas como no canal oficial, e pelo mesmo motivo: conectar e
-            gerenciar definições são tarefas diferentes, e empilhá-las numa tela
-            só faz a segunda sumir abaixo da dobra. O rótulo diz "do parceiro"
-            para não colidir com "Templates" da barra lateral, que significa
-            OUTRA coisa (respostas rápidas do atendente). */}
-        <Tabs value={sub} onValueChange={(v) => irPara("parceiro", v)} className="flex flex-col gap-4">
+        <Tabs value={sub} onValueChange={(v) => goTo("parceiro", v)} className="flex flex-col gap-4">
           <TabsList>
             <TabsTrigger value="conexao">{t("Connection")}</TabsTrigger>
             <TabsTrigger value="templates">{t("Partner templates")}</TabsTrigger>
@@ -159,15 +122,9 @@ export function ConexoesShell({
       </TabsContent>
 
       <TabsContent value="oficial" className="mt-0">
-        <Tabs value={sub} onValueChange={(v) => irPara("oficial", v)} className="flex flex-col gap-4">
+        <Tabs value={sub} onValueChange={(v) => goTo("oficial", v)} className="flex flex-col gap-4">
           <TabsList>
             <TabsTrigger value="conexao">{t("Connection")}</TabsTrigger>
-            {/* "Templates da Meta", não "Templates": a barra lateral já tem um item
-                com esse nome que significa OUTRA coisa — respostas rápidas salvas
-                pelo atendente (`/app/templates`). Dois conceitos com o mesmo rótulo
-                fazem o operador clicar no errado e concluir que a tela está quebrada.
-                A colisão é anterior a esta mudança; o que dá para fazer aqui é não
-                agravá-la. */}
             <TabsTrigger value="templates">{t("Meta templates")}</TabsTrigger>
           </TabsList>
           <TabsContent value="conexao" className="mt-0">

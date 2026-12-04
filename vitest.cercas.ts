@@ -3,108 +3,108 @@ import { dirname, join, relative, sep } from "node:path";
 
 import ts from "typescript";
 
-// Mora na RAIZ, e não em tests/, porque vitest.config.ts o importa e o `next
-// build` da imagem Docker typecheca todo `**/*.ts` do contexto — onde `tests/` …
-const MODULOS_DE_CERCA = new Set(["vitest", "typescript", "yaml", "zod"]);
+
+
+const MODULES_OF_FENCE = new Set(["vitest", "typescript", "yaml", "zod"]);
 const BUILTINS = new Set(["fs", "path", "child_process", "os", "url", "crypto", "util"]);
 
-// Os mesmos diretórios que `vitest.config.ts` exclui (e os ocultos, que o glob
-// do vitest também não visita), mais os que só têm teste …
-const FORA = new Set(["node_modules", "dist", "experiments"]);
-const SUITES_DE_OUTRO_RUNNER = ["tests/e2e/", "tests/invariants/", "tests/journeys/"];
-const EXTENSOES = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"];
-// O projeto `cercas` roda em `node`: sem `document`/`window`. Import nenhum
-// denuncia o módulo que chama `document.execCommand` (lib/clipboard.ts), então …
-const USA_DOM = /\b(?:document|window|navigator|localStorage|sessionStorage|HTMLElement)\b/;
 
-function ehModuloDeCerca(especificador: string): boolean {
+
+const OUT = new Set(["node_modules", "dist", "experiments"]);
+const SUITES_OF_OTHER_RUNNER = ["tests/e2e/", "tests/invariants/", "tests/journeys/"];
+const EXTENSIONS = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"];
+
+
+const USES_DOM = /\b(?:document|window|navigator|localStorage|sessionStorage|HTMLElement)\b/;
+
+function isModuleOfFence(especificador: string): boolean {
   if (especificador.startsWith("node:")) return true;
-  return MODULOS_DE_CERCA.has(especificador) || BUILTINS.has(especificador);
+  return MODULES_OF_FENCE.has(especificador) || BUILTINS.has(especificador);
 }
 
-// `moduloDoRepoEhCerca` responde pelos imports de `@/` e relativos; sem ele,
-// qualquer import do repositório reprova (a regra direta, sem seguir a cadeia).
+
+
 export function ehCerca(
-  fonte: string,
-  moduloDoRepoEhCerca: (especificador: string) => boolean = () => false,
+  source: string,
+  moduleRepoIsFence: (especificador: string) => boolean = () => false,
 ): boolean {
-  // O parser do TypeScript, e não uma regex: a regex casava `import … from
-  // "@/lib/..."` escrito em COMENTÁRIO (tests/unit/helpers/chave-dinamica.ts) e …
+
+
   return ts
-    .preProcessFile(fonte, true, true)
+    .preProcessFile(source, true, true)
     .importedFiles.every(
-      ({ fileName }) => ehModuloDeCerca(fileName) || moduloDoRepoEhCerca(fileName),
+      ({ fileName }) => isModuleOfFence(fileName) || moduleRepoIsFence(fileName),
     );
 }
 
-function resolver(raiz: string, arquivo: string, especificador: string): string | null {
+function resolve(root: string, file: string, especificador: string): string | null {
   let base: string;
-  if (especificador.startsWith("@/")) base = join(raiz, especificador.slice(2));
-  else if (especificador.startsWith(".")) base = join(dirname(arquivo), especificador);
+  if (especificador.startsWith("@/")) base = join(root, especificador.slice(2));
+  else if (especificador.startsWith(".")) base = join(dirname(file), especificador);
   else return null;
-  const candidato = EXTENSOES.map((ext) => base + ext).find(
+  const candidate = EXTENSIONS.map((ext) => base + ext).find(
     (c) => /\.tsx?$/.test(c) && existsSync(c) && statSync(c).isFile(),
   );
-  return candidato ?? null;
+  return candidate ?? null;
 }
 
-function resolverJson(raiz: string, arquivo: string, especificador: string): boolean {
-  let caminho: string;
-  if (especificador.startsWith("@/")) caminho = join(raiz, especificador.slice(2));
-  else if (especificador.startsWith(".")) caminho = join(dirname(arquivo), especificador);
+function resolveJson(root: string, file: string, especificador: string): boolean {
+  let path: string;
+  if (especificador.startsWith("@/")) path = join(root, especificador.slice(2));
+  else if (especificador.startsWith(".")) path = join(dirname(file), especificador);
   else return false;
-  return existsSync(caminho) && statSync(caminho).isFile();
+  return existsSync(path) && statSync(path).isFile();
 }
 
-// Memo por caminho absoluto. Ciclo conta como NÃO cerca (o valor provisório é
-// `false`): conservador — no pior caso o teste fica no `produto`, mais lento.
-function classificador(raiz: string): (arquivo: string) => boolean {
+
+
+function classifier(root: string): (file: string) => boolean {
   const memo = new Map<string, boolean>();
-  const classificar = (arquivo: string): boolean => {
-    const conhecido = memo.get(arquivo);
-    if (conhecido !== undefined) return conhecido;
-    memo.set(arquivo, false);
-    const fonte = readFileSync(arquivo, "utf-8");
-    const resultado =
-      !USA_DOM.test(fonte) &&
-      ehCerca(fonte, (especificador) => {
-        // JSON é dado puro (sem código nem DOM): o catálogo de tradução `en.json`
-        // não pode tirar da seleção quem importa a camada de i18n.
-        if (especificador.endsWith(".json")) return resolverJson(raiz, arquivo, especificador);
-        const alvo = resolver(raiz, arquivo, especificador);
-        return alvo !== null && classificar(alvo);
+  const sort = (file: string): boolean => {
+    const known = memo.get(file);
+    if (known !== undefined) return known;
+    memo.set(file, false);
+    const source = readFileSync(file, "utf-8");
+    const result =
+      !USES_DOM.test(source) &&
+      ehCerca(source, (especificador) => {
+
+
+        if (especificador.endsWith(".json")) return resolveJson(root, file, especificador);
+        const target = resolve(root, file, especificador);
+        return target !== null && sort(target);
       });
-    memo.set(arquivo, resultado);
-    return resultado;
+    memo.set(file, result);
+    return result;
   };
-  return classificar;
+  return sort;
 }
 
-function* arquivosDeTeste(raiz: string, dir: string): Generator<string> {
-  for (const entrada of readdirSync(dir, { withFileTypes: true })) {
-    if (FORA.has(entrada.name) || entrada.name.startsWith(".")) continue;
-    const caminho = join(dir, entrada.name);
-    if (entrada.isDirectory()) yield* arquivosDeTeste(raiz, caminho);
-    else if (/\.test\.tsx?$/.test(entrada.name)) yield relative(raiz, caminho).replaceAll(sep, "/");
+function* filesOfTest(root: string, dir: string): Generator<string> {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (OUT.has(entry.name) || entry.name.startsWith(".")) continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) yield* filesOfTest(root, path);
+    else if (/\.test\.tsx?$/.test(entry.name)) yield relative(root, path).replaceAll(sep, "/");
   }
 }
 
-function importa(fonte: string, modulos: string[]): boolean {
-  return ts.preProcessFile(fonte, true, true).importedFiles.some(({ fileName }) =>
-    modulos.includes(fileName),
+function matters(source: string, modules: string[]): boolean {
+  return ts.preProcessFile(source, true, true).importedFiles.some(({ fileName }) =>
+    modules.includes(fileName),
   );
 }
 
-// A regra transitiva só vale para teste que LÊ o repositório (importa `fs`):
-// é a guarda estrutural que reprova PR.
-export function selecionarCercas(raiz: string): string[] {
-  const classificar = classificador(raiz);
-  return [...arquivosDeTeste(raiz, raiz)]
-    .filter((f) => !SUITES_DE_OUTRO_RUNNER.some((p) => f.startsWith(p)))
+
+
+export function selecionarCercas(root: string): string[] {
+  const sort = classifier(root);
+  return [...filesOfTest(root, root)]
+    .filter((f) => !SUITES_OF_OTHER_RUNNER.some((p) => f.startsWith(p)))
     .filter((f) => {
-      const fonte = readFileSync(join(raiz, f), "utf-8");
-      if (ehCerca(fonte)) return true;
-      return importa(fonte, ["fs", "node:fs"]) && classificar(join(raiz, f));
+      const source = readFileSync(join(root, f), "utf-8");
+      if (ehCerca(source)) return true;
+      return matters(source, ["fs", "node:fs"]) && sort(join(root, f));
     })
     .sort();
 }

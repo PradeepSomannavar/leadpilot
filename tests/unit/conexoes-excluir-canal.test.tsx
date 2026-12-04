@@ -30,24 +30,24 @@ vi.mock("@/hooks/channels/usePacingKnobs", () => ({
 
 vi.mock("@/components/connections/AntiBanSheet", () => ({ AntiBanSheet: () => null }));
 
-const listagem: {
+const listing: {
   data: ChannelSession[] | undefined;
   isLoading: boolean;
   isError: boolean;
   schemaOutdated: boolean;
 } = { data: [], isLoading: false, isError: false, schemaOutdated: false };
 
-// Só a listagem é dublada: `channelLabel` e `deriveOverallHealth` do módulo real
-// são o que está sob teste na bolinha e no rótulo dos botões.
+
+
 vi.mock("@/hooks/channels/useChannelSessions", async (original) => {
   const real = await original<typeof CanaisModule>();
-  return { ...real, useChannelSessions: () => listagem };
+  return { ...real, useChannelSessions: () => listing };
 });
 
 import { ConnectionsClient, frasesDoImpacto } from "@/components/connections/ConnectionsClient";
 import { ConnectionHealthDot } from "@/components/connections/ConnectionHealthDot";
 
-function canal(over: Partial<ChannelSession> = {}): ChannelSession {
+function channel(over: Partial<ChannelSession> = {}): ChannelSession {
   return {
     id: "canal-1",
     waha_session_name: "org_1111_aaa",
@@ -64,7 +64,7 @@ function canal(over: Partial<ChannelSession> = {}): ChannelSession {
   };
 }
 
-const IMPACTO_ARQUIVA: ChannelDeletionImpact = {
+const IMPACTO_ARCHIVES: ChannelDeletionImpact = {
   outcome: "archive",
   history: { conversations: 12, messages: 340, agent_versions: 0, voice_calls: 0 },
   configuration: { ai_routers: 1, channel_knobs: 0, before_send_traces: 7 },
@@ -81,17 +81,17 @@ beforeEach(() => {
   postMock.mockReset();
   toastError.mockReset();
   toastSuccess.mockReset();
-  listagem.data = [canal()];
-  listagem.isLoading = false;
-  listagem.isError = false;
-  listagem.schemaOutdated = false;
+  listing.data = [channel()];
+  listing.isLoading = false;
+  listing.isError = false;
+  listing.schemaOutdated = false;
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-describe("listagem que falhou não vira 'primeira instalação'", () => {
-  it("erro de carregamento aparece como erro, e não como zero número", () => {
-    listagem.data = undefined;
-    listagem.isError = true;
+describe("failed listing does not become 'first install'", () => {
+  it("loading error appears as an error, not as a zero number", () => {
+    listing.data = undefined;
+    listing.isError = true;
 
     render(wrap(<ConnectionsClient wahaConfigured />));
 
@@ -101,25 +101,25 @@ describe("listagem que falhou não vira 'primeira instalação'", () => {
     expect(screen.queryByText(/No numbers connected yet/)).not.toBeInTheDocument();
   });
 
-  it("org realmente sem número continua vendo o convite de primeira conexão", () => {
-    listagem.data = [];
+  it("org really without a number keeps seeing the first connection invitation", () => {
+    listing.data = [];
 
     render(wrap(<ConnectionsClient wahaConfigured />));
 
     expect(screen.getByText(/Connect your first WhatsApp number to start handling conversations\./)).toBeInTheDocument();
   });
 
-  it("banco sem a migration: avisa que canal excluído volta à lista", () => {
-    listagem.schemaOutdated = true;
+  it("bank without migration: warns that deleted channel returns to the list", () => {
+    listing.schemaOutdated = true;
 
     render(wrap(<ConnectionsClient wahaConfigured />));
 
     expect(screen.getByText(/keep showing up in this list/)).toBeInTheDocument();
   });
 
-  it("bolinha da sidebar não diz 'Nenhuma conexão' quando a lista falhou", () => {
-    listagem.data = undefined;
-    listagem.isError = true;
+  it("sidebar dot doesn't say 'No connection' when list failed", () => {
+    listing.data = undefined;
+    listing.isError = true;
 
     render(wrap(<ConnectionHealthDot />));
 
@@ -127,16 +127,16 @@ describe("listagem que falhou não vira 'primeira instalação'", () => {
   });
 });
 
-describe("Excluir sem o serviço de WhatsApp ativo", () => {
-  it("fica desabilitado para o número pareado por QR, dizendo por quê", () => {
+describe("Delete without active WhatsApp service", () => {
+  it("is disabled for the number paired by QR, saying why", () => {
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
 
-    const botao = screen.getByRole("button", { name: /^Delete Sales — unavailable/ });
-    expect(botao).toBeDisabled();
+    const button = screen.getByRole("button", { name: /^Delete Sales — unavailable/ });
+    expect(button).toBeDisabled();
   });
 
-  it("continua disponível para o canal que não depende do transporte", () => {
-    listagem.data = [canal({ waha_session_name: null, display_name: "Oficial" })];
+  it("remains available for the channel that does not depend on transport", () => {
+    listing.data = [channel({ waha_session_name: null, display_name: "Oficial" })];
 
     render(wrap(<ConnectionsClient wahaConfigured={false} />));
 
@@ -144,27 +144,27 @@ describe("Excluir sem o serviço de WhatsApp ativo", () => {
   });
 });
 
-describe("Reconectar não é oferecido a quem não vive no transporte", () => {
-  it("canal oficial não recebe o botão", () => {
-    listagem.data = [canal({ waha_session_name: null, display_name: "Oficial" })];
+describe("Reconnect is not offered to those who do not live in transit", () => {
+  it("official channel does not receive the button", () => {
+    listing.data = [channel({ waha_session_name: null, display_name: "Oficial" })];
 
     render(wrap(<ConnectionsClient wahaConfigured />));
 
     expect(screen.queryByRole("button", { name: /Reconnect/ })).not.toBeInTheDocument();
-    // Não-vacuidade: o card É o do canal oficial, e as ações dele continuam lá.
+
     expect(screen.getByRole("button", { name: "Delete Oficial" })).toBeInTheDocument();
   });
 
-  it("número pareado por QR continua recebendo o botão", () => {
+  it("number paired by QR continues to receive the button", () => {
     render(wrap(<ConnectionsClient wahaConfigured />));
 
     expect(screen.getByRole("button", { name: /Reconnect/ })).toBeEnabled();
   });
 });
 
-describe("diálogo de exclusão diz a verdade antes do clique", () => {
-  it("consome o preflight e lista o que fica guardado e o que para de atender", async () => {
-    getMock.mockResolvedValue({ data: { deletion_impact: IMPACTO_ARQUIVA } });
+describe("delete dialog tells the truth before the click", () => {
+  it("consumes the preflight and lists what is saved and what stops responding", async () => {
+    getMock.mockResolvedValue({ data: { deletion_impact: IMPACTO_ARCHIVES } });
 
     render(wrap(<ConnectionsClient wahaConfigured />));
     fireEvent.click(screen.getByRole("button", { name: "Delete Sales" }));
@@ -176,24 +176,24 @@ describe("diálogo de exclusão diz a verdade antes do clique", () => {
     expect(
       screen.getByText("Stays saved, but without a number — stops responding: 1 AI router."),
     ).toBeInTheDocument();
-    // A promessa antiga: valia só para o número pareado por QR, e mesmo nele
-    // dizia que "só o canal é removido".
+
+
     expect(screen.queryByText(/scan the QR again/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/only the channel is removed/i)).not.toBeInTheDocument();
   });
 
-  it("não deixa confirmar enquanto não sabe o que vai acontecer", async () => {
+  it("Don't let it be confirmed until you know what's going to happen", async () => {
     getMock.mockReturnValue(new Promise(() => {}));
 
     render(wrap(<ConnectionsClient wahaConfigured />));
     fireEvent.click(screen.getByRole("button", { name: "Delete Sales" }));
 
-    const confirmar = await screen.findByRole("button", { name: "Delete" });
-    expect(confirmar).toBeDisabled();
+    const confirm = await screen.findByRole("button", { name: "Delete" });
+    expect(confirm).toBeDisabled();
     expect(screen.getByText(/Checking what's linked to this number/i)).toBeInTheDocument();
   });
 
-  it("preflight que falhou não vira promessa: admite que não sabe", async () => {
+  it("preflight that failed does not become a promise: he admits he doesn't know", async () => {
     getMock.mockRejectedValue(new Error("500"));
 
     render(wrap(<ConnectionsClient wahaConfigured />));
@@ -203,10 +203,10 @@ describe("diálogo de exclusão diz a verdade antes do clique", () => {
     expect(screen.getByRole("button", { name: "Delete" })).toBeEnabled();
   });
 
-  it("confirmar usa o impacto que o DELETE devolve para contar a conversa preservada", async () => {
-    getMock.mockResolvedValue({ data: { deletion_impact: IMPACTO_ARQUIVA } });
+  it("confirm uses the impact that DELETE returns to count the preserved conversation", async () => {
+    getMock.mockResolvedValue({ data: { deletion_impact: IMPACTO_ARCHIVES } });
     deleteMock.mockResolvedValue({
-      data: { id: "canal-1", archived: true, impact: IMPACTO_ARQUIVA },
+      data: { id: "canal-1", archived: true, impact: IMPACTO_ARCHIVES },
     });
 
     render(wrap(<ConnectionsClient wahaConfigured />));
@@ -225,7 +225,7 @@ describe("diálogo de exclusão diz a verdade antes do clique", () => {
 });
 
 describe("frasesDoImpacto", () => {
-  it("canal virgem: diz que não há nada ligado — é o único caso em que a linha some", () => {
+  it("virgin channel: says there is nothing connected — this is the only case in which the line disappears", () => {
     expect(
       frasesDoImpacto({
         outcome: "delete",
@@ -235,49 +235,49 @@ describe("frasesDoImpacto", () => {
     ).toEqual(["This number has no conversations, messages, or settings linked to it."]);
   });
 
-  it("contagem zero não vira frase", () => {
-    const frases = frasesDoImpacto({
+  it("zero count does not become a sentence", () => {
+    const phrases = frasesDoImpacto({
       outcome: "archive",
       history: { conversations: 0, messages: 0, agent_versions: 2, voice_calls: 0 },
       configuration: { ai_routers: 0, channel_knobs: 0, before_send_traces: 0 },
     });
-    expect(frases).toEqual(["Stays saved, but without a number — stops responding: 2 agent versions."]);
+    expect(phrases).toEqual(["Stays saved, but without a number — stops responding: 2 agent versions."]);
   });
 
-  it("chamada de voz pendurada: a frase aparece, e o número dela é o que o painel mostra", () => {
-    const frases = frasesDoImpacto({
+  it("hanging voice call: the phrase appears, and its number is what the panel shows", () => {
+    const phrases = frasesDoImpacto({
       outcome: "archive",
       history: { conversations: 0, messages: 0, agent_versions: 0, voice_calls: 3 },
       configuration: { ai_routers: 0, channel_knobs: 0, before_send_traces: 0 },
     });
-    expect(frases).toEqual(["Stays in the inbox: 3 voice calls."]);
+    expect(phrases).toEqual(["Stays in the inbox: 3 voice calls."]);
   });
 
-  it("uma chamada só: a frase vai no singular", () => {
-    const frases = frasesDoImpacto({
+  it("just one call: the sentence is in the singular", () => {
+    const phrases = frasesDoImpacto({
       outcome: "archive",
       history: { conversations: 0, messages: 0, agent_versions: 0, voice_calls: 1 },
       configuration: { ai_routers: 0, channel_knobs: 0, before_send_traces: 0 },
     });
-    expect(frases).toEqual(["Stays in the inbox: 1 voice call."]);
+    expect(phrases).toEqual(["Stays in the inbox: 1 voice call."]);
   });
 
-  it("só auditoria pendurada: explica o arquivamento em vez de prometer que não há nada", () => {
-    const frases = frasesDoImpacto({
+  it("just audit hanging: explains the archiving instead of promising that there is nothing", () => {
+    const phrases = frasesDoImpacto({
       outcome: "archive",
       history: { conversations: 0, messages: 0, agent_versions: 0, voice_calls: 0 },
       configuration: { ai_routers: 0, channel_knobs: 0, before_send_traces: 4 },
     });
-    expect(frases).toEqual([
+    expect(phrases).toEqual([
       "This channel has internal records, so it's archived instead of deleted.",
     ]);
   });
 });
 
 
-describe("copiar detalhes de conexão no self-host HTTP", () => {
-  it.each([true, false])("fallback execCommand=%s dá feedback e preserva detalhe", async (copied) => {
-    listagem.data = [];
+describe("copy connection details to HTTP self-host", () => {
+  it.each([true, false])("fallback execCommand=%s gives feedback and preserves detail", async (copied) => {
+    listing.data = [];
     getMock.mockResolvedValue({ data: { channels: [], members: [] } });
     postMock.mockRejectedValue(new ApiError(502, "connection_repair_required", { operation: "start" }, "request-owned"));
     vi.stubGlobal("navigator", {});

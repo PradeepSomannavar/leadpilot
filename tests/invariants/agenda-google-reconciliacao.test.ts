@@ -48,7 +48,7 @@ async function calendar(id: string, action: string, args: unknown = {}) {
     await pool.query("select fn_google_calendar($1,$2,$3,$4) result", [GOV_ORG, id, action, args])
   ).rows[0].result;
 }
-async function asUser(user: string, sql: string, values: unknown[], session?: string, aal = "aal1") {
+async function userLocal(user: string, sql: string, values: unknown[], session?: string, aal = "aal1") {
   const c = await pool.connect();
   try {
     await c.query("begin");
@@ -71,7 +71,7 @@ async function asUser(user: string, sql: string, values: unknown[], session?: st
     c.release();
   }
 }
-it("reserva original conserva tupla e novo claim não aceita token anterior", async () => {
+it("original reservation preserves tuple and new claim does not accept previous token", async () => {
   const f = await fixture();
   const a = appointmentSnapshotSchema.parse(await app(f.id, "claim"));
   expect(a.google_event_id).toBe(`deskcommapp${f.id.replaceAll("-", "")}`);
@@ -87,7 +87,7 @@ it("reserva original conserva tupla e novo claim não aceita token anterior", as
   await expect(app(f.id, "release", expectedAppointment(a))).rejects.toThrow("google_stale");
   await app(f.id, "release", expectedAppointment(next));
 });
-it("metadata, fuso isolado e intenção publicável têm revisões distintas", async () => {
+it("metadata, isolated spindle, and publishable intent have separate revisions", async () => {
   const f = await fixture();
   const a = appointmentSnapshotSchema.parse(await app(f.id, "claim"));
   await pool.query(
@@ -113,7 +113,7 @@ it("metadata, fuso isolado e intenção publicável têm revisões distintas", a
   expect(row.google_local_revision).toBe("2");
   await expect(app(f.id, "renew", expectedAppointment(a))).rejects.toThrow("google_stale");
 });
-it("aplicação remota usa CAS de domínio sem dirty outbound e preserva vínculos", async () => {
+it("remote application uses domain CAS without dirty outbound and preserves links", async () => {
   const f = await fixture();
   const a = appointmentSnapshotSchema.parse(await app(f.id, "claim"));
   const local = localProjection(a);
@@ -136,14 +136,14 @@ it("aplicação remota usa CAS de domínio sem dirty outbound e preserva víncul
   expect(result.contact_id).toBe(f.contact);
   expect(result.outcome_user_id).toBeNull();
 });
-it("presença humana posterior cerca resposta Google antiga", async () => {
+it("Later human presence around ancient Google answer", async () => {
   const f = await fixture();
   await pool.query(
     "update calendar_appointments set starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' where id=$1",
     [f.id],
   );
   const a = appointmentSnapshotSchema.parse(await app(f.id, "claim"));
-  await asUser(GOV_AGENT_A, 'select fn_appointment_change($1,$2,$3,\'{"status":"completed"}\')', [
+  await userLocal(GOV_AGENT_A, 'select fn_appointment_change($1,$2,$3,\'{"status":"completed"}\')', [
     GOV_ORG,
     f.id,
     a.revision,
@@ -157,7 +157,7 @@ it("presença humana posterior cerca resposta Google antiga", async () => {
   expect(row.status).toBe("completed");
   expect(row.outcome_user_id).toBe(GOV_AGENT_A);
 });
-it("redação apaga snapshots e invalida callback tardio", async () => {
+it("redaction deletes snapshots and invalidates late callback", async () => {
   const f = await fixture();
   const a = appointmentSnapshotSchema.parse(await app(f.id, "claim"));
   const l = localProjection(a);
@@ -183,7 +183,7 @@ it("redação apaga snapshots e invalida callback tardio", async () => {
     }),
   ).rejects.toThrow("google_contact_redacted");
 });
-it("claim/token de calendário cerca cache e página; reclaim conserva geração", async () => {
+it("claim/calendar token surrounds cache and page; reclaim conserve generation", async () => {
   const f = await fixture();
   const c = await calendar(f.cal, "claim");
   await calendar(f.cal, "item", {
@@ -223,7 +223,7 @@ it("claim/token de calendário cerca cache e página; reclaim conserva geração
       .rows[0].sync_token,
   ).toBe("valid");
 });
-it("cancelamento externo mínimo persiste lápide sem ocupar nem perder identidade", async () => {
+it("minimal external cancellation persists tombstone without occupying or losing identity", async () => {
   const f = await fixture();
   const c = await calendar(f.cal, "claim");
   await calendar(f.cal, "item", {
@@ -243,7 +243,7 @@ it("cancelamento externo mínimo persiste lápide sem ocupar nem perder identida
   ).rows[0];
   expect(row).toEqual({ status: "cancelled", starts_at: null, recurring_event_id: "series" });
 });
-it("seleção exige dono e papel; duas conexões continuam com um destino e publicação antiga fixa", async () => {
+it("selection requires owner and role; two connections continue with a destination and fixed old publication", async () => {
   const f = await fixture();
   const a = appointmentSnapshotSchema.parse(await app(f.id, "claim"));
   const other = randomUUID();
@@ -258,14 +258,14 @@ it("seleção exige dono e papel; duas conexões continuam com um destino e publ
     )
   ).rows;
   await expect(
-    asUser(GOV_VIEWER, "select fn_google_selection($1,$2,$3,$4)", [
+    userLocal(GOV_VIEWER, "select fn_google_selection($1,$2,$3,$4)", [
       GOV_ORG,
       JSON.stringify(revisions),
       [other],
       other,
     ]),
   ).rejects.toThrow();
-  await asUser(GOV_AGENT_A, "select fn_google_selection($1,$2,$3,$4)", [
+  await userLocal(GOV_AGENT_A, "select fn_google_selection($1,$2,$3,$4)", [
     GOV_ORG,
     JSON.stringify(revisions),
     [other],
@@ -291,18 +291,18 @@ it("seleção exige dono e papel; duas conexões continuam com um destino e publ
   ).rows[0].result;
   expect(hidden).toBe(false);
 });
-it("RPC de claim é privada e nunca aceita id cruzado de tenant", async () => {
+it("Claim RPC is private and never accepts cross tenant IDs", async () => {
   const f = await fixture(GOV_AGENT_B);
   await expect(
-    asUser(GOV_AGENT_B, "select fn_google_appointment($1,$2,'claim')", [GOV_ORG, f.id]),
+    userLocal(GOV_AGENT_B, "select fn_google_appointment($1,$2,'claim')", [GOV_ORG, f.id]),
   ).rejects.toThrow("permission denied");
   await expect(app(f.id, "claim", {}, randomUUID())).rejects.toThrow("appointment_not_found");
 });
 
-it("executor atravessa banco e receiver: unknown insert, título externo, CAS local e 412", async () => {
+it("executor crosses bank and receiver: unknown insert, external title, local CAS and 412", async () => {
   const { createServer } = await import("node:http");
   const { reconcileAppointment } = await import("@/lib/agenda/google/sync-executor");
-  const { PREFIXO_PROPRIEDADE } = await import("@/lib/agenda/google/evento");
+  const { PREFIXO_PROPRIEDADE: PREFIX_PROPERTY } = await import("@/lib/agenda/google/evento");
   const f = await fixture();
   let remote: Record<string, unknown> | null = null,
     inserts = 0,
@@ -332,7 +332,7 @@ it("executor atravessa banco e receiver: unknown insert, título externo, CAS lo
       if (req.method === "POST") {
         inserts++;
         remote = { ...body, etag: '"1"' };
-        expect(body.extendedProperties.private[`${PREFIXO_PROPRIEDADE}_org`]).toBe(GOV_ORG);
+        expect(body.extendedProperties.private[`${PREFIX_PROPERTY}_org`]).toBe(GOV_ORG);
         if (loseInsert) {
           loseInsert = false;
           req.socket.destroy();
@@ -372,8 +372,8 @@ it("executor atravessa banco e receiver: unknown insert, título externo, CAS lo
   await new Promise<void>((r) => receiver.listen(0, "127.0.0.1", r));
   const address = receiver.address();
   if (!address || typeof address === "string") throw new Error("receiver");
-  // Ponte SQL real só para as RPCs internas do executor; token é de teste e o
-  // transporte só aponta ao receiver deste caso. Nenhum segredo externo.
+
+
   const db = {
     rpc: async (name: string, args: Record<string, unknown>) => {
       try {
@@ -439,12 +439,12 @@ it("executor atravessa banco e receiver: unknown insert, título externo, CAS lo
       { email: "outsider@example.test", responseStatus: "accepted" },
     ]);
   } finally {
-    await new Promise<void>((resolve, reject) =>
-      receiver.close((e) => (e ? reject(e) : resolve())),
+    await new Promise<void>((resolves, reject) =>
+      receiver.close((e) => (e ? reject(e) : resolves())),
     );
   }
 });
-it("perda de conexão permite diagnóstico cercado, mas recusa publicação e callback", async () => {
+it("Loss of connection allows fenced diagnosis, but refuses publication and callback", async () => {
   const f = await fixture();
   const a = appointmentSnapshotSchema.parse(await app(f.id, "claim"));
   await pool.query("update calendar_connections set status='disconnected' where id=$1", [f.conn]);
@@ -460,7 +460,7 @@ it("perda de conexão permite diagnóstico cercado, mas recusa publicação e ca
     app(f.id, "commit", { ...expectedAppointment(a), result: { ack: true } }),
   ).rejects.toThrow("google_connection_unavailable");
 });
-it("catálogo atrasado não recupera ACL nem escolha; mudança de ACL invalida página em voo", async () => {
+it("delayed catalog does not recover ACL or choice; ACL change invalidates page in flight", async () => {
   const f = await fixture();
   const c = await calendar(f.cal, "claim");
   await pool.query("update calendar_connection_calendars set available=false where id=$1", [f.cal]);
@@ -483,7 +483,7 @@ it("catálogo atrasado não recupera ACL nem escolha; mudança de ACL invalida p
       .rows[0].available,
   ).toBe(false);
 });
-it("capacidade perdida torna cobertura parcial mesmo com janela recente", async () => {
+it("lost capacity makes coverage partial even with recent window", async () => {
   const f = await fixture();
   await pool.query(
     "update calendar_connection_calendars set counts_for_conflicts=true,sync_coverage=jsonb_build_object('window_start',now()-interval '1 day','window_end',now()+interval '90 days'),last_sync_at=now(),available=false where id=$1",
@@ -498,7 +498,7 @@ it("capacidade perdida torna cobertura parcial mesmo com janela recente", async 
     ).rows[0].partial,
   ).toBe(true);
 });
-it("revogação depois do claim impede renovar, publicar e consumir página", async () => {
+it("revocation after the claim prevents renewing, publishing and consuming the page", async () => {
   const f = await fixture(GOV_AGENT_B);
   const a = appointmentSnapshotSchema.parse(await app(f.id, "claim")),
     c = await calendar(f.cal, "claim");
@@ -527,7 +527,7 @@ it("revogação depois do claim impede renovar, publicar e consumir página", as
     );
   }
 });
-it("sucesso/erro/lease são privados; membro vizinho não pode rearmar publicação pessoal", async () => {
+it("success/error/lease are private; neighboring member cannot rearm personal post", async () => {
   const f = await fixture();
   for (const patch of [
     "google_synced_at=now()",
@@ -536,7 +536,7 @@ it("sucesso/erro/lease são privados; membro vizinho não pode rearmar publicaç
     "google_synced_local_revision=google_local_revision",
   ]) {
     await expect(
-      asUser(
+      userLocal(
         GOV_AGENT_A,
         `update calendar_appointments set ${patch} where organization_id=$1 and id=$2`,
         [GOV_ORG, f.id],
@@ -548,13 +548,13 @@ it("sucesso/erro/lease são privados; membro vizinho não pode rearmar publicaç
     [f.id],
   );
   await expect(
-    asUser(
+    userLocal(
       GOV_AGENT_B,
       "update calendar_appointments set google_next_attempt_at=now() where organization_id=$1 and id=$2",
       [GOV_ORG, f.id],
     ),
   ).rejects.toThrow("google_metadata_private");
-  await asUser(GOV_AGENT_A, "select fn_google_resolve($1,$2,'1','1',null,'retry')", [
+  await userLocal(GOV_AGENT_A, "select fn_google_resolve($1,$2,'1','1',null,'retry')", [
     GOV_ORG,
     f.id,
   ]);
@@ -567,7 +567,7 @@ it("sucesso/erro/lease são privados; membro vizinho não pode rearmar publicaç
     ).rows[0].due,
   ).toBe(true);
 });
-it("dois tenants reais: catálogo e ocupação não atravessam organização ou dono", async () => {
+it("two real tenants: catalog and occupancy do not cross organization or owner", async () => {
   const f = await fixture(),
     otherOrg = randomUUID(),
     otherConn = randomUUID(),
@@ -594,7 +594,7 @@ it("dois tenants reais: catálogo e ocupação não atravessam organização ou 
   );
   expect(
     (
-      await asUser(
+      await userLocal(
         GOV_AGENT_A,
         "select id from calendar_connection_calendars where organization_id=$1",
         [otherOrg],
@@ -603,7 +603,7 @@ it("dois tenants reais: catálogo e ocupação não atravessam organização ou 
   ).toHaveLength(0);
   expect(
     (
-      await asUser(
+      await userLocal(
         GOV_AGENT_A,
         "select id from calendar_selected_external_events where organization_id=$1",
         [otherOrg],
@@ -612,7 +612,7 @@ it("dois tenants reais: catálogo e ocupação não atravessam organização ou 
   ).toHaveLength(0);
   expect(
     (
-      await asUser(
+      await userLocal(
         GOV_AGENT_B,
         "select id from calendar_selected_external_events where organization_id=$1",
         [otherOrg],
@@ -626,7 +626,7 @@ it("dois tenants reais: catálogo e ocupação não atravessam organização ou 
     )
   ).rows;
   await expect(
-    asUser(GOV_AGENT_A, "select fn_google_selection($1,$2,$3,$4)", [
+    userLocal(GOV_AGENT_A, "select fn_google_selection($1,$2,$3,$4)", [
       GOV_ORG,
       JSON.stringify(rev),
       [otherCal],
@@ -635,7 +635,7 @@ it("dois tenants reais: catálogo e ocupação não atravessam organização ou 
   ).rejects.toThrow("google_source_unavailable");
   await expect(app(f.id, "claim", {}, otherOrg)).rejects.toThrow("appointment_not_found");
 });
-it("suporte full conserva dono efetivo; readonly e expirado não decidem nem selecionam", async () => {
+it("full support retains effective owner; readonly and expired do not decide or select", async () => {
   const f = await fixture(),
     session = randomUUID(),
     support = randomUUID(),
@@ -660,13 +660,13 @@ it("suporte full conserva dono efetivo; readonly e expirado não decidem nem sel
       )
     ).rows;
   try {
-    await asUser(
+    await userLocal(
       GOV_AGENT_A,
       "select fn_google_selection($1,$2,$3,$4)",
       [GOV_ORG, JSON.stringify(await revisions()), [f.cal], f.cal],
       session,
     );
-    await asUser(
+    await userLocal(
       GOV_AGENT_A,
       "select fn_google_resolve($1,$2,'1','1',null,'retry')",
       [GOV_ORG, f.id],
@@ -678,10 +678,10 @@ it("suporte full conserva dono efetivo; readonly e expirado não decidem nem sel
     for (const [sql, values] of [
       ["select fn_google_selection($1,$2,$3,$4)", [GOV_ORG, JSON.stringify(await revisions()), [], f.cal]],
       ["select fn_google_resolve($1,$2,'1','1',null,'retry')", [GOV_ORG, f.id]],
-    ] as const) await expect(asUser(GOV_AGENT_A, sql, [...values], session, "aal1")).rejects.toMatchObject({ code: "42501" });
+    ] as const) await expect(userLocal(GOV_AGENT_A, sql, [...values], session, "aal1")).rejects.toMatchObject({ code: "42501" });
     expect(await protectedState()).toEqual(beforeMfa);
-    await asUser(GOV_AGENT_A, "select fn_google_selection($1,$2,$3,$4)", [GOV_ORG, JSON.stringify(await revisions()), [], f.cal], session, "aal2");
-    await asUser(GOV_AGENT_A, "select fn_google_resolve($1,$2,'1','1',null,'retry')", [GOV_ORG, f.id], session, "aal2");
+    await userLocal(GOV_AGENT_A, "select fn_google_selection($1,$2,$3,$4)", [GOV_ORG, JSON.stringify(await revisions()), [], f.cal], session, "aal2");
+    await userLocal(GOV_AGENT_A, "select fn_google_resolve($1,$2,'1','1',null,'retry')", [GOV_ORG, f.id], session, "aal2");
     expect((await pool.query("select counts_for_conflicts from calendar_connection_calendars where id=$1", [f.cal])).rows[0].counts_for_conflicts).toBe(false);
     await pool.query("delete from auth.mfa_factors where id=$1", [factor]);
     for (const state of [
@@ -690,7 +690,7 @@ it("suporte full conserva dono efetivo; readonly e expirado não decidem nem sel
     ]) {
       await pool.query(`update platform_support_sessions set ${state} where id=$1`, [support]);
       await expect(
-        asUser(
+        userLocal(
           GOV_AGENT_A,
           "select fn_google_selection($1,$2,$3,$4)",
           [GOV_ORG, JSON.stringify(await revisions()), [f.cal], f.cal],
@@ -698,7 +698,7 @@ it("suporte full conserva dono efetivo; readonly e expirado não decidem nem sel
         ),
       ).rejects.toThrow("google_selection_forbidden");
       await expect(
-        asUser(
+        userLocal(
           GOV_AGENT_A,
           "select fn_google_resolve($1,$2,'1','1',null,'retry')",
           [GOV_ORG, f.id],
@@ -713,7 +713,7 @@ it("suporte full conserva dono efetivo; readonly e expirado não decidem nem sel
     await pool.query("delete from auth.sessions where id=$1", [session]);
   }
 });
-it("idle convergente limpa erro morto e remarca tentativa (#2467)", async () => {
+it("convergent idle clears dead error and reschedules attempt (#2467)", async () => {
   const f = await fixture();
   const a = appointmentSnapshotSchema.parse(await app(f.id, "claim"));
   await pool.query("update calendar_appointments set google_sync_error='erro morto' where id=$1", [
@@ -726,13 +726,13 @@ it("idle convergente limpa erro morto e remarca tentativa (#2467)", async () => 
   expect(row.google_sync_error).toBeNull();
   await app(f.id, "release", expectedAppointment(a));
 });
-it("compromisso encerrado em agenda indisponível sai da fila em vez de voltar a cada rodada (#4448)", async () => {
+it("appointment closed in unavailable calendar leaves the queue instead of returning each round (#4448)", async () => {
   const { createServer } = await import("node:http");
   const { reconcileAppointment } = await import("@/lib/agenda/google/sync-executor");
   const f = await fixture();
   let remote: Record<string, unknown> | null = null;
-  let leituras = 0;
-  let escritas = 0;
+  let reads = 0;
+  let writes = 0;
   const receiver = createServer(async (req, res) => {
     let raw = "";
     for await (const chunk of req) raw += String(chunk);
@@ -742,7 +742,7 @@ it("compromisso encerrado em agenda indisponível sai da fila em vez de voltar a
         res.end(JSON.stringify({ id: "destino", timeZone: "America/Sao_Paulo" }));
         return;
       }
-      leituras += 1;
+      reads += 1;
       if (!remote) {
         res.statusCode = 404;
         res.end("{}");
@@ -751,11 +751,11 @@ it("compromisso encerrado em agenda indisponível sai da fila em vez de voltar a
       res.end(JSON.stringify(remote));
       return;
     }
-    escritas += 1;
+    writes += 1;
     remote =
       req.method === "POST"
-        ? { ...body, etag: `"v${escritas}"` }
-        : { ...remote, ...body, etag: `"v${escritas}"` };
+        ? { ...body, etag: `"v${writes}"` }
+        : { ...remote, ...body, etag: `"v${writes}"` };
     res.end(JSON.stringify(remote));
   });
   await new Promise<void>((r) => receiver.listen(0, "127.0.0.1", r));
@@ -785,7 +785,7 @@ it("compromisso encerrado em agenda indisponível sai da fila em vez de voltar a
         init,
       )) as typeof fetch,
   };
-  const candidato = async () =>
+  const candidate = async () =>
     (
       await pool.query(
         "select id from calendar_service_google_candidates where id=$1 and google_next_attempt_at<=now()",
@@ -793,22 +793,22 @@ it("compromisso encerrado em agenda indisponível sai da fila em vez de voltar a
       )
     ).rows.length;
   try {
-    // 1. publica e converge com a agenda disponível — o caminho saudável. O
-    //    compromisso é do passado porque o relato é de compromissos encerrados.
+
+
     await pool.query(
       "update calendar_appointments set starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' where id=$1",
       [f.id],
     );
     expect(await reconcileAppointment(db, GOV_ORG, f.id, options)).toBe("processed");
     expect(await reconcileAppointment(db, GOV_ORG, f.id, options)).toBe("unchanged");
-    const leiturasComAgendaBoa = leituras;
+    const readingsWithCalendarBoa = reads;
 
-    // 2. o compromisso é encerrado (pela porta humana, como na vida real) e a
-    //    agenda deixa de ser destino.
+
+
     const rev = (
       await pool.query("select revision::text r from calendar_appointments where id=$1", [f.id])
     ).rows[0].r;
-    await asUser(
+    await userLocal(
       GOV_AGENT_A,
       'select fn_appointment_change($1,$2,$3,\'{"status":"completed"}\')',
       [GOV_ORG, f.id, rev],
@@ -817,41 +817,41 @@ it("compromisso encerrado em agenda indisponível sai da fila em vez de voltar a
       f.cal,
     ]);
 
-    const primeiraRodada = await reconcileAppointment(db, GOV_ORG, f.id, options);
-    const guardado = (
+    const firstRound = await reconcileAppointment(db, GOV_ORG, f.id, options);
+    const stored = (
       await pool.query(
         "select google_sync_error,google_claim_token,google_next_attempt_at='infinity'::timestamptz estacionado from calendar_appointments where id=$1",
         [f.id],
       )
     ).rows[0];
     expect(
-      guardado.estacionado,
+      stored.estacionado,
       "a tentativa tem de ficar em `infinity`: é o que tira o compromisso da fila",
     ).toBe(true);
-    expect(await candidato(), "a rodada seguinte não reivindica de novo").toBe(0);
-    expect(leituras, "o claim recusado não pode nem LER o Google").toBe(leiturasComAgendaBoa);
-    expect(primeiraRodada).toBe("terminal");
-    expect(guardado.google_sync_error).toContain("agenda de destino");
-    expect(guardado.google_sync_error).not.toContain("O compromisso mudou");
-    expect(guardado.google_claim_token).toBeNull();
+    expect(await candidate(), "a rodada seguinte não reivindica de novo").toBe(0);
+    expect(reads, "o claim recusado não pode nem LER o Google").toBe(readingsWithCalendarBoa);
+    expect(firstRound).toBe("terminal");
+    expect(stored.google_sync_error).toContain("agenda de destino");
+    expect(stored.google_sync_error).not.toContain("O compromisso mudou");
+    expect(stored.google_claim_token).toBeNull();
 
-    // 4. rodada 2 — a do cron (5 min depois): NÃO é mais candidato, então não há
-    //    claim, não há leitura no Google e não há UPDATE em `calendar_appointments`.
-    expect(await candidato()).toBe(0);
+
+
+    expect(await candidate()).toBe(0);
     expect(await reconcileAppointment(db, GOV_ORG, f.id, options)).toBe("terminal");
-    expect(leituras).toBe(leiturasComAgendaBoa);
+    expect(reads).toBe(readingsWithCalendarBoa);
 
-    // 5. controle positivo: agenda de volta ao ar, o compromisso volta à fila e
-    //    é reconciliado como sempre (o conserto não aposenta o caminho saudável).
+
+
     await pool.query("update calendar_connection_calendars set available=true where id=$1", [
       f.cal,
     ]);
-    expect(await candidato()).toBe(1);
+    expect(await candidate()).toBe(1);
     expect(await reconcileAppointment(db, GOV_ORG, f.id, options)).toBe("unchanged");
-    expect(leituras).toBeGreaterThan(leiturasComAgendaBoa);
+    expect(reads).toBeGreaterThan(readingsWithCalendarBoa);
   } finally {
-    await new Promise<void>((resolve, reject) =>
-      receiver.close((e) => (e ? reject(e) : resolve())),
+    await new Promise<void>((resolves, reject) =>
+      receiver.close((e) => (e ? reject(e) : resolves())),
     );
   }
 });

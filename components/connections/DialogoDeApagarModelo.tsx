@@ -12,37 +12,32 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useT } from "@/hooks/i18n/useT";
 
-/**
- * APAGAR UM MODELO, em dois passos — confirmar, e — se ele está em uso num
- * follow-up ou no prompt do agente — ver ONDE antes de confirmar de novo.
- */
 export interface AlvoDoApagamento {
   name: string;
   language: string;
-  /** `null` = primeira confirmação (ainda não perguntamos os usos). */
   usos: string[] | null;
 }
 
 export function DialogoDeApagarModelo({
-  alvo,
-  apagando = false,
-  onCancelar,
-  onConfirmar,
+  alvo: target,
+  apagando: deleting = false,
+  onCancelar: onCancel,
+  onConfirmar: onConfirm,
 }: {
   alvo: AlvoDoApagamento | null;
   apagando?: boolean;
   onCancelar: () => void;
-  onConfirmar: (confirmado: boolean) => void;
+  onConfirmar: (confirmed: boolean) => void;
 }) {
   const t = useT();
-  const emUso = (alvo?.usos?.length ?? 0) > 0;
+  const inUsage = (target?.usos?.length ?? 0) > 0;
 
   return (
-    <AlertDialog open={alvo !== null} onOpenChange={(v) => !v && !apagando && onCancelar()}>
+    <AlertDialog open={target !== null} onOpenChange={(v) => !v && !deleting && onCancel()}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {t("Delete template")} <span className="font-mono">{alvo?.name}</span>?
+            {t("Delete template")} <span className="font-mono">{target?.name}</span>?
           </AlertDialogTitle>
           <AlertDialogDescription>
             {t(
@@ -50,11 +45,11 @@ export function DialogoDeApagarModelo({
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {emUso && (
+        {inUsage && (
           <div className="rounded-md border border-amber-300 bg-amber-50/50 p-2 text-sm dark:border-amber-800/60 dark:bg-amber-950/20">
             <p className="font-medium">{t("This template is in use:")}</p>
             <ul className="mt-1 list-disc pl-5">
-              {(alvo?.usos ?? []).map((u) => (
+              {(target?.usos ?? []).map((u) => (
                 <li key={u}>{u}</li>
               ))}
             </ul>
@@ -66,20 +61,18 @@ export function DialogoDeApagarModelo({
           </div>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={apagando}>{t("Cancel")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={deleting}>{t("Cancel")}</AlertDialogCancel>
           <AlertDialogAction
-            disabled={apagando}
+            disabled={deleting}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             onClick={(e) => {
-              // Não fecha sozinho: se a rota responder "em uso", o diálogo
-              // continua aberto mostrando onde.
               e.preventDefault();
-              onConfirmar(alvo?.usos !== null && alvo?.usos !== undefined);
+              onConfirm(target?.usos !== null && target?.usos !== undefined);
             }}
           >
-            {apagando
+            {deleting
               ? t("Deleting…")
-              : emUso
+              : inUsage
                 ? t("Delete anyway")
                 : t("Delete")}
           </AlertDialogAction>

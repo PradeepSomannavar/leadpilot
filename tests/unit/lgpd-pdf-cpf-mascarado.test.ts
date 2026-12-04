@@ -8,7 +8,7 @@ import { mascaraCpf } from "@/lib/lgpd/mask";
 import type { ExportPayload } from "@/lib/lgpd/export-collector";
 import { camposLegiveis, perguntasDosGrafos } from "@/lib/lgpd/campos-personalizados";
 
-/** O mesmo payload mínimo que `lgpd-pdf-campos-personalizados.test.ts` renderiza. */
+
 function payload(): ExportPayload {
   return {
     request_id: "3f2a9c10-0000-4000-8000-000000000001",
@@ -55,12 +55,12 @@ function payload(): ExportPayload {
   };
 }
 
-/** O CPF de exemplo do repositório (529.982.247-25), como o roteiro grava. */
-const CPF = "52998224725";
-const CPF_MASCARADO = "***.***.*47-25";
 
-function contato(custom_fields: Record<string, unknown>) {
-  const { campos, cpfInformado } = camposLegiveis(
+const CPF = "52998224725";
+const CPF_MASKED = "***.***.*47-25";
+
+function contact(custom_fields: Record<string, unknown>) {
+  const { campos: fields, cpfInformado: cpfInformed } = camposLegiveis(
     custom_fields,
     perguntasDosGrafos([
       { nodes: [{ type: "collect", config: { key: "cpf", label: "Seu CPF", type: "cpf" } }] },
@@ -92,8 +92,8 @@ function contato(custom_fields: Record<string, unknown>) {
     last_activity_at: null,
     first_service_at: null,
     custom_fields,
-    campos_legiveis: campos,
-    cpf_informado_na_conversa: cpfInformado,
+    campos_legiveis: fields,
+    cpf_informado_na_conversa: cpfInformed,
   };
 }
 
@@ -119,50 +119,50 @@ async function rendered(data: ExportPayload) {
   }
 }
 
-it("o PDF imprime o CPF mascarado e não aponta para o data.json (#2341)", async () => {
+it("the PDF prints the masked CPF and does not point to data.json (#2341)", async () => {
   const data = payload();
-  data.contact = contato({ cpf: CPF }) as ExportPayload["contact"];
+  data.contact = contact({ cpf: CPF }) as ExportPayload["contact"];
   const pdf = await rendered(data);
 
-  expect(pdf.text).toContain(`Informado na conversa (${CPF_MASCARADO})`);
-  // O ponteiro para o arquivo que o titular não recebe sumiu.
+  expect(pdf.text).toContain(`Informado na conversa (${CPF_MASKED})`);
+
   expect(pdf.text).not.toContain("valor no arquivo de dados");
   expect(pdf.text).not.toContain("arquivo de dados");
-  // O valor BRUTO não sai no relatório — só os 4 últimos dígitos, mascarados.
+
   expect(pdf.text).not.toContain(CPF);
 });
 
-it("sem valor nos campos, a frase sai sem ponteiro para arquivo nenhum", async () => {
+it("with no value in the fields, the sentence comes out without a pointer to any file", async () => {
   const data = payload();
-  data.contact = contato({}) as ExportPayload["contact"];
+  data.contact = contact({}) as ExportPayload["contact"];
   expect(data.contact?.cpf_informado_na_conversa).toBe(false);
 
-  // A bandeira vinda do coletor, sem o valor em `custom_fields`: a frase não
-  // pode voltar a mandar o titular para um arquivo que ele não tem.
-  data.contact = { ...(data.contact ?? contato({})), cpf_informado_na_conversa: true } as never;
+
+
+  data.contact = { ...(data.contact ?? contact({})), cpf_informado_na_conversa: true } as never;
   const pdf = await rendered(data);
   expect(pdf.text).toContain("Informado na conversa");
   expect(pdf.text).not.toContain("valor no arquivo de dados");
   expect(pdf.text).not.toContain(CPF);
 });
 
-it("mascaraCpf: 4 últimos dígitos, e o bruto nunca", () => {
-  expect(mascaraCpf(CPF)).toBe(CPF_MASCARADO);
-  expect(mascaraCpf("529.982.247-25")).toBe(CPF_MASCARADO);
-  // Curto demais para valer como prova: não imprime nada.
+it("maskCpf: 4 last digits, and the gross never", () => {
+  expect(mascaraCpf(CPF)).toBe(CPF_MASKED);
+  expect(mascaraCpf("529.982.247-25")).toBe(CPF_MASKED);
+
   expect(mascaraCpf("1234")).toBeNull();
   expect(mascaraCpf(null)).toBeNull();
   expect(mascaraCpf(CPF)).not.toContain(CPF);
 });
 
-/** Outro CPF válido (111.444.777-35): o de um responsável, ou de um paciente. */
-const OUTRO_CPF = "11144477735";
 
-it("duas chaves de CPF com valores diferentes: não imprime dígito de ninguém (#2355)", async () => {
-  // A chave é o operador que escolhe; numa clínica, `cpf_responsavel` e `cpf`
-  // convivem e o relatório não sabe qual delas é do titular.
+const OTHER_CPF = "11144477735";
+
+it("two CPF keys with different values: does not print anyone's digit (#2355)", async () => {
+
+
   const data = payload();
-  data.contact = contato({ cpf_responsavel: OUTRO_CPF, cpf: CPF }) as ExportPayload["contact"];
+  data.contact = contact({ cpf_responsavel: OTHER_CPF, cpf: CPF }) as ExportPayload["contact"];
   const pdf = await rendered(data);
 
   expect(pdf.text).toContain("Informado na conversa (valor não disponível neste relatório)");
@@ -170,10 +170,10 @@ it("duas chaves de CPF com valores diferentes: não imprime dígito de ninguém 
   expect(pdf.text).not.toContain("77-35");
 });
 
-it("um campo sem dígitos (`tem_cpf: sim`) não esconde o CPF verdadeiro (#2355)", async () => {
+it("a field without digits (`tem_cpf: sim`) does not hide the true CPF (#2355)", async () => {
   const data = payload();
-  data.contact = contato({ tem_cpf: "sim", cpf: CPF }) as ExportPayload["contact"];
+  data.contact = contact({ tem_cpf: "sim", cpf: CPF }) as ExportPayload["contact"];
   const pdf = await rendered(data);
 
-  expect(pdf.text).toContain(`Informado na conversa (${CPF_MASCARADO})`);
+  expect(pdf.text).toContain(`Informado na conversa (${CPF_MASKED})`);
 });

@@ -6,87 +6,85 @@ import { ListaDoFunil } from "./ListaDoFunil";
 import type { LeadFilters } from "@/lib/kanban/filters";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 
-const { useLeadsPaginados } = vi.hoisted(() => ({ useLeadsPaginados: vi.fn() }));
+const { useLeadsPaginados: useLeadsPaginated } = vi.hoisted(() => ({ useLeadsPaginados: vi.fn() }));
 
 vi.mock("@/hooks/kanban/useLeadsPaginados", () => ({
   LEADS_POR_PAGINA: 50,
-  useLeadsPaginados: (...args: unknown[]) => useLeadsPaginados(...args),
+  useLeadsPaginados: (...args: unknown[]) => useLeadsPaginated(...args),
 }));
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: [] }),
 }));
-// A ficha é a mesma do quadro: abri-la aqui mediria a ficha, não a aba.
 vi.mock("./LeadDossier", () => ({ LeadDossier: () => null }));
 
 const ANA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const FUNIL = { id: "p-1", name: "Sales", vocabulary: null, settings: {} } as unknown as Pipeline;
-const ETAPAS = [
+const PIPELINE = { id: "p-1", name: "Sales", vocabulary: null, settings: {} } as unknown as Pipeline;
+const STAGES = [
   { id: "e-1", name: "Prospecting", position: 0, is_won: false, is_lost: false },
 ] as unknown as Stage[];
 
-const PAGINA = {
+const PAGE = {
   leads: [{ id: "l-1", title: "Negócio A", stage_id: "e-1", value_cents: null, currency: null }],
   page: 1,
   perPage: 50,
   hasMore: true,
 };
 
-function montar(filtros: LeadFilters) {
-  return render(<ListaDoFunil pipelineId="p-1" pipeline={FUNIL} stages={ETAPAS} filtros={filtros} />);
+function mount(filters: LeadFilters) {
+  return render(<ListaDoFunil pipelineId="p-1" pipeline={PIPELINE} stages={STAGES} filtros={filters} />);
 }
 
 beforeEach(() => {
-  useLeadsPaginados.mockReset();
-  useLeadsPaginados.mockReturnValue({ data: PAGINA, isLoading: false, error: null });
+  useLeadsPaginated.mockReset();
+  useLeadsPaginated.mockReturnValue({ data: PAGE, isLoading: false, error: null });
 });
 
-describe("a Lista e a barra de filtros", () => {
-  it("⭐ Responsável e Status da barra vão para o pedido da página", () => {
-    montar({ owner: ANA, status: "open" });
+describe("The list and filter bar", () => {
+  it("⭐ Owner and status from the bar enter the page request", () => {
+    mount({ owner: ANA, status: "open" });
 
-    expect(useLeadsPaginados).toHaveBeenLastCalledWith("p-1", 1, { owner: ANA, status: "open" });
+    expect(useLeadsPaginated).toHaveBeenLastCalledWith("p-1", 1, { owner: ANA, status: "open" });
   });
 
-  it("\"Todos\" da barra (`any`/`all`) não vira filtro: o funil inteiro", () => {
-    montar({ owner: "any", status: "all" });
+  it("All in the bar, `any`/`all`, creates no filter and covers the whole pipeline", () => {
+    mount({ owner: "any", status: "all" });
 
-    expect(useLeadsPaginados).toHaveBeenLastCalledWith("p-1", 1, {});
+    expect(useLeadsPaginated).toHaveBeenLastCalledWith("p-1", 1, {});
   });
 
-  it("filtro NOVO volta para a página 1 — a página 2 de antes não é a 2 de agora", async () => {
-    const { rerender } = montar({});
+  it("A NEW filter returns to page 1 — the old page 2 is not the new page 2", async () => {
+    const { rerender } = mount({});
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(useLeadsPaginados).toHaveBeenLastCalledWith("p-1", 2, {});
+    expect(useLeadsPaginated).toHaveBeenLastCalledWith("p-1", 2, {});
 
     rerender(
-      <ListaDoFunil pipelineId="p-1" pipeline={FUNIL} stages={ETAPAS} filtros={{ owner: ANA }} />,
+      <ListaDoFunil pipelineId="p-1" pipeline={PIPELINE} stages={STAGES} filtros={{ owner: ANA }} />,
     );
 
-    expect(useLeadsPaginados).toHaveBeenLastCalledWith("p-1", 1, { owner: ANA });
+    expect(useLeadsPaginated).toHaveBeenLastCalledWith("p-1", 1, { owner: ANA });
   });
 
-  it("filtro que a Lista ainda NÃO aplica é dito na tela, com o nome da barra", () => {
-    montar({ owner: ANA, search: "pizzaria", tag: ["vip"], overdueOnly: true });
+  it("A filter the list does NOT yet apply is stated on screen using the bar's name", () => {
+    mount({ owner: ANA, search: "pizzaria", tag: ["vip"], overdueOnly: true });
 
-    const aviso = screen.getByTestId("lista-filtros-fora");
-    expect(aviso.textContent).toContain("Search, Tag, Overdue only");
-    // O que ela aplica não entra no aviso — senão o aviso mentiria ao contrário.
-    expect(aviso.textContent).not.toContain("Owner");
+    const notice = screen.getByTestId("lista-filtros-fora");
+    expect(notice.textContent).toContain("Search, Tag, Overdue only");
+    expect(notice.textContent).not.toContain("Owner");
   });
 
-  it("só com o que a Lista aplica, nenhum aviso", () => {
-    montar({ owner: ANA, status: "won" });
+  it("With only filters the list applies, no notice appears", () => {
+    mount({ owner: ANA, status: "won" });
 
     expect(screen.queryByTestId("lista-filtros-fora")).toBeNull();
   });
 
-  it("vazio com filtro diz \"com este filtro\", e não que o funil está vazio", () => {
-    useLeadsPaginados.mockReturnValue({
+  it("An empty filtered result says with this filter, not that the pipeline is empty", () => {
+    useLeadsPaginated.mockReturnValue({
       data: { leads: [], page: 1, perPage: 50, hasMore: false },
       isLoading: false,
       error: null,
     });
-    montar({ owner: ANA });
+    mount({ owner: ANA });
 
     expect(screen.getByText("No deals match this filter.")).toBeTruthy();
   });

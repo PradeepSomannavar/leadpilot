@@ -22,7 +22,6 @@ import { makeQueryClient } from "@/lib/query/client";
 import { AgendaDePausa } from "./AgendaDePausa";
 
 beforeAll(() => {
-  // Radix Select usa pointer capture e scrollIntoView; o jsdom não implementa.
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.setPointerCapture ??= () => {};
   Element.prototype.releasePointerCapture ??= () => {};
@@ -35,7 +34,7 @@ beforeEach(() => {
   deleteMock.mockReset();
 });
 
-async function abrirDiálogo(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+async function openDialog(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AgendaDePausa canais={[]} />
@@ -44,56 +43,51 @@ async function abrirDiálogo(user: ReturnType<typeof userEvent.setup>): Promise<
   await user.click(screen.getByRole("button", { name: "Schedule pause" }));
 }
 
-describe("AgendaDePausa — o fuso da organização ainda não chegou (#2676)", () => {
+describe("AgendaDePausa — organization timezone has not arrived yet (#2676)", () => {
   it(
-    "com o GET pendente, data/hora e Agendar ficam travados e NENHUM payload sai",
+    "With GET pending, date/time and scheduling stay locked and NO payload is sent",
     { timeout: 30_000 },
     async () => {
-      // Nunca resolve: o diálogo vive com `janelas` pendente o tempo todo.
       getMock.mockReturnValue(new Promise(() => {}));
       const user = userEvent.setup({ delay: null });
-      await abrirDiálogo(user);
+      await openDialog(user);
 
-      const inicio = screen.getByLabelText("Pause starts (local time)");
-      const fim = screen.getByLabelText("Pause ends (local time)");
-      const agendar = screen.getByRole("button", { name: "Schedule" });
+      const start = screen.getByLabelText("Pause starts (local time)");
+      const end = screen.getByLabelText("Pause ends (local time)");
+      const schedule = screen.getByRole("button", { name: "Schedule" });
 
-      // Sem fuso não existe conversão honesta: nada de editar nem de salvar.
-      expect(inicio).toBeDisabled();
-      expect(fim).toBeDisabled();
-      expect(agendar).toBeDisabled();
+      expect(start).toBeDisabled();
+      expect(end).toBeDisabled();
+      expect(schedule).toBeDisabled();
 
-      // Nem um clique forçado em cima de valores já digitados pode virar payload.
-      fireEvent.change(inicio, { target: { value: "2026-10-10T03:00" } });
-      fireEvent.change(fim, { target: { value: "2026-10-10T05:00" } });
-      fireEvent.click(agendar);
+      fireEvent.change(start, { target: { value: "2026-10-10T03:00" } });
+      fireEvent.change(end, { target: { value: "2026-10-10T05:00" } });
+      fireEvent.click(schedule);
       expect(postMock).not.toHaveBeenCalled();
     },
   );
 
   it(
-    "quando o fuso chega (America/Manaus), tudo habilita e 03:00 vira 07:00Z",
+    "When the timezone arrives (America/Manaus), everything enables and 03:00 becomes 07:00Z",
     { timeout: 30_000 },
     async () => {
       getMock.mockResolvedValue({ data: { fuso: "America/Manaus", agendas: [] } });
       const user = userEvent.setup({ delay: null });
-      await abrirDiálogo(user);
+      await openDialog(user);
 
-      // O fuso chegou — é ele que habilita a tela.
       await screen.findByText("America/Manaus", { exact: false });
 
-      const inicio = screen.getByLabelText("Pause starts (local time)");
-      const fim = screen.getByLabelText("Pause ends (local time)");
-      const agendar = screen.getByRole("button", { name: "Schedule" });
-      expect(inicio).toBeEnabled();
-      expect(fim).toBeEnabled();
-      expect(agendar).toBeEnabled();
+      const startLocal = screen.getByLabelText("Pause starts (local time)");
+      const endLocal = screen.getByLabelText("Pause ends (local time)");
+      const scheduleLocal = screen.getByRole("button", { name: "Schedule" });
+      expect(startLocal).toBeEnabled();
+      expect(endLocal).toBeEnabled();
+      expect(scheduleLocal).toBeEnabled();
 
-      fireEvent.change(inicio, { target: { value: "2026-10-10T03:00" } });
-      fireEvent.change(fim, { target: { value: "2026-10-10T05:00" } });
-      await user.click(agendar);
+      fireEvent.change(startLocal, { target: { value: "2026-10-10T03:00" } });
+      fireEvent.change(endLocal, { target: { value: "2026-10-10T05:00" } });
+      await user.click(scheduleLocal);
 
-      // 03:00 em Manaus (UTC-4) é 07:00Z; o padrão São Paulo teria gravado 06:00Z.
       expect(postMock).toHaveBeenCalledWith("/api/v1/channel-schedules", {
         starts_at: "2026-10-10T07:00:00.000Z",
         ends_at: "2026-10-10T09:00:00.000Z",
@@ -102,16 +96,13 @@ describe("AgendaDePausa — o fuso da organização ainda não chegou (#2676)", 
     },
   );
 
-  // Caso acrescentado na triagem do #2708 (sobre o conserto de @webtecnica).
   it(
-    "se o GET falha, aparece o aviso e tudo trava; fechar e reabrir refaz o GET e destrava",
+    "If GET fails, shows a notice and locks everything; closing and reopening retries GET and unlocks",
     { timeout: 30_000 },
     async () => {
       getMock.mockRejectedValueOnce(new Error("GET falhou"));
       getMock.mockResolvedValue({ data: { fuso: "America/Manaus", agendas: [] } });
       const user = userEvent.setup({ delay: null });
-      // O client de produção: é a política de retry/staleTime dele que decide
-      // se reabrir o diálogo refaz o GET. Um `new QueryClient()` cru mediria outra coisa.
       render(
         <QueryClientProvider client={makeQueryClient()}>
           <AgendaDePausa canais={[]} />
@@ -124,7 +115,6 @@ describe("AgendaDePausa — o fuso da organização ainda não chegou (#2676)", 
       expect(screen.getByLabelText("Pause ends (local time)")).toBeDisabled();
       expect(screen.getByRole("button", { name: "Schedule" })).toBeDisabled();
 
-      // O X do Dialog também se chama "Fechar"; o primeiro é o botão do rodapé.
       await user.click(screen.getAllByRole("button", { name: "Close" })[0]!);
       await user.click(screen.getByRole("button", { name: "Schedule pause" }));
 

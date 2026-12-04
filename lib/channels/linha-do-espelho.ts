@@ -1,4 +1,3 @@
-/** A linha de `meta_templates` que define um modelo PARA UMA CONEXÃO. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { CHANNEL_PROVIDER_META } from "./capabilities";
@@ -7,70 +6,63 @@ export interface ChaveDaDefinicao {
   organizationId: string;
   name: string;
   language: string;
-  /** Conexão da conversa. Ausente/`null` = base anterior à 0144: busca sem ela. */
   channelSessionId?: string | null;
 }
 
 export async function linhaDoEspelho<T>(
   db: SupabaseClient,
-  colunas: string,
-  chave: ChaveDaDefinicao,
+  columns: string,
+  key: ChaveDaDefinicao,
 ): Promise<{ data: T | null; error: { message: string } | null }> {
   const base = () =>
     db
       .from("meta_templates")
-      .select(colunas)
-      .eq("organization_id", chave.organizationId)
-      .eq("name", chave.name)
-      .eq("language", chave.language);
+      .select(columns)
+      .eq("organization_id", key.organizationId)
+      .eq("name", key.name)
+      .eq("language", key.language);
 
-  if (!chave.channelSessionId) {
+  if (!key.channelSessionId) {
     const { data, error } = await base().maybeSingle();
     return { data: (data as T | null) ?? null, error };
   }
 
-  const daConexao = await base().eq("channel_session_id", chave.channelSessionId).maybeSingle();
-  if (daConexao.error || daConexao.data) {
-    return { data: (daConexao.data as T | null) ?? null, error: daConexao.error };
+  const ofConnection = await base().eq("channel_session_id", key.channelSessionId).maybeSingle();
+  if (ofConnection.error || ofConnection.data) {
+    return { data: (ofConnection.data as T | null) ?? null, error: ofConnection.error };
   }
 
-  // Só o canal oficial tem linha sem conexão, e só a da conta dele serve.
-  const { data: sessao, error: erroDaSessao } = await db
+  const { data: session, error: errorOfSession } = await db
     .from("channel_sessions")
     .select("provider, meta_waba_id")
-    .eq("organization_id", chave.organizationId)
-    .eq("id", chave.channelSessionId)
+    .eq("organization_id", key.organizationId)
+    .eq("id", key.channelSessionId)
     .maybeSingle();
-  if (erroDaSessao) return { data: null, error: erroDaSessao };
-  const oficial = sessao as { provider?: string; meta_waba_id?: string | null } | null;
-  if (oficial?.provider !== CHANNEL_PROVIDER_META || !oficial.meta_waba_id) {
+  if (errorOfSession) return { data: null, error: errorOfSession };
+  const official = session as { provider?: string; meta_waba_id?: string | null } | null;
+  if (official?.provider !== CHANNEL_PROVIDER_META || !official.meta_waba_id) {
     return { data: null, error: null };
   }
 
-  const semConexao = await base()
+  const withoutConnection = await base()
     .is("channel_session_id", null)
-    .eq("waba_id", oficial.meta_waba_id)
+    .eq("waba_id", official.meta_waba_id)
     .maybeSingle();
-  return { data: (semConexao.data as T | null) ?? null, error: semConexao.error };
+  return { data: (withoutConnection.data as T | null) ?? null, error: withoutConnection.error };
 }
 
-/** O mínimo de um cliente `pg` que esta consulta usa (o `Pool` do agent-engine encaixa). */
 export interface ConsultaSql {
   query<R>(sql: string, params: unknown[]): Promise<{ rows: R[] }>;
 }
 
-/**
- * A MESMA regra de `linhaDoEspelho`, para quem fala SQL direto (a ferramenta
- * `send_template` do agente, que roda com o `pg` do agent-engine):
- */
 export async function definicaoNaConexao<R>(
   db: ConsultaSql,
-  colunas: readonly string[],
-  chave: ChaveDaDefinicao & { channelSessionId: string },
+  columnsLocal: readonly string[],
+  keyLocal: ChaveDaDefinicao & { channelSessionId: string },
 ): Promise<R | null> {
-  const lista = colunas.map((c) => `t.${c}`).join(", ");
+  const list = columnsLocal.map((c) => `t.${c}`).join(", ");
   const { rows } = await db.query<R>(
-    `select ${lista} from meta_templates t
+    `select ${list} from meta_templates t
       where t.organization_id = $1 and t.name = $2 and t.language = $3
         and (
           t.channel_session_id = $4
@@ -85,49 +77,45 @@ export async function definicaoNaConexao<R>(
         )
       order by (t.channel_session_id is not null) desc
       limit 1`,
-    [chave.organizationId, chave.name, chave.language, chave.channelSessionId, CHANNEL_PROVIDER_META],
+    [keyLocal.organizationId, keyLocal.name, keyLocal.language, keyLocal.channelSessionId, CHANNEL_PROVIDER_META],
   );
   return rows[0] ?? null;
 }
 
-/**
- * TODAS as definições espelhadas que valem para uma conexão — a lista que a
- * campanha oferece para escolher.
- */
 export async function modelosDaConexao<T extends { name: string; language: string }>(
   db: SupabaseClient,
-  colunas: string,
-  chave: { organizationId: string; channelSessionId: string },
+  columnsLocal2: string,
+  keyLocal2: { organizationId: string; channelSessionId: string },
 ): Promise<{ data: T[]; error: { message: string } | null }> {
   const base = () =>
     db
       .from("meta_templates")
-      .select(colunas)
-      .eq("organization_id", chave.organizationId)
+      .select(columnsLocal2)
+      .eq("organization_id", keyLocal2.organizationId)
       .order("name", { ascending: true });
 
-  const daConexao = await base().eq("channel_session_id", chave.channelSessionId);
-  if (daConexao.error) return { data: [], error: daConexao.error };
-  const lista = (daConexao.data ?? []) as unknown as T[];
+  const ofConnectionLocal = await base().eq("channel_session_id", keyLocal2.channelSessionId);
+  if (ofConnectionLocal.error) return { data: [], error: ofConnectionLocal.error };
+  const listLocal = (ofConnectionLocal.data ?? []) as unknown as T[];
 
-  const { data: sessao, error: erroDaSessao } = await db
+  const { data: sessionLocal, error: errorOfSessionLocal } = await db
     .from("channel_sessions")
     .select("provider, meta_waba_id")
-    .eq("organization_id", chave.organizationId)
-    .eq("id", chave.channelSessionId)
+    .eq("organization_id", keyLocal2.organizationId)
+    .eq("id", keyLocal2.channelSessionId)
     .maybeSingle();
-  if (erroDaSessao) return { data: [], error: erroDaSessao };
-  const oficial = sessao as { provider?: string; meta_waba_id?: string | null } | null;
-  if (oficial?.provider !== CHANNEL_PROVIDER_META || !oficial.meta_waba_id) {
-    return { data: lista, error: null };
+  if (errorOfSessionLocal) return { data: [], error: errorOfSessionLocal };
+  const officialLocal = sessionLocal as { provider?: string; meta_waba_id?: string | null } | null;
+  if (officialLocal?.provider !== CHANNEL_PROVIDER_META || !officialLocal.meta_waba_id) {
+    return { data: listLocal, error: null };
   }
 
-  const semConexao = await base().is("channel_session_id", null).eq("waba_id", oficial.meta_waba_id);
-  if (semConexao.error) return { data: [], error: semConexao.error };
-  const ja = new Set(lista.map((l) => `${l.name} ${l.language}`));
-  for (const linha of (semConexao.data ?? []) as unknown as T[]) {
-    if (!ja.has(`${linha.name} ${linha.language}`)) lista.push(linha);
+  const withoutConnectionLocal = await base().is("channel_session_id", null).eq("waba_id", officialLocal.meta_waba_id);
+  if (withoutConnectionLocal.error) return { data: [], error: withoutConnectionLocal.error };
+  const already = new Set(listLocal.map((l) => `${l.name} ${l.language}`));
+  for (const row of (withoutConnectionLocal.data ?? []) as unknown as T[]) {
+    if (!already.has(`${row.name} ${row.language}`)) listLocal.push(row);
   }
-  lista.sort((a, b) => a.name.localeCompare(b.name) || a.language.localeCompare(b.language));
-  return { data: lista, error: null };
+  listLocal.sort((a, b) => a.name.localeCompare(b.name) || a.language.localeCompare(b.language));
+  return { data: listLocal, error: null };
 }

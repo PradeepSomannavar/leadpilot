@@ -10,71 +10,71 @@ import {
   vagasExigidasPeloPacote,
 } from "@/lib/mcp/tools/selecao-por-pacote";
 
-const CATALOGO = TOOL_CATALOG.map((t) => ({
+const CATALOG = TOOL_CATALOG.map((t) => ({
   name: t.name,
   risco: t.risco,
   pacotes: t.pacotes,
 }));
 
-/** Pacotes que realmente têm crítica — os únicos onde a reserva muda algo. */
-const COM_CRITICA = [...new Set(CATALOGO.flatMap((c) => c.pacotes as string[]))].filter(
-  (p) => capacidadesCriticasDoPacote(CATALOGO as never, p as never).length > 0,
+
+const WITH_CRITICAL = [...new Set(CATALOG.flatMap((c) => c.pacotes as string[]))].filter(
+  (p) => capacidadesCriticasDoPacote(CATALOG as never, p as never).length > 0,
 );
 
-describe("ligar pacote reserva a vaga das próprias críticas", () => {
-  it("existem pacotes com crítica (guarda de vacuidade)", () => {
-    // Sem isto, um catálogo que perdesse o conceito de `critico` faria os casos
-    // abaixo passarem por ausência de dado — verde sobre nada.
-    expect(COM_CRITICA.length).toBeGreaterThan(0);
+describe("call package reserve the place of your own reviews", () => {
+  it("there are packages with criticism (vacuity guard)", () => {
+
+
+    expect(WITH_CRITICAL.length).toBeGreaterThan(0);
   });
 
-  it.each(COM_CRITICA)("%s: a conta inclui as críticas, não só as automáticas", (pacote) => {
-    const auto = capacidadesAutomaticasDoPacote(CATALOGO as never, pacote as never);
-    const crit = capacidadesCriticasDoPacote(CATALOGO as never, pacote as never);
+  it.each(WITH_CRITICAL)("%s: the account includes criticism, not just automatic criticism", (packageValue) => {
+    const auto = capacidadesAutomaticasDoPacote(CATALOG as never, packageValue as never);
+    const crit = capacidadesCriticasDoPacote(CATALOG as never, packageValue as never);
 
-    const soAutomaticas = ligarPacote([], CATALOGO as never, pacote as never).length;
-    const exigido = vagasExigidasPeloPacote([], CATALOGO as never, pacote as never);
+    const onlyAutomatic = ligarPacote([], CATALOG as never, packageValue as never).length;
+    const required = vagasExigidasPeloPacote([], CATALOG as never, packageValue as never);
 
-    expect(soAutomaticas).toBe(auto.length);
+    expect(onlyAutomatic).toBe(auto.length);
     expect(
-      exigido,
+      required,
       "sem as críticas na conta, o pacote cabe 'por pouco' e a crítica dele nasce com o checkbox morto",
     ).toBe(auto.length + crit.length);
   });
 
-  it("o que já está ligado entra na conta", () => {
-    const pacote = COM_CRITICA[0]!;
-    const fora = CATALOGO.find((c) => !(c.pacotes as string[]).includes(pacote))!;
-    const semNada = vagasExigidasPeloPacote([], CATALOGO as never, pacote as never);
-    const comUma = vagasExigidasPeloPacote([fora.name], CATALOGO as never, pacote as never);
-    expect(comUma).toBe(semNada + 1);
+  it("what is already connected goes into the account", () => {
+    const packageValue = WITH_CRITICAL[0]!;
+    const out = CATALOG.find((c) => !(c.pacotes as string[]).includes(packageValue))!;
+    const withoutNothing = vagasExigidasPeloPacote([], CATALOG as never, packageValue as never);
+    const withOne = vagasExigidasPeloPacote([out.name], CATALOG as never, packageValue as never);
+    expect(withOne).toBe(withoutNothing + 1);
   });
 
-  it("capacidade do pacote já ligada não é contada duas vezes", () => {
-    const pacote = COM_CRITICA[0]!;
-    const jaLigada = capacidadesAutomaticasDoPacote(CATALOGO as never, pacote as never)[0]!;
-    expect(vagasExigidasPeloPacote([jaLigada], CATALOGO as never, pacote as never)).toBe(
-      vagasExigidasPeloPacote([], CATALOGO as never, pacote as never),
+  it("Pack capacity already connected is not counted twice", () => {
+    const packageValue = WITH_CRITICAL[0]!;
+    const alreadyEnabled = capacidadesAutomaticasDoPacote(CATALOG as never, packageValue as never)[0]!;
+    expect(vagasExigidasPeloPacote([alreadyEnabled], CATALOG as never, packageValue as never)).toBe(
+      vagasExigidasPeloPacote([], CATALOG as never, packageValue as never),
     );
   });
 
-  it("a partir do agente que nasce hoje, ALGUM outro pacote ainda cabe", () => {
-    const doOnboarding = ligarPacote([], CATALOGO as never, PACOTE_PADRAO_DO_ONBOARDING as never);
-    // Controle do instrumento: default vazio faria toda conta abaixo dar zero e
-    // o caso ficaria verde por não medir nada.
+  it("from the agent born today, SOME other package still fits", () => {
+    const doOnboarding = ligarPacote([], CATALOG as never, PACOTE_PADRAO_DO_ONBOARDING as never);
+
+
     expect(doOnboarding.length, "o agente novo não nasce com capacidade nenhuma").toBeGreaterThan(5);
 
-    const outros = [...new Set(CATALOGO.flatMap((c) => c.pacotes as string[]))].filter(
+    const other = [...new Set(CATALOG.flatMap((c) => c.pacotes as string[]))].filter(
       (p) => p !== PACOTE_PADRAO_DO_ONBOARDING,
     );
-    const exigencias = outros.map((p) => ({
+    const exigencias = other.map((p) => ({
       pacote: p,
-      vagas: vagasExigidasPeloPacote(doOnboarding, CATALOGO as never, p as never),
+      vagas: vagasExigidasPeloPacote(doOnboarding, CATALOG as never, p as never),
     }));
-    const cabem = exigencias.filter((e) => e.vagas <= TETO_TOOLS_POR_AGENTE);
+    const fit = exigencias.filter((e) => e.vagas <= TETO_TOOLS_POR_AGENTE);
 
     expect(
-      cabem.map((e) => e.pacote),
+      fit.map((e) => e.pacote),
       `nenhuma jornada nova cabe depois do agente nascer: ` +
         exigencias.map((e) => `${e.pacote} exige ${e.vagas}`).join(", ") +
         `, contra o teto de ${TETO_TOOLS_POR_AGENTE}. O dono liga o primeiro pacote e o ` +
@@ -83,11 +83,11 @@ describe("ligar pacote reserva a vaga das próprias críticas", () => {
     ).not.toEqual([]);
   });
 
-  it("nenhum pacote sozinho estoura o teto (senão a reserva o tornaria inatingível)", () => {
-    for (const pacote of COM_CRITICA) {
+  it("no package alone breaks the ceiling (otherwise the reservation would make it unattainable)", () => {
+    for (const packageValue of WITH_CRITICAL) {
       expect(
-        vagasExigidasPeloPacote([], CATALOGO as never, pacote as never),
-        `o pacote ${pacote} sozinho já não cabe em ${TETO_TOOLS_POR_AGENTE} — reservar não resolve, o teto é que precisa de decisão`,
+        vagasExigidasPeloPacote([], CATALOG as never, packageValue as never),
+        `o pacote ${packageValue} sozinho já não cabe em ${TETO_TOOLS_POR_AGENTE} — reservar não resolve, o teto é que precisa de decisão`,
       ).toBeLessThanOrEqual(TETO_TOOLS_POR_AGENTE);
     }
   });

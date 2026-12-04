@@ -25,10 +25,10 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("a resposta a caso obsoleto sobrevive ao aviso repetido", () => {
-  it("com o índice segurado por outro escritor, o caso resolve e sobra UM aviso aberto", async () => {
-    // Contato próprio: o seed já abre uma conversa para GOV_CONTACT_1 nesta sessão,
-    // e `uniq_conversations_1to1_per_contact_session` recusaria a segunda.
+describe("response to stale case survives repeated warning", () => {
+  it("with the index held by another writer, the case is resolved and there is ONE open notice left", async () => {
+
+
     const contact = randomUUID();
     await pool.query(
       `insert into contacts(id, organization_id, display_name) values ($1, $2, 'Caso obsoleto')`,
@@ -48,7 +48,7 @@ describe("a resposta a caso obsoleto sobrevive ao aviso repetido", () => {
     );
 
     const blocker = await pool.connect();
-    let resposta: Promise<boolean> | undefined;
+    let response: Promise<boolean> | undefined;
     try {
       await blocker.query("begin");
       await blocker.query(
@@ -57,7 +57,7 @@ describe("a resposta a caso obsoleto sobrevive ao aviso repetido", () => {
         [GOV_ORG, conversation],
       );
 
-      resposta = registrarRespostaDeCasoObsoleto(
+      response = registrarRespostaDeCasoObsoleto(
         pool,
         GOV_ORG,
         caseId,
@@ -65,8 +65,8 @@ describe("a resposta a caso obsoleto sobrevive ao aviso repetido", () => {
         "Resposta registrada",
       );
 
-      // A rota só chega no índice depois de resolver o caso; o que a prende é a
-      // entrada NÃO COMMITADA do outro escritor (espera de transação, `Lock`).
+
+
       let waiting = false;
       for (let i = 0; i < 100; i++) {
         const { rows } = await pool.query<{ n: number }>(
@@ -86,7 +86,7 @@ describe("a resposta a caso obsoleto sobrevive ao aviso repetido", () => {
 
       await blocker.query("commit");
 
-      const registered = await resposta;
+      const registered = await response;
       expect(registered, "a resposta registrada se perdeu: o commit virou rollback").toBe(true);
       expect(
         (await pool.query("select status from agent_cases where id=$1", [caseId])).rows[0].status,
@@ -105,7 +105,7 @@ describe("a resposta a caso obsoleto sobrevive ao aviso repetido", () => {
       ).toBe(1);
     } catch (error) {
       await blocker.query("rollback").catch(() => {});
-      await Promise.resolve(resposta).catch(() => {});
+      await Promise.resolve(response).catch(() => {});
       throw error;
     } finally {
       blocker.release();

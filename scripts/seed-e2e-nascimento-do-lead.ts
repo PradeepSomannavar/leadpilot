@@ -1,14 +1,14 @@
-/** Seed E2E do nascimento do lead (spec 17, passo 1). */
+
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-nascimento-do-lead", credenciais);
+const credentials = credenciaisSupabaseDeTeste();
+anunciarDestino("seed-e2e-nascimento-do-lead", credentials);
 
-const admin = createClient(credenciais.url, credenciais.serviceRole, {
+const admin = createClient(credentials.url, credentials.serviceRole, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
@@ -22,27 +22,27 @@ interface Creds {
   nascimento?: { webhook_token: string; session_name: string; pipeline_default_id: string };
 }
 
-function lerCreds(): Creds {
+function readCreds(): Creds {
   if (!fs.existsSync(CREDS_PATH)) {
     throw new Error(".e2e-creds.json ausente — rode scripts/seed-e2e-credentials.ts primeiro");
   }
   return JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
 }
 
-async function garantirSessao(orgId: string): Promise<void> {
-  const { data: existente } = await admin
+async function ensureSession(orgId: string): Promise<void> {
+  const { data: existing } = await admin
     .from("channel_sessions")
     .select("id")
     .eq("organization_id", orgId)
     .eq("waha_session_name", SESSION_NAME)
     .maybeSingle();
 
-  if (existente) {
-    // Re-afirma o token: outra rodada pode tê-lo mudado, e o spec o usa na URL.
+  if (existing) {
+
     const { error } = await admin
       .from("channel_sessions")
       .update({ webhook_path_token: WEBHOOK_TOKEN } as never)
-      .eq("id", (existente as { id: string }).id);
+      .eq("id", (existing as { id: string }).id);
     if (error) throw new Error(`update channel_session: ${error.message}`);
     return;
   }
@@ -51,15 +51,15 @@ async function garantirSessao(orgId: string): Promise<void> {
     organization_id: orgId,
     waha_session_name: SESSION_NAME,
     display_name: "Número Nascimento E2E",
-    // Placeholder, como todas as rotas que criam sessão gravam. Sem header de
-    // assinatura o webhook aceita e devolve `signatureVerified:
+
+
     webhook_secret_encrypted: "\\x00",
     webhook_path_token: WEBHOOK_TOKEN,
   } as never);
   if (error) throw new Error(`insert channel_session: ${error.message}`);
 }
 
-async function funilPadrao(orgId: string): Promise<string> {
+async function pipelineDefault(orgId: string): Promise<string> {
   const { data, error } = await admin
     .from("crm_pipelines")
     .select("id")
@@ -77,9 +77,9 @@ async function funilPadrao(orgId: string): Promise<string> {
 }
 
 async function main(): Promise<void> {
-  const creds = lerCreds();
-  await garantirSessao(creds.org_id);
-  const pipelineDefaultId = await funilPadrao(creds.org_id);
+  const creds = readCreds();
+  await ensureSession(creds.org_id);
+  const pipelineDefaultId = await pipelineDefault(creds.org_id);
 
   creds.nascimento = {
     webhook_token: WEBHOOK_TOKEN,

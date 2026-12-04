@@ -1,4 +1,3 @@
-/** AES-256-GCM helpers para `ai_provider_credentials`. */
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 import { env } from "@/lib/env";
@@ -36,7 +35,6 @@ export interface EncryptedSecret {
   ciphertext: Buffer;
   iv: Buffer;
   tag: Buffer;
-  /** Últimos 4 chars do plaintext, mostrados na UI pra identificação. */
   last4: string;
 }
 
@@ -69,15 +67,10 @@ export function decryptKey(input: {
   return plaintext.toString("utf8");
 }
 
-/** Converte um Buffer em literal hex aceito pelo PostgREST pra colunas `bytea`. */
 export function bufToBytea(buf: Buffer): string {
   return `\\x${buf.toString("hex")}`;
 }
 
-/**
- * Inverso de `bufToBytea`: aceita o que o PostgREST devolve em colunas bytea
- * (string `\xHEX` em modo padrão, ou Buffer/Uint8Array dependendo do driver).
- */
 export function byteaToBuffer(value: unknown): Buffer {
   if (Buffer.isBuffer(value)) return value;
   if (value instanceof Uint8Array) return Buffer.from(value);

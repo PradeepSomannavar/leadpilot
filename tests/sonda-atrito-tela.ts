@@ -4,15 +4,15 @@ import { readFileSync } from "node:fs";
 const BASE = "http://127.0.0.1:3100";
 const creds = JSON.parse(readFileSync("/Users/rafaelmelgaco/DeskcommCRM/.e2e-creds.json", "utf8"));
 const EMAIL = creds.users.manager.email;
-const SENHA = creds.password;
+const PASSWORD = creds.password;
 const OUT = "/private/tmp/claude-501/-Users-rafaelmelgaco-DeskcommCRM/10ffaf65-ac1a-4b1b-b62d-368cbdeef6c5/scratchpad";
 
 async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 
-  const erros: string[] = [];
-  page.on("console", (m) => { if (m.type() === "error") erros.push(m.text()); });
+  const errors: string[] = [];
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   page.on("response", (r) => {
     if (r.url().includes("/api/v1/metrics/atrito")) {
       console.log(`REDE  ${r.status()}  ${r.url().replace(BASE, "")}`);
@@ -21,27 +21,27 @@ async function main() {
 
   console.log("1. login…");
   await page.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
-  const campos = await page.evaluate(() =>
+  const fields = await page.evaluate(() =>
     Array.from(document.querySelectorAll("input")).map((i) => ({
       type: i.type, name: i.name, id: i.id, placeholder: i.placeholder,
       autocomplete: i.autocomplete,
     })),
   );
-  console.log("   campos do form:", JSON.stringify(campos));
+  console.log("   campos do form:", JSON.stringify(fields));
   await page.click('input[type="email"]');
   await page.locator('input[type="email"]').pressSequentially(EMAIL, { delay: 10 });
   await page.click('input[type="password"]');
-  await page.locator('input[type="password"]').pressSequentially(SENHA, { delay: 10 });
-  const valores = await page.evaluate(() => ({
+  await page.locator('input[type="password"]').pressSequentially(PASSWORD, { delay: 10 });
+  const values = await page.evaluate(() => ({
     email: (document.querySelector('input[type="email"]') as HTMLInputElement)?.value,
     senhaLen: (document.querySelector('input[type="password"]') as HTMLInputElement)?.value.length,
   }));
-  console.log("   valores no DOM:", JSON.stringify(valores), "| esperado email:", EMAIL);
+  console.log("   valores no DOM:", JSON.stringify(values), "| esperado email:", EMAIL);
   page.on("response", async (r) => {
     if (/auth|login/.test(r.url()) && r.request().method() === "POST") {
-      let corpo = "";
-      try { corpo = (await r.text()).slice(0, 300); } catch { corpo = "<sem corpo>"; }
-      console.log(`   POST ${r.status()} ${r.url().replace(BASE, "").slice(0, 70)} :: ${corpo}`);
+      let body = "";
+      try { body = (await r.text()).slice(0, 300); } catch { body = "<sem corpo>"; }
+      console.log(`   POST ${r.status()} ${r.url().replace(BASE, "").slice(0, 70)} :: ${body}`);
     }
   });
   await page.click('button[type="submit"]');
@@ -62,7 +62,7 @@ async function main() {
   await page.waitForTimeout(2500);
   console.log(`   → ${page.url().replace(BASE, "")}`);
 
-  const medida = await page.evaluate(`(() => {
+  const measurement = await page.evaluate(`(() => {
     var txt = function (el) { return (el && el.textContent ? el.textContent : "").replace(/\\s+/g, " ").trim(); };
     var secoes = Array.prototype.slice.call(document.querySelectorAll("section"));
     var secao = null;
@@ -116,8 +116,8 @@ async function main() {
   })()`);
 
   console.log("\n3. MEDIDO:");
-  console.log(JSON.stringify(medida, null, 2));
-  console.log("\n4. erros de console:", erros.length ? erros.slice(0, 5) : "nenhum");
+  console.log(JSON.stringify(measurement, null, 2));
+  console.log("\n4. erros de console:", errors.length ? errors.slice(0, 5) : "nenhum");
 
   await page.screenshot({ path: `${OUT}/atrito-1280.png`, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });

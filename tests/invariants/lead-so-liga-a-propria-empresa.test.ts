@@ -9,55 +9,55 @@ const pool = new pg.Pool({
   max: 4,
 });
 
-const orgA = randomUUID();
+const orgLocal = randomUUID();
 const orgB = randomUUID();
-const managerA = randomUUID();
-const agenteA = randomUUID();
-const desligadoA = randomUUID();
-const viewerA = randomUUID();
-const membroB = randomUUID();
-const contatoA = randomUUID();
-const contatoA2 = randomUUID();
-const contatoB = randomUUID();
-const funilA = randomUUID();
-const etapaA = randomUUID();
-let leadA: string;
+const manager = randomUUID();
+const agent = randomUUID();
+const offLocal = randomUUID();
+const viewer = randomUUID();
+const memberB = randomUUID();
+const contactLocal = randomUUID();
+const contact2 = randomUUID();
+const contactB = randomUUID();
+const pipeline = randomUUID();
+const stage = randomUUID();
+let leadLocal: string;
 
-async function novoLead(extra: { contact_id?: string | null; owner_user_id?: string | null } = {}): Promise<string> {
+async function newLead(extra: { contact_id?: string | null; owner_user_id?: string | null } = {}): Promise<string> {
   const { rows } = await pool.query(
     `insert into crm_leads (organization_id, pipeline_id, stage_id, title, contact_id, owner_user_id, owner_kind)
      values ($1, $2, $3, 'Negócio', $4, $5, case when $5::uuid is null then null else 'user' end)
      returning id`,
-    [orgA, funilA, etapaA, extra.contact_id ?? null, extra.owner_user_id ?? null],
+    [orgLocal, pipeline, stage, extra.contact_id ?? null, extra.owner_user_id ?? null],
   );
   return rows[0].id as string;
 }
 
-/** Roda `sql` como o browser rodaria: papel `authenticated` e o JWT do usuário. */
-async function comoUsuario(usuario: string, sql: string, args: unknown[] = []) {
+
+async function userLocal1(userLocal: string, sql: string, args: unknown[] = []) {
   const client = await pool.connect();
   try {
     await client.query("begin");
     await client.query("set local role authenticated");
     await client.query("select set_config('request.jwt.claims', $1, true)", [
-      JSON.stringify({ sub: usuario, role: "authenticated", aal: "aal1" }),
+      JSON.stringify({ sub: userLocal, role: "authenticated", aal: "aal1" }),
     ]);
-    const resultado = await client.query(sql, args);
+    const result = await client.query(sql, args);
     await client.query("commit");
-    return resultado;
-  } catch (erro) {
+    return result;
+  } catch (error) {
     await client.query("rollback");
-    throw erro;
+    throw error;
   } finally {
     client.release();
   }
 }
 
-async function recusa(promessa: Promise<unknown>): Promise<pg.DatabaseError> {
+async function refusal(promise: Promise<unknown>): Promise<pg.DatabaseError> {
   try {
-    await promessa;
-  } catch (erro) {
-    return erro as pg.DatabaseError;
+    await promise;
+  } catch (error) {
+    return error as pg.DatabaseError;
   }
   throw new Error("a escrita devia ter sido recusada e passou");
 }
@@ -71,167 +71,167 @@ async function lead(id: string) {
 }
 
 beforeAll(async () => {
-  for (const u of [managerA, agenteA, desligadoA, viewerA, membroB]) {
+  for (const u of [manager, agent, offLocal, viewer, memberB]) {
     await pool.query("insert into auth.users (id, email) values ($1, $2)", [u, `${u}@invariante.test`]);
   }
-  for (const org of [orgA, orgB]) {
+  for (const org of [orgLocal, orgB]) {
     await pool.query(
       "insert into organizations (id, slug, display_name, legal_name) values ($1, $2, 'Liga', 'Liga')",
       [org, `liga-${org.slice(0, 8)}`],
     );
   }
-  for (const [org, user, role, revogado] of [
-    [orgA, managerA, "manager", false],
-    [orgA, agenteA, "agent", false],
-    [orgA, desligadoA, "agent", true],
-    [orgA, viewerA, "viewer", false],
-    [orgB, membroB, "admin", false],
+  for (const [org, user, role, repealed] of [
+    [orgLocal, manager, "manager", false],
+    [orgLocal, agent, "agent", false],
+    [orgLocal, offLocal, "agent", true],
+    [orgLocal, viewer, "viewer", false],
+    [orgB, memberB, "admin", false],
   ] as const) {
     await pool.query(
       `insert into user_organizations (organization_id, user_id, role, accepted_at, revoked_at)
        values ($1, $2, $3, now(), case when $4 then now() else null end)`,
-      [org, user, role, revogado],
+      [org, user, role, repealed],
     );
   }
   await pool.query(
     "insert into contacts (id, organization_id, name) values ($1, $2, 'A'), ($3, $2, 'A2'), ($4, $5, 'B')",
-    [contatoA, orgA, contatoA2, contatoB, orgB],
+    [contactLocal, orgLocal, contact2, contactB, orgB],
   );
   await pool.query(
     "insert into crm_pipelines (id, organization_id, name, slug) values ($1, $2, 'Funil', $3)",
-    [funilA, orgA, "funil"],
+    [pipeline, orgLocal, "funil"],
   );
   await pool.query(
     "insert into crm_stages (id, organization_id, pipeline_id, name, slug, position) values ($1, $2, $3, 'Novo', 'novo', 1000)",
-    [etapaA, orgA, funilA],
+    [stage, orgLocal, pipeline],
   );
-  leadA = await novoLead({ contact_id: contatoA, owner_user_id: agenteA });
+  leadLocal = await newLead({ contact_id: contactLocal, owner_user_id: agent });
 });
 
 afterAll(() => pool.end());
 
-describe("PATCH direto na tabela, como authenticated (o caminho da REST do banco)", () => {
-  it("contato de OUTRA organização: recusado com PT404, e o lead não muda", async () => {
-    const erro = await recusa(
-      comoUsuario(managerA, "update crm_leads set contact_id = $1 where id = $2", [contatoB, leadA]),
+describe("PATCH directly to the table, as authenticated (the bank's REST path)", () => {
+  it("contact from ANOTHER organization: declined with PT404, and the lead does not change", async () => {
+    const error = await refusal(
+      userLocal1(manager, "update crm_leads set contact_id = $1 where id = $2", [contactB, leadLocal]),
     );
-    expect(erro.code).toBe("PT404");
-    expect((await lead(leadA)).contact_id).toBe(contatoA);
+    expect(error.code).toBe("PT404");
+    expect((await lead(leadLocal)).contact_id).toBe(contactLocal);
   });
 
-  it("a recusa não diz se o id existe noutra organização: mesma resposta que um uuid inexistente", async () => {
-    const deB = await recusa(
-      comoUsuario(managerA, "update crm_leads set contact_id = $1 where id = $2", [contatoB, leadA]),
+  it("the refusal does not say whether the id exists in another organization: same answer as a non-existent uuid", async () => {
+    const ofB = await refusal(
+      userLocal1(manager, "update crm_leads set contact_id = $1 where id = $2", [contactB, leadLocal]),
     );
-    const inexistente = await recusa(
-      comoUsuario(managerA, "update crm_leads set contact_id = $1 where id = $2", [randomUUID(), leadA]),
+    const nonexistent = await refusal(
+      userLocal1(manager, "update crm_leads set contact_id = $1 where id = $2", [randomUUID(), leadLocal]),
     );
-    expect([inexistente.code, inexistente.message, inexistente.detail ?? null]).toEqual([
-      deB.code,
-      deB.message,
-      deB.detail ?? null,
+    expect([nonexistent.code, nonexistent.message, nonexistent.detail ?? null]).toEqual([
+      ofB.code,
+      ofB.message,
+      ofB.detail ?? null,
     ]);
-    expect(deB.message).not.toContain(contatoB);
+    expect(ofB.message).not.toContain(contactB);
   });
 
-  it("responsável de OUTRA organização: recusado com PT422", async () => {
-    const erro = await recusa(
-      comoUsuario(managerA, "update crm_leads set owner_user_id = $1 where id = $2", [membroB, leadA]),
+  it("person responsible for ANOTHER organization: refused with PT422", async () => {
+    const error = await refusal(
+      userLocal1(manager, "update crm_leads set owner_user_id = $1 where id = $2", [memberB, leadLocal]),
     );
-    expect(erro.code).toBe("PT422");
-    expect((await lead(leadA)).owner_user_id).toBe(agenteA);
+    expect(error.code).toBe("PT422");
+    expect((await lead(leadLocal)).owner_user_id).toBe(agent);
   });
 
-  it("responsável desligado ou viewer da própria organização: recusado com PT422", async () => {
-    for (const dono of [desligadoA, viewerA]) {
-      const erro = await recusa(
-        comoUsuario(managerA, "update crm_leads set owner_user_id = $1 where id = $2", [dono, leadA]),
+  it("responsible person disconnected or viewer of the organization itself: refused with PT422", async () => {
+    for (const owner of [offLocal, viewer]) {
+      const error = await refusal(
+        userLocal1(manager, "update crm_leads set owner_user_id = $1 where id = $2", [owner, leadLocal]),
       );
-      expect(erro.code).toBe("PT422");
+      expect(error.code).toBe("PT422");
     }
   });
 
-  it("INSERT direto com contato de B também é recusado", async () => {
-    const erro = await recusa(
-      comoUsuario(
-        managerA,
+  it("Direct INSERT with contact from B is also refused", async () => {
+    const error = await refusal(
+      userLocal1(
+        manager,
         "insert into crm_leads (organization_id, pipeline_id, stage_id, title, contact_id) values ($1, $2, $3, 'X', $4)",
-        [orgA, funilA, etapaA, contatoB],
+        [orgLocal, pipeline, stage, contactB],
       ),
     );
-    expect(erro.code).toBe("PT404");
+    expect(error.code).toBe("PT404");
   });
 
-  it("contato e responsável da PRÓPRIA organização: passa", async () => {
-    await comoUsuario(managerA, "update crm_leads set contact_id = $1, owner_user_id = $2 where id = $3", [
-      contatoA2,
-      managerA,
-      leadA,
+  it("contact and person responsible for the OWN organization: pass", async () => {
+    await userLocal1(manager, "update crm_leads set contact_id = $1, owner_user_id = $2 where id = $3", [
+      contact2,
+      manager,
+      leadLocal,
     ]);
-    const depois = await lead(leadA);
-    expect([depois.contact_id, depois.owner_user_id]).toEqual([contatoA2, managerA]);
+    const after = await lead(leadLocal);
+    expect([after.contact_id, after.owner_user_id]).toEqual([contact2, manager]);
   });
 
-  it("reenviar o responsável que o lead JÁ tem, mesmo desligado, não trava a edição", async () => {
-    const id = await novoLead({ owner_user_id: agenteA });
-    // O vínculo revoga DEPOIS de ele virar dono — o estado de quem saiu da empresa.
+  it("resending the person responsible that the lead ALREADY has, even when disconnected, does not stop editing", async () => {
+    const id = await newLead({ owner_user_id: agent });
+
     await pool.query(
       "update user_organizations set revoked_at = now() where organization_id = $1 and user_id = $2",
-      [orgA, agenteA],
+      [orgLocal, agent],
     );
     try {
-      await comoUsuario(managerA, "update crm_leads set title = 'Renomeado', owner_user_id = $1 where id = $2", [
-        agenteA,
+      await userLocal1(manager, "update crm_leads set title = 'Renomeado', owner_user_id = $1 where id = $2", [
+        agent,
         id,
       ]);
       expect((await lead(id)).title).toBe("Renomeado");
     } finally {
       await pool.query(
         "update user_organizations set revoked_at = null where organization_id = $1 and user_id = $2",
-        [orgA, agenteA],
+        [orgLocal, agent],
       );
     }
   });
 });
 
-describe("RPC fn_nascer_lead_da_conversa, como authenticated", () => {
-  const nascer = (contato: string) =>
-    comoUsuario(
-      managerA,
+describe("RPC fn_nascer_lead_da_conversa, as authenticated", () => {
+  const be = (contact: string) =>
+    userLocal1(
+      manager,
       "select public.fn_nascer_lead_da_conversa($1, $2, $3, $4, 'Conversa', 'whatsapp') as id",
-      [orgA, contato, funilA, etapaA],
+      [orgLocal, contact, pipeline, stage],
     );
 
-  it("contato de OUTRA organização: recusado, e nenhum lead nasce", async () => {
-    const erro = await recusa(nascer(contatoB));
-    expect(erro.code).toBe("PT404");
-    const { rows } = await pool.query("select count(*)::int as n from crm_leads where contact_id = $1", [contatoB]);
+  it("contact from ANOTHER organization: declined, and no leads are born", async () => {
+    const error = await refusal(be(contactB));
+    expect(error.code).toBe("PT404");
+    const { rows } = await pool.query("select count(*)::int as n from crm_leads where contact_id = $1", [contactB]);
     expect(rows[0].n).toBe(0);
   });
 
-  it("contato da própria organização: o lead nasce", async () => {
-    const contatoNovo = randomUUID();
-    await pool.query("insert into contacts (id, organization_id, name) values ($1, $2, 'Novo')", [contatoNovo, orgA]);
-    const { rows } = await nascer(contatoNovo);
+  it("contact from the organization itself: the lead is born", async () => {
+    const contactNew = randomUUID();
+    await pool.query("insert into contacts (id, organization_id, name) values ($1, $2, 'Novo')", [contactNew, orgLocal]);
+    const { rows } = await be(contactNew);
     expect(rows[0].id).toEqual(expect.any(String));
   });
 });
 
-describe("a cura dos vínculos cruzados que já existem", () => {
+describe("healing the cross-links that already exist", () => {
   const MIGRATION = join(
     process.cwd(),
     "supabase",
     "migrations",
     "20260924070000_0403_lead_so_liga_a_propria_empresa.sql",
   );
-  const cura = () => {
-    const texto = readFileSync(MIGRATION, "utf8");
-    const inicio = texto.indexOf("-- 1 · cura");
-    const fim = texto.indexOf("-- 2 · gatilho");
-    if (inicio < 0 || fim < 0) throw new Error("seções da migration 0403 não encontradas");
-    return texto.slice(inicio, fim);
+  const cure = () => {
+    const text = readFileSync(MIGRATION, "utf8");
+    const start = text.indexOf("-- 1 · cura");
+    const end = text.indexOf("-- 2 · gatilho");
+    if (start < 0 || end < 0) throw new Error("seções da migration 0403 não encontradas");
+    return text.slice(start, end);
   };
-  const atividadesDeCura = async (id: string) =>
+  const activitiesOfCure = async (id: string) =>
     (
       await pool.query(
         "select count(*)::int as n from crm_lead_activities where lead_id = $1 and type = 'lead_edited' and actor_kind = 'system'",
@@ -239,26 +239,26 @@ describe("a cura dos vínculos cruzados que já existem", () => {
       )
     ).rows[0].n as number;
 
-  it("anula o contato e o responsável de fora, preserva o desligado, e é idempotente", async () => {
-    // Planta o estado que a REST permitia, com o gatilho desligado.
+  it("cancels contact and the person responsible from outside, preserves the disconnected person, and is idempotent", async () => {
+
     await pool.query("alter table crm_leads disable trigger trg_lead_so_liga_a_propria_empresa");
-    let cruzado: string, desligado: string;
+    let crossed: string, off: string;
     try {
-      cruzado = await novoLead({ contact_id: contatoB, owner_user_id: membroB });
-      desligado = await novoLead({ contact_id: contatoA, owner_user_id: desligadoA });
+      crossed = await newLead({ contact_id: contactB, owner_user_id: memberB });
+      off = await newLead({ contact_id: contactLocal, owner_user_id: offLocal });
     } finally {
       await pool.query("alter table crm_leads enable trigger trg_lead_so_liga_a_propria_empresa");
     }
 
-    await pool.query(cura());
+    await pool.query(cure());
 
-    expect(await lead(cruzado)).toMatchObject({ contact_id: null, owner_user_id: null, owner_kind: null });
-    expect(await atividadesDeCura(cruzado)).toBe(2);
-    // O desligado ERA da empresa: o lead era dele, e isso não é vínculo cruzado.
-    expect(await lead(desligado)).toMatchObject({ contact_id: contatoA, owner_user_id: desligadoA });
-    expect(await atividadesDeCura(desligado)).toBe(0);
+    expect(await lead(crossed)).toMatchObject({ contact_id: null, owner_user_id: null, owner_kind: null });
+    expect(await activitiesOfCure(crossed)).toBe(2);
 
-    await pool.query(cura());
-    expect(await atividadesDeCura(cruzado)).toBe(2);
+    expect(await lead(off)).toMatchObject({ contact_id: contactLocal, owner_user_id: offLocal });
+    expect(await activitiesOfCure(off)).toBe(0);
+
+    await pool.query(cure());
+    expect(await activitiesOfCure(crossed)).toBe(2);
   });
 });

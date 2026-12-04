@@ -1,4 +1,4 @@
-/** FONTES LIBERADAS — o que o assistente e a grade podem ler de uma conexão. */
+
 import { z } from "zod";
 
 import type { ModoDeFontes, TabelaExterna } from "./types";
@@ -10,39 +10,30 @@ export const MAX_FONTES = 200;
 export const MAX_COLUNAS_POR_FONTE = 200;
 export const MAX_DESCRICAO = 300;
 
-/**
- * Teto de bytes da lista de fontes. **Espelha o CHECK da migration
- * `20261009071741_0618_banco_externo_fontes_liberadas.sql`** …
- */
+
 export const MAX_BYTES_DAS_FONTES = 262144;
 
-/**
- * O texto que o Postgres emite ao converter o valor para `jsonb` e de volta
- * para texto (o `sources::text` do CHECK):
- */
-function textoComoJsonb(valor: unknown): string {
-  if (valor === null || valor === undefined) return "null";
-  if (Array.isArray(valor)) return `[${valor.map(textoComoJsonb).join(", ")}]`;
-  if (typeof valor === "object") {
-    const pares = Object.entries(valor).map(([chave, conteudo]) => `${JSON.stringify(chave)}: ${textoComoJsonb(conteudo)}`);
-    return `{${pares.join(", ")}}`;
+
+function textAsJsonb(value: unknown): string {
+  if (value === null || value === undefined) return "null";
+  if (Array.isArray(value)) return `[${value.map(textAsJsonb).join(", ")}]`;
+  if (typeof value === "object") {
+    const pairs = Object.entries(value).map(([key, content]) => `${JSON.stringify(key)}: ${textAsJsonb(content)}`);
+    return `{${pairs.join(", ")}}`;
   }
-  return JSON.stringify(valor);
+  return JSON.stringify(value);
 }
 
-/**
- * Bytes UTF-8 do valor como o `jsonb::text` do Postgres o emite — a mesma
- * medida do `octet_length(sources::text)` do CHECK (acento conta 2 bytes). …
- */
-export function tamanhoComoJsonb(valor: unknown): number {
-  return new TextEncoder().encode(textoComoJsonb(valor)).length;
+
+export function tamanhoComoJsonb(valueLocal: unknown): number {
+  return new TextEncoder().encode(textAsJsonb(valueLocal)).length;
 }
 
 export const fonteSchema = z
   .object({
     schema: z.string().trim().min(1).max(128),
     tabela: z.string().trim().min(1).max(128),
-    /** `null` = todas as colunas visíveis ao usuário do banco; lista vazia não existe. */
+
     colunas: z.array(z.string().trim().min(1).max(128)).min(1).max(MAX_COLUNAS_POR_FONTE).nullable(),
     descricao: z.string().trim().max(MAX_DESCRICAO),
   })
@@ -51,25 +42,25 @@ export const fonteSchema = z
 export const fontesSchema = z
   .array(fonteSchema)
   .max(MAX_FONTES)
-  .superRefine((fontes, ctx) => {
-    const vistas = new Set<string>();
-    fontes.forEach((fonte, indice) => {
-      const chave = `${fonte.schema}\u0000${fonte.tabela}`;
-      if (vistas.has(chave)) {
+  .superRefine((sources, ctx) => {
+    const seen = new Set<string>();
+    sources.forEach((source, index) => {
+      const keyLocal = `${source.schema}\u0000${source.tabela}`;
+      if (seen.has(keyLocal)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          path: [indice],
+          path: [index],
           message: "repeated source (same schema and same table)",
         });
       }
-      vistas.add(chave);
+      seen.add(keyLocal);
     });
   })
   // O banco corta em 256 KiB (CHECK com `octet_length(sources::text)`): sem
   // este teto no Zod, um corpo válido por aqui estourava lá e o PUT devolvia
   // 500 em vez de 422. A medida é a do jsonb (`tamanhoComoJsonb`), não a do
   // `JSON.stringify` — ver o teste "mede como o jsonb" ao lado.
-  .refine((fontes) => tamanhoComoJsonb(fontes) <= MAX_BYTES_DAS_FONTES, {
+  .refine((sourcesLocal) => tamanhoComoJsonb(sourcesLocal) <= MAX_BYTES_DAS_FONTES, {
     message: "the source list is over 256 KiB; enable fewer tables or fewer columns",
   });
 
@@ -80,54 +71,51 @@ export interface RegraDeFontes {
   fontes: readonly Fonte[];
 }
 
-/** Interpreta o que veio do banco. Falha FECHADA: lixo é `{ ok: false }`. */
-export function lerFontesDoBanco(bruto: unknown): { ok: true; fontes: Fonte[] } | { ok: false } {
-  const lido = fontesSchema.safeParse(bruto);
-  return lido.success ? { ok: true, fontes: lido.data } : { ok: false };
+
+export function lerFontesDoBanco(raw: unknown): { ok: true; fontes: Fonte[] } | { ok: false } {
+  const read = fontesSchema.safeParse(raw);
+  return read.success ? { ok: true, fontes: read.data } : { ok: false };
 }
 
-function fonteDe(regra: RegraDeFontes, schema: string, tabela: string): Fonte | undefined {
-  return regra.fontes.find((f) => f.schema === schema && f.tabela === tabela);
+function sourceOf(rule: RegraDeFontes, schema: string, table: string): Fonte | undefined {
+  return rule.fontes.find((f) => f.schema === schema && f.tabela === table);
 }
 
-/** Esta tabela pode ser lida? `all` libera qualquer uma; `list` só a marcada. */
-export function tabelaLiberada(regra: RegraDeFontes, schema: string, tabela: string): boolean {
-  return regra.modo === "all" || fonteDe(regra, schema, tabela) !== undefined;
+
+export function tabelaLiberada(ruleLocal: RegraDeFontes, schema: string, tableLocal: string): boolean {
+  return ruleLocal.modo === "all" || sourceOf(ruleLocal, schema, tableLocal) !== undefined;
 }
 
-/**
- * O catálogo como o assistente e a grade o veem. Em `list`, só as fontes
- * marcadas, NA ORDEM DA LISTA, com a descrição do administrador e só as colunas …
- */
-export function aplicarAoCatalogo(regra: RegraDeFontes, tabelas: TabelaExterna[]): TabelaExterna[] {
-  if (regra.modo === "all") return tabelas;
 
-  const visiveis: TabelaExterna[] = [];
-  for (const fonte of regra.fontes) {
-    const real = tabelas.find((t) => t.schema === fonte.schema && t.nome === fonte.tabela);
-    if (!real) continue; // sumiu do banco de origem: ignorada, sem erro
+export function aplicarAoCatalogo(ruleLocal2: RegraDeFontes, tables: TabelaExterna[]): TabelaExterna[] {
+  if (ruleLocal2.modo === "all") return tables;
 
-    const colunas = fonte.colunas === null ? real.colunas : real.colunas.filter((c) => fonte.colunas!.includes(c.nome));
-    const visiveisPorNome = new Set(colunas.map((c) => c.nome));
-    visiveis.push({
+  const visible: TabelaExterna[] = [];
+  for (const sourceLocal of ruleLocal2.fontes) {
+    const real = tables.find((t) => t.schema === sourceLocal.schema && t.nome === sourceLocal.tabela);
+    if (!real) continue;
+
+    const columns = sourceLocal.colunas === null ? real.colunas : real.colunas.filter((c) => sourceLocal.colunas!.includes(c.nome));
+    const visibleByName = new Set(columns.map((c) => c.nome));
+    visible.push({
       ...real,
-      colunas,
-      // Uma coluna de chave escondida não pode vazar o NOME por aqui.
-      chavePrimaria: real.chavePrimaria.filter((c) => visiveisPorNome.has(c)),
-      ...(fonte.descricao ? { descricao: fonte.descricao } : {}),
+      colunas: columns,
+
+      chavePrimaria: real.chavePrimaria.filter((c) => visibleByName.has(c)),
+      ...(sourceLocal.descricao ? { descricao: sourceLocal.descricao } : {}),
     });
   }
-  return visiveis;
+  return visible;
 }
 
-/** As colunas que podem ser usadas em projeção, FILTRO e ORDENAÇÃO. */
-export function colunasLiberadas(regra: RegraDeFontes, tabela: TabelaExterna | null): Set<string> | null {
-  if (tabela === null) return null;
-  const real = new Set(tabela.colunas.map((c) => c.nome));
-  if (regra.modo === "all") return real;
 
-  const fonte = fonteDe(regra, tabela.schema, tabela.nome);
-  if (!fonte) return null;
-  if (fonte.colunas === null) return real;
-  return new Set(fonte.colunas.filter((c) => real.has(c)));
+export function colunasLiberadas(ruleLocal3: RegraDeFontes, tableLocal2: TabelaExterna | null): Set<string> | null {
+  if (tableLocal2 === null) return null;
+  const real = new Set(tableLocal2.colunas.map((c) => c.nome));
+  if (ruleLocal3.modo === "all") return real;
+
+  const sourceLocal2 = sourceOf(ruleLocal3, tableLocal2.schema, tableLocal2.nome);
+  if (!sourceLocal2) return null;
+  if (sourceLocal2.colunas === null) return real;
+  return new Set(sourceLocal2.colunas.filter((c) => real.has(c)));
 }

@@ -1,30 +1,30 @@
-# evidence/ — as provas visuais do CRM Vivo
+# evidence/ — visual evidence of CRM Vivo
 
-Cada wave tem seu índice: `wave-0.md`, `wave-1.md`, `wave-2.md`. Os PNGs são a prova;
-os `.md` dizem o que cada um prova, contra qual commit, e o que ficou vermelho.
+Each wave has its index: `wave-0.md`, `wave-1.md`, `wave-2.md`. The PNGs are proof;
+the `.md` say what each one proves, against which commit, and what turned red.
 
-## Os dois tipos de evidência — e por que a distinção não é burocracia
+## The two types of evidence — and why the distinction is not bureaucracy
 
-| | **REPRODUZÍVEL** | **HISTÓRICA** |
+| | **REPRODUCABLE** | **HISTORY** |
 |---|---|---|
-| Como regenerar | rodar o script de novo | **não dá** |
-| Por quê | o código que a produz continua lá | o código que produziu aquele estado **não existe mais** |
-| Sobrescrever | inofensivo | **destrói a única cópia**, sem deixar rastro do que havia |
-| Exemplo | `wave-2-board-depois.png` | `wave-0-board-antes.png` |
+| How to regenerate | run the script again | **can't do it** |
+| Why | the code that produces it is still there | the code that produced that state **no longer exists** |
+| Overwrite | harmless | **destroys the only copy**, leaving no trace of what was there |
+| Example | `wave-2-board-depois.png` | `wave-0-board-antes.png` |
 
-O **"antes" de uma wave vira histórico no instante em que a wave é commitada.** A partir
-dali, aquele PNG é a única testemunha de um estado que ninguém consegue mais reconstruir —
-nem com `git checkout`, porque o board depende de dados, de build e de um servidor vivo
+The **"before" of a wave becomes history the moment the wave is committed.** From
+From there, that PNG is the only witness to a state that no one can rebuild anymore —
+nor with `git checkout`, because the board depends on data, build and a live server
 naquele momento.
 
-Tratar evidência histórica como saída de script é **erro de categoria**: script produz
-artefato descartável; registro histórico é imutável por natureza.
+Treating historical evidence as script output is **category error**: script produces
+disposable artifact; Historical record is immutable in nature.
 
-## A proteção
+## Protection
 
-`tests/qa-helpers.ts` mantém a lista `EVIDENCIA_HISTORICA`. Antes de gravar, o
-`guardaEvidencia()` **recusa sobrescrever** um desses arquivos — e diz **qual** arquivo e
-**por quê**:
+`tests/qa-helpers.ts` maintains the list `EVIDENCIA_HISTORICA`. Before recording, the
+`guardaEvidencia()` **refuses to overwrite** one of these files — and says **which** file and
+**why**:
 
 ```
 [evidencia] RECUSADO sobrescrever "wave-0-board-antes.png": é evidência HISTÓRICA — o
@@ -33,28 +33,28 @@ pode ser regenerado.
 Se você realmente quer perder o "antes", rode com FORCE=1.
 ```
 
-Recusar **em silêncio** seria a mesma falha silenciosa que esta entrega inteira existe
-para caçar. A recusa grita, nomeia o arquivo e oferece a saída consciente (`FORCE=1`).
+**Silently** refusing would be the same silent failure this entire delivery exists
+to hunt. Refusal shouts, names the file and offers conscious exit (`FORCE=1`).
 
-Evidência reproduzível segue sobrescrevendo sem atrito — a guarda só vale para a lista.
+Reproducible evidence continues to overwrite without friction — the guard only applies to the list.
 
-## Como uma evidência nasce
+## How evidence is born
 
-Todo PNG aqui veio de navegação **como usuário**: login pela tela (com MFA quando o papel
-exige), cliques até o destino, zero navegação por URL direta e zero asserção de API
-tratada como prova. Os capturadores:
+All PNG here came from browsing **as user**: login via screen (with MFA when the role
+requires), clicks to destination, zero direct URL navigation, and zero API assertion
+treated as evidence. The capturers:
 
-| Script | O que produz |
+| Script | What it produces |
 |---|---|
-| `tests/capture-wave-0.ts` | linha de base do board (**histórica**) |
-| `tests/capture-wave-1.ts` | os 4 cenários do dono-agente + axe + paridade de avatar |
-| `tests/capture-wave-1-bulk.ts` | atribuição em massa sobre lead de dono agente |
-| `tests/capture-wave-2.ts` | gate de altura constante, orçamento de elementos, axe |
-| `tests/compose-antes-depois.ts` | o antes/depois lado a lado (cenário 8) |
+| `tests/capture-wave-0.ts` | board baseline (**historical**) |
+| `tests/capture-wave-1.ts` | the 4 scenarios of owner-agent + ax + avatar parity |
+| `tests/capture-wave-1-bulk.ts` | mass assignment on agent owner lead |
+| `tests/capture-wave-2.ts` | constant height gate, element budget, ax |
+| `tests/compose-antes-depois.ts` | the before/after side by side (scenario 8) |
 
-`tests/capture-wave-2.ts` tem dois modos que auditam o **próprio instrumento**:
+`tests/capture-wave-2.ts` has two modes that audit the **instrument itself**:
 
-- `DEMO=1` — imprime a mensagem de falha sem navegador, para revisar o **formato** do
-  relatório antes de precisar dele;
-- `SELFCHECK=1` — infla um card por CSS e **exige** que o gate reprove. Gate que só foi
-  visto passando é carimbo, não gate.
+- `DEMO=1` — prints the failure message without a browser, to review the **format** of the
+report before you need it;
+- `SELFCHECK=1` — inflates a card via CSS and **requires** the gate to fail. Gate that only went
+visa passing is a stamp, not a gate.

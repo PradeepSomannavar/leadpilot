@@ -7,7 +7,7 @@ import { createFakeRegistry } from "@/lib/agent-engine/edge/llm/providers";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 import { claimJobs, completeJob, enqueueJob } from "@/lib/agent-engine/queue/queue";
 
-// Banco descartável do baseline; nenhuma conexão ao banco da instalação.
+
 if (!process.env.TEST_DB_CONTAINER) throw new Error("rode via pnpm test:db");
 const pool = new pg.Pool({
   host: "127.0.0.1",
@@ -22,8 +22,8 @@ const org = randomUUID(),
   session = randomUUID(),
   conv = randomUUID();
 const appointment = randomUUID();
-const agora = new Date("2030-07-01T15:00:00Z");
-const uso = {
+const now = new Date("2030-07-01T15:00:00Z");
+const use = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
@@ -61,11 +61,11 @@ beforeAll(async () => {
 });
 afterAll(() => pool.end());
 
-describe("o fechamento do motor recebe a reserva atual e a persiste", () => {
-  it("17h30 da abertura não prevalece sobre a alteração para 17h concluída durante o turno", async () => {
-    let chamadas = 0;
+describe("engine closing receives the current reserve and persists it", () => {
+  it("5:30pm opening does not take precedence over the change to 5pm completed during the shift", async () => {
+    let calls = 0;
     const prompts: string[] = [];
-    const enviados: string[] = [];
+    const sent: string[] = [];
     const handler = createInboundTurnHandler({
       crmCfg: { supabase: {} as never },
       llmCfg: { anthropicApiKey: "fake" },
@@ -85,13 +85,13 @@ describe("o fechamento do motor recebe a reserva atual e a persiste", () => {
         },
       },
       log: createLogger(),
-      clock: () => agora,
+      clock: () => now,
       sleep: async () => {},
       channel: () =>
         ({
           channel: "captura",
           send: async (i: { body: string }) => {
-            enviados.push(i.body);
+            sent.push(i.body);
             return { kind: "sent", idempotencyKey: "test", messageId: "fake" };
           },
           sessionHealth: async () => ({ healthy: true, status: "WORKING" }),
@@ -99,12 +99,12 @@ describe("o fechamento do motor recebe a reserva atual e a persiste", () => {
           costPerMessage: () => ({ currency: "BRL", cents: 0 }),
         }) as never,
       registry: createFakeRegistry(async (opts) => {
-        chamadas++;
-        const texto = JSON.stringify(opts.prompt);
-        prompts.push(texto);
-        if (chamadas === 1) {
-          // A alteração é real no Postgres. A borda de geração somente controla
-          // QUANDO ela acontece: depois da abertura, antes do fechamento.
+        calls++;
+        const text = JSON.stringify(opts.prompt);
+        prompts.push(text);
+        if (calls === 1) {
+
+
           await pool.query(
             `update calendar_appointments set starts_at='2030-07-03T20:00:00Z',ends_at='2030-07-03T20:30:00Z' where id=$1 and organization_id=$2`,
             [appointment, org],
@@ -119,31 +119,31 @@ describe("o fechamento do motor recebe a reserva atual e a persiste", () => {
               },
             ],
             finishReason: { unified: "tool-calls", raw: undefined },
-            usage: uso,
+            usage: use,
             warnings: [],
           };
         }
-        // O dublê reage ao CONTEXTO recebido pelo caminho real. Não prova a
-        // semântica de um modelo real; prova a leitura, o wiring e a gravação.
-        const temAtual =
-          texto.includes("Agenda verificada depois das ações deste turno") &&
-          texto.includes("2030-07-03T17:00:00-03:00");
+
+
+        const hasCurrent =
+          text.includes("Agenda verificada depois das ações deste turno") &&
+          text.includes("2030-07-03T17:00:00-03:00");
         return {
           content: [
             {
               type: "text",
               text: JSON.stringify({
-                commitments: [temAtual ? "Consulta reservada às 17h." : "Consulta ainda às 17h30."],
+                commitments: [hasCurrent ? "Consulta reservada às 17h." : "Consulta ainda às 17h30."],
                 objections: ["Prefere o fim da tarde."],
                 next_action: "Aguardar comparecimento.",
-                rolling_summary: temAtual
+                rolling_summary: hasCurrent
                   ? "Remarcação concluída para 17h."
                   : "Remarcação ainda não realizada.",
               }),
             },
           ],
           finishReason: { unified: "stop", raw: undefined },
-          usage: uso,
+          usage: use,
           warnings: [],
         };
       }),
@@ -152,7 +152,7 @@ describe("o fechamento do motor recebe a reserva atual e a persiste", () => {
     await pool.query(
       `insert into messages(id,organization_id,conversation_id,channel_session_id,contact_id,type,direction,status,body,sent_via,sent_at)
       values($1,$2,$3,$4,$5,'text','inbound','delivered','Pode mudar para 17h?','external_device',$6)`,
-      [msg, org, conv, session, contact, agora],
+      [msg, org, conv, session, contact, now],
     );
     await pool.query(`update job_queue set status='done' where status='pending'`);
     const { job } = await enqueueJob(pool, org, {
@@ -171,16 +171,16 @@ describe("o fechamento do motor recebe a reserva atual e a persiste", () => {
     expect(claimed?.id).toBe(job.id);
     await handler(claimed!, pool, { workerId: "agenda-test" });
     await completeJob(pool, claimed!.id, "agenda-test");
-    expect(enviados).toHaveLength(1);
+    expect(sent).toHaveLength(1);
     expect(prompts[0]).toContain("17:30");
     expect(prompts.at(-1)).toContain("Agenda verificada depois das ações deste turno");
-    // A etapa final do modelo não tinha ferramentas. No SDK atual somente
-    // responseMessages conserva o envio executado na etapa anterior.
+
+
     expect(prompts.at(-1)).toContain("[ferramenta send_message chamada com");
-    // O fechamento vai sem `tools`: nenhuma parte de ferramenta pode chegar ao
-    // provedor (a Anthropic recusa tool_use/tool_result sem tools definidas).
-    const fechamento = JSON.parse(prompts.at(-1)!) as Array<{ role: string; content: unknown }>;
-    expect(fechamento.filter((m) => m.role === "tool")).toEqual([]);
+
+
+    const closing = JSON.parse(prompts.at(-1)!) as Array<{ role: string; content: unknown }>;
+    expect(closing.filter((m) => m.role === "tool")).toEqual([]);
     expect(prompts.at(-1)).not.toMatch(/"type":"tool-(call|result)"/);
     const checkpoint = await latestCheckpoint(pool, org, contact);
     expect(checkpoint?.commitments).toEqual(["Consulta reservada às 17h."]);

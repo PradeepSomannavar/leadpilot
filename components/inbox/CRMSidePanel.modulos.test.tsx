@@ -12,11 +12,10 @@ import {
 } from "@/lib/inbox/modulos-da-lateral";
 
 const ORG = "00000000-0000-4000-8000-0000000005aa";
-const CONTATO = "c0000000-0000-4000-8000-000000000001";
-const CONVERSA = "cv-1";
+const CONTACT = "c0000000-0000-4000-8000-000000000001";
+const CONVERSATION = "cv-1";
 
-/** A lateral de HOJE, escrita à mão: é o controle do "usuário novo". */
-const LATERAL_DE_HOJE = [
+const SIDEBAR_OF_TODAY = [
   "contato",
   "tags-do-contato",
   "carteira",
@@ -43,8 +42,6 @@ const h = vi.hoisted(() => ({
   gravado: null as null | ModuloDaLateral[],
 }));
 
-// A seção de tarefas do painel (#4630) aparece em toda conversa com contato e tem
-// testes próprios (tarefa-da-demanda-no-inbox, tarefas-da-demanda-no-painel).
 vi.mock("@/components/inbox/TarefasDaDemanda", () => ({ TarefasDaDemanda: () => null }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => ({
@@ -77,8 +74,6 @@ vi.mock("@/hooks/inbox/useConversationTags", () => ({
 vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({ useContactTagVocabulary: () => ({ data: [] }) }));
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({ useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }) }));
 vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: () => <div data-testid="roteiros" /> }));
-// O `CartaoDaCarteira` traz fetch próprio e não é o alvo: um bloco qualquer,
-// com o testid que o painel já usa para ele.
 vi.mock("@/components/contacts/CartaoDaCarteira", () => ({
   CartaoDaCarteira: () => <div data-testid="carteira-do-contato" />,
 }));
@@ -94,17 +89,16 @@ vi.mock("@hello-pangea/dnd", () => ({
     children({ innerRef: () => {}, draggableProps: {}, dragHandleProps: {} }, { isDragging: false }),
 }));
 
-/** A action de gravar, pela MESMA régua do servidor. */
 vi.mock("@/app/actions/inbox/modulosDaLateral", () => ({
   salvarModulosDaLateral: (...args: unknown[]) => h.salvar(...args),
 }));
 
 import { CRMSidePanel } from "./CRMSidePanel";
 
-const conversa = {
-  id: CONVERSA,
+const conversationLocal = {
+  id: CONVERSATION,
   organization_id: ORG,
-  contact_id: CONTATO,
+  contact_id: CONTACT,
   channel_session_id: "cs-1",
   status: "open",
   tags: [],
@@ -116,7 +110,7 @@ const conversa = {
   unread_count_for_assignee: 0,
   channel_sessions: null,
   contacts: {
-    id: CONTATO,
+    id: CONTACT,
     display_name: "Fulana",
     name: null,
     phone_number: "5511999",
@@ -125,22 +119,21 @@ const conversa = {
   },
 } as unknown as ConversationWithContact;
 
-const resumo = {
+const summary = {
   data: { leads: [], orders: [], activities: [], demandas: [], fatos: [], historico: [] },
 };
 
 h.get.mockImplementation(async (url?: string) => {
-  const bruto = url ?? "";
-  if (bruto.includes("crm-summary")) return resumo;
-  if (bruto.includes("team/assignable")) return { data: [] };
+  const raw = url ?? "";
+  if (raw.includes("crm-summary")) return summary;
+  if (raw.includes("team/assignable")) return { data: [] };
   return { data: [] };
 });
 
-/** A action devolve o que GRAVOU — a lateral passa a ser essa. */
-h.salvar.mockImplementation(async (entrada: ModuloDaLateral[]) => {
-  const modulos = normalizarModulos(entrada);
-  h.gravado = modulos;
-  return { ok: true, modulos };
+h.salvar.mockImplementation(async (entry: ModuloDaLateral[]) => {
+  const modules = normalizarModulos(entry);
+  h.gravado = modules;
+  return { ok: true, modulos: modules };
 });
 
 beforeEach(() => {
@@ -149,45 +142,44 @@ beforeEach(() => {
   h.gravado = null;
 });
 
-function montar() {
+function mount() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <CRMSidePanel conversation={conversa} modulosIniciais={h.gravado ?? undefined} />
+      <CRMSidePanel conversation={conversationLocal} modulosIniciais={h.gravado ?? undefined} />
     </QueryClientProvider>,
   );
 }
 
-function recarregar(tela: ReturnType<typeof montar>) {
-  tela.unmount();
-  return montar();
+function reload(screenLocal: ReturnType<typeof mount>) {
+  screenLocal.unmount();
+  return mount();
 }
 
-/** Os módulos que a lateral DESENHOU, na ordem do DOM. */
-const modulosNaTela = () =>
+const modulesInScreen = () =>
   Array.from(document.querySelectorAll("[data-modulo]")).map((el) => el.getAttribute("data-modulo"));
 
-const abrirDialogo = async () => {
+const openDialog = async () => {
   const u = userEvent.setup();
   await u.click(screen.getByRole("button", { name: "Customize sidebar" }));
-  const dialogo = await screen.findByRole("dialog");
-  return { u, dialogo };
+  const dialog = await screen.findByRole("dialog");
+  return { u, dialogo: dialog };
 };
 
-const interruptor = (dialogo: HTMLElement, id: string) =>
-  within(within(dialogo).getByTestId(`modulo-${id}`)).getByRole("switch") as HTMLButtonElement;
+const switchLocal = (dialogLocal: HTMLElement, id: string) =>
+  within(within(dialogLocal).getByTestId(`modulo-${id}`)).getByRole("switch") as HTMLButtonElement;
 
-describe("#3008 — CONTROLE: usuário novo vê a lateral de hoje", () => {
-  it("sem preferência gravada, todos os módulos aparecem e na ordem de hoje", async () => {
-    montar();
+describe("#3008 — CONTROL: a new user sees today's sidebar", () => {
+  it("Without a saved preference, all modules appear in today's order", async () => {
+    mount();
     await screen.findByTestId("inbox-demandas");
 
-    expect(modulosNaTela()).toEqual(LATERAL_DE_HOJE);
-    expect(modulosNaTela()).toHaveLength(MODULOS_DA_LATERAL.length);
+    expect(modulesInScreen()).toEqual(SIDEBAR_OF_TODAY);
+    expect(modulesInScreen()).toHaveLength(MODULOS_DA_LATERAL.length);
   });
 
-  it("os blocos continuam sendo os de antes: contato, demandas, atividade, acervo", async () => {
-    montar();
+  it("Blocks remain unchanged: contact, requests, activity, archive", async () => {
+    mount();
 
     await screen.findByTestId("inbox-contato");
     expect(screen.getByTestId("inbox-demandas")).toBeInTheDocument();
@@ -196,98 +188,92 @@ describe("#3008 — CONTROLE: usuário novo vê a lateral de hoje", () => {
     expect(screen.getByTestId("inbox-pedidos")).toBeInTheDocument();
     expect(screen.getByTestId("inbox-atividade")).toBeInTheDocument();
     expect(screen.getByTestId("inbox-bloco-acervo")).toBeInTheDocument();
-    // Os títulos que o operador conhece continuam os mesmos.
     expect(screen.getByText("Open cases")).toBeInTheDocument();
     expect(screen.getByText("Contact memory")).toBeInTheDocument();
   });
 });
 
-describe("#3008 — desligar um módulo o tira da lateral, e a escolha sobrevive", () => {
-  it("módulo desligado não é desenhado; os outros continuam lá", async () => {
+describe("#3008 — disabling a module removes it from the sidebar and persists", () => {
+  it("A disabled module is not rendered; other modules remain", async () => {
     h.gravado = normalizarModulos([
       { id: "acervo", visivel: false },
       { id: "contato", visivel: true },
     ]);
-    montar();
+    mount();
 
     await screen.findByTestId("inbox-contato");
     expect(screen.queryByTestId("inbox-bloco-acervo")).toBeNull();
     expect(document.querySelector('[data-modulo="acervo"]')).toBeNull();
-    // O vizinho e os distantes seguem: desligar um não desliga a fila.
     expect(document.querySelector('[data-modulo="atividade"]')).not.toBeNull();
     expect(screen.getByTestId("inbox-demandas")).toBeInTheDocument();
   });
 
-  it("desligar pela TELA e salvar: o módulo some agora E depois de recarregar", async () => {
-    const telaInicial = montar();
+  it("Disabling through the SCREEN and saving removes the module now AND after reloading", async () => {
+    const screenInitial = mount();
     await screen.findByTestId("inbox-bloco-acervo");
-    const { u, dialogo } = await abrirDialogo();
+    const { u, dialogo: dialogLocal2 } = await openDialog();
 
-    await u.click(interruptor(dialogo, "acervo"));
-    await u.click(within(dialogo).getByRole("button", { name: "Save" }));
+    await u.click(switchLocal(dialogLocal2, "acervo"));
+    await u.click(within(dialogLocal2).getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(h.salvar).toHaveBeenCalledTimes(1));
-    const enviado = h.salvar.mock.calls[0]![0] as ModuloDaLateral[];
-    expect(enviado.find((m) => m.id === "acervo")).toEqual({ id: "acervo", visivel: false });
-    // A lateral inteira continua no que foi gravado: esconder não apaga.
-    expect(enviado).toHaveLength(MODULOS_DA_LATERAL.length);
+    const sent = h.salvar.mock.calls[0]![0] as ModuloDaLateral[];
+    expect(sent.find((m) => m.id === "acervo")).toEqual({ id: "acervo", visivel: false });
+    expect(sent).toHaveLength(MODULOS_DA_LATERAL.length);
 
-    // 1) o clique tem efeito IMEDIATO (o "Salvar" devolve o gravado)
     await waitFor(() => expect(screen.queryByTestId("inbox-bloco-acervo")).toBeNull());
 
-    recarregar(telaInicial);
+    reload(screenInitial);
     await screen.findByTestId("inbox-contato");
     expect(screen.queryByTestId("inbox-bloco-acervo")).toBeNull();
-    expect(modulosNaTela()).not.toContain("acervo");
-    expect(modulosNaTela()).toHaveLength(MODULOS_DA_LATERAL.length - 1);
+    expect(modulesInScreen()).not.toContain("acervo");
+    expect(modulesInScreen()).toHaveLength(MODULOS_DA_LATERAL.length - 1);
   });
 
-  it("Restaurar padrão devolve a lateral de hoje — todos os módulos, na ordem original", async () => {
+  it("Restore default restores today's sidebar — all modules in original order", async () => {
     h.gravado = normalizarModulos([{ id: "acervo", visivel: false }]);
-    montar();
+    mount();
     await screen.findByTestId("inbox-contato");
-    expect(modulosNaTela()).not.toEqual(LATERAL_DE_HOJE);
+    expect(modulesInScreen()).not.toEqual(SIDEBAR_OF_TODAY);
 
-    const { u, dialogo } = await abrirDialogo();
-    await u.click(within(dialogo).getByRole("button", { name: "Restore default" }));
-    await u.click(within(dialogo).getByRole("button", { name: "Save" }));
+    const { u, dialogo: dialogLocal3 } = await openDialog();
+    await u.click(within(dialogLocal3).getByRole("button", { name: "Restore default" }));
+    await u.click(within(dialogLocal3).getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(h.salvar).toHaveBeenCalledTimes(1));
     expect(h.salvar.mock.calls[0]![0]).toEqual(
-      LATERAL_DE_HOJE.map((id) => ({ id, visivel: true })),
+      SIDEBAR_OF_TODAY.map((id) => ({ id, visivel: true })),
     );
   });
 });
 
-describe("#3008 — reordenar persiste", () => {
-  it("a ordem gravada desenha a lateral na ordem escolhida", async () => {
+describe("#3008 — reordering persists", () => {
+  it("The stored order renders the sidebar in the chosen order", async () => {
     h.gravado = normalizarModulos([
       { id: "acervo", visivel: true },
       { id: "atividade", visivel: true },
       { id: "pedidos", visivel: true },
     ]);
-    montar();
+    mount();
 
     await screen.findByTestId("inbox-contato");
-    const naTela = modulosNaTela();
-    expect(naTela.slice(0, 3)).toEqual(["acervo", "atividade", "pedidos"]);
-    // Nada foi perdido na ida e volta pelo metadata.
-    expect(naTela).toHaveLength(MODULOS_DA_LATERAL.length);
-    expect(new Set(naTela).size).toBe(MODULOS_DA_LATERAL.length);
+    const inScreen = modulesInScreen();
+    expect(inScreen.slice(0, 3)).toEqual(["acervo", "atividade", "pedidos"]);
+    expect(inScreen).toHaveLength(MODULOS_DA_LATERAL.length);
+    expect(new Set(inScreen).size).toBe(MODULOS_DA_LATERAL.length);
   });
 
-  it("o ARRASTO manda a ordem nova e a lateral redesenha nela", async () => {
-    montar();
+  it("DRAGGING sends the new order and the sidebar redraws accordingly", async () => {
+    mount();
     await screen.findByTestId("inbox-bloco-acervo");
 
-    const { u, dialogo } = await abrirDialogo();
+    const { u, dialogo: dialogLocal4 } = await openDialog();
     await waitFor(() => expect(h.capturado.onDragEnd).not.toBeNull());
 
-    // "acervo" (último) é solto no topo: o gesto do operador, não um atalho.
     await act(async () => {
       h.capturado.onDragEnd?.({
         draggableId: "acervo",
-        source: { droppableId: "modulos-da-lateral", index: LATERAL_DE_HOJE.length - 1 },
+        source: { droppableId: "modulos-da-lateral", index: SIDEBAR_OF_TODAY.length - 1 },
         destination: { droppableId: "modulos-da-lateral", index: 0 },
         reason: "DROP",
         type: "DEFAULT",
@@ -295,34 +281,32 @@ describe("#3008 — reordenar persiste", () => {
       });
     });
 
-    await u.click(within(dialogo).getByRole("button", { name: "Save" }));
+    await u.click(within(dialogLocal4).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(h.salvar).toHaveBeenCalledTimes(1));
 
-    const enviado = h.salvar.mock.calls[0]![0] as ModuloDaLateral[];
-    expect(enviado[0]).toEqual({ id: "acervo", visivel: true });
-    expect(enviado).toHaveLength(MODULOS_DA_LATERAL.length);
-    expect(new Set(enviado.map((m) => m.id)).size).toBe(MODULOS_DA_LATERAL.length);
-    expect(enviado.map((m) => m.id)).not.toEqual(LATERAL_DE_HOJE);
+    const sentLocal = h.salvar.mock.calls[0]![0] as ModuloDaLateral[];
+    expect(sentLocal[0]).toEqual({ id: "acervo", visivel: true });
+    expect(sentLocal).toHaveLength(MODULOS_DA_LATERAL.length);
+    expect(new Set(sentLocal.map((m) => m.id)).size).toBe(MODULOS_DA_LATERAL.length);
+    expect(sentLocal.map((m) => m.id)).not.toEqual(SIDEBAR_OF_TODAY);
 
-    // E a lateral passa a desenhar a nova ordem, sem recarregar a página.
-    await waitFor(() => expect(modulosNaTela()[0]).toBe("acervo"));
+    await waitFor(() => expect(modulesInScreen()[0]).toBe("acervo"));
   });
 
-  it("os botões movem para quem não arrasta — subir o último módulo o põe em primeiro", async () => {
-    montar();
+  it("Buttons allow reordering without dragging — moving the last module up places it first", async () => {
+    mount();
     await screen.findByTestId("inbox-bloco-acervo");
 
-    const { u, dialogo } = await abrirDialogo();
-    const subir = within(within(dialogo).getByTestId("modulo-acervo")).getByRole("button", {
+    const { u, dialogo: dialogLocal5 } = await openDialog();
+    const upload = within(within(dialogLocal5).getByTestId("modulo-acervo")).getByRole("button", {
       name: /Move up/,
     });
-    // Um clique por posição: `acervo` é o último de dezesseis.
-    for (let i = 0; i < LATERAL_DE_HOJE.length - 1; i += 1) {
-      await u.click(within(within(dialogo).getByTestId("modulo-acervo")).getByRole("button", { name: /Move up/ }));
+    for (let i = 0; i < SIDEBAR_OF_TODAY.length - 1; i += 1) {
+      await u.click(within(within(dialogLocal5).getByTestId("modulo-acervo")).getByRole("button", { name: /Move up/ }));
     }
-    expect(subir).toBeInTheDocument();
+    expect(upload).toBeInTheDocument();
 
-    await u.click(within(dialogo).getByRole("button", { name: "Save" }));
+    await u.click(within(dialogLocal5).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(h.salvar).toHaveBeenCalledTimes(1));
     expect((h.salvar.mock.calls[0]![0] as ModuloDaLateral[])[0]).toEqual({
       id: "acervo",
@@ -330,42 +314,40 @@ describe("#3008 — reordenar persiste", () => {
     });
   });
 
-  it("cancelar não grava nem muda a lateral", async () => {
-    montar();
+  it("Canceling neither saves nor changes the sidebar", async () => {
+    mount();
     await screen.findByTestId("inbox-bloco-acervo");
 
-    const { u, dialogo } = await abrirDialogo();
-    await u.click(interruptor(dialogo, "acervo"));
-    await u.click(within(dialogo).getByRole("button", { name: "Cancel" }));
+    const { u, dialogo: dialogLocal6 } = await openDialog();
+    await u.click(switchLocal(dialogLocal6, "acervo"));
+    await u.click(within(dialogLocal6).getByRole("button", { name: "Cancel" }));
 
     expect(h.salvar).not.toHaveBeenCalled();
-    expect(modulosNaTela()).toEqual(LATERAL_DE_HOJE);
+    expect(modulesInScreen()).toEqual(SIDEBAR_OF_TODAY);
     expect(screen.getByTestId("inbox-bloco-acervo")).toBeInTheDocument();
   });
 });
 
-describe("#3008 — falha de gravação não mente para quem configurou", () => {
-  it("a action recusando deixa a lateral como estava e avisa", async () => {
+describe("#3008 — save failure does not mislead the person configuring", () => {
+  it("Action rejection preserves the sidebar and warns", async () => {
     h.salvar.mockResolvedValueOnce({ ok: false, erro: "falha" });
-    montar();
+    mount();
     await screen.findByTestId("inbox-bloco-acervo");
 
-    const { u, dialogo } = await abrirDialogo();
-    await u.click(interruptor(dialogo, "acervo"));
-    await u.click(within(dialogo).getByRole("button", { name: "Save" }));
+    const { u, dialogo: dialogLocal7 } = await openDialog();
+    await u.click(switchLocal(dialogLocal7, "acervo"));
+    await u.click(within(dialogLocal7).getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(h.salvar).toHaveBeenCalledTimes(1));
-    // Nada de otimismo: o módulo continua na lateral, porque o servidor não
-    // gravou. Sumir na tela e voltar no próximo carregamento é o defeito.
     expect(screen.getByTestId("inbox-bloco-acervo")).toBeInTheDocument();
-    expect(modulosNaTela()).toEqual(LATERAL_DE_HOJE);
+    expect(modulesInScreen()).toEqual(SIDEBAR_OF_TODAY);
   });
 });
 
-describe("#3008 — no celular, a faixa da engrenagem não cobre o X do Sheet", () => {
+describe("#3008 — on mobile, the settings strip does not cover the Sheet X", () => {
   const zIndex = (el: Element) => Number(/(?:^|\s)z-(\d+)(?:\s|$)/.exec(el.className)?.[1] ?? 0);
 
-  it("o X de fechar fica acima da faixa sticky, montado como no InboxLayout", async () => {
+  it("The closing X stays above the sticky strip, mounted as in InboxLayout", async () => {
     const { Sheet, SheetContent, SheetTitle } = await import("@/components/ui/sheet");
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -373,16 +355,16 @@ describe("#3008 — no celular, a faixa da engrenagem não cobre o X do Sheet", 
         <Sheet open>
           <SheetContent side="right" className="w-[min(22rem,90vw)] overflow-y-auto p-0">
             <SheetTitle className="sr-only">Ficha do contato</SheetTitle>
-            <CRMSidePanel conversation={conversa} />
+            <CRMSidePanel conversation={conversationLocal} />
           </SheetContent>
         </Sheet>
       </QueryClientProvider>,
     );
 
-    const faixa = await screen.findByTestId("inbox-cabecalho-do-painel");
-    const fechar = screen.getByRole("button", { name: "Close" });
+    const banner = await screen.findByTestId("inbox-cabecalho-do-painel");
+    const close = screen.getByRole("button", { name: "Close" });
 
-    expect(zIndex(faixa)).toBeGreaterThan(0);
-    expect(zIndex(fechar)).toBeGreaterThan(zIndex(faixa));
+    expect(zIndex(banner)).toBeGreaterThan(0);
+    expect(zIndex(close)).toBeGreaterThan(zIndex(banner));
   });
 });

@@ -9,13 +9,13 @@ import { sql } from "./psql-transporte";
 const BASELINE = join(process.cwd(), "supabase", "baseline.sql");
 
 const ORG = "a8470000-0000-4000-8000-000000000847";
-const TIPO_LIGADO_PELO_OPERADOR = "a8470000-0000-4000-8000-0000000000a1";
-const TIPO_DO_HISTORICO = "a8470000-0000-4000-8000-0000000000b1";
+const TYPE_ENABLED_BY_OPERADOR = "a8470000-0000-4000-8000-0000000000a1";
+const TYPE_OF_HISTORY = "a8470000-0000-4000-8000-0000000000b1";
 
-/** Re-aplicar o baseline leva dezenas de segundos sob carga — o default de 30s não cabe. */
-const TEMPO_DE_UM_UPDATE = 300_000;
 
-function reaplicarOBaseline(): void {
+const TIME_OF_ONE_UPDATE = 300_000;
+
+function reaplicarBaseline(): void {
   const psqlLocal = process.env.TEST_DB_PSQL;
   const container = process.env.TEST_DB_CONTAINER;
   const argsPsql = ["-v", "ON_ERROR_STOP=1", "-q", "-f", "-"];
@@ -32,7 +32,7 @@ function reaplicarOBaseline(): void {
   expect(r.status, `re-aplicar o baseline falhou:\n${r.stderr.slice(-2000)}`).toBe(0);
 }
 
-function defaultDaColuna(): string {
+function defaultOfColumn(): string {
   return sql(`
     select column_default from information_schema.columns
      where table_schema = 'public'
@@ -41,11 +41,11 @@ function defaultDaColuna(): string {
   `);
 }
 
-function lembreteDo(tipo: string): string {
-  return sql(`select reminder_enabled from public.calendar_event_types where id = '${tipo}';`);
+function reminderOf(type: string): string {
+  return sql(`select reminder_enabled from public.calendar_event_types where id = '${type}';`);
 }
 
-describe("o lembrete sobrevive a um update.sh", () => {
+describe("reminder survives an update.sh", () => {
   beforeAll(() => {
     sql(`
       insert into public.organizations (id, slug, legal_name, display_name, settings)
@@ -55,49 +55,49 @@ describe("o lembrete sobrevive a um update.sh", () => {
   });
 
   it(
-    "(a) instalação que já atualizou: o lembrete que o operador ligou continua ligado",
+    "(a) installation that has already updated: the reminder that the operator called remains on",
     () => {
-      // Ponto de partida: o molde já recebeu o baseline duas vezes, então o
-      // default é `false` — é a instalação que qualquer cliente tem hoje.
-      expect(defaultDaColuna(), "o banco não está no estado de uma instalação atualizada").toBe("false");
 
-      // O operador ligou o lembrete deste tipo.
+
+      expect(defaultOfColumn(), "o banco não está no estado de uma instalação atualizada").toBe("false");
+
+
       sql(`
         insert into public.calendar_event_types (id, organization_id, name, slug, reminder_enabled)
-        values ('${TIPO_LIGADO_PELO_OPERADOR}', '${ORG}', 'Consulta', 'consulta-847', true);
+        values ('${TYPE_ENABLED_BY_OPERADOR}', '${ORG}', 'Consulta', 'consulta-847', true);
       `);
-      expect(lembreteDo(TIPO_LIGADO_PELO_OPERADOR)).toBe("t");
+      expect(reminderOf(TYPE_ENABLED_BY_OPERADOR)).toBe("t");
 
-      reaplicarOBaseline();
+      reaplicarBaseline();
 
       expect(
-        lembreteDo(TIPO_LIGADO_PELO_OPERADOR),
+        reminderOf(TYPE_ENABLED_BY_OPERADOR),
         "a atualização desligou o lembrete que o operador tinha ligado — o cliente deixa de ser avisado do compromisso, sem erro e sem log",
       ).toBe("t");
-      expect(defaultDaColuna()).toBe("false");
+      expect(defaultOfColumn()).toBe("false");
     },
-    TEMPO_DE_UM_UPDATE,
+    TIME_OF_ONE_UPDATE,
   );
 
   it(
-    "(b) clone de antes da 0194: o histórico que ninguém escolheu é corrigido para desligado",
+    "(b) clone from before 0194: the history that no one chose is corrected to off",
     () => {
       sql(`alter table public.calendar_event_types alter column reminder_enabled set default true;`);
       sql(`
         insert into public.calendar_event_types (id, organization_id, name, slug)
-        values ('${TIPO_DO_HISTORICO}', '${ORG}', 'Retorno', 'retorno-847');
+        values ('${TYPE_OF_HISTORY}', '${ORG}', 'Retorno', 'retorno-847');
       `);
-      expect(defaultDaColuna(), "não consegui montar o clone pré-0194").toBe("true");
-      expect(lembreteDo(TIPO_DO_HISTORICO)).toBe("t");
+      expect(defaultOfColumn(), "não consegui montar o clone pré-0194").toBe("true");
+      expect(reminderOf(TYPE_OF_HISTORY)).toBe("t");
 
-      reaplicarOBaseline();
+      reaplicarBaseline();
 
       expect(
-        lembreteDo(TIPO_DO_HISTORICO),
+        reminderOf(TYPE_OF_HISTORY),
         "o clone de antes da 0194 não recebeu a correção do histórico — a guarda leu um default que já tinha sido gravado",
       ).toBe("f");
-      expect(defaultDaColuna(), "o default não voltou a nascer desligado").toBe("false");
+      expect(defaultOfColumn(), "o default não voltou a nascer desligado").toBe("false");
     },
-    TEMPO_DE_UM_UPDATE,
+    TIME_OF_ONE_UPDATE,
   );
 });

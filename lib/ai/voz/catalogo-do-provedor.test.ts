@@ -8,8 +8,8 @@ import {
 } from "./catalogo-do-provedor";
 
 describe("lerVozesDaResposta", () => {
-  it("traz nome e idioma quando o provedor declara", () => {
-    const catalogo = lerVozesDaResposta({
+  it("includes name and language when declared by the provider", () => {
+    const catalog = lerVozesDaResposta({
       voices: [
         { voice_id: "abc12345", name: "Ana", labels: { language: "pt" } },
         {
@@ -20,28 +20,28 @@ describe("lerVozesDaResposta", () => {
         },
       ],
     });
-    expect(catalogo).toEqual([
+    expect(catalog).toEqual([
       { id: "abc12345", nome: "Ana", idioma: "pt" },
       { id: "def67890", nome: "Beto", idioma: "es" },
     ]);
   });
 
-  it("sem idioma declarado, diz null em vez de inventar; sem nome, usa o id", () => {
-    const catalogo = lerVozesDaResposta({
+  it("without a declared language, returns null rather than guessing; missing name uses id", () => {
+    const catalog = lerVozesDaResposta({
       voices: [{ voice_id: "abc12345", name: "  " }],
     });
-    expect(catalogo).toEqual([{ id: "abc12345", nome: "abc12345", idioma: null }]);
+    expect(catalog).toEqual([{ id: "abc12345", nome: "abc12345", idioma: null }]);
   });
 
-  it("descarta entrada sem id e duplicata, sem derrubar o resto", () => {
-    const catalogo = lerVozesDaResposta({
+  it("discards entries without ids and duplicates without losing the rest", () => {
+    const catalog = lerVozesDaResposta({
       voices: [{ name: "sem id" }, { voice_id: "abc12345", name: "Ana" }, { voice_id: "abc12345", name: "Ana 2" }],
     });
-    expect(catalogo).toHaveLength(1);
-    expect(catalogo[0]?.id).toBe("abc12345");
+    expect(catalog).toHaveLength(1);
+    expect(catalog[0]?.id).toBe("abc12345");
   });
 
-  it("resposta torta devolve lista vazia, não lança", () => {
+  it("a malformed response returns an empty list without throwing", () => {
     expect(lerVozesDaResposta(null)).toEqual([]);
     expect(lerVozesDaResposta({ voices: "nada" })).toEqual([]);
     expect(lerVozesDaResposta({})).toEqual([]);
@@ -49,20 +49,20 @@ describe("lerVozesDaResposta", () => {
 });
 
 describe("listarVozesDoProvedor", () => {
-  it("chama o endpoint da ElevenLabs com a chave da organização", async () => {
+  it("calls the ElevenLabs endpoint with the organization key", async () => {
     const fetchImpl = vi.fn(async (_url: string, _init?: RequestInit) =>
       new Response(JSON.stringify({ voices: [{ voice_id: "abc12345", name: "Ana" }] }), {
         status: 200,
       }),
     );
-    const catalogo = await listarVozesDoProvedor("sk-1", fetchImpl as unknown as typeof fetch);
-    expect(catalogo).toEqual([{ id: "abc12345", nome: "Ana", idioma: null }]);
+    const catalog = await listarVozesDoProvedor("sk-1", fetchImpl as unknown as typeof fetch);
+    expect(catalog).toEqual([{ id: "abc12345", nome: "Ana", idioma: null }]);
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect(url).toBe(URL_DAS_VOZES_DA_ELEVENLABS);
     expect((init as RequestInit).headers).toEqual({ "xi-api-key": "sk-1" });
   });
 
-  it("HTTP de erro lança — quem decide a queda é o chamador", async () => {
+  it("HTTP errors throw: the caller decides fallback", async () => {
     const fetchImpl = vi.fn(async () => new Response("no", { status: 401 }));
     await expect(
       listarVozesDoProvedor("sk-1", fetchImpl as unknown as typeof fetch),
@@ -70,26 +70,26 @@ describe("listarVozesDoProvedor", () => {
   });
 });
 
-describe("montarCatalogoDeVozes — a lista de hoje como piso", () => {
-  it("usa o catálogo do provedor quando ele responde", async () => {
-    const montado = await montarCatalogoDeVozes({
+describe("montarCatalogoDeVozes — existing list as the fallback floor", () => {
+  it("uses the provider catalog when it responds", async () => {
+    const assembled = await montarCatalogoDeVozes({
       idsDaCredencial: ["velho12345"],
       buscar: async () => [{ id: "novo12345", nome: "Ana", idioma: "pt" }],
     });
-    expect(montado).toEqual({
+    expect(assembled).toEqual({
       catalogo: [{ id: "novo12345", nome: "Ana", idioma: "pt" }],
       veioDoProvedor: true,
     });
   });
 
-  it("provedor falhando: cai na lista da credencial, com nome = id, sem erro fatal", async () => {
-    const montado = await montarCatalogoDeVozes({
+  it("provider failure falls back to credential list with name = id, no fatal error", async () => {
+    const assembled = await montarCatalogoDeVozes({
       idsDaCredencial: ["abc12345", "def67890"],
       buscar: async () => {
         throw new Error("voices_503");
       },
     });
-    expect(montado).toEqual({
+    expect(assembled).toEqual({
       catalogo: [
         { id: "abc12345", nome: "abc12345", idioma: null },
         { id: "def67890", nome: "def67890", idioma: null },
@@ -98,12 +98,12 @@ describe("montarCatalogoDeVozes — a lista de hoje como piso", () => {
     });
   });
 
-  it("provedor devolve vazio: também cai na lista da credencial, sem duplicar", async () => {
-    const montado = await montarCatalogoDeVozes({
+  it("an empty provider response also falls back to credential list without duplication", async () => {
+    const assembled = await montarCatalogoDeVozes({
       idsDaCredencial: ["abc12345", "abc12345", ""],
       buscar: async () => [],
     });
-    expect(montado).toEqual({
+    expect(assembled).toEqual({
       catalogo: [{ id: "abc12345", nome: "abc12345", idioma: null }],
       veioDoProvedor: false,
     });

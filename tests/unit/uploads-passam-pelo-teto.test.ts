@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const ROTAS = [
+const ROUTES = [
   "products/[id]/ai-presentation/audio",
   "products/[id]/fotos",
   "conversations/[id]/media",
@@ -23,14 +23,14 @@ const ROTAS = [
   "ai/followup-flows/import",
 ];
 
-describe("rotas de upload leem o corpo pelo teto", () => {
-  it.each(ROTAS)("%s", (rota) => {
-    const fonte = readFileSync(join(process.cwd(), "app/api/v1", rota, "route.ts"), "utf8");
-    const post = fonte.slice(fonte.indexOf("export async function POST"));
-    const teto = post.search(/lerCorpoComTeto\((req|request),/);
-    const leitura = post.search(/\.(formData|text)\(\)/);
-    expect(teto).toBeGreaterThan(-1);
-    expect(leitura).toBeGreaterThan(teto);
+describe("upload routes read the body through the ceiling", () => {
+  it.each(ROUTES)("%s", (route) => {
+    const source = readFileSync(join(process.cwd(), "app/api/v1", route, "route.ts"), "utf8");
+    const post = source.slice(source.indexOf("export async function POST"));
+    const ceiling = post.search(/lerCorpoComTeto\((req|request),/);
+    const reading = post.search(/\.(formData|text)\(\)/);
+    expect(ceiling).toBeGreaterThan(-1);
+    expect(reading).toBeGreaterThan(ceiling);
     expect(post).not.toMatch(/\b(req|request)\.(formData|text|arrayBuffer|blob)\(\)/);
     expect(post).not.toMatch(/headers\.get\("content-length"\)/);
   });

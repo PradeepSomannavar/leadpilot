@@ -1,7 +1,3 @@
-/**
- * Diagnóstico SOMENTE-LEITURA das demandas abertas derivadas de conversa
- * arquivada (#2992).
- */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -17,65 +13,65 @@ import {
   resumir,
 } from "./demandas-derivadas-de-arquivada.leitura";
 
-const CONSULTA_PADRAO = join("supabase", "diagnostico", "demandas-derivadas-de-arquivada.sql");
+const QUERY_DEFAULT = join("supabase", "diagnostico", "demandas-derivadas-de-arquivada.sql");
 
-function morrer(mensagem: string): never {
-  console.error(`erro: ${mensagem}`);
+function die(messageLocal: string): never {
+  console.error(`erro: ${messageLocal}`);
   process.exit(2);
 }
 
-function argumento(nome: string): string | null {
-  const indice = process.argv.indexOf(nome);
-  if (indice < 0) return null;
-  const valor = process.argv[indice + 1];
-  if (valor === undefined || valor.startsWith("--")) morrer(`${nome} exige um valor`);
-  return valor;
+function argument(nameLocal: string): string | null {
+  const index = process.argv.indexOf(nameLocal);
+  if (index < 0) return null;
+  const value = process.argv[index + 1];
+  if (value === undefined || value.startsWith("--")) die(`${nameLocal} exige um valor`);
+  return value;
 }
 
 const url = process.env.DATABASE_URL ?? process.env.SUPABASE_DB_URL ?? "";
 if (url === "") {
-  morrer("defina DATABASE_URL (ou SUPABASE_DB_URL) com a conexão do banco a medir");
+  die("defina DATABASE_URL (ou SUPABASE_DB_URL) com a conexão do banco a medir");
 }
 
-const caminho = argumento("--sql") ?? CONSULTA_PADRAO;
-if (!existsSync(caminho)) {
-  morrer(
-    `consulta não encontrada em '${caminho}' — rode da raiz do repositório ` +
+const path = argument("--sql") ?? QUERY_DEFAULT;
+if (!existsSync(path)) {
+  die(
+    `consulta não encontrada em '${path}' — rode da raiz do repositório ` +
       "ou passe --sql <caminho>",
   );
 }
 
-const consulta = lerConsultaDeArquivo(caminho);
-// ANTES da conexão: termo com escrita não chega a rodar.
-conferirSomenteLeitura(consulta.sql);
+const queryLocal = lerConsultaDeArquivo(path);
 
-const cliente = new pg.Client({ connectionString: url });
+conferirSomenteLeitura(queryLocal.sql);
 
-async function medir(): Promise<void> {
-  await cliente.connect();
+const customer = new pg.Client({ connectionString: url });
+
+async function measure(): Promise<void> {
+  await customer.connect();
   try {
-    // O PONTO: o banco recusa qualquer escrita nesta transação.
-    await cliente.query("begin transaction read only");
-    await cliente.query("set local statement_timeout = '120s'");
-    const resultado = await cliente.query(consulta.sql);
-    conferirColunas(resultado.fields.map((campo) => campo.name));
-    const resumo = resumir(lerLinhas(resultado.rows as ReadonlyArray<Record<string, unknown>>));
-    console.log(formatarTsv(resumo));
-    console.error(formatarRelatorio(resumo, consulta));
-    if (resumo.porOrganizacao.length === 1) {
+
+    await customer.query("begin transaction read only");
+    await customer.query("set local statement_timeout = '120s'");
+    const result = await customer.query(queryLocal.sql);
+    conferirColunas(result.fields.map((field) => field.name));
+    const summary = resumir(lerLinhas(result.rows as ReadonlyArray<Record<string, unknown>>));
+    console.log(formatarTsv(summary));
+    console.error(formatarRelatorio(summary, queryLocal));
+    if (summary.porOrganizacao.length === 1) {
       console.error(
         "\naviso: uma única organização no resultado — se você conectou com papel sujeito a RLS,\n" +
           "        este número é só a sua organização, não a instalação inteira.",
       );
     }
   } finally {
-    // Rollback explícito: nada desta sessão fica, nem por acidente.
-    await cliente.query("rollback").catch(() => undefined);
-    await cliente.end().catch(() => undefined);
+
+    await customer.query("rollback").catch(() => undefined);
+    await customer.end().catch(() => undefined);
   }
 }
 
-medir().catch((erro: unknown) => {
-  console.error(`erro: ${erro instanceof Error ? erro.message : String(erro)}`);
+measure().catch((errorLocal: unknown) => {
+  console.error(`erro: ${errorLocal instanceof Error ? errorLocal.message : String(errorLocal)}`);
   process.exit(1);
 });

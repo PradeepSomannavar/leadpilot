@@ -24,8 +24,8 @@ function seedBase(): void {
   if (!fs.existsSync(CREDS_PATH)) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-credentials.ts"], { stdio: "inherit" });
   }
-  const atual = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
-  if (!atual.elegibilidade) {
+  const current = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
+  if (!current.elegibilidade) {
     execFileSync("npx", ["tsx", "scripts/seed-e2e-elegibilidade.ts"], { stdio: "inherit" });
   }
   creds = JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
@@ -57,22 +57,20 @@ async function login(page: Page, email: string): Promise<void> {
   await page.waitForURL(/\/app\//);
 }
 
-/** Grafo mínimo publicável: trigger → wait(5min) → ação(ai_message) → fim.
- *  Espelha a fixture verde de `lib/followup/validate-publish.test.ts`. */
-function grafoMinimo(): unknown {
-  const pos = (y: number) => ({ x: 0, y });
+function graphMinimum(): unknown {
+  const post = (y: number) => ({ x: 0, y });
   return {
     nodes: [
-      { id: "t1", type: "trigger", label: "Start", position: pos(0), config: {} },
-      { id: "w1", type: "wait", label: "Wait", position: pos(120), config: { mode: "fixed", duration_ms: 300_000 } },
+      { id: "t1", type: "trigger", label: "Start", position: post(0), config: {} },
+      { id: "w1", type: "wait", label: "Wait", position: post(120), config: { mode: "fixed", duration_ms: 300_000 } },
       {
         id: "a1",
         type: "action",
         label: "Message",
-        position: pos(240),
+        position: post(240),
         config: { mode: "ai_message", prompt_hint: "Pergunte com simpatia se ainda há interesse." },
       },
-      { id: "end1", type: "end", label: "End", position: pos(360), config: { outcome: "exhausted" } },
+      { id: "end1", type: "end", label: "End", position: post(360), config: { outcome: "exhausted" } },
     ],
     edges: [
       { id: "edge1", source: "t1", target: "w1", priority: 0, condition: { type: "always" } },
@@ -82,27 +80,27 @@ function grafoMinimo(): unknown {
   };
 }
 
-async function publicarFluxoDeSilencio(page: Page): Promise<string> {
-  const criar = await page.request.post(`${APP_URL}/api/v1/ai/followup-flows`, {
+async function publishFlowOfSilence(page: Page): Promise<string> {
+  const create = await page.request.post(`${APP_URL}/api/v1/ai/followup-flows`, {
     data: { name: `E2E Silêncio Elegibilidade ${Date.now()}` },
   });
-  expect(criar.status(), await criar.text()).toBe(201);
-  const pointerId = ((await criar.json()) as { data: { id: string } }).data.id;
+  expect(create.status(), await create.text()).toBe(201);
+  const pointerId = ((await create.json()) as { data: { id: string } }).data.id;
 
   const patch = await page.request.patch(`${APP_URL}/api/v1/ai/followup-flows/${pointerId}`, {
     data: {
-      draft_graph: grafoMinimo(),
+      draft_graph: graphMinimum(),
       trigger_config: { kind: "silence", params: { threshold_minutes: THRESHOLD_MIN } },
     },
   });
   expect(patch.status(), await patch.text()).toBe(200);
 
-  const publicar = await page.request.post(`${APP_URL}/api/v1/ai/followup-flows/${pointerId}/publish`);
-  expect(publicar.status(), await publicar.text()).toBe(200);
+  const publish = await page.request.post(`${APP_URL}/api/v1/ai/followup-flows/${pointerId}/publish`);
+  expect(publish.status(), await publish.text()).toBe(200);
   return pointerId;
 }
 
-async function rodarCronDeFollowup(): Promise<void> {
+async function runCronOfFollowup(): Promise<void> {
   const res = await fetch(`${APP_URL}/api/v1/cron/followup-flow-worker`, {
     method: "POST",
     headers: { Authorization: `Bearer ${internalSecret()}` },
@@ -110,7 +108,7 @@ async function rodarCronDeFollowup(): Promise<void> {
   expect(res.ok, `cron followup-flow-worker: ${res.status}`).toBeTruthy();
 }
 
-test.describe("J20.12 — o follow-up automático respeita o gate", () => {
+test.describe("J20.12 — automatic follow-up respects the gate", () => {
   test.describe.configure({ timeout: 240_000 });
   test.use({ actionTimeout: 15_000 });
 
@@ -118,44 +116,41 @@ test.describe("J20.12 — o follow-up automático respeita o gate", () => {
     seedBase();
   });
 
-  test("silencioso autorizado → enrola; silencioso NÃO autorizado → não enrola", async ({ page }) => {
+  test("authorized muffler → winds; muffler NOT authorized → does not wind", async ({ page }) => {
     let pointerId = "";
     let agentId = "";
-    let autorizadoId = "";
-    let semAutorizacaoId = "";
+    let authorizedId = "";
+    let withoutAuthorizationId = "";
 
     try {
       await login(page, creds.users.manager!.email);
 
-      pointerId = await publicarFluxoDeSilencio(page);
+      pointerId = await publishFlowOfSilence(page);
       agentId = helper<{ agentId: string }>("publish-agent", pointerId).agentId;
 
-      // (2) Dois contatos silenciosos no MESMO canal com gate — um de cada lado.
       const a = helper<{ contactId: string }>("seed-silent-contact", "1", String(THRESHOLD_MIN));
       const b = helper<{ contactId: string }>("seed-silent-contact", "0", String(THRESHOLD_MIN));
-      autorizadoId = a.contactId;
-      semAutorizacaoId = b.contactId;
+      authorizedId = a.contactId;
+      withoutAuthorizationId = b.contactId;
 
-      // (3) Roda o cron de verdade — a varredura de silêncio decide quem entra.
       for (let i = 0; i < 3; i++) {
-        await rodarCronDeFollowup();
+        await runCronOfFollowup();
         await page.waitForTimeout(800);
       }
 
-      // (4) O autorizado ENTROU; o não autorizado NÃO — mesmo silêncio, mesmo canal.
       await expect
-        .poll(() => helper<{ id: string } | null>("enrollment-for-contact", autorizadoId), {
+        .poll(() => helper<{ id: string } | null>("enrollment-for-contact", authorizedId), {
           timeout: 20_000,
           message: "contato silencioso AUTORIZADO tem de ser enrolado pela varredura",
         })
         .not.toBeNull();
 
       expect(
-        helper<{ id: string } | null>("enrollment-for-contact", semAutorizacaoId),
+        helper<{ id: string } | null>("enrollment-for-contact", withoutAuthorizationId),
         "contato silencioso NÃO autorizado, no canal com gate: a varredura NÃO enrola",
       ).toBeNull();
     } finally {
-      for (const id of [autorizadoId, semAutorizacaoId]) {
+      for (const id of [authorizedId, withoutAuthorizationId]) {
         if (id) {
           try {
             helper("cleanup-contact", id);

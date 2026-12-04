@@ -25,8 +25,8 @@ export const crmListPrivacyRequests: McpToolDefinition<typeof inputShape> = {
   handler: async (input, ctx) => {
     // Este é o dado mais sensível do pacote: um pedido de EXCLUSÃO aberto é o
     // que diz ao modelo "não insista com esta pessoa".
-    const doTurno = ctx.contatoDoTurno;
-    if (doTurno && input.contact_id && input.contact_id !== doTurno) {
+    const ofShift = ctx.contatoDoTurno;
+    if (ofShift && input.contact_id && input.contact_id !== ofShift) {
       return {
         permitido: false,
         motivo: "fora_da_conversa",
@@ -43,22 +43,22 @@ export const crmListPrivacyRequests: McpToolDefinition<typeof inputShape> = {
       .limit(input.limite);
 
     // O contato efetivo vai NO `WHERE`, e não num recorte depois dele:
-    const contatoEfetivo = doTurno ?? input.contact_id;
-    if (contatoEfetivo) q = q.eq("contact_id", contatoEfetivo);
+    const contactEffective = ofShift ?? input.contact_id;
+    if (contactEffective) q = q.eq("contact_id", contactEffective);
 
     const { data, error } = await q;
     if (error) throw new Error(`listar_pedidos_de_privacidade_falhou: ${error.message}`);
 
-    const linhas = data ?? [];
+    const rows = data ?? [];
     // O modelo precisa da CONSEQUÊNCIA, não só do estado: "existe pedido de
     // exclusão aberto" tem que virar "não insista com esta pessoa".
-    const exclusaoAberta = linhas.some(
+    const deletionOpen = rows.some(
       (l) => l.request_type === "redact" && l.status !== "completed" && l.status !== "rejected",
     );
 
     return {
-      pedidos: linhas,
-      ...(exclusaoAberta
+      pedidos: rows,
+      ...(deletionOpen
         ? {
             atencao:
               "there's an open deletion request: don't send campaigns or follow-ups to this contact, and don't ask for new data.",

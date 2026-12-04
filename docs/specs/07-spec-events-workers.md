@@ -1,5 +1,5 @@
 ---
-title: "Spec Técnica 07 — Event Log + Workers + Crons (transversal)"
+title: "Technical Spec 07 — Event Log + Workers + Crons (transversal)"
 parent: 00-prd-master.md
 type: spec
 scope: transversal
@@ -19,37 +19,37 @@ related:
 
 # Spec 07 — Event Log + Workers + Crons (transversal)
 
-> Esta spec define o **bus interno** do DeskcommCRM: como módulos publicam eventos no banco, como workers consomem, quais crons rodam (no serviço `scheduler` do `docker-compose.prod.yml`, na infraestrutura de quem instala), como tratamos retries, dead-letter, idempotência e observabilidade. É **transversal** — todos os outros sub-PRDs (02–06) emitem ou consomem deste bus.
+> This spec defines the **internal bus** of DeskcommCRM: how modules publish events in the database, how workers consume them, which crons run (in the `scheduler` service of `docker-compose.prod.yml`, in the installer's infrastructure), how we handle retries, dead-letter, idempotence and observability. It is **transversal** — all other sub-PRDs (02–06) emit or consume from this bus.
 
 ---
 
-## 1. Visão Geral & Princípios
+## 1. Overview & Principles
 
-### 1.1 Por que existe
+### 1.1 Why does it exist
 
-O sistema é multi-módulo, com side-effects assíncronos pesados:
-- mensagens recebidas precisam disparar IA, sentiment, automações, CRM updates;
-- pedidos pagos precisam atualizar lead, criar tag, registrar venda;
-- requisições LGPD precisam orquestrar export D+7 e redact D+15;
-- webhooks externos precisam de retry com backoff;
-- reindexação RAG ocorre quando produtos mudam.
+The system is multi-module, with heavy asynchronous side-effects:
+- received messages need to trigger AI, sentiment, automations, CRM updates;
+- paid orders need to update lead, create tag, register sale;
+- requests LGPD need to orchestrate export D+7 and redact D+15;
+- external webhooks need retry with backoff;
+- RAG reindexing occurs when products change.
 
-Acoplar tudo em ServerActions síncronas seria frágil: latência alta, falhas em cascata, sem retry, sem auditoria. Acoplar em **triggers que fazem HTTP** é o anti-pattern explicitamente proibido pela `reference-synthesis.md` ("trigger faz HTTP" → bloqueia transação, falha silenciosa, deadlock potencial em alta carga).
+Coupling everything into synchronous ServerActions would be fragile: high latency, cascading failures, no retry, no auditing. Coupling into **triggers that do HTTP** is the anti-pattern explicitly prohibited by `reference-synthesis.md` ("trigger does HTTP" → blocks transaction, silent failure, potential deadlock at high load).
 
-A solução adotada:
+The solution adopted:
 
-> **Triggers e ServerActions só escrevem em `event_log` (transação local). Workers leem `event_log` e fazem o resto fora da transação.**
+> **Triggers and ServerActions only write to `event_log` (local transaction). Workers read `event_log` and do the rest outside of the transaction.**
 
-### 1.2 Princípios canônicos
+### 1.2 Canonical principles
 
-1. **Trigger NUNCA faz HTTP.** Trigger pode: `INSERT INTO event_log`, `UPDATE` outra tabela, `RAISE NOTICE`. Não pode: `pg_net.http_post`, chamar Edge Function, falar com fila externa.
-2. **Event log é o bus interno.** Toda integração assíncrona entre módulos passa pelo `event_log`. Não criamos N tabelas-fila por módulo.
-3. **Naming `{entity}.{action}` snake_case.** Sempre. `lead.stage_changed`, nunca `LeadStageChanged` ou `lead-stage-changed`.
-4. **Idempotência first-class.** Workers podem ser invocados N vezes pro mesmo evento; side-effects devem ser idempotentes.
-5. **Retry com backoff exponencial + DLQ.** Falha transitória ≠ falha permanente. Após N tentativas, vai pra DLQ pra inspeção humana.
-6. **Observability obrigatória.** Cada evento tem `event_id` correlato a `request_id` (audit_log) e `trace_id` (Sentry).
-7. **Workers idempotentes e stateless.** Podem ser killed e restarted a qualquer momento sem perda.
-8. **Pull > Push.** Preferimos pull-loop (`FOR UPDATE SKIP LOCKED`) sobre Realtime pra paths críticos. Realtime é pra UI.
+1. **Trigger NEVER does HTTP.** Trigger can: `INSERT INTO event_log`, `UPDATE` other table, `RAISE NOTICE`. You cannot: `pg_net.http_post`, call Edge Function, talk to external queue.
+2. **Event log is the internal bus.** All asynchronous integration between modules goes through `event_log`. We do not create N queue tables per module.
+3. **Naming `{entity}.{action}` snake_case.** Always. `lead.stage_changed`, never `LeadStageChanged` or `lead-stage-changed`.
+4. **First-class idempotence.** Workers can be invoked N times for the same event; side-effects must be idempotent.
+5. **Retry with exponential backoff + DLQ.** Transient failure ≠ permanent failure. After N attempts, it goes to DLQ for human inspection.
+6. **Observability mandatory.** Each event has `event_id` correlated to `request_id` (audit_log) and `trace_id` (Sentry).
+7. **Idempotent and stateless workers.** Can be killed and restarted at any time without loss.
+8. **Pull > Push.** We prefer pull-loop (`FOR UPDATE SKIP LOCKED`) over Realtime for critical paths. Realtime is for UI.
 
 ### 1.3 Topologia
 
@@ -76,9 +76,9 @@ A solução adotada:
 
 ---
 
-## 2. Schema SQL
+## 2. SQL schema
 
-### 2.1 Tabela `event_log`
+### 2.1 Table `event_log`
 
 ```sql
 create table public.event_log (
@@ -111,15 +111,15 @@ comment on table public.event_log is
   'Bus interno do CRM. Triggers e ServerActions inserem aqui. Workers consomem.';
 ```
 
-**Notas de design:**
-- `consumed_by text[]` em vez de tabela de junção: eventos têm 1–5 consumers tipicamente; array é mais barato em leitura/escrita. Se passar de ~20 consumers por evento, refatorar pra `event_consumption(event_id, worker, consumed_at)`.
-- `status` é redundante a `consumed_by` mas facilita queries de DLQ (`status = 'dead'`).
-- `next_attempt_at` permite agendar retry sem job externo: worker filtra `where next_attempt_at <= now()`.
+**Design Notes:**
+- `consumed_by text[]` instead of join table: events typically have 1–5 consumers; array is cheaper to read/write. If you exceed ~20 consumers per event, refactor to `event_consumption(event_id, worker, consumed_at)`.
+- `status` is redundant to `consumed_by` but facilitates DLQ queries (`status = 'dead'`).
+- `next_attempt_at` allows scheduling retries without an external job: the worker filters `where next_attempt_at <= now()`.
 
-No dreno `lib/event-log/drain.ts`, a elegibilidade (`pending` e prazo ausente ou
-vencido) é revalidada no próprio `UPDATE` que reclama a linha. Filtrar apenas na
-leitura do lote permite que outro dreno reagende o evento e que uma leitura antiga
-ignore esse adiamento. Regressão executável:
+In drain `lib/event-log/drain.ts`, eligibility (`pending` and missing deadline or
+expired) is revalidated in the `UPDATE` that claims the line. Filter only on
+batch reading allows another drain to reschedule the event and an old reading
+ignore this postponement. Executable regression:
 `pnpm test:unit tests/unit/dreno-concorrente-nao-roda-gatilho-em-dobro.test.ts`.
 
 ### 2.2 Indexes
@@ -148,9 +148,9 @@ create index event_log_consumed_by_gin
   on public.event_log using gin (consumed_by);
 ```
 
-### 2.3 Particionamento e retenção
+### 2.3 Partitioning and retention
 
-**Estratégia:** partição **mensal por `created_at`** + retenção quente de **90 dias**.
+**Strategy:** partition **monthly by `created_at`** + hot retention of **90 days**.
 
 ```sql
 -- Tabela mãe partitioned (alternativa: criar desde o início particionada)
@@ -160,7 +160,7 @@ create index event_log_consumed_by_gin
 -- e DELETE da tabela quente. Detalhado em §6.9 (audit-archive-worker, mesmo padrão).
 ```
 
-**Heurística:** se `count(*) from event_log > 10M` ou `pg_total_relation_size > 20GB`, migrar pra `partition by range (created_at)` com partição mensal.
+**Heuristic:** if `count(*) from event_log > 10M` or `pg_total_relation_size > 20GB`, migrate to `partition by range (created_at)` with monthly partition.
 
 ### 2.4 RLS
 
@@ -178,7 +178,7 @@ revoke insert, update, delete on public.event_log from authenticated, anon;
 -- Workers acessam via service_role key (bypass RLS) → ver §4
 ```
 
-**Função canônica de emissão:**
+**Canonical emission function:**
 
 ```sql
 create or replace function public.emit_event(
@@ -217,13 +217,13 @@ end $$;
 
 ---
 
-## 3. Catálogo Canônico de Events
+## 3. Canonical Event Catalog
 
-> **Regras:** todo evento tem `event_type` snake_case `{entity}.{action}`, `entity_kind`, `entity_id` (quando aplicável), `payload` documentado, `schema_version` em metadata. Mudança breaking → `schema_version++` e suporte ao schema antigo por 30 dias.
+> **Rules:** every event has `event_type` snake_case `{entity}.{action}`, `entity_kind`, `entity_id` (when applicable), `payload` documented, `schema_version` in metadata. Breaking change → `schema_version++` and support for the old schema for 30 days.
 
 ### 3.1 `lead.*`
 
-| event_type | payload mínimo | emitido por | consumido por |
+| event_type | minimum payload | issued by | consumed by |
 |---|---|---|---|
 | `lead.created` | `{ name, source, owner_id?, pipeline_id, stage_id }` | ServerAction `createLead` | webhook-dispatch, audit |
 | `lead.updated` | `{ changes: { field: { from, to } } }` | trigger `lead_updated_emit` | webhook-dispatch, audit |
@@ -235,13 +235,13 @@ end $$;
 
 ### 3.2 `lead_activity.*`
 
-| event_type | payload | consumido por |
+| event_type | payload | consumed by |
 |---|---|---|
 | `lead_activity.recorded` | `{ activity_type, lead_id, content_excerpt }` | analytics-aggregator, webhook |
 
 ### 3.3 `contact.*`
 
-| event_type | payload | consumido por |
+| event_type | payload | consumed by |
 |---|---|---|
 | `contact.created` | `{ phone, name?, source }` | rag-indexer (perfil), webhook |
 | `contact.merged` | `{ from_contact_id, into_contact_id, merged_fields }` | rag-indexer, audit, webhook |
@@ -250,7 +250,7 @@ end $$;
 
 ### 3.4 `message.*`
 
-| event_type | payload | consumido por |
+| event_type | payload | consumed by |
 |---|---|---|
 | `message.received` | `{ direction:'in', conversation_id, contact_id, body, media_urls?, waha_message_id }` | ai-response, ai-sentiment, automation, webhook |
 | `message.sent` | `{ direction:'out', conversation_id, contact_id, channel:'whatsapp', body, message_id }` | webhook, analytics |
@@ -260,7 +260,7 @@ end $$;
 
 ### 3.5 `conversation.*`
 
-| event_type | payload | consumido por |
+| event_type | payload | consumed by |
 |---|---|---|
 | `conversation.opened` | `{ conversation_id, contact_id, channel }` | sla-tracker, webhook |
 | `conversation.assigned` | `{ from_user_id?, to_user_id, mode:'manual'\|'round_robin' }` | notification, webhook |
@@ -269,7 +269,7 @@ end $$;
 
 ### 3.6 `ai.*`
 
-| event_type | payload | consumido por |
+| event_type | payload | consumed by |
 |---|---|---|
 | `ai.responded` | `{ conversation_id, message_id, model, tokens_in, tokens_out, cost_cents, latency_ms }` | budget-tracker, analytics |
 | `ai.handoff_triggered` | `{ conversation_id, reason, from:'bot', to_user_id? }` | notification, audit, webhook |
@@ -279,7 +279,7 @@ end $$;
 
 ### 3.7 `nuvemshop.*`
 
-| event_type | payload | consumido por |
+| event_type | payload | consumed by |
 |---|---|---|
 | `nuvemshop.order_created` | `{ order_id, ns_order_id, contact_id?, total_cents }` | crm-sync, webhook |
 | `nuvemshop.order_paid` | `{ order_id, paid_at, amount_cents }` | crm-sync (lead.won?), automation, webhook |
@@ -291,18 +291,18 @@ end $$;
 
 ### 3.8 `lgpd.*`
 
-| event_type | payload | consumido por |
+| event_type | payload | consumed by |
 |---|---|---|
 | `lgpd.consent_changed` | `{ contact_id, consent_type, granted, source }` | webhook, audit |
-| `lgpd.data_request_received` | `{ request_id, request_type:'access'\|'redact', contact_id, channel }` | lgpd-export ou lgpd-redact, audit |
-| `lgpd.export_generated` | `{ request_id, export_url_signed, expires_at }` | notification (envia ao titular), webhook |
+| `lgpd.data_request_received` | `{ request_id, request_type:'access'\|'redact', contact_id, channel }` | lgpd-export or lgpd-redact, audit |
+| `lgpd.export_generated` | `{ request_id, export_url_signed, expires_at }` | notification (sends to owner), webhook |
 | `lgpd.redact_applied` | `{ request_id, contact_id, scope:'crm_only'\|'crm_and_nuvemshop' }` | webhook, audit |
 
 ### 3.9 `system.*`
 
-Eventos infra/runtime, sem entity_id obrigatório.
+Infra/runtime events, without entity_id mandatory.
 
-| event_type | payload | consumido por |
+| event_type | payload | consumed by |
 |---|---|---|
 | `system.contact_blocked_by_stop` | `{ contact_id, keyword:'STOP'\|'SAIR' }` | send-blocker (cache invalidate), audit |
 | `system.send_blocked` | `{ contact_id, reason, attempted_message_id? }` | analytics, alert |
@@ -310,7 +310,7 @@ Eventos infra/runtime, sem entity_id obrigatório.
 
 ### 3.10 `webhook.*`
 
-| event_type | payload | consumido por |
+| event_type | payload | consumed by |
 |---|---|---|
 | `webhook.delivery_failed` | `{ subscription_id, event_id, attempt, error, status_code? }` | webhook-dispatch (retry), alert |
 | `webhook.subscription_disabled` | `{ subscription_id, reason:'10_consecutive_failures', last_error }` | notification (admin), audit |
@@ -319,11 +319,11 @@ Eventos infra/runtime, sem entity_id obrigatório.
 
 ## 4. Worker Patterns
 
-Três padrões; usar o certo pro caso certo.
+Three patterns; use the right one for the right case.
 
-### 4.1 Pull-loop com `FOR UPDATE SKIP LOCKED` (PADRÃO)
+### 4.1 Pull-loop with `FOR UPDATE SKIP LOCKED` (DEFAULT)
 
-**Quando usar:** todo worker crítico (mensagens, IA, webhooks, LGPD). É o default.
+**When to use:** all critical workers (messages, AI, webhooks, LGPD). It's the default.
 
 ```typescript
 // workers/lib/pull-loop.ts
@@ -400,11 +400,11 @@ begin
 end $$;
 ```
 
-**RPCs `ack_event` e `nack_event`:** atualizam `consumed_by`, `status`, computam `next_attempt_at` com backoff (§8).
+**RPCs `ack_event` and `nack_event`:** update `consumed_by`, `status`, calculate `next_attempt_at` with backoff (§8).
 
 ### 4.2 Realtime consumer (Supabase Realtime)
 
-**Quando usar:** apenas pra **UI** (live updates de pipeline, conversa, dashboard). NUNCA pra side-effect crítico.
+**When to use:** only for **UI** (live updates of pipeline, conversation, dashboard). NEVER for critical side-effect.
 
 ```typescript
 // app/(authenticated)/inbox/realtime.ts (client)
@@ -416,11 +416,11 @@ const channel = sb.channel('inbox')
   .subscribe();
 ```
 
-**Por quê não pra crítico:** Realtime não tem ack, não tem retry, não garante delivery em reconnect. UI pode revalidar via React Query; worker crítico não pode "perder" evento.
+**Why not for critics:** Realtime has no ack, no retry, no guarantee of delivery in reconnect. UI can revalidate via React Query; critical worker cannot "miss" event.
 
 ### 4.3 LISTEN/NOTIFY
 
-**Quando usar:** raro. Casos onde queremos **wakeup imediato** de um worker já rodando, sem esperar próximo poll. Útil pra latência sub-segundo em volume baixo.
+**When to use:** rare. Cases where we want **immediate wakeup** of a worker already running, without waiting for the next poll. Useful for sub-second latency at low volume.
 
 ```sql
 -- Trigger emite NOTIFY após INSERT em event_log de tipos high-priority
@@ -437,37 +437,37 @@ create trigger event_log_notify_high_priority
   for each row execute function notify_high_priority_event();
 ```
 
-Worker faz `LISTEN event_log_high_priority` e usa o NOTIFY como **hint de wakeup**, mas ainda precisa do pull-loop como fallback (NOTIFY não é durável).
+Worker does `LISTEN event_log_high_priority` and uses NOTIFY as **wakeup hint**, but still needs pull-loop as fallback (NOTIFY is not durable).
 
-### 4.4 Decisão
+### 4.4 Decision
 
-| Cenário | Padrão recomendado |
+| Scenario | Recommended pattern |
 |---|---|
 | Send WhatsApp, AI bot, webhooks out, LGPD cascade, NS sync | **Pull-loop** |
-| UI: inbox live, pipeline kanban live, dashboard | **Realtime** |
-| Latência sub-segundo crítica em baixa frequência | **LISTEN/NOTIFY como wakeup** + pull-loop |
-| Anything que precisa retry | **Pull-loop** (Realtime não retry) |
+| UI: inbox live, kanban pipeline live, dashboard | **Realtime** |
+| Critical sub-second latency at low frequency | **LISTEN/NOTIFY as wakeup** + pull-loop |
+| Anything that needs retry | **Pull-loop** (Realtime not retry) |
 
 ---
 
-## 5. Fila / Queue Choice
+## 5. Queue / Queue Choice
 
 ### 5.1 Trade-off
 
-| Opção | Prós | Contras |
+| Option | Pros | Cons |
 |---|---|---|
-| **Inngest** | DX excelente, observability built-in, step-functions | SaaS pago, vendor-lock-in, overhead pra MVP |
+| **Inngest** | Excellent DX, built-in observability, step-functions | Paid SaaS, vendor lock-in, overhead for MVP |
 | **Trigger.dev v3** | Self-hostable, durable, rich SDK | Infra extra (workers Node 24/7), custo |
-| **pg_boss** | Postgres-only, zero infra extra, transações ACID com app data, gratuito | Throughput limitado (~10k jobs/s), sem step-functions nativos |
-| **BullMQ + Redis** | Throughput alto, ecosystem maduro | Redis extra, fora da transação Postgres |
+| **pg_boss** | Postgres-only, zero extra infra, ACID transactions with app data, free | Limited throughput (~10k jobs/s), without native step-functions |
+| **BullMQ + Redis** | High throughput, mature ecosystem | Redis extra, outside the transaction Postgres |
 
-### 5.2 Recomendação
+### 5.2 Recommendation
 
-> **MVP → pg_boss.** Usa o Postgres que já temos, transação atomic com `event_log` (emit + enqueue na mesma TX), zero infra extra, retry/DLQ built-in. Migrate pra Inngest se: (a) volume > 100k jobs/dia consistente, ou (b) precisamos de step-functions complexas (saga patterns), ou (c) timer-jobs com cron preciso > 1min.
+> **MVP → pg_boss.** Uses the Postgres we already have, atomic transaction with `event_log` (emit + enqueue in the same TX), zero extra infra, built-in retry/DLQ. Migrate to Inngest if: (a) volume > 100k jobs/day consistently, or (b) we need complex step-functions (saga patterns), or (c) timer-jobs with precise cron > 1min.
 
 ### 5.3 Schema pg_boss
 
-`pg_boss` cria seu próprio schema (`pgboss`) com tabelas `job`, `archive`, `schedule`, `version`. Init via:
+`pg_boss` creates its own schema (`pgboss`) with tables `job`, `archive`, `schedule`, `version`. Init via:
 
 ```typescript
 // workers/lib/queue.ts
@@ -481,127 +481,127 @@ export const boss = new PgBoss({
 await boss.start();
 ```
 
-**Quando pg_boss vs event_log puro:**
-- **event_log:** bus pub/sub interno, fan-out pra múltiplos consumers, audit trail.
-- **pg_boss:** filas específicas com retry/scheduled (`boss.schedule`, `boss.send`). Útil pra "executa essa função X exatamente uma vez", "retry 3x com backoff 30s".
+**When to use pg_boss vs pure event_log:**
+- **event_log:** internal pub/sub bus, fan-out for multiple consumers, audit trail.
+- **pg_boss:** specific queues with retry/scheduled (`boss.schedule`, `boss.send`). Useful for "execute this function X exactly once", "retry 3x with backoff 30s".
 
-**Padrão híbrido (recomendado):** workers leem `event_log` e, quando precisam executar trabalho retry-aware, enfileiram em `pg_boss`. Ex: `whatsapp-send-worker` lê `message.queued`, enfileira `boss.send('whatsapp-send', payload)`.
+**Hybrid pattern (recommended):** workers read `event_log` and, when they need to perform retry-aware work, queue at `pg_boss`. Ex: `whatsapp-send-worker` reads `message.queued`, enqueues `boss.send('whatsapp-send', payload)`.
 
 ---
 
 ## 6. Worker Implementations
 
-> Padrão: cada worker = arquivo TS em `workers/`, e o cabeçalho do arquivo diz por qual caminho ele roda.
-> O `workers/agent-worker/main.ts` é o entrypoint do serviço `worker` do `docker-compose.prod.yml`
-> (é o `CMD` do `Dockerfile.worker`). Os `workers/*.handler.ts` são consumidores de `event_log`:
-> registrados em `lib/event-log/register-handlers.ts` e drenados por dois processos em paralelo — o
-> laço do próprio `worker` (`lib/event-log/drain-loop.ts`) e o cron `app/api/v1/cron/event-log-drain`,
-> no processo do `app`. Há ainda worker com rota de cron dedicada — `workers/storage-cleanup-worker.ts`
-> é drenado por `app/api/v1/cron/storage-redaction`. As imagens são publicadas pelo CI e os contêineres sobem na infraestrutura de
+> Default: each worker = TS file at `workers/`, and the file header says which path it runs on.
+> `workers/agent-worker/main.ts` is the entrypoint of the `worker` service of `docker-compose.prod.yml`
+> (is the `CMD` of `Dockerfile.worker`). The `workers/*.handler.ts` are consumers of `event_log`:
+> registered to `lib/event-log/register-handlers.ts` and drained by two processes in parallel — the
+> own loop `worker` (`lib/event-log/drain-loop.ts`) and the cron `app/api/v1/cron/event-log-drain`,
+> in the `app` process. There is also a worker with a dedicated cron route — `workers/storage-cleanup-worker.ts`
+> is drained by `app/api/v1/cron/storage-redaction`. Images are published by CI and containers go up in the infrastructure
 > quem instala; ver [`docs/doctrine/packaging.md`](../doctrine/packaging.md).
 
 ### 6.1 `whatsapp-send-worker`
 
-- **Consome:** `message.queued` (emitido por ServerAction `sendMessage`).
-- **Faz:** chama `POST /api/sendText` da WAHA, atualiza `messages.status='sent'|'failed'`, emite `message.sent` ou `message.failed`.
-- **Retry:** 8 tentativas com backoff (§8). Após DLQ, alerta admin.
-- **Idempotência:** chave = `messages.id` (unique). Se WAHA retornou 200 mas worker crashou antes de marcar `sent`, próxima tentativa detecta `messages.waha_message_id IS NOT NULL` e skip-faz só o emit.
+- **Consumes:** `message.queued` (emitted by ServerAction `sendMessage`).
+- **Does:** calls WAHA's `POST /api/sendText`, updates `messages.status='sent'|'failed'`, emits `message.sent` or `message.failed`.
+- **Retry:** 8 attempts with backoff (§8). After DLQ, admin alert.
+- **Idempotence:** key = `messages.id` (unique). If WAHA returned 200 but worker crashed before marking `sent`, next attempt detects `messages.waha_message_id IS NOT NULL` and skip-only emits it.
 
 ### 6.2 `ai-response-worker`
 
-- **Consome:** `message.received` onde `conversation.bot_active = true`.
-- **Faz:** chama bot pipeline (RAG + LLM), gera resposta, emite `message.queued` (out) e `ai.responded`. Checa budget antes (`ai.budget_throttled` → skip).
-- **Idempotência:** se já existe `message` com `metadata->>'reply_to' = event.payload.message_id`, skip.
+- **Consumes:** `message.received` where `conversation.bot_active = true`.
+- **Does:** calls pipeline bot (RAG + LLM), generates response, issues `message.queued` (out) and `ai.responded`. Check budget first (`ai.budget_throttled` → skip).
+- **Idempotence:** if `message` already exists with `metadata->>'reply_to' = event.payload.message_id`, skip.
 
 ### 6.3 `ai-sentiment-worker`
 
-- **Consome:** `message.received` (in).
-- **Faz:** classifica sentiment (modelo barato: Haiku/local). Se `angry|frustrated`, emite `ai.sentiment_alert`. Persiste em `messages.sentiment`.
-- **Idempotência:** `messages.sentiment IS NOT NULL` → skip.
-- **Não-crítico:** falha não-fatal, registra `last_error` mas não bloqueia outros workers.
+- **Consumes:** `message.received` (in).
+- **Does:** classifies sentiment (inexpensive model: Haiku/local). If `angry|frustrated`, emits `ai.sentiment_alert`. Persists in `messages.sentiment`.
+- **Idempotence:** `messages.sentiment IS NOT NULL` → skip.
+- **Non-critical:** non-fatal failure, logs `last_error` but does not block other workers.
 
 ### 6.4 `nuvemshop-sync-worker`
 
-- **Consome:** `nuvemshop.product_synced`, `nuvemshop.order_*`, e job manual `nuvemshop.full_resync` (via pg_boss).
-- **Faz:** sync inicial (paginated GET de produtos/clientes/pedidos) + sync incremental por webhook NS.
-- **Idempotência:** upsert por `ns_id`.
+- **Consumes:** `nuvemshop.product_synced`, `nuvemshop.order_*`, and manual job `nuvemshop.full_resync` (via pg_boss).
+- **Does:** initial sync (paginated GET of products/customers/orders) + incremental sync via NS webhook.
+- **Idempotence:** upsert by `ns_id`.
 - **Rate limit:** respeita NS API (300 req/min). Usa `bottleneck` ou similar.
 
 ### 6.5 `lgpd-export-worker`
 
-- **Consome:** `lgpd.data_request_received` com `request_type='access'`, **agendado D+7** (via `next_attempt_at = created_at + interval '7 days'`).
-- **Faz:** roda pipeline de export (bundle JSON + media URLs assinados), upload em Supabase Storage com signed URL 30d, emite `lgpd.export_generated`.
-- **Idempotência:** `lgpd_requests.export_url IS NOT NULL` → skip.
+- **Consumes:** `lgpd.data_request_received` with `request_type='access'`, **scheduled for D+7** (via `next_attempt_at = created_at + interval '7 days'`).
+- **Does:** runs export pipeline (signed JSON bundle + media URLs), uploads to Supabase Storage with signed URL 30d, outputs `lgpd.export_generated`.
+- **Idempotence:** `lgpd_requests.export_url IS NOT NULL` → skip.
 
 ### 6.6 `lgpd-redact-worker`
 
-- **Consome:** `lgpd.data_request_received` com `request_type='redact'`, **agendado D+15**.
-- **Faz:** cascade de anonimização (CRM contact_id → null, mensagens → mantém com PII removido, ordens → mantém financeiro mas anonimiza identificação). Se Nuvemshop integrado, propaga via API NS. Emite `lgpd.redact_applied` + `contact.anonymized`.
-- **Idempotência:** `contacts.anonymized_at IS NOT NULL` → skip.
-- **Crítico:** falha aqui é compliance issue → vai pra DLQ depois de 3 tentativas (não 8) e alerta DPO.
+- **Consumes:** `lgpd.data_request_received` with `request_type='redact'`, **scheduled for D+15**.
+- **Does:** anonymization cascade (CRM contact_id → null, messages → keeps with PII removed, orders → keeps financial but anonymizes identification). If Nuvemshop integrated, propagates via NS API. Outputs `lgpd.redact_applied` + `contact.anonymized`.
+- **Idempotence:** `contacts.anonymized_at IS NOT NULL` → skip.
+- **Critical:** failure here is compliance issue → goes to DLQ after 3 attempts (not 8) and alerts DPO.
 
 ### 6.7 `webhook-dispatch-worker`
 
-- **Consome:** **todos** eventos cuja org tem `webhook_subscriptions` configuradas pra esse `event_type`.
-- **Faz:** POST com HMAC SHA-256 signature, header `X-Deskcomm-Signature`, timeout 10s. Sucesso = 2xx.
-- **Retry:** backoff (§8). Após 8 falhas → DLQ. Após **10 falhas consecutivas** numa subscription → `webhook.subscription_disabled` + desabilita `webhook_subscriptions.enabled = false`.
-- **Idempotência:** header `X-Deskcomm-Idempotency-Key = event.id`.
+- **Consumes:** **all** events whose org has `webhook_subscriptions` configured for this `event_type`.
+- **Does:** POST with an HMAC SHA-256 signature, `X-Deskcomm-Signature` header, 10s timeout. Success = 2xx.
+- **Retry:** backoff (§8). After 8 failures → DLQ. After **10 consecutive failures** in a subscription → `webhook.subscription_disabled` + disables `webhook_subscriptions.enabled = false`.
+- **Idempotency:** header `X-Deskcomm-Idempotency-Key = event.id`.
 
-> **Estado real (#1529).** Não existe `webhook-dispatch-worker` nem o header
-> `X-Deskcomm-Idempotency-Key`. O envio é a ação `call_webhook` das automações
-> (`lib/automation/actions/call-webhook.ts`), e a chave de deduplicação é o
-> `X-Webhook-Delivery` — estável entre retentativas e no Reenviar —, ao lado de
+> **Actual state (#1529).** Neither `webhook-dispatch-worker` nor header exists
+> `X-Deskcomm-Idempotency-Key`. Sending is the `call_webhook` action of automations
+> (`lib/automation/actions/call-webhook.ts`), and the deduplication key is the
+> `X-Webhook-Delivery` — stable between retries and on Resend —, alongside
 > `X-Webhook-Attempt`, `X-Webhook-Timestamp` e `X-Webhook-Signature`. O
-> contrato para quem recebe está em
+> contract for the recipient is in
 > [`docs/integracao/webhooks-de-saida.md`](../integracao/webhooks-de-saida.md).
 
 ### 6.8 `rag-indexer-worker`
 
-- **Consome:** `nuvemshop.product_synced`, `contact.created/merged`, `lead.created/updated`, eventos KB-edit.
-- **Faz:** chunking + embedding + upsert em `pgvector`. Background, não-crítico.
-- **Idempotência:** chunk_id determinístico (hash do conteúdo).
+- **Consumes:** `nuvemshop.product_synced`, `contact.created/merged`, `lead.created/updated`, KB-edit events.
+- **Does:** chunking + embedding + upsert in `pgvector`. Background, non-critical.
+- **Idempotence:** chunk_id deterministic (content hash).
 
 ### 6.9 `audit-archive-worker`
 
-- **Roda:** diário (cron).
-- **Faz:** move `audit_log` e `event_log` rows com `created_at < now() - interval '90 days'` pra Supabase Storage (NDJSON gzip), depois `DELETE` da tabela quente.
-- **Idempotência:** chunks por dia (`audit-2026-01-15.ndjson.gz`); se arquivo já existe, skip pra esse dia.
+- **Wheel:** journal (cron).
+- **Does:** move `audit_log` and `event_log` rows with `created_at < now() - interval '90 days'` to Supabase Storage (NDJSON gzip), then `DELETE` of the hot table.
+- **Idempotence:** chunks per day (`audit-2026-01-15.ndjson.gz`); If the file already exists, skip it to that day.
 
 ---
 
 ## 7. Crons
 
-A lista vigente não mora neste documento: ela vive em `docker/scheduler/entrypoint.sh` — o crontab do serviço `scheduler` do compose, que é quem bate as rotas no self-host e é a única lista de agendamento sob gate. `tests/unit/cron-routes-scheduled.test.ts` confere essa lista contra o diretório `app/api/v1/cron/` nas duas direções: reprova rota de cron sem agendamento e agendamento apontando para rota que não existe. Para ver a de hoje:
+The current list does not live in this document: it lives in `docker/scheduler/entrypoint.sh` — the crontab of the compose service `scheduler`, which is the one that handles the routes in the self-host and is the only scheduling list under gate. `tests/unit/cron-routes-scheduled.test.ts` checks this list against the `app/api/v1/cron/` directory in both directions: disapproves cron route without scheduling and scheduling pointing to route that does not exist. To see today's:
 
 ```bash
 grep -oE 'api/v1/cron/[a-z0-9-]+' docker/scheduler/entrypoint.sh | sort -u
 ```
 
-O que esse comando devolve são os crons em vigor. **As subseções abaixo são planejamento, e nem toda
-rota nomeada nelas existe** — confira cada nome contra `ls app/api/v1/cron`. Toda rota de cron aceita `Authorization: Bearer <segredo>`, conferido contra `INTERNAL_CRON_SECRET` e `INTERNAL_SECRET`; parte delas usa o helper `autorizaCron()` (`lib/auth/cron-auth.ts`), que também aceita `x-cron-secret` — para ver quais, `grep -rl autorizaCron app/api/v1/cron/`.
+What this command returns are the current crons. **The subsections below are planning, and not all
+route named in them exists** — check each name against `ls app/api/v1/cron`. Every cron route accepts `Authorization: Bearer <segredo>`, checked against `INTERNAL_CRON_SECRET` and `INTERNAL_SECRET`; some of them use the helper `autorizaCron()` (`lib/auth/cron-auth.ts`), which also accepts `x-cron-secret` — to see which ones, `grep -rl autorizaCron app/api/v1/cron/`.
 
-> Nota: o `crond` do scheduler roda em **UTC** (`TZ=UTC` no `Dockerfile.scheduler`). `0 3 * * *` ≈ 00:00 BRT (UTC-3).
+> Note: the scheduler's `crond` runs in **UTC** (`TZ=UTC` in `Dockerfile.scheduler`). `0 3 * * *` ≈ 00:00 BRT (UTC-3).
 
 ### 7.1 `sync-sessions` (1min)
-Verifica WAHA sessions ativas vs `whatsapp_sessions` no DB, sincroniza status (`WORKING`, `STOPPED`, `FAILED`), emite `system.session_changed` quando status diverge.
+Checks active WAHA sessions against `whatsapp_sessions` in the DB, synchronizes status (`WORKING`, `STOPPED`, `FAILED`), emits `system.session_changed` when status differs.
 
 ### 7.2 `recover-stuck-messages` (1min)
-Procura `messages.status='sending'` com `created_at < now() - interval '2 minutes'`. Reprocessa (re-enqueue em `whatsapp-send-worker` ou marca `failed` se attempts esgotados).
+Looks for `messages.status='sending'` with `created_at < now() - interval '2 minutes'`. Reprocesses (re-enqueues in `whatsapp-send-worker` or marks `failed` if attempts are exhausted).
 
 ### 7.3 `process-pending-webhooks` (1min)
-Wakeup pro `webhook-dispatch-worker` (caso ele esteja idle). Também processa webhooks `next_attempt_at <= now()`.
+Wakeup for `webhook-dispatch-worker` (if it is idle). Also processes `next_attempt_at <= now()` webhooks.
 
 ### 7.4 `prune-old-media` (daily)
-Remove anexos de mensagens > 365d (configurável por org), limpa Supabase Storage, atualiza referências.
+Removes message attachments > 365d (configurable per org), cleans Supabase Storage, updates references.
 
 ### 7.5 `oauth-refresh-tokens` (hourly)
-Refresh proativo de tokens Nuvemshop / outras integrações OAuth que expiram em <24h. Falha emite alert.
+Proactive refresh of Nuvemshop tokens / other OAuth integrations that expire in <24h. Failure issues alert.
 
 ### 7.6 `daily-budget-reset` (00:00 BRT)
-Reseta `ai_budget_daily` por org. Emite snapshot de uso do dia anterior pra analytics.
+Reset `ai_budget_daily` by org. Issues snapshot of the previous day's usage for analytics.
 
 ### 7.7 `health-check-integrations` (15min)
-Ping nas dependências críticas: WAHA `/api/sessions`, Nuvemshop `/v1/{store}/store`, LLM provider. Falhas registradas em `integration_health` e alertam após 2 falhas consecutivas.
+Ping on critical dependencies: WAHA `/api/sessions`, Nuvemshop `/v1/{store}/store`, LLM provider. Faults registered at `integration_health` and alert after 2 consecutive faults.
 
 ---
 
@@ -655,9 +655,9 @@ end $$;
 
 ### 8.2 Max attempts → DLQ
 
-Default 8 (`status='dead'`). Workers críticos como `lgpd-redact-worker` reduzem pra 3 (compliance preferes alert humano sobre retry cego).
+Default 8 (`status='dead'`). Critical workers like `lgpd-redact-worker` reduce to 3 (compliance prefers human alert over blind retry).
 
-### 8.3 Auto-disable webhook após 10 falhas consecutivas
+### 8.3 Auto-disable webhook after 10 consecutive failures
 
 ```sql
 -- Em webhook_subscriptions:
@@ -672,24 +672,24 @@ update webhook_subscriptions
 -- + emit webhook.subscription_disabled
 ```
 
-### 8.4 UI admin pra reprocessar
+### 8.4 Admin UI for reprocessing
 
-Tela `/admin/dlq`:
-- Lista eventos `status='dead'` filtrados por `event_type`, `entity_kind`, período.
-- Botão "Reprocessar" → `update event_log set status='pending', attempts=0, next_attempt_at=now(), last_error=null, consumed_by = consumed_by - $worker where id = $1`.
-- Botão "Descartar" → `delete from event_log where id = $1` (soft? por ora hard delete + audit).
+Screen `/admin/dlq`:
+- Lists `status='dead'` events filtered by `event_type`, `entity_kind`, period.
+- "Reprocess" button → `update event_log set status='pending', attempts=0, next_attempt_at=now(), last_error=null, consumed_by = consumed_by - $worker where id = $1`.
+- "Discard" button → `delete from event_log where id = $1` (soft? for now hard delete + audit).
 
 ---
 
-## 9. Idempotência
+## 9. Idempotence
 
 ### 9.1 Event ID + `consumed_by`
 
-Cada evento tem `id uuid` único. Worker checa `not ($worker = any(consumed_by))` no `claim_events`. Garante que worker X não processa duas vezes o mesmo evento (mesmo se invocado em paralelo).
+Each event has a unique `id uuid`. Worker checks `not ($worker = any(consumed_by))` on `claim_events`. Guarantees that worker X does not process the same event twice (even if invoked in parallel).
 
-### 9.2 Worker checa antes
+### 9.2 Worker checks first
 
-Antes de fazer side-effect, worker re-valida estado via `select ... for update`. Ex: `whatsapp-send-worker` antes de chamar WAHA:
+Before doing side-effect, worker re-validates state via `select ... for update`. Ex: `whatsapp-send-worker` before calling WAHA:
 
 ```typescript
 const { data: msg } = await sb.from('messages').select('id, status, waha_message_id')
@@ -700,26 +700,26 @@ if (msg.status === 'sent' || msg.waha_message_id) {
 }
 ```
 
-### 9.3 Idempotência em side-effects
+### 9.3 Idempotence in side-effects
 
 - **DB:** `unique constraint` em `(messages.organization_id, waha_message_id)`, `(orders.organization_id, ns_order_id)`.
 - **HTTP outbound (webhooks):** header `X-Deskcomm-Idempotency-Key = event_id`.
-  > **Estado real (#1529):** a chave é o `X-Webhook-Delivery` (uuid v5 de
-  > evento + regra + posição da ação + lista de ações da regra), não o
-  > `event_id` — ver §6.7 e
+  > **Actual state (#1529):** the key is `X-Webhook-Delivery` (uuid v5 of
+  > event + rule + action position + rule action list), not the
+  > `event_id` — see §6.7 and
   > [`docs/integracao/webhooks-de-saida.md`](../integracao/webhooks-de-saida.md).
-- **WAHA send:** WAHA aceita `idempotency_key` em `sendText` (se não, usar `clientMessageId`).
+- **WAHA send:** WAHA accepts `idempotency_key` in `sendText` (if not, use `clientMessageId`).
 - **Embeddings:** chunk_id = `sha256(content + version)`; upsert idempotente.
 
 ---
 
 ## 10. Observability
 
-### 10.1 Métricas custom
+### 10.1 Custom metrics
 
 Exportar via OpenTelemetry → Sentry / Vercel Observability:
 
-| Métrica | Tipo | Labels | Alerta |
+| Metric | Type | Labels | Alert |
 |---|---|---|---|
 | `event_log.emitted` | counter | `event_type`, `org_id` | — |
 | `event_log.consumed` | counter | `event_type`, `worker` | — |
@@ -741,7 +741,7 @@ select event_type,
 
 ### 10.2 Sentry breadcrumbs
 
-Cada worker, ao processar evento:
+Each worker, when processing event:
 
 ```typescript
 Sentry.addBreadcrumb({
@@ -767,31 +767,31 @@ select 'event' as src, * from event_log where metadata->>'request_id' = $1
 order by created_at;
 ```
 
-`trace_id` (Sentry) também propagado em metadata.
+`trace_id` (Sentry) also propagated in metadata.
 
 ---
 
-## 11. Plano de Validação
+## 11. Validation Plan
 
-### 11.1 Testes unitários
+### 11.1 Unit tests
 
-- `emit_event` valida org_id obrigatório.
-- `emit_event` rejeita `event_type` fora do regex.
-- `nextAttemptAt(n)` retorna intervalo correto para n=1..10.
-- Workers handlers idempotentes: chamar 2x com mesmo event → 1 side-effect.
+- `emit_event` validates org_id required.
+- `emit_event` rejects `event_type` outside the regex.
+- `nextAttemptAt(n)` returns correct range for n=1..10.
+- Workers idempotent handlers: call 2x with the same event → 1 side-effect.
 
-### 11.2 Testes de integração
+### 11.2 Integration tests
 
-- Inserir 1000 eventos `message.received`, rodar 3 workers em paralelo, garantir cada evento processado por cada worker exatamente 1x (`consumed_by` consistente, sem duplicação de side-effects).
-- Forçar erro em handler → verificar backoff e DLQ após 8 attempts.
+- Insert 1000 events `message.received`, run 3 workers in parallel, guarantee each event processed by each worker exactly 1x (`consumed_by` consistent, without duplication of side-effects).
+- Force error in handler → check backoff and DLQ after 8 attempts.
 - Webhook 10 falhas consecutivas → verificar `webhook_subscriptions.enabled = false`.
 
-### 11.3 Testes de carga
+### 11.3 Load Tests
 
-- 10k eventos/min sustained por 10min: verificar lag < 30s, sem perda.
-- Kill worker mid-processing: verificar evento volta pra `pending` (via `status='processing'` + timeout reaper) ou é re-claimed.
+- 10k events/min sustained for 10min: verify lag < 30s, no loss.
+- Kill worker mid-processing: check event returns to `pending` (via `status='processing'` + timeout reaper) or is re-claimed.
 
-### 11.4 Reaper de processing órfão
+### 11.4 Orphan processing reaper
 
 ```sql
 -- Cron auxiliar: marca como pending eventos 'processing' há > 5min (worker crashou)
@@ -803,9 +803,9 @@ update event_log
 
 ### 11.5 Chaos checks
 
-- Drop conexão Postgres mid-claim → worker recupera no próximo loop.
-- Latência WAHA 30s → backoff escala corretamente.
-- pg_boss schema corrompido → boot do worker falha loud, alert.
+- Drop connection Postgres mid-claim → worker recovers in next loop.
+- Latency WAHA 30s → backoff scales correctly.
+- pg_boss schema corrupt → worker boot fails loud, alert.
 
 ---
 
@@ -814,38 +814,38 @@ update event_log
 Ordem recomendada (sob `supabase/migrations/`):
 
 1. `2026XX01_event_log_table.sql` — tabela, constraint, comments.
-2. `2026XX02_event_log_indexes.sql` — todos os 5 indexes.
-3. `2026XX03_event_log_rls.sql` — políticas + revokes.
+2. `2026XX02_event_log_indexes.sql` — all 5 indexes.
+3. `2026XX03_event_log_rls.sql` — policies + revokes.
 4. `2026XX04_emit_event_function.sql` — RPC `emit_event`.
 5. `2026XX05_claim_ack_nack_functions.sql` — RPCs `claim_events`, `ack_event`, `nack_event`.
-6. `2026XX06_event_log_notify_trigger.sql` — LISTEN/NOTIFY pra high-priority.
-7. `2026XX07_pgboss_schema.sql` — `create schema pgboss;` + grants (pg_boss cria tabelas no init runtime).
+6. `2026XX06_event_log_notify_trigger.sql` — LISTEN/NOTIFY for high priority.
+7. `2026XX07_pgboss_schema.sql` — `create schema pgboss;` + grants (pg_boss creates tables in init runtime).
 8. `2026XX08_event_archive_storage_bucket.sql` — bucket Storage `event-archive` private.
 9. `2026XX09_webhook_subscriptions_columns.sql` — `consecutive_failures`, `enabled`.
-10. `2026XX10_event_log_reaper_cron.sql` — `pg_cron` (se disponível) ou rota de cron equivalente.
+10. `2026XX10_event_log_reaper_cron.sql` — `pg_cron` (if available) or equivalent cron route.
 
-Cada migration tem **rollback** (`down.sql`) testado em branch Supabase antes de merge.
+Each migration is **rollback** (`down.sql`) tested on branch Supabase before merging.
 
 ---
 
-## Apêndice A — Convenções rápidas
+## Appendix A — Quick Conventions
 
 - **Event_type:** `lower_snake.lower_snake`. Regex: `^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$`.
-- **Schema versioning:** `metadata.schema_version` (semver). Mudança breaking = bump major.
+- **Schema versioning:** `metadata.schema_version` (semver). Change breaking = bump major.
 - **Worker name:** kebab-case sufixado `-worker`. Ex: `whatsapp-send-worker`.
 - **Cron path:** `/api/cron/{kebab-name}`.
 - **DLQ inspection:** `select * from event_log where status='dead' order by created_at desc limit 50;`.
-- **Reprocessar único:** `update event_log set status='pending', attempts=0, next_attempt_at=now(), last_error=null, consumed_by='{}' where id=$1;`.
+- **Reprocess single:** `update event_log set status='pending', attempts=0, next_attempt_at=now(), last_error=null, consumed_by='{}' where id=$1;`.
 
-## Apêndice B — Anti-patterns proibidos
+## Appendix B — Prohibited anti-patterns
 
 1. ❌ Trigger SQL chamando `pg_net.http_post`.
-2. ❌ ServerAction fazendo side-effect HTTP síncrono crítico (sem fila/event).
-3. ❌ Worker processando sem checar `consumed_by`.
-4. ❌ Retry sem backoff (DDoS no upstream).
-5. ❌ DLQ sem alerta humano.
-6. ❌ Realtime como bus crítico (não retry, não durável).
-7. ❌ Webhook outbound sem HMAC + idempotency-key.
+2. ❌ ServerAction doing critical synchronous HTTP side-effect (no queue/event).
+3. ❌ Worker processing without checking `consumed_by`.
+4. ❌ Retry without backoff (upstream DDoS).
+5. ❌ DLQ without human alert.
+6. ❌ Realtime as critical bus (not retry, not durable).
+7. ❌ Outbound webhook without HMAC + idempotency-key.
 8. ❌ Event_type CamelCase ou kebab.
-9. ❌ Worker que silencia erro com `try { ... } catch { /* ignore */ }`.
-10. ❌ Mudar payload de event existente sem bump `schema_version`.
+9. ❌ Worker that silences error with `try { ... } catch { /* ignore */ }`.
+10. ❌ Change existing event payload without bump `schema_version`.

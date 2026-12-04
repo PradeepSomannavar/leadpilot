@@ -1,23 +1,23 @@
-/** Fixtures do E2E do painel de capacidades (IA 360 · W1). */
+
 import { createClient } from "@supabase/supabase-js";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
-// Este script JÁ respeitava `process.env` (o `.env.local` era só fallback), mas
-// estourava se o arquivo não existisse — que é exatamente o caso do worktree …
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-capacidades", credenciais);
-const SUPABASE_URL = credenciais.url;
-const SERVICE_ROLE = credenciais.serviceRole;
+
+
+const credentials = credenciaisSupabaseDeTeste();
+anunciarDestino("seed-e2e-capacidades", credentials);
+const SUPABASE_URL = credentials.url;
+const SERVICE_ROLE = credentials.serviceRole;
 
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
-const NOME_DO_AGENTE = "E2E Capacidades";
+const NAME_OF_AGENT = "E2E Capacidades";
 
 interface Creds {
   org_id: string;
@@ -25,19 +25,19 @@ interface Creds {
   capacidades?: { agent_id: string; version_id: string };
 }
 
-function lerCreds(): Creds {
+function readCreds(): Creds {
   return JSON.parse(fs.readFileSync(CREDS_PATH, "utf8")) as Creds;
 }
 
 async function main(): Promise<void> {
-  const creds = lerCreds();
+  const creds = readCreds();
   const orgId = creds.org_id;
   let fixtures = creds.followup_agent_fixtures;
   if (!fixtures) {
-    // RODA o pré-requisito em vez de mandar rodar. As fixtures moram no mesmo
-    // `.e2e-creds.json` que `seed-e2e-credentials.ts` reescrevia por inteiro (hoje …
+
+
     execFileSync("npx", ["tsx", "scripts/seed-e2e-followup-agent.ts"], { stdio: "inherit" });
-    fixtures = lerCreds().followup_agent_fixtures;
+    fixtures = readCreds().followup_agent_fixtures;
   }
   if (!fixtures) {
     throw new Error(
@@ -47,20 +47,20 @@ async function main(): Promise<void> {
   }
 
   // 1) Agente + versão rascunho, idempotentes pelo nome.
-  const { data: existente } = await admin
+  const { data: existing } = await admin
     .from("ai_agents")
     .select("id")
     .eq("organization_id", orgId)
-    .eq("name", NOME_DO_AGENTE)
+    .eq("name", NAME_OF_AGENT)
     .maybeSingle();
 
-  let agentId = existente?.id as string | undefined;
+  let agentId = existing?.id as string | undefined;
   if (!agentId) {
     const { data, error } = await admin
       .from("ai_agents")
       .insert({
         organization_id: orgId,
-        name: NOME_DO_AGENTE,
+        name: NAME_OF_AGENT,
         description: "Agente do E2E do painel de capacidades",
         kind: "mcp_agent",
         system_prompt: "Você atende clientes da clínica com educação e objetividade.",
@@ -72,7 +72,7 @@ async function main(): Promise<void> {
     agentId = data.id as string;
   }
 
-  const { data: versaoExistente } = await admin
+  const { data: versionExisting } = await admin
     .from("ai_agent_versions")
     .select("id")
     .eq("organization_id", orgId)
@@ -81,13 +81,13 @@ async function main(): Promise<void> {
     .limit(1)
     .maybeSingle();
 
-  const TOOLS_LIGADAS = [
-    // As três originais primeiro: o caso do teto desliga `TOOLS_DO_SEED[2]` para
-    // liberar exatamente uma vaga, e a ordem é o que mantém esse índice válido.
+  const TOOLS_ENABLED = [
+
+
     "crm_get_lead",
     "crm_move_lead_stage",
     "crm_list_leads",
-    // ⚠️ AS OITO ABAIXO NÃO SÃO ENFEITE: elas existem para o cenário ESTOURAR.
+
     "crm_find_free_slots",
     "crm_list_appointments",
     "crm_book_appointment",
@@ -98,14 +98,14 @@ async function main(): Promise<void> {
     "crm_list_knowledge_sources",
   ];
 
-  // REPÕE TODAS AS VERSÕES DRAFT DESTE AGENTE, não só a de maior número.
+
   {
     const { error } = await admin
       .from("ai_agent_versions")
       .update({
-        tool_ids: TOOLS_LIGADAS,
-        // Coluna da 0125, e o mesmo motivo do `tool_ids`: a tela do escopo de
-        // funis SALVA aqui, então sem repor, a segunda execução acha o funil …
+        tool_ids: TOOLS_ENABLED,
+
+
         pipeline_ids: [],
         created_at: new Date(Date.now() - 60 * 86_400_000).toISOString(),
       })
@@ -115,17 +115,17 @@ async function main(): Promise<void> {
     if (error) throw error;
   }
 
-  let versionId = versaoExistente?.id as string | undefined;
+  let versionId = versionExisting?.id as string | undefined;
   if (versionId) {
-    // Repõe o estado conhecido. O E2E mexe na configuração pela tela (é o que
-    // ele existe para provar), então rodar o seed de novo tem de DEVOLVER o …
+
+
     const { error } = await admin
       .from("ai_agent_versions")
       .update({
-        tool_ids: TOOLS_LIGADAS,
+        tool_ids: TOOLS_ENABLED,
         pipeline_ids: [],
-        // Configuração DATADA de 60 dias atrás de propósito. O painel distingue
-        // "ligada agora" (não pede decisão) de "ligada há tempo e nunca usada" …
+
+
         created_at: new Date(Date.now() - 60 * 86_400_000).toISOString(),
       })
       .eq("id", versionId);
@@ -144,9 +144,9 @@ async function main(): Promise<void> {
         credential_id: fixtures.credential_id,
         channel_session_id: fixtures.channel_session_id,
         status: "draft",
-        // Ligadas de propósito: o painel só mostra a mistura real (uma
-        // saudável, uma que só falha, uma ligada e nunca usada, e uma usada …
-        tool_ids: TOOLS_LIGADAS,
+
+
+        tool_ids: TOOLS_ENABLED,
       })
       .select("id")
       .single();
@@ -154,30 +154,30 @@ async function main(): Promise<void> {
     versionId = data.id as string;
   }
 
-  // 2) Histórico de uso. Limpa o anterior para o número na tela ser previsível.
-  const { data: runsAntigos } = await admin
+
+  const { data: runsOld } = await admin
     .from("ai_agent_runs")
     .select("id")
     .eq("organization_id", orgId)
     .eq("agent_id", agentId);
-  const idsAntigos = (runsAntigos ?? []).map((r) => r.id as string);
-  // Só os runs saem. `api_audit_log` não aceita DELETE de service_role (migration
+  const idsOld = (runsOld ?? []).map((r) => r.id as string);
+  // Only the runs are removed. `api_audit_log` does not accept DELETE by service_role (migration
   // 0258), e não precisa:
-  if (idsAntigos.length > 0) {
-    await admin.from("ai_agent_runs").delete().in("id", idsAntigos);
+  if (idsOld.length > 0) {
+    await admin.from("ai_agent_runs").delete().in("id", idsOld);
   }
 
-  const HISTORICO: Array<{ dryRun: boolean; chamadas: Array<[string, boolean]> }> = [
+  const HISTORY: Array<{ dryRun: boolean; chamadas: Array<[string, boolean]> }> = [
     { dryRun: false, chamadas: [["crm_get_lead", true], ["crm_get_lead", true], ["crm_move_lead_stage", false]] },
     { dryRun: false, chamadas: [["crm_get_lead", true], ["crm_move_lead_stage", false]] },
     { dryRun: true, chamadas: [["crm_search_contacts", true]] },
   ];
 
-  // O emissor real. Importado aqui (e não no topo) porque ele puxa `lib/env`,
-  // que valida o ambiente na importação — as variáveis precisam já estar em …
+
+
   const { auditMcpToolCall } = await import("../lib/mcp/audit");
 
-  for (const execucao of HISTORICO) {
+  for (const execution of HISTORY) {
     const { data: run, error } = await admin
       .from("ai_agent_runs")
       .insert({
@@ -185,21 +185,21 @@ async function main(): Promise<void> {
         agent_id: agentId,
         agent_version_id: versionId,
         status: "completed",
-        is_dry_run: execucao.dryRun,
+        is_dry_run: execution.dryRun,
       })
       .select("id")
       .single();
     if (error) throw error;
 
-    for (const [tool, ok] of execucao.chamadas) {
+    for (const [tool, ok] of execution.chamadas) {
       await auditMcpToolCall({
         ctx: {
           organizationId: orgId,
           role: "agent",
           actor: { type: "ai_agent", id: run.id as string, role: "agent" },
           apiTokenId: null,
-          // O runtime usa o id do run como requestId — é esse o elo que
-          // `fn_agent_tool_usage` segue para achar as chamadas do agente.
+
+
           requestId: run.id as string,
         } as never,
         toolName: tool,
@@ -211,8 +211,8 @@ async function main(): Promise<void> {
     }
   }
 
-  const atualizado = { ...lerCreds(), capacidades: { agent_id: agentId, version_id: versionId } };
-  fs.writeFileSync(CREDS_PATH, `${JSON.stringify(atualizado, null, 2)}\n`);
+  const updated = { ...readCreds(), capacidades: { agent_id: agentId, version_id: versionId } };
+  fs.writeFileSync(CREDS_PATH, `${JSON.stringify(updated, null, 2)}\n`);
 
   const { count } = await admin
     .from("api_audit_log")

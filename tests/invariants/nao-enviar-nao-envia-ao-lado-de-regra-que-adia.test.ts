@@ -19,21 +19,21 @@ function sqlLiteral(v: unknown): string {
   if (v === null || v === undefined) return "null";
   if (typeof v === "number") return String(v);
   if (typeof v === "boolean") return v ? "true" : "false";
-  if (Array.isArray(v) && v.some((x) => x !== null && typeof x === "object")) return `${sqlString(JSON.stringify(v))}::jsonb`; // ponytail: jsonb[] de objetos (actions_result)
+  if (Array.isArray(v) && v.some((x) => x !== null && typeof x === "object")) return `${sqlString(JSON.stringify(v))}::jsonb`;
   if (Array.isArray(v)) return `ARRAY[${v.map((x) => sqlString(String(x))).join(",")}]::text[]`;
   if (typeof v === "object") return `${sqlString(JSON.stringify(v))}::jsonb`;
   return sqlString(String(v));
 }
 
-const conexao = new pg.Client({
+const connection = new pg.Client({
   connectionString: `postgresql://postgres:postgres@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/postgres`,
 });
 
-/** Uma instrução pela conexão do dublê; devolve a primeira coluna da primeira linha, como o `-tA` do psql. */
-async function noBanco(texto: string): Promise<string> {
-  const r = await conexao.query({ text: texto, rowMode: "array" });
-  const primeira = (r.rows as unknown[][])[0]?.[0];
-  return primeira === null || primeira === undefined ? "" : String(primeira);
+
+async function inDatabase(text: string): Promise<string> {
+  const r = await connection.query({ text: text, rowMode: "array" });
+  const first = (r.rows as unknown[][])[0]?.[0];
+  return first === null || first === undefined ? "" : String(first);
 }
 
 type QResult = { data: unknown; error: { message: string; code?: string } | null };
@@ -49,7 +49,7 @@ interface Filter {
   val: unknown;
 }
 
-/** FK -> tabela referenciada, só o suficiente pro embed que sendMessageHandler usa. */
+
 const EMBED_TABLE: Record<string, string> = {
   contact_id: "contacts",
   channel_session_id: "channel_sessions",
@@ -78,15 +78,15 @@ class FakeQuery implements PromiseLike<QResult> {
     return this;
   }
 
-  insert(data: Record<string, unknown>): this {
+  insert(date: Record<string, unknown>): this {
     this.mode = "insert";
-    this.mutationData = data;
+    this.mutationData = date;
     return this;
   }
 
-  update(data: Record<string, unknown>): this {
+  update(date: Record<string, unknown>): this {
     this.mode = "update";
-    this.mutationData = data;
+    this.mutationData = date;
     return this;
   }
 
@@ -122,16 +122,16 @@ class FakeQuery implements PromiseLike<QResult> {
   }
 
   async maybeSingle(): Promise<RowResult> {
-    const { data, error } = await this.execute();
+    const { data: date, error } = await this.execute();
     if (error) return { data: null, error };
-    const rows = (data as Array<Record<string, unknown>>) ?? [];
+    const rows = (date as Array<Record<string, unknown>>) ?? [];
     return { data: rows[0] ?? null, error: null };
   }
 
   async single(): Promise<RowResult> {
-    const { data, error } = await this.execute();
+    const { data: date, error } = await this.execute();
     if (error) return { data: null, error };
-    const rows = (data as Array<Record<string, unknown>>) ?? [];
+    const rows = (date as Array<Record<string, unknown>>) ?? [];
     if (rows.length !== 1)
       return { data: null, error: { message: `expected 1 row, got ${rows.length}` } };
     return { data: rows[0]!, error: null };
@@ -158,8 +158,8 @@ class FakeQuery implements PromiseLike<QResult> {
     return ` where ${clauses.join(" and ")}`;
   }
 
-  /** Split top-level da lista de colunas (respeitando parênteses) — distingue coluna
-   *  plana de embed PostgREST-style `alias:fk_col(col1, col2, ...)`. */
+
+
   private parseCols(): {
     plain: string[];
     embeds: Array<{ alias: string; fk: string; cols: string[] }>;
@@ -245,10 +245,10 @@ class FakeQuery implements PromiseLike<QResult> {
           this.mode === "select"
             ? `select coalesce(json_agg(t), '[]')::text from (${inner}) t;`
             : `with w as (${inner}) select coalesce(json_agg(w), '[]')::text from w;`;
-        const out = await noBanco(wrapped);
+        const out = await inDatabase(wrapped);
         return { data: JSON.parse(out || "[]"), error: null };
       }
-      await noBanco(`${this.toSql()};`);
+      await inDatabase(`${this.toSql()};`);
       return { data: null, error: null };
     } catch (err) {
       return { data: null, error: { message: (err as Error).message } };
@@ -276,14 +276,14 @@ function fakeAdminClient(): SupabaseClient {
               name === "fn_service_boundary"
                 ? `public.fn_service_boundary(${sqlLiteral(params.p_org)}::uuid,${sqlLiteral(params.p_conversation)}::uuid)`
                 : `public.fn_service_event_origin(${sqlLiteral(params.p_org)}::uuid,${sqlLiteral(params.p_event)}::uuid,${sqlLiteral(params.p_contact)}::uuid,${sqlLiteral(params.p_session)}::uuid)`;
-            return { data: JSON.parse(await noBanco(`select (${expression})::text;`)), error: null };
+            return { data: JSON.parse(await inDatabase(`select (${expression})::text;`)), error: null };
           } catch (error) {
             return { data: null, error: { message: String(error) } };
           }
         }
         if (name === "fn_service_begin") {
           try {
-            const out = await noBanco(
+            const out = await inDatabase(
               `select public.fn_service_begin(p_org => ${sqlLiteral(params.p_org)}::uuid, p_contact => ${sqlLiteral(params.p_contact)}::uuid, p_session => ${sqlLiteral(params.p_session)}::uuid)::text;`,
             );
             return { data: JSON.parse(out), error: null };
@@ -293,7 +293,7 @@ function fakeAdminClient(): SupabaseClient {
         }
         if (name === "fn_contato_adicionar_etiquetas") {
           try {
-            const out = await noBanco(`select public.fn_contato_adicionar_etiquetas(${sqlLiteral(params.p_org)}::uuid, ${sqlLiteral(params.p_contato)}::uuid, ${sqlLiteral(params.p_etiquetas)})::text;`);
+            const out = await inDatabase(`select public.fn_contato_adicionar_etiquetas(${sqlLiteral(params.p_org)}::uuid, ${sqlLiteral(params.p_contato)}::uuid, ${sqlLiteral(params.p_etiquetas)})::text;`);
             return { data: JSON.parse(out), error: null };
           } catch (error) {
             return { data: null, error: { message: String(error) } };
@@ -302,7 +302,7 @@ function fakeAdminClient(): SupabaseClient {
         if (name !== "emit_event") throw new Error(`fakeAdminClient: unsupported rpc ${name}`);
         const p = params as unknown as EmitEventParams;
         try {
-          await noBanco(
+          await inDatabase(
             `select public.emit_event(${sqlString(p.p_event_type)}, ${sqlString(p.p_entity_kind)}, ${
               p.p_entity_id ? sqlString(p.p_entity_id) : "null"
             }, ${sqlString(JSON.stringify(p.p_payload))}::jsonb, ${sqlString(
@@ -326,218 +326,218 @@ function rows(query: string): Array<Record<string, unknown>> {
   return JSON.parse(out || "[]");
 }
 
-const T0 = "2026-07-17T13:00:00Z"; // 10h em São Paulo, janela aberta; compromisso às 12h–13h locais
-/** Os instantes de volta que o próprio motor devolve em `retry_at` (medidos na main 0781f19b5). */
+const T_0 = "2026-07-17T13:00:00Z";
+
 const VOLTAS = ["2026-07-17T15:00:00Z", "2026-07-17T16:00:00Z", "2026-07-17T16:01:00Z", "2026-07-18T16:00:00Z"];
 
 beforeAll(async () => {
   seedGov();
-  await conexao.connect();
+  await connection.connect();
 });
 
-afterAll(() => conexao.end());
+afterAll(() => connection.end());
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-function evento(id: string): EventRow {
-  // `created_at` vai junto: o `drain.ts` o seleciona, e é ele que limita a busca de runs do evento.
+function event(id: string): EventRow {
+
   return rows(
     `select id, organization_id, event_type, entity_kind, entity_id, payload, metadata, consumed_by, attempts, status, created_at
        from public.event_log where id = '${id}'`,
   )[0] as unknown as EventRow;
 }
 
-function emitirTag(contato: string): string {
+function issueTag(contact: string): string {
   return lastLine(
-    sql(`select public.emit_event('contact.tag_added','contact','${contato}',
-      jsonb_build_object('service_origin',jsonb_build_object('kind','command','observed',public.fn_service_observe_command('${GOV_ORG}','${contato}'))),'{}','${GOV_ORG}');`),
+    sql(`select public.emit_event('contact.tag_added','contact','${contact}',
+      jsonb_build_object('service_origin',jsonb_build_object('kind','command','observed',public.fn_service_observe_command('${GOV_ORG}','${contact}'))),'{}','${GOV_ORG}');`),
   );
 }
 
-/** Contato com compromisso confirmado das 15h às 16h UTC, num número só dele. */
-function semearCena(n: string, telefone: string): { contato: string; sessao: string; compromisso: string } {
-  const contato = `55555555-aaaa-4000-8000-0000000000${n}`;
-  const sessao = `55555555-2222-4000-8000-0000000000${n}`;
-  const compromisso = `55555555-aaaa-4000-8000-0000000003${n}`;
+
+function seedScene(n: string, phone: string): { contato: string; sessao: string; compromisso: string } {
+  const contact = `55555555-aaaa-4000-8000-0000000000${n}`;
+  const session = `55555555-2222-4000-8000-0000000000${n}`;
+  const appointment = `55555555-aaaa-4000-8000-0000000003${n}`;
   sql(`
     update public.automation_rules set is_active = false where organization_id = '${GOV_ORG}';
     insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted, status, daily_message_limit)
-      values ('${sessao}', '${GOV_ORG}', 'inv-nao-enviar-${n}', '\\x00'::bytea, 'WORKING', 300)
+      values ('${session}', '${GOV_ORG}', 'inv-nao-enviar-${n}', '\\x00'::bytea, 'WORKING', 300)
       on conflict do nothing;
     insert into public.contacts (id, organization_id, display_name, name, phone_number, is_blocked)
-      values ('${contato}', '${GOV_ORG}', 'Contato nao-enviar ${n}', 'Bia', '${telefone}', false)
+      values ('${contact}', '${GOV_ORG}', 'Contato nao-enviar ${n}', 'Bia', '${phone}', false)
       on conflict do nothing;
     insert into public.calendar_appointments (id, organization_id, contact_id, title, starts_at, ends_at, status)
-      values ('${compromisso}', '${GOV_ORG}', '${contato}', 'Consulta',
+      values ('${appointment}', '${GOV_ORG}', '${contact}', 'Consulta',
               '2026-07-17T15:00:00Z', '2026-07-17T16:00:00Z', 'confirmed')
       on conflict (id) do nothing;
   `);
-  return { contato, sessao, compromisso };
+  return { contato: contact, sessao: session, compromisso: appointment };
 }
 
-function regra(id: string, nome: string, sessao: string, escolha: string | null): void {
-  const cfg: Record<string, unknown> = { channel_session_id: sessao, template: `${nome} {{contact.name}}` };
-  if (escolha) cfg.quando_ha_compromisso = escolha;
+function rule(id: string, nameLocal: string, session: string, choice: string | null): void {
+  const cfg: Record<string, unknown> = { channel_session_id: session, template: `${nameLocal} {{contact.name}}` };
+  if (choice) cfg.quando_ha_compromisso = choice;
   sql(`insert into public.automation_rules (id, organization_id, name, trigger_event, conditions, actions, is_active)
-    values ('${id}', '${GOV_ORG}', '${nome}', 'contact.tag_added', '[]'::jsonb,
+    values ('${id}', '${GOV_ORG}', '${nameLocal}', 'contact.tag_added', '[]'::jsonb,
       ${sqlString(JSON.stringify([{ type: "send_whatsapp_message", config: cfg }]))}::jsonb, true);`);
 }
 
-function mensagens(contato: string): string[] {
+function messages(contact: string): string[] {
   return rows(
-    `select body from public.messages where contact_id = '${contato}' and direction = 'outbound' order by created_at`,
+    `select body from public.messages where contact_id = '${contact}' and direction = 'outbound' order by created_at`,
   ).map((r) => String(r.body));
 }
 
 type Run = { status: string; actions_result: Array<{ status: string; detail?: Record<string, unknown> }> };
-function runs(regraId: string, eventoId: string): Run[] {
+function runs(ruleId: string, eventId: string): Run[] {
   return rows(
     `select status, actions_result from public.automation_rule_runs
-      where rule_id = '${regraId}' and event_id = '${eventoId}' order by created_at`,
+      where rule_id = '${ruleId}' and event_id = '${eventId}' order by created_at`,
   ) as never;
 }
-const execucoes = (r: Run[]) => r.filter((x) => x.actions_result[0]?.detail?.reason !== "fora_da_janela_de_envio");
+const executions = (r: Run[]) => r.filter((x) => x.actions_result[0]?.detail?.reason !== "fora_da_janela_de_envio");
 
-async function voltarNasHoras(ev: string): Promise<string> {
-  let ultimo = "";
-  for (const quando of VOLTAS) {
-    vi.setSystemTime(new Date(quando));
-    ultimo = (await runAutomationForEvent(admin, evento(ev))).status;
+async function returnInHours(ev: string): Promise<string> {
+  let last = "";
+  for (const when of VOLTAS) {
+    vi.setSystemTime(new Date(when));
+    last = (await runAutomationForEvent(admin, event(ev))).status;
   }
-  return ultimo;
+  return last;
 }
 
-/** A `nao_enviar` pulou UMA vez, na primeira passagem, com o motivo da agenda — e nunca mais rodou. */
-function esperarPuloUnico(regraId: string, ev: string): void {
-  const r = execucoes(runs(regraId, ev));
+
+function waitSkipUnique(ruleId: string, ev: string): void {
+  const r = executions(runs(ruleId, ev));
   expect(r, "a regra nao_enviar tem de ter exatamente um run, o do pulo").toHaveLength(1);
   expect(r[0]!.actions_result[0]?.status).toBe("skipped");
   expect(r[0]!.actions_result[0]?.detail?.reason).toBe("compromisso_na_agenda");
 }
 
-describe("nao_enviar não envia quando outra regra do mesmo gatilho adia pela agenda", () => {
-  it("A. duas regras (nao_enviar + adiar): o compromisso passa e a nao_enviar segue sem enviar; a adiar envia uma vez", async () => {
-    vi.setSystemTime(new Date(T0));
-    const { contato, sessao } = semearCena("a1", "+5511977770001");
+describe("nao_send does not send when another rule from the same trigger postpones by the schedule", () => {
+  it("A. two rules (don't send + postpone): the commitment passes and the don't send continues without sending; to postpone send once", async () => {
+    vi.setSystemTime(new Date(T_0));
+    const { contato: contact, sessao: session } = seedScene("a1", "+5511977770001");
     const RN = "55555555-1111-4000-8000-0000000001a1";
     const RA = "55555555-1111-4000-8000-0000000002a1";
-    await ensureConversation(admin, GOV_ORG, contato, sessao);
-    regra(RN, "NAO_ENVIAR", sessao, "nao_enviar");
-    regra(RA, "ADIAR", sessao, null);
-    const ev = emitirTag(contato);
+    await ensureConversation(admin, GOV_ORG, contact, session);
+    rule(RN, "NAO_ENVIAR", session, "nao_enviar");
+    rule(RA, "ADIAR", session, null);
+    const ev = issueTag(contact);
 
-    const r1 = await runAutomationForEvent(admin, evento(ev));
+    const r1 = await runAutomationForEvent(admin, event(ev));
     expect(r1.status, "a regra adiar ainda segura o evento").toBe("retry");
 
-    expect(await voltarNasHoras(ev)).toBe("ok");
-    expect(mensagens(contato).filter((b) => b.startsWith("NAO_ENVIAR")), "a regra nao_enviar ENVIOU").toEqual([]);
-    expect(mensagens(contato).filter((b) => b.startsWith("ADIAR")), "a regra adiar envia, e uma vez só").toEqual(["ADIAR Bia"]);
-    esperarPuloUnico(RN, ev);
-    expect(execucoes(runs(RA, ev))).toHaveLength(1);
+    expect(await returnInHours(ev)).toBe("ok");
+    expect(messages(contact).filter((b) => b.startsWith("NAO_ENVIAR")), "a regra nao_enviar ENVIOU").toEqual([]);
+    expect(messages(contact).filter((b) => b.startsWith("ADIAR")), "a regra adiar envia, e uma vez só").toEqual(["ADIAR Bia"]);
+    waitSkipUnique(RN, ev);
+    expect(executions(runs(RA, ev))).toHaveLength(1);
   });
 
-  it("A2. duas regras: o operador conclui o compromisso; na volta a nao_enviar não envia", async () => {
-    vi.setSystemTime(new Date(T0));
-    const { contato, sessao, compromisso } = semearCena("a2", "+5511977770002");
+  it("A2. two rules: the operator completes the appointment; when it comes back to no_send, it doesn't send", async () => {
+    vi.setSystemTime(new Date(T_0));
+    const { contato: contact, sessao: session, compromisso: appointment } = seedScene("a2", "+5511977770002");
     const RN = "55555555-1111-4000-8000-0000000001a2";
     const RA = "55555555-1111-4000-8000-0000000002a2";
-    await ensureConversation(admin, GOV_ORG, contato, sessao);
-    regra(RN, "NAO_ENVIAR", sessao, "nao_enviar");
-    regra(RA, "ADIAR", sessao, null);
-    const ev = emitirTag(contato);
+    await ensureConversation(admin, GOV_ORG, contact, session);
+    rule(RN, "NAO_ENVIAR", session, "nao_enviar");
+    rule(RA, "ADIAR", session, null);
+    const ev = issueTag(contact);
 
-    const r1 = await runAutomationForEvent(admin, evento(ev));
+    const r1 = await runAutomationForEvent(admin, event(ev));
     expect(r1.status).toBe("retry");
-    // O caminho de produção da tela: fn_appointment_change como membro humano (auth.uid()).
+
     sql(`begin;
       select set_config('request.jwt.claims', '{"sub":"${GOV_ADMIN}","role":"authenticated"}', true);
-      select public.fn_appointment_change('${GOV_ORG}', '${compromisso}', (select revision from public.calendar_appointments where id = '${compromisso}'), '{"status":"completed"}'::jsonb);
+      select public.fn_appointment_change('${GOV_ORG}', '${appointment}', (select revision from public.calendar_appointments where id = '${appointment}'), '{"status":"completed"}'::jsonb);
       commit;`);
-    expect(rows(`select status from public.calendar_appointments where id = '${compromisso}'`)[0]?.status).toBe("completed");
+    expect(rows(`select status from public.calendar_appointments where id = '${appointment}'`)[0]?.status).toBe("completed");
 
     vi.setSystemTime(new Date("2026-07-17T16:30:00Z"));
-    expect((await runAutomationForEvent(admin, evento(ev))).status).toBe("ok");
-    expect(mensagens(contato).filter((b) => b.startsWith("NAO_ENVIAR")), "a regra nao_enviar ENVIOU").toEqual([]);
-    expect(mensagens(contato).filter((b) => b.startsWith("ADIAR"))).toEqual(["ADIAR Bia"]);
-    esperarPuloUnico(RN, ev);
+    expect((await runAutomationForEvent(admin, event(ev))).status).toBe("ok");
+    expect(messages(contact).filter((b) => b.startsWith("NAO_ENVIAR")), "a regra nao_enviar ENVIOU").toEqual([]);
+    expect(messages(contact).filter((b) => b.startsWith("ADIAR"))).toEqual(["ADIAR Bia"]);
+    waitSkipUnique(RN, ev);
   });
 
-  it("A3. ordem invertida (adiar antes de nao_enviar): a nao_enviar ainda pula", async () => {
-    vi.setSystemTime(new Date(T0));
-    const { contato, sessao } = semearCena("a3", "+5511977770007");
+  it("A3. reversed order (defer before no_send): no_send still skips", async () => {
+    vi.setSystemTime(new Date(T_0));
+    const { contato: contact, sessao: session } = seedScene("a3", "+5511977770007");
     const RA = "55555555-1111-4000-8000-0000000002a3";
     const RN = "55555555-1111-4000-8000-0000000001a3";
-    await ensureConversation(admin, GOV_ORG, contato, sessao);
-    regra(RA, "ADIAR", sessao, null);
-    regra(RN, "NAO_ENVIAR", sessao, "nao_enviar");
-    const ev = emitirTag(contato);
+    await ensureConversation(admin, GOV_ORG, contact, session);
+    rule(RA, "ADIAR", session, null);
+    rule(RN, "NAO_ENVIAR", session, "nao_enviar");
+    const ev = issueTag(contact);
 
-    expect((await runAutomationForEvent(admin, evento(ev))).status).toBe("retry");
-    expect(await voltarNasHoras(ev)).toBe("ok");
-    expect(mensagens(contato).filter((b) => b.startsWith("NAO_ENVIAR")), "a regra nao_enviar ENVIOU").toEqual([]);
-    expect(mensagens(contato).filter((b) => b.startsWith("ADIAR"))).toEqual(["ADIAR Bia"]);
-    esperarPuloUnico(RN, ev);
+    expect((await runAutomationForEvent(admin, event(ev))).status).toBe("retry");
+    expect(await returnInHours(ev)).toBe("ok");
+    expect(messages(contact).filter((b) => b.startsWith("NAO_ENVIAR")), "a regra nao_enviar ENVIOU").toEqual([]);
+    expect(messages(contact).filter((b) => b.startsWith("ADIAR"))).toEqual(["ADIAR Bia"]);
+    waitSkipUnique(RN, ev);
   });
 
-  it("C. controle: só a nao_enviar — pula na hora com compromisso_na_agenda", async () => {
-    vi.setSystemTime(new Date(T0));
-    const { contato, sessao } = semearCena("c1", "+5511977770003");
+  it("C. control: just not_sending — skips immediately with appointment_on_agenda", async () => {
+    vi.setSystemTime(new Date(T_0));
+    const { contato: contact, sessao: session } = seedScene("c1", "+5511977770003");
     const RN = "55555555-1111-4000-8000-0000000001c1";
-    await ensureConversation(admin, GOV_ORG, contato, sessao);
-    regra(RN, "NAO_ENVIAR", sessao, "nao_enviar");
-    const ev = emitirTag(contato);
+    await ensureConversation(admin, GOV_ORG, contact, session);
+    rule(RN, "NAO_ENVIAR", session, "nao_enviar");
+    const ev = issueTag(contact);
 
-    expect((await runAutomationForEvent(admin, evento(ev))).status).toBe("ok");
-    expect(mensagens(contato)).toEqual([]);
-    esperarPuloUnico(RN, ev);
+    expect((await runAutomationForEvent(admin, event(ev))).status).toBe("ok");
+    expect(messages(contact)).toEqual([]);
+    waitSkipUnique(RN, ev);
   });
 
-  it("D. controle: só a adiar (padrão) — espera o compromisso e envia depois, uma vez", async () => {
-    vi.setSystemTime(new Date(T0));
-    const { contato, sessao } = semearCena("d1", "+5511977770004");
+  it("D. control: postpone only (default) — waits for the appointment and sends it later, once", async () => {
+    vi.setSystemTime(new Date(T_0));
+    const { contato: contact, sessao: session } = seedScene("d1", "+5511977770004");
     const RA = "55555555-1111-4000-8000-0000000002d1";
-    await ensureConversation(admin, GOV_ORG, contato, sessao);
-    regra(RA, "ADIAR", sessao, null);
-    const ev = emitirTag(contato);
+    await ensureConversation(admin, GOV_ORG, contact, session);
+    rule(RA, "ADIAR", session, null);
+    const ev = issueTag(contact);
 
-    const r1 = await runAutomationForEvent(admin, evento(ev));
+    const r1 = await runAutomationForEvent(admin, event(ev));
     expect(r1.status).toBe("retry");
     expect(r1.retry_at).toBe(new Date(VOLTAS[0]!).toISOString());
-    expect(mensagens(contato), "nada sai enquanto o compromisso protege").toEqual([]);
+    expect(messages(contact), "nada sai enquanto o compromisso protege").toEqual([]);
 
-    expect(await voltarNasHoras(ev)).toBe("ok");
-    expect(mensagens(contato)).toEqual(["ADIAR Bia"]);
-    expect(execucoes(runs(RA, ev))).toHaveLength(1);
+    expect(await returnInHours(ev)).toBe("ok");
+    expect(messages(contact)).toEqual(["ADIAR Bia"]);
+    expect(executions(runs(RA, ev))).toHaveLength(1);
   });
 
-  it("E. enviar + adiar: a enviar espera junto e sai uma vez só", async () => {
-    vi.setSystemTime(new Date(T0));
-    const { contato, sessao } = semearCena("e1", "+5511977770005");
+  it("E. send + postpone: sending waits together and leaves once", async () => {
+    vi.setSystemTime(new Date(T_0));
+    const { contato: contact, sessao: session } = seedScene("e1", "+5511977770005");
     const RE = "55555555-1111-4000-8000-0000000001e1";
     const RA = "55555555-1111-4000-8000-0000000002e1";
-    await ensureConversation(admin, GOV_ORG, contato, sessao);
-    regra(RE, "ENVIAR", sessao, "enviar");
-    regra(RA, "ADIAR", sessao, null);
-    const ev = emitirTag(contato);
+    await ensureConversation(admin, GOV_ORG, contact, session);
+    rule(RE, "ENVIAR", session, "enviar");
+    rule(RA, "ADIAR", session, null);
+    const ev = issueTag(contact);
 
-    expect((await runAutomationForEvent(admin, evento(ev))).status).toBe("retry");
-    expect(await voltarNasHoras(ev)).toBe("ok");
-    expect(mensagens(contato).filter((b) => b.startsWith("ENVIAR")), "a regra enviar saiu em dobro").toEqual(["ENVIAR Bia"]);
-    expect(mensagens(contato).filter((b) => b.startsWith("ADIAR"))).toEqual(["ADIAR Bia"]);
+    expect((await runAutomationForEvent(admin, event(ev))).status).toBe("retry");
+    expect(await returnInHours(ev)).toBe("ok");
+    expect(messages(contact).filter((b) => b.startsWith("ENVIAR")), "a regra enviar saiu em dobro").toEqual(["ENVIAR Bia"]);
+    expect(messages(contact).filter((b) => b.startsWith("ADIAR"))).toEqual(["ADIAR Bia"]);
     expect(runs(RE, ev), "um run só da regra enviar, o da execução").toHaveLength(1);
-    expect(execucoes(runs(RA, ev))).toHaveLength(1);
+    expect(executions(runs(RA, ev))).toHaveLength(1);
   });
 
-  it("F. adiar (condição: contato sem 'atendido') + add_tag 'atendido': a adiar envia, como na main", async () => {
-    vi.setSystemTime(new Date(T0));
-    const { contato, sessao } = semearCena("f1", "+5511977770006");
-    sql(`update public.contacts set tags = ARRAY['vip']::text[] where id = '${contato}';`);
+  it("F. postpone (condition: contact without 'attended') + add_tag 'attended': the postpone sends, as in main", async () => {
+    vi.setSystemTime(new Date(T_0));
+    const { contato: contact, sessao: session } = seedScene("f1", "+5511977770006");
+    sql(`update public.contacts set tags = ARRAY['vip']::text[] where id = '${contact}';`);
     const RA = "55555555-1111-4000-8000-0000000002f1";
     const RT = "55555555-1111-4000-8000-0000000001f1";
-    await ensureConversation(admin, GOV_ORG, contato, sessao);
-    const cfg = { channel_session_id: sessao, template: "ADIAR {{contact.name}}" };
+    await ensureConversation(admin, GOV_ORG, contact, session);
+    const cfg = { channel_session_id: session, template: "ADIAR {{contact.name}}" };
     sql(`insert into public.automation_rules (id, organization_id, name, trigger_event, conditions, actions, is_active)
       values ('${RA}', '${GOV_ORG}', 'ADIAR', 'contact.tag_added',
         ${sqlString(JSON.stringify([{ field: "contact.tags", op: "not_contains", value: "atendido" }]))}::jsonb,
@@ -545,12 +545,12 @@ describe("nao_enviar não envia quando outra regra do mesmo gatilho adia pela ag
     sql(`insert into public.automation_rules (id, organization_id, name, trigger_event, conditions, actions, is_active)
       values ('${RT}', '${GOV_ORG}', 'MARCA', 'contact.tag_added', '[]'::jsonb,
         ${sqlString(JSON.stringify([{ type: "add_tag", config: { tags: ["atendido"], destino: "contato" } }]))}::jsonb, true);`);
-    const ev = emitirTag(contato);
+    const ev = issueTag(contact);
 
-    expect((await runAutomationForEvent(admin, evento(ev))).status).toBe("retry");
-    expect(rows(`select tags from public.contacts where id = '${contato}'`)[0]?.tags, "nada roda enquanto a vizinha espera").toEqual(["vip"]);
-    expect(await voltarNasHoras(ev)).toBe("ok");
-    expect(mensagens(contato), "a regra adiada deixou de enviar").toEqual(["ADIAR Bia"]);
-    expect(execucoes(runs(RT, ev)), "a add_tag rodou uma vez").toHaveLength(1);
+    expect((await runAutomationForEvent(admin, event(ev))).status).toBe("retry");
+    expect(rows(`select tags from public.contacts where id = '${contact}'`)[0]?.tags, "nada roda enquanto a vizinha espera").toEqual(["vip"]);
+    expect(await returnInHours(ev)).toBe("ok");
+    expect(messages(contact), "a regra adiada deixou de enviar").toEqual(["ADIAR Bia"]);
+    expect(executions(runs(RT, ev)), "a add_tag rodou uma vez").toHaveLength(1);
   });
 });

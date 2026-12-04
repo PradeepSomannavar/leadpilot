@@ -1,46 +1,46 @@
-# W4 — Organizar a operação (pacote `organizar`)
+# W4 — Organize the operation (package `organizar`)
 
 **Worktree:** `/Users/rafaelmelgaco/DeskcommCRM-ia360-w4-organizar` (branch `feat/ia-360-w4-organizar`, base `d25cd1c`)
-**Pacote alvo:** `organizar` — hoje com **1 capacidade** (marcadores). Webhooks e automações: **zero**.
+**Target package:** `organizar` — today with **1 capacity** (markers). Webhooks and automations: **zero**.
 
 ---
 
-## CONTEXTO
+## CONTEXT
 
-Leia **antes de tudo**, nesta ordem:
+Read **first of all**, in this order:
 
-1. `docs/handoffs/BRIEFING-ia-360.md` — o contrato inteiro. Não é opcional.
-2. `docs/doctrine/sistema-vivo.md` — a lei de arquitetura.
-3. `HANDOFF-ia-360.md` — a linha de base medida.
+1. `docs/handoffs/BRIEFING-ia-360.md` — the entire contract. It is not optional.
+2. `docs/doctrine/sistema-vivo.md` — the law of architecture.
+3. `HANDOFF-ia-360.md` — the measured baseline.
 
-### Por que esta wave existe
+### Why does this wave exist
 
-O sistema tem uma máquina inteira de **entrada e saída automática** que o agente não alcança:
+The system has an entire **automatic entry and exit** machine that the agent cannot reach:
 
-- `webhook_sources` + `webhook_events_log` — como o mundo externo entra no CRM
+- `webhook_sources` + `webhook_events_log` — how the outside world enters CRM
   (`app/api/v1/webhook-sources/`, `app/api/v1/webhooks/in/[token]/`)
-- `automation_rules` + `automation_rule_runs` — o que dispara sozinho quando algo acontece
+- `automation_rules` + `automation_rule_runs` — which fires on its own when something happens
   (`app/api/v1/automation-rules/`, `lib/automation/engine.ts`)
-- `crm_pipelines` + `crm_stages` — a forma do funil (`app/api/v1/pipelines/[id]/stages/`)
-- `message_templates` — as respostas prontas (`app/api/v1/message-templates/`)
-- `user_organizations` — quem é o time (`app/api/v1/team/`)
+- `crm_pipelines` + `crm_stages` — the shape of the pipeline (`app/api/v1/pipelines/[id]/stages/`)
+- `message_templates` — ready answers (`app/api/v1/message-templates/`)
+- `user_organizations` — who is the team (`app/api/v1/team/`)
 
-Medição na linha de base (`687716a`): o agente tem **zero** capacidades sobre webhooks e
-automações, e **não consegue criar nem uma etapa de funil**. Ele opera dentro de uma estrutura que
-não pode ajustar e não consegue nem explicar.
+Measurement at baseline (`687716a`): the agent has **zero** capabilities regarding webhooks and
+automations, and **cannot even create a pipeline stage**. It operates within a framework that
+You can’t adjust it and you can’t even explain it.
 
-Isso é o pilar 1 pela metade: a IA atende, mas não organiza a casa onde atende.
+This is pillar 1 in half: the AI serves, but does not organize the house where it serves.
 
-## FUNÇÃO
+## FUNCTION
 
-Você entrega ao agente a capacidade de manter a operação em ordem — e ao humano, a visibilidade do
-que a automação está fazendo.
+You give the agent the ability to keep the operation in order — and the human, the visibility of the
+what automation is doing.
 
-## DIRECIONAMENTO
+## DIRECTION
 
-### O que já existe e você REUSA (Decisão 4: a tool é fachada fina)
+### What already exists and you REUSE (Decision 4: the tool is a thin façade)
 
-Rotas com a regra já implementada:
+Routes with the rule already implemented:
 
 - `app/api/v1/webhook-sources/`, `.../[id]/`, `.../[id]/events/`
 - `app/api/v1/automation-rules/`, `.../[id]/`, `.../[id]/runs/`, `.../runs/`, `.../runs/[runId]/resend/`
@@ -52,80 +52,80 @@ Rotas com a regra já implementada:
 Libs: `lib/automation/` (engine, conditions, template, throttle, outbound-url),
 `lib/webhooks/inbound.ts`, `lib/webhooks/secrets.ts`, `lib/leads/stage-editing.ts`.
 
-**Nunca duplique o SQL.** Regra dentro do `route.ts` → extraia para `lib/<dominio>/operations.ts` e
-o route passa a chamar. O teste da rota é a rede de segurança.
+**Never duplicate SQL.** Rule inside `route.ts` → extract to `lib/<dominio>/operations.ts` and
+the route starts calling. The route test is the safety net.
 
 ### Capacidades a entregar
 
-Declare em `lib/mcp/tools/catalogo/operacao.ts` (arquivo **novo**, seu) e os handlers em
-`lib/mcp/tools/operacao.ts`. Registre no agregador com **uma linha de import e uma de spread**.
+Declare in `lib/mcp/tools/catalogo/operacao.ts` (your **new** file) and the handlers in
+`lib/mcp/tools/operacao.ts`. Register in the aggregator with **an import line and a spread line**.
 
-Cobertura esperada:
+Expected coverage:
 
-- **Funis e etapas:** listar, criar, renomear, reordenar, arquivar etapa. `position_in_stage` é
-  `numeric` com indexação fracionária (`midpoint()`) — **nunca `int`**; leia o `CLAUDE.md`.
-- **Marcadores:** listar os existentes e criar novo (hoje só há aplicar/remover).
-- **Respostas prontas:** listar e usar um modelo de mensagem.
-- **Avisos automáticos de entrada** (`webhook_sources`): listar as origens ativas, ver o que chegou
-  por elas, criar e desativar.
-- **Regras automáticas** (`automation_rules`): listar, ver o que cada uma dispara, ver as execuções
-  recentes e o que falhou, ligar/desligar.
-- **Time:** listar quem trabalha aqui e o papel de cada um (leitura). **Não** mexa em papel/RBAC.
+- **Funnels and steps:** list, create, rename, reorder, archive step. `position_in_stage` is
+`numeric` with fractional indexing (`midpoint()`) — **never `int`**; read `CLAUDE.md`.
+- **Markers:** list existing ones and create a new one (today there is only apply/remove).
+- **Ready responses:** list and use a message template.
+- **Automatic incoming notices** (`webhook_sources`): list active sources, see what has arrived
+for them, create and deactivate.
+- **Automatic rules** (`automation_rules`): list, see what each triggers, see executions
+recent and failed, on/off.
+- **Time:** list who works here and their role (reading). **Don't** touch paper/RBAC.
 
-### Atenção especial ao risco
+### Special attention to risk
 
-Esta wave é a que mais toca capacidade **`critico`** (briefing §4). Classifique com honestidade:
+This wave is the one that plays the most capacity **`critico`** (briefing §4). Rate honestly:
 
-- Criar/desativar uma origem de aviso automático e ligar/desligar uma regra que roda sozinha são
-  `critico` — mudam o comportamento do sistema **quando ninguém está olhando**.
-- Arquivar etapa de funil é `critico` — mexe em onde os negócios estão parados.
-- Listar qualquer coisa é `seguro`.
+- Creating/disabling an automatic warning source and turning on/off a rule that runs alone are
+`critico` — change the system's behavior **when no one is looking**.
+- Archive pipeline stage is `critico` — moves where business is stuck.
+- List anything is `seguro`.
 
-O gate `tests/unit/catalogo-tools-leigo-friendly.test.ts` verifica a coerência entre categoria
-técnica e risco anunciado, mas **não sabe distinguir `atencao` de `critico`** — essa é sua
-responsabilidade de julgamento. Errar para baixo aqui é dar ao agente poder que o humano não sabe
-que concedeu.
+The `tests/unit/catalogo-tools-leigo-friendly.test.ts` gate checks coherence between categories
+technique and announced risk, but **doesn't know how to distinguish `atencao` from `critico`** — that's your
+judgment responsibility. To err downwards here is to give the agent power that the human does not know
+which he granted.
 
-Rótulos em português de gente. **"webhook", "pipeline", "stage" e "tag" estão na lista de jargão
-proibido** do gate: use **aviso automático**, **funil**, **etapa**, **marcador**.
+Labels in Portuguese for people. **"webhook", "pipeline", "stage" and "tag" are in the jargon list
+forbidden** of the gate: use **automatic warning**, **pipeline**, **step**, **marker**.
 
-### O gate do sistema vivo (por capacidade)
+### The live system gate (by capacity)
 
-As 7 respostas do checklist (briefing §5), com foco no que é seu:
+The 7 checklist answers (briefing §5), focusing on what is yours:
 
-- **Emite atividade visível.** Mudar a estrutura da operação é evento auditável: `audit()` de
-  `lib/audit/` para `api_audit_log`. Se a mudança afeta um lead, também
-  `crm_lead_activities` via `lib/leads/activity-emitter.ts` com a constante compartilhada de
-  `lib/leads/activity-vocabulary.ts` — **nunca string literal**.
-- **Aparece na tela.** As telas existem (`/app/webhooks`, `/app/pipelines`, `/app/templates`,
-  `/app/team`). Uma mudança feita pelo agente tem que ser visível lá, com **quem fez** — o humano
-  precisa distinguir o que ele mesmo mudou do que o agente mudou. Se não distingue, é ilha.
-- **Nenhum efeito externo sem registro.** Disparo de aviso para fora do sistema é irreversível.
+- **Emits visible activity.** Changing the operation structure is an auditable event: `audit()` de
+`lib/audit/` to `api_audit_log`. If the change affects a lead, it also
+  `crm_lead_activities` via `lib/leads/activity-emitter.ts` with the shared constant for
+  `lib/leads/activity-vocabulary.ts` — **never a string literal**.
+- **Appears on the screen.** Screens exist (`/app/webhooks`, `/app/pipelines`, `/app/templates`,
+`/app/team`). A change made by the agent must be visible there, with **who made it** — the human
+needs to distinguish what he himself changed from what the agent changed. If you can't tell, it's an island.
+- **No external effects without registration.** Triggering warning outside the system is irreversible.
 
 ## OBJETIVO
 
-Que o agente consiga manter a casa em ordem sozinho, e que o humano sempre saiba o que a automação
-fez enquanto ele não estava olhando.
+That the agent can keep the house in order alone, and that the human always knows what the automation
+did while he wasn't looking.
 
 ## RESULTADO ESPERADO
 
-- `pnpm typecheck` limpo, `pnpm lint` sem erros novos, `pnpm test:unit` verde.
-- `pnpm test:db` verde — você toca schema/automação; `test:unit` **não** inclui `tests/invariants/**`.
-- **E2E em tela com Playwright**: o agente cria uma etapa, ela aparece no funil; o agente liga uma
-  regra automática, ela aparece na tela com autoria dele. Evidência visual salva.
-- **Efeito externo provado com receiver real.** Se testar disparo de aviso para fora, suba um
-  receiver HTTP de verdade e prove o que chegou (ou que foi barrado). Mock não estressa o egress
-  real — anti-SSRF, projeção de payload, https em produção.
-- Mudança de schema (se houver): migration versionada + apêndice idempotente no `baseline.sql` +
-  linha no `MANIFEST.md`. Os três, sempre juntos.
-- `HANDOFF-ia-360.md` alimentado a cada marco, com SHA.
+- Clean `pnpm typecheck`, no new errors in `pnpm lint`, green `pnpm test:unit`.
+- `pnpm test:db` green — you tap schema/automation; `test:unit` **does not** include `tests/invariants/**`.
+- **E2E on screen with Playwright**: the agent creates a stage, it appears in the pipeline; the agent calls a
+automatic rule, it appears on the screen with his authorship. Visual evidence saved.
+- **External effect tested with real receiver.** If testing warning trigger to the outside, go up one
+real HTTP receiver and prove what arrived (or what was blocked). Mock does not stress the graduate
+real — anti-SSRF, payload projection, https in production.
+- Schema change (if any): versioned migration + idempotent appendix in `baseline.sql` +
+line at `MANIFEST.md`. The three of them, always together.
+- `HANDOFF-ia-360.md` fed at each milestone, with SHA.
 
-**Sabote antes de confiar.** Quebre a propriedade de propósito, confirme que reprova, desfaça.
+**Sabotage before trusting.** Break property on purpose, confirm disapprove, undo.
 
 ## LIMITES
 
-- Não toque em `lib/mcp/tools/catalogo/` além do **seu** arquivo + as 2 linhas no agregador.
-- Não renomeie `name` de tool existente (contrato de wire).
-- **Não mexa em RBAC** — listar o time é leitura; mudar papel de alguém está fora de escopo.
-- Não mexa no engine de envio / anti-ban.
-- Bug encontrado é para consertar na causa raiz.
+- Don't touch `lib/mcp/tools/catalogo/` other than **your** file + the 2 lines in the aggregator.
+- Do not rename `name` from existing tool (wire contract).
+- **Don't touch RBAC** — listing the team is reading; changing someone's role is out of scope.
+- Don't touch the sending/anti-ban engine.
+- Bug found to be fixed at the root cause.

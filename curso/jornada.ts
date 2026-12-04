@@ -1,42 +1,40 @@
-/** Conteúdo público das jornadas. Referências são verificadas antes de gerar HTML. */
 import { z } from "zod";
 
 const id = z.string().regex(/^[a-z0-9-]+$/);
-const texto = z.string().trim().min(1);
-const Cena = z.object({ id, titulo: texto, cliente: texto, operacao: texto, valor: texto, captura: texto }).strict();
-const Jornada = z.object({
-  id, titulo: texto, empresa: texto, contexto: texto, resultado: texto,
-  tipo: z.enum(["roteiro-demonstrativo", "execucao-observada"]), nota: texto,
-  dependencias: texto,
-  montagem: z.array(z.object({ modulo: id, licao: id, porque: texto }).strict()).min(1),
-  cenas: z.array(Cena).min(1),
+const text = z.string().trim().min(1);
+const Scene = z.object({ id, titulo: text, cliente: text, operacao: text, valor: text, captura: text }).strict();
+const Journey = z.object({
+  id, titulo: text, empresa: text, contexto: text, resultado: text,
+  tipo: z.enum(["roteiro-demonstrativo", "execucao-observada"]), nota: text,
+  dependencias: text,
+  montagem: z.array(z.object({ modulo: id, licao: id, porque: text }).strict()).min(1),
+  cenas: z.array(Scene).min(1),
 }).strict();
-export const Nicho = z.object({ id, titulo: texto, resumo: texto, jornadas: z.array(Jornada).min(1) }).strict();
+export const Nicho = z.object({ id, titulo: text, resumo: text, jornadas: z.array(Journey).min(1) }).strict();
 export type Nicho = z.infer<typeof Nicho>;
 
-type ModuloReferenciado = { id: string; licoes: Array<{ id: string }> };
-/** Aceita o manifesto bruto; só usa entradas próprias e caminhos locais de fotos. */
-export function validarJornadas(nichos: unknown[], modulos: ModuloReferenciado[], capturas: Record<string, unknown>): void {
-  const unicos = (ids: string[], contexto: string) => {
-    if (new Set(ids).size !== ids.length) throw new Error(`${contexto}: ids repetidos`);
+type ReferencedModule = { id: string; licoes: Array<{ id: string }> };
+export function validarJornadas(niches: unknown[], modules: ReferencedModule[], captures: Record<string, unknown>): void {
+  const unique = (ids: string[], context: string) => {
+    if (new Set(ids).size !== ids.length) throw new Error(`${context}: ids repetidos`);
   };
-  const dados = nichos.map((n) => Nicho.parse(n));
-  unicos(dados.map((n) => n.id), "nichos");
-  for (const n of dados) {
-    unicos(n.jornadas.map((j) => j.id), n.id);
+  const data = niches.map((n) => Nicho.parse(n));
+  unique(data.map((n) => n.id), "nichos");
+  for (const n of data) {
+    unique(n.jornadas.map((j) => j.id), n.id);
     for (const j of n.jornadas) {
-      const contexto = `${n.id}/${j.id}`;
-      unicos(j.cenas.map((c) => c.id), contexto);
+      const context = `${n.id}/${j.id}`;
+      unique(j.cenas.map((c) => c.id), context);
       for (const ref of j.montagem) {
-        if (!modulos.some((m) => m.id === ref.modulo && m.licoes.some((l) => l.id === ref.licao))) {
-          throw new Error(`${contexto}: lição ausente ${ref.modulo}/${ref.licao}`);
+        if (!modules.some((m) => m.id === ref.modulo && m.licoes.some((l) => l.id === ref.licao))) {
+          throw new Error(`${context}: lição ausente ${ref.modulo}/${ref.licao}`);
         }
       }
       for (const c of j.cenas) {
-        const cap = Object.hasOwn(capturas, c.captura) ? capturas[c.captura] : null;
-        const foto = cap && typeof cap === "object" && "foto" in cap ? cap.foto : null;
-        if (typeof foto !== "string" || !/^(?:fotos|capturas)\/[a-zA-Z0-9_./-]+\.(png|webp|jpe?g)$/.test(foto) || foto.split("/").includes("..")) {
-          throw new Error(`${contexto}/${c.id}: foto ausente ou inválida (${c.captura})`);
+        const cap = Object.hasOwn(captures, c.captura) ? captures[c.captura] : null;
+        const photo = cap && typeof cap === "object" && "foto" in cap ? cap.foto : null;
+        if (typeof photo !== "string" || !/^(?:fotos|capturas)\/[a-zA-Z0-9_./-]+\.(png|webp|jpe?g)$/.test(photo) || photo.split("/").includes("..")) {
+          throw new Error(`${context}/${c.id}: foto ausente ou inválida (${c.captura})`);
         }
       }
     }

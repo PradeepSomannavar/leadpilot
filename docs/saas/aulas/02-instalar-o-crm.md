@@ -1,33 +1,33 @@
-# Aula 2 · O CRM e o banco no ar
+# Class 2 · CRM and the bank in the air
 
-**Entrega:** o CRM e o banco de dados rodando na VPS, atrás do Coolify, com cadeado, e o
-primeiro login feito.
-**Guia de referência:** [`../coolify.md`](../coolify.md), Passos 5 e 6.
+**Delivery:** the CRM and database running on the VPS, behind Coolify, with a padlock, and the
+first login made.
+**Reference guide:** [`../coolify.md`](../coolify.md), Steps 5 and 6.
 
-## Preparar antes de gravar
+## Prepare before recording
 
-- A Aula 1 concluída na mesma VPS, com o proxy `(healthy)`.
-- Um gerenciador de senhas aberto, **fora da área gravada**.
+- Class 1 completed on the same VPS, with proxy `(healthy)`.
+- An open password manager, **outside the recorded area**.
 
 ## Cenas
 
-1. **Baixar o sistema** e entrar na pasta.
-2. **O bloco do instalador** (Passo 5): o que cada linha diz, sobretudo a porta 8001 (a 8000 é
-   do painel do Coolify). O instalador não faz perguntas.
-3. **Esperar** (cerca de 3 minutos na primeira vez). Comente as linhas que aparecem.
-4. **As credenciais**: pause a gravação antes do bloco "Credenciais iniciais" e mostre só o
-   caminho do arquivo onde elas ficam guardadas.
-5. **Conferir por fora** (Passo 6): `curl -sSI https://SEU_DOMINIO/app | head -1` dá `307`.
-   Explique por que é `/app`: a raiz é uma página pública e dá `200`.
-6. **O primeiro login** e o assistente "Boas-vindas ao DeskcommCRM", que dá para pular por
+1. **Download the system** and enter the folder.
+2. **The installer block** (Step 5): what each line says, especially port 8001 (8000 is
+from the Coolify dashboard). The installer doesn't ask questions.
+3. **Wait** (about 3 minutes the first time). Comment on the lines that appear.
+4. **The credentials**: pause the recording before the "Initial credentials" block and show only the
+file path where they are stored.
+5. **Check outside** (Step 6): `curl -sSI https://SEU_DOMINIO/app | head -1` gives `307`.
+Explain why it is `/app`: the root is a public page and gives `200`.
+6. **The first login** and the "Welcome to DeskcommCRM" wizard, which you can skip through
    enquanto.
 
-## O erro que vale mostrar
+## The error worth showing
 
-"Quase lá — falta o cadeado (HTTPS) do seu domínio", se aparecer: é o certificado que ainda
-não saiu. Mostre o `curl` até dar `307` e o mesmo comando rodado de novo terminando saudável.
-Em versão anterior à que trouxe essa tela, a mensagem é "Quase lá — falta o app responder".
+"Almost there — your domain's (HTTPS) padlock is missing", if it appears: it is the certificate that is still
+didn't come out. Show `curl` until you give `307` and the same command is run again ending up healthy.
+In a version prior to the one that brought this screen, the message is "Almost there — the app needs to respond".
 
-## Tarefa do aluno
+## Student task
 
-O `307` em `/app` e um print da tela de login com a marca padrão.
+The `307` in `/app` and a screenshot of the login screen with the default branding.

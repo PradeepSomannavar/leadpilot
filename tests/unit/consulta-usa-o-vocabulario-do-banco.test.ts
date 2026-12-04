@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 
 import { PROVEDORES_DE_AGENDA } from "@/lib/agenda/tipos";
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 
-const COLUNAS_FECHADAS: ReadonlyArray<{
+const COLUMNS_CLOSED: ReadonlyArray<{
   tabela: string;
   coluna: string;
   valores: ReadonlyArray<string>;
@@ -20,24 +20,24 @@ const COLUNAS_FECHADAS: ReadonlyArray<{
   },
 ];
 
-function arquivos(dir: string): string[] {
+function files(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) return e.name === "node_modules" ? [] : arquivos(p);
+    if (e.isDirectory()) return e.name === "node_modules" ? [] : files(p);
     return e.isFile() && /\.tsx?$/.test(p) ? [p] : [];
   });
 }
 
-/** Apaga o conteúdo de linhas que são só comentário, preservando as quebras. */
-function semComentarios(fonte: string): string {
-  return fonte
+
+function withoutComments(source: string): string {
+  return source
     .split("\n")
     .map((l) => (/^\s*(\/\/|\/\*|\*)/.test(l) ? "" : l))
     .join("\n");
 }
 
-interface Achado {
+interface Find {
   onde: string;
   tabela: string;
   coluna: string;
@@ -45,28 +45,28 @@ interface Achado {
   simbolo: string;
 }
 
-function achados(): Achado[] {
-  const out: Achado[] = [];
+function achados(): Find[] {
+  const out: Find[] = [];
   for (const dir of ["app", "lib", "components", "workers"]) {
-    for (const arquivo of arquivos(path.join(RAIZ, dir))) {
-      // `database.types.ts` é gerado e nomeia toda coluna de todo tabela; ele
-      // não faz consulta nenhuma.
-      if (arquivo.endsWith("database.types.ts")) continue;
-      const fonte = semComentarios(fs.readFileSync(arquivo, "utf8"));
-      const rel = path.relative(RAIZ, arquivo);
-      for (const alvo of COLUNAS_FECHADAS) {
-        if (!fonte.includes(alvo.tabela)) continue;
-        const padrao = new RegExp(`\\.eq\\(\\s*"${alvo.coluna}"\\s*,\\s*"([a-z0-9_]+)"`, "g");
-        for (const m of fonte.matchAll(padrao)) {
-          const valor = m[1] as string;
-          if (alvo.valores.includes(valor)) continue;
-          const linha = fonte.slice(0, m.index ?? 0).split("\n").length;
+    for (const file of files(path.join(ROOT, dir))) {
+
+
+      if (file.endsWith("database.types.ts")) continue;
+      const source = withoutComments(fs.readFileSync(file, "utf8"));
+      const rel = path.relative(ROOT, file);
+      for (const target of COLUMNS_CLOSED) {
+        if (!source.includes(target.tabela)) continue;
+        const pattern = new RegExp(`\\.eq\\(\\s*"${target.coluna}"\\s*,\\s*"([a-z0-9_]+)"`, "g");
+        for (const m of source.matchAll(pattern)) {
+          const value = m[1] as string;
+          if (target.valores.includes(value)) continue;
+          const row = source.slice(0, m.index ?? 0).split("\n").length;
           out.push({
-            onde: `${rel}:${linha}`,
-            tabela: alvo.tabela,
-            coluna: alvo.coluna,
-            valor,
-            simbolo: alvo.simbolo,
+            onde: `${rel}:${row}`,
+            tabela: target.tabela,
+            coluna: target.coluna,
+            valor: value,
+            simbolo: target.simbolo,
           });
         }
       }
@@ -75,28 +75,28 @@ function achados(): Achado[] {
   return out;
 }
 
-describe("consulta filtra por valor que a coluna pode ter", () => {
-  it("a varredura conhece o vocabulário e enxerga os arquivos", () => {
-    // Controle do instrumento. Sem isto, uma constante esvaziada ou um diretório
-    // renomeado deixaria o gate verde por não medir nada.
+describe("query filters by value that the column can have", () => {
+  it("the scan knows the vocabulary and sees the files", () => {
+
+
     expect(PROVEDORES_DE_AGENDA.length).toBeGreaterThan(0);
     expect(PROVEDORES_DE_AGENDA).toContain("google_calendar");
-    expect(arquivos(path.join(RAIZ, "app")).length).toBeGreaterThan(100);
+    expect(files(path.join(ROOT, "app")).length).toBeGreaterThan(100);
   });
 
-  it("a sonda distingue o literal errado do certo, e não invade outra tabela", () => {
-    const padrao = /\.eq\(\s*"provider"\s*,\s*"([a-z0-9_]+)"/;
-    expect(padrao.exec('.eq("provider", "google")')?.[1]).toBe("google");
+  it("the probe distinguishes the wrong literal from the right one, and does not invade another table", () => {
+    const pattern = /\.eq\(\s*"provider"\s*,\s*"([a-z0-9_]+)"/;
+    expect(pattern.exec('.eq("provider", "google")')?.[1]).toBe("google");
     expect(PROVEDORES_DE_AGENDA.includes("google" as never)).toBe(false);
     expect(PROVEDORES_DE_AGENDA.includes("google_calendar")).toBe(true);
   });
 
-  it("nenhuma consulta filtra por valor que o CHECK proíbe", () => {
-    const lista = achados().map(
+  it("no query filters by value that CHECK prohibits", () => {
+    const list = achados().map(
       (a) => `${a.onde} → .eq("${a.coluna}", "${a.valor}") em ${a.tabela}`,
     );
     expect(
-      lista,
+      list,
       "Este literal NÃO PODE existir na coluna: o CHECK do schema o proíbe, então a " +
         "consulta casa zero linhas POR CONSTRUÇÃO — não 'às vezes'. Foi assim que a " +
         "conexão do Google ficou invisível na v1.9.0: gravada como `google_calendar`, " +

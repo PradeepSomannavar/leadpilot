@@ -3,8 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-// jsdom não implementa captura de ponteiro; o gatilho do Select do Radix lê
-// `hasPointerCapture` antes de abrir (mesmo remédio do editor de regras).
+
+
 beforeAll(() => {
   const proto = window.HTMLElement.prototype as unknown as Record<string, unknown>;
   proto.hasPointerCapture ??= () => false;
@@ -15,33 +15,33 @@ beforeAll(() => {
 
 import type { EstadoDoAviso } from "@/hooks/ai/useAvisoDeCaso";
 
-const consulta = vi.fn();
-const salvarRegistrado = vi.fn(async (_corpo: Record<string, unknown>) => undefined);
+const query = vi.fn();
+const saveRegistered = vi.fn(async (body: Record<string, unknown>) => undefined);
 vi.mock("@/hooks/ai/useAvisoDeCaso", () => ({
   CHAVE_DO_AVISO: ["ai-aviso-de-caso"],
-  useAvisoDeCaso: () => consulta(),
-  useSalvarAvisoDeCaso: () => ({ mutateAsync: salvarRegistrado, isPending: false }),
+  useAvisoDeCaso: () => query(),
+  useSalvarAvisoDeCaso: () => ({ mutateAsync: saveRegistered, isPending: false }),
   useRemoverAvisoDeCaso: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useTestarAvisoDeCaso: () => ({ mutateAsync: vi.fn(), isPending: false, data: undefined }),
 }));
 
-beforeEach(() => salvarRegistrado.mockClear());
+beforeEach(() => saveRegistered.mockClear());
 
 import { AvisoNoWhatsApp } from "@/app/app/ai/cases/avisos/_components/AvisoNoWhatsApp";
 
-const CANAL_QR = "11111111-1111-4111-8111-111111111111";
-const CANAL_OFICIAL = "22222222-2222-4222-8222-222222222222";
+const CHANNEL_QR = "11111111-1111-4111-8111-111111111111";
+const CHANNEL_OFFICIAL = "22222222-2222-4222-8222-222222222222";
 
-const LACO_VAZIO = {
+const LOOP_EMPTY = {
   comAviso: { casos: 0, respondidos: 0, medianaMinutos: null },
   semAviso: { casos: 0, respondidos: 0, medianaMinutos: null },
   medianaAteOAvisoMinutos: null,
 };
 
-function estado(patch: Partial<EstadoDoAviso> = {}): EstadoDoAviso {
+function state(patch: Partial<EstadoDoAviso> = {}): EstadoDoAviso {
   return {
     config: {
-      channel_session_id: CANAL_QR,
+      channel_session_id: CHANNEL_QR,
       telefone: "+5531998966398",
       rotulo: "Ana's on-call shift",
       ligado: true,
@@ -49,23 +49,23 @@ function estado(patch: Partial<EstadoDoAviso> = {}): EstadoDoAviso {
       atualizado_em: "2026-09-18T12:00:00.000Z",
       destino_modo: "fixo",
     },
-    // A equipe e o WhatsApp de cada um (#3803). Vazia nestes casos, que são
-    // sobre conexão, switch e remoção — no modo `fixo` ninguém é consultado.
+
+
     equipe: [],
     conexoes: [
-      { id: CANAL_QR, nome: "Plantão", status: "WORKING", aceitaMensagemLivre: true, atendeClientes: false },
-      { id: CANAL_OFICIAL, nome: "Oficial", status: "WORKING", aceitaMensagemLivre: false, atendeClientes: true },
+      { id: CHANNEL_QR, nome: "Plantão", status: "WORKING", aceitaMensagemLivre: true, atendeClientes: false },
+      { id: CHANNEL_OFFICIAL, nome: "Oficial", status: "WORKING", aceitaMensagemLivre: false, atendeClientes: true },
     ],
     avisos: [],
     pode_ligar: true,
     entregas: [],
-    laco: LACO_VAZIO,
+    laco: LOOP_EMPTY,
     ...patch,
   };
 }
 
-function montar(dados: EstadoDoAviso | undefined, extra: { isLoading?: boolean; error?: unknown } = {}) {
-  consulta.mockReturnValue({ data: dados, isLoading: extra.isLoading ?? false, error: extra.error ?? null });
+function build(date: EstadoDoAviso | undefined, extra: { isLoading?: boolean; error?: unknown } = {}) {
+  query.mockReturnValue({ data: date, isLoading: extra.isLoading ?? false, error: extra.error ?? null });
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <AvisoNoWhatsApp />
@@ -73,121 +73,121 @@ function montar(dados: EstadoDoAviso | undefined, extra: { isLoading?: boolean; 
   );
 }
 
-describe("o seletor de conexão", () => {
-  it("só oferece quem manda texto livre — a capacidade, nunca o provedor", () => {
-    montar(estado());
-    // O canal oficial está na lista de conexões e NÃO está no seletor: ele
-    // aceitaria a configuração e nunca entregaria um aviso.
+describe("the connection selector", () => {
+  it("only offers those who send free texts — the capacity, never the provider", () => {
+    build(state());
+
+
     expect(screen.queryByText("Oficial")).toBeNull();
   });
 
-  it("sem nenhuma conexão que sirva, o seletor fica desabilitado", () => {
-    montar(
-      estado({
+  it("without any suitable connection, the selector is disabled", () => {
+    build(
+      state({
         conexoes: [
-          { id: CANAL_OFICIAL, nome: "Oficial", status: "WORKING", aceitaMensagemLivre: false, atendeClientes: true },
+          { id: CHANNEL_OFFICIAL, nome: "Oficial", status: "WORKING", aceitaMensagemLivre: false, atendeClientes: true },
         ],
         config: null,
       }),
     );
-    // O seletor da CONEXÃO, pelo rótulo: desde o #3803 há um segundo combobox
-    // na tela (o modo do destino), e `getByRole("combobox")` passou a achar dois.
+
+
     expect(screen.getByLabelText("Connection that sends alerts")).toBeDisabled();
   });
 });
 
-describe("o número oficial com modelo aprovado (migration 9094)", () => {
-  const MODELO = {
+describe("the official number with approved model (migration 9094)", () => {
+  const TEMPLATE = {
     id: "33333333-3333-4333-8333-333333333333",
     nome: "aviso_da_equipe",
     idioma: "pt_BR",
     corpo: "🔔 Aviso do CRM\n\n{{1}}\n\nAbra o CRM.",
   };
-  const oficialComModelo = {
-    id: CANAL_OFICIAL,
+  const officialWithTemplate = {
+    id: CHANNEL_OFFICIAL,
     nome: "Oficial",
     status: "WORKING",
     aceitaMensagemLivre: false,
     atendeClientes: false,
-    modelos: [MODELO],
+    modelos: [TEMPLATE],
   };
-  const configOficial = (modelo_id: string | null) => ({
-    channel_session_id: CANAL_OFICIAL,
+  const configOfficial = (template_id: string | null) => ({
+    channel_session_id: CHANNEL_OFFICIAL,
     telefone: "+5531900000001",
     rotulo: null,
     ligado: false,
     resposta_whatsapp_habilitada: false,
-    modelo_id,
+    modelo_id: template_id,
     atualizado_em: "2026-10-23T12:00:00.000Z",
     destino_modo: "fixo" as const,
   });
 
-  it("escolhido, ele pede o modelo e mostra a prévia do texto que vai sair", () => {
-    montar(estado({ conexoes: [oficialComModelo], config: configOficial(MODELO.id) }));
+  it("chosen, it asks for the model and shows a preview of the text that will appear", () => {
+    build(state({ conexoes: [officialWithTemplate], config: configOfficial(TEMPLATE.id) }));
     expect(screen.getByTestId("bloco-do-modelo")).toBeInTheDocument();
     expect(screen.getByTestId("previa-do-modelo").textContent).toContain("{{1}}");
-    // Com o modelo que serve, o switch destrava como numa conexão de texto livre.
+
     expect(screen.getByRole("switch", { name: "Receive alerts on WhatsApp" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
-  it("sem o modelo escolhido, nem liga nem salva", () => {
-    montar(estado({ conexoes: [oficialComModelo], config: configOficial(null) }));
+  it("Without the chosen model, it won't turn on or save", () => {
+    build(state({ conexoes: [officialWithTemplate], config: configOfficial(null) }));
     expect(screen.getByTestId("bloco-do-modelo")).toBeInTheDocument();
     expect(screen.queryByTestId("previa-do-modelo")).toBeNull();
     expect(screen.getByRole("switch", { name: "Receive alerts on WhatsApp" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
-  it("a conexão SALVA cujo modelo saiu de vigor continua no seletor, e diz o que falta", () => {
-    montar(estado({ conexoes: [{ ...oficialComModelo, modelos: [] }], config: configOficial(MODELO.id) }));
+  it("the SAVED connection whose model is no longer valid remains in the selector, and says what is missing", () => {
+    build(state({ conexoes: [{ ...officialWithTemplate, modelos: [] }], config: configOfficial(TEMPLATE.id) }));
     expect(screen.getByTestId("conexao-sem-modelo").textContent).toContain("This connection has no approved template with one variable.");
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(screen.getByRole("switch", { name: "Receive alerts on WhatsApp" })).toBeDisabled();
   });
 
-  it("a conexão de texto livre não pede modelo nenhum", () => {
-    montar(estado({ conexoes: [estado().conexoes[0]!, oficialComModelo] }));
+  it("free text connection does not require any template", () => {
+    build(state({ conexoes: [state().conexoes[0]!, officialWithTemplate] }));
     expect(screen.queryByTestId("bloco-do-modelo")).toBeNull();
   });
 
-  it("o bloqueio do modelo vira frase, com o caminho para criar um", () => {
-    montar(
-      estado({
-        conexoes: [oficialComModelo],
-        config: configOficial(null),
+  it("the model block becomes a sentence, with the path to creating a", () => {
+    build(
+      state({
+        conexoes: [officialWithTemplate],
+        config: configOfficial(null),
         avisos: [{ codigo: "oficial_sem_modelo", bloqueia: true, dados: { conexao: "Oficial", modelos: 1 } }],
       }),
     );
-    const bloco = screen.getByTestId("alerta-oficial_sem_modelo");
-    expect(bloco.dataset.bloqueia).toBe("sim");
-    expect(bloco.textContent).toContain("Choose one of its templates with a single variable below — the alert goes inside it.");
+    const block = screen.getByTestId("alerta-oficial_sem_modelo");
+    expect(block.dataset.bloqueia).toBe("sim");
+    expect(block.textContent).toContain("Choose one of its templates with a single variable below — the alert goes inside it.");
   });
 });
 
-describe("os avisos de estado viram frase", () => {
-  it("cada código tem um bloco próprio, e o bloqueio é marcado no DOM", () => {
-    montar(
-      estado({
+describe("status warnings become phrases", () => {
+  it("each code has its own block, and the block is marked in the DOM", () => {
+    build(
+      state({
         avisos: [
           { codigo: "sem_endereco_publico", bloqueia: true },
           { codigo: "conexao_atende_clientes", bloqueia: false, dados: { conexao: "Plantão" } },
         ],
       }),
     );
-    const bloqueio = screen.getByTestId("alerta-sem_endereco_publico");
-    expect(bloqueio.dataset.bloqueia).toBe("sim");
-    expect(bloqueio.textContent).toContain("The system's public address hasn't been configured yet, so the alert's link wouldn't open anything.");
+    const lock = screen.getByTestId("alerta-sem_endereco_publico");
+    expect(lock.dataset.bloqueia).toBe("sim");
+    expect(lock.textContent).toContain("The system's public address hasn't been configured yet, so the alert's link wouldn't open anything.");
 
-    const alerta = screen.getByTestId("alerta-conexao_atende_clientes");
-    expect(alerta.dataset.bloqueia).toBe("nao");
-    // Permitido, com alerta — é decisão registrada do dono do produto.
-    expect(alerta.textContent).toContain("It works — but a number dedicated to alerts is safer.");
+    const alert = screen.getByTestId("alerta-conexao_atende_clientes");
+    expect(alert.dataset.bloqueia).toBe("nao");
+
+    expect(alert.textContent).toContain("It works — but a number dedicated to alerts is safer.");
   });
 
-  it("o aquecimento mostra os NÚMEROS, que é a informação que faltava", () => {
-    montar(
-      estado({
+  it("the warm-up shows the NUMBERS, which is the missing information", () => {
+    build(
+      state({
         avisos: [
           {
             codigo: "aquecimento",
@@ -197,15 +197,15 @@ describe("os avisos de estado viram frase", () => {
         ],
       }),
     );
-    const bloco = screen.getByTestId("aquecimento-de-hoje");
-    expect(bloco.textContent).toContain("7");
-    expect(bloco.textContent).toContain("20");
-    expect(bloco.textContent).toContain("12/10");
+    const block = screen.getByTestId("aquecimento-de-hoje");
+    expect(block.textContent).toContain("7");
+    expect(block.textContent).toContain("20");
+    expect(block.textContent).toContain("12/10");
   });
 
-  it("o descarte diz o total e a data — nunca um número que o banco não guarda", () => {
-    montar(
-      estado({
+  it("the disposal says the total and the date — never a number that the bank doesn't keep", () => {
+    build(
+      state({
         avisos: [
           {
             codigo: "descarte_acontecendo",
@@ -215,49 +215,49 @@ describe("os avisos de estado viram frase", () => {
         ],
       }),
     );
-    const bloco = screen.getByTestId("descarte-de-hoje");
-    expect(bloco.textContent).toContain("3");
-    expect(bloco.textContent).toContain("09/17");
+    const block = screen.getByTestId("descarte-de-hoje");
+    expect(block.textContent).toContain("3");
+    expect(block.textContent).toContain("09/17");
   });
 
-  it("o texto do descarte segue a opção de responder casos pelo WhatsApp", () => {
-    const descarte = (comandos: number) =>
-      estado({
+  it("the disposal text follows the option to respond to cases via WhatsApp", () => {
+    const discard = (commands: number) =>
+      state({
         avisos: [
           {
             codigo: "descarte_acontecendo",
             bloqueia: false,
-            dados: { ignoradas: 3, ultimaEm: "2026-09-17T15:30:00.000Z", comandos },
+            dados: { ignoradas: 3, ultimaEm: "2026-09-17T15:30:00.000Z", comandos: commands },
           },
         ],
       });
-    const { unmount } = montar(descarte(0));
+    const { unmount } = build(discard(0));
     expect(screen.getByTestId("alerta-descarte_acontecendo").textContent).toContain(
       "Whoever replies to that number doesn't become a conversation, doesn't become a contact, and doesn't reach the CRM.",
     );
     expect(screen.getByTestId("alerta-descarte_acontecendo").textContent).not.toContain("RESPONDER");
     unmount();
-    montar(descarte(1));
+    build(discard(1));
     expect(screen.getByTestId("alerta-descarte_acontecendo").textContent).toContain("RESPONDER");
   });
 
-  it("instalação saudável não mostra bloco de alerta nenhum", () => {
-    montar(estado());
+  it("healthy installation shows no warning block", () => {
+    build(state());
     expect(screen.queryByTestId("alertas-do-aviso")).toBeNull();
   });
 });
 
-describe("o switch e o botão de teste", () => {
-  it("o switch fica travado quando a regra diz que não dá para ligar", () => {
-    montar(estado({ pode_ligar: false, config: null }));
+describe("the switch and test button", () => {
+  it("the switch is stuck when the rule says it cannot be turned on", () => {
+    build(state({ pode_ligar: false, config: null }));
     expect(screen.getByRole("switch", { name: "Receive alerts on WhatsApp" })).toBeDisabled();
   });
 
-  it("sem endereço público o switch fica travado MESMO com conexão e número salvos", () => {
-    // O caso que um `||` entre "o servidor deixa" e "o rascunho está completo"
-    // deixaria passar: o aviso nasceria ligado com um link que não abre nada.
-    montar(
-      estado({
+  it("Without a public address, the switch is locked EVEN with a saved connection and number", () => {
+
+
+    build(
+      state({
         pode_ligar: false,
         avisos: [{ codigo: "sem_endereco_publico", bloqueia: true }],
       }),
@@ -265,39 +265,39 @@ describe("o switch e o botão de teste", () => {
     expect(screen.getByRole("switch", { name: "Receive alerts on WhatsApp" })).toBeDisabled();
   });
 
-  it("com tudo em ordem o switch destrava", () => {
-    montar(estado());
+  it("with everything in order the switch unlocks", () => {
+    build(state());
     expect(screen.getByRole("switch", { name: "Receive alerts on WhatsApp" })).toBeEnabled();
   });
 
-  it("o botão de teste só fica ativo com configuração SALVA", () => {
-    montar(estado({ config: null }));
+  it("the test button is only active with a SAVEd configuration", () => {
+    build(state({ config: null }));
     expect(screen.getByRole("button", { name: /test/i })).toBeDisabled();
 
-    montar(estado());
+    build(state());
     expect(screen.getAllByRole("button", { name: /test/i }).at(-1)).toBeEnabled();
   });
 
-  it("o preço do teste está escrito ANTES do clique", () => {
-    montar(estado());
+  it("the trial price is written BEFORE the click", () => {
+    build(state());
     expect(screen.getByText(/counts toward that number's daily limit/i)).toBeInTheDocument();
   });
 });
 
-describe("a lista de entregas", () => {
-  it("vazia, explica o que vai aparecer ali — e não finge que está tudo bem", () => {
-    montar(estado());
-    const vazia = screen.getByTestId("entregas-vazias");
-    expect(vazia.textContent).toContain("No case alerts in this list yet.");
-    expect(vazia.textContent).toContain("Attempts show up here when the assistant opens a case, even if they fail.");
+describe("the delivery list", () => {
+  it("empty, explains what will appear there — and doesn't pretend that everything is fine", () => {
+    build(state());
+    const empty = screen.getByTestId("entregas-vazias");
+    expect(empty.textContent).toContain("No case alerts in this list yet.");
+    expect(empty.textContent).toContain("Attempts show up here when the assistant opens a case, even if they fail.");
     expect(screen.getByRole("heading", { name: "Latest case alerts" })).toBeInTheDocument();
     expect(screen.getByText(/the result of handoff-to-human alerts/i).textContent)
       .toContain("corresponding item in the Alert center");
   });
 
-  it("mostra a situação, o destino MASCARADO e a frase do erro", () => {
-    montar(
-      estado({
+  it("shows the situation, the MASKED destination and the error phrase", () => {
+    build(
+      state({
         entregas: [
           {
             id: "e1",
@@ -324,42 +324,42 @@ describe("a lista de entregas", () => {
         ],
       }),
     );
-    const lista = screen.getByTestId("lista-de-entregas");
-    expect(lista.textContent).toContain("••••6398");
-    expect(lista.textContent).toContain("The number that sends alerts reached the daily limit of the warm-up period.");
-    expect(lista.querySelectorAll("li")[0]?.textContent).toContain("Opening");
-    expect(lista.querySelectorAll("li")[1]?.textContent).toContain("Client reply");
-    // O número inteiro nunca entra nesta lista: quem a lê pode ser `manager`.
-    expect(lista.textContent).not.toContain("998966398");
+    const list = screen.getByTestId("lista-de-entregas");
+    expect(list.textContent).toContain("••••6398");
+    expect(list.textContent).toContain("The number that sends alerts reached the daily limit of the warm-up period.");
+    expect(list.querySelectorAll("li")[0]?.textContent).toContain("Opening");
+    expect(list.querySelectorAll("li")[1]?.textContent).toContain("Client reply");
+
+    expect(list.textContent).not.toContain("998966398");
   });
 });
 
-describe("o que a tela diz sem ninguém perguntar", () => {
-  it("diz quando o aviso de caso sai de novo, quando não sai, e separa do episódio de transferência", () => {
-    montar(estado());
-    const avisoDeCaso = screen.getByText(/again when it records the client's reply/i);
-    expect(avisoDeCaso.textContent).toContain("this second alert doesn't go out");
-    expect(avisoDeCaso.textContent).toContain("follow-up continues in the Notification center");
-    const transferencia = screen.getByText(/on handoffs to human support/i);
-    expect(transferencia.textContent).toContain("one alert attempt per episode");
-    expect(transferencia.textContent).toContain("without a conversation summary");
-    expect(transferencia.textContent).toContain(
+describe("what the screen says without anyone asking", () => {
+  it("tells when the case notice comes out again, when it doesn't, and separates it from the transfer episode", () => {
+    build(state());
+    const noticeOfCase = screen.getByText(/again when it records the client's reply/i);
+    expect(noticeOfCase.textContent).toContain("this second alert doesn't go out");
+    expect(noticeOfCase.textContent).toContain("follow-up continues in the Notification center");
+    const transfer = screen.getByText(/on handoffs to human support/i);
+    expect(transfer.textContent).toContain("one alert attempt per episode");
+    expect(transfer.textContent).toContain("without a conversation summary");
+    expect(transfer.textContent).toContain(
       "After automatic support resumes, a new handoff can trigger another alert",
     );
-    expect(transferencia.textContent).toContain("Check the result in the Alert center");
-    expect(transferencia.textContent).toContain("reply to the customer through the CRM");
+    expect(transfer.textContent).toContain("Check the result in the Alert center");
+    expect(transfer.textContent).toContain("reply to the customer through the CRM");
   });
 
-  it("o laço de retorno sem amostra diz que não há amostra, e não mostra zero", () => {
-    montar(estado());
-    const laco = screen.getByTestId("laco-do-aviso");
-    expect(laco.textContent).toContain("There aren't enough cases in the last 30 days to compare yet.");
-    expect(laco.textContent).not.toContain("0 min");
+  it("the no-sample loopback says there is no sample, and shows zero", () => {
+    build(state());
+    const loop = screen.getByTestId("laco-do-aviso");
+    expect(loop.textContent).toContain("There aren't enough cases in the last 30 days to compare yet.");
+    expect(loop.textContent).not.toContain("0 min");
   });
 
-  it("com amostra, os dois grupos aparecem lado a lado", () => {
-    montar(
-      estado({
+  it("with sample, the two groups appear side by side", () => {
+    build(
+      state({
         laco: {
           comAviso: { casos: 4, respondidos: 3, medianaMinutos: 12 },
           semAviso: { casos: 6, respondidos: 5, medianaMinutos: 190 },
@@ -367,60 +367,60 @@ describe("o que a tela diz sem ninguém perguntar", () => {
         },
       }),
     );
-    const laco = screen.getByTestId("laco-do-aviso");
-    expect(laco.textContent).toContain("12 min");
-    expect(laco.textContent).toContain("190 min");
+    const loop = screen.getByTestId("laco-do-aviso");
+    expect(loop.textContent).toContain("12 min");
+    expect(loop.textContent).toContain("190 min");
   });
 });
 
-describe("a remoção do destinatário (issue #3338)", () => {
-  it("só aparece com configuração SALVA — antes disso não há o que remover", () => {
-    montar(estado({ config: null }));
+describe("removing the recipient (issue #3338)", () => {
+  it("only appears with SAVED configuration — before that there is nothing to remove", () => {
+    build(state({ config: null }));
     expect(screen.queryByRole("button", { name: /Remove recipient/i })).toBeNull();
 
-    montar(estado());
+    build(state());
     expect(
       screen.getAllByRole("button", { name: /Remove recipient/i }).at(-1),
     ).toBeInTheDocument();
   });
 
-  it("a confirmação diz a consequência ANTES de apagar, e dá como voltar atrás", () => {
-    montar(estado());
+  it("the confirmation says the consequence BEFORE deleting, and gives you how to go back", () => {
+    build(state());
     fireEvent.click(screen.getByRole("button", { name: "Remove recipient" }));
 
-    const bloco = screen.getByTestId("confirmar-remocao");
-    expect(bloco.textContent).toContain("The alert settings are deleted and this number goes back to being a regular number:");
-    // A configuração apagada também é lida pela Agenda e pela ação "Mensagem
-    // para a equipe": a confirmação tem de dizer que esses envios param junto.
-    expect(bloco.textContent).toContain("Calendar");
-    expect(bloco.textContent).toContain("Message to the team");
+    const block = screen.getByTestId("confirmar-remocao");
+    expect(block.textContent).toContain("The alert settings are deleted and this number goes back to being a regular number:");
+
+
+    expect(block.textContent).toContain("Calendar");
+    expect(block.textContent).toContain("Message to the team");
     expect(screen.getByRole("button", { name: "Keep" })).toBeInTheDocument();
 
-    // Desistir fecha a pergunta e não é remoção nenhuma.
+
     fireEvent.click(screen.getByRole("button", { name: "Keep" }));
     expect(screen.queryByTestId("confirmar-remocao")).toBeNull();
   });
 
-  it("a remoção é OUTRA coisa que o switch: a tela diz isso", () => {
-    montar(estado());
+  it("removal is ANOTHER thing than the switch: the screen says so", () => {
+    build(state());
     expect(screen.getByText(/leaves the settings and goes back into the Inbox/i)).toBeInTheDocument();
   });
 });
 
-describe("a tela degrada sem mentir", () => {
-  it("falha de leitura não vira formulário vazio ligável", () => {
-    montar(undefined, { error: new Error("boom") });
+describe("the screen degrades without lying", () => {
+  it("reading failure does not turn into linkable empty form", () => {
+    build(undefined, { error: new Error("boom") });
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.getByText(/Couldn't open this screen right now\./i)).toBeInTheDocument();
   });
 });
 
-describe("o membro da equipe que também é cliente (#3900)", () => {
-  it("o bloco da equipe diz que o número dele CONTINUA entrando no CRM", () => {
-    montar(
-      estado({
+describe("the team member who is also a customer (#3900)", () => {
+  it("the team pad says his number STILL goes into the CRM", () => {
+    build(
+      state({
         config: {
-          channel_session_id: CANAL_QR,
+          channel_session_id: CHANNEL_QR,
           telefone: "+5531998966398",
           rotulo: "Ana's on-call shift",
           ligado: true,
@@ -437,82 +437,82 @@ describe("o membro da equipe que também é cliente (#3900)", () => {
         ],
       }),
     );
-    const frase = screen.getByTestId("membro-que-tambem-e-cliente");
-    expect(frase.textContent).toContain("In that case the number still receives the alert and keeps coming into the CRM:");
-    expect(frase.textContent).toContain("unlike an internal number, which stops turning into a conversation.");
+    const phrase = screen.getByTestId("membro-que-tambem-e-cliente");
+    expect(phrase.textContent).toContain("In that case the number still receives the alert and keeps coming into the CRM:");
+    expect(phrase.textContent).toContain("unlike an internal number, which stops turning into a conversation.");
   });
 });
 
-describe("o WhatsApp da equipe quando ainda não há configuração salva (#3935)", () => {
-  const ATENDENTE = "5f000000-0000-4000-8000-00000000b001";
-  const NUMERO_DA_ATENDENTE = "+5531988883935";
-  const NUMERO_DO_AVISO = "+5531977773935";
+describe("team WhatsApp when there is no saved configuration yet (#3935)", () => {
+  const ATTENDANT = "5f000000-0000-4000-8000-00000000b001";
+  const NUMBER_OF_ATTENDANT = "+5531988883935";
+  const NUMBER_OF_NOTICE = "+5531977773935";
 
-  function semConfiguracao(patch: Partial<EstadoDoAviso> = {}) {
-    return montar(
-      estado({
+  function withoutConfiguration(patch: Partial<EstadoDoAviso> = {}) {
+    return build(
+      state({
         config: null,
-        equipe: [{ user_id: ATENDENTE, nome: "Ana", whatsapp: NUMERO_DA_ATENDENTE }],
+        equipe: [{ user_id: ATTENDANT, nome: "Ana", whatsapp: NUMBER_OF_ATTENDANT }],
         ...patch,
       }),
     );
   }
 
-  /** O caminho da issue: escolher a conexão, digitar o número do aviso e salvar. */
-  async function preencherESalvar() {
+
+  async function fillESave() {
     const user = userEvent.setup({ delay: null });
     await user.click(screen.getByLabelText("Connection that sends alerts"));
     await user.click(await screen.findByRole("option", { name: "Plantão" }));
     fireEvent.change(screen.getByLabelText("Number that receives alerts"), {
-      target: { value: NUMERO_DO_AVISO },
+      target: { value: NUMBER_OF_NOTICE },
     });
     await user.click(screen.getByRole("button", { name: "Save" }));
   }
 
-  function corpoEnviado() {
-    return salvarRegistrado.mock.calls[0]![0] as unknown as {
+  function bodySent() {
+    return saveRegistered.mock.calls[0]![0] as unknown as {
       responsaveis: Array<{ user_id: string; whatsapp?: string | null }>;
     };
   }
 
-  it("o rascunho parte dos números GRAVADOS, e não de campos vazios", async () => {
-    semConfiguracao();
-    await preencherESalvar();
+  it("the draft starts from the RECORDED numbers, not from empty fields", async () => {
+    withoutConfiguration();
+    await fillESave();
 
-    const corpo = corpoEnviado();
-    expect(corpo.responsaveis).toHaveLength(1);
-    expect(corpo.responsaveis[0]!.user_id).toBe(ATENDENTE);
-    // Antes do #3935 este campo ia `null`: a tela apagava o número de quem nunca
-    // pediu, e ninguém era avisado.
-    expect(corpo.responsaveis[0]!.whatsapp).toBe(NUMERO_DA_ATENDENTE);
+    const bodyLocal = bodySent();
+    expect(bodyLocal.responsaveis).toHaveLength(1);
+    expect(bodyLocal.responsaveis[0]!.user_id).toBe(ATTENDANT);
+
+
+    expect(bodyLocal.responsaveis[0]!.whatsapp).toBe(NUMBER_OF_ATTENDANT);
   });
 
-  it("quem está sem número vai como `null` — apagar de propósito segue possível", async () => {
-    semConfiguracao({ equipe: [{ user_id: ATENDENTE, nome: "Ana", whatsapp: null }] });
-    await preencherESalvar();
+  it("whoever doesn't have a number goes as `null` — deleting it on purpose is still possible", async () => {
+    withoutConfiguration({ equipe: [{ user_id: ATTENDANT, nome: "Ana", whatsapp: null }] });
+    await fillESave();
 
-    expect(corpoEnviado().responsaveis[0]!.whatsapp).toBeNull();
+    expect(bodySent().responsaveis[0]!.whatsapp).toBeNull();
   });
 
-  it("a equipe que não pôde ser lida aparece como falha, e não como \"não há ninguém\"", () => {
-    montar(
-      estado({
-        config: { ...estado().config!, destino_modo: "responsavel" },
+  it("the team that could not be read appears as failed, not as \"there is no one\"", () => {
+    build(
+      state({
+        config: { ...state().config!, destino_modo: "responsavel" },
         equipe: [],
         equipe_indisponivel: true,
       }),
     );
 
     expect(screen.getByTestId("equipe-indisponivel").textContent).toContain("Refresh the page before saving:");
-    // Sem saber quem tem número, o modo `responsavel` não se salva às cegas.
+
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(screen.queryByText("There are no other people in this organization yet.")).toBeNull();
   });
 
-  it("controle: com a equipe LIDA e vazia, a frase é a de sempre e o salvar funciona", () => {
-    montar(
-      estado({
-        config: { ...estado().config!, destino_modo: "responsavel" },
+  it("control: with the LIDA team and empty, the phrase is as usual and the save works", () => {
+    build(
+      state({
+        config: { ...state().config!, destino_modo: "responsavel" },
         equipe: [],
         equipe_indisponivel: false,
       }),

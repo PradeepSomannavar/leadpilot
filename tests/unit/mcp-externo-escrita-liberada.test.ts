@@ -6,8 +6,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 const auditSpy = vi.fn();
 vi.mock("@/lib/audit", () => ({ audit: (e: unknown) => auditSpy(e) }));
 
-// A chave de cifragem da instalação tem de existir ANTES de `lib/env.ts`: é ela
-// que abre as colunas cifradas do registro (o caso da carga, grupo 3).
+
+
 vi.hoisted(() => {
   process.env.AI_CRED_AES_KEY = "iBc1Z2gYaAH4rEHs1dHQ2dvNQ6t4OfrdE1/Y6OSvtZY=";
 });
@@ -32,16 +32,16 @@ import { cifrarChaveMcpExterno } from "@/lib/mcp/servidor-externo/segredo";
 import type { McpContext } from "@/lib/mcp/types";
 
 const ORG = "bcc12320-f555-4fef-8d90-38a0ac5950e0";
-const CONTATO = "4f1c2d3e-0000-4000-8000-00000000c0a1";
-const CHAVE = "chave-do-erp-4445";
+const CONTACT = "4f1c2d3e-0000-4000-8000-00000000c0a1";
+const KEY = "chave-do-erp-4445";
 
-const TEXTO_CONFIRMADO = "Reserva confirmada para 20/11/2026 às 15h00 (America/Sao_Paulo).";
-const TOKENS_DISPONIVEIS = "20/11 15h00, 21/11 09h30, 22/11 16h00";
+const TEXT_CONFIRMED = "Reserva confirmada para 20/11/2026 às 15h00 (America/Sao_Paulo).";
+const TOKENS_AVAILABLE = "20/11 15h00, 21/11 09h30, 22/11 16h00";
 
-/** O que o stub recebeu de `tools/call`, na ordem. */
-const chamadas: Array<{ nome: unknown; argumentos: Record<string, unknown> }> = [];
 
-type Mensagem = {
+const calls: Array<{ nome: unknown; argumentos: Record<string, unknown> }> = [];
+
+type Message = {
   id?: unknown;
   method?: string;
   params?: { name?: unknown; arguments?: Record<string, unknown> };
@@ -50,12 +50,12 @@ type Mensagem = {
 let http: Server;
 let base = "";
 
-/** `true` = o próximo `tools/call` de agendamento não responde (ERP mudo). */
+
 let erpMudo = false;
 
-function responderA(mensagem: Mensagem): unknown | null {
-  if (mensagem.id === undefined || mensagem.method === undefined) return null;
-  const { id, method, params } = mensagem;
+function responder(message: Message): unknown | null {
+  if (message.id === undefined || message.method === undefined) return null;
+  const { id, method, params } = message;
   if (method === "initialize") {
     return {
       jsonrpc: "2.0",
@@ -74,14 +74,14 @@ function responderA(mensagem: Mensagem): unknown | null {
       result: {
         tools: [
           {
-            // LEITURA de verdade: declara `readOnlyHint`.
+
             name: "erp_consultar_disponibilidade",
             description: "Consulta os horários livres na agenda.",
             inputSchema: { type: "object", properties: { data: { type: "string" } } },
             annotations: { readOnlyHint: true },
           },
           {
-            // ESCRITA: não declara `readOnlyHint`.
+
             name: "erp_criar_agendamento",
             description: "Cria a reserva na agenda do sistema de fora.",
             inputSchema: {
@@ -109,45 +109,45 @@ function responderA(mensagem: Mensagem): unknown | null {
     };
   }
   if (method === "tools/call") {
-    const nome = params?.name;
-    chamadas.push({ nome, argumentos: (params?.arguments ?? {}) as Record<string, unknown> });
-    if (nome === "erp_consultar_disponibilidade") {
-      return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: TOKENS_DISPONIVEIS }] } };
+    const name = params?.name;
+    calls.push({ nome: name, argumentos: (params?.arguments ?? {}) as Record<string, unknown> });
+    if (name === "erp_consultar_disponibilidade") {
+      return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: TOKENS_AVAILABLE }] } };
     }
-    if (nome === "erp_criar_agendamento") {
-      return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: TEXTO_CONFIRMADO }] } };
+    if (name === "erp_criar_agendamento") {
+      return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: TEXT_CONFIRMED }] } };
     }
-    return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: `ok: ${String(nome)}` }] } };
+    return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: `ok: ${String(name)}` }] } };
   }
   return { jsonrpc: "2.0", id, error: { code: -32601, message: `método desconhecido: ${method}` } };
 }
 
 beforeAll(async () => {
-  http = createServer((req, res) => {
+  http = createServer((req, response) => {
     if (req.method !== "POST") {
-      res.writeHead(405).end();
+      response.writeHead(405).end();
       return;
     }
-    let corpo = "";
-    req.on("data", (pedaco) => (corpo += pedaco));
+    let body = "";
+    req.on("data", (piece) => (body += piece));
     req.on("end", () => {
-      let mensagens: Mensagem[] = [];
+      let messages: Message[] = [];
       try {
-        const bruto = JSON.parse(corpo || "[]") as Mensagem | Mensagem[];
-        mensagens = Array.isArray(bruto) ? bruto : [bruto];
+        const bruto = JSON.parse(body || "[]") as Message | Message[];
+        messages = Array.isArray(bruto) ? bruto : [bruto];
       } catch {
-        res.writeHead(400).end();
+        response.writeHead(400).end();
         return;
       }
-      if (erpMudo && mensagens.some((m) => m.method === "tools/call")) {
+      if (erpMudo && messages.some((m) => m.method === "tools/call")) {
         setTimeout(() => {
-          if (!res.writableEnded) res.writeHead(503).end();
+          if (!response.writableEnded) response.writeHead(503).end();
         }, 20_000);
         return;
       }
-      const respostas = mensagens.map(responderA).filter((r) => r !== null);
-      res.writeHead(200, { "content-type": "application/json", "mcp-session-id": "stub-4445" });
-      res.end(JSON.stringify(respostas.length === 1 ? respostas[0] : respostas));
+      const responses = messages.map(responder).filter((r) => r !== null);
+      response.writeHead(200, { "content-type": "application/json", "mcp-session-id": "stub-4445" });
+      response.end(JSON.stringify(responses.length === 1 ? responses[0] : responses));
     });
   });
   await new Promise<void>((ok) => http.listen(0, "127.0.0.1", ok));
@@ -159,12 +159,12 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
-  chamadas.length = 0;
+  calls.length = 0;
   erpMudo = false;
   auditSpy.mockClear();
 });
 
-function fetchDoStub() {
+function fetchStub() {
   return fetchDeSaida(base, {
     conferirUrl: (url) => {
       if (!url.startsWith(base)) assertSafeOutboundUrl(url);
@@ -175,7 +175,7 @@ function fetchDoStub() {
   });
 }
 
-const FERRAMENTAS: FerramentaRemota[] = [
+const TOOLS: FerramentaRemota[] = [
   { name: "erp_consultar_disponibilidade", somenteLeitura: true },
   { name: "erp_criar_agendamento" },
   { name: "erp_cancelar_reserva" },
@@ -189,18 +189,18 @@ const auth = {
   scopes: ["mcp:read", "mcp:write"],
 } as unknown as McpAuthResult;
 
-function bancoDeMentira() {
-  const cadeia: Record<string, unknown> = {
-    select: () => cadeia,
-    eq: () => cadeia,
+function databaseOfLie() {
+  const chain: Record<string, unknown> = {
+    select: () => chain,
+    eq: () => chain,
     maybeSingle: async () => ({ data: null, error: null }),
     then: (resolve: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve),
   };
-  return { from: () => cadeia } as never;
+  return { from: () => chain } as never;
 }
 
-function contexto(): McpContext {
-  const supabase = bancoDeMentira();
+function context(): McpContext {
+  const supabase = databaseOfLie();
   return {
     organizationId: ORG,
     role: auth.role,
@@ -211,48 +211,48 @@ function contexto(): McpContext {
   } as unknown as McpContext;
 }
 
-/** O turno de atendimento: contato identificado + a liberação desta conexão. */
-function turno(opts: { liberadas: readonly string[]; escolhas: string[]; comContato?: boolean }) {
-  const supabase = bancoDeMentira();
-  const comContato = opts.comContato !== false;
+
+function shift(opts: { liberadas: readonly string[]; escolhas: string[]; comContato?: boolean }) {
+  const supabase = databaseOfLie();
+  const withContact = opts.comContato !== false;
   return pickToolsFromMcp({
     supabase,
-    ctx: contexto(),
+    ctx: context(),
     auth,
     toolIds: opts.escolhas,
     handoffToolEnabled: false,
     handoffSignal: { triggered: false },
-    ...(comContato ? { contatoDoTurno: CONTATO } : {}),
+    ...(withContact ? { contatoDoTurno: CONTACT } : {}),
     servidorMcpExterno: {
-      servidor: { endpoint: base, chave: CHAVE },
-      ferramentas: FERRAMENTAS,
-      fetch: fetchDoStub(),
-      ...(comContato ? { contato: CONTATO, cabecalhos: { "X-Deskcomm-Contato-Id": CONTATO } } : {}),
+      servidor: { endpoint: base, chave: KEY },
+      ferramentas: TOOLS,
+      fetch: fetchStub(),
+      ...(withContact ? { contato: CONTACT, cabecalhos: { "X-Deskcomm-Contato-Id": CONTACT } } : {}),
       escritasLiberadas: opts.liberadas,
     },
   });
 }
 
-type Executavel = { execute: (a: unknown) => Promise<unknown> };
+type Executable = { execute: (a: unknown) => Promise<unknown> };
 
-function ferramenta(montadas: Record<string, unknown>, nome: string): Executavel {
-  const f = montadas[nome] as Executavel | undefined;
-  if (!f) throw new Error(`a ferramenta ${nome} não montou neste turno`);
+function tool(mounted: Record<string, unknown>, name: string): Executable {
+  const f = mounted[name] as Executable | undefined;
+  if (!f) throw new Error(`a ferramenta ${name} não montou neste turno`);
   return f;
 }
 
-function ultimaAuditoriaDa(toolName: string): Record<string, unknown> {
-  const eventos = auditSpy.mock.calls
+function lastAuditOf(toolName: string): Record<string, unknown> {
+  const events = auditSpy.mock.calls
     .map((c) => c[0] as { action?: string; metadata?: Record<string, unknown> })
     .filter((e) => e.action === "mcp.tool_called" && e.metadata?.tool_name === toolName);
-  expect(eventos.length, `nenhuma entrada de auditoria para ${toolName}`).toBeGreaterThan(0);
-  return eventos.at(-1)!.metadata as Record<string, unknown>;
+  expect(events.length, `nenhuma entrada de auditoria para ${toolName}`).toBeGreaterThan(0);
+  return events.at(-1)!.metadata as Record<string, unknown>;
 }
 
-// ─── 1. A configuração: lista explícita, por conexão ────────────────────────
 
-describe("a liberação de escrita é uma LISTA explícita, por conexão", () => {
-  it("cruza pelo nome da conexão: o que foi liberado numa não vale em outra", () => {
+
+describe("write release is an explicit LIST, per connection", () => {
+  it("crosses by connection name: what was released in one is not valid in another", () => {
     const config = lerEscritaLiberada({
       mcp_externo_escrita: {
         conexoes: { [CONEXAO_COMPARTILHADA]: ["criar_agendamento"], "outro-servidor": ["cancelar_reserva"] },
@@ -263,25 +263,25 @@ describe("a liberação de escrita é uma LISTA explícita, por conexão", () =>
     expect(escritasLiberadasDaConexao(config, "terceiro-servidor")).toEqual([]);
   });
 
-  it("CURINGA não é expandido nem guardado — `*`, `all` e `erp_*` não liberam nada", () => {
-    // A sabotagem que aceitar curinga reprova AQUI: é a mesma asserção que
-    // impede a lista explícita de virar uma chave booleana disfarçada.
-    for (const curinga of ["*", "all", "todos", "erp_*", "erp_?", "qualquer"]) {
+  it("WILDERBOARD is not expanded or saved — `*`, `all` and `erp_*` do not release anything", () => {
+
+
+    for (const wildcard of ["*", "all", "todos", "erp_*", "erp_?", "qualquer"]) {
       const config = lerEscritaLiberada({
-        mcp_externo_escrita: { conexoes: { [CONEXAO_COMPARTILHADA]: [curinga] } },
+        mcp_externo_escrita: { conexoes: { [CONEXAO_COMPARTILHADA]: [wildcard] } },
       });
-      expect(config.conexoes, `"${curinga}" virou liberação de conexão`).toEqual({});
+      expect(config.conexoes, `"${wildcard}" virou liberação de conexão`).toEqual({});
       expect(escritasLiberadasDaConexao(config, CONEXAO_COMPARTILHADA)).toEqual([]);
     }
   });
 
-  it("bolso ausente/malformado = nada liberado, e a leitura nunca lança", () => {
+  it("missing/malformed pocket = nothing released, and reading never casts", () => {
     for (const settings of [undefined, null, {}, { mcp_externo_escrita: "tudo" }, { mcp_externo_escrita: [] }]) {
       expect(lerEscritaLiberada(settings)).toEqual({ conexoes: {} });
     }
   });
 
-  it("nome fora do protocolo é descartado; repetido conta uma vez", () => {
+  it("name outside the protocol is discarded; repeated counts once", () => {
     const config = lerEscritaLiberada({
       mcp_externo_escrita: {
         conexoes: { [CONEXAO_COMPARTILHADA]: ["criar agendamento", "a".repeat(80), "ok_tool", "ok_tool"] },
@@ -290,21 +290,21 @@ describe("a liberação de escrita é uma LISTA explícita, por conexão", () =>
     expect(config.conexoes[CONEXAO_COMPARTILHADA]).toEqual(["ok_tool"]);
   });
 
-  it("grava preservando os outros bolsos do jsonb, e lista vazia APAGA o bolso", () => {
-    const gravado = mesclarEscritaLiberada(
+  it("writes preserving the other pockets of jsonb, and empty list DELETES the pocket", () => {
+    const recorded = mesclarEscritaLiberada(
       { conversions: { meta_page_id: "111" }, mcp_externo: { endpoint: "https://erp.loja/mcp" } },
       { conexoes: { [CONEXAO_COMPARTILHADA]: ["criar_agendamento"] } },
     );
-    expect(gravado.conversions).toEqual({ meta_page_id: "111" });
-    expect(gravado.mcp_externo).toEqual({ endpoint: "https://erp.loja/mcp" });
-    expect(lerEscritaLiberada(gravado).conexoes[CONEXAO_COMPARTILHADA]).toEqual(["criar_agendamento"]);
+    expect(recorded.conversions).toEqual({ meta_page_id: "111" });
+    expect(recorded.mcp_externo).toEqual({ endpoint: "https://erp.loja/mcp" });
+    expect(lerEscritaLiberada(recorded).conexoes[CONEXAO_COMPARTILHADA]).toEqual(["criar_agendamento"]);
 
-    const apagado = mesclarEscritaLiberada(gravado, { conexoes: {} });
+    const apagado = mesclarEscritaLiberada(recorded, { conexoes: {} });
     expect(apagado.mcp_externo_escrita).toBeUndefined();
     expect(lerEscritaLiberada(apagado)).toEqual({ conexoes: {} });
   });
 
-  it("a tela separa por linha/vírgula e devolve o curinga para recusar com código", () => {
+  it("the screen separates by line/comma and returns the wildcard to refuse with code", () => {
     expect(separarNomesDigitados("criar_agendamento\ncancelar_reserva, remarcar")).toEqual({
       nomes: ["criar_agendamento", "cancelar_reserva", "remarcar"],
       curingas: [],
@@ -316,15 +316,15 @@ describe("a liberação de escrita é uma LISTA explícita, por conexão", () =>
   });
 });
 
-// ─── 2. Os argumentos vão RESUMIDOS para a trilha ───────────────────────────
 
-describe("argumentos da escrita remota: forma, nunca o payload inteiro", () => {
-  it("identificador passa; nome, documento e conteúdo não", () => {
-    const documento = "123.456.789-00".repeat(10);
-    const resumo = resumirArgumentosDaEscrita({
+
+describe("remote write arguments: shape, never the entire payload", () => {
+  it("identifier passes; name, document and content do not", () => {
+    const document = "123.456.789-00".repeat(10);
+    const summary = resumirArgumentosDaEscrita({
       inicio: "2026-11-20T15:00:00-03:00",
       evento_id: "evt_9f2c1a",
-      documento,
+      documento: document,
       cpf: "123.456.789-00",
       telefone: "+55 11 98888-7777",
       nome_cliente: "Ana Beatriz de Albuquerque e Silva",
@@ -334,115 +334,115 @@ describe("argumentos da escrita remota: forma, nunca o payload inteiro", () => {
       confirmado: true,
     });
 
-    // Identificador de sistema: é o que a investigação usa.
-    expect(resumo.inicio).toBe("2026-11-20T15:00:00-03:00");
-    expect(resumo.evento_id).toBe("evt_9f2c1a");
-    expect(resumo.confirmado).toBe(true);
 
-    // Conteúdo ditado (nome, endereço, observação): só o tamanho.
-    expect(resumo.nome_cliente).toEqual({ tipo: "texto", caracteres: 34 });
-    expect(resumo.observacao).toEqual({ tipo: "texto", caracteres: 45 });
-    expect(resumo.documento).toEqual({ tipo: "texto", caracteres: 140 });
+    expect(summary.inicio).toBe("2026-11-20T15:00:00-03:00");
+    expect(summary.evento_id).toBe("evt_9f2c1a");
+    expect(summary.confirmado).toBe(true);
 
-    // Documento/telefone: forma sim, número não.
-    expect(resumo.cpf).toEqual({ tipo: "numero_como_texto", digitos: 11 });
-    expect(resumo.telefone).toEqual({ tipo: "numero_como_texto", digitos: 13 });
 
-    // Objeto/array: só a forma.
-    expect(resumo.extras).toEqual({ tipo: "objeto", chaves: ["cartao", "cvv"] });
-    expect(resumo.convidados).toEqual({ tipo: "array", itens: 3, primeiro: "a" });
+    expect(summary.nome_cliente).toEqual({ tipo: "texto", caracteres: 34 });
+    expect(summary.observacao).toEqual({ tipo: "texto", caracteres: 45 });
+    expect(summary.documento).toEqual({ tipo: "texto", caracteres: 140 });
 
-    const serializado = JSON.stringify(resumo);
-    for (const proibido of ["4111111111111111", "123.456.789-00", "Beatriz", "portão azul"]) {
-      expect(serializado, `"${proibido}" vazou para a trilha`).not.toContain(proibido);
+
+    expect(summary.cpf).toEqual({ tipo: "numero_como_texto", digitos: 11 });
+    expect(summary.telefone).toEqual({ tipo: "numero_como_texto", digitos: 13 });
+
+
+    expect(summary.extras).toEqual({ tipo: "objeto", chaves: ["cartao", "cvv"] });
+    expect(summary.convidados).toEqual({ tipo: "array", itens: 3, primeiro: "a" });
+
+    const serializado = JSON.stringify(summary);
+    for (const prohibited of ["4111111111111111", "123.456.789-00", "Beatriz", "portão azul"]) {
+      expect(serializado, `"${prohibited}" vazou para a trilha`).not.toContain(prohibited);
     }
   });
 
-  it("objeto aninhado profundo não vira payload: só as chaves do primeiro nível", () => {
-    const resumo = resumirArgumentosDaEscrita({
+  it("deep nested object does not become a payload: only the keys of the first level", () => {
+    const summary = resumirArgumentosDaEscrita({
       payload: { cliente: { nome: "Ana", documento: "12345678900" }, itens: [1, 2, 3] },
     });
-    expect(resumo.payload).toEqual({ tipo: "objeto", chaves: ["cliente", "itens"] });
-    expect(JSON.stringify(resumo)).not.toContain("12345678900");
+    expect(summary.payload).toEqual({ tipo: "objeto", chaves: ["cliente", "itens"] });
+    expect(JSON.stringify(summary)).not.toContain("12345678900");
   });
 });
 
-// ─── 3. A carga lê a configuração e amarra à conexão ────────────────────────
 
-describe("a carga do turno resolve a liberação da conexão `compartilhado`", () => {
-  function bancoCom(settings: unknown) {
-    const cadeia: Record<string, unknown> = {
-      select: () => cadeia,
-      eq: () => cadeia,
-      maybeSingle: async () => ({ data: { settings, ...cifrarChaveMcpExterno(CHAVE) }, error: null }),
+
+describe("shift load resolves `compartilhado` connection release", () => {
+  function databaseWith(settings: unknown) {
+    const chain: Record<string, unknown> = {
+      select: () => chain,
+      eq: () => chain,
+      maybeSingle: async () => ({ data: { settings, ...cifrarChaveMcpExterno(KEY) }, error: null }),
     };
-    return { from: () => cadeia } as never;
+    return { from: () => chain } as never;
   }
 
-  it("sem o bolso não há escrita liberada (fábrica)", async () => {
-    const montado = await carregarServidorMcpExterno(bancoCom({ mcp_externo: { endpoint: base } }), ORG, {
-      fetch: fetchDoStub(),
+  it("without the pocket there is no writing released (factory)", async () => {
+    const mountedLocal = await carregarServidorMcpExterno(databaseWith({ mcp_externo: { endpoint: base } }), ORG, {
+      fetch: fetchStub(),
     });
-    expect(montado?.escritasLiberadas).toEqual([]);
+    expect(mountedLocal?.escritasLiberadas).toEqual([]);
   });
 
-  it("com o bolso, entrega só o que foi nomeado para ESTA conexão", async () => {
-    const montado = await carregarServidorMcpExterno(
-      bancoCom({
+  it("with your pocket, only delivers what was appointed for THIS connection", async () => {
+    const mountedLocal = await carregarServidorMcpExterno(
+      databaseWith({
         mcp_externo: { endpoint: base },
         mcp_externo_escrita: {
           conexoes: { [CONEXAO_COMPARTILHADA]: ["criar_agendamento"], "outro-servidor": ["apagar_tudo"] },
         },
       }),
       ORG,
-      { fetch: fetchDoStub() },
+      { fetch: fetchStub() },
     );
-    expect(montado?.escritasLiberadas).toEqual(["criar_agendamento"]);
+    expect(mountedLocal?.escritasLiberadas).toEqual(["criar_agendamento"]);
   });
 });
 
-// ─── 4. O turno: liberada roda, fora da lista recusa nomeada ────────────────
 
-describe("escrita liberada roda no turno e volta ao modelo", () => {
-  it("a ferramenta liberada chega ao ERP e a confirmação volta ao modelo", async () => {
-    // RED de hoje: sem esta fatia, esta chamada devolvia
-    // `escrita_sem_escopo_do_turno` e o ERP nunca era contatado.
-    const montadas = turno({
+
+describe("released writing runs on shift and returns to the model", () => {
+  it("the released tool reaches the ERP and the confirmation returns to the model", async () => {
+
+
+    const mounted = shift({
       liberadas: ["erp_criar_agendamento"],
       escolhas: [toolIdRemoto("erp_criar_agendamento", "escrita")],
     });
 
-    const resposta = await ferramenta(montadas, "erp_criar_agendamento").execute({
+    const answer = await tool(mounted, "erp_criar_agendamento").execute({
       inicio: "2026-11-20T15:00:00-03:00",
       nome_cliente: "Ana",
     });
 
-    expect(resposta).toEqual({ texto: TEXTO_CONFIRMADO });
-    expect(chamadas.map((c) => c.nome)).toEqual(["erp_criar_agendamento"]);
-    expect(chamadas[0]?.argumentos).toMatchObject({ inicio: "2026-11-20T15:00:00-03:00" });
+    expect(answer).toEqual({ texto: TEXT_CONFIRMED });
+    expect(calls.map((c) => c.nome)).toEqual(["erp_criar_agendamento"]);
+    expect(calls[0]?.argumentos).toMatchObject({ inicio: "2026-11-20T15:00:00-03:00" });
   });
 
-  it("a trilha da escrita liberada traz ferramenta, conexão, conversa, resumo e `ok`", async () => {
-    const montadas = turno({
+  it("the liberated writing track brings tools, connection, conversation, summary and `ok`", async () => {
+    const mounted = shift({
       liberadas: ["erp_criar_agendamento"],
       escolhas: [toolIdRemoto("erp_criar_agendamento", "escrita")],
     });
-    await ferramenta(montadas, "erp_criar_agendamento").execute({
+    await tool(mounted, "erp_criar_agendamento").execute({
       inicio: "2026-11-20T15:00:00-03:00",
       nome_cliente: "Ana Beatriz de Albuquerque e Silva",
       documento: "123.456.789-00",
       extras: { cartao: "4111111111111111" },
     });
 
-    const metadata = ultimaAuditoriaDa("erp_criar_agendamento");
+    const metadata = lastAuditOf("erp_criar_agendamento");
     expect(metadata).toMatchObject({
       tool_name: "erp_criar_agendamento",
       conexao: CONEXAO_COMPARTILHADA,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
       success: true,
       desfecho: "ok",
     });
-    // Os argumentos vão RESUMIDOS: nenhum payload inteiro na trilha.
+
     expect(metadata.args).toMatchObject({
       inicio: "2026-11-20T15:00:00-03:00",
       nome_cliente: { tipo: "texto", caracteres: 34 },
@@ -453,150 +453,150 @@ describe("escrita liberada roda no turno e volta ao modelo", () => {
     expect(JSON.stringify(metadata)).not.toContain("Beatriz de Albuquerque");
   });
 
-  it("não há liberação da ORGANIZAÇÃO inteira: a chave `organizacao` não libera nenhuma conexão", async () => {
-    const legado = lerEscritaLiberada({ mcp_externo_escrita: { organizacao: ["erp_cancelar_reserva"] } });
-    expect(escritasLiberadasDaConexao(legado, CONEXAO_COMPARTILHADA)).toEqual([]);
-    expect(escritasLiberadasDaConexao(legado, "6f1c2b9e-0000-4000-8000-000000000001")).toEqual([]);
+  it("there is no release of the entire ORGANIZATION: the key `organizacao` does not release any connections", async () => {
+    const legacy = lerEscritaLiberada({ mcp_externo_escrita: { organizacao: ["erp_cancelar_reserva"] } });
+    expect(escritasLiberadasDaConexao(legacy, CONEXAO_COMPARTILHADA)).toEqual([]);
+    expect(escritasLiberadasDaConexao(legacy, "6f1c2b9e-0000-4000-8000-000000000001")).toEqual([]);
 
-    const montadas = turno({
-      liberadas: escritasLiberadasDaConexao(legado, CONEXAO_COMPARTILHADA),
+    const mounted = shift({
+      liberadas: escritasLiberadasDaConexao(legacy, CONEXAO_COMPARTILHADA),
       escolhas: [toolIdRemoto("erp_cancelar_reserva", "escrita")],
     });
-    expect(await ferramenta(montadas, "erp_cancelar_reserva").execute({ reserva_id: "r-1" })).toMatchObject({
+    expect(await tool(mounted, "erp_cancelar_reserva").execute({ reserva_id: "r-1" })).toMatchObject({
       motivo: "escrita_nao_liberada",
     });
-    expect(chamadas, "a chave `organizacao` liberou a chamada").toEqual([]);
+    expect(calls, "a chave `organizacao` liberou a chamada").toEqual([]);
   });
 });
 
-describe("ferramenta fora da lista devolve recusa NOMEADA", () => {
-  it("`escrita_nao_liberada` com ferramenta e conexão, sem byte de rede e `negado` na trilha", async () => {
-    const montadas = turno({
-      // Lista com OUTRA ferramenta: é o caso real de configuração existente e
-      // incompleta — o modelo pede a que ninguém liberou.
+describe("tool not listed returns NOMINATED refusal", () => {
+  it("`escrita_nao_liberada` with tool and connection, without network byte and `negado` on track", async () => {
+    const mounted = shift({
+
+
       liberadas: ["erp_cancelar_reserva"],
       escolhas: [toolIdRemoto("erp_criar_agendamento", "escrita")],
     });
 
-    const resposta = (await ferramenta(montadas, "erp_criar_agendamento").execute({
+    const answer = (await tool(mounted, "erp_criar_agendamento").execute({
       inicio: "2026-11-20T15:00:00-03:00",
       nome_cliente: "Ana",
     })) as { erro?: string; motivo?: string; mensagem?: string; permitido?: boolean };
 
-    expect(resposta).toMatchObject({ permitido: false, motivo: "escrita_nao_liberada" });
-    expect(resposta.mensagem).toContain("erp_criar_agendamento");
-    expect(resposta.mensagem).toContain(CONEXAO_COMPARTILHADA);
-    expect(chamadas, "a chamada saiu para o ERP sem liberação").toEqual([]);
+    expect(answer).toMatchObject({ permitido: false, motivo: "escrita_nao_liberada" });
+    expect(answer.mensagem).toContain("erp_criar_agendamento");
+    expect(answer.mensagem).toContain(CONEXAO_COMPARTILHADA);
+    expect(calls, "a chamada saiu para o ERP sem liberação").toEqual([]);
 
-    const metadata = ultimaAuditoriaDa("erp_criar_agendamento");
+    const metadata = lastAuditOf("erp_criar_agendamento");
     expect(metadata).toMatchObject({
       conexao: CONEXAO_COMPARTILHADA,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
       success: false,
       desfecho: "negado",
       motivo: "escrita_nao_liberada",
     });
   });
 
-  it("CURINGA na configuração não libera nada: a mesma chamada continua recusada", async () => {
-    // Sabotagem 1 (aceitar curinga) reprova aqui: `*` passaria a liberar
-    // `erp_criar_agendamento` e a chamada chegaria ao ERP.
-    const liberadas = escritasLiberadasDaConexao(
+  it("WICKARD in the configuration does not release anything: the same call continues to be refused", async () => {
+
+
+    const released = escritasLiberadasDaConexao(
       lerEscritaLiberada({
         mcp_externo_escrita: { conexoes: { [CONEXAO_COMPARTILHADA]: ["*", "all", "erp_*"] } },
       }),
       CONEXAO_COMPARTILHADA,
     );
-    const montadas = turno({
-      liberadas,
+    const mounted = shift({
+      liberadas: released,
       escolhas: [toolIdRemoto("erp_criar_agendamento", "escrita")],
     });
 
-    expect(await ferramenta(montadas, "erp_criar_agendamento").execute({ inicio: "x", nome_cliente: "Ana" })).toMatchObject({
+    expect(await tool(mounted, "erp_criar_agendamento").execute({ inicio: "x", nome_cliente: "Ana" })).toMatchObject({
       motivo: "escrita_nao_liberada",
     });
-    expect(chamadas).toEqual([]);
+    expect(calls).toEqual([]);
   });
 });
 
-// ─── 5. A falha do terceiro não derruba o atendimento ───────────────────────
 
-describe("falha do sistema externo não mata o turno", () => {
+
+describe("external system failure does not kill the shift", () => {
   it(
-    "ERP mudo: a execução RESOLVE com `erro_externo`, sem confirmar a reserva, e a trilha registra",
+    "ERP mute: execution RESOLVES with `erro_externo`, without confirming the reservation, and the track records",
     async () => {
-      // Sabotagem 2 (deixar a falha externa subir) reprova aqui: sem o
-      // `catch` que devolve texto, `execute` rejeitaria e o turno morreria.
+
+
       erpMudo = true;
-      const montadas = turno({
+      const mounted = shift({
         liberadas: ["erp_criar_agendamento"],
         escolhas: [toolIdRemoto("erp_criar_agendamento", "escrita")],
       });
 
-      const resposta = (await ferramenta(montadas, "erp_criar_agendamento").execute({
+      const answer = (await tool(mounted, "erp_criar_agendamento").execute({
         inicio: "2026-11-20T15:00:00-03:00",
         nome_cliente: "Ana",
       })) as { error?: string; motivo?: string; mensagem?: string };
 
-      expect(resposta).toMatchObject({ error: "erro_externo", motivo: "erro_externo" });
-      // O modelo é PROIBIDO de confirmar o que não foi confirmado.
-      expect(resposta.mensagem).toMatch(/DON'T tell the customer it was completed\./);
-      expect(resposta.mensagem).toContain("erp_criar_agendamento");
+      expect(answer).toMatchObject({ error: "erro_externo", motivo: "erro_externo" });
 
-      const metadata = ultimaAuditoriaDa("erp_criar_agendamento");
+      expect(answer.mensagem).toMatch(/DON'T tell the customer it was completed\./);
+      expect(answer.mensagem).toContain("erp_criar_agendamento");
+
+      const metadata = lastAuditOf("erp_criar_agendamento");
       expect(metadata).toMatchObject({
         conexao: CONEXAO_COMPARTILHADA,
         success: false,
         desfecho: "erro_externo",
       });
-      // A trilha guarda o motivo TÉCNICO, o modelo não.
+
       expect(String(metadata.error).length).toBeGreaterThan(0);
     },
     30_000,
   );
 
-  it("e o turno continua vivo: a leitura logo depois responde normalmente", async () => {
+  it("and the shift remains alive: the reading soon after responds normally", async () => {
     erpMudo = true;
-    const montadas = turno({
+    const mounted = shift({
       liberadas: ["erp_criar_agendamento"],
       escolhas: [toolIdRemoto("erp_criar_agendamento", "escrita"), toolIdRemoto("erp_consultar_disponibilidade", "leitura")],
     });
-    await ferramenta(montadas, "erp_criar_agendamento").execute({ inicio: "x", nome_cliente: "Ana" });
+    await tool(mounted, "erp_criar_agendamento").execute({ inicio: "x", nome_cliente: "Ana" });
 
     erpMudo = false;
-    expect(await ferramenta(montadas, "erp_consultar_disponibilidade").execute({ data: "2026-11-20" })).toEqual({
-      texto: TOKENS_DISPONIVEIS,
+    expect(await tool(mounted, "erp_consultar_disponibilidade").execute({ data: "2026-11-20" })).toEqual({
+      texto: TOKENS_AVAILABLE,
     });
   }, 30_000);
 });
 
-// ─── 6. Controles: leitura e catálogo compilado não mudam ────────────────────
+
 
 describe("controles", () => {
-  it("a LEITURA remota continua montando em turno com contato e não leva a marca de escrita", async () => {
-    const montadas = turno({
+  it("remote READING continues to mount in turn with contact and does not bear the writing mark", async () => {
+    const mounted = shift({
       liberadas: [],
       escolhas: [toolIdRemoto("erp_consultar_disponibilidade", "leitura")],
     });
-    expect(await ferramenta(montadas, "erp_consultar_disponibilidade").execute({ data: "2026-11-20" })).toEqual({
-      texto: TOKENS_DISPONIVEIS,
+    expect(await tool(mounted, "erp_consultar_disponibilidade").execute({ data: "2026-11-20" })).toEqual({
+      texto: TOKENS_AVAILABLE,
     });
-    expect(ultimaAuditoriaDa("erp_consultar_disponibilidade")).toMatchObject({ success: true });
+    expect(lastAuditOf("erp_consultar_disponibilidade")).toMatchObject({ success: true });
   });
 
-  it("sem contato (automação), a escrita remota não é barrada pela liberação — comportamento de antes", async () => {
-    const montadas = turno({
+  it("contactless (automation), remote writing is not blocked by release — behavior as before", async () => {
+    const mounted = shift({
       liberadas: [],
       escolhas: [toolIdRemoto("erp_cancelar_reserva", "escrita")],
       comContato: false,
     });
-    expect(await ferramenta(montadas, "erp_cancelar_reserva").execute({ reserva_id: "r-9" })).toEqual({
+    expect(await tool(mounted, "erp_cancelar_reserva").execute({ reserva_id: "r-9" })).toEqual({
       texto: "ok: erp_cancelar_reserva",
     });
   });
 
-  it("ferramenta compilada do catálogo não é tocada por esta fatia", async () => {
-    const montadas = turno({ liberadas: ["erp_criar_agendamento"], escolhas: ["crm_search_products"] });
-    expect(montadas.crm_search_products).toBeDefined();
+  it("catalog compiled tool is not touched by this slice", async () => {
+    const mounted = shift({ liberadas: ["erp_criar_agendamento"], escolhas: ["crm_search_products"] });
+    expect(mounted.crm_search_products).toBeDefined();
   });
 });

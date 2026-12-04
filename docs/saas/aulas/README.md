@@ -1,27 +1,27 @@
-# Roteiros de aula: o seu SaaS com o DeskcommCRM
+# Class scripts: your SaaS with DeskcommCRM
 
-Cinco aulas, na ordem da [jornada do revendedor](../README.md). Cada roteiro diz o que a aula
-entrega, o que preparar antes de gravar, as cenas, o que mostrar na tela, o erro que vale a
-pena mostrar acontecendo e a tarefa do aluno.
+Five classes, in order of [dealer journey](../README.md). Each script says what the class
+delivery, what to prepare before recording, the scenes, what to show on the screen, the mistake that is worth
+worth showing what is happening and the student's task.
 
-Os roteiros **não repetem** os passos: eles apontam para o guia que é a fonte, e quem grava
-segue o guia na tela. Quando o guia mudar, a aula muda junto, sem texto duplicado para
-envelhecer.
+The scripts **do not repeat** the steps: they point to the guide who is the source, and who records
+Follow the on-screen guide. When the guide changes, the lesson changes along with it, without duplicate text to
+grow old.
 
-| # | Aula | Guia de referência |
+| # | Class | Reference Guide |
 |---|---|---|
-| 1 | [Do servidor vazio ao Coolify](01-servidor-e-coolify.md) | [`../coolify.md`](../coolify.md), Passos 0 a 4 |
-| 2 | [O CRM e o banco no ar](02-instalar-o-crm.md) | [`../coolify.md`](../coolify.md), Passos 5 e 6 |
-| 3 | [Primeiro dia de dono e primeiro cliente](03-primeiro-cliente.md) | [`../README.md`](../README.md), etapas 1, 3 e 4 |
-| 4 | [Cobrar: planos, Stripe ou Asaas, régua](04-cobrar.md) | [`../cobranca.md`](../cobranca.md) |
-| 5 | [Manter: custo, atualizar, backup e contrato](05-manter.md) | [`../coolify.md`](../coolify.md) e [`../contrato-e-lgpd.md`](../contrato-e-lgpd.md) |
+| 1 | [From empty server to Coolify](01-servidor-e-coolify.md) | [`../coolify.md`](../coolify.md), Steps 0 to 4 |
+| 2 | [CRM and the bank in the air](02-instalar-o-crm.md) | [`../coolify.md`](../coolify.md), Steps 5 and 6 |
+| 3 | [First day as owner and first customer](03-primeiro-cliente.md) | [`../README.md`](../README.md), steps 1, 3 and 4 |
+| 4 | [Charge: plans, Stripe or Asaas, ruler](04-cobrar.md) | [`../cobranca.md`](../cobranca.md) |
+| 5 | [Maintain: cost, update, backup and contract](05-manter.md) | [`../coolify.md`](../coolify.md) and [`../contrato-e-lgpd.md`](../contrato-e-lgpd.md) |
 
-## Antes de gravar qualquer aula
+## Before recording any class
 
-- Use uma **VPS de teste** e um **domínio de teste**. Nada de produção na tela.
-- **Nunca mostre** senha, chave de API, token, o bloco "Credenciais iniciais" do instalador,
-  nem o arquivo `.env`. Se um aparecer, corte a cena e troque a chave.
-- Chaves de cobrança na tela: só as de **teste** (`sk_test_`, `rk_test_`, `$aact_hmlg_`), e
-  mesmo essas borradas.
-- Confira a versão que você vai mostrar: `curl -s https://SEU_DOMINIO/api/v1/health` devolve
-  `"version"`. Diga essa versão na aula: telas mudam entre versões.
+- Use a **test VPS** and **test domain**. No on-screen production.
+- **Never show** password, API key, token, the installer's "Initial Credentials" block,
+nor the file `.env`. If one appears, cut the scene and change the key.
+- Charging keys on the screen: only the **test** ones (`sk_test_`, `rk_test_`, `$aact_hmlg_`), and
+even those blurries.
+- Check the version you will show: `curl -s https://SEU_DOMINIO/api/v1/health` returns
+`"version"`. Say this version in class: screens change between versions.

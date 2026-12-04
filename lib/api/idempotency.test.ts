@@ -11,108 +11,108 @@ import {
 } from "@/lib/api/idempotency";
 
 const ORG = "a1b20000-0000-4000-8000-000000000001";
-const CHAVE = "a1b20000-0000-4000-8000-000000000002";
+const KEY = "a1b20000-0000-4000-8000-000000000002";
 const ENDPOINT = "/api/v1/message-templates";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-type OpcoesDoDuble = {
-  linhas?: Linha[];
-  /** Se presente, a gravação falha com este erro (ex.: { code: "23505" }). */
+type StubOptions = {
+  linhas?: Row[];
+
   erroNoInsert?: { code?: string } | null;
-  linhasAposColisao?: Linha[];
+  linhasAposColisao?: Row[];
   perdeuAPosse?: boolean;
 };
 
-function duble(opcoes: OpcoesDoDuble = {}) {
-  const linhas: Linha[] = [...(opcoes.linhas ?? [])];
-  const eventos: string[] = [];
-  const inseridos: Linha[] = [];
-  const atualizacoes: Array<{ patch: Linha; filtros: Array<[string, unknown]> }> = [];
-  const eqAplicados: Array<[string, unknown]> = [];
-  const gtAplicados: Array<[string, unknown]> = [];
+function stub(options: StubOptions = {}) {
+  const rows: Row[] = [...(options.linhas ?? [])];
+  const events: string[] = [];
+  const insertedValues: Row[] = [];
+  const updates: Array<{ patch: Row; filtros: Array<[string, unknown]> }> = [];
+  const appliedEq: Array<[string, unknown]> = [];
+  const appliedGt: Array<[string, unknown]> = [];
   let seq = 0;
 
-  const casa = (
-    linha: Linha,
-    filtros: Array<[string, unknown]>,
-    maiorQue: [string, unknown] | null,
+  const matches = (
+    row: Row,
+    filters: Array<[string, unknown]>,
+    greaterThan: [string, unknown] | null,
   ): boolean =>
-    filtros.every(([coluna, valor]) => String(linha[coluna]) === String(valor)) &&
-    (maiorQue ? String(linha[maiorQue[0]]) > String(maiorQue[1]) : true);
+    filters.every(([column, value]) => String(row[column]) === String(value)) &&
+    (greaterThan ? String(row[greaterThan[0]]) > String(greaterThan[1]) : true);
 
-  const selecao = () => {
-    const filtros: Array<[string, unknown]> = [];
-    let maiorQue: [string, unknown] | null = null;
+  const selection = () => {
+    const filters: Array<[string, unknown]> = [];
+    let greaterThan: [string, unknown] | null = null;
     const builder = {
       select: () => builder,
-      eq: (coluna: string, valor: unknown) => {
-        eqAplicados.push([coluna, valor]);
-        filtros.push([coluna, valor]);
+      eq: (column: string, value: unknown) => {
+        appliedEq.push([column, value]);
+        filters.push([column, value]);
         return builder;
       },
-      gt: (coluna: string, valor: unknown) => {
-        gtAplicados.push([coluna, valor]);
-        maiorQue = [coluna, valor];
+      gt: (column: string, value: unknown) => {
+        appliedGt.push([column, value]);
+        greaterThan = [column, value];
         return builder;
       },
       maybeSingle: async () => ({
-        data: linhas.find((l) => casa(l, filtros, maiorQue)) ?? null,
+        data: rows.find((l) => matches(l, filters, greaterThan)) ?? null,
         error: null,
       }),
     };
     return builder;
   };
 
-  const gravacao = (patch: Linha) => {
-    const filtros: Array<[string, unknown]> = [];
-    const aplicar = (): Linha[] => {
-      const alvos = linhas.filter((l) => casa(l, filtros, null));
-      for (const alvo of alvos) Object.assign(alvo, patch);
-      return alvos;
+  const write = (patch: Row) => {
+    const filters: Array<[string, unknown]> = [];
+    const apply = (): Row[] => {
+      const targets = rows.filter((l) => matches(l, filters, null));
+      for (const target of targets) Object.assign(target, patch);
+      return targets;
     };
     const builder = {
-      eq: (coluna: string, valor: unknown) => {
-        filtros.push([coluna, valor]);
+      eq: (column: string, value: unknown) => {
+        filters.push([column, value]);
         return builder;
       },
       select: () => builder,
       maybeSingle: async () => {
-        atualizacoes.push({ patch, filtros: [...filtros] });
-        if (opcoes.perdeuAPosse) return { data: null, error: null };
-        const alvos = aplicar();
-        return { data: alvos[0] ? { id: alvos[0].id } : null, error: null };
+        updates.push({ patch, filtros: [...filters] });
+        if (options.perdeuAPosse) return { data: null, error: null };
+        const targets = apply();
+        return { data: targets[0] ? { id: targets[0].id } : null, error: null };
       },
-      // Sem `.select()`, o PostgREST devolve `{ data: null }` — é o que a
-      // gravação do recibo terminal recebe, e ela não olha o retorno.
-      then: (aoResolver?: ((v: unknown) => unknown) | null) => {
-        atualizacoes.push({ patch, filtros: [...filtros] });
-        eventos.push("recibo");
-        aplicar();
-        return Promise.resolve({ data: null, error: null }).then(aoResolver ?? ((v) => v));
+
+
+      then: (onResolve?: ((v: unknown) => unknown) | null) => {
+        updates.push({ patch, filtros: [...filters] });
+        events.push("recibo");
+        apply();
+        return Promise.resolve({ data: null, error: null }).then(onResolve ?? ((v) => v));
       },
     };
     return builder;
   };
 
-  const insercao = (linha: Linha) => {
-    const gravar = async () => {
-      eventos.push("reserva");
-      if (opcoes.erroNoInsert) {
-        if (opcoes.erroNoInsert.code === "23505" && opcoes.linhasAposColisao) {
-          linhas.push(...opcoes.linhasAposColisao);
+  const insertion = (row: Row) => {
+    const save = async () => {
+      events.push("reserva");
+      if (options.erroNoInsert) {
+        if (options.erroNoInsert.code === "23505" && options.linhasAposColisao) {
+          rows.push(...options.linhasAposColisao);
         }
-        return { data: null, error: opcoes.erroNoInsert };
+        return { data: null, error: options.erroNoInsert };
       }
       // O índice único é sobre (organization_id, key, endpoint) e NÃO olha
       // `expires_at`: linha vencida também colide — como no Postgres.
-      const colide = linhas.some(
+      const collides = rows.some(
         (l) =>
-          l.organization_id === linha.organization_id &&
-          l.key === linha.key &&
-          l.endpoint === linha.endpoint,
+          l.organization_id === row.organization_id &&
+          l.key === row.key &&
+          l.endpoint === row.endpoint,
       );
-      if (colide) {
+      if (collides) {
         return {
           data: null,
           error: {
@@ -121,294 +121,294 @@ function duble(opcoes: OpcoesDoDuble = {}) {
           },
         };
       }
-      inseridos.push(linha);
-      linhas.push({ ...linha, id: `linha-${++seq}` });
+      insertedValues.push(row);
+      rows.push({ ...row, id: `linha-${++seq}` });
       return { data: null, error: null };
     };
     const builder = {
       select: () => builder,
-      single: gravar,
-      maybeSingle: gravar,
-      then: (aoResolver?: ((v: unknown) => unknown) | null) =>
-        gravar().then(aoResolver ?? ((v) => v)),
+      single: save,
+      maybeSingle: save,
+      then: (onResolve?: ((v: unknown) => unknown) | null) =>
+        save().then(onResolve ?? ((v) => v)),
     };
     return builder;
   };
 
   return {
     db: {
-      from: (tabela: string) =>
-        tabela === "idempotency_keys"
-          ? { select: () => selecao(), insert: (l: Linha) => insercao(l), update: (p: Linha) => gravacao(p) }
+      from: (table: string) =>
+        table === "idempotency_keys"
+          ? { select: () => selection(), insert: (l: Row) => insertion(l), update: (p: Row) => write(p) }
           : {},
     },
-    inseridos,
-    atualizacoes,
-    eventos,
-    eqAplicados,
-    gtAplicados,
+    inseridos: insertedValues,
+    atualizacoes: updates,
+    eventos: events,
+    eqAplicados: appliedEq,
+    gtAplicados: appliedGt,
   };
 }
 
-const RELOGIO = () => new Date("2026-09-14T00:00:00.000Z");
-const RESERVA_VIVA = new Date(RELOGIO().getTime() + JANELA_DA_RESERVA_MS).toISOString();
-const RECIBO_VALIDO = new Date(RELOGIO().getTime() + TTL_MS).toISOString();
-const RECIBO_VENCIDO = new Date(RELOGIO().getTime() - 1).toISOString();
+const CLOCK = () => new Date("2026-09-14T00:00:00.000Z");
+const LIVE_RESERVATION = new Date(CLOCK().getTime() + JANELA_DA_RESERVA_MS).toISOString();
+const VALID_RECEIPT = new Date(CLOCK().getTime() + TTL_MS).toISOString();
+const EXPIRED_RECEIPT = new Date(CLOCK().getTime() - 1).toISOString();
 
-const CORPO = { title: "Boas-vindas" };
-const hashDoCorpoPadrao = hashDoCorpo(CORPO);
-const expiraReserva = new Date(RELOGIO().getTime() + JANELA_DA_RESERVA_MS).toISOString();
-const expiraRecibo = new Date(RELOGIO().getTime() + TTL_MS).toISOString();
+const BODY = { title: "Boas-vindas" };
+const defaultBodyHash = hashDoCorpo(BODY);
+const reservationExpires = new Date(CLOCK().getTime() + JANELA_DA_RESERVA_MS).toISOString();
+const receiptExpires = new Date(CLOCK().getTime() + TTL_MS).toISOString();
 
-/** Recibo terminal, como ele VOLTA da coluna `bytea`. */
-function recibo(over: Partial<Linha> = {}): Linha {
+
+function receipt(over: Partial<Row> = {}): Row {
   return {
     id: "linha-fixture",
     organization_id: ORG,
-    key: CHAVE,
+    key: KEY,
     endpoint: ENDPOINT,
-    request_hash: hashDaColuna(hashDoCorpoPadrao),
+    request_hash: hashDaColuna(defaultBodyHash),
     status_code: 201,
     response_body: { id: "t1" },
-    expires_at: RECIBO_VALIDO,
+    expires_at: VALID_RECEIPT,
     ...over,
   };
 }
 
-/** Reserva: `status_code` e `response_body` nulos, com prazo curto. */
-function reserva(over: Partial<Linha> = {}): Linha {
-  return recibo({ status_code: null, response_body: null, expires_at: RESERVA_VIVA, ...over });
+
+function reservation(over: Partial<Row> = {}): Row {
+  return receipt({ status_code: null, response_body: null, expires_at: LIVE_RESERVATION, ...over });
 }
 
-function entrada(d: ReturnType<typeof duble>, executar: () => Promise<{ resposta: unknown; status: number }>) {
+function input(d: ReturnType<typeof stub>, execute: () => Promise<{ resposta: unknown; status: number }>) {
   return {
     db: d.db as never,
     organizationId: ORG,
     endpoint: ENDPOINT,
-    chave: CHAVE,
-    corpo: CORPO,
-    executar,
-    agora: RELOGIO,
+    chave: KEY,
+    corpo: BODY,
+    executar: execute,
+    agora: CLOCK,
   };
 }
 
 describe("comIdempotencia", () => {
-  it("(1) sem recibo: RESERVA antes do efeito, recibo terminal na MESMA linha depois", async () => {
-    const d = duble();
-    const executar = vi.fn(async () => {
+  it("(1) without a receipt: RESERVES before the effect and stores a terminal receipt in the SAME row", async () => {
+    const d = stub();
+    const execute = vi.fn(async () => {
       d.eventos.push("efeito");
       return { resposta: { id: "t1" }, status: 201 };
     });
 
-    const desfecho = await comIdempotencia(entrada(d, executar));
+    const outcome = await comIdempotencia(input(d, execute));
 
-    expect(desfecho).toEqual({ tipo: "executou", resposta: { id: "t1" }, status: 201 });
-    expect(executar).toHaveBeenCalledTimes(1);
-    // A ordem é o conserto: sem a reserva ANTES, a segunda requisição não tem
-    // contra o que colidir e o efeito acontece duas vezes.
+    expect(outcome).toEqual({ tipo: "executou", resposta: { id: "t1" }, status: 201 });
+    expect(execute).toHaveBeenCalledTimes(1);
+
+
     expect(d.eventos).toEqual(["reserva", "efeito", "recibo"]);
     expect(d.inseridos).toHaveLength(1);
     expect(d.inseridos[0]).toMatchObject({
       organization_id: ORG,
-      key: CHAVE,
+      key: KEY,
       endpoint: ENDPOINT,
-      // `bytea`: o literal `\x…`, não o hex cru (ver o caso (11)).
-      request_hash: hashDaColuna(hashDoCorpoPadrao),
+
+      request_hash: hashDaColuna(defaultBodyHash),
       status_code: null,
       response_body: null,
-      expires_at: expiraReserva,
+      expires_at: reservationExpires,
     });
-    // O recibo é gravado na MESMA linha, com o hash como trava: só quem
-    // reservou com aquele corpo pode fechar a chave.
+
+
     expect(d.atualizacoes).toHaveLength(1);
     expect(d.atualizacoes[0]!.patch).toEqual({
       status_code: 201,
       response_body: { id: "t1" },
-      expires_at: expiraRecibo,
+      expires_at: receiptExpires,
     });
     expect(d.atualizacoes[0]!.filtros).toEqual([
       ["organization_id", ORG],
-      ["key", CHAVE],
+      ["key", KEY],
       ["endpoint", ENDPOINT],
-      ["request_hash", hashDaColuna(hashDoCorpoPadrao)],
+      ["request_hash", hashDaColuna(defaultBodyHash)],
     ]);
   });
 
-  it("(2) mesma chave e mesmo corpo: replay, sem reexecutar e sem gravar de novo", async () => {
-    const d = duble({ linhas: [recibo()] });
-    const executar = vi.fn(async () => ({ resposta: { id: "DUPLICADO" }, status: 201 }));
+  it("(2) same key and body: replay without reexecuting or rewriting", async () => {
+    const d = stub({ linhas: [receipt()] });
+    const execute = vi.fn(async () => ({ resposta: { id: "DUPLICADO" }, status: 201 }));
 
-    const desfecho = await comIdempotencia(entrada(d, executar));
+    const outcome = await comIdempotencia(input(d, execute));
 
-    expect(desfecho).toEqual({ tipo: "replay", resposta: { id: "t1" }, status: 201 });
-    expect(executar).not.toHaveBeenCalled();
+    expect(outcome).toEqual({ tipo: "replay", resposta: { id: "t1" }, status: 201 });
+    expect(execute).not.toHaveBeenCalled();
     expect(d.inseridos).toHaveLength(0);
     expect(d.atualizacoes).toHaveLength(0);
   });
 
-  it("(3) o MESMO recibo pelo driver `pg` (Buffer) também é replay, não conflito", async () => {
-    const bytes = Buffer.from(hashDoCorpoPadrao, "hex");
-    const d = duble({ linhas: [recibo({ request_hash: bytes })] });
-    const executar = vi.fn(async () => ({ resposta: { id: "DUPLICADO" }, status: 201 }));
+  it("(3) the SAME receipt through pg (Buffer) is also replay, not conflict", async () => {
+    const bytes = Buffer.from(defaultBodyHash, "hex");
+    const d = stub({ linhas: [receipt({ request_hash: bytes })] });
+    const execute = vi.fn(async () => ({ resposta: { id: "DUPLICADO" }, status: 201 }));
 
-    const desfecho = await comIdempotencia(entrada(d, executar));
+    const outcome = await comIdempotencia(input(d, execute));
 
-    expect(desfecho).toEqual({ tipo: "replay", resposta: { id: "t1" }, status: 201 });
-    expect(executar).not.toHaveBeenCalled();
+    expect(outcome).toEqual({ tipo: "replay", resposta: { id: "t1" }, status: 201 });
+    expect(execute).not.toHaveBeenCalled();
   });
 
-  it("(4) mesma chave e corpo diferente: conflito, sem reexecutar e sem sobrescrever", async () => {
-    const d = duble({ linhas: [recibo()] });
-    const executar = vi.fn(async () => ({ resposta: { id: "t2" }, status: 201 }));
+  it("(4) same key with a different body: conflict without reexecuting or overwriting", async () => {
+    const d = stub({ linhas: [receipt()] });
+    const execute = vi.fn(async () => ({ resposta: { id: "t2" }, status: 201 }));
 
-    const desfecho = await comIdempotencia({
-      ...entrada(d, executar),
+    const outcome = await comIdempotencia({
+      ...input(d, execute),
       corpo: { title: "Outro assunto" },
     });
 
-    expect(desfecho).toEqual({ tipo: "conflito" });
-    expect(executar).not.toHaveBeenCalled();
+    expect(outcome).toEqual({ tipo: "conflito" });
+    expect(execute).not.toHaveBeenCalled();
     expect(d.inseridos).toHaveLength(0);
   });
 
-  it("(5) filtro de validade e de tenant vão para o BANCO, não para o código depois", async () => {
-    const d = duble();
-    await comIdempotencia(entrada(d, async () => ({ resposta: {}, status: 201 })));
+  it("(5) validity and tenant filters run in the DATABASE, not afterward in code", async () => {
+    const d = stub();
+    await comIdempotencia(input(d, async () => ({ resposta: {}, status: 201 })));
 
-    expect(d.gtAplicados).toEqual([["expires_at", RELOGIO().toISOString()]]);
+    expect(d.gtAplicados).toEqual([["expires_at", CLOCK().toISOString()]]);
     expect(d.eqAplicados).toEqual([
       ["organization_id", ORG],
-      ["key", CHAVE],
+      ["key", KEY],
       ["endpoint", ENDPOINT],
     ]);
   });
 
-  it("(6) recibo VENCIDO não conta: a linha vencida é reescrita como reserva e o efeito roda", async () => {
-    const d = duble({ linhas: [recibo({ expires_at: RECIBO_VENCIDO })] });
-    const executar = vi.fn(async () => {
+  it("(6) an EXPIRED receipt does not count: expired row becomes a reservation and effect runs", async () => {
+    const d = stub({ linhas: [receipt({ expires_at: EXPIRED_RECEIPT })] });
+    const execute = vi.fn(async () => {
       d.eventos.push("efeito");
       return { resposta: { id: "t2" }, status: 201 };
     });
 
-    const desfecho = await comIdempotencia(entrada(d, executar));
+    const outcome = await comIdempotencia(input(d, execute));
 
-    expect(desfecho).toEqual({ tipo: "executou", resposta: { id: "t2" }, status: 201 });
-    expect(executar).toHaveBeenCalledTimes(1);
-    const posse = d.atualizacoes[0]!;
-    expect(posse.patch).toEqual({
-      request_hash: hashDaColuna(hashDoCorpoPadrao),
+    expect(outcome).toEqual({ tipo: "executou", resposta: { id: "t2" }, status: 201 });
+    expect(execute).toHaveBeenCalledTimes(1);
+    const ownership = d.atualizacoes[0]!;
+    expect(ownership.patch).toEqual({
+      request_hash: hashDaColuna(defaultBodyHash),
       status_code: null,
       response_body: null,
-      expires_at: expiraReserva,
+      expires_at: reservationExpires,
     });
-    expect(posse.filtros).toEqual([
+    expect(ownership.filtros).toEqual([
       ["id", "linha-fixture"],
-      ["expires_at", RECIBO_VENCIDO],
+      ["expires_at", EXPIRED_RECEIPT],
     ]);
   });
 
-  it("(7) reserva VIVA em curso: `em_curso`, sem reexecutar — o efeito não fica trancado, e não roda 2x", async () => {
-    // É o coração do conserto: a segunda requisição com a MESMA chave e o
-    // mesmo corpo encontra a reserva da primeira e não executa nada.
-    const d = duble({ linhas: [reserva()] });
-    const executar = vi.fn(async () => ({ resposta: { id: "t2" }, status: 201 }));
+  it("(7) a LIVE reservation in progress returns em_curso without reexecuting: effect is not locked or doubled", async () => {
 
-    const desfecho = await comIdempotencia(entrada(d, executar));
 
-    expect(desfecho).toEqual({ tipo: "em_curso" });
-    expect(executar).not.toHaveBeenCalled();
+    const d = stub({ linhas: [reservation()] });
+    const execute = vi.fn(async () => ({ resposta: { id: "t2" }, status: 201 }));
+
+    const outcome = await comIdempotencia(input(d, execute));
+
+    expect(outcome).toEqual({ tipo: "em_curso" });
+    expect(execute).not.toHaveBeenCalled();
     expect(d.inseridos).toHaveLength(0);
   });
 
-  it("(8) duas requisições SIMULTÂNEAS com a mesma chave: o efeito acontece UMA vez", async () => {
-    const d = duble();
-    const executar = vi.fn(async () => {
+  it("(8) two SIMULTANEOUS requests with the same key execute the effect ONCE", async () => {
+    const d = stub();
+    const execute = vi.fn(async () => {
       await Promise.resolve();
       return { resposta: { id: "x" }, status: 201 };
     });
 
-    const desfechos = await Promise.all([
-      comIdempotencia(entrada(d, executar)),
-      comIdempotencia(entrada(d, executar)),
+    const outcomes = await Promise.all([
+      comIdempotencia(input(d, execute)),
+      comIdempotencia(input(d, execute)),
     ]);
 
-    expect(executar).toHaveBeenCalledTimes(1);
+    expect(execute).toHaveBeenCalledTimes(1);
     expect(d.inseridos).toHaveLength(1);
-    expect(desfechos.map((x) => x.tipo).sort()).toEqual(["em_curso", "executou"]);
+    expect(outcomes.map((x) => x.tipo).sort()).toEqual(["em_curso", "executou"]);
   });
 
-  it("(9) colisão em que o outro tomou posse entre a leitura e a gravação: `em_curso`", async () => {
-    const d = duble({
-      linhas: [recibo({ expires_at: RECIBO_VENCIDO })],
+  it("(9) another request taking ownership between read and write returns em_curso", async () => {
+    const d = stub({
+      linhas: [receipt({ expires_at: EXPIRED_RECEIPT })],
       perdeuAPosse: true,
     });
-    const executar = vi.fn(async () => ({ resposta: { id: "t2" }, status: 201 }));
+    const execute = vi.fn(async () => ({ resposta: { id: "t2" }, status: 201 }));
 
-    const desfecho = await comIdempotencia(entrada(d, executar));
+    const outcome = await comIdempotencia(input(d, execute));
 
-    expect(desfecho).toEqual({ tipo: "em_curso" });
-    expect(executar).not.toHaveBeenCalled();
+    expect(outcome).toEqual({ tipo: "em_curso" });
+    expect(execute).not.toHaveBeenCalled();
   });
 
-  it("(10) colisão 23505 com recibo VIVO aparecendo na gravação: relê e classifica, em vez de 500", async () => {
-    // Aqui o outro escritor só aparece NO INSERT — a primeira leitura não vê
-    // nada. É o caminho que dá o 23505 do índice único de verdade.
-    const d = duble({ erroNoInsert: { code: "23505" }, linhasAposColisao: [recibo()] });
-    const executar = vi.fn(async () => ({ resposta: { id: "t2" }, status: 201 }));
+  it("(10) 23505 collision with a LIVE receipt appearing at write rereads and classifies instead of 500", async () => {
 
-    const desfecho = await comIdempotencia(entrada(d, executar));
 
-    expect(executar).not.toHaveBeenCalled();
-    expect(desfecho).toEqual({ tipo: "replay", resposta: { id: "t1" }, status: 201 });
+    const d = stub({ erroNoInsert: { code: "23505" }, linhasAposColisao: [receipt()] });
+    const execute = vi.fn(async () => ({ resposta: { id: "t2" }, status: 201 }));
+
+    const outcome = await comIdempotencia(input(d, execute));
+
+    expect(execute).not.toHaveBeenCalled();
+    expect(outcome).toEqual({ tipo: "replay", resposta: { id: "t1" }, status: 201 });
   });
 
-  it("(11) reserva que NÃO gravou por erro de transporte: o efeito roda mesmo assim", async () => {
-    // Sem piora em relação ao que existia: erro que não é colisão não bloqueia
-    // o efeito. Devolver erro aqui faria o cliente retentar e duplicar.
-    const d = duble({ erroNoInsert: { code: "08006" } });
-    const desfecho = await comIdempotencia(
-      entrada(d, async () => ({ resposta: { id: "t1" }, status: 201 })),
+  it("(11) a reservation NOT written due to transport error still executes the effect", async () => {
+
+
+    const d = stub({ erroNoInsert: { code: "08006" } });
+    const outcome = await comIdempotencia(
+      input(d, async () => ({ resposta: { id: "t1" }, status: 201 })),
     );
-    expect(desfecho).toEqual({ tipo: "executou", resposta: { id: "t1" }, status: 201 });
+    expect(outcome).toEqual({ tipo: "executou", resposta: { id: "t1" }, status: 201 });
   });
 
-  it("(12) efeito que LANÇA libera a chave: o erro propaga e a retentativa executa", async () => {
-    const d = duble();
-    const falha = new Error("Error creating template.");
+  it("(12) a THROWING effect releases the key: error propagates and retry executes", async () => {
+    const d = stub();
+    const failure = new Error("Error creating template.");
 
     await expect(
-      comIdempotencia(entrada(d, async () => { throw falha; })),
-    ).rejects.toBe(falha);
+      comIdempotencia(input(d, async () => { throw failure; })),
+    ).rejects.toBe(failure);
 
-    // A reserva vence AGORA, filtrada pela mesma trava do recibo terminal.
+
     expect(d.atualizacoes).toHaveLength(1);
-    expect(d.atualizacoes[0]!.patch).toEqual({ expires_at: RELOGIO().toISOString() });
+    expect(d.atualizacoes[0]!.patch).toEqual({ expires_at: CLOCK().toISOString() });
     expect(d.atualizacoes[0]!.filtros).toEqual([
       ["organization_id", ORG],
-      ["key", CHAVE],
+      ["key", KEY],
       ["endpoint", ENDPOINT],
-      ["request_hash", hashDaColuna(hashDoCorpoPadrao)],
+      ["request_hash", hashDaColuna(defaultBodyHash)],
     ]);
 
-    const executar = vi.fn(async () => ({ resposta: { id: "t1" }, status: 201 }));
-    const retentativa = await comIdempotencia(entrada(d, executar));
+    const execute = vi.fn(async () => ({ resposta: { id: "t1" }, status: 201 }));
+    const retry = await comIdempotencia(input(d, execute));
 
-    expect(retentativa).toEqual({ tipo: "executou", resposta: { id: "t1" }, status: 201 });
-    expect(executar).toHaveBeenCalledTimes(1);
+    expect(retry).toEqual({ tipo: "executou", resposta: { id: "t1" }, status: 201 });
+    expect(execute).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("a fronteira da coluna `bytea` (request_hash)", () => {
-  it("(1) `hashDaColuna` é o literal que o PostgREST grava e devolve", () => {
+describe("the bytea column boundary (request_hash)", () => {
+  it("(1) hashDaColuna is the literal PostgREST stores and returns", () => {
     expect(hashDaColuna("abc123")).toBe("\\xabc123");
   });
 
-  it("(2) `hashLido` normaliza os dois transportes e recusa o resto", () => {
+  it("(2) hashLido normalizes both transports and rejects the rest", () => {
     expect(hashLido("\\xABCDEF")).toBe("abcdef");
     expect(hashLido("abcdef")).toBe("abcdef");
     expect(hashLido(Buffer.from("abcdef", "hex"))).toBe("abcdef");
-    // Desconhecido NÃO vira replay: devolve null, e null não casa com hash
-    // nenhum — erra para o lado do conflito, nunca do replay indevido.
+
+
     expect(hashLido({ inesperado: true })).toBeNull();
     expect(hashLido(null)).toBeNull();
   });

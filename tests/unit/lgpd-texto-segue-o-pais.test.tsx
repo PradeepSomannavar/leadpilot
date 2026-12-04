@@ -3,12 +3,12 @@ import { join } from "node:path";
 import type { ReactElement, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const enviados = vi.hoisted(() => [] as Array<{ subject: string; html: string; text: string }>);
-const banco = vi.hoisted(() => ({ org: {} as Record<string, unknown> }));
+const sent = vi.hoisted(() => [] as Array<{ subject: string; html: string; text: string }>);
+const database = vi.hoisted(() => ({ org: {} as Record<string, unknown> }));
 vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
 vi.mock("@/lib/email/roteador", () => ({
   sendEmail: vi.fn(async (e: { subject: string; html: string; text: string }) => {
-    enviados.push(e);
+    sent.push(e);
     return { ok: true, id: "m1" };
   }),
 }));
@@ -16,30 +16,30 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://crm.test" } }));
 vi.mock("@/lib/instalacao/config", () => ({ valorDaInstalacao: async () => ({ valor: "" }) }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
-/** Banco falso: `organizations` devolve a linha do teste; toda outra tabela, vazio. */
+
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => {
-    const consulta = (tabela: string): unknown => {
+    const query = (table: string): unknown => {
       const q: unknown = new Proxy(
         {},
         {
           get(_, prop) {
             if (prop === "then")
-              return (ok: (v: unknown) => unknown, erro: (e: unknown) => unknown) =>
+              return (ok: (v: unknown) => unknown, error: (e: unknown) => unknown) =>
                 Promise.resolve({
-                  data: tabela === "organizations" ? [banco.org] : [],
+                  data: table === "organizations" ? [database.org] : [],
                   error: null,
                   count: 0,
-                }).then(ok, erro);
+                }).then(ok, error);
             if (prop === "maybeSingle" || prop === "single")
-              return async () => ({ data: tabela === "organizations" ? banco.org : null, error: null });
+              return async () => ({ data: table === "organizations" ? database.org : null, error: null });
             return () => q;
           },
         },
       );
       return q;
     };
-    return { from: consulta, rpc: async () => ({ data: null, error: null }) };
+    return { from: query, rpc: async () => ({ data: null, error: null }) };
   },
 }));
 
@@ -51,9 +51,9 @@ import { triggerSlaAlarm, type AlarmThreshold } from "@/lib/lgpd/sla-alarm";
 import type { LgpdRequest } from "@/lib/lgpd/types";
 
 const FIXTURES = join(__dirname, "..", "fixtures", "lgpd-brasil-antes-do-doc88");
-const fixture = (nome: string) => readFileSync(join(FIXTURES, nome), "utf8");
+const fixture = (name: string) => readFileSync(join(FIXTURES, name), "utf8");
 
-const MARCA = {
+const BRAND = {
   nome: "Silva & Filhos",
   logoUrl: null,
   accent: "#2f6f4e",
@@ -61,11 +61,11 @@ const MARCA = {
   origens: { nome: "banco", cor: "banco" },
 } as const;
 
-/** País sintético SEM lei revisada: prova que o ramo não-BR não inventa lei. */
+
 const XISTAO: PerfilDoPais = { ...perfilDoPais("PT"), codigo: "XI", nome: "Xistão", lei: null };
 
 beforeEach(() => {
-  enviados.length = 0;
+  sent.length = 0;
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-10-05T12:00:00.000Z"));
   PERFIS_DO_PAIS.XI = XISTAO;
@@ -75,18 +75,18 @@ afterEach(() => {
   delete PERFIS_DO_PAIS.XI;
 });
 
-async function emailPara(perfil: PerfilDoPais, fuso?: string) {
+async function emailTo(perfil: PerfilDoPais, timezoneLocal?: string) {
   await sendExportEmail({
     to: "titular@x.test",
     requestId: "3f2a9c10-0000-4000-8000-000000000001",
     signedUrl: "https://storage.test/report.pdf?token=abc",
     signedUrlDados: "https://storage.test/data.json?token=abc",
     expiresAt: new Date("2026-10-08T12:00:00.000Z"),
-    marca: MARCA,
+    marca: BRAND,
     perfil,
-    fuso,
+    fuso: timezoneLocal,
   });
-  return enviados[0]!;
+  return sent[0]!;
 }
 
 const ALARMES: ReadonlyArray<readonly [AlarmThreshold, string]> = [
@@ -94,15 +94,15 @@ const ALARMES: ReadonlyArray<readonly [AlarmThreshold, string]> = [
   ["redact_d10", "2026-10-20"],
 ];
 
-async function alarmesPara(country: string | null, tipo?: string) {
-  const saida = [];
+async function alarmesTo(country: string | null, type?: string) {
+  const output = [];
   for (const [threshold, due] of ALARMES) {
-    enviados.length = 0;
+    sent.length = 0;
     await triggerSlaAlarm({
       request: {
         id: "22222222-2222-4222-8222-222222222222",
         organization_id: "org-1",
-        request_type: tipo ?? (threshold === "data_request_d5" ? "data_request" : "redact"),
+        request_type: type ?? (threshold === "data_request_d5" ? "data_request" : "redact"),
         status: "pending",
         attempts: 0,
         received_at: "2026-09-20T12:00:00.000Z",
@@ -112,54 +112,54 @@ async function alarmesPara(country: string | null, tipo?: string) {
       threshold,
       organizationDpoEmail: "dpo@x.test",
       organizationName: "Empresa <B>",
-      marca: MARCA,
+      marca: BRAND,
       country,
     });
-    saida.push(enviados[0]!);
+    output.push(sent[0]!);
   }
-  return saida;
+  return output;
 }
 
-async function dataJson(country: string | null, timezone: string, pais?: string | null) {
-  banco.org = {
+async function dataJson(country: string | null, timezone: string, countryLocal?: string | null) {
+  database.org = {
     legal_name: "Bem Viver LTDA",
     display_name: "Bem Viver",
     dpo_email: "dpo@bv.test",
     country,
     timezone,
   };
-  const pedido = {
+  const order = {
     organizationId: "org-1",
     requestId: "r1",
     externalCustomerId: null,
-    ...(pais === undefined ? {} : { pais }),
+    ...(countryLocal === undefined ? {} : { pais: countryLocal }),
   };
-  const vazio = await collectExportData({ ...pedido, contactId: null });
-  const cheio = await collectExportData({ ...pedido, contactId: "c1" });
-  return { vazio, cheio };
+  const empty = await collectExportData({ ...order, contactId: null });
+  const full = await collectExportData({ ...order, contactId: "c1" });
+  return { vazio: empty, cheio: full };
 }
 
-const comoGravado = (p: ExportPayload) => JSON.stringify({ ...p, generated_at: "X" }, null, 2);
+const howRecorded = (p: ExportPayload) => JSON.stringify({ ...p, generated_at: "X" }, null, 2);
 
-/** O payload brasileiro menos as duas chaves que o doc 110 (2A) acrescentou — ver o cabeçalho. */
-const semAsChavesDoDoc110 = ({ messages_completas: _m, secoes_no_limite: _s, ...resto }: ExportPayload) =>
-  resto as ExportPayload;
 
-function textos(no: ReactNode): string[] {
-  if (no === null || no === undefined || typeof no === "boolean") return [];
-  if (typeof no === "string") return [no];
-  if (typeof no === "number") return [String(no)];
-  if (Array.isArray(no)) return no.flatMap(textos);
-  const el = no as ReactElement<{ children?: ReactNode }>;
-  if (el.props && "children" in el.props) return textos(el.props.children);
+const withoutKeysDoDoc110 = ({ messages_completas: m, secoes_no_limite: s, ...rest }: ExportPayload) =>
+  rest as ExportPayload;
+
+function texts(inValue: ReactNode): string[] {
+  if (inValue === null || inValue === undefined || typeof inValue === "boolean") return [];
+  if (typeof inValue === "string") return [inValue];
+  if (typeof inValue === "number") return [String(inValue)];
+  if (Array.isArray(inValue)) return inValue.flatMap(texts);
+  const el = inValue as ReactElement<{ children?: ReactNode }>;
+  if (el.props && "children" in el.props) return texts(el.props.children);
   return [];
 }
 
-function pdfDe(
+function pdfOf(
   base: ExportPayload,
   extra: { contato?: Record<string, unknown>; unsignedWarning?: boolean } = {},
 ): string[] {
-  return textos(
+  return texts(
     LgpdExportPdf({
       unsignedWarning: extra.unsignedWarning,
       data: {
@@ -171,8 +171,8 @@ function pdfDe(
           email: "ana@x.test",
           phone_number: "+5511999998888",
           cpf: "52998224725",
-          // Onde a pergunta de roteiro do tipo `cpf` grava: é de lá que o PDF
-          // lê o valor que imprime mascarado (issue #2341).
+
+
           custom_fields: { cpf: "52998224725" },
           source: "whatsapp",
           created_at: "2026-01-02T03:04:05.000Z",
@@ -185,168 +185,168 @@ function pdfDe(
   );
 }
 
-describe("e-mail ao titular", () => {
-  it("Brasil: o de antes do doc 88, byte a byte, mais o link do arquivo de dados (doc 103, A)", async () => {
-    expect(JSON.stringify(await emailPara(perfilDoPais("BR")), null, 2)).toBe(fixture("email.json"));
+describe("email to owner", () => {
+  it("Brazil: the one before doc 88, byte by byte, plus the data file link (doc 103, A)", async () => {
+    expect(JSON.stringify(await emailTo(perfilDoPais("BR")), null, 2)).toBe(fixture("email.json"));
   });
 
-  it("Portugal: pt-PT, sem LGPD, citando o RGPD como direito exercido", async () => {
-    const { subject, html, text } = await emailPara(perfilDoPais("PT"), "Europe/Lisbon");
-    const tudo = `${subject}\n${html}\n${text}`;
-    expect(tudo).not.toMatch(/LGPD|13\.709/);
+  it("Portugal: pt-PT, without LGPD, citing GDPR as exercised right", async () => {
+    const { subject, html, text } = await emailTo(perfilDoPais("PT"), "Europe/Lisbon");
+    const everything = `${subject}\n${html}\n${text}`;
+    expect(everything).not.toMatch(/LGPD|13\.709/);
     expect(html).toContain('<html lang="pt-PT">');
     expect(subject).toBe("Request for access to your personal data #3f2a9c10");
     expect(html).toContain("Descarregar relatório");
-    for (const corpo of [html, text])
-      expect(corpo).toContain(
+    for (const body of [html, text])
+      expect(body).toContain(
         "Right exercised: access to personal data, RGPD art. 15.º (Regulamento (UE) 2016/679).",
       );
   });
 
-  it("Portugal: o prazo do link sai no fuso da organização, com o nome do fuso", async () => {
-    // 12:00 UTC de 08/10 é 13:00 em Lisboa (horário de verão); em São Paulo
-    // seria 09:00 — o horário que o e-mail fixo mostrava a quem está em Lisboa.
-    const { text } = await emailPara(perfilDoPais("PT"), "Europe/Lisbon");
-    const linha = text.split("\n").find((l) => l.startsWith("A ligação expira em"))!;
-    expect(linha).toContain("13:00:00");
-    expect(linha).not.toContain("09:00:00");
-    expect(linha).toMatch(/GMT\+1|WEST/);
+  it("Portugal: the term of the link appears in the organization's zone, with the name of the zone", async () => {
+
+
+    const { text } = await emailTo(perfilDoPais("PT"), "Europe/Lisbon");
+    const row = text.split("\n").find((l) => l.startsWith("A ligação expira em"))!;
+    expect(row).toContain("13:00:00");
+    expect(row).not.toContain("09:00:00");
+    expect(row).toMatch(/GMT\+1|WEST/);
   });
 
-  it("país sem lei revisada: nenhuma lei citada, nem a brasileira", async () => {
-    const { subject, html, text } = await emailPara(XISTAO, "Europe/Lisbon");
-    const tudo = `${subject}\n${html}\n${text}`;
-    expect(tudo).not.toMatch(/LGPD|13\.709|RGPD|Direito exercido/);
+  it("country without revised law: no law cited, not even the Brazilian one", async () => {
+    const { subject, html, text } = await emailTo(XISTAO, "Europe/Lisbon");
+    const everything = `${subject}\n${html}\n${text}`;
+    expect(everything).not.toMatch(/LGPD|13\.709|RGPD|Direito exercido/);
   });
 });
 
-describe("alarme ao encarregado", () => {
-  it("Brasil: igual, byte a byte, nos dois limiares", async () => {
-    expect(JSON.stringify(await alarmesPara(null), null, 2)).toBe(fixture("alarmes.json"));
-    // `BR` escrito é o mesmo Brasil que a coluna vazia.
-    expect(JSON.stringify(await alarmesPara("BR"), null, 2)).toBe(fixture("alarmes.json"));
+describe("alarm to supervisor", () => {
+  it("Brazil: equal, byte for byte, at both thresholds", async () => {
+    expect(JSON.stringify(await alarmesTo(null), null, 2)).toBe(fixture("alarmes.json"));
+
+    expect(JSON.stringify(await alarmesTo("BR"), null, 2)).toBe(fixture("alarmes.json"));
   });
 
-  it("Portugal: sem LGPD; prazo declarado interno e mais curto que o do RGPD", async () => {
-    for (const { subject, html, text } of await alarmesPara("PT")) {
+  it("Portugal: without LGPD; deadline declared internal and shorter than that of the GDPR", async () => {
+    for (const { subject, html, text } of await alarmesTo("PT")) {
       expect(`${subject}\n${html}\n${text}`).not.toMatch(/LGPD|13\.709|Base legal/);
       expect(subject).toMatch(/^\[Data subject request\]/);
-      for (const corpo of [html, text])
-        expect(corpo).toContain(
+      for (const body of [html, text])
+        expect(body).toContain(
           "System internal deadline, shorter than the legal deadline (GDPR: one month, Art. 12(3)).",
         );
     }
   });
 
-  it("Brasil: o apagamento da loja sai igual, byte a byte, ao de antes", async () => {
-    expect(JSON.stringify(await alarmesPara(null, "store_redact"), null, 2)).toBe(
+  it("Brazil: store deletion is the same, byte for byte, as before", async () => {
+    expect(JSON.stringify(await alarmesTo(null, "store_redact"), null, 2)).toBe(
       fixture("alarmes-store-redact.json"),
     );
   });
 
-  it("Portugal: o apagamento da loja não é pedido de titular nem leva o prazo do RGPD", async () => {
-    // `store_redact` é a Nuvemshop avisando que o lojista desinstalou o app; o
-    // art. 12.º, n.º 3 rege só os pedidos dos arts. 15.º a 22.º.
-    for (const { subject, html, text } of await alarmesPara("PT", "store_redact")) {
-      const tudo = `${subject}\n${html}\n${text}`;
+  it("Portugal: the deletion of the store is not requested by the owner nor does it exceed the GDPR deadline", async () => {
+
+
+    for (const { subject, html, text } of await alarmesTo("PT", "store_redact")) {
+      const everything = `${subject}\n${html}\n${text}`;
       expect(subject).toMatch(/^\[Store erasure\]/);
-      expect(tudo).not.toMatch(/Pedido de titular|RGPD|LGPD|13\.709/);
+      expect(everything).not.toMatch(/Pedido de titular|RGPD|LGPD|13\.709/);
       expect(text).toContain("System internal deadline.");
     }
   });
 
-  it("país sem lei revisada: o prazo é interno e nenhuma lei é afirmada", async () => {
-    for (const { subject, html, text } of await alarmesPara("XI")) {
-      const tudo = `${subject}\n${html}\n${text}`;
-      expect(tudo).not.toMatch(/LGPD|13\.709|RGPD/);
+  it("country without revised law: deadline is internal and no law is affirmed", async () => {
+    for (const { subject, html, text } of await alarmesTo("XI")) {
+      const everything = `${subject}\n${html}\n${text}`;
+      expect(everything).not.toMatch(/LGPD|13\.709|RGPD/);
       expect(text).toContain("System internal deadline, shorter than the legal deadline.");
     }
   });
 });
 
-describe("data.json e PDF de acesso", () => {
-  it("Brasil: o data.json é o de antes, sem `lei_rotulo` nem `fuso` — fora as duas chaves do doc 110", async () => {
-    const { vazio, cheio } = await dataJson(null, "America/Sao_Paulo");
-    expect(comoGravado(vazio)).toBe(fixture("data-vazio.json"));
-    expect(comoGravado(semAsChavesDoDoc110(cheio))).toBe(fixture("data-cheio.json"));
-    // Doc 110, 2A: as duas chaves que a trava do doc 88 segurava, e só elas.
-    expect(cheio.messages_completas).toEqual([]);
-    expect(cheio.secoes_no_limite).toEqual([]);
+describe("data.json and access PDF", () => {
+  it("Brazil: data.json is the same as before, without `lei_rotulo` or `fuso` — apart from the two keys from doc 110", async () => {
+    const { vazio: empty, cheio: full } = await dataJson(null, "America/Sao_Paulo");
+    expect(howRecorded(empty)).toBe(fixture("data-vazio.json"));
+    expect(howRecorded(withoutKeysDoDoc110(full))).toBe(fixture("data-cheio.json"));
+
+    expect(full.messages_completas).toEqual([]);
+    expect(full.secoes_no_limite).toEqual([]);
     const gravadas = Object.keys(JSON.parse(fixture("data-cheio.json")));
-    expect(Object.keys(JSON.parse(comoGravado(cheio))).filter((k) => !gravadas.includes(k))).toEqual([
+    expect(Object.keys(JSON.parse(howRecorded(full))).filter((k) => !gravadas.includes(k))).toEqual([
       "messages_completas",
       "secoes_no_limite",
     ]);
-    for (const p of [vazio, cheio]) {
+    for (const p of [empty, full]) {
       expect(Object.keys(p)).not.toContain("lei_rotulo");
       expect(Object.keys(p)).not.toContain("fuso");
     }
   });
 
-  it("Portugal: o data.json leva o rótulo e o fuso da organização", async () => {
-    const { vazio, cheio } = await dataJson("PT", "Europe/Lisbon");
-    for (const p of [vazio, cheio]) {
+  it("Portugal: data.json takes the organization's label and time zone", async () => {
+    const { vazio: empty, cheio: full } = await dataJson("PT", "Europe/Lisbon");
+    for (const p of [empty, full]) {
       expect(p.lei_citada).toBe("RGPD art. 15.º (Regulamento (UE) 2016/679)");
       expect(p.lei_rotulo).toBe("Direito exercido");
       expect(p.fuso).toBe("Europe/Lisbon");
     }
   });
 
-  it("Brasil: o texto do PDF é o de antes, com o rótulo \"Direito exercido\" (#2344)", async () => {
-    // O rótulo vem do PERFIL do Brasil (`lei.rotuloNoDocumento`), e não mais
-    // de um literal no renderizador: o art. 18 é um direito, não uma base.
-    const { cheio } = await dataJson(null, "America/Sao_Paulo");
-    expect(pdfDe(cheio).join("\u0001")).toBe(fixture("pdf-textos.txt"));
+  it("Brazil: the PDF text is as before, with the label \"Right exercised\" (#2344)", async () => {
+
+
+    const { cheio: full } = await dataJson(null, "America/Sao_Paulo");
+    expect(pdfOf(full).join("\u0001")).toBe(fixture("pdf-textos.txt"));
   });
 
-  it("Brasil: CPF informado na conversa sai mascarado (#2341) e o aviso de assinatura sai como antes", async () => {
-    const { cheio } = await dataJson(null, "America/Sao_Paulo");
-    const pdf = pdfDe(cheio, { contato: { cpf_informado_na_conversa: true }, unsignedWarning: true });
+  it("Brazil: CPF informed in the conversation is masked (#2341) and the signature notice appears as before", async () => {
+    const { cheio: full } = await dataJson(null, "America/Sao_Paulo");
+    const pdf = pdfOf(full, { contato: { cpf_informado_na_conversa: true }, unsignedWarning: true });
     expect(pdf.join("\u0001")).toBe(fixture("pdf-textos-cpf-da-conversa-e-aviso.txt"));
   });
 
-  it("Portugal: o CPF que veio da conversa é chamado de CPF, não de NIF", async () => {
-    // O valor só vem da pergunta de roteiro do tipo `cpf`, validada como CPF.
-    const { cheio } = await dataJson("PT", "Europe/Lisbon");
-    const pdf = pdfDe(cheio, { contato: { cpf_informado_na_conversa: true } });
+  it("Portugal: the CPF that came from the conversation is called CPF, not NIF", async () => {
+
+    const { cheio: full } = await dataJson("PT", "Europe/Lisbon");
+    const pdf = pdfOf(full, { contato: { cpf_informado_na_conversa: true } });
     const i = pdf.indexOf("Informado na conversa (***.***.*47-25)");
     expect(pdf.slice(i - 2, i)).toEqual(["CPF", ":"]);
-    // O que está guardado na coluna, numa organização portuguesa, é o NIF.
-    const guardado = pdfDe(cheio, { contato: { cpf_present: true } });
-    const j = guardado.indexOf("Armazenado (criptografado)");
-    expect(guardado.slice(j - 2, j)).toEqual(["NIF", ":"]);
+
+    const stored = pdfOf(full, { contato: { cpf_present: true } });
+    const j = stored.indexOf("Armazenado (criptografado)");
+    expect(stored.slice(j - 2, j)).toEqual(["NIF", ":"]);
   });
 
-  it("Portugal: o aviso de assinatura pendente não nomeia a LGPD", async () => {
-    const { cheio } = await dataJson("PT", "Europe/Lisbon");
-    const tudo = pdfDe(cheio, { unsignedWarning: true }).join(" ");
-    expect(tudo).toContain("PAdES DIGITAL SIGNATURE PENDING — the signing key isn't set up.");
-    expect(tudo).not.toMatch(/LGPD/);
+  it("Portugal: notice of pending signature does not name the LGPD", async () => {
+    const { cheio: full } = await dataJson("PT", "Europe/Lisbon");
+    const everything = pdfOf(full, { unsignedWarning: true }).join(" ");
+    expect(everything).toContain("PAdES DIGITAL SIGNATURE PENDING — the signing key isn't set up.");
+    expect(everything).not.toMatch(/LGPD/);
   });
 
-  it("o país resolvido pelo worker vale sobre o lido no coletor: PDF e e-mail têm a mesma lei", async () => {
-    // A linha da organização diz Brasil; o worker já resolveu Portugal.
-    const { cheio } = await dataJson("BR", "Europe/Lisbon", "PT");
-    expect(cheio.lei_citada).toBe("RGPD art. 15.º (Regulamento (UE) 2016/679)");
-    expect(cheio.documento_rotulo).toBe("NIF");
-    const { cheio: semPais } = await dataJson("BR", "America/Sao_Paulo");
-    expect(comoGravado(semAsChavesDoDoc110(semPais))).toBe(fixture("data-cheio.json"));
+  it("the country resolved by the worker applies to what was read in the collector: PDF and email have the same law", async () => {
+
+    const { cheio: full } = await dataJson("BR", "Europe/Lisbon", "PT");
+    expect(full.lei_citada).toBe("RGPD art. 15.º (Regulamento (UE) 2016/679)");
+    expect(full.documento_rotulo).toBe("NIF");
+    const { cheio: withoutCountry } = await dataJson("BR", "America/Sao_Paulo");
+    expect(howRecorded(withoutKeysDoDoc110(withoutCountry))).toBe(fixture("data-cheio.json"));
   });
 
-  it("o worker lê o país uma vez e passa o mesmo perfil ao coletor e ao e-mail", () => {
-    const fonte = readFileSync(join(__dirname, "..", "..", "workers", "lgpd-export-worker.ts"), "utf8");
-    expect(fonte.match(/perfilDaOrganizacao\(/g)).toHaveLength(1);
-    expect(fonte).toMatch(/pais:\s*perfil\.codigo/);
-    expect(fonte).toMatch(/sendExportEmail\(\{[^}]*\bperfil,/);
+  it("the worker reads the country once and passes the same profile to the collector and email", () => {
+    const source = readFileSync(join(__dirname, "..", "..", "workers", "lgpd-export-worker.ts"), "utf8");
+    expect(source.match(/perfilDaOrganizacao\(/g)).toHaveLength(1);
+    expect(source).toMatch(/pais:\s*perfil\.codigo/);
+    expect(source).toMatch(/sendExportEmail\(\{[^}]*\bperfil,/);
   });
 
-  it("Portugal: o PDF diz \"Direito exercido\" e as datas saem no fuso de Lisboa", async () => {
-    const { cheio } = await dataJson("PT", "Europe/Lisbon");
-    const tudo = pdfDe(cheio).join(" ").replace(/\s+/g, " ");
-    expect(tudo).toContain("Direito exercido: RGPD art. 15.º (Regulamento (UE) 2016/679)");
-    expect(tudo).not.toContain("Legal basis");
-    // 12:34:56 UTC de 05/10 é 13:34:56 em Lisboa; em São Paulo seria 09:34:56.
-    expect(tudo).toContain("13:34:56");
-    expect(tudo).not.toContain("09:34:56");
+  it("Portugal: the PDF says \"Right exercised\" and the dates are in the Lisbon time zone", async () => {
+    const { cheio: full } = await dataJson("PT", "Europe/Lisbon");
+    const everything = pdfOf(full).join(" ").replace(/\s+/g, " ");
+    expect(everything).toContain("Direito exercido: RGPD art. 15.º (Regulamento (UE) 2016/679)");
+    expect(everything).not.toContain("Legal basis");
+
+    expect(everything).toContain("13:34:56");
+    expect(everything).not.toContain("09:34:56");
   });
 });

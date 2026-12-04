@@ -1,29 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const espias = vi.hoisted(() => ({
+const spies = vi.hoisted(() => ({
   destino: vi.fn(),
   funis: vi.fn(),
 }));
 
 vi.mock("@/lib/agent-engine/agent/destino-da-intencao", () => ({
-  aplicaDestinoDaIntencao: espias.destino,
-  funisDeProdutoDoRoteador: espias.funis,
+  aplicaDestinoDaIntencao: spies.destino,
+  funisDeProdutoDoRoteador: spies.funis,
 }));
 
 import { runAgentTurn } from "@/lib/agent-engine/agent/inbound-turn";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const CONVERSA = "33333333-3333-4333-8333-333333333333";
-const CANAL = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const CONVERSATION = "33333333-3333-4333-8333-333333333333";
+const CHANNEL = "44444444-4444-4444-8444-444444444444";
 const JOB = "55555555-5555-4555-8555-555555555555";
 const JOB_2 = "55555555-5555-4555-8555-555555555556";
-const MENSAGEM = "66666666-6666-4666-8666-666666666666";
+const MESSAGE = "66666666-6666-4666-8666-666666666666";
 
 /** Terça 15h BRT — dentro das duas janelas (anti-ban e agente). */
-const TERCA_15H = new Date("2026-10-06T18:00:00Z");
+const TUESDAY_15_H = new Date("2026-10-06T18:00:00Z");
 
-const AGENTE = {
+const AGENT = {
   agentId: "agente-principal",
   versionId: "v1",
   operationMode: "automatic",
@@ -48,7 +48,7 @@ interface Linha {
   sent_at: Date;
 }
 
-function texto(direction: Linha["direction"], body: string, minutos: number): Linha {
+function text(direction: Linha["direction"], body: string, minutes: number): Linha {
   return {
     direction,
     type: "text",
@@ -57,14 +57,14 @@ function texto(direction: Linha["direction"], body: string, minutos: number): Li
     media_storage_path: null,
     media_mime: null,
     media_derived_text: null,
-    sent_at: new Date(Date.UTC(2026, 9, 6, 15, minutos)),
+    sent_at: new Date(Date.UTC(2026, 9, 6, 15, minutes)),
   };
 }
 
-const DO_CLIENTE = texto("inbound", "quero agendar uma visita", 3);
-const HISTORICO = [texto("outbound", "Oi! Como posso ajudar?", 0), DO_CLIENTE];
+const OF_CUSTOMER = text("inbound", "quero agendar uma visita", 3);
+const HISTORY = [text("outbound", "Oi! Como posso ajudar?", 0), OF_CUSTOMER];
 
-const LINHA_DO_CONTATO = {
+const ROW_OF_CONTACT = {
   name: "Client",
   display_name: null,
   email: null,
@@ -77,17 +77,17 @@ const LINHA_DO_CONTATO = {
   is_anonymized: false,
 };
 
-function jobDoTurno(id: string = JOB) {
+function jobOfTurn(id: string = JOB) {
   return {
     id,
     organization_id: ORG,
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     kind: "inbound_turn",
     payload: {},
     attempts: 1,
     claimed_by: "w",
-    claimed_at: TERCA_15H,
-    created_at: TERCA_15H,
+    claimed_at: TUESDAY_15_H,
+    created_at: TUESDAY_15_H,
   };
 }
 
@@ -96,28 +96,28 @@ interface Consulta {
   params: unknown[];
 }
 
-function bancoFingido() {
-  const decisoes: unknown[][] = [];
-  const consultas: Consulta[] = [];
+function databaseFake() {
+  const decisions: unknown[][] = [];
+  const queries: Consulta[] = [];
   const pool = {
     query: vi.fn(async (sql: string, params?: unknown[]) => {
-      consultas.push({ sql, params: params ?? [] });
+      queries.push({ sql, params: params ?? [] });
       if (sql.includes("insert into ai_router_decisions")) {
-        decisoes.push(params ?? []);
+        decisions.push(params ?? []);
         return { rows: [], rowCount: 1 };
       }
       if (sql.includes("from ai_router_decisions")) {
         const jobId = params?.[1];
-        return { rows: decisoes.some((d) => d[7] === jobId) ? [{ existe: 1 }] : [] };
+        return { rows: decisions.some((d) => d[7] === jobId) ? [{ existe: 1 }] : [] };
       }
       if (/from contacts where organization_id = \$1 and id = \$2/.test(sql)) {
-        return { rows: [LINHA_DO_CONTATO] };
+        return { rows: [ROW_OF_CONTACT] };
       }
       if (sql.includes("from messages") && /and id = \$3/.test(sql)) {
-        return { rows: [DO_CLIENTE] };
+        return { rows: [OF_CUSTOMER] };
       }
       if (sql.includes("from messages") && sql.includes("media_mime")) {
-        return { rows: [...HISTORICO].reverse() };
+        return { rows: [...HISTORY].reverse() };
       }
       if (sql.includes("playbook_pointers")) {
         return { rows: [{ layer: "platform", version_id: "v1", content: "plataforma" }] };
@@ -125,27 +125,27 @@ function bancoFingido() {
       return { rows: [], rowCount: 0 };
     }),
   };
-  return { pool, decisoes, consultas };
+  return { pool, decisoes: decisions, consultas: queries };
 }
 
-function logFalso() {
+function logFake() {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() };
 }
 
-/** A resolução do turno num número SEM roteador: agente do número, `no_router`. */
-const SEM_ROTEADOR = {
-  config: AGENTE,
+
+const WITHOUT_ROUTER = {
+  config: AGENT,
   routerId: null,
   intentName: null,
   confidence: null,
   outcome: "no_router",
 } as const;
 
-async function passagem(
-  banco: ReturnType<typeof bancoFingido>,
-  opcoes: { jobId?: string; channelSessionId?: string; log?: ReturnType<typeof logFalso> } = {},
-): Promise<{ erro: Error | null; log: ReturnType<typeof logFalso> }> {
-  const log = opcoes.log ?? logFalso();
+async function handoff(
+  database: ReturnType<typeof databaseFake>,
+  options: { jobId?: string; channelSessionId?: string; log?: ReturnType<typeof logFake> } = {},
+): Promise<{ erro: Error | null; log: ReturnType<typeof logFake> }> {
+  const log = options.log ?? logFake();
   try {
     await runAgentTurn(
       {
@@ -153,16 +153,16 @@ async function passagem(
         llmCfg: {},
         crmCfg: {},
         knobs: { maxSteps: 1 },
-        clock: () => TERCA_15H,
+        clock: () => TUESDAY_15_H,
       } as never,
-      jobDoTurno(opcoes.jobId ?? JOB) as never,
-      banco.pool as never,
+      jobOfTurn(options.jobId ?? JOB) as never,
+      database.pool as never,
       { workerId: "w" },
       {
-        resolvedAgent: SEM_ROTEADOR,
-        channelSessionId: opcoes.channelSessionId ?? CANAL,
-        conversationId: CONVERSA,
-        inboundMessageId: MENSAGEM,
+        resolvedAgent: WITHOUT_ROUTER,
+        channelSessionId: options.channelSessionId ?? CHANNEL,
+        conversationId: CONVERSATION,
+        inboundMessageId: MESSAGE,
         buildOpening: () => "",
       } as never,
     );
@@ -174,113 +174,113 @@ async function passagem(
 
 beforeEach(() => {
   vi.clearAllMocks();
-  espias.funis.mockResolvedValue([]);
-  espias.destino.mockResolvedValue({ status: "movido" });
+  spies.funis.mockResolvedValue([]);
+  spies.destino.mockResolvedValue({ status: "movido" });
 });
 
-describe("#4340 (a) número sem roteador grava UMA decisão no_match e mantém o agente principal", () => {
-  it("grava uma linha com outcome no_match, router_id nulo e o agente que atendeu", async () => {
-    const banco = bancoFingido();
+describe("#4340 (a) number without a router records ONE no_match decision and keeps the main agent", () => {
+  it("records a row with no_match outcome, null router_id and the serving agent", async () => {
+    const databaseLocal = databaseFake();
 
-    const { erro } = await passagem(banco);
+    const { erro: errorLocal } = await handoff(databaseLocal);
 
-    // O turno segue o caminho de produção e para na falta de config de LLM —
-    // ou seja, chegou ao mesmo ponto de antes: o agente principal atende.
-    expect(String(erro?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
-    expect(banco.decisoes, "número sem roteador não gravou decisão nenhuma").toHaveLength(1);
 
-    const [org, routerId, conversa, intencao, confianca, agente, outcome, jobId] = banco.decisoes[0]!;
+
+    expect(String(errorLocal?.message)).toMatch(/nonexistent organization while resolving the LLM config/);
+    expect(databaseLocal.decisoes, "número sem roteador não gravou decisão nenhuma").toHaveLength(1);
+
+    const [org, routerId, conversation, intent, confidenceLocal, agent, outcome, jobId] = databaseLocal.decisoes[0]!;
     expect(org).toBe(ORG);
     expect(routerId, "a linha do número sem roteador não pode inventar router_id").toBeNull();
-    expect(conversa).toBe(CONVERSA);
-    expect(intencao).toBeNull();
-    expect(confianca).toBeNull();
-    expect(agente, "o agente que de fato atendeu o turno tem de estar na linha").toBe("agente-principal");
+    expect(conversation).toBe(CONVERSATION);
+    expect(intent).toBeNull();
+    expect(confidenceLocal).toBeNull();
+    expect(agent, "o agente que de fato atendeu o turno tem de estar na linha").toBe("agente-principal");
     expect(outcome).toBe("no_match");
     expect(jobId).toBe(JOB);
   });
 
-  it("o registro do número sem roteador sai UMA vez por turno, como info e não como aviso", async () => {
-    const banco = bancoFingido();
-    const log = logFalso();
+  it("routerless-number record appears ONCE per turn as info, not a warning", async () => {
+    const databaseLocal2 = databaseFake();
+    const log = logFake();
 
-    await passagem(banco, { log });
+    await handoff(databaseLocal2, { log });
 
-    const semRoteador = ([mensagem]: unknown[]) =>
-      String(mensagem).toLowerCase().includes("sem roteador");
-    const avisos = log.info.mock.calls.filter(semRoteador);
-    expect(avisos, "o registro de número sem roteador tem de sair exatamente uma vez").toHaveLength(1);
-    // Estado normal de quem nunca criou roteador: não é `warn` a cada turno.
-    expect(log.warn.mock.calls.filter(semRoteador)).toHaveLength(0);
-    expect(avisos[0]?.[1]).toMatchObject({ conversation_id: CONVERSA, agent_id: "agente-principal" });
+    const withoutRouter = ([messageLocal]: unknown[]) =>
+      String(messageLocal).toLowerCase().includes("sem roteador");
+    const notices = log.info.mock.calls.filter(withoutRouter);
+    expect(notices, "o registro de número sem roteador tem de sair exatamente uma vez").toHaveLength(1);
+
+    expect(log.warn.mock.calls.filter(withoutRouter)).toHaveLength(0);
+    expect(notices[0]?.[1]).toMatchObject({ conversation_id: CONVERSATION, agent_id: "agente-principal" });
   });
 });
 
-describe("#4340 (b) uma linha POR TURNO — nem duas no mesmo, nem uma para dois", () => {
-  it("dois turnos na mesma conversa geram duas linhas (uma de cada job)", async () => {
-    const banco = bancoFingido();
+describe("#4340 (b) one row PER TURN: neither two in one turn nor one for two turns", () => {
+  it("two turns in the same conversation produce two rows, one per job", async () => {
+    const databaseLocal3 = databaseFake();
 
-    await passagem(banco, { jobId: JOB });
-    await passagem(banco, { jobId: JOB_2 });
+    await handoff(databaseLocal3, { jobId: JOB });
+    await handoff(databaseLocal3, { jobId: JOB_2 });
 
-    expect(banco.decisoes, "um dos dois turnos ficou invisível").toHaveLength(2);
-    expect(banco.decisoes.map((d) => d[7])).toEqual([JOB, JOB_2]);
+    expect(databaseLocal3.decisoes, "um dos dois turnos ficou invisível").toHaveLength(2);
+    expect(databaseLocal3.decisoes.map((d) => d[7])).toEqual([JOB, JOB_2]);
   });
 
-  it("a reexecução do MESMO job (reagendamento) não duplica a linha", async () => {
-    const banco = bancoFingido();
+  it("replaying the SAME rescheduled job does not duplicate the row", async () => {
+    const databaseLocal4 = databaseFake();
 
-    await passagem(banco);
-    expect(banco.decisoes).toHaveLength(1);
+    await handoff(databaseLocal4);
+    expect(databaseLocal4.decisoes).toHaveLength(1);
 
-    // A fila devolve a MESMA linha de job_queue para 'pending': mesmo job_id.
-    await passagem(banco);
 
-    expect(banco.decisoes, "a reexecução do mesmo job gravou a decisão duas vezes").toHaveLength(1);
-    expect(banco.consultas.filter((c) => c.sql.includes("select 1 from ai_router_decisions"))).toHaveLength(2);
-  });
-});
+    await handoff(databaseLocal4);
 
-describe("#4340 (c) conversa sem channel_session_id não inventa decisão", () => {
-  it("sem número não há 'número sem roteador' a apontar: nada é gravado", async () => {
-    const banco = bancoFingido();
-
-    await passagem(banco, { channelSessionId: "" });
-
-    expect(banco.decisoes, "gravou decisão de roteamento para uma conversa sem número").toHaveLength(0);
+    expect(databaseLocal4.decisoes, "a reexecução do mesmo job gravou a decisão duas vezes").toHaveLength(1);
+    expect(databaseLocal4.consultas.filter((c) => c.sql.includes("select 1 from ai_router_decisions"))).toHaveLength(2);
   });
 });
 
-describe("#4340 CONTROLES — o que já gravava continua igual", () => {
-  it("turno com roteador de verdade segue gravando a decisão do roteador (não no_match)", async () => {
-    const banco = bancoFingido();
-    const log = logFalso();
+describe("#4340 (c) conversations without channel_session_id invent no decision", () => {
+  it("no number means no 'number without router' to identify: records nothing", async () => {
+    const databaseLocal5 = databaseFake();
 
-    // O turno morre na falta de config de LLM, como o de cima: o que se mede é
-    // a linha gravada ANTES disso.
+    await handoff(databaseLocal5, { channelSessionId: "" });
+
+    expect(databaseLocal5.decisoes, "gravou decisão de roteamento para uma conversa sem número").toHaveLength(0);
+  });
+});
+
+describe("#4340 CONTROLS — existing records remain unchanged", () => {
+  it("a turn with a real router still records its decision, not no_match", async () => {
+    const databaseLocal6 = databaseFake();
+    const log = logFake();
+
+
+
     await runAgentTurn(
-      { log, llmCfg: {}, crmCfg: {}, knobs: { maxSteps: 1 }, clock: () => TERCA_15H } as never,
-      jobDoTurno() as never,
-      banco.pool as never,
+      { log, llmCfg: {}, crmCfg: {}, knobs: { maxSteps: 1 }, clock: () => TUESDAY_15_H } as never,
+      jobOfTurn() as never,
+      databaseLocal6.pool as never,
       { workerId: "w" },
       {
         resolvedAgent: {
-          config: AGENTE,
+          config: AGENT,
           routerId: "router-1",
           intentName: "agendamento",
           confidence: 0.9,
           outcome: "classified",
         },
-        channelSessionId: CANAL,
-        conversationId: CONVERSA,
-        inboundMessageId: MENSAGEM,
+        channelSessionId: CHANNEL,
+        conversationId: CONVERSATION,
+        inboundMessageId: MESSAGE,
         buildOpening: () => "",
       } as never,
     ).catch(() => undefined);
 
-    expect(banco.decisoes).toHaveLength(1);
-    expect(banco.decisoes[0]?.[1]).toBe("router-1");
-    expect(banco.decisoes[0]?.[6]).toBe("classified");
+    expect(databaseLocal6.decisoes).toHaveLength(1);
+    expect(databaseLocal6.decisoes[0]?.[1]).toBe("router-1");
+    expect(databaseLocal6.decisoes[0]?.[6]).toBe("classified");
     expect(
       [...log.info.mock.calls, ...log.warn.mock.calls].filter(([m]) =>
         String(m).toLowerCase().includes("sem roteador"),

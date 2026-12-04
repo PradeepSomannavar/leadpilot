@@ -24,10 +24,6 @@ export const inviteMemberSchema = z.object({
 });
 export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
 
-/**
- * Criar a pessoa SEM convite (#3876): a senha provisória é gerada pelo
- * SERVIDOR (`gerarSenhaProvisoria`) e devolvida uma vez;
- */
 export const createTeamUserSchema = z
   .object({
     full_name: z.string().trim().min(2, "Enter the person's name").max(120),

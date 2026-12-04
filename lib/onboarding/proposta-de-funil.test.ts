@@ -21,21 +21,21 @@ const OK: PropostaDeFunil = {
   ],
 };
 
-describe("os quadros prontos", () => {
-  it("todo pacote é aceito pelo próprio validador", () => {
-    // O plano B não pode ser recusado por quem o chama: se um pacote curado não
-    // passa, a pessoa fica sem quadro nenhum justamente quando a IA já falhou.
+describe("the quadros prontos", () => {
+  it("every pacote é aceito by the próprio validador", () => {
+
+
     for (const p of PACOTES) {
       const r = validarProposta(p.proposta);
       expect(r.ok ? [] : r.erros, p.id).toEqual([]);
     }
   });
 
-  it("todo pacote ensina o funcionário a percorrer o quadro inteiro", () => {
-    // Medido neste banco: 312 etapas, 4 com destino. Um pacote que só desse os
-    // nomes repetiria o defeito com colunas mais bonitas.
+  it("every pacote ensina the funcionário the percorrer the quadro inteiro", () => {
+
+
     for (const p of PACOTES) {
-      const cobertura = coberturaDoFunil(
+      const coverage = coberturaDoFunil(
         p.proposta.etapas.map((e, i) => ({
           id: String(i),
           name: e.nome,
@@ -44,33 +44,33 @@ describe("os quadros prontos", () => {
           agent_stage_hint: e.passo,
         })),
       );
-      expect(cobertura.faltando, p.id).toEqual([]);
-      expect(cobertura.traduzidos, p.id).toBe(PASSOS_QUE_PRECISAM_DE_ETAPA.length);
+      expect(coverage.faltando, p.id).toEqual([]);
+      expect(coverage.traduzidos, p.id).toBe(PASSOS_QUE_PRECISAM_DE_ETAPA.length);
     }
   });
 
-  it("nenhum pacote fala a língua de manual de vendas", () => {
-    // O dono de uma clínica não chama ninguém de "MQL", e a régua desta sessão é
-    // que nenhum nome técnico aparece no wizard.
-    const jargao = /\b(MQL|SQL|lead scoring|prospecção|prospecções|funil de topo|fundo de funil|nutri)\w*/i;
-    const sujos = PACOTES.flatMap((p) =>
-      p.proposta.etapas.filter((e) => jargao.test(e.nome)).map((e) => `${p.id}: ${e.nome}`),
+  it("none pacote fala the língua of manual of vendas", () => {
+
+
+    const jargon = /\b(MQL|SQL|lead scoring|prospecção|prospecções|funil de topo|fundo de funil|nutri)\w*/i;
+    const dirty = PACOTES.flatMap((p) =>
+      p.proposta.etapas.filter((e) => jargon.test(e.nome)).map((e) => `${p.id}: ${e.nome}`),
     );
-    expect(sujos).toEqual([]);
+    expect(dirty).toEqual([]);
   });
 
-  it("o pacote de último recurso existe e é genérico", () => {
+  it("the pacote of último recurso existe and é genérico", () => {
     expect(PACOTE_PADRAO.id).toBe("generico");
   });
 
-  it("cada pacote tem um id único", () => {
+  it("each pacote tem the id único", () => {
     const ids = PACOTES.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
 
 describe("normalizar", () => {
-  it("tira espaço sobrando e colapsa espaço interno", () => {
+  it("tira espaçthe sobrando and colapsa espaçthe internal", () => {
     const p = normalizarProposta({
       nome: "  Agendamentos  ",
       etapas: [{ nome: " Novo   contato ", passo: "new" }],
@@ -79,7 +79,7 @@ describe("normalizar", () => {
     expect(p.etapas[0]?.nome).toBe("Novo contato");
   });
 
-  it("junta as colunas que a pessoa leria como a mesma", () => {
+  it("junta the colunas that the pessoa leria how the mesma", () => {
     const p = normalizarProposta({
       nome: "X",
       etapas: [
@@ -90,9 +90,9 @@ describe("normalizar", () => {
     expect(p.etapas.map((e) => e.nome)).toEqual(["Pós venda"]);
   });
 
-  it("uma etapa por passo — a segunda perde o passo, não a vaga", () => {
-    // `uniq_crm_stages_pipeline_hint` recusaria a segunda. Descartar a COLUNA
-    // seria jogar fora uma etapa que o dono quer ver no quadro.
+  it("the etapa by passo — the segunda perde the passo, nãthe the vaga", () => {
+
+
     const p = normalizarProposta({
       nome: "X",
       etapas: [
@@ -106,7 +106,7 @@ describe("normalizar", () => {
     ]);
   });
 
-  it("passo que não existe no atendimento vira coluna sem passo", () => {
+  it("passo that nãthe existe in the atendimento vira coluna without passo", () => {
     // O modelo inventa token ('mql', 'follow_up'); o CHECK do banco recusaria.
     const p = normalizarProposta({
       nome: "X",
@@ -115,7 +115,7 @@ describe("normalizar", () => {
     expect(p.etapas[0]?.passo).toBeNull();
   });
 
-  it("corta o excesso em vez de entregar um quadro que não cabe na tela", () => {
+  it("corta the excesso in vez of entregar the quadro that nãthe cabe in the tela", () => {
     const p = normalizarProposta({
       nome: "X",
       etapas: Array.from({ length: 20 }, (_, i) => ({ nome: `Etapa ${i}`, passo: null })),
@@ -123,17 +123,17 @@ describe("normalizar", () => {
     expect(p.etapas).toHaveLength(MAX_ETAPAS);
   });
 
-  it("aguenta lixo no lugar da lista sem explodir", () => {
-    // Isto vem de `JSON.parse` de texto de LLM: `etapas` pode chegar como
-    // string, null, ou um array de números.
+  it("aguenta lixo in the lugar of the lista without explodir", () => {
+
+
     expect(normalizarProposta({ nome: 42, etapas: "nada" }).etapas).toEqual([]);
     expect(normalizarProposta({}).etapas).toEqual([]);
     expect(normalizarProposta({ nome: "X", etapas: [null, 7, { passo: "new" }] }).etapas).toEqual([]);
   });
 
-  it("não inventa a coluna que falta", () => {
-    // Completar a proposta seria o produto escrevendo o funil e creditando à
-    // sugestão — o dono aprovaria um texto que ninguém propôs.
+  it("nãthe inventa the coluna that falta", () => {
+
+
     const p = normalizarProposta({ nome: "X", etapas: [{ nome: "Só essa", passo: "new" }] });
     expect(p.etapas).toHaveLength(1);
     expect(validarProposta(p).ok).toBe(false);
@@ -141,12 +141,12 @@ describe("normalizar", () => {
 });
 
 describe("validar", () => {
-  it("aceita o mínimo que conta uma história de venda", () => {
+  it("aceita the mínimo that conta the história of venda", () => {
     expect(validarProposta(OK).ok).toBe(true);
   });
 
-  it("recusa quadro sem onde fechar negócio", () => {
-    // Sem `is_won`, `/leads/[id]/win` responde 422 `pipeline_no_won_stage` e
+  it("rejection quadro without where fechar negócio", () => {
+
     // nenhum negócio deste tenant consegue ser fechado.
     const r = validarProposta({
       ...OK,
@@ -156,7 +156,7 @@ describe("validar", () => {
     expect(r.ok ? "" : r.erros.join(" ")).toMatch(/Closed/i);
   });
 
-  it("recusa quadro sem onde colocar quem desistiu", () => {
+  it("rejection quadro without where colocar quem desistiu", () => {
     const r = validarProposta({
       ...OK,
       etapas: OK.etapas.map((e) => (e.passo === "lost" ? { ...e, passo: null } : e)),
@@ -165,45 +165,45 @@ describe("validar", () => {
     expect(r.ok ? "" : r.erros.join(" ")).toMatch(/didn't close/i);
   });
 
-  it("recusa quadro curto demais", () => {
+  it("rejection quadro curto demais", () => {
     const r = validarProposta({ nome: "X", etapas: OK.etapas.slice(0, 2) });
     expect(r.ok).toBe(false);
   });
 
-  it("recusa quadro sem nome", () => {
+  it("rejection quadro without name", () => {
     expect(validarProposta({ ...OK, nome: "" }).ok).toBe(false);
   });
 
-  it("acusa TODOS os problemas de uma vez", () => {
-    // Uma tela que corrige um erro por vez faz a pessoa clicar quatro vezes para
-    // descobrir quatro coisas.
+  it("acusa all the problemas of the vez", () => {
+
+
     const r = validarProposta({ nome: "", etapas: [] });
     expect(r.ok).toBe(false);
     expect(r.ok ? 0 : r.erros.length).toBeGreaterThanOrEqual(3);
   });
 });
 
-describe("virar linhas do banco", () => {
-  const linhas = etapasParaGravar(OK, slugDeNome);
+describe("virar rows of the database", () => {
+  const rows = etapasParaGravar(OK, slugDeNome);
 
-  it("ganho e perda saem do passo, nunca de um campo próprio", () => {
-    // O CHECK `crm_stages_hint_coerente_com_won_lost` vigia a discordância entre
+  it("ganho and perda saem of the passo, NEVER of the field próprio", () => {
+
     // os dois. Uma fonte só é a forma de nunca discordar.
-    for (const l of linhas) {
+    for (const l of rows) {
       expect(l.is_won, l.nome).toBe(l.agent_stage_hint === "won");
       expect(l.is_lost, l.nome).toBe(l.agent_stage_hint === "lost");
     }
-    expect(linhas.filter((l) => l.is_won)).toHaveLength(1);
-    expect(linhas.filter((l) => l.is_lost)).toHaveLength(1);
+    expect(rows.filter((l) => l.is_won)).toHaveLength(1);
+    expect(rows.filter((l) => l.is_lost)).toHaveLength(1);
   });
 
-  it("as posições deixam espaço para arrastar uma coluna entre duas", () => {
-    expect(linhas.map((l) => l.position)).toEqual([1000, 2000, 3000, 4000]);
+  it("the posições deixam espaçthe for arrastar the coluna between duas", () => {
+    expect(rows.map((l) => l.position)).toEqual([1000, 2000, 3000, 4000]);
   });
 
-  it("slugs que colidiriam recebem sufixo", () => {
-    // `uniq_crm_stages_pipeline_slug` não é parcial: "Proposta!" e "Proposta?"
-    // colapsam no mesmo slug e o INSERT em lote falharia inteiro.
+  it("slugs that colidiriam recebem sufixo", () => {
+
+
     const l = etapasParaGravar(
       {
         nome: "X",
@@ -217,7 +217,7 @@ describe("virar linhas do banco", () => {
     expect(new Set(l.map((x) => x.slug)).size).toBe(2);
   });
 
-  it("preserva a ordem em que a pessoa aprovou as colunas", () => {
-    expect(linhas.map((l) => l.nome)).toEqual(OK.etapas.map((e) => e.nome));
+  it("preserva the ordem in that the pessoa aprovou the colunas", () => {
+    expect(rows.map((l) => l.nome)).toEqual(OK.etapas.map((e) => e.nome));
   });
 });

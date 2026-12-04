@@ -16,29 +16,29 @@ const ORG = "22222222-2222-4222-8222-222222222222";
 const ANA = "11111111-1111-4111-8111-111111111111";
 const BRUNO = "99999999-9999-4999-8999-999999999999";
 
-/** O que o cliente mandou para o banco, capturado na fronteira. */
-interface Escrita {
+
+interface Write {
   tabela: string;
   payload: Record<string, unknown>;
   onConflict: string | undefined;
 }
 
-function fazerSupabase(linhaJaExiste = false) {
-  const escritas: Escrita[] = [];
+function ofSupabase(rowAlreadyThere = false) {
+  const writes: Write[] = [];
   const client = {
-    from: (tabela: string) => ({
+    from: (table: string) => ({
       select: () => {
         const q = {
           eq: () => q,
           maybeSingle: async () => ({
-            data: linhaJaExiste ? { user_id: ANA } : null,
+            data: rowAlreadyThere ? { user_id: ANA } : null,
             error: null,
           }),
         };
         return q;
       },
       upsert: (payload: Record<string, unknown>, opts?: { onConflict?: string }) => {
-        escritas.push({ tabela, payload, onConflict: opts?.onConflict });
+        writes.push({ tabela: table, payload, onConflict: opts?.onConflict });
         return {
           select: () => ({
             single: async () => ({
@@ -53,19 +53,19 @@ function fazerSupabase(linhaJaExiste = false) {
       },
     }),
   };
-  return { escritas, client };
+  return { escritas: writes, client };
 }
 
-async function comSupabase(linhaJaExiste = false) {
+async function withSupabase(rowAlreadyThere = false) {
   const { createClient } = await import("@/lib/supabase/server");
-  const dublê = fazerSupabase(linhaJaExiste);
+  const dubl = ofSupabase(rowAlreadyThere);
   vi.mocked(createClient).mockResolvedValue(
-    dublê.client as unknown as Awaited<ReturnType<typeof createClient>>,
+    dubl.client as unknown as Awaited<ReturnType<typeof createClient>>,
   );
-  return dublê;
+  return dubl;
 }
 
-function sessao(papel: Role, id: string = ANA) {
+function session(role: Role, id: string = ANA) {
   const user: AuthUser = {
     id,
     email: "ana@example.com",
@@ -73,26 +73,26 @@ function sessao(papel: Role, id: string = ANA) {
     avatar_url: null,
     is_platform_admin: false,
     idioma: "en" as const,
-    organizations: [{ organization_id: ORG, organization_name: "Org", role: papel }],
+    organizations: [{ organization_id: ORG, organization_name: "Org", role: role }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) =>
-    ROLE_RANK[papel] >= ROLE_RANK[min]
-      ? { ok: true, user, org: { orgId: ORG, name: "Org", role: papel } }
+    ROLE_RANK[role] >= ROLE_RANK[min]
+      ? { ok: true, user, org: { orgId: ORG, name: "Org", role: role } }
       : { ok: false, response: fail("forbidden_role", `Requer role >= ${min}.`, 403, {}) },
   );
 }
 
-function req(corpo: Record<string, unknown> = {}): NextRequest {
+function req(bodyLocal: Record<string, unknown> = {}): NextRequest {
   return new NextRequest("http://localhost/api/v1/attendants/presence", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(bodyLocal),
   });
 }
 
-async function chamar(corpo: Record<string, unknown> = {}) {
+async function call(bodyLocal: Record<string, unknown> = {}) {
   const { POST } = await import("@/app/api/v1/attendants/presence/route");
-  return POST(req(corpo));
+  return POST(req(bodyLocal));
 }
 
 beforeEach(() => {
@@ -100,111 +100,111 @@ beforeEach(() => {
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
 });
 
-describe("POST /api/v1/attendants/presence — o emissor do sinal", () => {
-  it("o sinal escreve `last_heartbeat_at` e MAIS NADA: a decisão de plantão não vai no payload", async () => {
-    sessao("agent");
-    const { escritas } = await comSupabase();
+describe("POST /api/v1/attendants/presence — the signal sender", () => {
+  it("the signal writes `last_heartbeat_at` and NOTHING ELSE: the on-call decision is not included in the payload", async () => {
+    session("agent");
+    const { escritas: writes } = await withSupabase();
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(200);
 
-    expect(escritas).toHaveLength(1);
-    const [escrita] = escritas;
-    expect(escrita!.tabela).toBe("attendant_availability");
-    expect(escrita!.onConflict).toBe("organization_id,user_id");
+    expect(writes).toHaveLength(1);
+    const [write] = writes;
+    expect(write!.tabela).toBe("attendant_availability");
+    expect(write!.onConflict).toBe("organization_id,user_id");
 
-    expect(Object.keys(escrita!.payload).sort()).toEqual([
+    expect(Object.keys(write!.payload).sort()).toEqual([
       "last_heartbeat_at",
       "organization_id",
       "user_id",
     ]);
-    for (const proibida of ["is_available", "capacity", "schedule", "updated_at"]) {
-      expect(escrita!.payload).not.toHaveProperty(proibida);
+    for (const forbidden of ["is_available", "capacity", "schedule", "updated_at"]) {
+      expect(write!.payload).not.toHaveProperty(forbidden);
     }
-    // E o carimbo é de AGORA: presença vencida não reanima ninguém.
-    const carimbo = new Date(String(escrita!.payload.last_heartbeat_at));
-    expect(Number.isNaN(carimbo.getTime())).toBe(false);
-    expect(Date.now() - carimbo.getTime()).toBeLessThan(5_000);
+
+    const stamp = new Date(String(write!.payload.last_heartbeat_at));
+    expect(Number.isNaN(stamp.getTime())).toBe(false);
+    expect(Date.now() - stamp.getTime()).toBeLessThan(5_000);
   });
 
-  it("quem carimba é a SESSÃO: `user_id` no corpo do pedido não é usado", async () => {
-    // A escalada que esta rota não tem: um corpo com o id de outra pessoa (e um
-    // `is_available` de brinde) não pode virar escrita na linha dela.
-    sessao("agent", ANA);
-    const { escritas } = await comSupabase();
+  it("the person who stamps is the SESSION: `user_id` in the body of the request is not used", async () => {
 
-    const res = await chamar({ user_id: BRUNO, is_available: false, capacity: 99 });
+
+    session("agent", ANA);
+    const { escritas: writes } = await withSupabase();
+
+    const res = await call({ user_id: BRUNO, is_available: false, capacity: 99 });
     expect(res.status).toBe(200);
 
-    expect(escritas[0]!.payload.user_id).toBe(ANA);
-    expect(escritas[0]!.payload.organization_id).toBe(ORG);
-    expect(Object.keys(escritas[0]!.payload)).not.toContain("capacity");
+    expect(writes[0]!.payload.user_id).toBe(ANA);
+    expect(writes[0]!.payload.organization_id).toBe(ORG);
+    expect(Object.keys(writes[0]!.payload)).not.toContain("capacity");
   });
 
-  it("a resposta conta o sinal e o prazo dele — e nada sobre disponibilidade", async () => {
-    sessao("agent");
-    await comSupabase();
+  it("the answer tells the signal and its deadline — and nothing about availability", async () => {
+    session("agent");
+    await withSupabase();
 
-    const body = (await (await chamar()).json()) as { data: Record<string, unknown> };
+    const body = (await (await call()).json()) as { data: Record<string, unknown> };
     expect(Object.keys(body.data).sort()).toEqual([
       "last_heartbeat_at",
       "presence_expires_at",
       "present",
       "user_id",
     ]);
-    // Quem recebe a resposta é a tela: ela não tem como concluir daqui que a
-    // chave de plantão mudou, porque esta rota não a lê nem a devolve.
+
+
     expect(body.data).not.toHaveProperty("is_available");
     expect(body.data.present).toBe(true);
-    const expira = new Date(String(body.data.presence_expires_at)).getTime();
-    expect(expira - Date.now()).toBeGreaterThan(0);
+    const expires = new Date(String(body.data.presence_expires_at)).getTime();
+    expect(expires - Date.now()).toBeGreaterThan(0);
   });
 
-  it("a PRIMEIRA batida audita uma linha — é ela que insere e acorda o roteamento", async () => {
-    sessao("agent");
-    await comSupabase(false);
+  it("the FIRST beat audits a line — it is the one that inserts and wakes up the routing", async () => {
+    session("agent");
+    await withSupabase(false);
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(200);
 
     expect(vi.mocked(audit)).toHaveBeenCalledTimes(1);
-    const [entrada] = vi.mocked(audit).mock.calls[0] ?? [];
-    expect(entrada, "audit foi chamado, mas sem entrada").toBeDefined();
-    if (!entrada) return;
-    expect(entrada.action).toBe("attendant.presence_started");
-    expect(entrada.organizationId).toBe(ORG);
-    expect(entrada.actorUserId).toBe(ANA);
-    expect(entrada.resourceType).toBe("attendant_availability");
+    const [entry] = vi.mocked(audit).mock.calls[0] ?? [];
+    expect(entry, "audit foi chamado, mas sem entrada").toBeDefined();
+    if (!entry) return;
+    expect(entry.action).toBe("attendant.presence_started");
+    expect(entry.organizationId).toBe(ORG);
+    expect(entry.actorUserId).toBe(ANA);
+    expect(entry.resourceType).toBe("attendant_availability");
   });
 
-  it("a batida seguinte NÃO audita: renovar o carimbo não é efeito que alguém sinta", async () => {
-    sessao("agent");
-    await comSupabase(true);
+  it("the next beat DOES NOT audit: renewing the stamp is not an effect that anyone feels", async () => {
+    session("agent");
+    await withSupabase(true);
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(200);
 
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 
-  it("viewer não emite sinal (a rota exige agent+)", async () => {
-    sessao("viewer");
-    const { escritas } = await comSupabase();
+  it("viewer does not emit a signal (the route requires agent+)", async () => {
+    session("viewer");
+    const { escritas: writes } = await withSupabase();
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(403);
-    expect(escritas).toHaveLength(0);
+    expect(writes).toHaveLength(0);
   });
 
-  it("sessão de suporte (impersonação) não emite presença em nome de ninguém", async () => {
-    sessao("agent");
+  it("support session (impersonation) does not issue presence on behalf of anyone", async () => {
+    session("agent");
     vi.mocked(requireSupportWrite).mockResolvedValueOnce(
       fail("forbidden", "Este acompanhamento permite somente leitura.", 403),
     );
-    const { escritas } = await comSupabase();
+    const { escritas: writes } = await withSupabase();
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(403);
-    expect(escritas).toHaveLength(0);
+    expect(writes).toHaveLength(0);
   });
 });

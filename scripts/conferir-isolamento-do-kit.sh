@@ -1,66 +1,66 @@
 #!/usr/bin/env bash
-# conferir-isolamento-do-kit.sh — roda a conferência de regras de isolamento do
-# `hostgator-setup-kit/update.sh` contra um banco que acabou de receber o
-# `supabase/baseline.sql` deste checkout (issue #1909).
+# conferir-isolamento-do-kit.sh — runs the
+# `hostgator-setup-kit/update.sh` isolation rules check against a database
+# that just received the `supabase/baseline.sql` from this checkout (issue #1909).
 #
 #   bash scripts/conferir-isolamento-do-kit.sh <container> <banco>
 #
-# Chamado por `scripts/test-db.sh` (job obrigatório `invariants`), depois das
-# passadas de install e update.
+# Called by `scripts/test-db.sh` (mandatory job
+# `invariants`), after installing and updating.
 #
 # ## O incidente
 #
-# O #1578 escreveu `create policy` dentro do corpo de `fn_honorarios_provisionar()`.
-# A conferência do `update.sh` lê as regras esperadas do TEXTO do baseline e passou
-# a cobrar 8 regras de tabelas que só existem com o módulo instalado: da v1.61.0 à
-# v1.63.0 a atualização de quase toda instalação parava com o CRM atrás da página de
-# manutenção (#1893, #1897, #1899). Os cinco checks obrigatórios estavam verdes: o
-# `test:db` aplicava o baseline, mas ninguém rodava a conferência do kit contra ele.
+# #1578 wrote `create policy` inside `fn_honorarios_provisionar()`'s body. The
+# `update.sh` check reads the expected rules from the baseline TEXT and started
+# to charge 8 table rules that only exist with the module installed: from
+# v1.61.0 to v1.63.0 the update of almost every installation stopped with the CRM
+# behind the maintenance page (#1893, #1897, #1899). The five mandatory checks
+# were green: `test:db` applied the baseline, but no one ran the kit check against it.
 #
-# ## As versões conferidas, e por que não só a deste checkout
+# ## The versions checked, and why not just the one in this checkout
 #
-# 1. a do `update.sh` DESTE checkout — pega conferência nova com defeito;
-# 2. a do `update.sh` da ÚLTIMA RELEASE PUBLICADA — pega baseline novo que o script
-#    antigo não entende. É ela que roda na VPS: o `update.sh` em execução é o do
-#    disco, lido antes do `git checkout` da versão nova;
-# 3. fixa, a da v1.63.0: a última cuja conferência cobra toda regra escrita no
-#    texto, sem perguntar se a tabela existe. Medido tag a tag: de v1.39.0 a
-#    v1.63.0 o awk que monta as regras esperadas é o mesmo (só o `LC_ALL=C` do sort
-#    muda, na v1.58.1); a v1.63.1 trouxe o filtro por tabela existente (#1906).
-#    Ela representa toda instalação que ainda roda um desses scripts — e a última
-#    release sozinha NÃO pegaria o próprio incidente: ela já tem o filtro.
+# 1. that of `update.sh` FROM THIS checkout — gets a new faulty check;
+# 2. that of `update.sh` from the LAST RELEASE PUBLISHED — takes a new baseline than the script
+#    old man doesn't understand. This is what runs on the VPS: the `update.sh`
+#    running is the one on the disk, read before the `git checkout` of the new version;
+# 3. fixed, that of v1.63.0: the last one whose check covers every rule written in the
+#    text, without asking if the table exists. Measured tag by tag: from v1.39.0 to
+#    v1.63.0 the awk that assembles the expected rules is the same (only the `LC_ALL=C`
+#    of the sort changes, in v1.58.1); v1.63.1 brought the filter by existing table
+#    (#1906). It represents every installation that still runs one of these scripts — and
+#    the latest release alone would NOT catch the incident itself: it already has the filter.
 #
-# ## Como: o trecho REAL do script, nunca uma cópia
+# ## Like: the REAL excerpt from the script, never a copy
 #
-# A conferência não é função chamável — é código corrido dentro do passo do banco.
-# Copiá-la para cá envelheceria na primeira mudança dela. O trecho é recortado do
-# próprio `update.sh` entre dois marcadores que existem em TODA versão que tem a
-# conferência (v1.39.0 em diante, medido tag a tag): o cabeçalho
-# `E AS REGRAS DE ISOLAMENTO SÃO CONFERIDAS` e a PRIMEIRA atribuição de `faltando`.
+# The check is not a callable function — it is code running within the
+# database step. Copying her here would get old at her first change. The
+# excerpt is cut from `update.sh` itself between two markers that exist in EVERY
+# version that has the check (v1.39.0 onwards, measured tag by tag): the `E AS
+# REGRAS DE ISOLAMENTO SÃO CONFERIDAS` header and the FIRST assignment of `faltando`.
 #
-# O recorte para na primeira comparação de propósito: o que vem depois é a
-# RECRIAÇÃO das regras que faltam, e ela curaria em silêncio um banco recém-
-# instalado com regra ausente. Aqui o banco acabou de receber o baseline inteiro —
-# qualquer ausência na primeira comparação é defeito, do baseline ou do script.
+# The cut stops at the first comparison on purpose: what comes next is the
+# RECREATION of the missing rules, and it would silently cure a newly installed
+# database with an absent rule. Here the database has just received the entire baseline —
+# any absence in the first comparison is a defect, either in the baseline or in the script.
 #
-# O acesso ao banco é a única peça trocada: `pg_container` (no kit, `docker run
-# postgres:17-alpine psql <url> …`) vira `docker exec` no container do test:db,
-# com os MESMOS argumentos de psql que o trecho passou.
+# Access to the database is the only part changed: `pg_container` (in the
+# kit, `docker run postgres:17-alpine psql <url> …`) becomes `docker exec` in
+# the test:db container, with the SAME psql arguments that the excerpt passed.
 #
-# ## Qual é a última release
+# ## What is the latest release
 #
-# `CONFERENCIA_KIT_RELEASE=vX.Y.Z` escolhe à mão (é o botão para provar contra uma
-# release anterior). Sem ele: `gh release view` quando há `GH_TOKEN` (o CI — a API
-# anônima tem teto de 60 consultas/hora por IP, e o executor próprio é um IP só);
-# senão `ultima_release_estavel` do próprio kit (`/releases/latest`). Nunca a maior
-# tag: tag não é release publicada (ver o cabeçalho dessa função em _common.sh).
-# Sem resposta, REPROVA — gate que pula em silêncio não é gate.
+# `CONFERENCIA_KIT_RELEASE=vX.Y.Z` chooses by hand (it's the button to prove against a
+# previous release). Without it: `gh release view` when there is `GH_TOKEN` (the CI —
+# the anonymous API has a ceiling of 60 queries/hour per IP, and the executor itself
+# is a single IP); otherwise `ultima_release_estavel` from the kit itself
+# (`/releases/latest`). Never the largest tag: tag is not published release (see the header of
+# this function at _common.sh). No response, FAIL — a gate that skips silently is not a gate.
 #
-# Num FORK sem release própria, o `gh release view` pergunta ao fork e volta
-# vazio, e as tags novas também não estão nele — o CI de todo fork reprovava
-# aqui com o baseline verde. Então, sem release no próprio repositório, a
-# pergunta vai ao repositório PAI (`gh repo view`), e a tag é buscada lá. Fork
-# com release própria continua respondendo pela sua.
+# In a FORK without its own release, `gh release view` asks the fork and
+# comes back empty, and the new tags are not in it either — the CI of every
+# fork failed here with the green baseline. So, without a release in the
+# repository itself, the question goes to the PAI repository (`gh repo view`), and
+# the tag is fetched there. Fork with its own release continues to respond to yours.
 set -euo pipefail
 
 CONTAINER="${1:?uso: $0 <container> <banco>}"
@@ -90,13 +90,13 @@ case "$release" in
      exit 1 ;;
 esac
 
-# O arquivo de cada release. No CI o checkout é raso e sem tags: busca só a tag,
-# rasa também. Numa árvore completa, busca sem --depth — com ele o git marcaria o
-# repositório de quem roda como raso.
+# The file for each release. In CI, the checkout is shallow and without tags:
+# it only searches for the tag, shallow too. In a complete tree, search without
+# --depth — with it, git would mark the repository of whoever runs it as shallow.
 ANTES_DO_FILTRO="v1.63.0"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/deskcomm-update-sh.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
-update_sh_da() {  # update_sh_da <tag> — caminho de uma cópia do update.sh da tag
+update_sh_da() {  # update_sh_da <tag> — path of a copy of the tag's update.sh
   if ! git -C "$ROOT" rev-parse -q --verify "refs/tags/$1^{commit}" >/dev/null; then
     local profundidade=""
     [ "$(git -C "$ROOT" rev-parse --is-shallow-repository)" = true ] && profundidade="--depth=1"
@@ -106,12 +106,12 @@ update_sh_da() {  # update_sh_da <tag> — caminho de uma cópia do update.sh da
   printf '%s' "$TMP/$1"
 }
 
-# conferir <rótulo> <update.sh> — 0 se nenhuma regra falta, 1 se falta.
+# conferir <label> <update.sh> — 0 if no rule is missing, 1 is missing.
 conferir() {
   local rotulo="$1" script="$2" trecho
   trecho="$(sed -n '/E AS REGRAS DE ISOLAMENTO SÃO CONFERIDAS/,/^  faltando="\$(/p' "$script")"
-  # O recorte TEM de ter achado o começo e o fim. Sem esta guarda, um marcador
-  # renomeado devolveria trecho vazio e a conferência "passaria" sem ter rodado.
+  # The cut MUST have found the beginning and the end. Without this guard, a renamed
+  # marker would return an empty section and the "passaria" check without having run.
   if ! printf '%s\n' "$trecho" | grep -q '^ *esperadas="\$(awk' \
      || ! printf '%s\n' "$trecho" | grep -q '^  faltando="\$('; then
     echo "  ✗ $rotulo: não achei a conferência entre os marcadores em $script" >&2
@@ -143,7 +143,7 @@ conferir() {
     printf '%s\n' "$faltam" | sed 's/|/ na tabela /; s/^/      • /' >&2
     return 1
   fi
-  # Zero declaradas é o awk que não leu nada — a conferência muda, não a verde.
+  # Zero declared is awk that didn't read anything — the check changes, not the green one.
   if [ "${declaradas:-0}" -eq 0 ]; then
     echo "  ✗ $rotulo: a conferência não declarou regra nenhuma — o instrumento não mediu" >&2
     return 1

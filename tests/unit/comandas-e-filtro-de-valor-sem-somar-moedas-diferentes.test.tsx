@@ -8,10 +8,10 @@ import { AtendimentosSemComanda, type Pendente } from "@/app/app/comandas/_pende
 import { applyFilters } from "@/lib/kanban/filters";
 import type { Lead } from "@/lib/types/leads";
 
-/** O `Intl` separa símbolo e número com espaço inseparável; o teste lê espaço. */
-const semNbsp = (s: string) => s.replace(/[  ]/g, " ");
 
-function pendente(over: Partial<Pendente>): Pendente {
+const withoutNbsp = (s: string) => s.replace(/[  ]/g, " ");
+
+function pending(over: Partial<Pendente>): Pendente {
   return {
     appointment_id: "11111111-1111-4111-8111-111111111111",
     title: "Support",
@@ -23,10 +23,10 @@ function pendente(over: Partial<Pendente>): Pendente {
   };
 }
 
-function montar(pendentes: Pendente[], moeda = "BRL") {
+function build(pendingLocal: Pendente[], moeda = "BRL") {
   return render(
     <AtendimentosSemComanda
-      pendentes={pendentes}
+      pendentes={pendingLocal}
       formas={[{ id: "f1", name: "Pix", account_id: "acc1" }]}
       podeLancar
       pendenteDeEnvio={false}
@@ -36,11 +36,11 @@ function montar(pendentes: Pendente[], moeda = "BRL") {
   );
 }
 
-function marcar(...ids: string[]) {
+function mark(...ids: string[]) {
   for (const id of ids) fireEvent.click(screen.getByTestId(`pendente-${id}`));
 }
 
-const botaoFaturar = () => screen.getByTestId("faturar-lote");
+const buttonInvoice = () => screen.getByTestId("faturar-lote");
 
 function lead(over: Partial<Lead>): Lead {
   return {
@@ -65,81 +65,81 @@ function lead(over: Partial<Lead>): Lead {
   } as unknown as Lead;
 }
 
-describe("atendimentos sem comanda — o total por moeda", () => {
-  it("⭐ duas moedas saem lado a lado, sem número inventado", () => {
-    montar([
-      pendente({ appointment_id: "a1", suggested_price_cents: 500_000 }),
-      pendente({
+describe("uncommanded services — the total per currency", () => {
+  it("⭐ two coins come out side by side, with no invented number", () => {
+    build([
+      pending({ appointment_id: "a1", suggested_price_cents: 500_000 }),
+      pending({
         appointment_id: "a2",
         suggested_price_cents: 500_000,
         currency: "EUR",
       }),
     ]);
-    marcar("a1", "a2");
+    mark("a1", "a2");
 
-    const texto = semNbsp(botaoFaturar().textContent ?? "");
-    expect(texto).toContain("R$ 5.000,00 + 5000,00 €");
-    // O defeito: a soma dos dois centavos escrita em real.
-    expect(texto).not.toContain("R$ 10.000,00");
-    // E a linha em euro também não pode vestir real.
-    expect(screen.getByText((t) => semNbsp(t) === "5000,00 €")).toBeTruthy();
+    const text = withoutNbsp(buttonInvoice().textContent ?? "");
+    expect(text).toContain("R$ 5.000,00 + 5000,00 €");
+
+    expect(text).not.toContain("R$ 10.000,00");
+
+    expect(screen.getByText((t) => withoutNbsp(t) === "5000,00 €")).toBeTruthy();
   });
 
-  it("controle — com uma moeda só, o total continua como hoje", () => {
-    montar([
-      pendente({ appointment_id: "b1", suggested_price_cents: 500_000 }),
-      pendente({ appointment_id: "b2", suggested_price_cents: 500_000 }),
+  it("control — with just one currency, the total remains as it is today", () => {
+    build([
+      pending({ appointment_id: "b1", suggested_price_cents: 500_000 }),
+      pending({ appointment_id: "b2", suggested_price_cents: 500_000 }),
     ]);
-    marcar("b1", "b2");
+    mark("b1", "b2");
 
-    const texto = semNbsp(botaoFaturar().textContent ?? "");
-    expect(texto).toContain("R$ 10.000,00");
-    expect(texto).not.toContain("+");
+    const text = withoutNbsp(buttonInvoice().textContent ?? "");
+    expect(text).toContain("R$ 10.000,00");
+    expect(text).not.toContain("+");
   });
 });
 
-describe("filtro de valor do funil — só compara dentro da moeda do limite", () => {
-  it("⭐ não compara centavos de moeda diferente do limite", () => {
+describe("funnel value filter — only compares within the threshold currency", () => {
+  it("⭐ does not compare cents of currency different from the limit", () => {
     const leads = [
       lead({ id: "brl", currency: "BRL", value_cents: 500_000 }),
       lead({ id: "eur", currency: "EUR", value_cents: 500_000 }),
-      // Sem moeda declarada (dado anterior à coluna) o valor nasceu na moeda
-      // da organização — e é nela que o limite foi escrito.
+
+
       lead({ id: "sem-moeda", currency: null, value_cents: 500_000 }),
     ];
 
-    const fora = applyFilters(leads, {
+    const out = applyFilters(leads, {
       valueCentsMin: 100_000,
       valueCurrency: "BRL",
     });
 
-    expect(fora.map((l) => l.id)).toEqual(["brl", "sem-moeda"]);
+    expect(out.map((l) => l.id)).toEqual(["brl", "sem-moeda"]);
   });
 
-  it("controle — numa organização de uma moeda só o filtro continua igual", () => {
+  it("control — in a one-currency organization only the filter remains the same", () => {
     const leads = [
       lead({ id: "alto", currency: "BRL", value_cents: 500_000 }),
       lead({ id: "baixo", currency: "BRL", value_cents: 50_000 }),
       lead({ id: "velho", currency: null, value_cents: 200_000 }),
     ];
 
-    const dentro = applyFilters(leads, {
+    const inside = applyFilters(leads, {
       valueCentsMin: 100_000,
       valueCentsMax: 1_000_000,
       valueCurrency: "BRL",
     });
 
-    expect(dentro.map((l) => l.id)).toEqual(["alto", "velho"]);
+    expect(inside.map((l) => l.id)).toEqual(["alto", "velho"]);
   });
 });
 
-describe("organização em outra moeda — a linha sem moeda veste a da organização", () => {
-  it("o pendente sem currency sai na moeda da organização, nunca em real", () => {
-    montar([pendente({ appointment_id: "e1", suggested_price_cents: 500_000 })], "EUR");
-    marcar("e1");
-    const texto = semNbsp(botaoFaturar().textContent ?? "");
-    expect(texto).toContain("5000,00 €");
-    expect(texto).not.toContain("R$");
-    expect(screen.getAllByText((t) => semNbsp(t) === "5000,00 €").length).toBeGreaterThan(0);
+describe("organization in another currency — the line without currency wears that of the organization", () => {
+  it("The non-currency pendant comes out in the organization's currency, never in reais", () => {
+    build([pending({ appointment_id: "e1", suggested_price_cents: 500_000 })], "EUR");
+    mark("e1");
+    const text = withoutNbsp(buttonInvoice().textContent ?? "");
+    expect(text).toContain("5000,00 €");
+    expect(text).not.toContain("R$");
+    expect(screen.getAllByText((t) => withoutNbsp(t) === "5000,00 €").length).toBeGreaterThan(0);
   });
 });

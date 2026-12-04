@@ -10,7 +10,6 @@ export type LgpdRequestStatus =
   | "failed"
   | "pending_review";
 
-// Fonte única do vocabulário: lib/lgpd/types.ts (espelha o CHECK do banco).
 export type { LgpdRequestType } from "@/lib/lgpd/types";
 import type { LgpdRequestType } from "@/lib/lgpd/types";
 

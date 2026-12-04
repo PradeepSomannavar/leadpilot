@@ -115,11 +115,11 @@ export function sidebarGroups(
   isPlatformAdmin: boolean,
   role: Role | null,
   settings?: InterfaceSettings,
-  modulos?: readonly ModuloOpcional[],
-  capacidades?: readonly CapacidadeDaOrganizacao[],
+  modules?: readonly ModuloOpcional[],
+  capabilities?: readonly CapacidadeDaOrganizacao[],
 ): Array<{ group: NavGroup; items: NavDestination[] }> {
   const visible = new Set<string>(
-    destinosDaInterface(settings, isPlatformAdmin, role, modulos, capacidades).map((d) => d.href),
+    destinosDaInterface(settings, isPlatformAdmin, role, modules, capabilities).map((d) => d.href),
   );
   return NAV_GROUPS.map((group) => ({
     group,
@@ -136,42 +136,39 @@ export function sidebarGroups(
   );
 }
 
-/**
- * Projeção do hub: TODAS as telas do grupo — inclusive as que já estão no
- * sidebar. O hub é inventário, não sobra; é onde se descobre o que existe.
- */
+
 export function hubSections(
   group: NavGroupId,
   isPlatformAdmin: boolean,
   role: Role | null,
   settings?: InterfaceSettings,
-  modulos?: readonly ModuloOpcional[],
-  capacidades?: readonly CapacidadeDaOrganizacao[],
+  modules?: readonly ModuloOpcional[],
+  capabilities?: readonly CapacidadeDaOrganizacao[],
 ): Array<{ section: string; items: NavDestination[] }> {
-  const porSecao = new Map<string, NavDestination[]>();
+  const bySection = new Map<string, NavDestination[]>();
   const visible = new Set<string>(
-    destinosDaInterface(settings, isPlatformAdmin, role, modulos, capacidades).map((d) => d.href),
+    destinosDaInterface(settings, isPlatformAdmin, role, modules, capabilities).map((d) => d.href),
   );
   for (const d of NAV_DESTINATIONS) {
     if (d.group !== group || !visible.has(d.href)) continue;
-    const secao = d.section ?? "";
-    const atual = porSecao.get(secao);
-    if (atual) atual.push(d);
-    else porSecao.set(secao, [d]);
+    const sectionLocal = d.section ?? "";
+    const current = bySection.get(sectionLocal);
+    if (current) current.push(d);
+    else bySection.set(sectionLocal, [d]);
   }
-  return [...porSecao.entries()].map(([section, items]) => ({ section, items }));
+  return [...bySection.entries()].map(([section, items]) => ({ section, items }));
 }
 
-/** Projeção do ⌘K: todo destino visível, do sidebar ou não. */
+
 export function searchable(
   isPlatformAdmin: boolean,
   role: Role | null,
   settings?: InterfaceSettings,
-  modulos?: readonly ModuloOpcional[],
-  capacidades?: readonly CapacidadeDaOrganizacao[],
+  modules?: readonly ModuloOpcional[],
+  capabilities?: readonly CapacidadeDaOrganizacao[],
 ): NavDestination[] {
   const visible = new Set<string>(
-    destinosDaInterface(settings, isPlatformAdmin, role, modulos, capacidades).map((d) => d.href),
+    destinosDaInterface(settings, isPlatformAdmin, role, modules, capabilities).map((d) => d.href),
   );
   return NAV_DESTINATIONS.filter((d) => visible.has(d.href));
 }

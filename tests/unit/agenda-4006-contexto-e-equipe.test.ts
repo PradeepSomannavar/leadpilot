@@ -17,69 +17,69 @@ import {
 import { blocoDoNegocioDoEvento } from "@/lib/agenda/google/contexto-do-negocio";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const OUTRA_ORG = "99999999-9999-4999-8999-999999999999";
-const AGENDAMENTO = "22222222-2222-4222-8222-222222222222";
+const OTHER_ORG = "99999999-9999-4999-8999-999999999999";
+const APPOINTMENT = "22222222-2222-4222-8222-222222222222";
 const LEAD = "55555555-5555-4555-8555-555555555555";
-const CONTATO = "66666666-6666-4666-8666-666666666666";
-const PROPOSTA = "77777777-7777-4777-8777-777777777777";
-const TIPO = "88888888-8888-4888-8888-888888888888";
+const CONTACT = "66666666-6666-4666-8666-666666666666";
+const PROPOSAL = "77777777-7777-4777-8777-777777777777";
+const TYPE = "88888888-8888-4888-8888-888888888888";
 const U_SDR = "a0000001-0000-4000-8000-000000000000";
 const U_CLOSER = "a0000002-0000-4000-8000-000000000000";
-const U_SAIU = "a0000003-0000-4000-8000-000000000000";
-const U_DE_FORA = "a0000004-0000-4000-8000-000000000000";
-const U_FICA = "a0000005-0000-4000-8000-000000000000";
-const U_TIRADO = "a0000006-0000-4000-8000-000000000000";
+const U_CAME = "a0000003-0000-4000-8000-000000000000";
+const U_OF_OUT = "a0000004-0000-4000-8000-000000000000";
+const U_STAYS = "a0000005-0000-4000-8000-000000000000";
+const U_REMOVED = "a0000006-0000-4000-8000-000000000000";
 
-type Filtros = { eq: Record<string, unknown>; in: Record<string, unknown[]> };
+type Filters = { eq: Record<string, unknown>; in: Record<string, unknown[]> };
 
-function dbFalso(
-  dados: Record<string, unknown[] | ((f: Filtros) => unknown[])>,
-  usuarios: Record<string, { email: string | null; nome?: string | null }> = {},
+function dbFalse(
+  date: Record<string, unknown[] | ((f: Filters) => unknown[])>,
+  users: Record<string, { email: string | null; nome?: string | null }> = {},
 ): never {
-  const filtrar = (tabela: string, f: Filtros): unknown[] => {
-    const bruto = dados[tabela];
+  const filter = (table: string, f: Filters): unknown[] => {
+    const bruto = date[table];
     const base = (typeof bruto === "function" ? bruto(f) : (bruto ?? [])) as Array<
       Record<string, unknown>
     >;
-    let saida = [...base];
-    for (const [coluna, valor] of Object.entries(f.eq)) {
-      saida = saida.filter((linha) => linha[coluna] === valor);
+    let output = [...base];
+    for (const [column, value] of Object.entries(f.eq)) {
+      output = output.filter((row) => row[column] === value);
     }
-    for (const [coluna, valores] of Object.entries(f.in)) {
-      saida = saida.filter((linha) => valores.includes(linha[coluna]));
+    for (const [column, values] of Object.entries(f.in)) {
+      output = output.filter((row) => values.includes(row[column]));
     }
-    return saida;
+    return output;
   };
-  const montar = (tabela: string) => {
-    const f: Filtros = { eq: {}, in: {} };
+  const build = (table: string) => {
+    const f: Filters = { eq: {}, in: {} };
     const q = {
       select: () => q,
-      eq: (coluna: string, valor: unknown) => {
-        f.eq[coluna] = valor;
+      eq: (column: string, value: unknown) => {
+        f.eq[column] = value;
         return q;
       },
-      in: (coluna: string, valores: unknown[]) => {
-        f.in[coluna] = valores;
+      in: (column: string, values: unknown[]) => {
+        f.in[column] = values;
         return q;
       },
-      is: (coluna: string, valor: unknown) => {
-        f.eq[coluna] = valor;
+      is: (column: string, value: unknown) => {
+        f.eq[column] = value;
         return q;
       },
       order: () => q,
       limit: () => q,
-      maybeSingle: async () => ({ data: filtrar(tabela, f)[0] ?? null, error: null }),
-      then: (ok: (v: unknown) => unknown, erro: (e: unknown) => unknown) =>
-        Promise.resolve({ data: filtrar(tabela, f), error: null }).then(ok, erro),
+      maybeSingle: async () => ({ data: filter(table, f)[0] ?? null, error: null }),
+      then: (ok: (v: unknown) => unknown, error: (e: unknown) => unknown) =>
+        Promise.resolve({ data: filter(table, f), error: null }).then(ok, error),
     };
     return q;
   };
   return {
-    from: montar,
+    from: build,
     auth: {
       admin: {
         getUserById: async (id: string) => {
-          const u = usuarios[id];
+          const u = users[id];
           if (!u) return { data: { user: null }, error: { message: "não existe" } };
           return {
             data: {
@@ -93,9 +93,9 @@ function dbFalso(
   } as never;
 }
 
-describe("#4006 · o bloco do negócio", () => {
-  it("monta o texto literal que vai para a descrição do evento", () => {
-    const bloco = montarBlocoDoNegocio({
+describe("#4006 · the business block", () => {
+  it("assembles the literal text that goes to the event description", () => {
+    const block = montarBlocoDoNegocio({
       negocio: { id: LEAD, titulo: "Plano Anual – Clínica Rosa" },
       etapa: "Sent proposal",
       produtos: [
@@ -106,7 +106,7 @@ describe("#4006 · o bloco do negócio", () => {
       link: "https://app.deskcomm.test/app/leads/555",
     });
 
-    expect(bloco).toBe(
+    expect(block).toBe(
       [
         "<b>Deal:</b> Plano Anual – Clínica Rosa<br>",
         "<b>Stage:</b> Sent proposal<br>",
@@ -122,30 +122,30 @@ describe("#4006 · o bloco do negócio", () => {
     );
   });
 
-  it("escapa o que veio do banco: nome com `<` não vira tag no evento de ninguém", () => {
-    const bloco = montarBlocoDoNegocio({
+  it("what came from the bank escapes: name with `<` does not become a tag in anyone's event", () => {
+    const block = montarBlocoDoNegocio({
       negocio: { id: LEAD, titulo: "Plano <Anual> & Cia" },
       cliente: { nome: null, telefone: null },
     });
-    expect(bloco).toContain("Plano &lt;Anual&gt; &amp; Cia");
-    expect(bloco).not.toContain("<Anual>");
+    expect(block).toContain("Plano &lt;Anual&gt; &amp; Cia");
+    expect(block).not.toContain("<Anual>");
   });
 
-  it("sem negócio, bloco vazio — e a descrição continua sendo só o texto da pessoa", () => {
+  it("no business, empty block — and the description continues to be just the person’s text", () => {
     expect(montarBlocoDoNegocio(null)).toBe("");
     expect(montarBlocoDoNegocio({ negocio: null })).toBe("");
     expect(descricaoDoEvento("Alinhar proposta", "")).toBe("Alinhar proposta");
     expect(descricaoDoEvento("Alinhar proposta", null)).toBe("Alinhar proposta");
   });
 
-  it("sem texto e sem bloco devolve null (o Google trata `\"\"` como campo presente)", () => {
+  it("without text and without block returns null (Google treats `\"\"` as a present field)", () => {
     expect(descricaoDoEvento(null, "")).toBeNull();
     expect(descricaoDoEvento("   ", null)).toBeNull();
   });
 });
 
-describe("#4006 · quem pode ser convidado da equipe", () => {
-  it("normaliza: sem repetidos, sem vazios, em minúsculas, com teto", () => {
+describe("#4006 · who can be a guest on the team", () => {
+  it("normalizes: no repeats, no voids, in lowercase, with ceiling", () => {
     const id = (i: number) => `b${String(i).padStart(7, "0")}-0000-4000-8000-000000000000`;
     expect(
       normalizarConvidadosDaEquipe(Array.from({ length: 30 }, (_, i) => id(i))),
@@ -156,9 +156,9 @@ describe("#4006 · quem pode ser convidado da equipe", () => {
     expect(normalizarConvidadosDaEquipe(null)).toEqual([]);
   });
 
-  it("só UUID entra, e o que não é não ocupa vaga no teto", () => {
-    const invalidas = Array.from({ length: 25 }, (_, i) => `invalida-${i}`);
-    expect(normalizarConvidadosDaEquipe([...invalidas, U_SDR])).toEqual([U_SDR]);
+  it("only UUID enters, and what is not does not occupy a space in the ceiling", () => {
+    const invalid = Array.from({ length: 25 }, (_, i) => `invalida-${i}`);
+    expect(normalizarConvidadosDaEquipe([...invalid, U_SDR])).toEqual([U_SDR]);
     expect(
       normalizarConvidadosDaEquipe([
         "u-sdr",
@@ -170,43 +170,43 @@ describe("#4006 · quem pode ser convidado da equipe", () => {
     ).toEqual([]);
   });
 
-  it("quem NÃO é da organização volta como recusa explícita, não como descarte", () => {
-    const { aceitos, recusados } = separarConvidadosDaEquipe(
-      [U_SDR, U_DE_FORA],
+  it("anyone who is NOT from the organization returns as an explicit refusal, not as a discard", () => {
+    const { aceitos: accepted, recusados: refused } = separarConvidadosDaEquipe(
+      [U_SDR, U_OF_OUT],
       new Set([U_SDR]),
     );
-    expect(aceitos).toEqual([U_SDR]);
-    expect(recusados).toEqual([U_DE_FORA]);
+    expect(accepted).toEqual([U_SDR]);
+    expect(refused).toEqual([U_OF_OUT]);
   });
 });
 
-describe("#4006 · de quem é a agenda em que o compromisso aparece", () => {
-  const compromisso = { responsavelId: "dono", convidadosDaEquipe: ["bruna"] };
+describe("#4006 · whose calendar the appointment appears in", () => {
+  const commitment = { responsavelId: "dono", convidadosDaEquipe: ["bruna"] };
 
-  it("o responsável e o convidado veem; quem ficou de fora, não", () => {
-    expect(estaNaAgendaDe(compromisso, "dono")).toBe(true);
-    expect(estaNaAgendaDe(compromisso, "bruna")).toBe(true);
-    expect(estaNaAgendaDe(compromisso, "eva")).toBe(false);
+  it("the person in charge and the guest see; whoever was left out, no", () => {
+    expect(estaNaAgendaDe(commitment, "dono")).toBe(true);
+    expect(estaNaAgendaDe(commitment, "bruna")).toBe(true);
+    expect(estaNaAgendaDe(commitment, "eva")).toBe(false);
   });
 
-  it("bloco sem a lista (ocupação do Google, servidor antigo) cai só no responsável", () => {
+  it("block without the list (Google occupation, old server) only falls to the person responsible", () => {
     expect(estaNaAgendaDe({ responsavelId: "dono" }, "dono")).toBe(true);
     expect(estaNaAgendaDe({ responsavelId: "dono" }, "bruna")).toBe(false);
   });
 });
 
-describe("#4006 · o e-mail do convite, resolvido pelo banco", () => {
-  const membros = [
+describe("#4006 · the invitation email, resolved by the bank", () => {
+  const members = [
     { user_id: U_SDR, organization_id: ORG, revoked_at: null },
     { user_id: U_CLOSER, organization_id: ORG, revoked_at: null },
-    { user_id: U_SAIU, organization_id: ORG, revoked_at: "2026-01-01T00:00:00Z" },
-    { user_id: U_DE_FORA, organization_id: OUTRA_ORG, revoked_at: null },
+    { user_id: U_CAME, organization_id: ORG, revoked_at: "2026-01-01T00:00:00Z" },
+    { user_id: U_OF_OUT, organization_id: OTHER_ORG, revoked_at: null },
   ];
 
-  it("usa a conta Google CONECTADA (saudável) antes do e-mail de login", async () => {
-    const db = dbFalso(
+  it("uses CONNECTED (healthy) Google account before login email", async () => {
+    const db = dbFalse(
       {
-        user_organizations: membros,
+        user_organizations: members,
         calendar_connections: [
           {
             user_id: U_SDR,
@@ -224,9 +224,9 @@ describe("#4006 · o e-mail do convite, resolvido pelo banco", () => {
     ]);
   });
 
-  it("sem conta conectada, cai no e-mail de login — a pessoa continua vendo o compromisso", async () => {
-    const db = dbFalso(
-      { user_organizations: membros, calendar_connections: [] },
+  it("without a connected account, it goes to the login email — the person continues to see the appointment", async () => {
+    const db = dbFalse(
+      { user_organizations: members, calendar_connections: [] },
       { [U_CLOSER]: { email: "closer@login.test", nome: "Closer" } },
     );
     await expect(emailsDosConvidadosDaEquipe(db, ORG, [U_CLOSER])).resolves.toEqual([
@@ -234,133 +234,133 @@ describe("#4006 · o e-mail do convite, resolvido pelo banco", () => {
     ]);
   });
 
-  it("pessoa de OUTRA organização é recusada mesmo com id válido (a rota pode ser burlada)", async () => {
-    const db = dbFalso(
-      { user_organizations: membros, calendar_connections: [] },
-      { [U_DE_FORA]: { email: "intruso@outra.test" } },
+  it("person from ANOTHER organization is refused even with a valid ID (the route can be bypassed)", async () => {
+    const db = dbFalse(
+      { user_organizations: members, calendar_connections: [] },
+      { [U_OF_OUT]: { email: "intruso@outra.test" } },
     );
-    await expect(emailsDosConvidadosDaEquipe(db, ORG, [U_DE_FORA])).resolves.toEqual([]);
+    await expect(emailsDosConvidadosDaEquipe(db, ORG, [U_OF_OUT])).resolves.toEqual([]);
   });
 
-  it("membro revogado não vira convidado (o id pode estar salvo na tela de alguém)", async () => {
-    const db = dbFalso(
-      { user_organizations: membros, calendar_connections: [] },
-      { [U_SAIU]: { email: "saiu@login.test" } },
+  it("revoked member does not become a guest (the id may be saved on someone's screen)", async () => {
+    const db = dbFalse(
+      { user_organizations: members, calendar_connections: [] },
+      { [U_CAME]: { email: "saiu@login.test" } },
     );
-    await expect(emailsDosConvidadosDaEquipe(db, ORG, [U_SAIU])).resolves.toEqual([]);
+    await expect(emailsDosConvidadosDaEquipe(db, ORG, [U_CAME])).resolves.toEqual([]);
   });
 
-  it("e-mail inválido ou ausente NÃO vai para o Google (a recusa custaria o evento inteiro)", async () => {
-    const db = dbFalso(
-      { user_organizations: membros, calendar_connections: [] },
+  it("Invalid or missing email will NOT go to Google (refusal would cost the entire event)", async () => {
+    const db = dbFalse(
+      { user_organizations: members, calendar_connections: [] },
       { [U_SDR]: { email: "sem-arroba" }, [U_CLOSER]: { email: null } },
     );
     await expect(emailsDosConvidadosDaEquipe(db, ORG, [U_SDR, U_CLOSER])).resolves.toEqual([]);
   });
 });
 
-describe("#4006 · quem sai do evento", () => {
-  const membros = [
-    { user_id: U_FICA, organization_id: ORG, revoked_at: null },
-    { user_id: U_TIRADO, organization_id: ORG, revoked_at: null },
-    { user_id: U_SAIU, organization_id: ORG, revoked_at: "2026-01-01T00:00:00Z" },
-    { user_id: U_DE_FORA, organization_id: OUTRA_ORG, revoked_at: null },
+describe("#4006 · who leaves the event", () => {
+  const members = [
+    { user_id: U_STAYS, organization_id: ORG, revoked_at: null },
+    { user_id: U_REMOVED, organization_id: ORG, revoked_at: null },
+    { user_id: U_CAME, organization_id: ORG, revoked_at: "2026-01-01T00:00:00Z" },
+    { user_id: U_OF_OUT, organization_id: OTHER_ORG, revoked_at: null },
   ];
-  const usuarios = {
-    [U_FICA]: { email: "fica@login.test" },
-    [U_TIRADO]: { email: "tirado@login.test" },
-    [U_SAIU]: { email: "saiu@login.test" },
-    [U_DE_FORA]: { email: "fora@login.test" },
+  const users = {
+    [U_STAYS]: { email: "fica@login.test" },
+    [U_REMOVED]: { email: "tirado@login.test" },
+    [U_CAME]: { email: "saiu@login.test" },
+    [U_OF_OUT]: { email: "fora@login.test" },
   };
 
-  it("tirado da lista sai; quem está na lista e ativo fica", async () => {
-    const db = dbFalso({ user_organizations: membros, calendar_connections: [] }, usuarios);
+  it("removed from the list leaves; whoever is on the list and active stays", async () => {
+    const db = dbFalse({ user_organizations: members, calendar_connections: [] }, users);
     await expect(
-      emailsDeQuemSaiuDoEvento(db, ORG, [U_FICA, U_TIRADO], [U_FICA]),
+      emailsDeQuemSaiuDoEvento(db, ORG, [U_STAYS, U_REMOVED], [U_STAYS]),
     ).resolves.toEqual(["tirado@login.test"]);
   });
 
-  it("revogado sai mesmo seguindo na lista, com a conta Google que tiver, saudável ou não", async () => {
-    const db = dbFalso(
+  it("revoked, it leaves even if it remains on the list, with the Google account you have, whether healthy or not", async () => {
+    const db = dbFalse(
       {
-        user_organizations: membros,
+        user_organizations: members,
         calendar_connections: [
           {
-            user_id: U_SAIU,
+            user_id: U_CAME,
             organization_id: ORG,
             account_email: "saiu.calendario@deskcomm.test",
             status: "disconnected",
           },
         ],
       },
-      usuarios,
+      users,
     );
-    await expect(emailsDeQuemSaiuDoEvento(db, ORG, [U_SAIU], [U_SAIU])).resolves.toEqual([
+    await expect(emailsDeQuemSaiuDoEvento(db, ORG, [U_CAME], [U_CAME])).resolves.toEqual([
       "saiu.calendario@deskcomm.test",
       "saiu@login.test",
     ]);
   });
 
-  it("id que nunca foi desta organização não resolve e-mail nenhum", async () => {
-    const db = dbFalso({ user_organizations: membros, calendar_connections: [] }, usuarios);
-    await expect(emailsDeQuemSaiuDoEvento(db, ORG, [U_DE_FORA], [])).resolves.toEqual([]);
+  it("id that was never from this organization does not resolve any email", async () => {
+    const db = dbFalse({ user_organizations: members, calendar_connections: [] }, users);
+    await expect(emailsDeQuemSaiuDoEvento(db, ORG, [U_OF_OUT], [])).resolves.toEqual([]);
   });
 
-  it("lista publicada com entradas inválidas: a leitura recebe só UUID e quem é de verdade sai", async () => {
-    const pedidos: unknown[][] = [];
-    const db = dbFalso(
+  it("list published with invalid entries: reading only receives UUID and whoever is real leaves", async () => {
+    const orders: unknown[][] = [];
+    const db = dbFalse(
       {
         user_organizations: (f) => {
-          pedidos.push(f.in.user_id ?? []);
-          return membros;
+          orders.push(f.in.user_id ?? []);
+          return members;
         },
         calendar_connections: [],
       },
-      usuarios,
+      users,
     );
-    const invalidas = Array.from({ length: 25 }, (_, i) => `invalida-${i}`);
+    const invalid = Array.from({ length: 25 }, (_, i) => `invalida-${i}`);
     await expect(
-      emailsDeQuemSaiuDoEvento(db, ORG, [...invalidas, U_TIRADO], []),
+      emailsDeQuemSaiuDoEvento(db, ORG, [...invalid, U_REMOVED], []),
     ).resolves.toEqual(["tirado@login.test"]);
-    expect(pedidos).toEqual([[U_TIRADO]]);
+    expect(orders).toEqual([[U_REMOVED]]);
   });
 
-  it("evento sem lista publicada não custa leitura", async () => {
-    const consultas: string[] = [];
-    const db = { from: (t: string) => consultas.push(t) } as never;
-    await expect(emailsDeQuemSaiuDoEvento(db, ORG, [""], [U_FICA])).resolves.toEqual([]);
-    expect(consultas).toEqual([]);
+  it("event without published list does not cost reading", async () => {
+    const queries: string[] = [];
+    const db = { from: (t: string) => queries.push(t) } as never;
+    await expect(emailsDeQuemSaiuDoEvento(db, ORG, [""], [U_STAYS])).resolves.toEqual([]);
+    expect(queries).toEqual([]);
   });
 
-  it("falha ao ler o vínculo LANÇA: a lista publicada não pode avançar sem o e-mail", async () => {
+  it("Failed to read the LANCE link: the published list cannot advance without the email", async () => {
     const q = {
       select: () => q,
       eq: () => q,
       in: async () => ({ data: null, error: { message: "fora do ar" } }),
     };
     const db = { from: () => q } as never;
-    await expect(emailsDeQuemSaiuDoEvento(db, ORG, [U_TIRADO], [])).rejects.toThrow();
+    await expect(emailsDeQuemSaiuDoEvento(db, ORG, [U_REMOVED], [])).rejects.toThrow();
   });
 
-  it("falha do cadastro de usuários também LANÇA, em vez de esquecer quem saiu", async () => {
-    const db = dbFalso({ user_organizations: membros, calendar_connections: [] }, {});
-    await expect(emailsDeQuemSaiuDoEvento(db, ORG, [U_TIRADO], [])).rejects.toThrow();
+  it("user registration failure also LAUNCHES, instead of forgetting who left", async () => {
+    const db = dbFalse({ user_organizations: members, calendar_connections: [] }, {});
+    await expect(emailsDeQuemSaiuDoEvento(db, ORG, [U_REMOVED], [])).rejects.toThrow();
   });
 });
 
-describe("#4006 · o contexto lido do CRM", () => {
-  const agendamento = {
-    id: AGENDAMENTO,
-    contact_id: CONTATO,
+describe("#4006 · the CRM read context", () => {
+  const appointment = {
+    id: APPOINTMENT,
+    contact_id: CONTACT,
     description: "Alinhar proposta",
     starts_at: "2026-11-10T17:00:00.000Z",
-    event_type_id: TIPO,
+    event_type_id: TYPE,
   };
-  const futuro = new Date("2026-11-01T00:00:00.000Z");
+  const future = new Date("2026-11-01T00:00:00.000Z");
 
-  const dados = {
+  const date = {
     crm_lead_links: [
-      { lead_id: LEAD, organization_id: ORG, target_id: AGENDAMENTO, target_kind: "appointment" },
+      { lead_id: LEAD, organization_id: ORG, target_id: APPOINTMENT, target_kind: "appointment" },
     ],
     crm_leads: [
       {
@@ -373,7 +373,7 @@ describe("#4006 · o contexto lido do CRM", () => {
     ],
     contacts: [
       {
-        id: CONTATO,
+        id: CONTACT,
         organization_id: ORG,
         name: "Rosa de Souza",
         display_name: null,
@@ -382,69 +382,69 @@ describe("#4006 · o contexto lido do CRM", () => {
       },
     ],
     crm_proposals: [
-      { id: PROPOSTA, organization_id: ORG, lead_id: LEAD, status: "enviada", sent_at: "2026-10-20T00:00:00Z", created_at: "2026-10-19T00:00:00Z" },
+      { id: PROPOSAL, organization_id: ORG, lead_id: LEAD, status: "enviada", sent_at: "2026-10-20T00:00:00Z", created_at: "2026-10-19T00:00:00Z" },
     ],
     crm_proposal_items: [
-      { proposal_id: PROPOSTA, organization_id: ORG, descricao: "Implantação", quantidade: 1, position: 1 },
+      { proposal_id: PROPOSAL, organization_id: ORG, descricao: "Implantação", quantidade: 1, position: 1 },
     ],
     calendar_event_types: [
-      { id: TIPO, organization_id: ORG, levar_dados_do_negocio: true },
+      { id: TYPE, organization_id: ORG, levar_dados_do_negocio: true },
     ],
   };
 
-  it("compromisso SEM negócio vinculado não inventa contexto", async () => {
-    const db = dbFalso({ ...dados, crm_lead_links: [] });
-    await expect(blocoDoNegocioDoEvento(db, ORG, agendamento, futuro)).resolves.toBe("");
+  it("commitment WITHOUT linked business does not invent context", async () => {
+    const db = dbFalse({ ...date, crm_lead_links: [] });
+    await expect(blocoDoNegocioDoEvento(db, ORG, appointment, future)).resolves.toBe("");
   });
 
-  it("leva negócio, etapa, produto e telefone do negócio vinculado", async () => {
-    const db = dbFalso(dados);
-    const bloco = await blocoDoNegocioDoEvento(db, ORG, agendamento, futuro);
-    expect(bloco).toContain("<b>Deal:</b> Plano Anual – Clínica Rosa");
-    expect(bloco).toContain("<b>Stage:</b> Sent proposal");
-    expect(bloco).toContain("<li>Implantação (1×)</li>");
-    expect(bloco).toContain("<b>Phone:</b>");
+  it("takes business, stage, product and phone number of the linked business", async () => {
+    const db = dbFalse(date);
+    const block = await blocoDoNegocioDoEvento(db, ORG, appointment, future);
+    expect(block).toContain("<b>Deal:</b> Plano Anual – Clínica Rosa");
+    expect(block).toContain("<b>Stage:</b> Sent proposal");
+    expect(block).toContain("<li>Implantação (1×)</li>");
+    expect(block).toContain("<b>Phone:</b>");
   });
 
-  it("compromisso que já passou não ganha bloco (reescrever o passado é mandar e-mail à toa)", async () => {
-    const db = dbFalso(dados);
-    const depois = new Date("2027-01-01T00:00:00.000Z");
-    await expect(blocoDoNegocioDoEvento(db, ORG, agendamento, depois)).resolves.toBe("");
+  it("commitment that has already passed does not get a block (rewriting the past is sending emails for nothing)", async () => {
+    const db = dbFalse(date);
+    const after = new Date("2027-01-01T00:00:00.000Z");
+    await expect(blocoDoNegocioDoEvento(db, ORG, appointment, after)).resolves.toBe("");
   });
 
-  it("o interruptor do tipo desliga o bloco — nome interno de negócio não vai ao cliente", async () => {
-    const db = dbFalso({
-      ...dados,
-      calendar_event_types: [{ id: TIPO, organization_id: ORG, levar_dados_do_negocio: false }],
+  it("the type switch turns off the block — internal business name does not go to the customer", async () => {
+    const db = dbFalse({
+      ...date,
+      calendar_event_types: [{ id: TYPE, organization_id: ORG, levar_dados_do_negocio: false }],
     });
-    await expect(blocoDoNegocioDoEvento(db, ORG, agendamento, futuro)).resolves.toBe("");
+    await expect(blocoDoNegocioDoEvento(db, ORG, appointment, future)).resolves.toBe("");
   });
 
-  // Doc 272 = B: o bloco nasce DESLIGADO. Só `true` lido do banco leva o
-  // dado do cliente para o Google; sem decisão de ninguém, nada sai.
-  it("tipo sem a chave gravada (padrão de fábrica) não leva o bloco", async () => {
-    const db = dbFalso({ ...dados, calendar_event_types: [{ id: TIPO, organization_id: ORG }] });
-    await expect(blocoDoNegocioDoEvento(db, ORG, agendamento, futuro)).resolves.toBe("");
+
+
+  it("type without the engraved key (factory default) does not carry the block", async () => {
+    const db = dbFalse({ ...date, calendar_event_types: [{ id: TYPE, organization_id: ORG }] });
+    await expect(blocoDoNegocioDoEvento(db, ORG, appointment, future)).resolves.toBe("");
   });
 
-  it("compromisso sem tipo, ou com tipo de outra organização, não leva o bloco", async () => {
-    const db = dbFalso(dados);
+  it("commitment without type, or with type from another organization, does not take the block", async () => {
+    const db = dbFalse(date);
     await expect(
-      blocoDoNegocioDoEvento(db, ORG, { ...agendamento, event_type_id: null }, futuro),
+      blocoDoNegocioDoEvento(db, ORG, { ...appointment, event_type_id: null }, future),
     ).resolves.toBe("");
-    const outra = dbFalso({
-      ...dados,
-      calendar_event_types: [{ id: TIPO, organization_id: "outra-org", levar_dados_do_negocio: true }],
+    const other = dbFalse({
+      ...date,
+      calendar_event_types: [{ id: TYPE, organization_id: "outra-org", levar_dados_do_negocio: true }],
     });
-    await expect(blocoDoNegocioDoEvento(outra, ORG, agendamento, futuro)).resolves.toBe("");
+    await expect(blocoDoNegocioDoEvento(other, ORG, appointment, future)).resolves.toBe("");
   });
 
-  it("contato anonimizado (LGPD) não leva nome nem telefone ao convite", async () => {
-    const db = dbFalso({
-      ...dados,
+  it("anonymized contact (LGPD) does not include name or telephone number in the invitation", async () => {
+    const db = dbFalse({
+      ...date,
       contacts: [
         {
-          id: CONTATO,
+          id: CONTACT,
           organization_id: ORG,
           name: "Rosa de Souza",
           display_name: null,
@@ -453,8 +453,8 @@ describe("#4006 · o contexto lido do CRM", () => {
         },
       ],
     });
-    const bloco = await blocoDoNegocioDoEvento(db, ORG, agendamento, futuro);
-    expect(bloco).not.toContain("Rosa de Souza");
-    expect(bloco).not.toContain("Phone");
+    const block = await blocoDoNegocioDoEvento(db, ORG, appointment, future);
+    expect(block).not.toContain("Rosa de Souza");
+    expect(block).not.toContain("Phone");
   });
 });

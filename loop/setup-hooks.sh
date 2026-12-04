@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# setup-hooks.sh — arma os hooks determinísticos do gov-loop (uma vez por checkout).
+# setup-hooks.sh — sets the gov-loop deterministic hooks (once per checkout).
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"

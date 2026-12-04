@@ -31,7 +31,7 @@ function sql(script: string): string {
   ).trim();
 }
 
-function countAs(userId: string, countQuery: string): number {
+function count(userId: string, countQuery: string): number {
   const out = sql(`
     set role authenticated;
     select set_config('request.jwt.claims', '{"sub":"${userId}"}', false);
@@ -44,7 +44,7 @@ function countAs(userId: string, countQuery: string): number {
   return Number(last);
 }
 
-function writeAs(userId: string, dml: string): boolean {
+function write(userId: string, dml: string): boolean {
   try {
     const out = sql(`
       set role authenticated;
@@ -59,51 +59,51 @@ function writeAs(userId: string, dml: string): boolean {
   }
 }
 
-const ORG_A = "e0e0e0e0-0000-4000-8000-00000000000a";
+const ORG = "e0e0e0e0-0000-4000-8000-00000000000a";
 const ORG_B = "e0e0e0e0-0000-4000-8000-00000000000b";
-const USER_A = "e0e0e0e0-1111-4000-8000-00000000000a";
+const USER = "e0e0e0e0-1111-4000-8000-00000000000a";
 const USER_B = "e0e0e0e0-1111-4000-8000-00000000000b";
-const SESS_A = "e0e0e0e0-2222-4000-8000-00000000000a";
+const SESS = "e0e0e0e0-2222-4000-8000-00000000000a";
 const SESS_B = "e0e0e0e0-2222-4000-8000-00000000000b";
-const AGENT_A = "e0e0e0e0-3333-4000-8000-00000000000a";
+const AGENT = "e0e0e0e0-3333-4000-8000-00000000000a";
 const AGENT_B = "e0e0e0e0-3333-4000-8000-00000000000b";
-const VERSION_A = "e0e0e0e0-4444-4000-8000-00000000000a";
-const VERSION_A_2 = "e0e0e0e0-4444-4000-8000-00000000001a";
-const VERSION_A_3 = "e0e0e0e0-4444-4000-8000-00000000002a";
+const VERSION = "e0e0e0e0-4444-4000-8000-00000000000a";
+const VERSION_2 = "e0e0e0e0-4444-4000-8000-00000000001a";
+const VERSION_3 = "e0e0e0e0-4444-4000-8000-00000000002a";
 const VERSION_B = "e0e0e0e0-4444-4000-8000-00000000000b";
 
 beforeAll(() => {
   sql(`
     insert into auth.users (id, email) values
-      ('${USER_A}', 'vinculo-agent-a@invariant.test'),
+      ('${USER}', 'vinculo-agent-a@invariant.test'),
       ('${USER_B}', 'vinculo-agent-b@invariant.test')
       on conflict (id) do nothing;
 
     insert into public.organizations (id, slug, legal_name, display_name) values
-      ('${ORG_A}', 'vinculo-inv-a', 'Vinculo Invariant A', 'Vinculo A'),
+      ('${ORG}', 'vinculo-inv-a', 'Vinculo Invariant A', 'Vinculo A'),
       ('${ORG_B}', 'vinculo-inv-b', 'Vinculo Invariant B', 'Vinculo B')
       on conflict (id) do nothing;
 
     insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
-      ('${USER_A}', '${ORG_A}', 'admin', now()),
+      ('${USER}', '${ORG}', 'admin', now()),
       ('${USER_B}', '${ORG_B}', 'agent', now())
       on conflict do nothing;
 
     insert into public.channel_sessions (id, organization_id, waha_session_name, webhook_secret_encrypted) values
-      ('${SESS_A}', '${ORG_A}', 'vinculo-inv-a', '\\x00'::bytea),
+      ('${SESS}', '${ORG}', 'vinculo-inv-a', '\\x00'::bytea),
       ('${SESS_B}', '${ORG_B}', 'vinculo-inv-b', '\\x00'::bytea)
       on conflict (id) do nothing;
 
     insert into public.ai_agents (id, organization_id, name, system_prompt, operation_mode)
-      values ('${AGENT_A}', '${ORG_A}', 'Vinculo Invariant Agent', 'prompt de invariante', 'assisted')
+      values ('${AGENT}', '${ORG}', 'Vinculo Invariant Agent', 'prompt de invariante', 'assisted')
       on conflict (id) do nothing;
 
     insert into public.ai_agent_versions
       (id, organization_id, agent_id, version_number, system_prompt, provider, model, channel_session_id, status)
       values
-        ('${VERSION_A}',   '${ORG_A}', '${AGENT_A}', 1, 'prompt de invariante', 'anthropic', 'rls-test-model', '${SESS_A}', 'published'),
-        ('${VERSION_A_2}', '${ORG_A}', '${AGENT_A}', 2, 'prompt de invariante 2', 'anthropic', 'rls-test-model', '${SESS_A}', 'draft'),
-        ('${VERSION_A_3}', '${ORG_A}', '${AGENT_A}', 3, 'prompt de invariante 3', 'anthropic', 'rls-test-model', '${SESS_A}', 'draft')
+        ('${VERSION}',   '${ORG}', '${AGENT}', 1, 'prompt de invariante', 'anthropic', 'rls-test-model', '${SESS}', 'published'),
+        ('${VERSION_2}', '${ORG}', '${AGENT}', 2, 'prompt de invariante 2', 'anthropic', 'rls-test-model', '${SESS}', 'draft'),
+        ('${VERSION_3}', '${ORG}', '${AGENT}', 3, 'prompt de invariante 3', 'anthropic', 'rls-test-model', '${SESS}', 'draft')
       on conflict (id) do nothing;
 
     -- Versão da organização B: só para o caso do gate de PAPEL (usuário de
@@ -121,13 +121,13 @@ beforeAll(() => {
 
     insert into public.ai_agent_version_channels
       (organization_id, agent_version_id, channel_session_id)
-      values ('${ORG_A}', '${VERSION_A}', '${SESS_A}')
+      values ('${ORG}', '${VERSION}', '${SESS}')
       on conflict (agent_version_id, channel_session_id) do nothing;
   `);
 });
 
-describe("ai_agent_version_channels — cercas da fatia 1", () => {
-  it("RLS ligada, com leitura por organização e escrita sob fn_role_at_least", () => {
+describe("ai_agent_version_channels — slice 1 fences", () => {
+  it("RLS on, read by organization and write under fn_role_at_least", () => {
     expect(
       sql(
         `select relrowsecurity::text from pg_class
@@ -166,8 +166,8 @@ describe("ai_agent_version_channels — cercas da fatia 1", () => {
     ).toBe(1);
   });
 
-  it("a policy NÃO cita `conversations` (evita a recursão infinita de RLS)", () => {
-    const citacao = sql(
+  it("policy DOES NOT quote `conversations` (avoids infinite RLS recursion)", () => {
+    const citation = sql(
       `select coalesce(string_agg(d, ' '), '')
          from (
            select coalesce(qual, '') || ' ' || coalesce(with_check, '') as d
@@ -176,10 +176,10 @@ describe("ai_agent_version_channels — cercas da fatia 1", () => {
          ) t
         where d ilike '%conversations%';`,
     );
-    expect(citacao).toBe("");
+    expect(citation).toBe("");
   });
 
-  it("anon não tem privilégio nenhum sobre a tabela", () => {
+  it("anon does not have any privileges on the table", () => {
     expect(
       Number(
         sql(
@@ -191,80 +191,80 @@ describe("ai_agent_version_channels — cercas da fatia 1", () => {
     ).toBe(0);
   });
 
-  it("o agent de A lê o próprio vínculo (controle positivo) e ZERO do vizinho B", () => {
+  it("A's agent reads its own link (positive control) and ZERO from neighbor B", () => {
     expect(
-      countAs(USER_A, `select count(*) from public.ai_agent_version_channels where organization_id = '${ORG_A}';`),
+      count(USER, `select count(*) from public.ai_agent_version_channels where organization_id = '${ORG}';`),
     ).toBeGreaterThanOrEqual(1);
     expect(
-      countAs(USER_A, `select count(*) from public.ai_agent_version_channels where organization_id = '${ORG_B}';`),
+      count(USER, `select count(*) from public.ai_agent_version_channels where organization_id = '${ORG_B}';`),
     ).toBe(0);
   });
 
-  it("a MESMA versão não declara o mesmo número duas vezes (único por versão+número)", () => {
-    const resultado = sql(`
+  it("the SAME version does not declare the same number twice (unique per version+number)", () => {
+    const result = sql(`
       do $$
       begin
         insert into public.ai_agent_version_channels
           (organization_id, agent_version_id, channel_session_id)
-          values ('${ORG_A}', '${VERSION_A}', '${SESS_A}');
+          values ('${ORG}', '${VERSION}', '${SESS}');
         raise exception 'NAO_DEVERIA';
       exception
         when unique_violation then raise notice 'BLOQUEADO';
       end $$;
       select 1;
     `);
-    expect(resultado).toContain("1");
+    expect(result).toContain("1");
   });
 
-  it("versões DIFERENTES podem declarar o mesmo número (não é único por número)", () => {
+  it("DIFFERENT versions can declare the same number (not unique per number)", () => {
     const inseridas = sql(`
       insert into public.ai_agent_version_channels
         (organization_id, agent_version_id, channel_session_id)
-        values ('${ORG_A}', '${VERSION_A_2}', '${SESS_A}')
+        values ('${ORG}', '${VERSION_2}', '${SESS}')
         on conflict (agent_version_id, channel_session_id) do nothing
       returning 1;
     `);
     expect(inseridas.split("\n").filter((l) => l.trim() !== "").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("apagar a VERSÃO apaga o vínculo (cascade)", () => {
-    const antes = Number(
-      sql(`select count(*) from public.ai_agent_version_channels where agent_version_id = '${VERSION_A_2}';`),
+  it("deleting the VERSION deletes the link (cascade)", () => {
+    const before = Number(
+      sql(`select count(*) from public.ai_agent_version_channels where agent_version_id = '${VERSION_2}';`),
     );
-    expect(antes).toBe(1);
-    sql(`delete from public.ai_agent_versions where id = '${VERSION_A_2}';`);
-    const depois = Number(
-      sql(`select count(*) from public.ai_agent_version_channels where agent_version_id = '${VERSION_A_2}';`),
+    expect(before).toBe(1);
+    sql(`delete from public.ai_agent_versions where id = '${VERSION_2}';`);
+    const after = Number(
+      sql(`select count(*) from public.ai_agent_version_channels where agent_version_id = '${VERSION_2}';`),
     );
-    expect(depois).toBe(0);
+    expect(after).toBe(0);
   });
 
-  it("apagar o NÚMERO vinculado é BARRADO (on delete restrict)", () => {
-    const resultado = sql(`
+  it("deleting the linked NUMBER is BARRED (on delete restrict)", () => {
+    const result = sql(`
       do $$
       begin
-        delete from public.channel_sessions where id = '${SESS_A}';
+        delete from public.channel_sessions where id = '${SESS}';
         raise exception 'NAO_DEVERIA';
       exception
         when foreign_key_violation then raise notice 'BLOQUEADO';
       end $$;
       select 1;
     `);
-    expect(resultado).toContain("1");
+    expect(result).toContain("1");
   });
 
-  it("CONTROLE POSITIVO: o admin da organização escreve o próprio vínculo", () => {
-    const passou = writeAs(
-      USER_A,
+  it("POSITIVE CONTROL: the organization's admin writes the bond itself", () => {
+    const passou = write(
+      USER,
       `insert into public.ai_agent_version_channels
          (organization_id, agent_version_id, channel_session_id)
-         values ('${ORG_A}', '${VERSION_A_3}', '${SESS_A}')`,
+         values ('${ORG}', '${VERSION_3}', '${SESS}')`,
     );
     expect(passou).toBe(true);
   });
 
-  it("o papel de baixo (agent) é BARRADO de escrever na PRÓPRIA organização", () => {
-    const passou = writeAs(
+  it("the lower role (agent) is BARRED from writing in THEIR OWN organization", () => {
+    const passou = write(
       USER_B,
       `insert into public.ai_agent_version_channels
          (organization_id, agent_version_id, channel_session_id)
@@ -273,9 +273,9 @@ describe("ai_agent_version_channels — cercas da fatia 1", () => {
     expect(passou).toBe(false);
   });
 
-  it("a escrita de authenticated para OUTRA organização é barrada pela policy", () => {
-    const passou = writeAs(
-      USER_A,
+  it("writing authenticated to ANOTHER organization is barred by the policy", () => {
+    const passou = write(
+      USER,
       `insert into public.ai_agent_version_channels
          (organization_id, agent_version_id, channel_session_id)
          values ('${ORG_B}', '${VERSION_B}', '${SESS_B}')`,
@@ -284,16 +284,16 @@ describe("ai_agent_version_channels — cercas da fatia 1", () => {
   });
 
   it.each([
-    ["o número", VERSION_A, SESS_B],
-    ["a versão", VERSION_B, SESS_A],
-  ])("a linha de A não aponta para %s de OUTRA organização (FK composta)", (_o, versao, numero) => {
+    ["o número", VERSION, SESS_B],
+    ["a versão", VERSION_B, SESS],
+  ])("A's line does not point to %s of ANOTHER organization (composite FK)", (_o, version, number) => {
     expect(() =>
       sql(`
         set role authenticated;
-        select set_config('request.jwt.claims', '{"sub":"${USER_A}"}', false);
+        select set_config('request.jwt.claims', '{"sub":"${USER}"}', false);
         insert into public.ai_agent_version_channels
           (organization_id, agent_version_id, channel_session_id)
-          values ('${ORG_A}', '${versao}', '${numero}');
+          values ('${ORG}', '${version}', '${number}');
       `),
     ).toThrow(/violates foreign key constraint "ai_agent_version_channels_(versao|numero)_da_org_fk"/);
   });

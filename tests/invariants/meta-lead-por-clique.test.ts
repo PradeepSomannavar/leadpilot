@@ -38,8 +38,8 @@ const birth = (n: number) => `public.fn_nascer_lead_da_mensagem(
   'Lead sintetico','whatsapp','{}'::jsonb,'{}'::text[],
   '${MESSAGE(n)}','${CONVERSATION}')`;
 
-describe("LeadSubmitted por clique: banco", () => {
-  it("tres cliques do mesmo contato conservam um card e tres identidades", () => {
+describe("LeadSubmitted per click: bank", () => {
+  it("three clicks from the same contact save one card and three identities", () => {
     const out = sql(`begin; ${setup}
       update public.contacts set source_metadata='{"ad_source_id":"primeiro-toque"}'::jsonb
         where id='${CONTACT}';
@@ -64,7 +64,7 @@ describe("LeadSubmitted por clique: banco", () => {
     expect(out).toContain("primeiro_toque=primeiro-toque");
   });
 
-  it("repetir o mesmo clid preserva primeira mensagem e um so claim", () => {
+  it("repeating the same clid preserves the first message and a single claim", () => {
     const out = sql(`begin; ${setup}
       select public.fn_definir_meta_lead_birth('${GOV_ORG}',true);
       ${message(1, anchor("clique-repetido"))}
@@ -96,7 +96,7 @@ describe("LeadSubmitted por clique: banco", () => {
     expect(out).toContain("legacy=0");
   });
 
-  it("clique enviado pelo ledger legado nao gera segundo evento apos a migration", () => {
+  it("click sent by the legacy ledger does not generate a second event after migration", () => {
     const out = sql(`begin; ${setup}
       select public.fn_definir_meta_lead_birth('${GOV_ORG}',true);
       ${message(1, anchor("clique-historico-enviado"))}
@@ -142,7 +142,7 @@ describe("LeadSubmitted por clique: banco", () => {
     expect(out).toContain("ledger=1:1");
   });
 
-  it("desligado no clique e reativacao nao criam elegibilidade retroativa", () => {
+  it("turned off on click and reactivation do not create retroactive eligibility", () => {
     const out = sql(`begin; ${setup}
       ${message(1)}
       select public.fn_definir_meta_lead_birth('${GOV_ORG}',true);
@@ -161,7 +161,7 @@ describe("LeadSubmitted por clique: banco", () => {
     expect(out).toContain("epoch_antigo=0");
   });
 
-  it("evidencia organica ou forjada pelo authenticated nao cria clique", () => {
+  it("organic or forged evidence by authenticated does not create a click", () => {
     const out = sql(`begin; ${setup}
       select public.fn_definir_meta_lead_birth('${GOV_ORG}',true);
       ${message(1, "{}")}
@@ -176,7 +176,7 @@ describe("LeadSubmitted por clique: banco", () => {
     ).toThrow();
   });
 
-  it("escopo incoerente reverte a mensagem em vez de perder o clique", () => {
+  it("Incoherent scope reverts the message rather than losing the click", () => {
     expect(() =>
       sql(`begin;
         insert into public.contacts(id,organization_id,display_name)
@@ -197,7 +197,7 @@ describe("LeadSubmitted por clique: banco", () => {
     ).toBe("0");
   });
 
-  it("RLS, grants e identidade imutavel preservam o isolamento", () => {
+  it("RLS, grants and immutable identity preserve isolation", () => {
     const out = sql(`select 'acl=' ||
       has_table_privilege('anon','public.meta_ctwa_click_dispatches','select')::text || ':' ||
       has_table_privilege('authenticated','public.meta_ctwa_click_dispatches','select')::text || ':' ||
@@ -225,7 +225,7 @@ describe("LeadSubmitted por clique: banco", () => {
     ).toThrow();
   });
 
-  it("retry autorizado emite evento do mesmo clique, sem tocar conversoes antigas", () => {
+  it("authorized retry emits same click event, without touching old conversions", () => {
     const out = sql(`begin; ${setup}
       select public.fn_definir_meta_lead_birth('${GOV_ORG}',true);
       ${message(1)}
@@ -256,7 +256,7 @@ describe("LeadSubmitted por clique: banco", () => {
     expect(out).toContain("reativado=false");
   });
 
-  it("a mesma identidade CTWA pertence separadamente a cada organizacao", () => {
+  it("the same CTWA identity belongs separately to each organization", () => {
     const out = sql(`begin; ${setup}
       insert into public.organizations(id,slug,legal_name,display_name)
         values ('${OTHER_ORG}','outro-tenant-clique','Outro tenant sintetico','Outro tenant');
@@ -283,8 +283,8 @@ describe("LeadSubmitted por clique: banco", () => {
   });
 });
 
-describe("LeadSubmitted por clique: anonimização (LGPD)", () => {
-  it("anonimizar o contato apaga os cliques dele e preserva os do vizinho", () => {
+describe("LeadSubmitted per click: anonymization (LGPD)", () => {
+  it("anonymizing the contact erases his clicks and preserves those of his neighbor", () => {
     const out = sql(`begin; ${setup}
       select public.fn_definir_meta_lead_birth('${GOV_ORG}',true);
       ${message(1, anchor("clique-do-titular-1"))}
@@ -308,23 +308,23 @@ describe("LeadSubmitted por clique: anonimização (LGPD)", () => {
         count(*) filter (where contact_id='${OTHER_CONTACT}')
         from public.meta_ctwa_click_dispatches where organization_id='${GOV_ORG}';
       rollback;`);
-    // controle positivo: sem os cliques semeados, "depois=0" passaria por vazio
+
     expect(out).toContain("antes=2:1");
     expect(out).toContain("anonimizado=true");
     expect(out).toContain("depois=0:1");
   });
 });
 
-describe("meta_ctwa_click_dispatches: o navegador não lê nem escreve", () => {
-  function erroSob(papel: string, comando: string): string | null {
+describe("meta_ctwa_click_dispatches: browser does not read or write", () => {
+  function errorUnder(role: string, command: string): string | null {
     try {
-      sql(`set role ${papel};\n${comando};\nreset role;`);
+      sql(`set role ${role};\n${command};\nreset role;`);
       return null;
     } catch (err) {
       return motivoDoErro(err);
     }
   }
-  const COMANDOS: ReadonlyArray<readonly [string, string]> = [
+  const COMMANDS: ReadonlyArray<readonly [string, string]> = [
     ["ler", "select id from public.meta_ctwa_click_dispatches"],
     [
       "inserir",
@@ -336,15 +336,15 @@ describe("meta_ctwa_click_dispatches: o navegador não lê nem escreve", () => {
     ["apagar", "delete from public.meta_ctwa_click_dispatches"],
   ];
 
-  it("service_role lê — controle positivo da sonda (a tabela existe e o papel do servidor passa)", () => {
-    expect(erroSob("service_role", COMANDOS[0]![1])).toBeNull();
+  it("service_role reads — probe positive control (table exists and server role passes)", () => {
+    expect(errorUnder("service_role", COMMANDS[0]![1])).toBeNull();
   });
 
   it.each(
-    ["anon", "authenticated"].flatMap((papel) => COMANDOS.map(([acao, c]) => [papel, acao, c] as const)),
-  )("%s é barrado ao %s", (papel, _acao, comando) => {
-    const erro = erroSob(papel, comando);
-    expect(erro, `\`${papel}\` executou SEM erro — a tabela de cliques está exposta`).not.toBeNull();
-    expect(erro).toContain("permission denied");
+    ["anon", "authenticated"].flatMap((role) => COMMANDS.map(([action, c]) => [role, action, c] as const)),
+  )("%s is barred to %s", (role, actionLocal, command) => {
+    const error = errorUnder(role, command);
+    expect(error, `\`${role}\` executou SEM erro — a tabela de cliques está exposta`).not.toBeNull();
+    expect(error).toContain("permission denied");
   });
 });

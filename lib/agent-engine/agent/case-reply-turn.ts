@@ -1,7 +1,4 @@
-/**
- * Handler do job `case_reply_turn` (spec 15 §4.3) — o "loop de follow-up de
- * cabeça pra baixo":
- */
+
 import { z } from 'zod';
 import type pg from 'pg';
 
@@ -11,7 +8,7 @@ import type { LeadContext } from '../edge/crm/get-lead-context';
 import { ritualBlocks, runAgentTurn, type InboundTurnDeps, type LeadCheckpointRow } from './inbound-turn';
 import type { LeadStateRow } from './lead-state';
 
-/** Payload enfileirado pela rota humana (Wave 5) ao agir sobre um caso. */
+
 export const caseReplyTurnPayloadSchema = z
   .object({
     case_id: z.string().uuid(),
@@ -21,7 +18,7 @@ export const caseReplyTurnPayloadSchema = z
   .passthrough();
 export type CaseReplyTurnPayload = z.infer<typeof caseReplyTurnPayloadSchema>;
 
-/** Ações que geram re-entrada do agente — `escalate` não passa por aqui (Wave 5). */
+
 const REENTRY_ACTIONS = ['resolved', 'need_lead_info'] as const;
 type ReentryAction = (typeof REENTRY_ACTIONS)[number];
 
@@ -29,10 +26,7 @@ function isReentryAction(action: string): action is ReentryAction {
   return (REENTRY_ACTIONS as readonly string[]).includes(action);
 }
 
-/**
- * Status ESPERADO do caso pra cada ação de re-entrada — a rota (Wave 5) faz a
- * transição + o enqueue no MESMO commit, então quando este job roda o caso JÁ …
- */
+
 const EXPECTED_STATUS_FOR_ACTION: Record<ReentryAction, string> = {
   resolved: 'resolved',
   need_lead_info: 'awaiting_lead',
@@ -43,10 +37,7 @@ interface CaseConversationRow {
   channelSessionId: string;
 }
 
-/**
- * Resolve a conversa DO CASO (não a mais recente do contato — o followup_turn
- * faz isso, mas um caso já sabe qual é a sua conversa).
- */
+
 async function resolveCaseConversation(
   pool: pg.Pool,
   tenantId: string,
@@ -71,10 +62,7 @@ async function resolveCaseConversation(
   return { conversationId: row.conversation_id, channelSessionId: row.channel_session_id };
 }
 
-/**
- * Abertura da re-entrada do caso: instrução determinística do responsável
- * (não interpretação do modelo) no topo do sufixo + o ritual padrão.
- */
+
 export function buildCaseReplyOpeningMessage(
   action: ReentryAction,
   caseId: string,
@@ -83,7 +71,7 @@ export function buildCaseReplyOpeningMessage(
   leadState: LeadStateRow | null,
   context: LeadContext,
   notesIndexBlock: string,
-  projeta = false,
+  projects = false,
 ): string {
   const caseIdShort = caseId.slice(0, 8);
   const note = body?.trim() ?? '';
@@ -97,7 +85,7 @@ export function buildCaseReplyOpeningMessage(
     '## Instruction from the person responsible for the case',
     instructionBlock,
     '',
-    ...ritualBlocks(previous, leadState, context, notesIndexBlock, projeta),
+    ...ritualBlocks(previous, leadState, context, notesIndexBlock, projects),
     '',
     'Pass it on to the lead using the send_message tool — NEVER write the reply as direct text',
     '(text outside a tool is discarded by the runtime). Use get_lead_context if you need to reread the context.',
@@ -106,7 +94,7 @@ export function buildCaseReplyOpeningMessage(
   ].join('\n');
 }
 
-/** Handler de `case_reply_turn` para o registry do daemon (main.ts). */
+
 export function createCaseReplyTurnHandler(deps: InboundTurnDeps) {
   return async (job: JobRow, pool: pg.Pool, ctx: { workerId: string }): Promise<void> => {
     const tenantId = job.organization_id;
@@ -134,8 +122,8 @@ export function createCaseReplyTurnHandler(deps: InboundTurnDeps) {
     await runAgentTurn(deps, job, pool, ctx, {
       channelSessionId: caseConversation.channelSessionId,
       conversationId: caseConversation.conversationId,
-      buildOpening: ({ previous, leadState, context, notesIndexBlock, projeta }) =>
-        buildCaseReplyOpeningMessage(action, payload.case_id, payload.body, previous, leadState, context, notesIndexBlock, projeta),
+      buildOpening: ({ previous, leadState, context, notesIndexBlock, projeta: projectsLocal }) =>
+        buildCaseReplyOpeningMessage(action, payload.case_id, payload.body, previous, leadState, context, notesIndexBlock, projectsLocal),
     });
   };
 }

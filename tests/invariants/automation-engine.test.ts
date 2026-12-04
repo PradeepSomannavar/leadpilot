@@ -43,23 +43,23 @@ class FakeQuery implements PromiseLike<QResult> {
     return this;
   }
 
-  insert(data: Record<string, unknown>, opts?: { onConflict?: string; ignoreDuplicates?: boolean }): this {
+  insert(date: Record<string, unknown>, opts?: { onConflict?: string; ignoreDuplicates?: boolean }): this {
     this.mode = "insert";
-    this.mutationData = data;
+    this.mutationData = date;
     this.insertOpts = opts ?? null;
     return this;
   }
 
-  upsert(data: Record<string, unknown>, opts?: { onConflict?: string; ignoreDuplicates?: boolean }): this {
+  upsert(date: Record<string, unknown>, opts?: { onConflict?: string; ignoreDuplicates?: boolean }): this {
     this.mode = "insert";
-    this.mutationData = data;
+    this.mutationData = date;
     this.insertOpts = { ignoreDuplicates: true, ...opts };
     return this;
   }
 
-  update(data: Record<string, unknown>): this {
+  update(date: Record<string, unknown>): this {
     this.mode = "update";
-    this.mutationData = data;
+    this.mutationData = date;
     return this;
   }
 
@@ -81,9 +81,9 @@ class FakeQuery implements PromiseLike<QResult> {
   }
 
   async maybeSingle(): Promise<QResult> {
-    const { data, error } = await this.execute();
+    const { data: date, error } = await this.execute();
     if (error) return { data: null, error };
-    const rows = (data as unknown[] | null) ?? [];
+    const rows = (date as unknown[] | null) ?? [];
     return { data: rows[0] ?? null, error: null };
   }
 
@@ -103,13 +103,13 @@ class FakeQuery implements PromiseLike<QResult> {
     if (this.mode === "insert") {
       const cols = Object.keys(this.mutationData!);
       const vals = cols.map((c) => sqlLiteral(this.mutationData![c]));
-      const corpo = `insert into public.${this.table} (${cols.join(", ")}) values (${vals.join(", ")})`;
-      // `on conflict (…) do nothing` é o que o motor manda para RESERVAR a chave
-      // (regra, contato); sem ele o insert cru estoura unicidade na repetição.
+      const body = `insert into public.${this.table} (${cols.join(", ")}) values (${vals.join(", ")})`;
+
+
       const opts = this.insertOpts;
       return opts?.ignoreDuplicates && opts.onConflict
-        ? `${corpo} on conflict (${opts.onConflict}) do nothing`
-        : corpo;
+        ? `${body} on conflict (${opts.onConflict}) do nothing`
+        : body;
     }
     const setClauses = Object.entries(this.mutationData!)
       .map(([k, v]) => `${k} = ${sqlLiteral(v)}`)
@@ -189,28 +189,28 @@ function ruleState(ruleId: string): { run_count: number; last_run_at: string | n
   return rows[0];
 }
 
-// Namespace próprio (dddddddd-) pra org2 e regras — reusa GOV_ORG/GOV_LEAD (já
-// seedados por seedGov()) como entidade-alvo.
+
+
 const ORG_2 = "dddddddd-0000-4000-8000-000000000001";
-const R1 = "dddddddd-1111-4000-8000-000000000001";
-const R2 = "dddddddd-1111-4000-8000-000000000002";
-const R3 = "dddddddd-1111-4000-8000-000000000003";
-const R4 = "dddddddd-1111-4000-8000-000000000004";
-const R5 = "dddddddd-1111-4000-8000-000000000005";
-const R6 = "dddddddd-1111-4000-8000-000000000006";
-/** #2974 — a regra "no máximo uma vez por contato". */
-const R7 = "dddddddd-1111-4000-8000-000000000007";
-const TITULO_DO_LIMITE = "Lead do limite por contato";
-const LEAD_LIMITE_A = "dddddddd-6666-4000-8000-000000000001";
-const LEAD_LIMITE_B = "dddddddd-6666-4000-8000-000000000002";
+const R_1 = "dddddddd-1111-4000-8000-000000000001";
+const R_2 = "dddddddd-1111-4000-8000-000000000002";
+const R_3 = "dddddddd-1111-4000-8000-000000000003";
+const R_4 = "dddddddd-1111-4000-8000-000000000004";
+const R_5 = "dddddddd-1111-4000-8000-000000000005";
+const R_6 = "dddddddd-1111-4000-8000-000000000006";
+
+const R_7 = "dddddddd-1111-4000-8000-000000000007";
+const TITULO_OF_LIMIT = "Lead do limite por contato";
+const LEAD_LIMIT = "dddddddd-6666-4000-8000-000000000001";
+const LEAD_LIMIT_B = "dddddddd-6666-4000-8000-000000000002";
 
 let fakeOkCalls = 0;
-/** Contador PRÓPRIO do #2974: isola a execução de R7 das demais regras do arquivo. */
-let limiteCalls = 0;
+
+let limitCalls = 0;
 registerAction({
   type: "fake_ok_uma_vez",
   async execute() {
-    limiteCalls += 1;
+    limitCalls += 1;
     return { type: "fake_ok_uma_vez", status: "success" };
   },
 });
@@ -245,66 +245,66 @@ beforeAll(() => {
       on conflict do nothing;
     insert into public.automation_rules (id, organization_id, name, trigger_event, conditions, actions, is_active)
       values
-        ('${R1}', '${GOV_ORG}', 'R1', 'lead.created', '[]'::jsonb,
+        ('${R_1}', '${GOV_ORG}', 'R1', 'lead.created', '[]'::jsonb,
           '[{"type":"fake_ok"},{"type":"fake_fail"},{"type":"fake_ok"}]'::jsonb, true),
-        ('${R2}', '${GOV_ORG}', 'R2', 'lead.created',
+        ('${R_2}', '${GOV_ORG}', 'R2', 'lead.created',
           '[{"field":"lead.title","op":"eq","value":"NUNCA"}]'::jsonb,
           '[{"type":"fake_ok"}]'::jsonb, true),
-        ('${R3}', '${GOV_ORG}', 'R3', 'lead.created', '[]'::jsonb,
+        ('${R_3}', '${GOV_ORG}', 'R3', 'lead.created', '[]'::jsonb,
           '[{"type":"fake_ok"}]'::jsonb, false),
-        ('${R4}', '${ORG_2}', 'R4', 'lead.created', '[]'::jsonb,
+        ('${R_4}', '${ORG_2}', 'R4', 'lead.created', '[]'::jsonb,
           '[{"type":"fake_ok"}]'::jsonb, true),
-        ('${R5}', '${GOV_ORG}', 'R5', 'lead.stage_changed', '[]'::jsonb,
+        ('${R_5}', '${GOV_ORG}', 'R5', 'lead.stage_changed', '[]'::jsonb,
           '[{"type":"fake_postpone"},{"type":"fake_ok"}]'::jsonb, true),
-        ('${R6}', '${GOV_ORG}', 'R6', 'lead.tag_added', '[]'::jsonb,
+        ('${R_6}', '${GOV_ORG}', 'R6', 'lead.tag_added', '[]'::jsonb,
           '[{"type":"nope"}]'::jsonb, true)
       on conflict do nothing;
     -- #2974 — R7 roda no MÁXIMO uma vez por contato. A condição de título a
     -- isola dos outros casos (o lead criado aqui carrega contato; os demais não).
     insert into public.crm_leads (id, organization_id, pipeline_id, stage_id, title, contact_id)
       values
-        ('${LEAD_LIMITE_A}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', '${TITULO_DO_LIMITE}', '${GOV_CONTACT_2}'),
-        ('${LEAD_LIMITE_B}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', '${TITULO_DO_LIMITE}', '${GOV_CONTACT_3}')
+        ('${LEAD_LIMIT}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', '${TITULO_OF_LIMIT}', '${GOV_CONTACT_2}'),
+        ('${LEAD_LIMIT_B}', '${GOV_ORG}', '${GOV_PIPELINE}', '${GOV_STAGE}', '${TITULO_OF_LIMIT}', '${GOV_CONTACT_3}')
       on conflict do nothing;
     insert into public.automation_rules (id, organization_id, name, trigger_event, conditions, actions, is_active, trigger_config)
-      values ('${R7}', '${GOV_ORG}', 'R7 (uma vez por contato)', 'lead.created',
-        '[{"field":"lead.title","op":"eq","value":"${TITULO_DO_LIMITE}"}]'::jsonb,
+      values ('${R_7}', '${GOV_ORG}', 'R7 (uma vez por contato)', 'lead.created',
+        '[{"field":"lead.title","op":"eq","value":"${TITULO_OF_LIMIT}"}]'::jsonb,
         '[{"type":"fake_ok_uma_vez"}]'::jsonb, true,
         '{"uma_vez_por_contato":true}'::jsonb)
       on conflict do nothing;
   `);
 });
 
-describe("runAutomationForEvent — motor de regras (Task 8)", () => {
-  it("executa as ações de R1 em ordem (erro no meio não aborta), pula R2/R3/R4", async () => {
+describe("runAutomationForEvent — rules engine (Task 8)", () => {
+  it("executes R1's actions in order (error in the middle does not abort), skips R2/R3/R4", async () => {
     const eventId = emitRealEvent("lead.created", "crm_lead", GOV_LEAD);
     const row = baseRow({ id: eventId, event_type: "lead.created", entity_kind: "crm_lead", entity_id: GOV_LEAD });
 
     const result = await runAutomationForEvent(fakeAdminClient(), row);
     expect(result).toEqual({ consumer_key: AUTOMATION_CONSUMER_KEY, status: "ok" });
 
-    const r1Runs = runsForRule(R1);
+    const r1Runs = runsForRule(R_1);
     expect(r1Runs.length).toBe(1);
     expect(r1Runs[0]!.status).toBe("partial");
     expect(r1Runs[0]!.actions_result.map((a) => a.status)).toEqual(["success", "failed", "success"]);
 
-    expect(runsForRule(R2).length).toBe(0);
-    expect(runsForRule(R3).length).toBe(0);
-    expect(runsForRule(R4).length).toBe(0);
+    expect(runsForRule(R_2).length).toBe(0);
+    expect(runsForRule(R_3).length).toBe(0);
+    expect(runsForRule(R_4).length).toBe(0);
 
-    const r1State = ruleState(R1);
+    const r1State = ruleState(R_1);
     expect(r1State.run_count).toBe(1);
     expect(r1State.last_run_at).not.toBeNull();
   });
 
-  it("anti-loop: metadata.caused_by_rule pula o evento sem gravar runs", async () => {
+  it("anti-loop: metadata.caused_by_rule skips event without recording runs", async () => {
     const before = runsCount();
     const row = baseRow({
       id: "00000000-0000-4000-8000-000000000001",
       event_type: "lead.created",
       entity_kind: "crm_lead",
       entity_id: GOV_LEAD,
-      metadata: { caused_by_rule: R1 },
+      metadata: { caused_by_rule: R_1 },
     });
 
     const result = await runAutomationForEvent(fakeAdminClient(), row);
@@ -312,14 +312,14 @@ describe("runAutomationForEvent — motor de regras (Task 8)", () => {
     expect(runsCount()).toBe(before);
   });
 
-  it("anti-loop: metadata.request_id prefixado 'rule:' também pula (mecanismo da Task 9)", async () => {
+  it("anti-loop: metadata.request_id prefixed 'rule:' also skips (Task 9 mechanism)", async () => {
     const before = runsCount();
     const row = baseRow({
       id: "00000000-0000-4000-8000-000000000002",
       event_type: "lead.created",
       entity_kind: "crm_lead",
       entity_id: GOV_LEAD,
-      metadata: { request_id: `rule:${R1}` },
+      metadata: { request_id: `rule:${R_1}` },
     });
 
     const result = await runAutomationForEvent(fakeAdminClient(), row);
@@ -327,9 +327,9 @@ describe("runAutomationForEvent — motor de regras (Task 8)", () => {
     expect(runsCount()).toBe(before);
   });
 
-  it("postpone: adia o evento inteiro ANTES de qualquer ação (all-or-nothing), e a espera VIRA um run 'adiado'", async () => {
+  it("postpone: postpones the entire event BEFORE any action (all-or-nothing), and the wait BECOMES a 'postponed' run", async () => {
     const okBefore = fakeOkCalls;
-    const antes = runsForRule(R5).length;
+    const beforeLocal = runsForRule(R_5).length;
     const eventId = emitRealEvent("lead.stage_changed", "crm_lead", GOV_LEAD);
     const row = baseRow({
       id: eventId,
@@ -346,29 +346,29 @@ describe("runAutomationForEvent — motor de regras (Task 8)", () => {
     expect(deltaMs).toBeGreaterThan(55 * 60_000);
     expect(deltaMs).toBeLessThan(65 * 60_000);
 
-    // ALL-OR-NOTHING continua valendo: a 2ª ação de R5 não foi executada.
+
     expect(fakeOkCalls).toBe(okBefore);
 
-    // E a espera é VISÍVEL: exatamente um run novo, com o estado que a 0175 abriu.
-    const runs = runsForRule(R5);
-    expect(runs.length).toBe(antes + 1);
+
+    const runs = runsForRule(R_5);
+    expect(runs.length).toBe(beforeLocal + 1);
     expect(runs[runs.length - 1]!.status).toBe("adiado");
   });
 
-  it("ação de type desconhecido: run registrado com status='failed', demais ações seguiriam", async () => {
+  it("unknown type action: run registered with status='failed', other actions would follow", async () => {
     const eventId = emitRealEvent("lead.tag_added", "crm_lead", GOV_LEAD);
     const row = baseRow({ id: eventId, event_type: "lead.tag_added", entity_kind: "crm_lead", entity_id: GOV_LEAD });
 
     const result = await runAutomationForEvent(fakeAdminClient(), row);
     expect(result).toEqual({ consumer_key: AUTOMATION_CONSUMER_KEY, status: "ok" });
 
-    const runs = runsForRule(R6);
+    const runs = runsForRule(R_6);
     expect(runs.length).toBe(1);
     expect(runs[0]!.status).toBe("failed");
     expect(runs[0]!.actions_result).toEqual([{ type: "nope", status: "failed", error: "unknown_action" }]);
   });
 
-  it("entity_kind mismatch (trigger legado fn_emit_event_on_lead_change, entity_kind='lead'): skip, zero runs", async () => {
+  it("entity_kind mismatch (legacy trigger fn_emit_event_on_lead_change, entity_kind='lead'): skip, zero runs", async () => {
     const before = runsCount();
     const eventId = emitRealEvent("lead.created", "lead", GOV_LEAD);
     const row = baseRow({ id: eventId, event_type: "lead.created", entity_kind: "lead", entity_id: GOV_LEAD });
@@ -378,67 +378,67 @@ describe("runAutomationForEvent — motor de regras (Task 8)", () => {
     expect(runsCount()).toBe(before);
   });
 
-  it("⭐ o mesmo contato roda R7 uma vez; a segunda passagem fica registrada com a razão e não executa", async () => {
-    const okAntes = limiteCalls;
-    const eventA = emitRealEvent("lead.created", "crm_lead", LEAD_LIMITE_A);
-    const primeira = await runAutomationForEvent(
+  it("⭐ the same contact turns R7 once; the second pass is registered with the reason and does not execute", async () => {
+    const okBeforeLocal = limitCalls;
+    const event = emitRealEvent("lead.created", "crm_lead", LEAD_LIMIT);
+    const first = await runAutomationForEvent(
       fakeAdminClient(),
-      baseRow({ id: eventA, event_type: "lead.created", entity_kind: "crm_lead", entity_id: LEAD_LIMITE_A }),
+      baseRow({ id: event, event_type: "lead.created", entity_kind: "crm_lead", entity_id: LEAD_LIMIT }),
     );
-    expect(primeira.status).toBe("ok");
-    expect(limiteCalls, "a primeira mensagem do contato não executou R7").toBe(okAntes + 1);
+    expect(first.status).toBe("ok");
+    expect(limitCalls, "a primeira mensagem do contato não executou R7").toBe(okBeforeLocal + 1);
 
-    const depoisDaPrimeira = runsForRule(R7);
-    expect(depoisDaPrimeira.length).toBe(1);
-    expect(depoisDaPrimeira[0]!.contact_id).toBe(GOV_CONTACT_2);
-    expect(depoisDaPrimeira[0]!.status).toBe("success");
+    const afterOfFirst = runsForRule(R_7);
+    expect(afterOfFirst.length).toBe(1);
+    expect(afterOfFirst[0]!.contact_id).toBe(GOV_CONTACT_2);
+    expect(afterOfFirst[0]!.status).toBe("success");
 
-    const eventB = emitRealEvent("lead.created", "crm_lead", LEAD_LIMITE_A);
-    const segunda = await runAutomationForEvent(
+    const eventB = emitRealEvent("lead.created", "crm_lead", LEAD_LIMIT);
+    const second = await runAutomationForEvent(
       fakeAdminClient(),
-      baseRow({ id: eventB, event_type: "lead.created", entity_kind: "crm_lead", entity_id: LEAD_LIMITE_A }),
+      baseRow({ id: eventB, event_type: "lead.created", entity_kind: "crm_lead", entity_id: LEAD_LIMIT }),
     );
 
-    expect(segunda.status).toBe("ok");
-    expect(limiteCalls, "a segunda mensagem do mesmo contato executou a ação").toBe(okAntes + 1);
+    expect(second.status).toBe("ok");
+    expect(limitCalls, "a segunda mensagem do mesmo contato executou a ação").toBe(okBeforeLocal + 1);
 
-    const runs = runsForRule(R7);
+    const runs = runsForRule(R_7);
     expect(runs.length).toBe(2);
-    const bloqueio = runs[1]!;
-    expect(bloqueio.contact_id).toBe(GOV_CONTACT_2);
-    expect(bloqueio.status).toBe("failed");
-    expect(bloqueio.actions_result).toEqual([
+    const lock = runs[1]!;
+    expect(lock.contact_id).toBe(GOV_CONTACT_2);
+    expect(lock.status).toBe("failed");
+    expect(lock.actions_result).toEqual([
       { type: "fake_ok_uma_vez", status: "skipped", error: "uma_vez_por_contato" },
     ]);
   });
 
-  it("⭐ um contato DIFERENTE continua rodando — o limite é por contato, não pela regra", async () => {
-    const okAntes = limiteCalls;
-    const eventId = emitRealEvent("lead.created", "crm_lead", LEAD_LIMITE_B);
+  it("⭐ a DIFFERENT contact keeps running — the limit is per contact, not the rule", async () => {
+    const okBeforeLocal = limitCalls;
+    const eventId = emitRealEvent("lead.created", "crm_lead", LEAD_LIMIT_B);
     const result = await runAutomationForEvent(
       fakeAdminClient(),
-      baseRow({ id: eventId, event_type: "lead.created", entity_kind: "crm_lead", entity_id: LEAD_LIMITE_B }),
+      baseRow({ id: eventId, event_type: "lead.created", entity_kind: "crm_lead", entity_id: LEAD_LIMIT_B }),
     );
 
     expect(result.status).toBe("ok");
-    expect(limiteCalls, "o contato B não executou R7").toBe(okAntes + 1);
+    expect(limitCalls, "o contato B não executou R7").toBe(okBeforeLocal + 1);
 
-    const runs = runsForRule(R7);
-    const ultima = runs[runs.length - 1]!;
-    expect(ultima.contact_id).toBe(GOV_CONTACT_3);
-    expect(ultima.status).toBe("success");
+    const runs = runsForRule(R_7);
+    const last = runs[runs.length - 1]!;
+    expect(last.contact_id).toBe(GOV_CONTACT_3);
+    expect(last.status).toBe("success");
   });
 
-  it("⭐ a reserva da chave (regra, contato) é única no banco: a segunda tentativa não grava", () => {
-    // R1 não tem a opção ligada, então o motor NUNCA reserva por ela: usar R1 aqui
-    // deixa o caso sem ordem — nenhum outro teste deste arquivo disputa esta chave.
-    const reservar = () =>
+  it("⭐ the key reservation (rule, contact) is unique in the bank: the second attempt does not save", () => {
+
+
+    const reserve = () =>
       Number(
         lastLine(
           sql(`
             with w as (
               insert into public.automation_rule_contact_claims (organization_id, rule_id, contact_id)
-              values (${sqlString(GOV_ORG)}, ${sqlString(R1)}, ${sqlString(GOV_CONTACT_2)})
+              values (${sqlString(GOV_ORG)}, ${sqlString(R_1)}, ${sqlString(GOV_CONTACT_2)})
               on conflict (organization_id, rule_id, contact_id) do nothing
               returning id
             ) select count(*) from w;
@@ -446,13 +446,13 @@ describe("runAutomationForEvent — motor de regras (Task 8)", () => {
         ),
       );
 
-    expect(reservar(), "a primeira reserva não gravou a chave").toBe(1);
-    expect(reservar(), "a segunda reserva da MESMA chave gravou — não há árbitro").toBe(0);
+    expect(reserve(), "a primeira reserva não gravou a chave").toBe(1);
+    expect(reserve(), "a segunda reserva da MESMA chave gravou — não há árbitro").toBe(0);
     expect(
       Number(
         lastLine(
           sql(
-            `select count(*) from public.automation_rule_contact_claims where rule_id = ${sqlString(R1)};`,
+            `select count(*) from public.automation_rule_contact_claims where rule_id = ${sqlString(R_1)};`,
           ),
         ),
       ),

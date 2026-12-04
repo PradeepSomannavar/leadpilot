@@ -7,33 +7,33 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { countAs, lastLine, sql, writeCountAs } from "./gov-helpers";
 
 const container = process.env.TEST_DB_CONTAINER;
-const moldeUmaAplicacao = process.env.TEST_DB_TEMPLATE_UMA_APLICACAO;
-if (!container || !moldeUmaAplicacao) {
+const moldOneApplication = process.env.TEST_DB_TEMPLATE_UMA_APLICACAO;
+if (!container || !moldOneApplication) {
   throw new Error(
     "TEST_DB_CONTAINER/TEST_DB_TEMPLATE_UMA_APLICACAO ausentes — rode via `pnpm test:db` (scripts/test-db.sh).",
   );
 }
 
-const RAIZ = process.cwd();
-const DIR_MIGRATIONS = join(RAIZ, "supabase", "migrations");
-const SQL_DO_BASELINE = readFileSync(join(RAIZ, "supabase", "baseline.sql"), "utf8");
-const ARQUIVO = readdirSync(DIR_MIGRATIONS).find((nome) =>
-  /^\d{14}_9037_[a-z0-9_]+\.sql$/.test(nome),
+const ROOT = process.cwd();
+const DIR_MIGRATIONS = join(ROOT, "supabase", "migrations");
+const SQL_OF_BASELINE = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
+const FILE = readdirSync(DIR_MIGRATIONS).find((name) =>
+  /^\d{14}_9037_[a-z0-9_]+\.sql$/.test(name),
 );
-if (ARQUIVO === undefined) {
+if (FILE === undefined) {
   throw new Error(
     "migration 9037 não encontrada em supabase/migrations/ — renumerada ou removida da cadeia.",
   );
 }
-const SQL_DA_MIGRATION = readFileSync(join(DIR_MIGRATIONS, ARQUIVO), "utf8");
+const SQL_OF_MIGRATION = readFileSync(join(DIR_MIGRATIONS, FILE), "utf8");
 
 const DML = ["SELECT", "INSERT", "UPDATE", "DELETE"] as const;
-const LE_E_CRIA = ["SELECT", "INSERT"] as const;
-const SO_LE = ["SELECT"] as const;
-const NADA = [] as const;
+const READS_E_CREATES = ["SELECT", "INSERT"] as const;
+const ONLY_READS = ["SELECT"] as const;
+const NOTHING = [] as const;
 
-/** O contrato: privilégio de `authenticated` por tabela. `service_role` tem as quatro em todas; `anon`, nada. */
-const MAPA: Record<string, readonly string[]> = {
+
+const MAP: Record<string, readonly string[]> = {
   account_plans: DML,
   ai_purpose_bindings: DML,
   attendant_availability: DML,
@@ -61,32 +61,32 @@ const MAPA: Record<string, readonly string[]> = {
   voice_calls: DML,
   voip_trunk_settings: DML,
   webhook_sources: DML,
-  automation_rule_runs: DML, // excesso declarado: ver EXCESSO_DECLARADO
-  calendar_locations: LE_E_CRIA,
-  calendar_connection_calendars: SO_LE,
-  calendar_connections: SO_LE,
-  calendar_resources: SO_LE,
-  calendar_service_blocks: SO_LE,
-  calendar_service_calendar_sources: SO_LE,
-  calendar_service_occurrence_resources: SO_LE,
-  calendar_service_occurrences: SO_LE,
-  calendar_service_professionals: SO_LE,
-  calendar_service_resources: SO_LE,
-  calendar_service_schedule: SO_LE,
-  channel_session_groups: SO_LE,
-  conversation_assignment_events: SO_LE,
-  webhook_lead_captures: SO_LE,
-  calendar_oauth_nonces: NADA,
-  crm_proposal_counters: NADA,
-  mfa_trusted_devices: NADA,
-  modulos_instalados: NADA,
-  system_update_runs: NADA,
-  system_version: NADA,
+  automation_rule_runs: DML,
+  calendar_locations: READS_E_CREATES,
+  calendar_connection_calendars: ONLY_READS,
+  calendar_connections: ONLY_READS,
+  calendar_resources: ONLY_READS,
+  calendar_service_blocks: ONLY_READS,
+  calendar_service_calendar_sources: ONLY_READS,
+  calendar_service_occurrence_resources: ONLY_READS,
+  calendar_service_occurrences: ONLY_READS,
+  calendar_service_professionals: ONLY_READS,
+  calendar_service_resources: ONLY_READS,
+  calendar_service_schedule: ONLY_READS,
+  channel_session_groups: ONLY_READS,
+  conversation_assignment_events: ONLY_READS,
+  webhook_lead_captures: ONLY_READS,
+  calendar_oauth_nonces: NOTHING,
+  crm_proposal_counters: NOTHING,
+  mfa_trusted_devices: NOTHING,
+  modulos_instalados: NOTHING,
+  system_update_runs: NOTHING,
+  system_version: NOTHING,
 };
-const TABELAS = Object.keys(MAPA).sort();
+const TABLES = Object.keys(MAP).sort();
 
-/** Criadas pelo apêndice sem `grant` próprio, de propósito — cada uma com o porquê. */
-const EXCECOES: Record<string, string> = {
+
+const EXCEPTIONS: Record<string, string> = {
   modulo_secoes_lgpd: "fechada a todos os papéis, inclusive service_role (ADR-0002 D8)",
   honorarios_contratos: "módulo opcional: nasce dentro de fn_honorarios_provisionar()",
   honorarios_parcelas: "módulo opcional: nasce dentro de fn_honorarios_provisionar()",
@@ -97,64 +97,64 @@ const EXCECOES: Record<string, string> = {
   loyalty_ledger: "módulo opcional: nasce dentro da provisionadora de vendas",
 };
 
-const EXCESSO_DECLARADO: Record<string, string> = {
+const EXCESS_DECLARED: Record<string, string> = {
   automation_rule_runs:
     "webhooks-rls.test.ts mede a recusa de escrita pela RLS, não pelo privilégio",
 };
 
-// ── régua derivada do baseline (do #3612, @webtecnica) ─────────────────────────
 
-/** SQL de verdade: sem as linhas de comentário — a prosa cita `create table` e `grant` o tempo todo. */
-function semComentario(texto: string): string {
-  return texto
+
+
+function withoutComment(text: string): string {
+  return text
     .split("\n")
-    .filter((linha) => !linha.trimStart().startsWith("--"))
+    .filter((row) => !row.trimStart().startsWith("--"))
     .join("\n");
 }
 
-/** O apêndice inteiro: do primeiro bloco de complemento (`-- ---- `) ao fim do arquivo. */
-function apendiceDoBaseline(): string {
-  // sonda-do-baseline: primeira-de-proposito — a fronteira dump/apêndice É a primeira marca; mede ordem de arquivo, não definição.
-  const de = SQL_DO_BASELINE.search(/^-- ---- /m);
-  if (de === -1)
+
+function appendixOfBaseline(): string {
+  // sonda-do-baseline: primeira-de-proposito — the dump/appendix boundary IS the first mark; it measures file order, not definition.
+  const from = SQL_OF_BASELINE.search(/^-- ---- /m);
+  if (from === -1)
     throw new Error("apêndice do baseline não encontrado ('-- ---- ' abrindo o complemento).");
-  return SQL_DO_BASELINE.slice(de);
+  return SQL_OF_BASELINE.slice(from);
 }
 
-/** `grant … on public.a, public.b` conta para as duas: o apêndice concede em lista. */
-function tabelasDoApendiceSemGrantProprio(): string[] {
-  const apendice = semComentario(apendiceDoBaseline());
-  const criadas = [
+
+function tablesOfAppendixWithoutGrantOwn(): string[] {
+  const appendix = withoutComment(appendixOfBaseline());
+  const created = [
     ...new Set(
       [
-        ...apendice.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?public\.([a-z0-9_]+)/gi),
+        ...appendix.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?public\.([a-z0-9_]+)/gi),
       ].map((m) => (m[1] as string).toLowerCase()),
     ),
   ];
-  return criadas
+  return created
     .filter(
       (t) =>
         !new RegExp(
           `grant\\s+[^;]*\\bon\\s+(?:table\\s+)?(?:[^;]*,\\s*)?public\\.${t}\\b`,
           "i",
-        ).test(apendice),
+        ).test(appendix),
     )
     .sort();
 }
 
-/** O bloco da 9037 como ele está NO BASELINE: do rótulo até o rótulo seguinte. */
-function blocoDoApendice(): string {
-  const rotulo = "-- ---- grants explícitos das tabelas do apêndice (migration 9037) ----";
-  const inicio = SQL_DO_BASELINE.indexOf(rotulo);
-  if (inicio === -1) throw new Error(`bloco da 9037 não encontrado no baseline ('${rotulo}').`);
-  const fim = SQL_DO_BASELINE.indexOf("\n-- ---- ", inicio + rotulo.length);
-  if (fim === -1) throw new Error("nenhum bloco depois do da 9037 no baseline.");
-  return SQL_DO_BASELINE.slice(inicio, fim);
+
+function blockOfAppendix(): string {
+  const label = "-- ---- grants explícitos das tabelas do apêndice (migration 9037) ----";
+  const start = SQL_OF_BASELINE.indexOf(label);
+  if (start === -1) throw new Error(`bloco da 9037 não encontrado no baseline ('${label}').`);
+  const end = SQL_OF_BASELINE.indexOf("\n-- ---- ", start + label.length);
+  if (end === -1) throw new Error("nenhum bloco depois do da 9037 no baseline.");
+  return SQL_OF_BASELINE.slice(start, end);
 }
 
-// ── banco ───────────────────────────────────────────────────────────────────────
 
-const BANCO_UMA_APLICACAO = "inv_grants_9037_uma_aplicacao";
+
+const DATABASEONEAPLICACAO = "inv_grants_9037_uma_aplicacao";
 
 function psql(db: string, script: string): string {
   return execFileSync(
@@ -178,10 +178,10 @@ function psql(db: string, script: string): string {
   ).trim();
 }
 
-const LISTA_SQL = TABELAS.map((t) => `'${t}'`).join(",");
+const LIST_SQL = TABLES.map((t) => `'${t}'`).join(",");
 
-/** O ACL de tabela das tabelas do mapa para os três papéis, linha `tabela|papel|privilégio`. */
-function aclMedido(db: string): string[] {
+
+function aclMeasured(db: string): string[] {
   const out = psql(
     db,
     `select c.relname || '|' || r.rolname || '|' || a.privilege_type
@@ -189,45 +189,45 @@ function aclMedido(db: string): string[] {
        join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
        cross join lateral aclexplode(c.relacl) a
        join pg_roles r on r.oid = a.grantee
-      where c.relname in (${LISTA_SQL})
+      where c.relname in (${LIST_SQL})
         and r.rolname in ('anon', 'authenticated', 'service_role')
       order by 1;`,
   );
   return out === "" ? [] : out.split("\n");
 }
 
-function aclEsperado(): string[] {
-  const linhas: string[] = [];
-  for (const t of TABELAS) {
-    for (const p of MAPA[t] as readonly string[]) linhas.push(`${t}|authenticated|${p}`);
-    for (const p of DML) linhas.push(`${t}|service_role|${p}`);
+function aclExpected(): string[] {
+  const rows: string[] = [];
+  for (const t of TABLES) {
+    for (const p of MAP[t] as readonly string[]) rows.push(`${t}|authenticated|${p}`);
+    for (const p of DML) rows.push(`${t}|service_role|${p}`);
   }
-  return linhas.sort();
+  return rows.sort();
 }
 
-function colunasComAcl(db: string): string {
+function columnsWithAcl(db: string): string {
   return psql(
     db,
     `select count(*) from pg_attribute at
        join pg_class c on c.oid = at.attrelid
        join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
-      where c.relname in (${LISTA_SQL}) and at.attacl is not null;`,
+      where c.relname in (${LIST_SQL}) and at.attacl is not null;`,
   );
 }
 
-/** O que a plataforma faz numa tabela criada depois de 30/10/2026: nada para os três papéis. */
-function simulaOCorte(): void {
+
+function simulatesCut(): void {
   sql(
-    TABELAS.map(
+    TABLES.map(
       (t) => `revoke all on table public.${t} from anon, authenticated, service_role;`,
     ).join("\n"),
   );
 }
 
-function alcancaveis(papel: string): string[] {
+function alcancaveis(role: string): string[] {
   const out = sql(
     `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
-      where c.relname in (${LISTA_SQL}) and has_table_privilege('${papel}', c.oid, 'select') order by 1;`,
+      where c.relname in (${LIST_SQL}) and has_table_privilege('${role}', c.oid, 'select') order by 1;`,
   );
   return out === "" ? [] : out.split("\n");
 }
@@ -235,94 +235,94 @@ function alcancaveis(papel: string): string[] {
 beforeAll(() => {
   psql(
     "template1",
-    `drop database if exists ${BANCO_UMA_APLICACAO} with (force);\ncreate database ${BANCO_UMA_APLICACAO} template ${moldeUmaAplicacao};\n`,
+    `drop database if exists ${DATABASEONEAPLICACAO} with (force);\ncreate database ${DATABASEONEAPLICACAO} template ${moldOneApplication};\n`,
   );
 });
 
 afterAll(() => {
-  psql("template1", `drop database if exists ${BANCO_UMA_APLICACAO} with (force);\n`);
+  psql("template1", `drop database if exists ${DATABASEONEAPLICACAO} with (force);\n`);
 });
 
-describe("grants explícitos das tabelas do apêndice (9037)", () => {
-  it("a régua sai do baseline: toda tabela do apêndice tem grant próprio ou é exceção declarada", () => {
-    const semGrant = tabelasDoApendiceSemGrantProprio();
-    const naoDeclaradas = semGrant.filter((t) => !(t in EXCECOES));
+describe("explicit grants from appendix tables (9037)", () => {
+  it("the ruler leaves the baseline: every table in the appendix has its own grant or is a declared exception", () => {
+    const withoutGrant = tablesOfAppendixWithoutGrantOwn();
+    const notDeclared = withoutGrant.filter((t) => !(t in EXCEPTIONS));
     expect(
-      naoDeclaradas,
+      notDeclared,
       "tabela criada no apêndice do baseline sem `grant … on public.<tabela>` próprio. Depois de 30/10/2026 " +
         "ela nasce inalcançável pela Data API na Supabase da nuvem: escreva o grant do tamanho do uso " +
         "(authenticated só com os comandos que a RLS pressupõe, service_role com o que o servidor faz, anon " +
         "só com policy pública), ou declare a exceção em EXCECOES com o porquê.",
     ).toEqual([]);
-    // As exceções não podem envelhecer: a que ganhou grant sai da lista.
+
     expect(
-      Object.keys(EXCECOES).sort(),
+      Object.keys(EXCEPTIONS).sort(),
       "exceção declarada que já tem grant próprio — tire-a de EXCECOES.",
-    ).toEqual(semGrant);
-    // Nenhuma tabela do mapa é exceção, e o parser não está lendo prosa: o mapa existe no banco.
-    expect(TABELAS.filter((t) => t in EXCECOES)).toEqual([]);
+    ).toEqual(withoutGrant);
+
+    expect(TABLES.filter((t) => t in EXCEPTIONS)).toEqual([]);
     expect(
       Number(
         sql(`select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
-       where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity and c.relname in (${LISTA_SQL});`),
+       where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity and c.relname in (${LIST_SQL});`),
       ),
-    ).toBe(TABELAS.length);
+    ).toBe(TABLES.length);
   });
 
-  it("instalação (baseline aplicado UMA vez): o ACL é exatamente o do mapa", () => {
+  it("installation (baseline applied ONCE): the ACL is exactly that of the map", () => {
     const aplicacoes = psql(
-      BANCO_UMA_APLICACAO,
+      DATABASEONEAPLICACAO,
       "select count(*) from test_db.aplicacoes_do_baseline;",
     );
     expect(
       aplicacoes,
       "o banco medido não é o de uma aplicação do baseline — o teste mediria a atualização.",
     ).toBe("1");
-    expect(aclMedido(BANCO_UMA_APLICACAO)).toEqual(aclEsperado());
-    expect(colunasComAcl(BANCO_UMA_APLICACAO)).toBe("0");
+    expect(aclMeasured(DATABASEONEAPLICACAO)).toEqual(aclExpected());
+    expect(columnsWithAcl(DATABASEONEAPLICACAO)).toBe("0");
   });
 
-  it("atualização (baseline aplicado DUAS vezes): o ACL é exatamente o do mapa", () => {
+  it("update (baseline applied TWICE): the ACL is exactly that of the map", () => {
     expect(sql("select count(*) from test_db.aplicacoes_do_baseline;")).toBe("2");
-    expect(aclMedido("postgres")).toEqual(aclEsperado());
-    expect(colunasComAcl("postgres")).toBe("0");
+    expect(aclMeasured("postgres")).toEqual(aclExpected());
+    expect(columnsWithAcl("postgres")).toBe("0");
   });
 
-  it("controle negativo: depois do corte, sem o bloco, authenticated e service_role não alcançam nada", () => {
-    simulaOCorte();
+  it("negative control: after the cut, without the block, authenticated and service_role achieve nothing", () => {
+    simulatesCut();
     expect(
       alcancaveis("authenticated"),
       "o corte simulado não morde — o resto do arquivo não provaria nada.",
     ).toEqual([]);
     expect(alcancaveis("service_role")).toEqual([]);
-    expect(aclMedido("postgres")).toEqual([]);
+    expect(aclMeasured("postgres")).toEqual([]);
   });
 
-  it("⭐ o ARQUIVO da migration devolve, depois do corte, exatamente o mapa — e reaplicado também", () => {
-    simulaOCorte();
-    sql(SQL_DA_MIGRATION);
-    expect(aclMedido("postgres")).toEqual(aclEsperado());
-    sql(SQL_DA_MIGRATION);
-    expect(aclMedido("postgres")).toEqual(aclEsperado());
+  it("⭐ the migration FILE returns, after cutting, exactly the map — and reapplied too", () => {
+    simulatesCut();
+    sql(SQL_OF_MIGRATION);
+    expect(aclMeasured("postgres")).toEqual(aclExpected());
+    sql(SQL_OF_MIGRATION);
+    expect(aclMeasured("postgres")).toEqual(aclExpected());
   });
 
-  it("⭐ o BLOCO do apêndice (extraído do baseline) devolve, depois do corte, exatamente o mapa", () => {
-    simulaOCorte();
-    sql(blocoDoApendice());
-    expect(aclMedido("postgres")).toEqual(aclEsperado());
-    sql(blocoDoApendice());
-    expect(aclMedido("postgres")).toEqual(aclEsperado());
+  it("⭐ the appendix BLOCK (extracted from the baseline) returns, after cutting, exactly the map", () => {
+    simulatesCut();
+    sql(blockOfAppendix());
+    expect(aclMeasured("postgres")).toEqual(aclExpected());
+    sql(blockOfAppendix());
+    expect(aclMeasured("postgres")).toEqual(aclExpected());
   });
 
-  it("anon é negado no comportamento: select como anon recebe permission denied", () => {
-    simulaOCorte();
-    sql(blocoDoApendice());
+  it("anon is denied in behavior: select as anon receives permission denied", () => {
+    simulatesCut();
+    sql(blockOfAppendix());
     const negadas = sql(`
       do $p$
       declare t text; n int := 0;
       begin
         set local role anon;
-        foreach t in array array[${LISTA_SQL}] loop
+        foreach t in array array[${LIST_SQL}] loop
           begin
             execute format('select 1 from public.%I limit 1', t);
           exception when insufficient_privilege then n := n + 1;
@@ -335,94 +335,94 @@ describe("grants explícitos das tabelas do apêndice (9037)", () => {
       end $p$;
       select n from _negadas_9037;
     `);
-    expect(lastLine(negadas)).toBe(String(TABELAS.length));
+    expect(lastLine(negadas)).toBe(String(TABLES.length));
   });
 
-  it("authenticated nunca recebe comando que a RLS da tabela não pressupõe (policy permissiva)", () => {
+  it("authenticated never receives commands that the table's RLS does not presuppose (permissive policy)", () => {
     const out = sql(`
       select p.tablename || '|' || p.cmd from pg_policies p
-       where p.schemaname = 'public' and p.tablename in (${LISTA_SQL}) and p.permissive = 'PERMISSIVE'
+       where p.schemaname = 'public' and p.tablename in (${LIST_SQL}) and p.permissive = 'PERMISSIVE'
          and p.roles && array['public', 'authenticated']::name[];`);
     const cobertos = new Set<string>();
-    for (const linha of out === "" ? [] : out.split("\n")) {
-      const [t, cmd] = linha.split("|") as [string, string];
+    for (const row of out === "" ? [] : out.split("\n")) {
+      const [t, cmd] = row.split("|") as [string, string];
       for (const c of cmd === "ALL" ? DML : [cmd]) cobertos.add(`${t}|${c}`);
     }
-    const semPolicy = TABELAS.flatMap((t) =>
-      (MAPA[t] as readonly string[]).map((p) => `${t}|${p}`),
-    ).filter((x) => !cobertos.has(x) && !((x.split("|")[0] as string) in EXCESSO_DECLARADO));
+    const withoutPolicy = TABLES.flatMap((t) =>
+      (MAP[t] as readonly string[]).map((p) => `${t}|${p}`),
+    ).filter((x) => !cobertos.has(x) && !((x.split("|")[0] as string) in EXCESS_DECLARED));
     expect(
-      semPolicy,
+      withoutPolicy,
       "privilégio de authenticated sem policy permissiva que o use — está maior que o uso.",
     ).toEqual([]);
   });
 
-  describe("isolamento entre duas organizações, no mundo pós-corte", () => {
-    const ORG_A = "9037aaaa-0000-4000-8000-000000000001";
+  describe("isolation between two organizations, in the post-cut world", () => {
+    const ORG = "9037aaaa-0000-4000-8000-000000000001";
     const ORG_B = "9037bbbb-0000-4000-8000-000000000001";
-    const GERENTE_A = "9037aaaa-1111-4000-8000-000000000001";
-    const GERENTE_B = "9037bbbb-1111-4000-8000-000000000001";
-    const CONTA_A = "9037aaaa-2222-4000-8000-000000000001";
-    const CONTA_B = "9037bbbb-2222-4000-8000-000000000001";
+    const MANAGER = "9037aaaa-1111-4000-8000-000000000001";
+    const MANAGER_B = "9037bbbb-1111-4000-8000-000000000001";
+    const ACCOUNT = "9037aaaa-2222-4000-8000-000000000001";
+    const ACCOUNT_B = "9037bbbb-2222-4000-8000-000000000001";
 
     beforeAll(() => {
-      simulaOCorte();
-      sql(SQL_DA_MIGRATION);
+      simulatesCut();
+      sql(SQL_OF_MIGRATION);
       sql(`
         insert into auth.users (id, email) values
-          ('${GERENTE_A}', 'grants-9037-a@invariant.test'), ('${GERENTE_B}', 'grants-9037-b@invariant.test')
+          ('${MANAGER}', 'grants-9037-a@invariant.test'), ('${MANAGER_B}', 'grants-9037-b@invariant.test')
           on conflict do nothing;
         insert into public.organizations (id, slug, legal_name, display_name) values
-          ('${ORG_A}', 'grants-9037-a', 'Org A 9037', 'Org A'), ('${ORG_B}', 'grants-9037-b', 'Org B 9037', 'Org B')
+          ('${ORG}', 'grants-9037-a', 'Org A 9037', 'Org A'), ('${ORG_B}', 'grants-9037-b', 'Org B 9037', 'Org B')
           on conflict do nothing;
         insert into public.user_organizations (user_id, organization_id, role, accepted_at) values
-          ('${GERENTE_A}', '${ORG_A}', 'manager', now()), ('${GERENTE_B}', '${ORG_B}', 'manager', now())
+          ('${MANAGER}', '${ORG}', 'manager', now()), ('${MANAGER_B}', '${ORG_B}', 'manager', now())
           on conflict do nothing;
         insert into public.financial_accounts (id, organization_id, name) values
-          ('${CONTA_A}', '${ORG_A}', 'Caixa A'), ('${CONTA_B}', '${ORG_B}', 'Caixa B')
+          ('${ACCOUNT}', '${ORG}', 'Caixa A'), ('${ACCOUNT_B}', '${ORG_B}', 'Caixa B')
           on conflict do nothing;
       `);
     });
 
-    it("cada gerente lê só a conta da própria organização", () => {
-      expect(countAs(GERENTE_A, "select count(*) from public.financial_accounts;")).toBe(1);
+    it("each manager only reads their own organization's account", () => {
+      expect(countAs(MANAGER, "select count(*) from public.financial_accounts;")).toBe(1);
       expect(
         countAs(
-          GERENTE_A,
-          `select count(*) from public.financial_accounts where id = '${CONTA_B}';`,
+          MANAGER,
+          `select count(*) from public.financial_accounts where id = '${ACCOUNT_B}';`,
         ),
       ).toBe(0);
       expect(
         countAs(
-          GERENTE_B,
-          `select count(*) from public.financial_accounts where id = '${CONTA_A}';`,
+          MANAGER_B,
+          `select count(*) from public.financial_accounts where id = '${ACCOUNT}';`,
         ),
       ).toBe(0);
     });
 
-    it("cada gerente cria e altera na própria organização, e não alcança a outra", () => {
+    it("each manager creates and changes in his own organization, and does not reach the other", () => {
       expect(
         writeCountAs(
-          GERENTE_A,
-          `insert into public.financial_accounts (organization_id, name) values ('${ORG_A}', 'Banco A')`,
+          MANAGER,
+          `insert into public.financial_accounts (organization_id, name) values ('${ORG}', 'Banco A')`,
         ),
       ).toBe(1);
       expect(
         writeCountAs(
-          GERENTE_A,
+          MANAGER,
           `insert into public.financial_accounts (organization_id, name) values ('${ORG_B}', 'Intrusa')`,
         ),
       ).toBe(0);
       expect(
         writeCountAs(
-          GERENTE_A,
-          `update public.financial_accounts set name = 'X' where id = '${CONTA_B}'`,
+          MANAGER,
+          `update public.financial_accounts set name = 'X' where id = '${ACCOUNT_B}'`,
         ),
       ).toBe(0);
       expect(
         writeCountAs(
-          GERENTE_B,
-          `update public.financial_accounts set name = 'Caixa B2' where id = '${CONTA_B}'`,
+          MANAGER_B,
+          `update public.financial_accounts set name = 'Caixa B2' where id = '${ACCOUNT_B}'`,
         ),
       ).toBe(1);
       expect(

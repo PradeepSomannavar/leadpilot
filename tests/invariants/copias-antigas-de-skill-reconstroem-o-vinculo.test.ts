@@ -5,83 +5,83 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_ORG, seedGov, sql } from "./gov-helpers";
 
-/** O bloco de backfill do apêndice: `do $$ … end $$;` único que desliga e religa a trava. */
-function blocoDoBaseline(): string {
+
+function blockOfBaseline(): string {
   const baseline = readFileSync(join(process.cwd(), "supabase", "baseline.sql"), "utf8");
-  const achou = baseline.match(/do \$\$\ndeclare\n  v_alteradas integer;[\s\S]*?end \$\$;/);
-  if (!achou) {
+  const found = baseline.match(/do \$\$\ndeclare\n  v_alteradas integer;[\s\S]*?end \$\$;/);
+  if (!found) {
     throw new Error("bloco da 0644 não achado em supabase/baseline.sql (extração quebrada)");
   }
-  return achou[0];
+  return found[0];
 }
 
-// Namespace pela migration (0644), como manda meta-templates-rls.test.ts.
+
 const ORG_B = "0644bbbb-0000-4000-8000-000000000001";
 const id = (n: number) => `0644aaaa-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const P1 = id(1);
-const P2 = id(2);
-const P_OUTRO = id(3);
+const P_1 = id(1);
+const P_2 = id(2);
+const POTHER = id(3);
 
-function versao(vid: string, org: string | null, nome: string, quando: string, fk: string | null): string {
+function version(vid: string, org: string | null, name: string, when: string, fk: string | null): string {
   return `insert into public.skill_versions
       (id, organization_id, name, description, body, matcher, created_at, forked_from_version_id)
-    values ('${vid}', ${org ? `'${org}'` : "null"}, '${nome}', 'd', 'corpo', '{"any_keywords":["x"]}',
-            '${quando}', ${fk ? `'${fk}'` : "null"});`;
+    values ('${vid}', ${org ? `'${org}'` : "null"}, '${name}', 'd', 'corpo', '{"any_keywords":["x"]}',
+            '${when}', ${fk ? `'${fk}'` : "null"});`;
 }
 
-/** O histórico semeado: cada versão de org nula é um caso. */
+
 const SEMENTE = `
   insert into public.organizations (id, slug, legal_name, display_name)
     values ('${ORG_B}', 'org-b-0644', 'Org B 0644', 'Org B 0644') on conflict do nothing;
-  ${versao(P1, null, "pb-0644", "2026-08-01T10:00:00Z", null)}
-  ${versao(P2, null, "pb-0644", "2026-09-20T10:00:00Z", null)}
-  ${versao(P_OUTRO, null, "outro-0644", "2026-08-01T10:00:00Z", null)}
+  ${version(P_1, null, "pb-0644", "2026-08-01T10:00:00Z", null)}
+  ${version(P_2, null, "pb-0644", "2026-09-20T10:00:00Z", null)}
+  ${version(POTHER, null, "outro-0644", "2026-08-01T10:00:00Z", null)}
   -- edição dentro da janela: instalada do catálogo, editada em 25/09
-  ${versao(id(10), GOV_ORG, "pb-0644", "2026-08-05T10:00:00Z", P1)}
-  ${versao(id(11), GOV_ORG, "pb-0644", "2026-09-25T10:00:00Z", null)}
+  ${version(id(10), GOV_ORG, "pb-0644", "2026-08-05T10:00:00Z", P_1)}
+  ${version(id(11), GOV_ORG, "pb-0644", "2026-09-25T10:00:00Z", null)}
   -- cópia sem linhagem de catálogo, dentro da janela
-  ${versao(id(20), GOV_ORG, "manual-0644", "2026-09-24T10:00:00Z", null)}
+  ${version(id(20), GOV_ORG, "manual-0644", "2026-09-24T10:00:00Z", null)}
   -- outra organização, mesmo nome, sem linhagem própria
-  ${versao(id(30), ORG_B, "pb-0644", "2026-09-25T10:00:00Z", null)}
+  ${version(id(30), ORG_B, "pb-0644", "2026-09-25T10:00:00Z", null)}
   -- .zip reimportado depois do #1960
-  ${versao(id(40), ORG_B, "outro-0644", "2026-08-06T10:00:00Z", P_OUTRO)}
-  ${versao(id(41), ORG_B, "outro-0644", "2026-10-05T10:00:00Z", null)}
+  ${version(id(40), ORG_B, "outro-0644", "2026-08-06T10:00:00Z", POTHER)}
+  ${version(id(41), ORG_B, "outro-0644", "2026-10-05T10:00:00Z", null)}
   -- reinstalação: a origem mais recente é a P2
-  ${versao(id(50), ORG_B, "re-0644", "2026-08-07T10:00:00Z", P1)}
-  ${versao(id(51), ORG_B, "re-0644", "2026-09-24T10:00:00Z", P2)}
-  ${versao(id(52), ORG_B, "re-0644", "2026-09-28T10:00:00Z", null)}
+  ${version(id(50), ORG_B, "re-0644", "2026-08-07T10:00:00Z", P_1)}
+  ${version(id(51), ORG_B, "re-0644", "2026-09-24T10:00:00Z", P_2)}
+  ${version(id(52), ORG_B, "re-0644", "2026-09-28T10:00:00Z", null)}
   -- .zip reimportado em 01/09, antes de o editor (#1484) existir
-  ${versao(id(70), ORG_B, "zip-0644", "2026-08-05T10:00:00Z", P1)}
-  ${versao(id(71), ORG_B, "zip-0644", "2026-09-01T10:00:00Z", null)}
+  ${version(id(70), ORG_B, "zip-0644", "2026-08-05T10:00:00Z", P_1)}
+  ${version(id(71), ORG_B, "zip-0644", "2026-09-01T10:00:00Z", null)}
 `;
 
 const NAMESPACE = `id::text like '0644aaaa-%'`;
-const RETRATO = `(select string_agg(id::text || ':' || coalesce(forked_from_version_id::text, '-'), ',' order by id)
+const SNAPSHOT = `(select string_agg(id::text || ':' || coalesce(forked_from_version_id::text, '-'), ',' order by id)
                     from public.skill_versions where ${NAMESPACE})`;
-const CONTEUDO = `(select md5(string_agg(description || body || matcher::text || manifest::text, '|' order by id))
+const CONTENT = `(select md5(string_agg(description || body || matcher::text || manifest::text, '|' order by id))
                      from public.skill_versions where ${NAMESPACE})`;
 
-/** `chave=valor` por linha; o resto da saída do psql (BEGIN, INSERT 0 1, DO…) é descartado. */
-let medido: Map<string, string>;
+
+let measured: Map<string, string>;
 
 beforeAll(() => {
   seedGov();
-  const bloco = blocoDoBaseline();
-  const saida = sql(`
+  const block = blockOfBaseline();
+  const output = sql(`
     begin;
     ${SEMENTE}
     select 'linhas_antes=' || count(*) from public.skill_versions where ${NAMESPACE};
-    select 'conteudo_antes=' || ${CONTEUDO};
-    ${bloco}
+    select 'conteudo_antes=' || ${CONTENT};
+    ${block}
     select 'v' || substr(id::text, 25)::int || '=' || coalesce(forked_from_version_id::text, 'NULO')
       from public.skill_versions where ${NAMESPACE} and organization_id is not null;
     select 'linhas_depois=' || count(*) from public.skill_versions where ${NAMESPACE};
-    select 'conteudo_depois=' || ${CONTEUDO};
+    select 'conteudo_depois=' || ${CONTENT};
     select 'trava=' || tgenabled::text from pg_trigger
      where tgname = 'trg_skill_versions_immutable' and tgrelid = 'public.skill_versions'::regclass;
-    select 'retrato_1=' || ${RETRATO};
-    ${bloco}
-    select 'retrato_2=' || ${RETRATO};
+    select 'retrato_1=' || ${SNAPSHOT};
+    ${block}
+    select 'retrato_2=' || ${SNAPSHOT};
     do $t$
     begin
       update public.skill_versions set body = 'adulterado' where id = '${id(11)}';
@@ -92,8 +92,8 @@ beforeAll(() => {
     select 'update=' || current_setting('tri.update');
     rollback;
   `);
-  medido = new Map(
-    saida
+  measured = new Map(
+    output
       .split("\n")
       .map((l) => l.trim())
       .filter((l) => /^[a-z0-9_]+=/.test(l))
@@ -102,46 +102,46 @@ beforeAll(() => {
 });
 
 function forked(n: number): string | undefined {
-  return medido.get(`v${n}`);
+  return measured.get(`v${n}`);
 }
 
-describe("o backfill da 0644 executado sobre um histórico semeado", () => {
-  it("edição de cópia dentro da janela ganha o vínculo da instalação", () => {
-    expect(forked(11)).toBe(P1);
-    expect(forked(10)).toBe(P1); // vínculo já gravado não é reescrito
+describe("the 0644 backfill executed over a seeded history", () => {
+  it("copy editing within the window gains the installation link", () => {
+    expect(forked(11)).toBe(P_1);
+    expect(forked(10)).toBe(P_1);
   });
 
-  it("outra organização com o mesmo nome NÃO herda a linhagem alheia", () => {
+  it("another organization with the same name does NOT inherit another's lineage", () => {
     expect(forked(30)).toBe("NULO");
   });
 
-  it("reinstalação: herda a origem mais recente da linhagem", () => {
-    expect(forked(52)).toBe(P2);
+  it("reinstallation: inherits the most recent origin of the lineage", () => {
+    expect(forked(52)).toBe(P_2);
   });
 
-  it("as duas pontas da janela: .zip antes do editor e .zip depois do #1960 ficam nulos", () => {
+  it("both ends of the window: .zip before the editor and .zip after #1960 are null", () => {
     expect(forked(71)).toBe("NULO");
     expect(forked(41)).toBe("NULO");
   });
 
-  it("cópia sem linhagem de catálogo fica nula", () => {
+  it("copy without catalog lineage becomes null", () => {
     expect(forked(20)).toBe("NULO");
   });
 
-  it("reaplicar (update.sh) não muda nada", () => {
-    expect(medido.get("retrato_1")).toBeTruthy();
-    expect(medido.get("retrato_2")).toBe(medido.get("retrato_1"));
+  it("reapplying (update.sh) doesn't change anything", () => {
+    expect(measured.get("retrato_1")).toBeTruthy();
+    expect(measured.get("retrato_2")).toBe(measured.get("retrato_1"));
   });
 
-  it("a trava volta ligada e recusa UPDATE de conteúdo", () => {
-    expect(medido.get("trava")).toBe("The");
-    expect(medido.get("update")).toMatch(/skill_versions é imutável/);
+  it("the lock comes back on and refuses to UPDATE content", () => {
+    expect(measured.get("trava")).toBe("The");
+    expect(measured.get("update")).toMatch(/skill_versions é imutável/);
   });
 
-  it("conteúdo e contagem de linhas não mudam", () => {
-    expect(medido.get("linhas_antes")).toBe("14");
-    expect(medido.get("linhas_depois")).toBe("14");
-    expect(medido.get("conteudo_antes")).toBeTruthy();
-    expect(medido.get("conteudo_depois")).toBe(medido.get("conteudo_antes"));
+  it("content and line count do not change", () => {
+    expect(measured.get("linhas_antes")).toBe("14");
+    expect(measured.get("linhas_depois")).toBe("14");
+    expect(measured.get("conteudo_antes")).toBeTruthy();
+    expect(measured.get("conteudo_depois")).toBe(measured.get("conteudo_antes"));
   });
 });

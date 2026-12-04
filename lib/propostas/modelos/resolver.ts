@@ -5,7 +5,7 @@ import type { ModeloBase, SecaoDoModelo } from "./tipos";
 
 export type ModeloResolvido = ModeloBase & { origem: "organizacao" | "base" };
 
-interface LinhaDeModelo {
+interface RowOfTemplate {
   slug: string;
   version: number;
   sections: Array<{
@@ -20,8 +20,8 @@ interface LinhaDeModelo {
   section_order: string[];
 }
 
-function mapeiaSecoes(linhas: LinhaDeModelo["sections"]): SecaoDoModelo[] {
-  return linhas.map((s) => ({
+function mapSections(rows: RowOfTemplate["sections"]): SecaoDoModelo[] {
+  return rows.map((s) => ({
     id: s.id,
     title: s.title,
     titleEs: s.title_es,
@@ -50,20 +50,20 @@ export async function resolverModelo(
     .maybeSingle();
 
   if (data) {
-    const linha = data as LinhaDeModelo;
+    const row = data as RowOfTemplate;
     return {
-      slug: linha.slug,
-      version: linha.version,
-      sections: mapeiaSecoes(linha.sections),
-      sectionOrder: linha.section_order,
+      slug: row.slug,
+      version: row.version,
+      sections: mapSections(row.sections),
+      sectionOrder: row.section_order,
       origem: "organizacao",
     };
   }
 
-  // Achado Important da revisão final da M0: `MODELOS_BASE[slug]` sozinho
-  // devolve propriedades HERDADAS de Object.prototype para slugs como …
+
+
   if (!Object.hasOwn(MODELOS_BASE, slug)) return null;
-  // hasOwn acima já prova que a chave existe — o índice do TS não sabe disso.
+
   const base = MODELOS_BASE[slug]!;
   return { ...base, origem: "base" };
 }

@@ -1,300 +1,297 @@
-/** Menção de atendente em nota interna (#2372). */
 
-/** O que o autocompletar escolheu: id de quem foi clicado + como escrever o nome. */
+
+
 export interface MencaoEscolhida {
   id: string;
   nome: string;
-  /** Onde o `@` desta escolha está no campo, no momento em que foi escrito. */
+
   inicio?: number;
 }
 
 /** O token, inteiro, em um lugar só. */
-const RE_MENCAO = /@\[([^\]\n]{1,120})\]\(mencao:([^()\s]{1,64})\)/g;
+const RE_MENTION = /@\[([^\]\n]{1,120})\]\(mencao:([^()\s]{1,64})\)/g;
 
-/** O texto que a nota GRAVA quando alguém foi escolhido na lista. */
-export function montarMencao(mencao: MencaoEscolhida): string {
-  return `@[${mencao.nome.trim()}](mencao:${mencao.id})`;
+
+export function montarMencao(mention: MencaoEscolhida): string {
+  return `@[${mention.nome.trim()}](mencao:${mention.id})`;
 }
 
-/** Ids estruturais do corpo, em minúsculas e sem repetir. */
+
 export function idsDeMencaoEstrutural(body: string): string[] {
   const ids = new Set<string>();
-  // matchAll CLONA a regex (spec) — o lastIndex compartilhado não vira bug
-  // de "às vezes casa, às vezes não" entre um corpo e outro.
-  for (const trecho of body.matchAll(RE_MENCAO)) {
-    const id = trecho[2];
+
+
+  for (const segment of body.matchAll(RE_MENTION)) {
+    const id = segment[2];
     if (id) ids.add(id.toLowerCase());
   }
   return [...ids];
 }
 
-/** O corpo como a TELA deve mostrar: `@[Ana Lima](mencao:2f9c…)` → `@Ana Lima`. */
+
 export function textoLegivelDeMencao(body: string): string {
-  return body.replace(RE_MENCAO, (_token, nome: string) => `@${nome}`);
+  return body.replace(RE_MENTION, (_token, nameLocal: string) => `@${nameLocal}`);
 }
 
-/** Um pedaço do corpo, com a menção já separada — o que o NoteCard renderiza. */
+
 export interface ParteDoCorpo {
   texto: string;
   mencao: MencaoEscolhida | null;
 }
 
-/** O corpo partido em trechos de texto e menções, na ordem original: */
+
 export function partesDoCorpo(body: string): ParteDoCorpo[] {
-  const partes: ParteDoCorpo[] = [];
+  const parts: ParteDoCorpo[] = [];
   let cursor = 0;
-  for (const trecho of body.matchAll(RE_MENCAO)) {
-    const inicio = trecho.index ?? 0;
-    if (inicio > cursor) partes.push({ texto: body.slice(cursor, inicio), mencao: null });
-    partes.push({
+  for (const segment of body.matchAll(RE_MENTION)) {
+    const start = segment.index ?? 0;
+    if (start > cursor) parts.push({ texto: body.slice(cursor, start), mencao: null });
+    parts.push({
       texto: "",
-      mencao: { id: trecho[2] ?? "", nome: trecho[1] ?? "" },
+      mencao: { id: segment[2] ?? "", nome: segment[1] ?? "" },
     });
-    cursor = inicio + trecho[0].length;
+    cursor = start + segment[0].length;
   }
-  if (cursor < body.length) partes.push({ texto: body.slice(cursor), mencao: null });
-  return partes;
+  if (cursor < body.length) parts.push({ texto: body.slice(cursor), mencao: null });
+  return parts;
 }
 
 /**
  * Grava no texto o que o autocompletar escolheu, trocando `@Ana Lima` (o que
  * a pessoa VÊ no campo) pelo token com o id (o que o banco precisa GRAVAR).
  */
-export function embutirMencoes(texto: string, mencoes: readonly MencaoEscolhida[]): string {
-  return aplicarMencoes(texto, mencoes).texto;
+export function embutirMencoes(text: string, mentions: readonly MencaoEscolhida[]): string {
+  return applyMentions(text, mentions).texto;
 }
 
-/** A troca de UMA ocorrência: o `@Nome` que estava em `[inicio, fim)`. */
-interface Faixa {
+
+interface Range {
   inicio: number;
   fim: number;
 }
 
-/** A poda e a gravação disputam as mesmas ocorrências, com o nome maior primeiro. */
-function aplicarMencoes(texto: string, mencoes: readonly MencaoEscolhida[]) {
-  const encontradas = new Set<MencaoEscolhida>();
-  const ocupadas: Faixa[] = [];
-  const trocas: Array<{ faixa: Faixa; token: string; mencao: MencaoEscolhida }> = [];
 
-  // Nome mais longo primeiro: com "Ana" e "Ana Lima" escolhidas, "@Ana" casaria
+function applyMentions(text: string, mentions: readonly MencaoEscolhida[]) {
+  const found = new Set<MencaoEscolhida>();
+  const occupied: Range[] = [];
+  const changes: Array<{ faixa: Range; token: string; mencao: MencaoEscolhida }> = [];
+
+
   // dentro de "@Ana Lima" e o token da Ana cairia em cima da Ana Lima.
-  const maisLongoPrimeiro = [...mencoes].sort((a, b) => {
-    const porTamanho = b.nome.trim().length - a.nome.trim().length;
-    if (porTamanho !== 0) return porTamanho;
-    const ancoraA = a.inicio === undefined ? 1 : 0;
-    const ancoraB = b.inicio === undefined ? 1 : 0;
-    if (ancoraA !== ancoraB) return ancoraA - ancoraB;
+  const moreLongFirst = [...mentions].sort((a, b) => {
+    const bySize = b.nome.trim().length - a.nome.trim().length;
+    if (bySize !== 0) return bySize;
+    const anchorA = a.inicio === undefined ? 1 : 0;
+    const anchorB = b.inicio === undefined ? 1 : 0;
+    if (anchorA !== anchorB) return anchorA - anchorB;
     return (a.inicio ?? 0) - (b.inicio ?? 0);
   });
 
-  for (const mencao of maisLongoPrimeiro) {
-    const nome = mencao.nome.trim();
-    if (!nome || !mencao.id.trim()) continue;
-    const faixa = faixaDaEscolha(mencao, texto, ocupadas) ?? faixaDoRotulo(nome, texto, ocupadas);
-    if (!faixa) continue; // apagou ou reescreveu o nome: deixa como está
-    ocupadas.push(faixa);
-    trocas.push({ faixa, token: montarMencao(mencao), mencao });
-    encontradas.add(mencao);
+  for (const mention of moreLongFirst) {
+    const nameLocal = mention.nome.trim();
+    if (!nameLocal || !mention.id.trim()) continue;
+    const range = rangeOfChoice(mention, text, occupied) ?? rangeOfLabel(nameLocal, text, occupied);
+    if (!range) continue;
+    occupied.push(range);
+    changes.push({ faixa: range, token: montarMencao(mention), mencao: mention });
+    found.add(mention);
   }
 
-  let saida = texto;
-  // Da direita para a esquerda: o que ainda não foi trocado fica antes do
-  // cursor de cada troca, então nenhum índice usado abaixo se desloca.
-  for (const troca of [...trocas].sort((a, b) => b.faixa.inicio - a.faixa.inicio)) {
-    saida = saida.slice(0, troca.faixa.inicio) + troca.token + saida.slice(troca.faixa.fim);
+  let output = text;
+
+
+  for (const change of [...changes].sort((a, b) => b.faixa.inicio - a.faixa.inicio)) {
+    output = output.slice(0, change.faixa.inicio) + change.token + output.slice(change.faixa.fim);
   }
-  return { texto: saida, encontradas };
+  return { texto: output, encontradas: found };
 }
 
-/** A faixa do `@Nome` desta escolha, SE a posição guardada ainda bater com o texto. */
-function faixaDaEscolha(
-  mencao: MencaoEscolhida,
-  texto: string,
-  ocupadas: readonly Faixa[],
-): Faixa | null {
-  const inicio = mencao.inicio;
-  const nome = mencao.nome.trim();
-  if (inicio === undefined || !nome) return null;
-  const fim = inicio + 1 + nome.length;
-  if (!eMencaoEm(texto, inicio, nome)) return null;
-  if (ocupadas.some((faixa) => inicio < faixa.fim && fim > faixa.inicio)) return null;
-  return { inicio, fim };
+
+function rangeOfChoice(
+  mention: MencaoEscolhida,
+  text: string,
+  occupied: readonly Range[],
+): Range | null {
+  const start = mention.inicio;
+  const nameLocal = mention.nome.trim();
+  if (start === undefined || !nameLocal) return null;
+  const end = start + 1 + nameLocal.length;
+  if (!andMentionAt(text, start, nameLocal)) return null;
+  if (occupied.some((range) => start < range.fim && end > range.inicio)) return null;
+  return { inicio: start, fim: end };
 }
 
-/** A primeira ocorrência do rótulo que ainda não é de outra escolha. */
-function faixaDoRotulo(nome: string, texto: string, ocupadas: readonly Faixa[]): Faixa | null {
-  for (const trecho of texto.matchAll(regexDaMencao(nome, true))) {
-    const inicio = trecho.index ?? 0;
-    const fim = inicio + trecho[0].length;
-    if (ocupadas.some((faixa) => inicio < faixa.fim && fim > faixa.inicio)) continue;
-    return { inicio, fim };
+
+function rangeOfLabel(nameLocal: string, text: string, occupied: readonly Range[]): Range | null {
+  for (const segment of text.matchAll(regexOfMention(nameLocal, true))) {
+    const start = segment.index ?? 0;
+    const end = start + segment[0].length;
+    if (occupied.some((range) => start < range.fim && end > range.inicio)) continue;
+    return { inicio: start, fim: end };
   }
   return null;
 }
 
-/** A régua de "o `@Nome` está no texto?" — a MESMA do `embutirMencoes`. */
-function regexDaMencao(nome: string, global = false): RegExp {
-  return new RegExp(`@${escaparRegex(nome)}(?![\\p{L}\\p{N}])`, global ? "giu" : "iu");
+
+function regexOfMention(nameLocal: string, global = false): RegExp {
+  return new RegExp(`@${escapeRegex(nameLocal)}(?![\\p{L}\\p{N}])`, global ? "giu" : "iu");
 }
 
-/** Esta escolha ainda tem o nome dela no texto? */
-export function mencaoAindaNoTexto(texto: string, mencao: MencaoEscolhida): boolean {
-  const nome = mencao.nome.trim();
-  if (!nome) return false;
-  return regexDaMencao(nome).test(texto);
+
+export function mencaoAindaNoTexto(text: string, mention: MencaoEscolhida): boolean {
+  const nameLocal = mention.nome.trim();
+  if (!nameLocal) return false;
+  return regexOfMention(nameLocal).test(text);
 }
 
-/** As escolhas que continuam valendo depois de uma edição do texto (#2463). */
-export function podarMencoes(texto: string, mencoes: readonly MencaoEscolhida[]): MencaoEscolhida[] {
-  const { encontradas } = aplicarMencoes(texto, mencoes);
-  const restantes = mencoes.filter((mencao) => encontradas.has(mencao));
-  // Mesma referência quando nada saiu: o chamador pode usar isto num `setState`
-  // a cada tecla sem re-renderizar por nada.
-  return restantes.length === mencoes.length ? (mencoes as MencaoEscolhida[]) : restantes;
+
+export function podarMencoes(text: string, mentions: readonly MencaoEscolhida[]): MencaoEscolhida[] {
+  const { encontradas: found } = applyMentions(text, mentions);
+  const remaining = mentions.filter((mention) => found.has(mention));
+
+
+  return remaining.length === mentions.length ? (mentions as MencaoEscolhida[]) : remaining;
 }
 
-/** A lista de escolhas depois de uma edição À MÃO do campo (#2463). */
+
 export function podarMencoesDaEdicao(
-  anterior: string,
-  atual: string,
-  mencoes: readonly MencaoEscolhida[],
+  previous: string,
+  current: string,
+  mentions: readonly MencaoEscolhida[],
 ): MencaoEscolhida[] {
-  if (anterior === atual || mencoes.length === 0) return mencoes as MencaoEscolhida[];
+  if (previous === current || mentions.length === 0) return mentions as MencaoEscolhida[];
 
-  const mapa = mapaDaEdicao(anterior, atual);
-  let mudou = false;
-  const seguidas = mencoes.map((mencao) => {
-    const inicio = mencao.inicio;
-    if (inicio === undefined) return mencao;
-    const nome = mencao.nome.trim();
-    const deslocado = mapa.mapear(inicio, inicio + 1 + nome.length);
-    // A posição deixou de valer: o `@Nome` não está mais onde estava, ou o
-    // texto dali em diante já não é ele.
-    if (deslocado === null || !eMencaoEm(atual, deslocado, nome)) {
-      mudou = true;
-      return { id: mencao.id, nome: mencao.nome };
+  const map = mapOfEditing(previous, current);
+  let changed = false;
+  const consecutive = mentions.map((mention) => {
+    const start = mention.inicio;
+    if (start === undefined) return mention;
+    const nameLocal = mention.nome.trim();
+    const shifted = map.mapear(start, start + 1 + nameLocal.length);
+
+
+    if (shifted === null || !andMentionAt(current, shifted, nameLocal)) {
+      changed = true;
+      return { id: mention.id, nome: mention.nome };
     }
-    if (deslocado === inicio) return mencao;
-    mudou = true;
-    return { ...mencao, inicio: deslocado };
+    if (shifted === start) return mention;
+    changed = true;
+    return { ...mention, inicio: shifted };
   });
 
-  const podadas = podarMencoes(atual, seguidas);
-  return !mudou && podadas.length === mencoes.length ? (mencoes as MencaoEscolhida[]) : podadas;
+  const pruned = podarMencoes(current, consecutive);
+  return !changed && pruned.length === mentions.length ? (mentions as MencaoEscolhida[]) : pruned;
 }
 
-/** O `@Nome` começa em `inicio` no texto? (Sem caixa: o nome é o que a tela mostra.) */
-function eMencaoEm(texto: string, inicio: number, nome: string): boolean {
-  if (inicio < 0) return false;
-  const fim = inicio + 1 + nome.length;
-  if (fim > texto.length) return false;
-  if (texto.slice(inicio, fim).toLowerCase() !== `@${nome}`.toLowerCase()) return false;
-  // A mesma fronteira do `regexDaMencao`: `@Ana Lima123` não é a Ana Lima.
-  return !/[\p{L}\p{N}]/u.test(texto.charAt(fim));
+
+function andMentionAt(text: string, start: number, nameLocal: string): boolean {
+  if (start < 0) return false;
+  const end = start + 1 + nameLocal.length;
+  if (end > text.length) return false;
+  if (text.slice(start, end).toLowerCase() !== `@${nameLocal}`.toLowerCase()) return false;
+
+  return !/[\p{L}\p{N}]/u.test(text.charAt(end));
 }
 
-interface MapaDaEdicao {
-  /** Onde começa agora o trecho que começava em `inicio` — `null` se ele saiu. */
-  mapear(inicio: number, fim: number): number | null;
+interface MapOfEditing {
+
+  mapear(start: number, end: number): number | null;
 }
 
-/** Uma palavra do texto, com onde ela começa e termina. */
-interface Palavra {
+
+interface Word {
   texto: string;
   inicio: number;
   fim: number;
 }
 
-/** O deslocamento de uma edição, palavra a palavra. */
-function mapaDaEdicao(anterior: string, atual: string): MapaDaEdicao {
-  const faixa = faixaDaEdicao(anterior, atual);
-  const delta = faixa.atualFim - faixa.anteriorFim;
-  const palavrasAntes = palavrasDe(anterior.slice(faixa.inicio, faixa.anteriorFim), faixa.inicio);
-  const palavrasDepois = palavrasDe(atual.slice(faixa.inicio, faixa.atualFim), faixa.inicio);
-  const alinhadas = alinharPalavras(palavrasAntes, palavrasDepois);
+
+function mapOfEditing(previous: string, current: string): MapOfEditing {
+  const range = rangeOfEditing(previous, current);
+  const delta = range.atualFim - range.anteriorFim;
+  const wordsBefore = wordsOf(previous.slice(range.inicio, range.anteriorFim), range.inicio);
+  const wordsAfter = wordsOf(current.slice(range.inicio, range.atualFim), range.inicio);
+  const aligned = alignWords(wordsBefore, wordsAfter);
 
   return {
-    mapear(inicio, fim) {
-      if (fim <= faixa.inicio) return inicio; // inteiro antes do que mudou
-      if (inicio >= faixa.anteriorFim) return inicio + delta; // inteiro depois
-      const palavra = palavrasAntes.find((p) => inicio >= p.inicio && inicio < p.fim);
-      if (!palavra) return null; // o `@` caiu num espaço: a posição não aponta para nada
-      const alvo = alinhadas[palavrasAntes.indexOf(palavra)];
-      if (alvo === undefined || alvo < 0) return null;
-      const destino = palavrasDepois[alvo]!;
-      return destino.inicio + (inicio - palavra.inicio);
+    mapear(start, end) {
+      if (end <= range.inicio) return start;
+      if (start >= range.anteriorFim) return start + delta;
+      const word = wordsBefore.find((p) => start >= p.inicio && start < p.fim);
+      if (!word) return null;
+      const target = aligned[wordsBefore.indexOf(word)];
+      if (target === undefined || target < 0) return null;
+      const destination = wordsAfter[target]!;
+      return destination.inicio + (start - word.inicio);
     },
   };
 }
 
-/** As palavras de um texto, com a posição de cada uma no texto INTEIRO. */
-function palavrasDe(texto: string, base: number): Palavra[] {
-  const palavras: Palavra[] = [];
-  for (const achado of texto.matchAll(/\S+/g)) {
-    const inicio = base + (achado.index ?? 0);
-    palavras.push({ texto: achado[0], inicio, fim: inicio + achado[0].length });
+
+function wordsOf(text: string, base: number): Word[] {
+  const words: Word[] = [];
+  for (const foundLocal of text.matchAll(/\S+/g)) {
+    const start = base + (foundLocal.index ?? 0);
+    words.push({ texto: foundLocal[0], inicio: start, fim: start + foundLocal[0].length });
   }
-  return palavras;
+  return words;
 }
 
-/**
- * Para cada palavra do texto de antes, a palavra equivalente no de agora — a
- * MAIOR subsequência comum, a mesma ideia do `diff` (só que por palavra:
- */
-function alinharPalavras(antes: readonly Palavra[], depois: readonly Palavra[]): number[] {
-  const semPar = antes.map(() => -1);
-  const n = antes.length;
-  const m = depois.length;
-  if (n === 0 || m === 0 || n > LIMITE_DE_ALINHAMENTO || m > LIMITE_DE_ALINHAMENTO) return semPar;
 
-  const tabela: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+function alignWords(before: readonly Word[], after: readonly Word[]): number[] {
+  const withoutPair = before.map(() => -1);
+  const n = before.length;
+  const m = after.length;
+  if (n === 0 || m === 0 || n > LIMIT_OF_ALIGNMENT || m > LIMIT_OF_ALIGNMENT) return withoutPair;
+
+  const table: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
   for (let i = n - 1; i >= 0; i -= 1) {
     for (let j = m - 1; j >= 0; j -= 1) {
-      tabela[i]![j] =
-        antes[i]!.texto === depois[j]!.texto
-          ? tabela[i + 1]![j + 1]! + 1
-          : Math.max(tabela[i + 1]![j]!, tabela[i]![j + 1]!);
+      table[i]![j] =
+        before[i]!.texto === after[j]!.texto
+          ? table[i + 1]![j + 1]! + 1
+          : Math.max(table[i + 1]![j]!, table[i]![j + 1]!);
     }
   }
 
-  const par = semPar;
+  const pair = withoutPair;
   let i = 0;
   let j = 0;
   while (i < n && j < m) {
-    if (antes[i]!.texto === depois[j]!.texto) {
-      par[i] = j;
+    if (before[i]!.texto === after[j]!.texto) {
+      pair[i] = j;
       i += 1;
       j += 1;
-    } else if (tabela[i + 1]![j]! >= tabela[i]![j + 1]!) {
+    } else if (table[i + 1]![j]! >= table[i]![j + 1]!) {
       i += 1;
     } else {
       j += 1;
     }
   }
-  return par;
+  return pair;
 }
 
-/** Acima disso o alinhamento por palavra não roda por tecla (ver `alinharPalavras`). */
-const LIMITE_DE_ALINHAMENTO = 400;
 
-/** A faixa que a edição trocou: `anterior[inicio, anteriorFim)` → `atual[inicio, atualFim)`. */
-function faixaDaEdicao(anterior: string, atual: string) {
-  const menor = Math.min(anterior.length, atual.length);
-  let prefixo = 0;
-  while (prefixo < menor && anterior[prefixo] === atual[prefixo]) prefixo += 1;
-  let sufixo = 0;
+const LIMIT_OF_ALIGNMENT = 400;
+
+
+function rangeOfEditing(previous: string, current: string) {
+  const smallest = Math.min(previous.length, current.length);
+  let prefix = 0;
+  while (prefix < smallest && previous[prefix] === current[prefix]) prefix += 1;
+  let suffix = 0;
   while (
-    sufixo < menor - prefixo &&
-    anterior[anterior.length - 1 - sufixo] === atual[atual.length - 1 - sufixo]
+    suffix < smallest - prefix &&
+    previous[previous.length - 1 - suffix] === current[current.length - 1 - suffix]
   ) {
-    sufixo += 1;
+    suffix += 1;
   }
-  return { inicio: prefixo, anteriorFim: anterior.length - sufixo, atualFim: atual.length - sufixo };
+  return { inicio: prefix, anteriorFim: previous.length - suffix, atualFim: current.length - suffix };
 }
 
-/** Escapa o que seria metacaracter de regex no NOME DA PESSOA (ponto, parêntese…). */
-function escaparRegex(texto: string): string {
-  return texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** Os tokens `@algo` do caminho textual legado, sem `@`, em minúsculas. */
@@ -303,7 +300,7 @@ export function tokensDeMencao(body: string): string[] {
   return hits.map((t) => t.slice(1).toLowerCase());
 }
 
-/** Este corpo atinge ESTE usuário? */
+
 export function mencaoAtingeUsuario(
   body: string,
   user: { id: string; email: string; full_name: string | null },

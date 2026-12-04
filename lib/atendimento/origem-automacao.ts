@@ -8,8 +8,8 @@ export async function originFromAutomationEvent(
   contactId: string,
 ): Promise<ServiceOrigin | null> {
   if (typeof ctx.event.id !== "string") return null;
-  // Referenciar conserva os recibos por destino já resolvidos no evento raiz.
-  // Copiar command observado criaria uma segunda tentativa de begin/CAS.
+
+
   return {
     kind: "event",
     event_id: ctx.event.id,
@@ -18,7 +18,7 @@ export async function originFromAutomationEvent(
   };
 }
 
-/** Recibo do evento fixa o destino; memo privado evita leituras repetidas na mesma execução. */
+
 export async function serviceForAutomation(
   ctx: ActionCtx,
   contactId: string,

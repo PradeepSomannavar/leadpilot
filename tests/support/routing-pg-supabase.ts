@@ -1,7 +1,7 @@
 import type pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
-/** Ponte PostgREST→SQL apenas do harness efêmero. As regras, RPCs e tabelas são reais.
- * Não implementa HTTP Supabase/RLS de sessão; ACL humana é provada por SET ROLE. */
+
+
 export function routingPgSupabase(pool: pg.Pool) {
   const errors: unknown[] = [];
   const identifier = (s: string) => {
@@ -22,14 +22,14 @@ export function routingPgSupabase(pool: pg.Pool) {
       this.cols = cols;
       return this;
     }
-    insert(data: Record<string, unknown>) {
+    insert(date: Record<string, unknown>) {
       this.mode = "insert";
-      this.data = data;
+      this.data = date;
       return this;
     }
-    update(data: Record<string, unknown>) {
+    update(date: Record<string, unknown>) {
       this.mode = "update";
-      this.data = data;
+      this.data = date;
       return this;
     }
     delete() {
@@ -75,9 +75,9 @@ export function routingPgSupabase(pool: pg.Pool) {
     }
     then<A = Result, B = never>(
       yes?: ((value: Result) => A | PromiseLike<A>) | null,
-      no?: ((reason: unknown) => B | PromiseLike<B>) | null,
+      inValue?: ((reason: unknown) => B | PromiseLike<B>) | null,
     ): PromiseLike<A | B> {
-      return this.execute().then(yes, no);
+      return this.execute().then(yes, inValue);
     }
     async execute(): Promise<Result> {
       try {
@@ -91,8 +91,8 @@ export function routingPgSupabase(pool: pg.Pool) {
         const field = (s: string) => {
           const match = /^([a-z_]+)->>([a-z_]+)$/.exec(s);
           if (match) return `${identifier(match[1]!)}->>'${match[2]}'`;
-          // Filtro no recurso embutido `conversations!inner(...)` (histórico do rodízio em
-          // eligibles.ts): o inner join do PostgREST vira subconsulta pela FK conversation_id.
+
+
           const embutido = /^conversations\.([a-z_]+)$/.exec(s);
           return embutido
             ? `(select j.${identifier(embutido[1]!)} from "conversations" j where j.id=${identifier(this.table)}."conversation_id")`

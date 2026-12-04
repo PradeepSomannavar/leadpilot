@@ -4,22 +4,22 @@ import type { ReactElement, ReactNode } from "react";
 import type { ExportPayload } from "@/lib/lgpd/export-collector";
 import { LgpdExportPdf } from "@/lib/lgpd/pdf-renderer";
 
-/** Todo texto da árvore, achatado — inclusive o que está dentro de `fixed`. */
-function textos(no: ReactNode): string[] {
-  if (no === null || no === undefined || typeof no === "boolean") return [];
-  if (typeof no === "string") return [no];
-  if (typeof no === "number") return [String(no)];
-  if (Array.isArray(no)) return no.flatMap(textos);
-  const elemento = no as ReactElement<{ children?: ReactNode }>;
-  if (elemento.props && "children" in elemento.props) return textos(elemento.props.children);
+
+function texts(inValue: ReactNode): string[] {
+  if (inValue === null || inValue === undefined || typeof inValue === "boolean") return [];
+  if (typeof inValue === "string") return [inValue];
+  if (typeof inValue === "number") return [String(inValue)];
+  if (Array.isArray(inValue)) return inValue.flatMap(texts);
+  const element = inValue as ReactElement<{ children?: ReactNode }>;
+  if (element.props && "children" in element.props) return texts(element.props.children);
   return [];
 }
 
-function rodape(elemento: ReactElement): string {
-  const tudo = textos(elemento).join(" ").replace(/\s+/g, " ");
-  const inicio = tudo.indexOf("Controller:");
-  expect(inicio, "o rodapé sumiu — o gate não tem o que medir").toBeGreaterThanOrEqual(0);
-  return tudo.slice(inicio);
+function footer(element: ReactElement): string {
+  const everything = texts(element).join(" ").replace(/\s+/g, " ");
+  const start = everything.indexOf("Controller:");
+  expect(start, "o rodapé sumiu — o gate não tem o que medir").toBeGreaterThanOrEqual(0);
+  return everything.slice(start);
 }
 
 function payload(patch: Partial<ExportPayload> = {}): ExportPayload {
@@ -69,15 +69,15 @@ function payload(patch: Partial<ExportPayload> = {}): ExportPayload {
   };
 }
 
-describe("rodapé do relatório LGPD", () => {
-  it("imprime a RAZÃO SOCIAL do controlador, no rodapé", () => {
-    expect(rodape(LgpdExportPdf({ data: payload() }))).toContain(
+describe("LGPD report footer", () => {
+  it("prints the controller's CORPORATE NAME in the footer", () => {
+    expect(footer(LgpdExportPdf({ data: payload() }))).toContain(
       "Bem Viver Serviços Médicos LTDA",
     );
   });
 
-  it("NÃO imprime marca nenhuma — nem a do produto, nem a do revendedor", () => {
-    const texto = rodape(
+  it("DOES NOT print any brand — neither the product’s nor the reseller’s", () => {
+    const text = footer(
       LgpdExportPdf({
         data: payload({
           organization_legal_name: "Bem Viver Serviços Médicos LTDA",
@@ -85,45 +85,45 @@ describe("rodapé do relatório LGPD", () => {
         }),
       }),
     );
-    const nomeDoControlador = texto.match(/^Controller: ([^·]+) · Data Access Report/)?.[1]?.trim();
+    const nameController = text.match(/^Controller: ([^·]+) · Data Access Report/)?.[1]?.trim();
 
-    expect(nomeDoControlador).toBe("Bem Viver Serviços Médicos LTDA");
-    expect(texto).not.toMatch(/deskcomm/i);
-    // O nome fantasia também não entra: quem responde pelos dados é a pessoa
-    // jurídica, e é a razão social que a identifica.
-    expect(nomeDoControlador).not.toContain("Clínica Bem Viver");
+    expect(nameController).toBe("Bem Viver Serviços Médicos LTDA");
+    expect(text).not.toMatch(/deskcomm/i);
+
+
+    expect(nameController).not.toContain("Clínica Bem Viver");
   });
 
-  it("nomeia o Encarregado da organização", () => {
-    const tudo = rodape(LgpdExportPdf({ data: payload() }));
+  it("appoints the person in charge of the organization", () => {
+    const everything = footer(LgpdExportPdf({ data: payload() }));
 
-    expect(tudo).toContain("Data Protection Officer (DPO):");
-    expect(tudo).toContain("encarregado@bemviver.com.br");
-    // O texto anterior era "DPO: contato via canal oficial do controlador" — um
-    // não-resposta num campo cuja função é dizer a quem o titular reclama.
-    expect(tudo).not.toContain("contato via canal oficial");
+    expect(everything).toContain("Data Protection Officer (DPO):");
+    expect(everything).toContain("encarregado@bemviver.com.br");
+
+
+    expect(everything).not.toContain("contato via canal oficial");
   });
 
-  it("sem DPO na organização e sem o do ambiente, DIZ que não foi informado", () => {
-    const tudo = rodape(LgpdExportPdf({ data: payload({ dpo_email: null }) }));
+  it("without DPO in the organization and without one in the environment, SAYS he was not informed", () => {
+    const everything = footer(LgpdExportPdf({ data: payload({ dpo_email: null }) }));
 
-    expect(tudo).toContain("not provided by the controller");
+    expect(everything).toContain("not provided by the controller");
   });
 
-  it("a organização aparece pelo NOME, e o uuid vira 'ID interno'", () => {
-    const tudo = textos(LgpdExportPdf({ data: payload() })).join(" ");
+  it("the organization appears by NAME, and the uuid becomes 'internal ID'", () => {
+    const everything = texts(LgpdExportPdf({ data: payload() })).join(" ");
 
-    expect(tudo).toContain("Internal ID:");
-    // O uuid continua no documento (o suporte pede por ele), mas deixou de ser
-    // a resposta à pergunta "de quem são estes dados?".
-    expect(tudo).toContain("8c1d4e20-0000-4000-8000-000000000002");
-    expect(tudo).toContain("Bem Viver Serviços Médicos LTDA");
+    expect(everything).toContain("Internal ID:");
+
+
+    expect(everything).toContain("8c1d4e20-0000-4000-8000-000000000002");
+    expect(everything).toContain("Bem Viver Serviços Médicos LTDA");
   });
 
-  it("controlador ilegível não vira nome inventado — sai o traço de campo ausente", () => {
-    const tudo = rodape(LgpdExportPdf({ data: payload({ organization_legal_name: "" }) }));
+  it("illegible controller does not become an invented name — the missing field line appears", () => {
+    const everything = footer(LgpdExportPdf({ data: payload({ organization_legal_name: "" }) }));
 
-    expect(tudo).toContain("Controller: —");
-    expect(tudo).not.toMatch(/deskcomm/i);
+    expect(everything).toContain("Controller: —");
+    expect(everything).not.toMatch(/deskcomm/i);
   });
 });

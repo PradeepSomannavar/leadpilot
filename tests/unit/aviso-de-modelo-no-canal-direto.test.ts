@@ -3,19 +3,19 @@ import { createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const ESTADO = vi.hoisted(() => ({ banco: null as unknown }));
+const STATE = vi.hoisted(() => ({ banco: null as unknown }));
 
-const SESSAO = { id: "sess-direto", organizationId: "org-1", wabaId: "WABA" };
-const SEGREDO = "segredo_do_app";
+const SESSION = { id: "sess-direto", organizationId: "org-1", wabaId: "WABA" };
+const SECRET = "segredo_do_app";
 
 vi.mock("@/lib/channels/meta/session", () => ({
-  metaSessionByWebhookToken: vi.fn(async () => SESSAO),
+  metaSessionByWebhookToken: vi.fn(async () => SESSION),
 }));
 vi.mock("@/lib/channels/meta/app", () => ({
-  appDaMeta: vi.fn(async () => ({ appSecret: SEGREDO, verifyToken: "v" })),
+  appDaMeta: vi.fn(async () => ({ appSecret: SECRET, verifyToken: "v" })),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => ESTADO.banco,
+  createAdminClient: () => STATE.banco,
 }));
 
 import { POST } from "@/app/api/v1/webhooks/meta/[token]/route";
@@ -26,7 +26,7 @@ import {
   motivoLegivel,
 } from "@/lib/channels/meta/aviso-do-modelo";
 
-interface LinhaDeAviso {
+interface RowOfNotice {
   organization_id: string;
   kind: string;
   severity: string;
@@ -37,15 +37,15 @@ interface LinhaDeAviso {
   status: string;
 }
 
-function bancoFalso(opcoes: { falharInsert?: boolean } = {}) {
-  const avisos: LinhaDeAviso[] = [];
+function databaseFalse(options: { falharInsert?: boolean } = {}) {
+  const notices: RowOfNotice[] = [];
   const patches: { patch: Record<string, unknown>; filtros: [string, unknown][] }[] = [];
-  let ultimoErroDoInsert: { message: string } | null = null;
+  let lastErrorOfInsert: { message: string } | null = null;
 
-  const from = (tabela: string) => {
-    const filtros: [string, unknown][] = [];
+  const from = (table: string) => {
+    const filters: [string, unknown][] = [];
     let patch: Record<string, unknown> | null = null;
-    let inserindo: LinhaDeAviso | null = null;
+    let inserindo: RowOfNotice | null = null;
 
     const q: Record<string, unknown> = {};
     Object.assign(q, {
@@ -54,33 +54,33 @@ function bancoFalso(opcoes: { falharInsert?: boolean } = {}) {
         patch = p;
         return q;
       },
-      insert: (p: LinhaDeAviso) => {
+      insert: (p: RowOfNotice) => {
         inserindo = p;
         return q;
       },
-      eq: (coluna: string, valor: unknown) => {
-        filtros.push([coluna, valor]);
+      eq: (column: string, value: unknown) => {
+        filters.push([column, value]);
         return q;
       },
       limit: () => q,
       maybeSingle: async () => {
-        if (tabela !== "agent_inbox_items") return { data: null, error: null };
-        const achado = avisos.find((a) =>
-          filtros.every(([coluna, valor]) => (a as unknown as Record<string, unknown>)[coluna] === valor),
+        if (table !== "agent_inbox_items") return { data: null, error: null };
+        const find = notices.find((a) =>
+          filters.every(([column, value]) => (a as unknown as Record<string, unknown>)[column] === value),
         );
-        return { data: achado ? { id: "item-1" } : null, error: null };
+        return { data: find ? { id: "item-1" } : null, error: null };
       },
       then: (ok: (r: unknown) => unknown) => {
-        if (tabela === "meta_templates") {
-          if (patch) patches.push({ patch, filtros });
+        if (table === "meta_templates") {
+          if (patch) patches.push({ patch, filtros: filters });
           return ok({ data: [{ id: "modelo-1" }], error: null });
         }
         if (inserindo) {
-          if (opcoes.falharInsert) {
-            ultimoErroDoInsert = { message: "violates check constraint" };
-            return ok({ data: null, error: ultimoErroDoInsert });
+          if (options.falharInsert) {
+            lastErrorOfInsert = { message: "violates check constraint" };
+            return ok({ data: null, error: lastErrorOfInsert });
           }
-          avisos.push({ ...inserindo, status: "open" });
+          notices.push({ ...inserindo, status: "open" });
           return ok({ data: [{ id: "item-1" }], error: null });
         }
         return ok({ data: [], error: null });
@@ -89,7 +89,7 @@ function bancoFalso(opcoes: { falharInsert?: boolean } = {}) {
     return q;
   };
 
-  return { admin: { from } as never, avisos, patches };
+  return { admin: { from } as never, avisos: notices, patches };
 }
 
 interface Envelope {
@@ -100,12 +100,12 @@ interface Envelope {
   waba?: string;
 }
 
-function corpoDoModelo(e: Envelope): string {
+function bodyOfTemplate(e: Envelope): string {
   return JSON.stringify({
     object: "whatsapp_business_account",
     entry: [
       {
-        id: e.waba ?? SESSAO.wabaId,
+        id: e.waba ?? SESSION.wabaId,
         changes: [
           {
             field: "message_template_status_update",
@@ -122,28 +122,28 @@ function corpoDoModelo(e: Envelope): string {
   });
 }
 
-function pedido(corpo: string): NextRequest {
-  const assinatura = createHmac("sha256", SEGREDO).update(corpo, "utf8").digest("hex");
+function order(body: string): NextRequest {
+  const signature = createHmac("sha256", SECRET).update(body, "utf8").digest("hex");
   return new NextRequest("http://localhost/api/v1/webhooks/meta/token-do-teste", {
     method: "POST",
-    body: corpo,
-    headers: { "x-hub-signature-256": `sha256=${assinatura}` },
+    body: body,
+    headers: { "x-hub-signature-256": `sha256=${signature}` },
   });
 }
 
-const contexto = { params: Promise.resolve({ token: "token-do-teste" }) };
+const context = { params: Promise.resolve({ token: "token-do-teste" }) };
 
-async function entregar(corpo: string) {
-  const r = await POST(pedido(corpo), contexto as never);
+async function deliver(body: string) {
+  const r = await POST(order(body), context as never);
   return { status: r.status, body: (await r.json()) as { received: number; outcomes: string[] } };
 }
 
 beforeEach(() => {
-  ESTADO.banco = bancoFalso();
+  STATE.banco = databaseFalse();
 });
 
-describe("o texto do aviso", () => {
-  it("aprovado é INFO e diz o modelo e o idioma — a Central não fala em código da Meta", () => {
+describe("the text of the warning", () => {
+  it("approved is INFO and says the model and language — the Center does not speak in Meta code", () => {
     const a = avisoDoStatusDoModelo({
       templateName: "boas_vindas",
       templateLanguage: "pt_BR",
@@ -157,7 +157,7 @@ describe("o texto do aviso", () => {
     expect(a?.body).toContain("Check it in Connections › Templates.");
   });
 
-  it("reprovado é CRÍTICO — a campanha que dependia dele não sai", () => {
+  it("failed is CRITICAL — the campaign that depended on it does not come to fruition", () => {
     const a = avisoDoStatusDoModelo({
       templateName: "promo",
       templateLanguage: "pt_BR",
@@ -168,7 +168,7 @@ describe("o texto do aviso", () => {
     expect(a?.title).toContain("rejeitado");
   });
 
-  it("o motivo chega em português e NUNCA o texto cru da Meta", () => {
+  it("the reason arrives in Portuguese and NEVER the raw text of the Meta", () => {
     const a = avisoDoStatusDoModelo({
       templateName: "promo",
       templateLanguage: "pt_BR",
@@ -179,7 +179,7 @@ describe("o texto do aviso", () => {
     expect(a?.body).not.toContain("PROMOTIONAL");
   });
 
-  it("motivo desconhecido (ou frase em inglês) vira 'não detalhou' — nunca vaza", () => {
+  it("unknown reason (or phrase in English) becomes 'did not detail' — never leaks", () => {
     for (const reason of ["Content violated our policy", "ALGO_QUE_A_META_INVENTOU"]) {
       const a = avisoDoStatusDoModelo({
         templateName: "promo",
@@ -193,8 +193,8 @@ describe("o texto do aviso", () => {
     expect(motivoLegivel("NONE")).toBeNull();
   });
 
-  it("pausado pede atenção (warn) e desativado é crítico", () => {
-    const pausado = avisoDoStatusDoModelo({
+  it("paused asks for attention (warn) and deactivated is critical", () => {
+    const paused = avisoDoStatusDoModelo({
       templateName: "x",
       templateLanguage: "pt_BR",
       event: "PAUSED",
@@ -206,12 +206,12 @@ describe("o texto do aviso", () => {
       event: "DISABLED",
       reason: null,
     });
-    expect(pausado?.severity).toBe("warn");
+    expect(paused?.severity).toBe("warn");
     expect(desativado?.severity).toBe("critical");
   });
 
-  it("evento que a Meta inventar depois NÃO vira aviso — e não explode", () => {
-    // O vocabulário dela é aberto. Erro aqui viraria re-entrega em loop.
+  it("event that Meta invents later DOES NOT become a warning — and does not explode", () => {
+
     expect(
       avisoDoStatusDoModelo({
         templateName: "x",
@@ -222,7 +222,7 @@ describe("o texto do aviso", () => {
     ).toBeNull();
   });
 
-  it("os desfechos distinguem 'espelho ok, aviso não' de 'espelho não atualizado'", () => {
+  it("outcomes distinguish 'mirror ok, warning no' from 'mirror not updated'", () => {
     expect(desfechoDoAviso("aviso")).toBe("modelo:aviso");
     expect(desfechoDoAviso("aviso_repetido")).toBe("modelo:aviso_repetido");
     expect(desfechoDoAviso("aviso_falhou")).toBe("modelo:aviso_falhou");
@@ -230,18 +230,18 @@ describe("o texto do aviso", () => {
   });
 });
 
-describe("o aviso na Central, pelo webhook do canal oficial direto", () => {
-  it("APPROVED atualiza o espelho E abre UM aviso com o nome do modelo e a conexão certa", async () => {
-    const banco = bancoFalso();
-    ESTADO.banco = banco.admin;
+describe("the notice in the Central, through the webhook of the official direct channel", () => {
+  it("APPROVED updates the mirror AND opens a notice with the model name and the right connection", async () => {
+    const database = databaseFalse();
+    STATE.banco = database.admin;
 
-    const r = await entregar(corpoDoModelo({ evento: "APPROVED" }));
+    const r = await deliver(bodyOfTemplate({ evento: "APPROVED" }));
 
     expect(r.status).toBe(200);
     expect(r.body.outcomes).toEqual(["modelo:aviso"]);
-    // O espelho primeiro: o aviso manda abrir a tela, e a tela lê daqui.
-    expect(banco.patches[0]?.patch).toMatchObject({ status: "APPROVED" });
-    expect(banco.patches[0]?.filtros).toEqual(
+
+    expect(database.patches[0]?.patch).toMatchObject({ status: "APPROVED" });
+    expect(database.patches[0]?.filtros).toEqual(
       expect.arrayContaining([
         ["organization_id", "org-1"],
         ["waba_id", "WABA"],
@@ -250,90 +250,90 @@ describe("o aviso na Central, pelo webhook do canal oficial direto", () => {
       ]),
     );
 
-    expect(banco.avisos).toHaveLength(1);
-    expect(banco.avisos[0]).toMatchObject({
+    expect(database.avisos).toHaveLength(1);
+    expect(database.avisos[0]).toMatchObject({
       organization_id: "org-1",
       kind: "channel_template_review_direct",
       severity: "info",
-      // O escopo é a CONEXÃO: duas conexões da mesma empresa podem ter modelos
-      // homônimos, e o aviso de uma não pode aparecer como se fosse da outra.
+
+
       ref_kind: "channel_session",
       ref_id: "sess-direto",
     });
-    expect(banco.avisos[0]?.title).toContain("boas_vindas");
+    expect(database.avisos[0]?.title).toContain("boas_vindas");
   });
 
-  it("REJECTED leva o motivo legível ao corpo e guarda o cru só no espelho", async () => {
-    const banco = bancoFalso();
-    ESTADO.banco = banco.admin;
+  it("REJECTED takes the legible motif to the body and keeps the raw one only in the mirror", async () => {
+    const database = databaseFalse();
+    STATE.banco = database.admin;
 
-    await entregar(corpoDoModelo({ evento: "REJECTED", motivo: "INCORRECT_CATEGORY" }));
+    await deliver(bodyOfTemplate({ evento: "REJECTED", motivo: "INCORRECT_CATEGORY" }));
 
-    expect(banco.patches[0]?.patch).toMatchObject({
+    expect(database.patches[0]?.patch).toMatchObject({
       status: "REJECTED",
       rejected_reason: "INCORRECT_CATEGORY",
     });
-    const corpo = banco.avisos[0]?.body ?? "";
-    expect(corpo).toContain("The template's category doesn't match the text's content.");
-    expect(corpo).not.toContain("INCORRECT_CATEGORY");
-    expect(banco.avisos[0]?.severity).toBe("critical");
+    const body = database.avisos[0]?.body ?? "";
+    expect(body).toContain("The template's category doesn't match the text's content.");
+    expect(body).not.toContain("INCORRECT_CATEGORY");
+    expect(database.avisos[0]?.severity).toBe("critical");
   });
 
-  it("duas entregas do MESMO evento ⇒ UM aviso (a Meta re-entrega)", async () => {
-    const banco = bancoFalso();
-    ESTADO.banco = banco.admin;
-    const corpo = corpoDoModelo({ evento: "PAUSED" });
+  it("two deliveries of the SAME event ⇒ ONE warning (the Meta re-delivery)", async () => {
+    const database = databaseFalse();
+    STATE.banco = database.admin;
+    const body = bodyOfTemplate({ evento: "PAUSED" });
 
-    const primeira = await entregar(corpo);
-    const segunda = await entregar(corpo);
+    const first = await deliver(body);
+    const second = await deliver(body);
 
-    expect(primeira.body.outcomes).toEqual(["modelo:aviso"]);
-    expect(segunda.body.outcomes).toEqual(["modelo:aviso_repetido"]);
-    expect(banco.avisos).toHaveLength(1);
+    expect(first.body.outcomes).toEqual(["modelo:aviso"]);
+    expect(second.body.outcomes).toEqual(["modelo:aviso_repetido"]);
+    expect(database.avisos).toHaveLength(1);
   });
 
-  it("evento de OUTRA conexão da mesma organização não abre aviso nenhum", async () => {
-    const banco = bancoFalso();
-    ESTADO.banco = banco.admin;
+  it("event from ANOTHER connection from the same organization does not open any warning", async () => {
+    const database = databaseFalse();
+    STATE.banco = database.admin;
 
-    // A sessão do token é `WABA`; o corpo diz outra conta. A rota ignora antes
-    // de qualquer escrita — é o que impede o aviso de vazar entre conexões.
-    const r = await entregar(corpoDoModelo({ evento: "REJECTED", waba: "OUTRA_WABA" }));
+
+
+    const r = await deliver(bodyOfTemplate({ evento: "REJECTED", waba: "OUTRA_WABA" }));
 
     expect(r.status).toBe(200);
     expect(r.body.outcomes).toEqual([]);
-    expect(banco.avisos).toHaveLength(0);
-    expect(banco.patches).toHaveLength(0);
+    expect(database.avisos).toHaveLength(0);
+    expect(database.patches).toHaveLength(0);
   });
 
-  it("evento desconhecido: 2xx, SEM aviso, desfecho do parser preservado", async () => {
-    const banco = bancoFalso();
-    ESTADO.banco = banco.admin;
+  it("unknown event: 2xx, NO warning, parser outcome preserved", async () => {
+    const database = databaseFalse();
+    STATE.banco = database.admin;
 
-    const r = await entregar(corpoDoModelo({ evento: "QUALQUER_COISA_NOVA" }));
+    const r = await deliver(bodyOfTemplate({ evento: "QUALQUER_COISA_NOVA" }));
 
     expect(r.status).toBe(200);
     expect(r.body).toEqual({ received: 1, outcomes: ["modelo"] });
-    expect(banco.avisos).toHaveLength(0);
+    expect(database.avisos).toHaveLength(0);
   });
 
-  it("falha ao gravar o aviso NÃO derruba o espelho nem devolve 5xx — re-entrega em loop é auto-DDoS", async () => {
-    const banco = bancoFalso({ falharInsert: true });
-    ESTADO.banco = banco.admin;
+  it("failure to write warning DOES NOT drop mirror or return 5xx — re-delivery in loop is self-DDoS", async () => {
+    const database = databaseFalse({ falharInsert: true });
+    STATE.banco = database.admin;
 
-    const r = await entregar(corpoDoModelo({ evento: "APPROVED" }));
+    const r = await deliver(bodyOfTemplate({ evento: "APPROVED" }));
 
     expect(r.status).toBe(200);
     expect(r.body.outcomes).toEqual(["modelo:aviso_falhou"]);
-    // O espelho continua atualizado: perder o empurrão é ruim, perder a
-    // informação que a tela mostra é pior.
-    expect(banco.patches[0]?.patch).toMatchObject({ status: "APPROVED" });
-    expect(banco.avisos).toHaveLength(0);
+
+
+    expect(database.patches[0]?.patch).toMatchObject({ status: "APPROVED" });
+    expect(database.avisos).toHaveLength(0);
   });
 
-  it("o aviso só abre DEPOIS do espelho — espelho que falha não manda abrir tela vazia", async () => {
-    const recusa = {
-      from: (tabela: string) => {
+  it("the warning only opens AFTER the mirror — a mirror that fails does not tell you to open an empty screen", async () => {
+    const refusal = {
+      from: (table: string) => {
         const q: Record<string, unknown> = {};
         Object.assign(q, {
           update: () => q,
@@ -343,29 +343,29 @@ describe("o aviso na Central, pelo webhook do canal oficial direto", () => {
           limit: () => q,
           maybeSingle: async () => ({ data: null, error: null }),
           then: (ok: (r: unknown) => unknown) =>
-            ok(tabela === "meta_templates" ? { data: null, error: { message: "no row" } } : { data: [], error: null }),
+            ok(table === "meta_templates" ? { data: null, error: { message: "no row" } } : { data: [], error: null }),
         });
         return q;
       },
     };
-    ESTADO.banco = recusa;
+    STATE.banco = refusal;
 
-    const r = await entregar(corpoDoModelo({ evento: "APPROVED" }));
+    const r = await deliver(bodyOfTemplate({ evento: "APPROVED" }));
 
     expect(r.status).toBe(200);
     expect(r.body.outcomes).toEqual(["modelo_nao_atualizado"]);
   });
 
-  it("update que não casa linha NENHUMA volta sem erro — e também não abre aviso", async () => {
-    const avisos: unknown[] = [];
-    const semLinha = {
-      from: (tabela: string) => {
+  it("update that doesn't match ANY line returns without error — and also doesn't open a warning", async () => {
+    const notices: unknown[] = [];
+    const withoutRow = {
+      from: (table: string) => {
         const q: Record<string, unknown> = {};
         Object.assign(q, {
           update: () => q,
           select: () => q,
           insert: (p: unknown) => {
-            if (tabela === "agent_inbox_items") avisos.push(p);
+            if (table === "agent_inbox_items") notices.push(p);
             return q;
           },
           eq: () => q,
@@ -376,18 +376,18 @@ describe("o aviso na Central, pelo webhook do canal oficial direto", () => {
         return q;
       },
     };
-    ESTADO.banco = semLinha;
+    STATE.banco = withoutRow;
 
-    const r = await entregar(corpoDoModelo({ evento: "REJECTED", motivo: "INCORRECT_CATEGORY" }));
+    const r = await deliver(bodyOfTemplate({ evento: "REJECTED", motivo: "INCORRECT_CATEGORY" }));
 
     expect(r.status).toBe(200);
     expect(r.body.outcomes).toEqual(["modelo_nao_atualizado"]);
-    expect(avisos).toHaveLength(0);
+    expect(notices).toHaveLength(0);
   });
 });
 
-describe("a gravação direta do aviso", () => {
-  it("nunca lança — quem chama é webhook, e exceção aqui viraria 5xx", async () => {
+describe("direct recording of the warning", () => {
+  it("never launches — the caller is a webhook, and the exception here would become 5xx", async () => {
     const explode = {
       from: () => {
         throw new Error("banco fora do ar");
@@ -404,16 +404,16 @@ describe("a gravação direta do aviso", () => {
     ).resolves.toBe("aviso_falhou");
   });
 
-  it("evento sem desfecho conhecido não toca o banco", async () => {
-    const banco = bancoFalso();
+  it("event with no known outcome does not touch the bank", async () => {
+    const database = databaseFalse();
     await expect(
-      avisarStatusDoModelo(banco.admin, { organizationId: "org-1", channelSessionId: "sess-direto" }, {
+      avisarStatusDoModelo(database.admin, { organizationId: "org-1", channelSessionId: "sess-direto" }, {
         templateName: "x",
         templateLanguage: "pt_BR",
         event: "DESCONHECIDO",
         reason: null,
       }),
     ).resolves.toBe("sem_aviso");
-    expect(banco.avisos).toHaveLength(0);
+    expect(database.avisos).toHaveLength(0);
   });
 });

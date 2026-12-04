@@ -5,8 +5,8 @@
 export interface FatosDoAgente {
   kind?: string | null;
   is_active?: boolean | null;
-  // OBRIGATÓRIO de propósito. Enquanto era opcional, uma consulta que não
-  // trouxesse a coluna entregava `undefined`, `!= null` dava falso, e um agente …
+
+
   paused_at: string | null;
   operation_mode?: string;
   published_version_id?: string | null;

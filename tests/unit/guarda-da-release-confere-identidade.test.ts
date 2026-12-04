@@ -5,25 +5,25 @@ import { join } from "node:path";
 
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-const RAIZ = process.cwd();
+const ROOT = process.cwd();
 
-/** O nome de autor que o ato 1 do release.yml grava: literal, e por isso forjável. */
-const NOME_DE_AUTOR_QUE_O_APP_GRAVA = "deskcomm-release[bot]";
 
-/** O login com que a API apresenta o App — o e-mail do corte real confirma o slug. */
+const NAME_OF_AUTHOR_THAT_APP_WRITES = "deskcomm-release[bot]";
+
+
 const LOGIN_DO_APP = "deskcommcrm-release[bot]";
-const REPO_DE_CIMA = "melgarafael/DeskcommCRM";
+const REPO_OF_TOP = "melgarafael/DeskcommCRM";
 
-/** Uma linha no formato que o `--jq` da guarda produz: cinco campos por TAB. */
-function linhaDaApi(login: string, tipo: string, ref: string, repo: string, numero: number): string {
-  return [login, tipo, ref, repo, String(numero)].join("\t");
+
+function rowOfApi(login: string, type: string, ref: string, repo: string, number: number): string {
+  return [login, type, ref, repo, String(number)].join("\t");
 }
 
-/** Corte real do App (PR #1160, 3a4df3cb) — só o head é o do repositório sintético. */
-const RESPOSTA_DO_APP = linhaDaApi(LOGIN_DO_APP, "Bot", "release/9.9.9", REPO_DE_CIMA, 1160);
 
-/** PR real de gente (PR #1112, d73c32cc): usuário, head de fork — nada de release. */
-const RESPOSTA_DE_GENTE = linhaDaApi(
+const ANSWER_APP = rowOfApi(LOGIN_DO_APP, "Bot", "release/9.9.9", REPO_OF_TOP, 1160);
+
+
+const ANSWER_OF_PEOPLE = rowOfApi(
   "deskcommopp4s-cmd",
   "User",
   "fix/EPIC-13-credencial-editavel",
@@ -31,27 +31,27 @@ const RESPOSTA_DE_GENTE = linhaDaApi(
   1112,
 );
 
-/** O bloco `run:` do passo que decide se este push foi um corte. */
-function bashDaGuarda(): string {
-  const yml = readFileSync(join(RAIZ, ".github/workflows/release.yml"), "utf8");
-  const inicio = yml.indexOf("Este push foi um corte de release?");
-  expect(inicio, "o passo da guarda sumiu do release.yml").toBeGreaterThan(-1);
-  const run = yml.indexOf("run: |", inicio);
+
+function bashOfStores(): string {
+  const yml = readFileSync(join(ROOT, ".github/workflows/release.yml"), "utf8");
+  const start = yml.indexOf("Este push foi um corte de release?");
+  expect(start, "o passo da guarda sumiu do release.yml").toBeGreaterThan(-1);
+  const run = yml.indexOf("run: |", start);
   expect(run, "o passo da guarda não tem bloco run").toBeGreaterThan(-1);
 
-  const linhas = yml.slice(run + "run: |".length).split("\n").slice(1);
-  const corpo: string[] = [];
-  for (const l of linhas) {
-    // O bloco acaba na primeira linha não-vazia com indentação menor que a dele.
+  const rows = yml.slice(run + "run: |".length).split("\n").slice(1);
+  const body: string[] = [];
+  for (const l of rows) {
+
     if (l.trim() !== "" && !l.startsWith("          ")) break;
-    corpo.push(l.slice(10));
+    body.push(l.slice(10));
   }
-  return corpo.join("\n");
+  return body.join("\n");
 }
 
 let repo = "";
 let stub = "";
-let contador = 0;
+let counter = 0;
 
 function git(args: string[], opts: { autor?: string } = {}): string {
   const env: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
@@ -67,10 +67,10 @@ function git(args: string[], opts: { autor?: string } = {}): string {
   return execFileSync("git", args, { cwd: repo, encoding: "utf8", env }).trim();
 }
 
-function montarStub(dir: string) {
-  const caminho = join(dir, "gh");
+function buildStub(dir: string) {
+  const path = join(dir, "gh");
   writeFileSync(
-    caminho,
+    path,
     [
       '#!/usr/bin/env bash',
       '[ -n "${GH_FALHA}" ] && exit 1',
@@ -79,24 +79,24 @@ function montarStub(dir: string) {
       "",
     ].join("\n"),
   );
-  chmodSync(caminho, 0o755);
+  chmodSync(path, 0o755);
 }
 
-function fragmento(nome: string, impacto = "nada_mudou") {
+function fragment(name: string, impacto = "nada_mudou") {
   mkdirSync(join(repo, ".changes"), { recursive: true });
   writeFileSync(
-    join(repo, ".changes", nome),
-    `---\nimpacto: ${impacto}\nsecao: corrigido\ntitulo: ${nome}\n---\n\ncorpo.\n`,
+    join(repo, ".changes", name),
+    `---\nimpacto: ${impacto}\nsecao: corrigido\ntitulo: ${name}\n---\n\ncorpo.\n`,
   );
 }
 
-function commit(mensagem: string, autor = "Alguém do time"): string {
+function commit(message: string, author = "Alguém do time"): string {
   git(["add", "-A"]);
-  git(["commit", "-q", "-m", mensagem], { autor });
+  git(["commit", "-q", "-m", message], { autor: author });
   return git(["rev-parse", "HEAD"]);
 }
 
-function novoRepo() {
+function newRepo() {
   if (repo) rmSync(repo, { recursive: true, force: true });
   repo = mkdtempSync(join(tmpdir(), "guarda-identidade-"));
   git(["init", "-q", "-b", "main"]);
@@ -110,31 +110,31 @@ function novoRepo() {
   commit("chore: raiz");
 }
 
-function corteDeMentira(nomeDoBranch: string, autor: string): string {
-  fragmento("a.md");
-  fragmento("b.md");
-  const antes = commit("feat: dois fragmentos declarados");
+function cutOfLie(nameDoBranch: string, author: string): string {
+  fragment("a.md");
+  fragment("b.md");
+  const before = commit("feat: dois fragmentos declarados");
 
-  git(["checkout", "-q", "-b", nomeDoBranch, antes]);
+  git(["checkout", "-q", "-b", nameDoBranch, before]);
   rmSync(join(repo, ".changes/a.md"));
   rmSync(join(repo, ".changes/b.md"));
   writeFileSync(join(repo, "CHANGELOG.md"), "# Changelog\n\n## [9.9.9] — a seção que autoriza a tag\n");
-  commit("release(9.9.9): a versão montada a partir dos fragmentos", autor);
+  commit("release(9.9.9): a versão montada a partir dos fragmentos", author);
   git(["checkout", "-q", "main"]);
-  // O merge também é assinado: no corte real o App abre o PR E mergeia, então
-  // os dois commits que a guarda antiga podia olhar trazem o nome dela.
-  git(["merge", "-q", "--no-ff", "-m", `Merge pull request #9999 from ${nomeDoBranch}`, nomeDoBranch], { autor });
+
+
+  git(["merge", "-q", "--no-ff", "-m", `Merge pull request #9999 from ${nameDoBranch}`, nameDoBranch], { autor: author });
   return git(["rev-parse", "HEAD"]);
 }
 
-interface Resultado {
+interface Result {
   status: number;
   decisao: string;
   saida: string;
 }
 
-function rodarGuarda(sha: string, respostaDaApi: string, opts: { apiFalha?: boolean } = {}): Resultado {
-  const original = bashDaGuarda();
+function runStores(sha: string, answerOfApi: string, opts: { apiFalha?: boolean } = {}): Result {
+  const original = bashOfStores();
 
   const script = original
     .replace(/^[ \t]*versao=\$\([^\n]*\)[ \t\r]*$/m, 'versao="999.999.999"')
@@ -146,45 +146,45 @@ function rodarGuarda(sha: string, respostaDaApi: string, opts: { apiFalha?: bool
     /cortar-release\.ts/,
   );
 
-  const saidaDoGithub = join(repo, `.github-output-${process.pid}-${contador++}`);
-  writeFileSync(saidaDoGithub, "");
+  const outputDoGithub = join(repo, `.github-output-${process.pid}-${counter++}`);
+  writeFileSync(outputDoGithub, "");
 
   const env = {
     ...process.env,
     PATH: `${stub}:${process.env.PATH}`,
-    GH_RESPOSTA: respostaDaApi,
+    GH_RESPOSTA: answerOfApi,
     GH_FALHA: opts.apiFalha ? "1" : "",
-    GITHUB_OUTPUT: saidaDoGithub,
-    GITHUB_REPOSITORY: REPO_DE_CIMA,
+    GITHUB_OUTPUT: outputDoGithub,
+    GITHUB_REPOSITORY: REPO_OF_TOP,
     GITHUB_SHA: sha,
     APP_SLUG: "deskcommcrm-release",
   };
 
   try {
-    const saida = execFileSync("bash", ["-c", script], {
+    const output = execFileSync("bash", ["-c", script], {
       cwd: repo,
       encoding: "utf8",
       env,
       stdio: ["ignore", "pipe", "pipe"],
     }) as string;
-    return { status: 0, decisao: /cortar=(\w+)/.exec(`${saida}\n${readFileSync(saidaDoGithub, "utf8")}`)?.[1] ?? "(nenhuma decisão)", saida };
+    return { status: 0, decisao: /cortar=(\w+)/.exec(`${output}\n${readFileSync(outputDoGithub, "utf8")}`)?.[1] ?? "(nenhuma decisão)", saida: output };
   } catch (err) {
     const e = err as { stderr?: Buffer | string; stdout?: Buffer | string; status?: number };
-    const detalhe = [
+    const detail = [
       `exit=${e.status ?? "?"}`,
       `stderr: ${String(e.stderr ?? "").trim() || "(vazio)"}`,
       `stdout: ${String(e.stdout ?? "").trim() || "(vazio)"}`,
-      `GITHUB_OUTPUT: ${readFileSync(saidaDoGithub, "utf8").trim() || "(vazio)"}`,
+      `GITHUB_OUTPUT: ${readFileSync(outputDoGithub, "utf8").trim() || "(vazio)"}`,
     ].join("\n");
-    return { status: e.status ?? -1, decisao: "(recusou)", saida: detalhe };
+    return { status: e.status ?? -1, decisao: "(recusou)", saida: detail };
   }
 }
 
 beforeEach(() => {
-  novoRepo();
+  newRepo();
   if (!stub) {
     stub = mkdtempSync(join(tmpdir(), "gh-de-mentira-"));
-    montarStub(stub);
+    buildStub(stub);
   }
 });
 
@@ -193,94 +193,94 @@ afterAll(() => {
   if (stub) rmSync(stub, { recursive: true, force: true });
 });
 
-describe("a guarda confere IDENTIDADE pelo PR de origem, não pelo nome do autor", () => {
-  it("A FORJA: nome de autor do App num PR de gente REPROVA — e a guarda antiga aceitava", () => {
-    const forjado = corteDeMentira("chore/limpeza-de-fragmentos", NOME_DE_AUTOR_QUE_O_APP_GRAVA);
+describe("the custody confers IDENTITY by the PR of origin, not by the name of the author", () => {
+  it("THE FORGE: name of the App's author in a PR from people REPROVES — and the old guard accepted", () => {
+    const forged = cutOfLie("chore/limpeza-de-fragmentos", NAME_OF_AUTHOR_THAT_APP_WRITES);
 
-    expect(git(["log", "-1", "--format=%an", forjado])).toBe(NOME_DE_AUTOR_QUE_O_APP_GRAVA);
+    expect(git(["log", "-1", "--format=%an", forged])).toBe(NAME_OF_AUTHOR_THAT_APP_WRITES);
     expect(
-      git(["log", "-1", "--format=%an", `${forjado}^2`]),
+      git(["log", "-1", "--format=%an", `${forged}^2`]),
       "a ponta do branch de release — o commit que a guarda antiga olhava",
-    ).toBe(NOME_DE_AUTOR_QUE_O_APP_GRAVA);
+    ).toBe(NAME_OF_AUTHOR_THAT_APP_WRITES);
 
-    const r = rodarGuarda(forjado, RESPOSTA_DE_GENTE);
+    const r = runStores(forged, ANSWER_OF_PEOPLE);
     expect(r.status, "a guarda tem de sair com 1, e não morrer por outro motivo").toBe(1);
     expect(r.saida).toMatch(/não foi aberto pelo App da release/);
-    // A recusa cita o dado de FORA do git: quem a API diz que abriu o PR.
+
     expect(r.saida).toMatch(/deskcommopp4s-cmd/);
   });
 
-  it("o nome do autor não manda: PR do App com nome de autor QUALQUER corta (controle positivo)", () => {
-    // Sem este caso, \"recusa sempre\" satisfaria o anterior — e a guarda viraria
-    // um portão fechado com outro nome.
-    const legitimo = corteDeMentira("release/9.9.9", "Fulano de Tal");
-    expect(git(["log", "-1", "--format=%an", legitimo])).toBe("Fulano de Tal");
-    const r = rodarGuarda(legitimo, RESPOSTA_DO_APP);
+  it("the author's name does not rule: PR of the App with the author's name ANY cuts (positive control)", () => {
+
+
+    const legitimate = cutOfLie("release/9.9.9", "Fulano de Tal");
+    expect(git(["log", "-1", "--format=%an", legitimate])).toBe("Fulano de Tal");
+    const r = runStores(legitimate, ANSWER_APP);
     expect(r.status, `a guarda derrubou o passo: ${r.saida}`).toBe(0);
     expect(r.decisao).toBe("sim");
   });
 });
 
-describe("a alternativa que a issue cita: head `release/*` do repositório de cima", () => {
-  it("PR aberto por gente, com head release/9.9.9 DESTE repositório, corta", () => {
-    const corte = corteDeMentira("release/9.9.9", "Fulano de Tal");
-    const r = rodarGuarda(corte, linhaDaApi("deskcommopp4s-cmd", "User", "release/9.9.9", REPO_DE_CIMA, 1112));
+describe("the alternative that the issue mentions: head `release/*` from the top repository", () => {
+  it("PR opened by us, with head release/9.9.9 FROM THIS repository, cut", () => {
+    const cut = cutOfLie("release/9.9.9", "Fulano de Tal");
+    const r = runStores(cut, rowOfApi("deskcommopp4s-cmd", "User", "release/9.9.9", REPO_OF_TOP, 1112));
     expect(r.status, `a guarda derrubou o passo: ${r.saida}`).toBe(0);
     expect(r.decisao).toBe("sim");
   });
 
-  it("o mesmo head num FORK não corta — o fork não é o repositório de cima", () => {
-    const corte = corteDeMentira("release/9.9.9", NOME_DE_AUTOR_QUE_O_APP_GRAVA);
-    const r = rodarGuarda(
-      corte,
-      linhaDaApi("deskcommopp4s-cmd", "User", "release/9.9.9", "deskcommopp4s-cmd/deskcomm-fixes", 1112),
+  it("the same head in a FORK doesn't cut it — the fork is not the top repository", () => {
+    const cut = cutOfLie("release/9.9.9", NAME_OF_AUTHOR_THAT_APP_WRITES);
+    const r = runStores(
+      cut,
+      rowOfApi("deskcommopp4s-cmd", "User", "release/9.9.9", "deskcommopp4s-cmd/deskcomm-fixes", 1112),
     );
     expect(r.status, "a guarda tem de sair com 1, e não morrer por outro motivo").toBe(1);
     expect(r.saida).toMatch(/deskcommopp4s-cmd/);
   });
 
-  it("commit sem PR de origem nenhum não corta, nem com o nome de autor do App", () => {
-    const corte = corteDeMentira("chore/parece-release", NOME_DE_AUTOR_QUE_O_APP_GRAVA);
-    const r = rodarGuarda(corte, "");
+  it("commit without any origin PR doesn't cut it, not even with the name of the App's author", () => {
+    const cut = cutOfLie("chore/parece-release", NAME_OF_AUTHOR_THAT_APP_WRITES);
+    const r = runStores(cut, "");
     expect(r.status, "a guarda tem de sair com 1, e não morrer por outro motivo").toBe(1);
     expect(r.saida).toMatch(/nenhum PR de origem/);
   });
 });
 
-describe("a borda do --diff-filter=D: renomear fragmento não é consumir fragmento", () => {
-  it("fragmento RENOMEADO não conta como removido, e a guarda não corta tag por isso", () => {
-    fragmento("a.md");
+describe("the edge of --diff-filter=D: renaming fragment is not consuming fragment", () => {
+  it("RENAMED fragment does not count as removed, and the guard does not cut tag for this reason", () => {
+    fragment("a.md");
     commit("feat: um fragmento declarado");
     git(["mv", ".changes/a.md", ".changes/za.md"]);
-    const renomeado = commit("chore: renomeia o fragmento para arrumar a ordem alfabética");
+    const renamed = commit("chore: renomeia o fragmento para arrumar a ordem alfabética");
 
-    const semFlag = git(["diff", "--diff-filter=D", "--name-only", `${renomeado}^`, renomeado, "--", ".changes/"]);
-    const comFlag = git(["diff", "--find-renames", "--diff-filter=D", "--name-only", `${renomeado}^`, renomeado, "--", ".changes/"]);
-    expect(semFlag, "sem --find-renames o git lista o caminho antigo: é o que a flag fecha").toContain(".changes/a.md");
-    expect(comFlag, "com --find-renames o rename não é remoção").toBe("");
+    const withoutFlag = git(["diff", "--diff-filter=D", "--name-only", `${renamed}^`, renamed, "--", ".changes/"]);
+    const withFlag = git(["diff", "--find-renames", "--diff-filter=D", "--name-only", `${renamed}^`, renamed, "--", ".changes/"]);
+    expect(withoutFlag, "sem --find-renames o git lista o caminho antigo: é o que a flag fecha").toContain(".changes/a.md");
+    expect(withFlag, "com --find-renames o rename não é remoção").toBe("");
 
-    // E a guarda, com a flag, decide que este push não foi um corte — em vez de
-    // exigir do PR de origem uma identidade que não tem nada com o caso.
-    const r = rodarGuarda(renomeado, RESPOSTA_DE_GENTE);
+
+
+    const r = runStores(renamed, ANSWER_OF_PEOPLE);
     expect(r.status, `a guarda derrubou o passo: ${r.saida}`).toBe(0);
     expect(r.decisao).toBe("nao");
   });
 });
 
-describe("a API só é consultada quando há fragmento apagado", () => {
-  it("push comum (zero removidos) com a API fora do ar NÃO pinta o workflow de vermelho", () => {
-    // Antes, a pergunta à API rodava em todo push para a main e saía `exit 1`
-    // quando a API soluçava — num merge que não corta nada.
-    fragmento("a.md");
-    const comum = commit("feat: um PR comum, com o seu fragmento");
-    const r = rodarGuarda(comum, "", { apiFalha: true });
+describe("the API is only consulted when there is a deleted fragment", () => {
+  it("common push (zero removed) with the API down DOES NOT paint the workflow red", () => {
+
+
+    fragment("a.md");
+    const common = commit("feat: um PR comum, com o seu fragmento");
+    const r = runStores(common, "", { apiFalha: true });
     expect(r.status, `a guarda derrubou o passo: ${r.saida}`).toBe(0);
     expect(r.decisao).toBe("nao");
   });
 
-  it("com fragmento apagado e a API fora do ar, a guarda RECUSA (controle: a falha ainda fecha)", () => {
-    const corte = corteDeMentira("release/9.9.9", "Fulano de Tal");
-    const r = rodarGuarda(corte, RESPOSTA_DO_APP, { apiFalha: true });
+  it("with the fragment deleted and the API down, the guard REFUSES (control: the failure still closes)", () => {
+    const cut = cutOfLie("release/9.9.9", "Fulano de Tal");
+    const r = runStores(cut, ANSWER_APP, { apiFalha: true });
     expect(r.status, "a guarda tem de sair com 1, e não morrer por outro motivo").toBe(1);
     expect(r.saida).toMatch(/não conseguiu perguntar à API/);
   });
